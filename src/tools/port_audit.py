@@ -24,11 +24,19 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 REF = os.path.join(ROOT, "third_party", "gcc-6.4", "reference", "bits")
 INC = os.path.join(ROOT, "include", "cxx14")
 
+# 判定一行是否属于"C++11 才存在、C++98 无法逐字保留"的构造。
+# 注意：std::tuple / std::get / std::add_lvalue_reference / std::common_type /
+# std::hash / std::enable_if / std::is_same 等都是 C++11 才进入 std 的名字，
+# C++98 下不能保留 std:: 前缀，因此同样算"必须改"。
 CXX11 = re.compile(
     r"constexpr|noexcept|=\s*default|=\s*delete|decltype|static_assert|"
-    r"\bauto\b|\busing\b|&&|\.\.\.|std::move|std::forward|_Require|"
-    r"__and_|__or_|__not_|enable_if<|__cplusplus|_GLIBCXX_|#include|"
-    r"#ifndef|#define|#endif|#if ")
+    r"\bauto\b|\busing\b|&&|\.\.\.|_Require|"
+    r"__and_|__or_|__not_|__cplusplus|_GLIBCXX_|#include|"
+    r"#ifndef|#define|#endif|#if |"
+    r"std::(move|forward|tuple|get|add_lvalue_reference|common_type|hash|"
+    r"enable_if|is_same|remove_|conditional|declval|true_type|false_type|"
+    r"less|swap|addressof)|"
+    r"typename\s*=\s*typename|typename\s+_Up\s*=\s*")
 
 # 每个文件"可保留却改掉"的上限（超出则审计失败）
 SOFT_LIMIT = {
@@ -92,12 +100,28 @@ def audit(ref_name, port_name, verbose=False):
     substantive = [l for l in ref if len(l) >= 12]
     kept = [l for l in substantive if l in pset]
     missing_lines = [l for l in substantive if l not in pset]
+
+    # 续行传播：stat_assert(x, "msg") / decltype(...) / 多行模板约束等，
+    # 其续行本身不含 C++11 关键字，但整条构造属于 C++11，不能算"可保留"。
+    ref_sub = substantive
+    hard_flags = []
+    in_hard = False
+    for line in ref_sub:
+        hard = in_hard or bool(CXX11.search(line))
+        hard_flags.append(hard)
+        if hard:
+            in_hard = not (line.endswith(";") or line.endswith("{")
+                           or line.endswith("}") or line.endswith(")") or
+                           line.endswith("{"))
+        else:
+            in_hard = False
+    hard_set = set(l for l, h in zip(ref_sub, hard_flags) if h)
     ratio = 100.0 * len(kept) / max(1, len(substantive))
 
     missing = [tok for tok in REQUIRED[ref_name] if tok not in port_text]
 
     # 可保留却改掉的行：不含 C++11 专属设施、本可以逐字保留的 GCC 行
-    soft = [l for l in missing_lines if not CXX11.search(l)]
+    soft = [l for l in missing_lines if l not in hard_set]
     soft_total = len(soft)
 
     if verbose:
