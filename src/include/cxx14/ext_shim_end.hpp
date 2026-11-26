@@ -11,8 +11,8 @@
 #ifdef CXX14_EXT_SHIM_ACTIVE
 # undef CXX14_EXT_SHIM_ACTIVE
 #if defined(__GNUC__)
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wvariadic-macros"
+CXX14_DIAG_PUSH
+CXX14_DIAG_IGNORE_VARIADIC
 # pragma pop_macro("CXX14_HAS_RTTI")
 # pragma pop_macro("__GTHREADS")
 # pragma pop_macro("__throw_exception_again")
@@ -28,6 +28,6 @@
 # pragma pop_macro("_GLIBCXX_BEGIN_NAMESPACE_VERSION")
 # pragma pop_macro("final")
 # pragma pop_macro("nullptr")
-# pragma GCC diagnostic pop
+CXX14_DIAG_POP
 #endif
 #endif // CXX14_EXT_SHIM_ACTIVE

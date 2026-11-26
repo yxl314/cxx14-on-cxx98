@@ -32,6 +32,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
       atomic_test
       unique_ptr_test
       shared_ptr_test
+      diamond_resource_test
       smoke)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE cxx14::smart_ptr)

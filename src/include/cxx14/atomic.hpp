@@ -1225,3 +1225,5 @@ public:
 } // namespace cxx14
 
 #endif // CXX14_ATOMIC_HPP
+
+#include "pre47_compat.hpp"

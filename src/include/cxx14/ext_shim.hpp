@@ -78,8 +78,8 @@
 #if defined(__GNUC__)
 // push/pop 变参宏（__glibcxx_function_requires）在 -pedantic 下会触发
 // -Wvariadic-macros，这里只在本段内屏蔽。
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wvariadic-macros"
+CXX14_DIAG_PUSH
+CXX14_DIAG_IGNORE_VARIADIC
 # pragma push_macro("nullptr")
 # pragma push_macro("final")
 # pragma push_macro("_GLIBCXX_BEGIN_NAMESPACE_VERSION")
@@ -95,7 +95,7 @@
 # pragma push_macro("__throw_exception_again")
 # pragma push_macro("__GTHREADS")
 # pragma push_macro("CXX14_HAS_RTTI")
-# pragma GCC diagnostic pop
+CXX14_DIAG_POP
 #endif
 // ---------------------------------------------------------------------------
 // 1. libstdc++ / GCC 宏的 C++98 等价物
@@ -133,10 +133,10 @@
 // GCC 的「概念检查」在标准库里是空宏；调用处实参含逗号，必须用可变参数宏。
 // -std=c++98 -pedantic 会对可变参数宏告警，定义处临时屏蔽（只影响本行）。
 #undef __glibcxx_function_requires
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wvariadic-macros"
+CXX14_DIAG_PUSH
+CXX14_DIAG_IGNORE_VARIADIC
 # define __glibcxx_function_requires(...)
-#pragma GCC diagnostic pop
+CXX14_DIAG_POP
 
 // GCC 头里的异常宏（<bits/c++config.h> 定义）；C++98 用最直接的等价写法。
 #ifndef __try
@@ -617,9 +617,12 @@ public:
 template<typename _Alloc, typename _Tp>
 struct _Sp_alloc_custom_hooks
 {
+  // value_type 可能是 const T（make_shared<const T>）；std::allocator<const T>
+  // 在很老的 libstdc++（如 GCC 4.4）上会实例化失败，所以去掉 cv 再比较。
+  typedef typename remove_cv<_Tp>::type _Tp_nc;
   enum {
-    value = is_base_of< ::std::allocator<_Tp>, _Alloc >::value
-	    && !is_same< ::std::allocator<_Tp>, _Alloc >::value
+    value = is_base_of< ::std::allocator<_Tp_nc>, _Alloc >::value
+	    && !is_same< ::std::allocator<_Tp_nc>, _Alloc >::value
   };
 };
 

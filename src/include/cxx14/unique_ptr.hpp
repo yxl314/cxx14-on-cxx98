@@ -81,6 +81,7 @@
 #define _CXX14_UNIQUE_PTR_H 1
 
 #include <cstddef>
+#include "pre47_compat.hpp"
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
 #include <functional>	// C++98 标准头：std::less
@@ -126,14 +127,10 @@ namespace cxx14
       operator _Tp*() const { return 0; }
   };
 
-#if defined(__GNUC__) && !defined(__clang__)
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wc++11-compat"
-#endif
+CXX14_DIAG_PUSH
+CXX14_DIAG_IGNORE_CXX11COMPAT
   const _Nullptr_obj nullptr = _Nullptr_obj();
-#if defined(__GNUC__) && !defined(__clang__)
-# pragma GCC diagnostic pop
-#endif
+CXX14_DIAG_POP
 #endif // __cplusplus >= 201103L
 } // namespace cxx14
 

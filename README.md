@@ -15,7 +15,9 @@
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 60.5%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |
-| 本项目自测 | `ctest` **8/8 通过**（7 个模块/整体测试 + GCC 测试集 gate） |
+| 本项目自测 | `ctest` **9/9 通过**（8 个模块/整体/场景测试 + GCC 测试集 gate） |
+| 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
+| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：全部自测通过、valgrind 无泄漏、GCC 原生测试 66/68（2 项为测试设施依赖 C++11），见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
 
 ## 目录
 
@@ -44,6 +46,21 @@ python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
 使用者只需 `target_link_libraries(app cxx14::smart_ptr)`。
+
+## 老编译器兼容（GCC 4.4.7 / CentOS 6）
+
+源码按 GCC 6.4 libstdc++ 改造，其中用到的 `__atomic_*`、`__is_final` 等
+是 GCC 4.7 才引入的；为了在 CentOS 6 这类老环境可用，`src/include/cxx14/`
+提供 `pre47_compat.hpp`：
+
+- 缺失时补 `__ATOMIC_*` 内存序常量（0..5，与 `cxx14::memory_order` 一致），
+  原子语义由 `ext_shim.hpp` 的同名 C++98 包装走自研原子模块（`__sync_*` / 自旋锁）；
+- 老 GCC 上 `__is_final(T)` 退化为 0；
+- `#pragma GCC diagnostic push/pop`（GCC 4.6 才有）用 `CXX14_DIAG_*` 宏退化；
+- `make_shared<const T>` 的 `std::allocator<const T>` 陷阱用 `remove_cv` 规避。
+
+实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：全部自测 0 警告通过，
+`diamond_resource_test` 在 `-O0/-O1/-O2/-O3` 各 3 轮均通过，valgrind 0 error/0 leak。
 
 ## 工作流约定
 
