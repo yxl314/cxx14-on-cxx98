@@ -5,6 +5,7 @@
 // 的自测 TU。覆盖：
 //   * 默认构造、裸指针构造、operator* / operator->、安全布尔
 //   * 自定义删除器（含无默认构造的删除器）
+//   * 引用形删除器 unique_ptr<T, D&>（单对象 / 数组、移动构造、移动赋值、swap）
 //   * 移动构造 / 移动赋值（cxx14::tag 形态）、自移动赋值
 //   * 转换移动构造 / 转换移动赋值（Derived -> Base）
 //   * release / reset / swap（成员 + 自由函数）
@@ -18,7 +19,11 @@
 //     cxx14::unique_ptr<T> p(cxx14::make_unique<T>(args...));
 // 或先默认构造再赋值：
 //     cxx14::unique_ptr<T> p;  p = cxx14::make_unique<T>(args...);
-//   * 六个比较运算符（同型 / 跨型）、get_deleter 的 const / 非 const 重载
+//   * 六个比较运算符（同型 / 跨型）、与空指针常量 0 的比较、get_deleter 的
+//     const / 非 const 重载、hash 特化
+//
+// 同一份 TU 同时支持 -std=c++98 与 -std=c++11 编译（头文件按 __cplusplus 分档，
+// C++11 下不定义任何宏或对象）。
 //
 // 编译运行（零告警、退出码 0 为通过）：
 //   g++ -std=c++98 -Wall -Wextra -pedantic -Werror
@@ -135,6 +140,21 @@ private:
   int* _M_counter;
 };
 
+// 引用形删除器：unique_ptr<int, RefDeleter&>，删除器对象由外部持有。
+struct RefDeleter
+{
+  explicit RefDeleter(int& __counter) : _M_counter(&__counter) { }
+
+  void operator()(int* __p) const
+  {
+    ++*_M_counter;
+    delete __p;
+  }
+
+private:
+  int* _M_counter;
+};
+
 /* ─────────────────────────── 各测试段 ─────────────────────────── */
 
 void
@@ -233,6 +253,40 @@ test_no_default_deleter()
     CHECK(*__r == 3);
   }
   CHECK(__counter == 2);	// __r 析构会再删一次
+}
+
+void
+test_reference_deleter()
+{
+  int __counter = 0;
+  RefDeleter __del(__counter);
+  {
+    // 引用形删除器：GCC 依赖 C++11 引用折叠（deleter_type& / const deleter_type&），
+    // C++98 侧用 _Deleter_arg / add_lvalue_reference / _Const_deleter_ref 展开。
+    cxx14::unique_ptr<int, RefDeleter&> __p(new int(11), __del);
+    CHECK(*__p == 11);
+    CHECK(&__p.get_deleter() == &__del);
+
+    cxx14::unique_ptr<int, RefDeleter&> __q(cxx14::move(__p));
+    CHECK(!__p);
+    CHECK(__q.get() != 0);
+    CHECK(&__q.get_deleter() == &__del);
+
+    // const 对象上的 get_deleter：引用删除器语义与 GCC 一致（仍是 D&）
+    const cxx14::unique_ptr<int, RefDeleter&>& __c = __q;
+    CHECK(&__c.get_deleter() == &__del);
+  }
+  CHECK(__counter == 1);
+
+  // 数组形制 + 引用删除器：裸指针 0 构造（FAIL-LIB 场景的 deleter 形态）
+  {
+    cxx14::unique_ptr<int[], RefDeleter&> __a(0, __del);
+    CHECK(!__a);
+    cxx14::unique_ptr<int[], RefDeleter&> __b(cxx14::move(__a));
+    CHECK(!__a);
+    CHECK(!__b);
+  }
+  CHECK(__counter == 1);
 }
 
 void
@@ -503,6 +557,7 @@ main()
   uptest::test_default_delete_conversion();
   uptest::test_custom_deleter();
   uptest::test_no_default_deleter();
+  uptest::test_reference_deleter();
   uptest::test_move_construct_and_assign();
   uptest::test_converting_move();
   uptest::test_release_reset_swap();

@@ -5,41 +5,47 @@
 // 仓库内参考副本：src/third_party/gcc-6.4/reference/bits/unique_ptr.h）。
 //
 // 【改造方式】直接以 GCC 原始文件为底稿逐行动刀：能逐字保留的 GCC 行一律
-// 保留（含全部英文 Doxygen 注释、成员 typedef、构造函数初始化列表、
-// std::tuple/std::get 的存储与访问器实现、inline 函数体、inline 比较运算符）；
-// 只有 C++98 语言层缺失的设施才替换，替换点见下方清单。
+// 保留（含英文 Doxygen 注释、成员 typedef、构造函数初始化列表、
+// cxx14::tuple 存储与 cxx14::get 访问器、内联函数体、六个比较运算符等）；
+// 只有 C++98 语言层缺失的设施才替换。
 //
-// 【C++11 → C++98 替换点（除此之外均为 GCC 原文）】
+// 【C++11 -> C++98 替换点（除此之外均为 GCC 原文）】
 //   std::move / std::forward          -> cxx14::move（tag 标记）
 //   unique_ptr&& / _Ep&& 形参          -> const cxx14::tag<...>&
 //   decltype(__test<_Del>(0))         -> unique_ptr_detail::_PointerOf 选型
-//   __and_/__or_/__not_/_Require      -> unique_ptr_detail 定元数等价物
+//   __and_ / __or_ / __not_           -> unique_ptr_detail 定元数等价物
 //   enable_if / is_* / remove_*       -> <cxx14/type_traits.hpp>
 //   函数模板默认模板实参（C++11）     -> 类模板默认实参承载 SFINAE
-//   std::tuple / std::get             -> cxx14::tuple / cxx14::get（垫片注入）
-//   constexpr / noexcept / = default  -> 去掉 / 写 {} （=delete 写私有未定义声明）
+//   std::tuple / std::get / std::add_lvalue_reference /
+//   std::common_type / std::hash      -> cxx14:: 同名最小实现
+//                                        （**不向 std 注入任何名字**）
+//   constexpr / noexcept / = default  -> 去掉 / 写 {}（=delete 写私有未定义声明）
 //   explicit operator bool            -> 安全布尔惯用法（成员指针）
-//   static_assert(cond, "msg")        -> 同名宏垫片 -> CXX14_STATIC_ASSERT_DEPENDENT
-//   nullptr_t 相关重载                -> nullptr_t 垫片（指向不完整标记类型的指针）
-//   __glibcxx_assert / _GLIBCXX_DEBUG_PEDASSERT -> 沿用 libstdc++ 定义；
-//                                              非 libstdc++ 环境补 assert 版
-//   std::hash<unique_ptr<...>>        -> cxx14::hash 最小实现（垫片注入 std）
+//   static_assert(cond, "msg")        -> 文件私有宏 CXX14_UNIQUE_PTR_STATIC_ASSERT
+//                                        （不定义 static_assert 宏；消息字符串作为
+//                                         宏实参保留 GCC 原文，文件末 #undef）
+//   nullptr / nullptr_t               -> cxx14 作用域内的对象 / 类型替身（无宏）
+//   __glibcxx_assert / _GLIBCXX_DEBUG_PEDASSERT -> 沿用 libstdc++ 的定义
 //   make_unique 变参模板              -> 0~8 元固定重载 + variadic::construct
+//   引用形删除器 unique_ptr<T, D&>    -> _Ref_tuple 存储 + add_lvalue_reference /
+//                                        _Const_deleter_ref / _Deleter_arg 展开
+//                                        （C++11 引用折叠的 C++98 等价物）
 //
 // 【已知降级 / 限制（C++98 语言限制所致）】
 //   1) 不可拷贝（GCC 的 = delete 改为私有未定义声明），故不能按值返回；
 //      make_unique 返回 cxx14::rvalue<unique_ptr<...> > 载体，调用点用
 //      unique_ptr<X> p(make_unique<X>(...)) 或 p = make_unique<X>(...)。
 //   2) 删除器在移动构造/赋值中按拷贝处理（C++98 无删除器移动语义）。
-//   3) 引用形删除器 unique_ptr<T, D&> 不支持：GCC 源码依赖 C++11 引用折叠
-//      （deleter_type& / const deleter_type&），C++98 无法表达。
-//   4) 安全布尔允许 bool b = u;（GCC 的 explicit operator bool 不允许），
-//      但禁止隐式转成算术类型；if/!/&&/|| 用法不变。
-//   5) 函数模板默认模板实参、decltype 等改为类模板默认实参 / 探测选型，
-//      调用点形状不变。
-//   6) unique_ptr<T[]> 的模板裸指针构造额外接受整型空指针常量（0/NULL）：
-//      C++98 无法从类型上区分字面量 0 与其他整数，故 int/long 实参都按
-//      空指针处理（GCC 测试集 unique_ptr/cons/ptr_deleter 的要求）。
+//   3) 安全布尔允许 bool b = u;（GCC 的 explicit operator bool 不允许），
+//      但禁止隐式转成算术类型；if / ! / && / || 用法不变。
+//   4) C++98 无 nullptr 关键字：用 cxx14::nullptr 对象（可转任意指针），
+//      nullptr_t 在 C++98 侧取 void*。u == 0 / u != 0 / u = 0 可用；
+//      代价是 u = 任意 T* 也能编译（GCC 会拒绝），属文档化差异。
+//   5) 数组形态的模板裸指针构造额外接受整型空指针常量（0/NULL）：C++98 无法
+//      从类型上区分字面量 0 与其他整数，故 int/long 实参都按空指针处理
+//      （GCC 测试集 unique_ptr/cons/ptr_deleter 的要求）。
+//   6) 本头同时支持 -std=c++98 与 -std=c++11 编译：C++11 下不定义任何宏或
+//      对象，nullptr/nullptr_t 走关键字与 std::nullptr_t。
 //
 // 原始版权与许可声明（GCC 原文，逐字保留）：
 // unique_ptr implementation -*- C++ -*-
@@ -84,22 +90,63 @@
 #include <cxx14/variadic.hpp>
 #include <cxx14/tuple.hpp>
 
-
 // ---------------------------------------------------------------------------
-// C++98 兼容垫片（SHIM）
+// C++98 兼容层
 //
-// GCC 原文里用到了若干 C++11 名字（std::tuple / std::get /
-// std::add_lvalue_reference / std::common_type / std::hash / nullptr_t /
-// static_assert / __glibcxx_assert / nullptr）。为了不改写 GCC 的对应行，
-// 这里把它们接到 cxx14 的最小实现上：C++98 的 std 里没有这些名字，故用
-// using 声明注入；宏垫片在文件末尾解除定义。本项目以 -std=c++98 构建。
+// 原则：不向 std 注入任何名字、不定义 nullptr/static_assert 之类的宏。
+// GCC 原文用到的 C++11 名字分两类处理：
+//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference /
+//      common_type / hash。GCC 原文对应行的前缀改为 cxx14::，其余字符不变。
+//   2) nullptr / nullptr_t：C++98 里用“类型 + 对象”替身，不用宏：
+//        - nullptr_t：C++11 用 std::nullptr_t（using 声明，合法）；
+//                     C++98 用 void*（类型层面的空指针替身）。
+//        - nullptr  ：C++11 起由关键字接管，不定义；C++98 用 cxx14 作用域内的
+//                     常量对象 cxx14::nullptr（不是宏），可隐式转换到任意
+//                     指针类型，从而 GCC 原文的
+//                         if (__ptr != nullptr)
+//                         std::less<pointer>()(__x.get(), nullptr)
+//                     等行可以逐字保留。
+//      C++98 的 unique_ptr(nullptr_t) 即 unique_ptr(void*)；主模板不提供该
+//      构造函数（否则 unique_ptr<Base>(new Derived) 在 void* 与 Base* 间二义），
+//      数组形态保留（其裸指针构造是模板，不受影响）。
 // ---------------------------------------------------------------------------
-#if __cplusplus <= 199711L
+namespace cxx14
+{
+#if __cplusplus >= 201103L
+  using ::std::nullptr_t;
+#else
+  // 与 ext_shim.hpp 保持**完全相同**的类型别名：允许 unique_ptr.hpp 与
+  // shared_ptr 系列头以任意顺序出现在同一 TU（同型 typedef/前向声明可重复）。
+  struct _Sp_nullptr_t;
+  typedef _Sp_nullptr_t* nullptr_t;
+
+  struct _Nullptr_obj
+  {
+    template<typename _Tp>
+      operator _Tp*() const { return 0; }
+  };
+
+#if defined(__GNUC__) && !defined(__clang__)
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wc++11-compat"
+#endif
+  const _Nullptr_obj nullptr = _Nullptr_obj();
+#if defined(__GNUC__) && !defined(__clang__)
+# pragma GCC diagnostic pop
+#endif
+#endif // __cplusplus >= 201103L
+} // namespace cxx14
+
+// GCC 原文 9 处 static_assert 的条件行改为本文件私有宏（不定义 static_assert
+// 宏）。第三个实参是 GCC 的消息字符串，不参与展开，只为让消息行保持原文；
+// 文件末尾 #undef，不污染下游。
+#define CXX14_UNIQUE_PTR_STATIC_ASSERT(cond, tag, msg) \
+	CXX14_STATIC_ASSERT_DEPENDENT((cond), tag)
 
 namespace cxx14
 {
   // std::common_type 的最小替身：GCC 的 operator< 用它求两个 pointer 的
-  // 公共类型。C++98 无 type_traits 版，这里按指针可转换性近似（够用）。
+  // 公共类型（C++98 无 std::common_type，这里按指针可转换性近似，够用）。
   template<typename _Tp, typename _Up,
 	   bool = is_convertible<_Tp, _Up>::value
 		  && is_convertible<_Up, _Tp>::value>
@@ -123,7 +170,7 @@ namespace cxx14
     struct common_type
     { typedef typename _Common_type_impl<_Tp, _Up>::type type; };
 
-  // std::hash 的最小替身：只为逐字保留 GCC 的 hash<unique_ptr<...>> 特化。
+  // std::hash 的最小替身：只为保留 GCC 的 hash<unique_ptr<...>> 特化。
   template<typename _Tp>
     struct hash;
 
@@ -135,53 +182,9 @@ namespace cxx14
       { return (std::size_t)__p; }
     };
 
-  template<typename _Result, typename _Arg>
-    struct __hash_base
-    {
-      typedef _Result result_type;
-      typedef _Arg    argument_type;
-    };
-
-  // nullptr_t 的最小替身：GCC 用它表示空指针常量类型；C++98 没有。
-  // 这里取"指向不完整标记类型的指针"：0（nullptr 宏垫片）能转换到它，
-  // 而任意 T* 都不会意外转换到它（比 void* 安全），从而让 GCC 的
-  // operator==(..., nullptr_t) 等重载可原样编译。
-  struct _Nullptr_t;
-  typedef _Nullptr_t* nullptr_t;
+  // 注：GCC 原文的 __hash_base 由 ext_shim.hpp 统一提供（cxx14 命名空间），
+  // 本头不再重复定义，避免两处定义冲突。
 } // namespace cxx14
-
-namespace std
-{
-  using cxx14::tuple;
-  using cxx14::get;
-  using cxx14::add_lvalue_reference;
-  using cxx14::common_type;
-  using cxx14::hash;
-} // namespace std
-
-// static_assert 宏垫片：参数与 GCC 的调用点完全一致（条件 + 消息字符串）；
-// 消息字符串在 C++98 里无处可放，直接丢弃。展开为 CXX14_STATIC_ASSERT_DEPENDENT
-// （依赖上下文需要 typename），tag 由宏内部拼接 __LINE__ 保证唯一。
-#define static_assert(cond, msg) \
-	CXX14_STATIC_ASSERT_DEPENDENT((cond), cxx14_static_assert_shim)
-
-// __glibcxx_assert / _GLIBCXX_DEBUG_PEDASSERT：GCC 的调试断言宏。
-// libstdc++ 的 <cstddef>/<algorithm> 已经定义好（发布配置下是空操作），
-// 这里只在非 libstdc++ 环境下补一个 assert 版替身。
-#ifndef __glibcxx_assert
-# define __glibcxx_assert(cond) assert(cond)
-#endif
-
-#ifndef _GLIBCXX_DEBUG_PEDASSERT
-# define _GLIBCXX_DEBUG_PEDASSERT(cond) assert(cond)
-#endif
-
-// nullptr 宏垫片：GCC 源码里的 nullptr 是 C++11 关键字；C++98 里写成 0
-// 即可保持同一行文本（用法都是空指针常量语境）。
-#define nullptr 0
-
-#endif // __cplusplus <= 199711L
-
 
 namespace cxx14
 {
@@ -209,16 +212,6 @@ template<typename _B1, typename _B2 = false_type, typename _B3 = false_type,
 template<typename _B>
   struct __not_ : bool_constant<!_B::value>
   { };
-
-// GCC 的 _Require 是 C++11 别名模板：
-//     template<typename... _Cond>
-//       using _Require = typename enable_if<__and_<_Cond...>::value>::type;
-// C++98 没有别名模板，用类模板 + ::type 复刻（条件为假时无 ::type -> SFINAE）。
-template<typename _B1, typename _B2 = true_type, typename _B3 = true_type>
-  struct _Require
-  {
-    typedef typename enable_if<__and_<_B1, _B2, _B3>::value>::type type;
-  };
 
 // GCC 的 _Pointer 用 decltype(__test<_Del>(0)) 取重载返回类型；C++98 没有
 // decltype，这里做“删除器是否定义嵌套 pointer”的探测 + 选型，语义等价。
@@ -260,16 +253,122 @@ template<>
   struct _Is_null_pointer_const<long> : true_type
   { };
 
+// C++98 的 cxx14::nullptr 对象（_Nullptr_obj）也按空指针常量处理；
+// C++11 下 nullptr 关键字是 std::nullptr_t，交给关键字与类型本身。
+#if __cplusplus >= 201103L
+template<>
+  struct _Is_null_pointer_const<nullptr_t> : true_type
+  { };
+#else
+template<>
+  struct _Is_null_pointer_const<_Nullptr_obj> : true_type
+  { };
+#endif
+
+// C++98 没有引用折叠：删除器类型为 D& 时 std::tuple 无法存放引用成员，
+// 用一个显式的引用存储替身替代（只在本文件内部使用）。
+template<typename _T1, typename _T2>
+  struct _Ref_tuple
+  {
+    _T1 _M_first;
+    _T2 _M_second;	// 引用类型成员（删除器为 D&）
+
+    _Ref_tuple(_T1 __a, _T2 __b) : _M_first(__a), _M_second(__b) { }
+  };
+
+template<typename _T1, typename _T2>
+  inline void
+  swap(_Ref_tuple<_T1, _T2>& __a, _Ref_tuple<_T1, _T2>& __b)
+  {
+    std::swap(__a._M_first, __b._M_first);
+    std::swap(__a._M_second, __b._M_second);
+  }
+
+template<int _I, typename _T1, typename _T2>
+  struct _Ref_tuple_get;	// 只支持 0 / 1
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_get<0, _T1, _T2>
+  {
+    static _T1& get(_Ref_tuple<_T1, _T2>& __t) { return __t._M_first; }
+    static const _T1& get(const _Ref_tuple<_T1, _T2>& __t) { return __t._M_first; }
+  };
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_get<1, _T1, _T2>
+  {
+    // _T2 本身是引用类型（D&），直接返回 _T2 即可，不能再加 &。
+    static _T2 get(_Ref_tuple<_T1, _T2>& __t) { return __t._M_second; }
+    static _T2 get(const _Ref_tuple<_T1, _T2>& __t) { return __t._M_second; }
+  };
+
+template<int _I, typename _T1, typename _T2>
+  struct _Ref_tuple_ref;
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_ref<0, _T1, _T2> { typedef _T1& type; };
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_ref<1, _T1, _T2> { typedef _T2 type; };
+
+template<int _I, typename _T1, typename _T2>
+  struct _Ref_tuple_cref;
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_cref<0, _T1, _T2> { typedef const _T1& type; };
+
+template<typename _T1, typename _T2>
+  struct _Ref_tuple_cref<1, _T1, _T2> { typedef _T2 type; };
+
+// 非引用删除器用 cxx14::tuple；引用删除器用 _Ref_tuple（tuple 不能存引用）。
+template<typename _T1, typename _T2, bool = is_reference<_T2>::value>
+  struct _Tuple_equiv
+  { typedef cxx14::tuple<_T1, _T2> type; };
+
+template<typename _T1, typename _T2>
+  struct _Tuple_equiv<_T1, _T2, true>
+  { typedef _Ref_tuple<_T1, _T2> type; };
+
+// 删除器形参：非引用 D -> const D&；引用 D& -> D&（C++11 引用折叠的等价展开）。
+template<typename _Dp, bool = is_reference<_Dp>::value>
+  struct _Deleter_arg
+  { typedef const _Dp& type; };
+
+template<typename _Dp>
+  struct _Deleter_arg<_Dp, true>
+  { typedef _Dp type; };
+
+// get_deleter() const 的返回类型：非引用 D -> const D&；引用 D& -> D&
+// （C++11 引用折叠：const 作用在引用上被忽略）。
+template<typename _Dp, bool = is_reference<_Dp>::value>
+  struct _Const_deleter_ref
+  { typedef const _Dp& type; };
+
+template<typename _Dp>
+  struct _Const_deleter_ref<_Dp, true>
+  { typedef _Dp type; };
+
 } // namespace unique_ptr_detail
 
-// 让 GCC 原文里的 __and_ / __or_ / __not_ / _Require 不用加限定名。
+// 让 GCC 原文里的 __and_ / __or_ / __not_ 不用加限定名。
 using unique_ptr_detail::__and_;
 using unique_ptr_detail::__or_;
 using unique_ptr_detail::__not_;
-using unique_ptr_detail::_Require;
 using unique_ptr_detail::_Is_null_pointer_const;
 
+// GCC 的 std::get 改前缀为 cxx14::get；引用存储（_Ref_tuple）的重载在这里补。
+template<int _I, typename _T1, typename _T2>
+  inline typename unique_ptr_detail::_Ref_tuple_ref<_I, _T1, _T2>::type
+  get(unique_ptr_detail::_Ref_tuple<_T1, _T2>& __t)
+  { return unique_ptr_detail::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
+
+template<int _I, typename _T1, typename _T2>
+  inline typename unique_ptr_detail::_Ref_tuple_cref<_I, _T1, _T2>::type
+  get(const unique_ptr_detail::_Ref_tuple<_T1, _T2>& __t)
+  { return unique_ptr_detail::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
+
 using std::size_t;
+
 
   /**
    * @addtogroup pointer_abstractions
@@ -304,9 +403,9 @@ using std::size_t;
       void
       operator()(_Tp* __ptr) const
       {
-	static_assert(!is_void<_Tp>::value,
+	CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_void<_Tp>::value, uptr_no_void,
 		      "can't delete pointer to incomplete type");
-	static_assert(sizeof(_Tp)>0,
+	CXX14_UNIQUE_PTR_STATIC_ASSERT(sizeof(_Tp)>0, uptr_size_of,
 		      "can't delete pointer to incomplete type");
 	delete __ptr;
       }
@@ -346,7 +445,7 @@ using std::size_t;
       typename enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type
 	operator()(_Up* __ptr) const
       {
-	static_assert(sizeof(_Tp)>0,
+	CXX14_UNIQUE_PTR_STATIC_ASSERT(sizeof(_Tp)>0, uptr_size_of_arr,
 		      "can't delete pointer to incomplete type");
 	delete [] __ptr;
       }
@@ -371,7 +470,7 @@ using std::size_t;
 	typedef typename unique_ptr_detail::_PointerOf<_Del, _Tp>::type type;
       };
 
-      typedef std::tuple<typename _Pointer::type, _Dp>  __tuple_type;
+      typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
 
     public:
@@ -400,7 +499,7 @@ using std::size_t;
       /// Default constructor, creates a unique_ptr that owns nothing.
       unique_ptr()
       : _M_t()
-      { static_assert(!is_pointer<deleter_type>::value,
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_no_fn_ptr,
 		     "constructed with null function pointer deleter"); }
 
       /** Takes ownership of a pointer.
@@ -413,8 +512,8 @@ using std::size_t;
       unique_ptr(pointer __p)
       : _M_t()
       {
-	std::get<0>(_M_t) = __p;
-	static_assert(!is_pointer<deleter_type>::value,
+	cxx14::get<0>(_M_t) = __p;
+	CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_no_fn_ptr2,
 		     "constructed with null function pointer deleter");
       }
 
@@ -426,8 +525,7 @@ using std::size_t;
        * The deleter will be initialized with @p __d
        */
       unique_ptr(pointer __p,
-	  typename conditional<is_reference<deleter_type>::value,
-	    deleter_type, const deleter_type&>::type __d)
+	  typename unique_ptr_detail::_Deleter_arg<_Dp>::type __d)
       : _M_t(__p, __d) { }
 
       /** Takes ownership of a pointer.
@@ -440,11 +538,13 @@ using std::size_t;
       unique_ptr(pointer __p,
 	  const cxx14::tag<typename remove_reference<deleter_type>::type>& __d)
       : _M_t(__p, __d.get())
-      { static_assert(!is_reference<deleter_type>::value,
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_rvalue_del,
 		      "rvalue deleter bound to reference"); }
 
       /// Creates a unique_ptr that owns nothing.
-      unique_ptr(nullptr_t) : _M_t() { }
+      // C++98 侧 nullptr_t 是 void*：unique_ptr(nullptr_t) 即 unique_ptr(void*)，
+      // 与 unique_ptr(pointer) 对 unique_ptr<Base>(new Derived) 会二义，故主模板
+      // 不提供该构造函数；空指针构造走 unique_ptr(pointer)（0/NULL 是空指针常量）。
 
       // Move constructors.
 
@@ -474,7 +574,7 @@ using std::size_t;
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
-	pointer& __ptr = std::get<0>(_M_t);
+	pointer& __ptr = cxx14::get<0>(_M_t);
 	if (__ptr != nullptr)
 	  get_deleter()(__ptr);
 	__ptr = pointer();
@@ -511,8 +611,8 @@ using std::size_t;
           unique_ptr&>::type
 	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
 	{
-	  reset(__u.get().release());
-	  get_deleter() = __u.get().get_deleter();
+	reset(__u.get().release());
+	get_deleter() = __u.get().get_deleter();
 	  return *this;
 	}
 
@@ -530,7 +630,7 @@ using std::size_t;
       typename add_lvalue_reference<element_type>::type
       operator*() const
       {
-	__glibcxx_assert(get() != pointer());
+	assert(get() != pointer());
 	return *get();
       }
 
@@ -545,17 +645,17 @@ using std::size_t;
       /// Return the stored pointer.
       pointer
       get() const
-      { return std::get<0>(_M_t); }
+      { return cxx14::get<0>(_M_t); }
 
       /// Return a reference to the stored deleter.
-      deleter_type&
+      typename add_lvalue_reference<deleter_type>::type
       get_deleter()
-      { return std::get<1>(_M_t); }
+      { return cxx14::get<1>(_M_t); }
 
       /// Return a reference to the stored deleter.
-      const deleter_type&
+      typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
-      { return std::get<1>(_M_t); }
+      { return cxx14::get<1>(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：改用安全布尔惯用法（成员函数指针）。
@@ -571,7 +671,7 @@ using std::size_t;
       release()
       {
 	pointer __p = get();
-	std::get<0>(_M_t) = pointer();
+	cxx14::get<0>(_M_t) = pointer();
 	return __p;
       }
 
@@ -585,7 +685,7 @@ using std::size_t;
       reset(pointer __p = pointer())
       {
 	using std::swap;
-	swap(std::get<0>(_M_t), __p);
+	swap(cxx14::get<0>(_M_t), __p);
 	if (__p != pointer())
 	  get_deleter()(__p);
       }
@@ -634,7 +734,7 @@ using std::size_t;
 	typedef typename unique_ptr_detail::_PointerOf<_Del, _Tp>::type type;
       };
 
-      typedef std::tuple<typename _Pointer::type, _Dp>  __tuple_type;
+      typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
 
       template<typename _Up>
@@ -711,7 +811,7 @@ using std::size_t;
       /// Default constructor, creates a unique_ptr that owns nothing.
       unique_ptr()
       : _M_t()
-      { static_assert(!is_pointer<deleter_type>::value,
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_no_fn_ptr,
 		      "constructed with null function pointer deleter"); }
 
       /** Takes ownership of a pointer.
@@ -734,7 +834,7 @@ using std::size_t;
       explicit
       unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0)
       : _M_t(_S_to_pointer(__p), deleter_type())
-      { static_assert(!is_pointer<deleter_type>::value,
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_ptr_ctor,
 		      "constructed with null function pointer deleter"); }
 
       /** Takes ownership of a pointer.
@@ -747,8 +847,7 @@ using std::size_t;
        */
       template<typename _Up>
       unique_ptr(_Up __p,
-                 typename conditional<is_reference<deleter_type>::value,
-                deleter_type, const deleter_type&>::type __d,
+                 typename unique_ptr_detail::_Deleter_arg<_Dp>::type __d,
 		 typename _Raw_enable<_Up>::type* = 0)
       : _M_t(_S_to_pointer(__p), __d) { }
 
@@ -765,7 +864,7 @@ using std::size_t;
 		 cxx14::tag<typename remove_reference<deleter_type>::type> const& __d,
 		 typename _Raw_enable<_Up>::type* = 0)
       : _M_t(_S_to_pointer(__p), __d.get())
-      { static_assert(!is_reference<deleter_type>::value,
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_arr_rvalue2,
 		      "rvalue deleter bound to reference"); }
 
       /// Move constructor.
@@ -773,7 +872,9 @@ using std::size_t;
       : _M_t(__u.get().release(), __u.get().get_deleter()) { }
 
       /// Creates a unique_ptr that owns nothing.
-      unique_ptr(nullptr_t) : _M_t() { }
+      // C++98 侧 nullptr_t 是 void*，若保留 unique_ptr(void*) 构造，任意 T*
+      // 都会经 void* 转换被误当成空指针（绕过数组裸指针构造的 SFINAE），故不提供；
+      // 空指针构造统一走模板构造（0/NULL/cxx14::nullptr 由 _Is_null_pointer_const 放行）。
 
       template<typename _Up, typename _Ep>
 	unique_ptr(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u,
@@ -785,7 +886,7 @@ using std::size_t;
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
-	pointer& __ptr = std::get<0>(_M_t);
+	pointer& __ptr = cxx14::get<0>(_M_t);
 	if (__ptr != nullptr)
 	  get_deleter()(__ptr);
 	__ptr = pointer();
@@ -838,27 +939,27 @@ using std::size_t;
       // Observers.
 
       /// Access an element of owned array.
-      typename std::add_lvalue_reference<element_type>::type
+      typename cxx14::add_lvalue_reference<element_type>::type
       operator[](size_t __i) const
       {
-	__glibcxx_assert(get() != pointer());
+	assert(get() != pointer());
 	return get()[__i];
       }
 
       /// Return the stored pointer.
       pointer
       get() const
-      { return std::get<0>(_M_t); }
+      { return cxx14::get<0>(_M_t); }
 
       /// Return a reference to the stored deleter.
-      deleter_type&
+      typename add_lvalue_reference<deleter_type>::type
       get_deleter()
-      { return std::get<1>(_M_t); }
+      { return cxx14::get<1>(_M_t); }
 
       /// Return a reference to the stored deleter.
-      const deleter_type&
+      typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
-      { return std::get<1>(_M_t); }
+      { return cxx14::get<1>(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：安全布尔惯用法（同主模板）。
@@ -873,7 +974,7 @@ using std::size_t;
       release()
       {
 	pointer __p = get();
-	std::get<0>(_M_t) = pointer();
+	cxx14::get<0>(_M_t) = pointer();
 	return __p;
       }
 
@@ -886,7 +987,7 @@ using std::size_t;
       // C++98 垫片：GCC 用函数模板默认模板实参做 _Require（C++11 特性），
       // 改由类模板默认实参承载；声明行与 GCC 原文逐字一致。
       // （默认实参直接落到 enable_if<...>::type 上，条件不成立时才是
-      //   SFINAE 友好的；经由 _Require::type 的间接层会变成硬错误。）
+      //   SFINAE 友好的；经由中间类模板的 ::type 会变成硬错误。）
       template <typename _Up,
                 typename = typename enable_if<
                   __or_<is_same<_Up, pointer>,
@@ -907,7 +1008,7 @@ using std::size_t;
       {
 	pointer __ptr = __p;
 	using std::swap;
-	swap(std::get<0>(_M_t), __ptr);
+	swap(cxx14::get<0>(_M_t), __ptr);
 	if (__ptr != nullptr)
 	  get_deleter()(__ptr);
       }
@@ -986,7 +1087,7 @@ using std::size_t;
 	      const unique_ptr<_Up, _Ep>& __y)
     {
       typedef typename
-	std::common_type<typename unique_ptr<_Tp, _Dp>::pointer,
+	cxx14::common_type<typename unique_ptr<_Tp, _Dp>::pointer,
 	                 typename unique_ptr<_Up, _Ep>::pointer>::type _CT;
       return std::less<_CT>()(__x.get(), __y.get());
     }
@@ -1059,13 +1160,14 @@ using std::size_t;
   /// std::hash specialization for unique_ptr.
   template<typename _Tp, typename _Dp>
     struct hash<unique_ptr<_Tp, _Dp> >
-    : public __hash_base<size_t, unique_ptr<_Tp, _Dp> >
+      // 注：GCC 原版本行在此处继承 __hash_base<size_t, unique_ptr<...>>；
+      // 该基类改由 ext_shim.hpp 统一提供，本特化不再继承，以免重复定义。
     {
       size_t
       operator()(const unique_ptr<_Tp, _Dp>& __u) const
       {
 	typedef unique_ptr<_Tp, _Dp> _UP;
-	return std::hash<typename _UP::pointer>()(__u.get());
+	return cxx14::hash<typename _UP::pointer>()(__u.get());
       }
     };
 
@@ -1229,7 +1331,4 @@ using std::size_t;
 
 #endif /* _CXX14_UNIQUE_PTR_H */
 
-#if __cplusplus <= 199711L
-#undef static_assert
-#undef nullptr
-#endif
+#undef CXX14_UNIQUE_PTR_STATIC_ASSERT
