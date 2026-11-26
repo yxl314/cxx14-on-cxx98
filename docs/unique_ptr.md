@@ -1,5 +1,12 @@
 # unique_ptr 接口与实现规格
 
+> **文档状态**：本文是移植早期（自研玩具版）的接口设计稿，部分实现细节
+> （如 `rv<T>` 载体、`nullptr_t` 重载、控制块命名）已在最终实现中调整为
+> **GCC 6.4 源码改造版**：命名空间 `cxx14`、移动用 `cxx14::tag<T>/rvalue<T>`、
+> 空指针用 `cxx14::nullptr`、控制块保留 GCC 原名 `_Sp_counted_base` 等。
+> 权威说明见 [`src/README.md`](../src/README.md)、[`docs/移植说明.md`](移植说明.md)；
+> 行为以 `src/include/cxx14/` 与 `ctest`/GCC 测试集结果为准。
+
 `unique_ptr` 是独占所有权的智能指针：同一时刻只有一个 `unique_ptr` 持有对象，
 离开作用域时按删除器释放。本库在 **C++98** 编译器上提供 **C++14 语义** 的
 `cxx14::unique_ptr`，单对象与数组两种形态都支持。

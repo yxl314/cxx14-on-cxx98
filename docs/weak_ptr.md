@@ -1,5 +1,12 @@
 # weak_ptr 接口与实现规格
 
+> **文档状态**：本文是移植早期（自研玩具版）的接口设计稿，部分实现细节
+> （如 `rv<T>` 载体、`nullptr_t` 重载、控制块命名）已在最终实现中调整为
+> **GCC 6.4 源码改造版**：命名空间 `cxx14`、移动用 `cxx14::tag<T>/rvalue<T>`、
+> 空指针用 `cxx14::nullptr`、控制块保留 GCC 原名 `_Sp_counted_base` 等。
+> 权威说明见 [`src/README.md`](../src/README.md)、[`docs/移植说明.md`](移植说明.md)；
+> 行为以 `src/include/cxx14/` 与 `ctest`/GCC 测试集结果为准。
+
 `weak_ptr` 是对 `shared_ptr` 所管对象的**非拥有观察者**：它共享控制块，但不
 增加强引用计数，因此不阻止对象销毁；需要访问对象时必须先 `lock()` 提升成
 `shared_ptr`。本库在 **C++98** 编译器上提供 **C++14 语义** 的 `cxx14::weak_ptr`，
