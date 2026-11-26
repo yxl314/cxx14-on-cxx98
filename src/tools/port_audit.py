@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""移植保真度审计：对照 GCC 6.4 原始源码与 cxx14 改造版。
+
+两个指标：
+  1. 逐字保留率 —— GCC 非注释实质行中，有多少行在改造版里逐字出现；
+     被替换的 C++11 设施（constexpr/noexcept/std::tuple/decltype/变参模板…）
+     必然降低该值，因此它衡量的是"改动量"，不是缺陷。
+  2. 结构覆盖 —— GCC 的关键类型/成员/函数名是否仍在改造版中。
+     这是硬指标：任何一项缺失都说明移植把 GCC 的结构改掉了，而不是替换语法。
+
+用法：
+  python3 src/tools/port_audit.py [--verbose]
+
+退出码：0 = 结构覆盖全绿；1 = 有结构缺失。
+"""
+
+import io
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
+REF = os.path.join(ROOT, "third_party", "gcc-6.4", "reference", "bits")
+INC = os.path.join(ROOT, "include", "cxx14")
+
+CXX11 = re.compile(
+    r"constexpr|noexcept|=\s*default|=\s*delete|decltype|static_assert|"
+    r"\bauto\b|\busing\b|&&|\.\.\.|std::move|std::forward|_Require|"
+    r"__and_|__or_|__not_|enable_if<|__cplusplus|_GLIBCXX_|#include|"
+    r"#ifndef|#define|#endif|#if ")
+
+# 每个文件"可保留却改掉"的上限（超出则审计失败）
+SOFT_LIMIT = {
+    "unique_ptr.h": 20,
+    "shared_ptr_base.h": 40,
+    "shared_ptr.h": 12,
+    "shared_ptr_atomic.h": 8,
+}
+
+PAIRS = [
+    ("unique_ptr.h", "unique_ptr.hpp"),
+    ("shared_ptr_base.h", "shared_ptr_base.hpp"),
+    ("shared_ptr.h", "shared_ptr.hpp"),
+    ("shared_ptr_atomic.h", "shared_ptr_atomic.hpp"),
+]
+
+REQUIRED = {
+    "unique_ptr.h": [
+        "default_delete", "unique_ptr", "make_unique", "_M_t", "__tuple_type",
+        "_Pointer", "_MakeUniq", "__safe_conversion_up", "__safe_conversion_raw",
+        "get_deleter", "release", "reset", "swap", "operator->", "operator*",
+    ],
+    "shared_ptr_base.h": [
+        "_Sp_counted_base", "_Sp_counted_ptr", "_Sp_counted_deleter",
+        "_Sp_counted_ptr_inplace", "_Sp_make_shared_tag", "__shared_count",
+        "__weak_count", "__shared_ptr", "__weak_ptr", "_M_pi", "_M_use_count",
+        "_M_weak_count", "enable_shared_from_this", "bad_weak_ptr",
+        "_M_get_deleter", "_M_add_ref_copy",
+    ],
+    "shared_ptr.h": [
+        "shared_ptr", "weak_ptr", "make_shared", "allocate_shared",
+        "static_pointer_cast", "dynamic_pointer_cast", "const_pointer_cast",
+        "get_deleter", "owner_less", "owner_before",
+    ],
+    "shared_ptr_atomic.h": [
+        "atomic_load", "atomic_store", "atomic_exchange",
+        "atomic_compare_exchange_strong", "atomic_compare_exchange_weak",
+        "atomic_is_lock_free",
+    ],
+}
+
+
+def strip_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    out = []
+    for line in text.split("\n"):
+        line = re.sub(r"//.*$", "", line).strip()
+        if line:
+            out.append(line)
+    return out
+
+
+def audit(ref_name, port_name, verbose=False):
+    ref_path = os.path.join(REF, ref_name)
+    port_path = os.path.join(INC, port_name)
+    ref = strip_comments(io.open(ref_path, encoding="utf-8").read())
+    port_lines = strip_comments(io.open(port_path, encoding="utf-8").read())
+    port_text = "\n".join(port_lines)
+    pset = set(port_lines)
+
+    substantive = [l for l in ref if len(l) >= 12]
+    kept = [l for l in substantive if l in pset]
+    missing_lines = [l for l in substantive if l not in pset]
+    ratio = 100.0 * len(kept) / max(1, len(substantive))
+
+    missing = [tok for tok in REQUIRED[ref_name] if tok not in port_text]
+
+    # 可保留却改掉的行：不含 C++11 专属设施、本可以逐字保留的 GCC 行
+    soft = [l for l in missing_lines if not CXX11.search(l)]
+    soft_total = len(soft)
+
+    if verbose:
+        print("  未逐字保留的 GCC 行示例:")
+        shown = 0
+        for l in substantive:
+            if l not in pset and shown < 8:
+                print("    -", l[:100])
+                shown += 1
+
+    return ratio, missing, len(substantive), len(kept), soft_total, soft
+
+
+def main():
+    verbose = "--verbose" in sys.argv
+    total_missing = 0
+    print("%-24s %-24s %8s %8s %8s %8s  %s" %
+          ("GCC 原始文件", "cxx14 改造版", "实质行", "逐字行", "保留率",
+           "可保留", "结构覆盖"))
+    total_soft = 0
+    for ref_name, port_name in PAIRS:
+        ratio, missing, n_ref, n_kept, soft_total, soft = audit(ref_name, port_name, verbose)
+        status = "OK" if not missing else "缺失: " + ", ".join(missing)
+        total_missing += len(missing)
+        total_soft += soft_total
+        print("%-24s %-24s %8d %8d %7.1f%% %8d  %s" %
+              (ref_name, port_name, n_ref, n_kept, ratio, soft_total, status))
+        if verbose and soft:
+            print("    ↑ 本可逐字保留却被改掉的行示例:")
+            for l in soft[:6]:
+                print("      -", l[:96])
+        if verbose and missing:
+            for tok in missing:
+                print("    ! 缺少符号:", tok)
+    print()
+    print()
+    print("说明：逐字保留率衡量改动量（C++11 设施必须替换）；")
+    print("     “可保留”一列是不含 C++11 专属设施、本可逐字保留却被改写的 GCC 行数，")
+    print("      它是提升保真度的抓手；结构覆盖是硬指标。")
+
+    # 硬门槛：结构缺失 或 可保留改动超限
+    bad = []
+    if total_missing:
+        bad.append("结构缺失 %d 项" % total_missing)
+    for ref_name, port_name in PAIRS:
+        ratio, missing, n_ref, n_kept, soft_total, soft = audit(ref_name, port_name)
+        if soft_total > SOFT_LIMIT[ref_name]:
+            bad.append("%s 可保留改动 %d > %d" %
+                       (port_name, soft_total, SOFT_LIMIT[ref_name]))
+    if bad:
+        print("审计未通过：" + "；".join(bad))
+        return 1
+    print("审计通过：结构覆盖齐全，可保留改动均在门槛内。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

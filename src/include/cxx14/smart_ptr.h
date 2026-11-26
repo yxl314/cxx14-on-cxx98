@@ -19,6 +19,7 @@
 #include "type_traits.hpp"
 #include "move.hpp"
 #include "variadic.hpp"
+#include "tuple.hpp"
 #include "atomic.hpp"
 
 #include "unique_ptr.hpp"
