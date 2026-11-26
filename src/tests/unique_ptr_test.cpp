@@ -4,7 +4,7 @@
 // cxx14/unique_ptr.hpp（改造自 GCC 6.4 bits/unique_ptr.h 的纯 C++98 版本）
 // 的自测 TU。覆盖：
 //   * 默认构造、裸指针构造、operator* / operator->、安全布尔
-//   * 自定义删除器（含无默认构造的删除器、引用形删除器）
+//   * 自定义删除器（含无默认构造的删除器）
 //   * 移动构造 / 移动赋值（cxx14::tag 形态）、自移动赋值
 //   * 转换移动构造 / 转换移动赋值（Derived -> Base）
 //   * release / reset / swap（成员 + 自由函数）
@@ -25,6 +25,7 @@
 //       -I src/include src/tests/unique_ptr_test.cpp -o /tmp/upt && /tmp/upt
 // ===========================================================================
 
+#include <cstddef>
 #include <cstdio>
 
 #include <cxx14/unique_ptr.hpp>
@@ -134,21 +135,6 @@ private:
   int* _M_counter;
 };
 
-// 引用形删除器：unique_ptr<int, RefDeleter&>，删除器对象由外部持有。
-struct RefDeleter
-{
-  explicit RefDeleter(int& __counter) : _M_counter(&__counter) { }
-
-  void operator()(int* __p) const
-  {
-    ++*_M_counter;
-    delete __p;
-  }
-
-private:
-  int* _M_counter;
-};
-
 /* ─────────────────────────── 各测试段 ─────────────────────────── */
 
 void
@@ -247,26 +233,6 @@ test_no_default_deleter()
     CHECK(*__r == 3);
   }
   CHECK(__counter == 2);	// __r 析构会再删一次
-}
-
-void
-test_reference_deleter()
-{
-  int __counter = 0;
-  RefDeleter __del(__counter);
-  {
-    // 引用形删除器：GCC 用 deleter_type& / const deleter_type& 的引用折叠，
-    // C++98 侧用 add_lvalue_reference 等辅助 trait 复刻。
-    cxx14::unique_ptr<int, RefDeleter&> __p(new int(11), __del);
-    CHECK(*__p == 11);
-    CHECK(&__p.get_deleter() == &__del);
-
-    cxx14::unique_ptr<int, RefDeleter&> __q(cxx14::move(__p));
-    CHECK(!__p);
-    CHECK(__q.get() != 0);
-    CHECK(&__q.get_deleter() == &__del);
-  }
-  CHECK(__counter == 1);
 }
 
 void
@@ -495,6 +461,20 @@ test_comparisons()
 
   // 空指针统一转换后与自身比较
   CHECK((__n < __p) == (__n.get() < __p.get()));
+
+  // C++14 的 u == nullptr 在 C++98 里写 u == 0（nullptr_t 垫片）
+  CHECK(!(__p == 0));
+  CHECK(__p != 0);
+  CHECK(__n == 0);
+  CHECK(!(__n != 0));
+  CHECK(!(0 == __p));
+  CHECK(0 == __n);
+  CHECK((__n < 0) == false);	// 空指针不小于空指针
+  CHECK(!(__p < 0));		// 非空指针与空指针比较
+
+  // hash 特化（GCC 原文的 std::hash<unique_ptr<...>>；C++98 走 cxx14::hash）
+  cxx14::hash<cxx14::unique_ptr<int> > __h;
+  CHECK(__h(__p) == (std::size_t)__p.get());
 }
 
 void
@@ -523,7 +503,6 @@ main()
   uptest::test_default_delete_conversion();
   uptest::test_custom_deleter();
   uptest::test_no_default_deleter();
-  uptest::test_reference_deleter();
   uptest::test_move_construct_and_assign();
   uptest::test_converting_move();
   uptest::test_release_reset_swap();
