@@ -6,7 +6,7 @@ namespace cxx14 {
 
 const char *smart_ptr_module_version()
 {
-	return "cxx14::smart_ptr 0.1.0 (vendored from GCC 6.4 libstdc++)";
+	return "cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)";
 }
 
 } // namespace cxx14

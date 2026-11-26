@@ -1,12 +1,29 @@
 #ifndef _CXX14_SMART_PTR_H
 #define _CXX14_SMART_PTR_H 1
 
-// cxx14::smart_ptr 伞头（基线：GCC 6.4 libstdc++ 的智能指针实现，
-// 命名空间 std -> cxx14）。三个基础模块接入后，本头将改为包含自研模块。
+// cxx14::smart_ptr 伞头。
+//
+// 结构：
+//   基础模块（纯 C++98，不依赖编译器内建 trait）
+//     type_traits.hpp  类型萃取
+//     move.hpp         移动语义（tag / rvalue / move）
+//     variadic.hpp     可变参数模拟（typelist + 固定元数 construct）
+//   原子模块（允许 GCC/Clang 内建 __atomic_* / __sync_*，带锁退化）
+//     atomic.hpp
+//   智能指针（由 GCC 6.4 libstdc++ 源码逐条改造为纯 C++98）
+//     unique_ptr.hpp
+//     shared_ptr_base.hpp / shared_ptr.hpp / shared_ptr_atomic.hpp
+//
+// 原始 C++14 源码与生成脚本保留在 third_party/gcc-6.4/reference/，仅作溯源。
 
-#include "bits/unique_ptr.h"
-#include "bits/shared_ptr.h"
-#include "bits/shared_ptr_atomic.h"
+#include "type_traits.hpp"
+#include "move.hpp"
+#include "variadic.hpp"
+#include "atomic.hpp"
+
+#include "unique_ptr.hpp"
+#include "shared_ptr.hpp"
+#include "shared_ptr_atomic.hpp"
 
 namespace cxx14
 {
