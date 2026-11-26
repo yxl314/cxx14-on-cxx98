@@ -37,6 +37,15 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     target_link_libraries(${t} PRIVATE cxx14::smart_ptr)
     add_test(NAME ${t} COMMAND ${t})
   endforeach()
+
+  # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")
+    add_test(NAME gcc_tests
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py
+                     --profile cxx98 --jobs 4)
+    set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -54,10 +63,4 @@ if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_g
     USES_TERMINAL
     COMMENT "运行 GCC 6.4 智能指针测试集（profile=cxx98）")
 
-  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    add_test(NAME gcc_tests
-             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py
-                     --profile cxx98 --jobs 4)
-    set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
-  endif()
 endif()

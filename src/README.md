@@ -102,17 +102,100 @@ python3 src/tools/run_gcc_tests.py --profile cxx98
 
 `src/third_party/gcc-6.4/testsuite/` 是 GCC 6.4 libstdc++ 的智能指针测试
 （`20_util/{shared_ptr,weak_ptr,unique_ptr,enable_shared_from_this,owner_less,default_delete}`
-共 137 个 `.cc`，外加 `testsuite/util/` 辅助头与实现）。运行器：
+共 137 个 `.cc`，外加 `testsuite/util/` 辅助头与实现）。运行器
+`tools/run_gcc_tests.py` 把它们接到纯 C++98 的 `cxx14::` 实现上。
+
+### 用法
 
 ```bash
-python3 src/tools/run_gcc_tests.py --profile cxx98 --list      # 列出测试
-python3 src/tools/run_gcc_tests.py --profile cxx98             # 全量
-python3 src/tools/run_gcc_tests.py --profile cxx98 --filter shared_ptr/ --jobs 8
-python3 src/tools/run_gcc_tests.py --profile cxx98 --tap       # TAP 输出
+# 列出 137 个测试及其分类（RUN / SKIP 原因）
+python3 src/tools/run_gcc_tests.py --list
+# 全量运行（默认 profile=cxx98，jobs=CPU 数）
+python3 src/tools/run_gcc_tests.py
+# 过滤 / 并行 / 失败早停 / TAP / JSON
+python3 src/tools/run_gcc_tests.py --filter shared_ptr/ --jobs 8 --max-fail 3
+python3 src/tools/run_gcc_tests.py --tap
+python3 src/tools/run_gcc_tests.py --json build/gcc-tests/cxx98/report.json
+# 移植期调试：强制执行被静态判为 C++11 的测试，观察适配器漏掉的写法
+python3 src/tools/run_gcc_tests.py --no-auto-skip
 ```
 
-- `profile=cxx98`：用 `-std=c++98` 编译被测库（纯 C++98 版本用这个）；
-- `profile=baseline`：用 `-std=c++14 -nostdinc++` + GCC 6.4 头文件树（对照基线用）；
-- 三态：PASS / FAIL / SKIP（SKIP 必须带原因）；退出码 0=无 FAIL，1=有 FAIL。
+库现在只有纯 C++98 一种构建方式，profile 也只有一个 `cxx98`：
+`g++ -std=c++98 -I src/include -I testsuite/util -D_GLIBCXX_ASSERT -pthread`，
+不链接任何库支持 TU（`libs.cpp` 只提供版本常量），testsuite/util 的
+`testsuite_hooks.cc` / `testsuite_allocator.cc` 照旧预编译后链接。
 
-也可以 `cmake --build build --target gcc_tests` 或 `ctest -R gcc_tests`（-R gcc_tests）运行。
+### 适配器
+
+对每个测试生成"适配副本"到构建目录（`build/gcc-tests/cxx98/tests/<id>/test.cc`），
+把 C++11 惯用法机械改写成 C++98：
+
+- `#include <memory>` → `<cxx14/smart_ptr.h>`，`<type_traits>` → `<cxx14/type_traits.hpp>`；
+- 智能指针/原子自由函数/转型函数：`std::` → `cxx14::`；
+- `std::move(x)` → `cxx14::move(x)`，`std::forward<T>(x)` → `x`；
+- `nullptr` → `0`（只改代码，跳过字符串/注释），并做 C++98 等价改写：
+  空声明 `T p = nullptr` → 默认构造、`p = nullptr` → `p.reset()`、
+  `p == nullptr` → `!(p)`、`p != nullptr` → `(bool)(p)`；
+- 已有 trait（`is_same/remove_reference/is_convertible/enable_if/declval/true_type` …）
+  `std::` → `cxx14::`；
+- `std::swap(a,b)` → `cxx14::swap(a,b)`（库为智能指针提供了自由 swap）；
+- `using NAME = TYPE;` → `typedef TYPE NAME;`；
+- `auto` 的常见形态：`auto x = make_shared/allocate_shared/...` 按工厂返回类型补全；
+- `unique_ptr<X> p = make_unique<X>(...)` → 直接初始化（`rvalue<>` 载体契约）；
+- 统一补 `<string>/<vector>/<iostream>/<sstream>/<functional>/<algorithm>/...`
+  等常见头（原测试依赖 C++14 `<memory>` 的传递 include）；
+- 嵌套模板右尖括号 `>>` → `> >`（C++98 语法要求）。
+
+`_GLIBCXX_ASSERT` 让 testsuite 的 `VERIFY` 展开为 `assert`，否则测试的
+`main()` 忽略 `test` 变量、断言失败会被静默吞掉。
+
+### 四态结果
+
+| 状态 | 含义 |
+| --- | --- |
+| `PASS` | 编译 + 运行（或 dg-do compile）成功 |
+| `FAIL-LIB` | 测试源码已是 C++98 可表达，失败归因于 **库**（下面有清单） |
+| `SKIP-TESTCXX11` | 测试源码依赖 C++11 语法/标准设施，无法机械适配（`&&`、`constexpr`、`decltype`、可变参数模板、`= delete`、`auto`、`std::hash`、`nullptr_t` 比较、`std::ref` 等） |
+| `SKIP-HARD` | 与移植无关：DejaGnu 负向测试（22）、`std::auto_ptr`（5）、libstdc++ 私有设施（6）、本移植明确不提供的 `operator<<`（1） |
+
+当前基线（`g++ 13.3.0 / aarch64-linux-gnu`，137 个测试，jobs=8 约 90s）：
+
+```
+总计 137： PASS 60  FAIL-LIB 8  SKIP-TESTCXX11 35  SKIP-HARD 34
+```
+
+| 目录 | 总数 | PASS | FAIL-LIB | SKIP-TESTCXX11 | SKIP-HARD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| shared_ptr | 79 | 36 | 7 | 17 | 19 |
+| weak_ptr | 7 | 3 | 0 | 2 | 2 |
+| unique_ptr | 40 | 17 | 1 | 11 | 11 |
+| enable_shared_from_this | 7 | 3 | 0 | 4 | 0 |
+| owner_less | 1 | 1 | 0 | 0 | 0 |
+| default_delete | 3 | 0 | 0 | 1 | 2 |
+
+**FAIL-LIB = 0 才是"纯 C++98 可表达的测试全部通过"**。当前 8 个（7 个根因）：
+
+| 测试 | 根因 | 最小复现 |
+| --- | --- | --- |
+| shared_ptr/comparison/less | `__shared_ptr::operator<` 用裸 `<`，未走 `std::less`（GCC 原文用 `std::less<_CT>`，测试依赖 `std::less<A*>` 定制度） | `fail_lib_repros/less_std_less.cpp` |
+| shared_ptr/cons/unique_ptr_array | `__shared_ptr(unique_ptr<_Tp1,_Del>&&)` 对数组形制 `_Tp1*` 是 `A(*)[]`，把 `unique_ptr<A[]>::pointer`（`A*`）赋进去失败 | `shared_from_unique_array.cpp` |
+| shared_ptr/cons/unique_ptr_deleter_ref_1 | `_Sp_ebo_helper<0, D&>` 派生成员形成"引用的引用"（`D&` 作为删除器类型时） | `shared_from_unique_ref_deleter.cpp` |
+| shared_ptr/creation/58594-no-rtti、shared_ptr/misc/42019 | `__shared_ptr(_Sp_make_shared_tag __tag, ...)` 用 `typeid(__tag)`（表达式），`-fno-rtti` 下非法；GCC 原文同样写法但可用 `typeid(_Sp_make_shared_tag)`（类型）替代 | `make_shared_no_rtti.cpp`（加 `-fno-rtti`） |
+| shared_ptr/creation/dr402 | `variadic::construct::in_place` 用未限定的 placement new，命中类的 `operator new`；应为 `::new (storage) T()` | `make_shared_class_operator_new.cpp` |
+| shared_ptr/creation/private | `allocate_shared` 未调用 allocator 的 `construct/destroy`，私有构造/析构函数不可达（LWG2070 场景） | `allocate_shared_private_dtor.cpp` |
+| unique_ptr/cons/ptr_deleter | `unique_ptr<T[]>` 的模板构造函数 SFINAE 不接受空指针常量 `0`（测试原 `nullptr` 被适配成 `0`） | `unique_ptr_array_null_constant.cpp` |
+
+最小复现代码放在 `src/tests/gcc/fail_lib_repros/`（每个文件头部注释写明了现象与
+期望修复方向），可以直接 `g++ -std=c++98 -I src/include <file>.cpp` 验收修复。
+
+### CMake / ctest
+
+```bash
+cmake -S src -B build
+cmake --build build --target gcc_tests          # custom target
+ctest --test-dir build -R gcc_tests --output-on-failure
+```
+
+注意：`gcc_tests` 用例的退出码跟随四态（FAIL-LIB>0 时返回 1），所以上面 8 个
+FAIL-LIB 修完前 `ctest -R gcc_tests` 是红的——这是有意的"库缺陷 gate"，
+每修一个根因就会变绿一个测试。
