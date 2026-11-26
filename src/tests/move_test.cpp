@@ -1,0 +1,392 @@
+// ===========================================================================
+// src/tests/move_test.cpp —— cxx14/move.hpp 的自测（纯 C++98）
+//
+// 覆盖：
+//   * tag 基础与幂等（move(move(x))、在“移动构造”里转调基类/成员的形态）；
+//   * 移动构造 / 移动赋值（映射自 C++14 的 T(T&&) / operator=(T&&)）；
+//   * rvalue 载体：工厂返回值 + 直接初始化、未消费时自动回收、复制即转移、
+//     赋值即转移、release()；
+//   * 自移动（自移动赋值、载体自赋值）不破坏目标对象；
+//   * 不可拷贝类型也能穿过载体返回（载体的存在意义）；
+//   * is_tag / is_rvalue 判定 trait；
+//   * 泄漏总检查（对象计数 + 缓冲分配/释放计数）。
+//
+// 负向用例（const 左值 / 字面量 / 载体拷贝初始化）**故意不放进本 TU**，
+// 否则整份自测无法通过编译；见文件末尾注释，仓库外临时文件用于人工验证。
+//
+// 编译：
+//   g++ -std=c++98 -Wall -Wextra -pedantic -I src/include src/tests/move_test.cpp -o /tmp/mv
+//   /tmp/mv
+// ===========================================================================
+
+#include <cxx14/move.hpp>
+#include <cstdio>
+
+namespace
+{
+
+int g_failures = 0;
+
+void check_impl(bool ok, const char* expr, int line)
+{
+	if (!ok)
+	{
+		++g_failures;
+		std::printf("FAIL: line %d: %s\n", line, expr);
+	}
+}
+
+#define CHECK(expr) check_impl((expr), #expr, __LINE__)
+
+// ---------------------------------------------------------------------------
+// 计数器：用于验证载体析构回收、移动后不重复释放（无泄漏、无双删）。
+// ---------------------------------------------------------------------------
+int g_obj_live = 0;   // 存活的 Buffer 对象数
+int g_buf_new = 0;    // new int 的次数（每个 Buffer 一份缓冲）
+int g_buf_free = 0;   // delete int 的次数
+
+// 模拟一个“拥有资源”的类型：C++14 里它有拷贝构造 + 移动构造。
+class Buffer
+{
+public:
+	explicit Buffer(int v) : _M_p(new int(v))
+	{
+		++g_obj_live;
+		++g_buf_new;
+	}
+
+	// 普通拷贝构造（C++14: Buffer(const Buffer&)）
+	Buffer(const Buffer& o) : _M_p(new int(*o._M_p))
+	{
+		++g_obj_live;
+		++g_buf_new;
+	}
+
+	// 对应 C++14 的 Buffer(Buffer&& o)：窃取缓冲，把源置空。
+	// 形参形状 const cxx14::tag<Buffer>& 就是后续移植 GCC 源码时要写的形态，
+	// 它能被 cxx14::move(x) 和 cxx14::rvalue<Buffer> 载体直接调用。
+	Buffer(const cxx14::tag<Buffer>& o) : _M_p(o.get()._M_p)
+	{
+		o.get()._M_p = 0;   // 移动后源对象有效但内容未指定
+		++g_obj_live;
+	}
+
+	Buffer& operator=(const Buffer& o)
+	{
+		if (this != &o)
+		{
+			int* np = new int(*o._M_p);
+			delete _M_p;
+			_M_p = np;
+			++g_buf_new;
+		}
+		return *this;
+	}
+
+	// 对应 C++14 的 Buffer& operator=(Buffer&&)
+	Buffer& operator=(const cxx14::tag<Buffer>& o)
+	{
+		if (this != &o.get())   // 自移动：保持有效
+		{
+			delete _M_p;
+			_M_p = o.get()._M_p;   // 窃取源缓冲
+			o.get()._M_p = 0;      // 源对象置空
+			++g_buf_free;
+		}
+		return *this;
+	}
+
+	~Buffer()
+	{
+		if (_M_p)
+		{
+			delete _M_p;
+			++g_buf_free;
+		}
+		--g_obj_live;
+	}
+
+	bool empty() const { return _M_p == 0; }
+	int value() const { return _M_p ? *_M_p : -1; }
+
+private:
+	int* _M_p;
+};
+
+// 读取一个 tag（不窃取），用于验证“函数形参 const tag<T>&”的调用点形状。
+int peek(const cxx14::tag<Buffer>& t)
+{
+	return t.get().value();
+}
+
+// 模拟 GCC 源码里“移动构造里再 std::move 转调”的写法：
+//   shared_ptr(shared_ptr&& r) : __shared_ptr(std::move(r))
+// 改造后：形参是 const tag<T>&，内部再 cxx14::move(形参) —— 必须幂等可用。
+int forward_peek(const cxx14::tag<Buffer>& t)
+{
+	return peek(cxx14::move(t));
+}
+
+// 载体工厂：按值返回一个 Buffer。返回载体只搬指针，不拷贝 Buffer。
+cxx14::rvalue<Buffer> make_buffer(int v)
+{
+	// 载体必须直接初始化（rvalue(T*) 是 explicit）。
+	return cxx14::rvalue<Buffer>(new Buffer(v));
+}
+
+// ---------------------------------------------------------------------------
+// 不可拷贝类型：验证“载体不需要 T 可拷贝”这个核心用途。
+// ---------------------------------------------------------------------------
+int g_nc_live = 0;
+
+class NonCopyable
+{
+public:
+	explicit NonCopyable(int v) : _M_v(v) { ++g_nc_live; }
+
+	// 对应 NonCopyable(NonCopyable&&)
+	NonCopyable(const cxx14::tag<NonCopyable>& o) : _M_v(o.get()._M_v)
+	{
+		o.get()._M_v = -1;   // 源有效但内容未指定
+		++g_nc_live;
+	}
+
+	NonCopyable& operator=(const cxx14::tag<NonCopyable>& o)
+	{
+		if (this != &o.get())
+		{
+			_M_v = o.get()._M_v;
+			o.get()._M_v = -1;
+		}
+		return *this;
+	}
+
+	~NonCopyable() { --g_nc_live; }
+
+	int value() const { return _M_v; }
+
+private:
+	// 纯 C++98 的“不可拷贝”：只声明不定义。
+	NonCopyable(const NonCopyable&);
+	NonCopyable& operator=(const NonCopyable&);
+
+	int _M_v;
+};
+
+cxx14::rvalue<NonCopyable> make_noncopyable(int v)
+{
+	return cxx14::rvalue<NonCopyable>(new NonCopyable(v));
+}
+
+} // namespace
+
+int main()
+{
+	// ---- 1) tag 基础：move(T&) 产生标记；move(tag) 幂等 -----------------
+	{
+		Buffer a(11);
+		cxx14::tag<Buffer> t1 = cxx14::move(a);
+		CHECK(&t1.get() == &a);
+		CHECK(t1.get().value() == 11);
+		CHECK(peek(cxx14::move(a)) == 11);
+		CHECK(forward_peek(cxx14::move(a)) == 11);
+
+		// move(tag) 幂等：返回的是同一个 tag<T>，仍指向同一个对象，不复制对象。
+		cxx14::tag<Buffer> t2 = cxx14::move(t1);
+		CHECK(&t2.get() == &a);
+
+		// 链式幂等：move(move(t2)) 仍是 tag<Buffer>，不会被推成 tag<tag<Buffer> >。
+		cxx14::tag<Buffer> t3 = cxx14::move(cxx14::move(t2));
+		CHECK(&t3.get() == &a);
+
+		CHECK(g_obj_live == 1);   // tag 不拥有对象，不新增 Buffer
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 2) 移动构造：T(const tag<T>&) 承接 cxx14::move(x) --------------
+	{
+		int live_before = g_obj_live;
+		Buffer a(21);
+		Buffer b(cxx14::move(a));   // 对应 Buffer y(Buffer&&)
+		CHECK(b.value() == 21);
+		CHECK(a.empty());           // 源“有效但内容未指定”（本实现置空）
+		CHECK(g_obj_live == live_before + 2);
+
+		// GCC 源码里也常见 “_Tp __tmp = std::move(__x);” 的拷贝初始化写法。
+		Buffer c = cxx14::move(b);
+		CHECK(c.value() == 21);
+		CHECK(b.empty());
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 3) 移动赋值：operator=(const tag<T>&) --------------------------
+	{
+		Buffer a(31);
+		Buffer b(32);
+		int free_before = g_buf_free;
+		b = cxx14::move(a);          // 对应 b = std::move(a)
+		CHECK(b.value() == 31);
+		CHECK(a.empty());
+		CHECK(g_buf_free == free_before + 1);   // b 的旧缓冲被释放，无泄漏
+	}
+	CHECK(g_obj_live == 0);
+	CHECK(g_buf_new == g_buf_free);
+
+	// ---- 4) 自移动：不得破坏目标对象 ------------------------------------
+	{
+		Buffer a(41);
+		Buffer& self = a;
+		a = cxx14::move(self);       // 自移动赋值
+		CHECK(a.value() == 41);      // 本实现有自赋值守卫；契约只保证“有效”
+
+		Buffer b(cxx14::move(a));
+		Buffer& self_b = b;
+		b = cxx14::move(self_b);     // 再自移动一次
+		CHECK(b.value() == 41);
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 5) 载体：工厂返回 + 直接初始化 + 未消费时自动回收 --------------
+	{
+		int live_before = g_obj_live;
+
+		// 载体作为返回值直接初始化目标：堆壳在完整表达式结束时回收。
+		Buffer a(make_buffer(51));
+		CHECK(a.value() == 51);
+		CHECK(g_obj_live == live_before + 1);
+
+		// move(载体) 幂等后消费。
+		Buffer b(cxx14::move(make_buffer(52)));
+		CHECK(b.value() == 52);
+		CHECK(g_obj_live == live_before + 2);
+	}
+	CHECK(g_obj_live == 0);
+
+	// 载体未被消费：析构自动回收
+	{
+		int live_before = g_obj_live;
+		{
+			// 直接初始化（rvalue(T*) 是 explicit，不能写成 = new Buffer(...)）。
+			cxx14::rvalue<Buffer> r(new Buffer(53));
+			CHECK(r.get().value() == 53);
+			CHECK(!r.empty());
+			CHECK(g_obj_live == live_before + 1);
+		}
+		CHECK(g_obj_live == live_before);   // 未消费，载体析构 delete 堆对象
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 6) 载体复制即转移 / 赋值即转移 / release -----------------------
+	{
+		int live_before = g_obj_live;
+		{
+			cxx14::rvalue<Buffer> r1(new Buffer(61));
+			cxx14::rvalue<Buffer> r2(r1);   // 复制即转移
+			CHECK(r1.empty());
+			CHECK(!r2.empty());
+			CHECK(r2.get().value() == 61);
+			CHECK(g_obj_live == live_before + 1);   // 仍只有一个堆对象
+
+			Buffer* raw = r2.release();     // 交出所有权
+			CHECK(raw != 0);
+			CHECK(r2.empty());
+			CHECK(raw->value() == 61);
+			delete raw;
+			CHECK(g_obj_live == live_before);   // 手工 delete 后归零
+		}
+		CHECK(g_obj_live == live_before);
+	}
+	CHECK(g_obj_live == 0);
+
+	{
+		int live_before = g_obj_live;
+		{
+			cxx14::rvalue<Buffer> r1(new Buffer(71));
+			cxx14::rvalue<Buffer> r2(new Buffer(72));
+			r2 = r1;                        // 赋值即转移：r2 旧对象被回收
+			CHECK(r1.empty());
+			CHECK(r2.get().value() == 71);
+			CHECK(g_obj_live == live_before + 1);
+
+			cxx14::rvalue<Buffer>& self = r2;
+			r2 = self;                      // 载体自赋值：不得自删
+			CHECK(!r2.empty());
+			CHECK(r2.get().value() == 71);
+		}
+		CHECK(g_obj_live == live_before);
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 7) 不可拷贝类型：载体的存在意义（不依赖 T 的拷贝构造） ---------
+	{
+		int nc_before = g_nc_live;
+
+		NonCopyable n(make_noncopyable(81));   // 从载体直接初始化
+		CHECK(n.value() == 81);
+		CHECK(g_nc_live == nc_before + 1);
+
+		NonCopyable m(cxx14::move(n));         // 移动构造
+		CHECK(m.value() == 81);
+		CHECK(n.value() == -1);                // 源有效但内容未指定
+		CHECK(g_nc_live == nc_before + 2);
+
+		NonCopyable& self = m;
+		m = cxx14::move(self);                 // 自移动
+		CHECK(m.value() == 81);
+
+		NonCopyable k(82);
+		k = cxx14::move(m);                    // 移动赋值
+		CHECK(k.value() == 81);
+		CHECK(m.value() == -1);
+	}
+	CHECK(g_nc_live == 0);
+
+	// ---- 8) 判定 trait ---------------------------------------------------
+	{
+		CHECK(cxx14::is_tag<cxx14::tag<int> >::value == 1);
+		CHECK(cxx14::is_tag<cxx14::rvalue<int> >::value == 1);    // 载体 is-a tag
+		CHECK(cxx14::is_tag<const cxx14::tag<int> >::value == 1); // 顶层 cv 被忽略
+		CHECK(cxx14::is_tag<int>::value == 0);
+		CHECK(cxx14::is_tag<int&>::value == 0);
+		CHECK(cxx14::is_rvalue<cxx14::rvalue<int> >::value == 1);
+		CHECK(cxx14::is_rvalue<cxx14::tag<int> >::value == 0);
+		CHECK(cxx14::is_rvalue<int>::value == 0);
+		CHECK(cxx14::is_rvalue<const cxx14::rvalue<int> >::value == 1);
+	}
+
+	// ---- 9) 泄漏总检查 ---------------------------------------------------
+	CHECK(g_obj_live == 0);
+	CHECK(g_buf_new == g_buf_free);
+	CHECK(g_nc_live == 0);
+
+	if (g_failures != 0)
+	{
+		std::printf("move_test: %d CHECK(s) failed\n", g_failures);
+		return 1;
+	}
+
+	std::printf("move_test: all checks passed (obj_live=%d, buf_new=%d, buf_free=%d)\n",
+	            g_obj_live, g_buf_new, g_buf_free);
+	return 0;
+}
+
+// ---------------------------------------------------------------------------
+// 负向用例（**故意不放进本 TU**，否则自测无法通过编译；请在仓库外用临时
+// 文件验证，见报告里的验证命令与期望的编译错误）：
+//
+//  (1) 移动 const 左值 —— 编译错误
+//        const Buffer c(1);
+//        Buffer d(cxx14::move(c));
+//      诊断形如：
+//        error: no matching function for call to 'move(const Buffer&)'
+//      原因：move(T&) 的 enable_if 对 const T 退化成无类型；
+//            move(const tag<T>&) 也无法把 const Buffer 推导成 tag<T>。
+//
+//  (2) move 字面量 / 临时量 —— 编译错误
+//        cxx14::move(42);        // 42 是右值，绑不到 T&
+//
+//  (3) 用拷贝初始化构造载体 —— 编译错误
+//        cxx14::rvalue<Buffer> r = new Buffer(1);   // rvalue(T*) 是 explicit
+//      必须写成直接初始化：
+//        cxx14::rvalue<Buffer> r(new Buffer(1));
+// ---------------------------------------------------------------------------
