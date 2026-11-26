@@ -694,4 +694,11 @@ struct static_assertion<true>
 		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
 			CXX14_DETAIL_UNUSED
 
+// 依赖上下文版本：条件依赖模板参数（类模板内部）时，类型名是依赖名，
+// C++98 要求加 typename。非依赖上下文请用 CXX14_STATIC_ASSERT。
+#define CXX14_STATIC_ASSERT_DEPENDENT(cond, tag)                             \
+	typedef typename ::cxx14::detail::static_assertion<(bool)(cond)>::type  \
+		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
+			CXX14_DETAIL_UNUSED
+
 #endif // _CXX14_TYPE_TRAITS_HPP
