@@ -13,8 +13,7 @@
 //   * make_shared（0~3 元参数）、allocate_shared（自定义 C++98 分配器）；
 //   * owner_before / owner_less；
 //   * shared_ptr_atomic 的原子自由函数；
-//   * unique_ptr 的 4 处互操作模板（本分支尚未合入 unique_ptr.hpp，用一个最小
-//     mock 验证模板能实例化；mock 只在测试 TU 内定义，不污染头文件）；
+//   * unique_ptr 的 4 处互操作模板（用主分支真实的 unique_ptr.hpp 验证）；
 //   * 4 线程并发拷贝/析构，计数不漂移、析构恰好一次。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
@@ -27,6 +26,7 @@
 #include <cstddef>
 #include <pthread.h>
 
+#include <cxx14/unique_ptr.hpp>
 #include <cxx14/shared_ptr.hpp>
 #include <cxx14/shared_ptr_atomic.hpp>
 #include <cxx14/move.hpp>
@@ -170,48 +170,6 @@ struct CountingAlloc
     ::operator delete(__p);
   }
 };
-
-// ---------------------------------------------------------------------------
-// unique_ptr 互操作的 mock
-// ---------------------------------------------------------------------------
-// 本分支只移植 shared_ptr；unique_ptr 由另一条分支落位。shared_ptr_base.hpp 里
-// 对 unique_ptr 只做了模板前向声明，4 处互操作都是模板成员，实例化时才要求
-// unique_ptr 完整。这里给一个接口足够的最小 mock，专门验证那 4 处模板能正确
-// 实例化（真正的 unique_ptr 语义不在本测试范围）。
-namespace cxx14
-{
-template<typename _Tp, typename _Del>
-class unique_ptr
-{
-public:
-  typedef _Tp* pointer;
-
-  unique_ptr(_Tp* __p, _Del __d) : _M_ptr(__p), _M_del(__d) { }
-
-  ~unique_ptr()
-  {
-    if (_M_ptr != 0)
-      _M_del(_M_ptr);
-  }
-
-  _Tp* get() const { return _M_ptr; }
-  _Del& get_deleter() { return _M_del; }
-
-  _Tp* release()
-  {
-    _Tp* __p = _M_ptr;
-    _M_ptr = 0;
-    return __p;
-  }
-
-private:
-  unique_ptr(const unique_ptr&);
-  unique_ptr& operator=(const unique_ptr&);
-
-  _Tp* _M_ptr;
-  _Del _M_del;
-};
-} // namespace cxx14
 
 // ---------------------------------------------------------------------------
 // 1. 构造 / 引用计数 / 拷贝 / 移动 / reset / swap

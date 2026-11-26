@@ -286,7 +286,7 @@ struct construct<T, null_type>
 	    起始地址（供 make_shared 的单次分配路径使用）。 */
 	static T* in_place(void* storage)
 	{
-		return new (storage) T();
+		return ::new (storage) T();
 	}
 };
 
@@ -308,7 +308,7 @@ struct construct<T, typelist<A1, null_type> >
 
 	static T* in_place(void* storage, const A1& a1)
 	{
-		return new (storage) T(a1);
+		return ::new (storage) T(a1);
 	}
 };
 
@@ -330,7 +330,7 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 
 	static T* in_place(void* storage, const A1& a1, const A2& a2)
 	{
-		return new (storage) T(a1, a2);
+		return ::new (storage) T(a1, a2);
 	}
 };
 
@@ -353,7 +353,7 @@ struct construct<
 
 	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3)
 	{
-		return new (storage) T(a1, a2, a3);
+		return ::new (storage) T(a1, a2, a3);
 	}
 };
 
@@ -378,7 +378,7 @@ struct construct<
 	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
 					   const A4& a4)
 	{
-		return new (storage) T(a1, a2, a3, a4);
+		return ::new (storage) T(a1, a2, a3, a4);
 	}
 };
 
@@ -406,7 +406,7 @@ struct construct<
 	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
 					   const A4& a4, const A5& a5)
 	{
-		return new (storage) T(a1, a2, a3, a4, a5);
+		return ::new (storage) T(a1, a2, a3, a4, a5);
 	}
 };
 
@@ -434,7 +434,7 @@ struct construct<
 	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
 					   const A4& a4, const A5& a5, const A6& a6)
 	{
-		return new (storage) T(a1, a2, a3, a4, a5, a6);
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6);
 	}
 };
 
@@ -463,7 +463,7 @@ struct construct<
 	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
 					   const A4& a4, const A5& a5, const A6& a6, const A7& a7)
 	{
-		return new (storage) T(a1, a2, a3, a4, a5, a6, a7);
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7);
 	}
 };
 
@@ -494,7 +494,7 @@ struct construct<
 					   const A4& a4, const A5& a5, const A6& a6, const A7& a7,
 					   const A8& a8)
 	{
-		return new (storage) T(a1, a2, a3, a4, a5, a6, a7, a8);
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7, a8);
 	}
 };
 

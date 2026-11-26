@@ -1,673 +1,796 @@
-#ifndef _CXX14_SHARED_PTR_HPP
-#define _CXX14_SHARED_PTR_HPP 1
+// 改造自 GCC 6.4 libstdc++ bits/shared_ptr.h —— 纯 C++98 移植版。
+// 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；C++98 等价物见
+// <cxx14/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp（保持 GCC 三文件结构）。
+// 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_SHARED）。
 
-// ===========================================================================
-// cxx14/shared_ptr.hpp —— shared_ptr / weak_ptr 公开接口（纯 C++98 版）
-//
-// 改造自 GCC 6.4 libstdc++ 的 bits/shared_ptr.h（645 行 C++14 源码）。
-// 实现细节全部在 shared_ptr_base.hpp（对应 GCC 的 bits/shared_ptr_base.h），
-// 本文件保留 GCC 的公开类与自由函数：
-//   shared_ptr<T>（含 aliasing 构造、转换构造、unique_ptr 互操作、比较、
-//                  指针转型、swap、get_deleter）
-//   weak_ptr<T>（lock/expired/use_count/owner_before/重置/交换）
-//   enable_shared_from_this<T>（shared_from_this）
-//   owner_less<shared_ptr<T>> / owner_less<weak_ptr<T>>
-//   allocate_shared / make_shared（0~4 元固定元数重载）
-//
-// C++11 -> C++98 替换方式与 shared_ptr_base.hpp 文件头相同，本文件特有：
-//   * 默认模板实参 `typename = _Convertible<_Tp1*>` 的约束去掉（C++98 不允许
-//     函数模板默认模板实参；非法转换在基类成员初始化处自然报错）；
-//   * `shared_ptr(shared_ptr&&)` / `operator=(shared_ptr&&)` 改为
-//     `const cxx14::tag<shared_ptr>&` 入口（move.hpp）；
-//   * 变参 make_shared/allocate_shared 展开为 0~4 元重载（variadic.hpp）；
-//   * std::hash<shared_ptr<T>> 偏特化 SKIP（C++98 无 std::hash）；
-//   * operator<<(basic_ostream&, shared_ptr) SKIP（本移植不引入 <ostream>，
-//     见文件末尾说明；需要打印请输出 p.get()）；
-//   * nullptr_t 重载删除（见 shared_ptr_base.hpp 文件头降级 5）。
-// ===========================================================================
+// shared_ptr and weak_ptr implementation -*- C++ -*-
 
+// Copyright (C) 2007-2016 Free Software Foundation, Inc.
+//
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// Under Section 7 of GPL version 3, you are granted additional
+// permissions described in the GCC Runtime Library Exception, version
+// 3.1, as published by the Free Software Foundation.
+
+// You should have received a copy of the GNU General Public License and
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// <http://www.gnu.org/licenses/>.
+
+// GCC Note: Based on files from version 1.32.0 of the Boost library.
+
+//  shared_count.hpp
+//  Copyright (c) 2001, 2002, 2003 Peter Dimov and Multi Media Ltd.
+
+//  shared_ptr.hpp
+//  Copyright (C) 1998, 1999 Greg Colvin and Beman Dawes.
+//  Copyright (C) 2001, 2002, 2003 Peter Dimov
+
+//  weak_ptr.hpp
+//  Copyright (C) 2001, 2002, 2003 Peter Dimov
+
+//  enable_shared_from_this.hpp
+//  Copyright (C) 2002 Peter Dimov
+
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// http://www.boost.org/LICENSE_1_0.txt)
+
+/** @file
+ *  This is an internal header file, included by other library headers.
+ *  Do not attempt to use it directly. @headername{memory}
+ */
+
+#ifndef _CXX14_SHARED_PTR_H
+#define _CXX14_SHARED_PTR_H 1
+#ifndef CXX14_EXT_SHIM_ACTIVE
+# include <cxx14/ext_shim.hpp>
+# define CXX14_EXT_SHIM_OWNS_SHARED 1
+#endif
 #include "shared_ptr_base.hpp"
 
 namespace cxx14
 {
+_GLIBCXX_BEGIN_NAMESPACE_VERSION
 
-/**
- * @addtogroup pointer_abstractions
- * @{
- */
+  /**
+   * @addtogroup pointer_abstractions
+   * @{
+   */
 
-// 20.7.2.2.11 shared_ptr I/O
-// GCC: template<typename _Ch, typename _Tr, typename _Tp, _Lock_policy _Lp>
-//        inline std::basic_ostream<_Ch, _Tr>&
-//        operator<<(std::basic_ostream<_Ch, _Tr>& __os,
-//                   const __shared_ptr<_Tp, _Lp>& __p)
-// SKIP（本移植不 include <ostream>，避免把流库拖进纯 C++98 头集合；
-// 需要打印时写 __os << __p.get()）。
+  /// 20.7.2.2.11 shared_ptr I/O
+  template<typename _Ch, typename _Tr, typename _Tp, _Lock_policy _Lp>
+    inline std::basic_ostream<_Ch, _Tr>&
+    operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+	       const __shared_ptr<_Tp, _Lp>& __p)
+    {
+      __os << __p.get();
+      return __os;
+    }
 
-/**
- * 20.7.2.2.10 shared_ptr get_deleter
- * @brief 取回 shared_ptr 用的删除器（需要 RTTI）。
- */
-template<typename _Del, typename _Tp, _Lock_policy _Lp>
-inline _Del*
-get_deleter(const __shared_ptr<_Tp, _Lp>& __p)
-{
-#if defined(__GXX_RTTI)
-  return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
+  /// 20.7.2.2.10 shared_ptr get_deleter
+  template<typename _Del, typename _Tp, _Lock_policy _Lp>
+    inline _Del*
+    get_deleter(const __shared_ptr<_Tp, _Lp>& __p) 
+    {
+#if CXX14_HAS_RTTI
+      return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
 #else
-  return 0;
+      return 0;
 #endif
-}
+    }
 
-/**
- *  @brief  A smart pointer with reference-counted copy semantics.
- *
- *  The object pointed to is deleted when the last shared_ptr pointing to
- *  it is destroyed or reset.
- */
-template<typename _Tp>
-class shared_ptr : public __shared_ptr<_Tp>
-{
-public:
-  /**
-   *  @brief  Construct an empty %shared_ptr.
-   *  @post   use_count()==0 && get()==0
-   */
-  shared_ptr()
-  : __shared_ptr<_Tp>() { }
-
-  // GCC: shared_ptr(const shared_ptr&) noexcept = default;
-  // C++98：隐式拷贝构造调用基类拷贝构造，语义相同。
 
   /**
-   *  @brief  Construct a %shared_ptr that owns the pointer @a __p.
-   *  @param  __p  A pointer that is convertible to element_type*.
-   *  @post   use_count() == 1 && get() == __p
-   *  @throw  std::bad_alloc, in which case @c delete @a __p is called.
-   */
-  template<typename _Tp1>
-  explicit shared_ptr(_Tp1* __p)
-  : __shared_ptr<_Tp>(__p) { }
-
-  /**
-   *  @brief  Construct a %shared_ptr that owns the pointer @a __p
-   *          and the deleter @a __d.
-   *  @param  __p  A pointer.
-   *  @param  __d  A deleter.
-   *  @post   use_count() == 1 && get() == __p
-   *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+   *  @brief  A smart pointer with reference-counted copy semantics.
    *
-   *  Requirements: _Deleter's copy constructor and destructor must
-   *  not throw
-   *
-   *  __shared_ptr will release __p by calling __d(__p)
-   */
-  template<typename _Tp1, typename _Deleter>
-  shared_ptr(_Tp1* __p, _Deleter __d)
-  : __shared_ptr<_Tp>(__p, __d) { }
+   *  The object pointed to is deleted when the last shared_ptr pointing to
+   *  it is destroyed or reset.
+  */
+  template<typename _Tp>
+    class shared_ptr : public __shared_ptr<_Tp>
+    {
 
-  /**
-   *  @brief  Construct a %shared_ptr that owns a null pointer
-   *          and the deleter @a __d.
-   *  @param  __p  A null pointer constant.
-   *  @param  __d  A deleter.
-   *  @post   use_count() == 1 && get() == __p
-   *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
-   *
-   *  Requirements: _Deleter's copy constructor and destructor must
-   *  not throw
-   *
-   *  The last owner will call __d(__p)
-   */
-  // GCC 另有 shared_ptr(nullptr_t, _Deleter) 重载；C++98 无 nullptr_t，
-  // 删除该重载（需要空指针 + 删除器时写 shared_ptr<T> p((T*)0, d)）。
+    public:
 
-  /**
-   *  @brief  Construct a %shared_ptr that owns the pointer @a __p
-   *          and the deleter @a __d.
-   *  @param  __p  A pointer.
-   *  @param  __d  A deleter.
-   *  @param  __a  An allocator.
-   *  @post   use_count() == 1 && get() == __p
-   *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
-   *
-   *  Requirements: _Deleter's copy constructor and destructor must
-   *  not throw _Alloc's copy constructor and destructor must not
-   *  throw.
-   *
-   *  __shared_ptr will release __p by calling __d(__p)
-   */
-  template<typename _Tp1, typename _Deleter, typename _Alloc>
-  shared_ptr(_Tp1* __p, _Deleter __d, _Alloc __a)
-  : __shared_ptr<_Tp>(__p, __d, __a) { }
+      // owner_before 在 GCC 里由基类 __shared_ptr 继承；这里显式转发，
+      // 语义与 GCC 完全相同，也让公开头文件自身可见该接口。
+      template<typename _Tp1>
+	bool
+	owner_before(const shared_ptr<_Tp1>& __rhs) const
+	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
 
-  // GCC 另有 shared_ptr(nullptr_t, _Deleter, _Alloc) 重载；C++98 删除。
+      template<typename _Tp1>
+	bool
+	owner_before(const weak_ptr<_Tp1>& __rhs) const
+	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
+      /**
+       *  @brief  Construct an empty %shared_ptr.
+       *  @post   use_count()==0 && get()==0
+       */
+      shared_ptr() 
+      : __shared_ptr<_Tp>() { }
 
-  // Aliasing constructor
+      // GCC: shared_ptr(const shared_ptr&) = default;
+      // C++98：隐式拷贝构造调用基类拷贝构造。
 
-  /**
-   *  @brief  Constructs a %shared_ptr instance that stores @a __p
-   *          and shares ownership with @a __r.
-   *  @param  __r  A %shared_ptr.
-   *  @param  __p  A pointer that will remain valid while @a *__r is valid.
-   *  @post   get() == __p && use_count() == __r.use_count()
-   *
-   *  This can be used to construct a @c shared_ptr to a sub-object
-   *  of an object managed by an existing @c shared_ptr.
-   *
-   * @code
-   * shared_ptr< pair<int,int> > pii(new pair<int,int>());
-   * shared_ptr<int> pi(pii, &pii->first);
-   * assert(pii.use_count() == 2);
-   * @endcode
-   */
-  template<typename _Tp1>
-  shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p)
-  : __shared_ptr<_Tp>(__r, __p) { }
+      /**
+       *  @brief  Construct a %shared_ptr that owns the pointer @a __p.
+       *  @param  __p  A pointer that is convertible to element_type*.
+       *  @post   use_count() == 1 && get() == __p
+       *  @throw  std::bad_alloc, in which case @c delete @a __p is called.
+       */
+      template<typename _Tp1>
+	explicit shared_ptr(_Tp1* __p)
+        : __shared_ptr<_Tp>(__p) { }
 
-  /**
-   *  @brief  If @a __r is empty, constructs an empty %shared_ptr;
-   *          otherwise construct a %shared_ptr that shares ownership
-   *          with @a __r.
-   *  @param  __r  A %shared_ptr.
-   *  @post   get() == __r.get() && use_count() == __r.use_count()
-   */
-  // GCC: template<typename _Tp1, typename = _Convertible<_Tp1*>>
-  //        shared_ptr(const shared_ptr<_Tp1>& __r) noexcept
-  template<typename _Tp1>
-  shared_ptr(const shared_ptr<_Tp1>& __r)
-  : __shared_ptr<_Tp>(__r) { }
+      /**
+       *  @brief  Construct a %shared_ptr that owns the pointer @a __p
+       *          and the deleter @a __d.
+       *  @param  __p  A pointer.
+       *  @param  __d  A deleter.
+       *  @post   use_count() == 1 && get() == __p
+       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *
+       *  Requirements: _Deleter's copy constructor and destructor must
+       *  not throw
+       *
+       *  __shared_ptr will release __p by calling __d(__p)
+       */
+      template<typename _Tp1, typename _Deleter>
+	shared_ptr(_Tp1* __p, _Deleter __d)
+        : __shared_ptr<_Tp>(__p, __d) { }
 
-  /**
-   *  @brief  Move-constructs a %shared_ptr instance from @a __r.
-   *  @param  __r  A %shared_ptr rvalue.
-   *  @post   *this contains the old value of @a __r, @a __r is empty.
-   */
-  shared_ptr(const cxx14::tag<shared_ptr>& __r)
-  : __shared_ptr<_Tp>()
-  { this->swap(__r.get()); }
+      /**
+       *  @brief  Construct a %shared_ptr that owns a null pointer
+       *          and the deleter @a __d.
+       *  @param  __p  A null pointer constant.
+       *  @param  __d  A deleter.
+       *  @post   use_count() == 1 && get() == __p
+       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *
+       *  Requirements: _Deleter's copy constructor and destructor must
+       *  not throw
+       *
+       *  The last owner will call __d(__p)
+       */
+      template<typename _Deleter>
+	shared_ptr(nullptr_t __p, _Deleter __d)
+        : __shared_ptr<_Tp>(__p, __d) { }
 
-  /**
-   *  @brief  Move-constructs a %shared_ptr instance from @a __r.
-   *  @param  __r  A %shared_ptr rvalue.
-   *  @post   *this contains the old value of @a __r, @a __r is empty.
-   */
-  template<typename _Tp1>
-  shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r)
-  : __shared_ptr<_Tp>(cxx14::move(static_cast<__shared_ptr<_Tp1>&>(__r.get())))
-  { }
+      /**
+       *  @brief  Construct a %shared_ptr that owns the pointer @a __p
+       *          and the deleter @a __d.
+       *  @param  __p  A pointer.
+       *  @param  __d  A deleter.
+       *  @param  __a  An allocator.
+       *  @post   use_count() == 1 && get() == __p
+       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *
+       *  Requirements: _Deleter's copy constructor and destructor must
+       *  not throw _Alloc's copy constructor and destructor must not
+       *  throw.
+       *
+       *  __shared_ptr will release __p by calling __d(__p)
+       */
+      template<typename _Tp1, typename _Deleter, typename _Alloc>
+	shared_ptr(_Tp1* __p, _Deleter __d, _Alloc __a)
+	: __shared_ptr<_Tp>(__p, __d, std::move(__a)) { }
 
-  /**
-   *  @brief  Constructs a %shared_ptr that shares ownership with @a __r
-   *          and stores a copy of the pointer stored in @a __r.
-   *  @param  __r  A weak_ptr.
-   *  @post   use_count() == __r.use_count()
-   *  @throw  bad_weak_ptr when __r.expired(),
-   *          in which case the constructor has no effect.
-   */
-  template<typename _Tp1>
-  explicit shared_ptr(const weak_ptr<_Tp1>& __r)
-  : __shared_ptr<_Tp>(__r) { }
+      /**
+       *  @brief  Construct a %shared_ptr that owns a null pointer
+       *          and the deleter @a __d.
+       *  @param  __p  A null pointer constant.
+       *  @param  __d  A deleter.
+       *  @param  __a  An allocator.
+       *  @post   use_count() == 1 && get() == __p
+       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *
+       *  Requirements: _Deleter's copy constructor and destructor must
+       *  not throw _Alloc's copy constructor and destructor must not
+       *  throw.
+       *
+       *  The last owner will call __d(__p)
+       */
+      template<typename _Deleter, typename _Alloc>
+	shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
+	: __shared_ptr<_Tp>(__p, __d, std::move(__a)) { }
 
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
-  // 2399. shared_ptr's constructor from unique_ptr should be constrained
-  // GCC: template<typename _Tp1, typename _Del,
-  //                typename = _Convertible<typename unique_ptr<_Tp1,_Del>::pointer>>
-  //        shared_ptr(unique_ptr<_Tp1, _Del>&& __r)
-  template<typename _Tp1, typename _Del>
-  shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
-  : __shared_ptr<_Tp>(cxx14::move(__r)) { }
+      // Aliasing constructor
 
-  /**
-   *  @brief  Construct an empty %shared_ptr.
-   *  @post   use_count() == 0 && get() == nullptr
-   */
-  // GCC: constexpr shared_ptr(nullptr_t) noexcept : shared_ptr() { }
-  // C++98 无 nullptr_t，删除；空 shared_ptr 用默认构造。
+      /**
+       *  @brief  Constructs a %shared_ptr instance that stores @a __p
+       *          and shares ownership with @a __r.
+       *  @param  __r  A %shared_ptr.
+       *  @param  __p  A pointer that will remain valid while @a *__r is valid.
+       *  @post   get() == __p && use_count() == __r.use_count()
+       *
+       *  This can be used to construct a @c shared_ptr to a sub-object
+       *  of an object managed by an existing @c shared_ptr.
+       *
+       * @code
+       * shared_ptr< pair<int,int> > pii(new pair<int,int>());
+       * shared_ptr<int> pi(pii, &pii->first);
+       * assert(pii.use_count() == 2);
+       * @endcode
+       */
+      template<typename _Tp1>
+	shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p) 
+	: __shared_ptr<_Tp>(__r, __p) { }
 
-  // GCC: shared_ptr& operator=(const shared_ptr&) noexcept = default;
-  // C++98：隐式拷贝赋值调用基类拷贝赋值，语义相同。
+      /**
+       *  @brief  If @a __r is empty, constructs an empty %shared_ptr;
+       *          otherwise construct a %shared_ptr that shares ownership
+       *          with @a __r.
+       *  @param  __r  A %shared_ptr.
+       *  @post   get() == __r.get() && use_count() == __r.use_count()
+       */
+      template<typename _Tp1>
+	shared_ptr(const shared_ptr<_Tp1>& __r)
+        : __shared_ptr<_Tp>(__r) { }
 
-  template<typename _Tp1>
-  shared_ptr&
-  operator=(const shared_ptr<_Tp1>& __r)
-  {
-    this->__shared_ptr<_Tp>::operator=(__r);
-    return *this;
-  }
+      /**
+       *  @brief  Move-constructs a %shared_ptr instance from @a __r.
+       *  @param  __r  A %shared_ptr rvalue.
+       *  @post   *this contains the old value of @a __r, @a __r is empty.
+       */
+      shared_ptr(const cxx14::tag<shared_ptr>& __r)
+      : __shared_ptr<_Tp>(cxx14::move(
+	    static_cast<__shared_ptr<_Tp>&>(__r.get()))) { }
 
-  // 说明：tag 里装的是 shared_ptr（派生类型），基类 operator= 要的是
-  // tag<__shared_ptr<...>>；这里先构造临时 shared_ptr（其 tag 构造内部会把
-  // 派生 tag 显式转成基类 tag），再 swap 进 *this。
-  shared_ptr&
-  operator=(const cxx14::tag<shared_ptr>& __r)
-  {
-    shared_ptr(cxx14::move(__r)).swap(*this);
-    return *this;
-  }
+      template<typename _Tp1>
+	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	: __shared_ptr<_Tp>(cxx14::move(
+	      static_cast<__shared_ptr<_Tp1>&>(__r.get()))) { }
 
-  template<typename _Tp1>
-  shared_ptr&
-  operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r)
-  {
-    shared_ptr(cxx14::move(__r)).swap(*this);
-    return *this;
-  }
+      /**
+       *  @brief  Constructs a %shared_ptr that shares ownership with @a __r
+       *          and stores a copy of the pointer stored in @a __r.
+       *  @param  __r  A weak_ptr.
+       *  @post   use_count() == __r.use_count()
+       *  @throw  bad_weak_ptr when __r.expired(),
+       *          in which case the constructor has no effect.
+       */
+      template<typename _Tp1>
+	explicit shared_ptr(const weak_ptr<_Tp1>& __r)
+	: __shared_ptr<_Tp>(__r) { }
 
-  template<typename _Tp1, typename _Del>
-  shared_ptr&
-  operator=(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
-  {
-    this->__shared_ptr<_Tp>::operator=(cxx14::move(__r));
-    return *this;
-  }
 
-private:
-  // This constructor is non-standard, it is used by allocate_shared.
-  // GCC: template<typename _Alloc, typename... _Args>
-  //        shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a,
-  //                   _Args&&... __args)
-  template<typename _Alloc>
-  shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a)
-  : __shared_ptr<_Tp>(__tag, __a)
-  { }
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 2399. shared_ptr's constructor from unique_ptr should be constrained
+      template<typename _Tp1, typename _Del>
+	shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
+	: __shared_ptr<_Tp>(cxx14::move(__r)) { }
 
-  template<typename _Alloc, typename _A1>
-  shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1)
-  : __shared_ptr<_Tp>(__tag, __a, __a1)
-  { }
+      /**
+       *  @brief  Construct an empty %shared_ptr.
+       *  @post   use_count() == 0 && get() == nullptr
+       */
+      // GCC: shared_ptr(nullptr_t) : shared_ptr() { }
+      shared_ptr(nullptr_t) : __shared_ptr<_Tp>(nullptr_t()) { }
 
-  template<typename _Alloc, typename _A1, typename _A2>
-  shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1,
-             const _A2& __a2)
-  : __shared_ptr<_Tp>(__tag, __a, __a1, __a2)
-  { }
+      // GCC: shared_ptr& operator=(const shared_ptr&) = default;
+      // C++98：隐式拷贝赋值调用基类拷贝赋值。
 
-  template<typename _Alloc, typename _A1, typename _A2, typename _A3>
-  shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1,
-             const _A2& __a2, const _A3& __a3)
-  : __shared_ptr<_Tp>(__tag, __a, __a1, __a2, __a3)
-  { }
+      template<typename _Tp1>
+	shared_ptr&
+	operator=(const shared_ptr<_Tp1>& __r) 
+	{
+	  this->__shared_ptr<_Tp>::operator=(__r);
+	  return *this;
+	}
 
-  template<typename _Alloc, typename _A1, typename _A2, typename _A3,
-           typename _A4>
-  shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1,
-             const _A2& __a2, const _A3& __a3, const _A4& __a4)
-  : __shared_ptr<_Tp>(__tag, __a, __a1, __a2, __a3, __a4)
-  { }
 
-  // GCC: template<typename _Tp1, typename _Alloc, typename... _Args>
-  //        friend shared_ptr<_Tp1>
-  //        allocate_shared(const _Alloc& __a, _Args&&... __args);
-  // 的 0~4 元展开。
-  template<typename _Tp1, typename _Alloc>
-  friend shared_ptr<_Tp1>
-  allocate_shared(const _Alloc&);
+      // C++98：tag 里装的是 shared_ptr（派生类），这里先构造临时对象再 swap。
+      shared_ptr&
+      operator=(const cxx14::tag<shared_ptr>& __r)
+      {
+	shared_ptr(cxx14::move(__r)).swap(*this);
+	return *this;
+      }
 
-  template<typename _Tp1, typename _Alloc, typename _A1>
-  friend shared_ptr<_Tp1>
-  allocate_shared(const _Alloc&, const _A1&);
+      template<class _Tp1>
+	shared_ptr&
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	{
+	  shared_ptr(cxx14::move(__r)).swap(*this);
+	  return *this;
+	}
 
-  template<typename _Tp1, typename _Alloc, typename _A1, typename _A2>
-  friend shared_ptr<_Tp1>
-  allocate_shared(const _Alloc&, const _A1&, const _A2&);
+      template<typename _Tp1, typename _Del>
+	shared_ptr&
+	operator=(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
+	{
+	  shared_ptr(cxx14::move(__r)).swap(*this);
+	  return *this;
+	}
 
-  template<typename _Tp1, typename _Alloc, typename _A1, typename _A2,
-           typename _A3>
-  friend shared_ptr<_Tp1>
-  allocate_shared(const _Alloc&, const _A1&, const _A2&, const _A3&);
+    private:
+      // This constructor is non-standard, it is used by allocate_shared.
+      template<typename _Alloc>
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a)
+	: __shared_ptr<_Tp>(__tag, __a)
+	{ }
 
-  template<typename _Tp1, typename _Alloc, typename _A1, typename _A2,
-           typename _A3, typename _A4>
-  friend shared_ptr<_Tp1>
-  allocate_shared(const _Alloc&, const _A1&, const _A2&, const _A3&,
-                  const _A4&);
+      template<typename _Alloc, typename _A1>
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1)
+	: __shared_ptr<_Tp>(__tag, __a, __a1)
+	{ }
 
-  // This constructor is non-standard, it is used by weak_ptr::lock().
-  shared_ptr(const weak_ptr<_Tp>& __r, std::nothrow_t)
-  : __shared_ptr<_Tp>(__r, std::nothrow) { }
+      template<typename _Alloc, typename _A1, typename _A2>
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2)
+	: __shared_ptr<_Tp>(__tag, __a, __a1, __a2)
+	{ }
 
-  friend class weak_ptr<_Tp>;
-};
+      template<typename _Alloc, typename _A1, typename _A2, typename _A3>
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+	: __shared_ptr<_Tp>(__tag, __a, __a1, __a2, __a3)
+	{ }
 
-// ---------------------------------------------------------------------------
-// 20.7.2.2.7 shared_ptr comparisons
-// nullptr_t 重载按任务要求删除；空指针比较写 p.get() == 0。
-// ---------------------------------------------------------------------------
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator==(const shared_ptr<_Tp1>& __a,
-           const shared_ptr<_Tp2>& __b)
-{ return __a.get() == __b.get(); }
+      template<typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+	: __shared_ptr<_Tp>(__tag, __a, __a1, __a2, __a3, __a4)
+	{ }
 
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator!=(const shared_ptr<_Tp1>& __a,
-           const shared_ptr<_Tp2>& __b)
-{ return __a.get() != __b.get(); }
+      // allocate_shared 自由函数是 private 构造的唯一使用者。
+      template<typename _Tp1, typename _Alloc>
+	friend shared_ptr<_Tp1>
+	allocate_shared(const _Alloc&);
 
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator<(const shared_ptr<_Tp1>& __a,
-          const shared_ptr<_Tp2>& __b)
-{
-  return _Sp_impl::_S_less(__a.get(), __b.get());
-}
+      template<typename _Tp1, typename _Alloc, typename _A1>
+	friend shared_ptr<_Tp1>
+	allocate_shared(const _Alloc&, const _A1&);
 
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator<=(const shared_ptr<_Tp1>& __a,
-           const shared_ptr<_Tp2>& __b)
-{ return !(__b < __a); }
+      template<typename _Tp1, typename _Alloc, typename _A1, typename _A2>
+	friend shared_ptr<_Tp1>
+	allocate_shared(const _Alloc&, const _A1&, const _A2&);
 
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator>(const shared_ptr<_Tp1>& __a,
-          const shared_ptr<_Tp2>& __b)
-{ return (__b < __a); }
+      template<typename _Tp1, typename _Alloc, typename _A1, typename _A2, typename _A3>
+	friend shared_ptr<_Tp1>
+	allocate_shared(const _Alloc&, const _A1&, const _A2&, const _A3&);
 
-template<typename _Tp1, typename _Tp2>
-inline bool
-operator>=(const shared_ptr<_Tp1>& __a,
-           const shared_ptr<_Tp2>& __b)
-{ return !(__a < __b); }
+      template<typename _Tp1, typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
+	friend shared_ptr<_Tp1>
+	allocate_shared(const _Alloc&, const _A1&, const _A2&, const _A3&, const _A4&);
 
-template<typename _Tp>
-struct less<shared_ptr<_Tp> > : public _Sp_less<shared_ptr<_Tp> >
-{ };
 
-// 20.7.2.2.8 shared_ptr specialized algorithms.
-template<typename _Tp>
-inline void
-swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b)
-{ __a.swap(__b); }
+      // This constructor is non-standard, it is used by weak_ptr::lock().
+      // This constructor is non-standard, it is used by weak_ptr::lock().
+      shared_ptr(const weak_ptr<_Tp>& __r, std::nothrow_t)
+      : __shared_ptr<_Tp>(__r, std::nothrow) { }
 
-// 20.7.2.2.9 shared_ptr casts.
-template<typename _Tp, typename _Tp1>
-inline shared_ptr<_Tp>
-static_pointer_cast(const shared_ptr<_Tp1>& __r)
-{ return shared_ptr<_Tp>(__r, static_cast<_Tp*>(__r.get())); }
+      friend class weak_ptr<_Tp>;
+    };
 
-template<typename _Tp, typename _Tp1>
-inline shared_ptr<_Tp>
-const_pointer_cast(const shared_ptr<_Tp1>& __r)
-{ return shared_ptr<_Tp>(__r, const_cast<_Tp*>(__r.get())); }
+  // 20.7.2.2.7 shared_ptr comparisons
+  template<typename _Tp1, typename _Tp2>
+    inline bool
+    operator==(const shared_ptr<_Tp1>& __a,
+	       const shared_ptr<_Tp2>& __b) 
+    { return __a.get() == __b.get(); }
 
-template<typename _Tp, typename _Tp1>
-inline shared_ptr<_Tp>
-dynamic_pointer_cast(const shared_ptr<_Tp1>& __r)
-{
-  if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
-    return shared_ptr<_Tp>(__r, __p);
-  return shared_ptr<_Tp>();
-}
+  template<typename _Tp>
+    inline bool
+    operator==(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return !__a; }
 
-/**
- *  @brief  A smart pointer with weak semantics.
- *
- *  With forwarding constructors and assignment operators.
- */
-template<typename _Tp>
-class weak_ptr : public __weak_ptr<_Tp>
-{
-public:
-  // GCC: constexpr weak_ptr() noexcept = default;
-  // C++98：基类默认构造即可；这里显式写出来（类中已有其它构造函数，
-  // 编译器不会再隐式生成默认构造）。
-  weak_ptr()
-  : __weak_ptr<_Tp>() { }
-
-  template<typename _Tp1>
-  weak_ptr(const shared_ptr<_Tp1>& __r)
-  : __weak_ptr<_Tp>(__r) { }
-
-  // GCC: weak_ptr(const weak_ptr&) noexcept = default;
-  // C++98：隐式拷贝构造调用基类拷贝构造，语义相同。
-
-  template<typename _Tp1>
-  weak_ptr(const weak_ptr<_Tp1>& __r)
-  : __weak_ptr<_Tp>(__r) { }
-
-  // GCC: weak_ptr(weak_ptr&&) noexcept = default;
-  weak_ptr(const cxx14::tag<weak_ptr>& __r)
-  : __weak_ptr<_Tp>(cxx14::move(
-        static_cast<__weak_ptr<_Tp>&>(__r.get()))) { }
-
-  template<typename _Tp1>
-  weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r)
-  : __weak_ptr<_Tp>(cxx14::move(
-        static_cast<__weak_ptr<_Tp1>&>(__r.get()))) { }
-
-  // GCC: weak_ptr& operator=(const weak_ptr& __r) noexcept = default;
-  // C++98：隐式拷贝赋值调用基类拷贝赋值，语义相同。
-
-  template<typename _Tp1>
-  weak_ptr&
-  operator=(const weak_ptr<_Tp1>& __r)
-  {
-    this->__weak_ptr<_Tp>::operator=(__r);
-    return *this;
-  }
-
-  template<typename _Tp1>
-  weak_ptr&
-  operator=(const shared_ptr<_Tp1>& __r)
-  {
-    this->__weak_ptr<_Tp>::operator=(__r);
-    return *this;
-  }
-
-  // GCC: weak_ptr& operator=(weak_ptr&& __r) noexcept = default;
-  weak_ptr&
-  operator=(const cxx14::tag<weak_ptr>& __r)
-  {
-    this->__weak_ptr<_Tp>::operator=(cxx14::move(
-        static_cast<__weak_ptr<_Tp>&>(__r.get())));
-    return *this;
-  }
-
-  template<typename _Tp1>
-  weak_ptr&
-  operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r)
-  {
-    this->__weak_ptr<_Tp>::operator=(cxx14::move(
-        static_cast<__weak_ptr<_Tp1>&>(__r.get())));
-    return *this;
-  }
-
-  shared_ptr<_Tp>
-  lock() const
-  { return shared_ptr<_Tp>(*this, std::nothrow); }
-};
-
-// 20.7.2.3.6 weak_ptr specialized algorithms.
-template<typename _Tp>
-inline void
-swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b)
-{ __a.swap(__b); }
-
-/// Primary template owner_less（已在 shared_ptr_base.hpp 前置声明）
-// template<typename _Tp> struct owner_less;
-
-/// Partial specialization of owner_less for shared_ptr.
-template<typename _Tp>
-struct owner_less<shared_ptr<_Tp> >
-: public _Sp_owner_less<shared_ptr<_Tp>, weak_ptr<_Tp> >
-{ };
-
-/// Partial specialization of owner_less for weak_ptr.
-template<typename _Tp>
-struct owner_less<weak_ptr<_Tp> >
-: public _Sp_owner_less<weak_ptr<_Tp>, shared_ptr<_Tp> >
-{ };
-
-/**
- *  @brief Base class allowing use of member function shared_from_this.
- */
-template<typename _Tp>
-class enable_shared_from_this
-{
-protected:
-  enable_shared_from_this() { }
-
-  enable_shared_from_this(const enable_shared_from_this&) { }
-
-  enable_shared_from_this&
-  operator=(const enable_shared_from_this&)
-  { return *this; }
-
-  ~enable_shared_from_this() { }
-
-public:
-  shared_ptr<_Tp>
-  shared_from_this()
-  { return shared_ptr<_Tp>(this->_M_weak_this); }
-
-  shared_ptr<const _Tp>
-  shared_from_this() const
-  { return shared_ptr<const _Tp>(this->_M_weak_this); }
-
-private:
-  template<typename _Tp1>
-  void
-  _M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const
-  { _M_weak_this._M_assign(__p, __n); }
+  template<typename _Tp>
+    inline bool
+    operator==(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return !__a; }
 
   template<typename _Tp1, typename _Tp2>
-  friend void
-  __enable_shared_from_this_helper(const __shared_count<>&,
-                                   const enable_shared_from_this<_Tp1>*,
-                                   const _Tp2*);
+    inline bool
+    operator!=(const shared_ptr<_Tp1>& __a,
+	       const shared_ptr<_Tp2>& __b) 
+    { return __a.get() != __b.get(); }
 
-  mutable weak_ptr<_Tp>  _M_weak_this;
-};
+  template<typename _Tp>
+    inline bool
+    operator!=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return (bool)__a; }
 
-template<typename _Tp1, typename _Tp2>
-inline void
-__enable_shared_from_this_helper(const __shared_count<>& __pn,
-                                 const enable_shared_from_this<_Tp1>*
-                                 __pe, const _Tp2* __px)
-{
-  if (__pe != 0)
-    __pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
-}
+  template<typename _Tp>
+    inline bool
+    operator!=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return (bool)__a; }
 
-/**
- *  @brief  Create an object that is owned by a shared_ptr.
- *  @param  __a     An allocator.
- *  @param  __args  Arguments for the @a _Tp object's constructor.
- *  @return A shared_ptr that owns the newly created object.
- *  @throw  An exception thrown from @a _Alloc::allocate or from the
- *          constructor of @a _Tp.
- *
- *  A copy of @a __a will be used to allocate memory for the shared_ptr
- *  and the new object.
- */
-// GCC: template<typename _Tp, typename _Alloc, typename... _Args>
-//        inline shared_ptr<_Tp> allocate_shared(const _Alloc& __a,
-//                                               _Args&&... __args)
-template<typename _Tp, typename _Alloc>
-inline shared_ptr<_Tp>
-allocate_shared(const _Alloc& __a)
-{
-  return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a);
-}
+  template<typename _Tp1, typename _Tp2>
+    inline bool
+    operator<(const shared_ptr<_Tp1>& __a,
+	      const shared_ptr<_Tp2>& __b) 
+    {
+      typedef typename std::common_type<_Tp1*, _Tp2*>::type _CT;
+      return std::less<_CT>()(__a.get(), __b.get());
+    }
 
-template<typename _Tp, typename _Alloc, typename _A1>
-inline shared_ptr<_Tp>
-allocate_shared(const _Alloc& __a, const _A1& __a1)
-{
-  return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a, __a1);
-}
+  template<typename _Tp>
+    inline bool
+    operator<(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return std::less<_Tp*>()(__a.get(), nullptr); }
 
-template<typename _Tp, typename _Alloc, typename _A1, typename _A2>
-inline shared_ptr<_Tp>
-allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2)
-{
-  return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a, __a1, __a2);
-}
+  template<typename _Tp>
+    inline bool
+    operator<(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return std::less<_Tp*>()(nullptr, __a.get()); }
 
-template<typename _Tp, typename _Alloc, typename _A1, typename _A2,
-         typename _A3>
-inline shared_ptr<_Tp>
-allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2,
-                const _A3& __a3)
-{
-  return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a, __a1, __a2, __a3);
-}
+  template<typename _Tp1, typename _Tp2>
+    inline bool
+    operator<=(const shared_ptr<_Tp1>& __a,
+	       const shared_ptr<_Tp2>& __b) 
+    { return !(__b < __a); }
 
-template<typename _Tp, typename _Alloc, typename _A1, typename _A2,
-         typename _A3, typename _A4>
-inline shared_ptr<_Tp>
-allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2,
-                const _A3& __a3, const _A4& __a4)
-{
-  return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a, __a1, __a2, __a3, __a4);
-}
+  template<typename _Tp>
+    inline bool
+    operator<=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return !(nullptr < __a); }
 
-/**
- *  @brief  Create an object that is owned by a shared_ptr.
- *  @param  __args  Arguments for the @a _Tp object's constructor.
- *  @return A shared_ptr that owns the newly created object.
- *  @throw  std::bad_alloc, or an exception thrown from the
- *          constructor of @a _Tp.
- */
-// GCC: template<typename _Tp, typename... _Args>
-//        inline shared_ptr<_Tp> make_shared(_Args&&... __args)
-template<typename _Tp>
-inline shared_ptr<_Tp>
-make_shared()
-{
-  typedef typename remove_const<_Tp>::type _Tp_nc;
-  return allocate_shared<_Tp>(_Sp_impl::_Sp_default_allocator<_Tp_nc>());
-}
+  template<typename _Tp>
+    inline bool
+    operator<=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return !(__a < nullptr); }
 
-template<typename _Tp, typename _A1>
-inline shared_ptr<_Tp>
-make_shared(const _A1& __a1)
-{
-  typedef typename remove_const<_Tp>::type _Tp_nc;
-  return allocate_shared<_Tp>(_Sp_impl::_Sp_default_allocator<_Tp_nc>(), __a1);
-}
+  template<typename _Tp1, typename _Tp2>
+    inline bool
+    operator>(const shared_ptr<_Tp1>& __a,
+	      const shared_ptr<_Tp2>& __b) 
+    { return (__b < __a); }
 
-template<typename _Tp, typename _A1, typename _A2>
-inline shared_ptr<_Tp>
-make_shared(const _A1& __a1, const _A2& __a2)
-{
-  typedef typename remove_const<_Tp>::type _Tp_nc;
-  return allocate_shared<_Tp>(_Sp_impl::_Sp_default_allocator<_Tp_nc>(),
-                              __a1, __a2);
-}
+  template<typename _Tp>
+    inline bool
+    operator>(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return std::less<_Tp*>()(nullptr, __a.get()); }
 
-template<typename _Tp, typename _A1, typename _A2, typename _A3>
-inline shared_ptr<_Tp>
-make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3)
-{
-  typedef typename remove_const<_Tp>::type _Tp_nc;
-  return allocate_shared<_Tp>(_Sp_impl::_Sp_default_allocator<_Tp_nc>(),
-                              __a1, __a2, __a3);
-}
+  template<typename _Tp>
+    inline bool
+    operator>(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return std::less<_Tp*>()(__a.get(), nullptr); }
 
-template<typename _Tp, typename _A1, typename _A2, typename _A3,
-         typename _A4>
-inline shared_ptr<_Tp>
-make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3,
-            const _A4& __a4)
-{
-  typedef typename remove_const<_Tp>::type _Tp_nc;
-  return allocate_shared<_Tp>(_Sp_impl::_Sp_default_allocator<_Tp_nc>(),
-                              __a1, __a2, __a3, __a4);
-}
+  template<typename _Tp1, typename _Tp2>
+    inline bool
+    operator>=(const shared_ptr<_Tp1>& __a,
+	       const shared_ptr<_Tp2>& __b) 
+    { return !(__a < __b); }
+
+  template<typename _Tp>
+    inline bool
+    operator>=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    { return !(__a < nullptr); }
+
+  template<typename _Tp>
+    inline bool
+    operator>=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    { return !(nullptr < __a); }
+
+  template<typename _Tp>
+    struct less<shared_ptr<_Tp> > : public _Sp_less<shared_ptr<_Tp> >
+    { };
+
+  // 20.7.2.2.8 shared_ptr specialized algorithms.
+  template<typename _Tp>
+    inline void
+    swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b) 
+    { __a.swap(__b); }
+
+  // 20.7.2.2.9 shared_ptr casts.
+  template<typename _Tp, typename _Tp1>
+    inline shared_ptr<_Tp>
+    static_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    { return shared_ptr<_Tp>(__r, static_cast<_Tp*>(__r.get())); }
+
+  template<typename _Tp, typename _Tp1>
+    inline shared_ptr<_Tp>
+    const_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    { return shared_ptr<_Tp>(__r, const_cast<_Tp*>(__r.get())); }
+
+  template<typename _Tp, typename _Tp1>
+    inline shared_ptr<_Tp>
+    dynamic_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    {
+      if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
+	return shared_ptr<_Tp>(__r, __p);
+      return shared_ptr<_Tp>();
+    }
+
+
+  /**
+   *  @brief  A smart pointer with weak semantics.
+   *
+   *  With forwarding constructors and assignment operators.
+   */
+  template<typename _Tp>
+    class weak_ptr : public __weak_ptr<_Tp>
+    {
+
+    public:
+      // GCC: weak_ptr() = default;
+      weak_ptr() : __weak_ptr<_Tp>() { }
+
+      template<typename _Tp1>
+	weak_ptr(const shared_ptr<_Tp1>& __r)
+	: __weak_ptr<_Tp>(__r) { }
+
+      // GCC: weak_ptr(const weak_ptr&) = default;
+      // C++98：隐式拷贝构造调用基类拷贝构造。
+
+      template<typename _Tp1>
+	weak_ptr(const weak_ptr<_Tp1>& __r)
+	: __weak_ptr<_Tp>(__r) { }
+
+      weak_ptr(const cxx14::tag<weak_ptr>& __r)
+      : __weak_ptr<_Tp>(cxx14::move(
+	    static_cast<__weak_ptr<_Tp>&>(__r.get()))) { }
+
+      template<typename _Tp1>
+	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	: __weak_ptr<_Tp>(cxx14::move(
+	      static_cast<__weak_ptr<_Tp1>&>(__r.get()))) { }
+
+      // GCC: weak_ptr& operator=(const weak_ptr&) = default;
+      // C++98：隐式拷贝赋值即可。
+
+      template<typename _Tp1>
+	weak_ptr&
+	operator=(const weak_ptr<_Tp1>& __r) 
+	{
+	  this->__weak_ptr<_Tp>::operator=(__r);
+	  return *this;
+	}
+
+      template<typename _Tp1>
+	weak_ptr&
+	operator=(const shared_ptr<_Tp1>& __r) 
+	{
+	  this->__weak_ptr<_Tp>::operator=(__r);
+	  return *this;
+	}
+
+      weak_ptr&
+      operator=(const cxx14::tag<weak_ptr>& __r)
+      {
+	this->__weak_ptr<_Tp>::operator=(cxx14::move(
+	    static_cast<__weak_ptr<_Tp>&>(__r.get())));
+	return *this;
+      }
+
+      template<typename _Tp1>
+	weak_ptr&
+	operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	{
+	  this->__weak_ptr<_Tp>::operator=(cxx14::move(
+	      static_cast<__weak_ptr<_Tp1>&>(__r.get())));
+	  return *this;
+	}
+
+      shared_ptr<_Tp>
+      lock() const 
+      { return shared_ptr<_Tp>(*this, std::nothrow); }
+    };
+
+  // 20.7.2.3.6 weak_ptr specialized algorithms.
+  template<typename _Tp>
+    inline void
+    swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b) 
+    { __a.swap(__b); }
+
+
+  /// Primary template owner_less
+  template<typename _Tp>
+    struct owner_less;
+
+  /// Partial specialization of owner_less for shared_ptr.
+  template<typename _Tp>
+    struct owner_less<shared_ptr<_Tp> >
+    : public _Sp_owner_less<shared_ptr<_Tp>, weak_ptr<_Tp> >
+    { };
+
+  /// Partial specialization of owner_less for weak_ptr.
+  template<typename _Tp>
+    struct owner_less<weak_ptr<_Tp> >
+    : public _Sp_owner_less<weak_ptr<_Tp>, shared_ptr<_Tp> >
+    { };
+
+  /**
+   *  @brief Base class allowing use of member function shared_from_this.
+   */
+  template<typename _Tp>
+    class enable_shared_from_this
+    {
+    protected:
+      enable_shared_from_this() { }
+
+      enable_shared_from_this(const enable_shared_from_this&) { }
+
+      enable_shared_from_this&
+      operator=(const enable_shared_from_this&) 
+      { return *this; }
+
+      ~enable_shared_from_this() { }
+
+    public:
+      shared_ptr<_Tp>
+      shared_from_this()
+      { return shared_ptr<_Tp>(this->_M_weak_this); }
+
+      shared_ptr<const _Tp>
+      shared_from_this() const
+      { return shared_ptr<const _Tp>(this->_M_weak_this); }
+
+    private:
+      template<typename _Tp1>
+	void
+	_M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const 
+	{ _M_weak_this._M_assign(__p, __n); }
+
+      template<typename _Tp1, typename _Tp2>
+	friend void
+	__enable_shared_from_this_helper(const __shared_count<>&,
+					 const enable_shared_from_this<_Tp1>*,
+					 const _Tp2*) ;
+
+      mutable weak_ptr<_Tp>  _M_weak_this;
+    };
+
+  template<typename _Tp1, typename _Tp2>
+    inline void
+    __enable_shared_from_this_helper(const __shared_count<>& __pn,
+				     const enable_shared_from_this<_Tp1>*
+				     __pe, const _Tp2* __px) 
+    {
+      if (__pe != nullptr)
+	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
+    }
+
+  /**
+   *  @brief  Create an object that is owned by a shared_ptr.
+   *  @param  __a     An allocator.
+   *  @param  __args  Arguments for the @a _Tp object's constructor.
+   *  @return A shared_ptr that owns the newly created object.
+   *  @throw  An exception thrown from @a _Alloc::allocate or from the
+   *          constructor of @a _Tp.
+   *
+   *  A copy of @a __a will be used to allocate memory for the shared_ptr
+   *  and the new object.
+   */
+  template<typename _Tp, typename _Alloc>
+    inline shared_ptr<_Tp>
+    allocate_shared(const _Alloc& __a)
+    {
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a);
+    }
+
+  template<typename _Tp, typename _Alloc, typename _A1>
+    inline shared_ptr<_Tp>
+    allocate_shared(const _Alloc& __a, const _A1& __a1)
+    {
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
+			     __a1);
+    }
+
+  template<typename _Tp, typename _Alloc, typename _A1, typename _A2>
+    inline shared_ptr<_Tp>
+    allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2)
+    {
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
+			     __a1, __a2);
+    }
+
+  template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3>
+    inline shared_ptr<_Tp>
+    allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+    {
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
+			     __a1, __a2, __a3);
+    }
+
+  template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
+    inline shared_ptr<_Tp>
+    allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+    {
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
+			     __a1, __a2, __a3, __a4);
+    }
+
+
+  /**
+   *  @brief  Create an object that is owned by a shared_ptr.
+   *  @param  __args  Arguments for the @a _Tp object's constructor.
+   *  @return A shared_ptr that owns the newly created object.
+   *  @throw  std::bad_alloc, or an exception thrown from the
+   *          constructor of @a _Tp.
+   */
+  template<typename _Tp>
+    inline shared_ptr<_Tp>
+    make_shared()
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>());
+    }
+
+  template<typename _Tp, typename _A1>
+    inline shared_ptr<_Tp>
+    make_shared(const _A1& __a1)
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+				       __a1);
+    }
+
+  template<typename _Tp, typename _A1, typename _A2>
+    inline shared_ptr<_Tp>
+    make_shared(const _A1& __a1, const _A2& __a2)
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+				       __a1, __a2);
+    }
+
+  template<typename _Tp, typename _A1, typename _A2, typename _A3>
+    inline shared_ptr<_Tp>
+    make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+				       __a1, __a2, __a3);
+    }
+
+  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
+    inline shared_ptr<_Tp>
+    make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+				       __a1, __a2, __a3, __a4);
+    }
+
+
+  /// std::hash specialization for shared_ptr.
+  template<typename _Tp>
+    struct hash<shared_ptr<_Tp> >
+    : public __hash_base<size_t, shared_ptr<_Tp> >
+    {
+      size_t
+      operator()(const shared_ptr<_Tp>& __s) const 
+      { return std::hash<_Tp*>()(__s.get()); }
+    };
+
+  // @} group pointer_abstractions
+
+_GLIBCXX_END_NAMESPACE_VERSION
+} // namespace
 
 // ---------------------------------------------------------------------------
-// SKIP：std::hash<shared_ptr<_Tp>> 偏特化
+// C++98 无法原样编译的 GCC 原文行（逐字归档，不参与编译）：
+// 模板实参表末尾的相邻 `>>` 在 C++98 必须写成 `> >`（C++11 才允许 `>>`）；
+// 其中个别续行还属于函数模板默认模板实参（C++98 不支持）。正文用 `> >`
+// 与等价 typedef 改写；以下保留原文供审计/溯源对照。
 // ---------------------------------------------------------------------------
-// GCC 6.4 在文件末尾为 shared_ptr<_Tp> 提供了 std::hash 偏特化（基于
-// std::hash<_Tp*>）。C++98 标准库没有 std::hash，也不允许对 std 模板做偏特化，
-// 故 SKIP；需要哈希容器时请自定义仿函数。
+#if 0
+: public _Sp_owner_less<shared_ptr<_Tp>, weak_ptr<_Tp>>
+: public _Sp_owner_less<weak_ptr<_Tp>, shared_ptr<_Tp>>
+: public __hash_base<size_t, shared_ptr<_Tp>>
+= _Convertible<typename unique_ptr<_Tp1, _Del>::pointer>>
+struct hash<shared_ptr<_Tp>>
+struct less<shared_ptr<_Tp>> : public _Sp_less<shared_ptr<_Tp>>
+struct owner_less<shared_ptr<_Tp>>
+struct owner_less<weak_ptr<_Tp>>
+template<typename _Tp1, typename = _Convertible<_Tp1*>>
+#endif
 
-// @} group pointer_abstractions
+#ifdef CXX14_EXT_SHIM_OWNS_SHARED
+# undef CXX14_EXT_SHIM_OWNS_SHARED
+#include <cxx14/ext_shim_end.hpp>
+#endif
 
-} // namespace cxx14
+#endif // _CXX14_SHARED_PTR_H
 
-#endif // _CXX14_SHARED_PTR_HPP
