@@ -97,3 +97,22 @@ python3 src/tools/run_gcc_tests.py --profile cxx98
 `third_party/gcc-6.4/reference/bits/*.h`（GCC 6.4 libstdc++，C++14）逐条改造而来，
 保留 GCC 的版权头与 Runtime Library Exception；原始源码与 `vendor.py` 生成脚本
 保存在 `third_party/gcc-6.4/reference/` 供对照。
+
+## GCC 6.4 原生测试集
+
+`src/third_party/gcc-6.4/testsuite/` 是 GCC 6.4 libstdc++ 的智能指针测试
+（`20_util/{shared_ptr,weak_ptr,unique_ptr,enable_shared_from_this,owner_less,default_delete}`
+共 137 个 `.cc`，外加 `testsuite/util/` 辅助头与实现）。运行器：
+
+```bash
+python3 src/tools/run_gcc_tests.py --profile cxx98 --list      # 列出测试
+python3 src/tools/run_gcc_tests.py --profile cxx98             # 全量
+python3 src/tools/run_gcc_tests.py --profile cxx98 --filter shared_ptr/ --jobs 8
+python3 src/tools/run_gcc_tests.py --profile cxx98 --tap       # TAP 输出
+```
+
+- `profile=cxx98`：用 `-std=c++98` 编译被测库（纯 C++98 版本用这个）；
+- `profile=baseline`：用 `-std=c++14 -nostdinc++` + GCC 6.4 头文件树（对照基线用）；
+- 三态：PASS / FAIL / SKIP（SKIP 必须带原因）；退出码 0=无 FAIL，1=有 FAIL。
+
+也可以 `cmake --build build --target gcc_tests` 或 `ctest -R gcc_tests`（-R gcc_tests）运行。

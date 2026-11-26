@@ -37,11 +37,27 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     target_link_libraries(${t} PRIVATE cxx14::smart_ptr)
     add_test(NAME ${t} COMMAND ${t})
   endforeach()
+endif()
 
-  # GCC 6.4 原生测试集运行器（若已接入）
-  find_program(PYTHON3 python3)
-  if(PYTHON3 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")
+# ---------------------------------------------------------------------------
+# GCC 6.4 自带智能指针测试集运行器（可选入口）
+#
+# 运行器自己生成"适配副本"、调用编译器并链接 testsuite/util 辅助实现，
+# 不依赖 CMake 的编译参数，因此也可以脱离 CMake 直接运行（便于切换 profile）：
+#   python3 src/tools/run_gcc_tests.py --profile cxx98 --list
+# ---------------------------------------------------------------------------
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")
+  add_custom_target(gcc_tests
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py --profile cxx98
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    USES_TERMINAL
+    COMMENT "运行 GCC 6.4 智能指针测试集（profile=cxx98）")
+
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     add_test(NAME gcc_tests
-             COMMAND ${PYTHON3} "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py" --profile cxx98)
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py
+                     --profile cxx98 --jobs 4)
+    set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
   endif()
 endif()
