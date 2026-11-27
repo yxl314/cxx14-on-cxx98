@@ -43,14 +43,24 @@
 //                默认真实实现按“T 是否有 tag 移动构造”分派（窃取 or 拷贝）；
 //                没有 tag 移动构造又不可拷贝的类型，特化 move_traits<T> 即可
 //                接入自定义转移协议（同参考项目 libs 的做法）。
-//   4) move(x)   调用点语法糖（对齐 std::move 的合法实参形状，见下“入口表”）：
+//   4) move(x)   调用点语法糖（对齐 C++14 std::move 的合法实参形状）：
 //                - move(T&)      非平凡资源左值 -> tag<T>；
 //                - move(T&)      平凡类型（算术/指针） -> T 副本（move 即拷贝，源不变）；
 //                - move(tag<T>)  -> tag<T>（幂等）；
 //                - move(rvalue<T>) -> tag<T>（转基类标记，转移推迟到消费）；
-//                - move(T(&)[N]) 数组 -> 原样返回引用（no-op，含四 cv 形态）。
-//                - const 左值/volatile 左值/字面量故意没有可用重载
-//                  （“移动 const / volatile 对象”是错误；字面量绑不到 T&）。
+//                - move(T(&)[N]) 数组 -> 原样返回数组引用（no-op，含四 cv 形态）；
+//                - move(const T&) -> const T&（const 左值降级：C++14 std::move 对
+//                  const 实参给出 const T&&，本库给 const T&；消费端走拷贝，
+//                  move-only 类型在消费端自然报错）；
+//                - move(volatile T&) -> volatile T&（交付 volatile 引用 no-op，
+//                  无法被正常消费——与 C++14 返回 volatile T&& 的失败面一致）。
+//                - 裸临时量/字面量仍不能作 move 实参（C++98 的 T& 绑不上右值，
+//                  见“已知局限”）。
+//   5) move_if_noexcept(T&)   C++14 std::move_if_noexcept 的近似（规则见同节注释）。
+//   6) fwd / forward          受限“保类别转发”（单跳工厂转发；不能完美转发）。
+//   7) swap / exchange        move 感知 swap（类类型 + 数组）与 exchange 两入口。
+//   declval 不在此头重复实现：它由 type_traits 模块提供（<cxx14/type_traits/
+//   type_traits.hpp> 或伞头 <cxx14/cxx14.hpp> 可见）。
 //
 // 必须遵守的使用契约
 //   * 载体与 tag 都要注意生命周期：tag 只是“一条完整表达式内”的借用凭证；
@@ -67,7 +77,16 @@
 //     （参考项目 libs 的《移动语义》文档对这几种形态有同样的结论。）
 //
 // 已知局限
-//   * 没有引用折叠、没有完美转发（不提供 forward）。
+//   * 没有引用折叠、没有完美转发：fwd/forward 只做“单跳保类别转发”，不能转发到
+//     任意函数，也无法保持实参的 cv/引用组合（见同节注释与能力对齐文档）。
+//   * 裸临时量/字面量不能作为 move 实参（T& 无法绑定右值）；需要搬临时对象时
+//     用工厂载体 rvalue<T>，或直接构造。const/volatile 左值可以 move，但结果是
+//     const/volatile 引用，消费端仍需拷贝路径（move-only 类型因此消费失败）。
+//   * noexcept/constexpr 拼写不模拟（C++98 语法）；move_if_noexcept 以“存在
+//     tag 移动入口”近似“noexcept 可移动”。
+//   * swap 的泛型重载只覆盖类类型（标量/指针请用 std::swap：智能指针内部有
+//     `using std::swap; swap(指针, 指针)` 调用点，泛型重载若覆盖指针会与
+//     std::swap 二义）。数组 swap 逐元素分派。
 //   * 载体就地存储支持 alignment ≤ 128（1/2/4/8/16/32/64/128 桶）；>128 或
 //     非 2 的幂的对齐在编译期显式报错（align_holder 主模板没有 type，不会
 //     静默把对象放在错位地址上）。非 GNU 系编译器缺 __alignof__ 时退化按 8
@@ -173,6 +192,27 @@ public:
 		        && !is_array<T>::value
 	};
 };
+
+// 条件类型（C++98 无 std::conditional；供 move_if_noexcept 的返回类型选择）。
+template<bool _B, typename _A, typename _B2>
+struct conditional { typedef _A type; };
+
+template<typename _A, typename _B2>
+struct conditional<false, _A, _B2> { typedef _B2 type; };
+
+// 去掉顶层 cv 后的 tag 形态判定（move 的 const/volatile 降级入口要排除
+// const tag<T> / const rvalue<T>，否则会与幂等重载争抢实参）。
+template<typename T>
+struct is_tag_form : is_tag_impl<typename remove_cv<T>::type> { };
+
+// 类类型判定：__is_class 是 GCC/Clang 扩展（GCC 4.4 起可用，参考工程 libs
+// 的 move_emulation.hpp 同样用它）；其它编译器退化为“一律按类处理”。
+// 用途：swap 泛型重载只对类类型启用，避免与 std::swap 在标量/指针实参上二义。
+#if defined(__GNUC__) || defined(__clang__)
+template<typename T> struct is_class_type { enum { value = __is_class(T) ? 1 : 0 }; };
+#else
+template<typename T> struct is_class_type { enum { value = 1 }; };
+#endif
 
 // ---------------------------------------------------------------------------
 // 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
@@ -485,18 +525,21 @@ inline rvalue<T> make_rvalue_copy(T& v)
 }
 
 // ---------------------------------------------------------------------------
-// move：调用点语法糖（六入口分派的 ①②③④⑤，⑥ 有意不支持）
+// move：调用点语法糖（对齐 C++14 std::move，六入口 ①②③④⑤ + 降级入口 ⑥⑦）
 // ---------------------------------------------------------------------------
-// 入口表（对齐参考项目 libs《移动语义》6.17 的六入口；本轮落 ①②③④⑤）：
+// 入口表（①②③④⑤ 沿用参考项目 libs《移动语义》6.17 的六入口编号；
+// ⑥⑦ 是本轮为对齐 C++14 std::move 的 const/volatile 实参能力新增的降级入口）：
 //   ① 平凡类型（算术/指针）         -> T 副本（move 即拷贝，源不变）
 //   ② 非平凡资源左值                -> tag<T>
 //   ③ tag<T>                        -> tag<T>（幂等）
 //   ④ rvalue<T>                     -> tag<T>（转基类标记，转移推迟到消费）
 //   ⑤ 数组 T(&)[N]（含四 cv 形态）  -> 原样返回数组引用（no-op）
-//   ⑥ const/volatile 左值、字面量   -> 不提供可用重载（编译错误；有意更严）
+//   ⑥ const 左值                    -> const T&（降级；消费端走拷贝）
+//   ⑦ volatile 左值                 -> volatile T&（no-op；不可被正常消费）
+//   裸临时量/字面量                 -> 无可用重载（C++98 不能表达右值引用）
 //
 // ① 平凡类型：返回副本（源不变）。与 ② 用 enable_if 互斥；
-// const/volatile 平凡对象仍走“无匹配函数”（保持“移动 const 是错误”的约束）。
+// const/volatile 平凡对象走 ⑥/⑦ 的引用降级入口（不再“调用即编译错误”）。
 template<typename T>
 inline typename move_detail::enable_if<
 	move_detail::is_trivial_for_move<T>::value
@@ -509,10 +552,10 @@ move(T& x)
 }
 
 // ② 非平凡资源左值 -> tag<T>。
-// 用 enable_if 排除以下情况，让它们落到“无匹配函数”的编译错误上：
+// 用 enable_if 排除以下情况（各有对应入口或编译错误）：
 //   * 平凡类型（走 ①，返回副本）；数组（走 ⑤，数组重载更特殊）；
-//   * const 左值    —— “移动 const 对象”是错误（const 对象的内容不允许被搬走）；
-//   * volatile 对象 —— 没有意义；
+//   * const 左值    —— 走 ⑥（返回 const T&，消费端拷贝）；
+//   * volatile 对象 —— 走 ⑦（返回 volatile T&，无法被正常消费）；
 //   * tag / 载体    —— 交给 ③/④ 幂等重载，避免 move(tag) 被推导成 tag<tag<T> >。
 // 字面量/临时量（右值）连 T& 都绑不上，自然不会匹配。
 template<typename T>
@@ -559,6 +602,236 @@ inline volatile T (&move(volatile T (&x)[N]))[N] { return x; }
 
 template<typename T, std::size_t N>
 inline const volatile T (&move(const volatile T (&x)[N]))[N] { return x; }
+
+// ⑥ const 左值降级：C++14 std::move(const T&) 返回 const T&&（可绑定到
+// const 引用，也可被拷贝构造消费）；C++98 没有右值引用，这里等价地返回
+// const T&：move 本身不窃取、不复制，真正消费时走拷贝构造。对 move-only
+// 类型，消费点会因“私有拷贝构造 / 无 tag 形参匹配”而编译失败——与 C++11
+// 消费 const 右值的失败面一致。
+// 排除数组（走 ⑤ 的 const 数组重载）与已包装形态（走 ③/④ 幂等重载）。
+template<typename T>
+inline typename move_detail::enable_if<
+	!move_detail::is_array<T>::value
+	&& !move_detail::is_tag_form<T>::value
+	&& move_detail::is_const<T>::value,
+	const T&>::type
+move(T& x)
+{
+	return x;
+}
+
+// ⑦ volatile 左值降级：C++14 std::move(volatile T&) 返回 volatile T&&；
+// 本库返回 volatile T&（no-op）。volatile 对象的内容不允许被搬走，也无法
+// 绑定到普通的 const T& 拷贝入口，因此该结果不能被正常消费——与 C++11
+// 消费 volatile 右值的失败面一致（负向用例 neg_move_volatile_store 固化）。
+template<typename T>
+inline typename move_detail::enable_if<
+	!move_detail::is_array<T>::value
+	&& !move_detail::is_tag_form<T>::value
+	&& move_detail::is_volatile<T>::value
+	&& !move_detail::is_const<T>::value,
+	volatile T&>::type
+move(T& x)
+{
+	return x;
+}
+
+// ---------------------------------------------------------------------------
+// move_if_noexcept：C++14 std::move_if_noexcept 的能力近似
+// ---------------------------------------------------------------------------
+// C++14 语义：移动构造 noexcept 且可移动 -> T&&；否则（可拷贝时）-> const T&，
+// 以便容器扩容在“移动可能抛”时回退拷贝、保住强异常安全。
+// C++98 没有 noexcept，也没有可靠的可移动性/可拷贝性内建判定。本库把
+// “存在 tag 移动入口（has_tag_ctor）”视为“按契约不抛”（本模块契约：tag 移动
+// 构造/赋值不得抛出），据此给出近似规则：
+//   * has_tag_ctor<T> 为真 -> 返回 tag<T>（“移动”分支；对可拷贝类型也走移动，
+//     因为契约已声明它不抛，等价于 C++14 的 is_nothrow_move_constructible 为真）；
+//   * has_tag_ctor<T> 为假 -> 返回 const T&（“拷贝回退”分支；不可拷贝类型的
+//     消费在消费端报错，与 C++14 对不可拷贝类型返回右值后的失败面一致）。
+// 不探测“是否可拷贝”：C++98 无法可靠探测私有拷贝构造（Clang 上是硬错误，
+// 参考工程《移动语义》5.8 已记录），故只用可探测的 has_tag_ctor 一条判据。
+namespace move_detail
+{
+
+template<bool _UseMove>
+struct move_if_noexcept_impl;
+
+template<>
+struct move_if_noexcept_impl<true>
+{
+	template<typename T>
+	static tag<T> apply(T& x) { return tag<T>(x); }
+};
+
+template<>
+struct move_if_noexcept_impl<false>
+{
+	template<typename T>
+	static const T& apply(T& x) { return x; }
+};
+
+} // namespace move_detail
+
+template<typename T>
+inline typename move_detail::conditional<
+	move_detail::has_tag_ctor<T>::value, tag<T>, const T&>::type
+move_if_noexcept(T& x)
+{
+	return move_detail::move_if_noexcept_impl<
+		move_detail::has_tag_ctor<T>::value>::apply(x);
+}
+
+// ---------------------------------------------------------------------------
+// fwd / forward：受限“保类别转发”
+// ---------------------------------------------------------------------------
+// C++14 的 std::forward<T> 依赖引用折叠与显式模板实参，C++98 无法表达完美
+// 转发。本模块提供与参考工程 libs 同构的“单跳转发”，只保持三类类别语义：
+//   1) tag<T>    -> tag<T>（保持“可移动标记”类别；幂等，不复制对象）；
+//   2) rvalue<T> -> tag<T>（载体 -> 基类标记，转移仍延到消费点）；
+//   3) 其它左值  -> const P&（不标记、不窃取，等价于“按 const 引用转发”）。
+// 能力边界：
+//   * 只能用于“工厂/参数 -> 单次构造”的单跳转发，不能转发到任意函数；
+//   * 不能保持实参的 cv/引用组合，也没有引用折叠；
+//   * `forward<T>(...)` 的显式模板实参形态只提供 tag/rvalue 两个受限入口
+//     （C++14 中 forward<T> 的 T 可以是任意类型/引用组合，这里做不到）。
+template<typename T>
+inline tag<T> fwd(const tag<T>& t)
+{
+	return tag<T>(t.get());
+}
+
+template<typename T>
+inline tag<T> fwd(const rvalue<T>& r)
+{
+	return tag<T>(r.get());
+}
+
+template<typename P>
+inline const P& fwd(const P& p)
+{
+	return p;
+}
+
+template<typename T>
+inline tag<T> forward(const tag<T>& t)
+{
+	return fwd(t);
+}
+
+template<typename T>
+inline tag<T> forward(const rvalue<T>& r)
+{
+	return fwd(r);
+}
+
+template<typename P>
+inline const P& forward(const P& p)
+{
+	return p;
+}
+
+// ---------------------------------------------------------------------------
+// swap：C++14 move 感知的泛型 swap（类类型 + 数组）
+// ---------------------------------------------------------------------------
+// 分派规则（C++98 版）：
+//   * 有 tag 移动入口（has_tag_ctor）-> 三次 tag 移动（无拷贝、无额外分配）；
+//   * 否则                          -> 三次拷贝交换（a/b 可拷贝时）；
+//   * 两者都没有                    -> 在“拷贝三交换”的实例化处编译失败
+//     （负向用例 neg_move_nonmovable_swap 固化；不做可拷贝性探测，因为 C++98
+//      对私有拷贝构造的探测在 Clang 上是硬错误）。
+// 泛型重载只对类类型启用：智能指针内部存在 `using std::swap; swap(指针,指针)`
+// 调用点，若本重载也参与指针/标量重载集会与 std::swap 二义；标量/指针请直接
+// 用 std::swap。
+namespace move_detail
+{
+
+template<bool _HasTagCtor>
+struct swap_dispatch;
+
+template<>
+struct swap_dispatch<true>
+{
+	template<typename T>
+	static void apply(T& a, T& b)
+	{
+		T tmp(cxx14::move(a));
+		a = cxx14::move(b);
+		b = cxx14::move(tmp);
+	}
+};
+
+template<>
+struct swap_dispatch<false>
+{
+	template<typename T>
+	static void apply(T& a, T& b)
+	{
+		T tmp(a);
+		a = b;
+		b = tmp;
+	}
+};
+
+// 单个元素的 swap：自交换直接跳过（自移动保护在契约层还有一层）。
+template<typename T>
+inline void swap_one(T& a, T& b)
+{
+	if (&a != &b)
+	{
+		swap_dispatch<has_tag_ctor<T>::value>::apply(a, b);
+	}
+}
+
+} // namespace move_detail
+
+template<typename T>
+inline typename move_detail::enable_if<
+	move_detail::is_class_type<T>::value>::type
+swap(T& a, T& b)
+{
+	move_detail::swap_one(a, b);
+}
+
+// 数组 swap：逐元素走同一分派（类元素走移动/拷贝三交换；标量元素走拷贝交换）。
+template<typename T, std::size_t N>
+inline void swap(T (&a)[N], T (&b)[N])
+{
+	for (std::size_t i = 0; i < N; ++i)
+	{
+		move_detail::swap_one(a[i], b[i]);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// exchange：C++14 std::exchange 的两个入口
+// ---------------------------------------------------------------------------
+// 1) exchange(T& obj, const T& new_value)：
+//    旧值以移动（无 tag 入口则拷贝）取出并返回，再拷贝赋值新值。旧值的取出
+//    直接复用 move_if_noexcept 的分派：有 tag 入口 -> 移动，否则 -> 拷贝。
+//    要求 T 可拷贝（C++98 按值返回要求可访问拷贝构造）；move-only 类型用入口 2。
+template<typename T>
+inline T exchange(T& obj, const T& new_value)
+{
+	T old(cxx14::move_if_noexcept(obj));
+	obj = new_value;
+	return old;
+}
+
+// 2) exchange(T& obj, const tag<T>& new_value)：
+//    旧值就地搬进 rvalue<T> 载体（零拷贝，支持 move-only），新值经移动赋值进
+//    obj。语义与 std::exchange 等价，旧值的交付形式改为载体（C++98 无法按值
+//    返回 move-only 类型：返回语句要求可访问拷贝构造）。
+//    自交换（new_value 即 obj 自身）时只把旧值搬进载体、不再赋值。
+template<typename T>
+inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
+{
+	rvalue<T> old(cxx14::move(obj));
+	if (&obj != &new_value.get())
+	{
+		obj = cxx14::move(new_value);
+	}
+	return old;
+}
 
 } // namespace cxx14
 

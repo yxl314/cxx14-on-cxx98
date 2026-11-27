@@ -23,6 +23,28 @@
  *   - is_base_of 要求 D 为完整类型；is_empty 要求 T 为完整类型；
  *   - is_convertible 的目标类型 To 必须完整或为 void。
  *
+ *
+ *
+ * C++14 <type_traits> 公开面对齐（2026-11 扩展）
+ * ------------------------------------------------------------------
+ * GCC 6.4 libstdc++ 的 C++14 <type_traits> 公开名在本模块逐项处理，矩阵见
+ * docs/类型萃取_C++14对齐.md：
+ *   - 等价/近似实现：常量与逻辑、条件选择、基础类别判定（is_*）、cv/指针/
+ *     引用变换、数组变换、make_signed/make_unsigned、对齐设施；
+ *   - 不模拟（文档逐项写明原因）：is_union、is_polymorphic、is_abstract、
+ *     is_pod、is_trivial、is_standard_layout、is_literal_type、
+ *     is_trivially_copyable、is_nothrow_*、is_trivially_*、has_trivial_*、
+ *     has_virtual_destructor、underlying_type、result_of、add_rvalue_reference、
+ *     is_constructible/is_assignable/is_destructible 族（C++98 无表达式 SFINAE，
+ *     GCC 4.4.7 上实测硬错误，无法三端一致）、C++14 *_t 别名模板；
+ *   - 近似实现（差异已记录）：is_final（恒 false）、is_null_pointer（恒 false）、
+ *     is_empty（sizeof==1）、is_class（union 误真）、is_enum（排除法）、
+ *     is_function（0~8 元）、is_convertible（To 为引用时偏宽松）。
+ *
+ * 编译器设施声明：__alignof__ / __attribute__((aligned(N))) / __typeof__ /
+ * __extension__ 均为 GCC/Clang 扩展（**非**标准 C++98 手段），仅在标准 C++98
+ * 无法表达的场景使用（对齐设施、common_type 推导、long long 族抑制告警），
+ * 三端实测零告警，对应 trait 注释与对齐文档中逐项标注。
  * 头文件自足：只依赖 <cstddef>，namespace cxx14。
  */
 
@@ -46,6 +68,13 @@ struct integral_constant
 	{
 		return value;
 	}
+
+	/* C++14 起 integral_constant 可调用：operator() 返回 value（GCC 6.4 在
+	   __cplusplus > 201103L 时提供，这里等价补上）。 */
+	value_type operator()() const
+	{
+		return value;
+	}
 };
 
 /* 布尔常量。C++98 没有 alias template，用派生类给出 true_type/false_type。 */
@@ -56,6 +85,38 @@ struct bool_constant : integral_constant<bool, B>
 
 typedef bool_constant<true> true_type;
 typedef bool_constant<false> false_type;
+/* ────────────────────── 逻辑运算（conjunction / disjunction / negation）────────────────────── */
+
+/* C++17 的逻辑 trait（GCC 6.4 头里按 __cplusplus > 201402L 门控）也在本次
+   对齐清单中，这里按 C++98 定长形态提供。
+
+   C++17 语义要求短路实例化：conjunction<Bs...> 只在前驱为真时才实例化后驱。
+   C++98 既没有变参模板也没有惰性实例化手段，故**不短路**——所有实参的
+   ::value 都会被实例化。对正常的 trait 实参没有可观察差异，文档记为差异项。
+
+   元数：默认实参补齐到 5 个；超过 5 个的形态编译报错（C++98 定长模拟的
+   已知边界）。 */
+template <typename B1, typename B2 = true_type, typename B3 = true_type,
+		  typename B4 = true_type, typename B5 = true_type>
+struct conjunction
+	: bool_constant<B1::value && B2::value && B3::value && B4::value
+					&& B5::value>
+{
+};
+
+template <typename B1, typename B2 = false_type, typename B3 = false_type,
+		  typename B4 = false_type, typename B5 = false_type>
+struct disjunction
+	: bool_constant<B1::value || B2::value || B3::value || B4::value
+					|| B5::value>
+{
+};
+
+template <typename B>
+struct negation : bool_constant<!B::value>
+{
+};
+
 
 /* ────────────────────────────── 条件选择 ────────────────────────────── */
 
@@ -299,6 +360,215 @@ struct is_void
 {
 };
 
+/* ────────────────────── 基础类别判定 ──────────────────────
+ *
+ * 判定表逐类型全特化：C++98 没有内建 trait，也没有 std::is_* 可用。
+ * 公开层先剥 cv（std::is_integral<const int> 为真）。
+ *
+ * 覆盖范围（C++98 语言 + GNU/Clang 扩展）：
+ *   - 标准 C++98 整型：bool、char、signed char、unsigned char、wchar_t、
+ *     short、unsigned short、int、unsigned int、long、unsigned long；
+ *   - 扩展整型 long long / unsigned long long：GCC/Clang 在 -std=c++98
+ *     -pedantic 下对这两个类型名告警，用 __extension__ 压住（编译器设施）；
+ *   - char16_t / char32_t 是 C++11 类型，C++98 编译模式下不存在，不纳入。 */
+namespace detail
+{
+template <typename T>
+struct is_integral_impl : false_type
+{
+};
+
+template <>
+struct is_integral_impl<bool> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<char> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<signed char> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<unsigned char> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<wchar_t> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<short> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<unsigned short> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<int> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<unsigned int> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<long> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<unsigned long> : true_type
+{
+};
+
+__extension__ template <>
+struct is_integral_impl<long long> : true_type
+{
+};
+
+__extension__ template <>
+struct is_integral_impl<unsigned long long> : true_type
+{
+};
+} // namespace detail
+
+template <typename T>
+struct is_integral
+	: bool_constant<
+		  detail::is_integral_impl<typename remove_cv<T>::type>::value>
+{
+};
+
+namespace detail
+{
+template <typename T>
+struct is_floating_point_impl : false_type
+{
+};
+
+template <>
+struct is_floating_point_impl<float> : true_type
+{
+};
+
+template <>
+struct is_floating_point_impl<double> : true_type
+{
+};
+
+template <>
+struct is_floating_point_impl<long double> : true_type
+{
+};
+} // namespace detail
+
+template <typename T>
+struct is_floating_point
+	: bool_constant<
+		  detail::is_floating_point_impl<typename remove_cv<T>::type>::value>
+{
+};
+
+template <typename T>
+struct is_arithmetic
+	: bool_constant<is_integral<T>::value || is_floating_point<T>::value>
+{
+};
+
+template <typename T>
+struct is_fundamental
+	: bool_constant<is_arithmetic<T>::value || is_void<T>::value>
+{
+};
+
+/* ────────────────────── 有符号 / 无符号判定 ──────────────────────
+ *
+ * C++98 没有内建的有符号性判定，按整型表逐项给出；char / wchar_t 的有符号性
+ * 由实现定义，用常量表达式 ((char)-1 < 0) / ((wchar_t)-1 < 0) 在编译期取当前
+ * 实现的事实（与 std 行为一致，不写死平台假设）。
+ * is_unsigned 只对整型有意义：浮点既非 signed 也非 unsigned（与 std 一致）；
+ * bool 是 unsigned（std::is_unsigned<bool> 为真）。 */
+namespace detail
+{
+template <typename T>
+struct is_signed_impl : false_type
+{
+};
+
+template <>
+struct is_signed_impl<signed char> : true_type
+{
+};
+
+template <>
+struct is_signed_impl<short> : true_type
+{
+};
+
+template <>
+struct is_signed_impl<int> : true_type
+{
+};
+
+template <>
+struct is_signed_impl<long> : true_type
+{
+};
+
+__extension__ template <>
+struct is_signed_impl<long long> : true_type
+{
+};
+
+template <>
+struct is_signed_impl<char> : bool_constant<((char)-1 < 0)>
+{
+};
+
+template <>
+struct is_signed_impl<wchar_t> : bool_constant<((wchar_t)-1 < 0)>
+{
+};
+} // namespace detail
+
+template <typename T>
+struct is_signed
+	: bool_constant<detail::is_signed_impl<typename remove_cv<T>::type>::value>
+{
+};
+
+template <typename T>
+struct is_unsigned
+	: bool_constant<is_integral<T>::value && !is_signed<T>::value>
+{
+};
+
+/* ────────────────────── 左值 / 右值引用 ──────────────────────
+ *
+ * C++98 只有左值引用，因此 is_rvalue_reference 恒 false——这是语言范围的
+ * 等价判定（C++98 类型空间里不存在右值引用类型），文档记为“语言范围等价”。 */
+template <typename T>
+struct is_lvalue_reference : is_reference<T>
+{
+};
+
+template <typename T>
+struct is_rvalue_reference : false_type
+{
+};
+
 /* ────────────────────────────── 数组变换 ────────────────────────────── */
 
 template <typename T>
@@ -354,6 +624,22 @@ struct extent<T[N], Dim>
 /* 无界数组任何维度都取不到长度，一律 0。 */
 template <typename T, unsigned Dim>
 struct extent<T[], Dim> : integral_constant<std::size_t, 0>
+{
+};
+
+/* ────────────────────── rank（数组维数）────────────────────── */
+template <typename T>
+struct rank : integral_constant<std::size_t, 0>
+{
+};
+
+template <typename T, std::size_t N>
+struct rank<T[N]> : integral_constant<std::size_t, 1 + rank<T>::value>
+{
+};
+
+template <typename T>
+struct rank<T[]> : integral_constant<std::size_t, 1 + rank<T>::value>
 {
 };
 
@@ -431,6 +717,403 @@ struct is_function : bool_constant<detail::is_function_probe<T>::value>
 {
 };
 
+/* ────────────────────── 成员指针 / 对象类型 ────────────────────── */
+
+namespace detail
+{
+/* 成员函数指针的 cv 限定形态：`M C::*` 里的 M 可能是 "void () const" 这种
+   cv 限定函数类型（C++98 不能给普通类型写这种 cv，但它是合法的模板实参）。
+   标准 is_function 对 cv 限定函数类型判假，故单独枚举，供
+   is_member_function_pointer 使用；覆盖 0~8 元 × {const, volatile,
+   const volatile} 以及 C 风格省略号形态。更高元数与 `R(A1, ...)` 混合
+   省略号形态判假（与 is_function 的元数边界一致，文档记录）。 */
+template <typename T>
+struct is_cv_function_probe : false_type
+{
+};
+
+/* 0~8 元 × const / volatile / const volatile。 */
+template <typename R> struct is_cv_function_probe<R() const> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) const> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const> : true_type {};
+template <typename R> struct is_cv_function_probe<R() volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) volatile> : true_type {};
+template <typename R> struct is_cv_function_probe<R() const volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) const volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const volatile> : true_type {};
+
+/* C 风格省略号形态的 cv 限定版本。 */
+template <typename R> struct is_cv_function_probe<R(...) const> : true_type {};
+template <typename R> struct is_cv_function_probe<R(...) volatile> : true_type {};
+template <typename R> struct is_cv_function_probe<R(...) const volatile> : true_type {};
+
+template <typename T>
+struct is_member_pointer_impl : false_type
+{
+};
+
+template <typename M, typename C>
+struct is_member_pointer_impl<M C::*> : true_type
+{
+};
+
+template <typename T>
+struct is_member_function_pointer_impl : false_type
+{
+};
+
+/* M C::* 中 M 为函数类型时即成员函数指针；M 为对象类型时即成员对象指针。 */
+template <typename M, typename C>
+struct is_member_function_pointer_impl<M C::*>
+	: bool_constant<is_function<M>::value || is_cv_function_probe<M>::value>
+{
+};
+} // namespace detail
+
+template <typename T>
+struct is_member_pointer
+	: bool_constant<
+		  detail::is_member_pointer_impl<typename remove_cv<T>::type>::value>
+{
+};
+
+template <typename T>
+struct is_member_function_pointer
+	: bool_constant<detail::is_member_function_pointer_impl<
+		  typename remove_cv<T>::type>::value>
+{
+};
+
+template <typename T>
+struct is_member_object_pointer
+	: bool_constant<is_member_pointer<T>::value
+					&& !is_member_function_pointer<T>::value>
+{
+};
+
+/* is_object：非函数、非引用、非 void（数组/类/联合/标量都算对象类型）。
+   C++98 没有 nullptr_t，无需特别排除。 */
+template <typename T>
+struct is_object
+	: bool_constant<!is_function<T>::value && !is_reference<T>::value
+					&& !is_void<T>::value>
+{
+};
+
+/* ────────────────────── cv 变换（add_*）──────────────────────
+ *
+ * 函数类型的 cv 限定无意义（标准 add_const 对函数类型返回 T 本身）。直接写
+ * `const T` 在 Clang 上会触发 -Wignored-qualifiers（-Werror 下失败），故先按
+ * is_function 分派。引用类型加 cv 会被语言忽略（const T& 仍是 T&），无需特判。 */
+namespace detail
+{
+template <typename T, bool = is_function<T>::value>
+struct add_const_impl
+{
+	typedef const T type;
+};
+
+template <typename T>
+struct add_const_impl<T, true>
+{
+	typedef T type;
+};
+
+template <typename T, bool = is_function<T>::value>
+struct add_volatile_impl
+{
+	typedef volatile T type;
+};
+
+template <typename T>
+struct add_volatile_impl<T, true>
+{
+	typedef T type;
+};
+} // namespace detail
+
+template <typename T>
+struct add_const : detail::add_const_impl<T>
+{
+};
+
+template <typename T>
+struct add_volatile : detail::add_volatile_impl<T>
+{
+};
+
+template <typename T>
+struct add_cv
+{
+	typedef typename add_const<typename add_volatile<T>::type>::type type;
+};
+
+/* ────────────────────── make_signed / make_unsigned ──────────────────────
+ *
+ * 只覆盖整型表：
+ *   - 枚举不支持：C++98 无法取得枚举的底层类型（标准靠 __underlying_type
+ *     内建，本模块不使用内建 trait），文档记为差异；
+ *   - bool 是标准明确排除的类型（make_signed<bool> 无 type）；
+ *   - long long 族按扩展类型纳入（__extension__ 压 -pedantic）；
+ *   - wchar_t 的有符号性由实现决定，按 is_signed<wchar_t> 的结果映射；
+ *   - 公开层保留 cv（std::make_signed<const int>::type 为 const int）。 */
+namespace detail
+{
+template <typename T>
+struct make_signed_impl
+{
+};
+
+template <>
+struct make_signed_impl<char>
+{
+	typedef signed char type;
+};
+
+template <>
+struct make_signed_impl<signed char>
+{
+	typedef signed char type;
+};
+
+template <>
+struct make_signed_impl<unsigned char>
+{
+	typedef signed char type;
+};
+
+template <>
+struct make_signed_impl<short>
+{
+	typedef short type;
+};
+
+template <>
+struct make_signed_impl<unsigned short>
+{
+	typedef short type;
+};
+
+template <>
+struct make_signed_impl<int>
+{
+	typedef int type;
+};
+
+template <>
+struct make_signed_impl<unsigned int>
+{
+	typedef int type;
+};
+
+template <>
+struct make_signed_impl<long>
+{
+	typedef long type;
+};
+
+template <>
+struct make_signed_impl<unsigned long>
+{
+	typedef long type;
+};
+
+__extension__ template <>
+struct make_signed_impl<long long>
+{
+	typedef long long type;
+};
+
+__extension__ template <>
+struct make_signed_impl<unsigned long long>
+{
+	typedef long long type;
+};
+
+/* wchar_t 映射到与自身同宽的带符号类型：有符号实现取自身，无符号实现取 int
+   （Linux 上是 32 位，int 同宽）。 */
+template <>
+struct make_signed_impl<wchar_t>
+{
+	typedef conditional<is_signed<wchar_t>::value, wchar_t, int>::type type;
+};
+
+template <typename T>
+struct make_unsigned_impl
+{
+};
+
+template <>
+struct make_unsigned_impl<char>
+{
+	typedef unsigned char type;
+};
+
+template <>
+struct make_unsigned_impl<signed char>
+{
+	typedef unsigned char type;
+};
+
+template <>
+struct make_unsigned_impl<unsigned char>
+{
+	typedef unsigned char type;
+};
+
+template <>
+struct make_unsigned_impl<short>
+{
+	typedef unsigned short type;
+};
+
+template <>
+struct make_unsigned_impl<unsigned short>
+{
+	typedef unsigned short type;
+};
+
+template <>
+struct make_unsigned_impl<int>
+{
+	typedef unsigned int type;
+};
+
+template <>
+struct make_unsigned_impl<unsigned int>
+{
+	typedef unsigned int type;
+};
+
+template <>
+struct make_unsigned_impl<long>
+{
+	typedef unsigned long type;
+};
+
+template <>
+struct make_unsigned_impl<unsigned long>
+{
+	typedef unsigned long type;
+};
+
+__extension__ template <>
+struct make_unsigned_impl<long long>
+{
+	typedef unsigned long long type;
+};
+
+__extension__ template <>
+struct make_unsigned_impl<unsigned long long>
+{
+	typedef unsigned long long type;
+};
+
+template <>
+struct make_unsigned_impl<wchar_t>
+{
+	typedef conditional<is_signed<wchar_t>::value, unsigned int, wchar_t>::type type;
+};
+} // namespace detail
+
+template <typename T>
+struct make_signed
+{
+	typedef typename detail::make_signed_impl<T>::type type;
+};
+
+/* cv 形态：在基础类型结果上原样恢复 cv（标准语义）。 */
+template <typename T>
+struct make_signed<const T>
+{
+	typedef typename make_signed<T>::type const type;
+};
+
+template <typename T>
+struct make_signed<volatile T>
+{
+	typedef typename make_signed<T>::type volatile type;
+};
+
+template <typename T>
+struct make_signed<const volatile T>
+{
+	typedef typename make_signed<T>::type const volatile type;
+};
+
+template <typename T>
+struct make_unsigned
+{
+	typedef typename detail::make_unsigned_impl<T>::type type;
+};
+
+template <typename T>
+struct make_unsigned<const T>
+{
+	typedef typename make_unsigned<T>::type const type;
+};
+
+template <typename T>
+struct make_unsigned<volatile T>
+{
+	typedef typename make_unsigned<T>::type volatile type;
+};
+
+template <typename T>
+struct make_unsigned<const volatile T>
+{
+	typedef typename make_unsigned<T>::type const volatile type;
+};
+
+/* ────────────────────── decay ──────────────────────
+ *
+ * 规则（[meta.trans.other]）：
+ *   1) 先 remove_reference；
+ *   2) 数组类型 → 去掉最外层维度后加指针（int[3] -> int*，
+ *      int[3][4] -> int(*)[4]，const int[3] -> const int*）；
+ *   3) 函数类型 → 函数指针；
+ *   4) 其它 → remove_cv。 */
+namespace detail
+{
+template <typename T>
+struct decay_impl
+{
+private:
+	typedef typename remove_reference<T>::type _U;
+
+public:
+	typedef typename conditional<
+		is_array<_U>::value, typename remove_extent<_U>::type *,
+		typename conditional<is_function<_U>::value,
+							 typename add_pointer<_U>::type,
+							 typename remove_cv<_U>::type>::type>::type type;
+};
+} // namespace detail
+
+template <typename T>
+struct decay : detail::decay_impl<T>
+{
+};
+
 /* ────────────────────────────── declval ────────────────────────────── */
 
 namespace detail
@@ -476,6 +1159,83 @@ struct declval_result<const volatile void>
    的判定与 C++11 的 std::declval 存在差异（见 is_convertible 注释）。 */
 template <typename T>
 typename detail::declval_result<T>::type declval();
+
+/* ────────────────────── common_type ──────────────────────
+ *
+ * C++14 的 common_type 是变参模板（1/2/N 元；0 元形态只用于 SFINAE，C++98
+ * 无法表达，文档记边界）。C++98 用“哨兵 + 定长偏特化”模拟 1~5 元。
+ *
+ * 2 元语义与 std 一致：对 decay 后的两个类型求条件表达式
+ *     false ? declval<A>() : declval<B>()
+ * 的公共类型；两边都是 void 时结果为 void（[meta.trans.other]）。
+ * C++98 没有 decltype，这里用 __typeof__（GNU/Clang 编译器设施，非标准
+ * C++98 手段；三端实测零告警）。
+ *
+ * 差异：
+ *   - 无公共类型时，std 的 common_type 没有 type 成员（可用于 SFINAE），
+ *     本实现在实例化 ::type 时是硬错误；
+ *   - 超过 5 元的形态无法表达；0 元形态无法表达。
+ */
+namespace detail
+{
+/* 哨兵类型：表示尾随实参未使用。用户不应显式使用。 */
+struct none
+{
+};
+
+template <typename A, typename B, bool = is_void<A>::value && is_void<B>::value>
+struct common_type2_impl
+{
+	typedef __typeof__(false ? declval<A>() : declval<B>()) type;
+};
+
+/* 两边（decay 后）都是 void：结果是 void。 */
+template <typename A, typename B>
+struct common_type2_impl<A, B, true>
+{
+	typedef void type;
+};
+
+template <typename A, typename B>
+struct common_type2
+	: common_type2_impl<typename decay<A>::type, typename decay<B>::type>
+{
+};
+} // namespace detail
+
+template <typename T1 = detail::none, typename T2 = detail::none,
+          typename T3 = detail::none, typename T4 = detail::none,
+          typename T5 = detail::none>
+struct common_type
+	: detail::common_type2<typename common_type<T1, T2, T3, T4>::type, T5>
+{
+};
+
+/* 1 元：decay<T>。 */
+template <typename T1>
+struct common_type<T1, detail::none, detail::none, detail::none, detail::none>
+	: decay<T1>
+{
+};
+
+template <typename T1, typename T2>
+struct common_type<T1, T2, detail::none, detail::none, detail::none>
+	: detail::common_type2<T1, T2>
+{
+};
+
+template <typename T1, typename T2, typename T3>
+struct common_type<T1, T2, T3, detail::none, detail::none>
+	: detail::common_type2<typename common_type<T1, T2>::type, T3>
+{
+};
+
+template <typename T1, typename T2, typename T3, typename T4>
+struct common_type<T1, T2, T3, T4, detail::none>
+	: detail::common_type2<typename common_type<T1, T2, T3>::type, T4>
+{
+};
+
 
 /* ────────────────────────────── is_convertible ────────────────────────────── */
 
@@ -576,6 +1336,40 @@ struct is_class
 {
 };
 
+/* ────────────────────── is_enum / is_scalar / is_compound ──────────────────────
+ *
+ * is_enum 是**近似实现**：C++98 没有判定枚举的标准手段。这里用排除法——在
+ * C++98 的类型空间里，去掉 void、算术、指针、引用、数组、函数、成员指针、
+ * 类/联合之后，剩下的只可能是枚举类型（或实现私有的扩展类型）。边界：
+ *   - 依赖本库的 is_class：本库的 is_class 对 union 判真，因此 union 在这里
+ *     被判非枚举——这与 std 一致（std::is_enum<union> 为假），但 is_class
+ *     自身对 union 的偏差仍然存在（见 is_class 注释）；
+ *   - 实现私有的扩展类型可能被误判为枚举；
+ *   - 不使用任何内建 trait。 */
+template <typename T>
+struct is_enum
+	: bool_constant<!is_void<T>::value && !is_arithmetic<T>::value
+					&& !is_pointer<T>::value && !is_reference<T>::value
+					&& !is_array<T>::value && !is_function<T>::value
+					&& !is_member_pointer<T>::value && !is_class<T>::value>
+{
+};
+
+/* is_scalar：算术、枚举、指针、成员指针（C++98 无 nullptr_t）。 */
+template <typename T>
+struct is_scalar
+	: bool_constant<is_arithmetic<T>::value || is_enum<T>::value
+					|| is_pointer<T>::value || is_member_pointer<T>::value>
+{
+};
+
+/* is_compound：非基本类型且非 void（std::is_compound<void> 为假）。 */
+template <typename T>
+struct is_compound
+	: bool_constant<!is_fundamental<T>::value && !is_void<T>::value>
+{
+};
+
 /* ────────────────────────────── is_base_of ────────────────────────────── */
 
 namespace detail
@@ -648,6 +1442,175 @@ struct is_empty_probe<T, true> : bool_constant<sizeof(T) == 1>
    也可能误判为真。 */
 template <typename T>
 struct is_empty : bool_constant<detail::is_empty_probe<T>::value>
+{
+};
+
+/* ────────────────────── 对齐设施 ──────────────────────
+ *
+ * C++98 没有标准对齐设施。本组实现依赖三个编译器设施（GCC/Clang 扩展，
+ * 非标准 C++98 手段；三端 GCC 4.4.7 / GCC 15.2 / Clang 22 实测零告警）：
+ *   - __alignof__(T)：alignof 表达式；
+ *   - __attribute__((aligned(N)))：给存储类型强制对齐；
+ *   - 默认对齐取 __alignof__(long double)（实现的最严格标量对齐；与 GCC 6.4
+ *     的默认（最大标量对齐）在常见平台一致，文档记为可配置差异）。
+ *
+ * 标准语义要求：alignment_of<T> 的 T 是完整对象类型（void/函数/不完整类型
+ * 为硬错误，与 std 一致）；aligned_storage 的 Len > 0；aligned_union 的类型
+ * 实参须为完整对象类型。
+ */
+
+template <typename T>
+struct alignment_of : integral_constant<std::size_t, __alignof__(T)>
+{
+};
+
+namespace detail
+{
+/* 构造“大小 >= Len、对齐为 Align”的 POD 存储。
+   GCC 4.4.7 不接受依赖模板参数的 __attribute__((aligned(Align)))（"要求的对齐
+   边界不是常量"），故按对齐档位做偏特化，每个特化用字面量对齐：
+   支持 1/2/4/8/16/32/64/128/256（覆盖所有常见对象类型的对齐）；其它 Align
+   值落入只声明不定义的主模板，实例化 ::type 时是编译错误（文档记录边界）。
+   __attribute__((aligned(N))) 是编译器设施（GNU/Clang 扩展），非标准 C++98。 */
+template <std::size_t Len, std::size_t Align>
+struct aligned_storage_impl;
+
+#define CXX14_DETAIL_ALIGNED_STORAGE_SPEC(ALIGN)                              \
+template <std::size_t Len>                                                    \
+struct aligned_storage_impl<Len, ALIGN>                                       \
+{                                                                             \
+	/* 标准要求 Len > 0；用负数组尺寸在编译期拒绝，报错落在本头内。 */          \
+	typedef char _cxx14_size_check[(Len > 0) ? 1 : -1];                        \
+	union type                                                                 \
+	{                                                                          \
+		unsigned char data[Len];                                               \
+		struct __attribute__((aligned(ALIGN))) aligner                         \
+		{                                                                      \
+			char _cxx14_pad;                                                   \
+		} helper;                                                              \
+	};                                                                         \
+};
+
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(1)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(2)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(4)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(8)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(16)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(32)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(64)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(128)
+CXX14_DETAIL_ALIGNED_STORAGE_SPEC(256)
+
+#undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
+
+template <std::size_t A, std::size_t B>
+struct max_size : integral_constant<std::size_t, (A > B ? A : B)>
+{
+};
+} // namespace detail
+
+template <std::size_t Len, std::size_t Align = __alignof__(long double)>
+struct aligned_storage : detail::aligned_storage_impl<Len, Align>
+{
+};
+
+/* aligned_union：C++11 起为变参模板；C++98 用哨兵 + 定长偏特化模拟 1~5 元
+   （std 语义：size_value = max(Len, sizeof(Ts)...)，
+   alignment_value = max(alignof(Ts)...)，type 是大小/对齐足够的 POD 存储）。 */
+template <std::size_t Len, typename T1 = detail::none,
+          typename T2 = detail::none, typename T3 = detail::none,
+          typename T4 = detail::none, typename T5 = detail::none>
+struct aligned_union
+{
+	static const std::size_t size_value =
+		detail::max_size<
+			detail::max_size<
+				detail::max_size<
+					detail::max_size<detail::max_size<Len, sizeof(T1)>::value,
+                                     sizeof(T2)>::value,
+					sizeof(T3)>::value,
+				sizeof(T4)>::value,
+			sizeof(T5)>::value;
+	static const std::size_t alignment_value =
+		detail::max_size<
+			detail::max_size<
+				detail::max_size<detail::max_size<__alignof__(T1), __alignof__(T2)>::value,
+                                 __alignof__(T3)>::value,
+				__alignof__(T4)>::value,
+			__alignof__(T5)>::value;
+	typedef typename aligned_storage<size_value, alignment_value>::type type;
+};
+
+template <std::size_t Len, typename T1>
+struct aligned_union<Len, T1, detail::none, detail::none, detail::none,
+					 detail::none>
+{
+	static const std::size_t size_value =
+		detail::max_size<Len, sizeof(T1)>::value;
+	static const std::size_t alignment_value = __alignof__(T1);
+	typedef typename aligned_storage<size_value, alignment_value>::type type;
+};
+
+template <std::size_t Len, typename T1, typename T2>
+struct aligned_union<Len, T1, T2, detail::none, detail::none, detail::none>
+{
+	static const std::size_t size_value =
+		detail::max_size<detail::max_size<Len, sizeof(T1)>::value,
+						 sizeof(T2)>::value;
+	static const std::size_t alignment_value =
+		detail::max_size<__alignof__(T1), __alignof__(T2)>::value;
+	typedef typename aligned_storage<size_value, alignment_value>::type type;
+};
+
+template <std::size_t Len, typename T1, typename T2, typename T3>
+struct aligned_union<Len, T1, T2, T3, detail::none, detail::none>
+{
+	static const std::size_t size_value =
+		detail::max_size<detail::max_size<detail::max_size<Len, sizeof(T1)>::value,
+										  sizeof(T2)>::value,
+						 sizeof(T3)>::value;
+	static const std::size_t alignment_value =
+		detail::max_size<detail::max_size<__alignof__(T1), __alignof__(T2)>::value,
+						 __alignof__(T3)>::value;
+	typedef typename aligned_storage<size_value, alignment_value>::type type;
+};
+
+template <std::size_t Len, typename T1, typename T2, typename T3, typename T4>
+struct aligned_union<Len, T1, T2, T3, T4, detail::none>
+{
+	static const std::size_t size_value =
+		detail::max_size<
+			detail::max_size<
+				detail::max_size<detail::max_size<Len, sizeof(T1)>::value,
+								 sizeof(T2)>::value,
+				sizeof(T3)>::value,
+			sizeof(T4)>::value;
+	static const std::size_t alignment_value =
+		detail::max_size<
+			detail::max_size<detail::max_size<__alignof__(T1), __alignof__(T2)>::value,
+							 __alignof__(T3)>::value,
+			__alignof__(T4)>::value;
+	typedef typename aligned_storage<size_value, alignment_value>::type type;
+};
+
+
+/* ────────────────────── 近似判定（恒 false 的两个）──────────────────────
+ *
+ * is_final：C++98 没有任何标准手段判定“类是否为 final”。本库**不使用**
+ * __is_final 内建（维持本模块“零内建 trait”约束，且 GCC 4.4.7 没有该内建，
+ * 用了会导致三端行为不一致），故恒 false。这是**假阴性近似**：对 final 类
+ * 返回 false；不会返回误导性 true。文档记录该差异。
+ *
+ * is_null_pointer：C++98 没有 nullptr_t 类型，C++98 类型空间里不存在
+ * nullptr_t，故恒 false 是“语言范围等价”；若把本头放进 C++11+ 的 TU 使用，
+ * 对 nullptr_t 会误判（本库只承诺 C++98 编译），文档记录。 */
+template <typename T>
+struct is_final : false_type
+{
+};
+
+template <typename T>
+struct is_null_pointer : false_type
 {
 };
 

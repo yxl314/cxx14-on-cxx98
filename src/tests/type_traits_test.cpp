@@ -448,6 +448,24 @@ CXX14_STATIC_ASSERT((cxx14::is_convertible<void, void>::value),
 CXX14_STATIC_ASSERT((cxx14::is_convertible<const void, void>::value),
                     conv_cv_void_void_);
 
+/* ────────────────── C++14 对齐扩展（增量）────────────────── */
+
+/* 完整覆盖见 src/tests/type_traits_cxx14_compat_test.cpp；这里补几条与新接
+   口相关的回归断言（decay / common_type / conjunction / rank / 对齐设施）。 */
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::decay<int[3]>::type, int *>::value),
+                    ext_decay_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::common_type<int, long>::type, long>::value),
+	ext_common_type_);
+CXX14_STATIC_ASSERT((cxx14::conjunction<cxx14::true_type>::value),
+                    ext_conjunction_);
+CXX14_STATIC_ASSERT((cxx14::rank<int[3][4]>::value == 2), ext_rank_);
+CXX14_STATIC_ASSERT((cxx14::alignment_of<int>::value >= 1), ext_alignment_);
+CXX14_STATIC_ASSERT(
+	(cxx14::alignment_of<cxx14::aligned_storage<1, 8>::type>::value == 8),
+	ext_aligned_storage_);
+CXX14_STATIC_ASSERT((cxx14::is_integral<unsigned long>::value),
+                    ext_is_integral_);
 /* ────────────────────────────── 静态断言宏 ────────────────────────────── */
 
 /* 这里再在函数作用域内用一次宏，确认不触发 -Wunused-local-typedefs。 */

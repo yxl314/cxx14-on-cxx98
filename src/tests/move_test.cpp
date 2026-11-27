@@ -11,6 +11,8 @@
 //   * is_tag / is_rvalue 判定 trait；
 //   * move 六入口：① 平凡类型（返回副本，源不变）、⑤ 数组（四 cv no-op）、
 //     ④ rvalue 载体 -> tag（零副作用，转移推迟到消费）；
+//   * move 的 const/volatile 左值降级（C++14 std::move 能力对齐）：
+//     const T& 降级返回 const T&、volatile T& 降级返回 volatile T&（no-op）；
 //   * 泄漏总检查（对象计数 + 缓冲分配/释放计数）。
 //
 // 负向用例（const 左值 / 字面量 / 载体拷贝初始化）**故意不放进本 TU**，
@@ -442,6 +444,33 @@ int main()
 	}
 	CHECK(g_obj_live == 0);
 
+	// ---- 8.8) move 的 const 左值降级：返回 const T&，消费端走拷贝 ----------
+	{
+		Buffer b(95);
+		const Buffer& cb = b;
+		const Buffer& cr = cxx14::move(cb);   // 降级：不窃取、不复制
+		CHECK(&cr == &cb);
+		Buffer d(cxx14::move(cb));            // 消费：拷贝构造（源不变）
+		CHECK(d.value() == 95 && cb.value() == 95);
+
+		const int ci = 96;
+		const int& cir = cxx14::move(ci);     // 平凡 const 同样降级为引用
+		CHECK(&cir == &ci);
+		int iv(cxx14::move(ci));              // 消费：读引用拷贝
+		CHECK(iv == 96 && ci == 96);
+	}
+	CHECK(g_obj_live == 0);
+
+	// ---- 8.9) move 的 volatile 左值降级：返回 volatile T&（no-op） --------
+	{
+		Buffer b(97);
+		volatile Buffer& vb = b;
+		volatile Buffer& vr = cxx14::move(vb); // 降级：同址 no-op
+		CHECK(&vr == &b);
+		CHECK(b.value() == 97);
+	}
+	CHECK(g_obj_live == 0);
+
 	// ---- 9) 泄漏总检查 ---------------------------------------------------
 	CHECK(g_obj_live == 0);
 	CHECK(g_buf_new == g_buf_free);
@@ -462,18 +491,23 @@ int main()
 // 负向用例（**故意不放进本 TU**，否则自测无法通过编译；请在仓库外用临时
 // 文件验证，见报告里的验证命令与期望的编译错误）：
 //
-//  (1) 移动 const 左值 —— 编译错误
-//        const Buffer c(1);
-//        Buffer d(cxx14::move(c));
-//      诊断形如：
-//        error: no matching function for call to 'move(const Buffer&)'
-//      原因：move(T&) 的 enable_if 对 const T 退化成无类型；
-//            move(const tag<T>&) 也无法把 const Buffer 推导成 tag<T>。
+//  (1) const 左值的 move 结果不能直接当“移动入口”实参 —— 消费端编译错误
+//        const Buffer cb;
+//        sink(cxx14::move(cb));   // sink 形参为 const tag<Buffer>&
+//      语义（C++14 对齐）：move(const Buffer&) 本身合法（返回 const Buffer&，
+//      可被拷贝构造消费）；拒绝发生在严格移动入口。见负向用例
+//      neg_move_const_object / neg_move_const_moveonly_consume。
 //
-//  (2) move 字面量 / 临时量 —— 编译错误
-//        cxx14::move(42);        // 42 是右值，绑不到 T&
+//  (2) volatile 左值的 move 结果不可被消费 —— 编译错误
+//        volatile Buffer vb;
+//        sink(cxx14::move(vb));             // 移动入口拒绝
+//        Buffer d(cxx14::move(vb));         // 拷贝入口也拒绝（volatile 源）
+//      见负向用例 neg_move_volatile_object / neg_move_volatile_store。
 //
-//  (3) 用拷贝初始化构造载体 —— 编译错误
+//  (3) move 字面量 / 裸临时量 —— 编译错误
+//        cxx14::move(42);        // 42 是右值，绑不到 T&（C++98 无法表达 T&&）
+//
+//  (4) 用拷贝初始化构造载体 —— 编译错误
 //        cxx14::rvalue<Buffer> r = new Buffer(1);   // rvalue(T*) 是 explicit
 //      必须写成直接初始化：
 //        cxx14::rvalue<Buffer> r(new Buffer(1));

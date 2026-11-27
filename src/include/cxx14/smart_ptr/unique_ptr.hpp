@@ -16,9 +16,11 @@
 //   __and_ / __or_ / __not_           -> unique_ptr_detail 定元数等价物
 //   enable_if / is_* / remove_*       -> <cxx14/type_traits/type_traits.hpp>
 //   函数模板默认模板实参（C++11）     -> 类模板默认实参承载 SFINAE
-//   std::tuple / std::get / std::add_lvalue_reference /
-//   std::common_type / std::hash      -> cxx14:: 同名最小实现
+//   std::tuple / std::get / std::add_lvalue_reference / std::hash
+//                                     -> cxx14:: 同名最小实现
 //                                        （**不向 std 注入任何名字**）
+//   std::common_type                  -> 类型萃取模块的公共
+//                                        cxx14::common_type（不再私有替身）
 //   constexpr / noexcept / = default  -> 去掉 / 写 {}（=delete 写私有未定义声明）
 //   explicit operator bool            -> 安全布尔惯用法（成员指针）
 //   static_assert(cond, "msg")        -> 文件私有宏 CXX14_UNIQUE_PTR_STATIC_ASSERT
@@ -96,8 +98,9 @@
 //
 // 原则：不向 std 注入任何名字、不定义 nullptr/static_assert 之类的宏。
 // GCC 原文用到的 C++11 名字分两类处理：
-//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference /
-//      common_type / hash。GCC 原文对应行的前缀改为 cxx14::，其余字符不变。
+//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference / hash；
+//      common_type 由类型萃取模块统一提供。GCC 原文对应行的前缀改为
+//      cxx14::，其余字符不变。
 //   2) nullptr / nullptr_t：C++98 里用“类型 + 对象”替身，不用宏：
 //        - nullptr_t：C++11 用 std::nullptr_t（using 声明，合法）；
 //                     C++98 用 void*（类型层面的空指针替身）。
@@ -142,30 +145,11 @@ CXX14_DIAG_POP
 
 namespace cxx14
 {
-  // std::common_type 的最小替身：GCC 的 operator< 用它求两个 pointer 的
-  // 公共类型（C++98 无 std::common_type，这里按指针可转换性近似，够用）。
-  template<typename _Tp, typename _Up,
-	   bool = is_convertible<_Tp, _Up>::value
-		  && is_convertible<_Up, _Tp>::value>
-    struct _Common_type_impl
-    {
-      typedef typename conditional<is_convertible<_Tp, _Up>::value,
-				   _Up, _Tp>::type type;
-    };
-
-  template<typename _Tp, typename _Up>
-    struct _Common_type_impl<_Tp, _Up, true>
-    {
-      // 双向可转换（void* 与 T*、cv 混合）：优先 void*
-      typedef typename conditional<
-	is_void<typename remove_cv<
-		  typename remove_pointer<_Tp>::type>::type>::value,
-	_Tp, _Up>::type type;
-    };
-
-  template<typename _Tp, typename _Up>
-    struct common_type
-    { typedef typename _Common_type_impl<_Tp, _Up>::type type; };
+  // std::common_type：GCC 的 operator< 用它求两个 pointer 的公共类型。
+  // 这里**不再自带最小替身**：公共 cxx14::common_type 由类型萃取模块
+  // <cxx14/type_traits/type_traits.hpp> 统一提供（对齐 C++14 <type_traits>，
+  // 2 元语义 = 条件表达式退化；本文件由 smart_ptr 聚合头在 type_traits 之后
+  // 包含，见 smart_ptr.hpp）。这样全库只有一个 common_type 定义。
 
   // std::hash 的最小替身：只为保留 GCC 的 hash<unique_ptr<...>> 特化。
   template<typename _Tp>
