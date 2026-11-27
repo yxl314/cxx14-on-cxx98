@@ -62,6 +62,16 @@ enum tt_enum
 	tt_enum_value = 0
 };
 
+/* cv 限定函数类型（C++11 术语 abominable function）：C++98 无法直接书写
+   这种类型，但它可以作为成员函数指针的 pointee（模板实参允许该形态）；
+   GCC/Clang 在 -std=c++98 -pedantic 下接受下面的 typedef。 */
+typedef void tt_cv_fn() const;
+typedef void tt_volatile_fn() volatile;
+typedef void tt_cv_volatile_fn() const volatile;
+typedef void tt_vararg_fn(int, ...);
+typedef void tt_vararg_fn8(int, int, int, int, int, int, int, int, ...);
+typedef void (tt_base::*tt_member_vararg_cv_fn)(int, ...) const;
+
 /* 探测 T 是否有嵌套 type：用来验证 enable_if<false> 的 SFINAE 行为
    （C++98 无 void_t，手工写尺寸探针）。 */
 template <typename T>
@@ -285,6 +295,13 @@ CXX14_STATIC_ASSERT((cxx14::extent<int[3][4]>::value == 3), extent_dim0_);
 CXX14_STATIC_ASSERT((cxx14::extent<int[3][4], 1>::value == 4), extent_dim1_);
 CXX14_STATIC_ASSERT((cxx14::extent<int[3][4], 2>::value == 0), extent_oob_);
 CXX14_STATIC_ASSERT((cxx14::extent<int[]>::value == 0), extent_unsized_);
+/* 回归：无界数组的第 1 维必须继续向内取（旧实现一律返回 0 是 bug）。 */
+CXX14_STATIC_ASSERT((cxx14::extent<int[][4], 1>::value == 4),
+                    extent_unsized_dim1_);
+CXX14_STATIC_ASSERT((cxx14::extent<int[][4], 2>::value == 0),
+                    extent_unsized_dim2_);
+CXX14_STATIC_ASSERT((cxx14::extent<int[][4]>::value == 0),
+                    extent_unsized_dim0_);
 CXX14_STATIC_ASSERT((cxx14::extent<int>::value == 0), extent_non_array_);
 
 /* ────────────────────────────── is_class ────────────────────────────── */
@@ -362,6 +379,45 @@ CXX14_STATIC_ASSERT(
 	(cxx14::is_function<void (int, int, int, int, int, int, int, int)>::value),
 	fn_eight_arg_);
 CXX14_STATIC_ASSERT((cxx14::is_function<void (...)>::value), fn_ellipsis_);
+/* 混合省略号形态（C++98 可表达）：R(A1, ..., An, ...)。 */
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_vararg_fn>::value),
+                    fn_mixed_vararg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_vararg_fn8>::value),
+                    fn_mixed_vararg8_);
+/* cv 限定函数类型：std::is_function 判真；且不可引用/取指针，变换返回自身。 */
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_cv_fn>::value), fn_cv_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_volatile_fn>::value),
+                    fn_volatile_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_cv_volatile_fn>::value),
+                    fn_cv_volatile_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::add_pointer<tt_cv_fn>::type, tt_cv_fn>::value),
+	add_pointer_cv_fn_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::add_lvalue_reference<tt_cv_fn>::type,
+	                tt_cv_fn>::value),
+	add_lvalue_ref_cv_fn_);
+CXX14_STATIC_ASSERT((!cxx14::is_object<tt_cv_fn>::value),
+                    object_cv_fn_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_scalar<tt_cv_fn>::value),
+                    scalar_cv_fn_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_enum<tt_cv_fn>::value), enum_cv_fn_false_);
+/* 成员函数指针 pointee 为 cv 限定 + 混合省略号形态。 */
+CXX14_STATIC_ASSERT(
+	(cxx14::is_member_function_pointer<tt_member_vararg_cv_fn>::value),
+	member_fn_vararg_cv_);
+/* decay 回归（task-16 B6）：cv 限定函数类型返回自身（不可加指针），
+   混合省略号函数类型返回函数指针；旧实现对前者硬错误、对后者返回自身。 */
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::decay<tt_cv_fn>::type, tt_cv_fn>::value),
+	decay_cv_fn_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::decay<tt_vararg_fn>::type, tt_vararg_fn *>::value),
+	decay_mixed_vararg_fn_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::decay<void (int, ...)>::type,
+	                void (*)(int, ...)>::value),
+	decay_mixed_vararg_inline_);
 CXX14_STATIC_ASSERT((!cxx14::is_function<void (*)()>::value),
                     fn_pointer_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_function<void (&)()>::value),

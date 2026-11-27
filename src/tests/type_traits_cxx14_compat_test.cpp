@@ -347,7 +347,11 @@ CXX14_STATIC_ASSERT((cxx14::is_signed<signed char>::value), signed_char_);
 CXX14_STATIC_ASSERT((!cxx14::is_signed<unsigned int>::value),
                     signed_uint_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_signed<bool>::value), signed_bool_false_);
-CXX14_STATIC_ASSERT((!cxx14::is_signed<float>::value), signed_float_false_);
+/* std 语义：is_signed 对算术类型判 T(-1) < T(0)，浮点也判真。 */
+CXX14_STATIC_ASSERT((cxx14::is_signed<float>::value), signed_float_);
+CXX14_STATIC_ASSERT((cxx14::is_signed<double>::value), signed_double_);
+CXX14_STATIC_ASSERT((cxx14::is_signed<long double>::value), signed_ldouble_);
+CXX14_STATIC_ASSERT((cxx14::is_signed<const float>::value), signed_const_float_);
 CXX14_STATIC_ASSERT((!cxx14::is_signed<tc_enum>::value), signed_enum_false_);
 /* char / wchar_t 的有符号性由实现定义：断言库的结论与语言事实一致。 */
 CXX14_STATIC_ASSERT(
@@ -426,6 +430,14 @@ CXX14_STATIC_ASSERT(
 CXX14_STATIC_ASSERT(
 	(cxx14::is_same<cxx14::make_signed<const int>::type, const int>::value),
 	make_signed_cv_);
+/* libstdc++ __make_signed(wchar_t) 在 x86_64 / aarch64 上都返回 int（即使
+   wchar_t 自身有符号），__make_unsigned(wchar_t) 返回 unsigned int。 */
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::make_signed<wchar_t>::type, int>::value),
+	make_signed_wchar_);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_same<cxx14::make_unsigned<wchar_t>::type, unsigned int>::value),
+	make_unsigned_wchar_);
 
 CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::make_unsigned<int>::type, unsigned int>::value),
                     make_unsigned_int_);

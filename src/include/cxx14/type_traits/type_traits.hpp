@@ -113,6 +113,87 @@ struct bool_constant : integral_constant<bool, B>
 
 typedef bool_constant<true> true_type;
 typedef bool_constant<false> false_type;
+
+namespace detail
+{
+/* ─────────── cv 限定函数类型的探针（C++11 术语 abominable function）───────────
+ *
+ * `R() const` 这类 cv 限定函数类型在 C++98 里没有独立拼写，但它是成员函数
+ * 指针的 pointee 类型，模板实参能够取到它；GCC/Clang 在 -std=c++98 -pedantic
+ * 下接受这种偏特化写法（三端实测：GCC 4.4.7 / 13.3 / 15.2、Clang 22 零告警）。
+ * 标准语义：is_function 对 cv 限定函数类型判真，但这些类型不可加引用/指针
+ * （add_lvalue_reference/add_pointer 返回自身）；成员函数指针的 pointee 也可能
+ * 是 cv 限定函数类型。
+ *
+ * 覆盖：0~8 元 × {const, volatile, const volatile} ×
+ *       {无省略号, 纯省略号 R(...), 混合省略号 R(A1, ..., An, ...)}。
+ * 超出覆盖：ref 限定（`R() &` / `R() &&`）是 C++11 独占语法，C++98 编译器不
+ * 接受，无法在此拼出——文档记为语言范围差异（C++11+ 差分中 is_function 对
+ * ref 限定函数类型仍判假）。 */
+template <typename T>
+struct is_cv_function_probe : false_type
+{
+};
+
+/* 0~8 元 × const / volatile / const volatile。 */
+template <typename R> struct is_cv_function_probe<R() const> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) const> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const> : true_type {};
+template <typename R> struct is_cv_function_probe<R() volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) volatile> : true_type {};
+template <typename R> struct is_cv_function_probe<R() const volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1) const volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const volatile> : true_type {};
+
+/* 纯省略号 + 混合省略号（C 风格 varargs）的 cv 限定版本。 */
+template <typename R> struct is_cv_function_probe<R(...) const> : true_type {};
+template <typename R> struct is_cv_function_probe<R(...) volatile> : true_type {};
+template <typename R> struct is_cv_function_probe<R(...) const volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1, ...) const> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, ...) const> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, ...) const> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, ...) volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, ...) volatile> : true_type {};
+template <typename R, typename A1> struct is_cv_function_probe<R(A1, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, ...) const volatile> : true_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, ...) const volatile> : true_type {};
+} // namespace detail
+
 /* ────────────────────── 逻辑运算（conjunction / disjunction / negation）────────────────────── */
 
 /* C++17 的逻辑 trait（GCC 6.4 头里按 __cplusplus > 201402L 门控）也在本次
@@ -255,11 +336,27 @@ struct remove_reference<T &>
 
 /* add_lvalue_reference：C++98 没有引用折叠，且 void 不可引用。
    引用类型原样返回（`int &` -> `int &`），void 及其 cv 形态按标准返回自身。
-   函数类型可以加引用（`int()` -> `int (&)()`），与标准一致。 */
-template <typename T>
-struct add_lvalue_reference
+   函数类型可以加引用（`int()` -> `int (&)()`），与标准一致。
+   cv 限定函数类型（abominable function）不可引用：标准要求返回自身，
+   直接写 `T &` 会成为硬错误，故用 is_cv_function_probe 分派。 */
+namespace detail
+{
+template <typename T, bool = is_cv_function_probe<T>::value>
+struct add_lvalue_reference_impl
 {
 	typedef T &type;
+};
+
+template <typename T>
+struct add_lvalue_reference_impl<T, true>
+{
+	typedef T type;
+};
+} // namespace detail
+
+template <typename T>
+struct add_lvalue_reference : detail::add_lvalue_reference_impl<T>
+{
 };
 
 template <typename T>
@@ -326,12 +423,27 @@ struct remove_pointer<T *const volatile>
 	typedef T type;
 };
 
-/* add_pointer：先剥引用再加星。void -> void*，函数类型 -> 函数指针，
-   均与标准一致。 */
-template <typename T>
-struct add_pointer
+/* add_pointer：先剥引用再加星（void -> void*，函数类型 -> 函数指针）。
+   cv 限定函数类型不可取指针（标准要求返回自身），用 is_cv_function_probe
+   分派避免硬错误。 */
+namespace detail
+{
+template <typename T, bool = is_cv_function_probe<T>::value>
+struct add_pointer_impl
 {
 	typedef typename remove_reference<T>::type *type;
+};
+
+template <typename T>
+struct add_pointer_impl<T, true>
+{
+	typedef T type;
+};
+} // namespace detail
+
+template <typename T>
+struct add_pointer : detail::add_pointer_impl<T>
+{
 };
 
 /* ────────────────────────────── 复合类型判定 ────────────────────────────── */
@@ -526,11 +638,12 @@ struct is_fundamental
 
 /* ────────────────────── 有符号 / 无符号判定 ──────────────────────
  *
- * C++98 没有内建的有符号性判定，按整型表逐项给出；char / wchar_t 的有符号性
+ * std 语义：is_signed<T> 为真当且仅当 T 是算术类型且 T(-1) < T(0)——因此
+ * **浮点类型也判有符号**（is_signed<float> 为真、is_unsigned<float> 为假）。
+ * C++98 没有内建的有符号性判定，整型按表逐项给出；char / wchar_t 的有符号性
  * 由实现定义，用常量表达式 ((char)-1 < 0) / ((wchar_t)-1 < 0) 在编译期取当前
  * 实现的事实（与 std 行为一致，不写死平台假设）。
- * is_unsigned 只对整型有意义：浮点既非 signed 也非 unsigned（与 std 一致）；
- * bool 是 unsigned（std::is_unsigned<bool> 为真）。 */
+ * bool 是无符号整型（std::is_unsigned<bool> 为真）。 */
 namespace detail
 {
 template <typename T>
@@ -578,7 +691,9 @@ struct is_signed_impl<wchar_t> : bool_constant<((wchar_t)-1 < 0)>
 
 template <typename T>
 struct is_signed
-	: bool_constant<detail::is_signed_impl<typename remove_cv<T>::type>::value>
+	: bool_constant<is_floating_point<T>::value
+	                || detail::is_signed_impl<
+	                       typename remove_cv<T>::type>::value>
 {
 };
 
@@ -654,9 +769,12 @@ struct extent<T[N], Dim>
 {
 };
 
-/* 无界数组任何维度都取不到长度，一律 0。 */
+/* 无界数组：第 0 维未知，取 0；更高维继续剥一层向内取
+   （例如 extent<int[][4], 1> == 4；旧实现一律给 0，是 bug）。 */
 template <typename T, unsigned Dim>
-struct extent<T[], Dim> : integral_constant<std::size_t, 0>
+struct extent<T[], Dim>
+	: integral_constant<std::size_t,
+	                    Dim == 0 ? 0 : extent<T, Dim - 1>::value>
 {
 };
 
@@ -687,9 +805,11 @@ struct is_function_probe : false_type
 };
 
 /* 函数类型只能按"签名形态"逐个偏特化匹配（C++98 没有别的标准手段）。
-   这里覆盖 0~8 个形参，以及 C 风格纯省略号形态 `R(...)`。
-   超出范围的形态（>8 个形参、`R(A1, ...)` 这种混合省略号、带 cv/ref
-   限定的"不可引用函数类型"）会落到主模板判假——这是已知覆盖上限。 */
+   这里覆盖 0~8 个形参、C 风格纯省略号形态 `R(...)`，以及混合省略号形态
+   `R(A1, ..., An, ...)`（C++98 同样可表达）。cv 限定函数类型由
+   is_cv_function_probe 覆盖（见文件前部）。
+   超出范围的形态（>8 个形参、ref 限定 `R() &`）会落到主模板判假——这是
+   C++98 语法表达的覆盖上限，文档记录。 */
 template <typename R>
 struct is_function_probe<R()> : true_type
 {
@@ -743,10 +863,59 @@ template <typename R>
 struct is_function_probe<R(...)> : true_type
 {
 };
+
+/* 混合省略号：R(A1, ..., An, ...)，1~8 个具名形参。 */
+template <typename R, typename A1>
+struct is_function_probe<R(A1, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2>
+struct is_function_probe<R(A1, A2, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3>
+struct is_function_probe<R(A1, A2, A3, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4>
+struct is_function_probe<R(A1, A2, A3, A4, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+          typename A5>
+struct is_function_probe<R(A1, A2, A3, A4, A5, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+          typename A5, typename A6>
+struct is_function_probe<R(A1, A2, A3, A4, A5, A6, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+          typename A5, typename A6, typename A7>
+struct is_function_probe<R(A1, A2, A3, A4, A5, A6, A7, ...)> : true_type
+{
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+          typename A5, typename A6, typename A7, typename A8>
+struct is_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, ...)> : true_type
+{
+};
 } // namespace detail
 
+/* is_function：标准语义含 cv 限定函数类型（0~8 元 + 省略号 + 混合省略号），
+   ref 限定形态是 C++11 独占语法，C++98 无法表达（文档记为语言范围差异）。 */
 template <typename T>
-struct is_function : bool_constant<detail::is_function_probe<T>::value>
+struct is_function
+	: bool_constant<detail::is_function_probe<T>::value
+	                || detail::is_cv_function_probe<T>::value>
 {
 };
 
@@ -754,51 +923,6 @@ struct is_function : bool_constant<detail::is_function_probe<T>::value>
 
 namespace detail
 {
-/* 成员函数指针的 cv 限定形态：`M C::*` 里的 M 可能是 "void () const" 这种
-   cv 限定函数类型（C++98 不能给普通类型写这种 cv，但它是合法的模板实参）。
-   标准 is_function 对 cv 限定函数类型判假，故单独枚举，供
-   is_member_function_pointer 使用；覆盖 0~8 元 × {const, volatile,
-   const volatile} 以及 C 风格省略号形态。更高元数与 `R(A1, ...)` 混合
-   省略号形态判假（与 is_function 的元数边界一致，文档记录）。 */
-template <typename T>
-struct is_cv_function_probe : false_type
-{
-};
-
-/* 0~8 元 × const / volatile / const volatile。 */
-template <typename R> struct is_cv_function_probe<R() const> : true_type {};
-template <typename R, typename A1> struct is_cv_function_probe<R(A1) const> : true_type {};
-template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const> : true_type {};
-template <typename R> struct is_cv_function_probe<R() volatile> : true_type {};
-template <typename R, typename A1> struct is_cv_function_probe<R(A1) volatile> : true_type {};
-template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) volatile> : true_type {};
-template <typename R> struct is_cv_function_probe<R() const volatile> : true_type {};
-template <typename R, typename A1> struct is_cv_function_probe<R(A1) const volatile> : true_type {};
-template <typename R, typename A1, typename A2> struct is_cv_function_probe<R(A1, A2) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3> struct is_cv_function_probe<R(A1, A2, A3) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4> struct is_cv_function_probe<R(A1, A2, A3, A4) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5> struct is_cv_function_probe<R(A1, A2, A3, A4, A5) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7) const volatile> : true_type {};
-template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8> struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8) const volatile> : true_type {};
-
-/* C 风格省略号形态的 cv 限定版本。 */
-template <typename R> struct is_cv_function_probe<R(...) const> : true_type {};
-template <typename R> struct is_cv_function_probe<R(...) volatile> : true_type {};
-template <typename R> struct is_cv_function_probe<R(...) const volatile> : true_type {};
-
 template <typename T>
 struct is_member_pointer_impl : false_type
 {
@@ -817,7 +941,7 @@ struct is_member_function_pointer_impl : false_type
 /* M C::* 中 M 为函数类型时即成员函数指针；M 为对象类型时即成员对象指针。 */
 template <typename M, typename C>
 struct is_member_function_pointer_impl<M C::*>
-	: bool_constant<is_function<M>::value || is_cv_function_probe<M>::value>
+	: bool_constant<is_function<M>::value>
 {
 };
 } // namespace detail
@@ -907,7 +1031,10 @@ struct add_cv
  *     内建，本模块不使用内建 trait），文档记为差异；
  *   - bool 是标准明确排除的类型（make_signed<bool> 无 type）；
  *   - long long 族按扩展类型纳入（guarded pragma + __extension__ 压 -pedantic）；
- *   - wchar_t 的有符号性由实现决定，按 is_signed<wchar_t> 的结果映射；
+ *   - wchar_t 映射为 int / unsigned int（与 libstdc++ __make_signed(wchar_t)
+     的实测行为一致：x86_64 上 wchar_t 有符号、aarch64 上无符号，std 两端都
+     返回 int / unsigned int；按 is_signed<wchar_t> 映射会在 x86_64 上错给
+     wchar_t，是 bug）；
  *   - 公开层保留 cv（std::make_signed<const int>::type 为 const int）。 */
 namespace detail
 {
@@ -986,10 +1113,13 @@ CXX14_DETAIL_LONG_LONG_POP
 
 /* wchar_t 映射到与自身同宽的带符号类型：有符号实现取自身，无符号实现取 int
    （Linux 上是 32 位，int 同宽）。 */
+/* libstdc++ __make_signed(wchar_t) 实测两端（x86_64 / aarch64）均返回 int，
+   即使 wchar_t 自身就是有符号类型；__make_unsigned(wchar_t) 返回 unsigned int。
+   本实现与之对齐（目标平台 Linux 上 wchar_t 与 int 同宽）。 */
 template <>
 struct make_signed_impl<wchar_t>
 {
-	typedef conditional<is_signed<wchar_t>::value, wchar_t, int>::type type;
+	typedef int type;
 };
 
 template <typename T>
@@ -1068,7 +1198,7 @@ CXX14_DETAIL_LONG_LONG_POP
 template <>
 struct make_unsigned_impl<wchar_t>
 {
-	typedef conditional<is_signed<wchar_t>::value, unsigned int, wchar_t>::type type;
+	typedef unsigned int type;
 };
 } // namespace detail
 
@@ -1131,18 +1261,28 @@ struct make_unsigned<const volatile T>
  *   4) 其它 → remove_cv。 */
 namespace detail
 {
-template <typename T>
+/* decay 分派：数组 -> 元素指针；函数 -> 加指针（cv 限定函数类型返回自身，
+   由 add_pointer 分派）；其它 -> 去 cv。
+   注意不能用 conditional 一次性写出三个分支——conditional 的类型实参不是
+   惰性的，对 cv 限定函数类型会构造非法的"指向 cv 函数的指针"而硬错误。 */
+template <typename T, bool = is_array<typename remove_reference<T>::type>::value,
+          bool = is_function<typename remove_reference<T>::type>::value>
 struct decay_impl
 {
-private:
-	typedef typename remove_reference<T>::type _U;
+	typedef typename remove_cv<typename remove_reference<T>::type>::type type;
+};
 
-public:
-	typedef typename conditional<
-		is_array<_U>::value, typename remove_extent<_U>::type *,
-		typename conditional<is_function<_U>::value,
-							 typename add_pointer<_U>::type,
-							 typename remove_cv<_U>::type>::type>::type type;
+template <typename T>
+struct decay_impl<T, true, false>
+{
+	typedef typename remove_extent<typename remove_reference<T>::type>::type
+		*type;
+};
+
+template <typename T>
+struct decay_impl<T, false, true>
+{
+	typedef typename add_pointer<typename remove_reference<T>::type>::type type;
 };
 } // namespace detail
 
