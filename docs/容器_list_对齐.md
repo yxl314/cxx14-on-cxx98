@@ -328,8 +328,8 @@ C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusp
 | el6 双编译器 `el6_ci.py`（g++4.4.7 / g++-9.1.1） | 两者均 **自测 54/54、警告 0、门禁全部通过、结论 PASS** |
 | ASan / UBSan（g++15 手工） | `container_list_test`、`container_forward_list_test` 均 all checks passed、0 报告 |
 | valgrind（本机 3.26） | 两测试 ERROR SUMMARY: 0 errors、无泄漏 |
-| cxx-ci | 重跑 **57/57 PASS**、build 0 警告（首跑唯一失败为 vector `-O2` UB 偶发，归 vector 任务） |
-| cxx-standardize `--check` | 4 文件 changed 4 / failed 0（全局风格差异，按 lead 策略由其统一 apply） |
+| cxx-ci（main `e65f84b`） | **57/57 PASS**、build 0 警告（期间偶发失败为 vector `-O2` UB，归 vector 任务） |
+| cxx-standardize `--check`（范围收窄后） | 2 个测试文件 changed 2 / failed 0（移植头不再纳入，按 lead 策略由其统一 apply） |
 | cxx-audit all | compat 218 / cpd 139 为全仓基线口径（list.hpp 无新增命中）；tidy/asan/ubsan/debug 因 audit 的 cmake 源目录配置问题失败（工具/config 层，已以手工 sanitizer 补证） |
 
 ## 6. 边界与已知限制

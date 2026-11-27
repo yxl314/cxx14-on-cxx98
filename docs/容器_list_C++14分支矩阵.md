@@ -156,9 +156,9 @@ grep -c '__cplusplus' stl_list.h list.tcc forward_list.h forward_list.tcc
 
 | 工具 | 结果 | 说明 |
 |---|---|---|
-| `cxx_tools.ci -c config/ci.toml` | 第一次 56/57（仅 `container_vector_test` 失败）、**重跑 57/57 PASS**，build 0 警告 | 唯一失败是已知 vector `-O2` UB 偶发（归 vector 任务，修复提交未在 pad/main）；非本任务回归 |
-| `cxx_tools.standardize -c config/standardize.toml --check <4 个改动文件>` | processed 4 / changed 4 / **failed 0**，diff 在 `build/standardize/standardize.diff` | 差异为全局风格口径（`_Alloc→Alloc` 命名、注释重排、宏缩进、clang-format 换行）；按 lead 策略只 `--check`，全局排版由其合并后统一 `--apply` |
-| `cxx_tools.audit -c config/audit.toml all` | compat 218 全仓命中 / cpd 139 组全仓重复；tidy/asan/ubsan/debug 因 **cmake 配置失败** | ① compat/cpd 为全仓基线口径：`list.hpp` 的 compat 命中 3 条均为 `nested_class`（GCC 结构，非本轮新增），cpd 中 `list.hpp` 属全仓 50 个文件之一；② asan/ubsan/debug/tidy 失败根因是 audit 以 `cmake -S <repo根>` 配置而本项目 CMakeLists 在 `src/`（`reports/clang-tidy.txt` 原文：source directory does not appear to contain CMakeLists.txt），属 config/工具路径问题，非代码问题；已用 g++ 手工 ASan/UBSan + valgrind 补证据（见 §2.4） |
+| `cxx_tools.ci -c config/ci.toml`（main `e65f84b` 上终跑） | **57/57 PASS**，build 0 警告 | 期间偶发 `container_vector_test` 失败（已知 vector `-O2` UB，归 vector 任务，修复未在 pad/main），重跑即绿；非本任务回归 |
+| `cxx_tools.standardize -c config/standardize.toml --check`（main `e65f84b` 收窄范围后） | 我改动的 2 个测试文件 processed 2 / changed 2 / **failed 0**；diff 在 `build/standardize/standardize.diff` | 新范围 `paths=["src/src","src/tests","example"]`：`src/include/cxx14/**` 移植头保持 GCC 原文排版不再纳入；测试文件的排版差异按 lead 策略只 `--check`，全局由其统一 `--apply` |
+| `cxx_tools.audit -c config/audit.toml all`（main `4f2afb7` 修复后重跑） | **compat 218 条**、**tidy 7910 警告 / 0 error（55 文件）**、**cpd 139 组**（三项全仓基线）；asan/ubsan/debug **构建成功**；asan-test 57/57 PASS；ubsan-test 56/57（失败 1 = `container_set_test.cpp:219` reference binding to null pointer，属 set 任务） | ① compat：`list.hpp` 仅 3 条 `nested_class`（既有 GCC 结构，非本轮新增）；② tidy：`list.hpp` / `forward_list.hpp` **本身 0 条 warning**（仅他人告警中的 note 帧引用）；③ cpd：`list.hpp` 属全仓 139 组/50 文件基线；④ asan/ubsan/debug 构建成功（`src/smoke`）；工具报 asan-test/ubsan-test “ctest 0 用例”是顶层 `CMakeLists.txt` 缺 `enable_testing()`（用例注册在 `build/<variant>/src/CTestTestfile.cmake`），已改为在 `build/audit-{asan,ubsan}/src` 直接跑 ctest：**ASan 57/57 PASS**；UBSan 唯一失败为 set 任务用例 |
 
 ## 3. 复核命令
 
