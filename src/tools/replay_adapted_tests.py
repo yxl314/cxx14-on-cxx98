@@ -8,6 +8,14 @@
     与 tests/<id>/test.cc），在任意机器上用指定的 C++ 编译器编译/运行，
     用来回答"同一批测试换到旧编译器上是什么结果"。
 
+    测试设施兼容
+    GCC 6.4 testsuite 的 util/testsuite_allocator.h 依赖 <ext/alloc_traits.h>
+    （__gnu_cxx::__alloc_traits，GCC 4.5+ 才有）。GCC 4.4 上该头不存在，
+    会把 testsuite_allocator.cc 以及 shared_ptr/cons/alloc、
+    shared_ptr/modifiers/reset_alloc 编译打断。因此编译测试与 util 目标文件时
+    统一加入 testsuite/compat 到 -I：新编译器由 compat/ext/alloc_traits.h
+    #include_next 真实头，GCC 4.4 则使用其中的 C++98 兼容实现。
+
 用法
     python3 replay_adapted_tests.py --repo . --adapted build/gcc-tests \\
         --cxx g++ --out /tmp/replay-out [--jobs 4] [--only PASS,FAIL-LIB]
@@ -41,9 +49,11 @@ import tempfile
 def build_util_obj(repo: str, cxx: str, flags: list[str], out_dir: str,
                    name: str, required: bool) -> str:
     util = os.path.join(repo, "src", "third_party", "gcc-6.4", "testsuite", "util")
+    compat = os.path.join(repo, "src", "third_party", "gcc-6.4", "testsuite",
+                          "compat")
     src = os.path.join(util, name + ".cc")
     obj = os.path.join(out_dir, name + ".o")
-    cmd = [cxx] + flags + ["-I", util, "-c", src, "-o", obj]
+    cmd = [cxx] + flags + ["-I", util, "-I", compat, "-c", src, "-o", obj]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         if required:
@@ -63,7 +73,8 @@ def run_one(entry: dict, ctx: dict) -> tuple[str, str, str, str]:
         return tid, mode, "NO-ADAPTED-COPY", "运行器未生成适配副本（可能被 SKIP）"
 
     obj = os.path.join(ctx["out"], tid.replace("/", "__") + ".o")
-    base = [ctx["cxx"]] + ctx["flags"] + ["-I", ctx["inc"], "-I", ctx["util"]]
+    base = ([ctx["cxx"]] + ctx["flags"]
+            + ["-I", ctx["inc"], "-I", ctx["util"], "-I", ctx["compat"]])
     p = subprocess.run(base + ["-c", src, "-o", obj], capture_output=True, text=True)
     if p.returncode != 0:
         last = (p.stderr.strip().splitlines() or [""])[-1]
@@ -129,6 +140,8 @@ def main() -> int:
         "inc": os.path.join(repo, "src", "include"),
         "util": os.path.join(repo, "src", "third_party", "gcc-6.4",
                              "testsuite", "util"),
+        "compat": os.path.join(repo, "src", "third_party", "gcc-6.4",
+                               "testsuite", "compat"),
         "libs": os.path.join(repo, "src", "src", "libs.cpp"),
         "hooks": hooks,
         "alloc": alloc,

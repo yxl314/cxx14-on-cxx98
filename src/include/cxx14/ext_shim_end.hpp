@@ -11,6 +11,9 @@
 #ifdef CXX14_EXT_SHIM_ACTIVE
 # undef CXX14_EXT_SHIM_ACTIVE
 #if defined(__GNUC__)
+// pop_macro 恢复宿主变参宏（如 __glibcxx_assert）时，cpp 会「重新定义」它，
+// -std=c++98 -pedantic 下触发 -Wvariadic-macros；这里就地屏蔽（GCC 4.4
+// 上该告警本来就不出现在 pop 处，宏退化为空操作）。
 CXX14_DIAG_PUSH
 CXX14_DIAG_IGNORE_VARIADIC
 # pragma pop_macro("CXX14_HAS_RTTI")

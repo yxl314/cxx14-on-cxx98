@@ -76,10 +76,6 @@
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #define CXX14_EXT_SHIM_ACTIVE 1
 #if defined(__GNUC__)
-// push/pop 变参宏（__glibcxx_function_requires）在 -pedantic 下会触发
-// -Wvariadic-macros，这里只在本段内屏蔽。
-CXX14_DIAG_PUSH
-CXX14_DIAG_IGNORE_VARIADIC
 # pragma push_macro("nullptr")
 # pragma push_macro("final")
 # pragma push_macro("_GLIBCXX_BEGIN_NAMESPACE_VERSION")
@@ -95,7 +91,6 @@ CXX14_DIAG_IGNORE_VARIADIC
 # pragma push_macro("__throw_exception_again")
 # pragma push_macro("__GTHREADS")
 # pragma push_macro("CXX14_HAS_RTTI")
-CXX14_DIAG_POP
 #endif
 // ---------------------------------------------------------------------------
 // 1. libstdc++ / GCC 宏的 C++98 等价物
@@ -131,12 +126,10 @@ CXX14_DIAG_POP
 #define __glibcxx_assert(COND) ((void)0)
 
 // GCC 的「概念检查」在标准库里是空宏；调用处实参含逗号，必须用可变参数宏。
-// -std=c++98 -pedantic 会对可变参数宏告警，定义处临时屏蔽（只影响本行）。
-#undef __glibcxx_function_requires
-CXX14_DIAG_PUSH
-CXX14_DIAG_IGNORE_VARIADIC
-# define __glibcxx_function_requires(...)
-CXX14_DIAG_POP
+// 定义隔离在 <cxx14/ext_shim_variadic.hpp>（system_header）里：
+// -std=c++98 -pedantic 会对变参宏**定义**告警，而 GCC 4.4 不支持
+// #pragma GCC diagnostic，无法就地屏蔽。
+#include <cxx14/ext_shim_variadic.hpp>
 
 // GCC 头里的异常宏（<bits/c++config.h> 定义）；C++98 用最直接的等价写法。
 #ifndef __try

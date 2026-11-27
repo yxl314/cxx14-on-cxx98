@@ -47,17 +47,32 @@ shared_ptr 原子自由函数、4 线程 × 2 万次共享/转型/释放压力�
 在 el6 上用 g++ 4.4.7 重放：
 
 ```
-总计 68 项： PASS 66, LINK-FAIL 2
-  shared_ptr/cons/alloc              LINK-FAIL（测试设施 testsuite_allocator 依赖 GCC 4.4 不存在的 <ext/alloc_traits.h>）
-  shared_ptr/modifiers/reset_alloc   LINK-FAIL（同上）
+总计 68 项： PASS 68, FAIL 0
+  含 shared_ptr/cons/alloc、shared_ptr/modifiers/reset_alloc
 ```
 
-两个失败都与 **GCC 6.4 testsuite 的 legacy `tracker_allocator`（派生分配器）**
-有关：它配合 `__allocated_ptr` 的 C++98 转换构造，在 GCC 4.4 的重载解析下
-匹配失败（同一代码在开发机 g++ 15 / clang++ 22 上 PASS，同一脚本重放为
-`PASS 68 / FAIL 0`）。属于"老编译器 × 旧测试设施"边界，不影响本库核心
-功能（8 个自测程序在 el6 上全绿、valgrind 无泄漏）。结论：旧编译器上 66/68 通过，
-其余 66 个涵盖 shared_ptr/weak_ptr/unique_ptr/enable_shared_from_this/owner_less。
+68 项**全部通过**，其中两个 legacy 分配器测试
+`shared_ptr/cons/alloc` 与 `shared_ptr/modifiers/reset_alloc` 也已转绿。
+
+这两个测试引用 GCC 6.4 testsuite 的 `testsuite_allocator.h`，该头依赖
+`<ext/alloc_traits.h>` / `__gnu_cxx::__alloc_traits`（GCC 4.5 才引入），
+GCC 4.4.7 没有对应头，导致 `testsuite_allocator.cc` 与这两个测试编不过
+（表现为 util 目标文件缺失 → LINK-FAIL/COMPILE-FAIL）。修复方式是新增
+**测试设施兼容头**，不改 GCC 测试源码原文、不改库语义：
+
+- `src/third_party/gcc-6.4/testsuite/compat/ext/alloc_traits.h`：
+  - 新编译器（GCC ≥ 4.5，或 clang + 新 libstdc++）走
+    `#include_next <ext/alloc_traits.h>`，使用真实头；
+  - GCC 4.4.7 走其中与 GCC 6.4 该头 C++98 分支逐项对齐的
+    `__gnu_cxx::__alloc_traits` 实现（`pointer/size_type/rebind/
+    allocate/deallocate/construct/destroy/max_size/_S_on_swap` 等），
+    并补上 `_GLIBCXX_USE_NOEXCEPT`（GCC 4.6+ 的宏）的 C++98 等价定义
+    `throw()`；
+- `src/tools/replay_adapted_tests.py`：编译测试与 testsuite util 目标文件时
+  统一加入 `-I src/third_party/gcc-6.4/testsuite/compat`。
+
+同一脚本在开发机 g++ 15.2 与 clang++ 22.1.2 上重放同样为 68/68 PASS，
+说明兼容层对"新编译器 → 真实头"的路径无副作用。
 
 ## 3. 为 GCC 4.4.7 做的三处兼容修复
 
@@ -67,6 +82,7 @@ shared_ptr 原子自由函数、4 线程 × 2 万次共享/转型/释放压力�
 | `__is_final` 内建不存在（GCC 4.7 引入） | `_Sp_ebo_helper` 的 EBO 选择失败 | `pre47_compat.hpp` 在老 GCC 上定义 `#define __is_final(T) 0` |
 | `std::allocator<const T>` 实例化失败 | `make_shared<const int>` 时 GCC 4.4 的 `new_allocator` 两个 `address()` 重载冲突 | `ext_shim.hpp` 的 `_Sp_alloc_custom_hooks` 先 `remove_cv` 再比较 `std::allocator<...>` |
 | `#pragma GCC diagnostic push/pop` 不支持（GCC 4.6 引入） | 大量 "‘#pragma GCC diagnostic’后需要 error、warning 或 ignored" 警告 | `pre47_compat.hpp` 提供 `CXX14_DIAG_PUSH/POP/IGNORE_*` 宏，老编译器上退化为空操作；替换三个头文件中的 pragma |
+| 变参宏定义告警 | `-std=c++98 -Wall -Wextra -pedantic` 下，GCC 4.4 对 `# define __glibcxx_function_requires(...)` 的定义报 "匿名可变参数宏在 C99 中被引入"（每个含 smart_ptr.h 的 TU 2 条，共 4 条）；GCC 4.4 没有 `#pragma GCC diagnostic`，无法就地屏蔽 | 新增 `src/include/cxx14/ext_shim_variadic.hpp`：把该变参宏定义隔离到仅有 `#pragma GCC system_header` 的小头（无任何 include，标记不外溢），GCC 4.4 / GCC 15 / Clang 22 实测均不再告警 |
 
 ## 4. 复现命令
 
@@ -93,10 +109,5 @@ python3.11 src/tools/replay_adapted_tests.py --repo ~/cxx14_on_cxx98 \
 
 ## 5. 已知边界
 
-- GCC 4.4.7 的 `-pedantic` 会对 `__glibcxx_function_requires(...)` 的可变参数宏
-  宏定义告警（GCC 4.6 起才能用 push/pop 屏蔽）；实测在开启 `-Wall -Wextra
-  -pedantic` 时 diamond 测试仍有 4 条该类警告，不影响编译与结果；
-- GCC 6.4 的 testsuite 辅助头（`testsuite_allocator.h`）依赖 C++11，
-  在 GCC 4.4 上无法编入 `alloc`/`reset_alloc` 两个测试；
 - 老编译器默认走 `__sync_*` + 自旋锁后端（无 `__atomic_*`），语义正确但
   比无锁原子稍慢。
