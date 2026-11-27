@@ -7,10 +7,14 @@
 //     使用 C++98 兼容的 _List_node_base 布局（不缓存 size，size() 为 O(n)）；
 //   * __gnu_cxx::__alloc_traits -> cxx14::__detail::__list_alloc_traits
 //     （支撑层 allocator_traits + GCC 的 rebind/select_on_copy 兼容面）；
-//   * C++11 的右值引用/可变参数/initializer_list/noexcept/constexpr 分支由
-//     __cplusplus 条件屏蔽——GCC 2 头本就保留 C++98 分支，逐行沿用；
+//   * 分支口径：按 __cplusplus == 201402L 求值 GCC 源中的每个 #if/#elif，
+//     统一为 **C++14 选中分支**语义；C++11/14 分支用 cxx14 载体落地
+//     （tag move、0~8 元定长 emplace、allocator_traits、aligned_storage 等），
+//     C++98-only 回退与 C++17+ 分支跳过；initializer_list 不实现；
+//     noexcept/constexpr/auto 等纯语法差异不模拟。逐分支裁定见
+//     docs/容器_list_C++14分支矩阵.md（44 处 __cplusplus 条件全覆盖）；
 //   * 分配器 construct/destroy 改走 allocator_traits（C++17 已删成员不复刻）；
-//   * C++11 的 move 构造/赋值/emplace 由文件末尾「C++98 扩展」区提供：
+//   * C++14 的 move 构造/赋值/emplace 由「C++98 扩展」区提供：
 //     move -> cxx14::tag<list> 重载；emplace -> 0~8 元定长重载
 //     （cxx14::variadic::construct）；
 //   * splice/sort/merge/reverse 的控制流、迭代器稳定性语义与 GCC 源码一致。
@@ -87,6 +91,21 @@ struct __list_alloc_traits
 
 	// GCC: propagate_on_container_swap 恒 false —— 交换时不触碰分配器。
 	static void _S_on_swap(_Alloc &, _Alloc &) { }
+
+	// GCC 6.4 alloc_traits 的 C++11 判据访问面。本库分配器简化契约：
+	// propagate_on_container_{copy,move}_assign 恒 false（见
+	// detail/container/allocator.hpp），is_always_equal 用 is_empty 近似。
+	static bool _S_propagate_on_copy_assign()
+	{
+		return _Base::propagate_on_container_copy_assignment::value;
+	}
+
+	static bool _S_propagate_on_move_assign()
+	{
+		return _Base::propagate_on_container_move_assignment::value;
+	}
+
+	static bool _S_always_equal() { return _Base::is_always_equal::value; }
 };
 
 template <typename _Tp>
@@ -171,8 +190,10 @@ CXX14_DETAIL_LIST_INTEGRAL(unsigned long)
  */
 
 
-#if __cplusplus >= 201103L
-#endif
+// 源文件首部 #if __cplusplus >= 201103L 的 <initializer_list>/<bits/allocated_ptr.h>/
+// <ext/aligned_buffer.h> 三个 include：本库不实现 initializer_list，allocated_ptr 由
+// cxx14::variadic::construct + 异常回滚等价替代，aligned_buffer 由 cxx14::aligned_storage
+// 替代，故该条件块整体跳过（见矩阵 #1）。
 
 namespace cxx14
 {
@@ -218,15 +239,14 @@ namespace cxx14
   template<typename _Tp>
     struct _List_node : public __detail::_List_node_base
     {
-#if __cplusplus >= 201103L
-      __gnu_cxx::__aligned_membuf<_Tp> _M_storage;
-      _Tp*       _M_valptr()       { return _M_storage._M_ptr(); }
-      _Tp const* _M_valptr() const { return _M_storage._M_ptr(); }
-#else
-      _Tp _M_data;
-      _Tp*       _M_valptr()       { return cxx14::addressof(_M_data); }
-      _Tp const* _M_valptr() const { return cxx14::addressof(_M_data); }
-#endif
+      // C++14 分支：__gnu_cxx::__aligned_membuf<_Tp> -> cxx14::aligned_storage
+      // （与 forward_list.hpp 的 __aligned_buffer 替换一致：仅提供定长对齐存储，
+      //  元素生命周期由 allocator_traits::construct/destroy 管理）。
+      typedef typename cxx14::aligned_storage<
+	sizeof(_Tp), cxx14::alignment_of<_Tp>::value>::type _Storage;
+      _Storage _M_storage;
+      _Tp*       _M_valptr()       { return reinterpret_cast<_Tp*>(&_M_storage); }
+      _Tp const* _M_valptr() const { return reinterpret_cast<_Tp const*>(&_M_storage); }
     };
 
   /**
@@ -447,11 +467,9 @@ namespace cxx14
 	: _Node_alloc_type(__a), _M_node()
 	{ }
 
-#if __cplusplus >= 201103L
-	_List_impl(_Node_alloc_type&& __a) noexcept
-	: _Node_alloc_type(cxx14::move(__a)), _M_node()
-	{ }
-#endif
+	// C++14 分支的 _List_impl(_Node_alloc_type&&)（移动分配器构造）：本库分配器
+	// 简化契约下移动分配器 == 拷贝分配器（无状态），故由上面的 const& 重载等价
+	// 落地（矩阵 #3 标“等价/保留”，不重复定义以避免歧义）。
       };
 
       _List_impl _M_impl;
@@ -515,37 +533,10 @@ namespace cxx14
       : _M_impl(__a)
       { _M_init(); }
 
-#if __cplusplus >= 201103L
-      _List_base(_List_base&& __x) noexcept
-      : _M_impl(cxx14::move(__x._M_get_Node_allocator()))
-      { _M_move_nodes(cxx14::move(__x)); }
-
-      _List_base(_List_base&& __x, _Node_alloc_type&& __a)
-      : _M_impl(cxx14::move(__a))
-      {
-	if (__x._M_get_Node_allocator() == _M_get_Node_allocator())
-	  _M_move_nodes(cxx14::move(__x));
-	else
-	  _M_init(); // Caller must move individual elements.
-      }
-
-      void
-      _M_move_nodes(_List_base&& __x)
-      {
-	auto* const __xnode = cxx14::addressof(__x._M_impl._M_node);
-	if (__xnode->_M_next == __xnode)
-	  _M_init();
-	else
-	  {
-	    auto* const __node = cxx14::addressof(_M_impl._M_node);
-	    __node->_M_next = __xnode->_M_next;
-	    __node->_M_prev = __xnode->_M_prev;
-	    __node->_M_next->_M_prev = __node->_M_prev->_M_next = __node;
-	    _M_set_size(__x._M_get_size());
-	    __x._M_init();
-	  }
-      }
-#endif
+      // C++14 分支的 _List_base(_List_base&&)/_List_base(_List_base&&, _Node_alloc_type&&)/
+      // _M_move_nodes：节点窃取语义由 list 侧的 cxx14::tag<list> 移动构造 +
+      // _M_steal_nodes 等价落地（O(1) 接管节点、源表置空、分配器随源表拷贝），
+      // 见矩阵 #4 → list(const tag<list>&) 与 _M_steal_nodes。
 
       // This is what actually destroys the list.
       ~_List_base() 
@@ -652,8 +643,12 @@ namespace cxx14
        *
        *  Allocates space for a new node and constructs a copy of
        *  @a __args in it.
+       *
+       *  C++14 分支的变参 _M_create_node(_Args&&...) 由下方「C++98 扩展：
+       *  tag / 0~8 元实参构造」落地（0~8 元定长重载，走 allocator_traits::
+       *  construct；异常时回收节点）；此处保留 1 元 const value_type& 直接
+       *  重载，与 C++14 变参实例化的 1 元案例等价（矩阵 #5 → 改写）。
        */
-#if __cplusplus < 201103L
       _Node*
       _M_create_node(const value_type& __x)
       {
@@ -670,23 +665,11 @@ namespace cxx14
 	  }
 	return __p;
       }
-#else
-      template<typename... _Args>
-        _Node*
-        _M_create_node(_Args&&... __args)
-	{
-	  auto __p = this->_M_get_node();
-	  auto& __alloc = _M_get_Node_allocator();
-	  __allocated_ptr<_Node_alloc_type> __guard{__alloc, __p};
-	  _Node_alloc_traits::construct(__alloc, __p->_M_valptr(),
-					cxx14::forward<_Args>(__args)...);
-	  __guard = nullptr;
-	  return __p;
-	}
-#endif
 
 
       // ===== C++98 扩展（私有）：按 tag / 0~8 个实参构造节点 =====
+      // C++14 分支 _M_create_node(_Args&&...) 与 _M_insert(_Args&&...) 的落地：
+      // 变参 → 0~8 元定长重载；tag<T> 重载承载 C++14 的 T&& 移动入口。
       _Node*
       _M_create_node()
       {
@@ -914,9 +897,8 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  @brief  Creates a %list with no elements.
        */
       list()
-#if __cplusplus >= 201103L
-      noexcept(is_nothrow_default_constructible<_Node_alloc_type>::value)
-#endif
+      // C++14 分支的 noexcept(is_nothrow_default_constructible<_Node_alloc_type>::value)
+      // 是纯异常规格：C++98 无 noexcept，按语法差异跳过（矩阵 #6）。
       : _Base() { }
 
       /**
@@ -927,7 +909,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       list(const allocator_type& __a) 
       : _Base(_Node_alloc_type(__a)) { }
 
-#if __cplusplus >= 201103L
       /**
        *  @brief  Creates a %list with default constructed elements.
        *  @param  __n  The number of elements to initially create.
@@ -935,6 +916,11 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *
        *  This constructor fills the %list with @a __n default
        *  constructed elements.
+       *
+       *  C++14 口径（矩阵 #7）：list(n) 与 list(n, value) 拆成两个构造函数
+       *  ——前者默认构造元素（走 _M_default_initialize，只要求 DefaultConstructible），
+       *  后者拷贝 value；C++98 回退的 `list(size_type, const value_type& = value_type())`
+       *  单构造函数已删除。
        */
       explicit
       list(size_type __n, const allocator_type& __a = allocator_type())
@@ -953,21 +939,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	   const allocator_type& __a = allocator_type())
       : _Base(_Node_alloc_type(__a))
       { _M_fill_initialize(__n, __value); }
-#else
-      /**
-       *  @brief  Creates a %list with copies of an exemplar element.
-       *  @param  __n  The number of elements to initially create.
-       *  @param  __value  An element to copy.
-       *  @param  __a  An allocator object.
-       *
-       *  This constructor fills the %list with @a __n copies of @a __value.
-       */
-      explicit
-      list(size_type __n, const value_type& __value = value_type(),
-	   const allocator_type& __a = allocator_type())
-      : _Base(_Node_alloc_type(__a))
-      { _M_fill_initialize(__n, __value); }
-#endif
 
       /**
        *  @brief  %List copy constructor.
@@ -980,44 +951,33 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base(_Node_alloc_type(__x._M_get_Node_allocator()))
       { _M_initialize_dispatch(__x.begin(), __x.end(), __false_type()); }
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  %List move constructor.
-       *  @param  __x  A %list of identical element and allocator types.
-       *
-       *  The newly-created %list contains the exact contents of @a __x.
-       *  The contents of @a __x are a valid, but unspecified %list.
-       */
-      list(list&& __x) noexcept
-      : _Base(cxx14::move(__x)) { }
+      // ---- C++14 口径：分配器扩展构造函数（矩阵 #8）----
+      // C++14 选中分支含 4 个构造函数：
+      //   list(list&&)、list(initializer_list, alloc)、list(const list&, alloc)、
+      //   list(list&&, alloc)。
+      // 落地：move 构造 -> cxx14::tag<list> 重载（见下方「C++98 扩展」区）；
+      // initializer_list 不实现（跳过）；另两个按 C++14 语义新增如下。
 
-      /**
-       *  @brief  Builds a %list from an initializer_list
-       *  @param  __l  An initializer_list of value_type.
-       *  @param  __a  An allocator object.
-       *
-       *  Create a %list consisting of copies of the elements in the
-       *  initializer_list @a __l.  This is linear in __l.size().
-       */
-      list(initializer_list<value_type> __l,
-           const allocator_type& __a = allocator_type())
-      : _Base(_Node_alloc_type(__a))
-      { _M_initialize_dispatch(__l.begin(), __l.end(), __false_type()); }
-
+      /** @brief C++14 list(const list&, const allocator_type&)。 */
       list(const list& __x, const allocator_type& __a)
       : _Base(_Node_alloc_type(__a))
       { _M_initialize_dispatch(__x.begin(), __x.end(), __false_type()); }
 
-      list(list&& __x, const allocator_type& __a)
-      noexcept(_Node_alloc_traits::_S_always_equal())
-      : _Base(cxx14::move(__x), _Node_alloc_type(__a))
+      /** @brief C++14 list(list&&, const allocator_type&) 的 tag 载体形态：
+       *  分配器相等时 O(1) 窃取节点；不等时逐元素移动（move_if_noexcept），
+       *  与 GCC C++14 分支一致（源表保留被移走的元素，处于有效未指定状态）。 */
+      list(const cxx14::tag<list>& __x, const allocator_type& __a)
+      : _Base(_Node_alloc_type(__a))
       {
-	// If __x is not empty it means its allocator is not equal to __a,
-	// so we need to move from each element individually.
-	insert(begin(), cxx14::__make_move_if_noexcept_iterator(__x.begin()),
-			cxx14::__make_move_if_noexcept_iterator(__x.end()));
+	list& __src = __x.get();
+	if (this->_M_get_Node_allocator() == __src._M_get_Node_allocator())
+	  _M_steal_nodes(__src);
+	else
+	  {
+	    for (const_iterator __i = __src.begin(); __i != __src.end(); ++__i)
+	      push_back(cxx14::move_if_noexcept(*__i));
+	  }
       }
-#endif
 
       /**
        *  @brief  Builds a %list from a range.
@@ -1029,24 +989,17 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  [@a __first,@a __last).  This is linear in N (where N is
        *  distance(@a __first,@a __last)).
        */
-#if __cplusplus >= 201103L
-      template<typename _InputIterator,
-	       typename = cxx14::_RequireInputIter<_InputIterator>>
-        list(_InputIterator __first, _InputIterator __last,
-	     const allocator_type& __a = allocator_type())
-	: _Base(_Node_alloc_type(__a))
-        { _M_initialize_dispatch(__first, __last, __false_type()); }
-#else
       template<typename _InputIterator>
         list(_InputIterator __first, _InputIterator __last,
 	     const allocator_type& __a = allocator_type())
 	: _Base(_Node_alloc_type(__a))
         { 
-	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  // C++14 分支用 std::_RequireInputIter SFINAE 排除整数实参；C++98 无
+	  // SFINAE 约束，按 GCC C++98 分支的整数/迭代器标签分派实现同一可观察
+	  // 语义（矩阵 #9 标“等价/保留”）。
 	  typedef typename cxx14::__detail::__is_integer<_InputIterator>::__type _Integral;
 	  _M_initialize_dispatch(__first, __last, _Integral());
 	}
-#endif
 
       /**
        *  No explicit dtor needed as the _Base dtor takes care of
@@ -1066,39 +1019,14 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       list&
       operator=(const list& __x);
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  %List move assignment operator.
-       *  @param  __x  A %list of identical element and allocator types.
-       *
-       *  The contents of @a __x are moved into this %list (without copying).
-       *  @a __x is a valid, but unspecified %list
-       */
-      list&
-      operator=(list&& __x)
-      noexcept(_Node_alloc_traits::_S_nothrow_move())
-      {
-	constexpr bool __move_storage =
-          _Node_alloc_traits::_S_propagate_on_move_assign()
-          || _Node_alloc_traits::_S_always_equal();
-        _M_move_assign(cxx14::move(__x), __bool_constant<__move_storage>());
-	return *this;
-      }
-
-      /**
-       *  @brief  %List initializer list assignment operator.
-       *  @param  __l  An initializer_list of value_type.
-       *
-       *  Replace the contents of the %list with copies of the elements
-       *  in the initializer_list @a __l.  This is linear in l.size().
-       */
-      list&
-      operator=(initializer_list<value_type> __l)
-      {
-	this->assign(__l.begin(), __l.end());
-	return *this;
-      }
-#endif
+      // ---- C++14 口径：移动赋值 + initializer_list 赋值（矩阵 #10）----
+      // C++14 选中分支：
+      //   list& operator=(list&&) noexcept(_S_nothrow_move())  —— 用
+      //     _M_move_assign(__x, bool_constant<propagate||always_equal>()) 分派；
+      //   list& operator=(initializer_list<value_type>)        —— initializer_list 不实现，跳过。
+      // 落地：operator=(list&&) -> operator=(const cxx14::tag<list>&)，内部
+      // _M_move_assign 按同一判据（_S_propagate_on_move_assign() ||
+      // _S_always_equal()）选择 O(1) 窃取或逐元素移动；见「C++98 扩展」区。
 
       /**
        *  @brief  Assigns a given value to a %list.
@@ -1126,42 +1054,27 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  that the resulting %list's size is the same as the number of
        *  elements assigned.  Old data may be lost.
        */
-#if __cplusplus >= 201103L
-      template<typename _InputIterator,
-	       typename = cxx14::_RequireInputIter<_InputIterator>>
-        void
-        assign(_InputIterator __first, _InputIterator __last)
-        { _M_assign_dispatch(__first, __last, __false_type()); }
-#else
       template<typename _InputIterator>
         void
         assign(_InputIterator __first, _InputIterator __last)
         {
-	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  // C++14 分支用 std::_RequireInputIter SFINAE；C++98 无 SFINAE 约束，
+	  // 按整数/迭代器标签分派实现同一可观察语义（矩阵 #11 标“等价/保留”）。
 	  typedef typename cxx14::__detail::__is_integer<_InputIterator>::__type _Integral;
 	  _M_assign_dispatch(__first, __last, _Integral());
 	}
-#endif
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  Assigns an initializer_list to a %list.
-       *  @param  __l  An initializer_list of value_type.
-       *
-       *  Replace the contents of the %list with copies of the elements
-       *  in the initializer_list @a __l.  This is linear in __l.size().
-       */
-      void
-      assign(initializer_list<value_type> __l)
-      { this->assign(__l.begin(), __l.end()); }
-#endif
+      // C++14 分支的 assign(initializer_list<value_type>)：initializer_list 在
+      // C++98 无法模拟，整体跳过（矩阵 #12）。
 
       /// Get a copy of the memory allocation object.
       allocator_type
       get_allocator() const 
       { return allocator_type(_Base::_M_get_Node_allocator()); }
 
-      // ===== C++98 扩展（公开）：tag 移动入口 =====
+      // ===== C++98 扩展（公开）：C++14 移动入口（tag 载体） =====
+      // C++14 分支的 list(list&&) 与 operator=(list&&)：tag<list> 载体，
+      // 分配器相等（或 propagate/always_equal）时 O(1) 窃取节点，否则逐元素移动。
       list(const cxx14::tag<list>& __x)
       : _Base(_Node_alloc_type(__x.get()._M_get_Node_allocator()))
       { _M_steal_nodes(__x.get()); }
@@ -1171,8 +1084,14 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       {
 	if (this != &__x.get())
 	  {
-	    this->_M_clear();
-	    _M_steal_nodes(__x.get());
+	    // C++14 operator=(list&&)：__move_storage =
+	    //   propagate_on_move_assign || is_always_equal；
+	    // 翻译为运行期同一判据后调用 _M_move_assign 的双标签重载。
+	    if (_Node_alloc_traits::_S_propagate_on_move_assign()
+		|| _Node_alloc_traits::_S_always_equal())
+	      _M_move_assign(__x.get(), cxx14::true_type());
+	    else
+	      _M_move_assign(__x.get(), cxx14::false_type());
 	  }
 	return *this;
       }
@@ -1194,20 +1113,20 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       iterator
-      insert(iterator __position, const cxx14::tag<value_type>& __x)
+      insert(const_iterator __position, const cxx14::tag<value_type>& __x)
       {
 	_Node* __p = _M_create_node(__x);
-	__p->_M_hook(__position._M_node);
+	__p->_M_hook(__position._M_const_cast()._M_node);
 	this->_M_inc_size(1);
 	return iterator(__p);
       }
 
       // ===== C++98 扩展（公开）：定长 emplace（0~8 元） =====
 #define CXX14_LIST_EMPLACE_0()                                                             \
-      iterator emplace(iterator __position)                                                \
+      iterator emplace(const_iterator __position)                                                \
       {                                                                                    \
 	_Node* __p = _M_create_node();                                                     \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1225,10 +1144,10 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 #define CXX14_LIST_EMPLACE_1(_A1)                                                          \
       template <typename _A1>                                                              \
-      iterator emplace(iterator __position, const _A1& __a1)                               \
+      iterator emplace(const_iterator __position, const _A1& __a1)                               \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1);                                                 \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1248,10 +1167,10 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 #define CXX14_LIST_EMPLACE_2(_A1, _A2)                                                     \
       template <typename _A1, typename _A2>                                                \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2)             \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2)             \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2);                                           \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1271,11 +1190,11 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 #define CXX14_LIST_EMPLACE_3(_A1, _A2, _A3)                                                \
       template <typename _A1, typename _A2, typename _A3>                                  \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3)                                                    \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3);                                     \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1295,11 +1214,11 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 #define CXX14_LIST_EMPLACE_4(_A1, _A2, _A3, _A4)                                           \
       template <typename _A1, typename _A2, typename _A3, typename _A4>                    \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3, const _A4& __a4)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4);                               \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1321,11 +1240,11 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 #define CXX14_LIST_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)                                      \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>      \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5);                         \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1348,12 +1267,12 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #define CXX14_LIST_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)                                 \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6>                                                              \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
 		       const _A6& __a6)                                                    \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6);                   \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1378,12 +1297,12 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #define CXX14_LIST_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)                            \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7>                                                \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
 		       const _A6& __a6, const _A7& __a7)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7);             \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1410,12 +1329,12 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #define CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)                       \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7, typename _A8>                                  \
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,              \
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
 		       const _A6& __a6, const _A7& __a7, const _A8& __a8)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);       \
-	__p->_M_hook(__position._M_node);                                                  \
+	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
 	this->_M_inc_size(1);                                                              \
 	return iterator(__p);                                                              \
       }                                                                                    \
@@ -1458,15 +1377,18 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #undef CXX14_LIST_EMPLACE_7
 #undef CXX14_LIST_EMPLACE_8
 
-      // ===== C++98 扩展（公开）：tag 版 splice / merge 便捷入口 =====
-      void splice(iterator __position, const cxx14::tag<list>& __x)
+      // ===== C++98 扩展（公开）：C++14 splice(list&&)/merge(list&&) 的 tag 载体 =====
+      // C++14 分支的 splice(pos, list&&)/splice(pos, list&&, i)/
+      // splice(pos, list&&, first, last) 与 merge(list&&)/merge(list&&, comp)
+      // 在本库由 tag<list> 重载承载（走向 lvalue 真实体，节点重连、无元素移动）。
+      void splice(const_iterator __position, const cxx14::tag<list>& __x)
       { splice(__position, __x.get()); }
 
-      void splice(iterator __position, const cxx14::tag<list>& __x, iterator __i)
+      void splice(const_iterator __position, const cxx14::tag<list>& __x, const_iterator __i)
       { splice(__position, __x.get(), __i); }
 
-      void splice(iterator __position, const cxx14::tag<list>& __x,
-		  iterator __first, iterator __last)
+      void splice(const_iterator __position, const cxx14::tag<list>& __x,
+		  const_iterator __first, const_iterator __last)
       { splice(__position, __x.get(), __first, __last); }
 
       void merge(const cxx14::tag<list>& __x)
@@ -1548,14 +1470,15 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       rend() const 
       { return const_reverse_iterator(begin()); }
 
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #13）：cbegin/cend/crbegin/crend ----
+      // C++14 选中分支保留；noexcept 为纯语法差异，不模拟。
       /**
        *  Returns a read-only (constant) iterator that points to the
        *  first element in the %list.  Iteration is done in ordinary
        *  element order.
        */
       const_iterator
-      cbegin() const noexcept
+      cbegin() const
       { return const_iterator(this->_M_impl._M_node._M_next); }
 
       /**
@@ -1564,7 +1487,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      cend() const noexcept
+      cend() const
       { return const_iterator(&this->_M_impl._M_node); }
 
       /**
@@ -1573,7 +1496,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_reverse_iterator
-      crbegin() const noexcept
+      crbegin() const
       { return const_reverse_iterator(end()); }
 
       /**
@@ -1582,9 +1505,8 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_reverse_iterator
-      crend() const noexcept
+      crend() const
       { return const_reverse_iterator(begin()); }
-#endif
 
       // [23.2.2.2] capacity
       /**
@@ -1605,7 +1527,10 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       max_size() const 
       { return _Node_alloc_traits::max_size(_M_get_Node_allocator()); }
 
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #14）：resize 拆成两个重载 ----
+      // C++14 的 resize(n) 默认构造新增元素（只要求 DefaultInsertable）；
+      // resize(n, x) 拷贝 x。C++98 回退的单函数 `resize(size_type, value_type = value_type())`
+      // 已删除。
       /**
        *  @brief Resizes the %list to the specified number of elements.
        *  @param __new_size Number of elements the %list should contain.
@@ -1630,20 +1555,6 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        */
       void
       resize(size_type __new_size, const value_type& __x);
-#else
-      /**
-       *  @brief Resizes the %list to the specified number of elements.
-       *  @param __new_size Number of elements the %list should contain.
-       *  @param __x Data with which new elements should be populated.
-       *
-       *  This function will %resize the %list to the specified number
-       *  of elements.  If the number is smaller than the %list's
-       *  current size the %list is truncated, otherwise the %list is
-       *  extended and new elements are populated with given data.
-       */
-      void
-      resize(size_type __new_size, value_type __x = value_type());
-#endif
 
       // element access
       /**
@@ -1701,16 +1612,9 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       push_front(const value_type& __x)
       { this->_M_insert(begin(), __x); }
 
-#if __cplusplus >= 201103L
-      void
-      push_front(value_type&& __x)
-      { this->_M_insert(begin(), cxx14::move(__x)); }
-
-      template<typename... _Args>
-        void
-        emplace_front(_Args&&... __args)
-        { this->_M_insert(begin(), cxx14::forward<_Args>(__args)...); }
-#endif
+      // C++14 分支（矩阵 #15，push_front(value_type&&) + emplace_front(变参)）：
+      // 由「C++98 扩展」区的 push_front(const tag<value_type>&) 与 0~8 元
+      // 定长 emplace_front 落地，此处不重复定义。
 
       /**
        *  @brief  Removes first element.
@@ -1742,16 +1646,9 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       push_back(const value_type& __x)
       { this->_M_insert(end(), __x); }
 
-#if __cplusplus >= 201103L
-      void
-      push_back(value_type&& __x)
-      { this->_M_insert(end(), cxx14::move(__x)); }
-
-      template<typename... _Args>
-        void
-        emplace_back(_Args&&... __args)
-        { this->_M_insert(end(), cxx14::forward<_Args>(__args)...); }
-#endif
+      // C++14 分支（矩阵 #16，push_back(value_type&&) + emplace_back(变参)）：
+      // 由「C++98 扩展」区的 push_back(const tag<value_type>&) 与 0~8 元
+      // 定长 emplace_back 落地，此处不重复定义。
 
       /**
        *  @brief  Removes last element.
@@ -1768,23 +1665,11 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       pop_back() 
       { this->_M_erase(iterator(this->_M_impl._M_node._M_prev)); }
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  Constructs object in %list before specified iterator.
-       *  @param  __position  A const_iterator into the %list.
-       *  @param  __args  Arguments.
-       *  @return  An iterator that points to the inserted data.
-       *
-       *  This function will insert an object of type T constructed
-       *  with T(cxx14::forward<Args>(args)...) before the specified
-       *  location.  Due to the nature of a %list this operation can
-       *  be done in constant time, and does not invalidate iterators
-       *  and references.
-       */
-      template<typename... _Args>
-        iterator
-        emplace(const_iterator __position, _Args&&... __args);
-
+      // ---- C++14 口径（矩阵 #17）：emplace/insert 的 const_iterator 签名 ----
+      // C++14 选中分支：template<typename... _Args> iterator emplace(const_iterator, _Args&&...)
+      // 与 iterator insert(const_iterator, const value_type&)。
+      // 落地：变参 emplace -> 0~8 元定长重载（const_iterator 位置参数，见「C++98
+      // 扩展」区）；insert 保留以下声明并由 out-of-line 定义（list.tcc 段）实现。
       /**
        *  @brief  Inserts given value into %list before specified iterator.
        *  @param  __position  A const_iterator into the %list.
@@ -1798,59 +1683,13 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        */
       iterator
       insert(const_iterator __position, const value_type& __x);
-#else
-      /**
-       *  @brief  Inserts given value into %list before specified iterator.
-       *  @param  __position  An iterator into the %list.
-       *  @param  __x  Data to be inserted.
-       *  @return  An iterator that points to the inserted data.
-       *
-       *  This function will insert a copy of the given value before
-       *  the specified location.  Due to the nature of a %list this
-       *  operation can be done in constant time, and does not
-       *  invalidate iterators and references.
-       */
-      iterator
-      insert(iterator __position, const value_type& __x);
-#endif
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  Inserts given rvalue into %list before specified iterator.
-       *  @param  __position  A const_iterator into the %list.
-       *  @param  __x  Data to be inserted.
-       *  @return  An iterator that points to the inserted data.
-       *
-       *  This function will insert a copy of the given rvalue before
-       *  the specified location.  Due to the nature of a %list this
-       *  operation can be done in constant time, and does not
-       *  invalidate iterators and references.
-        */
-      iterator
-      insert(const_iterator __position, value_type&& __x)
-      { return emplace(__position, cxx14::move(__x)); }
+      // C++14 分支（矩阵 #18）的 insert(const_iterator, value_type&&) 与
+      // insert(const_iterator, initializer_list)：前者由「C++98 扩展」区的
+      // insert(const_iterator, const cxx14::tag<value_type>&) 落地；
+      // initializer_list 版本跳过（不实现 initializer_list）。
 
-      /**
-       *  @brief  Inserts the contents of an initializer_list into %list
-       *          before specified const_iterator.
-       *  @param  __p  A const_iterator into the %list.
-       *  @param  __l  An initializer_list of value_type.
-       *  @return  An iterator pointing to the first element inserted
-       *           (or __position).
-       *
-       *  This function will insert copies of the data in the
-       *  initializer_list @a l into the %list before the location
-       *  specified by @a p.
-       *
-       *  This operation is linear in the number of elements inserted and
-       *  does not invalidate iterators and references.
-       */
-      iterator
-      insert(const_iterator __p, initializer_list<value_type> __l)
-      { return this->insert(__p, __l.begin(), __l.end()); }
-#endif
-
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #19）：insert(const_iterator, n, value) 返回 iterator ----
       /**
        *  @brief  Inserts a number of copies of given data into the %list.
        *  @param  __position  A const_iterator into the %list.
@@ -1867,28 +1706,8 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        */
       iterator
       insert(const_iterator __position, size_type __n, const value_type& __x);
-#else
-      /**
-       *  @brief  Inserts a number of copies of given data into the %list.
-       *  @param  __position  An iterator into the %list.
-       *  @param  __n  Number of elements to be inserted.
-       *  @param  __x  Data to be inserted.
-       *
-       *  This function will insert a specified number of copies of the
-       *  given data before the location specified by @a position.
-       *
-       *  This operation is linear in the number of elements inserted and
-       *  does not invalidate iterators and references.
-       */
-      void
-      insert(iterator __position, size_type __n, const value_type& __x)
-      {
-	list __tmp(__n, __x, get_allocator());
-	splice(__position, __tmp);
-      }
-#endif
 
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #20）：insert(const_iterator, first, last) 返回 iterator ----
       /**
        *  @brief  Inserts a range into the %list.
        *  @param  __position  A const_iterator into the %list.
@@ -1903,35 +1722,14 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *
        *  This operation is linear in the number of elements inserted and
        *  does not invalidate iterators and references.
+       *
+       *  C++14 分支用 std::_RequireInputIter SFINAE；C++98 无 SFINAE 约束，
+       *  out-of-line 定义里按整数/迭代器标签分派实现同一可观察语义。
        */
-      template<typename _InputIterator,
-	       typename = cxx14::_RequireInputIter<_InputIterator>>
+      template<typename _InputIterator>
 	iterator
 	insert(const_iterator __position, _InputIterator __first,
 	       _InputIterator __last);
-#else
-      /**
-       *  @brief  Inserts a range into the %list.
-       *  @param  __position  An iterator into the %list.
-       *  @param  __first  An input iterator.
-       *  @param  __last   An input iterator.
-       *
-       *  This function will insert copies of the data in the range [@a
-       *  first,@a last) into the %list before the location specified by
-       *  @a position.
-       *
-       *  This operation is linear in the number of elements inserted and
-       *  does not invalidate iterators and references.
-       */
-      template<typename _InputIterator>
-        void
-        insert(iterator __position, _InputIterator __first,
-	       _InputIterator __last)
-        {
-	  list __tmp(__first, __last, get_allocator());
-	  splice(__position, __tmp);
-	}
-#endif
 
       /**
        *  @brief  Remove element at given position.
@@ -1949,11 +1747,8 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  any way.  Managing the pointer is the user's responsibility.
        */
       iterator
-#if __cplusplus >= 201103L
-      erase(const_iterator __position) noexcept;
-#else
-      erase(iterator __position);
-#endif
+      // ---- C++14 口径（矩阵 #21/#22）：erase 接受 const_iterator ----
+      erase(const_iterator __position);
 
       /**
        *  @brief  Remove a range of elements.
@@ -1974,11 +1769,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  is the user's responsibility.
        */
       iterator
-#if __cplusplus >= 201103L
-      erase(const_iterator __first, const_iterator __last) noexcept
-#else
-      erase(iterator __first, iterator __last)
-#endif
+      erase(const_iterator __first, const_iterator __last)
       {
 	while (__first != __last)
 	  __first = erase(__first);
@@ -2033,12 +1824,11 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *
        *  Requires this != @a __x.
        */
+      // ---- C++14 口径（矩阵 #23）：splice 的位置/迭代器参数改为 const_iterator ----
+      // C++14 选中分支有 list&& 与 list& 两个重载；本库以 list& 真实体 + tag<list>
+      // 载体承载 list&&（tag 便捷入口见「C++98 扩展」区）。
       void
-#if __cplusplus >= 201103L
-      splice(const_iterator __position, list&& __x) noexcept
-#else
-      splice(iterator __position, list& __x)
-#endif
+      splice(const_iterator __position, list& __x)
       {
 	// C++14 允许自 splice：整表自 splice 是 no-op（GCC C++98 分支要求
 	// this != &__x，此处补上边界守卫以对齐 C++14）。
@@ -2056,13 +1846,9 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	  }
       }
 
-#if __cplusplus >= 201103L
-      void
-      splice(const_iterator __position, list& __x) noexcept
-      { splice(__position, cxx14::move(__x)); }
-#endif
+      // C++14 分支（矩阵 #24）的 splice(const_iterator, list&&)：由「C++98 扩展」区
+      // 的 tag<list> 重载落地。
 
-#if __cplusplus >= 201103L
       /**
        *  @brief  Insert element from another %list.
        *  @param  __position  Const_iterator referencing the element to
@@ -2074,20 +1860,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  inserts it into the current list before @a __position.
        */
       void
-      splice(const_iterator __position, list&& __x, const_iterator __i) noexcept
-#else
-      /**
-       *  @brief  Insert element from another %list.
-       *  @param  __position  Iterator referencing the element to insert before.
-       *  @param  __x  Source list.
-       *  @param  __i  Iterator referencing the element to move.
-       *
-       *  Removes the element in list @a __x referenced by @a __i and
-       *  inserts it into the current list before @a __position.
-       */
-      void
-      splice(iterator __position, list& __x, iterator __i)
-#endif
+      splice(const_iterator __position, list& __x, const_iterator __i)
       {
 	iterator __j = __i._M_const_cast();
 	++__j;
@@ -2104,23 +1877,9 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	__x._M_dec_size(1);
       }
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  Insert element from another %list.
-       *  @param  __position  Const_iterator referencing the element to
-       *                      insert before.
-       *  @param  __x  Source list.
-       *  @param  __i  Const_iterator referencing the element to move.
-       *
-       *  Removes the element in list @a __x referenced by @a __i and
-       *  inserts it into the current list before @a __position.
-       */
-      void
-      splice(const_iterator __position, list& __x, const_iterator __i) noexcept
-      { splice(__position, cxx14::move(__x), __i); }
-#endif
+      // C++14 分支（矩阵 #26）的 splice(const_iterator, list&&, const_iterator)：
+      // 由「C++98 扩展」区的 tag<list> 重载落地。
 
-#if __cplusplus >= 201103L
       /**
        *  @brief  Insert range from another %list.
        *  @param  __position  Const_iterator referencing the element to
@@ -2135,25 +1894,8 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  Undefined if @a __position is in [__first,__last).
        */
       void
-      splice(const_iterator __position, list&& __x, const_iterator __first,
-	     const_iterator __last) noexcept
-#else
-      /**
-       *  @brief  Insert range from another %list.
-       *  @param  __position  Iterator referencing the element to insert before.
-       *  @param  __x  Source list.
-       *  @param  __first  Iterator referencing the start of range in x.
-       *  @param  __last  Iterator referencing the end of range in x.
-       *
-       *  Removes elements in the range [__first,__last) and inserts them
-       *  before @a __position in constant time.
-       *
-       *  Undefined if @a __position is in [__first,__last).
-       */
-      void
-      splice(iterator __position, list& __x, iterator __first,
-	     iterator __last)
-#endif
+      splice(const_iterator __position, list& __x, const_iterator __first,
+	     const_iterator __last)
       {
 	if (__first != __last)
 	  {
@@ -2170,25 +1912,8 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	  }
       }
 
-#if __cplusplus >= 201103L
-      /**
-       *  @brief  Insert range from another %list.
-       *  @param  __position  Const_iterator referencing the element to
-       *                      insert before.
-       *  @param  __x  Source list.
-       *  @param  __first  Const_iterator referencing the start of range in x.
-       *  @param  __last  Const_iterator referencing the end of range in x.
-       *
-       *  Removes elements in the range [__first,__last) and inserts them
-       *  before @a __position in constant time.
-       *
-       *  Undefined if @a __position is in [__first,__last).
-       */
-      void
-      splice(const_iterator __position, list& __x, const_iterator __first,
-	     const_iterator __last) noexcept
-      { splice(__position, cxx14::move(__x), __first, __last); }
-#endif
+      // C++14 分支（矩阵 #28）的 splice(const_iterator, list&&, const_iterator,
+      // const_iterator)：由「C++98 扩展」区的 tag<list> 重载落地。
 
       /**
        *  @brief  Remove all elements equal to value.
@@ -2257,17 +1982,10 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  sorted order, leaving @a __x empty when complete.  Elements in
        *  this list precede elements in @a __x that are equal.
        */
-#if __cplusplus >= 201103L
-      void
-      merge(list&& __x);
-
-      void
-      merge(list& __x)
-      { merge(cxx14::move(__x)); }
-#else
+      // C++14 口径（矩阵 #29）：merge(list&) 为真实体；merge(list&&) 由
+      // 「C++98 扩展」区的 tag<list> 重载落地。
       void
       merge(list& __x);
-#endif
 
       /**
        *  @brief  Merge sorted lists according to comparison function.
@@ -2282,20 +2000,11 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  in this list precede elements in @a __x that are equivalent
        *  according to StrictWeakOrdering().
        */
-#if __cplusplus >= 201103L
-      template<typename _StrictWeakOrdering>
-        void
-        merge(list&& __x, _StrictWeakOrdering __comp);
-
-      template<typename _StrictWeakOrdering>
-        void
-        merge(list& __x, _StrictWeakOrdering __comp)
-        { merge(cxx14::move(__x), __comp); }
-#else
+      // C++14 口径（矩阵 #30）：merge(list&, comp) 为真实体；merge(list&&, comp)
+      // 由「C++98 扩展」区的 tag<list> 重载落地。
       template<typename _StrictWeakOrdering>
         void
         merge(list& __x, _StrictWeakOrdering __comp);
-#endif
 
       /**
        *  @brief  Reverse the elements in list.
@@ -2344,11 +2053,10 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 			       __false_type)
         {
 	  for (; __first != __last; ++__first)
-#if __cplusplus >= 201103L
+	    // C++14 分支用 emplace_back(*__first)；与 push_back(*__first) 在本处
+	    // （*__first 为左值、经 const& 构造）语义等价，按选中分支保留 emplace 写法
+	    // （矩阵 #31）。
 	    emplace_back(*__first);
-#else
-	    push_back(*__first);
-#endif
 	}
 
       // Called by list(n,v,a), and the range constructor when it turns out
@@ -2360,7 +2068,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	  push_back(__x);
       }
 
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #32）：默认构造初始化 / resize 追加 ----
       // Called by list(n).
       void
       _M_default_initialize(size_type __n)
@@ -2372,7 +2080,6 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       // Called by resize(sz).
       void
       _M_default_append(size_type __n);
-#endif
 
       // Internal assign functions follow.
 
@@ -2396,6 +2103,33 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       void
       _M_fill_assign(size_type __n, const value_type& __val);
 
+      // insert(const_iterator, first, last) 的整数/迭代器标签分派
+      // （替代 C++14 的 _RequireInputIter SFINAE 约束，可观察语义等价）。
+      template<typename _Integer>
+        iterator
+        _M_insert_dispatch(const_iterator __position, _Integer __n,
+			   _Integer __x, __true_type)
+        {
+	  return insert(__position, static_cast<size_type>(__n),
+			static_cast<value_type>(__x));
+	}
+
+      template<typename _InputIterator>
+        iterator
+        _M_insert_dispatch(const_iterator __position,
+			   _InputIterator __first, _InputIterator __last,
+			   __false_type)
+        {
+	  list __tmp(__first, __last, get_allocator());
+	  if (!__tmp.empty())
+	    {
+	      iterator __it = __tmp.begin();
+	      splice(__position, __tmp);
+	      return __it;
+	    }
+	  return __position._M_const_cast();
+	}
+
 
       // Moves the elements from [first,last) before position.
       void
@@ -2403,7 +2137,10 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { __position._M_node->_M_transfer(__first._M_node, __last._M_node); }
 
       // Inserts new element at position given and with value given.
-#if __cplusplus < 201103L
+      // C++14 分支为 template<typename... _Args> _M_insert(iterator, _Args&&...)：
+      // 下列 1 元 const value_type& 重载即其 1 元实例化（内部助手，仅用于 push_*
+      // 的左值路径），等价/保留（矩阵 #33）；多元素 emplace 走 0~8 元
+      // _M_create_node + 直接 hook（见「C++98 扩展」区）。
       void
       _M_insert(iterator __position, const value_type& __x)
       {
@@ -2411,16 +2148,6 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
         __tmp->_M_hook(__position._M_node);
 	this->_M_inc_size(1);
       }
-#else
-     template<typename... _Args>
-       void
-       _M_insert(iterator __position, _Args&&... __args)
-       {
-	 _Node* __tmp = _M_create_node(cxx14::forward<_Args>(__args)...);
-	 __tmp->_M_hook(__position._M_node);
-	 this->_M_inc_size(1);
-       }
-#endif
 
       // Erases element at position given.
       void
@@ -2429,11 +2156,9 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	this->_M_dec_size(1);
         __position._M_node->_M_unhook();
         _Node* __n = static_cast<_Node*>(__position._M_node);
-#if __cplusplus >= 201103L
+	// C++14 分支：destroy 走 allocator_traits（自定义分配器的 destroy 钩子生效）；
+	// C++98 回退的 _Destroy 直接 ~T() 已删除（矩阵 #34）。
 	_Node_alloc_traits::destroy(_M_get_Node_allocator(), __n->_M_valptr());
-#else
-	cxx14::detail::container::_Destroy(__n->_M_valptr());
-#endif
 
         _M_put_node(__n);
       }
@@ -2451,39 +2176,43 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       const_iterator
       _M_resize_pos(size_type& __new_size) const;
 
-#if __cplusplus >= 201103L
+      // ---- C++14 口径（矩阵 #35）：_M_move_assign 分派 ----
+      // C++14 的 _M_move_assign(list&&, true_type/false_type)：
+      //   true_type  —— 清空目标后 O(1) 接管源节点（__alloc_on_move 在
+      //                 propagate_on_move_assign 恒 false 的契约下为 no-op）；
+      //   false_type —— 分配器相等则退化为 true_type 路径；不等则逐元素移动
+      //                 （move_if_noexcept 分派：有 tag 移动入口的类型走 tag，
+      //                  否则拷贝回退），源表保留被移走的元素。
       void
-      _M_move_assign(list&& __x, true_type) noexcept
+      _M_move_assign(list& __x, cxx14::true_type)
       {
 	this->_M_clear();
-	if (__x.empty())
-	  this->_M_init();
-	else
-	  {
-	    this->_M_impl._M_node._M_next = __x._M_impl._M_node._M_next;
-	    this->_M_impl._M_node._M_next->_M_prev = &this->_M_impl._M_node;
-	    this->_M_impl._M_node._M_prev = __x._M_impl._M_node._M_prev;
-	    this->_M_impl._M_node._M_prev->_M_next = &this->_M_impl._M_node;
-	    this->_M_set_size(__x._M_get_size());
-	    __x._M_init();
-	  }
-        cxx14::__alloc_on_move(this->_M_get_Node_allocator(),
-                             __x._M_get_Node_allocator());
+	_M_steal_nodes(__x);
       }
 
       void
-      _M_move_assign(list&& __x, false_type)
+      _M_move_assign(list& __x, cxx14::false_type)
       {
-	if (__x._M_get_Node_allocator() == this->_M_get_Node_allocator())
-          _M_move_assign(cxx14::move(__x), true_type{});
-        else
-	  // The rvalue's allocator cannot be moved, or is not equal,
-	  // so we need to individually move each element.
-	  _M_assign_dispatch(cxx14::__make_move_if_noexcept_iterator(__x.begin()),
-			     cxx14::__make_move_if_noexcept_iterator(__x.end()),
-			     __false_type{});
+	if (this->_M_get_Node_allocator() == __x._M_get_Node_allocator())
+	  _M_move_assign(__x, cxx14::true_type());
+	else
+	  {
+	    // The rvalue's allocator cannot be moved, or is not equal,
+	    // so we need to individually move each element.
+	    iterator __first1 = begin();
+	    iterator __last1 = end();
+	    iterator __first2 = __x.begin();
+	    iterator __last2 = __x.end();
+	    for (; __first1 != __last1 && __first2 != __last2;
+		 ++__first1, ++__first2)
+	      *__first1 = cxx14::move_if_noexcept(*__first2);
+	    if (__first2 == __last2)
+	      erase(__first1, __last1);
+	    else
+	      for (; __first2 != __last2; ++__first2)
+		push_back(cxx14::move_if_noexcept(*__first2));
+	  }
       }
-#endif
     };
 
 
@@ -2684,37 +2413,19 @@ namespace cxx14
 	  _Node* __tmp = static_cast<_Node*>(__cur);
 	  __cur = __tmp->_M_next;
 	  _Tp* __val = __tmp->_M_valptr();
-#if __cplusplus >= 201103L
+	  // C++14 分支走 allocator_traits::destroy（list.tcc 矩阵 #36）。
 	  _Node_alloc_traits::destroy(_M_get_Node_allocator(), __val);
-#else
-	  cxx14::detail::container::_Destroy(__val);
-#endif
 	  _M_put_node(__tmp);
 	}
     }
 
-#if __cplusplus >= 201103L
-  template<typename _Tp, typename _Alloc>
-    template<typename... _Args>
-      typename list<_Tp, _Alloc>::iterator
-      list<_Tp, _Alloc>::
-      emplace(const_iterator __position, _Args&&... __args)
-      {
-	_Node* __tmp = _M_create_node(cxx14::forward<_Args>(__args)...);
-	__tmp->_M_hook(__position._M_const_cast()._M_node);
-	this->_M_inc_size(1);
-	return iterator(__tmp);
-      }
-#endif
+  // C++14 分支（矩阵 #37）的变参 emplace(const_iterator, _Args&&...)：
+  // 由类内 0~8 元定长 emplace 重载落地（见「C++98 扩展」区），此处不重复定义。
 
   template<typename _Tp, typename _Alloc>
     typename list<_Tp, _Alloc>::iterator
     list<_Tp, _Alloc>::
-#if __cplusplus >= 201103L
     insert(const_iterator __position, const value_type& __x)
-#else
-    insert(iterator __position, const value_type& __x)
-#endif
     {
       _Node* __tmp = _M_create_node(__x);
       __tmp->_M_hook(__position._M_const_cast()._M_node);
@@ -2722,7 +2433,10 @@ namespace cxx14
       return iterator(__tmp);
     }
 
-#if __cplusplus >= 201103L
+  // C++14 口径（list.tcc 矩阵 #38）：insert(const_iterator, n, value) 与
+  // insert(const_iterator, first, last) 均返回 iterator；后者在 C++14 用
+  // _RequireInputIter 约束，本库以整数/迭代器标签分派等价落地（见类内
+  // _M_insert_dispatch）。
   template<typename _Tp, typename _Alloc>
     typename list<_Tp, _Alloc>::iterator
     list<_Tp, _Alloc>::
@@ -2739,31 +2453,20 @@ namespace cxx14
     }
 
   template<typename _Tp, typename _Alloc>
-    template<typename _InputIterator, typename>
+    template<typename _InputIterator>
       typename list<_Tp, _Alloc>::iterator
       list<_Tp, _Alloc>::
       insert(const_iterator __position, _InputIterator __first,
 	     _InputIterator __last)
       {
-	list __tmp(__first, __last, get_allocator());
-	if (!__tmp.empty())
-	  {
-	    iterator __it = __tmp.begin();
-	    splice(__position, __tmp);
-	    return __it;
-	  }
-	return __position._M_const_cast();
+	typedef typename cxx14::__detail::__is_integer<_InputIterator>::__type _Integral;
+	return _M_insert_dispatch(__position, __first, __last, _Integral());
       }
-#endif
 
   template<typename _Tp, typename _Alloc>
     typename list<_Tp, _Alloc>::iterator
     list<_Tp, _Alloc>::
-#if __cplusplus >= 201103L
-    erase(const_iterator __position) noexcept
-#else
-    erase(iterator __position)
-#endif
+    erase(const_iterator __position)
     {
       iterator __ret = iterator(__position._M_node->_M_next);
       _M_erase(__position._M_const_cast());
@@ -2816,7 +2519,7 @@ namespace cxx14
       return __i;
     }
 
-#if __cplusplus >= 201103L
+  // ---- C++14 口径（list.tcc 矩阵 #41）：_M_default_append + resize 两个重载 ----
   template<typename _Tp, typename _Alloc>
     void
     list<_Tp, _Alloc>::
@@ -2859,19 +2562,6 @@ namespace cxx14
       else
         erase(__i, end());
     }
-#else
-  template<typename _Tp, typename _Alloc>
-    void
-    list<_Tp, _Alloc>::
-    resize(size_type __new_size, value_type __x)
-    {
-      const_iterator __i = _M_resize_pos(__new_size);
-      if (__new_size)
-        insert(end(), __new_size, __x);
-      else
-        erase(__i._M_const_cast(), end());
-    }
-#endif
 
   template<typename _Tp, typename _Alloc>
     list<_Tp, _Alloc>&
@@ -2880,20 +2570,10 @@ namespace cxx14
     {
       if (this != cxx14::addressof(__x))
 	{
-#if __cplusplus >= 201103L
-	  if (_Node_alloc_traits::_S_propagate_on_copy_assign())
-	    {
-              auto& __this_alloc = this->_M_get_Node_allocator();
-              auto& __that_alloc = __x._M_get_Node_allocator();
-              if (!_Node_alloc_traits::_S_always_equal()
-	          && __this_alloc != __that_alloc)
-	        {
-		  // replacement allocator cannot free existing storage
-		  clear();
-		}
-	      cxx14::__alloc_on_copy(__this_alloc, __that_alloc);
-            }
-#endif
+	  // C++14 分支（list.tcc 矩阵 #42）：propagate_on_copy_assign 时先按
+	  // “分配器不等则 clear()”处理并 __alloc_on_copy。本库分配器简化契约
+	  // （propagate_on_container_copy_assignment 恒 false）下该分支恒为
+	  // no-op，现版拷贝赋值行为即等价，故跳过（等价/保留）。
 	  _M_assign_dispatch(__x.begin(), __x.end(), __false_type());
 	}
       return *this;
@@ -2982,11 +2662,7 @@ namespace cxx14
   template<typename _Tp, typename _Alloc>
     void
     list<_Tp, _Alloc>::
-#if __cplusplus >= 201103L
-    merge(list&& __x)
-#else
     merge(list& __x)
-#endif
     {
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 300. list::merge() specification incomplete
@@ -3029,11 +2705,7 @@ namespace cxx14
     template <typename _StrictWeakOrdering>
       void
       list<_Tp, _Alloc>::
-#if __cplusplus >= 201103L
-      merge(list&& __x, _StrictWeakOrdering __comp)
-#else
       merge(list& __x, _StrictWeakOrdering __comp)
-#endif
       {
 	// _GLIBCXX_RESOLVE_LIB_DEFECTS
 	// 300. list::merge() specification incomplete

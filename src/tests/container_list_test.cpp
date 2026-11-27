@@ -22,6 +22,14 @@
 #include <list>
 #include <vector>
 
+// clang++ 在 -std=c++98 下对“把私有拷贝构造的临时对象绑定到 const 引用”
+// （如 c.remove(MoveOnly(-1))）会给出 -Wbind-to-temporary-copy：C++98 的
+// 拷贝消除规则比 GCC 严格。测试语义不变（MoveOnly 的临时对象只被绑定读取），
+// 仅局部抑制该诊断；GCC 4.4.7/g++ 无此诊断。
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
+#endif
+
 static int g_fail = 0;
 
 #define CHECK(cond)                                                      \
@@ -156,6 +164,66 @@ struct Even
 {
 	bool operator()(int a) const { return a % 2 == 0; }
 };
+
+// C++14 口径验证：只可默认构造、不可拷贝的类型（list(n)/resize(n) 只要求
+// DefaultInsertable，不得退化为“拷贝 value_type() 临时对象”的 C++98 语义）。
+struct DefaultOnly
+{
+	int v;
+	DefaultOnly() : v(7) { }
+	~DefaultOnly() { }
+
+private:
+	DefaultOnly(const DefaultOnly &);
+	DefaultOnly &operator=(const DefaultOnly &);
+};
+
+// 有状态分配器（非 empty => is_always_equal=false），用于验证 C++14 口径下
+// “分配器不等时逐元素移动/赋值”的 _M_move_assign(false_type) 路径。
+template <typename _Tp>
+struct StatefulAlloc
+{
+	typedef _Tp value_type;
+	typedef std::size_t size_type;
+	typedef std::ptrdiff_t difference_type;
+	typedef _Tp *pointer;
+	typedef const _Tp *const_pointer;
+	int id;
+
+	template <typename _Up>
+	struct rebind
+	{
+		typedef StatefulAlloc<_Up> other;
+	};
+
+	StatefulAlloc(int __id = 0) : id(__id) { }
+	template <typename _Up>
+	StatefulAlloc(const StatefulAlloc<_Up> &__x) : id(__x.id) { }
+
+	pointer allocate(size_type __n)
+	{
+		++g_alloc_count;
+		return static_cast<pointer>(std::malloc(__n * sizeof(_Tp)));
+	}
+	void deallocate(pointer __p, size_type)
+	{
+		++g_dealloc_count;
+		std::free(__p);
+	}
+	size_type max_size() const { return static_cast<size_type>(-1) / sizeof(_Tp); }
+};
+
+template <typename _T>
+bool operator==(const StatefulAlloc<_T> &__a, const StatefulAlloc<_T> &__b)
+{
+	return __a.id == __b.id;
+}
+
+template <typename _T>
+bool operator!=(const StatefulAlloc<_T> &__a, const StatefulAlloc<_T> &__b)
+{
+	return __a.id != __b.id;
+}
 
 
 // ---------------------------------------------------------------------------
@@ -764,6 +832,164 @@ static void test_random_diff()
 	CHECK(same_as_std(A, B));
 }
 
+// ---------------------------------------------------------------------------
+// 7. C++14 口径接口：cbegin 族 / const_iterator 位置参数 / resize(n) 默认构造 /
+//    分配器扩展构造 / 有状态分配器的移动语义（本轮 44 处 __cplusplus 分支
+//    按 C++14 选中分支改造后的新增可观察面）。
+// ---------------------------------------------------------------------------
+static void test_cxx14_interfaces()
+{
+	typedef cxx14::list<int> List;
+	typedef List::const_iterator CIter;
+
+	// cbegin/cend/crbegin/crend（C++14 新增；const/非 const 对象均可调用）
+	List c;
+	c.push_back(1);
+	c.push_back(2);
+	c.push_back(3);
+	int sum = 0;
+	for (CIter i = c.cbegin(); i != c.cend(); ++i)
+		sum += *i;
+	CHECK(sum == 6);
+	const List &cc = c;
+	int rsum = 0;
+	for (List::const_reverse_iterator i = cc.crbegin(); i != cc.crend(); ++i)
+		rsum += *i;
+	CHECK(rsum == 6);
+	CHECK(*cc.crbegin() == 3);
+	CHECK(cc.cbegin() == c.begin());
+
+	// insert(const_iterator, value)：返回指向新元素的 iterator
+	CIter ci = c.cbegin();
+	++ci; // 指向 2
+	List::iterator ret = c.insert(ci, 42);
+	CHECK(ret != c.end() && *ret == 42);
+	CHECK(c.size() == 4);
+	CHECK(*ci == 2); // 插入不使 const_iterator 失效
+
+	// insert(const_iterator, n, value)：返回首个插入元素的 iterator
+	ret = c.insert(c.cbegin(), static_cast<List::size_type>(2), 9);
+	CHECK(ret == c.begin() && *ret == 9);
+	CHECK(c.size() == 6);
+
+	// insert(const_iterator, first, last)：返回首个插入元素的 iterator
+	int arr[2] = { 7, 8 };
+	ret = c.insert(c.cend(), arr, arr + 2);
+	CHECK(*ret == 7 && c.size() == 8 && *c.rbegin() == 8);
+
+	// 空区间返回 position（此处为 end()）
+	ret = c.insert(c.cend(), arr, arr);
+	CHECK(ret == c.end());
+
+	// 整数实参的 insert(pos, n, value) 仍走 n/value 语义（分派等价）
+	List::size_type before = c.size();
+	ret = c.insert(c.cbegin(), 3, 77);
+	CHECK(*ret == 77 && c.size() == before + 3);
+
+	// emplace(const_iterator, 0~8)：位置参数是 C++14 的 const_iterator
+	{
+		typedef cxx14::list<MoveOnly> MList;
+		MList ml;
+		MList::iterator mi = ml.emplace(ml.cbegin(), 3, 4);
+		CHECK(mi == ml.begin() && mi->v == 7);
+		ml.emplace(ml.cend()); // 0 元 -> MoveOnly()
+		CHECK(ml.size() == 2 && ml.back().v == -1);
+		MList::iterator mi2 = ml.emplace(ml.cend(), 1);
+		CHECK(mi2->v == 1);
+	}
+
+	// erase(const_iterator)：返回下一个元素的 iterator
+	List ec;
+	for (int i = 0; i < 5; ++i)
+		ec.push_back(i);
+	CIter eci = ec.cbegin();
+	++eci;
+	List::iterator enext = ec.erase(eci);
+	CHECK(enext != ec.end() && *enext == 2);
+	List::iterator eend = ec.erase(ec.cbegin(), ec.cend());
+	CHECK(eend == ec.end() && ec.empty());
+
+	// splice 三种形式：位置/迭代器均为 const_iterator
+	List sp1, sp2;
+	sp1.push_back(1);
+	sp1.push_back(2);
+	sp2.push_back(3);
+	sp2.push_back(4);
+	sp1.splice(sp1.cend(), sp2);
+	CHECK(sp2.empty() && sp1.size() == 4);
+
+	List sp3;
+	sp3.push_back(5);
+	sp3.push_back(6);
+	sp1.splice(sp1.cbegin(), sp3, sp3.cbegin());
+	CHECK(sp3.size() == 1 && sp1.front() == 5);
+
+	List sp4;
+	sp4.push_back(7);
+	sp4.push_back(8);
+	sp1.splice(sp1.cbegin(), sp4, sp4.cbegin(), sp4.cend());
+	CHECK(sp4.empty() && sp1.size() == 7);
+
+	// tag 版 splice 的 const_iterator 位置参数
+	List sp5;
+	sp5.push_back(9);
+	sp1.splice(sp1.cbegin(), cxx14::tag<List>(sp5));
+	CHECK(sp5.empty() && sp1.front() == 9);
+
+	// list(n)/resize(n)：默认构造元素，不要求可拷贝（C++14 口径）
+	{
+		typedef cxx14::list<DefaultOnly> DList;
+		DList dl(static_cast<DList::size_type>(3));
+		CHECK(dl.size() == 3 && dl.front().v == 7);
+		dl.resize(5);
+		CHECK(dl.size() == 5 && dl.back().v == 7);
+		dl.resize(2);
+		CHECK(dl.size() == 2);
+	}
+
+	// 分配器扩展拷贝构造 list(const list&, alloc)
+	{
+		typedef cxx14::list<int, CountingAlloc<int> > CList;
+		CList csrc;
+		csrc.push_back(1);
+		csrc.push_back(2);
+		CList cdst(csrc, CountingAlloc<int>());
+		CHECK(cdst.size() == 2 && cdst.front() == 1 && cdst.back() == 2);
+	}
+
+	// 分配器扩展移动构造 list(tag<list>, alloc)：分配器相等 -> O(1) 窃取
+	{
+		typedef cxx14::list<int, CountingAlloc<int> > CList;
+		CList csrc;
+		csrc.push_back(3);
+		csrc.push_back(4);
+		long alloc_before = g_alloc_count;
+		CList cmv(cxx14::move(csrc), CountingAlloc<int>());
+		CHECK(cmv.size() == 2 && csrc.empty());
+		CHECK(cmv.front() == 3 && cmv.back() == 4);
+		CHECK(g_alloc_count == alloc_before); // 未分配节点：节点窃取
+	}
+
+	// 分配器扩展移动构造 / 移动赋值：分配器不等 -> 逐元素移动（move_if_noexcept
+	// 回退为拷贝）；源表保留元素（GCC C++14 语义：有效未指定状态，不清空）
+	{
+		typedef cxx14::list<int, StatefulAlloc<int> > SList;
+		SList s1(StatefulAlloc<int>(1));
+		s1.push_back(10);
+		s1.push_back(20);
+		SList s2(cxx14::move(s1), StatefulAlloc<int>(2));
+		CHECK(s2.size() == 2 && s2.front() == 10 && s2.back() == 20);
+		CHECK(s1.size() == 2); // 源表节点保留
+
+		SList s3(StatefulAlloc<int>(3));
+		s3.push_back(99);
+		s3 = cxx14::move(s2); // 分配器 3 != 2：逐元素移动/赋值
+		CHECK(s3.size() == 2 && s3.front() == 10 && s3.back() == 20);
+		CHECK(s2.size() == 2);
+		(void)g_dealloc_count;
+	}
+}
+
 int main()
 {
 	test_basic_api();
@@ -771,6 +997,7 @@ int main()
 	test_exception_and_alloc();
 	test_move_only();
 	test_random_diff();
+	test_cxx14_interfaces();
 	if (g_fail == 0)
 	{
 		std::printf("container_list_test: all checks passed\n");

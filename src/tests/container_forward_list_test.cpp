@@ -21,6 +21,14 @@
 #include <list>
 #include <vector>
 
+// clang++ 在 -std=c++98 下对“把私有拷贝构造的临时对象绑定到 const 引用”
+// （如 c.remove(MoveOnly(-1))）会给出 -Wbind-to-temporary-copy：C++98 的
+// 拷贝消除规则比 GCC 严格。测试语义不变（MoveOnly 的临时对象只被绑定读取），
+// 仅局部抑制该诊断；GCC 4.4.7/g++ 无此诊断。
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
+#endif
+
 static int g_fail = 0;
 
 #define CHECK(cond)                                                      \
