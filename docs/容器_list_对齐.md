@@ -1,4 +1,4 @@
-# 容器 list + forward_list（task-25）
+# 容器 list + forward_list（task-25 / 本轮 C++14 口径统一）
 
 > 定位：六个容器任务之一。按「直接拷贝 GCC 6.4 libstdc++ 源码改造」的约定，
 > 把 `bits/stl_list.h` + `bits/list.tcc`、`bits/forward_list.h` +
@@ -6,17 +6,23 @@
 > namespace `std` → `cxx14`，保留 GCC 的类名/成员名/节点结构/控制流；C++11/14/17
 > 设施按本库既有约定改写或明确跳过。本文记录映射矩阵、接口覆盖、复杂度、
 > 测试覆盖、el6 双编译器验证数据与边界。
+>
+> **本轮（2026-11-27）变更**：按 `__cplusplus == 201402L` 口径重排 `list.hpp` 全部
+> 44 处 `#if/#elif`（详见 [容器_list_C++14分支矩阵.md](容器_list_C++14分支矩阵.md)），
+> `list.hpp` 3289 → 2961 行；`forward_list.hpp` 复核无 `__cplusplus` 分支（GCC 源
+> 本身是 C++11-only 实现），无需改码。
 
 ## 0. 交付清单
 
 | 文件 | 行数 | 内容 |
 |---|---|---|
-| `src/include/cxx14/container/list.hpp` | 3284 | C++98 版 `std::list`（GCC 6.4 双头合并改造 + C++98 扩展区） |
+| `src/include/cxx14/container/list.hpp` | 2961 | C++98 版 `std::list`（GCC 6.4 双头合并改造 + C++14 口径统一 + C++98 扩展区） |
 | `src/include/cxx14/container/forward_list.hpp` | 2446 | C++98 版 `std::forward_list`（**逐段拷贝 GCC 6.4 C++14 实现**后做设施替换，保留类名/成员/注释/控制流） |
-| `src/tests/container_list_test.cpp` | 781 | list 公开接口/迭代器稳定性/异常安全/分配计数/随机差分 |
-| `src/tests/container_forward_list_test.cpp` | 837 | forward_list 同上（+ tag+allocator 构造、tag 版 splice_after/merge 等） |
+| `src/tests/container_list_test.cpp` | 1008 | list 公开接口/迭代器稳定性/异常安全/分配计数/随机差分 + C++14 口径接口用例 |
+| `src/tests/container_forward_list_test.cpp` | 845 | forward_list 同上（+ tag+allocator 构造、tag 版 splice_after/merge 等） |
 | `src/tests/negative/neg_container_list_copy_moveonly.cpp` 等 4 个 | 90 | 负向门禁：move-only 不可拷贝、emplace 9 元、混用 std 迭代器 |
 | `src/include/cxx14/container/container.hpp` | +5 行 | 追加 `list.hpp` / `forward_list.hpp` 的 include 与注释（六任务共用，仅追加自己的） |
+| `docs/容器_list_C++14分支矩阵.md` | 新增 | 44 处 `__cplusplus` 条件逐条矩阵（源行区间/C++14 求值/处置/落地位置） |
 | `docs/容器_list_对齐.md` | 本文件 | 说明与验证数据 |
 
 未改动：支撑层 `detail/container/*`、其它容器头、CMake、README、伞头。
@@ -54,7 +60,7 @@ libstdc++ 控制流内联重写（见 §1.3）。
 | `splice`（整表/单元素/区间） | **保留 + 边界补强** | 单元素/区间的自拼接边界检查沿用 GCC；整表自 splice 在 C++14 是合法的 no-op，GCC C++98 分支要求 `this != &x`，已补 `if (this == &__x) return;` |
 | `remove`/`remove_if`/`unique`/`merge`/`sort`/`reverse`/`swap` | **保留** | 逐函数沿用 GCC 控制流；`merge`/`sort` 通过重连节点实现（元素值不移动，迭代器稳定） |
 | 比较运算 6 件套 + 自由 `swap` | **保留** | `lexicographical_compare` 走支撑层 |
-| C++11 `move` 构造/赋值、`emplace` 可变参数、`initializer_list`、`uses_allocator`、`constexpr/noexcept` | **跳过/改写** | move → `tag<list>` 重载；emplace → 0~8 元定长；initializer_list 不实现；异常规格去掉 |
+| C++11 `move` 构造/赋值、`emplace` 可变参数、`initializer_list`、`uses_allocator`、`constexpr/noexcept` | **本轮按 C++14 选中分支落地** | move → `tag<list>` 重载 + `_M_move_assign(true/false_type)` 分配器分派（对应 GCC `list(list&&)` / `operator=(list&&)`）；emplace → 0~8 元定长重载 + `const_iterator` 位置参数；`insert(n/range)` 返回 `iterator`、`erase/splice` 收 `const_iterator`；新增 `cbegin/cend/crbegin/crend`、`list(n)`/`resize(n)` 默认构造语义、`list(const list&, alloc)`/`list(tag<list>, alloc)`；initializer_list 不实现；异常规格去掉。逐条见分支矩阵。 |
 | `_GLIBCXX_*` 宏、`__glibcxx_class_requires` 概念检查、`#if _GLIBCXX_USE_CXX11_ABI` 段 | **改写/去除** | 生成时把宏展开为 C++98 语义文本（不再全局 #define 宏，避免污染系统头）；ABI 段置 0；概念检查删除 |
 
 ### 1.2 `forward_list.hpp` ← `forward_list.h`(1420) + `forward_list.tcc`(499)
@@ -127,6 +133,39 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
   `end == 0` 表示到表尾；
 - `_M_reverse_after()`：仅用 `_M_next` 反转本节点之后的整段（与 GCC 头内实现一致，直接保留）。
 
+### 1.4 本轮 C++14 口径统一（`list.hpp`，44 处 `__cplusplus` 条件）
+
+**做法**：按 `__cplusplus == 201402L` 求值 GCC 6.4 `stl_list.h`(35 处) + `list.tcc`(9 处)
+的每个 `#if/#elif`，把 C++14 选中的分支用本库 cxx14 载体写进单一 C++98 代码路径，删除
+C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusplus` 条件（C++11-only
+实现，task-31 已按 C++14 逐段拷贝改造），本轮复核无需改码。
+
+统计（详见 [容器_list_C++14分支矩阵.md](容器_list_C++14分支矩阵.md)）：
+
+| 源文件 | 含 `__cplusplus` 处数 | 保留 | 改写 | 跳过 | 等价(未改码) |
+|---|---|---|---|---|---|
+| `bits/stl_list.h` | 35 | 2 | 21 | 3 | 9 |
+| `bits/list.tcc` | 9 | 0 | 8 | 0 | 1 |
+| `bits/forward_list.h` / `.tcc` | 0 | 0 | 0 | 0 | 0 |
+| **合计** | **44** | **2** | **29** | **3** | **10** |
+
+落地要点：
+
+- 节点存储 `__gnu_cxx::__aligned_membuf<_Tp>` → `cxx14::aligned_storage`；
+- move 构造/赋值 → `tag<list>` 载体 + `_M_move_assign(list&, true_type/false_type)`：
+  判据同 GCC（`propagate_on_move_assign() || is_always_equal()`）→ O(1) 窃取，否则
+  分配器相等退化窃取、不等逐元素 `cxx14::move_if_noexcept`（源表保留被移走元素）；
+- 分配器扩展构造 `list(const list&, alloc)` / `list(tag<list>, alloc)`（相等窃取 / 不等逐元素）；
+- `list(n)` 与 `resize(n)` 拆分：默认构造元素（`_M_default_initialize` / `_M_default_append`），
+  不再拷贝 `value_type()` 临时对象；
+- `insert`/`emplace`/`erase`/`splice` 全部 C++14 `const_iterator` 位置参数；`insert(n/range)`
+  返回 `iterator`；`_RequireInputIter` SFINAE 用整数/迭代器标签分派（`_M_insert_dispatch`）等价实现；
+- 新增 `cbegin/cend/crbegin/crend`；`destroy` 改走 `allocator_traits::destroy`；
+- **修复跨任务门禁根因**：原 C++11 分支引用的 `__make_move_if_noexcept_iterator` /
+  `__alloc_on_copy` / `__alloc_on_move` 未定义，导致 `-std=c++14` 差分门禁失败；重排后
+  C++14 差分 4/4 通过，probe_modes（clang++）list/forward_list 相关项 0 错误 0 未登记告警；
+- 跳过项：initializer_list（4 处）、`noexcept`/`constexpr`/`auto` 等纯语法、ABI size 缓存布局。
+
 ## 2. 接口覆盖矩阵
 
 ### 2.1 `cxx14::list`
@@ -134,12 +173,12 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
 | 接口组 | 接口 | 状态 |
 |---|---|---|
 | 类型 | `value_type/allocator_type/size_type/difference_type/reference/const_reference/pointer/const_pointer/iterator/const_iterator/reverse_iterator/const_reverse_iterator` | ✔ |
-| 构造 | 默认 / `explicit list(const allocator_type&)` / `list(n, value=value_type(), alloc=…)` / range / copy / `copy+alloc` / **`tag<list>` 移动** | ✔（initializer_list 构造不实现） |
-| 析构/赋值 | `~list` / `operator=(const list&)` / **`operator=(const tag<list>&)`** | ✔ |
+| 构造 | 默认 / `explicit list(const allocator_type&)` / **`explicit list(n, alloc=…)`（默认构造元素）** / `list(n, value, alloc=…)` / range / copy / **`list(const list&, alloc)`** / **`tag<list>` 移动** / **`list(tag<list>, alloc)`（相等窃取，不等逐元素移动）** | ✔（initializer_list 构造不实现） |
+| 析构/赋值 | `~list` / `operator=(const list&)` / **`operator=(const tag<list>&)`**（按 propagate/always_equal 分派） | ✔ |
 | assign | `assign(n, value)` / `assign(first, last)` | ✔ |
 | 访问 | `front/back`、`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`、`empty/size/max_size` | ✔（`size()` 为 O(n)，C++98 ABI 不缓存） |
-| 修改 | `insert(pos, const T&)`、`insert(pos, n, value)`、`insert(pos, first, last)`、**`insert(pos, tag<T>)`**、`emplace(pos, 0~8 args)`、`erase(pos)`、`erase(first,last)`、`push_back/push_front`（`const T&` 与 **`tag<T>`**）、`emplace_back/emplace_front`（0~8）、`pop_back/pop_front`、`resize(n)`、`resize(n, value)`、`clear` | ✔ |
-| 链表操作 | `splice(pos, list&)`、`splice(pos, list&, i)`、`splice(pos, list&, first, last)`（含**自拼接**与区间边界）＋ tag 版重载；`remove/remove_if`、`unique/unique(pred)`、`merge(list&)/merge(list&, comp)` ＋ tag 版、`sort()/sort(comp)`、`reverse`、`swap` | ✔ |
+| 修改 | `insert(const_iterator, const T&)`、`insert(const_iterator, n, value)->iterator`、`insert(const_iterator, first, last)->iterator`、**`insert(const_iterator, tag<T>)->iterator`**、`emplace(const_iterator, 0~8 args)`、`erase(const_iterator)`、`erase(const_iterator, const_iterator)`、`push_back/push_front`（`const T&` 与 **`tag<T>`**）、`emplace_back/emplace_front`（0~8）、`pop_back/pop_front`、`resize(n)`（默认构造）、`resize(n, value)`、`clear` | ✔（位置参数均为 C++14 的 `const_iterator`） |
+| 链表操作 | `splice(const_iterator, list&)`、`splice(const_iterator, list&, const_iterator)`、`splice(const_iterator, list&, const_iterator, const_iterator)`（含**自拼接**与区间边界）＋ tag 版重载（承载 `list&&`）；`remove/remove_if`、`unique/unique(pred)`、`merge(list&)/merge(list&, comp)` ＋ tag 版、`sort()/sort(comp)`、`reverse`、`swap` | ✔ |
 | 比较/交换 | `== != < > <= >=`、自由 `swap` | ✔ |
 | 迭代器稳定性 | 插入/删除（除被删元素）/splice/sort/merge/reverse 后，指向元素的迭代器与引用保持有效 | ✔（测试验证） |
 | 异常安全 | 元素构造/拷贝抛异常不改变原链表、已分配节点归还；分配失败无泄漏 | ✔（测试验证） |
@@ -179,7 +218,7 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
 
 ## 4. 测试覆盖
 
-### 4.1 `container_list_test.cpp`（781 行）
+### 4.1 `container_list_test.cpp`（1008 行）
 
 1. **公开接口逐项断言**：构造族（默认/alloc/count/count+value/range/copy/tag move）、
    赋值（copy/tag）、assign、front/back、插入/删除、emplace 0~8、tag push/insert、
@@ -195,6 +234,13 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
 5. **随机差分**：3000 步随机操作（push/pop/insert/erase/remove/unique/reverse/
    sort/resize/assign/splice 整表+单元素+区间、sorted merge、swap、clear、
    copy 构造）与 `std::list<int>` 逐项对照可观察行为（每步比较序列与大小）。
+6. **C++14 口径接口（本轮新增）**：`cbegin/cend/crbegin/crend`；`insert`/`emplace`/
+   `erase`/`splice` 的 `const_iterator` 位置参数与 `iterator` 返回值（含整数实参
+   `insert(pos, 3, 77)` 仍走 n/value 语义）；`list(n)`/`resize(n)` 默认构造
+   （`DefaultOnly` 只可默认构造、不可拷贝）；`list(const list&, alloc)`、
+   `list(tag<list>, alloc)`（分配器相等 O(1) 窃取，`alloc_count` 不增长）；
+   有状态分配器 `StatefulAlloc`（非 empty ⇒ `is_always_equal=false`）下
+   tag+alloc 构造与 `operator=(tag<list>)` 的逐元素移动/赋值路径。
 
 ### 4.2 `container_forward_list_test.cpp`（814 行）
 
@@ -268,6 +314,24 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
 | `forward_list.hpp` | 1811 行（手工 C++98 重写版） | **2446 行（C++14 逐段拷贝改造版）** |
 | 既有行为 | — | 公开接口/语义/异常安全/迭代器稳定性不变；list.hpp 与其它容器未动 |
 
+### 5.4 本轮 C++14 口径统一的三端/工具证据（2026-11-27）
+
+| 门禁 | 结果 |
+|---|---|
+| 本机 g++15.2，`gate-linux.sh --mode all --layout` | 自测 54/54（0 编译失败/0 运行失败）、负向 84/84、**C++14 差分 4/4**、布局通过；仅剩 23 处预存 move 测试告警（platform 基线） |
+| el6 g++ 4.4.7（权威），self + neg | **自测 54/54 PASS、0 警告；负向 84/84 PASS** → `GATE_RESULT: PASS` |
+| el6 g++-9.1.1，self + C++14 diff | **自测 54/54 PASS、0 警告；差分 4/4 PASS** |
+| windows g++ 16.2（CMake Release） | `container_list_test` / `container_forward_list_test` 编译 **0 error 0 warning**；整体 build 失败仅因 platform 基线（`diamond_resource_test.cpp` 缺 `sys/socket.h`、`functional_hash.hpp` 17 处 `-Wlong-long`），与本任务无关 |
+| probe_modes（clang++，C++98/11/14/17） | `list.hpp`/`forward_list.hpp` 0 错误 0 未登记告警（原 `list.hpp:1084 -Wc++20-extensions` 已消） |
+| probe_headers / probe_include_order | `cxx14/container/list.hpp`、`forward_list.hpp` 均 PASS；include_order 的 52 FAIL 全部为 smart_ptr/ext_shim（他人模块） |
+| C++14 差分根因 | 原 C++11 分支引用 `__make_move_if_noexcept_iterator`/`__alloc_on_copy`/`__alloc_on_move` 未定义 → 已由 `cxx14::move_if_noexcept` + `_M_move_assign` + 分配器契约落地，差分 2/4 → 4/4 |
+| el6 双编译器 `el6_ci.py`（g++4.4.7 / g++-9.1.1） | 两者均 **自测 54/54、警告 0、门禁全部通过、结论 PASS** |
+| ASan / UBSan（g++15 手工） | `container_list_test`、`container_forward_list_test` 均 all checks passed、0 报告 |
+| valgrind（本机 3.26） | 两测试 ERROR SUMMARY: 0 errors、无泄漏 |
+| cxx-ci | 重跑 **57/57 PASS**、build 0 警告（首跑唯一失败为 vector `-O2` UB 偶发，归 vector 任务） |
+| cxx-standardize `--check` | 4 文件 changed 4 / failed 0（全局风格差异，按 lead 策略由其统一 apply） |
+| cxx-audit all | compat 218 / cpd 139 为全仓基线口径（list.hpp 无新增命中）；tidy/asan/ubsan/debug 因 audit 的 cmake 源目录配置问题失败（工具/config 层，已以手工 sanitizer 补证） |
+
 ## 6. 边界与已知限制
 
 1. **initializer_list 不实现**：C++98 无法模拟 `{...}` 列表初始化；多元素初始化用
@@ -277,7 +341,11 @@ C++14 设施 → 本库 C++98 等效能力（逐项映射）：
 3. **分配器契约简化**（支撑层 task-22 约定）：不探测 `propagate_on_container_*` /
    `is_always_equal` / `select_on_container_copy_construction` 成员，恒按
    「不传播、copy 返回同值、swap 不触碰分配器」处理；分配器只需五件套
-   `value_type/rebind/allocate/deallocate/max_size`。
+   `value_type/rebind/allocate/deallocate/max_size`。本轮为 `list.hpp` 的
+   `__list_alloc_traits` 补齐了 GCC 风格的 `_S_propagate_on_copy_assign()` /
+   `_S_propagate_on_move_assign()` / `_S_always_equal()` 只读访问面（取值即上面
+   简化契约：propagate 恒 false、always_equal≈`is_empty`），供 `_M_move_assign`
+   按 GCC C++14 判据分派；有状态分配器（非 empty）的不等路径已用 `StatefulAlloc` 实测。
 4. **分配器相等检查**：`list` 的 splice/merge 走 GCC 的 `_M_check_equal_allocators`
    （不等则 abort，与 GCC C++98 行为一致）；`forward_list` 的 splice_after/merge
    按 GCC 6.4 源码不检查分配器相等（参考源同样不检查）。
