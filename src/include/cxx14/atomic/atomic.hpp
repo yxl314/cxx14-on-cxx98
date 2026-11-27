@@ -415,6 +415,21 @@ struct is_void
 {
 };
 
+/* 是否为“完整对象类型”：指针算术 T* + n 的准入条件。
+ * void / 函数类型 / 不完整类型都不能做指针算术（std 同样 ill-formed），
+ * 用 sizeof(U) 的 SFINAE 探测；三端（GCC 4.4.7 / GCC 15 / Clang 22）一致。
+ * 这样 atomic<函数指针>::fetch_add 等不会落到 GCC 的“函数指针算术”扩展
+ * （该扩展只给警告、不报错），而是稳定地在 static_check 处编译失败。 */
+template <typename T>
+struct is_complete_object_type
+{
+	template <typename U>
+	static char probe(char (*)[sizeof(U)]);
+	template <typename U>
+	static long probe(...);
+	enum { value = sizeof(probe<T>(0)) == 1 };
+};
+
 /* C++98 没有 `long long` 的 ISO 拼写许可（-pedantic 会告警），且不同 GCC 版本
  * 对“__extension__ typedef” 的接受度不同：GCC 4.4.7 认 __extension__ 但不认
  * diagnostic push/pop；GCC >= 4.6 / clang 两者都认。故两者同时上：
@@ -1664,8 +1679,10 @@ private:
 	{
 		enum
 		{
-			cxx14_atomic_pointer_arithmetic_requires_complete_type
-			= sizeof(detail::static_check<!detail::is_void<T>::value>) - 1
+			cxx14_atomic_pointer_arithmetic_requires_complete_object_type
+			= sizeof(detail::static_check<
+			         detail::is_complete_object_type<T>::value>)
+			  - 1
 		};
 		return address + delta;
 	}

@@ -29,7 +29,10 @@
 //      CXX14_TYPELIST(...)，因此先包含本头再包含 variadic.hpp 也合法
 //      （宏只在展开点求值）。
 //   3) 不提供 CXX14_TYPELIST_0 / CXX14_TYPELIST()：C++98 无法把「零实参」与
-//      「一个空实参」区分开；空类型表请直接写 cxx14::null_type。
+//      「一个空实参」区分开（GNU 预处理器把空调用当成 1 个空实参，计数值为 1，
+//      最终在 C++ 语言层报错）；空类型表请直接写 cxx14::null_type。
+//   4) 9~16 元由 CXX14_TYPELIST_9..16 显式报错（诊断含 CXX14_TYPELIST_ARITY）；
+//      计数哨兵表上限 16，>16 个实参不保证诊断文本。
 // ===========================================================================
 
 #if defined(__GNUC__)
@@ -116,9 +119,32 @@
 #define CXX14_PP_COMMA_IF_8 ,
 
 /* ------------------------------------------------------------------------ */
+/* 9~16 元：统一入口的显式错误档                                             */
+/*                                                                          */
+/* 计数表能数到 16，但类型表只支持 8 元。若让 9 元用例落到“未定义的              */
+/* CXX14_TYPELIST_9”上，各编译器的语言层报错差异很大（GCC 报 “expected        */
+/* initializer before”，Clang 报 “expected function body”，负向测试只能        */
+/* 靠弱正则误命中）。这里把 9..16 都定义成同一个“会报错的占位类型”，让         */
+/* 诊断信息稳定包含 CXX14_TYPELIST_ARITY（GCC/Clang/GCC 4.4 均可匹配），       */
+/* 便于负向测试精确锁定“超出 8 元上限”这个原因。                              */
+/*                                                                          */
+/* 不定义 CXX14_TYPELIST_0：空表请写 cxx14::null_type（负例                */
+/* neg_typelist_zero_macro.cpp 固化“CXX14_TYPELIST_0 不存在”）。              */
+/* ------------------------------------------------------------------------ */
+#define CXX14_TYPELIST_9(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_10(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_11(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_12(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_13(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_14(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_15(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+#define CXX14_TYPELIST_16(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
+
+/* ------------------------------------------------------------------------ */
 /* 统一入口：CXX14_TYPELIST(a, b, c) == CXX14_TYPELIST_3(a, b, c)            */
-/* 1~8 元；0 元不提供（空表写 cxx14::null_type），9 元以上会落到未定义的      */
-/* CXX14_TYPELIST_9 上（编译失败，符合“上限 8”的规格）。                     */
+/* 1~8 元；0 元不提供（空表写 cxx14::null_type）；9~16 元命中上面的显式       */
+/* 错误宏并报出 CXX14_TYPELIST_ARITY；>16 个实参超出计数哨兵表上限，计数      */
+/* 结果无意义（同样编译失败，但不承诺诊断文本）。                            */
 /* ------------------------------------------------------------------------ */
 #define CXX14_TYPELIST(...)                                                    \
 	CXX14_PP_DISPATCH(CXX14_TYPELIST_, CXX14_PP_NARG(__VA_ARGS__))             \

@@ -47,6 +47,91 @@ class tag;
 namespace variadic
 {
 
+namespace detail
+{
+
+/* apply()/in_place() 的形参类型。
+   一般元素用 `const A&` 绑定（零拷贝）；**引用元素**必须原样按引用传递：
+   C++98 里 `const (A&)&` 是非法“引用的引用”（GCC 直接报错、Clang 只是
+   宽进），若沿用 `const A&` 会让 typelist<int&> 这类类型表在 GCC 上根本
+   无法实例化。函数类型同理（函数类型不能加 cv，只能引用传递）。
+   有了它，构造函数要求非 const 左值引用（T(int&)）的场景也能通过
+   `typelist<int&>` 正确绑定，不需要额外的 pass/mut_ref 包装。 */
+template <typename A>
+struct construct_param
+{
+	typedef const A& type;
+};
+
+template <typename A>
+struct construct_param<A&>
+{
+	typedef A& type;
+};
+
+/* 函数类型元素：按“函数左值引用”传递（调用点传函数名即可，随后按普通
+   重载决议衰变成函数指针或引用）。覆盖 0~8 个形参的函数类型，与模块的
+   元数上限一致。 */
+template <typename R>
+struct construct_param<R()>
+{
+	typedef R (&type)();
+};
+
+template <typename R, typename A1>
+struct construct_param<R(A1)>
+{
+	typedef R (&type)(A1);
+};
+
+template <typename R, typename A1, typename A2>
+struct construct_param<R(A1, A2)>
+{
+	typedef R (&type)(A1, A2);
+};
+
+template <typename R, typename A1, typename A2, typename A3>
+struct construct_param<R(A1, A2, A3)>
+{
+	typedef R (&type)(A1, A2, A3);
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4>
+struct construct_param<R(A1, A2, A3, A4)>
+{
+	typedef R (&type)(A1, A2, A3, A4);
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+		  typename A5>
+struct construct_param<R(A1, A2, A3, A4, A5)>
+{
+	typedef R (&type)(A1, A2, A3, A4, A5);
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+		  typename A5, typename A6>
+struct construct_param<R(A1, A2, A3, A4, A5, A6)>
+{
+	typedef R (&type)(A1, A2, A3, A4, A5, A6);
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+		  typename A5, typename A6, typename A7>
+struct construct_param<R(A1, A2, A3, A4, A5, A6, A7)>
+{
+	typedef R (&type)(A1, A2, A3, A4, A5, A6, A7);
+};
+
+template <typename R, typename A1, typename A2, typename A3, typename A4,
+		  typename A5, typename A6, typename A7, typename A8>
+struct construct_param<R(A1, A2, A3, A4, A5, A6, A7, A8)>
+{
+	typedef R (&type)(A1, A2, A3, A4, A5, A6, A7, A8);
+};
+
+} // namespace detail
+
 /** 构造分派器。
     以“目标类型 T + 实参类型表 TL”为键，按 TL 的元数选中一个固定元数
     特化（0~8 元），把实参逐个以 `const Ai&` 转发给 T 的构造函数：
@@ -103,12 +188,14 @@ struct construct<T, typelist<A1, null_type> >
 		arity = 1
 	};
 
-	static T* apply(const A1& a1)
+	typedef typename detail::construct_param<A1>::type param1;
+
+	static T* apply(param1 a1)
 	{
 		return new T(a1);
 	}
 
-	static T* in_place(void* storage, const A1& a1)
+	static T* in_place(void* storage, param1 a1)
 	{
 		return ::new (storage) T(a1);
 	}
@@ -125,12 +212,15 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 		arity = 2
 	};
 
-	static T* apply(const A1& a1, const A2& a2)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+
+	static T* apply(param1 a1, param2 a2)
 	{
 		return new T(a1, a2);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2)
+	static T* in_place(void* storage, param1 a1, param2 a2)
 	{
 		return ::new (storage) T(a1, a2);
 	}
@@ -148,12 +238,16 @@ struct construct<
 		arity = 3
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+
+	static T* apply(param1 a1, param2 a2, param3 a3)
 	{
 		return new T(a1, a2, a3);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3)
 	{
 		return ::new (storage) T(a1, a2, a3);
 	}
@@ -172,13 +266,18 @@ struct construct<
 		arity = 4
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3, const A4& a4)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+	typedef typename detail::construct_param<A4>::type param4;
+
+	static T* apply(param1 a1, param2 a2, param3 a3, param4 a4)
 	{
 		return new T(a1, a2, a3, a4);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
-					   const A4& a4)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
+					   param4 a4)
 	{
 		return ::new (storage) T(a1, a2, a3, a4);
 	}
@@ -199,14 +298,20 @@ struct construct<
 		arity = 5
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3, const A4& a4,
-					const A5& a5)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+	typedef typename detail::construct_param<A4>::type param4;
+	typedef typename detail::construct_param<A5>::type param5;
+
+	static T* apply(param1 a1, param2 a2, param3 a3, param4 a4,
+					param5 a5)
 	{
 		return new T(a1, a2, a3, a4, a5);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
-					   const A4& a4, const A5& a5)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
+					   param4 a4, param5 a5)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5);
 	}
@@ -227,14 +332,21 @@ struct construct<
 		arity = 6
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3, const A4& a4,
-					const A5& a5, const A6& a6)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+	typedef typename detail::construct_param<A4>::type param4;
+	typedef typename detail::construct_param<A5>::type param5;
+	typedef typename detail::construct_param<A6>::type param6;
+
+	static T* apply(param1 a1, param2 a2, param3 a3, param4 a4,
+					param5 a5, param6 a6)
 	{
 		return new T(a1, a2, a3, a4, a5, a6);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
-					   const A4& a4, const A5& a5, const A6& a6)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
+					   param4 a4, param5 a5, param6 a6)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6);
 	}
@@ -256,14 +368,22 @@ struct construct<
 		arity = 7
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3, const A4& a4,
-					const A5& a5, const A6& a6, const A7& a7)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+	typedef typename detail::construct_param<A4>::type param4;
+	typedef typename detail::construct_param<A5>::type param5;
+	typedef typename detail::construct_param<A6>::type param6;
+	typedef typename detail::construct_param<A7>::type param7;
+
+	static T* apply(param1 a1, param2 a2, param3 a3, param4 a4,
+					param5 a5, param6 a6, param7 a7)
 	{
 		return new T(a1, a2, a3, a4, a5, a6, a7);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
-					   const A4& a4, const A5& a5, const A6& a6, const A7& a7)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
+					   param4 a4, param5 a5, param6 a6, param7 a7)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7);
 	}
@@ -286,15 +406,24 @@ struct construct<
 		arity = 8
 	};
 
-	static T* apply(const A1& a1, const A2& a2, const A3& a3, const A4& a4,
-					const A5& a5, const A6& a6, const A7& a7, const A8& a8)
+	typedef typename detail::construct_param<A1>::type param1;
+	typedef typename detail::construct_param<A2>::type param2;
+	typedef typename detail::construct_param<A3>::type param3;
+	typedef typename detail::construct_param<A4>::type param4;
+	typedef typename detail::construct_param<A5>::type param5;
+	typedef typename detail::construct_param<A6>::type param6;
+	typedef typename detail::construct_param<A7>::type param7;
+	typedef typename detail::construct_param<A8>::type param8;
+
+	static T* apply(param1 a1, param2 a2, param3 a3, param4 a4,
+					param5 a5, param6 a6, param7 a7, param8 a8)
 	{
 		return new T(a1, a2, a3, a4, a5, a6, a7, a8);
 	}
 
-	static T* in_place(void* storage, const A1& a1, const A2& a2, const A3& a3,
-					   const A4& a4, const A5& a5, const A6& a6, const A7& a7,
-					   const A8& a8)
+	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
+					   param4 a4, param5 a5, param6 a6, param7 a7,
+					   param8 a8)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7, a8);
 	}
@@ -339,18 +468,24 @@ struct construct<
 /* 1) 元数上限 8。construct 只特化 0~8 元；9 元以上需要手写一段同形特化，
       没有变参宏可自动扩展。类型表本身没有元数上限（递归深度受编译器
       模板实例化深度限制）。
-   2) 实参一律按 const Ai& 接收（C++98 没有转发引用），因此目标类型的构造
-      参数必须能从 const 左值绑定。需要“移动/独占”语义时，把类型表相应元
-      写成 cxx14::tag<X>，调用点传 cxx14::move(x)（move.hpp），由 T 的
+   2) 值类型实参一律按 const Ai& 接收（C++98 没有转发引用），因此目标类型
+      的构造参数必须能从 const 左值绑定。需要“移动/独占”语义时，把类型表
+      相应元写成 cxx14::tag<X>，调用点传 cxx14::move(x)（move.hpp），由 T 的
       `T(const tag<X>&)` 构造函数自行 get()/take()；本模块只透传不解读。
       注意 tag 只做前向声明，真正使用 tag 形态时调用方必须包含 move.hpp
       （或自行提供模板头一致的 tag）。
+      构造函数要求非 const 左值引用（如 T(int&)）时，把类型表该元写成
+      引用类型（typelist<int&>），apply()/in_place() 会按引用原样传递，
+      不再出现 C++98 非法的“引用的引用”。
    3) 类型表必须精确描述实参（去掉引用后的）类型，且不等同于重载决议：
       construct 只按类型表选元数，再把实参交给 `new T(...)` 重载解析。若 T
       的构造有多组候选（例如 `const char*` 与 `std::string`），调用方需自行
       保证类型表里的类型能唯一命中，必要时在包装层做显式转换。
-   4) 数组、引用、cv 限定的类型不宜写进类型表：`const Ai&` 对引用类型会发生
-      引用折叠以外的意外绑定；请用值类型或指针。
+   4) 类型表元素可以是引用/数组/函数/成员指针类型：引用元素按原引用传递
+      （见上条），数组元素按 `const A(&)[N]` 绑定，函数类型元素按
+      `R(&)(...)` 绑定（0~8 个形参的函数类型；更多形参请改用函数指针
+      类型表元）。cv 限定的**元素**可以写；cv 限定的**类型表**只支持查询
+      （tuple_size/tuple_element/contains/index_of），变换算法（push_front/push_back/concat/reverse）与 construct 要求表本身是无限定的 typelist/null_type。
    5) tuple_size/tuple_element 已支持 cv 限定类型表；但 index_of/contains
       不做 cv/引用归一化（元素按恒等匹配），且函数类型元素不能加 cv
       （detail::add_const/add_volatile 的覆盖边界）。

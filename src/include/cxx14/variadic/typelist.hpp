@@ -10,7 +10,8 @@
     - @c cxx14::null_type        类型表终结符（空表）
     - @c cxx14::typelist<H, T>   尾递归类型表，T 默认 @c null_type
     - 查询：@c tuple_size / @c tuple_element / @c contains / @c index_of
-             （均含 cv 限定类型表的转发；contains/index_of 命中即止）
+             （均含 cv 限定类型表的转发；contains/index_of 命中即止，
+              npos 是延迟定义的静态常量，只在真正使用时才付出 O(N)）
     - 变换：@c push_front / @c push_back / @c concat / @c reverse
 
     “按类型表构造对象”（construct）在 <cxx14/variadic/variadic.hpp>；
@@ -224,43 +225,84 @@ struct contains<typelist<T, Tail>, T>
 	static const bool value = true;
 };
 
+/* cv 限定类型表：转发后按元素恒等匹配（与 tuple_size/tuple_element 一致）。 */
+template <typename TL, typename T>
+struct contains<const TL, T> : contains<TL, T>
+{
+};
+
+template <typename TL, typename T>
+struct contains<volatile TL, T> : contains<TL, T>
+{
+};
+
+template <typename TL, typename T>
+struct contains<const volatile TL, T> : contains<TL, T>
+{
+};
+
 /** TL 中 T 首次出现的下标（从 0 计）。
     未出现时 value == tuple_size<TL>::value（哨兵值，与 npos 同义，不是 -1）。
-    分派走“头部匹配偏特化”：命中即止（O(K)），未命中才遍历到底（O(N)）。 */
-namespace detail
-{
-/* npos 基座：所有特化共享“未找到 = 表长”的语义。 */
-template <typename TL>
-struct index_of_npos
-{
-	static const std::size_t npos = tuple_size<TL>::value;
-};
-} // namespace detail
+    分派走“头部匹配偏特化”：命中即止（O(K)），未命中才遍历到底（O(N)）。
 
+    npos 的复杂度契约：npos 只是**声明**，定义在下方 out-of-class 处，
+    只有真正读 npos（而不是读 value）时才实例化 tuple_size<TL>。这样
+    “命中即止”不会被 npos 的“表长”语义拖回 O(N)——否则深表上 index_of
+    首元素命中也会把 tuple_size 整表展开（Clang 会按此报模板深度超限）。 */
 template <typename TL, typename T>
 struct index_of;
 
 template <typename T>
-struct index_of<null_type, T> : detail::index_of_npos<null_type>
+struct index_of<null_type, T>
 {
 	/* 相对终结符 0：上层每跳过一个元素 +1，故未命中时自然得到表长。 */
 	static const std::size_t value = 0;
+	/* 未找到的哨兵值（=表长）。声明不初始化：定义见下方 out-of-class
+	   定义，只有真正使用 npos 时才实例化 tuple_size（见复杂度说明）。 */
+	static const std::size_t npos;
 };
+
+template <typename T>
+const std::size_t index_of<null_type, T>::npos = tuple_size<null_type>::value;
 
 /* 一般节点：头不是 T，继续查尾。 */
 template <typename H, typename Tail, typename T>
 struct index_of<typelist<H, Tail>, T>
-	: detail::index_of_npos<typelist<H, Tail> >
 {
 	static const std::size_t value = 1 + index_of<Tail, T>::value;
+	static const std::size_t npos;
 };
+
+template <typename H, typename Tail, typename T>
+const std::size_t
+index_of<typelist<H, Tail>, T>::npos = tuple_size<typelist<H, Tail> >::value;
 
 /* 命中：头就是 T（比一般节点更特化，胜出且尾链不实例化）。 */
 template <typename Tail, typename T>
 struct index_of<typelist<T, Tail>, T>
-	: detail::index_of_npos<typelist<T, Tail> >
 {
 	static const std::size_t value = 0;
+	static const std::size_t npos;
+};
+
+template <typename Tail, typename T>
+const std::size_t
+index_of<typelist<T, Tail>, T>::npos = tuple_size<typelist<T, Tail> >::value;
+
+/* cv 限定类型表：转发后按元素恒等匹配（与 tuple_size/tuple_element 一致）。 */
+template <typename TL, typename T>
+struct index_of<const TL, T> : index_of<TL, T>
+{
+};
+
+template <typename TL, typename T>
+struct index_of<volatile TL, T> : index_of<TL, T>
+{
+};
+
+template <typename TL, typename T>
+struct index_of<const volatile TL, T> : index_of<TL, T>
+{
 };
 
 /* ==================================================================== */
