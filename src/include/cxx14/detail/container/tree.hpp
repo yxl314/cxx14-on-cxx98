@@ -4,17 +4,33 @@
 // ===========================================================================
 // cxx14/detail/container/tree.hpp —— 红黑树底层（关联容器前置）
 //
-// 来源：GCC 6.4 libstdc++ bits/stl_tree.h（third_party 只读参考），取其
-// **C++98 分支**（原文 `#if __cplusplus < 201103L` 路径）逐段改造：
+// 来源：GCC 6.4 libstdc++ bits/stl_tree.h（third_party 只读参考）。
+// **口径：按 __cplusplus == 201402L 求值每个 #if/#elif，落地 C++14 编译器
+// 实际选中的分支**（C++11 主分支 / C++14 子分支保留，C++98-only 回退与
+// C++17+ 跳过），再用本库 cxx14 设施落地为纯 C++98：
 //   - namespace std → cxx14::detail::container；保留 _Rb_tree/_Rb_tree_node/
 //     _Rb_tree_node_base/_Rb_tree_impl/_Rb_tree_iterator 等类名、成员名、
 //     注释与算法（insert_and_rebalance / rebalance_for_erase 原文照搬）。
-//   - C++98 化：constexpr/noexcept/using 别名/右值引用/完美转发按库约定去掉；
-//     _GLIBCXX_FORWARD → 直接传值，__gnu_cxx::__alloc_traits → 支撑层
-//     __alloc_traits，allocator::construct → allocator_traits::construct。
-//   - C++11 才有的 emplace(_Args&&...) → 0~8 元固定重载（“C++98 改造”段），
-//     先用 variadic::construct 构造 value_type 再走拷贝插入。
-//   - C++17 的 node handle/take/merge/insert_return_type、C++20 接口不实现。
+//   - C++11 分支的 variadic `_M_construct_node/_M_create_node` → 0~8 元定长
+//     重载：节点内就地构造 value_type（emplace 不再构造临时对象再拷贝）。
+//   - C++11 分支的右值引用/完美转发/移动语义 → cxx14::tag<T> 载体：
+//       * `_Rb_tree(_Rb_tree&&)` 等 → `_Rb_tree(const cxx14::tag<_Rb_tree>&)`
+//         （O(1) 接管节点，源树置空；分配器扩展移动构造按分配器相等性分派）；
+//       * `_Arg&&` 插入入口 → `const value_type&` 入口（等价：本库公共容器层
+//         的 tag 元素插入落地为拷贝，见 map/set 头说明）。
+//   - C++11 分支 erase(iterator)/erase(range) 返回 iterator（DR 130）；
+//   - C++11 分支的 allocator 传播（std::__alloc_on_copy/move、propagate_on_
+//     container_*）在本库 allocator_traits 的 C++98 简化契约（固定不传播）
+//     下是死代码，按等价省略；
+//   - constexpr/noexcept/using 别名/=delete/nullptr → C++98 化（throw()；
+//     =delete → private 声明不定义；nullptr → 0）；
+//   - 跳过：C++14 子分支的透明查找（_M_find_tr 族 / __has_is_transparent /
+//     __cpp_lib_generic_associative_lookup；需要公共 map/set 暴露异质查找
+//     接口，属项目已知边界，见 docs/容器_tree_C++14分支矩阵.md §2）；
+//     C++17 node handle/take/merge 与 C++20 接口不实现。
+//
+// 逐条分支矩阵（33 处 __cplusplus 的求值/处置/落地行号）：
+//   docs/容器_tree_C++14分支矩阵.md
 // ===========================================================================
 
 #include <cstddef>
@@ -28,6 +44,377 @@
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/pair.hpp>
 #include <cxx14/detail/container/functional.hpp>
+
+#include <cxx14/move/move.hpp>
+
+// ---------------------------------------------------------------------------
+// C++98 定长变参模拟（GCC 6.4 原文 variadic 模板/_Args&&... 的落地）
+//   CXX14_TREE_NODE_CTOR_n : _M_construct_node/_M_create_node 的 n 元重载
+//   CXX14_TREE_EMPLACE_n   : _M_emplace_{unique,equal,hint_unique,hint_equal}
+// 仅本头使用，文件末尾 #undef；不跨头，不污染下游 TU。
+// ---------------------------------------------------------------------------
+#define CXX14_TREE_NODE_CTOR_0()                                               \
+	void                                                                          \
+	_M_construct_node(_Link_type __node)                                          \
+	{                                                                             \
+	  try                                                                         \
+	    { _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr()); }                                             \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	_Link_type                                                                    \
+	_M_create_node()                                                              \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp);                                                   \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_1(_A1)                                            \
+	template<typename _A1>                                                        \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1)                         \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1);                                         \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1>                                                        \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1)                                               \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1);                                             \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_2(_A1, _A2)                                       \
+	template<typename _A1, typename _A2>                                          \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2)        \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2);                                   \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2>                                          \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2)                              \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2);                                       \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_3(_A1, _A2, _A3)                                  \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3);                             \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3)             \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3);                                 \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_4(_A1, _A2, _A3, _A4)                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3, __a4);                       \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4);                           \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_5(_A1, _A2, _A3, _A4, _A5)                        \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3, __a4, __a5);                 \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5);                     \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_6(_A1, _A2, _A3, _A4, _A5, _A6)                   \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3, __a4, __a5, __a6);           \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6);               \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)              \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3, __a4, __a5, __a6, __a7);     \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6, __a7);         \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_NODE_CTOR_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)         \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	void                                                                          \
+	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{                                                                             \
+	  try                                                                         \
+	    {                                                                         \
+	      _Alloc_traits::construct(_M_get_Node_allocator(),                       \
+				       __node->_M_valptr(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); \
+	    }                                                                         \
+	  catch(...)                                                                  \
+	    {                                                                         \
+	      _M_put_node(__node);                                                    \
+	      throw;                                                                  \
+	    }                                                                         \
+	}                                                                             \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	_Link_type                                                                    \
+	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{                                                                             \
+	  _Link_type __tmp = _M_get_node();                                           \
+	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);   \
+	  return __tmp;                                                               \
+	}
+#define CXX14_TREE_EMPLACE_0()                                                 \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique()                                                           \
+	{ return _M_emplace_unique_node(_M_create_node()); }                          \
+	iterator                                                                      \
+	_M_emplace_equal()                                                            \
+	{ return _M_emplace_equal_node(_M_create_node()); }                           \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos)                                  \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node()); }              \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos)                                   \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node()); }
+#define CXX14_TREE_EMPLACE_1(_A1)                                              \
+	template<typename _A1>                                                        \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1)                                            \
+	{ return _M_emplace_unique_node(_M_create_node(__a1)); }                      \
+	template<typename _A1>                                                        \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1)                                             \
+	{ return _M_emplace_equal_node(_M_create_node(__a1)); }                       \
+	template<typename _A1>                                                        \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1)                 \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1)); }          \
+	template<typename _A1>                                                        \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1)                  \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1)); }
+#define CXX14_TREE_EMPLACE_2(_A1, _A2)                                         \
+	template<typename _A1, typename _A2>                                          \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2)                           \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2)); }                \
+	template<typename _A1, typename _A2>                                          \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2)                            \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2)); }                 \
+	template<typename _A1, typename _A2>                                          \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2)); }    \
+	template<typename _A1, typename _A2>                                          \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2)); }
+#define CXX14_TREE_EMPLACE_3(_A1, _A2, _A3)                                    \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3)          \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3)); }          \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3)           \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3)); }           \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3)); } \
+	template<typename _A1, typename _A2, typename _A3>                            \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3)); }
+#define CXX14_TREE_EMPLACE_4(_A1, _A2, _A3, _A4)                               \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4)); }    \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4)); }     \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4)); }
+#define CXX14_TREE_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)                          \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5)); }
+#define CXX14_TREE_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)                     \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); }
+#define CXX14_TREE_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)                \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); }
+#define CXX14_TREE_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)           \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	pair<iterator, bool>                                                          \
+	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	iterator                                                                      \
+	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	iterator                                                                      \
+	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
+	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
+	iterator                                                                      \
+	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); }
+
 
 namespace cxx14
 {
@@ -95,6 +482,12 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
     {
       typedef _Rb_tree_node<_Val>* _Link_type;
 
+	// C++14 分支此处是 `__gnu_cxx::__aligned_membuf<_Val> _M_storage;`（值
+	// 存储不参与节点整体构造，允许节点先分配、值再就地构造）。C++98 无
+	// aligned_storage/alignof，落地为直接内嵌 _Val 成员：节点内存由分配器
+	// 原始内存获得，值字段用 placement new 就地构造，对齐由成员类型自身
+	// 保证；节点整体从不构造/析构（见 _M_construct_node/_M_destroy_node），
+	// 可观察行为与 aligned_membuf 等价。矩阵条目 #3 记录该等价论证。
       _Val _M_value_field;
 
       _Val*
@@ -715,6 +1108,13 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
       typedef __alloc_traits<_Node_allocator> _Alloc_traits;
 
+      // C++14 `constexpr bool __move_storage = _S_propagate_on_move_assign()
+      //   || _S_always_equal();` 的 C++98 等价：编译期布尔常量，用于选择
+      // 移动赋值策略（只实例化被选中的一支，与 C++14 分支实例化面一致）。
+      typedef cxx14::bool_constant<
+	_Alloc_traits::propagate_on_container_move_assignment::value
+	|| _Alloc_traits::is_always_equal::value> _Move_storage;
+
     protected:
       typedef _Rb_tree_node_base* 		_Base_ptr;
       typedef const _Rb_tree_node_base* 	_Const_Base_ptr;
@@ -726,6 +1126,13 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       // is empty.
       struct _Reuse_or_alloc_node
       {
+      private:
+	// C++14 分支：`_Reuse_or_alloc_node(const _Reuse_or_alloc_node&) = delete;`
+	// C++98 落地：private 声明、不定义（复制即链接错误，语义等价）。
+	_Reuse_or_alloc_node(const _Reuse_or_alloc_node&);
+	_Reuse_or_alloc_node& operator=(const _Reuse_or_alloc_node&);
+
+      public:
 	_Reuse_or_alloc_node(_Rb_tree& __t)
 	  : _M_root(__t._M_root()), _M_nodes(__t._M_rightmost()), _M_t(__t)
 	{
@@ -744,6 +1151,9 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	~_Reuse_or_alloc_node()
 	{ _M_t._M_erase(static_cast<_Link_type>(_M_root)); }
 
+	// C++14 分支此处理为 `_Arg&& _arg` + std::forward（右值转发）；本库只在
+	// 复制/插入路径以左值调用该 functor，`const _Arg&` 是其等价落地
+	// （tag/rvalue 语义由公共容器层的 tag 入口承担，见矩阵条目 #6）。
 	template<typename _Arg>
 	  _Link_type
 	  operator()(const _Arg& __arg)
@@ -806,6 +1216,8 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	_Alloc_node(_Rb_tree& __t)
 	  : _M_t(__t) { }
 
+	// 同 _Reuse_or_alloc_node：C++14 分支 `_Arg&&` + std::forward 的 C++98 等价
+	// 落地（矩阵条目 #7）。
 	template<typename _Arg>
 	  _Link_type
 	  operator()(const _Arg& __arg) const
@@ -847,26 +1259,25 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       _M_put_node(_Link_type __p) throw()
       { _Alloc_traits::deallocate(_M_get_Node_allocator(), __p, 1); }
 
-      void
-      _M_construct_node(_Link_type __node, const value_type& __x)
-      {
-	try
-	  { _Alloc_traits::construct(_M_get_Node_allocator(), __node->_M_valptr(), __x); }
-	catch(...)
-	  {
-	    _M_put_node(__node);
-	    throw;
-	  }
-      }
+      // C++14 分支（源 L511-570 的 #else 支）：variadic `_M_construct_node`/
+      // `_M_create_node`（节点内就地构造 value_type）+ 显式节点析构。C++98
+      // 落地为 0~8 元定长重载（宏 CXX14_TREE_NODE_CTOR_n），两处等价差异：
+      //   * C++14 的 `::new(__node) _Rb_tree_node<_Val>;`（构造节点壳，让
+      //     aligned_membuf 生命周期开始）省去：本库节点布局下 value 是普通
+      //     成员，节点与值都只在分配器原始内存上就地构造；
+      //   * `_M_destroy_node` 不调用节点析构（否则会二次析构 value 成员），
+      //     只销毁 value；C++14 里节点析构对 aligned_membuf 是平凡空操作。
+      CXX14_TREE_NODE_CTOR_0()
+      CXX14_TREE_NODE_CTOR_1(_A1)
+      CXX14_TREE_NODE_CTOR_2(_A1, _A2)
+      CXX14_TREE_NODE_CTOR_3(_A1, _A2, _A3)
+      CXX14_TREE_NODE_CTOR_4(_A1, _A2, _A3, _A4)
+      CXX14_TREE_NODE_CTOR_5(_A1, _A2, _A3, _A4, _A5)
+      CXX14_TREE_NODE_CTOR_6(_A1, _A2, _A3, _A4, _A5, _A6)
+      CXX14_TREE_NODE_CTOR_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
+      CXX14_TREE_NODE_CTOR_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 
-      _Link_type
-      _M_create_node(const value_type& __x)
-      {
-	_Link_type __tmp = _M_get_node();
-	_M_construct_node(__tmp, __x);
-	return __tmp;
-      }
-
+      // C++14 分支 `_M_destroy_node` 里的节点析构见上；这里只销毁 value。
       void
       _M_destroy_node(_Link_type __p)
       { _Alloc_traits::destroy(_M_get_Node_allocator(), __p->_M_valptr()); }
@@ -906,6 +1317,15 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
 	  _Rb_tree_impl(const _Key_compare& __comp, const _Node_allocator& __a)
 	  : _Node_allocator(__a), _M_key_compare(__comp), _M_header(),
+	    _M_node_count(0)
+	  { _M_initialize(); }
+
+	  // C++11 分支：`_Rb_tree_impl(const _Key_compare&, _Node_allocator&&)`
+	  // （源 L610-615）。C++98 落地为 cxx14::tag<_Node_allocator> 入口；本库
+	  // 分配器是 C++98 简化契约的无状态五件套，“移动分配器”等价为拷贝构造。
+	  _Rb_tree_impl(const _Key_compare& __comp,
+			const cxx14::tag<_Node_allocator>& __a)
+	  : _Node_allocator(__a.get()), _M_key_compare(__comp), _M_header(),
 	    _M_node_count(0)
 	  { _M_initialize(); }
 
@@ -1051,6 +1471,20 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	_M_insert_(_Base_ptr __x, _Base_ptr __y,
 		   const value_type& __v, _NodeGen&);
 
+      // ===== C++11 主分支新增：node 直插三助手（emplace 路径，源 L2091-2139）
+      iterator
+      _M_insert_node(_Base_ptr __x, _Base_ptr __y, _Link_type __z)
+      {
+	bool __insert_left = (__x != 0 || __y == _M_end()
+			      || _M_impl._M_key_compare(_S_key(__z),
+						_S_key(__y)));
+
+	_Rb_tree_insert_and_rebalance(__insert_left, __z, __y,
+				      this->_M_impl._M_header);
+	++_M_impl._M_node_count;
+	return iterator(__z);
+      }
+
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 233. Insertion hints in associative containers.
       iterator
@@ -1058,6 +1492,109 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
       iterator
       _M_insert_equal_lower(const value_type& __x);
+
+      iterator
+      _M_insert_lower_node(_Base_ptr __p, _Link_type __z)
+      {
+	bool __insert_left = (__p == _M_end()
+			      || !_M_impl._M_key_compare(_S_key(__p),
+						 _S_key(__z)));
+
+	_Rb_tree_insert_and_rebalance(__insert_left, __z, __p,
+				      this->_M_impl._M_header);
+	++_M_impl._M_node_count;
+	return iterator(__z);
+      }
+
+      iterator
+      _M_insert_equal_lower_node(_Link_type __z)
+      {
+	_Link_type __x = _M_begin();
+	_Base_ptr __y = _M_end();
+	while (__x != 0)
+	  {
+	    __y = __x;
+	    __x = !_M_impl._M_key_compare(_S_key(__x), _S_key(__z)) ?
+	          _S_left(__x) : _S_right(__x);
+	  }
+	return _M_insert_lower_node(__y, __z);
+      }
+
+      // ===== C++11 主分支 emplace 的共用插入逻辑（源 L2141-2239 四条路径）
+      // 节点已就地构造好（见 _M_create_node），此处只做定位/插入；定位抛异常
+      // 或唯一键判重命中时回收节点，分支结构与 C++14 分支逐行一致。
+      pair<iterator, bool>
+      _M_emplace_unique_node(_Link_type __z)
+      {
+	try
+	  {
+	    typedef pair<iterator, bool> _Res;
+	    pair<_Base_ptr, _Base_ptr> __res
+	      = _M_get_insert_unique_pos(_S_key(__z));
+	    if (__res.second)
+	      return _Res(_M_insert_node(__res.first, __res.second, __z), true);
+	    _M_drop_node(__z);
+	    return _Res(iterator(__res.first), false);
+	  }
+	catch(...)
+	  {
+	    _M_drop_node(__z);
+	    throw;
+	  }
+      }
+
+      iterator
+      _M_emplace_equal_node(_Link_type __z)
+      {
+	try
+	  {
+	    pair<_Base_ptr, _Base_ptr> __res
+	      = _M_get_insert_equal_pos(_S_key(__z));
+	    return _M_insert_node(__res.first, __res.second, __z);
+	  }
+	catch(...)
+	  {
+	    _M_drop_node(__z);
+	    throw;
+	  }
+      }
+
+      iterator
+      _M_emplace_hint_unique_node(const_iterator __pos, _Link_type __z)
+      {
+	try
+	  {
+	    pair<_Base_ptr, _Base_ptr> __res
+	      = _M_get_insert_hint_unique_pos(__pos, _S_key(__z));
+	    if (__res.second)
+	      return _M_insert_node(__res.first, __res.second, __z);
+	    _M_drop_node(__z);
+	    return iterator(__res.first);
+	  }
+	catch(...)
+	  {
+	    _M_drop_node(__z);
+	    throw;
+	  }
+      }
+
+      iterator
+      _M_emplace_hint_equal_node(const_iterator __pos, _Link_type __z)
+      {
+	try
+	  {
+	    pair<_Base_ptr, _Base_ptr> __res
+	      = _M_get_insert_hint_equal_pos(__pos, _S_key(__z));
+	    if (__res.second)
+	      return _M_insert_node(__res.first, __res.second, __z);
+	    return _M_insert_equal_lower_node(__z);
+	  }
+	catch(...)
+	  {
+	    _M_drop_node(__z);
+	    throw;
+	  }
+      }
 
       template<typename _NodeGen>
 	_Link_type
@@ -1110,6 +1647,59 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	  }
       }
 
+
+      // ===== C++11 主分支（源 L840-870）：分配器扩展构造与 tag 移动构造 =====
+      // C++14 分支在 __cplusplus >= 201103L 时提供下列构造；C++98 落地：
+      //   - “移动分配器” `_Node_allocator&&` → `cxx14::tag<_Node_allocator>`
+      //     （无状态分配器契约下移动即拷贝）；
+      //   - “移动树” `_Rb_tree&&` → `const cxx14::tag<_Rb_tree>&`：O(1) 接管
+      //     节点，源树置空；分配器不相等时按 _M_move_data(false_type) 复制。
+
+      /// Allocator-extended default constructor.
+      _Rb_tree(const allocator_type& __a)
+      : _M_impl(_Compare(), _Node_allocator(__a))
+      { }
+
+      /// Allocator-extended copy constructor.
+      _Rb_tree(const _Rb_tree& __x, const allocator_type& __a)
+      : _M_impl(__x._M_impl._M_key_compare, _Node_allocator(__a))
+      {
+	if (__x._M_root() != 0)
+	  {
+	    _M_root() = _M_copy(__x._M_begin(), _M_end());
+	    _M_leftmost() = _S_minimum(_M_root());
+	    _M_rightmost() = _S_maximum(_M_root());
+	    _M_impl._M_node_count = __x._M_impl._M_node_count;
+	  }
+      }
+
+      /// C++14 `_Rb_tree(_Rb_tree&&)` 的 C++98 载体形态。
+      _Rb_tree(const cxx14::tag<_Rb_tree>& __x)
+      : _M_impl(__x.get()._M_impl._M_key_compare,
+		cxx14::move(__x.get()._M_get_Node_allocator()))
+      {
+	if (__x.get()._M_root() != 0)
+	  _M_move_data(__x.get(), cxx14::true_type());
+      }
+
+      /// C++14 `_Rb_tree(_Rb_tree&&, const allocator_type&)` 的 C++98 载体形态。
+      _Rb_tree(const cxx14::tag<_Rb_tree>& __x, const allocator_type& __a)
+      : _M_impl(__x.get()._M_impl._M_key_compare, _Node_allocator(__a))
+      {
+	typedef cxx14::bool_constant<_Alloc_traits::is_always_equal::value> __eq;
+	if (__x.get()._M_root() != 0)
+	  _M_move_data(__x.get(), __eq());
+      }
+
+      /// C++14 `_Rb_tree(_Rb_tree&&, _Node_allocator&&)` 的 C++98 载体形态。
+      _Rb_tree(const cxx14::tag<_Rb_tree>& __x,
+	       const cxx14::tag<_Node_allocator>& __a)
+      : _M_impl(__x.get()._M_impl._M_key_compare, __a)
+      {
+	typedef cxx14::bool_constant<_Alloc_traits::is_always_equal::value> __eq;
+	if (__x.get()._M_root() != 0)
+	  _M_move_data(__x.get(), __eq());
+      }
 
       ~_Rb_tree() throw()
       { _M_erase(_M_begin()); }
@@ -1208,184 +1798,20 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
         void
         _M_insert_equal(_InputIterator __first, _InputIterator __last);
 
-      // C++98 改造：emplace 0~8 元（GCC 6.4 原文为 variadic 模板）。
-        pair<iterator, bool>
-        _M_emplace_unique()
-        { value_type __v; return _M_insert_unique(__v); }
-
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos)
-        { value_type __v; return _M_insert_unique_(__pos, __v); }
-
-        iterator
-        _M_emplace_equal()
-        { value_type __v; return _M_insert_equal(__v); }
-
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos)
-        { value_type __v; return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1)
-        { value_type __v(__a1); return _M_insert_unique(__v); }
-
-      template <typename _A1>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1)
-        { value_type __v(__a1); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1>
-        iterator
-        _M_emplace_equal(const _A1& __a1)
-        { value_type __v(__a1); return _M_insert_equal(__v); }
-
-      template <typename _A1>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1)
-        { value_type __v(__a1); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2)
-        { value_type __v(__a1, __a2); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2)
-        { value_type __v(__a1, __a2); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2)
-        { value_type __v(__a1, __a2); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2)
-        { value_type __v(__a1, __a2); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3)
-        { value_type __v(__a1, __a2, __a3); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3)
-        { value_type __v(__a1, __a2, __a3); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3)
-        { value_type __v(__a1, __a2, __a3); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3)
-        { value_type __v(__a1, __a2, __a3); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
-        { value_type __v(__a1, __a2, __a3, __a4); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
-        { value_type __v(__a1, __a2, __a3, __a4); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
-        { value_type __v(__a1, __a2, __a3, __a4); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
-        { value_type __v(__a1, __a2, __a3, __a4); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return _M_insert_equal_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-        pair<iterator, bool>
-        _M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return _M_insert_unique(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-        iterator
-        _M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return _M_insert_unique_(__pos, __v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-        iterator
-        _M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return _M_insert_equal(__v); }
-
-      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-        iterator
-        _M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
-        { value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return _M_insert_equal_(__pos, __v); }
-
-
+      // ===== C++11/14 分支 emplace：variadic → 0~8 元定长重载 =====
+      // 与 C++14 分支语义一致：先在节点内就地构造 value_type（无临时对象、
+      // 无额外拷贝），再走唯一/重复 × 普通/hint 四条插入路径（共用逻辑见
+      // 私有 *_node 助手）。C++14 分支在类外定义（源 L2091-2239），C++98
+      // 落地为类内 inline，减少定长重载的定义样板。
+      CXX14_TREE_EMPLACE_0()
+      CXX14_TREE_EMPLACE_1(_A1)
+      CXX14_TREE_EMPLACE_2(_A1, _A2)
+      CXX14_TREE_EMPLACE_3(_A1, _A2, _A3)
+      CXX14_TREE_EMPLACE_4(_A1, _A2, _A3, _A4)
+      CXX14_TREE_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)
+      CXX14_TREE_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)
+      CXX14_TREE_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
+      CXX14_TREE_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 
     private:
       void
@@ -1395,23 +1821,38 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       _M_erase_aux(const_iterator __first, const_iterator __last);
 
     public:
-      void
+      // ===== C++11 主分支（源 L1027-1080，DR 130）：erase 返回 iterator ======
+      // `_GLIBCXX_ABI_TAG_CXX11` 在 C++98 口径下无意义，去掉。
+      iterator
       erase(iterator __position)
-      { _M_erase_aux(__position); }
+      {
+	iterator __result = __position;
+	++__result;
+	_M_erase_aux(__position);
+	return __result;
+      }
 
-      void
+      iterator
       erase(const_iterator __position)
-      { _M_erase_aux(__position); }
+      {
+	const_iterator __result = __position;
+	++__result;
+	_M_erase_aux(__position);
+	return __result._M_const_cast();
+      }
+
       size_type
       erase(const key_type& __x);
 
-      void
-      erase(iterator __first, iterator __last)
-      { _M_erase_aux(__first, __last); }
-
-      void
+      // C++14 分支的区间 erase 只有 const_iterator 形参（iterator 经
+      // _Rb_tree_const_iterator 的隐式转换进入），返回末位置后的迭代器。
+      iterator
       erase(const_iterator __first, const_iterator __last)
-      { _M_erase_aux(__first, __last); }
+      {
+	_M_erase_aux(__first, __last);
+	return __last._M_const_cast();
+      }
+
       void
       erase(const key_type* __first, const key_type* __last);
 
@@ -1454,6 +1895,40 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       pair<const_iterator, const_iterator>
       equal_range(const key_type& __k) const;
 
+
+      // ===== C++11 主分支（源 L1244-1276）：移动赋值与元素级重建助手 =====
+      /// C++14 `operator=(_Rb_tree&&)` 的 C++98 载体形态（定义见类外）。
+      _Rb_tree&
+      operator=(const cxx14::tag<_Rb_tree>&);
+
+      template<typename _Iterator>
+	void
+	_M_assign_unique(_Iterator, _Iterator);
+
+      template<typename _Iterator>
+	void
+	_M_assign_equal(_Iterator, _Iterator);
+
+    private:
+      // Move elements from container with equal allocator.
+      void
+      _M_move_data(_Rb_tree&, cxx14::true_type);
+
+      // Move elements from container with possibly non-equal allocator,
+      // which might result in a copy not a move.
+      void
+      _M_move_data(_Rb_tree&, cxx14::false_type);
+
+      // Move assignment from container with equal allocator.
+      void
+      _M_move_assign(_Rb_tree&, cxx14::true_type);
+
+      // Move assignment from container with possibly non-equal allocator,
+      // which might result in a copy not a move.
+      void
+      _M_move_assign(_Rb_tree&, cxx14::false_type);
+
+    public:
 
       // Debugging.
       bool
@@ -1527,6 +2002,10 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	{
 	  // Note that _Key may be a constant type.
 
+	  // C++11 分支此处按 allocator_traits::propagate_on_container_copy_
+	  // assignment 决定是否 __alloc_on_copy；本库 allocator_traits 采用
+	  // C++98 简化契约（propagate_on_container_copy_assignment 恒
+	  // false_type、无 __alloc_on_copy），该分支恒不执行，等价省略。
 	  _Reuse_or_alloc_node __roan(*this);
 	  _M_impl._M_reset();
 	  _M_impl._M_key_compare = __x._M_impl._M_key_compare;
@@ -1539,6 +2018,129 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	    }
 	}
 
+      return *this;
+    }
+
+  // ===========================================================================
+  // C++11 主分支（源 L1334-1472）：移动构造 / 移动赋值实现。
+  // C++98 落地：lambda → _Alloc_node/_Reuse_or_alloc_node；std::move_if_noexcept
+  // → 复制；std::true_type/false_type → cxx14::true_type/false_type；
+  // std::__alloc_on_move → 本库分配器不传播，省略（等价死代码）。
+  // ===========================================================================
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    void
+    _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+    _M_move_data(_Rb_tree& __x, cxx14::true_type)
+    {
+      _M_root() = __x._M_root();
+      _M_leftmost() = __x._M_leftmost();
+      _M_rightmost() = __x._M_rightmost();
+      _M_root()->_M_parent = _M_end();
+
+      __x._M_root() = 0;
+      __x._M_leftmost() = __x._M_end();
+      __x._M_rightmost() = __x._M_end();
+
+      this->_M_impl._M_node_count = __x._M_impl._M_node_count;
+      __x._M_impl._M_node_count = 0;
+    }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    void
+    _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+    _M_move_data(_Rb_tree& __x, cxx14::false_type)
+    {
+      if (_M_get_Node_allocator() == __x._M_get_Node_allocator())
+	_M_move_data(__x, cxx14::true_type());
+      else
+	{
+	  // C++14 分支用 lambda + std::move_if_noexcept 构造“可搬”的复制
+	  // 节点；C++98 无移动，等价为逐节点复制（_Alloc_node）。
+	  _Alloc_node __an(*this);
+	  _M_root() = _M_copy(__x._M_begin(), _M_end(), __an);
+	  _M_leftmost() = _S_minimum(_M_root());
+	  _M_rightmost() = _S_maximum(_M_root());
+	  _M_impl._M_node_count = __x._M_impl._M_node_count;
+	}
+    }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    inline void
+    _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+    _M_move_assign(_Rb_tree& __x, cxx14::true_type)
+    {
+      clear();
+      if (__x._M_root() != 0)
+	_M_move_data(__x, cxx14::true_type());
+      // C++14 分支此处 std::__alloc_on_move；本库分配器不传播，省略。
+    }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    void
+    _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+    _M_move_assign(_Rb_tree& __x, cxx14::false_type)
+    {
+      if (_M_get_Node_allocator() == __x._M_get_Node_allocator())
+	return _M_move_assign(__x, cxx14::true_type());
+
+      // Try to move each node reusing existing nodes and copying __x nodes
+      // structure.
+      _Reuse_or_alloc_node __roan(*this);
+      _M_impl._M_reset();
+      if (__x._M_root() != 0)
+	{
+	  _M_root() = _M_copy(__x._M_begin(), _M_end(), __roan);
+	  _M_leftmost() = _S_minimum(_M_root());
+	  _M_rightmost() = _S_maximum(_M_root());
+	  _M_impl._M_node_count = __x._M_impl._M_node_count;
+	  __x.clear();
+	}
+    }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    template<typename _Iterator>
+      void
+      _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+      _M_assign_unique(_Iterator __first, _Iterator __last)
+      {
+	_Reuse_or_alloc_node __roan(*this);
+	_M_impl._M_reset();
+	for (; __first != __last; ++__first)
+	  _M_insert_unique_(end(), *__first, __roan);
+      }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    template<typename _Iterator>
+      void
+      _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+      _M_assign_equal(_Iterator __first, _Iterator __last)
+      {
+	_Reuse_or_alloc_node __roan(*this);
+	_M_impl._M_reset();
+	for (; __first != __last; ++__first)
+	  _M_insert_equal_(end(), *__first, __roan);
+      }
+
+  template<typename _Key, typename _Val, typename _KeyOfValue,
+           typename _Compare, typename _Alloc>
+    inline _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>&
+    _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>::
+    operator=(const cxx14::tag<_Rb_tree>& __x)
+    {
+      // C++14 分支的移动赋值不检查自赋值（自移动为未指定行为）；本库落地
+      // 为幂等 no-op，避免自移动造成节点丢失（公共容器层的 tag 赋值已先
+      // 自检，此处属防御性补强，不改变其它可观察语义）。
+      if (this != &__x.get())
+	{
+	  _M_impl._M_key_compare = __x.get()._M_impl._M_key_compare;
+	  _M_move_assign(__x.get(), _Move_storage());
+	}
       return *this;
     }
 
@@ -2214,6 +2816,26 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	return false;
       return true;
     }
+
+// C++98 定长变参宏族只在本头内展开，文件末尾回收（宏纪律）。
+#undef CXX14_TREE_NODE_CTOR_0
+#undef CXX14_TREE_NODE_CTOR_1
+#undef CXX14_TREE_NODE_CTOR_2
+#undef CXX14_TREE_NODE_CTOR_3
+#undef CXX14_TREE_NODE_CTOR_4
+#undef CXX14_TREE_NODE_CTOR_5
+#undef CXX14_TREE_NODE_CTOR_6
+#undef CXX14_TREE_NODE_CTOR_7
+#undef CXX14_TREE_NODE_CTOR_8
+#undef CXX14_TREE_EMPLACE_0
+#undef CXX14_TREE_EMPLACE_1
+#undef CXX14_TREE_EMPLACE_2
+#undef CXX14_TREE_EMPLACE_3
+#undef CXX14_TREE_EMPLACE_4
+#undef CXX14_TREE_EMPLACE_5
+#undef CXX14_TREE_EMPLACE_6
+#undef CXX14_TREE_EMPLACE_7
+#undef CXX14_TREE_EMPLACE_8
 
 } // namespace container
 } // namespace detail
