@@ -59,6 +59,132 @@
 # define CXX14_EXT_SHIM_OWNS_BASE 1
 #endif
 #include <typeinfo>
+#include <cxx14/variadic_pp.hpp>
+
+/* ===========================================================================
+   5~8 元新增档的生成宏（P1 受限版）。
+
+   背景：GCC 6.4 原文用变参模板 `_Args&&...` 实现 make_shared/allocate_shared
+   的就地构造；C++98 展开为 0~8 元固定重载。0~4 元是逐字改造、保留在正文里
+   不动（移植保真度），5~8 元是本库新增档，用下面的宏按元数表生成，避免
+   32 处手写样板。
+
+   约束（勿改）：
+     * 宏体内**字面写出** make_shared / allocate_shared / shared_ptr /
+       __shared_ptr / __shared_count / _Sp_counted_ptr_inplace 等符号名；
+       port_audit.py 的“结构覆盖”是按单文件字符串包含判定的，不能用
+       make_##name 之类拼接（否则被审计文件里没有字面 token）。
+     * 元数表 CXX14_PP_TYPENAME_n / CONST_PARAMS_n / ARG_NAMES_n /
+       COMMA_IF_n 来自 <cxx14/variadic_pp.hpp>（无 include 的 system_header，
+       抑制 -pedantic 的变参宏定义告警）。
+     * 每个宏只在本文件内定义/使用，用后立即 #undef，避免外泄到使用者。
+   =========================================================================== */
+
+/* _Sp_counted_ptr_inplace 的 5~8 元就地构造。 */
+#define CXX14_GEN_SP_INPLACE_CTOR(n)                                           \
+	template<CXX14_PP_TYPENAME_##n>                                            \
+	_Sp_counted_ptr_inplace(                                                   \
+		_Alloc __a CXX14_PP_COMMA_IF_##n CXX14_PP_CONST_PARAMS_##n)            \
+	: _M_impl(__a)                                                             \
+	{                                                                          \
+	  /* _GLIBCXX_RESOLVE_LIB_DEFECTS 2070. allocate_shared should use        \
+	     allocator_traits<A>::construct */                                     \
+	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),                       \
+	      CXX14_PP_ARG_NAMES_##n); /* might throw */                           \
+	}
+
+/* __shared_count 的 5~8 元 make_shared tag 构造。 */
+#define CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR(n)                                  \
+	template<typename _Tp, typename _Alloc                                   \
+	         CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                    \
+	__shared_count(_Sp_make_shared_tag, _Tp*, const _Alloc& __a,              \
+	               CXX14_PP_CONST_PARAMS_##n)                                  \
+	: _M_pi(0)                                                                 \
+	{                                                                          \
+	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;           \
+	  /* 局部变量名避开生成形参 __a2（-Wshadow / -Werror 下会报遮蔽）。 */     \
+	  typename _Sp_cp_type::__allocator_type __alloc2(__a);                        \
+	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard          \
+	      = std::__allocate_guarded(__alloc2);                                     \
+	  _Sp_cp_type* __mem = __guard.get();                                      \
+	  ::new (__mem) _Sp_cp_type(__a,                                          \
+	                            CXX14_PP_ARG_NAMES_##n);                       \
+	  _M_pi = __mem;                                                           \
+	  __guard = nullptr;                                                       \
+	}
+
+/* __shared_ptr 的 5~8 元 tag 构造（RTTI 档：经 _M_get_deleter 取回对象指针）。 */
+#define CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI(n)                               \
+	template<typename _Alloc CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>    \
+	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a,                \
+	             CXX14_PP_CONST_PARAMS_##n)                                    \
+	: _M_ptr(), _M_refcount(__tag, (_Tp*)0, __a,                              \
+	                        CXX14_PP_ARG_NAMES_##n)                            \
+	{                                                                          \
+	  void* __p = _M_refcount._M_get_deleter(typeid(_Sp_make_shared_tag));     \
+	  _M_ptr = static_cast<_Tp*>(__p);                                         \
+	  __enable_shared_from_this_helper(_M_refcount, _M_ptr, _M_ptr);           \
+	}
+
+/* __shared_ptr 的 5~8 元 tag 构造（无 RTTI 档：allocator_traits 就地构造 +
+   _Deleter 指针构造，逐行对齐 0~4 元的 #else 分支）。 */
+#define CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI(n)                             \
+	template<typename _Alloc CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>    \
+	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a,                \
+	             CXX14_PP_CONST_PARAMS_##n)                                    \
+	: _M_ptr(), _M_refcount()                                                  \
+	{                                                                          \
+	  typedef typename allocator_traits<_Alloc>::template                      \
+	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;            \
+	  _Deleter<typename __traits::allocator_type> __del;                       \
+	  __del._M_alloc = typename __traits::allocator_type(__a);                 \
+	  __allocated_ptr<typename __traits::allocator_type> __guard               \
+	      = std::__allocate_guarded(__del._M_alloc);                           \
+	  typename __traits::allocator_type::value_type* __ptr = __guard.get();    \
+	  /* _GLIBCXX_RESOLVE_LIB_DEFECTS 2070. allocate_shared should use         \
+	     allocator_traits<A>::construct */                                     \
+	  __traits::construct(__del._M_alloc, __ptr,                               \
+	                      CXX14_PP_ARG_NAMES_##n);                             \
+	  __guard = nullptr;                                                       \
+	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);               \
+	  _M_refcount._M_swap(__count);                                            \
+	  _M_ptr = __ptr;                                                          \
+	  __enable_shared_from_this_helper(_M_refcount, _M_ptr, _M_ptr);           \
+	}
+
+/* __allocate_shared 的 5~8 元友元声明（__shared_ptr 的 tag 构造是 protected）。 */
+#define CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(n)                                 \
+	template<typename _Tp1, _Lock_policy _Lp1, typename _Alloc               \
+	         CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                    \
+	friend __shared_ptr<_Tp1, _Lp1>                                            \
+	__allocate_shared(const _Alloc& __a CXX14_PP_COMMA_IF_##n                  \
+	                  CXX14_PP_CONST_PARAMS_##n);
+
+/* __allocate_shared 的 5~8 元自由函数。 */
+#define CXX14_GEN_SP_ALLOCATE_SHARED(n)                                        \
+  template<typename _Tp, _Lock_policy _Lp, typename _Alloc                     \
+           CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                        \
+    inline __shared_ptr<_Tp, _Lp>                                              \
+    __allocate_shared(const _Alloc& __a CXX14_PP_COMMA_IF_##n                  \
+                      CXX14_PP_CONST_PARAMS_##n)                               \
+    {                                                                          \
+      return __shared_ptr<_Tp, _Lp>(_Sp_make_shared_tag(), __a                  \
+                                    CXX14_PP_COMMA_IF_##n                      \
+                                    CXX14_PP_ARG_NAMES_##n);                   \
+    }
+
+/* __make_shared 的 5~8 元自由函数。 */
+#define CXX14_GEN_SP_MAKE_SHARED(n)                                            \
+  template<typename _Tp, _Lock_policy _Lp                                      \
+           CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                        \
+    inline __shared_ptr<_Tp, _Lp>                                              \
+    __make_shared(CXX14_PP_CONST_PARAMS_##n)                                   \
+    {                                                                          \
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;                    \
+      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>()              \
+                                         CXX14_PP_COMMA_IF_##n                 \
+                                         CXX14_PP_ARG_NAMES_##n);              \
+    }
 
 namespace cxx14
 {
@@ -563,6 +689,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	      __a1, __a2, __a3, __a4); // might throw
 	}
 
+      /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+      CXX14_GEN_SP_INPLACE_CTOR(5)
+      CXX14_GEN_SP_INPLACE_CTOR(6)
+      CXX14_GEN_SP_INPLACE_CTOR(7)
+      CXX14_GEN_SP_INPLACE_CTOR(8)
+
 
       ~_Sp_counted_ptr_inplace() { }
 
@@ -711,6 +843,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	  _M_pi = __mem;
 	  __guard = nullptr;
 	}
+
+      /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+      CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR(5)
+      CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR(6)
+      CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR(7)
+      CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR(8)
 
 
 
@@ -1250,6 +1388,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	  _M_ptr = static_cast<_Tp*>(__p);
 	  __enable_shared_from_this_helper(_M_refcount, _M_ptr, _M_ptr);
 	}
+
+      /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI(5)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI(6)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI(7)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI(8)
 #else
       template<typename _Alloc>
         struct _Deleter
@@ -1371,6 +1515,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	  __enable_shared_from_this_helper(_M_refcount, _M_ptr, _M_ptr);
 	}
 
+      /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI(5)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI(6)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI(7)
+      CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI(8)
+
 #endif
 
       template<typename _Tp1, _Lock_policy _Lp1, typename _Alloc>
@@ -1400,6 +1550,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__allocate_shared(const _Alloc& __a, const _A1& __a1,
 			  const _A2& __a2, const _A3& __a3,
 			  const _A4& __a4);
+
+      /* 5~8 元友元声明（本库新增档，宏生成） */
+      CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(5)
+      CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(6)
+      CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(7)
+      CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(8)
 
       // This constructor is used by __weak_ptr::lock() and
       // shared_ptr::shared_ptr(const weak_ptr&, std::nothrow_t).
@@ -1866,6 +2022,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 				    __a1, __a2, __a3, __a4);
     }
 
+  /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+  CXX14_GEN_SP_ALLOCATE_SHARED(5)
+  CXX14_GEN_SP_ALLOCATE_SHARED(6)
+  CXX14_GEN_SP_ALLOCATE_SHARED(7)
+  CXX14_GEN_SP_ALLOCATE_SHARED(8)
+
   template<typename _Tp, _Lock_policy _Lp>
     inline __shared_ptr<_Tp, _Lp>
     __make_shared()
@@ -1913,6 +2075,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 					  __a1, __a2, __a3, __a4);
     }
 
+  /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+  CXX14_GEN_SP_MAKE_SHARED(5)
+  CXX14_GEN_SP_MAKE_SHARED(6)
+  CXX14_GEN_SP_MAKE_SHARED(7)
+  CXX14_GEN_SP_MAKE_SHARED(8)
+
 
   /// std::hash specialization for __shared_ptr.
   template<typename _Tp, _Lock_policy _Lp>
@@ -1949,6 +2117,15 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 # undef CXX14_EXT_SHIM_OWNS_BASE
 #include <cxx14/ext_shim_end.hpp>
 #endif
+
+/* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */
+#undef CXX14_GEN_SP_INPLACE_CTOR
+#undef CXX14_GEN_SP_SHARED_COUNT_TAG_CTOR
+#undef CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_RTTI
+#undef CXX14_GEN_SP_SHARED_PTR_TAG_CTOR_NORTTI
+#undef CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND
+#undef CXX14_GEN_SP_ALLOCATE_SHARED
+#undef CXX14_GEN_SP_MAKE_SHARED
 
 #endif // _CXX14_SHARED_PTR_BASE_H
 

@@ -9,6 +9,8 @@
 //   * 自移动（自移动赋值、载体自赋值）不破坏目标对象；
 //   * 不可拷贝类型也能穿过载体返回（载体的存在意义）；
 //   * is_tag / is_rvalue 判定 trait；
+//   * move 六入口：① 平凡类型（返回副本，源不变）、⑤ 数组（四 cv no-op）、
+//     ④ rvalue 载体 -> tag（零副作用，转移推迟到消费）；
 //   * 泄漏总检查（对象计数 + 缓冲分配/释放计数）。
 //
 // 负向用例（const 左值 / 字面量 / 载体拷贝初始化）**故意不放进本 TU**，
@@ -384,6 +386,61 @@ int main()
 		CHECK(cxx14::is_rvalue<int>::value == 0);
 		CHECK(cxx14::is_rvalue<const cxx14::rvalue<int> >::value == 1);
 	}
+
+	// ---- 8.5) 六入口 ①：平凡类型 move = 拷贝（源不变） -------------------
+	{
+		int x = 91;
+		int y = cxx14::move(x);
+		CHECK(x == 91 && y == 91);
+
+		double d = 2.5;
+		double e = cxx14::move(d);
+		CHECK(d == 2.5 && e == 2.5);
+
+		int* p = &x;
+		int* q = cxx14::move(p);          // 指针也是平凡类型：拷贝指针值
+		CHECK(p == q && q == &x);
+	}
+
+	// ---- 8.6) 六入口 ⑤：数组 move 是 no-op（四 cv 形态） -----------------
+	{
+		double arr[3] = { 1.0, 2.0, 3.0 };
+		double (&ra)[3] = cxx14::move(arr);
+		CHECK(&ra[0] == &arr[0] && ra[1] == 2.0);
+
+		const double carr[2] = { 4.0, 5.0 };
+		const double (&cra)[2] = cxx14::move(carr);
+		CHECK(&cra[0] == &carr[0] && cra[1] == 5.0);
+
+		volatile double varr[2] = { 6.0, 7.0 };
+		volatile double (&vra)[2] = cxx14::move(varr);
+		CHECK(&vra[0] == &varr[0]);
+
+		const volatile double cvarr[2] = { 8.0, 9.0 };
+		const volatile double (&cvra)[2] = cxx14::move(cvarr);
+		CHECK(&cvra[0] == &cvarr[0]);
+	}
+
+	// ---- 8.7) 六入口 ④：rvalue<T> -> tag<T>（零副作用） -----------------
+	{
+		int live_before = g_obj_live;
+		{
+			cxx14::rvalue<Buffer> r(new Buffer(93));
+			cxx14::tag<Buffer> t = cxx14::move(r);   // ④：只返回基类标记
+			CHECK(&t.get() == &r.get());             // 仍指向载体内同一个对象
+			CHECK(r.get().value() == 93);            // move 本身不窃取
+			Buffer dst(t);                           // 消费时才窃取
+			CHECK(dst.value() == 93);
+			CHECK(r.get().empty());                  // 载体内对象已被搬空
+			CHECK(g_obj_live == live_before + 2);    // dst + 载体内的空壳对象
+		}
+		CHECK(g_obj_live == live_before);            // 载体析构回收空壳
+
+		// 载体临时量经 move() 再消费（与直接消费载体等价）
+		Buffer dst2(cxx14::move(make_buffer(94)));
+		CHECK(dst2.value() == 94);
+	}
+	CHECK(g_obj_live == 0);
 
 	// ---- 9) 泄漏总检查 ---------------------------------------------------
 	CHECK(g_obj_live == 0);

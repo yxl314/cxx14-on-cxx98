@@ -58,6 +58,61 @@
 # define CXX14_EXT_SHIM_OWNS_SHARED 1
 #endif
 #include "shared_ptr_base.hpp"
+#include <cxx14/variadic_pp.hpp>
+
+/* ===========================================================================
+   5~8 元新增档的生成宏（P1 受限版）。
+
+   背景与约束同 shared_ptr_base.hpp 同名块：GCC 6.4 原文的 make_shared /
+   allocate_shared 是变参模板，C++98 展开为 0~8 元固定重载；0~4 元逐字保留
+   在正文里不动，5~8 元用下面的宏按元数表生成。
+
+   硬约束：宏体内字面写出 make_shared / allocate_shared / shared_ptr 等
+   符号名（port_audit.py 的结构覆盖按单文件字符串包含判定，不能用
+   make_##name 拼接）；元数表来自 <cxx14/variadic_pp.hpp>；宏用后 #undef。
+   =========================================================================== */
+
+/* shared_ptr 的 private _Sp_make_shared_tag 构造（5~8 元）。 */
+#define CXX14_GEN_SHARED_PTR_TAG_CTOR(n)                                       \
+      template<typename _Alloc CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>   \
+	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a                  \
+	           CXX14_PP_COMMA_IF_##n CXX14_PP_CONST_PARAMS_##n)              \
+	: __shared_ptr<_Tp>(__tag, __a CXX14_PP_COMMA_IF_##n                    \
+	                    CXX14_PP_ARG_NAMES_##n)                             \
+	{ }
+
+/* allocate_shared 的友元声明（5~8 元）：它只是 private 构造的使用者。 */
+#define CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(n)                            \
+      template<typename _Tp1, typename _Alloc                                \
+               CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                  \
+	friend shared_ptr<_Tp1>                                                  \
+	allocate_shared(const _Alloc& CXX14_PP_COMMA_IF_##n                      \
+	                CXX14_PP_CONST_PARAMS_##n);
+
+/* allocate_shared 自由函数（5~8 元）。 */
+#define CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(n)                                \
+  template<typename _Tp, typename _Alloc                                     \
+           CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                      \
+    inline shared_ptr<_Tp>                                                     \
+    allocate_shared(const _Alloc& __a CXX14_PP_COMMA_IF_##n                  \
+                    CXX14_PP_CONST_PARAMS_##n)                                 \
+    {                                                                          \
+      return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a                       \
+                             CXX14_PP_COMMA_IF_##n                           \
+                             CXX14_PP_ARG_NAMES_##n);                        \
+    }
+
+/* make_shared 自由函数（5~8 元）。 */
+#define CXX14_GEN_SHARED_PTR_MAKE_SHARED(n)                                    \
+  template<typename _Tp CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>         \
+    inline shared_ptr<_Tp>                                                     \
+    make_shared(CXX14_PP_CONST_PARAMS_##n)                                     \
+    {                                                                          \
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;                    \
+      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>()              \
+                                         CXX14_PP_COMMA_IF_##n                 \
+                                         CXX14_PP_ARG_NAMES_##n);              \
+    }
 
 namespace cxx14
 {
@@ -342,6 +397,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	: __shared_ptr<_Tp>(__tag, __a, __a1, __a2, __a3, __a4)
 	{ }
 
+      /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+      CXX14_GEN_SHARED_PTR_TAG_CTOR(5)
+      CXX14_GEN_SHARED_PTR_TAG_CTOR(6)
+      CXX14_GEN_SHARED_PTR_TAG_CTOR(7)
+      CXX14_GEN_SHARED_PTR_TAG_CTOR(8)
+
       // allocate_shared 自由函数是 private 构造的唯一使用者。
       template<typename _Tp1, typename _Alloc>
 	friend shared_ptr<_Tp1>
@@ -362,6 +423,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
       template<typename _Tp1, typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
 	friend shared_ptr<_Tp1>
 	allocate_shared(const _Alloc&, const _A1&, const _A2&, const _A3&, const _A4&);
+
+      /* 5~8 元友元声明（本库新增档，宏生成） */
+      CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(5)
+      CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(6)
+      CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(7)
+      CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(8)
 
 
       // This constructor is non-standard, it is used by weak_ptr::lock().
@@ -701,6 +768,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 			     __a1, __a2, __a3, __a4);
     }
 
+  /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+  CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(5)
+  CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(6)
+  CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(7)
+  CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(8)
+
 
   /**
    *  @brief  Create an object that is owned by a shared_ptr.
@@ -753,6 +826,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 				       __a1, __a2, __a3, __a4);
     }
 
+  /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
+  CXX14_GEN_SHARED_PTR_MAKE_SHARED(5)
+  CXX14_GEN_SHARED_PTR_MAKE_SHARED(6)
+  CXX14_GEN_SHARED_PTR_MAKE_SHARED(7)
+  CXX14_GEN_SHARED_PTR_MAKE_SHARED(8)
+
 
   /// std::hash specialization for shared_ptr.
   template<typename _Tp>
@@ -791,6 +870,12 @@ template<typename _Tp1, typename = _Convertible<_Tp1*>>
 # undef CXX14_EXT_SHIM_OWNS_SHARED
 #include <cxx14/ext_shim_end.hpp>
 #endif
+
+/* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */
+#undef CXX14_GEN_SHARED_PTR_TAG_CTOR
+#undef CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND
+#undef CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED
+#undef CXX14_GEN_SHARED_PTR_MAKE_SHARED
 
 #endif // _CXX14_SHARED_PTR_H
 

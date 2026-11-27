@@ -681,6 +681,59 @@ _Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
 		    const _A3& __a3, const _A4& __a4, _Sp_bool_tag<false>)
 { ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4); }
 
+/* 5~8 元：本库 make_shared/allocate_shared 从 4 元补到 8 元后，
+   allocator_traits::construct 也要跟着扩到同元数（LWG 2070：分配器钩子路径
+   不能只覆盖 0~4 元，否则 5 元以上就地构造没有匹配重载）。
+   形态与上面 0~4 元逐项一致：true = 传统 C++98 分配器自带 construct，
+   false = placement new 默认路径。 */
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+inline void
+_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5,
+                    _Sp_bool_tag<true>)
+{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+inline void
+_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5,
+                    _Sp_bool_tag<false>)
+{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+inline void
+_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6,
+                    _Sp_bool_tag<true>)
+{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+inline void
+_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6,
+                    _Sp_bool_tag<false>)
+{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+inline void
+_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7,
+                    _Sp_bool_tag<true>)
+{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+inline void
+_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7,
+                    _Sp_bool_tag<false>)
+{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+inline void
+_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8,
+                    _Sp_bool_tag<true>)
+{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+inline void
+_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8,
+                    _Sp_bool_tag<false>)
+{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
 template<typename _Alloc, typename _Tp>
 inline void
 _Sp_alloc_destroy(_Alloc& __a, _Tp* __p, _Sp_bool_tag<true>)
@@ -768,6 +821,39 @@ struct allocator_traits
             const _A3& __a3)
   {
     _Sp_alloc_construct(__a, __p, __a1, __a2, __a3,
+        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
+  }
+
+  /* 5~8 元（P1：make_shared/allocate_shared 4->8 元后同步扩构造钩子）。 */
+  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  static void
+  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5,
+        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
+  }
+
+  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  static void
+  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6,
+        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
+  }
+
+  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  static void
+  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7,
+        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
+  }
+
+  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  static void
+  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8,
         _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
   }
 

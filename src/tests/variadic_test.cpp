@@ -1,7 +1,8 @@
 /* variadic_test.cpp —— 纯 C++98 可变参数模块自测。
    覆盖：tuple_size / tuple_element / contains / index_of / push_front /
-   push_back / concat / reverse 的编译期断言；construct 0/1/2/3/8 元；
-   tag 形态透传（含地址一致性与不可拷贝实参验证）；in_place 就地构造。
+   push_back / concat / reverse 的编译期断言（含 cv 限定类型表转发与
+   头部匹配命中）；construct 0~8 元；tag 形态透传（含地址一致性验证）；
+   类型表宏 CXX14_TYPELIST_1..8 与统一入口 CXX14_TYPELIST(...)；in_place。
    编译：g++ -std=c++98 -Wall -Wextra -pedantic -I <include> variadic_test.cpp */
 
 #include <cxx14/variadic.hpp>
@@ -321,6 +322,89 @@ CXX14_TEST_STATIC_ASSERT(
 CXX14_TEST_STATIC_ASSERT(
 	construct_arity_8,
 	(cxx14::variadic::construct<eight_arg_target, eight_ints>::arity == 8));
+
+/* ---- P2：cv 限定类型表的转发（tuple_size 长度不变、元素带同层 cv） ---- */
+CXX14_TEST_STATIC_ASSERT(cv_size_const,
+						 (cxx14::tuple_size<const triple>::value == 3));
+CXX14_TEST_STATIC_ASSERT(cv_size_volatile,
+						 (cxx14::tuple_size<volatile triple>::value == 3));
+CXX14_TEST_STATIC_ASSERT(
+	cv_size_const_volatile,
+	(cxx14::tuple_size<const volatile triple>::value == 3));
+CXX14_TEST_STATIC_ASSERT(
+	cv_element_const,
+	(cxx14::detail::same<cxx14::tuple_element<0, const triple>::type,
+						 const int>::value));
+CXX14_TEST_STATIC_ASSERT(
+	cv_element_volatile,
+	(cxx14::detail::same<cxx14::tuple_element<1, volatile triple>::type,
+						 volatile char>::value));
+CXX14_TEST_STATIC_ASSERT(
+	cv_element_const_volatile,
+	(cxx14::detail::same<
+		cxx14::tuple_element<2, const volatile triple>::type,
+		const volatile double>::value));
+
+/* 元素本身已带 cv 时，cv 列表不得叠加出非法/重复 cv。 */
+typedef cxx14::typelist<const int, cxx14::typelist<volatile char> > cv_elems;
+CXX14_TEST_STATIC_ASSERT(
+	cv_element_already_const,
+	(cxx14::detail::same<cxx14::tuple_element<0, const cv_elems>::type,
+						 const int>::value));
+CXX14_TEST_STATIC_ASSERT(
+	cv_element_already_volatile,
+	(cxx14::detail::same<cxx14::tuple_element<1, const cv_elems>::type,
+						 const volatile char>::value));
+
+/* ---- P2：contains/index_of 命中即止（语义与未优化前一致） ---- */
+CXX14_TEST_STATIC_ASSERT(contains_head_hit,
+						 (cxx14::contains<triple, int>::value));
+CXX14_TEST_STATIC_ASSERT(index_of_head_hit,
+						 (cxx14::index_of<triple, int>::value == 0));
+CXX14_TEST_STATIC_ASSERT(
+	index_of_tail_hit, (cxx14::index_of<triple, double>::value == 2));
+CXX14_TEST_STATIC_ASSERT(
+	index_of_still_misses, (cxx14::index_of<triple, float>::value == 3));
+
+/* ---- P7：CXX14_TYPELIST_1..8 固定元数宏 ---- */
+typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float, bool)
+	oct;
+CXX14_TEST_STATIC_ASSERT(tl8_size, (cxx14::tuple_size<oct>::value == 8));
+CXX14_TEST_STATIC_ASSERT(
+	tl8_first,
+	(cxx14::detail::same<cxx14::tuple_element<0, oct>::type, int>::value));
+CXX14_TEST_STATIC_ASSERT(
+	tl8_last,
+	(cxx14::detail::same<cxx14::tuple_element<7, oct>::type, bool>::value));
+CXX14_TEST_STATIC_ASSERT(
+	tl6_size,
+	(cxx14::tuple_size<CXX14_TYPELIST_6(int, char, double, long, short,
+										unsigned)>::value == 6));
+CXX14_TEST_STATIC_ASSERT(
+	tl7_size,
+	(cxx14::tuple_size<CXX14_TYPELIST_7(int, char, double, long, short,
+										unsigned, float)>::value == 7));
+CXX14_TEST_STATIC_ASSERT(index_of_long_list,
+						 (cxx14::index_of<oct, bool>::value == 7));
+
+/* ---- P7：CXX14_TYPELIST(...) 计数入口（1~8 元，扩展小头提供） ---- */
+CXX14_TEST_STATIC_ASSERT(
+	unified_same_2,
+	(cxx14::detail::same<CXX14_TYPELIST(int, char),
+						 CXX14_TYPELIST_2(int, char)>::value));
+CXX14_TEST_STATIC_ASSERT(
+	unified_size_1,
+	(cxx14::tuple_size<CXX14_TYPELIST(int)>::value == 1));
+CXX14_TEST_STATIC_ASSERT(
+	unified_size_8,
+	(cxx14::tuple_size<CXX14_TYPELIST(int, char, double, long, short,
+									  unsigned, float, bool)>::value
+	 == 8));
+CXX14_TEST_STATIC_ASSERT(
+	unified_same_8,
+	(cxx14::detail::same<CXX14_TYPELIST(int, char, double, long, short,
+									   unsigned, float, bool),
+						 oct>::value));
 
 /* ==================================================================== */
 /* 运行期断言                                                           */

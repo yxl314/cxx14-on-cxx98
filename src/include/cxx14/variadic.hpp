@@ -12,11 +12,14 @@
     - @c cxx14::null_type        类型表终结符（空表）
     - @c cxx14::typelist<H, T>   尾递归类型表，T 默认 @c null_type
     - 查询：@c tuple_size / @c tuple_element / @c contains / @c index_of
+             （均含 cv 限定类型表的转发；contains/index_of 命中即止）
     - 变换：@c push_front / @c push_back / @c concat / @c reverse
     - 构造：@c cxx14::variadic::construct<T, TL>::apply(args...)
              （0~8 元；另有 in_place() 就地构造，供 make_shared 的
              “单次分配 + 就地构造”路径使用）
-    - 元数宏：@c CXX14_TYPELIST_1 .. @c CXX14_TYPELIST_5
+    - 元数宏：@c CXX14_TYPELIST_1 .. @c CXX14_TYPELIST_8，
+             以及计数入口 @c CXX14_TYPELIST(...)（定义在扩展小头
+             <cxx14/variadic_pp.hpp>，本头底部自动引入）
 
     本头自足：只依赖 C++98 的 <cstddef> 与 <new>，不 include 库内其它模块。
     接口边界与已知局限见文件末尾。
@@ -66,6 +69,65 @@ struct same<A, A>
 	static const bool value = true;
 };
 
+/* 最小 add_const / add_volatile / add_cv：只服务“cv 限定类型表的转发”。
+   与 same 一样是 type_traits 模块合并前的临时件，合并后换成
+   cxx14::add_const / add_volatile / add_cv（语义一致）。
+   已知覆盖边界：函数类型元素不支持（C++98 无法给函数类型加 cv），
+   类型表本来就不宜放函数类型，见文件末尾“已知局限”。 */
+template <typename T>
+struct add_const
+{
+	typedef const T type;
+};
+
+template <typename T>
+struct add_const<T const>
+{
+	typedef T const type;
+};
+
+template <typename T>
+struct add_const<T volatile>
+{
+	typedef T const volatile type;
+};
+
+template <typename T>
+struct add_const<T const volatile>
+{
+	typedef T const volatile type;
+};
+
+template <typename T>
+struct add_volatile
+{
+	typedef volatile T type;
+};
+
+template <typename T>
+struct add_volatile<T volatile>
+{
+	typedef T volatile type;
+};
+
+template <typename T>
+struct add_volatile<T const>
+{
+	typedef T const volatile type;
+};
+
+template <typename T>
+struct add_volatile<T const volatile>
+{
+	typedef T const volatile type;
+};
+
+template <typename T>
+struct add_cv
+{
+	typedef typename add_const<typename add_volatile<T>::type>::type type;
+};
+
 } // namespace detail
 
 /* ==================================================================== */
@@ -88,6 +150,22 @@ struct tuple_size<typelist<H, T> >
 	static const std::size_t value = 1 + tuple_size<T>::value;
 };
 
+/* cv 限定类型表：长度不变（对齐标准 tuple_size 的 cv 转发语义）。 */
+template <typename TL>
+struct tuple_size<const TL> : tuple_size<TL>
+{
+};
+
+template <typename TL>
+struct tuple_size<volatile TL> : tuple_size<TL>
+{
+};
+
+template <typename TL>
+struct tuple_size<const volatile TL> : tuple_size<TL>
+{
+};
+
 /** 取第 I 个元素（I 从 0 计）。
     I 必须落在 [0, tuple_size<TL>) 内，否则没有匹配的特化，编译失败。 */
 template <std::size_t I, typename TL>
@@ -105,7 +183,31 @@ struct tuple_element<I, typelist<H, T> >
 	typedef typename tuple_element<I - 1, T>::type type;
 };
 
-/** TL 是否包含类型 T（is_same 语义，不忽略 cv 限定）。 */
+/* cv 限定类型表：元素类型带相同的顶层 cv（对齐标准 tuple_element 语义）。 */
+template <std::size_t I, typename TL>
+struct tuple_element<I, const TL>
+{
+	typedef typename detail::add_const<
+		typename tuple_element<I, TL>::type>::type type;
+};
+
+template <std::size_t I, typename TL>
+struct tuple_element<I, volatile TL>
+{
+	typedef typename detail::add_volatile<
+		typename tuple_element<I, TL>::type>::type type;
+};
+
+template <std::size_t I, typename TL>
+struct tuple_element<I, const volatile TL>
+{
+	typedef typename detail::add_cv<
+		typename tuple_element<I, TL>::type>::type type;
+};
+
+/** TL 是否包含类型 T（is_same 语义，不忽略 cv 限定）。
+    分派走“头部匹配偏特化”：命中在编译期直接选更特化的特化，
+    尾链不实例化（O(K)，K = 命中位置；未命中才 O(N)）。 */
 template <typename TL, typename T>
 struct contains;
 
@@ -115,41 +217,57 @@ struct contains<null_type, T>
 	static const bool value = false;
 };
 
+/* 一般节点：头不是 T，继续查尾。 */
 template <typename H, typename Tail, typename T>
 struct contains<typelist<H, Tail>, T>
 {
-	static const bool value
-		= detail::same<H, T>::value || contains<Tail, T>::value;
+	static const bool value = contains<Tail, T>::value;
+};
+
+/* 命中：头就是 T（比一般节点更特化，胜出且尾链不实例化）。 */
+template <typename Tail, typename T>
+struct contains<typelist<T, Tail>, T>
+{
+	static const bool value = true;
 };
 
 /** TL 中 T 首次出现的下标（从 0 计）。
-    未出现时 value == tuple_size<TL>::value（哨兵值，与 npos 同义，不是 -1）。 */
+    未出现时 value == tuple_size<TL>::value（哨兵值，与 npos 同义，不是 -1）。
+    分派走“头部匹配偏特化”：命中即止（O(K)），未命中才遍历到底（O(N)）。 */
 namespace detail
 {
+/* npos 基座：所有特化共享“未找到 = 表长”的语义。 */
+template <typename TL>
+struct index_of_npos
+{
+	static const std::size_t npos = tuple_size<TL>::value;
+};
+} // namespace detail
+
 template <typename TL, typename T>
-struct index_of_impl;
+struct index_of;
 
 template <typename T>
-struct index_of_impl<null_type, T>
+struct index_of<null_type, T> : detail::index_of_npos<null_type>
 {
 	/* 相对终结符 0：上层每跳过一个元素 +1，故未命中时自然得到表长。 */
 	static const std::size_t value = 0;
 };
 
+/* 一般节点：头不是 T，继续查尾。 */
 template <typename H, typename Tail, typename T>
-struct index_of_impl<typelist<H, Tail>, T>
+struct index_of<typelist<H, Tail>, T>
+	: detail::index_of_npos<typelist<H, Tail> >
 {
-	static const std::size_t value
-		= same<H, T>::value ? 0 : 1 + index_of_impl<Tail, T>::value;
+	static const std::size_t value = 1 + index_of<Tail, T>::value;
 };
-} // namespace detail
 
-template <typename TL, typename T>
-struct index_of
+/* 命中：头就是 T（比一般节点更特化，胜出且尾链不实例化）。 */
+template <typename Tail, typename T>
+struct index_of<typelist<T, Tail>, T>
+	: detail::index_of_npos<typelist<T, Tail> >
 {
-	static const std::size_t value = detail::index_of_impl<TL, T>::value;
-	/** 未找到的返回值（等于表长，便于调用方做 `idx == npos` 判断）。 */
-	static const std::size_t npos = tuple_size<TL>::value;
+	static const std::size_t value = 0;
 };
 
 /* ==================================================================== */
@@ -507,7 +625,10 @@ struct construct<
 /* ==================================================================== */
 
 /* C++98 下变参宏（__VA_ARGS__）只是 GNU 扩展，-pedantic 会告警，故这里用
-   固定元数宏枚举：CXX14_TYPELIST_n 覆盖 1~5 元，避免把逗号交给编译器扩展。
+   固定元数宏枚举：CXX14_TYPELIST_n 覆盖 1~8 元，避免把逗号交给编译器扩展。
+   需要按实参个数自动分派的写法用 CXX14_TYPELIST(...)（定义在
+   <cxx14/variadic_pp.hpp>：无 include 的独立系统头，靠 #pragma GCC
+   system_header 抑制变参宏定义告警，本头底部自动引入）。
    宏实参里若含裸逗号（如 std::pair<int, int>），请先用 typedef 起别名，
    或整体加一层括号后手动展开。 */
 
@@ -519,6 +640,12 @@ struct construct<
 	cxx14::typelist<T1, CXX14_TYPELIST_3(T2, T3, T4)>
 #define CXX14_TYPELIST_5(T1, T2, T3, T4, T5)                                   \
 	cxx14::typelist<T1, CXX14_TYPELIST_4(T2, T3, T4, T5)>
+#define CXX14_TYPELIST_6(T1, T2, T3, T4, T5, T6)                               \
+	cxx14::typelist<T1, CXX14_TYPELIST_5(T2, T3, T4, T5, T6)>
+#define CXX14_TYPELIST_7(T1, T2, T3, T4, T5, T6, T7)                           \
+	cxx14::typelist<T1, CXX14_TYPELIST_6(T2, T3, T4, T5, T6, T7)>
+#define CXX14_TYPELIST_8(T1, T2, T3, T4, T5, T6, T7, T8)                       \
+	cxx14::typelist<T1, CXX14_TYPELIST_7(T2, T3, T4, T5, T6, T7, T8)>
 
 /* ==================================================================== */
 /* 6. 已知局限（使用前必读）                                            */
@@ -539,11 +666,22 @@ struct construct<
       保证类型表里的类型能唯一命中，必要时在包装层做显式转换。
    4) 数组、引用、cv 限定的类型不宜写进类型表：`const Ai&` 对引用类型会发生
       引用折叠以外的意外绑定；请用值类型或指针。
-   5) TL 必须是无限定的 typelist/null_type；本头没有为 const typelist 等
-      提供 tuple_size/tuple_element 特化。
+   5) tuple_size/tuple_element 已支持 cv 限定类型表；但 index_of/contains
+      不做 cv/引用归一化（元素按恒等匹配），且函数类型元素不能加 cv
+      （detail::add_const/add_volatile 的覆盖边界）。
    6) index_of 未命中返回 tuple_size（哨兵），不是 -1；contains/index_of
-      使用模块内最小 detail::same，不做 cv/引用归一化。
-   7) detail::same 是 type_traits 模块合并前的临时件；合并后换成
-      cxx14::is_same 即可（语义一致，调用点只要求 ::value）。 */
+      已改头部匹配偏特化（命中即止），使用模块内最小 detail::same。
+   7) detail::same / add_const / add_volatile / add_cv 是 type_traits 模块
+      合并前的临时件；合并后换成 cxx14::is_same / add_const 等即可
+      （语义一致，调用点只要求 ::value / ::type）。
+   8) CXX14_TYPELIST(...) 统一入口（<cxx14/variadic_pp.hpp>）依赖 C99 变参宏
+      扩展，仅 g++/clang++ 支持；它只是便利层，严格标准路径仍是固定元数宏
+      CXX14_TYPELIST_1..8。空表请直接写 cxx14::null_type（不提供 0 元宏）。 */
+
+/* 扩展小头：CXX14_PP_NARG / CXX14_TYPELIST(...) 等计数分派宏。
+   放在末尾是因为它要用本头前面定义的 CXX14_TYPELIST_1..8；它自身无
+   include，仅靠 #pragma GCC system_header 抑制变参宏定义在 -pedantic
+   下的告警（与 ext_shim_variadic.hpp 同一手法）。 */
+#include <cxx14/variadic_pp.hpp>
 
 #endif // CXX14_VARIADIC_HPP

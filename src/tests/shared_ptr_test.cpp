@@ -10,7 +10,7 @@
 //   * weak_ptr 的 lock / expired / use_count / 从 weak 构造 shared 抛 bad_weak_ptr；
 //   * 循环引用（用 weak 打断）、enable_shared_from_this、aliasing 构造；
 //   * static/dynamic/const_pointer_cast、get_deleter；
-//   * make_shared（0~3 元参数）、allocate_shared（自定义 C++98 分配器）；
+//   * make_shared（0~8 元参数）、allocate_shared（0~8 元 + 自定义 C++98 分配器）；
 //   * owner_before / owner_less；
 //   * shared_ptr_atomic 的原子自由函数；
 //   * unique_ptr 的 4 处互操作模板（用主分支真实的 unique_ptr.hpp 验证）；
@@ -94,6 +94,23 @@ struct Three
   int c;
 
   Three(int __a, int __b, int __c) : a(__a), b(__b), c(__c) { }
+};
+
+// 5~8 元构造目标：验证 make_shared/allocate_shared 的 4->8 元补齐
+// （对应 GCC 6.4 的变参 make_shared；C++98 里是 0~8 元固定重载）。
+struct Multi
+{
+  int sum;
+
+  Multi(int __a1, int __a2, int __a3, int __a4, int __a5)
+      : sum(__a1 + __a2 + __a3 + __a4 + __a5) { }
+  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6)
+      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6) { }
+  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6, int __a7)
+      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7) { }
+  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6, int __a7,
+        int __a8)
+      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7 + __a8) { }
 };
 
 // 继承体系 + 虚析构（dynamic_pointer_cast 需要多态类型）。
@@ -502,6 +519,42 @@ test_make_shared()
   cxx14::shared_ptr<Three> p3 = cxx14::make_shared<Three>(4, 5, 6);
   CHECK(p3->a == 4 && p3->b == 5 && p3->c == 6);
   CHECK(p3.use_count() == 1);
+
+  // 5~8 元（本库新增档）：make_shared 与 GCC 6.4 变参版同形，逐档验证。
+  {
+    cxx14::shared_ptr<Multi> m5 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5);
+    CHECK(m5->sum == 15);
+    CHECK(m5.use_count() == 1);
+    cxx14::shared_ptr<Multi> m6 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6);
+    CHECK(m6->sum == 21);
+    cxx14::shared_ptr<Multi> m7 =
+        cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7);
+    CHECK(m7->sum == 28);
+    cxx14::shared_ptr<Multi> m8 =
+        cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7, 8);
+    CHECK(m8->sum == 36);
+    CHECK(m8.use_count() == 1);
+  }
+
+  // 5~8 元 + allocate_shared（走 allocator_traits::construct 的 5~8 元钩子，
+  // 分配/释放各恰好一次）。
+  {
+    CountingAlloc<Multi> m_alloc;
+    int allocs_before = g_alloc_count;
+    int deallocs_before = g_dealloc_count;
+    {
+      cxx14::shared_ptr<Multi> a5 =
+          cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5);
+      CHECK(a5->sum == 15);
+      cxx14::shared_ptr<Multi> a8 =
+          cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5, 6, 7, 8);
+      CHECK(a8->sum == 36);
+      CHECK(a8.use_count() == 1);
+      CHECK(g_alloc_count == allocs_before + 2);
+      CHECK(g_dealloc_count == deallocs_before);
+    }
+    CHECK(g_dealloc_count == deallocs_before + 2);
+  }
 
   // const 元素类型（make_shared<const T>）。
   cxx14::shared_ptr<const int> pc = cxx14::make_shared<const int>(43);
