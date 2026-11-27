@@ -1,6 +1,13 @@
 #ifndef _CXX14_CONTAINER_PRIORITY_QUEUE_HPP
 #define _CXX14_CONTAINER_PRIORITY_QUEUE_HPP 1
 
+// GCC 4.4.7 在 -O2 下对 priority_queue 的 emplace/堆模板内联会产生
+// -Wuninitialized 误报（GCC 4.5+ / clang 均无）。仅老编译器上把本头标记为
+// system header 屏蔽该误报；其它编译器/其它警告类别不受影响。
+#if defined(__GNUC__) && defined(__GNUC_MINOR__) && (__GNUC__ == 4) && (__GNUC_MINOR__ < 5)
+# pragma GCC system_header
+#endif
+
 // ===========================================================================
 // cxx14/container/priority_queue.hpp —— priority_queue（堆适配器）
 //

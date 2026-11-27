@@ -401,13 +401,9 @@ push_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 {
 	typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
 	typedef typename iterator_traits<_RandomAccessIterator>::difference_type _DistanceType;
-	// 注：GCC 4.4.7 对“临时值直接作实参”在此处有 -Wuninitialized 误报
-	// （模板实例化 + 多参数值类型时触发），改为具名局部变量后消除；语义不变
-	// （同样构造一份 value_type 副本后按值传给 __push_heap_aux）。
-	_ValueType __value(*(__last - 1));
 	cxx14::__push_heap_aux(
 		__first, __last, static_cast<_DistanceType *>(0),
-		__value, __comp);
+		_ValueType(*(__last - 1)), __comp);
 }
 
 template <typename _RandomAccessIterator>
