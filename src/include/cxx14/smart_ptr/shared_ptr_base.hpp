@@ -1115,6 +1115,21 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
     __enable_shared_from_this_helper(const __shared_count<_Lp>&, ...) 
     { }
 
+  // C++98 等价于 GCC 6.4 __shared_ptr(_Tp1*) 里的
+  //   static_assert( !is_void<_Tp1>::value, "incomplete type" );
+  //   static_assert( sizeof(_Tp1) > 0, "incomplete type" );
+  // 的直接 sizeof(_Tp1) 在 _Tp1=void 时会形成 void 类型非法表达式（GCC 4.4
+  // 还把它当扩展接受），因此用特化把 void 的尺寸固定为 0，让两条静态断言都
+  // 只依赖常量、诊断稳定；非 void 的不完整类型仍会在 sizeof 处报错（与 GCC
+  // 的 static_assert(sizeof(_Tp1)>0) 同样的拒绝效果）。
+  template<typename _Tp, bool = is_void<_Tp>::value>
+    struct _Sp_complete_size
+    { enum { value = sizeof(_Tp) }; };
+
+  template<typename _Tp>
+    struct _Sp_complete_size<_Tp, true>
+    { enum { value = 0 }; };
+
 
   template<typename _Tp, _Lock_policy _Lp>
     class __shared_ptr
@@ -1132,6 +1147,12 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
         : _M_ptr(__p), _M_refcount(__p)
 	{
 	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
+	  // 恢复 GCC 6.4 的编译期拒绝：不能从 void*（以及不完整类型）构造
+	  // shared_ptr。shared_ptr<void> 只能来自转换/别名构造，不能来自裸
+	  // void*（否则 delete void* 无意义且是 UB）。
+	  CXX14_STATIC_ASSERT_DEPENDENT(!is_void<_Tp1>::value, sp_raw_nonvoid);
+	  CXX14_STATIC_ASSERT_DEPENDENT(
+	      (_Sp_complete_size<_Tp1>::value > 0), sp_raw_complete);
 	  __enable_shared_from_this_helper(_M_refcount, __p, __p);
 	}
 

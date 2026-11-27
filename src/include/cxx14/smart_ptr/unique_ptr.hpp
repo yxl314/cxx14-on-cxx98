@@ -88,6 +88,7 @@
 #include <algorithm>	// C++98 标准头：std::swap
 #include <functional>	// C++98 标准头：std::less
 
+#include <cxx14/detail/nullptr_obj.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -103,10 +104,12 @@
 //      cxx14::，其余字符不变。
 //   2) nullptr / nullptr_t：C++98 里用“类型 + 对象”替身，不用宏：
 //        - nullptr_t：C++11 用 std::nullptr_t（using 声明，合法）；
-//                     C++98 用 void*（类型层面的空指针替身）。
+//                     C++98 用 _Sp_nullptr_t*（与 detail/ext_shim.hpp 同型，
+//                     便于两个头任意顺序共存）。
 //        - nullptr  ：C++11 起由关键字接管，不定义；C++98 用 cxx14 作用域内的
-//                     常量对象 cxx14::nullptr（不是宏），可隐式转换到任意
-//                     指针类型，从而 GCC 原文的
+//                     常量对象 cxx14::nullptr（不是宏），定义在
+//                     detail/nullptr_obj.hpp，可隐式转换到任意指针类型，从而
+//                     GCC 原文的
 //                         if (__ptr != nullptr)
 //                         std::less<pointer>()(__x.get(), nullptr)
 //                     等行可以逐字保留。
@@ -124,16 +127,9 @@ namespace cxx14
   struct _Sp_nullptr_t;
   typedef _Sp_nullptr_t* nullptr_t;
 
-  struct _Nullptr_obj
-  {
-    template<typename _Tp>
-      operator _Tp*() const { return 0; }
-  };
-
-CXX14_DIAG_PUSH
-CXX14_DIAG_IGNORE_CXX11COMPAT
-  const _Nullptr_obj nullptr = _Nullptr_obj();
-CXX14_DIAG_POP
+  // _Nullptr_obj 与 cxx14::nullptr 对象在 detail/nullptr_obj.hpp 中定义
+  //（该头带 #pragma GCC system_header，用于规避 GCC 9.1 在 C++98 模式下对
+  //  标识符 nullptr 的 -Wc++11-compat 告警，见该头文件头注释）。
 #endif // __cplusplus >= 201103L
 } // namespace cxx14
 
@@ -530,8 +526,15 @@ using std::size_t;
       // Move constructors.
 
       /// Move constructor.
+      // 异常安全：GCC 原文是 noexcept 移动构造（release() 后直接构造 tuple），
+      // C++98 没有 noexcept；这里改为“先用空指针 + 拷贝删除器构造存储，再搬运
+      // 指针并置空源”。删除器拷贝抛出时源对象尚未被改动（不泄漏、源仍可用）。
       unique_ptr(const cxx14::tag<unique_ptr>& __u)
-      : _M_t(__u.get().release(), __u.get().get_deleter()) { }
+      : _M_t(pointer(), __u.get().get_deleter())
+      {
+	cxx14::get<0>(_M_t) = __u.get().get();
+	cxx14::get<0>(__u.get()._M_t) = pointer();
+      }
 
       /** @brief Converting constructor from another type
        *
@@ -548,15 +551,21 @@ using std::size_t;
 					    is_same<_Ep, _Dp>,
 					    is_convertible<_Ep, _Dp> >::type
 		     >::value>::type* = 0)
-	: _M_t(__u.get().release(), __u.get().get_deleter())
-	{ }
+	: _M_t(pointer(), __u.get().get_deleter())
+	{
+	  // 同移动构造：删除器（转换/拷贝）先于取指针求值，抛出时源对象未动。
+	  cxx14::get<0>(_M_t) = __u.get().get();
+	  __u.get().release();
+	}
 
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
 	pointer& __ptr = cxx14::get<0>(_M_t);
-	if (__ptr != nullptr)
+	// 空值判定用 pointer()：pointer 可以是类类型（花式指针），C++98 侧
+	// nullptr 替身（_Nullptr_obj）无法转换到类类型，只能与 pointer() 比较。
+	if (__ptr != pointer())
 	  get_deleter()(__ptr);
 	__ptr = pointer();
       }
@@ -849,8 +858,15 @@ using std::size_t;
 		      "rvalue deleter bound to reference"); }
 
       /// Move constructor.
+      // 异常安全：GCC 原文是 noexcept 移动构造（release() 后直接构造 tuple），
+      // C++98 没有 noexcept；这里改为“先用空指针 + 拷贝删除器构造存储，再搬运
+      // 指针并置空源”。删除器拷贝抛出时源对象尚未被改动（不泄漏、源仍可用）。
       unique_ptr(const cxx14::tag<unique_ptr>& __u)
-      : _M_t(__u.get().release(), __u.get().get_deleter()) { }
+      : _M_t(pointer(), __u.get().get_deleter())
+      {
+	cxx14::get<0>(_M_t) = __u.get().get();
+	cxx14::get<0>(__u.get()._M_t) = pointer();
+      }
 
       /// Creates a unique_ptr that owns nothing.
       // C++98 侧 nullptr_t 是 void*，若保留 unique_ptr(void*) 构造，任意 T*
@@ -861,14 +877,20 @@ using std::size_t;
 	unique_ptr(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u,
 		   typename enable_if<
 		     __safe_conversion_up<_Up, _Ep>::value>::type* = 0)
-	: _M_t(__u.get().release(), __u.get().get_deleter())
-	{ }
+	: _M_t(pointer(), __u.get().get_deleter())
+	{
+	  // 同主模板：删除器转换/拷贝抛出时源对象未被改动。
+	  cxx14::get<0>(_M_t) = __u.get().get();
+	  __u.get().release();
+	}
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
 	pointer& __ptr = cxx14::get<0>(_M_t);
-	if (__ptr != nullptr)
+	// 空值判定用 pointer()：pointer 可以是类类型（花式指针），C++98 侧
+	// nullptr 替身（_Nullptr_obj）无法转换到类类型，只能与 pointer() 比较。
+	if (__ptr != pointer())
 	  get_deleter()(__ptr);
 	__ptr = pointer();
       }
@@ -990,7 +1012,7 @@ using std::size_t;
 	pointer __ptr = __p;
 	using std::swap;
 	swap(cxx14::get<0>(_M_t), __ptr);
-	if (__ptr != nullptr)
+	if (__ptr != pointer())
 	  get_deleter()(__ptr);
       }
 

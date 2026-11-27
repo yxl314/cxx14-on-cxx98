@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""el6 统一验证脚本：在 el6（CentOS 6.10，无 CMake）上代替 ctest 做全量门禁。
+
+背景（用户流程约定）
+    honor 与开发机本机不再编译/运行代码；所有编译、运行、测试统一在 el6 执行。
+    el6 没有 CMake，无法直接跑 `ctest`，本脚本把 ctest 承载的门禁用等价方式执行：
+
+      1. 逐个编译并运行 src/tests/*.cpp（根目录，等价 CMake 自测自动发现）；
+         编译参数与库的 INTERFACE 属性一致：-std=c++98 -O2 -pthread
+         -Wall -Wextra -pedantic -I src/include，并统计警告（要求 0 警告）；
+      2. negative_tests：必须编译失败的负向用例门禁（python 运行器）；
+      3. layout_guard：公开面布局守卫；
+      4. port_audit：智能指针移植保真度审计（纯文本，无需编译）；
+      5. （可选）GCC 原生测试集：run_gcc_tests.py --profile cxx98。
+
+用法（在 el6 上执行，repo 为项目根目录，包含 src/）
+    python3.11 src/tools/el6_ci.py --repo . --cxx g++
+    python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2
+    python3.11 src/tools/el6_ci.py --repo . --cxx g++ --json /tmp/el6-ci.json
+
+退出码：0 = 全部门禁通过；1 = 有失败。
+"""
+
+from __future__ import print_function
+
+import argparse
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+FLAGS = ["-std=c++98", "-O2", "-pthread", "-Wall", "-Wextra", "-pedantic"]
+TIMEOUT_RUN = 180
+TIMEOUT_CC = 300
+
+
+def _run(cmd, cwd, timeout, env=None):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, universal_newlines=True,
+                           timeout=timeout, env=env)
+        return p.returncode, p.stdout or ""
+    except subprocess.TimeoutExpired:
+        return 124, "TIMEOUT after %ss: %s" % (timeout, " ".join(cmd))
+    except OSError as e:
+        return 127, "OSError: %s" % e
+
+
+def compile_and_run_tests(repo, cxx, jobs, outdir):
+    """编译并运行 src/tests/*.cpp；返回 (结果列表, 警告总行数)。"""
+    inc = os.path.join(repo, "src", "include")
+    tests = sorted(glob.glob(os.path.join(repo, "src", "tests", "*.cpp")))
+    tests = [t for t in tests if os.path.isfile(t)]
+    print("== 自测 TU：%d 个（编译器 %s）" % (len(tests), cxx))
+
+    if os.path.isdir(outdir):
+        shutil.rmtree(outdir)
+    os.makedirs(outdir)
+
+    lib_obj = os.path.join(outdir, "libs.o")
+    rc, out = _run([cxx] + FLAGS + ["-I", inc, "-c",
+                                    os.path.join(repo, "src", "src", "libs.cpp"),
+                                    "-o", lib_obj], repo, TIMEOUT_CC)
+    results, warnings = [], []
+    if rc != 0:
+        print("  依赖 TU libs.cpp 编译失败：\n" + out[:2000])
+        return [{"name": "libs.cpp", "status": "BUILD-FAIL", "detail": out[:500]}], [out]
+
+    for t in tests:
+        name = os.path.splitext(os.path.basename(t))[0]
+        obj = os.path.join(outdir, name + ".o")
+        exe = os.path.join(outdir, name)
+        rc, out = _run([cxx] + FLAGS + ["-I", inc, "-c", t, "-o", obj],
+                       repo, TIMEOUT_CC)
+        warn_lines = [ln for ln in out.splitlines()
+                      if "warning:" in ln or "error:" in ln]
+        if rc != 0:
+            status, detail = "BUILD-FAIL", out[:1500]
+        else:
+            rc, out = _run([cxx, "-pthread", obj, lib_obj, "-o", exe],
+                           repo, TIMEOUT_CC)
+            if rc != 0:
+                status, detail = "LINK-FAIL", out[:1500]
+            else:
+                rc, out = _run([exe], repo, TIMEOUT_RUN)
+                status = "PASS" if rc == 0 else "RUN-FAIL"
+                detail = "" if rc == 0 else out[-1500:]
+        if warn_lines:
+            warnings.extend(warn_lines)
+        results.append({"name": name, "status": status,
+                        "warnings": len(warn_lines), "detail": detail})
+        mark = {"PASS": "PASS", "BUILD-FAIL": "BUILD-FAIL",
+                "LINK-FAIL": "LINK-FAIL", "RUN-FAIL": "RUN-FAIL"}[status]
+        print("  %-34s %-11s%s" % (name, mark,
+                                   "" if not warn_lines else "  [warn %d]" % len(warn_lines)))
+        if detail:
+            print(indent(detail, "      ")[:4000])
+    return results, warnings
+
+
+def indent(text, prefix):
+    return "\n".join(prefix + ln for ln in text.splitlines()[:40])
+
+
+def run_python_gate(repo, script, args, name):
+    py = sys.executable
+    cmd = [py, os.path.join(repo, "src", "tools", script)] + args
+    print("== %s" % name)
+    rc, out = _run(cmd, repo, 1800)
+    ok = rc == 0
+    print(indent(out.strip(), "  ")[:6000])
+    return {"name": name, "status": "PASS" if ok else "FAIL", "detail": out[-3000:]}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="el6 统一验证（无 CMake 的 ctest 等价）")
+    ap.add_argument("--repo", required=True, help="项目根目录（包含 src/）")
+    ap.add_argument("--cxx", required=True, help="编译器，如 g++ 或 /usr/local/bin/g++-9")
+    ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--json", default="", help="可选：结果写 JSON")
+    ap.add_argument("--skip-gcc-tests", action="store_true",
+                    help="跳过 GCC 原生测试集（较慢）")
+    ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/el6-ci-<cc>）")
+    args = ap.parse_args()
+
+    repo = os.path.abspath(args.repo)
+    cc_tag = os.path.basename(args.cxx).replace("+", "p")
+    outdir = args.out or os.path.join("/tmp", "el6-ci-" + cc_tag)
+    t0 = time.time()
+    report = {"repo": repo, "cxx": args.cxx, "tests": [], "gates": []}
+
+    results, warnings = compile_and_run_tests(repo, args.cxx, args.jobs, outdir)
+    report["tests"] = results
+    report["warnings"] = warnings
+    bad = [r for r in results if r["status"] != "PASS"]
+    print("")
+    print("自测：PASS %d / %d%s" % (len(results) - len(bad), len(results),
+                                   "" if not bad else "  FAIL: " + ",".join(r["name"] for r in bad)))
+    print("警告：%d 行" % len(warnings))
+
+    gates = []
+    gates.append(run_python_gate(repo, "run_negative_tests.py",
+                                 ["--repo", "src", "--cxx", args.cxx, "--jobs", str(args.jobs)],
+                                 "negative_tests"))
+    gates.append(run_python_gate(repo, "check_layout.py", ["--repo", "src"], "layout_guard"))
+    gates.append(run_python_gate(repo, "port_audit.py", [], "port_audit"))
+    if not args.skip_gcc_tests:
+        gates.append(run_python_gate(repo, "run_gcc_tests.py",
+                                     ["--profile", "cxx98", "--jobs", str(args.jobs)],
+                                     "gcc_tests"))
+    report["gates"] = gates
+    report["elapsed_sec"] = round(time.time() - t0, 1)
+
+    failed_gates = [g["name"] for g in gates if g["status"] != "PASS"]
+    print("")
+    print("=" * 70)
+    print("汇总（%s，el6）：自测 %d/%d，警告 %d，门禁 %s，耗时 %.1fs" % (
+        args.cxx, len(results) - len(bad), len(results), len(warnings),
+        "全部通过" if not failed_gates else "FAIL=" + ",".join(failed_gates),
+        report["elapsed_sec"]))
+    ok = not bad and not warnings and not failed_gates
+    print("结论：%s" % ("PASS" if ok else "FAIL"))
+    if args.json:
+        with open(args.json, "w") as f:
+            json.dump(report, f, indent=1, ensure_ascii=False)
+        print("JSON: %s" % args.json)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

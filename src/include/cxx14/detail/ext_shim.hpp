@@ -57,6 +57,7 @@
 #ifndef _CXX14_EXT_SHIM_BOOTSTRAP
 #define _CXX14_EXT_SHIM_BOOTSTRAP 1
 #include <cstddef>
+#include <cstdlib>
 #include <new>
 #include <typeinfo>
 #include <exception>
@@ -187,6 +188,37 @@ namespace _Sp_impl
 {
 
 // 最简 C++98 分配器（替代 std::allocator，不 include <memory>）。
+// ---------------------------------------------------------------------------
+// 扩展对齐（over-aligned）分配助手。
+// C++98 的 ::operator new / malloc 只保证基础对齐（x86-64 上 16 字节）；
+// 对齐要求高于基础对齐的类型（如 __attribute__((aligned(64))) 的用户类型）
+// 若直接 new 会得到错位地址，是 UB（UBSan -fsanitize=alignment 可检出）。
+// make_shared/allocate_shared 把用户对象就地放进控制块，控制块的类型对齐
+// 等于用户类型的对齐，因此这里给 _Sp_default_allocator 增加按需手工对齐：
+// 只对 __alignof__(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型
+// 仍走原来的 ::operator new，行为/开销不变。
+// ---------------------------------------------------------------------------
+inline std::size_t
+_Sp_default_alignment()
+{ return __alignof__(long double); }
+
+inline void*
+_Sp_aligned_alloc(std::size_t __bytes, std::size_t __align)
+{
+  // 多要 __align 字节 + 一个指针槽：把原始 malloc 指针藏在返回地址前。
+  void* __raw = std::malloc(__bytes + __align + sizeof(void*));
+  if (__raw == 0)
+    throw std::bad_alloc();
+  std::size_t __p = reinterpret_cast<std::size_t>(__raw) + sizeof(void*);
+  std::size_t __aligned = (__p + (__align - 1)) & ~(__align - 1);
+  *reinterpret_cast<void**>(__aligned - sizeof(void*)) = __raw;
+  return reinterpret_cast<void*>(__aligned);
+}
+
+inline void
+_Sp_aligned_free(void* __p)
+{ std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
+
 template<typename _Tp>
 class _Sp_default_allocator
 {
@@ -214,13 +246,20 @@ public:
   pointer
   allocate(size_type __n, const void* = 0)
   {
+    // 扩展对齐类型（见上）：C++98 的 operator new 不保证 > 基础的地址对齐。
+    if (__alignof__(_Tp) > _Sp_default_alignment())
+      return static_cast<pointer>(_Sp_aligned_alloc(__n * sizeof(_Tp),
+                                                    __alignof__(_Tp)));
     return static_cast<pointer>(::operator new(__n * sizeof(_Tp)));
   }
 
   void
   deallocate(pointer __p, size_type)
   {
-    ::operator delete(__p);
+    if (__alignof__(_Tp) > _Sp_default_alignment())
+      _Sp_aligned_free(__p);
+    else
+      ::operator delete(__p);
   }
 
   size_type
@@ -244,7 +283,15 @@ public:
 };
 
 // 对齐缓冲区（替代 __gnu_cxx::__aligned_buffer 的存储部分）。
-// 只保证基本对齐；扩展对齐类型不在支持范围（见 shared_ptr_base.hpp 说明）。
+// 按 __alignof__(_Tp) 强制对齐（扩展对齐类型也支持），配合 _Sp_default_allocator
+// 的扩展对齐分配即可让 make_shared<over-aligned T> 得到正确对齐的对象。
+// 强制对齐标记：sizeof=对齐值、对象地址满足 __alignof__(_Tp) 对齐要求。
+template<typename _Tp>
+struct _Sp_aligned_marker
+{
+  char _M_c;
+} __attribute__((aligned(__alignof__(_Tp))));
+
 template<typename _Tp>
 struct _Sp_aligned_buffer
 {
@@ -255,6 +302,8 @@ struct _Sp_aligned_buffer
     double      _M_align_double;
     void*       _M_align_pointer;
     long        _M_align_long;
+    // 关键：让 union/结构体的对齐 ≥ __alignof__(_Tp)（含 over-aligned 类型）。
+    _Sp_aligned_marker<_Tp> _M_align_marker;
   };
 
   _Storage _M_storage;
@@ -323,7 +372,22 @@ using ::std::bad_alloc;
 using ::std::nothrow;
 using ::std::nothrow_t;
 using ::std::less;
+
+// GCC 6.4 原文的 _Sp_less/_Sp_owner_less 继承 binary_function。C++11 起
+// std::binary_function 被弃用（C++17 起移除），用户以 C++11/14/17 编译本库
+// 会触发 -Wdeprecated-declarations。这里在 C++11+ 模式改用等价的本地定义
+// （成员 typedef 与原 std::binary_function 完全一致），C++98 保持原语义。
+#if __cplusplus >= 201103L
+template<typename _Arg1, typename _Arg2, typename _Result>
+  struct binary_function
+  {
+    typedef _Arg1 first_argument_type;
+    typedef _Arg2 second_argument_type;
+    typedef _Result result_type;
+  };
+#else
 using ::std::binary_function;
+#endif
 using ::std::swap;
 using ::std::basic_ostream;
 using ::std::char_traits;
@@ -517,7 +581,19 @@ typedef _Sp_nullptr_t* nullptr_t;
 
 using ::std::size_t;
 using ::std::ptrdiff_t;
+
+// 同上：C++11+ 用本地等价物，避免 std::binary_function 的弃用告警。
+#if __cplusplus >= 201103L
+template<typename _Arg1, typename _Arg2, typename _Result>
+  struct binary_function
+  {
+    typedef _Arg1 first_argument_type;
+    typedef _Arg2 second_argument_type;
+    typedef _Result result_type;
+  };
+#else
 using ::std::binary_function;
+#endif
 
 // GCC 原文 __shared_count(unique_ptr&&) 里把引用型删除器归一化成
 // reference_wrapper；C++98 没有 std::reference_wrapper，这里给出最小等价物
@@ -526,11 +602,25 @@ template<typename _Tp>
 class reference_wrapper
 {
 public:
+  // 用 const _Tp& 接收：内部 __shared_count(unique_ptr) 路径经 C++98 的
+  // allocator_traits::construct(const _A&) 中转后实参是 const 引用（没有完美
+  // 转发），只有 const 引用才能绑定；_M_ptr 保存的是去掉 const 的指针，调用
+  // 删除器时仍以非 const 左值传递指针（见下面 operator()），GCC 6.4 的
+  // std::reference_wrapper 语义等价。
   reference_wrapper(const _Tp& __r)
   : _M_ptr(const_cast<_Tp*>(&__r)) { }
 
   _Tp& get() const { return *_M_ptr; }
   operator _Tp&() const { return *_M_ptr; }
+
+  // 与 std::reference_wrapper::operator() 的转发语义对齐：实参按原值类别
+  // 转发。_Sp_counted_deleter 传给删除器的 _M_ptr 是左值成员，因此删除器
+  // 写成 `operator()(pointer&)`（指针的非 const 引用）也必须可调用；
+  // C++98 没有完美转发，用两个重载覆盖左值/非左值。
+  template<typename _A>
+  void
+  operator()(_A& __a) const
+  { (*_M_ptr)(__a); }
 
   template<typename _A>
   void

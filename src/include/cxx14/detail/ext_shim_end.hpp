@@ -8,6 +8,14 @@
 //
 // 故意没有 include guard：每次拥有者包含都要成对执行一次 push/pop。
 // ===========================================================================
+// 本文件只做宏恢复（#pragma pop_macro），其中恢复宿主变参宏（如
+// __glibcxx_assert）时会触发 -Wvariadic-macros。GCC 9.1 的该告警由
+// cpp（预处理器）在 pop_macro 处发出，**不受 #pragma GCC diagnostic 控制**
+// （所以下面的 CXX14_DIAG_* 在 g++-9 上对这类告警无效）；GCC 4.4 不报此
+// 告警、宏退化为空操作。把本文件整体标记为系统头即可定点屏蔽这些恢复
+// 动作产生的告警，又不会影响其它头（Clang 同样接受该 pragma）。
+#pragma GCC system_header
+
 #ifdef CXX14_EXT_SHIM_ACTIVE
 # undef CXX14_EXT_SHIM_ACTIVE
 #if defined(__GNUC__)
