@@ -42,4 +42,7 @@
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
+// deque（task-26）
+#include <cxx14/container/deque.hpp>
+
 #endif // _CXX14_CONTAINER_HPP
