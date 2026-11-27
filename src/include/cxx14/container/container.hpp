@@ -47,4 +47,9 @@
 #include <cxx14/container/vector.hpp>
 #include <cxx14/container/array.hpp>
 
+
+// ---- 容器公共细头（本任务追加：list / forward_list）----
+#include <cxx14/container/list.hpp>
+#include <cxx14/container/forward_list.hpp>
+
 #endif // _CXX14_CONTAINER_HPP
