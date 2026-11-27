@@ -25,6 +25,22 @@
 #include <cstdlib>
 #include <new>
 
+/* ── GCC 11+ -Wmismatched-new-delete 误报规避（只作用于本测试的统计脚手架）──
+ *
+ * 本测试替换全局 operator new/delete 统计分配/释放次数：new -> std::malloc、
+ * delete -> std::free，配对正确。但 GCC 11 起被 -Wall 启用的
+ * -Wmismatched-new-delete 在 -O2 内联后只把 new 一侧追到 std::malloc，却没有把
+ * delete 一侧追到 std::free，于是在库头的 delete 处误报“释放函数与分配函数不
+ * 匹配”（本机 g++15.2 实测 23 处，最小复现可 100% 复现）。这是编译器误报；
+ * 给两侧 wrapper 标 noinline 让跨过程分析看不到 malloc/free 来源即可消除，
+ * 计数与配对语义完全不变（与 move_optim_test.cpp 的 MOVE_OPT_NOINLINE 同法）。
+ * 详见 docs/跨平台构建_现代编译器兼容.md。 */
+#if defined(__GNUC__) || defined(__clang__)
+# define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
+#else
+# define CXX14_TEST_ALLOC_NOINLINE
+#endif
+
 namespace
 {
 
@@ -154,13 +170,13 @@ struct move_traits<Custom>
 
 } // namespace cxx14
 
-void* operator new(std::size_t n) throw(std::bad_alloc)
+CXX14_TEST_ALLOC_NOINLINE void* operator new(std::size_t n) throw(std::bad_alloc)
 {
 	++g_allocs;
 	return std::malloc(n);
 }
 
-void operator delete(void* p) throw()
+CXX14_TEST_ALLOC_NOINLINE void operator delete(void* p) throw()
 {
 	if (p) { ++g_frees; }
 	std::free(p);

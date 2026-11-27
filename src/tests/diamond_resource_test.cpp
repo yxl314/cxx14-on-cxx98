@@ -5,8 +5,8 @@
 //   2. 向上转型、dynamic/static/const pointer_cast、别名构造；
 //   3. enable_shared_from_this + 菱形；
 //   4. weak_ptr 观察/升级/过期，父子环用 weak_ptr 打断；
-//   5. 复杂资源：FILE*、socketpair、堆数组、池化缓冲区，自定义删除器与
-//      "资源恰好释放一次"的强校验；
+//   5. 复杂资源：FILE*、socketpair（Windows 下为匿名管道等价覆盖）、堆数组、
+//      池化缓冲区，自定义删除器与 "资源恰好释放一次" 的强校验；
 //   6. 资源嵌在菱形对象内部，经虚基类指针销毁时释放次数；
 //   7. 多线程并发拷贝/转型/释放的引用计数压力测试；
 //   8. shared_ptr 原子自由函数（atomic_load/store/exchange/compare_exchange）。
@@ -18,9 +18,23 @@
 #include <cstdlib>
 
 #include <pthread.h>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/socket.h>
+
+// ── 平台适配：POSIX fd 资源 ────────────────────────────────────────────────
+// POSIX（Linux/CentOS 6）：unix socketpair + read/write/close，测试 F 段用
+//   <sys/socket.h> 造一对可双向读写的 fd。
+// Windows（MSYS2 UCRT64 / MinGW-w64）：有 winpthreads 的 <pthread.h>，但**没有**
+//   POSIX <sys/socket.h>/socketpair。用 CRT 匿名管道 _pipe 造一对 fd，覆盖完全
+//   相同的“OS 句柄资源由自定义删除器各自恰好释放一次 + 数据可穿过句柄”语义；
+//   差别仅是管道单向（读端/写端分离），F 段按平台调整读端/写端即可。
+//   这样 Windows 上不丢失该资源覆盖，POSIX 端 socketpair 覆盖保持不变。
+#if defined(_WIN32)
+# include <io.h>
+# include <fcntl.h>
+#else
+# include <unistd.h>
+# include <sys/types.h>
+# include <sys/socket.h>
+#endif
 
 namespace
 {
@@ -61,13 +75,23 @@ struct FileCloser
 	}
 };
 
+// fd 关闭的跨平台入口（Windows 走 CRT 的 _close，POSIX 走 close）。
+inline int close_fd(int fd)
+{
+#if defined(_WIN32)
+	return ::_close(fd);
+#else
+	return ::close(fd);
+#endif
+}
+
 struct SockCloser
 {
 	void operator()(int *fd) const
 	{
 		if (fd)
 		{
-			::close(*fd);
+			close_fd(*fd);
 			++g_sock_closed;
 			delete fd;
 		}
@@ -385,12 +409,19 @@ int main()
 	}
 
 	// =====================================================================
-	// F. 复杂资源 2：socketpair 两端 + 读写 + 各自释放
+	// F. 复杂资源 2：一对 fd（POSIX socketpair / Windows 匿名管道）+ 读写 +
+	//    各自释放
 	// =====================================================================
 	{
 		int fds[2];
+#if defined(_WIN32)
+		// 管道单向：fds[0] 是读端、fds[1] 是写端（见文件头平台适配说明）。
+		int rc = ::_pipe(fds, 4096, _O_BINARY);
+		check(rc == 0, "pipe 创建成功（socketpair 的 Windows 等价）");
+#else
 		int rc = ::socketpair(AF_UNIX, SOCK_STREAM, 0, fds);
 		check(rc == 0, "socketpair 创建成功");
+#endif
 		if (rc == 0)
 		{
 			int closed_before = g_sock_closed;
@@ -398,16 +429,24 @@ int main()
 				cxx14::shared_ptr<int> a(new int(fds[0]), SockCloser());
 				cxx14::shared_ptr<int> b(new int(fds[1]), SockCloser());
 				const char *msg = "ping";
-				ssize_t n = ::write(*a, msg, 4);
-				check(n == 4, "socket 写入成功");
+#if defined(_WIN32)
+				int n = ::_write(*b, msg, 4);   // 管道写端 = fds[1]
+#else
+				ssize_t n = ::write(*a, msg, 4); // socketpair 双向，写哪端都行
+#endif
+				check(n == 4, "fd 写入成功");
 				char buf[8] = { 0 };
+#if defined(_WIN32)
+				int m = ::_read(*a, buf, sizeof(buf)); // 管道读端 = fds[0]
+#else
 				ssize_t m = ::read(*b, buf, sizeof(buf));
+#endif
 				check(m == 4 && std::memcmp(buf, "ping", 4) == 0,
-				      "socket 读出相同数据");
+				      "fd 读出相同数据");
 				check(a.use_count() == 1 && b.use_count() == 1,
 				      "两端各自独占控制块");
 			}
-			check(g_sock_closed == closed_before + 2, "socket 两端各释放一次");
+			check(g_sock_closed == closed_before + 2, "两端 fd 各释放一次");
 		}
 	}
 
