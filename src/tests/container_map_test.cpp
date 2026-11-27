@@ -217,7 +217,17 @@ int main()
     cxx14::tag<M> t5(m5);
     m5 = t5;                               // 自 tag 赋值
     CHECK(m5.size() == 5);
+    // 自拷贝赋值：有意验证 operator= 的自我赋值安全。clang 的
+    // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
+    // 这里局部抑制、保留测试意图；GCC 无此告警，故 pragma 只在 clang 下生效。
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
     m5 = m5;                               // 自拷贝赋值
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif
     CHECK(m5.size() == 5);
 
     // range 构造（迭代器值类型可直接转换为 value_type）

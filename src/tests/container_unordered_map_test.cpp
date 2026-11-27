@@ -191,7 +191,17 @@ int main()
     cxx14::tag<M> tm4(m4);
     m4 = tm4;
     CHECK(m4.size() == 10);
+    // 自拷贝赋值：有意验证 operator= 的自我赋值安全。clang 的
+    // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
+    // 这里局部抑制、保留测试意图；GCC 无此告警，故 pragma 只在 clang 下生效。
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
     m4 = m4;
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif
     CHECK(m4.size() == 10);
 
     // 指定 bucket 数 / 哈希 / 相等 / 分配器

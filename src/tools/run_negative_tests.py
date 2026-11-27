@@ -58,7 +58,7 @@ NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 # 英文诊断行：GCC / Clang 都是 "file:line[:col]: error: msg"；
 # 另外识别 "fatal error:"（缺头等前置错误通常不是 fatal，但也可能）。
 DIAG_RE = re.compile(
-    r"^(?P<file>[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
+    r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
     r"(?P<kind>fatal error|error|warning|note)\s*:\s*(?P<msg>.*)$")
 # 预处理阶段失败的特征（防伪前置错误）。
 PRECHECK_BAD = re.compile(

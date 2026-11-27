@@ -215,8 +215,11 @@ int main()
 		S::difference_type* p11 = 0;
 		(void)p1; (void)p2; (void)p3; (void)p4; (void)p5;
 		(void)p8; (void)p9; (void)p10; (void)p11;
-		// reference/const_reference 是 value_type&/const value_type&
-		S::reference r = *reinterpret_cast<int*>(0);
+		// reference/const_reference 是 value_type&/const value_type&（类型层面
+		// 校验）。绑到真实对象上——原先用 *reinterpret_cast<int*>(0) 造“空引用”
+		// 是 UB，clang -Wnull-dereference 会直接告警；这里不改变校验意图。
+		S::value_type dummy_value = S::value_type();
+		S::reference r = dummy_value;
 		S::const_reference cr = r;
 		(void)cr;
 		// set 的 iterator 即 const_iterator（键只读）

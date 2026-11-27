@@ -174,7 +174,17 @@ int main()
     cxx14::tag<M> t4(m4);
     m4 = t4;                       // 自 tag 赋值
     CHECK(m4.size() == 6);
+    // 自拷贝赋值：有意验证 operator= 的自我赋值安全。clang 的
+    // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
+    // 这里局部抑制、保留测试意图；GCC 无此告警，故 pragma 只在 clang 下生效。
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
     m4 = m4;
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif
     CHECK(m4.size() == 6);
 
     M::value_type src[3] = { M::value_type(1, 10), M::value_type(1, 20),
