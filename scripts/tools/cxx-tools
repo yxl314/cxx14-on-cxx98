@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# cxx-tools —— cxx_tools 统一入口（按子命令分发到 ci/audit/standardize/pkg）。
+# 用法：cxx-tools {audit|ci|standardize|pkg} [参数...]
+# 环境变量：CXX_TOOLS_SRC 覆盖工具源码目录；CXX_TOOLS_PYTHON 覆盖 Python 解释器。
+set -eu
+self="$(basename "$0")"
+
+tool_src="${CXX_TOOLS_SRC:-$HOME/桌面/cxx14-work/tools/cxx_tools/src}"
+if [ ! -d "$tool_src/cxx_tools" ]; then
+  echo "[$self] 找不到 cxx_tools 源码：$tool_src" >&2
+  echo "[$self] 请设置 CXX_TOOLS_SRC=<cxx_tools 仓库>/src 或先克隆到 ~/桌面/cxx14-work/tools/cxx_tools" >&2
+  exit 2
+fi
+
+python="${CXX_TOOLS_PYTHON:-}"
+if [ -z "$python" ]; then
+  for candidate in python3.11 python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      python="$(command -v "$candidate")"
+      break
+    fi
+  done
+fi
+if [ -z "$python" ]; then
+  echo "[$self] 找不到 Python（cxx_tools 需要 Python 3.11+）" >&2
+  exit 2
+fi
+
+export PYTHONPATH="$tool_src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$python" -m cxx_tools "$@"

@@ -15,6 +15,7 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 | `standardize.toml` | cxx-standardize：排版（clang-format）+ 命名/静态检查（clang-tidy），`tidy_apply = false`（只报告不自动改名） |
 | `clang-format` | 排版规范：C++ 标准库（GCC / libstdc++）风格，2 空格、大括号起新行、80 列、include 不排序 |
 | `clang-tidy` | 命名规范：libstdc++ 命名约定（lower_case 公开名、`_M_` 成员、`_Tp` 模板参数等）+ bugprone/performance 检查 |
+| `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `src/tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
 
 ## 用法（在仓库根执行）
 
@@ -38,16 +39,23 @@ cxx_audit -c config/audit.toml all
 # 3) 排版与命名风格（提交前）
 cxx_standardize -c config/standardize.toml --check            # 只检查差异，退出码 1 = 有差异
 cxx_standardize -c config/standardize.toml --apply            # 应用暂存结果（只应用 clang-format）
-#    只处理部分文件：cxx_standardize -c config/standardize.toml --check src/include/cxx14/container/vector.hpp
+#    只处理部分文件：cxx_standardize -c config/standardize.toml --check <自己的文件...>
+#    （agent 提交前“只查自己改动文件”的完整写法见 docs/工具链_cxx_tools接入.md §8）
+
+# 4) el6（在 el6 仓库根执行；CXX 选编译器）
+#    PYTHONPATH=/tmp/cxx14-toolsmith/cxx_tools/src \
+#      CXX=/usr/local/bin/g++-9 python3.11 -m cxx_tools.ci -c config/ci-el6.toml
 ```
 
-## 依赖与三端能力
+## 依赖与三端能力（实测，main 4dd47ea）
 
 | 环境 | ci | audit（ASan/UBSan） | standardize | 说明 |
 |---|---|---|---|---|
-| 本机（Ubuntu, g++15.2 / clang++21-22, python3.11） | ✅ | ✅ | ✅ | 工具主环境；clang-format/clang-tidy/pmd/valgrind 齐备 |
-| Windows（MSYS2 UCRT64, g++16.2, python3.14） | 可跑（MSYS2 bash 环境） | ❌（工具按平台不构建 sanitizer） | 需 clang-format/clang-tidy | Windows 构建测试另见 `scripts/win-build.sh` 流程 |
-| el6（CentOS 6.10, g++4.4.7, python3.4） | ❌（python3.11 不满足） | ❌（g++4.4.7 无 sanitizer） | ❌ | el6 用 `src/tools/el6_ci.py` 或 bash 门禁脚本等价执行 |
+| 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | ✅ PASS 57/57，24.5s | ✅ 8 项全执行（asan/ubsan/debug BUILT，asan-test PASS，ubsan-test 1 个真实 UB；compat/cpd 基线红） | ✅ 63 文件有差异（仅排版 3.95s，diff ≈3.3 万行） | 工具主环境 |
+| Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | ✅ platform 修复树 PASS 57/57 22.5s；当前 main 树受已知 `diamond_resource_test` 缺陷 build 失败（platform 任务范围） | ⚠️ 可跑 `--check-config`；asan/ubsan 按平台 SKIPPED | ✅ clang-format/tidy 可用 | 用 `scripts/win-sync.sh` 同步后经 MSYS2 bash 执行 |
+| el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake3 3.6.1） | ❌ 原生 CMake 路径不可用（cmake 3.6 无 `-S/-B` 且低于 3.16）；✅ 用 `config/ci-el6.toml` 驱动 `el6_ci.py`：g++4.4.7 PASS 54/54 40.3s、g++-9 PASS 54/54 27.4s | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（经 ci-el6 适配） |
+
+> 完整实测数据（含失败清单分类/耗时/diff 规模）见 `docs/工具链_cxx_tools接入.md` §4。
 
 ## 集成顺序（重要）
 
@@ -66,3 +74,7 @@ cxx_standardize -c config/standardize.toml --apply            # 应用暂存结�
 - `standardize.toml` 固定 `tidy_apply = false`、`header_steps = false`：命名建议只报告、
   头文件成员区不重排（避免改动 ABI / 误改移植代码语义）。
 - `src/third_party/`（GCC 6.4 只读参考源）不参与排版、审计、CPD。
+- `audit.toml` 的 `[tidy].fail_on_warnings=false`：11 组全开的静态检查在 C++98 移植代码上
+  必然有大量风格告警（实测 8061 条），warning 只进报告不改红；error/构建失败才失败。
+- `clang-tidy` 的忽略正则键名是 `<Category>IgnoredRegexp`（结尾 p）；写成 `IgnoredRegex`
+  会被静默忽略（已修正 19 处）。
