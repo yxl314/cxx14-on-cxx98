@@ -1,5 +1,6 @@
 # stack / queue / priority_queue C++14 分支矩阵（GCC 6.4 → cxx14）
 
+> 排版范围：手写代码；移植头保持 GCC 原文镜像（行号可按锚点 grep 复核）。
 > **口径**：按 `__cplusplus == 201402L` 对 GCC 6.4 源文件中的每个 `#if/#elif` 求值，取 **C++14
 > 编译器会编译的分支**；C++11 主分支 / C++14 子分支用 cxx14 设施（tag move、定长 emplace、trait）
 > 落地，C++98-only 回退与 C++17+ 分支跳过。方法论原文见 `docs/待办事项.md` §2.1 与
@@ -21,6 +22,12 @@
   （只读评估，不在本任务写范围）
 - 回归基线：main `52e9f44`；本轮改动面 = `priority_queue.hpp`（删 6 运算符 + 注释）、
   `container_priority_queue_test.cpp`（对应断言 + 口径探针）、三个头的 C++14 复核注释、两份文档
+
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 总览
 

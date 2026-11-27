@@ -2,12 +2,12 @@
 
 > 模块：`src/include/cxx14/smart_ptr/unique_ptr.hpp`（GCC 6.4 `bits/unique_ptr.h` 的
 > 纯 C++98 改造版）+ 聚合头 `src/include/cxx14/smart_ptr/smart_ptr.hpp`
-> 分支：`feat/bughunt-unique`（基于 honor `main 8b84f20`，不 push/不合并）
+> 分支：`feat/bughunt-unique`（基于 pad `main 8b84f20`，不 push/不合并）
 >
-> **流程说明（用户最新指令）：honor 与开发机本机都不再编译/运行代码；
+> **流程说明（历史）：当时 pad 与开发机本机都不编译/运行代码；现为三端。
 > 所有编译、运行、测试一律在 **el6**（CentOS 6.10，无 CMake）执行，
 > 用 lead 提供的 `src/tools/el6_ci.py` 代替 ctest 门禁；
-> **honor 只做 git（源码与提交）。本文数据全部来自 el6：
+> **pad 只做 git（源码与提交）。本文数据全部来自 el6（历史快照）：
 > g++ 4.4.7（默认 `g++`）与 g++ 9.1.1（`/usr/local/bin/g++-9`）、
 > python3.11、valgrind-3.8.1（el6 无 ASAN/UBSAN 运行库，用 valgrind 替代）。
 
@@ -22,7 +22,7 @@
 | C++14 行为差分 | `src/tests/diff/unique_ptr_cxx14_diff.cpp`：**83 项观测，0 差异**（g++-9） |
 | 消毒器/泄漏 | el6 valgrind-3.8.1：4 个 unique_ptr TU × 2 编译器 = **8/8 0 errors 0 leaks**；分配计数器在异常路径全部配平 |
 | GCC 原生测试 SKIP 边界 | 挑出 **5 个**纯 C++98 可表达用例改编为回归测试 |
-| 门禁（el6，等价 ctest） | `el6_ci.py`：g++ 4.4.7 **PASS（17/17 自测，0 警告，门禁全过）；g++-9.1.1 **17/17 自测 + 门禁全过**，18 条告警全部来自跨模块 shared_ptr 侧 `detail/ext_shim_end.hpp`（见 §7 F2，非本任务文件） |
+| 门禁（el6，等价 ctest） | `el6_ci.py`：g++ 4.4.7 **PASS（17/17 自测，0 警告，门禁全过）；GCC 9.1.1 **17/17 自测 + 门禁全过**，18 条告警全部来自跨模块 shared_ptr 侧 `detail/ext_shim_end.hpp`（见 §7 F2，非本任务文件） |
 | GCC 原生测试集 | 适配副本在 el6 重放：**总计 68/68 PASS**（g++ 4.4.7 与 g++-9 均 68/68） |
 | 负向测试 | el6 上 **48/48 PASS**（g++ 4.4.7 与 g++-9 均 48/48） |
 | 保真度审计 / 布局 | `port_audit.py` 通过（unique_ptr 59.7% / 可保留 11 / 结构 OK）；`check_layout.py` 通过（detail 实现头 7 个） |
@@ -190,7 +190,7 @@ const int nullptr = 0;   // warning: identifier ‘nullptr’ is a keyword in C+
    `#include <cxx14/type_traits/type_traits.hpp>` 之前包含
    `<cxx14/detail/nullptr_obj.hpp>`；保留 `_Sp_nullptr_t/nullptr_t` typedef 与
    `_Is_null_pointer_const<_Nullptr_obj>` 特化不变。
-3. 验证：el6 g++ 4.4.7 与 g++-9.1.1 上 `unique_ptr` 侧告警从 2/编译单元降为 0；
+3. 验证：el6 g++ 4.4.7 与 GCC 9.1.1 上 `unique_ptr` 侧告警从 2/编译单元降为 0；
    `nullptr` 相关既有测试（比较、`reset(nullptr)`、数组空指针构造等）不回归。
 
 ### 4.4 回归/门禁
@@ -217,7 +217,7 @@ const int nullptr = 0;   // warning: identifier ‘nullptr’ is a keyword in C+
 引用删除器、swap（成员+ADL）、make_unique 0~3 元与数组值初始化、抛异常时分配
 配平、六个比较运算符与 nullptr、hash 一致性。
 
-结果（el6 g++-9.1.1）：**`identical (0 diffs, 83 observations)`**。
+结果（el6 GCC 9.1.1）：**`identical (0 diffs, 83 observations)`**。
 不比较项（C++98 限制见 §8）：删除器 move/copy、完美转发、`noexcept`、安全布尔。
 
 ---
@@ -226,7 +226,7 @@ const int nullptr = 0;   // warning: identifier ‘nullptr’ is a keyword in C+
 
 | 工具 | 对象 | 结果 |
 |---|---|---|
-| valgrind-3.8.1 `--leak-check=full --error-exitcode=99` | `unique_ptr_test` + 3 个新回归 TU，分别用 g++ 4.4.7 与 g++-9.1.1 构建 | **8/8：0 errors / 0 leaks** |
+| valgrind-3.8.1 `--leak-check=full --error-exitcode=99` | `unique_ptr_test` + 3 个新回归 TU，分别用 g++ 4.4.7 与 GCC 9.1.1 构建 | **8/8：0 errors / 0 leaks** |
 | 自定义 `operator new/new[]` + `delete/delete[]` 计数 | 缺陷 2 回归 TU、`make_unique` 抛异常路径 | 全部配平 |
 | 缺陷 2 修复前对照 | 计数器/valgrind | 能稳定复现泄漏与“源已空”，修复后消失 |
 | ASAN/UBSAN | el6 g++-9 缺运行库（`libasan`/`libubsan` 不可用） | 用 valgrind 替代（lead 约定） |
@@ -285,7 +285,7 @@ DejaGnu 负向断言、`std::auto_ptr`），不强行改写。
 
 ---
 
-## 9. 验证数据（全部在 el6 执行）
+## 9. 验证数据（历史：当时全部在 el6 执行；现为三端验证）
 
 ### 9.1 `el6_ci.py`（lead 提供，ctest 等价门禁；无 CMake）
 
@@ -304,14 +304,14 @@ el6: python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2
 
 ```
 g++ 4.4.7：总计 68 项：{'PASS': 68}
-g++-9.1.1：总计 68 项：{'PASS': 68}
+GCC 9.1.1：总计 68 项：{'PASS': 68}
 （unique_ptr 18 / shared_ptr 43 / weak_ptr 3 / owner_less 1 / enable_shared_from_this 3）
 ```
 
 ### 9.3 负向 / 审计 / 布局
 
 ```
-negative_tests：g++ 4.4.7 → 总计 48 项：PASS 48；g++-9.1.1 → 48/48 PASS
+negative_tests：g++ 4.4.7 → 总计 48 项：PASS 48；GCC 9.1.1 → 48/48 PASS
 port_audit：unique_ptr.h 365 实质行 / 218 逐字行 / 59.7% / 可保留 11（≤20）/ 结构 OK
            其余 3 文件不变；整项目审计通过
 layout_guard：布局合规（detail 实现头 7 个，含新增 detail/nullptr_obj.hpp）
@@ -321,7 +321,7 @@ layout_guard：布局合规（detail 实现头 7 个，含新增 detail/nullptr_
 
 ```
 g++-9 -std=c++14 差分：identical (0 diffs, 83 observations)
-valgrind-3.8.1（4 个 unique_ptr TU × {g++4.4.7, g++-9.1.1}）：8/8 = 0 errors 0 leaks
+valgrind-3.8.1（4 个 unique_ptr TU × {g++4.4.7, GCC 9.1.1}）：8/8 = 0 errors 0 leaks
 ```
 
 ### 9.5 与基线 `main 8b84f20` 对照
@@ -329,7 +329,7 @@ valgrind-3.8.1（4 个 unique_ptr TU × {g++4.4.7, g++-9.1.1}）：8/8 = 0 error
 | 指标 | 基线 | 本分支 |
 |---|---|---|
 | el6 g++4.4.7 el6_ci | PASS（17/17，0 警告） | **PASS（17/17，0 警告，门禁全过） |
-| el6 g++-9.1.1 | C++98 `nullptr` 声明告警 2/单元 | 本模块 **0 告警**；剩余 18 条为跨模块 F2 |
+| el6 GCC 9.1.1 | C++98 `nullptr` 声明告警 2/单元 | 本模块 **0 告警**；剩余 18 条为跨模块 F2 |
 | 自测 TU 数 | 14 | 17（+3 回归） |
 | GCC 原生 | 68/68 | 68/68（两编译器） |
 | 负向 | 48/48 | 48/48（两编译器） |

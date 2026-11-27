@@ -352,8 +352,8 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
 ## 9. el6 双编译器验证数据（2026-11-27 本轮最终复验）
 
 验证环境：CentOS 6.10（el6），`g++` = GCC 4.4.7、`/usr/local/bin/g++-9` = GCC 9.1.1、
-`/usr/local/bin/python3.11` = 3.11.11；编译/运行全部在 el6 完成（pad 只做 git、开发机不
-代替 el6 结论）。
+`/usr/local/bin/python3.11` = 3.11.11；本节为 el6 验证记录（历史：当时编译/运行在 el6 完成；
+现为三端验证，见 §10 与 README）。
 
 统一入口：`python3.11 src/tools/el6_ci.py --repo . --cxx <cc> --jobs 4`（自测 TU +
 GCC 原生测试集 + 负例 + 布局守卫 + port_audit 全套）。

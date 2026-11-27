@@ -1,5 +1,6 @@
 # deque C++14 分支矩阵（GCC 6.4 → cxx14）
 
+> 排版范围：手写代码；移植头保持 GCC 原文镜像（行号可按锚点 grep 复核）。
 > 口径：按 `__cplusplus == 201402L` 求值每个 `#if/#elif` 选中分支；C++11 主分支/C++14 子分支保留并以 cxx14
 > 设施落地；C++98-only 回退与 C++17+ 跳过；现版等价项标注“等价/保留”。
 >
@@ -10,6 +11,12 @@
 > - 回归基线 commit：`52e9f44`（main；自测 54 TU 编译/运行 0 失败、负向 84/84、布局守卫通过；
 >   23 个 move 测试警告与 diff 的 list.hpp 阻塞为已知他人基线问题，见 §2）
 > - 本轮任务：task-3（`deque.hpp 按 C++14 口径统一`），分支 `feat/cxx14-deque`
+
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 总览
 

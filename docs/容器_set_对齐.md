@@ -225,7 +225,7 @@ python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2
 python3.11 src/tools/run_negative_tests.py --repo src --cxx <cxx> --jobs 2
 ```
 
-| 门禁项 | g++ 4.4.7 | g++-9.1.1 |
+| 门禁项 | g++ 4.4.7 | GCC 9.1.1 |
 | --- | --- | --- |
 | 自测 TU | 54/54 PASS | 54/54 PASS |
 | 编译警告 | 0（硬门禁） | 0（硬门禁） |

@@ -1,5 +1,6 @@
 # tree C++14 分支矩阵（GCC 6.4 → cxx14）
 
+> 排版范围：手写代码；移植头保持 GCC 原文镜像（行号可按锚点 grep 复核）。
 > 口径：按 `__cplusplus == 201402L` 求值每个 `#if/#elif` 选中分支；C++11 主分支 /
 > C++14 子分支保留并以 cxx14 设施落地；C++98-only 回退与 C++17+ 跳过；现版等价项
 > 标注“等价/保留”（本轮未改码，附等价论证与现版行号）。
@@ -9,7 +10,8 @@
 >   `/home/yxl/桌面/cxx14-work/ref/gcc-6.4/bits/stl_tree.h` 逐字节一致）
 > - 现版头：`src/include/cxx14/detail/container/tree.hpp`（**2844 行**；改造前 2222 行）
 > - 回归基线 commit：`52e9f44`（本轮工作分支 `feat/cxx14-tree` 的起点）；
-  最终 rebase 目标：`pad/main = 4dd47ea`（含 deque/vector/list C++14 口径集成与工具修复）
+  任务时点 rebase 目标：`pad/main = 4dd47ea`（含 deque/vector/list C++14 口径集成与工具修复）；
+  收尾最终 main = `d273387`（全部 feat 分支 + 全局排版合入）
 > - 命名空间：`cxx14::detail::container`；类名/成员名/算法保留 GCC 原名
 
 ## 0. 总览
@@ -138,7 +140,8 @@ grep -cE '^[[:space:]]*#[[:space:]]*(if|elif)\b' src/third_party/gcc-6.4/include
 
 ## 3. 复核命令与回归证据
 
-> 本节记录本轮 `feat/cxx14-tree` 在 **最终 rebase 目标 `pad/main = 4dd47ea`** 上的实际
+> 本节记录本轮 `feat/cxx14-tree` 在 **任务时点 rebase 目标 `pad/main = 4dd47ea`** 上的实际
+> （收尾最终 main 为 `d273387`）
 > 复核结果（命令可复现，日志在 `/home/yxl/桌面/cxx14-work/logs/tree-dev/`）。
 > 基线噪声（与本改动无关的既有失败）单列在 §3.6。
 
@@ -161,7 +164,7 @@ ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --c
 ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-final-neg --jobs 4 --mode neg'
 # 结果：自测 54/54、0 警告、GATE_RESULT: PASS；负向 84/84、GATE_RESULT: PASS。
 
-# (c) el6 双编译器权威门禁：el6_ci.py（g++ 4.4.7 + g++-9.1.1）
+# (c) el6 双编译器权威门禁：el6_ci.py（g++ 4.4.7 + GCC 9.1.1）
 ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-tree-dev && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4'
 ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-tree-dev && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4'
 # 结果：g++ 4.4.7：自测 54/54、警告 0、门禁全部通过（PASS）；

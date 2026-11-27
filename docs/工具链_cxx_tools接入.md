@@ -2,7 +2,7 @@
 
 > 本文是本项目使用 **cxx_tools** 的唯一权威说明：配置文件在 `config/`，包装脚本在
 > `/home/yxl/桌面/cxx14-work/bin/`（仓库内 `scripts/tools/` 为同源副本），
-> 实测数据基于 main `4dd47ea`（2026-11-27 21:0x，本机 g++15.2 / Windows MSYS2
+> 实测数据最终基于 main `d273387`（2026-11-27 21:3x 收尾复跑；早期 4dd47ea 接入数据保留在注记中；本机 g++15.2 / Windows MSYS2
 > UCRT64 g++16.2 / el6 g++4.4.7 + g++-9）。
 >
 > 工具来源：pad `/home/honor/桌面/code/cxx_tools`，本机 clone
@@ -116,41 +116,40 @@ CXX=g++                  python3.11 -m cxx_tools.ci -c config/ci-el6.toml
 CXX=/usr/local/bin/g++-9 python3.11 -m cxx_tools.ci -c config/ci-el6.toml
 ```
 
-## 4. 实测结果（main `4dd47ea`，2026-11-27 21:0x~21:2x）
+## 4. 实测结果（main `d273387` 收尾复跑，2026-11-27 21:3x）
+
+> 早期在 main `4dd47ea` 上做过一轮接入验证（platform 修复合入前：Windows main 树构建失败、
+> ubsan-test 有 1 个真实 UB）。下列数据为**全部 feat 分支 + 平台修复 + 全局排版合入后**的最终复跑
+> （`d273387`）；历史差异在注记中说明。
 
 ### 4.1 本机（Ubuntu / g++ 15.2 / clang-format 21.1.8 / clang-tidy 21.1.8+22 / pmd / python 3.11.16）
 
-**cxx-ci：PASS，24.53s**（clean 0.00 / configure 1.26 / build 10.83 / test 12.45s；
-57/57 用例通过）。日志：`ci-logs/`。
+**cxx-ci：PASS，10.36s**（clean 0.00 / configure 0.53 / build 5.15 / test 4.67s；
+**57/57 用例通过**，build 0 警告）。日志：`ci-logs/`。
 
-**cxx-audit all：8 项全部执行（无 SKIPPED），94.83s**：
+**cxx-audit all：8 项全部执行（无 SKIPPED）**：
 
 | 检查 | 结果 | 数量/要点 |
 |---|---|---|
-| compat | **FAIL** | 219 条候选：cxx11 125、nested_class 60、lambda 13、move 11、rvalue_ref 8、enum_class 2（详见 `reports/compat.txt`；多数是逐字保留的 GCC 原文/兼容层/注释，属候选级提示） |
-| tidy（11 组全开） | **OK** | 55 个编译 TU，0 error，8061 warning，104 个头文件无编译命令被跳过（`reports/clang-tidy.txt`） |
-| cpd | **FAIL** | 145 组重复，最大 526 tokens / 83 行，涉及 50 个文件（容器族同构代码；`reports/cpd.txt`） |
+| compat | **FAIL（全仓基线）** | **220 条候选**（cxx11 / nested_class / lambda / move / rvalue_ref / enum_class；详见 `reports/compat.txt`；多数是逐字保留的 GCC 原文/兼容层/注释，属候选级提示；4dd47ea 时为 219，随容器代码增长） |
+| tidy（11 组全开） | **OK** | 55 个编译 TU，**0 error / 8146 warning**（只报告，不判失败），104 个头文件无编译命令被跳过（`reports/clang-tidy.txt`） |
+| cpd | **FAIL（全仓基线）** | **142 组**重复，最大 526 tokens / 83 行，涉及 50 个文件（容器族同构代码；`reports/cpd.txt`；4dd47ea 时为 145） |
 | asan | **BUILT** | 产物 `build/audit-asan/src/smoke` |
 | asan-test | **PASS** | 57/57 ctest 用例通过（ASan debug 构建；删除旧构建目录后复跑通过） |
 | ubsan | **BUILT** | 产物 `build/audit-ubsan/src/smoke` |
-| ubsan-test | **FAIL（真实 UB）** | 1/57 失败：`src/tests/container_set_test.cpp:219:16: runtime error: reference binding to null pointer of type 'value_type'`（真实缺陷，待 container-set/platform 修复） |
+| ubsan-test | **PASS** | 57/57 通过（历史：4dd47ea 时 1/57 失败 `container_set_test.cpp:219` 空引用，属真实 UB，已由 platform 任务修复为绑定真实对象） |
 | debug | **BUILT** | 产物 `build/audit-debug/src/smoke` |
 
 > 复跑提示：`build/audit-asan` 等构建目录若残留旧 main 的构建产物，asan-test 可能
 > 报 “ASan runtime does not come first in initial library list”；`rm -rf build/audit-*`
 > 后重跑即通过。CI/审计前清构建目录是最稳的。
 
-**cxx-standardize --check：63 个文件全部有差异，48.85s，失败 0**（`tidy_apply=false`，
-差异包含 clang-format 排版 + clang-tidy 命名报告，后者不会写入源文件）：
+**cxx-standardize --check（收尾后，仅排版口径）：processed 63 / changed 0 / unchanged 63 / failed 0**
+——全局排版提交（`d273387`）已把手写代码按 `config/clang-format` 统一，排版差异归零；
+`tidy_apply=false` 下 clang-tidy 命名建议仍只进报告、不写源文件。
 
-| 口径 | 文件数 | 耗时 | diff 规模 |
-|---|---|---|---|
-| 全配置（tidy 报告 + 排版） | 63 | 48.85s | diff 36341 行（+16037/−13576） |
-| 仅排版（`tidy=false`，即 `--apply` 实际会写的内容） | 63 | 3.95s | diff 33239 行（+14507/−12179） |
-
-分布：`src/tests` 占 31376/31518 行（最大 `container_vector_test.cpp` 2025 行），
-`example` 134 行，`src/src` 8 行。**不要 `--apply`**：本轮 6 个任务并行改码，排版统一
-由 lead 在全部合并后一次性执行（见 §7）。
+历史（4dd47ea，排版提交前）：63 个文件全部有差异，全配置 diff 36341 行、仅排版 diff 33239 行
+（`src/tests` 占 31376/31518 行，`example` 134 行，`src/src` 8 行）。
 
 ### 4.2 Windows（MSYS2 UCRT64 / g++ 16.2 / cmake 4.5 / ninja 1.13.2 / python 3.14 /
 clang-format 23.1.5 / clang-tidy 23.1.5）
@@ -159,8 +158,8 @@ cxx_tools 全部可运行（`PYTHONPATH` 指向同步到 `C:/Users/yxl/cxx14-win
 
 | 项 | 结果 |
 |---|---|
-| `cxx-ci -c config/ci.toml`（本分支 main 树） | configure OK；**build FAILED**：1 个致命错误 `src/tests/diamond_resource_test.cpp:23: fatal error: sys/socket.h: No such file or directory` + 17 个 `-Wlong-long` 警告（`functional_hash.hpp` LLP64 常量）→ test 跳过。**属项目已知 Windows 适配缺陷（platform 任务范围，feat/platform-modern 已修），非 cxx_tools 问题** |
-| 同上，platform 修复分支树（7b76c41 + config/） | **PASS 57/57，22.54s**（configure 2.22 / build 6.97 / test 13.34s）→ cxx_tools 在 Windows 端到端可用 |
+| `cxx-ci -c config/ci.toml`（最终 main 树 `d273387`） | **PASS 57/57**（configure/build/test 全 ok）→ cxx_tools 在 Windows 端到端可用 |
+| 历史（4dd47ea，platform 修复前） | build FAILED：`diamond_resource_test.cpp` 缺 `sys/socket.h` + 17 个 `-Wlong-long`；platform 修复分支树（7b76c41 + config/）已 PASS 57/57，后合入 main |
 | `cxx-audit --check-config` | ok；asan/ubsan/ubsan-test 按工具平台规则 SKIPPED（Windows 无 sanitizer 构建路径），compat/tidy/cpd/asan-test 需按工具文档另行准备工具 |
 | `cxx-standardize --check <file>` | 可用（clang-format/clang-tidy 23.1.5 均在 UCRT64 PATH） |
 
@@ -185,11 +184,11 @@ g++4.4.7 仍是 C++98 老编译器权威门禁；g++-9 用于现代编译器侧�
 | 能力 | 本机（g++15.2） | Windows（g++16.2） | el6（g++4.4.7 / g++-9） |
 |---|---|---|---|
 | cxx_tools 运行（python3.11+） | ✅ python3.11 | ✅ python3.14 | ✅ python3.11（/usr/local/bin） |
-| cxx-ci（CMake+CTest） | ✅ PASS 24.5s | ✅ PASS 22.5s（platform 修复树）；main 树受已知 Windows 缺陷失败 | ❌ cmake 3.6 无 `-S/-B` 且低于 3.16；✅ 用 `config/ci-el6.toml` 适配器驱动 `el6_ci.py`（两编译器 PASS） |
+| cxx-ci（CMake+CTest） | ✅ PASS 57/57（10.4s） | ✅ PASS 57/57（最终 main；platform 修复前 main 树曾失败） | ❌ cmake 3.6 无 `-S/-B` 且低于 3.16；✅ 用 `config/ci-el6.toml` 适配器驱动 `el6_ci.py`（两编译器 PASS） |
 | cxx-audit compat/tidy/cpd | ✅ 全部执行（compat/cpd FAIL，tidy OK） | ⚠️ 工具可跑；需 clang-tidy/pmd（UCRT64 有 clang-tidy，pmd 未验证） | ❌ 无 clang-tidy；compat/cpd 理论可跑但整套被 cmake 挡住 |
 | cxx-audit asan/ubSan 构建 | ✅ asan/ubSan/debug BUILT | ❌ 平台 SKIPPED | ❌ g++-9 缺 libasan/lubsan；cmake 3.6 挡住 |
-| cxx-audit asan-test/ubSan-test | ✅ asan-test PASS 57/57；ubSan-test 1 个真实 UB 失败 | ❌ 平台 SKIPPED | ❌ |
-| cxx-standardize 排版 | ✅ 63 文件，仅排版 3.95s | ✅（clang-format 23.1.5） | ❌（clang-format 3.4 过旧、无 clang-tidy） |
+| cxx-audit asan-test/ubSan-test | ✅ asan-test PASS 57/57；ubSan-test **PASS 57/57**（最终 main；4dd47ea 时曾有 1 个真实 UB 已修） | ❌ 平台 SKIPPED | ❌ |
+| cxx-standardize 排版 | ✅ 收尾复跑 changed 0（63 文件已统一；历史 4dd47ea 上仅排版 diff 3.3 万行） | ✅（clang-format 23.1.5） | ❌（clang-format 3.4 过旧、无 clang-tidy） |
 | cxx-standardize 命名报告（clang-tidy） | ✅（21/22） | ✅（23.1.5） | ❌ |
 | cxx-pkg | 不使用 | 不使用 | 不使用 |
 
@@ -237,7 +236,12 @@ g++4.4.7 仍是 C++98 老编译器权威门禁；g++-9 用于现代编译器侧�
 因此 `standardize.toml` 的 `paths` 只含 `src/src`、`src/tests`、`example`（手写代码）。
 `src/tests/negative/**` 的 `NEG-LINE` 注解依赖行号，同样不参与重排。
 
-## 7. standardize 收口流程（lead 合并后全局执行一次）
+## 7. standardize 收口流程（已由 lead 在合并后全局执行一次）
+
+> **状态：已执行**。lead 在各 feat 分支合并后执行了全仓排版，产出 commit `d273387`
+> （`style: 全局排版统一为 C++ 标准库（GCC/libstdc++）风格（cxx-standardize）`）；
+> 收尾复跑 `--check` 为 **processed 63 / changed 0 / unchanged 63 / failed 0**。
+> 下列流程保留作为复跑/维护参考。
 
 ```bash
 cd /home/yxl/桌面/cxx14-work/wt/<lead 合并后的树>      # 或主 clone
@@ -262,7 +266,7 @@ bash scripts/gate-linux.sh --repo . --cxx g++ --out logs/lead/gate-postfmt --job
 # el6 / Windows 按各端原门禁复跑；三端全绿后才能提交
 
 # 4) 提交
-git add -A && git commit -m "style: 全仓 clang-format（C++ 标准库/GNU 风格，仅手写代码）"
+git add -A && git commit -m "style: 全局排版统一为 C++ 标准库（GCC/libstdc++）风格（cxx-standardize）"
 bash /home/yxl/桌面/cxx14-work/scripts/push-to-pad.sh <分支>   # 禁止 git push pad
 ```
 

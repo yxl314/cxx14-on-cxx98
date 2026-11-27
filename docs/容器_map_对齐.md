@@ -1,6 +1,6 @@
 # map / multimap / unordered_map 对齐说明（task-28）
 
-> 任务：在纯 C++98 环境（`-std=c++98`，GCC 4.4.7 与 g++-9.1.1）提供 C++14 公开面的
+> 任务：在纯 C++98 环境（`-std=c++98`，GCC 4.4.7 与 GCC 9.1.1）提供 C++14 公开面的
 > `cxx14::map` / `cxx14::multimap` / `cxx14::unordered_map`。
 > 实现方式：**直接拷贝 GCC 6.4 libstdc++ 源码改造**（`bits/stl_map.h`、
 > `bits/stl_multimap.h`、`bits/unordered_map.h`，namespace `std` → `cxx14`），
@@ -8,7 +8,8 @@
 > `detail/container/hashtable.hpp`（`_Hashtable`），支撑层复用 task-22 的
 > `detail/container/*`。GCC 参考源只读：`src/third_party/gcc-6.4/include/c++/6/bits/`。
 >
-> 流程约定：honor / 开发机不编译不运行；全部编译、测试、valgrind 在 **el6** 完成。
+> 流程约定（历史）：pad / 开发机不编译不运行，全部编译、测试、valgrind 在 **el6** 完成；
+> 现为三端（本机/Windows/el6），pad 只做 git。
 
 ## 0. 交付清单
 
@@ -273,10 +274,10 @@ GCC 6.4 C++14 分支重做 hashtable 后**全部删除**：
 
 ## 7. el6 双编译器验证数据
 
-验证树：从 honor 分支导出干净树同步到 el6 `/tmp/container-map`；工具
+验证树：从 pad 分支导出干净树同步到 el6 `/tmp/container-map`；工具
 `src/tools/el6_ci.py`（等价 ctest 全门禁）。命令见 §8。
 
-| 项 | GCC 4.4.7（el6 默认） | g++-9.1.1（el6 /usr/local/bin/g++-9） |
+| 项 | GCC 4.4.7（el6 默认） | GCC 9.1.1（el6 /usr/local/bin/g++-9） |
 |---|---|---|
 | 自测 TU（src/tests/*.cpp） | **54/54 PASS** | **54/54 PASS** |
 | 编译警告（-Wall -Wextra -pedantic） | **0** | **0** |

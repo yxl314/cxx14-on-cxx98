@@ -12,6 +12,12 @@
 > `list.hpp` 3289 → 2961 行；`forward_list.hpp` 复核无 `__cplusplus` 分支（GCC 源
 > 本身是 C++11-only 实现），无需改码。
 
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
+
 ## 0. 交付清单
 
 | 文件 | 行数 | 内容 |
@@ -269,13 +275,13 @@ C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusp
 
 ## 5. el6 双编译器验证数据
 
-> 按用户流程约定：**honor 与开发机不再编译/运行**，全部编译、运行、测试在 el6
-> 执行（g++ 4.4.7 默认、g++-9.1.1 `/usr/local/bin/g++-9`，无 CMake，统一用
+> 按当时流程约定（历史）：**pad 与开发机不编译/运行**，全部编译、运行、测试在 el6
+> 执行（g++ 4.4.7 默认、GCC 9.1.1 `/usr/local/bin/g++-9`，无 CMake，统一用
 > `src/tools/el6_ci.py` 做 ctest 等价门禁；g++-9 无 sanitizer 运行库，用
 > valgrind-3.8.1 替代）。测试按 CMake INTERFACE 参数编译：
 > `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I src/include`（0 警告硬门禁）。
 >
-> 本轮基线：honor `main` = `fd0fdc4`（已含 list/deque/vector/array/关联容器/
+> 本轮基线：pad `main` = `fd0fdc4`（已含 list/deque/vector/array/关联容器/
 > adaptor 等）。本分支 `feat/container-forward-list-cxx14` 基于该基线提交，
 > 只替换 `forward_list.hpp`、扩充 `container_forward_list_test.cpp`、更新本文档。
 
@@ -294,13 +300,13 @@ C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusp
 `-fno-diagnostics-color`（GCC 4.4 不识别该选项，属**既有工具限制**，与本任务无关）；
 本轮用只过滤该选项的 argv 包装脚本（`/tmp/cxx44.sh`，仍调用 g++ 4.4.7）跑通
 137 项 → **PASS 72、FAIL-LIB 0**；直接 `--cxx g++` 时以 `--skip-gcc-tests` 跑
-前四项门禁，结果为 51/51、警告 0、负向 79/79、layout/audit 通过。
+前四项门禁（历史快照：当时 51 自测 / 79 负向），结果为 51/51、警告 0、负向 79/79、layout/audit 通过；最终为 54 自测 / 84 负向。
 
 ### 5.2 本任务测试的分档与消毒器替代
 
 | 项 | 结果 |
 |---|---|
-| `container_forward_list_test`（g++4.4.7 / g++-9.1.1，`-O2 -Wall -Wextra -pedantic`） | 编译 **0 警告**；运行 **all checks passed**（含 3000 步随机差分、tag+allocator 构造、tag 版 splice_after/merge） |
+| `container_forward_list_test`（g++4.4.7 / GCC 9.1.1，`-O2 -Wall -Wextra -pedantic`） | 编译 **0 警告**；运行 **all checks passed**（含 3000 步随机差分、tag+allocator 构造、tag 版 splice_after/merge） |
 | `container_forward_list_test` 行数 | 814 → **837 行**（新增 tag+allocator 构造与 tag 版 splice/merge 用例） |
 | valgrind-3.8.1（el6 无 ASAN/UBSAN 运行库） | **ERROR SUMMARY: 0 errors**；`All heap blocks were freed -- no leaks are possible` |
 
@@ -320,12 +326,12 @@ C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusp
 |---|---|
 | 本机 g++15.2，`gate-linux.sh --mode all --layout` | 自测 54/54（0 编译失败/0 运行失败）、负向 84/84、**C++14 差分 4/4**、布局通过；仅剩 23 处预存 move 测试告警（platform 基线） |
 | el6 g++ 4.4.7（权威），self + neg | **自测 54/54 PASS、0 警告；负向 84/84 PASS** → `GATE_RESULT: PASS` |
-| el6 g++-9.1.1，self + C++14 diff | **自测 54/54 PASS、0 警告；差分 4/4 PASS** |
+| el6 GCC 9.1.1，self + C++14 diff | **自测 54/54 PASS、0 警告；差分 4/4 PASS** |
 | windows g++ 16.2（CMake Release） | `container_list_test` / `container_forward_list_test` 编译 **0 error 0 warning**；整体 build 失败仅因 platform 基线（`diamond_resource_test.cpp` 缺 `sys/socket.h`、`functional_hash.hpp` 17 处 `-Wlong-long`），与本任务无关 |
 | probe_modes（clang++，C++98/11/14/17） | `list.hpp`/`forward_list.hpp` 0 错误 0 未登记告警（原 `list.hpp:1084 -Wc++20-extensions` 已消） |
 | probe_headers / probe_include_order | `cxx14/container/list.hpp`、`forward_list.hpp` 均 PASS；include_order 的 52 FAIL 全部为 smart_ptr/ext_shim（他人模块） |
 | C++14 差分根因 | 原 C++11 分支引用 `__make_move_if_noexcept_iterator`/`__alloc_on_copy`/`__alloc_on_move` 未定义 → 已由 `cxx14::move_if_noexcept` + `_M_move_assign` + 分配器契约落地，差分 2/4 → 4/4 |
-| el6 双编译器 `el6_ci.py`（g++4.4.7 / g++-9.1.1） | 两者均 **自测 54/54、警告 0、门禁全部通过、结论 PASS** |
+| el6 双编译器 `el6_ci.py`（g++4.4.7 / GCC 9.1.1） | 两者均 **自测 54/54、警告 0、门禁全部通过、结论 PASS** |
 | ASan / UBSan（g++15 手工） | `container_list_test`、`container_forward_list_test` 均 all checks passed、0 报告 |
 | valgrind（本机 3.26） | 两测试 ERROR SUMMARY: 0 errors、无泄漏 |
 | cxx-ci（main `e65f84b`） | **57/57 PASS**、build 0 警告（期间偶发失败为 vector `-O2` UB，归 vector 任务） |

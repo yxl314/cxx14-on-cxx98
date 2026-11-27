@@ -1,5 +1,6 @@
 # list/forward_list C++14 分支矩阵（GCC 6.4 → cxx14）
 
+> 排版范围：手写代码；移植头保持 GCC 原文镜像（行号可按锚点 grep 复核）。
 > 口径：按 `__cplusplus == 201402L` 求值每个 `#if/#elif` 选中分支；C++11 主分支/C++14 子分支保留并以
 > cxx14 设施落地；C++98-only 回退与 C++17+ 跳过；现版等价项标注“等价/保留”。
 - 生成日期：2026-11-27
@@ -17,6 +18,12 @@ grep -c '__cplusplus' stl_list.h list.tcc forward_list.h forward_list.tcc
 # “#if/#elif 总数”按 ^\s*#\s*(if|elif)\b 统计：
 # stl_list.h:39  list.tcc:10  forward_list.h:0  forward_list.tcc:0
 ```
+
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 总览
 
@@ -143,7 +150,7 @@ grep -c '__cplusplus' stl_list.h list.tcc forward_list.h forward_list.tcc
 |---|---|
 | 本机 g++15 `gate-linux.sh --mode all --layout` | 自测 54/54 编译+运行通过、负向 84/84、**C++14 差分 4/4**（改造前 2/4）、布局通过；仅剩 23 处预存 `-Wmismatched-new-delete`（5 个 move 测试，platform 任务基线） |
 | el6 g++ 4.4.7（权威老编译器，`gate-linux.sh`） | 自测 **54/54 PASS，0 警告**；负向 **84/84 PASS** → `GATE_RESULT: PASS` |
-| el6 g++-9.1.1 | 自测 **54/54 PASS，0 警告**；**C++14 差分 4/4 PASS**（`--cxx g++-9 --mode diff`） |
+| el6 GCC 9.1.1 | 自测 **54/54 PASS，0 警告**；**C++14 差分 4/4 PASS**（`--cxx g++-9 --mode diff`） |
 | windows g++ 16.2（CMake Release） | `container_list_test` / `container_forward_list_test` **编译 0 error 0 warning**；整体 BUILD_RC=1 仅来自 platform 基线：`diamond_resource_test.cpp: sys/socket.h` 缺失（1 fatal error）与 `functional_hash.hpp` 17 处 `-Wlong-long`，均非本任务文件；platform 修复后方可跑 ctest |
 | probe_modes（clang++，C++98/11/14/17 × 伞头 + 54 自测） | `container/list.hpp`、`forward_list.hpp` **0 错误 0 未登记告警**；仓库级剩余 26 FAIL 全部来自 `deque.hpp:2338`（deque 任务）等他人文件 |
 | probe_headers（88 项） | `cxx14/container/list.hpp`、`cxx14/container/forward_list.hpp` 均 **PASS**；全仓 5 FAIL 与 list 无关 |
@@ -186,7 +193,7 @@ rsync -az --delete -e "ssh -F $HOME/.ssh/config" wt/list/src/ el6:/tmp/cxx14-wor
 scp -F $HOME/.ssh/config scripts/gate-linux.sh el6:/tmp/gate-linux.sh
 ssh -F $HOME/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-list --cxx g++ --out /tmp/gate-list-dev --jobs 4 --mode self'
 ssh -F $HOME/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-list --cxx g++ --out /tmp/gate-list-dev-neg --jobs 4 --mode neg'
-# el6 新增 g++-9.1.1：自测 54/54 0 警告 PASS；C++14 差分 4/4 PASS
+# el6 新增 GCC 9.1.1：自测 54/54 0 警告 PASS；C++14 差分 4/4 PASS
 ssh -F $HOME/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-list --cxx g++-9 --out /tmp/gate-list-dev-g9diff --jobs 4 --mode diff'
 # el6 双编译器 el6_ci.py 全量门禁（lead 要求）
 ssh -F $HOME/.ssh/config el6 'cd /tmp/cxx14-work-list && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4'

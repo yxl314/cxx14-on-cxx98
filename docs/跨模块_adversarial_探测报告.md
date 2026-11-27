@@ -1,10 +1,11 @@
-# 跨模块 / 工程级 adversarial 探测报告（el6-only 复核版，F3–F8 修复）
+# 跨模块 / 工程级 adversarial 探测报告（el6 单机复核版，F3–F8 修复；现为三端）
 
 > 任务：task-21「跨模块工程级 adversarial 探测」+ lead 追加的 F3–F8 修复。
 > 分支：`feat/bughunt-cross`，已 `git rebase main` 到 **main = b6a0a70**（含其余 6 个分支的修复）；
 > 工程约束：不 push、不动 main、不合并；只改 `src/tools/`、`src/tests/cross/`、本报告（F3–F8 的库侧
 > 必要改动在 `include/` 的宏/防护层，属本任务明确要求）。
-> **流程：honor 与开发机本机都不编译/运行代码；所有编译、运行、测试在 el6 完成。**
+> **流程（历史：当时 pad 与开发机本机都不编译/运行，全部编译/运行/测试在 el6 完成；
+> 现为三端：本机 g++15.2 + Windows g++16.2 + el6 双编译器）。**
 > el6：CentOS 6.10 x86_64，4 核；**g++ 4.4.7（默认） + **/usr/local/bin/g++-9（GCC 9.1.1）；
 > Python 3.11（/usr/local/bin/python3.11）；无 CMake；valgrind 3.8.1（无 ASAN/UBSAN/TSAN 运行库）；
 > 清理 `/tmp` 后运行。
@@ -92,7 +93,7 @@
 ## 2. el6 验证方法
 
 ```bash
-# 在 el6 上，源码从 honor worktree 同步（开发机/honor 不编译）
+# 在 el6 上，源码从 pad 分支导出同步（历史流程：开发机不编译）
 ssh el6
 cd /tmp/wt-bughunt-cross     # el6 侧工作副本
 export LC_ALL=C LANG=C       # 编译诊断统一英文（GCC4.4.7 默认中文 locale 会破坏错误特征匹配）
@@ -112,7 +113,7 @@ python3.11 src/tools/replay_adapted_tests.py --repo . --adapted /tmp/run44 --cxx
 cp /tmp/r9.json /tmp/run9/cxx98/report.json
 python3.11 src/tools/replay_adapted_tests.py --repo . --adapted /tmp/run9 --cxx /usr/local/bin/g++-9 --jobs 2
 
-# 3) 探测脚本（全部在 el6 运行）
+# 3) 探测脚本（历史：当时全部在 el6 运行；现为三端）
 python3.11 src/tools/probe/probe_headers.py --repo src
 python3.11 src/tools/probe/probe_include_order.py --repo src --jobs 4
 python3.11 src/tools/probe/probe_odr.py --repo src
@@ -132,7 +133,7 @@ python3.11 src/tools/probe/probe_docs.py --repo src --gcc-report /tmp/r44.json
 | 3 | 多 TU ODR | 2/3/4 TU × -O0..-O3 × g++4.4.7/g++-9 + g++-9 LTO `-Wodr` + static 局部变量 = 30 | **30/30 PASS**，无重复符号/ODR 告警 |
 | 4 | 编译模式矩阵 | 伞头 + 39 自测 × C++98/11/14/17（4.4.7 仅 C++98；g++-9 全部）= 195 | **0 FAIL**；C++98 两编译器 **0 告警**；C++11+ 无库头告警（main 已修 `binary_function`），仅测试源码 `throw()`/sized-dealloc 告警（g++-9 c++11 6 条、c++14 12 条，测试侧） |
 | 5 | 消毒器 | valgrind memcheck（ASAN/UBSAN/TSAN N/A：el6 无运行库） | 33 个可跑用例 32 PASS、**1 真实发现 F13**、7 N/A（压测超时/运行库缺失） |
-| 6 | 平台矩阵（GCC4.4.7） | 头 19 + 自测 38 + 负向 57 + 原生重放 72 + 32 位探测 = 61 | **61/61 PASS**；32 位 **N/A**（缺 multilib：`gnu/stubs-32.h`/`crt1.o` 不存在） |
+| 6 | 平台矩阵（GCC4.4.7） | 头 19 + 自测 38 + 历史快照 57 负向 + 原生重放 72 + 32 位探测 = 61 | **61/61 PASS**；32 位 **N/A**（缺 multilib：`gnu/stubs-32.h`/`crt1.o` 不存在） |
 | 7 | GCC 原生 SKIP 边界挖掘 | 强制运行全部静态 SKIP（两编译器策略一致） | **0 假 SKIP**（io/dr1401 已修复；77990 为策略性 SKIP）、**0 负向缺口**（`shared_ptr/cons/void_neg` 已由 main 的 F1 修复正确拒绝）、`--no-auto-skip` 生效 |
 | 8 | 命名空间/宏污染 | 符号表 + 宏 dump | 无全局符号污染；旧式无前缀内部宏仅剩公开 `CXX14_PP_NARG` 对；其余内部宏统一 `CXX14_DETAIL_*` |
 | 9 | 文档-实现一致性 | 13 项机器校验 | 8 项 FAIL 均为 **README/对齐文档未随 main 合并更新（F9，lead 统一处理）；本报告数据已同步为 el6 实测 |
@@ -141,7 +142,7 @@ python3.11 src/tools/probe/probe_docs.py --repo src --gcc-report /tmp/r44.json
 
 ### 4.1 回归（el6 双编译器，均不变）
 
-| 门禁 | g++4.4.7 | g++-9.1.1 |
+| 门禁 | g++4.4.7 | GCC 9.1.1 |
 |---|---|---|
 | 自测（38 个 .cpp） | 39/39 PASS、0 警告 | 39/39 PASS、0 警告 |
 | negative_tests | 57/57 PASS | 57/57 PASS |

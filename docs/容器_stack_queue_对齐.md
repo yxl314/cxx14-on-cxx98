@@ -11,6 +11,12 @@
 > 删除 GCC/C++14 均不提供的六个比较运算符（唯一语义改动）。矩阵与差异说明见
 > [`容器_stack_queue_C++14分支矩阵.md`](容器_stack_queue_C++14分支矩阵.md)；本文件 §7 为复核摘要。
 
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
+
 ## 0. 交付清单
 
 | 文件 | 行数 | 内容 |
@@ -132,7 +138,7 @@
 
 ## 5. el6 双编译器验证数据（task-29 历史数据；本轮三端口径见 §7 与矩阵文档 §3）
 
-命令（honor/开发机不编译不运行）：
+命令（历史：当时 pad/开发机不编译不运行；现为三端）：
 
 ```bash
 cd /tmp/container-adaptor

@@ -1,18 +1,25 @@
 # deque 对齐报告（GCC 6.4 源码 → cxx14 C++98 改造）
 
-> 任务：task-26（容器任务③ deque）。分支 `feat/container-deque`，基于 honor `main 5030247`。
+> 任务：task-26（容器任务③ deque）。分支 `feat/container-deque`，基于 pad `main 5030247`。
 > 交付：`src/include/cxx14/container/deque.hpp`（3286 行）+ 聚合头追加 + 自测/负向/差分测试
 > + 本文件。
 >
-> 流程：按最新约定，所有编译/运行/测试只在 **el6**（CentOS 6.10，无 CMake）执行，
-> 用 `src/tools/el6_ci.py` 代替 ctest；honor 只做 git。el6 双编译器：
-> g++ 4.4.7（`g++`）与 g++ 9.1.1（`/usr/local/bin/g++-9`）；无 sanitizer 运行库，
+> 流程（历史：task-26 时点）：当时所有编译/运行/测试只在 **el6**（CentOS 6.10，无 CMake）
+> 执行，用 `src/tools/el6_ci.py` 代替 ctest；pad 只做 git。**现为三端验证**（本机 g++15.2 /
+> Windows g++16.2 / el6 双编译器），以 README 与 `docs/el6_gcc44验证.md` 为准。当时 el6 双编译器：
+> g++ 4.4.7（`g++`）与 GCC 9.1.1（`/usr/local/bin/g++-9`）；无 sanitizer 运行库，
 > 用 valgrind-3.8.1。
 >
 > **后续（task-3，2026-11-27）**：按 C++14 口径（`__cplusplus == 201402L` 下选中的
 > `#if/#elif` 分支）逐条复核并改造，43 处条件全部列入分支矩阵
 > [`容器_deque_C++14分支矩阵.md`](容器_deque_C++14分支矩阵.md)（stl_deque.h 30 + deque.tcc 13；
 > 保留 18 / 改写 10 / 跳过 6 / 等价 9）。本轮增量与验证见本文件 §9。
+
+> **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
+> （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
+> `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 1. 交付清单
 

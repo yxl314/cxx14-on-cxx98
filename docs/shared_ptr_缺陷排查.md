@@ -19,7 +19,7 @@
 | 2 | `unique_ptr<Y, D&>` → `shared_ptr` 时，删除器写成 `operator()(Y*&)` 无法编译 | 中（GCC 6.4 可编译的合法用法，移植版拒绝） | 引用型删除器 + 指针非 const 左值引用签名 | `src/tests/shared_ptr_bug_ref_deleter_test.cpp` |
 | 3 | C++11/14/17 下 `std::binary_function` 触发 `-Wdeprecated-declarations` | 低（告警，非运行期） | `less<shared_ptr>` / `owner_less<*>` 的实例化 TU | warning 探针（见 §3/§4；构建期 0 告警） |
 | 4 | **F1**：`shared_ptr<void> p((void*)0)` 本应编译失败却通过（丢失 GCC 6.4 的两条 `static_assert`） | 中高（类型安全/`delete void*` UB） | 裸 `void*` / 不完整类型构造 | `src/tests/negative/neg_shared_ptr_void_from_raw.cpp` + 正向 `shared_ptr_bug_void_raw_test.cpp` |
-| 5 | el6 g++-9.1.1 `-std=c++98` 下 `ext_shim_end.hpp` 的 `#pragma pop_macro` 触发 `-Wvariadic-macros` | 低（告警，阻断 g++-9 0 告警门禁） | 所有包含共享指针头的 TU | el6_ci 0 告警（g++ 4.4.7/9.1.1） |
+| 5 | el6 GCC 9.1.1 `-std=c++98` 下 `ext_shim_end.hpp` 的 `#pragma pop_macro` 触发 `-Wvariadic-macros` | 低（告警，阻断 g++-9 0 告警门禁） | 所有包含共享指针头的 TU | el6_ci 0 告警（g++ 4.4.7/9.1.1） |
 
 其余重点怀疑面（控制块并发、weak lock、异常回收、弱引用延迟释放、5~8 元参数、
 有状态分配器、aliasing/cast、`enable_shared_from_this` 多/虚继承、原子自由函数、
@@ -142,14 +142,14 @@ static_assert( sizeof(_Tp1) > 0, "incomplete type" );
 **回归**：
 - 负向：`src/tests/negative/neg_shared_ptr_void_from_raw.cpp`（NEG-EXPECT 命中
   `incomplete type`/`static_assertion<false>`，NEG-LINE 指向 `(void*)0` 构造行；
-  el6 g++4.4.7 与 g++-9.1.1 均 PASS）；
+  el6 g++4.4.7 与 GCC 9.1.1 均 PASS）；
 - 正向：`src/tests/shared_ptr_bug_void_raw_test.cpp` 守住所有合法 `shared_ptr<void>`
   用法（`int*` 裸指针、`shared_ptr<int>/<A>` 转换、别名构造、`weak_ptr<void>`、
   空指针/ reset/swap；18 checks），防止静态断言过度拒绝。
 
 ### 2.5 缺陷 5：el6 g++-9 `-Wvariadic-macros`（宏恢复阶段）
 
-**现象**：el6 g++-9.1.1 以 `-std=c++98 -Wall -Wextra -pedantic` 编译任何包含
+**现象**：el6 GCC 9.1.1 以 `-std=c++98 -Wall -Wextra -pedantic` 编译任何包含
 共享指针头的 TU，都会在 `detail/ext_shim_end.hpp` 的
 `#pragma pop_macro("__glibcxx_assert")` 处报
 `-Wvariadic-macros`。该告警由预处理器在 pop_macro 处发出，**不受
@@ -160,7 +160,7 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
 之前）加 `#pragma GCC system_header` + 原因注释，把该文件整体标记为系统头，
 定点屏蔽宏恢复动作产生的告警，不影响其它头（g++ 4.4/9、Clang 均接受该 pragma）。
 
-**验证**：el6 g++-9.1.1 的 `-Wvariadic-macros` 2 行 → 0；g++4.4.7 保持 0 告警。
+**验证**：el6 GCC 9.1.1 的 `-Wvariadic-macros` 2 行 → 0；g++4.4.7 保持 0 告警。
 （同机 g++-9 另发现 `unique_ptr.hpp:135` 的 `-Wc++11-compat` 属既有实现、不在本
 任务写权限内，已由 unique-dev task-19 的 `detail/nullptr_obj.hpp` 定点修复覆盖，
 见 §4.2。）
@@ -187,10 +187,10 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
 
 ---
 
-## 4. 验证矩阵（el6-only，最终验收环境）
+## 4. 验证矩阵（el6 单机，当时验收环境；现为三端）
 
-> 流程约定：honor 与开发机不再编译/运行代码，**所有编译/运行/测试在 el6
-> （CentOS 6.10，g++ 4.4.7 默认 + g++-9.1.1 `/usr/local/bin/g++-9`，无
+> 流程约定（历史）：当时 pad 与开发机不编译/运行代码，**所有编译/运行/测试在 el6
+> （CentOS 6.10，g++ 4.4.7 默认 + GCC 9.1.1 `/usr/local/bin/g++-9`，无
 > CMake、无 ASAN/UBSAN 运行库）执行**；消毒器由 valgrind-3.8.1 代替；统一门禁
 > 用 `src/tools/el6_ci.py`（等价 ctest：逐个编译运行 `src/tests/*.cpp`、负向、
 > layout、port_audit，并要求 0 告警）。
@@ -206,10 +206,10 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
   `shared_ptr_bug_void_raw_test`(18)、`shared_ptr_test`(191)、
   `diamond_resource_test`(63)、`shared_atomic_stress_test`（6 线程×3 万次 +
   shared_from_this 并发，1,076,884 checks）全部 0 错误、0 泄漏；
-- 负向（历史快照 49 例；当前 57/57）：含新增 `neg_shared_ptr_void_from_raw`（PASS）；
+- 负向（历史快照 49 例；当前 84/84）：含新增 `neg_shared_ptr_void_from_raw`（PASS）；
 - `port_audit.py`：结构覆盖齐全、可保留改动在门槛内；`check_layout.py`：合规。
 
-### 4.2 el6 g++-9.1.1
+### 4.2 el6 GCC 9.1.1
 
 - `python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2 --skip-gcc-tests`
   → 自测 **18/18**、negative **49/49**、layout、port_audit 全部通过；
@@ -220,18 +220,18 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
   `cxx14::nullptr` 对象抽到新 `src/include/cxx14/detail/nullptr_obj.hpp`
   （`#pragma GCC system_header`），`unique_ptr.hpp` 改为 include 该头。Lead 已在
   el6 原型验证该方案使 g++4.4.7/g++-9 双 0 警告；本任务整合后复验即可。
-- GCC 6.4 测试集（profile=cxx98，host 编译器 g++-9.1.1）：
-  **137 项，PASS 68 / FAIL-LIB 0**（其余为测试源码 C++11 / 硬 SKIP），与开发机
+- GCC 6.4 测试集（profile=cxx98，host 编译器 GCC 9.1.1）：
+  **137 项，历史快照 68 PASS / FAIL-LIB 0**（其余为测试源码 C++11 / 硬 SKIP），与开发机
   历史数据一致；g++4.4.7 宿主库无法编译 GCC6.4 testsuite 辅助头（环境限制）。
 
 ### 4.3 开发机历史数据（仅辅助参考，不作最终依据）
 
-首轮在开发机（g++15/clang22）曾验证：ctest（历史快照 20 项；当前 42/42）、GCC 68/68、负向（历史快照 48 例；当前 57/57）、
+首轮在开发机（g++15/clang22）曾验证：ctest（历史快照 20 项；当前 84/84）、GCC 68/68、负向（历史快照 48 例；当前 84/84）、
 ASAN/UBSAN 全绿、TSAN 0 warning、valgrind 无泄漏、与 `std::shared_ptr`（C++14）
 49 项语义差分 0 不一致、8 种编译器×标准组合 `-Wdeprecated-declarations -Werror`
 0 告警。最终结论以上述 el6 数据为准。
 
-## 5. 复现与回归命令（el6-only）
+## 5. 复现与回归命令（el6；当时流程，现为三端）
 
 ```bash
 # 源码同步到 el6:/tmp/shared-dev/ 后，在 el6 上执行：
@@ -247,7 +247,7 @@ python3.11 src/tools/run_negative_tests.py --repo src --cxx g++ --jobs 2
 # valgrind（代替 ASAN/UBSAN）
 valgrind -q --error-exitcode=9 --leak-check=full /tmp/void_raw
 
-# GCC 6.4 测试集（host 编译器 g++-9.1.1；g++4.4.7 宿主库不兼容 testsuite util）
+# GCC 6.4 测试集（host 编译器 GCC 9.1.1；g++4.4.7 宿主库不兼容 testsuite util）
 python3.11 src/tools/run_gcc_tests.py --profile cxx98 --jobs 2 --cxx /usr/local/bin/g++-9
 ```
 
