@@ -1,0 +1,270 @@
+#ifndef _CXX14_CONTAINER_STACK_HPP
+#define _CXX14_CONTAINER_STACK_HPP 1
+
+// ===========================================================================
+// cxx14/container/stack.hpp —— stack（LIFO 适配器）
+//
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_stack.h（335 行）
+// 保留类名/成员/接口顺序与文档注释结构；namespace std → cxx14。
+//
+// C++98 改造约定（与容器模块一致）：
+//   - 右值引用参数/构造 → cxx14::tag<T> 载体 + cxx14::move（move 模块）；
+//   - 变参 emplace → 0~8 元定长重载，委派底层容器 emplace_back（其内部用
+//     variadic::construct 就地构造；9 元及以上应编译失败，负向用例固化）；
+//   - constexpr/noexcept/=delete/using 别名/auto/decltype/initializer_list
+//     按库约定改写或不实现；C++17 废弃接口不实现；
+//   - 比较运算：GCC 原文用底层容器的 operator==/operator<（本库容器未提供
+//     容器级比较运算符），改为 cxx14::equal / cxx14::lexicographical_compare
+//     对 [begin,end) 逐元素比较（可观察语义一致，文档写明）；
+//   - swap：GCC C++11 起用 `using std::swap; swap(c, __s.c)` 走 ADL；
+//     这里保留同样的写法（本库容器有同模块非成员 swap，自定义容器可用
+//     std::swap 兜底）。
+// ===========================================================================
+
+#include <algorithm>	// C++98 标准头：std::swap（成员 swap 的兜底/转发）
+
+#include <cxx14/move/move.hpp>
+#include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/container/deque.hpp>
+
+namespace cxx14
+{
+
+// 适配器比较的私有助手（前缀 __stack_ 避免与其它容器头的文件级助手
+// 重名；allocator 实参经 ADL 查找时不会二义）。
+namespace container_adaptor_detail
+{
+
+template <typename _Sequence>
+inline bool
+__stack_equal(const _Sequence &__x, const _Sequence &__y)
+{
+	return cxx14::equal(__x.begin(), __x.end(), __y.begin(), __y.end());
+}
+
+template <typename _Sequence>
+inline bool
+__stack_less(const _Sequence &__x, const _Sequence &__y)
+{
+	return cxx14::lexicographical_compare(__x.begin(), __x.end(),
+										  __y.begin(), __y.end());
+}
+
+} // namespace container_adaptor_detail
+
+template <typename _Tp, typename _Sequence = cxx14::deque<_Tp> >
+class stack
+{
+	typedef typename _Sequence::value_type _Sequence_value_type;
+	typedef typename _Sequence::reference _Sequence_reference;
+	typedef typename _Sequence::const_reference _Sequence_const_reference;
+
+	template <typename _Tp1, typename _Seq1>
+	friend bool
+	operator==(const stack<_Tp1, _Seq1> &, const stack<_Tp1, _Seq1> &);
+
+	template <typename _Tp1, typename _Seq1>
+	friend bool
+	operator<(const stack<_Tp1, _Seq1> &, const stack<_Tp1, _Seq1> &);
+
+  public:
+	typedef typename _Sequence::value_type value_type;
+	typedef typename _Sequence::reference reference;
+	typedef typename _Sequence::const_reference const_reference;
+	typedef typename _Sequence::size_type size_type;
+	typedef _Sequence container_type;
+
+  protected:
+	_Sequence c;
+
+  public:
+	/** @brief 默认构造（不实例化底层容器拷贝，支持仅 tag 可移动元素）。 */
+	stack() : c()
+	{
+	}
+
+	/** @brief 由底层容器显式构造（C++14 stack(const Container&)）。 */
+	explicit
+	stack(const _Sequence &__c)
+		: c(__c)
+	{
+	}
+
+	/** C++14 移动构造的载体形态（C++98 无右值引用）。 */
+	stack(const cxx14::tag<stack> &__x)
+		: c(cxx14::move(__x.get().c))
+	{
+	}
+
+	stack &
+	operator=(const cxx14::tag<stack> &__x)
+	{
+		c = cxx14::move(__x.get().c);
+		return *this;
+	}
+
+	bool
+	empty() const
+	{
+		return c.empty();
+	}
+
+	size_type
+	size() const
+	{
+		return c.size();
+	}
+
+	reference
+	top()
+	{
+		return c.back();
+	}
+
+	const_reference
+	top() const
+	{
+		return c.back();
+	}
+
+	void
+	push(const value_type &__x)
+	{
+		c.push_back(__x);
+	}
+
+	/** C++14 push(T&&) 的载体形态：底层容器 tag 重载完成转移。 */
+	void
+	push(const cxx14::tag<value_type> &__x)
+	{
+		c.push_back(__x);
+	}
+
+      void
+      emplace()
+      {
+		c.emplace_back();
+      }
+
+      template <typename _A1>
+      void
+      emplace(const _A1& __a1)
+      {
+		c.emplace_back(__a1);
+      }
+
+      template <typename _A1, typename _A2>
+      void
+      emplace(const _A1& __a1, const _A2& __a2)
+      {
+		c.emplace_back(__a1, __a2);
+      }
+
+      template <typename _A1, typename _A2, typename _A3>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+      {
+		c.emplace_back(__a1, __a2, __a3);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+      {
+		c.emplace_back(__a1, __a2, __a3, __a4);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      {
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+      {
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+      {
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      void
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      {
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+      }
+
+	void
+	pop()
+	{
+		c.pop_back();
+	}
+
+	void
+	swap(stack &__s)
+	{
+		using std::swap;
+		swap(c, __s.c);
+	}
+};
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator==(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return container_adaptor_detail::__stack_equal(__x.c, __y.c);
+}
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator<(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return container_adaptor_detail::__stack_less(__x.c, __y.c);
+}
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator!=(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return !(__x == __y);
+}
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator>(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return __y < __x;
+}
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator<=(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return !(__y < __x);
+}
+
+template <typename _Tp, typename _Seq>
+inline bool
+operator>=(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
+{
+	return !(__x < __y);
+}
+
+template <typename _Tp, typename _Seq>
+inline void
+swap(stack<_Tp, _Seq> &__x, stack<_Tp, _Seq> &__y)
+{
+	__x.swap(__y);
+}
+
+} // namespace cxx14
+
+#endif // _CXX14_CONTAINER_STACK_HPP

@@ -42,10 +42,14 @@
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
-// ---- 容器公共细头（六个容器任务各自追加；当前：deque / vector / array）----
+// ---- 容器公共细头（六个容器任务各自追加；当前：deque / vector / array /
+//      stack / queue / priority_queue）----
 #include <cxx14/container/deque.hpp>
 #include <cxx14/container/vector.hpp>
 #include <cxx14/container/array.hpp>
+#include <cxx14/container/stack.hpp>
+#include <cxx14/container/queue.hpp>
+#include <cxx14/container/priority_queue.hpp>
 
 
 // ---- 容器公共细头（本任务追加：list / forward_list）----
