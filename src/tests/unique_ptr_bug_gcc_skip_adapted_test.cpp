@@ -6,9 +6,10 @@
 // （对应 src/third_party/gcc-6.4/testsuite/20_util/unique_ptr/）：
 //
 //   1) comparison/dr1401.cc     —— 与 nullptr 的六个比较运算符（单对象/数组）
-//   2) hash/1.cc                —— cxx14::hash<unique_ptr> 与 hash<pointer> 一致
-//   3) assign/48635.cc          —— 引用形删除器移动赋值走“拷贝赋值”而非移动赋值
-//   4) requirements/pointer_type.cc / pointer_type_array.cc
+//   2) hash/1.cc                —— cxx14::hash<unique_ptr> 与 hash<pointer>
+//   一致 3) assign/48635.cc          ——
+//   引用形删除器移动赋值走“拷贝赋值”而非移动赋值 4)
+//   requirements/pointer_type.cc / pointer_type_array.cc
 //                               —— pointer 成员类型（含 D::pointer）静态检查
 //                                  （类花式指针的可用性另见
 //                                    unique_ptr_bug_fancy_pointer_test.cpp）
@@ -31,7 +32,7 @@ namespace uptest_skip
 int g_failures = 0;
 
 void
-check_impl(bool __cond, const char* __expr, const char* __file, int __line)
+check_impl(bool __cond, const char *__expr, const char *__file, int __line)
 {
   if (!__cond)
     {
@@ -83,10 +84,10 @@ test_dr1401_nonnull()
   CHECK(!(ptr1 == cxx14::nullptr));
   CHECK(!(cxx14::nullptr == ptr1));
   // 与 std::less 的全序结果一致（std::unique_ptr 的 operator< 语义）
-  CHECK((ptr1 < ptr2) == std::less<int*>()(ptr1.get(), ptr2.get()));
-  CHECK((ptr1 <= ptr2) == !std::less<int*>()(ptr2.get(), ptr1.get()));
-  CHECK((ptr1 > ptr2) == std::less<int*>()(ptr2.get(), ptr1.get()));
-  CHECK((ptr1 >= ptr2) == !std::less<int*>()(ptr1.get(), ptr2.get()));
+  CHECK((ptr1 < ptr2) == std::less<int *>()(ptr1.get(), ptr2.get()));
+  CHECK((ptr1 <= ptr2) == !std::less<int *>()(ptr2.get(), ptr1.get()));
+  CHECK((ptr1 > ptr2) == std::less<int *>()(ptr2.get(), ptr1.get()));
+  CHECK((ptr1 >= ptr2) == !std::less<int *>()(ptr1.get(), ptr2.get()));
   CHECK(!(ptr1 < cxx14::nullptr));
   CHECK(ptr1 > cxx14::nullptr);
   CHECK(cxx14::nullptr < ptr1);
@@ -108,7 +109,7 @@ test_dr1401_array()
   CHECK(ptr1 <= cxx14::nullptr);
   CHECK(!(ptr1 < cxx14::nullptr));
 
-  int* raw = new int[2];
+  int *raw = new int[2];
   cxx14::unique_ptr<int[]> ptr3(raw);
   CHECK(ptr3 != cxx14::nullptr);
   CHECK(cxx14::nullptr != ptr3);
@@ -118,12 +119,13 @@ test_dr1401_array()
   CHECK(ptr3 >= ptr3);
 }
 
-/* ───────────── 2) hash/1.cc：hash<unique_ptr> 与 hash<pointer> 一致 ───────────── */
+/* ───────────── 2) hash/1.cc：hash<unique_ptr> 与 hash<pointer> 一致
+ * ───────────── */
 
 struct HashT
 {
   int v;
-  HashT() : v(0) { }
+  HashT() : v(0) {}
 };
 
 void
@@ -144,7 +146,8 @@ test_hash_1()
   CHECK(hu0(u2) == hp0(u2.get()));
 }
 
-/* ───────────── 3) assign/48635.cc：引用删除器移动赋值 = 拷贝赋值 ───────────── */
+/* ───────────── 3) assign/48635.cc：引用删除器移动赋值 = 拷贝赋值 ─────────────
+ */
 
 struct CountingDeleter
 {
@@ -154,20 +157,24 @@ struct CountingDeleter
 
   int tag;
 
-  CountingDeleter() : tag(0) { }
-  explicit CountingDeleter(int __t) : tag(__t) { }
-  CountingDeleter(const CountingDeleter& __o) : tag(__o.tag) { ++copies; }
+  CountingDeleter() : tag(0) {}
+  explicit CountingDeleter(int __t) : tag(__t) {}
+  CountingDeleter(const CountingDeleter &__o) : tag(__o.tag) { ++copies; }
 
-  CountingDeleter&
-  operator=(const CountingDeleter& __o)
+  CountingDeleter &
+  operator=(const CountingDeleter &__o)
   {
     ++copy_assigns;
     tag = __o.tag;
     return *this;
   }
 
-  template<typename _Tp>
-  void operator()(_Tp* __p) const { delete __p; }
+  template <typename _Tp>
+  void
+  operator()(_Tp *__p) const
+  {
+    delete __p;
+  }
 };
 
 int CountingDeleter::copy_assigns = 0;
@@ -183,9 +190,9 @@ test_48635()
 
   CountingDeleter d(7);
   {
-    cxx14::unique_ptr<int, CountingDeleter&> p1(0, d);
-    cxx14::unique_ptr<int, CountingDeleter&> p2(0, d);
-    p2 = cxx14::move(p1);		// 引用删除器：赋值 &d = &d（拷贝赋值）
+    cxx14::unique_ptr<int, CountingDeleter &> p1(0, d);
+    cxx14::unique_ptr<int, CountingDeleter &> p2(0, d);
+    p2 = cxx14::move(p1); // 引用删除器：赋值 &d = &d（拷贝赋值）
     CHECK(CountingDeleter::copy_assigns == 1);
     CHECK(CountingDeleter::move_assigns == 0);
     CHECK(d.tag == 7);
@@ -194,8 +201,8 @@ test_48635()
   // 数组形制同上
   CountingDeleter::copy_assigns = 0;
   {
-    cxx14::unique_ptr<int[], CountingDeleter&> p1a(0, d);
-    cxx14::unique_ptr<int[], CountingDeleter&> p2a(0, d);
+    cxx14::unique_ptr<int[], CountingDeleter &> p1a(0, d);
+    cxx14::unique_ptr<int[], CountingDeleter &> p2a(0, d);
     p2a = cxx14::move(p1a);
     CHECK(CountingDeleter::copy_assigns == 1);
     CHECK(CountingDeleter::move_assigns == 0);
@@ -206,13 +213,19 @@ test_48635()
 
 struct VoidDel
 {
-  void operator()(void*) const { }
+  void
+  operator()(void *) const
+  {
+  }
 };
 
 struct CharPtrDel
 {
-  typedef char* pointer;
-  void operator()(pointer) const { }
+  typedef char *pointer;
+  void
+  operator()(pointer) const
+  {
+  }
 };
 
 void
@@ -221,26 +234,26 @@ test_pointer_type()
   typedef cxx14::unique_ptr<int> up;
   typedef cxx14::unique_ptr<int, VoidDel> upA;
   typedef cxx14::unique_ptr<int, CharPtrDel> upB;
-  typedef cxx14::unique_ptr<int, VoidDel&> upAr;
-  typedef cxx14::unique_ptr<int, CharPtrDel&> upBr;
+  typedef cxx14::unique_ptr<int, VoidDel &> upAr;
+  typedef cxx14::unique_ptr<int, CharPtrDel &> upBr;
 
-  CHECK((cxx14::is_same<up::pointer, int*>::value));
-  CHECK((cxx14::is_same<upA::pointer, int*>::value));
-  CHECK((cxx14::is_same<upB::pointer, char*>::value));
-  CHECK((cxx14::is_same<upAr::pointer, int*>::value));
-  CHECK((cxx14::is_same<upBr::pointer, char*>::value));
+  CHECK((cxx14::is_same<up::pointer, int *>::value));
+  CHECK((cxx14::is_same<upA::pointer, int *>::value));
+  CHECK((cxx14::is_same<upB::pointer, char *>::value));
+  CHECK((cxx14::is_same<upAr::pointer, int *>::value));
+  CHECK((cxx14::is_same<upBr::pointer, char *>::value));
 
   typedef cxx14::unique_ptr<int[]> upa;
   typedef cxx14::unique_ptr<int[], VoidDel> upaA;
   typedef cxx14::unique_ptr<int[], CharPtrDel> upaB;
-  typedef cxx14::unique_ptr<int[], VoidDel&> upaAr;
-  typedef cxx14::unique_ptr<int[], CharPtrDel&> upaBr;
+  typedef cxx14::unique_ptr<int[], VoidDel &> upaAr;
+  typedef cxx14::unique_ptr<int[], CharPtrDel &> upaBr;
 
-  CHECK((cxx14::is_same<upa::pointer, int*>::value));
-  CHECK((cxx14::is_same<upaA::pointer, int*>::value));
-  CHECK((cxx14::is_same<upaB::pointer, char*>::value));
-  CHECK((cxx14::is_same<upaAr::pointer, int*>::value));
-  CHECK((cxx14::is_same<upaBr::pointer, char*>::value));
+  CHECK((cxx14::is_same<upa::pointer, int *>::value));
+  CHECK((cxx14::is_same<upaA::pointer, int *>::value));
+  CHECK((cxx14::is_same<upaB::pointer, char *>::value));
+  CHECK((cxx14::is_same<upaAr::pointer, int *>::value));
+  CHECK((cxx14::is_same<upaBr::pointer, char *>::value));
 }
 
 } // namespace uptest_skip
@@ -261,6 +274,6 @@ main()
       return 0;
     }
   std::printf("unique_ptr_bug_gcc_skip_adapted_test: %d failure(s)\n",
-	      uptest_skip::g_failures);
+              uptest_skip::g_failures);
   return 1;
 }

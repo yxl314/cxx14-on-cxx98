@@ -3,7 +3,8 @@
 //
 // cxx14::shared_ptr / weak_ptr / shared_ptr_atomic 的并发对抗性自测：
 //   * 多线程对同一个 shared_ptr 槽只用 cxx14::atomic_load/store/exchange/
-//     compare_exchange 访问（shared_ptr_atomic 的自由函数 + _Sp_locker 自旋锁池）；
+//     compare_exchange 访问（shared_ptr_atomic 的自由函数 + _Sp_locker
+//     自旋锁池）；
 //   * 普通拷贝/赋值/reset 与原子操作混合，weak_ptr::lock 与 make_shared 竞争；
 //   * enable_shared_from_this::shared_from_this 并发调用；
 //   * 结束后验证：构造 == 析构（计数不漂移）、无人为泄漏、use_count 归零。
@@ -27,7 +28,7 @@ static long g_checks = 0;
 static long g_failures = 0;
 
 static void
-check_impl(bool __ok, const char* __what, int __line)
+check_impl(bool __ok, const char *__what, int __line)
 {
   __sync_fetch_and_add(&g_checks, 1);
   if (!__ok)
@@ -104,10 +105,10 @@ struct Worker
   int id;
 };
 
-static void*
-slot_worker(void* __arg)
+static void *
+slot_worker(void *__arg)
 {
-  Worker* w = static_cast<Worker*>(__arg);
+  Worker *w = static_cast<Worker *>(__arg);
   wait_all_ready();
 
   for (int i = 0; i < w->iters; ++i)
@@ -116,13 +117,13 @@ slot_worker(void* __arg)
       CHECK(s.get() != 0);
       CHECK(s->v == 7);
 
-      cxx14::shared_ptr<Payload> s2(s);          // 普通拷贝：加引用
-      cxx14::weak_ptr<Payload> wp(s2);           // weak 加引用
+      cxx14::shared_ptr<Payload> s2(s); // 普通拷贝：加引用
+      cxx14::weak_ptr<Payload> wp(s2);  // weak 加引用
       cxx14::shared_ptr<Payload> locked = wp.lock();
       CHECK(locked.get() == s2.get());
       CHECK(locked->v == 7);
 
-      cxx14::weak_ptr<Payload> w2(g_weak);       // 跨线程 weak 拷贝
+      cxx14::weak_ptr<Payload> w2(g_weak); // 跨线程 weak 拷贝
       CHECK(!w2.expired());
 
       if ((i & 15) == 0)
@@ -130,16 +131,16 @@ slot_worker(void* __arg)
           // CAS：成功/失败都合法；失败时 expected 必须被更新为当前值
           cxx14::shared_ptr<Payload> expected = s;
           cxx14::shared_ptr<Payload> desired = cxx14::make_shared<Payload>(7);
-          bool ok = cxx14::atomic_compare_exchange_strong(&g_slot, &expected,
-                                                          desired);
+          bool ok = cxx14::atomic_compare_exchange_strong(
+            &g_slot, &expected, desired);
           // 成功/失败都是合法结果；失败时 expected 已被原子函数更新为当时
           // 的当前值（这里不再回头读 g_slot，避免与其它线程的后续替换混淆）。
           CHECK(ok ? desired.get() != 0 : expected.get() != 0);
         }
       if ((i & 31) == 0)
         {
-          cxx14::shared_ptr<Payload> old =
-              cxx14::atomic_exchange(&g_slot, cxx14::make_shared<Payload>(7));
+          cxx14::shared_ptr<Payload> old
+            = cxx14::atomic_exchange(&g_slot, cxx14::make_shared<Payload>(7));
           CHECK(old.get() != 0);
         }
       if ((i & 63) == 0)
@@ -151,10 +152,10 @@ slot_worker(void* __arg)
   return 0;
 }
 
-static void*
-esft_worker(void* __arg)
+static void *
+esft_worker(void *__arg)
 {
-  Worker* w = static_cast<Worker*>(__arg);
+  Worker *w = static_cast<Worker *>(__arg);
   wait_all_ready();
   for (int i = 0; i < w->iters; ++i)
     {
@@ -166,8 +167,7 @@ esft_worker(void* __arg)
 }
 
 static int
-run_phase(void* (*__fn)(void*), int __threads, int __iters,
-          const char* __name)
+run_phase(void *(*__fn)(void *), int __threads, int __iters, const char *__name)
 {
   pthread_t tids[8];
   Worker workers[8];
@@ -229,6 +229,9 @@ main()
 
   std::printf("shared_atomic_stress_test: %ld checks, %ld failures, "
               "ctor=%ld dtor=%ld\n",
-              g_checks, g_failures, g_ctor, g_dtor);
+              g_checks,
+              g_failures,
+              g_ctor,
+              g_dtor);
   return g_failures == 0 && g_ctor == g_dtor ? 0 : 1;
 }

@@ -37,44 +37,59 @@ typedef void (*fn2)(int, int);
 typedef int (*fn3)(const char *, double, long);
 
 /* 1~8 元：统一入口与固定元数宏完全同型 */
-SA(u1, (cxx14::detail::same<CXX14_TYPELIST(int), CXX14_TYPELIST_1(int)>::value));
-SA(u2, (cxx14::detail::same<CXX14_TYPELIST(int, char), CXX14_TYPELIST_2(int, char)>::value));
-SA(u3, (cxx14::detail::same<CXX14_TYPELIST(int, char, double),
-							CXX14_TYPELIST_3(int, char, double)>::value));
-SA(u4, (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long),
-							CXX14_TYPELIST_4(int, char, double, long)>::value));
-SA(u5, (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long, short),
-							CXX14_TYPELIST_5(int, char, double, long, short)>::value));
-SA(u6, (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long, short, unsigned),
-							CXX14_TYPELIST_6(int, char, double, long, short,
-											 unsigned)>::value));
-SA(u7, (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long, short, unsigned,
-										   float),
-							CXX14_TYPELIST_7(int, char, double, long, short,
-											 unsigned, float)>::value));
-SA(u8, (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long, short, unsigned,
-										   float, bool),
-							CXX14_TYPELIST_8(int, char, double, long, short,
-											 unsigned, float, bool)>::value));
+SA(u1,
+   (cxx14::detail::same<CXX14_TYPELIST(int), CXX14_TYPELIST_1(int)>::value));
+SA(u2,
+   (cxx14::detail::same<CXX14_TYPELIST(int, char),
+                        CXX14_TYPELIST_2(int, char)>::value));
+SA(u3,
+   (cxx14::detail::same<CXX14_TYPELIST(int, char, double),
+                        CXX14_TYPELIST_3(int, char, double)>::value));
+SA(u4,
+   (cxx14::detail::same<CXX14_TYPELIST(int, char, double, long),
+                        CXX14_TYPELIST_4(int, char, double, long)>::value));
+SA(u5,
+   (cxx14::detail::same<
+     CXX14_TYPELIST(int, char, double, long, short),
+     CXX14_TYPELIST_5(int, char, double, long, short)>::value));
+SA(u6,
+   (cxx14::detail::same<
+     CXX14_TYPELIST(int, char, double, long, short, unsigned),
+     CXX14_TYPELIST_6(int, char, double, long, short, unsigned)>::value));
+SA(
+  u7,
+  (cxx14::detail::same<
+    CXX14_TYPELIST(int, char, double, long, short, unsigned, float),
+    CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float)>::value));
+SA(u8,
+   (cxx14::detail::same<
+     CXX14_TYPELIST(int, char, double, long, short, unsigned, float, bool),
+     CXX14_TYPELIST_8(
+       int, char, double, long, short, unsigned, float, bool)>::value));
 
 /* 函数指针实参：1/2/8 元 */
 SA(fn_a, (cxx14::tuple_size<CXX14_TYPELIST(fn2)>::value == 1));
-SA(fn_b, (cxx14::detail::same<CXX14_TYPELIST(fn3, fn2),
-							  cxx14::typelist<fn3, cxx14::typelist<fn2, cxx14::null_type> > >::value));
-SA(fn_c, (cxx14::tuple_size<
-			  CXX14_TYPELIST(fn2, fn2, fn2, fn2, fn2, fn2, fn2, fn2)>::value
-		  == 8));
-SA(fn_c_tail, (cxx14::detail::same<
-				   cxx14::tuple_element<7, CXX14_TYPELIST(fn2, fn2, fn2, fn2,
-														  fn2, fn2, fn2, fn2)>::type,
-				   fn2>::value));
+SA(fn_b,
+   (cxx14::detail::same<
+     CXX14_TYPELIST(fn3, fn2),
+     cxx14::typelist<fn3, cxx14::typelist<fn2, cxx14::null_type> > >::value));
+SA(fn_c,
+   (cxx14::tuple_size<
+      CXX14_TYPELIST(fn2, fn2, fn2, fn2, fn2, fn2, fn2, fn2)>::value
+    == 8));
+SA(fn_c_tail,
+   (cxx14::detail::same<
+     cxx14::tuple_element<
+       7,
+       CXX14_TYPELIST(fn2, fn2, fn2, fn2, fn2, fn2, fn2, fn2)>::type,
+     fn2>::value));
 
 /* 固定元数宏嵌套（内层不产生裸逗号之外的展开问题：固定宏直接用，安全） */
 typedef CXX14_TYPELIST_2(CXX14_TYPELIST_1(int), char) nested_fixed;
 SA(nested, (cxx14::tuple_size<nested_fixed>::value == 2));
 SA(nested_head,
    (cxx14::detail::same<cxx14::tuple_element<0, nested_fixed>::type,
-						CXX14_TYPELIST_1(int)>::value));
+                        CXX14_TYPELIST_1(int)>::value));
 
 /* 同一 TU 重复展开：两次得到同一类型 */
 typedef CXX14_TYPELIST(int, char) rep_a;
@@ -83,19 +98,20 @@ SA(repeated, (cxx14::detail::same<rep_a, rep_b>::value));
 
 /* NARG 直接计数：1 / 3 / 8 / 16 */
 #if CXX14_PP_NARG(a) != 1
-# error "NARG(a) != 1"
+#error "NARG(a) != 1"
 #endif
 #if CXX14_PP_NARG(a, b, c) != 3
-# error "NARG(a,b,c) != 3"
+#error "NARG(a,b,c) != 3"
 #endif
 #if CXX14_PP_NARG(a, b, c, d, e, f, g, h) != 8
-# error "NARG(8 个) != 8"
+#error "NARG(8 个) != 8"
 #endif
 #if CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p) != 16
-# error "NARG(16 个) != 16"
+#error "NARG(16 个) != 16"
 #endif
 
-int main()
+int
+main()
 {
-	return 0;
+  return 0;
 }

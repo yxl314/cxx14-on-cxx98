@@ -18,7 +18,7 @@ struct tt_empty
 
 struct tt_non_empty
 {
-	int member;
+  int member;
 };
 
 struct tt_base
@@ -44,22 +44,22 @@ struct tt_unrelated
 /* 联合类型：成员指针技巧无法与类区分（已知近似，见 is_class 注释）。 */
 union tt_union
 {
-	int member;
+  int member;
 };
 
 struct tt_convert_target
 {
-	tt_convert_target(int);
+  tt_convert_target(int);
 };
 
 struct tt_convert_source
 {
-	operator int() const;
+  operator int() const;
 };
 
 enum tt_enum
 {
-	tt_enum_value = 0
+  tt_enum_value = 0
 };
 
 /* cv 限定函数类型（C++11 术语 abominable function）：C++98 无法直接书写
@@ -77,38 +77,39 @@ typedef void (tt_base::*tt_member_vararg_cv_fn)(int, ...) const;
 template <typename T>
 struct tt_has_type
 {
-	template <typename U>
-	static char test(typename U::type *);
+  template <typename U>
+  static char test(typename U::type *);
 
-	template <typename U>
-	static char (&test(...))[2];
+  template <typename U>
+  static char (&test(...))[2];
 
-	enum
-	{
-		value = sizeof(test<T>(0)) == 1 ? 1 : 0
-	};
+  enum
+  {
+    value = sizeof(test<T>(0)) == 1 ? 1 : 0
+  };
 };
 
-/* ─────────────────────── integral_constant / 布尔常量 ─────────────────────── */
+/* ─────────────────────── integral_constant / 布尔常量 ───────────────────────
+ */
 
 CXX14_STATIC_ASSERT((cxx14::integral_constant<int, 7>::value == 7), ic_value_);
 CXX14_STATIC_ASSERT((cxx14::integral_constant<bool, true>::value), ic_bool_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::integral_constant<int, 7>::value_type, int>::value),
-	ic_value_type_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::integral_constant<int, 7>::type,
-	                cxx14::integral_constant<int, 7> >::value),
-	ic_type_);
+  (cxx14::is_same<cxx14::integral_constant<int, 7>::value_type, int>::value),
+  ic_value_type_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::integral_constant<int, 7>::type,
+                                    cxx14::integral_constant<int, 7> >::value),
+                    ic_type_);
 CXX14_STATIC_ASSERT((cxx14::bool_constant<true>::value), bool_true_);
 CXX14_STATIC_ASSERT((!cxx14::bool_constant<false>::value), bool_false_);
 CXX14_STATIC_ASSERT((cxx14::true_type::value), true_type_);
 CXX14_STATIC_ASSERT((!cxx14::false_type::value), false_type_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::true_type, cxx14::bool_constant<true> >::value),
-	true_type_alias_);
+  (cxx14::is_same<cxx14::true_type, cxx14::bool_constant<true> >::value),
+  true_type_alias_);
 
-/* ────────────────────────────── enable_if / conditional ─────────────────────── */
+/* ────────────────────────────── enable_if / conditional
+ * ─────────────────────── */
 
 CXX14_STATIC_ASSERT((tt_has_type<cxx14::enable_if<true, int> >::value),
                     enable_if_true_);
@@ -117,22 +118,22 @@ CXX14_STATIC_ASSERT((!tt_has_type<cxx14::enable_if<false, int> >::value),
 CXX14_STATIC_ASSERT((!tt_has_type<cxx14::enable_if<false> >::value),
                     enable_if_false_default_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::enable_if<true, int>::type, int>::value),
-	enable_if_type_);
+  (cxx14::is_same<cxx14::enable_if<true, int>::type, int>::value),
+  enable_if_type_);
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::conditional<true, int, long>::type, int>::value),
-	conditional_true_);
+  (cxx14::is_same<cxx14::conditional<true, int, long>::type, int>::value),
+  conditional_true_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::conditional<false, int, long>::type, long>::value),
-	conditional_false_);
+  (cxx14::is_same<cxx14::conditional<false, int, long>::type, long>::value),
+  conditional_false_);
 
-/* ────────────────────────────── is_same / cv 判定 ───────────────────────────── */
+/* ────────────────────────────── is_same / cv 判定
+ * ───────────────────────────── */
 
 CXX14_STATIC_ASSERT((cxx14::is_same<int, int>::value), same_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_same<int, long>::value), same_false_);
-CXX14_STATIC_ASSERT((!cxx14::is_same<int, const int>::value),
-                    same_cv_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_same<int, const int>::value), same_cv_false_);
 CXX14_STATIC_ASSERT((cxx14::is_same<void, void>::value), same_void_);
 
 CXX14_STATIC_ASSERT((cxx14::is_const<const int>::value), const_true_);
@@ -142,119 +143,113 @@ CXX14_STATIC_ASSERT((!cxx14::is_const<int>::value), const_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_const<const int &>::value),
                     const_reference_false_);
 
-CXX14_STATIC_ASSERT((cxx14::is_volatile<volatile int>::value),
-                    volatile_true_);
+CXX14_STATIC_ASSERT((cxx14::is_volatile<volatile int>::value), volatile_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_volatile<int>::value), volatile_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_volatile<const int>::value),
                     volatile_const_false_);
 
-/* ────────────────────────────── cv / 引用变换 ──────────────────────────────── */
+/* ────────────────────────────── cv / 引用变换 ────────────────────────────────
+ */
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_cv<const volatile int>::type, int>::value),
-	remove_cv_);
+  (cxx14::is_same<cxx14::remove_cv<const volatile int>::type, int>::value),
+  remove_cv_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::remove_cv<int>::type, int>::value),
+                    remove_cv_id_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_cv<int>::type, int>::value), remove_cv_id_);
+  (cxx14::is_same<cxx14::remove_const<const int>::type, int>::value),
+  remove_const_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_const<const int>::type, int>::value),
-	remove_const_);
+  (cxx14::is_same<cxx14::remove_const<const volatile int>::type,
+                  volatile int>::value),
+  remove_const_keeps_volatile_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_const<const volatile int>::type,
-	                volatile int>::value),
-	remove_const_keeps_volatile_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_volatile<volatile int>::type, int>::value),
-	remove_volatile_);
+  (cxx14::is_same<cxx14::remove_volatile<volatile int>::type, int>::value),
+  remove_volatile_);
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_reference<int &>::type, int>::value),
-	remove_ref_);
+  (cxx14::is_same<cxx14::remove_reference<int &>::type, int>::value),
+  remove_ref_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::remove_reference<const int &>::type,
+                                    const int>::value),
+                    remove_ref_const_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_reference<const int &>::type,
-	                const int>::value),
-	remove_ref_const_);
+  (cxx14::is_same<cxx14::remove_reference<int>::type, int>::value),
+  remove_ref_id_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_reference<int>::type, int>::value),
-	remove_ref_id_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_function<
-		cxx14::remove_reference<void (&)()>::type>::value),
-	remove_ref_function_);
+  (cxx14::is_function<cxx14::remove_reference<void (&)()>::type>::value),
+  remove_ref_function_);
 
 /* ────────────────────────────── 指针变换 ────────────────────────────── */
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_pointer<int *>::type, int>::value),
-	remove_ptr_);
+  (cxx14::is_same<cxx14::remove_pointer<int *>::type, int>::value),
+  remove_ptr_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_pointer<int **>::type, int *>::value),
-	remove_ptr_nested_);
+  (cxx14::is_same<cxx14::remove_pointer<int **>::type, int *>::value),
+  remove_ptr_nested_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_pointer<int>::type, int>::value),
-	remove_ptr_id_);
+  (cxx14::is_same<cxx14::remove_pointer<int>::type, int>::value),
+  remove_ptr_id_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_pointer<int *const>::type, int>::value),
-	remove_ptr_const_);
+  (cxx14::is_same<cxx14::remove_pointer<int *const>::type, int>::value),
+  remove_ptr_const_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_pointer<void *volatile>::type, void>::value),
-	remove_ptr_volatile_);
+  (cxx14::is_same<cxx14::remove_pointer<void *volatile>::type, void>::value),
+  remove_ptr_volatile_);
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<int>::type, int *>::value),
-	add_ptr_);
+  (cxx14::is_same<cxx14::add_pointer<int>::type, int *>::value), add_ptr_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<int &>::type, int *>::value),
-	add_ptr_ref_);
+  (cxx14::is_same<cxx14::add_pointer<int &>::type, int *>::value),
+  add_ptr_ref_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<const int &>::type, const int *>::value),
-	add_ptr_ref_const_);
+  (cxx14::is_same<cxx14::add_pointer<const int &>::type, const int *>::value),
+  add_ptr_ref_const_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<void>::type, void *>::value),
-	add_ptr_void_);
+  (cxx14::is_same<cxx14::add_pointer<void>::type, void *>::value),
+  add_ptr_void_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<void ()>::type, void (*)()>::value),
-	add_ptr_function_);
+  (cxx14::is_same<cxx14::add_pointer<void()>::type, void (*)()>::value),
+  add_ptr_function_);
 
-/* ────────────────────────────── add_lvalue_reference ────────────────────────── */
+/* ────────────────────────────── add_lvalue_reference
+ * ────────────────────────── */
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<int>::type, int &>::value),
-	add_lref_);
+  (cxx14::is_same<cxx14::add_lvalue_reference<int>::type, int &>::value),
+  add_lref_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<int &>::type, int &>::value),
-	add_lref_ref_);
+  (cxx14::is_same<cxx14::add_lvalue_reference<int &>::type, int &>::value),
+  add_lref_ref_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<void>::type, void>::value),
-	add_lref_void_);
+  (cxx14::is_same<cxx14::add_lvalue_reference<void>::type, void>::value),
+  add_lref_void_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<const void>::type,
-	                const void>::value),
-	add_lref_const_void_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<void ()>::type,
-	                void (&)()>::value),
-	add_lref_function_);
+  (cxx14::is_same<cxx14::add_lvalue_reference<const void>::type,
+                  const void>::value),
+  add_lref_const_void_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_lvalue_reference<void()>::type,
+                                    void (&)()>::value),
+                    add_lref_function_);
 
 /* ────────────────────────────── 复合类型判定 ────────────────────────────── */
 
 CXX14_STATIC_ASSERT((cxx14::is_pointer<int *>::value), ptr_true_);
 CXX14_STATIC_ASSERT((cxx14::is_pointer<int *const>::value), ptr_const_true_);
-CXX14_STATIC_ASSERT((cxx14::is_pointer<void (*)()>::value),
-                    ptr_function_true_);
+CXX14_STATIC_ASSERT((cxx14::is_pointer<void (*)()>::value), ptr_function_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_pointer<int>::value), ptr_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_pointer<int &>::value), ptr_ref_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_pointer<int[3]>::value), ptr_array_false_);
 
 CXX14_STATIC_ASSERT((cxx14::is_reference<int &>::value), ref_true_);
-CXX14_STATIC_ASSERT((cxx14::is_reference<const int &>::value),
-                    ref_const_true_);
+CXX14_STATIC_ASSERT((cxx14::is_reference<const int &>::value), ref_const_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_reference<int>::value), ref_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_reference<int *>::value), ref_ptr_false_);
 
 CXX14_STATIC_ASSERT((cxx14::is_array<int[3]>::value), array_true_);
 CXX14_STATIC_ASSERT((cxx14::is_array<int[]>::value), array_unsized_true_);
-CXX14_STATIC_ASSERT((cxx14::is_array<const int[3]>::value),
-                    array_const_true_);
+CXX14_STATIC_ASSERT((cxx14::is_array<const int[3]>::value), array_const_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_array<int>::value), array_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_array<int *>::value), array_ptr_false_);
 
@@ -265,30 +260,31 @@ CXX14_STATIC_ASSERT((cxx14::is_void<volatile void>::value),
 CXX14_STATIC_ASSERT((!cxx14::is_void<void *>::value), void_ptr_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_void<int>::value), void_false_);
 
-/* ────────────────────────────── 数组变换 / extent ───────────────────────────── */
+/* ────────────────────────────── 数组变换 / extent
+ * ───────────────────────────── */
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_extent<int[3]>::type, int>::value),
-	remove_extent_);
+  (cxx14::is_same<cxx14::remove_extent<int[3]>::type, int>::value),
+  remove_extent_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_extent<int[3][4]>::type, int[4]>::value),
-	remove_extent_multi_);
+  (cxx14::is_same<cxx14::remove_extent<int[3][4]>::type, int[4]>::value),
+  remove_extent_multi_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_extent<int[]>::type, int>::value),
-	remove_extent_unsized_);
+  (cxx14::is_same<cxx14::remove_extent<int[]>::type, int>::value),
+  remove_extent_unsized_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_extent<int>::type, int>::value),
-	remove_extent_id_);
+  (cxx14::is_same<cxx14::remove_extent<int>::type, int>::value),
+  remove_extent_id_);
 
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_all_extents<int[3][4]>::type, int>::value),
-	remove_all_extents_);
+  (cxx14::is_same<cxx14::remove_all_extents<int[3][4]>::type, int>::value),
+  remove_all_extents_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_all_extents<int[][5]>::type, int>::value),
-	remove_all_extents_unsized_);
+  (cxx14::is_same<cxx14::remove_all_extents<int[][5]>::type, int>::value),
+  remove_all_extents_unsized_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::remove_all_extents<int>::type, int>::value),
-	remove_all_extents_id_);
+  (cxx14::is_same<cxx14::remove_all_extents<int>::type, int>::value),
+  remove_all_extents_id_);
 
 CXX14_STATIC_ASSERT((cxx14::extent<int[3]>::value == 3), extent_);
 CXX14_STATIC_ASSERT((cxx14::extent<int[3][4]>::value == 3), extent_dim0_);
@@ -314,10 +310,8 @@ CXX14_STATIC_ASSERT((!cxx14::is_class<int *>::value), class_ptr_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_class<int &>::value), class_ref_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_class<int[3]>::value), class_array_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_class<tt_enum>::value), class_enum_false_);
-CXX14_STATIC_ASSERT((!cxx14::is_class<void ()>::value),
-                    class_function_false_);
-CXX14_STATIC_ASSERT((cxx14::is_class<const tt_base>::value),
-                    class_const_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_class<void()>::value), class_function_false_);
+CXX14_STATIC_ASSERT((cxx14::is_class<const tt_base>::value), class_const_true_);
 CXX14_STATIC_ASSERT((cxx14::is_class<volatile tt_base>::value),
                     class_volatile_true_);
 /* 已知近似：标准 std::is_class<union> 判假，成员指针技巧判真。 */
@@ -338,8 +332,7 @@ CXX14_STATIC_ASSERT((!cxx14::is_base_of<tt_derived, tt_base>::value),
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<tt_base, tt_unrelated>::value),
                     base_of_unrelated_false_);
 /* 非类类型一律为假（用 is_class 前置过滤，避免退化成恒真）。 */
-CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, int>::value),
-                    base_of_int_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, int>::value), base_of_int_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<tt_base, int>::value),
                     base_of_derived_int_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, tt_base>::value),
@@ -347,17 +340,16 @@ CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, tt_base>::value),
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<tt_base, tt_base *>::value),
                     base_of_pointer_false_);
 /* 标准 is_base_of 忽略 cv。 */
+CXX14_STATIC_ASSERT((cxx14::is_base_of<const tt_base, tt_derived>::value),
+                    base_of_const_base_);
+CXX14_STATIC_ASSERT((cxx14::is_base_of<tt_base, const tt_derived>::value),
+                    base_of_const_derived_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_base_of<const tt_base, tt_derived>::value),
-	base_of_const_base_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_base_of<tt_base, const tt_derived>::value),
-	base_of_const_derived_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_base_of<const tt_base, volatile tt_derived>::value),
-	base_of_cv_both_);
+  (cxx14::is_base_of<const tt_base, volatile tt_derived>::value),
+  base_of_cv_both_);
 
-/* ────────────────────────────── is_empty（近似实现）────────────────────────── */
+/* ────────────────────────────── is_empty（近似实现）──────────────────────────
+ */
 
 CXX14_STATIC_ASSERT((cxx14::is_empty<tt_empty>::value), empty_true_);
 CXX14_STATIC_ASSERT((!cxx14::is_empty<tt_non_empty>::value), empty_non_empty_);
@@ -371,14 +363,13 @@ CXX14_STATIC_ASSERT((cxx14::is_empty<tt_empty_derived>::value),
 
 /* ────────────────────────────── is_function ────────────────────────────── */
 
-CXX14_STATIC_ASSERT((cxx14::is_function<void ()>::value), fn_zero_arg_);
-CXX14_STATIC_ASSERT((cxx14::is_function<int (int)>::value), fn_one_arg_);
-CXX14_STATIC_ASSERT((cxx14::is_function<void (int, int)>::value),
-                    fn_two_arg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<void()>::value), fn_zero_arg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<int(int)>::value), fn_one_arg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<void(int, int)>::value), fn_two_arg_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_function<void (int, int, int, int, int, int, int, int)>::value),
-	fn_eight_arg_);
-CXX14_STATIC_ASSERT((cxx14::is_function<void (...)>::value), fn_ellipsis_);
+  (cxx14::is_function<void(int, int, int, int, int, int, int, int)>::value),
+  fn_eight_arg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<void(...)>::value), fn_ellipsis_);
 /* 混合省略号形态（C++98 可表达）：R(A1, ..., An, ...)。 */
 CXX14_STATIC_ASSERT((cxx14::is_function<tt_vararg_fn>::value),
                     fn_mixed_vararg_);
@@ -386,38 +377,33 @@ CXX14_STATIC_ASSERT((cxx14::is_function<tt_vararg_fn8>::value),
                     fn_mixed_vararg8_);
 /* cv 限定函数类型：std::is_function 判真；且不可引用/取指针，变换返回自身。 */
 CXX14_STATIC_ASSERT((cxx14::is_function<tt_cv_fn>::value), fn_cv_);
-CXX14_STATIC_ASSERT((cxx14::is_function<tt_volatile_fn>::value),
-                    fn_volatile_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_volatile_fn>::value), fn_volatile_);
 CXX14_STATIC_ASSERT((cxx14::is_function<tt_cv_volatile_fn>::value),
                     fn_cv_volatile_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_pointer<tt_cv_fn>::type, tt_cv_fn>::value),
-	add_pointer_cv_fn_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::add_lvalue_reference<tt_cv_fn>::type,
-	                tt_cv_fn>::value),
-	add_lvalue_ref_cv_fn_);
-CXX14_STATIC_ASSERT((!cxx14::is_object<tt_cv_fn>::value),
-                    object_cv_fn_false_);
-CXX14_STATIC_ASSERT((!cxx14::is_scalar<tt_cv_fn>::value),
-                    scalar_cv_fn_false_);
+  (cxx14::is_same<cxx14::add_pointer<tt_cv_fn>::type, tt_cv_fn>::value),
+  add_pointer_cv_fn_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_lvalue_reference<tt_cv_fn>::type,
+                                    tt_cv_fn>::value),
+                    add_lvalue_ref_cv_fn_);
+CXX14_STATIC_ASSERT((!cxx14::is_object<tt_cv_fn>::value), object_cv_fn_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_scalar<tt_cv_fn>::value), scalar_cv_fn_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_enum<tt_cv_fn>::value), enum_cv_fn_false_);
 /* 成员函数指针 pointee 为 cv 限定 + 混合省略号形态。 */
 CXX14_STATIC_ASSERT(
-	(cxx14::is_member_function_pointer<tt_member_vararg_cv_fn>::value),
-	member_fn_vararg_cv_);
+  (cxx14::is_member_function_pointer<tt_member_vararg_cv_fn>::value),
+  member_fn_vararg_cv_);
 /* decay 回归（task-16 B6）：cv 限定函数类型返回自身（不可加指针），
    混合省略号函数类型返回函数指针；旧实现对前者硬错误、对后者返回自身。 */
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::decay<tt_cv_fn>::type, tt_cv_fn>::value),
-	decay_cv_fn_);
+  (cxx14::is_same<cxx14::decay<tt_cv_fn>::type, tt_cv_fn>::value),
+  decay_cv_fn_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::decay<tt_vararg_fn>::type, tt_vararg_fn *>::value),
-	decay_mixed_vararg_fn_);
-CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::decay<void (int, ...)>::type,
-	                void (*)(int, ...)>::value),
-	decay_mixed_vararg_inline_);
+  (cxx14::is_same<cxx14::decay<tt_vararg_fn>::type, tt_vararg_fn *>::value),
+  decay_mixed_vararg_fn_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::decay<void(int, ...)>::type,
+                                    void (*)(int, ...)>::value),
+                    decay_mixed_vararg_inline_);
 CXX14_STATIC_ASSERT((!cxx14::is_function<void (*)()>::value),
                     fn_pointer_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_function<void (&)()>::value),
@@ -428,10 +414,9 @@ CXX14_STATIC_ASSERT((!cxx14::is_function<int tt_base::*>::value),
 CXX14_STATIC_ASSERT((!cxx14::is_function<int (tt_base::*)()>::value),
                     fn_member_function_pointer_false_);
 /* 覆盖上限：>8 个形参的形态落到主模板判假（已知局限，见头文件注释）。 */
-CXX14_STATIC_ASSERT(
-	(!cxx14::is_function<void (int, int, int, int, int, int, int, int,
-	                           int)>::value),
-	fn_nine_arg_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_function<void(
+                       int, int, int, int, int, int, int, int, int)>::value),
+                    fn_nine_arg_false_);
 
 /* ────────────────────────────── declval ────────────────────────────── */
 
@@ -446,19 +431,18 @@ CXX14_STATIC_ASSERT((sizeof(cxx14::declval<int &>()) == sizeof(int)),
 CXX14_STATIC_ASSERT((sizeof(cxx14::declval<const int &>()) == sizeof(int)),
                     declval_const_ref_);
 
-/* ────────────────────────────── is_convertible ────────────────────────────── */
+/* ────────────────────────────── is_convertible ──────────────────────────────
+ */
 
 /* 真：算术隐式转换 / 同类型。 */
-CXX14_STATIC_ASSERT((cxx14::is_convertible<int, long>::value),
-                    conv_arith_);
+CXX14_STATIC_ASSERT((cxx14::is_convertible<int, long>::value), conv_arith_);
 CXX14_STATIC_ASSERT((cxx14::is_convertible<long, int>::value),
                     conv_narrowing_ok_);
 CXX14_STATIC_ASSERT((cxx14::is_convertible<int, double>::value),
                     conv_to_double_);
 CXX14_STATIC_ASSERT((cxx14::is_convertible<double, int>::value),
                     conv_from_double_);
-CXX14_STATIC_ASSERT((cxx14::is_convertible<int, int>::value),
-                    conv_same_);
+CXX14_STATIC_ASSERT((cxx14::is_convertible<int, int>::value), conv_same_);
 
 /* 真：指针 / 派生类 / void* 隐式转换。 */
 CXX14_STATIC_ASSERT((cxx14::is_convertible<tt_derived *, tt_base *>::value),
@@ -489,7 +473,7 @@ CXX14_STATIC_ASSERT((!cxx14::is_convertible<int *, tt_derived *>::value),
                     conv_ptr_to_class_false_);
 
 /* 假：目标为函数/数组时按标准一律判假。 */
-CXX14_STATIC_ASSERT((!cxx14::is_convertible<void (*)(), void ()>::value),
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<void (*)(), void()>::value),
                     conv_function_target_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int *, int[3]>::value),
                     conv_array_target_false_);
@@ -511,32 +495,33 @@ CXX14_STATIC_ASSERT((cxx14::is_convertible<const void, void>::value),
 CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::decay<int[3]>::type, int *>::value),
                     ext_decay_);
 CXX14_STATIC_ASSERT(
-	(cxx14::is_same<cxx14::common_type<int, long>::type, long>::value),
-	ext_common_type_);
+  (cxx14::is_same<cxx14::common_type<int, long>::type, long>::value),
+  ext_common_type_);
 CXX14_STATIC_ASSERT((cxx14::conjunction<cxx14::true_type>::value),
                     ext_conjunction_);
 CXX14_STATIC_ASSERT((cxx14::rank<int[3][4]>::value == 2), ext_rank_);
 CXX14_STATIC_ASSERT((cxx14::alignment_of<int>::value >= 1), ext_alignment_);
 CXX14_STATIC_ASSERT(
-	(cxx14::alignment_of<cxx14::aligned_storage<1, 8>::type>::value == 8),
-	ext_aligned_storage_);
+  (cxx14::alignment_of<cxx14::aligned_storage<1, 8>::type>::value == 8),
+  ext_aligned_storage_);
 CXX14_STATIC_ASSERT((cxx14::is_integral<unsigned long>::value),
                     ext_is_integral_);
 /* ────────────────────────────── 静态断言宏 ────────────────────────────── */
 
 /* 这里再在函数作用域内用一次宏，确认不触发 -Wunused-local-typedefs。 */
-int main()
+int
+main()
 {
-	CXX14_STATIC_ASSERT((cxx14::is_same<int, int>::value), in_main_);
-	CXX14_STATIC_ASSERT((!cxx14::is_same<int, long>::value), in_main_second_);
+  CXX14_STATIC_ASSERT((cxx14::is_same<int, int>::value), in_main_);
+  CXX14_STATIC_ASSERT((!cxx14::is_same<int, long>::value), in_main_second_);
 
-	/* 运行期再确认一次 value 成员可作普通常量读取。 */
-	if (!cxx14::is_class<tt_base>::value)
-	{
-		std::printf("type_traits: is_class broken\n");
-		return 1;
-	}
+  /* 运行期再确认一次 value 成员可作普通常量读取。 */
+  if (!cxx14::is_class<tt_base>::value)
+    {
+      std::printf("type_traits: is_class broken\n");
+      return 1;
+    }
 
-	std::printf("type_traits: all compile-time checks passed\n");
-	return 0;
+  std::printf("type_traits: all compile-time checks passed\n");
+  return 0;
 }

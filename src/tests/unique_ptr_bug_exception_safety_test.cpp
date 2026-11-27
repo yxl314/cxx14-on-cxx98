@@ -19,7 +19,8 @@
 //   * 移动赋值中删除器赋值抛出 → 目标已接管新指针（不泄漏、不双 free）；
 //   * (pointer, const D&) 构造中删除器拷贝抛出 → 库不删除指针（所有权仍在
 //     调用方），调用方释放后计数配平；
-//   * reset 的删除器抛出 → 新指针已由 unique_ptr 持有，后续析构不泄漏/不双 free；
+//   * reset 的删除器抛出 → 新指针已由 unique_ptr 持有，后续析构不泄漏/不双
+//   free；
 //   * make_unique 元素构造抛出 → new 表达式回收内存、已构造元素被析构。
 //
 // 编译（C++98，三端 0 警告）：
@@ -38,7 +39,7 @@ namespace uptest_exc
 int g_failures = 0;
 
 void
-check_impl(bool __cond, const char* __expr, const char* __file, int __line)
+check_impl(bool __cond, const char *__expr, const char *__file, int __line)
 {
   if (!__cond)
     {
@@ -53,35 +54,66 @@ check_impl(bool __cond, const char* __expr, const char* __file, int __line)
 
 struct Obj
 {
-  static int live;		// 存活对象数（构造 +，删除 -）
-  static int n_new;		// operator new 次数
-  static int n_del;		// operator delete 次数
+  static int live;  // 存活对象数（构造 +，删除 -）
+  static int n_new; // operator new 次数
+  static int n_del; // operator delete 次数
   static int n_newarr;
   static int n_delarr;
-  static int throw_at;		// 第几个构造抛异常（0 = 不抛）
+  static int throw_at; // 第几个构造抛异常（0 = 不抛）
   static int n_ctor;
 
   int v;
 
-  Obj() : v(0) { maybe_throw(); ++live; }
-  explicit Obj(int __v) : v(__v) { maybe_throw(); ++live; }
+  Obj() : v(0)
+  {
+    maybe_throw();
+    ++live;
+  }
+  explicit Obj(int __v) : v(__v)
+  {
+    maybe_throw();
+    ++live;
+  }
   ~Obj() { --live; }
 
-  static void maybe_throw()
+  static void
+  maybe_throw()
   {
     ++n_ctor;
     if (throw_at > 0 && n_ctor == throw_at)
       throw 17;
   }
 
-  static void* operator new(std::size_t __n) throw()
-  { ++n_new; return std::malloc(__n ? __n : 1); }
-  static void operator delete(void* __p) throw()
-  { if (__p) { ++n_del; std::free(__p); } }
-  static void* operator new[](std::size_t __n) throw()
-  { ++n_newarr; return std::malloc(__n ? __n : 1); }
-  static void operator delete[](void* __p) throw()
-  { if (__p) { ++n_delarr; std::free(__p); } }
+  static void *
+  operator new(std::size_t __n) throw()
+  {
+    ++n_new;
+    return std::malloc(__n ? __n : 1);
+  }
+  static void
+  operator delete(void *__p) throw()
+  {
+    if (__p)
+      {
+        ++n_del;
+        std::free(__p);
+      }
+  }
+  static void *
+  operator new[](std::size_t __n) throw()
+  {
+    ++n_newarr;
+    return std::malloc(__n ? __n : 1);
+  }
+  static void
+  operator delete[](void *__p) throw()
+  {
+    if (__p)
+      {
+        ++n_delarr;
+        std::free(__p);
+      }
+  }
 };
 
 int Obj::live = 0;
@@ -94,19 +126,23 @@ int Obj::n_ctor = 0;
 
 struct ThrowCopyDel
 {
-  static int throw_on;		// 第几次拷贝抛（0 = 不抛）
+  static int throw_on; // 第几次拷贝抛（0 = 不抛）
   static int copies;
 
   int tag;
 
-  ThrowCopyDel() : tag(0) { }
-  ThrowCopyDel(const ThrowCopyDel& __o) : tag(__o.tag)
+  ThrowCopyDel() : tag(0) {}
+  ThrowCopyDel(const ThrowCopyDel &__o) : tag(__o.tag)
   {
     ++copies;
     if (throw_on > 0 && copies >= throw_on)
       throw 18;
   }
-  void operator()(Obj* __p) const { delete __p; }
+  void
+  operator()(Obj *__p) const
+  {
+    delete __p;
+  }
 };
 
 int ThrowCopyDel::throw_on = 0;
@@ -119,14 +155,18 @@ struct ArrThrowCopyDel
 
   int tag;
 
-  ArrThrowCopyDel() : tag(0) { }
-  ArrThrowCopyDel(const ArrThrowCopyDel& __o) : tag(__o.tag)
+  ArrThrowCopyDel() : tag(0) {}
+  ArrThrowCopyDel(const ArrThrowCopyDel &__o) : tag(__o.tag)
   {
     ++copies;
     if (throw_on > 0 && copies >= throw_on)
       throw 19;
   }
-  void operator()(Obj* __p) const { delete [] __p; }
+  void
+  operator()(Obj *__p) const
+  {
+    delete[] __p;
+  }
 };
 
 int ArrThrowCopyDel::throw_on = 0;
@@ -140,12 +180,12 @@ struct ThrowAssignDel
 
   int tag;
 
-  ThrowAssignDel() : tag(0) { }
-  explicit ThrowAssignDel(int __t) : tag(__t) { }
-  ThrowAssignDel(const ThrowAssignDel& __o) : tag(__o.tag) { }
+  ThrowAssignDel() : tag(0) {}
+  explicit ThrowAssignDel(int __t) : tag(__t) {}
+  ThrowAssignDel(const ThrowAssignDel &__o) : tag(__o.tag) {}
 
-  ThrowAssignDel&
-  operator=(const ThrowAssignDel& __o)
+  ThrowAssignDel &
+  operator=(const ThrowAssignDel &__o)
   {
     ++assigns;
     if (throw_on > 0 && assigns >= throw_on)
@@ -154,21 +194,38 @@ struct ThrowAssignDel
     return *this;
   }
 
-  void operator()(Obj* __p) const { delete __p; }
+  void
+  operator()(Obj *__p) const
+  {
+    delete __p;
+  }
 };
 
 int ThrowAssignDel::throw_on = 0;
 int ThrowAssignDel::assigns = 0;
 
 // 删除器转换：DrvDel -> BaseDel，转换构造可抛。
-struct BaseObj { virtual ~BaseObj() { } int v; BaseObj() : v(0) { } };
-struct DrvObj : BaseObj { DrvObj() { v = 9; } };
+struct BaseObj
+{
+  virtual ~BaseObj() {}
+  int v;
+  BaseObj() : v(0) {}
+};
+struct DrvObj : BaseObj
+{
+  DrvObj() { v = 9; }
+};
 
 struct DrvDel
 {
-  DrvDel() { }
-  DrvDel(const DrvDel&) { }
-  template<typename _Tp> void operator()(_Tp* __p) const { delete __p; }
+  DrvDel() {}
+  DrvDel(const DrvDel &) {}
+  template <typename _Tp>
+  void
+  operator()(_Tp *__p) const
+  {
+    delete __p;
+  }
 };
 
 struct BaseDel
@@ -176,15 +233,19 @@ struct BaseDel
   static int throw_on;
   static int convs;
 
-  BaseDel() { }
-  BaseDel(const BaseDel&) { }
-  BaseDel(const DrvDel&)
+  BaseDel() {}
+  BaseDel(const BaseDel &) {}
+  BaseDel(const DrvDel &)
   {
     ++convs;
     if (throw_on > 0 && convs >= throw_on)
       throw 21;
   }
-  void operator()(BaseObj* __p) const { delete __p; }
+  void
+  operator()(BaseObj *__p) const
+  {
+    delete __p;
+  }
 };
 
 int BaseDel::throw_on = 0;
@@ -216,18 +277,21 @@ test_move_ctor_deleter_throws()
   reset_counters();
   {
     cxx14::unique_ptr<Obj, ThrowCopyDel> a(new Obj(1), ThrowCopyDel());
-    Obj* raw = a.get();
+    Obj *raw = a.get();
     ThrowCopyDel::throw_on = ThrowCopyDel::copies + 1;
     bool caught = false;
     try
       {
-	cxx14::unique_ptr<Obj, ThrowCopyDel> b(cxx14::move(a));
-	(void)b;
+        cxx14::unique_ptr<Obj, ThrowCopyDel> b(cxx14::move(a));
+        (void)b;
       }
-    catch (...) { caught = true; }
+    catch (...)
+      {
+        caught = true;
+      }
     ThrowCopyDel::throw_on = 0;
     CHECK(caught);
-    CHECK(a.get() == raw);		// 强异常安全：源未被改动
+    CHECK(a.get() == raw); // 强异常安全：源未被改动
   }
   CHECK(Obj::live == 0);
   CHECK(Obj::n_new == Obj::n_del);
@@ -239,17 +303,19 @@ test_array_move_ctor_deleter_throws()
 {
   reset_counters();
   {
-    cxx14::unique_ptr<Obj[], ArrThrowCopyDel> a(new Obj[2],
-						ArrThrowCopyDel());
-    Obj* raw = a.get();
+    cxx14::unique_ptr<Obj[], ArrThrowCopyDel> a(new Obj[2], ArrThrowCopyDel());
+    Obj *raw = a.get();
     ArrThrowCopyDel::throw_on = ArrThrowCopyDel::copies + 1;
     bool caught = false;
     try
       {
-	cxx14::unique_ptr<Obj[], ArrThrowCopyDel> b(cxx14::move(a));
-	(void)b;
+        cxx14::unique_ptr<Obj[], ArrThrowCopyDel> b(cxx14::move(a));
+        (void)b;
       }
-    catch (...) { caught = true; }
+    catch (...)
+      {
+        caught = true;
+      }
     ArrThrowCopyDel::throw_on = 0;
     CHECK(caught);
     CHECK(a.get() == raw);
@@ -265,15 +331,18 @@ test_converting_move_ctor_throws()
   reset_counters();
   {
     cxx14::unique_ptr<DrvObj, DrvDel> d(new DrvObj, DrvDel());
-    DrvObj* raw = d.get();
+    DrvObj *raw = d.get();
     BaseDel::throw_on = 1;
     bool caught = false;
     try
       {
-	cxx14::unique_ptr<BaseObj, BaseDel> b(cxx14::move(d));
-	(void)b;
+        cxx14::unique_ptr<BaseObj, BaseDel> b(cxx14::move(d));
+        (void)b;
       }
-    catch (...) { caught = true; }
+    catch (...)
+      {
+        caught = true;
+      }
     BaseDel::throw_on = 0;
     CHECK(caught);
     CHECK(d.get() == raw);
@@ -293,11 +362,18 @@ test_move_assign_deleter_throws()
     cxx14::unique_ptr<Obj, ThrowAssignDel> b(new Obj(2), d2);
     ThrowAssignDel::throw_on = ThrowAssignDel::assigns + 1;
     bool caught = false;
-    try { b = cxx14::move(a); } catch (...) { caught = true; }
+    try
+      {
+        b = cxx14::move(a);
+      }
+    catch (...)
+      {
+        caught = true;
+      }
     ThrowAssignDel::throw_on = 0;
     CHECK(caught);
-    CHECK(b.get() != 0);		// 新指针已归目标所有
-    CHECK(a.get() == 0);		// 源已交出
+    CHECK(b.get() != 0); // 新指针已归目标所有
+    CHECK(a.get() == 0); // 源已交出
   }
   CHECK(Obj::live == 0);
   CHECK(Obj::n_new == Obj::n_del);
@@ -309,7 +385,7 @@ void
 test_value_ctor_deleter_throws()
 {
   reset_counters();
-  Obj* raw = new Obj(3);
+  Obj *raw = new Obj(3);
   ThrowCopyDel::throw_on = 1;
   bool caught = false;
   try
@@ -317,11 +393,14 @@ test_value_ctor_deleter_throws()
       cxx14::unique_ptr<Obj, ThrowCopyDel> p(raw, ThrowCopyDel());
       (void)p;
     }
-  catch (...) { caught = true; }
+  catch (...)
+    {
+      caught = true;
+    }
   ThrowCopyDel::throw_on = 0;
   CHECK(caught);
-  CHECK(Obj::live == 1);		// 库未删除
-  delete raw;				// 调用方负责
+  CHECK(Obj::live == 1); // 库未删除
+  delete raw;            // 调用方负责
   CHECK(Obj::live == 0);
   CHECK(Obj::n_new == Obj::n_del);
 }
@@ -330,7 +409,8 @@ test_value_ctor_deleter_throws()
 struct ThrowingResetDel
 {
   static int throw_after;
-  void operator()(Obj* __p) const
+  void
+  operator()(Obj *__p) const
   {
     delete __p;
     if (throw_after-- > 0)
@@ -348,10 +428,17 @@ test_reset_deleter_throws()
     cxx14::unique_ptr<Obj, ThrowingResetDel> p(new Obj(1));
     ThrowingResetDel::throw_after = 1;
     bool caught = false;
-    try { p.reset(new Obj(2)); } catch (...) { caught = true; }
+    try
+      {
+        p.reset(new Obj(2));
+      }
+    catch (...)
+      {
+        caught = true;
+      }
     ThrowingResetDel::throw_after = 0;
     CHECK(caught);
-    CHECK(p.get() != 0);		// reset 先接管新指针，再删旧值
+    CHECK(p.get() != 0); // reset 先接管新指针，再删旧值
   }
   CHECK(Obj::live == 0);
   CHECK(Obj::n_new == Obj::n_del);
@@ -370,14 +457,17 @@ test_make_unique_throws()
       cxx14::unique_ptr<Obj> p(cxx14::make_unique<Obj>(5));
       (void)p;
     }
-  catch (...) { caught = true; }
+  catch (...)
+    {
+      caught = true;
+    }
   Obj::throw_at = 0;
   CHECK(caught);
   CHECK(Obj::live == 0);
   CHECK(Obj::n_new == Obj::n_del);
 
   reset_counters();
-  Obj::throw_at = 3;			// 第 3 个元素构造抛（前 2 个已构造）
+  Obj::throw_at = 3; // 第 3 个元素构造抛（前 2 个已构造）
   Obj::n_ctor = 0;
   caught = false;
   try
@@ -385,10 +475,13 @@ test_make_unique_throws()
       cxx14::unique_ptr<Obj[]> p(cxx14::make_unique<Obj[]>(5));
       (void)p;
     }
-  catch (...) { caught = true; }
+  catch (...)
+    {
+      caught = true;
+    }
   Obj::throw_at = 0;
   CHECK(caught);
-  CHECK(Obj::live == 0);		// 已构造的 2 个元素被析构
+  CHECK(Obj::live == 0); // 已构造的 2 个元素被析构
   CHECK(Obj::n_newarr == Obj::n_delarr);
 }
 
@@ -411,6 +504,6 @@ main()
       return 0;
     }
   std::printf("unique_ptr_bug_exception_safety_test: %d failure(s)\n",
-	      uptest_exc::g_failures);
+              uptest_exc::g_failures);
   return 1;
 }

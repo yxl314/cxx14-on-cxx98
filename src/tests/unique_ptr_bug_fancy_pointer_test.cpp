@@ -38,7 +38,7 @@ namespace uptest_fancy
 int g_failures = 0;
 
 void
-check_impl(bool __cond, const char* __expr, const char* __file, int __line)
+check_impl(bool __cond, const char *__expr, const char *__file, int __line)
 {
   if (!__cond)
     {
@@ -49,31 +49,53 @@ check_impl(bool __cond, const char* __expr, const char* __file, int __line)
 
 #define CHECK(cond) check_impl((cond), #cond, __FILE__, __LINE__)
 
-/* ─────────────────── 类类型花式指针（NullablePointer 的 C++98 版） ─────────────────── */
+/* ─────────────────── 类类型花式指针（NullablePointer 的 C++98 版）
+ * ─────────────────── */
 
 int g_deleter_calls = 0;
 
-template<typename _Tp>
+template <typename _Tp>
 struct FancyPtrT
 {
-  _Tp* _M_p;
+  _Tp *_M_p;
 
-  FancyPtrT() : _M_p(0) { }
-  explicit FancyPtrT(_Tp* __p) : _M_p(__p) { }
+  FancyPtrT() : _M_p(0) {}
+  explicit FancyPtrT(_Tp *__p) : _M_p(__p) {}
 
-  _Tp& operator*() const { return *_M_p; }
-  _Tp* operator->() const { return _M_p; }
+  _Tp &
+  operator*() const
+  {
+    return *_M_p;
+  }
+  _Tp *
+  operator->() const
+  {
+    return _M_p;
+  }
 
-  bool operator==(const FancyPtrT& __o) const { return _M_p == __o._M_p; }
-  bool operator!=(const FancyPtrT& __o) const { return _M_p != __o._M_p; }
-  bool operator< (const FancyPtrT& __o) const { return _M_p < __o._M_p; }
+  bool
+  operator==(const FancyPtrT &__o) const
+  {
+    return _M_p == __o._M_p;
+  }
+  bool
+  operator!=(const FancyPtrT &__o) const
+  {
+    return _M_p != __o._M_p;
+  }
+  bool
+  operator<(const FancyPtrT &__o) const
+  {
+    return _M_p < __o._M_p;
+  }
 };
 
 struct FancyDel
 {
   typedef FancyPtrT<int> pointer;
 
-  void operator()(pointer __p) const
+  void
+  operator()(pointer __p) const
   {
     ++g_deleter_calls;
     delete __p.operator->();
@@ -83,15 +105,16 @@ struct FancyDel
 struct FancyObj
 {
   int v;
-  FancyObj() : v(0) { }
-  explicit FancyObj(int __v) : v(__v) { }
+  FancyObj() : v(0) {}
+  explicit FancyObj(int __v) : v(__v) {}
 };
 
 struct FancyObjDel
 {
   typedef FancyPtrT<FancyObj> pointer;
 
-  void operator()(pointer __p) const
+  void
+  operator()(pointer __p) const
   {
     ++g_deleter_calls;
     delete __p.operator->();
@@ -101,14 +124,20 @@ struct FancyObjDel
 // D::pointer 为裸指针的“花式指针”删除器（GCC 6.4 测试 pointer_type 的形态）。
 struct RawCharDel
 {
-  typedef char* pointer;
+  typedef char *pointer;
 
-  void operator()(pointer) const { }
+  void
+  operator()(pointer) const
+  {
+  }
 };
 
 struct VoidDel
 {
-  void operator()(void*) const { }
+  void
+  operator()(void *) const
+  {
+  }
 };
 
 /* ─────────────────────────── 测试段 ─────────────────────────── */
@@ -132,7 +161,7 @@ test_fancy_pointer_lifecycle()
     // 移动赋值：旧对象被删除、新对象接管
     cxx14::unique_ptr<int, FancyDel> r(FancyDel::pointer(new int(9)));
     r = cxx14::move(q);
-    CHECK(g_deleter_calls == 1);	// r 原来的 int(9)
+    CHECK(g_deleter_calls == 1); // r 原来的 int(9)
     CHECK(q.get() == FancyDel::pointer());
     CHECK(*r == 7);
 
@@ -155,7 +184,7 @@ test_fancy_pointer_lifecycle()
     CHECK(*s == 13);
     s.reset();
     CHECK(s.get() == FancyDel::pointer());
-    CHECK(g_deleter_calls == 2);	// 析构时删除 int(13)
+    CHECK(g_deleter_calls == 2); // 析构时删除 int(13)
 
     // 自由 swap（ADL）
     cxx14::unique_ptr<int, FancyDel> t(FancyDel::pointer(new int(17)));
@@ -186,7 +215,7 @@ test_fancy_pointer_compare()
     CHECK(n == 0);
     CHECK(0 == n);
     CHECK(!n);
-    CHECK(n.get() == FancyDel::pointer());	// 与空花式指针比较
+    CHECK(n.get() == FancyDel::pointer()); // 与空花式指针比较
   }
   CHECK(g_deleter_calls == 2);
 }
@@ -196,8 +225,8 @@ test_fancy_element()
 {
   g_deleter_calls = 0;
   {
-    cxx14::unique_ptr<FancyObj, FancyObjDel>
-      p(FancyObjDel::pointer(new FancyObj(5)));
+    cxx14::unique_ptr<FancyObj, FancyObjDel> p(
+      FancyObjDel::pointer(new FancyObj(5)));
     CHECK(p->v == 5);
     CHECK((*p).v == 5);
     CHECK(p.get() != FancyObjDel::pointer());
@@ -212,19 +241,19 @@ test_pointer_type()
   typedef cxx14::unique_ptr<int> up;
   typedef cxx14::unique_ptr<int, VoidDel> upA;
   typedef cxx14::unique_ptr<int, RawCharDel> upB;
-  typedef cxx14::unique_ptr<int, VoidDel&> upAr;
-  typedef cxx14::unique_ptr<int, RawCharDel&> upBr;
+  typedef cxx14::unique_ptr<int, VoidDel &> upAr;
+  typedef cxx14::unique_ptr<int, RawCharDel &> upBr;
 
-  CHECK((cxx14::is_same<up::pointer, int*>::value));
-  CHECK((cxx14::is_same<upA::pointer, int*>::value));
-  CHECK((cxx14::is_same<upB::pointer, char*>::value));
-  CHECK((cxx14::is_same<upAr::pointer, int*>::value));
-  CHECK((cxx14::is_same<upBr::pointer, char*>::value));
+  CHECK((cxx14::is_same<up::pointer, int *>::value));
+  CHECK((cxx14::is_same<upA::pointer, int *>::value));
+  CHECK((cxx14::is_same<upB::pointer, char *>::value));
+  CHECK((cxx14::is_same<upAr::pointer, int *>::value));
+  CHECK((cxx14::is_same<upBr::pointer, char *>::value));
 
-  upB b;				// 指针 char*，空值可析构
+  upB b; // 指针 char*，空值可析构
   CHECK(b.get() == 0);
   VoidDel vd;
-  upAr ar(0, vd);			// 引用删除器 + 裸指针
+  upAr ar(0, vd); // 引用删除器 + 裸指针
   CHECK(ar.get() == 0);
 }
 
@@ -234,19 +263,19 @@ test_pointer_type_array()
   typedef cxx14::unique_ptr<int[]> up;
   typedef cxx14::unique_ptr<int[], VoidDel> upA;
   typedef cxx14::unique_ptr<int[], RawCharDel> upB;
-  typedef cxx14::unique_ptr<int[], VoidDel&> upAr;
-  typedef cxx14::unique_ptr<int[], RawCharDel&> upBr;
+  typedef cxx14::unique_ptr<int[], VoidDel &> upAr;
+  typedef cxx14::unique_ptr<int[], RawCharDel &> upBr;
 
-  CHECK((cxx14::is_same<up::pointer, int*>::value));
-  CHECK((cxx14::is_same<upA::pointer, int*>::value));
-  CHECK((cxx14::is_same<upB::pointer, char*>::value));
-  CHECK((cxx14::is_same<upAr::pointer, int*>::value));
-  CHECK((cxx14::is_same<upBr::pointer, char*>::value));
+  CHECK((cxx14::is_same<up::pointer, int *>::value));
+  CHECK((cxx14::is_same<upA::pointer, int *>::value));
+  CHECK((cxx14::is_same<upB::pointer, char *>::value));
+  CHECK((cxx14::is_same<upAr::pointer, int *>::value));
+  CHECK((cxx14::is_same<upBr::pointer, char *>::value));
 
-  upB a;				// 指针 char*，空值可析构
+  upB a; // 指针 char*，空值可析构
   CHECK(a.get() == 0);
   RawCharDel d;
-  upBr b(static_cast<char*>(0), d);	// 引用删除器 + 花式裸指针（空）
+  upBr b(static_cast<char *>(0), d); // 引用删除器 + 花式裸指针（空）
   CHECK(b.get() == 0);
   b.reset();
   CHECK(b.get() == 0);
@@ -269,6 +298,6 @@ main()
       return 0;
     }
   std::printf("unique_ptr_bug_fancy_pointer_test: %d failure(s)\n",
-	      uptest_fancy::g_failures);
+              uptest_fancy::g_failures);
   return 1;
 }

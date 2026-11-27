@@ -19,8 +19,8 @@
 // 否则整份自测无法通过编译；见文件末尾注释，仓库外临时文件用于人工验证。
 //
 // 编译：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -I src/include src/tests/move_test.cpp -o /tmp/mv
-//   /tmp/mv
+//   g++ -std=c++98 -Wall -Wextra -pedantic -I src/include
+//   src/tests/move_test.cpp -o /tmp/mv /tmp/mv
 // ===========================================================================
 
 #include <cxx14/move/move.hpp>
@@ -31,13 +31,14 @@ namespace
 
 int g_failures = 0;
 
-void check_impl(bool ok, const char* expr, int line)
+void
+check_impl(bool ok, const char *expr, int line)
 {
-	if (!ok)
-	{
-		++g_failures;
-		std::printf("FAIL: line %d: %s\n", line, expr);
-	}
+  if (!ok)
+    {
+      ++g_failures;
+      std::printf("FAIL: line %d: %s\n", line, expr);
+    }
 }
 
 #define CHECK(expr) check_impl((expr), #expr, __LINE__)
@@ -45,97 +46,110 @@ void check_impl(bool ok, const char* expr, int line)
 // ---------------------------------------------------------------------------
 // 计数器：用于验证载体析构回收、移动后不重复释放（无泄漏、无双删）。
 // ---------------------------------------------------------------------------
-int g_obj_live = 0;   // 存活的 Buffer 对象数
-int g_buf_new = 0;    // new int 的次数（每个 Buffer 一份缓冲）
-int g_buf_free = 0;   // delete int 的次数
+int g_obj_live = 0; // 存活的 Buffer 对象数
+int g_buf_new = 0;  // new int 的次数（每个 Buffer 一份缓冲）
+int g_buf_free = 0; // delete int 的次数
 
 // 模拟一个“拥有资源”的类型：C++14 里它有拷贝构造 + 移动构造。
 class Buffer
 {
 public:
-	explicit Buffer(int v) : _M_p(new int(v))
-	{
-		++g_obj_live;
-		++g_buf_new;
-	}
+  explicit Buffer(int v) : _M_p(new int(v))
+  {
+    ++g_obj_live;
+    ++g_buf_new;
+  }
 
-	// 普通拷贝构造（C++14: Buffer(const Buffer&)）
-	Buffer(const Buffer& o) : _M_p(new int(*o._M_p))
-	{
-		++g_obj_live;
-		++g_buf_new;
-	}
+  // 普通拷贝构造（C++14: Buffer(const Buffer&)）
+  Buffer(const Buffer &o) : _M_p(new int(*o._M_p))
+  {
+    ++g_obj_live;
+    ++g_buf_new;
+  }
 
-	// 对应 C++14 的 Buffer(Buffer&& o)：窃取缓冲，把源置空。
-	// 形参形状 const cxx14::tag<Buffer>& 就是后续移植 GCC 源码时要写的形态，
-	// 它能被 cxx14::move(x) 和 cxx14::rvalue<Buffer> 载体直接调用。
-	Buffer(const cxx14::tag<Buffer>& o) : _M_p(o.get()._M_p)
-	{
-		o.get()._M_p = 0;   // 移动后源对象有效但内容未指定
-		++g_obj_live;
-	}
+  // 对应 C++14 的 Buffer(Buffer&& o)：窃取缓冲，把源置空。
+  // 形参形状 const cxx14::tag<Buffer>& 就是后续移植 GCC 源码时要写的形态，
+  // 它能被 cxx14::move(x) 和 cxx14::rvalue<Buffer> 载体直接调用。
+  Buffer(const cxx14::tag<Buffer> &o) : _M_p(o.get()._M_p)
+  {
+    o.get()._M_p = 0; // 移动后源对象有效但内容未指定
+    ++g_obj_live;
+  }
 
-	Buffer& operator=(const Buffer& o)
-	{
-		if (this != &o)
-		{
-			int* np = new int(*o._M_p);
-			delete _M_p;
-			_M_p = np;
-			++g_buf_new;
-		}
-		return *this;
-	}
+  Buffer &
+  operator=(const Buffer &o)
+  {
+    if (this != &o)
+      {
+        int *np = new int(*o._M_p);
+        delete _M_p;
+        _M_p = np;
+        ++g_buf_new;
+      }
+    return *this;
+  }
 
-	// 对应 C++14 的 Buffer& operator=(Buffer&&)
-	Buffer& operator=(const cxx14::tag<Buffer>& o)
-	{
-		if (this != &o.get())   // 自移动：保持有效
-		{
-			delete _M_p;
-			_M_p = o.get()._M_p;   // 窃取源缓冲
-			o.get()._M_p = 0;      // 源对象置空
-			++g_buf_free;
-		}
-		return *this;
-	}
+  // 对应 C++14 的 Buffer& operator=(Buffer&&)
+  Buffer &
+  operator=(const cxx14::tag<Buffer> &o)
+  {
+    if (this != &o.get()) // 自移动：保持有效
+      {
+        delete _M_p;
+        _M_p = o.get()._M_p; // 窃取源缓冲
+        o.get()._M_p = 0;    // 源对象置空
+        ++g_buf_free;
+      }
+    return *this;
+  }
 
-	~Buffer()
-	{
-		if (_M_p)
-		{
-			delete _M_p;
-			++g_buf_free;
-		}
-		--g_obj_live;
-	}
+  ~Buffer()
+  {
+    if (_M_p)
+      {
+        delete _M_p;
+        ++g_buf_free;
+      }
+    --g_obj_live;
+  }
 
-	bool empty() const { return _M_p == 0; }
-	int value() const { return _M_p ? *_M_p : -1; }
+  bool
+  empty() const
+  {
+    return _M_p == 0;
+  }
+  int
+  value() const
+  {
+    return _M_p ? *_M_p : -1;
+  }
 
 private:
-	int* _M_p;
+  int *_M_p;
 };
 
 // 读取一个 tag（不窃取），用于验证“函数形参 const tag<T>&”的调用点形状。
-int peek(const cxx14::tag<Buffer>& t)
+int
+peek(const cxx14::tag<Buffer> &t)
 {
-	return t.get().value();
+  return t.get().value();
 }
 
 // 模拟 GCC 源码里“移动构造里再 std::move 转调”的写法：
 //   shared_ptr(shared_ptr&& r) : __shared_ptr(std::move(r))
 // 改造后：形参是 const tag<T>&，内部再 cxx14::move(形参) —— 必须幂等可用。
-int forward_peek(const cxx14::tag<Buffer>& t)
+int
+forward_peek(const cxx14::tag<Buffer> &t)
 {
-	return peek(cxx14::move(t));
+  return peek(cxx14::move(t));
 }
 
 // 载体工厂：按值返回一个 Buffer。返回载体只搬指针，不拷贝 Buffer。
-cxx14::rvalue<Buffer> make_buffer(int v)
+cxx14::rvalue<Buffer>
+make_buffer(int v)
 {
-	// 载体必须直接初始化（rvalue(T*) 是 explicit）。
-	return cxx14::rvalue<Buffer>(new Buffer(v));
+  // 载体必须直接初始化（rvalue(T*) 是 explicit）。
+  return cxx14::rvalue<Buffer>(new Buffer(v));
 }
 
 // ---------------------------------------------------------------------------
@@ -146,345 +160,355 @@ int g_nc_live = 0;
 class NonCopyable
 {
 public:
-	explicit NonCopyable(int v) : _M_v(v) { ++g_nc_live; }
+  explicit NonCopyable(int v) : _M_v(v) { ++g_nc_live; }
 
-	// 对应 NonCopyable(NonCopyable&&)
-	NonCopyable(const cxx14::tag<NonCopyable>& o) : _M_v(o.get()._M_v)
-	{
-		o.get()._M_v = -1;   // 源有效但内容未指定
-		++g_nc_live;
-	}
+  // 对应 NonCopyable(NonCopyable&&)
+  NonCopyable(const cxx14::tag<NonCopyable> &o) : _M_v(o.get()._M_v)
+  {
+    o.get()._M_v = -1; // 源有效但内容未指定
+    ++g_nc_live;
+  }
 
-	NonCopyable& operator=(const cxx14::tag<NonCopyable>& o)
-	{
-		if (this != &o.get())
-		{
-			_M_v = o.get()._M_v;
-			o.get()._M_v = -1;
-		}
-		return *this;
-	}
+  NonCopyable &
+  operator=(const cxx14::tag<NonCopyable> &o)
+  {
+    if (this != &o.get())
+      {
+        _M_v = o.get()._M_v;
+        o.get()._M_v = -1;
+      }
+    return *this;
+  }
 
-	~NonCopyable() { --g_nc_live; }
+  ~NonCopyable() { --g_nc_live; }
 
-	int value() const { return _M_v; }
+  int
+  value() const
+  {
+    return _M_v;
+  }
 
 private:
-	// 纯 C++98 的“不可拷贝”：只声明不定义。
-	NonCopyable(const NonCopyable&);
-	NonCopyable& operator=(const NonCopyable&);
+  // 纯 C++98 的“不可拷贝”：只声明不定义。
+  NonCopyable(const NonCopyable &);
+  NonCopyable &operator=(const NonCopyable &);
 
-	int _M_v;
+  int _M_v;
 };
 
-cxx14::rvalue<NonCopyable> make_noncopyable(int v)
+cxx14::rvalue<NonCopyable>
+make_noncopyable(int v)
 {
-	return cxx14::rvalue<NonCopyable>(new NonCopyable(v));
+  return cxx14::rvalue<NonCopyable>(new NonCopyable(v));
 }
 
 } // namespace
 
-int main()
+int
+main()
 {
-	// ---- 1) tag 基础：move(T&) 产生标记；move(tag) 幂等 -----------------
-	{
-		Buffer a(11);
-		cxx14::tag<Buffer> t1 = cxx14::move(a);
-		CHECK(&t1.get() == &a);
-		CHECK(t1.get().value() == 11);
-		CHECK(peek(cxx14::move(a)) == 11);
-		CHECK(forward_peek(cxx14::move(a)) == 11);
+  // ---- 1) tag 基础：move(T&) 产生标记；move(tag) 幂等 -----------------
+  {
+    Buffer a(11);
+    cxx14::tag<Buffer> t1 = cxx14::move(a);
+    CHECK(&t1.get() == &a);
+    CHECK(t1.get().value() == 11);
+    CHECK(peek(cxx14::move(a)) == 11);
+    CHECK(forward_peek(cxx14::move(a)) == 11);
 
-		// move(tag) 幂等：返回的是同一个 tag<T>，仍指向同一个对象，不复制对象。
-		cxx14::tag<Buffer> t2 = cxx14::move(t1);
-		CHECK(&t2.get() == &a);
+    // move(tag) 幂等：返回的是同一个 tag<T>，仍指向同一个对象，不复制对象。
+    cxx14::tag<Buffer> t2 = cxx14::move(t1);
+    CHECK(&t2.get() == &a);
 
-		// 链式幂等：move(move(t2)) 仍是 tag<Buffer>，不会被推成 tag<tag<Buffer> >。
-		cxx14::tag<Buffer> t3 = cxx14::move(cxx14::move(t2));
-		CHECK(&t3.get() == &a);
+    // 链式幂等：move(move(t2)) 仍是 tag<Buffer>，不会被推成 tag<tag<Buffer> >。
+    cxx14::tag<Buffer> t3 = cxx14::move(cxx14::move(t2));
+    CHECK(&t3.get() == &a);
 
-		CHECK(g_obj_live == 1);   // tag 不拥有对象，不新增 Buffer
-	}
-	CHECK(g_obj_live == 0);
+    CHECK(g_obj_live == 1); // tag 不拥有对象，不新增 Buffer
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 2) 移动构造：T(const tag<T>&) 承接 cxx14::move(x) --------------
-	{
-		int live_before = g_obj_live;
-		Buffer a(21);
-		Buffer b(cxx14::move(a));   // 对应 Buffer y(Buffer&&)
-		CHECK(b.value() == 21);
-		CHECK(a.empty());           // 源“有效但内容未指定”（本实现置空）
-		CHECK(g_obj_live == live_before + 2);
+  // ---- 2) 移动构造：T(const tag<T>&) 承接 cxx14::move(x) --------------
+  {
+    int live_before = g_obj_live;
+    Buffer a(21);
+    Buffer b(cxx14::move(a)); // 对应 Buffer y(Buffer&&)
+    CHECK(b.value() == 21);
+    CHECK(a.empty()); // 源“有效但内容未指定”（本实现置空）
+    CHECK(g_obj_live == live_before + 2);
 
-		// GCC 源码里也常见 “_Tp __tmp = std::move(__x);” 的拷贝初始化写法。
-		Buffer c = cxx14::move(b);
-		CHECK(c.value() == 21);
-		CHECK(b.empty());
-	}
-	CHECK(g_obj_live == 0);
+    // GCC 源码里也常见 “_Tp __tmp = std::move(__x);” 的拷贝初始化写法。
+    Buffer c = cxx14::move(b);
+    CHECK(c.value() == 21);
+    CHECK(b.empty());
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 3) 移动赋值：operator=(const tag<T>&) --------------------------
-	{
-		Buffer a(31);
-		Buffer b(32);
-		int free_before = g_buf_free;
-		b = cxx14::move(a);          // 对应 b = std::move(a)
-		CHECK(b.value() == 31);
-		CHECK(a.empty());
-		CHECK(g_buf_free == free_before + 1);   // b 的旧缓冲被释放，无泄漏
-	}
-	CHECK(g_obj_live == 0);
-	CHECK(g_buf_new == g_buf_free);
+  // ---- 3) 移动赋值：operator=(const tag<T>&) --------------------------
+  {
+    Buffer a(31);
+    Buffer b(32);
+    int free_before = g_buf_free;
+    b = cxx14::move(a); // 对应 b = std::move(a)
+    CHECK(b.value() == 31);
+    CHECK(a.empty());
+    CHECK(g_buf_free == free_before + 1); // b 的旧缓冲被释放，无泄漏
+  }
+  CHECK(g_obj_live == 0);
+  CHECK(g_buf_new == g_buf_free);
 
-	// ---- 4) 自移动：不得破坏目标对象 ------------------------------------
-	{
-		Buffer a(41);
-		Buffer& self = a;
-		a = cxx14::move(self);       // 自移动赋值
-		CHECK(a.value() == 41);      // 本实现有自赋值守卫；契约只保证“有效”
+  // ---- 4) 自移动：不得破坏目标对象 ------------------------------------
+  {
+    Buffer a(41);
+    Buffer &self = a;
+    a = cxx14::move(self);  // 自移动赋值
+    CHECK(a.value() == 41); // 本实现有自赋值守卫；契约只保证“有效”
 
-		Buffer b(cxx14::move(a));
-		Buffer& self_b = b;
-		b = cxx14::move(self_b);     // 再自移动一次
-		CHECK(b.value() == 41);
-	}
-	CHECK(g_obj_live == 0);
+    Buffer b(cxx14::move(a));
+    Buffer &self_b = b;
+    b = cxx14::move(self_b); // 再自移动一次
+    CHECK(b.value() == 41);
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 5) 载体：工厂返回 + 直接初始化 + 未消费时自动回收 --------------
-	{
-		int live_before = g_obj_live;
+  // ---- 5) 载体：工厂返回 + 直接初始化 + 未消费时自动回收 --------------
+  {
+    int live_before = g_obj_live;
 
-		// 载体作为返回值直接初始化目标：堆壳在完整表达式结束时回收。
-		Buffer a(make_buffer(51));
-		CHECK(a.value() == 51);
-		CHECK(g_obj_live == live_before + 1);
+    // 载体作为返回值直接初始化目标：堆壳在完整表达式结束时回收。
+    Buffer a(make_buffer(51));
+    CHECK(a.value() == 51);
+    CHECK(g_obj_live == live_before + 1);
 
-		// move(载体) 幂等后消费。
-		Buffer b(cxx14::move(make_buffer(52)));
-		CHECK(b.value() == 52);
-		CHECK(g_obj_live == live_before + 2);
-	}
-	CHECK(g_obj_live == 0);
+    // move(载体) 幂等后消费。
+    Buffer b(cxx14::move(make_buffer(52)));
+    CHECK(b.value() == 52);
+    CHECK(g_obj_live == live_before + 2);
+  }
+  CHECK(g_obj_live == 0);
 
-	// 载体未被消费：析构自动回收
-	{
-		int live_before = g_obj_live;
-		{
-			// 直接初始化（rvalue(T*) 是 explicit，不能写成 = new Buffer(...)）。
-			cxx14::rvalue<Buffer> r(new Buffer(53));
-			CHECK(r.get().value() == 53);
-			CHECK(!r.empty());
-			CHECK(g_obj_live == live_before + 1);
-		}
-		CHECK(g_obj_live == live_before);   // 未消费，载体析构 delete 堆对象
-	}
-	CHECK(g_obj_live == 0);
+  // 载体未被消费：析构自动回收
+  {
+    int live_before = g_obj_live;
+    {
+      // 直接初始化（rvalue(T*) 是 explicit，不能写成 = new Buffer(...)）。
+      cxx14::rvalue<Buffer> r(new Buffer(53));
+      CHECK(r.get().value() == 53);
+      CHECK(!r.empty());
+      CHECK(g_obj_live == live_before + 1);
+    }
+    CHECK(g_obj_live == live_before); // 未消费，载体析构 delete 堆对象
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 6) 载体复制即转移 / 赋值即转移 / release -----------------------
-	{
-		int live_before = g_obj_live;
-		{
-			cxx14::rvalue<Buffer> r1(new Buffer(61));
-			cxx14::rvalue<Buffer> r2(r1);   // 复制即转移
-			CHECK(r1.empty());
-			CHECK(!r2.empty());
-			CHECK(r2.get().value() == 61);
-			CHECK(g_obj_live == live_before + 1);   // 仍只有一个堆对象
+  // ---- 6) 载体复制即转移 / 赋值即转移 / release -----------------------
+  {
+    int live_before = g_obj_live;
+    {
+      cxx14::rvalue<Buffer> r1(new Buffer(61));
+      cxx14::rvalue<Buffer> r2(r1); // 复制即转移
+      CHECK(r1.empty());
+      CHECK(!r2.empty());
+      CHECK(r2.get().value() == 61);
+      CHECK(g_obj_live == live_before + 1); // 仍只有一个堆对象
 
-			Buffer* raw = r2.release();     // 交出所有权
-			CHECK(raw != 0);
-			CHECK(r2.empty());
-			CHECK(raw->value() == 61);
-			delete raw;
-			CHECK(g_obj_live == live_before);   // 手工 delete 后归零
-		}
-		CHECK(g_obj_live == live_before);
-	}
-	CHECK(g_obj_live == 0);
+      Buffer *raw = r2.release(); // 交出所有权
+      CHECK(raw != 0);
+      CHECK(r2.empty());
+      CHECK(raw->value() == 61);
+      delete raw;
+      CHECK(g_obj_live == live_before); // 手工 delete 后归零
+    }
+    CHECK(g_obj_live == live_before);
+  }
+  CHECK(g_obj_live == 0);
 
-	{
-		int live_before = g_obj_live;
-		{
-			cxx14::rvalue<Buffer> r1(new Buffer(71));
-			cxx14::rvalue<Buffer> r2(new Buffer(72));
-			r2 = r1;                        // 赋值即转移：r2 旧对象被回收
-			CHECK(r1.empty());
-			CHECK(r2.get().value() == 71);
-			CHECK(g_obj_live == live_before + 1);
+  {
+    int live_before = g_obj_live;
+    {
+      cxx14::rvalue<Buffer> r1(new Buffer(71));
+      cxx14::rvalue<Buffer> r2(new Buffer(72));
+      r2 = r1; // 赋值即转移：r2 旧对象被回收
+      CHECK(r1.empty());
+      CHECK(r2.get().value() == 71);
+      CHECK(g_obj_live == live_before + 1);
 
-			cxx14::rvalue<Buffer>& self = r2;
-			r2 = self;                      // 载体自赋值：不得自删
-			CHECK(!r2.empty());
-			CHECK(r2.get().value() == 71);
-		}
-		CHECK(g_obj_live == live_before);
-	}
-	CHECK(g_obj_live == 0);
+      cxx14::rvalue<Buffer> &self = r2;
+      r2 = self; // 载体自赋值：不得自删
+      CHECK(!r2.empty());
+      CHECK(r2.get().value() == 71);
+    }
+    CHECK(g_obj_live == live_before);
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 7) 不可拷贝类型：载体的存在意义（不依赖 T 的拷贝构造） ---------
-	{
-		int nc_before = g_nc_live;
+  // ---- 7) 不可拷贝类型：载体的存在意义（不依赖 T 的拷贝构造） ---------
+  {
+    int nc_before = g_nc_live;
 
-		NonCopyable n(make_noncopyable(81));   // 从载体直接初始化
-		CHECK(n.value() == 81);
-		CHECK(g_nc_live == nc_before + 1);
+    NonCopyable n(make_noncopyable(81)); // 从载体直接初始化
+    CHECK(n.value() == 81);
+    CHECK(g_nc_live == nc_before + 1);
 
-		NonCopyable m(cxx14::move(n));         // 移动构造
-		CHECK(m.value() == 81);
-		CHECK(n.value() == -1);                // 源有效但内容未指定
-		CHECK(g_nc_live == nc_before + 2);
+    NonCopyable m(cxx14::move(n)); // 移动构造
+    CHECK(m.value() == 81);
+    CHECK(n.value() == -1); // 源有效但内容未指定
+    CHECK(g_nc_live == nc_before + 2);
 
-		NonCopyable& self = m;
-		m = cxx14::move(self);                 // 自移动
-		CHECK(m.value() == 81);
+    NonCopyable &self = m;
+    m = cxx14::move(self); // 自移动
+    CHECK(m.value() == 81);
 
-		NonCopyable k(82);
-		k = cxx14::move(m);                    // 移动赋值
-		CHECK(k.value() == 81);
-		CHECK(m.value() == -1);
-	}
-	CHECK(g_nc_live == 0);
+    NonCopyable k(82);
+    k = cxx14::move(m); // 移动赋值
+    CHECK(k.value() == 81);
+    CHECK(m.value() == -1);
+  }
+  CHECK(g_nc_live == 0);
 
-	// ---- 7.5) "存包装"形态：rvalue<T> r = cxx14::move(x) -----------------
-	// 参考实现在 rvalue 上提供非 explicit 的 rvalue(const tag<T>&) 构造，
-	// 使 copy-init 的存包装形态合法：载体自身可拷贝（拷贝=转移），
-	// 因此最终那次"载体拷贝"不涉及 T 的拷贝构造（T 不可拷贝也能用）。
-	{
-		NonCopyable src(77);
-		CHECK(src.value() == 77);
-		CHECK(g_nc_live == 1);
+  // ---- 7.5) "存包装"形态：rvalue<T> r = cxx14::move(x) -----------------
+  // 参考实现在 rvalue 上提供非 explicit 的 rvalue(const tag<T>&) 构造，
+  // 使 copy-init 的存包装形态合法：载体自身可拷贝（拷贝=转移），
+  // 因此最终那次"载体拷贝"不涉及 T 的拷贝构造（T 不可拷贝也能用）。
+  {
+    NonCopyable src(77);
+    CHECK(src.value() == 77);
+    CHECK(g_nc_live == 1);
 
-		// copy-init：cxx14::move(src) 返回 tag<NonCopyable>，经非 explicit
-		// 构造转成载体；随后载体再拷贝初始化 r（拷贝构造=转移）。
-		cxx14::rvalue<NonCopyable> r = cxx14::move(src);
-		CHECK(src.value() == -1);            // 源已被窃取（内容未指定）
-		CHECK(r.get().value() == 77);
-		CHECK(g_nc_live == 2);               // src + 载体内的对象
+    // copy-init：cxx14::move(src) 返回 tag<NonCopyable>，经非 explicit
+    // 构造转成载体；随后载体再拷贝初始化 r（拷贝构造=转移）。
+    cxx14::rvalue<NonCopyable> r = cxx14::move(src);
+    CHECK(src.value() == -1); // 源已被窃取（内容未指定）
+    CHECK(r.get().value() == 77);
+    CHECK(g_nc_live == 2); // src + 载体内的对象
 
-		// 载体 -> 目标对象：直接初始化消费（触发 tag 移动构造）
-		NonCopyable dst(r);
-		CHECK(dst.value() == 77);
-		CHECK(g_nc_live == 3);               // src + 载体内对象 + dst
+    // 载体 -> 目标对象：直接初始化消费（触发 tag 移动构造）
+    NonCopyable dst(r);
+    CHECK(dst.value() == 77);
+    CHECK(g_nc_live == 3); // src + 载体内对象 + dst
 
-		// 未消费的载体析构时回收自己持有的对象
-		{
-			cxx14::rvalue<NonCopyable> r2 = cxx14::move(dst);
-			CHECK(dst.value() == -1);
-			CHECK(r2.get().value() == 77);
-		}
-		// src + r 持有的"被搬空"对象 + dst：r2 析构回收了它持有的对象
-		CHECK(g_nc_live == 3);
-	}
+    // 未消费的载体析构时回收自己持有的对象
+    {
+      cxx14::rvalue<NonCopyable> r2 = cxx14::move(dst);
+      CHECK(dst.value() == -1);
+      CHECK(r2.get().value() == 77);
+    }
+    // src + r 持有的"被搬空"对象 + dst：r2 析构回收了它持有的对象
+    CHECK(g_nc_live == 3);
+  }
 
-	// ---- 8) 判定 trait ---------------------------------------------------
-	{
-		CHECK(cxx14::is_tag<cxx14::tag<int> >::value == 1);
-		CHECK(cxx14::is_tag<cxx14::rvalue<int> >::value == 1);    // 载体 is-a tag
-		CHECK(cxx14::is_tag<const cxx14::tag<int> >::value == 1); // 顶层 cv 被忽略
-		CHECK(cxx14::is_tag<int>::value == 0);
-		CHECK(cxx14::is_tag<int&>::value == 0);
-		CHECK(cxx14::is_rvalue<cxx14::rvalue<int> >::value == 1);
-		CHECK(cxx14::is_rvalue<cxx14::tag<int> >::value == 0);
-		CHECK(cxx14::is_rvalue<int>::value == 0);
-		CHECK(cxx14::is_rvalue<const cxx14::rvalue<int> >::value == 1);
-	}
+  // ---- 8) 判定 trait ---------------------------------------------------
+  {
+    CHECK(cxx14::is_tag<cxx14::tag<int> >::value == 1);
+    CHECK(cxx14::is_tag<cxx14::rvalue<int> >::value == 1);    // 载体 is-a tag
+    CHECK(cxx14::is_tag<const cxx14::tag<int> >::value == 1); // 顶层 cv 被忽略
+    CHECK(cxx14::is_tag<int>::value == 0);
+    CHECK(cxx14::is_tag<int &>::value == 0);
+    CHECK(cxx14::is_rvalue<cxx14::rvalue<int> >::value == 1);
+    CHECK(cxx14::is_rvalue<cxx14::tag<int> >::value == 0);
+    CHECK(cxx14::is_rvalue<int>::value == 0);
+    CHECK(cxx14::is_rvalue<const cxx14::rvalue<int> >::value == 1);
+  }
 
-	// ---- 8.5) 六入口 ①：平凡类型 move = 拷贝（源不变） -------------------
-	{
-		int x = 91;
-		int y = cxx14::move(x);
-		CHECK(x == 91 && y == 91);
+  // ---- 8.5) 六入口 ①：平凡类型 move = 拷贝（源不变） -------------------
+  {
+    int x = 91;
+    int y = cxx14::move(x);
+    CHECK(x == 91 && y == 91);
 
-		double d = 2.5;
-		double e = cxx14::move(d);
-		CHECK(d == 2.5 && e == 2.5);
+    double d = 2.5;
+    double e = cxx14::move(d);
+    CHECK(d == 2.5 && e == 2.5);
 
-		int* p = &x;
-		int* q = cxx14::move(p);          // 指针也是平凡类型：拷贝指针值
-		CHECK(p == q && q == &x);
-	}
+    int *p = &x;
+    int *q = cxx14::move(p); // 指针也是平凡类型：拷贝指针值
+    CHECK(p == q && q == &x);
+  }
 
-	// ---- 8.6) 六入口 ⑤：数组 move 是 no-op（四 cv 形态） -----------------
-	{
-		double arr[3] = { 1.0, 2.0, 3.0 };
-		double (&ra)[3] = cxx14::move(arr);
-		CHECK(&ra[0] == &arr[0] && ra[1] == 2.0);
+  // ---- 8.6) 六入口 ⑤：数组 move 是 no-op（四 cv 形态） -----------------
+  {
+    double arr[3] = { 1.0, 2.0, 3.0 };
+    double (&ra)[3] = cxx14::move(arr);
+    CHECK(&ra[0] == &arr[0] && ra[1] == 2.0);
 
-		const double carr[2] = { 4.0, 5.0 };
-		const double (&cra)[2] = cxx14::move(carr);
-		CHECK(&cra[0] == &carr[0] && cra[1] == 5.0);
+    const double carr[2] = { 4.0, 5.0 };
+    const double (&cra)[2] = cxx14::move(carr);
+    CHECK(&cra[0] == &carr[0] && cra[1] == 5.0);
 
-		volatile double varr[2] = { 6.0, 7.0 };
-		volatile double (&vra)[2] = cxx14::move(varr);
-		CHECK(&vra[0] == &varr[0]);
+    volatile double varr[2] = { 6.0, 7.0 };
+    volatile double (&vra)[2] = cxx14::move(varr);
+    CHECK(&vra[0] == &varr[0]);
 
-		const volatile double cvarr[2] = { 8.0, 9.0 };
-		const volatile double (&cvra)[2] = cxx14::move(cvarr);
-		CHECK(&cvra[0] == &cvarr[0]);
-	}
+    const volatile double cvarr[2] = { 8.0, 9.0 };
+    const volatile double (&cvra)[2] = cxx14::move(cvarr);
+    CHECK(&cvra[0] == &cvarr[0]);
+  }
 
-	// ---- 8.7) 六入口 ④：rvalue<T> -> tag<T>（零副作用） -----------------
-	{
-		int live_before = g_obj_live;
-		{
-			cxx14::rvalue<Buffer> r(new Buffer(93));
-			cxx14::tag<Buffer> t = cxx14::move(r);   // ④：只返回基类标记
-			CHECK(&t.get() == &r.get());             // 仍指向载体内同一个对象
-			CHECK(r.get().value() == 93);            // move 本身不窃取
-			Buffer dst(t);                           // 消费时才窃取
-			CHECK(dst.value() == 93);
-			CHECK(r.get().empty());                  // 载体内对象已被搬空
-			CHECK(g_obj_live == live_before + 2);    // dst + 载体内的空壳对象
-		}
-		CHECK(g_obj_live == live_before);            // 载体析构回收空壳
+  // ---- 8.7) 六入口 ④：rvalue<T> -> tag<T>（零副作用） -----------------
+  {
+    int live_before = g_obj_live;
+    {
+      cxx14::rvalue<Buffer> r(new Buffer(93));
+      cxx14::tag<Buffer> t = cxx14::move(r); // ④：只返回基类标记
+      CHECK(&t.get() == &r.get());           // 仍指向载体内同一个对象
+      CHECK(r.get().value() == 93);          // move 本身不窃取
+      Buffer dst(t);                         // 消费时才窃取
+      CHECK(dst.value() == 93);
+      CHECK(r.get().empty());               // 载体内对象已被搬空
+      CHECK(g_obj_live == live_before + 2); // dst + 载体内的空壳对象
+    }
+    CHECK(g_obj_live == live_before); // 载体析构回收空壳
 
-		// 载体临时量经 move() 再消费（与直接消费载体等价）
-		Buffer dst2(cxx14::move(make_buffer(94)));
-		CHECK(dst2.value() == 94);
-	}
-	CHECK(g_obj_live == 0);
+    // 载体临时量经 move() 再消费（与直接消费载体等价）
+    Buffer dst2(cxx14::move(make_buffer(94)));
+    CHECK(dst2.value() == 94);
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 8.8) move 的 const 左值降级：返回 const T&，消费端走拷贝 ----------
-	{
-		Buffer b(95);
-		const Buffer& cb = b;
-		const Buffer& cr = cxx14::move(cb);   // 降级：不窃取、不复制
-		CHECK(&cr == &cb);
-		Buffer d(cxx14::move(cb));            // 消费：拷贝构造（源不变）
-		CHECK(d.value() == 95 && cb.value() == 95);
+  // ---- 8.8) move 的 const 左值降级：返回 const T&，消费端走拷贝 ----------
+  {
+    Buffer b(95);
+    const Buffer &cb = b;
+    const Buffer &cr = cxx14::move(cb); // 降级：不窃取、不复制
+    CHECK(&cr == &cb);
+    Buffer d(cxx14::move(cb)); // 消费：拷贝构造（源不变）
+    CHECK(d.value() == 95 && cb.value() == 95);
 
-		const int ci = 96;
-		const int& cir = cxx14::move(ci);     // 平凡 const 同样降级为引用
-		CHECK(&cir == &ci);
-		int iv(cxx14::move(ci));              // 消费：读引用拷贝
-		CHECK(iv == 96 && ci == 96);
-	}
-	CHECK(g_obj_live == 0);
+    const int ci = 96;
+    const int &cir = cxx14::move(ci); // 平凡 const 同样降级为引用
+    CHECK(&cir == &ci);
+    int iv(cxx14::move(ci)); // 消费：读引用拷贝
+    CHECK(iv == 96 && ci == 96);
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 8.9) move 的 volatile 左值降级：返回 volatile T&（no-op） --------
-	{
-		Buffer b(97);
-		volatile Buffer& vb = b;
-		volatile Buffer& vr = cxx14::move(vb); // 降级：同址 no-op
-		CHECK(&vr == &b);
-		CHECK(b.value() == 97);
-	}
-	CHECK(g_obj_live == 0);
+  // ---- 8.9) move 的 volatile 左值降级：返回 volatile T&（no-op） --------
+  {
+    Buffer b(97);
+    volatile Buffer &vb = b;
+    volatile Buffer &vr = cxx14::move(vb); // 降级：同址 no-op
+    CHECK(&vr == &b);
+    CHECK(b.value() == 97);
+  }
+  CHECK(g_obj_live == 0);
 
-	// ---- 9) 泄漏总检查 ---------------------------------------------------
-	CHECK(g_obj_live == 0);
-	CHECK(g_buf_new == g_buf_free);
-	CHECK(g_nc_live == 0);
+  // ---- 9) 泄漏总检查 ---------------------------------------------------
+  CHECK(g_obj_live == 0);
+  CHECK(g_buf_new == g_buf_free);
+  CHECK(g_nc_live == 0);
 
-	if (g_failures != 0)
-	{
-		std::printf("move_test: %d CHECK(s) failed\n", g_failures);
-		return 1;
-	}
+  if (g_failures != 0)
+    {
+      std::printf("move_test: %d CHECK(s) failed\n", g_failures);
+      return 1;
+    }
 
-	std::printf("move_test: all checks passed (obj_live=%d, buf_new=%d, buf_free=%d)\n",
-	            g_obj_live, g_buf_new, g_buf_free);
-	return 0;
+  std::printf(
+    "move_test: all checks passed (obj_live=%d, buf_new=%d, buf_free=%d)\n",
+    g_obj_live,
+    g_buf_new,
+    g_buf_free);
+  return 0;
 }
 
 // ---------------------------------------------------------------------------

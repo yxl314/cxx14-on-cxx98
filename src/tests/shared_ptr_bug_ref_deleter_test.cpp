@@ -13,7 +13,8 @@
 // 左值实参按非 const 左值传递（右值/const 仍走 const _A& 重载）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include src/tests/shared_ptr_bug_ref_deleter_test.cpp -o /tmp/t
+//           -I src/include src/tests/shared_ptr_bug_ref_deleter_test.cpp -o
+//           /tmp/t
 // ===========================================================================
 
 #include <cstdio>
@@ -24,7 +25,7 @@ static int g_checks = 0;
 static int g_failures = 0;
 
 static void
-check_impl(bool __ok, const char* __what, int __line)
+check_impl(bool __ok, const char *__what, int __line)
 {
   ++g_checks;
   if (!__ok)
@@ -39,10 +40,11 @@ check_impl(bool __ok, const char* __what, int __line)
 // 指针“非 const 左值引用”删除器：同时验证删除器可以把指针成员置空。
 struct RefDeleter
 {
-  int* seen;
+  int *seen;
   int calls;
-  RefDeleter() : seen(0), calls(0) { }
-  void operator()(int*& __p)
+  RefDeleter() : seen(0), calls(0) {}
+  void
+  operator()(int *&__p)
   {
     ++calls;
     seen = __p;
@@ -54,10 +56,11 @@ struct RefDeleter
 // 值删除器（对照组）：C++98 移植版一直支持。
 struct ValueDeleter
 {
-  int* seen;
+  int *seen;
   int calls;
-  ValueDeleter() : seen(0), calls(0) { }
-  void operator()(int* __p)
+  ValueDeleter() : seen(0), calls(0) {}
+  void
+  operator()(int *__p)
   {
     ++calls;
     seen = __p;
@@ -69,7 +72,7 @@ static void
 test_ref_deleter_from_unique_ptr()
 {
   RefDeleter d;
-  cxx14::unique_ptr<int, RefDeleter&> up(new int(11), d);
+  cxx14::unique_ptr<int, RefDeleter &> up(new int(11), d);
   CHECK(up.get() != 0);
 
   cxx14::shared_ptr<int> sp(cxx14::move(up));
@@ -79,7 +82,7 @@ test_ref_deleter_from_unique_ptr()
   CHECK(*sp == 11);
   CHECK(d.calls == 0);
 
-  int* raw = sp.get();
+  int *raw = sp.get();
   sp.reset();
   CHECK(d.calls == 1);
   CHECK(d.seen == raw);
@@ -92,9 +95,9 @@ test_value_deleter_from_unique_ptr()
   cxx14::unique_ptr<int, ValueDeleter> up(new int(22));
   cxx14::shared_ptr<int> sp(cxx14::move(up));
   CHECK(sp.get() != 0);
-  int* raw = sp.get();
+  int *raw = sp.get();
   sp.reset();
-  CHECK(d.calls == 0);        // 值删除器是拷贝进控制块的，不是同一个对象
+  CHECK(d.calls == 0); // 值删除器是拷贝进控制块的，不是同一个对象
   CHECK(raw != 0);
 }
 
@@ -105,6 +108,7 @@ main()
   test_value_deleter_from_unique_ptr();
 
   std::printf("shared_ptr_bug_ref_deleter_test: %d checks, %d failures\n",
-              g_checks, g_failures);
+              g_checks,
+              g_failures);
   return g_failures == 0 ? 0 : 1;
 }

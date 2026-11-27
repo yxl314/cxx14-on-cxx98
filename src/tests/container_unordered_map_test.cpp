@@ -29,15 +29,15 @@
 
 static int g_fails = 0;
 
-#define CHECK(cond)                                                          \
-  do                                                                         \
-    {                                                                        \
-      if (!(cond))                                                           \
-        {                                                                    \
-          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                \
-          ++g_fails;                                                         \
-        }                                                                    \
-    }                                                                        \
+#define CHECK(cond)                                                            \
+  do                                                                           \
+    {                                                                          \
+      if (!(cond))                                                             \
+        {                                                                      \
+          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                  \
+          ++g_fails;                                                           \
+        }                                                                      \
+    }                                                                          \
   while (0)
 
 struct Counted
@@ -46,8 +46,13 @@ struct Counted
   int v;
   Counted() : v(0) { ++live; }
   explicit Counted(int x) : v(x) { ++live; }
-  Counted(const Counted& o) : v(o.v) { ++live; }
-  Counted& operator=(const Counted& o) { v = o.v; return *this; }
+  Counted(const Counted &o) : v(o.v) { ++live; }
+  Counted &
+  operator=(const Counted &o)
+  {
+    v = o.v;
+    return *this;
+  }
   ~Counted() { --live; }
 };
 int Counted::live = 0;
@@ -55,14 +60,68 @@ int Counted::live = 0;
 struct Eight
 {
   int a[8];
-  Eight() { a[0] = 0; for (int i = 1; i < 8; ++i) a[i] = 0; }
-  Eight(int x1) { a[0] = 1; a[1] = x1; }
-  Eight(int x1, int x2) { a[0] = 2; a[1] = x1; a[2] = x2; }
-  Eight(int x1, int x2, int x3) { a[0] = 3; a[1] = x1; a[2] = x2; a[3] = x3; }
-  Eight(int x1, int x2, int x3, int x4) { a[0] = 4; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; }
-  Eight(int x1, int x2, int x3, int x4, int x5) { a[0] = 5; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; }
-  Eight(int x1, int x2, int x3, int x4, int x5, int x6) { a[0] = 6; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; a[6] = x6; }
-  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7) { a[0] = 7; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; a[6] = x6; a[7] = x7; }
+  Eight()
+  {
+    a[0] = 0;
+    for (int i = 1; i < 8; ++i)
+      a[i] = 0;
+  }
+  Eight(int x1)
+  {
+    a[0] = 1;
+    a[1] = x1;
+  }
+  Eight(int x1, int x2)
+  {
+    a[0] = 2;
+    a[1] = x1;
+    a[2] = x2;
+  }
+  Eight(int x1, int x2, int x3)
+  {
+    a[0] = 3;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+  }
+  Eight(int x1, int x2, int x3, int x4)
+  {
+    a[0] = 4;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5)
+  {
+    a[0] = 5;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5, int x6)
+  {
+    a[0] = 6;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+    a[6] = x6;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7)
+  {
+    a[0] = 7;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+    a[6] = x6;
+    a[7] = x7;
+  }
 };
 
 // 有状态哈希/相等谓词：把 state 混入结果，并要求 key 同余。
@@ -71,15 +130,22 @@ struct StateHash
   int state;
   StateHash() : state(0) {}
   explicit StateHash(int s) : state(s) {}
-  std::size_t operator()(int x) const
-  { return (std::size_t)(x * 2654435761u + (unsigned)state); }
+  std::size_t
+  operator()(int x) const
+  {
+    return (std::size_t)(x * 2654435761u + (unsigned)state);
+  }
 };
 struct ModEq
 {
   int mod;
   ModEq() : mod(1) {}
   explicit ModEq(int m) : mod(m) {}
-  bool operator()(int a, int b) const { return a == b; }
+  bool
+  operator()(int a, int b) const
+  {
+    return a == b;
+  }
 };
 
 struct Boom
@@ -89,12 +155,19 @@ struct Boom
   int v;
   Boom() : v(0) { ++live; }
   explicit Boom(int x) : v(x) { ++live; }
-  Boom(const Boom& o) : v(o.v)
+  Boom(const Boom &o) : v(o.v)
   {
-    if (throw_after == 0) throw std::runtime_error("boom-copy");
-    --throw_after; ++live;
+    if (throw_after == 0)
+      throw std::runtime_error("boom-copy");
+    --throw_after;
+    ++live;
   }
-  Boom& operator=(const Boom& o) { v = o.v; return *this; }
+  Boom &
+  operator=(const Boom &o)
+  {
+    v = o.v;
+    return *this;
+  }
   ~Boom() { --live; }
 };
 int Boom::live = 0;
@@ -104,7 +177,11 @@ struct alloc_stats
 {
   static long allocs;
   static long deallocs;
-  static void reset() { allocs = deallocs = 0; }
+  static void
+  reset()
+  {
+    allocs = deallocs = 0;
+  }
 };
 long alloc_stats::allocs = 0;
 long alloc_stats::deallocs = 0;
@@ -113,39 +190,61 @@ template <typename T>
 struct counting_allocator
 {
   typedef T value_type;
-  typedef T* pointer;
-  typedef const T* const_pointer;
-  typedef T& reference;
-  typedef const T& const_reference;
+  typedef T *pointer;
+  typedef const T *const_pointer;
+  typedef T &reference;
+  typedef const T &const_reference;
   typedef std::size_t size_type;
   typedef std::ptrdiff_t difference_type;
 
-  template <typename U> struct rebind { typedef counting_allocator<U> other; };
+  template <typename U>
+  struct rebind
+  {
+    typedef counting_allocator<U> other;
+  };
 
   counting_allocator() throw() {}
-  template <typename U> counting_allocator(const counting_allocator<U>&) throw() {}
+  template <typename U>
+  counting_allocator(const counting_allocator<U> &) throw()
+  {
+  }
 
-  pointer allocate(size_type n, const void* = 0)
+  pointer
+  allocate(size_type n, const void * = 0)
   {
     ++alloc_stats::allocs;
     return static_cast<pointer>(::operator new(n * sizeof(T)));
   }
-  void deallocate(pointer p, size_type)
+  void
+  deallocate(pointer p, size_type)
   {
     ++alloc_stats::deallocs;
     ::operator delete(p);
   }
-  size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
+  size_type
+  max_size() const throw()
+  {
+    return size_type(-1) / sizeof(T);
+  }
 };
 
 template <typename T, typename U>
-inline bool operator==(const counting_allocator<T>&, const counting_allocator<U>&) { return true; }
+inline bool
+operator==(const counting_allocator<T> &, const counting_allocator<U> &)
+{
+  return true;
+}
 template <typename T, typename U>
-inline bool operator!=(const counting_allocator<T>&, const counting_allocator<U>&) { return false; }
+inline bool
+operator!=(const counting_allocator<T> &, const counting_allocator<U> &)
+{
+  return false;
+}
 
 // 收集容器中所有 key 并排序，用于与模型/独立期望比较。
 template <typename M>
-static std::vector<int> keys_of(const M& m)
+static std::vector<int>
+keys_of(const M &m)
 {
   std::vector<int> v;
   for (typename M::const_iterator i = m.begin(); i != m.end(); ++i)
@@ -154,7 +253,8 @@ static std::vector<int> keys_of(const M& m)
   return v;
 }
 
-int main()
+int
+main()
 {
   // 1. 类型别名 / 基本容量
   {
@@ -168,7 +268,7 @@ int main()
     CHECK(m.load_factor() == 0.0f || m.load_factor() >= 0.0f);
     CHECK(m.max_load_factor() > 0.0f);
     (void)m.get_allocator();
-    (void)m.hash_function()(42);   // 默认 cxx14::hash<int>
+    (void)m.hash_function()(42);                  // 默认 cxx14::hash<int>
     CHECK(m.key_eq()(7, 7) && !m.key_eq()(7, 8)); // 默认 cxx14::equal_to
   }
 
@@ -176,7 +276,8 @@ int main()
   {
     typedef cxx14::unordered_map<int, int> M;
     M m1;
-    for (int i = 0; i < 10; ++i) m1[i] = i * 10;
+    for (int i = 0; i < 10; ++i)
+      m1[i] = i * 10;
     M m2(m1);
     CHECK(m2.size() == 10 && m2.at(3) == 30);
     cxx14::tag<M> tm(m1);
@@ -195,12 +296,12 @@ int main()
     // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
     // 这里局部抑制、保留测试意图；GCC 无此告警，故 pragma 只在 clang 下生效。
 #if defined(__clang__)
-# pragma clang diagnostic push
-# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
     m4 = m4;
 #if defined(__clang__)
-# pragma clang diagnostic pop
+#pragma clang diagnostic pop
 #endif
     CHECK(m4.size() == 10);
 
@@ -215,8 +316,8 @@ int main()
     CHECK(m5.find(1) != m5.end() && m5.find(1)->second == 1);
 
     // range 构造
-    M::value_type src[3] = { M::value_type(1, 10), M::value_type(2, 20),
-                             M::value_type(1, 99) };
+    M::value_type src[3]
+      = { M::value_type(1, 10), M::value_type(2, 20), M::value_type(1, 99) };
     M m6(src, src + 3);
     CHECK(m6.size() == 2 && m6.at(1) == 10);
     M m7(src, src + 3, 0);
@@ -252,8 +353,8 @@ int main()
   // 4. emplace 0~8 / emplace_hint
   {
     cxx14::unordered_map<int, Eight> m;
-    CHECK(m.emplace().second);                        // 0 元
-    CHECK(m.emplace(1, 7).second);                    // 2 元
+    CHECK(m.emplace().second);     // 0 元
+    CHECK(m.emplace(1, 7).second); // 2 元
     CHECK(m.at(1).a[0] == 1 && m.at(1).a[1] == 7);
     CHECK(m.emplace(2, 1, 2).second);
     CHECK(m.at(2).a[0] == 2 && m.at(2).a[2] == 2);
@@ -267,7 +368,7 @@ int main()
     CHECK(m.at(6).a[0] == 6 && m.at(6).a[6] == 6);
     CHECK(m.emplace(7, 1, 2, 3, 4, 5, 6, 7).second); // 8 元 = key + 7 实参
     CHECK(m.at(7).a[0] == 7 && m.at(7).a[7] == 7);
-    CHECK(!m.emplace(1, 8, 9).second);                // 重复键
+    CHECK(!m.emplace(1, 8, 9).second); // 重复键
     CHECK(m.at(1).a[1] == 7);
 
     cxx14::unordered_map<int, Eight> h;
@@ -285,13 +386,27 @@ int main()
     CHECK(m.size() == 1 && m.at(10) == 100);
     CHECK(m[10] == 100 && m.size() == 1);
     CHECK(m[20] == 0 && m.size() == 2);
-    const cxx14::unordered_map<int, int>& cm = m;
+    const cxx14::unordered_map<int, int> &cm = m;
     CHECK(cm.at(10) == 100);
     bool threw = false;
-    try { (void)cm.at(999); } catch (const std::out_of_range&) { threw = true; }
+    try
+      {
+        (void)cm.at(999);
+      }
+    catch (const std::out_of_range &)
+      {
+        threw = true;
+      }
     CHECK(threw);
     threw = false;
-    try { (void)m.at(-1); } catch (const std::out_of_range&) { threw = true; }
+    try
+      {
+        (void)m.at(-1);
+      }
+    catch (const std::out_of_range &)
+      {
+        threw = true;
+      }
     CHECK(threw);
     int key = 30;
     cxx14::tag<int> kt(key);
@@ -302,37 +417,46 @@ int main()
   // 6. 迭代器 / 查找
   {
     cxx14::unordered_map<int, int> m;
-    for (int i = 0; i < 100; ++i) m[i] = i * 2;
+    for (int i = 0; i < 100; ++i)
+      m[i] = i * 2;
     int n = 0;
     long sum = 0;
-    for (cxx14::unordered_map<int, int>::iterator i = m.begin(); i != m.end(); ++i)
-      { ++n; sum += i->second; }
+    for (cxx14::unordered_map<int, int>::iterator i = m.begin(); i != m.end();
+         ++i)
+      {
+        ++n;
+        sum += i->second;
+      }
     CHECK(n == 100 && sum == 9900);
     std::vector<int> ks = keys_of(m);
     CHECK(ks.size() == 100);
-    for (int i = 0; i < 100; ++i) CHECK(ks[i] == i);
+    for (int i = 0; i < 100; ++i)
+      CHECK(ks[i] == i);
 
     CHECK(m.find(50) != m.end() && m.find(50)->second == 100);
     CHECK(m.find(1000) == m.end());
     CHECK(m.count(50) == 1 && m.count(1000) == 0);
     cxx14::pair<cxx14::unordered_map<int, int>::iterator,
-                cxx14::unordered_map<int, int>::iterator> er = m.equal_range(50);
+                cxx14::unordered_map<int, int>::iterator>
+      er = m.equal_range(50);
     CHECK(er.first != er.second && er.first->first == 50);
     CHECK(++er.first == er.second);
 
-    const cxx14::unordered_map<int, int>& cm = m;
+    const cxx14::unordered_map<int, int> &cm = m;
     CHECK(cm.find(0) != cm.end());
     CHECK(cm.find(-1) == cm.end());
     CHECK(cm.count(99) == 1);
     cxx14::pair<cxx14::unordered_map<int, int>::const_iterator,
-                cxx14::unordered_map<int, int>::const_iterator> cer = cm.equal_range(99);
+                cxx14::unordered_map<int, int>::const_iterator>
+      cer = cm.equal_range(99);
     CHECK(cer.first != cer.second);
   }
 
   // 7. bucket 接口 / 局部迭代器
   {
     cxx14::unordered_map<int, int> m;
-    for (int i = 0; i < 200; ++i) m[i] = i;
+    for (int i = 0; i < 200; ++i)
+      m[i] = i;
     CHECK(m.bucket_count() >= 1);
     CHECK(m.max_bucket_count() >= m.bucket_count());
     CHECK(m.bucket(50) < m.bucket_count());
@@ -345,7 +469,8 @@ int main()
     for (std::size_t b = 0; b < m.bucket_count(); ++b)
       {
         for (cxx14::unordered_map<int, int>::local_iterator li = m.begin(b);
-             li != m.end(b); ++li)
+             li != m.end(b);
+             ++li)
           {
             CHECK((std::size_t)m.bucket(li->first) == b);
             seen.push_back(li->first);
@@ -353,22 +478,27 @@ int main()
       }
     std::sort(seen.begin(), seen.end());
     CHECK(seen.size() == 200);
-    for (int i = 0; i < 200; ++i) CHECK(seen[(std::size_t)i] == i);
+    for (int i = 0; i < 200; ++i)
+      CHECK(seen[(std::size_t)i] == i);
 
-    const cxx14::unordered_map<int, int>& cm = m;
+    const cxx14::unordered_map<int, int> &cm = m;
     std::size_t total2 = 0;
     for (std::size_t b = 0; b < cm.bucket_count(); ++b)
       {
-        for (cxx14::unordered_map<int, int>::const_local_iterator li = cm.begin(b);
-             li != cm.end(b); ++li)
+        for (cxx14::unordered_map<int, int>::const_local_iterator li
+             = cm.begin(b);
+             li != cm.end(b);
+             ++li)
           ++total2;
       }
     CHECK(total2 == 200);
     // C++14 cbegin(n)/cend(n)
     std::size_t total3 = 0;
     for (std::size_t b = 0; b < cm.bucket_count(); ++b)
-      for (cxx14::unordered_map<int, int>::const_local_iterator li = cm.cbegin(b);
-           li != cm.cend(b); ++li)
+      for (cxx14::unordered_map<int, int>::const_local_iterator li
+           = cm.cbegin(b);
+           li != cm.cend(b);
+           ++li)
         ++total3;
     CHECK(total3 == 200);
   }
@@ -380,7 +510,8 @@ int main()
     float old_mlf = m.max_load_factor();
     m.max_load_factor(0.5f);
     CHECK(m.max_load_factor() == 0.5f);
-    for (int i = 0; i < 100; ++i) m[i] = i;
+    for (int i = 0; i < 100; ++i)
+      m[i] = i;
     CHECK(m.load_factor() <= m.max_load_factor() + 0.0001f);
     std::size_t before = m.bucket_count();
     m.rehash(before * 4 + 1);
@@ -390,11 +521,13 @@ int main()
     CHECK(m.bucket_count() * m.max_load_factor() >= 1000.0f);
     CHECK(m.size() == 100);
     // 元素不丢
-    for (int i = 0; i < 100; ++i) CHECK(m.at(i) == i);
+    for (int i = 0; i < 100; ++i)
+      CHECK(m.at(i) == i);
     m.max_load_factor(old_mlf);
     // 计数一致性
     std::size_t total = 0;
-    for (std::size_t b = 0; b < m.bucket_count(); ++b) total += m.bucket_size(b);
+    for (std::size_t b = 0; b < m.bucket_count(); ++b)
+      total += m.bucket_size(b);
     CHECK(total == m.size());
   }
 
@@ -439,7 +572,8 @@ int main()
   {
     typedef cxx14::unordered_map<int, int> M;
     M m;
-    for (int i = 0; i < 10; ++i) m[i] = i;
+    for (int i = 0; i < 10; ++i)
+      m[i] = i;
     M::iterator it = m.find(4);
     it = m.erase(it);
     CHECK(m.size() == 9 && m.find(4) == m.end());
@@ -464,23 +598,32 @@ int main()
 
     // 大量插入后交换，保持元素完整
     M x, y;
-    for (int i = 0; i < 500; ++i) x[i] = i;
-    for (int i = 500; i < 1000; ++i) y[i] = i;
+    for (int i = 0; i < 500; ++i)
+      x[i] = i;
+    for (int i = 500; i < 1000; ++i)
+      y[i] = i;
     x.swap(y);
     CHECK(x.size() == 500 && y.size() == 500);
-    for (int i = 0; i < 500; ++i) CHECK(y.at(i) == i);
-    for (int i = 500; i < 1000; ++i) CHECK(x.at(i) == i);
+    for (int i = 0; i < 500; ++i)
+      CHECK(y.at(i) == i);
+    for (int i = 500; i < 1000; ++i)
+      CHECK(x.at(i) == i);
   }
 
   // 11. 分配计数
   {
-    typedef cxx14::unordered_map<int, int, cxx14::hash<int>,
-                                 cxx14::equal_to<int>,
-                                 counting_allocator<cxx14::pair<const int, int> > > M;
+    typedef cxx14::unordered_map<
+      int,
+      int,
+      cxx14::hash<int>,
+      cxx14::equal_to<int>,
+      counting_allocator<cxx14::pair<const int, int> > >
+      M;
     alloc_stats::reset();
     {
       M m;
-      for (int i = 0; i < 500; ++i) m[i] = i;
+      for (int i = 0; i < 500; ++i)
+        m[i] = i;
       CHECK(m.size() == 500);
       M c(m);
       CHECK(c.size() == 500);
@@ -499,8 +642,9 @@ int main()
   // 12. 异常安全
   {
     cxx14::unordered_map<int, Boom, cxx14::hash<int>, cxx14::equal_to<int> > m;
-    m.insert(cxx14::unordered_map<int, Boom, cxx14::hash<int>,
-                                  cxx14::equal_to<int> >::value_type(1, Boom(1)));
+    m.insert(
+      cxx14::unordered_map<int, Boom, cxx14::hash<int>, cxx14::equal_to<int> >::
+        value_type(1, Boom(1)));
     Boom::throw_after = 0;
     bool threw = false;
     try
@@ -508,7 +652,10 @@ int main()
         cxx14::pair<const int, Boom> p(2, Boom(2));
         m.insert(p);
       }
-    catch (const std::runtime_error&) { threw = true; }
+    catch (const std::runtime_error &)
+      {
+        threw = true;
+      }
     Boom::throw_after = -1;
     CHECK(threw);
     CHECK(m.size() <= 1);
@@ -518,12 +665,13 @@ int main()
   // 13. rehash 不失效引用/指针
   {
     cxx14::unordered_map<int, int> m;
-    for (int i = 0; i < 100; ++i) m[i] = i * 10;
-    int* p = &m.find(50)->second;
+    for (int i = 0; i < 100; ++i)
+      m[i] = i * 10;
+    int *p = &m.find(50)->second;
     CHECK(*p == 500);
     m.rehash(m.bucket_count() * 8 + 3);
-    CHECK(*p == 500);                 // 引用/指针在 rehash 后仍有效
-    int& ref = m[50];
+    CHECK(*p == 500); // 引用/指针在 rehash 后仍有效
+    int &ref = m[50];
     CHECK(&ref == p);
     // 迭代器失效后重新获取
     m.rehash(m.bucket_count() * 2);
@@ -549,11 +697,13 @@ int main()
             break;
           case 1:
             {
-              cxx14::pair<cxx14::unordered_map<int, int>::iterator, bool> r =
-                m.insert(cxx14::unordered_map<int, int>::value_type(k, v));
-              bool inserted = model.insert(std::map<int, int>::value_type(k, v)).second;
+              cxx14::pair<cxx14::unordered_map<int, int>::iterator, bool> r
+                = m.insert(cxx14::unordered_map<int, int>::value_type(k, v));
+              bool inserted
+                = model.insert(std::map<int, int>::value_type(k, v)).second;
               CHECK(r.second == inserted);
-              if (!inserted) CHECK(r.first->second == model[k]);
+              if (!inserted)
+                CHECK(r.first->second == model[k]);
             }
             break;
           case 2:
@@ -565,7 +715,8 @@ int main()
               bool b = model.find(k) != model.end();
               CHECK(a == b);
               CHECK(m.count(k) == model.count(k));
-              if (a) CHECK(m.at(k) == model[k]);
+              if (a)
+                CHECK(m.at(k) == model[k]);
             }
             break;
           default:
@@ -580,10 +731,12 @@ int main()
       }
     CHECK(m.size() == model.size());
     std::vector<int> ks1 = keys_of(m), ks2;
-    for (std::map<int, int>::const_iterator i = model.begin(); i != model.end(); ++i)
+    for (std::map<int, int>::const_iterator i = model.begin(); i != model.end();
+         ++i)
       ks2.push_back(i->first);
     CHECK(ks1 == ks2);
-    for (std::size_t i = 0; i < ks2.size(); ++i) CHECK(m.at(ks2[i]) == model[ks2[i]]);
+    for (std::size_t i = 0; i < ks2.size(); ++i)
+      CHECK(m.at(ks2[i]) == model[ks2[i]]);
   }
 
   // 15. 生命周期
@@ -591,7 +744,8 @@ int main()
     CHECK(Counted::live == 0);
     {
       cxx14::unordered_map<int, Counted> m;
-      for (int i = 0; i < 80; ++i) m[i] = Counted(i);
+      for (int i = 0; i < 80; ++i)
+        m[i] = Counted(i);
       CHECK(Counted::live == 80);
       cxx14::unordered_map<int, Counted> c(m);
       CHECK(Counted::live == 160);
@@ -602,6 +756,7 @@ int main()
   }
 
   std::printf(g_fails == 0 ? "container_unordered_map_test: PASS\n"
-                           : "container_unordered_map_test: %d FAILURES\n", g_fails);
+                           : "container_unordered_map_test: %d FAILURES\n",
+              g_fails);
   return g_fails == 0 ? 0 : 1;
 }

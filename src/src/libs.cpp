@@ -2,11 +2,13 @@
 // 让下游可以确认链接到的实现版本。
 #include <cxx14/cxx14.hpp>
 
-namespace cxx14 {
-
-const char *smart_ptr_module_version()
+namespace cxx14
 {
-	return "cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)";
+
+const char *
+smart_ptr_module_version()
+{
+  return "cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)";
 }
 
 } // namespace cxx14

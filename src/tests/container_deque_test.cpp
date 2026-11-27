@@ -28,15 +28,15 @@
 
 static int g_fail = 0;
 
-#define CHECK(cond)                                                          \
-  do                                                                         \
-    {                                                                        \
-      if (!(cond))                                                           \
-        {                                                                    \
-          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                \
-          ++g_fail;                                                          \
-        }                                                                    \
-    }                                                                        \
+#define CHECK(cond)                                                            \
+  do                                                                           \
+    {                                                                          \
+      if (!(cond))                                                             \
+        {                                                                      \
+          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                  \
+          ++g_fail;                                                            \
+        }                                                                      \
+    }                                                                          \
   while (0)
 
 // ---------------------------------------------------------------------------
@@ -52,13 +52,44 @@ struct Counted
   static int assigns;
   static int dtors;
   int v;
-  Counted() : v(0) { ++live; ++ctors; }
-  explicit Counted(int x) : v(x) { ++live; ++ctors; }
-  Counted(const Counted& o) : v(o.v) { ++live; ++ctors; ++copies; }
-  Counted& operator=(const Counted& o) { v = o.v; ++assigns; return *this; }
-  ~Counted() { --live; ++dtors; }
-  bool operator==(const Counted& o) const { return v == o.v; }
-  bool operator<(const Counted& o) const { return v < o.v; }
+  Counted() : v(0)
+  {
+    ++live;
+    ++ctors;
+  }
+  explicit Counted(int x) : v(x)
+  {
+    ++live;
+    ++ctors;
+  }
+  Counted(const Counted &o) : v(o.v)
+  {
+    ++live;
+    ++ctors;
+    ++copies;
+  }
+  Counted &
+  operator=(const Counted &o)
+  {
+    v = o.v;
+    ++assigns;
+    return *this;
+  }
+  ~Counted()
+  {
+    --live;
+    ++dtors;
+  }
+  bool
+  operator==(const Counted &o) const
+  {
+    return v == o.v;
+  }
+  bool
+  operator<(const Counted &o) const
+  {
+    return v < o.v;
+  }
 };
 int Counted::live = 0;
 int Counted::ctors = 0;
@@ -70,15 +101,80 @@ int Counted::dtors = 0;
 struct Eight
 {
   int a[9];
-  Eight() { a[0] = -1; for (int i = 1; i < 9; ++i) a[i] = 0; }
-  Eight(int x) { a[0] = 0; a[1] = x; }
-  Eight(int x1, int x2) { a[0] = 1; a[1] = x1; a[2] = x2; }
-  Eight(int x1, int x2, int x3) { a[0] = 2; a[1] = x1; a[2] = x2; a[3] = x3; }
-  Eight(int x1, int x2, int x3, int x4) { a[0] = 3; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; }
-  Eight(int x1, int x2, int x3, int x4, int x5) { a[0] = 4; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; }
-  Eight(int x1, int x2, int x3, int x4, int x5, int x6) { a[0] = 5; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; a[6] = x6; }
-  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7) { a[0] = 6; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; a[6] = x6; a[7] = x7; }
-  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) { a[0] = 7; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; a[5] = x5; a[6] = x6; a[7] = x7; a[8] = x8; }
+  Eight()
+  {
+    a[0] = -1;
+    for (int i = 1; i < 9; ++i)
+      a[i] = 0;
+  }
+  Eight(int x)
+  {
+    a[0] = 0;
+    a[1] = x;
+  }
+  Eight(int x1, int x2)
+  {
+    a[0] = 1;
+    a[1] = x1;
+    a[2] = x2;
+  }
+  Eight(int x1, int x2, int x3)
+  {
+    a[0] = 2;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+  }
+  Eight(int x1, int x2, int x3, int x4)
+  {
+    a[0] = 3;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5)
+  {
+    a[0] = 4;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5, int x6)
+  {
+    a[0] = 5;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+    a[6] = x6;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7)
+  {
+    a[0] = 6;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+    a[6] = x6;
+    a[7] = x7;
+  }
+  Eight(int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8)
+  {
+    a[0] = 7;
+    a[1] = x1;
+    a[2] = x2;
+    a[3] = x3;
+    a[4] = x4;
+    a[5] = x5;
+    a[6] = x6;
+    a[7] = x7;
+    a[8] = x8;
+  }
 };
 
 // 抛异常对象：throw_after 递减到 0 时在下一次构造/拷贝中抛出。
@@ -87,11 +183,25 @@ struct Thrower
   static int live;
   static int throw_after;
   int v;
-  explicit Thrower(int x) : v(x) { maybe_throw(); ++live; }
-  Thrower(const Thrower& o) : v(o.v) { maybe_throw(); ++live; }
-  Thrower& operator=(const Thrower& o) { v = o.v; return *this; }
+  explicit Thrower(int x) : v(x)
+  {
+    maybe_throw();
+    ++live;
+  }
+  Thrower(const Thrower &o) : v(o.v)
+  {
+    maybe_throw();
+    ++live;
+  }
+  Thrower &
+  operator=(const Thrower &o)
+  {
+    v = o.v;
+    return *this;
+  }
   ~Thrower() { --live; }
-  static void maybe_throw()
+  static void
+  maybe_throw()
   {
     if (throw_after >= 0 && throw_after-- == 0)
       throw 42;
@@ -105,7 +215,11 @@ struct NoDefault
 {
   int v;
   explicit NoDefault(int x) : v(x) {}
-  bool operator==(const NoDefault& o) const { return v == o.v; }
+  bool
+  operator==(const NoDefault &o) const
+  {
+    return v == o.v;
+  }
 };
 
 // 计数分配器（标准形态：模板 + rebind；map 节点与元素节点都计数）。
@@ -122,31 +236,52 @@ struct CountAlloc
 {
   typedef std::size_t size_type;
   typedef std::ptrdiff_t difference_type;
-  typedef T* pointer;
-  typedef const T* const_pointer;
-  typedef T& reference;
-  typedef const T& const_reference;
+  typedef T *pointer;
+  typedef const T *const_pointer;
+  typedef T &reference;
+  typedef const T &const_reference;
   typedef T value_type;
-  template <typename U> struct rebind { typedef CountAlloc<U> other; };
+  template <typename U>
+  struct rebind
+  {
+    typedef CountAlloc<U> other;
+  };
   CountAlloc() {}
-  CountAlloc(const CountAlloc&) {}
-  template <typename U> CountAlloc(const CountAlloc<U>&) {}
-  T* allocate(size_type n, const void* = 0)
+  CountAlloc(const CountAlloc &) {}
+  template <typename U>
+  CountAlloc(const CountAlloc<U> &)
+  {
+  }
+  T *
+  allocate(size_type n, const void * = 0)
   {
     ++CountState::allocs;
-    return static_cast<T*>(::operator new(n * sizeof(T)));
+    return static_cast<T *>(::operator new(n * sizeof(T)));
   }
-  void deallocate(T* p, size_type)
+  void
+  deallocate(T *p, size_type)
   {
     ++CountState::deallocs;
     ::operator delete(p);
   }
-  size_type max_size() const { return size_type(-1) / sizeof(T); }
+  size_type
+  max_size() const
+  {
+    return size_type(-1) / sizeof(T);
+  }
 };
 template <typename T, typename U>
-bool operator==(const CountAlloc<T>&, const CountAlloc<U>&) { return true; }
+bool
+operator==(const CountAlloc<T> &, const CountAlloc<U> &)
+{
+  return true;
+}
 template <typename T, typename U>
-bool operator!=(const CountAlloc<T>&, const CountAlloc<U>&) { return false; }
+bool
+operator!=(const CountAlloc<T> &, const CountAlloc<U> &)
+{
+  return false;
+}
 
 // 大对象：sizeof > 512，_S_buffer_size() == 1（每个元素一个节点）。
 struct BigType
@@ -160,7 +295,8 @@ struct BigType
 // 迭代器算术矩阵：同一组断言分别作用于 iterator / const_iterator /
 // reverse_iterator（模板函数）。
 template <typename _Iter>
-static void check_iterator_matrix(_Iter first, _Iter last, int n)
+static void
+check_iterator_matrix(_Iter first, _Iter last, int n)
 {
   CHECK(last - first == n);
   CHECK(first + n == last);
@@ -195,7 +331,8 @@ static void check_iterator_matrix(_Iter first, _Iter last, int n)
   CHECK(count == n);
 }
 
-static void test_construction_and_assign()
+static void
+test_construction_and_assign()
 {
   cxx14::deque<int> a;
   CHECK(a.empty());
@@ -212,7 +349,7 @@ static void test_construction_and_assign()
   cxx14::deque<int> copy(c);
   CHECK(copy == c);
 
-  const int raw[4] = {1, 2, 3, 4};
+  const int raw[4] = { 1, 2, 3, 4 };
   cxx14::deque<int> range(raw, raw + 4);
   CHECK(range.size() == 4 && range[0] == 1 && range[3] == 4);
 
@@ -250,12 +387,12 @@ static void test_construction_and_assign()
   CHECK(y.size() == 2 && y[0] == 3);
   // 有意覆盖自赋值路径；clang 对它报 -Wself-assign-overloaded，局部抑制。
 #if defined(__clang__)
-# pragma clang diagnostic push
-# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
   y = y;
 #if defined(__clang__)
-# pragma clang diagnostic pop
+#pragma clang diagnostic pop
 #endif
   CHECK(y.size() == 2 && y[0] == 3);
 
@@ -274,9 +411,11 @@ static void test_construction_and_assign()
 // 条目）：deque(n)/deque(n,alloc) 默认初始化、resize(n) 尾部就地默认构造、
 // allocator 扩展拷贝构造、insert* 返回 iterator 且位置类型接受 const_iterator、
 // shrink_to_fit 走新 _M_shrink_to_fit。
-static void test_cxx14_alignment()
+static void
+test_cxx14_alignment()
 {
-  // 1) deque(n)：C++14 下默认构造 n 个元素（而不是「1 个 value_type() + n 次拷贝」）。
+  // 1) deque(n)：C++14 下默认构造 n 个元素（而不是「1 个 value_type() + n
+  // 次拷贝」）。
   {
     int c0 = Counted::ctors, cp0 = Counted::copies;
     cxx14::deque<Counted> dn(5);
@@ -315,7 +454,8 @@ static void test_cxx14_alignment()
     CHECK(dr.size() == 2);
   }
 
-  // 4) allocator 扩展拷贝构造（C++14 deque(const deque&, const allocator_type&)）。
+  // 4) allocator 扩展拷贝构造（C++14 deque(const deque&, const
+  // allocator_type&)）。
   {
     cxx14::deque<int, CountAlloc<int> > src(3, 7);
     CountAlloc<int> a;
@@ -326,7 +466,7 @@ static void test_cxx14_alignment()
 
   // 5) insert* 返回首个插入元素（C++14），位置类型接受 const_iterator。
   {
-    const int raw[3] = {1, 2, 3};
+    const int raw[3] = { 1, 2, 3 };
     cxx14::deque<int> d(3, 0);
     cxx14::deque<int>::iterator it = d.insert(d.cbegin(), 2, 9);
     CHECK(*it == 9);
@@ -366,7 +506,8 @@ static void test_cxx14_alignment()
   }
 }
 
-static void test_element_access()
+static void
+test_element_access()
 {
   cxx14::deque<int> d(5, 7);
   d[0] = 10;
@@ -375,20 +516,40 @@ static void test_element_access()
   CHECK(d.back() == 40);
   CHECK(d[2] == 7);
 
-  const cxx14::deque<int>& cd = d;
+  const cxx14::deque<int> &cd = d;
   CHECK(cd.front() == 10);
   CHECK(cd.back() == 40);
   CHECK(cd[0] == 10 && cd[4] == 40);
 
   bool caught = false;
-  try { (void)d.at(5); } catch (const std::out_of_range&) { caught = true; }
+  try
+    {
+      (void)d.at(5);
+    }
+  catch (const std::out_of_range &)
+    {
+      caught = true;
+    }
   CHECK(caught);
   caught = false;
-  try { (void)cd.at(5); } catch (const std::out_of_range&) { caught = true; }
+  try
+    {
+      (void)cd.at(5);
+    }
+  catch (const std::out_of_range &)
+    {
+      caught = true;
+    }
   CHECK(caught);
   caught = false;
-  try { (void)d.at(static_cast<cxx14::deque<int>::size_type>(-1)); }
-  catch (const std::out_of_range&) { caught = true; }
+  try
+    {
+      (void)d.at(static_cast<cxx14::deque<int>::size_type>(-1));
+    }
+  catch (const std::out_of_range &)
+    {
+      caught = true;
+    }
   CHECK(caught);
   CHECK(d.at(2) == 7);
   d.at(2) = 8;
@@ -399,7 +560,8 @@ static void test_element_access()
   CHECK(&one.front() == &one.back());
 }
 
-static void test_iterators()
+static void
+test_iterators()
 {
   cxx14::deque<int> d;
   for (int i = 0; i < 300; ++i)
@@ -502,7 +664,8 @@ static void test_iterators()
   CHECK(d.begin() >= d.begin());
 }
 
-static void test_push_pop_emplace()
+static void
+test_push_pop_emplace()
 {
   cxx14::deque<int> d;
   for (int i = 0; i < 100; ++i)
@@ -584,7 +747,8 @@ static void test_push_pop_emplace()
   CHECK((std::size_t)Counted::live == before);
 }
 
-static void test_insert_erase()
+static void
+test_insert_erase()
 {
   cxx14::deque<int> d(5, 1);
   d.insert(d.begin(), 0);
@@ -595,7 +759,7 @@ static void test_insert_erase()
   CHECK(d.size() == 12);
   CHECK(d[2] == 1 && d[3] == 9 && d[7] == 9 && d[8] == 1);
 
-  const int arr[3] = {7, 8, 9};
+  const int arr[3] = { 7, 8, 9 };
   d.insert(d.begin() + 2, arr, arr + 3);
   CHECK(d.size() == 15);
   CHECK(d[2] == 7 && d[3] == 8 && d[4] == 9);
@@ -644,7 +808,8 @@ static void test_insert_erase()
   CHECK(m.end() - m.begin() == 201);
 }
 
-static void test_resize_shrink_swap_compare()
+static void
+test_resize_shrink_swap_compare()
 {
   cxx14::deque<int> d(3, 1);
   d.resize(6, 2);
@@ -710,7 +875,8 @@ static void test_resize_shrink_swap_compare()
   CHECK(cl.size() == 1 && cl[0] == 1);
 }
 
-static void test_move_tag()
+static void
+test_move_tag()
 {
   cxx14::deque<int> src(4, 8);
   cxx14::deque<int> dst(cxx14::move(src));
@@ -743,7 +909,8 @@ static void test_move_tag()
   CHECK(Counted::live == 0);
 }
 
-static void test_large_and_map_growth()
+static void
+test_large_and_map_growth()
 {
   // 大对象：每节点 1 个元素，map 增长路径充分覆盖
   cxx14::deque<BigType> big;
@@ -775,9 +942,9 @@ static void test_large_and_map_growth()
   cxx14::deque<int> rd;
   for (int i = 0; i < 500; ++i)
     rd.push_back(i);
-  int* ref200 = &rd[200];
-  int* ref0 = &rd[0];
-  int* ref499 = &rd[499];
+  int *ref200 = &rd[200];
+  int *ref0 = &rd[0];
+  int *ref499 = &rd[499];
   for (int i = 0; i < 500; ++i)
     {
       rd.push_back(1000 + i);
@@ -792,7 +959,8 @@ static void test_large_and_map_growth()
   CHECK(*ref0 == 0);
 }
 
-static void test_exception_safety()
+static void
+test_exception_safety()
 {
   // 拷贝构造抛出：源容器不变、元素不泄漏
   {
@@ -805,8 +973,14 @@ static void test_exception_safety()
 
     Thrower::throw_after = 2;
     bool thrown = false;
-    try { cxx14::deque<Thrower> copy(src); }
-    catch (int) { thrown = true; }
+    try
+      {
+        cxx14::deque<Thrower> copy(src);
+      }
+    catch (int)
+      {
+        thrown = true;
+      }
     Thrower::throw_after = -1;
     CHECK(thrown);
     CHECK(src.size() == size_before);
@@ -817,11 +991,17 @@ static void test_exception_safety()
 
   // 区间构造抛出：部分构造的元素必须析构，不泄漏
   {
-    int values[5] = {1, 2, 3, 4, 5};
+    int values[5] = { 1, 2, 3, 4, 5 };
     Thrower::throw_after = 2;
     bool thrown = false;
-    try { cxx14::deque<Thrower> r(values, values + 5); }
-    catch (int) { thrown = true; }
+    try
+      {
+        cxx14::deque<Thrower> r(values, values + 5);
+      }
+    catch (int)
+      {
+        thrown = true;
+      }
     Thrower::throw_after = -1;
     CHECK(thrown);
     CHECK(Thrower::live == 0);
@@ -835,8 +1015,14 @@ static void test_exception_safety()
     int live_before = Thrower::live;
     Thrower::throw_after = 1;
     bool thrown = false;
-    try { d.insert(d.begin() + 2, Thrower(9)); }
-    catch (int) { thrown = true; }
+    try
+      {
+        d.insert(d.begin() + 2, Thrower(9));
+      }
+    catch (int)
+      {
+        thrown = true;
+      }
     Thrower::throw_after = -1;
     CHECK(thrown);
     CHECK(d.size() == 5);
@@ -853,8 +1039,14 @@ static void test_exception_safety()
     int live_before = Thrower::live;
     Thrower::throw_after = 2;
     bool thrown = false;
-    try { d.insert(d.begin(), 4, Thrower(7)); }
-    catch (int) { thrown = true; }
+    try
+      {
+        d.insert(d.begin(), 4, Thrower(7));
+      }
+    catch (int)
+      {
+        thrown = true;
+      }
     Thrower::throw_after = -1;
     CHECK(thrown);
     CHECK(d.size() == 1);
@@ -868,8 +1060,14 @@ static void test_exception_safety()
     d.push_back(Thrower(1));
     Thrower::throw_after = 0;
     bool thrown = false;
-    try { d.assign(4, Thrower(5)); }
-    catch (int) { thrown = true; }
+    try
+      {
+        d.assign(4, Thrower(5));
+      }
+    catch (int)
+      {
+        thrown = true;
+      }
     Thrower::throw_after = -1;
     CHECK(thrown);
     // 不要求内容，但容器必须可析构、可继续使用
@@ -893,30 +1091,55 @@ struct FailAlloc
 {
   typedef std::size_t size_type;
   typedef std::ptrdiff_t difference_type;
-  typedef T* pointer;
-  typedef const T* const_pointer;
-  typedef T& reference;
-  typedef const T& const_reference;
+  typedef T *pointer;
+  typedef const T *const_pointer;
+  typedef T &reference;
+  typedef const T &const_reference;
   typedef T value_type;
-  template <typename U> struct rebind { typedef FailAlloc<U> other; };
+  template <typename U>
+  struct rebind
+  {
+    typedef FailAlloc<U> other;
+  };
   FailAlloc() {}
-  FailAlloc(const FailAlloc&) {}
-  template <typename U> FailAlloc(const FailAlloc<U>&) {}
-  T* allocate(size_type n, const void* = 0)
+  FailAlloc(const FailAlloc &) {}
+  template <typename U>
+  FailAlloc(const FailAlloc<U> &)
+  {
+  }
+  T *
+  allocate(size_type n, const void * = 0)
   {
     if (FailState::fail_at >= 0 && ++FailState::calls == FailState::fail_at)
       throw std::bad_alloc();
-    return static_cast<T*>(::operator new(n * sizeof(T)));
+    return static_cast<T *>(::operator new(n * sizeof(T)));
   }
-  void deallocate(T* p, size_type) { ::operator delete(p); }
-  size_type max_size() const { return size_type(-1) / sizeof(T); }
+  void
+  deallocate(T *p, size_type)
+  {
+    ::operator delete(p);
+  }
+  size_type
+  max_size() const
+  {
+    return size_type(-1) / sizeof(T);
+  }
 };
 template <typename T, typename U>
-bool operator==(const FailAlloc<T>&, const FailAlloc<U>&) { return true; }
+bool
+operator==(const FailAlloc<T> &, const FailAlloc<U> &)
+{
+  return true;
+}
 template <typename T, typename U>
-bool operator!=(const FailAlloc<T>&, const FailAlloc<U>&) { return false; }
+bool
+operator!=(const FailAlloc<T> &, const FailAlloc<U> &)
+{
+  return false;
+}
 
-static void test_alloc_failure_rollback()
+static void
+test_alloc_failure_rollback()
 {
   // 对 push_back 的每一次后续分配注入失败：容器必须保持强保证（内容不变、
   // 不泄漏）。覆盖节点分配失败与 map 重分配失败两类路径。
@@ -934,8 +1157,14 @@ static void test_alloc_failure_rollback()
       FailState::fail_at = before_calls + k;
       FailState::calls = 0;
       bool thrown = false;
-      try { d.push_back(7777); }
-      catch (const std::bad_alloc&) { thrown = true; }
+      try
+        {
+          d.push_back(7777);
+        }
+      catch (const std::bad_alloc &)
+        {
+          thrown = true;
+        }
       if (!thrown)
         {
           // 该注入点没有分配到内存就成功了：回滚并要求内容正确
@@ -956,8 +1185,14 @@ static void test_alloc_failure_rollback()
   FailState::calls = 0;
   FailState::fail_at = 1;
   bool thrown = false;
-  try { d.shrink_to_fit(); }
-  catch (const std::bad_alloc&) { thrown = true; }
+  try
+    {
+      d.shrink_to_fit();
+    }
+  catch (const std::bad_alloc &)
+    {
+      thrown = true;
+    }
   FailState::fail_at = -1;
   if (thrown)
     {
@@ -967,7 +1202,8 @@ static void test_alloc_failure_rollback()
     }
 }
 
-static void test_allocator_counting()
+static void
+test_allocator_counting()
 {
   CountState::allocs = 0;
   CountState::deallocs = 0;
@@ -988,7 +1224,8 @@ static void test_allocator_counting()
   CHECK(CountState::allocs == CountState::deallocs);
 }
 
-static void test_random_sequence()
+static void
+test_random_sequence()
 {
   cxx14::deque<int> rq;
   static int model[4000];
@@ -1054,7 +1291,8 @@ static void test_random_sequence()
     CHECK(rq[i] == model[i]);
 }
 
-static void test_types_and_aliases()
+static void
+test_types_and_aliases()
 {
   typedef cxx14::deque<int> DI;
   DI x;
@@ -1103,7 +1341,8 @@ static void test_types_and_aliases()
   CHECK(!db[0] && db[1] && db[99]);
 }
 
-int main()
+int
+main()
 {
   test_construction_and_assign();
   test_cxx14_alignment();
@@ -1124,6 +1363,7 @@ int main()
   CHECK(Thrower::live == 0);
 
   std::printf("container_deque_test: %s (fails=%d)\n",
-              g_fail == 0 ? "PASS" : "FAIL", g_fail);
+              g_fail == 0 ? "PASS" : "FAIL",
+              g_fail);
   return g_fail == 0 ? 0 : 1;
 }

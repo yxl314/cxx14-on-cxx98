@@ -7,17 +7,20 @@
 //   * 默认构造 / 裸指针构造 / 删除器构造 / 分配器构造；
 //   * 拷贝构造、拷贝赋值、tag 移动构造、tag 移动赋值、reset、swap；
 //   * use_count / unique；
-//   * weak_ptr 的 lock / expired / use_count / 从 weak 构造 shared 抛 bad_weak_ptr；
+//   * weak_ptr 的 lock / expired / use_count / 从 weak 构造 shared 抛
+//   bad_weak_ptr；
 //   * 循环引用（用 weak 打断）、enable_shared_from_this、aliasing 构造；
 //   * static/dynamic/const_pointer_cast、get_deleter；
-//   * make_shared（0~8 元参数）、allocate_shared（0~8 元 + 自定义 C++98 分配器）；
+//   * make_shared（0~8 元参数）、allocate_shared（0~8 元 + 自定义 C++98
+//   分配器）；
 //   * owner_before / owner_less；
 //   * shared_ptr_atomic 的原子自由函数；
 //   * unique_ptr 的 4 处互操作模板（用主分支真实的 unique_ptr.hpp 验证）；
 //   * 4 线程并发拷贝/析构，计数不漂移、析构恰好一次。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include src/tests/shared_ptr_test.cpp -o /tmp/spt && /tmp/spt
+//           -I src/include src/tests/shared_ptr_test.cpp -o /tmp/spt &&
+//           /tmp/spt
 // ===========================================================================
 
 #include <cstdio>
@@ -38,7 +41,7 @@ static int g_failures = 0;
 static int g_checks = 0;
 
 static void
-check_impl(bool __ok, const char* __what, int __line)
+check_impl(bool __ok, const char *__what, int __line)
 {
   ++g_checks;
   if (!__ok)
@@ -61,10 +64,14 @@ struct Counted
   int v;
 
   explicit Counted(int __x = 0) : v(__x) { ++constructed; }
-  Counted(const Counted& __o) : v(__o.v) { ++constructed; }
+  Counted(const Counted &__o) : v(__o.v) { ++constructed; }
   ~Counted() { ++destroyed; }
 
-  static int alive() { return constructed - destroyed; }
+  static int
+  alive()
+  {
+    return constructed - destroyed;
+  }
 };
 
 int Counted::constructed = 0;
@@ -73,12 +80,13 @@ int Counted::destroyed = 0;
 // 有状态删除器（get_deleter 的类型必须完整、可比较 typeid）。
 struct Del
 {
-  int* count;
+  int *count;
 
-  explicit Del(int* __c = 0) : count(__c) { }
+  explicit Del(int *__c = 0) : count(__c) {}
 
-  template<typename _U>
-  void operator()(_U* __p) const
+  template <typename _U>
+  void
+  operator()(_U *__p) const
   {
     if (count != 0)
       ++*count;
@@ -93,7 +101,7 @@ struct Three
   int b;
   int c;
 
-  Three(int __a, int __b, int __c) : a(__a), b(__b), c(__c) { }
+  Three(int __a, int __b, int __c) : a(__a), b(__b), c(__c) {}
 };
 
 // 5~8 元构造目标：验证 make_shared/allocate_shared 的 4->8 元补齐
@@ -103,35 +111,49 @@ struct Multi
   int sum;
 
   Multi(int __a1, int __a2, int __a3, int __a4, int __a5)
-      : sum(__a1 + __a2 + __a3 + __a4 + __a5) { }
+    : sum(__a1 + __a2 + __a3 + __a4 + __a5)
+  {
+  }
   Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6)
-      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6) { }
+    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6)
+  {
+  }
   Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6, int __a7)
-      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7) { }
-  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6, int __a7,
+    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7)
+  {
+  }
+  Multi(int __a1,
+        int __a2,
+        int __a3,
+        int __a4,
+        int __a5,
+        int __a6,
+        int __a7,
         int __a8)
-      : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7 + __a8) { }
+    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7 + __a8)
+  {
+  }
 };
 
 // 继承体系 + 虚析构（dynamic_pointer_cast 需要多态类型）。
 struct Base
 {
   int b;
-  Base() : b(0) { }
-  virtual ~Base() { }
+  Base() : b(0) {}
+  virtual ~Base() {}
 };
 
 struct Derived : Base
 {
   int d;
-  Derived() : d(0) { }
+  Derived() : d(0) {}
 };
 
 // enable_shared_from_this。
 struct Self : cxx14::enable_shared_from_this<Self>
 {
   int v;
-  Self() : v(0) { }
+  Self() : v(0) {}
 };
 
 // aliasing 构造用。
@@ -139,7 +161,7 @@ struct PairLike
 {
   int first;
   int second;
-  PairLike() : first(0), second(0) { }
+  PairLike() : first(0), second(0) {}
 };
 
 // 循环引用用。
@@ -148,40 +170,45 @@ struct Node
   cxx14::shared_ptr<Node> next;
   cxx14::weak_ptr<Node> weak_next;
   int id;
-  explicit Node(int __i) : id(__i) { }
+  explicit Node(int __i) : id(__i) {}
 };
 
 // ---------------------------------------------------------------------------
-// 自定义 C++98 分配器（验证 allocate_shared 的 rebind/allocate/deallocate 路径）
+// 自定义 C++98 分配器（验证 allocate_shared 的 rebind/allocate/deallocate
+// 路径）
 // ---------------------------------------------------------------------------
 // 注意：shared_ptr 会把分配器 rebind 成“控制块类型”，不同 rebind 实例是不同
 // 类型，故计数放在非模板的全局变量里，才能跨 rebind 统计。
 static int g_alloc_count = 0;
 static int g_dealloc_count = 0;
 
-template<typename _Tp>
+template <typename _Tp>
 struct CountingAlloc
 {
   typedef _Tp value_type;
 
-  template<typename _Up>
+  template <typename _Up>
   struct rebind
   {
     typedef CountingAlloc<_Up> other;
   };
 
-  CountingAlloc() { }
+  CountingAlloc() {}
 
-  template<typename _Up>
-  CountingAlloc(const CountingAlloc<_Up>&) { }
-
-  _Tp* allocate(std::size_t __n)
+  template <typename _Up>
+  CountingAlloc(const CountingAlloc<_Up> &)
   {
-    ++g_alloc_count;
-    return static_cast<_Tp*>(::operator new(__n * sizeof(_Tp)));
   }
 
-  void deallocate(_Tp* __p, std::size_t)
+  _Tp *
+  allocate(std::size_t __n)
+  {
+    ++g_alloc_count;
+    return static_cast<_Tp *>(::operator new(__n * sizeof(_Tp)));
+  }
+
+  void
+  deallocate(_Tp *__p, std::size_t)
   {
     ++g_dealloc_count;
     ::operator delete(__p);
@@ -219,7 +246,7 @@ test_basic()
   CHECK(p.use_count() == 3);
 
   {
-    cxx14::shared_ptr<int>& same = p;
+    cxx14::shared_ptr<int> &same = p;
     p = same; // self-assignment must not corrupt refcount
   }
   CHECK(p.use_count() == 3);
@@ -310,7 +337,7 @@ test_weak()
       cxx14::shared_ptr<int> bad(w2);
       (void)bad;
     }
-  catch (const cxx14::bad_weak_ptr& __e)
+  catch (const cxx14::bad_weak_ptr &__e)
     {
       threw = true;
       CHECK(std::strcmp(__e.what(), "bad_weak_ptr") == 0);
@@ -366,7 +393,7 @@ test_cycle_and_esft()
   CHECK(sf.get() == sp.get());
   CHECK(sp.use_count() == 2);
 
-  const cxx14::shared_ptr<Self>& csp = sp;
+  const cxx14::shared_ptr<Self> &csp = sp;
   cxx14::shared_ptr<const Self> csf = csp->shared_from_this();
   CHECK(csf.get() == sp.get());
   CHECK(sp.use_count() == 3);
@@ -400,18 +427,18 @@ test_casts_and_deleters()
   pd->b = 32;
 
   cxx14::shared_ptr<Base> pb(pd); // 隐式转换构造
-  CHECK(pb.get() == static_cast<Base*>(pd.get()));
+  CHECK(pb.get() == static_cast<Base *>(pd.get()));
   CHECK(pd.use_count() == 2);
 
   cxx14::shared_ptr<Base> ps = cxx14::static_pointer_cast<Base>(pd);
-  CHECK(ps.get() == static_cast<Base*>(pd.get()));
+  CHECK(ps.get() == static_cast<Base *>(pd.get()));
 
   cxx14::shared_ptr<Derived> pdc = cxx14::dynamic_pointer_cast<Derived>(pb);
   CHECK(pdc.get() == pd.get());
   CHECK(pd.use_count() == 4);
 
-  cxx14::shared_ptr<Derived> pbad = cxx14::dynamic_pointer_cast<Derived>(
-      cxx14::shared_ptr<Base>(new Base));
+  cxx14::shared_ptr<Derived> pbad
+    = cxx14::dynamic_pointer_cast<Derived>(cxx14::shared_ptr<Base>(new Base));
   CHECK(pbad.get() == 0);
 
   cxx14::shared_ptr<const int> pci(new int(33));
@@ -434,13 +461,13 @@ test_casts_and_deleters()
   cxx14::shared_ptr<Base> mb(cxx14::move(md));
   CHECK(md.get() == 0);
   CHECK(mb.get() != 0);
-  CHECK(static_cast<Derived*>(mb.get())->d == 41);
+  CHECK(static_cast<Derived *>(mb.get())->d == 41);
   cxx14::shared_ptr<Derived> md2(new Derived);
   md2->d = 42;
   cxx14::shared_ptr<Base> mb2;
   mb2 = cxx14::move(md2);
   CHECK(md2.get() == 0);
-  CHECK(static_cast<Derived*>(mb2.get())->d == 42);
+  CHECK(static_cast<Derived *>(mb2.get())->d == 42);
 
   // 跨类型拷贝（派生 -> 基类）与 const 化。
   cxx14::shared_ptr<Derived> md3(new Derived);
@@ -461,7 +488,7 @@ test_casts_and_deleters()
   CHECK(pv.get() == md4.get());
   CHECK(md4.use_count() == 2);
   cxx14::shared_ptr<Derived> md5 = cxx14::static_pointer_cast<Derived>(
-      cxx14::static_pointer_cast<void>(md4));
+    cxx14::static_pointer_cast<void>(md4));
   CHECK(md5.get() == md4.get());
 
   // 带删除器构造 + get_deleter。
@@ -469,7 +496,7 @@ test_casts_and_deleters()
   {
     cxx14::shared_ptr<int> p(new int(34), Del(&del_count));
     CHECK(*p == 34);
-    Del* d = cxx14::get_deleter<Del>(p);
+    Del *d = cxx14::get_deleter<Del>(p);
     CHECK(d != 0);
     CHECK(d == cxx14::get_deleter<Del>(p));
     CHECK(d->count == &del_count);
@@ -527,11 +554,11 @@ test_make_shared()
     CHECK(m5.use_count() == 1);
     cxx14::shared_ptr<Multi> m6 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6);
     CHECK(m6->sum == 21);
-    cxx14::shared_ptr<Multi> m7 =
-        cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7);
+    cxx14::shared_ptr<Multi> m7
+      = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7);
     CHECK(m7->sum == 28);
-    cxx14::shared_ptr<Multi> m8 =
-        cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7, 8);
+    cxx14::shared_ptr<Multi> m8
+      = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7, 8);
     CHECK(m8->sum == 36);
     CHECK(m8.use_count() == 1);
   }
@@ -543,11 +570,11 @@ test_make_shared()
     int allocs_before = g_alloc_count;
     int deallocs_before = g_dealloc_count;
     {
-      cxx14::shared_ptr<Multi> a5 =
-          cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5);
+      cxx14::shared_ptr<Multi> a5
+        = cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5);
       CHECK(a5->sum == 15);
-      cxx14::shared_ptr<Multi> a8 =
-          cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5, 6, 7, 8);
+      cxx14::shared_ptr<Multi> a8
+        = cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5, 6, 7, 8);
       CHECK(a8->sum == 36);
       CHECK(a8.use_count() == 1);
       CHECK(g_alloc_count == allocs_before + 2);
@@ -565,8 +592,7 @@ test_make_shared()
   int allocs_before = g_alloc_count;
   int deallocs_before = g_dealloc_count;
   {
-    cxx14::shared_ptr<Three> pa =
-        cxx14::allocate_shared<Three>(alloc, 7, 8, 9);
+    cxx14::shared_ptr<Three> pa = cxx14::allocate_shared<Three>(alloc, 7, 8, 9);
     CHECK(pa->a == 7 && pa->b == 8 && pa->c == 9);
     CHECK(pa.use_count() == 1);
     CHECK(g_alloc_count == allocs_before + 1);
@@ -626,8 +652,8 @@ test_atomic()
   CHECK(p.get() == stored.get());
   CHECK(!cxx14::atomic_is_lock_free(&p));
 
-  cxx14::shared_ptr<int> old = cxx14::atomic_exchange(
-      &p, cxx14::shared_ptr<int>(new int(53)));
+  cxx14::shared_ptr<int> old
+    = cxx14::atomic_exchange(&p, cxx14::shared_ptr<int>(new int(53)));
   CHECK(*old == 52);
   CHECK(*p == 53);
 
@@ -700,21 +726,21 @@ test_unique_interop()
 // ---------------------------------------------------------------------------
 struct ThreadArg
 {
-  cxx14::shared_ptr<Counted>* p;
+  cxx14::shared_ptr<Counted> *p;
   int iters;
   int errors;
 };
 
-static void*
-thread_worker(void* __arg)
+static void *
+thread_worker(void *__arg)
 {
-  ThreadArg* a = static_cast<ThreadArg*>(__arg);
+  ThreadArg *a = static_cast<ThreadArg *>(__arg);
   for (int i = 0; i < a->iters; ++i)
     {
-      cxx14::shared_ptr<Counted> local = *a->p;   // 拷贝构造
+      cxx14::shared_ptr<Counted> local = *a->p; // 拷贝构造
       cxx14::shared_ptr<Counted> local2;
-      local2 = local;                             // 拷贝赋值
-      cxx14::shared_ptr<Counted> local3(local);   // 拷贝构造
+      local2 = local;                           // 拷贝赋值
+      cxx14::shared_ptr<Counted> local3(local); // 拷贝构造
       cxx14::weak_ptr<Counted> w(local);
       cxx14::shared_ptr<Counted> from_weak = w.lock();
       if (from_weak.get() != a->p->get())
@@ -734,7 +760,11 @@ test_threads()
   cxx14::shared_ptr<Counted> p(new Counted(71));
   CHECK(Counted::alive() == 1);
 
-  enum { THREADS = 4, ITERS = 2000 };
+  enum
+  {
+    THREADS = 4,
+    ITERS = 2000
+  };
   pthread_t tids[THREADS];
   ThreadArg args[THREADS];
 

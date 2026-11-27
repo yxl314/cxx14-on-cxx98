@@ -26,131 +26,167 @@ namespace
 int g_checks = 0;
 int g_failures = 0;
 
-void check_impl(bool ok, const char* expr, int line)
+void
+check_impl(bool ok, const char *expr, int line)
 {
-	++g_checks;
-	if (!ok)
-	{
-		++g_failures;
-		std::printf("FAIL: line %d: %s\n", line, expr);
-	}
+  ++g_checks;
+  if (!ok)
+    {
+      ++g_failures;
+      std::printf("FAIL: line %d: %s\n", line, expr);
+    }
 }
 
 #define CHECK(expr) check_impl((expr), #expr, __LINE__)
 
-enum Color { red, green, blue };
+enum Color
+{
+  red,
+  green,
+  blue
+};
 
 struct Widget
 {
-	int v;
-	void mf() { }
-	static int sf(int x) { return x + 1; }
+  int v;
+  void
+  mf()
+  {
+  }
+  static int
+  sf(int x)
+  {
+    return x + 1;
+  }
 };
 
 int g_free_fn_calls = 0;
-void free_fn(int x) { g_free_fn_calls += x; }
+void
+free_fn(int x)
+{
+  g_free_fn_calls += x;
+}
 
 // 重载探针：验证 move() 返回的是“值”还是“引用/标记”类别。
-int probe(const cxx14::tag<Color>&) { return 1; }
-int probe(Color) { return 2; }
-int probe(const cxx14::tag<void (Widget::*)()>&) { return 3; }
-int probe(void (Widget::*)()) { return 4; }
+int
+probe(const cxx14::tag<Color> &)
+{
+  return 1;
+}
+int
+probe(Color)
+{
+  return 2;
+}
+int
+probe(const cxx14::tag<void (Widget::*)()> &)
+{
+  return 3;
+}
+int
+probe(void (Widget::*)())
+{
+  return 4;
+}
 
 } // namespace
 
-int main()
+int
+main()
 {
-	// ---- 1) 枚举：move 即拷贝（源不变，可直接初始化枚举变量） ----------
-	{
-		Color c = blue;
-		Color d = cxx14::move(c);
-		CHECK(c == blue && d == blue);
-		CHECK(probe(cxx14::move(c)) == 2);   // 返回 Color 值，不是 tag<Color>
-		cxx14::tag<Color> ct(c);
-		CHECK(probe(ct) == 1);               // 显式 tag 仍是 tag 类别
-	}
+  // ---- 1) 枚举：move 即拷贝（源不变，可直接初始化枚举变量） ----------
+  {
+    Color c = blue;
+    Color d = cxx14::move(c);
+    CHECK(c == blue && d == blue);
+    CHECK(probe(cxx14::move(c)) == 2); // 返回 Color 值，不是 tag<Color>
+    cxx14::tag<Color> ct(c);
+    CHECK(probe(ct) == 1); // 显式 tag 仍是 tag 类别
+  }
 
-	// ---- 2) 成员函数指针 / 成员对象指针：拷贝 ---------------------------
-	{
-		void (Widget::*mf)() = &Widget::mf;
-		void (Widget::*mf2)() = cxx14::move(mf);
-		CHECK(mf2 == &Widget::mf);
-		CHECK(probe(cxx14::move(mf)) == 4);  // 成员指针返回“值”，不是 tag
-		cxx14::tag<void (Widget::*)()> mt(mf);
-		CHECK(probe(mt) == 3);               // 显式 tag 仍是 tag 类别
+  // ---- 2) 成员函数指针 / 成员对象指针：拷贝 ---------------------------
+  {
+    void (Widget::*mf)() = &Widget::mf;
+    void (Widget::*mf2)() = cxx14::move(mf);
+    CHECK(mf2 == &Widget::mf);
+    CHECK(probe(cxx14::move(mf)) == 4); // 成员指针返回“值”，不是 tag
+    cxx14::tag<void (Widget::*)()> mt(mf);
+    CHECK(probe(mt) == 3); // 显式 tag 仍是 tag 类别
 
-		int Widget::*mo = &Widget::v;
-		int Widget::*mo2 = cxx14::move(mo);
-		CHECK(mo2 == &Widget::v);
-	}
+    int Widget::*mo = &Widget::v;
+    int Widget::*mo2 = cxx14::move(mo);
+    CHECK(mo2 == &Widget::v);
+  }
 
-	// ---- 3) 函数指针：平凡拷贝 -----------------------------------------
-	{
-		void (*fp)(int) = &free_fn;
-		void (*fp2)(int) = cxx14::move(fp);
-		CHECK(fp2 == &free_fn);
-	}
+  // ---- 3) 函数指针：平凡拷贝 -----------------------------------------
+  {
+    void (*fp)(int) = &free_fn;
+    void (*fp2)(int) = cxx14::move(fp);
+    CHECK(fp2 == &free_fn);
+  }
 
-	// ---- 4) 函数左值：no-op 引用（缺陷 #1b：修复前 tag<Fn> 构造二义） ----
-	{
-		void (&rf)(int) = free_fn;
-		void (&rf2)(int) = cxx14::move(rf);
-		CHECK(&rf2 == &free_fn);
-		rf2(3);
-		CHECK(g_free_fn_calls == 3);
-	}
+  // ---- 4) 函数左值：no-op 引用（缺陷 #1b：修复前 tag<Fn> 构造二义） ----
+  {
+    void (&rf)(int) = free_fn;
+    void (&rf2)(int) = cxx14::move(rf);
+    CHECK(&rf2 == &free_fn);
+    rf2(3);
+    CHECK(g_free_fn_calls == 3);
+  }
 
-	// ---- 6) const 枚举：降级 const&，消费端拷贝 --------------------------
-	{
-		const Color cc = green;
-		const Color& cr = cxx14::move(cc);
-		CHECK(&cr == &cc);
-		Color cv(cxx14::move(cc));
-		CHECK(cv == green && cc == green);
-	}
+  // ---- 6) const 枚举：降级 const&，消费端拷贝 --------------------------
+  {
+    const Color cc = green;
+    const Color &cr = cxx14::move(cc);
+    CHECK(&cr == &cc);
+    Color cv(cxx14::move(cc));
+    CHECK(cv == green && cc == green);
+  }
 
-	// ---- 7) volatile 枚举：降级 volatile&（no-op，不可被消费） -----------
-	{
-		volatile Color vc = red;
-		volatile Color& vr = cxx14::move(vc);
-		CHECK(&vr == &vc);
-	}
+  // ---- 7) volatile 枚举：降级 volatile&（no-op，不可被消费） -----------
+  {
+    volatile Color vc = red;
+    volatile Color &vr = cxx14::move(vc);
+    CHECK(&vr == &vc);
+  }
 
-	// ---- 8) 数组四 cv 仍是 no-op（不回归） ------------------------------
-	{
-		int arr[3] = { 1, 2, 3 };
-		int (&ra)[3] = cxx14::move(arr);
-		CHECK(&ra[0] == &arr[0] && ra[2] == 3);
+  // ---- 8) 数组四 cv 仍是 no-op（不回归） ------------------------------
+  {
+    int arr[3] = { 1, 2, 3 };
+    int (&ra)[3] = cxx14::move(arr);
+    CHECK(&ra[0] == &arr[0] && ra[2] == 3);
 
-		const int carr[2] = { 4, 5 };
-		const int (&cra)[2] = cxx14::move(carr);
-		CHECK(&cra[0] == &carr[0]);
+    const int carr[2] = { 4, 5 };
+    const int (&cra)[2] = cxx14::move(carr);
+    CHECK(&cra[0] == &carr[0]);
 
-		volatile int varr[2] = { 6, 7 };
-		volatile int (&vra)[2] = cxx14::move(varr);
-		CHECK(&vra[0] == &varr[0]);
+    volatile int varr[2] = { 6, 7 };
+    volatile int (&vra)[2] = cxx14::move(varr);
+    CHECK(&vra[0] == &varr[0]);
 
-		const volatile int cvarr[2] = { 8, 9 };
-		const volatile int (&cvra)[2] = cxx14::move(cvarr);
-		CHECK(&cvra[0] == &cvarr[0]);
-	}
+    const volatile int cvarr[2] = { 8, 9 };
+    const volatile int (&cvra)[2] = cxx14::move(cvarr);
+    CHECK(&cvra[0] == &cvarr[0]);
+  }
 
-	// ---- 9) 平凡类型的 move_if_noexcept：无 tag 入口 -> const T& 分支 -----
-	{
-		Color c = blue;
-		const Color& cr = cxx14::move_if_noexcept(c);
-		CHECK(&cr == &c);
-		Color d(cxx14::move_if_noexcept(c));
-		CHECK(d == blue && c == blue);
-	}
+  // ---- 9) 平凡类型的 move_if_noexcept：无 tag 入口 -> const T& 分支 -----
+  {
+    Color c = blue;
+    const Color &cr = cxx14::move_if_noexcept(c);
+    CHECK(&cr == &c);
+    Color d(cxx14::move_if_noexcept(c));
+    CHECK(d == blue && c == blue);
+  }
 
-	if (g_failures != 0)
-	{
-		std::printf("move_bug_trivial_matrix_test: %d/%d checks failed\n",
-		            g_failures, g_checks);
-		return 1;
-	}
+  if (g_failures != 0)
+    {
+      std::printf("move_bug_trivial_matrix_test: %d/%d checks failed\n",
+                  g_failures,
+                  g_checks);
+      return 1;
+    }
 
-	std::printf("move_bug_trivial_matrix_test: %d checks, 0 failures\n", g_checks);
-	return 0;
+  std::printf("move_bug_trivial_matrix_test: %d checks, 0 failures\n",
+              g_checks);
+  return 0;
 }

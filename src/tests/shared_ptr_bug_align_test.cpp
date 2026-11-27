@@ -28,7 +28,7 @@ static int g_checks = 0;
 static int g_failures = 0;
 
 static void
-check_impl(bool __ok, const char* __what, int __line)
+check_impl(bool __ok, const char *__what, int __line)
 {
   ++g_checks;
   if (!__ok)
@@ -46,8 +46,8 @@ static int g_destroyed = 0;
 struct __attribute__((aligned(64))) Aligned64
 {
   int v;
-  Aligned64() : v(0) { }
-  explicit Aligned64(int __x) : v(__x) { }
+  Aligned64() : v(0) {}
+  explicit Aligned64(int __x) : v(__x) {}
   ~Aligned64() { ++g_destroyed; }
 };
 
@@ -56,8 +56,9 @@ struct __attribute__((aligned(32))) Aligned32Many
 {
   int a, b, c, d, e;
   Aligned32Many(int __a, int __b, int __c, int __d, int __e)
-  : a(__a), b(__b), c(__c), d(__d), e(__e)
-  { }
+    : a(__a), b(__b), c(__c), d(__d), e(__e)
+  {
+  }
   ~Aligned32Many() { ++g_destroyed; }
 };
 
@@ -65,13 +66,13 @@ struct __attribute__((aligned(32))) Aligned32Many
 struct Plain
 {
   double d;
-  void* p;
-  Plain() : d(0.0), p(0) { }
+  void *p;
+  Plain() : d(0.0), p(0) {}
   ~Plain() { ++g_destroyed; }
 };
 
 static bool
-is_aligned_to(const void* __p, std::size_t __align)
+is_aligned_to(const void *__p, std::size_t __align)
 {
   return reinterpret_cast<std::size_t>(__p) % __align == 0;
 }
@@ -95,8 +96,8 @@ test_make_shared_overaligned()
   CHECK(g_destroyed == 1);
 
   {
-    cxx14::shared_ptr<Aligned32Many> p =
-        cxx14::make_shared<Aligned32Many>(1, 2, 3, 4, 5);
+    cxx14::shared_ptr<Aligned32Many> p
+      = cxx14::make_shared<Aligned32Many>(1, 2, 3, 4, 5);
     CHECK(p.get() != 0);
     CHECK(is_aligned_to(p.get(), 32));
     CHECK(p->a == 1 && p->e == 5);
@@ -108,15 +109,14 @@ static void
 test_allocate_shared_overaligned()
 {
   {
-    cxx14::shared_ptr<Aligned64> p =
-        cxx14::allocate_shared<Aligned64>(cxx14::allocator<Aligned64>(), 7);
+    cxx14::shared_ptr<Aligned64> p
+      = cxx14::allocate_shared<Aligned64>(cxx14::allocator<Aligned64>(), 7);
     CHECK(p.get() != 0);
     CHECK(is_aligned_to(p.get(), 64));
     CHECK(p->v == 7);
 
-    cxx14::shared_ptr<Aligned32Many> q =
-        cxx14::allocate_shared<Aligned32Many>(cxx14::allocator<Aligned32Many>(),
-                                              6, 7, 8, 9, 10);
+    cxx14::shared_ptr<Aligned32Many> q = cxx14::allocate_shared<Aligned32Many>(
+      cxx14::allocator<Aligned32Many>(), 6, 7, 8, 9, 10);
     CHECK(q.get() != 0);
     CHECK(is_aligned_to(q.get(), 32));
     CHECK(q->a == 6 && q->e == 10);
@@ -140,6 +140,7 @@ main()
   test_normal_alignment_unchanged();
 
   std::printf("shared_ptr_bug_align_test: %d checks, %d failures\n",
-              g_checks, g_failures);
+              g_checks,
+              g_failures);
   return g_failures == 0 ? 0 : 1;
 }

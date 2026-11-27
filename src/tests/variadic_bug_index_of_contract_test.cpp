@@ -38,8 +38,10 @@ SA(contains_lazy_head, (cxx14::contains<malformed_head_list, int>::value));
 
 /* 深表：8 个 8 元表 concat 成 64 元；覆盖 tuple_size/index_of/contains/
    reverse 在中等深度上的正确性（旧实现 index_of 会展开 64 层 tuple_size）。 */
-typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float, bool) block8;
-typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float, bool) block8b;
+typedef CXX14_TYPELIST_8(
+  int, char, double, long, short, unsigned, float, bool) block8;
+typedef CXX14_TYPELIST_8(
+  int, char, double, long, short, unsigned, float, bool) block8b;
 typedef cxx14::concat<block8, block8b>::type list16;
 typedef cxx14::concat<list16, list16>::type list32;
 typedef cxx14::concat<list32, list32>::type list64;
@@ -48,18 +50,19 @@ SA(deep_size, (cxx14::tuple_size<list64>::value == 64));
 SA(deep_head, (cxx14::index_of<list64, int>::value == 0));
 SA(deep_miss, (cxx14::index_of<list64, malformed_tail>::value == 64));
 SA(deep_miss_npos, (cxx14::index_of<list64, malformed_tail>::npos == 64));
-SA(deep_contains,
-   (cxx14::contains<list64, unsigned>::value));
+SA(deep_contains, (cxx14::contains<list64, unsigned>::value));
 SA(deep_element,
    (cxx14::detail::same<cxx14::tuple_element<7, list64>::type, bool>::value));
-SA(deep_reverse_size, (cxx14::tuple_size<cxx14::reverse<list64>::type>::value == 64));
+SA(deep_reverse_size,
+   (cxx14::tuple_size<cxx14::reverse<list64>::type>::value == 64));
 
 /* 重复元素：index_of 取第一次出现；miss 时 value == npos == 表长。 */
 typedef CXX14_TYPELIST_4(char, int, int, double) dup4;
 SA(dup_first, (cxx14::index_of<dup4, int>::value == 1));
 SA(dup_npos_miss, (cxx14::index_of<dup4, long>::value == 4));
 SA(dup_npos_member, (cxx14::index_of<dup4, long>::npos == 4));
-SA(dup_equal, (cxx14::index_of<dup4, long>::value == cxx14::index_of<dup4, long>::npos));
+SA(dup_equal,
+   (cxx14::index_of<dup4, long>::value == cxx14::index_of<dup4, long>::npos));
 
 /* 首/末/不存在三态。 */
 SA(first_elem, (cxx14::index_of<dup4, char>::value == 0));
@@ -67,7 +70,8 @@ SA(last_elem, (cxx14::index_of<dup4, double>::value == 3));
 SA(empty_miss, (cxx14::index_of<cxx14::null_type, int>::value == 0));
 SA(empty_miss_npos, (cxx14::index_of<cxx14::null_type, int>::npos == 0));
 
-int main()
+int
+main()
 {
-	return 0;
+  return 0;
 }

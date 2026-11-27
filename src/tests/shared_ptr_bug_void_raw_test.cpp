@@ -24,7 +24,7 @@ static int g_checks = 0;
 static int g_failures = 0;
 
 static void
-check_impl(bool __ok, const char* __what, int __line)
+check_impl(bool __ok, const char *__what, int __line)
 {
   ++g_checks;
   if (!__ok)
@@ -39,8 +39,8 @@ check_impl(bool __ok, const char* __what, int __line)
 struct A
 {
   int v;
-  A() : v(3) { }
-  ~A() { }
+  A() : v(3) {}
+  ~A() {}
 };
 
 static void
@@ -55,13 +55,13 @@ test_void_from_nonvoid_raw()
   // 空 int*：指针值为空但仍构造控制块（与非 void 的 shared_ptr<int> 语义
   // 一致：use_count==1，get()==0；只有 shared_ptr<T>() 才是 use_count==0）。
   {
-    cxx14::shared_ptr<void> p((int*)0);
+    cxx14::shared_ptr<void> p((int *)0);
     CHECK(p.get() == 0);
     CHECK(p.use_count() == 1);
   }
   // const int* → shared_ptr<const void>
   {
-    cxx14::shared_ptr<const void> p((const int*)0);
+    cxx14::shared_ptr<const void> p((const int *)0);
     CHECK(p.get() == 0);
   }
 }
@@ -88,7 +88,7 @@ test_void_from_conversion_and_alias()
   // 别名构造：元素类型 void，指针来自子对象
   {
     cxx14::shared_ptr<A> pa = cxx14::make_shared<A>();
-    cxx14::shared_ptr<void> alias(pa, static_cast<void*>(pa.get()));
+    cxx14::shared_ptr<void> alias(pa, static_cast<void *>(pa.get()));
     CHECK(alias.get() == pa.get());
     CHECK(alias.use_count() == 2);
   }
@@ -119,6 +119,7 @@ main()
   test_empty_void_ops();
 
   std::printf("shared_ptr_bug_void_raw_test: %d checks, %d failures\n",
-              g_checks, g_failures);
+              g_checks,
+              g_failures);
   return g_failures == 0 ? 0 : 1;
 }

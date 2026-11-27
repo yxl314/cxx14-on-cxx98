@@ -30,18 +30,21 @@
 #include <cstdio>
 
 #define CHECK(cond)                                                            \
-	do {                                                                       \
-		if (!(cond)) {                                                         \
-			std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);        \
-			return 1;                                                          \
-		}                                                                      \
-	} while (0)
+  do                                                                           \
+    {                                                                          \
+      if (!(cond))                                                             \
+        {                                                                      \
+          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
+          return 1;                                                            \
+        }                                                                      \
+    }                                                                          \
+  while (0)
 
 #define SA(id, expr) typedef char cxx14_bug_sa_##id[(expr) ? 1 : -1]
 
 struct Mem
 {
-	int m;
+  int m;
 };
 
 namespace
@@ -49,75 +52,76 @@ namespace
 
 struct NoDefault
 {
-	explicit NoDefault(int) {}
+  explicit NoDefault(int) {}
 };
 
 } // namespace
 
 /* 只声明、不实例化默认构造：成员不可默认构造不应影响 tuple 类型本身。 */
-typedef cxx14::tuple<NoDefault*, NoDefault> tuple_nodefault;
+typedef cxx14::tuple<NoDefault *, NoDefault> tuple_nodefault;
 
-int main()
+int
+main()
 {
-	/* 1) 引用成员：构造、地址、写入穿透（get 返回 int&，能直接写回原对象） */
-	{
-		int x = 3;
-		int y = 4;
-		cxx14::tuple<int&, int&> t(x, y);
-		CHECK(&cxx14::get<0>(t) == &x);
-		CHECK(&cxx14::get<1>(t) == &y);
-		cxx14::get<0>(t) = 9;
-		CHECK(x == 9);
-	}
+  /* 1) 引用成员：构造、地址、写入穿透（get 返回 int&，能直接写回原对象） */
+  {
+    int x = 3;
+    int y = 4;
+    cxx14::tuple<int &, int &> t(x, y);
+    CHECK(&cxx14::get<0>(t) == &x);
+    CHECK(&cxx14::get<1>(t) == &y);
+    cxx14::get<0>(t) = 9;
+    CHECK(x == 9);
+  }
 
-	/* 2) const 成员 + 引用成员混搭 */
-	{
-		int y = 5;
-		cxx14::tuple<const int, int&> t(11, y);
-		CHECK(cxx14::get<0>(t) == 11);
-		cxx14::get<1>(t) = 6;
-		CHECK(y == 6);
-	}
+  /* 2) const 成员 + 引用成员混搭 */
+  {
+    int y = 5;
+    cxx14::tuple<const int, int &> t(11, y);
+    CHECK(cxx14::get<0>(t) == 11);
+    cxx14::get<1>(t) = 6;
+    CHECK(y == 6);
+  }
 
-	/* 5) 成员指针成员 + 顶层 const 转发 */
-	{
-		int Mem::*pm = &Mem::m;
-		cxx14::tuple<int Mem::*, int> t(pm, 1);
-		Mem obj;
-		obj.*cxx14::get<0>(t) = 42;
-		CHECK(obj.m == 42);
-	}
+  /* 5) 成员指针成员 + 顶层 const 转发 */
+  {
+    int Mem::*pm = &Mem::m;
+    cxx14::tuple<int Mem::*, int> t(pm, 1);
+    Mem obj;
+    obj.*cxx14::get<0>(t) = 42;
+    CHECK(obj.m == 42);
+  }
 
-	/* 6) 嵌套 tuple + const get 返回 const 引用 */
-	{
-		typedef cxx14::tuple<int, char> inner;
-		cxx14::tuple<inner, double> t(inner(1, 'a'), 2.5);
-		CHECK(cxx14::get<0>(cxx14::get<0>(t)) == 1);
+  /* 6) 嵌套 tuple + const get 返回 const 引用 */
+  {
+    typedef cxx14::tuple<int, char> inner;
+    cxx14::tuple<inner, double> t(inner(1, 'a'), 2.5);
+    CHECK(cxx14::get<0>(cxx14::get<0>(t)) == 1);
 
-		const cxx14::tuple<int, char> ct(3, 'b');
-		const int& cr = cxx14::get<0>(ct);
-		CHECK(cr == 3);
-	}
+    const cxx14::tuple<int, char> ct(3, 'b');
+    const int &cr = cxx14::get<0>(ct);
+    CHECK(cr == 3);
+  }
 
-	/* 7) swap：值成员交换 */
-	{
-		cxx14::tuple<int, char> a(1, 'x');
-		cxx14::tuple<int, char> b(2, 'y');
-		cxx14::swap(a, b);
-		CHECK(cxx14::get<0>(a) == 2 && cxx14::get<1>(a) == 'y');
-		CHECK(cxx14::get<0>(b) == 1 && cxx14::get<1>(b) == 'x');
-	}
+  /* 7) swap：值成员交换 */
+  {
+    cxx14::tuple<int, char> a(1, 'x');
+    cxx14::tuple<int, char> b(2, 'y');
+    cxx14::swap(a, b);
+    CHECK(cxx14::get<0>(a) == 2 && cxx14::get<1>(a) == 'y');
+    CHECK(cxx14::get<0>(b) == 1 && cxx14::get<1>(b) == 'x');
+  }
 
-	/* 8) 引用成员的 swap：交换的是被引用对象的值（C++ 不能重绑引用） */
-	{
-		int x = 1;
-		int y = 2;
-		cxx14::tuple<int&, int&> a(x, y);
-		cxx14::tuple<int&, int&> b(y, x);
-		cxx14::swap(a, b);
-		CHECK(x == 2 && y == 1);
-	}
+  /* 8) 引用成员的 swap：交换的是被引用对象的值（C++ 不能重绑引用） */
+  {
+    int x = 1;
+    int y = 2;
+    cxx14::tuple<int &, int &> a(x, y);
+    cxx14::tuple<int &, int &> b(y, x);
+    cxx14::swap(a, b);
+    CHECK(x == 2 && y == 1);
+  }
 
-	std::printf("variadic_bug_tuple_ref_test: all checks passed\n");
-	return 0;
+  std::printf("variadic_bug_tuple_ref_test: all checks passed\n");
+  return 0;
 }
