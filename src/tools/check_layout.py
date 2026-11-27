@@ -45,6 +45,11 @@ DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 TOP_ALLOWED_FILES = {"cxx14.hpp", "version.hpp"}
 MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr", "container"]
 DETAIL_DIR = "detail"
+
+# 底层结构专用测试：允许直接包含 detail/container/ 内部头（仅限这些测试文件；
+# 其余消费者包含 detail 头仍按 L5 判违规）。容器 tree/hashtable 是它们唯一被测
+# 对象，无法通过公共容器头间接覆盖。
+DETAIL_TEST_ALLOW = {"container_tree_test.cpp", "container_hashtable_test.cpp"}
 AGGREGATE = "{m}/{m}.hpp"
 UMBRELLA = "cxx14.hpp"
 
@@ -155,11 +160,16 @@ def scan(repo):
     c_checked = 0
     for path in consumer_files:
         rel = os.path.relpath(path, repo).replace(os.sep, "/")
+        base = os.path.basename(path)
+        allow_detail = base in DETAIL_TEST_ALLOW
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
         incs = INCLUDE_RE.findall(text)
         c_checked += 1
         for i in incs:
+            if (i in allowed_detail and allow_detail
+                    and i.startswith("cxx14/detail/container/")):
+                continue  # 底层结构测试白名单
             if i in allowed_detail:
                 errors.append("L5 detail 实现头不允许被消费者包含：%s <- <%s>" % (rel, i))
             elif i in allowed_fine:
