@@ -42,7 +42,9 @@
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
-// deque（task-26）
+// ---- 容器公共细头（六个容器任务各自追加；当前：deque / vector / array）----
 #include <cxx14/container/deque.hpp>
+#include <cxx14/container/vector.hpp>
+#include <cxx14/container/array.hpp>
 
 #endif // _CXX14_CONTAINER_HPP

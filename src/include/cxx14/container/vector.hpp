@@ -1,0 +1,3476 @@
+#ifndef _CXX14_CONTAINER_VECTOR_HPP
+#define _CXX14_CONTAINER_VECTOR_HPP 1
+
+// ===========================================================================
+// cxx14/container/vector.hpp —— vector + vector<bool>（GCC 6.4 源码改造）
+//
+// 来源（third_party 只读参考，GPLv3 + GCC Runtime Library Exception）：
+//   - bits/stl_vector.h     （_Vector_base / vector<_Tp,_Alloc> / 比较运算）
+//   - bits/vector.tcc       （vector 的类外成员定义）
+//   - bits/stl_bvector.h    （_Bit_reference / _Bit_iterator / vector<bool>）
+//   - multiprecision？无；array 在 array.hpp
+//
+// C++98 改造约定（与全库一致）：
+//   - namespace std -> cxx14；类名/成员名/控制流/注释尽量原样保留
+//     （便于与 GCC 源逐行对照；见 docs/容器_vector_array_对齐.md 的
+//     “GCC 源 -> 保留/改写/跳过”清单）。
+//   - 支撑层复用 cxx14::detail::container::{allocator,allocator_traits,
+//     __alloc_rebind,__allocated_ptr,uninitialized_*}；迭代器/算法/函数对象
+//     复用 cxx14::{iterator_traits,reverse_iterator,distance,copy,fill,...}。
+//   - 右值引用重载 -> cxx14::tag<T> 重载 + cxx14::move/move_if_noexcept；
+//     emplace/emplace_back 的变参模板 -> 0~8 元定长重载（构造用
+//     variadic::construct 的 allocator_traits::construct 分派；上限见文档）。
+//   - constexpr/noexcept/=delete/using 别名/auto/decltype/range-for 全部改写；
+//     initializer_list 构造/assign/insert 不实现（C++98 无该类型）；
+//     C++17 起废弃接口不实现；hash<vector<bool>> 为 C++11 起接口不实现。
+//   - C++98 无表达式 SFINAE 的完美转发：emplace 先构造临时对象再按
+//     move_if_noexcept 迁入（有 tag 移动构造走移动，否则拷贝）；语义与
+//     C++14 对可拷贝/可 tag 移动类型一致，仅缺“就地构造”的优化。
+//
+// 已知边界（详见 docs）：
+//   - emplace/emplace_back 元数上限 8；vector<bool>::emplace_back 仅支持
+//     0/1 元（GCC 原文 `bool(__args...)` 实际也只对 0/1 元成形）。
+//   - 分配器简化契约（复用支撑层）：propagate_on_container_* 恒 false、
+//     is_always_equal 近似，故无“分配器不等时搬存储”的复杂分支。
+//   - vector<bool> 的 data() 按 GCC 6.4 原文返回 void（C++17 起该重载删除）。
+// ===========================================================================
+
+#include <cstddef>
+#include <new>
+#include <stdexcept>
+#include <limits>
+#include <climits>
+
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/detail/container/allocator.hpp>
+#include <cxx14/detail/container/memory.hpp>
+#include <cxx14/detail/container/iterator.hpp>
+#include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/container/pair.hpp>
+#include <cxx14/detail/container/functional.hpp>
+
+namespace cxx14
+{
+
+namespace detail
+{
+namespace container
+{
+
+// ---------------------------------------------------------------------------
+// 适配层 1：异常设施（GCC: bits/functexcept.h 的 __throw_*）
+// 与 array.hpp 共享同一组 inline 助手：用宏保护避免重复定义。
+// ---------------------------------------------------------------------------
+#ifndef _CXX14_CONTAINER_THROW_HELPERS
+#define _CXX14_CONTAINER_THROW_HELPERS
+
+inline void
+__throw_length_error(const char *__s)
+{
+	throw std::length_error(__s);
+}
+
+inline void
+__throw_out_of_range(const char *__s)
+{
+	throw std::out_of_range(__s);
+}
+
+inline void
+__throw_logic_error(const char *__s)
+{
+	throw std::logic_error(__s);
+}
+
+#endif // _CXX14_CONTAINER_THROW_HELPERS
+
+// ---------------------------------------------------------------------------
+// 适配层 2：allocator 感知的 _Destroy（GCC: bits/stl_construct.h 的
+// 3 参 _Destroy；支撑层 memory.hpp 只提供 2 参版本）
+// ---------------------------------------------------------------------------
+template <typename _ForwardIterator, typename _Alloc>
+inline void
+__vector_destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc &)
+{
+	cxx14::destroy(__first, __last);
+}
+
+// ---------------------------------------------------------------------------
+// 适配层 3：移动感知的未初始化搬迁（GCC: bits/stl_uninitialized.h 的
+// __vector_uninitialized_move_a / __uninitialized_move_if_noexcept_a）。
+// C++98 用 cxx14::move_if_noexcept：有 tag 移动构造 -> tag<T>，否则 const T&。
+// ---------------------------------------------------------------------------
+template <typename _InputIterator, typename _ForwardIterator, typename _Alloc>
+_ForwardIterator
+__vector_uninitialized_move_a(_InputIterator __first, _InputIterator __last,
+					   _ForwardIterator __result, _Alloc &__alloc)
+{
+	_ForwardIterator __cur = __result;
+	try
+	{
+		for (; __first != __last; ++__first, ++__cur)
+			detail::container::allocator_traits<_Alloc>::construct(
+				__alloc, cxx14::addressof(*__cur),
+				cxx14::move_if_noexcept(*__first));
+		return __cur;
+	}
+	catch (...)
+	{
+		cxx14::destroy(__result, __cur);
+		throw;
+	}
+}
+
+template <typename _InputIterator, typename _ForwardIterator, typename _Alloc>
+_ForwardIterator
+__uninitialized_move_if_noexcept_a(_InputIterator __first,
+								   _InputIterator __last,
+								   _ForwardIterator __result,
+								   _Alloc &__alloc)
+{
+	return detail::container::__vector_uninitialized_move_a(__first, __last, __result,
+													 __alloc);
+}
+
+// ---------------------------------------------------------------------------
+// 适配层 4：整数/迭代器分派（GCC: bits/cpp_type_traits.h 的 __is_integer）
+// ---------------------------------------------------------------------------
+template <typename _Tp, bool = cxx14::is_integral<_Tp>::value>
+struct __is_integer
+{
+	typedef cxx14::false_type type;
+};
+
+template <typename _Tp>
+struct __is_integer<_Tp, true>
+{
+	typedef cxx14::true_type type;
+};
+
+// ---------------------------------------------------------------------------
+// 适配层 5：逐值交换（GCC 源码里 std::swap 用在此处均为指针/迭代器）
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+inline void
+__swap_val(_Tp &__a, _Tp &__b)
+{
+	_Tp __tmp = __a;
+	__a = __b;
+	__b = __tmp;
+}
+
+// ---------------------------------------------------------------------------
+// 适配层 5b：带 tag 的“赋值”（C++14 的 *pos = T(args...) 在 C++98 的近似）。
+//   - Arg == _Tp        -> 普通拷贝赋值；
+//   - Arg == tag<_Tp>   -> 先用 tag 构造临时对象，再拷贝赋值（要求 _Tp 可赋
+//     值；C++14 的 vector::insert 中间插入同样要求 MoveAssignable）。
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+inline void
+__assign_arg(_Tp &__dst, const _Tp &__src)
+{
+	__dst = __src;
+}
+
+template <typename _Tp>
+inline void
+__assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
+{
+	__dst = _Tp(__src);
+}
+
+// ---------------------------------------------------------------------------
+// 适配层 6：__normal_iterator（GCC: bits/stl_iterator.h 的 __gnu_cxx 版本）
+// 容器 iterator / const_iterator 的基底；保留 GCC 的随机访问语义。
+// ---------------------------------------------------------------------------
+template <typename _Iterator, typename _Container>
+class __normal_iterator
+{
+  protected:
+	_Iterator _M_current;
+
+	typedef cxx14::iterator_traits<_Iterator> _Traits;
+
+  public:
+	typedef _Iterator iterator_type;
+	typedef typename _Traits::iterator_category iterator_category;
+	typedef typename _Traits::value_type value_type;
+	typedef typename _Traits::difference_type difference_type;
+	typedef typename _Traits::reference reference;
+	typedef typename _Traits::pointer pointer;
+
+	__normal_iterator() : _M_current(_Iterator()) {}
+
+	explicit __normal_iterator(const _Iterator &__i) : _M_current(__i) {}
+
+	// 允许 iterator -> const_iterator 的隐式转换（GCC 同名转换构造）。
+	template <typename _Iter>
+	__normal_iterator(const __normal_iterator<_Iter, _Container> &__i)
+		: _M_current(__i.base())
+	{
+	}
+
+	reference operator*() const { return *_M_current; }
+
+	pointer operator->() const { return _M_current; }
+
+	__normal_iterator &operator++()
+	{
+		++_M_current;
+		return *this;
+	}
+
+	__normal_iterator operator++(int) { return __normal_iterator(_M_current++); }
+
+	__normal_iterator &operator--()
+	{
+		--_M_current;
+		return *this;
+	}
+
+	__normal_iterator operator--(int) { return __normal_iterator(_M_current--); }
+
+	reference operator[](difference_type __n) const { return _M_current[__n]; }
+
+	__normal_iterator &operator+=(difference_type __n)
+	{
+		_M_current += __n;
+		return *this;
+	}
+
+	__normal_iterator operator+(difference_type __n) const
+	{
+		return __normal_iterator(_M_current + __n);
+	}
+
+	__normal_iterator &operator-=(difference_type __n)
+	{
+		_M_current -= __n;
+		return *this;
+	}
+
+	__normal_iterator operator-(difference_type __n) const
+	{
+		return __normal_iterator(_M_current - __n);
+	}
+
+	const _Iterator &base() const { return _M_current; }
+
+	// const_iterator 版：把底层 const 指针改回可写指针（GCC 的 _M_const_cast）。
+	__normal_iterator<_Iterator, _Container>
+	_M_const_cast() const
+	{
+		return *this;
+	}
+};
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator==(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		   const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return __lhs.base() == __rhs.base();
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator!=(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		   const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return !(__lhs == __rhs);
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator<(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		  const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return __lhs.base() < __rhs.base();
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator>(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		  const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return __rhs < __lhs;
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator<=(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		   const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return !(__rhs < __lhs);
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline bool
+operator>=(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		   const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return !(__lhs < __rhs);
+}
+
+template <typename _IteratorL, typename _IteratorR, typename _Container>
+inline typename __normal_iterator<_IteratorL, _Container>::difference_type
+operator-(const __normal_iterator<_IteratorL, _Container> &__lhs,
+		  const __normal_iterator<_IteratorR, _Container> &__rhs)
+{
+	return __lhs.base() - __rhs.base();
+}
+
+template <typename _Iterator, typename _Container>
+inline __normal_iterator<_Iterator, _Container>
+operator+(typename __normal_iterator<_Iterator, _Container>::difference_type __n,
+		  const __normal_iterator<_Iterator, _Container> &__i)
+{
+	return __normal_iterator<_Iterator, _Container>(__i.base() + __n);
+}
+
+// const_iterator 的 _M_const_cast 需要把 const 指针改为可写指针。
+template <typename _Tp, typename _Container>
+class __normal_iterator<const _Tp *, _Container>
+{
+  protected:
+	const _Tp *_M_current;
+
+	typedef cxx14::iterator_traits<const _Tp *> _Traits;
+
+  public:
+	typedef const _Tp *iterator_type;
+	typedef typename _Traits::iterator_category iterator_category;
+	typedef typename _Traits::value_type value_type;
+	typedef typename _Traits::difference_type difference_type;
+	typedef typename _Traits::reference reference;
+	typedef typename _Traits::pointer pointer;
+
+	__normal_iterator() : _M_current(0) {}
+
+	explicit __normal_iterator(const _Tp *__i) : _M_current(__i) {}
+
+	// iterator -> const_iterator 的隐式转换。
+	__normal_iterator(const __normal_iterator<_Tp *, _Container> &__i)
+		: _M_current(__i.base())
+	{
+	}
+
+	reference operator*() const { return *_M_current; }
+	pointer operator->() const { return _M_current; }
+
+	__normal_iterator &operator++()
+	{
+		++_M_current;
+		return *this;
+	}
+	__normal_iterator operator++(int)
+	{
+		return __normal_iterator(_M_current++);
+	}
+	__normal_iterator &operator--()
+	{
+		--_M_current;
+		return *this;
+	}
+	__normal_iterator operator--(int)
+	{
+		return __normal_iterator(_M_current--);
+	}
+	reference operator[](difference_type __n) const { return _M_current[__n]; }
+	__normal_iterator &operator+=(difference_type __n)
+	{
+		_M_current += __n;
+		return *this;
+	}
+	__normal_iterator operator+(difference_type __n) const
+	{
+		return __normal_iterator(_M_current + __n);
+	}
+	__normal_iterator &operator-=(difference_type __n)
+	{
+		_M_current -= __n;
+		return *this;
+	}
+	__normal_iterator operator-(difference_type __n) const
+	{
+		return __normal_iterator(_M_current - __n);
+	}
+	const _Tp *base() const { return _M_current; }
+
+	// 转回 iterator（容器内部 erase/insert 需要）。
+	__normal_iterator<_Tp *, _Container> _M_const_cast() const
+	{
+		return __normal_iterator<_Tp *, _Container>(
+			const_cast<_Tp *>(_M_current));
+	}
+};
+
+// ---------------------------------------------------------------------------
+// 适配层 7：shrink_to_fit 的通用实现（GCC 用 std::__shrink_to_fit_aux）
+// 思路：用移动构造接管本对象存储到临时 vector，再 swap 回来，得到
+// size()==capacity() 的紧凑存储。
+// ---------------------------------------------------------------------------
+// GCC 的 __shrink_to_fit_aux 用 __make_move_if_noexcept_iterator 区间构造
+// 临时容器再 swap；C++98 用「reserve(size) + 逐元素 move_if_noexcept 追加」
+// 复刻同一语义：临时容器容量恰为 size()，异常时原容器不受影响。
+template <typename _Vector>
+inline bool
+__vector_shrink_to_fit(_Vector &__v)
+{
+	if (__v.capacity() == __v.size())
+		return false;
+	try
+	{
+		_Vector __tmp(__v.get_allocator());
+		__tmp.reserve(__v.size());
+		for (std::size_t __i = 0; __i < __v.size(); ++__i)
+			__tmp.push_back(cxx14::move_if_noexcept(__v[__i]));
+		__tmp.swap(__v);
+		return true;
+	}
+	catch (...)
+	{
+		return false;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 适配层 8：_Bit_type / 位迭代器需要的辅助（stl_bvector.h 原文使用
+// std::iterator 基类；C++98 下改为直接给五件套）
+// ---------------------------------------------------------------------------
+
+} // namespace container
+} // namespace detail
+
+
+// ===================== GCC stl_vector.h 正文（改造）=====================
+
+  /// See bits/stl_deque.h's _Deque_base for an explanation.
+  template<typename _Tp, typename _Alloc>
+    struct _Vector_base
+    {
+      typedef typename detail::container::__alloc_rebind<_Alloc, _Tp>::type _Tp_alloc_type;
+      typedef typename detail::container::allocator_traits<_Tp_alloc_type>::pointer
+       	pointer;
+
+      struct _Vector_impl
+      : public _Tp_alloc_type
+      {
+	pointer _M_start;
+	pointer _M_finish;
+	pointer _M_end_of_storage;
+
+	_Vector_impl()
+	: _Tp_alloc_type(), _M_start(), _M_finish(), _M_end_of_storage()
+	{ }
+
+	_Vector_impl(_Tp_alloc_type const& __a) throw()
+	: _Tp_alloc_type(__a), _M_start(), _M_finish(), _M_end_of_storage()
+	{ }
+
+	void _M_swap_data(_Vector_impl& __x) throw()
+	{
+	  detail::container::__swap_val(_M_start, __x._M_start);
+	  detail::container::__swap_val(_M_finish, __x._M_finish);
+	  detail::container::__swap_val(_M_end_of_storage, __x._M_end_of_storage);
+	}
+      };
+
+    public:
+      typedef _Alloc allocator_type;
+
+      _Tp_alloc_type&
+      _M_get_Tp_allocator() throw()
+      { return *static_cast<_Tp_alloc_type*>(&this->_M_impl); }
+
+      const _Tp_alloc_type&
+      _M_get_Tp_allocator() const throw()
+      { return *static_cast<const _Tp_alloc_type*>(&this->_M_impl); }
+
+      allocator_type
+      get_allocator() const throw()
+      { return allocator_type(_M_get_Tp_allocator()); }
+
+      _Vector_base()
+      : _M_impl() { }
+
+      _Vector_base(const allocator_type& __a) throw()
+      : _M_impl(__a) { }
+
+      _Vector_base(std::size_t __n)
+      : _M_impl()
+      { _M_create_storage(__n); }
+
+      _Vector_base(std::size_t __n, const allocator_type& __a)
+      : _M_impl(__a)
+      { _M_create_storage(__n); }
+
+      ~_Vector_base() throw()
+      { _M_deallocate(this->_M_impl._M_start, this->_M_impl._M_end_of_storage
+		      - this->_M_impl._M_start); }
+
+    public:
+      _Vector_impl _M_impl;
+
+      pointer
+      _M_allocate(std::size_t __n)
+      {
+	typedef detail::container::allocator_traits<_Tp_alloc_type> _Tr;
+	return __n != 0 ? _Tr::allocate(_M_impl, __n) : pointer();
+      }
+
+      void
+      _M_deallocate(pointer __p, std::size_t __n)
+      {
+	typedef detail::container::allocator_traits<_Tp_alloc_type> _Tr;
+	if (__p)
+	  _Tr::deallocate(_M_impl, __p, __n);
+      }
+
+    private:
+      void
+      _M_create_storage(std::size_t __n)
+      {
+	this->_M_impl._M_start = this->_M_allocate(__n);
+	this->_M_impl._M_finish = this->_M_impl._M_start;
+	this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __n;
+      }
+    };
+
+  /**
+   *  @brief A standard container which offers fixed time access to
+   *  individual elements in any order.
+   *
+   *  @ingroup sequences
+   *
+   *  @tparam _Tp  Type of element.
+   *  @tparam _Alloc  Allocator type, defaults to allocator<_Tp>.
+   *
+   *  Meets the requirements of a <a href="tables.html#65">container</a>, a
+   *  <a href="tables.html#66">reversible container</a>, and a
+   *  <a href="tables.html#67">sequence</a>, including the
+   *  <a href="tables.html#68">optional sequence requirements</a> with the
+   *  %exception of @c push_front and @c pop_front.
+   *
+   *  In some terminology a %vector can be described as a dynamic
+   *  C-style array, it offers fast and efficient access to individual
+   *  elements in any order and saves the user from worrying about
+   *  memory and size allocation.  Subscripting ( @c [] ) access is
+   *  also provided as with C-style arrays.
+  */
+  template<typename _Tp, typename _Alloc = detail::container::allocator<_Tp> >
+    class vector : protected _Vector_base<_Tp, _Alloc>
+    {
+      // Concept requirements.
+      typedef typename _Alloc::value_type                _Alloc_value_type;
+      __glibcxx_class_requires(_Tp, _SGIAssignableConcept)
+      __glibcxx_class_requires2(_Tp, _Alloc_value_type, _SameTypeConcept)
+
+      typedef _Vector_base<_Tp, _Alloc>			 _Base;
+      typedef typename _Base::_Tp_alloc_type		 _Tp_alloc_type;
+      typedef detail::container::allocator_traits<_Tp_alloc_type>  _Alloc_traits;
+
+    public:
+      typedef _Tp					 value_type;
+      typedef typename _Base::pointer                    pointer;
+      typedef typename _Alloc_traits::const_pointer      const_pointer;
+      typedef value_type& reference;
+      typedef const value_type& const_reference;
+      typedef detail::container::__normal_iterator<pointer, vector> iterator;
+      typedef detail::container::__normal_iterator<const_pointer, vector>
+      const_iterator;
+      typedef cxx14::reverse_iterator<const_iterator>  const_reverse_iterator;
+      typedef cxx14::reverse_iterator<iterator>		 reverse_iterator;
+      typedef std::size_t					 size_type;
+      typedef std::ptrdiff_t					 difference_type;
+      typedef _Alloc                        		 allocator_type;
+
+    protected:
+      using _Base::_M_allocate;
+      using _Base::_M_deallocate;
+      using _Base::_M_impl;
+      using _Base::_M_get_Tp_allocator;
+
+    public:
+      // [23.2.4.1] construct/copy/destroy
+      // (assign() and get_allocator() are also listed in this section)
+
+      /**
+       *  @brief  Creates a %vector with no elements.
+       */
+      vector()
+      : _Base() { }
+
+      /**
+       *  @brief  Creates a %vector with no elements.
+       *  @param  __a  An allocator object.
+       */
+      explicit
+      vector(const allocator_type& __a) throw()
+      : _Base(__a) { }
+      // ---- cxx14 适配：C++14 新增的接口（GCC 原在 __cplusplus>=201103L 块）----
+
+      /** @brief 构造 n 个值初始化的元素（GCC 6.4 C++11 接口的 C++98 改造）。 */
+      explicit
+      vector(size_type __n)
+      : _Base(__n)
+      { _M_default_initialize(__n); }
+
+      vector(size_type __n, const allocator_type& __a)
+      : _Base(__n, __a)
+      { _M_default_initialize(__n); }
+
+      /** @brief 分配器扩展拷贝构造（GCC 6.4 C++11 接口）。 */
+      vector(const vector& __x, const allocator_type& __a)
+      : _Base(__x.size(), __a)
+      {
+	this->_M_impl._M_finish =
+	  detail::container::__uninitialized_copy_a(__x.begin(), __x.end(),
+						   this->_M_impl._M_start,
+						   _M_get_Tp_allocator());
+      }
+
+      /** @brief 移动构造（C++14 vector(vector&&) 的 tag 形态：窃取存储）。 */
+      vector(const cxx14::tag<vector>& __x) throw()
+      : _Base(__x.get()._M_get_Tp_allocator())
+      {
+	this->_M_impl._M_swap_data(__x.get()._M_impl);
+      }
+
+      /** @brief 移动赋值（C++14 operator=(vector&&) 的 tag 形态）。 */
+      vector&
+      operator=(const cxx14::tag<vector>& __x)
+      {
+	if (this != &__x.get())
+	  {
+	    _M_erase_at_end(this->_M_impl._M_start);
+	    _M_deallocate(this->_M_impl._M_start,
+			  this->_M_impl._M_end_of_storage
+			  - this->_M_impl._M_start);
+	    this->_M_impl._M_start = 0;
+	    this->_M_impl._M_finish = 0;
+	    this->_M_impl._M_end_of_storage = 0;
+	    this->_M_impl._M_swap_data(__x.get()._M_impl);
+	  }
+	return *this;
+      }
+
+      /** @brief 追加一个 tag 标记的右值（C++14 push_back(value_type&&) 改造）。 */
+      void
+      push_back(const cxx14::tag<value_type>& __x)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __x);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_arg(__x);
+      }
+
+      /** @brief 默认构造尾插（C++14 emplace_back 的 0 元形态）。 */
+      void
+      emplace_back()
+      {
+	_Tp __tmp = _Tp();
+	_M_append_tmp(__tmp);
+      }
+
+      /** @brief emplace_back 的定长重载（0~8 元，利用 variadic::construct）。 */
+      template <typename _A1>
+      void emplace_back(const _A1& __a1)
+      { _Tp __tmp(__a1); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2>
+      void emplace_back(const _A1& __a1, const _A2& __a2)
+      { _Tp __tmp(__a1, __a2); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+      { _Tp __tmp(__a1, __a2, __a3); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			const _A4& __a4)
+      { _Tp __tmp(__a1, __a2, __a3, __a4); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			const _A4& __a4, const _A5& __a5)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			const _A4& __a4, const _A5& __a5, const _A6& __a6)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6); _M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			const _A4& __a4, const _A5& __a5, const _A6& __a6,
+			const _A7& __a7)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	_M_append_tmp(__tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7, typename _A8>
+      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			const _A4& __a4, const _A5& __a5, const _A6& __a6,
+			const _A7& __a7, const _A8& __a8)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	_M_append_tmp(__tmp); }
+
+      /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。 */
+      iterator
+      emplace(iterator __position)
+      {
+	_Tp __tmp = _Tp();
+	return _M_emplace_arg(__position, __tmp);
+      }
+      template <typename _A1>
+      iterator emplace(iterator __position, const _A1& __a1)
+      { _Tp __tmp(__a1); return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2)
+      { _Tp __tmp(__a1, __a2); return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3)
+      { _Tp __tmp(__a1, __a2, __a3); return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3, const _A4& __a4)
+      { _Tp __tmp(__a1, __a2, __a3, __a4);
+	return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5);
+	return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		       const _A6& __a6)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6);
+	return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		       const _A6& __a6, const _A7& __a7)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	return _M_emplace_arg(__position, __tmp); }
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		       const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	return _M_emplace_arg(__position, __tmp); }
+
+      /** @brief C++14 resize(size_type)（值初始化新增元素）。 */
+      void
+      resize(size_type __new_size)
+      {
+	if (__new_size > size())
+	  _M_default_append(__new_size - size());
+	else if (__new_size < size())
+	  _M_erase_at_end(this->_M_impl._M_start + __new_size);
+      }
+
+      // ---- const_iterator 形态的 insert/erase（C++14 签名）----
+
+      iterator
+      insert(const_iterator __position, const value_type& __x)
+      { return insert(__position._M_const_cast(), __x); }
+
+      iterator
+      insert(iterator __position, const cxx14::tag<value_type>& __x);
+
+      void
+      insert(const_iterator __position, size_type __n, const value_type& __x)
+      { _M_fill_insert(__position._M_const_cast(), __n, __x); }
+
+      template <typename _InputIterator>
+      void
+      insert(const_iterator __position, _InputIterator __first,
+	     _InputIterator __last)
+      { insert(__position._M_const_cast(), __first, __last); }
+
+      iterator
+      erase(const_iterator __position)
+      { return _M_erase(__position._M_const_cast()); }
+
+      iterator
+      erase(const_iterator __first, const_iterator __last)
+      { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
+
+      // ---- 内部私有助手（GCC 变参接口的 C++98 定长替代）----
+
+      void
+      _M_append_tmp(_Tp& __tmp)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     cxx14::move_if_noexcept(__tmp));
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_arg(cxx14::move_if_noexcept(__tmp));
+      }
+
+      iterator
+      _M_emplace_arg(iterator __position, _Tp& __tmp)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
+	    && __position == end())
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     cxx14::move_if_noexcept(__tmp));
+	    ++this->_M_impl._M_finish;
+	    return __position;
+	  }
+	const size_type __n = __position - begin();
+	_M_insert_aux_arg(__position, cxx14::move_if_noexcept(__tmp));
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+
+
+      /**
+       *  @brief  Creates a %vector with copies of an exemplar element.
+       *  @param  __n  The number of elements to initially create.
+       *  @param  __value  An element to copy.
+       *  @param  __a  An allocator.
+       *
+       *  This constructor fills the %vector with @a __n copies of @a __value.
+       */
+      explicit
+      vector(size_type __n, const value_type& __value,
+	     const allocator_type& __a = allocator_type())
+      : _Base(__n, __a)
+      { _M_fill_initialize(__n, __value); }
+
+      /**
+       *  @brief  %Vector copy constructor.
+       *  @param  __x  A %vector of identical element and allocator types.
+       *
+       *  The newly-created %vector uses a copy of the allocation
+       *  object used by @a __x.  All the elements of @a __x are copied,
+       *  but any extra memory in
+       *  @a __x (for fast expansion) will not be copied.
+       */
+      vector(const vector& __x)
+      : _Base(__x.size(),
+        detail::container::allocator_traits<_Tp_alloc_type>::select_on_container_copy_construction(__x._M_get_Tp_allocator()))
+      { this->_M_impl._M_finish =
+	  detail::container::__uninitialized_copy_a(__x.begin(), __x.end(),
+				      this->_M_impl._M_start,
+				      _M_get_Tp_allocator());
+      }
+
+      /**
+       *  @brief  Builds a %vector from a range.
+       *  @param  __first  An input iterator.
+       *  @param  __last  An input iterator.
+       *  @param  __a  An allocator.
+       *
+       *  Create a %vector consisting of copies of the elements from
+       *  [first,last).
+       *
+       *  If the iterators are forward, bidirectional, or
+       *  random-access, then this will call the elements' copy
+       *  constructor N times (where N is distance(first,last)) and do
+       *  no memory reallocation.  But if only input iterators are
+       *  used, then this will do at most 2N calls to the copy
+       *  constructor, and logN memory reallocations.
+       */
+      template<typename _InputIterator>
+        vector(_InputIterator __first, _InputIterator __last,
+	       const allocator_type& __a = allocator_type())
+	: _Base(__a)
+        {
+	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	  _M_initialize_dispatch(__first, __last, _Integral());
+	}
+
+      /**
+       *  The dtor only erases the elements, and note that if the
+       *  elements themselves are pointers, the pointed-to memory is
+       *  not touched in any way.  Managing the pointer is the user's
+       *  responsibility.
+       */
+      ~vector() throw()
+      { detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+		      _M_get_Tp_allocator()); }
+
+      /**
+       *  @brief  %Vector assignment operator.
+       *  @param  __x  A %vector of identical element and allocator types.
+       *
+       *  All the elements of @a __x are copied, but any extra memory in
+       *  @a __x (for fast expansion) will not be copied.  Unlike the
+       *  copy constructor, the allocator object is not copied.
+       */
+      vector&
+      operator=(const vector& __x);
+
+      /**
+       *  @brief  Assigns a given value to a %vector.
+       *  @param  __n  Number of elements to be assigned.
+       *  @param  __val  Value to be assigned.
+       *
+       *  This function fills a %vector with @a __n copies of the given
+       *  value.  Note that the assignment completely changes the
+       *  %vector and that the resulting %vector's size is the same as
+       *  the number of elements assigned.  Old data may be lost.
+       */
+      void
+      assign(size_type __n, const value_type& __val)
+      { _M_fill_assign(__n, __val); }
+
+      /**
+       *  @brief  Assigns a range to a %vector.
+       *  @param  __first  An input iterator.
+       *  @param  __last   An input iterator.
+       *
+       *  This function fills a %vector with copies of the elements in the
+       *  range [__first,__last).
+       *
+       *  Note that the assignment completely changes the %vector and
+       *  that the resulting %vector's size is the same as the number
+       *  of elements assigned.  Old data may be lost.
+       */
+      template<typename _InputIterator>
+        void
+        assign(_InputIterator __first, _InputIterator __last)
+        {
+	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	  _M_assign_dispatch(__first, __last, _Integral());
+	}
+
+      /// Get a copy of the memory allocation object.
+      using _Base::get_allocator;
+
+      // iterators
+      /**
+       *  Returns a read/write iterator that points to the first
+       *  element in the %vector.  Iteration is done in ordinary
+       *  element order.
+       */
+      iterator
+      begin() throw()
+      { return iterator(this->_M_impl._M_start); }
+
+      /**
+       *  Returns a read-only (constant) iterator that points to the
+       *  first element in the %vector.  Iteration is done in ordinary
+       *  element order.
+       */
+      const_iterator
+      begin() const throw()
+      { return const_iterator(this->_M_impl._M_start); }
+
+      /**
+       *  Returns a read/write iterator that points one past the last
+       *  element in the %vector.  Iteration is done in ordinary
+       *  element order.
+       */
+      iterator
+      end() throw()
+      { return iterator(this->_M_impl._M_finish); }
+
+      /**
+       *  Returns a read-only (constant) iterator that points one past
+       *  the last element in the %vector.  Iteration is done in
+       *  ordinary element order.
+       */
+      const_iterator
+      end() const throw()
+      { return const_iterator(this->_M_impl._M_finish); }
+
+      /**
+       *  Returns a read/write reverse iterator that points to the
+       *  last element in the %vector.  Iteration is done in reverse
+       *  element order.
+       */
+      reverse_iterator
+      rbegin() throw()
+      { return reverse_iterator(end()); }
+
+      /**
+       *  Returns a read-only (constant) reverse iterator that points
+       *  to the last element in the %vector.  Iteration is done in
+       *  reverse element order.
+       */
+      const_reverse_iterator
+      rbegin() const throw()
+      { return const_reverse_iterator(end()); }
+
+      /**
+       *  Returns a read/write reverse iterator that points to one
+       *  before the first element in the %vector.  Iteration is done
+       *  in reverse element order.
+       */
+      reverse_iterator
+      rend() throw()
+      { return reverse_iterator(begin()); }
+
+      /**
+       *  Returns a read-only (constant) reverse iterator that points
+       *  to one before the first element in the %vector.  Iteration
+       *  is done in reverse element order.
+       */
+      const_reverse_iterator
+      rend() const throw()
+      { return const_reverse_iterator(begin()); }
+
+      /**
+       *  Returns a read-only (constant) iterator that points to the
+       *  first element in the %vector.  Iteration is done in ordinary
+       *  element order.
+       */
+      const_iterator
+      cbegin() const
+      { return const_iterator(this->_M_impl._M_start); }
+
+      /**
+       *  Returns a read-only (constant) iterator that points one past
+       *  the last element in the %vector.  Iteration is done in
+       *  ordinary element order.
+       */
+      const_iterator
+      cend() const
+      { return const_iterator(this->_M_impl._M_finish); }
+
+      /**
+       *  Returns a read-only (constant) reverse iterator that points
+       *  to the last element in the %vector.  Iteration is done in
+       *  reverse element order.
+       */
+      const_reverse_iterator
+      crbegin() const
+      { return const_reverse_iterator(end()); }
+
+      /**
+       *  Returns a read-only (constant) reverse iterator that points
+       *  to one before the first element in the %vector.  Iteration
+       *  is done in reverse element order.
+       */
+      const_reverse_iterator
+      crend() const
+      { return const_reverse_iterator(begin()); }
+
+      // [23.2.4.2] capacity
+      /**  Returns the number of elements in the %vector.  */
+      size_type
+      size() const throw()
+      { return size_type(this->_M_impl._M_finish - this->_M_impl._M_start); }
+
+      /**  Returns the size() of the largest possible %vector.  */
+      size_type
+      max_size() const throw()
+      { return _Alloc_traits::max_size(_M_get_Tp_allocator()); }
+
+      /**
+       *  @brief  Resizes the %vector to the specified number of elements.
+       *  @param  __new_size  Number of elements the %vector should contain.
+       *  @param  __x  Data with which new elements should be populated.
+       *
+       *  This function will %resize the %vector to the specified
+       *  number of elements.  If the number is smaller than the
+       *  %vector's current size the %vector is truncated, otherwise
+       *  the %vector is extended and new elements are populated with
+       *  given data.
+       */
+      void
+      resize(size_type __new_size, value_type __x)
+      {
+	if (__new_size > size())
+	  insert(end(), __new_size - size(), __x);
+	else if (__new_size < size())
+	  _M_erase_at_end(this->_M_impl._M_start + __new_size);
+      }
+
+      /**  A non-binding request to reduce capacity() to size().  */
+      void
+      shrink_to_fit()
+      { _M_shrink_to_fit(); }
+
+      /**
+       *  Returns the total number of elements that the %vector can
+       *  hold before needing to allocate more memory.
+       */
+      size_type
+      capacity() const throw()
+      { return size_type(this->_M_impl._M_end_of_storage
+			 - this->_M_impl._M_start); }
+
+      /**
+       *  Returns true if the %vector is empty.  (Thus begin() would
+       *  equal end().)
+       */
+      bool
+      empty() const throw()
+      { return begin() == end(); }
+
+      /**
+       *  @brief  Attempt to preallocate enough memory for specified number of
+       *          elements.
+       *  @param  __n  Number of elements required.
+       *  @throw  std::length_error  If @a n exceeds @c max_size().
+       *
+       *  This function attempts to reserve enough memory for the
+       *  %vector to hold the specified number of elements.  If the
+       *  number requested is more than max_size(), length_error is
+       *  thrown.
+       *
+       *  The advantage of this function is that if optimal code is a
+       *  necessity and the user can determine the number of elements
+       *  that will be required, the user can reserve the memory in
+       *  %advance, and thus prevent a possible reallocation of memory
+       *  and copying of %vector data.
+       */
+      void
+      reserve(size_type __n);
+
+      // element access
+      /**
+       *  @brief  Subscript access to the data contained in the %vector.
+       *  @param __n The index of the element for which data should be
+       *  accessed.
+       *  @return  Read/write reference to data.
+       *
+       *  This operator allows for easy, array-style, data access.
+       *  Note that data access with this operator is unchecked and
+       *  out_of_range lookups are not defined. (For checked lookups
+       *  see at().)
+       */
+      reference
+      operator[](size_type __n) throw()
+      { return *(this->_M_impl._M_start + __n); }
+
+      /**
+       *  @brief  Subscript access to the data contained in the %vector.
+       *  @param __n The index of the element for which data should be
+       *  accessed.
+       *  @return  Read-only (constant) reference to data.
+       *
+       *  This operator allows for easy, array-style, data access.
+       *  Note that data access with this operator is unchecked and
+       *  out_of_range lookups are not defined. (For checked lookups
+       *  see at().)
+       */
+      const_reference
+      operator[](size_type __n) const throw()
+      { return *(this->_M_impl._M_start + __n); }
+
+    protected:
+      /// Safety check used only from at().
+      void
+      _M_range_check(size_type __n) const
+      {
+	if (__n >= this->size())
+	  detail::container::__throw_out_of_range("vector range check");
+      }
+
+    public:
+      /**
+       *  @brief  Provides access to the data contained in the %vector.
+       *  @param __n The index of the element for which data should be
+       *  accessed.
+       *  @return  Read/write reference to data.
+       *  @throw  std::out_of_range  If @a __n is an invalid index.
+       *
+       *  This function provides for safer data access.  The parameter
+       *  is first checked that it is in the range of the vector.  The
+       *  function throws out_of_range if the check fails.
+       */
+      reference
+      at(size_type __n)
+      {
+	_M_range_check(__n);
+	return (*this)[__n];
+      }
+
+      /**
+       *  @brief  Provides access to the data contained in the %vector.
+       *  @param __n The index of the element for which data should be
+       *  accessed.
+       *  @return  Read-only (constant) reference to data.
+       *  @throw  std::out_of_range  If @a __n is an invalid index.
+       *
+       *  This function provides for safer data access.  The parameter
+       *  is first checked that it is in the range of the vector.  The
+       *  function throws out_of_range if the check fails.
+       */
+      const_reference
+      at(size_type __n) const
+      {
+	_M_range_check(__n);
+	return (*this)[__n];
+      }
+
+      /**
+       *  Returns a read/write reference to the data at the first
+       *  element of the %vector.
+       */
+      reference
+      front() throw()
+      { return *begin(); }
+
+      /**
+       *  Returns a read-only (constant) reference to the data at the first
+       *  element of the %vector.
+       */
+      const_reference
+      front() const throw()
+      { return *begin(); }
+
+      /**
+       *  Returns a read/write reference to the data at the last
+       *  element of the %vector.
+       */
+      reference
+      back() throw()
+      { return *(end() - 1); }
+
+      /**
+       *  Returns a read-only (constant) reference to the data at the
+       *  last element of the %vector.
+       */
+      const_reference
+      back() const throw()
+      { return *(end() - 1); }
+
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // DR 464. Suggestion for new member functions in standard containers.
+      // data access
+      /**
+       *   Returns a pointer such that [data(), data() + size()) is a valid
+       *   range.  For a non-empty %vector, data() == &front().
+       */
+      pointer
+      data() throw()
+      { return _M_data_ptr(this->_M_impl._M_start); }
+
+      const_pointer
+      data() const throw()
+      { return _M_data_ptr(this->_M_impl._M_start); }
+
+      // [23.2.4.3] modifiers
+      /**
+       *  @brief  Add data to the end of the %vector.
+       *  @param  __x  Data to be added.
+       *
+       *  This is a typical stack operation.  The function creates an
+       *  element at the end of the %vector and assigns the given data
+       *  to it.  Due to the nature of a %vector this operation can be
+       *  done in constant time if the %vector has preallocated space
+       *  available.
+       */
+      void
+      push_back(const value_type& __x)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+	                             __x);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_insert_aux(end(), __x);
+      }
+
+      /**
+       *  @brief  Removes last element.
+       *
+       *  This is a typical stack operation. It shrinks the %vector by one.
+       *
+       *  Note that no data is returned, and if the last element's
+       *  data is needed, it should be retrieved before pop_back() is
+       *  called.
+       */
+      void
+      pop_back() throw()
+      {
+	--this->_M_impl._M_finish;
+	_Alloc_traits::destroy(this->_M_impl, this->_M_impl._M_finish);
+      }
+
+      /**
+       *  @brief  Inserts given value into %vector before specified iterator.
+       *  @param  __position  An iterator into the %vector.
+       *  @param  __x  Data to be inserted.
+       *  @return  An iterator that points to the inserted data.
+       *
+       *  This function will insert a copy of the given value before
+       *  the specified location.  Note that this kind of operation
+       *  could be expensive for a %vector and if it is frequently
+       *  used the user should consider using std::list.
+       */
+      iterator
+      insert(iterator __position, const value_type& __x);
+
+      /**
+       *  @brief  Inserts a number of copies of given data into the %vector.
+       *  @param  __position  An iterator into the %vector.
+       *  @param  __n  Number of elements to be inserted.
+       *  @param  __x  Data to be inserted.
+       *
+       *  This function will insert a specified number of copies of
+       *  the given data before the location specified by @a position.
+       *
+       *  Note that this kind of operation could be expensive for a
+       *  %vector and if it is frequently used the user should
+       *  consider using std::list.
+       */
+      void
+      insert(iterator __position, size_type __n, const value_type& __x)
+      { _M_fill_insert(__position, __n, __x); }
+
+      /**
+       *  @brief  Inserts a range into the %vector.
+       *  @param  __position  An iterator into the %vector.
+       *  @param  __first  An input iterator.
+       *  @param  __last   An input iterator.
+       *
+       *  This function will insert copies of the data in the range
+       *  [__first,__last) into the %vector before the location specified
+       *  by @a pos.
+       *
+       *  Note that this kind of operation could be expensive for a
+       *  %vector and if it is frequently used the user should
+       *  consider using std::list.
+       */
+      template<typename _InputIterator>
+        void
+        insert(iterator __position, _InputIterator __first,
+	       _InputIterator __last)
+        {
+	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	  _M_insert_dispatch(__position, __first, __last, _Integral());
+	}
+
+      /**
+       *  @brief  Remove element at given position.
+       *  @param  __position  Iterator pointing to element to be erased.
+       *  @return  An iterator pointing to the next element (or end()).
+       *
+       *  This function will erase the element at the given position and thus
+       *  shorten the %vector by one.
+       *
+       *  Note This operation could be expensive and if it is
+       *  frequently used the user should consider using std::list.
+       *  The user is also cautioned that this function only erases
+       *  the element, and that if the element is itself a pointer,
+       *  the pointed-to memory is not touched in any way.  Managing
+       *  the pointer is the user's responsibility.
+       */
+      iterator
+      erase(iterator __position)
+      { return _M_erase(__position); }
+
+      /**
+       *  @brief  Remove a range of elements.
+       *  @param  __first  Iterator pointing to the first element to be erased.
+       *  @param  __last  Iterator pointing to one past the last element to be
+       *                  erased.
+       *  @return  An iterator pointing to the element pointed to by @a __last
+       *           prior to erasing (or end()).
+       *
+       *  This function will erase the elements in the range
+       *  [__first,__last) and shorten the %vector accordingly.
+       *
+       *  Note This operation could be expensive and if it is
+       *  frequently used the user should consider using std::list.
+       *  The user is also cautioned that this function only erases
+       *  the elements, and that if the elements themselves are
+       *  pointers, the pointed-to memory is not touched in any way.
+       *  Managing the pointer is the user's responsibility.
+       */
+      iterator
+      erase(iterator __first, iterator __last)
+      { return _M_erase(__first, __last); }
+
+      /**
+       *  @brief  Swaps data with another %vector.
+       *  @param  __x  A %vector of the same element and allocator types.
+       *
+       *  This exchanges the elements between two vectors in constant time.
+       *  (Three pointers, so it should be quite fast.)
+       *  Note that the global std::swap() function is specialized such that
+       *  std::swap(v1,v2) will feed to this function.
+       */
+      void
+      swap(vector& __x) throw()
+      {
+	this->_M_impl._M_swap_data(__x._M_impl);
+      }
+
+      /**
+       *  Erases all the elements.  Note that this function only erases the
+       *  elements, and that if the elements themselves are pointers, the
+       *  pointed-to memory is not touched in any way.  Managing the pointer is
+       *  the user's responsibility.
+       */
+      void
+      clear() throw()
+      { _M_erase_at_end(this->_M_impl._M_start); }
+
+    protected:
+      /**
+       *  Memory expansion handler.  Uses the member allocation function to
+       *  obtain @a n bytes of memory, and then copies [first,last) into it.
+       */
+      template<typename _ForwardIterator>
+        pointer
+        _M_allocate_and_copy(size_type __n,
+			     _ForwardIterator __first, _ForwardIterator __last)
+        {
+	  pointer __result = this->_M_allocate(__n);
+	  try
+	    {
+	      detail::container::__uninitialized_copy_a(__first, __last, __result,
+					  _M_get_Tp_allocator());
+	      return __result;
+	    }
+	  catch(...)
+	    {
+	      _M_deallocate(__result, __n);
+	      throw;
+	    }
+	}
+
+      // Internal constructor functions follow.
+
+      // Called by the range constructor to implement [23.1.1]/9
+
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 438. Ambiguity in the "do the right thing" clause
+      template<typename _Integer>
+        void
+        _M_initialize_dispatch(_Integer __n, _Integer __value, cxx14::true_type)
+        {
+	  this->_M_impl._M_start = _M_allocate(static_cast<size_type>(__n));
+	  this->_M_impl._M_end_of_storage =
+	    this->_M_impl._M_start + static_cast<size_type>(__n);
+	  _M_fill_initialize(static_cast<size_type>(__n), __value);
+	}
+
+      // Called by the range constructor to implement [23.1.1]/9
+      template<typename _InputIterator>
+        void
+        _M_initialize_dispatch(_InputIterator __first, _InputIterator __last,
+			       cxx14::false_type)
+        {
+	  typedef typename cxx14::iterator_traits<_InputIterator>::
+	    iterator_category _IterCategory;
+	  _M_range_initialize(__first, __last, _IterCategory());
+	}
+
+      // Called by the second initialize_dispatch above
+      template<typename _InputIterator>
+        void
+        _M_range_initialize(_InputIterator __first,
+			    _InputIterator __last, cxx14::input_iterator_tag)
+        {
+	  for (; __first != __last; ++__first)
+	    push_back(*__first);
+	}
+
+      // Called by the second initialize_dispatch above
+      template<typename _ForwardIterator>
+        void
+        _M_range_initialize(_ForwardIterator __first,
+			    _ForwardIterator __last, cxx14::forward_iterator_tag)
+        {
+	  const size_type __n = cxx14::distance(__first, __last);
+	  this->_M_impl._M_start = this->_M_allocate(__n);
+	  this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __n;
+	  this->_M_impl._M_finish =
+	    detail::container::__uninitialized_copy_a(__first, __last,
+					this->_M_impl._M_start,
+					_M_get_Tp_allocator());
+	}
+
+      // Called by the first initialize_dispatch above and by the
+      // vector(n,value,a) constructor.
+      void
+      _M_fill_initialize(size_type __n, const value_type& __value)
+      {
+	this->_M_impl._M_finish =
+	  detail::container::__uninitialized_fill_n_a(this->_M_impl._M_start, __n, __value,
+					_M_get_Tp_allocator());
+      }
+
+      // Called by the vector(n) constructor.
+      void
+      _M_default_initialize(size_type __n)
+      {
+	this->_M_impl._M_finish =
+	  detail::container::__uninitialized_default_n_a(this->_M_impl._M_start, __n,
+					   _M_get_Tp_allocator());
+      }
+
+      // Internal assign functions follow.  The *_aux functions do the actual
+      // assignment work for the range versions.
+
+      // Called by the range assign to implement [23.1.1]/9
+
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 438. Ambiguity in the "do the right thing" clause
+      template<typename _Integer>
+        void
+        _M_assign_dispatch(_Integer __n, _Integer __val, cxx14::true_type)
+        { _M_fill_assign(__n, __val); }
+
+      // Called by the range assign to implement [23.1.1]/9
+      template<typename _InputIterator>
+        void
+        _M_assign_dispatch(_InputIterator __first, _InputIterator __last,
+			   cxx14::false_type)
+        {
+	  typedef typename cxx14::iterator_traits<_InputIterator>::
+	    iterator_category _IterCategory;
+	  _M_assign_aux(__first, __last, _IterCategory());
+	}
+
+      // Called by the second assign_dispatch above
+      template<typename _InputIterator>
+        void
+        _M_assign_aux(_InputIterator __first, _InputIterator __last,
+		      cxx14::input_iterator_tag);
+
+      // Called by the second assign_dispatch above
+      template<typename _ForwardIterator>
+        void
+        _M_assign_aux(_ForwardIterator __first, _ForwardIterator __last,
+		      cxx14::forward_iterator_tag);
+
+      // Called by assign(n,t), and the range assign when it turns out
+      // to be the same thing.
+      void
+      _M_fill_assign(size_type __n, const value_type& __val);
+
+      // Internal insert functions follow.
+
+      // Called by the range insert to implement [23.1.1]/9
+
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 438. Ambiguity in the "do the right thing" clause
+      template<typename _Integer>
+        void
+        _M_insert_dispatch(iterator __pos, _Integer __n, _Integer __val,
+			   cxx14::true_type)
+        { _M_fill_insert(__pos, __n, __val); }
+
+      // Called by the range insert to implement [23.1.1]/9
+      template<typename _InputIterator>
+        void
+        _M_insert_dispatch(iterator __pos, _InputIterator __first,
+			   _InputIterator __last, cxx14::false_type)
+        {
+	  typedef typename cxx14::iterator_traits<_InputIterator>::
+	    iterator_category _IterCategory;
+	  _M_range_insert(__pos, __first, __last, _IterCategory());
+	}
+
+      // Called by the second insert_dispatch above
+      template<typename _InputIterator>
+        void
+        _M_range_insert(iterator __pos, _InputIterator __first,
+			_InputIterator __last, cxx14::input_iterator_tag);
+
+      // Called by the second insert_dispatch above
+      template<typename _ForwardIterator>
+        void
+        _M_range_insert(iterator __pos, _ForwardIterator __first,
+			_ForwardIterator __last, cxx14::forward_iterator_tag);
+
+      // Called by insert(p,n,x), and the range insert when it turns out to be
+      // the same thing.
+      void
+      _M_fill_insert(iterator __pos, size_type __n, const value_type& __x);
+
+      // Called by resize(n).
+      void
+      _M_default_append(size_type __n);
+
+      bool
+      _M_shrink_to_fit();
+      template <typename _Arg>
+      void _M_insert_aux_arg(iterator __position, const _Arg& __arg);
+
+      template <typename _Arg>
+      void _M_emplace_back_aux_arg(const _Arg& __arg);
+
+
+      // Called by insert(p,x)
+      void
+      _M_insert_aux(iterator __position, const value_type& __x);
+
+      // Called by the latter.
+      size_type
+      _M_check_len(size_type __n, const char* __s) const
+      {
+	if (max_size() - size() < __n)
+	  detail::container::__throw_length_error((__s));
+
+	const size_type __len = size() + cxx14::max(size(), __n);
+	return (__len < size() || __len > max_size()) ? max_size() : __len;
+      }
+
+      // Internal erase functions follow.
+
+      // Called by erase(q1,q2), clear(), resize(), _M_fill_assign,
+      // _M_assign_aux.
+      void
+      _M_erase_at_end(pointer __pos) throw()
+      {
+	detail::container::__vector_destroy(__pos, this->_M_impl._M_finish, _M_get_Tp_allocator());
+	this->_M_impl._M_finish = __pos;
+      }
+
+      iterator
+      _M_erase(iterator __position);
+
+      iterator
+      _M_erase(iterator __first, iterator __last);
+
+      template<typename _Ptr>
+	_Ptr
+	_M_data_ptr(_Ptr __ptr) const
+	{ return __ptr; }
+    };
+
+  /**
+   *  @brief  Vector equality comparison.
+   *  @param  __x  A %vector.
+   *  @param  __y  A %vector of the same type as @a __x.
+   *  @return  True iff the size and elements of the vectors are equal.
+   *
+   *  This is an equivalence relation.  It is linear in the size of the
+   *  vectors.  Vectors are considered equivalent if their sizes are equal,
+   *  and if corresponding elements compare equal.
+  */
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator==(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return (__x.size() == __y.size()
+	      && cxx14::equal(__x.begin(), __x.end(), __y.begin())); }
+
+  /**
+   *  @brief  Vector ordering relation.
+   *  @param  __x  A %vector.
+   *  @param  __y  A %vector of the same type as @a __x.
+   *  @return  True iff @a __x is lexicographically less than @a __y.
+   *
+   *  This is a total ordering relation.  It is linear in the size of the
+   *  vectors.  The elements must be comparable with @c <.
+   *
+   *  See cxx14::lexicographical_compare() for how the determination is made.
+  */
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator<(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return cxx14::lexicographical_compare(__x.begin(), __x.end(),
+					  __y.begin(), __y.end()); }
+
+  /// Based on operator==
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator!=(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return !(__x == __y); }
+
+  /// Based on operator<
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator>(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return __y < __x; }
+
+  /// Based on operator<
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator<=(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return !(__y < __x); }
+
+  /// Based on operator<
+  template<typename _Tp, typename _Alloc>
+    inline bool
+    operator>=(const vector<_Tp, _Alloc>& __x, const vector<_Tp, _Alloc>& __y)
+    { return !(__x < __y); }
+
+  /// See std::vector::swap().
+  template<typename _Tp, typename _Alloc>
+    inline void
+    swap(vector<_Tp, _Alloc>& __x, vector<_Tp, _Alloc>& __y)
+
+    { __x.swap(__y); }
+
+
+  typedef unsigned long _Bit_type;
+  enum { _S_word_bit = int(CHAR_BIT * sizeof(_Bit_type)) };
+
+  struct _Bit_reference
+  {
+    _Bit_type * _M_p;
+    _Bit_type _M_mask;
+
+    _Bit_reference(_Bit_type * __x, _Bit_type __y)
+    : _M_p(__x), _M_mask(__y) { }
+
+    _Bit_reference() throw() : _M_p(0), _M_mask(0) { }
+
+    operator bool() const throw()
+    { return !!(*_M_p & _M_mask); }
+
+    _Bit_reference&
+    operator=(bool __x) throw()
+    {
+      if (__x)
+	*_M_p |= _M_mask;
+      else
+	*_M_p &= ~_M_mask;
+      return *this;
+    }
+
+    _Bit_reference&
+    operator=(const _Bit_reference& __x) throw()
+    { return *this = bool(__x); }
+
+    bool
+    operator==(const _Bit_reference& __x) const
+    { return bool(*this) == bool(__x); }
+
+    bool
+    operator<(const _Bit_reference& __x) const
+    { return !bool(*this) && bool(__x); }
+
+    void
+    flip() throw()
+    { *_M_p ^= _M_mask; }
+  };
+
+  struct _Bit_iterator_base
+  : public std::iterator<cxx14::random_access_iterator_tag, bool>
+  {
+    _Bit_type * _M_p;
+    unsigned int _M_offset;
+
+    _Bit_iterator_base(_Bit_type * __x, unsigned int __y)
+    : _M_p(__x), _M_offset(__y) { }
+
+    void
+    _M_bump_up()
+    {
+      if (_M_offset++ == int(_S_word_bit) - 1)
+	{
+	  _M_offset = 0;
+	  ++_M_p;
+	}
+    }
+
+    void
+    _M_bump_down()
+    {
+      if (_M_offset-- == 0)
+	{
+	  _M_offset = int(_S_word_bit) - 1;
+	  --_M_p;
+	}
+    }
+
+    void
+    _M_incr(std::ptrdiff_t __i)
+    {
+      difference_type __n = __i + _M_offset;
+      _M_p += __n / int(_S_word_bit);
+      __n = __n % int(_S_word_bit);
+      if (__n < 0)
+	{
+	  __n += int(_S_word_bit);
+	  --_M_p;
+	}
+      _M_offset = static_cast<unsigned int>(__n);
+    }
+
+    bool
+    operator==(const _Bit_iterator_base& __i) const
+    { return _M_p == __i._M_p && _M_offset == __i._M_offset; }
+
+    bool
+    operator<(const _Bit_iterator_base& __i) const
+    {
+      return _M_p < __i._M_p
+	     || (_M_p == __i._M_p && _M_offset < __i._M_offset);
+    }
+
+    bool
+    operator!=(const _Bit_iterator_base& __i) const
+    { return !(*this == __i); }
+
+    bool
+    operator>(const _Bit_iterator_base& __i) const
+    { return __i < *this; }
+
+    bool
+    operator<=(const _Bit_iterator_base& __i) const
+    { return !(__i < *this); }
+
+    bool
+    operator>=(const _Bit_iterator_base& __i) const
+    { return !(*this < __i); }
+  };
+
+  inline std::ptrdiff_t
+  operator-(const _Bit_iterator_base& __x, const _Bit_iterator_base& __y)
+  {
+    return (int(_S_word_bit) * (__x._M_p - __y._M_p)
+	    + __x._M_offset - __y._M_offset);
+  }
+
+  struct _Bit_iterator : public _Bit_iterator_base
+  {
+    typedef _Bit_reference  reference;
+    typedef _Bit_reference* pointer;
+    typedef _Bit_iterator   iterator;
+
+    _Bit_iterator() : _Bit_iterator_base(0, 0) { }
+
+    _Bit_iterator(_Bit_type * __x, unsigned int __y)
+    : _Bit_iterator_base(__x, __y) { }
+
+    iterator
+    _M_const_cast() const
+    { return *this; }
+
+    reference
+    operator*() const
+    { return reference(_M_p, 1UL << _M_offset); }
+
+    iterator&
+    operator++()
+    {
+      _M_bump_up();
+      return *this;
+    }
+
+    iterator
+    operator++(int)
+    {
+      iterator __tmp = *this;
+      _M_bump_up();
+      return __tmp;
+    }
+
+    iterator&
+    operator--()
+    {
+      _M_bump_down();
+      return *this;
+    }
+
+    iterator
+    operator--(int)
+    {
+      iterator __tmp = *this;
+      _M_bump_down();
+      return __tmp;
+    }
+
+    iterator&
+    operator+=(difference_type __i)
+    {
+      _M_incr(__i);
+      return *this;
+    }
+
+    iterator&
+    operator-=(difference_type __i)
+    {
+      *this += -__i;
+      return *this;
+    }
+
+    iterator
+    operator+(difference_type __i) const
+    {
+      iterator __tmp = *this;
+      return __tmp += __i;
+    }
+
+    iterator
+    operator-(difference_type __i) const
+    {
+      iterator __tmp = *this;
+      return __tmp -= __i;
+    }
+
+    reference
+    operator[](difference_type __i) const
+    { return *(*this + __i); }
+  };
+
+  inline _Bit_iterator
+  operator+(std::ptrdiff_t __n, const _Bit_iterator& __x)
+  { return __x + __n; }
+
+  struct _Bit_const_iterator : public _Bit_iterator_base
+  {
+    typedef bool                 reference;
+    typedef bool                 const_reference;
+    typedef const bool*          pointer;
+    typedef _Bit_const_iterator  const_iterator;
+
+    _Bit_const_iterator() : _Bit_iterator_base(0, 0) { }
+
+    _Bit_const_iterator(_Bit_type * __x, unsigned int __y)
+    : _Bit_iterator_base(__x, __y) { }
+
+    _Bit_const_iterator(const _Bit_iterator& __x)
+    : _Bit_iterator_base(__x._M_p, __x._M_offset) { }
+
+    _Bit_iterator
+    _M_const_cast() const
+    { return _Bit_iterator(_M_p, _M_offset); }
+
+    const_reference
+    operator*() const
+    { return _Bit_reference(_M_p, 1UL << _M_offset); }
+
+    const_iterator&
+    operator++()
+    {
+      _M_bump_up();
+      return *this;
+    }
+
+    const_iterator
+    operator++(int)
+    {
+      const_iterator __tmp = *this;
+      _M_bump_up();
+      return __tmp;
+    }
+
+    const_iterator&
+    operator--()
+    {
+      _M_bump_down();
+      return *this;
+    }
+
+    const_iterator
+    operator--(int)
+    {
+      const_iterator __tmp = *this;
+      _M_bump_down();
+      return __tmp;
+    }
+
+    const_iterator&
+    operator+=(difference_type __i)
+    {
+      _M_incr(__i);
+      return *this;
+    }
+
+    const_iterator&
+    operator-=(difference_type __i)
+    {
+      *this += -__i;
+      return *this;
+    }
+
+    const_iterator
+    operator+(difference_type __i) const
+    {
+      const_iterator __tmp = *this;
+      return __tmp += __i;
+    }
+
+    const_iterator
+    operator-(difference_type __i) const
+    {
+      const_iterator __tmp = *this;
+      return __tmp -= __i;
+    }
+
+    const_reference
+    operator[](difference_type __i) const
+    { return *(*this + __i); }
+  };
+
+  inline _Bit_const_iterator
+  operator+(std::ptrdiff_t __n, const _Bit_const_iterator& __x)
+  { return __x + __n; }
+
+  inline void
+  __fill_bvector(_Bit_iterator __first, _Bit_iterator __last, bool __x)
+  {
+    for (; __first != __last; ++__first)
+      *__first = __x;
+  }
+
+  inline void
+  fill(_Bit_iterator __first, _Bit_iterator __last, const bool& __x)
+  {
+    if (__first._M_p != __last._M_p)
+      {
+	cxx14::fill(__first._M_p + 1, __last._M_p, __x ? ~0 : 0);
+	__fill_bvector(__first, _Bit_iterator(__first._M_p + 1, 0), __x);
+	__fill_bvector(_Bit_iterator(__last._M_p, 0), __last, __x);
+      }
+    else
+      __fill_bvector(__first, __last, __x);
+  }
+
+  template<typename _Alloc>
+    struct _Bvector_base
+    {
+      typedef typename detail::container::__alloc_rebind<_Alloc, _Bit_type>::type _Bit_alloc_type;
+      typedef typename detail::container::allocator_traits<_Bit_alloc_type>
+	_Bit_alloc_traits;
+      typedef typename _Bit_alloc_traits::pointer _Bit_pointer;
+
+      struct _Bvector_impl
+      : public _Bit_alloc_type
+      {
+	_Bit_iterator 	_M_start;
+	_Bit_iterator 	_M_finish;
+	_Bit_pointer 	_M_end_of_storage;
+
+	_Bvector_impl()
+	: _Bit_alloc_type(), _M_start(), _M_finish(), _M_end_of_storage()
+	{ }
+
+	_Bvector_impl(const _Bit_alloc_type& __a)
+	: _Bit_alloc_type(__a), _M_start(), _M_finish(), _M_end_of_storage()
+	{ }
+
+	_Bit_type*
+	_M_end_addr() const throw()
+	{
+	  if (_M_end_of_storage)
+	    return cxx14::addressof(_M_end_of_storage[-1]) + 1;
+	  return 0;
+	}
+      };
+
+    public:
+      typedef _Alloc allocator_type;
+
+      _Bit_alloc_type&
+      _M_get_Bit_allocator() throw()
+      { return *static_cast<_Bit_alloc_type*>(&this->_M_impl); }
+
+      const _Bit_alloc_type&
+      _M_get_Bit_allocator() const throw()
+      { return *static_cast<const _Bit_alloc_type*>(&this->_M_impl); }
+
+      allocator_type
+      get_allocator() const throw()
+      { return allocator_type(_M_get_Bit_allocator()); }
+
+      _Bvector_base()
+      : _M_impl() { }
+
+      _Bvector_base(const allocator_type& __a)
+      : _M_impl(__a) { }
+
+      ~_Bvector_base()
+      { this->_M_deallocate(); }
+
+    protected:
+      _Bvector_impl _M_impl;
+
+      _Bit_pointer
+      _M_allocate(std::size_t __n)
+      { return _Bit_alloc_traits::allocate(_M_impl, _S_nword(__n)); }
+
+      void
+      _M_deallocate()
+      {
+	if (_M_impl._M_start._M_p)
+	  {
+	    const std::size_t __n = _M_impl._M_end_addr() - _M_impl._M_start._M_p;
+	    _Bit_alloc_traits::deallocate(_M_impl,
+					  _M_impl._M_end_of_storage - __n,
+					  __n);
+	  }
+      }
+
+      static std::size_t
+      _S_nword(std::size_t __n)
+      { return (__n + int(_S_word_bit) - 1) / int(_S_word_bit); }
+    };
+
+  /**
+   *  @brief  A specialization of vector for booleans which offers fixed time
+   *  access to individual elements in any order.
+   *
+   *  @ingroup sequences
+   *
+   *  @tparam _Alloc  Allocator type.
+   *
+   *  Note that vector<bool> does not actually meet the requirements for being
+   *  a container.  This is because the reference and pointer types are not
+   *  really references and pointers to bool.  See DR96 for details.  @see
+   *  vector for function documentation.
+   *
+   *  In some terminology a %vector can be described as a dynamic
+   *  C-style array, it offers fast and efficient access to individual
+   *  elements in any order and saves the user from worrying about
+   *  memory and size allocation.  Subscripting ( @c [] ) access is
+   *  also provided as with C-style arrays.
+  */
+template<typename _Alloc>
+  class vector<bool, _Alloc> : protected _Bvector_base<_Alloc>
+  {
+    typedef _Bvector_base<_Alloc>			 _Base;
+    typedef typename _Base::_Bit_pointer		 _Bit_pointer;
+    typedef typename _Base::_Bit_alloc_traits		 _Bit_alloc_traits;
+
+  public:
+    typedef bool                                         value_type;
+    typedef std::size_t                                       size_type;
+    typedef std::ptrdiff_t                                    difference_type;
+    typedef _Bit_reference                               reference;
+    typedef bool                                         const_reference;
+    typedef _Bit_reference*                              pointer;
+    typedef const bool*                                  const_pointer;
+    typedef _Bit_iterator                                iterator;
+    typedef _Bit_const_iterator                          const_iterator;
+    typedef cxx14::reverse_iterator<const_iterator>        const_reverse_iterator;
+    typedef cxx14::reverse_iterator<iterator>              reverse_iterator;
+    typedef _Alloc                        		 allocator_type;
+
+    allocator_type get_allocator() const
+    { return _Base::get_allocator(); }
+
+  protected:
+    using _Base::_M_allocate;
+    using _Base::_M_deallocate;
+    using _Base::_S_nword;
+    using _Base::_M_get_Bit_allocator;
+
+  public:
+    vector()
+    : _Base() { }
+
+    explicit
+    vector(const allocator_type& __a)
+    : _Base(__a) { }
+      // ---- cxx14 适配：C++14 接口（GCC 原在 C++11 块）----
+
+      explicit
+      vector(size_type __n)
+      : _Base()
+      {
+	_M_initialize(__n);
+      }
+
+      vector(size_type __n, const allocator_type& __a)
+      : _Base(__a)
+      {
+	_M_initialize(__n);
+      }
+
+      template <typename _A1>
+      void emplace_back(const _A1& __a1)
+      { push_back(bool(__a1)); }
+
+      void emplace_back()
+      { push_back(false); }
+
+      void
+      resize(size_type __new_size)
+      {
+	if (__new_size > size())
+	  insert(end(), __new_size - size(), false);
+	else if (__new_size < size())
+	  _M_erase_at_end(begin() + __new_size);
+      }
+
+      vector(const cxx14::tag<vector>& __x) throw()
+      : _Base(__x.get()._M_get_Bit_allocator())
+      {
+	this->_M_impl._M_start = __x.get()._M_impl._M_start;
+	this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
+	this->_M_impl._M_end_of_storage = __x.get()._M_impl._M_end_of_storage;
+	__x.get()._M_impl._M_start = iterator();
+	__x.get()._M_impl._M_finish = iterator();
+	__x.get()._M_impl._M_end_of_storage = 0;
+      }
+
+      vector&
+      operator=(const cxx14::tag<vector>& __x)
+      {
+	if (this != &__x.get())
+	  {
+	    _M_deallocate();
+	    this->_M_impl._M_start = __x.get()._M_impl._M_start;
+	    this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
+	    this->_M_impl._M_end_of_storage
+	      = __x.get()._M_impl._M_end_of_storage;
+	    __x.get()._M_impl._M_start = iterator();
+	    __x.get()._M_impl._M_finish = iterator();
+	    __x.get()._M_impl._M_end_of_storage = 0;
+	  }
+	return *this;
+      }
+
+      vector(const vector& __x, const allocator_type& __a)
+      : _Base(__a)
+      {
+	this->_M_initialize(__x.size());
+	cxx14::copy(__x.begin(), __x.end(), begin());
+      }
+
+
+    explicit
+    vector(size_type __n, const bool& __value,
+	   const allocator_type& __a = allocator_type())
+    : _Base(__a)
+    {
+      _M_initialize(__n);
+      cxx14::fill(this->_M_impl._M_start._M_p, this->_M_impl._M_end_addr(),
+		__value ? ~0 : 0);
+    }
+
+    vector(const vector& __x)
+    : _Base(_Bit_alloc_traits::select_on_container_copy_construction(__x._M_get_Bit_allocator()))
+    {
+      _M_initialize(__x.size());
+      _M_copy_aligned(__x.begin(), __x.end(), this->_M_impl._M_start);
+    }
+
+    template<typename _InputIterator>
+      vector(_InputIterator __first, _InputIterator __last,
+	     const allocator_type& __a = allocator_type())
+      : _Base(__a)
+      {
+	typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	_M_initialize_dispatch(__first, __last, _Integral());
+      }
+
+    ~vector() throw() { }
+
+    vector&
+    operator=(const vector& __x)
+    {
+      if (&__x == this)
+	return *this;
+      if (__x.size() > capacity())
+	{
+	  this->_M_deallocate();
+	  _M_initialize(__x.size());
+	}
+      this->_M_impl._M_finish = _M_copy_aligned(__x.begin(), __x.end(),
+						begin());
+      return *this;
+    }
+
+    // assign(), a generalized assignment member function.  Two
+    // versions: one that takes a count, and one that takes a range.
+    // The range version is a member template, so we dispatch on whether
+    // or not the type is an integer.
+    void
+    assign(size_type __n, const bool& __x)
+    { _M_fill_assign(__n, __x); }
+
+    template<typename _InputIterator>
+      void
+      assign(_InputIterator __first, _InputIterator __last)
+      {
+	typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	_M_assign_dispatch(__first, __last, _Integral());
+      }
+
+    iterator
+    begin() throw()
+    { return this->_M_impl._M_start; }
+
+    const_iterator
+    begin() const throw()
+    { return this->_M_impl._M_start; }
+
+    iterator
+    end() throw()
+    { return this->_M_impl._M_finish; }
+
+    const_iterator
+    end() const throw()
+    { return this->_M_impl._M_finish; }
+
+    reverse_iterator
+    rbegin() throw()
+    { return reverse_iterator(end()); }
+
+    const_reverse_iterator
+    rbegin() const throw()
+    { return const_reverse_iterator(end()); }
+
+    reverse_iterator
+    rend() throw()
+    { return reverse_iterator(begin()); }
+
+    const_reverse_iterator
+    rend() const throw()
+    { return const_reverse_iterator(begin()); }
+
+    const_iterator
+    cbegin() const
+    { return this->_M_impl._M_start; }
+
+    const_iterator
+    cend() const
+    { return this->_M_impl._M_finish; }
+
+    const_reverse_iterator
+    crbegin() const
+    { return const_reverse_iterator(end()); }
+
+    const_reverse_iterator
+    crend() const
+    { return const_reverse_iterator(begin()); }
+
+    size_type
+    size() const throw()
+    { return size_type(end() - begin()); }
+
+    size_type
+    max_size() const throw()
+    {
+      const size_type __isize =
+	(std::numeric_limits<difference_type>::max)()
+	- int(_S_word_bit) + 1;
+      const size_type __asize
+	= _Bit_alloc_traits::max_size(_M_get_Bit_allocator());
+      return (__asize <= __isize / int(_S_word_bit)
+	      ? __asize * int(_S_word_bit) : __isize);
+    }
+
+    size_type
+    capacity() const throw()
+    { return size_type(const_iterator(this->_M_impl._M_end_addr(), 0)
+		       - begin()); }
+
+    bool
+    empty() const throw()
+    { return begin() == end(); }
+
+    reference
+    operator[](size_type __n)
+    {
+      return *iterator(this->_M_impl._M_start._M_p
+		       + __n / int(_S_word_bit), __n % int(_S_word_bit));
+    }
+
+    const_reference
+    operator[](size_type __n) const
+    {
+      return *const_iterator(this->_M_impl._M_start._M_p
+			     + __n / int(_S_word_bit), __n % int(_S_word_bit));
+    }
+
+  protected:
+    void
+    _M_range_check(size_type __n) const
+    {
+      if (__n >= this->size())
+	detail::container::__throw_out_of_range("vector range check");
+    }
+
+  public:
+    reference
+    at(size_type __n)
+    { _M_range_check(__n); return (*this)[__n]; }
+
+    const_reference
+    at(size_type __n) const
+    { _M_range_check(__n); return (*this)[__n]; }
+
+    void
+    reserve(size_type __n)
+    {
+      if (__n > max_size())
+	detail::container::__throw_length_error(("vector::reserve"));
+      if (capacity() < __n)
+	_M_reallocate(__n);
+    }
+
+    reference
+    front()
+    { return *begin(); }
+
+    const_reference
+    front() const
+    { return *begin(); }
+
+    reference
+    back()
+    { return *(end() - 1); }
+
+    const_reference
+    back() const
+    { return *(end() - 1); }
+
+    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // DR 464. Suggestion for new member functions in standard containers.
+    // N.B. DR 464 says nothing about vector<bool> but we need something
+    // here due to the way we are implementing DR 464 in the debug-mode
+    // vector class.
+    void
+    data() throw() { }
+
+    void
+    push_back(bool __x)
+    {
+      if (this->_M_impl._M_finish._M_p != this->_M_impl._M_end_addr())
+        *this->_M_impl._M_finish++ = __x;
+      else
+        _M_insert_aux(end(), __x);
+    }
+
+    void
+    swap(vector& __x) throw()
+    {
+      detail::container::__swap_val(this->_M_impl._M_start, __x._M_impl._M_start);
+      detail::container::__swap_val(this->_M_impl._M_finish, __x._M_impl._M_finish);
+      detail::container::__swap_val(this->_M_impl._M_end_of_storage,
+		__x._M_impl._M_end_of_storage);
+    }
+
+    // [23.2.5]/1, third-to-last entry in synopsis listing
+    static void
+    swap(reference __x, reference __y) throw()
+    {
+      bool __tmp = __x;
+      __x = __y;
+      __y = __tmp;
+    }
+
+    iterator
+    insert(iterator __position, const bool& __x = bool())
+    {
+      const difference_type __n = __position - begin();
+      if (this->_M_impl._M_finish._M_p != this->_M_impl._M_end_addr()
+	  && __position == end())
+        *this->_M_impl._M_finish++ = __x;
+      else
+        _M_insert_aux(__position._M_const_cast(), __x);
+      return begin() + __n;
+    }
+
+    template<typename _InputIterator>
+      void
+      insert(iterator __position,
+	     _InputIterator __first, _InputIterator __last)
+      {
+	typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
+	_M_insert_dispatch(__position, __first, __last, _Integral());
+      }
+
+    void
+    insert(iterator __position, size_type __n, const bool& __x)
+    { _M_fill_insert(__position, __n, __x); }
+
+    void
+    pop_back()
+    { --this->_M_impl._M_finish; }
+
+    iterator
+    erase(iterator __position)
+    { return _M_erase(__position._M_const_cast()); }
+
+    iterator
+    erase(iterator __first, iterator __last)
+    { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
+
+    void
+    resize(size_type __new_size, bool __x)
+    {
+      if (__new_size < size())
+        _M_erase_at_end(begin() + difference_type(__new_size));
+      else
+        insert(end(), __new_size - size(), __x);
+    }
+
+    void
+    shrink_to_fit()
+    { _M_shrink_to_fit(); }
+
+    void
+    flip() throw()
+    {
+      _Bit_type * const __end = this->_M_impl._M_end_addr();
+      for (_Bit_type * __p = this->_M_impl._M_start._M_p; __p != __end; ++__p)
+        *__p = ~*__p;
+    }
+
+    void
+    clear() throw()
+    { _M_erase_at_end(begin()); }
+
+  protected:
+    // Precondition: __first._M_offset == 0 && __result._M_offset == 0.
+    iterator
+    _M_copy_aligned(const_iterator __first, const_iterator __last,
+		    iterator __result)
+    {
+      _Bit_type* __q = cxx14::copy(__first._M_p, __last._M_p, __result._M_p);
+      return cxx14::copy(const_iterator(__last._M_p, 0), __last,
+		       iterator(__q, 0));
+    }
+
+    void
+    _M_initialize(size_type __n)
+    {
+      _Bit_pointer __q = this->_M_allocate(__n);
+      this->_M_impl._M_end_of_storage = __q + _S_nword(__n);
+      this->_M_impl._M_start = iterator(cxx14::addressof(*__q), 0);
+      this->_M_impl._M_finish = this->_M_impl._M_start + difference_type(__n);
+    }
+
+    void
+    _M_reallocate(size_type __n);
+
+    bool
+    _M_shrink_to_fit();
+
+    // Check whether it's an integral type.  If so, it's not an iterator.
+
+    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // 438. Ambiguity in the "do the right thing" clause
+    template<typename _Integer>
+      void
+      _M_initialize_dispatch(_Integer __n, _Integer __x, cxx14::true_type)
+      {
+	_M_initialize(static_cast<size_type>(__n));
+	cxx14::fill(this->_M_impl._M_start._M_p,
+		  this->_M_impl._M_end_addr(), __x ? ~0 : 0);
+      }
+
+    template<typename _InputIterator>
+      void
+      _M_initialize_dispatch(_InputIterator __first, _InputIterator __last,
+			     cxx14::false_type)
+      { _M_initialize_range(__first, __last,
+			    cxx14::__iterator_category(__first)); }
+
+    template<typename _InputIterator>
+      void
+      _M_initialize_range(_InputIterator __first, _InputIterator __last,
+			  cxx14::input_iterator_tag)
+      {
+	for (; __first != __last; ++__first)
+	  push_back(*__first);
+      }
+
+    template<typename _ForwardIterator>
+      void
+      _M_initialize_range(_ForwardIterator __first, _ForwardIterator __last,
+			  cxx14::forward_iterator_tag)
+      {
+	const size_type __n = cxx14::distance(__first, __last);
+	_M_initialize(__n);
+	cxx14::copy(__first, __last, this->_M_impl._M_start);
+      }
+
+    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // 438. Ambiguity in the "do the right thing" clause
+    template<typename _Integer>
+      void
+      _M_assign_dispatch(_Integer __n, _Integer __val, cxx14::true_type)
+      { _M_fill_assign(__n, __val); }
+
+    template<class _InputIterator>
+      void
+      _M_assign_dispatch(_InputIterator __first, _InputIterator __last,
+			 cxx14::false_type)
+      { _M_assign_aux(__first, __last, cxx14::__iterator_category(__first)); }
+
+    void
+    _M_fill_assign(std::size_t __n, bool __x)
+    {
+      if (__n > size())
+	{
+	  cxx14::fill(this->_M_impl._M_start._M_p,
+		    this->_M_impl._M_end_addr(), __x ? ~0 : 0);
+	  insert(end(), __n - size(), __x);
+	}
+      else
+	{
+	  _M_erase_at_end(begin() + __n);
+	  cxx14::fill(this->_M_impl._M_start._M_p,
+		    this->_M_impl._M_end_addr(), __x ? ~0 : 0);
+	}
+    }
+
+    template<typename _InputIterator>
+      void
+      _M_assign_aux(_InputIterator __first, _InputIterator __last,
+		    cxx14::input_iterator_tag)
+      {
+	iterator __cur = begin();
+	for (; __first != __last && __cur != end(); ++__cur, ++__first)
+	  *__cur = *__first;
+	if (__first == __last)
+	  _M_erase_at_end(__cur);
+	else
+	  insert(end(), __first, __last);
+      }
+
+    template<typename _ForwardIterator>
+      void
+      _M_assign_aux(_ForwardIterator __first, _ForwardIterator __last,
+		    cxx14::forward_iterator_tag)
+      {
+	const size_type __len = cxx14::distance(__first, __last);
+	if (__len < size())
+	  _M_erase_at_end(cxx14::copy(__first, __last, begin()));
+	else
+	  {
+	    _ForwardIterator __mid = __first;
+	    cxx14::advance(__mid, size());
+	    cxx14::copy(__first, __mid, begin());
+	    insert(end(), __mid, __last);
+	  }
+      }
+
+    // Check whether it's an integral type.  If so, it's not an iterator.
+
+    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // 438. Ambiguity in the "do the right thing" clause
+    template<typename _Integer>
+      void
+      _M_insert_dispatch(iterator __pos, _Integer __n, _Integer __x,
+			 cxx14::true_type)
+      { _M_fill_insert(__pos, __n, __x); }
+
+    template<typename _InputIterator>
+      void
+      _M_insert_dispatch(iterator __pos,
+			 _InputIterator __first, _InputIterator __last,
+			 cxx14::false_type)
+      { _M_insert_range(__pos, __first, __last,
+			cxx14::__iterator_category(__first)); }
+
+    void
+    _M_fill_insert(iterator __position, size_type __n, bool __x);
+
+    template<typename _InputIterator>
+      void
+      _M_insert_range(iterator __pos, _InputIterator __first,
+		      _InputIterator __last, cxx14::input_iterator_tag)
+      {
+	for (; __first != __last; ++__first)
+	  {
+	    __pos = insert(__pos, *__first);
+	    ++__pos;
+	  }
+      }
+
+    template<typename _ForwardIterator>
+      void
+      _M_insert_range(iterator __position, _ForwardIterator __first,
+		      _ForwardIterator __last, cxx14::forward_iterator_tag);
+
+    void
+    _M_insert_aux(iterator __position, bool __x);
+
+    size_type
+    _M_check_len(size_type __n, const char* __s) const
+    {
+      if (max_size() - size() < __n)
+	detail::container::__throw_length_error((__s));
+
+      const size_type __len = size() + cxx14::max(size(), __n);
+      return (__len < size() || __len > max_size()) ? max_size() : __len;
+    }
+
+    void
+    _M_erase_at_end(iterator __pos)
+    { this->_M_impl._M_finish = __pos; }
+
+    iterator
+    _M_erase(iterator __pos);
+
+    iterator
+    _M_erase(iterator __first, iterator __last);
+  };
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    reserve(size_type __n)
+    {
+      if (__n > this->max_size())
+	detail::container::__throw_length_error(("vector::reserve"));
+      if (this->capacity() < __n)
+	{
+	  const size_type __old_size = size();
+	  pointer __tmp = _M_allocate_and_copy(__n,
+	    (this->_M_impl._M_start),
+	    (this->_M_impl._M_finish));
+	  detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			_M_get_Tp_allocator());
+	  _M_deallocate(this->_M_impl._M_start,
+			this->_M_impl._M_end_of_storage
+			- this->_M_impl._M_start);
+	  this->_M_impl._M_start = __tmp;
+	  this->_M_impl._M_finish = __tmp + __old_size;
+	  this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __n;
+	}
+    }
+
+  template<typename _Tp, typename _Alloc>
+    typename vector<_Tp, _Alloc>::iterator
+    vector<_Tp, _Alloc>::
+    insert(iterator __position, const value_type& __x)
+    {
+      const size_type __n = __position - begin();
+      if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
+	  && __position == end())
+	{
+	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish, __x);
+	  ++this->_M_impl._M_finish;
+	}
+      else
+	{
+	    _M_insert_aux(__position, __x);
+	}
+      return iterator(this->_M_impl._M_start + __n);
+    }
+
+  template<typename _Tp, typename _Alloc>
+    typename vector<_Tp, _Alloc>::iterator
+    vector<_Tp, _Alloc>::
+    _M_erase(iterator __position)
+    {
+      if (__position + 1 != end())
+	cxx14::copy(__position + 1, end(), __position);
+      --this->_M_impl._M_finish;
+      _Alloc_traits::destroy(this->_M_impl, this->_M_impl._M_finish);
+      return __position;
+    }
+
+  template<typename _Tp, typename _Alloc>
+    typename vector<_Tp, _Alloc>::iterator
+    vector<_Tp, _Alloc>::
+    _M_erase(iterator __first, iterator __last)
+    {
+      if (__first != __last)
+	{
+	  if (__last != end())
+	    cxx14::copy(__last, end(), __first);
+	  _M_erase_at_end(__first.base() + (end() - __last));
+	}
+      return __first;
+    }
+
+  template<typename _Tp, typename _Alloc>
+    vector<_Tp, _Alloc>&
+    vector<_Tp, _Alloc>::
+    operator=(const vector<_Tp, _Alloc>& __x)
+    {
+      if (&__x != this)
+	{
+	  const size_type __xlen = __x.size();
+	  if (__xlen > capacity())
+	    {
+	      pointer __tmp = _M_allocate_and_copy(__xlen, __x.begin(),
+						   __x.end());
+	      detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			    _M_get_Tp_allocator());
+	      _M_deallocate(this->_M_impl._M_start,
+			    this->_M_impl._M_end_of_storage
+			    - this->_M_impl._M_start);
+	      this->_M_impl._M_start = __tmp;
+	      this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __xlen;
+	    }
+	  else if (size() >= __xlen)
+	    {
+	      detail::container::__vector_destroy(cxx14::copy(__x.begin(), __x.end(), begin()),
+			    end(), _M_get_Tp_allocator());
+	    }
+	  else
+	    {
+	      cxx14::copy(__x._M_impl._M_start, __x._M_impl._M_start + size(),
+			this->_M_impl._M_start);
+	      detail::container::__uninitialized_copy_a(__x._M_impl._M_start + size(),
+					  __x._M_impl._M_finish,
+					  this->_M_impl._M_finish,
+					  _M_get_Tp_allocator());
+	    }
+	  this->_M_impl._M_finish = this->_M_impl._M_start + __xlen;
+	}
+      return *this;
+    }
+
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_fill_assign(std::size_t __n, const value_type& __val)
+    {
+      if (__n > capacity())
+	{
+	  vector __tmp(__n, __val, _M_get_Tp_allocator());
+	  __tmp._M_impl._M_swap_data(this->_M_impl);
+	}
+      else if (__n > size())
+	{
+	  cxx14::fill(begin(), end(), __val);
+	  this->_M_impl._M_finish =
+	    detail::container::__uninitialized_fill_n_a(this->_M_impl._M_finish,
+					  __n - size(), __val,
+					  _M_get_Tp_allocator());
+	}
+      else
+        _M_erase_at_end(cxx14::fill_n(this->_M_impl._M_start, __n, __val));
+    }
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _InputIterator>
+      void
+      vector<_Tp, _Alloc>::
+      _M_assign_aux(_InputIterator __first, _InputIterator __last,
+		    cxx14::input_iterator_tag)
+      {
+	pointer __cur(this->_M_impl._M_start);
+	for (; __first != __last && __cur != this->_M_impl._M_finish;
+	     ++__cur, ++__first)
+	  *__cur = *__first;
+	if (__first == __last)
+	  _M_erase_at_end(__cur);
+	else
+	  insert(end(), __first, __last);
+      }
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _ForwardIterator>
+      void
+      vector<_Tp, _Alloc>::
+      _M_assign_aux(_ForwardIterator __first, _ForwardIterator __last,
+		    cxx14::forward_iterator_tag)
+      {
+	const size_type __len = cxx14::distance(__first, __last);
+
+	if (__len > capacity())
+	  {
+	    pointer __tmp(_M_allocate_and_copy(__len, __first, __last));
+	    detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			  _M_get_Tp_allocator());
+	    _M_deallocate(this->_M_impl._M_start,
+			  this->_M_impl._M_end_of_storage
+			  - this->_M_impl._M_start);
+	    this->_M_impl._M_start = __tmp;
+	    this->_M_impl._M_finish = this->_M_impl._M_start + __len;
+	    this->_M_impl._M_end_of_storage = this->_M_impl._M_finish;
+	  }
+	else if (size() >= __len)
+	  _M_erase_at_end(cxx14::copy(__first, __last, this->_M_impl._M_start));
+	else
+	  {
+	    _ForwardIterator __mid = __first;
+	    cxx14::advance(__mid, size());
+	    cxx14::copy(__first, __mid, this->_M_impl._M_start);
+	    this->_M_impl._M_finish =
+	      detail::container::__uninitialized_copy_a(__mid, __last,
+					  this->_M_impl._M_finish,
+					  _M_get_Tp_allocator());
+	  }
+      }
+
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_insert_aux(iterator __position, const _Tp& __x)
+    {
+      if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	{
+	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+			           _GLIBCXX_MOVE(*(this->_M_impl._M_finish
+				                   - 1)));
+	  ++this->_M_impl._M_finish;
+	  _Tp __x_copy = __x;
+	  cxx14::copy_backward(__position.base(),
+				  this->_M_impl._M_finish - 2,
+				  this->_M_impl._M_finish - 1);
+	  *__position = __x_copy;
+	}
+      else
+	{
+	  const size_type __len =
+	    _M_check_len(size_type(1), "vector::_M_insert_aux");
+	  const size_type __elems_before = __position - begin();
+	  pointer __new_start(this->_M_allocate(__len));
+	  pointer __new_finish(__new_start);
+	  try
+	    {
+	      // The order of the three operations is dictated by the C++0x
+	      // case, where the moves could alter a new element belonging
+	      // to the existing vector.  This is an issue only for callers
+	      // taking the element by const lvalue ref (see 23.1/13).
+	      _Alloc_traits::construct(this->_M_impl,
+		                       __new_start + __elems_before,
+	                               __x);
+	      __new_finish = pointer();
+
+	      __new_finish
+		= detail::container::__uninitialized_move_if_noexcept_a
+		(this->_M_impl._M_start, __position.base(),
+		 __new_start, _M_get_Tp_allocator());
+
+	      ++__new_finish;
+
+	      __new_finish
+		= detail::container::__uninitialized_move_if_noexcept_a
+		(__position.base(), this->_M_impl._M_finish,
+		 __new_finish, _M_get_Tp_allocator());
+	    }
+          catch(...)
+	    {
+	      if (!__new_finish)
+		_Alloc_traits::destroy(this->_M_impl,
+		                       __new_start + __elems_before);
+	      else
+		detail::container::__vector_destroy(__new_start, __new_finish, _M_get_Tp_allocator());
+	      _M_deallocate(__new_start, __len);
+	      throw;
+	    }
+	  detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			_M_get_Tp_allocator());
+	  _M_deallocate(this->_M_impl._M_start,
+			this->_M_impl._M_end_of_storage
+			- this->_M_impl._M_start);
+	  this->_M_impl._M_start = __new_start;
+	  this->_M_impl._M_finish = __new_finish;
+	  this->_M_impl._M_end_of_storage = __new_start + __len;
+	}
+    }
+
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_fill_insert(iterator __position, size_type __n, const value_type& __x)
+    {
+      if (__n != 0)
+	{
+	  if (size_type(this->_M_impl._M_end_of_storage
+			- this->_M_impl._M_finish) >= __n)
+	    {
+	      value_type __x_copy = __x;
+	      const size_type __elems_after = end() - __position;
+	      pointer __old_finish(this->_M_impl._M_finish);
+	      if (__elems_after > __n)
+		{
+		  detail::container::__vector_uninitialized_move_a(this->_M_impl._M_finish - __n,
+					      this->_M_impl._M_finish,
+					      this->_M_impl._M_finish,
+					      _M_get_Tp_allocator());
+		  this->_M_impl._M_finish += __n;
+		  cxx14::copy_backward(__position.base(),
+					  __old_finish - __n, __old_finish);
+		  cxx14::fill(__position.base(), __position.base() + __n,
+			    __x_copy);
+		}
+	      else
+		{
+		  this->_M_impl._M_finish =
+		    detail::container::__uninitialized_fill_n_a(this->_M_impl._M_finish,
+						  __n - __elems_after,
+						  __x_copy,
+						  _M_get_Tp_allocator());
+		  detail::container::__vector_uninitialized_move_a(__position.base(), __old_finish,
+					      this->_M_impl._M_finish,
+					      _M_get_Tp_allocator());
+		  this->_M_impl._M_finish += __elems_after;
+		  cxx14::fill(__position.base(), __old_finish, __x_copy);
+		}
+	    }
+	  else
+	    {
+	      const size_type __len =
+		_M_check_len(__n, "vector::_M_fill_insert");
+	      const size_type __elems_before = __position - begin();
+	      pointer __new_start(this->_M_allocate(__len));
+	      pointer __new_finish(__new_start);
+	      try
+		{
+		  // See _M_insert_aux above.
+		  detail::container::__uninitialized_fill_n_a(__new_start + __elems_before,
+						__n, __x,
+						_M_get_Tp_allocator());
+		  __new_finish = pointer();
+
+		  __new_finish
+		    = detail::container::__uninitialized_move_if_noexcept_a
+		    (this->_M_impl._M_start, __position.base(),
+		     __new_start, _M_get_Tp_allocator());
+
+		  __new_finish += __n;
+
+		  __new_finish
+		    = detail::container::__uninitialized_move_if_noexcept_a
+		    (__position.base(), this->_M_impl._M_finish,
+		     __new_finish, _M_get_Tp_allocator());
+		}
+	      catch(...)
+		{
+		  if (!__new_finish)
+		    detail::container::__vector_destroy(__new_start + __elems_before,
+				  __new_start + __elems_before + __n,
+				  _M_get_Tp_allocator());
+		  else
+		    detail::container::__vector_destroy(__new_start, __new_finish,
+				  _M_get_Tp_allocator());
+		  _M_deallocate(__new_start, __len);
+		  throw;
+		}
+	      detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			    _M_get_Tp_allocator());
+	      _M_deallocate(this->_M_impl._M_start,
+			    this->_M_impl._M_end_of_storage
+			    - this->_M_impl._M_start);
+	      this->_M_impl._M_start = __new_start;
+	      this->_M_impl._M_finish = __new_finish;
+	      this->_M_impl._M_end_of_storage = __new_start + __len;
+	    }
+	}
+    }
+
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_default_append(size_type __n)
+    {
+      if (__n != 0)
+	{
+	  if (size_type(this->_M_impl._M_end_of_storage
+			- this->_M_impl._M_finish) >= __n)
+	    {
+	      this->_M_impl._M_finish =
+		detail::container::__uninitialized_default_n_a(this->_M_impl._M_finish,
+						 __n, _M_get_Tp_allocator());
+	    }
+	  else
+	    {
+	      const size_type __len =
+		_M_check_len(__n, "vector::_M_default_append");
+	      pointer __new_start(this->_M_allocate(__len));
+	      pointer __new_finish(__new_start);
+	      try
+		{
+		  __new_finish
+		    = detail::container::__uninitialized_move_if_noexcept_a
+		    (this->_M_impl._M_start, this->_M_impl._M_finish,
+		     __new_start, _M_get_Tp_allocator());
+		  __new_finish =
+		    detail::container::__uninitialized_default_n_a(__new_finish, __n,
+						     _M_get_Tp_allocator());
+		}
+	      catch(...)
+		{
+		  detail::container::__vector_destroy(__new_start, __new_finish,
+				_M_get_Tp_allocator());
+		  _M_deallocate(__new_start, __len);
+		  throw;
+		}
+	      detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			    _M_get_Tp_allocator());
+	      _M_deallocate(this->_M_impl._M_start,
+			    this->_M_impl._M_end_of_storage
+			    - this->_M_impl._M_start);
+	      this->_M_impl._M_start = __new_start;
+	      this->_M_impl._M_finish = __new_finish;
+	      this->_M_impl._M_end_of_storage = __new_start + __len;
+	    }
+	}
+    }
+
+  template<typename _Tp, typename _Alloc>
+    bool
+    vector<_Tp, _Alloc>::
+    _M_shrink_to_fit()
+    {
+      if (capacity() == size())
+	return false;
+      return detail::container::__vector_shrink_to_fit(*this);
+    }
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _InputIterator>
+      void
+      vector<_Tp, _Alloc>::
+      _M_range_insert(iterator __pos, _InputIterator __first,
+		      _InputIterator __last, cxx14::input_iterator_tag)
+      {
+	for (; __first != __last; ++__first)
+	  {
+	    __pos = insert(__pos, *__first);
+	    ++__pos;
+	  }
+      }
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _ForwardIterator>
+      void
+      vector<_Tp, _Alloc>::
+      _M_range_insert(iterator __position, _ForwardIterator __first,
+		      _ForwardIterator __last, cxx14::forward_iterator_tag)
+      {
+	if (__first != __last)
+	  {
+	    const size_type __n = cxx14::distance(__first, __last);
+	    if (size_type(this->_M_impl._M_end_of_storage
+			  - this->_M_impl._M_finish) >= __n)
+	      {
+		const size_type __elems_after = end() - __position;
+		pointer __old_finish(this->_M_impl._M_finish);
+		if (__elems_after > __n)
+		  {
+		    detail::container::__vector_uninitialized_move_a(this->_M_impl._M_finish - __n,
+						this->_M_impl._M_finish,
+						this->_M_impl._M_finish,
+						_M_get_Tp_allocator());
+		    this->_M_impl._M_finish += __n;
+		    cxx14::copy_backward(__position.base(),
+					    __old_finish - __n, __old_finish);
+		    cxx14::copy(__first, __last, __position);
+		  }
+		else
+		  {
+		    _ForwardIterator __mid = __first;
+		    cxx14::advance(__mid, __elems_after);
+		    detail::container::__uninitialized_copy_a(__mid, __last,
+						this->_M_impl._M_finish,
+						_M_get_Tp_allocator());
+		    this->_M_impl._M_finish += __n - __elems_after;
+		    detail::container::__vector_uninitialized_move_a(__position.base(),
+						__old_finish,
+						this->_M_impl._M_finish,
+						_M_get_Tp_allocator());
+		    this->_M_impl._M_finish += __elems_after;
+		    cxx14::copy(__first, __mid, __position);
+		  }
+	      }
+	    else
+	      {
+		const size_type __len =
+		  _M_check_len(__n, "vector::_M_range_insert");
+		pointer __new_start(this->_M_allocate(__len));
+		pointer __new_finish(__new_start);
+		try
+		  {
+		    __new_finish
+		      = detail::container::__uninitialized_move_if_noexcept_a
+		      (this->_M_impl._M_start, __position.base(),
+		       __new_start, _M_get_Tp_allocator());
+		    __new_finish
+		      = detail::container::__uninitialized_copy_a(__first, __last,
+						    __new_finish,
+						    _M_get_Tp_allocator());
+		    __new_finish
+		      = detail::container::__uninitialized_move_if_noexcept_a
+		      (__position.base(), this->_M_impl._M_finish,
+		       __new_finish, _M_get_Tp_allocator());
+		  }
+		catch(...)
+		  {
+		    detail::container::__vector_destroy(__new_start, __new_finish,
+				  _M_get_Tp_allocator());
+		    _M_deallocate(__new_start, __len);
+		    throw;
+		  }
+		detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+			      _M_get_Tp_allocator());
+		_M_deallocate(this->_M_impl._M_start,
+			      this->_M_impl._M_end_of_storage
+			      - this->_M_impl._M_start);
+		this->_M_impl._M_start = __new_start;
+		this->_M_impl._M_finish = __new_finish;
+		this->_M_impl._M_end_of_storage = __new_start + __len;
+	      }
+	  }
+      }
+
+  // vector<bool>
+  template<typename _Alloc>
+    void
+    vector<bool, _Alloc>::
+    _M_reallocate(size_type __n)
+    {
+      _Bit_pointer __q = this->_M_allocate(__n);
+      iterator __start(cxx14::addressof(*__q), 0);
+      this->_M_impl._M_finish = _M_copy_aligned(begin(), end(), __start);
+      this->_M_deallocate();
+      this->_M_impl._M_start = __start;
+      this->_M_impl._M_end_of_storage = __q + _S_nword(__n);
+    }
+
+  template<typename _Alloc>
+    void
+    vector<bool, _Alloc>::
+    _M_fill_insert(iterator __position, size_type __n, bool __x)
+    {
+      if (__n == 0)
+	return;
+      if (capacity() - size() >= __n)
+	{
+	  cxx14::copy_backward(__position, end(),
+			     this->_M_impl._M_finish + difference_type(__n));
+	  cxx14::fill(__position, __position + difference_type(__n), __x);
+	  this->_M_impl._M_finish += difference_type(__n);
+	}
+      else
+	{
+	  const size_type __len =
+	    _M_check_len(__n, "vector<bool>::_M_fill_insert");
+	  _Bit_pointer __q = this->_M_allocate(__len);
+	  iterator __start(cxx14::addressof(*__q), 0);
+	  iterator __i = _M_copy_aligned(begin(), __position, __start);
+	  cxx14::fill(__i, __i + difference_type(__n), __x);
+	  this->_M_impl._M_finish = cxx14::copy(__position, end(),
+					      __i + difference_type(__n));
+	  this->_M_deallocate();
+	  this->_M_impl._M_end_of_storage = __q + _S_nword(__len);
+	  this->_M_impl._M_start = __start;
+	}
+    }
+
+  template<typename _Alloc>
+    template<typename _ForwardIterator>
+      void
+      vector<bool, _Alloc>::
+      _M_insert_range(iterator __position, _ForwardIterator __first,
+		      _ForwardIterator __last, cxx14::forward_iterator_tag)
+      {
+	if (__first != __last)
+	  {
+	    size_type __n = cxx14::distance(__first, __last);
+	    if (capacity() - size() >= __n)
+	      {
+		cxx14::copy_backward(__position, end(),
+				   this->_M_impl._M_finish
+				   + difference_type(__n));
+		cxx14::copy(__first, __last, __position);
+		this->_M_impl._M_finish += difference_type(__n);
+	      }
+	    else
+	      {
+		const size_type __len =
+		  _M_check_len(__n, "vector<bool>::_M_insert_range");
+		_Bit_pointer __q = this->_M_allocate(__len);
+		iterator __start(cxx14::addressof(*__q), 0);
+		iterator __i = _M_copy_aligned(begin(), __position, __start);
+		__i = cxx14::copy(__first, __last, __i);
+		this->_M_impl._M_finish = cxx14::copy(__position, end(), __i);
+		this->_M_deallocate();
+		this->_M_impl._M_end_of_storage = __q + _S_nword(__len);
+		this->_M_impl._M_start = __start;
+	      }
+	  }
+      }
+
+  template<typename _Alloc>
+    void
+    vector<bool, _Alloc>::
+    _M_insert_aux(iterator __position, bool __x)
+    {
+      if (this->_M_impl._M_finish._M_p != this->_M_impl._M_end_addr())
+	{
+	  cxx14::copy_backward(__position, this->_M_impl._M_finish,
+			     this->_M_impl._M_finish + 1);
+	  *__position = __x;
+	  ++this->_M_impl._M_finish;
+	}
+      else
+	{
+	  const size_type __len =
+	    _M_check_len(size_type(1), "vector<bool>::_M_insert_aux");
+	  _Bit_pointer __q = this->_M_allocate(__len);
+	  iterator __start(cxx14::addressof(*__q), 0);
+	  iterator __i = _M_copy_aligned(begin(), __position, __start);
+	  *__i++ = __x;
+	  this->_M_impl._M_finish = cxx14::copy(__position, end(), __i);
+	  this->_M_deallocate();
+	  this->_M_impl._M_end_of_storage = __q + _S_nword(__len);
+	  this->_M_impl._M_start = __start;
+	}
+    }
+
+  template<typename _Alloc>
+    typename vector<bool, _Alloc>::iterator
+    vector<bool, _Alloc>::
+    _M_erase(iterator __position)
+    {
+      if (__position + 1 != end())
+        cxx14::copy(__position + 1, end(), __position);
+      --this->_M_impl._M_finish;
+      return __position;
+    }
+
+  template<typename _Alloc>
+    typename vector<bool, _Alloc>::iterator
+    vector<bool, _Alloc>::
+    _M_erase(iterator __first, iterator __last)
+    {
+      if (__first != __last)
+	_M_erase_at_end(cxx14::copy(__last, end(), __first));
+      return __first;
+    }
+
+  template<typename _Alloc>
+    bool
+    vector<bool, _Alloc>::
+    _M_shrink_to_fit()
+    {
+      if (capacity() - size() < int(_S_word_bit))
+	return false;
+      try
+	{
+	  _M_reallocate(size());
+	  return true;
+	}
+      catch(...)
+	{ return false; }
+    }
+
+// ---------------------------------------------------------------------------
+// cxx14 适配：GCC 变参 / 右值引用接口的定长 + tag 形态实现
+// ---------------------------------------------------------------------------
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _Arg>
+      void
+      vector<_Tp, _Alloc>::
+      _M_insert_aux_arg(iterator __position, const _Arg& __arg)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     cxx14::move_if_noexcept(*(this->_M_impl._M_finish - 1)));
+	    ++this->_M_impl._M_finish;
+	    cxx14::copy_backward(__position.base(), this->_M_impl._M_finish - 2,
+				 this->_M_impl._M_finish - 1);
+	    detail::container::__assign_arg(*__position, __arg);
+	  }
+	else
+	  {
+	    const size_type __len =
+	      _M_check_len(size_type(1), "vector::_M_insert_aux");
+	    const size_type __elems_before = __position - begin();
+	    pointer __new_start(this->_M_allocate(__len));
+	    pointer __new_finish(__new_start);
+	    try
+	      {
+		_Alloc_traits::construct(this->_M_impl,
+					 __new_start + __elems_before, __arg);
+		__new_finish = pointer();
+
+		__new_finish
+		  = detail::container::__uninitialized_move_if_noexcept_a
+		  (this->_M_impl._M_start, __position.base(),
+		   __new_start, _M_get_Tp_allocator());
+
+		++__new_finish;
+
+		__new_finish
+		  = detail::container::__uninitialized_move_if_noexcept_a
+		  (__position.base(), this->_M_impl._M_finish,
+		   __new_finish, _M_get_Tp_allocator());
+	      }
+	    catch (...)
+	      {
+		if (!__new_finish)
+		  _Alloc_traits::destroy(this->_M_impl,
+					 __new_start + __elems_before);
+		else
+		  detail::container::__vector_destroy(__new_start, __new_finish,
+					      _M_get_Tp_allocator());
+		_M_deallocate(__new_start, __len);
+		throw;
+	      }
+	    detail::container::__vector_destroy(this->_M_impl._M_start,
+					this->_M_impl._M_finish,
+					_M_get_Tp_allocator());
+	    _M_deallocate(this->_M_impl._M_start,
+			  this->_M_impl._M_end_of_storage
+			  - this->_M_impl._M_start);
+	    this->_M_impl._M_start = __new_start;
+	    this->_M_impl._M_finish = __new_finish;
+	    this->_M_impl._M_end_of_storage = __new_start + __len;
+	  }
+      }
+
+  template<typename _Tp, typename _Alloc>
+    typename vector<_Tp, _Alloc>::iterator
+    vector<_Tp, _Alloc>::
+    insert(iterator __position, const cxx14::tag<value_type>& __x)
+    {
+      const size_type __n = __position - begin();
+      if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
+	  && __position == end())
+	{
+	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish, __x);
+	  ++this->_M_impl._M_finish;
+	}
+      else
+	_M_insert_aux_arg(__position, __x);
+      return iterator(this->_M_impl._M_start + __n);
+    }
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _Arg>
+      void
+      vector<_Tp, _Alloc>::
+      _M_emplace_back_aux_arg(const _Arg& __arg)
+      {
+	const size_type __len =
+	  _M_check_len(size_type(1), "vector::_M_emplace_back_aux");
+	pointer __new_start(this->_M_allocate(__len));
+	pointer __new_finish(__new_start);
+	try
+	  {
+	    _Alloc_traits::construct(this->_M_impl, __new_start + size(),
+				     __arg);
+	    __new_finish = pointer();
+
+	    __new_finish
+	      = detail::container::__uninitialized_move_if_noexcept_a
+	      (this->_M_impl._M_start, this->_M_impl._M_finish,
+	       __new_start, _M_get_Tp_allocator());
+
+	    ++__new_finish;
+	  }
+	catch (...)
+	  {
+	    if (!__new_finish)
+	      _Alloc_traits::destroy(this->_M_impl, __new_start + size());
+	    else
+	      detail::container::__vector_destroy(__new_start, __new_finish,
+					  _M_get_Tp_allocator());
+	    _M_deallocate(__new_start, __len);
+	    throw;
+	  }
+	detail::container::__vector_destroy(this->_M_impl._M_start,
+				    this->_M_impl._M_finish,
+				    _M_get_Tp_allocator());
+	_M_deallocate(this->_M_impl._M_start,
+		      this->_M_impl._M_end_of_storage
+		      - this->_M_impl._M_start);
+	this->_M_impl._M_start = __new_start;
+	this->_M_impl._M_finish = __new_finish;
+	this->_M_impl._M_end_of_storage = __new_start + __len;
+      }
+
+
+} // namespace cxx14
+
+#endif // _CXX14_CONTAINER_VECTOR_HPP
