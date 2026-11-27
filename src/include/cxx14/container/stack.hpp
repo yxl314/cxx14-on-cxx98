@@ -19,6 +19,15 @@
 //   - swap：GCC C++11 起用 `using std::swap; swap(c, __s.c)` 走 ADL；
 //     这里保留同样的写法（本库容器有同模块非成员 swap，自定义容器可用
 //     std::swap 兜底）。
+//
+// C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_stack.h 逐 #if
+// 求值 __cplusplus == 201402L，确认本头即 C++14 选中分支的 C++98 落地（映射
+// 逐条见 docs/容器_stack_queue_C++14分支矩阵.md）：
+//   - C++14 分支的默认构造由 `explicit stack(_Sequence&& = _Sequence())` 提供，
+//     本头拆为 `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），
+//     并另给 tag 载体承接整体移动（C++14 的隐式移动构造/赋值）；
+//   - C++14 分支的 allocator 扩展构造与 uses_allocator 特化按全库 C++98 约定
+//     跳过（无分配器传播约定），不影响任何标准用法。
 // ===========================================================================
 
 #include <algorithm>	// C++98 标准头：std::swap（成员 swap 的兜底/转发）

@@ -22,9 +22,21 @@
 //     smart_ptr 兼容层提供（含伞头时可见），容器聚合头单独使用时不可见，
 //     故默认参数用 cxx14::detail::container::less<value_type>（明确依赖，
 //     不依赖 include 顺序，文档 §2 写明）；
-//   - 比较运算同上（equal/lexicographical_compare）；
 //   - C++14 的 allocator 扩展构造（uses_allocator 转发）不实现（C++98 无
 //     分配器传播约定，文档 §3 记录）。
+//
+// C++14 口径复核（task-5，2026-11-27）：
+//   对照 GCC 6.4 bits/stl_queue.h 的 priority_queue 段（约 397~628 行）逐 #if
+//   求值 __cplusplus == 201402L，确认本头实现=C++14 选中分支（映射见
+//   docs/容器_stack_queue_C++14分支矩阵.md）。两处需要说明：
+//   1) 比较运算符：GCC 原文 613 行明确 "No equality/comparison operators are
+//      provided for priority_queue"（C++14 标准亦不提供；堆的内部序列不唯一，
+//      逐元素比较无稳定语义）。task-29 曾按 stack/queue 的接口形状误加六个
+//      运算符，本轮回溯删除，恢复 C++14 口径。
+//   2) GCC 的 `_Sequence&&` 容器移动构造（含默认实参）在 C++98 无对应形态：
+//      本头用「默认构造 + (const _Compare&) + (const _Compare&, const
+//      _Sequence&)」覆盖其调用面（临时容器按拷贝降级，语义可观察等价）；
+//      整体移动由 tag 载体承担，见容器矩阵文档 §2 风险表。
 // ===========================================================================
 
 #include <algorithm>	// C++98 标准头：std::swap
@@ -37,26 +49,6 @@
 namespace cxx14
 {
 
-namespace container_adaptor_detail
-{
-
-template <typename _Sequence>
-inline bool
-__pq_equal(const _Sequence &__x, const _Sequence &__y)
-{
-	return cxx14::equal(__x.begin(), __x.end(), __y.begin(), __y.end());
-}
-
-template <typename _Sequence>
-inline bool
-__pq_less(const _Sequence &__x, const _Sequence &__y)
-{
-	return cxx14::lexicographical_compare(__x.begin(), __x.end(),
-										  __y.begin(), __y.end());
-}
-
-} // namespace container_adaptor_detail
-
 template <typename _Tp, typename _Sequence = cxx14::vector<_Tp>,
 		  typename _Compare =
 			  cxx14::detail::container::less<typename _Sequence::value_type> >
@@ -64,16 +56,6 @@ class priority_queue
 {
 	typedef typename _Sequence::value_type _Sequence_value_type;
 	typedef typename _Sequence::reference _Sequence_reference;
-
-	template <typename _Tp1, typename _Seq1, typename _Cmp1>
-	friend bool
-	operator==(const priority_queue<_Tp1, _Seq1, _Cmp1> &,
-			   const priority_queue<_Tp1, _Seq1, _Cmp1> &);
-
-	template <typename _Tp1, typename _Seq1, typename _Cmp1>
-	friend bool
-	operator<(const priority_queue<_Tp1, _Seq1, _Cmp1> &,
-			  const priority_queue<_Tp1, _Seq1, _Cmp1> &);
 
   public:
 	typedef typename _Sequence::value_type value_type;
@@ -253,53 +235,10 @@ class priority_queue
 	}
 };
 
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator==(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		   const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return container_adaptor_detail::__pq_equal(__x.c, __y.c);
-}
-
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator<(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		  const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return container_adaptor_detail::__pq_less(__x.c, __y.c);
-}
-
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator!=(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		   const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return !(__x == __y);
-}
-
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator>(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		  const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return __y < __x;
-}
-
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator<=(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		   const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return !(__y < __x);
-}
-
-template <typename _Tp, typename _Seq, typename _Cmp>
-inline bool
-operator>=(const priority_queue<_Tp, _Seq, _Cmp> &__x,
-		   const priority_queue<_Tp, _Seq, _Cmp> &__y)
-{
-	return !(__x < __y);
-}
+// 注意：GCC 6.4 / C++14 不为 priority_queue 提供比较运算符（原文 613 行
+// "No equality/comparison operators are provided for priority_queue"），
+// 故本历史误加项已删除；非成员 swap 是 C++14 选中分支（615~627 行）的
+// 公开面，保留如下。
 
 template <typename _Tp, typename _Seq, typename _Cmp>
 inline void

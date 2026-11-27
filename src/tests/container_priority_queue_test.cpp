@@ -6,9 +6,10 @@
 //   2) 构造：默认（大顶堆）/ compare-only（小顶堆）/ 容器 / compare+容器 /
 //      迭代器区间 / 区间+比较器 / 拷贝 / tag 移动 / tag 移动赋值；
 //   3) empty/size/top（const）、push（const& 与 tag）、pop、emplace 0~8、
-//      swap（成员 + 自由函数）、六个比较运算符；
+//      swap（成员 + 自由函数）；**不含比较运算符**（C++14 口径，编译期固化：
+//      GCC 6.4 stl_queue.h:613 与 GCC 4.4.7 均明写 priority_queue 不提供）；
 //   4) 有状态比较器（比较次数、swap 后比较器状态随容器交换）；
-//   5) 仅 tag 可移动元素（可拷贝，堆算法按值搬运）的 push/pop/emplace；
+//   5) 仅 tag 可移动元素（可拷贝；堆算法按值拷贝，见矩阵文档 §2.2）的 push/pop/emplace；
 //   6) 异常安全（元素拷贝抛异常）与计数分配器配平（不泄漏）；
 //   7) 随机操作序列与 std::priority_queue 对照（大顶/小顶/自定义比较器），
 //      并验证 pop 序列有序。
@@ -167,6 +168,39 @@ struct Throwing
 int Throwing::live = 0;
 bool Throwing::throw_now = false;
 
+// 编译期检测「表达式 __a == __b 是否合法」（C++98 SFINAE，仅用于固化接口
+// 有无比较运算符）。GCC 6.4 bits/stl_queue.h:613 与 GCC 4.4.7 均明写
+// "No equality/comparison operators are provided for priority_queue"，C++14
+// 标准亦不提供；六个运算符同批删除，用 == 探针即可覆盖。
+template <typename _Tp>
+class has_equal_operator
+{
+	template <typename _U>
+	static char __test(char (*)[sizeof(*(_U *)0 == *(_U *)0) ? 1 : 1]);
+	template <typename _U>
+	static long __test(...);
+
+  public:
+	enum
+	{
+		value = sizeof(__test<_Tp>(0)) == 1
+	};
+};
+
+// 依次 pop 得到完整序列，用于“没有比较运算符”时断言两个堆的可观察语义等价
+// （pop 序列由堆语义唯一决定，比逐元素 == 更强）。
+template <typename _PQ>
+std::vector<int> __drain(_PQ __q)
+{
+	std::vector<int> __out;
+	while (!__q.empty())
+	{
+		__out.push_back(__q.top());
+		__q.pop();
+	}
+	return __out;
+}
+
 // ---------------------------------------------------------------------------
 // 1) 类型别名
 // ---------------------------------------------------------------------------
@@ -181,6 +215,19 @@ void test_type_aliases()
 	CXX14_CHECK(
 		(cxx14::is_same<PQ::value_compare,
 					   cxx14::detail::container::less<int> >::value));
+}
+
+// ---------------------------------------------------------------------------
+// 1b) 比较运算符口径：不提供（探针自检 + 与 std 一致）
+// ---------------------------------------------------------------------------
+void test_no_comparison_operators()
+{
+	// 探针自检：std::queue 在 C++98 标准里提供 operator==，探针应能检出
+	CXX14_CHECK(has_equal_operator<std::queue<int> >::value);
+	// 本库：GCC 6.4 / C++14 口径不提供
+	CXX14_CHECK(!has_equal_operator<cxx14::priority_queue<int> >::value);
+	// 与 std::priority_queue 行为一致（<queue> 已包含）
+	CXX14_CHECK(!has_equal_operator<std::priority_queue<int> >::value);
 }
 
 // ---------------------------------------------------------------------------
@@ -220,10 +267,10 @@ void test_constructors()
 
 	// 拷贝 / 拷贝赋值 / tag 移动 / tag 移动赋值
 	cxx14::priority_queue<int> f(d);
-	CXX14_CHECK(f == d);
+	CXX14_CHECK(__drain(f) == __drain(d));
 	cxx14::priority_queue<int> g;
 	g = d;
-	CXX14_CHECK(g == d);
+	CXX14_CHECK(__drain(g) == __drain(d));
 	cxx14::priority_queue<int> h(cxx14::move(d));
 	CXX14_CHECK(h.size() == 6 && h.top() == 9);
 	cxx14::priority_queue<int> i;
@@ -237,7 +284,7 @@ void test_constructors()
 }
 
 // ---------------------------------------------------------------------------
-// 3) 访问 / 修改 / swap / 比较
+// 3) 访问 / 修改 / swap（不含比较运算符）
 // ---------------------------------------------------------------------------
 void test_modifiers()
 {
@@ -284,23 +331,6 @@ void test_modifiers()
 	swap(a, b);
 	CXX14_CHECK(a.top() == 2 && b.top() == 7);
 
-	// 六个比较运算符（底层容器字典序；相同构造序列可相等）
-	cxx14::priority_queue<int> p1, p2;
-	p1.push(1);
-	p1.push(2);
-	p2.push(1);
-	p2.push(2);
-	CXX14_CHECK(p1 == p2);
-	CXX14_CHECK(p1 <= p2 && p1 >= p2);
-	CXX14_CHECK(!(p1 != p2));
-	cxx14::priority_queue<int> p3;
-	p3.push(1);
-	p3.push(3);
-	CXX14_CHECK(p1 != p3);
-	CXX14_CHECK(p1 < p3);
-	CXX14_CHECK(p3 > p1);
-	CXX14_CHECK(p1 <= p3);
-	CXX14_CHECK(!(p1 >= p3));
 }
 
 // ---------------------------------------------------------------------------
@@ -448,6 +478,7 @@ int main()
 	std::printf("== cxx14 priority_queue C++14 公开面自测（C++98）==\n");
 
 	test_type_aliases();
+	test_no_comparison_operators();
 	test_constructors();
 	test_modifiers();
 	test_stateful_compare();

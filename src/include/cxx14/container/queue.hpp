@@ -12,6 +12,15 @@
 // equal/lexicographical_compare、swap 走 ADL）。queue 的 pop 调容器
 // pop_front，默认容器 cxx14::deque；用 vector 等无 pop_front 的容器会编译
 // 失败（负向用例固化）。
+//
+// C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_queue.h 的
+// queue 段逐 #if 求值 __cplusplus == 201402L，确认本头即 C++14 选中分支的
+// C++98 落地（映射逐条见 docs/容器_stack_queue_C++14分支矩阵.md）：
+//   - C++14 分支默认构造由 `explicit queue(_Sequence&& = _Sequence())` 提供，
+//     本头拆为 `queue()` + `explicit queue(const _Sequence&)`（拷贝降级），并
+//     另给 tag 载体承接整体移动；allocator 扩展构造/uses_allocator 跳过；
+//   - 移动构造载体、0~8 元 emplace、成员/非成员 swap、六个比较运算符均与
+//     C++14 选中分支一致。
 // ===========================================================================
 
 #include <algorithm>	// C++98 标准头：std::swap
