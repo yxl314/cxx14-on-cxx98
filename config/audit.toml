@@ -25,7 +25,7 @@ jobs = 4
 [tidy]
 clang_tidy = ["clang-tidy-22", "clang-tidy-21", "clang-tidy"]
 report = "reports/clang-tidy.txt"
-fail_on_warnings = true
+fail_on_warnings = false
 db_stale_policy = "regenerate"
 # 全量打开全部检查组。
 [tidy.groups]

@@ -14,6 +14,13 @@
 #   * tidy_apply = false：命名/风格建议只报告、不自动改名（移植代码的标识符
 #     有语义，自动重命名风险高）；自动应用只做 clang-format 排版。
 #   * header_steps = false：不重排头文件成员区（会改 ABI/成员顺序）。
+#   * paths 只含“手写代码”（src/src、src/tests、example）：
+#       - src/include/cxx14/** 是 GCC 6.4 源码逐行镜像，必须保持原文排版，
+#         否则 src/tools/port_audit.py 的“逐字保留率/可保留改动”硬门禁会失败，
+#         也无法与 src/third_party 参考源逐行对照；
+#       - src/tests/negative/** 的 NEG-LINE 注解依赖行号，不做重排；
+#       - src/tests/diff/** 是 C++14 差分用例、src/tests/cross/** 含故意不可编译的
+#         探针文件，clang-tidy 无法处理，不做重排。
 #   * 编译数据库：优先复用 build/ci/compile_commands.json（先跑 cxx-ci
 #     -c config/ci.toml 生成），缺失时按 auto_compile_commands 现场生成。
 # =============================================================================
@@ -22,8 +29,9 @@
 root = ".."
 
 [standardize]
-paths = ["src/include", "src/src", "src/tests", "example"]
-exclude = ["src/third_party", "build", "ci-logs", "reports", ".standardize"]
+paths = ["src/src", "src/tests", "example"]
+exclude = ["src/third_party", "src/tests/negative", "src/tests/diff",
+           "src/tests/cross", "build", "ci-logs", "reports", ".standardize"]
 jobs = 4
 build_dir = "build/standardize"
 diff = "build/standardize/standardize.diff"
