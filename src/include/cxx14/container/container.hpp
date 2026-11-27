@@ -61,4 +61,9 @@
 #include <cxx14/container/multimap.hpp>
 #include <cxx14/container/unordered_map.hpp>
 
+// set / multiset / unordered_set（task-27）
+#include <cxx14/container/set.hpp>
+#include <cxx14/container/multiset.hpp>
+#include <cxx14/container/unordered_set.hpp>
+
 #endif // _CXX14_CONTAINER_HPP

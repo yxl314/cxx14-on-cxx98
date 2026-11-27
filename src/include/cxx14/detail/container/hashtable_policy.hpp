@@ -38,6 +38,17 @@ namespace container
 using std::size_t;
 using std::ptrdiff_t;
 
+// GCC 6.4 C++14 里 std::swap；C++98 头内等价实现（避免引入 <algorithm> 的
+// std::swap 二义性，也避免依赖 std 实现细节）。
+template <typename _Tp>
+inline void
+_Hashtable_swap(_Tp &__a, _Tp &__b)
+{
+	_Tp __tmp = __a;
+	__a = __b;
+	__b = __tmp;
+}
+
 // ---------------------------------------------------------------------------
 // _Hashtable_traits（GCC: bool_constant 三元组；C++98 用 enum）
 // ---------------------------------------------------------------------------
@@ -218,6 +229,13 @@ struct _Node_const_iterator : public _Node_iterator_base<_Value, __cache>
 	{
 	}
 
+	// GCC 6.4 C++14 分支的 const 形参接口：const find/equal_range 直接传
+	// const __node_type*；内部只读，因此 const_cast 存储（不写节点）。
+	explicit _Node_const_iterator(const typename __base_type::__node_type *__p) throw()
+		: __base_type(const_cast<typename __base_type::__node_type *>(__p))
+	{
+	}
+
 	_Node_const_iterator(
 		const _Node_iterator<_Value, __constant_iterators, __cache> &__x) throw()
 		: __base_type(__x._M_cur)
@@ -272,7 +290,7 @@ class _Prime_rehash_policy
 		return _M_max_load_factor;
 	}
 
-	// Return a prime no smaller than n.
+	// Return a prime no smaller than n（GCC 6.4 hashtable_c++0x.cc 原文算法）。
 	size_t
 	_M_next_bkt(size_t __n) const
 	{
@@ -321,10 +339,10 @@ class _Prime_rehash_policy
 			4101556399ul, 4294967291ul,
 			4294967291ul
 		};
-
 		if (__n <= 12)
 		{
-			_M_next_resize = (size_t)(__fast_bkt[__n] * (long double)_M_max_load_factor + 0.5L);
+			_M_next_resize = _M_ceil((long double)__fast_bkt[__n]
+									 * (long double)_M_max_load_factor);
 			return __fast_bkt[__n];
 		}
 		const size_t __n_primes = sizeof(__prime_list) / sizeof(unsigned long) - 1;
@@ -342,8 +360,15 @@ class _Prime_rehash_policy
 		if (__lo == __last_prime)
 			_M_next_resize = size_t(-1);
 		else
-			_M_next_resize = (size_t)(*__lo * (long double)_M_max_load_factor + 0.5L);
+			_M_next_resize = _M_ceil((long double)(*__lo)
+									 * (long double)_M_max_load_factor);
 		return *__lo;
+	}
+
+	size_t
+	_M_bkt_for_elements(size_t __n) const
+	{
+		return _M_ceil((long double)__n / (long double)_M_max_load_factor);
 	}
 
 	typedef size_t _State;
@@ -366,6 +391,7 @@ class _Prime_rehash_policy
 		_M_next_resize = __state;
 	}
 
+	// GCC 6.4 C++14 hashtable_c++0x.cc:_M_need_rehash 原文算法。
 	pair<bool, size_t>
 	_M_need_rehash(size_t __n_bkt, size_t __n_elt, size_t __n_ins) const
 	{
@@ -378,20 +404,26 @@ class _Prime_rehash_policy
 				size_t __floor = (size_t)__min_bkts;
 				if ((long double)__floor > __min_bkts)
 					--__floor;
-				return pair<bool, size_t>(
-					true,
-					_M_next_bkt((__floor + 1 > __n_bkt * _S_growth_factor)
-								   ? __floor + 1
-								   : __n_bkt * _S_growth_factor));
+				const size_t __nxt = (__floor + 1 > __n_bkt * _S_growth_factor)
+										 ? __floor + 1
+										 : __n_bkt * _S_growth_factor;
+				return pair<bool, size_t>(true, _M_next_bkt(__nxt));
 			}
-			_M_next_resize = (size_t)(__n_bkt * (long double)_M_max_load_factor + 0.5L);
-			if (_M_next_resize < __n_bkt)
-				_M_next_resize = __n_bkt;
+			_M_next_resize = (size_t)(__n_bkt * (long double)_M_max_load_factor);
 			return pair<bool, size_t>(false, 0);
 		}
 		return pair<bool, size_t>(false, 0);
 	}
 
+  private:
+	static size_t
+	_M_ceil(long double __x)
+	{
+		size_t __v = (size_t)__x;
+		return ((long double)__v < __x) ? __v + 1 : __v;
+	}
+
+  public:
 	enum
 	{
 		_S_growth_factor = 2
@@ -470,6 +502,16 @@ struct _Hash_code_base
 	_M_eq() const
 	{
 		return _M_eq_fn;
+	}
+
+	// GCC 6.4 C++14 _Hash_code_base 的 _M_swap 等价：hash/equal/extract 状态
+	// 必须随容器内容一起交换（bug4：旧版 swap 遗漏 hasher/key_equal）。
+	void
+	_M_swap(_Hash_code_base &__x)
+	{
+		_Hashtable_swap(_M_extract_fn, __x._M_extract_fn);
+		_Hashtable_swap(_M_hash, __x._M_hash);
+		_Hashtable_swap(_M_eq_fn, __x._M_eq_fn);
 	}
 
   private:

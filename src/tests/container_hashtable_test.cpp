@@ -157,6 +157,37 @@ typedef _Hashtable<int, throwing_value, allocator<throwing_value>, throwing_key,
 				   equal_to<int>, int_hash, _Prime_rehash_policy,
 				   _Hashtable_traits<false, false, true> >
 	throw_table;
+typedef _Hashtable<int, pair<const int, int>, allocator<pair<const int, int> >,
+				   _Select1st<pair<const int, int> >, equal_to<int>,
+				   cxx14::hash<int>, _Prime_rehash_policy,
+				   _Hashtable_traits<false, false, true> >
+	plain_map_table;
+
+// task-30 bug4 回归：状态化 hasher / key_equal。
+struct state_hash
+{
+	int state;
+	state_hash() : state(0) {}
+	explicit state_hash(int s) : state(s) {}
+	std::size_t operator()(int x) const
+	{
+		return (std::size_t)(x * 2654435761u + (unsigned)state);
+	}
+};
+
+struct mod_equal
+{
+	int mod;
+	mod_equal() : mod(1) {}
+	explicit mod_equal(int m) : mod(m) {}
+	bool operator()(int a, int b) const { return a == b; }
+};
+
+typedef _Hashtable<int, pair<const int, int>, allocator<pair<const int, int> >,
+				   _Select1st<pair<const int, int> >, mod_equal,
+				   state_hash, _Prime_rehash_policy,
+				   _Hashtable_traits<false, false, true> >
+	stateful_map_table;
 
 int main()
 {
@@ -265,6 +296,97 @@ int main()
 		CHECK(throwing_value::alive == 2); // v + 节点内副本
 	}
 	CHECK(throwing_value::alive == 0);
+
+	// 5. task-30 回归 1：erase 后 bucket 头/前驱更新（旧版 erase bucket 头后
+	// 再 insert/find/local 迭代会解引用已释放节点段错误）。
+	{
+		plain_map_table m;
+		for (int i = 0; i < 50; ++i)
+			m.insert(pair<const int, int>(i, i));
+		for (int i = 0; i < 50; ++i)
+			m.erase(i);
+		CHECK(m.empty());
+		for (int round = 0; round < 5; ++round)
+		{
+			for (int i = 0; i < 30; ++i)
+				m.insert(pair<const int, int>(i, round * 100 + i));
+			// 删一批（含 bucket 头候选），再插入/查找/局部遍历。
+			for (int i = 0; i < 30; i += 3)
+				m.erase(i);
+			for (int i = 0; i < 30; ++i)
+				CHECK((m.find(i) == m.end()) == (i % 3 == 0));
+			for (size_t b = 0; b < m.bucket_count(); ++b)
+				for (plain_map_table::local_iterator it = m.local_begin(b);
+					 it != m.local_end(b); ++it)
+					CHECK(it->first >= 0);
+			m.clear();
+		}
+		// range erase 后重建。
+		for (int i = 0; i < 20; ++i)
+			m.insert(pair<const int, int>(i, i));
+		m.erase(m.begin(), m.end());
+		CHECK(m.empty());
+		m.insert(pair<const int, int>(42, 42));
+		CHECK(m.find(42) != m.end());
+	}
+
+	// 6. task-30 回归 2：const find/equal_range 必须可编译并返回 const_iterator。
+	{
+		plain_map_table m;
+		m.insert(pair<const int, int>(1, 2));
+		const plain_map_table &cm = m;
+		plain_map_table::const_iterator ci = cm.find(1);
+		CHECK(ci != cm.end() && ci->second == 2);
+		pair<plain_map_table::const_iterator, plain_map_table::const_iterator>
+			r = cm.equal_range(1);
+		CHECK(r.first != r.second && r.first->first == 1);
+		CHECK(cm.find(999) == cm.end());
+	}
+
+	// 7. task-30 回归 3：任意 max_load_factor 下 load_factor <= max_load_factor。
+	{
+		plain_map_table m;
+		for (int pass = 0; pass < 3; ++pass)
+		{
+			float mlf = (pass == 0) ? 0.5f : (pass == 1 ? 0.25f : 1.5f);
+			m.clear();
+			m.max_load_factor(mlf);
+			for (int i = 0; i < 100; ++i)
+			{
+				m.insert(pair<const int, int>(i, i));
+				CHECK(m.load_factor() <= m.max_load_factor() + 0.0001f);
+			}
+		}
+	}
+
+	// 8. task-30 回归 4：swap 必须一起交换 hasher/key_equal（含状态）。
+	{
+		stateful_map_table a(17, state_hash(1), mod_equal(1),
+							 allocator<pair<const int, int> >());
+		stateful_map_table b(17, state_hash(99), mod_equal(1),
+							 allocator<pair<const int, int> >());
+		a.insert(pair<const int, int>(1, 10));
+		b.insert(pair<const int, int>(2, 20));
+		a.swap(b);
+		CHECK(a.hash_function().state == 99);
+		CHECK(b.hash_function().state == 1);
+		CHECK(a.find(2) != a.end() && a.find(2)->second == 20);
+		CHECK(b.find(1) != b.end() && b.find(1)->second == 10);
+		// copy assignment 也应保留源 hasher 状态（copy-swap 语义）。
+		stateful_map_table c(17, state_hash(7), mod_equal(1),
+							 allocator<pair<const int, int> >());
+		c = a;
+		CHECK(c.hash_function().state == 99 && c.find(2) != c.end());
+	}
+
+	// 9. task-30 回归 5：带 bucket hint 的构造不再读未初始化 rehash policy
+	// （valgrind 门禁覆盖；此处断言可正常构造并插入）。
+	{
+		plain_map_table m(37);
+		CHECK(m.bucket_count() >= 37);
+		m.insert(pair<const int, int>(1, 1));
+		CHECK(m.find(1) != m.end());
+	}
 
 	if (g_fails != 0)
 	{
