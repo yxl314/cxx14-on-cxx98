@@ -20,7 +20,7 @@
 | `src/include/cxx14/container/container.hpp` | +6 | 追加三个公共细头 include（与其他容器任务共用，lead 整合） |
 | `src/tests/container_map_test.cpp` | 599 | map 自测（14 组） |
 | `src/tests/container_multimap_test.cpp` | 466 | multimap 自测（13 组） |
-| `src/tests/container_unordered_map_test.cpp` | 576 | unordered_map 自测（15 组） |
+| `src/tests/container_unordered_map_test.cpp` | 597 | unordered_map 自测（15 组） |
 | `src/tests/negative/neg_container_*.cpp` | 6 个文件 | 负向用例（NEG-EXPECT + NEG-LINE） |
 | `docs/容器_map_对齐.md` | 本文件 | 对齐说明与验证数据 |
 
@@ -30,7 +30,7 @@ GCC 源行保留统计（非空行、规范化空白后逐行精确匹配本库�
 |---|---:|---:|---:|---:|
 | `bits/stl_map.h`（1371 行） | 1255 | 895 | 658 | 52.4% |
 | `bits/stl_multimap.h`（1036 行） | 939 | 677 | 466 | 49.6% |
-| `bits/unordered_map.h`（1793 行，仅 unordered_map 部分） | 1607 | 895 | 792 | 49.3% |
+| `bits/unordered_map.h`（1793 行，仅 unordered_map 部分） | 1607 | 812 | 806 | 50.2% |
 
 保留率未满 100% 的原因（均为任务要求的 C++98 改写，逐条列在 §2）：
 右值引用/完美转发 → tag/rvalue；变参模板 emplace → 0~8 元定长；`constexpr`/
@@ -107,11 +107,11 @@ GCC 6.4 的 `unordered_map` 以 `_Hashtable` 为基类，operator[]/at 等由
 | `__umap_hashtable` 别名 | 改写为类内嵌套 typedef：`_Hashtable<_Key, value_type, _Alloc, _Select1st<value_type>, _Pred, _Hash, _Prime_rehash_policy, _Hashtable_traits<false,false,true>>` |
 | 全部公开 typedef（key/mapped/value/hasher/key_equal/allocator/pointer…/local_iterator） | **保留**；`mapped_type` 直接 `_Tp`（支撑层 `_Hashtable` 无该 typedef） |
 | 构造族（默认、`(n,hf,eq,a)`、range、copy、allocator、copy+alloc、range+alloc） | **保留**；移动构造/赋值改 tag（§1） |
-| `insert`（value/hint/range）、`emplace` 0~8、`emplace_hint` | **保留语义**；emplace_hint 因支撑层无 hint 接口，退化为「emplace 后取 first」（hint 可忽略是标准允许的） |
+| `insert`（value/hint/range）、`emplace` 0~8、`emplace_hint` | **保留语义**；emplace_hint 转发新 `_Hashtable::emplace_hint`（支撑层目前忽略 hint；标准允许忽略提示）；3~8 元仍按 §4.1 构造 `pair(key,mapped(...))` |
 | `operator[]` / `at` | **保留语义**，在包装层实现（find + insert default / find + throw `std::out_of_range`） |
 | bucket API：`bucket_count/max_bucket_count/bucket_size/bucket/begin(n)/end(n)/cbegin(n)/cend(n)` | **保留**（映射到 `_Hashtable` 的 local iterator） |
-| `load_factor/max_load_factor/rehash/reserve` | **保留**；每次插入后额外维护负载因子不变量（§4.3） |
-| `hash_function/key_eq`、`find/count/equal_range`（含 const）、`erase`（pos/range/key）、`clear`、`swap` | **保留**；const 查找与 erase 有支撑层绕开（§4.3） |
+| `load_factor/max_load_factor/rehash/reserve` | **保留**；负载因子不变量由 task-30 重做的 `_Prime_rehash_policy` 原生保证（无需包装层兜底） |
+| `hash_function/key_eq`、`find/count/equal_range`（含 const）、`erase`（pos/range/key）、`clear`、`swap` | **保留**；直接复用新 `_Hashtable` 的 GCC C++14 语义（swap 同时交换 hasher/key_equal/分配器） |
 | `==`/`!=` | **保留**（GCC 用 `_M_h._M_equal` 私有 helper；本库在包装层按「size + 逐元素 find/值比较」实现，语义相同 O(n)） |
 | C++17 `try_emplace`/`insert_or_assign`/`merge`/`extract`/node handle、C++20 `contains`/`erase_if`、C++14 透明查找 | **跳过**（文档固化） |
 
@@ -180,50 +180,43 @@ move-only mapped；这是 task-22/23 支撑层的固有限制，文档固化）�
 
 - `map`/`multimap`：tag 构造 O(1) 接管树；tag 赋值 O(1)（clear+swap）。源容器变空，
   比较器/分配器状态随 swap 转移。
-- `unordered_map`：tag 构造 O(1) 接管桶/节点，保留 hasher/key_equal/allocator 状态；
-  **tag 赋值是 O(n) 拷贝**（支撑层 `_Hashtable` 的 swap 不交换 hasher/eq，无法在
-  不丢失状态的前提下 O(1) 交换；见 §4.3）。
+- `unordered_map`：tag 构造 O(1) 接管桶/节点；tag 赋值 `clear()+swap`，O(旧容器 size)
+  （销毁旧元素）+ O(1) 交换；hasher/key_equal/allocator 随新 `_Hashtable::swap`
+  一起转移（GCC 6.4 C++14 语义，task-30 修复后）。
 - 元素级 `insert(tag<value_type>)` 是拷贝语义（C++98 无移动构造）；测试按拷贝计数
   验证，不承诺零拷贝。
 
-### 4.3 支撑层 `_Hashtable` 缺陷与包装层绕开（task-23 只读层）
+### 4.3 旧 hashtable 绕开已随 task-30 移除（复验说明）
 
-开发中用 unordered_map 全套自测/随机序列 + valgrind 暴露了 5 个 `detail/container/hashtable.hpp`
-缺陷（已上报 lead，并作为回归素材放在 `/home/wpx/桌面/shared-artifacts/`；
-lead 已转 task-23 负责人统一修复，本任务**不修改**该只读头）：
+task-28 开发期在 `unordered_map.hpp` 包装层为旧重写版 `_Hashtable` 加的 5 处
+临时绕开，已在 task-30（`feat/container-hashtable-cxx14`，main `4e51bac`）按
+GCC 6.4 C++14 分支重做 hashtable 后**全部删除**：
 
-1. **erase 破坏 bucket 头（内存安全）**：`_M_remove_bucket_node` 删除 bucket 头后
-   直接令 `_M_buckets[bkt] = _n->_M_nxt`，即使下一节点属于别的 bucket；后续
-   insert/local 迭代可能把外部节点当 bucket 头并解引用已释放节点（实测段错误）。
-   包装层绕开：`erase` 后 `_M_h.rehash(0)` 重建桶链（节点不迁移，其它元素引用/
-   指针仍有效，仅一次 O(n) 重排）。
-2. **const `find/equal_range` 编译失败**：`_Hashtable::find() const` 把 `const _Node*`
-   传给只接受非 const 的 `_Node_const_iterator`（GCC 4.4 报 no matching ctor）。
-   包装层绕开：const 查找经 `const_cast` 走非 const 查找再转 const_iterator。
-3. **load_factor 不变量失效**：`max_load_factor(0.5)` 后插 100 个实测
-   bucket_count=127、load_factor≈0.787；`_Prime_rehash_policy` 的 `_M_next_resize`
-   维护有误。包装层绕开：每次插入后若超限主动 rehash。
-4. **`_Hashtable::swap` 不交换 hasher/key_equal**：导致有状态哈希器在 tag 移动/
-   赋值/swap 后丢失。包装层绕开：tag 构造按源 hasher/eq 初始化再换存储；copy/tag
-   赋值用「析构 + placement-new 拷贝」保留状态；**public `swap` 仍不交换
-   hasher/key_equal**（支撑层限制，与 GCC 6.4 可观察差异：GCC 的
-   `unordered_map::swap` 会交换 hasher/eq；本文档固化该差异，待支撑层修复后复验）。
-5. **`_Hashtable(n, hf, eq, a)` 构造读未初始化值（UB）**：构造函数初始化列表里
-   `_M_bucket_count(__n < 1 ? 1 : _M_rehash_policy._M_next_bkt(__n))` 在
-   `_M_rehash_policy` 成员尚未构造时读取它（成员声明顺序 policy 在 count 之后）；
-   valgrind 报 "Conditional jump depends on uninitialised value"。包装层绕开：
-   构造一律先 `_M_h(0, hf, eq, a)` 再显式 `rehash(n)`；range 构造同理。
+| 旧绕开（已删除） | 新 hashtable / 包装层现状 |
+|---|---|
+| erase 后 `_M_repair_buckets()` 强制重建桶链 | 新 `_M_remove_bucket_node/_M_erase` 正确维护 bucket 头，包装层 `erase` 直接转发 |
+| const `find/equal_range` 的 `const_cast` 转接 | 新 `const find/equal_range` 正常返回 `const_iterator`，直接转发 |
+| 插入后 `_M_rehash_if_needed()` 负载因子防御 | `_Prime_rehash_policy` 已保证 `load_factor() <= max_load_factor()`，无需兜底 |
+| tag 构造/赋值/swap 的 hasher/eq 状态修正（placement-new 等） | 新 `_Hashtable::swap` 按 GCC 语义交换 hasher/key_equal/分配器，包装层用常规 `clear()+swap` |
+| `_Hashtable(n,...)` 构造先 0 桶再 rehash | 新构造已修正成员初始化顺序（policy 先于 bucket_count），直接使用 `(n,hf,eq,a)` 构造 |
 
-修复落地后建议动作：task-30（feat/container-hashtable-cxx14）按 GCC 6.4 C++14
-分支重做 hashtable 并合入 main 后，rebase main → 删除 `_M_rehash_if_needed`
-防御、erase 后 `_M_repair_buckets`、const_cast 查找、构造 rehash 绕开与
-swap/赋值状态修正 → el6 双编译器重新全量复验（见 §9 待办）。
+`unordered_set.hpp` 中 task-27 的对应绕开（`mutable _M_h`、const 查找
+`const_cast`、`_M_fix_load_factor` 兜底、erase 后
+`_M_rebuild_buckets_after_erase`）也一并删除；仅保留两处必要适配并注释：
+1. `emplace()` 0 元以 `_M_h.emplace(value_type())` 显式值初始化（支撑层
+   `_Hashtable::emplace()` 对零实参用 `value_type __v;`，对 `int` 等标量不是
+   值初始化，GCC 语义要求 `T()`）；
+2. 3~8 元 `emplace` 的 `pair(key, mapped(...))` 构造（§4.1，C++98 pair 无
+   piecewise 构造，与 hashtable 版本无关）。
+
+复验：el6 双编译器全量门禁（§7）+ valgrind 三测试 0 error/0 leak；
+`container_hashtable_test` 的 5 缺陷回归保持 PASS。
 
 ### 4.4 其它差异
 
 - `unordered_map::max_size()` 返回分配器 `max_size()`（值类型分配器），未扣除
   节点开销，比 GCC 的节点分配器 `max_size` 略大；标准只要求上界，不影响使用。
-- `unordered_map::emplace_hint` 忽略 hint（支撑层无 hint 插入；标准允许忽略提示）。
+- `unordered_map::emplace_hint` 转发 `_Hashtable::emplace_hint`（该实现忽略 hint；标准允许忽略提示）。
 - `map/multimap` 的 `insert(hint,...)` 保留 hint 优化路径（`_Rb_tree::_M_insert_unique_/
   _M_insert_equal_`）。
 - 分配器传播（POCCA/POCMA/POCS）按 task-22 的 C++98 简化契约恒不传播；
@@ -285,18 +278,19 @@ swap/赋值状态修正 → el6 双编译器重新全量复验（见 §9 待办�
 
 | 项 | GCC 4.4.7（el6 默认） | g++-9.1.1（el6 /usr/local/bin/g++-9） |
 |---|---|---|
-| 自测 TU（src/tests/*.cpp） | **51/51 PASS** | **51/51 PASS** |
+| 自测 TU（src/tests/*.cpp） | **54/54 PASS** | **54/54 PASS** |
 | 编译警告（-Wall -Wextra -pedantic） | **0** | **0** |
-| negative_tests | **79/79 PASS** | **79/79 PASS** |
+| negative_tests | **84/84 PASS** | **84/84 PASS** |
 | layout_guard | PASS | PASS |
 | port_audit | PASS | PASS |
 | GCC 原生套件 gate | PASS | PASS |
 | el6_ci 总结论 | **PASS** | **PASS** |
-| valgrind-3.8.1（3 个新自测，g++4.4.7 构建） | 0 error / 0 leak | —（el6 无 sanitizer 运行库；valgrind 用 4.4.7 构建） |
+| valgrind-3.8.1（unordered_map/unordered_set/hashtable 三测试，g++4.4.7 构建） | 0 error / 0 leak | —（el6 无 sanitizer 运行库；valgrind 用 4.4.7 构建） |
 
-说明：验证树已 rebase 到 main `68871fc`（stack/queue 等容器已合入）。
-自测 51 = main 既有 48 + 本任务新增 3；负向 79 = main 既有 73 + 本任务 6。两个编译器的运行时不使用 sanitizer（el6 无
-ASAN/UBSAN 运行库）；内存安全另以 valgrind-3.8.1 对 3 个新自测做全量检查，
+说明：task-32 复验树基于 main `4e51bac`（hashtable 重做已合入），分支
+`feat/container-deworkaround`；自测 54 = main 全量 54，负向 84 = main 全量 84。
+两个编译器的运行时不使用 sanitizer（el6 无 ASAN/UBSAN 运行库）；内存安全另以
+valgrind-3.8.1 对 unordered_map/unordered_set/hashtable 三测试做全量检查，
 结果 0 error / 0 leak（g++4.4.7 `-g -O0` 构建）。
 
 ## 8. 复现命令（el6）
@@ -321,14 +315,11 @@ g++ -std=c++98 -g -O0 -pthread -I src/include src/tests/container_map_test.cpp \
 
 ## 9. 待办 / 风险
 
-1. **支撑层 5 条缺陷（§4.3）由 task-30 重做 hashtable 解决后复验**：等
-   `feat/container-hashtable-cxx14` 合入 main 后 rebase，删除/简化 unordered_map
-   包装层绕开（erase 后 repair、load_factor 防御、const_cast 查找、构造 rehash、
-   swap/赋值状态修正），重新跑 el6 双编译器全量门禁（negative/layout/audit 一并）。
-2. **public `swap` 的 hasher/eq 语义**：支撑层修复前与 GCC 6.4 有差异（§4.3-4），
-   已在文档固化；若任务验收要求严格对齐，需支撑层 `_Hashtable::swap` 同步交换
-   `_Hash_code_base` 状态。
-3. `initializer_list`、C++17 node handle/try_emplace/insert_or_assign/merge、
+1. ~~支撑层 5 条缺陷由 task-30 重做 hashtable 后复验~~：**已完成**。task-30
+   （main `4e51bac`）合入后本分支已删除全部旧绕开、按 GCC C++14 语义复验，
+   el6 双编译器 54/54、0 警告、negative 84/84、layout/port_audit/gcc_tests
+   全 PASS，valgrind 三测试 0 error/0 leak。
+2. `initializer_list`、C++17 node handle/try_emplace/insert_or_assign/merge、
    C++20 contains/erase_if、透明查找均不实现（按任务约束与 C++98 环境限制）。
-4. 与其它容器任务共用 `container/container.hpp`：本任务只追加自己的 3 个
-   include，最终 include 顺序由 lead 整合时统一（当前 append 在 deque 之后）。
+3. 与其它容器任务共用 `container/container.hpp`：本任务只追加自己的 3 个
+   include，最终 include 顺序由 lead 整合时统一（当前 append 在 list 之后）。

@@ -14,7 +14,7 @@ C++98 可编译的同名设施，底层复用本库已完成的红黑树 / 哈�
 | `src/include/cxx14/container/unordered_set.hpp` | `bits/unordered_set.h`（1436 行，取其中 `unordered_set` 部分） | `cxx14::unordered_set` |
 | `src/tests/container_set_test.cpp` | — | set 自测（46235 checks） |
 | `src/tests/container_multiset_test.cpp` | — | multiset 自测（13362 checks） |
-| `src/tests/container_unordered_set_test.cpp` | — | unordered_set 自测（5575 checks） |
+| `src/tests/container_unordered_set_test.cpp` | — | unordered_set 自测（5582 checks） |
 | `src/tests/negative/neg_container_set_*.cpp`、`neg_container_unordered_set_const_erase.cpp` | — | 5 条负向用例 |
 
 GCC 的 `unordered_multiset` 与 `unordered_map`/`unordered_multimap` 属其它
@@ -26,7 +26,7 @@ GCC 的 `unordered_multiset` 与 `unordered_map`/`unordered_multimap` 属其它
 | --- | --- | --- | --- | --- |
 | `set.hpp` | 898 | 900 | 约 60 | GCC 的 `#if __cplusplus >= 201103L` 分支按 C++14 面改造 |
 | `multiset.hpp` | 883 | 896 | 约 60 | 与 set 同构，`*_equal` 语义 |
-| `unordered_set.hpp` | 1436（`unordered_set` 部分约 700 行；其余为 unordered_multiset） | 1003 | 约 70 | 本库不含 unordered_multiset |
+| `unordered_set.hpp` | 1436（`unordered_set` 部分约 700 行；其余为 unordered_multiset） | 930 | 约 70 | 本库不含 unordered_multiset |
 
 保留：类名 / 全部公开 typedef / 成员函数名与重载形状 / 成员声明顺序 /
 Doxygen 注释（GCC 英文注释逐段保留，改造点以中文 `cxx14 补丁` 注释标出）。
@@ -61,9 +61,10 @@ Doxygen 注释（GCC 英文注释逐段保留，改造点以中文 `cxx14 补丁
 5. 变参模板 `emplace`/`emplace_hint` → 0~8 元定长重载：set/multiset 转发
    `_M_emplace_unique/equal` 与 `_M_emplace_hint_*`；unordered_set 转发
    `_M_h.emplace`，emplace_hint 先构造 value_type 再 `_M_h.insert(hint,v)`。
-   0 实参路径按 GCC `allocator::construct` 的 `T()` 语义**值初始化**
-   （底层 tree/hashtable 的 0 元 emplace 用未初始化 `value_type __v;`，
-   见 §7，本层已绕开）。
+   0 实参路径按 GCC `allocator::construct` 的 `T()` 语义**值初始化**：
+   `unordered_set::emplace()` 以 `_M_h.emplace(value_type())` 显式构造
+   （支撑层 `_Hashtable::emplace()` 零实参内部为 `value_type __v;`，对标量不是
+   值初始化；这是 C++98 支撑层的必要适配，与旧的 hashtable 缺陷绕开无关）。
 6. `constexpr`/`noexcept`/`=delete`/`using` 别名/`auto`/`decltype`/range-for：
    按 C++98 改写或去掉（C++98 分支原本不含这些）。
 7. `initializer_list` 构造/赋值/插入不实现（C++98 无法模拟）。
@@ -124,15 +125,15 @@ Doxygen 注释（GCC 英文注释逐段保留，改造点以中文 `cxx14 补丁
 | `empty/size/max_size` | ✅ | max_size 用值类型分配器上界近似（底层未暴露节点分配器 max_size） |
 | `begin/end/cbegin/cend` | ✅ | |
 | `insert(value)`（pair）/ `insert(tag)` | ✅ | tag 为拷贝载体 |
-| `insert(hint,value)` / `insert(hint,tag)` / `insert(first,last)` | ✅ | hint 被忽略（底层无 hint 语义） |
-| `emplace()` / `emplace(a1..a8)`（pair） | ✅ | 0 元值初始化（底层绕开，见 §7） |
+| `insert(hint,value)` / `insert(hint,tag)` / `insert(first,last)` | ✅ | hint 由 `_Hashtable::insert(hint,v)` 接收（当前实现可忽略，标准允许） |
+| `emplace()` / `emplace(a1..a8)`（pair） | ✅ | 0 元显式 `value_type()` 值初始化（必要适配，见 §2.5） |
 | `emplace_hint(pos[,…])` | ✅ | 先构造再插入（hint 忽略） |
 | `erase(pos)` / `erase(iterator)` / `erase(first,last)`（返回 iterator） | ✅ | |
 | `erase(key)`（返回个数） | ✅ | |
 | `clear` / `swap` + 非成员 `swap` | ✅ | |
 | `find/count/equal_range`（含 const） | ✅ | |
 | 桶接口：`bucket_count/max_bucket_count/bucket_size/bucket/begin(n)/end(n)/cbegin(n)/cend(n)` | ✅ | begin/end(n) 映射 `local_begin/local_end` |
-| 哈希策略：`load_factor/max_load_factor`（get/set）/`rehash/reserve` | ✅ | 本层有 load-factor 兜底（§7） |
+| 哈希策略：`load_factor/max_load_factor`（get/set）/`rehash/reserve` | ✅ | 不变量由 task-30 重做的 `_Prime_rehash_policy` 原生保证 |
 | `operator==/!=` | ✅ | 按公开语义实现（大小相等且 x 每个元素在 y 中） |
 | `initializer_list` / C++14 透明查找 / C++17 / C++20 | ❌ | 同 set |
 
@@ -189,27 +190,30 @@ tag 移动、键不可拷贝 tag 移动、随机 1500 步操作序列对照 vect
 6. unordered 容器固定缓存 hash code（`_Hashtable_traits<true,true,true>`），
    语义不变，节点多存一份 hash code。
 7. 分配器扩展拷贝构造 O(n)（底层无该构造，见 §2.10）。
-8. 有状态 hasher/key_equal 的 `swap`/拷贝赋值：底层 hashtable 的
-   `_Hashtable::swap` 尚未交换 `_Hash_code_base`（hasher/equal），因此
-   **状态化哈希器下 swap 后容器内部哈希器与元素不匹配**；本任务未改底层，
-   测试只断言元素被交换与 functor 未被交换（已知边界），待 task-30
-   按 GCC 6.4 C++14 分支重做 hashtable 后复验/去绕开。
+8. 有状态 hasher/key_equal 的 `swap`/拷贝赋值：task-30 重做后的
+   `_Hashtable::swap` 按 GCC 6.4 C++14 语义同时交换桶/链/hasher/key_equal/
+   rehash policy/分配器，拷贝赋值也会保留 functor 状态；测试已改为断言
+   `swap` 后 hasher/equal 随容器交换、copy/tag 赋值后状态保留（不再是已知边界）。
 
-## 7. 底层 hashtable 缺陷观察（task-27 上报，待 task-30 重做后复验）
+## 7. 底层 hashtable 缺陷与去绕开（task-32 复验）
 
-以下问题均在 `src/include/cxx14/detail/container/hashtable.hpp` /
-`hashtable_policy.hpp`（task-23 已合入 main 的只读层）。按 lead 指示本任务
-不修改底层，只在 `unordered_set` 适配层做临时绕开，均标注 `cxx14 补丁` /
-“临时防御”字样：
+task-27 开发期在 `unordered_set.hpp` 适配层为旧重写版 `_Hashtable` 加的临时绕开，
+已在 task-30（`feat/container-hashtable-cxx14`，main `4e51bac`）按 GCC 6.4
+C++14 分支重做 hashtable 后**全部删除**；task-32 复验确认：
 
-| # | 现象 | 根因 | 本层临时绕开 |
-| --- | --- | --- | --- |
-| 1 | 删除某 bucket 末节点后再向该 bucket 插入 → SIGSEGV（随机 insert/erase 序列必现，gdb 栈 `_M_insert_bucket_begin`） | `_M_remove_bucket_node` 无条件 `_M_buckets[bkt]=__n->_M_nxt`；若后继属于别的 bucket，`buckets[bkt]` 指向别的 bucket 节点，该节点再删后悬垂；`_M_insert_bucket_begin` 扫描全局链解引用 0 | `erase` 后 `_M_rebuild_buckets_after_erase()` 强制重建桶链（O(n)/次 erase，临时，待任务修复） |
-| 2 | const 容器 `find`/`equal_range` 无法编译 | hashtable 的 const `find/equal_range` 用 `const _Node*` 构造只收非 const 指针的 `_Node_const_iterator` | `_M_h` 声明为 `mutable`，const 查询走非 const 重载再转 const_iterator（临时，待修） |
-| 3 | `max_load_factor(0.5)` 后插入 100 个得到 bucket_count=127、load_factor≈0.787 > 0.5 | `_Prime_rehash_policy::_M_need_rehash` 把 `_M_next_resize` 夹取到至少 `bucket_count`（GCC 语义是 `floor(bucket_count*max_load_factor)`），实际按 load<1.0 才 rehash | `_M_fix_load_factor()` 在插入/构造/赋值后若 `load_factor()>max_load_factor()` 则倍增 rehash（临时，待修） |
-| 4 | 有状态 hasher/equal 在 `swap`/拷贝赋值后丢失（内部哈希器与元素不匹配） | `_Hashtable::swap` 只交换桶/链/分配器/rehash policy，不交换 `_Hash_code_base`；`operator=` 走“拷贝+swap”同样丢状态 | 无（本任务不改底层、不实现容器 swap 语义）；测试记录为已知边界（§6.8） |
-| 5 | 0 实参 `emplace()` 对 `int` 等类型插入不确定值 | hashtable `emplace()` 内部 `value_type __v;` 是默认初始化（GCC 走 allocator `construct` 的 `T()` 值初始化） | `unordered_set::emplace()` 值初始化后走 `insert`（set/multiset 侧因 `_Rb_tree` 同样问题也在适配层绕开） |
-| 6 | valgrind 报 4 处未初始化值读取（构造路径，功能暂未观察到错误） | `_Hashtable` ctor 成员初始化顺序：`_M_bucket_count` 的初始化器调用 `_M_rehash_policy._M_next_bkt()`，而 `_M_rehash_policy` 尚未构造（声明在其后） | 无（底层，不改）；已记入 §8，待 task-30 复验 |
+| 旧问题（task-27 观察清单） | 新 hashtable / 适配层现状 |
+| --- | --- |
+| 1. erase 破坏 bucket 头（悬垂/段错误） | 新 `_M_remove_bucket_node/_M_erase` 正确维护 bucket 头；`_M_rebuild_buckets_after_erase` 已删除 |
+| 2. const `find`/`equal_range` 编译失败 | 新 const 查询正常；`mutable _M_h` 与 const_cast 转接已删除 |
+| 3. `max_load_factor<1` 时 load_factor 不变量失效 | 新 `_Prime_rehash_policy` 原生保证；`_M_fix_load_factor` 已删除 |
+| 4. `swap` 不交换 hasher/key_equal | 新 `_Hashtable::swap` 按 GCC 语义交换全部状态；测试断言已修正 |
+| 5. 0 元 `emplace()` 对标量插入不确定值 | 适配层保留必要一行：`_M_h.emplace(value_type())` 显式值初始化 |
+| 6. 构造成员初始化顺序读未初始化 policy | 新构造已修正（policy 先于 bucket_count），不变量 regress 由 `container_hashtable_test` 覆盖 |
+
+回归覆盖：`src/tests/container_hashtable_test.cpp`（task-30 新增的 5 缺陷回归）
+保持 PASS；`container_unordered_set_test` 覆盖 erase 后继续插入的随机序列、
+max_load_factor(0.5/2.0) 不变量、有状态 hasher swap/赋值，el6 双编译器与
+valgrind 均通过。
 
 ## 8. el6 双编译器验证数据
 
@@ -223,9 +227,9 @@ python3.11 src/tools/run_negative_tests.py --repo src --cxx <cxx> --jobs 2
 
 | 门禁项 | g++ 4.4.7 | g++-9.1.1 |
 | --- | --- | --- |
-| 自测 TU | 45/45 PASS | 45/45 PASS |
+| 自测 TU | 54/54 PASS | 54/54 PASS |
 | 编译警告 | 0（硬门禁） | 0（硬门禁） |
-| 负向测试 | 67/67 PASS | 67/67 PASS |
+| 负向测试 | 84/84 PASS | 84/84 PASS |
 | layout guard / port audit | 全部通过 | 全部通过 |
 | 结论 | PASS | PASS |
 
@@ -234,19 +238,14 @@ RUN-FAIL；空载重跑 g++ 全量 45/45 PASS。本任务容器相关 TU 在两�
 中均 PASS。）
 
 另：三个容器自测在 el6 g++ 4.4.7 下单独运行结果：
-`container_set_test` 46235 checks / 0 failures、`container_multiset_test`
-13362 checks / 0 failures、`container_unordered_set_test` 5575 checks /
-0 failures；`container_hashtable_test`（task-23 既有）保持 PASS（底层未改）。
+`container_set_test` / `container_multiset_test` / `container_unordered_set_test`
+全部 0 failures（unordered_set 本次 5582 checks）；`container_hashtable_test`
+（task-30 新增 5 缺陷回归）保持 PASS。
 
-valgrind-3.8.1（`-O1 -g`，`--leak-check=full -q`）对 `container_unordered_set_test`
-（含 erase 后继续插入的随机序列）结果：无非法读写、无 definite/indirect 泄漏
-（本任务适配层无分配泄漏）；仅 4 处 "Conditional jump or move depends on
-uninitialised value(s)"，全部落在 hashtable 构造的**成员初始化顺序**：
-`_Hashtable` ctor 在 `_M_bucket_count(...)` 初始化器里调用
-`_M_rehash_policy._M_next_bkt()`，但 `_M_rehash_policy` 声明在
-`_M_bucket_count` 之后、此时尚未构造（hashtable.hpp:494/529 →
-hashtable_policy.hpp:327）。属底层缺陷（观察清单 §7 #6），本任务不改底层，
-待 task-30 重做后复验。
+valgrind-3.8.1（`-g -O0`，`--leak-check=full`）对
+`container_unordered_map_test` / `container_unordered_set_test` /
+`container_hashtable_test` 三测试结果：**0 error / 0 leak**（含 task-27/28 曾
+观察到的未初始化读取与 bucket 悬垂路径，均随 task-30 修复消失）。
 
 ## 9. 复现
 

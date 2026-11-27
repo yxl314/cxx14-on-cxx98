@@ -527,8 +527,8 @@ int main()
 		u.max_load_factor(old_mlf);
 		CHECK(u.size() == 100);
 
-		// max_load_factor 不变量（本层 _M_fix_load_factor 兜底；底层
-		// _Prime_rehash_policy 在 <1 时夹取 next_resize 的缺陷待 task-30）。
+		// max_load_factor 不变量（task-30 重做的 hashtable _Prime_rehash_policy
+		// 已在任意 max_load_factor 下保证 load_factor() <= max_load_factor()）。
 		{
 			cxx14::unordered_set<int> mlf;
 			mlf.max_load_factor(0.5f);
@@ -667,15 +667,28 @@ int main()
 		CHECK(c.hash_function().id == 5 && c.key_eq().id == 6);
 		cxx14::unordered_set<int, StatefulHash, StatefulEq> m(cxx14::move(c));
 		CHECK(m.hash_function().id == 5 && c.empty());
-		// 底层 hashtable 的 swap 尚未交换 hasher/判等器（task-30 按 GCC 6.4
-		// C++14 分支重做后修复）；此处只断言元素/桶被交换，状态化 functor
-		// 的 swap 语义作为已知边界记录在 docs/容器_set_对齐.md。
+		// task-30 重做后的 hashtable 按 GCC 6.4 C++14 语义：swap 同时交换
+		// 元素/桶/哈希器/判等器/分配器；copy/tag 赋值也保留状态化 functor。
 		cxx14::unordered_set<int, StatefulHash, StatefulEq> n(
 			8, StatefulHash(1), StatefulEq(2));
 		n.insert(7);
 		n.swap(m);
-		CHECK(n.size() == 2); // 元素被交换；hasher 未随 swap 交换（已知边界）
-		CHECK(n.hash_function().id == 1); // 底层 swap 不交换 hasher/id
+		CHECK(n.size() == 2);              // 元素随 swap 交换
+		CHECK(n.hash_function().id == 5);  // hasher 随 swap 交换
+		CHECK(n.key_eq().id == 6);
+		CHECK(m.hash_function().id == 1);
+		CHECK(m.key_eq().id == 2);
+
+		// 拷贝赋值：hasher/判等器随容器复制
+		cxx14::unordered_set<int, StatefulHash, StatefulEq> ca;
+		ca = n;
+		CHECK(ca.hash_function().id == 5 && ca.key_eq().id == 6);
+		CHECK(ca.size() == 2);
+		// tag 移动赋值：接管源容器的元素与状态
+		cxx14::unordered_set<int, StatefulHash, StatefulEq> ta;
+		ta = cxx14::move(ca);
+		CHECK(ta.hash_function().id == 5 && ta.key_eq().id == 6);
+		CHECK(ta.size() == 2 && ca.empty());
 
 		cxx14::unordered_set<int, NoDefaultHash, StatefulEq> nd(
 			8, NoDefaultHash(3), StatefulEq(0));

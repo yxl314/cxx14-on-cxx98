@@ -127,38 +127,10 @@ namespace cxx14
 	_Pred, _Hash,
 	detail::container::_Prime_rehash_policy,
 	detail::container::_Hashtable_traits<true, true, true> > _Hashtable;
-      // mutable + 下方 const 查询走非 const 重载：detail/hashtable 的 const
-      // find/equal_range 的 const_iterator 构造有缺陷（const _Node* 无法传入
-      // 只收非 const 指针的 ctor）。该底层缺陷待 task-30 按 GCC 6.4 C++14
-      // 分支重做后复验/去绕开；此处不改底层。
-      mutable _Hashtable _M_h;
-
-      // 临时防御：detail/hashtable 的 _Prime_rehash_policy 在
-      // max_load_factor<1 时把 next_resize 夹到 bucket_count，导致实际按
-      // load_factor<1.0 才 rehash，违反 load_factor()<=max_load_factor()。
-      // 本层在插入/拷贝后兜底 rehash（待 task-30 修复底层后删除）。
-      void
-      _M_fix_load_factor()
-      {
-	while (_M_h.load_factor() > _M_h.max_load_factor())
-	  _M_h.rehash(_M_h.bucket_count() * 2);
-      }
-
-      // 临时防御：detail/hashtable 的 _M_remove_bucket_node 删除 bucket 首节点
-      // 时可能把 buckets[bkt] 指向别的 bucket 的节点，该节点再被删后成悬垂，
-      // 后续插入会在 _M_insert_bucket_begin 中解引用 0 崩溃。erase 后强制重建
-      // 桶链（rehash 按全局链重排全部 bucket），代价 O(n)/次 erase；待 task-30
-      // 修复底层后删除。
-      void
-      _M_rebuild_buckets_after_erase()
-      {
-	// 选一个与当前 bucket_count 的 _M_next_bkt 不同的目标，强制真正重建。
-	if (_M_h.bucket_count() > 2)
-	  _M_h.rehash(2);   // _M_next_bkt(2)=2 -> 重建为 2 个桶
-	else
-	  _M_h.rehash(3);   // _M_next_bkt(3)=5 -> 重建为 5 个桶
-	_M_fix_load_factor();
-      }
+      // task-30 重做后的 _Hashtable 已按 GCC 6.4 C++14 语义修复 const
+      // find/equal_range、bucket 头维护、load_factor 不变量与 swap 状态，
+      // 原先为旧重写版加的 mutable/兜底 rehash/erase 后重建等绕开已移除。
+      _Hashtable _M_h;
 
     public:
       // typedefs:
@@ -222,12 +194,12 @@ namespace cxx14
 		      const key_equal& __eql = key_equal(),
 		      const allocator_type& __a = allocator_type())
 	: _M_h(__first, __last, __n, __hf, __eql, __a)
-	{ _M_fix_load_factor(); }
+	{ }
 
       /// Copy constructor.
       unordered_set(const unordered_set& __x)
       : _M_h(__x._M_h)
-      { _M_fix_load_factor(); }
+      { }
 
       /**
        *  @brief %Unordered_set move constructor（C++14 `unordered_set(unordered_set&&)`
@@ -261,7 +233,6 @@ namespace cxx14
       : _M_h(0, __uset.hash_function(), __uset.key_eq(), __a)
       {
 	_M_h.insert(__uset.begin(), __uset.end());
-	_M_fix_load_factor();
       }
 
       /*
@@ -289,7 +260,6 @@ namespace cxx14
 	: _M_h(0, hasher(), key_equal(), __a)
 	{
 	  _M_h.insert(__first, __last);
-	  _M_fix_load_factor();
 	}
 
       /// Assignment operator.
@@ -297,7 +267,6 @@ namespace cxx14
       operator=(const unordered_set& __x)
       {
 	_M_h = __x._M_h;
-	_M_fix_load_factor();
 	return *this;
       }
 
@@ -401,13 +370,10 @@ namespace cxx14
       cxx14::pair<iterator, bool>
       emplace()
       {
-	// 底层 hashtable 的 0 元 emplace 内部是未初始化的 `value_type __v;`
-	// （对 int 等非类类型为不确定值）；此处值初始化后走 insert 绕开，
-	// 待 task-30 重做 hashtable 后回退为 _M_h.emplace()。
-	value_type __v = value_type();
-	cxx14::pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_fix_load_factor();
-	return __r;
+	// C++14 emplace() 语义：value_type 值初始化后插入。支撑层 _Hashtable
+	// 的 0 元 emplace 内部为 `value_type __v;`（标量非值初始化），故这里
+	// 显式传 `value_type()` 走 1 元 emplace，保证标量键为 0。
+	return _M_h.emplace(value_type());
       }
 
       template<typename _A1>
@@ -415,7 +381,6 @@ namespace cxx14
 	emplace(const _A1& __a1)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -424,7 +389,6 @@ namespace cxx14
 	emplace(const _A1& __a1, const _A2& __a2)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -433,7 +397,6 @@ namespace cxx14
 	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -443,7 +406,6 @@ namespace cxx14
 		const _A4& __a4)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -454,7 +416,6 @@ namespace cxx14
 		const _A4& __a4, const _A5& __a5)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4, __a5);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -465,7 +426,6 @@ namespace cxx14
 		const _A4& __a4, const _A5& __a5, const _A6& __a6)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4, __a5, __a6);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -477,7 +437,6 @@ namespace cxx14
 		const _A7& __a7)
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -490,7 +449,6 @@ namespace cxx14
 	{
 	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4, __a5, __a6, __a7,
 			      __a8);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -515,11 +473,8 @@ namespace cxx14
       iterator
       emplace_hint(const_iterator __pos)
       {
-	// 0 实参 emplace_hint 与 emplace() 一致：值初始化（GCC T() 语义）。
-	value_type __v = value_type();
-	iterator __r = _M_h.insert(__pos, __v);
-	_M_fix_load_factor();
-	return __r;
+	// 0 实参 emplace_hint 与 emplace() 一致：value_type 值初始化后插入。
+	return _M_h.insert(__pos, value_type());
       }
 
       template<typename _A1>
@@ -528,7 +483,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -538,7 +492,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -549,7 +502,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -560,7 +512,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3, __a4);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -572,7 +523,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3, __a4, __a5);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -585,7 +535,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -598,7 +547,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -611,7 +559,6 @@ namespace cxx14
 	{
 	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 	  iterator __r = _M_h.insert(__pos, __v);
-	  _M_fix_load_factor();
 	  return __r;
 	}
 
@@ -632,7 +579,6 @@ namespace cxx14
       insert(const value_type& __x)
       {
 	cxx14::pair<iterator, bool> __r = _M_h.insert(__x);
-	_M_fix_load_factor();
 	return __r;
       }
 
@@ -642,7 +588,6 @@ namespace cxx14
       {
 	value_type __v(__x.get());
 	cxx14::pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_fix_load_factor();
 	return __r;
       }
 
@@ -666,7 +611,6 @@ namespace cxx14
       insert(const_iterator __hint, const value_type& __x)
       {
 	iterator __r = _M_h.insert(__hint, __x);
-	_M_fix_load_factor();
 	return __r;
       }
 
@@ -676,7 +620,6 @@ namespace cxx14
       {
 	value_type __v(__x.get());
 	iterator __r = _M_h.insert(__hint, __v);
-	_M_fix_load_factor();
 	return __r;
       }
 
@@ -709,20 +652,12 @@ namespace cxx14
        */
       iterator
       erase(const_iterator __position)
-      {
-	iterator __r = _M_h.erase(__position);
-	_M_rebuild_buckets_after_erase();
-	return __r;
-      }
+      { return _M_h.erase(__position); }
 
       // LWG 2059.
       iterator
       erase(iterator __position)
-      {
-	iterator __r = _M_h.erase(const_iterator(__position));
-	_M_rebuild_buckets_after_erase();
-	return __r;
-      }
+      { return _M_h.erase(__position); }
 
       /**
        *  @brief Erases elements according to the provided key.
@@ -738,11 +673,7 @@ namespace cxx14
        */
       size_type
       erase(const key_type& __x)
-      {
-	size_type __r = _M_h.erase(__x);
-	_M_rebuild_buckets_after_erase();
-	return __r;
-      }
+      { return _M_h.erase(__x); }
 
       /**
        *  @brief Erases a [__first,__last) range of elements from an
@@ -760,11 +691,7 @@ namespace cxx14
        */
       iterator
       erase(const_iterator __first, const_iterator __last)
-      {
-	iterator __r = _M_h.erase(__first, __last);
-	_M_rebuild_buckets_after_erase();
-	return __r;
-      }
+      { return _M_h.erase(__first, __last); }
 
       /**
        *  Erases all elements in an %unordered_set. Note that this function only
@@ -820,7 +747,7 @@ namespace cxx14
 
       const_iterator
       find(const key_type& __x) const
-      { return const_iterator(_M_h.find(__x)); }
+      { return _M_h.find(__x); }
 
       /**
        *  @brief  Finds the number of elements.

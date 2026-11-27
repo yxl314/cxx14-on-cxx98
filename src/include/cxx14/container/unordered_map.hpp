@@ -148,13 +148,8 @@ template<typename _Key, typename _Tp,
 		  const hasher& __hf = hasher(),
 		  const key_equal& __eql = key_equal(),
 		  const allocator_type& __a = allocator_type())
-    : _M_h(0, __hf, __eql, __a)
-    {
-      // 支撑层 _Hashtable(n, ...) 构造在初始化列表里读取尚未构造的
-      // _M_rehash_policy（未初始化值，valgrind 报 UB，task-23 缺陷）。
-      // 包装层改用 0 桶构造，再显式 rehash 到目标桶数。
-      if (__n > 1) _M_h.rehash(__n);
-    }
+    : _M_h(__n, __hf, __eql, __a)
+    { }
 
     /**
      *  @brief  Builds an %unordered_map from a range.
@@ -171,20 +166,17 @@ template<typename _Key, typename _Tp,
 		    const hasher& __hf = hasher(),
 		    const key_equal& __eql = key_equal(),
 		    const allocator_type& __a = allocator_type())
-      : _M_h(0, __hf, __eql, __a)
-      {
-	if (__n > 1) _M_h.rehash(__n);
-	for (; __first != __last; ++__first) insert(*__first);
-      }
+      : _M_h(__first, __last, __n, __hf, __eql, __a)
+      { }
 
     /// Copy constructor.
     unordered_map(const unordered_map& __x)
     : _M_h(__x._M_h) { }
 
     /// C++14 unordered_map(unordered_map&&) 的 C++98 载体形态（O(1) 接管）。
-    /// 支撑层 _Hashtable::swap 只交换桶/节点/分配器，不交换哈希器与相等谓词，
-    /// 故先用源容器的哈希器/谓词/分配器初始化，再交换存储，保证可观察状态
-    /// （hash_function()/key_eq()）随移动保留。
+    /// task-30 重做后的 _Hashtable::swap 已按 GCC C++14 语义同时交换
+    /// 桶/节点/哈希器/相等谓词/分配器；这里按源容器的哈希器/谓词/分配器
+    /// 初始化以支持哈希器不可默认构造的类型（swap 后两边状态一致）。
     unordered_map(const cxx14::tag<unordered_map>& __x)
     : _M_h(0, __x.get()._M_h.hash_function(), __x.get()._M_h.key_eq(),
 	   __x.get()._M_h.get_allocator())
@@ -217,11 +209,8 @@ template<typename _Key, typename _Tp,
     template<typename _InputIterator>
       unordered_map(_InputIterator __first, _InputIterator __last,
 		    size_type __n, const allocator_type& __a)
-      : _M_h(0, hasher(), key_equal(), __a)
-      {
-	if (__n > 1) _M_h.rehash(__n);
-	for (; __first != __last; ++__first) insert(*__first);
-      }
+      : _M_h(__first, __last, __n, hasher(), key_equal(), __a)
+      { }
 
     /// Builds an %unordered_map from a range with allocator and no bucket
     /// count argument.
@@ -229,11 +218,8 @@ template<typename _Key, typename _Tp,
       unordered_map(_InputIterator __first, _InputIterator __last,
 		    size_type __n, const hasher& __hf,
 		    const allocator_type& __a)
-      : _M_h(0, __hf, key_equal(), __a)
-      {
-	if (__n > 1) _M_h.rehash(__n);
-	for (; __first != __last; ++__first) insert(*__first);
-      }
+      : _M_h(__first, __last, __n, __hf, key_equal(), __a)
+      { }
 
     // C++11 initializer_list constructors are not implemented.
 
@@ -247,14 +233,7 @@ template<typename _Key, typename _Tp,
     unordered_map&
     operator=(const unordered_map& __x)
     {
-      if (this != &__x)
-	{
-	  // 支撑层 _Hashtable::operator= 走「拷贝后 swap」，而 swap 不交换
-	  // 哈希器/相等谓词，会丢失有状态哈希器；这里改用重建（保留状态，
-	  // 分配器按 C++98 简化契约不传播）。
-	  this->_M_h.~_Hashtable();
-	  ::new (static_cast<void*>(&this->_M_h)) _Hashtable(__x._M_h);
-	}
+      _M_h = __x._M_h;
       return *this;
     }
 
@@ -264,9 +243,8 @@ template<typename _Key, typename _Tp,
     {
       if (&__x.get() != this)
 	{
-	  this->_M_h.~_Hashtable();
-	  ::new (static_cast<void*>(&this->_M_h)) _Hashtable(__x.get()._M_h);
-	  __x.get().clear();
+	  clear();
+	  _M_h.swap(__x.get()._M_h);
 	}
       return *this;
     }
@@ -277,32 +255,6 @@ template<typename _Key, typename _Tp,
     allocator_type
     get_allocator() const
     { return _M_h.get_allocator(); }
-
-  private:
-    // 支撑层 _Prime_rehash_policy::_M_need_rehash 不保证 load_factor 始终
-    // <= max_load_factor（task-23 只读层缺陷，已上报 lead）。本包装层在每次
-    // 插入后检查并主动 rehash，恢复 C++14 负载因子不变量；均摊 O(1)。
-    void
-    _M_rehash_if_needed()
-    {
-      if (_M_h.load_factor() > _M_h.max_load_factor())
-	{
-	  size_type __n =
-	    (size_type)(_M_h.size() / _M_h.max_load_factor()) + 1;
-	  _M_h.rehash(__n);
-	}
-    }
-
-    // 支撑层 erase 会破坏 bucket 头；rehash(0) 若映射到相同桶数会直接
-    // 早退而不重建桶链。这里确保至少执行一次 _M_rehash_aux。
-    void
-    _M_repair_buckets()
-    {
-      size_type __before = _M_h.bucket_count();
-      _M_h.rehash(0);
-      if (_M_h.bucket_count() == __before)
-	_M_h.rehash(__before + 1);
-    }
 
   public:
     // iterators
@@ -377,11 +329,7 @@ template<typename _Key, typename _Tp,
      */
     pair<iterator, bool>
     insert(const value_type& __x)
-    {
-      pair<iterator, bool> __r = _M_h.insert(__x);
-      _M_rehash_if_needed();
-      return __r;
-    }
+    { return _M_h.insert(__x); }
 
     /// C++14 insert(value_type&&) 的 C++98 载体形态。
     pair<iterator, bool>
@@ -398,11 +346,7 @@ template<typename _Key, typename _Tp,
      */
     iterator
     insert(const_iterator __hint, const value_type& __x)
-    {
-      iterator __r = _M_h.insert(__hint, __x);
-      _M_rehash_if_needed();
-      return __r;
-    }
+    { return _M_h.insert(__hint, __x); }
 
     iterator
     insert(iterator __hint, const value_type& __x)
@@ -422,9 +366,7 @@ template<typename _Key, typename _Tp,
     template<typename _InputIterator>
       void
       insert(_InputIterator __first, _InputIterator __last)
-      {
-	for (; __first != __last; ++__first) insert(*__first);
-      }
+      { _M_h.insert(__first, __last); }
 
     // C++17 insert_or_assign/try_emplace/merge/node handle 不实现。
 
@@ -438,46 +380,30 @@ template<typename _Key, typename _Tp,
      */
     pair<iterator, bool>
     emplace()
-    {
-      pair<iterator, bool> __r = _M_h.emplace();
-      _M_rehash_if_needed();
-      return __r;
-    }
+    { return _M_h.emplace(); }
 
     template<typename _A1>
       pair<iterator, bool>
       emplace(const _A1& __a1)
-      {
-        pair<iterator, bool> __r = _M_h.emplace(__a1);
-        _M_rehash_if_needed();
-        return __r;
-      }
+      { return _M_h.emplace(__a1); }
 
     template<typename _A1, typename _A2>
       pair<iterator, bool>
       emplace(const _A1& __a1, const _A2& __a2)
-      {
-        pair<iterator, bool> __r = _M_h.emplace(__a1, __a2);
-        _M_rehash_if_needed();
-        return __r;
-      }
+      { return _M_h.emplace(__a1, __a2); }
 
     template<typename _A1, typename _A2, typename _A3>
       pair<iterator, bool>
       emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3)
       { value_type __v(__a1, mapped_type(__a2, __a3));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4>
       pair<iterator, bool>
       emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 	      const _A4& __a4)
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5>
@@ -485,9 +411,7 @@ template<typename _Key, typename _Tp,
       emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 	      const _A4& __a4, const _A5& __a5)
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6>
@@ -495,9 +419,7 @@ template<typename _Key, typename _Tp,
       emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 	      const _A4& __a4, const _A5& __a5, const _A6& __a6)
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6, typename _A7>
@@ -506,9 +428,7 @@ template<typename _Key, typename _Tp,
 	      const _A4& __a4, const _A5& __a5, const _A6& __a6,
 	      const _A7& __a7)
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6, typename _A7, typename _A8>
@@ -517,9 +437,7 @@ template<typename _Key, typename _Tp,
 	      const _A4& __a4, const _A5& __a5, const _A6& __a6,
 	      const _A7& __a7, const _A8& __a8)
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
-	pair<iterator, bool> __r = _M_h.insert(__v);
-	_M_rehash_if_needed();
-	return __r; }
+	return _M_h.insert(__v); }
 
     /**
      *  @brief Attempts to build and insert an element into the
@@ -532,31 +450,31 @@ template<typename _Key, typename _Tp,
      */
     iterator
     emplace_hint(const_iterator __hint)
-    { (void)__hint; return emplace().first; }
+    { return _M_h.emplace_hint(__hint).first; }
 
     template<typename _A1>
       iterator
       emplace_hint(const_iterator __hint, const _A1& __a1)
-    { (void)__hint; return emplace(__a1).first; }
+    { return _M_h.emplace_hint(__hint, __a1).first; }
 
     template<typename _A1, typename _A2>
       iterator
       emplace_hint(const_iterator __hint, const _A1& __a1, const _A2& __a2)
-    { (void)__hint; return emplace(__a1, __a2).first; }
+    { return _M_h.emplace_hint(__hint, __a1, __a2).first; }
 
     template<typename _A1, typename _A2, typename _A3>
       iterator
       emplace_hint(const_iterator __hint, const _A1& __a1, const _A2& __a2,
 		   const _A3& __a3)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3));
+	return _M_h.insert(__hint, __v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4>
       iterator
       emplace_hint(const_iterator __hint, const _A1& __a1, const _A2& __a2,
 		   const _A3& __a3, const _A4& __a4)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3, __a4));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3, __a4));
+	return _M_h.insert(__hint, __v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5>
@@ -564,8 +482,8 @@ template<typename _Key, typename _Tp,
       emplace_hint(const_iterator __hint, const _A1& __a1,
 		   const _A2& __a2, const _A3& __a3, const _A4& __a4,
 		   const _A5& __a5)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
+	return _M_h.insert(__hint, __v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6>
@@ -573,8 +491,8 @@ template<typename _Key, typename _Tp,
       emplace_hint(const_iterator __hint, const _A1& __a1,
 		   const _A2& __a2, const _A3& __a3, const _A4& __a4,
 		   const _A5& __a5, const _A6& __a6)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
+	return _M_h.insert(__hint, __v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6, typename _A7>
@@ -582,8 +500,8 @@ template<typename _Key, typename _Tp,
       emplace_hint(const_iterator __hint, const _A1& __a1,
 		   const _A2& __a2, const _A3& __a3, const _A4& __a4,
 		   const _A5& __a5, const _A6& __a6, const _A7& __a7)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
+	return _M_h.insert(__hint, __v); }
 
     template<typename _A1, typename _A2, typename _A3, typename _A4,
 	     typename _A5, typename _A6, typename _A7, typename _A8>
@@ -592,8 +510,8 @@ template<typename _Key, typename _Tp,
 		   const _A2& __a2, const _A3& __a3, const _A4& __a4,
 		   const _A5& __a5, const _A6& __a6, const _A7& __a7,
 		   const _A8& __a8)
-    { (void)__hint; value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
-	return insert(value_type(__v)).first; }
+    { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
+	return _M_h.insert(__hint, __v); }
 
     /**
      *  @brief Erases an element from an %unordered_map.
@@ -603,21 +521,12 @@ template<typename _Key, typename _Tp,
      */
     iterator
     erase(const_iterator __position)
-    {
-      iterator __next = _M_h.erase(__position);
-      // TODO(task-23)：支撑层 _Hashtable::_M_remove_bucket_node 在「被删节点
-      // 是 bucket 头且下一个节点属于别的 bucket」时会把 bucket 头指向外部
-      // 节点，后续 insert/local 迭代可能解引用已释放节点（已上报 lead）。
-      // 在支撑层修复前，本包装层用 rehash 重建 bucket 链；节点本身不迁移，
-      // 因而其它元素的引用/指针仍有效，仅额外一次 O(n) 重排。
-      _M_repair_buckets();
-      return __next;
-    }
+    { return _M_h.erase(__position); }
 
     /// LWG 2059.
     iterator
     erase(iterator __position)
-    { return erase(const_iterator(__position)); }
+    { return _M_h.erase(__position); }
 
     /**
      *  @brief Erases elements according to the provided key.
@@ -626,11 +535,7 @@ template<typename _Key, typename _Tp,
      */
     size_type
     erase(const key_type& __x)
-    {
-      size_type __n = _M_h.erase(__x);
-      _M_repair_buckets(); // 同上：临时绕开支撑层 bucket 头缺陷。
-      return __n;
-    }
+    { return _M_h.erase(__x); }
 
     /**
      *  @brief Erases a [first,last) range of elements from an
@@ -639,15 +544,11 @@ template<typename _Key, typename _Tp,
      */
     iterator
     erase(const_iterator __first, const_iterator __last)
-    {
-      iterator __next = _M_h.erase(__first, __last);
-      _M_repair_buckets(); // 同上。
-      return __next;
-    }
+    { return _M_h.erase(__first, __last); }
 
     iterator
     erase(iterator __first, iterator __last)
-    { return erase(const_iterator(__first), const_iterator(__last)); }
+    { return _M_h.erase(__first, __last); }
 
     /**
      *  @brief Erases all elements in an %unordered_map.
@@ -684,12 +585,7 @@ template<typename _Key, typename _Tp,
 
     const_iterator
     find(const key_type& __x) const
-    {
-      // 支撑层 _Hashtable::find() const 的 _Node_const_iterator 构造存在
-      // const 限定丢失缺陷（task-23 只读层，已上报 lead）；此处用 const_cast
-      // 走非 const 查找再把 iterator 转 const_iterator，可观察语义不变。
-      return const_iterator(const_cast<_Hashtable&>(_M_h).find(__x));
-    }
+    { return _M_h.find(__x); }
 
     /**
      *  @brief  Finds the number of elements.
@@ -712,11 +608,7 @@ template<typename _Key, typename _Tp,
 
     pair<const_iterator, const_iterator>
     equal_range(const key_type& __x) const
-    {
-      pair<iterator, iterator> __r =
-        const_cast<_Hashtable&>(_M_h).equal_range(__x);
-      return pair<const_iterator, const_iterator>(__r.first, __r.second);
-    }
+    { return _M_h.equal_range(__x); }
 
     // bucket interface
 
@@ -825,7 +717,7 @@ template<typename _Key, typename _Tp,
     {
       iterator __i = _M_h.find(__k);
       if (__i == _M_h.end())
-	__i = insert(value_type(__k, mapped_type())).first;
+	__i = _M_h.insert(value_type(__k, mapped_type())).first;
       return __i->second;
     }
 

@@ -402,6 +402,27 @@ int main()
     CHECK(m2.size() == 2 && m.size() == 0);
     M m3(m2);
     CHECK(m3.hash_function().state == 123);
+
+    // 拷贝赋值：hasher/key_equal 随容器复制（task-30 新 hashtable 语义）
+    M m4;
+    m4 = m3;
+    CHECK(m4.hash_function().state == 123 && m4.key_eq().mod == 9);
+    CHECK(m4.size() == 2 && m4.at(1) == 2);
+
+    // swap：元素 + hasher/key_equal + 分配器一起交换（GCC C++14 语义）
+    M m5(17, StateHash(7), ModEq(3));
+    m5[9] = 90;
+    m4.swap(m5);
+    CHECK(m4.hash_function().state == 7 && m4.key_eq().mod == 3);
+    CHECK(m5.hash_function().state == 123 && m5.key_eq().mod == 9);
+    CHECK(m4.size() == 1 && m4.at(9) == 90 && m4.find(9) != m4.end());
+    CHECK(m5.size() == 2 && m5.at(1) == 2 && m5.find(1) != m5.end());
+
+    // tag 移动赋值：接管源容器状态与元素
+    M m6;
+    m6 = cxx14::move(m4);
+    CHECK(m6.hash_function().state == 7 && m6.key_eq().mod == 3);
+    CHECK(m6.size() == 1 && m6.at(9) == 90 && m4.empty());
   }
 
   // 10. erase / clear / swap / ==
