@@ -5,21 +5,27 @@
 > 类名/成员名/控制流/注释尽量原样保留；C++11/14/17 设施按本库既有约定改写或
 > 明确跳过。本文记录 GCC 源文件 → 保留 / 改写 / 跳过矩阵、接口覆盖、复杂度、
 > 测试覆盖与 el6 双编译器验证数据。
+>
+> **C++14 口径（2026-11-27）**：分支矩阵见
+> [`容器_vector_array_C++14分支矩阵.md`](容器_vector_array_C++14分支矩阵.md)
+> （GCC 6.4 四个源文件共 67 处含 `__cplusplus` 的 `#if/#elif` 逐条处置 + 三端证据）；
+> 本文 §1.1/§3.2/§4/§6/§10 已同步该轮增量（-O2 UB 修复、hash、const_iterator 形态等）。
 
 ## 0. 交付清单
 
 | 文件 | 行数 | 内容 |
 |---|---|---|
-| `src/include/cxx14/container/vector.hpp` | 3476 | `vector<_Tp,_Alloc>` 主模板 + `vector<bool>` 位特化 + 比较运算/自由 swap；合入 `stl_vector.h` + `vector.tcc` + `stl_bvector.h` 三份 GCC 源 |
+| `src/include/cxx14/container/vector.hpp` | 3639 | `vector<_Tp,_Alloc>` 主模板 + `vector<bool>` 位特化 + 比较运算/自由 swap；合入 `stl_vector.h` + `vector.tcc` + `stl_bvector.h` 三份 GCC 源 |
 | `src/include/cxx14/container/array.hpp` | 400 | `array<_Tp,_Nm>`（保持聚合语义）+ 比较/swap + `tuple_size`/`tuple_element`/`get` 偏特化 |
 | `src/include/cxx14/container/container.hpp` | 改（+3 行） | 追加 `#include <cxx14/container/vector.hpp>`、`array.hpp` |
-| `src/tests/container_vector_test.cpp` | 1024 / 181 处 CHECK | `vector` + `vector<bool>` 公开面自测（14 组） |
+| `src/tests/container_vector_test.cpp` | 1209 / 202 处 CHECK（运行时 304 checks） | `vector` + `vector<bool>` 公开面自测（14 组） |
 | `src/tests/container_array_test.cpp` | 348 / 59 处 CHECK | `array` 公开面自测（7 组） |
 | `src/tests/negative/neg_container_vector_emplace_arity.cpp` | 11 | 9 元 emplace 必须编译失败（定长上限边界） |
 | `src/tests/negative/neg_container_vector_initlist.cpp` | 11 | 花括号初始化必须编译失败（不实现 initializer_list） |
 | `src/tests/negative/neg_container_array_get_oob.cpp` | 11 | `get<3>(array<T,3>)` 必须编译失败（编译期下标约束） |
 | `src/tests/diff/container_vector_array_diff.cpp` | 426 | C++14/C++17 差分（std::vector / vector<bool> / array 逐语义对照） |
 | `docs/容器_vector_array_对齐.md` | 本文件 | 对齐说明与验证数据 |
+| `docs/容器_vector_array_C++14分支矩阵.md` | 67 条件项 | C++14 口径分支矩阵（本轮新增，§1.1 摘要） |
 
 命名空间：`vector` / `array` / `vector<bool>` 均位于 **`cxx14` 顶层**（标准库同名
 词汇的位置）；仅 `_Vector_base`、`_Bvector_base`、`_Bit_reference`、`_Bit_iterator`、
@@ -65,6 +71,33 @@
 `__assign_arg`、`__vector_shrink_to_fit`、vector 类的 tag/定长重载与
 `_M_insert_aux_arg`/`_M_emplace_back_aux_arg`，以及 `vector<bool>` 的 tag
 构造/赋值与 `resize(size_type)`。合计约 700 行（含注释），其余均来自 GCC 源。
+
+### 1.1 本轮 C++14 口径增量（2026-11-27，基于 52e9f44）
+
+按 `__cplusplus == 201402L` 重新核对四个 GCC 源的 67 处条件分支（矩阵见
+`容器_vector_array_C++14分支矩阵.md`），本轮对 vector.hpp 新增/改写约 179 行、测试新增
+约 150 行，落地的 C++14 分支增量：
+
+1. **`vector<bool>(n)` 位清零**（UB 修复，提交 `4c2837d`）：GCC C++11 构造委托到
+   `(n,false,alloc)` 会 `_M_initialize` 后 `fill` 清零整字；C++98 无委托构造前漏清零，
+   `-O2` 下读未初始化位导致 `container_vector_test.cpp` 偶发 FAIL。两处构造补
+   `cxx14::fill(_M_start._M_p, _M_end_addr(), _Bit_type(0))`；新增 `dirty_allocator`
+   （分配内存填 0xFF）确定性回归（修复前 45 项失败，修复后 0）。
+2. **分配器扩展移动构造**（提交 `12c4668`）：`vector(vector&&, const allocator_type&)`
+   的 tag 形态（vector 与 vector<bool> 各一份；简化契约下等价于窃取存储）。
+3. **`hash<vector<bool>>`**（提交 `12c4668`，DR 1182）：`cxx14::hash` 偏特化
+   （`__hash_base` + `_Hash_impl` FNV-1a；完整字按字节、尾部字屏蔽高位）；
+   `vector<bool>` 增 friend 声明。数值跨实现不承诺（§10-11）。
+4. **const_iterator 形态完善**（提交 `09448d3`）：vector 的 `emplace` 0～8 元与
+   `insert(const_iterator, tag<T>)` 形参统一为 `const_iterator`；vector<bool> 补
+   insert/erase 的 const_iterator 形态、区间/计数 insert 返回 iterator、0/1 元 `emplace`。
+5. **probe 家族收口**：容器头内 `std::` → `::std::` 限定（ext_shim 的 `cxx14::std`
+   命名空间遮蔽，`probe_include_order` 52 项 FAIL → 0）；`_Bit_reference` 显式拷贝构造
+   （clang `-Wdeprecated-copy-with-user-provided-copy`）；`_Bit_iterator_base` 去掉
+   C++17 弃用的 `std::iterator` 基类、显式五件套。
+
+stable 增量后的规模：vector.hpp 3476 → 3639 行；自测 223 → 304 checks（`CHECK` 宏
+202 处，含循环内断言）。
 
 ## 2. GCC 源表（改造依据行号）
 
@@ -117,8 +150,9 @@
 |---|---|---|
 | `vector(vector&&)` / `operator=(vector&&)` | `vector(const cxx14::tag<vector>&)` / `operator=(const cxx14::tag<vector>&)` | 窃取存储（`_M_swap_data`）；源变空；`cxx14::move(v)` 产出 `tag` |
 | `push_back(value_type&&)` | `push_back(const cxx14::tag<value_type>&)` | 就地 tag 构造；满时走 `_M_emplace_back_aux_arg` |
-| `insert(const_iterator, value_type&&)` | `insert(iterator, const cxx14::tag<value_type>&)` | 中间插入需可赋值（C++14 `MoveAssignable` 要求同） |
-| `template<...> emplace(_Args&&...)` | 0～8 元定长 `emplace` 重载 | 先构造临时对象，再经 `move_if_noexcept` 迁入（`variadic::construct` 分派到 8 元） |
+| `insert(const_iterator, value_type&&)` | `insert(const_iterator, const cxx14::tag<value_type>&)` | 中间插入需可赋值（C++14 `MoveAssignable` 要求同） |
+| `vector(vector&&, const allocator_type&)` | `vector(const cxx14::tag<vector>&, const allocator_type&)` | 简化契约下分配器恒相等 → 窃取存储、源变空（GCC 相等分支语义）；vector<bool> 同型 |
+| `template<...> emplace(const_iterator, _Args&&...)` | 0～8 元定长 `emplace` 重载（`const_iterator` 形参） | 先构造临时对象，再经 `move_if_noexcept` 迁入（`variadic::construct` 分派到 8 元） |
 | `template<...> emplace_back(_Args&&...)` | 0～8 元定长 `emplace_back` 重载 | 同上；上限 8 元 |
 | `vector(size_type)`（值初始化） | `explicit vector(size_type)` + `vector(size_type, const allocator_type&)` | GCC C++98 路径只有 `(n, value = value_type(), alloc = ...)`，与其 C++14 公开面补齐 |
 | `vector(const vector&, const allocator_type&)` | 同名（`_Base(n, alloc)` + `__uninitialized_copy_a`） | GCC C++11 块内接口 |
@@ -126,7 +160,8 @@
 | `shrink_to_fit()` | 同名（`_M_shrink_to_fit`） | C++11 接口的 C++98 落点 |
 | `cbegin/cend/crbegin/crend` | 同名（去 `noexcept`） | 保留 GCC C++11 实现 |
 | `erase(const_iterator)` / `erase(const_iterator,const_iterator)` / `insert(const_iterator, ...)` | 同名（内部转 `iterator`，`_M_const_cast()`） | C++14 签名；另有 `iterator` 形参重载兼容旧调用 |
-| `vector<bool>` 的移动构造/赋值、`resize(size_type)`、`emplace_back(0/1 元)`、`(n)`/`(n, alloc)` 构造、`(const vector&, alloc)` 构造 | tag 形态 / 同名定长 | `vector<bool>` 的 `emplace/_Args` 在 GCC 原文即 `push_back(bool(__args...))`，实际只对 0/1 元成形 |
+| `vector<bool>` 的移动构造/赋值（含分配器扩展）、`resize(size_type)`、`emplace/emplace_back(0/1 元)`、`(n)`/`(n, alloc)` 构造、`(const vector&, alloc)` 构造 | tag 形态 / 同名定长 | `vector<bool>` 的 `emplace/_Args` 在 GCC 原文即 `bool(__args...)`，实际只对 0/1 元成形；`(n)` 构造必须整字清零（§1.1-1 的 UB 修复） |
+| `hash<vector<bool>>`（DR 1182，`stl_bvector.h` + `vector.tcc` 两处） | `cxx14::hash< vector<bool, _Alloc> >` 偏特化 | 数值跨实现不承诺，同进程稳定/相等内容等值（§10-11） |
 | `tuple_size/tuple_element/get`（array） | 复用 `variadic::typelist` 的 `cxx14::tuple_size/tuple_element` 主模板并追加 `array` 偏特化；`get` 提供左值/const 左值两版 | 右值重载需右值引用，C++98 不可表达（见 §6） |
 
 ### 3.3 array（GCC `array` 顶层头）
@@ -153,10 +188,10 @@
 | 跳过项 | GCC 位置 | 原因 / 替代 |
 |---|---|---|
 | `initializer_list` 构造 / 赋值 / `insert` 重载 | `stl_vector.h` 375–398、445–476、1002–1034；`stl_bvector.h` 659–675、772–776 | C++98 无 `initializer_list` 类型；按仓库约定不实现（负例 `neg_container_vector_initlist.cpp` 固化边界）。可用区间构造 / `assign(first,last)` 替代 |
-| `vector(vector&&)` / `operator=(vector&&)` / 基底移动构造 / 分配器扩展移动 | `stl_vector.h` 94–99、138–157、337–362、450–470；`stl_bvector.h` 434–439、471–482、618–657、709–746 | 改写为 `cxx14::tag<T>` 形态（见 §3.2） |
+| 基底移动构造（`_Vector_base(_Vector_base&&)` / `_Bvector_base(_Bvector_base&&)`）与分配器移动构造 | `stl_vector.h` 94–99、138–157；`stl_bvector.h` 434–439、471–482 | 内部基底设施，由 vector 层 tag 移动构造直接交换/搬运 `_M_impl` 等价落地（见 §3.2）；不单独暴露 |
 | 变参 `emplace/emplace_back/_M_insert_aux/_M_emplace_back_aux` | `stl_vector.h` 935–971、1405–1416；`vector.tcc` 87–103、297–445；`stl_bvector.h` 1055–1065 | C++98 无变参模板；改写为 0～8 元定长（负例 `neg_container_vector_emplace_arity.cpp` 固化上限） |
 | `_RequireInputIter` 的 SFINAE 约束 | `stl_vector.h` 386–399、487–498 的 C++11 分支 | 取 `#else` 的 `__is_integer` 分派（C++98 经典做法） |
-| `hash<vector<bool>>` 特化 | `stl_bvector.h` 1260–1281 | 该特化本身在 GCC 是 C++11 起接口；`cxx14::hash` 主模板不含此项（容器哈希不是 C++14 必需） |
+
 | `pointer_traits` 版 `_M_data_ptr` | `stl_vector.h` 1478–1493 的 C++11 分支 | 取 `#else` 的 `_Ptr` 直传实现 |
 | `propagate_on_container_copy/move/swap` 分支 | `vector.tcc` 172–190；`stl_vector.h` 450–470、521–536、684–698 | 支撑层 C++98 分配器契约：`propagate_on_container_*` 恒 `false_type`、`is_always_equal` 近似恒真；无状态分配器下这些分支无意义，删除并在 §5 记录 |
 | `_GLIBCXX_DEBUG` / `_GLIBCXX_PROFILE` 调试/剖析包装 | 各头尾部 include | 参考工程不提供调试/剖析模式 |
@@ -202,7 +237,7 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
 |---|---|---|
 | 类型 | `value_type/allocator_type/size_type/difference_type/reference/const_reference/pointer/const_pointer/iterator/const_iterator/reverse_iterator/const_reverse_iterator` | ✅ |
 | 构造 | `vector()`、`(const Alloc&)`、`(size_type)`、`(size_type,const Alloc&)`、`(size_type,const T&)`、`(size_type,const T&,const Alloc&)`、`(first,last[,alloc])`（输入/向前迭代器两路）、`(const vector&)`、`(const vector&,const Alloc&)` | ✅ |
-| 构造 | `vector(vector&&)`、`(vector&&,const Alloc&)` | ◑ `tag<vector>` / tag + alloc（alloc 版未单列，C++98 分配器扩展移动语义无实际收益，`(tag, alloc)` 以拷贝+alloc 覆盖） |
+| 构造 | `vector(vector&&)`、`(vector&&,const Alloc&)` | ◑ `tag<vector>` / `(tag<vector>, const Alloc&)`（C++14 口径补齐，提交 `12c4668`） |
 | 构造 | `vector(initializer_list<T>[,alloc])` | ✗ |
 | 析构/赋值 | `~vector()`、`operator=(const vector&)`、`operator=(initializer_list)`、`operator=(vector&&)` | ✅ / ✗ / ◑ `operator=(tag<vector>)` |
 | 赋值 | `assign(n,v)`、`assign(first,last)`、`assign(initializer_list)` | ✅ / ✅ / ✗ |
@@ -227,13 +262,13 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
 | 迭代器 | `iterator`/`const_iterator`（`_Bit_iterator`/`_Bit_const_iterator`，随机访问、`operator[]`、`+/-`）、`begin/end/cbegin/cend/rbegin/rend/crbegin/crend` | ✅ |
 | 容量 | `size/max_size/empty/capacity/reserve/shrink_to_fit/resize(n)/resize(n,v)` | ✅（`capacity` 为位容量，按字对齐；`shrink_to_fit` 与 GCC 同语义：余量 < 一个字时不再缩） |
 | 访问 | `operator[]`、`at`（越界 `out_of_range`）、`front/back`、`data()`（GCC 6.4 原文返回 `void`） | ✅ / ✅ / ✅ / ✅ |
-| 修改 | `push_back(bool)`、`pop_back`、`insert(iterator,const bool& = bool())`、`insert(iterator,n,v)`、`insert(iterator,first,last)`、`erase(iterator)`、`erase(iterator,iterator)`、`swap`（成员 + 静态 `swap(reference,reference)`）、自由 `swap`、`clear`、`flip()` | ✅ |
+| 修改 | `push_back(bool)`、`pop_back`、`insert(iterator/const_iterator,const bool& = bool())`、`insert(iterator/const_iterator,n,v)`（返回 iterator）、`insert(iterator/const_iterator,first,last)`（返回 iterator）、`erase(iterator/const_iterator)`、`erase(iterator/const_iterator, iterator/const_iterator)`、`swap`（成员 + 静态 `swap(reference,reference)`）、自由 `swap`、`clear`、`flip()` | ✅ |
 | 构造 | 默认 / `(const Alloc&)` / `(n)` / `(n,const Alloc&)` / `(n,bool)` / `(n,bool,const Alloc&)` / `(first,last[,alloc])` / 拷贝 / `(const vector&, alloc)` | ✅ |
-| 构造/赋值 | 移动 / `initializer_list` / `operator=(initializer_list)` | ◑ tag 形态 / ✗ / ✗ |
+| 构造/赋值 | 移动（含分配器扩展） / `initializer_list` / `operator=(initializer_list)` | ◑ tag 形态 / ✗ / ✗ |
 | 赋值 | `assign(n,v)`、`assign(first,last)` | ✅ |
-| emplace | `emplace_back()`、`emplace_back(bool)` | ◑ GCC 原文 `bool(__args...)` 实际只对 0/1 元成形；超出即编译失败 |
+| emplace | `emplace_back()`、`emplace_back(bool)`、`emplace(const_iterator)`、`emplace(const_iterator,bool)`（0/1 元，返回 iterator） | ◑ GCC 原文 `bool(__args...)` 实际只对 0/1 元成形；超出即编译失败 |
 | 比较 | `== != < > <= >=`（通用 vector 比较模板） | ✅ |
-| hash 特化 | `hash<vector<bool>>` | ✗（C++11 起接口，见 §4） |
+| hash 特化 | `hash<vector<bool>>` | ✅（DR 1182，`cxx14::hash` 偏特化，见 §3.2） |
 
 ### 6.3 `cxx14::array<T, N>`
 
@@ -272,7 +307,7 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
 
 ### 8.1 正向自测（el6 自动发现，C++98 编译）
 
-- `src/tests/container_vector_test.cpp`（181 处 CHECK，14 组）：类型别名/迭代器类别、
+- `src/tests/container_vector_test.cpp`（202 处 CHECK / 运行时 304 checks，14 组）：类型别名/迭代器类别、
   全部构造（默认/分配器/n/n+alloc/n+value(+alloc)/输入迭代器与向前迭代器两路区间/
   拷贝/拷贝+alloc/tag 移动/挤占容量核对）、赋值三路 + 自赋值 + tag 移动赋值、
   迭代器（正向/const/反向/随机访问运算/遍历写回）、容量（resize 两版/reserve/
@@ -285,7 +320,8 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
   存活计数归零）、**仅 tag 可移动类型**（不可拷贝：push_back/emplace_back/多次
   扩容/tag 移动构造）、**过对齐元素**（data() 16 字节对齐）、**vector<bool>**
   （位引用代理赋值/flip/at 越界/迭代器算术/insert/erase/resize/reserve/
-  shrink_to_fit/拷贝/assign/tag 移动/构造族/比较/自由 swap/emplace_back）。
+  shrink_to_fit/拷贝/assign/tag 移动/构造族/比较/自由 swap/emplace_back/emplace/
+  const_iterator 形态 insert/erase/hash 特化/(n) 构造 dirty_allocator 确定性回归）。
 - `src/tests/container_array_test.cpp`（59 处 CHECK，7 组）：类型别名、聚合初始化
   （显式内层花括号 + 类类型元素）、容量（含 `N==0`）、访问（`[]`/`at` 越界/
   front/back/data 的 const 两套 + 可写性）、迭代器（正向/反向/const/指针即迭代器）、
@@ -313,45 +349,29 @@ C++14 语义等价物抹平；未发现必须改支撑层的冲突。
 结果：**59207 处对照，0 失配；capacity 差异 0 处**（与 GCC 6.4 同增长策略）。
 同文件在 `-std=c++17` 下同样 0 失配（g++-9，`-Werror` 0 告警）。
 
-## 9. el6 双编译器验证数据（task-24 最终验证）
+## 9. el6 双编译器验证数据（2026-11-27 本轮最终复验）
 
-验证环境：CentOS 6.10（el6），编译器 `g++` = GCC 4.4.7、`/usr/local/bin/g++-9` =
-GCC 9.1.1；流程约定：开发机/honor 不编译，全部编译运行在 el6。
+验证环境：CentOS 6.10（el6），`g++` = GCC 4.4.7、`/usr/local/bin/g++-9` = GCC 9.1.1、
+`/usr/local/bin/python3.11` = 3.11.11；编译/运行全部在 el6 完成（pad 只做 git、开发机不
+代替 el6 结论）。
 
-统一入口：`python3.11 src/tools/el6_ci.py --repo . --cxx <cc> --jobs 2
---skip-gcc-tests`（等价 ctest 门禁：自测 TU + 负例 + 布局守卫 + port_audit）。
+统一入口：`python3.11 src/tools/el6_ci.py --repo . --cxx <cc> --jobs 4`（自测 TU +
+GCC 原生测试集 + 负例 + 布局守卫 + port_audit 全套）。
 
 | 门禁 | g++ 4.4.7 | g++-9 |
 |---|---|---|
-| 自测 TU（src/tests/*.cpp） | **41/41 PASS**（基线 39 + 本任务 2） | **41/41 PASS** |
+| 自测 TU（src/tests/*.cpp） | **54/54 PASS** | **54/54 PASS** |
 | 编译告警 | **0** | **0** |
-| 负向用例 | **60/60 PASS**（基线 57 + 本任务 3） | **60/60 PASS** |
-| 布局守卫（check_layout.py） | PASS | PASS |
-| port_audit（智能指针保真度） | PASS（未回退） | PASS |
+| 负向用例 | **84/84 PASS** | **84/84 PASS** |
+| GCC 原生测试集 | 全过（见 el6_ci 汇总） | 全过 |
+| 布局守卫 / port_audit | PASS | PASS |
 | 结论 | **PASS** | **PASS** |
 
-补充数据（同一 el6、g++-9，手动执行，不进 C++98 门禁）：
-
-| 项 | 结果 |
-|---|---|
-| C++14 差分 `-std=c++14 -O2 -Wall -Wextra -pedantic -Werror` | 59207 处对照，0 失配，0 告警 |
-| C++17 差分 `-std=c++17 ...` | 59207 处对照，0 失配，0 告警 |
-| valgrind-3.8.1（异常安全/计数探针） | 无非法读写、无泄漏 |
-
-复现命令（el6，项目根目录）：
-
-```sh
-# 同步（开发机 -> el6；不编译）
-rsync -az --exclude=.git src/ el6:/tmp/container-vector/src/
-ssh el6 'cd /tmp/container-vector && /usr/local/bin/python3.11 src/tools/el6_ci.py \
-    --repo . --cxx g++ --jobs 2 --skip-gcc-tests'
-ssh el6 'cd /tmp/container-vector && /usr/local/bin/python3.11 src/tools/el6_ci.py \
-    --repo . --cxx /usr/local/bin/g++-9 --jobs 2 --skip-gcc-tests'
-# C++14 差分
-ssh el6 'cd /tmp/container-vector && /usr/local/bin/g++-9 -std=c++14 -O2 \
-    -Wall -Wextra -pedantic -Werror -I src/include \
-    src/tests/diff/container_vector_array_diff.cpp -o /tmp/cdiff && /tmp/cdiff'
-```
+本机（Ubuntu，g++ 15.2 / clang++ 21-22）同轮数据：
+`container_vector_test` 304 checks 0 failures（g++/clang++ `-O2 -Wall -Wextra -pedantic`
+0 告警）；`-O0/-O1/-O2/-O3/-Os × ±DNDEBUG` 各 20 连跑 0 失败；valgrind 0 error；
+ASan/UBSan 各 304 checks 0 报告；`probe_headers` vector/array 双编译器 PASS；
+`probe_include_order` 3919 项 FAIL 0（修复前 52）；`cxx-ci` 57/57 通过。
 
 ## 10. 已知边界
 
@@ -380,10 +400,18 @@ ssh el6 'cd /tmp/container-vector && /usr/local/bin/g++-9 -std=c++14 -O2 \
    不变。
 10. **参考树差异**：GCC 6.4 把 `array` 定义在顶层头 `array`（无
     `bits/stl_array.h`），本文按该文件改造并在 §1 记录。
+11. **`hash<vector<bool>>` 数值不承诺跨实现一致**：本库 `_Hash_impl` 为 FNV-1a，
+    GCC 用 murmur2；标准不要求 hash 数值稳定，只要求同进程内一致（测试固化
+    “相等内容等值”，不固化具体数值）。
+12. **`_RequireInputIter` SFINAE 边界**：C++98 不允许函数模板默认模板实参，取
+    GCC `#else` 的 `__is_integer` 分派；合法实参行为等价，非法实参由“无候选”
+    退化为硬错误（§1 矩阵 #8/#10/#51/#54）。
 
 ## 11. 提交记录
 
-分支 `feat/container-vector-array`（基于 main `5030247`），提交信息见
-`git log -1`（中文：背景 / 改动 / 验证）。本任务只改上述交付清单中的文件，
+分支 `feat/cxx14-vector`（本轮基于 pad main `7276790`，含 cxx_tools `config/`）。
+C++14 口径轮提交：`fe69a3f`（-O2 UB 修复 + dirty_allocator 回归）、`12c4668`（口径补齐 +
+probe 收口）、`09448d3`（const_iterator 形态），以及矩阵/文档同步提交；
+`git log --oneline feat/cxx14-vector` 查看完整记录。本任务只改上述交付清单中的文件，
 未修改支撑层、其它容器头、CMakeLists、README；`container/container.hpp` 仅追加
 本任务 2 行 include（该文件由 6 个容器任务共享，冲突由 lead 整合）。

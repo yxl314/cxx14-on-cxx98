@@ -1122,7 +1122,9 @@ void test_vector_bool()
 	// 相等内容等值、不同内容不等、跨字边界稳定。
 	{
 		typedef cxx14::hash<BV> BVHash;
-		const BVHash hasher;
+		// GCC 4.4.7 对“无用户构造函数的 const 类对象默认初始化”报
+		// “uninitialized const”，这里显式值初始化（el6 老编译器兼容）。
+		const BVHash hasher = BVHash();
 		BV empty1, empty2;
 		CXX14_CHECK(hasher(empty1) == 0);
 		CXX14_CHECK(hasher(empty1) == hasher(empty2));
