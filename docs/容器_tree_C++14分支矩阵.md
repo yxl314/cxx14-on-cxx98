@@ -8,7 +8,8 @@
 > - 依据源：`src/third_party/gcc-6.4/include/c++/6/bits/stl_tree.h`（2396 行，与
 >   `/home/yxl/桌面/cxx14-work/ref/gcc-6.4/bits/stl_tree.h` 逐字节一致）
 > - 现版头：`src/include/cxx14/detail/container/tree.hpp`（**2844 行**；改造前 2222 行）
-> - 回归基线 commit：`52e9f44`（本轮工作分支 `feat/cxx14-tree` 的起点）
+> - 回归基线 commit：`52e9f44`（本轮工作分支 `feat/cxx14-tree` 的起点）；
+  最终 rebase 目标：`pad/main = 4dd47ea`（含 deque/vector/list C++14 口径集成与工具修复）
 > - 命名空间：`cxx14::detail::container`；类名/成员名/算法保留 GCC 原名
 
 ## 0. 总览
@@ -137,27 +138,27 @@ grep -cE '^[[:space:]]*#[[:space:]]*(if|elif)\b' src/third_party/gcc-6.4/include
 
 ## 3. 复核命令与回归证据
 
-> 本节记录本轮（`feat/cxx14-tree`，已 rebase 到 `pad/main = 4f2afb7`）实际执行的
-> 三端门禁、cxx_tools（ci/audit/standardize）、probe 家族与 valgrind 证据；命令均可
-> 复现。基线噪声（与本改动无关的既有失败）单列在 §3.6。
+> 本节记录本轮 `feat/cxx14-tree` 在 **最终 rebase 目标 `pad/main = 4dd47ea`** 上的实际
+> 复核结果（命令可复现，日志在 `/home/yxl/桌面/cxx14-work/logs/tree-dev/`）。
+> 基线噪声（与本改动无关的既有失败）单列在 §3.6。
 
 ### 3.1 三端门禁（命令 + 结果）
 
 ```bash
 # (a) 本机 g++ 15.2：自测 + 负向 + C++14 差分 + 布局
 cd /home/yxl/桌面/cxx14-work
-bash scripts/gate-linux.sh --repo wt/tree --cxx g++ --out logs/tree-dev/gate-local-3 \
+bash scripts/gate-linux.sh --repo wt/tree --cxx g++ --out logs/tree-dev/gate-final \
      --jobs 4 --mode all --layout
-# 结果：自测 54/54 运行通过（0 编译失败）；container_tree_test 0 警告 RUN_OK；
-#       负向 84/84；布局 PASS。整体 GATE_RESULT: FAIL(2) —— 两项均为基线噪声（§3.6）：
-#       23 处 move_* 警告（platform 任务）+ 2/4 C++14 diff 失败（list.hpp 的 C++14
-#       分支引用 __gnu_cxx::__aligned_membuf 等未定义符号，list 任务）。
+# 结果：自测 54/54 运行通过（0 编译失败）、负向 84/84、C++14 差分 4/4、布局 PASS；
+#       container_tree_test 0 警告 RUN_OK。
+#       GATE_RESULT: FAIL(1) —— 唯一红项为 23 处 move_* 警告（-Wmismatched-new-delete，
+#       platform 任务基线，见 §3.6）；list 修复后差分已 4/4、vector 修复后自测 0 运行失败。
 
 # (b) el6 g++ 4.4.7：self + neg（bash 门禁）
 rsync -az --delete -e "ssh -F ~/.ssh/config" wt/tree/src/ el6:/tmp/cxx14-work-tree-dev/src/
 scp -F ~/.ssh/config scripts/gate-linux.sh el6:/tmp/gate-linux.sh
-ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-dev --jobs 4 --mode self'
-ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-dev-neg --jobs 4 --mode neg'
+ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-final --jobs 4 --mode self'
+ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-final-neg --jobs 4 --mode neg'
 # 结果：自测 54/54、0 警告、GATE_RESULT: PASS；负向 84/84、GATE_RESULT: PASS。
 
 # (c) el6 双编译器权威门禁：el6_ci.py（g++ 4.4.7 + g++-9.1.1）
@@ -170,8 +171,8 @@ ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-tree-dev && /usr/local/bin/python3.
 bash scripts/win-sync.sh wt/tree tree-dev-feat
 ssh -F ~/.ssh/config windows 'C:\msys64\usr\bin\bash.exe -lc "bash /c/Users/yxl/cxx14-win/bin/win-build.sh /c/Users/yxl/cxx14-win/tree-dev-feat"'
 # 结果：errors 1 / warnings 17 —— 与 main 基线逐条一致（diamond_resource_test.cpp
-# 的 sys/socket.h 致命错误 + functional_hash.hpp 的 17 处 -Wlong-long），
-# 均为 platform 任务已知基线；tree 相关 TU 0 error。
+# 的 sys/socket.h 致命错误 + functional_hash.hpp 的 17 处 -Wlong-long，platform 任务
+# 已知基线，§3.6）；tree 相关 TU 0 error、0 新增警告。
 ```
 
 ### 3.2 cxx_tools（提交前要求：ci 必过、audit 全量如实、standardize 只 --check）
@@ -187,85 +188,67 @@ PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.standardize -c config/standardi
 
 | 工具 | 结果 |
 | --- | --- |
-| `cxx-ci`（clean→configure→build→test，57 项 ctest） | **57/57 通过（PASS）**；另有一次复跑命中 `container_vector_test` 的 `vector<bool>(n)` 未清零**既有基线 bug**（§3.5，vector 任务范围，时好时坏），非 tree 回归 |
-| `cxx-audit all`（全量 8 项） | 整体 FAIL，明细见下；**tree 无自身新增项** |
-| `cxx-standardize --check`（2 个改动文件） | `processed: 2, failed: 0`（tidy 无失败）；`changed: 2` 为 clang-format 差异（按 lead 统一策略本轮不 `--apply`，全局排版由 lead 合并后一次性执行） |
+| `cxx-ci`（clean→configure→build→test） | **PASS**：configure/build 成功，ctest **57/57 通过**（含 `container_tree_test`），退出码 0 |
+| `cxx-audit all`（全量 8 项） | 整体 FAIL（3 项为**全仓既有基线**、1 项为**既有测试自身 UB**，tree 无自身新增项），逐项见下表 |
+| `cxx-standardize --check`（2 个改动文件） | `processed: 2, failed: 0`（tidy 无失败）；`changed: 2` 为 clang-format 差异（按 lead 统一策略本轮不 `--apply`，全局排版在合并后一次性执行） |
 
-cxx-audit 全量明细（如实记录）：
+cxx-audit 全量逐项（`config/audit.toml`，tidy 已改 `fail_on_warnings = false` 只报告）：
 
 | 检查 | 结果 | 说明 |
 | --- | --- | --- |
-| compat | FAIL：246 条命中 | **全仓既有基线**：规则集合（nested_class/cxx11/variadic_template 等）对移植代码的 GCC 结构普遍命中；tree.hpp 仅 3 条 `nested_class`（`_Reuse_or_alloc_node`/`_Alloc_node`/`_Rb_tree_impl`，C++98 合法且为保留 GCC 结构所必需） |
-| tidy | FAIL：55 文件、**0 个错误**、6974 个警告、3 条命令失败 | 全仓既有基线。tree.hpp 自身 **0 条直接 warning**（19 处出现均为其它测试 `bugprone-exception-escape` 的 `note:` 调用链）；container_tree_test.cpp 有 2 条 style 级建议，均为**原有代码**（`misc-include-cleaner` 直接包含、`readability-container-size-empty`）。3 条命令失败是 **clang-tidy-22 自身崩溃**（SIGBUS/SIGSEGV，NoLintDirectiveHandler/RenamerClangTidyCheck 栈），非代码错误 |
-| cpd | FAIL：135 组重复，最大 526 tokens / 83 行，涉及 49 文件 | 全仓既有基线（同一 GCC 源码族的模板结构必然相似）；tree.hpp 被计入多组（如 `_M_insert_*`、迭代器 operator++ 等 GCC 同构代码），属设计保留的预期结果 |
-| asan / ubsan / debug | **BUILT** | 三个变体均构建成功（产物 `build/audit-*/src/smoke`） |
-| asan-test / ubsan-test | FAIL：`ctest 没有找到任何测试（0 个用例）` | **基础设施问题**（非代码失败）：顶层 `CMakeLists.txt` 未调用 `enable_testing()`，`ctest` 在 build 根目录找不到 `src/` 子目录注册的用例；直接进入 `build/audit-asan/src`、`build/audit-ubsan/src` 运行 ctest 见 §3.3。建议 main 的顶层 CMakeLists 增加 `enable_testing()`（已报 lead） |
+| compat | FAIL：**220 条命中** | 全仓既有基线（规则集合对移植代码的 GCC 结构普遍命中；tree.hpp 仅 3 条 `nested_class`：`_Reuse_or_alloc_node`/`_Alloc_node`/`_Rb_tree_impl`，C++98 合法且为保留 GCC 结构所必需） |
+| tidy | **OK**：55 文件、0 错误、8133 警告（report-only） | 全仓既有基线（modernize/style 等对移植代码的强规则）；**tree.hpp 自身 0 条直接 warning**（19 处出现均为其它测试 `bugprone-exception-escape` 的 `note:` 调用链）；container_tree_test.cpp 的 2 条 style 建议均在**原有代码** |
+| cpd | FAIL：142 组重复，最大 526 tokens / 83 行，涉及 50 文件 | 全仓既有基线（同一 GCC 源码族的模板结构相似属保留设计的预期）；tree.hpp 被计入多组（迭代器/插入助手等同构代码） |
+| asan / ubsan / debug | **BUILT** | 三变体构建成功（`build/audit-*/src/smoke`） |
+| asan-test | **OK**：57/57 测试通过 | sanitizer 套件（ASan）全绿 |
+| ubsan-test | FAIL：56/57 | 唯一失败 = `container_set_test.cpp:219` —— 测试代码故意 `*reinterpret_cast<int*>(0)` 绑引用做类型别名检查，UBSan 报 `reference binding to null pointer`；main 基线同样报（§3.6），set 测试与 tree 无关 |
 
-### 3.3 sanitizer 测试（绕开上述 ctest 工作目录问题，直接执行）
+### 3.3 sanitizer 证据细化
 
-```bash
-cd wt/tree/build/audit-asan/src && ctest --output-on-failure
-# 57/57 通过（100%），含 container_tree_test（emplace 直构/移动/erase 返回值新路径）
-
-cd wt/tree/build/audit-ubsan/src && ctest --output-on-failure
-# 55/57 通过；2 项失败均为既有基线（§3.6）：
-#   container_set_test:219 —— 测试代码故意 `*reinterpret_cast<int*>(0)` 绑引用
-#     （类型别名检查），main 基线同样报同一 UBSan 错误；
-#   container_vector_test —— vector<bool>(n) 未清零的既有 bug（§3.5），非 UBSan 报错。
-```
-
-结论：ASan 下全部自测 57/57 干净；UBSan 下 tree 相关用例（container_tree_test、
-map/multimap/set/multiset）全部通过，无 tree 代码的 UBSan 报告。
+- ASan：直接 `cd build/audit-asan/src && ctest --output-on-failure` → **57/57 通过**，
+  含 `container_tree_test`（emplace 节点内就地构造、tree tag 移动构造/赋值、erase
+  返回 iterator、有状态分配器 false 分支、异常路径全在 ASan 下干净）。
+- UBSan：同一命令 → 56/57；失败项与 tree 无关（`container_set_test.cpp:219` 的
+  故意 null 引用，见上）。**tree 及 map/multimap/set/multiset 相关用例无任何 UBSan 报告**。
 
 ### 3.4 probe 家族（只验 tree 及下游）
 
 ```bash
 cd wt/tree/src
 python3.11 tools/probe/probe_headers.py --repo . --cxx g++ --cxx clang++
-# tree.hpp PASS；map/multimap/set/multiset/unordered_* PASS；88 项中 FAIL 5 项
-# 全部为 deque.hpp builtin 告警基线（deque 任务），无一项与 tree 相关
+# tree.hpp PASS；map/multimap/set/multiset/unordered_* PASS；FAIL 项全部为
+# deque.hpp builtin 告警基线（deque 任务），无一项与 tree 相关
 python3.11 tools/probe/probe_include_order.py --repo . --cxx g++ --cxx clang++
-# 3919 项中 FAIL 52 项，全部为 vector.hpp/array.hpp 缺 <stdexcept>（length_error）
-# 等既有基线，无一项与 tree 相关
+# FAIL 项全部为 vector.hpp/array.hpp 缺 <stdexcept>（length_error）等既有基线，
+# 无一项与 tree 相关
 python3.11 tools/probe/probe_modes.py --repo . --cxx clang++
-# 220 项中 FAIL 104 项，告警全部来自 deque.hpp:2338 的
-# __has_trivial_destructor deprecated（clang++ 21/22，既有基线）；tree.hpp 自身 0 告警
+# FAIL 项告警全部来自 deque.hpp:2338 `__has_trivial_destructor` deprecated
+# （clang++ 21/22 既有基线）；tree.hpp 自身 0 告警
 ```
 
-### 3.5 基线 bug 证据：`vector<bool>(n)` 未清零（与 tree 无关）
+### 3.5 历史基线 bug（已由其它任务修复，非 tree 回归）
 
-症状：`container_vector_test:973  CHECK(h.size() == 8 && !h[0])` 偶发/时好时坏。
-最小复现（只包含 `cxx14/container/vector.hpp`，不含 tree 相关头）：
-
-```cpp
-cxx14::vector<bool> h(8);      // 标准语义：8 个 false
-// 实测（同一二进制多次运行）：h[0]=0, h[1]=1, h[7]=1 —— 分配的字未清零
-```
-
-根因（vector 任务范围）：`vector.hpp:2172` 的 `explicit vector(size_type __n)` 只调用
-`_M_initialize(__n)`（vector.hpp:2533，仅分配字、不填充），而 GCC 6.4 C++14 分支的
-同名构造是委托给 `vector(__n, false, __a)`（`stl_bvector.h:586-589`），由值构造清零。
-main 基线与本分支上该复现**完全相同**（`logs/tree-dev/vector_bool_bug_evidence.log`），
-已确认是 vector 的既存缺陷（lead 已指派 vector-dev，`fe69a3f` 待入 main），
-不是 tree.hpp 改造引入。tree.hpp 与该测试 TU 唯一交集是 `container.hpp` 聚合包含，
-未实例化任何 `_Rb_tree` 代码，无运行时影响。
+排查过程中 `container_vector_test:973` 曾偶发/时好时坏，根因确认**不是** tree：
+`cxx14::vector<bool>(n)` 默认构造只分配字、未清零（GCC 6.4 C++14 分支委托给
+`vector(n, false)` 清零，移植版 `vector.hpp:2172` 只调 `_M_initialize`）。
+最小复现（只 include `vector.hpp`）在 main 基线与本分支完全一致
+（`logs/tree-dev/vector_bool_bug_evidence.log`）。该缺陷已经 main `6d65cb5`
+（vector 任务：补位清零）修复，本轮最终 rebase 后 `container_vector_test` 稳定通过；
+`cxx-ci` 曾经的一次 56/57 即此基线 flake，与本改动无关。
 
 ### 3.6 基线噪声清单（均有 main 对照证据，非 tree 回归）
 
-| # | 现象 | 归属 |
+| # | 现象 | 归属/状态 |
 | --- | --- | --- |
-| 1 | 23 处 `-Wmismatched-new-delete`（move_* 5 个测试） | platform 任务（`move.hpp`） |
-| 2 | 2/4 C++14 diff 失败（deque/vector_array diff TU 编译失败于 `list.hpp` C++14 分支的 `__gnu_cxx::__aligned_membuf` 等未定义符号） | list 任务 |
-| 3 | windows：1 fatal（`sys/socket.h`）+ 17×`-Wlong-long` | platform 任务 |
-| 4 | `container_vector_test` 时好时坏（`vector<bool>` 未清零） | vector 任务（§3.5，待 `fe69a3f`） |
-| 5 | `container_set_test:219` UBSan null reference（测试自身故意构造） | 测试/负向基线（main 同） |
-| 6 | cxx-audit：compat 246 / tidy 6974 警告 + 3 条 clang-tidy-22 崩溃 / cpd 135 组 | 全仓既有基线（工具首次接入项目，待统一收敛） |
-| 7 | cxx-audit asan-test/ubsan-test 报 0 用例 | 顶层 CMakeLists 缺 `enable_testing()`（基础设施，已报 lead） |
+| 1 | 本机 gate 唯一红项：23 处 `-Wmismatched-new-delete`（move_* 5 个测试） | platform 任务（platform 分支合并后应消） |
+| 2 | windows：1 fatal（`diamond_resource_test.cpp: sys/socket.h`）+ 17×`-Wlong-long` | platform 任务 |
+| 3 | cxx-audit：compat 220 命中 / tidy 8133 警告（report-only，0 错误）/ cpd 142 组 | 全仓既有基线（工具首次接入，待统一收敛） |
+| 4 | cxx-audit ubsan-test：`container_set_test.cpp:219` 故意 null 引用 | 测试/负向基线（main 同；属 set 测试与工具口径，非 tree） |
 
 ### 3.7 tree 测试计数变化
 
 本轮在**不删现有用例**的前提下给 `src/tests/container_tree_test.cpp` 增补 4 组断言
-（文件 250 → 423 行；同一 TU，自测用例总数仍 54、ctest 57 项不变）：
+（文件 250 → 422 行；同一 TU，自测用例总数仍 54、ctest 57 项不变）：
 ① erase 返回 iterator（位置/区间/const_iterator）；
 ② tag 移动构造/移动赋值（O(1) 接管、源置空、自移动幂等）+ 分配器扩展构造；
 ③ 有状态分配器（`is_always_equal=false`）覆盖移动的 false_type 分支；
