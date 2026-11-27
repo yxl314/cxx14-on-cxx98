@@ -19,10 +19,30 @@
 
 #include <cstdio>
 
-/* C++11 扩展整型：用 __extension__ 抑制 -pedantic 的 long-long 告警。
-   库侧用 __extension__ 全特化支持这两个类型（见头文件 is_integral 注释）。 */
+/* C++11 扩展整型：long long 族在 -std=c++98 -pedantic 下的告警名与抑制方式
+   随编译器版本不同（实测：GCC 4.4.7 只认 __extension__；GCC 13.3 对
+   __extension__ 不认、需 -Wlong-long pragma；GCC 15.2 已放宽；Clang 22 的告警
+   名是 -Wc++11-long-long）。这里与库头采用同一分档策略。 */
+#if defined(__clang__)
+#define CXX14_TEST_LL_PUSH                                                    \
+	_Pragma("clang diagnostic push")                                          \
+		_Pragma("clang diagnostic ignored \"-Wc++11-long-long\"")
+#define CXX14_TEST_LL_POP _Pragma("clang diagnostic pop")
+#elif defined(__GNUC__)                                                       \
+	&& (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+#define CXX14_TEST_LL_PUSH                                                    \
+	_Pragma("GCC diagnostic push")                                            \
+		_Pragma("GCC diagnostic ignored \"-Wlong-long\"")
+#define CXX14_TEST_LL_POP _Pragma("GCC diagnostic pop")
+#else
+#define CXX14_TEST_LL_PUSH
+#define CXX14_TEST_LL_POP
+#endif
+
+CXX14_TEST_LL_PUSH
 __extension__ typedef long long tc_long_long;
 __extension__ typedef unsigned long long tc_unsigned_long_long;
+CXX14_TEST_LL_POP
 
 /* 自测用类型。放全局作用域，避免 clang -Wunused-member-function 对内链接类告警。 */
 

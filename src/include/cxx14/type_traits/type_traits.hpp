@@ -50,6 +50,34 @@
 
 #include <cstddef>
 
+/* ── long long 族的 -pedantic 告警抑制（编译器设施，按编译器/版本分档）──
+ *
+ * long long / unsigned long long 是 C++11 扩展类型，在 -std=c++98 -pedantic 下
+ * 会告警，但各编译器/版本的行为不一致（三端 + honor 主机 GCC 13.3 实测）：
+ *   - GCC 4.4.7：`__extension__` 可抑制，但不支持 diagnostic push/pop；
+ *   - GCC 13.3：`__extension__` **不**抑制，必须 `#pragma GCC diagnostic
+ *     ignored "-Wlong-long"`；GCC 15.2 已放宽（无需抑制）；
+ *   - Clang 22：告警名是 `-Wc++11-long-long`，需要 clang 专属 pragma。
+ * 因此统一用“guarded pragma + __extension__”：GCC 4.4 只靠 __extension__，
+ * GCC 4.6+ / Clang 用 diagnostic push/ignored/pop 把告警限定在 long long 表
+ * 的四段区域内（is_integral / is_signed / make_signed / make_unsigned）。
+ * 这两个宏是本模块内部设施，随文件结束不清理（宏名带 CXX14_DETAIL_ 前缀）。 */
+#if defined(__clang__)
+#define CXX14_DETAIL_LONG_LONG_PUSH                                           \
+	_Pragma("clang diagnostic push")                                          \
+		_Pragma("clang diagnostic ignored \"-Wc++11-long-long\"")
+#define CXX14_DETAIL_LONG_LONG_POP _Pragma("clang diagnostic pop")
+#elif defined(__GNUC__)                                                       \
+	&& (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+#define CXX14_DETAIL_LONG_LONG_PUSH                                           \
+	_Pragma("GCC diagnostic push")                                            \
+		_Pragma("GCC diagnostic ignored \"-Wlong-long\"")
+#define CXX14_DETAIL_LONG_LONG_POP _Pragma("GCC diagnostic pop")
+#else
+#define CXX14_DETAIL_LONG_LONG_PUSH
+#define CXX14_DETAIL_LONG_LONG_POP
+#endif
+
 namespace cxx14
 {
 
@@ -369,7 +397,8 @@ struct is_void
  *   - 标准 C++98 整型：bool、char、signed char、unsigned char、wchar_t、
  *     short、unsigned short、int、unsigned int、long、unsigned long；
  *   - 扩展整型 long long / unsigned long long：GCC/Clang 在 -std=c++98
- *     -pedantic 下对这两个类型名告警，用 __extension__ 压住（编译器设施）；
+ *     -pedantic 下对这两个类型名告警，用 guarded diagnostic pragma +
+ *     __extension__ 分档压住（编译器设施，见文件头部宏注释）；
  *   - char16_t / char32_t 是 C++11 类型，C++98 编译模式下不存在，不纳入。 */
 namespace detail
 {
@@ -433,6 +462,7 @@ struct is_integral_impl<unsigned long> : true_type
 {
 };
 
+CXX14_DETAIL_LONG_LONG_PUSH
 __extension__ template <>
 struct is_integral_impl<long long> : true_type
 {
@@ -442,6 +472,7 @@ __extension__ template <>
 struct is_integral_impl<unsigned long long> : true_type
 {
 };
+CXX14_DETAIL_LONG_LONG_POP
 } // namespace detail
 
 template <typename T>
@@ -527,10 +558,12 @@ struct is_signed_impl<long> : true_type
 {
 };
 
+CXX14_DETAIL_LONG_LONG_PUSH
 __extension__ template <>
 struct is_signed_impl<long long> : true_type
 {
 };
+CXX14_DETAIL_LONG_LONG_POP
 
 template <>
 struct is_signed_impl<char> : bool_constant<((char)-1 < 0)>
@@ -873,7 +906,7 @@ struct add_cv
  *   - 枚举不支持：C++98 无法取得枚举的底层类型（标准靠 __underlying_type
  *     内建，本模块不使用内建 trait），文档记为差异；
  *   - bool 是标准明确排除的类型（make_signed<bool> 无 type）；
- *   - long long 族按扩展类型纳入（__extension__ 压 -pedantic）；
+ *   - long long 族按扩展类型纳入（guarded pragma + __extension__ 压 -pedantic）；
  *   - wchar_t 的有符号性由实现决定，按 is_signed<wchar_t> 的结果映射；
  *   - 公开层保留 cv（std::make_signed<const int>::type 为 const int）。 */
 namespace detail
@@ -937,6 +970,7 @@ struct make_signed_impl<unsigned long>
 	typedef long type;
 };
 
+CXX14_DETAIL_LONG_LONG_PUSH
 __extension__ template <>
 struct make_signed_impl<long long>
 {
@@ -948,6 +982,7 @@ struct make_signed_impl<unsigned long long>
 {
 	typedef long long type;
 };
+CXX14_DETAIL_LONG_LONG_POP
 
 /* wchar_t 映射到与自身同宽的带符号类型：有符号实现取自身，无符号实现取 int
    （Linux 上是 32 位，int 同宽）。 */
@@ -1016,6 +1051,7 @@ struct make_unsigned_impl<unsigned long>
 	typedef unsigned long type;
 };
 
+CXX14_DETAIL_LONG_LONG_PUSH
 __extension__ template <>
 struct make_unsigned_impl<long long>
 {
@@ -1027,6 +1063,7 @@ struct make_unsigned_impl<unsigned long long>
 {
 	typedef unsigned long long type;
 };
+CXX14_DETAIL_LONG_LONG_POP
 
 template <>
 struct make_unsigned_impl<wchar_t>

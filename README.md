@@ -71,7 +71,7 @@ python3 src/tools/check_layout.py --repo src                  # 公开面布局�
 
 | 模块 | 对齐对象 | 规模与结果 | 文档 |
 |---|---|---|---|
-| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → 1667 行；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) |
+| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → 1704 行；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) |
 | `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → 2566 行；**62 等价 + 25 近似 + 5 不模拟**（92 行矩阵）；补齐 `atomic<T>/<T*>` 全部成员、4 形 CAS、fetch 族、37 个类型别名、10 个锁宏、全部自由函数/栅栏；新增测试 314 checks、负向 +9 | [`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md) |
 | `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → 838 行；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
 
