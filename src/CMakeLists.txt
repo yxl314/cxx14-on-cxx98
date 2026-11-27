@@ -24,7 +24,7 @@ target_include_directories(cxx14_smart_ptr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/i
 target_compile_options(cxx14_smart_ptr PUBLIC -Wall -Wextra -pedantic)
 target_link_libraries(cxx14_smart_ptr PUBLIC Threads::Threads)
 
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   enable_testing()
 
   # 自测自动发现：tests/ 根目录下的 *.cpp（tests/gcc 等子目录不参与）。

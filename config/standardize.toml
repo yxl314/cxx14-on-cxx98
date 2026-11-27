@@ -1,0 +1,40 @@
+# =============================================================================
+# cxx-standardize 配置（cxx_tools：/home/honor/桌面/code/cxx_tools）
+#
+# 用法（在仓库根执行）：
+#   cxx-standardize -c config/standardize.toml --check      # 只检查差异（不写源文件）
+#   cxx-standardize -c config/standardize.toml              # 生成 diff 与暂存
+#   cxx-standardize -c config/standardize.toml --apply      # 应用暂存结果
+#   cxx-standardize -c config/standardize.toml --check src/include/cxx14/container/vector.hpp
+#
+# 风格口径：C++ 标准库（libstdc++/GNU）风格的排版 + 命名约定，
+#   排版：config/clang-format；命名/静态检查：config/clang-tidy。
+#
+# 说明：
+#   * tidy_apply = false：命名/风格建议只报告、不自动改名（移植代码的标识符
+#     有语义，自动重命名风险高）；自动应用只做 clang-format 排版。
+#   * header_steps = false：不重排头文件成员区（会改 ABI/成员顺序）。
+#   * 编译数据库：优先复用 build/ci/compile_commands.json（先跑 cxx-ci
+#     -c config/ci.toml 生成），缺失时按 auto_compile_commands 现场生成。
+# =============================================================================
+[project]
+# 配置文件位于 config/，项目根为其上一级。
+root = ".."
+
+[standardize]
+paths = ["src/include", "src/src", "src/tests", "example"]
+exclude = ["src/third_party", "build", "ci-logs", "reports", ".standardize"]
+jobs = 4
+build_dir = "build/standardize"
+diff = "build/standardize/standardize.diff"
+stage_dir = "build/standardize/.stage"
+clang_format = "clang-format"
+clang_tidy = ["clang-tidy-22", "clang-tidy-21", "clang-tidy"]
+clang_format_config = "config/clang-format"
+clang_tidy_config = "config/clang-tidy"
+tidy = true
+format = true
+tidy_apply = false
+header_steps = false
+auto_compile_commands = true
+cmake = "cmake"

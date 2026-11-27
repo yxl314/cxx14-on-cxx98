@@ -1,0 +1,81 @@
+# =============================================================================
+# cxx-audit 配置（cxx_tools：/home/honor/桌面/code/cxx_tools）
+#
+# 全量开启：compat / tidy / cpd / asan / ubsan / debug / asan-test / ubsan-test
+# 用法（在仓库根执行）：
+#   cxx-audit -c config/audit.toml all
+#   cxx-audit -c config/audit.toml --check-config
+#
+# 注意：ASan/UBSan 由编译器提供（本机 g++15.2 / clang++21）；el6 的 g++4.4.7
+# 不支持 sanitizer，Windows 上 asan/ubsan 由工具记为平台不支持（SKIPPED）。
+# =============================================================================
+[project]
+name = "cxx14_on_cxx98"
+# 配置文件位于 config/，项目根为其上一级。
+root = ".."
+sources = ["src"]
+excludes = ["build", "ci-logs", "reports", ".git", "src/third_party", "src/build"]
+build_system = "cmake"
+project_file = "src/CMakeLists.txt"
+build_dir = "build/audit"
+# 静态库目标（tests 目标随构建变体全部构建，由 [test] 驱动运行）。
+target = "smoke"
+jobs = 4
+
+[tidy]
+clang_tidy = ["clang-tidy-22", "clang-tidy-21", "clang-tidy"]
+report = "reports/clang-tidy.txt"
+fail_on_warnings = true
+db_stale_policy = "regenerate"
+# 全量打开全部检查组。
+[tidy.groups]
+null_pointer = true
+uninitialized = true
+memory = true
+lifetime = true
+integer = true
+common_bugs = true
+bounds_ub = true
+performance = true
+compiler_warnings = true
+modernize = true
+style = true
+
+[cpd]
+dirs = ["src/include", "src/src", "src/tests"]
+excludes = ["src/third_party"]
+min_tokens = 70
+report = "reports/cpd.txt"
+
+[compat]
+rules = ["enum_class", "nested_class", "lambda", "rvalue_ref", "move",
+         "variadic_template", "std_concurrency", "cxx11"]
+report = "reports/compat.txt"
+
+[asan]
+build_dir = "build/audit-asan"
+compiler = "g++"
+cxxflags = ["-fsanitize=address", "-fno-omit-frame-pointer", "-g"]
+ldflags = ["-fsanitize=address"]
+
+[ubsan]
+build_dir = "build/audit-ubsan"
+compiler = "g++"
+cxxflags = ["-fno-sanitize-recover=all", "-fno-omit-frame-pointer", "-g"]
+ldflags = []
+checks = ["undefined"]
+
+[debug]
+build_dir = "build/audit-debug"
+compiler = "g++"
+cxxflags = ["-g"]
+
+[test]
+# CTest 集成：asan-test / ubsan-test 在 sanitizer 构建目录构建全部目标并运行 ctest。
+framework = "ctest"
+args = ["--output-on-failure"]
+report_asan = "reports/test-asan.txt"
+report_ubsan = "reports/test-ubsan.txt"
+
+[reports]
+dir = "reports"

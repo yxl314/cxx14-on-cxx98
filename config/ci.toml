@@ -1,0 +1,24 @@
+# =============================================================================
+# cxx-ci 配置（cxx_tools：/home/honor/桌面/code/cxx_tools）
+# 用法（在仓库根执行）：cxx-ci -c config/ci.toml
+# =============================================================================
+name = "cxx14_on_cxx98"
+jobs = 4
+source_dir = "src"
+build_system = "cmake"
+project_file = "src/CMakeLists.txt"
+build_dir = "build/ci"
+configure_args = ["-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
+
+[project]
+root = ".."
+
+[tools]
+cmake = "cmake"
+ctest = "ctest"
+
+[output]
+dir = "ci-logs"
+
+[test]
+framework = "ctest"

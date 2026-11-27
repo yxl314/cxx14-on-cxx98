@@ -14,3 +14,15 @@ build-*/
 compile_commands.json
 *.swp
 *~
+
+# cxx_tools 产物
+ci-logs/
+reports/
+.standardize/
+build/standardize/
+build/audit/
+build/audit-*/
+
+# Python 缓存
+__pycache__/
+*.pyc
