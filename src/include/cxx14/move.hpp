@@ -9,8 +9,8 @@
 //   要把它们改成纯 C++98，最大的障碍之一是“移动语义”：C++98 没有右值引用，
 //   也就没有 T(T&&) / T& operator=(T&&) / std::move / std::forward。
 //
-//   本头用“显式标记 + 载体 + 调用点糖”三件套，把 C++14 的移动调用点形状
-//   一一对应地复刻出来，使 GCC 源码可以逐行改造：
+//   本头用“显式标记 + 持有式载体 + 调用点糖”复刻 C++14 的移动调用点形状，
+//   使 GCC 源码可以逐行改造：
 //
 //     C++14 源码                       改造后的 C++98 源码
 //     -----------------------------     ------------------------------------
@@ -21,70 +21,69 @@
 //     return std::move(__x);       ->   return cxx14::move(__x);
 //
 // 构件
-//   1) tag<T>    调用点标记，不拥有对象。
-//                只把“这个 T& 可以被窃取”这件事带到调用点上，开销 = 一个指针。
-//                - explicit tag(T&)：只能由 move() 显式产生，禁止隐式转换；
-//                - T& get() const：即使是 const tag<T>&，get() 仍返回可写的 T&，
-//                  因为“被标记的对象”必须允许被搬空（这正是移动的本意）。
-//   2) rvalue<T> 载体 / 工厂返回值类型，派生自 tag<T>，拥有一个堆上的 T。
-//                用于“函数按值返回一个（可能不可拷贝的）对象”这类 C++14 里靠
-//                移动构造完成的场景：返回载体只搬指针，不拷贝 T；载体未被消费时
-//                析构自动 delete 堆对象；被 T 的移动构造消费后，堆对象只剩空壳
-//                （资源已被窃走），此时 delete 空壳是安全的。
-//                - explicit rvalue(T*)：接管一个已经 new 好的对象；
-//                - explicit rvalue(T&)：把左值复制（构造）到堆上；
-//                - 复制即转移：C++98 没有移动构造，载体复制 = 所有权转移，
-//                  源载体指针被置空；
-//                - T* release()：交出所有权并置空，调用方负责 delete。
-//   3) move(x)   调用点语法糖。
+//   1) tag<T>    调用点标记，不拥有对象；只有一个指针，开销 ≈ 0。
+//                - explicit tag(T&)：只能由 move() 显式产生；
+//                - T& get() const：即使 const tag<T>&，get() 仍返回可写 T&
+//                  （被标记的对象必须允许被搬空）。
+//   2) rvalue<T> 持有式载体（工厂返回值形态），派生自 tag<T>：
+//                **T 就地对齐存储在载体内部**（move_detail::aligned_buffer），
+//                载体自身不再额外 new 一个堆对象 —— 这是与早期实现最重要的
+//                区别（零额外堆分配）。
+//                - explicit rvalue(T*)：接管堆对象（窃取内容后释放堆壳）；
+//                - explicit rvalue(T&)：**构造即窃取**（T 有 tag 移动构造就用
+//                  移动，否则退化为拷贝），源对象进入“有效但内容未指定”状态；
+//                - rvalue(const tag<T>&)：非 explicit，从 tag 窃取，使
+//                  `rvalue<T> d = cxx14::move(x);` 这种“存包装”copy-init 合法；
+//                - rvalue(const rvalue&)：复制即转移（源载体被搬空）；
+//                - T* release()：把内容搬回堆并交出所有权（调用方 delete）；
+//                - 未被消费时析构回收存储里的对象。
+//   3) move_traits<T>  公开定制点：steal_from / destroy / move_to_heap。
+//                默认真实实现按“T 是否有 tag 移动构造”分派（窃取 or 拷贝）；
+//                没有 tag 移动构造又不可拷贝的类型，特化 move_traits<T> 即可
+//                接入自定义转移协议（同参考项目 libs 的做法）。
+//   4) move(x)   调用点语法糖：
 //                - move(T&)      -> tag<T>；
-//                - move(tag<T>)  -> tag<T>（幂等：GCC 源码里“在移动构造中再次
-//                  std::move 转调基类/成员”的写法可以原样保留）。
-//                - 对 const 左值、字面量故意不提供可用重载，所以“移动一个
-//                  const 对象”在 move() 调用点就是编译错误。
+//                - move(tag<T>)  -> tag<T>（幂等）。
+//                - const 左值/字面量故意没有可用重载（移动 const 是错误）。
 //
 // 必须遵守的使用契约
-//   * 载体必须**直接初始化**：
-//         cxx14::rvalue<X> r(new X(...));      // 对：直接初始化
-//         cxx14::rvalue<X> r = new X(...);     // 错：rvalue(T*) 是 explicit
-//     强制直接初始化，是为了让“接管堆对象”这一步必须是显式的，防止误把指针
-//     当作值来拷贝。
-//   * 移动后源对象“有效但内容未指定”：
-//         写移动构造/移动赋值的人必须把源对象的资源置空（指针置 0、尺寸置 0
-//         等），使源对象仍然可以安全析构、可以再次赋值；但**不能假设它保留
-//         原值**。对载体而言，搬空堆对象里的资源也正是载体析构能安全 delete
-//         空壳的前提。
-//   * 只有 move() 能产生 tag<T>（tag 的构造是 explicit 的）；tag 不拥有对象，
-//     不要保存 tag 并让它比被标记的对象活得更久。move() 返回的 tag 只是“这一
-//     条完整表达式内”的借用凭证。
-//   * 不要把载体切片成 tag<T> 后长期保存：载体析构会 delete 堆对象，届时 tag
-//     会悬空。需要长期保存资源请用 release()。
+//   * 载体与 tag 都要注意生命周期：tag 只是“一条完整表达式内”的借用凭证；
+//     需要跨语句保存用 rvalue<T>（存包装）或 T 本身。
+//   * 移动后源对象“有效但内容未指定”：写移动构造/赋值的人必须把源资源置空。
+//   * 移动语义不是语言自动提供的：被移动类型需实现
+//         T(const cxx14::tag<T>&);  T& operator=(const cxx14::tag<T>&);
+//     或特化 cxx14::move_traits<T>。
+//   * C++98 的 copy-init `T d = f()`（f 返回载体）仍不可用：它要求 T 的拷贝
+//     构造可访问（C++98 8.5/14，即便拷贝被省略）。请用直接初始化
+//         T d(f());
+//     或先存包装再消费
+//         rvalue<T> w = f();  T d(w);
+//     （参考项目 libs 的《移动语义》文档对这几种形态有同样的结论。）
 //
 // 已知局限
-//   * 没有引用折叠、没有完美转发：本模块不提供 forward；移植 GCC 源码时，原
-//     std::forward 的调用点按“const 引用 + 值传递”改写即可。
-//   * 载体把对象搬到堆上，比真正的移动多一次 new/delete —— 这是 C++98 复刻的
-//     固有代价，只应用在“必须穿越函数返回值”的地方，普通传参直接用 tag<T>。
-//   * 不提供 tag<Derived> -> tag<Base> 的跨类型转换：移植时写
+//   * 没有引用折叠、没有完美转发（不提供 forward）。
+//   * 过对齐类型（alignment > 16，如部分 SIMD 类型）不在支持范围；普通
+//     标量/指针/类类型（含 long double、unique_ptr、shared_ptr）都覆盖。
+//   * 不提供 tag<Derived> -> tag<Base> 的跨类型转换；移植时写
 //         cxx14::move(static_cast<Base&>(derived));
-//   * 也没有把 tag<T> 隐式转换回 T& 的“方便转换”：那会让
-//     T y(cxx14::move(x)) 在拷贝构造与移动构造之间产生二义性，必须保持显式。
-//   * 移动语义不是语言自动提供的：被移动类型必须自己实现
-//         T(const cxx14::tag<T>&);  T& operator=(const cxx14::tag<T>&);
-//   * 本头不依赖 type_traits.hpp（该模块独立演进），自带最小的
-//     enable_if / is_const / is_tag_impl 实现，可单独 include 编译。
+//   * 不把 tag<T> 隐式转换回 T&（会造成拷贝/移动重载二义性），保持显式。
+//   * 本头不依赖 type_traits.hpp，自带最小元编程设施，可单独 include 编译。
 // ===========================================================================
+
+#include <cstddef>
+#include <new>
 
 namespace cxx14
 {
 
-// 前置声明：下面的判定 trait 需要在不完整类型上做偏特化。
+// 前置声明：下面的判定 trait / 载体需要在不完整类型上做偏特化。
 template<typename T> class tag;
 template<typename T> class rvalue;
+template<typename T> struct move_traits;
 
 // 本模块私有的最小元编程设施。
 // 注意：这里**故意**不定义 cxx14::true_type / cxx14::enable_if 等公共名字，
-// 以免与将来（或并行的）type_traits.hpp 冲突。
+// 以免与 type_traits.hpp 冲突。
 namespace move_detail
 {
 
@@ -109,7 +108,6 @@ template<typename T> struct remove_cv<const T> { typedef typename remove_cv<T>::
 template<typename T> struct remove_cv<volatile T> { typedef typename remove_cv<T>::type type; };
 
 // tag 形态判定：tag<U> 与“载体”rvalue<U> 都算 tag 形态（载体派生自 tag）。
-// 公开 trait is_tag<> 用它；move(T&) 的排除条件也用它。
 template<typename T> struct is_tag_impl : false_type { };
 template<typename T> struct is_tag_impl<tag<T> > : true_type { };
 template<typename T> struct is_tag_impl<rvalue<T> > : true_type { };
@@ -118,7 +116,114 @@ template<typename T> struct is_tag_impl<rvalue<T> > : true_type { };
 template<typename T> struct is_rvalue_impl : false_type { };
 template<typename T> struct is_rvalue_impl<rvalue<T> > : true_type { };
 
+// ---------------------------------------------------------------------------
+// 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
+// ---------------------------------------------------------------------------
+// C++98 没有 alignof：GCC/Clang 用扩展 __alignof__，其它编译器退化为 8。
+// 对齐值映射到“对齐不小于它的基础类型”，用 union 抬高存储的对齐。
+#if defined(__GNUC__) || defined(__clang__)
+# define CXX14_MOVE_ALIGNOF(T) __alignof__(T)
+#else
+# define CXX14_MOVE_ALIGNOF(T) 8
+#endif
+
+template<std::size_t _A>
+struct align_holder { typedef long double type; };	// 兜底：按 16 对齐
+template<> struct align_holder<1> { typedef char type; };
+template<> struct align_holder<2> { typedef short type; };
+template<> struct align_holder<4> { typedef int type; };
+template<> struct align_holder<8> { typedef double type; };
+template<> struct align_holder<16> { typedef long double type; };
+
+// T 的原始存储：大小 = sizeof(T)，对齐 = alignof(T)（>16 时按 16 兜底）。
+template<typename T>
+union aligned_buffer
+{
+	char _M_bytes[sizeof(T)];
+	typename align_holder<CXX14_MOVE_ALIGNOF(T)>::type _M_align;
+};
+
+// ---------------------------------------------------------------------------
+// “T 是否能由 tag<T> 直接初始化”检测（即 T 是否实现了 tag 移动构造）。
+// 探测放在函数形参类型里：`sizeof(T(*(tag<T>*)0))` 是直接初始化表达式，
+// 无效时触发替换失败（SFINAE），于是落到省略号重载。
+// ---------------------------------------------------------------------------
+struct yes_type { char _M_pad[2]; };
+struct no_type  { char _M_pad; };
+
+template<typename T>
+struct has_tag_ctor
+{
+	template<typename U>
+	static yes_type test(char (*)[sizeof(U(*(tag<U>*)0))]);
+
+	template<typename U>
+	static no_type test(...);
+
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+};
+
+// 窃取分派：有 tag 移动构造 -> 移动构造（源被搬空）；否则退化为拷贝构造。
+template<bool _HasTagCtor>
+struct steal_dispatch
+{
+	template<typename T>
+	static void apply(T* __dst, T& __src)
+	{ ::new (static_cast<void*>(__dst)) T(__src); }
+};
+
+template<>
+struct steal_dispatch<true>
+{
+	template<typename T>
+	static void apply(T* __dst, T& __src)
+	{ ::new (static_cast<void*>(__dst)) T(tag<T>(__src)); }
+};
+
+// 搬回堆（release 用）：同上分派，返回新的堆对象由调用方负责 delete。
+template<bool _HasTagCtor>
+struct heap_dispatch
+{
+	template<typename T>
+	static T* apply(T& __src) { return new T(__src); }
+};
+
+template<>
+struct heap_dispatch<true>
+{
+	template<typename T>
+	static T* apply(T& __src) { return new T(tag<T>(__src)); }
+};
+
 } // namespace move_detail
+
+// ---------------------------------------------------------------------------
+// move_traits<T>：公开定制点（默认实现 + 全部转移操作的分派）
+// ---------------------------------------------------------------------------
+// 默认按“T 有没有 tag 移动构造”分派；既没有 tag 移动构造、又不可拷贝的类型，
+// 可特化本模板接入自己的转移协议：
+//   template<> struct cxx14::move_traits<MyResource> {
+//       static void steal_from(MyResource* dst, MyResource& src) { ... }
+//       static void destroy(MyResource* p) { ... }
+//       static MyResource* move_to_heap(MyResource& src) { ... }
+//   };
+template<typename T>
+struct move_traits
+{
+	static void steal_from(T* __dst, T& __src)
+	{
+		move_detail::steal_dispatch<
+			move_detail::has_tag_ctor<T>::value>::apply(__dst, __src);
+	}
+
+	static void destroy(T* __p) { __p->~T(); }
+
+	static T* move_to_heap(T& __src)
+	{
+		return move_detail::heap_dispatch<
+			move_detail::has_tag_ctor<T>::value>::apply(__src);
+	}
+};
 
 // ---------------------------------------------------------------------------
 // tag<T>：调用点标记，不拥有对象
@@ -135,68 +240,113 @@ public:
 	T& get() const { return *_M_ptr; }
 
 protected:
-	// 供载体（rvalue<T>）用“已 new 好的对象”直接构造基类。
+	// 供载体（rvalue<T>）指向自己的内部存储。
 	explicit tag(T* p) : _M_ptr(p) { }
 
-	// mutable：载体的“复制即转移”需要在 const rvalue& 形参上把源载体的指针
-	// 置空；对普通 tag 而言本字段只读不写。
+	// mutable：载体的“复制即转移”需要在 const 形参上把源载体置空；
+	// 对普通 tag 而言本字段只读不写。
 	mutable T* _M_ptr;
 };
 
 // ---------------------------------------------------------------------------
-// rvalue<T>：拥有堆上 T 对象的载体（工厂返回值形态）
+// rvalue<T>：持有式载体（工厂返回值形态），T 就地存放在载体内部
 // ---------------------------------------------------------------------------
 template<typename T>
 class rvalue : public tag<T>
 {
 public:
-	// 接管一个已经 new 好的对象；explicit，故载体必须直接初始化。
-	explicit rvalue(T* p) : tag<T>(p) { }
-
-	// 把左值复制（构造）到堆上；同样 explicit。
-	// 注意：只有可拷贝的 T 才能用这个构造；不可拷贝的 T 用 rvalue(T*)。
-	explicit rvalue(T& v) : tag<T>(new T(v)) { }
-
-	// 复制即转移：C++98 没有移动构造，载体复制 = 所有权转移，
-	// 源载体被置空（mutable，所以 const 形参也能清空）。
-	rvalue(const rvalue& o) : tag<T>(o._M_ptr)
+	// 接管一个已经 new 好的对象（兼容旧调用点）：把内容窃取进内部存储，
+	// 然后释放堆壳。注意：这只在调用方已经持有堆对象时使用；make_unique 等
+	// 工厂已改为“先构造局部对象再窃取”，不再产生堆壳。
+	explicit rvalue(T* __p) : tag<T>(0), _M_live(false)
 	{
-		o._M_ptr = 0;
+		move_traits<T>::steal_from(_M_storage(), *__p);
+		tag<T>::_M_ptr = _M_storage();
+		_M_live = true;
+		delete __p;
 	}
 
-	// 赋值同样是转移：先释放自己拥有的对象，再接管源载体的对象，最后把源
-	// 载体置空。自赋值时什么也不做（否则会把自己的对象删掉）。
-	rvalue& operator=(const rvalue& o)
+	// 构造即窃取：从可移动/可拷贝的左值取得内容；源对象进入未指定态。
+	explicit rvalue(T& __v) : tag<T>(0), _M_live(false)
 	{
-		if (this != &o)
+		move_traits<T>::steal_from(_M_storage(), __v);
+		tag<T>::_M_ptr = _M_storage();
+		_M_live = true;
+	}
+
+	// 从调用点标记窃取：非 explicit，因此
+	//     cxx14::rvalue<T> d = cxx14::move(x);
+	// 这种 copy-init“存包装”形态合法（与参考实现 libs 一致）。
+	rvalue(const tag<T>& __o) : tag<T>(0), _M_live(false)
+	{
+		move_traits<T>::steal_from(_M_storage(), __o.get());
+		tag<T>::_M_ptr = _M_storage();
+		_M_live = true;
+	}
+
+	// 复制即转移：C++98 没有移动构造，载体复制 = 所有权转移，源载体被搬空。
+	rvalue(const rvalue& __o) : tag<T>(0), _M_live(false)
+	{
+		if (__o._M_live)
 		{
-			delete this->_M_ptr;
-			this->_M_ptr = o._M_ptr;
-			o._M_ptr = 0;
+			move_traits<T>::steal_from(_M_storage(), __o.get());
+			tag<T>::_M_ptr = _M_storage();
+			_M_live = true;
+			__o._M_reset();
+		}
+	}
+
+	// 赋值同样是转移：先销毁自己持有的对象，再搬空源载体。自赋值无操作。
+	rvalue& operator=(const rvalue& __o)
+	{
+		if (this != &__o)
+		{
+			_M_reset();
+			if (__o._M_live)
+			{
+				move_traits<T>::steal_from(_M_storage(), __o.get());
+				tag<T>::_M_ptr = _M_storage();
+				_M_live = true;
+				__o._M_reset();
+			}
 		}
 		return *this;
 	}
 
-	// 未被消费时析构回收：delete 堆上的 T。
-	// 若已被消费（T 的移动构造已把堆对象的资源窃走），delete 的只是安全空壳。
-	~rvalue()
-	{
-		delete this->_M_ptr;
-	}
+	// 未被消费时析构回收内部存储里的对象。
+	~rvalue() { _M_reset(); }
 
-	// 交出所有权：返回堆对象指针并把载体置空，调用方负责 delete。
+	// 交出所有权：把内容搬回堆并返回指针，调用方负责 delete。
 	T* release()
 	{
-		T* p = this->_M_ptr;
-		this->_M_ptr = 0;
-		return p;
+		T* __p = move_traits<T>::move_to_heap(*tag<T>::_M_ptr);
+		_M_reset();
+		return __p;
 	}
 
 	// 载体是否仍持有对象（转移/release 之后为 true）。
-	bool empty() const { return this->_M_ptr == 0; }
+	bool empty() const { return !_M_live; }
 
-	// 说明：载体只有一个指针状态，统一放在基类 tag<T>::_M_ptr 里；
-	// 复制/赋值已在上面显式定义为“转移”，所以不需要额外成员。
+private:
+	// 内部存储地址（未构造状态也可取地址）。
+	T* _M_storage()
+	{ return static_cast<T*>(static_cast<void*>(&_M_buf)); }
+
+	// 销毁存储中的对象并置为空态。
+	// const：载体复制/赋值是“从 const 源搬空”，与 tag<T>::get() 的
+	// const 可写语义一致（_M_live 因此是 mutable）。
+	void _M_reset() const
+	{
+		if (_M_live)
+		{
+			move_traits<T>::destroy(tag<T>::_M_ptr);
+			_M_live = false;
+			tag<T>::_M_ptr = 0;
+		}
+	}
+
+	move_detail::aligned_buffer<T> _M_buf;
+	mutable bool _M_live;
 };
 
 // ---------------------------------------------------------------------------
@@ -221,11 +371,11 @@ inline rvalue<T> make_rvalue(T* p)
 	return rvalue<T>(p);
 }
 
-// 把可拷贝的左值复制到堆上（不可拷贝的 T 不要调用这个）。
+// 把可拷贝的左值复制进载体（构造一个副本；不可拷贝的 T 不要调用）。
 template<typename T>
 inline rvalue<T> make_rvalue_copy(T& v)
 {
-	return rvalue<T>(v);
+	return rvalue<T>(new T(v));
 }
 
 // ---------------------------------------------------------------------------

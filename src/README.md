@@ -202,3 +202,6 @@ shared_ptr/smoke）；`gcc_tests` **不注册为 ctest 用例**——它的退�
 当前 8 个 FAIL-LIB 会让 `ctest` 变红，因此只保留 custom target，ctest 保持全绿，
 GCC 测试集的失败仍由运行器报告体现。修完 FAIL-LIB 后可自行把它加回
 `add_test(NAME gcc_tests ...)`。
+
+> `make_unique` 的载体用法矩阵见 [`docs/移植说明.md`](../docs/移植说明.md)：
+> 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。

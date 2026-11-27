@@ -11,7 +11,7 @@
 | 命名空间 | 全部为 `cxx14::`（源自 GCC 源码的 `std` → `cxx14`） |
 | 编译器要求 | 只需支持 **C++98** 的编译器（g++ / clang++ 双验证） |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
-| 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue）、可变参数（typelist + 定元数构造）、原子锁（GCC/Clang 内建 + 锁退化） |
+| 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点）、可变参数（typelist + 定元数构造）、原子锁（GCC/Clang 内建 + 锁退化） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 60.5%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |

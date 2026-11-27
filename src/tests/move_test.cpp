@@ -341,6 +341,37 @@ int main()
 	}
 	CHECK(g_nc_live == 0);
 
+	// ---- 7.5) "存包装"形态：rvalue<T> r = cxx14::move(x) -----------------
+	// 参考实现在 rvalue 上提供非 explicit 的 rvalue(const tag<T>&) 构造，
+	// 使 copy-init 的存包装形态合法：载体自身可拷贝（拷贝=转移），
+	// 因此最终那次"载体拷贝"不涉及 T 的拷贝构造（T 不可拷贝也能用）。
+	{
+		NonCopyable src(77);
+		CHECK(src.value() == 77);
+		CHECK(g_nc_live == 1);
+
+		// copy-init：cxx14::move(src) 返回 tag<NonCopyable>，经非 explicit
+		// 构造转成载体；随后载体再拷贝初始化 r（拷贝构造=转移）。
+		cxx14::rvalue<NonCopyable> r = cxx14::move(src);
+		CHECK(src.value() == -1);            // 源已被窃取（内容未指定）
+		CHECK(r.get().value() == 77);
+		CHECK(g_nc_live == 2);               // src + 载体内的对象
+
+		// 载体 -> 目标对象：直接初始化消费（触发 tag 移动构造）
+		NonCopyable dst(r);
+		CHECK(dst.value() == 77);
+		CHECK(g_nc_live == 3);               // src + 载体内对象 + dst
+
+		// 未消费的载体析构时回收自己持有的对象
+		{
+			cxx14::rvalue<NonCopyable> r2 = cxx14::move(dst);
+			CHECK(dst.value() == -1);
+			CHECK(r2.get().value() == 77);
+		}
+		// src + r 持有的"被搬空"对象 + dst：r2 析构回收了它持有的对象
+		CHECK(g_nc_live == 3);
+	}
+
 	// ---- 8) 判定 trait ---------------------------------------------------
 	{
 		CHECK(cxx14::is_tag<cxx14::tag<int> >::value == 1);

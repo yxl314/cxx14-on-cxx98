@@ -1192,8 +1192,9 @@ using std::size_t;
     make_unique()
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      return cxx14::rvalue<__obj>(new __obj(
-	cxx14::variadic::construct<_Tp, cxx14::null_type>::apply()));
+      __obj __p(
+	cxx14::variadic::construct<_Tp, cxx14::null_type>::apply());
+      return cxx14::rvalue<__obj>(__p);
     }
 
   /// make_unique for single objects（1~8 元，固定元数展开）
@@ -1203,8 +1204,9 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef CXX14_TYPELIST_1(_A1) __args;
-      return cxx14::rvalue<__obj>(new __obj(
-	variadic::construct<_Tp, __args>::apply(__a1)));
+      __obj __p(
+	variadic::construct<_Tp, __args>::apply(__a1));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2>
@@ -1213,8 +1215,9 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef CXX14_TYPELIST_2(_A1, _A2) __args;
-      return cxx14::rvalue<__obj>(new __obj(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2)));
+      __obj __p(
+	variadic::construct<_Tp, __args>::apply(__a1, __a2));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3>
@@ -1223,8 +1226,9 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef CXX14_TYPELIST_3(_A1, _A2, _A3) __args;
-      return cxx14::rvalue<__obj>(new __obj(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3)));
+      __obj __p(
+	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -1235,8 +1239,9 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef CXX14_TYPELIST_4(_A1, _A2, _A3, _A4) __args;
-      return cxx14::rvalue<__obj>(new __obj(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4)));
+      __obj __p(
+	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -1247,9 +1252,10 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5) __args;
-      return cxx14::rvalue<__obj>(new __obj(
+      __obj __p(
 	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5)));
+						__a5));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -1261,9 +1267,10 @@ using std::size_t;
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
 			      CXX14_TYPELIST_1(_A6) >::type __args;
-      return cxx14::rvalue<__obj>(new __obj(
+      __obj __p(
 	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6)));
+						__a5, __a6));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -1276,9 +1283,10 @@ using std::size_t;
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
 			      CXX14_TYPELIST_2(_A6, _A7) >::type __args;
-      return cxx14::rvalue<__obj>(new __obj(
+      __obj __p(
 	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6, __a7)));
+						__a5, __a6, __a7));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -1292,9 +1300,10 @@ using std::size_t;
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
       typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
 			      CXX14_TYPELIST_3(_A6, _A7, _A8) >::type __args;
-      return cxx14::rvalue<__obj>(new __obj(
+      __obj __p(
 	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6, __a7, __a8)));
+						__a5, __a6, __a7, __a8));
+      return cxx14::rvalue<__obj>(__p);
     }
 
   /// make_unique for arrays of unknown bound
@@ -1304,7 +1313,8 @@ using std::size_t;
     {
       typedef typename _MakeUniq<_Tp>::__array __obj;
       typedef typename remove_extent<_Tp>::type __elem;
-      return cxx14::rvalue<__obj>(new __obj(new __elem[__num]()));
+      __obj __p(new __elem[__num]());
+      return cxx14::rvalue<__obj>(__p);
     }
 
   /// Disable make_unique for arrays of known bound（GCC 用 = delete + 变参、
