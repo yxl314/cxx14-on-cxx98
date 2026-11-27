@@ -176,7 +176,8 @@ template <typename _Tp>
 class has_equal_operator
 {
 	template <typename _U>
-	static char __test(char (*)[sizeof(*(_U *)0 == *(_U *)0) ? 1 : 1]);
+	static char __test(char (*)[sizeof(*(static_cast<_U *>(0))
+								   == *(static_cast<_U *>(0)))]);
 	template <typename _U>
 	static long __test(...);
 
@@ -223,11 +224,11 @@ void test_type_aliases()
 void test_no_comparison_operators()
 {
 	// 探针自检：std::queue 在 C++98 标准里提供 operator==，探针应能检出
-	CXX14_CHECK(has_equal_operator<std::queue<int> >::value);
+	CXX14_CHECK(has_equal_operator<std::queue<int> >::value == 1);
 	// 本库：GCC 6.4 / C++14 口径不提供
-	CXX14_CHECK(!has_equal_operator<cxx14::priority_queue<int> >::value);
+	CXX14_CHECK(has_equal_operator<cxx14::priority_queue<int> >::value == 0);
 	// 与 std::priority_queue 行为一致（<queue> 已包含）
-	CXX14_CHECK(!has_equal_operator<std::priority_queue<int> >::value);
+	CXX14_CHECK(has_equal_operator<std::priority_queue<int> >::value == 0);
 }
 
 // ---------------------------------------------------------------------------
