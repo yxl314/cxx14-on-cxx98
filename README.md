@@ -17,9 +17,9 @@
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |
 | 本项目自测 | `ctest` **13/13 通过**（11 个自测 + GCC 测试集 gate + 负向测试 gate） |
 | 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
-| 负向测试 | `src/tests/negative/` **21** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
+| 负向测试 | `src/tests/negative/` **32** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
 | 参考对照 | 深读参考工程 `libs` 的移动语义 / 可变参数模块并落地优化（对照结论与三端实测见 [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md)、[`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md)） |
-| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：11 个自测全过、**0 警告**、valgrind 无泄漏、GCC 原生测试重放 **68/68**、负向测试 21/21，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
+| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：11 个自测全过、**0 警告**、valgrind 无泄漏、GCC 原生测试重放 **68/68**、负向测试 32/32，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
 
 ## 目录
 
@@ -68,7 +68,7 @@ python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（�
 
 实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：11 个自测程序
 **0 警告**通过，`diamond_resource_test` 在 `-O0/-O1/-O2/-O3` 各 3 轮均通过，
-valgrind 0 error/0 leak，GCC 原生测试重放 68/68，负向测试 21/21。
+valgrind 0 error/0 leak，GCC 原生测试重放 68/68，负向测试 32/32。
 
 ## 工作流约定
 

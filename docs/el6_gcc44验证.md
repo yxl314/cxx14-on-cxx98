@@ -82,11 +82,11 @@ GCC 4.4.7 没有对应头，导致 `testsuite_allocator.cc` 与这两个测试�
 
 ### 2.4 负向测试（「必须编译失败」当成规格）
 
-`src/tests/negative/` 的 **21** 个用例在 el6 上全部符合预期（21/21 PASS）：
+`src/tests/negative/` 的 **32** 个用例（加固版 runner：NEG-LINE 定位 + 预处理前置检查）在 el6 上全部符合预期（32/32 PASS）：
 
 ```
 $ cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4
-总计 21 项：PASS 21
+总计 32 项：PASS 32
 负向测试全部符合预期：该拒绝的都被拒绝，且拒绝原因正确。
 ```
 
@@ -141,7 +141,7 @@ done
 python3.11 src/tools/replay_adapted_tests.py --repo ~/cxx14_on_cxx98 \
     --adapted /tmp/gcc-tests-adapted --cxx g++ --jobs 4
 
-# el6 上：负向测试（21 例都必须编译失败且命中 NEG-EXPECT）
+# el6 上：负向测试（32 例都必须编译失败且命中 NEG-EXPECT）
 cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py \
     --repo . --cxx g++ --jobs 4
 ```

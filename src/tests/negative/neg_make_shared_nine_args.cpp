@@ -16,7 +16,7 @@ struct W
 
 int main()
 {
-	cxx14::shared_ptr<W> p = cxx14::make_shared<W>(1, 2, 3, 4, 5, 6, 7, 8, 9);
+	cxx14::shared_ptr<W> p = cxx14::make_shared<W>(1, 2, 3, 4, 5, 6, 7, 8, 9); // NEG-LINE: 超出 8 元上限
 	(void)p;
 	return 0;
 }

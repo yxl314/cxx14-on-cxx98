@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""负向测试运行器：把「必须编译失败」当成规格来验证。
+"""负向测试运行器（加固版）：把「必须编译失败」当成规格来验证。
+
+相对原版的加固点（防假绿）：
+  * 每条用例必须声明 // NEG-LINE（出错语句行）；诊断命中必须落在 NEG-LINE 或
+    库头 include/ 内，杜绝“别处的级联错误刚好命中正则”；
+  * 只拿 error/fatal error 行去匹配 NEG-EXPECT（不再匹配 warning/note/源码摘录行），
+    杜绝 #warning/#pragma message 之类文本造成的假绿；
+  * 编译前先预处理（-E）一次：include 路径坏掉 / 宏错误直接判 MISCONFIG，
+    不进入“能否命中正则”的判定（GCC 4.4 会把缺头级联成 not declared 假绿）；
+  * 非法正则、多条 NEG-EXPECT、NEG-LINE 缺失/重复 → MISCONFIG（不再 traceback）。
+
+原版帮助文本见 docs/负向测试.md。
 
 背景
     GCC 6.4 源码里有大量 = delete、explicit、语义约束（见 docs/负向测试.md）。
@@ -40,12 +51,23 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 
-# 用例里声明的「期望诊断」行。一条用例只允许声明一条（取第一条）。
+# 用例里声明的「期望诊断」行。一条用例只允许声明一条（加固版：多条报 MISCONFIG）。
 EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
+# 出错语句行标记；加固版要求每条用例恰有一条。
+NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
+# 英文诊断行：GCC / Clang 都是 "file:line[:col]: error: msg"；
+# 另外识别 "fatal error:"（缺头等前置错误通常不是 fatal，但也可能）。
+DIAG_RE = re.compile(
+    r"^(?P<file>[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
+    r"(?P<kind>fatal error|error|warning|note)\s*:\s*(?P<msg>.*)$")
+# 预处理阶段失败的特征（防伪前置错误）。
+PRECHECK_BAD = re.compile(
+    r"No such file or directory|file not found|cannot open source file|"
+    r"fatal error|#include.*(?:failed|missing)", re.IGNORECASE)
 
 
 def collect(repo):
-    """返回 [(路径, 期望正则)]，按文件名排序；正则缺失时给出 None 留给运行期报错。"""
+    """返回 [(路径, 期望正则, NEG-LINE 行号, 配置问题或 None)]，按文件名排序。"""
     neg_dir = os.path.join(repo, "tests", "negative")
     if not os.path.isdir(neg_dir):
         sys.exit("找不到负向测试目录：%s" % neg_dir)
@@ -56,16 +78,50 @@ def collect(repo):
         path = os.path.join(neg_dir, name)
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
-        m = EXPECT_RE.search(text)
-        cases.append((path, m.group(1) if m else None))
+        matches = EXPECT_RE.findall(text)
+        expect = matches[0] if matches else None
+        marker = NEGLINE_RE.search(text)
+        negline = text[:marker.start()].count("\n") + 1 if marker else None
+        problem = None
+        if not matches:
+            problem = "缺少 // NEG-EXPECT: <正则> 声明"
+        elif len(matches) > 1:
+            problem = "声明了多条 // NEG-EXPECT（%d 条，只允许一条）" % len(matches)
+        elif not marker:
+            problem = "缺少 // NEG-LINE 标记（加固版要求指出出错语句行）"
+        else:
+            total = text.count("\n") + 1
+            if negline < 1 or negline > total:
+                problem = "NEG-LINE 行号 %d 越界（文件共 %d 行）" % (negline, total)
+        if expect is not None:
+            try:
+                re.compile(expect)
+            except re.error as e:
+                problem = "NEG-EXPECT 不是合法正则：%s" % e
+        cases.append((path, expect, negline, problem))
     return cases
 
 
 def run_one(case, ctx):
-    path, expect = case
+    path, expect, negline, problem = case
     name = os.path.basename(path)
-    if expect is None:
-        return name, "MISCONFIG", "缺少 // NEG-EXPECT: <正则> 声明"
+    if problem is not None:
+        return name, "MISCONFIG", problem
+
+    # 0) 预处理前置检查：include/宏层面的错误不进入“命中正则”判定。
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    env["LANG"] = "C"
+    pcmd = [ctx["cxx"], "-std=c++98", "-E", path, "-o", os.devnull,
+            "-I", ctx["inc"]] + ctx["flags"]
+    try:
+        pp = subprocess.run(pcmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            universal_newlines=True, env=env, timeout=300)
+    except subprocess.TimeoutExpired:
+        return name, "MISCONFIG", "预处理超时（>300s）"
+    if pp.returncode != 0 or PRECHECK_BAD.search(pp.stderr or ""):
+        line = ((pp.stderr or "").strip().splitlines() or [""])[0][:200]
+        return name, "MISCONFIG", "前置错误：预处理/include 失败：%s" % line
 
     obj = os.path.join(ctx["out"], name[:-4] + ".o")
     cmd = [ctx["cxx"], "-std=c++98", "-c", path, "-o", obj,
@@ -84,11 +140,50 @@ def run_one(case, ctx):
         return name, "COMPILED", "用例编译通过（本应编译失败，约束失效）"
 
     diag = (p.stderr or "") + (p.stdout or "")
-    if re.search(expect, diag, re.IGNORECASE):
-        return name, "PASS", ""
-    lines = [l for l in diag.splitlines() if "error" in l.lower()]
-    head = lines[0][:200] if lines else diag.strip().splitlines()[:1]
-    return name, "WRONG-REASON", "未命中 NEG-EXPECT=%r；首条错误：%s" % (expect, head)
+    # 只匹配真正的 error 诊断行（不匹配 warning/note/源码摘录/驱动输出）。
+    err_lines = []
+    for ln in diag.splitlines():
+        m = DIAG_RE.match(ln.strip())
+        if m and "error" in m.group("kind"):
+            err_lines.append(m)
+    matched = [m for m in err_lines
+               if re.search(expect, m.group("msg"), re.IGNORECASE)
+               or re.search(expect, m.group(0), re.IGNORECASE)]
+    if not matched:
+        head = (err_lines[0].group(0)[:200] if err_lines
+                else ((diag.strip().splitlines() or [""])[0][:200]))
+        return name, "WRONG-REASON", "未命中 NEG-EXPECT=%r；首条错误：%s" % (expect, head)
+
+    # 命中必须与出错语句行（NEG-LINE）相关，或落在库头 include/ 内：
+    # 防止“别处的级联错误”假绿。GCC 4.4 的访问控制错误会把主错误报在
+    # 声明处（如 "is private"），NEG-LINE 处则报 "within this context"，
+    # 因此允许：命中行在 NEG-LINE ±3 内 / 在库头内 / 用例文件内且 NEG-LINE
+    # 窗口内确有 error（说明命中行是同一处失败的上下文）。
+    case_abs = os.path.abspath(path)
+    inc_abs = os.path.abspath(ctx["inc"])
+    window_errs = []
+    case_errs = []
+    for m in err_lines:
+        f = os.path.abspath(os.path.join(os.path.dirname(case_abs), m.group("file")))
+        if f == case_abs:
+            case_errs.append(m)
+            if abs(int(m.group("line")) - negline) <= 3:
+                window_errs.append(m)
+    good = []
+    for m in matched:
+        f = os.path.abspath(os.path.join(os.path.dirname(case_abs), m.group("file")))
+        if f.startswith(inc_abs + os.sep):
+            good.append(m)
+        elif f == case_abs and abs(int(m.group("line")) - negline) <= 3:
+            good.append(m)
+        elif f == case_abs and window_errs:
+            good.append(m)
+    if not good:
+        first = matched[0]
+        return name, "WRONG-REASON", (
+            "命中 NEG-EXPECT 的 error 不在 NEG-LINE=%s 或库头内（疑似级联/伪错误）："
+            "%s:%s" % (negline, first.group("file"), first.group("line")))
+    return name, "PASS", ""
 
 
 def main():
@@ -108,8 +203,11 @@ def main():
     if not cases:
         sys.exit("没有找到 neg_*.cpp 用例：%s" % os.path.join(repo, "tests", "negative"))
     if args.list:
-        for path, expect in cases:
-            print("%-46s %s" % (os.path.basename(path), expect or "<缺少 NEG-EXPECT>"))
+        for path, expect, negline, problem in cases:
+            print("%-46s NEG-LINE=%-5s %s%s" % (
+                os.path.basename(path), negline or "?",
+                expect or "<缺少 NEG-EXPECT>",
+                "" if problem is None else "   [!] " + problem))
         return 0
 
     out = args.out or tempfile.mkdtemp(prefix="neg-tests-")

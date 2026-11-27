@@ -6,7 +6,7 @@
 //     template<typename _Yp, ...> explicit shared_ptr(_Yp* __p)
 // 要求 _Yp* 能隐式转换到 element_type*；double* 到 int* 不成立。
 // ===========================================================================
-// NEG-EXPECT: double\s*\*
+// NEG-EXPECT: cannot convert .*double\s*\*|lvalue of type 'double\s*\*'
 
 #include <cxx14/shared_ptr.hpp>
 
