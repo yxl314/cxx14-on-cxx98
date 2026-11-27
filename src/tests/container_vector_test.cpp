@@ -750,6 +750,14 @@ void test_modifiers()
 	m2.push_back(m[0]);
 	m2.emplace(m2.begin() + 1, 1, 2, 3, 4, 5, 6, 7, 8);
 	CXX14_CHECK(m2.size() == 3 && m2[1].a8 == 8);
+
+	// C++14 口径复核：emplace / tag-insert 的 const_iterator 形参（cbegin 可用）
+	ei.emplace(ei.cbegin() + 1, 7);
+	CXX14_CHECK(ei.size() == 5 && ei[0] == 3 && ei[1] == 7 && ei[2] == 0
+		    && ei[4] == 9);
+	int moved_val = 21;
+	ei.insert(ei.cbegin() + 2, cxx14::move(moved_val));
+	CXX14_CHECK(ei.size() == 6 && ei[2] == 21);
 }
 
 // ---------------------------------------------------------------------------
@@ -1142,15 +1150,33 @@ void test_vector_bool()
 	cxx14::swap(x, y);
 	CXX14_CHECK(x[2] == false && y[2] == true);
 
-	// emplace_back（0/1 元）
+	// emplace_back / emplace（0/1 元；C++14 const_iterator 形参）
 	BV z;
 	z.emplace_back();
 	z.emplace_back(true);
 	CXX14_CHECK(z.size() == 2 && !z[0] && z[1]);
+	z.emplace(z.cbegin());
+	CXX14_CHECK(z.size() == 3 && !z[0]);
+	z.emplace(z.cbegin() + 1, true);
+	CXX14_CHECK(z.size() == 4 && z[1]);
+
+	// C++14 const_iterator 形态的 insert / erase（返回 iterator）
+	BV ii;
+	ii.insert(ii.cbegin(), true);
+	CXX14_CHECK(ii.size() == 1 && ii[0]);
+	ii.insert(ii.cbegin(), 2, false);
+	CXX14_CHECK(ii.size() == 3 && !ii[0] && !ii[1] && ii[2]);
+	const bool pat[2] = {true, false};
+	BV::iterator iit = ii.insert(ii.cbegin(), pat, pat + 2);
+	CXX14_CHECK(ii.size() == 5 && *iit && !iit[1] && !iit[2] && !iit[3] && iit[4]);
+	BV::iterator et = ii.erase(ii.cbegin());
+	CXX14_CHECK(et == ii.begin() && ii.size() == 4);
+	et = ii.erase(ii.cbegin(), ii.cbegin() + 2);
+	CXX14_CHECK(et == ii.begin() && ii.size() == 2);
 
 	// pop_back / clear
 	z.pop_back();
-	CXX14_CHECK(z.size() == 1);
+	CXX14_CHECK(z.size() == 3);
 	z.clear();
 	CXX14_CHECK(z.empty());
 }

@@ -22,14 +22,22 @@
 //     variadic::construct 的 allocator_traits::construct 分派；上限见文档）。
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype/range-for 全部改写；
 //     initializer_list 构造/assign/insert 不实现（C++98 无该类型）；
-//     C++17 起废弃接口不实现；hash<vector<bool>> 为 C++11 起接口不实现。
+//     C++17 起废弃接口不实现。
+//   - C++14 口径（__cplusplus == 201402L 选中的 C++11 分支）逐条落地：
+//     const_iterator 形参的 insert/erase/emplace、resize(n)、shrink_to_fit、
+//     cbegin/cend/crbegin/crend、分配器扩展 tag 移动构造、hash<vector<bool>>
+//     （DR 1182，见文件尾）；分支矩阵见
+//     docs/容器_vector_array_C++14分支矩阵.md。
 //   - C++98 无表达式 SFINAE 的完美转发：emplace 先构造临时对象再按
 //     move_if_noexcept 迁入（有 tag 移动构造走移动，否则拷贝）；语义与
 //     C++14 对可拷贝/可 tag 移动类型一致，仅缺“就地构造”的优化。
 //
 // 已知边界（详见 docs）：
-//   - emplace/emplace_back 元数上限 8；vector<bool>::emplace_back 仅支持
+//   - emplace/emplace_back 元数上限 8；vector<bool>::emplace(_back) 仅支持
 //     0/1 元（GCC 原文 `bool(__args...)` 实际也只对 0/1 元成形）。
+//   - _RequireInputIter 的 SFINAE 形参约束不实现（C++98 无函数模板默认实参），
+//     改取 GCC #else 分支的 __is_integer 整型分派；对合法实参行为等价，
+//     非法实参由“无候选”变为硬错误。
 //   - 分配器简化契约（复用支撑层）：propagate_on_container_* 恒 false、
 //     is_always_equal 近似，故无“分配器不等时搬存储”的复杂分支。
 //   - vector<bool> 的 data() 按 GCC 6.4 原文返回 void（C++17 起该重载删除）。
@@ -733,53 +741,53 @@ __vector_shrink_to_fit(_Vector &__v)
 
       /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。 */
       iterator
-      emplace(iterator __position)
+      emplace(const_iterator __position)
       {
 	_Tp __tmp = _Tp();
-	return _M_emplace_arg(__position, __tmp);
+	return _M_emplace_arg(__position._M_const_cast(), __tmp);
       }
       template <typename _A1>
-      iterator emplace(iterator __position, const _A1& __a1)
-      { _Tp __tmp(__a1); return _M_emplace_arg(__position, __tmp); }
+      iterator emplace(const_iterator __position, const _A1& __a1)
+      { _Tp __tmp(__a1); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2)
-      { _Tp __tmp(__a1, __a2); return _M_emplace_arg(__position, __tmp); }
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2)
+      { _Tp __tmp(__a1, __a2); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3)
-      { _Tp __tmp(__a1, __a2, __a3); return _M_emplace_arg(__position, __tmp); }
+      { _Tp __tmp(__a1, __a2, __a3); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3, typename _A4>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4)
       { _Tp __tmp(__a1, __a2, __a3, __a4);
-	return _M_emplace_arg(__position, __tmp); }
+	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5)
       { _Tp __tmp(__a1, __a2, __a3, __a4, __a5);
-	return _M_emplace_arg(__position, __tmp); }
+	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6)
       { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6);
-	return _M_emplace_arg(__position, __tmp); }
+	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6, const _A7& __a7)
       { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-	return _M_emplace_arg(__position, __tmp); }
+	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7, typename _A8>
-      iterator emplace(iterator __position, const _A1& __a1, const _A2& __a2,
+      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6, const _A7& __a7, const _A8& __a8)
       { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-	return _M_emplace_arg(__position, __tmp); }
+	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
 
       /** @brief C++14 resize(size_type)（值初始化新增元素）。 */
       void
@@ -798,7 +806,7 @@ __vector_shrink_to_fit(_Vector &__v)
       { return insert(__position._M_const_cast(), __x); }
 
       iterator
-      insert(iterator __position, const cxx14::tag<value_type>& __x);
+      insert(const_iterator __position, const cxx14::tag<value_type>& __x);
 
       void
       insert(const_iterator __position, size_type __n, const value_type& __x)
@@ -2527,18 +2535,57 @@ template<typename _Alloc>
       return begin() + __n;
     }
 
+    // C++14 const_iterator 形态（GCC 6.4 stl_bvector.h C++11 分支签名）：
+    // 单元素 insert 两版都返回 iterator；区间/计数 insert 在 C++14 返回
+    // iterator（C++98 回退是 void），这里统一为 iterator 并同时提供
+    // iterator / const_iterator 形参（后者供 cbegin() 等const形态调用）。
+    iterator
+    insert(const_iterator __position, const bool& __x = bool())
+    { return insert(__position._M_const_cast(), __x); }
+
     template<typename _InputIterator>
-      void
+      iterator
       insert(iterator __position,
 	     _InputIterator __first, _InputIterator __last)
       {
+	const difference_type __n = __position - begin();
 	typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
 	_M_insert_dispatch(__position, __first, __last, _Integral());
+	return begin() + __n;
       }
 
-    void
+    template<typename _InputIterator>
+      iterator
+      insert(const_iterator __position,
+	     _InputIterator __first, _InputIterator __last)
+      {
+	const difference_type __n = __position - cbegin();
+	insert(__position._M_const_cast(), __first, __last);
+	return begin() + __n;
+      }
+
+    iterator
     insert(iterator __position, size_type __n, const bool& __x)
-    { _M_fill_insert(__position, __n, __x); }
+    {
+      const difference_type __n_off = __position - begin();
+      _M_fill_insert(__position, __n, __x);
+      return begin() + __n_off;
+    }
+
+    iterator
+    insert(const_iterator __position, size_type __n, const bool& __x)
+    { return insert(__position._M_const_cast(), __n, __x); }
+
+    // C++14 emplace/emplace_back（GCC 原文 `bool(__args...)` 实际只对 0/1
+    // 元成形；C++14 口径下 emplace 额外返回 iterator）。
+    iterator
+    emplace(const_iterator __position)
+    { return insert(__position, false); }
+
+    template <typename _A1>
+    iterator
+    emplace(const_iterator __position, const _A1& __a1)
+    { return insert(__position, bool(__a1)); }
 
     void
     pop_back()
@@ -2550,6 +2597,14 @@ template<typename _Alloc>
 
     iterator
     erase(iterator __first, iterator __last)
+    { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
+
+    iterator
+    erase(const_iterator __position)
+    { return _M_erase(__position._M_const_cast()); }
+
+    iterator
+    erase(const_iterator __first, const_iterator __last)
     { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
     void
@@ -3471,9 +3526,9 @@ template<typename _Alloc>
   template<typename _Tp, typename _Alloc>
     typename vector<_Tp, _Alloc>::iterator
     vector<_Tp, _Alloc>::
-    insert(iterator __position, const cxx14::tag<value_type>& __x)
+    insert(const_iterator __position, const cxx14::tag<value_type>& __x)
     {
-      const size_type __n = __position - begin();
+      const size_type __n = __position - cbegin();
       if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
 	  && __position == end())
 	{
@@ -3481,7 +3536,7 @@ template<typename _Alloc>
 	  ++this->_M_impl._M_finish;
 	}
       else
-	_M_insert_aux_arg(__position, __x);
+	_M_insert_aux_arg(__position._M_const_cast(), __x);
       return iterator(this->_M_impl._M_start + __n);
     }
 
