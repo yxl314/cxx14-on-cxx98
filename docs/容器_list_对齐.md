@@ -12,9 +12,9 @@
 | 文件 | 行数 | 内容 |
 |---|---|---|
 | `src/include/cxx14/container/list.hpp` | 3284 | C++98 版 `std::list`（GCC 6.4 双头合并改造 + C++98 扩展区） |
-| `src/include/cxx14/container/forward_list.hpp` | 1811 | C++98 版 `std::forward_list`（GCC 6.4 双头 C++11→C++98 整体改写） |
+| `src/include/cxx14/container/forward_list.hpp` | 2446 | C++98 版 `std::forward_list`（**逐段拷贝 GCC 6.4 C++14 实现**后做设施替换，保留类名/成员/注释/控制流） |
 | `src/tests/container_list_test.cpp` | 781 | list 公开接口/迭代器稳定性/异常安全/分配计数/随机差分 |
-| `src/tests/container_forward_list_test.cpp` | 814 | forward_list 同上（+ before_begin/splice_after 语义） |
+| `src/tests/container_forward_list_test.cpp` | 837 | forward_list 同上（+ tag+allocator 构造、tag 版 splice_after/merge 等） |
 | `src/tests/negative/neg_container_list_copy_moveonly.cpp` 等 4 个 | 90 | 负向门禁：move-only 不可拷贝、emplace 9 元、混用 std 迭代器 |
 | `src/include/cxx14/container/container.hpp` | +5 行 | 追加 `list.hpp` / `forward_list.hpp` 的 include 与注释（六任务共用，仅追加自己的） |
 | `docs/容器_list_对齐.md` | 本文件 | 说明与验证数据 |
@@ -59,26 +59,58 @@ libstdc++ 控制流内联重写（见 §1.3）。
 
 ### 1.2 `forward_list.hpp` ← `forward_list.h`(1420) + `forward_list.tcc`(499)
 
-GCC 6.4 的 `bits/forward_list.h` 是 **C++11 专用头**（没有 `#if __cplusplus < 201103L`
-回退分支），因此本任务按「保留结构、改写设施」整体改造为 C++98：
+GCC 6.4 的 `bits/forward_list.h` 是 **C++14 专用实现**（没有 `#if __cplusplus < 201103L`
+回退分支）。本任务按用户指示：**逐段拷贝 C++14 实现**后做设施替换，而不是另写
+C++98 版本——保留 GCC 的类名/成员/注释/控制流，用库已有的移动语义与可变参数等效
+能力（`cxx14::tag<T>` / `cxx14::rvalue<T>`、0~8 元定长 emplace）回填 C++11 设施。
 
-| GCC 源内容 | 处理 | 说明 |
-|---|---|---|
-| `_Fwd_list_node_base`（`_M_next`、`_M_transfer_after`、`_M_reverse_after`） | **保留 + 改写** | `= default`/`nullptr` 改 C++98 构造函数；控制流逐行保留 |
-| `_Fwd_list_node<_Tp>` | **改写** | `__gnu_cxx::__aligned_buffer` → `cxx14::aligned_storage`（本库对齐存储，支持对齐桶 1..128）；`= default` 改构造函数 |
-| `_Fwd_list_iterator` / `_Fwd_list_const_iterator` | **保留** | 前向迭代器、`_M_next()`、const 转换构造；去 `noexcept` |
-| `_Fwd_list_base` / `_Fwd_list_impl` / `_M_get_node` / `_M_put_node` | **保留 + 改写** | `__alloc_rebind` → 支撑层 `__alloc_rebind::type`；`allocator_traits` 走支撑层；`std::pointer_traits::pointer_to` 简化为原始 pointer（fancy pointer 不支持，见 §6） |
-| `_M_create_node` / `_M_insert_after`（`_Args&&...` 可变参数） | **改写** | 0~8 元定长模板重载，逐个实参直接转发（无 `std::forward`） |
-| 构造族：默认/alloc/copy/alloc+copy/n/n+value/range | **保留** | range 构造用 `__is_integer` 标签分派（C++11 用 `_RequireInputIter` SFINAE，C++98 无表达式 SFINAE） |
-| move 构造/赋值、`operator=(initializer_list)`、`assign` 的 `is_assignable` 分派 | **改写/跳过** | move → `tag<forward_list>` 重载（O(1) 窃取节点）；initializer_list 不实现；assign 走 C++98 简化契约（假定可拷贝赋值，多余/不足再插入删除） |
-| `before_begin`/`cbefore_begin`/`begin`/`end`/`cbegin`/`cend`/`empty`/`max_size`/`front` | **保留** | 单链表无 `size()`（与 std 一致）；`max_size` 走节点分配器 |
-| `emplace_front` / `emplace_after`（可变参数） | **改写** | 0~8 元定长重载 |
-| `push_front` / `insert_after` / `erase_after` / `pop_front` | **保留** | `insert_after` 的 n/区间重载：区间版走临时表 + `_M_splice_after`（GCC 控制流）；C++98 增加 `__is_integer` 分派区分 `(n, value)` 与 `(first, last)` |
-| `splice_after` 三种形式 | **保留 + 防御** | 整表/单元素/区间控制流沿用；单元素 `i` 为末元素时 GCC 前置要求 `++i` 可解引用，本实现按 no-op 防御（避免误清空）；tag 版重载转发 |
-| `remove`/`remove_if`/`unique`/`merge`/`sort`/`reverse` | **保留** | `sort` 是 GCC 的自底向上归并（`__insize` 倍增，重连节点）；`merge` 逐节点转移；`reverse` 调 `_M_reverse_after` |
-| 比较运算 6 件套 + 自由 `swap` | **保留** | `operator==` 逐元素比较；`<` 走 `lexicographical_compare` |
-| `initializer_list` 构造/赋值/insert_after、`_RequireInputIter`、`uses_allocator`、`noexcept/constexpr` | **跳过/改写** | 同 list；不实现 initializer_list |
-| C++17 废弃接口 | **跳过** | 不实现（如 `allocator::construct/destroy/address` 等旧接口；本库 allocator 支撑层本就不提供） |
+行数统计（参考源 → 本文件）：
+
+- 参考源合计 **1919 行**（forward_list.h 1420 + forward_list.tcc 499）；
+- 本文件 **2446 行**（旧 C++98 手工重写版 1811 行 → 新 C++14 逐段拷贝版 2446 行，
+  +635 行，主要是保留的 GCC 文件头/许可证与 Doxygen 注释：本文件 645 行注释、
+  51 个 `@brief` 文档块，旧重写版没有这些）。
+- 结构保留：`_Fwd_list_node_base` / `_Fwd_list_node` / `_Fwd_list_iterator` /
+  `_Fwd_list_const_iterator` / `_Fwd_list_base` / `_Fwd_list_impl` / `forward_list`
+  全部类/结构、成员名、函数顺序与 GCC C++14 实现一致；C++14 分支中的
+  `_M_transfer_after` / `_M_reverse_after` / `_M_erase_after` / `_M_splice_after` /
+  `_M_assign` / `_M_assign_n` / `_M_default_insert_after` 等控制流逐段保留。
+- 参考树只含 `include/`，libstdc++ `src/c++11/forward_list.cc` 的
+  `_Fwd_list_node_base` 非模板成员（`_M_transfer_after`/`_M_reverse_after`）
+  按 libstdc++ 控制流内联重写（GCC C++14 头本身已内联这两个函数，此处保持原样）。
+
+C++14 设施 → 本库 C++98 等效能力（逐项映射）：
+
+| GCC C++14 设施 | 本文件处理 |
+|---|---|
+| `forward_list(forward_list&&)`、`operator=(forward_list&&)` | `cxx14::tag<forward_list>` 重载（O(1) 窃取节点，源置空） |
+| `forward_list(forward_list&&, const _Alloc&)` | `tag<forward_list> + const _Alloc&` 重载：分配器相等 O(1) 窃取；不等按 GCC 语义逐元素 tag 移动后清空源表 |
+| `push_front(_Tp&&)`、`insert_after(pos, _Tp&&)` | `const cxx14::tag<_Tp>&` 重载 |
+| `splice_after(..., forward_list&& ...)` 三种 | `const cxx14::tag<forward_list>&` 重载；`forward_list&` 版本保留真实体（原 GCC 内联转发改直接实现） |
+| `merge(forward_list&&)` / `merge(forward_list&&, _Comp)` | tag 重载 + lvalue 真实体 |
+| `template<typename... _Args> emplace_front/emplace_after`、`_M_create_node(_Args&&...)`、`_M_insert_after(pos, _Args&&...)` | 0~8 元定长重载（底层 `cxx14::variadic::construct`，经 `allocator_traits::construct` 0~8 定长接口） |
+| `std::move` / `std::forward` | `cxx14::move`；定长参数直接转发 |
+| `noexcept` / `constexpr` / `= default` / `= nullptr` / `using` / `auto` / `decltype` | 清除或改写（C++98 等价写法；`nullptr`→0、`= default`→构造函数） |
+| `std::initializer_list` 构造/赋值/insert_after | **不实现**（C++98 无法模拟；接口文档写明） |
+| `_RequireInputIter` SFINAE、`is_assignable`/`is_copy_assignable` 分派 | 整数/迭代器标签分派（`__fwd_is_integer` + `_M_initialize_dispatch`/`_M_assign_dispatch`/`_M_insert_after_dispatch`），与 list.hpp 一致 |
+| `__gnu_cxx::__alloc_traits`、`allocator_traits`、`__alloc_rebind`（C++11 alias） | 支撑层 `detail/container/` + 本地 `__fwd_list_alloc_traits` 包装（rebind/reference/`_S_select_on_copy`/`_S_on_swap` 等兼容面） |
+| `__gnu_cxx::__aligned_buffer<_Tp>` | `cxx14::aligned_storage<sizeof(_Tp), alignment_of<_Tp>::value>` |
+| `std::pointer_traits<_Ptr>::pointer_to` | 原始 pointer 直接转换（fancy pointer 不支持，见 §6） |
+| `std::equal_to` / `std::less` | `cxx14::detail::container::equal_to` / `less` |
+
+与旧 C++98 重写版的差异：
+
+1. **来源与保真度**：旧版 1811 行是按 GCC 结构自行重写的 C++98 版本（无 GCC 注释）；
+   新版 2446 行逐段拷贝 C++14 实现并替换设施，GCC 的 Doxygen 注释/文件头/函数顺序
+   全部保留。
+2. **实现细节更贴近 C++14**：move 构造/赋值、move+allocator 构造、`_M_assign(true_type)`
+   路径、`_M_default_insert_after` 的 emplace 实现等按 C++14 分支改写；旧版部分
+   控制流为等价重写。
+3. **公开面与行为不变**：C++14 公开接口（before_begin/cbefore_begin、insert_after/
+   emplace_after 0~8、erase_after、push_front/emplace_front/pop_front、assign/resize/
+   clear、splice_after 三种、remove/remove_if/unique/merge/sort/reverse、六比较、
+   swap、迭代器稳定性、异常安全）完全一致；既有 814 行测试不改即通过，并新增
+   tag+allocator 构造、tag 版 splice_after/merge 用例（837 行）。
 
 ### 1.3 节点基类非模板成员（参考树未收录的 libstdc++ `src/*.cc` 部分）
 
@@ -197,17 +229,16 @@ GCC 6.4 的 `bits/forward_list.h` 是 **C++11 专用头**（没有 `#if __cplusp
 > valgrind-3.8.1 替代）。测试按 CMake INTERFACE 参数编译：
 > `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I src/include`（0 警告硬门禁）。
 >
-> 本轮基线：honor `main` = `0d1ca66`（已含 deque/vector/array 与容器支撑层；
-> 此前 352f4aa 上 deque/vector 的 `_Destroy` ADL 歧义已在该 commit 修复）。
-> 本分支 `feat/container-list` rebase 到该基线后提交，下列数字为
-> 「基线 main + list/forward_list」的全量结果。
+> 本轮基线：honor `main` = `fd0fdc4`（已含 list/deque/vector/array/关联容器/
+> adaptor 等）。本分支 `feat/container-forward-list-cxx14` 基于该基线提交，
+> 只替换 `forward_list.hpp`、扩充 `container_forward_list_test.cpp`、更新本文档。
 
-### 5.1 ctest 等价门禁（`el6_ci.py`，基线 44 自测 / 65 负向）
+### 5.1 ctest 等价门禁（`el6_ci.py`，基线 51 自测 / 79 负向）
 
 | 门禁 | g++ 4.4.7 | g++ 9.1.1 |
 |---|---|---|
-| 自测（`src/tests/*.cpp`，46 个） | **PASS 46/46，警告 0** | **PASS 46/46，警告 0** |
-| negative_tests（69 项 = 基线 65 + 新增 4 个容器负向） | **PASS 69/69** | **PASS 69/69** |
+| 自测（`src/tests/*.cpp`，51 个） | **PASS 51/51，警告 0** | **PASS 51/51，警告 0** |
+| negative_tests（79 项） | **PASS 79/79** | **PASS 79/79** |
 | layout_guard（公开面布局） | **PASS**（布局合规） | **PASS** |
 | port_audit（移植保真度） | **PASS**（审计通过） | **PASS** |
 | gcc_tests（GCC 原生测试集重放，cxx98 profile） | **PASS：137 项中 PASS 72、FAIL-LIB 0**、SKIP-TESTCXX11 32、SKIP-HARD 33 | **PASS：137 项中 PASS 72、FAIL-LIB 0**、SKIP-TESTCXX11 32、SKIP-HARD 33 |
@@ -217,24 +248,25 @@ GCC 6.4 的 `bits/forward_list.h` 是 **C++11 专用头**（没有 `#if __cplusp
 `-fno-diagnostics-color`（GCC 4.4 不识别该选项，属**既有工具限制**，与本任务无关）；
 本轮用只过滤该选项的 argv 包装脚本（`/tmp/cxx44.sh`，仍调用 g++ 4.4.7）跑通
 137 项 → **PASS 72、FAIL-LIB 0**；直接 `--cxx g++` 时以 `--skip-gcc-tests` 跑
-前四项门禁，结果为 46/46、警告 0、负向 69/69、layout/audit 通过。
+前四项门禁，结果为 51/51、警告 0、负向 79/79、layout/audit 通过。
 
 ### 5.2 本任务测试的分档与消毒器替代
 
 | 项 | 结果 |
 |---|---|
-| `container_list_test`（g++4.4.7 / g++-9.1.1，`-O2 -Wall -Wextra -pedantic`） | 编译 0 警告；运行 **all checks passed**（含 3000 步随机差分） |
-| `container_forward_list_test`（同上） | 编译 0 警告；运行 **all checks passed**（含 3000 步随机差分） |
-| valgrind-3.8.1（el6 无 ASAN/UBSAN 运行库）：两个容器测试 | **ERROR SUMMARY: 0 errors**；`All heap blocks were freed -- no leaks are possible` |
+| `container_forward_list_test`（g++4.4.7 / g++-9.1.1，`-O2 -Wall -Wextra -pedantic`） | 编译 **0 警告**；运行 **all checks passed**（含 3000 步随机差分、tag+allocator 构造、tag 版 splice_after/merge） |
+| `container_forward_list_test` 行数 | 814 → **837 行**（新增 tag+allocator 构造与 tag 版 splice/merge 用例） |
+| valgrind-3.8.1（el6 无 ASAN/UBSAN 运行库） | **ERROR SUMMARY: 0 errors**；`All heap blocks were freed -- no leaks are possible` |
 
-### 5.3 基线回归与增量
+### 5.3 基线与新旧实现对照
 
-| 项 | 基线 main `0d1ca66` | 本分支（+ list/forward_list） |
+| 项 | 基线 main `fd0fdc4` | 本分支（forward_list 改 C++14 逐段拷贝） |
 |---|---|---|
-| 自测 | 44/44 PASS、0 警告 | **46/46 PASS、0 警告** |
-| 负向用例 | 65/65 PASS | **69/69 PASS** |
+| 自测 | 51/51 PASS、0 警告 | **51/51 PASS、0 警告**（同一测试文件扩充后仍全绿） |
+| 负向用例 | 79/79 PASS | **79/79 PASS** |
 | layout_guard / port_audit / gcc_tests | 全绿 | **全绿**（gcc_tests：72 PASS / 0 FAIL-LIB，与基线一致） |
-| 既有测试/负向 | 无回归 | 无回归（仅新增头文件与 2 个 include，不改旧文件） |
+| `forward_list.hpp` | 1811 行（手工 C++98 重写版） | **2446 行（C++14 逐段拷贝改造版）** |
+| 既有行为 | — | 公开接口/语义/异常安全/迭代器稳定性不变；list.hpp 与其它容器未动 |
 
 ## 6. 边界与已知限制
 

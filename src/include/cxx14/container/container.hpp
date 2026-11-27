@@ -56,4 +56,9 @@
 #include <cxx14/container/list.hpp>
 #include <cxx14/container/forward_list.hpp>
 
+// ---- 容器公共细头（本任务追加：map / multimap / unordered_map）----
+#include <cxx14/container/map.hpp>
+#include <cxx14/container/multimap.hpp>
+#include <cxx14/container/unordered_map.hpp>
+
 #endif // _CXX14_CONTAINER_HPP

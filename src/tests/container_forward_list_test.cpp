@@ -564,6 +564,29 @@ static void test_move_only()
 	c.remove_if(MoveOnlyEven());
 	c.remove(MoveOnly(-1));
 	CHECK(!c.empty());
+
+	// tag + allocator 构造（GCC C++14 move+allocator 分支的 tag 重载；分配器相等
+	// 时 O(1) 窃取节点，与 C++14 语义一致）
+	{
+		List src2;
+		src2.emplace_front(11);
+		src2.emplace_front(12);
+		List dst(cxx14::move(src2), List::allocator_type());
+		CHECK(src2.empty());
+		CHECK(!dst.empty());
+	}
+	// tag 版 splice_after / merge 重载
+	{
+		List a2, b2;
+		a2.emplace_front(1);
+		b2.emplace_front(2);
+		a2.splice_after(a2.before_begin(), cxx14::move(b2));
+		CHECK(b2.empty());
+		List c2;
+		c2.emplace_front(3);
+		a2.merge(cxx14::move(c2));
+		CHECK(c2.empty());
+	}
 }
 
 // ---------------------------------------------------------------------------

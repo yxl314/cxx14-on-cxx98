@@ -1,0 +1,895 @@
+// Map implementation -*- C++ -*-
+
+// Copyright (C) 2001-2016 Free Software Foundation, Inc.
+//
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// Under Section 7 of the GNU General Public License, version 3, the
+// GCC Runtime Library Exception applies.
+
+/** @file bits/stl_map.h
+ *  This is an internal header file, included by other library headers.
+ *  Do not attempt to use it directly. @headername{map}
+ */
+
+// ===========================================================================
+// cxx14/container/map.hpp —— std::map 的 C++98 改造版（GCC 6.4 源码拷贝改造）
+//
+// 来源：GCC 6.4 libstdc++ `bits/stl_map.h`（1371 行）；底层复用 task-23 的
+// `detail/container/tree.hpp`（`_Rb_tree` / `_Select1st`），支撑层复用
+// task-22 的 detail/container/*。保留 GCC 的类名、成员名 `_M_t`、公开接口
+// 顺序与文档注释结构。
+//
+// C++11/14/17 设施处理（与 deque 等容器任务一致）：
+//   - 右值引用（map&&、value_type&&）→ cxx14::tag<T> 载体 + cxx14::move；
+//     tag 移动构造/赋值 O(1) 接管树，源容器变为空（比较器/分配器状态随树
+//     swap 一起转移）；
+//   - 变参模板 emplace/emplace_hint → 0~8 元定长重载，转发给 `_Rb_tree` 的
+//     `_M_emplace_unique` / `_M_emplace_hint_unique`（tree 内部先构造
+//     `pair<const Key,T>` 再插入）；
+//   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写；
+//   - initializer_list 构造/赋值/插入不实现；
+//   - C++17 insert_or_assign/try_emplace/take/merge/node handle、C++20
+//     contains/erase_if 不实现（见 docs/容器_map_对齐.md）；
+//   - C++14 透明查找（is_transparent）不实现。
+//
+// 公开接口保持 C++14 map 面：构造族、赋值、get_allocator、at/operator[]、
+// begin..crend、empty/size/max_size、clear/insert/emplace/emplace_hint/erase/
+// swap、count/find/equal_range/lower_bound/upper_bound、key_comp/value_comp、
+// 六个比较运算符（非成员）。
+//
+// 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
+// 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
+// ===========================================================================
+#ifndef _CXX14_CONTAINER_MAP_HPP
+#define _CXX14_CONTAINER_MAP_HPP 1
+
+#include <cstddef>
+#include <stdexcept>
+
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/variadic/variadic.hpp>
+
+#include <cxx14/detail/container/allocator.hpp>
+#include <cxx14/detail/container/memory.hpp>
+#include <cxx14/detail/container/iterator.hpp>
+#include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/container/pair.hpp>
+#include <cxx14/detail/container/functional.hpp>
+#include <cxx14/detail/container/hashtable_policy.hpp>
+#include <cxx14/detail/container/tree.hpp>
+
+namespace cxx14
+{
+
+// GCC 源在 std 命名空间内直接使用 size_t/ptrdiff_t。
+using ::std::size_t;
+using ::std::ptrdiff_t;
+
+/**
+ *  @brief A standard container made up of (key,value) pairs, which can be
+ *  retrieved based on a key, in logarithmic time.
+ *
+ *  @ingroup associative_containers
+ *
+ *  @tparam _Key  Type of key objects.
+ *  @tparam _Tp  Type of mapped objects.
+ *  @tparam _Compare  Comparison function object type, defaults to less<_Key>.
+ *  @tparam _Alloc  Allocator type, defaults to
+ *                  allocator<pair<const _Key, _Tp> >.
+ *
+ *  Meets the requirements of a container, a reversible container, and an
+ *  associative container (using unique keys).  For a map<Key,T> the key_type
+ *  is Key, the mapped_type is T, and the value_type is pair<const Key,T>.
+ *
+ *  Maps support bidirectional iterators.
+ *
+ *  The private tree data is declared exactly the same way for map and
+ *  multimap; the distinction is made entirely in how the tree functions are
+ *  called (*_unique versus *_equal, same as the standard).
+ */
+template<typename _Key, typename _Tp,
+	 typename _Compare = detail::container::less<_Key>,
+	 typename _Alloc = detail::container::allocator<pair<const _Key, _Tp> > >
+  class map
+  {
+  public:
+    typedef _Key                                          key_type;
+    typedef _Tp                                           mapped_type;
+    typedef pair<const _Key, _Tp>                         value_type;
+    typedef _Compare                                      key_compare;
+    typedef _Alloc                                        allocator_type;
+
+  public:
+    class value_compare
+    {
+      friend class map<_Key, _Tp, _Compare, _Alloc>;
+    protected:
+      _Compare comp;
+
+      value_compare(_Compare __c)
+      : comp(__c) { }
+
+    public:
+      bool operator()(const value_type& __x, const value_type& __y) const
+      { return comp(__x.first, __y.first); }
+    };
+
+  private:
+    /// This turns a red-black tree into a [multi]map.
+    typedef typename detail::container::__alloc_rebind<_Alloc,
+						       value_type>::type
+      _Pair_alloc_type;
+
+    typedef detail::container::_Rb_tree<key_type, value_type,
+					detail::container::_Select1st<value_type>,
+					key_compare, _Pair_alloc_type> _Rep_type;
+
+    /// The actual tree structure.
+    _Rep_type _M_t;
+
+    typedef detail::container::__alloc_traits<_Pair_alloc_type> _Alloc_traits;
+
+  public:
+    // many of these are overridden later, but we keep GCC's typedef order
+    typedef typename _Alloc_traits::pointer            pointer;
+    typedef typename _Alloc_traits::const_pointer      const_pointer;
+    typedef value_type& reference;
+    typedef const value_type& const_reference;
+    typedef typename _Rep_type::iterator               iterator;
+    typedef typename _Rep_type::const_iterator         const_iterator;
+    typedef typename _Rep_type::size_type              size_type;
+    typedef typename _Rep_type::difference_type        difference_type;
+    typedef typename _Rep_type::reverse_iterator       reverse_iterator;
+    typedef typename _Rep_type::const_reverse_iterator const_reverse_iterator;
+
+    // [23.3.1.1] construct/copy/destroy
+    // (get_allocator() is also listed in this section)
+
+    /**
+     *  @brief  Default constructor creates no elements.
+     */
+    map()
+    : _M_t() { }
+
+    /**
+     *  @brief  Creates a %map with no elements.
+     *  @param  __comp  A comparison object.
+     *  @param  __a  An allocator object.
+     */
+    explicit
+    map(const _Compare& __comp,
+	const allocator_type& __a = allocator_type())
+    : _M_t(__comp, _Pair_alloc_type(__a)) { }
+
+    /**
+     *  @brief  %Map copy constructor.
+     *  @param  __x  A %map of identical element and allocator types.
+     */
+    map(const map& __x)
+    : _M_t(__x._M_t) { }
+
+    /** C++14 map(map&&) 的 C++98 载体形态：O(1) 接管源树，源变为空。 */
+    map(const cxx14::tag<map>& __x)
+    : _M_t()
+    { _M_t.swap(__x.get()._M_t); }
+
+    /**
+     *  @brief  Builds a %map from a range.
+     *  @param  __first  An input iterator.
+     *  @param  __last  An input iterator.
+     *
+     *  Create a %map consisting of copies of the elements from
+     *  [__first,__last).  This is linear in N if the range is
+     *  already sorted, and NlogN otherwise (where N is
+     *  distance(__first,__last)).
+     */
+    template<typename _InputIterator>
+      map(_InputIterator __first, _InputIterator __last)
+      : _M_t()
+      { _M_t._M_insert_unique(__first, __last); }
+
+    /**
+     *  @brief  Builds a %map from a range.
+     *  @param  __first  An input iterator.
+     *  @param  __last  An input iterator.
+     *  @param  __comp  A comparison functor.
+     *  @param  __a  An allocator object.
+     */
+    template<typename _InputIterator>
+      map(_InputIterator __first, _InputIterator __last,
+	  const _Compare& __comp,
+	  const allocator_type& __a = allocator_type())
+      : _M_t(__comp, _Pair_alloc_type(__a))
+      { _M_t._M_insert_unique(__first, __last); }
+
+    /**
+     *  @brief  %Map assignment operator.
+     *  @param  __x  A %map of identical element and allocator types.
+     *
+     *  All the elements of @a __x are copied, but unlike the copy
+     *  constructor, the allocator object is not copied.
+     */
+    map&
+    operator=(const map& __x)
+    {
+      _M_t = __x._M_t;
+      return *this;
+    }
+
+    /** C++14 operator=(map&&) 的 C++98 载体形态。 */
+    map&
+    operator=(const cxx14::tag<map>& __x)
+    {
+      if (&__x.get() != this)
+	{
+	  clear();
+	  _M_t.swap(__x.get()._M_t);
+	}
+      return *this;
+    }
+
+    // C++98 不能给函数模板写默认模板实参：initializer_list 构造/赋值不实现。
+    // C++17 get_allocator 无变化。
+
+    /// Get a copy of the memory allocation object.
+    allocator_type
+    get_allocator() const
+    { return allocator_type(_M_t.get_allocator()); }
+
+    // iterators
+
+    /**
+     *  Returns a read/write iterator that points to the first pair in the
+     *  %map.  Iteration is done in ascending order according to the keys.
+     */
+    iterator
+    begin()
+    { return _M_t.begin(); }
+
+    /**
+     *  Returns a read/write iterator that points one past the last
+     *  pair in the %map.  Iteration is done in ascending order
+     *  according to the keys.
+     */
+    iterator
+    end()
+    { return _M_t.end(); }
+
+    /**
+     *  Returns a read/write reverse iterator that points to the last
+     *  pair in the %map.  Iteration is done in descending order
+     *  according to the keys.
+     */
+    reverse_iterator
+    rbegin()
+    { return _M_t.rbegin(); }
+
+    /**
+     *  Returns a read/write reverse iterator that points to the last
+     *  pair in the %map.  Iteration is done in descending order
+     *  according to the keys.
+     */
+    reverse_iterator
+    rend()
+    { return _M_t.rend(); }
+
+    /// Returns a read-only (constant) iterator that points to the first pair
+    /// in the %map.  Iteration is done in ascending order according to the
+    /// keys.
+    const_iterator
+    begin() const
+    { return _M_t.begin(); }
+
+    /// Returns a read-only (constant) iterator that points one past the last
+    /// pair in the %map.  Iteration is done in ascending order according to
+    /// the keys.
+    const_iterator
+    end() const
+    { return _M_t.end(); }
+
+    /// Returns a read-only (constant) reverse iterator that points to the
+    /// last pair in the %map.  Iteration is done in descending order
+    /// according to the keys.
+    const_reverse_iterator
+    rbegin() const
+    { return _M_t.rbegin(); }
+
+    /// Returns a read-only (constant) reverse iterator that points to the
+    /// last pair in the %map.  Iteration is done in descending order
+    /// according to the keys.
+    const_reverse_iterator
+    rend() const
+    { return _M_t.rend(); }
+
+    // C++14 cbegin/cend/crbegin/crend（C++98 改造：对应 const 重载）。
+    const_iterator
+    cbegin() const
+    { return _M_t.begin(); }
+
+    const_iterator
+    cend() const
+    { return _M_t.end(); }
+
+    const_reverse_iterator
+    crbegin() const
+    { return _M_t.rbegin(); }
+
+    const_reverse_iterator
+    crend() const
+    { return _M_t.rend(); }
+
+    // capacity
+
+    /// Returns true if the %map is empty.  (Thus begin() would equal end().)
+    bool
+    empty() const
+    { return _M_t.empty(); }
+
+    /// Returns the size of the %map.
+    size_type
+    size() const
+    { return _M_t.size(); }
+
+    /// Returns the maximum size of the %map.
+    size_type
+    max_size() const
+    { return _M_t.max_size(); }
+
+    // [23.3.1.2] element access
+
+    /**
+     *  @brief  Subscript ( @c [] ) access to %map data.
+     *  @param  __k  The key for which data should be retrieved.
+     *  @return  A reference to the data of the (key,data) %pair.
+     *
+     *  Allows for easy lookup with the subscript ( @c [] )
+     *  operator.  Returns data associated with the key specified in
+     *  subscript.  If the key does not exist, a pair with that key
+     *  is created using default values, which is then returned.
+     *
+     *  Lookup requires logarithmic time.
+     */
+    mapped_type&
+    operator[](const key_type& __k)
+    {
+      iterator __i = lower_bound(__k);
+      // __i->first is greater than or equivalent to __k.
+      if (__i == end() || key_comp()(__k, (*__i).first))
+	__i = insert(__i, value_type(__k, mapped_type()));
+      return (*__i).second;
+    }
+
+    /** C++14 operator[](key_type&&) 的 C++98 载体形态。 */
+    mapped_type&
+    operator[](const cxx14::tag<key_type>& __k)
+    { return (*this)[__k.get()]; }
+
+    /**
+     *  @brief  Access to %map data.
+     *  @param  __k  The key for which data should be retrieved.
+     *  @return  A reference to the data whose key is equivalent to @a __k, if
+     *           such a data is present in the %map.
+     *  @throw  std::out_of_range  If no such data is present.
+     */
+    mapped_type&
+    at(const key_type& __k)
+    {
+      iterator __i = lower_bound(__k);
+      if (__i == end() || key_comp()(__k, (*__i).first))
+	throw ::std::out_of_range("map::at");
+      return (*__i).second;
+    }
+
+    const mapped_type&
+    at(const key_type& __k) const
+    {
+      const_iterator __i = lower_bound(__k);
+      if (__i == end() || key_comp()(__k, (*__i).first))
+	throw ::std::out_of_range("map::at");
+      return (*__i).second;
+    }
+
+    // modifiers
+
+    /**
+     *  @brief Attempts to insert a std::pair into the %map.
+     *  @param __x Pair to be inserted (see std::make_pair for easy creation
+     *	     of pairs).
+     *  @return A pair, of which the first element is an iterator that points
+     *          to the possibly inserted pair, and the second is a bool that
+     *          is true if the pair was actually inserted.
+     *
+     *  Insertion requires logarithmic time.
+     */
+    pair<iterator, bool>
+    insert(const value_type& __x)
+    { return _M_t._M_insert_unique(__x); }
+
+    /** C++14 insert(value_type&&) 的 C++98 载体形态。 */
+    pair<iterator, bool>
+    insert(const cxx14::tag<value_type>& __x)
+    { return _M_t._M_insert_unique(__x.get()); }
+
+    /**
+     *  @brief Attempts to insert a std::pair into the %map.
+     *  @param  __position  An iterator that serves as a hint as to where the
+     *                    pair should be inserted.
+     *  @param  __x  Pair to be inserted (see std::make_pair for easy creation
+     *               of pairs).
+     *  @return An iterator that points to the element with key of
+     *           @a __x (may or may not be the %pair passed in).
+     *
+     *  Insertion requires logarithmic time (if the hint is not taken).
+     */
+    iterator
+    insert(iterator __position, const value_type& __x)
+    { return _M_t._M_insert_unique_(__position, __x); }
+
+    iterator
+    insert(const_iterator __position, const value_type& __x)
+    { return _M_t._M_insert_unique_(__position, __x); }
+
+    /** C++14 insert(const_iterator, value_type&&) 的 C++98 载体形态。 */
+    iterator
+    insert(const_iterator __position, const cxx14::tag<value_type>& __x)
+    { return _M_t._M_insert_unique_(__position, __x.get()); }
+
+    /**
+     *  @brief Template function that attempts to insert a range of elements.
+     *  @param  __first  Iterator pointing to the start of the range to be
+     *                   inserted.
+     *  @param  __last  Iterator pointing to the end of the range.
+     *
+     *  Complexity similar to that of the range constructor.
+     */
+    template<typename _InputIterator>
+      void
+      insert(_InputIterator __first, _InputIterator __last)
+      { _M_t._M_insert_unique(__first, __last); }
+
+    // C++17 insert_or_assign/try_emplace 不实现（依赖 node handle 语义）。
+
+    /**
+     *  @brief Attempts to build and insert a std::pair into the %map.
+     *
+     *  @param __args  Arguments used to generate a new pair instance.
+     *  @return A pair, of which the first element is an iterator that points
+     *          to the possibly inserted pair, and the second is a bool that
+     *          is true if the pair was actually inserted.
+     *
+     *  This function attempts to build and insert a (key,value) %pair into
+     *  the %map.  A %map relies on unique keys and thus a %pair is only
+     *  inserted if its first element (the key) is not already present in the
+     *  %map.
+     *
+     *  Insertion requires logarithmic time.
+     */
+    pair<iterator, bool>
+    emplace()
+    { return _M_t._M_emplace_unique(); }
+
+    template<typename _A1>
+      pair<iterator, bool>
+      emplace(const _A1& __a1)
+      { return _M_t._M_emplace_unique(__a1); }
+
+    template<typename _A1, typename _A2>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2)
+      { return _M_t._M_emplace_unique(__a1, __a2); }
+
+    template<typename _A1, typename _A2, typename _A3>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+      {
+	// pair<const Key,T> 不支持 3 元以上直接构造：首参为 key，其余构造
+	// mapped_type，再按 C++98 值语义插入（与 GCC piecewise emplace 可观察
+	// 结果一致；移动构造缺失导致的额外拷贝见对齐文档）。
+	value_type __v(__a1, mapped_type(__a2, __a3));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+	      const _A4& __a4)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4,
+	     typename _A5>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+	      const _A4& __a4, const _A5& __a5)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4,
+	     typename _A5, typename _A6>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+	      const _A4& __a4, const _A5& __a5, const _A6& __a6)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4,
+	     typename _A5, typename _A6, typename _A7>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+	      const _A4& __a4, const _A5& __a5, const _A6& __a6,
+	      const _A7& __a7)
+      {
+	value_type __v(__a1,
+		       mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4,
+	     typename _A5, typename _A6, typename _A7, typename _A8>
+      pair<iterator, bool>
+      emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+	      const _A4& __a4, const _A5& __a5, const _A6& __a6,
+	      const _A7& __a7, const _A8& __a8)
+      {
+	value_type __v(
+	  __a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
+	return _M_t._M_insert_unique(__v);
+      }
+
+    /**
+     *  @brief Attempts to build and insert a std::pair into the %map.
+     *  @param  __position  An iterator that serves as a hint as to where the
+     *                    pair should be inserted.
+     *  @param __args  Arguments used to generate a new pair instance.
+     *  @return An iterator that points to the element with key of the
+     *          pair built from @a __args (may or may not be that pair).
+     */
+    iterator
+    emplace_hint(const_iterator __position)
+    { return _M_t._M_emplace_hint_unique(__position); }
+
+    template<typename _A1>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1)
+      { return _M_t._M_emplace_hint_unique(__position, __a1); }
+
+    template<typename _A1, typename _A2>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1,
+		   const _A2& __a2)
+      { return _M_t._M_emplace_hint_unique(__position, __a1, __a2); }
+
+    template<typename _A1, typename _A2, typename _A3>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator
+      emplace_hint(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      {
+	value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
+	return _M_t._M_insert_unique_(__position, __v);
+      }
+
+    /**
+     *  @brief Erases an element from a %map.
+     *  @param  __position  An iterator pointing to the element to be erased.
+     *  @return An iterator pointing to the element immediately following
+     *          @a position prior to the element being erased.
+     */
+    iterator
+    erase(iterator __position)
+    {
+      iterator __next = __position;
+      ++__next;
+      _M_t.erase(__position);
+      return __next;
+    }
+
+    iterator
+    erase(const_iterator __position)
+    {
+      iterator __next = iterator(__position);
+      ++__next;
+      _M_t.erase(__position);
+      return __next;
+    }
+
+    /**
+     *  @brief Erases elements according to the provided key.
+     *  @param  __x  Key of element to be erased.
+     *  @return  The number of elements erased.
+     *
+     *  This function erases all the elements located by the given key from
+     *  a %map.  Note that this function only erases the element, and that if
+     *  the element is itself a pointer, the pointed-to memory is not touched
+     *  in any way.  Managing the pointer is the user's responsibility.
+     */
+    size_type
+    erase(const key_type& __x)
+    { return _M_t.erase(__x); }
+
+    /**
+     *  @brief Erases a [first,last) range of elements from a %map.
+     *  @param  __first  Iterator pointing to the start of the range to be
+     *                   erased.
+     *  @param  __last  Iterator pointing to the end of the range to be erased.
+     *  @return The iterator @a __last.
+     */
+    iterator
+    erase(iterator __first, iterator __last)
+    {
+      iterator __next = __last;
+      _M_t.erase(__first, __last);
+      return __next;
+    }
+
+    iterator
+    erase(const_iterator __first, const_iterator __last)
+    {
+      iterator __next = iterator(__last);
+      _M_t.erase(__first, __last);
+      return __next;
+    }
+
+    /**
+     *  @brief Erases all elements in a %map.  Note that this function only
+     *  erases the elements, and that if the elements themselves are pointers,
+     *  the pointed-to memory is not touched in any way.  Managing the pointer
+     *  is the user's responsibility.
+     */
+    void
+    clear()
+    { _M_t.clear(); }
+
+    // observers
+
+    /**
+     *  Returns the key comparison object out of which the %map was
+     *  constructed.
+     */
+    key_compare
+    key_comp() const
+    { return _M_t.key_comp(); }
+
+    /**
+     *  Returns a value comparison object, built from the key comparison
+     *  object out of which the %map was constructed.
+     */
+    value_compare
+    value_comp() const
+    { return value_compare(_M_t.key_comp()); }
+
+    // [23.3.1.3] map operations
+
+    /**
+     *  @brief Tries to locate an element in a %map.
+     *  @param  __x  Key of (key, value) pair to be located.
+     *  @return  Iterator pointing to sought-after element, or end() if not
+     *           found.
+     *
+     *  This function takes a key and tries to locate the element with which
+     *  the key matches.  If successful the function returns an iterator
+     *  pointing to the sought after pair.  If unsuccessful it returns the
+     *  past-the-end ( @c end() ) iterator.
+     */
+    iterator
+    find(const key_type& __x)
+    { return _M_t.find(__x); }
+
+    /**
+     *  @brief Tries to locate an element in a %map.
+     *  @param  __x  Key of (key, value) pair to be located.
+     *  @return  Read-only (constant) iterator pointing to sought-after
+     *           element, or end() if not found.
+     */
+    const_iterator
+    find(const key_type& __x) const
+    { return _M_t.find(__x); }
+
+    /**
+     *  @brief  Finds the number of elements with given key.
+     *  @param  __x  Key of (key, value) pairs to be located.
+     *  @return  Number of elements with specified key.
+     *
+     *  This function only makes sense for multimaps; for map the result will
+     *  either be 0 (not present) or 1 (present).
+     */
+    size_type
+    count(const key_type& __x) const
+    { return _M_t.count(__x); }
+
+    /**
+     *  @brief Finds the beginning of a subsequence matching given key.
+     *  @param  __x  Key of (key, value) pair to be located.
+     *  @return  Iterator pointing to first element equal to or greater
+     *           than key, or end().
+     */
+    iterator
+    lower_bound(const key_type& __x)
+    { return _M_t.lower_bound(__x); }
+
+    const_iterator
+    lower_bound(const key_type& __x) const
+    { return _M_t.lower_bound(__x); }
+
+    /**
+     *  @brief Finds the end of a subsequence matching given key.
+     *  @param  __x  Key of (key, value) pair to be located.
+     *  @return Iterator pointing to the first element greater than key,
+     *          or end().
+     */
+    iterator
+    upper_bound(const key_type& __x)
+    { return _M_t.upper_bound(__x); }
+
+    const_iterator
+    upper_bound(const key_type& __x) const
+    { return _M_t.upper_bound(__x); }
+
+    /**
+     *  @brief Finds a subsequence matching given key.
+     *  @param  __x  Key of (key, value) pairs to be located.
+     *  @return  Pair of iterators that possibly points to the subsequence
+     *           matching given key.
+     */
+    pair<iterator, iterator>
+    equal_range(const key_type& __x)
+    { return _M_t.equal_range(__x); }
+
+    pair<const_iterator, const_iterator>
+    equal_range(const key_type& __x) const
+    { return _M_t.equal_range(__x); }
+
+    // C++14 transparent lookup overloads (is_transparent) are not implemented.
+
+    // [23.3.1.4] specialized algorithms
+
+    /**
+     *  @brief  Swaps data with another %map.
+     *  @param  __x  A %map of the same element and allocator types.
+     *
+     *  This exchanges the elements between two maps in constant time.
+     *  (Four pointers, so it should be quite fast.)
+     *  Note that the global std::swap() function is specialized such that
+     *  std::swap(m1,m2) will feed to this function.
+     */
+    void
+    swap(map& __x)
+    { _M_t.swap(__x._M_t); }
+
+    template<typename _K1, typename _T1, typename _C1, typename _A1>
+      friend bool
+      operator==(const map<_K1, _T1, _C1, _A1>&,
+		 const map<_K1, _T1, _C1, _A1>&);
+
+    template<typename _K1, typename _T1, typename _C1, typename _A1>
+      friend bool
+      operator<(const map<_K1, _T1, _C1, _A1>&,
+		const map<_K1, _T1, _C1, _A1>&);
+  };
+
+  /**
+   *  @brief  Map equality comparison.
+   *  @param  __x  A %map.
+   *  @param  __y  A %map of the same type as @a __x.
+   *  @return  True iff the size and elements of the maps are equal.
+   *
+   *  This is an equivalence relation.  It is linear in the size of the maps.
+   *  Maps are considered equivalent if their sizes are equal, and if
+   *  corresponding elements compare equal.
+   */
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator==(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	       const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return __x.size() == __y.size()
+	     && cxx14::equal(__x.begin(), __x.end(), __y.begin()); }
+
+  /**
+   *  @brief  Map ordering relation.
+   *  @param  __x  A %map.
+   *  @param  __y  A %map of the same type as @a __x.
+   *  @return  True iff @a __x is lexicographically less than @a __y.
+   *
+   *  This is a total ordering relation.  It is linear in the size of the
+   *  maps.  The elements must be comparable with @c <.
+   */
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator<(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	      const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return cxx14::lexicographical_compare(__x.begin(), __x.end(),
+					    __y.begin(), __y.end()); }
+
+  /// Based on operator==
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator!=(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	       const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return !(__x == __y); }
+
+  /// Based on operator<
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator>(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	      const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return __y < __x; }
+
+  /// Based on operator<
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator<=(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	       const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return !(__y < __x); }
+
+  /// Based on operator<
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline bool
+    operator>=(const map<_Key, _Tp, _Compare, _Alloc>& __x,
+	       const map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { return !(__x < __y); }
+
+  /// See std::map::swap().
+  template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
+    inline void
+    swap(map<_Key, _Tp, _Compare, _Alloc>& __x,
+	 map<_Key, _Tp, _Compare, _Alloc>& __y)
+    { __x.swap(__y); }
+
+} // namespace cxx14
+
+#endif // _CXX14_CONTAINER_MAP_HPP
