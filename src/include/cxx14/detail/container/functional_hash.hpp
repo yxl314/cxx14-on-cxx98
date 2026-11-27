@@ -45,6 +45,28 @@ struct __hash_base
 	typedef _Arg argument_type;
 };
 
+// FNV-1a 乘法素数（按 std::size_t 宽度取对应版本）。
+//
+// 为什么不能直接写 `1099511628211UL`：C++98 没有 long long，而 LLP64 数据模型
+// （Windows x64：long 仍是 32 位、指针/size_t 是 64 位）下 unsigned long 只有
+// 32 位，放不下 64 位的 FNV 素数，编译器只好退化为扩展类型 unsigned long long，
+// -pedantic 下报 -Wlong-long（Windows g++ 16.2 实测 17 处）。这里改用两个能放进
+// 32 位的片段在 std::size_t 内拼装，纯 C++98、不依赖扩展整型：
+//   - 64 位 size_t：0x100000001B3 = (0x100 << 32) | 0x1B3，即 FNV-1a-64 素数；
+//   - 32 位 size_t：64 位素数无法表示，改用 FNV-1a-32 素数 0x01000193（若直接
+//     截断会退化成 0x1B3(435)，混合效果极差）。
+// 移位拆成两步 (x << 16) << 16，保证 32 位 size_t 上移位量仍小于位宽，不触发
+// 未定义行为（高位自然移出）。哈希数值本就不承诺跨位宽一致（见文件头说明），
+// 容器只要求同进程内稳定。
+inline std::size_t
+_hash_prime()
+{
+	return sizeof(std::size_t) > 4
+		? (((static_cast<std::size_t>(0x00000100UL) << 16) << 16)
+		   | static_cast<std::size_t>(0x000001b3UL))
+		: static_cast<std::size_t>(0x01000193UL);
+}
+
 // GCC: std::_Hash_impl / _Hash_bytes（FNV-1a 等价实现）
 struct _Hash_impl
 {
@@ -53,11 +75,12 @@ struct _Hash_impl
 		 std::size_t __seed = static_cast<std::size_t>(0xc70f6907UL))
 	{
 		const unsigned char *__p = static_cast<const unsigned char *>(__ptr);
+		const std::size_t __prime = _hash_prime();
 		std::size_t __h = __seed;
 		for (std::size_t __i = 0; __i < __clength; ++__i)
 		{
 			__h ^= static_cast<std::size_t>(__p[__i]);
-			__h *= static_cast<std::size_t>(1099511628211UL);
+			__h *= __prime;
 		}
 		return __h;
 	}
