@@ -218,6 +218,8 @@ int main()
 		// reference/const_reference 是 value_type&/const value_type&（类型层面
 		// 校验）。绑到真实对象上——原先用 *reinterpret_cast<int*>(0) 造“空引用”
 		// 是 UB，clang -Wnull-dereference 会直接告警；这里不改变校验意图。
+		// NOLINTNEXTLINE(misc-const-correctness)：S::reference 可能是非 const
+		// 引用别名，dummy 必须可写，const 化会无法绑定。
 		S::value_type dummy_value = S::value_type();
 		S::reference r = dummy_value;
 		S::const_reference cr = r;
