@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""公开面布局守卫：检查 cxx14 头文件树是否保持「模块化两级公开面」。
+
+背景
+    本库的头文件按模块组织（对齐参考工程 libs 的「两级公开面」纪律）：
+
+        <cxx14/cxx14.hpp>                        伞头（唯一推荐入口）
+          └─ <cxx14/<module>/<module>.hpp>        5 个模块聚合头
+             └─ 细头 / <cxx14/detail/*.hpp>      模块内部实现（不承诺兼容）
+
+    这条纪律如果只写在文档里，几次改动后就会漂移（有人直接 include 细头、
+    或者把新文件平铺到 include/cxx14/ 根下）。本脚本把它变成机器校验：
+    `ctest` 里作为独立 gate 用例 `layout_guard` 运行。
+
+检查项
+    L1 顶层布局：include/cxx14/ 根下只允许 {cxx14.hpp, version.hpp} 两个
+       文件 + 六个目录 {type_traits, move, variadic, atomic, smart_ptr, detail}，
+       不允许再平铺实现头。
+    L2 模块聚合头存在：5 个模块目录下各有 <module>/<module>.hpp。
+    L3 伞头只聚合模块聚合头（+ version.hpp），不得直接引用 detail/ 细头。
+    L4 细头（模块目录内非聚合头）只允许同模块的聚合头包含；不得被别的模块/
+       消费者直接包含。
+    L5 detail/ 下的实现头只允许库头包含，测试/示例不得包含。
+    L6 消费者（tests/、example/、src/src/）只允许包含伞头或模块聚合头；
+       不允许包含旧平铺路径（如 <cxx14/move.hpp>）、细头或 detail/。
+    L7 所有 `#include <cxx14/...>` 的路径都真实存在（防止改名后悬空）。
+
+用法
+    python3 src/tools/check_layout.py [--repo src]
+
+退出码：0 = 全部通过；1 = 有违规。
+"""
+
+from __future__ import print_function
+
+import argparse
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
+
+TOP_ALLOWED_FILES = {"cxx14.hpp", "version.hpp"}
+MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr"]
+DETAIL_DIR = "detail"
+AGGREGATE = "{m}/{m}.hpp"
+UMBRELLA = "cxx14.hpp"
+
+INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"](cxx14/[^">]+)[">]', re.MULTILINE)
+
+CONSUMER_DIRS = ["tests", os.path.join("src"), os.path.join("..", "example")]
+
+
+def scan(repo):
+    """返回 (违规列表, 检查统计)。"""
+    inc = os.path.join(repo, "include", "cxx14")
+    errors = []
+    stats = {}
+
+    if not os.path.isdir(inc):
+        return ["找不到头文件根目录：%s" % inc], stats
+
+    # ---------- L1 顶层布局 ----------
+    entries = os.listdir(inc)
+    top_files = sorted(f for f in entries if os.path.isfile(os.path.join(inc, f)))
+    top_dirs = sorted(f for f in entries if os.path.isdir(os.path.join(inc, f)))
+    bad_files = [f for f in top_files if f not in TOP_ALLOWED_FILES]
+    for f in bad_files:
+        errors.append("L1 include/cxx14/ 根下不允许平铺文件：%s" % f)
+    allowed_dirs = set(MODULES) | {DETAIL_DIR}
+    for d in top_dirs:
+        if d not in allowed_dirs:
+            errors.append("L1 include/cxx14/ 根下出现未登记目录：%s/" % d)
+    stats["L1"] = "%d 个顶层文件 / %d 个目录" % (len(top_files), len(top_dirs))
+
+    # ---------- L2 模块聚合头 ----------
+    for m in MODULES:
+        p = os.path.join(inc, AGGREGATE.format(m=m))
+        if not os.path.isfile(p):
+            errors.append("L2 缺少模块聚合头：cxx14/%s" % AGGREGATE.format(m=m))
+    stats["L2"] = "%d 个模块聚合头" % len(MODULES)
+
+    # 收集所有头文件（相对路径，用 / 分隔）
+    headers = []
+    for root, dirs, files in os.walk(inc):
+        for fn in files:
+            if fn.endswith((".hpp", ".h")):
+                rel = os.path.relpath(os.path.join(root, fn), inc).replace(os.sep, "/")
+                headers.append(rel)
+    headers.sort()
+
+    def includes_of(rel):
+        with open(os.path.join(inc, rel), "r", encoding="utf-8", errors="replace") as f:
+            return INCLUDE_RE.findall(f.read())
+
+    # ---------- L3 伞头 ----------
+    if UMBRELLA not in headers:
+        errors.append("L3 缺少伞头 cxx14/cxx14.hpp")
+    else:
+        uinc = includes_of(UMBRELLA)
+        allowed = {"cxx14/version.hpp"} | {"cxx14/" + AGGREGATE.format(m=m) for m in MODULES}
+        for i in uinc:
+            if i not in allowed:
+                errors.append("L3 伞头不允许包含（应只聚合模块聚合头）：<%s>" % i)
+        for want in allowed:
+            if want not in uinc:
+                errors.append("L3 伞头漏掉必需入口：<%s>" % want)
+        stats["L3"] = "%d 个聚合入口" % len(uinc)
+
+    # ---------- L4 细头只被同模块聚合头包含 ----------
+    fine = {}
+    for m in MODULES:
+        prefix = m + "/"
+        for h in headers:
+            if h.startswith(prefix) and h != AGGREGATE.format(m=m):
+                fine[h] = m
+    fine_includers = {}
+    for h in headers:
+        for i in includes_of(h):
+            rel = i[len("cxx14/"):]
+            if rel in fine:
+                fine_includers.setdefault(rel, []).append(h)
+    for rel, module in sorted(fine.items()):
+        for inc_by in fine_includers.get(rel, []):
+            if inc_by != AGGREGATE.format(m=module):
+                errors.append(
+                    "L4 细头 %s 被 %s 包含（只允许同模块聚合头 %s 包含）"
+                    % (rel, inc_by, AGGREGATE.format(m=module)))
+    stats["L4"] = "%d 个细头" % len(fine)
+
+    # ---------- L5 detail 只允许库头包含 ----------
+    detail_headers = [h for h in headers if h.startswith(DETAIL_DIR + "/")]
+    stats["L5"] = "%d 个 detail 实现头" % len(detail_headers)
+
+    # ---------- L6/L7 消费者包含面 ----------
+    consumer_files = []
+    for base in CONSUMER_DIRS:
+        root0 = os.path.join(repo, base)
+        if not os.path.isdir(root0):
+            continue
+        for root, dirs, files in os.walk(root0):
+            for fn in files:
+                if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
+                    consumer_files.append(os.path.join(root, fn))
+    public_ok = {"cxx14/" + AGGREGATE.format(m=m) for m in MODULES} | {"cxx14/" + UMBRELLA}
+    allowed_detail = set("cxx14/" + h for h in detail_headers)
+    allowed_fine = set("cxx14/" + h for h in fine)
+    c_checked = 0
+    for path in consumer_files:
+        rel = os.path.relpath(path, repo).replace(os.sep, "/")
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        incs = INCLUDE_RE.findall(text)
+        c_checked += 1
+        for i in incs:
+            if i in allowed_detail:
+                errors.append("L5 detail 实现头不允许被消费者包含：%s <- <%s>" % (rel, i))
+            elif i in allowed_fine:
+                errors.append("L6 细头不允许被消费者包含：%s <- <%s>" % (rel, i))
+            elif i not in public_ok and i.startswith("cxx14/"):
+                errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>" % (rel, i))
+    stats["L6"] = "%d 个消费者文件" % c_checked
+
+    # L7 所有库内 <cxx14/...> include 都要能解析
+    for h in headers:
+        for i in includes_of(h):
+            target = os.path.join(inc, i[len("cxx14/"):])
+            if not os.path.isfile(target):
+                errors.append("L7 %s 里 <include %s> 指向不存在的文件" % (h, i))
+    # 消费者里的 include 也要能解析
+    for path in consumer_files:
+        rel = os.path.relpath(path, repo).replace(os.sep, "/")
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for i in INCLUDE_RE.findall(text):
+            if not os.path.isfile(os.path.join(inc, i[len("cxx14/"):])):
+                errors.append("L7 %s 里 <%s> 指向不存在的文件" % (rel, i))
+    stats["L7"] = "%d 个头文件" % len(headers)
+    return errors, stats
+
+
+def main():
+    ap = argparse.ArgumentParser(description="cxx14 头文件公开面布局守卫")
+    ap.add_argument("--repo", default=DEFAULT_REPO,
+                    help="含 include/cxx14/、tests/、tools/ 的目录（默认 src/）")
+    args = ap.parse_args()
+    repo = os.path.abspath(args.repo)
+
+    errors, stats = scan(repo)
+    print("布局守卫：%s" % os.path.join(repo, "include", "cxx14"))
+    print("")
+    if errors:
+        print("违规 %d 项：" % len(errors))
+        for e in errors:
+            print("  - " + e)
+        return 1
+    for k in sorted(stats):
+        print("  %-3s %s" % (k, stats[k]))
+    print("")
+    print("布局合规：伞头 → 模块聚合头 → 细头/detail 的两级公开面保持完整。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

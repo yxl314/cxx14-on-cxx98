@@ -10,7 +10,7 @@
 // ===========================================================================
 // NEG-EXPECT: no matching function for call to .move
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct Buffer
 {

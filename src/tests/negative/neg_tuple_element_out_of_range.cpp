@@ -6,7 +6,7 @@
 // ===========================================================================
 // NEG-EXPECT: incomplete type|undefined template
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 int main()
 {

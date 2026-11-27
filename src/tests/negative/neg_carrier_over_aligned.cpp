@@ -11,7 +11,7 @@
 // ===========================================================================
 // NEG-EXPECT: no type named 'type'|align_holder<256
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct OverAligned
 {

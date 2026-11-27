@@ -5,7 +5,7 @@
    类型表宏 CXX14_TYPELIST_1..8 与统一入口 CXX14_TYPELIST(...)；in_place。
    编译：g++ -std=c++98 -Wall -Wextra -pedantic -I <include> variadic_test.cpp */
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 #include <cstdio>
 #include <new>

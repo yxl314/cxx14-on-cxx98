@@ -7,7 +7,7 @@
 // ===========================================================================
 // NEG-EXPECT: no matching function|too many arguments
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 struct Widget
 {

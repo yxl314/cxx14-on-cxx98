@@ -79,7 +79,7 @@ def transform_header(name, text):
 
 def transform_cc(text):
     text = text.replace("#include <memory>",
-                        '#include <cxx14/smart_ptr.h>\n#include <bits/hash_bytes.h>')
+                        '#include <cxx14/smart_ptr/smart_ptr.hpp>\n#include <bits/hash_bytes.h>')
     text = text.replace("namespace std _GLIBCXX_VISIBILITY(default)",
                         "namespace cxx14")
     text = re.sub(r"^_GLIBCXX_BEGIN_NAMESPACE_VERSION\n", "", text, flags=re.M)

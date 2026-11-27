@@ -7,7 +7,7 @@
 // 形参类型固定为 element_type*，double* 不能隐式转 int*。
 // ===========================================================================
 // NEG-EXPECT: no match for 'operator=='|invalid operands
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::shared_ptr<int> p;

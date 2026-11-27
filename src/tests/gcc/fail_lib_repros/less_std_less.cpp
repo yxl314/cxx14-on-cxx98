@@ -1,5 +1,5 @@
 // 复现 1：shared_ptr 的 operator< 未走 std::less，导致 std::less<T*> 定制被绕过
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <functional>
 struct A { };
 namespace std {

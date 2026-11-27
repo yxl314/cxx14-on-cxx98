@@ -3,7 +3,7 @@
 // 演示：unique_ptr（独占、工厂、数组、自定义删除器）、shared_ptr（共享、弱引用、
 // enable_shared_from_this、别名构造、转型）、weak_ptr（观察、lock、过期检测）。
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/cxx14.hpp>
 
 #include <cstdio>
 #include <cstdlib>

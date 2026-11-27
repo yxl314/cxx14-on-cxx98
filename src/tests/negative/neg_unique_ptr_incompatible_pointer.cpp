@@ -6,7 +6,7 @@
 // 要求 B* 能隐式转 A*；无关类型必须编译失败。
 // ===========================================================================
 // NEG-EXPECT: no matching function|no matching constructor
-#include <cxx14/unique_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 struct A { int a; };
 struct B { int b; };
 int main()

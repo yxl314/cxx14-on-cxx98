@@ -8,7 +8,7 @@
 // weak_ptr<_Tp>，传入的派生指针必须能转换为 _Tp*。
 // ===========================================================================
 // NEG-EXPECT: cannot convert|cannot initialize a parameter of type|no matching function
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 struct Other { };
 class X : public cxx14::enable_shared_from_this<Other> { public: int v; };
 int main()

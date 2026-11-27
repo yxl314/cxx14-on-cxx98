@@ -8,7 +8,7 @@
 // 构造；copy-initialization 必须编译失败。
 // ===========================================================================
 // NEG-EXPECT: conversion from .*weak_ptr|no viable conversion|cannot convert
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::weak_ptr<int> w;

@@ -7,7 +7,7 @@
 // ===========================================================================
 // NEG-EXPECT: no viable conversion|non-scalar type .*unique_ptr|conversion from .*int
 
-#include <cxx14/unique_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

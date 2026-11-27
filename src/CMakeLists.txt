@@ -5,7 +5,7 @@ project(cxx14_smart_ptr LANGUAGES CXX)
 #
 # 组成：
 #   include/cxx14/{type_traits,move,variadic}.hpp  纯 C++98 基础模块（不用编译器内建 trait）
-#   include/cxx14/atomic.hpp                       原子与锁模块（GCC/Clang 内建 + 锁退化）
+#   include/cxx14/atomic/atomic.hpp                       原子与锁模块（GCC/Clang 内建 + 锁退化）
 #   include/cxx14/{unique_ptr,shared_ptr*}.hpp     由 GCC 6.4 libstdc++ 源码逐条改造而来
 #
 # 构建只要求支持 C++98 的编译器，不使用 -nostdinc++，也不依赖第三方头文件树。
@@ -49,6 +49,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py
                      --profile cxx98 --jobs 4)
     set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
+  endif()
+
+  # 公开面布局守卫：两级公开面（伞头 → 模块聚合头 → 细头/detail）机器校验
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_layout.py")
+    add_test(NAME layout_guard
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_layout.py
+                     --repo ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(layout_guard PROPERTIES TIMEOUT 120)
   endif()
 
   # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。

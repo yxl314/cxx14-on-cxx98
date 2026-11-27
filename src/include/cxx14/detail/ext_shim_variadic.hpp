@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/ext_shim_variadic.hpp —— 变参宏兼容层（系统头，隔离 -pedantic 告警）
+// cxx14/detail/ext_shim_variadic.hpp —— 变参宏兼容层（系统头，隔离 -pedantic 告警）
 //
 // 背景
 //   GCC 6.4 的 bits/shared_ptr*.h 里保留着 __glibcxx_function_requires(...)
@@ -18,8 +18,8 @@
 //   所以该标记不会外溢到其它头（含本文件的 ext_shim.hpp 自身不受影响）。
 //
 // 用法
-//   由 <cxx14/ext_shim.hpp> 在 #pragma push_macro 之后包含；配套的
-//   <cxx14/ext_shim_end.hpp> 用 pop_macro 还原宿主的定义。
+//   由 <cxx14/detail/ext_shim.hpp> 在 #pragma push_macro 之后包含；配套的
+//   <cxx14/detail/ext_shim_end.hpp> 用 pop_macro 还原宿主的定义。
 //   **故意没有 include guard**：每个「拥有者」头都要重新 undef/定义一次
 //   （与 ext_shim.hpp 的宏段一致），不能沿用首次包含留下的状态。
 // ===========================================================================

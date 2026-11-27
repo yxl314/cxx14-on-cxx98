@@ -7,7 +7,7 @@
 // ===========================================================================
 // NEG-EXPECT: conversion from .*B\*|no viable conversion|cannot convert .*B\*
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct B
 {

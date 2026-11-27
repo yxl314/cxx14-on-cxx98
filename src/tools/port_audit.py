@@ -47,10 +47,10 @@ SOFT_LIMIT = {
 }
 
 PAIRS = [
-    ("unique_ptr.h", "unique_ptr.hpp"),
-    ("shared_ptr_base.h", "shared_ptr_base.hpp"),
-    ("shared_ptr.h", "shared_ptr.hpp"),
-    ("shared_ptr_atomic.h", "shared_ptr_atomic.hpp"),
+    ("unique_ptr.h", "smart_ptr/unique_ptr.hpp"),
+    ("shared_ptr_base.h", "smart_ptr/shared_ptr_base.hpp"),
+    ("shared_ptr.h", "smart_ptr/shared_ptr.hpp"),
+    ("shared_ptr_atomic.h", "smart_ptr/shared_ptr_atomic.hpp"),
 ]
 
 REQUIRED = {

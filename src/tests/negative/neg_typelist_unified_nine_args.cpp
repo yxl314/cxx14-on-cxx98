@@ -7,7 +7,7 @@
 // ===========================================================================
 // NEG-EXPECT: CXX14_TYPELIST_9|not declared|use of undeclared
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 typedef CXX14_TYPELIST(int, int, int, int, int, int, int, int, int)
 	nine_args; // NEG-LINE: 超出 8 元上限

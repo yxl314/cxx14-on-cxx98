@@ -9,7 +9,7 @@
 // 否则两个智能指针会同时认为自己拥有对象。
 // ===========================================================================
 // NEG-EXPECT: no matching function|no matching constructor
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::unique_ptr<int> u(new int(1));

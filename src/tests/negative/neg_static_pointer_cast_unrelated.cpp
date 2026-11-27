@@ -7,7 +7,7 @@
 //   static_cast<element_type*>(r.get())
 // ===========================================================================
 // NEG-EXPECT: invalid static_cast|invalid 'static_cast'|not related by inheritance
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 struct A { int a; };
 struct B { int b; };
 int main()

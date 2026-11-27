@@ -11,7 +11,7 @@
 // ===========================================================================
 // NEG-EXPECT: invalid initialization of reference|no matching function for call to 'move|cannot convert
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct Buffer
 {

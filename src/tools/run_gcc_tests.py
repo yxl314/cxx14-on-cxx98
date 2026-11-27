@@ -12,7 +12,7 @@ profile：``cxx98``（``g++ -std=c++98``，不带 ``-nostdinc++``/``-isystem``�
    目录，共 137 个测试）；
 2. 为每个测试生成"适配副本"，把测试源码里的 **C++11 惯用法机械改写**成纯 C++98
    可编译的形式（见 ``adapt_source``）：
-     - ``#include <memory>`` -> ``#include <cxx14/smart_ptr.h>``；
+     - ``#include <memory>`` -> ``#include <cxx14/smart_ptr/smart_ptr.hpp>``；
      - 智能指针名字/原子自由函数/转型函数：``std::`` -> ``cxx14::``；
      - ``std::move(x)`` -> ``cxx14::move(x)``；
      - ``std::forward<T>(x)`` -> ``x``；
@@ -65,7 +65,7 @@ SRC_DIR = Path(__file__).resolve().parents[1]          # <repo>/src
 REPO_DIR = SRC_DIR.parent                              # <repo>
 TESTS_ROOT = SRC_DIR / "third_party" / "gcc-6.4" / "testsuite"
 UTIL_DIR = TESTS_ROOT / "util"
-SMART_HEADER = SRC_DIR / "include" / "cxx14" / "smart_ptr.h"
+SMART_HEADER = SRC_DIR / "include" / "cxx14" / "smart_ptr" / "smart_ptr.hpp"
 DEFAULT_BUILD_DIR = REPO_DIR / "build" / "gcc-tests"
 
 DEFAULT_TEST_DIRS = (
@@ -600,8 +600,8 @@ def adapt_source(text: str) -> str:
     等价写法、unique_ptr 载体改直接初始化这类由语言差异决定的形式）。
     """
     text = COMPAT_INCLUDES + text
-    text = INCLUDE_MEMORY_RE.sub(r"\1<cxx14/smart_ptr.h>", text)
-    text = INCLUDE_TYPE_TRAITS_RE.sub(r"\1<cxx14/type_traits.hpp>", text)
+    text = INCLUDE_MEMORY_RE.sub(r"\1<cxx14/smart_ptr/smart_ptr.hpp>", text)
+    text = INCLUDE_TYPE_TRAITS_RE.sub(r"\1<cxx14/type_traits/type_traits.hpp>", text)
     text = FORWARD_RE.sub(lambda m: "(%s)" % m.group(1).strip(), text)
     text = ALIAS_RE.sub(_alias_to_typedef, text)
     text = _expand_nested_closers(text)

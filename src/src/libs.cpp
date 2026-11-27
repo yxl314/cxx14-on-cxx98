@@ -1,6 +1,6 @@
 // cxx14::smart_ptr 版本标识。库本体是 header-only，这个 TU 只提供一个常量，
 // 让下游可以确认链接到的实现版本。
-#include <cxx14/smart_ptr.h>
+#include <cxx14/cxx14.hpp>
 
 namespace cxx14 {
 

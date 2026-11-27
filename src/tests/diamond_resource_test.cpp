@@ -11,7 +11,7 @@
 //   7. 多线程并发拷贝/转型/释放的引用计数压力测试；
 //   8. shared_ptr 原子自由函数（atomic_load/store/exchange/compare_exchange）。
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/cxx14.hpp>
 
 #include <cstdio>
 #include <cstring>

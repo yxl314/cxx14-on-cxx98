@@ -215,7 +215,7 @@
 /* 既无 __atomic_* 也无 __sync_* 时无法保证任何原子性：明确报错，拒绝静默退化。
  * （MSVC 的 Interlocked* 后端尚未移植，同样落在这里。） */
 #if !CXX14_HAS_ATOMIC_BUILTINS && !CXX14_HAS_SYNC_BUILTINS
-# error "cxx14/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+# error "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
 #endif
 
 /* ---- 后端标识 ---- */
@@ -1226,4 +1226,4 @@ public:
 
 #endif // CXX14_ATOMIC_HPP
 
-#include "pre47_compat.hpp"
+#include <cxx14/detail/pre47_compat.hpp>

@@ -9,7 +9,7 @@
 // ===========================================================================
 // NEG-EXPECT: no matching function for call to 'consume|cannot convert .*tag<Buffer>|invalid initialization
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct Buffer
 {

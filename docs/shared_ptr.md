@@ -13,7 +13,7 @@
 
 > 目标语义：C++14 `std::shared_ptr`
 > 实现基线：`-std=c++98`，GCC >= 4.1（`__sync_*`）或 >= 4.7（`__atomic_*`）
-> 命名空间：`cxx14`；头文件：`cxx14/shared_ptr.hpp`
+> 命名空间：`cxx14`；头文件：包含模块聚合头 `cxx14/smart_ptr/smart_ptr.hpp`（实现细头 `cxx14/smart_ptr/shared_ptr.hpp`）
 
 与 `unique_ptr` 不同，`shared_ptr` 的难点不在接口而在**控制块**：引用计数的
 原子性、两阶段销毁、删除器类型擦除、`make_shared` 的单次分配布局。§3 是本文

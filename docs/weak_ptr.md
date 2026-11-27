@@ -14,7 +14,7 @@
 
 > 目标语义：C++14 `std::weak_ptr`
 > 实现基线：`-std=c++98`，GCC >= 4.1
-> 命名空间：`cxx14`；头文件：`cxx14/weak_ptr.hpp`
+> 命名空间：`cxx14`；头文件：包含模块聚合头 `cxx14/smart_ptr/smart_ptr.hpp`（weak_ptr 实现于该模块的 shared_ptr.hpp）
 
 `weak_ptr` 本身只有两个指针那么宽，难点全在**与控制块的交互**：`lock()` 必须
 原子地"检查 + 加一"，`expired()` 必须只看强计数，而控制块的存活期由弱计数决定。

@@ -7,7 +7,7 @@
 // ===========================================================================
 // NEG-EXPECT: no matching function|too many arguments
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 struct W
 {

@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行「原样保留」的 C++98 兼容层
+// cxx14/detail/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行「原样保留」的 C++98 兼容层
 //
 // 背景
 //   本项目的目标不是重写一套玩具智能指针，而是**直接在 GCC 6.4 源码上动刀**：
@@ -39,7 +39,7 @@
 // 宏作用域（重要）
 //   本头会把 GCC 原文依赖的宏临时定义/改写（nullptr、final、_GLIBCXX_*、
 //   __glibcxx_assert 等）。为了不污染下游 TU，本头只负责「push + 定义」，
-//   由配套的 <cxx14/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
+//   由配套的 <cxx14/detail/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
 //   公开头（shared_ptr_base/shared_ptr/shared_ptr_atomic）用
 //   CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可以被嵌套包含，
 //   也可被单独包含（拥有者自己恢复宏）。#include 我们的头前后，用户 TU 的
@@ -63,10 +63,10 @@
 #include <functional>
 #include <ostream>
 
-#include <cxx14/type_traits.hpp>
-#include <cxx14/variadic.hpp>
-#include <cxx14/move.hpp>
-#include <cxx14/atomic.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/atomic/atomic.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
 
 // ===========================================================================
@@ -126,10 +126,10 @@
 #define __glibcxx_assert(COND) ((void)0)
 
 // GCC 的「概念检查」在标准库里是空宏；调用处实参含逗号，必须用可变参数宏。
-// 定义隔离在 <cxx14/ext_shim_variadic.hpp>（system_header）里：
+// 定义隔离在 <cxx14/detail/ext_shim_variadic.hpp>（system_header）里：
 // -std=c++98 -pedantic 会对变参宏**定义**告警，而 GCC 4.4 不支持
 // #pragma GCC diagnostic，无法就地屏蔽。
-#include <cxx14/ext_shim_variadic.hpp>
+#include <cxx14/detail/ext_shim_variadic.hpp>
 
 // GCC 头里的异常宏（<bits/c++config.h> 定义）；C++98 用最直接的等价写法。
 #ifndef __try

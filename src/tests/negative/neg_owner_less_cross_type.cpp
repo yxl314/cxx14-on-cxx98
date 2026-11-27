@@ -8,7 +8,7 @@
 // 跨类型应显式用 owner_less<void> 语义的模板版本（C++98 无，需先统一类型）。
 // ===========================================================================
 // NEG-EXPECT: ambiguous|no match for call|no matching function
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::owner_less<cxx14::shared_ptr<int> > cmp;

@@ -10,7 +10,7 @@
 // 本测试通过替换全局 operator new/delete 计数来验证上述不变量。
 // ===========================================================================
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/cxx14.hpp>
 
 #include <cstdio>
 #include <cstdlib>

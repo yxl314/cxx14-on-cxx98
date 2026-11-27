@@ -14,7 +14,7 @@
 //   * 仅 GNU/Clang（__alignof__/__attribute__）可测，其它编译器 SKIP。
 // ===========================================================================
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 #include <cstdio>
 #include <cstddef>
 

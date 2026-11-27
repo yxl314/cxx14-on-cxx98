@@ -1,6 +1,6 @@
 // cxx14::smart_ptr 冒烟测试：纯 C++98，覆盖三大指针 + 基础模块。
 // 不依赖测试框架，返回非 0 表示有失败。
-#include <cxx14/smart_ptr.h>
+#include <cxx14/cxx14.hpp>
 
 #include <cstdio>
 

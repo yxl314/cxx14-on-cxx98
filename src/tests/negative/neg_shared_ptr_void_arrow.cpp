@@ -6,7 +6,7 @@
 // element_type 为 void 时不存在可间接访问的成员。
 // ===========================================================================
 // NEG-EXPECT: not a pointer-to-object|member reference base type|is not a structure or union
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 struct A { int m; };
 int main()
 {

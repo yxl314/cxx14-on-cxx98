@@ -13,7 +13,7 @@
 
 > 目标语义：C++14 `std::unique_ptr`（含 `unique_ptr<T[]>` 特化与 `make_unique`）
 > 实现基线：`-std=c++98`，GCC >= 4.1
-> 命名空间：`cxx14`；头文件：`cxx14/unique_ptr.hpp`
+> 命名空间：`cxx14`；头文件：包含模块聚合头 `cxx14/smart_ptr/smart_ptr.hpp`（实现细头 `cxx14/smart_ptr/unique_ptr.hpp`）
 
 本文是**实现规格**：既列接口，也写每个接口的前置/后置条件、异常行为和落地时
 在 C++98 上的替代做法。配套文档见 [shared_ptr.md](shared_ptr.md) 与

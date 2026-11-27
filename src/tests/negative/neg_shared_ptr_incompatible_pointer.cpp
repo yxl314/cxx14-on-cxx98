@@ -8,7 +8,7 @@
 // ===========================================================================
 // NEG-EXPECT: cannot convert .*double\s*\*|lvalue of type 'double\s*\*'
 
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

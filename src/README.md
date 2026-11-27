@@ -8,38 +8,68 @@ libstdc++ 内部头文件。
 
 ```
 src/
-├── include/cxx14/
-│   ├── type_traits.hpp        纯 C++98 类型萃取（不用编译器内建 trait）
-│   ├── move.hpp               移动语义：tag<T> / rvalue<T> / move()
-│   ├── variadic.hpp           可变参数模拟：typelist + 固定元数 construct
-│   ├── atomic.hpp             原子与锁：__atomic_* / __sync_* / 自旋锁三档后端
-│   ├── unique_ptr.hpp         改造自 GCC bits/unique_ptr.h
-│   ├── shared_ptr_base.hpp    改造自 GCC bits/shared_ptr_base.h（控制块）
-│   ├── shared_ptr.hpp         改造自 GCC bits/shared_ptr.h
-│   ├── shared_ptr_atomic.hpp  改造自 GCC bits/shared_ptr_atomic.h
-│   └── smart_ptr.h            伞头
+├── include/cxx14/                      模块化头文件树（两级公开面）
+│   ├── cxx14.hpp                       伞头（唯一推荐入口）
+│   ├── version.hpp                     版本标识声明
+│   ├── type_traits/
+│   │   └── type_traits.hpp             类型萃取模块聚合头
+│   ├── move/
+│   │   └── move.hpp                    移动语义模块聚合头（tag/rvalue/move）
+│   ├── variadic/
+│   │   ├── typelist.hpp                类型表细头
+│   │   └── variadic.hpp                可变参数模块聚合头（construct + 元数宏）
+│   ├── atomic/
+│   │   └── atomic.hpp                  原子与锁模块聚合头
+│   ├── smart_ptr/
+│   │   ├── smart_ptr.hpp               智能指针模块聚合头
+│   │   ├── unique_ptr.hpp              改造自 GCC bits/unique_ptr.h
+│   │   ├── shared_ptr_base.hpp         改造自 GCC bits/shared_ptr_base.h（控制块）
+│   │   ├── shared_ptr.hpp              改造自 GCC bits/shared_ptr.h
+│   │   └── shared_ptr_atomic.hpp       改造自 GCC bits/shared_ptr_atomic.h
+│   └── detail/                         库内部实现（不承诺兼容）
+│       ├── ext_shim.hpp / ext_shim_end.hpp     libstdc++ 内部名字的 C++98 兼容层
+│       ├── ext_shim_variadic.hpp / variadic_pp.hpp   变参宏隔离小头（system_header）
+│       ├── pre47_compat.hpp            GCC < 4.7 兼容垫片
+│       └── tuple.hpp                   两元素 tuple（unique_ptr 支撑件）
 ├── src/libs.cpp               版本标识（库本体 header-only）
-├── tests/                     各模块与整体的测试（ctest）
-├── tools/                     GCC 测试集运行器（若已接入）
+├── tests/                     各模块与整体的测试（ctest）+ negative/ 负向用例
+├── tools/                     测试运行器 / 保真度审计 / 布局守卫
 └── third_party/gcc-6.4/
     ├── include/               随库分发的 GCC 6.4 头文件树（原始基线用）
     ├── reference/             C++14 原始源码（改造前的 bits/*.h 与 vendor.py）
     └── testsuite/             GCC 6.4 自带智能指针测试（20_util 子集 + util）
 ```
 
+## 包含方式（两级公开面）
+
+```cpp
+#include <cxx14/cxx14.hpp>                // 伞头：推荐入口（全部模块）
+
+// 按模块只包含模块聚合头：
+#include <cxx14/smart_ptr/smart_ptr.hpp>  // 智能指针（自动引入 type_traits/move/variadic/atomic）
+#include <cxx14/move/move.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/atomic/atomic.hpp>
+```
+
+**不要**直接包含细头（`variadic/typelist.hpp`、`smart_ptr/unique_ptr.hpp` 等）或
+`detail/` 实现头——它们不承诺兼容；该纪律由 `tools/check_layout.py` 机器校验
+（ctest 用例 `layout_guard`）。
+
 ## 基础模块
 
 | 模块 | 内容 | 关键约束 |
 |---|---|---|
-| `type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似 |
-| `move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 幂等 | 移动 = `T(const tag<T>&)`；对 const 左值 move 是编译错误；载体必须直接初始化 |
-| `variadic.hpp` | `typelist` 算法、`variadic::construct<T, TL>`（0~8 元，含 `in_place`） | 实参按 `const&` 转发；移动实参写 `cxx14::move(x)` |
-| `atomic.hpp` | `atomic<T>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开 |
+| `type_traits/type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似 |
+| `move/move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 多入口 | 移动 = `T(const tag<T>&)`；对 const 左值 move 是编译错误；载体必须直接初始化 |
+| `variadic/` | `typelist` 算法（`typelist.hpp`）、`variadic::construct<T, TL>`（0~8 元，含 `in_place`）与 `CXX14_TYPELIST(...)`（`variadic.hpp`） | 实参按 `const&` 转发；移动实参写 `cxx14::move(x)` |
+| `atomic/atomic.hpp` | `atomic<T>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开 |
 
 ## 智能指针
 
 ```cpp
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 cxx14::unique_ptr<int> p(new int(1));
 cxx14::unique_ptr<int> q(cxx14::move(p));                       // 移动（tag 入口）
@@ -93,7 +123,7 @@ python3 src/tools/run_gcc_tests.py --profile cxx98
 
 ## 溯源与许可
 
-`include/cxx14/unique_ptr.hpp`、`shared_ptr*.hpp` 由
+`include/cxx14/smart_ptr/unique_ptr.hpp`、`shared_ptr*.hpp` 由
 `third_party/gcc-6.4/reference/bits/*.h`（GCC 6.4 libstdc++，C++14）逐条改造而来，
 保留 GCC 的版权头与 Runtime Library Exception；原始源码与 `vendor.py` 生成脚本
 保存在 `third_party/gcc-6.4/reference/` 供对照。
@@ -130,7 +160,7 @@ python3 src/tools/run_gcc_tests.py --no-auto-skip
 对每个测试生成"适配副本"到构建目录（`build/gcc-tests/cxx98/tests/<id>/test.cc`），
 把 C++11 惯用法机械改写成 C++98：
 
-- `#include <memory>` → `<cxx14/smart_ptr.h>`，`<type_traits>` → `<cxx14/type_traits.hpp>`；
+- `#include <memory>` → `<cxx14/smart_ptr/smart_ptr.hpp>`，`<type_traits>` → `<cxx14/type_traits/type_traits.hpp>`；
 - 智能指针/原子自由函数/转型函数：`std::` → `cxx14::`；
 - `std::move(x)` → `cxx14::move(x)`，`std::forward<T>(x)` → `x`；
 - `nullptr` → `0`（只改代码，跳过字符串/注释），并做 C++98 等价改写：

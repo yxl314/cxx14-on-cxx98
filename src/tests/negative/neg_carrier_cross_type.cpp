@@ -8,7 +8,7 @@
 // ===========================================================================
 // NEG-EXPECT: cannot convert|no viable conversion|conversion from .*tag<D>|no matching function
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 struct B
 {

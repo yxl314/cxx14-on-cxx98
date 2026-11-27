@@ -1,7 +1,7 @@
 // ===========================================================================
 // src/tests/unique_ptr_test.cpp
 //
-// cxx14/unique_ptr.hpp（改造自 GCC 6.4 bits/unique_ptr.h 的纯 C++98 版本）
+// cxx14/smart_ptr/smart_ptr.hpp（unique_ptr 细头改造自 GCC 6.4 bits/unique_ptr.h 的纯 C++98 版本）
 // 的自测 TU。覆盖：
 //   * 默认构造、裸指针构造、operator* / operator->、安全布尔
 //   * 自定义删除器（含无默认构造的删除器）
@@ -33,7 +33,7 @@
 #include <cstddef>
 #include <cstdio>
 
-#include <cxx14/unique_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 namespace uptest
 {

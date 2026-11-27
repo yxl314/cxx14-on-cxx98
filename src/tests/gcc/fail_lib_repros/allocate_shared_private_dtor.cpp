@@ -1,5 +1,5 @@
 // 复现 6：allocate_shared 未走 allocator 的 construct/destroy，访问不到私有析构函数
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <memory>
 #include <new>
 template<typename T> struct MyAlloc;

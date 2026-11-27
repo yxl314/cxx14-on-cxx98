@@ -97,6 +97,9 @@ over-aligned(>128) 显式拒绝、变参元数上限（construct/make_unique/mak
 `LC_ALL=C`，使 GCC 4.4.7 在中文环境下也输出英文诊断，同一份 `NEG-EXPECT`
 正则可被 GCC 4.4 / GCC 15 / Clang 22 共用。
 
+公开面布局守卫 `src/tools/check_layout.py`（ctest `layout_guard`）在 el6 上同样通过：
+伞头 → 模块聚合头 → 细头/detail 的两级公开面完整，消费者未直接包含细头/detail。
+
 ### 2.5 参考对照优化在 GCC 4.4.7 上的验证
 
 本轮按参考工程 `libs` 的移动语义/可变参数模块做的优化，在 el6 真机上同样成立：
@@ -113,11 +116,11 @@ over-aligned(>128) 显式拒绝、变参元数上限（construct/make_unique/mak
 
 | 问题 | 现象 | 修复 |
 |---|---|---|
-| `__atomic_*` / `__ATOMIC_*` 不存在 | GCC 6.4 源码里的 `__atomic_load_n(&_M_use_count, __ATOMIC_RELAXED)` 等行编译失败 | 新增 `src/include/cxx14/pre47_compat.hpp`：缺失时补 `__ATOMIC_*` 常量（0..5，与 `cxx14::memory_order` 一致）；函数语义由 `ext_shim.hpp` 的同名 C++98 包装（走自研原子模块的 `__sync_*`/自旋锁后端） |
+| `__atomic_*` / `__ATOMIC_*` 不存在 | GCC 6.4 源码里的 `__atomic_load_n(&_M_use_count, __ATOMIC_RELAXED)` 等行编译失败 | 新增 `src/include/cxx14/detail/pre47_compat.hpp`：缺失时补 `__ATOMIC_*` 常量（0..5，与 `cxx14::memory_order` 一致）；函数语义由 `ext_shim.hpp` 的同名 C++98 包装（走自研原子模块的 `__sync_*`/自旋锁后端） |
 | `__is_final` 内建不存在（GCC 4.7 引入） | `_Sp_ebo_helper` 的 EBO 选择失败 | `pre47_compat.hpp` 在老 GCC 上定义 `#define __is_final(T) 0` |
 | `std::allocator<const T>` 实例化失败 | `make_shared<const int>` 时 GCC 4.4 的 `new_allocator` 两个 `address()` 重载冲突 | `ext_shim.hpp` 的 `_Sp_alloc_custom_hooks` 先 `remove_cv` 再比较 `std::allocator<...>` |
 | `#pragma GCC diagnostic push/pop` 不支持（GCC 4.6 引入） | 大量 "‘#pragma GCC diagnostic’后需要 error、warning 或 ignored" 警告 | `pre47_compat.hpp` 提供 `CXX14_DIAG_PUSH/POP/IGNORE_*` 宏，老编译器上退化为空操作；替换三个头文件中的 pragma |
-| 变参宏定义告警 | `-std=c++98 -Wall -Wextra -pedantic` 下，GCC 4.4 对 `# define __glibcxx_function_requires(...)` 的定义报 "匿名可变参数宏在 C99 中被引入"（每个含 smart_ptr.h 的 TU 2 条，共 4 条）；GCC 4.4 没有 `#pragma GCC diagnostic`，无法就地屏蔽 | 新增 `src/include/cxx14/ext_shim_variadic.hpp`：把该变参宏定义隔离到仅有 `#pragma GCC system_header` 的小头（无任何 include，标记不外溢），GCC 4.4 / GCC 15 / Clang 22 实测均不再告警 |
+| 变参宏定义告警 | `-std=c++98 -Wall -Wextra -pedantic` 下，GCC 4.4 对 `# define __glibcxx_function_requires(...)` 的定义报 "匿名可变参数宏在 C99 中被引入"（每个含 smart_ptr.h 的 TU 2 条，共 4 条）；GCC 4.4 没有 `#pragma GCC diagnostic`，无法就地屏蔽 | 新增 `src/include/cxx14/detail/ext_shim_variadic.hpp`：把该变参宏定义隔离到仅有 `#pragma GCC system_header` 的小头（无任何 include，标记不外溢），GCC 4.4 / GCC 15 / Clang 22 实测均不再告警 |
 
 ## 4. 复现命令
 

@@ -1,5 +1,5 @@
 // src/tests/atomic_test.cpp
-// cxx14/atomic.hpp 的自测 TU（纯 C++98；GCC 与 Clang 都要能零告警编译运行）。
+// cxx14/atomic/atomic.hpp 的自测 TU（纯 C++98；GCC 与 Clang 都要能零告警编译运行）。
 //
 // 覆盖：
 //   1) memory_order 枚举与 fence；
@@ -17,7 +17,7 @@
 //   -DCXX14_FORCE_ATOMIC_BACKEND / -DCXX14_FORCE_SYNC_BACKEND /
 //   -DCXX14_FORCE_LOCK_BACKEND
 
-#include <cxx14/atomic.hpp>
+#include <cxx14/atomic/atomic.hpp>
 
 #include <cstdio>
 #include <pthread.h>

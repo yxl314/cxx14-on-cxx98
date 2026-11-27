@@ -11,11 +11,12 @@
 | 命名空间 | 全部为 `cxx14::`（源自 GCC 源码的 `std` → `cxx14`） |
 | 编译器要求 | 只需支持 **C++98** 的编译器（g++ / clang++ 双验证） |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
+| 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → 5 个模块聚合头（`<cxx14/<模块>/<模块>.hpp>`）→ 细头 / `<cxx14/detail/>`；`check_layout.py` 机器守卫（ctest `layout_guard`） |
 | 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子锁（GCC/Clang 内建 + 锁退化） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 60.5%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |
-| 本项目自测 | `ctest` **13/13 通过**（11 个自测 + GCC 测试集 gate + 负向测试 gate） |
+| 本项目自测 | `ctest` **14/14 通过**（11 个自测 + GCC 测试集 gate + 负向测试 gate + 布局守卫 gate） |
 | 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
 | 负向测试 | `src/tests/negative/` **32** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
 | 参考对照 | 深读参考工程 `libs` 的移动语义 / 可变参数模块并落地优化（对照结论与三端实测见 [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md)、[`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md)） |
@@ -26,11 +27,21 @@
 ```
 .
 ├── src/                        库主体（唯一需要构建的工程）
-│   ├── include/cxx14/          type_traits / move / variadic / atomic
-│   │                           unique_ptr / shared_ptr_base / shared_ptr / shared_ptr_atomic
+│   ├── include/cxx14/          模块化头文件树（两级公开面）
+│   │   ├── cxx14.hpp           伞头（唯一推荐入口）
+│   │   ├── version.hpp         版本标识声明
+│   │   ├── type_traits/type_traits.hpp    类型萃取模块聚合头
+│   │   ├── move/move.hpp                  移动语义模块聚合头
+│   │   ├── variadic/{typelist.hpp, variadic.hpp}          可变参数模块（细头 + 聚合头）
+│   │   ├── atomic/atomic.hpp              原子与锁模块聚合头
+│   │   ├── smart_ptr/{smart_ptr.hpp, unique_ptr.hpp,
+│   │   │              shared_ptr_base.hpp, shared_ptr.hpp,
+│   │   │              shared_ptr_atomic.hpp}              智能指针模块（聚合头 + 细头）
+│   │   └── detail/            libstdc++ 兼容层 / 兼容垫片（内部实现，不承诺兼容）
 │   ├── src/libs.cpp            版本标识
 │   ├── tests/                  自测 TU + negative/（必须编译失败的负向用例）
-│   ├── tools/                  port_audit.py / run_gcc_tests.py / run_negative_tests.py / replay_adapted_tests.py
+│   ├── tools/                  port_audit.py / run_gcc_tests.py / run_negative_tests.py /
+│   │                           replay_adapted_tests.py / check_layout.py
 │   └── third_party/gcc-6.4/    原始基线头文件树、C++14 参考源码（reference/）、GCC 测试集
 ├── docs/                       设计文档（早期设计稿 + 移植说明）
 └── 参考/                       外部参考项目（gitignore，不入库）
@@ -41,19 +52,36 @@
 ```bash
 cmake -S src -B build
 cmake --build build -j
-ctest --test-dir build --output-on-failure        # 13/13
+ctest --test-dir build --output-on-failure        # 14/14
 python3 src/tools/port_audit.py                   # 保真度审计
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集
 python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（必须编译失败）
+python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫
 ```
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
 使用者只需 `target_link_libraries(app cxx14::smart_ptr)`。
 
+## 包含方式（模块化两级公开面）
+
+```cpp
+#include <cxx14/cxx14.hpp>              // 伞头：唯一推荐入口（全部模块）
+
+// 或按模块只包含模块聚合头：
+#include <cxx14/smart_ptr/smart_ptr.hpp>   // 智能指针（自动引入依赖的 type_traits/move/variadic/atomic）
+#include <cxx14/move/move.hpp>             // 移动语义
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/atomic/atomic.hpp>
+```
+
+纪律：**不要**直接包含细头（如 `variadic/typelist.hpp`）或 `detail/` 下的实现头——
+它们不承诺兼容；该纪律由 `src/tools/check_layout.py` 机器校验（ctest `layout_guard`）。
+
 ## 老编译器兼容（GCC 4.4.7 / CentOS 6）
 
 源码按 GCC 6.4 libstdc++ 改造，其中用到的 `__atomic_*`、`__is_final` 等
-是 GCC 4.7 才引入的；为了在 CentOS 6 这类老环境可用，`src/include/cxx14/`
+是 GCC 4.7 才引入的；为了在 CentOS 6 这类老环境可用，`src/include/cxx14/detail/`
 提供 `pre47_compat.hpp`：
 
 - 缺失时补 `__ATOMIC_*` 内存序常量（0..5，与 `cxx14::memory_order` 一致），
@@ -61,7 +89,7 @@ python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（�
 - 老 GCC 上 `__is_final(T)` 退化为 0；
 - `#pragma GCC diagnostic push/pop`（GCC 4.6 才有）用 `CXX14_DIAG_*` 宏退化；
 - 变参宏定义告警（GCC 4.4 无 `#pragma GCC diagnostic`）用 `#pragma GCC system_header`
-  隔离到独立小头（`ext_shim_variadic.hpp` / `variadic_pp.hpp`）消除；
+  隔离到独立小头（`detail/ext_shim_variadic.hpp` / `detail/variadic_pp.hpp`）消除；
 - `make_shared<const T>` 的 `std::allocator<const T>` 陷阱用 `remove_cv` 规避；
 - 老 GCC 缺失的 `<ext/alloc_traits.h>` 由测试设施兼容头补齐（不改 GCC 测试源码），
   使两个 legacy 分配器测试也能在旧编译器上重放。

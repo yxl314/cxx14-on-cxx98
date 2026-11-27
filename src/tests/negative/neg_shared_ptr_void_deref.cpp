@@ -7,7 +7,7 @@
 // 类型擦除的所有权，不提供解引用语义。
 // ===========================================================================
 // NEG-EXPECT: void value not ignored|not a pointer-to-object|cannot initialize a variable of type 'int' with an rvalue of type
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::shared_ptr<void> p;

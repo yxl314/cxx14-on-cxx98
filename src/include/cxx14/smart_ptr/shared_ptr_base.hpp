@@ -1,6 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_base.h —— 纯 C++98 移植版。
 // 移植原则：逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；
-// 等价物集中在 <cxx14/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
+// 等价物集中在 <cxx14/detail/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
 // 行号与 GCC 6.4 原文件基本一一对应，便于溯源对照。
 // 宏兼容层在 include guard 内按“拥有者”模式引入（见 CXX14_EXT_SHIM_OWNS_BASE）。
 
@@ -55,11 +55,11 @@
 #ifndef _CXX14_SHARED_PTR_BASE_H
 #define _CXX14_SHARED_PTR_BASE_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
-# include <cxx14/ext_shim.hpp>
+# include <cxx14/detail/ext_shim.hpp>
 # define CXX14_EXT_SHIM_OWNS_BASE 1
 #endif
 #include <typeinfo>
-#include <cxx14/variadic_pp.hpp>
+#include <cxx14/detail/variadic_pp.hpp>
 
 /* ===========================================================================
    5~8 元新增档的生成宏（P1 受限版）。
@@ -75,7 +75,7 @@
        port_audit.py 的“结构覆盖”是按单文件字符串包含判定的，不能用
        make_##name 之类拼接（否则被审计文件里没有字面 token）。
      * 元数表 CXX14_PP_TYPENAME_n / CONST_PARAMS_n / ARG_NAMES_n /
-       COMMA_IF_n 来自 <cxx14/variadic_pp.hpp>（无 include 的 system_header，
+       COMMA_IF_n 来自 <cxx14/detail/variadic_pp.hpp>（无 include 的 system_header，
        抑制 -pedantic 的变参宏定义告警）。
      * 每个宏只在本文件内定义/使用，用后立即 #undef，避免外泄到使用者。
    =========================================================================== */
@@ -2115,7 +2115,7 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 
 #ifdef CXX14_EXT_SHIM_OWNS_BASE
 # undef CXX14_EXT_SHIM_OWNS_BASE
-#include <cxx14/ext_shim_end.hpp>
+#include <cxx14/detail/ext_shim_end.hpp>
 #endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */

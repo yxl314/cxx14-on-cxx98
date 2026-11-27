@@ -1,5 +1,5 @@
 // 复现 2：shared_ptr<T[]> 从 unique_ptr<T[]> 构造时数组指针类型转换错误
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 struct A { };
 int main() {
   cxx14::unique_ptr<A[]> u(new A[2]);

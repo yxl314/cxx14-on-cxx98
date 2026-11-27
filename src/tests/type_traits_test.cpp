@@ -5,7 +5,7 @@
 //   g++ -std=c++98 -Wall -Wextra -pedantic -Werror
 //       -I src/include src/tests/type_traits_test.cpp -o /tmp/tt && /tmp/tt
 
-#include <cxx14/type_traits.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstdio>
 

@@ -12,7 +12,7 @@
 // ===========================================================================
 // NEG-EXPECT: private|deleted|no viable conversion|cannot convert
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

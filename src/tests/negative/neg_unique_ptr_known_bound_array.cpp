@@ -10,7 +10,7 @@
 // ===========================================================================
 // NEG-EXPECT: static_assertion<false>
 
-#include <cxx14/smart_ptr.h>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

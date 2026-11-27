@@ -26,10 +26,10 @@
 #include <cstddef>
 #include <pthread.h>
 
-#include <cxx14/unique_ptr.hpp>
-#include <cxx14/shared_ptr.hpp>
-#include <cxx14/shared_ptr_atomic.hpp>
-#include <cxx14/move.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
+#include <cxx14/move/move.hpp>
 
 // ---------------------------------------------------------------------------
 // 最小测试框架

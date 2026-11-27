@@ -38,7 +38,7 @@
 //
 // 注：变参宏**定义**（__glibcxx_function_requires）的 -Wvariadic-macros 告警
 // 不能用本组宏解决（GCC 4.4 无 diagnostic pragma），改由
-// <cxx14/ext_shim_variadic.hpp> 的 #pragma GCC system_header 隔离；
+// <cxx14/detail/ext_shim_variadic.hpp> 的 #pragma GCC system_header 隔离；
 // 但 pop_macro 恢复宿主变参宏（__glibcxx_assert 等）时新建的定义仍需本组宏
 // 在新编译器上就地屏蔽。
 // ---------------------------------------------------------------------------

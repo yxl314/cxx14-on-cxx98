@@ -6,7 +6,7 @@
 // ===========================================================================
 // NEG-EXPECT: incomplete type|implicit instantiation of undefined
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 struct W
 {

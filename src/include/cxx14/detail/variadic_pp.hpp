@@ -2,7 +2,7 @@
 #define _CXX14_VARIADIC_PP_HPP 1
 
 // ===========================================================================
-// cxx14/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
+// cxx14/detail/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
 //
 // 定位
 //   为「按实参个数自动分派」的调用点（如 CXX14_TYPELIST(a, b, c)）以及
@@ -24,7 +24,7 @@
 // 使用约定
 //   1) 严格标准路径仍是不依赖扩展的固定元数宏 CXX14_TYPELIST_1..8（见
 //      variadic.hpp）；CXX14_TYPELIST(...) 只是便利层，仅 g++/clang++ 可用。
-//   2) 本头要被 <cxx14/variadic.hpp> 在末尾（定义完 CXX14_TYPELIST_1..8 之后）
+//   2) 本头要被 <cxx14/variadic/variadic.hpp> 在末尾（定义完 CXX14_TYPELIST_1..8 之后）
 //      引入；smart_ptr 的 shared_ptr*.hpp 只借其中的 n 元表做宏生成，不展开
 //      CXX14_TYPELIST(...)，因此先包含本头再包含 variadic.hpp 也合法
 //      （宏只在展开点求值）。

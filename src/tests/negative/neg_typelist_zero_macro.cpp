@@ -6,7 +6,7 @@
 // ===========================================================================
 // NEG-EXPECT: 'CXX14_TYPELIST_0' was not declared|use of undeclared identifier 'CXX14_TYPELIST_0'
 
-#include <cxx14/variadic.hpp>
+#include <cxx14/variadic/variadic.hpp>
 
 int main()
 {

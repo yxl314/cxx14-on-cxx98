@@ -1,5 +1,5 @@
 // ===========================================================================
-// src/tests/move_test.cpp —— cxx14/move.hpp 的自测（纯 C++98）
+// src/tests/move_test.cpp —— cxx14/move/move.hpp 的自测（纯 C++98）
 //
 // 覆盖：
 //   * tag 基础与幂等（move(move(x))、在“移动构造”里转调基类/成员的形态）；
@@ -21,7 +21,7 @@
 //   /tmp/mv
 // ===========================================================================
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 #include <cstdio>
 
 namespace

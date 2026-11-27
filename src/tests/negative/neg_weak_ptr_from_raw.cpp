@@ -7,7 +7,7 @@
 // shared_ptr，所有权语义才明确）。C++11/98 行为一致。
 // ===========================================================================
 // NEG-EXPECT: no matching function|no matching constructor
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	int* raw = new int(1);

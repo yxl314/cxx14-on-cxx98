@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/ext_shim_end.hpp —— 与 <cxx14/ext_shim.hpp> 成对使用：恢复宏状态
+// cxx14/detail/ext_shim_end.hpp —— 与 <cxx14/detail/ext_shim.hpp> 成对使用：恢复宏状态
 //
 // ext_shim.hpp 会 push + 临时定义/改写一批宏（nullptr、final、_GLIBCXX_*、
 // __glibcxx_assert 等），本头把它们 pop 回 include 之前的定义（未定义则恢复

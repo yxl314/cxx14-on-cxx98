@@ -6,7 +6,7 @@
 // ===========================================================================
 // NEG-EXPECT: no viable conversion|non-scalar type .*shared_ptr|conversion from .*int
 
-#include <cxx14/shared_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

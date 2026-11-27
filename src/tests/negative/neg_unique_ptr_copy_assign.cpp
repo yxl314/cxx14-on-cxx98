@@ -6,7 +6,7 @@
 // ===========================================================================
 // NEG-EXPECT: private|deleted
 
-#include <cxx14/unique_ptr.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {

@@ -9,7 +9,7 @@
 // ===========================================================================
 // NEG-EXPECT: private|deleted|cannot convert|invalid initialization
 
-#include <cxx14/move.hpp>
+#include <cxx14/move/move.hpp>
 
 class Buffer
 {

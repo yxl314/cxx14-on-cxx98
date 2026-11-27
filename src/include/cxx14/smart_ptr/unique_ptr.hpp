@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/unique_ptr.hpp
+// cxx14/smart_ptr/unique_ptr.hpp
 //
 // 改造自 GCC 6.4 libstdc++ 的 bits/unique_ptr.h（原始 C++14 源码 805 行，
 // 仓库内参考副本：src/third_party/gcc-6.4/reference/bits/unique_ptr.h）。
@@ -14,7 +14,7 @@
 //   unique_ptr&& / _Ep&& 形参          -> const cxx14::tag<...>&
 //   decltype(__test<_Del>(0))         -> unique_ptr_detail::_PointerOf 选型
 //   __and_ / __or_ / __not_           -> unique_ptr_detail 定元数等价物
-//   enable_if / is_* / remove_*       -> <cxx14/type_traits.hpp>
+//   enable_if / is_* / remove_*       -> <cxx14/type_traits/type_traits.hpp>
 //   函数模板默认模板实参（C++11）     -> 类模板默认实参承载 SFINAE
 //   std::tuple / std::get / std::add_lvalue_reference /
 //   std::common_type / std::hash      -> cxx14:: 同名最小实现
@@ -81,15 +81,15 @@
 #define _CXX14_UNIQUE_PTR_H 1
 
 #include <cstddef>
-#include "pre47_compat.hpp"
+#include <cxx14/detail/pre47_compat.hpp>
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
 #include <functional>	// C++98 标准头：std::less
 
-#include <cxx14/type_traits.hpp>
-#include <cxx14/move.hpp>
-#include <cxx14/variadic.hpp>
-#include <cxx14/tuple.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/detail/tuple.hpp>
 
 // ---------------------------------------------------------------------------
 // C++98 兼容层

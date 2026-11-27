@@ -1,6 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr.h —— 纯 C++98 移植版。
 // 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；C++98 等价物见
-// <cxx14/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp（保持 GCC 三文件结构）。
+// <cxx14/detail/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp（保持 GCC 三文件结构）。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_SHARED）。
 
 // shared_ptr and weak_ptr implementation -*- C++ -*-
@@ -54,11 +54,11 @@
 #ifndef _CXX14_SHARED_PTR_H
 #define _CXX14_SHARED_PTR_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
-# include <cxx14/ext_shim.hpp>
+# include <cxx14/detail/ext_shim.hpp>
 # define CXX14_EXT_SHIM_OWNS_SHARED 1
 #endif
 #include "shared_ptr_base.hpp"
-#include <cxx14/variadic_pp.hpp>
+#include <cxx14/detail/variadic_pp.hpp>
 
 /* ===========================================================================
    5~8 元新增档的生成宏（P1 受限版）。
@@ -69,7 +69,7 @@
 
    硬约束：宏体内字面写出 make_shared / allocate_shared / shared_ptr 等
    符号名（port_audit.py 的结构覆盖按单文件字符串包含判定，不能用
-   make_##name 拼接）；元数表来自 <cxx14/variadic_pp.hpp>；宏用后 #undef。
+   make_##name 拼接）；元数表来自 <cxx14/detail/variadic_pp.hpp>；宏用后 #undef。
    =========================================================================== */
 
 /* shared_ptr 的 private _Sp_make_shared_tag 构造（5~8 元）。 */
@@ -868,7 +868,7 @@ template<typename _Tp1, typename = _Convertible<_Tp1*>>
 
 #ifdef CXX14_EXT_SHIM_OWNS_SHARED
 # undef CXX14_EXT_SHIM_OWNS_SHARED
-#include <cxx14/ext_shim_end.hpp>
+#include <cxx14/detail/ext_shim_end.hpp>
 #endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */
