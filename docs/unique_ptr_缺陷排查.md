@@ -4,10 +4,10 @@
 > 纯 C++98 改造版）+ 聚合头 `src/include/cxx14/smart_ptr/smart_ptr.hpp`
 > 分支：`feat/bughunt-unique`（基于 honor `main 8b84f20`，不 push/不合并）
 >
-> **流程说明（用户最新指令）**：honor 与开发机本机都不再编译/运行代码；
+> **流程说明（用户最新指令）：honor 与开发机本机都不再编译/运行代码；
 > 所有编译、运行、测试一律在 **el6**（CentOS 6.10，无 CMake）执行，
 > 用 lead 提供的 `src/tools/el6_ci.py` 代替 ctest 门禁；
-> **honor 只做 git（源码与提交）**。本文数据全部来自 el6：
+> **honor 只做 git（源码与提交）。本文数据全部来自 el6：
 > g++ 4.4.7（默认 `g++`）与 g++ 9.1.1（`/usr/local/bin/g++-9`）、
 > python3.11、valgrind-3.8.1（el6 无 ASAN/UBSAN 运行库，用 valgrind 替代）。
 
@@ -22,7 +22,7 @@
 | C++14 行为差分 | `src/tests/diff/unique_ptr_cxx14_diff.cpp`：**83 项观测，0 差异**（g++-9） |
 | 消毒器/泄漏 | el6 valgrind-3.8.1：4 个 unique_ptr TU × 2 编译器 = **8/8 0 errors 0 leaks**；分配计数器在异常路径全部配平 |
 | GCC 原生测试 SKIP 边界 | 挑出 **5 个**纯 C++98 可表达用例改编为回归测试 |
-| 门禁（el6，等价 ctest） | `el6_ci.py`：g++ 4.4.7 **PASS（17/17 自测，0 警告，门禁全过）**；g++-9.1.1 **17/17 自测 + 门禁全过**，18 条告警全部来自跨模块 shared_ptr 侧 `detail/ext_shim_end.hpp`（见 §7 F2，非本任务文件） |
+| 门禁（el6，等价 ctest） | `el6_ci.py`：g++ 4.4.7 **PASS（17/17 自测，0 警告，门禁全过）；g++-9.1.1 **17/17 自测 + 门禁全过**，18 条告警全部来自跨模块 shared_ptr 侧 `detail/ext_shim_end.hpp`（见 §7 F2，非本任务文件） |
 | GCC 原生测试集 | 适配副本在 el6 重放：**总计 68/68 PASS**（g++ 4.4.7 与 g++-9 均 68/68） |
 | 负向测试 | el6 上 **48/48 PASS**（g++ 4.4.7 与 g++-9 均 48/48） |
 | 保真度审计 / 布局 | `port_audit.py` 通过（unique_ptr 59.7% / 可保留 11 / 结构 OK）；`check_layout.py` 通过（detail 实现头 7 个） |
@@ -271,14 +271,14 @@ DejaGnu 负向断言、`std::auto_ptr`），不强行改写。
    （GCC 6.4 `std::unique_ptr` 只认 `nullptr_t`/指针；`0u` 等 std 与本校都拒绝）。
    该扩展为修 GCC 测试 `unique_ptr/cons/ptr_deleter` 的 FAIL-LIB 所需（历史决策）。
 7. **类花式指针与 nullptr 的关系比较**（`u < nullptr` 等）不支持，见 §2 说明。
-8. **跨模块 F2（shared_ptr 侧，未修，属 shared-dev/lead 决策）**：
+8. **跨模块 F2（shared_ptr 侧，未修，属 shared-dev/lead 决策）：
    el6 g++-9 `-std=c++98 -Wall` 下 `src/include/cxx14/detail/ext_shim_end.hpp:25`
    对 `pop_macro` 处的匿名变参宏报 `-Wvariadic-macros`（与 §4 同一 GCC 9.1
    pragma 失效根因；该文件由 shared_ptr 侧拥有，本任务不越界修改）。
    影响：包含 shared_ptr 的 TU 每单元 2 条告警，使 g++-9 的 el6_ci 0 警告门禁
    统计为 18 条（17/17 测试与其它门禁仍全过）。
    **已实测验证修复方案**：在实验副本给该文件加 `#pragma GCC system_header` 后，
-   `el6_ci --cxx /usr/local/bin/g++-9` 立即变为 **PASS（17/17，0 警告，门禁全过）**
+   `el6_ci --cxx /usr/local/bin/g++-9` 立即变为 **PASS（17/17，0 警告，门禁全过）
    —— 与 lead 对 `unique_ptr` 侧 prototype 的结论一致，建议交 shared-dev 按同法修。
 9. **clang**：el6 无 clang++；按最新流程未再执行 clang 编译验证（本轮改动均为
    GCC/标准 C++98 语法，无 clang 专属路径）。
@@ -328,7 +328,7 @@ valgrind-3.8.1（4 个 unique_ptr TU × {g++4.4.7, g++-9.1.1}）：8/8 = 0 error
 
 | 指标 | 基线 | 本分支 |
 |---|---|---|
-| el6 g++4.4.7 el6_ci | PASS（17/17，0 警告） | **PASS（17/17，0 警告，门禁全过）** |
+| el6 g++4.4.7 el6_ci | PASS（17/17，0 警告） | **PASS（17/17，0 警告，门禁全过） |
 | el6 g++-9.1.1 | C++98 `nullptr` 声明告警 2/单元 | 本模块 **0 告警**；剩余 18 条为跨模块 F2 |
 | 自测 TU 数 | 14 | 17（+3 回归） |
 | GCC 原生 | 68/68 | 68/68（两编译器） |

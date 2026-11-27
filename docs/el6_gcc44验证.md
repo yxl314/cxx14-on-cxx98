@@ -1,21 +1,22 @@
-# GCC 4.4.7（CentOS 6.10）兼容性验证报告
+# el6 双编译器验证报告（GCC 4.4.7 + GCC 9.1.1，CentOS 6.10）
 
-本报告记录在 **CentOS 6.10 + GCC 4.4.7** 上对本库做的真实实验：既验证了
-"复杂使用场景"（多态菱形继承 + 复杂资源），也跑通了全部自测与 GCC 原生测试。
+本报告记录在 el6（**CentOS 6.10**）上对本库做的真实实验：以 **GCC 4.4.7**（系统自带，
+`__sync` 老后端）与 **GCC 9.1.1**（devtoolset-9，`__atomic` 现代前端）双编译器验证。
+2026-11-27 起按用户约定，**honor 与开发机不再编译/运行，全部验证只在 el6 执行**。
 
 ## 1. 环境
 
 | 项 | 值 |
 |---|---|
 | 主机 | `el6`（192.168.253.130），CentOS release 6.10 (Final)，x86_64 |
-| 编译器 | g++ (GCC) 4.4.7 20120313 (Red Hat 4.4.7-23) |
+| 编译器 | g++ (GCC) 4.4.7 20120313 (Red Hat 4.4.7-23)；g++-9 (GCC) 9.1.1 (`/usr/local/bin/g++-9`) |
 | 内核 | 2.6.32-754.35.1.el6.x86_64 |
 | 其它 | Python 3.4（自带）；另有 /usr/local/bin/python3.11 可运行测试运行器；valgrind 可用 |
-| 验证方式 | 源码在 honor（唯一真实源），编译/运行/测试在 el6 与开发机分别执行 |
+| 验证方式 | 源码在 honor（唯一真实源，仅 git 提交）；编译/运行/测试**只在 el6**（el6-only 流程） |
 
 ## 2. 验证结果
 
-### 2.1 本库自测（14 个测试程序全部在 el6 上用 g++ 4.4.7 编译运行，0 警告）
+### 2.1 本库自测（第三轮合并后共 38 个测试 TU；下表为 14 个既有 TU，新增 24 个缺陷排查回归 TU 见 §5）
 
 | 测试 | 结果 |
 |---|---|
@@ -80,16 +81,16 @@ GCC 4.4.7 没有对应头，导致 `testsuite_allocator.cc` 与这两个测试�
 - `src/tools/replay_adapted_tests.py`：编译测试与 testsuite util 目标文件时
   统一加入 `-I src/third_party/gcc-6.4/testsuite/compat`。
 
-同一脚本在开发机 g++ 15.2 与 clang++ 22.1.2 上重放同样为 68/68 PASS，
+同一脚本在 el6 的 GCC 9.1.1 上重放同样为 72/72 PASS（本轮修复 4 个假 SKIP 后由 68 提升到 72），
 说明兼容层对"新编译器 → 真实头"的路径无副作用。
 
 ### 2.4 负向测试（「必须编译失败」当成规格）
 
-`src/tests/negative/` 的 **48** 个用例（加固版 runner：NEG-LINE 定位 + 预处理前置检查）在 el6 上全部符合预期（48/48 PASS）：
+`src/tests/negative/` 的 **57** 个用例（加固版 runner：NEG-LINE 定位 + 预处理前置检查）在 el6 上全部符合预期（57/57 PASS，两个编译器均一致）：
 
 ```
 $ cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4
-总计 48 项：PASS 48
+总计 57 项：PASS 57
 负向测试全部符合预期：该拒绝的都被拒绝，且拒绝原因正确。
 ```
 
@@ -159,3 +160,43 @@ cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py \
 
 - 老编译器默认走 `__sync_*` + 自旋锁后端（无 `__atomic_*`），语义正确但
   比无锁原子稍慢。
+
+## 5. el6-only 统一门禁与双编译器数据（2026-11-27 起）
+
+用户约定：honor 与开发机不再编译/运行代码，全部验证在 el6 完成。el6 无 CMake，
+因此新增 `src/tools/el6_ci.py` 作为 **ctest 等价门禁**（逐个编译运行 `src/tests/*.cpp`、
+负向测试、布局守卫、移植审计，并强制 0 警告；可选 GCC 原生套件）。
+
+| 项 | g++ 4.4.7 | g++-9.1.1 |
+|---|---|---|
+| 自测 TU（38 个） | **38/38 PASS，0 警告** | **38/38 PASS，0 警告** |
+| 负向测试（57） | **57/57 PASS** | **57/57 PASS** |
+| GCC 原生套件（137） | **72 PASS / FAIL-LIB 0** / SKIP-CXX11 32 / SKIP-HARD 33 | 同左（runner 需 GCC6.4+ 编译 testsuite util，故用 g++-9） |
+| 原生套件重放 | 72/72 PASS（适配副本） | 72/72 PASS |
+| 布局守卫 / 保真度审计 | PASS（19 头）/ 结构 4/4、保留率 59.7%~84.3% | 同左 |
+| valgrind 3.8.1 | 并发/异常/对齐关键用例 0 error 0 leak | 同（4.4.7 构建二进制） |
+
+命令（el6 上执行）：
+
+```bash
+cd <源码树>
+python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 2                        # 4.4.7
+python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2        # 9.1.1
+python3.11 src/tools/run_gcc_tests.py --profile cxx98 --jobs 2     --cxx /usr/local/bin/g++-9 --build-dir /tmp/run9 --json /tmp/r9.json
+```
+
+## 6. 第三轮缺陷排查在 el6 上的验证（2026-11-27）
+
+7 个并行任务（type_traits/atomic/move/variadic/unique_ptr/shared_ptr/跨模块探针）修复
+26 个真实缺陷 + 12 项跨模块缺口，新增 26 个回归测试 TU 与 9 个负向用例；全部 el6-only
+复验。要点：
+
+- 双编译器 0 警告：修复了 g++-9 在 C++98 模式下对 `nullptr` 标识符
+  （`-Wc++11-compat`）与 `pop_macro` 恢复宿主变参宏（`-Wvariadic-macros`）的告警
+  （分别用 `detail/nullptr_obj.hpp`、`detail/ext_shim_end.hpp` 的 `system_header` 定点隔离）。
+- GCC 原生套件 68 → **72 PASS**（修掉 4 个假 SKIP，FAIL-LIB 保持 0）。
+- valgrind 在 `atomic<long double>::compare_exchange` 发现 padding 读取提示（F13），
+  与 GCC 6.4 参考实现行为一致，记录为已知边界（见
+  [`缺陷排查与修复_汇总.md`](缺陷排查与修复_汇总.md) §5）。
+- 详细清单与每模块数据见 [`缺陷排查与修复_汇总.md`](缺陷排查与修复_汇总.md)。
+

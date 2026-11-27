@@ -1,0 +1,15 @@
+// ===========================================================================
+// 最小复现：detail/ext_shim.hpp 不配对使用后，再 include 公开头会编译失败。
+//
+//   g++ -std=c++98 -I src/include -fsyntax-only src/tests/cross/repro_ext_shim_first.cpp
+//   预期（当前行为）：error: expected unqualified-id before numeric constant
+//     unique_ptr.hpp 中 `const _Nullptr_obj nullptr = ...` 被 ext_shim 的
+//     `#define nullptr 0` 展开。
+//
+// 影响：detail/ 头按文档「不承诺兼容」；但包含顺序矩阵要求记录该边界。
+// 规避：成对使用 ext_shim.hpp + ext_shim_end.hpp，或只包含公开头/伞头。
+// ===========================================================================
+#include <cxx14/detail/ext_shim.hpp>
+#include <cxx14/smart_ptr/unique_ptr.hpp>
+
+int main() { return 0; }

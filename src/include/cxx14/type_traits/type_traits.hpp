@@ -1841,4 +1841,13 @@ struct static_assertion<true>
 		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
 			CXX14_DETAIL_UNUSED
 
+// ---------------------------------------------------------------------------
+// 内部宏清理（F7）：只清「仅在本头内展开」的宏；CXX14_DETAIL_UNUSED /
+// CXX14_DETAIL_PP_CAT / CXX14_STATIC_ASSERT* 会被其它模块头在展开点使用，保留。
+// 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。
+// ---------------------------------------------------------------------------
+#undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
+#undef CXX14_DETAIL_LONG_LONG_PUSH
+#undef CXX14_DETAIL_LONG_LONG_POP
+
 #endif // _CXX14_TYPE_TRAITS_HPP

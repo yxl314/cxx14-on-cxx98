@@ -43,24 +43,24 @@
 // 在新编译器上就地屏蔽。
 // ---------------------------------------------------------------------------
 #if defined(__clang__)
-# define CXX14_DIAG_PUSH _Pragma("clang diagnostic push")
-# define CXX14_DIAG_POP _Pragma("clang diagnostic pop")
-# define CXX14_DIAG_IGNORE_CXX11COMPAT \
+# define CXX14_DETAIL_DIAG_PUSH _Pragma("clang diagnostic push")
+# define CXX14_DETAIL_DIAG_POP _Pragma("clang diagnostic pop")
+# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT \
 	_Pragma("clang diagnostic ignored \"-Wc++11-compat\"")
-# define CXX14_DIAG_IGNORE_VARIADIC \
+# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC \
 	_Pragma("clang diagnostic ignored \"-Wvariadic-macros\"")
 #elif defined(__GNUC__) && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
-# define CXX14_DIAG_PUSH _Pragma("GCC diagnostic push")
-# define CXX14_DIAG_POP _Pragma("GCC diagnostic pop")
-# define CXX14_DIAG_IGNORE_CXX11COMPAT \
+# define CXX14_DETAIL_DIAG_PUSH _Pragma("GCC diagnostic push")
+# define CXX14_DETAIL_DIAG_POP _Pragma("GCC diagnostic pop")
+# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT \
 	_Pragma("GCC diagnostic ignored \"-Wc++11-compat\"")
-# define CXX14_DIAG_IGNORE_VARIADIC \
+# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC \
 	_Pragma("GCC diagnostic ignored \"-Wvariadic-macros\"")
 #else
-# define CXX14_DIAG_PUSH
-# define CXX14_DIAG_POP
-# define CXX14_DIAG_IGNORE_CXX11COMPAT
-# define CXX14_DIAG_IGNORE_VARIADIC
+# define CXX14_DETAIL_DIAG_PUSH
+# define CXX14_DETAIL_DIAG_POP
+# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT
+# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC
 #endif
 
 #endif // _CXX14_PRE47_COMPAT_HPP

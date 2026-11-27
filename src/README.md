@@ -28,12 +28,13 @@ src/
 │   │   └── shared_ptr_atomic.hpp       改造自 GCC bits/shared_ptr_atomic.h
 │   └── detail/                         库内部实现（不承诺兼容）
 │       ├── ext_shim.hpp / ext_shim_end.hpp     libstdc++ 内部名字的 C++98 兼容层
+│       ├── nullptr_obj.hpp             C++98 nullptr 对象（system_header 隔离 g++9 告警）
 │       ├── ext_shim_variadic.hpp / variadic_pp.hpp   变参宏隔离小头（system_header）
 │       ├── pre47_compat.hpp            GCC < 4.7 兼容垫片
 │       └── tuple.hpp                   两元素 tuple（unique_ptr 支撑件）
 ├── src/libs.cpp               版本标识（库本体 header-only）
-├── tests/                     各模块与整体的测试（ctest）+ negative/ 负向用例
-├── tools/                     测试运行器 / 保真度审计 / 布局守卫
+├── tests/                     各模块与整体的测试（ctest；38 个 TU）+ negative/（57 例负向）
+├── tools/                     测试运行器 / 保真度审计 / 布局守卫 / el6_ci.py / probe/（跨模块探针）
 └── third_party/gcc-6.4/
     ├── include/               随库分发的 GCC 6.4 头文件树（原始基线用）
     ├── reference/             C++14 原始源码（改造前的 bits/*.h 与 vendor.py）
@@ -235,3 +236,18 @@ GCC 测试集的失败仍由运行器报告体现。修完 FAIL-LIB 后可自行
 
 > `make_unique` 的载体用法矩阵见 [`docs/移植说明.md`](../docs/移植说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
+
+## 验证（el6-only）
+
+按用户约定，honor 与开发机不再编译/运行，验证统一在 el6（CentOS 6.10）：
+GCC 4.4.7 与 GCC 9.1.1 双编译器、`python3.11`、valgrind 3.8.1（无 CMake →
+`src/tools/el6_ci.py` 等价 ctest 门禁）。
+
+- 自测 TU：**38/38 PASS，0 警告**（双编译器）
+- 负向测试：**57/57 PASS**（双编译器）
+- GCC 6.4 原生套件（137 项）：**PASS 72 / FAIL-LIB 0**（双编译器各跑一遍）
+- 布局守卫 / 移植审计：通过（结构覆盖 4/4；保留率 59.7%~84.3%）
+- 缺陷排查（第三轮）与验证矩阵：见 `../docs/缺陷排查与修复_汇总.md`
+
+CMake 用户仍可 `ctest`（41/41）在本机构建验证；el6 上的重点是 `el6_ci.py`。
+

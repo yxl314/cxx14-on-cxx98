@@ -129,9 +129,9 @@
 
 /* ---- 编译器品牌（只用于诊断输出，后端一律按能力判据分派）---- */
 #if defined(__clang__)
-# define CXX14_COMPILER_CLANG __clang_major__
+# define CXX14_DETAIL_COMPILER_CLANG __clang_major__
 #elif defined(__GNUC__)
-# define CXX14_COMPILER_GCC __GNUC__
+# define CXX14_DETAIL_COMPILER_GCC __GNUC__
 #endif
 
 /* ---- CXX14_HAS_BUILTIN(x)：__has_builtin 的统一封装 ----
@@ -234,11 +234,11 @@
 
 /* ---- 自旋等待提示：x86 用 pause，ARM 用 yield，其他架构空转 ---- */
 #if defined(__i386__) || defined(__x86_64__)
-# define CXX14_CPU_RELAX() __asm__ __volatile__("pause" ::: "memory")
+# define CXX14_DETAIL_CPU_RELAX() __asm__ __volatile__("pause" ::: "memory")
 #elif defined(__aarch64__) || defined(__arm__)
-# define CXX14_CPU_RELAX() __asm__ __volatile__("yield" ::: "memory")
+# define CXX14_DETAIL_CPU_RELAX() __asm__ __volatile__("yield" ::: "memory")
 #else
-# define CXX14_CPU_RELAX() ((void)0)
+# define CXX14_DETAIL_CPU_RELAX() ((void)0)
 #endif
 
 /* ======================================================================
@@ -640,10 +640,10 @@ public:
 	{
 #if CXX14_HAS_ATOMIC_BUILTINS
 		while (__atomic_test_and_set(&_M_lock, __ATOMIC_ACQUIRE))
-			CXX14_CPU_RELAX();
+			CXX14_DETAIL_CPU_RELAX();
 #else
 		while (__sync_lock_test_and_set(&_M_lock, 1))
-			CXX14_CPU_RELAX();
+			CXX14_DETAIL_CPU_RELAX();
 #endif
 	}
 
@@ -2579,5 +2579,8 @@ public:
 } // namespace detail
 
 } // namespace cxx14
+
+// 内部宏清理（F7）：CXX14_DETAIL_CPU_RELAX 仅在本头内展开。
+#undef CXX14_DETAIL_CPU_RELAX
 
 #endif // CXX14_ATOMIC_HPP

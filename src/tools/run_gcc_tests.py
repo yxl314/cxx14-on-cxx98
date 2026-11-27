@@ -65,6 +65,9 @@ SRC_DIR = Path(__file__).resolve().parents[1]          # <repo>/src
 REPO_DIR = SRC_DIR.parent                              # <repo>
 TESTS_ROOT = SRC_DIR / "third_party" / "gcc-6.4" / "testsuite"
 UTIL_DIR = TESTS_ROOT / "util"
+# GCC 4.4.7（el6）的 testsuite/util 依赖 GCC 4.5+ 的 <ext/alloc_traits.h>；
+# testsuite/compat 提供 C++98 兼容 shim（新编译器 include_next 真实头）。
+COMPAT_DIR = TESTS_ROOT / "compat"
 SMART_HEADER = SRC_DIR / "include" / "cxx14" / "smart_ptr" / "smart_ptr.hpp"
 DEFAULT_BUILD_DIR = REPO_DIR / "build" / "gcc-tests"
 
@@ -138,7 +141,7 @@ SKIP_CATEGORIES = OrderedDict(
         ),
         (
             "lib-feature-absent",
-            "测试依赖本移植明确不提供的库特性（如 shared_ptr 的 operator<<），C++98 无关",
+            "测试依赖本移植明确不提供的库特性，C++98 无关",
         ),
         (
             "test-cxx11-syntax",
@@ -189,11 +192,11 @@ COMMON_TYPES_RE = re.compile(r"#\s*include\s*<testsuite_common_types\.h>")
 REFWRAP_RE = re.compile(r"\bstd::(?:reference_wrapper|ref|cref)\b")
 # 函数按值返回 unique_ptr：C++98 没有移动构造，无法表达（C++11 语义）。
 RETURN_UNIQUE_PTR_RE = re.compile(r"\breturn\s+(?:std::|cxx14::)?unique_ptr\b")
-# 与 nullptr 做关系比较（< <= > >=）：C++11 的 nullptr_t 比较重载已被本移植删除，
-# 无法用 0 机械替换（0 只能用于 == / != 的空指针常量比较）。
-NULLPTR_REL_RE = re.compile(r"(?<![<>=!>-])(?:<=|>=|<|>)\s*nullptr\b|\bnullptr\s*(?:<=|>=|<|>)")
-# 测试 shared_ptr 的 operator<<：本移植明确不提供（shared_ptr.hpp 降级说明）。
-SSTREAM_RE = re.compile(r"#\s*include\s*<sstream>")
+# 说明（F3/F4 修复）：
+#   * 本移植已提供 shared_ptr 的 operator<<（shared_ptr.hpp:129），原来按
+#     「sstream + <<」把 shared_ptr/misc/io 归入 lib-feature-absent 的规则已删除；
+#   * 库已提供 shared_ptr/unique_ptr 与 nullptr_t 的 < <= > >= 重载，
+#     「与 nullptr 关系比较」不再需要 SKIP（dr1401 两例由适配器 nullptr→0 跑通）。
 # testsuite_allocator.h 里只在 C++11 模式存在的分配器类型。
 CXX11_UTIL_ALLOC_RE = re.compile(
     r"\b(?:CustomPointerAlloc|SimpleAllocator|propagating_allocator|uneq_allocator)\b"
@@ -287,6 +290,8 @@ COMPILE_CXX11_PATTERNS = (
     (re.compile(r"nullptr.{0,30}was not declared"), "nullptr"),
     (re.compile(r"before .{1,4}using.{1,4}"), "using 别名"),
     (re.compile(r"noexcept"), "noexcept"),
+    (re.compile(r"defaulted and deleted functions"), "= default/delete"),
+    (re.compile(r"not ignored as it ought to be"), "void 表达式误用（C++11 适配残留）"),
     (re.compile(r"c\+\+0x_warning"), "C++11 专用标准头"),
     (re.compile(r"requires .* compiler and library support"), "C++11 专用标准头"),
 )
@@ -509,7 +514,9 @@ NULLPTR_RESET_RE = re.compile(r"\.\s*reset\s*\(\s*nullptr\s*\)")
 NULLPTR_ASSIGN_RE = re.compile(r"\b([A-Za-z_]\w*)\s*=\s*nullptr\s*;")
 # 与 nullptr 的等/不等比较：C++11 的 nullptr_t 重载已被删除，改为对表达式取
 # 布尔判断（对智能指针与裸指针都成立）。
-_NULLPTR_EXPR = r"[A-Za-z_][\w.>()\-]*"
+# 只匹配简单成员访问（p / b->a / p.get 等），不允许括号，避免把
+# VERIFY(b->a != nullptr) 之类的宏调用整体吞进表达式（el6 GCC4.4 暴露）。
+_NULLPTR_EXPR = r"[A-Za-z_]\w*(?:->\w+|\.\w+)*"
 NULLPTR_CMP_RE = re.compile(
     r"(?:(?P<lhs>%s)\s*(?P<op>==|!=)\s*nullptr\b"
     r"|\bnullptr\s*(?P<op2>==|!=)\s*(?P<rhs>%s))" % (_NULLPTR_EXPR, _NULLPTR_EXPR)
@@ -722,10 +729,6 @@ def classify(case: TestCase, auto_skip: bool = True) -> None:
         return
 
     code = code_view(case.text)
-    if SSTREAM_RE.search(code) and "<<" in code:
-        case.skip_category = "lib-feature-absent"
-        case.skip_reason = SKIP_CATEGORIES["lib-feature-absent"] + "；shared_ptr 的 operator<<"
-        return
     if HASH_RE.search(code):
         case.skip_category = "test-cxx11-hash"
         case.skip_reason = SKIP_CATEGORIES["test-cxx11-hash"]
@@ -733,13 +736,6 @@ def classify(case: TestCase, auto_skip: bool = True) -> None:
     if NULLPTR_T_RE.search(code):
         case.skip_category = "test-cxx11-nullptr-t"
         case.skip_reason = SKIP_CATEGORIES["test-cxx11-nullptr-t"]
-        return
-    if NULLPTR_REL_RE.search(code):
-        case.skip_category = "test-cxx11-nullptr-t"
-        case.skip_reason = (
-            SKIP_CATEGORIES["test-cxx11-nullptr-t"]
-            + "；与 nullptr 做关系比较（< <= > >=）"
-        )
         return
     if COMMON_TYPES_RE.search(code):
         case.skip_category = "test-cxx11-syntax"
@@ -771,6 +767,18 @@ def classify(case: TestCase, auto_skip: bool = True) -> None:
         )
         return
 
+    # `= delete` 三端策略（F5）：GCC 4.4.7 在 -std=c++98 下直接拒绝；GCC 9/15
+    # 把 `= default`/`= delete` 当 GNU 扩展接受。为了三端结果一致、且不依赖
+    # 单编译器扩展，固定判 SKIP 并在原因里写明（不当作「假 SKIP」）。
+    if re.search(r"=\s*delete\b", code):
+        case.skip_category = "test-cxx11-syntax"
+        case.skip_reason = (
+            SKIP_CATEGORIES["test-cxx11-syntax"]
+            + "；使用 `= delete`（C++11 专有）：GCC 4.4.7 在 -std=c++98 下拒绝，"
+            "GCC 9/15 仅以 GNU 扩展接受——三端不一致，固定 SKIP 并记录（非假 SKIP）"
+        )
+        return
+
     feats = unadaptable_features(adapt_source(case.text))
     if feats:
         case.skip_category = "test-cxx11-syntax"
@@ -781,9 +789,8 @@ def classify(case: TestCase, auto_skip: bool = True) -> None:
         )
         return
 
-    if not auto_skip and case.skip_category in SOFT_SKIP_CATEGORIES:
-        case.skip_category = None
-        case.skip_reason = None
+    # 注：--no-auto-skip 的放行逻辑统一在 main() 里、classify() 之后执行；
+    # 不能放在这里，因为上面所有 SKIP 分支都会提前 return（F6 修复）。
 
 
 def discover(tests_root: Path = TESTS_ROOT, test_dirs=DEFAULT_TEST_DIRS, filters=()):
@@ -820,24 +827,55 @@ def target_triple(cxx: str) -> str:
     return out.splitlines()[0].strip()
 
 
+_FLAG_SUPPORT_CACHE: dict = {}
+
+
+def _supports_flag(cxx: str, flag: str) -> bool:
+    """探测编译器是否认识某个命令行选项（GCC 4.4.7 不认识 -fno-diagnostics-color）。"""
+    key = (cxx, flag)
+    if key in _FLAG_SUPPORT_CACHE:
+        return _FLAG_SUPPORT_CACHE[key]
+    try:
+        proc = subprocess.run(
+            [cxx, flag, "-x", "c++", "-fsyntax-only", "-"],
+            input="int main(){return 0;}\n",
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=60,
+        )
+        ok = proc.returncode == 0
+    except Exception:
+        ok = False
+    _FLAG_SUPPORT_CACHE[key] = ok
+    return ok
+
+
 def profile_flags(profile: str, cxx: str) -> list:
     if profile not in PROFILES:
         raise SystemExit("错误：未知 profile %r" % profile)
     p = PROFILES[profile]
-    return [
+    flags = [
         "-std=" + p["std"],
         "-O0",
         "-g0",
-        "-fno-diagnostics-color",
+    ]
+    # GCC 4.9+ 才有该选项；GCC 4.4.7（el6 默认）不认识，直接传会编译失败。
+    if _supports_flag(cxx, "-fno-diagnostics-color"):
+        flags.append("-fno-diagnostics-color")
+    flags += [
         "-I",
         str(SRC_DIR / "include"),
         "-I",
         str(UTIL_DIR),
+        "-I",
+        str(COMPAT_DIR),
         # GCC testsuite 的 VERIFY 默认展开成 test &= bool(...)，而测试的
         # main() 大多忽略 test；只有 assert 版才能暴露运行时断言失败。
         "-D_GLIBCXX_ASSERT",
         "-pthread",
     ]
+    return flags
 
 
 def _compile_object(source: Path, obj: Path, flags, cxx: str, cwd: Path) -> tuple:
@@ -849,6 +887,7 @@ def _compile_object(source: Path, obj: Path, flags, cxx: str, cwd: Path) -> tupl
         stderr=subprocess.STDOUT,
         text=True,
         timeout=180,
+        env=_child_env(),
     )
     return proc.returncode, proc.stdout
 
@@ -894,6 +933,15 @@ def build_support_objects(profile: str, flags, cxx: str, build_dir: Path) -> lis
 # ---------------------------------------------------------------------------
 
 
+def _child_env():
+    """统一让编译器/测试输出英文诊断：el6 的 GCC 4.4.7 默认中文 locale，
+    分类器按英文错误特征（before ‘&&’ token 等）匹配会失效。"""
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    env["LANG"] = "C"
+    return env
+
+
 def _run_process(cmd, cwd: Path, timeout: float):
     try:
         proc = subprocess.run(
@@ -903,6 +951,7 @@ def _run_process(cmd, cwd: Path, timeout: float):
             stderr=subprocess.STDOUT,
             text=True,
             timeout=timeout,
+            env=_child_env(),
         )
         return proc.returncode, proc.stdout
     except subprocess.TimeoutExpired as exc:
@@ -1479,7 +1528,13 @@ def main(argv=None):
 
     auto_skip = not args.no_auto_skip
     for case in cases:
-        classify(case, auto_skip=auto_skip)
+        classify(case, auto_skip=True)
+    if not auto_skip:
+        # F6：classify() 的 SKIP 分支全部提前 return，必须在分类完成后统一放行软 SKIP。
+        for case in cases:
+            if case.skip_category in SOFT_SKIP_CATEGORIES:
+                case.skip_category = None
+                case.skip_reason = None
 
     if args.list:
         return cmd_list(args, cases, args.cxx)

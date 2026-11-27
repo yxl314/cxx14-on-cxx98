@@ -74,44 +74,44 @@
 
 /* shared_ptr 的 private _Sp_make_shared_tag 构造（5~8 元）。 */
 #define CXX14_GEN_SHARED_PTR_TAG_CTOR(n)                                       \
-      template<typename _Alloc CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>   \
+      template<typename _Alloc CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_TYPENAME_##n>   \
 	shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a                  \
-	           CXX14_PP_COMMA_IF_##n CXX14_PP_CONST_PARAMS_##n)              \
-	: __shared_ptr<_Tp>(__tag, __a CXX14_PP_COMMA_IF_##n                    \
-	                    CXX14_PP_ARG_NAMES_##n)                             \
+	           CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_CONST_PARAMS_##n)              \
+	: __shared_ptr<_Tp>(__tag, __a CXX14_DETAIL_PP_COMMA_IF_##n                    \
+	                    CXX14_DETAIL_PP_ARG_NAMES_##n)                             \
 	{ }
 
 /* allocate_shared 的友元声明（5~8 元）：它只是 private 构造的使用者。 */
 #define CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND(n)                            \
       template<typename _Tp1, typename _Alloc                                \
-               CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                  \
+               CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_TYPENAME_##n>                  \
 	friend shared_ptr<_Tp1>                                                  \
-	allocate_shared(const _Alloc& CXX14_PP_COMMA_IF_##n                      \
-	                CXX14_PP_CONST_PARAMS_##n);
+	allocate_shared(const _Alloc& CXX14_DETAIL_PP_COMMA_IF_##n                      \
+	                CXX14_DETAIL_PP_CONST_PARAMS_##n);
 
 /* allocate_shared 自由函数（5~8 元）。 */
 #define CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(n)                                \
   template<typename _Tp, typename _Alloc                                     \
-           CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>                      \
+           CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_TYPENAME_##n>                      \
     inline shared_ptr<_Tp>                                                     \
-    allocate_shared(const _Alloc& __a CXX14_PP_COMMA_IF_##n                  \
-                    CXX14_PP_CONST_PARAMS_##n)                                 \
+    allocate_shared(const _Alloc& __a CXX14_DETAIL_PP_COMMA_IF_##n                  \
+                    CXX14_DETAIL_PP_CONST_PARAMS_##n)                                 \
     {                                                                          \
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a                       \
-                             CXX14_PP_COMMA_IF_##n                           \
-                             CXX14_PP_ARG_NAMES_##n);                        \
+                             CXX14_DETAIL_PP_COMMA_IF_##n                           \
+                             CXX14_DETAIL_PP_ARG_NAMES_##n);                        \
     }
 
 /* make_shared 自由函数（5~8 元）。 */
 #define CXX14_GEN_SHARED_PTR_MAKE_SHARED(n)                                    \
-  template<typename _Tp CXX14_PP_COMMA_IF_##n CXX14_PP_TYPENAME_##n>         \
+  template<typename _Tp CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_TYPENAME_##n>         \
     inline shared_ptr<_Tp>                                                     \
-    make_shared(CXX14_PP_CONST_PARAMS_##n)                                     \
+    make_shared(CXX14_DETAIL_PP_CONST_PARAMS_##n)                                     \
     {                                                                          \
       typedef typename std::remove_const<_Tp>::type _Tp_nc;                    \
       return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>()              \
-                                         CXX14_PP_COMMA_IF_##n                 \
-                                         CXX14_PP_ARG_NAMES_##n);              \
+                                         CXX14_DETAIL_PP_COMMA_IF_##n                 \
+                                         CXX14_DETAIL_PP_ARG_NAMES_##n);              \
     }
 
 namespace cxx14

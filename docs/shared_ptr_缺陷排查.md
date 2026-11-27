@@ -206,7 +206,7 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
   `shared_ptr_bug_void_raw_test`(18)、`shared_ptr_test`(191)、
   `diamond_resource_test`(63)、`shared_atomic_stress_test`（6 线程×3 万次 +
   shared_from_this 并发，1,076,884 checks）全部 0 错误、0 泄漏；
-- 负向 49/49：含新增 `neg_shared_ptr_void_from_raw`（PASS）；
+- 负向（历史快照 49 例；当前 57/57）：含新增 `neg_shared_ptr_void_from_raw`（PASS）；
 - `port_audit.py`：结构覆盖齐全、可保留改动在门槛内；`check_layout.py`：合规。
 
 ### 4.2 el6 g++-9.1.1
@@ -226,7 +226,7 @@ g++-9 上无效；GCC 4.4 不会报此告警）。
 
 ### 4.3 开发机历史数据（仅辅助参考，不作最终依据）
 
-首轮在开发机（g++15/clang22）曾验证：ctest 20/20、GCC 68/68、负向 48/48、
+首轮在开发机（g++15/clang22）曾验证：ctest（历史快照 20 项；当前 41/41）、GCC 68/68、负向（历史快照 48 例；当前 57/57）、
 ASAN/UBSAN 全绿、TSAN 0 warning、valgrind 无泄漏、与 `std::shared_ptr`（C++14）
 49 项语义差分 0 不一致、8 种编译器×标准组合 `-Wdeprecated-declarations -Werror`
 0 告警。最终结论以上述 el6 数据为准。

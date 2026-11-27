@@ -265,9 +265,9 @@ template<typename T> struct is_class_type { enum { value = 1 }; };
 // 注意：__attribute__((aligned(N))) 的 N 必须是字面量 —— GCC 4.4 对依赖
 // 表达式形式的 N 直接报错，故这里每个桶写死字面量（不用模板参数拼）。
 #if defined(__GNUC__) || defined(__clang__)
-# define CXX14_MOVE_ALIGNOF(T) __alignof__(T)
+# define CXX14_DETAIL_MOVE_ALIGNOF(T) __alignof__(T)
 #else
-# define CXX14_MOVE_ALIGNOF(T) 8
+# define CXX14_DETAIL_MOVE_ALIGNOF(T) 8
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -298,7 +298,7 @@ template<typename T>
 union aligned_buffer
 {
 	char _M_bytes[sizeof(T)];
-	typename align_holder<CXX14_MOVE_ALIGNOF(T)>::type _M_align;
+	typename align_holder<CXX14_DETAIL_MOVE_ALIGNOF(T)>::type _M_align;
 };
 
 // ---------------------------------------------------------------------------
@@ -947,5 +947,8 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 }
 
 } // namespace cxx14
+
+// 内部宏清理（F7）：CXX14_DETAIL_MOVE_ALIGNOF 仅在本头内展开。
+#undef CXX14_DETAIL_MOVE_ALIGNOF
 
 #endif // _CXX14_MOVE_H
