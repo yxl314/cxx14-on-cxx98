@@ -5,7 +5,7 @@
     本库的头文件按模块组织（对齐参考工程 libs 的「两级公开面」纪律）：
 
         <cxx14/cxx14.hpp>                        伞头（唯一推荐入口）
-          └─ <cxx14/<module>/<module>.hpp>        5 个模块聚合头
+          └─ <cxx14/<module>/<module>.hpp>        6 个模块聚合头
              └─ 细头 / <cxx14/detail/*.hpp>      模块内部实现（不承诺兼容）
 
     这条纪律如果只写在文档里，几次改动后就会漂移（有人直接 include 细头、
@@ -14,12 +14,13 @@
 
 检查项
     L1 顶层布局：include/cxx14/ 根下只允许 {cxx14.hpp, version.hpp} 两个
-       文件 + 六个目录 {type_traits, move, variadic, atomic, smart_ptr, detail}，
+       文件 + 七个目录 {type_traits, move, variadic, atomic, smart_ptr, container, detail}，
        不允许再平铺实现头。
-    L2 模块聚合头存在：5 个模块目录下各有 <module>/<module>.hpp。
+    L2 模块聚合头存在：6 个模块目录下各有 <module>/<module>.hpp。
     L3 伞头只聚合模块聚合头（+ version.hpp），不得直接引用 detail/ 细头。
     L4 细头（模块目录内非聚合头）只允许同模块的聚合头包含；不得被别的模块/
-       消费者直接包含。
+       消费者直接包含。**例外**：container 模块内公共细头（vector.hpp 等六个
+       容器头）允许被同模块其它细头/聚合头互相包含（跨模块仍只允许聚合头）。
     L5 detail/ 下的实现头只允许库头包含，测试/示例不得包含。
     L6 消费者（tests/、example/、src/src/）只允许包含伞头或模块聚合头；
        不允许包含旧平铺路径（如 <cxx14/move.hpp>）、细头或 detail/。
@@ -42,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 
 TOP_ALLOWED_FILES = {"cxx14.hpp", "version.hpp"}
-MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr"]
+MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr", "container"]
 DETAIL_DIR = "detail"
 AGGREGATE = "{m}/{m}.hpp"
 UMBRELLA = "cxx14.hpp"
@@ -122,8 +123,13 @@ def scan(repo):
             if rel in fine:
                 fine_includers.setdefault(rel, []).append(h)
     for rel, module in sorted(fine.items()):
+        allowed_includers = {AGGREGATE.format(m=module)}
+        if module == "container":
+            # 容器模块：六个容器公共细头允许同模块内部互相 include。
+            allowed_includers |= {
+                h for h in fine if h.startswith(module + "/")}
         for inc_by in fine_includers.get(rel, []):
-            if inc_by != AGGREGATE.format(m=module):
+            if inc_by not in allowed_includers:
                 errors.append(
                     "L4 细头 %s 被 %s 包含（只允许同模块聚合头 %s 包含）"
                     % (rel, inc_by, AGGREGATE.format(m=module)))

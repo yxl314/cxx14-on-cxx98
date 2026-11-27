@@ -1,0 +1,328 @@
+#ifndef _CXX14_CONTAINER_FUNCTIONAL_HPP
+#define _CXX14_CONTAINER_FUNCTIONAL_HPP 1
+
+// ===========================================================================
+// cxx14/detail/container/functional.hpp —— 容器支撑层：函数对象
+//
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_function.h
+//
+// C++98 改造约定：
+//   - namespace std → cxx14::detail::container（**全部函数对象都放这个命名
+//     空间**：cxx14 顶层的 `less` 已被 smart_ptr 兼容层 ext_shim.hpp 占用，
+//     为不重复定义，顶层只对无冲突的名字做 using 引入，`less` 留在 detail；
+//     冲突点与整合建议见 docs/容器基础设施.md §6）。
+//   - C++11 的透明函数对象（less<void> 等）不实现。
+//   - C++17 废弃接口**不实现**：unary_function/binary_function 基类、
+//     bind1st/bind2nd/binder1st/binder2nd、not1/not2、pointer_to_unary_function/
+//     pointer_to_binary_function/ptr_fun、mem_fun*/mem_fun_ref* 等。
+//     函数对象自带 result_type/argument_type 等 typedef（C++14 公开面）。
+// ===========================================================================
+
+namespace cxx14
+{
+namespace detail
+{
+namespace container
+{
+
+// ---------------------------------------------------------------------------
+// 算术运算
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+struct plus
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x + __y;
+	}
+};
+
+template <typename _Tp>
+struct minus
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x - __y;
+	}
+};
+
+template <typename _Tp>
+struct multiplies
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x * __y;
+	}
+};
+
+template <typename _Tp>
+struct divides
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x / __y;
+	}
+};
+
+template <typename _Tp>
+struct modulus
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x % __y;
+	}
+};
+
+template <typename _Tp>
+struct negate
+{
+	typedef _Tp argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x) const
+	{
+		return -__x;
+	}
+};
+
+// ---------------------------------------------------------------------------
+// 比较运算（less 放 detail：顶层被 smart_ptr 兼容层占用，见文件头）
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+struct less
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x < __y;
+	}
+};
+
+template <typename _Tp>
+struct greater
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x > __y;
+	}
+};
+
+template <typename _Tp>
+struct equal_to
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x == __y;
+	}
+};
+
+template <typename _Tp>
+struct not_equal_to
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x != __y;
+	}
+};
+
+template <typename _Tp>
+struct greater_equal
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x >= __y;
+	}
+};
+
+template <typename _Tp>
+struct less_equal
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x <= __y;
+	}
+};
+
+// ---------------------------------------------------------------------------
+// 逻辑运算 / 位运算
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+struct logical_and
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x && __y;
+	}
+};
+
+template <typename _Tp>
+struct logical_or
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x || __y;
+	}
+};
+
+template <typename _Tp>
+struct logical_not
+{
+	typedef _Tp argument_type;
+	typedef bool result_type;
+
+	bool
+	operator()(const _Tp &__x) const
+	{
+		return !__x;
+	}
+};
+
+template <typename _Tp>
+struct bit_and
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x & __y;
+	}
+};
+
+template <typename _Tp>
+struct bit_or
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x | __y;
+	}
+};
+
+template <typename _Tp>
+struct bit_xor
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x ^ __y;
+	}
+};
+
+// 恒等（GCC 6.4 的 __identity 等价物；C++98 顶层无重名）。
+template <typename _Tp>
+struct identity
+{
+	typedef _Tp argument_type;
+	typedef _Tp result_type;
+
+	const _Tp &
+	operator()(const _Tp &__x) const
+	{
+		return __x;
+	}
+};
+
+} // namespace container
+} // namespace detail
+
+// ---------------------------------------------------------------------------
+// 顶层引入（`less` 除外：顶层 cxx14::less 由 smart_ptr 兼容层提供）
+// ---------------------------------------------------------------------------
+using detail::container::bit_and;
+using detail::container::bit_or;
+using detail::container::bit_xor;
+using detail::container::divides;
+using detail::container::equal_to;
+using detail::container::greater;
+using detail::container::greater_equal;
+using detail::container::identity;
+using detail::container::less_equal;
+using detail::container::logical_and;
+using detail::container::logical_not;
+using detail::container::logical_or;
+using detail::container::minus;
+using detail::container::modulus;
+using detail::container::multiplies;
+using detail::container::negate;
+using detail::container::not_equal_to;
+using detail::container::plus;
+
+} // namespace cxx14
+
+#endif // _CXX14_CONTAINER_FUNCTIONAL_HPP
