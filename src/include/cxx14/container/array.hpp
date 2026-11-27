@@ -49,19 +49,19 @@ namespace container
 inline void
 __throw_length_error(const char *__s)
 {
-	throw std::length_error(__s);
+	throw ::std::length_error(__s);
 }
 
 inline void
 __throw_out_of_range(const char *__s)
 {
-	throw std::out_of_range(__s);
+	throw ::std::out_of_range(__s);
 }
 
 inline void
 __throw_logic_error(const char *__s)
 {
-	throw std::logic_error(__s);
+	throw ::std::logic_error(__s);
 }
 
 #endif // _CXX14_CONTAINER_THROW_HELPERS

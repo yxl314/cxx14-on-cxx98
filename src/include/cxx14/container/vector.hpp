@@ -50,6 +50,7 @@
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/detail/container/pair.hpp>
 #include <cxx14/detail/container/functional.hpp>
+#include <cxx14/detail/container/functional_hash.hpp>
 
 namespace cxx14
 {
@@ -69,19 +70,19 @@ namespace container
 inline void
 __throw_length_error(const char *__s)
 {
-	throw std::length_error(__s);
+	throw ::std::length_error(__s);
 }
 
 inline void
 __throw_out_of_range(const char *__s)
 {
-	throw std::out_of_range(__s);
+	throw ::std::out_of_range(__s);
 }
 
 inline void
 __throw_logic_error(const char *__s)
 {
-	throw std::logic_error(__s);
+	throw ::std::logic_error(__s);
 }
 
 #endif // _CXX14_CONTAINER_THROW_HELPERS
@@ -635,6 +636,18 @@ __vector_shrink_to_fit(_Vector &__v)
       /** @brief 移动构造（C++14 vector(vector&&) 的 tag 形态：窃取存储）。 */
       vector(const cxx14::tag<vector>& __x) throw()
       : _Base(__x.get()._M_get_Tp_allocator())
+      {
+	this->_M_impl._M_swap_data(__x.get()._M_impl);
+      }
+
+      /** @brief 分配器扩展移动构造（C++14
+       *  vector(vector&&, const allocator_type&) 的 tag 形态）。
+       *  GCC 6.4 C++11 分支按“分配器相等则窃取存储，否则逐个移动并清空源”
+       *  实现；本移植的 C++98 分配器契约下分配器恒相等
+       *  （propagate_on_container_* 恒 false、is_always_equal 近似恒真），
+       *  故等价于直接窃取存储，源变空。 */
+      vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
+      : _Base(__a)
       {
 	this->_M_impl._M_swap_data(__x.get()._M_impl);
       }
@@ -1726,6 +1739,14 @@ __vector_shrink_to_fit(_Vector &__v)
 
     _Bit_reference() throw() : _M_p(0), _M_mask(0) { }
 
+    // 显式拷贝构造：本类有用户提供的拷贝赋值（operator=(const _Bit_reference&)），
+    // C++11 起编译器不再隐式生成拷贝构造而是弃用（clang++ -std=c++11 及以后
+    // -Wdeprecated-copy-with-user-provided-copy）。显式给出后语义与隐式成员
+    // 逐个拷贝完全一致（按位代理拷贝的是位指针 + 掩码，不复制被指定位的值），
+    // 同时让库头在新标准模式下 0 警告。
+    _Bit_reference(const _Bit_reference& __x) throw()
+    : _M_p(__x._M_p), _M_mask(__x._M_mask) { }
+
     operator bool() const throw()
     { return !!(*_M_p & _M_mask); }
 
@@ -1757,8 +1778,17 @@ __vector_shrink_to_fit(_Vector &__v)
   };
 
   struct _Bit_iterator_base
-  : public std::iterator<cxx14::random_access_iterator_tag, bool>
   {
+    // GCC 6.4 原文为 `: public std::iterator<random_access_iterator_tag, bool>`。
+    // std::iterator 基类在 C++17 起被弃用（-Wdeprecated-declarations），且其
+    // 提供的五件套可直接写出；这里显式给出，语义与继承 std::iterator 完全一致
+    // （_Bit_iterator / _Bit_const_iterator 会各自覆盖 pointer/reference）。
+    typedef cxx14::random_access_iterator_tag iterator_category;
+    typedef bool                              value_type;
+    typedef std::ptrdiff_t                    difference_type;
+    typedef bool*                             pointer;
+    typedef bool&                             reference;
+
     _Bit_type * _M_p;
     unsigned int _M_offset;
 
@@ -2136,6 +2166,10 @@ template<typename _Alloc>
     typedef typename _Base::_Bit_pointer		 _Bit_pointer;
     typedef typename _Base::_Bit_alloc_traits		 _Bit_alloc_traits;
 
+    // GCC 6.4 stl_bvector.h 同位置（C++11 分支）：hash<vector<bool>> 特化
+    // 需要访问 _M_impl 做整字字节哈希。
+    template<typename> friend struct hash;
+
   public:
     typedef bool                                         value_type;
     typedef std::size_t                                       size_type;
@@ -2167,18 +2201,28 @@ template<typename _Alloc>
     vector(const allocator_type& __a)
     : _Base(__a) { }
       // ---- cxx14 适配：C++14 接口（GCC 原在 C++11 块）----
-
+      // GCC 6.4 C++11 分支：
+      //   explicit vector(size_type __n, const allocator_type& __a = allocator_type())
+      //   : vector(__n, false, __a) { }
+      // 即 (n) 构造是「值插入 n 个 false」，必须把整字清零；_M_initialize 本身
+      // 只分配不初始化（GCC 原文如此），此前漏掉清零 → 读到未初始化位，
+      // g++ -O2 下 container_vector_test.cpp:973 偶发 FAIL（UB）。C++98 无委托
+      // 构造，故在两处构造体内各自补 GCC 委托目标里的 fill。
       explicit
       vector(size_type __n)
       : _Base()
       {
 	_M_initialize(__n);
+	cxx14::fill(this->_M_impl._M_start._M_p,
+		    this->_M_impl._M_end_addr(), _Bit_type(0));
       }
 
       vector(size_type __n, const allocator_type& __a)
       : _Base(__a)
       {
 	_M_initialize(__n);
+	cxx14::fill(this->_M_impl._M_start._M_p,
+		    this->_M_impl._M_end_addr(), _Bit_type(0));
       }
 
       template <typename _A1>
@@ -2199,6 +2243,21 @@ template<typename _Alloc>
 
       vector(const cxx14::tag<vector>& __x) throw()
       : _Base(__x.get()._M_get_Bit_allocator())
+      {
+	this->_M_impl._M_start = __x.get()._M_impl._M_start;
+	this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
+	this->_M_impl._M_end_of_storage = __x.get()._M_impl._M_end_of_storage;
+	__x.get()._M_impl._M_start = iterator();
+	__x.get()._M_impl._M_finish = iterator();
+	__x.get()._M_impl._M_end_of_storage = 0;
+      }
+
+      // 分配器扩展移动构造（C++14 vector(vector&&, const allocator_type&)
+      // 的 tag 形态）。GCC 6.4 按“分配器相等则窃取存储，否则逐个拷贝并
+      // 清空源”实现；本移植 C++98 分配器契约下分配器恒相等，等价于直接
+      // 窃取存储。
+      vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
+      : _Base(__a)
       {
 	this->_M_impl._M_start = __x.get()._M_impl._M_start;
 	this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
@@ -2348,7 +2407,7 @@ template<typename _Alloc>
     max_size() const throw()
     {
       const size_type __isize =
-	(std::numeric_limits<difference_type>::max)()
+	(::std::numeric_limits<difference_type>::max)()
 	- int(_S_word_bit) + 1;
       const size_type __asize
 	= _Bit_alloc_traits::max_size(_M_get_Bit_allocator());
@@ -3470,6 +3529,55 @@ template<typename _Alloc>
 	this->_M_impl._M_end_of_storage = __new_start + __len;
       }
 
+
+  // -------------------------------------------------------------------------
+  // GCC: stl_bvector.h 尾部（C++11 分支）+ vector.tcc 尾部（C++11 分支）的
+  // std::hash<vector<bool>> 特化。DR 1182 起它是标准库的一部分，C++14 口径下
+  // 该分支被选中，故用 cxx14 的 hash 支撑设施落地：
+  //   声明 -> cxx14::hash 偏特化（与 GCC 相同继承 __hash_base）；
+  //   定义 -> 对完整 _Bit_type 字按字节哈希，尾部不完整字先屏蔽高位再哈希。
+  // 数值：本库 _Hash_impl 为 FNV-1a（GCC 用 murmur2），跨实现数值不承诺一致，
+  // 只要求同进程内稳定/相等内容等值（文档 §4 记录）。
+  // -------------------------------------------------------------------------
+  template<typename _Alloc>
+    struct hash< vector<bool, _Alloc> >
+    : public detail::container::__hash_base<std::size_t, vector<bool, _Alloc> >
+    {
+      std::size_t
+      operator()(const vector<bool, _Alloc>& __b) const throw();
+    };
+
+  template<typename _Alloc>
+    std::size_t
+    hash< vector<bool, _Alloc> >::
+    operator()(const vector<bool, _Alloc>& __b) const throw()
+    {
+      std::size_t __hash = 0;
+      const std::size_t __words = __b.size() / _S_word_bit;
+      if (__words)
+	{
+	  const std::size_t __clength = __words * sizeof(_Bit_type);
+	  __hash = detail::container::_Hash_impl::hash(__b._M_impl._M_start._M_p,
+						       __clength);
+	}
+
+      const std::size_t __extrabits = __b.size() % _S_word_bit;
+      if (__extrabits)
+	{
+	  _Bit_type __hiword = *__b._M_impl._M_finish._M_p;
+	  __hiword &= ~((~static_cast<_Bit_type>(0)) << __extrabits);
+
+	  const std::size_t __clength
+	    = (__extrabits + CHAR_BIT - 1) / CHAR_BIT;
+	  if (__words)
+	    __hash = detail::container::_Hash_impl::hash(&__hiword, __clength,
+							 __hash);
+	  else
+	    __hash = detail::container::_Hash_impl::hash(&__hiword, __clength);
+	}
+
+      return __hash;
+    }
 
 } // namespace cxx14
 

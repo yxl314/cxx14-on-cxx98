@@ -161,6 +161,73 @@ inline bool operator!=(const counting_allocator<T> &__a,
 }
 
 // ---------------------------------------------------------------------------
+// 脏内存分配器：allocate 返回前把整块内存填成 0xFF。
+//
+// 用于确定性钉住「vector<bool>(size_type) / (size_type, allocator) 必须值插入
+// n 个 false（位清零）」：GCC 6.4 的 C++11 构造
+//   explicit vector(size_type, const allocator_type& = allocator_type())
+//   : vector(__n, false, __a) { }
+// 通过委托到 (n, false, a) 完成清零；C++98 无委托构造，若只 _M_initialize
+// 不清零，则读到未初始化位（g++ -O2 下 container_vector_test:973 偶发 FAIL 的
+// 根因）。脏分配器让该缺陷 100% 复现，而不是靠 malloc 复用的偶然性。
+// ---------------------------------------------------------------------------
+template <typename T>
+class dirty_allocator
+{
+  public:
+	typedef T value_type;
+	typedef T *pointer;
+	typedef const T *const_pointer;
+	typedef T &reference;
+	typedef const T &const_reference;
+	typedef std::size_t size_type;
+	typedef std::ptrdiff_t difference_type;
+
+	template <typename U>
+	struct rebind
+	{
+		typedef dirty_allocator<U> other;
+	};
+
+	dirty_allocator() throw() {}
+	dirty_allocator(const dirty_allocator &) throw() {}
+	template <typename U>
+	dirty_allocator(const dirty_allocator<U> &) throw()
+	{
+	}
+
+	pointer allocate(size_type __n, const void * = 0)
+	{
+		pointer __p = static_cast<pointer>(::operator new(__n * sizeof(T)));
+		if (__n)
+			std::memset(__p, 0xFF, __n * sizeof(T));
+		return __p;
+	}
+
+	void deallocate(pointer __p, size_type)
+	{
+		::operator delete(__p);
+	}
+
+	size_type max_size() const throw()
+	{
+		return size_type(-1) / sizeof(T);
+	}
+};
+
+template <typename T, typename U>
+inline bool operator==(const dirty_allocator<T> &, const dirty_allocator<U> &)
+{
+	return true;
+}
+
+template <typename T, typename U>
+inline bool operator!=(const dirty_allocator<T> &, const dirty_allocator<U> &)
+{
+	return false;
+}
+
+// ---------------------------------------------------------------------------
 // 生命周期计数器（构造/析构/拷贝次数）
 // ---------------------------------------------------------------------------
 struct life_stats
@@ -413,6 +480,13 @@ void test_constructors()
 	CXX14_CHECK(heap_v4->empty());
 	CXX14_CHECK(heap_v4->capacity() == 0);
 	delete heap_v4;
+
+	// 分配器扩展 tag 移动构造（C++14 vector(vector&&, const allocator_type&)）
+	cxx14::vector<int> *heap_v9 = new cxx14::vector<int>(v4);
+	cxx14::vector<int> v9(cxx14::move(*heap_v9),
+			      cxx14::vector<int>::allocator_type());
+	CXX14_CHECK(v9 == v4 && heap_v9->empty());
+	delete heap_v9;
 }
 
 // ---------------------------------------------------------------------------
@@ -437,8 +511,16 @@ void test_assignment()
 	b.assign(src.begin() + 1, src.begin() + 3);
 	CXX14_CHECK(b.size() == 2 && b[0] == 1 && b[1] == 2);
 
-	// 自赋值
+	// 自赋值：有意测试（语义必须安全），clang++ 的 -Wself-assign-overloaded
+	// 会在 -Werror 口径下拦下，这里局部抑制并注明理由。
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
 	b = b;
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif
 	CXX14_CHECK(b.size() == 2);
 
 	// tag 移动赋值（源变空）
@@ -963,6 +1045,12 @@ void test_vector_bool()
 	BV g(cxx14::move(*hp));
 	CXX14_CHECK(hp->empty() && g == c);
 	delete hp;
+
+	// 分配器扩展 tag 移动构造（C++14 vector(vector&&, const allocator_type&)）
+	BV *hp2 = new BV(c);
+	BV g2(cxx14::move(*hp2), cxx14::vector<bool>::allocator_type());
+	CXX14_CHECK(g2 == c && hp2->empty());
+	delete hp2;
 	g.assign(std::size_t(4), true);
 	CXX14_CHECK(g.size() == 4 && g[3]);
 	g.assign(c.begin(), c.end());
@@ -976,6 +1064,75 @@ void test_vector_bool()
 	BV h3(c.begin(), c.end());
 	CXX14_CHECK(h3 == c);
 	CXX14_CHECK(h3.get_allocator() == c.get_allocator());
+
+	// 回归（UB，g++ -O2 偶发 FAIL 的根因）：(n) 与 (n, alloc) 构造语义是
+	// 「值插入 n 个 false」（GCC C++11 委托到 (n, false, a)），必须把整字清零。
+	// 这里用「脏分配器」（allocate 后填 0xFF）确定性复现：只分配不清零的实现
+	// 会读到全 1 位。覆盖 0 / 非整字 / 整字 / 跨字边界。
+	{
+		const std::size_t sizes[] = {0, 1, 7, 8, 31, 63, 64, 65, 127, 128, 129, 1000};
+		const std::size_t nsizes = sizeof(sizes) / sizeof(sizes[0]);
+		for (std::size_t k = 0; k < nsizes; ++k)
+		{
+			const std::size_t n = sizes[k];
+
+			BV nv(n);
+			bool all_false = (nv.size() == n) && (nv.capacity() >= n);
+			for (std::size_t i = 0; i < nv.size(); ++i)
+				all_false = all_false && !nv[i];
+			CXX14_CHECK(all_false);
+
+			BV nv2(n, cxx14::vector<bool>::allocator_type());
+			all_false = (nv2.size() == n);
+			for (std::size_t i = 0; i < nv2.size(); ++i)
+				all_false = all_false && !nv2[i];
+			CXX14_CHECK(all_false);
+
+			BV nv3(n, false);
+			all_false = (nv3.size() == n);
+			for (std::size_t i = 0; i < nv3.size(); ++i)
+				all_false = all_false && !nv3[i];
+			CXX14_CHECK(all_false);
+
+			typedef cxx14::vector<bool, dirty_allocator<bool> > DVB;
+			DVB dv(n);
+			all_false = (dv.size() == n);
+			for (std::size_t i = 0; i < dv.size(); ++i)
+				all_false = all_false && !dv[i];
+			CXX14_CHECK(all_false);
+
+			DVB dv2(n, dirty_allocator<bool>());
+			all_false = (dv2.size() == n);
+			for (std::size_t i = 0; i < dv2.size(); ++i)
+				all_false = all_false && !dv2[i];
+			CXX14_CHECK(all_false);
+		}
+	}
+
+	// hash<vector<bool>>（GCC C++11 分支的 DR 1182 特化；C++14 口径下可用）。
+	// 数值不作跨实现承诺（本库 FNV-1a vs GCC murmur2），只校验：空向量 0、
+	// 相等内容等值、不同内容不等、跨字边界稳定。
+	{
+		typedef cxx14::hash<BV> BVHash;
+		const BVHash hasher;
+		BV empty1, empty2;
+		CXX14_CHECK(hasher(empty1) == 0);
+		CXX14_CHECK(hasher(empty1) == hasher(empty2));
+
+		BV za(70, false), zb(70, false);
+		CXX14_CHECK(hasher(za) == hasher(zb));
+		za[69] = true;
+		CXX14_CHECK(hasher(za) != hasher(zb));
+
+		// 0 / 非整字 / 整字 / 跨字：不应崩溃且与自身一致
+		const std::size_t hsizes[] = {0, 1, 63, 64, 65, 129};
+		for (std::size_t k = 0; k < sizeof(hsizes) / sizeof(hsizes[0]); ++k)
+		{
+			BV hs(hsizes[k], true);
+			BV hs2(hs);
+			CXX14_CHECK(hasher(hs) == hasher(hs2));
+		}
+	}
 
 	// 比较 + 自由 swap
 	BV x(3, true), y(3, true);
