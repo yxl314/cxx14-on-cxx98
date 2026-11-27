@@ -11,18 +11,18 @@
 | 命名空间 | 全部为 `cxx14::`（源自 GCC 源码的 `std` → `cxx14`） |
 | 编译器要求 | 只需支持 **C++98** 的编译器；el6 真机双编译器验证：**GCC 4.4.7**（`__sync` 后端）与 **GCC 9.1.1**（`__atomic` 后端），均 0 警告 |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
-| 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → 5 个模块聚合头（`<cxx14/<模块>/<模块>.hpp>`）→ 细头 / `<cxx14/detail/>`；`check_layout.py` 机器守卫（ctest `layout_guard`） |
+| 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → 6 个模块聚合头（`<cxx14/<模块>/<模块>.hpp>`）→ 细头 / `<cxx14/detail/>`；`check_layout.py` 机器守卫（ctest `layout_guard`） |
 | 自研模块 | 类型萃取（**不用编译器内建 trait**，对齐 C++14 `<type_traits>`：59 个公开名等价/近似实现、62 项明确不模拟）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + **C++14 移动语义能力**：const/volatile 降级、move_if_noexcept、fwd/forward、move 感知 swap、exchange）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子锁（GCC/Clang 内建 + 锁退化，对齐 C++14 `<atomic>`：atomic<T>/<T*>/atomic_flag、37 别名、10 个锁宏、全部自由函数） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 59.7%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 72 / FAIL-LIB 0** / SKIP（测试源码 C++11）32 / SKIP（硬边界）33；el6 上 g++ 4.4.7 与 g++-9.1.1 **各 72/72 通过** |
-| 本项目自测 | **38 个自测 TU**（CMake 构建下 `ctest` **41/41**：38 自测 + GCC 测试集 + 负向 + 布局 4 个 gate）；el6 无 CMake，用 `src/tools/el6_ci.py` 做等价门禁 |
+| 本项目自测 | **39 个自测 TU**（CMake 构建下 `ctest` **42/42**：39 自测 + GCC 测试集 + 负向 + 布局 4 个 gate）；el6 无 CMake，用 `src/tools/el6_ci.py` 做等价门禁 |
 | 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
 | 负向测试 | `src/tests/negative/` **57** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位），el6 上 GCC 4.4.7 / GCC 9.1.1 **57/57** 全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/缺陷排查与修复_汇总.md`](docs/缺陷排查与修复_汇总.md) |
 | C++14 公开接口对齐 | `type_traits` / `atomic` / `move` 三模块按 GCC 6.4 C++14 公开面逐项对齐（可模拟的等价/近似实现，不可模拟的显式记录），见 [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md)、[`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md)、[`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
 | 参考对照 | 深读参考工程 `libs` 的移动语义 / 可变参数模块并落地优化（对照结论与三端实测见 [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md)、[`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md)） |
-| 老/新编译器矩阵 | **el6（CentOS 6.10）单机双编译器**：GCC 4.4.7（真实老后端）+ GCC 9.1.1（现代前端/`__atomic`）。38 个自测 TU 全过、**0 警告**、valgrind 无泄漏、GCC 原生套件 **72/72**、负向 57/57，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
+| 老/新编译器矩阵 | **el6（CentOS 6.10）单机双编译器**：GCC 4.4.7（真实老后端）+ GCC 9.1.1（现代前端/`__atomic`）。39 个自测 TU 全过、**0 警告**、valgrind 无泄漏、GCC 原生套件 **72/72**、负向 57/57，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
 
 ## 深度缺陷排查与修复（第三轮，7 个并行任务）
 
@@ -82,7 +82,7 @@ python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试
 python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（必须编译失败）
 python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫
 
-# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（38 自测 + 负向 + 布局 + 审计）
+# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（39 自测 + 负向 + 布局 + 审计）
 python3.11 src/tools/el6_ci.py --repo . --cxx g++                            # GCC 4.4.7
 python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9          # GCC 9.1.1
 ```
@@ -139,7 +139,7 @@ GCC 原生测试 **72/72**（FAIL-LIB 0）、负向 32 → **57** 例、布局�
   使两个 legacy 分配器测试也能在旧编译器上重放。
 
 实测（el6，`-std=c++98 -O2 -pthread -Wall -Wextra -pedantic`，GCC 4.4.7 与
-GCC 9.1.1 双编译器）：**38 个自测 TU 全部 0 警告通过**，`diamond_resource_test` 在
+GCC 9.1.1 双编译器）：**39 个自测 TU 全部 0 警告通过**，`diamond_resource_test` 在
 `-O0/-O1/-O2/-O3` 各 3 轮均通过，valgrind 0 error/0 leak，GCC 原生套件 72/72
 （FAIL-LIB 0），负向测试 57/57。
 

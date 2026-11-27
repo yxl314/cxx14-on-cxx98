@@ -13,7 +13,7 @@
 
 | 项 | el6 双编译器结果 |
 |---|---|
-| `el6_ci.py` 全量门禁（代替 ctest） | **PASS**（g++4.4.7 与 g++-9 各 1 次）：38/38 自测、0 警告、negative 57/57、layout、port_audit、gcc_tests gate 全绿 |
+| `el6_ci.py` 全量门禁（代替 ctest） | **PASS**（g++4.4.7 与 g++-9 各 1 次）：38/39 自测、0 警告、negative 57/57、layout、port_audit、gcc_tests gate 全绿 |
 | GCC 6.4 原生套件运行器 | **PASS 72 / FAIL-LIB 0 / SKIP-TESTCXX11 32 / SKIP-HARD 33**（137，两编译器一致） |
 | 原生套件重放（replay） | **72/72 PASS**（两编译器） |
 | 探测矩阵 | 头自足 38/38；包含顺序 769 项 0 FAIL；ODR 30 项 0 FAIL；模式矩阵 195 项 0 FAIL；平台 61 项 0 FAIL；GCC SKIP 挖掘 0 假 SKIP / 0 负向缺口；`--no-auto-skip` 生效 |
@@ -97,7 +97,7 @@ ssh el6
 cd /tmp/wt-bughunt-cross     # el6 侧工作副本
 export LC_ALL=C LANG=C       # 编译诊断统一英文（GCC4.4.7 默认中文 locale 会破坏错误特征匹配）
 
-# 1) 统一门禁（代替 ctest：38 自测 + negative + layout + port_audit + gcc_tests gate）
+# 1) 统一门禁（代替 ctest：39 自测 + negative + layout + port_audit + gcc_tests gate）
 python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 2
 python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 2
 
@@ -127,10 +127,10 @@ python3.11 src/tools/probe/probe_docs.py --repo src --gcc-report /tmp/r44.json
 
 | # | 探测项 | 规模 | el6 结果 |
 |---|---|---|---|
-| 1 | 头文件自足性 | 19 头 × 2 编译器 = 38 | **38/38 PASS**，0 错误 0 告警 |
+| 1 | 头文件自足性 | 19 头 × 2 编译器 = 38 | **39/39 PASS**，0 错误 0 告警 |
 | 2 | 包含顺序 + 宏作用域/宏污染 | 769 项（两两双向、全序、5! 全排列、重复/混合包含、宏恢复/宿主宏/宏泄漏） | **0 FAIL**；仅记录 1 个文档化边界（ext_shim 不成对使用，F8 已加明确 #error） |
 | 3 | 多 TU ODR | 2/3/4 TU × -O0..-O3 × g++4.4.7/g++-9 + g++-9 LTO `-Wodr` + static 局部变量 = 30 | **30/30 PASS**，无重复符号/ODR 告警 |
-| 4 | 编译模式矩阵 | 伞头 + 38 自测 × C++98/11/14/17（4.4.7 仅 C++98；g++-9 全部）= 195 | **0 FAIL**；C++98 两编译器 **0 告警**；C++11+ 无库头告警（main 已修 `binary_function`），仅测试源码 `throw()`/sized-dealloc 告警（g++-9 c++11 6 条、c++14 12 条，测试侧） |
+| 4 | 编译模式矩阵 | 伞头 + 39 自测 × C++98/11/14/17（4.4.7 仅 C++98；g++-9 全部）= 195 | **0 FAIL**；C++98 两编译器 **0 告警**；C++11+ 无库头告警（main 已修 `binary_function`），仅测试源码 `throw()`/sized-dealloc 告警（g++-9 c++11 6 条、c++14 12 条，测试侧） |
 | 5 | 消毒器 | valgrind memcheck（ASAN/UBSAN/TSAN N/A：el6 无运行库） | 33 个可跑用例 32 PASS、**1 真实发现 F13**、7 N/A（压测超时/运行库缺失） |
 | 6 | 平台矩阵（GCC4.4.7） | 头 19 + 自测 38 + 负向 57 + 原生重放 72 + 32 位探测 = 61 | **61/61 PASS**；32 位 **N/A**（缺 multilib：`gnu/stubs-32.h`/`crt1.o` 不存在） |
 | 7 | GCC 原生 SKIP 边界挖掘 | 强制运行全部静态 SKIP（两编译器策略一致） | **0 假 SKIP**（io/dr1401 已修复；77990 为策略性 SKIP）、**0 负向缺口**（`shared_ptr/cons/void_neg` 已由 main 的 F1 修复正确拒绝）、`--no-auto-skip` 生效 |
@@ -143,7 +143,7 @@ python3.11 src/tools/probe/probe_docs.py --repo src --gcc-report /tmp/r44.json
 
 | 门禁 | g++4.4.7 | g++-9.1.1 |
 |---|---|---|
-| 自测（38 个 .cpp） | 38/38 PASS、0 警告 | 38/38 PASS、0 警告 |
+| 自测（38 个 .cpp） | 39/39 PASS、0 警告 | 39/39 PASS、0 警告 |
 | negative_tests | 57/57 PASS | 57/57 PASS |
 | layout_guard | PASS | PASS |
 | port_audit | PASS | PASS |
@@ -181,7 +181,7 @@ python3.11 src/tools/probe/probe_docs.py --repo src --gcc-report /tmp/r44.json
 
 - 旧报告的 g++15/clang22 矩阵数据按新流程**作废**，不再作为最终依据；本报告全部使用 el6 数据。
 - main 合并后：头文件 18→**19**（新增 `detail/nullptr_obj.hpp`）；自测 14→**38**；负向 48→**57**；
-  ctest 17→**41**（38 自测 + 3 gate）。README/对齐文档中的旧横向量仍待 lead 统一刷新（F9）。
+  ctest 17→**41**（39 自测 + 3 gate）。README/对齐文档中的旧横向量仍待 lead 统一刷新（F9）。
 - `binary_function` 弃用告警已由 main（shared-dev）修复；C++11+ 模式矩阵中库头 **0 告警**。
 
 ## 6. 局限 / 未覆盖

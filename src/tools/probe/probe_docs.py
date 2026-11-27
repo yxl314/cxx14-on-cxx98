@@ -3,7 +3,7 @@
 
 机器校验的「承诺」：
   * README 行数映射：type_traits 704→1704、atomic 1229→2566、move 565→838；
-  * README：18 个头文件 / 5 个模块聚合头 / 两级公开面；
+  * README：18+ 个头文件 / 6 个模块聚合头（含 container） / 两级公开面；
   * README：ctest 17/17 = 14 自测 + GCC 测试集 gate + 负向 gate + 布局 gate；
   * README：负向 48 例；
   * README：GCC 原生测试 137 = PASS 68 / FAIL-LIB 0 / SKIP-TESTCXX11 35 / SKIP-HARD 34
@@ -67,12 +67,12 @@ def main() -> int:
     aggregates = [p for p in headers
                   if p.parent.name == p.stem and p.parent.name != "detail"
                   and p.parent.name != "cxx14"]
-    result.add("布局", "5 个模块聚合头", len(aggregates) == 5,
+    result.add("布局", "6 个模块聚合头", len(aggregates) == 6,
                "实际 %d 个：%s" % (len(aggregates), [str(p.relative_to(include)) for p in aggregates]))
     umbrella = read(include / "cxx14" / "cxx14.hpp")
     inc_mods = re.findall(r"#include <cxx14/([^/]+)/[^>]+>", umbrella)
-    result.add("布局", "伞头只包含 5 个模块（+version）",
-               len(set(inc_mods)) == 5, "实际：%s" % sorted(set(inc_mods)))
+    result.add("布局", "伞头只包含 6 个模块（+version）",
+               len(set(inc_mods)) == 6, "实际：%s" % sorted(set(inc_mods)))
 
     # 3. ctest = 自测数 + 3 个 gate（README 数字只做对照；main 合并后自测数量已增长）
     tests = sorted((src / "tests").glob("*.cpp"))
