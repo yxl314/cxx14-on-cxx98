@@ -3,10 +3,12 @@ project(cxx14_smart_ptr LANGUAGES CXX)
 
 # cxx14::smart_ptr —— 纯 C++98 实现的 C++14 智能指针。
 #
-# 组成：
-#   include/cxx14/{type_traits,move,variadic}.hpp  纯 C++98 基础模块（不用编译器内建 trait）
-#   include/cxx14/atomic/atomic.hpp                       原子与锁模块（GCC/Clang 内建 + 锁退化）
-#   include/cxx14/{unique_ptr,shared_ptr*}.hpp     由 GCC 6.4 libstdc++ 源码逐条改造而来
+# 组成（模块化两级公开面，见 include/cxx14/cxx14.hpp）：
+#   include/cxx14/type_traits/type_traits.hpp   纯 C++98 类型萃取（不用编译器内建 trait）
+#   include/cxx14/move/move.hpp                 移动语义（tag / rvalue / move）
+#   include/cxx14/variadic/{typelist,variadic}.hpp  可变参数模拟
+#   include/cxx14/atomic/atomic.hpp             原子与锁模块（GCC/Clang 内建 + 锁退化）
+#   include/cxx14/smart_ptr/{unique_ptr,shared_ptr*}.hpp  由 GCC 6.4 libstdc++ 源码逐条改造而来
 #
 # 构建只要求支持 C++98 的编译器，不使用 -nostdinc++，也不依赖第三方头文件树。
 set(CMAKE_CXX_STANDARD 98)
@@ -25,19 +27,14 @@ target_link_libraries(cxx14_smart_ptr PUBLIC Threads::Threads)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   enable_testing()
 
-  foreach(t
-      type_traits_test
-      move_test
-      variadic_test
-      atomic_test
-      unique_ptr_test
-      shared_ptr_test
-      diamond_resource_test
-      move_optim_test
-      move_align_test
-      move_exception_test
-      smoke)
-    add_executable(${t} tests/${t}.cpp)
+  # 自测自动发现：tests/ 根目录下的 *.cpp（tests/gcc 等子目录不参与）。
+  # 新增一个自测只需放入 tests/，无需改本文件（CONFIGURE_DEPENDS 会让 CMake 重新扫描）。
+  file(GLOB CXX14_TEST_SOURCES CONFIGURE_DEPENDS
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
+  list(SORT CXX14_TEST_SOURCES)
+  foreach(src ${CXX14_TEST_SOURCES})
+    get_filename_component(t "${src}" NAME_WE)
+    add_executable(${t} "${src}")
     target_link_libraries(${t} PRIVATE cxx14::smart_ptr)
     add_test(NAME ${t} COMMAND ${t})
   endforeach()

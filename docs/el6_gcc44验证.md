@@ -15,7 +15,7 @@
 
 ## 2. 验证结果
 
-### 2.1 本库自测（全部在 el6 上用 g++ 4.4.7 编译运行，0 警告）
+### 2.1 本库自测（14 个测试程序全部在 el6 上用 g++ 4.4.7 编译运行，0 警告）
 
 | 测试 | 结果 |
 |---|---|
@@ -30,6 +30,9 @@
 | **move_exception_test** | **8 checks, 0 failures**（allocs=3 frees=3，窃取失败/析构兜底） |
 | **diamond_resource_test** | **63 checks, 0 failures** |
 | smoke | PASS（模块版本串正确） |
+| **atomic_cxx14_compat_test** | **310 checks, 0 failures**（C++14 `<atomic>` 对齐：成员/自由函数/别名/锁宏） |
+| **type_traits_cxx14_compat_test** | PASS（C++14 `<type_traits>` 对齐：59 个公开名编译期断言） |
+| **move_utility_test** | **37 checks, 0 failures**（move 降级 / move_if_noexcept / swap / exchange / fwd） |
 
 全部在 `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic` 下编译：**0 警告**
 （此前 4 条"匿名可变参数宏在 C99 中被引入"告警的消除方式见第 3 节）。
@@ -82,18 +85,20 @@ GCC 4.4.7 没有对应头，导致 `testsuite_allocator.cc` 与这两个测试�
 
 ### 2.4 负向测试（「必须编译失败」当成规格）
 
-`src/tests/negative/` 的 **32** 个用例（加固版 runner：NEG-LINE 定位 + 预处理前置检查）在 el6 上全部符合预期（32/32 PASS）：
+`src/tests/negative/` 的 **48** 个用例（加固版 runner：NEG-LINE 定位 + 预处理前置检查）在 el6 上全部符合预期（48/48 PASS）：
 
 ```
 $ cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4
-总计 32 项：PASS 32
+总计 48 项：PASS 48
 负向测试全部符合预期：该拒绝的都被拒绝，且拒绝原因正确。
 ```
 
 覆盖 unique_ptr/shared_ptr 的拷贝禁用与 explicit 构造、C++98 8.5/14 的
 copy-init 限制、const/volatile 对象移动、载体直接初始化与跨类型转移、
 over-aligned(>128) 显式拒绝、变参元数上限（construct/make_unique/make_shared/
-统一类型表宏）等（清单见 [`docs/负向测试.md`](负向测试.md)）。运行器强制
+统一类型表宏）、C++14 对齐新约束（atomic/atomic_flag 不可拷贝、atomic<bool> 无
+fetch、enable_if<false> 无 type、make_signed<bool>、aligned_storage<0>、
+不可移动不可拷贝类型 swap 等）见 [`docs/负向测试.md`](负向测试.md)。运行器强制
 `LC_ALL=C`，使 GCC 4.4.7 在中文环境下也输出英文诊断，同一份 `NEG-EXPECT`
 正则可被 GCC 4.4 / GCC 15 / Clang 22 共用。
 
@@ -128,7 +133,8 @@ over-aligned(>128) 显式拒绝、变参元数上限（construct/make_unique/mak
 # el6 上：本库自测
 cd ~/cxx14_on_cxx98
 for t in type_traits_test move_test variadic_test atomic_test \
-         unique_ptr_test shared_ptr_test diamond_resource_test smoke; do
+         unique_ptr_test shared_ptr_test diamond_resource_test smoke \
+         atomic_cxx14_compat_test type_traits_cxx14_compat_test move_utility_test; do
   g++ -std=c++98 -O2 -pthread -I src/include src/tests/$t.cpp src/src/libs.cpp -o /tmp/$t && /tmp/$t
 done
 
@@ -144,7 +150,7 @@ done
 python3.11 src/tools/replay_adapted_tests.py --repo ~/cxx14_on_cxx98 \
     --adapted /tmp/gcc-tests-adapted --cxx g++ --jobs 4
 
-# el6 上：负向测试（32 例都必须编译失败且命中 NEG-EXPECT）
+# el6 上：负向测试（48 例都必须编译失败且命中 NEG-EXPECT）
 cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py \
     --repo . --cxx g++ --jobs 4
 ```

@@ -438,77 +438,77 @@ __extension__ typedef unsigned long long cxx14_unsigned_long_long;
 /* 整型判定：C++98 无内建 trait，显式列举全部基本整型（含扩展 long long）。
  * 枚举/浮点不走整型档（它们按“非原生平凡可拷贝类型”走锁路径）。 */
 template <typename T>
-struct is_integral_impl : false_type
+struct atomic_integral_impl : false_type
 {
 };
 
 template <>
-struct is_integral_impl<bool> : true_type
+struct atomic_integral_impl<bool> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<char> : true_type
+struct atomic_integral_impl<char> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<signed char> : true_type
+struct atomic_integral_impl<signed char> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<unsigned char> : true_type
+struct atomic_integral_impl<unsigned char> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<wchar_t> : true_type
+struct atomic_integral_impl<wchar_t> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<short> : true_type
+struct atomic_integral_impl<short> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<unsigned short> : true_type
+struct atomic_integral_impl<unsigned short> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<int> : true_type
+struct atomic_integral_impl<int> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<unsigned int> : true_type
+struct atomic_integral_impl<unsigned int> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<long> : true_type
+struct atomic_integral_impl<long> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<unsigned long> : true_type
+struct atomic_integral_impl<unsigned long> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<cxx14_long_long> : true_type
+struct atomic_integral_impl<cxx14_long_long> : true_type
 {
 };
 
 template <>
-struct is_integral_impl<cxx14_unsigned_long_long> : true_type
+struct atomic_integral_impl<cxx14_unsigned_long_long> : true_type
 {
 };
 
 template <typename T>
-struct is_integral : is_integral_impl<typename remove_cv<T>::type>
+struct is_integral : atomic_integral_impl<typename remove_cv<T>::type>
 {
 };
 

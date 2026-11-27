@@ -61,10 +61,10 @@ src/
 
 | 模块 | 内容 | 关键约束 |
 |---|---|---|
-| `type_traits/type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似 |
-| `move/move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 多入口 | 移动 = `T(const tag<T>&)`；对 const 左值 move 是编译错误；载体必须直接初始化 |
+| `type_traits/type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言；**对齐 C++14 `<type_traits>`**：59 个公开名实现、62 项记录不模拟 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似；见 [`docs/类型萃取_C++14对齐.md`](../docs/类型萃取_C++14对齐.md) |
+| `move/move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 多入口；**C++14 移动语义能力**：const/volatile 降级、`move_if_noexcept`、`fwd/forward`、`swap`、`exchange` | 移动 = `T(const tag<T>&)`；普通左值不允许 move 静默降级为拷贝；const/volatile 左值按 C++14 语义降级、消费端拒绝 move-only；见 [`docs/移动语义_C++14能力对齐.md`](../docs/移动语义_C++14能力对齐.md) |
 | `variadic/` | `typelist` 算法（`typelist.hpp`）、`variadic::construct<T, TL>`（0~8 元，含 `in_place`）与 `CXX14_TYPELIST(...)`（`variadic.hpp`） | 实参按 `const&` 转发；移动实参写 `cxx14::move(x)` |
-| `atomic/atomic.hpp` | `atomic<T>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开 |
+| `atomic/atomic.hpp` | `atomic<T>`/`atomic<T*>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops`；**对齐 C++14 `<atomic>`**：37 个类型别名、10 个锁宏、全部自由函数/栅栏、`atomic_init`/`kill_dependency` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开；见 [`docs/原子模块_C++14对齐.md`](../docs/原子模块_C++14对齐.md) |
 
 ## 智能指针
 

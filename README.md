@@ -12,15 +12,16 @@
 | 编译器要求 | 只需支持 **C++98** 的编译器（g++ / clang++ 双验证） |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
 | 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → 5 个模块聚合头（`<cxx14/<模块>/<模块>.hpp>`）→ 细头 / `<cxx14/detail/>`；`check_layout.py` 机器守卫（ctest `layout_guard`） |
-| 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子锁（GCC/Clang 内建 + 锁退化） |
+| 自研模块 | 类型萃取（**不用编译器内建 trait**，对齐 C++14 `<type_traits>`：59 个公开名等价/近似实现、62 项明确不模拟）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + **C++14 移动语义能力**：const/volatile 降级、move_if_noexcept、fwd/forward、move 感知 swap、exchange）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子锁（GCC/Clang 内建 + 锁退化，对齐 C++14 `<atomic>`：atomic<T>/<T*>/atomic_flag、37 别名、10 个锁宏、全部自由函数） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 60.5%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |
-| 本项目自测 | `ctest` **14/14 通过**（11 个自测 + GCC 测试集 gate + 负向测试 gate + 布局守卫 gate） |
+| 本项目自测 | `ctest` **17/17 通过**（14 个自测 + GCC 测试集 gate + 负向测试 gate + 布局守卫 gate） |
 | 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
-| 负向测试 | `src/tests/negative/` **32** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
+| 负向测试 | `src/tests/negative/` **48** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
+| C++14 公开接口对齐 | `type_traits` / `atomic` / `move` 三模块按 GCC 6.4 C++14 公开面逐项对齐（可模拟的等价/近似实现，不可模拟的显式记录），见 [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md)、[`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md)、[`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
 | 参考对照 | 深读参考工程 `libs` 的移动语义 / 可变参数模块并落地优化（对照结论与三端实测见 [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md)、[`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md)） |
-| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：11 个自测全过、**0 警告**、valgrind 无泄漏、GCC 原生测试重放 **68/68**、负向测试 32/32，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
+| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：14 个测试程序全过、**0 警告**、valgrind 无泄漏、GCC 原生测试重放 **68/68**、负向测试 48/48，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
 
 ## 目录
 
@@ -52,7 +53,7 @@
 ```bash
 cmake -S src -B build
 cmake --build build -j
-ctest --test-dir build --output-on-failure        # 14/14
+ctest --test-dir build --output-on-failure        # 17/17
 python3 src/tools/port_audit.py                   # 保真度审计
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集
 python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（必须编译失败）
@@ -61,6 +62,21 @@ python3 src/tools/check_layout.py --repo src                  # 公开面布局�
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
 使用者只需 `target_link_libraries(app cxx14::smart_ptr)`。
+
+## C++14 公开接口对齐（type_traits / atomic / move）
+
+三个基础模块按 **GCC 6.4 libstdc++ 的 C++14 公开头**逐项对齐；原则是"能等价
+则等价、只能近似则写清差异、C++98 根本不可模拟的名字显式记录不模拟"，不以
+假实现充数：
+
+| 模块 | 对齐对象 | 规模与结果 | 文档 |
+|---|---|---|---|
+| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → 1667 行；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) |
+| `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → 2566 行；**62 等价 + 25 近似 + 5 不模拟**（92 行矩阵）；补齐 `atomic<T>/<T*>` 全部成员、4 形 CAS、fetch 族、37 个类型别名、10 个锁宏、全部自由函数/栅栏；新增测试 314 checks、负向 +9 | [`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md) |
+| `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → 838 行；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
+
+三模块保持既有严格契约与门禁：`port_audit` 指标不变（60.5/69.2/66.3/84.3%）、
+GCC 原生测试仍 68/68、负向 32 → **48** 例、布局守卫与三端 0 警告保持。
 
 ## 包含方式（模块化两级公开面）
 
@@ -94,9 +110,9 @@ python3 src/tools/check_layout.py --repo src                  # 公开面布局�
 - 老 GCC 缺失的 `<ext/alloc_traits.h>` 由测试设施兼容头补齐（不改 GCC 测试源码），
   使两个 legacy 分配器测试也能在旧编译器上重放。
 
-实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：11 个自测程序
+实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：14 个测试程序
 **0 警告**通过，`diamond_resource_test` 在 `-O0/-O1/-O2/-O3` 各 3 轮均通过，
-valgrind 0 error/0 leak，GCC 原生测试重放 68/68，负向测试 32/32。
+valgrind 0 error/0 leak，GCC 原生测试重放 68/68，负向测试 48/48。
 
 ## 工作流约定
 
