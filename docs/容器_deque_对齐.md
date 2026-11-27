@@ -8,16 +8,22 @@
 > 用 `src/tools/el6_ci.py` 代替 ctest；honor 只做 git。el6 双编译器：
 > g++ 4.4.7（`g++`）与 g++ 9.1.1（`/usr/local/bin/g++-9`）；无 sanitizer 运行库，
 > 用 valgrind-3.8.1。
+>
+> **后续（task-3，2026-11-27）**：按 C++14 口径（`__cplusplus == 201402L` 下选中的
+> `#if/#elif` 分支）逐条复核并改造，43 处条件全部列入分支矩阵
+> [`容器_deque_C++14分支矩阵.md`](容器_deque_C++14分支矩阵.md)（stl_deque.h 30 + deque.tcc 13；
+> 保留 18 / 改写 10 / 跳过 6 / 等价 9）。本轮增量与验证见本文件 §9。
 
 ## 1. 交付清单
 
 | 文件 | 行数 | 说明 |
 |---|---|---|
-| `src/include/cxx14/container/deque.hpp` | 3286 | GCC `stl_deque.h`（2283 行）+ `deque.tcc`（1096 行）合并改造为单头 |
+| `src/include/cxx14/container/deque.hpp` | 3286 → 3480 | GCC `stl_deque.h`（2283 行）+ `deque.tcc`（1096 行）合并改造为单头；3480 为 task-3 C++14 口径改造后行数 |
 | `src/include/cxx14/container/container.hpp` | +3 | 追加 `#include <cxx14/container/deque.hpp>`（六任务共用，只追加本文件一行） |
-| `src/tests/container_deque_test.cpp` | 1024 | 自测（每公开接口 + 迭代器算术矩阵 + 随机序列模型 + 异常安全/分配计数） |
+| `src/tests/container_deque_test.cpp` | 1024 → 1129 | 自测（每公开接口 + 迭代器算术矩阵 + 随机序列模型 + 异常安全/分配计数）；task-3 新增 §14 C++14 口径回归 |
 | `src/tests/negative/neg_container_deque_*.cpp` | 5 个 | 负向用例（NEG-EXPECT + NEG-LINE） |
 | `src/tests/diff/container_deque_cxx14_diff.cpp` | 180 | C++14 下 `std::deque` 差分（手动运行，不参与 C++98 门禁） |
+| `docs/容器_deque_C++14分支矩阵.md` | — | task-3 分支矩阵：两个 GCC 源共 43 处 `__cplusplus` 条件逐条求值/处置/落地位置 |
 | `docs/容器_deque_对齐.md` | 本文件 | 对齐说明 |
 
 ## 2. GCC 源 → 保留 / 改写 / 跳过
@@ -39,9 +45,10 @@ header（先 `stl_deque.h`，再 `deque.tcc` 的类外定义），`namespace std
 | `_Deque_base` 的 C++11 移动构造族（`_Deque_base(_Deque_base&&, false_type/true_type)`、`is_always_equal` 分派） | 跳过；tag 移动由 `deque(tag)` 用「空 map + 交换 impl」等价实现 |
 | `_Deque_impl`：C++98 两个构造 + `_M_swap_data` | 保留；C++11 的 `= default`/`_Tp_alloc_type&&` 构造跳过 |
 | `deque` 类：C++98 构造族（默认/alloc/count/count+value/range/copy）、析构、`operator=`、`assign`、`at/[]/front/back`、`begin/end/rbegin/rend`、`empty/size/max_size`、`clear`、`push/pop`、`insert/erase`、`swap`、比较 | **逐字保留**（只做 C++11 设施替换） |
-| C++11/14 新增成员：`deque(deque&&)`、`operator=(deque&&)`、`initializer_list` 构造/赋值/插入、`cbegin/cend/crbegin/crend`、`shrink_to_fit`、`resize(n)`、`emplace*`、rvalue `push/insert` | **C++98 改写**：tag 载体、0~8 元定长 emplace、补齐 `cbegin` 族/`shrink_to_fit`/`resize(n)`/`const_iterator insert/erase` |
-| `deque` 私有 helpers：`_M_erase*`、`_M_destroy_data_aux`、`_M_reserve_elements_at_*`、`_M_new_elements_at_*`、`_M_reallocate_map`、`_M_fill_insert`、`_M_range_insert_aux`、`_M_insert_aux`、`_M_fill_initialize`、`_M_range_initialize`、`_M_assign_*`、`_M_initialize_dispatch` | **逐字保留**（tcc 中定义原样搬入） |
-| `_M_move_assign1/2`、`_M_replace_map`、`_M_default_append`、`_M_default_initialize`、`_M_shrink_to_fit` | 跳过（C++11 移动/默认初始化专用；tag 移动与 copy-swap shrink 替代） |
+| C++11/14 新增成员：`deque(deque&&)`、`operator=(deque&&)`、`initializer_list` 构造/赋值/插入、`cbegin/cend/crbegin/crend`、`shrink_to_fit`、`resize(n)`、`emplace*`、rvalue `push/insert` | **C++98 改写**：tag 载体、0~8 元定长 emplace、补齐 `cbegin` 族/`shrink_to_fit`/`resize(n)`/`const_iterator insert/erase`；**task-3 增补**：按 C++14 分支把 `deque(n)`/`deque(n,alloc)` 拆为默认初始化构造、`resize(n)`→`_M_default_append`、`shrink_to_fit()`→`_M_shrink_to_fit`、`insert(pos,n,v)`/`insert(pos,first,last)` 返回 iterator 并接受 `const_iterator`、新增 copy+allocator 构造 |
+| `deque` 私有 helpers：`_M_erase*`、`_M_destroy_data_aux`、`_M_reserve_elements_at_*`、`_M_new_elements_at_*`、`_M_reallocate_map`、`_M_fill_insert`、`_M_range_insert_aux`、`_M_insert_aux`、`_M_fill_initialize`、`_M_range_initialize`、`_M_assign_*`、`_M_initialize_dispatch` | **逐字保留**（tcc 中定义原样搬入）；task-3 新增 `_M_default_initialize`、`_M_default_append`、`_M_shrink_to_fit` 三个 C++14 helper（GCC tcc 原逻辑） |
+| `_M_move_assign1/2`、`_M_replace_map` | 跳过（C++11 移动赋值/分配器传播专用；简化分配器契约下由 tag 移动的 `clear()+swap` 等价覆盖） |
+| `_M_default_append`、`_M_default_initialize`、`_M_shrink_to_fit` | task-26 曾跳过；**task-3 已按 GCC C++14 分支落地**（见 §9） |
 | 六个比较运算符 + 成员 `swap` + 全局 `swap(deque&,deque&)` | **逐字保留** |
 
 ### 2.1 GCC 源行保留统计
@@ -80,7 +87,7 @@ header（先 `stl_deque.h`，再 `deque.tcc` 的类外定义），`namespace std
 | `constexpr/noexcept/=delete/=default/using 别名/auto/decltype` | 去掉或按 C++98 写法（`using _Base::_M_*` 是 C++98 合法 using-声明，保留） |
 | `initializer_list` 构造/赋值/插入 | **不实现**（C++98 无法模拟；用迭代器区间 + 定长构造替代） |
 | C++17 废弃接口 | 不实现 |
-| `resize(size_type, value_type __x = value_type())`（GCC C++98 单函数） | 拆成 `resize(n)` 与 `resize(n, const value_type&)` 两个 C++14 重载（避免与新增重载二义） |
+| `resize(size_type, value_type __x = value_type())`（GCC C++98 单函数） | 拆成 `resize(n)` 与 `resize(n, const value_type&)` 两个 C++14 重载（避免与新增重载二义）；task-3 起 `resize(n)` 走 `_M_default_append`（就地默认构造，零临时/零拷贝） |
 | `_Deque_iterator` 隐式拷贝赋值 | C++14 下 GCC 原写法会触发 `-Wdeprecated-copy`（用户提供 copy ctor）；显式补等价 `operator=`，C++98/11/14 行为一致 |
 
 ## 4. 公开接口覆盖矩阵
@@ -88,14 +95,14 @@ header（先 `stl_deque.h`，再 `deque.tcc` 的类外定义），`namespace std
 | C++14 deque 接口 | 状态 | 备注 |
 |---|---|---|
 | 类型别名 `value_type/allocator_type/size_type/difference_type/reference/const_reference/pointer/const_pointer/iterator/const_iterator/reverse_iterator/const_reverse_iterator` | ✅ | 自测 §12 逐一实例化 |
-| 构造：默认 / `(alloc)` / `(n)` / `(n,v)` / `(n,v,alloc)` / range / range+alloc / copy / copy+alloc | ✅ | 自测 §1 |
-| `deque(deque&&)` / `(deque&&, alloc)` / `operator=(deque&&)` | ✅/⚠️ | tag 载体；allocator 扩展版未实现（任务清单未要求，文档化） |
+| 构造：默认 / `(alloc)` / `(n)` / `(n,alloc)` / `(n,v)` / `(n,v,alloc)` / range / range+alloc / copy / copy+alloc | ✅ | 自测 §1；`(n,alloc)` 与 copy+alloc 为 task-3 新增（C++14 分支），自测 §14 |
+| `deque(deque&&)` / `(deque&&, alloc)` / `operator=(deque&&)` | ✅/⚠️ | tag 载体；allocator 扩展移动构造未实现（C++98 无右值引用 + 简化分配器契约，且与 vector 现状一致；文档化见 §8） |
 | `(initializer_list)` / `operator=(initializer_list)` | ❌ | 按约定不实现 |
 | 析构 / `operator=`(copy) / `assign(n,v)` / `assign(first,last)` / `assign(initializer_list)` | ✅/✅/✅/❌ | 自测 §1；整型-迭代器分派与输入迭代器都覆盖 |
 | `at` / `operator[]` / `front` / `back`（含 const） | ✅ | 自测 §2（含 `out_of_range`） |
 | `begin/end/rbegin/rend/cbegin/cend/crbegin/crend` | ✅ | cbegin 族为 C++14 补齐（自测 §3） |
-| `empty/size/max_size/shrink_to_fit` | ✅ | shrink 用「拷贝到恰好 size + swap」实现（O(n)，非绑定请求） |
-| `clear/insert(pos,v)/insert(pos,n,v)/insert(pos,first,last)/emplace(pos,...)/emplace_front/emplace_back/erase(pos)/erase(first,last)/push_back/push_front/pop_back/pop_front/resize(n)/resize(n,v)` | ✅ | 自测 §4/§5/§6；emplace 0~8 元 |
+| `empty/size/max_size/shrink_to_fit` | ✅ | shrink 走 `_M_shrink_to_fit`（GCC C++14 结构：前/后容量判断 + 拷贝到恰好 size + swap，O(n)，非绑定请求） |
+| `clear/insert(pos,v)/insert(pos,n,v)/insert(pos,first,last)/emplace(pos,...)/emplace_front/emplace_back/erase(pos)/erase(first,last)/push_back/push_front/pop_back/pop_front/resize(n)/resize(n,v)` | ✅ | 自测 §4/§5/§6/§14；emplace 0~8 元；**task-3 起 insert(pos,n,v)/insert(pos,first,last) 返回 iterator，位置类型接受 `const_iterator`** |
 | `swap`（成员 + 全局）、六个比较运算符 | ✅ | 自测 §6 |
 | 迭代器完整算术（`++/--/+=/-=/+/-/difference/下标/比较/` `operator->`/跨 chunk/reverse_iterator 互操作） | ✅ | 自测 §3 矩阵 + 随机序列 |
 | 元素 tag 移动（`deque(tag)`、`push_*(tag)`、`insert(tag)`） | ✅ | 自测 §7 |
@@ -136,6 +143,9 @@ header（先 `stl_deque.h`，再 `deque.tcc` 的类外定义），`namespace std
 11. 自定义 allocator 分配/释放计数配平（元素节点 + map 节点）
 12. 随机操作序列 20000 步（push/pop/insert/erase）与简单数组模型逐步对照
 13. 类型别名、`get_allocator`、`max_size`、无默认构造元素、`deque<bool>`
+14. （task-3）C++14 口径回归 §14 `test_cxx14_alignment`：`deque(n)`/`resize(n)` 默认构造
+    计数（n 次默认构造、0 次拷贝）、`deque(n,alloc)`、copy+allocator 构造、`insert` 返回
+    iterator（含 `const_iterator` 位置的计数/区间重载）、`shrink_to_fit` 走新 helper
 
 ### 6.2 负向 `src/tests/negative/neg_container_deque_*.cpp`（5 个）
 
@@ -183,15 +193,84 @@ C++14 差分（g++-9 -std=c++14 -Werror）：identical (0 diffs, 58 observations
    construction` 恒返回同值；不探测 allocator 的 `construct/destroy` 钩子。
    因此带状态且不相等分配器的 `swap`/tag 移动/拷贝赋值属未定义行为（与 C++98 标准
    对容器 swap 的要求一致，C++14 的传播语义未模拟）。
-5. **allocator 扩展构造**（`deque(const deque&, const allocator_type&)` 等 C++11 增补）
-   未实现——任务接口清单未列入。
-6. **emplace 慢路径多一次构造/拷贝**：快路径（节点有空位）真正就地构造；慢路径
-   （节点满/中间位置）先按元数构造临时元素再插入。C++14 语义上是等价的。
-7. **`resize(n)`**：C++98 版用 `value_type()` 临时元素插入实现（C++14 要求默认构造
-   新元素）；对可拷贝类型可观察值一致，拷贝计数不同。
+5. **allocator 扩展构造**：`deque(const deque&, const allocator_type&)` 已于 task-3 按 C++14
+   分支实现；`deque(deque&&, const allocator_type&)`（allocator 扩展移动构造）仍未实现
+   （C++98 无右值引用 + 简化分配器契约不模拟分配器传播，且与 vector 现状一致）。
+6. **emplace 慢路径多一次构造/拷贝（仅节点边界）**：快路径（节点有空位）真正就地构造；
+   `emplace_back/front` 的慢路径（节点满/空）先按元数构造临时元素再走
+   `_M_push_*_aux(const value_type&)`，比 C++14 的 `_M_push_*_aux(_Args...)` 多一次拷贝。
+   中间位置 `emplace` 不受影响——GCC C++14 的 `_M_insert_aux` 本身也先构造 `__x_copy`。
+   两者都是强保证、可观察元素值一致。
+7. **`resize(n)` 已对齐 C++14（task-3）**：改为 `_M_default_append` 就地默认构造新元素
+   （不再「1 个 `value_type()` 临时 + n 次拷贝」），异常时销毁已构造区间；
+   `deque(n)` 同理走 `_M_default_initialize`。对可拷贝类型可观察值与 C++14 一致，拷贝计数
+   也与 C++14 一致（0 拷贝）。
 8. **C++98 要求元素可拷贝构造**（重分配必须复制元素）；C++14 deque 也要求
    MoveInsertable/CopyInsertable，move-only 元素在 C++98 改造版下不可用（编译期拒绝）。
 9. **`_Deque_iterator` 多一个显式 `operator=`**（C++14 编译时消除 `-Wdeprecated-copy`），
    不影响 C++98 行为。
 10. **异常消息文本**：`at()` 越界改编为标准 `std::out_of_range` 固定消息（GCC 6.4 用
     `__throw_out_of_range_fmt` 带下标格式化串）；异常类型契约不变。
+11. **`__has_trivial_destructor` 的 clang 兼容（task-3）**：GCC 源 `_M_destroy_data` 用该
+    builtin 做平凡析构优化；clang++ 21 报 `-Wdeprecated-builtins`（probe_headers 92 条告警）。
+    现按编译器分档宏 `CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR`（`__clang__` → `__is_trivially
+    _destructible`，GCC → `__has_trivial_destructor`，GCC 4.4.7 可编译），行为不变。
+12. **`insert` 签名已对齐 C++14（task-3）**：`insert(pos,n,v)` / `insert(pos,first,last)`
+    返回 `iterator`（此前为 C++98 的 void），位置类型接受 `const_iterator`；C++98 兼容的
+    `iterator` 位置重载保留（内部调用用）。仓库内无调用方依赖旧 void 返回值。
+
+## 9. C++14 口径统一（task-3，2026-11-27）
+
+本轮把解码口径从“C++98 编译器会编译的分支”统一为“**C++14 编译器（`__cplusplus == 201402L`）
+会选中的分支**”：对 `stl_deque.h`（2283 行，30 处 `__cplusplus` 条件）与 `deque.tcc`（1096 行，
+13 处）逐条求值/处置，产出分支矩阵
+[`容器_deque_C++14分支矩阵.md`](容器_deque_C++14分支矩阵.md)（合计 **43 处**，无 `#elif`；
+处置：**保留 18 / 改写 10 / 跳过 6 / 等价(未改码) 9**）。行区间、条件原文、选中分支、
+落地位置（cxx14 头行号）与跳过理由均在矩阵中逐条给出。
+
+### 9.1 本轮代码增量（10 条“改写”）
+
+| 源分支 | C++14 选中语义 | 本轮落地（deque.hpp） |
+|---|---|---|
+| stl_deque.h 894–934 | `deque(size_type, const allocator_type& = …)` 默认初始化 + `deque(size_type, const value_type&, const allocator_type& = …)` 填充 | 拆成两个构造（1109–1129）；新增 `_M_default_initialize()` 声明 2297 / 定义 2790（`__uninitialized_default_a` 196–213）；`deque(n,alloc)` 为新增接口 |
+| stl_deque.h 950–999 | move ctor / copy+alloc ctor / move+alloc ctor / initializer_list ctor | tag 移动既有（1491）；**新增** `deque(const deque&, const allocator_type&)`（1146）；move+alloc 与 init-list 仍跳过（见 §2 第 4 条） |
+| stl_deque.h 1272–1336 | `resize(n)` → `_M_default_append` | `resize(n)` 改为 `_M_default_append`（1332–1341）；新增 `_M_default_append` 声明 2541 / 定义 2816（尾部就地默认构造，零临时/零拷贝，异常销毁新节点） |
+| stl_deque.h 1338–1343 | `shrink_to_fit()` → `_M_shrink_to_fit()` | 新增 `_M_shrink_to_fit` 声明 2544 / 定义 2842（前/后容量判断 + `__shrink_to_fit_aux`（219）拷贝-交换）；`shrink_to_fit()` 1529 改走 helper |
+| stl_deque.h 1651–1682 | `iterator insert(const_iterator, size_type, const value_type&)`（C++98 回退为 void） | 新增 const_iterator 计数重载并返回 iterator（1543–1550）；iterator 位置版同步返回 iterator（2138–2144） |
+| stl_deque.h 1684–1727 | `iterator insert(const_iterator, first, last)`（返回 iterator） | 新增 const_iterator 区间重载并返回 iterator（1553–1565）；iterator 位置版同步（2157–2166） |
+| stl_deque.h 1864–1868 / deque.tcc 63–88 | `_M_default_initialize()` | 见上（2790 定义） |
+| stl_deque.h 2064–2071 / deque.tcc 328–370 | `_M_default_append` / `_M_shrink_to_fit` | 见上（2816 / 2842） |
+
+另：`_M_destroy_data` 的 `__has_trivial_destructor` 按编译器分档（宏 `CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR`，
+103–112；clang 用 `__is_trivially_destructible`、GCC 4.4.7 用 `__has_trivial_destructor`），修掉
+clang++ `-Wdeprecated-builtins`（probe_headers 92 条告警清零）。其余 33 处条件按矩阵标注为
+保留/等价/跳过（含 `_RequireInputIter` 约束用 C++98 整型分派等价、move/move_backward 迭代器重载跳过、
+initializer_list 跳过、`_M_move_assign*` 由 tag 移动 `clear()+swap` 覆盖等）。
+
+### 9.2 harness 与 probe 修复
+
+- `src/tests/container_deque_test.cpp` 新增 §14 `test_cxx14_alignment()`（105 行）：`deque(n)`/`resize(n)`
+  默认构造计数（n 次默认构造、0 次拷贝）、`deque(n,alloc)`、copy+allocator 构造、`insert` 返回
+  iterator（含 const_iterator 位置的计数/区间重载）、`shrink_to_fit` 内容不变。
+- 测试内有意自赋值 `y = y;` 对 clang 的 `-Wself-assign-overloaded` 局部 `#pragma` 抑制（保留语义）。
+
+### 9.3 验证证据（最终树 = rebase 到 pad/main `4f2afb7`）
+
+| 检查 | 结果 |
+|---|---|
+| `container_deque_test`（g++ 15.2 / clang++ 21，0 警告口径） | **PASS（fails=0）**，0 警告 |
+| 本机 gate `--mode all --layout` | 自测 54：编译 0 失败/运行 0 失败；负向 **84/84**；布局 **PASS**；**FAIL 仅 2 项他人基线**（5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete` = platform；`container_deque_cxx14_diff`/`container_vector_array_diff` 因 list.hpp 的 C++14 分支编译失败 = list） |
+| C++14 差分（deque-only harness） | **identical（0 diffs, 58 observations）** |
+| `cxx-ci -c config/ci.toml` | **PASS**：clean/configure/build/test 全 ok，**57/57 测试通过**，build 0 警告 |
+| `cxx-standardize --check`（本文件与矩阵两个文件） | `failed: 0`、`report_only: []`；`changed: 2` 为整文件 clang-format 重排（按 lead 口径由 lead 合并后全局 apply）；`deque.hpp` 单独 clang-tidy（`config/clang-tidy`）0 命中 |
+| `cxx-audit all`（`config/audit.toml`） | asan/ubsan/debug **构建成功**；tidy 0 错误（全仓 7891 警告为既有 GCC 风格/测试源码基线，`deque.hpp` 命中 0）；compat 245 / cpd 138 组均为全仓基线（我的文件 3 条 compat 为 `nested_class` 合法结构）；**asan-test/ubsan-test 因顶层 `CMakeLists.txt` 缺 `enable_testing()` 而 ctest 0 用例（main 侧缺口，见 §2/矩阵 §2 第 5 条）** |
+| el6 g++ 4.4.7 + g++ 9.1.1（`el6_ci.py`） | **双 PASS**：各 54/54 自测、0 警告、negative/layout/port_audit/gcc_tests 全过 |
+| windows g++ 16.2 | 全量构建 errors 1（`diamond_resource_test.cpp: sys/socket.h`）/17 warnings（`functional_hash.hpp -Wlong-long`）= 已知 platform 基线；deque 测试直跑 **PASS、0 error**，deque.hpp 0 告警 |
+| probe_headers / probe_modes（clang++） | 88 项 **FAIL 0**；我的文件 0 告警 |
+
+### 9.4 遗留（非本容器代码）
+
+1. list.hpp 的 `#if __cplusplus >= 201103L` 分支在 C++14 下编译失败（diff/probe_modes 的阻塞项，list 任务）。
+2. 5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`（platform 任务）。
+3. 顶层 `CMakeLists.txt` 缺 `enable_testing()` → cxx-audit 的 asan-test/ubsan-test 报 ctest 0 用例（main 侧）。
+4. windows `diamond_resource_test.cpp` 的 sys/socket.h 与 `functional_hash.hpp` 的 `-Wlong-long`（platform 任务）。

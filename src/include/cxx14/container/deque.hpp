@@ -68,7 +68,12 @@
 //   - emplace 中 std::forward 按 C++98 语义退化为 const 引用转发；
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写或去掉；
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟）；
-//   - C++17 废弃接口（如旧式 allocator 成员）不实现。
+//   - C++17 废弃接口（如旧式 allocator 成员）不实现；
+//   - C++14 口径（__cplusplus == 201402L 下选中的分支）按
+//     docs/容器_deque_C++14分支矩阵.md 逐条核对并落地：deque(n)/deque(n,alloc)
+//     拆成「默认初始化」与「n 份拷贝」两个构造（_M_default_initialize）、
+//     resize(n) → _M_default_append、shrink_to_fit() → _M_shrink_to_fit、
+//     insert* 返回 iterator 且位置类型为 const_iterator、copy+allocator 构造。
 //
 // 与 GCC 源的可观察差异（详见 docs/容器_deque_对齐.md）：
 //   - 移动构造/移动赋值在 C++98 下不标注 noexcept；元素搬运是拷贝语义
@@ -94,6 +99,17 @@
 #include <cxx14/detail/container/memory.hpp>
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
+
+// GCC 源在 deque::_M_destroy_data 里用 __has_trivial_destructor 判断元素是否
+// 平凡析构（stl_deque.h L2031-2036 的 std::allocator 特化路径）。clang 已废弃
+// 该 builtin（-Wdeprecated-builtins，probe_headers 92 条告警全部来自这里），
+// 改用 __is_trivially_destructible；GCC 4.4 只有 __has_trivial_destructor，
+// 故按编译器分档（本库 type_traits 不提供 is_trivially_destructible）。
+#if defined(__clang__)
+# define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __is_trivially_destructible(_Tp)
+#else
+# define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __has_trivial_destructor(_Tp)
+#endif
 
 namespace cxx14
 {
@@ -172,6 +188,44 @@ __uninitialized_fill_a(_ForwardIterator __first, _ForwardIterator __last,
       throw;
     }
 }
+
+// GCC: std::__uninitialized_default_a（bits/stl_uninitialized.h）。C++14 的
+// deque(n)/resize(n) 按默认构造就地创建新元素（GCC 6.4 deque.tcc 的
+// _M_default_initialize / _M_default_append）；C++98 无移动/值初始化差异，
+// 逐元素默认构造，异常时销毁已构造区间并重抛。
+template <typename _ForwardIterator, typename _Alloc>
+void
+__uninitialized_default_a(_ForwardIterator __first, _ForwardIterator __last,
+                          _Alloc& __alloc)
+{
+  typedef cxx14::detail::container::allocator_traits<_Alloc> _Traits;
+  _ForwardIterator __cur = __first;
+  try
+    {
+      for (; __cur != __last; ++__cur)
+        _Traits::construct(__alloc, cxx14::addressof(*__cur));
+    }
+  catch (...)
+    {
+      _Destroy(__first, __cur, __alloc);
+      throw;
+    }
+}
+
+// GCC: std::__shrink_to_fit_aux<deque>（bits/stl_vector.h 的 deque 特化）：
+// shrink_to_fit 是非绑定请求，拷贝到恰好 size 的临时容器后交换；拷贝抛出时
+// 原容器不变（强保证）。返回值对应 GCC 的 _S_do_it。
+template <typename _Deque>
+struct __shrink_to_fit_aux
+{
+  static bool
+  _S_do_it(_Deque& __c)
+  {
+    _Deque __tmp(__c);
+    __c.swap(__tmp);
+    return true;
+  }
+};
 
 template <typename _InputIterator, typename _ForwardIterator,
           typename _Tp, typename _Alloc>
@@ -1049,6 +1103,19 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       : _Base(__a, 0) { }
 
       /**
+       *  @brief  Creates a %deque with default constructed elements.
+       *  @param  __n  The number of elements to initially create.
+       *  @param  __a  An allocator.
+       *
+       *  This constructor fills the %deque with @a n default
+       *  constructed elements.
+       */
+      explicit
+      deque(size_type __n, const allocator_type& __a = allocator_type())
+      : _Base(__a, __n)
+      { _M_default_initialize(); }
+
+      /**
        *  @brief  Creates a %deque with copies of an exemplar element.
        *  @param  __n  The number of elements to initially create.
        *  @param  __value  An element to copy.
@@ -1056,8 +1123,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
        *
        *  This constructor fills the %deque with @a __n copies of @a __value.
        */
-      explicit
-      deque(size_type __n, const value_type& __value = value_type(),
+      deque(size_type __n, const value_type& __value,
 	    const allocator_type& __a = allocator_type())
       : _Base(__a, __n)
       { _M_fill_initialize(__value); }
@@ -1073,6 +1139,13 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       : _Base(_Alloc_traits::select_on_container_copy_construction(__x._M_get_Tp_allocator()),
 	      __x.size())
       { cxx14::detail::container::__uninitialized_copy_a(__x.begin(), __x.end(), 
+				    this->_M_impl._M_start,
+				    _M_get_Tp_allocator()); }
+
+      /// Copy constructor with alternative allocator
+      deque(const deque& __x, const allocator_type& __a)
+      : _Base(__a, __x.size())
+      { cxx14::detail::container::__uninitialized_copy_a(__x.begin(), __x.end(),
 				    this->_M_impl._M_start,
 				    _M_get_Tp_allocator()); }
 
@@ -1258,8 +1331,12 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       void
       resize(size_type __new_size)
       {
-	value_type __x = value_type();
-	resize(__new_size, __x);
+	const size_type __len = size();
+	if (__new_size > __len)
+	  _M_default_append(__new_size - __len);
+	else if (__new_size < __len)
+	  _M_erase_at_end(this->_M_impl._M_start
+			  + difference_type(__new_size));
       }
 
       void
@@ -1447,10 +1524,10 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       crend() const
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
-      /** C++11 shrink_to_fit 的 C++98 等价：拷贝到恰好 size 的容器后交换。 */
+      /** C++11 shrink_to_fit（非绑定请求）的 C++98 等价实现。 */
       void
       shrink_to_fit()
-      { deque __tmp(*this); this->swap(__tmp); }
+      { _M_shrink_to_fit(); }
 
       /** C++14 insert(pos, value_type&&) 的载体形态。 */
       iterator
@@ -1461,6 +1538,31 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       iterator
       insert(const_iterator __position, const value_type& __x)
       { return insert(__position._M_const_cast(), __x); }
+
+      /** C++14 insert(const_iterator, size_type, const value_type&)：返回指向
+          首个插入元素的迭代器（GCC 里该重载位于 __cplusplus >= 201103L 分支）。 */
+      iterator
+      insert(const_iterator __position, size_type __n, const value_type& __x)
+      {
+	difference_type __offset = __position - cbegin();
+	_M_fill_insert(__position._M_const_cast(), __n, __x);
+	return begin() + __offset;
+      }
+
+      /** C++14 insert(const_iterator, first, last)：返回指向首个插入元素的
+          迭代器；C++14 的 _RequireInputIter 约束在 C++98 用整型分派等价实现。 */
+      template<typename _InputIterator>
+        iterator
+        insert(const_iterator __position, _InputIterator __first,
+	       _InputIterator __last)
+        {
+	  difference_type __offset = __position - cbegin();
+	  // Check whether it's an integral type.  If so, it's not an iterator.
+	  typedef typename cxx14::is_integral<_InputIterator> _Integral;
+	  _M_insert_dispatch(__position._M_const_cast(), __first, __last,
+			     _Integral());
+	  return begin() + __offset;
+	}
 
       /** C++14 erase(const_iterator)。 */
       iterator
@@ -2033,9 +2135,13 @@ __alloc_on_swap(_Alloc&, _Alloc&)
        *  This function will insert a specified number of copies of the given
        *  data before the location specified by @a __position.
        */
-      void
+      iterator
       insert(iterator __position, size_type __n, const value_type& __x)
-      { _M_fill_insert(__position, __n, __x); }
+      {
+	difference_type __offset = __position - begin();
+	_M_fill_insert(__position, __n, __x);
+	return begin() + __offset;
+      }
 
       /**
        *  @brief  Inserts a range into the %deque.
@@ -2048,13 +2154,15 @@ __alloc_on_swap(_Alloc&, _Alloc&)
        *  by @a __position.  This is known as <em>range insert</em>.
        */
       template<typename _InputIterator>
-        void
+        iterator
         insert(iterator __position, _InputIterator __first,
 	       _InputIterator __last)
         {
+	  difference_type __offset = __position - begin();
 	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename cxx14::is_integral<_InputIterator> _Integral;
 	  _M_insert_dispatch(__position, __first, __last, _Integral());
+	  return begin() + __offset;
 	}
 
       /**
@@ -2183,6 +2291,10 @@ __alloc_on_swap(_Alloc&, _Alloc&)
        */
       void
       _M_fill_initialize(const value_type& __value);
+
+      // called by deque(n)（GCC stl_deque.h 里位于 __cplusplus >= 201103L 分支）。
+      void
+      _M_default_initialize();
 
 
       // Internal assign functions follow.  The *_aux functions do the actual
@@ -2335,7 +2447,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       _M_destroy_data(iterator __first, iterator __last,
 		      const cxx14::detail::container::allocator<_Tp>&)
       {
-	if (!__has_trivial_destructor(value_type))
+	if (!CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(value_type))
 	  _M_destroy_data_aux(__first, __last);
       }
 
@@ -2424,7 +2536,16 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       _M_reallocate_map(size_type __nodes_to_add, bool __add_at_front);
       //@}
 
+      // Called by resize(sz).
+      void
+      _M_default_append(size_type __n);
+
+      bool
+      _M_shrink_to_fit();
+
     };
+
+#undef CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR
 
 
   /**
@@ -2659,6 +2780,79 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         _M_insert_aux(__pos, __n, __x);
     }
 
+
+  // Called by deque(n)（GCC deque.tcc 里位于 __cplusplus >= 201103L 分支）：
+  // 逐节点默认构造元素；异常时销毁已构造区间并重抛（GCC 的 __uninitialized_
+  // default_a + _Destroy 回滚逻辑）。
+  template <typename _Tp, typename _Alloc>
+    void
+    deque<_Tp, _Alloc>::
+    _M_default_initialize()
+    {
+      _Map_pointer __cur;
+      try
+        {
+          for (__cur = this->_M_impl._M_start._M_node;
+	       __cur < this->_M_impl._M_finish._M_node;
+	       ++__cur)
+            __deque_detail::__uninitialized_default_a(*__cur, *__cur + _S_buffer_size(),
+					   _M_get_Tp_allocator());
+          __deque_detail::__uninitialized_default_a(this->_M_impl._M_finish._M_first,
+					 this->_M_impl._M_finish._M_cur,
+					 _M_get_Tp_allocator());
+        }
+      catch(...)
+        {
+          __deque_detail::_Destroy(this->_M_impl._M_start, iterator(*__cur, __cur),
+			_M_get_Tp_allocator());
+          throw;
+        }
+    }
+
+  // Called by resize(sz)：尾部就地默认构造 __n 个元素（GCC tcc 同名函数）。
+  template <typename _Tp, typename _Alloc>
+    void
+    deque<_Tp, _Alloc>::
+    _M_default_append(size_type __n)
+    {
+      if (__n)
+	{
+	  iterator __new_finish = _M_reserve_elements_at_back(__n);
+	  try
+	    {
+	      __deque_detail::__uninitialized_default_a(this->_M_impl._M_finish,
+					     __new_finish,
+					     _M_get_Tp_allocator());
+	      this->_M_impl._M_finish = __new_finish;
+	    }
+	  catch(...)
+	    {
+	      _M_destroy_nodes(this->_M_impl._M_finish._M_node + 1,
+			       __new_finish._M_node + 1);
+	      throw;
+	    }
+	}
+    }
+
+  // Called by shrink_to_fit()（GCC tcc 同名函数）：非绑定请求；前/后空闲容量
+  // 不足一个节点时直接返回 false，否则拷贝到恰好 size 的容器后交换。
+  template <typename _Tp, typename _Alloc>
+    bool
+    deque<_Tp, _Alloc>::
+    _M_shrink_to_fit()
+    {
+      const difference_type __front_capacity
+	= (this->_M_impl._M_start._M_cur - this->_M_impl._M_start._M_first);
+      if (__front_capacity == 0)
+	return false;
+
+      const difference_type __back_capacity
+	= (this->_M_impl._M_finish._M_last - this->_M_impl._M_finish._M_cur);
+      if (__front_capacity + __back_capacity < difference_type(_S_buffer_size()))
+	return false;
+
+      return __deque_detail::__shrink_to_fit_aux<deque>::_S_do_it(*this);
+    }
 
   template <typename _Tp, typename _Alloc>
     void

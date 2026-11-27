@@ -248,7 +248,15 @@ static void test_construction_and_assign()
   cxx14::deque<int> z(2, 3);
   y = z;
   CHECK(y.size() == 2 && y[0] == 3);
+  // 有意覆盖自赋值路径；clang 对它报 -Wself-assign-overloaded，局部抑制。
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
   y = y;
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif
   CHECK(y.size() == 2 && y[0] == 3);
 
   // 自区间 assign（标准允许；不得因失效迭代器而错乱）
@@ -260,6 +268,102 @@ static void test_construction_and_assign()
   CountAlloc<int> alloc_obj;
   cxx14::deque<int, CountAlloc<int> > with_alloc(alloc_obj);
   CHECK(with_alloc.empty());
+}
+
+// C++14 口径落地回归（对应 docs/容器_deque_C++14分支矩阵.md 中本轮改写的
+// 条目）：deque(n)/deque(n,alloc) 默认初始化、resize(n) 尾部就地默认构造、
+// allocator 扩展拷贝构造、insert* 返回 iterator 且位置类型接受 const_iterator、
+// shrink_to_fit 走新 _M_shrink_to_fit。
+static void test_cxx14_alignment()
+{
+  // 1) deque(n)：C++14 下默认构造 n 个元素（而不是「1 个 value_type() + n 次拷贝」）。
+  {
+    int c0 = Counted::ctors, cp0 = Counted::copies;
+    cxx14::deque<Counted> dn(5);
+    CHECK(dn.size() == 5);
+    CHECK(dn[0].v == 0 && dn[4].v == 0);
+    CHECK(Counted::ctors - c0 == 5);
+    CHECK(Counted::copies - cp0 == 0);
+  }
+
+  // 2) deque(n, alloc)：C++14 的显式默认初始化构造（C++98 基线缺此重载）。
+  {
+    int a0 = CountState::allocs, d0 = CountState::deallocs;
+    CountAlloc<int> a;
+    {
+      cxx14::deque<int, CountAlloc<int> > da(4, a);
+      CHECK(da.size() == 4 && da[0] == 0 && da[3] == 0);
+      CHECK(da.get_allocator() == a);
+    }
+    CHECK(CountState::allocs - a0 > 0);
+    CHECK(CountState::allocs - a0 == CountState::deallocs - d0);
+  }
+
+  // 3) resize(n)：C++14 的 _M_default_append 就地默认构造（零拷贝）。
+  {
+    cxx14::deque<Counted> dr;
+    int c1 = Counted::ctors, cp1 = Counted::copies;
+    dr.resize(5);
+    CHECK(dr.size() == 5 && dr[0].v == 0 && dr[4].v == 0);
+    CHECK(Counted::ctors - c1 == 5);
+    CHECK(Counted::copies - cp1 == 0);
+    int c2 = Counted::ctors;
+    dr.resize(8);
+    CHECK(dr.size() == 8);
+    CHECK(Counted::ctors - c2 == 3);
+    dr.resize(2);
+    CHECK(dr.size() == 2);
+  }
+
+  // 4) allocator 扩展拷贝构造（C++14 deque(const deque&, const allocator_type&)）。
+  {
+    cxx14::deque<int, CountAlloc<int> > src(3, 7);
+    CountAlloc<int> a;
+    cxx14::deque<int, CountAlloc<int> > cp(src, a);
+    CHECK(cp == src && cp.size() == 3 && cp[0] == 7);
+    CHECK(cp.get_allocator() == a);
+  }
+
+  // 5) insert* 返回首个插入元素（C++14），位置类型接受 const_iterator。
+  {
+    const int raw[3] = {1, 2, 3};
+    cxx14::deque<int> d(3, 0);
+    cxx14::deque<int>::iterator it = d.insert(d.cbegin(), 2, 9);
+    CHECK(*it == 9);
+    CHECK(it == d.begin());
+    CHECK(d.size() == 5 && d[0] == 9 && d[1] == 9 && d[2] == 0);
+
+    it = d.insert(d.cbegin() + 2, raw, raw + 3);
+    CHECK(*it == 1);
+    CHECK(it == d.begin() + 2);
+    CHECK(d.size() == 8 && d[2] == 1 && d[3] == 2 && d[4] == 3);
+
+    // C++98 兼容的 iterator 位置重载同样返回插入位置。
+    it = d.insert(d.begin() + 1, 1, 42);
+    CHECK(*it == 42 && it == d.begin() + 1);
+
+    int one = 77;
+    it = d.insert(d.begin() + 4, &one, &one + 1);
+    CHECK(*it == 77 && it == d.begin() + 4);
+
+    // C++14 位置类型：erase 接受 const_iterator。
+    cxx14::deque<int>::iterator eit = d.erase(d.cbegin());
+    CHECK(eit == d.begin());
+    eit = d.erase(d.cbegin(), d.cbegin() + 2);
+    CHECK(eit == d.begin());
+    CHECK(d.size() == 7 && d[0] == 1);
+  }
+
+  // 6) shrink_to_fit 走 _M_shrink_to_fit（非绑定请求：内容/尺寸不变）。
+  {
+    cxx14::deque<int> s(100, 3);
+    s.resize(10);
+    s.pop_front();
+    s.shrink_to_fit();
+    CHECK(s.size() == 9 && s[0] == 3 && s[8] == 3);
+    s.shrink_to_fit();
+    CHECK(s.size() == 9);
+  }
 }
 
 static void test_element_access()
@@ -1002,6 +1106,7 @@ static void test_types_and_aliases()
 int main()
 {
   test_construction_and_assign();
+  test_cxx14_alignment();
   test_element_access();
   test_iterators();
   test_push_pop_emplace();
