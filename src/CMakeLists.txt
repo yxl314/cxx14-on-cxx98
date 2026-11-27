@@ -48,6 +48,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                      --profile cxx98 --jobs 4)
     set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
   endif()
+
+  # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。
+  # 与 gcc_tests 一样是独立 gate：用例编译通过（约束失效）或失败原因不符都判失败。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_negative_tests.py")
+    add_test(NAME negative_tests
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_negative_tests.py
+                     --repo ${CMAKE_CURRENT_SOURCE_DIR}
+                     --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
+    set_tests_properties(negative_tests PROPERTIES TIMEOUT 600)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------
