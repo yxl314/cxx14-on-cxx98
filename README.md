@@ -11,13 +11,15 @@
 | 命名空间 | 全部为 `cxx14::`（源自 GCC 源码的 `std` → `cxx14`） |
 | 编译器要求 | 只需支持 **C++98** 的编译器（g++ / clang++ 双验证） |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
-| 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点）、可变参数（typelist + 定元数构造）、原子锁（GCC/Clang 内建 + 锁退化） |
+| 自研模块 | 类型萃取（**不用编译器内建 trait**）、移动语义（tag/rvalue **就地存储载体** + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子锁（GCC/Clang 内建 + 锁退化） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | 保真度审计 | 逐字保留率 60.5%~84.3%，结构覆盖 4/4 OK（`python3 src/tools/port_audit.py`） |
 | GCC 原生测试 | 137 个测试：**PASS 68 / FAIL-LIB 0** / SKIP（测试源码 C++11）35 / SKIP（硬边界）34 |
-| 本项目自测 | `ctest` **9/9 通过**（8 个模块/整体/场景测试 + GCC 测试集 gate） |
+| 本项目自测 | `ctest` **13/13 通过**（11 个自测 + GCC 测试集 gate + 负向测试 gate） |
 | 复杂场景 | 多态菱形继承（虚继承）+ FILE*/socketpair/池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查 |
-| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：全部自测通过、valgrind 无泄漏、GCC 原生测试 66/68（2 项为测试设施依赖 C++11），见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
+| 负向测试 | `src/tests/negative/` **21** 个「必须编译失败」用例，GCC 4.4.7 / GCC 15 / Clang 22 三端全过，见 [`docs/负向测试.md`](docs/负向测试.md) |
+| 参考对照 | 深读参考工程 `libs` 的移动语义 / 可变参数模块并落地优化（对照结论与三端实测见 [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md)、[`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md)） |
+| 旧编译器 | **GCC 4.4.7 / CentOS 6.10** 实测：11 个自测全过、**0 警告**、valgrind 无泄漏、GCC 原生测试重放 **68/68**、负向测试 21/21，见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) |
 
 ## 目录
 
@@ -27,8 +29,8 @@
 │   ├── include/cxx14/          type_traits / move / variadic / atomic
 │   │                           unique_ptr / shared_ptr_base / shared_ptr / shared_ptr_atomic
 │   ├── src/libs.cpp            版本标识
-│   ├── tests/                  自测 TU + GCC 失败复现
-│   ├── tools/                  port_audit.py（保真度审计）、run_gcc_tests.py（GCC 测试运行器）
+│   ├── tests/                  自测 TU + negative/（必须编译失败的负向用例）
+│   ├── tools/                  port_audit.py / run_gcc_tests.py / run_negative_tests.py / replay_adapted_tests.py
 │   └── third_party/gcc-6.4/    原始基线头文件树、C++14 参考源码（reference/）、GCC 测试集
 ├── docs/                       设计文档（早期设计稿 + 移植说明）
 └── 参考/                       外部参考项目（gitignore，不入库）
@@ -39,9 +41,10 @@
 ```bash
 cmake -S src -B build
 cmake --build build -j
-ctest --test-dir build --output-on-failure        # 8/8
+ctest --test-dir build --output-on-failure        # 13/13
 python3 src/tools/port_audit.py                   # 保真度审计
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集
+python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（必须编译失败）
 ```
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
@@ -57,10 +60,15 @@ python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试
   原子语义由 `ext_shim.hpp` 的同名 C++98 包装走自研原子模块（`__sync_*` / 自旋锁）；
 - 老 GCC 上 `__is_final(T)` 退化为 0；
 - `#pragma GCC diagnostic push/pop`（GCC 4.6 才有）用 `CXX14_DIAG_*` 宏退化；
-- `make_shared<const T>` 的 `std::allocator<const T>` 陷阱用 `remove_cv` 规避。
+- 变参宏定义告警（GCC 4.4 无 `#pragma GCC diagnostic`）用 `#pragma GCC system_header`
+  隔离到独立小头（`ext_shim_variadic.hpp` / `variadic_pp.hpp`）消除；
+- `make_shared<const T>` 的 `std::allocator<const T>` 陷阱用 `remove_cv` 规避；
+- 老 GCC 缺失的 `<ext/alloc_traits.h>` 由测试设施兼容头补齐（不改 GCC 测试源码），
+  使两个 legacy 分配器测试也能在旧编译器上重放。
 
-实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：全部自测 0 警告通过，
-`diamond_resource_test` 在 `-O0/-O1/-O2/-O3` 各 3 轮均通过，valgrind 0 error/0 leak。
+实测（el6，GCC 4.4.7，`-std=c++98 -O2 -Wall -Wextra -pedantic`）：11 个自测程序
+**0 警告**通过，`diamond_resource_test` 在 `-O0/-O1/-O2/-O3` 各 3 轮均通过，
+valgrind 0 error/0 leak，GCC 原生测试重放 68/68，负向测试 21/21。
 
 ## 工作流约定
 

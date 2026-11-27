@@ -20,13 +20,19 @@
 | 测试 | 结果 |
 |---|---|
 | type_traits_test | PASS |
-| move_test | PASS |
-| variadic_test | PASS |
-| atomic_test | 249 checks, 0 failures |
+| move_test | PASS（96 checks，含 ①平凡/⑤数组/④载体入口） |
+| variadic_test | PASS（含 cv 转发、头部匹配、TYPELIST_1..8、统一入口） |
+| atomic_test | 262 checks, 0 failures |
 | unique_ptr_test | PASS |
-| shared_ptr_test | 179 checks, 0 failures |
+| shared_ptr_test | 191 checks, 0 failures（含 make_shared/allocate_shared 5~8 元） |
+| move_optim_test | 10 checks, 0 failures（allocs=5 frees=5） |
+| **move_align_test** | **25 checks, 0 failures**（A1/A8/A16/A32/A64 对齐与载体尺寸） |
+| **move_exception_test** | **8 checks, 0 failures**（allocs=3 frees=3，窃取失败/析构兜底） |
 | **diamond_resource_test** | **63 checks, 0 failures** |
 | smoke | PASS（模块版本串正确） |
+
+全部在 `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic` 下编译：**0 警告**
+（此前 4 条"匿名可变参数宏在 C99 中被引入"告警的消除方式见第 3 节）。
 
 ### 2.2 菱形继承 + 复杂资源专项（diamond_resource_test）
 
@@ -74,7 +80,36 @@ GCC 4.4.7 没有对应头，导致 `testsuite_allocator.cc` 与这两个测试�
 同一脚本在开发机 g++ 15.2 与 clang++ 22.1.2 上重放同样为 68/68 PASS，
 说明兼容层对"新编译器 → 真实头"的路径无副作用。
 
-## 3. 为 GCC 4.4.7 做的三处兼容修复
+### 2.4 负向测试（「必须编译失败」当成规格）
+
+`src/tests/negative/` 的 **21** 个用例在 el6 上全部符合预期（21/21 PASS）：
+
+```
+$ cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4
+总计 21 项：PASS 21
+负向测试全部符合预期：该拒绝的都被拒绝，且拒绝原因正确。
+```
+
+覆盖 unique_ptr/shared_ptr 的拷贝禁用与 explicit 构造、C++98 8.5/14 的
+copy-init 限制、const/volatile 对象移动、载体直接初始化与跨类型转移、
+over-aligned(>128) 显式拒绝、变参元数上限（construct/make_unique/make_shared/
+统一类型表宏）等（清单见 [`docs/负向测试.md`](负向测试.md)）。运行器强制
+`LC_ALL=C`，使 GCC 4.4.7 在中文环境下也输出英文诊断，同一份 `NEG-EXPECT`
+正则可被 GCC 4.4 / GCC 15 / Clang 22 共用。
+
+### 2.5 参考对照优化在 GCC 4.4.7 上的验证
+
+本轮按参考工程 `libs` 的移动语义/可变参数模块做的优化，在 el6 真机上同样成立：
+
+| 优化 | el6 验证结果 |
+|---|---|
+| `move()` 六入口（①平凡 ②资源左值 ③tag ④载体 ⑤数组） | `move_test` 96 checks 全过；`int b=move(a)` / 数组 no-op / 载体转 tag 均可用 |
+| 载体异常安全（窃取失败回收堆壳、`~rvalue` 吞 destroy 异常） | `move_exception_test` 8 checks 全过，分配/释放配平 |
+| 载体 over-aligned（1/2/4/8/16/32/64/128 桶，>128 编译期拒绝） | `move_align_test` 25 checks 全过（`sizeof(rvalue<A32>)=96`、`sizeof(rvalue<A64>)=192`）；负例 `neg_carrier_over_aligned` 按预期编不过 |
+| 变参 `contains/index_of` 命中即止 + cv 转发；`CXX14_TYPELIST_1..8` + `CXX14_TYPELIST(...)` | `variadic_test` 全过（含 8 元表与统一入口） |
+| `make_shared`/`allocate_shared` 0~4 → **0~8 元**（对齐 GCC 6.4 变参 API） | `shared_ptr_test` 191 checks 全过（5/6/7/8 元就地构造） |
+
+## 3. 为 GCC 4.4.7 做的兼容修复（5 处）
 
 | 问题 | 现象 | 修复 |
 |---|---|---|
@@ -105,6 +140,10 @@ done
 #   （同步 build/gcc-tests 到 el6 后）
 python3.11 src/tools/replay_adapted_tests.py --repo ~/cxx14_on_cxx98 \
     --adapted /tmp/gcc-tests-adapted --cxx g++ --jobs 4
+
+# el6 上：负向测试（21 例都必须编译失败且命中 NEG-EXPECT）
+cd src && /usr/local/bin/python3.11 tools/run_negative_tests.py \
+    --repo . --cxx g++ --jobs 4
 ```
 
 ## 5. 已知边界
