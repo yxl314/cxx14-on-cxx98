@@ -1,0 +1,144 @@
+# STL 与并发套件：缺口盘点与任务划分
+
+> 本轮目标（用户指令）：① 并发套件 `thread` / `condition_variable` / `mutex` / `atomic` /
+> `future`+`promise`+`async`；② 检查 STL 组件还差什么并补齐（Containers / Algorithms /
+> Iterators / Function Objects / Adapters / Allocators）。
+> 方法：与已完成的容器一样——**拷贝 GCC 6.4 libstdc++ 的 C++14 分支源码，在其基础上改造**
+> 为纯 C++98（我们已有 `tag/rvalue` 移动载体、`variadic::construct` 0~8 元、typelist 等
+> 等效能力），逐文件给出"保留/改写/跳过"矩阵与 `port_audit_container.py` 同源度数据。
+>
+> 参考源位置（只读）：`src/third_party/gcc-6.4/include/c++/6/`（顶层标准头 + `bits/`）
+> 与 `src/third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6/bits/`（目标相关：`gthr.h`/
+> `gthr-posix.h`/`gthr-default.h`/`atomic_word.h`/`error_constants.h`/`os_defines.h`/
+> `cpu_defines.h`）。
+
+## 1. 现状（已完成，作为本轮基线）
+
+| 组件族 | 状态 | 位置 |
+|---|---|---|
+| Containers（15 个：vector/bool/array/list/forward_list/deque/map/multimap/set/multiset/unordered_*/stack/queue/priority_queue） | ✅ 已完成（C++14 口径统一、el6 双编译器/Windows 验证） | `cxx14/container/` |
+| 容器支撑：allocator/memory/iterator/algorithm/pair/functional/hash/tree/hashtable | ✅ 但为"容器自用子集"，未作为公开 STL 头暴露 | `cxx14/detail/container/` |
+| Smart pointers（unique/shared/weak/enable_shared_from_this/make_*/atomic 自由函数） | ✅ 已完成 | `cxx14/smart_ptr/` |
+| type_traits / move / variadic | ✅ 已完成（对齐 C++14 公开面，不可模拟项已文档化） | 对应模块 |
+| atomic | ✅ 已对齐 C++14 接口（自研实现 + GCC/Clang 内建后端）；**本轮按用户要求改为从 GCC 6.4 C++14 源改造** | `cxx14/atomic/atomic.hpp` |
+
+## 2. STL 组件缺口（对照 GCC 6.4 C++14 公开头）
+
+### 2.1 Containers
+- **全部标准容器已具备**（含 `vector<bool>`、无序关联容器、容器适配器）。
+- 剩余缺口（非容器类但常与容器并列）：
+  - `std::bitset`（`<bitset>`，1594 行源）——**缺失**；
+  - `std::basic_string`（`<string>`，5765 行 `bits/basic_string.h`）——**缺失**，规模大且
+    依赖 locale/字符特性，**本轮不做**（在报告中列为明确不做项）；
+  - `std::valarray`/`std::complex` 等数值库类（非 STL 六组件，**不做**）。
+
+### 2.2 Algorithms
+- 现状：`detail/container/algorithm.hpp` 仅容器自用子集（copy/copy_backward/fill/equal/
+  lexicographical_compare/min/max/find/count/二分查找/堆四算法）。
+- **缺口（本轮补齐 `<algorithm>` 全集）**：非修改序列（all_of/any_of/none_of/for_each/
+  find_end/find_first_of/adjacent_find/count_if/mismatch/equal/search/search_n/
+  is_permutation）、修改序列（copy_if/copy_n/move/move_backward/fill_n/transform/
+  generate/generate_n/remove*/replace*/swap_ranges/reverse*/rotate*/shuffle/unique*/partition*/
+  stable_partition）、排序（sort/stable_sort/partial_sort/partial_sort_copy/nth_element/
+  is_sorted*/heap 全套含 is_heap/is_heap_until）、二分（lower_bound/upper_bound/
+  equal_range/binary_search）、集合（merge/inplace_merge/set_union/intersection/difference/
+  symmetric_difference/includes）、极值（min/max/minmax/minmax_element/max_element/
+  min_element/clamp? C++17 跳过）、排列（next_permutation/prev_permutation/
+  lexicographical_compare_three_way? C++20 跳过）。
+- 另缺 `<numeric>`：`accumulate`/`inner_product`/`partial_sum`/`adjacent_difference`/`iota`。
+
+### 2.3 Iterators
+- 现状：`detail/container/iterator.hpp` 有 tags/traits/reverse_iterator/distance/advance/
+  next/prev/三个插入迭代器（back/front/insert）。
+- **缺口**：`istream_iterator`/`ostream_iterator`/`istreambuf_iterator`/`ostreambuf_iterator`
+  （`bits/stream_iterator.h` 221、`bits/streambuf_iterator.h` 412）、`move_iterator`/
+  `make_move_iterator`、`begin`/`end`/`cbegin`/`cend`/`rbegin`/`rend`/`size`/`empty`/`data`
+  自由函数（C++11/14）、`iterator_traits` 完整化、`std::iterator` 基类（C++17 废弃→不做）。
+
+### 2.4 Function Objects
+- 现状：`detail/container/functional.hpp` 仅 less/greater/equal_to/not_equal_to/算术/逻辑
+  等 19 个，且放在 `detail` 层；智能指针兼容层另有 `cxx14::less`（含 shared_ptr 偏特化）。
+- **缺口**：位运算函数对象（bit_and/bit_or/bit_xor/bit_not? C++14 有 bit_not）、
+  `transparent` 函数对象（`less<>` 等 C++14 空模板实参形态）、`bind` + `placeholders`、
+  `mem_fn`、`reference_wrapper`/`ref`/`cref`、`function<>`、`invoke`（C++14 内部 `__invoke`）、
+  `not_fn`(C++17 跳过)、`unary_function`/`binary_function`（C++17 已删→不做）。
+
+### 2.5 Adapters
+- 容器适配器：✅ 已完成（stack/queue/priority_queue）。
+- **缺口**：迭代器适配器（`move_iterator`、stream iterators、inserters 公开化）、
+  函数适配器（`bind`/`mem_fn`/`function`/`reference_wrapper`，见 2.4）、
+  `std::not1/not2`/`binder1st`/`pointer_to_unary_function`（C++17 删除→不做）。
+
+### 2.6 Allocators / Memory
+- 现状：`detail/container/{allocator,memory}.hpp` 为容器自用子集；`make_unique` 在 smart_ptr。
+- **缺口（公开 `<memory>` 面）**：`allocator`/`allocator_traits`（完整版：rebind/
+  select_on_container_*）、`allocator_arg_t`/`uses_allocator`、`pointer_traits`、
+  `addressof`、`align`（C++11）、`uninitialized_copy/copy_n/fill/fill_n`（公开版）、
+  `get_temporary_buffer/return_temporary_buffer`（C++17 废弃→不做）、
+  `scoped_allocator_adaptor`（C++11，可选）、`raw_storage_iterator`（C++17 废弃→不做）。
+
+### 2.7 Utility / Tuple / 其它
+- **`<tuple>`**：完全缺失（仅有 `detail/tuple.hpp` 两元素版本供 unique_ptr）。
+  需补齐：tuple/get/tuple_size/tuple_element/tuple_cat/make_tuple/tie/forward_as_tuple/
+  piecewise_construct/ignore/uses_allocator 构造。
+- **`<utility>`**：pair 已有（detail 层需公开化），缺 `index_sequence`/`integer_sequence`
+  （C++14）、`make_index_sequence`、`exchange`（move 模块已有）、`rel_ops`（C++20 删除→不做）。
+- **`<ratio>`**：缺失（chrono 依赖）。
+- **`<chrono>`**：缺失（condition_variable/future 的 `wait_for`/`wait_until` 依赖）。
+- **`<system_error>`**：缺失（mutex 失败时抛 `system_error`；future 的 `future_error`）。
+- **`<exception>` 扩展**：缺 `exception_ptr`/`current_exception`/`rethrow_exception`/
+  `nested_exception`/`make_exception_ptr`（future 传递异常依赖）。
+- **`<typeindex>`**：缺失（小，可顺带）。
+- **`<cstdint>`**：C++98 无 `<cstdint>`，本轮在 `detail/` 内提供定宽整型别名（供 chrono 等用），
+  不新增公开头。
+
+## 3. 并发套件缺口与依赖
+
+| 组件 | GCC 6.4 源 | 依赖 |
+|---|---|---|
+| `atomic`（重做） | `<atomic>` 1256 + `bits/atomic_base.h` 796 + `bits/atomic_lockfree_defines.h` 63 | 无（复用现有内建后端） |
+| `mutex` 族 + `lock_guard`/`unique_lock`/`once_flag`/`call_once` | `<mutex>` 633 + `bits/std_mutex.h` 373 | gthread 垫片、system_error、chrono（timed） |
+| `condition_variable`/`_any` | `<condition_variable>` 313 | gthread、mutex、chrono |
+| `thread`/`this_thread` | `<thread>` 360 | gthread、chrono |
+| `future`/`promise`/`async`/`packaged_task`/`shared_future` | `<future>` 1757 + `bits/atomic_futex.h` 290 | atomic、mutex、cv、thread、chrono、tuple、exception_ptr、invoke |
+| gthread 垫片 | `bits/gthr.h` + `gthr-posix.h` + `gthr-default.h`（aarch64 目录） | pthread（el6/本机）、winpthreads（Windows） |
+
+C++98 语言层限制（统一策略）：
+- `thread_local`/`noexcept`/`constexpr`/`= delete`/右值引用 → 按全库既有约定改写或跳过；
+- `std::thread` 变参构造 → `variadic::construct` 0~8 元；
+- `std::async`/`bind` 的完美转发 → `tag/rvalue` 载体（语义等价、仅少一次移动优化）；
+- `initializer_list` 不可模拟 → 不实现并文档化；
+- `atomic` 的 `is_always_lock_free`（C++17）不做、`atomic_ref`（C++20）不做。
+
+## 4. 任务划分（团队任务板）
+
+> 命名约定：每个任务拥有自己的模块目录/头文件；**共享聚合文件**
+> （`cxx14/cxx14.hpp`、`src/tools/check_layout.py`、`README.md`、`docs/` 汇总）由 lead 集成时统一改，
+> 任务可在自己的分支内临时改聚合头以便自测，合并时由 lead 统一整理。
+
+| 波次 | 任务 | 内容 | 依赖 |
+|---|---|---|---|
+| W1 | T1 | 并发底层 + `<system_error>` + `<exception>` 扩展（gthread pthread 垫片、atomicity、error_code/system_error、exception_ptr 族） | — |
+| W1 | T2 | `<chrono>` + `<ratio>` | — |
+| W1 | T3 | `atomic` 按 GCC 6.4 C++14 重做（含 `atomic_futex` 支撑） | — |
+| W1 | T4 | `<tuple>` + `<utility>`（index_sequence/integer_sequence/pair 公开化） | — |
+| W1 | T5 | `<functional>`（函数对象全家 + bind/mem_fn/reference_wrapper/function/invoke） | — |
+| W1 | T6 | `<iterator>` 补全（stream/move/insert 迭代器、begin/end/size/data） | — |
+| W1 | T7 | `<memory>`/allocator 公共面 | — |
+| W1 | T8 | `<algorithm>` 全集 + `<numeric>` | — |
+| W1 | T13 | `<bitset>` + `<typeindex>`（顺带定宽整型/`limits` 小件） | — |
+| W2 | T9 | `mutex` 族 + lock/once/call_once | T1、T2 |
+| W2 | T10 | `condition_variable` 族 | T9、T2 |
+| W2 | T11 | `thread` + `this_thread` | T1、T2 |
+| W2 | T12 | `future`/`promise`/`async`/`packaged_task`/`shared_future` | T3、T4、T5、T9、T10、T11、T2 |
+
+## 5. 验收口径（与已完成模块一致）
+
+- 每个模块：GCC 6.4 源 → C++98 改造，交付"保留/改写/跳过"矩阵 + `port_audit_container.py`
+  同源度（可把新模块加入该工具的 MODULES 映射）；`initializer_list`、C++17+ 接口不实现并文档化。
+- 测试：正向（每公开接口 ≥1 断言）+ 负向（必须编译失败的约束）+ 与真实 `std::` 的 C++14
+  差分（el6 g++-9 上跑）+ 异常安全/分配计数。
+- 门禁：el6 双编译器（g++ 4.4.7 + g++ 9.1.1）`el6_ci.py` 54+ 自测、0 警告、负向、layout、
+  `port_audit`；并发模块额外跑多线程压力 + valgrind（helgrind 可选）；Windows MSYS2
+  g++ 16.2 至少构建 + 自测通过（线程用 winpthreads）。
+- 不允许削弱既有测试；新增/修改测试需注明原因。
