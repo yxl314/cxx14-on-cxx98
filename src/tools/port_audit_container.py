@@ -103,6 +103,8 @@ MODULES = [
                    "bits/nested_exception.h", "bits/functexcept.h",
                    "@src/eh_ptr.cc"],
      "error/exception.hpp"),
+    # ---- task-47 W2 mutex 族（参考源：GCC 6.4 <mutex> + bits/std_mutex.h）----
+    ("mutex", ["mutex", "bits/std_mutex.h"], "concurrency/mutex.hpp"),
     ("error", ["system_error", "exception",
                "../../aarch64-linux-gnu/c++/6.4.0/bits/error_constants.h",
                "bits/exception_ptr.h", "bits/nested_exception.h",
