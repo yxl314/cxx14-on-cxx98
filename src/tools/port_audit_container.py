@@ -138,7 +138,7 @@ MODULES = [
     ("ratio", ["ratio"], "chrono/ratio.hpp"),
     ("chrono", ["chrono", "ratio"], "chrono/chrono.hpp"),
     # concurrency/thread 模块（task-48）：GCC 6.4 <thread> 的 C++14 分支改造
-    ("thread", ["thread"], "concurrency/thread.hpp"),
+    ("thread", ["thread", "@src/thread.cc"], "concurrency/thread.hpp"),
 ]
 
 MIN_TOKENS = 4   # 只统计 token 数不少于 4 的代码行

@@ -616,7 +616,7 @@ inline memory_order cas_failure_order(memory_order success)
 } // namespace detail
 
 /* ======================================================================
- * 2. 自旋锁与 lock_guard
+ * 2. 自旋锁与 __atomic_lock_guard
  * ====================================================================== */
 
 /**
@@ -680,15 +680,15 @@ private:
  * 只要求 Lock 提供 lock()/unlock()。不可拷贝、不可移动（C++98 无移动语义）。
  */
 template <typename Lock>
-class lock_guard
+class __atomic_lock_guard
 {
 public:
-	explicit lock_guard(Lock& lock) : _M_lock(lock) { _M_lock.lock(); }
-	~lock_guard() { _M_lock.unlock(); }
+	explicit __atomic_lock_guard(Lock& lock) : _M_lock(lock) { _M_lock.lock(); }
+	~__atomic_lock_guard() { _M_lock.unlock(); }
 
 private:
-	lock_guard(const lock_guard&);
-	lock_guard& operator=(const lock_guard&);
+	__atomic_lock_guard(const __atomic_lock_guard&);
+	__atomic_lock_guard& operator=(const __atomic_lock_guard&);
 
 	Lock& _M_lock;
 };
@@ -964,21 +964,21 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T load(const T* address, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		return *address;
 	}
 
 	static void store(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		*address = value;
 	}
 
 	static T exchange(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = value;
 		return old;
@@ -989,7 +989,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	{
 		(void)success;
 		(void)failure;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		if (*address == expected)
 		{
 			*address = desired;
@@ -1002,7 +1002,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T fetch_add(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old + value);
 		return old;
@@ -1011,7 +1011,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T fetch_sub(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old - value);
 		return old;
@@ -1020,7 +1020,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T fetch_and(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old & value);
 		return old;
@@ -1029,7 +1029,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T fetch_or(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old | value);
 		return old;
@@ -1038,7 +1038,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	static T fetch_xor(T* address, T value, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old ^ value);
 		return old;
@@ -1075,7 +1075,7 @@ inline void clear_padding(T& value)
  * std 明文允许原子类型用锁实现。语义：所有操作在自旋锁池保护下完成（恒
  * seq_cst 或更强）；CAS 按对象表示比较，失败时把当前对象表示写回 expected。
  * 不使用 `*p = d`/`T r = *p` 之类可能调用用户赋值算符的写法作为唯一路径——
- * 但 load 返回 T 必然要复制构造（RC 的平凡可拷贝类型安全；异常时 lock_guard
+ * 但 load 返回 T 必然要复制构造（RC 的平凡可拷贝类型安全；异常时 __atomic_lock_guard
  * 保证解锁），store/exchange/CAS 的写入一律 memcpy。
  */
 template <typename T>
@@ -1089,7 +1089,7 @@ struct atomic_generic_ops
 	static T load(const T* address, memory_order order)
 	{
 		(void)order;
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		return *address;
 	}
 
@@ -1098,7 +1098,7 @@ struct atomic_generic_ops
 		(void)order;
 		T normalized = value;
 		clear_padding(normalized);
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		std::memcpy(static_cast<void*>(address),
 		            static_cast<const void*>(&normalized), sizeof(T));
 	}
@@ -1108,7 +1108,7 @@ struct atomic_generic_ops
 		(void)order;
 		T normalized = value;
 		clear_padding(normalized);
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		std::memcpy(static_cast<void*>(address),
 		            static_cast<const void*>(&normalized), sizeof(T));
@@ -1124,7 +1124,7 @@ struct atomic_generic_ops
 		clear_padding(exp);
 		T des = desired;
 		clear_padding(des);
-		lock_guard<spinlock> guard(mutex_for(address));
+		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		if (std::memcmp(static_cast<const void*>(&exp),
 		                static_cast<const void*>(address), sizeof(T)) == 0)
 		{

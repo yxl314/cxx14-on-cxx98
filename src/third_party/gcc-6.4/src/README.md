@@ -18,6 +18,8 @@
 | `list.cc` | `src/c++98/list.cc` | 147 | 对应 `src/include/cxx14/container/list.hpp`：`__detail::_List_node_base::swap` / `_M_transfer` / `_M_reverse` / `_M_hook` / `_M_unhook` 等链表节点维护例程 |
 | `eh_ptr.cc` | `libsupc++/eh_ptr.cc` | 264 | 对应 `src/include/cxx14/error/exception.hpp`：`std::exception_ptr` 的类外定义（`__cxa_exception` 引用计数、`current_exception`/`rethrow_exception`/`make_exception_ptr` 的控制流参考） |
 | `system_error.cc` | `src/c++11/system_error.cc` | 184 | 对应 `src/include/cxx14/error/system_error.hpp`：`error_category` 的类外定义（`default_error_condition`/`equivalent`/`message` 的 `generic_category`/`system_category` 实现） |
+| `thread.cc` | `src/c++11/thread.cc` | 252 | 对应 `src/include/cxx14/concurrency/thread.hpp`：`execute_native_thread_routine`、`thread::_M_start_thread`/`join`/`detach`、`__sleep_for`、`hardware_concurrency` 的类外定义与控制流参考 |
+| `condition_variable.cc` | `src/c++11/condition_variable.cc` | 158 | 对应 `src/include/cxx14/concurrency/condition_variable.hpp`：`__condvar` 的 wait/timedwait/notify 等类外实现（pthread_cond_* 映射参考） |
 
 各文件的逐字来源 URL（`<path>` 即上表“上游路径”）：
 

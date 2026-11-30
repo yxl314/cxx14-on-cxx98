@@ -98,7 +98,7 @@
 namespace cxx14
 {
 
-using std::numeric_limits;
+using ::std::numeric_limits;
 
 namespace chrono
 {
@@ -833,15 +833,15 @@ namespace chrono
       now() noexcept;
 
       // Map to C API
-      static std::time_t
+      static ::std::time_t
       to_time_t(const time_point& __t) noexcept
       {
-	return std::time_t(duration_cast<chrono::seconds>
+	return ::std::time_t(duration_cast<chrono::seconds>
 			   (__t.time_since_epoch()).count());
       }
 
       static time_point
-      from_time_t(std::time_t __t) noexcept
+      from_time_t(::std::time_t __t) noexcept
       {
 	typedef chrono::time_point<system_clock, seconds>	__from;
 	return time_point_cast<system_clock::duration>
