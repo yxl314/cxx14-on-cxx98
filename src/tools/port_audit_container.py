@@ -79,6 +79,8 @@ MODULES = [
                   "bits/stream_iterator.h", "bits/streambuf_iterator.h",
                   "bits/range_access.h"],
      "iterator/iterator.hpp"),
+    ("bitset", ["bitset"], "bitset/bitset.hpp"),
+    ("typeindex", ["typeindex"], "typeindex/typeindex.hpp"),
     ("algorithm", ["bits/stl_algobase.h", "bits/stl_heap.h"],
      "detail/container/algorithm.hpp"),
     ("pair", ["bits/stl_pair.h"], "detail/container/pair.hpp"),

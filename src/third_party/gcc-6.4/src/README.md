@@ -16,6 +16,8 @@
 | `hashtable_c++0x.cc` | `src/c++11/hashtable_c++0x.cc` | 101 | 对应 `src/include/cxx14/detail/container/hashtable_policy.hpp`：`__detail::_Prime_rehash_policy::_M_next_bkt` / `_M_need_rehash`、素数表 `__prime_list`、`__fast_bkt`；`hashtable.hpp` 的桶数/重散列策略以它为参考 |
 | `tree.cc` | `src/c++98/tree.cc` | 466 | 对应 `src/include/cxx14/detail/container/tree.hpp`：`_Rb_tree_increment` / `_Rb_tree_decrement` / `_Rb_tree_insert_and_rebalance` / `_Rb_tree_rebalance_for_erase` 等红黑树旋转与重平衡例程 |
 | `list.cc` | `src/c++98/list.cc` | 147 | 对应 `src/include/cxx14/container/list.hpp`：`__detail::_List_node_base::swap` / `_M_transfer` / `_M_reverse` / `_M_hook` / `_M_unhook` 等链表节点维护例程 |
+| `eh_ptr.cc` | `libsupc++/eh_ptr.cc` | 264 | 对应 `src/include/cxx14/error/exception.hpp`：`std::exception_ptr` 的类外定义（`__cxa_exception` 引用计数、`current_exception`/`rethrow_exception`/`make_exception_ptr` 的控制流参考） |
+| `system_error.cc` | `src/c++11/system_error.cc` | 184 | 对应 `src/include/cxx14/error/system_error.hpp`：`error_category` 的类外定义（`default_error_condition`/`equivalent`/`message` 的 `generic_category`/`system_category` 实现） |
 
 各文件的逐字来源 URL（`<path>` 即上表“上游路径”）：
 
