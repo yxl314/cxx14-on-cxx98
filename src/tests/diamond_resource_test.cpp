@@ -40,6 +40,37 @@
 namespace
 {
 
+// ── 临时文件路径（跨平台）────────────────────────────────────────────────
+// POSIX 直接用 /tmp；**原生 Windows 程序不认 MSYS2 的 /tmp 虚拟路径**（会被
+// 解析成 "<当前盘>:\tmp"，通常不存在），故 Windows 取 %TEMP%/%TMP%。
+// 该函数把结果写入进程级静态缓冲，返回的指针在本测试生命周期内有效。
+char g_tmp_path_buf[2][512];
+
+const char *
+tmp_path(int __idx, const char *__name)
+{
+  const char *__dir = 0;
+#if defined(_WIN32)
+  __dir = std::getenv("TEMP");
+  if (__dir == 0)
+    __dir = std::getenv("TMP");
+#else
+  __dir = std::getenv("TMPDIR");
+  if (__dir == 0)
+    __dir = "/tmp";
+#endif
+  if (__dir == 0 || *__dir == '\0')
+    __dir = ".";
+  std::sprintf(g_tmp_path_buf[__idx], "%s%c%s", __dir,
+#if defined(_WIN32)
+               '\\',
+#else
+               '/',
+#endif
+               __name);
+  return g_tmp_path_buf[__idx];
+}
+
 int g_checks = 0;
 int g_failures = 0;
 
@@ -414,7 +445,7 @@ main()
   {
     int closed_before = g_file_closed;
     {
-      std::FILE *fp = std::fopen("/tmp/cxx14_diamond_test.txt", "w+");
+      std::FILE *fp = std::fopen(tmp_path(0, "cxx14_diamond_test.txt"), "w+");
       check(fp != 0, "fopen 成功");
       cxx14::shared_ptr<std::FILE> file(fp, FileCloser());
       cxx14::weak_ptr<std::FILE> wfile(file);
@@ -433,7 +464,7 @@ main()
     int file_before = g_file_closed;
     {
       cxx14::shared_ptr<Base> holder(
-        new ResourceBottom("/tmp/cxx14_diamond_res.txt"));
+        new ResourceBottom(tmp_path(1, "cxx14_diamond_res.txt")));
       check(holder->kind() == 4, "虚基类指针虚调用到资源派生类");
       check(holder.use_count() == 1, "资源对象 use_count==1");
       cxx14::shared_ptr<ResourceBottom> h(

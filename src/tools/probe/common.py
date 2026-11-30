@@ -125,6 +125,8 @@ def run(cmd, stdin: str | None = None, cwd=None, timeout: float = 240,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
         env=env,
     )

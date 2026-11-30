@@ -820,7 +820,8 @@ def discover(tests_root: Path = TESTS_ROOT, test_dirs=DEFAULT_TEST_DIRS, filters
 def target_triple(cxx: str) -> str:
     try:
         out = subprocess.check_output(
-            [cxx, "-dumpmachine"], text=True, stderr=subprocess.STDOUT
+            [cxx, "-dumpmachine"], text=True, encoding="utf-8",
+            errors="replace", stderr=subprocess.STDOUT
         ).strip()
     except (OSError, subprocess.CalledProcessError) as exc:
         raise SystemExit("错误：无法通过 %s -dumpmachine 推导目标三元组：%s" % (cxx, exc))
@@ -842,6 +843,8 @@ def _supports_flag(cxx: str, flag: str) -> bool:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=60,
         )
         ok = proc.returncode == 0
@@ -886,6 +889,8 @@ def _compile_object(source: Path, obj: Path, flags, cxx: str, cwd: Path) -> tupl
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=180,
         env=_child_env(),
     )
@@ -950,6 +955,8 @@ def _run_process(cmd, cwd: Path, timeout: float):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             env=_child_env(),
         )
@@ -1414,7 +1421,8 @@ def write_json(
 def compiler_banner(cxx: str) -> str:
     try:
         out = subprocess.check_output(
-            [cxx, "--version"], text=True, stderr=subprocess.STDOUT
+            [cxx, "--version"], text=True, encoding="utf-8",
+            errors="replace", stderr=subprocess.STDOUT
         )
         return out.splitlines()[0].strip()
     except (OSError, subprocess.CalledProcessError):

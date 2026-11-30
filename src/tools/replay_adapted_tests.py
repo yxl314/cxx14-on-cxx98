@@ -54,7 +54,8 @@ def build_util_obj(repo: str, cxx: str, flags: list[str], out_dir: str,
     src = os.path.join(util, name + ".cc")
     obj = os.path.join(out_dir, name + ".o")
     cmd = [cxx] + flags + ["-I", util, "-I", compat, "-c", src, "-o", obj]
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    p = subprocess.run(cmd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     if p.returncode != 0:
         if required:
             sys.exit("%s.cc 编译失败：\n%s" % (name, p.stderr[:2000]))
@@ -75,7 +76,8 @@ def run_one(entry: dict, ctx: dict) -> tuple[str, str, str, str]:
     obj = os.path.join(ctx["out"], tid.replace("/", "__") + ".o")
     base = ([ctx["cxx"]] + ctx["flags"]
             + ["-I", ctx["inc"], "-I", ctx["util"], "-I", ctx["compat"]])
-    p = subprocess.run(base + ["-c", src, "-o", obj], capture_output=True, text=True)
+    p = subprocess.run(base + ["-c", src, "-o", obj], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         last = (p.stderr.strip().splitlines() or [""])[-1]
         return tid, mode, "COMPILE-FAIL", last[:200]
@@ -86,14 +88,16 @@ def run_one(entry: dict, ctx: dict) -> tuple[str, str, str, str]:
     exe = os.path.join(ctx["out"], tid.replace("/", "__"))
     extra = [ctx["hooks"]] + ([ctx["alloc"]] if ctx["alloc"] else [])
     p = subprocess.run(base + [obj, ctx["libs"]] + extra + ["-o", exe],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     if p.returncode != 0:
         lines = [l for l in p.stderr.splitlines()
                  if "undefined reference" in l or "error" in l or "错误" in l]
         return tid, mode, "LINK-FAIL", (lines or [""])[0][:200]
 
     try:
-        p = subprocess.run([exe], capture_output=True, text=True, timeout=300)
+        p = subprocess.run([exe], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=300)
     except subprocess.TimeoutExpired:
         return tid, mode, "RUN-FAIL", "timeout"
     if p.returncode == 0:
@@ -149,7 +153,8 @@ def main() -> int:
         "out": args.out,
     }
     print("编译器: " + subprocess.run(
-        [args.cxx, "--version"], capture_output=True, text=True).stdout.splitlines()[0])
+        [args.cxx, "--version"], capture_output=True, text=True,
+        encoding="utf-8", errors="replace").stdout.splitlines()[0])
     print("重放 %d 项（状态: %s）" % (len(selected), args.only))
 
     rows = []

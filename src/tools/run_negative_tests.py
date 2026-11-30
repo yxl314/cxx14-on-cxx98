@@ -116,7 +116,7 @@ def run_one(case, ctx):
             "-I", ctx["inc"]] + ctx["flags"]
     try:
         pp = subprocess.run(pcmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            universal_newlines=True, env=env, timeout=300)
+                            universal_newlines=True, encoding="utf-8", errors="replace", env=env, timeout=300)
     except subprocess.TimeoutExpired:
         return name, "MISCONFIG", "预处理超时（>300s）"
     if pp.returncode != 0 or PRECHECK_BAD.search(pp.stderr or ""):
@@ -132,7 +132,7 @@ def run_one(case, ctx):
     env["LANG"] = "C"
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           universal_newlines=True, env=env, timeout=300)
+                           universal_newlines=True, encoding="utf-8", errors="replace", env=env, timeout=300)
     except subprocess.TimeoutExpired:
         return name, "TIMEOUT", "编译超时（>300s）"
 
@@ -221,7 +221,7 @@ def main():
     }
 
     version = subprocess.run([args.cxx, "--version"], stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, universal_newlines=True)
+                             stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
     print("编译器: %s" % (version.stdout.splitlines() or ["<unknown>"])[0])
     print("负向用例: %d 项（每项都必须编译失败且命中 NEG-EXPECT）" % len(cases))
     print("")
