@@ -249,7 +249,7 @@ class __timed_mutex_impl
     __nanoseconds __ns = chrono::duration_cast<__nanoseconds>(__atime - __s);
 
     detail::concurrency::__gthread_time_t __ts;
-    __ts.tv_sec = static_cast<std::time_t>(__s.time_since_epoch().count());
+    __ts.tv_sec = static_cast<::std::time_t>(__s.time_since_epoch().count());
     __ts.tv_nsec = static_cast<long>(__ns.count());
 
     return static_cast<_Derived *>(this)->_M_timedlock(__ts);

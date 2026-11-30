@@ -110,6 +110,11 @@ MODULES = [
      "error/exception.hpp"),
     # ---- task-47 W2 mutex 族（参考源：GCC 6.4 <mutex> + bits/std_mutex.h）----
     ("mutex", ["mutex", "bits/std_mutex.h"], "concurrency/mutex.hpp"),
+    # ---- task-49 W2 condition_variable 族（参考源：GCC 6.4 <condition_variable>；
+    #      成员函数体在 GCC 的 src/c++11/condition_variable.cc，参考树未收录，
+    #      本实现按同版本 out-of-line 语义补 inline，保真度见文档）----
+    ("condition_variable", ["condition_variable"],
+     "concurrency/condition_variable.hpp"),
     ("error", ["system_error", "exception",
                "../../aarch64-linux-gnu/c++/6.4.0/bits/error_constants.h",
                "bits/exception_ptr.h", "bits/nested_exception.h",
