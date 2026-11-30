@@ -4,6 +4,7 @@
 > `future`+`promise`+`async`；② 检查 STL 组件还差什么并补齐（Containers / Algorithms /
 > Iterators / Function Objects / Adapters / Allocators）。
 > 方法：与已完成的容器一样——**拷贝 GCC 6.4 libstdc++ 的 C++14 分支源码，在其基础上改造**
+> （硬性口径见第 0 节：必须 C++14 分支逐段拷贝 + 本库 move/variadic 模块落地）
 > 为纯 C++98（我们已有 `tag/rvalue` 移动载体、`variadic::construct` 0~8 元、typelist 等
 > 等效能力），逐文件给出"保留/改写/跳过"矩阵与 `port_audit_container.py` 同源度数据。
 >
@@ -11,6 +12,46 @@
 > 与 `src/third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6/bits/`（目标相关：`gthr.h`/
 > `gthr-posix.h`/`gthr-default.h`/`atomic_word.h`/`error_constants.h`/`os_defines.h`/
 > `cpu_defines.h`）。
+
+## 0. 硬性口径（用户强调，优先级最高，所有任务必须遵守）
+
+**一句话：先把 GCC 6.4 源码按 `__cplusplus == 201402L` 求值取到 C++14 分支，逐段拷贝下来，
+再用本库自己的移动语义模块与可变参数模块替换 C++11 语言设施——而不是自己重写实现。**
+
+1. **源必须来自 GCC 6.4 源码的 C++14 分支**
+   - 对参考文件里每个 `#if/#elif __cplusplus ...`，统一按 `__cplusplus == 201402L` 求值，
+     取"C++14 编译器实际会编译到"的那一支（C++11 主分支 + C++14 子分支；C++98-only 回退与
+     C++17+ 分支跳过）。
+   - **逐段拷贝**：保留原文件的类名、成员名、函数名、参数名、注释、语句顺序、异常处理结构；
+     只做 C++98 词汇替换（见 2/3）。不得凭印象重写、不得自造简化版、不得改成"语义近似但结构不同"。
+   - 每个模块必须交付 **"GCC 源 → 保留 / 改写 / 跳过"矩阵**（行号可锚点 grep 复核），
+     并把该模块加入 `src/tools/port_audit_container.py` 的 MODULES 映射，给出**同源度**
+     （严格率；参照已完成容器：deque/tree/vector ≈ 70~76%，不得用大面积重写换取绿灯）。
+2. **移动语义用项目自己的 `cxx14::move` 模块**（`src/include/cxx14/move/move.hpp`）
+   - `T&&` 形参 / 移动构造 / 移动赋值 / 完美转发参数：
+     → `cxx14::tag<T>`（调用点标记）/ `cxx14::rvalue<T>`（工厂载体）/ `cxx14::move` /
+       `cxx14::fwd` / `cxx14::move_if_noexcept`；容器/容器式类整体移动 = `tag<Class>` 载体
+     （O(1) 接管资源，源置空）。
+   - **禁止**：保留 `T&&`/`std::move`/`std::forward`；也禁止"用拷贝顶替移动"（那会丢语义）。
+   - 参照已完成容器的写法（vector/deque/list 的 tag 移动构造/赋值、`push_back(const tag<T>&)`）。
+3. **可变参数用项目自己的 `cxx14::variadic` 模块**（`src/include/cxx14/variadic/`）
+   - `template<typename... Args>` / 变参展开 / `emplace` / `tuple` / `bind` / `async` /
+     `thread` 构造函数等：→ `cxx14::variadic::construct<T, CXX14_TYPELIST_n(...)>::in_place(...)`
+     的 **0~8 元定长重载** + `typelist` 算法（`push_back/concat/index_of/contains/tuple_element`
+     等）；>8 元为文档化边界（负向用例钉死）。
+   - **禁止**：引入编译器变参模板；不得用"只支持 1~2 元"的简化实现冒充；不得绕过
+     `variadic::construct` 自己手写 `new T(a,b,c)` 网格（除极小辅助且需注释说明）。
+4. **不得引入标准库的 C++11 设施**
+   - 不得 `#include <thread>/<mutex>/<condition_variable>/<future>/<atomic>/<chrono>/<tuple>/
+     <functional>/<memory>` 等（这些正是我们要提供的）；不得用 `std::move`/`std::forward`/
+     `std::function`/`std::bind`/`std::tuple`/`std::atomic` 作为实现手段。
+   - 允许：C++98 标准头（`<cstddef>`/`<cstdlib>`/`<cstring>`/`<exception>`/`<new>`/
+     `<stdexcept>`/`<typeinfo>`/`<cstdio>` 等）与 POSIX（pthread/syscall，经
+     `detail/concurrency/gthread.hpp` 垫片）。
+   - `initializer_list` 不可模拟→不实现；C++17+ 新增/废弃接口按任务描述跳过并文档化。
+5. **验收必须体现"源可核"**：交付物含 ① 保留/改写/跳过矩阵；② `port_audit_container.py`
+   同源度（含 before/after 列表）；③ el6 双编译器 0 警告 + 门禁全过；④ 与真实 `std::` 组件
+   的 C++14 差分（el6 g++-9）或可观察语义对照。
 
 ## 1. 现状（已完成，作为本轮基线）
 
