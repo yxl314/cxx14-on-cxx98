@@ -1,0 +1,95 @@
+// -*- C++ -*-
+// 原子字（_Atomic_word）与 portable atomic 访问 —— 由 GCC 6.4 libstdc++ 改造。
+//
+// 参考源（只读，C++14 分支）：
+//   src/third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6/bits/atomic_word.h
+//   src/third_party/gcc-6.4/include/c++/6/ext/atomicity.h
+//
+// 改造口径（task-38 §0）：
+//   * 保留 `_Atomic_word`、`__exchange_and_add`、`__atomic_add`、
+//     `__exchange_and_add_dispatch`、`__atomic_add_dispatch`、
+//     `_GLIBCXX_READ_MEM_BARRIER`、`_GLIBCXX_WRITE_MEM_BARRIER` 的命名与
+//     控制流；
+//   * C++11 设施 C++98 化：
+//       - `__atomic_fetch_add(..., __ATOMIC_ACQ_REL)`（C++11 内建）→
+//         `__sync_fetch_and_add`（GCC 4.4 起可用，el6 g++4.4.7 支持）；
+//       - `__atomic_thread_fence`→`__sync_synchronize`（全屏障，语义强于
+//         acquire/release 但保守正确；el6 无 __atomic 内建）；
+//       - `__GTHREADS`/`__gthread_active_p` 来自 detail/concurrency/gthread.hpp；
+//       - 单线程 fallback 与 GCC 原文一致。
+//   * 本头**不** include 公开 <atomic> 头（避免循环依赖）；只依赖 gthread
+//     垫片。后续 atomic/mutex 任务只读使用。
+
+#ifndef _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP
+#define _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP 1
+
+#include <cxx14/detail/concurrency/gthread.hpp>
+
+// Low-level type for atomic operations（GCC: bits/atomic_word.h）
+typedef int _Atomic_word;
+
+// 本库 C++98：GCC 6.4 的 __atomic_* 内建在 el6 g++4.4.7 不存在，统一改用
+// __sync_* 内建；语义为 full barrier 的 fetch-add（保守正确）。
+static inline _Atomic_word
+__exchange_and_add(volatile _Atomic_word *__mem, int __val)
+{
+  return __sync_fetch_and_add (__mem, __val);
+}
+
+static inline void
+__atomic_add(volatile _Atomic_word *__mem, int __val)
+{
+  __sync_fetch_and_add (__mem, __val);
+}
+
+static inline _Atomic_word
+__exchange_and_add_single(_Atomic_word *__mem, int __val)
+{
+  _Atomic_word __result = *__mem;
+  *__mem += __val;
+  return __result;
+}
+
+static inline void
+__atomic_add_single(_Atomic_word *__mem, int __val)
+{ *__mem += __val; }
+
+static inline _Atomic_word
+__attribute__ ((__unused__))
+__exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
+{
+#ifdef __GTHREADS
+  if (cxx14::detail::concurrency::__gthread_active_p())
+    return __exchange_and_add(__mem, __val);
+  else
+    return __exchange_and_add_single(__mem, __val);
+#else
+  return __exchange_and_add_single(__mem, __val);
+#endif
+}
+
+static inline void
+__attribute__ ((__unused__))
+__atomic_add_dispatch(_Atomic_word *__mem, int __val)
+{
+#ifdef __GTHREADS
+  if (cxx14::detail::concurrency::__gthread_active_p())
+    __atomic_add(__mem, __val);
+  else
+    __atomic_add_single(__mem, __val);
+#else
+  __atomic_add_single(__mem, __val);
+#endif
+}
+
+// Even if the CPU doesn't need a memory barrier, we need to ensure
+// that the compiler doesn't reorder memory accesses across the
+// barriers.
+#ifndef _GLIBCXX_READ_MEM_BARRIER
+#define _GLIBCXX_READ_MEM_BARRIER __sync_synchronize ()
+#endif
+#ifndef _GLIBCXX_WRITE_MEM_BARRIER
+#define _GLIBCXX_WRITE_MEM_BARRIER __sync_synchronize ()
+#endif
+
+#endif // _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP

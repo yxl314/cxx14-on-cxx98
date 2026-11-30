@@ -83,6 +83,27 @@ MODULES = [
     ("functional", ["bits/stl_function.h"], "detail/container/functional.hpp"),
     ("functional_hash", ["bits/functional_hash.h"],
      "detail/container/functional_hash.hpp"),
+    # ---- task-38 W1 并发底层 / error 模块（参考源：目标目录 gthr + 顶层头）----
+    ("gthread", ["../../aarch64-linux-gnu/c++/6.4.0/bits/gthr.h",
+                 "../../aarch64-linux-gnu/c++/6.4.0/bits/gthr-posix.h",
+                 "../../aarch64-linux-gnu/c++/6.4.0/bits/gthr-single.h"],
+     "detail/concurrency/gthread.hpp"),
+    ("atomicity", ["../../aarch64-linux-gnu/c++/6.4.0/bits/atomic_word.h",
+                   "ext/atomicity.h"],
+     "detail/concurrency/atomicity.hpp"),
+    ("system_error", ["system_error",
+                      "../../aarch64-linux-gnu/c++/6.4.0/bits/error_constants.h",
+                      "@src/system_error.cc"],
+     "error/system_error.hpp"),
+    ("exception", ["exception", "bits/exception_ptr.h",
+                   "bits/nested_exception.h", "bits/functexcept.h",
+                   "@src/eh_ptr.cc"],
+     "error/exception.hpp"),
+    ("error", ["system_error", "exception",
+               "../../aarch64-linux-gnu/c++/6.4.0/bits/error_constants.h",
+               "bits/exception_ptr.h", "bits/nested_exception.h",
+               "@src/system_error.cc", "@src/eh_ptr.cc"],
+     "error/error.hpp"),
 ]
 
 MIN_TOKENS = 4   # 只统计 token 数不少于 4 的代码行
