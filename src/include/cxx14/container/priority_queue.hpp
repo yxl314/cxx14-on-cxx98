@@ -1,6 +1,32 @@
 #ifndef _CXX14_CONTAINER_PRIORITY_QUEUE_HPP
 #define _CXX14_CONTAINER_PRIORITY_QUEUE_HPP 1
 
+//
+// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_queue.h>（third_party 只读参考），
+// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
+//
+// // Copyright (C) 2001-2016 Free Software Foundation, Inc.
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// Under Section 7 of GPL version 3, you are granted additional
+// permissions described in the GCC Runtime Library Exception, version
+// 3.1, as published by the Free Software Foundation.
+//
+// You should have received a copy of the GNU General Public License and
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// <http://www.gnu.org/licenses/>.
+//
+
 // GCC 4.4.7 在 -O2 下对 priority_queue 的 emplace/堆模板内联会产生
 // -Wuninitialized 误报（GCC 4.5+ / clang 均无）。仅老编译器上把本头标记为
 // system header 屏蔽该误报；其它编译器/其它警告类别不受影响。
