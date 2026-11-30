@@ -128,6 +128,9 @@ MODULES = [
                    "bits/stl_heap.h", "bits/predefined_ops.h"],
      "algorithm/algorithm.hpp"),
     ("numeric", ["bits/stl_numeric.h"], "algorithm/numeric.hpp"),
+    # chrono/ratio 模块（task-39）：GCC 6.4 <chrono> / <ratio> 的 C++14 分支改造
+    ("ratio", ["ratio"], "chrono/ratio.hpp"),
+    ("chrono", ["chrono", "ratio"], "chrono/chrono.hpp"),
 ]
 
 MIN_TOKENS = 4   # 只统计 token 数不少于 4 的代码行

@@ -42,6 +42,7 @@
 #include <cxx14/error/error.hpp>
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp>
+#include <cxx14/chrono/chrono.hpp>
 // 容器聚合头放在 smart_ptr 之前：容器支撑层提供 cxx14::hash 主模板定义，
 // smart_ptr 的 unique_ptr.hpp 只声明主模板并定义 hash<T*> 偏特化，先定义主
 // 模板、后声明偏特化是 C++98 合法顺序（见 docs/容器基础设施.md §6）。
