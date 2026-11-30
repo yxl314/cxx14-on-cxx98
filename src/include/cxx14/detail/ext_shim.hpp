@@ -971,6 +971,14 @@ private:
 // __atomic_compare_exchange_n / __atomic_thread_fence。本移植在 cxx14 里定义
 // 同名 inline 函数，让那些行原样保留（__ATOMIC_* 是编译器预定义常量，
 // 与 cxx14::memory_order 取值一致）。
+//
+// task-40 协同（必要且最小）：有编译器 __atomic_* 内建时（GCC >= 4.7，如 g++-9）
+// 不再定义这 4 个 cxx14 顶层同名函数，让 GCC 源码里的名字直接解析到内建。
+// 原因：原子头（atomic.hpp）的类模板体里也逐字保留了 __atomic_* 调用，GCC 在
+// 实例化这些依赖调用时会看到本头稍后声明的同名模板，导致 volatile 指针实参
+// 上重载解析走偏（g++-9 报 "void value not ignored"）。无内建（el6 g++ 4.4.7）
+// 时仍然提供这 4 个包装，行为不变。
+#if !CXX14_HAS_ATOMIC_BUILTINS
 inline void
 __atomic_thread_fence(int __order)
 {
@@ -1005,6 +1013,8 @@ __atomic_compare_exchange_n(_Tp* __p, _Tp* __expected, _Tp __desired,
                        static_cast<memory_order>(__success),
                        static_cast<memory_order>(__failure));
 }
+
+#endif // !CXX14_HAS_ATOMIC_BUILTINS
 
 // GCC: <bits/gthr.h> 的 __gthread_active_p。本移植的原子访问用自旋锁串行化，
 // 视为“线程已启用”。

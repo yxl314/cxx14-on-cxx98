@@ -87,6 +87,11 @@ MODULES = [
     ("functional", ["bits/stl_function.h"], "detail/container/functional.hpp"),
     ("functional_hash", ["bits/functional_hash.h"],
      "detail/container/functional_hash.hpp"),
+    # ---- 并发套件原子基础（task-40）----
+    ("atomic", ["atomic", "bits/atomic_base.h", "bits/atomic_lockfree_defines.h"],
+     "atomic/atomic.hpp"),
+    ("atomic_futex", ["bits/atomic_futex.h"],
+     "detail/atomic/atomic_futex.hpp"),
     # ---- task-38 W1 并发底层 / error 模块（参考源：目标目录 gthr + 顶层头）----
     ("gthread", ["../../aarch64-linux-gnu/c++/6.4.0/bits/gthr.h",
                  "../../aarch64-linux-gnu/c++/6.4.0/bits/gthr-posix.h",

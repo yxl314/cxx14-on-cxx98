@@ -69,18 +69,21 @@ main()
   compound_v_t a31 = &A::operator^=;
 
   A a(1);
-  // fetch_* 成员模板：显式实例化 5 个 × 2 套 cv
-  a.fetch_add<int>(1);
-  a.fetch_sub<int>(1);
-  a.fetch_and<int>(1);
-  a.fetch_or<int>(1);
-  a.fetch_xor<int>(1);
+  // fetch_*：C++14 标准（含 GCC 6.4 原文）里是**非模板**成员函数，旧自研版做成
+  // 成员模板、本测试曾用显式模板实参调用。task-40 按 GCC 源重做后 fetch_* 与标准
+  // 签名一致（真实 std 也不接受显式模板实参），故这里去掉 `<int>`；覆盖点不变
+  // （仍然逐项编译 5 个 fetch_* × 2 套 cv 重载）。
+  a.fetch_add(1);
+  a.fetch_sub(1);
+  a.fetch_and(1);
+  a.fetch_or(1);
+  a.fetch_xor(1);
   volatile A *va = &a;
-  va->fetch_add<int>(1);
-  va->fetch_sub<int>(1);
-  va->fetch_and<int>(1);
-  va->fetch_or<int>(1);
-  va->fetch_xor<int>(1);
+  va->fetch_add(1);
+  va->fetch_sub(1);
+  va->fetch_and(1);
+  va->fetch_or(1);
+  va->fetch_xor(1);
 
   // 指针特化
   typedef cxx14::atomic<int *> P;
@@ -164,10 +167,16 @@ main()
                          int,
                          cxx14::memory_order,
                          cxx14::memory_order);
-  typedef int (*fa_nv)(cxx14::atomic<int> *, int);
-  typedef int (*fa_v)(volatile cxx14::atomic<int> *, int);
-  typedef int (*fax_nv)(cxx14::atomic<int> *, int, cxx14::memory_order);
-  typedef int (*fax_v)(volatile cxx14::atomic<int> *, int, cxx14::memory_order);
+  // 整型 fetch_* 的自由函数：C++14 标准签名是 atomic<T>*/T；GCC 6.4 原文的
+  // 实现签名是 __atomic_base<_ITp>*/_ITp（atomic<T> 继承自它，调用方仍可直接传
+  // atomic<T>*，接口无损失）。task-40 按 GCC 源重做后，这里按 GCC 源签名核对；
+  // 旧自研版的 atomic<T>* 形参属实现细节，不再保留额外重载。
+  typedef int (*fa_nv)(cxx14::__atomic_base<int> *, int);
+  typedef int (*fa_v)(volatile cxx14::__atomic_base<int> *, int);
+  typedef int (*fax_nv)(cxx14::__atomic_base<int> *, int, cxx14::memory_order);
+  typedef int (*fax_v)(volatile cxx14::__atomic_base<int> *,
+                       int,
+                       cxx14::memory_order);
   typedef bool (*ff_v)(volatile cxx14::atomic_flag *);
   typedef bool (*ffx_v)(volatile cxx14::atomic_flag *, cxx14::memory_order);
   typedef void (*fc_v)(volatile cxx14::atomic_flag *);
@@ -220,9 +229,10 @@ main()
   fence_t fn41 = &cxx14::atomic_thread_fence;
   fence_t fn42 = &cxx14::atomic_signal_fence;
   kill_t fn43 = &cxx14::kill_dependency<int>;
-  pfa_nv fn44 = &cxx14::atomic_fetch_add<int *>;
-  pfa_v fn45 = &cxx14::atomic_fetch_add<int *>;
-  pfa_nv fn46 = &cxx14::atomic_fetch_sub<int *>;
+  // 指针 fetch_*：GCC 6.4 的模板形参是元素类型（_ITp*），故显式实参写 <int>。
+  pfa_nv fn44 = &cxx14::atomic_fetch_add<int>;
+  pfa_v fn45 = &cxx14::atomic_fetch_add<int>;
+  pfa_nv fn46 = &cxx14::atomic_fetch_sub<int>;
 
   // 类型别名/内嵌类型
   typedef A::value_type av;
