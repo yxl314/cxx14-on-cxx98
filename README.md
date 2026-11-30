@@ -5,7 +5,7 @@
 结构（类名、私有成员、控制流、注释），只替换 C++98 里根本不存在的设施，换来与原版最大的行为
 一致性。
 
-当前状态（2026-11-27 收尾）：**main = `d273387`**，已合入本轮 7 个 feat 分支
+当前状态（2026-11-30 收尾）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据对应仓库当前 HEAD 的实测结果），已合入本轮 7 个 feat 分支
 （`feat/cxx14-tree`、`feat/cxx14-vector`、`feat/cxx14-deque`、`feat/cxx14-list`、
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
@@ -93,7 +93,7 @@ uninitialised 提示；已记录在汇总文档 §5，按"完全对齐参考实�
 同 warning 口径）。三端数据与复现命令见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md)（三端验证报告，
 文件名保留历史链接）与 [`docs/跨平台构建_现代编译器兼容.md`](docs/跨平台构建_现代编译器兼容.md)。
 
-### 本轮最终门禁实测（main `d273387`）
+### 本轮最终门禁实测（本轮收尾 main，见 `git log -1`）
 
 | 门禁 | 环境 | 结果 |
 |---|---|---|
@@ -132,7 +132,7 @@ cxx-audit      -c config/audit.toml all             # 全量审计（见下）
 2. 移植头需要能与 `src/third_party/gcc-6.4/` 的 vendored 原文**逐行对照**（这也是"逐条改造而非重写"的证据）；
 3. `src/tests/negative/**` 的 `NEG-LINE` 依赖行号，重排会漂移；`src/tests/diff|cross` 是 C++14/故意坏用例，不重排。
 
-**cxx-audit 全量口径**（main `d273387` 实测）：asan / ubsan / debug 三种构建成功 +
+**cxx-audit 全量口径**（本轮收尾 main 实测）：asan / ubsan / debug 三种构建成功 +
 **asan-test / ubsan-test 全部通过**（各 57 项 ctest）；tidy 全 11 组只报告、不判失败
 （**0 error / 8146 条警告 / 55 个编译 TU**——C++98 移植代码的历史噪声）；compat
 （**220 条候选**）与 cpd（**142 组**）是**全仓历史基线**（规则/阈值对全部历史代码生效），
@@ -300,11 +300,15 @@ feat/cxx14-list       list/forward_list C++14 口径统一（44 处）
 feat/cxx14-adaptor    stack/queue/priority_queue 复核（23 个条件项；删 6 个比较运算符）
 feat/platform-modern  本机 g++15 / Windows g++16 / el6 g++4.4.7 三端 0 警告可用性
 feat/cxx-tools-config cxx_tools 配置（config/）与三端接入
-style                 全局排版（cxx-standardize，只覆盖手写代码）→ main = d273387
+style                 全局排版（cxx-standardize，只覆盖手写代码）→ main（本轮收尾）
 ```
 
-## 溯源与许可
+## 许可与来源
 
-`src/include/cxx14/{unique_ptr,shared_ptr*}.hpp`、`container/**`、`detail/container/**` 改造自
-GCC 6.4 libstdc++（`src/third_party/gcc-6.4/reference/`，GPLv3 + GCC Runtime Library Exception）；
-原始 C++14 头文件与 `vendor.py` 生成脚本保留在 reference 目录供对照。
+本库是 **GCC 6.4 libstdc++ 的 C++98 移植衍生作品**（非独立实现）：派生自
+`src/third_party/gcc-6.4/` 的 `bits/*.h`/`*.tcc`（智能指针、`container/**`、
+`detail/container/**`、tree/hashtable 支撑结构），随附上游 **GPLv3 + GCC Runtime
+Library Exception（RLE）**，见根目录 [`LICENSE`](LICENSE)、[`COPYING3`](COPYING3)、
+[`COPYING.RUNTIME`](COPYING.RUNTIME)；`type_traits/`、`move/`、`variadic/`、`atomic/`
+及文档/测试/工具链（`src/tools/`、`config/`）为项目自研，按同一许可证发布。
+
