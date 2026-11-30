@@ -44,7 +44,7 @@ DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 
 TOP_ALLOWED_FILES = {"cxx14.hpp", "version.hpp"}
 MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr", "container",
-           "error"]
+           "error", "tuple", "utility"]
 DETAIL_DIR = "detail"
 
 # 底层结构专用测试：允许直接包含 detail/container/ 内部头（仅限这些测试文件；

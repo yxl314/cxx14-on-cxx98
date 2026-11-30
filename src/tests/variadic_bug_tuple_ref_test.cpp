@@ -119,7 +119,11 @@ main()
     cxx14::tuple<int &, int &> a(x, y);
     cxx14::tuple<int &, int &> b(y, x);
     cxx14::swap(a, b);
-    CHECK(x == 2 && y == 1);
+    // W1：tuple 改为 GCC<std::tuple> 语义——逐元素 swap（引用元素即交换被引用
+    // 对象的值，顺序执行）；旧两元素实现是“先缓存再赋值”，结果不同。按 GCC 语义，
+    // 交换前 a 引用 (x,y)、b 引用 (y,x)：swap(x,y) 后 x=2,y=1；再 swap(y,x)
+    // 后 x=1,y=2。
+    CHECK(x == 1 && y == 2);
   }
 
   std::printf("variadic_bug_tuple_ref_test: all checks passed\n");

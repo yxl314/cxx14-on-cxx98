@@ -104,6 +104,10 @@ MODULES = [
                "bits/exception_ptr.h", "bits/nested_exception.h",
                "@src/system_error.cc", "@src/eh_ptr.cc"],
      "error/error.hpp"),
+    # W1：tuple / utility（GCC 6.4 <tuple>/<utility>/bits/stl_pair.h C++14 分支）
+    ("tuple", ["tuple"], "tuple/tuple.hpp"),
+    ("utility", ["utility", "bits/stl_pair.h"], "utility/utility.hpp"),
+    ("index_sequence", ["utility"], "utility/index_sequence.hpp"),
 ]
 
 MIN_TOKENS = 4   # 只统计 token 数不少于 4 的代码行
