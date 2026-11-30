@@ -112,6 +112,25 @@ inline long
 __lg(long __n)
 { return sizeof(long) * 8 - 1 - __builtin_clzl(__n); }
 
+// GCC 6.4 的 bits/stl_algobase.h 在 C++11 分支另有 __lg(long long)/
+// __lg(unsigned long long) 重载；本移植是 C++98（不引入 long long 拼写，避免
+// -pedantic 告警），改用**模板兜底**：对 long long 等其它整型，模板的精确匹配
+// 优先于 int/long 重载的整型提升，既消除歧义（LLP64 上 ptrdiff_t 即 long long，
+// Windows/MSYS2 g++16 实测 __lg(__last-__first) 二义），又保持 int/long 的
+// 内建快速路径。语义与 GCC 的 long long 重载一致（向下取 log2）。
+template<typename _Size>
+inline int
+__lg(_Size __n)
+{
+  int __k = 0;
+  while (__n > 1)
+    {
+      __n >>= 1;
+      ++__k;
+    }
+  return __k;
+}
+
 // GCC: std::__copy_n（bits/stl_algo.h 内部 copy_n；公开 copy_n 已在支撑层）
 template<typename _InputIterator, typename _Size, typename _OutputIterator>
 _OutputIterator
