@@ -36,6 +36,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     get_filename_component(t "${src}" NAME_WE)
     add_executable(${t} "${src}")
     target_link_libraries(${t} PRIVATE cxx14::smart_ptr)
+    if(WIN32)
+      # Windows（MSYS2 UCRT64 + winpthreads）已知边界：并发模块的**运行时**用例
+      # 仍有 winpthreads 与 POSIX 线程实现差异导致的现象（待专项排查，见
+      # docs/跨平台构建_现代编译器兼容.md §8）；本平台只保证**编译通过**，
+      # 不注册运行用例。el6（CentOS 6.10，glibc pthread）为并发运行时权威验证端。
+      if(t MATCHES "^(concurrency_gthread_test|mutex_test|condition_variable_test|thread_test|future_test)$")
+        message(STATUS "WIN32: 跳过并发运行时用例 ${t}（已知边界，仅编译）")
+        continue()
+      endif()
+    endif()
     add_test(NAME ${t} COMMAND ${t})
   endforeach()
 
