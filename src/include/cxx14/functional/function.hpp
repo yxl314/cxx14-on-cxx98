@@ -222,9 +222,11 @@ public:
     {
       switch (__op)
         {
+#if defined(__GXX_RTTI)
         case __get_type_info:
           __dest._M_access<const std::type_info*>() = &typeid(_Functor);
           break;
+#endif
         case __get_functor_ptr:
           __dest._M_access<_Functor*>() = _M_get_pointer(__source);
           break;
@@ -300,9 +302,11 @@ public:
     {
       switch (__op)
         {
+#if defined(__GXX_RTTI)
         case __get_type_info:
           __dest._M_access<const std::type_info*>() = &typeid(_Functor);
           break;
+#endif
         case __get_functor_ptr:
           __dest._M_access<_Functor*>() = *_Base::_M_get_pointer(__source);
           return is_const<_Functor>::value;
@@ -473,6 +477,7 @@ public:
     return _M_invoker(this->_M_functor);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -505,6 +510,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&);
   _Invoker_type _M_invoker;
@@ -643,6 +649,7 @@ public:
     return _M_invoker(this->_M_functor, __a1);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -675,6 +682,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1);
   _Invoker_type _M_invoker;
@@ -813,6 +821,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -845,6 +854,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2);
   _Invoker_type _M_invoker;
@@ -983,6 +993,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1015,6 +1026,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3);
   _Invoker_type _M_invoker;
@@ -1153,6 +1165,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1185,6 +1198,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4);
   _Invoker_type _M_invoker;
@@ -1323,6 +1337,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1355,6 +1370,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5);
   _Invoker_type _M_invoker;
@@ -1493,6 +1509,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1525,6 +1542,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6);
   _Invoker_type _M_invoker;
@@ -1663,6 +1681,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1695,6 +1714,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7);
   _Invoker_type _M_invoker;
@@ -1833,6 +1853,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
   }
 
+#if defined(__GXX_RTTI)
   const std::type_info&
   target_type() const
   {
@@ -1865,6 +1886,7 @@ public:
     return __dest._M_access<const _Tp*>();
   }
 
+#endif
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8);
   _Invoker_type _M_invoker;

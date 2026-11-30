@@ -136,7 +136,9 @@ static void test_bitset_basic()
 
   diff_ctor_ulong<8>(0);
   diff_ctor_ulong<8>(0xABUL);
-  diff_ctor_ulong<64>(0xFFFFFFFFFFFFFFFFUL);
+  // 注：0xFFFFFFFFFFFFFFFFUL 在 LLP64（Windows）上超出 unsigned long 范围，
+  // 触发 -Wlong-long/-Woverflow；~0UL 表示"unsigned long 全 1"，语义等价。
+  diff_ctor_ulong<64>(~0UL);
   diff_ctor_ulong<1>(1);
 }
 

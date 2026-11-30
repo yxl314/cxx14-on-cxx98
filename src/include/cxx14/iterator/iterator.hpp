@@ -1186,7 +1186,7 @@ __addressof(_Tp &__r)
 
       ///  Construct start of input stream iterator.
       istream_iterator(istream_type& __s)
-      : _M_stream(&__s)
+      : _M_stream(&__s), _M_value()
       { _M_read(); }
 
       istream_iterator(const istream_iterator& __obj)
