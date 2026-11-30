@@ -22,7 +22,7 @@
 | 容器 | 六个容器全部按 **C++14 编译器选中的分支**落地为 C++98：`vector`/`vector<bool>`/`array`、`list`/`forward_list`、`deque`、`map`/`multimap`/`unordered_map`、`set`/`multiset`/`unordered_set`、`stack`/`queue`/`priority_queue`；底层为按 GCC C++14 分支重做的 `tree.hpp` / `hashtable.hpp` / `hashtable_policy.hpp` + 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | C++14 分支口径统一（本轮） | tree / vector+array / deque / list+forward_list 四个容器任务 + 适配器复核（stack/queue/priority_queue，删除 C++14 本没有的 6 个 `priority_queue` 比较运算符）；逐条分支矩阵：tree **33**、vector+array **67**、deque **43**、list+forward_list **44**、适配器 **23**——见下方矩阵文档索引 |
-| 保真度审计 | 逐字保留率 **59.7%~84.3%**，结构覆盖 **4/4 OK**（`python3 src/tools/port_audit.py`） |
+| 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`python3 src/tools/port_audit.py`）；容器/支撑层：**去注释与空行后**的 GCC 原文同源度 **严格 65.9% / 松命中 85.0%**（24 模块，`python3 src/tools/port_audit_container.py`，口径与基线见 [`docs/容器保真度审计.md`](docs/容器保真度审计.md)） |
 | GCC 原生测试 | **137 个测试：PASS 72 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）33**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 用适配副本重放 **74/74 PASS** |
 | 本项目自测 | **54 个自测 TU**（`src/tests/*.cpp`，其中容器自测 16 个）；CMake 构建下 `ctest` **57/57**（54 自测 + `gcc_tests` + `negative_tests` + `layout_guard` 3 个 gate）；本机 cxx-ci 与 Windows ctest 均 **57/57 PASS** |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
@@ -178,7 +178,8 @@ cxx-audit      -c config/audit.toml all             # 全量审计（见下）
 # 本机 / Windows（CMake 用户视角）
 cmake -S src -B build && cmake --build build -j
 ctest --test-dir build --output-on-failure        # 57/57（54 自测 + 3 个 gate）
-python3 src/tools/port_audit.py                   # 保真度审计（结构 4/4，保留率 59.7%~84.3%）
+python3 src/tools/port_audit.py                   # 智能指针保真审计（结构 4/4，保留率 59.7%~84.3%）
+python3 src/tools/port_audit_container.py --repo .  # 容器保真审计（去注释/空行后同源度，24 模块）
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集（137：72/0/32/33）
 python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（84/84 必须编译失败）
 python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫

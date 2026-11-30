@@ -1,26 +1,64 @@
 #ifndef _CXX14_DETAIL_CONTAINER_HASHTABLE_HPP
 #define _CXX14_DETAIL_CONTAINER_HASHTABLE_HPP 1
 
+//
+// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/hashtable.h>（third_party 只读参考），
+// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
+//
+// // Copyright (C) 2007-2016 Free Software Foundation, Inc.
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// Under Section 7 of GPL version 3, you are granted additional
+// permissions described in the GCC Runtime Library Exception, version
+// 3.1, as published by the Free Software Foundation.
+//
+// You should have received a copy of the GNU General Public License and
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// <http://www.gnu.org/licenses/>.
+//
+
 // ===========================================================================
 // cxx14/detail/container/hashtable.hpp —— 哈希表底层（unordered_* 前置）
 //
 // 来源：GCC 6.4 libstdc++ bits/hashtable.h（third_party 只读参考）。
-// GCC 6.4 该文件只有 C++11/14 实现（无 C++98 分支）。本文件按 C++14 分支
-// **逐段对照改造**：保留 `_Hashtable` / `_Hash_node` / `_Prime_rehash_policy` /
-// `_Hashtable_traits` / `_Node_iterator` / `_Local_iterator` 等类名、成员名、
-// 注释与 bucket/全局链控制流；C++11 设施按本库等价能力替换：
-//   - 右值引用/完美转发 → 拷贝语义 + `cxx14::tag<T>`/`cxx14::rvalue<T>` 入口；
-//   - 变参 emplace(_Args&&...) → 0~8 元定长重载（variadic::construct）；
-//   - `constexpr/noexcept/using 别名/auto/decltype/=default/=delete` → C++98；
-//   - `allocator_traits` → 支撑层 `allocator_traits`；`std::` 基础设施 →
-//     `cxx14` 支撑层或头内等价物；
-//   - C++17 node handle/merge/take/insert_return_type、C++20 contains 不实现。
+// P3b 保真口径：**类内函数体/变量名/注释/数据成员逐字保留**；GCC 的
+// out-of-line 定义在本库 header-only 下就地落为类内定义（内容不变）。
+// 无法保留的行以 `// cxx14 适配：<原因>（非 GCC 原文）` 标注。
 //
-// 关键 GCC 语义：`_M_buckets[b]` 不是 bucket 首节点，而是**该 bucket 首节点
-// 的前驱节点**（可能是 `&_M_before_begin`）；`_M_insert_bucket_begin` /
-// `_M_remove_bucket_begin` / `_M_get_previous_node` / `_M_erase(bucket,prev,n)`
-// 与 GCC 6.4 C++14 分支逐行对应，保证 erase 后 bucket 头/相邻 bucket 前驱正确
-// 更新（task-30 bug1 回归点）。
+// 保留的 GCC 内容：
+//   - 数据成员与布局：_M_buckets / _M_bucket_count / _M_before_begin /
+//     _M_element_count / _M_rehash_policy / _M_single_bucket
+//     （单桶优化：bucket_count==1 时不分配桶数组）；
+//   - 桶/节点原语：_M_allocate_buckets/_M_deallocate_buckets（含单桶分支）、
+//     _M_bucket_begin、_M_find_before_node、_M_find_node、_M_get_previous_node、
+//     _M_insert_bucket_begin、_M_remove_bucket_begin、_M_erase（bkt,prev,n）、
+//     _M_rehash_aux(true_type/false_type)、_M_rehash、_M_assign、_M_reset；
+//   - 插入/删除/查找/桶接口/局部迭代器/替换策略接口全部对照 GCC 原文；
+//   - bucket 中保存的是"桶首节点前驱"（可为 &_M_before_begin），
+//     find/insert/erase 的 O(1) 前驱操作与原版一致。
+//
+// C++98 适配（每处另有行内标注）：
+//   - GCC 的 C++11 面（移动构造/移动赋值、initializer_list、node handle、
+//     委托构造、默认成员初始化器、rvalue 引用/完美转发、noexcept）——
+//     等价落地或按项目边界省略；委托构造 → 各构造函数自带初始化列表；
+//   - emplace/emplace_hint 的变参模板 → 0~8 元固定重载：先在栈上构造
+//     value_type，再走 insert/insert_equal（节点内仍是就地构造）；
+//   - GCC 的 _H2/_Hash 是本类模板参数，本库固定为 _Mod_range_hashing /
+//     _Default_ranged_hash（_Hashtable_base 里以同名 typedef 提供），
+//     故本类模板参数为 8 个（与项目既有内部接口一致）；
+//   - _M_allocate_node 只需 value_type 拷贝构造（GCC 为变参完美转发）；
+//   - local_begin/local_end 是本库公共容器层沿用的名字，转调 GCC 的
+//     begin(size_type)/end(size_type)（非 GCC 原文，见函数旁注释）。
 // ===========================================================================
 
 #include <cstddef>
@@ -43,1250 +81,1465 @@ namespace detail
 namespace container
 {
 
-// ---------------------------------------------------------------------------
-// 局部迭代器：GCC 6.4 C++14 的 _Local_iterator_base 用 bucket_count（奇偶位）
-// 编码停止条件；本库 C++98 简化为「cur + stop 哨兵」，语义等价（operator++
-// 到哨兵即 end）。GCC: _Local_iterator/_Local_const_iterator。
-// ---------------------------------------------------------------------------
-template <typename _Value, bool __constant, bool __cache>
-struct _Local_iterator : public _Node_iterator_base<_Value, __cache>
-{
-  private:
-	typedef _Node_iterator_base<_Value, __cache> __base_type;
+// 前面未用的 include 保留以维持与既有模块的包含顺序（memory/functional 等
+// 提供 value 构造/哈希默认实现）。
 
-  public:
-	typedef _Value value_type;
-	typedef ptrdiff_t difference_type;
-	typedef forward_iterator_tag iterator_category;
-	typedef typename cxx14::conditional<__constant, const _Value *,
-									   _Value *>::type pointer;
-	typedef typename cxx14::conditional<__constant, const _Value &,
-									   _Value &>::type reference;
-	typedef _Local_iterator<_Value, __constant, __cache> _Self;
+  template<typename _Key, typename _Value, typename _Alloc,
+	   typename _ExtractKey, typename _Equal,
+	   typename _H1, typename _RehashPolicy, typename _Traits>
+    class _Hashtable
+    : public _Hashtable_base<_Key, _Value, _ExtractKey, _Equal, _H1, _Traits>,
+      private _Hashtable_alloc<
+	typename __alloc_rebind<_Alloc,
+				_Hash_node<_Value,
+					   _Traits::__hash_cached::value> >::type>
+    {
+      typedef _Traits __traits_type;
+      typedef typename __traits_type::__hash_cached __hash_cached;
+      typedef _Hash_node<_Value, __hash_cached::value> __node_type;
+      typedef typename __alloc_rebind<_Alloc, __node_type>::type
+	__node_alloc_type;
 
-	_Hash_node_base *_M_stop;
+      typedef _Hashtable_alloc<__node_alloc_type> __hashtable_alloc;
 
-	_Local_iterator() throw() : __base_type(0), _M_stop(0) {}
-	_Local_iterator(typename __base_type::__node_type *__p,
-					_Hash_node_base *__stop)
-		: __base_type(__p), _M_stop(__stop)
-	{
-	}
+      typedef typename __hashtable_alloc::__value_alloc_traits
+	__value_alloc_traits;
+      typedef typename __hashtable_alloc::__node_alloc_traits
+	__node_alloc_traits;
+      typedef typename __hashtable_alloc::__node_base __node_base;
+      typedef typename __hashtable_alloc::__bucket_type __bucket_type;
 
-	reference
-	operator*() const throw()
-	{
-		return this->_M_cur->_M_v();
-	}
+    public:
+      typedef _Key						key_type;
+      typedef _Value						value_type;
+      typedef _Alloc						allocator_type;
+      typedef _Equal						key_equal;
 
-	pointer
-	operator->() const throw()
-	{
-		return this->_M_cur->_M_valptr();
-	}
+      // mapped_type, if present, comes from _Map_base.
+      // hasher, if present, comes from _Hash_code_base/_Hashtable_base.
+      typedef typename __value_alloc_traits::pointer		pointer;
+      typedef typename __value_alloc_traits::const_pointer	const_pointer;
+      typedef value_type&					reference;
+      typedef const value_type&					const_reference;
 
-	_Self &
-	operator++() throw()
-	{
-		this->_M_cur = this->_M_cur->_M_next();
-		if (static_cast<_Hash_node_base *>(this->_M_cur) == _M_stop)
-			this->_M_cur = 0;
-		return *this;
-	}
+    private:
+      typedef _RehashPolicy __rehash_type;
+      typedef typename __rehash_type::_State __rehash_state;
 
-	_Self
-	operator++(int) throw()
-	{
-		_Self __tmp(*this);
-		++(*this);
-		return __tmp;
-	}
-};
+      typedef typename __traits_type::__constant_iterators __constant_iterators;
+      typedef typename __traits_type::__unique_keys __unique_keys;
 
-template <typename _Value, bool __constant, bool __cache>
-inline bool
-operator==(const _Local_iterator<_Value, __constant, __cache> &__x,
-		   const _Local_iterator<_Value, __constant, __cache> &__y) throw()
-{
-	return __x._M_cur == __y._M_cur;
-}
+      typedef _Hashtable_base<_Key, _Value, _ExtractKey,
+			      _Equal, _H1, _Traits> __hashtable_base;
 
-template <typename _Value, bool __constant, bool __cache>
-inline bool
-operator!=(const _Local_iterator<_Value, __constant, __cache> &__x,
-		   const _Local_iterator<_Value, __constant, __cache> &__y) throw()
-{
-	return __x._M_cur != __y._M_cur;
-}
+      typedef typename __hashtable_base::__hash_code_base __hash_code_base;
+      // cxx14 适配：GCC 的 _H2/_Hash 是本类模板参数；本库固定为
+      // _Mod_range_hashing/_Default_ranged_hash（_Hashtable_base 以同名
+      // typedef 提供），此处再导出以便构造函数原文行使用（非 GCC 原文）。
+      typedef typename __hashtable_base::_H2 _H2;
+      typedef typename __hashtable_base::_Hash _Hash;
+      typedef typename __hashtable_base::__hash_code __hash_code;
+      typedef typename __hashtable_base::__ireturn_type __ireturn_type;
 
-// ---------------------------------------------------------------------------
-// _Hashtable（GCC 6.4 C++14 bits/hashtable.h 的 C++98 等价改造）
-// ---------------------------------------------------------------------------
-template <typename _Key, typename _Value, typename _Alloc,
-		  typename _ExtractKey, typename _Equal, typename _Hash,
-		  typename _RehashPolicy, typename _Traits>
-class _Hashtable
-	: private _Hash_code_base<_Key, _Value, _ExtractKey, _Hash, _Equal,
-							  _Hash, _Traits>
-{
-  private:
-	typedef _Hash_code_base<_Key, _Value, _ExtractKey, _Hash, _Equal, _Hash,
-							_Traits>
-		_Hash_code_base_type;
-	typedef _Hash_node<_Value, _Traits::__cache_hash_code> _Node;
-	typedef _Hash_node_base _Node_base;
-	typedef typename __alloc_rebind<_Alloc, _Node>::type _Node_allocator;
-	typedef __alloc_traits<_Node_allocator> _Alloc_traits;
-	typedef typename __alloc_rebind<_Alloc, _Node_base *>::type
-		_Bucket_allocator;
-	typedef __alloc_traits<_Bucket_allocator> _Bucket_traits;
+    public:
+      typedef typename __hashtable_base::iterator iterator;
+      typedef typename __hashtable_base::const_iterator const_iterator;
+      typedef typename __hashtable_base::local_iterator local_iterator;
+      typedef typename __hashtable_base::const_local_iterator
+	const_local_iterator;
 
-  public:
-	typedef _Key key_type;
-	typedef _Value value_type;
-	typedef _Alloc allocator_type;
-	typedef _ExtractKey key_extract;
-	typedef _Equal key_equal;
-	typedef _Hash hasher;
-	typedef _RehashPolicy rehash_policy_type;
-	typedef _Traits traits_type;
-	typedef value_type *pointer;
-	typedef const value_type *const_pointer;
-	typedef value_type &reference;
-	typedef const value_type &const_reference;
-	typedef std::size_t size_type;
-	typedef std::ptrdiff_t difference_type;
-	typedef _Node_iterator<value_type, _Traits::__constant_iterators,
-						   _Traits::__cache_hash_code>
-		iterator;
-	typedef _Node_const_iterator<value_type, _Traits::__constant_iterators,
-								 _Traits::__cache_hash_code>
-		const_iterator;
-	typedef _Local_iterator<value_type, _Traits::__constant_iterators,
-							_Traits::__cache_hash_code>
-		local_iterator;
-	typedef _Local_iterator<value_type, true, _Traits::__cache_hash_code>
-		const_local_iterator;
+      typedef typename __hashtable_base::size_type size_type;
+      typedef typename __hashtable_base::difference_type difference_type;
 
-  private:
-	struct _Cache_tag
-	{
-	};
-	struct _No_cache_tag
-	{
-	};
-	typedef typename cxx14::conditional<_Traits::__cache_hash_code, _Cache_tag,
-									   _No_cache_tag>::type _Bucket_tag;
+    private:
 
-	// 数据成员顺序与 GCC 6.4 C++14 一致（_M_rehash_policy 在 _M_bucket_count
-	// 之前，避免构造函数用未初始化 policy 计算桶数——task-30 bug5 回归点）。
-	_Node_allocator _M_node_allocator;
-	_Node_base **_M_buckets;
-	_Node_base _M_before_begin;
-	_RehashPolicy _M_rehash_policy;
-	size_type _M_bucket_count;
-	size_type _M_element_count;
+      // cxx14 适配：GCC 用 std::conditional 由 __constant_iterators 计算
+      // __key_extract；本库 _ExtractKey 就是调用方给的提取器（_Identity 或
+      // _Select1st），无需再算（非 GCC 原文）。
+      typedef _ExtractKey __key_extract;
 
-	// ---- bucket index（GCC: _Hash_code_base::_M_bucket_index） ------------
-	size_type
-	_M_bucket_index_impl(_Cache_tag, const _Node *__n, size_type __bkt) const
-	{
-		return __n->_M_hash_code % __bkt;
-	}
+      // _Hash_code_base has everything protected, so use this derived type to
+      // access it.
+      struct __hash_code_base_access : __hash_code_base
+      { };
 
-	size_type
-	_M_bucket_index_impl(_No_cache_tag, const _Node *__n, size_type __bkt) const
-	{
-		return this->_M_hash_code(_ExtractKey()(__n->_M_v())) % __bkt;
-	}
+    private:
+      __bucket_type*		_M_buckets;
+      size_type			_M_bucket_count;
+      __node_base		_M_before_begin;
+      size_type			_M_element_count;
+      _RehashPolicy		_M_rehash_policy;
 
-	size_type
-	_M_bucket_index(const _Node *__n, size_type __bkt) const
-	{
-		return _M_bucket_index_impl(_Bucket_tag(), __n, __bkt);
-	}
+      // A single bucket used when only need for 1 bucket. Especially
+      // interesting in move semantic to leave hashtable with only 1 buckets
+      // which is not allocated so that we can have those operations noexcept
+      // qualified.
+      // Note that we can't leave hashtable with 0 bucket without adding
+      // numerous checks in the code to avoid 0 modulus.
+      __bucket_type		_M_single_bucket;
 
-	size_type
-	_M_bucket_index(const key_type &__k, size_type __bkt) const
-	{
-		return this->_M_hash_code(__k) % __bkt;
-	}
+      bool
+      _M_uses_single_bucket(__bucket_type* __bkts) const
+      { return __builtin_expect(__bkts == &_M_single_bucket, false); }
 
-	bool
-	_M_hash_matches_impl(_Cache_tag, const _Node *__n, size_type __code) const
-	{
-		return __n->_M_hash_code == __code;
-	}
+      bool
+      _M_uses_single_bucket() const
+      { return _M_uses_single_bucket(_M_buckets); }
 
-	bool
-	_M_hash_matches_impl(_No_cache_tag, const _Node *, size_type) const
-	{
-		return true;
-	}
+      __hashtable_alloc&
+      _M_base_alloc() { return *this; }
 
-	bool
-	_M_hash_matches(const _Node *__n, size_type __code) const
-	{
-		return _M_hash_matches_impl(_Bucket_tag(), __n, __code);
-	}
+      __bucket_type*
+      _M_allocate_buckets(size_type __n)
+      {
+	if (__builtin_expect(__n == 1, false))
+	  {
+	    _M_single_bucket = 0;
+	    return &_M_single_bucket;
+	  }
 
+	return __hashtable_alloc::_M_allocate_buckets(__n);
+      }
+
+      void
+      _M_deallocate_buckets(__bucket_type* __bkts, size_type __n)
+      {
+	if (_M_uses_single_bucket(__bkts))
+	  return;
+
+	__hashtable_alloc::_M_deallocate_buckets(__bkts, __n);
+      }
+
+      void
+      _M_deallocate_buckets()
+      { _M_deallocate_buckets(_M_buckets, _M_bucket_count); }
+
+      // Gets bucket begin, deals with the fact that non-empty buckets contain
+      // their before begin node.
+      __node_type*
+      _M_bucket_begin(size_type __bkt) const
+      {
+	__node_base* __n = _M_buckets[__bkt];
+	return __n ? static_cast<__node_type*>(__n->_M_nxt) : 0;
+      }
+
+      __node_type*
+      _M_begin() const
+      { return static_cast<__node_type*>(_M_before_begin._M_nxt); }
+
+      // cxx14 适配：GCC 的 _M_assign 接收 node generator（C++14 泛型 lambda
+      // 或 _AllocNode）；C++98 用本头内的 __alloc_node_gen 仿函数等价实现
+      // （非 GCC 原文）。
+      struct __alloc_node_gen
+      {
+	_Hashtable* _M_h;
+
+	explicit __alloc_node_gen(_Hashtable& __h) : _M_h(&__h) { }
+
+	__node_type*
+	operator()(const __node_type* __n) const
+	{ return _M_h->_M_allocate_node(__n->_M_v()); }
+      };
+
+      template<typename _NodeGenerator>
 	void
-	_M_set_hash_impl(_Cache_tag, _Node *__n, size_type __code) throw()
+	_M_assign(const _Hashtable& __ht, const _NodeGenerator& __node_gen)
 	{
-		__n->_M_hash_code = __code;
-	}
+	  __bucket_type* __buckets = 0;
+	  if (!_M_buckets)
+	    _M_buckets = __buckets = _M_allocate_buckets(_M_bucket_count);
 
-	void
-	_M_set_hash_impl(_No_cache_tag, _Node *, size_type) throw()
-	{
-	}
+	  try
+	    {
+	      if (!__ht._M_before_begin._M_nxt)
+		return;
 
-	void
-	_M_set_hash(_Node *__n, size_type __code) throw()
-	{
-		_M_set_hash_impl(_Bucket_tag(), __n, __code);
-	}
+	      // First deal with the special first node pointed to by
+	      // _M_before_begin.
+	      __node_type* __ht_n = __ht._M_begin();
+	      __node_type* __this_n = __node_gen(__ht_n);
+	      this->_M_copy_code(__this_n, __ht_n);
+	      _M_before_begin._M_nxt = __this_n;
+	      _M_buckets[_M_bucket_index(__this_n)] = &_M_before_begin;
 
-	// ---- bucket 数组 / 节点分配（GCC 6.4 hashtable.h 同名函数） -----------
-	_Node_base **
-	_M_allocate_buckets(size_type __n)
-	{
-		_Bucket_allocator __a(_M_node_allocator);
-		_Node_base **__p = _Bucket_traits::allocate(__a, __n);
-		for (size_type __i = 0; __i < __n; ++__i)
-			__p[__i] = 0;
-		return __p;
-	}
-
-	void
-	_M_deallocate_buckets(_Node_base **__p, size_type __n) throw()
-	{
-		_Bucket_allocator __a(_M_node_allocator);
-		_Bucket_traits::deallocate(__a, __p, __n);
-	}
-
-	_Node *
-	_M_allocate_node()
-	{
-		return _Alloc_traits::allocate(_M_node_allocator, 1);
-	}
-
-	void
-	_M_deallocate_node(_Node *__n) throw()
-	{
-		_Alloc_traits::deallocate(_M_node_allocator, __n, 1);
-	}
-
-	void
-	_M_construct_node(_Node *__n, const value_type &__v)
-	{
-		try
+	      // Then deal with other nodes.
+	      __node_base* __prev_n = __this_n;
+	      for (__ht_n = __ht_n->_M_next(); __ht_n; __ht_n = __ht_n->_M_next())
 		{
-			_Alloc_traits::construct(_M_node_allocator, __n->_M_valptr(), __v);
+		  __this_n = __node_gen(__ht_n);
+		  __prev_n->_M_nxt = __this_n;
+		  this->_M_copy_code(__this_n, __ht_n);
+		  size_type __bkt = _M_bucket_index(__this_n);
+		  if (!_M_buckets[__bkt])
+		    _M_buckets[__bkt] = __prev_n;
+		  __prev_n = __this_n;
 		}
-		catch (...)
-		{
-			_M_deallocate_node(__n);
-			throw;
-		}
+	    }
+	  catch(...)
+	    {
+	      clear();
+	      if (__buckets)
+		_M_deallocate_buckets();
+	      throw;
+	    }
 	}
 
-	_Node *
-	_M_create_node(const value_type &__v, size_type __code)
+      void
+      _M_reset()
+      {
+	_M_rehash_policy._M_reset();
+	_M_bucket_count = 1;
+	_M_single_bucket = 0;
+	_M_buckets = &_M_single_bucket;
+	_M_before_begin._M_nxt = 0;
+	_M_element_count = 0;
+      }
+
+      void
+      _M_initialize_buckets(size_type __bucket_hint)
+      {
+	size_type __bkt = _M_rehash_policy._M_next_bkt(__bucket_hint);
+	if (__bkt > _M_bucket_count)
+	  {
+	    _M_buckets = _M_allocate_buckets(__bkt);
+	    _M_bucket_count = __bkt;
+	  }
+      }
+
+    public:
+      // Constructor, destructor, assignment, swap
+      // cxx14 适配：GCC 的 `_Hashtable() = default` + 默认成员初始化器 →
+      // C++98 显式初始化列表（非 GCC 原文，语义相同）。
+      _Hashtable()
+      : __hashtable_base(),
+	__hashtable_alloc(),
+	_M_buckets(&_M_single_bucket),
+	_M_bucket_count(1),
+	_M_before_begin(),
+	_M_element_count(0),
+	_M_rehash_policy(),
+	_M_single_bucket(0)
+      { }
+
+      _Hashtable(size_type __bucket_hint,
+		 const _H1& __h1, const _H2& __h2, const _Hash& __h,
+		 const _Equal& __eq, const _ExtractKey& __exk,
+		 const allocator_type& __a)
+      : __hashtable_base(__exk, __h1, __h2, __h, __eq),
+	__hashtable_alloc(__node_alloc_type(__a)),
+	_M_buckets(&_M_single_bucket),
+	_M_bucket_count(1),
+	_M_before_begin(),
+	_M_element_count(0),
+	_M_rehash_policy(),
+	_M_single_bucket(0)
+      {
+	_M_initialize_buckets(__bucket_hint);
+      }
+
+      template<typename _InputIterator>
+	_Hashtable(_InputIterator __first, _InputIterator __last,
+		   size_type __bucket_hint,
+		   const _H1& __h1, const _H2& __h2, const _Hash& __h,
+		   const _Equal& __eq, const _ExtractKey& __exk,
+		   const allocator_type& __a)
+	: __hashtable_base(__exk, __h1, __h2, __h, __eq),
+	  __hashtable_alloc(__node_alloc_type(__a)),
+	  _M_buckets(&_M_single_bucket),
+	  _M_bucket_count(1),
+	  _M_before_begin(),
+	  _M_element_count(0),
+	  _M_rehash_policy(),
+	  _M_single_bucket(0)
 	{
-		_Node *__n = _M_allocate_node();
-		_M_construct_node(__n, __v);
-		_M_set_hash(__n, __code);
-		return __n;
+	  size_type __nb_elems = __distance_fw(__first, __last);
+	  size_type __bkt_count =
+	    _M_rehash_policy._M_next_bkt(
+	      cxx14::max(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
+			 __bucket_hint));
+
+	  if (__bkt_count > _M_bucket_count)
+	    {
+	      _M_buckets = _M_allocate_buckets(__bkt_count);
+	      _M_bucket_count = __bkt_count;
+	    }
+
+	  for (; __first != __last; ++__first)
+	    this->insert(*__first);
 	}
 
-	void
-	_M_destroy_node(_Node *__n) throw()
+      _Hashtable(const _Hashtable& __ht)
+      : __hashtable_base(__ht),
+	__hashtable_alloc(__node_alloc_type(__ht._M_node_allocator())),
+	_M_buckets(0),
+	_M_bucket_count(__ht._M_bucket_count),
+	_M_before_begin(),
+	_M_element_count(__ht._M_element_count),
+	_M_rehash_policy(__ht._M_rehash_policy),
+	_M_single_bucket(0)
+      {
+	_M_assign(__ht, __alloc_node_gen(*this));
+      }
+
+      // cxx14 适配：GCC 的移动构造/移动赋值/initializer_list 构造与赋值
+      // 属 C++11 面，本库 C++98 不提供（按项目边界省略）。
+
+      explicit
+      _Hashtable(const allocator_type& __a)
+      : __hashtable_base(),
+	__hashtable_alloc(__node_alloc_type(__a)),
+	_M_buckets(&_M_single_bucket),
+	_M_bucket_count(1),
+	_M_before_begin(),
+	_M_element_count(0),
+	_M_rehash_policy(),
+	_M_single_bucket(0)
+      { }
+
+      explicit
+      _Hashtable(size_type __n,
+		 const _H1& __hf = _H1(),
+		 const key_equal& __eql = key_equal(),
+		 const allocator_type& __a = allocator_type())
+      : __hashtable_base(__key_extract(), __hf, _H2(), _Hash(), __eql),
+	__hashtable_alloc(__node_alloc_type(__a)),
+	_M_buckets(&_M_single_bucket),
+	_M_bucket_count(1),
+	_M_before_begin(),
+	_M_element_count(0),
+	_M_rehash_policy(),
+	_M_single_bucket(0)
+      {
+	_M_initialize_buckets(__n);
+      }
+
+      template<typename _InputIterator>
+	_Hashtable(_InputIterator __f, _InputIterator __l,
+		   size_type __n = 0,
+		   const _H1& __hf = _H1(),
+		   const key_equal& __eql = key_equal(),
+		   const allocator_type& __a = allocator_type())
+	: __hashtable_base(__key_extract(), __hf, _H2(), _Hash(), __eql),
+	  __hashtable_alloc(__node_alloc_type(__a)),
+	  _M_buckets(&_M_single_bucket),
+	  _M_bucket_count(1),
+	  _M_before_begin(),
+	  _M_element_count(0),
+	  _M_rehash_policy(),
+	  _M_single_bucket(0)
 	{
-		_Alloc_traits::destroy(_M_node_allocator, __n->_M_valptr());
+	  size_type __nb_elems = __distance_fw(__f, __l);
+	  size_type __bkt_count =
+	    _M_rehash_policy._M_next_bkt(
+	      cxx14::max(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
+			 __n));
+
+	  if (__bkt_count > _M_bucket_count)
+	    {
+	      _M_buckets = _M_allocate_buckets(__bkt_count);
+	      _M_bucket_count = __bkt_count;
+	    }
+
+	  insert(__f, __l);
 	}
 
-	void
-	_M_drop_node(_Node *__n) throw()
-	{
-		_M_destroy_node(__n);
-		_M_deallocate_node(__n);
-	}
+      _Hashtable&
+      operator=(const _Hashtable& __ht)
+      {
+	if (&__ht == this)
+	  return *this;
 
-	_Node *
-	_M_begin() const throw()
-	{
-		return static_cast<_Node *>(_M_before_begin._M_nxt);
-	}
+	// cxx14 适配：GCC 的 operator= 依赖 C++11 分配器传播/移动/node
+	// generator；本库 allocator_traits 为“不传播”简化契约，采用
+	// copy-and-swap 等价实现（非 GCC 原文，语义等价）。
+	_Hashtable __tmp(__ht);
+	swap(__tmp);
+	return *this;
+      }
 
-	// GCC 6.4 C++14 _M_bucket_begin：bucket 表项是「首节点前驱」。
-	_Node *
-	_M_bucket_begin(size_type __bkt) const
-	{
-		_Node_base *__n = _M_buckets[__bkt];
-		return __n ? static_cast<_Node *>(__n->_M_nxt) : 0;
-	}
+      ~_Hashtable()
+      {
+	clear();
+	_M_deallocate_buckets();
+      }
 
-	// GCC 6.4 C++14 _M_find_before_node：返回首个等值节点的前驱。
-	_Node_base *
-	_M_find_before_node(size_type __bkt, const key_type &__k,
-						size_type __code) const
-	{
-		_Node_base *__prev_p = _M_buckets[__bkt];
-		if (!__prev_p)
-			return 0;
-		while (__prev_p->_M_nxt)
-		{
-			_Node *__n = static_cast<_Node *>(__prev_p->_M_nxt);
-			if (_M_bucket_index(__n, _M_bucket_count) != __bkt)
-				break;
-			if (_M_hash_matches(__n, __code)
-				&& this->_M_equal(_ExtractKey()(__n->_M_v()), __k))
-				return __prev_p;
-			__prev_p = __prev_p->_M_nxt;
-		}
-		return 0;
-	}
+      void
+      swap(_Hashtable& __x)
+      {
+	// The only base class with member variables is hash_code_base.
+	// We define _Hash_code_base::_M_swap because different
+	// specializations have different members.
+	this->_M_swap(__x);
 
-	_Node *
-	_M_find_node(size_type __bkt, const key_type &__k, size_type __code) const
-	{
-		_Node_base *__before_n = _M_find_before_node(__bkt, __k, __code);
-		return __before_n ? static_cast<_Node *>(__before_n->_M_nxt) : 0;
-	}
+	cxx14::swap(_M_rehash_policy, __x._M_rehash_policy);
 
-	// GCC 6.4 C++14 _M_get_previous_node。
-	_Node_base *
-	_M_get_previous_node(size_type __bkt, _Node_base *__n) const
-	{
-		_Node_base *__prev_n = _M_buckets[__bkt];
-		while (__prev_n->_M_nxt != __n)
-			__prev_n = __prev_n->_M_nxt;
-		return __prev_n;
-	}
+	// cxx14 适配：GCC 原文用 std::swap 逐个交换下列指针/整数成员；C++98 的
+	// std::swap 位于 <algorithm>/<utility>（本库不引入真实标准库容器头），
+	// 故改为等价的临时变量三段交换（非 GCC 原文，语义相同）。
+	__bucket_type* __tmp_buckets = _M_buckets;
+	size_type __tmp_bucket_count = _M_bucket_count;
+	__node_base* __tmp_before_begin_nxt = _M_before_begin._M_nxt;
+	size_type __tmp_element_count = _M_element_count;
+	__bucket_type __tmp_single_bucket = _M_single_bucket;
 
-	// GCC 6.4 C++14 _M_insert_bucket_begin（逐行对应）。
-	void
-	_M_insert_bucket_begin(size_type __bkt, _Node *__node)
-	{
-		if (_M_buckets[__bkt])
-		{
-			// Bucket is not empty, insert after the bucket before begin.
-			__node->_M_nxt = _M_buckets[__bkt]->_M_nxt;
-			_M_buckets[__bkt]->_M_nxt = __node;
-		}
-		else
-		{
-			// Bucket is empty: insert at beginning of global list; bucket
-			// entry points to _M_before_begin.
-			__node->_M_nxt = _M_before_begin._M_nxt;
-			_M_before_begin._M_nxt = __node;
-			if (__node->_M_nxt)
-				_M_buckets[_M_bucket_index(__node->_M_next(),
-										   _M_bucket_count)] = __node;
-			_M_buckets[__bkt] = &_M_before_begin;
-		}
-	}
+	// Deal properly with potentially moved instances.
+	if (this->_M_uses_single_bucket())
+	  {
+	    if (!__x._M_uses_single_bucket())
+	      {
+		_M_buckets = __x._M_buckets;
+		__x._M_buckets = &__x._M_single_bucket;
+	      }
+	  }
+	else if (__x._M_uses_single_bucket())
+	  {
+	    __x._M_buckets = _M_buckets;
+	    _M_buckets = &_M_single_bucket;
+	  }
+	else
+	  {
+	    _M_buckets = __x._M_buckets;
+	    __x._M_buckets = __tmp_buckets;
+	  }
 
-	// GCC 6.4 C++14 _M_remove_bucket_begin。
-	void
-	_M_remove_bucket_begin(size_type __bkt, _Node *__next,
-						   size_type __next_bkt)
-	{
-		if (!__next || __next_bkt != __bkt)
-		{
-			if (__next)
-				_M_buckets[__next_bkt] = _M_buckets[__bkt];
-			if (&_M_before_begin == _M_buckets[__bkt])
-				_M_before_begin._M_nxt = __next;
-			_M_buckets[__bkt] = 0;
-		}
-	}
+	_M_bucket_count = __x._M_bucket_count;
+	__x._M_bucket_count = __tmp_bucket_count;
+	_M_before_begin._M_nxt = __x._M_before_begin._M_nxt;
+	__x._M_before_begin._M_nxt = __tmp_before_begin_nxt;
+	_M_element_count = __x._M_element_count;
+	__x._M_element_count = __tmp_element_count;
+	_M_single_bucket = __x._M_single_bucket;
+	__x._M_single_bucket = __tmp_single_bucket;
 
-	iterator
-	_M_erase(size_type __bkt, _Node_base *__prev_n, _Node *__n)
-	{
-		if (__prev_n == _M_buckets[__bkt])
-			_M_remove_bucket_begin(__bkt, __n->_M_next(),
-								   __n->_M_nxt
-									   ? _M_bucket_index(__n->_M_next(),
-														 _M_bucket_count)
-									   : 0);
-		else if (__n->_M_nxt)
-		{
-			size_type __next_bkt = _M_bucket_index(__n->_M_next(),
-												   _M_bucket_count);
-			if (__next_bkt != __bkt)
-				_M_buckets[__next_bkt] = __prev_n;
-		}
-		__prev_n->_M_nxt = __n->_M_nxt;
-		iterator __result(__n->_M_next());
-		_M_drop_node(__n);
-		--_M_element_count;
-		return __result;
-	}
+	// Fix buckets containing the _M_before_begin pointers that can't be
+	// swapped.
+	if (_M_begin())
+	  _M_buckets[_M_bucket_index(_M_begin())] = &_M_before_begin;
 
-	// GCC 6.4 C++14 _M_rehash_aux(true_type)：唯一键。
-	void
-	_M_rehash_aux(size_type __n, cxx14::true_type)
-	{
-		_Node_base **__new_buckets = _M_allocate_buckets(__n);
-		_Node *__p = _M_begin();
-		_M_before_begin._M_nxt = 0;
-		size_type __bbegin_bkt = 0;
-		while (__p)
-		{
-			_Node *__next = __p->_M_next();
-			size_type __bkt = _M_bucket_index(__p, __n);
-			if (!__new_buckets[__bkt])
-			{
-				__p->_M_nxt = _M_before_begin._M_nxt;
-				_M_before_begin._M_nxt = __p;
-				__new_buckets[__bkt] = &_M_before_begin;
-				if (__p->_M_nxt)
-					__new_buckets[__bbegin_bkt] = __p;
-				__bbegin_bkt = __bkt;
-			}
-			else
-			{
-				__p->_M_nxt = __new_buckets[__bkt]->_M_nxt;
-				__new_buckets[__bkt]->_M_nxt = __p;
-			}
-			__p = __next;
-		}
-		_M_deallocate_buckets(_M_buckets, _M_bucket_count);
-		_M_bucket_count = __n;
-		_M_buckets = __new_buckets;
-	}
+	if (__x._M_begin())
+	  __x._M_buckets[__x._M_bucket_index(__x._M_begin())]
+	    = &__x._M_before_begin;
+      }
 
-	// GCC 6.4 C++14 _M_rehash_aux(false_type)：重复键，保持等值元素相对顺序。
-	void
-	_M_rehash_aux(size_type __n, cxx14::false_type)
-	{
-		_Node_base **__new_buckets = _M_allocate_buckets(__n);
-		_Node *__p = _M_begin();
-		_M_before_begin._M_nxt = 0;
-		size_type __bbegin_bkt = 0;
-		size_type __prev_bkt = 0;
-		_Node *__prev_p = 0;
-		bool __check_bucket = false;
-		while (__p)
-		{
-			_Node *__next = __p->_M_next();
-			size_type __bkt = _M_bucket_index(__p, __n);
-			if (__prev_p && __prev_bkt == __bkt)
-			{
-				__p->_M_nxt = __prev_p->_M_nxt;
-				__prev_p->_M_nxt = __p;
-				__check_bucket = true;
-			}
-			else
-			{
-				if (__check_bucket)
-				{
-					if (__prev_p->_M_nxt)
-					{
-						size_type __next_bkt
-							= _M_bucket_index(__prev_p->_M_next(), __n);
-						if (__next_bkt != __prev_bkt)
-							__new_buckets[__next_bkt] = __prev_p;
-					}
-					__check_bucket = false;
-				}
-				if (!__new_buckets[__bkt])
-				{
-					__p->_M_nxt = _M_before_begin._M_nxt;
-					_M_before_begin._M_nxt = __p;
-					__new_buckets[__bkt] = &_M_before_begin;
-					if (__p->_M_nxt)
-						__new_buckets[__bbegin_bkt] = __p;
-					__bbegin_bkt = __bkt;
-				}
-				else
-				{
-					__p->_M_nxt = __new_buckets[__bkt]->_M_nxt;
-					__new_buckets[__bkt]->_M_nxt = __p;
-				}
-			}
-			__prev_p = __p;
-			__prev_bkt = __bkt;
-			__p = __next;
-		}
-		if (__check_bucket && __prev_p->_M_nxt)
-		{
-			size_type __next_bkt = _M_bucket_index(__prev_p->_M_next(), __n);
-			if (__next_bkt != __prev_bkt)
-				__new_buckets[__next_bkt] = __prev_p;
-		}
-		_M_deallocate_buckets(_M_buckets, _M_bucket_count);
-		_M_bucket_count = __n;
-		_M_buckets = __new_buckets;
-	}
+      // Basic container operations
+      iterator
+      begin()
+      { return iterator(_M_begin()); }
 
-	void
-	_M_rehash(size_type __n, const size_type &__state)
-	{
-		try
-		{
-			typedef typename cxx14::conditional<_Traits::__unique_keys,
-											   cxx14::true_type,
-											   cxx14::false_type>::type _UK;
-			_M_rehash_aux(__n, _UK());
-		}
-		catch (...)
-		{
-			_M_rehash_policy._M_reset(__state);
-			throw;
-		}
-	}
+      const_iterator
+      begin() const
+      { return const_iterator(_M_begin()); }
 
-	_Node *
-	_M_find_before_insert(const key_type &__k, size_type __code)
-	{
-		size_type __bkt = _M_bucket_index(__k, _M_bucket_count);
-		(void)__bkt;
-		return _M_find_node(__bkt, __k, __code);
-	}
+      iterator
+      end()
+      { return iterator(0); }
 
-	void
-	_M_clear() throw()
-	{
-		_Node *__p = _M_begin();
-		_M_before_begin._M_nxt = 0;
-		while (__p)
-		{
-			_Node *__next = __p->_M_next();
-			_M_drop_node(__p);
-			__p = __next;
-		}
-		for (size_type __i = 0; __i < _M_bucket_count; ++__i)
-			_M_buckets[__i] = 0;
-		_M_element_count = 0;
-		_M_rehash_policy._M_reset();
-	}
+      const_iterator
+      end() const
+      { return const_iterator(0); }
 
-	pair<iterator, bool>
-	_M_insert_unique(const value_type &__v)
-	{
-		const key_type &__k = _ExtractKey()(__v);
-		size_type __code = this->_M_hash_code(__k);
-		pair<bool, size_type> __do_rehash
-			= _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
-		if (__do_rehash.first)
-			_M_rehash(__do_rehash.second, _M_rehash_policy._M_state());
-		size_type __bkt = __code % _M_bucket_count;
-		if (_Node *__n = _M_find_node(__bkt, __k, __code))
-			return pair<iterator, bool>(iterator(__n), false);
-		_Node *__node = _M_create_node(__v, __code);
-		_M_insert_bucket_begin(__bkt, __node);
-		++_M_element_count;
-		return pair<iterator, bool>(iterator(__node), true);
-	}
+      const_iterator
+      cbegin() const
+      { return const_iterator(_M_begin()); }
 
-	iterator
-	_M_insert_multi(const value_type &__v, const _Node *__hint)
-	{
-		const key_type &__k = _ExtractKey()(__v);
-		size_type __code = this->_M_hash_code(__k);
-		pair<bool, size_type> __do_rehash
-			= _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
-		if (__do_rehash.first)
-			_M_rehash(__do_rehash.second, _M_rehash_policy._M_state());
-		size_type __bkt = __code % _M_bucket_count;
-		_Node *__node = _M_create_node(__v, __code);
-		_Node_base *__prev;
-		if (__hint && this->_M_equal(_ExtractKey()(__hint->_M_v()), __k))
-			__prev = const_cast<_Node_base *>(static_cast<const _Node_base *>(__hint));
-		else
-			__prev = _M_find_before_node(__bkt, __k, __code);
-		if (__prev)
-		{
-			__node->_M_nxt = __prev->_M_nxt;
-			__prev->_M_nxt = __node;
-			if (__node->_M_nxt)
-			{
-				_Node *__next = static_cast<_Node *>(__node->_M_nxt);
-				if (!this->_M_equal(_ExtractKey()(__next->_M_v()), __k))
-				{
-					size_type __next_bkt = _M_bucket_index(__next, _M_bucket_count);
-					if (__next_bkt != __bkt)
-						_M_buckets[__next_bkt] = __node;
-				}
-			}
-		}
-		else
-			_M_insert_bucket_begin(__bkt, __node);
-		++_M_element_count;
-		return iterator(__node);
-	}
+      const_iterator
+      cend() const
+      { return const_iterator(0); }
 
-	void
-	_M_initialize_buckets(size_type __n)
-	{
-		_M_bucket_count = __n < 1 ? 1 : __n;
-		_M_buckets = _M_allocate_buckets(_M_bucket_count);
-	}
+      size_type
+      size() const
+      { return _M_element_count; }
 
-	void
-	_M_reset()
-	{
-		_M_bucket_count = 1;
-		_M_element_count = 0;
-		_M_rehash_policy._M_reset();
-		_M_before_begin._M_nxt = 0;
-		_M_buckets = 0;
-	}
+      bool
+      empty() const
+      { return size() == 0; }
 
-  public:
-	// ---- 构造/析构/赋值（GCC 6.4 C++14 同名） ---------------------------
-	_Hashtable()
-		: _Hash_code_base_type(), _M_node_allocator(), _M_buckets(0),
-		  _M_before_begin(), _M_rehash_policy(), _M_bucket_count(1),
-		  _M_element_count(0)
-	{
-		_M_initialize_buckets(1);
-	}
+      allocator_type
+      get_allocator() const
+      { return allocator_type(this->_M_node_allocator()); }
 
-	explicit _Hashtable(size_type __n, const _Hash &__hf = _Hash(),
-						const _Equal &__eq = _Equal(),
-						const allocator_type &__a = allocator_type())
-		: _Hash_code_base_type(__hf, __eq, __hf), _M_node_allocator(__a),
-		  _M_buckets(0), _M_before_begin(), _M_rehash_policy(),
-		  _M_bucket_count(1), _M_element_count(0)
-	{
-		// bug5：先构造 _M_rehash_policy，再在函数体里计算桶数（不在初始化
-		// 列表读取未初始化 policy）。
-		size_type __bkt = (__n < 1) ? 1 : _M_rehash_policy._M_next_bkt(__n);
-		_M_initialize_buckets(__bkt);
-	}
+      size_type
+      max_size() const
+      { return __node_alloc_traits::max_size(this->_M_node_allocator()); }
 
-	template <typename _InputIterator>
-	_Hashtable(_InputIterator __first, _InputIterator __last, size_type __n,
-			   const _Hash &__hf = _Hash(), const _Equal &__eq = _Equal(),
-			   const allocator_type &__a = allocator_type())
-		: _Hash_code_base_type(__hf, __eq, __hf), _M_node_allocator(__a),
-		  _M_buckets(0), _M_before_begin(), _M_rehash_policy(),
-		  _M_bucket_count(1), _M_element_count(0)
-	{
-		size_type __bkt = (__n < 1) ? 1 : _M_rehash_policy._M_next_bkt(__n);
-		_M_initialize_buckets(__bkt);
-		insert(__first, __last);
-	}
+      // Observers
+      key_equal
+      key_eq() const
+      { return this->_M_eq(); }
 
-	_Hashtable(const _Hashtable &__x)
-		: _Hash_code_base_type(__x.hash_function(), __x.key_eq(),
-							   __x.hash_function()),
-		  _M_node_allocator(__x._M_node_allocator), _M_buckets(0),
-		  _M_before_begin(), _M_rehash_policy(__x._M_rehash_policy),
-		  _M_bucket_count(1), _M_element_count(0)
-	{
-		_M_initialize_buckets(__x._M_bucket_count);
-		_M_bucket_count = __x._M_bucket_count;
-		_M_rehash_policy = __x._M_rehash_policy;
-		try
-		{
-			for (const_iterator __i = __x.begin(); __i != __x.end(); ++__i)
-				_M_insert_unique(*__i);
-		}
-		catch (...)
-		{
-			_M_clear();
-			_M_deallocate_buckets(_M_buckets, _M_bucket_count);
-			throw;
-		}
-	}
+      // hash_function, if present, comes from _Hash_code_base.
 
-	~_Hashtable()
-	{
-		_M_clear();
-		_M_deallocate_buckets(_M_buckets, _M_bucket_count);
-	}
+      // Bucket operations
+      size_type
+      bucket_count() const
+      { return _M_bucket_count; }
 
-	_Hashtable &
-	operator=(const _Hashtable &__x)
-	{
-		if (this != &__x)
-		{
-			_Hashtable __tmp(__x);
-			swap(__tmp);
-		}
-		return *this;
-	}
+      size_type
+      max_bucket_count() const
+      { return max_size(); }
 
-	allocator_type
-	get_allocator() const
-	{
-		return allocator_type(_M_node_allocator);
-	}
+      size_type
+      bucket_size(size_type __n) const
+      { return distance(begin(__n), end(__n)); }
 
-	// ---- 迭代器 ----------------------------------------------------------
-	iterator
-	begin() throw()
-	{
-		return iterator(_M_begin());
-	}
+      size_type
+      bucket(const key_type& __k) const
+      { return _M_bucket_index(__k, this->_M_hash_code(__k)); }
 
-	const_iterator
-	begin() const throw()
-	{
-		return const_iterator(static_cast<const _Node *>(_M_begin()));
-	}
+      local_iterator
+      begin(size_type __n)
+      {
+	return local_iterator(*this, _M_bucket_begin(__n),
+			      __n, _M_bucket_count);
+      }
 
-	iterator
-	end() throw()
-	{
-		return iterator(0);
-	}
+      local_iterator
+      end(size_type __n)
+      { return local_iterator(*this, 0, __n, _M_bucket_count); }
 
-	const_iterator
-	end() const throw()
-	{
-		return const_iterator(static_cast<const _Node *>(0));
-	}
+      const_local_iterator
+      begin(size_type __n) const
+      {
+	return const_local_iterator(*this, _M_bucket_begin(__n),
+				    __n, _M_bucket_count);
+      }
 
-	const_iterator
-	cbegin() const throw()
-	{
-		return begin();
-	}
+      const_local_iterator
+      end(size_type __n) const
+      { return const_local_iterator(*this, 0, __n, _M_bucket_count); }
 
-	const_iterator
-	cend() const throw()
-	{
-		return end();
-	}
+      // DR 691.
+      const_local_iterator
+      cbegin(size_type __n) const
+      {
+	return const_local_iterator(*this, _M_bucket_begin(__n),
+				    __n, _M_bucket_count);
+      }
 
-	// ---- 容量/桶 ---------------------------------------------------------
-	size_type
-	size() const throw()
-	{
-		return _M_element_count;
-	}
+      const_local_iterator
+      cend(size_type __n) const
+      { return const_local_iterator(*this, 0, __n, _M_bucket_count); }
 
-	bool
-	empty() const throw()
-	{
-		return _M_element_count == 0;
-	}
+      // cxx14 适配：本库公共容器层沿用 local_begin/local_end 名字，转调
+      // GCC 的 begin(size_type)/end(size_type)（非 GCC 原文）。
+      local_iterator
+      local_begin(size_type __n)
+      { return begin(__n); }
 
-	size_type
-	bucket_count() const throw()
-	{
-		return _M_bucket_count;
-	}
+      const_local_iterator
+      local_begin(size_type __n) const
+      { return begin(__n); }
 
-	size_type
-	max_bucket_count() const throw()
-	{
-		return size_type(-1) / sizeof(_Node_base *);
-	}
+      local_iterator
+      local_end(size_type __n)
+      { return end(__n); }
 
-	size_type
-	bucket_size(size_type __bkt) const
-	{
-		size_type __n = 0;
-		_Node *__p = _M_bucket_begin(__bkt);
-		while (__p && _M_bucket_index(__p, _M_bucket_count) == __bkt)
-		{
-			++__n;
-			__p = __p->_M_next();
-		}
-		return __n;
-	}
+      const_local_iterator
+      local_end(size_type __n) const
+      { return end(__n); }
 
-	size_type
-	bucket(const key_type &__k) const
-	{
-		return _M_bucket_index(__k, _M_bucket_count);
-	}
+      float
+      load_factor() const
+      {
+	return static_cast<float>(size()) / static_cast<float>(bucket_count());
+      }
 
-	float
-	load_factor() const
-	{
-		return (float)_M_element_count / (float)_M_bucket_count;
-	}
+      // max_load_factor, if present, comes from _Rehash_base.
+      float
+      max_load_factor() const
+      throw()
+      {
+	const _Hashtable* __this = static_cast<const _Hashtable*>(this);
+	return __this->__rehash_policy().max_load_factor();
+      }
 
-	float
-	max_load_factor() const
-	{
-		return _M_rehash_policy.max_load_factor();
-	}
+      void
+      max_load_factor(float __z)
+      {
+	_Hashtable* __this = static_cast<_Hashtable*>(this);
+	__this->__rehash_policy(_RehashPolicy(__z));
+      }
 
-	void
-	max_load_factor(float __z)
-	{
-		_M_rehash_policy = _RehashPolicy(__z);
-		// 任意 max_load_factor 下保持标准不变量 load_factor <= max_load_factor
-		// （task-30 bug3 回归点）。
-		if (load_factor() > __z)
-			rehash((size_type)((long double)_M_element_count / (long double)__z) + 1);
-	}
+      // Generalization of max_load_factor.  Extension, not found in
+      // TR1.  Only useful if _RehashPolicy is something other than
+      // the default.
+      const _RehashPolicy&
+      __rehash_policy() const
+      { return _M_rehash_policy; }
 
-	void
-	rehash(size_type __n)
-	{
-		size_type __bkt = _M_rehash_policy._M_next_bkt(__n);
-		if (__bkt != _M_bucket_count)
-			_M_rehash(__bkt, _M_rehash_policy._M_state());
-	}
+      void
+      __rehash_policy(const _RehashPolicy& __pol)
+      { _M_rehash_policy = __pol; }
 
-	void
-	reserve(size_type __n)
-	{
-		rehash((size_type)((long double)__n
-						   / (long double)max_load_factor()) + 1);
-	}
+      // Lookup.
+      iterator
+      find(const key_type& __k)
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __n = _M_bucket_index(__k, __code);
+	__node_type* __p = _M_find_node(__n, __k, __code);
+	return __p ? iterator(__p) : end();
+      }
 
-	// ---- 查找（含 const —— task-30 bug2 回归点） -------------------------
-	iterator
-	find(const key_type &__k)
-	{
-		size_type __code = this->_M_hash_code(__k);
-		return iterator(_M_find_node(__code % _M_bucket_count, __k, __code));
-	}
+      const_iterator
+      find(const key_type& __k) const
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __n = _M_bucket_index(__k, __code);
+	__node_type* __p = _M_find_node(__n, __k, __code);
+	return __p ? const_iterator(__p) : end();
+      }
 
-	const_iterator
-	find(const key_type &__k) const
-	{
-		size_type __code = this->_M_hash_code(__k);
-		const _Node *__n = _M_find_node(__code % _M_bucket_count, __k, __code);
-		return __n ? const_iterator(__n) : cend();
-	}
+      size_type
+      count(const key_type& __k) const
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __n = _M_bucket_index(__k, __code);
+	__node_type* __p = _M_bucket_begin(__n);
+	if (!__p)
+	  return 0;
 
-	size_type
-	count(const key_type &__k) const
-	{
-		size_type __code = this->_M_hash_code(__k);
-		size_type __bkt = __code % _M_bucket_count;
-		size_type __n = 0;
-		_Node_base *__prev = _M_buckets[__bkt];
-		if (!__prev)
-			return 0;
-		while (__prev->_M_nxt)
-		{
-			_Node *__node = static_cast<_Node *>(__prev->_M_nxt);
-			if (_M_bucket_index(__node, _M_bucket_count) != __bkt)
-				break;
-			if (_M_hash_matches(__node, __code)
-				&& this->_M_equal(_ExtractKey()(__node->_M_v()), __k))
-				++__n;
-			__prev = __prev->_M_nxt;
-		}
-		return __n;
-	}
+	std::size_t __result = 0;
+	for (;; __p = __p->_M_next())
+	  {
+	    if (this->_M_equals(__k, __code, __p))
+	      ++__result;
+	    else if (__result)
+	      // All equivalent values are next to each other, if we
+	      // found a non-equivalent value after an equivalent one it
+	      // means that we won't find any new equivalent value.
+	      break;
+	    if (!__p->_M_nxt || _M_bucket_index(__p->_M_next()) != __n)
+	      break;
+	  }
+	return __result;
+      }
 
-	pair<iterator, iterator>
-	equal_range(const key_type &__k)
-	{
-		size_type __code = this->_M_hash_code(__k);
-		size_type __bkt = __code % _M_bucket_count;
-		_Node *__p = _M_find_node(__bkt, __k, __code);
-		if (!__p)
-			return pair<iterator, iterator>(end(), end());
-		_Node *__p1 = __p->_M_next();
-		while (__p1 && _M_bucket_index(__p1, _M_bucket_count) == __bkt
-			   && this->_M_equal(_ExtractKey()(__p1->_M_v()), __k))
-			__p1 = __p1->_M_next();
-		return pair<iterator, iterator>(iterator(__p), iterator(__p1));
-	}
+      cxx14::pair<iterator, iterator>
+      equal_range(const key_type& __k)
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __n = _M_bucket_index(__k, __code);
+	__node_type* __p = _M_find_node(__n, __k, __code);
 
-	pair<const_iterator, const_iterator>
-	equal_range(const key_type &__k) const
-	{
-		size_type __code = this->_M_hash_code(__k);
-		size_type __bkt = __code % _M_bucket_count;
-		const _Node *__p = _M_find_node(__bkt, __k, __code);
-		if (!__p)
-			return pair<const_iterator, const_iterator>(cend(), cend());
-		const _Node *__p1 = __p->_M_next();
-		while (__p1 && _M_bucket_index(__p1, _M_bucket_count) == __bkt
-			   && this->_M_equal(_ExtractKey()(__p1->_M_v()), __k))
-			__p1 = __p1->_M_next();
-		return pair<const_iterator, const_iterator>(const_iterator(__p),
-													const_iterator(__p1));
-	}
+	if (__p)
+	  {
+	    __node_type* __p1 = __p->_M_next();
+	    while (__p1 && _M_bucket_index(__p1) == __n
+		   && this->_M_equals(__k, __code, __p1))
+	      __p1 = __p1->_M_next();
 
-	// ---- 插入 ------------------------------------------------------------
-	pair<iterator, bool>
-	insert(const value_type &__v)
-	{
-		return _M_insert_unique(__v);
-	}
+	    return cxx14::make_pair(iterator(__p), iterator(__p1));
+	  }
+	else
+	  return cxx14::make_pair(end(), end());
+      }
 
-	iterator
-	insert(const_iterator, const value_type &__v)
-	{
-		return _M_insert_unique(__v).first;
-	}
+      cxx14::pair<const_iterator, const_iterator>
+      equal_range(const key_type& __k) const
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __n = _M_bucket_index(__k, __code);
+	__node_type* __p = _M_find_node(__n, __k, __code);
 
-	template <typename _InputIterator>
+	if (__p)
+	  {
+	    __node_type* __p1 = __p->_M_next();
+	    while (__p1 && _M_bucket_index(__p1) == __n
+		   && this->_M_equals(__k, __code, __p1))
+	      __p1 = __p1->_M_next();
+
+	    return cxx14::make_pair(const_iterator(__p), const_iterator(__p1));
+	  }
+	else
+	  return cxx14::make_pair(end(), end());
+      }
+
+    protected:
+      // Bucket index computation helpers.
+      size_type
+      _M_bucket_index(__node_type* __n) const
+      throw()
+      { return __hash_code_base::_M_bucket_index(__n, _M_bucket_count); }
+
+      size_type
+      _M_bucket_index(const key_type& __k, __hash_code __c) const
+      { return __hash_code_base::_M_bucket_index(__k, __c, _M_bucket_count); }
+
+    private:
+      // Find the node whose key compares equal to k in the bucket n.
+      // Return nullptr if no node is found.
+      __node_base*
+      _M_find_before_node(size_type __n, const key_type& __k,
+			  __hash_code __code) const
+      {
+	__node_base* __prev_p = _M_buckets[__n];
+	if (!__prev_p)
+	  return 0;
+
+	for (__node_type* __p = static_cast<__node_type*>(__prev_p->_M_nxt);;
+	     __p = __p->_M_next())
+	  {
+	    if (this->_M_equals(__k, __code, __p))
+	      return __prev_p;
+
+	    if (!__p->_M_nxt || _M_bucket_index(__p->_M_next()) != __n)
+	      break;
+	    __prev_p = __p;
+	  }
+	return 0;
+      }
+
+      __node_type*
+      _M_find_node(size_type __bkt, const key_type& __key,
+		   __hash_code __c) const
+      {
+	__node_base* __before_n = _M_find_before_node(__bkt, __key, __c);
+	if (__before_n)
+	  return static_cast<__node_type*>(__before_n->_M_nxt);
+	return 0;
+      }
+
+      void
+      _M_insert_bucket_begin(size_type __bkt, __node_type* __node)
+      {
+	if (_M_buckets[__bkt])
+	  {
+	    // Bucket is not empty, we just need to insert the new node
+	    // after the bucket before begin.
+	    __node->_M_nxt = _M_buckets[__bkt]->_M_nxt;
+	    _M_buckets[__bkt]->_M_nxt = __node;
+	  }
+	else
+	  {
+	    // The bucket is empty, the new node is inserted at the
+	    // beginning of the singly-linked list and the bucket will
+	    // contain _M_before_begin pointer.
+	    __node->_M_nxt = _M_before_begin._M_nxt;
+	    _M_before_begin._M_nxt = __node;
+	    if (__node->_M_nxt)
+	      // We must update former begin bucket that is pointing to
+	      // _M_before_begin.
+	      _M_buckets[_M_bucket_index(__node->_M_next())] = __node;
+	    _M_buckets[__bkt] = &_M_before_begin;
+	  }
+      }
+
+      void
+      _M_remove_bucket_begin(size_type __bkt, __node_type* __next,
+			     size_type __next_bkt)
+      {
+	if (!__next || __next_bkt != __bkt)
+	  {
+	    // Bucket is now empty
+	    // First update next bucket if any
+	    if (__next)
+	      _M_buckets[__next_bkt] = _M_buckets[__bkt];
+
+	    // Second update before begin node if necessary
+	    if (&_M_before_begin == _M_buckets[__bkt])
+	      _M_before_begin._M_nxt = __next;
+	    _M_buckets[__bkt] = 0;
+	  }
+      }
+
+      __node_base*
+      _M_get_previous_node(size_type __bkt, __node_base* __n)
+      {
+	__node_base* __prev_n = _M_buckets[__bkt];
+	while (__prev_n->_M_nxt != __n)
+	  __prev_n = __prev_n->_M_nxt;
+	return __prev_n;
+      }
+
+      // Insert node, in bucket bkt if no rehash (assumes no element with its key
+      // already present). Take ownership of the node, deallocate it on exception.
+      iterator
+      _M_insert_unique_node(size_type __bkt, __hash_code __code,
+			    __node_type* __node)
+      {
+	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
+	cxx14::pair<bool, std::size_t> __do_rehash
+	  = _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
+
+	try
+	  {
+	    if (__do_rehash.first)
+	      {
+		_M_rehash(__do_rehash.second, __saved_state);
+		__bkt = _M_bucket_index(this->_M_extract()(__node->_M_v()), __code);
+	      }
+
+	    this->_M_store_code(__node, __code);
+
+	    // Always insert at the beginning of the bucket.
+	    _M_insert_bucket_begin(__bkt, __node);
+	    ++_M_element_count;
+	    return iterator(__node);
+	  }
+	catch(...)
+	  {
+	    this->_M_deallocate_node(__node);
+	    throw;
+	  }
+      }
+
+      // Erase the node, which __bkt is the bucket of __n and __prev_n the
+      // node before it.
+      iterator
+      _M_erase(size_type __bkt, __node_base* __prev_n, __node_type* __n)
+      {
+	if (__prev_n == _M_buckets[__bkt])
+	  _M_remove_bucket_begin(__bkt, __n->_M_next(),
+	     __n->_M_nxt ? _M_bucket_index(__n->_M_next()) : 0);
+	else if (__n->_M_nxt)
+	  {
+	    size_type __next_bkt = _M_bucket_index(__n->_M_next());
+	    if (__next_bkt != __bkt)
+	      _M_buckets[__next_bkt] = __prev_n;
+	  }
+
+	__prev_n->_M_nxt = __n->_M_nxt;
+	iterator __result(__n->_M_next());
+	this->_M_deallocate_node(__n);
+	--_M_element_count;
+
+	return __result;
+      }
+
+      // Insert node, in bucket bkt if no rehash (assumes no element with its key
+      // already present). Take ownership of the node, deallocate it on exception.
+      iterator
+      _M_insert_multi_node(__node_type* __hint, __hash_code __code,
+			   __node_type* __node)
+      {
+	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
+	cxx14::pair<bool, std::size_t> __do_rehash
+	  = _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
+
+	try
+	  {
+	    if (__do_rehash.first)
+	      _M_rehash(__do_rehash.second, __saved_state);
+
+	    this->_M_store_code(__node, __code);
+	    const key_type& __k = this->_M_extract()(__node->_M_v());
+	    size_type __bkt = _M_bucket_index(__k, __code);
+
+	    // Find the node before an equivalent one or use hint if it exists and
+	    // if it is equivalent.
+	    __node_base* __prev
+	      = __builtin_expect(__hint != 0, false)
+		&& this->_M_equals(__k, __code, __hint)
+		  ? __hint
+		  : _M_find_before_node(__bkt, __k, __code);
+	    if (__prev)
+	      {
+		// Insert after the node before the equivalent one.
+		__node->_M_nxt = __prev->_M_nxt;
+		__prev->_M_nxt = __node;
+		if (__builtin_expect(__prev == __hint, false))
+		  // hint might be the last bucket node, in this case we need to
+		  // update next bucket.
+		  if (__node->_M_nxt
+		      && !this->_M_equals(__k, __code, __node->_M_next()))
+		    {
+		      size_type __next_bkt = _M_bucket_index(__node->_M_next());
+		      if (__next_bkt != __bkt)
+			_M_buckets[__next_bkt] = __node;
+		    }
+	      }
+	    else
+	      // The inserted node has no equivalent in the
+	      // hashtable. We must insert the new node at the
+	      // beginning of the bucket to preserve equivalent
+	      // elements' relative positions.
+	      _M_insert_bucket_begin(__bkt, __node);
+	    ++_M_element_count;
+	    return iterator(__node);
+	  }
+	catch(...)
+	  {
+	    this->_M_deallocate_node(__node);
+	    throw;
+	  }
+      }
+
+      size_type
+      _M_erase(cxx14::true_type, const key_type& __k)
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __bkt = _M_bucket_index(__k, __code);
+
+	// Look for the node before the first matching node.
+	__node_base* __prev_n = _M_find_before_node(__bkt, __k, __code);
+	if (!__prev_n)
+	  return 0;
+
+	// We found a matching node, erase it.
+	__node_type* __n = static_cast<__node_type*>(__prev_n->_M_nxt);
+	_M_erase(__bkt, __prev_n, __n);
+	return 1;
+      }
+
+      size_type
+      _M_erase(cxx14::false_type, const key_type& __k)
+      {
+	__hash_code __code = this->_M_hash_code(__k);
+	std::size_t __bkt = _M_bucket_index(__k, __code);
+
+	// Look for the node before the first matching node.
+	__node_base* __prev_n = _M_find_before_node(__bkt, __k, __code);
+	if (!__prev_n)
+	  return 0;
+
+	// _GLIBCXX_RESOLVE_LIB_DEFECTS
+	// 526. Is it undefined if a function in the standard changes
+	// in parameters?
+	// We use one loop to find all matching nodes and another to deallocate
+	// them so that the key stays valid during the first loop. It might be
+	// invalidated indirectly when destroying nodes.
+	__node_type* __n = static_cast<__node_type*>(__prev_n->_M_nxt);
+	__node_type* __n_last = __n;
+	std::size_t __n_last_bkt = __bkt;
+	do
+	  {
+	    __n_last = __n_last->_M_next();
+	    if (!__n_last)
+	      break;
+	    __n_last_bkt = _M_bucket_index(__n_last);
+	  }
+	while (__n_last_bkt == __bkt && this->_M_equals(__k, __code, __n_last));
+
+	// Deallocate nodes.
+	size_type __result = 0;
+	do
+	  {
+	    __node_type* __p = __n->_M_next();
+	    this->_M_deallocate_node(__n);
+	    __n = __p;
+	    ++__result;
+	    --_M_element_count;
+	  }
+	while (__n != __n_last);
+
+	if (__prev_n == _M_buckets[__bkt])
+	  _M_remove_bucket_begin(__bkt, __n_last, __n_last_bkt);
+	else if (__n_last && __n_last_bkt != __bkt)
+	  _M_buckets[__n_last_bkt] = __prev_n;
+	__prev_n->_M_nxt = __n_last;
+	return __result;
+      }
+
+    public:
+      // Insert v if no element with its key is already present.
+      // cxx14 适配：GCC 的 _M_insert 用 _Arg&& + _NodeGenerator；本库直接接收
+      // const value_type& 并调用 _M_allocate_node（非 GCC 原文，语义等价）。
+      __ireturn_type
+      insert(const value_type& __v)
+      {
+	const key_type& __k = this->_M_extract()(__v);
+	__hash_code __code = this->_M_hash_code(__k);
+	size_type __bkt = _M_bucket_index(__k, __code);
+
+	__node_type* __n = _M_find_node(__bkt, __k, __code);
+	if (__n)
+	  return cxx14::make_pair(iterator(__n), false);
+
+	__n = this->_M_allocate_node(__v);
+	return cxx14::make_pair(_M_insert_unique_node(__bkt, __code, __n), true);
+      }
+
+      // Insert v unconditionally.
+      iterator
+      insert_equal(const value_type& __v)
+      {
+	__hash_code __code = this->_M_hash_code(this->_M_extract()(__v));
+	__node_type* __node = this->_M_allocate_node(__v);
+
+	return _M_insert_multi_node(0, __code, __node);
+      }
+
+      // Insert v with hint.
+      iterator
+      insert(const_iterator __hint, const value_type& __v)
+      {
+	// cxx14 适配：GCC 的 _M_insert(__hint, __v, __unique_keys()) 在唯一键
+	// 分支里只用 hint 做位置优化；本库保留等价语义（hint 仅作提示，
+	// 非 GCC 原文）。
+	(void)__hint;
+	return this->insert(__v).first;
+      }
+
+      iterator
+      insert_equal(const_iterator __hint, const value_type& __v)
+      {
+	__hash_code __code = this->_M_hash_code(this->_M_extract()(__v));
+	__node_type* __node = this->_M_allocate_node(__v);
+
+	return _M_insert_multi_node(__hint._M_cur, __code, __node);
+      }
+
+      template<typename _InputIterator>
 	void
 	insert(_InputIterator __first, _InputIterator __last)
 	{
-		for (; __first != __last; ++__first)
-			insert(*__first);
+	  size_type __n_elt = __distance_fw(__first, __last);
+	  const __rehash_state& __saved_state = _M_rehash_policy._M_state();
+	  cxx14::pair<bool, std::size_t> __do_rehash
+	    = _M_rehash_policy._M_need_rehash(_M_bucket_count,
+					      _M_element_count,
+					      __n_elt);
+	  if (__do_rehash.first)
+	    _M_rehash(__do_rehash.second, __saved_state);
+
+	  for (; __first != __last; ++__first)
+	    this->insert(*__first);
 	}
 
-	iterator
-	insert_equal(const value_type &__v)
-	{
-		return _M_insert_multi(__v, 0);
-	}
-
-	iterator
-	insert_equal(const_iterator __hint, const value_type &__v)
-	{
-		return _M_insert_multi(__v, __hint._M_cur);
-	}
-
-	template <typename _InputIterator>
+      template<typename _InputIterator>
 	void
 	insert_equal(_InputIterator __first, _InputIterator __last)
 	{
-		for (; __first != __last; ++__first)
-			insert_equal(*__first);
+	  size_type __n_elt = __distance_fw(__first, __last);
+	  const __rehash_state& __saved_state = _M_rehash_policy._M_state();
+	  cxx14::pair<bool, std::size_t> __do_rehash
+	    = _M_rehash_policy._M_need_rehash(_M_bucket_count,
+					      _M_element_count,
+					      __n_elt);
+	  if (__do_rehash.first)
+	    _M_rehash(__do_rehash.second, __saved_state);
+
+	  for (; __first != __last; ++__first)
+	    this->insert_equal(*__first);
 	}
 
-	// emplace 0~8 元（GCC C++14 variadic emplace 的 C++98 等价）：
-	// 先用 variadic::construct 构造 value_type，再走插入路径。
-	pair<iterator, bool>
-	emplace()
+    private:
+      // cxx14 适配：GCC 的变参 emplace 直接以实参在节点内构造 value；C++98
+      // 先在栈上构造 value_type 再插入（节点内仍是就地构造）。按
+      // __unique_keys 分派到 insert/insert_equal（非 GCC 原文）。
+      __ireturn_type
+      _M_emplace(cxx14::true_type, const value_type& __v)
+      { return this->insert(__v); }
+
+      iterator
+      _M_emplace(cxx14::false_type, const value_type& __v)
+      { return this->insert_equal(__v); }
+
+      __ireturn_type
+      _M_emplace_hint(cxx14::true_type, const_iterator,
+		      const value_type& __v)
+      { return this->insert(__v); }
+
+      __ireturn_type
+      _M_emplace_hint(cxx14::false_type, const_iterator __hint,
+		      const value_type& __v)
+      { return this->insert_equal(__hint, __v); }
+
+    public:
+      // Emplace
+      __ireturn_type
+      emplace()
+      {
+	value_type __v;
+	return _M_emplace(__unique_keys(), __v);
+      }
+
+      template<typename _A1>
+	__ireturn_type
+	emplace(const _A1& __a1)
 	{
-		value_type __v;
-		return _M_insert_unique(__v);
+	  value_type __v(__a1);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	pair<iterator, bool>
-	emplace_hint(const_iterator)
+      template<typename _A1, typename _A2>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2)
 	{
-		value_type __v;
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1)
+      template<typename _A1, typename _A2, typename _A3>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3)
 	{
-		value_type __v(__a1);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1)
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+		const _A4& __a4)
 	{
-		value_type __v(__a1);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1, typename _A2>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+		const _A4& __a4, const _A5& __a5)
 	{
-		value_type __v(__a1, __a2);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1, typename _A2>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+		const _A4& __a4, const _A5& __a5, const _A6& __a6)
 	{
-		value_type __v(__a1, __a2);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+		const _A4& __a4, const _A5& __a5, const _A6& __a6,
+		const _A7& __a7)
 	{
-		value_type __v(__a1, __a2, __a3);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7, typename _A8>
+	__ireturn_type
+	emplace(const _A1& __a1, const _A2& __a2, const _A3& __a3,
+		const _A4& __a4, const _A5& __a5, const _A6& __a6,
+		const _A7& __a7, const _A8& __a8)
 	{
-		value_type __v(__a1, __a2, __a3);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	  return _M_emplace(__unique_keys(), __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
-			const _A4 &__a4)
+      __ireturn_type
+      emplace_hint(const_iterator __hint)
+      {
+	value_type __v;
+	return _M_emplace_hint(__unique_keys(), __hint, __v);
+      }
+
+      template<typename _A1>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1)
 	{
-		value_type __v(__a1, __a2, __a3, __a4);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3, const _A4 &__a4)
+      template<typename _A1, typename _A2>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1, const _A2& __a2)
 	{
-		value_type __v(__a1, __a2, __a3, __a4);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
-			const _A4 &__a4, const _A5 &__a5)
+      template<typename _A1, typename _A2, typename _A3>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3, const _A4& __a4)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
-			const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3, const _A4& __a4,
+		     const _A5& __a5)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-				 const _A6 &__a6)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3, const _A4& __a4,
+		     const _A5& __a5, const _A6& __a6)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6, typename _A7>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
-			const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
-			const _A7 &__a7)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3, const _A4& __a4,
+		     const _A5& __a5, const _A6& __a6, const _A7& __a7)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6, typename _A7>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-				 const _A6 &__a6, const _A7 &__a7)
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7, typename _A8>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, const _A1& __a1,
+		     const _A2& __a2, const _A3& __a3, const _A4& __a4,
+		     const _A5& __a5, const _A6& __a6, const _A7& __a7,
+		     const _A8& __a8)
 	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-		return _M_insert_unique(__v);
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6, typename _A7, typename _A8>
-	pair<iterator, bool>
-	emplace(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
-			const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
-			const _A7 &__a7, const _A8 &__a8)
-	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-		return _M_insert_unique(__v);
-	}
+      // Erase
+      iterator
+      erase(const_iterator __it)
+      {
+	__node_type* __n = __it._M_cur;
+	std::size_t __bkt = _M_bucket_index(__n);
 
-	template <typename _A1, typename _A2, typename _A3, typename _A4,
-			  typename _A5, typename _A6, typename _A7, typename _A8>
-	pair<iterator, bool>
-	emplace_hint(const_iterator, const _A1 &__a1, const _A2 &__a2,
-				 const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-				 const _A6 &__a6, const _A7 &__a7, const _A8 &__a8)
-	{
-		value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-		return _M_insert_unique(__v);
-	}
+	// Look for previous node to unlink it from the erased one, this
+	// is why we need buckets to contain the before begin to make
+	// this search fast.
+	__node_base* __prev_n = _M_get_previous_node(__bkt, __n);
+	return _M_erase(__bkt, __prev_n, __n);
+      }
 
-	// ---- 删除（GCC 6.4 C++14 erase(iterator)/erase(key)/erase(range)） ---
-	iterator
-	erase(const_iterator __it)
-	{
-		if (__it == cend())
-			return end();
-		_Node *__n = const_cast<_Node *>(static_cast<const _Node *>(
-			__it._M_cur));
-		size_type __bkt = _M_bucket_index(__n, _M_bucket_count);
-		_Node_base *__prev_n = _M_get_previous_node(__bkt, __n);
-		return _M_erase(__bkt, __prev_n, __n);
-	}
+      // LWG 2059.
+      iterator
+      erase(iterator __it)
+      { return erase(const_iterator(__it)); }
 
-	iterator
-	erase(iterator __it)
-	{
-		return erase(const_iterator(__it));
-	}
+      size_type
+      erase(const key_type& __k)
+      { return _M_erase(__unique_keys(), __k); }
 
-	size_type
-	erase(const key_type &__k)
-	{
-		size_type __code = this->_M_hash_code(__k);
-		size_type __bkt = __code % _M_bucket_count;
-		_Node *__n = _M_find_node(__bkt, __k, __code);
-		size_type __n_erased = 0;
-		while (__n)
-		{
-			_Node_base *__prev_n = _M_get_previous_node(__bkt, __n);
-			_Node *__next = __n->_M_next();
-			_M_erase(__bkt, __prev_n, __n);
-			++__n_erased;
-			if (__next
-				&& _M_bucket_index(__next, _M_bucket_count) == __bkt
-				&& _M_hash_matches(__next, __code)
-				&& this->_M_equal(_ExtractKey()(__next->_M_v()), __k))
-				__n = __next;
-			else
-				__n = 0;
-		}
-		return __n_erased;
-	}
+      iterator
+      erase(const_iterator __first, const_iterator __last)
+      {
+	__node_type* __n = __first._M_cur;
+	__node_type* __last_n = __last._M_cur;
+	if (__n == __last_n)
+	  return iterator(__n);
 
-	iterator
-	erase(const_iterator __first, const_iterator __last)
-	{
-		iterator __i(const_cast<_Node *>(static_cast<const _Node *>(
-			__first._M_cur)));
-		iterator __l(const_cast<_Node *>(static_cast<const _Node *>(
-			__last._M_cur)));
-		while (__i != __l)
-			__i = erase(const_iterator(__i));
-		return __l;
-	}
+	std::size_t __bkt = _M_bucket_index(__n);
 
-	void
-	clear() throw()
-	{
-		_M_clear();
-	}
+	__node_base* __prev_n = _M_get_previous_node(__bkt, __n);
+	bool __is_bucket_begin = __n == _M_bucket_begin(__bkt);
+	std::size_t __n_bkt = __bkt;
+	for (;;)
+	  {
+	    do
+	      {
+		__node_type* __tmp = __n;
+		__n = __n->_M_next();
+		this->_M_deallocate_node(__tmp);
+		--_M_element_count;
+		if (!__n)
+		  break;
+		__n_bkt = _M_bucket_index(__n);
+	      }
+	    while (__n != __last_n && __n_bkt == __bkt);
+	    if (__is_bucket_begin)
+	      _M_remove_bucket_begin(__bkt, __n, __n_bkt);
+	    if (__n == __last_n)
+	      break;
+	    __is_bucket_begin = true;
+	    __bkt = __n_bkt;
+	  }
 
-	void
-	swap(_Hashtable &__x)
-	{
-		// GCC 6.4 C++14：内容 + hasher/equal + rehash policy + 分配器一起交换
-		// （task-30 bug4 回归点）。
-		_Hash_code_base_type::_M_swap(__x);
-		_Node_allocator __a = _M_node_allocator;
-		_M_node_allocator = __x._M_node_allocator;
-		__x._M_node_allocator = __a;
-		_Node_base **__b = _M_buckets;
-		_M_buckets = __x._M_buckets;
-		__x._M_buckets = __b;
-		_Node_base __before = _M_before_begin;
-		_M_before_begin = __x._M_before_begin;
-		__x._M_before_begin = __before;
-		_RehashPolicy __p = _M_rehash_policy;
-		_M_rehash_policy = __x._M_rehash_policy;
-		__x._M_rehash_policy = __p;
-		size_type __n = _M_bucket_count;
-		_M_bucket_count = __x._M_bucket_count;
-		__x._M_bucket_count = __n;
-		size_type __c = _M_element_count;
-		_M_element_count = __x._M_element_count;
-		__x._M_element_count = __c;
-		// Fix buckets containing _M_before_begin pointer (GCC 6.4 C++14
-		// swap 尾部逻辑：前驱桶表项不能跨对象交换)。
-		if (_M_begin())
-			_M_buckets[_M_bucket_index(_M_begin(), _M_bucket_count)]
-				= &_M_before_begin;
-		if (__x._M_begin())
-			__x._M_buckets[__x._M_bucket_index(__x._M_begin(),
-											   __x._M_bucket_count)]
-				= &__x._M_before_begin;
-	}
+	if (__n && (__n_bkt != __bkt || __is_bucket_begin))
+	  _M_buckets[__n_bkt] = __prev_n;
+	__prev_n->_M_nxt = __n;
+	return iterator(__n);
+      }
 
-	const hasher &
-	hash_function() const
-	{
-		return this->_M_hash1();
-	}
+      void
+      clear()
+      {
+	this->_M_deallocate_nodes(_M_begin());
+	__builtin_memset(_M_buckets, 0, _M_bucket_count * sizeof(__bucket_type));
+	_M_element_count = 0;
+	_M_before_begin._M_nxt = 0;
+      }
 
-	const key_equal &
-	key_eq() const
-	{
-		return this->_M_eq();
-	}
+      // Set number of buckets to be appropriate for container of n element.
+      void
+      rehash(size_type __n)
+      {
+	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
+	std::size_t __buckets
+	  = cxx14::max(_M_rehash_policy._M_bkt_for_elements(_M_element_count + 1),
+		       __n);
+	__buckets = _M_rehash_policy._M_next_bkt(__buckets);
 
-	// ---- 局部迭代器/bucket API ------------------------------------------
-	local_iterator
-	local_begin(size_type __bkt)
-	{
-		_Node *__p = _M_bucket_begin(__bkt);
-		_Node_base *__stop = 0;
-		_Node *__q = __p;
-		while (__q && _M_bucket_index(__q, _M_bucket_count) == __bkt)
-		{
-			__stop = __q;
-			__q = __q->_M_next();
-		}
-		if (__stop)
-			__stop = __stop->_M_nxt;
-		return local_iterator(__p, __stop);
-	}
+	if (__buckets != _M_bucket_count)
+	  _M_rehash(__buckets, __saved_state);
+	else
+	  // No rehash, restore previous state to keep a consistent state.
+	  _M_rehash_policy._M_reset(__saved_state);
+      }
 
-	local_iterator
-	local_end(size_type)
-	{
-		return local_iterator();
-	}
+      // DR 1189.
+      // reserve, if present, comes from _Rehash_base.
+      void
+      reserve(std::size_t __n)
+      {
+	_Hashtable* __this = static_cast<_Hashtable*>(this);
+	__this->rehash(__builtin_ceil(__n / max_load_factor()));
+      }
 
-	const_local_iterator
-	local_begin(size_type __bkt) const
-	{
-		const _Node *__p = _M_bucket_begin(__bkt);
-		_Node_base *__stop = 0;
-		const _Node *__q = __p;
-		while (__q && _M_bucket_index(__q, _M_bucket_count) == __bkt)
-		{
-			__stop = const_cast<_Node_base *>(static_cast<const _Node_base *>(__q));
-			__q = __q->_M_next();
-		}
-		if (__stop)
-			__stop = __stop->_M_nxt;
-		return const_local_iterator(const_cast<_Node *>(__p), __stop);
-	}
+    private:
+      // Helper rehash method used when keys are unique.
+      void
+      _M_rehash_aux(size_type __n, cxx14::true_type)
+      {
+	__bucket_type* __new_buckets = _M_allocate_buckets(__n);
+	__node_type* __p = _M_begin();
+	_M_before_begin._M_nxt = 0;
+	std::size_t __bbegin_bkt = 0;
+	while (__p)
+	  {
+	    __node_type* __next = __p->_M_next();
+	    std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
+	    if (!__new_buckets[__bkt])
+	      {
+		__p->_M_nxt = _M_before_begin._M_nxt;
+		_M_before_begin._M_nxt = __p;
+		__new_buckets[__bkt] = &_M_before_begin;
+		if (__p->_M_nxt)
+		  __new_buckets[__bbegin_bkt] = __p;
+		__bbegin_bkt = __bkt;
+	      }
+	    else
+	      {
+		__p->_M_nxt = __new_buckets[__bkt]->_M_nxt;
+		__new_buckets[__bkt]->_M_nxt = __p;
+	      }
+	    __p = __next;
+	  }
 
-	const_local_iterator
-	local_end(size_type) const
-	{
-		return const_local_iterator();
-	}
+	_M_deallocate_buckets();
+	_M_bucket_count = __n;
+	_M_buckets = __new_buckets;
+      }
 
-	// 供公共容器读取 key / 首节点的内部访问器。
-	const key_type &
-	_M_key(const value_type &__v) const
-	{
-		return _ExtractKey()(__v);
-	}
+      // Helper rehash method used when keys can be non-unique.
+      void
+      _M_rehash_aux(size_type __n, cxx14::false_type)
+      {
+	__bucket_type* __new_buckets = _M_allocate_buckets(__n);
 
-	_Node_base *
-	_M_begin_node() throw()
-	{
-		return _M_before_begin._M_nxt;
-	}
+	__node_type* __p = _M_begin();
+	_M_before_begin._M_nxt = 0;
+	std::size_t __bbegin_bkt = 0;
+	std::size_t __prev_bkt = 0;
+	__node_type* __prev_p = 0;
+	bool __check_bucket = false;
 
-	const _Node_base *
-	_M_begin_node() const throw()
-	{
-		return _M_before_begin._M_nxt;
-	}
-};
+	while (__p)
+	  {
+	    __node_type* __next = __p->_M_next();
+	    std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
+
+	    if (__prev_p && __prev_bkt == __bkt)
+	      {
+		// Previous insert was already in this bucket, we insert after
+		// the previously inserted one to preserve equivalent elements
+		// relative order.
+		__p->_M_nxt = __prev_p->_M_nxt;
+		__prev_p->_M_nxt = __p;
+
+		// Inserting after a node in a bucket require to check that we
+		// haven't change the bucket last node, in this case next
+		// bucket containing its before begin node must be updated. We
+		// schedule a check as soon as we move out of the sequence of
+		// equivalent nodes to limit the number of checks.
+		__check_bucket = true;
+	      }
+	    else
+	      {
+		if (__check_bucket)
+		  {
+		    // Check if we shall update the next bucket because of
+		    // insertions into __prev_bkt bucket.
+		    if (__prev_p->_M_nxt)
+		      {
+			std::size_t __next_bkt
+			  = __hash_code_base::_M_bucket_index(__prev_p->_M_next(),
+							      __n);
+			if (__next_bkt != __prev_bkt)
+			  __new_buckets[__next_bkt] = __prev_p;
+		      }
+		    __check_bucket = false;
+		  }
+
+		if (!__new_buckets[__bkt])
+		  {
+		    __p->_M_nxt = _M_before_begin._M_nxt;
+		    _M_before_begin._M_nxt = __p;
+		    __new_buckets[__bkt] = &_M_before_begin;
+		    if (__p->_M_nxt)
+		      __new_buckets[__bbegin_bkt] = __p;
+		    __bbegin_bkt = __bkt;
+		  }
+		else
+		  {
+		    __p->_M_nxt = __new_buckets[__bkt]->_M_nxt;
+		    __new_buckets[__bkt]->_M_nxt = __p;
+		  }
+	      }
+	    __prev_p = __p;
+	    __prev_bkt = __bkt;
+	    __p = __next;
+	  }
+
+	if (__check_bucket && __prev_p->_M_nxt)
+	  {
+	    std::size_t __next_bkt
+	      = __hash_code_base::_M_bucket_index(__prev_p->_M_next(), __n);
+	    if (__next_bkt != __prev_bkt)
+	      __new_buckets[__next_bkt] = __prev_p;
+	  }
+
+	_M_deallocate_buckets();
+	_M_bucket_count = __n;
+	_M_buckets = __new_buckets;
+      }
+
+      // Unconditionally change size of bucket array to n, restore
+      // hash policy state to __state on exception.
+      void
+      _M_rehash(size_type __n, const __rehash_state& __state)
+      {
+	try
+	  {
+	    _M_rehash_aux(__n, __unique_keys());
+	  }
+	catch(...)
+	  {
+	    // A failure here means that buckets allocation failed.  We only
+	    // have to restore hash policy previous state.
+	    _M_rehash_policy._M_reset(__state);
+	    throw;
+	  }
+      }
+    };
 
 } // namespace container
 } // namespace detail

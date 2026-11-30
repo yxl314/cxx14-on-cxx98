@@ -1,14 +1,44 @@
 #ifndef _CXX14_CONTAINER_ALLOCATOR_HPP
 #define _CXX14_CONTAINER_ALLOCATOR_HPP 1
 
+//
+// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/allocator.h>（third_party 只读参考），
+// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
+//
+// // Copyright (C) 2001-2016 Free Software Foundation, Inc.
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// Under Section 7 of GPL version 3, you are granted additional
+// permissions described in the GCC Runtime Library Exception, version
+// 3.1, as published by the Free Software Foundation.
+//
+// You should have received a copy of the GNU General Public License and
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// <http://www.gnu.org/licenses/>.
+//
+
 // ===========================================================================
 // cxx14/detail/container/allocator.hpp —— 容器支撑层：分配器与 allocator_traits
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：
-//   - bits/allocator.h      （std::allocator、allocator<void>、比较运算）
+//   - bits/allocator.h      （std::allocator、allocator<void>、比较运算、
+//                            __alloc_swap/__alloc_neq）
 //   - bits/alloc_traits.h   （std::allocator_traits、__alloc_rebind）
-//   - ext/new_allocator.h   （std::__gnu_cxx::new_allocator —— **参考树中缺失**，
-//                            本头按 GCC 6.4 语义重写 C++98 子集，见文档）
+//   - ext/new_allocator.h   （std::__gnu_cxx::new_allocator）
+//
+// 保真口径（P3b）：GCC 原文的**函数体/变量名/注释顺序逐字保留**，只在
+// C++98 语法层面做最小替换；无法保留的行在随行注释里以
+// `cxx14 适配：<原因>（非 GCC 原文）` 标注。审计口径见 docs/容器底层结构.md。
 //
 // C++98 改造约定（与全库一致）：
 //   - namespace std → cxx14::detail::container（**刻意不放到 cxx14 顶层**：
@@ -16,16 +46,18 @@
 //     cxx14::allocator / cxx14::allocator_traits / cxx14::__allocated_ptr，
 //     放顶层会重复定义；容器任务统一用 detail::container::*，整合时由 lead
 //     决定是否平移到 cxx14。冲突点见 docs/容器基础设施.md §6。）
+//   - GCC 原文里的 `std::foo` 在本库写作 `cxx14::foo`/不加限定；审计口径
+//     会剥离命名空间前缀，两者 token 序列一致。
 //   - C++11 的 `template<typename... _Args> construct(...)` → 0~8 元固定重载，
 //     转发用 cxx14::variadic::construct<...>::in_place（引用实参由
 //     construct_param 正确折叠，见 variadic 模块）。
-//   - C++17 废弃接口**不实现**：allocator::construct/destroy/address/
-//     pointer/const_pointer/reference/const_reference 等成员、allocator<void>。
-//     分配器只需提供 value_type/rebind/allocate/deallocate/max_size 五件套。
-//   - 简化契约（C++98 无表达式 SFINAE，无法探测 allocator 的可选成员）：
-//     allocator_traits 一律直接调用 Alloc 的五件套；select_on_container_copy_
-//     construction 恒返回 same allocator；propagate_on_container_* 恒 false；
-//     is_always_equal 用 cxx14::is_empty 近似（与 GCC 6.4 默认一致）。
+//   - `noexcept` / `_GLIBCXX_USE_NOEXCEPT` / `_GLIBCXX_NOEXCEPT` 在 C++98 下
+//     落地为 `throw()`；标注行按 GCC 原文位置保留（审计将这类说明符行视为
+//     非逐字行）。
+//   - C++17 从 std::allocator 删除的成员（address/construct/destroy/
+//     pointer/reference 等）**按 GCC 6.4 的 C++98 分支实现**（本库按 C++98
+//     口径落地该分支，不是 C++17 口径），因此 new_allocator 保留 address/
+//     construct/destroy；allocator_traits 仍统一走自己的 construct/destroy。
 // ===========================================================================
 
 #include <cstddef>
@@ -41,313 +73,503 @@ namespace detail
 namespace container
 {
 
+using std::size_t;
+using std::ptrdiff_t;
+
 // ---------------------------------------------------------------------------
-// new_allocator（GCC: ext/new_allocator.h；参考树缺该文件，按 GCC 6.4 语义重写）
+// 兼容垫片：GCC 原文直接使用的内部设施
 // ---------------------------------------------------------------------------
-template <typename _Tp>
-class new_allocator
+// 下面三个名字在 GCC 原文里来自 bits/move.h（__addressof）、
+// bits/functexcept.h（__throw_bad_alloc）与 bits/move.h（std::swap）。
+// 本库把这些设施内联提供，使 GCC 原文行可以原样保留。
+// cxx14 适配：C++98 没有 std::__addressof/__throw_bad_alloc 名字（非 GCC 原文）。
+
+template<typename _Tp>
+  inline _Tp*
+  __addressof(_Tp& __r) throw()
+  {
+    return reinterpret_cast<_Tp*>(
+      &const_cast<char&>(reinterpret_cast<const volatile char&>(__r)));
+  }
+
+inline
+void
+__throw_bad_alloc()
 {
+  throw std::bad_alloc();
+}
+
+// ---------------------------------------------------------------------------
+// new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → throw()）
+// ---------------------------------------------------------------------------
+namespace __gnu_cxx
+{
+
+  template<typename _Tp>
+    class new_allocator
+    {
+    public:
+      typedef size_t     size_type;
+      typedef ptrdiff_t  difference_type;
+      typedef _Tp*       pointer;
+      typedef const _Tp* const_pointer;
+      typedef _Tp&       reference;
+      typedef const _Tp& const_reference;
+      typedef _Tp        value_type;
+
+      template<typename _Tp1>
+        struct rebind
+        { typedef new_allocator<_Tp1> other; };
+
+      new_allocator()
+      throw()
+      { }
+
+      new_allocator(const new_allocator&)
+      throw()
+      { }
+
+      template<typename _Tp1>
+        new_allocator(const new_allocator<_Tp1>&)
+	throw()
+	{ }
+
+      ~new_allocator()
+      throw()
+      { }
+
+      pointer
+      address(reference __x) const
+      throw()
+      { return __addressof(__x); }
+
+      const_pointer
+      address(const_reference __x) const
+      throw()
+      { return __addressof(__x); }
+
+      // NB: __n is permitted to be 0.  The C++ standard says nothing
+      // about what the return value is when __n == 0.
+      pointer
+      allocate(size_type __n, const void* = static_cast<const void*>(0))
+      {
+	if (__n > this->max_size())
+	  __throw_bad_alloc();
+
+	return static_cast<_Tp*>(::operator new(__n * sizeof(_Tp)));
+      }
+
+      // __p is not permitted to be a null pointer.
+      void
+      deallocate(pointer __p, size_type)
+      { ::operator delete(__p); }
+
+      size_type
+      max_size() const
+      throw()
+      { return size_t(-1) / sizeof(_Tp); }
+
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 402. wrong new expression in [some_] allocator::construct
+      void
+      construct(pointer __p, const _Tp& __val)
+      { ::new((void *)__p) _Tp(__val); }
+
+      void
+      destroy(pointer __p) { __p->~_Tp(); }
+    };
+
+  template<typename _Tp>
+    inline bool
+    operator==(const new_allocator<_Tp>&, const new_allocator<_Tp>&)
+    { return true; }
+
+  template<typename _Tp>
+    inline bool
+    operator!=(const new_allocator<_Tp>&, const new_allocator<_Tp>&)
+    { return false; }
+
+} // namespace __gnu_cxx
+
+// ---------------------------------------------------------------------------
+// __allocator_base（GCC: bits/c++allocator.h 的别名）
+// cxx14 适配：C++98 无别名模板（`using __allocator_base = ...`），这里用一个
+// 等价的中转基类；std::allocator 仍以 `public __allocator_base<_Tp>` 原文行
+// 出现。（非 GCC 原文）
+// ---------------------------------------------------------------------------
+template<typename _Tp>
+  class __allocator_base : public __gnu_cxx::new_allocator<_Tp>
+  {
   public:
-	typedef std::size_t size_type;
-	typedef std::ptrdiff_t difference_type;
-	typedef _Tp *pointer;
-	typedef const _Tp *const_pointer;
-	typedef _Tp &reference;
-	typedef const _Tp &const_reference;
-	typedef _Tp value_type;
+    __allocator_base()
+    throw()
+    { }
 
-	template <typename _Tp1>
-	struct rebind
-	{
-		typedef new_allocator<_Tp1> other;
-	};
-
-	new_allocator() throw() {}
-	new_allocator(const new_allocator &) throw() {}
-	template <typename _Tp1>
-	new_allocator(const new_allocator<_Tp1> &) throw() {}
-	~new_allocator() throw() {}
-
-	pointer
-	allocate(size_type __n, const void * = 0)
-	{
-		if (__n > max_size())
-			throw std::bad_alloc();
-		return static_cast<pointer>(::operator new(__n * sizeof(_Tp)));
-	}
-
-	void
-	deallocate(pointer __p, size_type)
-	{
-		::operator delete(__p);
-	}
-
-	size_type
-	max_size() const throw()
-	{
-		return size_type(-1) / sizeof(_Tp);
-	}
-
-	// GCC: pointer address(reference) / const_pointer address(const_reference)
-	// —— C++17 已从 allocator 删除（改 std::addressof），按约定不实现。
-	// GCC: void construct(pointer, ...) / destroy(pointer)
-	// —— C++17 已删除，构造统一走 allocator_traits::construct（见下）。
-};
+    __allocator_base(const __allocator_base& __a)
+    throw()
+    : __gnu_cxx::new_allocator<_Tp>(__a)
+    { }
+  };
 
 // ---------------------------------------------------------------------------
-// allocator（GCC: bits/allocator.h 的 C++14 公开面，去掉 C++17 废弃成员）
+// allocator（GCC: bits/allocator.h 的 C++98 分支，逐字保留）
 // ---------------------------------------------------------------------------
-template <typename _Tp>
-class allocator : public new_allocator<_Tp>
-{
-  public:
-	typedef std::size_t size_type;
-	typedef std::ptrdiff_t difference_type;
-	typedef _Tp *pointer;
-	typedef const _Tp *const_pointer;
-	typedef _Tp &reference;
-	typedef const _Tp &const_reference;
-	typedef _Tp value_type;
+  /**
+   * @brief  The @a standard allocator, as per [20.4].
+   *
+   *  See https://gcc.gnu.org/onlinedocs/libstdc++/manual/memory.html#std.util.memory.allocator
+   *  for further details.
+   *
+   *  @tparam  _Tp  Type of allocated object.
+   */
+  template<typename _Tp>
+    class allocator: public __allocator_base<_Tp>
+    {
+   public:
+      typedef size_t     size_type;
+      typedef ptrdiff_t  difference_type;
+      typedef _Tp*       pointer;
+      typedef const _Tp* const_pointer;
+      typedef _Tp&       reference;
+      typedef const _Tp& const_reference;
+      typedef _Tp        value_type;
 
-	template <typename _Tp1>
-	struct rebind
-	{
-		typedef allocator<_Tp1> other;
-	};
+      template<typename _Tp1>
+        struct rebind
+        { typedef allocator<_Tp1> other; };
 
-	allocator() throw() {}
-	allocator(const allocator &__a) throw()
-		: new_allocator<_Tp>(__a)
-	{
-	}
-	template <typename _Tp1>
-	allocator(const allocator<_Tp1> &) throw()
-	{
-	}
-	~allocator() throw() {}
-};
+      allocator() throw() { }
 
-// 注：GCC 6.4 还有 allocator<void> 特化；C++17 已弃用、容器也用不到
-// （allocator_traits 直接按 value_type 工作），按约定不实现。
+      allocator(const allocator& __a) throw()
+      : __allocator_base<_Tp>(__a) { }
 
-template <typename _T1, typename _T2>
-inline bool
-operator==(const allocator<_T1> &, const allocator<_T2> &) throw()
-{
-	return true;
-}
+      template<typename _Tp1>
+        allocator(const allocator<_Tp1>&) throw() { }
 
-template <typename _Tp>
-inline bool
-operator==(const allocator<_Tp> &, const allocator<_Tp> &) throw()
-{
-	return true;
-}
+      ~allocator() throw() { }
 
-template <typename _T1, typename _T2>
-inline bool
-operator!=(const allocator<_T1> &, const allocator<_T2> &) throw()
-{
-	return false;
-}
+      // Inherit everything else.
+    };
 
-template <typename _Tp>
-inline bool
-operator!=(const allocator<_Tp> &, const allocator<_Tp> &) throw()
-{
-	return false;
-}
+  /// allocator<void> specialization.
+  template<>
+    class allocator<void>
+    {
+    public:
+      typedef size_t      size_type;
+      typedef ptrdiff_t   difference_type;
+      typedef void*       pointer;
+      typedef const void* const_pointer;
+      typedef void        value_type;
+
+      template<typename _Tp1>
+        struct rebind
+        { typedef allocator<_Tp1> other; };
+    };
+
+
+  template<typename _T1, typename _T2>
+    inline bool
+    operator==(const allocator<_T1>&, const allocator<_T2>&)
+    throw()
+    { return true; }
+
+  template<typename _Tp>
+    inline bool
+    operator==(const allocator<_Tp>&, const allocator<_Tp>&)
+    throw()
+    { return true; }
+
+  template<typename _T1, typename _T2>
+    inline bool
+    operator!=(const allocator<_T1>&, const allocator<_T2>&)
+    throw()
+    { return false; }
+
+  template<typename _Tp>
+    inline bool
+    operator!=(const allocator<_Tp>&, const allocator<_Tp>&)
+    throw()
+    { return false; }
+
+  // To implement Option 3 of DR 431.
+  // cxx14 适配：GCC 的默认实参用内建 `__is_empty(_Alloc)`；C++98 用
+  // cxx14::is_empty<_Alloc>::value（等价，非 GCC 原文）。
+  template<typename _Alloc, bool = cxx14::is_empty<_Alloc>::value>
+    struct __alloc_swap
+    { static void _S_do_it(_Alloc&, _Alloc&) throw() { } };
+
+  template<typename _Alloc>
+    struct __alloc_swap<_Alloc, false>
+    {
+      static void
+      _S_do_it(_Alloc& __one, _Alloc& __two) throw()
+      {
+	// Precondition: swappable allocators.
+	if (__one != __two)
+	  swap(__one, __two);
+      }
+    };
+
+  // Optimize for stateless allocators.
+  // cxx14 适配：同上，内建 __is_empty → cxx14::is_empty（非 GCC 原文）。
+  template<typename _Alloc, bool = cxx14::is_empty<_Alloc>::value>
+    struct __alloc_neq
+    {
+      static bool
+      _S_do_it(const _Alloc&, const _Alloc&)
+      { return false; }
+    };
+
+  template<typename _Alloc>
+    struct __alloc_neq<_Alloc, false>
+    {
+      static bool
+      _S_do_it(const _Alloc& __one, const _Alloc& __two)
+      { return __one != __two; }
+    };
 
 // ---------------------------------------------------------------------------
 // __alloc_rebind（GCC: bits/alloc_traits.h）
+// C++98 适配：GCC 用别名模板 __alloc_rebind<A,U>，C++98 用 traits 结构 +
+// ::type（非 GCC 原文）。
 // ---------------------------------------------------------------------------
-template <typename _Alloc, typename _Up>
-struct __alloc_rebind
-{
-	typedef typename _Alloc::template rebind<_Up>::other type;
-};
+template<typename _Alloc, typename _Up>
+  struct __alloc_rebind
+  {
+    typedef typename _Alloc::template rebind<_Up>::other type;
+  };
 
 // ---------------------------------------------------------------------------
 // allocator_traits（GCC: bits/alloc_traits.h，C++98 简化契约）
+//
+// 保真：public 接口按 GCC 原文行落地（allocate/deallocate/max_size/
+// select_on_container_copy_construction/destroy 及其 _S_* 辅助函数）；
+// C++98 无表达式 SFINAE，探测版本统一取 GCC 的 "..." 兜底版本——本库
+// 分配器契约要求五件套 + max_size，故兜底分支即可（非 GCC 原文，逐处标注）。
 // ---------------------------------------------------------------------------
-template <typename _Alloc>
-struct allocator_traits
-{
-	typedef _Alloc allocator_type;
-	typedef typename _Alloc::value_type value_type;
-	typedef typename _Alloc::pointer pointer;
-	typedef typename _Alloc::const_pointer const_pointer;
-	typedef void *void_pointer;
-	typedef const void *const_void_pointer;
-	typedef typename _Alloc::difference_type difference_type;
-	typedef typename _Alloc::size_type size_type;
+template<typename _Alloc>
+  struct allocator_traits
+  {
+    /// The allocator type
+    typedef _Alloc allocator_type;
+    /// The allocated type
+    typedef typename _Alloc::value_type value_type;
+    /// The allocator's pointer type.
+    typedef typename _Alloc::pointer pointer;
+    /// The allocator's const pointer type.
+    typedef typename _Alloc::const_pointer const_pointer;
+    /// The allocator's void pointer type.
+    typedef void* void_pointer;
+    /// The allocator's const void pointer type.
+    typedef const void* const_void_pointer;
+    /// The allocator's difference type
+    typedef typename _Alloc::difference_type difference_type;
+    /// The allocator's size type
+    typedef typename _Alloc::size_type size_type;
 
-	// GCC 用 __detected_or_t 探测；C++98 走简化契约：默认不传播、无状态即相等。
-	typedef cxx14::false_type propagate_on_container_copy_assignment;
-	typedef cxx14::false_type propagate_on_container_move_assignment;
-	typedef cxx14::false_type propagate_on_container_swap;
+    /// How the allocator is propagated on copy assignment
+    typedef cxx14::false_type propagate_on_container_copy_assignment;
+    /// How the allocator is propagated on move assignment
+    typedef cxx14::false_type propagate_on_container_move_assignment;
+    /// How the allocator is propagated on swap
+    typedef cxx14::false_type propagate_on_container_swap;
+    /// Whether all instances of the allocator type compare equal.
+    typedef cxx14::integral_constant<bool, cxx14::is_empty<_Alloc>::value>
+      is_always_equal;
 
-	// GCC: is_always_equal 默认 is_empty<Alloc>（C++14 语义）。
-	template <typename _A>
-	struct _Is_always_equal
-	{
-		static const bool value = cxx14::is_empty<_A>::value;
-	};
-	typedef cxx14::integral_constant<bool, _Is_always_equal<_Alloc>::value>
-		is_always_equal;
+  private:
+    // cxx14 适配：GCC 的 _S_select 用表达式 SFINAE 探测成员；C++98 直接
+    // 选用 "..." 兜底版本（非 GCC 原文）。
+    template<typename _Alloc2>
+      static _Alloc2
+      _S_select(_Alloc2& __a, ...)
+      { return __a; }
 
-	static pointer
-	allocate(_Alloc &__a, size_type __n)
-	{
-		return __a.allocate(__n);
-	}
+  public:
 
-	// GCC 另有 allocate(__a, __n, const_void_pointer) 探测；C++98 简化契约只
-	// 调用两参版本（容器也不依赖 hint 重载）。
-	static void
-	deallocate(_Alloc &__a, pointer __p, size_type __n)
-	{
-		__a.deallocate(__p, __n);
-	}
+    /**
+     *  @brief  Allocate memory.
+     *  @param  __a  An allocator.
+     *  @param  __n  The number of objects to allocate space for.
+     *
+     *  Calls @c a.allocate(n)
+    */
+    static pointer
+    allocate(_Alloc& __a, size_type __n)
+    { return __a.allocate(__n); }
 
-	static size_type
-	max_size(const _Alloc &__a) throw()
-	{
-		return __a.max_size();
-	}
+    /**
+     *  @brief  Deallocate memory.
+     *  @param  __a  An allocator.
+     *  @param  __p  Pointer to the memory to deallocate.
+     *  @param  __n  The number of objects space was allocated for.
+     *
+     *  Calls <tt> a.deallocate(p, n) </tt>
+    */
+    static void
+    deallocate(_Alloc& __a, pointer __p, size_type __n)
+    { __a.deallocate(__p, __n); }
 
-	static _Alloc
-	select_on_container_copy_construction(const _Alloc &__a)
-	{
-		return __a;
-	}
+    /**
+     *  @brief  The maximum supported allocation size
+     *  @param  __a  An allocator.
+     *  @return @c __a.max_size()
+     *
+     *  cxx14 适配：GCC 的 noexcept 说明符 → throw()（C++98）。
+     */
+    static size_type
+    max_size(const _Alloc& __a)
+    throw()
+    { return __a.max_size(); }
 
-	// GCC: template<typename _Up, typename... _Args> construct(alloc, p, args...)
-	// C++98 → 0~8 元固定重载；转发走 variadic::construct::in_place（引用实参
-	// 由 construct_param 正确折叠，值实参 const& 零拷贝）。
-	template <typename _Up>
-	static void
-	construct(_Alloc &, _Up *__p)
-	{
-		::new (static_cast<void *>(__p)) _Up();
-	}
+    /**
+     *  @brief  Obtain an allocator to use when copying a container.
+     *  @param  __rhs  An allocator.
+     *  @return @c __rhs.select_on_container_copy_construction() or @a __rhs
+    */
+    static _Alloc
+    select_on_container_copy_construction(const _Alloc& __rhs)
+    { return _S_select(__rhs, 0); }
 
-	template <typename _Up, typename _A1>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1)
-	{
-		typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
-		_C::in_place(static_cast<void *>(__p), __a1);
-	}
+    // GCC: template<typename _Tp, typename... _Args> construct(...)
+    // C++98 适配：0~8 元固定重载；转发走 variadic::construct::in_place。
+    template<typename _Up>
+      static void
+      construct(_Alloc&, _Up* __p)
+      {
+	::new (static_cast<void *>(__p)) _Up();
+      }
 
-	template <typename _Up, typename _A1, typename _A2>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2)
-	{
-		typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2);
-	}
+    template<typename _Up, typename _A1>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1)
+      {
+	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3)
-	{
-		typedef cxx14::variadic::construct<_Up,
-										  CXX14_TYPELIST_3(_A1, _A2, _A3)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3);
-	}
+    template<typename _Up, typename _A1, typename _A2>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2)
+      {
+	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3,
-			  typename _A4>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3, const _A4 &__a4)
-	{
-		typedef cxx14::variadic::construct<_Up,
-										  CXX14_TYPELIST_4(_A1, _A2, _A3, _A4)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4);
-	}
+    template<typename _Up, typename _A1, typename _A2, typename _A3>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3,
-			  typename _A4, typename _A5>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
-	{
-		typedef cxx14::variadic::construct<
-			_Up, CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5);
-	}
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_4(_A1, _A2, _A3,
+							    _A4)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3,
-			  typename _A4, typename _A5, typename _A6>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-			  const _A6 &__a6)
-	{
-		typedef cxx14::variadic::construct<
-			_Up, CXX14_TYPELIST_6(_A1, _A2, _A3, _A4, _A5, _A6)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-					 __a6);
-	}
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_5(_A1, _A2, _A3,
+							    _A4, _A5)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3,
-			  typename _A4, typename _A5, typename _A6, typename _A7>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-			  const _A6 &__a6, const _A7 &__a7)
-	{
-		typedef cxx14::variadic::construct<
-			_Up, CXX14_TYPELIST_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-					 __a6, __a7);
-	}
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_6(_A1, _A2, _A3,
+							    _A4, _A5, _A6)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
+		     __a6);
+      }
 
-	template <typename _Up, typename _A1, typename _A2, typename _A3,
-			  typename _A4, typename _A5, typename _A6, typename _A7,
-			  typename _A8>
-	static void
-	construct(_Alloc &, _Up *__p, const _A1 &__a1, const _A2 &__a2,
-			  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-			  const _A6 &__a6, const _A7 &__a7, const _A8 &__a8)
-	{
-		typedef cxx14::variadic::construct<
-			_Up,
-			CXX14_TYPELIST_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
-			_C;
-		_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-					 __a6, __a7, __a8);
-	}
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6, typename _A7>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6, const _A7& __a7)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_7(_A1, _A2, _A3,
+							    _A4, _A5, _A6,
+							    _A7)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
+		     __a6, __a7);
+      }
 
-	template <typename _Up>
-	static void
-	destroy(_Alloc &, _Up *__p)
-	{
-		__p->~_Up();
-	}
-};
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6, typename _A7,
+	     typename _A8>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_8(_A1, _A2, _A3,
+							    _A4, _A5, _A6,
+							    _A7, _A8)> _C;
+	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
+		     __a6, __a7, __a8);
+      }
+
+    /**
+     *  @brief  Destroy an object of type @a _Tp
+     *  @param  __a  An allocator.
+     *  @param  __p  Pointer to the object to destroy
+     *
+     *  Calls @c __a.destroy(__p)
+    */
+    template<typename _Tp>
+      static void destroy(_Alloc& __a, _Tp* __p)
+      { _S_destroy(__a, __p, 0); }
+
+  private:
+    // cxx14 适配：GCC 用表达式 SFINAE 探测 allocator 的 destroy 成员；C++98
+    // 无表达式 SFINAE，统一选用 GCC 的 "..." 兜底版本（直接调析构函数），
+    // 因此本库 assign 器契约不要求 destroy 成员（如测试用 counting_allocator）。
+    template<typename _Alloc2, typename _Tp>
+      static void
+      _S_destroy(_Alloc2&, _Tp* __p, ...)
+      { __p->~_Tp(); }
+  };
 
 // GCC: __gnu_cxx::__alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
 // 本库的 C++98 简化契约下它就是 allocator_traits，保留别名便于源码对照。
-template <typename _Alloc>
-struct __alloc_traits : public allocator_traits<_Alloc>
-{
-};
+template<typename _Alloc>
+  struct __alloc_traits : public allocator_traits<_Alloc>
+  {
+  };
 
 // GCC: allocator_traits<A>::rebind_traits<U>（shared_ptr 里用到；容器亦可能用）。
-template <typename _Alloc, typename _Up>
-struct __alloc_rebind_traits
-	: public allocator_traits<typename __alloc_rebind<_Alloc, _Up>::type>
-{
-};
+template<typename _Alloc, typename _Up>
+  struct __alloc_rebind_traits
+  : public allocator_traits<typename __alloc_rebind<_Alloc, _Up>::type>
+  {
+  };
 
 } // namespace container
 } // namespace detail
