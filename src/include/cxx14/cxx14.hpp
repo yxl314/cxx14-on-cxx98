@@ -47,5 +47,7 @@
 // 模板、后声明偏特化是 C++98 合法顺序（见 docs/容器基础设施.md §6）。
 #include <cxx14/container/container.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
+#include <cxx14/memory/memory.hpp>
+#include <cxx14/algorithm/algorithm.hpp>
 
 #endif // _CXX14_CXX14_HPP
