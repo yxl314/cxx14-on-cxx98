@@ -124,6 +124,8 @@ MODULES = [
     ("tuple", ["tuple"], "tuple/tuple.hpp"),
     ("utility", ["utility", "bits/stl_pair.h"], "utility/utility.hpp"),
     ("index_sequence", ["utility"], "utility/index_sequence.hpp"),
+    # W2：future / promise / async / packaged_task（GCC 6.4 <future> C++14 分支）
+    ("future", ["future"], "concurrency/future.hpp"),
     # --- task-44 公共 <memory> 面（实现拆在 detail/memory/，逐文件审计） ---
     ("memory_allocator_traits", ["bits/alloc_traits.h", "bits/allocator.h"],
      "detail/memory/allocator_traits.hpp"),

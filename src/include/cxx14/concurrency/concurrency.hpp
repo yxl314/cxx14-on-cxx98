@@ -26,5 +26,6 @@
 #include <cxx14/concurrency/mutex.hpp>
 #include <cxx14/concurrency/condition_variable.hpp>
 #include <cxx14/concurrency/thread.hpp>
+#include <cxx14/concurrency/future.hpp>
 
 #endif // _CXX14_CONCURRENCY_CONCURRENCY_HPP
