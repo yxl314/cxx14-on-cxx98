@@ -54,7 +54,7 @@ SA(deep_contains, (cxx14::contains<list64, unsigned>::value));
 SA(deep_element,
    (cxx14::detail::same<cxx14::tuple_element<7, list64>::type, bool>::value));
 SA(deep_reverse_size,
-   (cxx14::tuple_size<cxx14::reverse<list64>::type>::value == 64));
+   (cxx14::tuple_size<cxx14::detail::reverse<list64>::type>::value == 64));
 
 /* 重复元素：index_of 取第一次出现；miss 时 value == npos == 表长。 */
 typedef CXX14_TYPELIST_4(char, int, int, double) dup4;

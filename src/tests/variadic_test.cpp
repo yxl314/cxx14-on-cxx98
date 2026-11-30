@@ -234,15 +234,15 @@ CXX14_TEST_STATIC_ASSERT(
 /* ---- reverse ---- */
 CXX14_TEST_STATIC_ASSERT(
   reverse_ok,
-  (cxx14::detail::same<cxx14::reverse<triple>::type,
+  (cxx14::detail::same<cxx14::detail::reverse<triple>::type,
                        CXX14_TYPELIST_3(double, char, int)>::value));
 CXX14_TEST_STATIC_ASSERT(
   reverse_empty,
-  (cxx14::detail::same<cxx14::reverse<cxx14::null_type>::type,
+  (cxx14::detail::same<cxx14::detail::reverse<cxx14::null_type>::type,
                        cxx14::null_type>::value));
 CXX14_TEST_STATIC_ASSERT(
   reverse_one,
-  (cxx14::detail::same<cxx14::reverse<CXX14_TYPELIST_1(int)>::type,
+  (cxx14::detail::same<cxx14::detail::reverse<CXX14_TYPELIST_1(int)>::type,
                        CXX14_TYPELIST_1(int)>::value));
 
 /* ---- concat ---- */

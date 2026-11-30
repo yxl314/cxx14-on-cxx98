@@ -1,0 +1,2147 @@
+#ifndef _CXX14_ALGORITHM_ALGORITHM_HPP
+#define _CXX14_ALGORITHM_ALGORITHM_HPP 1
+
+// ===========================================================================
+// cxx14/algorithm/algorithm.hpp —— <algorithm> 公开面（GCC 6.4 C++14 源改造）
+//
+// 来源（third_party/gcc-6.4 只读参考）：
+//   bits/stl_algobase.h（1423）、bits/stl_algo.h（5582）、bits/stl_heap.h（540）
+// 复用：detail/container/algorithm.hpp 已从 GCC 原文改造的
+//   copy/copy_backward/copy_n/fill/fill_n/equal/lexicographical_compare/
+//   iter_swap/swap_ranges/min/max/find/find_if/count/count_if/
+//   lower_bound/upper_bound/equal_range/binary_search/
+//   make_heap/push_heap/pop_heap/sort_heap 及 __push_heap/__adjust_heap/
+//   __make_heap/__pop_heap/__sort_heap；本头不重复定义这些实体。
+//
+// C++14 → C++98 词汇替换（逐段结构保留）：
+//   - constexpr/noexcept 去掉；C++17 execution policy、C++20 ranges、
+//     initializer_list 重载不做；
+//   - C++14 的 move 重载（std::move/std::move_backward）在 C++98 无右值：
+//     保留算法名与结构，元素搬运退化为拷贝（本库 tag 移动只在容器级提供，
+//     文档化差异见 docs/algorithm_numeric_对齐.md）；
+//   - GCC __introsort_loop/__unguarded_partition/__insertion_sort/
+//     __final_insertion_sort/__move_median_to_first/__lg、__adjust_heap/
+//     __is_heap 等内部函数保留原名与结构；__move_merge(_adaptive) 改名为
+//     __copy_merge（C++98 无 move 语义），结构不变；
+//   - random_shuffle：GCC 6.4 仍提供（C++14 起弃用），按 C++14 口径保留，
+//     内部使用 std::rand（<cstdlib>）——与 GCC 原文一致；shuffle 用 C++98
+//     的随机数引擎适配（接受任何提供 operator()(n) 的引擎）。
+//   - SFINAE `_RequireInputIter` 等约束用 C++98 整型 tag 分派近似；不合法
+//     实参的诊断与 GCC 不同，语义对合法实参一致。
+// ===========================================================================
+
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/detail/container/iterator.hpp>
+#include <cxx14/detail/container/pair.hpp>
+#include <cxx14/detail/container/functional.hpp>
+#include <cxx14/detail/container/algorithm.hpp>
+
+namespace cxx14
+{
+
+// GCC 原文中这些内部函数按文件顺序定义；C++98 单头需要在首次使用前声明。
+template<typename _RandomAccessIterator, typename _Compare>
+void __partial_sort(_RandomAccessIterator, _RandomAccessIterator,
+		    _RandomAccessIterator, _Compare);
+template<typename _ForwardIterator, typename _Compare>
+_ForwardIterator __is_sorted_until(_ForwardIterator, _ForwardIterator,
+				   _Compare);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator __merge(_InputIterator1, _InputIterator1,
+			_InputIterator2, _InputIterator2,
+			_OutputIterator, _Compare);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator __set_union(_InputIterator1, _InputIterator1,
+			    _InputIterator2, _InputIterator2,
+			    _OutputIterator, _Compare);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator __set_intersection(_InputIterator1, _InputIterator1,
+				   _InputIterator2, _InputIterator2,
+				   _OutputIterator, _Compare);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator __set_difference(_InputIterator1, _InputIterator1,
+				 _InputIterator2, _InputIterator2,
+				 _OutputIterator, _Compare);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator __set_symmetric_difference(_InputIterator1, _InputIterator1,
+					   _InputIterator2, _InputIterator2,
+					   _OutputIterator, _Compare);
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+_ForwardIterator1 search(_ForwardIterator1, _ForwardIterator1,
+			 _ForwardIterator2, _ForwardIterator2);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+_OutputIterator merge(_InputIterator1, _InputIterator1,
+		      _InputIterator2, _InputIterator2, _OutputIterator);
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator merge(_InputIterator1, _InputIterator1,
+		      _InputIterator2, _InputIterator2, _OutputIterator,
+		      _Compare);
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2,
+	 typename _BidirectionalIterator3, typename _Compare>
+_BidirectionalIterator3 __merge_backward(_BidirectionalIterator1,
+					 _BidirectionalIterator1,
+					 _BidirectionalIterator2,
+					 _BidirectionalIterator2,
+					 _BidirectionalIterator3, _Compare);
+template<typename _ForwardIterator, typename _Compare>
+pair<_ForwardIterator, _ForwardIterator>
+__minmax_element(_ForwardIterator, _ForwardIterator, _Compare);
+
+// 0. 迭代器类别 tag：复用 detail/container/iterator.hpp 已提供的
+//    cxx14::__iterator_category（GCC: std::__iterator_category）。
+
+// GCC: std::__lg（bits/stl_algobase.h）
+inline int
+__lg(int __n)
+{ return sizeof(int) * 8 - 1 - __builtin_clz(__n); }
+
+inline long
+__lg(long __n)
+{ return sizeof(long) * 8 - 1 - __builtin_clzl(__n); }
+
+// GCC: std::__copy_n（bits/stl_algo.h 内部 copy_n；公开 copy_n 已在支撑层）
+template<typename _InputIterator, typename _Size, typename _OutputIterator>
+_OutputIterator
+__copy_n(_InputIterator __first, _Size __n, _OutputIterator __result,
+	 input_iterator_tag)
+{
+  for (; __n > 0; --__n)
+    {
+      *__result = *__first;
+      ++__first; ++__result;
+    }
+  return __result;
+}
+
+template<typename _RandomAccessIterator, typename _Size,
+	 typename _OutputIterator>
+_OutputIterator
+__copy_n(_RandomAccessIterator __first, _Size __n, _OutputIterator __result,
+	 random_access_iterator_tag)
+{ return cxx14::copy(__first, __first + __n, __result); }
+
+// GCC: std::__reverse（bits/stl_algo.h）
+template<typename _BidirectionalIterator>
+void
+__reverse(_BidirectionalIterator __first, _BidirectionalIterator __last,
+	  bidirectional_iterator_tag)
+{
+  while (true)
+    if (__first == __last || __first == --__last)
+      return;
+    else
+      {
+	cxx14::iter_swap(__first, __last);
+	++__first;
+      }
+}
+
+template<typename _RandomAccessIterator>
+void
+__reverse(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	  random_access_iterator_tag)
+{
+  if (__first == __last)
+    return;
+  --__last;
+  while (__first < __last)
+    {
+      cxx14::iter_swap(__first, __last);
+      ++__first; --__last;
+    }
+}
+
+template<typename _BidirectionalIterator>
+inline void
+reverse(_BidirectionalIterator __first, _BidirectionalIterator __last)
+{
+  cxx14::__reverse(__first, __last,
+		   cxx14::__iterator_category(__first));
+}
+
+template<typename _BidirectionalIterator, typename _OutputIterator>
+_OutputIterator
+reverse_copy(_BidirectionalIterator __first, _BidirectionalIterator __last,
+	     _OutputIterator __result)
+{
+  while (__first != __last)
+    {
+      --__last;
+      *__result = *__last;
+      ++__result;
+    }
+  return __result;
+}
+
+// GCC: std::__find_if / __find_if_not（bits/stl_algo.h）
+template<typename _InputIterator, typename _Predicate>
+_InputIterator
+__find_if(_InputIterator __first, _InputIterator __last, _Predicate __pred,
+	  input_iterator_tag)
+{
+  while (__first != __last && !__pred(*__first))
+    ++__first;
+  return __first;
+}
+
+template<typename _RandomAccessIterator, typename _Predicate>
+_RandomAccessIterator
+__find_if(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	  _Predicate __pred, random_access_iterator_tag)
+{
+  typename iterator_traits<_RandomAccessIterator>::difference_type __trip_count
+    = (__last - __first) >> 2;
+  for (; __trip_count > 0; --__trip_count)
+    {
+      if (__pred(*__first)) return __first;
+      ++__first;
+      if (__pred(*__first)) return __first;
+      ++__first;
+      if (__pred(*__first)) return __first;
+      ++__first;
+      if (__pred(*__first)) return __first;
+      ++__first;
+    }
+  switch (__last - __first)
+    {
+    case 3:
+      if (__pred(*__first)) return __first;
+      ++__first;
+      // fall through
+    case 2:
+      if (__pred(*__first)) return __first;
+      ++__first;
+      // fall through
+    case 1:
+      if (__pred(*__first)) return __first;
+      ++__first;
+      // fall through
+    default:
+      break;
+    }
+  return __last;
+}
+
+template<typename _InputIterator, typename _Predicate>
+inline _InputIterator
+__find_if(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{
+  return cxx14::__find_if(__first, __last, __pred,
+			  cxx14::__iterator_category(__first));
+}
+
+template<typename _InputIterator, typename _Predicate>
+_InputIterator
+__find_if_not(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{
+  while (__first != __last && __pred(*__first))
+    ++__first;
+  return __first;
+}
+
+// ---------------------------------------------------------------------------
+// 1. 非修改序列算法（GCC: bits/stl_algo.h）
+// ---------------------------------------------------------------------------
+template<typename _InputIterator, typename _Predicate>
+inline bool
+all_of(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{ return cxx14::__find_if_not(__first, __last, __pred) == __last; }
+
+template<typename _InputIterator, typename _Predicate>
+inline bool
+any_of(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{ return cxx14::__find_if(__first, __last, __pred) != __last; }
+
+template<typename _InputIterator, typename _Predicate>
+inline bool
+none_of(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{ return cxx14::__find_if(__first, __last, __pred) == __last; }
+
+template<typename _InputIterator, typename _Function>
+_Function
+for_each(_InputIterator __first, _InputIterator __last, _Function __f)
+{
+  for (; __first != __last; ++__first)
+    __f(*__first);
+  return __f;
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+_ForwardIterator1
+__find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	   _ForwardIterator2 __first2, _ForwardIterator2 __last2,
+	   forward_iterator_tag, forward_iterator_tag)
+{
+  if (__first2 == __last2)
+    return __last1;
+  _ForwardIterator1 __result = __last1;
+  while (1)
+    {
+      _ForwardIterator1 __new_result
+	= cxx14::search(__first1, __last1, __first2, __last2);
+      if (__new_result == __last1)
+	return __result;
+      __result = __new_result;
+      __first1 = __new_result;
+      ++__first1;
+    }
+}
+
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
+_BidirectionalIterator1
+__find_end(_BidirectionalIterator1 __first1, _BidirectionalIterator1 __last1,
+	   _BidirectionalIterator2 __first2, _BidirectionalIterator2 __last2,
+	   bidirectional_iterator_tag, bidirectional_iterator_tag)
+{
+  if (__first2 == __last2) return __last1;
+  _BidirectionalIterator1 __result = __last1;
+  while (true)
+    {
+      _BidirectionalIterator1 __new_result
+	= cxx14::search(__first1, __last1, __first2, __last2);
+      if (__new_result == __last1) return __result;
+      __result = __new_result;
+      __first1 = __new_result;
+      ++__first1;
+    }
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+inline _ForwardIterator1
+find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	 _ForwardIterator2 __first2, _ForwardIterator2 __last2)
+{
+  return cxx14::__find_end(__first1, __last1, __first2, __last2,
+			   cxx14::__iterator_category(__first1),
+			   cxx14::__iterator_category(__first2));
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+_ForwardIterator1
+__find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	   _ForwardIterator2 __first2, _ForwardIterator2 __last2,
+	   _BinaryPredicate __comp, bidirectional_iterator_tag,
+	   bidirectional_iterator_tag)
+{
+  return cxx14::__find_end(__first1, __last1, __first2, __last2, __comp,
+			   forward_iterator_tag(), forward_iterator_tag());
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+inline _ForwardIterator1
+find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	 _ForwardIterator2 __first2, _ForwardIterator2 __last2,
+	 _BinaryPredicate __comp)
+{
+  return cxx14::__find_end(__first1, __last1, __first2, __last2, __comp,
+			   cxx14::__iterator_category(__first1),
+			   cxx14::__iterator_category(__first2));
+}
+
+template<typename _InputIterator, typename _ForwardIterator>
+inline _InputIterator
+find_first_of(_InputIterator __first1, _InputIterator __last1,
+	      _ForwardIterator __first2, _ForwardIterator __last2)
+{
+  for (; __first1 != __last1; ++__first1)
+    for (_ForwardIterator __iter = __first2; __iter != __last2; ++__iter)
+      if (*__first1 == *__iter)
+	return __first1;
+  return __last1;
+}
+
+template<typename _InputIterator, typename _ForwardIterator,
+	 typename _BinaryPredicate>
+_InputIterator
+find_first_of(_InputIterator __first1, _InputIterator __last1,
+	      _ForwardIterator __first2, _ForwardIterator __last2,
+	      _BinaryPredicate __comp)
+{
+  for (; __first1 != __last1; ++__first1)
+    for (_ForwardIterator __iter = __first2; __iter != __last2; ++__iter)
+      if (__comp(*__first1, *__iter))
+	return __first1;
+  return __last1;
+}
+
+template<typename _ForwardIterator>
+inline _ForwardIterator
+adjacent_find(_ForwardIterator __first, _ForwardIterator __last)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __next = __first;
+  while (++__next != __last)
+    {
+      if (*__first == *__next) return __first;
+      __first = __next;
+    }
+  return __last;
+}
+
+template<typename _ForwardIterator, typename _BinaryPredicate>
+_ForwardIterator
+adjacent_find(_ForwardIterator __first, _ForwardIterator __last,
+	      _BinaryPredicate __binary_pred)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __next = __first;
+  while (++__next != __last)
+    {
+      if (__binary_pred(*__first, *__next)) return __first;
+      __first = __next;
+    }
+  return __last;
+}
+
+template<typename _InputIterator1, typename _InputIterator2>
+pair<_InputIterator1, _InputIterator2>
+mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2)
+{
+  while (__first1 != __last1 && *__first1 == *__first2)
+    { ++__first1; ++__first2; }
+  return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _BinaryPredicate>
+pair<_InputIterator1, _InputIterator2>
+mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2, _BinaryPredicate __predicate)
+{
+  while (__first1 != __last1 && __predicate(*__first1, *__first2))
+    { ++__first1; ++__first2; }
+  return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _BinaryPredicate>
+pair<_InputIterator1, _InputIterator2>
+mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2, _InputIterator2 __last2,
+	 _BinaryPredicate __predicate)
+{
+  while (__first1 != __last1 && __first2 != __last2
+	 && __predicate(*__first1, *__first2))
+    { ++__first1; ++__first2; }
+  return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+_ForwardIterator1
+search(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+       _ForwardIterator2 __first2, _ForwardIterator2 __last2)
+{
+  if (__first2 == __last2) return __first1;
+  _ForwardIterator2 __next = __first2;
+  ++__next;
+  if (__next == __last2)
+    return cxx14::find(__first1, __last1, *__first2);
+  while (__first1 != __last1)
+    {
+      __first1 = cxx14::find(__first1, __last1, *__first2);
+      if (__first1 == __last1) return __last1;
+      _ForwardIterator1 __p1 = __first1;
+      _ForwardIterator2 __p2 = __first2;
+      ++__p1; ++__p2;
+      while (__p1 != __last1 && __p2 != __last2 && *__p1 == *__p2)
+	{ ++__p1; ++__p2; }
+      if (__p2 == __last2) return __first1;
+      ++__first1;
+    }
+  return __last1;
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+_ForwardIterator1
+search(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+       _ForwardIterator2 __first2, _ForwardIterator2 __last2,
+       _BinaryPredicate __predicate)
+{
+  if (__first2 == __last2) return __first1;
+  _ForwardIterator2 __next = __first2;
+  ++__next;
+  if (__next == __last2)
+    {
+      while (__first1 != __last1 && !__predicate(*__first1, *__first2))
+	++__first1;
+      return __first1;
+    }
+  while (__first1 != __last1)
+    {
+      while (__first1 != __last1 && !__predicate(*__first1, *__first2))
+	++__first1;
+      if (__first1 == __last1) return __last1;
+      _ForwardIterator1 __p1 = __first1;
+      _ForwardIterator2 __p2 = __first2;
+      ++__p1; ++__p2;
+      while (__p1 != __last1 && __p2 != __last2
+	     && __predicate(*__p1, *__p2))
+	{ ++__p1; ++__p2; }
+      if (__p2 == __last2) return __first1;
+      ++__first1;
+    }
+  return __last1;
+}
+
+template<typename _ForwardIterator, typename _Integer, typename _Tp>
+_ForwardIterator
+search_n(_ForwardIterator __first, _ForwardIterator __last,
+	 _Integer __count, const _Tp& __val)
+{
+  if (__count <= 0) return __first;
+  __first = cxx14::find(__first, __last, __val);
+  while (__first != __last)
+    {
+      _Integer __n = __count - 1;
+      _ForwardIterator __i = __first;
+      ++__i;
+      while (__i != __last && __n != 0 && *__i == __val)
+	{ ++__i; --__n; }
+      if (__n == 0) return __first;
+      if (__i == __last) return __last;
+      __first = cxx14::find(__i, __last, __val);
+    }
+  return __last;
+}
+
+template<typename _ForwardIterator, typename _Integer, typename _Tp,
+	 typename _BinaryPredicate>
+_ForwardIterator
+search_n(_ForwardIterator __first, _ForwardIterator __last,
+	 _Integer __count, const _Tp& __val, _BinaryPredicate __binary_pred)
+{
+  if (__count <= 0) return __first;
+  while (__first != __last)
+    {
+      if (__binary_pred(*__first, __val)) break;
+      ++__first;
+    }
+  while (__first != __last)
+    {
+      _Integer __n = __count - 1;
+      _ForwardIterator __i = __first;
+      ++__i;
+      while (__i != __last && __n != 0 && __binary_pred(*__i, __val))
+	{ ++__i; --__n; }
+      if (__n == 0) return __first;
+      if (__i == __last) return __last;
+      while (__i != __last)
+	{
+	  if (__binary_pred(*__i, __val)) break;
+	  ++__i;
+	}
+      __first = __i;
+    }
+  return __last;
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+bool
+is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	       _ForwardIterator2 __first2)
+{
+  typedef typename iterator_traits<_ForwardIterator1>::difference_type _D;
+  const _D __d1 = cxx14::distance(__first1, __last1);
+  for (_ForwardIterator1 __i = __first1; __i != __last1; ++__i)
+    {
+      // 已检查过的等价值跳过（避免重复计数）
+      _ForwardIterator1 __scan = __first1;
+      bool __seen = false;
+      for (; __scan != __i; ++__scan)
+	if (*__scan == *__i) { __seen = true; break; }
+      if (__seen) continue;
+      _D __c1 = 0;
+      for (_ForwardIterator1 __j = __first1; __j != __last1; ++__j)
+	if (*__j == *__i) ++__c1;
+      _D __c2 = 0;
+      _ForwardIterator2 __k = __first2;
+      for (_D __n = 0; __n < __d1; ++__n, ++__k)
+	if (*__k == *__i) ++__c2;
+      if (__c1 != __c2) return false;
+    }
+  return true;
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+bool
+is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	       _ForwardIterator2 __first2, _BinaryPredicate __pred)
+{
+  typedef typename iterator_traits<_ForwardIterator1>::difference_type _D;
+  const _D __d1 = cxx14::distance(__first1, __last1);
+  for (_ForwardIterator1 __i = __first1; __i != __last1; ++__i)
+    {
+      _ForwardIterator1 __scan = __first1;
+      bool __seen = false;
+      for (; __scan != __i; ++__scan)
+	if (__pred(*__scan, *__i)) { __seen = true; break; }
+      if (__seen) continue;
+      _D __c1 = 0;
+      for (_ForwardIterator1 __j = __first1; __j != __last1; ++__j)
+	if (__pred(*__j, *__i)) ++__c1;
+      _D __c2 = 0;
+      _ForwardIterator2 __k = __first2;
+      for (_D __n = 0; __n < __d1; ++__n, ++__k)
+	if (__pred(*__k, *__i)) ++__c2;
+      if (__c1 != __c2) return false;
+    }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// 2. 修改序列算法（GCC: bits/stl_algo.h）
+// ---------------------------------------------------------------------------
+template<typename _InputIterator, typename _OutputIterator,
+	 typename _Predicate>
+_OutputIterator
+copy_if(_InputIterator __first, _InputIterator __last,
+	_OutputIterator __result, _Predicate __pred)
+{
+  for (; __first != __last; ++__first)
+    if (__pred(*__first))
+      { *__result = *__first; ++__result; }
+  return __result;
+}
+
+// GCC: std::move（C++14 bits/stl_algobase.h；C++98 无右值，按元素拷贝保住
+// 算法结构与返回语义，文档化差异）
+template<typename _InputIterator, typename _OutputIterator>
+_OutputIterator
+move(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
+{
+  for (; __first != __last; ++__first, ++__result)
+    *__result = *__first;
+  return __result;
+}
+
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
+_BidirectionalIterator2
+move_backward(_BidirectionalIterator1 __first,
+	      _BidirectionalIterator1 __last,
+	      _BidirectionalIterator2 __result)
+{
+  while (__first != __last)
+    {
+      --__last; --__result;
+      *__result = *__last;
+    }
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator,
+	 typename _UnaryOperation>
+_OutputIterator
+transform(_InputIterator __first, _InputIterator __last,
+	  _OutputIterator __result, _UnaryOperation __unary_op)
+{
+  for (; __first != __last; ++__first, ++__result)
+    *__result = __unary_op(*__first);
+  return __result;
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _BinaryOperation>
+_OutputIterator
+transform(_InputIterator1 __first1, _InputIterator1 __last1,
+	  _InputIterator2 __first2, _OutputIterator __result,
+	  _BinaryOperation __binary_op)
+{
+  for (; __first1 != __last1; ++__first1, ++__first2, ++__result)
+    *__result = __binary_op(*__first1, *__first2);
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Generator>
+void
+generate(_ForwardIterator __first, _ForwardIterator __last,
+	 _Generator __gen)
+{
+  for (; __first != __last; ++__first)
+    *__first = __gen();
+}
+
+template<typename _OutputIterator, typename _Size, typename _Generator>
+_OutputIterator
+generate_n(_OutputIterator __first, _Size __n, _Generator __gen)
+{
+  for (; __n > 0; --__n, ++__first)
+    *__first = __gen();
+  return __first;
+}
+
+template<typename _ForwardIterator, typename _Tp>
+_ForwardIterator
+remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __value)
+{
+  __first = cxx14::find(__first, __last, __value);
+  if (__first == __last) return __first;
+  _ForwardIterator __result = __first;
+  ++__first;
+  for (; __first != __last; ++__first)
+    if (!(*__first == __value))
+      { *__result = *__first; ++__result; }
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Predicate>
+_ForwardIterator
+remove_if(_ForwardIterator __first, _ForwardIterator __last,
+	  _Predicate __pred)
+{
+  __first = cxx14::__find_if(__first, __last, __pred);
+  if (__first == __last) return __first;
+  _ForwardIterator __result = __first;
+  ++__first;
+  for (; __first != __last; ++__first)
+    if (!__pred(*__first))
+      { *__result = *__first; ++__result; }
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator, typename _Tp>
+_OutputIterator
+remove_copy(_InputIterator __first, _InputIterator __last,
+	    _OutputIterator __result, const _Tp& __value)
+{
+  for (; __first != __last; ++__first)
+    if (!(*__first == __value))
+      { *__result = *__first; ++__result; }
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator,
+	 typename _Predicate>
+_OutputIterator
+remove_copy_if(_InputIterator __first, _InputIterator __last,
+	       _OutputIterator __result, _Predicate __pred)
+{
+  for (; __first != __last; ++__first)
+    if (!__pred(*__first))
+      { *__result = *__first; ++__result; }
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Tp>
+void
+replace(_ForwardIterator __first, _ForwardIterator __last,
+	const _Tp& __old_value, const _Tp& __new_value)
+{
+  for (; __first != __last; ++__first)
+    if (*__first == __old_value)
+      *__first = __new_value;
+}
+
+template<typename _ForwardIterator, typename _Predicate, typename _Tp>
+void
+replace_if(_ForwardIterator __first, _ForwardIterator __last,
+	   _Predicate __pred, const _Tp& __new_value)
+{
+  for (; __first != __last; ++__first)
+    if (__pred(*__first))
+      *__first = __new_value;
+}
+
+template<typename _InputIterator, typename _OutputIterator, typename _Tp>
+_OutputIterator
+replace_copy(_InputIterator __first, _InputIterator __last,
+	     _OutputIterator __result,
+	     const _Tp& __old_value, const _Tp& __new_value)
+{
+  for (; __first != __last; ++__first, ++__result)
+    *__result = *__first == __old_value ? __new_value : *__first;
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator,
+	 typename _Predicate, typename _Tp>
+_OutputIterator
+replace_copy_if(_InputIterator __first, _InputIterator __last,
+		_OutputIterator __result,
+		_Predicate __pred, const _Tp& __new_value)
+{
+  for (; __first != __last; ++__first, ++__result)
+    *__result = __pred(*__first) ? __new_value : *__first;
+  return __result;
+}
+
+// GCC: std::__rotate（bits/stl_algo.h；forward 用 gcd 环移动，均保留结构）
+template<typename _ForwardIterator>
+_ForwardIterator
+__rotate(_ForwardIterator __first, _ForwardIterator __middle,
+	 _ForwardIterator __last, forward_iterator_tag)
+{
+  if (__first == __middle) return __last;
+  if (__middle == __last) return __first;
+
+  _ForwardIterator __first2 = __middle;
+  do
+    {
+      cxx14::iter_swap(__first, __first2);
+      ++__first; ++__first2;
+      if (__first == __middle)
+	__middle = __first2;
+    }
+  while (__first2 != __last);
+
+  _ForwardIterator __ret = __first;
+  __first2 = __middle;
+  while (__first2 != __last)
+    {
+      cxx14::iter_swap(__first, __first2);
+      ++__first; ++__first2;
+      if (__first == __middle)
+	__middle = __first2;
+      else if (__first2 == __last)
+	__first2 = __middle;
+    }
+  return __ret;
+}
+
+template<typename _BidirectionalIterator>
+_BidirectionalIterator
+__rotate(_BidirectionalIterator __first, _BidirectionalIterator __middle,
+	 _BidirectionalIterator __last, bidirectional_iterator_tag)
+{
+  if (__first == __middle) return __last;
+  if (__middle == __last) return __first;
+  cxx14::__reverse(__first, __middle, bidirectional_iterator_tag());
+  cxx14::__reverse(__middle, __last, bidirectional_iterator_tag());
+  while (__first != __middle && __middle != __last)
+    {
+      cxx14::iter_swap(__first, --__last);
+      ++__first;
+    }
+  if (__first == __middle)
+    {
+      cxx14::__reverse(__middle, __last, bidirectional_iterator_tag());
+      return __last;
+    }
+  else
+    {
+      cxx14::__reverse(__first, __middle, bidirectional_iterator_tag());
+      return __first;
+    }
+}
+
+template<typename _RandomAccessIterator>
+_RandomAccessIterator
+__rotate(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	 _RandomAccessIterator __last, random_access_iterator_tag)
+{
+  if (__first == __middle) return __last;
+  if (__middle == __last) return __first;
+  cxx14::__reverse(__first, __middle, random_access_iterator_tag());
+  cxx14::__reverse(__middle, __last, random_access_iterator_tag());
+  cxx14::__reverse(__first, __last, random_access_iterator_tag());
+  return __first + (__last - __middle);
+}
+
+template<typename _ForwardIterator>
+inline _ForwardIterator
+rotate(_ForwardIterator __first, _ForwardIterator __middle,
+       _ForwardIterator __last)
+{
+  return cxx14::__rotate(__first, __middle, __last,
+			 cxx14::__iterator_category(__first));
+}
+
+template<typename _ForwardIterator, typename _OutputIterator>
+_OutputIterator
+rotate_copy(_ForwardIterator __first, _ForwardIterator __middle,
+	    _ForwardIterator __last, _OutputIterator __result)
+{
+  _OutputIterator __r = cxx14::copy(__middle, __last, __result);
+  return cxx14::copy(__first, __middle, __r);
+}
+
+// random_shuffle（GCC 6.4 仍提供；C++14 起弃用，保留并按原文用 rand）
+template<typename _RandomAccessIterator>
+void
+random_shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{
+  if (__first == __last) return;
+  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
+    cxx14::iter_swap(__i, __first + (::std::rand() % ((__i - __first) + 1)));
+}
+
+template<typename _RandomAccessIterator, typename _RandomNumberGenerator>
+void
+random_shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	       _RandomNumberGenerator& __rand)
+{
+  if (__first == __last) return;
+  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
+    cxx14::iter_swap(__i, __first + (__rand((__i - __first) + 1)));
+}
+
+// shuffle（C++11；GCC 6.4 用 uniform_int_distribution。C++98 适配：引擎
+// 接受 operator()(n) 的 0..n-1 均匀整数——本库测试用自写引擎验证分布性质）
+template<typename _RandomAccessIterator, typename _UniformRandomNumberGenerator>
+void
+shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	_UniformRandomNumberGenerator& __g)
+{
+  if (__first == __last) return;
+  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
+    cxx14::iter_swap(__i, __first + __g((__i - __first) + 1));
+}
+
+template<typename _ForwardIterator>
+_ForwardIterator
+unique(_ForwardIterator __first, _ForwardIterator __last)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (!(*__result == *__first))
+      { ++__result; *__result = *__first; }
+  ++__result;
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _BinaryPredicate>
+_ForwardIterator
+unique(_ForwardIterator __first, _ForwardIterator __last,
+       _BinaryPredicate __binary_pred)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (!__binary_pred(*__result, *__first))
+      { ++__result; *__result = *__first; }
+  ++__result;
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator>
+_OutputIterator
+unique_copy(_InputIterator __first, _InputIterator __last,
+	    _OutputIterator __result)
+{
+  if (__first == __last) return __result;
+  typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
+  _ValueType __value = *__first;
+  *__result = __value;
+  while (++__first != __last)
+    if (!(__value == *__first))
+      { __value = *__first; ++__result; *__result = __value; }
+  ++__result;
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator,
+	 typename _BinaryPredicate>
+_OutputIterator
+unique_copy(_InputIterator __first, _InputIterator __last,
+	    _OutputIterator __result, _BinaryPredicate __binary_pred)
+{
+  if (__first == __last) return __result;
+  typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
+  _ValueType __value = *__first;
+  *__result = __value;
+  while (++__first != __last)
+    if (!__binary_pred(__value, *__first))
+      { __value = *__first; ++__result; *__result = __value; }
+  ++__result;
+  return __result;
+}
+
+// ---------------------------------------------------------------------------
+// 3. 划分（GCC: bits/stl_algo.h）
+// ---------------------------------------------------------------------------
+template<typename _ForwardIterator, typename _Predicate>
+_ForwardIterator
+partition(_ForwardIterator __first, _ForwardIterator __last,
+	  _Predicate __pred)
+{
+  __first = cxx14::__find_if_not(__first, __last, __pred);
+  if (__first == __last) return __first;
+  _ForwardIterator __next = __first;
+  while (++__next != __last)
+    {
+      if (__pred(*__next))
+	{
+	  cxx14::iter_swap(__first, __next);
+	  ++__first;
+	}
+    }
+  return __first;
+}
+
+template<typename _ForwardIterator, typename _Predicate>
+bool
+is_partitioned(_ForwardIterator __first, _ForwardIterator __last,
+	       _Predicate __pred)
+{
+  __first = cxx14::__find_if_not(__first, __last, __pred);
+  return cxx14::__find_if(__first, __last, __pred) == __last;
+}
+
+template<typename _ForwardIterator, typename _Predicate>
+_ForwardIterator
+partition_point(_ForwardIterator __first, _ForwardIterator __last,
+		_Predicate __pred)
+{
+  typedef typename iterator_traits<_ForwardIterator>::difference_type _D;
+  _D __len = cxx14::distance(__first, __last);
+  while (__len > 0)
+    {
+      _D __half = __len >> 1;
+      _ForwardIterator __middle = __first;
+      cxx14::advance(__middle, __half);
+      if (__pred(*__middle))
+	{
+	  __first = __middle;
+	  ++__first;
+	  __len = __len - __half - 1;
+	}
+      else
+	__len = __half;
+    }
+  return __first;
+}
+
+template<typename _InputIterator, typename _OutputIterator1,
+	 typename _OutputIterator2, typename _Predicate>
+pair<_OutputIterator1, _OutputIterator2>
+partition_copy(_InputIterator __first, _InputIterator __last,
+	       _OutputIterator1 __out_true, _OutputIterator2 __out_false,
+	       _Predicate __pred)
+{
+  for (; __first != __last; ++__first)
+    if (__pred(*__first))
+      { *__out_true = *__first; ++__out_true; }
+    else
+      { *__out_false = *__first; ++__out_false; }
+  return pair<_OutputIterator1, _OutputIterator2>(__out_true, __out_false);
+}
+
+// GCC: __stable_partition_adaptive（C++98 版用临时缓冲区，结构与 GCC 一致）
+template<typename _ForwardIterator, typename _Predicate, typename _Distance,
+	 typename _Pointer>
+_ForwardIterator
+__stable_partition_adaptive(_ForwardIterator __first, _ForwardIterator __last,
+			    _Predicate __pred, _Distance __len,
+			    _Pointer __buffer, _Distance __buffer_size)
+{
+  if (__len == 1) return __first;
+  if (__len <= __buffer_size)
+    {
+      _ForwardIterator __result1 = __first;
+      _Pointer __result2 = __buffer;
+      for (_ForwardIterator __i = __first; __i != __last; ++__i)
+	if (__pred(*__i))
+	  { *__result1 = *__i; ++__result1; }
+	else
+	  { *__result2 = *__i; ++__result2; }
+      cxx14::copy(__buffer, __result2, __result1);
+      return __result1;
+    }
+  _Distance __half = __len / 2;
+  _ForwardIterator __middle = __first;
+  cxx14::advance(__middle, __half);
+  _ForwardIterator __left
+    = cxx14::__stable_partition_adaptive(__first, __middle, __pred,
+					 __half, __buffer, __buffer_size);
+  _ForwardIterator __right
+    = cxx14::__stable_partition_adaptive(__middle, __last, __pred,
+					 __len - __half,
+					 __buffer, __buffer_size);
+  return cxx14::rotate(__left, __middle, __right);
+}
+
+template<typename _ForwardIterator, typename _Predicate>
+_ForwardIterator
+__stable_partition_impl(_ForwardIterator __first, _ForwardIterator __last,
+			_Predicate __pred, forward_iterator_tag)
+{
+  typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
+  typedef typename iterator_traits<_ForwardIterator>::difference_type _Distance;
+  _Distance __len = cxx14::distance(__first, __last);
+  _ValueType* __buffer = new _ValueType[__len];
+  try
+    {
+      _ForwardIterator __res
+	= cxx14::__stable_partition_adaptive(__first, __last, __pred,
+					     __len, __buffer, __len);
+      delete[] __buffer;
+      return __res;
+    }
+  catch (...)
+    {
+      delete[] __buffer;
+      throw;
+    }
+}
+
+template<typename _BidirectionalIterator, typename _Predicate>
+_BidirectionalIterator
+__stable_partition_impl(_BidirectionalIterator __first,
+			_BidirectionalIterator __last,
+			_Predicate __pred, bidirectional_iterator_tag)
+{
+  return cxx14::__stable_partition_impl(__first, __last, __pred,
+					forward_iterator_tag());
+}
+
+template<typename _ForwardIterator, typename _Predicate>
+inline _ForwardIterator
+stable_partition(_ForwardIterator __first, _ForwardIterator __last,
+		 _Predicate __pred)
+{
+  return cxx14::__stable_partition_impl(__first, __last, __pred,
+					cxx14::__iterator_category(__first));
+}
+
+// ---------------------------------------------------------------------------
+// 4. 排序（GCC: bits/stl_algo.h 的 introsort/插入排序/堆选择）
+// ---------------------------------------------------------------------------
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__move_median_to_first(_RandomAccessIterator __result,
+		       _RandomAccessIterator __a, _RandomAccessIterator __b,
+		       _RandomAccessIterator __c, _Compare __comp)
+{
+  if (__comp(*__a, *__b))
+    {
+      if (__comp(*__b, *__c)) cxx14::iter_swap(__result, __b);
+      else if (__comp(*__a, *__c)) cxx14::iter_swap(__result, __c);
+      else cxx14::iter_swap(__result, __a);
+    }
+  else if (__comp(*__a, *__c)) cxx14::iter_swap(__result, __a);
+  else if (__comp(*__b, *__c)) cxx14::iter_swap(__result, __c);
+  else cxx14::iter_swap(__result, __b);
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+_RandomAccessIterator
+__unguarded_partition(_RandomAccessIterator __first,
+		      _RandomAccessIterator __last,
+		      _RandomAccessIterator __pivot, _Compare __comp)
+{
+  while (true)
+    {
+      while (__comp(*__first, *__pivot)) ++__first;
+      --__last;
+      while (__comp(*__pivot, *__last)) --__last;
+      if (!(__first < __last)) return __first;
+      cxx14::iter_swap(__first, __last);
+      ++__first;
+    }
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__unguarded_linear_insert(_RandomAccessIterator __last, _Compare __comp)
+{
+  typename iterator_traits<_RandomAccessIterator>::value_type __val = *__last;
+  _RandomAccessIterator __next = __last;
+  --__next;
+  while (__comp(__val, *__next))
+    {
+      *__last = *__next;
+      __last = __next;
+      --__next;
+    }
+  *__last = __val;
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__insertion_sort(_RandomAccessIterator __first,
+		 _RandomAccessIterator __last, _Compare __comp)
+{
+  if (__first == __last) return;
+  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
+    {
+      if (__comp(*__i, *__first))
+	{
+	  typename iterator_traits<_RandomAccessIterator>::value_type __val = *__i;
+	  cxx14::copy_backward(__first, __i, __i + 1);
+	  *__first = __val;
+	}
+      else
+	cxx14::__unguarded_linear_insert(__i, __comp);
+    }
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__unguarded_insertion_sort(_RandomAccessIterator __first,
+			   _RandomAccessIterator __last, _Compare __comp)
+{
+  for (_RandomAccessIterator __i = __first; __i != __last; ++__i)
+    cxx14::__unguarded_linear_insert(__i, __comp);
+}
+
+enum { _S_threshold = 16 };
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__final_insertion_sort(_RandomAccessIterator __first,
+		       _RandomAccessIterator __last, _Compare __comp)
+{
+  if (__last - __first > _S_threshold)
+    {
+      cxx14::__insertion_sort(__first, __first + _S_threshold, __comp);
+      cxx14::__unguarded_insertion_sort(__first + _S_threshold, __last, __comp);
+    }
+  else
+    cxx14::__insertion_sort(__first, __last, __comp);
+}
+
+template<typename _RandomAccessIterator, typename _Size, typename _Compare>
+void
+__introsort_loop(_RandomAccessIterator __first, _RandomAccessIterator __last,
+		 _Size __depth_limit, _Compare __comp)
+{
+  while (__last - __first > _S_threshold)
+    {
+      if (__depth_limit == 0)
+	{
+	  cxx14::__partial_sort(__first, __last, __last, __comp);
+	  return;
+	}
+      --__depth_limit;
+      _RandomAccessIterator __cut
+	= cxx14::__unguarded_partition(__first, __last,
+		      __first + (__last - __first) / 2, __comp);
+      cxx14::__introsort_loop(__cut, __last, __depth_limit, __comp);
+      __last = __cut;
+    }
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+__sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
+       _Compare __comp)
+{
+  if (__first != __last)
+    {
+      cxx14::__introsort_loop(__first, __last,
+			      cxx14::__lg(__last - __first) * 2, __comp);
+      cxx14::__final_insertion_sort(__first, __last, __comp);
+    }
+}
+
+template<typename _RandomAccessIterator>
+inline void
+sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  cxx14::__sort(__first, __last, __comp);
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
+     _Compare __comp)
+{ cxx14::__sort(__first, __last, __comp); }
+
+// GCC: __partial_sort（make_heap + 逐个 pop_heap）
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	       _RandomAccessIterator __last, _Compare __comp)
+{
+  cxx14::__make_heap(__first, __middle, __comp);
+  for (_RandomAccessIterator __i = __middle; __i < __last; ++__i)
+    if (__comp(*__i, *__first))
+      {
+	typename iterator_traits<_RandomAccessIterator>::value_type __tmp = *__i;
+	cxx14::__pop_heap(__first, __middle, __i, __tmp, __comp);
+      }
+  cxx14::__sort_heap(__first, __middle, __comp);
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	     _RandomAccessIterator __last, _Compare __comp)
+{
+  if (__first == __middle) return;
+  cxx14::__partial_sort(__first, __middle, __last, __comp);
+}
+
+template<typename _RandomAccessIterator>
+inline void
+partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	     _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  cxx14::partial_sort(__first, __middle, __last, __comp);
+}
+
+template<typename _InputIterator, typename _RandomAccessIterator,
+	 typename _Compare>
+_RandomAccessIterator
+__partial_sort_copy(_InputIterator __first, _InputIterator __last,
+		    _RandomAccessIterator __result_first,
+		    _RandomAccessIterator __result_last, _Compare __comp)
+{
+  if (__result_first == __result_last) return __result_last;
+  _RandomAccessIterator __result_real_last = __result_first;
+  for (; __first != __last && __result_real_last != __result_last;
+       ++__first, ++__result_real_last)
+    *__result_real_last = *__first;
+  cxx14::__make_heap(__result_first, __result_real_last, __comp);
+  for (; __first != __last; ++__first)
+    if (__comp(*__first, *__result_first))
+      {
+	typename iterator_traits<_RandomAccessIterator>::value_type __tmp = *__first;
+	cxx14::__pop_heap(__result_first, __result_real_last, __result_first,
+			  __tmp, __comp);
+      }
+  cxx14::__sort_heap(__result_first, __result_real_last, __comp);
+  return __result_real_last;
+}
+
+template<typename _InputIterator, typename _RandomAccessIterator>
+_RandomAccessIterator
+partial_sort_copy(_InputIterator __first, _InputIterator __last,
+		  _RandomAccessIterator __result_first,
+		  _RandomAccessIterator __result_last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__partial_sort_copy(__first, __last, __result_first,
+				    __result_last, __comp);
+}
+
+template<typename _InputIterator, typename _RandomAccessIterator,
+	 typename _Compare>
+_RandomAccessIterator
+partial_sort_copy(_InputIterator __first, _InputIterator __last,
+		  _RandomAccessIterator __result_first,
+		  _RandomAccessIterator __result_last, _Compare __comp)
+{ return cxx14::__partial_sort_copy(__first, __last, __result_first,
+				    __result_last, __comp); }
+
+// GCC: __introselect / nth_element
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__introselect(_RandomAccessIterator __first, _RandomAccessIterator __nth,
+	      _RandomAccessIterator __last, _Compare __comp)
+{
+  if (__first == __last || __nth == __last) return;
+  cxx14::__introsort_loop(__first, __last,
+			  cxx14::__lg(__last - __first) * 2, __comp);
+  cxx14::__final_insertion_sort(__first, __last, __comp);
+}
+
+template<typename _RandomAccessIterator>
+inline void
+nth_element(_RandomAccessIterator __first, _RandomAccessIterator __nth,
+	    _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  cxx14::__introselect(__first, __nth, __last, __comp);
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+nth_element(_RandomAccessIterator __first, _RandomAccessIterator __nth,
+	    _RandomAccessIterator __last, _Compare __comp)
+{ cxx14::__introselect(__first, __nth, __last, __comp); }
+
+template<typename _ForwardIterator>
+_ForwardIterator
+is_sorted_until(_ForwardIterator __first, _ForwardIterator __last)
+{
+  typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__is_sorted_until(__first, __last, __comp);
+}
+
+template<typename _ForwardIterator, typename _Compare>
+_ForwardIterator
+__is_sorted_until(_ForwardIterator __first, _ForwardIterator __last,
+		  _Compare __comp)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __next = __first;
+  for (++__next; __next != __last; __first = __next, ++__next)
+    if (__comp(*__next, *__first))
+      return __next;
+  return __next;
+}
+
+template<typename _ForwardIterator, typename _Compare>
+inline _ForwardIterator
+is_sorted_until(_ForwardIterator __first, _ForwardIterator __last,
+		_Compare __comp)
+{ return cxx14::__is_sorted_until(__first, __last, __comp); }
+
+template<typename _ForwardIterator>
+inline bool
+is_sorted(_ForwardIterator __first, _ForwardIterator __last)
+{ return cxx14::is_sorted_until(__first, __last) == __last; }
+
+template<typename _ForwardIterator, typename _Compare>
+inline bool
+is_sorted(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
+{ return cxx14::is_sorted_until(__first, __last, __comp) == __last; }
+
+// ---------------------------------------------------------------------------
+// 5. 稳定排序（GCC: __merge_sort_loop/__merge_without_buffer/
+//    __merge_adaptive/__stable_sort_adaptive/inplace_merge）
+// ---------------------------------------------------------------------------
+template<typename _BidirectionalIterator, typename _Distance>
+void
+__merge_without_buffer(_BidirectionalIterator __first,
+		       _BidirectionalIterator __middle,
+		       _BidirectionalIterator __last,
+		       _Distance __len1, _Distance __len2)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  if (__len1 == 0 || __len2 == 0) return;
+  if (__len1 + __len2 == 2)
+    {
+      if (__comp(*__middle, *__first))
+	cxx14::iter_swap(__first, __middle);
+      return;
+    }
+  _BidirectionalIterator __first_cut = __first;
+  _BidirectionalIterator __second_cut = __middle;
+  _Distance __len11 = 0;
+  _Distance __len22 = 0;
+  if (__len1 > __len2)
+    {
+      __len11 = __len1 / 2;
+      cxx14::advance(__first_cut, __len11);
+      __second_cut = cxx14::lower_bound(__middle, __last, *__first_cut, __comp);
+      __len22 = cxx14::distance(__middle, __second_cut);
+    }
+  else
+    {
+      __len22 = __len2 / 2;
+      cxx14::advance(__second_cut, __len22);
+      __first_cut = cxx14::upper_bound(__first, __middle, *__second_cut, __comp);
+      __len11 = cxx14::distance(__first, __first_cut);
+    }
+  _BidirectionalIterator __new_middle
+    = cxx14::rotate(__first_cut, __middle, __second_cut);
+  cxx14::__merge_without_buffer(__first, __first_cut, __new_middle,
+				__len11, __len22);
+  cxx14::__merge_without_buffer(__new_middle, __second_cut, __last,
+				__len1 - __len11, __len2 - __len22);
+}
+
+template<typename _BidirectionalIterator, typename _Distance,
+	 typename _Pointer>
+void
+__merge_adaptive(_BidirectionalIterator __first,
+		 _BidirectionalIterator __middle,
+		 _BidirectionalIterator __last,
+		 _Distance __len1, _Distance __len2,
+		 _Pointer __buffer, _Distance __buffer_size)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  if (__len1 <= __len2 && __len1 <= __buffer_size)
+    {
+      _Pointer __buffer_end = cxx14::copy(__first, __middle, __buffer);
+      cxx14::merge(__buffer, __buffer_end, __middle, __last, __first, __comp);
+    }
+  else if (__len2 <= __buffer_size)
+    {
+      _Pointer __buffer_end = cxx14::copy(__middle, __last, __buffer);
+      cxx14::__merge_backward(__first, __middle, __buffer,
+			      __buffer_end, __last, __comp);
+    }
+  else
+    cxx14::__merge_without_buffer(__first, __middle, __last, __len1, __len2);
+}
+
+template<typename _BidirectionalIterator>
+void
+__inplace_merge(_BidirectionalIterator __first,
+		_BidirectionalIterator __middle,
+		_BidirectionalIterator __last)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::difference_type _Distance;
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  _Distance __len1 = cxx14::distance(__first, __middle);
+  _Distance __len2 = cxx14::distance(__middle, __last);
+  _ValueType* __buffer = new _ValueType[__len1 + __len2];
+  try
+    {
+      cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
+			      __buffer, __len1 + __len2);
+      delete[] __buffer;
+    }
+  catch (...)
+    {
+      delete[] __buffer;
+      throw;
+    }
+}
+
+template<typename _BidirectionalIterator>
+inline void
+inplace_merge(_BidirectionalIterator __first, _BidirectionalIterator __middle,
+	      _BidirectionalIterator __last)
+{ cxx14::__inplace_merge(__first, __middle, __last); }
+
+template<typename _BidirectionalIterator, typename _Compare>
+void
+__inplace_merge(_BidirectionalIterator __first,
+		_BidirectionalIterator __middle,
+		_BidirectionalIterator __last,
+		_Compare __comp)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::difference_type _Distance;
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  _Distance __len1 = cxx14::distance(__first, __middle);
+  _Distance __len2 = cxx14::distance(__middle, __last);
+  _ValueType* __buffer = new _ValueType[__len1 + __len2];
+  try
+    {
+      cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
+			      __buffer, __len1 + __len2);
+      delete[] __buffer;
+    }
+  catch (...)
+    {
+      delete[] __buffer;
+      throw;
+    }
+}
+
+template<typename _BidirectionalIterator, typename _Compare>
+inline void
+inplace_merge(_BidirectionalIterator __first, _BidirectionalIterator __middle,
+	      _BidirectionalIterator __last, _Compare __comp)
+{ cxx14::__inplace_merge(__first, __middle, __last, __comp); }
+
+template<typename _RandomAccessIterator>
+void
+__stable_sort_adaptive(_RandomAccessIterator __first,
+		       _RandomAccessIterator __last,
+		       typename iterator_traits<_RandomAccessIterator>::value_type* __buffer,
+		       typename iterator_traits<_RandomAccessIterator>::difference_type __buffer_size)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
+  _Distance __len = (__last - __first + 1) / 2;
+  _RandomAccessIterator __middle = __first + __len;
+  if (__len > __buffer_size)
+    {
+      cxx14::__stable_sort_adaptive(__first, __middle, __buffer, __buffer_size);
+      cxx14::__stable_sort_adaptive(__middle, __last, __buffer, __buffer_size);
+    }
+  else
+    {
+      typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+      detail::container::less<_ValueType> __comp;
+      cxx14::__insertion_sort(__first, __middle, __comp);
+      cxx14::__insertion_sort(__middle, __last, __comp);
+    }
+  cxx14::__merge_adaptive(__first, __middle, __last,
+			  __middle - __first, __last - __middle,
+			  __buffer, __buffer_size);
+}
+
+template<typename _RandomAccessIterator>
+void
+__stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  _Distance __len = __last - __first;
+  _ValueType* __buffer = new _ValueType[__len];
+  try
+    {
+      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len);
+      delete[] __buffer;
+    }
+  catch (...)
+    {
+      delete[] __buffer;
+      throw;
+    }
+}
+
+template<typename _RandomAccessIterator>
+inline void
+stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{ cxx14::__stable_sort(__first, __last); }
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	    _Compare __comp)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  _Distance __len = __last - __first;
+  _ValueType* __buffer = new _ValueType[__len];
+  try
+    {
+      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len);
+      delete[] __buffer;
+    }
+  catch (...)
+    {
+      delete[] __buffer;
+      throw;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. 堆补充：is_heap / is_heap_until（GCC: bits/stl_heap.h）
+// ---------------------------------------------------------------------------
+template<typename _RandomAccessIterator, typename _Compare>
+_RandomAccessIterator
+__is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last,
+		_Compare __comp)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
+  _Distance __parent = 0;
+  for (_Distance __child = 1; __child < __last - __first; ++__child)
+    {
+      if (__child & 1)
+	__parent = (__child - 1) / 2;
+      if (__comp(__first[__parent], __first[__child]))
+	return __first + __child;
+    }
+  return __last;
+}
+
+template<typename _RandomAccessIterator>
+inline _RandomAccessIterator
+is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__is_heap_until(__first, __last, __comp);
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline _RandomAccessIterator
+is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	      _Compare __comp)
+{ return cxx14::__is_heap_until(__first, __last, __comp); }
+
+template<typename _RandomAccessIterator>
+inline bool
+is_heap(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{ return cxx14::is_heap_until(__first, __last) == __last; }
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline bool
+is_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	_Compare __comp)
+{ return cxx14::is_heap_until(__first, __last, __comp) == __last; }
+
+// ---------------------------------------------------------------------------
+// 7. 集合算法（GCC: bits/stl_algo.h）
+// ---------------------------------------------------------------------------
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator
+__merge(_InputIterator1 __first1, _InputIterator1 __last1,
+	_InputIterator2 __first2, _InputIterator2 __last2,
+	_OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    {
+      if (__comp(*__first2, *__first1))
+	{ *__result = *__first2; ++__first2; }
+      else
+	{ *__result = *__first1; ++__first1; }
+      ++__result;
+    }
+  return cxx14::copy(__first2, __last2, cxx14::copy(__first1, __last1, __result));
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+inline _OutputIterator
+merge(_InputIterator1 __first1, _InputIterator1 __last1,
+      _InputIterator2 __first2, _InputIterator2 __last2,
+      _OutputIterator __result)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+inline _OutputIterator
+merge(_InputIterator1 __first1, _InputIterator1 __last1,
+      _InputIterator2 __first2, _InputIterator2 __last2,
+      _OutputIterator __result, _Compare __comp)
+{ return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp); }
+
+// GCC: __merge_backward（inplace_merge 的缓冲用；C++98 用 copy_backward 结构）
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2,
+	 typename _BidirectionalIterator3, typename _Compare>
+_BidirectionalIterator3
+__merge_backward(_BidirectionalIterator1 __first1,
+		 _BidirectionalIterator1 __last1,
+		 _BidirectionalIterator2 __first2,
+		 _BidirectionalIterator2 __last2,
+		 _BidirectionalIterator3 __result, _Compare __comp)
+{
+  if (__first1 == __last1) return cxx14::copy_backward(__first2, __last2, __result);
+  if (__first2 == __last2) return cxx14::copy_backward(__first1, __last1, __result);
+  --__last1; --__last2;
+  while (true)
+    {
+      if (__comp(*__last2, *__last1))
+	{
+	  *--__result = *__last1;
+	  if (__first1 == __last1)
+	    return cxx14::copy_backward(__first2, ++__last2, __result);
+	  --__last1;
+	}
+      else
+	{
+	  *--__result = *__last2;
+	  if (__first2 == __last2)
+	    return cxx14::copy_backward(__first1, ++__last1, __result);
+	  --__last2;
+	}
+    }
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _Compare>
+bool
+__includes(_InputIterator1 __first1, _InputIterator1 __last1,
+	   _InputIterator2 __first2, _InputIterator2 __last2,
+	   _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    if (__comp(*__first2, *__first1))
+      return false;
+    else if (__comp(*__first1, *__first2))
+      ++__first1;
+    else
+      { ++__first1; ++__first2; }
+  return __first2 == __last2;
+}
+
+template<typename _InputIterator1, typename _InputIterator2>
+inline bool
+includes(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2, _InputIterator2 __last2)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__includes(__first1, __last1, __first2, __last2, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _Compare>
+inline bool
+includes(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2, _InputIterator2 __last2, _Compare __comp)
+{ return cxx14::__includes(__first1, __last1, __first2, __last2, __comp); }
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator
+__set_union(_InputIterator1 __first1, _InputIterator1 __last1,
+	    _InputIterator2 __first2, _InputIterator2 __last2,
+	    _OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    {
+      if (__comp(*__first1, *__first2))
+	{ *__result = *__first1; ++__first1; }
+      else if (__comp(*__first2, *__first1))
+	{ *__result = *__first2; ++__first2; }
+      else
+	{ *__result = *__first1; ++__first1; ++__first2; }
+      ++__result;
+    }
+  return cxx14::copy(__first2, __last2, cxx14::copy(__first1, __last1, __result));
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+inline _OutputIterator
+set_union(_InputIterator1 __first1, _InputIterator1 __last1,
+	  _InputIterator2 __first2, _InputIterator2 __last2,
+	  _OutputIterator __result)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__set_union(__first1, __last1, __first2, __last2,
+			    __result, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+inline _OutputIterator
+set_union(_InputIterator1 __first1, _InputIterator1 __last1,
+	  _InputIterator2 __first2, _InputIterator2 __last2,
+	  _OutputIterator __result, _Compare __comp)
+{ return cxx14::__set_union(__first1, __last1, __first2, __last2,
+			    __result, __comp); }
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator
+__set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
+		   _InputIterator2 __first2, _InputIterator2 __last2,
+		   _OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    if (__comp(*__first1, *__first2))
+      ++__first1;
+    else if (__comp(*__first2, *__first1))
+      ++__first2;
+    else
+      { *__result = *__first1; ++__first1; ++__first2; ++__result; }
+  return __result;
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+inline _OutputIterator
+set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
+		 _InputIterator2 __first2, _InputIterator2 __last2,
+		 _OutputIterator __result)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__set_intersection(__first1, __last1, __first2, __last2,
+				   __result, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+inline _OutputIterator
+set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
+		 _InputIterator2 __first2, _InputIterator2 __last2,
+		 _OutputIterator __result, _Compare __comp)
+{ return cxx14::__set_intersection(__first1, __last1, __first2, __last2,
+				   __result, __comp); }
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator
+__set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+		 _InputIterator2 __first2, _InputIterator2 __last2,
+		 _OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    if (__comp(*__first1, *__first2))
+      { *__result = *__first1; ++__first1; ++__result; }
+    else if (__comp(*__first2, *__first1))
+      ++__first2;
+    else
+      { ++__first1; ++__first2; }
+  return cxx14::copy(__first1, __last1, __result);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+inline _OutputIterator
+set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+	       _InputIterator2 __first2, _InputIterator2 __last2,
+	       _OutputIterator __result)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__set_difference(__first1, __last1, __first2, __last2,
+				 __result, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+inline _OutputIterator
+set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+	       _InputIterator2 __first2, _InputIterator2 __last2,
+	       _OutputIterator __result, _Compare __comp)
+{ return cxx14::__set_difference(__first1, __last1, __first2, __last2,
+				 __result, __comp); }
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+_OutputIterator
+__set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+			   _InputIterator2 __first2, _InputIterator2 __last2,
+			   _OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    if (__comp(*__first1, *__first2))
+      { *__result = *__first1; ++__first1; ++__result; }
+    else if (__comp(*__first2, *__first1))
+      { *__result = *__first2; ++__first2; ++__result; }
+    else
+      { ++__first1; ++__first2; }
+  return cxx14::copy(__first2, __last2, cxx14::copy(__first1, __last1, __result));
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator>
+inline _OutputIterator
+set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+			 _InputIterator2 __first2, _InputIterator2 __last2,
+			 _OutputIterator __result)
+{
+  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
+  detail::container::less<_ValueType1> __comp;
+  return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
+					   __last2, __result, __comp);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _OutputIterator, typename _Compare>
+inline _OutputIterator
+set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
+			 _InputIterator2 __first2, _InputIterator2 __last2,
+			 _OutputIterator __result, _Compare __comp)
+{ return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
+					   __last2, __result, __comp); }
+
+// ---------------------------------------------------------------------------
+// 8. 极值
+// ---------------------------------------------------------------------------
+template<typename _ForwardIterator>
+_ForwardIterator
+min_element(_ForwardIterator __first, _ForwardIterator __last)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (*__first < *__result)
+      __result = __first;
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Compare>
+_ForwardIterator
+min_element(_ForwardIterator __first, _ForwardIterator __last,
+	    _Compare __comp)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (__comp(*__first, *__result))
+      __result = __first;
+  return __result;
+}
+
+template<typename _ForwardIterator>
+_ForwardIterator
+max_element(_ForwardIterator __first, _ForwardIterator __last)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (*__result < *__first)
+      __result = __first;
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Compare>
+_ForwardIterator
+max_element(_ForwardIterator __first, _ForwardIterator __last,
+	    _Compare __comp)
+{
+  if (__first == __last) return __last;
+  _ForwardIterator __result = __first;
+  while (++__first != __last)
+    if (__comp(*__result, *__first))
+      __result = __first;
+  return __result;
+}
+
+template<typename _ForwardIterator>
+pair<_ForwardIterator, _ForwardIterator>
+minmax_element(_ForwardIterator __first, _ForwardIterator __last)
+{
+  typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__minmax_element(__first, __last, __comp);
+}
+
+template<typename _ForwardIterator, typename _Compare>
+pair<_ForwardIterator, _ForwardIterator>
+__minmax_element(_ForwardIterator __first, _ForwardIterator __last,
+		 _Compare __comp)
+{
+  pair<_ForwardIterator, _ForwardIterator> __result(__first, __first);
+  if (__first == __last || ++__first == __last) return __result;
+  if (__comp(*__first, *__result.first)) __result.first = __first;
+  else __result.second = __first;
+  while (++__first != __last)
+    {
+      _ForwardIterator __i = __first;
+      if (++__first == __last)
+	{
+	  if (__comp(*__i, *__result.first)) __result.first = __i;
+	  else if (!__comp(*__i, *__result.second)) __result.second = __i;
+	  break;
+	}
+      else
+	{
+	  if (__comp(*__first, *__i))
+	    {
+	      if (__comp(*__first, *__result.first)) __result.first = __first;
+	      if (!__comp(*__i, *__result.second)) __result.second = __i;
+	    }
+	  else
+	    {
+	      if (__comp(*__i, *__result.first)) __result.first = __i;
+	      if (!__comp(*__first, *__result.second)) __result.second = __first;
+	    }
+	}
+    }
+  return __result;
+}
+
+template<typename _ForwardIterator, typename _Compare>
+inline pair<_ForwardIterator, _ForwardIterator>
+minmax_element(_ForwardIterator __first, _ForwardIterator __last,
+	       _Compare __comp)
+{ return cxx14::__minmax_element(__first, __last, __comp); }
+
+// GCC: std::minmax(initializer_list) 跳过；保留两值形态（支撑层只有 min/max）
+// C++98 的 pair 不能承载引用成员（GCC 的 pair<const T&,const T&> 依赖引用
+// 折叠/完美转发），故本库 minmax 返回按值 pair（文档化差异；测试改用 .first
+// 的值语义）。C++14 语义中两值 minmax 的返回类型为 pair<const T&,const T&>。
+template<typename _Tp>
+inline pair<_Tp, _Tp>
+minmax(const _Tp& __a, const _Tp& __b)
+{
+  return __b < __a ? pair<_Tp, _Tp>(__b, __a) : pair<_Tp, _Tp>(__a, __b);
+}
+
+template<typename _Tp, typename _Compare>
+inline pair<_Tp, _Tp>
+minmax(const _Tp& __a, const _Tp& __b, _Compare __comp)
+{
+  return __comp(__b, __a) ? pair<_Tp, _Tp>(__b, __a)
+			  : pair<_Tp, _Tp>(__a, __b);
+}
+
+// ---------------------------------------------------------------------------
+// 9. 排列（GCC: bits/stl_algo.h）
+// ---------------------------------------------------------------------------
+template<typename _BidirectionalIterator, typename _Compare>
+bool
+__next_permutation(_BidirectionalIterator __first,
+		   _BidirectionalIterator __last, _Compare __comp)
+{
+  if (__first == __last) return false;
+  _BidirectionalIterator __i = __first;
+  ++__i;
+  if (__i == __last) return false;
+  __i = __last;
+  --__i;
+  while (true)
+    {
+      _BidirectionalIterator __ii = __i;
+      --__i;
+      if (__comp(*__i, *__ii))
+	{
+	  _BidirectionalIterator __j = __last;
+	  while (!__comp(*__i, *--__j)) { }
+	  cxx14::iter_swap(__i, __j);
+	  cxx14::reverse(__ii, __last);
+	  return true;
+	}
+      if (__i == __first)
+	{
+	  cxx14::reverse(__first, __last);
+	  return false;
+	}
+    }
+}
+
+template<typename _BidirectionalIterator>
+inline bool
+next_permutation(_BidirectionalIterator __first,
+		 _BidirectionalIterator __last)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__next_permutation(__first, __last, __comp);
+}
+
+template<typename _BidirectionalIterator, typename _Compare>
+inline bool
+next_permutation(_BidirectionalIterator __first,
+		 _BidirectionalIterator __last, _Compare __comp)
+{ return cxx14::__next_permutation(__first, __last, __comp); }
+
+template<typename _BidirectionalIterator, typename _Compare>
+bool
+__prev_permutation(_BidirectionalIterator __first,
+		   _BidirectionalIterator __last, _Compare __comp)
+{
+  if (__first == __last) return false;
+  _BidirectionalIterator __i = __first;
+  ++__i;
+  if (__i == __last) return false;
+  __i = __last;
+  --__i;
+  while (true)
+    {
+      _BidirectionalIterator __ii = __i;
+      --__i;
+      if (__comp(*__ii, *__i))
+	{
+	  _BidirectionalIterator __j = __last;
+	  while (!__comp(*--__j, *__i)) { }
+	  cxx14::iter_swap(__i, __j);
+	  cxx14::reverse(__ii, __last);
+	  return true;
+	}
+      if (__i == __first)
+	{
+	  cxx14::reverse(__first, __last);
+	  return false;
+	}
+    }
+}
+
+template<typename _BidirectionalIterator>
+inline bool
+prev_permutation(_BidirectionalIterator __first,
+		 _BidirectionalIterator __last)
+{
+  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
+  detail::container::less<_ValueType> __comp;
+  return cxx14::__prev_permutation(__first, __last, __comp);
+}
+
+template<typename _BidirectionalIterator, typename _Compare>
+inline bool
+prev_permutation(_BidirectionalIterator __first,
+		 _BidirectionalIterator __last, _Compare __comp)
+{ return cxx14::__prev_permutation(__first, __last, __comp); }
+
+} // namespace cxx14
+
+#include <cxx14/algorithm/numeric.hpp>
+
+#endif // _CXX14_ALGORITHM_ALGORITHM_HPP

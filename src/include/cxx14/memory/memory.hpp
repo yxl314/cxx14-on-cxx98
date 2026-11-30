@@ -1,0 +1,76 @@
+#ifndef _CXX14_MEMORY_MEMORY_HPP
+#define _CXX14_MEMORY_MEMORY_HPP 1
+
+// ===========================================================================
+// cxx14/memory/memory.hpp —— <memory> 公开模块聚合头
+//
+// 来源：GCC 6.4 libstdc++ `<memory>`（154 行顶层头）及其依赖的 C++14 分支：
+//   bits/allocator.h、bits/alloc_traits.h、bits/ptr_traits.h、
+//   bits/uses_allocator.h、bits/stl_construct.h、bits/stl_uninitialized.h、
+//   bits/allocated_ptr.h、ext/new_allocator.h、bits/unique_ptr.h（default_delete/
+//   make_unique 复用 smart_ptr）。
+//
+// 组成：
+//   - allocator 族（allocator/allocator_traits/allocator_arg/uses_allocator/
+//     __alloc_rebind/__alloc_traits）见 memory/allocator.hpp；
+//   - pointer_traits（GCC bits/ptr_traits.h C++14 分支改造）；
+//   - align（C++11 [ptr.align]，GCC <memory> 转发 std::__align）；
+//   - addressof / uninitialized_copy/copy_n/fill/fill_n / destroy/destroy_n：
+//     **直接复用** 容器支撑层（detail/container/memory.hpp 已在 GCC 原文上
+//     改造并放在 cxx14 顶层），本头只 include，不重复定义；
+//   - default_delete<T>/default_delete<T[]> 公开化：smart_ptr 已有同名实体，
+//     见 detail/memory/default_delete.hpp 的转发/独立路径说明；
+//   - make_unique：smart_ptr/unique_ptr.hpp 已有 → using 复用（依赖包含顺序，
+//     见文档）。
+//
+// 明确不做（C++17 废弃/移除）：get_temporary_buffer/return_temporary_buffer/
+// raw_storage_iterator/auto_ptr/allocator<T>::address/construct/destroy 成员
+// 的 C++17 移除、destroy_at/uninitialized_default_construct 等 C++17 新接口；
+// C++20 to_address 不做。清单见 docs/memory_allocator_对齐.md。
+//
+// 包含顺序（重要，lead 集成伞头时按此）：
+//   <cxx14/smart_ptr/smart_ptr.hpp> 先于本头包含时，本头自动走 default_delete/
+//   make_unique 的 using 转发，且 **不** 重复定义顶层 allocator（由 smart_ptr
+//   兼容层提供）；若单独包含本头，则提供完整独立公开面。两模块不要交叉重定义，
+//   详见报告“冲突处理”。
+// ===========================================================================
+
+#include <cstddef>
+#include <new>
+
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/variadic/variadic.hpp>
+
+#include <cxx14/detail/container/memory.hpp>   // addressof/destroy/uninitialized_*
+#include <cxx14/detail/memory/pointer_traits.hpp>
+#include <cxx14/detail/memory/align.hpp>
+#include <cxx14/detail/memory/default_delete.hpp>
+
+#include <cxx14/memory/allocator.hpp>
+
+namespace cxx14
+{
+
+// ---------------------------------------------------------------------------
+// 公开转发（同一实体，不重复定义）
+// ---------------------------------------------------------------------------
+using detail::memory::pointer_traits;
+using detail::memory::__ptr_rebind;
+using detail::memory::align;
+using detail::memory::default_delete;
+
+// addressof / destroy / destroy_n / uninitialized_* 已由
+// detail/container/memory.hpp 定义在 cxx14 顶层（GCC bits/stl_construct.h 与
+// bits/stl_uninitialized.h 改造），这里不再 using（避免自引用声明混乱）。
+
+// make_unique 仅在已包含 smart_ptr/unique_ptr.hpp 时可用（见文件头）；
+// detail/memory/default_delete.hpp 的转发分支已把 make_unique 放进
+// cxx14::memory，这里在可用时提升到顶层。
+#if defined(_CXX14_UNIQUE_PTR_H)
+using detail::memory::make_unique;
+#endif
+
+} // namespace cxx14
+
+#endif // _CXX14_MEMORY_MEMORY_HPP

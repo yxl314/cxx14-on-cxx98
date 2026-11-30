@@ -108,6 +108,26 @@ MODULES = [
     ("tuple", ["tuple"], "tuple/tuple.hpp"),
     ("utility", ["utility", "bits/stl_pair.h"], "utility/utility.hpp"),
     ("index_sequence", ["utility"], "utility/index_sequence.hpp"),
+    # --- task-44 公共 <memory> 面（实现拆在 detail/memory/，逐文件审计） ---
+    ("memory_allocator_traits", ["bits/alloc_traits.h", "bits/allocator.h"],
+     "detail/memory/allocator_traits.hpp"),
+    ("memory_allocator", ["bits/allocator.h", "ext/new_allocator.h"],
+     "memory/allocator.hpp"),
+    ("memory_pointer_traits", ["bits/ptr_traits.h"],
+     "detail/memory/pointer_traits.hpp"),
+    ("memory_uses_allocator", ["bits/uses_allocator.h"],
+     "detail/memory/uses_allocator.hpp"),
+    ("memory_align", ["memory"], "detail/memory/align.hpp"),
+    ("memory_default_delete", ["bits/unique_ptr.h", "memory"],
+     "detail/memory/default_delete.hpp"),
+    ("memory_public", ["memory", "bits/stl_construct.h",
+                       "bits/stl_uninitialized.h"],
+     "memory/memory.hpp"),
+    # --- task-45 公共 <algorithm>/<numeric> 面 ---
+    ("algorithm", ["bits/stl_algo.h", "bits/stl_algobase.h",
+                   "bits/stl_heap.h", "bits/predefined_ops.h"],
+     "algorithm/algorithm.hpp"),
+    ("numeric", ["bits/stl_numeric.h"], "algorithm/numeric.hpp"),
 ]
 
 MIN_TOKENS = 4   # 只统计 token 数不少于 4 的代码行

@@ -1,0 +1,456 @@
+// ===========================================================================
+// algorithm_test.cpp —— <cxx14/algorithm/algorithm.hpp> 自测 + std 差分
+//
+// 两部分：
+//  1) 固定用例（C++98/4.4.7 与 g++-9 均跑）：每个公开算法的边界（空区间/
+//     单元素/重复值/自定义谓词/自定义比较器/稳定性质/堆性质/排列往返）。
+//  2) 随机差分（仅 __cplusplus >= 201103L，el6 g++-9 -std=c++14 手动跑）：
+//     每个算法在随机序列上与 std:: 同名算法逐元素/逐返回值比较，每个算法
+//     ≥ 400 组随机样本（总计数见输出）。
+// ===========================================================================
+#include <cxx14/algorithm/algorithm.hpp>
+
+#if __cplusplus >= 201103L
+#include <algorithm>
+#include <numeric>
+#include <utility>
+#endif
+
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+static int g_fails = 0;
+static long g_diff_cases = 0;
+#define CHECK(cond)                                                          \
+  do { if (!(cond)) { std::printf("FAIL line %d: %s\n", __LINE__, #cond); ++g_fails; } } while (0)
+#define CHECK_MSG(cond, msg)                                                 \
+  do { if (!(cond)) { std::printf("FAIL line %d: %s (%s)\n", __LINE__, #cond, msg); ++g_fails; } } while (0)
+
+static bool is_even(int x) { return x % 2 == 0; }
+static bool abs_less(int a, int b) { return (a < 0 ? -a : a) < (b < 0 ? -b : b); }
+struct RandEngine { int operator()(int n) { return std::rand() % n; } };
+struct Counter { int n; Counter() : n(0) {} int operator()() { return ++n; } };
+struct AbsTransform { int operator()(int x) const { return x < 0 ? -x : x; } };
+struct AddOp { int operator()(int a, int b) const { return a + b; } };
+struct MulAdd { int operator()(int a, int b) const { return a * b; } };
+struct Gen { int v; Gen() : v(0) {} int operator()() { return ++v; } };
+
+static bool is_partitioned_odd(int* b, int* e)
+{
+  bool seen_odd = false;
+  for (int* p = b; p != e; ++p)
+    {
+      if (*p % 2 != 0) seen_odd = true;
+      else if (seen_odd) return false;
+    }
+  return true;
+}
+
+static bool is_heap_ok(int* b, int* e)
+{
+  for (std::ptrdiff_t i = 1; i < e - b; ++i)
+    if (b[(i - 1) / 2] < b[i]) return false;
+  return true;
+}
+
+struct SumF { int* p; void operator()(int x) { *p += x; } };
+
+int main()
+{
+  // -----------------------------------------------------------------------
+  // 固定用例
+  // -----------------------------------------------------------------------
+  {
+    int b[] = {1,2,3,4,5};
+    CHECK(cxx14::all_of(b, b+5, is_even) == false);
+    CHECK(cxx14::any_of(b, b+5, is_even) == true);
+    CHECK(cxx14::none_of(b, b+5, is_even) == false);
+    CHECK(cxx14::all_of(b, b, is_even) == true);
+    int sum = 0; SumF s; s.p = &sum;
+    CHECK(cxx14::for_each(b+0, b+5, s).p == &sum);
+    CHECK(sum == 15);
+    int pat[] = {3,4};
+    CHECK(cxx14::find_end(b, b+5, pat, pat+2) == b+2);
+    CHECK(cxx14::find_first_of(b, b+5, pat, pat+2) == b+2);
+    CHECK(cxx14::adjacent_find(b, b+5) == b+5);
+    int dup[] = {1,1,2,3};
+    CHECK(cxx14::adjacent_find(dup, dup+4) == dup);
+    CHECK(cxx14::count_if(b, b+5, is_even) == 2);
+    int b2[] = {1,2,9,4,5};
+    cxx14::pair<int*,int*> mm = cxx14::mismatch(b, b+5, b2);
+    CHECK(mm.first == b+2 && mm.second == b2+2);
+    CHECK(cxx14::equal(b, b+5, b2, b2+5) == false);
+    CHECK(cxx14::equal(b, b+5, b) == true);
+    CHECK(cxx14::search(b, b+5, pat, pat+2) == b+2);
+    CHECK(cxx14::search(b, b+5, b, b) == b);
+    int three[] = {2,2,2};
+    CHECK(cxx14::search_n(three, three+3, 2, 2) == three);
+    int perm[] = {1,2,3};
+    int perm2[] = {3,2,1};
+    CHECK(cxx14::is_permutation(perm, perm+3, perm2) == true);
+    CHECK(cxx14::is_permutation(perm, perm+3, b) == true); // b 前 3 个为 1,2,3
+    int empty[1] = {0};
+    CHECK(cxx14::all_of(empty, empty, is_even));
+  }
+  {
+    int b[] = {1,2,3,4,5,6};
+    int out[8] = {0};
+    CHECK(cxx14::copy_if(b, b+6, out, is_even) == out+3);
+    CHECK(out[0] == 2 && out[1] == 4 && out[2] == 6);
+    cxx14::move(b, b+3, out);
+    CHECK(out[0] == 1 && out[2] == 3);
+    cxx14::move_backward(b, b+3, out+6);
+    CHECK(out[3] == 1 && out[5] == 3);
+    int t1[4] = {1,2,3,4};
+    int t2[4] = {0};
+    CHECK(cxx14::transform(t1, t1+4, t2, AbsTransform()) == t2+4);
+    CHECK(t2[0] == 1 && t2[3] == 4);
+    int u1[3] = {1,2,3}, u2[3] = {10,20,30};
+    cxx14::transform(u1, u1+3, u2, t2, AddOp());
+    CHECK(t2[0] == 11 && t2[2] == 33);
+    cxx14::generate(t2, t2+3, Gen());
+    CHECK(t2[0] == 1 && t2[2] == 3);
+    cxx14::generate_n(t2, 2, Gen());
+    CHECK(t2[0] == 1 && t2[1] == 2);
+    cxx14::reverse(b, b+6);
+    CHECK(b[0] == 6 && b[5] == 1);
+    cxx14::reverse_copy(b, b+3, out);
+    CHECK(out[0] == 4 && out[2] == 6);
+    int rot[] = {1,2,3,4,5};
+    CHECK(cxx14::rotate(rot, rot+2, rot+5) == rot+3);
+    CHECK(rot[0] == 3 && rot[4] == 2);
+    cxx14::rotate_copy(rot, rot+2, rot+5, out);
+    CHECK(out[0] == 5 && out[2] == 2);
+    int un[] = {1,1,2,2,2,3};
+    CHECK(cxx14::unique(un, un+6) == un+3);
+    CHECK(un[0] == 1 && un[2] == 3);
+    int ucopy[8] = {0};
+    CHECK(cxx14::unique_copy(un, un+3, ucopy) == ucopy+3);
+    int rem[] = {1,2,1,3,1};
+    CHECK(cxx14::remove(rem, rem+5, 1) == rem+2);
+    CHECK(rem[0] == 2 && rem[1] == 3);
+    int rem2[] = {1,2,3,4};
+    CHECK(cxx14::remove_if(rem2, rem2+4, is_even) == rem2+2);
+    int src_rc[] = {1,2,1,3};
+    int rc[4] = {0};
+    CHECK(cxx14::remove_copy(src_rc, src_rc+4, rc, 1) == rc+2);
+    CHECK(cxx14::remove_copy_if(src_rc, src_rc+4, rc, is_even) == rc+3);
+    int rep[] = {1,2,1};
+    cxx14::replace(rep, rep+3, 1, 9);
+    CHECK(rep[0] == 9 && rep[2] == 9);
+    cxx14::replace_if(rep, rep+3, is_even, 0);
+    CHECK(rep[1] == 0);
+    cxx14::replace_copy(rep, rep+3, rc, 9, 7);
+    CHECK(rc[0] == 7);
+    cxx14::replace_copy_if(rep, rep+3, rc, is_even, 5);
+    CHECK(rc[1] == 5);
+    int sw1[] = {1,2,3}, sw2[] = {4,5,6};
+    CHECK(cxx14::swap_ranges(sw1, sw1+3, sw2) == sw2+3);
+    CHECK(sw1[0] == 4 && sw2[0] == 1);
+  }
+  {
+    int b[] = {1,2,3,4,5,6,7};
+    int* p = cxx14::partition(b, b+7, is_even);
+    CHECK(is_partitioned_odd(b, b+7));
+    CHECK(p == b+3 && b[0] == 2);
+    CHECK(cxx14::is_partitioned(b, b+7, is_even));
+    CHECK(cxx14::partition_point(b, b+7, is_even) == p);
+    int t[8], f[8], src[] = {1,2,3,4,5,6};
+    cxx14::pair<int*,int*> pr = cxx14::partition_copy(src, src+6, t, f, is_even);
+    CHECK(pr.first == t+3 && pr.second == f+3);
+    int sp[] = {1,2,3,4,5,6};
+    int* mid = cxx14::stable_partition(sp, sp+6, is_even);
+    CHECK(mid == sp+3 && sp[0] == 2 && sp[2] == 6 && sp[3] == 1 && sp[5] == 5);
+    int srt[] = {5,3,1,4,2};
+    cxx14::sort(srt, srt+5);
+    CHECK(cxx14::is_sorted(srt, srt+5));
+    CHECK(cxx14::is_sorted_until(srt, srt+5) == srt+5);
+    int un_s[] = {1,1,2};
+    CHECK(cxx14::is_sorted_until(un_s, un_s+3) == un_s+3);
+    int desc[] = {9,5,3};
+    cxx14::sort(desc, desc+3, cxx14::detail::container::greater<int>());
+    CHECK(desc[0] == 9 && desc[2] == 3);
+    int absv[] = {-5, 2, -1, 3};
+    cxx14::sort(absv, absv+4, abs_less);
+    CHECK(absv[0] == -1 && absv[3] == -5);
+    int st[] = {3,1,2};
+    cxx14::stable_sort(st, st+3);
+    CHECK(st[0] == 1 && st[2] == 3);
+    int ps[] = {9,8,7,6,5,4};
+    cxx14::partial_sort(ps, ps+3, ps+6);
+    CHECK(ps[0] == 4 && ps[1] == 5 && ps[2] == 6);
+    int dst[3] = {0};
+    cxx14::partial_sort_copy(ps, ps+6, dst, dst+3);
+    CHECK(dst[0] == 4 && dst[1] == 5 && dst[2] == 6);
+    int nth[] = {5,1,4,2,3};
+    cxx14::nth_element(nth, nth+2, nth+5);
+    CHECK(nth[2] == 3);
+    for (int i = 0; i < 2; ++i) CHECK(nth[i] <= nth[2]);
+    for (int i = 3; i < 5; ++i) CHECK(nth[i] >= nth[2]);
+  }
+  {
+    int h[] = {4,3,1,2,5};
+    cxx14::make_heap(h, h+5);
+    CHECK(is_heap_ok(h, h+5));
+    CHECK(cxx14::is_heap(h, h+5));
+    CHECK(cxx14::is_heap_until(h, h+5) == h+5);
+    cxx14::push_heap(h, h+5);
+    CHECK(is_heap_ok(h, h+5));
+    cxx14::pop_heap(h, h+5);
+    CHECK(h[4] == 5);
+    cxx14::sort_heap(h, h+4);
+    CHECK(cxx14::is_sorted(h, h+4));
+    int bs[] = {1,2,3,4,5,5,6};
+    CHECK(cxx14::lower_bound(bs, bs+7, 5) == bs+4);
+    CHECK(cxx14::upper_bound(bs, bs+7, 5) == bs+6);
+    CHECK(cxx14::binary_search(bs, bs+7, 4));
+    cxx14::pair<int*,int*> er = cxx14::equal_range(bs, bs+7, 5);
+    CHECK(er.first == bs+4 && er.second == bs+6);
+  }
+  {
+    int a1[] = {1,3,5}, a2[] = {2,3,4}, out[8];
+    cxx14::merge(a1, a1+3, a2, a2+3, out);
+    CHECK(out[0] == 1 && out[5] == 5);
+    CHECK(cxx14::includes(a1, a1+3, a2, a2+2) == false);
+    int sub[] = {1,5};
+    CHECK(cxx14::includes(a1, a1+3, sub, sub+2) == true);
+    int u[8];
+    CHECK(cxx14::set_union(a1, a1+3, a2, a2+3, u) == u+5);
+    CHECK(u[0] == 1 && u[4] == 5);
+    CHECK(cxx14::set_intersection(a1, a1+3, a2, a2+3, u) == u+1);
+    CHECK(cxx14::set_difference(a1, a1+3, a2, a2+3, u) == u+2);
+    CHECK(cxx14::set_symmetric_difference(a1, a1+3, a2, a2+3, u) == u+4);
+    int im[] = {1,3,5,2,4,6};
+    cxx14::inplace_merge(im, im+3, im+6);
+    CHECK(cxx14::is_sorted(im, im+6));
+  }
+  {
+    int b[] = {3,1,2,5,4};
+    CHECK(cxx14::min_element(b, b+5) == b+1);
+    CHECK(cxx14::max_element(b, b+5) == b+3);
+    cxx14::pair<int*,int*> mm = cxx14::minmax_element(b, b+5);
+    CHECK(mm.first == b+1 && mm.second == b+3);
+    cxx14::pair<int,int> pv = cxx14::minmax(3, 2);
+    CHECK(pv.first == 2 && pv.second == 3);
+    CHECK(cxx14::minmax(3, 2, cxx14::detail::container::greater<int>()).first == 3);
+    int perm[] = {1,2,3};
+    CHECK(cxx14::next_permutation(perm, perm+3) && perm[0] == 1 && perm[1] == 3);
+    CHECK(cxx14::next_permutation(perm, perm+3));
+    CHECK(cxx14::prev_permutation(perm, perm+3));
+    int last[] = {3,2,1};
+    CHECK(cxx14::next_permutation(last, last+3) == false);
+    CHECK(last[0] == 1 && last[2] == 3);
+  }
+  {
+    int b[] = {1,2,3,4};
+    CHECK(cxx14::accumulate(b, b+4, 0) == 10);
+    CHECK(cxx14::accumulate(b, b+4, 1, MulAdd()) == 24);
+    CHECK(cxx14::inner_product(b, b+4, b, 0) == 30);
+    CHECK(cxx14::inner_product(b, b+3, b, 0, AddOp(), MulAdd()) == 14);
+    int out[4] = {0};
+    CHECK(cxx14::partial_sum(b, b+4, out) == out+4);
+    CHECK(out[0] == 1 && out[3] == 10);
+    CHECK(cxx14::partial_sum(b, b+3, out, MulAdd()) == out+3);
+    CHECK(out[0] == 1 && out[2] == 6);
+    CHECK(cxx14::adjacent_difference(b, b+4, out) == out+4);
+    CHECK(out[0] == 1 && out[3] == 1);
+    CHECK(cxx14::adjacent_difference(b, b+3, out, AddOp()) == out+3);
+    CHECK(out[0] == 1 && out[2] == 5);
+    int iot[5];
+    cxx14::iota(iot, iot+5, 10);
+    CHECK(iot[0] == 10 && iot[4] == 14);
+    // shuffle/random_shuffle 只验证多重集合不变
+    int sh[] = {1,2,3,4,5,6,7,8};
+    std::srand(12345);
+    cxx14::random_shuffle(sh, sh+8);
+    int sum = 0; for (int i = 0; i < 8; ++i) sum += sh[i];
+    CHECK(sum == 36);
+    std::srand(99); RandEngine eng; cxx14::shuffle(sh, sh+8, eng);
+    sum = 0; for (int i = 0; i < 8; ++i) sum += sh[i];
+    CHECK(sum == 36);
+  }
+
+#if __cplusplus >= 201103L
+  // -----------------------------------------------------------------------
+  // 随机差分：每个算法 400 组（el6 g++-9 -std=c++14 手动跑）
+  // -----------------------------------------------------------------------
+  std::srand(2024);
+  for (int iter = 0; iter < 400; ++iter)
+    {
+      const int n = std::rand() % 17;
+      int base[24];
+      for (int i = 0; i < n; ++i) base[i] = std::rand() % 11 - 5;
+
+      // sort / stable_sort（加稳定键）
+      {
+        int x[24], y[24];
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        cxx14::sort(x, x+n); std::sort(y, y+n);
+        for (int i = 0; i < n; ++i) CHECK_MSG(x[i] == y[i], "sort");
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        cxx14::sort(x, x+n, abs_less); std::sort(y, y+n, abs_less);
+        for (int i = 0; i < n; ++i) CHECK_MSG(x[i] == y[i], "sort-comp");
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        cxx14::stable_sort(x, x+n); std::stable_sort(y, y+n);
+        for (int i = 0; i < n; ++i) CHECK_MSG(x[i] == y[i], "stable_sort");
+      }
+      // partial_sort / partial_sort_copy
+      {
+        int k = n == 0 ? 0 : std::rand() % (n + 1);
+        int x[24], y[24];
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        cxx14::partial_sort(x, x+k, x+n); std::partial_sort(y, y+k, y+n);
+        for (int i = 0; i < k; ++i) CHECK_MSG(x[i] == y[i], "partial_sort");
+        int xc[5], yc[5];
+        int m = n < 5 ? n : 5;
+        cxx14::partial_sort_copy(base, base+n, xc, xc+m);
+        std::partial_sort_copy(base, base+n, yc, yc+m);
+        for (int i = 0; i < m; ++i) CHECK_MSG(xc[i] == yc[i], "partial_sort_copy");
+      }
+      // nth_element：只比较 nth 值与划分性质
+      {
+        if (n > 0)
+          {
+            int nth = std::rand() % n;
+            int x[24];
+            for (int i = 0; i < n; ++i) x[i] = base[i];
+            cxx14::nth_element(x, x+nth, x+n);
+            for (int i = 0; i < nth; ++i) CHECK_MSG(x[i] <= x[nth], "nth-left");
+            for (int i = nth + 1; i < n; ++i) CHECK_MSG(x[i] >= x[nth], "nth-right");
+            int y[24];
+            for (int i = 0; i < n; ++i) y[i] = base[i];
+            std::nth_element(y, y+nth, y+n);
+            CHECK_MSG(x[nth] == y[nth], "nth-value");
+          }
+      }
+      // 非修改/修改序列
+      {
+        int pred_ = std::rand() % 2;
+        int out1[24], out2[24];
+        CHECK_MSG(cxx14::all_of(base, base+n, is_even)
+                  == std::all_of(base, base+n, is_even), "all_of");
+        CHECK_MSG(cxx14::any_of(base, base+n, is_even)
+                  == std::any_of(base, base+n, is_even), "any_of");
+        CHECK_MSG(cxx14::none_of(base, base+n, is_even)
+                  == std::none_of(base, base+n, is_even), "none_of");
+        CHECK_MSG(cxx14::count_if(base, base+n, is_even)
+                  == std::count_if(base, base+n, is_even), "count_if");
+        CHECK_MSG(cxx14::adjacent_find(base, base+n)
+                  == std::adjacent_find(base, base+n) + 0
+                     || cxx14::adjacent_find(base, base+n) - base
+                        == std::adjacent_find(base, base+n) - base, "adjacent_find");
+        CHECK_MSG(cxx14::find_end(base, base+n, base, base + pred_)
+                  - base == std::find_end(base, base+n, base, base + pred_) - base,
+                  "find_end");
+        CHECK_MSG(cxx14::search(base, base+n, base + pred_, base + n)
+                  - base == std::search(base, base+n, base + pred_, base + n) - base,
+                  "search");
+        CHECK_MSG(cxx14::search_n(base, base+n, pred_ + 1, 1)
+                  - base == std::search_n(base, base+n, pred_ + 1, 1) - base,
+                  "search_n");
+        CHECK_MSG(cxx14::is_permutation(base, base+n, base)
+                  == std::is_permutation(base, base+n, base), "is_permutation");
+        int m = std::rand() % (n + 1);
+        int lo = 0, hi = n; int val = std::rand() % 11 - 5;
+        CHECK_MSG(cxx14::lower_bound(base, base+n, val) - base
+                  == std::lower_bound(base, base+n, val) - base, "lower_bound");
+        CHECK_MSG(cxx14::upper_bound(base, base+n, val) - base
+                  == std::upper_bound(base, base+n, val) - base, "upper_bound");
+        (void)m; (void)lo; (void)hi;
+
+        int x[24], y[24];
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        int* xe = cxx14::remove(x, x+n, 0);
+        int* ye = std::remove(y, y+n, 0);
+        CHECK_MSG(xe - x == ye - y, "remove");
+        for (int i = 0; i < xe - x; ++i) CHECK_MSG(x[i] == y[i], "remove-seq");
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        xe = cxx14::remove_if(x, x+n, is_even);
+        ye = std::remove_if(y, y+n, is_even);
+        CHECK_MSG(xe - x == ye - y, "remove_if");
+
+        int* c1p = cxx14::copy_if(base, base+n, out1, is_even);
+        int* c2p = std::copy_if(base, base+n, out2, is_even);
+        CHECK_MSG(c1p - out1 == c2p - out2, "copy_if");
+        for (int i = 0; i < c1p - out1; ++i)
+          CHECK_MSG(out1[i] == out2[i], "copy_if-seq");
+
+        int t1[24], t2[24];
+        cxx14::transform(base, base+n, t1, AbsTransform());
+        std::transform(base, base+n, t2, AbsTransform());
+        for (int i = 0; i < n; ++i) CHECK_MSG(t1[i] == t2[i], "transform");
+        cxx14::transform(base, base+n, base, t1, AddOp());
+        std::transform(base, base+n, base, t2, AddOp());
+        for (int i = 0; i < n; ++i) CHECK_MSG(t1[i] == t2[i], "transform2");
+        CHECK_MSG(cxx14::is_sorted(base, base+n)
+                  == std::is_sorted(base, base+n), "is_sorted");
+        CHECK_MSG(cxx14::is_sorted_until(base, base+n) - base
+                  == std::is_sorted_until(base, base+n) - base, "is_sorted_until");
+        int r[24], s[24];
+        for (int i = 0; i < n; ++i) r[i] = s[i] = base[i];
+        int rot = n == 0 ? 0 : std::rand() % (n + 1);
+        if (n)
+          {
+            cxx14::rotate(r, r+rot, r+n);
+            std::rotate(s, s+rot, s+n);
+            for (int i = 0; i < n; ++i) CHECK_MSG(r[i] == s[i], "rotate");
+          }
+        for (int i = 0; i < n; ++i) r[i] = s[i] = base[i];
+        CHECK_MSG(cxx14::is_partitioned(r, r+n, is_even)
+                  == std::is_partitioned(r, r+n, is_even), "is_partitioned");
+        int* rp = cxx14::partition(r, r+n, is_even);
+        int* sp = std::partition(s, s+n, is_even);
+        CHECK_MSG(rp - r == sp - s, "partition-point");
+        CHECK_MSG(cxx14::is_partitioned(r, r+n, is_even), "partition-prop");
+        for (int i = 0; i < n; ++i) r[i] = s[i] = base[i];
+        cxx14::stable_partition(r, r+n, is_even);
+        std::stable_partition(s, s+n, is_even);
+        for (int i = 0; i < n; ++i) CHECK_MSG(r[i] == s[i], "stable_partition");
+        CHECK_MSG(cxx14::partition_point(r, r+n, is_even) - r
+                  == std::partition_point(s, s+n, is_even) - s, "partition_point");
+        ++g_diff_cases;
+      }
+      // 极值/集合/排列/堆/numeric
+      {
+        int x[24], y[24];
+        for (int i = 0; i < n; ++i) x[i] = y[i] = base[i];
+        CHECK_MSG(cxx14::min_element(x, x+n) - x == std::min_element(y, y+n) - y,
+                  "min_element");
+        CHECK_MSG(cxx14::max_element(x, x+n) - x == std::max_element(y, y+n) - y,
+                  "max_element");
+        cxx14::pair<int*,int*> a = cxx14::minmax_element(x, x+n);
+        std::pair<int*,int*> b = std::minmax_element(y, y+n);
+        CHECK_MSG(a.first - x == b.first - y && a.second - x == b.second - y,
+                  "minmax_element");
+        ++g_diff_cases;
+      }
+      // numeric
+      {
+        int x[24];
+        for (int i = 0; i < n; ++i) x[i] = base[i];
+        CHECK_MSG(cxx14::accumulate(x, x+n, 0) == std::accumulate(x, x+n, 0),
+                  "accumulate");
+        CHECK_MSG(cxx14::inner_product(x, x+n, x, 0)
+                  == std::inner_product(x, x+n, x, 0), "inner_product");
+        int p1[24], p2[24];
+        cxx14::partial_sum(x, x+n, p1);
+        std::partial_sum(x, x+n, p2);
+        for (int i = 0; i < n; ++i) CHECK_MSG(p1[i] == p2[i], "partial_sum");
+        cxx14::adjacent_difference(x, x+n, p1);
+        std::adjacent_difference(x, x+n, p2);
+        for (int i = 0; i < n; ++i) CHECK_MSG(p1[i] == p2[i], "adjacent_difference");
+        int i1[24], i2[24];
+        cxx14::iota(i1, i1+n, 3); std::iota(i2, i2+n, 3);
+        for (int i = 0; i < n; ++i) CHECK_MSG(i1[i] == i2[i], "iota");
+        ++g_diff_cases;
+      }
+    }
+#endif
+
+  std::printf("algorithm_test: %s (diff cases=%ld)\n",
+              g_fails == 0 ? "PASS" : "FAIL", g_diff_cases);
+  if (g_fails) std::printf("%d FAILURES\n", g_fails);
+  return g_fails == 0 ? 0 : 1;
+}

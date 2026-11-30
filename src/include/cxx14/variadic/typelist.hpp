@@ -374,14 +374,16 @@ struct reverse_impl<typelist<H, Tail>, Acc>
 {
 	typedef typename reverse_impl<Tail, typelist<H, Acc> >::type type;
 };
-} // namespace detail
-
+// 注：reverse 是类模板工具；因 <algorithm> 公开面需要 cxx14::reverse 算法
+// 函数，二者在 C++98 不能同名共存——按 task-45 集成决定，typelist 工具移入
+// cxx14::detail（原 cxx14::reverse 的调用点同步改 detail::reverse）。
 template <typename TL>
 struct reverse
 {
-	typedef typename detail::reverse_impl<TL, null_type>::type type;
+	typedef typename reverse_impl<TL, null_type>::type type;
 };
 
+} // namespace detail
 } // namespace cxx14
 
 #endif // _CXX14_VARIADIC_TYPELIST_HPP
