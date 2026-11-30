@@ -1,0 +1,55 @@
+// cxx14/functional/detail/arity_macros.hpp —— 0~8 元定长参数宏（内部实现）
+#ifndef _CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP
+#define _CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP 1
+
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_0
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_1 typename _A1
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_2 typename _A1, typename _A2
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_3 typename _A1, typename _A2, typename _A3
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_4 typename _A1, typename _A2, typename _A3, typename _A4
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_5 typename _A1, typename _A2, typename _A3, typename _A4, typename _A5
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_6 typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_7 typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7
+#define CXX14_FUNCTIONAL_TEMPLATE_PARAMS_8 typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8
+
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_0
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_1 _A1 __a1
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_2 _A1 __a1, _A2 __a2
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_3 _A1 __a1, _A2 __a2, _A3 __a3
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_4 _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_5 _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_6 _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_7 _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7
+#define CXX14_FUNCTIONAL_BYVALUE_PARAMS_8 _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7, _A8 __a8
+
+#define CXX14_FUNCTIONAL_ARG_NAMES_0
+#define CXX14_FUNCTIONAL_ARG_NAMES_1 __a1
+#define CXX14_FUNCTIONAL_ARG_NAMES_2 __a1, __a2
+#define CXX14_FUNCTIONAL_ARG_NAMES_3 __a1, __a2, __a3
+#define CXX14_FUNCTIONAL_ARG_NAMES_4 __a1, __a2, __a3, __a4
+#define CXX14_FUNCTIONAL_ARG_NAMES_5 __a1, __a2, __a3, __a4, __a5
+#define CXX14_FUNCTIONAL_ARG_NAMES_6 __a1, __a2, __a3, __a4, __a5, __a6
+#define CXX14_FUNCTIONAL_ARG_NAMES_7 __a1, __a2, __a3, __a4, __a5, __a6, __a7
+#define CXX14_FUNCTIONAL_ARG_NAMES_8 __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8
+
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_0
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_1 _A1
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_2 _A1, _A2
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_3 _A1, _A2, _A3
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_4 _A1, _A2, _A3, _A4
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_5 _A1, _A2, _A3, _A4, _A5
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_6 _A1, _A2, _A3, _A4, _A5, _A6
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_7 _A1, _A2, _A3, _A4, _A5, _A6, _A7
+#define CXX14_FUNCTIONAL_TYPE_PARAMS_8 _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8
+
+#define CXX14_FUNCTIONAL_REF_PARAMS_0
+#define CXX14_FUNCTIONAL_REF_PARAMS_1 _A1& __a1
+#define CXX14_FUNCTIONAL_REF_PARAMS_2 _A1& __a1, _A2& __a2
+#define CXX14_FUNCTIONAL_REF_PARAMS_3 _A1& __a1, _A2& __a2, _A3& __a3
+#define CXX14_FUNCTIONAL_REF_PARAMS_4 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4
+#define CXX14_FUNCTIONAL_REF_PARAMS_5 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5
+#define CXX14_FUNCTIONAL_REF_PARAMS_6 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6
+#define CXX14_FUNCTIONAL_REF_PARAMS_7 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7
+#define CXX14_FUNCTIONAL_REF_PARAMS_8 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8
+
+#endif // _CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP

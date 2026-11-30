@@ -42,6 +42,7 @@
 #include <cxx14/error/error.hpp>
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp>
+#include <cxx14/functional/functional.hpp>
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/chrono/chrono.hpp>

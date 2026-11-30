@@ -68,6 +68,9 @@
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/atomic/atomic.hpp>
+
+// 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
+#include <cxx14/detail/function_base.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
 
 // ===========================================================================
@@ -595,56 +598,15 @@ template<typename _Arg1, typename _Arg2, typename _Result>
 using ::std::binary_function;
 #endif
 
-// GCC 原文 __shared_count(unique_ptr&&) 里把引用型删除器归一化成
-// reference_wrapper；C++98 没有 std::reference_wrapper，这里给出最小等价物
-// （保存 T*，转发 operator()）。
-template<typename _Tp>
-class reference_wrapper
-{
-public:
-  // 用 const _Tp& 接收：内部 __shared_count(unique_ptr) 路径经 C++98 的
-  // allocator_traits::construct(const _A&) 中转后实参是 const 引用（没有完美
-  // 转发），只有 const 引用才能绑定；_M_ptr 保存的是去掉 const 的指针，调用
-  // 删除器时仍以非 const 左值传递指针（见下面 operator()），GCC 6.4 的
-  // std::reference_wrapper 语义等价。
-  reference_wrapper(const _Tp& __r)
-  : _M_ptr(const_cast<_Tp*>(&__r)) { }
-
-  _Tp& get() const { return *_M_ptr; }
-  operator _Tp&() const { return *_M_ptr; }
-
-  // 与 std::reference_wrapper::operator() 的转发语义对齐：实参按原值类别
-  // 转发。_Sp_counted_deleter 传给删除器的 _M_ptr 是左值成员，因此删除器
-  // 写成 `operator()(pointer&)`（指针的非 const 引用）也必须可调用；
-  // C++98 没有完美转发，用两个重载覆盖左值/非左值。
-  template<typename _A>
-  void
-  operator()(_A& __a) const
-  { (*_M_ptr)(__a); }
-
-  template<typename _A>
-  void
-  operator()(const _A& __a) const
-  { (*_M_ptr)(__a); }
-
-private:
-  _Tp* _M_ptr;
-};
+// reference_wrapper 已移至 <cxx14/detail/function_base.hpp>（functional 模块唯一实现）。
 
 // GCC 原文里无前缀的 conditional / is_reference / remove_reference。
 using ::cxx14::conditional;
 using ::cxx14::is_reference;
 using ::cxx14::remove_reference;
 
-// 指针/一般类型的全序比较器（替代 libstdc++ 的 std::less 主模板；
-// GCC 原文只对 shared/weak/__shared_ptr/__weak_ptr 写偏特化，主模板由此提供）。
-template<typename _Tp>
-struct less
-{
-  bool
-  operator()(const _Tp& __x, const _Tp& __y) const
-  { return __x < __y; }
-};
+// cxx14::less 已移至 <cxx14/detail/function_base.hpp>（functional 模块唯一实现，
+// 含 C++14 透明形态 less<void>）。
 
 // GCC 原文对 shared_ptr 的 std::hash 偏特化（这里对应 cxx14::hash）。
 template<typename _Tp>

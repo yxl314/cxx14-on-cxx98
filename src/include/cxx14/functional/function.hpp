@@ -1,0 +1,1883 @@
+// ===========================================================================
+// cxx14/functional/function.hpp —— C++98 版 function / bad_function_call
+//
+// 来源：src/third_party/gcc-6.4/include/c++/6/functional（C++14 分支）
+//       第 1427-2239 行：bad_function_call / _Nocopy_types / _Any_data /
+//       _Manager_operation / _Function_base（含 _Base_manager/_Ref_manager）/
+//       _Function_handler / function<_Res(_ArgTypes...)> / 比较与 swap。
+// C++98 词汇替换（见 docs/functional_对齐.md）：
+//   * function<_Res(_ArgTypes...)> 变参 -> 0~8 元定长特化；
+//   * _M_invoker 的变参类型 -> 按元数定长函数指针；
+//   * 小对象优化（__is_location_invariant 判定）在 C++98 无
+//     is_trivially_copyable，统一走堆存储（_Any_data/_Base_manager/
+//     _M_manager 结构保留，仅 __stored_locally 恒 false；见文档）；
+//   * function(function&&) -> tag<function> 重载（O(1) 接管 _M_functor）；
+//   * noexcept/constexpr/= delete/std::forward 删除或改 tag/rvalue；
+//   * RTTI 目标查询 target/target_type 保留（typeid 可用；无 RTTI 配置见文档）。
+// ===========================================================================
+#ifndef _CXX14_FUNCTIONAL_FUNCTION_HPP
+#define _CXX14_FUNCTIONAL_FUNCTION_HPP 1
+
+// GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 _Any_data/_Nocopy_types 的**类型双关**
+// （GCC 6.4 源码即如此，libstdc++ 头作为系统头会把该告警屏蔽）会误报；本移植头
+// 是用户头，故仅在 GCC < 4.6 上把本文件标记为 system header，定点屏蔽该误报
+// （与 detail/ext_shim_end.hpp、container/priority_queue.hpp 的既有做法一致；
+// GCC 4.6+ / clang 不受影响、仍按普通头参与全部告警检查）。
+#if defined(__GNUC__) && (__GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 6))
+# pragma GCC system_header
+#endif
+
+#include <cstddef>
+#include <new>
+#include <typeinfo>
+#include <exception>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/functional/result_of.hpp>
+#include <cxx14/functional/invoke.hpp>
+#include <cxx14/functional/reference_wrapper.hpp>
+#include <cxx14/functional/mem_fn.hpp>
+#include <cxx14/functional/detail/arity_macros.hpp>
+
+namespace cxx14
+{
+
+// GCC functional 第 1427-1438 行
+class bad_function_call : public std::exception
+{
+public:
+  virtual ~bad_function_call() throw() { }
+
+  virtual const char*
+  what() const throw()
+  {
+    return "bad_function_call";
+  }
+};
+
+// GCC functional 第 1441-1444 行
+template <typename _Tp>
+struct __is_location_invariant : public false_type
+{
+};
+
+class _Undefined_class;
+
+// GCC functional 第 1446-1460 行
+union _Nocopy_types
+{
+  void* _M_object;
+  const void* _M_const_object;
+  void (*_M_function_pointer)();
+  void (_Undefined_class::*_M_member_pointer)();
+};
+
+// GCC functional 第 1462-1483 行
+union _Any_data
+{
+  void*
+  _M_access()
+  {
+    return &_M_pod_data[0];
+  }
+
+  const void*
+  _M_access() const
+  {
+    return &_M_pod_data[0];
+  }
+
+  template <typename _Tp>
+  _Tp&
+  _M_access()
+  {
+    return *static_cast<_Tp*>(_M_access());
+  }
+
+  template <typename _Tp>
+  const _Tp&
+  _M_access() const
+  {
+    return *static_cast<const _Tp*>(_M_access());
+  }
+
+  _Nocopy_types _M_unused;
+  // pod 存储被 _M_access<T>() 以任意 T* 访问；GCC 4.4 的 -Wstrict-aliasing
+  // 对 union 内字节数组的类型双关会误报，加 may_alias 表明这是有意的类型双关
+  // （GCC/Clang 均支持该属性；语义与 GCC 6.4 _Any_data 一致）。
+  char _M_pod_data[sizeof(_Nocopy_types)] __attribute__((__may_alias__));
+};
+
+// GCC functional 第 1475-1483 行
+enum _Manager_operation
+{
+  __get_type_info,
+  __get_functor_ptr,
+  __clone_functor,
+  __destroy_functor
+};
+
+// GCC functional 第 1485-1491 行
+template <typename _Tp>
+struct _Simple_type_wrapper
+{
+  _Simple_type_wrapper(_Tp __value) : __value(__value) { }
+
+  _Tp __value;
+};
+
+template <typename _Tp>
+struct __is_location_invariant<_Simple_type_wrapper<_Tp> >
+    : public __is_location_invariant<_Tp>
+{
+};
+
+// GCC functional 第 1500-1523 行
+template <typename _Functor>
+inline _Functor&
+__callable_functor(_Functor& __f)
+{
+  return __f;
+}
+
+// C++98 无引用折叠：function 的形参类型 _A1 可能是引用类型（如 int&），
+// 直接声明 _A1& 会形成“引用的引用”。_Fn_arg 负责引用形态归一（等价于
+// GCC 原文转发引用在 C++98 的定长替代）。
+namespace detail
+{
+namespace functional
+{
+template <typename _Tp>
+struct _Fn_arg
+{
+  typedef _Tp& type;
+};
+
+template <typename _Tp>
+struct _Fn_arg<_Tp&>
+{
+  typedef _Tp& type;
+};
+} // namespace functional
+} // namespace detail
+
+// GCC functional 第 1525 行：function 前置声明（_Function_base::_M_not_empty_function
+// 的形参需要完整声明）。
+template <typename _Signature>
+class function;
+
+/*
+ * _Function_base：GCC functional 第 1529-1697 行的结构保留。
+ * C++98 差异：__stored_locally 恒 false（无 is_trivially_copyable），
+ * 因此 _M_clone/_M_destroy/_M_init_functor 恒走堆路径；_Manager_type /
+ * _M_manager / _Any_data / _M_functor 成员与管理器语义保持不变。
+ */
+class _Function_base
+{
+public:
+  static const std::size_t _M_max_size = sizeof(_Nocopy_types);
+  static const std::size_t _M_max_align = __alignof__(_Nocopy_types);
+
+  template <typename _Functor>
+  class _Base_manager
+  {
+  protected:
+    typedef false_type _Local_storage;
+
+    static _Functor*
+    _M_get_pointer(const _Any_data& __source)
+    {
+      return const_cast<_Functor*>(__source._M_access<_Functor*>());
+    }
+
+    static void
+    _M_clone(_Any_data& __dest, const _Any_data& __source, true_type)
+    {
+      ::new (__dest._M_access()) _Functor(__source._M_access<_Functor>());
+    }
+
+    static void
+    _M_clone(_Any_data& __dest, const _Any_data& __source, false_type)
+    {
+      __dest._M_access<_Functor*>() =
+          new _Functor(*__source._M_access<_Functor*>());
+    }
+
+    static void
+    _M_destroy(_Any_data& __victim, true_type)
+    {
+      __victim._M_access<_Functor>().~_Functor();
+    }
+
+    static void
+    _M_destroy(_Any_data& __victim, false_type)
+    {
+      delete __victim._M_access<_Functor*>();
+    }
+
+  public:
+    static bool
+    _M_manager(_Any_data& __dest, const _Any_data& __source,
+               _Manager_operation __op)
+    {
+      switch (__op)
+        {
+        case __get_type_info:
+          __dest._M_access<const std::type_info*>() = &typeid(_Functor);
+          break;
+        case __get_functor_ptr:
+          __dest._M_access<_Functor*>() = _M_get_pointer(__source);
+          break;
+
+        case __clone_functor:
+          _M_clone(__dest, __source, _Local_storage());
+          break;
+
+        case __destroy_functor:
+          _M_destroy(__dest, _Local_storage());
+          break;
+        }
+      return false;
+    }
+
+    static void
+    _M_init_functor(_Any_data& __functor, const _Functor& __f)
+    {
+      _M_init_functor(__functor, __f, _Local_storage());
+    }
+
+    template <typename _Signature>
+    static bool
+    _M_not_empty_function(const function<_Signature>& __f)
+    {
+      return static_cast<bool>(__f);
+    }
+
+    template <typename _Tp>
+    static bool
+    _M_not_empty_function(_Tp* __fp)
+    {
+      return __fp != 0;
+    }
+
+    template <typename _Class, typename _Tp>
+    static bool
+    _M_not_empty_function(_Tp _Class::*__mp)
+    {
+      return __mp != 0;
+    }
+
+    template <typename _Tp>
+    static bool
+    _M_not_empty_function(const _Tp&)
+    {
+      return true;
+    }
+
+  private:
+    static void
+    _M_init_functor(_Any_data& __functor, const _Functor& __f, true_type)
+    {
+      ::new (__functor._M_access()) _Functor(__f);
+    }
+
+    static void
+    _M_init_functor(_Any_data& __functor, const _Functor& __f, false_type)
+    {
+      __functor._M_access<_Functor*>() = new _Functor(__f);
+    }
+  };
+
+  template <typename _Functor>
+  class _Ref_manager : public _Base_manager<_Functor*>
+  {
+    typedef _Function_base::_Base_manager<_Functor*> _Base;
+
+  public:
+    static bool
+    _M_manager(_Any_data& __dest, const _Any_data& __source,
+               _Manager_operation __op)
+    {
+      switch (__op)
+        {
+        case __get_type_info:
+          __dest._M_access<const std::type_info*>() = &typeid(_Functor);
+          break;
+        case __get_functor_ptr:
+          __dest._M_access<_Functor*>() = *_Base::_M_get_pointer(__source);
+          return is_const<_Functor>::value;
+
+        default:
+          _Base::_M_manager(__dest, __source, __op);
+        }
+      return false;
+    }
+
+    static void
+    _M_init_functor(_Any_data& __functor, reference_wrapper<_Functor> __f)
+    {
+      _Base::_M_init_functor(__functor, &__f.get());
+    }
+  };
+
+  _Function_base() : _M_manager(0) { }
+
+  ~_Function_base()
+  {
+    if (_M_manager)
+      _M_manager(_M_functor, _M_functor, __destroy_functor);
+  }
+
+  bool _M_empty() const { return !_M_manager; }
+
+  typedef bool (*_Manager_type)(_Any_data&, const _Any_data&,
+                                _Manager_operation);
+
+  _Any_data _M_functor;
+  _Manager_type _M_manager;
+};
+
+template <typename _Signature, typename _Functor>
+class _Function_handler;
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(), _Functor>
+template <typename _Res, typename _Functor>
+class _Function_handler<_Res(), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor)
+  {
+    return (*_Base::_M_get_pointer(__functor))();
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res()>
+template <typename _Res>
+class function<_Res()>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)()> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)())
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()() const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1), _Functor>
+template <typename _Res, typename _Functor, typename _A1>
+class _Function_handler<_Res(_A1), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1)>
+template <typename _Res, typename _A1>
+class function<_Res(_A1)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2>
+class _Function_handler<_Res(_A1, _A2), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2)>
+template <typename _Res, typename _A1, typename _A2>
+class function<_Res(_A1, _A2)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3>
+class _Function_handler<_Res(_A1, _A2, _A3), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3)>
+template <typename _Res, typename _A1, typename _A2, typename _A3>
+class function<_Res(_A1, _A2, _A3)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4)>
+template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4>
+class function<_Res(_A1, _A2, _A3, _A4)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3, _A4)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3, _A4))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5)>
+template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class function<_Res(_A1, _A2, _A3, _A4, _A5)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3, _A4, _A5)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3, _A4, _A5))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
+template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3, _A4, _A5, _A6)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3, _A4, _A5, _A6))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
+template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    return (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
+template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
+    : private _Function_base
+{
+  typedef _Function_base::_Base_manager<_Res (*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)> _Ptr_manager;
+
+  template <typename _Functor>
+  void
+  _M_init_functor(const _Functor& __f)
+  {
+    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_create(this->_M_functor, __f);
+    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_manager;
+    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_invoke;
+  }
+
+public:
+  typedef _Res result_type;
+
+  function() : _Function_base(), _M_invoker(0) { }
+
+  function(const function& __f)
+      : _Function_base(), _M_invoker(__f._M_invoker)
+  {
+    if (__f._M_manager)
+      __f._M_manager(this->_M_functor, __f._M_functor, __clone_functor);
+    this->_M_manager = __f._M_manager;
+  }
+
+  function(const cxx14::tag<function>& __f)
+      : _Function_base(), _M_invoker(__f.get()._M_invoker)
+  {
+    this->_M_functor = __f.get()._M_functor;
+    this->_M_manager = __f.get()._M_manager;
+    __f.get()._M_manager = 0;
+    __f.get()._M_invoker = 0;
+  }
+
+  template <typename _Functor>
+  function(const _Functor& __f)
+      : _Function_base(), _M_invoker(0)
+  {
+    _M_init_functor(__f);
+  }
+
+  function(_Res (*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8))
+      : _Function_base(), _M_invoker(0)
+  {
+    if (__f)
+      _M_init_functor(__f);
+  }
+
+  ~function()
+  {
+  }
+
+  function&
+  operator=(const function& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  function&
+  operator=(const cxx14::tag<function>& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  template <typename _Functor>
+  function&
+  operator=(const _Functor& __f)
+  {
+    function __tmp(__f);
+    this->swap(__tmp);
+    return *this;
+  }
+
+  void
+  swap(function& __f)
+  {
+    _Any_data __tmp_functor = this->_M_functor;
+    _Manager_type __tmp_manager = this->_M_manager;
+    _Invoker_type __tmp_invoker = _M_invoker;
+    this->_M_functor = __f._M_functor;
+    this->_M_manager = __f._M_manager;
+    _M_invoker = __f._M_invoker;
+    __f._M_functor = __tmp_functor;
+    __f._M_manager = __tmp_manager;
+    __f._M_invoker = __tmp_invoker;
+  }
+
+  operator bool() const { return !this->_M_empty(); }
+
+  _Res
+  operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8) const
+  {
+    if (this->_M_empty())
+      throw bad_function_call();
+    return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+
+  const std::type_info&
+  target_type() const
+  {
+    if (this->_M_empty())
+      return typeid(void);
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_type_info);
+    return *__dest._M_access<const std::type_info*>();
+  }
+
+  template <typename _Tp>
+  _Tp*
+  target()
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<_Tp*>();
+  }
+
+  template <typename _Tp>
+  const _Tp*
+  target() const
+  {
+    if (this->_M_empty() || target_type() != typeid(_Tp))
+      return 0;
+    _Any_data __dest;
+    this->_M_manager(__dest, this->_M_functor, __get_functor_ptr);
+    return __dest._M_access<const _Tp*>();
+  }
+
+private:
+  typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8);
+  _Invoker_type _M_invoker;
+};
+
+// GCC functional 第 2191-2234 行：function 的比较与 swap。
+template <typename _Signature>
+inline void
+swap(function<_Signature>& __x, function<_Signature>& __y)
+{
+  __x.swap(__y);
+}
+
+} // namespace cxx14
+
+#endif // _CXX14_FUNCTIONAL_FUNCTION_HPP

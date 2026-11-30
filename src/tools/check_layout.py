@@ -45,7 +45,7 @@ DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 TOP_ALLOWED_FILES = {"cxx14.hpp", "version.hpp"}
 MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr", "container",
            "error", "tuple", "utility", "memory", "algorithm", "chrono",
-           "iterator", "bitset", "typeindex", "concurrency"]
+           "iterator", "bitset", "typeindex", "concurrency", "functional"]
 DETAIL_DIR = "detail"
 
 # 底层结构专用测试：允许直接包含 detail/container/ 内部头（仅限这些测试文件；
@@ -132,10 +132,15 @@ def scan(repo):
                 fine_includers.setdefault(rel, []).append(h)
     for rel, module in sorted(fine.items()):
         allowed_includers = {AGGREGATE.format(m=module)}
-        if module == "container":
-            # 容器模块：六个容器公共细头允许同模块内部互相 include。
+        if module in ("container", "functional"):
+            # 容器/functional 模块：公共细头允许同模块内部互相 include
+            # （functional 的 invoke/result_of/bind/function 本就分组互含）。
             allowed_includers |= {
                 h for h in fine if h.startswith(module + "/")}
+        if module == "functional":
+            # detail/function_base.hpp 是 smart_ptr 兼容层与 functional 模块共享的
+            # 函数对象基座（less/reference_wrapper 唯一实现），允许它取用细头。
+            allowed_includers.add("detail/function_base.hpp")
         for inc_by in fine_includers.get(rel, []):
             if inc_by not in allowed_includers:
                 errors.append(
