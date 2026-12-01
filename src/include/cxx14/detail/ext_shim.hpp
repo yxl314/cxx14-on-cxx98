@@ -186,7 +186,12 @@ namespace cxx14
 {
 
 // 供 cxx14::std 里的 using/别名使用的前置声明。
+// 若 <cxx14/memory/memory.hpp> 已先包含，cxx14::allocator 是
+// detail::container::allocator 的顶层 using 实体（规范面），此处不得再声明/定义
+// 同名 class（模块级包含顺序契约，见兼容说明 §10）。
+#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
 template<typename _Tp> class allocator;
+#endif
 template<typename _Tp> struct less;
 template<typename _Tp> struct hash;
 template<typename _Alloc> class __allocated_ptr;
@@ -636,6 +641,9 @@ struct __hash_base
 
 // GCC: <bits/allocator.h> 的 allocator<T>。C++98 语义：rebind/allocate/
 // deallocate/转换构造（不依赖 <memory>，由自研分配器提供）。
+// 若 memory 模块已先包含（cxx14::allocator 已是 detail::container::allocator
+// 的 using 实体），跳过本兼容层定义，直接复用规范面。
+#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
 template<typename _Tp>
 class allocator : public _Sp_impl::_Sp_default_allocator<_Tp>
 {
@@ -664,6 +672,7 @@ public:
     typedef allocator<_Up> other;
   };
 };
+#endif // _CXX14_MEMORY_ALLOCATOR_HPP
 
 // GCC: <bits/alloc_traits.h> 的 allocator_traits，本移植只提供用到的钩子。
 
@@ -814,20 +823,27 @@ _Sp_alloc_destroy(_Alloc&, _Tp* __p, _Sp_bool_tag<false>)
 // 等于 rebind 后的分配器）；C++98 没有 alias template，改成一个派生类：它
 // 「就是」rebind 后的分配器，并提供从原分配器转换的构造函数，使用处的
 // `__alloc_rebind<A, T>` 写法保持不变。
+//
+// 若 memory 模块已先包含，cxx14 顶层的 allocator_traits / __alloc_rebind /
+// __alloc_rebind_traits 已是 detail::container / detail::memory 规范面的
+// using 实体，本兼容层不再重复定义（模块级包含顺序契约）。
 template<typename _Alloc, typename _Up>
-class __alloc_rebind : public _Alloc::template rebind<_Up>::other
+class _Sp_alloc_rebind : public _Alloc::template rebind<_Up>::other
 {
   typedef typename _Alloc::template rebind<_Up>::other _Base;
 
 public:
-  __alloc_rebind() : _Base() { }
+  _Sp_alloc_rebind() : _Base() { }
 
   template<typename _Other>
-  __alloc_rebind(const _Other& __a) : _Base(__a) { }
+  _Sp_alloc_rebind(const _Other& __a) : _Base(__a) { }
 };
 
 // rebind 后的 allocator_traits（GCC: allocator_traits<A>::rebind_traits<U>）；
 // 定义放在 allocator_traits 之后（它要派生自 allocator_traits<rebind_alloc>）。
+// 若 memory 模块已先包含，allocator_traits / __alloc_rebind_traits 已是
+// detail::memory 规范面的 using 实体，本兼容层整体跳过（模块级包含顺序契约）。
+#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
 template<typename _Alloc, typename _Tp>
 struct __alloc_rebind_traits;
 
@@ -934,8 +950,9 @@ struct allocator_traits
   }
 };
 template<typename _Alloc, typename _Tp>
-struct __alloc_rebind_traits : allocator_traits<__alloc_rebind<_Alloc, _Tp> >
+struct __alloc_rebind_traits : allocator_traits<_Sp_alloc_rebind<_Alloc, _Tp> >
 { };
+#endif // _CXX14_MEMORY_ALLOCATOR_HPP
 
 template<typename _Alloc>
 class __allocated_ptr

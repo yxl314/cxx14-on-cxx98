@@ -116,6 +116,7 @@
 # define CXX14_DEBUG_PEDASSERT(COND) ((void)0)
 #endif
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/memory/default_delete.hpp>  // default_delete 唯一实现源
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/tuple.hpp>
@@ -382,80 +383,9 @@ using std::size_t;
    */
 
 
-  /// Primary template of default_delete, used by unique_ptr
-  template<typename _Tp>
-    struct default_delete
-    {
-      /// Default constructor
-      default_delete() { }
-
-      /** @brief Converting constructor.
-       *
-       * Allows conversion from a deleter for arrays of another type, @p _Up,
-       * only if @p _Up* is convertible to @p _Tp*.
-       */
-      // C++98 垫片：GCC 用函数模板的默认模板实参做 enable_if（C++11 特性），
-      // C++98 不允许，改由类模板默认实参承载；声明行与 GCC 原文逐字一致。
-      template<typename _Up, typename = typename
-	       enable_if<is_convertible<_Up*, _Tp*>::value>::type>
-	struct _Conv_enable
-	{ typedef void type; };
-
-      template<typename _Up>
-        default_delete(const default_delete<_Up>&,
-		       typename _Conv_enable<_Up>::type* = 0) { }
-
-      /// Calls @c delete @p __ptr
-      void
-      operator()(_Tp* __ptr) const
-      {
-	CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_void<_Tp>::value, uptr_no_void,
-		      "can't delete pointer to incomplete type");
-	CXX14_UNIQUE_PTR_STATIC_ASSERT(sizeof(_Tp)>0, uptr_size_of,
-		      "can't delete pointer to incomplete type");
-	delete __ptr;
-      }
-    };
-
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
-  // DR 740 - omit specialization for array objects with a compile time length
-  /// Specialization for arrays, default_delete.
-  template<typename _Tp>
-    struct default_delete<_Tp[]>
-    {
-    public:
-      /// Default constructor
-      default_delete() { }
-
-      /** @brief Converting constructor.
-       *
-       * Allows conversion from a deleter for arrays of another type, such as
-       * a const-qualified version of @p _Tp.
-       *
-       * Conversions from types derived from @c _Tp are not allowed because
-       * it is unsafe to @c delete[] an array of derived types through a
-       * pointer to the base type.
-       */
-      // C++98 垫片：同主模板（函数模板默认实参 -> 类模板默认实参）。
-      template<typename _Up, typename = typename
-	       enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type>
-	struct _Conv_enable
-	{ typedef void type; };
-
-      template<typename _Up>
-        default_delete(const default_delete<_Up[]>&,
-		       typename _Conv_enable<_Up>::type* = 0) { }
-
-      /// Calls @c delete[] @p __ptr
-      template<typename _Up>
-      typename enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type
-	operator()(_Up* __ptr) const
-      {
-	CXX14_UNIQUE_PTR_STATIC_ASSERT(sizeof(_Tp)>0, uptr_size_of_arr,
-		      "can't delete pointer to incomplete type");
-	delete [] __ptr;
-      }
-    };
+  // default_delete / default_delete<T[]> 的实现已移到
+  // <cxx14/detail/memory/default_delete.hpp>（唯一实现源），
+  // 本头只沿用其 cxx14 顶层 using 实体，保证与 <memory> 任意顺序。
 
   /// 20.7.1.2 unique_ptr for single objects.
   template <typename _Tp, typename _Dp = default_delete<_Tp> >
@@ -1364,6 +1294,12 @@ using std::size_t;
       typedef typename _MakeUniq<_Tp>::__invalid_type __invalid;
       return __invalid();
     }
+
+  /// make_unique 在 cxx14::memory 下的同名转发（<memory> 语义）。
+  namespace memory
+  {
+  using ::cxx14::make_unique;
+  } // namespace memory
 
 
   // @} group pointer_abstractions

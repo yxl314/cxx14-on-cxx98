@@ -64,11 +64,11 @@ using detail::memory::default_delete;
 // detail/container/memory.hpp 定义在 cxx14 顶层（GCC bits/stl_construct.h 与
 // bits/stl_uninitialized.h 改造），这里不再 using（避免自引用声明混乱）。
 
-// make_unique 仅在已包含 smart_ptr/unique_ptr.hpp 时可用（见文件头）；
-// detail/memory/default_delete.hpp 的转发分支已把 make_unique 放进
-// cxx14::memory，这里在可用时提升到顶层。
+// make_unique 是 smart_ptr/unique_ptr.hpp 的实体；仅在该头已包含时提升到
+// cxx14 顶层（unique_ptr.hpp 末尾同时把它转发进 cxx14::memory，故两个模块
+// 任意顺序包含后 cxx14::make_unique / cxx14::memory::make_unique 都可用）。
 #if defined(_CXX14_UNIQUE_PTR_H)
-using detail::memory::make_unique;
+using ::cxx14::make_unique;
 #endif
 
 } // namespace cxx14

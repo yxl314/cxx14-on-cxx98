@@ -170,7 +170,7 @@
 | 条件变量 | `std::condition_variable` / `_any` | `cxx14::condition_variable` / `_any`；`notify_all_at_thread_exit` 提供 | B |
 | 异步/任务 | `std::async(std::launch::async, f, a)` | `cxx14::async(cxx14::launch::async, f, a)`（`launch` 为 struct enum，支持 `\|` 组合） | B |
 | future 错误类型 | `std::future_error` / `future_errc` / `future_status` | `cxx14::` 同名 | A |
-| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；**要求运行库提供 C++11 `exception_ptr` 引用计数 ABI（libstdc++ ≥ GCC 5）**；旧运行库（el6 的 `libstdc++.so.6.0.13`，无 `__cxa_increment_exception_refcount` 等符号）跨线程传播不可诚实支持 | B（现代运行库）/ C（旧运行库，实测 UAF） |
+| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；实现依赖**宿主 C++ 异常运行时的内部 ABI**（C++98 无 `exception_ptr` API，只能按 Itanium C++ ABI 自管异常对象引用计数）。本库按目标版本 GCC 6.4 libsupc++ 布局实现，GCC ≥5 运行库布局一致；**GCC 4.x 老运行库**（el6 `libstdc++.so.6.0.13`，内部布局不同）上生命周期记账不匹配 → 实测 UAF，该平台标 C 类 | A（GCC≥5 运行库）/ C（GCC 4.x 运行库） |
 | 原子整型/指针 | `std::atomic<int> x;` | `cxx14::atomic<int> x;`（seq_cst） | B |
 | 泛型原子 | `std::atomic<T>`（任意可平凡拷贝 T） | **不提供**；仅 `bool`/整型/指针/`atomic_flag` | C |
 | 内存序 | `memory_order_relaxed/acquire/release/...` | 不提供（**单一 seq_cst 政策**） | C |
@@ -213,7 +213,7 @@
 | `CXX14_GTHREAD_SINGLE` | 未定义 | 单线程退化后端（不包含 pthread 系统头） |
 | `CXX14_PLATFORM_NO_POSIX` | 未定义 | 强制走非 POSIX 退化分支（在 POSIX 机器上测退化路径） |
 | `CXX14_FORCE_LOCK_BACKEND` | 未定义 | 强制锁池后端；此时必须整体接管 smart_ptr 控制块的 `__atomic_*` token |
-| `CXX14_OLD_CPP_ABI` | 未定义 | 仅测试用：旧 libstdc++ 运行库（GCC < 5 ABI）配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（该平台无 exception_ptr 引用计数 ABI）；不影响库头能力门控 |
+| `CXX14_OLD_CPP_ABI` | 未定义 | 仅测试用：旧 libstdc++ 运行库（GCC 4.x ABI）配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（该运行库内部异常布局与本库按 GCC 6.4 自管的引用计数不一致，实测 UAF）；不影响库头能力门控 |
 
 | 平台 | 线程/锁 | 时钟 | 备注 |
 |---|---|---|---|
@@ -221,7 +221,7 @@
 | Windows（MSYS2/UCRT64） | winpthreads | `GetSystemTimeAsFileTime` + QPC | 5 个并发运行时用例按 CMakeLists 边界仅编译不运行 |
 | 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族不提供 |
 | 无 POSIX 且无 Win32 | 单线程 | `time()` 秒级 | `steady_clock` 不提供 |
-| 旧 libstdc++ 运行库（GCC < 5 ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | `exception_ptr`/future 异常传播**不支持**（运行库无 C++11 引用计数 ABI）；库测试加 `-DCXX14_OLD_CPP_ABI=1` 跳过该回归，其余能力正常；复合示例用 `make EL6_OLD_ABI=1` 以返回码替代异常传播 |
+| 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | 该运行库**自身**的 native `std::exception_ptr` 跨线程可用（CXXABI_1.3.3 的 `_ZSt17current_exceptionv` / `_ZSt17rethrow_exception...` 符号存在，el6 实测 valgrind 0 错误）；但本库在 C++98 下只能按 **GCC 6.4 的 libsupc++ 内部布局**自管引用计数，与 GCC 4.x 运行库布局不一致 → future 异常传播不支持（实测 UAF）。库测试加 `-DCXX14_OLD_CPP_ABI=1` 跳过该回归，其余能力正常；复合示例用 `make EL6_OLD_ABI=1` 以返回码替代异常传播 |
 
 | 包含顺序 | 支持 | 说明 |
 |---|---|---|

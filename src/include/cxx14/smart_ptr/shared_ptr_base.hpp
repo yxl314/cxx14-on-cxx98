@@ -617,7 +617,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       };
 
     public:
-      typedef __alloc_rebind<_Alloc, _Sp_counted_deleter> __allocator_type;
+      typedef _Sp_alloc_rebind<_Alloc, _Sp_counted_deleter> __allocator_type;
 
       // __d(__p) must not throw.
       _Sp_counted_deleter(_Ptr __p, _Deleter __d) 
@@ -682,7 +682,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       };
 
     public:
-      typedef __alloc_rebind<_Alloc, _Sp_counted_ptr_inplace> __allocator_type;
+      typedef _Sp_alloc_rebind<_Alloc, _Sp_counted_ptr_inplace> __allocator_type;
 
 	_Sp_counted_ptr_inplace(_Alloc __a)
 	: _M_impl(__a)

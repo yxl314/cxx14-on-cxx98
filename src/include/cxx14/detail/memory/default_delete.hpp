@@ -2,19 +2,15 @@
 #define _CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP 1
 
 // ===========================================================================
-// cxx14/detail/memory/default_delete.hpp —— default_delete / make_unique 公开化
+// cxx14/detail/memory/default_delete.hpp —— default_delete 唯一实现源
 //
-// 来源：GCC 6.4 libstdc++ `bits/unique_ptr.h` 的 `default_delete`（C++14 分支）
-// 与 `<memory>` 的 `make_unique`。本库 smart_ptr/unique_ptr.hpp 已提供同名
-// 实现（task-19）；为避免重复定义：
-//   - 若已包含 unique_ptr.hpp（_CXX14_UNIQUE_PTR_H 已定义），本头只把
-//     `cxx14::default_delete` / `cxx14::make_unique` 转发进 cxx14::memory；
-//   - 否则本头提供一份与 unique_ptr.hpp 语义一致的独立定义，供单独的
-//     <cxx14/memory/memory.hpp> 使用；两者不要在同一 TU 混用（文档说明，
-//     推荐包含顺序：smart_ptr 先、memory 后，走转发路径）。
+// 来源：GCC 6.4 libstdc++ `bits/unique_ptr.h` 的 `default_delete`（C++14 分支）。
+// 本头是**唯一实现源**：<cxx14/memory/memory.hpp> 与
+// <cxx14/smart_ptr/unique_ptr.hpp> 都只包含本头并转发同名实体，因此两个模块
+// 以任意顺序包含都不会重定义（模块级包含顺序契约，见兼容说明 §10）。
 //
-// `make_unique` 在本库是 C++98 载体（返回 cxx14::rvalue<unique_ptr<...>>），
-// 因此单独 memory 头只在 smart_ptr 已包含时公开它（避免重复实现 unique_ptr）。
+// make_unique 不在此处：它是 unique_ptr.hpp 的实体（返回 rvalue 载体），
+// 由 unique_ptr.hpp 末尾转发进 cxx14::memory（仅该头被包含后可用）。
 // ===========================================================================
 
 #include <cstddef>
@@ -22,32 +18,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-#if defined(_CXX14_UNIQUE_PTR_H)
-// ---------------------------------------------------------------------------
-// 已包含 smart_ptr/unique_ptr.hpp：只做 using 转发（GCC 原文在 unique_ptr.h）
-// ---------------------------------------------------------------------------
-namespace cxx14
-{
-namespace detail
-{
-namespace memory
-{
-using ::cxx14::default_delete;
-using ::cxx14::make_unique;
-} // namespace memory
-} // namespace detail
-
-namespace memory
-{
-using detail::memory::default_delete;
-using detail::memory::make_unique;
-} // namespace memory
-} // namespace cxx14
-
-#else
-// ---------------------------------------------------------------------------
-// 独立路径：与 unique_ptr.hpp 的 default_delete 同源（GCC 6.4 unique_ptr.h）
-// ---------------------------------------------------------------------------
 namespace cxx14
 {
 namespace detail
@@ -55,34 +25,77 @@ namespace detail
 namespace memory
 {
 
-/// Primary template of default_delete, used by unique_ptr
-template<typename _Tp>
-struct default_delete
-{
-  default_delete() { }
+  /// Primary template of default_delete, used by unique_ptr
+  template<typename _Tp>
+    struct default_delete
+    {
+      /// Default constructor
+      default_delete() { }
 
-  /// Calls @c delete @p __ptr
-  void
-  operator()(_Tp* __ptr) const
-  {
-    CXX14_STATIC_ASSERT_DEPENDENT(!cxx14::is_void<_Tp>::value,
-				  mem_del_no_void);
-    CXX14_STATIC_ASSERT_DEPENDENT((sizeof(_Tp) > 0), mem_del_size);
-    delete __ptr;
-  }
-};
+      /** @brief Converting constructor.
+       *
+       * Allows conversion from a deleter for arrays of another type, @p _Up,
+       * only if @p _Up* is convertible to @p _Tp*.
+       */
+      // C++98 垫片：GCC 用函数模板的默认模板实参做 enable_if（C++11 特性），
+      // C++98 不允许，改由类模板默认实参承载；声明行与 GCC 原文逐字一致。
+      template<typename _Up, typename = typename
+	       enable_if<is_convertible<_Up*, _Tp*>::value>::type>
+	struct _Conv_enable
+	{ typedef void type; };
 
-/// Specialization for arrays, default_delete.
-template<typename _Tp>
-struct default_delete<_Tp[]>
-{
-  default_delete() { }
+      template<typename _Up>
+        default_delete(const default_delete<_Up>&,
+		       typename _Conv_enable<_Up>::type* = 0) { }
 
-  template<typename _Up>
-    void
-    operator()(_Up* __ptr) const
-    { delete[] __ptr; }
-};
+      /// Calls @c delete @p __ptr
+      void
+      operator()(_Tp* __ptr) const
+      {
+	CXX14_STATIC_ASSERT_DEPENDENT((!is_void<_Tp>::value), uptr_no_void);
+	CXX14_STATIC_ASSERT_DEPENDENT((sizeof(_Tp) > 0), uptr_size_of);
+	delete __ptr;
+      }
+    };
+
+  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+  // DR 740 - omit specialization for array objects with a compile time length
+  /// Specialization for arrays, default_delete.
+  template<typename _Tp>
+    struct default_delete<_Tp[]>
+    {
+    public:
+      /// Default constructor
+      default_delete() { }
+
+      /** @brief Converting constructor.
+       *
+       * Allows conversion from a deleter for arrays of another type, such as
+       * a const-qualified version of @p _Tp.
+       *
+       * Conversions from types derived from @c _Tp are not allowed because
+       * it is unsafe to @c delete[] an array of derived types through a
+       * pointer to the base type.
+       */
+      // C++98 垫片：同主模板（函数模板默认实参 -> 类模板默认实参）。
+      template<typename _Up, typename = typename
+	       enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type>
+	struct _Conv_enable
+	{ typedef void type; };
+
+      template<typename _Up>
+        default_delete(const default_delete<_Up[]>&,
+		       typename _Conv_enable<_Up>::type* = 0) { }
+
+      /// Calls @c delete[] @p __ptr
+      template<typename _Up>
+      typename enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type
+	operator()(_Up* __ptr) const
+      {
+	CXX14_STATIC_ASSERT_DEPENDENT((sizeof(_Tp) > 0), uptr_size_of_arr);
+	delete [] __ptr;
+      }
+    };
 
 } // namespace memory
 } // namespace detail
@@ -92,11 +105,9 @@ namespace memory
 using detail::memory::default_delete;
 } // namespace memory
 
-#ifndef _CXX14_EXT_SHIM_HPP
+// 顶层同名实体（GCC 原文在 std 命名空间；本库在 cxx14 顶层）。
 using detail::memory::default_delete;
-#endif
-} // namespace cxx14
 
-#endif // _CXX14_UNIQUE_PTR_H
+} // namespace cxx14
 
 #endif // _CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP
