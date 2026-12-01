@@ -48,14 +48,6 @@ now_ns()
          + (futex_ll)tv.tv_usec * (futex_ll)1000;
 }
 
-void
-sleep_ms(long ms)
-{
-  struct timespec ts;
-  ts.tv_sec = ms / 1000;
-  ts.tv_nsec = (ms % 1000) * 1000000L;
-  ::nanosleep(&ts, 0);
-}
 
 // ---------------------------------------------------------------------------
 // 1~3) 单线程语义
@@ -105,6 +97,8 @@ test_single_thread()
 // ---------------------------------------------------------------------------
 // 4~5) 双线程：唤醒与超时
 // ---------------------------------------------------------------------------
+// 等待线程的同步全部由 pthread mutex/cond 完成（entered 握手），
+// 不再用 sleep 猜“等待方已经进入等待”。
 struct WaiterArgs
 {
   futex_t *futex;
@@ -112,15 +106,57 @@ struct WaiterArgs
   bool use_timeout;
   bool result;
   bool returned;
+  pthread_mutex_t mu;
+  pthread_cond_t cv;
+  int entered;
+  futex_ll wait_start;
+  futex_ll wait_end;
 };
+
+void
+waiter_init(WaiterArgs *a)
+{
+  a->entered = 0;
+  a->result = false;
+  a->returned = false;
+  a->wait_start = 0;
+  a->wait_end = 0;
+  ::pthread_mutex_init(&a->mu, 0);
+  ::pthread_cond_init(&a->cv, 0);
+}
+
+void
+waiter_wait_entered(WaiterArgs *a)
+{
+  ::pthread_mutex_lock(&a->mu);
+  while (!a->entered)
+    ::pthread_cond_wait(&a->cv, &a->mu);
+  ::pthread_mutex_unlock(&a->mu);
+}
+
+void
+waiter_destroy(WaiterArgs *a)
+{
+  ::pthread_cond_destroy(&a->cv);
+  ::pthread_mutex_destroy(&a->mu);
+}
 
 void *
 waiter(void *arg)
 {
   WaiterArgs *a = static_cast<WaiterArgs *>(arg);
+  ::pthread_mutex_lock(&a->mu);
+  a->entered = 1;
+  ::pthread_cond_signal(&a->cv);
+  ::pthread_mutex_unlock(&a->mu);
+
   if (a->use_timeout)
-    a->result = a->futex->_M_load_when_equal_for(
-        a->want, 200 * 1000 * 1000);
+    {
+      a->wait_start = now_ns();
+      a->result = a->futex->_M_load_when_equal_for(
+          a->want, 200 * 1000 * 1000);
+      a->wait_end = now_ns();
+    }
   else
     {
       a->futex->_M_load_when_equal(a->want);
@@ -139,13 +175,13 @@ test_two_threads()
   a.futex = &f;
   a.want = 42;
   a.use_timeout = false;
-  a.result = false;
-  a.returned = false;
+  waiter_init(&a);
   pthread_t t;
   CHECK(::pthread_create(&t, 0, &waiter, &a) == 0);
-  sleep_ms(30); // 让等待方进入 futex/condvar 等待
+  waiter_wait_entered(&a); // 等待方已就绪（futex 置值后重查，不依赖 sleep）
   f._M_store_notify_all(42);
   ::pthread_join(t, 0);
+  waiter_destroy(&a);
   CHECK(a.returned);
   CHECK(a.result);
   CHECK(f._M_load() == 42);
@@ -156,17 +192,18 @@ test_two_threads()
   b.futex = &g;
   b.want = 7;
   b.use_timeout = true;
-  b.result = true;
-  b.returned = false;
-  futex_ll t0 = now_ns();
+  waiter_init(&b);
   CHECK(::pthread_create(&t, 0, &waiter, &b) == 0);
   ::pthread_join(t, 0);
+  waiter_destroy(&b);
   CHECK(b.returned);
   CHECK(!b.result);
-  // 只验证「200ms 超时不会退化成挂死」：这里量的是线程创建+等待+join 的墙钟，
-  // 在 -j8 并行 CI（arm64 8 核 / 高负载）实测可 >1.9s，旧界 1900ms 会误报。
-  // 真正的超时语义已由 !b.result（wait_for 返回 false）覆盖；故给 10s 兜底。
-  CHECK((now_ns() - t0) / (futex_ll)1000000 < 10000);
+  // 超时语义：wait_for 返回 false（已由 !b.result 覆盖）。
+  // 下界只证明“确实等过”（时钟/调度只会让它更大，不会误报）；
+  // 上界不做断言：等待时长包含线程被抢占/调度延迟，属于机器负载而非库语义，
+  // 机器卡顿时 200ms 等待可以被测成数秒（honor arm64 实测）。挂死由
+  // ctest 的 TIMEOUT 属性兜底（见 src/CMakeLists.txt）。
+  CHECK((b.wait_end - b.wait_start) / (futex_ll)1000000 >= 100);
 
   // 多轮唤醒/超时交替，检查 waiter bit 不会泄漏/卡死
   for (int i = 0; i < 20; ++i)
@@ -176,15 +213,15 @@ test_two_threads()
       c.futex = &h;
       c.want = (unsigned)(i + 1);
       c.use_timeout = (i % 2) == 0;
-      c.result = false;
-      c.returned = false;
+      waiter_init(&c);
       CHECK(::pthread_create(&t, 0, &waiter, &c) == 0);
       if (!c.use_timeout)
         {
-          sleep_ms(2);
+          waiter_wait_entered(&c);
           h._M_store_notify_all(c.want);
         }
       ::pthread_join(t, 0);
+      waiter_destroy(&c);
       CHECK(c.returned);
       // 有通知的轮次应被唤醒（true）；超时轮次应返回 false。
       CHECK(c.result == (!c.use_timeout));

@@ -53,27 +53,53 @@ now_ms()
   return static_cast<long>(__ts.tv_sec) * 1000L + __ts.tv_nsec / 1000000L;
 }
 
-void
-sleep_ms(long __ms)
-{
-  struct timespec __ts;
-  __ts.tv_sec = __ms / 1000;
-  __ts.tv_nsec = (__ms % 1000) * 1000000L;
-  while (::nanosleep(&__ts, &__ts) == -1 && errno == EINTR)
-    { }
-}
-
 // ---------------------------------------------------------------------------
 // 1. 独占/共享互斥 + try_lock 失败路径（竞争者用后台线程；同线程递归使用
 //    shared_mutex 属未定义行为，本测试不制造该场景）
 // ---------------------------------------------------------------------------
+// 持锁线程与主线程之间只通过 pthread mutex/cond 同步（entered/release 握手），
+// 不再用 sleep 轮询 volatile 标志（那既是时间猜测，也是数据竞争）。
 struct HoldArg
 {
   cxx14::shared_timed_mutex *m;
   bool shared;
-  volatile bool entered;
-  volatile bool release;
+  pthread_mutex_t mu;
+  pthread_cond_t cv;
+  bool entered;
+  bool release;
 };
+
+void
+hold_init(HoldArg *a, cxx14::shared_timed_mutex *m, bool shared)
+{
+  a->m = m;
+  a->shared = shared;
+  a->entered = false;
+  a->release = false;
+  ::pthread_mutex_init(&a->mu, 0);
+  ::pthread_cond_init(&a->cv, 0);
+}
+
+void
+hold_wait_entered(HoldArg *a)
+{
+  ::pthread_mutex_lock(&a->mu);
+  while (!a->entered)
+    ::pthread_cond_wait(&a->cv, &a->mu);
+  ::pthread_mutex_unlock(&a->mu);
+}
+
+void
+hold_finish(HoldArg *a, pthread_t t)
+{
+  ::pthread_mutex_lock(&a->mu);
+  a->release = true;
+  ::pthread_cond_broadcast(&a->cv);
+  ::pthread_mutex_unlock(&a->mu);
+  ::pthread_join(t, 0);
+  ::pthread_cond_destroy(&a->cv);
+  ::pthread_mutex_destroy(&a->mu);
+}
 
 void *
 lock_holder(void *arg)
@@ -83,9 +109,12 @@ lock_holder(void *arg)
     a->m->lock_shared();
   else
     a->m->lock();
+  ::pthread_mutex_lock(&a->mu);
   a->entered = true;
+  ::pthread_cond_signal(&a->cv);
   while (!a->release)
-    sleep_ms(2);
+    ::pthread_cond_wait(&a->cv, &a->mu);
+  ::pthread_mutex_unlock(&a->mu);
   if (a->shared)
     a->m->unlock_shared();
   else
@@ -107,36 +136,26 @@ test_try_paths()
   // 后台线程持写锁：try_lock / try_lock_shared 必须失败
   {
     HoldArg __a;
-    __a.m = &__m;
-    __a.shared = false;
-    __a.entered = false;
-    __a.release = false;
+    hold_init(&__a, &__m, false);
     pthread_t __t;
     CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
-    while (!__a.entered)
-      sleep_ms(2);
+    hold_wait_entered(&__a);
     CHECK(!__m.try_lock());
     CHECK(!__m.try_lock_shared());
-    __a.release = true;
-    ::pthread_join(__t, 0);
+    hold_finish(&__a, __t);
   }
 
   // 后台线程持读锁：try_lock 必须失败；try_lock_shared 可以再拿一把读锁
   {
     HoldArg __a;
-    __a.m = &__m;
-    __a.shared = true;
-    __a.entered = false;
-    __a.release = false;
+    hold_init(&__a, &__m, true);
     pthread_t __t;
     CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
-    while (!__a.entered)
-      sleep_ms(2);
+    hold_wait_entered(&__a);
     CHECK(!__m.try_lock());
     CHECK(__m.try_lock_shared());
     __m.unlock_shared();
-    __a.release = true;
-    ::pthread_join(__t, 0);
+    hold_finish(&__a, __t);
   }
 
   // 全部释放后独占/共享可正常获取
@@ -159,14 +178,10 @@ test_timed_paths()
   __m.unlock();
 
   HoldArg __a;
-  __a.m = &__m;
-  __a.shared = false;
-  __a.entered = false;
-  __a.release = false;
+  hold_init(&__a, &__m, false);
   pthread_t __t;
   CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
-  while (!__a.entered)
-    sleep_ms(2);
+  hold_wait_entered(&__a);
 
   // 写锁被占：try_lock_for 超时 ~60ms
   long __t0 = now_ms();
@@ -191,8 +206,7 @@ test_timed_paths()
   CHECK(__elapsed >= 20);
 
   // 释放写者后共享锁可获取
-  __a.release = true;
-  ::pthread_join(__t, 0);
+  hold_finish(&__a, __t);
   CHECK(__m.try_lock_shared_for(cxx14::chrono::milliseconds(200)));
   __m.unlock_shared();
   CHECK(__m.try_lock_until(cxx14::chrono::system_clock::now()
@@ -242,19 +256,14 @@ test_shared_lock()
   // try_to_lock 构造（后台线程持写锁）
   {
     HoldArg __a;
-    __a.m = &__m;
-    __a.shared = false;
-    __a.entered = false;
-    __a.release = false;
+    hold_init(&__a, &__m, false);
     pthread_t __t;
     CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
-    while (!__a.entered)
-      sleep_ms(2);
+    hold_wait_entered(&__a);
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m,
                                                        cxx14::try_to_lock);
     CHECK(!__lk.owns_lock());
-    __a.release = true;
-    ::pthread_join(__t, 0);
+    hold_finish(&__a, __t);
   }
 
   // adopt 构造
@@ -268,14 +277,10 @@ test_shared_lock()
   // 超时构造：后台线程持写锁时失败（同线程递归属 UB，不制造）
   {
     HoldArg __a;
-    __a.m = &__m;
-    __a.shared = false;
-    __a.entered = false;
-    __a.release = false;
+    hold_init(&__a, &__m, false);
     pthread_t __t;
     CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
-    while (!__a.entered)
-      sleep_ms(2);
+    hold_wait_entered(&__a);
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(
         __m, cxx14::chrono::milliseconds(30));
     CHECK(!__lk.owns_lock());
@@ -283,8 +288,7 @@ test_shared_lock()
         __m, cxx14::chrono::system_clock::now()
                 + cxx14::chrono::milliseconds(30));
     CHECK(!__lk2.owns_lock());
-    __a.release = true;
-    ::pthread_join(__t, 0);
+    hold_finish(&__a, __t);
   }
 
   // try_lock_for / try_lock_until

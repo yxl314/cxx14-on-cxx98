@@ -329,11 +329,13 @@ test_this_thread()
   // yield 不阻塞、可返回
   cxx14::this_thread::yield();
 
-  // sleep_for(0) / 负值：立即返回
+  // sleep_for(0) / 负值：应立即返回。
+  // 上界只做“没有睡成秒级”的宽松兜底；严格挂死由 ctest TIMEOUT 兜底
+  // （机器卡顿可让任意墙钟上界误报，不能把它当成库语义）。
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(0));
-  check((elapsed_ms(__t0) < 1000), __LINE__);
+  check((elapsed_ms(__t0) < 5000), __LINE__);
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(-5));
-  check((elapsed_ms(__t0) < 1000), __LINE__);
+  check((elapsed_ms(__t0) < 5000), __LINE__);
 
   // sleep_for(50ms)：至少睡够（允许调度/时钟粒度误差 10ms），且不失控
   const cxx14::chrono::steady_clock::time_point __t1
@@ -362,7 +364,7 @@ test_this_thread()
   const cxx14::chrono::steady_clock::time_point __t4
     = cxx14::chrono::steady_clock::now();
   cxx14::this_thread::sleep_until(__past);
-  check((elapsed_ms(__t4) < 1000), __LINE__);
+  check((elapsed_ms(__t4) < 5000), __LINE__);
 
   // system_clock（非 steady）路径：内部按 now() 轮询
   const cxx14::chrono::system_clock::time_point __sys

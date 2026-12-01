@@ -47,6 +47,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       endif()
     endif()
     add_test(NAME ${t} COMMAND ${t})
+    # 防挂死：所有自测统一给宽松超时。避免测试用“墙钟上界”兼职做
+    # hang guard（那会把机器调度延迟误判成库缺陷）。
+    set_tests_properties(${t} PROPERTIES TIMEOUT 300)
   endforeach()
 
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）

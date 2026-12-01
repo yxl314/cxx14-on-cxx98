@@ -71,7 +71,25 @@ thread_set_value(void *__p)
 	return __p;
 }
 
-volatile int g_detached_done = 0;
+// detach 完成通知：用 pthread mutex/cond 同步，不用 volatile 标志 + yield 自旋
+// （volatile 不构成同步、自旋次数也不代表时间）。无 pthread 的单线程退化构建
+// 里 create 同步执行，直接走普通标志即可。
+#if defined(CXX14_GTHREAD_PTHREAD)
+static pthread_mutex_t g_det_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_det_cv = PTHREAD_COND_INITIALIZER;
+static int g_detached_done = 0;
+
+void *
+thread_detached(void *)
+{
+	::pthread_mutex_lock(&g_det_mu);
+	g_detached_done = 1;
+	::pthread_cond_signal(&g_det_cv);
+	::pthread_mutex_unlock(&g_det_mu);
+	return 0;
+}
+#else
+static int g_detached_done = 0;
 
 void *
 thread_detached(void *)
@@ -79,6 +97,7 @@ thread_detached(void *)
 	g_detached_done = 1;
 	return 0;
 }
+#endif
 
 void *
 thread_atomic_add(void *__p)
@@ -213,13 +232,26 @@ test_threads()
 	check(__ret == &__arg, "thread return value");
 	check(__arg.seen == 7, "thread body ran");
 
+#if defined(CXX14_GTHREAD_PTHREAD)
+	::pthread_mutex_lock(&g_det_mu);
 	g_detached_done = 0;
+	::pthread_mutex_unlock(&g_det_mu);
+#else
+	g_detached_done = 0;
+#endif
 	__gthread_t __d;
 	check(__gthread_create(&__d, thread_detached, 0) == 0,
 		  "detached create");
 	check(__gthread_detach(__d) == 0, "thread detach");
-	for (int __i = 0; __i < 100000 && !g_detached_done; ++__i)
+#if defined(CXX14_GTHREAD_PTHREAD)
+	::pthread_mutex_lock(&g_det_mu);
+	while (!g_detached_done)
+		::pthread_cond_wait(&g_det_cv, &g_det_mu);
+	::pthread_mutex_unlock(&g_det_mu);
+#else
+	while (!g_detached_done)
 		__gthread_yield();
+#endif
 	check(g_detached_done == 1, "detached thread ran");
 
 	// 4 线程 join + 原子字压力。
@@ -254,7 +286,6 @@ test_threads()
 struct rw_arg
 {
 	__gthread_rwlock_t *rw;
-	volatile int *entered;
 	int result;
 };
 
@@ -262,7 +293,6 @@ void *
 rw_timed_reader(void *__p)
 {
 	rw_arg *__a = static_cast<rw_arg *>(__p);
-	*__a->entered = 1;
 	__gthread_time_t __ts;
 	make_abstime(&__ts, 50);
 #if defined(CXX14_GTHREAD_HAS_RWLOCK_TIMED) && CXX14_GTHREAD_HAS_RWLOCK_TIMED
@@ -313,14 +343,12 @@ test_rwlock()
 		check(__gthread_rwlock_wrlock(&__rw) == 0, "rwlock wrlock timed");
 		rw_arg __a;
 		__a.rw = &__rw;
-		volatile int __entered = 0;
-		__a.entered = &__entered;
 		__a.result = 0;
 		__gthread_t __t;
 		check(__gthread_create(&__t, &rw_timed_reader, &__a) == 0,
 		      "rwlock timed reader create");
-		while (!__entered)
-			__gthread_yield();
+		// 直接 join 即可：读线程会在 timedrdlock 超时（~50ms）后自行退出，
+		// 无需用 yield 自旋去猜它"已启动"（自旋 + volatile 标志是数据竞争）。
 		check(__gthread_join(__t, 0) == 0, "rwlock timed reader join");
 		check(__a.result == ETIMEDOUT, "rwlock timedrdlock ETIMEDOUT");
 		check(__gthread_rwlock_unlock(&__rw) == 0,

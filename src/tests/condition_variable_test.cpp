@@ -531,11 +531,9 @@ static void test_notify_all()
       tasks[i] = new WaitFlagTask(&m, &cv, &ready, &woke);
       CHECK_EQ(start_thread(&th[i], tasks[i]), 0);
     }
-  // 等待所有线程进入 wait（无谓词无法探测；用短暂 sleep 降低竞争概率）
-  struct timespec __ts;
-  __ts.tv_sec = 0;
-  __ts.tv_nsec = 30L * 1000 * 1000;
-  nanosleep(&__ts, 0);
+  // 这里用的是带谓词的 wait：线程在 mutex 下检查 ready，只有 false 才进入等待；
+  // 主线程在 mutex 下置 ready=true 后再 notify_all。因此无论线程已睡下还是
+  // 尚未开始等待，都不会丢唤醒，无需 sleep 做“进入等待”的猜测。
   {
     cxx14::lock_guard<cxx14::mutex> lk(m);
     ready = true;
