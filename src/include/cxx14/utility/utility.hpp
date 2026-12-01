@@ -82,7 +82,7 @@ static const piecewise_construct_t piecewise_construct = piecewise_construct_t()
 //   get<0>/get<1>(pair&) / get<1>(const pair&) / get<1>(pair&&)
 // ===========================================================================
 template <typename _Tp1, typename _Tp2>
-struct tuple_size<pair<_Tp1, _Tp2> > : public integral_constant<std::size_t, 2>
+struct tuple_size<pair<_Tp1, _Tp2> > : public integral_constant< ::std::size_t, 2>
 {
 };
 
@@ -101,7 +101,7 @@ struct tuple_element<1, pair<_Tp1, _Tp2> >
 namespace detail
 {
 
-template <std::size_t _Int>
+template < ::std::size_t _Int>
 struct __pair_get;
 
 template <>
@@ -150,21 +150,21 @@ struct __pair_get<1>
 
 } // namespace detail
 
-template <std::size_t _Int, typename _Tp1, typename _Tp2>
+template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
 get(pair<_Tp1, _Tp2> &__in)
 {
     return detail::__pair_get<_Int>::__get(__in);
 }
 
-template <std::size_t _Int, typename _Tp1, typename _Tp2>
+template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline const typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
 get(const pair<_Tp1, _Tp2> &__in)
 {
     return detail::__pair_get<_Int>::__const_get(__in);
 }
 
-template <std::size_t _Int, typename _Tp1, typename _Tp2>
+template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline tag<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>
 get(const tag<pair<_Tp1, _Tp2> > &__in)
 {

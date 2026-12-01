@@ -51,7 +51,7 @@ namespace cxx14
 {
 
 // GCC functional 第 1427-1438 行
-class bad_function_call : public std::exception
+class bad_function_call : public ::std::exception
 {
 public:
   virtual ~bad_function_call() throw() { }
@@ -183,8 +183,8 @@ class function;
 class _Function_base
 {
 public:
-  static const std::size_t _M_max_size = sizeof(_Nocopy_types);
-  static const std::size_t _M_max_align = __alignof__(_Nocopy_types);
+  static const ::std::size_t _M_max_size = sizeof(_Nocopy_types);
+  static const ::std::size_t _M_max_align = __alignof__(_Nocopy_types);
 
   template <typename _Functor>
   class _Base_manager
@@ -232,7 +232,7 @@ public:
         {
 #if defined(__GXX_RTTI)
         case __get_type_info:
-          __dest._M_access<const std::type_info*>() = &typeid(_Functor);
+          __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
 #endif
         case __get_functor_ptr:
@@ -312,7 +312,7 @@ public:
         {
 #if defined(__GXX_RTTI)
         case __get_type_info:
-          __dest._M_access<const std::type_info*>() = &typeid(_Functor);
+          __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
 #endif
         case __get_functor_ptr:
@@ -486,14 +486,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -658,14 +658,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -830,14 +830,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1002,14 +1002,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1174,14 +1174,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1346,14 +1346,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1518,14 +1518,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1690,14 +1690,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>
@@ -1862,14 +1862,14 @@ public:
   }
 
 #if defined(__GXX_RTTI)
-  const std::type_info&
+  const ::std::type_info&
   target_type() const
   {
     if (this->_M_empty())
       return typeid(void);
     _Any_data __dest;
     this->_M_manager(__dest, this->_M_functor, __get_type_info);
-    return *__dest._M_access<const std::type_info*>();
+    return *__dest._M_access<const ::std::type_info*>();
   }
 
   template <typename _Tp>

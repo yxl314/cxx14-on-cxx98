@@ -78,8 +78,8 @@ namespace detail
 namespace container
 {
 
-using std::size_t;
-using std::ptrdiff_t;
+using ::std::size_t;
+using ::std::ptrdiff_t;
 
 // ---------------------------------------------------------------------------
 // 兼容垫片：GCC ext/aligned_buffer.h 的 __gnu_cxx::__aligned_buffer
@@ -331,7 +331,7 @@ namespace __gnu_cxx
   template<typename _Value>
     struct _Hash_node<_Value, true> : _Hash_node_value_base<_Value>
     {
-      std::size_t  _M_hash_code;
+      ::std::size_t  _M_hash_code;
 
       _Hash_node*
       _M_next() const
@@ -399,7 +399,7 @@ namespace __gnu_cxx
 
     public:
       typedef _Value					value_type;
-      typedef std::ptrdiff_t				difference_type;
+      typedef ::std::ptrdiff_t				difference_type;
       typedef forward_iterator_tag			iterator_category;
 
       typedef typename cxx14::conditional<__constant_iterators,
@@ -458,7 +458,7 @@ namespace __gnu_cxx
 
     public:
       typedef _Value					value_type;
-      typedef std::ptrdiff_t				difference_type;
+      typedef ::std::ptrdiff_t				difference_type;
       typedef forward_iterator_tag			iterator_category;
 
       typedef const _Value*				pointer;
@@ -516,9 +516,9 @@ namespace __gnu_cxx
   /// into the range [0, N).
   struct _Mod_range_hashing
   {
-    typedef std::size_t first_argument_type;
-    typedef std::size_t second_argument_type;
-    typedef std::size_t result_type;
+    typedef ::std::size_t first_argument_type;
+    typedef ::std::size_t second_argument_type;
+    typedef ::std::size_t result_type;
 
     result_type
     operator()(first_argument_type __num,
@@ -557,23 +557,23 @@ namespace __gnu_cxx
     { return _M_max_load_factor; }
 
     // Return a bucket size no smaller than n.
-    std::size_t
-    _M_next_bkt(std::size_t __n) const;
+    ::std::size_t
+    _M_next_bkt(::std::size_t __n) const;
 
     // Return a bucket count appropriate for n elements
-    std::size_t
-    _M_bkt_for_elements(std::size_t __n) const
+    ::std::size_t
+    _M_bkt_for_elements(::std::size_t __n) const
     { return __builtin_ceil(__n / (long double)_M_max_load_factor); }
 
     // __n_bkt is current bucket count, __n_elt is current element count,
     // and __n_ins is number of elements to be inserted.  Do we need to
     // increase bucket count?  If so, return make_pair(true, n), where n
     // is the new bucket count.  If not, return make_pair(false, 0).
-    cxx14::pair<bool, std::size_t>
-    _M_need_rehash(std::size_t __n_bkt, std::size_t __n_elt,
-		   std::size_t __n_ins) const;
+    cxx14::pair<bool, ::std::size_t>
+    _M_need_rehash(::std::size_t __n_bkt, ::std::size_t __n_elt,
+		   ::std::size_t __n_ins) const;
 
-    typedef std::size_t _State;
+    typedef ::std::size_t _State;
 
     _State
     _M_state() const
@@ -591,10 +591,10 @@ namespace __gnu_cxx
   private:
     // cxx14 适配：GCC 6.4 用 __builtin_ceil；C++98 的 g++ 4.4.7 无此内建，
     // 这里给出等价的向上取整（非 GCC 原文）。
-    static std::size_t
+    static ::std::size_t
     _M_ceil(long double __x)
     {
-      std::size_t __v = (std::size_t)__x;
+      ::std::size_t __v = (::std::size_t)__x;
       return ((long double)__v < __x) ? __v + 1 : __v;
     }
 
@@ -604,7 +604,7 @@ namespace __gnu_cxx
 
   private:
     float		_M_max_load_factor;
-    mutable std::size_t	_M_next_resize;
+    mutable ::std::size_t	_M_next_resize;
   };
 
   // GCC: src/shared/hashtable-aux.cc（256 + 1 个元素）。
@@ -641,8 +641,8 @@ namespace __gnu_cxx
   // "返回严格大于 n 的素数"语义——公共容器自测已固化该桶序
   // （bucket_count 序列 1→3→7→17…），故此处与 GCC 6.4 原文不同
   // （非 GCC 原文）。
-  inline std::size_t
-  _Prime_rehash_policy::_M_next_bkt(std::size_t __n) const
+  inline ::std::size_t
+  _Prime_rehash_policy::_M_next_bkt(::std::size_t __n) const
   {
     static const unsigned char __fast_bkt[13]
       = { 2, 2, 3, 5, 5, 7, 7, 11, 11, 11, 11, 13, 13 };
@@ -652,7 +652,7 @@ namespace __gnu_cxx
 				 * (long double)_M_max_load_factor);
 	return __fast_bkt[__n];
       }
-    const std::size_t __n_primes
+    const ::std::size_t __n_primes
       = sizeof(__prime_list) / sizeof(unsigned long) - 1;
     const unsigned long* __last_prime = __prime_list + __n_primes - 1;
     const unsigned long* __lo = __prime_list + 6;
@@ -666,7 +666,7 @@ namespace __gnu_cxx
 	  __hi = __mid;
       }
     if (__lo == __last_prime)
-      _M_next_resize = std::size_t(-1);
+      _M_next_resize = ::std::size_t(-1);
     else
       _M_next_resize = _M_ceil((long double)(*__lo)
 			       * (long double)_M_max_load_factor);
@@ -682,10 +682,10 @@ namespace __gnu_cxx
   // which we need to rehash, so we don't have to do a floating-point
   // multiply for every insertion.
 
-  inline cxx14::pair<bool, std::size_t>
+  inline cxx14::pair<bool, ::std::size_t>
   _Prime_rehash_policy::
-  _M_need_rehash(std::size_t __n_bkt, std::size_t __n_elt,
-		 std::size_t __n_ins) const
+  _M_need_rehash(::std::size_t __n_bkt, ::std::size_t __n_elt,
+		 ::std::size_t __n_ins) const
   {
     if (__n_elt + __n_ins >= _M_next_resize)
       {
@@ -693,15 +693,15 @@ namespace __gnu_cxx
 				 / (long double)_M_max_load_factor;
 	if (__min_bkts >= __n_bkt)
 	  {
-	    std::size_t __floor = (std::size_t)__min_bkts;
+	    ::std::size_t __floor = (::std::size_t)__min_bkts;
 	    if ((long double)__floor > __min_bkts)
 	      --__floor;
-	    const std::size_t __nxt = (__floor + 1 > __n_bkt * _S_growth_factor)
+	    const ::std::size_t __nxt = (__floor + 1 > __n_bkt * _S_growth_factor)
 				      ? __floor + 1
 				      : __n_bkt * _S_growth_factor;
 	    return cxx14::make_pair(true, _M_next_bkt(__nxt));
 	  }
-	_M_next_resize = (std::size_t)(__n_bkt * (long double)_M_max_load_factor);
+	_M_next_resize = (::std::size_t)(__n_bkt * (long double)_M_max_load_factor);
 	return cxx14::make_pair(false, 0);
       }
     return cxx14::make_pair(false, 0);
@@ -757,12 +757,12 @@ namespace __gnu_cxx
 	return 0;
       }
 
-      std::size_t
-      _M_bucket_index(const _Key& __k, __hash_code, std::size_t __n) const
+      ::std::size_t
+      _M_bucket_index(const _Key& __k, __hash_code, ::std::size_t __n) const
       { return _M_ranged_hash()(__k, __n); }
 
-      std::size_t
-      _M_bucket_index(const __node_type* __p, std::size_t __n) const
+      ::std::size_t
+      _M_bucket_index(const __node_type* __p, ::std::size_t __n) const
       { return _M_ranged_hash()(_M_extract()(__p->_M_v()), __n); }
 
       void
@@ -834,7 +834,7 @@ namespace __gnu_cxx
       { return _M_h1(); }
 
     protected:
-      typedef std::size_t 				__hash_code;
+      typedef ::std::size_t 				__hash_code;
       typedef _Hash_node<_Value, false>			__node_type;
 
       // We need the default constructor for the local iterators and _Hashtable
@@ -851,12 +851,12 @@ namespace __gnu_cxx
       _M_hash_code(const _Key& __k) const
       { return _M_h1()(__k); }
 
-      std::size_t
-      _M_bucket_index(const _Key&, __hash_code __c, std::size_t __n) const
+      ::std::size_t
+      _M_bucket_index(const _Key&, __hash_code __c, ::std::size_t __n) const
       { return _M_h2()(__c, __n); }
 
-      std::size_t
-      _M_bucket_index(const __node_type* __p, std::size_t __n) const
+      ::std::size_t
+      _M_bucket_index(const __node_type* __p, ::std::size_t __n) const
       { return _M_h2()(_M_h1()(_M_extract()(__p->_M_v())), __n); }
 
       void
@@ -922,7 +922,7 @@ namespace __gnu_cxx
       { return _M_h1(); }
 
     protected:
-      typedef std::size_t 				__hash_code;
+      typedef ::std::size_t 				__hash_code;
       typedef _Hash_node<_Value, true>			__node_type;
 
       // We need the default constructor for _Hashtable default constructor.
@@ -938,13 +938,13 @@ namespace __gnu_cxx
       _M_hash_code(const _Key& __k) const
       { return _M_h1()(__k); }
 
-      std::size_t
+      ::std::size_t
       _M_bucket_index(const _Key&, __hash_code __c,
-		      std::size_t __n) const
+		      ::std::size_t __n) const
       { return _M_h2()(__c, __n); }
 
-      std::size_t
-      _M_bucket_index(const __node_type* __p, std::size_t __n) const
+      ::std::size_t
+      _M_bucket_index(const __node_type* __p, ::std::size_t __n) const
       { return _M_h2()(__p->_M_hash_code, __n); }
 
       void
@@ -1069,7 +1069,7 @@ namespace __gnu_cxx
       : _M_cur(0), _M_bucket(0), _M_bucket_count(0) { }
       _Local_iterator_base(const __hash_code_base& __base,
 			   _Hash_node<_Value, true>* __p,
-			   std::size_t __bkt, std::size_t __bkt_count)
+			   ::std::size_t __bkt, ::std::size_t __bkt_count)
       : __base_type(__base._M_h2()),
 	_M_cur(__p), _M_bucket(__bkt), _M_bucket_count(__bkt_count) { }
 
@@ -1079,7 +1079,7 @@ namespace __gnu_cxx
 	_M_cur = _M_cur->_M_next();
 	if (_M_cur)
 	  {
-	    std::size_t __bkt
+	    ::std::size_t __bkt
 	      = __base_type::_S_get(*this)(_M_cur->_M_hash_code,
 					   _M_bucket_count);
 	    if (__bkt != _M_bucket)
@@ -1088,14 +1088,14 @@ namespace __gnu_cxx
       }
 
       _Hash_node<_Value, true>*  _M_cur;
-      std::size_t _M_bucket;
-      std::size_t _M_bucket_count;
+      ::std::size_t _M_bucket;
+      ::std::size_t _M_bucket_count;
 
     public:
       const void*
       _M_curr() const { return _M_cur; }  // for equality ops
 
-      std::size_t
+      ::std::size_t
       _M_get_bucket() const { return _M_bucket; }  // for debug mode
     };
 
@@ -1114,7 +1114,7 @@ namespace __gnu_cxx
 
       _Local_iterator_base(const __hash_code_base& __base,
 			   _Hash_node<_Value, false>* __p,
-			   std::size_t __bkt, std::size_t __bkt_count)
+			   ::std::size_t __bkt, ::std::size_t __bkt_count)
       : _M_cur(__p), _M_bucket(__bkt), _M_bucket_count(__bkt_count)
       { _M_init(__base); }
 
@@ -1151,7 +1151,7 @@ namespace __gnu_cxx
 	_M_cur = _M_cur->_M_next();
 	if (_M_cur)
 	  {
-	    std::size_t __bkt = this->_M_h()->_M_bucket_index(_M_cur,
+	    ::std::size_t __bkt = this->_M_h()->_M_bucket_index(_M_cur,
 							      _M_bucket_count);
 	    if (__bkt != _M_bucket)
 	      _M_cur = 0;
@@ -1159,8 +1159,8 @@ namespace __gnu_cxx
       }
 
       _Hash_node<_Value, false>*  _M_cur;
-      std::size_t _M_bucket;
-      std::size_t _M_bucket_count;
+      ::std::size_t _M_bucket;
+      ::std::size_t _M_bucket_count;
 
       void
       _M_init(const __hash_code_base& __base)
@@ -1173,7 +1173,7 @@ namespace __gnu_cxx
       const void*
       _M_curr() const { return _M_cur; }  // for equality ops and debug mode
 
-      std::size_t
+      ::std::size_t
       _M_get_bucket() const { return _M_bucket; }  // for debug mode
     };
 
@@ -1215,7 +1215,7 @@ namespace __gnu_cxx
       typedef typename cxx14::conditional<__constant_iterators,
 					  const _Value&, _Value&>::type
 						       reference;
-      typedef std::ptrdiff_t				difference_type;
+      typedef ::std::ptrdiff_t				difference_type;
       typedef forward_iterator_tag			iterator_category;
 
       _Local_iterator()
@@ -1223,7 +1223,7 @@ namespace __gnu_cxx
 
       _Local_iterator(const __hash_code_base& __base,
 		      _Hash_node<_Value, __cache>* __p,
-		      std::size_t __bkt, std::size_t __bkt_count)
+		      ::std::size_t __bkt, ::std::size_t __bkt_count)
 	: __base_type(__base, __p, __bkt, __bkt_count)
       { }
 
@@ -1268,7 +1268,7 @@ namespace __gnu_cxx
       typedef _Value					value_type;
       typedef const _Value*				pointer;
       typedef const _Value&				reference;
-      typedef std::ptrdiff_t				difference_type;
+      typedef ::std::ptrdiff_t				difference_type;
       typedef forward_iterator_tag			iterator_category;
 
       _Local_const_iterator()
@@ -1276,7 +1276,7 @@ namespace __gnu_cxx
 
       _Local_const_iterator(const __hash_code_base& __base,
 			    _Hash_node<_Value, __cache>* __p,
-			    std::size_t __bkt, std::size_t __bkt_count)
+			    ::std::size_t __bkt, ::std::size_t __bkt_count)
 	: __base_type(__base, __p, __bkt, __bkt_count)
       { }
 
@@ -1363,8 +1363,8 @@ namespace __detail
     typedef _Key					key_type;
     typedef _Value					value_type;
     typedef _Equal					key_equal;
-    typedef std::size_t					size_type;
-    typedef std::ptrdiff_t				difference_type;
+    typedef ::std::size_t					size_type;
+    typedef ::std::ptrdiff_t				difference_type;
 
     typedef _Traits __traits_type;
     typedef typename __traits_type::__hash_cached __hash_cached;
@@ -1496,10 +1496,10 @@ namespace __detail
       _M_deallocate_nodes(__node_type* __n);
 
       __bucket_type*
-      _M_allocate_buckets(std::size_t __n);
+      _M_allocate_buckets(::std::size_t __n);
 
       void
-      _M_deallocate_buckets(__bucket_type*, std::size_t __n);
+      _M_deallocate_buckets(__bucket_type*, ::std::size_t __n);
     };
 
   // Definitions of class template _Hashtable_alloc's out-of-line member
@@ -1552,7 +1552,7 @@ namespace __detail
 
   template<typename _NodeAlloc>
     typename _Hashtable_alloc<_NodeAlloc>::__bucket_type*
-    _Hashtable_alloc<_NodeAlloc>::_M_allocate_buckets(std::size_t __n)
+    _Hashtable_alloc<_NodeAlloc>::_M_allocate_buckets(::std::size_t __n)
     {
       __bucket_alloc_type __alloc(_M_node_allocator());
 
@@ -1566,7 +1566,7 @@ namespace __detail
   template<typename _NodeAlloc>
     void
     _Hashtable_alloc<_NodeAlloc>::_M_deallocate_buckets(__bucket_type* __bkts,
-							std::size_t __n)
+							::std::size_t __n)
     {
       __bucket_alloc_type __alloc(_M_node_allocator());
       __bucket_alloc_traits::deallocate(__alloc, __bkts, __n);

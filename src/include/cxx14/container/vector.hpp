@@ -472,7 +472,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	{
 		_Vector __tmp(__v.get_allocator());
 		__tmp.reserve(__v.size());
-		for (std::size_t __i = 0; __i < __v.size(); ++__i)
+		for (::std::size_t __i = 0; __i < __v.size(); ++__i)
 			__tmp.push_back(cxx14::move_if_noexcept(__v[__i]));
 		__tmp.swap(__v);
 		return true;
@@ -546,11 +546,11 @@ __vector_shrink_to_fit(_Vector &__v)
       _Vector_base(const allocator_type& __a) throw()
       : _M_impl(__a) { }
 
-      _Vector_base(std::size_t __n)
+      _Vector_base(::std::size_t __n)
       : _M_impl()
       { _M_create_storage(__n); }
 
-      _Vector_base(std::size_t __n, const allocator_type& __a)
+      _Vector_base(::std::size_t __n, const allocator_type& __a)
       : _M_impl(__a)
       { _M_create_storage(__n); }
 
@@ -562,14 +562,14 @@ __vector_shrink_to_fit(_Vector &__v)
       _Vector_impl _M_impl;
 
       pointer
-      _M_allocate(std::size_t __n)
+      _M_allocate(::std::size_t __n)
       {
 	typedef detail::container::allocator_traits<_Tp_alloc_type> _Tr;
 	return __n != 0 ? _Tr::allocate(_M_impl, __n) : pointer();
       }
 
       void
-      _M_deallocate(pointer __p, std::size_t __n)
+      _M_deallocate(pointer __p, ::std::size_t __n)
       {
 	typedef detail::container::allocator_traits<_Tp_alloc_type> _Tr;
 	if (__p)
@@ -578,7 +578,7 @@ __vector_shrink_to_fit(_Vector &__v)
 
     private:
       void
-      _M_create_storage(std::size_t __n)
+      _M_create_storage(::std::size_t __n)
       {
 	this->_M_impl._M_start = this->_M_allocate(__n);
 	this->_M_impl._M_finish = this->_M_impl._M_start;
@@ -630,8 +630,8 @@ __vector_shrink_to_fit(_Vector &__v)
       const_iterator;
       typedef cxx14::reverse_iterator<const_iterator>  const_reverse_iterator;
       typedef cxx14::reverse_iterator<iterator>		 reverse_iterator;
-      typedef std::size_t					 size_type;
-      typedef std::ptrdiff_t					 difference_type;
+      typedef ::std::size_t					 size_type;
+      typedef ::std::ptrdiff_t					 difference_type;
       typedef _Alloc                        		 allocator_type;
 
     protected:
@@ -1831,7 +1831,7 @@ __vector_shrink_to_fit(_Vector &__v)
     // （_Bit_iterator / _Bit_const_iterator 会各自覆盖 pointer/reference）。
     typedef cxx14::random_access_iterator_tag iterator_category;
     typedef bool                              value_type;
-    typedef std::ptrdiff_t                    difference_type;
+    typedef ::std::ptrdiff_t                    difference_type;
     typedef bool*                             pointer;
     typedef bool&                             reference;
 
@@ -1862,7 +1862,7 @@ __vector_shrink_to_fit(_Vector &__v)
     }
 
     void
-    _M_incr(std::ptrdiff_t __i)
+    _M_incr(::std::ptrdiff_t __i)
     {
       difference_type __n = __i + _M_offset;
       _M_p += __n / int(_S_word_bit);
@@ -1903,7 +1903,7 @@ __vector_shrink_to_fit(_Vector &__v)
     { return !(*this < __i); }
   };
 
-  inline std::ptrdiff_t
+  inline ::std::ptrdiff_t
   operator-(const _Bit_iterator_base& __x, const _Bit_iterator_base& __y)
   {
     return (int(_S_word_bit) * (__x._M_p - __y._M_p)
@@ -1993,7 +1993,7 @@ __vector_shrink_to_fit(_Vector &__v)
   };
 
   inline _Bit_iterator
-  operator+(std::ptrdiff_t __n, const _Bit_iterator& __x)
+  operator+(::std::ptrdiff_t __n, const _Bit_iterator& __x)
   { return __x + __n; }
 
   struct _Bit_const_iterator : public _Bit_iterator_base
@@ -2083,7 +2083,7 @@ __vector_shrink_to_fit(_Vector &__v)
   };
 
   inline _Bit_const_iterator
-  operator+(std::ptrdiff_t __n, const _Bit_const_iterator& __x)
+  operator+(::std::ptrdiff_t __n, const _Bit_const_iterator& __x)
   { return __x + __n; }
 
   inline void
@@ -2166,7 +2166,7 @@ __vector_shrink_to_fit(_Vector &__v)
       _Bvector_impl _M_impl;
 
       _Bit_pointer
-      _M_allocate(std::size_t __n)
+      _M_allocate(::std::size_t __n)
       { return _Bit_alloc_traits::allocate(_M_impl, _S_nword(__n)); }
 
       void
@@ -2174,15 +2174,15 @@ __vector_shrink_to_fit(_Vector &__v)
       {
 	if (_M_impl._M_start._M_p)
 	  {
-	    const std::size_t __n = _M_impl._M_end_addr() - _M_impl._M_start._M_p;
+	    const ::std::size_t __n = _M_impl._M_end_addr() - _M_impl._M_start._M_p;
 	    _Bit_alloc_traits::deallocate(_M_impl,
 					  _M_impl._M_end_of_storage - __n,
 					  __n);
 	  }
       }
 
-      static std::size_t
-      _S_nword(std::size_t __n)
+      static ::std::size_t
+      _S_nword(::std::size_t __n)
       { return (__n + int(_S_word_bit) - 1) / int(_S_word_bit); }
     };
 
@@ -2218,8 +2218,8 @@ template<typename _Alloc>
 
   public:
     typedef bool                                         value_type;
-    typedef std::size_t                                       size_type;
-    typedef std::ptrdiff_t                                    difference_type;
+    typedef ::std::size_t                                       size_type;
+    typedef ::std::ptrdiff_t                                    difference_type;
     typedef _Bit_reference                               reference;
     typedef bool                                         const_reference;
     typedef _Bit_reference*                              pointer;
@@ -2749,7 +2749,7 @@ template<typename _Alloc>
       { _M_assign_aux(__first, __last, cxx14::__iterator_category(__first)); }
 
     void
-    _M_fill_assign(std::size_t __n, bool __x)
+    _M_fill_assign(::std::size_t __n, bool __x)
     {
       if (__n > size())
 	{
@@ -2968,7 +2968,7 @@ template<typename _Alloc>
   template<typename _Tp, typename _Alloc>
     void
     vector<_Tp, _Alloc>::
-    _M_fill_assign(std::size_t __n, const value_type& __val)
+    _M_fill_assign(::std::size_t __n, const value_type& __val)
     {
       if (__n > capacity())
 	{
@@ -3638,33 +3638,33 @@ template<typename _Alloc>
   // -------------------------------------------------------------------------
   template<typename _Alloc>
     struct hash< vector<bool, _Alloc> >
-    : public detail::container::__hash_base<std::size_t, vector<bool, _Alloc> >
+    : public detail::container::__hash_base< ::std::size_t, vector<bool, _Alloc> >
     {
-      std::size_t
+      ::std::size_t
       operator()(const vector<bool, _Alloc>& __b) const throw();
     };
 
   template<typename _Alloc>
-    std::size_t
+    ::std::size_t
     hash< vector<bool, _Alloc> >::
     operator()(const vector<bool, _Alloc>& __b) const throw()
     {
-      std::size_t __hash = 0;
-      const std::size_t __words = __b.size() / _S_word_bit;
+      ::std::size_t __hash = 0;
+      const ::std::size_t __words = __b.size() / _S_word_bit;
       if (__words)
 	{
-	  const std::size_t __clength = __words * sizeof(_Bit_type);
+	  const ::std::size_t __clength = __words * sizeof(_Bit_type);
 	  __hash = detail::container::_Hash_impl::hash(__b._M_impl._M_start._M_p,
 						       __clength);
 	}
 
-      const std::size_t __extrabits = __b.size() % _S_word_bit;
+      const ::std::size_t __extrabits = __b.size() % _S_word_bit;
       if (__extrabits)
 	{
 	  _Bit_type __hiword = *__b._M_impl._M_finish._M_p;
 	  __hiword &= ~((~static_cast<_Bit_type>(0)) << __extrabits);
 
-	  const std::size_t __clength
+	  const ::std::size_t __clength
 	    = (__extrabits + CHAR_BIT - 1) / CHAR_BIT;
 	  if (__words)
 	    __hash = detail::container::_Hash_impl::hash(&__hiword, __clength,

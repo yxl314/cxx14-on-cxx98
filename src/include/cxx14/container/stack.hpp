@@ -255,7 +255,7 @@ class stack
 	void
 	swap(stack &__s)
 	{
-		using std::swap;
+		using ::std::swap;
 		swap(c, __s.c);
 	}
 };

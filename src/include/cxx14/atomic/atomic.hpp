@@ -597,7 +597,7 @@ struct spinlock_pool
 
 	static spinlock& select(const void* address)
 	{
-		std::size_t index = reinterpret_cast<std::size_t>(address) >> 4;
+		::std::size_t index = reinterpret_cast< ::std::size_t>(address) >> 4;
 		return locks_[index & (lock_count - 1)];
 	}
 
@@ -980,7 +980,7 @@ __atomic_fetch_add(_PTp** __p, _Diff __v, int __order)
   __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
-      __byte_ptr __new = __old + static_cast<std::ptrdiff_t>(__v);
+      __byte_ptr __new = __old + static_cast< ::std::ptrdiff_t>(__v);
       if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__old);
     }
@@ -998,7 +998,7 @@ __atomic_fetch_sub(_PTp** __p, _Diff __v, int __order)
   __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
-      __byte_ptr __new = __old - static_cast<std::ptrdiff_t>(__v);
+      __byte_ptr __new = __old - static_cast< ::std::ptrdiff_t>(__v);
       if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__old);
     }
@@ -1016,7 +1016,7 @@ __atomic_add_fetch(_PTp** __p, _Diff __v, int __order)
   __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
-      __byte_ptr __new = __old + static_cast<std::ptrdiff_t>(__v);
+      __byte_ptr __new = __old + static_cast< ::std::ptrdiff_t>(__v);
       if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__new);
     }
@@ -1034,7 +1034,7 @@ __atomic_sub_fetch(_PTp** __p, _Diff __v, int __order)
   __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
-      __byte_ptr __new = __old - static_cast<std::ptrdiff_t>(__v);
+      __byte_ptr __new = __old - static_cast< ::std::ptrdiff_t>(__v);
       if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__new);
     }
@@ -1097,7 +1097,7 @@ __atomic_xor_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 }
 
 inline bool
-__atomic_is_lock_free(std::size_t __size, const void* __p)
+__atomic_is_lock_free(::std::size_t __size, const void* __p)
 {
   (void)__p;
   return __size <= sizeof(void*) && __size <= 8;
@@ -1659,7 +1659,7 @@ using namespace detail::atomic_builtin_shim;
 
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧版已公开。
       typedef _Tp* value_type;
-      typedef std::ptrdiff_t difference_type;
+      typedef ::std::ptrdiff_t difference_type;
 
       operator __pointer_type() const noexcept
       { return __pointer_type(_M_b); }

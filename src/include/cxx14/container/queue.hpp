@@ -255,7 +255,7 @@ class queue
 	void
 	swap(queue &__q)
 	{
-		using std::swap;
+		using ::std::swap;
 		swap(c, __q.c);
 	}
 };

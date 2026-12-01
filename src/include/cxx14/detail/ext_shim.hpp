@@ -377,6 +377,13 @@ namespace std
 using ::std::size_t;
 using ::std::ptrdiff_t;
 using ::std::exception;
+// C++98 <exception> 的其余名字：其它域的移植头（error/exception.hpp 等）
+// 在 namespace cxx14 内 `using std::xxx` 会先找到本 shim，故须齐备，
+// 否则「先包含 smart_ptr 再包含伞头/错误头」的头序会失败（包含顺序门禁）。
+using ::std::bad_exception;
+using ::std::terminate;
+using ::std::terminate_handler;
+using ::std::set_terminate;
 using ::std::type_info;
 using ::std::bad_alloc;
 using ::std::nothrow;

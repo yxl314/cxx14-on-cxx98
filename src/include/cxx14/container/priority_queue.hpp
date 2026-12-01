@@ -264,7 +264,7 @@ class priority_queue
 	void
 	swap(priority_queue &__pq)
 	{
-		using std::swap;
+		using ::std::swap;
 		swap(c, __pq.c);
 		swap(comp, __pq.comp);
 	}

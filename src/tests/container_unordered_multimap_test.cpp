@@ -157,13 +157,12 @@ int main()
   {
     typedef cxx14::unordered_multimap<int, int> M;
     typedef M::value_type value_type;
-    std::vector<value_type> av;
-    av.push_back(value_type(1, 10));
-    av.push_back(value_type(1, 11));
-    av.push_back(value_type(2, 20));
-    av.push_back(value_type(1, 12));
-    const value_type* arr = &av[0];
-    const value_type* arr_end = arr + av.size();
+    // 用普通数组而不是 std::vector：pair<const K, V> 的 first 是 const
+    // （不可赋值），GCC 4.4.7 的 vector 扩容/插入路径要求可赋值会编译失败。
+    const value_type arr[4] = {
+      value_type(1, 10), value_type(1, 11),
+      value_type(2, 20), value_type(1, 12)};
+    const value_type* arr_end = arr + 4;
 
     M a(arr, arr_end);
     CHECK(a.size() == 4);
@@ -229,10 +228,12 @@ int main()
     m.insert(cxx14::move(v)); // tag 载体
     CHECK(m.count(6) == 1);
 
-    std::vector<cxx14::pair<const int, int> > av2;
-    av2.push_back(cxx14::pair<const int, int>(7, 70));
-    av2.push_back(cxx14::pair<const int, int>(7, 71));
-    m.insert(av2.begin(), av2.end()); // range insert 必须保留重复键
+    // 普通数组：GCC 4.4.7 的 std::vector<pair<const K,V>>::push_back 实例化
+    // 会要求可赋值，而 first 是 const（不可赋值）。
+    const cxx14::pair<const int, int> av2[2] = {
+      cxx14::pair<const int, int>(7, 70),
+      cxx14::pair<const int, int>(7, 71)};
+    m.insert(av2, av2 + 2); // range insert 必须保留重复键
     CHECK(m.count(7) == 2 && m.size() == 7);
   }
 

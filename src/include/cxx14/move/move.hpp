@@ -206,7 +206,7 @@ template<bool _B> struct bool_constant { enum { value = _B ? 1 : 0 }; };
 
 template<typename T> struct is_array : false_type { };
 template<typename T> struct is_array<T[]> : true_type { };
-template<typename T, std::size_t N> struct is_array<T[N]> : true_type { };
+template<typename T, ::std::size_t N> struct is_array<T[N]> : true_type { };
 
 template<typename T> struct is_pointer_like : false_type { };
 template<typename T> struct is_pointer_like<T*> : true_type { };
@@ -314,7 +314,7 @@ struct move_align128 { char _M_c; } __attribute__((aligned(128)));
 
 // 主模板故意**没有 type**：__alignof__(T) 落在支持档之外（>128 或非 2 的幂）
 // 时，实例化 aligned_buffer<T> 即编译错误，而不是静默按 16 对齐（UB）。
-template<std::size_t _A>
+template< ::std::size_t _A>
 struct align_holder { };
 template<> struct align_holder<1> { typedef char type; };
 template<> struct align_holder<2> { typedef short type; };
@@ -714,16 +714,16 @@ inline tag<T> move(const rvalue<T>& r)
 // ⑤ 数组：原样返回数组引用（no-op），四种 cv 形态都接住。
 // 数组不是“可窃取的资源对象”（没有搬走整个数组的语义），C++11 的 std::move
 // 对数组也只是返回右值引用；这里等价地返回引用本身。
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline T (&move(T (&x)[N]))[N] { return x; }
 
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline const T (&move(const T (&x)[N]))[N] { return x; }
 
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline volatile T (&move(volatile T (&x)[N]))[N] { return x; }
 
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline const volatile T (&move(const volatile T (&x)[N]))[N] { return x; }
 
 // ⑥ const 左值降级：C++14 std::move(const T&) 返回 const T&&（可绑定到
@@ -934,10 +934,10 @@ inline void swap_element(T& a, T& b)
 	swap_one(a, b);
 }
 
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline void swap_element(T (&a)[N], T (&b)[N])
 {
-	for (std::size_t i = 0; i < N; ++i)
+	for (::std::size_t i = 0; i < N; ++i)
 	{
 		swap_element(a[i], b[i]);
 	}
@@ -959,13 +959,13 @@ swap(T& a, T& b)
 
 // 数组 swap：逐层递归到最内层元素（类元素走移动/拷贝三交换，标量元素走
 // 拷贝交换）；const/volatile 元素数组不参与（负向用例固化）。
-template<typename T, std::size_t N>
+template<typename T, ::std::size_t N>
 inline typename move_detail::enable_if<
 	!move_detail::is_const<T>::value
 	&& !move_detail::is_volatile<T>::value>::type
 swap(T (&a)[N], T (&b)[N])
 {
-	for (std::size_t i = 0; i < N; ++i)
+	for (::std::size_t i = 0; i < N; ++i)
 	{
 		move_detail::swap_element(a[i], b[i]);
 	}

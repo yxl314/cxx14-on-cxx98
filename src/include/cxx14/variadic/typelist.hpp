@@ -140,13 +140,13 @@ struct tuple_size;
 template <>
 struct tuple_size<null_type>
 {
-	static const std::size_t value = 0;
+	static const ::std::size_t value = 0;
 };
 
 template <typename H, typename T>
 struct tuple_size<typelist<H, T> >
 {
-	static const std::size_t value = 1 + tuple_size<T>::value;
+	static const ::std::size_t value = 1 + tuple_size<T>::value;
 };
 
 /* cv 限定类型表：长度不变（对齐标准 tuple_size 的 cv 转发语义）。 */
@@ -167,7 +167,7 @@ struct tuple_size<const volatile TL> : tuple_size<TL>
 
 /** 取第 I 个元素（I 从 0 计）。
     I 必须落在 [0, tuple_size<TL>) 内，否则没有匹配的特化，编译失败。 */
-template <std::size_t I, typename TL>
+template < ::std::size_t I, typename TL>
 struct tuple_element;
 
 template <typename H, typename T>
@@ -176,28 +176,28 @@ struct tuple_element<0, typelist<H, T> >
 	typedef H type;
 };
 
-template <std::size_t I, typename H, typename T>
+template < ::std::size_t I, typename H, typename T>
 struct tuple_element<I, typelist<H, T> >
 {
 	typedef typename tuple_element<I - 1, T>::type type;
 };
 
 /* cv 限定类型表：元素类型带相同的顶层 cv（对齐标准 tuple_element 语义）。 */
-template <std::size_t I, typename TL>
+template < ::std::size_t I, typename TL>
 struct tuple_element<I, const TL>
 {
 	typedef typename detail::add_const<
 		typename tuple_element<I, TL>::type>::type type;
 };
 
-template <std::size_t I, typename TL>
+template < ::std::size_t I, typename TL>
 struct tuple_element<I, volatile TL>
 {
 	typedef typename detail::add_volatile<
 		typename tuple_element<I, TL>::type>::type type;
 };
 
-template <std::size_t I, typename TL>
+template < ::std::size_t I, typename TL>
 struct tuple_element<I, const volatile TL>
 {
 	typedef typename detail::add_cv<
@@ -261,37 +261,37 @@ template <typename T>
 struct index_of<null_type, T>
 {
 	/* 相对终结符 0：上层每跳过一个元素 +1，故未命中时自然得到表长。 */
-	static const std::size_t value = 0;
+	static const ::std::size_t value = 0;
 	/* 未找到的哨兵值（=表长）。声明不初始化：定义见下方 out-of-class
 	   定义，只有真正使用 npos 时才实例化 tuple_size（见复杂度说明）。 */
-	static const std::size_t npos;
+	static const ::std::size_t npos;
 };
 
 template <typename T>
-const std::size_t index_of<null_type, T>::npos = tuple_size<null_type>::value;
+const ::std::size_t index_of<null_type, T>::npos = tuple_size<null_type>::value;
 
 /* 一般节点：头不是 T，继续查尾。 */
 template <typename H, typename Tail, typename T>
 struct index_of<typelist<H, Tail>, T>
 {
-	static const std::size_t value = 1 + index_of<Tail, T>::value;
-	static const std::size_t npos;
+	static const ::std::size_t value = 1 + index_of<Tail, T>::value;
+	static const ::std::size_t npos;
 };
 
 template <typename H, typename Tail, typename T>
-const std::size_t
+const ::std::size_t
 index_of<typelist<H, Tail>, T>::npos = tuple_size<typelist<H, Tail> >::value;
 
 /* 命中：头就是 T（比一般节点更特化，胜出且尾链不实例化）。 */
 template <typename Tail, typename T>
 struct index_of<typelist<T, Tail>, T>
 {
-	static const std::size_t value = 0;
-	static const std::size_t npos;
+	static const ::std::size_t value = 0;
+	static const ::std::size_t npos;
 };
 
 template <typename Tail, typename T>
-const std::size_t
+const ::std::size_t
 index_of<typelist<T, Tail>, T>::npos = tuple_size<typelist<T, Tail> >::value;
 
 /* cv 限定类型表：转发后按元素恒等匹配（与 tuple_size/tuple_element 一致）。 */

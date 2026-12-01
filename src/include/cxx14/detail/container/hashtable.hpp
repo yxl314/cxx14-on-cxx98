@@ -675,7 +675,7 @@ namespace container
       find(const key_type& __k)
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __n = _M_bucket_index(__k, __code);
+	::std::size_t __n = _M_bucket_index(__k, __code);
 	__node_type* __p = _M_find_node(__n, __k, __code);
 	return __p ? iterator(__p) : end();
       }
@@ -684,7 +684,7 @@ namespace container
       find(const key_type& __k) const
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __n = _M_bucket_index(__k, __code);
+	::std::size_t __n = _M_bucket_index(__k, __code);
 	__node_type* __p = _M_find_node(__n, __k, __code);
 	return __p ? const_iterator(__p) : end();
       }
@@ -693,12 +693,12 @@ namespace container
       count(const key_type& __k) const
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __n = _M_bucket_index(__k, __code);
+	::std::size_t __n = _M_bucket_index(__k, __code);
 	__node_type* __p = _M_bucket_begin(__n);
 	if (!__p)
 	  return 0;
 
-	std::size_t __result = 0;
+	::std::size_t __result = 0;
 	for (;; __p = __p->_M_next())
 	  {
 	    if (this->_M_equals(__k, __code, __p))
@@ -718,7 +718,7 @@ namespace container
       equal_range(const key_type& __k)
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __n = _M_bucket_index(__k, __code);
+	::std::size_t __n = _M_bucket_index(__k, __code);
 	__node_type* __p = _M_find_node(__n, __k, __code);
 
 	if (__p)
@@ -738,7 +738,7 @@ namespace container
       equal_range(const key_type& __k) const
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __n = _M_bucket_index(__k, __code);
+	::std::size_t __n = _M_bucket_index(__k, __code);
 	__node_type* __p = _M_find_node(__n, __k, __code);
 
 	if (__p)
@@ -858,7 +858,7 @@ namespace container
 			    __node_type* __node)
       {
 	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
-	cxx14::pair<bool, std::size_t> __do_rehash
+	cxx14::pair<bool, ::std::size_t> __do_rehash
 	  = _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
 
 	try
@@ -913,7 +913,7 @@ namespace container
 			   __node_type* __node)
       {
 	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
-	cxx14::pair<bool, std::size_t> __do_rehash
+	cxx14::pair<bool, ::std::size_t> __do_rehash
 	  = _M_rehash_policy._M_need_rehash(_M_bucket_count, _M_element_count, 1);
 
 	try
@@ -968,7 +968,7 @@ namespace container
       _M_erase(cxx14::true_type, const key_type& __k)
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __bkt = _M_bucket_index(__k, __code);
+	::std::size_t __bkt = _M_bucket_index(__k, __code);
 
 	// Look for the node before the first matching node.
 	__node_base* __prev_n = _M_find_before_node(__bkt, __k, __code);
@@ -985,7 +985,7 @@ namespace container
       _M_erase(cxx14::false_type, const key_type& __k)
       {
 	__hash_code __code = this->_M_hash_code(__k);
-	std::size_t __bkt = _M_bucket_index(__k, __code);
+	::std::size_t __bkt = _M_bucket_index(__k, __code);
 
 	// Look for the node before the first matching node.
 	__node_base* __prev_n = _M_find_before_node(__bkt, __k, __code);
@@ -1000,7 +1000,7 @@ namespace container
 	// invalidated indirectly when destroying nodes.
 	__node_type* __n = static_cast<__node_type*>(__prev_n->_M_nxt);
 	__node_type* __n_last = __n;
-	std::size_t __n_last_bkt = __bkt;
+	::std::size_t __n_last_bkt = __bkt;
 	do
 	  {
 	    __n_last = __n_last->_M_next();
@@ -1108,7 +1108,7 @@ namespace container
 	{
 	  size_type __n_elt = __distance_fw(__first, __last);
 	  const __rehash_state& __saved_state = _M_rehash_policy._M_state();
-	  cxx14::pair<bool, std::size_t> __do_rehash
+	  cxx14::pair<bool, ::std::size_t> __do_rehash
 	    = _M_rehash_policy._M_need_rehash(_M_bucket_count,
 					      _M_element_count,
 					      __n_elt);
@@ -1124,7 +1124,7 @@ namespace container
 	{
 	  size_type __n_elt = __distance_fw(__first, __last);
 	  const __rehash_state& __saved_state = _M_rehash_policy._M_state();
-	  cxx14::pair<bool, std::size_t> __do_rehash
+	  cxx14::pair<bool, ::std::size_t> __do_rehash
 	    = _M_rehash_policy._M_need_rehash(_M_bucket_count,
 					      _M_element_count,
 					      __n_elt);
@@ -1332,7 +1332,7 @@ namespace container
       erase(const_iterator __it)
       {
 	__node_type* __n = __it._M_cur;
-	std::size_t __bkt = _M_bucket_index(__n);
+	::std::size_t __bkt = _M_bucket_index(__n);
 
 	// Look for previous node to unlink it from the erased one, this
 	// is why we need buckets to contain the before begin to make
@@ -1358,11 +1358,11 @@ namespace container
 	if (__n == __last_n)
 	  return iterator(__n);
 
-	std::size_t __bkt = _M_bucket_index(__n);
+	::std::size_t __bkt = _M_bucket_index(__n);
 
 	__node_base* __prev_n = _M_get_previous_node(__bkt, __n);
 	bool __is_bucket_begin = __n == _M_bucket_begin(__bkt);
-	std::size_t __n_bkt = __bkt;
+	::std::size_t __n_bkt = __bkt;
 	for (;;)
 	  {
 	    do
@@ -1404,7 +1404,7 @@ namespace container
       rehash(size_type __n)
       {
 	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
-	std::size_t __buckets
+	::std::size_t __buckets
 	  = cxx14::max(_M_rehash_policy._M_bkt_for_elements(_M_element_count + 1),
 		       __n);
 	__buckets = _M_rehash_policy._M_next_bkt(__buckets);
@@ -1419,7 +1419,7 @@ namespace container
       // DR 1189.
       // reserve, if present, comes from _Rehash_base.
       void
-      reserve(std::size_t __n)
+      reserve(::std::size_t __n)
       {
 	_Hashtable* __this = static_cast<_Hashtable*>(this);
 	__this->rehash(__builtin_ceil(__n / max_load_factor()));
@@ -1433,11 +1433,11 @@ namespace container
 	__bucket_type* __new_buckets = _M_allocate_buckets(__n);
 	__node_type* __p = _M_begin();
 	_M_before_begin._M_nxt = 0;
-	std::size_t __bbegin_bkt = 0;
+	::std::size_t __bbegin_bkt = 0;
 	while (__p)
 	  {
 	    __node_type* __next = __p->_M_next();
-	    std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
+	    ::std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
 	    if (!__new_buckets[__bkt])
 	      {
 		__p->_M_nxt = _M_before_begin._M_nxt;
@@ -1468,15 +1468,15 @@ namespace container
 
 	__node_type* __p = _M_begin();
 	_M_before_begin._M_nxt = 0;
-	std::size_t __bbegin_bkt = 0;
-	std::size_t __prev_bkt = 0;
+	::std::size_t __bbegin_bkt = 0;
+	::std::size_t __prev_bkt = 0;
 	__node_type* __prev_p = 0;
 	bool __check_bucket = false;
 
 	while (__p)
 	  {
 	    __node_type* __next = __p->_M_next();
-	    std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
+	    ::std::size_t __bkt = __hash_code_base::_M_bucket_index(__p, __n);
 
 	    if (__prev_p && __prev_bkt == __bkt)
 	      {
@@ -1501,7 +1501,7 @@ namespace container
 		    // insertions into __prev_bkt bucket.
 		    if (__prev_p->_M_nxt)
 		      {
-			std::size_t __next_bkt
+			::std::size_t __next_bkt
 			  = __hash_code_base::_M_bucket_index(__prev_p->_M_next(),
 							      __n);
 			if (__next_bkt != __prev_bkt)
@@ -1532,7 +1532,7 @@ namespace container
 
 	if (__check_bucket && __prev_p->_M_nxt)
 	  {
-	    std::size_t __next_bkt
+	    ::std::size_t __next_bkt
 	      = __hash_code_base::_M_bucket_index(__prev_p->_M_next(), __n);
 	    if (__next_bkt != __prev_bkt)
 	      __new_buckets[__next_bkt] = __prev_p;

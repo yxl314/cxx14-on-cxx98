@@ -84,43 +84,43 @@ struct __hash_base
 // 移位拆成两步 (x << 16) << 16，保证 32 位 size_t 上移位量仍小于位宽，不触发
 // 未定义行为（高位自然移出）。哈希数值本就不承诺跨位宽一致（见文件头说明），
 // 容器只要求同进程内稳定。
-inline std::size_t
+inline ::std::size_t
 _hash_prime()
 {
-	return sizeof(std::size_t) > 4
-		? (((static_cast<std::size_t>(0x00000100UL) << 16) << 16)
-		   | static_cast<std::size_t>(0x000001b3UL))
-		: static_cast<std::size_t>(0x01000193UL);
+	return sizeof(::std::size_t) > 4
+		? (((static_cast< ::std::size_t>(0x00000100UL) << 16) << 16)
+		   | static_cast< ::std::size_t>(0x000001b3UL))
+		: static_cast< ::std::size_t>(0x01000193UL);
 }
 
 // GCC: std::_Hash_impl / _Hash_bytes（FNV-1a 等价实现）
 struct _Hash_impl
 {
-	static std::size_t
-	hash(const void *__ptr, std::size_t __clength,
-		 std::size_t __seed = static_cast<std::size_t>(0xc70f6907UL))
+	static ::std::size_t
+	hash(const void *__ptr, ::std::size_t __clength,
+		 ::std::size_t __seed = static_cast< ::std::size_t>(0xc70f6907UL))
 	{
 		const unsigned char *__p = static_cast<const unsigned char *>(__ptr);
-		const std::size_t __prime = _hash_prime();
-		std::size_t __h = __seed;
-		for (std::size_t __i = 0; __i < __clength; ++__i)
+		const ::std::size_t __prime = _hash_prime();
+		::std::size_t __h = __seed;
+		for (::std::size_t __i = 0; __i < __clength; ++__i)
 		{
-			__h ^= static_cast<std::size_t>(__p[__i]);
+			__h ^= static_cast< ::std::size_t>(__p[__i]);
 			__h *= __prime;
 		}
 		return __h;
 	}
 
 	template <typename _Tp>
-	static std::size_t
+	static ::std::size_t
 	hash(const _Tp &__val)
 	{
 		return hash(&__val, sizeof(__val));
 	}
 };
 
-inline std::size_t
-_hash_bytes(const void *__ptr, std::size_t __clength)
+inline ::std::size_t
+_hash_bytes(const void *__ptr, ::std::size_t __clength)
 {
 	return _Hash_impl::hash(__ptr, __clength);
 }
@@ -135,12 +135,12 @@ _hash_bytes(const void *__ptr, std::size_t __clength)
 //   语义一致。
 // ---------------------------------------------------------------------------
 template <typename _Tp>
-struct hash : public detail::container::__hash_base<std::size_t, _Tp>
+struct hash : public detail::container::__hash_base< ::std::size_t, _Tp>
 {
-	std::size_t
+	::std::size_t
 	operator()(_Tp __val) const
 	{
-		return static_cast<std::size_t>(__val);
+		return static_cast< ::std::size_t>(__val);
 	}
 };
 
@@ -148,12 +148,12 @@ struct hash : public detail::container::__hash_base<std::size_t, _Tp>
 #define CXX14_DETAIL_CONTAINER_TRIVIAL_HASH(_Tp)                     \
 	template <>                                                       \
 	struct hash<_Tp> : public detail::container::__hash_base<         \
-						  std::size_t, _Tp>                          \
+						  ::std::size_t, _Tp>                          \
 	{                                                                 \
-		std::size_t                                                   \
+		::std::size_t                                                   \
 		operator()(_Tp __val) const                                   \
 		{                                                             \
-			return static_cast<std::size_t>(__val);                   \
+			return static_cast< ::std::size_t>(__val);                   \
 		}                                                             \
 	};
 
@@ -173,9 +173,9 @@ CXX14_DETAIL_CONTAINER_TRIVIAL_HASH(unsigned long)
 
 // GCC: hash<float>/hash<double>/hash<long double>（0 恒映射到 0，其余字节哈希）
 template <>
-struct hash<float> : public detail::container::__hash_base<std::size_t, float>
+struct hash<float> : public detail::container::__hash_base< ::std::size_t, float>
 {
-	std::size_t
+	::std::size_t
 	operator()(float __val) const
 	{
 		return __val != 0.0f ? detail::container::_Hash_impl::hash(__val) : 0;
@@ -184,9 +184,9 @@ struct hash<float> : public detail::container::__hash_base<std::size_t, float>
 
 template <>
 struct hash<double>
-	: public detail::container::__hash_base<std::size_t, double>
+	: public detail::container::__hash_base< ::std::size_t, double>
 {
-	std::size_t
+	::std::size_t
 	operator()(double __val) const
 	{
 		return __val != 0.0 ? detail::container::_Hash_impl::hash(__val) : 0;
@@ -195,9 +195,9 @@ struct hash<double>
 
 template <>
 struct hash<long double>
-	: public detail::container::__hash_base<std::size_t, long double>
+	: public detail::container::__hash_base< ::std::size_t, long double>
 {
-	std::size_t
+	::std::size_t
 	operator()(long double __val) const
 	{
 		return __val != 0.0L ? detail::container::_Hash_impl::hash(__val) : 0;

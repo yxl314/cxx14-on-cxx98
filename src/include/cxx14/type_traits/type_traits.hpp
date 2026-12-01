@@ -615,7 +615,7 @@ struct is_array<T[]> : true_type
 {
 };
 
-template <typename T, std::size_t N>
+template <typename T, ::std::size_t N>
 struct is_array<T[N]> : true_type
 {
 };
@@ -770,7 +770,7 @@ struct is_fundamental
  * C++98 没有内建的有符号性判定，整型按表逐项给出；char / wchar_t 的有符号性
  * 由实现定义，用常量表达式 ((char)-1 < 0) / ((wchar_t)-1 < 0) 在编译期取当前
  * 实现的事实（与 std 行为一致，不写死平台假设）。
- * bool 是无符号整型（std::is_unsigned<bool> 为真）。 */
+ * bool 是无符号整型（::std::is_unsigned<bool> 为真）。 */
 namespace detail
 {
 template <typename T>
@@ -852,7 +852,7 @@ struct remove_extent
 	typedef T type;
 };
 
-template <typename T, std::size_t N>
+template <typename T, ::std::size_t N>
 struct remove_extent<T[N]>
 {
 	typedef T type;
@@ -871,7 +871,7 @@ struct remove_all_extents
 	typedef T type;
 };
 
-template <typename T, std::size_t N>
+template <typename T, ::std::size_t N>
 struct remove_all_extents<T[N]>
 {
 	typedef typename remove_all_extents<T>::type type;
@@ -885,13 +885,13 @@ struct remove_all_extents<T[]>
 
 /* extent<T, Dim>：第 Dim 维的长度；非数组、维度越界、无界数组均为 0。 */
 template <typename T, unsigned Dim = 0>
-struct extent : integral_constant<std::size_t, 0>
+struct extent : integral_constant< ::std::size_t, 0>
 {
 };
 
-template <typename T, std::size_t N, unsigned Dim>
+template <typename T, ::std::size_t N, unsigned Dim>
 struct extent<T[N], Dim>
-	: integral_constant<std::size_t,
+	: integral_constant< ::std::size_t,
 	                    Dim == 0 ? N : extent<T, Dim - 1>::value>
 {
 };
@@ -900,24 +900,24 @@ struct extent<T[N], Dim>
    （例如 extent<int[][4], 1> == 4；旧实现一律给 0，是 bug）。 */
 template <typename T, unsigned Dim>
 struct extent<T[], Dim>
-	: integral_constant<std::size_t,
+	: integral_constant< ::std::size_t,
 	                    Dim == 0 ? 0 : extent<T, Dim - 1>::value>
 {
 };
 
 /* ────────────────────── rank（数组维数）────────────────────── */
 template <typename T>
-struct rank : integral_constant<std::size_t, 0>
+struct rank : integral_constant< ::std::size_t, 0>
 {
 };
 
-template <typename T, std::size_t N>
-struct rank<T[N]> : integral_constant<std::size_t, 1 + rank<T>::value>
+template <typename T, ::std::size_t N>
+struct rank<T[N]> : integral_constant< ::std::size_t, 1 + rank<T>::value>
 {
 };
 
 template <typename T>
-struct rank<T[]> : integral_constant<std::size_t, 1 + rank<T>::value>
+struct rank<T[]> : integral_constant< ::std::size_t, 1 + rank<T>::value>
 {
 };
 
@@ -1162,7 +1162,7 @@ struct add_cv
      的实测行为一致：x86_64 上 wchar_t 有符号、aarch64 上无符号，std 两端都
      返回 int / unsigned int；按 is_signed<wchar_t> 映射会在 x86_64 上错给
      wchar_t，是 bug）；
- *   - 公开层保留 cv（std::make_signed<const int>::type 为 const int）。 */
+ *   - 公开层保留 cv（::std::make_signed<const int>::type 为 const int）。 */
 namespace detail
 {
 template <typename T>
@@ -1460,7 +1460,7 @@ struct declval_result<const volatile void>
 
 /* 只声明不定义：declval 只能在 sizeof / 模板实参等**未求值**场景使用。
    C++98 里 `declval<T>()` 给的是左值引用，因此 is_convertible 对"目标是引用"
-   的判定与 C++11 的 std::declval 存在差异（见 is_convertible 注释）。 */
+   的判定与 C++11 的 ::std::declval 存在差异（见 is_convertible 注释）。 */
 template <typename T>
 typename detail::declval_result<T>::type declval();
 
@@ -1686,7 +1686,7 @@ struct is_union_impl : false_type
 #endif
 } // namespace detail
 
-/* 先剥 cv：标准 std::is_class<const C> / is_union<const U> 与去 cv 同值。 */
+/* 先剥 cv：标准 ::std::is_class<const C> / is_union<const U> 与去 cv 同值。 */
 template <typename T>
 struct is_class : detail::is_class_impl<typename remove_cv<T>::type>
 {
@@ -1737,7 +1737,7 @@ struct is_scalar
 {
 };
 
-/* is_compound：非基本类型且非 void（std::is_compound<void> 为假）。 */
+/* is_compound：非基本类型且非 void（::std::is_compound<void> 为假）。 */
 template <typename T>
 struct is_compound
 	: integral_constant<bool, !is_fundamental<T>::value && !is_void<T>::value>
@@ -2996,7 +2996,7 @@ struct underlying_type
  */
 
 template <typename T>
-struct alignment_of : integral_constant<std::size_t, __alignof__(T)>
+struct alignment_of : integral_constant< ::std::size_t, __alignof__(T)>
 {
 };
 
@@ -3008,11 +3008,11 @@ namespace detail
    支持 1/2/4/8/16/32/64/128/256（覆盖所有常见对象类型的对齐）；其它 Align
    值落入只声明不定义的主模板，实例化 ::type 时是编译错误（文档记录边界）。
    __attribute__((aligned(N))) 是编译器设施（GNU/Clang 扩展），非标准 C++98。 */
-template <std::size_t Len, std::size_t Align>
+template < ::std::size_t Len, ::std::size_t Align>
 struct aligned_storage_impl;
 
 #define CXX14_DETAIL_ALIGNED_STORAGE_SPEC(ALIGN)                              \
-template <std::size_t Len>                                                    \
+template < ::std::size_t Len>                                                    \
 struct aligned_storage_impl<Len, ALIGN>                                       \
 {                                                                             \
 	/* 标准要求 Len > 0；用负数组尺寸在编译期拒绝，报错落在本头内。 */          \
@@ -3039,13 +3039,13 @@ CXX14_DETAIL_ALIGNED_STORAGE_SPEC(256)
 
 #undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
 
-template <std::size_t A, std::size_t B>
-struct max_size : integral_constant<std::size_t, (A > B ? A : B)>
+template < ::std::size_t A, ::std::size_t B>
+struct max_size : integral_constant< ::std::size_t, (A > B ? A : B)>
 {
 };
 } // namespace detail
 
-template <std::size_t Len, std::size_t Align = __alignof__(long double)>
+template < ::std::size_t Len, ::std::size_t Align = __alignof__(long double)>
 struct aligned_storage : detail::aligned_storage_impl<Len, Align>
 {
 };
@@ -3065,31 +3065,31 @@ struct aligned_storage : detail::aligned_storage_impl<Len, Align>
 namespace detail
 {
 template <typename T>
-struct union_size_of : integral_constant<std::size_t, sizeof(T)>
+struct union_size_of : integral_constant< ::std::size_t, sizeof(T)>
 {
 };
 
 template <>
-struct union_size_of<none> : integral_constant<std::size_t, 0>
+struct union_size_of<none> : integral_constant< ::std::size_t, 0>
 {
 };
 
 template <typename T>
-struct union_align_of : integral_constant<std::size_t, __alignof__(T)>
+struct union_align_of : integral_constant< ::std::size_t, __alignof__(T)>
 {
 };
 
 template <>
-struct union_align_of<none> : integral_constant<std::size_t, 0>
+struct union_align_of<none> : integral_constant< ::std::size_t, 0>
 {
 };
 
 /* 8 元 max 链（尾随 none 为 0，不改变 max 结果）。 */
-template <std::size_t A, std::size_t B, std::size_t C, std::size_t D,
-          std::size_t E, std::size_t F, std::size_t G, std::size_t H>
+template < ::std::size_t A, ::std::size_t B, ::std::size_t C, ::std::size_t D,
+          ::std::size_t E, ::std::size_t F, ::std::size_t G, ::std::size_t H>
 struct max8
 	: integral_constant<
-		  std::size_t,
+		  ::std::size_t,
 		  max_size<
 			  max_size<
 				  max_size<
@@ -3103,14 +3103,14 @@ struct max8
 };
 } // namespace detail
 
-template <std::size_t Len, typename T1 = detail::none,
+template < ::std::size_t Len, typename T1 = detail::none,
           typename T2 = detail::none, typename T3 = detail::none,
           typename T4 = detail::none, typename T5 = detail::none,
           typename T6 = detail::none, typename T7 = detail::none,
           typename T8 = detail::none>
 struct aligned_union
 {
-	static const std::size_t size_value =
+	static const ::std::size_t size_value =
 		detail::max_size<
 			detail::max8<Len, detail::union_size_of<T1>::value,
 			             detail::union_size_of<T2>::value,
@@ -3120,7 +3120,7 @@ struct aligned_union
 			             detail::union_size_of<T6>::value,
 			             detail::union_size_of<T7>::value>::value,
 			detail::union_size_of<T8>::value>::value;
-	static const std::size_t alignment_value =
+	static const ::std::size_t alignment_value =
 		detail::max8<detail::union_align_of<T1>::value,
 		             detail::union_align_of<T2>::value,
 		             detail::union_align_of<T3>::value,
@@ -3133,7 +3133,7 @@ struct aligned_union
 };
 
 /* 0 元形态（std 要求至少 1 个类型）：只声明不定义，实例化 ::type 是诚实失败。 */
-template <std::size_t Len>
+template < ::std::size_t Len>
 struct aligned_union<Len, detail::none, detail::none, detail::none,
                      detail::none, detail::none, detail::none, detail::none,
                      detail::none>;

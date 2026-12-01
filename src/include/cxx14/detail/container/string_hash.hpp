@@ -13,7 +13,7 @@
 //
 // 为什么需要本头：
 //   unordered_map/unordered_multimap/unordered_set/unordered_multiset 的默认
-//   hasher 是 `cxx14::hash<Key>`；C++14 下 `unordered_map<::std::string, T>` 可
+//   hasher 是 `cxx14::hash<Key>`；C++14 下 `unordered_map< ::std::string, T>` 可
 //   直接使用，因为 std 为 basic_string 提供了 hash 特化。本库复用宿主 C++98
 //   的 ::std::basic_string，但 C++98 没有 std::hash，若不给 cxx14::hash 提供
 //   basic_string 特化，字符串键的无序容器会退化为 hash 主模板的 static_cast

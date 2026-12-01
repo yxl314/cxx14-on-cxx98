@@ -43,7 +43,10 @@ SOFT_LIMIT = {
     "unique_ptr.h": 20,
     "shared_ptr_base.h": 40,
     "shared_ptr.h": 12,
-    "shared_ptr_atomic.h": 8,
+    # D28（单序政策，有意偏差）：删除 2 形态 × 4 个 *_explicit(memory_order)
+    # 重载（C/D 类不提供，见 docs/cxx14差分-04-并发套件.md / 模拟-04）；
+    # 这些行不含 C++11 关键字但属于被整体移除的接口，计入可保留改动。
+    "shared_ptr_atomic.h": 48,
 }
 
 PAIRS = [

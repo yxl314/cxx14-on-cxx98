@@ -54,11 +54,11 @@ namespace cxx14
 // neg_exception_uncaught_exception.cpp / neg_exception_unexpected.cpp 覆盖。
 // 库内部（如 concurrency/condition_variable.hpp 的 GCC 原文）需要判断栈展开时
 // 直接调用宿主标准库的 `::std::uncaught_exception()`，不经由 cxx14 公共面。
-using std::exception;
-using std::bad_exception;
-using std::terminate;
-using std::terminate_handler;
-using std::set_terminate;
+using ::std::exception;
+using ::std::bad_exception;
+using ::std::terminate;
+using ::std::terminate_handler;
+using ::std::set_terminate;
 
 // ---------------------------------------------------------------------------
 // Itanium C++ ABI 布局与运行库原型
@@ -149,7 +149,7 @@ class exception_ptr
   operator==(const exception_ptr &, const exception_ptr &) throw()
     __attribute__ ((__pure__));
 
-  const class std::type_info *
+  const class ::std::type_info *
   __cxa_exception_type() const throw() __attribute__ ((__pure__));
 };
 
@@ -275,7 +275,7 @@ __exception_ptr::exception_ptr::operator __safe_bool() const throw()
 }
 
 inline
-const std::type_info *
+const ::std::type_info *
 __exception_ptr::exception_ptr::__cxa_exception_type() const throw()
 {
   return __cxxabiv1::__exception_type_of (_M_exception_object);

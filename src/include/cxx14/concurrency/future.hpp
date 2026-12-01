@@ -189,7 +189,7 @@ class future_error : public ::std::logic_error
 
 public:
   explicit future_error(error_code __ec)
-      : ::std::logic_error("std::future_error: " + __ec.message()), _M_code(__ec)
+      : ::std::logic_error("::std::future_error: " + __ec.message()), _M_code(__ec)
   {
   }
 

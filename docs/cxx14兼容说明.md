@@ -615,6 +615,7 @@ C++98 标准库**没有**任何线程/原子设施。所有并发接口（`threa
 | **差分/模拟文档（人工）** | 依据上述报告人工书写，按五域各一份：`docs/cxx14差分-0{1..5}-*.md`（差分 5 份）与 `docs/cxx14模拟-0{1..5}-*.md`（模拟 5 份） |
 | 依赖面（扫描） | `src/tools/probe_std_deps.py`（S1–S12：include 分类 / 宏 / 链接 / 平台退化 / 特性退化 / 逐头自足 / 原子政策 / libc++ 交叉） |
 | 逐头自足 | 同上 S11（每个 `.hpp` 单独 include 编译 0 警告） |
+| 包含顺序 | `src/tools/probe/probe_include_order.py`（90 头两两/全序/重复包含/宏作用域，四编译器）。**受支持头序**：伞头 `<cxx14/cxx14.hpp>` 或 `smart_ptr` 先；`<memory>` 先于 `<smart_ptr>` 不受支持（ext_shim 兼容层与 `detail/memory/*` 是两套定义源，历史设计）；`detail/` 内部头不做单头组合承诺，`detail/ext_shim.hpp` 必须与 `detail/ext_shim_end.hpp` 成对使用 |
 | 可移植性 | el6（GCC 4.4.7 / 9.1.1）、Windows MSYS2、libc++ 交叉 |
 | 语义一致性 | 与 `std::` 的差分测试（C++14 编译器下对照） |
 | 负向测试 | `src/tests/negative/`（不可提供的接口必须编译失败） |

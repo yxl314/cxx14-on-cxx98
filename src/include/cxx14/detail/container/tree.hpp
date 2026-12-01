@@ -450,8 +450,8 @@ namespace detail
 namespace container
 {
 
-using std::size_t;
-using std::ptrdiff_t;
+using ::std::size_t;
+using ::std::ptrdiff_t;
 
 // C++98 本地交换（只用于指针/计数/比较器，避免引入 <algorithm> 的 std::swap）。
 template <typename _Tp>

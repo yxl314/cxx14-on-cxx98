@@ -84,10 +84,10 @@ static const piecewise_construct_t piecewise_construct = piecewise_construct_t()
 // ===========================================================================
 // GCC tuple 前置声明（GCC 6.4 <tuple>: _Head_base / _Tuple_impl / tuple）
 // ===========================================================================
-template <std::size_t _Idx, typename _Head, bool _IsEmptyNotFinal>
+template < ::std::size_t _Idx, typename _Head, bool _IsEmptyNotFinal>
 struct _Head_base;
 
-template <std::size_t _Idx, typename _TL>
+template < ::std::size_t _Idx, typename _TL>
 struct _Tuple_impl;
 
 template <typename _T0 = null_type, typename _T1 = null_type,
@@ -209,7 +209,7 @@ struct tuple_arity
 };
 
 /* 丢弃类型表前 _N 个元素（_Tuple_impl 递归链的“尾类型表”）。 */
-template <std::size_t _N, typename _TL>
+template < ::std::size_t _N, typename _TL>
 struct tuple_sublist;
 
 template <typename _H, typename _T>
@@ -218,14 +218,14 @@ struct tuple_sublist<0, typelist<_H, _T> >
     typedef typelist<_H, _T> type;
 };
 
-template <std::size_t _N, typename _H, typename _T>
+template < ::std::size_t _N, typename _H, typename _T>
 struct tuple_sublist<_N, typelist<_H, _T> >
 {
     typedef typename tuple_sublist<_N - 1, _T>::type type;
 };
 
 /* 第 _NU 层 _Tuple_impl 基类类型：_Tuple_impl<_NU, 从 _NU 开始的类型表>。 */
-template <std::size_t _NU, typename _TL>
+template < ::std::size_t _NU, typename _TL>
 struct tuple_impl_at
 {
     typedef _Tuple_impl<_NU, typename tuple_sublist<_NU, _TL>::type> type;
@@ -303,7 +303,7 @@ inline void tuple_swap_one(_Tp &__a, _Tp &__b)
 // 逐段保留；allocator-extended 构造（allocator_arg_t/__uses_alloc*）属 C++11
 // uses_allocator 设施，本轮跳过（矩阵记录）；`= default` 拷贝构造保留隐式声明。
 // ===========================================================================
-template <std::size_t _Idx, typename _Head>
+template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head, true> : public _Head
 {
     _Head_base() : _Head() {}
@@ -321,7 +321,7 @@ struct _Head_base<_Idx, _Head, true> : public _Head
     static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) { return __b; }
 };
 
-template <std::size_t _Idx, typename _Head>
+template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head, false>
 {
     _Head_base() : _M_head_impl() {}
@@ -344,7 +344,7 @@ struct _Head_base<_Idx, _Head, false>
     _Head _M_head_impl;
 };
 
-template <std::size_t _Idx, typename _T0>
+template < ::std::size_t _Idx, typename _T0>
 struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
     : private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
 {
@@ -420,7 +420,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1>
+template < ::std::size_t _Idx, typename _T0, typename _T1>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, null_type > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -509,7 +509,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, null_type > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -598,7 +598,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3, null_type > > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, null_type > > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -687,7 +687,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, null_type > > > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, null_type > > > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -776,7 +776,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, null_type > > > > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, null_type > > > > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -865,7 +865,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, null_type > > > > > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, null_type > > > > > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -954,7 +954,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 };
 
-template <std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
+template < ::std::size_t _Idx, typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
 struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, typelist<_T7, null_type > > > > > > > > >
     : public _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, typelist<_T7, null_type > > > > > > > >,
       private _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value>
@@ -1046,7 +1046,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 // GCC 6.4 <tuple> L1220-1245：tuple_element / tuple_size
 // 变参递归在本库为“8 形参 -> 尾部 null_type 裁剪 -> typelist 递归”，语义一致。
 // ===========================================================================
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 struct tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
@@ -1062,13 +1062,13 @@ struct tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
 template <typename _T0, typename _T1, typename _T2, typename _T3,
           typename _T4, typename _T5, typename _T6, typename _T7>
 struct tuple_size<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
-    : public integral_constant<std::size_t,
+    : public integral_constant< ::std::size_t,
         detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value>
 {
 };
 
 // GCC: template<std::size_t __i, typename... _Elements> get(tuple<_Elements...>&)
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_ref<
@@ -1076,7 +1076,7 @@ inline typename detail::tuple_ref<
                                         _T6, _T7> >::type>::type
 get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
 
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_cref<
@@ -1084,7 +1084,7 @@ inline typename detail::tuple_cref<
                                         _T6, _T7> >::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
 
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_ref<
@@ -1512,7 +1512,7 @@ public:
 // 把 pair 构造/赋值并入主模板，用“元数 == 2”的 enable_if 约束（结构等价）。
 // GCC: template<typename _Tp, typename _Up, size_t __i, size_t __size>
 //       struct __tuple_compare（逐元素 ==/<，递归到 __i == __size）
-template <typename _Tp, typename _Up, std::size_t __i, std::size_t __size>
+template <typename _Tp, typename _Up, ::std::size_t __i, ::std::size_t __size>
 struct __tuple_compare
 {
     static bool __eq(const _Tp &__t, const _Up &__u)
@@ -1529,7 +1529,7 @@ struct __tuple_compare
     }
 };
 
-template <typename _Tp, typename _Up, std::size_t __size>
+template <typename _Tp, typename _Up, ::std::size_t __size>
 struct __tuple_compare<_Tp, _Up, __size, __size>
 {
     static bool __eq(const _Tp &, const _Up &) { return true; }
@@ -1560,14 +1560,14 @@ struct __decay_and_strip<const tag<_Tp> >
 };
 
 // GCC: __get_helper(__Tuple_impl<__i, _Head, _Tail...>&)
-template <std::size_t __i, typename _TL>
+template < ::std::size_t __i, typename _TL>
 inline typename tuple_ref<typename tuple_element<0, _TL>::type>::type
 __get_helper(_Tuple_impl<__i, _TL> &__t)
 {
     return _Tuple_impl<__i, _TL>::_M_head(__t);
 }
 
-template <std::size_t __i, typename _TL>
+template < ::std::size_t __i, typename _TL>
 inline typename tuple_cref<typename tuple_element<0, _TL>::type>::type
 __get_helper(const _Tuple_impl<__i, _TL> &__t)
 {
@@ -1776,7 +1776,7 @@ forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a
 }
 
 // GCC: __get_helper / get（左值 + const 左值 + tag 载体形态）
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_ref<
@@ -1790,7 +1790,7 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
     return detail::__get_helper<__i>(static_cast<_M_Impl &>(__t));
 }
 
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_cref<
@@ -1804,7 +1804,7 @@ get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
     return detail::__get_helper<__i>(static_cast<const _M_Impl &>(__t));
 }
 
-template <std::size_t __i, typename _T0, typename _T1, typename _T2,
+template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
 inline typename detail::tuple_ref<

@@ -105,12 +105,12 @@ __throw_logic_error(const char *__s)
 // __array_traits（GCC: `array` 头里的 std::__array_traits）
 // 零长数组是标准强制要求的支持：N==0 时用空结构体表示元素数组。
 // ---------------------------------------------------------------------------
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 struct __array_traits
 {
 	typedef _Tp _Type[_Nm];
 
-	static _Tp &_S_ref(const _Type &__t, std::size_t __n)
+	static _Tp &_S_ref(const _Type &__t, ::std::size_t __n)
 	{
 		return const_cast<_Tp &>(__t[__n]);
 	}
@@ -128,7 +128,7 @@ struct __array_traits<_Tp, 0>
 	{
 	};
 
-	static _Tp &_S_ref(const _Type &, std::size_t)
+	static _Tp &_S_ref(const _Type &, ::std::size_t)
 	{
 		// N==0 时任何下标都是越界；与 GCC 原文一致，返回一个“不可解引用”
 		// 的引用（标准规定 N==0 时 data() 返回的指针不可解引用）。
@@ -147,7 +147,7 @@ struct __array_traits<_Tp, 0>
 // ---------------------------------------------------------------------------
 // array 本体（GCC: `array` 头的 std::array；保持聚合语义，不写用户构造函数）
 // ---------------------------------------------------------------------------
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 struct array
 {
 	typedef _Tp value_type;
@@ -157,8 +157,8 @@ struct array
 	typedef const value_type &const_reference;
 	typedef value_type *iterator;
 	typedef const value_type *const_iterator;
-	typedef std::size_t size_type;
-	typedef std::ptrdiff_t difference_type;
+	typedef ::std::size_t size_type;
+	typedef ::std::ptrdiff_t difference_type;
 	typedef cxx14::reverse_iterator<iterator> reverse_iterator;
 	typedef cxx14::reverse_iterator<const_iterator> const_reverse_iterator;
 
@@ -342,21 +342,21 @@ struct array
 // ---------------------------------------------------------------------------
 // 比较运算符（GCC: `array` 头）
 // ---------------------------------------------------------------------------
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator==(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
 	return cxx14::equal(__lhs.begin(), __lhs.end(), __rhs.begin());
 }
 
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator!=(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
 	return !(__lhs == __rhs);
 }
 
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator<(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
@@ -364,21 +364,21 @@ operator<(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 										  __rhs.begin(), __rhs.end());
 }
 
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator>(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
 	return __rhs < __lhs;
 }
 
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator<=(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
 	return !(__rhs < __lhs);
 }
 
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator>=(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 {
@@ -388,7 +388,7 @@ operator>=(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 // ---------------------------------------------------------------------------
 // swap（GCC: `array` 头）
 // ---------------------------------------------------------------------------
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 inline void
 swap(array<_Tp, _Nm> &__lhs, array<_Tp, _Nm> &__rhs)
 {
@@ -398,13 +398,13 @@ swap(array<_Tp, _Nm> &__lhs, array<_Tp, _Nm> &__rhs)
 // ---------------------------------------------------------------------------
 // tuple 接口：tuple_size / tuple_element 偏特化（复用 variadic 主模板）
 // ---------------------------------------------------------------------------
-template <typename _Tp, std::size_t _Nm>
+template <typename _Tp, ::std::size_t _Nm>
 struct tuple_size<cxx14::array<_Tp, _Nm> >
-	: public integral_constant<std::size_t, _Nm>
+	: public integral_constant< ::std::size_t, _Nm>
 {
 };
 
-template <std::size_t _Int, typename _Tp, std::size_t _Nm>
+template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 struct tuple_element<_Int, cxx14::array<_Tp, _Nm> >
 {
 	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, tuple_element_index_out_of_bounds);
@@ -414,7 +414,7 @@ struct tuple_element<_Int, cxx14::array<_Tp, _Nm> >
 // ---------------------------------------------------------------------------
 // get<I>（GCC: `array` 头的 std::get）；C++98 无右值引用，右值重载不提供。
 // ---------------------------------------------------------------------------
-template <std::size_t _Int, typename _Tp, std::size_t _Nm>
+template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 inline _Tp &
 get(array<_Tp, _Nm> &__arr)
 {
@@ -422,7 +422,7 @@ get(array<_Tp, _Nm> &__arr)
 	return __arr[_Int];
 }
 
-template <std::size_t _Int, typename _Tp, std::size_t _Nm>
+template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 inline const _Tp &
 get(const array<_Tp, _Nm> &__arr)
 {

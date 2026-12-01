@@ -45,8 +45,11 @@ int g_fails = 0;
 long
 now_ms()
 {
+  struct timeval __tv;
+  ::gettimeofday(&__tv, 0);      // 只用 gettimeofday：el6 的 clock_gettime 在 librt，门禁只 -pthread
   struct timespec __ts;
-  ::clock_gettime(CLOCK_REALTIME, &__ts);
+  __ts.tv_sec = __tv.tv_sec;
+  __ts.tv_nsec = __tv.tv_usec * 1000L;
   return static_cast<long>(__ts.tv_sec) * 1000L + __ts.tv_nsec / 1000000L;
 }
 

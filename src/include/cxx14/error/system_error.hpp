@@ -37,7 +37,7 @@
 namespace cxx14
 {
 
-using std::string;
+using ::std::string;  // 宿主 std（ext_shim 的 cxx14::std 不引入 <string>）
 
 struct error_code;
 struct error_condition;
@@ -319,8 +319,8 @@ operator<(const error_code &__lhs, const error_code &__rhs) throw()
 }
 
 template <typename _CharT, typename _Traits>
-std::basic_ostream<_CharT, _Traits> &
-operator<<(std::basic_ostream<_CharT, _Traits> &__os, const error_code &__e)
+::std::basic_ostream<_CharT, _Traits> &
+operator<<(::std::basic_ostream<_CharT, _Traits> &__os, const error_code &__e)
 { return (__os << __e.category().name() << ':' << __e.value()); }
 
 error_condition make_error_condition(errc::_enum) throw();
@@ -445,7 +445,7 @@ operator!=(const error_condition &__lhs,
  *
  *  @ingroup exceptions
  */
-class system_error : public std::runtime_error
+class system_error : public ::std::runtime_error
 {
  private:
   error_code 	_M_code;
@@ -493,7 +493,7 @@ class _Generic_error_category : public error_category
 
   virtual string
   message(int __i) const
-  { return std::strerror(__i); }
+  { return ::std::strerror(__i); }
 
   virtual error_condition
   default_error_condition(int __i) const throw()
@@ -509,7 +509,7 @@ class _System_error_category : public error_category
 
   virtual string
   message(int __i) const
-  { return std::strerror(__i); }
+  { return ::std::strerror(__i); }
 
   virtual error_condition
   default_error_condition(int __i) const throw()
@@ -579,19 +579,19 @@ __throw_system_error(int __ev)
 
 __attribute__ ((__noreturn__)) inline void
 __throw_runtime_error(const char *__s)
-{ throw std::runtime_error(__s); }
+{ throw ::std::runtime_error(__s); }
 
 __attribute__ ((__noreturn__)) inline void
 __throw_invalid_argument(const char *__s)
-{ throw std::invalid_argument(__s); }
+{ throw ::std::invalid_argument(__s); }
 
 __attribute__ ((__noreturn__)) inline void
 __throw_out_of_range(const char *__s)
-{ throw std::out_of_range(__s); }
+{ throw ::std::out_of_range(__s); }
 
 __attribute__ ((__noreturn__)) inline void
 __throw_logic_error(const char *__s)
-{ throw std::logic_error(__s); }
+{ throw ::std::logic_error(__s); }
 
 } // namespace cxx14
 

@@ -74,8 +74,8 @@ namespace detail
 namespace container
 {
 
-using std::size_t;
-using std::ptrdiff_t;
+using ::std::size_t;
+using ::std::ptrdiff_t;
 
 // ---------------------------------------------------------------------------
 // 兼容垫片：GCC 原文直接使用的内部设施
@@ -97,7 +97,7 @@ inline
 void
 __throw_bad_alloc()
 {
-  throw std::bad_alloc();
+  throw ::std::bad_alloc();
 }
 
 // ---------------------------------------------------------------------------

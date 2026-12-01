@@ -127,21 +127,6 @@ destroy_n(_ForwardIterator __first, _Size __n)
 	return __first;
 }
 
-// GCC 源码里的 std::_Destroy / std::_Destroy_n（容器改造时名字可直接套用）。
-template <typename _ForwardIterator>
-inline void
-_Destroy(_ForwardIterator __first, _ForwardIterator __last)
-{
-	cxx14::destroy(__first, __last);
-}
-
-template <typename _ForwardIterator, typename _Size>
-inline _ForwardIterator
-_Destroy_n(_ForwardIterator __first, _Size __n)
-{
-	return cxx14::destroy_n(__first, __n);
-}
-
 // ---------------------------------------------------------------------------
 // 3. 未初始化拷贝/填充（GCC: bits/stl_uninitialized.h）
 //    异常安全：构造到第 K 个元素抛异常时，销毁已构造的 [result, cur)。
@@ -383,7 +368,7 @@ class __allocated_ptr
 	__allocated_ptr &operator=(const __allocated_ptr &);
 
 	static void
-	_S_deallocate(_Alloc *__a, value_type *__p, std::size_t __n)
+	_S_deallocate(_Alloc *__a, value_type *__p, ::std::size_t __n)
 	{
 		allocator_traits<_Alloc>::deallocate(*__a, __p, __n);
 	}

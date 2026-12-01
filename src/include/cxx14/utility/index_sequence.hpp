@@ -74,19 +74,19 @@ struct _Index_tuple
    （拼接两个 index tuple）；这里用 typelist::concat 等价实现。 */
 /* 把 integral_constant<size_t, v> 序列整体加上 _Offset（对应 GCC
    `_Ind2 + sizeof...(_Ind1)`）。 */
-template <std::size_t _Offset, typename _TL>
+template < ::std::size_t _Offset, typename _TL>
 struct _Seq_add;
 
-template <std::size_t _Offset>
+template < ::std::size_t _Offset>
 struct _Seq_add<_Offset, null_type>
 {
     typedef null_type type;
 };
 
-template <std::size_t _Offset, std::size_t _V, typename _T>
-struct _Seq_add<_Offset, typelist<integral_constant<std::size_t, _V>, _T> >
+template < ::std::size_t _Offset, ::std::size_t _V, typename _T>
+struct _Seq_add<_Offset, typelist<integral_constant< ::std::size_t, _V>, _T> >
 {
-    typedef typelist<integral_constant<std::size_t, _V + _Offset>,
+    typedef typelist<integral_constant< ::std::size_t, _V + _Offset>,
                      typename _Seq_add<_Offset, _T>::type> type;
 };
 
@@ -103,7 +103,7 @@ struct _Itup_cat
 };
 
 /* GCC: _Build_index_tuple<_Num> 折半递归，构造 _Index_tuple<0,1,...,_Num-1> */
-template <std::size_t _Num>
+template < ::std::size_t _Num>
 struct _Build_index_tuple
     : _Itup_cat<typename _Build_index_tuple<_Num / 2>::__type,
                 typename _Build_index_tuple<_Num - _Num / 2>::__type>
@@ -113,7 +113,7 @@ struct _Build_index_tuple
 template <>
 struct _Build_index_tuple<1>
 {
-    typedef _Index_tuple<typelist<integral_constant<std::size_t, 0>,
+    typedef _Index_tuple<typelist<integral_constant< ::std::size_t, 0>,
                                   null_type> > __type;
 };
 
@@ -134,8 +134,8 @@ struct _Seq_cast<_Tp, null_type>
     typedef null_type type;
 };
 
-template <typename _Tp, std::size_t _V, typename _T>
-struct _Seq_cast<_Tp, typelist<integral_constant<std::size_t, _V>, _T> >
+template <typename _Tp, ::std::size_t _V, typename _T>
+struct _Seq_cast<_Tp, typelist<integral_constant< ::std::size_t, _V>, _T> >
 {
     typedef typelist<integral_constant<_Tp, static_cast<_Tp>(_V)>,
                      typename _Seq_cast<_Tp, _T>::type> type;
@@ -143,11 +143,11 @@ struct _Seq_cast<_Tp, typelist<integral_constant<std::size_t, _V>, _T> >
 
 /* GCC: template<typename _Tp, _Tp _Num, typename _ISeq> struct
    _Make_integer_sequence;（_ISeq 默认 _Build_index_tuple<_Num>::__type） */
-template <typename _Tp, std::size_t _Num,
+template <typename _Tp, ::std::size_t _Num,
           typename _ISeq = typename _Build_index_tuple<_Num>::__type>
 struct _Make_integer_sequence;
 
-template <typename _Tp, std::size_t _Num, typename _TL>
+template <typename _Tp, ::std::size_t _Num, typename _TL>
 struct _Make_integer_sequence<_Tp, _Num, _Index_tuple<_TL> >
 {
     typedef typename _Seq_cast<_Tp, _TL>::type __type;
@@ -162,16 +162,16 @@ struct integer_sequence
 {
     typedef _Tp value_type;
     typedef _TL __type;
-    static const std::size_t size = tuple_size<_TL>::value;
+    static const ::std::size_t size = tuple_size<_TL>::value;
 };
 
 template <typename _Tp, typename _TL>
-const std::size_t integer_sequence<_Tp, _TL>::size;
+const ::std::size_t integer_sequence<_Tp, _TL>::size;
 
 /* GCC: template<typename _Tp, _Tp _Num>
    using make_integer_sequence = typename _Make_integer_sequence<_Tp,_Num>::__type;
    C++98 以 struct + __type 等价。 */
-template <typename _Tp, std::size_t _Num>
+template <typename _Tp, ::std::size_t _Num>
 struct make_integer_sequence
 {
     typedef typename detail::_Make_integer_sequence<_Tp, _Num>::__type __type;
@@ -181,17 +181,17 @@ struct make_integer_sequence
 /* GCC: template<size_t... _Idx>
    using index_sequence = integer_sequence<size_t, _Idx...>; */
 template <typename _TL>
-struct index_sequence : integer_sequence<std::size_t, _TL>
+struct index_sequence : integer_sequence< ::std::size_t, _TL>
 {
 };
 
 /* GCC: template<size_t _Num>
    using make_index_sequence = make_integer_sequence<size_t, _Num>; */
-template <std::size_t _Num>
+template < ::std::size_t _Num>
 struct make_index_sequence
 {
-    typedef typename make_integer_sequence<std::size_t, _Num>::__type __type;
-    typedef typename make_integer_sequence<std::size_t, _Num>::__type type;
+    typedef typename make_integer_sequence< ::std::size_t, _Num>::__type __type;
+    typedef typename make_integer_sequence< ::std::size_t, _Num>::__type type;
 };
 
 /* GCC: template<typename... _Types>
@@ -205,7 +205,7 @@ struct index_sequence_for
 };
 
 /* 序列第 _I 个元素（GCC 的序列是值包，这里从类型表取 integral_constant）。 */
-template <typename _TL, std::size_t _I>
+template <typename _TL, ::std::size_t _I>
 struct seq_at
 {
     typedef typename tuple_element<_I, _TL>::type integral_constant_type;
@@ -213,7 +213,7 @@ struct seq_at
     static const value_type value = integral_constant_type::value;
 };
 
-template <typename _TL, std::size_t _I>
+template <typename _TL, ::std::size_t _I>
 const typename seq_at<_TL, _I>::value_type seq_at<_TL, _I>::value;
 
 } // namespace cxx14
