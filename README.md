@@ -14,7 +14,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 总纲：P0–P6 原则、语言特性映射、各域实现要点与 B 边界、红线、验证方法、**包含顺序支持矩阵** |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 总纲：**写法对照表**（原本写法 ↔ 兼容写法，12 节）、判定口径、平台/特性宏/包含顺序、C/D 不提供总表、验证门禁 |
 | [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) | 类型萃取：C++11/14 差分逐条（新增 90 / 变更 2 / 不可模拟 …） |
 | [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | STL：容器/迭代器/算法/支撑层差分逐条 |
 | [`docs/cxx14差分-03-智能指针.md`](docs/cxx14差分-03-智能指针.md) | 智能指针：unique_ptr/shared_ptr/weak_ptr/memory 差分逐条 |
@@ -66,14 +66,14 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → **17 个模块聚合头**（type_traits / move / variadic / atomic / error / chrono / tuple / utility / functional / iterator / container / smart_ptr / bitset / typeindex / memory / algorithm / concurrency）→ 细头 / `<cxx14/detail/>`；共 **86 个 `.hpp`**；`check_layout.py` 机器守卫（ctest `layout_guard`） |
 | 基础模块 | 类型萃取（**B 类优先编译器内建、无内建回退近似**，对齐 C++14 `<type_traits>`：A 类 88 个公开名等价实现、B 类 22 个有边界近似（详见文档矩阵），3234 行）、移动语义（tag/rvalue 就地存储载体 + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + C++14 移动语义能力，954 行）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子（**按 GCC 6.4 C++14 源重做 + 用户政策单序化**：`<atomic>`+`atomic_base.h`+`atomic_lockfree_defines.h` 三头逐段改造；**只提供 seq_cst（含 CAS 失败序）、去除 `memory_order`/`*_explicit`/`volatile` 原子接口/公开 fence**；三后端（内建/`__sync_*`/锁池）统一 seq_cst；37 别名、10 锁宏、全部自由函数 + `atomic_futex`；政策与偏差见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)、[`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)） |
 | 容器 | 六个容器全部按 **C++14 编译器选中的分支**落地为 C++98：`vector`/`vector<bool>`/`array`、`list`/`forward_list`、`deque`、`map`/`multimap`/`unordered_map`、`set`/`multiset`/`unordered_set`、`stack`/`queue`/`priority_queue`；底层为按 GCC C++14 分支重做的 `tree.hpp` / `hashtable.hpp` / `hashtable_policy.hpp` + 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
-| 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按 §0 口径从 GCC 6.4 C++14 分支逐段拷贝改造（move/variadic 模块落地），见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按「GCC 6.4 C++14 分支逐段拷贝 + 本库 move/variadic 落地」口径改造，写法见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §8 并发套件 |
 | STL 六组件补齐 | **Algorithms**（77 名字/97 签名 + numeric）、**Iterators**（stream/move/insert 迭代器 + begin/end/size/data）、**Function Objects**（函数对象全家 + 透明形态 + invoke/result_of/reference_wrapper/mem_fn/bind/function）、**Adapters**（bind/mem_fn/function/refwrapper + 容器/迭代器适配器）、**Allocators**（allocator/allocator_traits 完整版/uses_allocator/pointer_traits/align）、**Containers 余项**（`bitset`、`tuple`、`typeindex`）；另补 `<chrono>`/`<ratio>`/`<system_error>`/`<exception_ptr>` |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | C++14 分支口径统一（本轮） | tree / vector+array / deque / list+forward_list 四个容器任务 + 适配器复核（stack/queue/priority_queue，删除 C++14 本没有的 6 个 `priority_queue` 比较运算符）；逐条分支矩阵：tree **33**、vector+array **67**、deque **43**、list+forward_list **44**、适配器 **23**——见下方矩阵文档索引 |
 | 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控。门禁：`probe_std_deps.py`（S1–S11；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
 | GCC 原生测试 | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34） |
-| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **82/82**（78 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` 4 个 gate）；**el6 双编译器（GCC 4.4.7 / 9.1.1）78/78 全过、0 警告、全部门禁 PASS**；Windows MSYS2 UCRT64 **78/78 编译 0 警告、77/78 运行通过**（`mutex_test` 等 5 个并发运行时用例按 CMakeLists 已记录边界仅编译不运行，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §8） |
+| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **82/82**（78 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` 4 个 gate）；**el6 双编译器（GCC 4.4.7 / 9.1.1）78/78 全过、0 警告、全部门禁 PASS**；Windows MSYS2 UCRT64 **78/78 编译 0 警告、77/78 运行通过**（`mutex_test` 等 5 个并发运行时用例按 CMakeLists 已记录边界仅编译不运行，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §10 平台层） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
@@ -96,7 +96,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 三端现代编译器 | `feat/platform-modern` | 本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7 三端 0 警告可用 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | cxx_tools 接入 | `feat/cxx-tools-config` | `config/` 配置 + 包装脚本 + 三端实测 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**本轮代码修复清单**（根因/修复/回归证据详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §4.1）：
+**本轮代码修复清单**（根因/修复/回归证据详见五域差分/模拟文档）：
 
 1. `vector<bool>(n)` / `(n, alloc)` 构造未初始化位（真实 UB；`-O2` 下 `container_vector_test` 偶发 FAIL）→ 两处构造整字清零；
 2. 本机 g++15.2 的 23 处 `-Wmismatched-new-delete` **GCC 误报**（替换的全局 `new/delete` 被 IPA 只看一半）→ 测试脚手架两侧 `noinline` 包装，不改库头、不加 `-Wno-*`；
@@ -126,7 +126,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 **已知边界（不是移植 bug）**：`atomic<带 padding 类型>`（如 `long double`）在锁路
 `compare_exchange` 按对象表示 `memcmp`，会读取未初始化 padding——这与 GCC 6.4 参考实现
 行为一致（C++17/GCC 12 才用 `__builtin_clear_padding` 修复），el6 valgrind 可见
-uninitialised 提示；已记录在汇总文档 §5，按"完全对齐参考实现"保留。**over-aligned
+uninitialised 提示；已记录在兼容说明（并发/平台层）与差分文档，按"完全对齐参考实现"保留。**over-aligned
 `make_shared` 对齐**一项则是对参考实现的增强（GCC 6.4 该场景本身 UB），文档已写明。
 
 ## 环境（三端编译/测试 + 单一 git 源）
