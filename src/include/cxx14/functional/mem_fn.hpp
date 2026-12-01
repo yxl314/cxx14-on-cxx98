@@ -448,8 +448,9 @@ private:
 
 // GCC functional 第 631-638 行
 template <typename _Res, typename _Class>
-struct _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
+class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 {
+ public:
   _Mem_fn(_Res _Class::*__pm) : _Mem_fn_base<_Res _Class::*>(__pm) { }
 };
 

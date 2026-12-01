@@ -11,6 +11,8 @@
       2. negative_tests：必须编译失败的负向用例门禁（python 运行器）；
       3. layout_guard：公开面布局守卫；
       4. port_audit：智能指针移植保真度审计（纯文本，无需编译）；
+     4b. std_deps_guard：仅依赖 C++98 标准库/编译器内建（含 nm 链接级审计
+         与宿主 libstdc++ 内部头共存编译）；
       5. （可选）GCC 原生测试集：run_gcc_tests.py --profile cxx98。
 
 用法（在 el6 上执行，repo 为项目根目录，包含 src/）
@@ -148,6 +150,10 @@ def main():
                                  "negative_tests"))
     gates.append(run_python_gate(repo, "check_layout.py", ["--repo", "src"], "layout_guard"))
     gates.append(run_python_gate(repo, "port_audit.py", [], "port_audit"))
+    gates.append(run_python_gate(
+        repo, "probe_std_deps.py",
+        ["--repo", "src", "--cxx", args.cxx, "--link-check", "--hostile", "--gate"],
+        "std_deps_guard"))
     if not args.skip_gcc_tests:
         gates.append(run_python_gate(repo, "run_gcc_tests.py",
                                      ["--profile", "cxx98", "--jobs", str(args.jobs)],

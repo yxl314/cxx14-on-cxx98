@@ -10,8 +10,8 @@
 | 负向 | `src/tests/negative/neg_iterator_*.cpp` 5 条（该拒绝的必须拒绝且原因对） |
 | C++14 差分 | `src/tests/diff/iterator_cxx14_diff.cpp`（g++-9 `-std=c++14`，std:: ↔ cxx14:: 可观察量逐项比较，0 差异） |
 | 保真度（`port_audit_container.py`） | iterator 模块：有效行 653，严格同源 **574（87.9%）**，松命中 637（97.5%）；严格率高于容器模块 70~76% 口径 |
-| el6 g++ 4.4.7 | 自测 55/55，警告 0，全部门禁 PASS，负向 89/89 PASS，valgrind 干净 |
-| el6 g++ 9.1.1 | 自测 55/55，警告 0，全部门禁 PASS，负向 89/89 PASS，C++14 差分 PASS |
+| el6 g++ 4.4.7 | 自测 55/55，警告 0，全部门禁 PASS，负向（当时快照）89/89 PASS，valgrind 干净 |
+| el6 g++ 9.1.1 | 自测 55/55，警告 0，全部门禁 PASS，负向（当时快照）89/89 PASS，C++14 差分 PASS |
 
 > 口径：按 `docs/STL与并发_缺口盘点.md` §0 的**硬性口径**，本模块以
 > `#if __cplusplus` 求值 `201402L` 取 GCC 6.4 的 **C++14 分支**，逐段拷贝后只做

@@ -14,7 +14,7 @@
 > **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
 > （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
 > `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
-> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest（当时快照）57/57、
 > asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 交付清单
@@ -205,9 +205,9 @@ python3.11 tools/port_audit.py
 
 | 端 | 命令 | 结果 |
 |---|---|---|
-| 本机 g++ 15.2.0 | `bash scripts/gate-linux.sh --repo wt/adaptor --cxx g++ --out logs/adaptor/gate-local-final3 --jobs 4 --mode all --layout` | 自测 54 TU 0 编译/0 运行失败；负向 84/84 PASS；**C++14 差分 4/4 PASS**；布局 PASS；两个适配器 TU 2292/1150 checks 全过、0 警告。门禁仅余 1 项 FAIL：23 警告 / 5 个 move 测试（platform 任务范围） |
+| 本机 g++ 15.2.0 | `bash scripts/gate-linux.sh --repo wt/adaptor --cxx g++ --out logs/adaptor/gate-local-final3 --jobs 4 --mode all --layout` | 自测 54 TU 0 编译/0 运行失败；负向（当时快照）84/84 PASS；**C++14 差分 4/4 PASS**；布局 PASS；两个适配器 TU 2292/1150 checks 全过、0 警告。门禁仅余 1 项 FAIL：23 警告 / 5 个 move 测试（platform 任务范围） |
 | el6 g++ 4.4.7（bash 门禁） | 同上（`--mode self` / `--mode neg`，仓库 rsync 到 `/tmp/cxx14-work-adaptor`） | **self = PASS**（54/54、0 警告；适配器 TU 2292/1150 checks 0 failures）；**neg = PASS**（84/84） |
-| el6 双编译器 `el6_ci.py` | `ssh el6 'cd /tmp/cxx14-work-adaptor && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx <cxx> --jobs 4'` | **g++ 4.4.7 = PASS**；**g++-9 9.1.1 = PASS**（均自测 54/54、0 警告、负向 84/84、布局/port_audit 全过） |
+| el6 双编译器 `el6_ci.py` | `ssh el6 'cd /tmp/cxx14-work-adaptor && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx <cxx> --jobs 4'` | **g++ 4.4.7 = PASS**；**g++-9 9.1.1 = PASS**（均自测 54/54、0 警告、负向（当时快照）84/84、布局/port_audit 全过） |
 | windows g++ 16.2.0 | `win-sync.sh` + `win-build.sh` | `errors 1 / warnings 17`，与 main 基线完全一致且均非适配器文件（`diamond_resource_test.cpp` 的 `sys/socket.h` + `functional_hash.hpp` LLP64 常量，platform 任务范围）；platform 修复后复跑 |
 | cxx_tools | `cxx-ci` / `cxx-standardize --check` / `cxx-audit all`（配置 `config/`，main `4dd47ea`） | **cxx-ci PASS（ctest 57/57）**；standardize --check：本任务文件 2 processed / 2 changed / 0 failed（全局排版+tidy 报告，按 lead 指示不 apply；头文件按 main `e65f84b` 新范围不在 standardize 内）；audit：asan/ubsan/debug **BUILT ✓**、**asan-test PASS ✓**、ubsan-test 56/57（仅 `container_set_test:219`，platform 待修）、tidy OK（0 error/8066 report-only warns）、compat 219/cpd 145 全仓基线（**适配器头 0 compat 命中**）。详见矩阵文档 §3.6 |
 

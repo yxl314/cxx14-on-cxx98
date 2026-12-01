@@ -30,6 +30,7 @@ static long g_diff_cases = 0;
 
 static bool is_even(int x) { return x % 2 == 0; }
 static bool abs_less(int a, int b) { return (a < 0 ? -a : a) < (b < 0 ? -b : b); }
+struct abs_greater_int { bool operator()(int a, int b) const { return a > b; } };
 struct RandEngine { int operator()(int n) { return std::rand() % n; } };
 struct Counter { int n; Counter() : n(0) {} int operator()() { return ++n; } };
 struct AbsTransform { int operator()(int x) const { return x < 0 ? -x : x; } };
@@ -225,6 +226,20 @@ int main()
     int im[] = {1,3,5,2,4,6};
     cxx14::inplace_merge(im, im+3, im+6);
     CHECK(cxx14::is_sorted(im, im+6));
+  }
+  {
+    // 回归：comp 重载必须真正使用调用方比较器（历史缺陷：stable_sort(comp)/
+    // inplace_merge(comp) 的辅助函数曾硬编码 less，自定义比较器被忽略）。
+    int sr[] = {1, 3, 2, 5, 4};
+    cxx14::stable_sort(sr, sr+5, abs_greater_int());
+    CHECK(sr[0] == 5 && sr[1] == 4 && sr[2] == 3 && sr[3] == 2 && sr[4] == 1);
+    int im2[] = {9, 7, 5, 8, 6, 4};
+    cxx14::inplace_merge(im2, im2+3, im2+6, abs_greater_int());
+    CHECK(im2[0] == 9 && im2[1] == 8 && im2[2] == 7
+          && im2[3] == 6 && im2[4] == 5 && im2[5] == 4);
+    int st2[] = {2, 1, 4, 3};
+    cxx14::stable_sort(st2, st2+4, abs_greater_int());
+    CHECK(st2[0] == 4 && st2[3] == 1);
   }
   {
     int b[] = {3,1,2,5,4};

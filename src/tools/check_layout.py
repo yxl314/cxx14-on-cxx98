@@ -134,11 +134,10 @@ def scan(repo):
                 fine_includers.setdefault(rel, []).append(h)
     for rel, module in sorted(fine.items()):
         allowed_includers = {AGGREGATE.format(m=module)}
-        if module in ("container", "functional"):
-            # 容器/functional 模块：公共细头允许同模块内部互相 include
-            # （functional 的 invoke/result_of/bind/function 本就分组互含）。
-            allowed_includers |= {
-                h for h in fine if h.startswith(module + "/")}
+        # 任意模块：**同模块内**公共细头允许互相 include（invoke/result_of/
+        # bind/function 这类分组互含，以及 condition_variable 依赖 mutex 等
+        # 都是正常设计；跨模块与消费者包含仍由 L4/L6 约束）。
+        allowed_includers |= {h for h in fine if h.startswith(module + "/")}
         if module == "functional":
             # detail/function_base.hpp 是 smart_ptr 兼容层与 functional 模块共享的
             # 函数对象基座（less/reference_wrapper 唯一实现），允许它取用细头。

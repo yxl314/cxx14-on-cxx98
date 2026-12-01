@@ -131,7 +131,11 @@ namespace __gnu_cxx
     inline typename iterator_traits<_Iterator>::difference_type
     __distance_fw(_Iterator __first, _Iterator __last,
 		  input_iterator_tag)
-    { return 0; }
+    {
+      // GCC 原头是系统头会屏蔽未用形参告警；本移植头是用户头，显式标注。
+      (void)__first; (void)__last;
+      return 0;
+    }
 
   template<class _Iterator>
     inline typename iterator_traits<_Iterator>::difference_type
@@ -714,7 +718,10 @@ namespace __gnu_cxx
 
       __hash_code
       _M_hash_code(const _Key& __key) const
-      { return 0; }
+      {
+	(void)__key;
+	return 0;
+      }
 
       std::size_t
       _M_bucket_index(const _Key& __k, __hash_code, std::size_t __n) const

@@ -34,6 +34,9 @@
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/detail/container/functional.hpp>
 
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
+
 // GCC 异常宏（C++98 异常开启/关闭两种语义，与 libstdc++ exception_defines.h 一致）。
 // 用 #ifndef __try 守卫：<exception> 的 exception_defines.h 会先定义同名宏
 // （deque/vector 等容器头间接包含 <stdexcept>/<exception>），直接重定义会触发

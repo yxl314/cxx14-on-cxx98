@@ -37,7 +37,18 @@ struct _Nullptr_obj
 };
 
 // C++98 下内部链接常量：每个 TU 一份，无 ODR 问题。
+//
+// 深度扫描：宿主标准库在 C++98/C++03 模式下可能把 nullptr 定义成**宏**
+// （libc++ 的 <__config>：`#define nullptr __nullptr`，而 __nullptr 在 clang
+// 里是保留关键字，无法当标识符用）。此时不声明名为 nullptr 的对象，只提供
+// 宏安全的等价名 null_ptr；本库内部代码的 nullptr 令牌由 ext_shim 映射
+// （或宿主的宏展开成空指针），不受影响。
+#ifdef nullptr
+const _Nullptr_obj null_ptr = _Nullptr_obj();
+#else
 const _Nullptr_obj nullptr = _Nullptr_obj();
+const _Nullptr_obj null_ptr = _Nullptr_obj();
+#endif
 
 #endif // __cplusplus < 201103L
 

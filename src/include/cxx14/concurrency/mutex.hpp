@@ -35,7 +35,14 @@
 #include <cstddef>
 #include <ctime>
 #include <exception>
-#include <pthread.h>
+
+/* 深度扫描 T3：平台探测先于系统头（无 pthread 平台走单线程退化，不包含
+ * <pthread.h>；本头只在 pthread 后端直接使用 pthread_mutexattr_t 等）。 */
+#include <cxx14/detail/platform.hpp>
+
+#if CXX14_PLATFORM_HAS_PTHREAD
+# include <pthread.h>
+#endif
 
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/error/error.hpp>
@@ -47,16 +54,23 @@ namespace cxx14
 
 namespace __mutex_detail
 {
-// 递归 mutex 初始化：GCC bits/std_mutex.h 在 __GTHREAD_RECURSIVE_MUTEX_INIT
-// 可用时用静态初始化，否则用 __GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION。本库
-// pthread 后端在 Linux 下只定义 __GTHREAD_RECURSIVE_MUTEX_INIT（无 init
+// 递归 mutex 初始化：GCC bits/std_mutex.h 在 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT
+// 可用时用静态初始化，否则用 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION。本库
+// pthread 后端在 Linux 下只定义 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT（无 init
 // 函数），这里用 POSIX pthread_mutexattr_settype(PTHREAD_MUTEX_RECURSIVE)
 // 完成等价初始化（GCC gthr-posix 的 init function 同一实现）。
 inline int
-__recursive_mutex_init(__gthread_recursive_mutex_t *__m)
+__recursive_mutex_init(
+    detail::concurrency::__gthread_recursive_mutex_t *__m)
 {
-#if defined(__GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION)
-  return __GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(__m);
+#if !defined(CXX14_GTHREAD_PTHREAD)
+  /* 单线程/无 pthread 后端：__gthread_recursive_mutex_t 是 int，无需初始化
+   * （GCC gthr-single.h 语义；此处不能走上面的宏——单线程后端把
+   * CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION 定义为 do{}while(0)，不能当表达式）。 */
+  (void)__m;
+  return 0;
+#elif defined(CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION)
+  return CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(__m);
 #else
   pthread_mutexattr_t __attr;
   int __r = pthread_mutexattr_init(&__attr);
@@ -71,11 +85,17 @@ __recursive_mutex_init(__gthread_recursive_mutex_t *__m)
 }
 
 inline void
-__mutex_init(__gthread_mutex_t *__m)
+__mutex_init(detail::concurrency::__gthread_mutex_t *__m)
 {
-  // GCC: __GTHREAD_MUTEX_INIT_FUNCTION(&_M_mutex)（宏展开为未限定名，
+#if defined(CXX14_GTHREAD_PTHREAD)
+  // GCC: CXX14_GTHREAD_MUTEX_INIT_FUNCTION(&_M_mutex)（宏展开为未限定名，
   // 本库 gthread 在 detail::concurrency 命名空间，故显式全限定）。
   detail::concurrency::__gthread_mutex_init_function(__m);
+#else
+  // 单线程/无 pthread 后端：__gthread_mutex_t 是 int，无需初始化
+  // （GCC gthr-single.h 语义；该后端没有 __gthread_mutex_init_function）。
+  (void)__m;
+#endif
 }
 
 } // namespace __mutex_detail
@@ -214,7 +234,10 @@ class recursive_mutex : private __recursive_mutex_base
   recursive_mutex &operator=(const recursive_mutex &);
 };
 
-#if defined(__GTHREADS) && !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
+/* 深度扫描 T3：timed 类只在**本库 pthread 后端**可用——不能只看 CXX14_GTHREADS，
+ * 因为 libstdc++ 自带的 bits/gthr.h 会在同 TU 里定义全局 CXX14_GTHREADS（即使
+ * 本库选择了单线程后端）。 */
+#if defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
 
 // ---------------------------------------------------------------------------
 // __timed_mutex_impl（GCC <mutex> C++14 分支的 timed 实现）
@@ -388,7 +411,7 @@ class recursive_timed_mutex
   recursive_timed_mutex &operator=(const recursive_timed_mutex &);
 };
 
-#else // !__GTHREADS || CXX14_GTHREAD_NO_TIMEDLOCK
+#else // !CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_NO_TIMEDLOCK
 
 // 单线程/无 timedlock 后端：不提供 timed_mutex（文档化边界）。
 // 仍然给类型声明以便上层代码不因未定义类型而报错；接口只在 pthread 后端可用。
@@ -1051,7 +1074,7 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
 // ---------------------------------------------------------------------------
 // once_flag / call_once（GCC <mutex> C++14 分支）
 // ---------------------------------------------------------------------------
-#ifdef __GTHREADS
+#ifdef CXX14_GTHREADS
 /// once_flag
 struct once_flag
 {
@@ -1063,7 +1086,7 @@ struct once_flag
   __native_type _M_once;
 
   once_flag() throw()
-    : _M_once(__GTHREAD_ONCE_INIT)
+    : _M_once(CXX14_GTHREAD_ONCE_INIT)
   { }
 
   once_flag(const once_flag &);
@@ -1126,7 +1149,7 @@ _M_key_init()
 inline detail::concurrency::__gthread_key_t &
 _M_key()
 {
-  static detail::concurrency::__gthread_once_t __once = __GTHREAD_ONCE_INIT;
+  static detail::concurrency::__gthread_once_t __once = CXX14_GTHREAD_ONCE_INIT;
   detail::concurrency::__gthread_once(&__once, &_M_key_init);
   return _M_key_storage();
 }
@@ -1374,7 +1397,7 @@ call_once(once_flag &__once, _Callable __f, _A1 &__a1, _A2 &__a2, _A3 &__a3,
   __once_detail::_M_run(__once, __callable);
 }
 
-#endif // __GTHREADS
+#endif // CXX14_GTHREADS
 
 } // namespace cxx14
 

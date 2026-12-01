@@ -26,6 +26,15 @@
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
+// 宿主的 C++98/C++03 模式可能把 nullptr 定义成宏（libc++ 的 <__config>），
+// 此时 `cxx14::nullptr` 令牌无法拼写；本库同时提供宏安全的 cxx14::null_ptr。
+// 测试里统一用 CXX14_TEST_NULLPTR 代表“当前可用”的 nullptr 替身对象。
+#ifdef nullptr
+# define CXX14_TEST_NULLPTR cxx14::null_ptr
+#else
+# define CXX14_TEST_NULLPTR cxx14::nullptr
+#endif
+
 namespace uptest_skip
 {
 
@@ -52,23 +61,23 @@ test_dr1401_single()
   cxx14::unique_ptr<int> ptr2;
 
   CHECK(ptr1 == ptr2);
-  CHECK(ptr1 == cxx14::nullptr);
-  CHECK(cxx14::nullptr == ptr1);
+  CHECK(ptr1 == CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR == ptr1);
   CHECK(!(ptr1 != ptr2));
-  CHECK(!(ptr1 != cxx14::nullptr));
-  CHECK(!(cxx14::nullptr != ptr1));
+  CHECK(!(ptr1 != CXX14_TEST_NULLPTR));
+  CHECK(!(CXX14_TEST_NULLPTR != ptr1));
   CHECK(!(ptr1 < ptr2));
-  CHECK(!(ptr1 < cxx14::nullptr));
-  CHECK(!(cxx14::nullptr < ptr1));
+  CHECK(!(ptr1 < CXX14_TEST_NULLPTR));
+  CHECK(!(CXX14_TEST_NULLPTR < ptr1));
   CHECK(ptr1 <= ptr2);
-  CHECK(ptr1 <= cxx14::nullptr);
-  CHECK(cxx14::nullptr <= ptr1);
+  CHECK(ptr1 <= CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR <= ptr1);
   CHECK(!(ptr1 > ptr2));
-  CHECK(!(ptr1 > cxx14::nullptr));
-  CHECK(!(cxx14::nullptr > ptr1));
+  CHECK(!(ptr1 > CXX14_TEST_NULLPTR));
+  CHECK(!(CXX14_TEST_NULLPTR > ptr1));
   CHECK(ptr1 >= ptr2);
-  CHECK(ptr1 >= cxx14::nullptr);
-  CHECK(cxx14::nullptr >= ptr1);
+  CHECK(ptr1 >= CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR >= ptr1);
 }
 
 void
@@ -79,20 +88,20 @@ test_dr1401_nonnull()
 
   CHECK(ptr1 != ptr2);
   CHECK(!(ptr1 == ptr2));
-  CHECK(ptr1 != cxx14::nullptr);
-  CHECK(cxx14::nullptr != ptr1);
-  CHECK(!(ptr1 == cxx14::nullptr));
-  CHECK(!(cxx14::nullptr == ptr1));
+  CHECK(ptr1 != CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR != ptr1);
+  CHECK(!(ptr1 == CXX14_TEST_NULLPTR));
+  CHECK(!(CXX14_TEST_NULLPTR == ptr1));
   // 与 std::less 的全序结果一致（std::unique_ptr 的 operator< 语义）
   CHECK((ptr1 < ptr2) == std::less<int *>()(ptr1.get(), ptr2.get()));
   CHECK((ptr1 <= ptr2) == !std::less<int *>()(ptr2.get(), ptr1.get()));
   CHECK((ptr1 > ptr2) == std::less<int *>()(ptr2.get(), ptr1.get()));
   CHECK((ptr1 >= ptr2) == !std::less<int *>()(ptr1.get(), ptr2.get()));
-  CHECK(!(ptr1 < cxx14::nullptr));
-  CHECK(ptr1 > cxx14::nullptr);
-  CHECK(cxx14::nullptr < ptr1);
-  CHECK(ptr1 >= cxx14::nullptr);
-  CHECK(cxx14::nullptr <= ptr1);
+  CHECK(!(ptr1 < CXX14_TEST_NULLPTR));
+  CHECK(ptr1 > CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR < ptr1);
+  CHECK(ptr1 >= CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR <= ptr1);
 }
 
 void
@@ -102,19 +111,19 @@ test_dr1401_array()
   cxx14::unique_ptr<int[]> ptr2;
 
   CHECK(ptr1 == ptr2);
-  CHECK(ptr1 == cxx14::nullptr);
-  CHECK(cxx14::nullptr == ptr1);
-  CHECK(ptr1 != cxx14::nullptr || true);
+  CHECK(ptr1 == CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR == ptr1);
+  CHECK(ptr1 != CXX14_TEST_NULLPTR || true);
   CHECK(!(ptr1 != ptr2));
-  CHECK(ptr1 <= cxx14::nullptr);
-  CHECK(!(ptr1 < cxx14::nullptr));
+  CHECK(ptr1 <= CXX14_TEST_NULLPTR);
+  CHECK(!(ptr1 < CXX14_TEST_NULLPTR));
 
   int *raw = new int[2];
   cxx14::unique_ptr<int[]> ptr3(raw);
-  CHECK(ptr3 != cxx14::nullptr);
-  CHECK(cxx14::nullptr != ptr3);
-  CHECK(ptr3 > cxx14::nullptr);
-  CHECK(cxx14::nullptr < ptr3);
+  CHECK(ptr3 != CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR != ptr3);
+  CHECK(ptr3 > CXX14_TEST_NULLPTR);
+  CHECK(CXX14_TEST_NULLPTR < ptr3);
   CHECK(ptr3 <= ptr3);
   CHECK(ptr3 >= ptr3);
 }

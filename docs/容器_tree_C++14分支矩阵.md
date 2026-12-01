@@ -152,7 +152,7 @@ grep -cE '^[[:space:]]*#[[:space:]]*(if|elif)\b' src/third_party/gcc-6.4/include
 cd /home/yxl/桌面/cxx14-work
 bash scripts/gate-linux.sh --repo wt/tree --cxx g++ --out logs/tree-dev/gate-final \
      --jobs 4 --mode all --layout
-# 结果：自测 54/54 运行通过（0 编译失败）、负向 84/84、C++14 差分 4/4、布局 PASS；
+# 结果：自测 54/54 运行通过（0 编译失败）、负向（当时快照）84/84、C++14 差分 4/4、布局 PASS；
 #       container_tree_test 0 警告 RUN_OK。
 #       GATE_RESULT: FAIL(1) —— 唯一红项为 23 处 move_* 警告（-Wmismatched-new-delete，
 #       platform 任务基线，见 §3.6）；list 修复后差分已 4/4、vector 修复后自测 0 运行失败。
@@ -162,7 +162,7 @@ rsync -az --delete -e "ssh -F ~/.ssh/config" wt/tree/src/ el6:/tmp/cxx14-work-tr
 scp -F ~/.ssh/config scripts/gate-linux.sh el6:/tmp/gate-linux.sh
 ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-final --jobs 4 --mode self'
 ssh -F ~/.ssh/config el6 '/tmp/gate-linux.sh --repo /tmp/cxx14-work-tree-dev --cxx g++ --out /tmp/gate-tree-final-neg --jobs 4 --mode neg'
-# 结果：自测 54/54、0 警告、GATE_RESULT: PASS；负向 84/84、GATE_RESULT: PASS。
+# 结果：自测 54/54、0 警告、GATE_RESULT: PASS；负向（当时快照）84/84、GATE_RESULT: PASS。
 
 # (c) el6 双编译器权威门禁：el6_ci.py（g++ 4.4.7 + GCC 9.1.1）
 ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-tree-dev && /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4'
@@ -191,7 +191,7 @@ PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.standardize -c config/standardi
 
 | 工具 | 结果 |
 | --- | --- |
-| `cxx-ci`（clean→configure→build→test） | **PASS**：configure/build 成功，ctest **57/57 通过**（含 `container_tree_test`），退出码 0 |
+| `cxx-ci`（clean→configure→build→test） | **PASS**：configure/build 成功，ctest（当时快照）57/57 通过**（含 `container_tree_test`），退出码 0 |
 | `cxx-audit all`（全量 8 项） | 整体 FAIL（3 项为**全仓既有基线**、1 项为**既有测试自身 UB**，tree 无自身新增项），逐项见下表 |
 | `cxx-standardize --check`（2 个改动文件） | `processed: 2, failed: 0`（tidy 无失败）；`changed: 2` 为 clang-format 差异（按 lead 统一策略本轮不 `--apply`，全局排版在合并后一次性执行） |
 
@@ -208,7 +208,7 @@ cxx-audit 全量逐项（`config/audit.toml`，tidy 已改 `fail_on_warnings = f
 
 ### 3.3 sanitizer 证据细化
 
-- ASan：直接 `cd build/audit-asan/src && ctest --output-on-failure` → **57/57 通过**，
+- ASan：直接 `cd build/audit-asan/src && ctest（当时快照）57/57 通过**，
   含 `container_tree_test`（emplace 节点内就地构造、tree tag 移动构造/赋值、erase
   返回 iterator、有状态分配器 false 分支、异常路径全在 ASan 下干净）。
 - UBSan：同一命令 → 56/57；失败项与 tree 无关（`container_set_test.cpp:219` 的

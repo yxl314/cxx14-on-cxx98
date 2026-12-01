@@ -73,11 +73,17 @@
 
 #include <cstddef>
 #include <cstring>
-#include <stdint.h>
+/* 深度扫描 T3：不直接依赖 C99 <stdint.h>——定宽类型由 detail 头统一提供
+ * （优先编译器内建宏 __INT8_TYPE__…，无则回退 <stdint.h>；见该头注释）。 */
+#include <cxx14/detail/bitset/stdint.hpp>
+#include <cxx14/detail/platform.hpp>
 
 /* GCC < 4.7（CentOS 6 的 4.4.7 等）补齐 __ATOMIC_* 常量与 __is_final；
  * 必须在能力探测/后端实现之前包含。 */
 #include <cxx14/detail/pre47_compat.hpp>
+
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
 
 /* ======================================================================
  * 0. 编译器与内建能力探测（非 GCC <atomic> 原文；C++98 后端基础设施）
@@ -312,6 +318,33 @@
 
 namespace cxx14
 {
+
+/* 定宽整型别名（GCC 6.4 <atomic> 别名族用 int_least8_t…、int_fast8_t…、
+ * intptr_t/uintptr_t/intmax_t/uintmax_t；C++98 无 <cstdint>，由 detail 头提供）。
+ * 这里把名字提到 cxx14 作用域，让 GCC 原文的未限定拼写逐字保留。
+ * 注：intmax_t/uintmax_t 不在此列——<chrono>/ratio.hpp 在 cxx14 作用域给了
+ * 它们 long long 形制（本库既有公开面），而 <atomic> 别名族要的是 C++14
+ * <cstdint> 的 __INTMAX_TYPE__ 形制；两处同名不同类型会在伞头下冲突，故
+ * atomic_uintmax_t/atomic_intmax_t 两行改用 detail:: 限定（非 GCC 原文的
+ * 2 行差异，已记入 docs/atomic_GCC源改造.md 偏差预算）。 */
+using detail::int_least8_t;
+using detail::int_least16_t;
+using detail::int_least32_t;
+using detail::int_least64_t;
+using detail::uint_least8_t;
+using detail::uint_least16_t;
+using detail::uint_least32_t;
+using detail::uint_least64_t;
+using detail::int_fast8_t;
+using detail::int_fast16_t;
+using detail::int_fast32_t;
+using detail::int_fast64_t;
+using detail::uint_fast8_t;
+using detail::uint_fast16_t;
+using detail::uint_fast32_t;
+using detail::uint_fast64_t;
+using detail::intptr_t;
+using detail::uintptr_t;
 
 /* ======================================================================
  * 1. 内存序（GCC: bits/atomic_base.h 原文，C++14 [atomics.order]）
@@ -3012,10 +3045,10 @@ using namespace detail::atomic_builtin_shim;
   typedef atomic<size_t>		atomic_size_t;
 
   /// atomic_intmax_t
-  typedef atomic<intmax_t>		atomic_intmax_t;
+  typedef atomic<detail::intmax_t>	atomic_intmax_t;
 
   /// atomic_uintmax_t
-  typedef atomic<uintmax_t>		atomic_uintmax_t;
+  typedef atomic<detail::uintmax_t>	atomic_uintmax_t;
 
   /// atomic_ptrdiff_t
   typedef atomic<ptrdiff_t>		atomic_ptrdiff_t;

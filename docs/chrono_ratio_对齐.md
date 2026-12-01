@@ -184,7 +184,7 @@ time_point 算术/比较/cast/min/max；clocks 的 `now()` 墙钟合理性、
 | `neg_chrono_duration_implicit_narrow.cpp` | 毫秒→秒**隐式**转换 | `conversion from .* to non-scalar type|no matching function` |
 | `neg_chrono_duration_rep_duration.cpp` | `duration<seconds>`（rep 是 duration） | `incomplete type.*__chrono_assert_rep_not_duration` |
 
-负向总计随全库从 84 → **89** 项（el6 双编译器 89/89 PASS）。
+负向（当时快照）89/89 PASS）。
 
 ---
 

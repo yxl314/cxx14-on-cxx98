@@ -86,6 +86,9 @@
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
+
 namespace cxx14
 {
 
@@ -3034,9 +3037,13 @@ template<typename _Alloc>
     {
       if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
 	{
+	  // GCC 原文此处是 _GLIBCXX_MOVE(*(_M_finish-1))（C++11 std::move）。
+	  // C++98 适配：类型有 tag 移动构造时 move_if_noexcept 返回 tag<T>
+	  // （走 tag 构造），否则返回 const T&（退化为拷贝）——与库内其它
+	  // 搬运路径（__uninitialized_move_if_noexcept_a 等）同一语义。
 	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-			           _GLIBCXX_MOVE(*(this->_M_impl._M_finish
-				                   - 1)));
+			           cxx14::move_if_noexcept(
+				     *(this->_M_impl._M_finish - 1)));
 	  ++this->_M_impl._M_finish;
 	  _Tp __x_copy = __x;
 	  cxx14::copy_backward(__position.base(),

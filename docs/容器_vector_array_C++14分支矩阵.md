@@ -228,7 +228,7 @@ g++ -std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I include \
 cd /home/yxl/桌面/cxx14-work
 bash scripts/gate-linux.sh --repo wt/vector --cxx g++ \
      --out logs/vector-dev/gate-local --jobs 4 --mode all --layout
-# => 自测 54/54 编译+运行通过（本文件相关 0 警告）；负向 84/84；
+# => 自测 54/54 编译+运行通过（本文件相关 0 警告）；负向（当时快照）84/84；
 #    布局通过；差分 2/4（container_vector_array_diff / container_deque_cxx14_diff
 #    的失败均为 list.hpp/deque.hpp 的 C++14 分支未定义符号，属 list/deque 任务，
 #    非本文件改动引入——日志见 logs/vector-dev/gate-local/diff/）；
@@ -249,7 +249,7 @@ ssh -F $HOME/.ssh/config el6 'cd /tmp/cxx14-work-vector && \
   /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4'
 ssh -F $HOME/.ssh/config el6 'cd /tmp/cxx14-work-vector && \
   /usr/local/bin/python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4'
-# => 自测 54/54、负向 84/84、GCC 原生测试全过、0 警告（两个编译器各自汇总 PASS）
+# => 自测 54/54、负向（当时快照）84/84、GCC 原生测试全过、0 警告（两个编译器各自汇总 PASS）
 ```
 
 ### 3.3 Windows（g++ 16.2，MSYS2 UCRT64）
@@ -274,7 +274,7 @@ ssh -F ~/.ssh/config windows 'C:\msys64\usr\bin\bash.exe -lc \
 ```bash
 CXXTOOLS=/home/yxl/桌面/cxx14-work/tools/cxx_tools
 PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.ci -c config/ci.toml
-# => clean/configure/build/test 全 ok，ctest 57/57 passed（0 failed）
+# => clean/configure/build/test 全 ok，ctest（当时快照）57/57 passed（0 failed）
 
 PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.audit -c config/audit.toml all
 # => asan/ubsan/debug 构建 BUILT；asan-test/ubsan-test 因 ctest 0 用例失败（构建未开

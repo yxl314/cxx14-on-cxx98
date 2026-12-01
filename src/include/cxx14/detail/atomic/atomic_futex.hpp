@@ -43,7 +43,9 @@
 //         `chrono::system_clock` 语义）。chrono 合入后由 future 任务在前缀处做
 //         duration/time_point → 纳秒适配（接口名/语义保持）。
 //       - 无 futex 平台的回退用 POSIX pthread_mutex/pthread_cond 直接实现（GCC
-//         用 std::mutex/condition_variable，本库此时还没有这两者）。
+//         用 std::mutex/condition_variable，本库此时还没有这两者）；
+//       - 深度扫描 T3：回退路径按 detail/platform.hpp 三分支——Linux futex /
+//         有 pthread 的 POSIX / 两者都没有（忙等退化，可编译；语义见类注释）。
 //   * GCC 8+ 把公开接口改名为 `_M_wait/_M_wait_until/_M_notify_one/
 //     _M_notify_all`；本库以 GCC 6.4 名字为主，另提供这 4 个名字作为兼容别名
 //     （future 任务按较新 GCC 头改造时可直接使用）。
@@ -55,6 +57,7 @@
 #include <time.h>
 
 #include <cxx14/atomic/atomic.hpp>
+#include <cxx14/detail/platform.hpp>
 
 /* cxx14 适配：atomic.hpp 末尾会 #undef 内部词法宏；本头独立使用时自备。 */
 #ifndef CXX14_ALWAYS_INLINE
@@ -81,38 +84,58 @@ __extension__ typedef long long __cxx14_futex_ll;
 # pragma GCC diagnostic pop
 #endif
 
-/* Linux futex 可用性：x86/ARM/... 的 glibc 都提供 syscall 与 <linux/futex.h>；
- * 其它平台（Windows/BSD）走 pthread 回退。
- * 注意：__NR_* 由 <sys/syscall.h> 提供，故先包含再判 SYS_futex。 */
+/* 等待后端三分支（深度扫描 T3；探测宏见 <cxx14/detail/platform.hpp>）：
+ *   1) CXX14_PLATFORM_HAS_FUTEX：Linux futex（syscall(SYS_futex)，无语义损失）；
+ *   2) 否则 CXX14_PLATFORM_HAS_PTHREAD：pthread_mutex + pthread_cond 回退；
+ *   3) 两者都没有（无系统线程的平台）：忙等（busy-wait）退化——可编译、可运行，
+ *      但等待期间占 CPU 且超时精度为秒级（见末尾退化类注释）。
+ * 注意：SYS_futex 由 <sys/syscall.h> 提供，故先包含再判。 */
 #define CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX 0
-#if defined(__linux__)
+#define CXX14_ATOMIC_FUTEX_USE_PTHREAD 0
+#define CXX14_ATOMIC_FUTEX_BUSY_WAIT 0
+#if CXX14_PLATFORM_HAS_FUTEX
 /* sys/syscall.h + unistd.h 在 Linux 上总会用到（futex 与 clock_gettime 的
  * syscall 形式），故与 futex 开关分开包含。 */
 # include <sys/syscall.h>
 # include <unistd.h>
 # include <errno.h>
-# if !defined(CXX14_ATOMIC_FUTEX_NO_LINUX)
-#  include <linux/futex.h>
-#  if defined(SYS_futex)
-#   undef CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX
-#   define CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX 1
-#  endif
+# include <linux/futex.h>
+# if defined(SYS_futex)
+#  undef CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX
+#  define CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX 1
 # endif
 #endif
-#if !CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX
+#if !CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX && CXX14_PLATFORM_HAS_PTHREAD
 # include <errno.h>
 # include <pthread.h>
 # include <sys/time.h>
+# undef CXX14_ATOMIC_FUTEX_USE_PTHREAD
+# define CXX14_ATOMIC_FUTEX_USE_PTHREAD 1
+#endif
+#if !CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX && !CXX14_ATOMIC_FUTEX_USE_PTHREAD
+# undef CXX14_ATOMIC_FUTEX_BUSY_WAIT
+# define CXX14_ATOMIC_FUTEX_BUSY_WAIT 1
 #endif
 
 /* cxx14 适配：老 glibc（el6 2.12）的 clock_gettime 在 librt 里，而本库的门禁
- * 只加 -pthread；Linux 上直接用 syscall(SYS_clock_gettime) 避免额外链接依赖。 */
-#if defined(__linux__) && defined(__NR_clock_gettime)
+ * 只加 -pthread；Linux 上直接用 syscall(SYS_clock_gettime) 避免额外链接依赖。
+ * 有 pthread 但无 clock_gettime 的 POSIX 平台退化为 gettimeofday（wall clock，
+ * 精度足够 futex/pthread 回退的绝对超时口径）。 */
+#if CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX && defined(__NR_clock_gettime)
 # define CXX14_FUTEX_CLOCK_GETTIME(__clk, __ts) \
     (void)::syscall(__NR_clock_gettime, (__clk), (__ts))
-#else
+#elif CXX14_PLATFORM_HAS_CLOCK_GETTIME
 # define CXX14_FUTEX_CLOCK_GETTIME(__clk, __ts) \
     (void)::clock_gettime((__clk), (__ts))
+#elif CXX14_ATOMIC_FUTEX_USE_PTHREAD
+# define CXX14_FUTEX_CLOCK_GETTIME(__clk, __ts) \
+    do { \
+      struct timeval __tv; \
+      ::gettimeofday(&__tv, 0); \
+      (void)(__clk); \
+      (__ts)->tv_sec = __tv.tv_sec; \
+      (__ts)->tv_nsec = (long)__tv.tv_usec * 1000L; \
+    } while (0)
 #endif
 
 namespace cxx14
@@ -323,7 +346,7 @@ namespace atomic_futex
     }
   };
 
-#else // ! (_GLIBCXX_HAVE_LINUX_FUTEX && ATOMIC_INT_LOCK_FREE > 1)
+#elif CXX14_ATOMIC_FUTEX_USE_PTHREAD
 
   // If futexes are not available, use a mutex and a condvar to wait.
   // Because we access the data only within critical sections, all accesses
@@ -462,7 +485,115 @@ namespace atomic_futex
     }
   };
 
-#endif // CXX14_ATOMIC_FUTEX_HAS_LINUX_FUTEX
+#else // CXX14_ATOMIC_FUTEX_BUSY_WAIT
+
+  // 既无 futex 也无 pthread 的平台（无系统线程的裸机/RTOS 等）：忙等退化。
+  // 语义：值仍由无锁 atomic 保存，wait 以 spin+yield 轮询；无系统线程时
+  // 「等待方」与「通知方」不会真正并行，因此本类只在真实并发环境里有意义，
+  // 这里保证**可编译、不依赖任何线程系统头/系统调用**（深度扫描 T3 要求）。
+  // 超时口径为秒级（::time(0)），wait 期间占 CPU，属文档化退化。
+  template <unsigned _Waiter_bit = 0x80000000>
+  class __atomic_futex_unsigned
+  {
+    atomic<unsigned> _M_data;
+
+  public:
+    explicit
+    __atomic_futex_unsigned(unsigned __data) : _M_data(__data)
+    { }
+
+    CXX14_ALWAYS_INLINE unsigned
+    _M_load(memory_order __mo)
+    {
+      return _M_data.load(__mo) & ~_Waiter_bit;
+    }
+
+    CXX14_ALWAYS_INLINE unsigned
+    _M_load_when_not_equal(unsigned __val, memory_order __mo)
+    {
+      unsigned __i = _M_load(__mo);
+      while ((__i & ~_Waiter_bit) == __val)
+	{
+	  __cxx14_busy_relax();
+	  __i = _M_load(__mo);
+	}
+      return (__i & ~_Waiter_bit);
+    }
+
+    CXX14_ALWAYS_INLINE void
+    _M_load_when_equal(unsigned __val, memory_order __mo)
+    {
+      while (_M_load(__mo) != __val)
+	__cxx14_busy_relax();
+    }
+
+    // Returns false iff a timeout occurred.
+    CXX14_ALWAYS_INLINE bool
+    _M_load_when_equal_for(unsigned __val, memory_order __mo,
+	__cxx14_futex_ll __rtime_ns)
+    {
+      __cxx14_futex_ll __atime_ns = __cxx14_system_now_ns() + __rtime_ns;
+      return _M_load_when_equal_until(__val, __mo, __atime_ns);
+    }
+
+    // Returns false iff a timeout occurred（绝对系统时钟纳秒；秒级精度）。
+    CXX14_ALWAYS_INLINE bool
+    _M_load_when_equal_until(unsigned __val, memory_order __mo,
+	__cxx14_futex_ll __atime_ns)
+    {
+      while (_M_load(__mo) != __val)
+	{
+	  if (__cxx14_system_now_ns() >= __atime_ns)
+	    return false;
+	  __cxx14_busy_relax();
+	}
+      return true;
+    }
+
+    CXX14_ALWAYS_INLINE void
+    _M_store_notify_all(unsigned __val, memory_order __mo)
+    { _M_data.store(__val, __mo); }
+
+    // ---- GCC 8+ 名字兼容别名（非 GCC 6.4 原文；见文件头）----
+    void
+    _M_wait(unsigned __old, memory_order __mo)
+    { _M_load_when_equal(__old, __mo); }
+
+    bool
+    _M_wait_until(unsigned __old, memory_order __mo, __cxx14_futex_ll __atime_ns)
+    { return _M_load_when_equal_until(__old, __mo, __atime_ns); }
+
+    void
+    _M_notify_one()
+    { }
+
+    void
+    _M_notify_all()
+    { }
+
+  private:
+    static void
+    __cxx14_busy_relax()
+    {
+#if defined(__GNUC__) || defined(__clang__)
+# if defined(__i386__) || defined(__x86_64__)
+      __asm__ __volatile__("pause");
+# else
+      __asm__ __volatile__("");
+# endif
+#else
+      /* 无可移植的 relax 指令：空循环体即可（退化实现不承诺性能）。 */
+#endif
+    }
+
+    static __cxx14_futex_ll
+    __cxx14_system_now_ns()
+    {
+      return (__cxx14_futex_ll)::time(0) * (__cxx14_futex_ll)1000000000;
+    }
+  };
+
+#endif // CXX14_ATOMIC_FUTEX_BUSY_WAIT
 
 } // namespace atomic_futex
 } // namespace detail

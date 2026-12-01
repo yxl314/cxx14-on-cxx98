@@ -321,6 +321,7 @@ test_time_point()
   using cxx14::chrono::seconds;
 
   typedef cxx14::chrono::time_point<TestClock, milliseconds> TP;
+  check((!TestClock::is_steady), __LINE__);   // 自定义 Clock 的 is_steady 可被使用
   TP tp(milliseconds(1000));
   check(((tp.time_since_epoch().count() == 1000)), __LINE__);
   check(((TP().time_since_epoch().count() == 0)), __LINE__);

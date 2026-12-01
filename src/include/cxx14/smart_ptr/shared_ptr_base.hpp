@@ -134,6 +134,7 @@
 	             CXX14_DETAIL_PP_CONST_PARAMS_##n)                                    \
 	: _M_ptr(), _M_refcount()                                                  \
 	{                                                                          \
+	  (void)__tag; /* -fno-rtti 路径不使用 __tag */                            \
 	  typedef typename allocator_traits<_Alloc>::template                      \
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;            \
 	  _Deleter<typename __traits::allocator_type> __del;                       \
@@ -188,7 +189,7 @@
 
 namespace cxx14
 {
-_GLIBCXX_BEGIN_NAMESPACE_VERSION
+CXX14_BEGIN_NAMESPACE_VERSION
 
   template<typename _Tp, typename _Del>
     class unique_ptr;
@@ -211,7 +212,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
   // Substitute for bad_weak_ptr object in the case of -fno-exceptions.
   inline void
   __throw_bad_weak_ptr()
-  { _GLIBCXX_THROW_OR_ABORT(bad_weak_ptr()); }
+  { CXX14_THROW_OR_ABORT(bad_weak_ptr()); }
 
 
   // Empty helper class except when the template argument is _S_mutex.
@@ -273,10 +274,10 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
       _M_release() 
       {
         // Be race-detector-friendly.  For more info see bits/c++config.
-        _GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_use_count);
+        CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_use_count);
 	if (__gnu_cxx::__exchange_and_add_dispatch(&_M_use_count, -1) == 1)
 	  {
-            _GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER(&_M_use_count);
+            CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_use_count);
 	    _M_dispose();
 	    // There must be a memory barrier between dispose() and destroy()
 	    // to ensure that the effects of dispose() are observed in the
@@ -288,11 +289,11 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	      }
 
             // Be race-detector-friendly.  For more info see bits/c++config.
-            _GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
+            CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
 	    if (__gnu_cxx::__exchange_and_add_dispatch(&_M_weak_count,
 						       -1) == 1)
               {
-                _GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
+                CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	        _M_destroy();
               }
 	  }
@@ -306,10 +307,10 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
       _M_weak_release() 
       {
         // Be race-detector-friendly. For more info see bits/c++config.
-        _GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
+        CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
 	if (__gnu_cxx::__exchange_and_add_dispatch(&_M_weak_count, -1) == 1)
 	  {
-            _GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
+            CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
 	        // See _M_release(),
@@ -611,6 +612,9 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	  ? std::__addressof(_M_impl._M_del())
 	  : nullptr;
 #else
+        // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
+        // 显式标注形参未用，避免 -Wunused-parameter（CXX14_HAS_RTTI=0 构建）。
+        (void)__ti;
         return nullptr;
 #endif
       }
@@ -720,6 +724,8 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 #if CXX14_HAS_RTTI
 	if (__ti == typeid(_Sp_make_shared_tag))
 	  return const_cast<typename remove_cv<_Tp>::type*>(_M_ptr());
+#else
+	(void)__ti; // -fno-rtti：不比较 type_info
 #endif
 	return nullptr;
       }
@@ -1309,7 +1315,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
       element_type*
       operator->() const 
       {
-	_GLIBCXX_DEBUG_PEDASSERT(_M_ptr != 0);
+	CXX14_DEBUG_PEDASSERT(_M_ptr != 0);
 	return _M_ptr;
       }
 
@@ -1431,6 +1437,9 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a)
 	: _M_ptr(), _M_refcount()
 	{
+	  // 非 RTTI 版本不需要 __tag（GCC 原文 RTTI 版本把 __tag 传给
+	  // _M_refcount 的 _Sp_counted_deleter 重载；本分支无此需要）。
+	  (void)__tag;
 	  typedef typename allocator_traits<_Alloc>::template
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
@@ -1452,6 +1461,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1)
 	: _M_ptr(), _M_refcount()
 	{
+	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
@@ -1474,6 +1484,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2)
 	: _M_ptr(), _M_refcount()
 	{
+	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
@@ -1496,6 +1507,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3)
 	: _M_ptr(), _M_refcount()
 	{
+	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
@@ -1518,6 +1530,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Sp_make_shared_tag __tag, const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
 	: _M_ptr(), _M_refcount()
 	{
+	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
 	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
@@ -2113,7 +2126,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
       { return std::hash<_Tp*>()(__s.get()); }
     };
 
-_GLIBCXX_END_NAMESPACE_VERSION
+CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -2137,6 +2150,9 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 #ifdef CXX14_EXT_SHIM_OWNS_BASE
 # undef CXX14_EXT_SHIM_OWNS_BASE
 #include <cxx14/detail/ext_shim_end.hpp>
+
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
 #endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */

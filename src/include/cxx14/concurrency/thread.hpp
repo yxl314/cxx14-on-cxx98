@@ -63,7 +63,7 @@
 //
 // 保留：`thread`/`id`/`this_thread` 的类名、成员名（`_M_id`、`_State`、
 // `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state`、`_M_thread`）、
-// 注释、函数签名形状与判断逻辑；`__gthread_create/join/detach/self/equal/
+// 注释、函数签名形状与判断逻辑；`detail::concurrency::__gthread_create/join/detach/self/equal/
 // active_p/yield` 经 T1 垫片逐字调用。
 //
 // 已知边界（详见 docs/concurrency_thread_对齐.md）：
@@ -85,13 +85,17 @@
 
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
+#include <cxx14/detail/platform.hpp>
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 
-#if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
+
+#if CXX14_PLATFORM_POSIX
 # include <unistd.h>
 #endif
 
@@ -108,9 +112,12 @@ namespace cxx14
 // T1 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
 // bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用
 // using 声明把同一族名字带进 cxx14，逐行对照时拼写一致。
-// 注意：ext_shim.hpp 在 cxx14 作用域另有一个 __gthread_active_p 兼容声明
+// 注意：ext_shim.hpp 在 cxx14 作用域另有一个 detail::concurrency::__gthread_active_p 兼容声明
 // （原子模块自旋锁用），若整族 using 会把两者变成重载集而出歧义，故
-// __gthread_active_p 单独用全限定名调用，其余六个名字逐个 using。
+// __gthread_active_p 单独用全限定名调用，其余类型/函数名逐个 using。
+// 深度扫描 T3：__gthread_t 也必须 using——单线程后端下它是 int，若落到全局
+// libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
+using detail::concurrency::__gthread_t;
 using detail::concurrency::__gthread_create;
 using detail::concurrency::__gthread_join;
 using detail::concurrency::__gthread_detach;
@@ -138,7 +145,7 @@ using detail::concurrency::__gthread_time_t;
       virtual void _M_run() = 0;
     };
 
-    typedef __gthread_t			native_handle_type;
+    typedef detail::concurrency::__gthread_t			native_handle_type;
 
     /// thread::id
     class id
@@ -159,7 +166,7 @@ using detail::concurrency::__gthread_time_t;
       operator==(thread::id __x, thread::id __y) noexcept
       {
 	// pthread_equal is undefined if either thread ID is not valid, so we
-	// can't safely use __gthread_equal on default-constructed values (nor
+	// can't safely use detail::concurrency::__gthread_equal on default-constructed values (nor
 	// the non-zero value returned by this_thread::get_id() for
 	// single-threaded programs using GNU libc). Assume EqualityComparable.
 	return __x._M_thread == __y._M_thread;
@@ -672,17 +679,15 @@ using detail::concurrency::__gthread_time_t;
       if (!detail::concurrency::__gthread_active_p())
 	return thread::id(1);
 #endif
-      return thread::id(__gthread_self());
+      return thread::id(detail::concurrency::__gthread_self());
     }
 
     /// yield
     inline void
     yield() noexcept
     {
-#if defined(_GLIBCXX_USE_SCHED_YIELD) || defined(__linux__) \
-    || defined(__unix__) || defined(__APPLE__)
-      __gthread_yield();
-#endif
+      // 本库 gthread 的 pthread 后端提供 __gthread_yield；单线程后端为空操作。
+      detail::concurrency::__gthread_yield();
     }
 
     void
@@ -698,8 +703,8 @@ using detail::concurrency::__gthread_time_t;
 	chrono::seconds __s = chrono::duration_cast<chrono::seconds>(__rtime);
 	chrono::nanoseconds __ns
 	  = chrono::duration_cast<chrono::nanoseconds>(__rtime - __s);
-#if defined(_GLIBCXX_USE_NANOSLEEP) || defined(__linux__) \
-    || defined(__unix__) || defined(__APPLE__) || defined(__MINGW32__)
+#if defined(CXX14_GTHREAD_PTHREAD) \
+    && (CXX14_PLATFORM_POSIX || defined(__MINGW32__))
 	__gthread_time_t __ts =
 	  {
 	    static_cast< ::std::time_t>(__s.count()),
@@ -772,7 +777,7 @@ using detail::concurrency::__gthread_time_t;
     void (*__depend)() = 0;
 #endif
     (void) __depend;
-    const int __err = __gthread_create(&_M_id._M_thread,
+    const int __err = detail::concurrency::__gthread_create(&_M_id._M_thread,
 				       &execute_native_thread_routine, __state);
     if (__err)
       {
@@ -786,7 +791,7 @@ using detail::concurrency::__gthread_time_t;
   {
     int __e = EINVAL;
     if (_M_id != id())
-      __e = __gthread_join(_M_id._M_thread, 0);
+      __e = detail::concurrency::__gthread_join(_M_id._M_thread, 0);
     if (__e)
       __throw_system_error(__e);
     _M_id = id();
@@ -797,7 +802,7 @@ using detail::concurrency::__gthread_time_t;
   {
     int __e = EINVAL;
     if (_M_id != id())
-      __e = __gthread_detach(_M_id._M_thread);
+      __e = detail::concurrency::__gthread_detach(_M_id._M_thread);
     if (__e)
       __throw_system_error(__e);
     _M_id = id();
@@ -806,7 +811,7 @@ using detail::concurrency::__gthread_time_t;
   inline unsigned int
   thread::hardware_concurrency() noexcept
   {
-#if defined(_SC_NPROCESSORS_ONLN)
+#if CXX14_PLATFORM_POSIX && defined(_SC_NPROCESSORS_ONLN)
     long __n = ::sysconf(_SC_NPROCESSORS_ONLN);
     return __n > 0 ? static_cast<unsigned int>(__n) : 0u;
 #else
@@ -821,7 +826,7 @@ using detail::concurrency::__gthread_time_t;
     const chrono::steady_clock::time_point __end
       = chrono::steady_clock::now() + __sec + __nsec;
     while (chrono::steady_clock::now() < __end)
-      __gthread_yield();
+      detail::concurrency::__gthread_yield();
   }
 
 } // namespace cxx14

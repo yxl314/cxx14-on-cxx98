@@ -38,13 +38,27 @@
 
 #include <cstddef>
 #include <ctime>
-#include <pthread.h>
+
+/* 深度扫描 T3：平台探测先于系统头；单线程/无 pthread 平台不包含 <pthread.h>
+ * （pthread 专有的 cond init/destroy 与 at-exit 键已按 CXX14_GTHREAD_PTHREAD
+ * 条件化）。 */
+#include <cxx14/detail/platform.hpp>
+
+#if CXX14_PLATFORM_HAS_PTHREAD
+# include <pthread.h>
+#endif
 
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
+
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
+
+// 本头使用 mutex/unique_lock（同模块细头）；显式包含以保持单头自足。
+#include <cxx14/concurrency/mutex.hpp>
 
 // L4 两级公开面纪律：模块内细头只能由同模块聚合头包含，故这里不 include
 // <cxx14/concurrency/mutex.hpp>（同模块细头）。本头假定消费者经模块聚合头
@@ -72,11 +86,11 @@ struct cv_status
   _enum _M_e;
 };
 
-// GCC gthr 只在 bits/gthr-posix.h 提供 __GTHREAD_COND_INIT 宏，没有
-// __GTHREAD_COND_INIT_FUNCTION；C++98 又不能在类内用非静态成员初始化器
-// `_M_cond = __GTHREAD_COND_INIT`（C++11 语法）。这里提供一对等价助手：
+// GCC gthr 只在 bits/gthr-posix.h 提供 CXX14_GTHREAD_COND_INIT 宏，没有
+// CXX14_GTHREAD_COND_INIT_FUNCTION；C++98 又不能在类内用非静态成员初始化器
+// `_M_cond = CXX14_GTHREAD_COND_INIT`（C++11 语法）。这里提供一对等价助手：
 //   * pthread 后端：pthread_cond_init/pthread_cond_destroy（与 gthr-posix 的
-//     __gthread_cond_* 同一 POSIX 实现；GCC 在 __GTHREAD_COND_INIT 平台同样
+//     __gthread_cond_* 同一 POSIX 实现；GCC 在 CXX14_GTHREAD_COND_INIT 平台同样
 //     直接使用静态初始化的 cond，语义等价）；
 //   * 单线程后端：__gthread_cond_t 为 int，无需初始化/销毁（退化语义）。
 // 这是 T1 gthread 未提供 cond init 函数导致的跨任务 seam，文档记录。
@@ -148,6 +162,10 @@ public:
 	wait(__lock);
     }
 
+  // 带超时的 wait 族依赖运行库的 cond_timedwait（POSIX timespec 接口）；
+  // 单线程/无平台后端不提供（与 GCC gthr-single 下 <condition_variable>
+  // 不提供 timed wait 的口径一致；文档化边界）。
+#if defined(CXX14_GTHREAD_PTHREAD)
   template<typename _Duration>
     cv_status
     wait_until(unique_lock<mutex>& __lock,
@@ -197,6 +215,7 @@ public:
 	     const chrono::duration<_Rep, _Period>& __rtime,
 	     _Predicate __p)
     { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
+#endif // CXX14_GTHREAD_PTHREAD
 
   native_handle_type
   native_handle()
@@ -209,6 +228,7 @@ private:
   condition_variable(const condition_variable&);
   condition_variable& operator=(const condition_variable&);
 
+#if defined(CXX14_GTHREAD_PTHREAD)
   template<typename _Dur>
     cv_status
     __wait_until_impl(unique_lock<mutex>& __lock,
@@ -232,6 +252,7 @@ private:
       return (__clock_t::now() < __atime
 	      ? cv_status::no_timeout : cv_status::timeout);
     }
+#endif // CXX14_GTHREAD_PTHREAD
 };
 
 // ---------------------------------------------------------------------------
@@ -241,7 +262,7 @@ private:
 inline
 condition_variable::condition_variable() throw()
 {
-  // GCC: 在 __GTHREAD_COND_INIT 平台 _M_cond 用静态初始化（类内初始化器为
+  // GCC: 在 CXX14_GTHREAD_COND_INIT 平台 _M_cond 用静态初始化（类内初始化器为
   // C++11 语法），C++98 改为构造期初始化，语义等价（见 __cv_detail 注释）。
   __cv_detail::__cond_init(&_M_cond);
 }
@@ -469,6 +490,7 @@ public:
 	wait(__lock);
     }
 
+#if defined(CXX14_GTHREAD_PTHREAD)
   template<typename _Lock, typename _Clock, typename _Duration>
     cv_status
     wait_until(_Lock& __lock,
@@ -507,6 +529,7 @@ public:
     wait_for(_Lock& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime, _Predicate __p)
     { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
+#endif // CXX14_GTHREAD_PTHREAD
 
 private:
   // GCC: condition_variable_any(const condition_variable_any&) = delete;

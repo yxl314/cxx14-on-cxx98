@@ -82,50 +82,50 @@
 #if defined(__GNUC__)
 # pragma push_macro("nullptr")
 # pragma push_macro("final")
-# pragma push_macro("_GLIBCXX_BEGIN_NAMESPACE_VERSION")
-# pragma push_macro("_GLIBCXX_END_NAMESPACE_VERSION")
-# pragma push_macro("_GLIBCXX_THROW_OR_ABORT")
-# pragma push_macro("_GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE")
-# pragma push_macro("_GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER")
-# pragma push_macro("_GLIBCXX_DEBUG_PEDASSERT")
+# pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
+# pragma push_macro("CXX14_END_NAMESPACE_VERSION")
+# pragma push_macro("CXX14_THROW_OR_ABORT")
+# pragma push_macro("CXX14_SYNCHRONIZATION_HAPPENS_BEFORE")
+# pragma push_macro("CXX14_SYNCHRONIZATION_HAPPENS_AFTER")
+# pragma push_macro("CXX14_DEBUG_PEDASSERT")
 # pragma push_macro("__glibcxx_assert")
 # pragma push_macro("__glibcxx_function_requires")
 # pragma push_macro("__try")
 # pragma push_macro("__catch")
 # pragma push_macro("__throw_exception_again")
-# pragma push_macro("__GTHREADS")
+# pragma push_macro("CXX14_GTHREADS")
 # pragma push_macro("CXX14_HAS_RTTI")
 #endif
 // ---------------------------------------------------------------------------
 // 1. libstdc++ / GCC 宏的 C++98 等价物
 // ---------------------------------------------------------------------------
 
-#ifndef _GLIBCXX_BEGIN_NAMESPACE_VERSION
-# define _GLIBCXX_BEGIN_NAMESPACE_VERSION
+#ifndef CXX14_BEGIN_NAMESPACE_VERSION
+# define CXX14_BEGIN_NAMESPACE_VERSION
 #endif
-#ifndef _GLIBCXX_END_NAMESPACE_VERSION
-# define _GLIBCXX_END_NAMESPACE_VERSION
+#ifndef CXX14_END_NAMESPACE_VERSION
+# define CXX14_END_NAMESPACE_VERSION
 #endif
 
-// GCC: _GLIBCXX_THROW_OR_ABORT(bad_weak_ptr()); 本移植不支持 -fno-exceptions。
+// GCC: CXX14_THROW_OR_ABORT(bad_weak_ptr()); 本移植不支持 -fno-exceptions。
 // 宿主 libstdc++ 已定义同名宏时直接用它的（语义相同）。
-#ifndef _GLIBCXX_THROW_OR_ABORT
-# define _GLIBCXX_THROW_OR_ABORT(EXC) (throw EXC)
+#ifndef CXX14_THROW_OR_ABORT
+# define CXX14_THROW_OR_ABORT(EXC) (throw EXC)
 #endif
 
 // 供 ThreadSanitizer 识别同步点的注解；本移植无对应设施，置空。
-#ifndef _GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE
-# define _GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE(ADDR) ((void)0)
+#ifndef CXX14_SYNCHRONIZATION_HAPPENS_BEFORE
+# define CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(ADDR) ((void)0)
 #endif
-#ifndef _GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER
-# define _GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER(ADDR) ((void)0)
+#ifndef CXX14_SYNCHRONIZATION_HAPPENS_AFTER
+# define CXX14_SYNCHRONIZATION_HAPPENS_AFTER(ADDR) ((void)0)
 #endif
 
 // 调试断言（GCC 头里由 <debug/assertions.h> 提供）；release 构建下本来就是空。
 // 宿主 libstdc++ 在 C++98 模式下可能把 __glibcxx_assert 展开成带运行期检查的
 // 版本，这里强制换成空宏（libstdc++ release 构建的语义）。
-#undef _GLIBCXX_DEBUG_PEDASSERT
-#define _GLIBCXX_DEBUG_PEDASSERT(COND) ((void)0)
+#undef CXX14_DEBUG_PEDASSERT
+#define CXX14_DEBUG_PEDASSERT(COND) ((void)0)
 #undef __glibcxx_assert
 #define __glibcxx_assert(COND) ((void)0)
 
@@ -156,16 +156,23 @@
 #endif
 
 // GCC 的线程能力探测宏；本移植的锁后端总是可用（atomic.hpp 自旋锁）。
-#ifndef __GTHREADS
-# define __GTHREADS 1
+#ifndef CXX14_GTHREADS
+# define CXX14_GTHREADS 1
 #endif
 
 // C++98 没有 nullptr 关键字，但 nullptr 在 C++98 里是合法标识符：
 // 用宏把它映射成空指针常量，这样 GCC 原文里的 nullptr 行可以原样保留。
 #if __cplusplus < 201103L
-# define nullptr 0
+// 宿主标准库可能已在 C++98/C++03 模式下把 nullptr 定义成宏（libc++ 的
+// <__config> 会做 `#define nullptr __nullptr`）；此时不覆盖，GCC 原文里的
+// nullptr 令牌会展开成宿主的空指针关键字/宏，语义等价。
+# ifndef nullptr
+#  define nullptr 0
+# endif
 // C++98 没有 final：定义成空宏，GCC 原文的 `class X final : public Y` 行可原样保留。
-# define final
+# ifndef final
+#  define final
+# endif
 #endif
 #endif // CXX14_EXT_SHIM_ACTIVE
 

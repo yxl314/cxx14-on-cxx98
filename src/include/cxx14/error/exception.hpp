@@ -35,12 +35,12 @@
 #include <exception>
 #include <typeinfo>
 
-#include <unwind.h>
-#include <cxxabi.h>
-
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
-#include <cxx14/detail/concurrency/atomicity.hpp>
+// Itanium C++ ABI 的自包含最小声明（_Unwind_Exception 布局 + __cxa_* 原型 +
+// 特性宏 CXX14_HAS_ITANIUM_EH）。本头不再包含 libgcc 的 unwinder 头、
+// libstdc++ 的 C++ ABI 头；详见该头注释与 docs/异常传播_ItaniumABI自包含.md。
+#include <cxx14/detail/exception/abi.hpp>
 
 namespace cxx14
 {
@@ -58,124 +58,18 @@ using std::set_unexpected;
 using std::unexpected;
 
 // ---------------------------------------------------------------------------
-// Itanium C++ ABI 布局（libsupc++/unwind-cxx.h 的 C++14 分支；仅取
-// exception_ptr 需要的字段）。布局必须与运行库一致，故整体拷贝并标注来源。
+// Itanium C++ ABI 布局与运行库原型
+//
+// 已整体移入 <cxx14/detail/exception/abi.hpp>（自包含声明，按 Itanium C++ ABI
+// 与 libgcc/libsupc++ 的布局逐字对照；不再包含 libgcc 的 unwinder 头/libstdc++ 的 C++ ABI 头）。
+// 该头在本文件顶部 include，并在 cxx14::__cxxabiv1 中提供历史代码一致的别名
+// （__cxa_exception / __cxa_refcounted_exception / __cxa_eh_globals /
+// __get_* / __gxx_primary_exception_class / __is_gxx_exception_class /
+// __cxa_allocate_exception / __cxa_free_exception / __cxa_throw /
+// __cxa_get_globals）。
 // ---------------------------------------------------------------------------
-namespace __cxxabiv1
-{
 
-struct __cxa_exception
-{
-  // Manage the exception object itself.
-  std::type_info *exceptionType;
-  void (*exceptionDestructor)(void *);
-
-  // The C++ standard has entertaining rules wrt calling set_terminate
-  // and set_unexpected in the middle of the exception cleanup process.
-  std::unexpected_handler unexpectedHandler;
-  std::terminate_handler terminateHandler;
-
-  // The caught exception stack threads through here.
-  __cxa_exception *nextException;
-
-  // How many nested handlers have caught this exception.  A negated
-  // value is a signal that this object has been rethrown.
-  int handlerCount;
-
-#ifdef __ARM_EABI_UNWINDER__
-  // Stack of exceptions in cleanups.
-  __cxa_exception* nextPropagatingException;
-
-  // The nuber of active cleanup handlers for this exception.
-  int propagationCount;
-#else
-  // Cache parsed handler data from the personality routine Phase 1
-  // for Phase 2 and __cxa_call_unexpected.
-  int handlerSwitchValue;
-  const unsigned char *actionRecord;
-  const unsigned char *languageSpecificData;
-  _Unwind_Ptr catchTemp;
-  void *adjustedPtr;
-#endif
-
-  // The generic exception header.  Must be last.
-  _Unwind_Exception unwindHeader;
-};
-
-struct __cxa_refcounted_exception
-{
-  // Manage this header.
-  _Atomic_word referenceCount;
-  // __cxa_exception must be last, and no padding can be after it.
-  __cxa_exception exc;
-};
-
-struct __cxa_eh_globals
-{
-  __cxa_exception *caughtExceptions;
-  unsigned int uncaughtExceptions;
-#ifdef __ARM_EABI_UNWINDER__
-  __cxa_exception* propagatingExceptions;
-#endif
-};
-
-extern "C" __cxa_eh_globals *
-__cxa_get_globals() throw() __attribute__ ((__const__));
-
-extern "C" void *
-__cxa_allocate_exception(std::size_t) throw();
-
-extern "C" void
-__cxa_free_exception(void *) throw();
-
-extern "C" void
-__cxa_throw(void *, std::type_info *, void (*) (void *))
-  __attribute__ ((__noreturn__));
-
-// Acquire the C++ exception header from the C++ object.
-static inline __cxa_exception *
-__get_exception_header_from_obj (void *ptr)
-{
-  return reinterpret_cast<__cxa_exception *>(ptr) - 1;
-}
-
-// Acquire the C++ refcounted exception header from the C++ object.
-static inline __cxa_refcounted_exception *
-__get_refcounted_exception_header_from_obj (void *ptr)
-{
-  return reinterpret_cast<__cxa_refcounted_exception *>(ptr) - 1;
-}
-
-static inline void *
-__get_object_from_ue(_Unwind_Exception *eo) throw()
-{
-  return eo + 1;
-}
-
-static inline void *
-__get_object_from_ambiguous_exception(__cxa_exception *p_or_d) throw()
-{
-  return __get_object_from_ue (&p_or_d->unwindHeader);
-}
-
-// This is the primary exception class we report -- "GNUCC++\0".
-const _Unwind_Exception_Class __gxx_primary_exception_class
-= ((((((((_Unwind_Exception_Class) 'G'
-	 << 8 | (_Unwind_Exception_Class) 'N')
-	<< 8 | (_Unwind_Exception_Class) 'U')
-       << 8 | (_Unwind_Exception_Class) 'C')
-      << 8 | (_Unwind_Exception_Class) 'C')
-     << 8 | (_Unwind_Exception_Class) '+')
-    << 8 | (_Unwind_Exception_Class) '+')
-   << 8 | (_Unwind_Exception_Class) '\0');
-
-static inline bool
-__is_gxx_exception_class(_Unwind_Exception_Class c)
-{
-  return c == __gxx_primary_exception_class;
-}
-
-} // namespace __cxxabiv1
+#if CXX14_HAS_ITANIUM_EH
 
 // ---------------------------------------------------------------------------
 // exception_ptr（GCC: bits/exception_ptr.h 的 C++14 分支）
@@ -335,11 +229,7 @@ inline void
 __exception_ptr::exception_ptr::_M_addref() throw()
 {
   if (_M_exception_object)
-    {
-      __cxxabiv1::__cxa_refcounted_exception *eh =
-	__cxxabiv1::__get_refcounted_exception_header_from_obj (_M_exception_object);
-      __sync_add_and_fetch (&eh->referenceCount, 1);
-    }
+    __cxxabiv1::__exception_refcount_addref (_M_exception_object);
 }
 
 inline void
@@ -347,16 +237,9 @@ __exception_ptr::exception_ptr::_M_release() throw()
 {
   if (_M_exception_object)
     {
-      __cxxabiv1::__cxa_refcounted_exception *eh =
-	__cxxabiv1::__get_refcounted_exception_header_from_obj (_M_exception_object);
-      if (__sync_sub_and_fetch (&eh->referenceCount, 1) == 0)
-	{
-	  if (eh->exc.exceptionDestructor)
-	    eh->exc.exceptionDestructor (_M_exception_object);
-
-	  __cxxabiv1::__cxa_free_exception (_M_exception_object);
-	  _M_exception_object = 0;
-	}
+      // GNU ABI：归零时由本函数析构/释放；libc++abi：由运行库归零释放。
+      __cxxabiv1::__exception_refcount_release (_M_exception_object);
+      _M_exception_object = 0;
     }
 }
 
@@ -392,9 +275,7 @@ inline
 const std::type_info *
 __exception_ptr::exception_ptr::__cxa_exception_type() const throw()
 {
-  __cxxabiv1::__cxa_exception *eh =
-    __cxxabiv1::__get_exception_header_from_obj (_M_exception_object);
-  return eh->exceptionType;
+  return __cxxabiv1::__exception_type_of (_M_exception_object);
 }
 
 inline bool
@@ -414,7 +295,13 @@ __exception_ptr::operator!=(const exception_ptr &lhs,
 inline exception_ptr
 current_exception() throw()
 {
-  __cxxabiv1::__cxa_eh_globals *globals = __cxxabiv1::__cxa_get_globals ();
+  // 运行库的 ::__cxxabiv1::__cxa_get_globals() 只以 ABI 前置声明
+  // （::__cxxabiv1::__cxa_eh_globals，不完整类型）暴露；本库内部同名 struct
+  // 与 ABI 布局逐字一致，故做布局等价的指针转换后读取（GCC 与 clang 同一
+  // 路径，不再需要 C++ ABI 头的 using 分支）。
+  __cxxabiv1::__cxa_eh_globals *globals =
+    reinterpret_cast<__cxxabiv1::__cxa_eh_globals *>(
+      static_cast<void *>(::__cxxabiv1::__cxa_get_globals ()));
   __cxxabiv1::__cxa_exception *header = globals->caughtExceptions;
 
   if (!header)
@@ -433,16 +320,23 @@ inline void
 rethrow_exception(exception_ptr ep)
 {
   void *obj = ep._M_get();
+
+#if CXX14_ABI_LIBCXXABI
+  // libc++abi 提供 __cxa_rethrow_primary_exception：按 Itanium ABI 语义
+  // 增加引用计数并重抛（内部构造 dependent 异常、catch 结束时清理由运行库
+  // 负责）。ep 自身持有的引用由它的析构正常释放。
+  ::__cxxabiv1::__cxa_rethrow_primary_exception (obj);
+  __builtin_abort(); // 不会到达（原语不返回）
+#else
+  // GNU 运行库（libsupc++/libstdc++）未导出 dependent-exception 符号：
+  // 直接重抛 primary 异常对象并转移所有权（ep 不再释放；catch/end_catch
+  // 清理路径负责最终释放）。这是既有文档化的 ABI 边界。
   __cxxabiv1::__cxa_exception *eh =
     __cxxabiv1::__get_exception_header_from_obj (obj);
-
-  // 直接重新抛出 primary 异常对象（与 libstdc++ 的 dependent exception
-  // 不同，避免依赖未导出的 __cxa_*_dependent_exception 符号）。所有权转移：
-  // ep 不再释放对象，由 __cxa_end_catch 的清理路径负责最终释放。
   ep._M_exception_object = 0;
-
   __cxxabiv1::__cxa_throw (obj, eh->exceptionType,
 			   eh->exceptionDestructor);
+#endif
 }
 
 /// Obtain an exception_ptr pointing to a copy of the supplied object.
@@ -467,7 +361,7 @@ make_exception_ptr(_Ex __ex) throw()
 template <typename _Ex>
 exception_ptr
 copy_exception(_Ex __ex) throw()
-{ return make_exception_ptr<_Ex>(__ex); }
+{ return cxx14::make_exception_ptr<_Ex>(__ex); }
 
 // ---------------------------------------------------------------------------
 // nested_exception（GCC: bits/nested_exception.h 的 C++14 分支）
@@ -563,6 +457,24 @@ rethrow_if_nested(const _Ex &__ex)
     reinterpret_cast<const _Ex *>(
       const_cast<char *>(reinterpret_cast<const volatile char *>(&__ex))));
 }
+
+#else // !CXX14_HAS_ITANIUM_EH
+
+// ---------------------------------------------------------------------------
+// 非 Itanium ABI 平台（CXX14_HAS_ITANIUM_EH == 0，例如 MSVC/MSVC EH 或
+// -fno-exceptions 构建）：本扩展不提供 exception_ptr / nested_exception 族。
+//
+// 原因：exception_ptr 的引用计数与重抛直接建立在 Itanium C++ ABI 的
+// __cxa_exception 头部布局与 __cxa_get_globals/__cxa_throw 运行库之上；
+// MSVC 的 EH 实现没有这族 ABI 符号（见 docs/异常传播_ItaniumABI自包含.md）。
+// 本平台上的 <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖
+// 异常传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
+//
+// C++98 本身没有 exception_ptr（C++11 起才有），本族是 libstdc++ C++14 的
+// 扩展接口；非 Itanium 平台上不提供即为诚实降级，不做伪实现。
+// ---------------------------------------------------------------------------
+
+#endif // CXX14_HAS_ITANIUM_EH
 
 } // namespace cxx14
 

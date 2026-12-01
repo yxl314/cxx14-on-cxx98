@@ -20,10 +20,15 @@
 //     （本库不提供 Objective-C 运行时；el6 Linux + MinGW winpthreads 均有
 //     pthread_once/pthread_mutex_timedlock 等 POSIX 接口）。
 //
-// 后端选择：
-//   * 默认：POSIX 平台（__unix__/__linux__/__APPLE__/__MINGW32__/__CYGWIN__）
-//     使用 pthread 后端（`CXX14_GTHREAD_PTHREAD=1`）；
-//   * 定义 `CXX14_GTHREAD_SINGLE` 强制单线程退化（gthr-single 语义）。
+// 后端选择（深度扫描 T3：选择逻辑上移到 detail/platform.hpp，**先探测再包含
+// 系统头**；此前 <pthread.h>/<sched.h> 在探测之前无条件包含，无 pthread 平台
+// 上用单线程退化也编不过）：
+//   * 默认：平台有 pthread（POSIX 或 MinGW winpthreads）使用 pthread 后端
+//     （`CXX14_GTHREAD_PTHREAD=1`）；
+//   * 定义 `CXX14_GTHREAD_SINGLE` 强制单线程退化（gthr-single 语义），此时
+//     **不包含任何线程系统头**；
+//   * `-DCXX14_PLATFORM_NO_POSIX` 可强制按"无 POSIX"选择单线程后端，便于在
+//     POSIX 机器上验证退化路径。
 //
 // 该头是 detail 内部实现，不承诺兼容；后续 mutex/condition_variable/thread
 // 任务只读使用，应逐行对照本文件的 `__gthread_*` 命名。
@@ -33,19 +38,25 @@
 
 #include <cstddef>
 
+#include <cxx14/detail/platform.hpp>
+
 // 系统头必须在命名空间之外包含（GCC: gthr-posix.h 在全局作用域 include
 // <pthread.h>/<sched.h>/<time.h>；本库把 __gthread_* 放进 detail 命名空间，
 // 但系统头内容不能跟着进命名空间）。
-#include <pthread.h>
-#include <sched.h>
-#include <time.h>
+// 深度扫描 T3：后端先探测再包含——单线程后端不包含任何线程系统头；
+// <time.h> 属 C89，pthread 后端需要它提供 struct timespec（__gthread_time_t）。
+#if defined(CXX14_GTHREAD_PTHREAD)
+# include <pthread.h>
+# include <sched.h>
+# include <time.h>
+#endif
 
 // 说明：GCC 的 bits/gthr.h 是**全局**名字；本库 <cxx14/...> 头会与 libstdc++
 // 自带的 bits/gthr.h（经 <ext/atomicity.h> 间接引入）同 TU 出现，全局
 // __gthread_* 会重复定义。故把整族类型/函数放进
 // cxx14::detail::concurrency 命名空间；函数名/参数名/注释与 GCC 6.4 完全相同，
 // 后续任务在 cxx14 命名空间内可直接用 `using namespace detail::concurrency;`
-// 逐行对照改造。宏（__GTHREAD_*）是预处理符号，不受命名空间影响，保持原名。
+// 逐行对照改造。宏（CXX14_GTHREAD_*）是预处理符号，不受命名空间影响，保持原名。
 namespace cxx14
 {
 namespace detail
@@ -55,20 +66,16 @@ namespace concurrency
 
 // ---------------------------------------------------------------------------
 // 后端选择（GCC: gthr.h 末尾 #include <bits/gthr-default.h>）
+// 选择逻辑见 <cxx14/detail/platform.hpp>（本头已在上方包含，且据此条件化了
+// 系统头包含）；此处只按已选定的后端分派实现。
 // ---------------------------------------------------------------------------
-#if !defined(CXX14_GTHREAD_SINGLE) \
-    && (defined(__unix__) || defined(__linux__) || defined(__APPLE__) \
-        || defined(__MINGW32__) || defined(__CYGWIN__) || defined(_WIN32))
-# define CXX14_GTHREAD_PTHREAD 1
-#endif
-
 #if defined(CXX14_GTHREAD_PTHREAD)
 
 // ===========================================================================
 // pthread 后端（GCC: bits/gthr-posix.h）
 // ===========================================================================
-#define __GTHREADS 1
-#define __GTHREADS_CXX0X 1
+#define CXX14_GTHREADS 1
+#define CXX14_GTHREADS_CXX0X 1
 
 typedef pthread_t __gthread_t;
 typedef pthread_key_t __gthread_key_t;
@@ -80,20 +87,20 @@ typedef struct timespec __gthread_time_t;
 
 /* POSIX like conditional variables are supported.  Please look at comments
    in gthr.h for details. */
-#define __GTHREAD_HAS_COND	1
+#define CXX14_GTHREAD_HAS_COND	1
 
-#define __GTHREAD_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
-#define __GTHREAD_MUTEX_INIT_FUNCTION __gthread_mutex_init_function
-#define __GTHREAD_ONCE_INIT PTHREAD_ONCE_INIT
+#define CXX14_GTHREAD_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
+#define CXX14_GTHREAD_MUTEX_INIT_FUNCTION __gthread_mutex_init_function
+#define CXX14_GTHREAD_ONCE_INIT PTHREAD_ONCE_INIT
 #if defined(PTHREAD_RECURSIVE_MUTEX_INITIALIZER)
-#define __GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER
+#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER
 #elif defined(PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP)
-#define __GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP
+#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP
 #else
-#define __GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION __gthread_recursive_mutex_init_function
+#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION __gthread_recursive_mutex_init_function
 #endif
-#define __GTHREAD_COND_INIT PTHREAD_COND_INITIALIZER
-#define __GTHREAD_TIME_INIT {0,0}
+#define CXX14_GTHREAD_COND_INIT PTHREAD_COND_INITIALIZER
+#define CXX14_GTHREAD_TIME_INIT {0,0}
 
 // GCC 6.4 的 __gthrw 弱引用：本库不启用弱符号，但保留同一调用拼写
 // `__gthrw_(pthread_xxx)` 以便逐行对照（宏展开为直接调用，见文件头口径）。
@@ -342,15 +349,21 @@ typedef int __gthread_cond_t;
 typedef int __gthread_t;
 typedef int __gthread_time_t;
 
-#define __GTHREAD_ONCE_INIT 0
-#define __GTHREAD_MUTEX_INIT 0
-#define __GTHREAD_MUTEX_INIT_FUNCTION(mx) do {} while (0)
-#define __GTHREAD_RECURSIVE_MUTEX_INIT 0
-#define __GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
-#define __GTHREAD_COND_INIT 0
-#define __GTHREAD_TIME_INIT {0,0}
+/* GCC: bits/gthr-single.h 定义 __GTHREADS/__GTHREADS_CXX0X 为 **0**
+   （宏已定义、值为 0），使 <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端
+   仍然提供 once_flag/call_once（__gthread_once 为单线程实现）。本移植保持
+   同一语义：CXX14_GTHREADS 定义为 0，故 `#ifdef CXX14_GTHREADS` 成立。 */
+#define CXX14_GTHREADS 0
+#define CXX14_GTHREADS_CXX0X 0
+#define CXX14_GTHREAD_ONCE_INIT 0
+#define CXX14_GTHREAD_MUTEX_INIT 0
+#define CXX14_GTHREAD_MUTEX_INIT_FUNCTION(mx) do {} while (0)
+#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT 0
+#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
+#define CXX14_GTHREAD_COND_INIT 0
+#define CXX14_GTHREAD_TIME_INIT {0,0}
 
-#define _GLIBCXX_UNUSED __attribute__((__unused__))
+#define CXX14_UNUSED __attribute__((__unused__))
 
 static inline int
 __gthread_active_p (void)
@@ -359,58 +372,58 @@ __gthread_active_p (void)
 }
 
 static inline int
-__gthread_once (__gthread_once_t *__once _GLIBCXX_UNUSED,
-		void (*__func) (void) _GLIBCXX_UNUSED)
+__gthread_once (__gthread_once_t *__once CXX14_UNUSED,
+		void (*__func) (void) CXX14_UNUSED)
 {
   return 0;
 }
 
-static inline int _GLIBCXX_UNUSED
-__gthread_key_create (__gthread_key_t *__key _GLIBCXX_UNUSED,
-		      void (*__func) (void *) _GLIBCXX_UNUSED)
+static inline int CXX14_UNUSED
+__gthread_key_create (__gthread_key_t *__key CXX14_UNUSED,
+		      void (*__func) (void *) CXX14_UNUSED)
 {
   return 0;
 }
 
-static int _GLIBCXX_UNUSED
-__gthread_key_delete (__gthread_key_t __key _GLIBCXX_UNUSED)
+static int CXX14_UNUSED
+__gthread_key_delete (__gthread_key_t __key CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline void *
-__gthread_getspecific (__gthread_key_t __key _GLIBCXX_UNUSED)
+__gthread_getspecific (__gthread_key_t __key CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_setspecific (__gthread_key_t __key _GLIBCXX_UNUSED,
-		       const void *__v _GLIBCXX_UNUSED)
+__gthread_setspecific (__gthread_key_t __key CXX14_UNUSED,
+		       const void *__v CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_mutex_destroy (__gthread_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_mutex_destroy (__gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_mutex_lock (__gthread_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_mutex_lock (__gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_mutex_trylock (__gthread_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_mutex_trylock (__gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_mutex_unlock (__gthread_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_mutex_unlock (__gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
@@ -442,29 +455,29 @@ __gthread_recursive_mutex_destroy (__gthread_recursive_mutex_t *__mutex)
 /* 单线程后端：线程/条件变量接口的退化实现（GCC gthr-single 未提供线程
    创建接口；本库为让上层模板无条件编译，补 -1/0 桩，语义为"无并发能力"）。 */
 static inline int
-__gthread_create (__gthread_t *__threadid _GLIBCXX_UNUSED,
-		  void *(*__func) (void*) _GLIBCXX_UNUSED,
-		  void *__args _GLIBCXX_UNUSED)
+__gthread_create (__gthread_t *__threadid CXX14_UNUSED,
+		  void *(*__func) (void*) CXX14_UNUSED,
+		  void *__args CXX14_UNUSED)
 {
   return -1;
 }
 
 static inline int
-__gthread_join (__gthread_t __threadid _GLIBCXX_UNUSED,
-		void **__value_ptr _GLIBCXX_UNUSED)
+__gthread_join (__gthread_t __threadid CXX14_UNUSED,
+		void **__value_ptr CXX14_UNUSED)
 {
   return -1;
 }
 
 static inline int
-__gthread_detach (__gthread_t __threadid _GLIBCXX_UNUSED)
+__gthread_detach (__gthread_t __threadid CXX14_UNUSED)
 {
   return -1;
 }
 
 static inline int
-__gthread_equal (__gthread_t __t1 _GLIBCXX_UNUSED,
-		 __gthread_t __t2 _GLIBCXX_UNUSED)
+__gthread_equal (__gthread_t __t1 CXX14_UNUSED,
+		 __gthread_t __t2 CXX14_UNUSED)
 {
   return 1;
 }
@@ -482,46 +495,46 @@ __gthread_yield (void)
 }
 
 static inline int
-__gthread_cond_broadcast (__gthread_cond_t *__cond _GLIBCXX_UNUSED)
+__gthread_cond_broadcast (__gthread_cond_t *__cond CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_cond_signal (__gthread_cond_t *__cond _GLIBCXX_UNUSED)
+__gthread_cond_signal (__gthread_cond_t *__cond CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_cond_wait (__gthread_cond_t *__cond _GLIBCXX_UNUSED,
-		     __gthread_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_cond_wait (__gthread_cond_t *__cond CXX14_UNUSED,
+		     __gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_cond_timedwait (__gthread_cond_t *__cond _GLIBCXX_UNUSED,
-			  __gthread_mutex_t *__mutex _GLIBCXX_UNUSED,
-			  const __gthread_time_t *__abs_timeout _GLIBCXX_UNUSED)
+__gthread_cond_timedwait (__gthread_cond_t *__cond CXX14_UNUSED,
+			  __gthread_mutex_t *__mutex CXX14_UNUSED,
+			  const __gthread_time_t *__abs_timeout CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_cond_wait_recursive (__gthread_cond_t *__cond _GLIBCXX_UNUSED,
-			       __gthread_recursive_mutex_t *__mutex _GLIBCXX_UNUSED)
+__gthread_cond_wait_recursive (__gthread_cond_t *__cond CXX14_UNUSED,
+			       __gthread_recursive_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
 
 static inline int
-__gthread_cond_destroy (__gthread_cond_t* __cond _GLIBCXX_UNUSED)
+__gthread_cond_destroy (__gthread_cond_t* __cond CXX14_UNUSED)
 {
   return 0;
 }
 
-#undef _GLIBCXX_UNUSED
+#undef CXX14_UNUSED
 
 #endif /* CXX14_GTHREAD_PTHREAD */
 

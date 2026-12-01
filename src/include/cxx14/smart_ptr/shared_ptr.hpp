@@ -116,7 +116,7 @@
 
 namespace cxx14
 {
-_GLIBCXX_BEGIN_NAMESPACE_VERSION
+CXX14_BEGIN_NAMESPACE_VERSION
 
   /**
    * @addtogroup pointer_abstractions
@@ -141,6 +141,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 #if CXX14_HAS_RTTI
       return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
 #else
+      (void)__p; // -fno-rtti：get_deleter 不可用（文档化边界）
       return 0;
 #endif
     }
@@ -845,7 +846,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
 
   // @} group pointer_abstractions
 
-_GLIBCXX_END_NAMESPACE_VERSION
+CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // ---------------------------------------------------------------------------

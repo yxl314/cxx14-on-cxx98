@@ -25,6 +25,8 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/detail/container/allocator.hpp>
+// cxx14::addressof（_Append_alloc 的 uses-allocator 构造需要）
+#include <cxx14/detail/container/memory.hpp>
 
 namespace cxx14
 {

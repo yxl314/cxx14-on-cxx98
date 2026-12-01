@@ -8,14 +8,14 @@
 // 改造口径（task-38 §0）：
 //   * 保留 `_Atomic_word`、`__exchange_and_add`、`__atomic_add`、
 //     `__exchange_and_add_dispatch`、`__atomic_add_dispatch`、
-//     `_GLIBCXX_READ_MEM_BARRIER`、`_GLIBCXX_WRITE_MEM_BARRIER` 的命名与
+//     `CXX14_READ_MEM_BARRIER`、`CXX14_WRITE_MEM_BARRIER` 的命名与
 //     控制流；
 //   * C++11 设施 C++98 化：
 //       - `__atomic_fetch_add(..., __ATOMIC_ACQ_REL)`（C++11 内建）→
 //         `__sync_fetch_and_add`（GCC 4.4 起可用，el6 g++4.4.7 支持）；
 //       - `__atomic_thread_fence`→`__sync_synchronize`（全屏障，语义强于
 //         acquire/release 但保守正确；el6 无 __atomic 内建）；
-//       - `__GTHREADS`/`__gthread_active_p` 来自 detail/concurrency/gthread.hpp；
+//       - `CXX14_GTHREADS`/`__gthread_active_p` 来自 detail/concurrency/gthread.hpp；
 //       - 单线程 fallback 与 GCC 原文一致。
 //   * 本头**不** include 公开 <atomic> 头（避免循环依赖）；只依赖 gthread
 //     垫片。后续 atomic/mutex 任务只读使用。
@@ -58,7 +58,7 @@ static inline _Atomic_word
 __attribute__ ((__unused__))
 __exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
 {
-#ifdef __GTHREADS
+#ifdef CXX14_GTHREADS
   if (cxx14::detail::concurrency::__gthread_active_p())
     return __exchange_and_add(__mem, __val);
   else
@@ -72,7 +72,7 @@ static inline void
 __attribute__ ((__unused__))
 __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 {
-#ifdef __GTHREADS
+#ifdef CXX14_GTHREADS
   if (cxx14::detail::concurrency::__gthread_active_p())
     __atomic_add(__mem, __val);
   else
@@ -85,11 +85,11 @@ __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 // Even if the CPU doesn't need a memory barrier, we need to ensure
 // that the compiler doesn't reorder memory accesses across the
 // barriers.
-#ifndef _GLIBCXX_READ_MEM_BARRIER
-#define _GLIBCXX_READ_MEM_BARRIER __sync_synchronize ()
+#ifndef CXX14_READ_MEM_BARRIER
+#define CXX14_READ_MEM_BARRIER __sync_synchronize ()
 #endif
-#ifndef _GLIBCXX_WRITE_MEM_BARRIER
-#define _GLIBCXX_WRITE_MEM_BARRIER __sync_synchronize ()
+#ifndef CXX14_WRITE_MEM_BARRIER
+#define CXX14_WRITE_MEM_BARRIER __sync_synchronize ()
 #endif
 
 #endif // _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP

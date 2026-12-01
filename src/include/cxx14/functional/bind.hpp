@@ -488,7 +488,7 @@ _bind_mu(_Bind_result<_R, _Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4
 { return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
 
 template <typename _Functor>
-class _Bind<_Functor()>
+struct _Bind<_Functor()>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor()> __self_type;
@@ -607,7 +607,7 @@ public:
 };
 
 template <typename _Functor, typename _B0>
-class _Bind<_Functor(_B0)>
+struct _Bind<_Functor(_B0)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0)> __self_type;
@@ -727,7 +727,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1>
-class _Bind<_Functor(_B0, _B1)>
+struct _Bind<_Functor(_B0, _B1)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1)> __self_type;
@@ -848,7 +848,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2>
-class _Bind<_Functor(_B0, _B1, _B2)>
+struct _Bind<_Functor(_B0, _B1, _B2)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2)> __self_type;
@@ -970,7 +970,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3>
-class _Bind<_Functor(_B0, _B1, _B2, _B3)>
+struct _Bind<_Functor(_B0, _B1, _B2, _B3)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3)> __self_type;
@@ -1093,7 +1093,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-class _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)>
+struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
@@ -1217,7 +1217,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
-class _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
+struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
@@ -1342,7 +1342,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
-class _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
+struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
@@ -1468,7 +1468,7 @@ public:
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
-class _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
+struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
     : public _Weak_result_type<_Functor>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
@@ -1595,7 +1595,7 @@ public:
 };
 
 template <typename _Result, typename _Functor>
-class _Bind_result<_Result, _Functor()>
+struct _Bind_result<_Result, _Functor()>
 {
   typedef _Bind_result<_Result, _Functor()> __self_type;
 
@@ -1713,7 +1713,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0>
-class _Bind_result<_Result, _Functor(_B0)>
+struct _Bind_result<_Result, _Functor(_B0)>
 {
   typedef _Bind_result<_Result, _Functor(_B0)> __self_type;
 
@@ -1832,7 +1832,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1>
-class _Bind_result<_Result, _Functor(_B0, _B1)>
+struct _Bind_result<_Result, _Functor(_B0, _B1)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1)> __self_type;
 
@@ -1952,7 +1952,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2)> __self_type;
 
@@ -2073,7 +2073,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)> __self_type;
 
@@ -2195,7 +2195,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
 
@@ -2318,7 +2318,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
 
@@ -2442,7 +2442,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
 
@@ -2567,7 +2567,7 @@ public:
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
-class _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
+struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
 

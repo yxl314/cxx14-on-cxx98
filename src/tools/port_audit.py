@@ -79,6 +79,36 @@ REQUIRED = {
 }
 
 
+# task-51：本库把 GCC libstdc++ 专有宏统一改名（_GLIBCXX_* -> CXX14_*、
+# __GTHREAD_* -> CXX14_GTHREAD_*）。审计对照前对**参考源**施加同一套词法
+# 改名，否则「只是换名」的行会被误判成"可保留却改掉"；这不放宽审计语义，
+# 反而使逐字保留率只反映真正的 C++11→C++98 改写。
+RENAME_MAP = (
+    ("_GLIBCXX_BEGIN_NAMESPACE_VERSION", "CXX14_BEGIN_NAMESPACE_VERSION"),
+    ("_GLIBCXX_END_NAMESPACE_VERSION", "CXX14_END_NAMESPACE_VERSION"),
+    ("_GLIBCXX_THROW_OR_ABORT", "CXX14_THROW_OR_ABORT"),
+    ("_GLIBCXX_SYNCHRONIZATION_HAPPENS_BEFORE", "CXX14_SYNCHRONIZATION_HAPPENS_BEFORE"),
+    ("_GLIBCXX_SYNCHRONIZATION_HAPPENS_AFTER", "CXX14_SYNCHRONIZATION_HAPPENS_AFTER"),
+    ("_GLIBCXX_DEBUG_PEDASSERT", "CXX14_DEBUG_PEDASSERT"),
+    ("_GLIBCXX_UNUSED", "CXX14_UNUSED"),
+    ("_GLIBCXX_READ_MEM_BARRIER", "CXX14_READ_MEM_BARRIER"),
+    ("_GLIBCXX_WRITE_MEM_BARRIER", "CXX14_WRITE_MEM_BARRIER"),
+    ("_GLIBCXX_BITSET_BITS_PER_WORD", "CXX14_BITSET_BITS_PER_WORD"),
+    ("_GLIBCXX_BITSET_WORDS", "CXX14_BITSET_WORDS"),
+    ("_GLIBCXX_BITSET_BITS_PER_ULL", "CXX14_BITSET_BITS_PER_ULL"),
+    ("__GTHREADS_CXX0X", "CXX14_GTHREADS_CXX0X"),
+    ("__GTHREADS", "CXX14_GTHREADS"),
+)
+
+
+def normalise_rename(line):
+    for old, new in RENAME_MAP:
+        line = re.sub(r"(?<![A-Za-z0-9_])" + re.escape(old) + r"(?![A-Za-z0-9_])",
+                      new, line)
+    line = re.sub(r"(?<![A-Za-z0-9_])__GTHREAD_", "CXX14_GTHREAD_", line)
+    return line
+
+
 def strip_comments(text):
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     out = []
@@ -92,7 +122,8 @@ def strip_comments(text):
 def audit(ref_name, port_name, verbose=False):
     ref_path = os.path.join(REF, ref_name)
     port_path = os.path.join(INC, port_name)
-    ref = strip_comments(io.open(ref_path, encoding="utf-8").read())
+    ref = [normalise_rename(l) for l in
+           strip_comments(io.open(ref_path, encoding="utf-8").read())]
     port_lines = strip_comments(io.open(port_path, encoding="utf-8").read())
     port_text = "\n".join(port_lines)
     pset = set(port_lines)

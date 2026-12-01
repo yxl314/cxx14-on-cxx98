@@ -37,11 +37,11 @@ from common import (ProbeResult, add_common_args, compilers, main_guard,
 # ---------------------------------------------------------------------------
 # 收尾口径常量（改代码/文档前先跑本脚本；这些值必须与 README 的承诺一致）
 # ---------------------------------------------------------------------------
-EXPECT_TESTS = 54            # src/tests/*.cpp（顶层自测 TU）
-EXPECT_CTEST_GATES = 3       # gcc_tests / layout_guard / negative_tests
-EXPECT_NEGATIVE = 84         # src/tests/negative/*.cpp
-EXPECT_HEADERS = 44          # src/include/cxx14/**/*.hpp
-EXPECT_AGGREGATES = 6        # 模块聚合头
+EXPECT_TESTS = 74            # src/tests/*.cpp（顶层自测 TU）
+EXPECT_CTEST_GATES = 4       # gcc_tests / layout_guard / negative_tests / std_deps_guard
+EXPECT_NEGATIVE = 124         # src/tests/negative/*.cpp
+EXPECT_HEADERS = 86          # src/include/cxx14/**/*.hpp
+EXPECT_AGGREGATES = 17        # 模块聚合头
 EXPECT_GCC = (137, 72, 0, 32, 33)  # total / PASS / FAIL-LIB / SKIP-CXX11 / SKIP-HARD
 EXPECT_RETENTION = (59.7, 84.3)    # port_audit 逐字保留率 min% / max%
 EXPECT_AUDIT_OK = 4               # 结构覆盖 OK 的源文件数
@@ -63,12 +63,17 @@ REQUIRED_DOCS = {
     "工具链_cxx_tools接入.md":
         ["cxx-ci", "cxx-audit", "cxx-standardize", "config/", "standardize"],
     "el6_gcc44验证.md":
-        ["三端", "Windows", "GCC 4.4.7", "g++ 15.2", "84/84"],
+        ["三端", "Windows", "GCC 4.4.7", "g++ 15.2", "124/124"],
     "移植说明.md": ["三端", "排版范围", "third_party 兼容垫片"],
-    "负向测试.md": ["84", "NEG-EXPECT", "NEG-LINE"],
+    "负向测试.md": ["124", "NEG-EXPECT", "NEG-LINE"],
     "容器基础设施.md": ["支撑层", "三端"],
     "容器底层结构.md": ["_Rb_tree", "_Hashtable", "三端"],
     "缺陷排查与修复_汇总.md": ["第三轮", "4.1", "vector<bool>"],
+    "标准库依赖与可移植性.md":
+        ["C++98 标准库", "编译器内建", "libstdc++", "_GLIBCXX_", "__GTHREAD_",
+         "CXX14_HAS_ITANIUM_EH", "probe_std_deps.py"],
+    "异常传播_ItaniumABI自包含.md":
+        ["Itanium", "CXX14_HAS_ITANIUM_EH", "__cxa_", "exception_ptr"],
     "待办事项.md": ["e6563d6", "三端", "本轮收尾完成"],
 }
 
@@ -146,25 +151,26 @@ def main() -> int:
                "实际 %d 个 .hpp" % len(headers))
     aggregates = [p for p in headers
                   if p.parent.name == p.stem and p.parent.name not in ("detail", "cxx14")]
-    result.add("布局", "6 个模块聚合头", len(aggregates) == EXPECT_AGGREGATES,
+    result.add("布局", "17 个模块聚合头", len(aggregates) == EXPECT_AGGREGATES,
                "实际 %d 个：%s" % (len(aggregates),
                                   [str(p.relative_to(include)) for p in aggregates]))
     umbrella = read(include / "cxx14" / "cxx14.hpp")
     inc_mods = re.findall(r"#include <cxx14/([^/]+)/[^>]+>", umbrella)
-    result.add("布局", "伞头只包含 6 个模块（+version）",
-               len(set(inc_mods)) == 6, "实际：%s" % sorted(set(inc_mods)))
-    result.add("布局", "README 声明「44 个 .hpp」", "44 个 `.hpp`" in readme,
-               "" if "44 个 `.hpp`" in readme else "README 未声明头文件总数")
+    result.add("布局", "伞头只包含 17 个模块（+version）",
+               len(set(inc_mods)) == 17, "实际：%s" % sorted(set(inc_mods)))
+    result.add("布局", "README 声明「86 个 .hpp」", "86 个 `.hpp`" in readme,
+               "" if "86 个 `.hpp`" in readme else "README 未声明头文件总数")
 
     # 3. 计数：自测 TU / ctest / 负向
     tests = sorted((src / "tests").glob("*.cpp"))
     result.add("计数", "自测 TU = %d" % EXPECT_TESTS, len(tests) == EXPECT_TESTS,
                "实际 %d 个" % len(tests))
     cmake = read(src / "CMakeLists.txt")
-    gates = [g for g in ("gcc_tests", "layout_guard", "negative_tests")
+    gates = [g for g in ("gcc_tests", "layout_guard", "negative_tests",
+                     "std_deps_guard")
              if "add_test(NAME %s" % g in cmake]
     expected_ctest = len(tests) + EXPECT_CTEST_GATES
-    result.add("计数", "3 个 ctest gate 齐备", len(gates) == EXPECT_CTEST_GATES,
+    result.add("计数", "4 个 ctest gate 齐备", len(gates) == EXPECT_CTEST_GATES,
                "实际：%s" % gates)
     m = re.search(r"ctest[^\n]*?(\d+)/(\d+)", readme)
     readme_ctest = int(m.group(2)) if m else None

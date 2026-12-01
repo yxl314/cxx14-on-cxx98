@@ -26,7 +26,7 @@
 > **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
 > （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
 > `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
-> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest（当时快照）57/57、
 > asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 总览
@@ -265,7 +265,7 @@ bash scripts/gate-linux.sh --repo wt/adaptor --cxx g++ \
 ```
 
 结果（main 合并 deque/vector/list 后的 `4dd47ea` 树）：自测 54 TU **0 编译失败 / 0 运行失败**；
-负向 **84/84 PASS**；**C++14 差分 4/4 PASS**（list.hpp 缺口已由 list 任务修复）；布局 **PASS**；
+负向（当时快照）84/84 PASS**；**C++14 差分 4/4 PASS**（list.hpp 缺口已由 list 任务修复）；布局 **PASS**；
 适配器两个 TU `container_stack_queue_test` **2292 checks / 0 failures / WARN 0**、
 `container_priority_queue_test` **1150 checks / 0 failures / WARN 0**。
 门禁整体仅余 **1 项 FAIL：23 警告 / 5 个 move 测试**（`-Wmismatched-new-delete`，platform
@@ -294,8 +294,8 @@ ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-adaptor &&   /usr/local/bin/python3
 ```
 
 结果（含 main 合并 deque/vector/list 后复跑）：**GCC 4.4.7 = PASS**（自测 54/54、0 警告、
-负向 84/84、布局/port_audit 全过，34.4s）；**GCC 9.1.1 = PASS**（自测 54/54、0 警告、
-负向 84/84、布局/port_audit 全过，50.5s）。
+负向（当时快照）84/84、布局/port_audit 全过，34.4s）；**GCC 9.1.1 = PASS**（自测 54/54、0 警告、
+负向（当时快照）84/84、布局/port_audit 全过，50.5s）。
 
 **(c) windows MSYS2 UCRT64 g++ 16.2.0（现状记录）**：
 
@@ -350,7 +350,7 @@ python3.11 tools/probe/probe_modes.py        --repo . --cxx clang++ --jobs 8
 
 | 工具 | 命令 | 结果 |
 |---|---|---|
-| `cxx-ci` | `PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.ci -c config/ci.toml` | **PASS**：clean / configure / build / test 全 ok，ctest **57/57 passed**（`4dd47ea` 树，19.9s；vector `-O2` 偶发已随 main 合并修复） |
+| `cxx-ci` | `PYTHONPATH=$CXXTOOLS/src python3.11 -m cxx_tools.ci -c config/ci.toml` | **PASS**：clean / configure / build / test 全 ok，ctest（当时快照）57/57 passed**（`4dd47ea` 树，19.9s；vector `-O2` 偶发已随 main 合并修复） |
 | `cxx-standardize` | `... -m cxx_tools.standardize -c config/standardize.toml --check <本任务文件>`（main `e65f84b` 起范围收窄：`src/include/cxx14/**` 移植头保持 GCC 原文排版、不做重排；main `72f6b2d` 起再排除 `src/tests/{negative,diff,cross}`；仅 `src/src`、其余 `src/tests`、`example` 在范围内） | 移植三头 **不在范围内**（与 `port_audit.py` 逐字保留率门禁一致）；显式跑本任务文件：processed 2 / changed 2 / failed 0（exit 1），差异为排版（tabs→2 空格、80 列）+ tidy 命名建议（report-only）。**按 lead 指示只 --check、不 --apply（全局排版由 lead 合并后统一执行）**；报告 `build/standardize/standardize.diff` |
 | `cxx-audit` | `... -m cxx_tools.audit -c config/audit.toml all`（main `4dd47ea` 终态） | **AUDIT_RC=1**，分项如实记录：**asan / ubsan / debug 三项 BUILT ✓**；**asan-test PASS ✓**（1/1 测试命令通过）；**ubsan-test 56/57 通过，仅 `container_set_test:219` 空引用 UB 失败**（platform 任务范围，main 待合入，与本任务无关）；`tidy` **OK**（55 文件、**0 错误**、8066 warnings——`fail_on_warnings=false` 后为 report-only 基线噪声，适配器三头仅少量命名建议）；`compat` **FAIL 219 条**（全仓基线，较 main `4f2afb7` 时 245 条减少，**三个适配器头 0 命中**）；`cpd` **FAIL 145 组**（全仓基线，stack/queue 因 GCC 原文同构）。报告 `reports/summary.txt` |
 

@@ -34,15 +34,18 @@
 #include <cxx14/detail/bitset/stdint.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
-// GCC: _GLIBCXX_BITSET_BITS_PER_WORD / _GLIBCXX_BITSET_WORDS /
-//      _GLIBCXX_BITSET_BITS_PER_ULL。GCC 用 __CHAR_BIT__/__SIZEOF_LONG__*
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
+
+// GCC: CXX14_BITSET_BITS_PER_WORD / CXX14_BITSET_WORDS /
+//      CXX14_BITSET_BITS_PER_ULL。GCC 用 __CHAR_BIT__/__SIZEOF_LONG__*
 // 内建宏；C++98 移植改用 <climits> 的 CHAR_BIT 与 sizeof 常量表达式
 // （均可用作数组界/模板实参）。
-#define _GLIBCXX_BITSET_BITS_PER_WORD  (CHAR_BIT * sizeof(unsigned long))
-#define _GLIBCXX_BITSET_WORDS(__n) \
-  ((__n) / _GLIBCXX_BITSET_BITS_PER_WORD + \
-   ((__n) % _GLIBCXX_BITSET_BITS_PER_WORD == 0 ? 0 : 1))
-#define _GLIBCXX_BITSET_BITS_PER_ULL (CHAR_BIT * sizeof(cxx14::detail::uint64_t))
+#define CXX14_BITSET_BITS_PER_WORD  (CHAR_BIT * sizeof(unsigned long))
+#define CXX14_BITSET_WORDS(__n) \
+  ((__n) / CXX14_BITSET_BITS_PER_WORD + \
+   ((__n) % CXX14_BITSET_BITS_PER_WORD == 0 ? 0 : 1))
+#define CXX14_BITSET_BITS_PER_ULL (CHAR_BIT * sizeof(cxx14::detail::uint64_t))
 
 namespace cxx14
 {
@@ -143,15 +146,15 @@ struct __check_position<0>
 
       static  size_t
       _S_whichword(size_t __pos) 
-      { return __pos / _GLIBCXX_BITSET_BITS_PER_WORD; }
+      { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
       _S_whichbyte(size_t __pos) 
-      { return (__pos % _GLIBCXX_BITSET_BITS_PER_WORD) / 8; }
+      { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
       _S_whichbit(size_t __pos) 
-      { return __pos % _GLIBCXX_BITSET_BITS_PER_WORD; }
+      { return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
       _S_maskbit(size_t __pos) 
@@ -239,7 +242,7 @@ struct __check_position<0>
 	    if (_M_w[__i] != ~static_cast<_WordT>(0))
 	      return false;
 	  return _M_hiword() == (~static_cast<_WordT>(0)
-				 >> (_Nw * _GLIBCXX_BITSET_BITS_PER_WORD
+				 >> (_Nw * CXX14_BITSET_BITS_PER_WORD
 				     - _Nb));
 	}
 
@@ -283,15 +286,15 @@ struct __check_position<0>
     {
       if (__builtin_expect(__shift != 0, 1))
 	{
-	  const size_t __wshift = __shift / _GLIBCXX_BITSET_BITS_PER_WORD;
-	  const size_t __offset = __shift % _GLIBCXX_BITSET_BITS_PER_WORD;
+	  const size_t __wshift = __shift / CXX14_BITSET_BITS_PER_WORD;
+	  const size_t __offset = __shift % CXX14_BITSET_BITS_PER_WORD;
 
 	  if (__offset == 0)
 	    for (size_t __n = _Nw - 1; __n >= __wshift; --__n)
 	      _M_w[__n] = _M_w[__n - __wshift];
 	  else
 	    {
-	      const size_t __sub_offset = (_GLIBCXX_BITSET_BITS_PER_WORD 
+	      const size_t __sub_offset = (CXX14_BITSET_BITS_PER_WORD 
 					   - __offset);
 	      for (size_t __n = _Nw - 1; __n > __wshift; --__n)
 		_M_w[__n] = ((_M_w[__n - __wshift] << __offset)
@@ -310,8 +313,8 @@ struct __check_position<0>
     {
       if (__builtin_expect(__shift != 0, 1))
 	{
-	  const size_t __wshift = __shift / _GLIBCXX_BITSET_BITS_PER_WORD;
-	  const size_t __offset = __shift % _GLIBCXX_BITSET_BITS_PER_WORD;
+	  const size_t __wshift = __shift / CXX14_BITSET_BITS_PER_WORD;
+	  const size_t __offset = __shift % CXX14_BITSET_BITS_PER_WORD;
 	  const size_t __limit = _Nw - __wshift - 1;
 
 	  if (__offset == 0)
@@ -319,7 +322,7 @@ struct __check_position<0>
 	      _M_w[__n] = _M_w[__n + __wshift];
 	  else
 	    {
-	      const size_t __sub_offset = (_GLIBCXX_BITSET_BITS_PER_WORD
+	      const size_t __sub_offset = (CXX14_BITSET_BITS_PER_WORD
 					   - __offset);
 	      for (size_t __n = 0; __n < __limit; ++__n)
 		_M_w[__n] = ((_M_w[__n + __wshift] >> __offset)
@@ -352,8 +355,13 @@ struct __check_position<0>
 	  detail::bitset::__throw_overflow_error(("_Base_bitset::_M_do_to_ullong"));
 
       if (__dw)
-	return _M_w[0] + (static_cast<detail::uint64_t>(_M_w[1])
-			  << _GLIBCXX_BITSET_BITS_PER_WORD);
+	{
+	  // 该分支仅在 sizeof(unsigned long) < sizeof(detail::uint64_t) 时可达，
+	  // 此时 CXX14_BITSET_BITS_PER_WORD 恒为 32；GCC 原头由系统头机制
+	  // 屏蔽同类常量位移告警，本移植头是用户头，故直接写 32（避免 LP64 上
+	  // 常量 64 触发 -Wshift-count-overflow；死分支不执行，行为不变）。
+	  return _M_w[0] + (static_cast<detail::uint64_t>(_M_w[1]) << 32);
+	}
       return _M_w[0];
     }
 
@@ -366,7 +374,7 @@ struct __check_position<0>
 	{
 	  _WordT __thisword = _M_w[__i];
 	  if (__thisword != static_cast<_WordT>(0))
-	    return (__i * _GLIBCXX_BITSET_BITS_PER_WORD
+	    return (__i * CXX14_BITSET_BITS_PER_WORD
 		    + __builtin_ctzl(__thisword));
 	}
       // not found, so return an indication of failure.
@@ -382,7 +390,7 @@ struct __check_position<0>
       ++__prev;
 
       // check out of bounds
-      if (__prev >= _Nw * _GLIBCXX_BITSET_BITS_PER_WORD)
+      if (__prev >= _Nw * CXX14_BITSET_BITS_PER_WORD)
 	return __not_found;
 
       // search first word
@@ -393,7 +401,7 @@ struct __check_position<0>
       __thisword &= (~static_cast<_WordT>(0)) << _S_whichbit(__prev);
 
       if (__thisword != static_cast<_WordT>(0))
-	return (__i * _GLIBCXX_BITSET_BITS_PER_WORD
+	return (__i * CXX14_BITSET_BITS_PER_WORD
 		+ __builtin_ctzl(__thisword));
 
       // check subsequent words
@@ -402,7 +410,7 @@ struct __check_position<0>
 	{
 	  __thisword = _M_w[__i];
 	  if (__thisword != static_cast<_WordT>(0))
-	    return (__i * _GLIBCXX_BITSET_BITS_PER_WORD
+	    return (__i * CXX14_BITSET_BITS_PER_WORD
 		    + __builtin_ctzl(__thisword));
 	}
       // not found, so return an indication of failure.
@@ -430,15 +438,15 @@ struct __check_position<0>
 
       static  size_t
       _S_whichword(size_t __pos) 
-      { return __pos / _GLIBCXX_BITSET_BITS_PER_WORD; }
+      { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
       _S_whichbyte(size_t __pos) 
-      { return (__pos % _GLIBCXX_BITSET_BITS_PER_WORD) / 8; }
+      { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
       _S_whichbit(size_t __pos) 
-      {  return __pos % _GLIBCXX_BITSET_BITS_PER_WORD; }
+      {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
       _S_maskbit(size_t __pos) 
@@ -504,7 +512,7 @@ struct __check_position<0>
         bool
         _M_are_all() const 
         { return _M_w == (~static_cast<_WordT>(0)
-			  >> (_GLIBCXX_BITSET_BITS_PER_WORD - _Nb)); }
+			  >> (CXX14_BITSET_BITS_PER_WORD - _Nb)); }
 
       bool
       _M_is_any() const 
@@ -537,7 +545,7 @@ struct __check_position<0>
 	
       {
 	++__prev;
-	if (__prev >= ((size_t) _GLIBCXX_BITSET_BITS_PER_WORD))
+	if (__prev >= ((size_t) CXX14_BITSET_BITS_PER_WORD))
 	  return __not_found;
 
 	_WordT __x = _M_w >> __prev;
@@ -566,15 +574,15 @@ struct __check_position<0>
 
       static  size_t
       _S_whichword(size_t __pos) 
-      { return __pos / _GLIBCXX_BITSET_BITS_PER_WORD; }
+      { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
       _S_whichbyte(size_t __pos) 
-      { return (__pos % _GLIBCXX_BITSET_BITS_PER_WORD) / 8; }
+      { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
       _S_whichbit(size_t __pos) 
-      {  return __pos % _GLIBCXX_BITSET_BITS_PER_WORD; }
+      {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
       _S_maskbit(size_t __pos) 
@@ -694,7 +702,7 @@ struct __check_position<0>
       _S_do_sanitize(_WordT)  { } 
     };
 
-  template<size_t _Nb, bool = (_Nb < _GLIBCXX_BITSET_BITS_PER_ULL)>
+  template<size_t _Nb, bool = (_Nb < CXX14_BITSET_BITS_PER_ULL)>
     struct _Sanitize_val
     {
       static detail::uint64_t
@@ -775,10 +783,10 @@ struct __check_position<0>
   */
   template<size_t _Nb>
     class bitset
-    : private _Base_bitset<_GLIBCXX_BITSET_WORDS(_Nb)>
+    : private _Base_bitset<CXX14_BITSET_WORDS(_Nb)>
     {
     private:
-      typedef _Base_bitset<_GLIBCXX_BITSET_WORDS(_Nb)> _Base;
+      typedef _Base_bitset<CXX14_BITSET_WORDS(_Nb)> _Base;
       typedef unsigned long _WordT;
 
       template<class _CharT, class _Traits, class _Alloc>
@@ -802,7 +810,7 @@ struct __check_position<0>
       void
       _M_do_sanitize() 
       { 
-	typedef _Sanitize<_Nb % _GLIBCXX_BITSET_BITS_PER_WORD> __sanitize_type;
+	typedef _Sanitize<_Nb % CXX14_BITSET_BITS_PER_WORD> __sanitize_type;
 	__sanitize_type::_S_do_sanitize(this->_M_hiword());
       }
 

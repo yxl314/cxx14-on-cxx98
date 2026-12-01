@@ -1,10 +1,10 @@
 // W1·并发底层自测：gthread pthread 垫片 + atomicity。
 //
 // 覆盖：
-//   1. 互斥量：__GTHREAD_MUTEX_INIT / lock / trylock / unlock / destroy；
+//   1. 互斥量：CXX14_GTHREAD_MUTEX_INIT / lock / trylock / unlock / destroy；
 //   2. 递归互斥量：递归加锁/解锁、trylock；
 //   3. 条件变量：wait / signal / broadcast / timedwait（超时返回 ETIMEDOUT）；
-//   4. once：__GTHREAD_ONCE_INIT + __gthread_once 只执行一次；
+//   4. once：CXX14_GTHREAD_ONCE_INIT + __gthread_once 只执行一次；
 //   5. TLS：__gthread_key_create/getspecific/setspecific/key_delete；
 //   6. 线程：create/join/detach/equal/self/yield；
 //   7. 原子字：__exchange_and_add_dispatch / __atomic_add_dispatch 多线程压力；
@@ -119,22 +119,22 @@ once_increment()
 void
 test_mutex()
 {
-	__gthread_mutex_t __m = __GTHREAD_MUTEX_INIT;
+	__gthread_mutex_t __m = CXX14_GTHREAD_MUTEX_INIT;
 	check(__gthread_mutex_lock(&__m) == 0, "mutex lock");
 	check(__gthread_mutex_trylock(&__m) == EBUSY, "mutex trylock EBUSY");
 	check(__gthread_mutex_unlock(&__m) == 0, "mutex unlock");
 	check(__gthread_mutex_destroy(&__m) == 0, "mutex destroy");
 
-	// 动态初始化函数（__GTHREAD_MUTEX_INIT_FUNCTION 语义）。
+	// 动态初始化函数（CXX14_GTHREAD_MUTEX_INIT_FUNCTION 语义）。
 	__gthread_mutex_t __m2;
-	__GTHREAD_MUTEX_INIT_FUNCTION(&__m2);
+	CXX14_GTHREAD_MUTEX_INIT_FUNCTION(&__m2);
 	check(__gthread_mutex_lock(&__m2) == 0, "mutex init_function lock");
 	check(__gthread_mutex_unlock(&__m2) == 0, "mutex init_function unlock");
 	__gthread_mutex_destroy(&__m2);
 
 	// 定时锁：未竞争时立即成功（POSIX normal mutex 重复加锁是 UB，
 	// 超时路径由条件变量 timedwait 覆盖）。
-	__gthread_mutex_t __m3 = __GTHREAD_MUTEX_INIT;
+	__gthread_mutex_t __m3 = CXX14_GTHREAD_MUTEX_INIT;
 	__gthread_time_t __future;
 	make_abstime(&__future, 1000);
 	check(__gthread_mutex_timedlock(&__m3, &__future) == 0,
@@ -146,7 +146,7 @@ test_mutex()
 void
 test_recursive_mutex()
 {
-	__gthread_recursive_mutex_t __rm = __GTHREAD_RECURSIVE_MUTEX_INIT;
+	__gthread_recursive_mutex_t __rm = CXX14_GTHREAD_RECURSIVE_MUTEX_INIT;
 	check(__gthread_recursive_mutex_lock(&__rm) == 0, "recursive lock 1");
 	check(__gthread_recursive_mutex_lock(&__rm) == 0, "recursive lock 2");
 	check(__gthread_recursive_mutex_trylock(&__rm) == 0, "recursive trylock");
@@ -160,8 +160,8 @@ test_recursive_mutex()
 void
 test_condition_variable()
 {
-	__gthread_mutex_t __m = __GTHREAD_MUTEX_INIT;
-	__gthread_cond_t __c = __GTHREAD_COND_INIT;
+	__gthread_mutex_t __m = CXX14_GTHREAD_MUTEX_INIT;
+	__gthread_cond_t __c = CXX14_GTHREAD_COND_INIT;
 	__gthread_time_t __deadline;
 
 	check(__gthread_mutex_lock(&__m) == 0, "cond lock");
@@ -178,7 +178,7 @@ test_condition_variable()
 void
 test_once()
 {
-	__gthread_once_t __once = __GTHREAD_ONCE_INIT;
+	__gthread_once_t __once = CXX14_GTHREAD_ONCE_INIT;
 	check(__gthread_once(&__once, once_increment) == 0, "once 1");
 	check(__gthread_once(&__once, once_increment) == 0, "once 2");
 	check(g_once_count == 1, "once executes exactly once");
@@ -233,7 +233,7 @@ test_threads()
 			  "atomic stress join");
 	check(__word == 40000, "atomic exchange_and_add dispatch total");
 
-	__gthread_mutex_t __m = __GTHREAD_MUTEX_INIT;
+	__gthread_mutex_t __m = CXX14_GTHREAD_MUTEX_INIT;
 	int __counter = 0;
 	mutex_counter __mc;
 	__mc.mutex = &__m;

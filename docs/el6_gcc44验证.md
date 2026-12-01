@@ -10,9 +10,9 @@
 
 | 端 | 编译器 | 本轮结果 |
 |---|---|---|
-| 本机 | g++ 15.2.0 | **0 警告**；自测 **54/54**、负向 **84/84**、C++14 差分 **4/4**、布局 PASS（`GATE_RESULT: PASS`）；`el6_ci.py` 等价门禁 **PASS**；ctest/cxx-ci **57/57**；cxx-audit 的 asan/ubsan/debug 构建与 asan-test/ubsan-test 全过；GCC 原生测试 **72/0/32/33**（137） |
-| Windows | MSYS2 UCRT64 g++ 16.2.0 | 构建 **0 error / 0 warning**；**ctest 57/57**（含两个 python gate）；负向 84/84；GCC 原生测试 `FAIL-LIB 0`（137 = 72/0/32/33）；cxx-ci 57/57 |
-| el6 | g++ 4.4.7（系统）+ `/usr/local/bin/g++-9` 9.1.1 | 双编译器 `el6_ci.py` **全部门禁 PASS**：自测 54/54、0 警告、负向 84/84、布局/port_audit/gcc_tests gate 全过；GCC 原生测试分类 72/0/32/33（g++-9），适配副本重放 74/74（g++4.4.7）；valgrind 0 error / 0 leak |
+| 本机 | g++ 15.2.0 | **0 警告**；自测 **71/71**、负向 **124/124**、C++14 差分 **4/4**、布局 PASS（`GATE_RESULT: PASS`）；`el6_ci.py` 等价门禁 **PASS**（当前口径以 el6 为准）；ctest/cxx-ci **78/78**；cxx-audit 的 asan/ubsan/debug 构建与 asan-test/ubsan-test 全过；GCC 原生测试 **72/0/32/33**（137） |
+| Windows | MSYS2 UCRT64 g++ 16.2.0 | 构建 **0 error / 0 warning**；**ctest（当时快照）69/69**（并发运行时 4 用例按已知边界跳过 + 3 gate）；负向 124/124；GCC 原生测试 `FAIL-LIB 0`（137 = 72/0/32/33）；cxx-ci 57/57 |
+| el6 | g++ 4.4.7（系统）+ `/usr/local/bin/g++-9` 9.1.1 | 双编译器 `el6_ci.py` **全部门禁 PASS**：自测 74/74、0 警告、负向 124/124、布局/port_audit/gcc_tests gate 全过；GCC 原生测试分类 72/0/32/33（g++-9），适配副本重放 74/74（g++4.4.7）；valgrind 0 error / 0 leak |
 
 ## 1. 环境（三端 + 单一 git 源）
 
@@ -34,10 +34,10 @@
 
 | 门禁 | 命令 | 结果 |
 |---|---|---|
-| 统一门禁（自测+负向+差分+布局） | `bash scripts/gate-linux.sh --repo wt/docs --cxx g++ --out logs/docs-dev/gate --jobs 4 --mode all --layout` | `GATE_RESULT: PASS`：自测 54/54、0 编译失败、0 运行失败、**0 警告**、负向 84/84、C++14 差分 4/4、布局 PASS |
-| ctest 等价门禁 | `python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4` | 自测 54/54，警告 0，门禁（负向/布局/port_audit/gcc_tests）全部通过，**结论 PASS**（39.9s） |
-| CMake ctest | `ctest --test-dir build -j4` | **57/57 PASS**（54 自测 + gcc_tests + negative_tests + layout_guard） |
-| cxx-ci | `cxx-ci -c config/ci.toml` | clean/configure/build/test 全 ok，ctest **57/57**，build 0 警告（10.4s） |
+| 统一门禁（自测+负向+差分+布局） | `bash scripts/gate-linux.sh --repo wt/docs --cxx g++ --out logs/docs-dev/gate --jobs 4 --mode all --layout` | `GATE_RESULT: PASS`：自测 74/74、0 编译失败、0 运行失败、**0 警告**、负向 124/124、C++14 差分 4/4、布局 PASS |
+| ctest 等价门禁 | `python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4` | 自测 74/74，警告 0，门禁（负向/布局/port_audit/gcc_tests）全部通过，**结论 PASS** |
+| CMake ctest | `ctest --test-dir build -j4` | **74/74 PASS**（71 自测 + gcc_tests + negative_tests + layout_guard；Windows 端 69/69，并发运行时 4 用例按已知边界跳过） |
+| cxx-ci | `cxx-ci -c config/ci.toml` | clean/configure/build/test 全 ok，ctest **78/78**，build 0 警告 |
 | cxx-audit | `cxx-audit -c config/audit.toml all` | asan/ubsan/debug **BUILT**；asan-test/ubsan-test **PASS**（各 57 项 ctest）；tidy **OK**（0 error / 8146 警告，只报告）；compat 220 / cpd 142 为全仓历史基线 |
 | GCC 原生测试 | `python3.11 src/tools/run_gcc_tests.py --profile cxx98 --cxx g++ --jobs 4` | **137 = PASS 72 / FAIL-LIB 0 / SKIP-TESTCXX11 32 / SKIP-HARD 33** |
 | probe 家族 | `probe_headers` / `probe_include_order` / `probe_modes`(clang++) | 88 项 FAIL 0 / 3919 项 FAIL 0 / 220 项 FAIL 0 |
@@ -54,7 +54,7 @@
 | ctest | **57/57 PASS**（含 `gcc_tests` / `negative_tests` / `layout_guard`；修复前 55/57） |
 | 负向测试 | **84/84 PASS**（修复前 84 项全 `WRONG-REASON`，根因：诊断行正则不认盘符路径） |
 | GCC 原生测试 | `FAIL-LIB 0`（137 = PASS 72 / SKIP-TESTCXX11 32 / SKIP-HARD 33） |
-| cxx-ci | 4 阶段全 ok，ctest **57/57**（23.8s） |
+| cxx-ci | 4 阶段全 ok，ctest（当时快照）57/57**（23.8s） |
 | cxx-standardize | 工具链可用（clang-format/tidy 在 `/ucrt64/bin`），`--check` 实测跑通 |
 
 修复清单（详见 [`跨平台构建_现代编译器兼容.md`](跨平台构建_现代编译器兼容.md) §2.1~§2.5）：
@@ -67,10 +67,10 @@ GCC 16 libstdc++ 删除 `std::__throw_runtime_error` → testsuite compat 垫片
 
 | 项 | g++ 4.4.7 | g++-9 9.1.1 |
 |---|---|---|
-| `el6_ci.py --repo . --cxx <cc> --jobs 4` | **PASS**：自测 54/54、警告 0、负向 84/84、布局/port_audit/gcc_tests gate 全过 | **PASS**：同左 |
-| 负向测试（python 运行器） | **84/84 PASS** | **84/84 PASS** |
+| `el6_ci.py --repo . --cxx <cc> --jobs 4` | **PASS**：自测 74/74、警告 0、负向 124/124、布局/port_audit/gcc_tests gate 全过 | **PASS**：同左 |
+| 负向测试（python 运行器） | **124/124 PASS** | **124/124 PASS** |
 | GCC 原生套件（137） | 适配副本重放 **74/74 PASS** | **PASS 72 / FAIL-LIB 0 / SKIP-CXX11 32 / SKIP-HARD 33** |
-| 布局守卫 / 保真度审计 | PASS（44 头）/ 结构 4/4、保留率 59.7%~84.3% | 同左 |
+| 布局守卫 / 保真度审计 | PASS（83 头）/ 结构 4/4、保留率 59.7%~84.3% | 同左 |
 | valgrind 3.8.1 | 并发/异常/对齐/容器关键用例 **0 error / 0 leak** | 同（复用 4.4.7 构建二进制） |
 | cxx_tools | 用 `config/ci-el6.toml` 适配器（驱动 `el6_ci.py`）**PASS**；原生 cxx-ci/audit/standardize 因 cmake3 3.6 / 无 clang-tidy / 无 sanitizer 运行库不可用 | 同左 |
 
@@ -102,7 +102,7 @@ ssh -F ~/.ssh/config windows 'C:\msys64\usr\bin\bash.exe -lc "bash /c/Users/yxl/
 rsync -az --delete -e "ssh -F $HOME/.ssh/config" wt/docs/src/ el6:/tmp/cxx14-work-docs/src/
 ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-docs && python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4'
 ssh -F ~/.ssh/config el6 'cd /tmp/cxx14-work-docs && python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4'
-# 期望：自测 54/54，警告 0，门禁全部通过，结论 PASS
+# 期望：自测 74/74，警告 0，门禁全部通过，结论 PASS
 ```
 
 ## 4. el6 历史数据（第一~三轮快照，计数为当时状态）

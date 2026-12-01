@@ -9,8 +9,8 @@
 | 自测 | `src/tests/condition_variable_test.cpp`（约 560 行；超时/谓词/虚假唤醒/8 线程生产者-消费者 × 3 轮/condition_variable_any 自定义锁/notify_all_at_thread_exit/notify_all） |
 | 负向 | 3 条（拷贝构造 ×2、wait 只收 `unique_lock<mutex>&`） |
 | 保真度（`port_audit_container.py`） | condition_variable：有效行 191，严格同源 **90 = 47.1%**，松命中 130 = 68.1%（成员函数体在 GCC `src/c++11/condition_variable.cc`，参考树未收录；本头按同版本 out-of-line 语义补 inline，见 §2） |
-| el6 g++ 4.4.7 | 全量自测 65/65、警告 0、门禁全过、负向 114/114、压力重复 3 次不 flaky、valgrind clean |
-| el6 g++ 9.1.1 | 全量自测 65/65、警告 0、门禁全过、负向 114/114 |
+| el6 g++ 4.4.7 | 全量自测 65/65、警告 0、门禁全过、负向（当时快照）114/114、压力重复 3 次不 flaky、valgrind clean |
+| el6 g++ 9.1.1 | 全量自测 65/65、警告 0、门禁全过、负向（当时快照）114/114 |
 
 > 口径同 `docs/STL与并发_缺口盘点.md` §0：按 `__cplusplus == 201402L` 取 GCC 6.4
 > C++14 分支逐段拷贝，只做 C++98 词汇替换；超时用本库 `cxx14::chrono`，锁用

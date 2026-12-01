@@ -22,7 +22,7 @@ grep -c '__cplusplus' stl_list.h list.tcc forward_list.h forward_list.tcc
 > **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
 > （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
 > `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
-> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest（当时快照）57/57、
 > asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 总览
@@ -149,7 +149,7 @@ grep -c '__cplusplus' stl_list.h list.tcc forward_list.h forward_list.tcc
 | 门禁 | 结果 |
 |---|---|
 | 本机 g++15 `gate-linux.sh --mode all --layout` | 自测 54/54 编译+运行通过、负向 84/84、**C++14 差分 4/4**（改造前 2/4）、布局通过；仅剩 23 处预存 `-Wmismatched-new-delete`（5 个 move 测试，platform 任务基线） |
-| el6 g++ 4.4.7（权威老编译器，`gate-linux.sh`） | 自测 **54/54 PASS，0 警告**；负向 **84/84 PASS** → `GATE_RESULT: PASS` |
+| el6 g++ 4.4.7（权威老编译器，`gate-linux.sh`） | 自测 **54/54 PASS，0 警告**；负向（当时快照）84/84 PASS** → `GATE_RESULT: PASS` |
 | el6 GCC 9.1.1 | 自测 **54/54 PASS，0 警告**；**C++14 差分 4/4 PASS**（`--cxx g++-9 --mode diff`） |
 | windows g++ 16.2（CMake Release） | `container_list_test` / `container_forward_list_test` **编译 0 error 0 warning**；整体 BUILD_RC=1 仅来自 platform 基线：`diamond_resource_test.cpp: sys/socket.h` 缺失（1 fatal error）与 `functional_hash.hpp` 17 处 `-Wlong-long`，均非本任务文件；platform 修复后方可跑 ctest |
 | probe_modes（clang++，C++98/11/14/17 × 伞头 + 54 自测） | `container/list.hpp`、`forward_list.hpp` **0 错误 0 未登记告警**；仓库级剩余 26 FAIL 全部来自 `deque.hpp:2338`（deque 任务）等他人文件 |
@@ -179,7 +179,7 @@ grep -c '__cplusplus'     wt/list/src/include/cxx14/container/list.hpp   # 3（�
 
 # (a) 本机门禁（自测 + 负向 + C++14 差分 + 布局）
 bash scripts/gate-linux.sh --repo wt/list --cxx g++ --out logs/list-dev/gate-final --jobs 4 --mode all --layout
-# 结果：自测 54 TU 全部编译/运行通过；负向 84/84；差分 4/4；布局通过；
+# 结果：自测 54 TU 全部编译/运行通过；负向（当时快照）84/84；差分 4/4；布局通过；
 #       唯一未过项 = 预存 23 处 move 测试告警（platform 任务基线）
 
 # (b) probe 家族（list/forward_list 相关项 0 错误 0 未登记告警）

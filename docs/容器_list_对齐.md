@@ -15,7 +15,7 @@
 > **状态更新（最终 main `d273387`）**：本文是分支时点记录。文中列出的「他人基线/已知问题」
 > （5 个 move 测试 TU 的 23 条 `-Wmismatched-new-delete`、Windows `sys/socket.h` 缺失与
 > `functional_hash.hpp` 的 17 条 `-Wlong-long`、list.hpp C++14 分支差分阻塞、`container_set_test`
-> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest 57/57、
+> 空引用 UB 等）均已由 platform / vector / set 任务修复并合入 main；最终三端 0 警告、ctest（当时快照）57/57、
 > asan-test/ubsan-test 全过，以 `README.md` 与 `docs/el6_gcc44验证.md` 为准。
 
 ## 0. 交付清单
@@ -325,7 +325,7 @@ C++98-only 回退与 C++17+ 分支；`forward_list.h/tcc` 本身 0 处 `__cplusp
 | 门禁 | 结果 |
 |---|---|
 | 本机 g++15.2，`gate-linux.sh --mode all --layout` | 自测 54/54（0 编译失败/0 运行失败）、负向 84/84、**C++14 差分 4/4**、布局通过；仅剩 23 处预存 move 测试告警（platform 基线） |
-| el6 g++ 4.4.7（权威），self + neg | **自测 54/54 PASS、0 警告；负向 84/84 PASS** → `GATE_RESULT: PASS` |
+| el6 g++ 4.4.7（权威），self + neg | **自测 54/54 PASS、0 警告；负向（当时快照）84/84 PASS** → `GATE_RESULT: PASS` |
 | el6 GCC 9.1.1，self + C++14 diff | **自测 54/54 PASS、0 警告；差分 4/4 PASS** |
 | windows g++ 16.2（CMake Release） | `container_list_test` / `container_forward_list_test` 编译 **0 error 0 warning**；整体 build 失败仅因 platform 基线（`diamond_resource_test.cpp` 缺 `sys/socket.h`、`functional_hash.hpp` 17 处 `-Wlong-long`），与本任务无关 |
 | probe_modes（clang++，C++98/11/14/17） | `list.hpp`/`forward_list.hpp` 0 错误 0 未登记告警（原 `list.hpp:1084 -Wc++20-extensions` 已消） |

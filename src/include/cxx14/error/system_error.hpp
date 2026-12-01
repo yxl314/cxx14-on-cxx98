@@ -39,8 +39,8 @@ namespace cxx14
 
 using std::string;
 
-class error_code;
-class error_condition;
+struct error_code;
+struct error_condition;
 class system_error;
 
 /// is_error_code_enum
@@ -144,7 +144,7 @@ struct errc
       not_supported = 				ENOTSUP,
 #endif
 
-#ifdef _GLIBCXX_HAVE_ECANCELED
+#if defined(ECANCELED)
       operation_canceled = 			ECANCELED,
 #endif
 
@@ -153,13 +153,13 @@ struct errc
       operation_not_supported = 		EOPNOTSUPP,
       operation_would_block = 			EWOULDBLOCK,
 
-#ifdef _GLIBCXX_HAVE_EOWNERDEAD
+#if defined(EOWNERDEAD)
       owner_dead = 				EOWNERDEAD,
 #endif
 
       permission_denied = 			EACCES,
 
-#ifdef _GLIBCXX_HAVE_EPROTO
+#if defined(EPROTO)
       protocol_error = 				EPROTO,
 #endif
 
@@ -169,7 +169,7 @@ struct errc
       resource_unavailable_try_again = 		EAGAIN,
       result_out_of_range = 			ERANGE,
 
-#ifdef _GLIBCXX_HAVE_ENOTRECOVERABLE
+#if defined(ENOTRECOVERABLE)
       state_not_recoverable = 			ENOTRECOVERABLE,
 #endif
 

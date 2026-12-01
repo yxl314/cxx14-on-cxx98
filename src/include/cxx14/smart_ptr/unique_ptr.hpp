@@ -27,7 +27,7 @@
 //                                        （不定义 static_assert 宏；消息字符串作为
 //                                         宏实参保留 GCC 原文，文件末 #undef）
 //   nullptr / nullptr_t               -> cxx14 作用域内的对象 / 类型替身（无宏）
-//   __glibcxx_assert / _GLIBCXX_DEBUG_PEDASSERT -> 沿用 libstdc++ 的定义
+//   __glibcxx_assert / CXX14_DEBUG_PEDASSERT -> 沿用 libstdc++ 的定义
 //   make_unique 变参模板              -> 0~8 元固定重载 + variadic::construct
 //   引用形删除器 unique_ptr<T, D&>    -> _Ref_tuple 存储 + add_lvalue_reference /
 //                                        _Const_deleter_ref / _Deleter_arg 展开
@@ -96,10 +96,20 @@
 #include <functional>	// C++98 标准头：std::less
 
 #include <cxx14/detail/nullptr_obj.hpp>
+
+// CXX14_DEBUG_PEDASSERT：本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，
+// 而 ext_shim 只在 shared_ptr* 中按需引入；给独立包含 unique_ptr.hpp 的场景
+// 提供与 ext_shim 完全相同（release 空）的 fallback，避免宏未定义。
+#ifndef CXX14_DEBUG_PEDASSERT
+# define CXX14_DEBUG_PEDASSERT(COND) ((void)0)
+#endif
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/tuple.hpp>
+
+// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
+#include <cxx14/detail/cxx98_vocab.hpp>
 
 // ---------------------------------------------------------------------------
 // C++98 兼容层
@@ -635,7 +645,7 @@ using std::size_t;
       pointer
       operator->() const
       {
-	_GLIBCXX_DEBUG_PEDASSERT(get() != pointer());
+	CXX14_DEBUG_PEDASSERT(get() != pointer());
 	return get();
       }
 

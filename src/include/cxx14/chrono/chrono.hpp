@@ -76,15 +76,26 @@
 #include <ctime>
 #include <limits>
 
-#if defined(_WIN32)
+/* 平台三分支（深度扫描 T3；探测宏见 detail/platform.hpp）：
+ *   * Windows（_WIN32，非 Cygwin）：<windows.h> 的 FILETIME/QueryPerformanceCounter；
+ *   * POSIX：<sys/time.h> 的 gettimeofday +（有 syscall 时）syscall(SYS_clock_gettime)；
+ *   * 其他（无 POSIX 的裸平台）：仅 C89 <time.h>，now() 退化为 time() 的秒级
+ *     墙钟（steady_clock 仍保持 is_steady 口径，见文件末尾"已知边界"）。
+ * 这样本头在没有 <sys/time.h>/<windows.h> 的平台上也能编译。 */
+#include <cxx14/detail/platform.hpp>
+
+#if CXX14_PLATFORM_WINDOWS
 # include <windows.h>
-#else
+#elif CXX14_PLATFORM_POSIX
 # include <sys/time.h>
 # include <time.h>
-# if defined(__linux__)
+# if CXX14_PLATFORM_HAS_SYSCALL
 #  include <sys/syscall.h>
 #  include <unistd.h>
 # endif
+#else
+/* 非 POSIX / 非 Windows：只有 C89 <time.h>（time()）。 */
+# include <time.h>
 #endif
 
 // GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
@@ -881,15 +892,20 @@ namespace chrono
   // ---------------------------------------------------------------------------
   // 时钟后端（GCC 原文 now() 定义在 src/c++11/chrono.cc；本库为纯头文件实现，
   // 定义放在本头末尾，仍保持"类内声明 + 类外定义"的原文结构）。
-  //   system_clock：Linux/macOS 用 gettimeofday；Windows 用
-  //                 GetSystemTimeAsFileTime（1601 纪元减去 Unix 纪元偏移）。
-  //   steady_clock：Linux 用 syscall(SYS_clock_gettime, CLOCK_MONOTONIC)
-  //                 （el6 的 clock_gettime 在 librt，直接调用需 -lrt；走
-  //                 libc 的 syscall() 可免链接依赖）；Windows 用
-  //                 QueryPerformanceCounter。
+  // 三分支（深度扫描 T3，宏见 detail/platform.hpp）：
+  //   Windows（CXX14_PLATFORM_WINDOWS）：
+  //     system_clock 用 GetSystemTimeAsFileTime（1601 纪元减去 Unix 纪元偏移）；
+  //     steady_clock 用 QueryPerformanceCounter。
+  //   POSIX（CXX14_PLATFORM_POSIX）：
+  //     system_clock 用 gettimeofday；
+  //     steady_clock 用 CLOCK_MONOTONIC——有 syscall(SYS_*) 时走
+  //     syscall(SYS_clock_gettime)（el6 的 clock_gettime 在 librt，直接调用
+  //     需 -lrt；走 libc 的 syscall() 可免链接依赖），否则调用 libc 包装。
+  //   其他（非 POSIX/非 Windows）：
+  //     仅 <time.h> 的 time()，秒级墙钟退化；steady_clock 退化为 system_clock。
   // ---------------------------------------------------------------------------
 
-#if defined(_WIN32)
+#if CXX14_PLATFORM_WINDOWS
   inline system_clock::time_point
   system_clock::now() noexcept
   {
@@ -918,7 +934,7 @@ namespace chrono
 	/ __dur::rep(__f.QuadPart);
     return time_point(__dur(__sec + __frac));
   }
-#else
+#elif CXX14_PLATFORM_POSIX
   inline system_clock::time_point
   system_clock::now() noexcept
   {
@@ -933,10 +949,17 @@ namespace chrono
   inline steady_clock::time_point
   steady_clock::now() noexcept
   {
-# if defined(__linux__)
+# if CXX14_PLATFORM_HAS_SYSCALL
     typedef steady_clock::duration __dur;
     struct timespec __ts;
     syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &__ts);
+    return time_point(__dur(
+	__dur::rep(__ts.tv_sec) * __dur::rep(1000000000)
+	+ __dur::rep(__ts.tv_nsec)));
+# elif CXX14_PLATFORM_HAS_CLOCK_GETTIME
+    typedef steady_clock::duration __dur;
+    struct timespec __ts;
+    ::clock_gettime(CLOCK_MONOTONIC, &__ts);
     return time_point(__dur(
 	__dur::rep(__ts.tv_sec) * __dur::rep(1000000000)
 	+ __dur::rep(__ts.tv_nsec)));
@@ -945,6 +968,22 @@ namespace chrono
     // 保持 C++14 接口形状；见文档"已知边界"）。
     return time_point(system_clock::now().time_since_epoch());
 # endif
+  }
+#else
+  /* 其他平台（非 POSIX/非 Windows，例如无系统线程的裸机/RTOS）：只有 C89
+   * <time.h> 的 time()，退化为**秒级墙钟**（system_clock 与 steady_clock 同源；
+   * steady_clock::is_steady 按 C++14 接口形状保持 true，属文档化近似）。 */
+  inline system_clock::time_point
+  system_clock::now() noexcept
+  {
+    typedef system_clock::duration __dur;
+    return time_point(__dur(__dur::rep(::time(0)) * __dur::rep(1000000000)));
+  }
+
+  inline steady_clock::time_point
+  steady_clock::now() noexcept
+  {
+    return time_point(system_clock::now().time_since_epoch());
   }
 #endif
 

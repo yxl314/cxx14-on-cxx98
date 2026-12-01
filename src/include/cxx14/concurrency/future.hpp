@@ -73,6 +73,15 @@
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/functional/functional.hpp>
 
+// future/promise/async 的异常传播以 exception_ptr 为载体（set_exception /
+// current_exception / make_exception_ptr / rethrow_exception）。exception_ptr
+// 建立在 Itanium C++ ABI 的 __cxa_* 运行库上（见
+// docs/异常传播_ItaniumABI自包含.md）；非 Itanium ABI 平台
+// （CXX14_HAS_ITANIUM_EH == 0）不提供该设施，故 future 模块不可用。
+#if !CXX14_HAS_ITANIUM_EH
+# error "cxx14/concurrency/future 依赖 Itanium C++ ABI 异常传播（exception_ptr）；当前平台 CXX14_HAS_ITANIUM_EH=0，future 不可用（error 模块仍可用，见 docs/异常传播_ItaniumABI自包含.md）"
+#endif
+
 namespace cxx14
 {
 

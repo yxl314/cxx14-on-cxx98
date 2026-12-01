@@ -19,7 +19,7 @@ libstdc++ 的 `<atomic>`、`bits/atomic_base.h`、`bits/atomic_lockfree_defines.
 | 同源度（松命中率） | 29.2%（260 行） | 70.3%（997 行） | ×2.4 |
 | `atomic_futex.hpp` | 不存在 | 新建（GCC `bits/atomic_futex.h` 改造，严格率 35.3%） | 新增 future 依赖 |
 | 公开接口 | 自研形制 | 与旧版**逐项同集**（37 别名、自由函数、宏、后端选择宏全保留） | 无删减，仅增量兼容成员 |
-| el6 自测（g++ 4.4.7 / g++-9） | — | 68/68 / 68/68，0 警告，负向 113/113，门禁全过 | 基于集成分支 0569e8db；含全部 `neg_atomic_*` 负向 |
+| el6 自测（g++ 4.4.7 / g++-9） | — | 68/68 / 68/68，0 警告，负向（当时快照）113/113，门禁全过 | 基于集成分支 0569e8db；含全部 `neg_atomic_*` 负向 |
 
 严格率统计工具：`src/tools/port_audit_container.py`（新增 `atomic`、
 `atomic_futex` 两个模块；口径=剥注释/空行/预处理、有效行 token 数 ≥ 4、

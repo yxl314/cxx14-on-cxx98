@@ -42,7 +42,7 @@
 
 namespace cxx14
 {
-_GLIBCXX_BEGIN_NAMESPACE_VERSION
+CXX14_BEGIN_NAMESPACE_VERSION
 
   /**
    * @addtogroup pointer_abstractions
@@ -54,7 +54,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
     _Sp_locker(const _Sp_locker&);
     _Sp_locker& operator=(const _Sp_locker&);
 
-#ifdef __GTHREADS
+#ifdef CXX14_GTHREADS
     explicit
     _Sp_locker(const void*) ;
     _Sp_locker(const void*, const void*) ;
@@ -130,7 +130,7 @@ _Sp_locker::~_Sp_locker()
     atomic_is_lock_free(const __shared_ptr<_Tp, _Lp>* __p)
     {
       (void)__p; // 本实现用自旋锁串行化，恒非 lock-free（与 GCC 语义一致）
-#ifdef __GTHREADS
+#ifdef CXX14_GTHREADS
       return __gthread_active_p() == 0;
 #else
       return true;
@@ -384,7 +384,7 @@ _Sp_locker::~_Sp_locker()
 
   // @} group pointer_abstractions
 
-_GLIBCXX_END_NAMESPACE_VERSION
+CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // ---------------------------------------------------------------------------

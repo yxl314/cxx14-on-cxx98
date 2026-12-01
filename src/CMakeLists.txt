@@ -76,6 +76,15 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 600)
   endif()
 endif()
+    # 标准库依赖门禁：仅依赖 C++98 标准库 + 编译器内建（静态扫描 + nm 链接级
+    # + 与宿主 libstdc++ 内部头双向共存编译）。
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe_std_deps.py")
+      add_test(NAME std_deps_guard
+               COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe_std_deps.py"
+                       --repo "${CMAKE_CURRENT_SOURCE_DIR}" --cxx "${CMAKE_CXX_COMPILER}"
+                       --link-check --hostile --gate)
+    endif()
+
 
 # ---------------------------------------------------------------------------
 # GCC 6.4 自带智能指针测试集运行器（可选入口）

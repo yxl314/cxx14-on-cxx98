@@ -1426,15 +1426,21 @@ is_sorted(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
 // 5. 稳定排序（GCC: __merge_sort_loop/__merge_without_buffer/
 //    __merge_adaptive/__stable_sort_adaptive/inplace_merge）
 // ---------------------------------------------------------------------------
-template<typename _BidirectionalIterator, typename _Distance>
+// comp 重载定义在本段之后；C++98 模板函数调用要求先见声明（非依赖名不延迟查找）。
+template<typename _BidirectionalIterator, typename _Compare>
+void __inplace_merge(_BidirectionalIterator, _BidirectionalIterator,
+		     _BidirectionalIterator, _Compare);
+template<typename _RandomAccessIterator, typename _Compare>
+void __stable_sort(_RandomAccessIterator, _RandomAccessIterator, _Compare);
+
+template<typename _BidirectionalIterator, typename _Distance,
+	 typename _Compare>
 void
 __merge_without_buffer(_BidirectionalIterator __first,
 		       _BidirectionalIterator __middle,
 		       _BidirectionalIterator __last,
-		       _Distance __len1, _Distance __len2)
+		       _Distance __len1, _Distance __len2, _Compare __comp)
 {
-  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
   if (__len1 == 0 || __len2 == 0) return;
   if (__len1 + __len2 == 2)
     {
@@ -1463,22 +1469,20 @@ __merge_without_buffer(_BidirectionalIterator __first,
   _BidirectionalIterator __new_middle
     = cxx14::rotate(__first_cut, __middle, __second_cut);
   cxx14::__merge_without_buffer(__first, __first_cut, __new_middle,
-				__len11, __len22);
+				__len11, __len22, __comp);
   cxx14::__merge_without_buffer(__new_middle, __second_cut, __last,
-				__len1 - __len11, __len2 - __len22);
+				__len1 - __len11, __len2 - __len22, __comp);
 }
 
 template<typename _BidirectionalIterator, typename _Distance,
-	 typename _Pointer>
+	 typename _Pointer, typename _Compare>
 void
 __merge_adaptive(_BidirectionalIterator __first,
 		 _BidirectionalIterator __middle,
 		 _BidirectionalIterator __last,
 		 _Distance __len1, _Distance __len2,
-		 _Pointer __buffer, _Distance __buffer_size)
+		 _Pointer __buffer, _Distance __buffer_size, _Compare __comp)
 {
-  typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
   if (__len1 <= __len2 && __len1 <= __buffer_size)
     {
       _Pointer __buffer_end = cxx14::copy(__first, __middle, __buffer);
@@ -1491,7 +1495,8 @@ __merge_adaptive(_BidirectionalIterator __first,
 			      __buffer_end, __last, __comp);
     }
   else
-    cxx14::__merge_without_buffer(__first, __middle, __last, __len1, __len2);
+    cxx14::__merge_without_buffer(__first, __middle, __last, __len1, __len2,
+				  __comp);
 }
 
 template<typename _BidirectionalIterator>
@@ -1500,22 +1505,9 @@ __inplace_merge(_BidirectionalIterator __first,
 		_BidirectionalIterator __middle,
 		_BidirectionalIterator __last)
 {
-  typedef typename iterator_traits<_BidirectionalIterator>::difference_type _Distance;
   typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  _Distance __len1 = cxx14::distance(__first, __middle);
-  _Distance __len2 = cxx14::distance(__middle, __last);
-  _ValueType* __buffer = new _ValueType[__len1 + __len2];
-  try
-    {
-      cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
-			      __buffer, __len1 + __len2);
-      delete[] __buffer;
-    }
-  catch (...)
-    {
-      delete[] __buffer;
-      throw;
-    }
+  cxx14::__inplace_merge(__first, __middle, __last,
+			 detail::container::less<_ValueType>());
 }
 
 template<typename _BidirectionalIterator>
@@ -1539,7 +1531,7 @@ __inplace_merge(_BidirectionalIterator __first,
   try
     {
       cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
-			      __buffer, __len1 + __len2);
+			      __buffer, __len1 + __len2, __comp);
       delete[] __buffer;
     }
   catch (...)
@@ -1555,36 +1547,46 @@ inplace_merge(_BidirectionalIterator __first, _BidirectionalIterator __middle,
 	      _BidirectionalIterator __last, _Compare __comp)
 { cxx14::__inplace_merge(__first, __middle, __last, __comp); }
 
-template<typename _RandomAccessIterator>
+template<typename _RandomAccessIterator, typename _Compare>
 void
 __stable_sort_adaptive(_RandomAccessIterator __first,
 		       _RandomAccessIterator __last,
 		       typename iterator_traits<_RandomAccessIterator>::value_type* __buffer,
-		       typename iterator_traits<_RandomAccessIterator>::difference_type __buffer_size)
+		       typename iterator_traits<_RandomAccessIterator>::difference_type __buffer_size,
+		       _Compare __comp)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
   _Distance __len = (__last - __first + 1) / 2;
   _RandomAccessIterator __middle = __first + __len;
   if (__len > __buffer_size)
     {
-      cxx14::__stable_sort_adaptive(__first, __middle, __buffer, __buffer_size);
-      cxx14::__stable_sort_adaptive(__middle, __last, __buffer, __buffer_size);
+      cxx14::__stable_sort_adaptive(__first, __middle, __buffer, __buffer_size,
+				    __comp);
+      cxx14::__stable_sort_adaptive(__middle, __last, __buffer, __buffer_size,
+				    __comp);
     }
   else
     {
-      typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-      detail::container::less<_ValueType> __comp;
       cxx14::__insertion_sort(__first, __middle, __comp);
       cxx14::__insertion_sort(__middle, __last, __comp);
     }
   cxx14::__merge_adaptive(__first, __middle, __last,
 			  __middle - __first, __last - __middle,
-			  __buffer, __buffer_size);
+			  __buffer, __buffer_size, __comp);
 }
 
 template<typename _RandomAccessIterator>
 void
 __stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  cxx14::__stable_sort(__first, __last, detail::container::less<_ValueType>());
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
+	      _Compare __comp)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
@@ -1592,7 +1594,7 @@ __stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
   _ValueType* __buffer = new _ValueType[__len];
   try
     {
-      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len);
+      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len, __comp);
       delete[] __buffer;
     }
   catch (...)
@@ -1611,22 +1613,7 @@ template<typename _RandomAccessIterator, typename _Compare>
 inline void
 stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	    _Compare __comp)
-{
-  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
-  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  _Distance __len = __last - __first;
-  _ValueType* __buffer = new _ValueType[__len];
-  try
-    {
-      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len);
-      delete[] __buffer;
-    }
-  catch (...)
-    {
-      delete[] __buffer;
-      throw;
-    }
-}
+{ cxx14::__stable_sort(__first, __last, __comp); }
 
 // ---------------------------------------------------------------------------
 // 6. 堆补充：is_heap / is_heap_until（GCC: bits/stl_heap.h）
