@@ -178,16 +178,31 @@ test_recursive_mutex()
 	check(true, "recursive unlock all");
 }
 
+struct timed_hold_ctx
+{
+	cxx14::timed_mutex *m;
+	pthread_mutex_t gate_mu;
+	pthread_cond_t gate_cv;
+	int started;
+};
+
 void *
 thread_hold_timed_mutex(void *__p)
 {
-	cxx14::timed_mutex *__m = static_cast<cxx14::timed_mutex *>(__p);
-	__m->lock();
+	timed_hold_ctx *__ctx = static_cast<timed_hold_ctx *>(__p);
+	__ctx->m->lock();
+	// 握手：向主线程确认“已持锁”，再开始 50ms 持锁期。
+	// 不能靠 nanosleep(5ms) 猜线程启动时间：arm64/high load 下线程可能 5ms
+	// 内还没抢到锁，主线程 try_lock_for 就会先成功（误判，非库缺陷）。
+	pthread_mutex_lock(&__ctx->gate_mu);
+	__ctx->started = 1;
+	pthread_cond_signal(&__ctx->gate_cv);
+	pthread_mutex_unlock(&__ctx->gate_mu);
 	struct timespec __ts;
 	__ts.tv_sec = 0;
 	__ts.tv_nsec = 50000000L; // 50ms
 	nanosleep(&__ts, 0);
-	__m->unlock();
+	__ctx->m->unlock();
 	return 0;
 }
 
@@ -213,15 +228,22 @@ test_timed_mutex()
 	__rm.unlock();
 
 	// 竞争超时：另一个线程持锁 50ms，本线程 try_lock_for(1ms) 必须失败。
+	timed_hold_ctx __ctx;
+	__ctx.m = &__m;
+	__ctx.started = 0;
+	pthread_mutex_init(&__ctx.gate_mu, 0);
+	pthread_cond_init(&__ctx.gate_cv, 0);
 	pthread_t __th;
-	pthread_create(&__th, 0, thread_hold_timed_mutex, &__m);
-	struct timespec __delay;
-	__delay.tv_sec = 0;
-	__delay.tv_nsec = 5000000L; // 5ms，确保子线程已 lock
-	nanosleep(&__delay, 0);
+	pthread_create(&__th, 0, thread_hold_timed_mutex, &__ctx);
+	pthread_mutex_lock(&__ctx.gate_mu);
+	while (!__ctx.started)
+		pthread_cond_wait(&__ctx.gate_cv, &__ctx.gate_mu);
+	pthread_mutex_unlock(&__ctx.gate_mu);
 	check(!__m.try_lock_for(cxx14::chrono::milliseconds(1)),
 		  "timed try_lock_for timeout");
 	pthread_join(__th, 0);
+	pthread_cond_destroy(&__ctx.gate_cv);
+	pthread_mutex_destroy(&__ctx.gate_mu);
 	check(__m.try_lock_for(cxx14::chrono::milliseconds(10)),
 		  "timed try_lock_for after release");
 	__m.unlock();
