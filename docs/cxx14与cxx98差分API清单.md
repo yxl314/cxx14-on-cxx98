@@ -1,372 +1,241 @@
-# C++14 与 C++98 差分 API 清单（五域）
+# C++14 与 C++98 差分 API 清单
 
-> **范围**：STL + 智能指针 + 并发套件 + 时间 + 类型萃取。
-> **收录规则**：只列三类接口 ——
-> ① C++98 **没有**的接口（C++11/14 新增）；
-> ② 到 C++14 **发生改变**的接口（签名/语义变化）；
-> ③ 在 C++14 **及其之后被废弃/移除**的接口（C++98 有但不该再移植）。
->
-> 每项给出编号，供 [`cxx14差分API模拟分析.md`](cxx14差分API模拟分析.md) 逐项判定。
-> 编号前缀：`TR`=类型萃取、`CT`=容器、`IT`=迭代器、`AL`=算法、`MP`=内存/智能指针、
-> `CC`=并发、`TM`=时间、`DP`=C++98 已有但已废弃。
+> **范围**：类型萃取、容器、迭代器与算法、智能指针、并发套件、时间；支撑层单列（非目标但实现所必需）。
+> **口径**：C++11 计入 C++14；C++17 及以后**一律排除**。只列「C++98 没有」与「到 C++14 发生变化」的接口。
+> **来源**：`src/tools/gen_cxx14_diff.py` 从 `src/third_party/gcc-6.4/include/c++/6/` 抽取的差分报告（脚本只产报告，本文档人工书写）。
+> **标记**：`C++11` / `C++14` 表示接口引入或被 C++14 改变的标准版本；`D` 表示废弃/移除（一律不模拟，见 §10）。
 
----
+## 1 总览
 
-## 1. 类型萃取 `<type_traits>`（整头 C++11 新增）
+| 域 | 涉及头 | 新增条目 | 变更条目 |
+|---|---|---:|---:|
+| 类型萃取 | `<type_traits>` | 120 | 0 |
+| 容器 | 12 | 295 | 27 |
+| 迭代器与算法 | `<iterator>` `<algorithm>` `<numeric>` | 38 | 1 |
+| 智能指针 | `<memory>` | 43 | 2 |
+| 并发套件 | 6 | 222 | 0 |
+| 时间 | `<chrono>` `<ratio>` | 57 | 0 |
+| 支撑层（非五域目标） | 5 | 86 | 2 |
+| **合计** | **30** | **861** | **32** |
 
-C++98 的 `<type_traits>` **不存在**（C++98 只有 `<limits>` 的 `numeric_limits`）。
-因此本域**全部为 C++11/14 新增**（C++98 无任何 type traits 设施）。
+## 2 类型萃取 `<type_traits>`（C++11 起新增整个头）
 
-### 1.1 主类型类别
+C++98 完全没有 `<type_traits>`，下表即全部差分。
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-01 | `is_void` | 新增 C++11 | 无 |
-| TR-02 | `is_integral` | 新增 C++11 | 无 |
-| TR-03 | `is_floating_point` | 新增 C++11 | 无 |
-| TR-04 | `is_array` | 新增 C++11 | 无 |
-| TR-05 | `is_pointer` | 新增 C++11 | 无 |
-| TR-06 | `is_lvalue_reference` / `is_rvalue_reference` | 新增 C++11 | 无 |
-| TR-07 | `is_member_object_pointer` / `is_member_function_pointer` | 新增 C++11 | 无 |
-| TR-08 | `is_enum` | 新增 C++11 | 无 |
-| TR-09 | `is_union` | 新增 C++11 | 无 |
-| TR-10 | `is_class` | 新增 C++11 | 无 |
-| TR-11 | `is_function` | 新增 C++11 | 无 |
-| TR-12 | `is_null_pointer` | **新增 C++14** | 无 |
+### 2.1 类别判定
 
-### 1.2 复合类别
+| 组 | 接口 |
+|---|---|
+| 基础类别 | `is_void` `is_integral` `is_floating_point` `is_array` `is_pointer` `is_lvalue_reference` `is_rvalue_reference` `is_reference` `is_enum` `is_union` `is_class` `is_function` `is_member_pointer` `is_member_object_pointer` `is_member_function_pointer` |
+| 复合类别 | `is_fundamental` `is_arithmetic` `is_scalar` `is_object` `is_compound` |
+| 类型属性 | `is_const` `is_volatile` `is_signed` `is_unsigned` `is_same` `is_base_of` `is_convertible` `is_empty` `is_polymorphic` `is_abstract` |
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-13 | `is_reference` / `is_arithmetic` / `is_fundamental` | 新增 C++11 | 无 |
-| TR-14 | `is_object` / `is_scalar` / `is_compound` / `is_member_pointer` | 新增 C++11 | 无 |
+### 2.2 构造 / 赋值 / 析构属性
 
-### 1.3 类型属性
+| 组 | 接口 |
+|---|---|
+| 可构造 | `is_default_constructible` `is_copy_constructible` `is_move_constructible` `is_constructible` |
+| 可赋值 | `is_assignable` `is_copy_assignable` `is_move_assignable` |
+| 可析构 | `is_destructible` |
+| trivially 族 | `is_trivial` `is_trivially_copyable` `is_standard_layout` `is_trivially_default_constructible` `is_trivially_copy_constructible` `is_trivially_move_constructible` `is_trivially_constructible` `is_trivially_assignable` `is_trivially_copy_assignable` `is_trivially_move_assignable` `is_trivially_destructible` |
+| nothrow 族 | `is_nothrow_default_constructible` `is_nothrow_copy_constructible` `is_nothrow_move_constructible` `is_nothrow_constructible` `is_nothrow_assignable` `is_nothrow_copy_assignable` `is_nothrow_move_assignable` `is_nothrow_destructible` |
+| 其它 | `has_virtual_destructor` |
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-15 | `is_const` / `is_volatile` | 新增 C++11 | 无 |
-| TR-16 | `is_trivial` / `is_trivially_copyable` / `is_standard_layout` | 新增 C++11 | 无 |
-| TR-17 | `is_pod` | 新增 C++11（**C++20 废弃**） | 无 |
-| TR-18 | `is_literal_type` | 新增 C++11（**C++17 废弃**） | 无 |
-| TR-19 | `is_empty` / `is_polymorphic` / `is_abstract` | 新增 C++11 | 无 |
-| TR-20 | `is_final` | **新增 C++14** | 无 |
-| TR-21 | `is_signed` / `is_unsigned` | 新增 C++11 | 无 |
-| TR-22 | `is_constructible` / `is_trivially_constructible` / `is_nothrow_constructible` | 新增 C++11 | 无 |
-| TR-23 | `is_default_constructible` / `is_copy_constructible` / `is_move_constructible`（及 trivial/nothrow 变体） | 新增 C++11 | 无 |
-| TR-24 | `is_assignable` / `is_trivially_assignable` / `is_nothrow_assignable` | 新增 C++11 | 无 |
-| TR-25 | `is_copy_assignable` / `is_move_assignable`（及 trivial/nothrow 变体） | 新增 C++11 | 无 |
-| TR-26 | `is_destructible` / `is_trivially_destructible` / `is_nothrow_destructible` | 新增 C++11 | 无 |
-| TR-27 | `has_virtual_destructor` | 新增 C++11 | 无 |
+### 2.3 类型变换
 
-### 1.4 属性查询与关系
+| 组 | 接口 |
+|---|---|
+| 限定符 | `remove_const` `remove_volatile` `remove_cv` `add_const` `add_volatile` `add_cv` |
+| 引用/指针 | `remove_reference` `add_lvalue_reference` `add_rvalue_reference` `remove_pointer` `add_pointer` |
+| 符号 | `make_signed` `make_unsigned` |
+| 数组 | `remove_extent` `remove_all_extents` |
+| 组合变换 | `decay` `conditional` `enable_if` `common_type` `underlying_type` `result_of` |
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-28 | `alignment_of` / `rank` / `extent` | 新增 C++11 | 无 |
-| TR-29 | `is_same` / `is_base_of` / `is_convertible` | 新增 C++11 | 无 |
+### 2.4 常量、辅助与编译期设施
 
-### 1.5 类型变换
+`integral_constant`、`true_type`、`false_type`、`declval`、`rank`、`extent`、`alignment_of`、`aligned_storage`、`aligned_union`、数组版 `swap`、`is_null_pointer`（C++14）。
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-30 | `remove_cv` / `remove_const` / `remove_volatile` / `add_cv` / `add_const` / `add_volatile` | 新增 C++11 | 无 |
-| TR-31 | `remove_reference` / `add_lvalue_reference` / `add_rvalue_reference` | 新增 C++11 | 无 |
-| TR-32 | `remove_pointer` / `add_pointer` | 新增 C++11 | 无 |
-| TR-33 | `make_signed` / `make_unsigned` | 新增 C++11 | 无 |
-| TR-34 | `remove_extent` / `remove_all_extents` | 新增 C++11 | 无 |
-| TR-35 | `aligned_storage` / `aligned_union` | 新增 C++11 | 无 |
-| TR-36 | `decay` | 新增 C++11 | 无 |
-| TR-37 | `enable_if` / `conditional` | 新增 C++11 | 无 |
-| TR-38 | `common_type` | 新增 C++11 | 无 |
-| TR-39 | `underlying_type` | 新增 C++11 | 无 |
-| TR-40 | `result_of` | 新增 C++11（**C++17 废弃**） | 无 |
+### 2.5 C++14 新增：`_t` 别名模板（23 个）
 
-### 1.6 基础工具
+`add_const_t` `add_cv_t` `add_lvalue_reference_t` `add_pointer_t` `add_rvalue_reference_t` `add_volatile_t` `aligned_storage_t` `aligned_union_t` `common_type_t` `conditional_t` `decay_t` `enable_if_t` `make_signed_t` `make_unsigned_t` `remove_all_extents_t` `remove_const_t` `remove_cv_t` `remove_extent_t` `remove_pointer_t` `remove_reference_t` `remove_volatile_t` `result_of_t` `underlying_type_t`；另有 `is_final`（C++14）。
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| TR-41 | `integral_constant` / `true_type` / `false_type` | 新增 C++11 | 无 |
-| TR-42 | `bool_constant` | 新增 C++17（超范围，仅记录） | 无 |
-| TR-43 | `*_t` 别名模板（`decay_t`/`enable_if_t`/…） | **新增 C++14** | 无 |
-| TR-44 | `*_v` 变量模板 | 新增 C++17（超范围，仅记录） | 无 |
+### 2.6 废弃项（D）
 
----
+`is_pod`（C++20 废弃）、`is_literal_type`（C++17）、`result_of`（C++17）、`has_trivial_*` 族（C++17）——不提供。
 
-## 2. STL 容器
+## 3 容器
 
-### 2.1 新增容器（C++11）
+### 3.1 C++11 新增容器（C++98 完全没有）
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| CT-01 | `std::array` | 新增 C++11 | 无 |
-| CT-02 | `std::forward_list` | 新增 C++11 | 无 |
-| CT-03 | `std::unordered_map` / `unordered_set` / `unordered_multimap` / `unordered_multiset` | 新增 C++11 | 无 |
+| 头 | 内容 |
+|---|---|
+| `<array>` | `array`；`get`、`swap`、`tuple_size`、`tuple_element` 特化；成员 `at back begin cbegin cend crbegin crend data empty end fill front max_size rbegin rend size swap` |
+| `<forward_list>` | `forward_list` 及全部成员（`before_begin` `cbefore_begin` `emplace_after` `emplace_front` `insert_after` `erase_after` `splice_after` `merge` `sort` `reverse` `unique` `remove*` `resize` `assign` `push_front` `pop_front` …） |
+| `<unordered_map>` `<unordered_set>` `<unordered_multimap>` `<unordered_multiset>` | 四个容器及其 bucket 接口（`bucket` `bucket_count` `bucket_size` `max_bucket_count`）、`hash_function` `key_eq` `load_factor` `max_load_factor` `rehash` `reserve` `emplace` `emplace_hint` 等 |
 
-### 2.2 所有容器（含 `vector/deque/list/map/set/multimap/multiset/stack/queue/priority_queue`）的变更
+### 3.2 现有序列容器新增成员
 
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| CT-04 | `emplace` / `emplace_back` / `emplace_front` / `emplace_hint` | 新增 C++11 | 无（只能 `push_back(const T&)`） |
-| CT-05 | `push_back(T&&)` / `push_front(T&&)` / `insert(T&&)`（右值重载） | 新增 C++11 | 无 |
-| CT-06 | 接受 `initializer_list` 的构造 / `assign` / `insert` | 新增 C++11 | 无 |
-| CT-07 | allocator-aware 构造（`uses_allocator` 语义） | 新增 C++11 | 无 |
-| CT-08 | 移动构造 / 移动赋值 | 新增 C++11 | 无（只有拷贝） |
-| CT-09 | `cbegin` / `cend` | 新增 C++11 | 无 |
-| CT-10 | `crbegin` / `crend` | **新增 C++14** | 无 |
-| CT-11 | `data()`（`vector`/`array`/`basic_string`） | 新增 C++11 | 无 |
-| CT-12 | `shrink_to_fit()` | 新增 C++11 | 无 |
-| CT-13 | `map::at()` / `unordered_map::at()` | 新增 C++11 | 无（只有 `operator[]`） |
-| CT-14 | `array::fill()` / `array::front()` / `array::back()` / `array::data()` | 新增 C++11 | 无 |
-| CT-15 | 透明比较器查找（`map/set/multimap/multiset` 的 `find/count/lower_bound/upper_bound/equal_range` 模板版） | **新增 C++14** | 无 |
-| CT-16 | `bitset::to_ullong()` | 新增 C++11 | 无（C++98 只有 `to_ulong`/`to_string`） |
-| CT-17 | 容器 `constexpr` 成员 | 新增 C++14/17（本库不承诺） | 无 |
+| 容器 | C++11 新增 |
+|---|---|
+| `vector` | `emplace` `emplace_back` `cbegin` `cend` `crbegin` `crend` `shrink_to_fit` `data` `begin/end` 的 constexpr 版 |
+| `deque` | `emplace` `emplace_back` `emplace_front` `cbegin` `cend` `crbegin` `crend` `shrink_to_fit` |
+| `list` | `emplace` `emplace_back` `emplace_front` `cbegin` `cend` `crbegin` `crend` |
+| 三者共同 | `push_back/push_front/push` 的右值重载（C++11）、`assign/insert/erase/resize/clear` 的右值与列表重载（见 §9 变更） |
 
----
+### 3.3 关联容器新增成员
 
-## 3. 迭代器 `<iterator>`
-
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| IT-01 | `std::begin` / `std::end` | 新增 C++11 | 无 |
-| IT-02 | `std::next` / `std::prev` | 新增 C++11 | 无 |
-| IT-03 | `move_iterator` / `make_move_iterator` | 新增 C++11 | 无 |
-| IT-04 | `std::cbegin` / `cend` / `rbegin` / `rend` / `crbegin` / `crend` | **新增 C++14** | 无 |
-| IT-05 | `make_reverse_iterator` | **新增 C++14** | 无 |
-| IT-06 | `std::size` / `empty` / `data` | 新增 C++17（超范围，仅记录） | 无 |
-| IT-07 | 插入迭代器右值 `operator=(T&&)` | 新增 C++11 | 无 |
-| IT-08 | `std::iterator` 基类 | C++98 有（**C++17 废弃**） | 有 |
-
----
-
-## 4. 算法 `<algorithm>` / `<numeric>`
-
-### 4.1 新增 C++11
-
-| 编号 | 接口 | C++98 |
+| 容器 | C++11 | C++14 |
 |---|---|---|
-| AL-01 | `all_of` / `any_of` / `none_of` | 无 |
-| AL-02 | `copy_if` / `copy_n` | 无 |
-| AL-03 | `move` / `move_backward`（算法） | 无 |
-| AL-04 | `is_sorted` / `is_sorted_until` | 无 |
-| AL-05 | `is_heap` / `is_heap_until` | 无 |
-| AL-06 | `is_partitioned` / `partition_copy` / `partition_point` | 无 |
-| AL-07 | `is_permutation`（3 迭代器版） | 无 |
-| AL-08 | `minmax` / `minmax_element` | 无 |
-| AL-09 | `shuffle` | 无 |
-| AL-10 | `numeric::iota` | 无 |
+| `map` `multimap` | `emplace` `emplace_hint` `cbegin` `cend` `crbegin` `crend` | `count` `find` `equal_range` `lower_bound` `upper_bound` 的透明比较器模板重载 |
+| `set` `multiset` | `emplace` `emplace_hint` `cbegin` `cend` `crbegin` `crend` | 同上 + `insert` 的模板重载 |
 
-### 4.2 新增 C++14
+### 3.4 容器适配器与 `bitset`
 
-| 编号 | 接口 | C++98 |
+| 头 | 新增 |
+|---|---|
+| `<stack>` `<queue>` | `emplace`、`swap`、右值 `push`；`uses_allocator` 特化 |
+| `<bitset>` | `to_ullong`；`hash` 特化 |
+
+### 3.5 变更
+
+`vector::assign/erase/insert/push_back/resize`、`deque::assign/erase/insert/resize`、`list::assign/erase/insert/merge/push_back/resize/splice`、`map/multimap/set/multiset::erase/insert` —— 均为**右值重载 / constexpr / 模板重载**带来的签名变化。
+
+## 4 迭代器与算法
+
+### 4.1 `<iterator>`
+
+| 组 | 接口 |
+|---|---|
+| 工具 | `next` `prev` `begin` `end` `cbegin` `cend` `rbegin` `rend` `crbegin` `crend` `make_reverse_iterator` |
+| 移动迭代器 | `move_iterator`、`make_move_iterator`（C++11） |
+| 变更 | `iterator_traits`（新增对指针/成员指针特化的规范化） |
+
+### 4.2 `<algorithm>`（C++11 新增 17 个 + C++14 重载）
+
+| 组 | 接口 |
+|---|---|
+| 条件判定 | `all_of` `any_of` `none_of` `is_partitioned` `is_sorted` `is_sorted_until` `is_permutation` |
+| 复制/移动 | `copy_if` `copy_n` `move` `move_backward` `partition_copy` |
+| 查找 | `find_if_not` `partition_point` |
+| 最值 | `minmax` `minmax_element` |
+| 随机 | `shuffle` |
+| C++14 | `equal`、`mismatch` 的四迭代器重载 |
+
+### 4.3 `<numeric>`
+
+`iota`（C++11）。
+
+## 5 智能指针与 `<memory>`
+
+| 组 | 新增 |
+|---|---|
+| 独占所有权 | `unique_ptr`、`default_delete`、`make_unique`（C++14） |
+| 共享所有权 | `shared_ptr`、`weak_ptr`、`bad_weak_ptr`、`enable_shared_from_this`、`owner_less`、`make_shared`、`allocate_shared` |
+| 转换 | `static_pointer_cast` `dynamic_pointer_cast` `const_pointer_cast` `get_deleter` |
+| 分配器设施 | `allocator_traits`、`allocator_arg`、`allocator_arg_t`、`uses_allocator`、`pointer_traits` |
+| 其它 | `uninitialized_copy_n`、`hash`/`less` 特化、`swap` |
+| 变更 | `new_allocator::construct/destroy` |
+| 废弃（D） | `auto_ptr`、`get_temporary_buffer`、`return_temporary_buffer`、`raw_storage_iterator`、`allocator<void>`、`shared_ptr::unique()`、`allocator` 的 `address/construct/destroy/max_size` |
+
+## 6 并发套件（C++11 起全部新增）
+
+### 6.1 `<thread>`
+
+`thread`（含 `id`、`join` `detach` `joinable` `get_id` `native_handle` `swap` `hardware_concurrency`）、`this_thread` 的 `get_id` `yield` `sleep_for` `sleep_until`、`hash<thread::id>` 特化。
+
+### 6.2 `<mutex>`
+
+| 组 | 接口 |
+|---|---|
+| 互斥量 | `mutex` `timed_mutex` `recursive_mutex` `recursive_timed_mutex`（`lock` `try_lock` `unlock` `try_lock_for` `try_lock_until` `native_handle`） |
+| 锁管理 | `lock_guard` `unique_lock`（`lock` `try_lock` `unlock` `release` `owns_lock` `try_lock_for` `try_lock_until` `swap`） |
+| 标签 | `adopt_lock_t` `defer_lock_t` `try_to_lock_t` 及对象 |
+| 通用加锁 | `lock` `try_lock` |
+| 一次性初始化 | `once_flag`、`call_once` |
+| 其它 | `swap` |
+
+### 6.3 `<condition_variable>`
+
+`condition_variable`、`condition_variable_any`（`wait` `wait_for` `wait_until` `notify_one` `notify_all` `native_handle`）、`cv_status`、`notify_all_at_thread_exit`。
+
+### 6.4 `<future>`
+
+`future` `shared_future` `promise` `packaged_task` `future_error` `future_category` `async` `launch` `future_status` `future_errc` `is_error_code_enum`/`uses_allocator` 特化、`make_error_code`/`make_error_condition`；`*_at_thread_exit` 系列见 §10。
+
+### 6.5 `<atomic>`
+
+| 组 | 接口 |
+|---|---|
+| 类型 | `atomic_flag`、`atomic<T>`（整型/指针/bool 特化）、`atomic_*` 类型别名（38 个） |
+| 操作 | `atomic_load` `atomic_store` `atomic_exchange` `atomic_compare_exchange_weak/strong` `atomic_fetch_add/sub/and/or/xor` `atomic_flag_test_and_set` `atomic_flag_clear` `atomic_is_lock_free` |
+| 宏 | `ATOMIC_*_LOCK_FREE`、`ATOMIC_VAR_INIT`、`ATOMIC_FLAG_INIT`（后两者废弃，见 §10） |
+| 不提供（C） | `memory_order` 及弱序、`*_explicit` 变体、`atomic_thread_fence`/`atomic_signal_fence`、`kill_dependency`、泛型 `atomic<T>`、`atomic_char16_t`/`atomic_char32_t`、`atomic_init` |
+
+### 6.6 `<shared_mutex>`（C++14）
+
+`shared_timed_mutex`（`lock` `try_lock` `try_lock_for` `try_lock_until` `lock_shared` `try_lock_shared` `try_lock_shared_for` `try_lock_shared_until` `unlock` `unlock_shared`）、`shared_lock`、`swap`。
+
+## 7 时间
+
+| 头 | 新增 |
+|---|---|
+| `<ratio>` | `ratio`、`ratio_add`、`ratio_subtract`、`ratio_multiply`、`ratio_divide`、`ratio_equal`/`not_equal`/`less`/`less_equal`/`greater`/`greater_equal` |
+| `<chrono>` | `duration`（`count` `min` `max` `zero`）、`duration_cast`、`duration_values`、`treat_as_floating_point`、时间单位别名（`nanoseconds` `microseconds` `milliseconds` `seconds` `minutes` `hours`）、`time_point`、`time_point_cast`、`system_clock`、`steady_clock`、`high_resolution_clock`、`common_type` 特化 |
+| 不提供（C） | `chrono_literals`（UDL，语法层不可能） |
+
+## 8 支撑层（非五域目标，但五域实现所必需）
+
+| 头 | 新增 | 废弃（D） |
 |---|---|---|
-| AL-11 | `equal(first1,last1,first2,last2)` 四迭代器重载 | 无（只有 3 迭代器版） |
-| AL-12 | `mismatch(first1,last1,first2,last2)` 四迭代器重载 | 无 |
-| AL-13 | `is_permutation(first1,last1,first2,last2)` 四迭代器重载 | 无 |
+| `<utility>` | `move` `forward` `declval` `piecewise_construct` `pair` 的移动/`get`/`tuple_size` 支持 | `rel_ops` |
+| `<functional>` | `function` `bind` `mem_fn` `reference_wrapper` `ref/cref` `hash` `bit_and/or/xor` `not_fn` 相关设施 | `bind1st` `bind2nd` `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` |
+| `<tuple>` | `tuple` `tuple_size` `tuple_element` `get` `make_tuple` `tie` `forward_as_tuple` `tuple_cat` `ignore` `apply` | — |
+| `<exception>` | `exception_ptr` `current_exception` `rethrow_exception` `make_exception_ptr` `nested_exception` `throw_with_nested` `rethrow_if_nested` `exception_ptr` 比较 | `uncaught_exception()` `unexpected` `unexpected_handler` `set_unexpected` |
+| `<system_error>` | `error_code` `error_condition` `error_category` `system_error` `system_category` `generic_category` `errno` 常量、`is_error_code_enum` | — |
 
-### 4.3 变更 / 废弃
+## 9 变更清单（同名实体在 C++98 与 C++11+ 分支声明不同，共 32 条）
 
-| 编号 | 接口 | 类别 | C++98 |
+| 域 | 变更实体 |
+|---|---|
+| 容器 | `vector::assign/erase/insert/push_back/resize`、`deque::assign/erase/insert/resize`、`list::assign/erase/insert/merge/push_back/resize/splice`、`map::erase/insert`、`multimap::erase/insert`、`set::erase`、`multiset::erase` |
+| 迭代器 | `iterator_traits` |
+| 智能指针 | `new_allocator::construct`、`new_allocator::destroy` |
+| 支撑层 | `pair`、`allocator` 相关（见 §5/§8） |
+
+> 变更来源：右值引用重载、`constexpr`、模板化查找重载（透明比较器）、`noexcept` 规范。
+
+## 10 废弃 / 移除接口（D 类：一律不模拟、不转发、不提供）
+
+| 接口 | 头 | 废弃 | 移除 |
 |---|---|---|---|
-| AL-14 | 全部算法加 `constexpr` | 新增 C++14/17 | 无 |
-| AL-15 | `std::random_shuffle` | C++98 有（**C++14 废弃 / C++17 移除**） | 有 |
+| `auto_ptr` | `<memory>` | C++11 | C++17 |
+| `get_temporary_buffer` / `return_temporary_buffer` | `<memory>` | C++17 | — |
+| `raw_storage_iterator` | `<memory>` | C++17 | — |
+| `allocator<void>` | `<memory>` | C++17 | C++20 |
+| `allocator<T>::address/construct/destroy/max_size` | `<memory>` | C++17 | C++20 |
+| `shared_ptr::unique()` | `<memory>` | C++17 | C++20 |
+| `std::iterator` 基类 | `<iterator>` | C++17 | — |
+| `random_shuffle` | `<algorithm>` | C++14 | C++17 |
+| `bind1st` / `bind2nd` | `<functional>` | C++11 | C++17 |
+| `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` | `<functional>` | C++11 | C++17 |
+| `uncaught_exception()` | `<exception>` | C++17 | C++20 |
+| `unexpected` `unexpected_handler` `set_unexpected` | `<exception>` | C++11 | C++17 |
+| `rel_ops` | `<utility>` | C++20 | — |
+| `is_pod` | `<type_traits>` | C++20 | — |
+| `is_literal_type` | `<type_traits>` | C++17 | C++20 |
+| `result_of` | `<type_traits>` | C++17 | C++20 |
+| `has_trivial_*` 族 | `<type_traits>` | C++17 | — |
+| `memory_order_consume` | `<atomic>` | C++20 | — |
+| `atomic_init` | `<atomic>` | C++20 | — |
+| `ATOMIC_VAR_INIT` / `ATOMIC_FLAG_INIT` | `<atomic>` | C++20 | — |
+| `atomic` 的 `volatile` 操作 | `<atomic>` | C++20 | — |
+| `shared_ptr` 原子函数的 `volatile` 重载 | `<memory>` | C++20 | — |
 
----
+## 11 校验
 
-## 5. 智能指针与 `<memory>`
-
-### 5.1 新增（C++11）
-
-| 编号 | 接口 | C++98 |
-|---|---|---|
-| MP-01 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete<T>` / `default_delete<T[]>` | 无 |
-| MP-02 | `shared_ptr<T>` / `weak_ptr<T>` / `bad_weak_ptr` | 无 |
-| MP-03 | `enable_shared_from_this<T>` | 无 |
-| MP-04 | `make_shared` / `allocate_shared` | 无 |
-| MP-05 | `owner_less<T>` / `owner_less<void>` | 无 |
-| MP-06 | `get_deleter` / `shared_ptr` 别名构造 / 比较运算符（`owner_before`、`operator<` 等） | 无 |
-| MP-07 | shared_ptr 原子自由函数：`atomic_load/store/exchange/compare_exchange_weak/strong`（含 `_explicit` 变体） | 无 |
-| MP-08 | `addressof` | 无 |
-| MP-09 | `align` | 无 |
-| MP-10 | `allocator_traits` | 无 |
-| MP-11 | `allocator_arg_t` / `allocator_arg` / `uses_allocator` | 无 |
-| MP-12 | `pointer_traits` | 无 |
-| MP-13 | `destroy` / `destroy_n` | 无 |
-| MP-14 | `allocated_ptr`（实现细节） | 无 |
-
-### 5.2 新增 C++14
-
-| 编号 | 接口 | C++98 |
-|---|---|---|
-| MP-15 | `make_unique<T>` / `make_unique<T[]>` | 无 |
-
-### 5.3 变更 / 废弃
-
-| 编号 | 接口 | 类别 | C++98 |
-|---|---|---|---|
-| MP-16 | `allocator<T>` 的 `construct` / `destroy` / `address` / `pointer` / `rebind` | C++11 变更；`construct/destroy/address/pointer` **C++17 废弃 / C++20 移除** | 有（C++98 形态） |
-| MP-17 | `allocator<void>` | C++98 有（**C++17 废弃 / C++20 移除**） | 有 |
-| MP-18 | `std::auto_ptr` | C++98 有（**C++11 废弃 / C++17 移除**） | 有 |
-| MP-19 | `get_temporary_buffer` / `return_temporary_buffer` | C++98 有（**C++17 废弃**） | 有 |
-| MP-20 | `raw_storage_iterator` | C++98 有（**C++17 废弃**） | 有 |
-| MP-21 | `shared_ptr::unique()` | C++98 无（C++11 新增，**C++17 废弃**） | 无 |
-| MP-22 | shared_ptr 原子函数的 `volatile` 重载 | C++11 新增（**C++20 废弃**） | 无 |
-
----
-
-## 6. 并发套件
-
-C++98 标准库**没有任何并发设施**，因此本节除「废弃」外全部为新增。
-
-### 6.1 `<thread>`（新增 C++11）
-
-| 编号 | 接口 |
+| 项 | 结果 |
 |---|---|
-| CC-01 | `thread` / `thread::id` / `thread::native_handle_type` |
-| CC-02 | `this_thread::get_id` / `yield` / `sleep_for` / `sleep_until` |
-| CC-03 | `thread::join` / `detach` / `joinable` / `hardware_concurrency` / `swap` |
-| CC-04 | `thread::id` 的比较与 `hash` |
-
-### 6.2 `<mutex>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| CC-05 | `mutex` / `recursive_mutex` / `timed_mutex` / `recursive_timed_mutex` |
-| CC-06 | `lock_guard` / `unique_lock`（含 `owns_lock`/`try_lock`/`unlock`/`swap`/`release`） |
-| CC-07 | `once_flag` / `call_once` |
-| CC-08 | `lock` / `try_lock` |
-| CC-09 | `defer_lock_t` / `try_to_lock_t` / `adopt_lock_t` 与 `defer_lock`/`try_to_lock`/`adopt_lock` |
-
-### 6.3 `<condition_variable>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| CC-10 | `condition_variable`（`wait`/`wait_for`/`wait_until`/`notify_one`/`notify_all`） |
-| CC-11 | `condition_variable_any` |
-| CC-12 | `notify_all_at_thread_exit` |
-| CC-13 | `cv_status`（`no_timeout`/`timeout`） |
-
-### 6.4 `<future>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| CC-14 | `future<T>` / `shared_future<T>`（`get`/`valid`/`wait`/`wait_for`/`wait_until`/`share`） |
-| CC-15 | `promise<T>`（`set_value`/`set_exception`/`set_value_at_thread_exit`/`set_exception_at_thread_exit`/`get_future`） |
-| CC-16 | `packaged_task<R(Args...)>`（`operator()`/`get_future`/`make_ready_at_thread_exit`/`reset`） |
-| CC-17 | `async` / `launch`（`async`/`deferred`/`any`） |
-| CC-18 | `future_status`（`ready`/`timeout`/`deferred`） |
-| CC-19 | `future_error` / `future_errc` |
-
-### 6.5 `<atomic>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| CC-20 | `atomic<T>` 主模板 + `atomic<bool>` / 整型特化 / `atomic<T*>` 特化 |
-| CC-21 | `atomic_flag` / `ATOMIC_FLAG_INIT` / `test_and_set` / `clear` |
-| CC-22 | `atomic_*` 类型别名（`atomic_bool` … `atomic_uintptr_t` 等 37 个） |
-| CC-23 | `memory_order` / `memory_order_relaxed/consume/acquire/release/acq_rel/seq_cst` |
-| CC-24 | `atomic_is_lock_free` / `atomic_init` |
-| CC-25 | `atomic_store/load/exchange/compare_exchange_weak/strong`（含 `_explicit`） |
-| CC-26 | `atomic_fetch_add/sub/and/or/xor`（含 `_explicit`） |
-| CC-27 | `atomic_thread_fence` / `atomic_signal_fence` |
-| CC-28 | `ATOMIC_VAR_INIT` / `ATOMIC_*_LOCK_FREE` 宏 |
-| CC-29 | `kill_dependency` |
-
-### 6.6 `<shared_mutex>`（**新增 C++14**）
-
-| 编号 | 接口 |
-|---|---|
-| CC-30 | `shared_mutex` |
-| CC-31 | `shared_timed_mutex` |
-| CC-32 | `shared_lock` |
-
-### 6.7 废弃 / 移除
-
-| 编号 | 接口 | 类别 |
-|---|---|---|
-| CC-33 | `memory_order_consume` | C++11 新增（**C++20 废弃**） |
-| CC-34 | `atomic` 的 volatile 成员函数 / volatile 参数自由函数 | C++11 新增（**C++20 废弃**） |
-| CC-35 | `atomic_init` | C++11 新增（**C++20 废弃**） |
-| CC-36 | `ATOMIC_VAR_INIT` / `ATOMIC_FLAG_INIT` | C++11 新增（**C++20 废弃**） |
-
----
-
-## 7. 时间 `<chrono>` / `<ratio>`
-
-C++98 只有 `<ctime>`（`time_t`/`tm`/`clock`），本节全部为新增。
-
-### 7.1 `<ratio>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| TM-01 | `ratio<N,D>` |
-| TM-02 | `ratio_add` / `ratio_subtract` / `ratio_multiply` / `ratio_divide` |
-| TM-03 | `ratio_equal` / `ratio_not_equal` / `ratio_less` / `ratio_less_equal` / `ratio_greater` / `ratio_greater_equal` |
-| TM-04 | SI 词头别名（`atto`…`exa`、`yocto`…`yotta`）与 `milli`/`micro`/`nano`/… |
-
-### 7.2 `<chrono>`（新增 C++11）
-
-| 编号 | 接口 |
-|---|---|
-| TM-05 | `duration<Rep,Period>` / `duration_values` / `treat_as_floating_point` / `duration_cast` |
-| TM-06 | `time_point<Clock,Duration>` / `time_point_cast` |
-| TM-07 | `system_clock` / `steady_clock` / `high_resolution_clock` |
-| TM-08 | `nanoseconds`/`microseconds`/`milliseconds`/`seconds`/`minutes`/`hours` 等 duration 别名 |
-| TM-09 | `common_type` 对 duration/time_point 的特化 |
-
-### 7.3 新增 C++14 / 废弃
-
-| 编号 | 接口 | 类别 |
-|---|---|---|
-| TM-10 | `chrono_literals`（`""h`/`""min`/`""s`/`""ms`/`""us`/`""ns`，`std::literals::chrono_literals`） | **新增 C++14** |
-| TM-11 | `duration`/`time_point` 的 `constexpr` 增强 | 新增 C++14（本库不承诺编译期求值） |
-
----
-
-## 8. C++98 已有但在 C++14 及之后被废弃 / 移除的接口（总表）
-
-> **处置硬规则（D 类：明确不模拟）**：本节列出的接口**一律不模拟、不转发、不提供**（不进入 `cxx14` 承诺面）。
-> 原因与边界见 [`cxx14差分API模拟分析.md`](cxx14差分API模拟分析.md) §0.1：
-> 废弃接口的未来是"消失"，为它们写实现只会增加维护面与误导面；若本库直接复用
-> C++98 标准库类型而"天然携带"某些后来被废弃的成员，本库不新增、不承诺。
-
-| 编号 | 接口 | 所属 | 废弃 | 移除 |
-|---|---|---|---|---|
-| DP-01 | `std::auto_ptr` | `<memory>` | C++11 | C++17 |
-| DP-02 | `get_temporary_buffer` / `return_temporary_buffer` | `<memory>` | C++17 | — |
-| DP-03 | `raw_storage_iterator` | `<memory>` | C++17 | — |
-| DP-04 | `std::iterator` 基类 | `<iterator>` | C++17 | — |
-| DP-05 | `bind1st` / `bind2nd` | `<functional>` | C++11 | C++17 |
-| DP-06 | `ptr_fun` | `<functional>` | C++11 | C++17 |
-| DP-07 | `mem_fun` / `mem_fun_ref` | `<functional>` | C++11 | C++17 |
-| DP-08 | `not1` / `not2` | `<functional>` | C++11 | C++17 |
-| DP-09 | `unary_function` / `binary_function` | `<functional>` | C++11 | C++17 |
-| DP-10 | `std::random_shuffle` | `<algorithm>` | C++14 | C++17 |
-| DP-11 | `uncaught_exception()` | `<exception>` | C++17 | C++20 |
-| DP-12 | `unexpected` / `unexpected_handler` / `set_unexpected` | `<exception>` | C++11 | C++17 |
-| DP-13 | `allocator<T>::address` / `construct` / `destroy` / `pointer` | `<memory>` | C++17 | C++20 |
-| DP-14 | `allocator<void>` | `<memory>` | C++17 | C++20 |
-| DP-15 | `shared_ptr::unique()` | `<memory>` | C++17 | C++20 |
-| DP-16 | `is_literal_type` | `<type_traits>` | C++17 | — |
-| DP-17 | `is_pod` | `<type_traits>` | C++20 | — |
-| DP-18 | `rel_ops` | `<utility>` | C++20 | — |
-| DP-19 | `memory_order_consume` | `<atomic>` | C++20 | — |
-| DP-20 | `atomic` volatile 操作 / `atomic_init` / `ATOMIC_VAR_INIT` / `ATOMIC_FLAG_INIT` | `<atomic>` | C++20 | — |
-
----
-
-## 9. 统计
-
-| 域 | 新增 C++11 | 新增 C++14 | 变更 | 废弃/移除 | 合计 |
-|---|---:|---:|---:|---:|---:|
-| 类型萃取 | 41 组 | 4 项（`is_null_pointer`/`is_final`/`_t`/…） | — | 2 | 47 |
-| 容器 | 3 个容器 + 13 项变更 | 3 项 | — | — | 19 |
-| 迭代器 | 4 组 | 2 组 | 1 | 1 | 8 |
-| 算法 | 10 组 | 3 组 | 1 | 1 | 15 |
-| 内存/智能指针 | 14 组 | 1 组 | 2 | 6 | 23 |
-| 并发 | 36 项 | 3 项 | — | 4 | 43 |
-| 时间 | 9 组 | 2 项 | — | — | 11 |
-| C++98 废弃 | — | — | — | 20 | 20 |
-| **合计** | | | | | **≈186 项（按组）** |
-
-> 注：`TR` 的 41 组是「按 trait 族分组」的近似计数，实际单 trait 名约 90 个。
+| 生成器自检 | `is_final`/`remove_cv_t` 存在、`bool_constant` 不出现、`atomic_flag`/`steady_clock` 解析正常 |
+| C++17 残留 | 0 条（脚本内置断言 + 生成后抽查） |
+| 生成幂等 | 重跑产物逐字节一致 |
+| 与 GCC 源码对应 | 每个条目记录「头 / 所有者类 / 标准区间」，可回查 `src/third_party/gcc-6.4` |

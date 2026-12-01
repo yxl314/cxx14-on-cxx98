@@ -577,8 +577,17 @@ C++98 标准库**没有**任何线程/原子设施。所有并发接口（`threa
 
 | 检查 | 命令/位置 |
 |---|---|
+| **差分报告（生成）** | `python3 src/tools/gen_cxx14_diff.py --gcc-root src/third_party/gcc-6.4/include/c++/6 --out-txt /tmp/cxx14_diff_report.txt`（脚本**只产出原始差分报告**，不生成文档） |
+| **差分/模拟文档（人工）** | 依据上述报告人工书写 `docs/cxx14与cxx98差分API清单.md` 与 `docs/cxx14差分API模拟分析.md` |
 | 依赖面（扫描） | `src/tools/probe_std_deps.py`（S1–S12：include 分类 / 宏 / 链接 / 平台退化 / 特性退化 / 逐头自足 / 原子政策 / libc++ 交叉） |
 | 逐头自足 | 同上 S11（每个 `.hpp` 单独 include 编译 0 警告） |
 | 可移植性 | el6（GCC 4.4.7 / 9.1.1）、Windows MSYS2、libc++ 交叉 |
 | 语义一致性 | 与 `std::` 的差分测试（C++14 编译器下对照） |
 | 负向测试 | `src/tests/negative/`（不可提供的接口必须编译失败） |
+
+**差分口径（生成脚本强制）**：
+1. 以 `src/third_party/gcc-6.4/include/c++/6/` 为唯一事实来源，按 `#if __cplusplus ...`
+   条件把每个声明折算成标准区间（98/11/14/17）；
+2. **C++11 计入 C++14**：`min_std >= 11` 即属差分；
+3. **C++17 及以后一律排除**（不计入清单，脚本内置断言防回归）；
+4. 输出「C++14 相对 C++98 新增」「变更（同名两侧声明不同）」两部分，废弃项单列。
