@@ -63,17 +63,17 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 命名空间 | 全部为 `cxx14::`（源自 GCC 源码的 `std` → `cxx14`） |
 | 编译器要求 | 只需支持 **C++98** 的编译器；**三端验证**：本机 Ubuntu g++ 15.2.0 / clang++ 21.1.8、Windows MSYS2 UCRT64 g++ 16.2.0、el6 CentOS 6.10 **GCC 4.4.7 + GCC 9.1.1**，均 **0 警告** |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
-| 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → **17 个模块聚合头**（type_traits / move / variadic / atomic / error / chrono / tuple / utility / functional / iterator / container / smart_ptr / bitset / typeindex / memory / algorithm / concurrency）→ 细头 / `<cxx14/detail/>`；共 **86 个 `.hpp`**；`check_layout.py` 机器守卫（ctest `layout_guard`） |
+| 公开面契约 | **支持两层**：① 伞头 `<cxx14/cxx14.hpp>`（推荐）；② **17 个模块聚合头**（type_traits / move / variadic / atomic / error / chrono / tuple / utility / functional / iterator / container / smart_ptr / bitset / typeindex / memory / algorithm / concurrency），每个单头自足、任意顺序（含 `memory` 先于 `smart_ptr`）。**不承诺**：细头（如 `container/vector.hpp`）与 `<cxx14/detail/>`（内部实现，仓库内由 `check_layout.py` L6 禁止消费者包含）。机器守卫：ctest `layout_guard` + `module_guard`（17 模块单头可用 + 代表 API 运行） |
 | 基础模块 | 类型萃取（**B 类优先编译器内建、无内建回退近似**，对齐 C++14 `<type_traits>`：A 类 88 个公开名等价实现、B 类 22 个有边界近似（详见文档矩阵），3234 行）、移动语义（tag/rvalue 就地存储载体 + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + C++14 移动语义能力，954 行）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子（**按 GCC 6.4 C++14 源重做 + 用户政策单序化**：`<atomic>`+`atomic_base.h`+`atomic_lockfree_defines.h` 三头逐段改造；**只提供 seq_cst（含 CAS 失败序）、去除 `memory_order`/`*_explicit`/`volatile` 原子接口/公开 fence**；三后端（内建/`__sync_*`/锁池）统一 seq_cst；37 别名、10 锁宏、全部自由函数 + `atomic_futex`；政策与偏差见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)、[`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)） |
 | 容器 | 六个容器全部按 **C++14 编译器选中的分支**落地为 C++98：`vector`/`vector<bool>`/`array`、`list`/`forward_list`、`deque`、`map`/`multimap`/`unordered_map`、`set`/`multiset`/`unordered_set`、`stack`/`queue`/`priority_queue`；底层为按 GCC C++14 分支重做的 `tree.hpp` / `hashtable.hpp` / `hashtable_policy.hpp` + 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
 | 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按「GCC 6.4 C++14 分支逐段拷贝 + 本库 move/variadic 落地」口径改造，写法见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §8 并发套件 |
 | STL 六组件补齐 | **Algorithms**（77 名字/97 签名 + numeric）、**Iterators**（stream/move/insert 迭代器 + begin/end/size/data）、**Function Objects**（函数对象全家 + 透明形态 + invoke/result_of/reference_wrapper/mem_fn/bind/function）、**Adapters**（bind/mem_fn/function/refwrapper + 容器/迭代器适配器）、**Allocators**（allocator/allocator_traits 完整版/uses_allocator/pointer_traits/align）、**Containers 余项**（`bitset`、`tuple`、`typeindex`）；另补 `<chrono>`/`<ratio>`/`<system_error>`/`<exception_ptr>` |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | C++14 分支口径统一（本轮） | tree / vector+array / deque / list+forward_list 四个容器任务 + 适配器复核（stack/queue/priority_queue，删除 C++14 本没有的 6 个 `priority_queue` 比较运算符）；逐条分支矩阵：tree **33**、vector+array **67**、deque **43**、list+forward_list **44**、适配器 **23**——见下方矩阵文档索引 |
-| 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控。门禁：`probe_std_deps.py`（S1–S11；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控。门禁：`probe_std_deps.py`（S1–S12；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
 | GCC 原生测试 | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34） |
-| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **82/82**（78 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` 4 个 gate）；**el6 双编译器（GCC 4.4.7 / 9.1.1）78/78 全过、0 警告、全部门禁 PASS**；Windows MSYS2 UCRT64 **78/78 编译 0 警告、77/78 运行通过**（`mutex_test` 等 5 个并发运行时用例按 CMakeLists 已记录边界仅编译不运行，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §10 平台层） |
+| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **83/83**（78 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` + `module_guard` 5 个 gate）；**el6 双编译器（GCC 4.4.7 / 9.1.1）78/78 全过、0 警告、全部门禁 PASS**；Windows MSYS2 UCRT64 **78/78 编译 0 警告、77/78 运行通过**（`mutex_test` 等 5 个并发运行时用例按 CMakeLists 已记录边界仅编译不运行，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §10 平台层） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
@@ -152,7 +152,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 | `cxx-audit -c config/audit.toml all` | 本机 | asan/ubsan/debug **BUILT**、asan-test/ubsan-test **PASS**、tidy **OK 0 error**；compat 220 / cpd 142 为全仓基线 |
 | `cxx-standardize --check`（仅排版口径） | 本机 | **processed 63 / changed 0 / unchanged 63 / failed 0**（全局排版提交已落地） |
 | `ctest` / Windows 构建 | Windows g++16.2 | errors 0 / warnings 0 / **57/57 PASS**（含两个 python gate） |
-| `el6_ci.py --cxx g++`（4.4.7）与 `--cxx /usr/local/bin/g++-9`（9.1.1） | el6 双编译器 | 各 **自测 78/78，警告 0，门禁全部通过，结论 PASS**（负向 216/216、layout、port_audit、gcc_tests） |
+| `el6_ci.py --cxx g++`（4.4.7）与 `--cxx /usr/local/bin/g++-9`（9.1.1） | el6 双编译器 | 各 **自测 78/78，警告 0，门禁全部通过，结论 PASS**（负向 216/216、layout、模块面、port_audit、gcc_tests；旧运行库需 `--define=CXX14_OLD_CPP_ABI=1`） |
 | `probe_headers` / `probe_include_order` / `probe_modes` | 本机 g++/clang++ | 88 项 FAIL 0 / 3919 项 FAIL 0 / 220 项 FAIL 0 |
 | `port_audit.py` / `check_layout.py` / `probe_docs.py` | 本机 | 结构覆盖 4/4、保留率 59.7%~84.3%；布局合规；文档-实现一致性全绿 |
 
@@ -238,18 +238,21 @@ cxx-audit      -c config/audit.toml all             # 全量审计（见下）
 ```bash
 # 本机 / Windows（CMake 用户视角）
 cmake -S src -B build && cmake --build build -j
-ctest --test-dir build --output-on-failure        # 82/82（78 自测 + 4 个 gate）
+ctest --test-dir build --output-on-failure        # 83/83（78 自测 + 5 个 gate）
 python3 src/tools/port_audit.py                   # 智能指针保真审计（结构 4/4，保留率 59.7%~84.3%）
-python3 src/tools/port_audit_container.py --repo .  # 容器保真审计（去注释/空行后同源度，24 模块）
-python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集（137：72/0/32/33）
-python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（124/124 必须编译失败）
-python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫
+python3 src/tools/port_audit_container.py --repo .  # 容器保真审计（去注释/空行后同源度，51 模块）
+python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集（137：PASS 71 / FAIL-LIB 0 / SKIP 32+34）
+python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（216/216 必须编译失败）
+python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫（禁止消费者包含细头/detail）
+python3 src/tools/probe/probe_modules.py --repo src           # 17 个模块聚合头单头可用 + 代表 API 运行
 python3 src/tools/probe/probe_docs.py --repo src \
     --gcc-report build/gcc-tests/cxx98/report.json            # 文档-实现一致性抽查
 
-# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（54 自测 + 负向 + 布局 + 审计 + 原生套件）
-python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4                    # GCC 4.4.7
-python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # GCC 9.1.1
+# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（78 自测 + 负向 + 布局 + 模块面 + 审计 + 原生套件）
+python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4 \
+    --define=CXX14_OLD_CPP_ABI=1                                              # GCC 4.4.7
+python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4 \
+    --define=CXX14_OLD_CPP_ABI=1                                              # GCC 9.1.1
 ```
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，

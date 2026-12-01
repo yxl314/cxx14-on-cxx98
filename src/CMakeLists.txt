@@ -66,6 +66,15 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     set_tests_properties(layout_guard PROPERTIES TIMEOUT 120)
   endif()
 
+  # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py")
+    add_test(NAME module_guard
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py
+                     --repo ${CMAKE_CURRENT_SOURCE_DIR}
+                     --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
+    set_tests_properties(module_guard PROPERTIES TIMEOUT 300)
+  endif()
+
   # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。
   # 与 gcc_tests 一样是独立 gate：用例编译通过（约束失效）或失败原因不符都判失败。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_negative_tests.py")

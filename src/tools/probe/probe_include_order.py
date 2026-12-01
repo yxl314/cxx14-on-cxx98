@@ -122,11 +122,7 @@ def main() -> int:
         #     单头先包含会重定义（文档化历史设计，见兼容说明 §13）。
         # 公开头之间的顺序由本矩阵严格校验。
         internal = (a.startswith("cxx14/detail/") or b.startswith("cxx14/detail/"))
-        # <memory> 先于 <smart_ptr>：detail/memory/default_delete 与
-        # detail::container::allocator 在 ext_shim 兼容层是第二套定义源，
-        # 该头序会重定义（文档化历史边界；受支持头序 = 伞头或 smart_ptr 先）。
-        memory_first = a.startswith("cxx14/memory/")
-        return a, b, cname, ok, out, (internal or memory_first)
+        return a, b, cname, ok, out, internal
 
     tasks = [(a, b, c) for c in pair_cxxs
              for a in headers for b in headers if a != b]
@@ -137,16 +133,11 @@ def main() -> int:
         group = "两两顺序/%s" % cname
         if ok:
             result.add(group, case, True, "")
-        elif internal or a.startswith("cxx14/memory/"):
+        elif internal:
             skip_boundary += 1
-            if a.startswith("cxx14/memory/"):
-                note = ("<memory> 先于 <smart_ptr> 的头序不受支持（ext_shim 兼容层与"
-                        " detail/memory/* 是两套定义源；受支持头序：伞头或 smart_ptr 先）；"
-                        "文档化，见兼容说明 §13")
-            else:
-                note = ("detail/ 内部头不承诺单头组合（ext_shim 成对使用 / "
-                        "detail::memory 重复定义设计；文档化，见兼容说明 §13）")
-            result.add_raw(group, case, "SKIP(已知边界)", note)
+            result.add_raw(group, case, "SKIP(已知边界)",
+                           "detail/ 内部头不承诺单头组合（ext_shim 成对使用 / "
+                           "detail::memory 重复定义设计；文档化，见兼容说明 §10）")
         else:
             note = " | ".join(l.strip() for l in out.splitlines()
                               if "error:" in l)[:220]

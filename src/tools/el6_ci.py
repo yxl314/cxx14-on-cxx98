@@ -154,6 +154,10 @@ def main():
                                  ["--repo", "src", "--cxx", args.cxx, "--jobs", str(args.jobs)],
                                  "negative_tests"))
     gates.append(run_python_gate(repo, "check_layout.py", ["--repo", "src"], "layout_guard"))
+    gates.append(run_python_gate(
+        repo, os.path.join("probe", "probe_modules.py"),
+        ["--repo", "src", "--cxx", args.cxx, "--jobs", str(args.jobs)],
+        "module_guard"))
     gates.append(run_python_gate(repo, "port_audit.py", [], "port_audit"))
     gates.append(run_python_gate(
         repo, "probe_std_deps.py",

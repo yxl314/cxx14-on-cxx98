@@ -19,6 +19,14 @@
 | glibc 专有接口（非 POSIX 标准） | 平台层只认 POSIX/Win32 抽象 |
 | 伪造语义：`initializer_list` / `constexpr` 求值 / `nullptr_t` / `char16_t` / 弱内存序 / `*_at_thread_exit` | 无法诚实兑现的一律不提供 |
 
+| 公开面契约（支持 / 不支持） | 说明 |
+|---|---|
+| ✅ `<cxx14/cxx14.hpp>` | 推荐入口；与任何模块头混用、任意顺序 |
+| ✅ 17 个模块聚合头 `<cxx14/<域>/<域>.hpp>` | 正式支持；每个单头自足、按 DAG 带入前置模块、**任意顺序**（memory 先于 smart_ptr 亦可用） |
+| ❌ 细头（如 `<cxx14/container/vector.hpp>`） | 内部实现切片；不承诺名称/签名/顺序稳定性（仓库内由 `check_layout.py` L6 强制禁止消费者包含） |
+| ❌ `detail/` | 内部实现；不承诺兼容（`detail/ext_shim.hpp` 必须与 `detail/ext_shim_end.hpp` 成对） |
+| 模块面门禁 | `probe_modules.py`（17 模块单头可用 + 代表 API 运行）与 `check_layout.py` L6 |
+
 | 约定 | 写法 |
 |---|---|
 | 命名空间 | 全部 `std::` → `cxx14::` |
@@ -226,8 +234,8 @@
 | 包含顺序 | 支持 | 说明 |
 |---|---|---|
 | 伞头 `<cxx14/cxx14.hpp>` | ✅ | 推荐 |
-| 模块聚合头任意顺序（含 `smart_ptr` 先、伞头后） | ✅ | 90 头两两/全序探针验证 |
-| `<cxx14/memory/*>` 先于 `<cxx14/smart_ptr/*>` | ❌ | ext_shim 兼容层与 `detail/memory/*` 是两套定义源（历史设计，文档化） |
+| 模块聚合头任意顺序（含 `memory` 先、`smart_ptr` 先、伞头后） | ✅ | 17×16=272 种双向顺序实测 0 失败（`probe_include_order.py` 90 头矩阵亦通过） |
+| `<cxx14/memory/*>` 先于 `<cxx14/smart_ptr/*>` | ✅ | default_delete 已统一为 `detail/memory/default_delete.hpp` 唯一实现源；smart_ptr 兼容层改用私有 `_Sp_alloc_rebind` 并对其公有别名按 memory 模块条件化（17×16 双向矩阵实测 0 失败） |
 | `detail/ext_shim.hpp` 单独使用 | ❌ | 必须与 `detail/ext_shim_end.hpp` 成对（F8 防护 `#error`） |
 | `detail/` 内部头任意组合 | ❌（不作承诺） | 内部头，非公开面 |
 
@@ -271,13 +279,14 @@
 | 门禁 | 命令 | 期望 |
 |---|---|---|
 | 全量构建 | `cmake -S . -B build && cmake --build build -j` | 0 error / 0 warning |
-| ctest | `ctest -j` | 82/82 PASS（78 自测 + 4 gate） |
+| ctest | `ctest -j` | 83/83 PASS（78 自测 + 5 gate：gcc_tests/negative_tests/layout_guard/std_deps_guard/module_guard） |
 | 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 216/216 PASS |
 | GCC 原生套件 | `python3 src/tools/run_gcc_tests.py --profile cxx98` | 137 项：PASS 71 / FAIL-LIB 0 / SKIP 32+34 |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | 15 项 FAIL 0 |
 | 包含顺序 | `python3 src/tools/probe/probe_include_order.py --repo src` | 32474 项 FAIL 0 |
 | 文档一致性 | `python3 src/tools/probe/probe_docs.py --repo src --gcc-report build/gcc-tests/cxx98/report.json` | 20 项 FAIL 0 |
 | 布局 | `python3 src/tools/check_layout.py --repo src` | 0 违规 |
+| 模块面 | `python3 src/tools/probe/probe_modules.py --repo src` | 17 个模块聚合头单头可用 + 代表 API 运行 PASS |
 | el6 双编译器 | `python3 src/tools/el6_ci.py --repo . --cxx g++` / `--cxx /usr/local/bin/g++-9` | 各 78/78 + 全部门禁 PASS |
 | 保真度审计 | `python3 src/tools/port_audit.py` | 结构覆盖 4/4，可保留改动在阈值内 |
 | 示例工程 | `cmake -S example -B build-example && cmake --build build-example -j` | 0 警告、exit 0、输出确定性 |

@@ -35,8 +35,8 @@ from common import (ProbeResult, add_common_args, compilers, main_guard,
 # 当前口径（改代码/文档后先跑本脚本；须与 README 承诺一致）
 # ---------------------------------------------------------------------------
 EXPECT_TESTS = 78        # src/tests/*.cpp
-EXPECT_CTEST = 82        # 78 自测 + 4 gate（gcc_tests/negative_tests/layout_guard/std_deps_guard）
-EXPECT_GATES = 4
+EXPECT_CTEST = 83        # 78 自测 + 5 gate（gcc_tests/negative_tests/layout_guard/std_deps_guard/module_guard）
+EXPECT_GATES = 5
 EXPECT_NEGATIVE = 216    # src/tests/negative/*.cpp
 EXPECT_HEADERS = 90      # src/include/cxx14/**/*.hpp
 EXPECT_AGGREGATES = 17   # 模块聚合头
@@ -125,7 +125,7 @@ def main() -> int:
                len(inc_mods) == EXPECT_AGGREGATES, "实际 %d" % len(inc_mods))
     claims = {
         "%d 个自测" % EXPECT_TESTS: "README 自测计数",
-        "%d/82" % EXPECT_CTEST: "README ctest 计数",
+        "%d/%d" % (EXPECT_CTEST, EXPECT_CTEST): "README ctest 计数",
         "%d" % EXPECT_NEGATIVE: "README 负向计数",
         "137": "README GCC 套件总数",
         "PASS 71": "README GCC PASS 计数",
