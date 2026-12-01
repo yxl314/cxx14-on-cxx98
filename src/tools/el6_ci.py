@@ -127,6 +127,9 @@ def main():
     ap.add_argument("--skip-gcc-tests", action="store_true",
                     help="跳过 GCC 原生测试集（较慢）")
     ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/el6-ci-<cc>）")
+    ap.add_argument("--define", action="append", default=[],
+                    help="额外编译宏（可重复，如 -DCXX14_OLD_CPP_ABI=1）；"
+                         "用于旧 libstdc++ ABI 等平台差异")
     args = ap.parse_args()
 
     repo = os.path.abspath(args.repo)
@@ -135,6 +138,8 @@ def main():
     t0 = time.time()
     report = {"repo": repo, "cxx": args.cxx, "tests": [], "gates": []}
 
+    global FLAGS
+    FLAGS = FLAGS + ["-D" + d for d in args.define]
     results, warnings = compile_and_run_tests(repo, args.cxx, args.jobs, outdir)
     report["tests"] = results
     report["warnings"] = warnings

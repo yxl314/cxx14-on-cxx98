@@ -65,6 +65,13 @@ struct VoidFn
   void operator()() const { }
 };
 
+// 结果提供者析构回归用（0 元、返回 49）
+struct Sqr
+{
+  typedef int result_type;
+  int operator()() const { return 49; }
+};
+
 struct Setter
 {
   cxx14::promise<int> *_M_p;
@@ -431,6 +438,64 @@ static void test_packaged_task()
   }
 }
 
+// 回归（复合示例发现）：结果提供者（promise / packaged_task）在任务成功
+// 写入结果后、future.get() 之前析构，不得把已就绪状态改写为 broken_promise。
+// GCC 6.4 原文在 setter 里 return std::move(*_M_storage / *_M_result) 把预分配
+// 结果移出；移植早期误写成拷贝，导致析构时误判未就绪 → get() 抛 future_error。
+static void test_provider_destroyed_before_get()
+{
+#if defined(CXX14_OLD_CPP_ABI) && CXX14_OLD_CPP_ABI
+  // 旧 libstdc++ 运行库（GCC<5 ABI，如 el6 的 libstdc++.so.6.0.13）没有
+  // C++11 exception_ptr 引用计数 ABI：跨 provider/future 的异常传播不可诚实
+  // 支持（el6 实测 UAF）。该配置下跳过本回归（可用 -DCXX14_OLD_CPP_ABI=0 强制）。
+  std::printf("[SKIP] provider-destroyed-before-get: 旧 libstdc++ ABI 无 "
+              "exception_ptr refcount 支持\n");
+  return;
+#endif
+  // 1) promise：set_value 后析构
+  {
+    cxx14::future<int> __f;
+    {
+      cxx14::promise<int> __p;
+      __f = __p.get_future();
+      __p.set_value(42);
+    }
+    CHECK(__f.valid());
+    CHECK(__f.get() == 42);
+  }
+
+  // 2) packaged_task：执行后析构
+  {
+    cxx14::future<int> __f;
+    {
+      cxx14::packaged_task<int()> __pt((Sqr()));
+      __f = __pt.get_future();
+      __pt();
+    }
+    CHECK(__f.get() == 49);
+  }
+
+  // 3) set_exception 后析构：异常必须原样传播（而非 broken_promise）
+  {
+    cxx14::future<int> __f;
+    {
+      cxx14::promise<int> __p;
+      __f = __p.get_future();
+      __p.set_exception(cxx14::make_exception_ptr(std::runtime_error("boom")));
+    }
+    bool __caught = false;
+    try
+      {
+        (void)__f.get();
+      }
+    catch (const std::runtime_error &__e)
+      {
+        __caught = (std::string(__e.what()) == "boom");
+      }
+    CHECK(__caught);
+  }
+}
+
 static void test_async()
 {
   // launch::async
@@ -542,6 +607,7 @@ int main()
   test_shared_future();
   test_wait();
   test_packaged_task();
+  test_provider_destroyed_before_get();
   test_async();
   test_stress();
 

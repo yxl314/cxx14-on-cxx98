@@ -749,7 +749,9 @@ public:
 	{
 	  (*_M_result)->_M_error = current_exception();
 	}
-      return *_M_result;
+      // GCC 原文：return std::move(*_M_result); —— 必须移出预分配结果，否则
+      // packaged_task 析构时 _M_result 非空 → 误判未就绪 → 覆盖为 broken_promise。
+      return cxx14::move(*_M_result);
     }
     _PtrTp *_M_result;
     _Fn *_M_fn;
@@ -834,7 +836,8 @@ struct __future_base::_Task_setter<_PtrTp, _Fn, void>
       {
 	(*_M_result)->_M_error = current_exception();
       }
-    return *_M_result;
+    // GCC 原文：return std::move(*_M_result);（void 特化，同非 void 特化）
+    return cxx14::move(*_M_result);
   }
   _PtrTp *_M_result;
   _Fn *_M_fn;
@@ -1978,7 +1981,7 @@ struct _Promise_value_setter
   _Ptr operator()() const
   {
     (*_M_storage)->_M_set(*_M_value);
-    return *_M_storage;
+    return cxx14::move(*_M_storage);  // GCC 原文 std::move(_M_promise->_M_storage)
   }
 };
 
@@ -1990,7 +1993,7 @@ struct _Promise_ref_setter
   _Ptr operator()() const
   {
     (*_M_storage)->_M_set(*_M_value);
-    return *_M_storage;
+    return cxx14::move(*_M_storage);  // GCC 原文 std::move(_M_promise->_M_storage)
   }
 };
 
@@ -2002,7 +2005,7 @@ struct _Promise_tag_setter
   _Ptr operator()() const
   {
     (*_M_storage)->_M_set(*_M_value);
-    return *_M_storage;
+    return cxx14::move(*_M_storage);  // GCC 原文 std::move(_M_promise->_M_storage)
   }
 };
 
@@ -2014,7 +2017,7 @@ struct _Promise_exception_setter
   _Ptr operator()() const
   {
     (*_M_storage)->_M_error = *_M_error;
-    return *_M_storage;
+    return cxx14::move(*_M_storage);  // GCC 原文 std::move(_M_promise->_M_storage)
   }
 };
 
@@ -2022,7 +2025,7 @@ template <typename _Res, typename _Ptr>
 struct _Promise_void_setter
 {
   _Ptr *_M_storage;
-  _Ptr operator()() const { return *_M_storage; }
+  _Ptr operator()() const { return cxx14::move(*_M_storage); }  // GCC 原文 std::move(_M_promise->_M_storage)
 };
 } // namespace detail
 

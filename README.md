@@ -123,6 +123,8 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `tests/cross/` 探针 + `tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
+**已知边界（旧运行库 ABI）**：`exception_ptr` 族按 GCC 6.4 libsupc++ 的 `__cxa_refcounted_exception` 布局自管引用计数，要求运行库为 **libstdc++ ≥ GCC 5**；el6 系统运行库 `libstdc++.so.6.0.13`（GCC 4.4.7 ABI，即使编译用 g++-9 也仍链接它）没有 `__cxa_increment_exception_refcount`/`__cxa_rethrow_primary_exception` 等符号，跨线程 `current_exception`/`rethrow_exception`（即 future 异常传播）在该平台上不安全（复合示例实测 UAF）。因此：el6 库测试用 `-DCXX14_OLD_CPP_ABI=1` 跳过该回归；复合示例用 `make EL6_OLD_ABI=1` 以返回码替代异常传播；其余全部能力在 el6 双编译器下正常。
+
 **已知边界（不是移植 bug）**：`atomic<带 padding 类型>`（如 `long double`）在锁路
 `compare_exchange` 按对象表示 `memcmp`，会读取未初始化 padding——这与 GCC 6.4 参考实现
 行为一致（C++17/GCC 12 才用 `__builtin_clear_padding` 修复），el6 valgrind 可见
