@@ -26,6 +26,36 @@
 | [`docs/cxx14模拟-04-并发套件.md`](docs/cxx14模拟-04-并发套件.md) | 并发：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
 
+## 使用示例（`example/`）
+
+`example/` 是官方入门示例工程：`main.cpp` 只做框架（分节标题+调用），5 个 `.cpp`
+分别演示五个域；每个文件顶部用中文写清「演示什么 / 为什么 / 边界与坑」，并标注所依据的
+差分/模拟文档条目。
+
+| 文件 | 域 | 覆盖要点 |
+|---|---|---|
+| [`example/stl.cpp`](example/stl.cpp) | STL | 容器/迭代器/算法/支撑层：`emplace` 0~8 元、`cxx14::tag` 移动、C++14 透明比较器查找（**仅有序容器**，unordered 异构查找是 C++20）、`bitset`/`tuple`/`typeindex` |
+| [`example/smart_ptr.cpp`](example/smart_ptr.cpp) | 智能指针 | `unique_ptr`（数组/自定义删除器/`make_unique` 0~8）、`shared_ptr`/`weak_ptr`、`enable_shared_from_this`、别名构造、`shared_ptr` 原子自由函数（单一 seq_cst） |
+| [`example/concurrency.cpp`](example/concurrency.cpp) | 并发套件 | `thread`/`this_thread`、mutex 四族、`lock_guard`/`unique_lock`、`condition_variable(_any)`、future/promise/packaged_task/async、`atomic`（seq_cst）、`shared_timed_mutex`/`shared_lock` |
+| [`example/chrono.cpp`](example/chrono.cpp) | 时间 | `duration`/`time_point`/`duration_cast`/`time_point_cast`、ratio 四则与比较、`system_clock`、`steady_clock`（`CXX14_CHRONO_HAS_STEADY_CLOCK` 守卫）、`common_type` |
+| [`example/type_traits.cpp`](example/type_traits.cpp) | 类型萃取 | A 类等价 trait、B 类（构造/trivial/nothrow 族，内建分档的近似边界）、`enable_if`/`declval` 用法与 C/D 类边界说明 |
+
+构建与运行（两种方式等价）：
+
+```bash
+# 方式一：CMake 独立示例工程
+cmake -S example -B build-example
+cmake --build build-example -j
+./build-example/cxx14_example
+
+# 方式二：直接编译（不依赖 CMake）
+g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tmp/cxx14_example
+/tmp/cxx14_example
+```
+
+示例要求：纯 C++98、`-Wall -Wextra -pedantic` 0 警告、运行 < 2 秒、输出确定性
+（无随机/地址/时间戳；同一次编译产物两次运行逐字节一致）。
+
 ## 成果
 
 | 项 | 状态 |

@@ -304,6 +304,12 @@ inline bool
 none_of(_InputIterator __first, _InputIterator __last, _Predicate __pred)
 { return cxx14::__find_if(__first, __last, __pred) == __last; }
 
+// GCC: std::find_if_not（C++11 新增；A 类，语义等价）
+template<typename _InputIterator, typename _Predicate>
+_InputIterator
+find_if_not(_InputIterator __first, _InputIterator __last, _Predicate __pred)
+{ return cxx14::__find_if_not(__first, __last, __pred); }
+
 template<typename _InputIterator, typename _Function>
 _Function
 for_each(_InputIterator __first, _InputIterator __last, _Function __f)

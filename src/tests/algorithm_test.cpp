@@ -29,6 +29,7 @@ static long g_diff_cases = 0;
   do { if (!(cond)) { std::printf("FAIL line %d: %s (%s)\n", __LINE__, #cond, msg); ++g_fails; } } while (0)
 
 static bool is_even(int x) { return x % 2 == 0; }
+static bool is_odd(int x) { return x % 2 != 0; }
 static bool abs_less(int a, int b) { return (a < 0 ? -a : a) < (b < 0 ? -b : b); }
 struct abs_greater_int { bool operator()(int a, int b) const { return a > b; } };
 struct RandEngine { int operator()(int n) { return std::rand() % n; } };
@@ -88,6 +89,11 @@ int main()
     CHECK(cxx14::any_of(b, b+5, is_even) == true);
     CHECK(cxx14::none_of(b, b+5, is_even) == false);
     CHECK(cxx14::all_of(b, b, is_even) == true);
+    // C++11 find_if_not（A 类，公开面等价；此前仅内部 __find_if_not，示例发现缺公开名）
+    CHECK(cxx14::find_if_not(b, b+5, is_even) == b+0);
+    CHECK(cxx14::find_if_not(b+1, b+5, is_even) == b+2);
+    CHECK(cxx14::find_if_not(b, b+5, is_odd) == b+1);
+    CHECK(cxx14::find_if_not(b, b, is_even) == b);
     int sum = 0; SumF s; s.p = &sum;
     CHECK(cxx14::for_each(b+0, b+5, s).p == &sum);
     CHECK(sum == 15);
