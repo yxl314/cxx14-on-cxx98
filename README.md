@@ -152,7 +152,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 | `cxx-audit -c config/audit.toml all` | 本机 | asan/ubsan/debug **BUILT**、asan-test/ubsan-test **PASS**、tidy **OK 0 error**；compat 220 / cpd 142 为全仓基线 |
 | `cxx-standardize --check`（仅排版口径） | 本机 | **processed 63 / changed 0 / unchanged 63 / failed 0**（全局排版提交已落地） |
 | `ctest` / Windows 构建 | Windows g++16.2 | errors 0 / warnings 0 / **57/57 PASS**（含两个 python gate） |
-| `el6_ci.py --cxx g++`（4.4.7）与 `--cxx /usr/local/bin/g++-9`（9.1.1） | el6 双编译器 | 各 **自测 78/78，警告 0，门禁全部通过，结论 PASS**（负向 216/216、layout、模块面、port_audit、gcc_tests；旧运行库需 `--define=CXX14_OLD_CPP_ABI=1`） |
+| `el6_ci.py --cxx g++`（4.4.7）与 `--cxx /usr/local/bin/g++-9`（9.1.1） | el6 双编译器 | 各 **自测 78/78，警告 0，门禁全部通过，结论 PASS**（负向 216/216、layout、模块面、port_audit、gcc_tests） |
 | `probe_headers` / `probe_include_order` / `probe_modes` | 本机 g++/clang++ | 88 项 FAIL 0 / 3919 项 FAIL 0 / 220 项 FAIL 0 |
 | `port_audit.py` / `check_layout.py` / `probe_docs.py` | 本机 | 结构覆盖 4/4、保留率 59.7%~84.3%；布局合规；文档-实现一致性全绿 |
 
@@ -249,10 +249,8 @@ python3 src/tools/probe/probe_docs.py --repo src \
     --gcc-report build/gcc-tests/cxx98/report.json            # 文档-实现一致性抽查
 
 # el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（78 自测 + 负向 + 布局 + 模块面 + 审计 + 原生套件）
-python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4 \
-    --define=CXX14_OLD_CPP_ABI=1                                              # GCC 4.4.7
-python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4 \
-    --define=CXX14_OLD_CPP_ABI=1                                              # GCC 9.1.1
+python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4                    # GCC 4.4.7
+python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # GCC 9.1.1
 ```
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
