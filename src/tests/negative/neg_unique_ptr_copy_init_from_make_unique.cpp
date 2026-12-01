@@ -8,7 +8,7 @@
 //     unique_ptr<X> p = make_unique<X>(...)      // 必须失败
 //     unique_ptr<X> p(make_unique<X>(...));      // 合法（直接初始化）
 //     rvalue<unique_ptr<X> > w = make_unique<X>(); // 合法（存包装）
-// 三种形态在 docs/移植说明.md 里有完整矩阵。
+// 三种形态在 docs/cxx14兼容说明.md 里有完整矩阵。
 // ===========================================================================
 // NEG-EXPECT: private|deleted|no viable conversion|cannot convert
 

@@ -407,7 +407,7 @@ test_construction_and_assign()
   CHECK(with_alloc.empty());
 }
 
-// C++14 口径落地回归（对应 docs/容器_deque_C++14分支矩阵.md 中本轮改写的
+// C++14 口径落地回归（对应 docs/cxx14差分-02-STL.md 中本轮改写的
 // 条目）：deque(n)/deque(n,alloc) 默认初始化、resize(n) 尾部就地默认构造、
 // allocator 扩展拷贝构造、insert* 返回 iterator 且位置类型接受 const_iterator、
 // shrink_to_fit 走新 _M_shrink_to_fit。

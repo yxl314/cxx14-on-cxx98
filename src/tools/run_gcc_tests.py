@@ -469,6 +469,11 @@ MAKE_UNIQUE_COPYINIT_RE = re.compile(
 )
 NULLPTR_T_RE = re.compile(r"\bstd::nullptr_t\b")
 
+# shared_ptr::unique()：C++17 废弃 / C++20 移除，本库按 D 类不提供
+# （见 docs/cxx14差分-03-智能指针.md §4）。适配器不做「换用 use_count()」的
+# 语义改写，直接归 lib-feature-absent，保持库接口诚实。
+SHARED_PTR_UNIQUE_RE = re.compile(r"\.\s*unique\s*\(\s*\)")
+
 # 测试原本依赖 C++14 <memory> 的传递 include；纯 C++98 伞头不再带这些头，
 # 统一给适配副本补一份常见标准头（幂等、无副作用）。
 COMPAT_INCLUDES = "".join(
@@ -729,6 +734,14 @@ def classify(case: TestCase, auto_skip: bool = True) -> None:
         return
 
     code = code_view(case.text)
+    if SHARED_PTR_UNIQUE_RE.search(code):
+        case.skip_category = "lib-feature-absent"
+        case.skip_reason = (
+            SKIP_CATEGORIES["lib-feature-absent"]
+            + "；使用 shared_ptr::unique()（C++17 废弃/C++20 移除，库按模拟-03 §4 不提供；"
+            "等价语义请用 use_count() == 1）"
+        )
+        return
     if HASH_RE.search(code):
         case.skip_category = "test-cxx11-hash"
         case.skip_reason = SKIP_CATEGORIES["test-cxx11-hash"]

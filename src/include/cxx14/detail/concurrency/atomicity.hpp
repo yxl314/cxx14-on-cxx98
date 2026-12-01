@@ -30,14 +30,18 @@ typedef int _Atomic_word;
 
 // 本库 C++98：GCC 6.4 的 __atomic_* 内建在 el6 g++4.4.7 不存在，统一改用
 // __sync_* 内建；语义为 full barrier 的 fetch-add（保守正确）。
+//
+// T1 单序/去 volatile 政策（task-54）：并发底层不再提供 volatile 接口——
+// 去掉 `volatile _Atomic_word*` 形参（调用方本来就传普通成员地址）；语义仍为
+// seq_cst 全屏障（__sync_* 本身即全屏障）。
 static inline _Atomic_word
-__exchange_and_add(volatile _Atomic_word *__mem, int __val)
+__exchange_and_add(_Atomic_word *__mem, int __val)
 {
   return __sync_fetch_and_add (__mem, __val);
 }
 
 static inline void
-__atomic_add(volatile _Atomic_word *__mem, int __val)
+__atomic_add(_Atomic_word *__mem, int __val)
 {
   __sync_fetch_and_add (__mem, __val);
 }

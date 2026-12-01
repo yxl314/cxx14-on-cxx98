@@ -6,7 +6,7 @@
 //   src/third_party/gcc-6.4/include/c++/6/mutex（633 行）
 //   src/third_party/gcc-6.4/include/c++/6/bits/std_mutex.h（373 行）
 //
-// 改造口径（docs/STL与并发_缺口盘点.md §0）：
+// 改造口径（docs/cxx14差分-02-STL.md §0）：
 //   * 保留 `__mutex_base`/`__recursive_mutex_base`/`__timed_mutex_impl`/
 //     `mutex`/`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`/
 //     `lock_guard`/`unique_lock`/`once_flag`/`call_once`/`lock`/`try_lock`
@@ -22,8 +22,21 @@
 //   * 超时 → `cxx14::chrono`（steady_clock + duration_cast，对齐 GCC C++14
 //     的 `__timed_mutex_impl`），底层 `__gthread_*` 来自
 //     detail/concurrency/gthread.hpp（T1，只读使用）；
-//   * 后端：pthread（el6 / MinGW winpthreads）。单线程 gthr 后端下 timed 类
-//     不可用（`CXX14_GTHREAD_SINGLE`，文档说明）。
+//   * 后端：pthread（el6 / MinGW winpthreads）。
+//
+// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
+//   * 平台层：mutex 族经 detail/concurrency/gthread.hpp（pthread 后端；本头
+//     不直接写平台 API）。无 pthread 平台自动/强制走单线程退化后端
+//     （CXX14_GTHREAD_SINGLE），全库可编译；该档 mutex/recursive_mutex/
+//     lock_guard/unique_lock/lock()/try_lock()/call_once 均可用（加锁恒成功，
+//     无并发能力，语义诚实）。
+//   * 单线程后端（或 pthread 无 pthread_mutex_timedlock 的平台，
+//     CXX14_GTHREAD_NO_TIMEDLOCK）**不提供** timed_mutex/recursive_timed_mutex：
+//     无阻塞语义可兑现（无并发即无超时），提供即为语义谎言；使用即编译错误。
+//   * 时钟前提：try_lock_for/try_lock_until 用 cxx14::chrono；有单调时钟用
+//     steady_clock 计算相对超时，无单调时钟平台（CXX14_CHRONO_HAS_STEADY_
+//     CLOCK==0）改用 system_clock 墙钟（B 边界：系统时间调整会影响超时长度）；
+//     底层送给 pthread_mutex_timedlock 的是绝对 CLOCK_REALTIME 时间。
 //
 // 说明：T1 的 gthread 把 `__gthread_*` 放在 `cxx14::detail::concurrency` 命名
 // 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
@@ -252,7 +265,14 @@ class __timed_mutex_impl
   bool
   _M_try_lock_for(const chrono::duration<_Rep, _Period> &__rtime)
   {
+    // B 边界（跨域 gate，chrono 诚实降级链）：无单调时钟平台不提供
+    // steady_clock，相对超时退化为 system_clock 墙钟（系统时间调整会影响
+    // 超时长度）；有单调时钟时与 GCC 6.4 原文一致。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
     typedef chrono::steady_clock __steady_clock;
+#else
+    typedef chrono::system_clock __steady_clock;
+#endif
     typedef typename __steady_clock::duration __steady_duration;
     __steady_duration __rt
       = chrono::duration_cast<__steady_duration>(__rtime);

@@ -37,7 +37,7 @@
 // cxx14/concurrency/thread.hpp —— thread / thread::id / this_thread
 // （GCC 6.4 C++14 源码改造，纯 C++98 实现）
 //
-// 本文件按 docs/STL与并发_缺口盘点.md §0 的硬性口径，**逐段拷贝** GCC 6.4
+// 本文件按 docs/cxx14差分-02-STL.md §0 的硬性口径，**逐段拷贝** GCC 6.4
 // libstdc++ `<thread>`（360 行）的 C++14 分支，只做 C++98 词汇替换：
 //
 //   GCC 6.4 原文（C++14）                       本文件（C++98）
@@ -66,7 +66,7 @@
 // 注释、函数签名形状与判断逻辑；`detail::concurrency::__gthread_create/join/detach/self/equal/
 // active_p/yield` 经 T1 垫片逐字调用。
 //
-// 已知边界（详见 docs/concurrency_thread_对齐.md）：
+// 已知边界（详见 docs/cxx14差分-04-并发套件.md）：
 //   * 变参上限由 `variadic::construct` 的 8 元决定：callable + 最多 7 个实参；
 //   * 线程实参按 `cxx14::decay` 拷贝进线程状态（C++11 的右值移动实参不模拟；
 //     thread 对象自身上/下移仍用 `cxx14::tag<thread>` 载体）；
@@ -74,6 +74,21 @@
 //     `__forced_unwind`，pthread_cancel 场景差异见文档）；
 //   * `operator<<(basic_ostream&, thread::id)` 不提供（需 <ostream>；文档记录）；
 //   * `thread_local`/C++17 接口不做。
+//
+// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
+//   * 平台层：线程原语经 detail/concurrency/gthread.hpp（pthread 后端 = POSIX /
+//     MinGW winpthreads）；本头不直接写平台 API。**不直接使用 Win32 线程 API**
+//     ——没有 pthread 的平台（如 MSVC）自动/强制走单线程退化后端
+//     （CXX14_GTHREAD_SINGLE），这是本库「平台层 = pthread + 单线程退化」的
+//     既定边界（Windows 端经 MSYS2/winpthreads 支持真实线程）。
+//   * 单线程退化后端必须可编译：thread 构造调用 __gthread_create（桩返回 -1）
+//     → 抛 system_error（不伪造"假线程"）；join/detach 对无效 id 抛/EINVAL；
+//     this_thread::sleep_for/until 用让出时间片忙等近似（无其它线程可调度）。
+//   * 时钟前提：sleep_for/sleep_until 依赖 cxx14::chrono；有单调时钟用
+//     steady_clock，无单调时钟平台（CXX14_CHRONO_HAS_STEADY_CLOCK==0）改用
+//     system_clock 墙钟（B 边界：系统时间被调整时实际睡眠长度可能偏离请求值）。
+//   * hardware_concurrency：POSIX sysconf(_SC_NPROCESSORS_ONLN)；其余平台返回 0
+//     （标准允许，不猜测）。
 // ===========================================================================
 
 #include <algorithm>
@@ -823,10 +838,20 @@ using detail::concurrency::__gthread_time_t;
   this_thread::__sleep_for(chrono::seconds __sec, chrono::nanoseconds __nsec)
   {
     // GCC 6.4 thread.cc: 无 nanosleep 平台用“让出时间片忙等”近似 sleep。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
     const chrono::steady_clock::time_point __end
       = chrono::steady_clock::now() + __sec + __nsec;
     while (chrono::steady_clock::now() < __end)
       detail::concurrency::__gthread_yield();
+#else
+    // B 边界（跨域 gate，chrono 诚实降级链）：无单调时钟平台不提供
+    // steady_clock（CXX14_CHRONO_HAS_STEADY_CLOCK==0），此处改用 system_clock
+    // 墙钟忙等；系统时间被调整时实际睡眠长度可能偏离请求值。
+    const chrono::system_clock::time_point __end
+      = chrono::system_clock::now() + __sec + __nsec;
+    while (chrono::system_clock::now() < __end)
+      detail::concurrency::__gthread_yield();
+#endif
   }
 
 } // namespace cxx14

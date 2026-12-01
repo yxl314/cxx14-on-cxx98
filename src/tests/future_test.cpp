@@ -2,7 +2,7 @@
 //
 // 口径：GCC 6.4 <future> C++14 分支改造后的公开面；C++98 定长 0~8 元。
 // 与真实 std::future 的可观察语义（返回值/异常/状态）在 el6 g++-9 上做过
-// 差分（docs/concurrency_future_对齐.md 记录）；本文件不包含 C++11 语法。
+// 差分（docs/cxx14差分-04-并发套件.md 记录）；本文件不包含 C++11 语法。
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/chrono/chrono.hpp>

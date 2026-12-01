@@ -14,7 +14,7 @@
 //   - namespace std → cxx14；type_info/size_t 用宿主 C++98 标准库的
 //     ::std::type_info / ::std::size_t（<typeinfo> 是 C++98 头，不重写）；
 //   - noexcept 去掉；`template<typename _Tp> struct hash;` 前向声明保留，
-//     并与本库 functional_hash 的主模板/特化协调（见 docs/bitset_typeindex_对齐.md）。
+//     并与本库 functional_hash 的主模板/特化协调（见 docs/cxx14差分-02-STL.md）。
 // ===========================================================================
 #include <typeinfo>
 #include <cstddef>

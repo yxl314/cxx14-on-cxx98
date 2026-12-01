@@ -3,6 +3,45 @@
 // 等价物集中在 <cxx14/detail/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
 // 行号与 GCC 6.4 原文件基本一一对应，便于溯源对照。
 // 宏兼容层在 include guard 内按“拥有者”模式引入（见 CXX14_EXT_SHIM_OWNS_BASE）。
+//
+// ===========================================================================
+// B 类边界（文档 docs/cxx14模拟-03-智能指针.md §2 判定；改动前必读）
+//
+//   1) make_shared / allocate_shared 变参元数上限 = 8
+//      文档 §2「B 有边界」：C++14 的 `_Args&&...` 变参模板在 C++98 展开为
+//      0~8 元固定重载——0~4 元逐字保留在正文（保真度），5~8 元由本头
+//      CXX14_GEN_SP_* 宏按元数表生成；**9 元及以上没有重载**，由负向用例
+//      src/tests/negative/neg_make_shared_nine_args.cpp 固化。超出时按 C++98
+//      惯例改写为显式 `new T(...)` + shared_ptr 构造。
+//
+//   2) 移动语义一律用 cxx14::tag<T> 载体（不伪造 T&&）
+//      C++98 无右值引用：__shared_count / __weak_count / __shared_ptr /
+//      __weak_ptr 的移动构造、移动赋值一律接受 `const cxx14::tag<T>&`，
+//      调用点写 `cxx14::move(x)`（见 docs/cxx14兼容说明.md §4）；被移动方
+//      保证源对象置于可析构/可赋值的空状态。
+//
+//   3) 引用计数用编译器原子内建 / 平台锁，不用 C++98 标准库原子
+//      _Sp_counted_base 按 libstdc++ 原样调用
+//      __gnu_cxx::__atomic_add_dispatch / __atomic_load_n /
+//      __atomic_compare_exchange_n：有 __atomic_* 内建（GCC>=4.7）时直接用
+//      内建；无内建时由 <cxx14/detail/ext_shim.hpp> 回退到 __sync_* 或平台
+//      自旋锁（_Sp_lock_pool）。三档锁策略 _S_single/_S_mutex/_S_atomic 见
+//      _Sp_counted_base 特化。
+//
+//   4) 单一 seq_cst 政策（docs/cxx14差分-04-并发套件.md）
+//      本头保留 GCC 原文的 __ATOMIC_* token（保真度优先；ext_shim 在无内建
+//      路径忽略 order 形参、语义固定 seq_cst）；**公开原子自由函数面**
+//      （shared_ptr_atomic.hpp）不暴露 memory_order / *_explicit / volatile
+//      形态。公开面语义恒为 seq_cst。
+//
+// 已知降级 / 限制：
+//   * enable_shared_from_this 只提供 C++11 的 shared_from_this()；
+//     C++17 的 weak_from_this() 不提供（C++17 及以后一律排除）。
+//   * shared_ptr::unique() 属 D 类（C++17 废弃 / C++20 移除），本库不提供；
+//     需要「是否唯一持有」的判定用 use_count() == 1（故不再从本头导出
+//     unique()，见 docs/cxx14差分-03 §4）。
+//   * get_deleter 在 -fno-rtti 下不可用（返回 0，见 shared_ptr.hpp）。
+// ===========================================================================
 
 // shared_ptr and weak_ptr implementation details -*- C++ -*-
 
@@ -929,9 +968,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _M_get_use_count() const 
       { return _M_pi != 0 ? _M_pi->_M_get_use_count() : 0; }
 
-      bool
-      _M_unique() const 
-      { return this->_M_get_use_count() == 1; }
+      // 随 __shared_ptr::unique() 一并删除的内部辅助（D 类，见上）。
 
       void*
       _M_get_deleter(const std::type_info& __ti) const 
@@ -1331,9 +1368,10 @@ CXX14_BEGIN_NAMESPACE_VERSION
       operator _UnspecifiedBoolType_() const // never throws
       { return _M_ptr == 0 ? 0 : &__shared_ptr::_M_bool_dummy; }
 
-      bool
-      unique() const 
-      { return _M_refcount._M_unique(); }
+      // D 类删除说明（docs/cxx14差分-03-智能指针.md §4）：
+      // GCC 6.4 此处为 `bool unique() const`（C++17 废弃、C++20 移除），
+      // 本库按项目政策不提供；判「是否唯一持有」请写 use_count() == 1。
+      // 不存在性由负向用例 src/tests/negative/neg_smart_ptr_unique.cpp 固化。
 
       long
       use_count() const 

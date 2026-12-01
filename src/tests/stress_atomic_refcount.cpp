@@ -43,7 +43,7 @@ releaser(void *)
 {
   // 唯一的强引用释放者：计数到 0 时置 done
   if (ops::decrement_and_test(&g_count))
-    g_done.store(1, cxx14::memory_order_seq_cst);
+    g_done.store(1);
   return 0;
 }
 
@@ -60,7 +60,7 @@ locker(void *)
       else
         {
           // 计数为 0：此后不得再复活（done 置位后计数只减不加）
-          if (g_done.load(cxx14::memory_order_seq_cst) != 0)
+          if (g_done.load() != 0)
             {
               if (ops::add_ref_lock(&g_count))
                 g_bad.store(1);

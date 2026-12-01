@@ -7,13 +7,13 @@
 // 方法：同一个 TU 同时包含 <type_traits> 与 <cxx14/type_traits/type_traits.hpp>，
 // 对大规模类型矩阵逐 trait 比较 std::X<T> 与 cxx14::X<T>：
 //   * 等价项：值/类型必须完全一致，不一致打印 MISMATCH；
-//   * 近似项（docs/类型萃取_C++14对齐.md 已记录）：不一致符合预期，报告里
+//   * 近似项（docs/cxx14差分-01-类型萃取.md 已记录）：不一致符合预期，报告里
 //     人工归类（本程序只负责把全部不一致打印出来，便于统计）。
 //
 // 编译运行（dev，g++/clang 各一次）：
 //   g++ -std=c++14 -Wall -Wextra -pedantic -Werror -I src/include
 //       src/tests/diff/type_traits_diff.cpp -o /tmp/ttdiff && /tmp/ttdiff
-//   g++ -std=c++17 ... （C++17 段额外覆盖 conjunction/disjunction/negation）
+//   g++ -std=c++17 ...（C++17 段已随「C++17 及以后排除」口径删除）
 //   clang++ 同理。
 //
 // 退出码：0 = 没有未归类的不一致（由 KNOWN 表过滤后）；1 = 有真 bug。
@@ -331,7 +331,7 @@ static int g_known = 0;
 
 /* 文档化近似 / C++98 语言范围外的已知不一致：trait 名 + 类型名子串。
    匹配到的不计入 MISMATCH（报告 KNOWN 行）。清单来源：
-   docs/类型萃取_C++14对齐.md §5「与 std 的行为差异清单」与 §8.3。 */
+   docs/cxx14差分-01-类型萃取.md §5「与 std 的行为差异清单」与 §8.3。 */
 struct KnownDiff
 {
 	const char *trait;
@@ -366,7 +366,6 @@ static const KnownDiff k_known[] = {
     {"is_scalar", "RefQual"},
     {"is_empty", "CharMember"},
     {"is_empty", "TwoCharMembers"},
-    {"is_final", "FinalDerived"},
     {"is_member_function_pointer", "RefQual"},
     {"is_member_object_pointer", "RefQual"},
     {"is_function", "RefQual"},
@@ -374,12 +373,7 @@ static const KnownDiff k_known[] = {
     {"is_empty", "SmallUnion"},
     {"is_empty", "FullCharClass"},
     {"is_empty", "CharClass"},
-    /* is_final 恒 false（文档 §5.3） */
-    {"is_final", "FinalClass"},
-    {"is_final", "EmptyFinal"},
-    /* is_null_pointer 恒 false（C++98 无 nullptr_t，文档 §5.4）：
-       仅在 C++14 TU 中拿 nullptr_t 做比较时出现 */
-    {"is_null_pointer", "Nullptr"},
+    /* is_enum 对 nullptr_t（C++11 基础类型，C++98 类型空间外） */
     {"is_enum", "Nullptr"},
     /* is_convertible：目标为引用时偏宽松、declval 给左值引用（文档 §5.5） */
     {"is_convertible", "&&"},
@@ -397,6 +391,13 @@ static const KnownDiff k_known[] = {
     /* is_integral 不含 char16_t/char32_t（C++98 不存在的类型，文档 §5.10） */
     {"is_integral", "Char16"},
     {"is_integral", "Char32"},
+    /* is_scalar 的算术表同样不含 C++11 基础类型 char16_t/char32_t/nullptr_t：
+       本库是 C++98 实现，这些类型在 C++98 类型空间外（char16_t/char32_t 在
+       本头里既非 is_arithmetic 也非 is_enum，nullptr_t 同理）——差分 TU 在
+       C++14 下拿 std 对比时属预期差异。 */
+    {"is_scalar", "Char16"},
+    {"is_scalar", "Char32"},
+    {"is_scalar", "Nullptr"},
     {"is_signed", "Char16"},
     {"is_unsigned", "Char16"},
     {"is_signed", "Char32"},
@@ -459,9 +460,10 @@ static void report_type(const char *trait, const char *type)
 		             (bool)cxx14::Trait<T>::value);                           \
 	} while (0)
 
-/* 只比较"两边都对任意类型有定义"的 trait（59 个已实现名中可安全实例化的
-   那部分；is_base_of/is_convertible/is_empty/is_final/common_type 等按类型
-   分组的检查在下面单独的 checker 里做）。 */
+/* 只比较"两边都对任意类型有定义"的 trait（可安全实例化的那部分；
+   is_base_of/is_convertible/is_empty/common_type 等按类型分组的检查在下面
+   单独的 checker 里做）。C 类（is_final/is_null_pointer）已按文档删除，
+   不再参与差分。 */
 template <typename T>
 static void diff_any_type(const char *tname)
 {
@@ -488,9 +490,6 @@ static void diff_any_type(const char *tname)
 	DIFF_BOOL(is_unsigned);
 	DIFF_BOOL(is_const);
 	DIFF_BOOL(is_volatile);
-#if __cplusplus >= 201402L
-	DIFF_BOOL(is_null_pointer);
-#endif
 }
 
 /* 变换类：比较 type 身份（两边都必须能实例化；不能被实例化的类型不进本组）。 */
@@ -572,17 +571,8 @@ static void diff_extent_0_to_4(const char *tname)
 }
 
 /* ===========================================================================
- * 4. 分组检查：类属性 / is_empty / is_final / alignment_of
+ * 4. 分组检查：类属性 / is_empty / alignment_of
  * =========================================================================== */
-
-template <typename T>
-static void diff_class_only(const char *tname)
-{
-#if __cplusplus >= 201402L
-	report_value("is_final", tname, (bool)std::is_final<T>::value,
-	             (bool)cxx14::is_final<T>::value);
-#endif
-}
 
 template <typename T>
 static void diff_empty(const char *tname)
@@ -899,12 +889,11 @@ int main()
 	RUN_ANY_RVREF(FnRefQual);
 	RUN_ANY_RVREF(FnRefQualR);
 
-	/* 10.2 类属性 / is_empty / is_final */
+	/* 10.2 类属性 / is_empty */
 #define RUN_CLASS(Ty)                                                         \
 	do                                                                        \
 	{                                                                         \
 		diff_empty<Ty>(#Ty);                                                  \
-		diff_class_only<Ty>(#Ty);                                             \
 	} while (0)
 	RUN_CLASS(TyEmpty);
 	RUN_CLASS(TyNonEmpty);
@@ -920,16 +909,6 @@ int main()
 	RUN_CLASS(TyEmptyFinal);
 	RUN_CLASS(TyFinalDerived);
 	RUN_CLASS(TyAligned16);
-
-	/* is_final 对非类类型（std 合法且为假） */
-	report_value("is_final", "int", (bool)std::is_final<int>::value,
-	             (bool)cxx14::is_final<int>::value);
-	report_value("is_final", "int*", (bool)std::is_final<int *>::value,
-	             (bool)cxx14::is_final<int *>::value);
-	report_value("is_final", "void", (bool)std::is_final<void>::value,
-	             (bool)cxx14::is_final<void>::value);
-	report_value("is_final", "enum", (bool)std::is_final<TyPlainEnum>::value,
-	             (bool)cxx14::is_final<TyPlainEnum>::value);
 
 	/* 10.3 alignment_of（完整对象/标量类型） */
 #define RUN_ALIGN(Ty) diff_alignment<Ty>(#Ty);
@@ -1166,38 +1145,9 @@ int main()
 			report_type("conditional<false>", "conditional");
 	}
 
-#if __cplusplus > 201402L
-	/* 10.10 C++17 逻辑运算（本库为 1~5 元定长模拟） */
-	++g_checks;
-	if ((bool)std::conjunction<std::true_type>::value
-	    != (bool)cxx14::conjunction<cxx14::true_type>::value)
-		report_value("conjunction", "1arg", true, false);
-	++g_checks;
-	if ((bool)std::conjunction<std::true_type, std::false_type>::value
-	    != (bool)cxx14::conjunction<cxx14::true_type,
-	                               cxx14::false_type>::value)
-		report_value("conjunction", "2arg", true, false);
-	++g_checks;
-	if ((bool)std::conjunction<std::true_type, std::true_type,
-	                           std::true_type>::value
-	    != (bool)cxx14::conjunction<cxx14::true_type, cxx14::true_type,
-	                               cxx14::true_type>::value)
-		report_value("conjunction", "3arg", true, false);
-	++g_checks;
-	if ((bool)std::disjunction<std::false_type, std::true_type>::value
-	    != (bool)cxx14::disjunction<cxx14::false_type,
-	                                cxx14::true_type>::value)
-		report_value("disjunction", "2arg", true, false);
-	++g_checks;
-	if ((bool)std::negation<std::true_type>::value
-	    != (bool)cxx14::negation<cxx14::true_type>::value)
-		report_value("negation", "true", true, false);
-	/* bool_constant 身份（C++17 起 std 才提供） */
-	++g_checks;
-	if (!std::is_same<std::bool_constant<true>,
-	                  std::integral_constant<bool, true> >::value)
-		report_type("std::bool_constant sanity", "bool_constant");
-#endif
+	/* 10.10 C++17 逻辑运算（conjunction/disjunction/negation 与
+	   std::bool_constant）不在本库目标范围（C++14 口径，C++17 及以后排除），
+	   2026-12 合规清理已删除，无差分项。 */
 
 	/* 10.11 汇总 */
 	std::printf("\n差分统计：checks=%d mismatch=%d known=%d\n", g_checks,

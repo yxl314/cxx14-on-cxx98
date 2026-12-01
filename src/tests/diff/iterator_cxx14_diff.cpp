@@ -264,7 +264,11 @@ static void diff_streams()
 }
 
 // ---------------------------------------------------------------------------
-// 5. 范围访问（C++14 std::begin/end/size/empty/data vs cxx14 同名）
+// 5. 范围访问（C++14 std::begin/end/rbegin/rend vs cxx14 同名）
+//
+// 注：非成员 size/empty/data 是 C++17 设施，本库按“C++17 及以后排除”口径
+// **不提供**（负向测试 neg_iterator_nonmember_{size,empty,data}.cpp 固化），
+// 故 cxx14 侧用 end-begin / begin==end / 成员 size() 作等价可观察量对照。
 // ---------------------------------------------------------------------------
 static void diff_range()
 {
@@ -274,33 +278,32 @@ static void diff_range()
   obs(oc, (long)(cxx14::end(arr) - cxx14::begin(arr)));
   obs(os, (long)(std::rbegin(arr) - std::rend(arr)));
   obs(oc, (long)(cxx14::rbegin(arr) - cxx14::rend(arr)));
-  // std::size/std::empty 是 C++17；C++14 差分用 end-begin / begin==end 作对照。
   obs(os, (long)(std::end(arr) - std::begin(arr)));
-  obs(oc, (long)cxx14::size(arr));
+  obs(oc, (long)(cxx14::end(arr) - cxx14::begin(arr)));
   obs(os, (long)(std::begin(arr) == std::end(arr)));
-  obs(oc, (long)cxx14::empty(arr));
+  obs(oc, (long)(cxx14::begin(arr) == cxx14::end(arr)));
   compare("range.array", os, oc);
 
   std::vector<int> sv(4, 7);
   cxx14::vector<int> cv(4, 7);
   os.clear(); oc.clear();
   obs(os, (long)(std::end(sv) - std::begin(sv)));
-  obs(oc, (long)cxx14::size(cv));
+  obs(oc, (long)(cxx14::end(cv) - cxx14::begin(cv)));
   obs(os, (long)*std::begin(sv));
   obs(oc, (long)*cxx14::begin(cv));
   obs(os, (long)(std::end(sv) - std::begin(sv)));
   obs(oc, (long)(cxx14::end(cv) - cxx14::begin(cv)));
   obs(os, (long)(std::begin(sv) == std::end(sv)));
-  obs(oc, (long)cxx14::empty(cv));
+  obs(oc, (long)(cxx14::begin(cv) == cxx14::end(cv)));
   compare("range.container", os, oc);
 
   std::vector<int> se;
   cxx14::vector<int> ce;
   os.clear(); oc.clear();
   obs(os, (long)(std::begin(se) == std::end(se)));
-  obs(oc, (long)cxx14::empty(ce));
+  obs(oc, (long)(cxx14::begin(ce) == cxx14::end(ce)));
   obs(os, (long)(std::end(se) - std::begin(se)));
-  obs(oc, (long)cxx14::size(ce));
+  obs(oc, (long)(cxx14::end(ce) - cxx14::begin(ce)));
   compare("range.empty", os, oc);
 }
 

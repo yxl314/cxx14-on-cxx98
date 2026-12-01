@@ -32,7 +32,7 @@
 //
 // 来源：GCC 6.4 libstdc++ `bits/unordered_set.h`（1436 行，third_party 只读
 // 参考）。本文件取其 **unordered_set 部分**（GCC 同文件还定义
-// unordered_multiset，本库由 unordered_map 任务族负责，不在本文件范围）。
+// unordered_multiset，见 unordered_multiset.hpp）。
 // 保留类名 `unordered_set`、全部公开类型别名/成员名/重载形状/文档注释与
 // 声明顺序；底层直接复用 `detail/container/hashtable.hpp` 的 `_Hashtable`
 // （只读，不修改）。
@@ -65,7 +65,7 @@
 //     `get_allocator().max_size()` 近似（值类型计数的上界；GCC 用节点分配器，
 //     数值可能更大，文档化差异）。
 //
-// 与 GCC 源的可观察差异（详见 docs/容器_set_对齐.md）：
+// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
 //   - 无 noexcept/constexpr；无 initializer_list 形制；
 //   - tag 元素插入是拷贝语义；容器 tag 移动不拷贝元素；
 //   - cache-hash 固定开启（节点多存 hash code）；
@@ -74,6 +74,15 @@
 //     插入可能触发 rehash）。
 // ===========================================================================
 
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
+//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
+//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
+//      右值推导）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
+//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 #ifndef _CXX14_CONTAINER_UNORDERED_SET_HPP
 #define _CXX14_CONTAINER_UNORDERED_SET_HPP 1
 
@@ -194,6 +203,32 @@ namespace cxx14
 		      const key_equal& __eql = key_equal(),
 		      const allocator_type& __a = allocator_type())
 	: _M_h(__first, __last, __n, __hf, __eql, __a)
+	{ }
+
+      /**
+       *  @brief  Range constructor with allocator argument（C++11 面）。
+       *  @param  __first  An input iterator.
+       *  @param  __last  An input iterator.
+       *  @param  __n  Minimal initial number of buckets.
+       *  @param  __a  An allocator object.
+       *
+       *  cxx14 适配：GCC 6.4 bits/unordered_set.h 的 C++11 分支提供
+       *  (first,last,n,a) 与 (first,last,n,hf,a) 两个 allocator-extended
+       *  范围构造；本包装层按完整形参版本转发（hasher/key_equal 取默认值），
+       *  语义等价。
+       */
+      template<typename _InputIterator>
+	unordered_set(_InputIterator __first, _InputIterator __last,
+		      size_type __n, const allocator_type& __a)
+	: _M_h(__first, __last, __n, hasher(), key_equal(), __a)
+	{ }
+
+      /// Range constructor with hasher and allocator arguments（C++11 面）。
+      template<typename _InputIterator>
+	unordered_set(_InputIterator __first, _InputIterator __last,
+		      size_type __n, const hasher& __hf,
+		      const allocator_type& __a)
+	: _M_h(__first, __last, __n, __hf, key_equal(), __a)
 	{ }
 
       /// Copy constructor.

@@ -50,7 +50,7 @@
 //     cxx14::tag<T> / rvalue<T> / move / fwd / move_if_noexcept；
 //   - constexpr/noexcept/=default/=delete/using 别名/auto/decltype/变参展开
 //     按 C++98 改写；allocator-extended 构造（uses_allocator）为 C++11 设施，
-//     本轮跳过并在 docs/tuple_utility_对齐.md 矩阵记录；
+//     本轮跳过并在 docs/cxx14差分-02-STL.md 矩阵记录；
 //   - initializer_list / C++17 以下新增接口不实现（矩阵记录）。
 //
 // 边界：tuple 元数 0~8；get 的右值形态用 `tag<tuple<...> >` 载体表达（见 get
@@ -250,7 +250,7 @@ struct __is_empty_non_tuple<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
 
 template <typename _Tp>
 struct __empty_not_final
-    : bool_constant<is_class<_Tp>::value && !is_const<_Tp>::value &&
+    : integral_constant<bool, is_class<_Tp>::value && !is_const<_Tp>::value &&
                     !is_volatile<_Tp>::value &&
                     __is_empty_non_tuple<_Tp>::value>
 {

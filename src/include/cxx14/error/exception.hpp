@@ -39,7 +39,7 @@
 #include <cxx14/move/move.hpp>
 // Itanium C++ ABI 的自包含最小声明（_Unwind_Exception 布局 + __cxa_* 原型 +
 // 特性宏 CXX14_HAS_ITANIUM_EH）。本头不再包含 libgcc 的 unwinder 头、
-// libstdc++ 的 C++ ABI 头；详见该头注释与 docs/异常传播_ItaniumABI自包含.md。
+// libstdc++ 的 C++ ABI 头；详见该头注释与 docs/cxx14差分-02-STL.md。
 #include <cxx14/detail/exception/abi.hpp>
 
 namespace cxx14
@@ -47,15 +47,18 @@ namespace cxx14
 
 // 让 `cxx14::exception` 可直接用作 C++98 标准异常基类（对齐 GCC 的
 // std::exception 公开面；不重复定义）。
+//
+// D 类（不提供，P6 红线）：`uncaught_exception()`（C++17 废弃/C++20 移除）、
+// `unexpected` / `unexpected_handler` / `set_unexpected`（C++11 废弃/C++17
+// 移除）一律不实现、不转发、不 using —— 负向测试
+// neg_exception_uncaught_exception.cpp / neg_exception_unexpected.cpp 覆盖。
+// 库内部（如 concurrency/condition_variable.hpp 的 GCC 原文）需要判断栈展开时
+// 直接调用宿主标准库的 `::std::uncaught_exception()`，不经由 cxx14 公共面。
 using std::exception;
 using std::bad_exception;
 using std::terminate;
-using std::uncaught_exception;
 using std::terminate_handler;
 using std::set_terminate;
-using std::unexpected_handler;
-using std::set_unexpected;
-using std::unexpected;
 
 // ---------------------------------------------------------------------------
 // Itanium C++ ABI 布局与运行库原型
@@ -354,15 +357,6 @@ make_exception_ptr(_Ex __ex) throw()
     }
 }
 
-// _GLIBCXX_RESOLVE_LIB_DEFECTS
-// 1130. copy_exception name misleading
-/// Obtain an exception_ptr pointing to a copy of the supplied object.
-/// This function is deprecated, use std::make_exception_ptr instead.
-template <typename _Ex>
-exception_ptr
-copy_exception(_Ex __ex) throw()
-{ return cxx14::make_exception_ptr<_Ex>(__ex); }
-
 // ---------------------------------------------------------------------------
 // nested_exception（GCC: bits/nested_exception.h 的 C++14 分支）
 // ---------------------------------------------------------------------------
@@ -427,7 +421,7 @@ __attribute__ ((__noreturn__)) inline void
 throw_with_nested(const _Tp &__t)
 {
   __throw_with_nested_impl(
-    __t, cxx14::bool_constant<
+    __t, cxx14::integral_constant<bool, 
 	   cxx14::is_base_of<nested_exception, _Tp>::value>());
   terminate();
 }
@@ -466,7 +460,7 @@ rethrow_if_nested(const _Ex &__ex)
 //
 // 原因：exception_ptr 的引用计数与重抛直接建立在 Itanium C++ ABI 的
 // __cxa_exception 头部布局与 __cxa_get_globals/__cxa_throw 运行库之上；
-// MSVC 的 EH 实现没有这族 ABI 符号（见 docs/异常传播_ItaniumABI自包含.md）。
+// MSVC 的 EH 实现没有这族 ABI 符号（见 docs/cxx14差分-02-STL.md）。
 // 本平台上的 <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖
 // 异常传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
 //

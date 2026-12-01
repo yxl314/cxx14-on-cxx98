@@ -3,8 +3,10 @@
 // （move_if_noexcept / swap / exchange / fwd+forward / declval 复用）
 //
 // 覆盖：
-//   * move_if_noexcept 两分支：有 tag 移动入口 -> tag<T>（移动）；否则 const T&
-//     （拷贝回退）—— 含返回类型类别的重载探针验证；
+//   * move_if_noexcept 两分支：move_traits<T>::nothrow_move 为真 -> tag<T>
+//     （移动）；否则 -> const T&（拷贝回退）—— 含返回类型类别的重载探针验证；
+//     nothrow_move 默认值由“有 tag 移动入口”自动判定，显式特化可覆盖
+//     （本测试用 move_traits 特化把“移动可能抛”的类型降级为拷贝回退）；
 //   * swap：可移动类（三次 tag 移动，零堆分配）、可拷贝类（三次拷贝交换）、
 //     数组（类元素/标量元素）、自交换；
 //   * exchange 两入口：copy 入口（旧值移动/拷贝取出 + 拷贝赋值），tag 入口
@@ -31,7 +33,7 @@
  * 匹配”（本机 g++15.2 实测 23 处，最小复现可 100% 复现）。这是编译器误报；
  * 给两侧 wrapper 标 noinline 让跨过程分析看不到 malloc/free 来源即可消除，
  * 计数与配对语义完全不变（与 move_optim_test.cpp 的 MOVE_OPT_NOINLINE 同法）。
- * 详见 docs/跨平台构建_现代编译器兼容.md。 */
+ * 详见 docs/cxx14兼容说明.md。 */
 #if defined(__GNUC__) || defined(__clang__)
 #define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
 #else
@@ -119,6 +121,50 @@ struct CopyOnly
   explicit CopyOnly(int x) : v(x) {}
 };
 
+// 有 tag 移动入口（默认 nothrow_move 自动判定为 1），但显式特化
+// move_traits::nothrow_move = 0 申报“移动可能抛”：move_if_noexcept 必须回退
+// const T&（对应 C++14 is_nothrow_move_constructible 为假时的拷贝回退）。
+struct ThrowingMovable
+{
+  int *p;
+
+  explicit ThrowingMovable(int v) : p(new int(v)) {}
+  ThrowingMovable(const ThrowingMovable &o) : p(new int(*o.p)) {}
+  ThrowingMovable(const cxx14::tag<ThrowingMovable> &o) : p(o.get().p)
+  {
+    o.get().p = 0;
+  }
+  ThrowingMovable &
+  operator=(const ThrowingMovable &o)
+  {
+    if (this != &o)
+      {
+        int *np = new int(*o.p);
+        delete p;
+        p = np;
+      }
+    return *this;
+  }
+  ThrowingMovable &
+  operator=(const cxx14::tag<ThrowingMovable> &o)
+  {
+    if (this != &o.get())
+      {
+        delete p;
+        p = o.get().p;
+        o.get().p = 0;
+      }
+    return *this;
+  }
+  ~ThrowingMovable() { delete p; }
+
+  int
+  value() const
+  {
+    return p ? *p : -1;
+  }
+};
+
 // move-only（tag 双入口；拷贝私有）：exchange tag 入口、move_if_noexcept
 // tag 分支。
 struct MoveOnly
@@ -188,6 +234,17 @@ fwd_kind(const Movable &)
   return 2;
 }
 
+int
+move_if_ne_branch_throwing(const cxx14::tag<ThrowingMovable> &)
+{
+  return 1;
+}
+int
+move_if_ne_branch_throwing(const ThrowingMovable &)
+{
+  return 2;
+}
+
 // 单跳工厂转发：形参是 tag，经 fwd 保持“可移动标记”类别交给构造函数。
 Movable
 make_forwarded(const cxx14::tag<Movable> &src)
@@ -196,6 +253,22 @@ make_forwarded(const cxx14::tag<Movable> &src)
 }
 
 } // namespace
+
+namespace cxx14
+{
+
+// 公开定制点：显式申报“移动可能抛”（nothrow_move = 0），其余转移协议直接
+// 继承 move_traits_base。move_if_noexcept 必须据此回退 const T&（拷贝）。
+template <>
+struct move_traits<ThrowingMovable> : move_traits_base<ThrowingMovable>
+{
+  enum
+  {
+    nothrow_move = 0
+  };
+};
+
+} // namespace cxx14
 
 // 全局替换 new/delete：只计数，不做其它事。
 CXX14_TEST_ALLOC_NOINLINE void *
@@ -242,6 +315,28 @@ main()
     CHECK(&cr == &c);
     CopyOnly d(cxx14::move_if_noexcept(c)); // 消费：拷贝
     CHECK(d.v == 12 && c.v == 12);
+  }
+
+  // ---- 2b) move_if_noexcept：move_traits 显式定制（nothrow_move = 0） -----
+  {
+    // 默认值：有 tag 移动入口 -> 自动申报“不抛”；无 tag 入口 -> 0。
+    CHECK(cxx14::move_traits<Movable>::nothrow_move == 1);
+    CHECK(cxx14::move_traits<CopyOnly>::nothrow_move == 0);
+    // 特化后：即使有 tag 入口，也按“移动可能抛”回退拷贝。
+    CHECK(cxx14::move_traits<ThrowingMovable>::nothrow_move == 0);
+
+    ThrowingMovable tm(13);
+    CHECK(move_if_ne_branch_throwing(cxx14::move_if_noexcept(tm)) == 2);
+    const ThrowingMovable &ctm = cxx14::move_if_noexcept(tm);
+    CHECK(&ctm == &tm);                  // 只返回 const T&，不标记移动
+    ThrowingMovable copy(cxx14::move_if_noexcept(tm)); // 消费：拷贝构造
+    CHECK(copy.value() == 13 && tm.value() == 13);     // 源未被搬空
+
+    // 定制点只影响“扩容回退”决策；显式 cxx14::move 仍走移动。
+    cxx14::tag<ThrowingMovable> tg(cxx14::move(tm));
+    CHECK(move_if_ne_branch_throwing(tg) == 1); // 类别探针：tag 重载可区分
+    ThrowingMovable moved(tg);
+    CHECK(moved.value() == 13 && tm.value() == -1);
   }
 
   // ---- 3) swap：可移动类型 -> 三次 tag 移动，零堆分配 --------------------

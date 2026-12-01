@@ -18,21 +18,21 @@
 | 编译器要求 | 只需支持 **C++98** 的编译器；**三端验证**：本机 Ubuntu g++ 15.2.0 / clang++ 21.1.8、Windows MSYS2 UCRT64 g++ 16.2.0、el6 CentOS 6.10 **GCC 4.4.7 + GCC 9.1.1**，均 **0 警告** |
 | 库形态 | header-only + 一个版本标识 TU，无第三方依赖 |
 | 头文件布局 | **模块化两级公开面**：伞头 `<cxx14/cxx14.hpp>` → **17 个模块聚合头**（type_traits / move / variadic / atomic / error / chrono / tuple / utility / functional / iterator / container / smart_ptr / bitset / typeindex / memory / algorithm / concurrency）→ 细头 / `<cxx14/detail/>`；共 **86 个 `.hpp`**；`check_layout.py` 机器守卫（ctest `layout_guard`） |
-| 基础模块 | 类型萃取（**不用编译器内建 trait**，对齐 C++14 `<type_traits>`：59 个公开名等价/近似实现、62 项明确不模拟，1853 行）、移动语义（tag/rvalue 就地存储载体 + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + C++14 移动语义能力，954 行）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子（**按 GCC 6.4 C++14 源重做**：`<atomic>`+`atomic_base.h`+`atomic_lockfree_defines.h` 三头逐段改造，三后端（内建/`__sync_*`/锁池）、37 别名、10 个锁宏、全部自由函数/栅栏 + `atomic_futex`，3502 行；同源 4.7%→58.4%） |
+| 基础模块 | 类型萃取（**B 类优先编译器内建、无内建回退近似**，对齐 C++14 `<type_traits>`：A 类 88 个公开名等价实现、B 类 22 个有边界近似（详见文档矩阵），3234 行）、移动语义（tag/rvalue 就地存储载体 + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤128 + C++14 移动语义能力，954 行）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子（**按 GCC 6.4 C++14 源重做 + 用户政策单序化**：`<atomic>`+`atomic_base.h`+`atomic_lockfree_defines.h` 三头逐段改造；**只提供 seq_cst（含 CAS 失败序）、去除 `memory_order`/`*_explicit`/`volatile` 原子接口/公开 fence**；三后端（内建/`__sync_*`/锁池）统一 seq_cst；37 别名、10 锁宏、全部自由函数 + `atomic_futex`；政策与偏差见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)、[`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)） |
 | 容器 | 六个容器全部按 **C++14 编译器选中的分支**落地为 C++98：`vector`/`vector<bool>`/`array`、`list`/`forward_list`、`deque`、`map`/`multimap`/`unordered_map`、`set`/`multiset`/`unordered_set`、`stack`/`queue`/`priority_queue`；底层为按 GCC C++14 分支重做的 `tree.hpp` / `hashtable.hpp` / `hashtable_policy.hpp` + 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
-| 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按 §0 口径从 GCC 6.4 C++14 分支逐段拷贝改造（move/variadic 模块落地），见 [`docs/STL与并发_缺口盘点.md`](docs/STL与并发_缺口盘点.md) |
+| 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按 §0 口径从 GCC 6.4 C++14 分支逐段拷贝改造（move/variadic 模块落地），见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | STL 六组件补齐 | **Algorithms**（77 名字/97 签名 + numeric）、**Iterators**（stream/move/insert 迭代器 + begin/end/size/data）、**Function Objects**（函数对象全家 + 透明形态 + invoke/result_of/reference_wrapper/mem_fn/bind/function）、**Adapters**（bind/mem_fn/function/refwrapper + 容器/迭代器适配器）、**Allocators**（allocator/allocator_traits 完整版/uses_allocator/pointer_traits/align）、**Containers 余项**（`bitset`、`tuple`、`typeindex`）；另补 `<chrono>`/`<ratio>`/`<system_error>`/`<exception_ptr>` |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | C++14 分支口径统一（本轮） | tree / vector+array / deque / list+forward_list 四个容器任务 + 适配器复核（stack/queue/priority_queue，删除 C++14 本没有的 6 个 `priority_queue` 比较运算符）；逐条分支矩阵：tree **33**、vector+array **67**、deque **43**、list+forward_list **44**、适配器 **23**——见下方矩阵文档索引 |
-| 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证 74/74 自测全过**）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控。门禁：`probe_std_deps.py`（S1–S11；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/标准库依赖与可移植性.md`](docs/标准库依赖与可移植性.md) |
-| 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/容器保真度审计.md`](docs/容器保真度审计.md) 与 [`docs/STL与并发_缺口盘点.md`](docs/STL与并发_缺口盘点.md)） |
-| GCC 原生测试 | **137 个测试：PASS 72 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）33**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 用适配副本重放 **74/74 PASS** |
-| 本项目自测 | **74 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **78/78**（74 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` 4 个 gate）；**el6 双编译器 71/71 全过、0 警告**；Windows **69/69**（并发运行时 4 用例按已知边界跳过，见 [`docs/跨平台构建_现代编译器兼容.md`](docs/跨平台构建_现代编译器兼容.md) §8） |
+| 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证 74/74 自测全过**）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控。门禁：`probe_std_deps.py`（S1–S11；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
+| GCC 原生测试 | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 用适配副本重放 **74/74 PASS** |
+| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **82/82**（74 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` 4 个 gate）；**el6 双编译器 71/71 全过、0 警告**；Windows **69/69**（并发运行时 4 用例按已知边界跳过，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §8） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
-| 负向测试 | `src/tests/negative/` **124** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **124/124 全过**，见 [`docs/负向测试.md`](docs/负向测试.md) |
-| 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/缺陷排查与修复_汇总.md`](docs/缺陷排查与修复_汇总.md) |
+| 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 本轮修复（第四轮） | 见下方「本轮 C++14 口径统一与三端修复」 |
-| 工具链 | cxx_tools（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`，三端能力矩阵与实测见 [`docs/工具链_cxx_tools接入.md`](docs/工具链_cxx_tools接入.md) |
+| 工具链 | cxx_tools（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`，三端能力矩阵与实测见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 ## 本轮 C++14 口径统一与三端修复
 
@@ -42,15 +42,15 @@
 
 | 任务 | 分支 | 覆盖 | 交付/证据 |
 |---|---|---|---|
-| tree | `feat/cxx14-tree` | `bits/stl_tree.h` 33 处 | [`docs/容器_tree_C++14分支矩阵.md`](docs/容器_tree_C++14分支矩阵.md)（改写 12 / 跳过 4 / 等价 17） |
-| vector + array | `feat/cxx14-vector` | `stl_vector.h` + `vector.tcc` + `stl_bvector.h` + `array` 共 67 处 | [`docs/容器_vector_array_C++14分支矩阵.md`](docs/容器_vector_array_C++14分支矩阵.md)；含 `vector<bool>(n)` 未初始化位 UB 修复（-O2 偶发 FAIL 根因） |
-| deque | `feat/cxx14-deque` | `stl_deque.h` + `deque.tcc` 共 43 处 | [`docs/容器_deque_C++14分支矩阵.md`](docs/容器_deque_C++14分支矩阵.md) |
-| list + forward_list | `feat/cxx14-list` | `stl_list.h` + `list.tcc` 共 44 处（forward_list 无 `__cplusplus` 分支） | [`docs/容器_list_C++14分支矩阵.md`](docs/容器_list_C++14分支矩阵.md) |
-| 适配器复核 | `feat/cxx14-adaptor` | stack/queue/priority_queue 共 23 个条件项 | [`docs/容器_stack_queue_C++14分支矩阵.md`](docs/容器_stack_queue_C++14分支矩阵.md)；stack/queue 等价保留，priority_queue 删除 C++14 不提供的 6 个比较运算符 |
-| 三端现代编译器 | `feat/platform-modern` | 本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7 三端 0 警告可用 | [`docs/跨平台构建_现代编译器兼容.md`](docs/跨平台构建_现代编译器兼容.md) |
-| cxx_tools 接入 | `feat/cxx-tools-config` | `config/` 配置 + 包装脚本 + 三端实测 | [`docs/工具链_cxx_tools接入.md`](docs/工具链_cxx_tools接入.md) |
+| tree | `feat/cxx14-tree` | `bits/stl_tree.h` 33 处 | [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md)（改写 12 / 跳过 4 / 等价 17） |
+| vector + array | `feat/cxx14-vector` | `stl_vector.h` + `vector.tcc` + `stl_bvector.h` + `array` 共 67 处 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)；含 `vector<bool>(n)` 未初始化位 UB 修复（-O2 偶发 FAIL 根因） |
+| deque | `feat/cxx14-deque` | `stl_deque.h` + `deque.tcc` 共 43 处 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| list + forward_list | `feat/cxx14-list` | `stl_list.h` + `list.tcc` 共 44 处（forward_list 无 `__cplusplus` 分支） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 适配器复核 | `feat/cxx14-adaptor` | stack/queue/priority_queue 共 23 个条件项 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)；stack/queue 等价保留，priority_queue 删除 C++14 不提供的 6 个比较运算符 |
+| 三端现代编译器 | `feat/platform-modern` | 本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7 三端 0 警告可用 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| cxx_tools 接入 | `feat/cxx-tools-config` | `config/` 配置 + 包装脚本 + 三端实测 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**本轮代码修复清单**（根因/修复/回归证据详见 [`docs/缺陷排查与修复_汇总.md`](docs/缺陷排查与修复_汇总.md) §4.1）：
+**本轮代码修复清单**（根因/修复/回归证据详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §4.1）：
 
 1. `vector<bool>(n)` / `(n, alloc)` 构造未初始化位（真实 UB；`-O2` 下 `container_vector_test` 偶发 FAIL）→ 两处构造整字清零；
 2. 本机 g++15.2 的 23 处 `-Wmismatched-new-delete` **GCC 误报**（替换的全局 `new/delete` 被 IPA 只看一半）→ 测试脚手架两侧 `noinline` 包装，不改库头、不加 `-Wno-*`；
@@ -69,13 +69,13 @@
 
 | # | 任务 | 真 bug | 新增测试 | 负向 | 缺陷报告 |
 |---|---|---|---|---|---|
-| 1 | `type_traits`（std 差分 5236 项） | 6（`is_signed` 浮点、混合省略号/cv 函数类型、`decay` 硬错误、`extent` 无界数组、`wchar_t` 映射） | 差分 TU + 68 断言 | +2 | [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) |
-| 2 | `atomic`（指针算术/签名/锁路 CAS） | 1（函数指针/不完整类型指针算术被 GCC 静默放行） | 7 TU + 压力 | +3 | [`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md) |
-| 3 | `move`（载体生命周期/swap/随机序列） | 7（枚举/成员指针/函数左值 move、空载体 release、二次 destroy、数组/const swap、自交换 exchange） | 4 TU（含 24000 步随机序列） | +3 | [`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
-| 4 | `variadic`（typelist/tuple/construct） | 6（`index_of` 惰性、cv 查询、引用折叠、tuple 引用成员 swap、9 元负例假通过） | 6 TU | — | [`docs/可变参数模块_缺陷排查.md`](docs/可变参数模块_缺陷排查.md) |
-| 5 | `unique_ptr`（花式指针/异常安全） | 3（类花式指针不可析构、移动构造删除器抛出泄漏、g++9 `nullptr` 告警） | 3 TU + C++14 差分 | — | [`docs/unique_ptr_缺陷排查.md`](docs/unique_ptr_缺陷排查.md) |
-| 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/shared_ptr_缺陷排查.md`](docs/shared_ptr_缺陷排查.md) |
-| 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `tests/cross/` 探针 + `tools/probe/` 8 脚本 | — | [`docs/跨模块_adversarial_探测报告.md`](docs/跨模块_adversarial_探测报告.md) |
+| 1 | `type_traits`（std 差分 5236 项） | 6（`is_signed` 浮点、混合省略号/cv 函数类型、`decay` 硬错误、`extent` 无界数组、`wchar_t` 映射） | 差分 TU + 68 断言 | +2 | [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) |
+| 2 | `atomic`（指针算术/签名/锁路 CAS） | 1（函数指针/不完整类型指针算术被 GCC 静默放行） | 7 TU + 压力 | +3 | [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) |
+| 3 | `move`（载体生命周期/swap/随机序列） | 7（枚举/成员指针/函数左值 move、空载体 release、二次 destroy、数组/const swap、自交换 exchange） | 4 TU（含 24000 步随机序列） | +3 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 4 | `variadic`（typelist/tuple/construct） | 6（`index_of` 惰性、cv 查询、引用折叠、tuple 引用成员 swap、9 元负例假通过） | 6 TU | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 5 | `unique_ptr`（花式指针/异常安全） | 3（类花式指针不可析构、移动构造删除器抛出泄漏、g++9 `nullptr` 告警） | 3 TU + C++14 差分 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `tests/cross/` 探针 + `tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 **已知边界（不是移植 bug）**：`atomic<带 padding 类型>`（如 `long double`）在锁路
 `compare_exchange` 按对象表示 `memcmp`，会读取未初始化 padding——这与 GCC 6.4 参考实现
@@ -93,8 +93,8 @@ uninitialised 提示；已记录在汇总文档 §5，按"完全对齐参考实�
 | el6 | CentOS 6.10 x86_64（4 核） | **g++ 4.4.7**（系统，`__sync` 后端）+ **`/usr/local/bin/g++-9` = GCC 9.1.1**（`__atomic` 现代前端）、python3.11 3.11.11、valgrind 3.8.1、cmake3 3.6.1 | 老编译器权威门禁（双编译器 `src/tools/el6_ci.py` 等价 ctest 全门禁） |
 
 0 警告口径统一为 `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic`（Windows 为 CMake Release +
-同 warning 口径）。三端数据与复现命令见 [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md)（三端验证报告，
-文件名保留历史链接）与 [`docs/跨平台构建_现代编译器兼容.md`](docs/跨平台构建_现代编译器兼容.md)。
+同 warning 口径）。三端数据与复现命令见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)（三端验证报告，
+文件名保留历史链接）与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)。
 
 ### 本轮最终门禁实测（本轮收尾 main，见 `git log -1`）
 
@@ -150,7 +150,7 @@ cxx-audit      -c config/audit.toml all             # 全量审计（见下）
 （**0 error / 8146 条警告 / 55 个编译 TU**——C++98 移植代码的历史噪声）；compat
 （**220 条候选**）与 cpd（**142 组**）是**全仓历史基线**（规则/阈值对全部历史代码生效），
 不是本轮回归（audit 退出码 1 只源于这两条全仓基线）。完整字段说明与三端能力矩阵见
-[`docs/工具链_cxx_tools接入.md`](docs/工具链_cxx_tools接入.md)。
+[`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)。
 
 ## 目录
 
@@ -215,9 +215,9 @@ python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # 
 
 | 模块 | 对齐对象 | 规模与结果 | 文档 |
 |---|---|---|---|
-| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → **1853 行**；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) |
-| `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → **3502 行**；**按 GCC 6.4 C++14 分支逐段重做**（同源严格率 4.7%→58.4%）；`__atomic_base`/`atomic<T>`/整型指针特化/`atomic_flag`/栅栏/锁宏全部按原文结构，三后端不变；新增 `atomic_futex`（35.3%/51.8%）与 `atomic_std_diff_test` 差分；见 [`docs/atomic_GCC源改造.md`](docs/atomic_GCC源改造.md) |
-| `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → **954 行**；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) |
+| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → **3234 行**；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) |
+| `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → **3502 行**；**按 GCC 6.4 C++14 分支逐段重做**（同源严格率 4.7%→58.4%）；`__atomic_base`/`atomic<T>`/整型指针特化/`atomic_flag`/栅栏/锁宏全部按原文结构，三后端不变；新增 `atomic_futex`（35.3%/51.8%）与 `atomic_std_diff_test` 差分；见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) |
+| `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → **954 行**；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 三模块保持既有严格契约与门禁：`port_audit` 结构覆盖 4/4 OK（保留率 59.7%~84.3%）、
 GCC 原生测试 **72/72 PASS**（FAIL-LIB 0）、负向 **124** 例、布局守卫通过、
@@ -266,43 +266,44 @@ GCC 9.1.1 双编译器）：**71 个自测 TU 全部 0 警告通过**，`diamond
 
 | 文档 | 内容 |
 |---|---|
-| [`docs/移植说明.md`](docs/移植说明.md) | 移植原则、头文件布局、C++14 接口对齐、三端验证流程、third_party 垫片登记 |
-| [`docs/el6_gcc44验证.md`](docs/el6_gcc44验证.md) | **三端验证报告**（本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7+g++9.1.1；保留 el6 历史数据） |
-| [`docs/跨平台构建_现代编译器兼容.md`](docs/跨平台构建_现代编译器兼容.md) | 本轮 platform 任务：Windows/本机现代编译器适配修复与三端实测 |
-| [`docs/工具链_cxx_tools接入.md`](docs/工具链_cxx_tools接入.md) | cxx-ci / cxx-audit / cxx-standardize 的配置、命令、三端能力矩阵与基线 |
-| [`docs/负向测试.md`](docs/负向测试.md) | 124 个「必须编译失败」用例的规格、加固判定与三端结果 |
-| [`docs/缺陷排查与修复_汇总.md`](docs/缺陷排查与修复_汇总.md) | 第三轮 26 缺陷汇总 + **本轮（第四轮）修复清单**与验证 |
-| [`docs/容器_tree_C++14分支矩阵.md`](docs/容器_tree_C++14分支矩阵.md) | tree：stl_tree.h 33 处 `#if/#elif` 逐条矩阵 |
-| [`docs/容器_vector_array_C++14分支矩阵.md`](docs/容器_vector_array_C++14分支矩阵.md) | vector/vector\<bool\>/array：67 处逐条矩阵 + `vector<bool>` UB 修复 |
-| [`docs/容器_deque_C++14分支矩阵.md`](docs/容器_deque_C++14分支矩阵.md) | deque：43 处逐条矩阵 |
-| [`docs/容器_list_C++14分支矩阵.md`](docs/容器_list_C++14分支矩阵.md) | list/forward_list：44 处逐条矩阵 |
-| [`docs/容器_stack_queue_C++14分支矩阵.md`](docs/容器_stack_queue_C++14分支矩阵.md) | 适配器：23 个条件项复核矩阵 + 比较运算符删除 |
-| [`docs/容器基础设施.md`](docs/容器基础设施.md) | 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
-| [`docs/容器底层结构.md`](docs/容器底层结构.md) | 红黑树 / 哈希表底层（C++14 重做矩阵 + 5 缺陷回归） |
-| [`docs/容器_vector_array_对齐.md`](docs/容器_vector_array_对齐.md) / [`docs/容器_deque_对齐.md`](docs/容器_deque_对齐.md) / [`docs/容器_list_对齐.md`](docs/容器_list_对齐.md) / [`docs/容器_map_对齐.md`](docs/容器_map_对齐.md) / [`docs/容器_set_对齐.md`](docs/容器_set_对齐.md) / [`docs/容器_stack_queue_对齐.md`](docs/容器_stack_queue_对齐.md) | 各容器接口对齐、边界与三端验证数据 |
-| [`docs/类型萃取_C++14对齐.md`](docs/类型萃取_C++14对齐.md) / [`docs/原子模块_C++14对齐.md`](docs/原子模块_C++14对齐.md) / [`docs/移动语义_C++14能力对齐.md`](docs/移动语义_C++14能力对齐.md) / [`docs/可变参数模块_缺陷排查.md`](docs/可变参数模块_缺陷排查.md) | 基础模块 C++14 对齐与缺陷排查 |
-| [`docs/unique_ptr_缺陷排查.md`](docs/unique_ptr_缺陷排查.md) / [`docs/shared_ptr_缺陷排查.md`](docs/shared_ptr_缺陷排查.md) | 智能指针缺陷排查 |
-| [`docs/跨模块_adversarial_探测报告.md`](docs/跨模块_adversarial_探测报告.md) | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） |
-| [`docs/参考移动模块分析.md`](docs/参考移动模块分析.md) / [`docs/参考可变参数模块分析.md`](docs/参考可变参数模块分析.md) | 外部参考工程对照分析 |
-| [`docs/异常传播_ItaniumABI自包含.md`](docs/异常传播_ItaniumABI自包含.md) | `exception_ptr` 族的 Itanium ABI 自包含实现（去 `<cxxabi.h>`/`<unwind.h>`、`CXX14_HAS_ITANIUM_EH` 门控、布局实测对照、非 Itanium 降级） |
-| [`docs/标准库依赖与可移植性.md`](docs/标准库依赖与可移植性.md) | **深度扫描报告**：只依赖 C++98 标准库/编译器内建；include/token 分类、宏污染治理、ABI 运行时门控、平台层矩阵、验证命令与兼容性矩阵 |
-| [`docs/并发套件与STL补齐_总结.md`](docs/并发套件与STL补齐_总结.md) | **本轮交付总结**：任务/分支映射、验收数据、已知边界、过程中修复的缺陷 |
-| [`docs/STL与并发_缺口盘点.md`](docs/STL与并发_缺口盘点.md) | **本轮（并发 + STL 补齐）**：§0 硬性口径（GCC C++14 分支逐段拷贝 + 本库 move/variadic 落地）、任务划分、**§6 完成状态与验收总览** |
-| [`docs/并发底层_与_system_error.md`](docs/并发底层_与_system_error.md) | gthread pthread 垫片 / atomicity / system_error / exception_ptr（W1 基础设施） |
-| [`docs/concurrency_thread_对齐.md`](docs/concurrency_thread_对齐.md) / [`docs/concurrency_mutex_对齐.md`](docs/concurrency_mutex_对齐.md) / [`docs/concurrency_condition_variable_对齐.md`](docs/concurrency_condition_variable_对齐.md) / [`docs/concurrency_future_对齐.md`](docs/concurrency_future_对齐.md) | 并发四组件的 GCC 源→保留/改写/跳过矩阵、gthread 映射、压力/valgrind 数据与已知边界 |
-| [`docs/atomic_GCC源改造.md`](docs/atomic_GCC源改造.md) | `atomic` 按 GCC 6.4 C++14 源重做（同源 4.7%→58.4%）、`atomic_futex`、三后端矩阵 |
-| [`docs/chrono_ratio_对齐.md`](docs/chrono_ratio_对齐.md) | `<chrono>`/`<ratio>` 改造与 clocks 后端 |
-| [`docs/tuple_utility_对齐.md`](docs/tuple_utility_对齐.md) | `<tuple>`/`<utility>`（含 `index_sequence`）与 `tuple_size`/`pair` 合并方案 |
-| [`docs/functional_对齐.md`](docs/functional_对齐.md) | `<functional>`：函数对象全家/透明形态/invoke/result_of/reference_wrapper/mem_fn/boot/`function`（与 ext_shim/less 的合并方案） |
-| [`docs/iterator_对齐.md`](docs/iterator_对齐.md) / [`docs/bitset_typeindex_对齐.md`](docs/bitset_typeindex_对齐.md) / [`docs/memory_allocator_对齐.md`](docs/memory_allocator_对齐.md) / [`docs/algorithm_numeric_对齐.md`](docs/algorithm_numeric_对齐.md) | STL 六组件补齐的逐模块矩阵与差分/门禁数据 |
-| [`docs/待办事项.md`](docs/待办事项.md) | 本轮收尾状态与交接清单 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 移植原则、头文件布局、C++14 接口对齐、三端验证流程、third_party 垫片登记 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **三端验证报告**（本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7+g++9.1.1；保留 el6 历史数据） |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 本轮 platform 任务：Windows/本机现代编译器适配修复与三端实测 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | cxx-ci / cxx-audit / cxx-standardize 的配置、命令、三端能力矩阵与基线 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 124 个「必须编译失败」用例的规格、加固判定与三端结果 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 第三轮 26 缺陷汇总 + **本轮（第四轮）修复清单**与验证 |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | tree：stl_tree.h 33 处 `#if/#elif` 逐条矩阵 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | vector/vector\<bool\>/array：67 处逐条矩阵 + `vector<bool>` UB 修复 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | deque：43 处逐条矩阵 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | list/forward_list：44 处逐条矩阵 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 适配器：23 个条件项复核矩阵 + 比较运算符删除 |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | 红黑树 / 哈希表底层（C++14 重做矩阵 + 5 缺陷回归） |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 各容器接口对齐、边界与三端验证数据 |
+| [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 基础模块 C++14 对齐与缺陷排查 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 智能指针缺陷排查 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) / [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 外部参考工程对照分析 |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | `exception_ptr` 族的 Itanium ABI 自包含实现（去 `<cxxabi.h>`/`<unwind.h>`、`CXX14_HAS_ITANIUM_EH` 门控、布局实测对照、非 Itanium 降级） |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **深度扫描报告**：只依赖 C++98 标准库/编译器内建；include/token 分类、宏污染治理、ABI 运行时门控、平台层矩阵、验证命令与兼容性矩阵 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **本轮交付总结**：任务/分支映射、验收数据、已知边界、过程中修复的缺陷 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **本轮（并发 + STL 补齐）**：§0 硬性口径（GCC C++14 分支逐段拷贝 + 本库 move/variadic 落地）、任务划分、**§6 完成状态与验收总览** |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | gthread pthread 垫片 / atomicity / system_error / exception_ptr（W1 基础设施） |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | 并发四组件的 GCC 源→保留/改写/跳过矩阵、gthread 映射、压力/valgrind 数据与已知边界 |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | **原子模块政策 v1（用户决策）**：单一内存序 seq_cst（删除 memory_order/order 形参/全部 *_explicit/volatile 原子接口/公开 fence）、公开 API 契约、内部实现要求、测试/负向清单、probe S12 门禁、三端验证矩阵 |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | `atomic` 按 GCC 6.4 C++14 源重做（同源 4.7%→58.4%）、`atomic_futex`、三后端矩阵 |
+| [`docs/cxx14差分-05-时间.md`](docs/cxx14差分-05-时间.md) | `<chrono>`/`<ratio>` 改造与 clocks 后端 |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | `<tuple>`/`<utility>`（含 `index_sequence`）与 `tuple_size`/`pair` 合并方案 |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | `<functional>`：函数对象全家/透明形态/invoke/result_of/reference_wrapper/mem_fn/boot/`function`（与 ext_shim/less 的合并方案） |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) / [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) / [`docs/cxx14差分-03-智能指针.md`](docs/cxx14差分-03-智能指针.md) / [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | STL 六组件补齐的逐模块矩阵与差分/门禁数据 |
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 本轮收尾状态与交接清单 |
 
 ## 工作流约定（三端 + pad 只做 git）
 
 - **唯一真实 git 源：honor 主机（192.168.5.30，仓库
   `/home/honor/桌面/code/cxx14_on_cxx98`）**，只允许 git 操作；**禁止在 honor 上编译/运行
   任何被测代码**（F2FS 的 `.git/objects/**/.l2s.tmp_*` 是对象存储，**绝不能删/移**，
-  见 [`docs/仓库维护注意事项.md`](docs/仓库维护注意事项.md)）。
+  见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)）。
 - 写入 honor 走 **worktree + 分支**：每个任务在 honor 建 `/tmp/wt-*` worktree 与 `feat/*` 分支，
   只提交自己的文件；不 push main、不 `--force`、不动别人的 worktree/分支；由 lead rebase 到
   最新集成分支后 ff 合并，最后 `feat/*` → `main`。

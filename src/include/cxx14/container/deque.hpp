@@ -70,18 +70,27 @@
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟）；
 //   - C++17 废弃接口（如旧式 allocator 成员）不实现；
 //   - C++14 口径（__cplusplus == 201402L 下选中的分支）按
-//     docs/容器_deque_C++14分支矩阵.md 逐条核对并落地：deque(n)/deque(n,alloc)
+//     docs/cxx14差分-02-STL.md 逐条核对并落地：deque(n)/deque(n,alloc)
 //     拆成「默认初始化」与「n 份拷贝」两个构造（_M_default_initialize）、
 //     resize(n) → _M_default_append、shrink_to_fit() → _M_shrink_to_fit、
 //     insert* 返回 iterator 且位置类型为 const_iterator、copy+allocator 构造。
 //
-// 与 GCC 源的可观察差异（详见 docs/容器_deque_对齐.md）：
+// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
 //   - 移动构造/移动赋值在 C++98 下不标注 noexcept；元素搬运是拷贝语义
 //     （C++98 没有移动构造，__uninitialized_move_* 用拷贝实现）；
 //   - swap/tag 移动假设两个 deque 的分配器相等（C++98 标准同样要求）；
 //   - 迭代器/引用失效语义与 GCC 6.4 完全一致（map 重分配使全部失效，
 //     首尾插入只使迭代器失效、引用保持有效等）。
 //
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
+//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
+//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
+//      右值推导）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
+//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
 // 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
 // ===========================================================================

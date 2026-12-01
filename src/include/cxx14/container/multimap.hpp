@@ -31,7 +31,7 @@
 //
 // C++11/14/17 设施处理与 map.hpp 完全一致（tag 移动、0~8 元 emplace、
 // initializer_list 与 C++17 node handle/merge 等跳过），见
-// docs/容器_map_对齐.md。multimap 没有 operator[]/at（标准规定）。
+// docs/cxx14差分-02-STL.md。multimap 没有 operator[]/at（标准规定）。
 // ===========================================================================
 #ifndef _CXX14_CONTAINER_MULTIMAP_HPP
 #define _CXX14_CONTAINER_MULTIMAP_HPP 1
@@ -595,6 +595,79 @@ template<typename _Key, typename _Tp,
     pair<const_iterator, const_iterator>
     equal_range(const key_type& __x) const
     { return _M_t.equal_range(__x); }
+
+    // ===== C++14 透明查找重载（GCC 6.4 bits/stl_multimap.h 的 C++14 分支 改造）=====
+    // B 类边界（is_transparent，C++14 标准要求）：
+    //   1) 仅当比较器带嵌套 typedef `is_transparent` 时这些模板参与重载
+    //      （C++98 用 sizeof 探针 + enable_if 实现 SFINAE；比较器不透明时
+    //      重载从候选集移除，非 key_type 实参须先转换，与 C++14 行为一致）；
+    //   2) 比较器 operator() 必须能同时接受 key_type 与查找实参的异构类型
+    //      （如自定义 transparent less；标准不提供 std::less<void> 的 C++98
+    //      等价物，使用者自行提供）；
+    //   3) 查找实参以 `const _Kt&` 传入（C++98 无完美转发，异构实参可能
+    //      多一次拷贝，语义一致）。
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      find(const _Kt& __x)
+      { return _M_t._M_find_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      find(const _Kt& __x) const
+      { return _M_t._M_find_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	size_type>::type
+      count(const _Kt& __x) const
+      { return _M_t._M_count_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      lower_bound(const _Kt& __x)
+      { return _M_t._M_lower_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      lower_bound(const _Kt& __x) const
+      { return _M_t._M_lower_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      upper_bound(const _Kt& __x)
+      { return _M_t._M_upper_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      upper_bound(const _Kt& __x) const
+      { return _M_t._M_upper_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	pair<iterator, iterator> >::type
+      equal_range(const _Kt& __x)
+      { return _M_t._M_equal_range_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	pair<const_iterator, const_iterator> >::type
+      equal_range(const _Kt& __x) const
+      { return _M_t._M_equal_range_tr(__x); }
 
     void
     swap(multimap& __x)

@@ -20,6 +20,23 @@
     消费者请包含模块聚合头（本文件）或伞头 <cxx14/cxx14.hpp>，不要直接
     包含 typelist.hpp / detail/variadic_pp.hpp 等细头。
 
+    B 类边界（对齐 docs/cxx14兼容说明.md §5 / docs/cxx14模拟-02-STL.md §4；
+    B = 部分可模拟，以下边界必须显式保留、不得假装与 C++14 等价）
+    1) 元数上限 0~8，全库统一（thread/async/bind/call_once/emplace/
+       make_shared/make_unique/packaged_task 同一上限，见兼容说明 §5.4）。
+       construct 只有 0~8 元特化，9 元及以上没有特化 → 使用处编译失败
+       （诚实不可用：不静默截断、不私扩到 16、不提供“第 9 元起丢弃”的假实现）。
+    2) 实参按 const A&（引用元素按引用）转发，不模拟转发引用/引用折叠：目标
+       构造函数必须能由 const 左值（或类型表声明的引用）绑定。要表达“移动/
+       独占”实参，把类型表该元写成 cxx14::tag<X>，调用点**显式**写
+       cxx14::move(x)（tag 构造是 explicit，不会隐式产生标记），由目标类型的
+       `T(const cxx14::tag<X>&)` 构造函数自行 get()/take()；本模块只透传不解读。
+    3) 跨 std 边界只能拷贝：construct 只把实参逐个转交给 T 的构造函数，没有
+       转发引用可保持；std 类型（std::string 等）实参按 const 左值参与构造/
+       拷贝，本模块不向 std 类型注入移动语义。
+    4) 不模拟的 C 类能力：可变参数模板语法本身、initializer_list、参数包
+       展开、引用折叠、完美转发；D 类废弃接口不提供。
+
     接口边界与已知局限见文件末尾。
 */
 
@@ -496,7 +513,13 @@ struct construct<
       （语义一致，调用点只要求 ::value / ::type）。
    8) CXX14_TYPELIST(...) 统一入口（<cxx14/detail/variadic_pp.hpp>）依赖 C99 变参宏
       扩展，仅 g++/clang++ 支持；它只是便利层，严格标准路径仍是固定元数宏
-      CXX14_TYPELIST_1..8。空表请直接写 cxx14::null_type（不提供 0 元宏）。 */
+      CXX14_TYPELIST_1..8。空表请直接写 cxx14::null_type（不提供 0 元宏）。
+   9) 预处理固有限制：CXX14_TYPELIST(...) 的实参若在展开时先展开出裸逗号
+      （如 CXX14_TYPELIST(CXX14_TYPELIST_1(int), char)），计数会把内层展开
+      后的逗号一起数进去 → 元数错算。请改用固定元数宏 CXX14_TYPELIST_2(...)，
+      或先把内层类型 typedef 掉；模板实参裸逗号（如 std::pair<int, int>）
+      同理先 typedef。上述嵌套/裸逗号边界不做模拟也不静默修正（预处理器
+      阶段无法区分“展开出的逗号”与“实参分隔逗号”）。 */
 
 /* 扩展小头：CXX14_PP_NARG / CXX14_TYPELIST(...) 等计数分派宏。
    放在末尾是因为它要用本头前面定义的 CXX14_TYPELIST_1..8；它自身无

@@ -5,7 +5,7 @@
 //       第 1427-2239 行：bad_function_call / _Nocopy_types / _Any_data /
 //       _Manager_operation / _Function_base（含 _Base_manager/_Ref_manager）/
 //       _Function_handler / function<_Res(_ArgTypes...)> / 比较与 swap。
-// C++98 词汇替换（见 docs/functional_对齐.md）：
+// C++98 词汇替换（见 docs/cxx14差分-02-STL.md）：
 //   * function<_Res(_ArgTypes...)> 变参 -> 0~8 元定长特化；
 //   * _M_invoker 的变参类型 -> 按元数定长函数指针；
 //   * 小对象优化（__is_location_invariant 判定）在 C++98 无
@@ -14,6 +14,14 @@
 //   * function(function&&) -> tag<function> 重载（O(1) 接管 _M_functor）；
 //   * noexcept/constexpr/= delete/std::forward 删除或改 tag/rvalue；
 //   * RTTI 目标查询 target/target_type 保留（typeid 可用；无 RTTI 配置见文档）。
+//
+// B 边界（docs/cxx14模拟-02-STL.md §4 “function 需类型擦除（自研）”）：本实现
+//   保留 GCC 的 _Any_data/_Manager_operation/_Function_handler 类型擦除结构，但
+//   C++98 无 is_trivially_copyable，无法判定“可就地存储”，因此 `__stored_locally`
+//   恒为 false —— **每个 function 对象的可调用体一律堆分配（无 SBO）**：
+//   存储成本 = 一次 new；拷贝 = 深拷贝（再一次 new）；调用 = 一次间接跳转。
+//   与 C++14 的差异仅限性能/内存（语义：调用、拷贝、tag 移动、空态、
+//   bad_function_call 一致）。移动构造/赋值走 tag<function> 的 O(1) 接管。
 // ===========================================================================
 #ifndef _CXX14_FUNCTIONAL_FUNCTION_HPP
 #define _CXX14_FUNCTIONAL_FUNCTION_HPP 1

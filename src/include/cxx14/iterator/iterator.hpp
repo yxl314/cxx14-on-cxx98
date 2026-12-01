@@ -25,8 +25,22 @@
 //   - 插入迭代器的 rvalue operator= → tag<value_type> 载体（由容器的 tag 重载消费）。
 //   - iostream 依赖：流迭代器使用宿主 C++98 标准库 std::basic_istream /
 //     basic_ostream / basic_streambuf（C++98 已存在；本库不重写 iostream）。
-//   - iterator 基类：C++14 分支的 reverse_iterator/插入迭代器继承它，为保持源结构
-//     本库保留（C++17 已废弃，仅作为源结构一部分，不作推荐入口）。
+//
+// 合规口径（docs/cxx14差分-02-STL.md §3/§7、docs/cxx14模拟-02-STL.md §3/§5/§6）：
+//   A（必须提供，本头已提供）：next/prev/begin/end/cbegin/cend/rbegin/rend/
+//     crbegin/crend/make_reverse_iterator/move_iterator/make_move_iterator、
+//     iterator_traits（指针/const 指针两偏特化，GCC 6.4 原文即此两特化）；
+//   B（有边界，头内注明）：
+//     - move_iterator 解引用返回 tag<T>/T（C++14 为 T&&），见 iterator_detail::
+//       __move_iterator_ref 与类内注释；插入迭代器的 tag 移动赋值同理；
+//     - 流迭代器依赖宿主 C++98 iostream（C++98 标准库已提供，本库不重写）；
+//     - iterator_traits 的 C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98
+//       alias-template 表达：采用 GCC C++98 回退分支的转发结构（行为等价，见
+//       iterator_traits 类注释）。
+//   C（不提供）：非成员 size/empty/data（GCC 6.4 同文件 C++17 分支，超出 C++14
+//     目标范围）；initializer_list 重载（无该语法）。
+//   D（不提供）：`iterator` 基类（C++17 废弃/C++20 移除，P6 红线）—— 本头不定义
+//     `cxx14::iterator`，GCC 源里继承它的自研迭代器改为直接声明五件套 typedef。
 // ===========================================================================
 #ifndef _CXX14_ITERATOR_ITERATOR_HPP
 #define _CXX14_ITERATOR_ITERATOR_HPP 1
@@ -73,7 +87,15 @@ __addressof(_Tp &__r)
 } // namespace iterator_detail
 
 // ---------------------------------------------------------------------------
-// 1. 迭代器标签 + iterator 基类（GCC: bits/stl_iterator_base_types.h）
+// 1. 迭代器标签 + iterator_traits（GCC: bits/stl_iterator_base_types.h）
+//
+// D 类（不提供）：`iterator` 基类。它在 C++14 仍存在（C++17 废弃、C++20
+//   移除），按 docs/cxx14兼容说明.md P6 与差分-02 §7 一律不实现/不转发。
+//   GCC 6.4 C++14 源里 reverse_iterator 与插入/流迭代器继承它，本移植改为
+//   由各迭代器类**直接声明五件套 typedef**（C++17 libstdc++ 的等效写法），
+//   运行时/类型行为与 C++14 完全一致；唯一差别是用户代码不能再继承
+//   `cxx14::iterator` 省 typedef（负向测试 neg_iterator_std_iterator_base.cpp
+//   证明该入口不存在）。
 // ---------------------------------------------------------------------------
 ///  Marking input iterators.
   struct input_iterator_tag { };
@@ -93,35 +115,9 @@ __addressof(_Tp &__r)
   struct random_access_iterator_tag : public bidirectional_iterator_tag { };
   //@}
 
-  /**
-   *  @brief  Common %iterator class.
-   *
-   *  This class does nothing but define nested typedefs.  %Iterator classes
-   *  can inherit from this class to save some work.  The typedefs are then
-   *  used in specializations and overloading.
-   *
-   *  In particular, there are no default implementations of requirements
-   *  such as @c operator++ and the like.  (How could there be?)
-   *
-   *  （该基类从 GCC 6.4 C++14 分支的 <iterator> 保留：reverse_iterator /
-   *    插入迭代器在 C++14 源里继承它；C++17 起 std::iterator 被废弃，本库
-   *    仅作为源结构的一部分保留，不推荐作为新代码入口，文档化。）
-  */
-  template<typename _Category, typename _Tp, typename _Distance = ::std::ptrdiff_t,
-           typename _Pointer = _Tp*, typename _Reference = _Tp&>
-    struct iterator
-    {
-      /// One of the @link iterator_tags tag types@endlink.
-      typedef _Category  iterator_category;
-      /// The type "pointed to" by the iterator.
-      typedef _Tp        value_type;
-      /// Distance between iterators is represented as this type.
-      typedef _Distance  difference_type;
-      /// This type represents a pointer-to-value_type.
-      typedef _Pointer   pointer;
-      /// This type represents a reference-to-value_type.
-      typedef _Reference reference;
-    };
+  // [D 类删除] GCC 6.4 C++14 源的 `iterator` 基类（Common %iterator class）
+  // 不提供：C++17 起废弃、C++20 移除，按 P6 红线不实现/不转发。原继承它的
+  // reverse_iterator / 插入/流迭代器改为直接声明五件套 typedef。
 
   /**
    *  @brief  Traits class for iterators.
@@ -131,22 +127,15 @@ __addressof(_Tp &__r)
    *  argument.  Specialized versions for pointers and pointers-to-const
    *  provide tighter, more correct semantics.
    *
-   *  C++98 词汇替换说明：GCC 6.4 的 C++14 分支用 SFINAE-friendly 的
-   *  __void_t 探测（缺陷 2408）；C++98 没有 alias template，无法表达同样的
-   *  alias 替换，因此采用 GCC 同文件 C++98 回退分支的转发结构（行为等价），
-   *  并保留 __iterator_traits 辅助模板（GCC 内部表的等价物）。
+   *  C++14 变更（iterator_traits 规范化）：GCC 6.4 的 C++14 分支用
+   *  SFINAE-friendly 的 `__void_t` 探测（缺陷 2408）把 iterator_traits 做成
+   *  “有全部五件套 typedef 才可见成员”；C++98 没有 alias template，无法表达
+   *  同样的别名替换，因此采用 GCC 同文件 **C++98 回退分支**的转发结构：
+   *  五件套 typedef 直接从 _Iterator 转发（行为等价），但缺成员的迭代器会在
+   *  实例化时报硬错误而非 SFINAE 静默（编译期诊断差异，属 P4 允许范围）。
+   *  不保留 GCC C++11 分支的 `__iterator_traits<_Iterator, __void_t<...>>`
+   *  内部结构（无法在 C++98 表达，留伪结构反而误导）。
   */
-  template<typename _Iterator, typename _Category, typename _Tp,
-           typename _Distance, typename _Pointer, typename _Reference>
-    struct __iterator_traits
-    {
-      typedef _Category  iterator_category;
-      typedef _Tp        value_type;
-      typedef _Distance  difference_type;
-      typedef _Pointer   pointer;
-      typedef _Reference reference;
-    };
-
   template<typename _Iterator>
     struct iterator_traits
     {
@@ -376,11 +365,6 @@ __addressof(_Tp &__r)
   */
   template<typename _Iterator>
     class reverse_iterator
-    : public iterator<typename iterator_traits<_Iterator>::iterator_category,
-		      typename iterator_traits<_Iterator>::value_type,
-		      typename iterator_traits<_Iterator>::difference_type,
-		      typename iterator_traits<_Iterator>::pointer,
-                      typename iterator_traits<_Iterator>::reference>
     {
     protected:
       _Iterator current;
@@ -388,6 +372,10 @@ __addressof(_Tp &__r)
       typedef iterator_traits<_Iterator>		__traits_type;
 
     public:
+      // D 类 `std::iterator` 基类不提供（见文件头 §1 注释）：五件套 typedef
+      // 在此直接声明（C++17 libstdc++ 的等效写法）。
+      typedef typename __traits_type::iterator_category iterator_category;
+      typedef typename __traits_type::value_type	value_type;
       typedef _Iterator					iterator_type;
       typedef typename __traits_type::difference_type	difference_type;
       typedef typename __traits_type::pointer		pointer;
@@ -693,12 +681,18 @@ __addressof(_Tp &__r)
   */
   template<typename _Container>
     class back_insert_iterator
-    : public iterator<output_iterator_tag, void, void, void, void>
     {
     protected:
       _Container* container;
 
     public:
+      // D 类 `std::iterator` 基类不提供：输出迭代器五件套直接声明。
+      typedef output_iterator_tag iterator_category;
+      typedef void                value_type;
+      typedef void                difference_type;
+      typedef void                pointer;
+      typedef void                reference;
+
       /// A nested typedef for the type of whatever container you used.
       typedef _Container          container_type;
 
@@ -776,12 +770,18 @@ __addressof(_Tp &__r)
   */
   template<typename _Container>
     class front_insert_iterator
-    : public iterator<output_iterator_tag, void, void, void, void>
     {
     protected:
       _Container* container;
 
     public:
+      // D 类 `std::iterator` 基类不提供：输出迭代器五件套直接声明。
+      typedef output_iterator_tag iterator_category;
+      typedef void                value_type;
+      typedef void                difference_type;
+      typedef void                pointer;
+      typedef void                reference;
+
       /// A nested typedef for the type of whatever container you used.
       typedef _Container          container_type;
 
@@ -862,13 +862,19 @@ __addressof(_Tp &__r)
   */
   template<typename _Container>
     class insert_iterator
-    : public iterator<output_iterator_tag, void, void, void, void>
     {
     protected:
       _Container* container;
       typename _Container::iterator iter;
 
     public:
+      // D 类 `std::iterator` 基类不提供：输出迭代器五件套直接声明。
+      typedef output_iterator_tag iterator_category;
+      typedef void                value_type;
+      typedef void                difference_type;
+      typedef void                pointer;
+      typedef void                reference;
+
       /// A nested typedef for the type of whatever container you used.
       typedef _Container          container_type;
 
@@ -1167,9 +1173,14 @@ __addressof(_Tp &__r)
   template<typename _Tp, typename _CharT = char,
            typename _Traits = ::std::char_traits<_CharT>, typename _Dist = ::std::ptrdiff_t>
     class istream_iterator
-    : public iterator<input_iterator_tag, _Tp, _Dist, const _Tp*, const _Tp&>
     {
     public:
+      // D 类 `std::iterator` 基类不提供：输入迭代器五件套直接声明。
+      typedef input_iterator_tag                      iterator_category;
+      typedef _Tp                                     value_type;
+      typedef _Dist                                   difference_type;
+      typedef const _Tp*                              pointer;
+      typedef const _Tp&                              reference;
       typedef _CharT                         char_type;
       typedef _Traits                        traits_type;
       typedef ::std::basic_istream<_CharT, _Traits> istream_type;
@@ -1266,9 +1277,14 @@ __addressof(_Tp &__r)
   template<typename _Tp, typename _CharT = char,
            typename _Traits = ::std::char_traits<_CharT> >
     class ostream_iterator
-    : public iterator<output_iterator_tag, void, void, void, void>
     {
     public:
+      // D 类 `std::iterator` 基类不提供：输出迭代器五件套直接声明。
+      typedef output_iterator_tag                    iterator_category;
+      typedef void                                   value_type;
+      typedef void                                   difference_type;
+      typedef void                                   pointer;
+      typedef void                                   reference;
       //@{
       /// Public typedef
       typedef _CharT                         char_type;
@@ -1329,12 +1345,15 @@ __addressof(_Tp &__r)
   /// Provides input iterator semantics for streambufs.
   template<typename _CharT, typename _Traits = ::std::char_traits<_CharT> >
     class istreambuf_iterator
-    : public iterator<input_iterator_tag, _CharT, typename _Traits::off_type,
-                      _CharT*,
-    // LWG 445.
-		      _CharT>
     {
     public:
+      // D 类 `std::iterator` 基类不提供：输入迭代器五件套直接声明
+      // （参考类型保留 GCC 的 LWG 445 口径：_CharT 而非 _CharT&）。
+      typedef input_iterator_tag                          iterator_category;
+      typedef _CharT                                      value_type;
+      typedef typename _Traits::off_type                  difference_type;
+      typedef _CharT*                                     pointer;
+      typedef _CharT                                      reference;
       // Types:
       //@{
       /// Public typedefs
@@ -1461,9 +1480,14 @@ __addressof(_Tp &__r)
   /// Provides output iterator semantics for streambufs.
   template<typename _CharT, typename _Traits = ::std::char_traits<_CharT> >
     class ostreambuf_iterator
-    : public iterator<output_iterator_tag, void, void, void, void>
     {
     public:
+      // D 类 `std::iterator` 基类不提供：输出迭代器五件套直接声明。
+      typedef output_iterator_tag                         iterator_category;
+      typedef void                                        value_type;
+      typedef void                                        difference_type;
+      typedef void                                        pointer;
+      typedef void                                        reference;
       // Types:
       //@{
       /// Public typedefs
@@ -1527,12 +1551,15 @@ __addressof(_Tp &__r)
 
 
   // ---------------------------------------------------------------------------
-  // 4. 范围访问自由函数（GCC: bits/range_access.h；C++14 分支 + C++17 分支）
+  // 4. 范围访问自由函数（GCC: bits/range_access.h 的 C++14 分支）
   //
-  // C++14 分支提供 begin/end/cbegin/cend/rbegin/rend/crbegin/crend；size/empty/
-  // data 位于 GCC 6.4 同文件的 C++17 分支（本任务按交付清单补齐，函数体按
-  // C++98 词汇重写：无 decltype/auto，返回类型按容器成员 typedef/数组推导）。
-  // initializer_list 重载不实现（本库无 initializer_list）。
+  // 提供 begin/end/cbegin/cend/rbegin/rend/crbegin/crend（容器 + 内建数组）。
+  // C 类（不提供，走向负向测试）：
+  //   - GCC 6.4 同文件的 C++17 分支 size/empty/data 属 C++17 设施，超出
+  //     C++14 目标范围（docs/cxx14兼容说明.md §13 “C++17 及以后一律排除”），
+  //     本库不实现 —— 负向测试 neg_iterator_nonmember_size/empty/data.cpp
+  //     证明 `cxx14::size/empty/data` 不存在；
+  //   - initializer_list 重载不实现（本库无 initializer_list）。
   // ---------------------------------------------------------------------------
 
   /**
@@ -1699,64 +1726,8 @@ __addressof(_Tp &__r)
     crend(const _Tp (&__arr)[_Nm])
     { return reverse_iterator<const _Tp*>(__arr); }
 
-  /**
-   *  @brief  Return the size of a container.
-   *  @param  __cont  Container.
-   */
-  template<typename _Container>
-    inline typename _Container::size_type
-    size(const _Container& __cont)
-    { return __cont.size(); }
-
-  /**
-   *  @brief  Return the size of an array.
-   *  @param  __array  Array.
-   */
-  template<typename _Tp, ::std::size_t _Nm>
-    inline ::std::size_t
-    size(const _Tp (&)[_Nm])
-    { return _Nm; }
-
-  /**
-   *  @brief  Return whether a container is empty.
-   *  @param  __cont  Container.
-   */
-  template<typename _Container>
-    inline bool
-    empty(const _Container& __cont)
-    { return __cont.empty(); }
-
-  /**
-   *  @brief  Return whether an array is empty (always false).
-   *  @param  __array  Container.
-   */
-  template<typename _Tp, ::std::size_t _Nm>
-    inline bool
-    empty(const _Tp (&)[_Nm])
-    { return false; }
-
-  /**
-   *  @brief  Return the data pointer of a container.
-   *  @param  __cont  Container.
-   */
-  template<typename _Container>
-    inline typename _Container::value_type*
-    data(_Container& __cont)
-    { return __cont.data(); }
-
-  template<typename _Container>
-    inline const typename _Container::value_type*
-    data(const _Container& __cont)
-    { return __cont.data(); }
-
-  /**
-   *  @brief  Return the data pointer of an array.
-   *  @param  __array  Array.
-   */
-  template<typename _Tp, ::std::size_t _Nm>
-    inline _Tp*
-    data(_Tp (&__arr)[_Nm])
-    { return __arr; }
+  // [C 类删除] GCC 6.4 bits/range_access.h 的 C++17 分支 size/empty/data
+  // 非成员函数不实现（C++17 设施；见本节头部注释与负向测试）。
 
 } // namespace cxx14
 

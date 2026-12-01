@@ -33,7 +33,7 @@
 // 来源：GCC 6.4 libstdc++ bits/hashtable_policy.h 与 src/hashtable_c++0x.cc
 // （third_party 只读参考）。P3b 保真口径：**函数体/变量名/注释顺序逐字保留**，
 // 只在 C++98 语法层面做最小替换；无法保留的行用
-// `cxx14 适配：<原因>（非 GCC 原文）` 标注（见 docs/容器底层结构.md）。
+// `cxx14 适配：<原因>（非 GCC 原文）` 标注（见 docs/cxx14差分-02-STL.md）。
 //
 // 保留的 GCC 类/算法（全部逐段对照）：
 //   _Hashtable_traits / _Hash_node_base / _Hash_node_value_base / _Hash_node /
@@ -56,6 +56,7 @@
 //     _Identity<T>/_Select1st<pair<...>> 实例化）。
 // ===========================================================================
 
+#include <algorithm>   // std::swap（C++98 标准设施；见下 ADL 适配说明）
 #include <cstddef>
 #include <new>
 
@@ -141,7 +142,40 @@ namespace __gnu_cxx
     inline typename iterator_traits<_Iterator>::difference_type
     __distance_fw(_Iterator __first, _Iterator __last,
 		  forward_iterator_tag)
-    { return distance(__first, __last); }
+    {
+      // cxx14 适配：GCC 原文在 detail 命名空间内直接调 distance，由 ADL 找到
+      // std::distance；本库的 cxx14::distance 已迁移到公开迭代器模块
+      // （<cxx14/iterator/iterator.hpp>），且容器 value_type 常为 cxx14::pair
+      // 等 cxx14 类型，非限定调用会同时命中 cxx14:: 与 std:: 两个 distance
+      // 而二义。故显式限定到本库公开名。
+      return ::cxx14::distance(__first, __last);
+    }
+
+  // cxx14 适配：GCC 原文的 __distance_fw 只有 input/forward 两个 tag 重载；
+  // 本库的 cxx14 迭代器 tag 与宿主 std tag 是两套类型，用 std::vector 等
+  // 宿主容器迭代器作为范围实参时 std::random_access_iterator_tag 不派生自
+  // cxx14::forward_iterator_tag，会无匹配。这里补：
+  //   1) std 输入迭代器 tag → 返回 0（与 GCC input 分支一致，不消费范围）；
+  //   2) 任意其它 tag 的通用回退 → 逐元素计数（只在给 hashtable 预分配桶数
+  //      时用作提示，语义不变，复杂度 O(n)）。
+  template<class _Iterator>
+    inline typename iterator_traits<_Iterator>::difference_type
+    __distance_fw(_Iterator __first, _Iterator __last,
+		  ::std::input_iterator_tag)
+    {
+      (void)__first; (void)__last;
+      return 0;
+    }
+
+  template<class _Iterator, class _Tag>
+    inline typename iterator_traits<_Iterator>::difference_type
+    __distance_fw(_Iterator __first, _Iterator __last, _Tag)
+    {
+      typename iterator_traits<_Iterator>::difference_type __n = 0;
+      for (; __first != __last; ++__first)
+	++__n;
+      return __n;
+    }
 
   template<class _Iterator>
     inline typename iterator_traits<_Iterator>::difference_type
@@ -223,9 +257,9 @@ namespace __gnu_cxx
   template<bool _Cache_hash_code, bool _Constant_iterators, bool _Unique_keys>
     struct _Hashtable_traits
     {
-      typedef cxx14::bool_constant<_Cache_hash_code> __hash_cached;
-      typedef cxx14::bool_constant<_Constant_iterators> __constant_iterators;
-      typedef cxx14::bool_constant<_Unique_keys> __unique_keys;
+      typedef cxx14::integral_constant<bool, _Cache_hash_code> __hash_cached;
+      typedef cxx14::integral_constant<bool, _Constant_iterators> __constant_iterators;
+      typedef cxx14::integral_constant<bool, _Unique_keys> __unique_keys;
     };
 
 // ---------------------------------------------------------------------------
@@ -742,8 +776,11 @@ namespace __gnu_cxx
       void
       _M_swap(_Hash_code_base& __x)
       {
-	swap(_M_extract(), __x._M_extract());
-	swap(_M_ranged_hash(), __x._M_ranged_hash());
+	// cxx14 适配：GCC 原文的非限定 swap 由 ADL 命中 std::swap；本库
+	// cxx14::swap（move 模块）也是候选，节点/哈希器模板实参含 cxx14
+	// 类型时 ADL 会同时找到两者而二义，故显式写 std::swap。
+	::std::swap(_M_extract(), __x._M_extract());
+	::std::swap(_M_ranged_hash(), __x._M_ranged_hash());
       }
 
       const _ExtractKey&
@@ -833,9 +870,9 @@ namespace __gnu_cxx
       void
       _M_swap(_Hash_code_base& __x)
       {
-	swap(_M_extract(), __x._M_extract());
-	swap(_M_h1(), __x._M_h1());
-	swap(_M_h2(), __x._M_h2());
+	::std::swap(_M_extract(), __x._M_extract());
+	::std::swap(_M_h1(), __x._M_h1());
+	::std::swap(_M_h2(), __x._M_h2());
       }
 
       const _ExtractKey&
@@ -921,9 +958,9 @@ namespace __gnu_cxx
       void
       _M_swap(_Hash_code_base& __x)
       {
-	swap(_M_extract(), __x._M_extract());
-	swap(_M_h1(), __x._M_h1());
-	swap(_M_h2(), __x._M_h2());
+	::std::swap(_M_extract(), __x._M_extract());
+	::std::swap(_M_h1(), __x._M_h1());
+	::std::swap(_M_h2(), __x._M_h2());
       }
 
       const _ExtractKey&
@@ -1473,7 +1510,10 @@ namespace __detail
     {
       typename __node_alloc_traits::pointer __nptr
 	= __node_alloc_traits::allocate(_M_node_allocator(), 1);
-      __node_type* __n = __addressof(*__nptr);
+      // cxx14 适配：GCC 原文用 std::__addressof；本库同名函数在
+      // cxx14::detail::container，必须限定调用——否则节点类型含 std 类型
+      // （如 std::string）时 ADL 会同时找到 std::__addressof 而二义。
+      __node_type* __n = ::cxx14::detail::container::__addressof(*__nptr);
       try
 	{
 	  __value_alloc_type __a(_M_node_allocator());
@@ -1518,7 +1558,7 @@ namespace __detail
 
       typename __bucket_alloc_traits::pointer __ptr
 	= __bucket_alloc_traits::allocate(__alloc, __n);
-      __bucket_type* __p = __addressof(*__ptr);
+      __bucket_type* __p = ::cxx14::detail::container::__addressof(*__ptr);
       __builtin_memset(__p, 0, __n * sizeof(__bucket_type));
       return __p;
     }

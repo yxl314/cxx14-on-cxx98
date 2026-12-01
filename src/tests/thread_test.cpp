@@ -17,7 +17,7 @@
 //      sleep_until；
 //   8) C++14 差分（仅当本 TU 以 C++14 编译器模式重编时启用）：与真实
 //      std::thread 并发计数一致、hardware_concurrency 一致、sleep 行为一致
-//      （见 docs/concurrency_thread_对齐.md，el6 g++-9 -std=c++14 入口）。
+//      （见 docs/cxx14差分-04-并发套件.md，el6 g++-9 -std=c++14 入口）。
 //
 // 编译（el6）：g++ -std=c++98 -O2 -pthread -Wall -Wextra -pedantic
 //              -I src/include src/tests/thread_test.cpp -o t && ./t

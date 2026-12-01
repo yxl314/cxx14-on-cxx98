@@ -6,7 +6,7 @@
 //       第 254-265 行为 C++17 公开 invoke（C++14 编译器不编译该分支），
 //       本移植按任务要求把内部 __invoke 提升为公开 cxx14::invoke（供
 //       thread/async/bind/refwrap 使用），类名/调用分派标签逐字保留。
-// C++98 词汇替换（见 docs/functional_对齐.md）：
+// C++98 词汇替换（见 docs/cxx14差分-02-STL.md）：
 //   * 变参 _Args&&... -> 0~8 元定长重载（CXX14_FUNCTIONAL_MAX_ARGS = 8）；
 //   * 转发引用 -> 可调用对象按 _Fn& / const _Fn& 两种引用形态，
 //     实参按左值引用（C++98 无完美转发，无法绑定右值实参；需要移动时由调用方显式用

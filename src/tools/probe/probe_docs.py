@@ -37,9 +37,9 @@ from common import (ProbeResult, add_common_args, compilers, main_guard,
 # ---------------------------------------------------------------------------
 # 收尾口径常量（改代码/文档前先跑本脚本；这些值必须与 README 的承诺一致）
 # ---------------------------------------------------------------------------
-EXPECT_TESTS = 74            # src/tests/*.cpp（顶层自测 TU）
+EXPECT_TESTS = 78            # src/tests/*.cpp（顶层自测 TU）
 EXPECT_CTEST_GATES = 4       # gcc_tests / layout_guard / negative_tests / std_deps_guard
-EXPECT_NEGATIVE = 124         # src/tests/negative/*.cpp
+EXPECT_NEGATIVE = 216         # src/tests/negative/*.cpp
 EXPECT_HEADERS = 86          # src/include/cxx14/**/*.hpp
 EXPECT_AGGREGATES = 17        # 模块聚合头
 EXPECT_GCC = (137, 72, 0, 32, 33)  # total / PASS / FAIL-LIB / SKIP-CXX11 / SKIP-HARD
@@ -326,8 +326,8 @@ def main() -> int:
         "unique_ptr", "shared_ptr", "weak_ptr", "enable_shared_from_this",
         "owner_less", "default_delete", "bad_weak_ptr", "make_shared",
         "allocate_shared", "make_unique", "move_if_noexcept", "exchange",
-        "atomic_thread_fence", "atomic_signal_fence", "memory_order",
-        "CXX14_TYPELIST", "typelist", "construct", "atomic_flag",
+        "CXX14_ATOMIC_SEQ_CST_ONLY", "compare_exchange_strong", "atomic_flag",
+        "atomic_fetch_add", "CXX14_TYPELIST", "typelist", "construct",
         "is_convertible", "_Rb_tree", "_Hashtable", "priority_queue",
         "unordered_map", "forward_list",
     ]

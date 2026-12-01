@@ -32,7 +32,7 @@ namespace functional
 {
 // GCC functional 第 270-430 行的 _Reference_wrapper_base 在 C++98 下只需
 // 弱结果类型（result_type）传播；嵌套 argument_type 探测依赖表达式 SFINAE，
-// C++98 无该能力，按「不可模拟项」跳过（见 docs/functional_对齐.md）。
+// C++98 无该能力，按「不可模拟项」跳过（见 docs/cxx14差分-02-STL.md）。
 template <typename _Tp>
 struct _Reference_wrapper_base : public _Weak_result_type<_Tp>
 {

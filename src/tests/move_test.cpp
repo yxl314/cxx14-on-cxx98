@@ -13,6 +13,10 @@
 //     ④ rvalue 载体 -> tag（零副作用，转移推迟到消费）；
 //   * move 的 const/volatile 左值降级（C++14 std::move 能力对齐）：
 //     const T& 降级返回 const T&、volatile T& 降级返回 volatile T&（no-op）；
+//   * tag 是“借用凭证”不是普通值：拷贝 tag 只复制凭证、不移动被标记对象；
+//   * 派生类移动构造按基类子对象重新打标（兼容说明 §4.3 约定 4 的本库形态）；
+//   * B 边界：tag 传给 std 容器入口时仍是“移动构造临时 + 容器拷贝”，
+//     跨 std 边界只能拷贝（本库不向 std 注入移动重载）；
 //   * 泄漏总检查（对象计数 + 缓冲分配/释放计数）。
 //
 // 负向用例（const 左值 / 字面量 / 载体拷贝初始化）**故意不放进本 TU**，
@@ -25,6 +29,7 @@
 
 #include <cxx14/move/move.hpp>
 #include <cstdio>
+#include <vector>
 
 namespace
 {
@@ -201,6 +206,58 @@ make_noncopyable(int v)
 {
   return cxx14::rvalue<NonCopyable>(new NonCopyable(v));
 }
+
+// ---------------------------------------------------------------------------
+// 派生类移动构造：C++98 下 tag<Derived> 不能跨类型转成 tag<Base>（本头已知
+// 局限），派生类要把基类子对象重新打标后再交给基类的 tag 移动构造：
+//     Base(cxx14::move(static_cast<Base&>(o.get())))
+// 兼容说明 §4.3 约定 4 的 `base(cxx14::tag<base>(o))` 形态在本库不成立。
+// ---------------------------------------------------------------------------
+class DBase
+{
+public:
+  explicit DBase(int v) : _M_v(v) { }
+
+  DBase(const DBase &o) : _M_v(o._M_v) { }
+
+  DBase(const cxx14::tag<DBase> &o) : _M_v(o.get()._M_v)
+  {
+    o.get()._M_v = -1; // 源“有效但内容未指定”
+  }
+
+  int
+  value() const
+  {
+    return _M_v;
+  }
+
+private:
+  int _M_v;
+};
+
+class DDerived : public DBase
+{
+public:
+  explicit DDerived(int v) : DBase(v), _M_q(v + 1) { }
+
+  DDerived(const DDerived &o) : DBase(o), _M_q(o._M_q) { }
+
+  // 对应 C++14 的 DDerived(DDerived&& o) : DBase(std::move(o)), _M_q(o._M_q)
+  DDerived(const cxx14::tag<DDerived> &o)
+    : DBase(cxx14::move(static_cast<DBase &>(o.get()))), _M_q(o.get()._M_q)
+  {
+    o.get()._M_q = -1;
+  }
+
+  int
+  q() const
+  {
+    return _M_q;
+  }
+
+private:
+  int _M_q;
+};
 
 } // namespace
 
@@ -489,6 +546,50 @@ main()
     volatile Buffer &vr = cxx14::move(vb); // 降级：同址 no-op
     CHECK(&vr == &b);
     CHECK(b.value() == 97);
+  }
+  CHECK(g_obj_live == 0);
+
+  // ---- 8.10) tag 是借用凭证：拷贝 tag 不触发移动 ------------------------
+  {
+    int live_before = g_obj_live;
+    Buffer a(98);
+    cxx14::tag<Buffer> t1 = cxx14::move(a);
+    cxx14::tag<Buffer> t2 = t1;   // copy-init 拷贝标记
+    cxx14::tag<Buffer> t3(t1);    // 直接初始化拷贝标记
+    CHECK(&t2.get() == &a && &t3.get() == &a);
+    CHECK(a.value() == 98);       // 源对象未被搬空：拷贝 tag 不是移动
+    CHECK(g_obj_live == live_before + 1); // 也没有拷贝出新的 Buffer
+
+    // 消费其中一个标记仍然是“移动同一个源对象”。
+    Buffer b(t2);
+    CHECK(b.value() == 98 && a.empty());
+  }
+  CHECK(g_obj_live == 0);
+
+  // ---- 8.11) 派生类移动构造：基类子对象重新打标后交给基类 tag 构造 ------
+  {
+    DDerived d(101);
+    DDerived e(cxx14::move(d)); // 对应 DDerived(DDerived&&)
+    CHECK(e.value() == 101 && e.q() == 102);
+    CHECK(d.value() == -1 && d.q() == -1); // 基类/派生成员都被搬空
+  }
+
+  // ---- 8.12) B 边界：tag 不触发 std 容器的移动入口（兼容说明 §4.4） ------
+  // C++98 std::vector 的 push_back 只有拷贝入口：tag 先经 Buffer 的 tag 移动
+  // 构造生成临时对象（源被搬空），再由 vector 把临时拷进容器 —— std 侧仍是
+  // 一次拷贝，本库无法向 std 注入移动重载。
+  {
+    int live_before = g_obj_live;
+    {
+      Buffer a(103);
+      std::vector<Buffer> v;
+      v.push_back(cxx14::move(a));
+      CHECK(a.empty());          // 移动确实发生：源对象被搬空
+      CHECK(v.size() == 1);
+      CHECK(v[0].value() == 103); // 容器拿到的是拷贝后的内容
+      CHECK(g_obj_live == live_before + 2); // a 的空壳 + 容器内对象
+    }
+    CHECK(g_obj_live == live_before);
   }
   CHECK(g_obj_live == 0);
 

@@ -15,7 +15,7 @@
 //
 //   伞头                     <cxx14/cxx14.hpp>            <- 使用者包含这个
 //     └─ 模块聚合头（6 个）
-//        <cxx14/type_traits/type_traits.hpp>   类型萃取（纯 C++98，不用内建 trait）
+//        <cxx14/type_traits/type_traits.hpp>   类型萃取（B 类优先编译器内建、无内建回退近似，见头注释）
 //        <cxx14/move/move.hpp>                 移动语义（tag / rvalue / move）
 //        <cxx14/variadic/variadic.hpp>         可变参数模拟（typelist + construct）
 //        <cxx14/atomic/atomic.hpp>             原子与锁（GCC/Clang 内建 + 锁退化）
@@ -49,7 +49,7 @@
 #include <cxx14/concurrency/concurrency.hpp>
 // 容器聚合头放在 smart_ptr 之前：容器支撑层提供 cxx14::hash 主模板定义，
 // smart_ptr 的 unique_ptr.hpp 只声明主模板并定义 hash<T*> 偏特化，先定义主
-// 模板、后声明偏特化是 C++98 合法顺序（见 docs/容器基础设施.md §6）。
+// 模板、后声明偏特化是 C++98 合法顺序（见 docs/cxx14差分-02-STL.md §6）。
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>

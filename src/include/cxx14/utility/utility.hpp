@@ -46,7 +46,7 @@
 //   - GCC <utility> 的 pair piecewise 构造（pair(piecewise_construct_t,
 //     tuple<_Args1...>, tuple<_Args2...>)）需要 tuple 模块与 C++11 变参，
 //     且本库 pair 位于容器支撑层（不在本任务写范围）；本轮跳过并在
-//     docs/tuple_utility_对齐.md 矩阵记录。
+//     docs/cxx14差分-02-STL.md 矩阵记录。
 //   - initializer_list 不实现；C++17 以下新增接口不实现。
 // ===========================================================================
 

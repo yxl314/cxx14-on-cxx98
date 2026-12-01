@@ -64,16 +64,16 @@ void
 test_single_thread()
 {
   futex_t f(0);
-  CHECK(f._M_load(cxx14::memory_order_relaxed) == 0);
+  CHECK(f._M_load() == 0);
 
   // 条件已满足：立即返回，不挂起
-  f._M_load_when_equal(0, cxx14::memory_order_acquire);
-  f._M_load_when_not_equal(1, cxx14::memory_order_acquire);
+  f._M_load_when_equal(0);
+  f._M_load_when_not_equal(1);
 
   // 超时路径：值不会变成 5，必须在 ~50ms 后返回 false
   futex_ll t0 = now_ns();
   bool ok = f._M_load_when_equal_for(
-      5, cxx14::memory_order_acquire, 50 * 1000 * 1000);
+      5, 50 * 1000 * 1000);
   futex_ll elapsed_ms = (now_ns() - t0) / (futex_ll)1000000;
   CHECK(!ok);
   CHECK(elapsed_ms >= 30); // 确实等过（允许调度误差）
@@ -81,25 +81,25 @@ test_single_thread()
   // until 超时路径（绝对单调时钟纳秒）
   t0 = now_ns();
   bool ok2 = f._M_load_when_equal_until(
-      6, cxx14::memory_order_acquire, now_ns() + 20 * 1000 * 1000);
+      6, now_ns() + 20 * 1000 * 1000);
   CHECK(!ok2);
   CHECK((now_ns() - t0) / (futex_ll)1000000 >= 10);
 
   // store + notify：置为 7 后条件立即满足
-  f._M_store_notify_all(7, cxx14::memory_order_release);
-  CHECK(f._M_load(cxx14::memory_order_acquire) == 7);
-  CHECK(f._M_load_when_equal_until(7, cxx14::memory_order_acquire,
+  f._M_store_notify_all(7);
+  CHECK(f._M_load() == 7);
+  CHECK(f._M_load_when_equal_until(7,
                                    now_ns() + 10 * 1000 * 1000));
-  CHECK(f._M_load_when_not_equal(8, cxx14::memory_order_acquire) == 7);
+  CHECK(f._M_load_when_not_equal(8) == 7);
 
   // GCC 8+ 兼容别名（单线程快速路径）
-  f._M_wait(7, cxx14::memory_order_acquire);
-  CHECK(f._M_wait_until(7, cxx14::memory_order_acquire,
+  f._M_wait(7);
+  CHECK(f._M_wait_until(7,
                         now_ns() + 10 * 1000 * 1000));
-  f._M_store_notify_all(9, cxx14::memory_order_release);
+  f._M_store_notify_all(9);
   f._M_notify_one();
   f._M_notify_all();
-  CHECK(f._M_load(cxx14::memory_order_relaxed) == 9);
+  CHECK(f._M_load() == 9);
 }
 
 // ---------------------------------------------------------------------------
@@ -120,10 +120,10 @@ waiter(void *arg)
   WaiterArgs *a = static_cast<WaiterArgs *>(arg);
   if (a->use_timeout)
     a->result = a->futex->_M_load_when_equal_for(
-        a->want, cxx14::memory_order_acquire, 200 * 1000 * 1000);
+        a->want, 200 * 1000 * 1000);
   else
     {
-      a->futex->_M_load_when_equal(a->want, cxx14::memory_order_acquire);
+      a->futex->_M_load_when_equal(a->want);
       a->result = true;
     }
   a->returned = true;
@@ -144,11 +144,11 @@ test_two_threads()
   pthread_t t;
   CHECK(::pthread_create(&t, 0, &waiter, &a) == 0);
   sleep_ms(30); // 让等待方进入 futex/condvar 等待
-  f._M_store_notify_all(42, cxx14::memory_order_release);
+  f._M_store_notify_all(42);
   ::pthread_join(t, 0);
   CHECK(a.returned);
   CHECK(a.result);
-  CHECK(f._M_load(cxx14::memory_order_acquire) == 42);
+  CHECK(f._M_load() == 42);
 
   // 超时路径（等待方自己超时返回 false，不挂死）
   futex_t g(0);
@@ -179,7 +179,7 @@ test_two_threads()
       if (!c.use_timeout)
         {
           sleep_ms(2);
-          h._M_store_notify_all(c.want, cxx14::memory_order_release);
+          h._M_store_notify_all(c.want);
         }
       ::pthread_join(t, 0);
       CHECK(c.returned);

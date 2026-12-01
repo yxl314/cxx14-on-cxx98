@@ -155,14 +155,19 @@ test_chrono_now()
   cxx14::chrono::system_clock::time_point __t2
     = cxx14::chrono::system_clock::now();
   CHECK(__t2 >= __t1);
-  // steady_clock 在 C++14 接口上恒 is_steady；非 POSIX 分支为退化的墙钟。
-  CHECK(cxx14::chrono::steady_clock::is_steady
-        == cxx14::chrono::steady_clock::is_steady);
+  // steady_clock 只在有单调时钟源的平台提供（CXX14_CHRONO_HAS_STEADY_CLOCK；
+  // 无单调时钟平台按 C 类诚实降级，不拿墙钟冒充）——退化构建必须仍然编译。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+  CHECK(cxx14::chrono::steady_clock::is_steady);
   cxx14::chrono::steady_clock::time_point __s1
     = cxx14::chrono::steady_clock::now();
   cxx14::chrono::steady_clock::time_point __s2
     = cxx14::chrono::steady_clock::now();
   CHECK(__s2 >= __s1);
+#else
+  // 退化构建：steady_clock 类型不存在，这里只验证宏被正确置 0（编译期契约）。
+  CHECK(CXX14_CHRONO_HAS_STEADY_CLOCK == 0);
+#endif
 }
 
 } // namespace

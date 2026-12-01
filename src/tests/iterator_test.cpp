@@ -2,17 +2,20 @@
 // iterator_test.cpp —— cxx14::<iterator> 公开模块自测
 //
 // 覆盖：
-//   1. iterator_traits / 五类 tag / iterator 基类 typedef 矩阵（指针、容器迭代器、
-//      reverse_iterator、move_iterator、插入迭代器、流迭代器）
+//   1. iterator_traits / 五类 tag / 自研迭代器五件套 typedef 矩阵（指针、
+//      容器迭代器、reverse_iterator、move_iterator、插入迭代器、流迭代器）；
 //   2. distance/advance/next/prev 各 category（input/forward/bidirectional/random）
 //   3. reverse_iterator 完整算术与 make_reverse_iterator
 //   4. move_iterator 算术、base()、tag 载体解引用、make_move_iterator
 //   5. 插入迭代器：back/front/insert_iterator + 三个工厂函数（含 tag 移动赋值）
 //   6. 流迭代器：istream_iterator / ostream_iterator / istreambuf_iterator /
 //      ostreambuf_iterator（宿主 C++98 iostream seam）
-//   7. 范围访问自由函数 begin/end/cbegin/cend/rbegin/rend/crbegin/crend/
-//      size/empty/data（数组 + 容器；C++98 容器无 data() 时不使用）
-//   8. 与真实 std:: 迭代器设施的可观察语义对照（同一 TU 内 C++98 可用部分）
+//   7. 范围访问自由函数 begin/end/cbegin/cend/rbegin/rend/crbegin/crend
+//      （数组 + 容器）。C 类：C++17 非成员 size/empty/data 不提供，负向测试
+//      neg_iterator_nonmember_{size,empty,data}.cpp 覆盖；
+//   8. 与真实 std:: 迭代器设施的可观察语义对照（同一 TU 内 C++98 可用部分）。
+// 合规备注：D 类 `std::iterator` 基类不提供，负向测试
+//   neg_iterator_std_iterator_base.cpp 覆盖。
 // ===========================================================================
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/container/container.hpp>
@@ -101,21 +104,29 @@ static void test_traits()
   CHECK_TYPE(cxx14::move_iterator<int*>::value_type, int);
   CHECK_TYPE(cxx14::move_iterator<int*>::difference_type, std::ptrdiff_t);
 
-  // iterator 基类（C++14 分支保留；C++17 废弃但 reverse_iterator/插入迭代器继承它）
-  typedef cxx14::iterator<cxx14::input_iterator_tag, int> InputBase;
-  InputBase base;
-  CHECK_TYPE(InputBase::iterator_category, cxx14::input_iterator_tag);
-  CHECK_TYPE(InputBase::value_type, int);
-  CHECK_TYPE(InputBase::difference_type, std::ptrdiff_t);
-  CHECK_TYPE(InputBase::pointer, int*);
-  CHECK_TYPE(InputBase::reference, int&);
-  (void)base;
-
-  // __iterator_traits 辅助表
-  typedef cxx14::__iterator_traits<int*, cxx14::random_access_iterator_tag, int,
-                                  std::ptrdiff_t, int*, int&> ITraits;
-  CHECK_TYPE(ITraits::value_type, int);
-  CHECK_TYPE(ITraits::iterator_category, cxx14::random_access_iterator_tag);
+  // iterator 基类（D 类）已删除：自研迭代器改为直接声明五件套 typedef；
+  // 负向测试 neg_iterator_std_iterator_base.cpp 证明 cxx14::iterator 不存在。
+  // 这里正向验证自研迭代器的五件套（等价于 C++14 源里继承基类得到的 typedef）。
+  typedef cxx14::back_insert_iterator<std::vector<int> > BI;
+  CHECK_TYPE(BI::iterator_category, cxx14::output_iterator_tag);
+  CHECK_TYPE(BI::value_type, void);
+  CHECK_TYPE(BI::difference_type, void);
+  CHECK_TYPE(BI::pointer, void);
+  CHECK_TYPE(BI::reference, void);
+  CHECK_TYPE(BI::container_type, std::vector<int>);
+  typedef cxx14::istream_iterator<int> ISI;
+  CHECK_TYPE(ISI::iterator_category, cxx14::input_iterator_tag);
+  CHECK_TYPE(ISI::value_type, int);
+  CHECK_TYPE(ISI::difference_type, std::ptrdiff_t);
+  CHECK_TYPE(ISI::pointer, const int*);
+  CHECK_TYPE(ISI::reference, const int&);
+  typedef cxx14::istreambuf_iterator<char> ISBI;
+  CHECK_TYPE(ISBI::iterator_category, cxx14::input_iterator_tag);
+  CHECK_TYPE(ISBI::value_type, char);
+  CHECK_TYPE(ISBI::reference, char);  // LWG 445：_CharT 而非 _CharT&
+  typedef cxx14::ostream_iterator<int> OSI;
+  CHECK_TYPE(OSI::iterator_category, cxx14::output_iterator_tag);
+  CHECK_TYPE(OSI::value_type, void);
 
   // 标签继承关系
   CHECK((cxx14::is_base_of<cxx14::input_iterator_tag,
@@ -484,14 +495,14 @@ static void test_stream_iterators()
 // ---------------------------------------------------------------------------
 static void test_range_access()
 {
+  // C 类：C++17 非成员 size/empty/data 不提供（负向测试覆盖）；本用例只验证
+  // C++14 <iterator> 的 begin/end/cbegin/cend/rbegin/rend/crbegin/crend。
   int arr[5] = {1, 2, 3, 4, 5};
   const int carr[3] = {7, 8, 9};
 
   CHECK(cxx14::begin(arr) == arr);
   CHECK(cxx14::end(arr) == arr + 5);
-  CHECK(cxx14::size(arr) == 5);
-  CHECK(!cxx14::empty(arr));
-  CHECK(cxx14::data(arr) == arr);
+  CHECK(cxx14::end(arr) - cxx14::begin(arr) == 5);
   CHECK(*cxx14::cbegin(arr) == 1);
   CHECK(cxx14::cend(arr) == arr + 5);
   CHECK(*cxx14::rbegin(arr) == 5);
@@ -505,65 +516,61 @@ static void test_range_access()
 
   CHECK(cxx14::begin(carr) == carr);
   CHECK(cxx14::end(carr) == carr + 3);
-  CHECK(cxx14::size(carr) == 3);
-  CHECK(cxx14::data(carr) == carr);
   CHECK(*cxx14::rbegin(carr) == 9);
   const int* carr_b = cxx14::begin(carr);
   CHECK(carr_b == carr);
 
-  // cxx14::array（有 data()/rbegin()）
+  // cxx14::array
   cxx14::array<int, 4> a;
   a[0] = 10; a[1] = 20; a[2] = 30; a[3] = 40;
   CHECK(cxx14::begin(a) == a.begin());
   CHECK(cxx14::end(a) == a.end());
-  CHECK(cxx14::size(a) == 4);
-  CHECK(!cxx14::empty(a));
-  CHECK(*cxx14::data(a) == 10);
+  CHECK(a.size() == 4);
+  CHECK(!a.empty());
   CHECK(*cxx14::rbegin(a) == 40);
   CHECK(*cxx14::crbegin(a) == 40);
 
-  // cxx14::vector（有 data()）
+  // cxx14::vector
   cxx14::vector<int> v;
   v.push_back(1); v.push_back(2);
-  CHECK(cxx14::size(v) == 2);
-  CHECK(!cxx14::empty(v));
+  CHECK(v.size() == 2);
+  CHECK(!v.empty());
   CHECK(*cxx14::begin(v) == 1);
-  CHECK(*cxx14::data(v) == 1);
   CHECK(*cxx14::rbegin(v) == 2);
   CHECK(cxx14::cend(v) == v.end());
+  CHECK(cxx14::end(v) - cxx14::begin(v) == 2);
 
-  // cxx14::deque / list（无 data()，只测 begin/end/size/empty/rbegin）
+  // cxx14::deque / list
   cxx14::deque<int> d(3, 5);
-  CHECK(cxx14::size(d) == 3);
-  CHECK(!cxx14::empty(d));
+  CHECK(d.size() == 3);
+  CHECK(!d.empty());
   CHECK(*cxx14::begin(d) == 5);
   CHECK(*cxx14::rbegin(d) == 5);
   cxx14::list<int> l;
-  CHECK(cxx14::empty(l));
+  CHECK(l.empty());
   l.push_back(9);
-  CHECK(cxx14::size(l) == 1);
+  CHECK(l.size() == 1);
   CHECK(*cxx14::begin(l) == 9);
 
-  // 宿主 std::vector（C++98 无 data()；begin/end/size/empty/rbegin 可用）
+  // 宿主 std::vector / std::list（容器形态 + 数组）
   std::vector<int> sv;
   sv.push_back(1); sv.push_back(2);
   CHECK(cxx14::begin(sv) == sv.begin());
   CHECK(cxx14::end(sv) == sv.end());
-  CHECK(cxx14::size(sv) == 2);
-  CHECK(!cxx14::empty(sv));
+  CHECK(sv.size() == 2);
+  CHECK(!sv.empty());
   CHECK(*cxx14::rbegin(sv) == 2);
   CHECK(*cxx14::crbegin(sv) == 2);
 
-  // std::list
   std::list<int> sl;
   sl.push_back(3);
-  CHECK(cxx14::size(sl) == 1);
+  CHECK(sl.size() == 1);
   CHECK(*cxx14::begin(sl) == 3);
 
-  // 空数组不可能（C++98），空容器：
+  // 空容器
   cxx14::deque<int> ed;
-  CHECK(cxx14::empty(ed));
-  CHECK(cxx14::size(ed) == 0);
+  CHECK(ed.empty());
+  CHECK(ed.size() == 0);
   CHECK(cxx14::begin(ed) == cxx14::end(ed));
 }
 

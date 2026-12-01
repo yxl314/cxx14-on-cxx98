@@ -10,10 +10,10 @@
     不进入“能否命中正则”的判定（GCC 4.4 会把缺头级联成 not declared 假绿）；
   * 非法正则、多条 NEG-EXPECT、NEG-LINE 缺失/重复 → MISCONFIG（不再 traceback）。
 
-原版帮助文本见 docs/负向测试.md。
+原版帮助文本见 docs/cxx14兼容说明.md。
 
 背景
-    GCC 6.4 源码里有大量 = delete、explicit、语义约束（见 docs/负向测试.md）。
+    GCC 6.4 源码里有大量 = delete、explicit、语义约束（见 docs/cxx14兼容说明.md）。
     C++98 的替代写法（private 声明 / 显式构造 / 类型表精确匹配 / 静态断言）
     如果写错方向，往往会「静默地能编过」——那比报错更危险。正向自测只能证明
     "该能用的能用"，负向测试补上另一半："该拒绝的必须拒绝，而且拒绝原因要对"。

@@ -5,7 +5,7 @@
 //       第 679-1420 行：_Placeholder / placeholders 子命名空间 / is_placeholder /
 //       is_bind_expression / _Mu / _Maybe_wrap_member_pointer / _Bind /
 //       _Bind_result / bind 重载的逐段改造。
-// C++98 词汇替换（见 docs/functional_对齐.md）：
+// C++98 词汇替换（见 docs/cxx14差分-02-STL.md）：
 //   * 变参 bind(_Func&&, _BoundArgs&&...) -> 0~8 元定长 bind 重载；
 //   * _Bind<_Functor(_Bound_args...)> 的变参签名 -> 0~8 元偏特化；类名/成员
 //     _M_f / _M_bound_args 语义保留；std::tuple 存储 -> C++98 定长槽位成员

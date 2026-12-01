@@ -48,7 +48,7 @@
 //     C++98 的 struct + `__type`（alias 不存在），语义与 GCC 相同；
 //   - `static constexpr size_t size()` -> `static const std::size_t size`；
 //   - index_sequence_for 的变参类型包 -> 单类型表形参（C++98 无变参模板）。
-// 边界见 docs/tuple_utility_对齐.md。
+// 边界见 docs/cxx14差分-02-STL.md。
 // ===========================================================================
 
 #include <cstddef>

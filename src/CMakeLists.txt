@@ -4,7 +4,7 @@ project(cxx14_smart_ptr LANGUAGES CXX)
 # cxx14::smart_ptr —— 纯 C++98 实现的 C++14 智能指针。
 #
 # 组成（模块化两级公开面，见 include/cxx14/cxx14.hpp）：
-#   include/cxx14/type_traits/type_traits.hpp   纯 C++98 类型萃取（不用编译器内建 trait）
+#   include/cxx14/type_traits/type_traits.hpp   类型萃取（B 类优先编译器内建、无内建回退近似）
 #   include/cxx14/move/move.hpp                 移动语义（tag / rvalue / move）
 #   include/cxx14/variadic/{typelist,variadic}.hpp  可变参数模拟
 #   include/cxx14/atomic/atomic.hpp             原子与锁模块（GCC/Clang 内建 + 锁退化）
@@ -39,7 +39,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     if(WIN32)
       # Windows（MSYS2 UCRT64 + winpthreads）已知边界：并发模块的**运行时**用例
       # 仍有 winpthreads 与 POSIX 线程实现差异导致的现象（待专项排查，见
-      # docs/跨平台构建_现代编译器兼容.md §8）；本平台只保证**编译通过**，
+      # docs/cxx14兼容说明.md §8）；本平台只保证**编译通过**，
       # 不注册运行用例。el6（CentOS 6.10，glibc pthread）为并发运行时权威验证端。
       if(t MATCHES "^(concurrency_gthread_test|mutex_test|condition_variable_test|thread_test|future_test)$")
         message(STATUS "WIN32: 跳过并发运行时用例 ${t}（已知边界，仅编译）")

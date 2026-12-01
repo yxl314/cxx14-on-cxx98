@@ -74,14 +74,17 @@
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟，GCC 源中这些
 //     成员位于 `__cplusplus >= 201103L` 分支）；
 //   - C++17（node handle/merge/extract/insert_return_type）与 C++20（contains）
-//     接口不实现；GCC 6.4 源中为 `__cplusplus > 201103L` 的透明查找模板同样
-//     不实现（C++14 公开面不含它们）。
+//     接口不实现；
+//   - C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent`
+//     typedef 时，find/count/lower_bound/upper_bound/equal_range 的成员模板
+//     经 SFINAE 启用（C++98 用 sizeof 探针 + enable_if 等价实现），底层走
+//     detail/container/tree.hpp 的 _M_*_tr 助手（B 类边界，见下）。
 //
 // 分配器/比较器的 C++98 适配：
 //   - `std::allocator<_Key>` → `detail::container::allocator<_Key>`；
 //   - `std::less<_Key>` → `detail::container::less<_Key>`（顶层的 cxx14::less
 //     由 smart_ptr 兼容层提供，容器聚合头在它之前被包含，故默认模板实参
-//     必须用 detail 层的同名设施；两者语义一致，见 docs/容器基础设施.md §6）；
+//     必须用 detail 层的同名设施；两者语义一致，见 docs/cxx14差分-02-STL.md §6）；
 //   - `__gnu_cxx::__alloc_traits` → `detail::container::__alloc_traits`，
 //     `__alloc_traits<A>::rebind<U>::other` → `__alloc_rebind<A, U>::type`；
 //   - `_Identity<value_type>`（GCC 由 bits/stl_function.h 提供）复用
@@ -91,7 +94,7 @@
 //     函数：拷贝+分配器版本按“指定分配器逐元素复制”实现（语义等价，复杂度
 //     O(n)）；tag 移动+分配器版本在分配器相等时 O(1) 接管，否则逐元素复制。
 //
-// 与 GCC 源的可观察差异（详见 docs/容器_set_对齐.md）：
+// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
 //   - 无 noexcept/constexpr 标注；
 //   - 无 initializer_list 形制（`multiset<int> s = {1,2}` 不可用）；
 //   - tag 元素插入是拷贝语义；容器 tag 移动不拷贝元素；
@@ -812,6 +815,79 @@ namespace cxx14
       cxx14::pair<const_iterator, const_iterator>
       equal_range(const key_type& __x) const
       { return _M_t.equal_range(__x); }
+
+      // ===== C++14 透明查找重载（GCC 6.4 bits/stl_multiset.h 的 C++14 分支 改造）=====
+      // B 类边界（is_transparent，C++14 标准要求）：
+      //   1) 仅当比较器带嵌套 typedef `is_transparent` 时这些模板参与重载
+      //      （C++98 用 sizeof 探针 + enable_if 实现 SFINAE；比较器不透明时
+      //      重载从候选集移除，非 key_type 实参须先转换，与 C++14 行为一致）；
+      //   2) 比较器 operator() 必须能同时接受 key_type 与查找实参的异构类型
+      //      （如自定义 transparent less；标准不提供 std::less<void> 的 C++98
+      //      等价物，使用者自行提供）；
+      //   3) 查找实参以 `const _Kt&` 传入（C++98 无完美转发，异构实参可能
+      //      多一次拷贝，语义一致）。
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	iterator>::type
+        find(const _Kt& __x)
+        { return _M_t._M_find_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	const_iterator>::type
+        find(const _Kt& __x) const
+        { return _M_t._M_find_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	size_type>::type
+        count(const _Kt& __x) const
+        { return _M_t._M_count_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	iterator>::type
+        lower_bound(const _Kt& __x)
+        { return _M_t._M_lower_bound_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	const_iterator>::type
+        lower_bound(const _Kt& __x) const
+        { return _M_t._M_lower_bound_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	iterator>::type
+        upper_bound(const _Kt& __x)
+        { return _M_t._M_upper_bound_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	const_iterator>::type
+        upper_bound(const _Kt& __x) const
+        { return _M_t._M_upper_bound_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	cxx14::pair<iterator, iterator> >::type
+        equal_range(const _Kt& __x)
+        { return _M_t._M_equal_range_tr(__x); }
+
+      template<typename _Kt>
+        typename ::cxx14::enable_if<
+  	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+  	cxx14::pair<const_iterator, const_iterator> >::type
+        equal_range(const _Kt& __x) const
+        { return _M_t._M_equal_range_tr(__x); }
 
       template<typename _K1, typename _C1, typename _A1>
 	friend bool

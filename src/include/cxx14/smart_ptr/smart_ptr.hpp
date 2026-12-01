@@ -27,6 +27,25 @@
 // 属库内部实现，不承诺兼容，消费者不要直接包含。
 //
 // 原始 C++14 源码与生成脚本保留在 third_party/gcc-6.4/reference/，仅作溯源。
+//
+// ---------------------------------------------------------------------------
+// 域合规摘要（依据 docs/cxx14差分-03-智能指针.md / docs/cxx14模拟-03-智能指针.md）
+//
+//   A 等价：allocator_traits / pointer_traits / uses_allocator / allocator_arg /
+//           static|dynamic|const_pointer_cast / get_deleter /
+//           uninitialized_copy_n / owner_less / hash+less 特化 / swap。
+//   B 边界：unique_ptr/shared_ptr/weak_ptr/bad_weak_ptr/enable_shared_from_this
+//           为自研实现，移动一律 cxx14::tag（不伪造 T&&），引用计数走编译器
+//           原子内建/平台锁；make_shared/allocate_shared/make_unique 变参上限
+//           0~8（9 元起负向用例固化）。
+//   C 类不提供：shared_ptr 原子接口的弱序形态（memory_order 形参 / *_explicit /
+//           volatile 重载，见 shared_ptr_atomic.hpp）。
+//   D 类不提供（负向用例固化）：auto_ptr、get_temporary_buffer /
+//           return_temporary_buffer、raw_storage_iterator、shared_ptr::unique()。
+//           例外（不新增、不承诺）：allocator<void> 与 allocator::address /
+//           construct / destroy / max_size 属 C++98 ::std::allocator 天然形态，
+//           本库复用 C++98 标准库，不视为「模拟废弃接口」。
+// ---------------------------------------------------------------------------
 // ===========================================================================
 
 #include <cxx14/version.hpp>

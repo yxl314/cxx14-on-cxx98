@@ -4,7 +4,7 @@
 // 本文件是函数对象模块的唯一公共聚合入口：伞头 <cxx14/cxx14.hpp> 经本头引入
 // 函数对象全家、适配器与 <functional> 公开设施。按 GCC 6.4 <functional> /
 // bits/stl_function.h 的 C++14 分支逐段改造，C++98 词汇替换矩阵见
-// docs/functional_对齐.md。
+// docs/cxx14差分-02-STL.md。
 //
 // 聚合内容（按 GCC 头文件顺序）：
 //   function_objects.hpp  函数对象（算术/比较/逻辑/位运算 + 透明比较/逻辑形态）

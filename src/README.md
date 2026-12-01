@@ -62,10 +62,10 @@ src/
 
 | 模块 | 内容 | 关键约束 |
 |---|---|---|
-| `type_traits/type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言；**对齐 C++14 `<type_traits>`**：59 个公开名实现、62 项记录不模拟 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似；见 [`docs/类型萃取_C++14对齐.md`](../docs/类型萃取_C++14对齐.md) |
-| `move/move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 多入口；**C++14 移动语义能力**：const/volatile 降级、`move_if_noexcept`、`fwd/forward`、`swap`、`exchange` | 移动 = `T(const tag<T>&)`；普通左值不允许 move 静默降级为拷贝；const/volatile 左值按 C++14 语义降级、消费端拒绝 move-only；见 [`docs/移动语义_C++14能力对齐.md`](../docs/移动语义_C++14能力对齐.md) |
+| `type_traits/type_traits.hpp` | 常量/逻辑/分类/变换/关系 trait、`declval`、静态断言；**对齐 C++14 `<type_traits>`**：59 个公开名实现、62 项记录不模拟 | **不使用** `__is_class`/`__is_base_of`/`__is_convertible` 等编译器内建；`is_empty` 为 `sizeof==1` 近似；见 [`docs/cxx14差分-01-类型萃取.md`](../docs/cxx14差分-01-类型萃取.md) |
+| `move/move.hpp` | `tag<T>`（调用点标记）、`rvalue<T>`（工厂载体）、`move()` 多入口；**C++14 移动语义能力**：const/volatile 降级、`move_if_noexcept`、`fwd/forward`、`swap`、`exchange` | 移动 = `T(const tag<T>&)`；普通左值不允许 move 静默降级为拷贝；const/volatile 左值按 C++14 语义降级、消费端拒绝 move-only；见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md) |
 | `variadic/` | `typelist` 算法（`typelist.hpp`）、`variadic::construct<T, TL>`（0~8 元，含 `in_place`）与 `CXX14_TYPELIST(...)`（`variadic.hpp`） | 实参按 `const&` 转发；移动实参写 `cxx14::move(x)` |
-| `atomic/atomic.hpp` | `atomic<T>`/`atomic<T*>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops`；**对齐 C++14 `<atomic>`**：37 个类型别名、10 个锁宏、全部自由函数/栅栏、`atomic_init`/`kill_dependency` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开；见 [`docs/原子模块_C++14对齐.md`](../docs/原子模块_C++14对齐.md) |
+| `atomic/atomic.hpp` | `atomic<T>`/`atomic<T*>`/`atomic_flag`/`memory_order`/`spinlock`/`lock_guard`/`refcount_ops`；**对齐 C++14 `<atomic>`**：37 个类型别名、10 个锁宏、全部自由函数/栅栏、`atomic_init`/`kill_dependency` | 后端按 `__atomic_*` → `__sync_*` → 自旋锁自动降级；32 位 8 字节原子自动避开；见 [`docs/cxx14差分-04-并发套件.md`](../docs/cxx14差分-04-并发套件.md) |
 
 ## 智能指针
 
@@ -234,7 +234,7 @@ shared_ptr/smoke）；`gcc_tests` **不注册为 ctest 用例**——它的退�
 GCC 测试集的失败仍由运行器报告体现。修完 FAIL-LIB 后可自行把它加回
 `add_test(NAME gcc_tests ...)`。
 
-> `make_unique` 的载体用法矩阵见 [`docs/移植说明.md`](../docs/移植说明.md)：
+> `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
 
 ## 验证（el6-only）
@@ -245,9 +245,9 @@ GCC 4.4.7 与 GCC 9.1.1 双编译器、`python3.11`、valgrind 3.8.1（无 CMake
 
 - 自测 TU：**39/39 PASS，0 警告**（双编译器）
 - 负向测试：**57/57 PASS**（双编译器）
-- GCC 6.4 原生套件（137 项）：**PASS 72 / FAIL-LIB 0**（双编译器各跑一遍）
+- GCC 6.4 原生套件（137 项）：**PASS 71 / FAIL-LIB 0**（双编译器各跑一遍）
 - 布局守卫 / 移植审计：通过（结构覆盖 4/4；保留率 59.7%~84.3%）
-- 缺陷排查（第三轮）与验证矩阵：见 `../docs/缺陷排查与修复_汇总.md`
+- 缺陷排查（第三轮）与验证矩阵：见 `../docs/cxx14兼容说明.md`
 
 CMake 用户仍可 `ctest`（41/41）在本机构建验证；el6 上的重点是 `el6_ci.py`。
 

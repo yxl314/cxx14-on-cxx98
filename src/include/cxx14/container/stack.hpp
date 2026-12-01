@@ -1,3 +1,12 @@
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
+//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
+//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
+//      右值推导）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
+//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 #ifndef _CXX14_CONTAINER_STACK_HPP
 #define _CXX14_CONTAINER_STACK_HPP 1
 
@@ -48,7 +57,7 @@
 //
 // C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_stack.h 逐 #if
 // 求值 __cplusplus == 201402L，确认本头即 C++14 选中分支的 C++98 落地（映射
-// 逐条见 docs/容器_stack_queue_C++14分支矩阵.md）：
+// 逐条见 docs/cxx14差分-02-STL.md）：
 //   - C++14 分支的默认构造由 `explicit stack(_Sequence&& = _Sequence())` 提供，
 //     本头拆为 `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），
 //     并另给 tag 载体承接整体移动（C++14 的隐式移动构造/赋值）；

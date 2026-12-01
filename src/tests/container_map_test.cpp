@@ -799,6 +799,20 @@ main()
     CHECK(Counted::ctors == Counted::dtors);
   }
 
+  // 17. std::string 值/std 类型回归（ADL：__addressof 曾被 std::__addressof 二义阻断）
+  {
+    cxx14::map<int, std::string> m;
+    m.insert(cxx14::make_pair(1, std::string("a")));
+    m.insert(cxx14::make_pair(2, std::string("b")));
+    CHECK(m.size() == 2 && m.find(1)->second == std::string("a"));
+    cxx14::map<int, std::string> n(m);
+    CHECK(n == m);
+    cxx14::multimap<int, std::string> mm;
+    mm.insert(cxx14::make_pair(1, std::string("x")));
+    mm.insert(cxx14::make_pair(1, std::string("y")));
+    CHECK(mm.count(1) == 2);
+  }
+
   std::printf(g_fails == 0 ? "container_map_test: PASS\n"
                            : "container_map_test: %d FAILURES\n",
               g_fails);

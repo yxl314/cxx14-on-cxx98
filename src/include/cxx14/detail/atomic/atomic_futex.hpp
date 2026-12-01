@@ -29,7 +29,7 @@
 // cxx14/detail/atomic/atomic_futex.hpp —— GCC 6.4 bits/atomic_futex.h 的 C++98 改造
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/atomic_futex.h（290 行）。
-// 口径（docs/STL与并发_缺口盘点.md §0）：按 __cplusplus == 201402L 求值，逐段
+// 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值，逐段
 // 拷贝 C++14 分支，保留 __atomic_futex_unsigned 的类名/成员名/注释/控制流；
 // 只替换 C++98 不可表达的设施。
 //
@@ -200,9 +200,9 @@ namespace atomic_futex
     { }
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load(memory_order __mo)
+    _M_load()
     {
-      return _M_data.load(__mo) & ~_Waiter_bit;
+      return _M_data.load() & ~_Waiter_bit;
     }
 
   private:
@@ -214,22 +214,21 @@ namespace atomic_futex
     // cxx14 适配：chrono::seconds/__ns → long（绝对 CLOCK_MONOTONIC 秒/纳秒）。
     unsigned
     _M_load_and_test_until(unsigned __assumed, unsigned __operand,
-	bool __equal, memory_order __mo, bool __has_timeout,
+	bool __equal, bool __has_timeout,
 	long __s, long __ns)
     {
       for (;;)
 	{
 	  // Don't bother checking the value again because we expect the caller
 	  // to have done it recently.
-	  // memory_order_relaxed is sufficient because we can rely on just the
-	  // modification order (store_notify uses an atomic RMW operation too),
-	  // and the futex syscalls synchronize between themselves.
-	  _M_data.fetch_or(_Waiter_bit, memory_order_relaxed);
+	  // cxx14（T1 单序政策）：本库只有 seq_cst 语义，fetch_or 无需 order 形参
+	  //（全栅栏强于原 memory_order_relaxed 用例；futex syscall 之间也自带同步）。
+	  _M_data.fetch_or(_Waiter_bit);
 	  bool __ret = _M_futex_wait_until((unsigned*)(void*)&_M_data,
 					   __assumed | _Waiter_bit,
 					   __has_timeout, __s, __ns);
 	  // Fetch the current value after waiting (clears _Waiter_bit).
-	  __assumed = _M_load(__mo);
+	  __assumed = _M_load();
 	  if (!__ret || ((__operand == __assumed) == __equal))
 	    return __assumed;
 	  // TODO adapt wait time
@@ -242,9 +241,9 @@ namespace atomic_futex
     // when making the call.
     unsigned
     _M_load_and_test(unsigned __assumed, unsigned __operand,
-	bool __equal, memory_order __mo)
+	bool __equal)
     {
-      return _M_load_and_test_until(__assumed, __operand, __equal, __mo,
+      return _M_load_and_test_until(__assumed, __operand, __equal,
 				    false, 0, 0);
     }
 
@@ -255,77 +254,77 @@ namespace atomic_futex
     // when making the call.
     unsigned
     _M_load_and_test_until_impl(unsigned __assumed, unsigned __operand,
-	bool __equal, memory_order __mo, __cxx14_futex_ll __atime_ns)
+	bool __equal, __cxx14_futex_ll __atime_ns)
     {
       long __s = (long)(__atime_ns / (__cxx14_futex_ll)1000000000);
       long __ns = (long)(__atime_ns % (__cxx14_futex_ll)1000000000);
-      return _M_load_and_test_until(__assumed, __operand, __equal, __mo,
+      return _M_load_and_test_until(__assumed, __operand, __equal,
 	  true, __s, __ns);
     }
 
   public:
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load_when_not_equal(unsigned __val, memory_order __mo)
+    _M_load_when_not_equal(unsigned __val)
     {
-      unsigned __i = _M_load(__mo);
+      unsigned __i = _M_load();
       if ((__i & ~_Waiter_bit) != __val)
 	return (__i & ~_Waiter_bit);
       // TODO Spin-wait first.
-      return _M_load_and_test(__i, __val, false, __mo);
+      return _M_load_and_test(__i, __val, false);
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_load_when_equal(unsigned __val, memory_order __mo)
+    _M_load_when_equal(unsigned __val)
     {
-      unsigned __i = _M_load(__mo);
+      unsigned __i = _M_load();
       if ((__i & ~_Waiter_bit) == __val)
 	return;
       // TODO Spin-wait first.
-      _M_load_and_test(__i, __val, true, __mo);
+      _M_load_and_test(__i, __val, true);
     }
 
     // Returns false iff a timeout occurred.
     // cxx14 适配：chrono::duration<_Rep,_Period> → 相对纳秒（见文件头）。
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_for(unsigned __val, memory_order __mo,
+    _M_load_when_equal_for(unsigned __val,
 	__cxx14_futex_ll __rtime_ns)
     {
       __cxx14_futex_ll __atime_ns = __cxx14_system_now_ns() + __rtime_ns;
-      return _M_load_when_equal_until(__val, __mo, __atime_ns);
+      return _M_load_when_equal_until(__val, __atime_ns);
     }
 
     // Returns false iff a timeout occurred.
     // cxx14 适配：chrono::time_point<_Clock,_Duration> / time_point<system_clock>
     // → 绝对 CLOCK_REALTIME 纳秒（见文件头）。
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_until(unsigned __val, memory_order __mo,
+    _M_load_when_equal_until(unsigned __val,
 	__cxx14_futex_ll __atime_ns)
     {
-      unsigned __i = _M_load(__mo);
+      unsigned __i = _M_load();
       if ((__i & ~_Waiter_bit) == __val)
 	return true;
       // TODO Spin-wait first.  Ignore effect on timeout.
-      __i = _M_load_and_test_until_impl(__i, __val, true, __mo, __atime_ns);
+      __i = _M_load_and_test_until_impl(__i, __val, true, __atime_ns);
       return (__i & ~_Waiter_bit) == __val;
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_store_notify_all(unsigned __val, memory_order __mo)
+    _M_store_notify_all(unsigned __val)
     {
       unsigned* __futex = (unsigned *)(void *)&_M_data;
-      if (_M_data.exchange(__val, __mo) & _Waiter_bit)
+      if (_M_data.exchange(__val) & _Waiter_bit)
 	_M_futex_notify_all(__futex);
     }
 
     // ---- GCC 8+ 名字兼容别名（非 GCC 6.4 原文；见文件头）----
     void
-    _M_wait(unsigned __old, memory_order __mo)
-    { _M_load_when_equal(__old, __mo); }
+    _M_wait(unsigned __old)
+    { _M_load_when_equal(__old); }
 
     bool
-    _M_wait_until(unsigned __old, memory_order __mo, __cxx14_futex_ll __atime_ns)
-    { return _M_load_when_equal_until(__old, __mo, __atime_ns); }
+    _M_wait_until(unsigned __old, __cxx14_futex_ll __atime_ns)
+    { return _M_load_when_equal_until(__old, __atime_ns); }
 
     void
     _M_notify_one()
@@ -350,7 +349,7 @@ namespace atomic_futex
 
   // If futexes are not available, use a mutex and a condvar to wait.
   // Because we access the data only within critical sections, all accesses
-  // are sequentially consistent; thus, we satisfy any provided memory_order.
+  // are sequentially consistent; cxx14 只保留单一 seq_cst，故不接收 order 形参。
   // cxx14 适配：GCC 用 std::mutex/std::condition_variable；本库暂无这两者，
   // 直接用 POSIX pthread（与 GCC gthread 垫片同层，见文件头）。
   template <unsigned _Waiter_bit = 0x80000000>
@@ -375,56 +374,52 @@ namespace atomic_futex
     }
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load(memory_order __mo)
+    _M_load()
     {
-      (void)__mo;
       ::pthread_mutex_lock(&_M_mutex);
-      unsigned __ret = _M_data.load(memory_order_relaxed);
+      unsigned __ret = _M_data.load();
       ::pthread_mutex_unlock(&_M_mutex);
       return __ret;
     }
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load_when_not_equal(unsigned __val, memory_order __mo)
+    _M_load_when_not_equal(unsigned __val)
     {
-      (void)__mo;
       ::pthread_mutex_lock(&_M_mutex);
-      while (_M_data.load(memory_order_relaxed) == __val)
+      while (_M_data.load() == __val)
 	::pthread_cond_wait(&_M_condvar, &_M_mutex);
-      unsigned __ret = _M_data.load(memory_order_relaxed);
+      unsigned __ret = _M_data.load();
       ::pthread_mutex_unlock(&_M_mutex);
       return __ret;
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_load_when_equal(unsigned __val, memory_order __mo)
+    _M_load_when_equal(unsigned __val)
     {
-      (void)__mo;
       ::pthread_mutex_lock(&_M_mutex);
-      while (_M_data.load(memory_order_relaxed) != __val)
+      while (_M_data.load() != __val)
 	::pthread_cond_wait(&_M_condvar, &_M_mutex);
       ::pthread_mutex_unlock(&_M_mutex);
     }
 
     // cxx14 适配：chrono::duration<_Rep,_Period> → 相对纳秒（见文件头）。
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_for(unsigned __val, memory_order __mo,
+    _M_load_when_equal_for(unsigned __val,
 	__cxx14_futex_ll __rtime_ns)
     {
       __cxx14_futex_ll __atime_ns = __cxx14_system_now_ns() + __rtime_ns;
-      return _M_load_when_equal_until(__val, __mo, __atime_ns);
+      return _M_load_when_equal_until(__val, __atime_ns);
     }
 
     // cxx14 适配：chrono::time_point<_Clock,_Duration> → 绝对 CLOCK_REALTIME
     // 纳秒；回退实现直接用该绝对时间交给 pthread_cond_timedwait。
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_until(unsigned __val, memory_order __mo,
+    _M_load_when_equal_until(unsigned __val,
 	__cxx14_futex_ll __atime_ns)
     {
-      (void)__mo;
       bool __ret = true;
       ::pthread_mutex_lock(&_M_mutex);
-      while (_M_data.load(memory_order_relaxed) != __val)
+      while (_M_data.load() != __val)
 	{
 	  __cxx14_futex_ll __left_ns = __atime_ns - __cxx14_system_now_ns();
 	  if (__left_ns <= 0)
@@ -439,7 +434,7 @@ namespace atomic_futex
 	                                      &__deadline);
 	  if (__rc == ETIMEDOUT)
 	    {
-	      __ret = _M_data.load(memory_order_relaxed) == __val;
+	      __ret = _M_data.load() == __val;
 	      break;
 	    }
 	}
@@ -448,23 +443,22 @@ namespace atomic_futex
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_store_notify_all(unsigned __val, memory_order __mo)
+    _M_store_notify_all(unsigned __val)
     {
-      (void)__mo;
       ::pthread_mutex_lock(&_M_mutex);
-      _M_data.store(__val, memory_order_relaxed);
+      _M_data.store(__val);
       ::pthread_cond_broadcast(&_M_condvar);
       ::pthread_mutex_unlock(&_M_mutex);
     }
 
     // ---- GCC 8+ 名字兼容别名（非 GCC 6.4 原文；见文件头）----
     void
-    _M_wait(unsigned __old, memory_order __mo)
-    { _M_load_when_equal(__old, __mo); }
+    _M_wait(unsigned __old)
+    { _M_load_when_equal(__old); }
 
     bool
-    _M_wait_until(unsigned __old, memory_order __mo, __cxx14_futex_ll __atime_ns)
-    { return _M_load_when_equal_until(__old, __mo, __atime_ns); }
+    _M_wait_until(unsigned __old, __cxx14_futex_ll __atime_ns)
+    { return _M_load_when_equal_until(__old, __atime_ns); }
 
     void
     _M_notify_one()
@@ -503,45 +497,45 @@ namespace atomic_futex
     { }
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load(memory_order __mo)
+    _M_load()
     {
-      return _M_data.load(__mo) & ~_Waiter_bit;
+      return _M_data.load() & ~_Waiter_bit;
     }
 
     CXX14_ALWAYS_INLINE unsigned
-    _M_load_when_not_equal(unsigned __val, memory_order __mo)
+    _M_load_when_not_equal(unsigned __val)
     {
-      unsigned __i = _M_load(__mo);
+      unsigned __i = _M_load();
       while ((__i & ~_Waiter_bit) == __val)
 	{
 	  __cxx14_busy_relax();
-	  __i = _M_load(__mo);
+	  __i = _M_load();
 	}
       return (__i & ~_Waiter_bit);
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_load_when_equal(unsigned __val, memory_order __mo)
+    _M_load_when_equal(unsigned __val)
     {
-      while (_M_load(__mo) != __val)
+      while (_M_load() != __val)
 	__cxx14_busy_relax();
     }
 
     // Returns false iff a timeout occurred.
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_for(unsigned __val, memory_order __mo,
+    _M_load_when_equal_for(unsigned __val,
 	__cxx14_futex_ll __rtime_ns)
     {
       __cxx14_futex_ll __atime_ns = __cxx14_system_now_ns() + __rtime_ns;
-      return _M_load_when_equal_until(__val, __mo, __atime_ns);
+      return _M_load_when_equal_until(__val, __atime_ns);
     }
 
     // Returns false iff a timeout occurred（绝对系统时钟纳秒；秒级精度）。
     CXX14_ALWAYS_INLINE bool
-    _M_load_when_equal_until(unsigned __val, memory_order __mo,
+    _M_load_when_equal_until(unsigned __val,
 	__cxx14_futex_ll __atime_ns)
     {
-      while (_M_load(__mo) != __val)
+      while (_M_load() != __val)
 	{
 	  if (__cxx14_system_now_ns() >= __atime_ns)
 	    return false;
@@ -551,17 +545,17 @@ namespace atomic_futex
     }
 
     CXX14_ALWAYS_INLINE void
-    _M_store_notify_all(unsigned __val, memory_order __mo)
-    { _M_data.store(__val, __mo); }
+    _M_store_notify_all(unsigned __val)
+    { _M_data.store(__val); }
 
     // ---- GCC 8+ 名字兼容别名（非 GCC 6.4 原文；见文件头）----
     void
-    _M_wait(unsigned __old, memory_order __mo)
-    { _M_load_when_equal(__old, __mo); }
+    _M_wait(unsigned __old)
+    { _M_load_when_equal(__old); }
 
     bool
-    _M_wait_until(unsigned __old, memory_order __mo, __cxx14_futex_ll __atime_ns)
-    { return _M_load_when_equal_until(__old, __mo, __atime_ns); }
+    _M_wait_until(unsigned __old, __cxx14_futex_ll __atime_ns)
+    { return _M_load_when_equal_until(__old, __atime_ns); }
 
     void
     _M_notify_one()

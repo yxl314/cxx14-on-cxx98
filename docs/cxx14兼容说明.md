@@ -48,7 +48,7 @@
 | 右值引用 / 移动语义 | `T&&`、`std::move`、`std::forward` | `cxx14::tag<T>` 载体 + `cxx14::move(x)` | ⚠️ 部分（运行时一致，语法不同） |
 | 可变参数模板 | `template<class... A> f(A&&...)` | `typelist` + `variadic::construct` 0~8 元 + 宏生成定长重载 | ⚠️ 部分（上限 8） |
 | 强类型枚举 | `enum class E : int {}` | `struct E { enum _enum {...}; }` + 隐式转换 + 位运算重载 | ⚠️ 部分（近类型安全） |
-| `nullptr` / `nullptr_t` | `nullptr`、`nullptr_t` | `0`（**不提供假 `nullptr_t` 对象**） | ❌ 接口不可模拟（用 0 替代） |
+| `nullptr` / `nullptr_t` | `nullptr`、`nullptr_t` | `0`（**公开面不提供承诺**；内部 detail 替身仅用于逐字保留 GCC 源，见 §7.1） | ❌ 接口不可模拟（用 0 替代） |
 | `constexpr` | `constexpr T f() {}` / `constexpr T v = ...` | 普通函数 / `static const` / 枚举常量 | ⚠️ 仅运行时一致，无编译期求值 |
 | `noexcept` | `noexcept`、`noexcept(expr)` | `throw()`（C++98 异常规格）或删除 | ⚠️ 部分（`noexcept(expr)` 不可表达） |
 | `= delete` | `f() = delete;` | 私有声明 + 不定义 | ✅ |
@@ -118,13 +118,15 @@ template <class T>
 inline tag<T> move(T& x) { return tag<T>(x); }
 
 // 需要返回载体本身时（工厂/中转用）
+// 注意：实现（src/include/cxx14/move/move.hpp 的 rvalue<T>）为
+//   就地存储 + 构造即窃取 + 未消费析构回收；get() 返回 T&；不要求 T 可拷贝。
+// 上面“拷贝持有 / const T& get()”只是语义示意，以实现为准。
 template <class T>
 struct rvalue
 {
-  explicit rvalue(const T& x) : _M_x(x) {}
-  const T& get() const { return _M_x; }
-private:
-  T _M_x;   // 就地存储
+  explicit rvalue(T& x);      // 构造即窃取
+  T& get() const;            // 取用（可再次作为 tag 来源）
+  // 复制即转移；未消费则析构回收
 };
 
 } // namespace cxx14
@@ -186,8 +188,9 @@ public:
 2. 移动构造/赋值**不**标 `noexcept`（C++98 只有 `throw()`；是否标 `throw()` 与 C++14 的
    `noexcept` 语义不完全等价，见 §7.3，按 GCC 原文决定）；
 3. 移动后源对象必须处于「可析构、可赋值」状态；
-4. 派生类移动构造需调用基类的 `tag` 构造：`base(cxx14::move(o))` 不能直接用，
-   要写成 `base(cxx14::tag<base>(o))` 或提供 `using base::base` 的手工转发。
+4. 派生类移动构造需调用基类的 `tag` 构造：`tag` 不提供 `Derived&→Base&` 的隐式转换，
+   `base(cxx14::tag<base>(o))` **不可行**；正确写法是先取基类左值再打标签：
+   `base(cxx14::move(static_cast<Base&>(o.get())))`（见 `move.hpp` 已知局限）。
 
 ### 4.4 调用点
 
@@ -199,9 +202,15 @@ container.push_back(cxx14::move(x));
 p = cxx14::unique_ptr<T>(cxx14::move(q));
 ```
 
-**不要**指望 `cxx14::tag<T>` 能自动被 `std::` 类型消费——`std::vector::push_back` 只接受
-`const T&`/`T&&`，`tag` 是另一个类型，会被当作普通对象拷贝。跨 std 边界时只能拷贝
-（这是 C++98 的硬边界，见 [`cxx14模拟-02-STL.md`](cxx14模拟-02-STL.md) §2）。
+**不要**指望 `cxx14::tag<T>` 能自动被 `std::` 类型消费。实测（`std::vector::push_back(cxx14::move(x))`）：
+
+| 情形 | 实际行为 |
+|---|---|
+| `T` 可拷贝且实现了 `T(const tag<T>&)` | 可编译：先经 tag 构造临时（源被搬空），再由容器拷贝一次（比 C++14 多一次拷贝） |
+| move-only `T`（无拷贝） | **诚实编译失败**（std 容器要求拷贝） |
+
+即：「tag 不触发 std 的移动入口、跨 std 边界只能拷贝」成立（C++98 硬边界，
+见 [`cxx14模拟-02-STL.md`](cxx14模拟-02-STL.md) §2），但不存在「tag 被当作普通对象拷贝」的第三条路。
 
 ### 4.5 何时退化为拷贝
 
@@ -209,9 +218,9 @@ p = cxx14::unique_ptr<T>(cxx14::move(q));
 |---|---|---|
 | 传 `const T&` 左值 | 拷贝 | 无「右值」信息 |
 | 传 `cxx14::move(const T&)` | 拷贝（tag 重载不存在时） | const 对象不能移动 |
-| 类型只有拷贝构造 | 拷贝 | 无 `tag` 重载 |
+| 类型只有拷贝构造、调用点传 `tag` | **诚实编译失败** | C++98 下 tag 无消费入口；要拷贝请直接传左值 |
 | 泛型代码未传 `tag` | 拷贝 | 需要显式 `cxx14::move` |
-| 传 `tag<T>` 给 `std::` 容器 | **编译错误或拷贝** | std 类型不认识 tag，见 4.4 |
+| 传 `tag<T>` 给 `std::` 容器 | 可拷贝 T：移动临时 + 容器拷贝；move-only：编译失败 | std 类型不认识 tag，见 §4.4 |
 
 ### 4.6 `move_if_noexcept`
 
@@ -219,8 +228,11 @@ C++11 的 `std::move_if_noexcept` 用于「移动可能抛异常时改为拷贝�
 `noexcept` 运算符，本库用 **move_traits 显式定制点**近似：
 
 ```cpp
-template <class T> struct move_traits
-{ enum { nothrow_move = 0 }; };     // 默认：移动可能抛 → 用拷贝
+// 实现：move_traits_base<T> 提供默认转移协议，
+// 默认 nothrow_move = has_tag_ctor<T>（有 tag 移动入口即视为“不抛”）。
+template <class T> struct move_traits_base
+{ enum { nothrow_move = has_tag_ctor<T>::value ? 1 : 0 }; };
+template <class T> struct move_traits : move_traits_base<T> { };
 
 template <class T>
 inline typename conditional<move_traits<T>::nothrow_move, tag<T>, const T&>::type
@@ -228,8 +240,10 @@ move_if_noexcept(T& x)
 { ... }
 ```
 
-使用时需为「移动不抛」的类型特化 `move_traits`。**不追求与 C++14 完全一致**：
-C++14 自动推导 `noexcept`，本库需人工标注（文档化边界）。
+**定制规则**：默认按「是否有 tag 移动入口」自动判定（保持容器扩容走移动、
+move-only 类型可用）；需要强制拷贝回退时，显式特化 `move_traits<T>`
+（建议派生 `move_traits_base<T>` 并覆写 `nothrow_move = 0`）。
+**不追求与 C++14 完全一致**：C++14 自动推导 `noexcept`，本库靠契约 + 定制点。
 
 ### 4.7 完美转发
 
@@ -342,11 +356,12 @@ inline color operator|(color __x, color __y) { ... }
 
 ### 7.1 `nullptr`
 
-* **不提供** `cxx14::nullptr` 对象或 `nullptr_t` 类型：C++11 的 `nullptr_t` 是独立类型，
-  伪造一个对象会改变重载解析、且到处传播错误语义（历史教训）；
-* C++98 一律用 `0`；
-* 移植 GCC 原文时，内部可用 `#define nullptr 0`（只在库内部生效，`#undef` 于头尾），
-  **不对外承诺** `nullptr` 字面量可用；
+* **公开面不提供** `cxx14::nullptr` 常量对象或 `nullptr_t` 类型的承诺；C++98 一律用 `0`；
+* 为逐字保留 GCC 原文行，实现内部确实维护一个**替身对象**
+  （`detail/nullptr_obj.hpp` 的 `_Nullptr_obj`：C++98 常量对象，可隐式转任意指针类型）。
+  它**不是 `nullptr_t`、不构成公开接口承诺、不改变重载解析的对外语义要求**——
+  用户代码请用 `0`/`NULL`，不要依赖该名字（内部头注释已声明 detail 不承诺兼容）；
+* `is_null_pointer` 判定属 C 类，不提供（见 [`cxx14差分-01-类型萃取.md`](cxx14差分-01-类型萃取.md) §7）；
 * 需要「空指针」语义的模板参数用 `T*` 的 `0` 特化。
 
 ### 7.2 `constexpr`
@@ -536,6 +551,18 @@ struct B : A {
 
 ## 10. 并发与平台层
 
+| 特性宏 | 语义 | 覆盖方式 |
+|---|---|---|
+| `CXX14_HAS_ITANIUM_EH` | Itanium C++ 异常 ABI 可用性（`exception_ptr`/`current_exception` 等依赖） | `-D...=0/1` |
+| `CXX14_RUNTIME_LOCK_POLICY` | 原子锁策略后端（lock/atomic 内建） | `-D...=...` |
+| `CXX14_CHRONO_HAS_STEADY_CLOCK` | 是否存在单调时钟源；为 0 时 `steady_clock` **类型不存在**（不退化墙钟） | `-D...=0/1`（强行 =1 而无时钟源为明确 `#error`） |
+| `CXX14_GTHREAD_SINGLE` | 单线程退化后端（不包含 pthread 系统头） | `-DCXX14_GTHREAD_SINGLE` |
+| `CXX14_PLATFORM_NO_POSIX` | 强制走非 POSIX 退化分支（用于在 POSIX 机器上测退化路径） | `-D...` |
+| `CXX14_FORCE_LOCK_BACKEND` | 强制锁池后端；此时**必须整体接管** smart_ptr 控制块的 `__atomic_*` token（混用两套同步会丢引用计数，历史缺陷记录） | `-D...` |
+
+
+
+
 C++98 标准库**没有**任何线程/原子设施。所有并发接口（`thread`/`mutex`/
 `condition_variable`/`future`/`atomic`/`shared_mutex`）都必须建立在平台 API 之上：
 
@@ -570,8 +597,9 @@ C++98 标准库**没有**任何线程/原子设施。所有并发接口（`threa
 1. 引入 `<bits/*>`、`<ext/*>`、`<tr1/*>`、`<cxxabi.h>`、`<unwind.h>`；
 2. 使用 `_GLIBCXX_*`、`__gthread*`、`__gnu_cxx::*`、`_[...]` 内部符号；
 3. 链接依赖 `__gnu_cxx` / `_GLIBCXX` 符号；
-4. 伪装语义：提供 `initializer_list`/`constexpr` 求值/`nullptr_t`/`char16_t`/弱内存序/
-   `*_at_thread_exit` 等无法诚实兑现的接口；
+4. 伪装语义：提供 `initializer_list`/`constexpr` 求值/`nullptr_t` 类型/`char16_t`/弱内存序/
+   `*_at_thread_exit` 等无法诚实兑现的接口（注：`detail/nullptr_obj.hpp` 的替身**对象**不是
+   `nullptr_t` 类型，属内部实现细节，不构成公开接口，见 §7.1）；
 5. 依赖 glibc 专有（而非 POSIX 标准）的接口；
 6. 在公共头里直接写平台 API（必须经 `detail/platform.hpp`）；
 7. 用 `#define` 宏伪造标准库类型（除内部移植辅助且严格 `#undef`）。

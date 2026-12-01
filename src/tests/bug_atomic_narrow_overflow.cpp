@@ -1,9 +1,8 @@
-// 回归测试：memory_order_consume 可用性 + 窄整型 fetch 的回绕语义。
+// 回归测试：窄整型 fetch 的回绕语义（T1 单序政策：不再有 order 形参）。
 //
 // 覆盖：
-//  1) consume 序在 load/store/exchange/CAS/fetch/fence
-//  上可用（弱序实现允许更强）； 2) signed char 127+1、unsigned char
-//  255+1、short 上界+1、无符号 0-1 等
+//  1) 默认（seq_cst）load/store/exchange/CAS/fetch 可用；
+//  2) signed char 127+1、unsigned char 255+1、short 上界+1、无符号 0-1 等
 //     按 std 规定回绕（不得是未定义行为）；
 //  3) 复合算符/++ 与 fetch 的回绕结果一致；
 //  4) 有符号负值的位运算按位语义（三后端一致）。
@@ -30,18 +29,19 @@ int g_fails = 0;
 int
 main()
 {
-  // consume 序：C++14 只允许出现在 load 与 fence 上
-  // （store 只允许 relaxed/release/seq_cst；RMW 不让用 consume；
-  //  用错是前置条件违反，GCC 会从 __atomic_* 内建产生 -Winvalid-memory-model）
+  // 默认序（即 seq_cst）的 load/store/exchange/CAS/fetch 冒烟
   {
     cxx14::atomic<int> a(1);
-    CHECK(a.load(cxx14::memory_order_consume) == 1);
-    int x = a.load(cxx14::memory_order_consume);
-    CHECK(cxx14::kill_dependency(x) == 1);
-    cxx14::atomic_thread_fence(cxx14::memory_order_consume);
-    cxx14::atomic_signal_fence(cxx14::memory_order_consume);
+    CHECK(a.load() == 1);
+    int x = a.load();
+    CHECK(x == 1);
     a.store(2);
-    CHECK(a.load(cxx14::memory_order_consume) == 2);
+    CHECK(a.load() == 2);
+    CHECK(a.exchange(3) == 2);
+    int expected = 3;
+    CHECK(a.compare_exchange_strong(expected, 4));
+    CHECK(a.fetch_add(1) == 4);
+    CHECK(a.load() == 5);
   }
 
   // 窄整型回绕：signed char 127+1 → -128；unsigned char 255+1 → 0；

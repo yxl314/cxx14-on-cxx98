@@ -34,7 +34,7 @@
  * 匹配”（本机 g++15.2 实测 23 处，最小复现可 100% 复现）。这是编译器误报；
  * 给两侧 wrapper 标 noinline 让跨过程分析看不到 malloc/free 来源即可消除，
  * 计数与配对语义完全不变（与 move_optim_test.cpp 的 MOVE_OPT_NOINLINE 同法）。
- * 详见 docs/跨平台构建_现代编译器兼容.md。 */
+ * 详见 docs/cxx14兼容说明.md。 */
 #if defined(__GNUC__) || defined(__clang__)
 #define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
 #else

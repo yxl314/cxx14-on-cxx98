@@ -2,6 +2,29 @@
 // 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；等价物见
 // <cxx14/detail/ext_shim.hpp>，shared_ptr 本体见 shared_ptr.hpp。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_ATOMIC）。
+//
+// ---------------------------------------------------------------------------
+// API 契约复核（docs/cxx14差分-04-并发套件.md §1.7；T2 单序政策）
+//
+//   提供（且只提供）以下非 explicit 自由函数，shared_ptr<T> 与
+//   __shared_ptr<T,Lp> 两种形态各一套：
+//     atomic_is_lock_free(const shared_ptr<T>*)
+//     atomic_load(const shared_ptr<T>*)
+//     atomic_store(shared_ptr<T>*, shared_ptr<T>)
+//     atomic_exchange(shared_ptr<T>*, shared_ptr<T>)
+//     atomic_compare_exchange_weak/strong(shared_ptr<T>*, shared_ptr<T>*, shared_ptr<T>)
+//
+//   不提供（C/D 类，负向用例固化）：
+//     * `*_explicit` 全家族（形参类型 memory_order 不存在）；
+//     * 任何 `memory_order` 形参 / `memory_order` 类型引用；
+//     * `volatile shared_ptr<T>*` 重载（C++20 废弃形态）。
+//
+//   语义：单一 seq_cst——实现用 _Sp_locker 在对象地址上取锁池自旋锁
+//   （双对象按锁地址定序，避免死锁），临界区内 swap 复制；atomic_is_lock_free
+//   的返回值与 GCC 一致（无活动线程时 true，否则 false：本实现以锁串行化，
+//   非 lock-free）。原子计数本身在 <cxx14/atomic/atomic.hpp> 的单一 seq_cst
+//   后端上实现。
+// ---------------------------------------------------------------------------
 
 // shared_ptr atomic access -*- C++ -*-
 
@@ -149,26 +172,13 @@ _Sp_locker::~_Sp_locker()
    *  @param  __p A non-null pointer to a shared_ptr object.
    *  @return @c *__p
    *
-   *  The memory order shall not be @c memory_order_release or
-   *  @c memory_order_acq_rel.
-   *  @{
-  */
-  template<typename _Tp>
-    inline shared_ptr<_Tp>
-    atomic_load_explicit(const shared_ptr<_Tp>* __p, memory_order)
-    {
-      _Sp_locker __lock(__p);
-      return *__p;
-    }
-
+   *  C++14 原接口的显式内存序版本（`*_explicit`，形参类型 memory_order）不在
+   *  本库提供：atomic 层只保留单一 seq_cst 语义，不定义 memory_order 类型。
+   *  依据见 docs/cxx14差分-04-并发套件.md §6、docs/cxx14模拟-04-并发套件.md §3。
+   */
   template<typename _Tp>
     inline shared_ptr<_Tp>
     atomic_load(const shared_ptr<_Tp>* __p)
-    { return atomic_load_explicit(__p, memory_order_seq_cst); }
-
-  template<typename _Tp, _Lock_policy _Lp>
-    inline __shared_ptr<_Tp, _Lp>
-    atomic_load_explicit(const __shared_ptr<_Tp, _Lp>* __p, memory_order)
     {
       _Sp_locker __lock(__p);
       return *__p;
@@ -177,37 +187,21 @@ _Sp_locker::~_Sp_locker()
   template<typename _Tp, _Lock_policy _Lp>
     inline __shared_ptr<_Tp, _Lp>
     atomic_load(const __shared_ptr<_Tp, _Lp>* __p)
-    { return atomic_load_explicit(__p, memory_order_seq_cst); }
+    {
+      _Sp_locker __lock(__p);
+      return *__p;
+    }
   // @}
 
   /**
    *  @brief  Atomic store for shared_ptr objects.
    *  @param  __p A non-null pointer to a shared_ptr object.
    *  @param  __r The value to store.
-   *
-   *  The memory order shall not be @c memory_order_acquire or
-   *  @c memory_order_acq_rel.
    *  @{
   */
   template<typename _Tp>
     inline void
-    atomic_store_explicit(shared_ptr<_Tp>* __p, shared_ptr<_Tp> __r,
-			  memory_order)
-    {
-      _Sp_locker __lock(__p);
-      __p->swap(__r); // use swap so that **__p not destroyed while lock held
-    }
-
-  template<typename _Tp>
-    inline void
     atomic_store(shared_ptr<_Tp>* __p, shared_ptr<_Tp> __r)
-    { atomic_store_explicit(__p, std::move(__r), memory_order_seq_cst); }
-
-  template<typename _Tp, _Lock_policy _Lp>
-    inline void
-    atomic_store_explicit(__shared_ptr<_Tp, _Lp>* __p,
-			  __shared_ptr<_Tp, _Lp> __r,
-			  memory_order)
     {
       _Sp_locker __lock(__p);
       __p->swap(__r); // use swap so that **__p not destroyed while lock held
@@ -216,7 +210,10 @@ _Sp_locker::~_Sp_locker()
   template<typename _Tp, _Lock_policy _Lp>
     inline void
     atomic_store(__shared_ptr<_Tp, _Lp>* __p, __shared_ptr<_Tp, _Lp> __r)
-    { atomic_store_explicit(__p, std::move(__r), memory_order_seq_cst); }
+    {
+      _Sp_locker __lock(__p);
+      __p->swap(__r);
+    }
   // @}
 
   /**
@@ -228,27 +225,7 @@ _Sp_locker::~_Sp_locker()
   */
   template<typename _Tp>
     inline shared_ptr<_Tp>
-    atomic_exchange_explicit(shared_ptr<_Tp>* __p, shared_ptr<_Tp> __r,
-			     memory_order)
-    {
-      _Sp_locker __lock(__p);
-      __p->swap(__r);
-      return __r;
-    }
-
-  template<typename _Tp>
-    inline shared_ptr<_Tp>
     atomic_exchange(shared_ptr<_Tp>* __p, shared_ptr<_Tp> __r)
-    {
-      return atomic_exchange_explicit(__p, std::move(__r),
-					   memory_order_seq_cst);
-    }
-
-  template<typename _Tp, _Lock_policy _Lp>
-    inline __shared_ptr<_Tp, _Lp>
-    atomic_exchange_explicit(__shared_ptr<_Tp, _Lp>* __p,
-			     __shared_ptr<_Tp, _Lp> __r,
-			     memory_order)
     {
       _Sp_locker __lock(__p);
       __p->swap(__r);
@@ -259,8 +236,9 @@ _Sp_locker::~_Sp_locker()
     inline __shared_ptr<_Tp, _Lp>
     atomic_exchange(__shared_ptr<_Tp, _Lp>* __p, __shared_ptr<_Tp, _Lp> __r)
     {
-      return atomic_exchange_explicit(__p, std::move(__r),
-					   memory_order_seq_cst);
+      _Sp_locker __lock(__p);
+      __p->swap(__r);
+      return __r;
     }
   // @}
 
@@ -270,80 +248,51 @@ _Sp_locker::~_Sp_locker()
    *  @param  __v A non-null pointer to a shared_ptr object.
    *  @param  __w A non-null pointer to a shared_ptr object.
    *  @return True if @c *__p was equivalent to @c *__v, false otherwise.
-   *
-   *  The memory order for failure shall not be @c memory_order_release or
-   *  @c memory_order_acq_rel, or stronger than the memory order for success.
    *  @{
   */
   template<typename _Tp>
     bool
-    atomic_compare_exchange_strong_explicit(shared_ptr<_Tp>* __p,
-					    shared_ptr<_Tp>* __v,
-					    shared_ptr<_Tp> __w,
-					    memory_order,
-					    memory_order)
+    atomic_compare_exchange_strong(shared_ptr<_Tp>* __p,
+                                   shared_ptr<_Tp>* __v,
+                                   shared_ptr<_Tp> __w)
     {
       shared_ptr<_Tp> __x; // goes out of scope after __lock
       _Sp_locker __lock(__p, __v);
       owner_less<shared_ptr<_Tp> > __less;
       if (*__p == *__v && !__less(*__p, *__v) && !__less(*__v, *__p))
-	{
-	  __x.swap(*__p);
-	  __p->swap(__w);
-	  return true;
-	}
+        {
+          __x.swap(*__p);
+          __p->swap(__w);
+          return true;
+        }
       __x.swap(*__v);
       *__v = *__p;
       return false;
-    }
-
-  template<typename _Tp>
-    inline bool
-    atomic_compare_exchange_strong(shared_ptr<_Tp>* __p, shared_ptr<_Tp>* __v,
-				 shared_ptr<_Tp> __w)
-    {
-      return atomic_compare_exchange_strong_explicit(__p, __v,
-	  __w, memory_order_seq_cst, memory_order_seq_cst);
-    }
-
-  template<typename _Tp>
-    inline bool
-    atomic_compare_exchange_weak_explicit(shared_ptr<_Tp>* __p,
-					  shared_ptr<_Tp>* __v,
-					  shared_ptr<_Tp> __w,
-					  memory_order __success,
-					  memory_order __failure)
-    {
-      return atomic_compare_exchange_strong_explicit(__p, __v,
-	  std::move(__w), __success, __failure);
     }
 
   template<typename _Tp>
     inline bool
     atomic_compare_exchange_weak(shared_ptr<_Tp>* __p, shared_ptr<_Tp>* __v,
-				 shared_ptr<_Tp> __w)
+                                 shared_ptr<_Tp> __w)
     {
-      return atomic_compare_exchange_weak_explicit(__p, __v,
-	  __w, memory_order_seq_cst, memory_order_seq_cst);
+      return atomic_compare_exchange_strong(__p, __v, __w);
     }
 
   template<typename _Tp, _Lock_policy _Lp>
     bool
-    atomic_compare_exchange_strong_explicit(__shared_ptr<_Tp, _Lp>* __p,
-					    __shared_ptr<_Tp, _Lp>* __v,
-					    __shared_ptr<_Tp, _Lp> __w,
-					    memory_order,
-					    memory_order)
+    atomic_compare_exchange_strong(__shared_ptr<_Tp, _Lp>* __p,
+                                   __shared_ptr<_Tp, _Lp>* __v,
+                                   __shared_ptr<_Tp, _Lp> __w)
     {
       __shared_ptr<_Tp, _Lp> __x; // goes out of scope after __lock
       _Sp_locker __lock(__p, __v);
       owner_less<__shared_ptr<_Tp, _Lp> > __less;
       if (*__p == *__v && !__less(*__p, *__v) && !__less(*__v, *__p))
-	{
-	  __x.swap(*__p);
-	  __p->swap(__w);
-	  return true;
-	}
+        {
+          __x.swap(*__p);
+          __p->swap(__w);
+          return true;
+        }
       __x.swap(*__v);
       *__v = *__p;
       return false;
@@ -351,34 +300,11 @@ _Sp_locker::~_Sp_locker()
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    atomic_compare_exchange_strong(__shared_ptr<_Tp, _Lp>* __p,
-				   __shared_ptr<_Tp, _Lp>* __v,
-				   __shared_ptr<_Tp, _Lp> __w)
-    {
-      return atomic_compare_exchange_strong_explicit(__p, __v,
-	  __w, memory_order_seq_cst, memory_order_seq_cst);
-    }
-
-  template<typename _Tp, _Lock_policy _Lp>
-    inline bool
-    atomic_compare_exchange_weak_explicit(__shared_ptr<_Tp, _Lp>* __p,
-					  __shared_ptr<_Tp, _Lp>* __v,
-					  __shared_ptr<_Tp, _Lp> __w,
-					  memory_order __success,
-					  memory_order __failure)
-    {
-      return atomic_compare_exchange_strong_explicit(__p, __v,
-	  std::move(__w), __success, __failure);
-    }
-
-  template<typename _Tp, _Lock_policy _Lp>
-    inline bool
     atomic_compare_exchange_weak(__shared_ptr<_Tp, _Lp>* __p,
-				 __shared_ptr<_Tp, _Lp>* __v,
-				 __shared_ptr<_Tp, _Lp> __w)
+                                 __shared_ptr<_Tp, _Lp>* __v,
+                                 __shared_ptr<_Tp, _Lp> __w)
     {
-      return atomic_compare_exchange_weak_explicit(__p, __v,
-	  __w, memory_order_seq_cst, memory_order_seq_cst);
+      return atomic_compare_exchange_strong(__p, __v, __w);
     }
   // @}
 

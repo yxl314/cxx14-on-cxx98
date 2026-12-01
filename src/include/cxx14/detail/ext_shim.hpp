@@ -501,12 +501,12 @@ static const _Lock_policy __default_lock_policy = _S_atomic;
 
 // 计数原语的 C++98 后端：atomic.hpp 的 __atomic_*/__sync_*/锁三档。
 // 语义：__atomic_add_dispatch 后置加；__exchange_and_add_dispatch 返回旧值。
+// T1 单序政策（task-54）：fetch_add 无 order 形参，语义固定 seq_cst。
 inline void
 __atomic_add_dispatch(_Atomic_word* __p, int __v)
 {
   (void)detail::atomic_ops<detail::selected_backend<_Atomic_word>::value,
-                   _Atomic_word>::fetch_add(__p, static_cast<_Atomic_word>(__v),
-                                            memory_order_seq_cst);
+                   _Atomic_word>::fetch_add(__p, static_cast<_Atomic_word>(__v));
 }
 
 inline _Atomic_word
@@ -514,7 +514,7 @@ __exchange_and_add_dispatch(_Atomic_word* __p, int __v)
 {
   return detail::atomic_ops<detail::selected_backend<_Atomic_word>::value,
                             _Atomic_word>::fetch_add(
-      __p, static_cast<_Atomic_word>(__v), memory_order_seq_cst);
+      __p, static_cast<_Atomic_word>(__v));
 }
 
 // GCC: __gnu_cxx::__mutex（bits/concurrence.h）。本移植用 cxx14::spinlock 实现。
@@ -976,36 +976,53 @@ private:
 // ---------------------------------------------------------------------------
 // GCC 6.4 源码在 _Sp_counted_base 的特化里直接写 __atomic_load_n /
 // __atomic_compare_exchange_n / __atomic_thread_fence。本移植在 cxx14 里定义
-// 同名 inline 函数，让那些行原样保留（__ATOMIC_* 是编译器预定义常量，
-// 与 cxx14::memory_order 取值一致）。
+// 同名 inline 函数，让那些行原样保留。
 //
-// task-40 协同（必要且最小）：有编译器 __atomic_* 内建时（GCC >= 4.7，如 g++-9）
-// 不再定义这 4 个 cxx14 顶层同名函数，让 GCC 源码里的名字直接解析到内建。
-// 原因：原子头（atomic.hpp）的类模板体里也逐字保留了 __atomic_* 调用，GCC 在
-// 实例化这些依赖调用时会看到本头稍后声明的同名模板，导致 volatile 指针实参
-// 上重载解析走偏（g++-9 报 "void value not ignored"）。无内建（el6 g++ 4.4.7）
-// 时仍然提供这 4 个包装，行为不变。
-#if !CXX14_HAS_ATOMIC_BUILTINS
+// task-40 协同：有编译器 __atomic_* 内建时（GCC >= 4.7，如 g++-9）不再定义这
+// 4 个 cxx14 顶层同名函数，让 GCC 源码里的名字直接解析到内建（避免类模板体
+// 实例化时被同名模板劫持）。无内建（el6 g++ 4.4.7）时提供这 4 个包装。
+//
+// T1 单序政策（task-54）：本库已删除 `memory_order` 类型与全部 order 形参；
+// 但 **保留 `int __order` 形参并忽略**——smart_ptr 的 GCC 原文 token
+// （`__ATOMIC_ACQ_REL` 等编译器预定义常量）无需改写，保真度优先；所有原子
+// 操作语义固定 seq_cst（包装内部不再把 __order 传下去）。
+//
+// 强制 LOCK 后端（CXX14_FORCE_LOCK_BACKEND）必须同样启用这 4 个包装：
+// 此时引用计数增减经 __gnu_cxx::__atomic_add_dispatch/__exchange_and_add_dispatch
+// 走 atomic_ops<lock>（自旋锁 + 锁内普通 load/store），而 _Sp_counted_base 的
+// _M_get_use_count/_M_add_ref_lock 等行里的 __atomic_* token 若解析到**真正的
+// 硬件内建**，就绕过了自旋锁 → 同一 _M_use_count 字上两套同步交错 → 丢更新
+// → 控制块提前销毁（heap-use-after-free）。因此 LOCK 后端下整体接管这些 token，
+// 让 smart_ptr 的所有原子访问统一走 atomic_ops<selected_backend>（= 锁池）。
+// 实测：修复前 shared_atomic_stress_test FORCE_LOCK 20/20 崩，修复后四后端
+// （默认/ATOMIC/SYNC/LOCK）全部通过。
+#if !CXX14_HAS_ATOMIC_BUILTINS || defined(CXX14_FORCE_LOCK_BACKEND)
 inline void
 __atomic_thread_fence(int __order)
 {
-  atomic_thread_fence(static_cast<memory_order>(__order));
+  // 单一 seq_cst 下全屏障；保留 int 形参以匹配调用点 token（见上）。
+  (void)__order;
+#if CXX14_HAS_SYNC_BUILTINS
+  __sync_synchronize();
+#else
+  __asm__ __volatile__("" ::: "memory");
+#endif
 }
 
 template<typename _Tp>
 inline _Tp
 __atomic_load_n(const _Tp* __p, int __order)
 {
-  return detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::load(
-      __p, static_cast<memory_order>(__order));
+  (void)__order;
+  return detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::load(__p);
 }
 
 template<typename _Tp>
 inline void
 __atomic_store_n(_Tp* __p, _Tp __v, int __order)
 {
-  detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::store(
-      __p, __v, static_cast<memory_order>(__order));
+  (void)__order;
+  detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::store(__p, __v);
 }
 
 template<typename _Tp>
@@ -1015,13 +1032,13 @@ __atomic_compare_exchange_n(_Tp* __p, _Tp* __expected, _Tp __desired,
 {
   // __weak：GCC 的 weak 版允许伪失败，本实现不主动制造伪失败（合法）。
   (void)__weak;
+  (void)__success;
+  (void)__failure;
   return detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::
-      compare_exchange(__p, *__expected, __desired,
-                       static_cast<memory_order>(__success),
-                       static_cast<memory_order>(__failure));
+      compare_exchange(__p, *__expected, __desired);
 }
 
-#endif // !CXX14_HAS_ATOMIC_BUILTINS
+#endif // !CXX14_HAS_ATOMIC_BUILTINS || CXX14_FORCE_LOCK_BACKEND
 
 // GCC: <bits/gthr.h> 的 __gthread_active_p。本移植的原子访问用自旋锁串行化，
 // 视为“线程已启用”。

@@ -39,12 +39,48 @@
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：
 //   - <atomic>（1256 行）                ：atomic<T>/atomic<T*>/整型特化/别名/自由函数
-//   - bits/atomic_base.h（796 行）       ：memory_order/__atomic_base/atomic_flag/内建分派
+//   - bits/atomic_base.h（796 行）       ：__atomic_base/atomic_flag/内建分派
 //   - bits/atomic_lockfree_defines.h（63）：ATOMIC_*_LOCK_FREE 宏
 //
-// 口径（docs/STL与并发_缺口盘点.md §0）：按 __cplusplus == 201402L 求值 GCC 源，
+// 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值 GCC 源，
 // 逐段拷贝 C++14 分支；保留类名/成员名/参数名/注释/语句顺序/__atomic_* 内建分派，
-// 只做 C++98 词汇替换。与旧自研版相比，公开接口保持不变，实现来源改为 GCC 源。
+// 只做 C++98 词汇替换。
+//
+// ★ 公开面判定（权威：docs/cxx14差分-04-并发套件.md §6、
+//   docs/cxx14模拟-04-并发套件.md §2–§4；单一 seq_cst 政策另见
+//   docs/cxx14差分-04-并发套件.md）：
+//
+//   提供（A/B）：
+//     * atomic_flag；atomic<bool>；
+//     * 整型特化：char / signed char / unsigned char / short / unsigned short /
+//       int / unsigned int / long / unsigned long / long long / unsigned long long /
+//       wchar_t（经 __atomic_base，含 fetch_*/++/--/复合赋值）；
+//     * 指针特化 atomic<T*>（含指针算术 fetch_add/fetch_sub）；
+//     * 非 explicit 自由函数族（atomic_is_lock_free/store/load/exchange/
+//       compare_exchange_weak/strong/fetch_*/atomic_flag_*）；
+//     * atomic_* 类型别名（剔除了 char16_t/char32_t 两项 C 类别名）；
+//     * ATOMIC_*_LOCK_FREE 宏（取值与后端一致，见「0b」节与文件末 B 边界）。
+//
+//   C 类不提供（C++98 无法诚实兑现；负向用例 neg_atomic_* 固化）：
+//     * memory_order 枚举/弱序族、全部 *_explicit、atomic_thread_fence /
+//       atomic_signal_fence 公开接口、kill_dependency；
+//     * **泛型 atomic<T>**：C++98 无法判定 trivially-copyable，泛化会破坏原子性
+//       保证 → 只保留主模板声明（供特化语法），**不给定义**；可用的只有上列
+//       整型/指针/bool 特化；
+//     * atomic_char16_t / atomic_char32_t（C++98 无 char16_t/char32_t 类型）。
+//
+//   D 类不提供（C++14 之后废弃/移除）：atomic_init、ATOMIC_VAR_INIT、
+//     ATOMIC_FLAG_INIT、volatile 原子操作。
+//
+//   语义偏差（有意、文档化）：默认构造零初始化（C++14 的 atomic<T> 默认构造
+//   不初始化，本库给确定值）；atomic_flag 默认构造即 clear（C++14 依赖
+//   ATOMIC_FLAG_INIT，该宏已按 D 类删除，故默认构造必须给出确定状态）。
+//   `__atomic_base<>` / `cxx14::spinlock` / `__atomic_lock_guard` 是内部/兼容
+//   设施，不属 C++14 公开面。
+//
+//   特性宏 `CXX14_ATOMIC_SEQ_CST_ONLY`（=1）明示「只有单一 seq_cst、无 order
+//   形参」。保真度让位于「好 API + 单一强序」：与 GCC 原文的逐行同源率因此
+//   下降（见 docs/cxx14差分-04-并发套件.md 的偏差预算 D20–D27）。
 //
 // C++98 词汇映射（源码行内另有标注）：
 //   * 关键字/属性：本头在 C++98 模式下把 `noexcept`、`constexpr`、`alignas(x)`、
@@ -63,7 +99,7 @@
 //   检测到 `__atomic_*` 时，类体里的 `__atomic_load_n(...)` 等名字直接落到编译器
 //   内建（与 GCC 原文一致）；没有内建时（el6 g++ 4.4.7），本头在
 //   `detail::atomic_builtin_shim` 里提供**同名**函数并经 using-directive 引入，
-//   类体源码不变。详细矩阵见 docs/atomic_GCC源改造.md。
+//   类体源码不变。详细矩阵见 docs/cxx14差分-04-并发套件.md。
 //
 // C++17+/C++20 不实现（文档化）：is_always_lock_free、atomic_ref、
 // atomic<T>::wait/notify_*。C++14 的 `atomic<T>::value_type`/`difference_type`
@@ -88,6 +124,9 @@
 /* ======================================================================
  * 0. 编译器与内建能力探测（非 GCC <atomic> 原文；C++98 后端基础设施）
  * ====================================================================== */
+
+/* ---- 单序政策特性宏（task-54；供使用方条件编译探测）---- */
+#define CXX14_ATOMIC_SEQ_CST_ONLY 1
 
 /* ---- 编译器品牌（只用于诊断输出，后端一律按能力判据分派）---- */
 #if defined(__clang__)
@@ -205,77 +244,88 @@
  * 编译器对当前目标的权威答案；GCC 4.4.7 等没有这组宏时按后端给保守值。
  * ====================================================================== */
 
-#if CXX14_HAS_SYNC_BUILTINS
+/* B 边界：宏取值与后端实现一致。
+ *   * LOCK 后端：所有原子类型都由自旋锁池实现 → 恒非无锁（0），且不使用
+ *     编译器 __GCC_ATOMIC_*_LOCK_FREE（那是 __atomic_* 内建的答案）；
+ *   * 其余后端：有 __GCC_ATOMIC_*_LOCK_FREE（GCC >= 4.7 / Clang）时取编译器
+ *     权威答案（0 = 永不无锁 / 1 = 有时 / 2 = 恒无锁），没有（GCC 4.4 等）时
+ *     按 __sync_* 可用性给保守值 1。运行期以 is_lock_free() 为准。 */
+#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK)
+# define CXX14_ATOMIC_FALLBACK_LOCK_FREE 0
+# define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 0
+#elif CXX14_HAS_SYNC_BUILTINS
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 1
+# define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 1
 #else
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 0
+# define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 1
 #endif
 
 #ifndef ATOMIC_BOOL_LOCK_FREE
-# if defined(__GCC_ATOMIC_BOOL_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_BOOL_LOCK_FREE)
 #  define ATOMIC_BOOL_LOCK_FREE __GCC_ATOMIC_BOOL_LOCK_FREE
 # else
 #  define ATOMIC_BOOL_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_CHAR_LOCK_FREE
-# if defined(__GCC_ATOMIC_CHAR_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_CHAR_LOCK_FREE)
 #  define ATOMIC_CHAR_LOCK_FREE __GCC_ATOMIC_CHAR_LOCK_FREE
 # else
 #  define ATOMIC_CHAR_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_CHAR16_T_LOCK_FREE
-# if defined(__GCC_ATOMIC_CHAR16_T_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_CHAR16_T_LOCK_FREE)
 #  define ATOMIC_CHAR16_T_LOCK_FREE __GCC_ATOMIC_CHAR16_T_LOCK_FREE
 # else
 #  define ATOMIC_CHAR16_T_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_CHAR32_T_LOCK_FREE
-# if defined(__GCC_ATOMIC_CHAR32_T_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_CHAR32_T_LOCK_FREE)
 #  define ATOMIC_CHAR32_T_LOCK_FREE __GCC_ATOMIC_CHAR32_T_LOCK_FREE
 # else
 #  define ATOMIC_CHAR32_T_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_WCHAR_T_LOCK_FREE
-# if defined(__GCC_ATOMIC_WCHAR_T_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_WCHAR_T_LOCK_FREE)
 #  define ATOMIC_WCHAR_T_LOCK_FREE __GCC_ATOMIC_WCHAR_T_LOCK_FREE
 # else
 #  define ATOMIC_WCHAR_T_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_SHORT_LOCK_FREE
-# if defined(__GCC_ATOMIC_SHORT_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_SHORT_LOCK_FREE)
 #  define ATOMIC_SHORT_LOCK_FREE __GCC_ATOMIC_SHORT_LOCK_FREE
 # else
 #  define ATOMIC_SHORT_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_INT_LOCK_FREE
-# if defined(__GCC_ATOMIC_INT_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_INT_LOCK_FREE)
 #  define ATOMIC_INT_LOCK_FREE __GCC_ATOMIC_INT_LOCK_FREE
 # else
 #  define ATOMIC_INT_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_LONG_LOCK_FREE
-# if defined(__GCC_ATOMIC_LONG_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_LONG_LOCK_FREE)
 #  define ATOMIC_LONG_LOCK_FREE __GCC_ATOMIC_LONG_LOCK_FREE
 # else
 #  define ATOMIC_LONG_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_LLONG_LOCK_FREE
-# if defined(__GCC_ATOMIC_LLONG_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_LLONG_LOCK_FREE)
 #  define ATOMIC_LLONG_LOCK_FREE __GCC_ATOMIC_LLONG_LOCK_FREE
 # else
 #  define ATOMIC_LLONG_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
 #ifndef ATOMIC_POINTER_LOCK_FREE
-# if defined(__GCC_ATOMIC_POINTER_LOCK_FREE)
+# if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_POINTER_LOCK_FREE)
 #  define ATOMIC_POINTER_LOCK_FREE __GCC_ATOMIC_POINTER_LOCK_FREE
 # else
 #  define ATOMIC_POINTER_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
@@ -307,14 +357,9 @@
 # undef __glibcxx_assert
 #endif
 #define __glibcxx_assert(_Condition) ((void)sizeof(_Condition))
-#if __cplusplus < 201103L && defined(__CHAR16_TYPE__)
-# define char16_t __CHAR16_TYPE__
-# define CXX14_DETAIL_CHAR16_MACRO 1
-#endif
-#if __cplusplus < 201103L && defined(__CHAR32_TYPE__)
-# define char32_t __CHAR32_TYPE__
-# define CXX14_DETAIL_CHAR32_MACRO 1
-#endif
+/* C 类不提供 atomic_char16_t/atomic_char32_t：C++98 没有 char16_t/char32_t
+ * 类型，本库也不用 __CHAR16_TYPE__/__CHAR32_TYPE__ 宏伪造标准类型名
+ * （红线「不用 #define 伪造标准库类型」）。 */
 
 namespace cxx14
 {
@@ -326,7 +371,7 @@ namespace cxx14
  * 它们 long long 形制（本库既有公开面），而 <atomic> 别名族要的是 C++14
  * <cstdint> 的 __INTMAX_TYPE__ 形制；两处同名不同类型会在伞头下冲突，故
  * atomic_uintmax_t/atomic_intmax_t 两行改用 detail:: 限定（非 GCC 原文的
- * 2 行差异，已记入 docs/atomic_GCC源改造.md 偏差预算）。 */
+ * 2 行差异，已记入 docs/cxx14差分-04-并发套件.md 偏差预算）。 */
 using detail::int_least8_t;
 using detail::int_least16_t;
 using detail::int_least32_t;
@@ -345,56 +390,6 @@ using detail::uint_fast32_t;
 using detail::uint_fast64_t;
 using detail::intptr_t;
 using detail::uintptr_t;
-
-/* ======================================================================
- * 1. 内存序（GCC: bits/atomic_base.h 原文，C++14 [atomics.order]）
- * ====================================================================== */
-
-  /// Enumeration for memory_order
-  typedef enum memory_order
-    {
-      memory_order_relaxed,
-      memory_order_consume,
-      memory_order_acquire,
-      memory_order_release,
-      memory_order_acq_rel,
-      memory_order_seq_cst
-    } memory_order;
-
-  enum __memory_order_modifier
-    {
-      __memory_order_mask          = 0x0ffff,
-      __memory_order_modifier_mask = 0xffff0000,
-      __memory_order_hle_acquire   = 0x10000,
-      __memory_order_hle_release   = 0x20000
-    };
-
-  constexpr memory_order
-  operator|(memory_order __m, __memory_order_modifier __mod)
-  {
-    return memory_order(__m | int(__mod));
-  }
-
-  constexpr memory_order
-  operator&(memory_order __m, __memory_order_modifier __mod)
-  {
-    return memory_order(__m & int(__mod));
-  }
-
-  // Drop release ordering as per [atomics.types.operations.req]/21
-  constexpr memory_order
-  __cmpexch_failure_order2(memory_order __m) noexcept
-  {
-    return __m == memory_order_acq_rel ? memory_order_acquire
-      : __m == memory_order_release ? memory_order_relaxed : __m;
-  }
-
-  constexpr memory_order
-  __cmpexch_failure_order(memory_order __m) noexcept
-  {
-    return memory_order(__cmpexch_failure_order2(__m & __memory_order_mask)
-      | (__m & __memory_order_modifier_mask));
-  }
 
 /* ======================================================================
  * 2. C++98 基础设施（非 GCC <atomic> 原文；C++98 后端 + 编译期断言）
@@ -483,82 +478,6 @@ __extension__ typedef unsigned long long cxx14_unsigned_long_long;
 # pragma GCC diagnostic pop
 #endif
 
-/* 整型判定：C++98 无内建 trait，显式列举基本整型（含扩展 long long）。 */
-template <typename T>
-struct atomic_integral_impl : false_type
-{
-};
-
-template <>
-struct atomic_integral_impl<bool> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<char> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<signed char> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<unsigned char> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<wchar_t> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<short> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<unsigned short> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<int> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<unsigned int> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<long> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<unsigned long> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<cxx14_long_long> : true_type
-{
-};
-
-template <>
-struct atomic_integral_impl<cxx14_unsigned_long_long> : true_type
-{
-};
-
-template <typename T>
-struct is_integral : atomic_integral_impl<typename remove_cv<T>::type>
-{
-};
-
 /* 编译期断言：false 档主模板不完整，sizeof 处给出含 static_check 的诊断。 */
 template <bool B>
 struct static_check;
@@ -567,52 +486,6 @@ template <>
 struct static_check<true>
 {
 };
-
-/* 原生路 = 整型（bool 在内：std::atomic<bool> 有 load/store/exchange/CAS 与
- * operator bool，但没有 fetch_* 与 ++/--）；指针由 atomic<T*> 特化处理；
- * 其余类型（浮点/枚举/POD 聚合）→ 锁路。 */
-template <typename T>
-struct atomic_is_native : is_integral<T>
-{
-};
-
-/* ======================================================================
- * 2b. 内存序内部转换
- * ====================================================================== */
-
-/**
- * @brief 把 memory_order 映射为编译器 __ATOMIC_* 常量（取值同为 0~5；
- * 仍显式 switch 以避免将来某编译器改值后静默错位）。
- */
-inline int to_builtin_order(memory_order order)
-{
-	switch (order)
-	{
-	case memory_order_relaxed:
-		return __ATOMIC_RELAXED;
-	case memory_order_consume:
-		return __ATOMIC_CONSUME;
-	case memory_order_acquire:
-		return __ATOMIC_ACQUIRE;
-	case memory_order_release:
-		return __ATOMIC_RELEASE;
-	case memory_order_acq_rel:
-		return __ATOMIC_ACQ_REL;
-	case memory_order_seq_cst:
-		return __ATOMIC_SEQ_CST;
-	}
-	return __ATOMIC_SEQ_CST;
-}
-
-/**
- * @brief 单序实参 CAS 落双序形态时的失败序（C++14 [atomics.types.operations.req]）。
- * 非 GCC <atomic> 原文的兼容名字（旧版公开过，保留）；语义与
- * __cmpexch_failure_order 一致。
- */
-inline memory_order cas_failure_order(memory_order success)
-{
-	return __cmpexch_failure_order(success);
-}
 
 } // namespace detail
 
@@ -784,110 +657,102 @@ struct selected_backend
 /**
  * @brief 后端原语表：Backend 为 atomic_backend_id，T 为整型（或指针）。
  *
- * 每个后端提供同一组静态函数：
- *   load(const T*, memory_order) -> T
- *   store(T*, T, memory_order)
- *   exchange(T*, T, memory_order) -> T
- *   compare_exchange(T*, T&, T, success_order, failure_order) -> bool
- *   fetch_add/fetch_sub/fetch_and/fetch_or/fetch_xor(T*, T, order) -> T（旧值）
+ * 每个后端提供同一组静态函数（T1 单序政策：无 order 形参，语义固定 seq_cst）：
+ *   load(const T*) -> T
+ *   store(T*, T)
+ *   exchange(T*, T) -> T
+ *   compare_exchange(T*, T&, T) -> bool（失败序同为 seq_cst）
+ *   fetch_add/fetch_sub/fetch_and/fetch_or/fetch_xor(T*, T) -> T（旧值）
  */
 template <int Backend, typename T>
 struct atomic_ops;
 
 #if CXX14_HAS_ATOMIC_BUILTINS
-/// __atomic_* 后端：弱序逐档映射，语义与 C++11 <atomic> 一致。
+/// __atomic_* 后端：一律 `__ATOMIC_SEQ_CST`（T1：单一强序）。
 template <typename T>
 struct atomic_ops<atomic_backend_atomic, T>
 {
-	static T load(const T* address, memory_order order)
+	static T load(const T* address)
 	{
-		return __atomic_load_n(const_cast<T*>(address), to_builtin_order(order));
+		return __atomic_load_n(const_cast<T*>(address), __ATOMIC_SEQ_CST);
 	}
 
-	static void store(T* address, T value, memory_order order)
+	static void store(T* address, T value)
 	{
-		__atomic_store_n(address, value, to_builtin_order(order));
+		__atomic_store_n(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static T exchange(T* address, T value, memory_order order)
+	static T exchange(T* address, T value)
 	{
-		return __atomic_exchange_n(address, value, to_builtin_order(order));
+		return __atomic_exchange_n(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static bool compare_exchange(T* address, T& expected, T desired,
-	                             memory_order success, memory_order failure)
+	static bool compare_exchange(T* address, T& expected, T desired)
 	{
 		return __atomic_compare_exchange_n(address, &expected, desired, 0,
-		                                   to_builtin_order(success),
-		                                   to_builtin_order(failure));
+		                                   __ATOMIC_SEQ_CST,
+		                                   __ATOMIC_SEQ_CST);
 	}
 
-	static T fetch_add(T* address, T value, memory_order order)
+	static T fetch_add(T* address, T value)
 	{
-		return __atomic_fetch_add(address, value, to_builtin_order(order));
+		return __atomic_fetch_add(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static T fetch_sub(T* address, T value, memory_order order)
+	static T fetch_sub(T* address, T value)
 	{
-		return __atomic_fetch_sub(address, value, to_builtin_order(order));
+		return __atomic_fetch_sub(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static T fetch_and(T* address, T value, memory_order order)
+	static T fetch_and(T* address, T value)
 	{
-		return __atomic_fetch_and(address, value, to_builtin_order(order));
+		return __atomic_fetch_and(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static T fetch_or(T* address, T value, memory_order order)
+	static T fetch_or(T* address, T value)
 	{
-		return __atomic_fetch_or(address, value, to_builtin_order(order));
+		return __atomic_fetch_or(address, value, __ATOMIC_SEQ_CST);
 	}
 
-	static T fetch_xor(T* address, T value, memory_order order)
+	static T fetch_xor(T* address, T value)
 	{
-		return __atomic_fetch_xor(address, value, to_builtin_order(order));
+		return __atomic_fetch_xor(address, value, __ATOMIC_SEQ_CST);
 	}
 };
 #endif // CXX14_HAS_ATOMIC_BUILTINS
 
 #if CXX14_HAS_SYNC_BUILTINS
-/// __sync_* 后端：只有全栅栏原语，memory_order 实参被忽略（一律按 seq_cst）。
+/// __sync_* 后端：__sync_* 本身即全栅栏，前后补 __sync_synchronize()；语义 seq_cst。
 template <typename T>
 struct atomic_ops<atomic_backend_sync, T>
 {
-	static T load(const T* address, memory_order order)
+	static T load(const T* address)
 	{
-		(void)order;
 		__sync_synchronize();
 		T value = *address;
 		__sync_synchronize();
 		return value;
 	}
 
-	static void store(T* address, T value, memory_order order)
+	static void store(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		*address = value;
 		__sync_synchronize();
 	}
 
-	static T exchange(T* address, T value, memory_order order)
+	static T exchange(T* address, T value)
 	{
-		(void)order;
-		T old = load(address, memory_order_seq_cst);
-		while (!compare_exchange(address, old, value,
-		                         memory_order_seq_cst, memory_order_seq_cst))
+		T old = load(address);
+		while (!compare_exchange(address, old, value))
 		{
 			// compare_exchange 失败时已把最新值写回 old，直接重试。
 		}
 		return old;
 	}
 
-	static bool compare_exchange(T* address, T& expected, T desired,
-	                             memory_order success, memory_order failure)
+	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		(void)success;
-		(void)failure;
 		__sync_synchronize();
 		T old = __sync_val_compare_and_swap(address, expected, desired);
 		__sync_synchronize();
@@ -897,45 +762,40 @@ struct atomic_ops<atomic_backend_sync, T>
 		return false;
 	}
 
-	static T fetch_add(T* address, T value, memory_order order)
+	static T fetch_add(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		T old = __sync_fetch_and_add(address, value);
 		__sync_synchronize();
 		return old;
 	}
 
-	static T fetch_sub(T* address, T value, memory_order order)
+	static T fetch_sub(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		T old = __sync_fetch_and_sub(address, value);
 		__sync_synchronize();
 		return old;
 	}
 
-	static T fetch_and(T* address, T value, memory_order order)
+	static T fetch_and(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		T old = __sync_fetch_and_and(address, value);
 		__sync_synchronize();
 		return old;
 	}
 
-	static T fetch_or(T* address, T value, memory_order order)
+	static T fetch_or(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		T old = __sync_fetch_and_or(address, value);
 		__sync_synchronize();
 		return old;
 	}
 
-	static T fetch_xor(T* address, T value, memory_order order)
+	static T fetch_xor(T* address, T value)
 	{
-		(void)order;
 		__sync_synchronize();
 		T old = __sync_fetch_and_xor(address, value);
 		__sync_synchronize();
@@ -944,7 +804,7 @@ struct atomic_ops<atomic_backend_sync, T>
 };
 #endif // CXX14_HAS_SYNC_BUILTINS
 
-/// 锁后端：用全局自旋锁池保护普通读写；memory_order 实参被忽略。
+/// 锁后端：用全局自旋锁池保护普通读写；临界区即 full barrier，语义 seq_cst。
 template <typename T>
 struct atomic_ops<atomic_backend_lock, T>
 {
@@ -953,34 +813,28 @@ struct atomic_ops<atomic_backend_lock, T>
 		return atomic_lock_pool::select(address);
 	}
 
-	static T load(const T* address, memory_order order)
+	static T load(const T* address)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		return *address;
 	}
 
-	static void store(T* address, T value, memory_order order)
+	static void store(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		*address = value;
 	}
 
-	static T exchange(T* address, T value, memory_order order)
+	static T exchange(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = value;
 		return old;
 	}
 
-	static bool compare_exchange(T* address, T& expected, T desired,
-	                             memory_order success, memory_order failure)
+	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		(void)success;
-		(void)failure;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		if (*address == expected)
 		{
@@ -991,181 +845,45 @@ struct atomic_ops<atomic_backend_lock, T>
 		return false;
 	}
 
-	static T fetch_add(T* address, T value, memory_order order)
+	static T fetch_add(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old + value);
 		return old;
 	}
 
-	static T fetch_sub(T* address, T value, memory_order order)
+	static T fetch_sub(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old - value);
 		return old;
 	}
 
-	static T fetch_and(T* address, T value, memory_order order)
+	static T fetch_and(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old & value);
 		return old;
 	}
 
-	static T fetch_or(T* address, T value, memory_order order)
+	static T fetch_or(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old | value);
 		return old;
 	}
 
-	static T fetch_xor(T* address, T value, memory_order order)
+	static T fetch_xor(T* address, T value)
 	{
-		(void)order;
 		__atomic_lock_guard<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old ^ value);
 		return old;
 	}
-};
-
-/* ======================================================================
- * 4b. 非原生（平凡可拷贝）类型的锁路径原语（非 GCC 原文）
- * ====================================================================== */
-
-/**
- * @brief 填充归一化（只影响"对象表示比较"的 CAS 口径）。
- *
- * std 的 CAS 比较值表示，填充位不参与；本库锁路径按对象表示 memcmp，故先把
- * 复制体里的填充清零。GCC >= 12 有 __builtin_clear_padding，与同编译器
- * libstdc++ 一致；其余编译器退化为不清（对象表示口径，文档化差异）。
- */
-template <typename T>
-inline void clear_padding(T& value)
-{
-#if defined(__clang__)
-	(void)value;
-#elif defined(__GNUC__) && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 1200)
-	__builtin_clear_padding(&value);
-#else
-	(void)value;
-#endif
-}
-
-/**
- * @brief 非原生类型（浮点/枚举/POD 聚合等）的原子原语：锁池 + memcpy/memcmp。
- *
- * std 明文允许原子类型用锁实现；所有操作在自旋锁池保护下完成（恒 seq_cst 或
- * 更强）；CAS 按对象表示比较，失败时把当前对象表示写回 expected。
- */
-template <typename T>
-struct atomic_generic_ops
-{
-	static spinlock& mutex_for(const void* address)
-	{
-		return atomic_lock_pool::select(address);
-	}
-
-	static T load(const T* address, memory_order order)
-	{
-		(void)order;
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
-		return *address;
-	}
-
-	static void store(T* address, T value, memory_order order)
-	{
-		(void)order;
-		T normalized = value;
-		clear_padding(normalized);
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
-		std::memcpy(static_cast<void*>(address),
-		            static_cast<const void*>(&normalized), sizeof(T));
-	}
-
-	static T exchange(T* address, T value, memory_order order)
-	{
-		(void)order;
-		T normalized = value;
-		clear_padding(normalized);
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
-		T old = *address;
-		std::memcpy(static_cast<void*>(address),
-		            static_cast<const void*>(&normalized), sizeof(T));
-		return old;
-	}
-
-	static bool compare_exchange(T* address, T& expected, T desired,
-	                             memory_order success, memory_order failure)
-	{
-		(void)success;
-		(void)failure;
-		T exp = expected;
-		clear_padding(exp);
-		T des = desired;
-		clear_padding(des);
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
-		if (std::memcmp(static_cast<const void*>(&exp),
-		                static_cast<const void*>(address), sizeof(T)) == 0)
-		{
-			std::memcpy(static_cast<void*>(address),
-			            static_cast<const void*>(&des), sizeof(T));
-			return true;
-		}
-		std::memcpy(static_cast<void*>(&expected),
-		            static_cast<const void*>(address), sizeof(T));
-		return false;
-	}
-};
-
-/// 构造/赋值入口的值归一化（非原生类型清填充；原生标量无填充，直接返回）。
-template <typename T>
-inline T atomic_normalized(T value)
-{
-	clear_padding(value);
-	return value;
-}
-
-/// 按"是否原生"选择原语表：原生走三后端标量原语，其余走锁路。
-template <typename T, bool Native>
-struct atomic_backend_selector;
-
-template <typename T>
-struct atomic_backend_selector<T, true>
-{
-	typedef atomic_ops<selected_backend<T>::value, T> type;
-};
-
-template <typename T>
-struct atomic_backend_selector<T, false>
-{
-	typedef atomic_generic_ops<T> type;
-};
-
-/**
- * @brief 空基类承载 difference_type（旧版公开面兼容；EBO 保证 sizeof 不变）。
- *
- * C++17 给整型特化加 difference_type = value_type；旧自研版已提供且测试依赖，
- * 故保留（非 GCC 6.4 原文）。
- */
-template <typename T,
-          bool = is_integral<T>::value && !is_same<T, bool>::value>
-struct atomic_difference_base
-{
-};
-
-template <typename T>
-struct atomic_difference_base<T, true>
-{
-	typedef T difference_type;
 };
 
 /* ======================================================================
@@ -1179,8 +897,8 @@ struct atomic_difference_base<T, true>
 namespace atomic_builtin_shim
 {
 
-/* 形参写成「指针模板参数 + remove_cv」形态：GCC 原文会在 volatile 成员函数里
- * 传 volatile 指针给内建，C++98 的普通模板无法同时推导 volatile 指针与值，
+/* 形参写成「指针模板参数 + remove_cv」形态：GCC 类体里 load() 是 const 成员，
+ * 会把 `const T*` 传给内建；C++98 的普通模板无法同时推导 const 指针与值，
  * 故把类型退化到 remove_cv 后再走三后端（语义不变；不带运行期断言）。 */
 
 template <typename _PTp>
@@ -1188,8 +906,9 @@ inline typename remove_cv<_PTp>::type
 __atomic_load_n_shim(const _PTp* __p, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
+  (void)__order;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::load(
-      const_cast<_Tp*>(__p), static_cast<memory_order>(__order));
+      const_cast<_Tp*>(__p));
 }
 
 template <typename _PTp>
@@ -1197,8 +916,9 @@ inline void
 __atomic_store_n_shim(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
+  (void)__order;
   atomic_ops<selected_backend<_Tp>::value, _Tp>::store(
-      const_cast<_Tp*>(__p), __v, static_cast<memory_order>(__order));
+      const_cast<_Tp*>(__p), __v);
 }
 
 template <typename _PTp>
@@ -1206,8 +926,9 @@ inline typename remove_cv<_PTp>::type
 __atomic_exchange_n(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
+  (void)__order;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::exchange(
-      const_cast<_Tp*>(__p), __v, static_cast<memory_order>(__order));
+      const_cast<_Tp*>(__p), __v);
 }
 
 template <typename _PTp>
@@ -1220,10 +941,10 @@ __atomic_compare_exchange_n_shim(_PTp* __p,
   typedef typename remove_cv<_PTp>::type _Tp;
   // __weak：允许伪失败的内建形态；本实现不主动制造伪失败（合法）。
   (void)__weak;
+  (void)__success;
+  (void)__failure;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::compare_exchange(
-      const_cast<_Tp*>(__p), *__expected, __desired,
-      static_cast<memory_order>(__success),
-      static_cast<memory_order>(__failure));
+      const_cast<_Tp*>(__p), *__expected, __desired);
 }
 
 #define CXX14_DETAIL_FETCH_SHIM(_Name)                                        \
@@ -1232,8 +953,9 @@ __atomic_compare_exchange_n_shim(_PTp* __p,
   __atomic_##_Name(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order) \
   {                                                                           \
     typedef typename remove_cv<_PTp>::type _Tp;                               \
+    (void)__order;                                                            \
     return atomic_ops<selected_backend<_Tp>::value, _Tp>::_Name(              \
-        const_cast<_Tp*>(__p), __v, static_cast<memory_order>(__order));      \
+        const_cast<_Tp*>(__p), __v);      \
   }
 
 CXX14_DETAIL_FETCH_SHIM(fetch_add)
@@ -1250,17 +972,16 @@ template <typename _PTp, typename _Diff>
 inline _PTp*
 __atomic_fetch_add(_PTp** __p, _Diff __v, int __order)
 {
+  (void)__order;
   typedef char* __byte_ptr;
   typedef atomic_ops<selected_backend<__byte_ptr>::value, __byte_ptr> __ops;
   __byte_ptr* __bp = reinterpret_cast<__byte_ptr*>(
       const_cast<void*>(static_cast<const void*>(__p)));
-  __byte_ptr __old = __ops::load(__bp, static_cast<memory_order>(__order));
+  __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
       __byte_ptr __new = __old + static_cast<std::ptrdiff_t>(__v);
-      if (__ops::compare_exchange(__bp, __old, __new,
-                                  static_cast<memory_order>(__order),
-                                  static_cast<memory_order>(__order)))
+      if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__old);
     }
 }
@@ -1269,17 +990,16 @@ template <typename _PTp, typename _Diff>
 inline _PTp*
 __atomic_fetch_sub(_PTp** __p, _Diff __v, int __order)
 {
+  (void)__order;
   typedef char* __byte_ptr;
   typedef atomic_ops<selected_backend<__byte_ptr>::value, __byte_ptr> __ops;
   __byte_ptr* __bp = reinterpret_cast<__byte_ptr*>(
       const_cast<void*>(static_cast<const void*>(__p)));
-  __byte_ptr __old = __ops::load(__bp, static_cast<memory_order>(__order));
+  __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
       __byte_ptr __new = __old - static_cast<std::ptrdiff_t>(__v);
-      if (__ops::compare_exchange(__bp, __old, __new,
-                                  static_cast<memory_order>(__order),
-                                  static_cast<memory_order>(__order)))
+      if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__old);
     }
 }
@@ -1288,17 +1008,16 @@ template <typename _PTp, typename _Diff>
 inline _PTp*
 __atomic_add_fetch(_PTp** __p, _Diff __v, int __order)
 {
+  (void)__order;
   typedef char* __byte_ptr;
   typedef atomic_ops<selected_backend<__byte_ptr>::value, __byte_ptr> __ops;
   __byte_ptr* __bp = reinterpret_cast<__byte_ptr*>(
       const_cast<void*>(static_cast<const void*>(__p)));
-  __byte_ptr __old = __ops::load(__bp, static_cast<memory_order>(__order));
+  __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
       __byte_ptr __new = __old + static_cast<std::ptrdiff_t>(__v);
-      if (__ops::compare_exchange(__bp, __old, __new,
-                                  static_cast<memory_order>(__order),
-                                  static_cast<memory_order>(__order)))
+      if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__new);
     }
 }
@@ -1307,17 +1026,16 @@ template <typename _PTp, typename _Diff>
 inline _PTp*
 __atomic_sub_fetch(_PTp** __p, _Diff __v, int __order)
 {
+  (void)__order;
   typedef char* __byte_ptr;
   typedef atomic_ops<selected_backend<__byte_ptr>::value, __byte_ptr> __ops;
   __byte_ptr* __bp = reinterpret_cast<__byte_ptr*>(
       const_cast<void*>(static_cast<const void*>(__p)));
-  __byte_ptr __old = __ops::load(__bp, static_cast<memory_order>(__order));
+  __byte_ptr __old = __ops::load(__bp);
   for (;;)
     {
       __byte_ptr __new = __old - static_cast<std::ptrdiff_t>(__v);
-      if (__ops::compare_exchange(__bp, __old, __new,
-                                  static_cast<memory_order>(__order),
-                                  static_cast<memory_order>(__order)))
+      if (__ops::compare_exchange(__bp, __old, __new))
         return reinterpret_cast<_PTp*>(__new);
     }
 }
@@ -1327,10 +1045,10 @@ template <typename _PTp>
 inline typename remove_cv<_PTp>::type
 __atomic_add_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
+  (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_add(
-             const_cast<_Tp*>(__p), __v,
-             static_cast<memory_order>(__order))
+             const_cast<_Tp*>(__p), __v)
          + __v;
 }
 
@@ -1338,10 +1056,10 @@ template <typename _PTp>
 inline typename remove_cv<_PTp>::type
 __atomic_sub_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
+  (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_sub(
-             const_cast<_Tp*>(__p), __v,
-             static_cast<memory_order>(__order))
+             const_cast<_Tp*>(__p), __v)
          - __v;
 }
 
@@ -1349,10 +1067,10 @@ template <typename _PTp>
 inline typename remove_cv<_PTp>::type
 __atomic_and_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
+  (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_and(
-             const_cast<_Tp*>(__p), __v,
-             static_cast<memory_order>(__order))
+             const_cast<_Tp*>(__p), __v)
          & __v;
 }
 
@@ -1360,10 +1078,10 @@ template <typename _PTp>
 inline typename remove_cv<_PTp>::type
 __atomic_or_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
+  (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_or(
-             const_cast<_Tp*>(__p), __v,
-             static_cast<memory_order>(__order))
+             const_cast<_Tp*>(__p), __v)
          | __v;
 }
 
@@ -1371,10 +1089,10 @@ template <typename _PTp>
 inline typename remove_cv<_PTp>::type
 __atomic_xor_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
+  (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_xor(
-             const_cast<_Tp*>(__p), __v,
-             static_cast<memory_order>(__order))
+             const_cast<_Tp*>(__p), __v)
          ^ __v;
 }
 
@@ -1385,29 +1103,13 @@ __atomic_is_lock_free(std::size_t __size, const void* __p)
   return __size <= sizeof(void*) && __size <= 8;
 }
 
-inline void
-__atomic_thread_fence_shim(int __order)
-{
-  (void)__order;
-#if CXX14_HAS_SYNC_BUILTINS
-  __sync_synchronize();
-#else
-  __asm__ __volatile__("" ::: "memory");
-#endif
-}
-
-inline void
-__atomic_signal_fence(int __order)
-{
-  (void)__order;
-  __asm__ __volatile__("" ::: "memory");
-}
-
+/* atomic_flag 的内建替身（GCC 类体直接调用 __atomic_test_and_set/__atomic_clear）。
+ * T1 去 volatile：形参改为普通 void*（类体传 &_M_i，POD 成员地址）；语义 seq_cst。 */
 inline bool
-__atomic_test_and_set(volatile void* __p, int __order)
+__atomic_test_and_set(void* __p, int __order)
 {
   (void)__order;
-  unsigned char* __q = static_cast<unsigned char*>(const_cast<void*>(__p));
+  unsigned char* __q = static_cast<unsigned char*>(__p);
 #if CXX14_HAS_SYNC_BUILTINS
   __sync_synchronize();
   unsigned char __old
@@ -1422,18 +1124,23 @@ __atomic_test_and_set(volatile void* __p, int __order)
 }
 
 inline void
-__atomic_clear(volatile void* __p, int __order)
+__atomic_clear(void* __p, int __order)
 {
   (void)__order;
+  unsigned char* __q = static_cast<unsigned char*>(__p);
 #if CXX14_HAS_SYNC_BUILTINS
   __sync_synchronize();
-  *static_cast<unsigned char*>(const_cast<void*>(__p)) = 0;
+  *__q = 0;
   __sync_synchronize();
 #else
-  *static_cast<unsigned char*>(const_cast<void*>(__p)) = 0;
+  *__q = 0;
   __asm__ __volatile__("" ::: "memory");
 #endif
 }
+
+
+
+
 
 } // namespace atomic_builtin_shim
 #endif // !CXX14_HAS_ATOMIC_BUILTINS
@@ -1443,13 +1150,10 @@ __atomic_clear(volatile void* __p, int __order)
 #if !CXX14_HAS_ATOMIC_BUILTINS
 /* GCC 源码里的 __atomic_* 名字在无内建的编译器上解析到 detail 的同名 shim。
  * 其余名字（__atomic_exchange_n / fetch_* 族 / test_and_set / clear /
- * is_lock_free /
- * signal_fence）用 using-directive 引入即可；下面 4 个与 ext_shim.hpp 在
+ * is_lock_free）用 using-directive 引入即可；下面 3 个与 ext_shim.hpp 在
  * cxx14 顶层重名的名字改用宏路由（否则两套同名函数会形成二义）。 */
 using namespace detail::atomic_builtin_shim;
 
-# define __atomic_thread_fence(__order) \
-    ::cxx14::detail::atomic_builtin_shim::__atomic_thread_fence_shim(__order)
 # define __atomic_load_n(__p, __order) \
     ::cxx14::detail::atomic_builtin_shim::__atomic_load_n_shim((__p), (__order))
 # define __atomic_store_n(__p, __v, __order) \
@@ -1459,33 +1163,16 @@ using namespace detail::atomic_builtin_shim;
         (__p), (__e), (__d), (__w), (__s), (__f))
 #endif
 
-  // cxx14 适配：GCC 6.4 的栅栏没有默认实参；旧自研版公开过
-  // `= memory_order_seq_cst` 默认实参，使用方依赖，故保留（非 GCC 原文）。
-  CXX14_ALWAYS_INLINE void
-  atomic_thread_fence(memory_order __m = memory_order_seq_cst) noexcept
-  { __atomic_thread_fence(__m); }
-
-  CXX14_ALWAYS_INLINE void
-  atomic_signal_fence(memory_order __m = memory_order_seq_cst) noexcept
-  { __atomic_signal_fence(__m); }
-
-  /// kill_dependency
-  template<typename _Tp>
-    inline _Tp
-    kill_dependency(_Tp __y) noexcept
-    {
-      _Tp __ret(__y);
-      return __ret;
-    }
-
+  // C 类不提供：kill_dependency 只配合 memory_order_consume 有意义（consume
+  // 不提供，见 docs/cxx14模拟-04-并发套件.md §3）；D 类不提供：ATOMIC_VAR_INIT
+  // 与 atomic_init（C++20 移除）。负向用例 neg_atomic_* 固化「不存在」。
 
   // Base types for atomics.
   template<typename _IntTp>
     struct __atomic_base;
 
-
-#define ATOMIC_VAR_INIT(_VI) ( _VI )
-
+  /* 泛型 atomic<T> 主模板只声明、不定义（C 类不提供，见文件头「公开面判定」）；
+   * 下列整型/指针/bool 特化是唯一可实例化的原子类型。 */
   template<typename _Tp>
     struct atomic;
 
@@ -1518,61 +1205,36 @@ using namespace detail::atomic_builtin_shim;
   };
 
 
-#define ATOMIC_FLAG_INIT ( 0L )
-
   /// atomic_flag
+  //
+  // cxx14 适配（D 类）：ATOMIC_FLAG_INIT 及其配套的 `atomic_flag(bool)` 转换
+  // 构造（GCC 6.4 为 ATOMIC_FLAG_INIT 提供的非标准扩展）整体删除。默认构造
+  // **显式清零**，因此 `atomic_flag f;` 可直接 test_and_set/clear（有意偏离
+  // C++14 的「默认构造未初始化、必须用 ATOMIC_FLAG_INIT」；文档化差异）。
   struct atomic_flag : public __atomic_flag_base
   {
     atomic_flag() noexcept : __atomic_flag_base() { }
     ~atomic_flag() noexcept { }
-    // Conversion to ATOMIC_FLAG_INIT.
-    constexpr atomic_flag(bool __i) noexcept
-      : __atomic_flag_base()
-    { _M_i = _S_init(__i); }
 
     CXX14_ALWAYS_INLINE bool
-    test_and_set(memory_order __m = memory_order_seq_cst) noexcept
+    test_and_set() noexcept
     {
-      return __atomic_test_and_set (&_M_i, __m);
+      return __atomic_test_and_set (&_M_i, __ATOMIC_SEQ_CST);
     }
 
-    CXX14_ALWAYS_INLINE bool
-    test_and_set(memory_order __m = memory_order_seq_cst) volatile noexcept
-    {
-      return __atomic_test_and_set (&_M_i, __m);
-    }
 
     CXX14_ALWAYS_INLINE void
-    clear(memory_order __m = memory_order_seq_cst) noexcept
+    clear() noexcept
     {
-      memory_order __b = __m & __memory_order_mask;
-      __glibcxx_assert(__b != memory_order_consume);
-      __glibcxx_assert(__b != memory_order_acquire);
-      __glibcxx_assert(__b != memory_order_acq_rel);
 
-      __atomic_clear (&_M_i, __m);
+      __atomic_clear (&_M_i, __ATOMIC_SEQ_CST);
     }
 
-    CXX14_ALWAYS_INLINE void
-    clear(memory_order __m = memory_order_seq_cst) volatile noexcept
-    {
-      memory_order __b = __m & __memory_order_mask;
-      __glibcxx_assert(__b != memory_order_consume);
-      __glibcxx_assert(__b != memory_order_acquire);
-      __glibcxx_assert(__b != memory_order_acq_rel);
 
-      __atomic_clear (&_M_i, __m);
-    }
-
-  private:
-    static constexpr __atomic_flag_data_type
-    _S_init(bool __i)
-    { return __i ? __GCC_ATOMIC_TEST_AND_SET_TRUEVAL : 0; }
   private:
     // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
     atomic_flag(const atomic_flag&);
     atomic_flag& operator=(const atomic_flag&);
-    atomic_flag& operator=(const atomic_flag&) volatile;
   };
 
   /// Base class for atomic integrals.
@@ -1591,9 +1253,8 @@ using namespace detail::atomic_builtin_shim;
   // atomic_ulong    unsigned long
   // atomic_llong    long long
   // atomic_ullong   unsigned long long
-  // atomic_char16_t char16_t
-  // atomic_char32_t char32_t
   // atomic_wchar_t  wchar_t
+  // （C 类：atomic_char16_t / atomic_char32_t 不提供，见文件头「公开面判定」）
   //
   // NB: Assuming _ITp is an integral scalar type that is 1, 2, 4, or
   // 8 bytes, since that is what GCC built-in functions for atomic
@@ -1632,8 +1293,6 @@ using namespace detail::atomic_builtin_shim;
       operator __int_type() const noexcept
       { return load(); }
 
-      operator __int_type() const volatile noexcept
-      { return load(); }
 
       __int_type
       operator=(__int_type __i) noexcept
@@ -1642,84 +1301,51 @@ using namespace detail::atomic_builtin_shim;
 	return __i;
       }
 
-      __int_type
-      operator=(__int_type __i) volatile noexcept
-      {
-	store(__i);
-	return __i;
-      }
 
       __int_type
       operator++(int) noexcept
       { return fetch_add(1); }
 
-      __int_type
-      operator++(int) volatile noexcept
-      { return fetch_add(1); }
 
       __int_type
       operator--(int) noexcept
       { return fetch_sub(1); }
 
-      __int_type
-      operator--(int) volatile noexcept
-      { return fetch_sub(1); }
 
       __int_type
       operator++() noexcept
-      { return __atomic_add_fetch(&_M_i, 1, memory_order_seq_cst); }
+      { return __atomic_add_fetch(&_M_i, 1, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator++() volatile noexcept
-      { return __atomic_add_fetch(&_M_i, 1, memory_order_seq_cst); }
 
       __int_type
       operator--() noexcept
-      { return __atomic_sub_fetch(&_M_i, 1, memory_order_seq_cst); }
+      { return __atomic_sub_fetch(&_M_i, 1, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator--() volatile noexcept
-      { return __atomic_sub_fetch(&_M_i, 1, memory_order_seq_cst); }
 
       __int_type
       operator+=(__int_type __i) noexcept
-      { return __atomic_add_fetch(&_M_i, __i, memory_order_seq_cst); }
+      { return __atomic_add_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator+=(__int_type __i) volatile noexcept
-      { return __atomic_add_fetch(&_M_i, __i, memory_order_seq_cst); }
 
       __int_type
       operator-=(__int_type __i) noexcept
-      { return __atomic_sub_fetch(&_M_i, __i, memory_order_seq_cst); }
+      { return __atomic_sub_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator-=(__int_type __i) volatile noexcept
-      { return __atomic_sub_fetch(&_M_i, __i, memory_order_seq_cst); }
 
       __int_type
       operator&=(__int_type __i) noexcept
-      { return __atomic_and_fetch(&_M_i, __i, memory_order_seq_cst); }
+      { return __atomic_and_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator&=(__int_type __i) volatile noexcept
-      { return __atomic_and_fetch(&_M_i, __i, memory_order_seq_cst); }
 
       __int_type
       operator|=(__int_type __i) noexcept
-      { return __atomic_or_fetch(&_M_i, __i, memory_order_seq_cst); }
+      { return __atomic_or_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator|=(__int_type __i) volatile noexcept
-      { return __atomic_or_fetch(&_M_i, __i, memory_order_seq_cst); }
 
       __int_type
       operator^=(__int_type __i) noexcept
-      { return __atomic_xor_fetch(&_M_i, __i, memory_order_seq_cst); }
+      { return __atomic_xor_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      __int_type
-      operator^=(__int_type __i) volatile noexcept
-      { return __atomic_xor_fetch(&_M_i, __i, memory_order_seq_cst); }
 
       bool
       is_lock_free() const noexcept
@@ -1729,216 +1355,82 @@ using namespace detail::atomic_builtin_shim;
 	    reinterpret_cast<void *>(-__alignof(_M_i)));
       }
 
-      bool
-      is_lock_free() const volatile noexcept
-      {
-	// Use a fake, minimally aligned pointer.
-	return __atomic_is_lock_free(sizeof(_M_i),
-	    reinterpret_cast<void *>(-__alignof(_M_i)));
-      }
 
       CXX14_ALWAYS_INLINE void
-      store(__int_type __i, memory_order __m = memory_order_seq_cst) noexcept
+      store(__int_type __i) noexcept
       {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_acquire);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-	__glibcxx_assert(__b != memory_order_consume);
 
-	__atomic_store_n(&_M_i, __i, __m);
-      }
-
-      CXX14_ALWAYS_INLINE void
-      store(__int_type __i,
-	    memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_acquire);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-	__glibcxx_assert(__b != memory_order_consume);
-
-	__atomic_store_n(&_M_i, __i, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __int_type
-      load(memory_order __m = memory_order_seq_cst) const noexcept
-      {
-       memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_release);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-
-	return __atomic_load_n(&_M_i, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __int_type
-      load(memory_order __m = memory_order_seq_cst) const volatile noexcept
-      {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_release);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-
-	return __atomic_load_n(&_M_i, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __int_type
-      exchange(__int_type __i,
-	       memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return __atomic_exchange_n(&_M_i, __i, __m);
+	__atomic_store_n(&_M_i, __i, __ATOMIC_SEQ_CST);
       }
 
 
       CXX14_ALWAYS_INLINE __int_type
-      exchange(__int_type __i,
-	       memory_order __m = memory_order_seq_cst) volatile noexcept
+      load() const noexcept
       {
-	return __atomic_exchange_n(&_M_i, __i, __m);
+
+	return __atomic_load_n(&_M_i, __ATOMIC_SEQ_CST);
       }
+
+
+      CXX14_ALWAYS_INLINE __int_type
+      exchange(__int_type __i) noexcept
+      {
+	return __atomic_exchange_n(&_M_i, __i, __ATOMIC_SEQ_CST);
+      }
+
+
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2,
-			    memory_order __m1, memory_order __m2) noexcept
+      compare_exchange_weak(__int_type& __i1, __int_type __i2) noexcept
       {
-       memory_order __b2 = __m2 & __memory_order_mask;
-       memory_order __b1 = __m1 & __memory_order_mask;
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
 
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 1, __m1, __m2);
+	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
+
+
+
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2,
-			    memory_order __m1,
-			    memory_order __m2) volatile noexcept
+      compare_exchange_strong(__int_type& __i1, __int_type __i2) noexcept
       {
-       memory_order __b2 = __m2 & __memory_order_mask;
-       memory_order __b1 = __m1 & __memory_order_mask;
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
 
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 1, __m1, __m2);
+	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
 
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2,
-			    memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return compare_exchange_weak(__i1, __i2, __m,
-				     __cmpexch_failure_order(__m));
-      }
 
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2,
-		   memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-	return compare_exchange_weak(__i1, __i2, __m,
-				     __cmpexch_failure_order(__m));
-      }
 
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2,
-			      memory_order __m1, memory_order __m2) noexcept
-      {
-        memory_order __b2 = __m2 & __memory_order_mask;
-        memory_order __b1 = __m1 & __memory_order_mask;
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
-
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 0, __m1, __m2);
-      }
-
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2,
-			      memory_order __m1,
-			      memory_order __m2) volatile noexcept
-      {
-        memory_order __b2 = __m2 & __memory_order_mask;
-        memory_order __b1 = __m1 & __memory_order_mask;
-
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
-
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 0, __m1, __m2);
-      }
-
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2,
-			      memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return compare_exchange_strong(__i1, __i2, __m,
-				       __cmpexch_failure_order(__m));
-      }
-
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2,
-		 memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-	return compare_exchange_strong(__i1, __i2, __m,
-				       __cmpexch_failure_order(__m));
-      }
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_add(__int_type __i,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_add(&_M_i, __i, __m); }
+      fetch_add(__int_type __i) noexcept
+      { return __atomic_fetch_add(&_M_i, __i, __ATOMIC_SEQ_CST); }
+
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_add(__int_type __i,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_add(&_M_i, __i, __m); }
+      fetch_sub(__int_type __i) noexcept
+      { return __atomic_fetch_sub(&_M_i, __i, __ATOMIC_SEQ_CST); }
+
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_sub(__int_type __i,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_sub(&_M_i, __i, __m); }
+      fetch_and(__int_type __i) noexcept
+      { return __atomic_fetch_and(&_M_i, __i, __ATOMIC_SEQ_CST); }
+
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_sub(__int_type __i,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_sub(&_M_i, __i, __m); }
+      fetch_or(__int_type __i) noexcept
+      { return __atomic_fetch_or(&_M_i, __i, __ATOMIC_SEQ_CST); }
+
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_and(__int_type __i,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_and(&_M_i, __i, __m); }
+      fetch_xor(__int_type __i) noexcept
+      { return __atomic_fetch_xor(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
-      CXX14_ALWAYS_INLINE __int_type
-      fetch_and(__int_type __i,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_and(&_M_i, __i, __m); }
-
-      CXX14_ALWAYS_INLINE __int_type
-      fetch_or(__int_type __i,
-	       memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_or(&_M_i, __i, __m); }
-
-      CXX14_ALWAYS_INLINE __int_type
-      fetch_or(__int_type __i,
-	       memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_or(&_M_i, __i, __m); }
-
-      CXX14_ALWAYS_INLINE __int_type
-      fetch_xor(__int_type __i,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_xor(&_M_i, __i, __m); }
-
-      CXX14_ALWAYS_INLINE __int_type
-      fetch_xor(__int_type __i,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_xor(&_M_i, __i, __m); }
     };
 
 
   /// Partial specialization for pointer types.
   //
-  // cxx14 适配：volatile 成员里的 `&_M_p` 是"volatile 指针的地址"，C++98 的
-  // 函数模板无法从 `_PTp* volatile*` 同时推导元素类型与偏移量，故这 6 处对
-  // `&_M_p` 先做 const_cast（语义不变，只去掉指针对象自身的 volatile）。
+  // cxx14 适配（T1）：不再有 volatile 成员函数，`&_M_p` 直接就是
+  // `__pointer_type*`，GCC 原文的 6 处 const_cast 已不需要（已删）。
   template<typename _PTp>
     struct __atomic_base<_PTp*>
     {
@@ -1963,18 +1455,6 @@ using namespace detail::atomic_builtin_shim;
 	return __d * sizeof(_PTp);
       }
 
-      constexpr ptrdiff_t
-      _M_type_size(ptrdiff_t __d) const volatile
-      {
-	enum
-	{
-	  __cxx14_atomic_pointer_arithmetic_requires_complete_object_type
-	  = sizeof(detail::static_check<
-		   detail::is_complete_object_type<_PTp>::value>)
-	    - 1
-	};
-	return __d * sizeof(_PTp);
-      }
 
     public:
       // cxx14 适配：同整型基类——`= default` 改显式值初始化、拷贝封印下移。
@@ -1987,8 +1467,6 @@ using namespace detail::atomic_builtin_shim;
       operator __pointer_type() const noexcept
       { return load(); }
 
-      operator __pointer_type() const volatile noexcept
-      { return load(); }
 
       __pointer_type
       operator=(__pointer_type __p) noexcept
@@ -1997,72 +1475,40 @@ using namespace detail::atomic_builtin_shim;
 	return __p;
       }
 
-      __pointer_type
-      operator=(__pointer_type __p) volatile noexcept
-      {
-	store(__p);
-	return __p;
-      }
 
       __pointer_type
       operator++(int) noexcept
       { return fetch_add(1); }
 
-      __pointer_type
-      operator++(int) volatile noexcept
-      { return fetch_add(1); }
 
       __pointer_type
       operator--(int) noexcept
       { return fetch_sub(1); }
 
-      __pointer_type
-      operator--(int) volatile noexcept
-      { return fetch_sub(1); }
 
       __pointer_type
       operator++() noexcept
       { return __atomic_add_fetch(&_M_p, _M_type_size(1),
-				  memory_order_seq_cst); }
+				  __ATOMIC_SEQ_CST); }
 
-      __pointer_type
-      operator++() volatile noexcept
-      { return __atomic_add_fetch(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(1),
-				  memory_order_seq_cst); }
 
       __pointer_type
       operator--() noexcept
       { return __atomic_sub_fetch(&_M_p, _M_type_size(1),
-				  memory_order_seq_cst); }
+				  __ATOMIC_SEQ_CST); }
 
-      __pointer_type
-      operator--() volatile noexcept
-      { return __atomic_sub_fetch(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(1),
-				  memory_order_seq_cst); }
 
       __pointer_type
       operator+=(ptrdiff_t __d) noexcept
       { return __atomic_add_fetch(&_M_p, _M_type_size(__d),
-				  memory_order_seq_cst); }
+				  __ATOMIC_SEQ_CST); }
 
-      __pointer_type
-      operator+=(ptrdiff_t __d) volatile noexcept
-      { return __atomic_add_fetch(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(__d),
-				  memory_order_seq_cst); }
 
       __pointer_type
       operator-=(ptrdiff_t __d) noexcept
       { return __atomic_sub_fetch(&_M_p, _M_type_size(__d),
-				  memory_order_seq_cst); }
+				  __ATOMIC_SEQ_CST); }
 
-      __pointer_type
-      operator-=(ptrdiff_t __d) volatile noexcept
-      { return __atomic_sub_fetch(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(__d),
-				  memory_order_seq_cst); }
 
       bool
       is_lock_free() const noexcept
@@ -2072,124 +1518,49 @@ using namespace detail::atomic_builtin_shim;
 	    reinterpret_cast<void *>(-__alignof(_M_p)));
       }
 
-      bool
-      is_lock_free() const volatile noexcept
-      {
-	// Produce a fake, minimally aligned pointer.
-	return __atomic_is_lock_free(sizeof(_M_p),
-	    reinterpret_cast<void *>(-__alignof(_M_p)));
-      }
 
       CXX14_ALWAYS_INLINE void
-      store(__pointer_type __p,
-	    memory_order __m = memory_order_seq_cst) noexcept
+      store(__pointer_type __p) noexcept
       {
-        memory_order __b = __m & __memory_order_mask;
 
-	__glibcxx_assert(__b != memory_order_acquire);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-	__glibcxx_assert(__b != memory_order_consume);
 
-	__atomic_store_n(&_M_p, __p, __m);
-      }
-
-      CXX14_ALWAYS_INLINE void
-      store(__pointer_type __p,
-	    memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_acquire);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-	__glibcxx_assert(__b != memory_order_consume);
-
-	__atomic_store_n(&_M_p, __p, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __pointer_type
-      load(memory_order __m = memory_order_seq_cst) const noexcept
-      {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_release);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-
-	return __atomic_load_n(&_M_p, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __pointer_type
-      load(memory_order __m = memory_order_seq_cst) const volatile noexcept
-      {
-        memory_order __b = __m & __memory_order_mask;
-	__glibcxx_assert(__b != memory_order_release);
-	__glibcxx_assert(__b != memory_order_acq_rel);
-
-	return __atomic_load_n(&_M_p, __m);
-      }
-
-      CXX14_ALWAYS_INLINE __pointer_type
-      exchange(__pointer_type __p,
-	       memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return __atomic_exchange_n(&_M_p, __p, __m);
+	__atomic_store_n(&_M_p, __p, __ATOMIC_SEQ_CST);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
-      exchange(__pointer_type __p,
-	       memory_order __m = memory_order_seq_cst) volatile noexcept
+      load() const noexcept
       {
-	return __atomic_exchange_n(&_M_p, __p, __m);
+
+	return __atomic_load_n(&_M_p, __ATOMIC_SEQ_CST);
       }
+
+
+      CXX14_ALWAYS_INLINE __pointer_type
+      exchange(__pointer_type __p) noexcept
+      {
+	return __atomic_exchange_n(&_M_p, __p, __ATOMIC_SEQ_CST);
+      }
+
+
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-			      memory_order __m1,
-			      memory_order __m2) noexcept
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
       {
-        memory_order __b2 = __m2 & __memory_order_mask;
-        memory_order __b1 = __m1 & __memory_order_mask;
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
 
-	return __atomic_compare_exchange_n(&_M_p, &__p1, __p2, 0, __m1, __m2);
+	return __atomic_compare_exchange_n(&_M_p, &__p1, __p2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
 
-      CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-			      memory_order __m1,
-			      memory_order __m2) volatile noexcept
-      {
-        memory_order __b2 = __m2 & __memory_order_mask;
-        memory_order __b1 = __m1 & __memory_order_mask;
-
-	__glibcxx_assert(__b2 != memory_order_release);
-	__glibcxx_assert(__b2 != memory_order_acq_rel);
-	__glibcxx_assert(__b2 <= __b1);
-
-	return __atomic_compare_exchange_n(&_M_p, &__p1, __p2, 0, __m1, __m2);
-      }
 
       CXX14_ALWAYS_INLINE __pointer_type
-      fetch_add(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_add(&_M_p, _M_type_size(__d), __m); }
+      fetch_add(ptrdiff_t __d) noexcept
+      { return __atomic_fetch_add(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
+
 
       CXX14_ALWAYS_INLINE __pointer_type
-      fetch_add(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_add(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(__d), __m); }
+      fetch_sub(ptrdiff_t __d) noexcept
+      { return __atomic_fetch_sub(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
 
-      CXX14_ALWAYS_INLINE __pointer_type
-      fetch_sub(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return __atomic_fetch_sub(&_M_p, _M_type_size(__d), __m); }
-
-      CXX14_ALWAYS_INLINE __pointer_type
-      fetch_sub(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __atomic_fetch_sub(const_cast<__pointer_type*>(&_M_p),
-				  _M_type_size(__d), __m); }
     };
 
   /// atomic<bool>
@@ -2214,266 +1585,63 @@ using namespace detail::atomic_builtin_shim;
     operator=(bool __i) noexcept
     { return _M_base.operator=(__i); }
 
-    bool
-    operator=(bool __i) volatile noexcept
-    { return _M_base.operator=(__i); }
 
     operator bool() const noexcept
     { return _M_base.load(); }
 
-    operator bool() const volatile noexcept
-    { return _M_base.load(); }
 
     bool
     is_lock_free() const noexcept { return _M_base.is_lock_free(); }
 
-    bool
-    is_lock_free() const volatile noexcept { return _M_base.is_lock_free(); }
 
     void
-    store(bool __i, memory_order __m = memory_order_seq_cst) noexcept
-    { _M_base.store(__i, __m); }
+    store(bool __i) noexcept
+    { _M_base.store(__i); }
 
-    void
-    store(bool __i, memory_order __m = memory_order_seq_cst) volatile noexcept
-    { _M_base.store(__i, __m); }
 
     bool
-    load(memory_order __m = memory_order_seq_cst) const noexcept
-    { return _M_base.load(__m); }
+    load() const noexcept
+    { return _M_base.load(); }
+
 
     bool
-    load(memory_order __m = memory_order_seq_cst) const volatile noexcept
-    { return _M_base.load(__m); }
+    exchange(bool __i) noexcept
+    { return _M_base.exchange(__i); }
+
 
     bool
-    exchange(bool __i, memory_order __m = memory_order_seq_cst) noexcept
-    { return _M_base.exchange(__i, __m); }
+    compare_exchange_weak(bool& __i1, bool __i2) noexcept
+    { return _M_base.compare_exchange_weak(__i1, __i2); }
+
+
+
 
     bool
-    exchange(bool __i,
-	     memory_order __m = memory_order_seq_cst) volatile noexcept
-    { return _M_base.exchange(__i, __m); }
+    compare_exchange_strong(bool& __i1, bool __i2) noexcept
+    { return _M_base.compare_exchange_strong(__i1, __i2); }
 
-    bool
-    compare_exchange_weak(bool& __i1, bool __i2, memory_order __m1,
-			  memory_order __m2) noexcept
-    { return _M_base.compare_exchange_weak(__i1, __i2, __m1, __m2); }
 
-    bool
-    compare_exchange_weak(bool& __i1, bool __i2, memory_order __m1,
-			  memory_order __m2) volatile noexcept
-    { return _M_base.compare_exchange_weak(__i1, __i2, __m1, __m2); }
 
-    bool
-    compare_exchange_weak(bool& __i1, bool __i2,
-			  memory_order __m = memory_order_seq_cst) noexcept
-    { return _M_base.compare_exchange_weak(__i1, __i2, __m); }
-
-    bool
-    compare_exchange_weak(bool& __i1, bool __i2,
-		     memory_order __m = memory_order_seq_cst) volatile noexcept
-    { return _M_base.compare_exchange_weak(__i1, __i2, __m); }
-
-    bool
-    compare_exchange_strong(bool& __i1, bool __i2, memory_order __m1,
-			    memory_order __m2) noexcept
-    { return _M_base.compare_exchange_strong(__i1, __i2, __m1, __m2); }
-
-    bool
-    compare_exchange_strong(bool& __i1, bool __i2, memory_order __m1,
-			    memory_order __m2) volatile noexcept
-    { return _M_base.compare_exchange_strong(__i1, __i2, __m1, __m2); }
-
-    bool
-    compare_exchange_strong(bool& __i1, bool __i2,
-			    memory_order __m = memory_order_seq_cst) noexcept
-    { return _M_base.compare_exchange_strong(__i1, __i2, __m); }
-
-    bool
-    compare_exchange_strong(bool& __i1, bool __i2,
-		    memory_order __m = memory_order_seq_cst) volatile noexcept
-    { return _M_base.compare_exchange_strong(__i1, __i2, __m); }
 
   private:
     // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
     atomic(const atomic&);
     atomic& operator=(const atomic&);
-    atomic& operator=(const atomic&) volatile;
   };
 
 
-  /**
-   *  @brief Generic atomic type, primary class template.
+  /* ====================================================================
+   * C 类不提供：泛型 atomic<T>（主模板）**只声明、不定义**。
    *
-   *  @tparam _Tp  Type to be made atomic, must be trivally copyable.
-   */
-  template<typename _Tp>
-    struct atomic
-    {
-    private:
-      // Align 1/2/4/8/16-byte types to at least their size.
-      // cxx14 适配：GCC 原文是两个 `static constexpr int`；C++98 不允许类内
-      // 初始化依赖模板形参的静态数据成员，改等价 enum 常量（只被 alignas 用，
-      // 而 alignas 在本档为空）。
-      enum
-      {
-	_S_min_alignment
-	= (sizeof(_Tp) & (sizeof(_Tp) - 1)) || sizeof(_Tp) > 16
-	? 0 : sizeof(_Tp),
-
-	_S_alignment
-	= _S_min_alignment > alignof(_Tp) ? _S_min_alignment : alignof(_Tp)
-      };
-
-      alignas(_S_alignment) _Tp _M_i;
-
-      // cxx14 适配：GCC 原文用 static_assert(__is_trivially_copyable/_Tp)
-      // 约束泛型原子；C++98 无 static_assert/__is_trivially_copyable，改为
-      // "非 cv 限定的完整对象类型" 的编译期断言（负向用例依赖 static_check）。
-      enum
-      {
-	cxx14_atomic_requires_non_cv
-	= sizeof(detail::static_check<
-		 detail::is_same<_Tp,
-				 typename detail::remove_cv<_Tp>::type>::value>)
-	  - 1
-      };
-
-      enum
-      {
-	cxx14_atomic_requires_complete_object_type
-	= sizeof(detail::static_check<(sizeof(_Tp) > 0)>) - 1
-      };
-
-      typedef typename detail::atomic_backend_selector<
-	  _Tp, detail::atomic_is_native<_Tp>::value>::type __ops;
-
-    public:
-      // cxx14 适配：`= default` → 显式值初始化（本库默认零初始化，文档化差异）；
-      // `= delete` → 私有未定义（见文件头）。
-      atomic() noexcept : _M_i() { }
-      ~atomic() noexcept { }
-
-      constexpr atomic(_Tp __i) noexcept : _M_i(__i) { }
-
-      // 非 GCC 6.4 原文：C++17 才给 value_type；旧自研版已公开，测试依赖。
-      typedef _Tp value_type;
-
-      operator _Tp() const noexcept
-      { return load(); }
-
-      operator _Tp() const volatile noexcept
-      { return load(); }
-
-      _Tp
-      operator=(_Tp __i) noexcept
-      { store(__i); return __i; }
-
-      _Tp
-      operator=(_Tp __i) volatile noexcept
-      { store(__i); return __i; }
-
-      // cxx14 适配：GCC 原文用 __atomic_is_lock_free 泛型内建；本库泛型类型
-      // 一律走锁池（不依赖 libatomic，且接受非平凡可拷贝类型/成员指针），
-      // 如实返回 false（std 允许锁实现）。
-      bool
-      is_lock_free() const noexcept
-      { return false; }
-
-      bool
-      is_lock_free() const volatile noexcept
-      { return false; }
-
-      // cxx14 适配：GCC 原文 `__atomic_store(&_M_i, &__i, __m)` 是泛型内建
-      // （可能落到 libatomic）；本库改为锁池 + memcpy 等价实现。
-      void
-      store(_Tp __i, memory_order __m = memory_order_seq_cst) noexcept
-      { __ops::store(const_cast<_Tp*>(&_M_i), detail::atomic_normalized(__i), __m); }
-
-      void
-      store(_Tp __i, memory_order __m = memory_order_seq_cst) volatile noexcept
-      { __ops::store(const_cast<_Tp*>(&_M_i), detail::atomic_normalized(__i), __m); }
-
-      _Tp
-      load(memory_order __m = memory_order_seq_cst) const noexcept
-      { return __ops::load(const_cast<const _Tp*>(&_M_i), __m); }
-
-      _Tp
-      load(memory_order __m = memory_order_seq_cst) const volatile noexcept
-      { return __ops::load(const_cast<const _Tp*>(&_M_i), __m); }
-
-      _Tp
-      exchange(_Tp __i, memory_order __m = memory_order_seq_cst) noexcept
-      { return __ops::exchange(const_cast<_Tp*>(&_M_i), detail::atomic_normalized(__i), __m); }
-
-      _Tp
-      exchange(_Tp __i,
-	       memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return __ops::exchange(const_cast<_Tp*>(&_M_i), detail::atomic_normalized(__i), __m); }
-
-      bool
-      compare_exchange_weak(_Tp& __e, _Tp __i, memory_order __s,
-			    memory_order __f) noexcept
-      {
-	return __ops::compare_exchange(const_cast<_Tp*>(&_M_i), __e,
-				       detail::atomic_normalized(__i), __s, __f);
-      }
-
-      bool
-      compare_exchange_weak(_Tp& __e, _Tp __i, memory_order __s,
-			    memory_order __f) volatile noexcept
-      {
-	return __ops::compare_exchange(const_cast<_Tp*>(&_M_i), __e,
-				       detail::atomic_normalized(__i), __s, __f);
-      }
-
-      bool
-      compare_exchange_weak(_Tp& __e, _Tp __i,
-			    memory_order __m = memory_order_seq_cst) noexcept
-      { return compare_exchange_weak(__e, __i, __m,
-                                     __cmpexch_failure_order(__m)); }
-
-      bool
-      compare_exchange_weak(_Tp& __e, _Tp __i,
-		     memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return compare_exchange_weak(__e, __i, __m,
-                                     __cmpexch_failure_order(__m)); }
-
-      bool
-      compare_exchange_strong(_Tp& __e, _Tp __i, memory_order __s,
-			      memory_order __f) noexcept
-      {
-	return __ops::compare_exchange(const_cast<_Tp*>(&_M_i), __e,
-				       detail::atomic_normalized(__i), __s, __f);
-      }
-
-      bool
-      compare_exchange_strong(_Tp& __e, _Tp __i, memory_order __s,
-			      memory_order __f) volatile noexcept
-      {
-	return __ops::compare_exchange(const_cast<_Tp*>(&_M_i), __e,
-				       detail::atomic_normalized(__i), __s, __f);
-      }
-
-      bool
-      compare_exchange_strong(_Tp& __e, _Tp __i,
-			       memory_order __m = memory_order_seq_cst) noexcept
-      { return compare_exchange_strong(__e, __i, __m,
-                                       __cmpexch_failure_order(__m)); }
-
-      bool
-      compare_exchange_strong(_Tp& __e, _Tp __i,
-		     memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return compare_exchange_strong(__e, __i, __m,
-                                       __cmpexch_failure_order(__m)); }
-    private:
-      // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
-    };
-
+   * docs/cxx14差分-04-并发套件.md §6 与 docs/cxx14模拟-04-并发套件.md §3：
+   * C++98 无法判定 trivially-copyable，对任意 T 泛化（锁 + memcpy/memcmp）
+   * 会破坏原子性保证，故不提供。`atomic<X>` 对未特化的 X 是**不完整类型**，
+   * 任何实例化/成员访问都是编译错误（负向用例 neg_atomic_generic_type.cpp
+   * 固化）。可用的只有：atomic<bool>、上列整型特化、atomic<T*> 指针偏特化。
+   *
+   * D 类不提供的初始化族（atomic_init / ATOMIC_VAR_INIT / ATOMIC_FLAG_INIT）
+   * 已在上面相应位置删除；默认构造即可给出确定值（见文件头「语义偏差」）。
+   * ==================================================================== */
 
   /// Partial specialization for pointer types.
   template<typename _Tp>
@@ -2496,179 +1664,89 @@ using namespace detail::atomic_builtin_shim;
       operator __pointer_type() const noexcept
       { return __pointer_type(_M_b); }
 
-      operator __pointer_type() const volatile noexcept
-      { return __pointer_type(_M_b); }
 
       __pointer_type
       operator=(__pointer_type __p) noexcept
       { return _M_b.operator=(__p); }
 
-      __pointer_type
-      operator=(__pointer_type __p) volatile noexcept
-      { return _M_b.operator=(__p); }
 
       __pointer_type
       operator++(int) noexcept
       { return _M_b++; }
 
-      __pointer_type
-      operator++(int) volatile noexcept
-      { return _M_b++; }
 
       __pointer_type
       operator--(int) noexcept
       { return _M_b--; }
 
-      __pointer_type
-      operator--(int) volatile noexcept
-      { return _M_b--; }
 
       __pointer_type
       operator++() noexcept
       { return ++_M_b; }
 
-      __pointer_type
-      operator++() volatile noexcept
-      { return ++_M_b; }
 
       __pointer_type
       operator--() noexcept
       { return --_M_b; }
 
-      __pointer_type
-      operator--() volatile noexcept
-      { return --_M_b; }
 
       __pointer_type
       operator+=(ptrdiff_t __d) noexcept
       { return _M_b.operator+=(__d); }
 
-      __pointer_type
-      operator+=(ptrdiff_t __d) volatile noexcept
-      { return _M_b.operator+=(__d); }
 
       __pointer_type
       operator-=(ptrdiff_t __d) noexcept
       { return _M_b.operator-=(__d); }
 
-      __pointer_type
-      operator-=(ptrdiff_t __d) volatile noexcept
-      { return _M_b.operator-=(__d); }
 
       bool
       is_lock_free() const noexcept
       { return _M_b.is_lock_free(); }
 
-      bool
-      is_lock_free() const volatile noexcept
-      { return _M_b.is_lock_free(); }
 
       void
-      store(__pointer_type __p,
-	    memory_order __m = memory_order_seq_cst) noexcept
-      { return _M_b.store(__p, __m); }
+      store(__pointer_type __p) noexcept
+      { return _M_b.store(__p); }
 
-      void
-      store(__pointer_type __p,
-	    memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return _M_b.store(__p, __m); }
 
       __pointer_type
-      load(memory_order __m = memory_order_seq_cst) const noexcept
-      { return _M_b.load(__m); }
+      load() const noexcept
+      { return _M_b.load(); }
+
 
       __pointer_type
-      load(memory_order __m = memory_order_seq_cst) const volatile noexcept
-      { return _M_b.load(__m); }
+      exchange(__pointer_type __p) noexcept
+      { return _M_b.exchange(__p); }
+
+
+      bool
+      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2) noexcept
+      { return _M_b.compare_exchange_strong(__p1, __p2); }
+
+
+
+
+      bool
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
+      { return _M_b.compare_exchange_strong(__p1, __p2); }
+
+
+
 
       __pointer_type
-      exchange(__pointer_type __p,
-	       memory_order __m = memory_order_seq_cst) noexcept
-      { return _M_b.exchange(__p, __m); }
+      fetch_add(ptrdiff_t __d) noexcept
+      { return _M_b.fetch_add(__d); }
+
 
       __pointer_type
-      exchange(__pointer_type __p,
-	       memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return _M_b.exchange(__p, __m); }
+      fetch_sub(ptrdiff_t __d) noexcept
+      { return _M_b.fetch_sub(__d); }
 
-      bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2,
-			    memory_order __m1, memory_order __m2) noexcept
-      { return _M_b.compare_exchange_strong(__p1, __p2, __m1, __m2); }
-
-      bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2,
-			    memory_order __m1,
-			    memory_order __m2) volatile noexcept
-      { return _M_b.compare_exchange_strong(__p1, __p2, __m1, __m2); }
-
-      bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2,
-			    memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return compare_exchange_weak(__p1, __p2, __m,
-				     __cmpexch_failure_order(__m));
-      }
-
-      bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2,
-		    memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-	return compare_exchange_weak(__p1, __p2, __m,
-				     __cmpexch_failure_order(__m));
-      }
-
-      bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-			      memory_order __m1, memory_order __m2) noexcept
-      { return _M_b.compare_exchange_strong(__p1, __p2, __m1, __m2); }
-
-      bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-			      memory_order __m1,
-			      memory_order __m2) volatile noexcept
-      { return _M_b.compare_exchange_strong(__p1, __p2, __m1, __m2); }
-
-      bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-			      memory_order __m = memory_order_seq_cst) noexcept
-      {
-	return _M_b.compare_exchange_strong(__p1, __p2, __m,
-					    __cmpexch_failure_order(__m));
-      }
-
-      bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2,
-		    memory_order __m = memory_order_seq_cst) volatile noexcept
-      {
-	return _M_b.compare_exchange_strong(__p1, __p2, __m,
-					    __cmpexch_failure_order(__m));
-      }
-
-      __pointer_type
-      fetch_add(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return _M_b.fetch_add(__d, __m); }
-
-      __pointer_type
-      fetch_add(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return _M_b.fetch_add(__d, __m); }
-
-      __pointer_type
-      fetch_sub(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) noexcept
-      { return _M_b.fetch_sub(__d, __m); }
-
-      __pointer_type
-      fetch_sub(ptrdiff_t __d,
-		memory_order __m = memory_order_seq_cst) volatile noexcept
-      { return _M_b.fetch_sub(__d, __m); }
     private:
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for char.
@@ -2690,7 +1768,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for signed char.
@@ -2712,7 +1789,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for unsigned char.
@@ -2734,7 +1810,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for short.
@@ -2756,7 +1831,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for unsigned short.
@@ -2778,7 +1852,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for int.
@@ -2800,7 +1873,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for unsigned int.
@@ -2822,7 +1894,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for long.
@@ -2844,7 +1915,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for unsigned long.
@@ -2866,7 +1936,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   // cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错），
@@ -2890,7 +1959,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for unsigned long long.
@@ -2913,7 +1981,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
   /// Explicit specialization for wchar_t.
@@ -2935,7 +2002,6 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
       atomic(const atomic&);
       atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
     };
 
 
@@ -2977,12 +2043,6 @@ using namespace detail::atomic_builtin_shim;
 
   /// atomic_wchar_t
   typedef atomic<wchar_t>		atomic_wchar_t;
-
-  /// atomic_char16_t
-  typedef atomic<char16_t>		atomic_char16_t;
-
-  /// atomic_char32_t
-  typedef atomic<char32_t>		atomic_char32_t;
 
 
   /// atomic_int_least8_t
@@ -3055,41 +2115,18 @@ using namespace detail::atomic_builtin_shim;
 
 
   // Function definitions, atomic_flag operations.
-  inline bool
-  atomic_flag_test_and_set_explicit(atomic_flag* __a,
-				    memory_order __m) noexcept
-  { return __a->test_and_set(__m); }
-
-  inline bool
-  atomic_flag_test_and_set_explicit(volatile atomic_flag* __a,
-				    memory_order __m) noexcept
-  { return __a->test_and_set(__m); }
-
-  inline void
-  atomic_flag_clear_explicit(atomic_flag* __a, memory_order __m) noexcept
-  { __a->clear(__m); }
-
-  inline void
-  atomic_flag_clear_explicit(volatile atomic_flag* __a,
-			     memory_order __m) noexcept
-  { __a->clear(__m); }
+  //
+  // cxx14 单序政策（T1）：本库不再有 order 形参，也不再提供 *_explicit 家族。
+  // 下列非 explicit 自由函数即唯一入口，语义固定 seq_cst；函数体直接调用
+  // 类成员（成员实现自身即 seq_cst），不再像 GCC 原文那样转调 explicit 版本。
 
   inline bool
   atomic_flag_test_and_set(atomic_flag* __a) noexcept
-  { return atomic_flag_test_and_set_explicit(__a, memory_order_seq_cst); }
-
-  inline bool
-  atomic_flag_test_and_set(volatile atomic_flag* __a) noexcept
-  { return atomic_flag_test_and_set_explicit(__a, memory_order_seq_cst); }
+  { return __a->test_and_set(); }
 
   inline void
   atomic_flag_clear(atomic_flag* __a) noexcept
-  { atomic_flag_clear_explicit(__a, memory_order_seq_cst); }
-
-  inline void
-  atomic_flag_clear(volatile atomic_flag* __a) noexcept
-  { atomic_flag_clear_explicit(__a, memory_order_seq_cst); }
-
+  { __a->clear(); }
 
   // Function templates generally applicable to atomic types.
   template<typename _ITp>
@@ -3098,312 +2135,68 @@ using namespace detail::atomic_builtin_shim;
     { return __a->is_lock_free(); }
 
   template<typename _ITp>
-    inline bool
-    atomic_is_lock_free(const volatile atomic<_ITp>* __a) noexcept
-    { return __a->is_lock_free(); }
-
-  template<typename _ITp>
-    inline void
-    atomic_init(atomic<_ITp>* __a, _ITp __i) noexcept
-    { __a->store(__i, memory_order_relaxed); }
-
-  template<typename _ITp>
-    inline void
-    atomic_init(volatile atomic<_ITp>* __a, _ITp __i) noexcept
-    { __a->store(__i, memory_order_relaxed); }
-
-  template<typename _ITp>
-    inline void
-    atomic_store_explicit(atomic<_ITp>* __a, _ITp __i,
-			  memory_order __m) noexcept
-    { __a->store(__i, __m); }
-
-  template<typename _ITp>
-    inline void
-    atomic_store_explicit(volatile atomic<_ITp>* __a, _ITp __i,
-			  memory_order __m) noexcept
-    { __a->store(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_load_explicit(const atomic<_ITp>* __a, memory_order __m) noexcept
-    { return __a->load(__m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_load_explicit(const volatile atomic<_ITp>* __a,
-			 memory_order __m) noexcept
-    { return __a->load(__m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_exchange_explicit(atomic<_ITp>* __a, _ITp __i,
-			     memory_order __m) noexcept
-    { return __a->exchange(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_exchange_explicit(volatile atomic<_ITp>* __a, _ITp __i,
-			     memory_order __m) noexcept
-    { return __a->exchange(__i, __m); }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_weak_explicit(atomic<_ITp>* __a,
-					  _ITp* __i1, _ITp __i2,
-					  memory_order __m1,
-					  memory_order __m2) noexcept
-    { return __a->compare_exchange_weak(*__i1, __i2, __m1, __m2); }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_weak_explicit(volatile atomic<_ITp>* __a,
-					  _ITp* __i1, _ITp __i2,
-					  memory_order __m1,
-					  memory_order __m2) noexcept
-    { return __a->compare_exchange_weak(*__i1, __i2, __m1, __m2); }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_strong_explicit(atomic<_ITp>* __a,
-					    _ITp* __i1, _ITp __i2,
-					    memory_order __m1,
-					    memory_order __m2) noexcept
-    { return __a->compare_exchange_strong(*__i1, __i2, __m1, __m2); }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_strong_explicit(volatile atomic<_ITp>* __a,
-					    _ITp* __i1, _ITp __i2,
-					    memory_order __m1,
-					    memory_order __m2) noexcept
-    { return __a->compare_exchange_strong(*__i1, __i2, __m1, __m2); }
-
-
-  template<typename _ITp>
     inline void
     atomic_store(atomic<_ITp>* __a, _ITp __i) noexcept
-    { atomic_store_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline void
-    atomic_store(volatile atomic<_ITp>* __a, _ITp __i) noexcept
-    { atomic_store_explicit(__a, __i, memory_order_seq_cst); }
+    { __a->store(__i); }
 
   template<typename _ITp>
     inline _ITp
     atomic_load(const atomic<_ITp>* __a) noexcept
-    { return atomic_load_explicit(__a, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_load(const volatile atomic<_ITp>* __a) noexcept
-    { return atomic_load_explicit(__a, memory_order_seq_cst); }
+    { return __a->load(); }
 
   template<typename _ITp>
     inline _ITp
     atomic_exchange(atomic<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_exchange_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_exchange(volatile atomic<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_exchange_explicit(__a, __i, memory_order_seq_cst); }
+    { return __a->exchange(__i); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_weak(atomic<_ITp>* __a,
 				 _ITp* __i1, _ITp __i2) noexcept
-    {
-      return atomic_compare_exchange_weak_explicit(__a, __i1, __i2,
-						   memory_order_seq_cst,
-						   memory_order_seq_cst);
-    }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_weak(volatile atomic<_ITp>* __a,
-				 _ITp* __i1, _ITp __i2) noexcept
-    {
-      return atomic_compare_exchange_weak_explicit(__a, __i1, __i2,
-						   memory_order_seq_cst,
-						   memory_order_seq_cst);
-    }
+    { return __a->compare_exchange_weak(*__i1, __i2); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_strong(atomic<_ITp>* __a,
 				   _ITp* __i1, _ITp __i2) noexcept
-    {
-      return atomic_compare_exchange_strong_explicit(__a, __i1, __i2,
-						     memory_order_seq_cst,
-						     memory_order_seq_cst);
-    }
-
-  template<typename _ITp>
-    inline bool
-    atomic_compare_exchange_strong(volatile atomic<_ITp>* __a,
-				   _ITp* __i1, _ITp __i2) noexcept
-    {
-      return atomic_compare_exchange_strong_explicit(__a, __i1, __i2,
-						     memory_order_seq_cst,
-						     memory_order_seq_cst);
-    }
+    { return __a->compare_exchange_strong(*__i1, __i2); }
 
   // Function templates for atomic_integral operations only, using
   // __atomic_base. Template argument should be constricted to
   // intergral types as specified in the standard, excluding address
   // types.
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_add_explicit(__atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_add(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_add_explicit(volatile __atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_add(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_sub_explicit(__atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_sub(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_sub_explicit(volatile __atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_sub(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_and_explicit(__atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_and(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_and_explicit(volatile __atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_and(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_or_explicit(__atomic_base<_ITp>* __a, _ITp __i,
-			     memory_order __m) noexcept
-    { return __a->fetch_or(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_or_explicit(volatile __atomic_base<_ITp>* __a, _ITp __i,
-			     memory_order __m) noexcept
-    { return __a->fetch_or(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_xor_explicit(__atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_xor(__i, __m); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_xor_explicit(volatile __atomic_base<_ITp>* __a, _ITp __i,
-			      memory_order __m) noexcept
-    { return __a->fetch_xor(__i, __m); }
 
   template<typename _ITp>
     inline _ITp
     atomic_fetch_add(__atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_add_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_add(volatile __atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_add_explicit(__a, __i, memory_order_seq_cst); }
+    { return __a->fetch_add(__i); }
 
   template<typename _ITp>
     inline _ITp
     atomic_fetch_sub(__atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_sub_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_sub(volatile __atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_sub_explicit(__a, __i, memory_order_seq_cst); }
+    { return __a->fetch_sub(__i); }
 
   template<typename _ITp>
     inline _ITp
     atomic_fetch_and(__atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_and_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_and(volatile __atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_and_explicit(__a, __i, memory_order_seq_cst); }
+    { return __a->fetch_and(__i); }
 
   template<typename _ITp>
     inline _ITp
     atomic_fetch_or(__atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_or_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_or(volatile __atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_or_explicit(__a, __i, memory_order_seq_cst); }
+    { return __a->fetch_or(__i); }
 
   template<typename _ITp>
     inline _ITp
     atomic_fetch_xor(__atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_xor_explicit(__a, __i, memory_order_seq_cst); }
-
-  template<typename _ITp>
-    inline _ITp
-    atomic_fetch_xor(volatile __atomic_base<_ITp>* __a, _ITp __i) noexcept
-    { return atomic_fetch_xor_explicit(__a, __i, memory_order_seq_cst); }
-
+    { return __a->fetch_xor(__i); }
 
   // Partial specializations for pointers.
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_add_explicit(atomic<_ITp*>* __a, ptrdiff_t __d,
-			      memory_order __m) noexcept
-    { return __a->fetch_add(__d, __m); }
-
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_add_explicit(volatile atomic<_ITp*>* __a, ptrdiff_t __d,
-			      memory_order __m) noexcept
-    { return __a->fetch_add(__d, __m); }
-
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_add(volatile atomic<_ITp*>* __a, ptrdiff_t __d) noexcept
-    { return __a->fetch_add(__d); }
 
   template<typename _ITp>
     inline _ITp*
     atomic_fetch_add(atomic<_ITp*>* __a, ptrdiff_t __d) noexcept
     { return __a->fetch_add(__d); }
-
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_sub_explicit(volatile atomic<_ITp*>* __a,
-			      ptrdiff_t __d, memory_order __m) noexcept
-    { return __a->fetch_sub(__d, __m); }
-
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_sub_explicit(atomic<_ITp*>* __a, ptrdiff_t __d,
-			      memory_order __m) noexcept
-    { return __a->fetch_sub(__d, __m); }
-
-  template<typename _ITp>
-    inline _ITp*
-    atomic_fetch_sub(volatile atomic<_ITp*>* __a, ptrdiff_t __d) noexcept
-    { return __a->fetch_sub(__d); }
 
   template<typename _ITp>
     inline _ITp*
@@ -3431,25 +2224,25 @@ public:
 	/// acquire 语义读计数。
 	static T load(const T* address)
 	{
-		return _Ops::load(address, memory_order_acquire);
+		return _Ops::load(address);
 	}
 
 	/// relaxed 语义读计数（对应 _M_get_use_count 的取值口径）。
 	static T load_relaxed(const T* address)
 	{
-		return _Ops::load(address, memory_order_relaxed);
+		return _Ops::load(address);
 	}
 
 	/// 计数 +1（add_ref 语义，全栅栏以保证发布后被其他线程看见）。
 	static void increment(T* address)
 	{
-		_Ops::fetch_add(address, T(1), memory_order_seq_cst);
+		_Ops::fetch_add(address, T(1));
 	}
 
 	/// 计数 -1；返回 true 表示本次递减把计数归零（旧值 == 1）。
 	static bool decrement_and_test(T* address)
 	{
-		return _Ops::fetch_sub(address, T(1), memory_order_acq_rel) == T(1);
+		return _Ops::fetch_sub(address, T(1)) == T(1);
 	}
 
 	/**
@@ -3458,14 +2251,12 @@ public:
 	 */
 	static bool add_ref_lock(T* address)
 	{
-		T expected = _Ops::load(address, memory_order_acquire);
+		T expected = _Ops::load(address);
 		for (;;)
 		{
 			if (expected == T(0))
 				return false;
-			if (_Ops::compare_exchange(address, expected, T(expected + 1),
-			                           memory_order_acq_rel,
-			                           memory_order_relaxed))
+			if (_Ops::compare_exchange(address, expected, T(expected + 1)))
 				return true;
 			// CAS 失败：expected 已被写回最新值，直接重试。
 		}
@@ -3474,26 +2265,48 @@ public:
 
 } // namespace detail
 
+/* ======================================================================
+ * 7. B 边界（平台层 / 后端 / ATOMIC_*_LOCK_FREE 的一致性）
+ *
+ * 平台层（docs/cxx14兼容说明.md §10、模拟-04 §2）：
+ *   * 后端优先级：编译器 `__atomic_*` 内建（GCC >= 4.7 / Clang）→ `__sync_*`
+ *     （GCC >= 4.1）→ 自旋锁池。探测宏由本头顶部给出，平台族判定见
+ *     detail/platform.hpp；atomic 层**不依赖 pthread**，无 pthread/单线程平台
+ *     也可编译（锁池只用 __atomic_test_and_set / __sync_lock_test_and_set 或
+ *     内存栅栏）。
+ *   * 非原生宽度的整型/指针在 ATOMIC 后端下按 __atomic_always_lock_free 判据
+ *     降级到锁池（selected_backend，避免拖进 libatomic 导致链接失败）；
+ *     强制档：-DCXX14_FORCE_ATOMIC_BACKEND / _FORCE_SYNC_BACKEND /
+ *     _FORCE_LOCK_BACKEND（测试三后端矩阵用）。
+ *
+ *   ATOMIC_*_LOCK_FREE 与后端实现一致（「0b」节）：
+ *     * LOCK 后端一律 0（全部类型由自旋锁池实现）；
+ *     * 其余后端有 __GCC_ATOMIC_*_LOCK_FREE 时取编译器权威值（0/1/2），
+ *       无该宏的老编译器（GCC 4.4）按 __sync_* 可用性给保守值 1；
+ *     * 运行期以 `is_lock_free()` 为权威。已知 B 边界：ATOMIC 后端对
+ *       "非恒定无锁"的宽度降级到锁池时，宏可能报 1（"有时无锁"）而运行期
+ *       is_lock_free() 返回 false——两者不矛盾（1 的语义即"取决于运行期"），
+ *       文档化于此。
+ *
+ * 语义：所有公开操作固定 seq_cst（CXX14_ATOMIC_SEQ_CST_ONLY==1）。C++98 无
+ * std::atomic 可逐项对照，seq_cst 的可观察性由 stress_atomic_seq_cst.cpp
+ * （发布订阅/Dekker/计数器）在三后端矩阵下验证。
+ * ====================================================================== */
+
 } // namespace cxx14
 
-/* 内部宏清理（不污染包含方）：词法适配宏、char16_t/char32_t 别名、CPU relax。 */
+/* 内部宏清理（不污染包含方）：词法适配宏、CPU relax、后端判据宏。 */
 #if __cplusplus < 201103L
 # undef noexcept
 # undef constexpr
 # undef alignas
 # undef alignof
 #endif
-#if defined(CXX14_DETAIL_CHAR16_MACRO)
-# undef char16_t
-#endif
-#if defined(CXX14_DETAIL_CHAR32_MACRO)
-# undef char32_t
-#endif
+#undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
 #undef CXX14_ALWAYS_INLINE
 /* 见文件中部：无 __atomic_* 内建时按名路由到 detail shim 的 4 个宏。 */
 #if !CXX14_HAS_ATOMIC_BUILTINS
-# undef __atomic_thread_fence
 # undef __atomic_load_n
 # undef __atomic_store_n
 # undef __atomic_compare_exchange_n

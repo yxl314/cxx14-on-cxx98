@@ -1,6 +1,11 @@
 // C++14 差分测试：cxx14::atomic（task-40 按 GCC 6.4 <atomic> 源改造）与真实
 // std::atomic 的可观察语义对照。
 //
+// T1 单序政策（task-54）：cxx14::atomic **不再提供** memory_order 枚举、order
+// 形参、*_explicit 家族与栅栏（有意偏离标准，见 docs/cxx14差分-04-并发套件.md
+// D20–D27）。因此本差分只比对「默认操作」的可观察语义：本库默认 = seq_cst，
+// 与 std::atomic 的默认操作同义；带序接口无法也不应做逐项对照。
+//
 // 运行方式（el6 g++-9，必须 -std=c++14 或更高）：
 //   /usr/local/bin/g++-9 -std=c++14 -pedantic-errors -Wall -Wextra -pthread
 //       -I src/include -o /tmp/t src/tests/atomic_std_diff_test.cpp && /tmp/t
@@ -170,15 +175,7 @@ main()
     CHECK(ours == theirs);
   }
 
-  // 4) 内存序枚举取值一致（自由函数互操作的前提）
-  CHECK((int)cxx14::memory_order_relaxed == (int)std::memory_order_relaxed);
-  CHECK((int)cxx14::memory_order_consume == (int)std::memory_order_consume);
-  CHECK((int)cxx14::memory_order_acquire == (int)std::memory_order_acquire);
-  CHECK((int)cxx14::memory_order_release == (int)std::memory_order_release);
-  CHECK((int)cxx14::memory_order_acq_rel == (int)std::memory_order_acq_rel);
-  CHECK((int)cxx14::memory_order_seq_cst == (int)std::memory_order_seq_cst);
-
-  // 5) 自由函数语义
+  // 4) 自由函数语义
   {
     cxx14::atomic<int> a(1);
     std::atomic<int> b(1);
@@ -194,7 +191,7 @@ main()
     CHECK((cxx14::atomic_fetch_add(&pa, 0) == std::atomic_fetch_add(&pb, 0)));
   }
 
-  // 6) bool 特化（无 fetch_*/++/--，只有 load/store/exchange/CAS）
+  // 5) bool 特化（无 fetch_*/++/--，只有 load/store/exchange/CAS）
   {
     cxx14::atomic<bool> a(true);
     std::atomic<bool> b(true);
@@ -209,12 +206,8 @@ main()
     CHECK(a.load() == b.load());
   }
 
-  // 7) 栅栏编译+无副作用
-  cxx14::atomic_thread_fence(cxx14::memory_order_seq_cst);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  cxx14::atomic_signal_fence(cxx14::memory_order_seq_cst);
-  std::atomic_signal_fence(std::memory_order_seq_cst);
-  CHECK(cxx14::kill_dependency(3) == std::kill_dependency(3));
+  // 6) kill_dependency 属 C 类不提供（只配合 memory_order_consume 有意义，
+  //    本库不提供 consume 与强序 API），不做差分。
 
   std::printf("== atomic_std_diff_test: %d checks, %d failures ==\n", g_checks,
               g_fails);

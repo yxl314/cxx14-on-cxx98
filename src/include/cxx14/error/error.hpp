@@ -8,7 +8,7 @@
 //     └─ <cxx14/error/exception.hpp>     exception_ptr 族 / nested_exception
 //
 // 来源：GCC 6.4 libstdc++ `<system_error>` / `<exception>` 的 C++14 分支，
-// 纯 C++98 改造（详见各细头注释与 docs/并发底层_与_system_error.md）。
+// 纯 C++98 改造（详见各细头注释与 docs/cxx14差分-02-STL.md）。
 
 #ifndef _CXX14_ERROR_ERROR_HPP
 #define _CXX14_ERROR_ERROR_HPP 1

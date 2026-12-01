@@ -56,6 +56,7 @@
 | `initializer_list` 构造/插入重载 | C++98 无 initializer_list 语法 |
 | 容器/算法的 `constexpr` 求值 | 编译期语义无法保证 |
 | 非成员 `size`/`empty`/`data` | C++17 特性，超出目标范围 |
+| `apply`（tuple）/`invoke` 公开名 | C++17 名字，GCC 6.4 无；`invoke` 仅作内部实现辅助，不列入公开面 |
 | `_t` 别名模板、UDL | 语法层不可能 |
 
 ## 6 废弃（D 类：不提供）
@@ -69,6 +70,7 @@
 | `ptr_fun`/`mem_fun`/`mem_fun_ref`/`not1`/`not2`/`unary_function`/`binary_function` | C++11 | C++17 |
 | `uncaught_exception()` | C++17 | C++20 |
 | `unexpected`/`unexpected_handler`/`set_unexpected` | C++11 | C++17 |
+| `copy_exception` | C++11 | C++17 |
 
 ## 7 实现要点
 
@@ -86,3 +88,4 @@
 | 判定覆盖率 | 419 条目全部有判定 |
 | C/D 条目 | C=22、D=17，均有逐项理由 |
 | 与差分清单一致 | 子域条目数（295/38/86）与差分清单总览一致 |
+| 已知缺口 | `<utility> pair` 的 tag 移动构造 / `make_pair` tag 重载尚未实现（容器域 pair 头），列为后续补项 |

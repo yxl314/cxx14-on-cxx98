@@ -249,11 +249,95 @@ test_threads()
 
 } // namespace
 
+// ---- 读写锁（cxx14 新增原语：<shared_mutex> 的平台层） ----------------
+#if defined(CXX14_GTHREAD_HAS_RWLOCK)
+struct rw_arg
+{
+	__gthread_rwlock_t *rw;
+	volatile int *entered;
+	int result;
+};
+
+void *
+rw_timed_reader(void *__p)
+{
+	rw_arg *__a = static_cast<rw_arg *>(__p);
+	*__a->entered = 1;
+	__gthread_time_t __ts;
+	make_abstime(&__ts, 50);
+#if defined(CXX14_GTHREAD_HAS_RWLOCK_TIMED) && CXX14_GTHREAD_HAS_RWLOCK_TIMED
+	__a->result = __gthread_rwlock_timedrdlock(__a->rw, &__ts);
+#else
+	__a->result = __gthread_rwlock_tryrdlock(__a->rw);
+#endif
+	return 0;
+}
+#endif
+
+void
+test_rwlock()
+{
+#if defined(CXX14_GTHREAD_HAS_RWLOCK)
+	__gthread_rwlock_t __rw;
+	check(__gthread_rwlock_init(&__rw) == 0, "rwlock init");
+
+	// 读锁可重入（同一线程多把读锁，POSIX 允许）
+	check(__gthread_rwlock_rdlock(&__rw) == 0, "rwlock rdlock 1");
+	check(__gthread_rwlock_rdlock(&__rw) == 0, "rwlock rdlock 2");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock rd 1");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock rd 2");
+
+	// 空闲：tryrdlock/trywrlock 成功
+	check(__gthread_rwlock_tryrdlock(&__rw) == 0, "rwlock tryrdlock free");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock tryrd");
+	check(__gthread_rwlock_trywrlock(&__rw) == 0, "rwlock trywrlock free");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock trywr");
+
+	// 写锁排他：同一线程持写锁时 tryrdlock/trywrlock 必须失败（非 0）
+	check(__gthread_rwlock_wrlock(&__rw) == 0, "rwlock wrlock");
+	check(__gthread_rwlock_tryrdlock(&__rw) != 0,
+	      "rwlock tryrdlock busy");
+	check(__gthread_rwlock_trywrlock(&__rw) != 0,
+	      "rwlock trywrlock busy");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock wr");
+
+	// 读锁排他写者：同一线程持读锁时 trywrlock 必须失败
+	check(__gthread_rwlock_rdlock(&__rw) == 0, "rwlock rdlock for wr test");
+	check(__gthread_rwlock_trywrlock(&__rw) != 0,
+	      "rwlock trywrlock vs reader");
+	check(__gthread_rwlock_unlock(&__rw) == 0, "rwlock unlock rd");
+
+	// 跨线程超时：主线程持写锁，另一线程 timedrdlock 约 50ms 后 ETIMEDOUT
+#if defined(CXX14_GTHREAD_HAS_RWLOCK_TIMED) && CXX14_GTHREAD_HAS_RWLOCK_TIMED
+	{
+		check(__gthread_rwlock_wrlock(&__rw) == 0, "rwlock wrlock timed");
+		rw_arg __a;
+		__a.rw = &__rw;
+		volatile int __entered = 0;
+		__a.entered = &__entered;
+		__a.result = 0;
+		__gthread_t __t;
+		check(__gthread_create(&__t, &rw_timed_reader, &__a) == 0,
+		      "rwlock timed reader create");
+		while (!__entered)
+			__gthread_yield();
+		check(__gthread_join(__t, 0) == 0, "rwlock timed reader join");
+		check(__a.result == ETIMEDOUT, "rwlock timedrdlock ETIMEDOUT");
+		check(__gthread_rwlock_unlock(&__rw) == 0,
+		      "rwlock unlock wr timed");
+	}
+#endif
+
+	check(__gthread_rwlock_destroy(&__rw) == 0, "rwlock destroy");
+#endif // CXX14_GTHREAD_HAS_RWLOCK
+}
+
 int
 main()
 {
 	test_mutex();
 	test_recursive_mutex();
+	test_rwlock();
 	test_condition_variable();
 	test_once();
 	test_tls();

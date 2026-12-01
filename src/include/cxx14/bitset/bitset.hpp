@@ -6,7 +6,7 @@
 // reference 代理/位运算/移位/比较/to_ulong/to_ullong/to_string 的结构、命名、
 // 注释与语句顺序。
 //
-// C++98 词汇替换（详见 docs/bitset_typeindex_对齐.md）
+// C++98 词汇替换（详见 docs/cxx14差分-02-STL.md）
 //   - namespace std → cxx14；constexpr/noexcept/花括号初始化/`= default` 去除；
 //   - C++14 分支的 unsigned long long → detail::uint64_t（宿主 <stdint.h> 定宽
 //     别名，见 detail/bitset/stdint.hpp；避免 C++98 -pedantic 的 long long 警告）；
@@ -17,6 +17,14 @@
 //   - hash<bitset> 特化（C++11 分支）使用本库 detail::container::_Hash_impl
 //     （FNV-1a，等价 std::_Hash_impl::hash 的位置哈希）。
 // ===========================================================================
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) to_ullong/to_ulong 在值超出目标类型时抛 ::std::overflow_error
+//      （GCC 6.4 语义；C++11 起标准规定），调用点需保证位宽；
+//   2) 无 initializer_list 构造（C 类）；容器级 constexpr 求值不提供
+//      （operator[] 返回 reference 代理是运行时语义，逐位读写与 C++14 一致）；
+//   3) iostream 受限：本库未移植 <iostream>，operator<< / to_string 依赖
+//      调用点自行提供的流类型（模板化实现，模板参数推导后才需完整类型）。
 #ifndef _CXX14_BITSET_BITSET_HPP
 #define _CXX14_BITSET_BITSET_HPP 1
 

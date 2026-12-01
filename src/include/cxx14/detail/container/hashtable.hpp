@@ -364,8 +364,7 @@ namespace container
 	      _M_bucket_count = __bkt_count;
 	    }
 
-	  for (; __first != __last; ++__first)
-	    this->insert(*__first);
+	  _M_insert_range(__first, __last, __unique_keys());
 	}
 
       _Hashtable(const _Hashtable& __ht)
@@ -440,7 +439,7 @@ namespace container
 	      _M_bucket_count = __bkt_count;
 	    }
 
-	  insert(__f, __l);
+	  _M_insert_range(__f, __l, __unique_keys());
 	}
 
       _Hashtable&
@@ -453,7 +452,7 @@ namespace container
 	// generator；本库 allocator_traits 为“不传播”简化契约，采用
 	// copy-and-swap 等价实现（非 GCC 原文，语义等价）。
 	_Hashtable __tmp(__ht);
-	swap(__tmp);
+	this->swap(__tmp);
 	return *this;
       }
 
@@ -580,7 +579,7 @@ namespace container
 
       size_type
       bucket_size(size_type __n) const
-      { return distance(begin(__n), end(__n)); }
+      { return ::cxx14::distance(begin(__n), end(__n)); }
 
       size_type
       bucket(const key_type& __k) const
@@ -1080,6 +1079,29 @@ namespace container
 	return _M_insert_multi_node(__hint._M_cur, __code, __node);
       }
 
+      // cxx14 适配：GCC 6.4 的 _Hashtable::insert(_InputIterator,_InputIterator)
+      // 内部以 `__unique_keys()` 分派到 _M_insert(..., true_type/false_type)，
+      // 因此 multi 容器（unique_keys=false）的范围插入会保留等价键。本库把
+      // insert 拆成 insert/insert_equal 两个具名函数，故必须显式分派，否则
+      // multi 容器的范围构造/范围插入会静默丢元素（本适配为回归修复）。
+      template<typename _InputIterator>
+	void
+	_M_insert_range(_InputIterator __first, _InputIterator __last,
+			cxx14::true_type)
+	{
+	  for (; __first != __last; ++__first)
+	    this->insert(*__first);
+	}
+
+      template<typename _InputIterator>
+	void
+	_M_insert_range(_InputIterator __first, _InputIterator __last,
+			cxx14::false_type)
+	{
+	  for (; __first != __last; ++__first)
+	    this->insert_equal(*__first);
+	}
+
       template<typename _InputIterator>
 	void
 	insert(_InputIterator __first, _InputIterator __last)
@@ -1093,8 +1115,7 @@ namespace container
 	  if (__do_rehash.first)
 	    _M_rehash(__do_rehash.second, __saved_state);
 
-	  for (; __first != __last; ++__first)
-	    this->insert(*__first);
+	  _M_insert_range(__first, __last, __unique_keys());
 	}
 
       template<typename _InputIterator>

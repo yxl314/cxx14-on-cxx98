@@ -100,13 +100,17 @@ CXX14_STATIC_ASSERT(
 CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::integral_constant<int, 7>::type,
                                     cxx14::integral_constant<int, 7> >::value),
                     ic_type_);
-CXX14_STATIC_ASSERT((cxx14::bool_constant<true>::value), bool_true_);
-CXX14_STATIC_ASSERT((!cxx14::bool_constant<false>::value), bool_false_);
 CXX14_STATIC_ASSERT((cxx14::true_type::value), true_type_);
 CXX14_STATIC_ASSERT((!cxx14::false_type::value), false_type_);
+/* true_type/false_type 的**类型身份**就是 integral_constant<bool, true/false>。 */
 CXX14_STATIC_ASSERT(
-  (cxx14::is_same<cxx14::true_type, cxx14::bool_constant<true> >::value),
+  (cxx14::is_same<cxx14::true_type,
+                  cxx14::integral_constant<bool, true> >::value),
   true_type_alias_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::false_type,
+                  cxx14::integral_constant<bool, false> >::value),
+  false_type_alias_);
 
 /* ────────────────────────────── enable_if / conditional
  * ─────────────────────── */
@@ -314,9 +318,14 @@ CXX14_STATIC_ASSERT((!cxx14::is_class<void()>::value), class_function_false_);
 CXX14_STATIC_ASSERT((cxx14::is_class<const tt_base>::value), class_const_true_);
 CXX14_STATIC_ASSERT((cxx14::is_class<volatile tt_base>::value),
                     class_volatile_true_);
-/* 已知近似：标准 std::is_class<union> 判假，成员指针技巧判真。 */
-CXX14_STATIC_ASSERT((cxx14::is_class<tt_union>::value),
-                    class_union_approx_true_);
+/* 已知近似修正（2026-12 合规清理）：有 __is_class 内建（GCC 4.4+/Clang）时
+   is_class 精确，union 按标准判假；无内建编译器的成员指针回退仍会判真。 */
+CXX14_STATIC_ASSERT((!cxx14::is_class<tt_union>::value),
+                    class_union_false_);
+/* is_union（A 项）：内建可用时精确。 */
+CXX14_STATIC_ASSERT((cxx14::is_union<tt_union>::value), union_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_union<tt_base>::value), union_class_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_union<int>::value), union_int_false_);
 
 /* ────────────────────────────── is_base_of ────────────────────────────── */
 
@@ -491,14 +500,12 @@ CXX14_STATIC_ASSERT((cxx14::is_convertible<const void, void>::value),
 /* ────────────────── C++14 对齐扩展（增量）────────────────── */
 
 /* 完整覆盖见 src/tests/type_traits_cxx14_compat_test.cpp；这里补几条与新接
-   口相关的回归断言（decay / common_type / conjunction / rank / 对齐设施）。 */
+   口相关的回归断言（decay / common_type / add_rvalue_reference / rank / 对齐）。 */
 CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::decay<int[3]>::type, int *>::value),
                     ext_decay_);
 CXX14_STATIC_ASSERT(
   (cxx14::is_same<cxx14::common_type<int, long>::type, long>::value),
   ext_common_type_);
-CXX14_STATIC_ASSERT((cxx14::conjunction<cxx14::true_type>::value),
-                    ext_conjunction_);
 CXX14_STATIC_ASSERT((cxx14::rank<int[3][4]>::value == 2), ext_rank_);
 CXX14_STATIC_ASSERT((cxx14::alignment_of<int>::value >= 1), ext_alignment_);
 CXX14_STATIC_ASSERT(
@@ -506,6 +513,16 @@ CXX14_STATIC_ASSERT(
   ext_aligned_storage_);
 CXX14_STATIC_ASSERT((cxx14::is_integral<unsigned long>::value),
                     ext_is_integral_);
+/* add_rvalue_reference：C++98 无右值引用，按文档退化为“唯一可用的引用形态”。 */
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
+                                    int &>::value),
+                    ext_add_rvalue_ref_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
+                                    int &>::value),
+                    ext_add_rvalue_ref_ref_);
+CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_rvalue_reference<void>::type,
+                                    void>::value),
+                    ext_add_rvalue_ref_void_);
 /* ────────────────────────────── 静态断言宏 ────────────────────────────── */
 
 /* 这里再在函数作用域内用一次宏，确认不触发 -Wunused-local-typedefs。 */

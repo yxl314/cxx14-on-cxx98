@@ -14,6 +14,7 @@
 #include <vector>
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 namespace
 {
@@ -818,6 +819,17 @@ main()
             CHECK(set_sorted(u) == sorted_copy(model));
           }
       }
+  }
+
+  // 14. std::string 键 + hash<std::string> 特化（默认 hasher 可用）
+  {
+    cxx14::unordered_set<std::string> s;
+    s.insert(std::string("alpha"));
+    s.insert(std::string("beta"));
+    CHECK(s.size() == 2 && s.count(std::string("alpha")) == 1);
+    CHECK(s.find(std::string("gamma")) == s.end());
+    cxx14::unordered_set<std::string> t(s);
+    CHECK(t == s);
   }
 
   std::printf("== container_unordered_set_test: %d checks, %d failures ==\n",

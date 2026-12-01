@@ -70,7 +70,7 @@
 //   0 = 非 Itanium ABI（如 MSVC 的 MSVC EH / SEH），不定义 exception_ptr 族，
 //       <cxx14/error/error.hpp> 仍可用（system_error 等），
 //       <cxx14/concurrency/future.hpp> 以 #error 明确拒绝（其异常传播依赖
-//       exception_ptr，见 docs/异常传播_ItaniumABI自包含.md）。
+//       exception_ptr，见 docs/cxx14差分-02-STL.md）。
 //
 // 探测规则（允许 -DCXX14_HAS_ITANIUM_EH=0/1 覆盖，覆盖优先）：
 //   * _MSC_VER（含 clang-cl）           -> 0（MS ABI，无 __cxa_* 异常 ABI）
@@ -266,7 +266,12 @@ struct __cxa_exception
 
   // The C++ standard has entertaining rules wrt calling set_terminate
   // and set_unexpected in the middle of the exception cleanup process.
-  ::std::unexpected_handler unexpectedHandler;
+  //
+  // 合规说明（D 类）：C++11 起废弃、C++17 移除的 `std::unexpected_handler`
+  // 不作为本库接口提供/转发；此处字段只是 __cxa_exception 的 ABI 布局镜像，
+  // 用与 libsupc++/unwind-cxx.h 中 `unexpected_handler` 完全等价的函数指针
+  // 类型（`void (*)()`）直接书写，布局/对齐不变。
+  void (*unexpectedHandler)();
   ::std::terminate_handler terminateHandler;
 
   // The caught exception stack threads through here.

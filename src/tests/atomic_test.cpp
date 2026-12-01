@@ -3,7 +3,7 @@
 // 都要能零告警编译运行）。
 //
 // 覆盖：
-//   1) memory_order 枚举与 fence；
+//   （单序政策：无 memory_order/order 形参/fence/*_explicit；见文件头 0 段说明）
 //   2) atomic<int> 单线程全部语义（load/store/exchange/CAS 成功与失败两路、
 //      fetch_add/fetch_sub、前后缀 ++/--、+=/-=、operator T、operator=(T)）；
 //   3) atomic<long> 100000 次递增 + 原子自由函数；
@@ -42,29 +42,7 @@ int g_failures = 0;
   while (0)
 
 // ---------------------------------------------------------------------------
-// 1. 内存序枚举与栅栏
-// ---------------------------------------------------------------------------
-void
-test_memory_order()
-{
-  CXX14_CHECK(cxx14::memory_order_relaxed != cxx14::memory_order_consume);
-  CXX14_CHECK(cxx14::memory_order_consume != cxx14::memory_order_acquire);
-  CXX14_CHECK(cxx14::memory_order_acquire != cxx14::memory_order_release);
-  CXX14_CHECK(cxx14::memory_order_release != cxx14::memory_order_acq_rel);
-  CXX14_CHECK(cxx14::memory_order_acq_rel != cxx14::memory_order_seq_cst);
-
-  // 六档栅栏都要能调用；锁/sync 后端会按更强语义实现（弱序被接受）。
-  cxx14::atomic_thread_fence(cxx14::memory_order_relaxed);
-  cxx14::atomic_thread_fence(cxx14::memory_order_consume);
-  cxx14::atomic_thread_fence(cxx14::memory_order_acquire);
-  cxx14::atomic_thread_fence(cxx14::memory_order_release);
-  cxx14::atomic_thread_fence(cxx14::memory_order_acq_rel);
-  cxx14::atomic_thread_fence(cxx14::memory_order_seq_cst);
-  cxx14::atomic_signal_fence(cxx14::memory_order_seq_cst);
-}
-
-// ---------------------------------------------------------------------------
-// 2. atomic<int> 单线程语义
+// 1. atomic<int> 单线程语义
 // ---------------------------------------------------------------------------
 void
 test_atomic_int()
@@ -126,23 +104,23 @@ test_atomic_int()
   a = 3;
   CXX14_CHECK(a.load() == 3);
 
-  // 带显式 memory_order 的重载
-  a.store(42, cxx14::memory_order_relaxed);
-  CXX14_CHECK(a.load(cxx14::memory_order_acquire) == 42);
-  CXX14_CHECK(a.exchange(43, cxx14::memory_order_acq_rel) == 42);
+  // 只有默认（seq_cst）形态：全部操作均无 order 形参
+  a.store(42);
+  CXX14_CHECK(a.load() == 42);
+  CXX14_CHECK(a.exchange(43) == 42);
   expected = 43;
   CXX14_CHECK(a.compare_exchange_strong(
-    expected, 44, cxx14::memory_order_acq_rel, cxx14::memory_order_acquire));
+    expected, 44));
   CXX14_CHECK(a.load() == 44);
   expected = 9;
   CXX14_CHECK(!a.compare_exchange_weak(
-    expected, 45, cxx14::memory_order_release, cxx14::memory_order_relaxed));
+    expected, 45));
   CXX14_CHECK(expected == 44);
   CXX14_CHECK(a.load() == 44);
 }
 
 // ---------------------------------------------------------------------------
-// 3. atomic<long> 单线程 100000 次递增 + <atomic> 风格自由函数
+// 2. atomic<long> 单线程 100000 次递增 + <atomic> 风格自由函数
 // ---------------------------------------------------------------------------
 void
 test_atomic_long_and_free_functions()
@@ -158,8 +136,7 @@ test_atomic_long_and_free_functions()
 
   CXX14_CHECK(cxx14::atomic_load(&counter) == 100000L);
   cxx14::atomic_store(&counter, 7L);
-  CXX14_CHECK(cxx14::atomic_load_explicit(&counter, cxx14::memory_order_seq_cst)
-              == 7L);
+  CXX14_CHECK(cxx14::atomic_load(&counter) == 7L);
   CXX14_CHECK(cxx14::atomic_exchange(&counter, 8L) == 7L);
   CXX14_CHECK(cxx14::atomic_load(&counter) == 8L);
 
@@ -173,7 +150,7 @@ test_atomic_long_and_free_functions()
 }
 
 // ---------------------------------------------------------------------------
-// 4. atomic<T*> 指针特化
+// 3. atomic<T*> 指针特化
 // ---------------------------------------------------------------------------
 void
 test_atomic_pointer()
@@ -228,7 +205,7 @@ test_atomic_pointer()
 }
 
 // ---------------------------------------------------------------------------
-// 5. atomic_flag
+// 4. atomic_flag
 // ---------------------------------------------------------------------------
 void
 test_atomic_flag()
@@ -239,9 +216,9 @@ test_atomic_flag()
   flag.clear();
   CXX14_CHECK(!flag.test_and_set());
   flag.clear();
-  CXX14_CHECK(!flag.test_and_set(cxx14::memory_order_acq_rel));
-  flag.clear(cxx14::memory_order_release);
-  CXX14_CHECK(!flag.test_and_set(cxx14::memory_order_seq_cst));
+  CXX14_CHECK(!flag.test_and_set());
+  flag.clear();
+  CXX14_CHECK(!flag.test_and_set());
 
   // 自由函数形式
   cxx14::atomic_flag free_flag;
@@ -253,7 +230,7 @@ test_atomic_flag()
 }
 
 // ---------------------------------------------------------------------------
-// 6. spinlock / __atomic_lock_guard
+// 5. spinlock / __atomic_lock_guard
 // ---------------------------------------------------------------------------
 void
 test_spinlock_basic()
@@ -272,40 +249,36 @@ test_spinlock_basic()
 }
 
 // ---------------------------------------------------------------------------
-// 7. 三套后端原语直测
+// 6. 三套后端原语直测
 // ---------------------------------------------------------------------------
 template <typename Ops>
 void
 exercise_ops_backend(const char *name)
 {
   int value = 0;
-  Ops::store(&value, 5, cxx14::memory_order_seq_cst);
+  Ops::store(&value, 5);
   CXX14_CHECK(value == 5);
-  CXX14_CHECK(Ops::load(&value, cxx14::memory_order_acquire) == 5);
+  CXX14_CHECK(Ops::load(&value) == 5);
 
-  CXX14_CHECK(Ops::exchange(&value, 6, cxx14::memory_order_seq_cst) == 5);
+  CXX14_CHECK(Ops::exchange(&value, 6) == 5);
   CXX14_CHECK(value == 6);
 
   int expected = 6;
   CXX14_CHECK(Ops::compare_exchange(&value,
                                     expected,
-                                    7,
-                                    cxx14::memory_order_acq_rel,
-                                    cxx14::memory_order_relaxed));
+                                    7));
   CXX14_CHECK(value == 7);
 
   expected = 100;
   CXX14_CHECK(!Ops::compare_exchange(&value,
                                      expected,
-                                     8,
-                                     cxx14::memory_order_acq_rel,
-                                     cxx14::memory_order_relaxed));
+                                     8));
   CXX14_CHECK(expected == 7);
   CXX14_CHECK(value == 7);
 
-  CXX14_CHECK(Ops::fetch_add(&value, 3, cxx14::memory_order_seq_cst) == 7);
+  CXX14_CHECK(Ops::fetch_add(&value, 3) == 7);
   CXX14_CHECK(value == 10);
-  CXX14_CHECK(Ops::fetch_sub(&value, 4, cxx14::memory_order_seq_cst) == 10);
+  CXX14_CHECK(Ops::fetch_sub(&value, 4) == 10);
   CXX14_CHECK(value == 6);
 
   std::printf("info: backend %s ok\n", name);
@@ -370,7 +343,7 @@ test_refcount_ops()
 }
 
 // ---------------------------------------------------------------------------
-// 9. pthread 多线程测试
+// 8. pthread 多线程测试
 // ---------------------------------------------------------------------------
 struct CounterJob
 {
@@ -553,7 +526,6 @@ main()
               CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE,
               CXX14_ATOMIC_BACKEND);
 
-  test_memory_order();
   test_atomic_int();
   test_atomic_long_and_free_functions();
   test_atomic_pointer();

@@ -37,7 +37,8 @@
 // ===========================================================================
 // cxx14/chrono/ratio.hpp —— 编译期有理数（GCC 6.4 C++14 源码改造）
 //
-// 本文件按 docs/STL与并发_缺口盘点.md §0 的硬性口径，**逐段拷贝** GCC 6.4
+// 依据 docs/cxx14差分-05-时间.md（差分清单）、docs/cxx14模拟-05-时间.md
+// （A/B/C/D 判定：ratio 全套为 A 类，要求语义一致）。本文件**逐段拷贝** GCC 6.4
 // libstdc++ `<ratio>`（538 行）的 C++14 分支，只做 C++98 词汇替换：
 //
 //   GCC 6.4 原文（C++14）                     本文件（C++98）
@@ -49,19 +50,23 @@
 //   using ratio_multiply = typename ...;    -> struct ratio_multiply : __ratio_multiply
 //                                              <...> { };（C++98 无 alias template，
 //                                              ::type/::num/::den 语义保持）
-//   __big_div_impl / __big_div              -> 跳过：依赖 __builtin_clzll 出现在
-//                                              常量表达式（C++98 常量表达式不接受
-//                                              函数调用，GCC 4.4/GCC 9 实测硬错误），
-//                                              ratio_add 改用 __safe_multiply/
-//                                              __safe_add + gcd 约分实现（数学等价，
-//                                              见矩阵与"已知边界"）
+//   __builtin_clzll(__d)（__big_div 的前导零数）
+//                                            -> __clz<__d>::value：编译期二分递归
+//                                              模板（C++98 整型常量表达式不接受
+//                                              函数调用；递归按 uintmax_t 位宽逐
+//                                              半收窄，GCC 4.4/9/15 实测与内建
+//                                              结果一致）
+//   __big_div_impl / __big_div               -> 逐字保留（仅前导零数来源替换）：
+//                                              ratio_add 的大整数加/减/约分与溢出
+//                                              检测与 GCC 6.4 原文一致
 //
 // 保留：全部类名/成员名/参数名/注释/语句顺序、__static_* 元编程、__safe_multiply、
 // 大整数比较 __big_less/__big_add/__big_sub/__big_mul（ratio_less 精确比较继续用
 // 它们）、__ratio_multiply/__ratio_divide/__ratio_add/__ratio_subtract 的分派结构、
 // 全部 SI 前缀别名。
 //
-// "GCC 源 → 保留/改写/跳过"矩阵见 docs/chrono_ratio_对齐.md。
+// "GCC 源 → 保留/改写/跳过"逐项状态见 docs/cxx14模拟-05-时间.md；与 C++14
+// 标准库的差异边界集中在文件末尾"已知边界"。
 // ===========================================================================
 
 #include <cstddef>
@@ -248,9 +253,133 @@ struct __ratio_assert_in_range<true>
       static constexpr uintmax_t __lo = _Res::__lo;
     };
 
-  // 跳过 GCC 原文的 __big_div_impl / __big_div（C++98 常量表达式不接受
-  // __builtin_clzll 函数调用；它们只服务 __ratio_add_impl 的大整数约分，
-  // 该处改由 __safe_multiply/__safe_add 与 gcd 约分完成，见下方注释与文档矩阵）。
+  // GCC 原文 __big_div_impl / __big_div 用 __builtin_clzll(__d) 求前导零数；
+  // C++98 的整型常量表达式不接受函数调用（GCC 4.4/GCC 9 实测硬错误），这里用
+  // 二分递归模板在编译期算出同一值：位宽由 sizeof(uintmax_t)*8 给出，每次把
+  // 当前宽度砍半，若该数落在高半区则右移到低半区继续，否则累计一半的零位数。
+  // 结果与 __builtin_clzll 在同一 uintmax_t 位宽下逐位一致（三编译器实测）。
+  template<uintmax_t _N, int _Width,
+	   bool _High = (_N >= (uintmax_t(1) << (_Width / 2)))>
+    struct __clz_step;
+
+  template<uintmax_t _N, int _Width>
+    struct __clz_step<_N, _Width, true>
+    : __clz_step<(_N >> (_Width / 2)), _Width / 2>
+    { };
+
+  template<uintmax_t _N, int _Width>
+    struct __clz_step<_N, _Width, false>
+    {
+      static const int value =
+	_Width / 2 + __clz_step<_N, _Width / 2>::value;
+    };
+
+  // 终止：位宽为 1 时 _N 只可能为 0/1。
+  template<uintmax_t _N>
+    struct __clz_step<_N, 1, true>
+    { static const int value = 0; };
+
+  template<uintmax_t _N>
+    struct __clz_step<_N, 1, false>
+    { static const int value = 1; };
+
+  template<uintmax_t _N>
+    struct __clz
+    : __clz_step<_N, static_cast<int>(sizeof(uintmax_t) * 8)>
+    { };
+
+  // Adapted from __udiv_qrnnd_c in longlong.h
+  // This version assumes that the high bit of __d is 1.
+  template<uintmax_t __n1, uintmax_t __n0, uintmax_t __d>
+    struct __big_div_impl
+    {
+    private:
+      typedef typename __ratio_assert_internal<
+	(__d >= (uintmax_t(1) << (sizeof(intmax_t) * 8 - 1)))>::type
+	__d_check;
+      typedef typename __ratio_assert_internal<(__n1 < __d)>::type
+	__n1_check;
+      static constexpr uintmax_t __c = uintmax_t(1) << (sizeof(intmax_t) * 4);
+      static constexpr uintmax_t __d1 = __d / __c;
+      static constexpr uintmax_t __d0 = __d % __c;
+
+      static constexpr uintmax_t __q1x = __n1 / __d1;
+      static constexpr uintmax_t __r1x = __n1 % __d1;
+      static constexpr uintmax_t __m = __q1x * __d0;
+      static constexpr uintmax_t __r1y = __r1x * __c + __n0 / __c;
+      static constexpr uintmax_t __r1z = __r1y + __d;
+      static constexpr uintmax_t __r1
+      = ((__r1y < __m) ? ((__r1z >= __d) && (__r1z < __m))
+	 ? (__r1z + __d) : __r1z : __r1y) - __m;
+      static constexpr uintmax_t __q1
+      = __q1x - ((__r1y < __m)
+		 ? ((__r1z >= __d) && (__r1z < __m)) ? 2 : 1 : 0);
+      static constexpr uintmax_t __q0x = __r1 / __d1;
+      static constexpr uintmax_t __r0x = __r1 % __d1;
+      static constexpr uintmax_t __n = __q0x * __d0;
+      static constexpr uintmax_t __r0y = __r0x * __c + __n0 % __c;
+      static constexpr uintmax_t __r0z = __r0y + __d;
+      static constexpr uintmax_t __r0
+      = ((__r0y < __n) ? ((__r0z >= __d) && (__r0z < __n))
+	 ? (__r0z + __d) : __r0z : __r0y) - __n;
+      static constexpr uintmax_t __q0
+      = __q0x - ((__r0y < __n) ? ((__r0z >= __d)
+				  && (__r0z < __n)) ? 2 : 1 : 0);
+
+    public:
+      static constexpr uintmax_t __quot = __q1 * __c + __q0;
+      static constexpr uintmax_t __rem = __r0;
+
+    private:
+      typedef __big_mul<__quot, __d> _Prod;
+      typedef __big_add<_Prod::__hi, _Prod::__lo, 0, __rem> _Sum;
+      typedef typename __ratio_assert_internal<
+	(_Sum::__hi == __n1 && _Sum::__lo == __n0)>::type
+	__internal_check;
+    };
+
+  template<uintmax_t __n1, uintmax_t __n0, uintmax_t __d>
+    struct __big_div
+    {
+    private:
+      typedef typename __ratio_assert_internal<(__d != 0)>::type
+	__d_nonzero_check;
+      // GCC 原文在此另有 static_assert(sizeof(uintmax_t)
+      // == sizeof(unsigned long long), ...)，用以说明 __builtin_clzll 的类型
+      // 前提；本实现改用模板 __clz，该前提不再需要。
+      static const int __shift = __clz<__d>::value;
+      static constexpr int __coshift_ = sizeof(uintmax_t) * 8 - __shift;
+      static constexpr int __coshift = (__shift != 0) ? __coshift_ : 0;
+      static constexpr uintmax_t __c1 = uintmax_t(1) << __shift;
+      static constexpr uintmax_t __c2 = uintmax_t(1) << __coshift;
+      static constexpr uintmax_t __new_d = __d * __c1;
+      static constexpr uintmax_t __new_n0 = __n0 * __c1;
+      static constexpr uintmax_t __n1_shifted = (__n1 % __d) * __c1;
+      static constexpr uintmax_t __n0_top = (__shift != 0) ? (__n0 / __c2) : 0;
+      static constexpr uintmax_t __new_n1 = __n1_shifted + __n0_top;
+      typedef __big_div_impl<__new_n1, __new_n0, __new_d> _Res;
+
+    public:
+      static constexpr uintmax_t __quot_hi = __n1 / __d;
+      static constexpr uintmax_t __quot_lo = _Res::__quot;
+      static constexpr uintmax_t __rem = _Res::__rem / __c1;
+
+    private:
+      typedef __big_mul<__quot_lo, __d> _P0;
+      typedef __big_mul<__quot_hi, __d> _P1;
+      typedef __big_add<_P0::__hi, _P0::__lo, _P1::__lo, __rem> _Sum;
+      // No overflow.
+      typedef typename __ratio_assert_internal<(_P1::__hi == 0)>::type
+	__p1_check;
+      typedef typename __ratio_assert_internal<
+	(_Sum::__hi >= _P0::__hi)>::type __sum_check;
+      // Matches the input data.
+      typedef typename __ratio_assert_internal<
+	(_Sum::__hi == __n1 && _Sum::__lo == __n0)>::type
+	__match_check;
+      typedef typename __ratio_assert_internal<(__rem < __d)>::type
+	__rem_check;
+    };
 
   /**
    *  @brief Provides compile-time rational arithmetic.
@@ -399,39 +528,11 @@ struct __ratio_assert_in_range<true>
     : integral_constant<bool, !ratio_less<_R1, _R2>::value>
     { };
 
-  // 与 GCC 原文 __ratio_add_impl 相同的符号分派结构；大整数加/约分（原
-  // __big_add/__big_div 路径）改为 __safe_add + gcd 约分，数学上等价：
-  //   设 g = gcd(d1,d2)，d1'=d1/g、d2'=d2/g
-  //   a/b ± c/d = (a*d2' ± c*d1') / (g*d1'*d2')
-  //   由于 a/b、c/d 已约分，分子与 d1'、d2' 互素，只需再按 gcd(分子,g) 约分。
-  // 加法溢出检测按 _Qn 的符号分派，避免常量表达式里先算 (-__ratio_max-1-_Qn)
-  // 造成的中间溢出（GCC 原文用 __big_add 的进位判断，C++98 用符号分派等价）。
-  template<intmax_t _Pn, intmax_t _Qn, bool = (_Qn < 0)>
-    struct __safe_add_check;
-
-  template<intmax_t _Pn, intmax_t _Qn>
-    struct __safe_add_check<_Pn, _Qn, false>
-    {
-      static const bool __ok = !(_Qn > 0 && _Pn > __ratio_max - _Qn);
-    };
-
-  template<intmax_t _Pn, intmax_t _Qn>
-    struct __safe_add_check<_Pn, _Qn, true>
-    {
-      static const bool __ok = !(_Pn < __ratio_min - _Qn);
-    };
-
-  template<intmax_t _Pn, intmax_t _Qn>
-    struct __safe_add
-    {
-    private:
-      typedef typename __ratio_assert_no_overflow<
-	__safe_add_check<_Pn, _Qn>::__ok>::type __overflow_check;
-
-    public:
-      static const intmax_t value = _Pn + _Qn;
-    };
-
+  // 与 GCC 6.4 原文逐字一致的符号分派结构；非负分支用 __big_mul /
+  // __big_add / __big_sub / __big_div 做任意精度中间计算，只在**最终结果**
+  // 超出 intmax_t 时报 "overflow in addition"（映射到 __ratio_assert_no_overflow）。
+  // 因此 ratio_add/ratio_subtract 接受与拒绝的实例集合与 C++14 标准库一致
+  // （中间量超宽但最终结果可表示时不再误拒；见"已知边界"）。
   template<typename _R1, typename _R2,
       bool = (_R1::num >= 0),
       bool = (_R2::num >= 0),
@@ -452,23 +553,30 @@ struct __ratio_assert_in_range<true>
     struct __ratio_add_impl<_R1, _R2, true, true, __b>
     {
     private:
-      static constexpr intmax_t __g =
-	__static_gcd<_R1::den, _R2::den>::value;
-      static constexpr intmax_t __d2 = _R2::den / __g;
-      static constexpr intmax_t __x =
-	__safe_multiply<_R1::num, _R2::den / __g>::value;
-      static constexpr intmax_t __y =
-	__safe_multiply<_R2::num, _R1::den / __g>::value;
-      static constexpr intmax_t __n = __safe_add<__x, __y>::value;
-      static constexpr intmax_t __g2 =
-	__static_gcd<__static_abs<__n>::value, __g>::value;
+      static constexpr uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
+      static constexpr uintmax_t __d2 = _R2::den / __g;
+      typedef __big_mul<_R1::den, __d2> __d;
+      typedef __big_mul<_R1::num, _R2::den / __g> __x;
+      typedef __big_mul<_R2::num, _R1::den / __g> __y;
+      typedef __big_add<__x::__hi, __x::__lo, __y::__hi, __y::__lo> __n;
       typedef typename __ratio_assert_internal<
-	(__n % __g2 == 0)>::type __internal_check;
-      static constexpr intmax_t __n_final = __n / __g2;
-      static constexpr intmax_t __d_final =
-	__safe_multiply<(_R1::den / __g2), __d2>::value;
+	(__n::__hi >= __x::__hi)>::type __internal_check;
+      typedef __big_div<__n::__hi, __n::__lo, __g> __ng;
+      static constexpr uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
+      typedef __big_div<__n::__hi, __n::__lo, __g2> __n_final;
+      typedef typename __ratio_assert_internal<
+	(__n_final::__rem == 0)>::type __rem_check;
+      typedef typename __ratio_assert_no_overflow<
+	(__n_final::__quot_hi == 0
+	 && __n_final::__quot_lo <= uintmax_t(__ratio_max))>::type
+	__n_overflow_check;
+      typedef __big_mul<_R1::den / __g2, __d2> __d_final;
+      typedef typename __ratio_assert_no_overflow<
+	(__d_final::__hi == 0
+	 && __d_final::__lo <= uintmax_t(__ratio_max))>::type
+	__d_overflow_check;
     public:
-      typedef ratio<__n_final, __d_final> type;
+      typedef ratio<__n_final::__quot_lo, __d_final::__lo> type;
     };
 
   template<typename _R1, typename _R2>
@@ -481,24 +589,28 @@ struct __ratio_assert_in_range<true>
     struct __ratio_add_impl<_R1, _R2, true, false, false>
     {
     private:
-      static constexpr intmax_t __g =
-	__static_gcd<_R1::den, _R2::den>::value;
-      static constexpr intmax_t __d2 = _R2::den / __g;
-      static constexpr intmax_t __x =
-	__safe_multiply<_R1::num, _R2::den / __g>::value;
-      static constexpr intmax_t __y =
-	__safe_multiply<-_R2::num, _R1::den / __g>::value;
-      // __x >= __y（该特化的选择条件保证），差值不会溢出。
-      static constexpr intmax_t __n = __x - __y;
-      static constexpr intmax_t __g2 =
-	__static_gcd<__static_abs<__n>::value, __g>::value;
+      static constexpr uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
+      static constexpr uintmax_t __d2 = _R2::den / __g;
+      typedef __big_mul<_R1::den, __d2> __d;
+      typedef __big_mul<_R1::num, _R2::den / __g> __x;
+      typedef __big_mul<-_R2::num, _R1::den / __g> __y;
+      typedef __big_sub<__x::__hi, __x::__lo, __y::__hi, __y::__lo> __n;
+      typedef __big_div<__n::__hi, __n::__lo, __g> __ng;
+      static constexpr uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
+      typedef __big_div<__n::__hi, __n::__lo, __g2> __n_final;
       typedef typename __ratio_assert_internal<
-	(__n % __g2 == 0)>::type __internal_check;
-      static constexpr intmax_t __n_final = __n / __g2;
-      static constexpr intmax_t __d_final =
-	__safe_multiply<(_R1::den / __g2), __d2>::value;
+	(__n_final::__rem == 0)>::type __rem_check;
+      typedef typename __ratio_assert_no_overflow<
+	(__n_final::__quot_hi == 0
+	 && __n_final::__quot_lo <= uintmax_t(__ratio_max))>::type
+	__n_overflow_check;
+      typedef __big_mul<_R1::den / __g2, __d2> __d_final;
+      typedef typename __ratio_assert_no_overflow<
+	(__d_final::__hi == 0
+	 && __d_final::__lo <= uintmax_t(__ratio_max))>::type
+	__d_overflow_check;
     public:
-      typedef ratio<__n_final, __d_final> type;
+      typedef ratio<__n_final::__quot_lo, __d_final::__lo> type;
     };
 
   template<typename _R1, typename _R2>
@@ -551,6 +663,33 @@ struct __ratio_assert_in_range<true>
   typedef ratio<            1000000000000, 1> tera;
   typedef ratio<         1000000000000000, 1> peta;
   typedef ratio<      1000000000000000000, 1> exa;
+
+  // ---------------------------------------------------------------------------
+  // 已知边界（B 类：编译期行为前提）
+  // ---------------------------------------------------------------------------
+  // * 编译期溢出检测（与 GCC 6.4 原文一致，属"合法实例集合"的一部分）：
+  //     - ratio<Num, Den>：Den == 0、|Num|/|Den| 超出 intmax_t 范围 → 编译错误；
+  //     - ratio_multiply/ratio_divide：约分后中间乘积超出 intmax_t 会触发
+  //       "overflow in multiplication"/"division by 0" 断言（结果必然不可表示）；
+  //     - ratio_add/ratio_subtract：分子/分母用 __big_mul/__big_add/__big_sub/
+  //       __big_div 以任意精度计算，**只在最终结果** num/den 超出 intmax_t 时
+  //       报 "overflow in addition"——中间量超宽但最终可表示的实例必须被接受
+  //       （例：ratio_add<ratio<max,1>, ratio<-max,2>> == ratio<max,2>）。
+  //       这保证 ratio_add/subtract 的接受集合与 C++14 标准库一致。
+  // * __big_div 的前导零数：GCC 原文用 __builtin_clzll 函数调用，C++98 整型
+  //   常量表达式不接受函数调用（GCC 4.4/9 实测硬错误）；本文件用编译期二分
+  //   递归模板 __clz（位宽按 sizeof(uintmax_t)*8 逐半收窄）给出同一值，
+  //   GCC 4.4/9/15 与内建结果逐值实测一致。
+  // * 中间量精度：__big_mul/__big_add/__big_sub 以 (hi, lo) 对表示 2*sizeof
+  //   位无符号整数，足以覆盖 intmax_t 域内所有 ratio 运算的中间量；超出该
+  //   表示范围本身意味着最终结果不可表示（由上面的最终结果检查兜住）。
+  // * ratio_less 系列用 __big_mul 精确比较（不经过 intmax_t 中间溢出），
+  //   正负号分派与 GCC 原文一致；比较结果与 C++14 标准库一致。
+  // * 取反路径（ratio<-_R2::num, _R2::den> 等）与 GCC 6.4 原文逐字相同：
+  //   num 为 INTMAX_MIN 的极端 ratio 在常量表达式内取反同样是硬错误（标准库
+  //   同款行为，非本库引入的差异）。
+  // * C++17 及以后（ratio 无新增模板，chrono 的 floor/ceil/round/calendar/
+  //   tzdb）一律不实现——不在本库 C++14 口径内。
 
   // @} group ratio
 

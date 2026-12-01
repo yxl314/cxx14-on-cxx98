@@ -15,19 +15,34 @@
 //
 // C++14 → C++98 词汇替换（逐段结构保留）：
 //   - constexpr/noexcept 去掉；C++17 execution policy、C++20 ranges、
-//     initializer_list 重载不做；
-//   - C++14 的 move 重载（std::move/std::move_backward）在 C++98 无右值：
-//     保留算法名与结构，元素搬运退化为拷贝（本库 tag 移动只在容器级提供，
-//     文档化差异见 docs/algorithm_numeric_对齐.md）；
+//     initializer_list 重载不做（C 类：`min/max/minmax({...})` 不存在，负向
+//     测试 neg_algorithm_initlist_minmax.cpp 覆盖）；
+//   - C++14 的 move 算法（std::move/std::move_backward）按 B 类边界实现：
+//     元素经 cxx14::move 载体搬运 —— 类类型元素得到 tag<value_type>，由元素
+//     类型的 tag 移动赋值真正搬走；平凡类型（算术/指针）退化为拷贝；无 tag
+//     移动赋值的类类型则编译失败（诚实失败，改用 copy）。见 move/move_backward
+//     定义处注释；
 //   - GCC __introsort_loop/__unguarded_partition/__insertion_sort/
 //     __final_insertion_sort/__move_median_to_first/__lg、__adjust_heap/
 //     __is_heap 等内部函数保留原名与结构；__move_merge(_adaptive) 改名为
 //     __copy_merge（C++98 无 move 语义），结构不变；
-//   - random_shuffle：GCC 6.4 仍提供（C++14 起弃用），按 C++14 口径保留，
-//     内部使用 std::rand（<cstdlib>）——与 GCC 原文一致；shuffle 用 C++98
-//     的随机数引擎适配（接受任何提供 operator()(n) 的引擎）。
+//   - D 类 random_shuffle（C++14 弃用/C++17 移除）**不提供**（P6 红线），
+//     负向测试 neg_algorithm_random_shuffle.cpp 覆盖；随机重排请用 shuffle；
+//   - shuffle：GCC 6.4 用 uniform_int_distribution；C++98 适配为接受任何
+//     提供 `operator()(n)`（返回 [0,n) 均匀整数）的引擎（B 边界，文档化），
+//     与 C++11 UniformRandomBitGenerator 接口不同；
 //   - SFINAE `_RequireInputIter` 等约束用 C++98 整型 tag 分派近似；不合法
 //     实参的诊断与 GCC 不同，语义对合法实参一致。
+//
+// 合规口径（docs/cxx14差分-02-STL.md §4/§7、docs/cxx14模拟-02-STL.md §3）：
+//   A：all_of/any_of/none_of/copy_if/copy_n/find_if_not/is_partitioned/
+//      is_sorted/is_sorted_until/is_permutation/partition_copy/partition_point/
+//      minmax/minmax_element/shuffle + C++14 四迭代器 equal/mismatch/
+//      is_permutation 重载；
+//   B：move/move_backward（tag 载体，见上）、shuffle（引擎形态）、minmax
+//      两值版返回 pair 值（C++14 为 pair<const T&,const T&>，见定义处）；
+//   C：initializer_list 重载（min/max/minmax）、constexpr 求值；
+//   D：random_shuffle。
 // ===========================================================================
 
 #include <cstddef>
@@ -461,6 +476,41 @@ mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
   return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
 }
 
+// ---------------------------------------------------------------------------
+// C++14 四迭代器重载补齐（docs/cxx14差分-02-STL.md §4.1 “C++14 重载”）
+//
+// GCC 6.4 / C++14 的 <algorithm> 在 C++14 新增四个四迭代器形态：
+//   equal(f1,l1,f2,l2)、equal(f1,l1,f2,l2,pred)、
+//   mismatch(f1,l1,f2,l2)、mismatch(f1,l1,f2,l2,pred)。
+// 其中 equal 无谓词版与 mismatch 带谓词版由容器支撑层
+// （detail/container/algorithm.hpp）提供；本头补齐另外两个（公开面归属
+// algorithm 模块，避免与支撑层重复定义）。
+// ---------------------------------------------------------------------------
+template<typename _InputIterator1, typename _InputIterator2>
+pair<_InputIterator1, _InputIterator2>
+mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
+	 _InputIterator2 __first2, _InputIterator2 __last2)
+{
+  while (__first1 != __last1 && __first2 != __last2
+	 && *__first1 == *__first2)
+    { ++__first1; ++__first2; }
+  return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
+}
+
+template<typename _InputIterator1, typename _InputIterator2,
+	 typename _BinaryPredicate>
+bool
+equal(_InputIterator1 __first1, _InputIterator1 __last1,
+      _InputIterator2 __first2, _InputIterator2 __last2,
+      _BinaryPredicate __predicate)
+{
+  for (; __first1 != __last1 && __first2 != __last2;
+       ++__first1, ++__first2)
+    if (!__predicate(*__first1, *__first2))
+      return false;
+  return __first1 == __last1 && __first2 == __last2;
+}
+
 template<typename _ForwardIterator1, typename _ForwardIterator2>
 _ForwardIterator1
 search(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
@@ -625,6 +675,41 @@ is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
   return true;
 }
 
+// C++14 新增：四迭代器 is_permutation（两版本）。GCC 6.4 C++14 分支
+// bits/stl_algo.h 的 4 迭代器形态：先比较两个区间长度（不等即 false，且
+// 不越界读第二区间），长度相等后退化为 3 迭代器版本的多重集比较语义。
+template<typename _ForwardIterator1, typename _ForwardIterator2>
+bool
+is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	       _ForwardIterator2 __first2, _ForwardIterator2 __last2)
+{
+  typedef typename iterator_traits<_ForwardIterator1>::difference_type _D1;
+  typedef typename iterator_traits<_ForwardIterator2>::difference_type _D2;
+  const _D1 __d1 = cxx14::distance(__first1, __last1);
+  const _D2 __d2 = cxx14::distance(__first2, __last2);
+  if (static_cast< ::std::ptrdiff_t>(__d1) !=
+      static_cast< ::std::ptrdiff_t>(__d2))
+    return false;
+  return cxx14::is_permutation(__first1, __last1, __first2);
+}
+
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+bool
+is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
+	       _ForwardIterator2 __first2, _ForwardIterator2 __last2,
+	       _BinaryPredicate __pred)
+{
+  typedef typename iterator_traits<_ForwardIterator1>::difference_type _D1;
+  typedef typename iterator_traits<_ForwardIterator2>::difference_type _D2;
+  const _D1 __d1 = cxx14::distance(__first1, __last1);
+  const _D2 __d2 = cxx14::distance(__first2, __last2);
+  if (static_cast< ::std::ptrdiff_t>(__d1) !=
+      static_cast< ::std::ptrdiff_t>(__d2))
+    return false;
+  return cxx14::is_permutation(__first1, __last1, __first2, __pred);
+}
+
 // ---------------------------------------------------------------------------
 // 2. 修改序列算法（GCC: bits/stl_algo.h）
 // ---------------------------------------------------------------------------
@@ -640,17 +725,28 @@ copy_if(_InputIterator __first, _InputIterator __last,
   return __result;
 }
 
-// GCC: std::move（C++14 bits/stl_algobase.h；C++98 无右值，按元素拷贝保住
-// 算法结构与返回语义，文档化差异）
+// GCC: std::move（C++14 bits/stl_algobase.h 的 move 算法）
+//
+// B 边界（docs/cxx14模拟-02-STL.md §3“move/move_backward：元素按 tag 移动”）：
+//   C++14 的 `*__result = std::move(*__first)` 在本库写成
+//   `*__result = cxx14::move(*__first)`（move 模块载体），实际效果：
+//     - 类类型元素 → 右侧是 tag<value_type>，由元素类型的 `operator=(const
+//       tag<T>&)` 消费，真正搬走资源（cxx14 容器/自研 tag 移动类型）；
+//     - 平凡类型（算术/指针等）→ cxx14::move 返回副本，等价于拷贝；
+//     - const 元素 → 返回 const T&，等价于拷贝；
+//     - 其它类类型且无 tag 移动赋值 → 编译失败（诚实失败：C++98 无法表达
+//       通用移动；改用 copy 或为类型补 tag 移动赋值）。
 template<typename _InputIterator, typename _OutputIterator>
 _OutputIterator
 move(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
 {
   for (; __first != __last; ++__first, ++__result)
-    *__result = *__first;
+    *__result = cxx14::move(*__first);
   return __result;
 }
 
+// GCC: std::move_backward（C++14 bits/stl_algobase.h；B 边界同 move：元素经
+// cxx14::move 载体搬运，向后处理保证重叠区间安全）。
 template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
 _BidirectionalIterator2
 move_backward(_BidirectionalIterator1 __first,
@@ -660,7 +756,7 @@ move_backward(_BidirectionalIterator1 __first,
   while (__first != __last)
     {
       --__last; --__result;
-      *__result = *__last;
+      *__result = cxx14::move(*__last);
     }
   return __result;
 }
@@ -891,25 +987,10 @@ rotate_copy(_ForwardIterator __first, _ForwardIterator __middle,
   return cxx14::copy(__first, __middle, __r);
 }
 
-// random_shuffle（GCC 6.4 仍提供；C++14 起弃用，保留并按原文用 rand）
-template<typename _RandomAccessIterator>
-void
-random_shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last)
-{
-  if (__first == __last) return;
-  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
-    cxx14::iter_swap(__i, __first + (::std::rand() % ((__i - __first) + 1)));
-}
-
-template<typename _RandomAccessIterator, typename _RandomNumberGenerator>
-void
-random_shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
-	       _RandomNumberGenerator& __rand)
-{
-  if (__first == __last) return;
-  for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
-    cxx14::iter_swap(__i, __first + (__rand((__i - __first) + 1)));
-}
+// [D 类删除] random_shuffle（C++14 起弃用、C++17 移除）：按
+// docs/cxx14兼容说明.md P6 与差分-02 §7 不实现/不转发，负向测试
+// neg_algorithm_random_shuffle.cpp 证明 `cxx14::random_shuffle` 不存在。
+// 需要随机重排请用下面的 shuffle（C++11，非弃用接口）。
 
 // shuffle（C++11；GCC 6.4 用 uniform_int_distribution。C++98 适配：引擎
 // 接受 operator()(n) 的 0..n-1 均匀整数——本库测试用自写引擎验证分布性质）

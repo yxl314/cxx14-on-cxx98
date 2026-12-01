@@ -39,8 +39,11 @@
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写；
 //   - initializer_list 构造/赋值/插入不实现；
 //   - C++17 insert_or_assign/try_emplace/take/merge/node handle、C++20
-//     contains/erase_if 不实现（见 docs/容器_map_对齐.md）；
-//   - C++14 透明查找（is_transparent）不实现。
+//     contains/erase_if 不实现（见 docs/cxx14差分-02-STL.md）；
+//   - C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent`
+//     typedef 时，find/count/lower_bound/upper_bound/equal_range 的成员模板
+//     经 SFINAE 启用（C++98 用 sizeof 探针 + enable_if 等价实现），底层走
+//     detail/container/tree.hpp 的 _M_*_tr 助手（B 类边界，见下）。
 //
 // 公开接口保持 C++14 map 面：构造族、赋值、get_allocator、at/operator[]、
 // begin..crend、empty/size/max_size、clear/insert/emplace/emplace_hint/erase/
@@ -794,7 +797,78 @@ template<typename _Key, typename _Tp,
     equal_range(const key_type& __x) const
     { return _M_t.equal_range(__x); }
 
-    // C++14 transparent lookup overloads (is_transparent) are not implemented.
+    // ===== C++14 透明查找重载（GCC 6.4 bits/stl_map.h L936-980 上的 C++14 分支 改造）=====
+    // B 类边界（is_transparent，C++14 标准要求）：
+    //   1) 仅当比较器带嵌套 typedef `is_transparent` 时这些模板参与重载
+    //      （C++98 用 sizeof 探针 + enable_if 实现 SFINAE；比较器不透明时
+    //      重载从候选集移除，非 key_type 实参须先转换，与 C++14 行为一致）；
+    //   2) 比较器 operator() 必须能同时接受 key_type 与查找实参的异构类型
+    //      （如自定义 transparent less；标准不提供 std::less<void> 的 C++98
+    //      等价物，使用者自行提供）；
+    //   3) 查找实参以 `const _Kt&` 传入（C++98 无完美转发，异构实参可能
+    //      多一次拷贝，语义一致）。
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      find(const _Kt& __x)
+      { return _M_t._M_find_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      find(const _Kt& __x) const
+      { return _M_t._M_find_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	size_type>::type
+      count(const _Kt& __x) const
+      { return _M_t._M_count_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      lower_bound(const _Kt& __x)
+      { return _M_t._M_lower_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      lower_bound(const _Kt& __x) const
+      { return _M_t._M_lower_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	iterator>::type
+      upper_bound(const _Kt& __x)
+      { return _M_t._M_upper_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	const_iterator>::type
+      upper_bound(const _Kt& __x) const
+      { return _M_t._M_upper_bound_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	pair<iterator, iterator> >::type
+      equal_range(const _Kt& __x)
+      { return _M_t._M_equal_range_tr(__x); }
+
+    template<typename _Kt>
+      typename ::cxx14::enable_if<
+	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
+	pair<const_iterator, const_iterator> >::type
+      equal_range(const _Kt& __x) const
+      { return _M_t._M_equal_range_tr(__x); }
 
     // [23.3.1.4] specialized algorithms
 

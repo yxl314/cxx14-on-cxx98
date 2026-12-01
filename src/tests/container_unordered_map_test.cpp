@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <map>
+#include <string>
 #include <stdexcept>
 #include <vector>
 
@@ -753,6 +754,17 @@ main()
       CHECK(Counted::live == 80);
     }
     CHECK(Counted::live == 0);
+  }
+
+  // 16. std 类型回归（ADL：__addressof 曾被 std::__addressof 二义阻断）
+  {
+    cxx14::unordered_map<int, std::string> m;
+    m.insert(cxx14::make_pair(1, std::string("a")));
+    m.insert(cxx14::make_pair(2, std::string("b")));
+    CHECK(m.size() == 2 && m.at(1) == std::string("a"));
+    CHECK(m[3] == std::string());
+    cxx14::unordered_map<int, std::string> n(m);
+    CHECK(n == m);
   }
 
   std::printf(g_fails == 0 ? "container_unordered_map_test: PASS\n"

@@ -38,6 +38,25 @@ struct AddOp { int operator()(int a, int b) const { return a + b; } };
 struct MulAdd { int operator()(int a, int b) const { return a * b; } };
 struct Gen { int v; Gen() : v(0) {} int operator()() { return ++v; } };
 
+// 谓词：绝对值和（仅为四迭代器重载提供独立谓词载具）
+struct AbsEqual
+{
+  bool operator()(int a, int b) const
+  { return (a < 0 ? -a : a) == (b < 0 ? -b : b); }
+};
+
+// tag 移动类型：验证算法版 move/move_backward 的 B 类边界（元素按 tag 移动）
+struct MoveTagged
+{
+  int v;
+  MoveTagged() : v(0) {}
+  explicit MoveTagged(int x) : v(x) {}
+  MoveTagged(const MoveTagged& o) : v(o.v) {}
+  MoveTagged& operator=(const MoveTagged& o) { v = o.v; return *this; }
+  MoveTagged& operator=(const cxx14::tag<MoveTagged>& o)
+  { v = o.get().v; o.get().v = -1; return *this; }
+};
+
 static bool is_partitioned_odd(int* b, int* e)
 {
   bool seen_odd = false;
@@ -96,6 +115,28 @@ int main()
     CHECK(cxx14::all_of(empty, empty, is_even));
   }
   {
+    // C++14 四迭代器重载：equal / mismatch / is_permutation（差分-02 §4.1）
+    int e1[] = {1,2,3,4,5};
+    int e2[] = {1,2,9,4,5};
+    CHECK(cxx14::equal(e1, e1+5, e2, e2+5) == false);
+    CHECK(cxx14::equal(e1, e1+3, e2, e2+3) == false);
+    int e3[] = {1,2,3,0,0};
+    CHECK(cxx14::equal(e1, e1+3, e3, e3+3) == true);
+    CHECK(cxx14::equal(e1, e1+5, e2, e2+5, AbsEqual()) == false);
+    cxx14::pair<int*,int*> mm4 = cxx14::mismatch(e1, e1+5, e2, e2+5);
+    CHECK(mm4.first == e1+2 && mm4.second == e2+2);
+    // 第二区间更短：不得越界读，返回者停在短区间末尾
+    cxx14::pair<int*,int*> mm4b = cxx14::mismatch(e1, e1+5, e2, e2+2);
+    CHECK(mm4b.first == e1+2 && mm4b.second == e2+2);
+    cxx14::pair<int*,int*> mm4c = cxx14::mismatch(e1, e1+5, e2, e2+5, AbsEqual());
+    CHECK(mm4c.first == e1+2);
+    int p1[] = {1,2,3}, p2[] = {3,1,2}, p3[] = {1,2};
+    CHECK(cxx14::is_permutation(p1, p1+3, p2, p2+3) == true);
+    CHECK(cxx14::is_permutation(p1, p1+3, p3, p3+2) == false); // 长度不等
+    CHECK(cxx14::is_permutation(p1, p1+3, p2, p2+3, AbsEqual()) == true);
+    CHECK(cxx14::is_permutation(p1, p1+3, p3, p3+2, AbsEqual()) == false);
+  }
+  {
     int b[] = {1,2,3,4,5,6};
     int out[8] = {0};
     CHECK(cxx14::copy_if(b, b+6, out, is_even) == out+3);
@@ -104,6 +145,18 @@ int main()
     CHECK(out[0] == 1 && out[2] == 3);
     cxx14::move_backward(b, b+3, out+6);
     CHECK(out[3] == 1 && out[5] == 3);
+    // 算法版 move/move_backward 的 B 类边界：类类型元素经 cxx14::move 载体
+    // 真正移动（源对象被搬走），平凡类型退化为拷贝。
+    MoveTagged ms[2];
+    ms[0] = MoveTagged(11); ms[1] = MoveTagged(22);
+    MoveTagged md[2];
+    cxx14::move(ms, ms+2, md);
+    CHECK(md[0].v == 11 && md[1].v == 22);
+    CHECK(ms[0].v == -1 && ms[1].v == -1); // 源已搬空
+    ms[0] = MoveTagged(33); ms[1] = MoveTagged(44);
+    cxx14::move_backward(ms, ms+2, md+2);
+    CHECK(md[0].v == 33 && md[1].v == 44);
+    CHECK(ms[0].v == -1 && ms[1].v == -1);
     int t1[4] = {1,2,3,4};
     int t2[4] = {0};
     CHECK(cxx14::transform(t1, t1+4, t2, AbsTransform()) == t2+4);
@@ -276,14 +329,11 @@ int main()
     int iot[5];
     cxx14::iota(iot, iot+5, 10);
     CHECK(iot[0] == 10 && iot[4] == 14);
-    // shuffle/random_shuffle 只验证多重集合不变
+    // shuffle 只验证多重集合不变（D 类 random_shuffle 不提供，负向测试
+    // neg_algorithm_random_shuffle.cpp 覆盖）
     int sh[] = {1,2,3,4,5,6,7,8};
-    std::srand(12345);
-    cxx14::random_shuffle(sh, sh+8);
+    RandEngine eng; cxx14::shuffle(sh, sh+8, eng);
     int sum = 0; for (int i = 0; i < 8; ++i) sum += sh[i];
-    CHECK(sum == 36);
-    std::srand(99); RandEngine eng; cxx14::shuffle(sh, sh+8, eng);
-    sum = 0; for (int i = 0; i < 8; ++i) sum += sh[i];
     CHECK(sum == 36);
   }
 
@@ -367,6 +417,36 @@ int main()
                   "search_n");
         CHECK_MSG(cxx14::is_permutation(base, base+n, base)
                   == std::is_permutation(base, base+n, base), "is_permutation");
+#if __cplusplus >= 201402L
+        // C++14 四迭代器重载 vs std::（C++14 才有的 std 重载，单独门控）
+        {
+          int m = n == 0 ? 0 : static_cast<int>(std::rand() % n);
+          CHECK_MSG(cxx14::equal(base, base+n, base, base+m)
+                    == std::equal(base, base+n, base, base+m), "equal-4it");
+          CHECK_MSG(cxx14::equal(base, base+n, base, base+n, AbsEqual())
+                    == std::equal(base, base+n, base, base+n, AbsEqual()),
+                    "equal-4it-pred");
+          cxx14::pair<int*,int*> c4 =
+            cxx14::mismatch(base, base+n, base, base+m);
+          std::pair<int*,int*> s4 =
+            std::mismatch(base, base+n, base, base+m);
+          CHECK_MSG(c4.first - base == s4.first - base
+                    && c4.second - base == s4.second - base, "mismatch-4it");
+          cxx14::pair<int*,int*> c5 =
+            cxx14::mismatch(base, base+n, base, base+n, AbsEqual());
+          std::pair<int*,int*> s5 =
+            std::mismatch(base, base+n, base, base+n, AbsEqual());
+          CHECK_MSG(c5.first - base == s5.first - base
+                    && c5.second - base == s5.second - base,
+                    "mismatch-4it-pred");
+          CHECK_MSG(cxx14::is_permutation(base, base+n, base, base+n)
+                    == std::is_permutation(base, base+n, base, base+n),
+                    "is_permutation-4it");
+          CHECK_MSG(cxx14::is_permutation(base, base+n, base, base+m)
+                    == std::is_permutation(base, base+n, base, base+m),
+                    "is_permutation-4it-len");
+        }
+#endif
         int m = std::rand() % (n + 1);
         int lo = 0, hi = n; int val = std::rand() % 11 - 5;
         CHECK_MSG(cxx14::lower_bound(base, base+n, val) - base

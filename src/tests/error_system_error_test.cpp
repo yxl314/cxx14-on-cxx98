@@ -190,7 +190,7 @@ test_exception_ptr()
 	__copy.swap(__ep);
 	check(__copy != cxx14::exception_ptr() && __ep == cxx14::exception_ptr(), "exception_ptr swap");
 
-	cxx14::exception_ptr __deprecated = cxx14::copy_exception(
+	cxx14::exception_ptr __deprecated = cxx14::make_exception_ptr(
 		std::runtime_error("old"));
 	try
 	{
@@ -198,7 +198,7 @@ test_exception_ptr()
 	}
 	catch (const std::runtime_error &__e)
 	{
-		check(std::string(__e.what()) == "old", "copy_exception");
+		check(std::string(__e.what()) == "old", "make_exception_ptr");
 	}
 }
 

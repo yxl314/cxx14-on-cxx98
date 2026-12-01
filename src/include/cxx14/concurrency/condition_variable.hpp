@@ -18,7 +18,7 @@
 //     __at_thread_exit_elt（GCC 的线程退出挂接点；C++98 用 pthread key 析构器
 //     等价实现，见实现段注释与文档）。
 //
-// C++98 词汇替换（口径同 docs/STL与并发_缺口盘点.md §0）
+// C++98 词汇替换（口径同 docs/cxx14差分-02-STL.md §0）
 //   - namespace std → cxx14；noexcept/constexpr 去除；`= delete` → 私有声明；
 //   - 超时用本库 cxx14::chrono（system_clock/steady_clock/duration_cast/
 //     time_point_cast），不 include C++11 <chrono>；
@@ -32,12 +32,26 @@
 //   - GCC 的 condition_variable 成员函数定义在 src/c++11/condition_variable.cc
 //     （参考树未提供 .cc）；本头按 GCC 6.4 同版本实现逐段补 inline 定义（控制流
 //     对照 gthr 的 __gthread_cond_*，文档标注“取自 out-of-line 实现”）。
+//
+// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
+//   * 平台层：条件变量原语经 detail/concurrency/gthread.hpp（pthread 后端；
+//     本头不直接写平台 API）。单线程退化后端（CXX14_GTHREAD_SINGLE）必须可
+//     编译：wait 立即返回（无其它线程可等）、超时接口按"无并发"语义退化，
+//     notify 为空操作；语义见各成员注释，属文档化边界。
+//   * 时钟前提：wait_for/wait_until 用 cxx14::chrono；有单调时钟用 steady_clock
+//     计算相对等待、再换算成 pthread_cond_timedwait 的绝对 CLOCK_REALTIME；
+//     无单调时钟平台（CXX14_CHRONO_HAS_STEADY_CLOCK==0）用 system_clock 墙钟
+//     （B 边界：系统时间被调整时等待/超时长度会偏离请求值）。
+//   * notify_all_at_thread_exit：pthread 后端用 pthread_key 析构器实现**真实**
+//     的"线程退出时通知"（B 类，非立即通知）；单线程后端无"线程退出"概念，
+//     退化为立即解锁并通知（诚实：单线程没有别的线程在等）。
 // ===========================================================================
 #ifndef _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
 #define _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
 
 #include <cstddef>
 #include <ctime>
+#include <exception>
 
 /* 深度扫描 T3：平台探测先于系统头；单线程/无 pthread 平台不包含 <pthread.h>
  * （pthread 专有的 cond init/destroy 与 at-exit 键已按 CXX14_GTHREAD_PTHREAD
@@ -432,7 +446,7 @@ class condition_variable_any
 	// 与 __catch(...)；C++98 没有可移植的“强制展开”异常类型（ABI 内部），
 	// 统一用 catch(...) 保护，失败时吞掉异常，避免析构期 terminate
 	// （与 GCC 的 __catch(...) 分支语义一致；文档化差异）。
-	if (uncaught_exception())
+	if (::std::uncaught_exception())
 	  {
 	    try
 	    { _M_lock.lock(); }

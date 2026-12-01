@@ -25,7 +25,7 @@
 // cxx14/container/unordered_map.hpp —— std::unordered_map 的 C++98 改造版
 //
 // 来源：GCC 6.4 libstdc++ `bits/unordered_map.h`（1793 行，含 unordered_multimap；
-// 本文件只实现 unordered_map）。底层复用 task-23 的 `_Hashtable`（只读使用），
+// 本文件只实现 unordered_map；unordered_multimap 见 unordered_multimap.hpp）。底层复用 task-23 的 `_Hashtable`（只读使用），
 // 支撑层复用 task-22 的 detail/container/*。保留 GCC 的类名、成员 `_M_h`、
 // 公开接口顺序与文档注释结构。
 //
@@ -46,6 +46,15 @@
 // 默认哈希/相等：cxx14::hash<_Key> / cxx14::equal_to<_Key>（支撑层提供）；
 // 默认分配器：detail::container::allocator<pair<const _Key, _Tp> >。
 //
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
+//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
+//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
+//      右值推导）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
+//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
 // 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
 // ===========================================================================

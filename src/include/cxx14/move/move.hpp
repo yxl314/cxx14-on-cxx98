@@ -47,10 +47,14 @@
 //                  destroy 违约抛异常时 ~rvalue 吞下（C++98 15.5.1）且载体先
 //                  置空（绝不二次 destroy）；release 在该情况下回收搬回堆的
 //                  副本后重抛，不泄漏。
-//   3) move_traits<T>  公开定制点：steal_from / destroy / move_to_heap。
-//                默认真实实现按“T 是否有 tag 移动构造”分派（窃取 or 拷贝）；
-//                没有 tag 移动构造又不可拷贝的类型，特化 move_traits<T> 即可
-//                接入自定义转移协议（同参考项目 libs 的做法）。
+//   3) move_traits<T>  公开定制点：steal_from / destroy / move_to_heap /
+//                nothrow_move。默认协议实现见 move_traits_base<T>（move_traits
+//                默认派生自它）；默认 nothrow_move 按“T 是否有 tag 移动构造”
+//                自动判定（见 5)）。没有 tag 移动构造又不可拷贝的类型，特化
+//                move_traits<T> 即可接入自定义转移协议（同参考项目 libs 的做法）。
+//   3b) move_traits_base<T> 默认转移协议 + 默认 nothrow_move 申报位；特化
+//                move_traits 时若只想覆盖某一项（典型：把可能抛的移动降级为
+//                拷贝回退），派生本模板即可，不必重复实现三个转移操作。
 //   4) move(x)   调用点语法糖（对齐 C++14 std::move 的合法实参形状）：
 //                - move(T&)      非平凡资源左值 -> tag<T>；
 //                - move(T&)      平凡类型（非类/联合、非数组、非函数：算术、
@@ -68,7 +72,9 @@
 //                  也避免 tag<Fn> 构造在函数实参上二义）。
 //                - 裸临时量/字面量仍不能作 move 实参（C++98 的 T& 绑不上右值，
 //                  见“已知局限”）。
-//   5) move_if_noexcept(T&)   C++14 std::move_if_noexcept 的近似（规则见同节注释）。
+//   5) move_if_noexcept(T&)   C++14 std::move_if_noexcept 的近似：按公开定制点
+//                move_traits<T>::nothrow_move 选择 tag<T>（移动分支）或
+//                const T&（拷贝回退分支），规则与边界见同节注释。
 //   6) fwd / forward          受限“保类别转发”（单跳工厂转发；不能完美转发）。
 //   7) swap / exchange        move 感知 swap（类类型 + 数组）与 exchange 两入口。
 //   declval 不在此头重复实现：它由 type_traits 模块提供（<cxx14/type_traits/
@@ -88,14 +94,46 @@
 //         rvalue<T> w = f();  T d(w);
 //     （参考项目 libs 的《移动语义》文档对这几种形态有同样的结论。）
 //
+// B 类边界（对齐 docs/cxx14兼容说明.md §4 / docs/cxx14模拟-02-STL.md §4；
+// B = 部分可模拟，以下边界必须显式保留、不得假装与 C++14 等价）
+//   1) 移动必须显式：tag<T> 的构造是 explicit，只能由 cxx14::move(x)（或载体
+//      / 手写 tag 直接初始化）产生。普通左值不会隐式变成 tag，因此不会“顺手”
+//      触发移动；显式拷贝一个 tag<T> 只复制这条借用凭证，不移动被标记对象。
+//   2) 不伪造 T&&：没有右值引用、引用折叠与完美转发；fwd/forward 只做单跳
+//      “保类别转发”，泛型转发按 const T& 拷贝（兼容说明 §4.7）。
+//   3) std 边界：tag<T> 不会触发 std 类型的移动入口（C++98 std 没有 tag 重载，
+//      本库无法注入）。把 cxx14::move(x) 传给 std::vector::push_back 一类
+//      “const T&”入口时：
+//        - T 可拷贝且实现了 tag 移动构造：先经 T(const tag<T>&) 构造出临时
+//          对象（源对象被搬空），再由 std 把临时对象拷进容器 —— 比 C++14 的
+//          移动多一次拷贝，源对象状态与 C++14 相同（被搬空）；
+//        - T 不可拷贝：std 容器要求拷贝，直接编译失败。
+//      结论：跨 std 边界只能拷贝，不要依赖 tag 获得 std 容器的移动优化。
+//   4) 退化（消费端）：const 左值经 move() 降级为 const T&（拷贝，源不变）；
+//      纯拷贝类型（无 tag 移动构造）没有消费 tag 的入口，`T d(move(x))` 会
+//      编译失败而不会静默拷贝 —— 这类类型请直接传左值（兼容说明 §4.5 的
+//      “退化为拷贝”在 C++98 由调用点选择拷贝入口兑现，不是 move() 自动降级）。
+//   5) noexcept / constexpr 拼写不模拟；move_if_noexcept 以公开定制点
+//      move_traits<T>::nothrow_move 近似“不抛”判定（兼容说明 §4.6，规则见
+//      本头 move_if_noexcept 一节）；C++14 的自动 noexcept 推导不可表达。
+//   6) 载体形态：兼容说明 §4.2 的 rvalue<T> 示意代码是“拷贝持有”的简化形态；
+//      本实现（承接参考项目 libs）是“就地存储 + 构造即窃取 + 未消费析构回收”
+//      的持有式载体，get() 返回 T&，且不要求 T 可拷贝。两者的语义目标（工厂
+//      安全返回、单次消费）一致；对外行为以本文件“构件”一节 2) 的说明为准。
+//
 // 已知局限
 //   * 没有引用折叠、没有完美转发：fwd/forward 只做“单跳保类别转发”，不能转发到
 //     任意函数，也无法保持实参的 cv/引用组合（见同节注释与能力对齐文档）。
 //   * 裸临时量/字面量不能作为 move 实参（T& 无法绑定右值）；需要搬临时对象时
 //     用工厂载体 rvalue<T>，或直接构造。const/volatile 左值可以 move，但结果是
 //     const/volatile 引用，消费端仍需拷贝路径（move-only 类型因此消费失败）。
-//   * noexcept/constexpr 拼写不模拟（C++98 语法）；move_if_noexcept 以“存在
-//     tag 移动入口”近似“noexcept 可移动”。
+//   * noexcept/constexpr 拼写不模拟（C++98 语法）；move_if_noexcept 以公开定制点
+//     move_traits<T>::nothrow_move 近似“noexcept 可移动”（默认值按“存在 tag 移动
+//     入口”自动判定，显式特化可覆盖，规则见该节注释）。
+//   * 派生类移动构造不能直接用 `base(cxx14::move(o))`（o 是 tag<Derived>，
+//     tag 不做 Derived -> Base 跨类型转换）：按基类子对象重新打标，写成
+//         base(cxx14::move(static_cast<base&>(o.get())))
+//     （兼容说明 §4.3 约定 4 的 `base(cxx14::tag<base>(o))` 形态在本库不成立）。
 //   * swap 的泛型重载只覆盖类类型（标量/指针请用 std::swap：智能指针内部有
 //     `using std::swap; swap(指针, 指针)` 调用点，泛型重载若覆盖指针会与
 //     std::swap 二义）。数组 swap 逐层递归到最内层元素（支持多维数组）；
@@ -106,8 +144,6 @@
 //     非 2 的幂的对齐在编译期显式报错（align_holder 主模板没有 type，不会
 //     静默把对象放在错位地址上）。非 GNU 系编译器缺 __alignof__ 时退化按 8
 //     对齐（文档化边界）。
-//   * 不提供 tag<Derived> -> tag<Base> 的跨类型转换；移植时写
-//         cxx14::move(static_cast<Base&>(derived));
 //   * 不把 tag<T> 隐式转换回 T&（会造成拷贝/移动重载二义性），保持显式。
 //   * 本头不依赖 type_traits.hpp，自带最小元编程设施，可单独 include 编译。
 // ===========================================================================
@@ -353,18 +389,28 @@ struct heap_dispatch<true>
 } // namespace move_detail
 
 // ---------------------------------------------------------------------------
-// move_traits<T>：公开定制点（默认实现 + 全部转移操作的分派）
+// move_traits_base<T> / move_traits<T>：公开定制点
 // ---------------------------------------------------------------------------
-// 默认按“T 有没有 tag 移动构造”分派；既没有 tag 移动构造、又不可拷贝的类型，
-// 可特化本模板接入自己的转移协议：
-//   template<> struct cxx14::move_traits<MyResource> {
-//       static void steal_from(MyResource* dst, MyResource& src) { ... }
-//       static void destroy(MyResource* p) { ... }
-//       static MyResource* move_to_heap(MyResource& src) { ... }
+// 默认协议放在 move_traits_base<T>：
+//   * steal_from / destroy / move_to_heap：按“T 有没有 tag 移动构造”分派
+//     （窃取 or 拷贝）；
+//   * nothrow_move：move_if_noexcept 的“不抛”申报位（兼容说明 §4.6 的公开
+//     定制点）。默认按“T 有 tag 移动构造”自动判定 —— 本模块契约规定 tag 移动
+//     构造/赋值不得抛出，故它等价于“按契约的 is_nothrow_move_constructible”。
+// move_traits<T> 默认派生自 move_traits_base<T>，正常使用直接可用。
+//
+// 既没有 tag 移动构造、又不可拷贝的类型，可特化 move_traits<T> 接入自己的
+// 转移协议（三个操作都给出）。只想覆盖 nothrow_move（典型：移动实际可能抛，
+// 让 move_if_noexcept 回退拷贝）时派生基模板即可：
+//   template<> struct cxx14::move_traits<MyResource>
+//       : cxx14::move_traits_base<MyResource> {
+//       enum { nothrow_move = 0 };
 //   };
 template<typename T>
-struct move_traits
+struct move_traits_base
 {
+	enum { nothrow_move = move_detail::has_tag_ctor<T>::value ? 1 : 0 };
+
 	static void steal_from(T* __dst, T& __src)
 	{
 		move_detail::steal_dispatch<
@@ -378,6 +424,14 @@ struct move_traits
 		return move_detail::heap_dispatch<
 			move_detail::has_tag_ctor<T>::value>::apply(__src);
 	}
+};
+
+// 公开定制点：默认全部走 move_traits_base；用户特化后由消费方按特化分派
+// （rvalue<T> 载体、exchange 的旧值取出、move_if_noexcept 的 nothrow_move；
+//  注意 swap 的三交换仍按“是否有 tag 移动入口”分派，不读 move_traits）。
+template<typename T>
+struct move_traits : move_traits_base<T>
+{
 };
 
 // ---------------------------------------------------------------------------
@@ -723,15 +777,22 @@ move(T& x)
 // ---------------------------------------------------------------------------
 // C++14 语义：移动构造 noexcept 且可移动 -> T&&；否则（可拷贝时）-> const T&，
 // 以便容器扩容在“移动可能抛”时回退拷贝、保住强异常安全。
-// C++98 没有 noexcept，也没有可靠的可移动性/可拷贝性内建判定。本库把
-// “存在 tag 移动入口（has_tag_ctor）”视为“按契约不抛”（本模块契约：tag 移动
-// 构造/赋值不得抛出），据此给出近似规则：
-//   * has_tag_ctor<T> 为真 -> 返回 tag<T>（“移动”分支；对可拷贝类型也走移动，
-//     因为契约已声明它不抛，等价于 C++14 的 is_nothrow_move_constructible 为真）；
-//   * has_tag_ctor<T> 为假 -> 返回 const T&（“拷贝回退”分支；不可拷贝类型的
-//     消费在消费端报错，与 C++14 对不可拷贝类型返回右值后的失败面一致）。
-// 不探测“是否可拷贝”：C++98 无法可靠探测私有拷贝构造（Clang 上是硬错误，
-// 参考工程《移动语义》5.8 已记录），故只用可探测的 has_tag_ctor 一条判据。
+// C++98 没有 noexcept 运算符，也没有可靠的可移动性/可拷贝性内建判定，故本库用
+// **公开定制点 move_traits<T>::nothrow_move** 近似（兼容说明 §4.6）：
+//   * nothrow_move 为真 -> 返回 tag<T>（“移动”分支）；
+//   * nothrow_move 为假 -> 返回 const T&（“拷贝回退”分支；不可拷贝类型的消费
+//     在消费端报错，与 C++14 对不可拷贝类型返回右值后的失败面一致）。
+// 默认值由 move_traits_base<T> 给出：按“存在 tag 移动入口（has_tag_ctor）”自动
+// 判定 —— 本模块契约规定 tag 移动构造/赋值不得抛出，因此它等价于“按契约的
+// is_nothrow_move_constructible”。移动实际可能抛、或想强制回退拷贝的类型，特化
+// move_traits 并令 nothrow_move = 0（可派生 move_traits_base<T>，见该节注释）。
+// 与 C++14 的差异（B 边界）：
+//   * 无 noexcept 运算符，只能人工申报；默认值对“违反不抛契约”的 tag 移动构造
+//     会给出乐观结论（契约之外的行为不在保证范围）；
+//   * 不探测“是否可拷贝”：C++98 无法可靠探测私有拷贝构造（Clang 上是硬错误，
+//     参考工程《移动语义》5.8 已记录），故只用 nothrow_move 一条判据；
+//   * nothrow_move = 1 的前提是 T 有 tag 移动构造；若对无 tag 入口的类型申报 1，
+//     返回的 tag 只能被 rvalue<T> 载体 / 自定义消费者消费，T 自身构造不了。
 namespace move_detail
 {
 
@@ -756,11 +817,11 @@ struct move_if_noexcept_impl<false>
 
 template<typename T>
 inline typename move_detail::conditional<
-	move_detail::has_tag_ctor<T>::value, tag<T>, const T&>::type
+	move_traits<T>::nothrow_move, tag<T>, const T&>::type
 move_if_noexcept(T& x)
 {
 	return move_detail::move_if_noexcept_impl<
-		move_detail::has_tag_ctor<T>::value>::apply(x);
+		(move_traits<T>::nothrow_move != 0)>::apply(x);
 }
 
 // ---------------------------------------------------------------------------
@@ -914,8 +975,8 @@ swap(T (&a)[N], T (&b)[N])
 // exchange：C++14 std::exchange 的两个入口
 // ---------------------------------------------------------------------------
 // 1) exchange(T& obj, const T& new_value)：
-//    旧值以移动（无 tag 入口则拷贝）取出并返回，再拷贝赋值新值。旧值的取出
-//    直接复用 move_if_noexcept 的分派：有 tag 入口 -> 移动，否则 -> 拷贝。
+//    旧值以移动（move_traits<T>::nothrow_move 为假时拷贝）取出并返回，再拷贝
+//    赋值新值。旧值的取出直接复用 move_if_noexcept 的分派。
 //    要求 T 可拷贝（C++98 按值返回要求可访问拷贝构造）；move-only 类型用入口 2。
 template<typename T>
 inline T exchange(T& obj, const T& new_value)

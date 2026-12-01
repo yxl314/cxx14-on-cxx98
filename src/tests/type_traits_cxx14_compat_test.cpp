@@ -3,7 +3,7 @@
 //
 // cxx14/type_traits 的 C++14 <type_traits> 公开面对齐自测：
 //   * 每个“已实现”的公开名至少一条编译期断言，覆盖正例与反例；
-//   * 矩阵里标“不模拟”的名字不测试（见 docs/类型萃取_C++14对齐.md）；
+//   * 矩阵里标“不模拟”的名字不测试（见 docs/cxx14差分-01-类型萃取.md）；
 //   * 全部检查在编译期完成（CXX14_STATIC_ASSERT），main 只做运行时收尾。
 //
 // 编译（在 src/ 或仓库根目录）：
@@ -79,7 +79,7 @@ enum tc_enum
   tc_enum_value = 0
 };
 
-/* union：本库 is_class 对 union 判真（已知近似），is_enum 因此判假。 */
+/* union：有 __is_union 内建时 is_class 判假、is_union 判真（精确）。 */
 union tc_union
 {
   int member;
@@ -90,6 +90,39 @@ struct tc_members
   int obj;
   void fn();
   void const_fn() const;
+};
+
+/* 多态类（虚函数）/ 虚析构类 / 抽象类（纯虚）：B 类属性判定用。 */
+struct tc_polymorphic
+{
+  virtual void fn();
+};
+
+struct tc_virtual_dtor
+{
+  virtual ~tc_virtual_dtor();
+};
+
+struct tc_abstract
+{
+  virtual void pure() = 0;
+};
+
+/* 纯 C++98 普通布局类（无用户构造）与带用户默认构造的类：B 类分档测试用。 */
+struct tc_plain
+{
+  int member;
+};
+
+struct tc_user_default_ctor
+{
+  tc_user_default_ctor();
+};
+
+/* 只有平凡构造成员但有虚析构的类：nothrow 语义边界测试用。 */
+struct tc_virtual_dtor_implicit_ctor
+{
+  virtual ~tc_virtual_dtor_implicit_ctor();
 };
 
 /* 探测 T 是否有嵌套 type（验证 enable_if<false> 无 type 的 SFINAE 行为）。 */
@@ -119,38 +152,13 @@ CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::integral_constant<int, 7>::type,
                     ic_type_);
 CXX14_STATIC_ASSERT((cxx14::true_type::value), true_type_value_);
 CXX14_STATIC_ASSERT((!cxx14::false_type::value), false_type_value_);
-CXX14_STATIC_ASSERT((cxx14::bool_constant<true>::value), bool_constant_true_);
-CXX14_STATIC_ASSERT((!cxx14::bool_constant<false>::value),
-                    bool_constant_false_);
-
-CXX14_STATIC_ASSERT((cxx14::conjunction<cxx14::true_type>::value),
-                    conjunction_one_);
-CXX14_STATIC_ASSERT((cxx14::conjunction<cxx14::true_type,
-                                        cxx14::true_type,
-                                        cxx14::true_type>::value),
-                    conjunction_three_);
-CXX14_STATIC_ASSERT((!cxx14::conjunction<cxx14::true_type,
-                                         cxx14::false_type,
-                                         cxx14::true_type>::value),
-                    conjunction_false_);
+/* true_type/false_type 与 integral_constant<bool, true/false> 是同一类型。 */
 CXX14_STATIC_ASSERT(
-  (!cxx14::conjunction<cxx14::false_type, cxx14::false_type>::value),
-  conjunction_all_false_);
-
-CXX14_STATIC_ASSERT((!cxx14::disjunction<cxx14::false_type>::value),
-                    disjunction_one_false_);
-CXX14_STATIC_ASSERT((cxx14::disjunction<cxx14::false_type,
-                                        cxx14::true_type,
-                                        cxx14::false_type>::value),
-                    disjunction_true_);
-CXX14_STATIC_ASSERT(
-  (!cxx14::disjunction<cxx14::false_type, cxx14::false_type>::value),
-  disjunction_all_false_);
-
-CXX14_STATIC_ASSERT((!cxx14::negation<cxx14::true_type>::value),
-                    negation_true_);
-CXX14_STATIC_ASSERT((cxx14::negation<cxx14::false_type>::value),
-                    negation_false_);
+  (cxx14::is_same<cxx14::true_type,
+                  cxx14::integral_constant<bool, true> >::value),
+  true_type_identity_);
+/* 逻辑类型（conjunction/disjunction/negation）是 C++17 接口，按范围口径不提供；
+   负向测试 neg_type_traits_conjunction 等固化。 */
 
 /* ────────────────────── 条件选择 / enable_if / conditional
  * ────────────────────── */
@@ -240,11 +248,6 @@ CXX14_STATIC_ASSERT(
   common_five_);
 
 /* ────────────────────── 基础类别判定 ────────────────────── */
-
-CXX14_STATIC_ASSERT((cxx14::is_null_pointer<int>::value == false),
-                    null_pointer_int_);
-CXX14_STATIC_ASSERT((cxx14::is_null_pointer<void *>::value == false),
-                    null_pointer_void_ptr_);
 
 CXX14_STATIC_ASSERT((cxx14::is_integral<bool>::value), integral_bool_);
 CXX14_STATIC_ASSERT((cxx14::is_integral<char>::value), integral_char_);
@@ -394,9 +397,8 @@ CXX14_STATIC_ASSERT((cxx14::is_convertible<int, long>::value),
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int *, tc_unrelated *>::value),
                     convertible_false_);
 
-/* is_final：近似实现，恒 false（不进 __is_final 内建，见头文件注释）。 */
-CXX14_STATIC_ASSERT((!cxx14::is_final<tc_base>::value), final_class_false_);
-CXX14_STATIC_ASSERT((!cxx14::is_final<int>::value), final_int_false_);
+/* is_final：C++98 无 final 语义（C 类），按 docs 不提供；负向测试
+   neg_type_traits_is_final 固化。 */
 
 /* ────────────────────── add_cv 变换 ────────────────────── */
 
@@ -514,6 +516,280 @@ CXX14_STATIC_ASSERT((au_three::size_value == 32), aligned_union_len_);
 CXX14_STATIC_ASSERT((au_three::alignment_value
                      == cxx14::alignment_of<int>::value),
                     aligned_union_align_int_);
+
+/* ===========================================================================
+ * A/B 项增量（2026-12 合规对齐，依据 docs/cxx14模拟-01-类型萃取.md）
+ *
+ * 全部断言按「三端（GCC 4.4.7 / GCC 9.1.1 / GCC 15.2 / Clang 22）共同成立」
+ * 选取；只有“内建精确 vs 无内建近似”会不同的项，才用 CXX14_HAS_TT_* 分档。
+ * ===========================================================================
+ */
+
+/* ── A：is_union / is_class 精确化 ── */
+CXX14_STATIC_ASSERT((cxx14::is_union<tc_union>::value), union_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_union<tc_base>::value), union_class_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_union<int>::value), union_int_false_);
+/* 有 __is_class 内建时 union 判假（旧成员指针回退会判真——回退端已知近似）。 */
+CXX14_STATIC_ASSERT((!cxx14::is_class<tc_union>::value), class_union_false_);
+
+/* ── A：add_rvalue_reference（C++98 无右值引用，退化为左值引用形态）── */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::add_rvalue_reference<int>::type, int &>::value),
+  add_rvalue_ref_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::add_rvalue_reference<int &>::type, int &>::value),
+  add_rvalue_ref_ref_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::add_rvalue_reference<void>::type, void>::value),
+  add_rvalue_ref_void_);
+CXX14_STATIC_ASSERT((cxx14::is_same<
+                      cxx14::add_rvalue_reference<const void>::type,
+                      const void>::value),
+                    add_rvalue_ref_const_void_);
+
+/* ── B：属性判定（内建精确；无内建恒 false 近似）── */
+CXX14_STATIC_ASSERT((cxx14::is_polymorphic<tc_polymorphic>::value),
+                    polymorphic_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_polymorphic<tc_plain>::value),
+                    polymorphic_plain_false_);
+CXX14_STATIC_ASSERT((cxx14::is_abstract<tc_abstract>::value), abstract_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_abstract<tc_plain>::value),
+                    abstract_plain_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::has_virtual_destructor<tc_virtual_dtor>::value),
+  virtual_dtor_true_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::has_virtual_destructor<tc_plain>::value),
+  virtual_dtor_plain_false_);
+
+/* ── B：trivial / standard-layout（各端共同成立的保守事实）── */
+CXX14_STATIC_ASSERT((cxx14::is_trivial<int>::value), trivial_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivial<int &>::value), trivial_ref_false_);
+CXX14_STATIC_ASSERT((cxx14::is_trivial<int[3]>::value), trivial_array_);
+CXX14_STATIC_ASSERT((cxx14::is_trivial<tc_plain>::value), trivial_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivial<tc_user_default_ctor>::value),
+                    trivial_user_ctor_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivial<void>::value), trivial_void_false_);
+
+CXX14_STATIC_ASSERT((cxx14::is_trivially_copyable<int>::value),
+                    trivially_copyable_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_copyable<int &>::value),
+                    trivially_copyable_ref_false_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_copyable<int[3]>::value),
+                    trivially_copyable_array_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_copyable<tc_plain>::value),
+                    trivially_copyable_plain_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_copyable<tc_user_default_ctor>::value),
+  trivially_copyable_user_ctor_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_copyable<tc_polymorphic>::value),
+                    trivially_copyable_polymorphic_false_);
+
+CXX14_STATIC_ASSERT((cxx14::is_standard_layout<int>::value),
+                    standard_layout_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_standard_layout<int &>::value),
+                    standard_layout_ref_false_);
+CXX14_STATIC_ASSERT((cxx14::is_standard_layout<int[3]>::value),
+                    standard_layout_array_);
+CXX14_STATIC_ASSERT((cxx14::is_standard_layout<tc_plain>::value),
+                    standard_layout_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_standard_layout<tc_polymorphic>::value),
+                    standard_layout_polymorphic_false_);
+
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_default_constructible<int>::value),
+  trivially_default_ctor_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_default_constructible<tc_plain>::value),
+  trivially_default_ctor_plain_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_trivially_default_constructible<tc_user_default_ctor>::value),
+  trivially_default_ctor_user_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_copy_constructible<int>::value),
+  trivially_copy_ctor_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_copy_constructible<int &>::value),
+  trivially_copy_ctor_ref_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_copy_constructible<tc_plain>::value),
+  trivially_copy_ctor_plain_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_copy_assignable<int>::value),
+                    trivially_copy_assign_int_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_copy_assignable<tc_plain>::value),
+                    trivially_copy_assign_plain_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_destructible<int>::value),
+                    trivially_dtor_int_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_destructible<int &>::value),
+                    trivially_dtor_ref_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_destructible<tc_plain>::value),
+                    trivially_dtor_plain_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_trivially_destructible<tc_virtual_dtor>::value),
+  trivially_dtor_virtual_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_constructible<tc_plain>::value),
+  trivially_constructible_plain_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_constructible<tc_plain, const tc_plain &>::value),
+  trivially_constructible_plain_copy_);
+/* 移动即拷贝：move 形态与 copy 形态同值（C++98 无移动构造）。 */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_move_constructible<tc_plain>::value
+   == cxx14::is_trivially_copy_constructible<tc_plain>::value),
+  trivially_move_ctor_copy_same_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_move_assignable<tc_plain>::value
+   == cxx14::is_trivially_copy_assignable<tc_plain>::value),
+  trivially_move_assign_copy_same_);
+
+/* ── B：可构造 / 可赋值 / 可析构（各端共同成立的保守事实）── */
+CXX14_STATIC_ASSERT((cxx14::is_default_constructible<int>::value),
+                    default_constructible_int_);
+CXX14_STATIC_ASSERT((cxx14::is_default_constructible<tc_plain>::value),
+                    default_constructible_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_default_constructible<void>::value),
+                    default_constructible_void_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_default_constructible<int &>::value),
+                    default_constructible_ref_false_);
+
+CXX14_STATIC_ASSERT((cxx14::is_copy_constructible<int>::value),
+                    copy_constructible_int_);
+CXX14_STATIC_ASSERT((cxx14::is_copy_constructible<int &>::value),
+                    copy_constructible_ref_);
+CXX14_STATIC_ASSERT((cxx14::is_copy_constructible<tc_plain>::value),
+                    copy_constructible_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_copy_constructible<void>::value),
+                    copy_constructible_void_false_);
+
+CXX14_STATIC_ASSERT((cxx14::is_copy_assignable<int>::value),
+                    copy_assignable_int_);
+CXX14_STATIC_ASSERT((cxx14::is_copy_assignable<int &>::value),
+                    copy_assignable_ref_);
+CXX14_STATIC_ASSERT((!cxx14::is_copy_assignable<const int>::value),
+                    copy_assignable_const_false_);
+CXX14_STATIC_ASSERT((cxx14::is_copy_assignable<tc_plain>::value),
+                    copy_assignable_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_copy_assignable<void>::value),
+                    copy_assignable_void_false_);
+/* 移动即拷贝。 */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_move_assignable<int>::value
+   == cxx14::is_copy_assignable<int>::value),
+  move_assign_copy_same_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_move_constructible<int>::value
+   == cxx14::is_copy_constructible<int>::value),
+  move_ctor_copy_same_);
+
+CXX14_STATIC_ASSERT((cxx14::is_destructible<int>::value),
+                    destructible_int_);
+CXX14_STATIC_ASSERT((cxx14::is_destructible<int &>::value),
+                    destructible_ref_);
+CXX14_STATIC_ASSERT((!cxx14::is_destructible<void>::value),
+                    destructible_void_false_);
+CXX14_STATIC_ASSERT((cxx14::is_destructible<int[3]>::value),
+                    destructible_array_);
+CXX14_STATIC_ASSERT((cxx14::is_destructible<tc_plain>::value),
+                    destructible_plain_);
+
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_default_constructible<int>::value),
+                    nothrow_default_ctor_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_nothrow_default_constructible<tc_plain>::value),
+  nothrow_default_ctor_plain_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_nothrow_default_constructible<tc_user_default_ctor>::value),
+  nothrow_default_ctor_user_false_);
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_copy_constructible<int>::value),
+                    nothrow_copy_ctor_int_);
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_copy_constructible<tc_plain>::value),
+                    nothrow_copy_ctor_plain_);
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_destructible<int>::value),
+                    nothrow_dtor_int_);
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_destructible<tc_plain>::value),
+                    nothrow_dtor_plain_);
+CXX14_STATIC_ASSERT((!cxx14::is_nothrow_destructible<void>::value),
+                    nothrow_dtor_void_false_);
+
+CXX14_STATIC_ASSERT((cxx14::is_constructible<int>::value),
+                    constructible_zero_);
+CXX14_STATIC_ASSERT((cxx14::is_constructible<int, int>::value),
+                    constructible_one_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_constructible<tc_plain, const tc_plain &>::value),
+  constructible_one_plain_copy_);
+CXX14_STATIC_ASSERT((!cxx14::is_constructible<int, int, int>::value),
+                    constructible_two_false_);
+CXX14_STATIC_ASSERT((cxx14::is_assignable<int &, int>::value),
+                    assignable_ref_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_assignable<int, int>::value),
+                    assignable_rvalue_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_assignable<tc_plain &, const tc_plain &>::value),
+  assignable_plain_);
+
+/* ── B：内建精确档专属断言（无内建的 GCC 4.4 上不成立，故意分档）── */
+#if defined(CXX14_HAS_TT_CONSTRUCTIBLE)
+CXX14_STATIC_ASSERT((cxx14::is_default_constructible<tc_user_default_ctor>::value),
+                    exact_default_ctor_user_);
+CXX14_STATIC_ASSERT((cxx14::is_default_constructible<int[3]>::value),
+                    exact_default_ctor_array_);
+CXX14_STATIC_ASSERT((cxx14::is_constructible<int, double>::value),
+                    exact_constructible_double_);
+#endif
+
+#if defined(CXX14_HAS_TT_NOTHROW_CONSTRUCTIBLE)
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_constructible<int, int>::value),
+                    exact_nothrow_constructible_one_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_nothrow_constructible<tc_plain, const tc_plain &>::value),
+  exact_nothrow_constructible_copy_);
+#endif
+
+#if defined(CXX14_HAS_TT_DESTRUCTIBLE)
+/* 有 __is_destructible（Clang）时非平凡公共析构类判真。 */
+CXX14_STATIC_ASSERT((cxx14::is_destructible<tc_virtual_dtor>::value),
+                    exact_destructible_virtual_dtor_);
+#endif
+
+#if defined(CXX14_HAS_TT_UNDERLYING_TYPE)
+/* underlying_type：枚举的底层类型必须是无 cv 整型。 */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_integral<cxx14::underlying_type<tc_enum>::type>::value),
+  underlying_enum_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_const<cxx14::underlying_type<tc_enum>::type>::value),
+  underlying_enum_no_cv_);
+#endif
+
+/* ── B：common_type 6~8 元定长（1~5 元已有覆盖；>8 元编译失败=诚实失败）── */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::common_type<int, long, double, char, short,
+                                   unsigned>::type,
+                  double>::value),
+  common_six_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::common_type<int, long, double, char, short,
+                                   unsigned, float>::type,
+                  double>::value),
+  common_seven_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::common_type<int, long, double, char, short,
+                                   unsigned, float, unsigned long>::type,
+                  double>::value),
+  common_eight_);
+
+/* ── B：aligned_union 6~8 元定长 ── */
+typedef cxx14::aligned_union<64, int, char, double, short, long, float,
+                             unsigned, char>
+  au_eight;
+CXX14_STATIC_ASSERT((au_eight::size_value == 64), aligned_union_eight_size_);
+CXX14_STATIC_ASSERT((sizeof(au_eight::type) >= au_eight::size_value),
+                    aligned_union_eight_type_);
+CXX14_STATIC_ASSERT(
+  (cxx14::alignment_of<au_eight::type>::value == au_eight::alignment_value),
+  aligned_union_eight_align_);
 
 /* ===========================================================================
  * 运行时收尾：value 成员可作普通常量读取，integral_constant 的 C++14

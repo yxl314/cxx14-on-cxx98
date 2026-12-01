@@ -151,7 +151,7 @@ int Thrower::constructed = 0;
 /* 基础对齐（16）类型：正常范围；扩展对齐（>16）不在本库支持范围——
    ext_shim.hpp 的 __aligned_buffer 明确只保证基本对齐，make_unique/
    make_shared 的 over-aligned 属跨模块已知边界（见
-   docs/可变参数模块_缺陷排查.md §5）。 */
+   docs/cxx14兼容说明.md §5）。 */
 struct A16
 {
   int x;

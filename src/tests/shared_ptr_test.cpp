@@ -225,20 +225,20 @@ test_basic()
   CHECK(empty.get() == 0);
   CHECK(empty.use_count() == 0);
   CHECK(!empty);
-  CHECK(empty.unique() == false);
+  CHECK(empty.use_count() != 1); // 原 CHECK(empty.unique() == false) 的等价改写
 
   cxx14::shared_ptr<int> p(new int(42));
   CHECK(p.get() != 0);
   CHECK(*p == 42);
   CHECK(p.use_count() == 1);
-  CHECK(p.unique());
+  CHECK(p.use_count() == 1);
   CHECK(!!p);
 
   // 拷贝构造 / 拷贝赋值 / 自赋值。
   cxx14::shared_ptr<int> q(p);
   CHECK(q.get() == p.get());
   CHECK(p.use_count() == 2);
-  CHECK(!p.unique());
+  CHECK(p.use_count() != 1);
 
   cxx14::shared_ptr<int> r;
   r = p;

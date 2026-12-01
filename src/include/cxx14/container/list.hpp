@@ -12,13 +12,22 @@
 //     （tag move、0~8 元定长 emplace、allocator_traits、aligned_storage 等），
 //     C++98-only 回退与 C++17+ 分支跳过；initializer_list 不实现；
 //     noexcept/constexpr/auto 等纯语法差异不模拟。逐分支裁定见
-//     docs/容器_list_C++14分支矩阵.md（44 处 __cplusplus 条件全覆盖）；
+//     docs/cxx14差分-02-STL.md（44 处 __cplusplus 条件全覆盖）；
 //   * 分配器 construct/destroy 改走 allocator_traits（C++17 已删成员不复刻）；
 //   * C++14 的 move 构造/赋值/emplace 由「C++98 扩展」区提供：
 //     move -> cxx14::tag<list> 重载；emplace -> 0~8 元定长重载
 //     （cxx14::variadic::construct）；
 //   * splice/sort/merge/reverse 的控制流、迭代器稳定性语义与 GCC 源码一致。
 // ===========================================================================
+//
+// B 类边界（C++98 载体，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
+//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
+//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
+//      右值推导）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
+//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 #ifndef _CXX14_CONTAINER_LIST_HPP
 #define _CXX14_CONTAINER_LIST_HPP 1
 
@@ -1025,7 +1034,7 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       // ---- C++14 口径：移动赋值 + initializer_list 赋值（矩阵 #10）----
       // C++14 选中分支：
       //   list& operator=(list&&) noexcept(_S_nothrow_move())  —— 用
-      //     _M_move_assign(__x, bool_constant<propagate||always_equal>()) 分派；
+      //     _M_move_assign(__x, integral_constant<bool, propagate||always_equal>()) 分派；
       //   list& operator=(initializer_list<value_type>)        —— initializer_list 不实现，跳过。
       // 落地：operator=(list&&) -> operator=(const cxx14::tag<list>&)，内部
       // _M_move_assign 按同一判据（_S_propagate_on_move_assign() ||

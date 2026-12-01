@@ -1,5 +1,5 @@
 // tuple 元数上限：C++98 定长实现支持 0~8 元；9 元超过上限必须编译失败
-// （docs/tuple_utility_对齐.md 记录的文档化边界）。
+// （docs/cxx14差分-02-STL.md 记录的文档化边界）。
 #include <cxx14/tuple/tuple.hpp>
 
 int main()

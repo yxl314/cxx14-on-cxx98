@@ -55,7 +55,7 @@
 |---|---|
 | 工具 | `next` `prev` `begin` `end` `cbegin` `cend` `rbegin` `rend` `crbegin` `crend` `make_reverse_iterator` |
 | 移动迭代器 | `move_iterator`、`make_move_iterator` |
-| 变更 | `iterator_traits`（规范化指针/成员指针特化） |
+| 变更 | `iterator_traits`：严格按 GCC 6.4 只提供 `_Tp*` / `const _Tp*` 两个偏特化；C++14 的 SFINAE-friendly（DR2408）版本在 C++98 以结构转发等价实现（编译期诊断差异属 P4） |
 
 ## 4 算法与数值
 
@@ -82,7 +82,7 @@
 |---|---|---|
 | `<utility>` | `move` `forward` `declval` `piecewise_construct`、`pair` 的移动/`get`/`tuple_size` 支持 | `rel_ops` |
 | `<functional>` | `function` `bind` `mem_fn` `reference_wrapper` `ref/cref` `hash` `bit_and/or/xor` | `bind1st` `bind2nd` `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` |
-| `<tuple>` | `tuple` `tuple_size` `tuple_element` `get` `make_tuple` `tie` `forward_as_tuple` `tuple_cat` `ignore` `apply` | — |
+| `<tuple>` | `tuple` `tuple_size` `tuple_element` `get` `make_tuple` `tie` `forward_as_tuple` `tuple_cat` `ignore`（`apply` 是 C++17 且 GCC 6.4 无，**不提供**） | — |
 | `<exception>` | `exception_ptr` `current_exception` `rethrow_exception` `make_exception_ptr` `nested_exception` `throw_with_nested` `rethrow_if_nested`、`exception_ptr` 比较 | `uncaught_exception()` `unexpected` `unexpected_handler` `set_unexpected` |
 | `<system_error>` | `error_code` `error_condition` `error_category` `system_error` `system_category` `generic_category`、`errno` 常量、`is_error_code_enum` | — |
 
@@ -112,6 +112,7 @@
 | `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` | `<functional>` | C++11 | C++17 |
 | `uncaught_exception()` | `<exception>` | C++17 | C++20 |
 | `unexpected` `unexpected_handler` `set_unexpected` | `<exception>` | C++11 | C++17 |
+| `copy_exception` | `<exception>` | C++11 | C++17 |
 
 ## 8 校验
 
@@ -120,3 +121,5 @@
 | 生成器自检 | 容器/迭代器/算法条目解析正常；C++17（非成员 `size/empty/data`）不出现 |
 | 变更条目 | 30 条，已逐条列出 |
 | 可回查 | 每条可回溯 `bits/stl_*.h`、`bits/hashtable.h` 等 GCC 6.4 源码 |
+| 范围外 | `cxx14::invoke` 是 C++17 名字，仅作内部实现辅助（`invoke.hpp`），**不在公开承诺面** |
+| GCC 源忠实项 | `vector<bool>::data()` 非标准成员是 GCC 源忠实保留的 debug 内部桩，不删 |

@@ -20,6 +20,7 @@
 //   pair.hpp             pair / make_pair / 比较运算
 //   functional.hpp       算术/比较/逻辑/位函数对象（less 在 detail 层）
 //   functional_hash.hpp  cxx14::hash 主模板 + 整型/浮点/枚举特化
+//   string_hash.hpp      cxx14::hash<std::string/std::wstring> 特化（C++11 面）
 //
 // 纪律
 //   - 消费者只包含本聚合头（或伞头 cxx14.hpp），不要直接包含细头或 detail/
@@ -35,6 +36,7 @@
 #include <cxx14/detail/container/pair.hpp>
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
+#include <cxx14/detail/container/string_hash.hpp>
 
 // ---- 序列容器 ----
 #include <cxx14/container/array.hpp>
@@ -51,7 +53,9 @@
 
 // ---- 无序关联容器 ----
 #include <cxx14/container/unordered_map.hpp>
+#include <cxx14/container/unordered_multimap.hpp>
 #include <cxx14/container/unordered_set.hpp>
+#include <cxx14/container/unordered_multiset.hpp>
 
 // ---- 容器适配器 ----
 #include <cxx14/container/stack.hpp>

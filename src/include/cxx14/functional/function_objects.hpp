@@ -11,10 +11,10 @@
 //   1. 引入容器支撑层（全部普通算术/比较/逻辑/位运算函数对象）；
 //   2. 在 detail::container 上补齐 C++14 的透明函数对象（<void> 特化）：
 //      比较与逻辑运算返回 bool，C++98 无 decltype 无法推导异构算术/位运算
-//      返回类型，故算术/位运算透明特化跳过（文档化，见 docs/functional_对齐.md）；
+//      返回类型，故算术/位运算透明特化跳过（文档化，见 docs/cxx14差分-02-STL.md）；
 //   3. 在 cxx14 顶层提供 less 主模板与 less<void>（容器支撑层不导出 less，
 //      因为 smart_ptr 兼容层历史占用该名字；本模块为独立包含函数对象时的
-//      公共实现，与 smart_ptr 兼容层的合并计划见 docs/functional_对齐.md §7）。
+//      公共实现，与 smart_ptr 兼容层的合并计划见 docs/cxx14差分-02-STL.md §7）。
 //
 // C++17 移除项（negators / pointer_to_* / mem_fun* / binders / unary_function /
 // binary_function）不实现（任务口径：C++14 分支保留的才移植）。
@@ -146,7 +146,7 @@ struct logical_not<void>
 // ---------------------------------------------------------------------------
 // cxx14::less：GCC bits/stl_function.h 第 250-260 行主模板逐段改造。
 // 独立包含功能对象模块时由本文件提供；与 smart_ptr 兼容层 ext_shim.hpp 的
-// 同名定义合并由伞头集成者执行（merke 计划见 docs/functional_对齐.md §7）。
+// 同名定义合并由伞头集成者执行（merke 计划见 docs/cxx14差分-02-STL.md §7）。
 // ---------------------------------------------------------------------------
 template <typename _Tp>
 struct less

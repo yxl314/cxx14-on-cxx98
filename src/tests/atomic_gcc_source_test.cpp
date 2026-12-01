@@ -5,18 +5,24 @@
 //  1) `atomic<T>` 继承/包含 `__atomic_base<T>`（GCC 结构：整型特化继承，
 //     bool 与指针特化用成员 `_M_base`/`_M_b`）；
 //  2) `__atomic_base` 的直接使用：load/store/exchange/CAS/fetch_*/复合赋值/++/--
-//     与 volatile 重载；
+//     （T1 单序政策：无 order 形参、无 volatile 重载）；
 //  3) fetch_* 自由函数按 `__atomic_base<_ITp>*` 分派（GCC 6.4 签名）；
-//  4) 泛型 `atomic<T>`（主模板，锁路）的 CAS：成功/失败写回/强weak；
-//  5) `atomic<T*>` 的指针算术与 `_M_b` 组合结构；
-//  6) `atomic_flag` 的 `__atomic_flag_base` 基类与 `_M_i` POD 布局；
-//  7) 栅栏/`kill_dependency`/`ATOMIC_*_LOCK_FREE`/初始化宏；
-//  8) 别名与 `sizeof` 不膨胀。
+//  4) `atomic<T*>` 的指针算术与 `_M_b` 组合结构；
+//  5) `atomic_flag` 的 `__atomic_flag_base` 基类与 `_M_i` POD 布局；
+//  6) `ATOMIC_*_LOCK_FREE`（取值与后端一致）；
+//  7) 别名与 `sizeof` 不膨胀。
+//
+// 按 docs/cxx14差分-04-并发套件.md §6 / 模拟-04 §3：泛型 atomic<T>（C 类）、
+// kill_dependency（C 类）、atomic_init/ATOMIC_VAR_INIT/ATOMIC_FLAG_INIT（D 类）
+// 均不提供，本文件不再覆盖；「不存在」由负向用例固化。
+//
+// T1 单序政策（task-54 / docs/cxx14差分-04-并发套件.md）：本库保留 GCC 源
+// 类名/成员名/结构，但删除 memory_order、order 形参、*_explicit 与公开栅栏；
+// 不可观察的结构检查照旧，涉及 order/volatile 的检查改写或删除（见各节注释）。
 #include <cxx14/atomic/atomic.hpp>
 
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 
 namespace
 {
@@ -78,13 +84,6 @@ test_atomic_base_structure()
   CHECK(!raw.compare_exchange_strong(expected, 9));
   CHECK(expected == 8); // 失败时写回当前值
 
-  // volatile 两套重载都在
-  volatile cxx14::__atomic_base<int> *vraw = &raw;
-  vraw->store(11);
-  CHECK(vraw->load() == 11);
-  CHECK(vraw->fetch_add(1) == 11);
-  CHECK(vraw->exchange(12) == 12);
-
   // 布局：不因基类/锁池而膨胀
   CHECK(sizeof(cxx14::atomic<int>) == sizeof(int));
   CHECK(sizeof(cxx14::atomic<long>) == sizeof(long));
@@ -105,16 +104,10 @@ test_free_functions_on_base()
   cxx14::__atomic_base<int> b(10);
   CHECK(cxx14::atomic_fetch_add(&b, 5) == 10);
   CHECK(b.load() == 15);
-  CHECK(cxx14::atomic_fetch_add_explicit(&b, 5, cxx14::memory_order_relaxed)
-        == 15);
-  CHECK(b.load() == 20);
-  CHECK(cxx14::atomic_fetch_sub(&b, 5) == 20);
-  CHECK(cxx14::atomic_fetch_and(&b, 0xF) == 15);
-  CHECK(cxx14::atomic_fetch_or(&b, 0x10) == 15);
-  CHECK(cxx14::atomic_fetch_xor(&b, 0x3) == 31);
-
-  volatile cxx14::__atomic_base<int> *vb = &b;
-  CHECK(cxx14::atomic_fetch_add(vb, 1) == 28);
+  CHECK(cxx14::atomic_fetch_sub(&b, 5) == 15);
+  CHECK(cxx14::atomic_fetch_and(&b, 0xF) == 10);
+  CHECK(cxx14::atomic_fetch_or(&b, 0x10) == 10);
+  CHECK(cxx14::atomic_fetch_xor(&b, 0x3) == 26);
 
   // 直接传 atomic<T>* 亦可（派生→基类隐式转换，接口无损失）
   cxx14::atomic<int> a(1);
@@ -129,52 +122,7 @@ test_free_functions_on_base()
 }
 
 // ---------------------------------------------------------------------------
-// 3) 泛型 atomic<T> 主模板（GCC 用泛型内建；本库锁路等价实现）
-// ---------------------------------------------------------------------------
-struct Pod
-{
-  int a;
-  int b;
-};
-
-void
-test_generic_primary()
-{
-  Pod p;
-  p.a = 1;
-  p.b = 2;
-  cxx14::atomic<Pod> a(p); // 主模板构造
-  Pod loaded = a.load();
-  CHECK(loaded.a == 1 && loaded.b == 2);
-  CHECK(!a.is_lock_free()); // 锁路如实报 false
-
-  Pod p2;
-  p2.a = 3;
-  p2.b = 4;
-  a.store(p2);
-  CHECK(a.load().a == 3);
-  Pod old = a.exchange(p);
-  CHECK(old.a == 3 && old.b == 4);
-
-  Pod expected = p;
-  Pod desired = p2;
-  CHECK(a.compare_exchange_strong(expected, desired));
-  CHECK(a.load().a == 3);
-  expected = p;
-  CHECK(!a.compare_exchange_strong(expected, p2));
-  CHECK(expected.a == 3); // 失败写回当前值
-
-  // 主模板没有 difference_type（GCC/C++17 之前口径；负向用例固化）
-  cxx14::atomic<double> d(1.5);
-  CHECK(d.load() == 1.5);
-  d.store(2.5);
-  CHECK(d.exchange(3.5) == 2.5);
-  double de = 3.5;
-  CHECK(d.compare_exchange_strong(de, 4.5));
-}
-
-// ---------------------------------------------------------------------------
-// 4) atomic<T*>：组合 __atomic_base<T*>（GCC 结构）+ 指针算术
+// 3) atomic<T*>：组合 __atomic_base<T*>（GCC 结构）+ 指针算术
 // ---------------------------------------------------------------------------
 void
 test_pointer_specialization()
@@ -212,7 +160,7 @@ test_pointer_specialization()
 }
 
 // ---------------------------------------------------------------------------
-// 5) atomic_flag：__atomic_flag_base 基类 + _M_i POD 成员
+// 4) atomic_flag：__atomic_flag_base 基类 + _M_i POD 成员
 // ---------------------------------------------------------------------------
 void
 test_atomic_flag_structure()
@@ -224,36 +172,24 @@ test_atomic_flag_structure()
   CHECK(sizeof(cxx14::atomic_flag) == sizeof(cxx14::__atomic_flag_data_type));
   CHECK(sizeof(cxx14::atomic_flag) <= sizeof(unsigned long));
 
-  cxx14::atomic_flag init(ATOMIC_FLAG_INIT);
+  // D 类：ATOMIC_FLAG_INIT 与配套的 atomic_flag(bool) 均不提供；
+  // 默认构造即 clear（本库文档化语义偏差），故直接可用。
+  cxx14::atomic_flag init;
   CHECK(!init.test_and_set());
   CHECK(init.test_and_set());
-  init.clear(cxx14::memory_order_release);
-  CHECK(!init.test_and_set(cxx14::memory_order_acq_rel));
   init.clear();
-
-  cxx14::atomic_flag set_flag(true);
-  CHECK(set_flag.test_and_set());
-
-  volatile cxx14::atomic_flag *vf = &f;
-  vf->clear();
-  CHECK(!vf->test_and_set());
-  vf->clear();
+  CHECK(!init.test_and_set());
+  init.clear();
 }
 
 // ---------------------------------------------------------------------------
-// 6) 栅栏 / kill_dependency / 无锁宏 / 初始化宏
+// 5) ATOMIC_*_LOCK_FREE / 特性宏（D 类初始化族与 C 类 kill_dependency 不提供）
 // ---------------------------------------------------------------------------
 void
-test_fences_and_macros()
+test_macros()
 {
-  cxx14::atomic_thread_fence(cxx14::memory_order_seq_cst);
-  cxx14::atomic_thread_fence(); // 旧公开面的默认实参
-  cxx14::atomic_signal_fence(cxx14::memory_order_acquire);
-  cxx14::atomic_signal_fence();
-
-  CHECK(cxx14::kill_dependency(7) == 7);
-
-  // GCC 6.4 bits/atomic_lockfree_defines.h 的宏：0/1/2
+  // GCC 6.4 bits/atomic_lockfree_defines.h 的宏：0/1/2（与后端一致；
+  // 强制 LOCK 后端时一律 0，见 atomic.hpp「0b/B 边界」）
   CHECK(ATOMIC_BOOL_LOCK_FREE >= 0 && ATOMIC_BOOL_LOCK_FREE <= 2);
   CHECK(ATOMIC_CHAR_LOCK_FREE >= 0 && ATOMIC_CHAR_LOCK_FREE <= 2);
   CHECK(ATOMIC_INT_LOCK_FREE >= 0 && ATOMIC_INT_LOCK_FREE <= 2);
@@ -261,23 +197,19 @@ test_fences_and_macros()
   CHECK(ATOMIC_LLONG_LOCK_FREE >= 0 && ATOMIC_LLONG_LOCK_FREE <= 2);
   CHECK(ATOMIC_POINTER_LOCK_FREE >= 0 && ATOMIC_POINTER_LOCK_FREE <= 2);
 
-  // ATOMIC_VAR_INIT / ATOMIC_FLAG_INIT 直接初始化形制（文档化差异）
-  cxx14::atomic<int> v(ATOMIC_VAR_INIT(42));
+  // C 类 kill_dependency、D 类 atomic_init/ATOMIC_VAR_INIT/ATOMIC_FLAG_INIT
+  // 均不提供（负向用例固化）；默认构造给出确定值：
+  cxx14::atomic<int> v(42);
   CHECK(v.load() == 42);
-  cxx14::atomic_flag f(ATOMIC_FLAG_INIT);
+  cxx14::atomic_flag f;
   CHECK(!f.test_and_set());
 
-  // 内存序取值：期望与 __ATOMIC_* 一致（内部映射的前提）
-  CHECK(cxx14::memory_order_relaxed == 0);
-  CHECK(cxx14::memory_order_consume == 1);
-  CHECK(cxx14::memory_order_acquire == 2);
-  CHECK(cxx14::memory_order_release == 3);
-  CHECK(cxx14::memory_order_acq_rel == 4);
-  CHECK(cxx14::memory_order_seq_cst == 5);
+  // 单序政策特性宏：明示「只有单一 seq_cst、无 order 参数」
+  CHECK(CXX14_ATOMIC_SEQ_CST_ONLY == 1);
 }
 
 // ---------------------------------------------------------------------------
-// 7) 别名齐全（GCC 6.4 的 37 个别名里剔除 char16_t/char32_t 退化项后的全集）
+// 6) 别名齐全（GCC 6.4 的 37 个别名剔除 C 类 char16_t/char32_t 后的全集）
 // ---------------------------------------------------------------------------
 template <typename A>
 void
@@ -303,8 +235,6 @@ test_aliases()
   touch_alias<cxx14::atomic_llong>();
   touch_alias<cxx14::atomic_ullong>();
   touch_alias<cxx14::atomic_wchar_t>();
-  touch_alias<cxx14::atomic_char16_t>();
-  touch_alias<cxx14::atomic_char32_t>();
   touch_alias<cxx14::atomic_int_least8_t>();
   touch_alias<cxx14::atomic_uint_least8_t>();
   touch_alias<cxx14::atomic_int_least16_t>();
@@ -336,10 +266,9 @@ main()
 {
   test_atomic_base_structure();
   test_free_functions_on_base();
-  test_generic_primary();
   test_pointer_specialization();
   test_atomic_flag_structure();
-  test_fences_and_macros();
+  test_macros();
   test_aliases();
   std::printf("== atomic_gcc_source_test: %d checks, %d failures ==\n", g_checks,
               g_fails);

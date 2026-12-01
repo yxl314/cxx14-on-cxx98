@@ -33,6 +33,18 @@
 //                                        _Const_deleter_ref / _Deleter_arg 展开
 //                                        （C++11 引用折叠的 C++98 等价物）
 //
+// 【B 类边界（docs/cxx14模拟-03-智能指针.md §2 判定；改动前必读）】
+//   B1) make_unique 变参元数上限 = 8：C++14 的变参模板在 C++98 展开为
+//       0~8 元固定重载（单对象形态）+ 无界数组形态；9 元及以上没有重载，
+//       由负向用例 src/tests/negative/neg_make_unique_nine_args.cpp 固化。
+//       超出时显式 `new T(...)` + unique_ptr 构造。
+//   B2) 移动语义一律用 cxx14::tag<T> 载体：移动构造/移动赋值/转换移动的
+//       形参是 `const cxx14::tag<...>&`，调用点写 cxx14::move(x)；
+//       C++14 的 T&& 不伪造（见 docs/cxx14兼容说明.md §4）。
+//   B3) 独占所有权不依赖引用计数（与 shared_ptr 不同），故本头不涉及原子。
+//   D 类不提供（docs/cxx14差分-03 §4）：auto_ptr 不在本库任何头中定义
+//   （C++98 的 ::std::auto_ptr 亦不转发）。
+//
 // 【已知降级 / 限制（C++98 语言限制所致）】
 //   1) 不可拷贝（GCC 的 = delete 改为私有未定义声明），故不能按值返回；
 //      make_unique 返回 cxx14::rvalue<unique_ptr<...> > 载体，调用点用
@@ -191,7 +203,7 @@ template<typename _B1, typename _B2 = true_type, typename _B3 = true_type,
 	 typename _B4 = true_type, typename _B5 = true_type,
 	 typename _B6 = true_type>
   struct __and_
-  : bool_constant<_B1::value && _B2::value && _B3::value && _B4::value
+  : integral_constant<bool, _B1::value && _B2::value && _B3::value && _B4::value
 		  && _B5::value && _B6::value>
   { };
 
@@ -199,12 +211,12 @@ template<typename _B1, typename _B2 = false_type, typename _B3 = false_type,
 	 typename _B4 = false_type, typename _B5 = false_type,
 	 typename _B6 = false_type>
   struct __or_
-  : bool_constant<_B1::value || _B2::value || _B3::value || _B4::value
+  : integral_constant<bool, _B1::value || _B2::value || _B3::value || _B4::value
 		  || _B5::value || _B6::value>
   { };
 
 template<typename _B>
-  struct __not_ : bool_constant<!_B::value>
+  struct __not_ : integral_constant<bool, !_B::value>
   { };
 
 // GCC 的 _Pointer 用 decltype(__test<_Del>(0)) 取重载返回类型；C++98 没有

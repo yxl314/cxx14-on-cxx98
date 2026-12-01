@@ -38,14 +38,14 @@
 //
 // 保真口径（P3b）：GCC 原文的**函数体/变量名/注释顺序逐字保留**，只在
 // C++98 语法层面做最小替换；无法保留的行在随行注释里以
-// `cxx14 适配：<原因>（非 GCC 原文）` 标注。审计口径见 docs/容器底层结构.md。
+// `cxx14 适配：<原因>（非 GCC 原文）` 标注。审计口径见 docs/cxx14差分-02-STL.md。
 //
 // C++98 改造约定（与全库一致）：
 //   - namespace std → cxx14::detail::container（**刻意不放到 cxx14 顶层**：
 //     smart_ptr 的兼容层 ext_shim.hpp 已经在 cxx14 命名空间定义了
 //     cxx14::allocator / cxx14::allocator_traits / cxx14::__allocated_ptr，
 //     放顶层会重复定义；容器任务统一用 detail::container::*，整合时由 lead
-//     决定是否平移到 cxx14。冲突点见 docs/容器基础设施.md §6。）
+//     决定是否平移到 cxx14。冲突点见 docs/cxx14差分-02-STL.md §6。）
 //   - GCC 原文里的 `std::foo` 在本库写作 `cxx14::foo`/不加限定；审计口径
 //     会剥离命名空间前缀，两者 token 序列一致。
 //   - C++11 的 `template<typename... _Args> construct(...)` → 0~8 元固定重载，
@@ -60,6 +60,7 @@
 //     construct/destroy；allocator_traits 仍统一走自己的 construct/destroy。
 // ===========================================================================
 
+#include <algorithm>
 #include <cstddef>
 #include <new>
 
@@ -141,12 +142,12 @@ namespace __gnu_cxx
       pointer
       address(reference __x) const
       throw()
-      { return __addressof(__x); }
+      { return ::cxx14::detail::container::__addressof(__x); }
 
       const_pointer
       address(const_reference __x) const
       throw()
-      { return __addressof(__x); }
+      { return ::cxx14::detail::container::__addressof(__x); }
 
       // NB: __n is permitted to be 0.  The C++ standard says nothing
       // about what the return value is when __n == 0.
@@ -307,7 +308,7 @@ template<typename _Tp>
       {
 	// Precondition: swappable allocators.
 	if (__one != __two)
-	  swap(__one, __two);
+	  ::std::swap(__one, __two);
       }
     };
 

@@ -22,6 +22,16 @@
 // 我们定义后宿主再定义导致 -Wbuiltin-macro-redefined / 重定义告警）；因此
 // 本头自身先 `#include <cstddef>` 拉入宿主配置，随后只用 `#ifndef` 补齐。
 //
+// B 类边界（对齐 docs/cxx14兼容说明.md §7 / §12；B = 部分可模拟，边界显式）
+//   * 本头是**内部词汇兼容层**，不属于 C++11/14 公共接口面：它只把 GCC 源码
+//     里使用的 libstdc++ 词汇宏（__try/__catch/__glibcxx_* 断言与概念检查）
+//     映射成 C++98 等价物，不提供 constexpr/noexcept/初始化列表等任何 C++11
+//     语法设施，也不冒充标准库类型（红线 §12.7）。
+//   * 宿主已定义同名宏时不覆盖（行为与宿主一致）；未定义时按 libstdc++
+//     release 构建语义补空宏/异常映射 —— 这是“宿主词汇对齐”，不是语义模拟。
+//   * __glibcxx_* 前缀名是 GCC 源码词汇，只供移植代码逐字保留 token；
+//     不要在本库公共头/用户代码里新引它们。
+//
 // 变参宏定义会触发 `-std=c++98 -pedantic` 的 -Wvariadic-macros；本头标
 // `#pragma GCC system_header`（GCC/Clang 均支持；GCC 4.4 也支持），把告警
 // 限制在本文件内（与 detail/ext_shim_variadic.hpp 同一手法）。

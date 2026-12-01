@@ -26,7 +26,7 @@
 // 明确不做（C++17 废弃/移除）：get_temporary_buffer/return_temporary_buffer/
 // raw_storage_iterator/auto_ptr/allocator<T>::address/construct/destroy 成员
 // 的 C++17 移除、destroy_at/uninitialized_default_construct 等 C++17 新接口；
-// C++20 to_address 不做。清单见 docs/memory_allocator_对齐.md。
+// C++20 to_address 不做。清单见 docs/cxx14差分-03-智能指针.md。
 //
 // 包含顺序（重要，lead 集成伞头时按此）：
 //   <cxx14/smart_ptr/smart_ptr.hpp> 先于本头包含时，本头自动走 default_delete/

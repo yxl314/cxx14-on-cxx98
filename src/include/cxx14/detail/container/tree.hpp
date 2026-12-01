@@ -50,13 +50,14 @@
 //     下是死代码，按等价省略；
 //   - constexpr/noexcept/using 别名/=delete/nullptr → C++98 化（throw()；
 //     =delete → private 声明不定义；nullptr → 0）；
-//   - 跳过：C++14 子分支的透明查找（_M_find_tr 族 / __has_is_transparent /
-//     __cpp_lib_generic_associative_lookup；需要公共 map/set 暴露异质查找
-//     接口，属项目已知边界，见 docs/容器_tree_C++14分支矩阵.md §2）；
-//     C++17 node handle/take/merge 与 C++20 接口不实现。
+//   - C++14 子分支的透明查找（_M_find_tr/_M_lower_bound_tr/_M_upper_bound_tr/
+//     _M_equal_range_tr/_M_count_tr + __assoc_has_is_transparent）已按 GCC 6.4
+//     C++14 分支移植：C++98 用 sizeof 探针替代 __void_t；公共 map/set 的
+//     透明重载用 __assoc_is_transparent + enable_if 收窄（B 类边界）；
+//   - C++17 node handle/take/merge 与 C++20 接口不实现。
 //
 // 逐条分支矩阵（33 处 __cplusplus 的求值/处置/落地行号）：
-//   docs/容器_tree_C++14分支矩阵.md
+//   docs/cxx14差分-02-STL.md
 // ===========================================================================
 
 #include <cstddef>
@@ -1125,6 +1126,37 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 			       _Rb_tree_node_base& __header) throw ();
 
 
+  // ---------------------------------------------------------------------------
+  // C++14 透明查找（is_transparent）探测（GCC 6.4 bits/stl_tree.h L344-357 改造）
+  //
+  // GCC 用 `__void_t<typename _Cmp::is_transparent>` 做 SFINAE；C++98 没有
+  // void_t，用 sizeof 探针等价实现：比较器带嵌套 typedef `is_transparent`
+  // 即为透明比较器（C++14 标准契约，如 std::less<void>）。
+  //
+  // B 类边界：C++14 的透明查找要求比较器自带 is_transparent，且其
+  // operator() 能同时接受 key_type 与查找实参类型；本库只在编译期做
+  // 「是否有 is_transparent」的 SFINAE 收窄，operator() 的转换能力由
+  // 比较器自身决定（与 C++14 标准一致）。不满足时该重载从候选集移除。
+  // ---------------------------------------------------------------------------
+  template<typename _Cmp>
+    struct __assoc_has_is_transparent
+    {
+    private:
+      template<typename _Up>
+	static char _S_test(typename _Up::is_transparent*);
+      template<typename _Up>
+	static int _S_test(...);
+    public:
+      enum { value = (sizeof(_S_test<_Cmp>(0)) == sizeof(char)) };
+    };
+
+  // 两参数版：value 依赖 _Kt，保证 enable_if 收窄发生在成员模板的
+  // 推导阶段（C++98 的 SFINAE 只在「立即上下文」生效，不能让不依赖 _Kt
+  // 的 enable_if<false> 在类实例化时硬报错）。
+  template<typename _Cmp, typename _Kt>
+    struct __assoc_is_transparent
+    { enum { value = __assoc_has_is_transparent<_Cmp>::value }; };
+
   template<typename _Key, typename _Val, typename _KeyOfValue,
            typename _Compare, typename _Alloc = allocator<_Val> >
     class _Rb_tree
@@ -1137,7 +1169,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       // C++14 `constexpr bool __move_storage = _S_propagate_on_move_assign()
       //   || _S_always_equal();` 的 C++98 等价：编译期布尔常量，用于选择
       // 移动赋值策略（只实例化被选中的一支，与 C++14 分支实例化面一致）。
-      typedef cxx14::bool_constant<
+      typedef cxx14::integral_constant<bool, 
 	_Alloc_traits::propagate_on_container_move_assignment::value
 	|| _Alloc_traits::is_always_equal::value> _Move_storage;
 
@@ -1712,7 +1744,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       _Rb_tree(const cxx14::tag<_Rb_tree>& __x, const allocator_type& __a)
       : _M_impl(__x.get()._M_impl._M_key_compare, _Node_allocator(__a))
       {
-	typedef cxx14::bool_constant<_Alloc_traits::is_always_equal::value> __eq;
+	typedef cxx14::integral_constant<bool, _Alloc_traits::is_always_equal::value> __eq;
 	if (__x.get()._M_root() != 0)
 	  _M_move_data(__x.get(), __eq());
       }
@@ -1722,7 +1754,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	       const cxx14::tag<_Node_allocator>& __a)
       : _M_impl(__x.get()._M_impl._M_key_compare, __a)
       {
-	typedef cxx14::bool_constant<_Alloc_traits::is_always_equal::value> __eq;
+	typedef cxx14::integral_constant<bool, _Alloc_traits::is_always_equal::value> __eq;
 	if (__x.get()._M_root() != 0)
 	  _M_move_data(__x.get(), __eq());
       }
@@ -1921,6 +1953,111 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       pair<const_iterator, const_iterator>
       equal_range(const key_type& __k) const;
 
+      // ===== C++14 透明查找底层助手（GCC 6.4 bits/stl_tree.h L1120-1236 改造）=====
+      // 调用方（map/multimap/set/multiset 的 C++14 透明 overload）用
+      // __assoc_is_transparent 收窄，仅当比较器带 is_transparent 时才可达；
+      // 实现逐行对照 GCC C++14 分支。
+      template<typename _Kt>
+	iterator
+	_M_find_tr(const _Kt& __k)
+	{
+	  const _Rb_tree* __const_this = this;
+	  return __const_this->_M_find_tr(__k)._M_const_cast();
+	}
+
+      template<typename _Kt>
+	const_iterator
+	_M_find_tr(const _Kt& __k) const
+	{
+	  const_iterator __j = _M_lower_bound_tr(__k);
+	  if (__j != end()
+	      && _M_impl._M_key_compare(__k, _S_key(__j._M_node)))
+	    __j = end();
+	  return __j;
+	}
+
+      template<typename _Kt>
+	size_type
+	_M_count_tr(const _Kt& __k) const
+	{
+	  const_iterator __p = _M_lower_bound_tr(__k);
+	  const_iterator __q = _M_upper_bound_tr(__k);
+	  return static_cast<size_type>(::cxx14::distance(__p, __q));
+	}
+
+      template<typename _Kt>
+	iterator
+	_M_lower_bound_tr(const _Kt& __k)
+	{
+	  const _Rb_tree* __const_this = this;
+	  return __const_this->_M_lower_bound_tr(__k)._M_const_cast();
+	}
+
+      template<typename _Kt>
+	const_iterator
+	_M_lower_bound_tr(const _Kt& __k) const
+	{
+	  _Const_Link_type __x = _M_begin();
+	  _Const_Base_ptr __y = _M_end();
+	  while (__x != 0)
+	    if (!_M_impl._M_key_compare(_S_key(__x), __k))
+	      {
+		__y = __x;
+		__x = _S_left(__x);
+	      }
+	    else
+	      __x = _S_right(__x);
+	  return const_iterator(__y);
+	}
+
+      template<typename _Kt>
+	iterator
+	_M_upper_bound_tr(const _Kt& __k)
+	{
+	  const _Rb_tree* __const_this = this;
+	  return __const_this->_M_upper_bound_tr(__k)._M_const_cast();
+	}
+
+      template<typename _Kt>
+	const_iterator
+      _M_upper_bound_tr(const _Kt& __k) const
+	{
+	  _Const_Link_type __x = _M_begin();
+	  _Const_Base_ptr __y = _M_end();
+	  while (__x != 0)
+	    if (_M_impl._M_key_compare(__k, _S_key(__x)))
+	      {
+		__y = __x;
+		__x = _S_left(__x);
+	      }
+	    else
+	      __x = _S_right(__x);
+	  return const_iterator(__y);
+	}
+
+      template<typename _Kt>
+	pair<iterator, iterator>
+	_M_equal_range_tr(const _Kt& __k)
+	{
+	  const _Rb_tree* __const_this = this;
+	  pair<const_iterator, const_iterator> __ret
+	    = __const_this->_M_equal_range_tr(__k);
+	  return pair<iterator, iterator>(__ret.first._M_const_cast(),
+					  __ret.second._M_const_cast());
+	}
+
+      template<typename _Kt>
+	pair<const_iterator, const_iterator>
+	_M_equal_range_tr(const _Kt& __k) const
+	{
+	  const_iterator __low = _M_lower_bound_tr(__k);
+	  const_iterator __high = __low;
+	  const _Compare& __cmp = _M_impl._M_key_compare;
+	  while (__high != end() && !__cmp(__k, _S_key(__high._M_node)))
+	    ++__high;
+	  return pair<const_iterator, const_iterator>(__low, __high);
+	}
+
 
       // ===== C++11 主分支（源 L1244-1276）：移动赋值与元素级重建助手 =====
       /// C++14 `operator=(_Rb_tree&&)` 的 C++98 载体形态（定义见类外）。
@@ -1969,7 +2106,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	       const _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>& __y)
     {
       return __x.size() == __y.size()
-	     && equal(__x.begin(), __x.end(), __y.begin());
+	     && ::cxx14::equal(__x.begin(), __x.end(), __y.begin());
     }
 
   template<typename _Key, typename _Val, typename _KeyOfValue,
@@ -1978,7 +2115,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
     operator<(const _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>& __x,
 	      const _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>& __y)
     {
-      return lexicographical_compare(__x.begin(), __x.end(), 
+      return ::cxx14::lexicographical_compare(__x.begin(), __x.end(), 
 					  __y.begin(), __y.end());
     }
 
@@ -2801,7 +2938,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
     count(const _Key& __k) const
     {
       pair<const_iterator, const_iterator> __p = equal_range(__k);
-      const size_type __n = distance(__p.first, __p.second);
+      const size_type __n = ::cxx14::distance(__p.first, __p.second);
       return __n;
     }
 

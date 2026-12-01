@@ -46,9 +46,14 @@
 //   - `std::thread` 变参构造 -> cxx14::thread 定长重载；`std::bind_simple`
 //     -> 本文件 detail::_Bind_simple（0~8 元）；
 //   - `std::call_once` 成员指针调用 -> 本地小函数对象（见 _State_baseV2）；
-//   - `std::__at_thread_exit` 延迟就绪（set_value_at_thread_exit 等）：
-//     C++98 无 TLS 析构注册设施，退化为「立即就绪」（矩阵记录；可观察语义
-//     差异见 docs/concurrency_future_对齐.md §已知边界）；
+//   - `*_at_thread_exit` 系列（promise::set_value_at_thread_exit /
+//     set_exception_at_thread_exit、packaged_task::make_ready_at_thread_exit）
+//     属 **C 类**：C++98 无线程退出钩子，退化为「立即就绪」即语义谎言，故
+//     **整体不提供**（docs/cxx14差分-04 §5、docs/cxx14模拟-04 §3；负向用例
+//     neg_future_at_thread_exit 固化）。注：<condition_variable> 的
+//     notify_all_at_thread_exit 有 pthread key 析构器等价实现，按 B 类保留。
+//     `std::__at_thread_exit` 相关的内部机械（_M_run_delayed/
+//     _M_set_delayed_result）随之删除。
 //   - `std::__forced_unwind`/`__cxxabiv1` -> 省略；`std::allocator` 扩展构造
 //     （allocator_arg_t/promise 分配器重载/uses_allocator）跳过；
 //   - `initializer_list`/C++17 扩展不实现。
@@ -56,6 +61,22 @@
 // 共享状态：shared_ptr<_State_baseV2> + __atomic_futex_unsigned + atomic_flag
 // + once_flag（GCC 源结构）；condition_variable 仅作为 __atomic_futex_unsigned
 // 无 futex 平台的内部回退使用，本文件不直接依赖 <condition_variable>。
+//
+// B 边界（平台层/时钟前提/单线程退化，docs/cxx14兼容说明.md §10、模拟-04 §2）：
+//   * 平台层：线程创建经 cxx14::thread（→ detail/concurrency/gthread.hpp 的
+//     pthread 后端：POSIX / MinGW winpthreads）；共享状态等待经
+//     detail/atomic/atomic_futex.hpp（Linux futex / pthread cond / 忙等三级
+//     退化，见该头 B 边界注释）；本文件不直接写平台 API。
+//   * 单线程退化后端（CXX14_GTHREAD_SINGLE）必须可编译：async(launch::async)
+//     的线程创建失败按 thread 构造的异常传播（抛 system_error，不伪造后台
+//     执行）；deferred 语义不依赖线程；wait_for/wait_until 走 atomic_futex 的
+//     忙等退化。此档没有真实并行，但接口可编译、语义不谎报。
+//   * 时钟前提：wait_for/wait_until 用 cxx14::chrono；wait_until 接受任意时钟，
+//     内部换算成相对纳秒交给 atomic_futex（其绝对接口是 CLOCK_REALTIME 纳秒），
+//     因此**不要求 chrono::steady_clock 存在**（CXX14_CHRONO_HAS_STEADY_CLOCK==0
+//     的平台照样可编译；B 边界：系统时间调整会影响 wait_until 的实际等待）。
+//   * exception_ptr 依赖 Itanium C++ ABI：CXX14_HAS_ITANIUM_EH==0 时本头直接
+//     #error（见下），属诚实不提供（C 类），不在本文件内降级。
 // ===========================================================================
 
 #include <cstddef>
@@ -76,10 +97,10 @@
 // future/promise/async 的异常传播以 exception_ptr 为载体（set_exception /
 // current_exception / make_exception_ptr / rethrow_exception）。exception_ptr
 // 建立在 Itanium C++ ABI 的 __cxa_* 运行库上（见
-// docs/异常传播_ItaniumABI自包含.md）；非 Itanium ABI 平台
+// docs/cxx14差分-02-STL.md）；非 Itanium ABI 平台
 // （CXX14_HAS_ITANIUM_EH == 0）不提供该设施，故 future 模块不可用。
 #if !CXX14_HAS_ITANIUM_EH
-# error "cxx14/concurrency/future 依赖 Itanium C++ ABI 异常传播（exception_ptr）；当前平台 CXX14_HAS_ITANIUM_EH=0，future 不可用（error 模块仍可用，见 docs/异常传播_ItaniumABI自包含.md）"
+# error "cxx14/concurrency/future 依赖 Itanium C++ ABI 异常传播（exception_ptr）；当前平台 CXX14_HAS_ITANIUM_EH=0，future 不可用（error 模块仍可用，见 docs/cxx14差分-02-STL.md）"
 #endif
 
 namespace cxx14
@@ -587,7 +608,7 @@ struct __future_base
     _State_baseV2() throw()
 	: _M_result(), _M_status(__not_ready), _M_retrieved(), _M_once()
     {
-      _M_retrieved.clear(memory_order_relaxed);
+      _M_retrieved.clear();
     }
 
     virtual ~_State_baseV2() { }
@@ -596,14 +617,14 @@ struct __future_base
     {
       // Run any deferred function or join any asynchronous thread.
       _M_complete_async();
-      _M_status._M_load_when_equal(__ready, memory_order_acquire);
+      _M_status._M_load_when_equal(__ready);
       return *_M_result;
     }
 
     template <typename _Rep, typename _Period>
     future_status wait_for(const chrono::duration<_Rep, _Period> &__rel)
     {
-      if (_M_status._M_load(memory_order_acquire) == __ready)
+      if (_M_status._M_load() == __ready)
 	return future_status::ready;
       if (_M_is_deferred_future())
 	return future_status::deferred;
@@ -611,7 +632,7 @@ struct __future_base
 	  static_cast<__cxx14_futex_ll>(
 	      chrono::duration_cast<chrono::nanoseconds>(__rel).count());
       if (_M_status._M_load_when_equal_for(__ready,
-					   memory_order_acquire, __rel_ns))
+					   __rel_ns))
 	{
 	  _M_complete_async();
 	  return future_status::ready;
@@ -622,7 +643,7 @@ struct __future_base
     template <typename _Clock, typename _Duration>
     future_status wait_until(const chrono::time_point<_Clock, _Duration> &__abs)
     {
-      if (_M_status._M_load(memory_order_acquire) == __ready)
+      if (_M_status._M_load() == __ready)
 	return future_status::ready;
       if (_M_is_deferred_future())
 	return future_status::deferred;
@@ -631,7 +652,7 @@ struct __future_base
       chrono::nanoseconds __left =
 	  chrono::duration_cast<chrono::nanoseconds>(__abs - _Clock::now());
       if (_M_status._M_load_when_equal_for(
-	      __ready, memory_order_acquire,
+	      __ready,
 	      static_cast<__cxx14_futex_ll>(__left.count())))
 	{
 	  _M_complete_async();
@@ -648,17 +669,9 @@ struct __future_base
       _Set_result_op<_Setter> __op(this, &__res, &__did_set);
       call_once(_M_once, __op);
       if (__did_set)
-	_M_status._M_store_notify_all(__ready, memory_order_release);
+	_M_status._M_store_notify_all(__ready);
       else if (!__ignore_failure)
 	__throw_future_error(static_cast<int>(future_errc::promise_already_satisfied));
-    }
-
-    // Provide a result but delay making it ready until thread exit.
-    // C++98 无 __at_thread_exit 设施：退化为立即就绪（文档化差异）。
-    template <typename _Setter>
-    void _M_set_delayed_result(_Setter __res, weak_ptr<_State_baseV2>)
-    {
-      _M_set_result(__res, false);
     }
 
     // Abandon this shared state.
@@ -671,8 +684,7 @@ struct __future_base
 	  // This function is only called when the last asynchronous result
 	  // provider is abandoning this shared state.
 	  _M_result.swap(__res);
-	  _M_status._M_store_notify_all(__ready,
-					memory_order_release);
+	  _M_status._M_store_notify_all(__ready);
 	}
     }
 
@@ -1097,9 +1109,6 @@ public:
   // Invoke the stored task and make the state ready.
   virtual void _M_run() = 0;
 
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed( weak_ptr<_State_baseV2> __self) = 0;
-
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
   _Ptr_type _M_result;
@@ -1126,16 +1135,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed( weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, null_type > __boundfn(_M_fn);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, null_type >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1157,9 +1156,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1187,16 +1183,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, null_type > > __boundfn(_M_fn, __a0);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, null_type > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1218,9 +1204,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1248,16 +1231,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type > > > __boundfn(_M_fn, __a0, __a1);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1279,9 +1252,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1309,16 +1279,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __boundfn(_M_fn, __a0, __a1, __a2);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1340,9 +1300,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1370,16 +1327,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1401,9 +1348,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1431,16 +1375,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1462,9 +1396,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1492,16 +1423,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1523,9 +1444,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1553,16 +1471,6 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
-  }
-
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset()
   {
     return shared_ptr<_Base>(
@@ -1584,9 +1492,6 @@ public:
 
   // Invoke the stored task and make the state ready.
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7) = 0;
-
-  // Invoke the stored task and make the state ready at thread exit.
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7,  weak_ptr<_State_baseV2> __self) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
 
@@ -1612,16 +1517,6 @@ private:
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
-  }
-
-  virtual void _M_run_delayed(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7,  weak_ptr<_State_baseV2> __self)
-  {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
-    __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >, _Res> __set;
-    __set._M_result = &this->_M_result;
-    __set._M_fn = &__boundfn;
-    this->_M_set_delayed_result(__set, __self);
   }
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset()
@@ -2162,7 +2057,10 @@ public:
 
   ~promise()
   {
-    if (static_cast<bool>(_M_future) && !_M_future.unique())
+    // cxx14 适配：shared_ptr::unique() 属 D 类（C++17 废弃 / C++20 移除），
+    // 本库删除该成员后语义等价改写为 use_count() == 1（见
+    // src/include/cxx14/smart_ptr/shared_ptr_base.hpp 的 D 类删除说明）。
+    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
       _M_future->_M_break_promise(_M_storage);
   }
 
@@ -2207,13 +2105,6 @@ public:
     _M_future->_M_set_result(__set);
   }
 
-  void set_value_at_thread_exit(const _Res &__r) { set_value(__r); }
-  void set_value_at_thread_exit(const tag<_Res> &__r) { set_value(__r); }
-
-  void set_exception_at_thread_exit(exception_ptr __p)
-  {
-    set_exception(__p);
-  }
 };
 
 template <typename _Res>
@@ -2250,7 +2141,7 @@ public:
 
   ~promise()
   {
-    if (static_cast<bool>(_M_future) && !_M_future.unique())
+    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
       _M_future->_M_break_promise(_M_storage);
   }
 
@@ -2286,8 +2177,6 @@ public:
     _M_future->_M_set_result(__set);
   }
 
-  void set_value_at_thread_exit(_Res &__r) { set_value(__r); }
-  void set_exception_at_thread_exit(exception_ptr __p) { set_exception(__p); }
 };
 
 template <typename _Res>
@@ -2324,7 +2213,7 @@ public:
 
   ~promise()
   {
-    if (static_cast<bool>(_M_future) && !_M_future.unique())
+    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
       _M_future->_M_break_promise(_M_storage);
   }
 
@@ -2359,8 +2248,6 @@ public:
     _M_future->_M_set_result(__set);
   }
 
-  void set_value_at_thread_exit() { set_value(); }
-  void set_exception_at_thread_exit(exception_ptr __p) { set_exception(__p); }
 };
 
 inline void swap(promise<void> &__x, promise<void> &__y) throw()
@@ -2401,7 +2288,8 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    // cxx14 适配：同上（shared_ptr::unique() 删除后的等价改写）。
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2427,13 +2315,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run();
-  }
-
-  void make_ready_at_thread_exit()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__self);
   }
 
   void reset()
@@ -2481,7 +2362,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2507,13 +2388,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __self);
   }
 
   void reset()
@@ -2561,7 +2435,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2587,13 +2461,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __self);
   }
 
   void reset()
@@ -2641,7 +2508,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2667,13 +2534,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __self);
   }
 
   void reset()
@@ -2721,7 +2581,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2747,13 +2607,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2, __a3);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __a3, __self);
   }
 
   void reset()
@@ -2801,7 +2654,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2827,13 +2680,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __a3, __a4, __self);
   }
 
   void reset()
@@ -2881,7 +2727,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2907,13 +2753,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __a3, __a4, __a5, __self);
   }
 
   void reset()
@@ -2961,7 +2800,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -2987,13 +2826,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __self);
   }
 
   void reset()
@@ -3041,7 +2873,7 @@ public:
 
   ~packaged_task()
   {
-    if (static_cast<bool>(_M_state) && !_M_state.unique())
+    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
       _M_state->_M_break_promise(_M_state->_M_result);
   }
 
@@ -3067,13 +2899,6 @@ public:
   {
     __future_base::_State_base::_S_check(_M_state);
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
-  }
-
-  void make_ready_at_thread_exit(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    weak_ptr<__future_base::_State_base> __self(_M_state);
-    _M_state->_M_run_delayed(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __self);
   }
 
   void reset()

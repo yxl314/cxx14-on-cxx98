@@ -60,7 +60,7 @@ stdarg.h stddef.h stdio.h stdlib.h string.h time.h wchar.h wctype.h iso646.h
 """.split())
 # C99 扩展头：C++98 标准没有，只允许在**回退分支**出现（detail/bitset/stdint.hpp）
 C99_EXT = {"stdint.h", "inttypes.h", "stdbool.h"}
-# 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/标准库依赖与可移植性.md）
+# 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/cxx14兼容说明.md）
 FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
 # 平台层：只允许出现在这些文件里（POSIX/Windows 抽象实现）
 PLATFORM_ALLOWED = {
@@ -71,6 +71,7 @@ PLATFORM_ALLOWED = {
     "cxx14/concurrency/condition_variable.hpp": "cond",
     "cxx14/concurrency/thread.hpp": "thread",
     "cxx14/chrono/chrono.hpp": "clock",
+    "cxx14/concurrency/shared_mutex.hpp": "rwlock",
 }
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
@@ -441,6 +442,137 @@ def degraded_compile_checks(repo_root, cxx, results, tmpdir):
     return
 
 
+def single_order_check(repo_root, cxx, results, tmpdir):
+    """S12：原子层「单一内存序 seq_cst + 去 volatile」政策门禁。
+
+    政策（用户 2026-12-01 决策 v1）：原子模块只提供 seq_cst 语义，删除
+    memory_order 类型/全部 order 形参/全部 *_explicit 函数/volatile 原子接口/
+    公开 fence。本检查三部分：
+      1) 静态：头文件中不得出现 memory_order* 标识符、atomic_*_explicit 名称、
+         atomic_thread_fence/atomic_signal_fence；指定 5 个并发/原子文件中不得
+         出现 volatile（白名单：__asm__ __volatile__、remove_volatile 等语言层
+         trait、addressof 的 volatile cast）；
+      2) 负向编译：传 order 实参 / volatile 原子对象 / explicit 函数 / fence
+         必须编译失败；
+      3) 正向：新 API 冒烟程序编译、链接、运行通过。
+    """
+    inc = os.path.join(repo_root, "include")
+    inc_root = os.path.join(inc, "cxx14")
+    label = "S12 原子层单序 seq_cst + 无 volatile（静态/负向/正向）"
+    if not os.path.isdir(inc_root):
+        results.add(label, "找不到 %s" % inc_root, False)
+        return
+
+    # ---- 1) 静态扫描 ----
+    all_headers = []
+    for dp, _dn, fns in os.walk(inc_root):
+        for fn in sorted(fns):
+            if fn.endswith(".hpp"):
+                all_headers.append(os.path.join(dp, fn))
+    static_bad = []
+    # 这些名字/接口在全部公开头里都不应出现（注释先剔除）
+    banned_pat = re.compile(
+        r"\bmemory_order[A-Za-z_]*\b|\batomic_[a-z_]+_explicit\b|"
+        r"\batomic_thread_fence\b|\batomic_signal_fence\b")
+    for p in all_headers:
+        rel = os.path.relpath(p, inc).replace(os.sep, "/")
+        code = strip_code(open(p, encoding="utf-8", errors="replace").read())
+        for m in banned_pat.finditer(code):
+            line = code.count("\n", 0, m.start()) + 1
+            static_bad.append("%s:%d %s" % (rel, line, m.group(0)))
+    # 指定文件不得出现 volatile（白名单行）
+    vol_files = [
+        "cxx14/atomic/atomic.hpp",
+        "cxx14/detail/atomic/atomic_futex.hpp",
+        "cxx14/detail/concurrency/atomicity.hpp",
+        "cxx14/smart_ptr/shared_ptr_atomic.hpp",
+        "cxx14/concurrency/future.hpp",
+        "cxx14/concurrency/shared_mutex.hpp",
+        "cxx14/concurrency/mutex.hpp",
+        "cxx14/concurrency/thread.hpp",
+        "cxx14/concurrency/condition_variable.hpp",
+    ]
+    vol_allow = ("__asm__", "remove_volatile", "addressof",
+                 "reinterpret_cast")
+    for rel in vol_files:
+        p = os.path.join(inc, rel)
+        if not os.path.isfile(p):
+            continue
+        code = strip_code(open(p, encoding="utf-8", errors="replace").read())
+        for lineno, line in enumerate(code.splitlines(), 1):
+            if "volatile" not in line:
+                continue
+            if any(a in line for a in vol_allow):
+                continue
+            static_bad.append("%s:%d volatile" % (rel, lineno))
+    results.add("S12a 静态扫描（memory_order/explicit/fence/volatile=0）",
+                "头文件 %d 个；违例 %d 处" % (len(all_headers), len(static_bad)),
+                not static_bad, "；".join(static_bad[:6]))
+
+    # ---- 2) 负向编译（必须失败） ----
+    negatives = [
+        ("传 order 实参",
+         '#include <cxx14/atomic/atomic.hpp>\n'
+         'int main() { cxx14::atomic<int> __a; (void)__a.load(cxx14::memory_order_seq_cst); return 0; }\n',
+         ("memory_order", "no matching", "too many arguments", "not a member")),
+        ("volatile 原子对象",
+         '#include <cxx14/atomic/atomic.hpp>\n'
+         'int main() { volatile cxx14::atomic<int> __a; (void)__a.load(); return 0; }\n',
+         ("volatile", "discards qualifiers", "no matching", "deleted")),
+        ("explicit 函数",
+         '#include <cxx14/atomic/atomic.hpp>\n'
+         'int main() { cxx14::atomic<int> __a; cxx14::atomic_load_explicit(&__a, cxx14::memory_order_seq_cst); return 0; }\n',
+         ("explicit", "memory_order", "not a member", "was not declared")),
+        ("公开 fence",
+         '#include <cxx14/atomic/atomic.hpp>\n'
+         'int main() { cxx14::atomic_thread_fence(); cxx14::atomic_signal_fence(); return 0; }\n',
+         ("fence", "not a member", "was not declared", "no matching")),
+    ]
+    neg_bad = []
+    for name, body, hints in negatives:
+        tu = os.path.join(tmpdir, "s12_neg_%d.cpp" % len(neg_bad))
+        open(tu, "w").write(body)
+        rc, out = run([cxx, "-std=c++98", "-fsyntax-only",
+                       "-I", inc, tu])
+        if rc == 0:
+            neg_bad.append("%s：居然编译通过" % name)
+        elif not any(h in out for h in hints):
+            neg_bad.append("%s：失败原因不符（%s）" % (name, out.splitlines()[-1][:80]))
+    results.add("S12b 负向编译（order/volatile/explicit/fence 必须失败）",
+                "用例 %d 个；违例 %d 个" % (len(negatives), len(neg_bad)),
+                not neg_bad, "；".join(neg_bad[:4]))
+
+    # ---- 3) 正向冒烟（编译+链接+运行） ----
+    src = os.path.join(tmpdir, "s12_positive.cpp")
+    open(src, "w").write(
+        "#include <cstdio>\n"
+        "#include <cxx14/atomic/atomic.hpp>\n"
+        "int main()\n"
+        "{\n"
+        "  cxx14::atomic<int> __i; __i.store(1);\n"
+        "  if (__i.load() != 1) return 2;\n"
+        "  if (__i.exchange(2) != 1 || __i.load() != 2) return 3;\n"
+        "  int __e = 2; if (!__i.compare_exchange_strong(__e, 3) || __i.load() != 3) return 4;\n"
+        "  __i.fetch_add(2); __i.fetch_sub(1); if (__i.load() != 4) return 5;\n"
+        "  cxx14::atomic_flag __f; if (__f.test_and_set()) return 6; __f.clear();\n"
+        "  int __arr[2] = {0, 0}; cxx14::atomic<int*> __p(&__arr[0]);\n"
+        "  __p.fetch_add(1); if (__p.load() != &__arr[1]) return 7;\n"
+        "  (void)cxx14::atomic_is_lock_free(&__i);\n"
+        "  std::printf(\"SINGLE_ORDER_OK %d\\n\", __i.load());\n"
+        "  return 0;\n"
+        "}\n")
+    exe = os.path.join(tmpdir, "s12_positive")
+    rc, out = run([cxx, "-std=c++98", "-I", inc, src, "-o", exe, "-pthread"])
+    if rc != 0:
+        results.add("S12c 新 API 正向冒烟", "编译/链接失败 rc=%d" % rc,
+                    False, out[:400])
+        return
+    rc, out = run([exe])
+    ok = rc == 0 and "SINGLE_ORDER_OK 4" in out
+    results.add("S12c 新 API 正向冒烟（原子/flag/指针）",
+                "运行 rc=%d" % rc, ok, (out or "")[:300])
+
+
 def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     """S11：逐头自足性——每个 .hpp 单独 include 编译必须 0 警告 0 错误。
 
@@ -558,6 +690,8 @@ def main():
                     help="跳过 S8/S9 平台/特性退化编译检查（默认执行）")
     ap.add_argument("--no-selfcontained", action="store_true",
                     help="跳过 S11 逐头自足性检查（默认执行）")
+    ap.add_argument("--no-single-order", action="store_true",
+                    help="跳过 S12 原子单序/去 volatile 政策检查（默认执行）")
     args = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
@@ -581,6 +715,8 @@ def main():
         degraded_compile_checks(scan_root, cxx, results, tmpdir)
     if not args.no_selfcontained:
         header_selfcontained_check(scan_root, cxx, results, tmpdir)
+    if not args.no_single_order:
+        single_order_check(scan_root, cxx, results, tmpdir)
     libcxx_cross_check(results, tmpdir)
     if args.hostile:
         if detect_libstdcxx(cxx, tmpdir):

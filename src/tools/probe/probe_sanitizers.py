@@ -37,7 +37,7 @@ REPLACE_NEW_TESTS = {"move_optim_test", "move_exception_test"}
 # el6 的 valgrind 3.8.1 在 4 核老机器上跑压测型用例会超时（不是缺陷），
 # 这类用例标 N/A；普通用例逐个跑 memcheck。
 VG_SLOW_TESTS = {"diamond_resource_test", "shared_atomic_stress_test",
-                 "stress_atomic_memory_order", "stress_atomic_refcount",
+                 "stress_atomic_seq_cst", "stress_atomic_refcount",
                  "atomic_cxx14_compat_test"}
 
 

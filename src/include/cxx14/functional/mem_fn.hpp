@@ -11,7 +11,7 @@
 //     <_Res, _Class, _Arity, _Vararg> 四参形态（GCC 原文为
 //     _Mem_fn_traits_base<_Res, _Class, _ArgTypes...>，result_type/arity/vararg
 //     语义等价；__maybe_type 的 unary/binary_function 继承在 C++98 无实际
-//     消费者，按「不可模拟项」跳过，见 docs/functional_对齐.md）；
+//     消费者，按「不可模拟项」跳过，见 docs/cxx14差分-02-STL.md）；
 //   * C++11 引用限定符 &/&& 的成员函数指针 -> C++98 无引用限定符，只生成
 //     无/const/volatile/const volatile 四种 cv 形态；
 //   * auto/decltype 返回类型 -> _Mem_fn_traits::__result_type；

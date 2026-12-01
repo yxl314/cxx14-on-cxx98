@@ -1,24 +1,34 @@
 // src/tests/chrono_ratio_test.cpp
 // cxx14/chrono 模块自测 TU：<ratio> + <chrono> 的纯 C++98 实现（GCC 6.4
-// libstdc++ C++14 源码改造），GCC 4.4.7 / GCC 9.1.1 下都要零告警编译运行。
+// libstdc++ C++14 源码改造），GCC 4.4.7 / GCC 9.1.1 / GCC 15 下都要零告警
+// 编译运行。
 //
 // 覆盖：
 //   1) ratio：约分/符号、num/den/type、SI 前缀别名、比较（含负数）、
-//      ratio_add/subtract/multiply/divide 的精确值；
+//      ratio_add/subtract/multiply/divide 的精确值；**大整数路径边界**
+//      （中间量超出 intmax_t、最终结果可表示时必须接受——与 GCC 6.4 原文的
+//      __big_mul/__big_add/__big_sub/__big_div 任意精度中间计算一致）；
 //   2) duration：构造/观察/算术/复合赋值/自增自减/取模、duration_values、
 //      treat_as_floating_point、rep/period、隐式与显式转换约束、
 //      duration_cast 的截断语义（含负数）；
-//   3) time_point：构造、time_since_epoch、算术、比较、time_point_cast、min/max；
-//   4) clocks：system_clock（now/to_time_t/from_time_t 往返）、steady_clock
-//      单调性多采样、high_resolution_clock 别名、is_steady；
-//   5) C++14 差分（仅当本 TU 以 C++14 编译器模式重编时启用）：
-//      与真实 std::chrono 的 duration_cast 6x6 换算表、混合算术、
-//      time_point_cast、ratio_* 结果逐一比对（见 docs/chrono_ratio_对齐.md，
-//      el6 g++-9 -std=c++14 实测入口）。
+//   3) common_type：duration/time_point 的 20.11.4.3 特化（period 取
+//      gcd/lcm、rep 取公共类型）；
+//   4) time_point：构造、time_since_epoch、算术、比较、time_point_cast、min/max；
+//   5) clocks：system_clock（now/to_time_t/from_time_t 往返）、high_resolution_clock
+//      别名、is_steady；steady_clock（多采样单调性）**仅在
+//      CXX14_CHRONO_HAS_STEADY_CLOCK == 1 时**测试——无单调时钟平台它不存在
+//      （C 类诚实降级，不拿墙钟冒充 is_steady）；
+//   6) C++14 差分（仅当本 TU 以 C++14 编译器模式重编时启用）：
+//      与真实 std::chrono/std::ratio 的 duration_cast 6x6 换算表、混合算术、
+//      time_point_cast、ratio_* 结果、ratio_add/subtract 边界实例、common_type
+//      语义、时钟 is_steady 逐一比对（el6 g++-9 -std=c++14 实测入口）。
 //
 // 编译（el6）：g++ -std=c++98 -O2 -pthread -Wall -Wextra -pedantic
 //              -I src/include src/tests/chrono_ratio_test.cpp -o t && ./t
 // 差分模式：  /usr/local/bin/g++-9 -std=c++14 ...（同上，含 <chrono> 差分）
+// 降级模式：  g++ -std=c++98 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 ...（本 TU 跳过
+//              steady_clock 用例；负向用例 neg_chrono_steady_clock_no_monotonic
+//              验证此时 steady_clock 类型确实不存在）
 //
 // 约定：顶层断言统一用 check((表达式), __LINE__) 函数调用（不是宏）——函数调用
 // 的实参解析不会像预处理器那样把模板实参里的逗号拆成多参数；差分表格宏内部
@@ -30,6 +40,8 @@
 
 #if __cplusplus >= 201103L
 # include <chrono>
+# include <ratio>
+# include <type_traits>
 # define CXX14_CHRONO_HAVE_STD_DIFF 1
 #endif
 
@@ -206,6 +218,78 @@ test_ratio()
 }
 
 // ---------------------------------------------------------------------------
+// 1b. ratio_add/subtract 大整数路径边界（任意精度中间量语义）
+//
+// 与 GCC 6.4 原文一致：非负分支的分子/分母用 __big_mul/__big_add/__big_sub/
+// __big_div 以任意精度计算，只在**最终结果**的 num/den 超出 intmax_t 时报
+// "overflow in addition"。因此"中间乘积超过 intmax_t 但最终结果可表示"的实例
+// 必须被接受（标准库 std::ratio 同样接受；这些值已与 std 差分核对）。
+// ---------------------------------------------------------------------------
+void
+test_ratio_big_arith_boundary()
+{
+  // max/1 + (-max/2) = max/2：中间量 2*max 超出 intmax_t。
+  typedef cxx14::ratio_add<cxx14::ratio<k_intmax, 1>,
+			   cxx14::ratio<-k_intmax, 2> > __a;
+  check(((__a::num == k_intmax)), __LINE__);
+  check(((__a::den == 2)), __LINE__);
+
+  // max/2 + max/2 = max/1：中间分子 2*max 超宽。
+  typedef cxx14::ratio_add<cxx14::ratio<k_intmax, 2>,
+			   cxx14::ratio<k_intmax, 2> > __b;
+  check(((__b::num == k_intmax)), __LINE__);
+  check(((__b::den == 1)), __LINE__);
+
+  // max/3 + max/6 = max/2：中间量 6*max / 3*max 超宽。
+  typedef cxx14::ratio_add<cxx14::ratio<k_intmax, 3>,
+			   cxx14::ratio<k_intmax, 6> > __c;
+  check(((__c::num == k_intmax)), __LINE__);
+  check(((__c::den == 2)), __LINE__);
+
+  // max/5 - max/10 = max/10（减法分支的大整数差）。
+  typedef cxx14::ratio_subtract<cxx14::ratio<k_intmax, 5>,
+				cxx14::ratio<k_intmax, 10> > __d;
+  check(((__d::num == k_intmax)), __LINE__);
+  check(((__d::den == 10)), __LINE__);
+
+  // max/2 - max/3 = max/6：中间量 3*max、2*max 超宽，最终可表示。
+  typedef cxx14::ratio_subtract<cxx14::ratio<k_intmax, 2>,
+				cxx14::ratio<k_intmax, 3> > __e;
+  check(((__e::num == k_intmax)), __LINE__);
+  check(((__e::den == 6)), __LINE__);
+
+  // 负数分支：-max/2 + -max/2 = -max/1（符号分派 + 大整数路径）。
+  typedef cxx14::ratio_add<cxx14::ratio<-k_intmax, 2>,
+			   cxx14::ratio<-k_intmax, 2> > __f;
+  check(((__f::num == -k_intmax)), __LINE__);
+  check(((__f::den == 1)), __LINE__);
+
+  // -max/1 + max/2 = -max/2（异号、负方绝对值大）。
+  typedef cxx14::ratio_add<cxx14::ratio<-k_intmax, 1>,
+			   cxx14::ratio<k_intmax, 2> > __g;
+  check(((__g::num == -k_intmax)), __LINE__);
+  check(((__g::den == 2)), __LINE__);
+
+  // 零参与：0 + max/2 = max/2。
+  typedef cxx14::ratio_add<cxx14::ratio<0>,
+			   cxx14::ratio<k_intmax, 2> > __h;
+  check(((__h::num == k_intmax)), __LINE__);
+  check(((__h::den == 2)), __LINE__);
+
+  // max/7 - max/7 = 0/1。
+  typedef cxx14::ratio_subtract<cxx14::ratio<k_intmax, 7>,
+				cxx14::ratio<k_intmax, 7> > __i;
+  check(((__i::num == 0)), __LINE__);
+  check(((__i::den == 1)), __LINE__);
+
+  // 普通量级回归（确保大整数路径没有改变常规行为）。
+  check(((cxx14::ratio_add<cxx14::ratio<-1, 3>,
+				cxx14::ratio<-1, 6> >::num == -1)), __LINE__);
+  check(((cxx14::ratio_add<cxx14::ratio<-1, 3>,
+				cxx14::ratio<-1, 6> >::den == 2)), __LINE__);
+}
+
+// ---------------------------------------------------------------------------
 // 2. duration：构造/观察/算术/转换/特殊值
 // ---------------------------------------------------------------------------
 void
@@ -312,7 +396,80 @@ test_duration()
 }
 
 // ---------------------------------------------------------------------------
-// 3. time_point
+// 3. common_type 特化（20.11.4.3：duration + time_point）
+//
+// period = ratio<gcd(num1,num2), (den1/gcd(den1,den2))*den2>，rep = 公共 rep；
+// 与 C++14 标准库同一个公式（C++14 模式下另有与 std 的差分断言）。
+// ---------------------------------------------------------------------------
+void
+test_common_type()
+{
+  using cxx14::chrono::hours;
+  using cxx14::chrono::microseconds;
+  using cxx14::chrono::milliseconds;
+  using cxx14::chrono::minutes;
+  using cxx14::chrono::nanoseconds;
+  using cxx14::chrono::seconds;
+
+  // 1 元形态：decay<T>（C++14 的 common_type<T>）
+  check(((cxx14::is_same<cxx14::common_type<seconds>::type,
+			      seconds>::value)), __LINE__);
+
+  // 同 rep、不同 period：period 取 gcd/lcm（秒 & 毫秒 → 毫秒）
+  check(((cxx14::is_same<
+	       cxx14::common_type<seconds, milliseconds>::type,
+	       milliseconds>::value)), __LINE__);
+  check(((cxx14::is_same<
+	       cxx14::common_type<milliseconds, seconds>::type,
+	       milliseconds>::value)), __LINE__);
+  check(((cxx14::is_same<
+	       cxx14::common_type<seconds, microseconds>::type,
+	       microseconds>::value)), __LINE__);
+  check(((cxx14::is_same<
+	       cxx14::common_type<minutes, seconds>::type,
+	       seconds>::value)), __LINE__);
+  check(((cxx14::is_same<
+	       cxx14::common_type<hours, minutes>::type,
+	       minutes>::value)), __LINE__);
+
+  // 不同 rep：rep 取公共类型（int + double → double），period 仍取 gcd/lcm
+  {
+    typedef cxx14::chrono::duration<int, cxx14::centi> __centi_int;
+    typedef cxx14::chrono::duration<double, cxx14::milli> __milli_double;
+    typedef cxx14::common_type<__centi_int, __milli_double>::type __cm;
+    check(((cxx14::is_same<__cm, __milli_double>::value)), __LINE__);
+    typedef cxx14::common_type<__milli_double, __centi_int>::type __cm2;
+    check(((cxx14::is_same<__cm2, __milli_double>::value)), __LINE__);
+  }
+
+  // 分子/分母都参与 gcd/约分：ratio<gcd(6,4)=2, lcm(1,1)=1> → ratio<2>
+  {
+    typedef cxx14::chrono::duration<int, cxx14::ratio<6> > __six;
+    typedef cxx14::chrono::duration<int, cxx14::ratio<4> > __four;
+    typedef cxx14::chrono::duration<int, cxx14::ratio<2> > __want;
+    check(((cxx14::is_same<cxx14::common_type<__six, __four>::type,
+			   __want>::value)), __LINE__);
+    // ratio<gcd(3,5)=1, lcm(1,1)=1> → ratio<1>
+    typedef cxx14::chrono::duration<int, cxx14::ratio<3> > __three;
+    typedef cxx14::chrono::duration<int, cxx14::ratio<5> > __five;
+    check(((cxx14::is_same<cxx14::common_type<__three, __five>::type,
+			   cxx14::chrono::duration<int> >::value)), __LINE__);
+  }
+
+  // time_point：同 Clock、duration 取公共类型
+  {
+    typedef cxx14::common_type<
+      cxx14::chrono::time_point<TestClock, seconds>,
+      cxx14::chrono::time_point<TestClock, milliseconds> >::type __ctp;
+    typedef cxx14::chrono::time_point<TestClock, milliseconds> __want;
+    check(((cxx14::is_same<__ctp, __want>::value)), __LINE__);
+    check(((cxx14::is_same<__ctp::clock, TestClock>::value)), __LINE__);
+    check(((cxx14::is_same<__ctp::duration, milliseconds>::value)), __LINE__);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. time_point
 // ---------------------------------------------------------------------------
 void
 test_time_point()
@@ -343,6 +500,16 @@ test_time_point()
   // time_point_cast
   check(((cxx14::chrono::time_point_cast<seconds>(tp2)
 	       .time_since_epoch().count() == 1)), __LINE__);
+  // 转换构造（C++14：duration 可隐式转换时 time_point 同向可隐式转换）
+  {
+    typedef cxx14::chrono::time_point<TestClock, seconds> TPS;
+    typedef cxx14::chrono::time_point<TestClock, milliseconds> TPM2;
+    TPS tps(seconds(2));
+    TPM2 tpm(tps);
+    check(((tpm.time_since_epoch().count() == 2000)), __LINE__);
+    TPM2 tpm2 = tps;
+    check(((tpm2 == tpm)), __LINE__);
+  }
   // min/max
   check(((TP::max() > TP::min())), __LINE__);
   check(((TP::min().time_since_epoch().count()
@@ -350,7 +517,7 @@ test_time_point()
 }
 
 // ---------------------------------------------------------------------------
-// 4. clocks
+// 5. clocks
 // ---------------------------------------------------------------------------
 void
 test_clocks()
@@ -360,14 +527,20 @@ test_clocks()
   using cxx14::chrono::milliseconds;
   using cxx14::chrono::nanoseconds;
   using cxx14::chrono::seconds;
-  using cxx14::chrono::steady_clock;
   using cxx14::chrono::system_clock;
+
+  // steady_clock 的提供前提（C 类诚实降级，见头注释"已知边界"）：
+  // 只有具备单调时钟源的平台（Windows QPC / POSIX CLOCK_MONOTONIC）才提供；
+  // 本 TU 的默认构建（Linux CI = POSIX + syscall/clock_gettime）必须提供。
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
+  check((CXX14_CHRONO_HAS_STEADY_CLOCK == 1), __LINE__);
+#else
+  check((CXX14_CHRONO_HAS_STEADY_CLOCK == 0), __LINE__);
+#endif
 
   // 类型面
   check(((cxx14::is_same<system_clock::duration, nanoseconds>::value)), __LINE__);
-  check(((cxx14::is_same<steady_clock::duration, nanoseconds>::value)), __LINE__);
   check(((cxx14::is_same<high_resolution_clock, system_clock>::value)), __LINE__);
-  check(((steady_clock::is_steady)), __LINE__);
   check(((!system_clock::is_steady)), __LINE__);
 
   // system_clock::now() 是墙钟：应能映射到 2020 年之后的时间
@@ -381,7 +554,13 @@ test_clocks()
   cxx14::intmax_t delta = as_int(duration_cast<seconds>(back - wall).count());
   check(((delta >= -1 && delta <= 1)), __LINE__);
 
-  // steady_clock 单调性：多采样
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
+  using cxx14::chrono::steady_clock;
+
+  check(((cxx14::is_same<steady_clock::duration, nanoseconds>::value)), __LINE__);
+  check(((steady_clock::is_steady)), __LINE__);
+
+  // steady_clock 单调性：多采样（CLOCK_MONOTONIC / QPC 均不倒退）
   steady_clock::time_point prev = steady_clock::now();
   bool monotonic = true;
   bool non_negative_delta = true;
@@ -402,10 +581,13 @@ test_clocks()
 						  - steady_clock::now());
   check(((span.count() <= 0)), __LINE__);
   check(((steady_clock::now() >= steady_clock::time_point())), __LINE__);
+#else
+  std::printf("info: steady_clock 不可用（无单调时钟源平台，C 类诚实降级）\n");
+#endif
 }
 
 // ---------------------------------------------------------------------------
-// 5. 与真实 std::chrono / std::ratio 的 C++14 差分
+// 6. 与真实 std::chrono / std::ratio 的 C++14 差分
 //    （仅 C++14 模式编译：el6 `/usr/local/bin/g++-9 -std=c++14`）
 // ---------------------------------------------------------------------------
 #if defined(CXX14_CHRONO_HAVE_STD_DIFF)
@@ -429,6 +611,29 @@ test_clocks()
   CXX14_DIFF_CAST(FROM, seconds, VAL);                                         \
   CXX14_DIFF_CAST(FROM, minutes, VAL);                                         \
   CXX14_DIFF_CAST(FROM, hours, VAL)
+
+// ratio_add/subtract 边界实例的 num/den 差分：cxx14 与 std 各有一套 ratio 类型，
+// 分别实例化后比较 num/den。只比较可在两个库中同时成功实例化的实例
+// （必须 overflow 的实例见负向测试）。
+#define CXX14_RATIO_ADD_DIFF(A, SA, B, SB)                                     \
+  do                                                                           \
+    {                                                                          \
+      CXX14_CHECK((cxx14::ratio_add<A, B>::num                                \
+		   == std::ratio_add<SA, SB>::num));                           \
+      CXX14_CHECK((cxx14::ratio_add<A, B>::den                                \
+		   == std::ratio_add<SA, SB>::den));                           \
+    }                                                                          \
+  while (0)
+
+#define CXX14_RATIO_SUB_DIFF(A, SA, B, SB)                                     \
+  do                                                                           \
+    {                                                                          \
+      CXX14_CHECK((cxx14::ratio_subtract<A, B>::num                           \
+		   == std::ratio_subtract<SA, SB>::num));                      \
+      CXX14_CHECK((cxx14::ratio_subtract<A, B>::den                           \
+		   == std::ratio_subtract<SA, SB>::den));                      \
+    }                                                                          \
+  while (0)
 
 void
 run_std_diff()
@@ -454,7 +659,7 @@ run_std_diff()
 	       == std::chrono::duration_cast<std::chrono::seconds>(
 		  std::chrono::duration<double, std::milli>(1500.0)).count())), __LINE__);
   check(((cxx14::chrono::duration_cast<cxx14::chrono::duration<double> >(
-		cxx14::chrono::milliseconds(2500)).count()
+		  cxx14::chrono::milliseconds(2500)).count()
 	       == std::chrono::duration_cast<std::chrono::duration<double> >(
 		  std::chrono::milliseconds(2500)).count())), __LINE__);
 
@@ -499,6 +704,79 @@ run_std_diff()
 	       == (std::ratio_less<std::ratio<-3, 2>,
 				    std::ratio<-1, 2> >::value))), __LINE__);
 
+  // ratio_add/subtract 大整数路径边界差分：中间量超宽、最终可表示 → 两库同值。
+  {
+    typedef cxx14::ratio<k_intmax, 1> __max1;
+    typedef cxx14::ratio<-k_intmax, 2> __neg_half;
+    typedef cxx14::ratio<k_intmax, 2> __half;
+    typedef cxx14::ratio<k_intmax, 3> __third;
+    typedef cxx14::ratio<k_intmax, 5> __fifth;
+    typedef cxx14::ratio<k_intmax, 6> __sixth;
+    typedef cxx14::ratio<k_intmax, 7> __seventh;
+    typedef cxx14::ratio<k_intmax, 10> __tenth;
+    typedef std::ratio<k_intmax, 1> __s_max1;
+    typedef std::ratio<-k_intmax, 2> __s_neg_half;
+    typedef std::ratio<k_intmax, 2> __s_half;
+    typedef std::ratio<k_intmax, 3> __s_third;
+    typedef std::ratio<k_intmax, 5> __s_fifth;
+    typedef std::ratio<k_intmax, 6> __s_sixth;
+    typedef std::ratio<k_intmax, 7> __s_seventh;
+    typedef std::ratio<k_intmax, 10> __s_tenth;
+
+    CXX14_RATIO_ADD_DIFF(__max1, __s_max1, __neg_half, __s_neg_half);  // max/2
+    CXX14_RATIO_ADD_DIFF(__half, __s_half, __half, __s_half);	       // max/1
+    CXX14_RATIO_ADD_DIFF(__third, __s_third, __sixth, __s_sixth);      // max/2
+    CXX14_RATIO_ADD_DIFF(__neg_half, __s_neg_half,
+			 __neg_half, __s_neg_half);		       // -max/1
+    typedef cxx14::ratio<0> __zero;
+    typedef std::ratio<0> __s_zero;
+    CXX14_RATIO_ADD_DIFF(__zero, __s_zero, __half, __s_half);	       // max/2
+    CXX14_RATIO_SUB_DIFF(__fifth, __s_fifth, __tenth, __s_tenth);      // max/10
+    CXX14_RATIO_SUB_DIFF(__half, __s_half, __third, __s_third);	       // max/6
+    CXX14_RATIO_SUB_DIFF(__seventh, __s_seventh,
+			 __seventh, __s_seventh);		       // 0/1
+  }
+
+  // common_type 语义差分（跨库类型不同，比较"语义等价"的 trait 值）：
+  // duration 公共类型 = 目标 duration、rep/period 与 std 的公共类型一致。
+  check(((cxx14::is_same<
+		cxx14::common_type<cxx14::chrono::seconds,
+				   cxx14::chrono::milliseconds>::type,
+		cxx14::chrono::milliseconds>::value
+	       == std::is_same<
+		std::common_type<std::chrono::seconds,
+				 std::chrono::milliseconds>::type,
+		std::chrono::milliseconds>::value)), __LINE__);
+  check(((sizeof(cxx14::common_type<cxx14::chrono::seconds,
+				    cxx14::chrono::microseconds>::type)
+	       == sizeof(std::common_type<std::chrono::seconds,
+					  std::chrono::microseconds>::type))), __LINE__);
+  check(((cxx14::is_same<
+		cxx14::common_type<
+		  cxx14::chrono::duration<int, cxx14::centi>,
+		  cxx14::chrono::duration<double, cxx14::milli> >::type,
+		cxx14::chrono::duration<double, cxx14::milli> >::value
+	       == std::is_same<
+		std::common_type<
+		  std::chrono::duration<int, std::centi>,
+		  std::chrono::duration<double, std::milli> >::type,
+		std::chrono::duration<double, std::milli> >::value)), __LINE__);
+
+  // common_type 分子 gcd 路径差分（duration<int,ratio<6>> & <ratio<4>> → <ratio<2>>）
+  {
+    typedef cxx14::common_type<
+      cxx14::chrono::duration<int, cxx14::ratio<6> >,
+      cxx14::chrono::duration<int, cxx14::ratio<4> > >::type __cm;
+    typedef std::common_type<
+      std::chrono::duration<int, std::ratio<6> >,
+      std::chrono::duration<int, std::ratio<4> > >::type __sm;
+    check(((cxx14::is_same<__cm,
+			   cxx14::chrono::duration<int, cxx14::ratio<2> > >::value
+	   == std::is_same<__sm,
+			   std::chrono::duration<int, std::ratio<2> > >::value)),
+	  __LINE__);
+  }
+
   // time_point_cast 差分
   {
     typedef cxx14::chrono::time_point<TestClock,
@@ -511,13 +789,19 @@ run_std_diff()
 		 .time_since_epoch().count()
 		 == std::chrono::time_point_cast<std::chrono::seconds>(__st)
 		 .time_since_epoch().count())), __LINE__);
+    check(((cxx14::chrono::time_point_cast<cxx14::chrono::milliseconds>(__ct)
+		 .time_since_epoch().count()
+		 == std::chrono::time_point_cast<std::chrono::milliseconds>(__st)
+		 .time_since_epoch().count())), __LINE__);
   }
 
   // 时钟差分：is_steady 一致 + 双方墙钟时间戳一致（<= 2 秒）
-  check(((std::chrono::steady_clock::is_steady
-	       == cxx14::chrono::steady_clock::is_steady)), __LINE__);
   check(((std::chrono::system_clock::is_steady
 	       == cxx14::chrono::system_clock::is_steady)), __LINE__);
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
+  check(((std::chrono::steady_clock::is_steady
+	       == cxx14::chrono::steady_clock::is_steady)), __LINE__);
+#endif
   std::time_t __cxx_now = cxx14::chrono::system_clock::to_time_t(
       cxx14::chrono::system_clock::now());
   std::time_t __std_now = std::chrono::system_clock::to_time_t(
@@ -541,9 +825,13 @@ main()
 {
   std::printf("== cxx14 chrono_ratio_test (C++98) ==\n");
   std::printf("info: __cplusplus=%ld\n", (long)__cplusplus);
+  std::printf("info: CXX14_CHRONO_HAS_STEADY_CLOCK=%d\n",
+	      (int)CXX14_CHRONO_HAS_STEADY_CLOCK);
 
   test_ratio();
+  test_ratio_big_arith_boundary();
   test_duration();
+  test_common_type();
   test_time_point();
   test_clocks();
 

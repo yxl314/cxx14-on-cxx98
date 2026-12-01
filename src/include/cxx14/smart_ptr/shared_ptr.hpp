@@ -2,6 +2,19 @@
 // 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；C++98 等价物见
 // <cxx14/detail/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp（保持 GCC 三文件结构）。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_SHARED）。
+//
+// ---------------------------------------------------------------------------
+// B 类边界（docs/cxx14模拟-03-智能指针.md §2；判定：自研实现 + 有边界）
+//   * make_shared / allocate_shared：变参上限 **0~8**（0~4 元逐字保留，
+//     5~8 元宏生成；9 元及以上不能编译）。移动一律 `cxx14::tag<T>` 载体，
+//     调用点写 cxx14::move(x)；引用计数走编译器原子内建/平台锁。细则见
+//     shared_ptr_base.hpp 头注释。
+//   * 转换（static/dynamic/const_pointer_cast）与 get_deleter 为 A 类，
+//     语义与 GCC 6.4 C++14 一致；dynamic_pointer_cast 依赖 RTTI，
+//     -fno-rtti 时 get_deleter 返回 0（文档化边界）。
+//   * D 类不提供（docs/cxx14差分-03 §4）：shared_ptr::unique()、
+//     原子自由函数的 `volatile` 重载。本头不导出这些接口。
+// ---------------------------------------------------------------------------
 
 // shared_ptr and weak_ptr implementation -*- C++ -*-
 
