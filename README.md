@@ -10,6 +10,22 @@
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
 
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | 总纲：P0–P6 原则、语言特性映射、各域实现要点与 B 边界、红线、验证方法、**包含顺序支持矩阵** |
+| [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) | 类型萃取：C++11/14 差分逐条（新增 90 / 变更 2 / 不可模拟 …） |
+| [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md) | STL：容器/迭代器/算法/支撑层差分逐条 |
+| [`docs/cxx14差分-03-智能指针.md`](docs/cxx14差分-03-智能指针.md) | 智能指针：unique_ptr/shared_ptr/weak_ptr/memory 差分逐条 |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | 并发：atomic/thread/mutex/condvar/future/shared_mutex 差分逐条 |
+| [`docs/cxx14差分-05-时间.md`](docs/cxx14差分-05-时间.md) | 时间：chrono/ratio 差分逐条 |
+| [`docs/cxx14模拟-01-类型萃取.md`](docs/cxx14模拟-01-类型萃取.md) | 类型萃取：A/B/C/D 四态判定与边界 |
+| [`docs/cxx14模拟-02-STL.md`](docs/cxx14模拟-02-STL.md) | STL：A/B/C/D 四态判定与边界 |
+| [`docs/cxx14模拟-03-智能指针.md`](docs/cxx14模拟-03-智能指针.md) | 智能指针：A/B/C/D 四态判定与边界 |
+| [`docs/cxx14模拟-04-并发套件.md`](docs/cxx14模拟-04-并发套件.md) | 并发：A/B/C/D 四态判定与边界 |
+| [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
+
 ## 成果
 
 | 项 | 状态 |
