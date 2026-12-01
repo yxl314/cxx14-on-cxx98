@@ -5,6 +5,7 @@
 // 差分（docs/cxx14差分-04-并发套件.md 记录）；本文件不包含 C++11 语法。
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/atomic/atomic.hpp>
+#include <cxx14/container/container.hpp>
 #include <cxx14/chrono/chrono.hpp>
 
 #include <cstdio>
@@ -438,6 +439,83 @@ static void test_packaged_task()
   }
 }
 
+// 回归（el6 旧运行库边界修复）：exception_ptr 的 GNU 路径委托宿主 libstdc++
+// 的 C++11 ABI 入口（current_exception / rethrow_exception / 拷贝构造 / 析构），
+// 不再按 GCC 6.4 内部布局自管引用计数。这里覆盖：make_exception_ptr、跨线程
+// 捕获后重抛、容器副本在原始 exception_ptr 释放后仍可重抛。
+static cxx14::exception_ptr g_cross_thread_ep;
+
+struct CaptureThrowOnThread
+{
+  void operator()() const
+  {
+    try
+      {
+        throw std::runtime_error("cross");
+      }
+    catch (...)
+      {
+        g_cross_thread_ep = cxx14::current_exception();
+      }
+  }
+};
+
+static void test_exception_ptr_host_abi()
+{
+  // 1) make_exception_ptr + rethrow_exception
+  {
+    cxx14::exception_ptr __p
+      = cxx14::make_exception_ptr(std::runtime_error("made"));
+    CHECK(__p != cxx14::exception_ptr());
+    bool __ok = false;
+    try
+      {
+        cxx14::rethrow_exception(__p);
+      }
+    catch (const std::runtime_error &__e)
+      {
+        __ok = (std::strcmp(__e.what(), "made") == 0);
+      }
+    CHECK(__ok);
+  }
+
+  // 2) 工作线程捕获，主线程 join 后重抛（跨线程引用计数）
+  {
+    g_cross_thread_ep = cxx14::exception_ptr();
+    cxx14::thread __t((CaptureThrowOnThread()));
+    __t.join();
+    CHECK(g_cross_thread_ep != cxx14::exception_ptr());
+    bool __ok = false;
+    try
+      {
+        cxx14::rethrow_exception(g_cross_thread_ep);
+      }
+    catch (const std::runtime_error &__e)
+      {
+        __ok = (std::strcmp(__e.what(), "cross") == 0);
+      }
+    CHECK(__ok);
+  }
+
+  // 3) vector 副本在原始 exception_ptr 释放后仍可重抛
+  {
+    cxx14::vector<cxx14::exception_ptr> __v;
+    __v.push_back(g_cross_thread_ep);
+    __v.push_back(__v[0]);
+    g_cross_thread_ep = cxx14::exception_ptr();
+    bool __ok = false;
+    try
+      {
+        cxx14::rethrow_exception(__v[1]);
+      }
+    catch (const std::runtime_error &__e)
+      {
+        __ok = (std::strcmp(__e.what(), "cross") == 0);
+      }
+    CHECK(__ok);
+  }
+}
+
 // 回归（复合示例发现）：结果提供者（promise / packaged_task）在任务成功
 // 写入结果后、future.get() 之前析构，不得把已就绪状态改写为 broken_promise。
 // GCC 6.4 原文在 setter 里 return std::move(*_M_storage / *_M_result) 把预分配
@@ -445,11 +523,12 @@ static void test_packaged_task()
 static void test_provider_destroyed_before_get()
 {
 #if defined(CXX14_OLD_CPP_ABI) && CXX14_OLD_CPP_ABI
-  // 旧 libstdc++ 运行库（GCC<5 ABI，如 el6 的 libstdc++.so.6.0.13）没有
-  // C++11 exception_ptr 引用计数 ABI：跨 provider/future 的异常传播不可诚实
-  // 支持（el6 实测 UAF）。该配置下跳过本回归（可用 -DCXX14_OLD_CPP_ABI=0 强制）。
-  std::printf("[SKIP] provider-destroyed-before-get: 旧 libstdc++ ABI 无 "
-              "exception_ptr refcount 支持\n");
+  // 仅当显式回退旧实现（-DCXX14_ABI_GNU_HOST_EP=0，自管 GCC 6.4 内部布局）
+  // 且运行库为 GCC 4.x 老 ABI 时才需要跳过：旧实现在该组合下跨 provider/future
+  // 异常传播会 UAF。默认托管模式（绑定宿主 C++11 exception_ptr ABI 入口）下
+  // el6 4.4.7 运行库也通过，无需本宏。
+  std::printf("[SKIP] provider-destroyed-before-get: 显式回退旧布局实现"
+              "（-DCXX14_ABI_GNU_HOST_EP=0）时跳过\n");
   return;
 #endif
   // 1) promise：set_value 后析构
@@ -608,6 +687,7 @@ int main()
   test_wait();
   test_packaged_task();
   test_provider_destroyed_before_get();
+  test_exception_ptr_host_abi();
   test_async();
   test_stress();
 

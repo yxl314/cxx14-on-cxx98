@@ -46,7 +46,7 @@
 | `function`/`bind`/`mem_fn`/`reference_wrapper`/`ref`/`cref` | **B** | `bind` 变参上限 0~8；`function` 需类型擦除（自研） |
 | `tuple` 全套（`make_tuple`/`tie`/`tuple_cat`/`apply` 等） | **B** | 变参上限 0~8 |
 | `<utility>`：`move`/`forward`/`declval`/`pair` 移动 | **B** | `tag` 移动载体；`pair` 复用 `::std::pair` + 补移动重载 |
-| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | 基于 C++ ABI（`__cxa_*`）或自研引用计数 |
+| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | GNU 路径委托宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（CXXABI_1.3.3，不碰内部布局）；libc++abi 路径用其 `__cxa_*` 引用计数原语 |
 | `<system_error>`：`error_code`/`error_category`/`system_error` | **A** | 纯值类型 |
 
 ## 5 不可诚实模拟（C 类：不提供）

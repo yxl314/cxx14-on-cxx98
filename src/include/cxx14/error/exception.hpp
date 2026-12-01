@@ -124,7 +124,7 @@ class exception_ptr
 
   exception_ptr(const exception_ptr &) throw();
 
-  exception_ptr(cxx14::rvalue<exception_ptr> __o) throw();
+  exception_ptr(const cxx14::tag<exception_ptr> &__o) throw();
 
   typedef void (exception_ptr::*__safe_bool)();
 
@@ -135,7 +135,7 @@ class exception_ptr
   operator=(const exception_ptr &) throw();
 
   exception_ptr &
-  operator=(cxx14::rvalue<exception_ptr> __o) throw();
+  operator=(const cxx14::tag<exception_ptr> &__o) throw();
 
   ~exception_ptr() throw();
 
@@ -181,11 +181,17 @@ inline
 __exception_ptr::exception_ptr::exception_ptr(void *obj) throw()
   : _M_exception_object(obj)
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  // 托管模式：本 ctor 仅供 library 内部旧路径使用，current_exception 已委托宿主；
+  // 不能对任意裸指针自管引用计数（宿主对象语义），故此处不 _M_addref。
+#else
   _M_addref();
+#endif
 }
 
 inline
-__exception_ptr::exception_ptr::exception_ptr(cxx14::rvalue<exception_ptr> __o) throw()
+__exception_ptr::exception_ptr::exception_ptr(
+  const cxx14::tag<exception_ptr> &__o) throw()
   : _M_exception_object(__o.get()._M_exception_object)
 {
   __o.get()._M_exception_object = 0;
@@ -202,7 +208,13 @@ __exception_ptr::exception_ptr::exception_ptr(
   const exception_ptr &other) throw()
   : _M_exception_object(other._M_exception_object)
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  // 委托宿主运行库做引用计数：在 this 的存储上执行宿主 exception_ptr 拷贝构造。
+  __cxxabiv1::__host_exception_ptr_copy_construct(
+      static_cast<void *>(this), static_cast<const void *>(&other));
+#else
   _M_addref();
+#endif
 }
 
 inline
@@ -222,17 +234,23 @@ __exception_ptr::exception_ptr::operator=(
 
 inline
 __exception_ptr::exception_ptr &
-__exception_ptr::exception_ptr::operator=(cxx14::rvalue<exception_ptr> __o) throw()
+__exception_ptr::exception_ptr::operator=(
+  const cxx14::tag<exception_ptr> &__o) throw()
 {
-  exception_ptr(cxx14::move(__o.get())).swap(*this);
+  exception_ptr(__o).swap(*this);
   return *this;
 }
 
 inline void
 __exception_ptr::exception_ptr::_M_addref() throw()
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  // 托管模式：引用计数完全交给宿主 exception_ptr 对象生命周期（拷贝构造/析构），
+  // 这里不再直接操作引用计数（裸指针 ctor 不被使用）。
+#else
   if (_M_exception_object)
     __cxxabiv1::__exception_refcount_addref (_M_exception_object);
+#endif
 }
 
 inline void
@@ -240,8 +258,14 @@ __exception_ptr::exception_ptr::_M_release() throw()
 {
   if (_M_exception_object)
     {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+      // 托管模式：由宿主 exception_ptr 析构函数释放本次引用（并由运行库
+      // 在归零时处理异常对象析构/释放）。
+      __cxxabiv1::__host_exception_ptr_destroy(static_cast<void *>(this));
+#else
       // GNU ABI：归零时由本函数析构/释放；libc++abi：由运行库归零释放。
       __cxxabiv1::__exception_refcount_release (_M_exception_object);
+#endif
       _M_exception_object = 0;
     }
 }
@@ -278,7 +302,14 @@ inline
 const ::std::type_info *
 __exception_ptr::exception_ptr::__cxa_exception_type() const throw()
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  if (!_M_exception_object)
+    return 0;
+  return __cxxabiv1::__host_exception_ptr_type(
+      static_cast<const void *>(this));
+#else
   return __cxxabiv1::__exception_type_of (_M_exception_object);
+#endif
 }
 
 inline bool
@@ -298,6 +329,13 @@ __exception_ptr::operator!=(const exception_ptr &lhs,
 inline exception_ptr
 current_exception() throw()
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  // 托管模式：直接调用宿主 libstdc++ 的 std::current_exception（sret 入口）。
+  // 宿主自行读取它的 __cxa_eh_globals 布局并建立引用计数，本库不碰内布局。
+  exception_ptr __ret;
+  __cxxabiv1::__host_current_exception(static_cast<void *>(&__ret));
+  return __ret;
+#else
   // 运行库的 ::__cxxabiv1::__cxa_get_globals() 只以 ABI 前置声明
   // （::__cxxabiv1::__cxa_eh_globals，不完整类型）暴露；本库内部同名 struct
   // 与 ABI 布局逐字一致，故做布局等价的指针转换后读取（GCC 与 clang 同一
@@ -317,20 +355,30 @@ current_exception() throw()
 
   return exception_ptr(
     __cxxabiv1::__get_object_from_ambiguous_exception (header));
+#endif
 }
 
 inline void
 rethrow_exception(exception_ptr ep)
 {
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+  // 托管模式：调用宿主 libstdc++ 的 std::rethrow_exception。按 Itanium ABI，
+  // 按值传递的 non-trivial 形参由**调用方**负责销毁：宿主只读取该 exception_ptr
+  // （是否需要额外引用由运行库内部 dependent-exception 机制处理），异常展开时
+  // 本函数形参 ep 的析构会正常释放其持有的引用（valgrind 实测宿主不析构该
+  // 实参，若把引用“移交”给无析构缓冲反而泄漏）。
+  __cxxabiv1::__host_rethrow_exception(static_cast<void *>(&ep));
+  __builtin_abort(); // 不会到达（宿主原语不返回）
+#else
   void *obj = ep._M_get();
 
-#if CXX14_ABI_LIBCXXABI
+# if CXX14_ABI_LIBCXXABI
   // libc++abi 提供 __cxa_rethrow_primary_exception：按 Itanium ABI 语义
   // 增加引用计数并重抛（内部构造 dependent 异常、catch 结束时清理由运行库
   // 负责）。ep 自身持有的引用由它的析构正常释放。
   ::__cxxabiv1::__cxa_rethrow_primary_exception (obj);
   __builtin_abort(); // 不会到达（原语不返回）
-#else
+# else
   // GNU 运行库（libsupc++/libstdc++）未导出 dependent-exception 符号：
   // 直接重抛 primary 异常对象并转移所有权（ep 不再释放；catch/end_catch
   // 清理路径负责最终释放）。这是既有文档化的 ABI 边界。
@@ -339,6 +387,7 @@ rethrow_exception(exception_ptr ep)
   ep._M_exception_object = 0;
   __cxxabiv1::__cxa_throw (obj, eh->exceptionType,
 			   eh->exceptionDestructor);
+# endif
 #endif
 }
 

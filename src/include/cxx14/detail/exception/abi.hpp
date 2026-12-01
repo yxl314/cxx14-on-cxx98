@@ -132,6 +132,39 @@
 # endif
 #endif
 
+// ---------------------------------------------------------------------------
+// GNU 运行库：exception_ptr 委托宿主运行库（CXX14_ABI_GNU_HOST_EP，默认 1）
+//
+// C++98 没有 exception_ptr API，若自行复刻 libsupc++ 内部布局
+// （__cxa_exception / __cxa_refcounted_exception），就把「宿主运行库内部异常
+// 布局 = 目标版本 GCC 6.4」写死成隐式契约：GCC 4.x 老运行库（如 el6 的
+// libstdc++.so.6.0.13）布局不同，引用计数会落错位置 → 跨线程重抛 UAF。
+//
+// 托管模式改为绑定宿主 libstdc++ **导出的 C++11 稳定 ABI 入口**
+// （CXXABI_1.3.3 起）：
+//   _ZSt17current_exceptionv                                      std::current_exception
+//   _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE   std::rethrow_exception
+//   _ZNSt15__exception_ptr13exception_ptrC1ERKS0_                 exception_ptr 拷贝构造
+//   _ZNSt15__exception_ptr13exception_ptrD1Ev                     exception_ptr 析构
+//   _ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv
+// 这些是运行库为**用户代码**链接而导出、带 CXXABI 版本节点的入口（不是内部
+// 实现细节），GCC 4.6+ / 现代 libstdc++ / MinGW libstdc++ 均提供；由运行库
+// 自己按它的内部布局完成引用计数与 dependent exception 处理，本库不再碰布局。
+//
+// 布局前提：libstdc++ 的 exception_ptr 自 4.4.7 到 15 都是“单个 void* 成员、
+// 无虚函数”，本库 exception_ptr 同样单指针，故按 void* 传址调用等价。
+//
+// 设 CXX14_ABI_GNU_HOST_EP=0 可回退旧的“按 GCC 6.4 布局自管引用计数”实现
+// （仅研究/对照用；旧运行库上不安全）。libc++abi 分支不受影响。
+// ---------------------------------------------------------------------------
+#ifndef CXX14_ABI_GNU_HOST_EP
+# if CXX14_ABI_LIBCXXABI
+#  define CXX14_ABI_GNU_HOST_EP 0
+# else
+#  define CXX14_ABI_GNU_HOST_EP 1
+# endif
+#endif
+
 // ===========================================================================
 // 一、运行库原型（Itanium C++ ABI，C linkage 全局符号）
 //
@@ -433,6 +466,37 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
       || c == __clang_primary_exception_class;
 }
 
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+// ---------------------------------------------------------------------------
+// 宿主 libstdc++ 的 exception_ptr 标准 ABI 入口（托管模式）
+//
+// 声明为等价的“内存/指针”形式（Itanium C++ ABI 调用约定）：
+//   * current_exception：返回 non-trivial 类型 → sret（RDI = 返回缓冲地址）
+//   * rethrow_exception：按值传递 non-trivial 类型 → 实参按引用传递（RDI = 对象地址）
+//   * 拷贝构造/析构/__cxa_exception_type：成员函数（this 在 RDI）
+// 因此无需知道宿主内部类型名/布局，只依赖其导出的带版本 ABI 符号。
+// ---------------------------------------------------------------------------
+void
+__host_current_exception(void *__ret)
+  __asm__("_ZSt17current_exceptionv");
+
+void
+__host_rethrow_exception(void *__ep)
+  __asm__("_ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE");
+
+void
+__host_exception_ptr_copy_construct(void *__this, const void *__src)
+  __asm__("_ZNSt15__exception_ptr13exception_ptrC1ERKS0_");
+
+void
+__host_exception_ptr_destroy(void *__this)
+  __asm__("_ZNSt15__exception_ptr13exception_ptrD1Ev");
+
+const ::std::type_info *
+__host_exception_ptr_type(const void *__this)
+  __asm__("_ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv");
+#endif
+
 } // namespace exception
 } // namespace detail
 
@@ -469,6 +533,15 @@ using detail::exception::__get_object_from_ambiguous_exception;
 using detail::exception::__gxx_primary_exception_class;
 using detail::exception::__clang_primary_exception_class;
 using detail::exception::__is_gxx_exception_class;
+
+#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+// 托管模式：宿主 libstdc++ 的 exception_ptr 标准 ABI 入口
+using detail::exception::__host_current_exception;
+using detail::exception::__host_rethrow_exception;
+using detail::exception::__host_exception_ptr_copy_construct;
+using detail::exception::__host_exception_ptr_destroy;
+using detail::exception::__host_exception_ptr_type;
+#endif
 
 using ::__cxxabiv1::__cxa_allocate_exception;
 using ::__cxxabiv1::__cxa_free_exception;
