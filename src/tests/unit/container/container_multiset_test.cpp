@@ -5,6 +5,7 @@
 // emplace 0~8 元、异常安全、分配计数配平、有状态比较器、tag 移动、
 // 键不可拷贝时容器 tag 移动、随机操作序列对照有序 vector 模型（含重复）。
 
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstdio>
@@ -16,20 +17,6 @@
 
 namespace
 {
-int g_fails = 0;
-int g_checks = 0;
-
-void
-check_impl(bool ok, int line, const char *what)
-{
-  ++g_checks;
-  if (!ok)
-    {
-      std::printf("FAIL multiset_test.cpp:%d: %s\n", line, what);
-      ++g_fails;
-    }
-}
-#define CHECK(cond) check_impl((cond), __LINE__, #cond)
 
 unsigned long g_rand = 0x2545F491UL;
 unsigned
@@ -218,9 +205,10 @@ model_erase(std::vector<int> &m, int v)
 }
 } // namespace
 
-int
-main()
+
+TEST(ContainerMultiset, main_cases)
 {
+
   // ------------- 类型别名 -------------
   {
     typedef cxx14::multiset<int> M;
@@ -246,39 +234,39 @@ main()
   // ------------- 构造族 -------------
   {
     cxx14::multiset<int> a;
-    CHECK(a.empty());
+    EXPECT_TRUE(a.empty());
 
     cxx14::multiset<int> b((cxx14::detail::container::less<int>()));
-    CHECK(b.empty());
+    EXPECT_TRUE(b.empty());
 
     int arr[6] = { 3, 1, 3, 2, 1, 3 };
     cxx14::multiset<int> c(arr, arr + 6);
-    CHECK(c.size() == 6 && c.count(3) == 3 && c.count(1) == 2);
+    EXPECT_TRUE(c.size() == 6 && c.count(3) == 3 && c.count(1) == 2);
 
     cxx14::multiset<int> d(arr,
                            arr + 6,
                            cxx14::detail::container::less<int>(),
                            cxx14::multiset<int>::allocator_type());
-    CHECK(d.size() == 6);
+    EXPECT_TRUE(d.size() == 6);
 
     cxx14::multiset<int> e(c);
-    CHECK(e == c);
+    EXPECT_TRUE(e == c);
 
     cxx14::multiset<int> f(cxx14::move(e));
-    CHECK(f == c && e.empty());
+    EXPECT_TRUE(f == c && e.empty());
     e.insert(9);
-    CHECK(e.size() == 1);
+    EXPECT_TRUE(e.size() == 1);
 
     cxx14::multiset<int> g((cxx14::multiset<int>::allocator_type()));
-    CHECK(g.empty());
+    EXPECT_TRUE(g.empty());
     cxx14::multiset<int> h(c, cxx14::multiset<int>::allocator_type());
-    CHECK(h == c);
+    EXPECT_TRUE(h == c);
     cxx14::multiset<int> i(cxx14::move(h),
                            cxx14::multiset<int>::allocator_type());
-    CHECK(i == c && h.empty());
+    EXPECT_TRUE(i == c && h.empty());
     cxx14::multiset<int> j(
       arr, arr + 6, cxx14::multiset<int>::allocator_type());
-    CHECK(j.size() == 6);
+    EXPECT_TRUE(j.size() == 6);
   }
 
   // ------------- 赋值 / 观察器 -------------
@@ -288,14 +276,14 @@ main()
       a.insert(i % 2);
     cxx14::multiset<int> b;
     b = a;
-    CHECK(b == a);
+    EXPECT_TRUE(b == a);
     cxx14::multiset<int> c;
     c = cxx14::move(b);
-    CHECK(c == a && b.empty());
+    EXPECT_TRUE(c == a && b.empty());
     c = cxx14::move(c);
-    CHECK(c == a);
-    CHECK(c.key_comp()(1, 2) && c.value_comp()(1, 2));
-    CHECK(c.get_allocator() == cxx14::multiset<int>::allocator_type());
+    EXPECT_TRUE(c == a);
+    EXPECT_TRUE(c.key_comp()(1, 2) && c.value_comp()(1, 2));
+    EXPECT_TRUE(c.get_allocator() == cxx14::multiset<int>::allocator_type());
   }
 
   // ------------- 迭代器（含重复键顺序） -------------
@@ -307,19 +295,19 @@ main()
     int expect[7] = { 1, 2, 2, 3, 4, 4, 4 };
     int k = 0;
     for (cxx14::multiset<int>::iterator i = m.begin(); i != m.end(); ++i, ++k)
-      CHECK(*i == expect[k]);
-    CHECK(k == 7);
+      EXPECT_TRUE(*i == expect[k]);
+    EXPECT_TRUE(k == 7);
     int expect_r[7] = { 4, 4, 4, 3, 2, 2, 1 };
     k = 0;
     for (cxx14::multiset<int>::reverse_iterator i = m.rbegin(); i != m.rend();
          ++i, ++k)
-      CHECK(*i == expect_r[k]);
-    CHECK(m.cbegin() == m.begin() && m.cend() == m.end());
-    CHECK(*m.crbegin() == *m.rbegin());
+      EXPECT_TRUE(*i == expect_r[k]);
+    EXPECT_TRUE(m.cbegin() == m.begin() && m.cend() == m.end());
+    EXPECT_TRUE(*m.crbegin() == *m.rbegin());
     const cxx14::multiset<int> &cm = m;
-    CHECK(cm.count(4) == 3);
-    CHECK(*cm.lower_bound(2) == 2);
-    CHECK(*cm.upper_bound(2) == 3);
+    EXPECT_TRUE(cm.count(4) == 3);
+    EXPECT_TRUE(*cm.lower_bound(2) == 2);
+    EXPECT_TRUE(*cm.upper_bound(2) == 3);
 
     cxx14::multiset<int>::iterator it = m.begin();
     cxx14::pair<cxx14::multiset<int>::iterator, cxx14::multiset<int>::iterator>
@@ -327,39 +315,39 @@ main()
     std::size_t n = 0;
     for (cxx14::multiset<int>::iterator i = er.first; i != er.second; ++i)
       ++n;
-    CHECK(n == 3);
+    EXPECT_TRUE(n == 3);
     cxx14::multiset<int>::iterator nx = m.erase(it);
-    CHECK(*nx == 2);
+    EXPECT_TRUE(*nx == 2);
   }
 
   // ------------- 插入：value/hint/range/tag，返回 iterator -------------
   {
     cxx14::multiset<int> m;
     cxx14::multiset<int>::iterator i1 = m.insert(5);
-    CHECK(*i1 == 5 && m.size() == 1);
+    EXPECT_TRUE(*i1 == 5 && m.size() == 1);
     cxx14::multiset<int>::iterator i2 = m.insert(5);
-    CHECK(*i2 == 5 && m.count(5) == 2);
+    EXPECT_TRUE(*i2 == 5 && m.count(5) == 2);
     cxx14::multiset<int>::iterator i3 = m.insert(m.begin(), 5);
-    CHECK(*i3 == 5 && m.count(5) == 3);
+    EXPECT_TRUE(*i3 == 5 && m.count(5) == 3);
     int arr[3] = { 7, 7, 8 };
     m.insert(arr, arr + 3);
-    CHECK(m.count(7) == 2 && m.count(8) == 1);
+    EXPECT_TRUE(m.count(7) == 2 && m.count(8) == 1);
 
     int mv = 42;
     cxx14::multiset<int>::iterator i4 = m.insert(cxx14::move(mv));
-    CHECK(*i4 == 42 && m.count(42) == 1 && mv == 42);
+    EXPECT_TRUE(*i4 == 42 && m.count(42) == 1 && mv == 42);
 
     cxx14::multiset<int>::iterator e0 = m.emplace();
-    CHECK(*e0 == 0);
+    EXPECT_TRUE(*e0 == 0);
     cxx14::multiset<int>::iterator e1 = m.emplace(100);
-    CHECK(*e1 == 100);
+    EXPECT_TRUE(*e1 == 100);
     cxx14::multiset<PairKey> pm;
     cxx14::multiset<PairKey>::iterator p1 = pm.emplace(1, 2);
-    CHECK(p1->a == 1 && p1->b == 2);
+    EXPECT_TRUE(p1->a == 1 && p1->b == 2);
     pm.emplace_hint(pm.begin(), 1, 2);
-    CHECK(pm.size() == 2);
+    EXPECT_TRUE(pm.size() == 2);
     cxx14::multiset<int>::iterator eh = m.emplace_hint(m.begin(), 55);
-    CHECK(*eh == 55);
+    EXPECT_TRUE(*eh == 55);
   }
 
   // ------------- erase(string key 返回计数) / range / clear / swap ----------
@@ -368,28 +356,28 @@ main()
     for (int i = 0; i < 3; ++i)
       for (int k = 0; k < 4; ++k)
         m.insert(i);
-    CHECK(m.size() == 12);
-    CHECK(m.erase(1) == 4);
-    CHECK(m.erase(1) == 0);
-    CHECK(m.size() == 8);
+    EXPECT_TRUE(m.size() == 12);
+    EXPECT_TRUE(m.erase(1) == 4);
+    EXPECT_TRUE(m.erase(1) == 0);
+    EXPECT_TRUE(m.size() == 8);
     cxx14::multiset<int>::iterator first = m.begin();
     cxx14::multiset<int>::iterator last = m.end();
     ++first;
     --last;
     cxx14::multiset<int>::iterator ret = m.erase(first, last);
-    CHECK(ret == last);
-    CHECK(m.size() == 2); // 首尾各留一个 0 和 2
+    EXPECT_TRUE(ret == last);
+    EXPECT_TRUE(m.size() == 2); // 首尾各留一个 0 和 2
     m.clear();
-    CHECK(m.empty());
+    EXPECT_TRUE(m.empty());
 
     cxx14::multiset<int> x;
     cxx14::multiset<int> y;
     x.insert(1);
     y.insert(2);
     x.swap(y);
-    CHECK(*x.begin() == 2 && *y.begin() == 1);
+    EXPECT_TRUE(*x.begin() == 2 && *y.begin() == 1);
     swap(x, y);
-    CHECK(*x.begin() == 1 && *y.begin() == 2);
+    EXPECT_TRUE(*x.begin() == 1 && *y.begin() == 2);
   }
 
   // ------------- 比较运算符 -------------
@@ -400,9 +388,9 @@ main()
     a.insert(1);
     b.insert(1);
     b.insert(1);
-    CHECK(a == b && a <= b && a >= b && !(a < b) && !(a != b));
+    EXPECT_TRUE(a == b && a <= b && a >= b && !(a < b) && !(a != b));
     b.insert(1);
-    CHECK(a != b && a < b && b > a);
+    EXPECT_TRUE(a != b && a < b && b > a);
   }
 
   // ------------- 分配计数 -------------
@@ -415,22 +403,22 @@ main()
       CM m;
       for (int i = 0; i < 20; ++i)
         m.insert(i % 5);
-      CHECK(m.size() == 20);
+      EXPECT_TRUE(m.size() == 20);
       int live_mid = g_live_blocks;
       int alloc_mid = g_alloc_count;
       CM c(m);
-      CHECK(g_live_blocks == live_mid * 2);
+      EXPECT_TRUE(g_live_blocks == live_mid * 2);
       int alloc_mid2 = g_alloc_count;
       CM mv(cxx14::move(c));
-      CHECK(g_alloc_count == alloc_mid2);
-      CHECK(g_live_blocks == live_mid * 2);
+      EXPECT_TRUE(g_alloc_count == alloc_mid2);
+      EXPECT_TRUE(g_live_blocks == live_mid * 2);
       CM n;
       n = cxx14::move(mv);
-      CHECK(n.size() == 20);
+      EXPECT_TRUE(n.size() == 20);
       (void)alloc_mid;
     }
-    CHECK(g_live_blocks == 0);
-    CHECK(g_alloc_count == g_dealloc_count);
+    EXPECT_TRUE(g_live_blocks == 0);
+    EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
   // ------------- 异常安全：分配失败 -------------
@@ -454,15 +442,15 @@ main()
       {
         threw = true;
       }
-    CHECK(threw);
-    CHECK(m.size() == size_before);
-    CHECK(g_live_blocks == live_before);
+    EXPECT_TRUE(threw);
+    EXPECT_TRUE(m.size() == size_before);
+    EXPECT_TRUE(g_live_blocks == live_before);
     g_fail_after = -1;
     m.insert(100);
-    CHECK(m.count(100) == 1);
+    EXPECT_TRUE(m.count(100) == 1);
     m.clear();
-    CHECK(g_live_blocks == 0);
-    CHECK(g_alloc_count == g_dealloc_count);
+    EXPECT_TRUE(g_live_blocks == 0);
+    EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
   // ------------- 异常安全：元素拷贝抛出 -------------
@@ -489,11 +477,11 @@ main()
         threw = true;
       }
     g_throw_copy_after = -1;
-    CHECK(threw);
-    CHECK(m.size() == size_before);
-    CHECK(g_thrower_live == live_before);
+    EXPECT_TRUE(threw);
+    EXPECT_TRUE(m.size() == size_before);
+    EXPECT_TRUE(g_thrower_live == live_before);
     m.clear();
-    CHECK(g_thrower_live == 0);
+    EXPECT_TRUE(g_thrower_live == 0);
   }
 
   // ------------- 有状态/不可默认构造比较器 -------------
@@ -502,20 +490,20 @@ main()
     m.insert(1);
     m.insert(1);
     cxx14::multiset<int, StatefulComp> c(m);
-    CHECK(c.key_comp().id == 9);
+    EXPECT_TRUE(c.key_comp().id == 9);
     cxx14::multiset<int, StatefulComp> mv(cxx14::move(c));
-    CHECK(mv.key_comp().id == 9 && c.empty());
+    EXPECT_TRUE(mv.key_comp().id == 9 && c.empty());
     cxx14::multiset<int, NoDefaultComp> nd(NoDefaultComp(4));
     nd.insert(1);
     cxx14::multiset<int, NoDefaultComp> nd2(cxx14::move(nd));
-    CHECK(nd2.key_comp().id == 4);
+    EXPECT_TRUE(nd2.key_comp().id == 4);
   }
 
   // ------------- 键不可拷贝：容器 tag 移动 -------------
   {
     cxx14::multiset<NoCopyKey, NoCopyKeyLess> a;
     cxx14::multiset<NoCopyKey, NoCopyKeyLess> b(cxx14::move(a));
-    CHECK(b.empty());
+    EXPECT_TRUE(b.empty());
   }
 
   // ------------- 随机操作序列对照模型（含重复键） -------------
@@ -531,7 +519,7 @@ main()
             {
               cxx14::multiset<int>::iterator i = m.insert(key);
               model_insert(model, key);
-              CHECK(*i == key);
+              EXPECT_TRUE(*i == key);
               break;
             }
           case 1:
@@ -541,13 +529,13 @@ main()
           case 2:
             {
               std::size_t before = model_count(model, key);
-              CHECK(m.erase(key) == before);
+              EXPECT_TRUE(m.erase(key) == before);
               model_erase(model, key);
               break;
             }
           case 3:
-            CHECK(m.count(key) == model_count(model, key));
-            CHECK((m.find(key) != m.end()) == (model_count(model, key) > 0));
+            EXPECT_TRUE(m.count(key) == model_count(model, key));
+            EXPECT_TRUE((m.find(key) != m.end()) == (model_count(model, key) > 0));
             break;
           case 4:
             {
@@ -562,7 +550,7 @@ main()
               for (cxx14::multiset<int>::iterator i = er.first; i != er.second;
                    ++i)
                 ++k;
-              CHECK(k == n);
+              EXPECT_TRUE(k == n);
               break;
             }
           case 5:
@@ -590,19 +578,17 @@ main()
               }
             break;
           }
-        CHECK(m.size() == model.size());
+        EXPECT_TRUE(m.size() == model.size());
         if (m.size() == model.size())
           {
             std::size_t k = 0;
             for (cxx14::multiset<int>::iterator i = m.begin(); i != m.end();
                  ++i, ++k)
-              CHECK(*i == model[k]);
+              EXPECT_TRUE(*i == model[k]);
           }
       }
   }
 
-  std::printf("== container_multiset_test: %d checks, %d failures ==\n",
-              g_checks,
-              g_fails);
-  return g_fails == 0 ? 0 : 1;
+
 }
+

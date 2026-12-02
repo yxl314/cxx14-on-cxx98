@@ -3,6 +3,7 @@
 // 覆盖：insert/emplace(0/1/2/8)/erase(iter,key,range)/find/count/equal_range/
 // rehash/reserve/load_factor、local_iterator/bucket_size、cache-hash 开关、
 // 迭代器与引用稳定性、分配计数、节点构造异常安全、multi 等值连续语义。
+#include <gtest/gtest.h>
 #include <cxx14/detail/container/hashtable.hpp>
 
 #include <cstdio>
@@ -13,20 +14,6 @@ using cxx14::pair;
 
 namespace
 {
-
-int g_fails = 0;
-
-void
-check_impl(bool ok, int line, const char *what)
-{
-  if (!ok)
-    {
-      ++g_fails;
-      std::printf("FAIL line %d: %s\n", line, what);
-    }
-}
-
-#define CHECK(cond) check_impl((cond), __LINE__, #cond)
 
 struct select1st
 {
@@ -279,26 +266,27 @@ typedef _Hashtable<int,
                    _Hashtable_traits<false, false, true> >
   stateful_map_table;
 
-int
-main()
+
+TEST(ContainerHashtable, main_cases)
 {
+
   // 1. 唯一键基本操作 / rehash / 引用稳定 / local 迭代。
   alloc_stats::reset();
   {
     counted_set h;
     for (int i = 0; i < 200; ++i)
-      CHECK(h.insert(i).second);
-    CHECK(h.size() == 200);
-    CHECK(h.find(199) != h.end() && h.find(200) == h.end());
-    CHECK(h.bucket_count() >= 200);
+      EXPECT_TRUE(h.insert(i).second);
+    EXPECT_TRUE(h.size() == 200);
+    EXPECT_TRUE(h.find(199) != h.end() && h.find(200) == h.end());
+    EXPECT_TRUE(h.bucket_count() >= 200);
     // rehash/reserve 改变 bucket 数；节点引用/指针稳定（标准契约）。
     const int *keep = &*h.find(123);
     size_t before = h.bucket_count();
     h.rehash(before * 2);
-    CHECK(h.bucket_count() >= before);
-    CHECK(&*h.find(123) == keep);
+    EXPECT_TRUE(h.bucket_count() >= before);
+    EXPECT_TRUE(&*h.find(123) == keep);
     h.reserve(500);
-    CHECK(h.bucket_count() >= 500
+    EXPECT_TRUE(h.bucket_count() >= 500
           && h.load_factor() <= h.max_load_factor() + 0.001f);
     // bucket/local iterator 与 size 一致。
     size_t total = 0;
@@ -309,63 +297,63 @@ main()
              i != h.local_end(b);
              ++i)
           ++m;
-        CHECK(n == m);
+        EXPECT_TRUE(n == m);
         total += n;
       }
-    CHECK(total == h.size());
+    EXPECT_TRUE(total == h.size());
     // erase(iterator/key/range)
-    CHECK(h.erase(123) == 1);
+    EXPECT_TRUE(h.erase(123) == 1);
     counted_set::iterator a = h.begin(), b = a;
     for (int i = 0; i < 5 && b != h.end(); ++i)
       ++b;
     h.erase(a, b);
-    CHECK(h.size() == 194);
+    EXPECT_TRUE(h.size() == 194);
     h.erase(h.begin());
-    CHECK(h.size() == 193);
+    EXPECT_TRUE(h.size() == 193);
     h.clear();
-    CHECK(h.empty() && h.begin() == h.end());
+    EXPECT_TRUE(h.empty() && h.begin() == h.end());
   }
-  CHECK(alloc_stats::allocs == alloc_stats::deallocs);
+  EXPECT_TRUE(alloc_stats::allocs == alloc_stats::deallocs);
 
   // 2. multi（cache hash）：等值连续区间、count、equal_range、erase(key)。
   {
     cached_multi m;
     for (int i = 0; i < 30; ++i)
       m.insert_equal(i % 5);
-    CHECK(m.size() == 30 && m.count(0) == 6 && m.count(9) == 0);
+    EXPECT_TRUE(m.size() == 30 && m.count(0) == 6 && m.count(9) == 0);
     pair<cached_multi::iterator, cached_multi::iterator> r = m.equal_range(2);
     int n = 0;
     for (cached_multi::iterator i = r.first; i != r.second; ++i)
       {
-        CHECK(*i == 2);
+        EXPECT_TRUE(*i == 2);
         ++n;
       }
-    CHECK(n == 6);
-    CHECK(m.erase(2) == 6 && m.size() == 24 && m.count(2) == 0);
-    CHECK(m.erase(0) == 6 && m.size() == 18);
+    EXPECT_TRUE(n == 6);
+    EXPECT_TRUE(m.erase(2) == 6 && m.size() == 24 && m.count(2) == 0);
+    EXPECT_TRUE(m.erase(0) == 6 && m.size() == 18);
   }
 
   // 3. map 形态 + emplace 0/1/2/8 元 + copy/assign/swap。
   {
     plain_map m;
-    CHECK(m.emplace(1, 10).second && m.find(1)->second == 10);
-    CHECK(!m.emplace(1, 11).second);
-    CHECK(m.emplace(2, 20).second);
+    EXPECT_TRUE(m.emplace(1, 10).second && m.find(1)->second == 10);
+    EXPECT_TRUE(!m.emplace(1, 11).second);
+    EXPECT_TRUE(m.emplace(2, 20).second);
     plain_map c(m);
     plain_map d;
     d = c;
     d.swap(c);
-    CHECK(d.size() == 2 && c.size() == 2);
+    EXPECT_TRUE(d.size() == 2 && c.size() == 2);
     c.clear();
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
 
     multiarg_table t;
-    CHECK(t.emplace().second);
-    CHECK(t.emplace(1).second);
-    CHECK(t.emplace(2, 3).second);
-    CHECK(t.emplace(4, 5, 6, 7, 8, 9, 10, 11).second);
-    CHECK(t.size() == 4);
-    CHECK(t.emplace(4).second == false);
+    EXPECT_TRUE(t.emplace().second);
+    EXPECT_TRUE(t.emplace(1).second);
+    EXPECT_TRUE(t.emplace(2, 3).second);
+    EXPECT_TRUE(t.emplace(4, 5, 6, 7, 8, 9, 10, 11).second);
+    EXPECT_TRUE(t.size() == 4);
+    EXPECT_TRUE(t.emplace(4).second == false);
   }
 
   // 4. 节点构造异常安全：size 不变、无泄漏。
@@ -373,7 +361,7 @@ main()
     throw_table t;
     throwing_value v(1);
     t.insert(v);
-    CHECK(t.size() == 1);
+    EXPECT_TRUE(t.size() == 1);
     throwing_value::throw_countdown = 0;
     bool threw = false;
     try
@@ -385,10 +373,10 @@ main()
       {
         threw = true;
       }
-    CHECK(threw && t.size() == 1);
-    CHECK(throwing_value::alive == 2); // v + 节点内副本
+    EXPECT_TRUE(threw && t.size() == 1);
+    EXPECT_TRUE(throwing_value::alive == 2); // v + 节点内副本
   }
-  CHECK(throwing_value::alive == 0);
+  EXPECT_TRUE(throwing_value::alive == 0);
 
   // 5. task-30 回归 1：erase 后 bucket 头/前驱更新（旧版 erase bucket 头后
   // 再 insert/find/local 迭代会解引用已释放节点段错误）。
@@ -398,7 +386,7 @@ main()
       m.insert(pair<const int, int>(i, i));
     for (int i = 0; i < 50; ++i)
       m.erase(i);
-    CHECK(m.empty());
+    EXPECT_TRUE(m.empty());
     for (int round = 0; round < 5; ++round)
       {
         for (int i = 0; i < 30; ++i)
@@ -407,21 +395,21 @@ main()
         for (int i = 0; i < 30; i += 3)
           m.erase(i);
         for (int i = 0; i < 30; ++i)
-          CHECK((m.find(i) == m.end()) == (i % 3 == 0));
+          EXPECT_TRUE((m.find(i) == m.end()) == (i % 3 == 0));
         for (size_t b = 0; b < m.bucket_count(); ++b)
           for (plain_map_table::local_iterator it = m.local_begin(b);
                it != m.local_end(b);
                ++it)
-            CHECK(it->first >= 0);
+            EXPECT_TRUE(it->first >= 0);
         m.clear();
       }
     // range erase 后重建。
     for (int i = 0; i < 20; ++i)
       m.insert(pair<const int, int>(i, i));
     m.erase(m.begin(), m.end());
-    CHECK(m.empty());
+    EXPECT_TRUE(m.empty());
     m.insert(pair<const int, int>(42, 42));
-    CHECK(m.find(42) != m.end());
+    EXPECT_TRUE(m.find(42) != m.end());
   }
 
   // 6. task-30 回归 2：const find/equal_range 必须可编译并返回 const_iterator。
@@ -430,11 +418,11 @@ main()
     m.insert(pair<const int, int>(1, 2));
     const plain_map_table &cm = m;
     plain_map_table::const_iterator ci = cm.find(1);
-    CHECK(ci != cm.end() && ci->second == 2);
+    EXPECT_TRUE(ci != cm.end() && ci->second == 2);
     pair<plain_map_table::const_iterator, plain_map_table::const_iterator> r
       = cm.equal_range(1);
-    CHECK(r.first != r.second && r.first->first == 1);
-    CHECK(cm.find(999) == cm.end());
+    EXPECT_TRUE(r.first != r.second && r.first->first == 1);
+    EXPECT_TRUE(cm.find(999) == cm.end());
   }
 
   // 7. task-30 回归 3：任意 max_load_factor 下 load_factor <= max_load_factor。
@@ -448,7 +436,7 @@ main()
         for (int i = 0; i < 100; ++i)
           {
             m.insert(pair<const int, int>(i, i));
-            CHECK(m.load_factor() <= m.max_load_factor() + 0.0001f);
+            EXPECT_TRUE(m.load_factor() <= m.max_load_factor() + 0.0001f);
           }
       }
   }
@@ -462,31 +450,26 @@ main()
     a.insert(pair<const int, int>(1, 10));
     b.insert(pair<const int, int>(2, 20));
     a.swap(b);
-    CHECK(a.hash_function().state == 99);
-    CHECK(b.hash_function().state == 1);
-    CHECK(a.find(2) != a.end() && a.find(2)->second == 20);
-    CHECK(b.find(1) != b.end() && b.find(1)->second == 10);
+    EXPECT_TRUE(a.hash_function().state == 99);
+    EXPECT_TRUE(b.hash_function().state == 1);
+    EXPECT_TRUE(a.find(2) != a.end() && a.find(2)->second == 20);
+    EXPECT_TRUE(b.find(1) != b.end() && b.find(1)->second == 10);
     // copy assignment 也应保留源 hasher 状态（copy-swap 语义）。
     stateful_map_table c(
       17, state_hash(7), mod_equal(1), allocator<pair<const int, int> >());
     c = a;
-    CHECK(c.hash_function().state == 99 && c.find(2) != c.end());
+    EXPECT_TRUE(c.hash_function().state == 99 && c.find(2) != c.end());
   }
 
   // 9. task-30 回归 5：带 bucket hint 的构造不再读未初始化 rehash policy
   // （valgrind 门禁覆盖；此处断言可正常构造并插入）。
   {
     plain_map_table m(37);
-    CHECK(m.bucket_count() >= 37);
+    EXPECT_TRUE(m.bucket_count() >= 37);
     m.insert(pair<const int, int>(1, 1));
-    CHECK(m.find(1) != m.end());
+    EXPECT_TRUE(m.find(1) != m.end());
   }
 
-  if (g_fails != 0)
-    {
-      std::printf("container_hashtable_test: %d failure(s)\n", g_fails);
-      return 1;
-    }
-  std::printf("container_hashtable_test OK\n");
-  return 0;
+
 }
+

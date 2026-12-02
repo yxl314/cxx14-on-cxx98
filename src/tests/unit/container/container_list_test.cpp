@@ -15,6 +15,7 @@
 // 断言：CHECK（失败打印文件:行）。
 // ===========================================================================
 
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstdio>
@@ -30,18 +31,7 @@
 #pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
 #endif
 
-static int g_fail = 0;
 
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_fail;                                                            \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 // ---------------------------------------------------------------------------
 // 计数分配器（验证节点分配/释放平衡）
@@ -280,21 +270,20 @@ operator!=(const StatefulAlloc<_T> &__a, const StatefulAlloc<_T> &__b)
 // ---------------------------------------------------------------------------
 // 1. 公开接口逐项断言
 // ---------------------------------------------------------------------------
-static void
-test_basic_api()
+TEST(ContainerList, basic_api)
 {
   typedef cxx14::list<int> List;
   List a;
-  CHECK(a.empty());
-  CHECK(a.size() == 0);
-  CHECK(a.begin() == a.end());
+  EXPECT_TRUE(a.empty());
+  EXPECT_TRUE(a.size() == 0);
+  EXPECT_TRUE(a.begin() == a.end());
 
   a.push_back(1);
   a.push_back(2);
   a.push_front(0);
-  CHECK(a.size() == 3);
-  CHECK(a.front() == 0);
-  CHECK(a.back() == 2);
+  EXPECT_TRUE(a.size() == 3);
+  EXPECT_TRUE(a.front() == 0);
+  EXPECT_TRUE(a.back() == 2);
 
   // insert / emplace 0~8
   List::iterator it = a.begin();
@@ -303,58 +292,58 @@ test_basic_api()
   a.emplace(it, 11);
   a.emplace_back(12);
   a.emplace_front(-1);
-  CHECK(a.size() == 7);
-  CHECK(a.front() == -1);
-  CHECK(a.back() == 12);
+  EXPECT_TRUE(a.size() == 7);
+  EXPECT_TRUE(a.front() == -1);
+  EXPECT_TRUE(a.back() == 12);
 
   // erase / pop
   a.erase(a.begin());
   a.pop_front();
   a.pop_back();
-  CHECK(!a.empty());
+  EXPECT_TRUE(!a.empty());
 
   // resize
   List r;
   r.resize(3);
-  CHECK(r.size() == 3);
+  EXPECT_TRUE(r.size() == 3);
   r.resize(5, 9);
-  CHECK(r.size() == 5 && r.back() == 9);
+  EXPECT_TRUE(r.size() == 5 && r.back() == 9);
   r.resize(2);
-  CHECK(r.size() == 2);
+  EXPECT_TRUE(r.size() == 2);
 
   // assign
   List s;
   s.assign(4, 7);
-  CHECK(s.size() == 4 && s.front() == 7);
+  EXPECT_TRUE(s.size() == 4 && s.front() == 7);
   std::vector<int> v;
   v.push_back(1);
   v.push_back(2);
   v.push_back(3);
   s.assign(v.begin(), v.end());
-  CHECK(s.size() == 3 && s.front() == 1 && s.back() == 3);
+  EXPECT_TRUE(s.size() == 3 && s.front() == 1 && s.back() == 3);
 
   // copy / tag move / assignment
   List c(s);
-  CHECK(c == s);
+  EXPECT_TRUE(c == s);
   List mv(cxx14::move(c));
-  CHECK(c.empty());
-  CHECK(mv == s);
+  EXPECT_TRUE(c.empty());
+  EXPECT_TRUE(mv == s);
   c = cxx14::move(mv);
-  CHECK(mv.empty());
-  CHECK(c == s);
+  EXPECT_TRUE(mv.empty());
+  EXPECT_TRUE(c == s);
   c = s;
-  CHECK(c == s);
+  EXPECT_TRUE(c == s);
 
   // 双向迭代 / reverse_iterator
   int n = 0;
   for (List::const_iterator i = c.begin(); i != c.end(); ++i)
     ++n;
-  CHECK(n == 3);
+  EXPECT_TRUE(n == 3);
   n = 0;
   for (List::reverse_iterator i = c.rbegin(); i != c.rend(); ++i)
     ++n;
-  CHECK(n == 3);
-  CHECK(*c.rbegin() == c.back());
+  EXPECT_TRUE(n == 3);
+  EXPECT_TRUE(*c.rbegin() == c.back());
 
   // remove / remove_if / unique
   List q;
@@ -364,7 +353,7 @@ test_basic_api()
   q.push_back(3);
   q.push_back(2);
   q.remove(2);
-  CHECK(q.size() == 2);
+  EXPECT_TRUE(q.size() == 2);
   List u;
   u.push_back(1);
   u.push_back(1);
@@ -372,9 +361,9 @@ test_basic_api()
   u.push_back(2);
   u.push_back(3);
   u.unique();
-  CHECK(u.size() == 3);
+  EXPECT_TRUE(u.size() == 3);
   u.remove_if(Even());
-  CHECK(u.size() == 2 && u.front() == 1 && u.back() == 3);
+  EXPECT_TRUE(u.size() == 2 && u.front() == 1 && u.back() == 3);
 
   // sort / reverse / merge
   List so;
@@ -384,11 +373,11 @@ test_basic_api()
   so.sort();
   n = 1;
   for (List::const_iterator i = so.begin(); i != so.end(); ++i)
-    CHECK(*i == n++);
+    EXPECT_TRUE(*i == n++);
   so.sort(Greater());
-  CHECK(*so.begin() == 5 && *so.rbegin() == 1);
+  EXPECT_TRUE(*so.begin() == 5 && *so.rbegin() == 1);
   so.reverse();
-  CHECK(*so.begin() == 1);
+  EXPECT_TRUE(*so.begin() == 1);
 
   List l1, l2;
   l1.push_back(1);
@@ -396,14 +385,14 @@ test_basic_api()
   l2.push_back(2);
   l2.push_back(4);
   l1.merge(l2);
-  CHECK(l2.empty() && l1.size() == 4);
+  EXPECT_TRUE(l2.empty() && l1.size() == 4);
   List m1, m2;
   m1.push_back(4);
   m1.push_back(2);
   m2.push_back(3);
   m2.push_back(1);
   m1.merge(cxx14::move(m2), Greater());
-  CHECK(m2.empty());
+  EXPECT_TRUE(m2.empty());
 
   // splice 整表 / 单元素 / 区间 + tag 入口 + 自拼接
   List sp;
@@ -413,12 +402,12 @@ test_basic_api()
   src.push_back(30);
   src.push_back(40);
   sp.splice(sp.end(), src);
-  CHECK(src.empty() && sp.size() == 4);
+  EXPECT_TRUE(src.empty() && sp.size() == 4);
   List src2;
   src2.push_back(50);
   List::iterator si = src2.begin();
   sp.splice(sp.begin(), src2, si);
-  CHECK(src2.empty() && sp.front() == 50);
+  EXPECT_TRUE(src2.empty() && sp.front() == 50);
   List src3;
   src3.push_back(60);
   src3.push_back(70);
@@ -426,12 +415,12 @@ test_basic_api()
   List::iterator f = src3.begin();
   ++f;
   sp.splice(sp.begin(), src3, f, src3.end());
-  CHECK(src3.size() == 1 && sp.size() == 7);
+  EXPECT_TRUE(src3.size() == 1 && sp.size() == 7);
   List src4;
   src4.push_back(90);
   src4.push_back(91);
   sp.splice(sp.begin(), cxx14::move(src4));
-  CHECK(src4.empty());
+  EXPECT_TRUE(src4.empty());
   // 自拼接（整表 / 单元素 / 区间，自身）
   std::size_t before = sp.size();
   sp.splice(sp.end(), sp);
@@ -440,7 +429,7 @@ test_basic_api()
   ++sf;
   if (sf != sp.end())
     sp.splice(sp.begin(), sp, sf, sp.end());
-  CHECK(sp.size() == before);
+  EXPECT_TRUE(sp.size() == before);
 
   // 比较运算与 swap
   List cmp1, cmp2;
@@ -448,14 +437,14 @@ test_basic_api()
   cmp1.push_back(2);
   cmp2.push_back(1);
   cmp2.push_back(3);
-  CHECK(cmp1 != cmp2);
-  CHECK(cmp1 < cmp2);
-  CHECK(cmp2 > cmp1);
-  CHECK(cmp1 <= cmp2);
-  CHECK(cmp2 >= cmp1);
+  EXPECT_TRUE(cmp1 != cmp2);
+  EXPECT_TRUE(cmp1 < cmp2);
+  EXPECT_TRUE(cmp2 > cmp1);
+  EXPECT_TRUE(cmp1 <= cmp2);
+  EXPECT_TRUE(cmp2 >= cmp1);
   cmp1.swap(cmp2);
   cxx14::swap(cmp1, cmp2);
-  CHECK(cmp1.size() == 2);
+  EXPECT_TRUE(cmp1.size() == 2);
 
   // tag 版 insert/push
   List tm;
@@ -467,8 +456,7 @@ test_basic_api()
 // ---------------------------------------------------------------------------
 // 2. 迭代器稳定性
 // ---------------------------------------------------------------------------
-static void
-test_iterator_stability()
+TEST(ContainerList, iterator_stability)
 {
   typedef cxx14::list<int> List;
   List a;
@@ -484,7 +472,7 @@ test_iterator_stability()
       addrs[cnt] = &*i;
       ++cnt;
     }
-  CHECK(cnt == 10);
+  EXPECT_TRUE(cnt == 10);
 
   // 在前/中/后插入、删除不相关节点
   a.insert(a.begin(), 100);
@@ -494,8 +482,8 @@ test_iterator_stability()
 
   for (int i = 0; i < cnt; ++i)
     {
-      CHECK(&*its[i] == addrs[i]);
-      CHECK(*its[i] == i);
+      EXPECT_TRUE(&*its[i] == addrs[i]);
+      EXPECT_TRUE(*its[i] == i);
     }
 
   // splice 不使迭代器失效
@@ -504,7 +492,7 @@ test_iterator_stability()
   other.push_back(1001);
   a.splice(a.end(), other);
   for (int i = 0; i < cnt; ++i)
-    CHECK(&*its[i] == addrs[i]);
+    EXPECT_TRUE(&*its[i] == addrs[i]);
 
   // sort / merge / reverse 都是重连节点（值不变的迭代器仍有效）
   List b;
@@ -515,12 +503,12 @@ test_iterator_stability()
   int *baddr = &*bi;
   int bval = *bi;
   b.sort();
-  CHECK(&*bi == baddr);
-  CHECK(*bi == bval);
+  EXPECT_TRUE(&*bi == baddr);
+  EXPECT_TRUE(*bi == bval);
   b.reverse();
-  CHECK(&*bi == baddr);
+  EXPECT_TRUE(&*bi == baddr);
   b.merge(other);
-  CHECK(&*bi == baddr);
+  EXPECT_TRUE(&*bi == baddr);
 
   // 被删元素之外：erase 后其余迭代器有效
   List d;
@@ -532,15 +520,14 @@ test_iterator_stability()
   List::iterator third = second;
   ++third;
   d.erase(second);
-  CHECK(*first == 0);
-  CHECK(*third == 2);
+  EXPECT_TRUE(*first == 0);
+  EXPECT_TRUE(*third == 2);
 }
 
 // ---------------------------------------------------------------------------
 // 3. 异常安全 + 分配计数
 // ---------------------------------------------------------------------------
-static void
-test_exception_and_alloc()
+TEST(ContainerList, exception_and_alloc)
 {
   g_alloc_count = 0;
   g_dealloc_count = 0;
@@ -549,16 +536,16 @@ test_exception_and_alloc()
     CList l;
     for (int i = 0; i < 100; ++i)
       l.push_back(i);
-    CHECK(g_alloc_count - g_dealloc_count == 100);
+    EXPECT_TRUE(g_alloc_count - g_dealloc_count == 100);
     l.clear();
-    CHECK(g_alloc_count == g_dealloc_count);
+    EXPECT_TRUE(g_alloc_count == g_dealloc_count);
     for (int i = 0; i < 10; ++i)
       l.push_front(i);
-    CHECK(l.size() == 10);
+    EXPECT_TRUE(l.size() == 10);
   }
-  CHECK(g_alloc_count == g_dealloc_count);
-  CHECK(ThrowCopy::live == 0);
-  CHECK(ThrowDefault::live == 0);
+  EXPECT_TRUE(g_alloc_count == g_dealloc_count);
+  EXPECT_TRUE(ThrowCopy::live == 0);
+  EXPECT_TRUE(ThrowDefault::live == 0);
 
   // 元素拷贝构造抛异常：push_back 不改变链表、不泄漏
   ThrowCopy::live = 0;
@@ -569,7 +556,7 @@ test_exception_and_alloc()
     t.push_back(ThrowCopy(2));
     long base_alloc = g_alloc_count;
     long base_free = g_dealloc_count;
-    CHECK(ThrowCopy::live == 2);
+    EXPECT_TRUE(ThrowCopy::live == 2);
 
     ThrowCopy::throw_countdown = 1;
     bool thrown = false;
@@ -582,14 +569,14 @@ test_exception_and_alloc()
         thrown = true;
       }
     ThrowCopy::throw_countdown = 0;
-    CHECK(thrown);
-    CHECK(t.size() == 2);
-    CHECK(g_alloc_count == base_alloc + 1);  // 先分配后构造失败
-    CHECK(g_dealloc_count == base_free + 1); // 失败节点已归还
-    CHECK(ThrowCopy::live == 2);
+    EXPECT_TRUE(thrown);
+    EXPECT_TRUE(t.size() == 2);
+    EXPECT_TRUE(g_alloc_count == base_alloc + 1);  // 先分配后构造失败
+    EXPECT_TRUE(g_dealloc_count == base_free + 1); // 失败节点已归还
+    EXPECT_TRUE(ThrowCopy::live == 2);
   }
-  CHECK(g_alloc_count == g_dealloc_count);
-  CHECK(ThrowCopy::live == 0);
+  EXPECT_TRUE(g_alloc_count == g_dealloc_count);
+  EXPECT_TRUE(ThrowCopy::live == 0);
 
   // 区间 insert 中途抛异常：原链表不变（临时表析构收尾）
   ThrowCopy::live = 0;
@@ -612,11 +599,11 @@ test_exception_and_alloc()
         thrown = true;
       }
     ThrowCopy::throw_countdown = 0;
-    CHECK(thrown);
-    CHECK(t.size() == 1);
+    EXPECT_TRUE(thrown);
+    EXPECT_TRUE(t.size() == 1);
   }
-  CHECK(g_alloc_count == g_dealloc_count);
-  CHECK(ThrowCopy::live == 0);
+  EXPECT_TRUE(g_alloc_count == g_dealloc_count);
+  EXPECT_TRUE(ThrowCopy::live == 0);
 
   // resize 复制元素抛异常：抛出后链表大小不变、无泄漏
   ThrowCopy::live = 0;
@@ -636,19 +623,18 @@ test_exception_and_alloc()
         thrown = true;
       }
     ThrowCopy::throw_countdown = 0;
-    CHECK(thrown);
-    CHECK(d.size() == before);
+    EXPECT_TRUE(thrown);
+    EXPECT_TRUE(d.size() == before);
   }
-  CHECK(g_alloc_count == g_dealloc_count);
-  CHECK(ThrowCopy::live == 0);
+  EXPECT_TRUE(g_alloc_count == g_dealloc_count);
+  EXPECT_TRUE(ThrowCopy::live == 0);
   (void)ThrowDefault::live;
 }
 
 // ---------------------------------------------------------------------------
 // 4. move-only 元素类型
 // ---------------------------------------------------------------------------
-static void
-test_move_only()
+TEST(ContainerList, move_only)
 {
   typedef cxx14::list<MoveOnly> List;
   List a;
@@ -661,45 +647,45 @@ test_move_only()
   a.emplace_back(1, 2, 3, 4, 5, 6);
   a.emplace_back(1, 2, 3, 4, 5, 6, 7);
   a.emplace_back(1, 2, 3, 4, 5, 6, 7, 8);
-  CHECK(a.size() == 9);
-  CHECK(a.back().v == 36);
-  CHECK(a.front().v == -1);
+  EXPECT_TRUE(a.size() == 9);
+  EXPECT_TRUE(a.back().v == 36);
+  EXPECT_TRUE(a.front().v == -1);
   a.emplace_front(100);
   a.emplace(a.begin(), 200);
-  CHECK(a.front().v == 200);
+  EXPECT_TRUE(a.front().v == 200);
 
   MoveOnly m(300);
   a.push_back(cxx14::move(m));
   a.push_front(cxx14::tag<MoveOnly>(m));
-  CHECK(a.back().v == 300);
-  CHECK(a.front().v == 300);
+  EXPECT_TRUE(a.back().v == 300);
+  EXPECT_TRUE(a.front().v == 300);
   List::iterator it = a.begin();
   ++it;
   a.insert(it, cxx14::move(m));
 
   // tag move ctor / assign（O(1) 窃取）
   List b(cxx14::move(a));
-  CHECK(a.empty());
+  EXPECT_TRUE(a.empty());
   List c;
   c = cxx14::move(b);
-  CHECK(b.empty());
-  CHECK(!c.empty());
+  EXPECT_TRUE(b.empty());
+  EXPECT_TRUE(!c.empty());
 
   // splice / merge / sort / reverse / unique / remove 均不动元素值（仅重连）
   List d;
   d.emplace_back(0);
   d.emplace_back(0);
   c.splice(c.end(), d);
-  CHECK(d.empty());
+  EXPECT_TRUE(d.empty());
   d.emplace_back(400);
   c.merge(cxx14::tag<List>(d));
-  CHECK(d.empty());
+  EXPECT_TRUE(d.empty());
   c.sort();
   c.unique();
   c.reverse();
   c.remove_if(MoveOnlyEven());
   c.remove(MoveOnly(-1));
-  CHECK(!c.empty());
+  EXPECT_TRUE(!c.empty());
 
   // tag 版 push/insert
   List e;
@@ -708,7 +694,7 @@ test_move_only()
   e.push_front(cxx14::tag<MoveOnly>(m2));
   List::iterator ei = e.begin();
   e.insert(ei, cxx14::tag<MoveOnly>(m2));
-  CHECK(e.size() == 3);
+  EXPECT_TRUE(e.size() == 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -739,8 +725,7 @@ same_as_std(const cxx14::list<int> &a, const std::list<int> &b)
   return true;
 }
 
-static void
-test_random_diff()
+TEST(ContainerList, random_diff)
 {
   std::srand(20261127);
   cxx14::list<int> A, C;
@@ -873,7 +858,7 @@ test_random_diff()
               std::list<int> cb(B);
               A.swap(C);
               B.swap(D);
-              CHECK(same_as_std(ca, cb));
+              EXPECT_TRUE(same_as_std(ca, cb));
             }
           break;
         default:
@@ -884,9 +869,9 @@ test_random_diff()
             }
           break;
         }
-      CHECK(same_as_std(A, B));
+      EXPECT_TRUE(same_as_std(A, B));
     }
-  CHECK(same_as_std(A, B));
+  EXPECT_TRUE(same_as_std(A, B));
 }
 
 // ---------------------------------------------------------------------------
@@ -894,8 +879,7 @@ test_random_diff()
 //    分配器扩展构造 / 有状态分配器的移动语义（本轮 44 处 __cplusplus 分支
 //    按 C++14 选中分支改造后的新增可观察面）。
 // ---------------------------------------------------------------------------
-static void
-test_cxx14_interfaces()
+TEST(ContainerList, cxx14_interfaces)
 {
   typedef cxx14::list<int> List;
   typedef List::const_iterator CIter;
@@ -908,52 +892,52 @@ test_cxx14_interfaces()
   int sum = 0;
   for (CIter i = c.cbegin(); i != c.cend(); ++i)
     sum += *i;
-  CHECK(sum == 6);
+  EXPECT_TRUE(sum == 6);
   const List &cc = c;
   int rsum = 0;
   for (List::const_reverse_iterator i = cc.crbegin(); i != cc.crend(); ++i)
     rsum += *i;
-  CHECK(rsum == 6);
-  CHECK(*cc.crbegin() == 3);
-  CHECK(cc.cbegin() == c.begin());
+  EXPECT_TRUE(rsum == 6);
+  EXPECT_TRUE(*cc.crbegin() == 3);
+  EXPECT_TRUE(cc.cbegin() == c.begin());
 
   // insert(const_iterator, value)：返回指向新元素的 iterator
   CIter ci = c.cbegin();
   ++ci; // 指向 2
   List::iterator ret = c.insert(ci, 42);
-  CHECK(ret != c.end() && *ret == 42);
-  CHECK(c.size() == 4);
-  CHECK(*ci == 2); // 插入不使 const_iterator 失效
+  EXPECT_TRUE(ret != c.end() && *ret == 42);
+  EXPECT_TRUE(c.size() == 4);
+  EXPECT_TRUE(*ci == 2); // 插入不使 const_iterator 失效
 
   // insert(const_iterator, n, value)：返回首个插入元素的 iterator
   ret = c.insert(c.cbegin(), static_cast<List::size_type>(2), 9);
-  CHECK(ret == c.begin() && *ret == 9);
-  CHECK(c.size() == 6);
+  EXPECT_TRUE(ret == c.begin() && *ret == 9);
+  EXPECT_TRUE(c.size() == 6);
 
   // insert(const_iterator, first, last)：返回首个插入元素的 iterator
   int arr[2] = { 7, 8 };
   ret = c.insert(c.cend(), arr, arr + 2);
-  CHECK(*ret == 7 && c.size() == 8 && *c.rbegin() == 8);
+  EXPECT_TRUE(*ret == 7 && c.size() == 8 && *c.rbegin() == 8);
 
   // 空区间返回 position（此处为 end()）
   ret = c.insert(c.cend(), arr, arr);
-  CHECK(ret == c.end());
+  EXPECT_TRUE(ret == c.end());
 
   // 整数实参的 insert(pos, n, value) 仍走 n/value 语义（分派等价）
   List::size_type before = c.size();
   ret = c.insert(c.cbegin(), 3, 77);
-  CHECK(*ret == 77 && c.size() == before + 3);
+  EXPECT_TRUE(*ret == 77 && c.size() == before + 3);
 
   // emplace(const_iterator, 0~8)：位置参数是 C++14 的 const_iterator
   {
     typedef cxx14::list<MoveOnly> MList;
     MList ml;
     MList::iterator mi = ml.emplace(ml.cbegin(), 3, 4);
-    CHECK(mi == ml.begin() && mi->v == 7);
+    EXPECT_TRUE(mi == ml.begin() && mi->v == 7);
     ml.emplace(ml.cend()); // 0 元 -> MoveOnly()
-    CHECK(ml.size() == 2 && ml.back().v == -1);
+    EXPECT_TRUE(ml.size() == 2 && ml.back().v == -1);
     MList::iterator mi2 = ml.emplace(ml.cend(), 1);
-    CHECK(mi2->v == 1);
+    EXPECT_TRUE(mi2->v == 1);
   }
 
   // erase(const_iterator)：返回下一个元素的 iterator
@@ -963,9 +947,9 @@ test_cxx14_interfaces()
   CIter eci = ec.cbegin();
   ++eci;
   List::iterator enext = ec.erase(eci);
-  CHECK(enext != ec.end() && *enext == 2);
+  EXPECT_TRUE(enext != ec.end() && *enext == 2);
   List::iterator eend = ec.erase(ec.cbegin(), ec.cend());
-  CHECK(eend == ec.end() && ec.empty());
+  EXPECT_TRUE(eend == ec.end() && ec.empty());
 
   // splice 三种形式：位置/迭代器均为 const_iterator
   List sp1, sp2;
@@ -974,35 +958,35 @@ test_cxx14_interfaces()
   sp2.push_back(3);
   sp2.push_back(4);
   sp1.splice(sp1.cend(), sp2);
-  CHECK(sp2.empty() && sp1.size() == 4);
+  EXPECT_TRUE(sp2.empty() && sp1.size() == 4);
 
   List sp3;
   sp3.push_back(5);
   sp3.push_back(6);
   sp1.splice(sp1.cbegin(), sp3, sp3.cbegin());
-  CHECK(sp3.size() == 1 && sp1.front() == 5);
+  EXPECT_TRUE(sp3.size() == 1 && sp1.front() == 5);
 
   List sp4;
   sp4.push_back(7);
   sp4.push_back(8);
   sp1.splice(sp1.cbegin(), sp4, sp4.cbegin(), sp4.cend());
-  CHECK(sp4.empty() && sp1.size() == 7);
+  EXPECT_TRUE(sp4.empty() && sp1.size() == 7);
 
   // tag 版 splice 的 const_iterator 位置参数
   List sp5;
   sp5.push_back(9);
   sp1.splice(sp1.cbegin(), cxx14::tag<List>(sp5));
-  CHECK(sp5.empty() && sp1.front() == 9);
+  EXPECT_TRUE(sp5.empty() && sp1.front() == 9);
 
   // list(n)/resize(n)：默认构造元素，不要求可拷贝（C++14 口径）
   {
     typedef cxx14::list<DefaultOnly> DList;
     DList dl(static_cast<DList::size_type>(3));
-    CHECK(dl.size() == 3 && dl.front().v == 7);
+    EXPECT_TRUE(dl.size() == 3 && dl.front().v == 7);
     dl.resize(5);
-    CHECK(dl.size() == 5 && dl.back().v == 7);
+    EXPECT_TRUE(dl.size() == 5 && dl.back().v == 7);
     dl.resize(2);
-    CHECK(dl.size() == 2);
+    EXPECT_TRUE(dl.size() == 2);
   }
 
   // 分配器扩展拷贝构造 list(const list&, alloc)
@@ -1012,7 +996,7 @@ test_cxx14_interfaces()
     csrc.push_back(1);
     csrc.push_back(2);
     CList cdst(csrc, CountingAlloc<int>());
-    CHECK(cdst.size() == 2 && cdst.front() == 1 && cdst.back() == 2);
+    EXPECT_TRUE(cdst.size() == 2 && cdst.front() == 1 && cdst.back() == 2);
   }
 
   // 分配器扩展移动构造 list(tag<list>, alloc)：分配器相等 -> O(1) 窃取
@@ -1023,9 +1007,9 @@ test_cxx14_interfaces()
     csrc.push_back(4);
     long alloc_before = g_alloc_count;
     CList cmv(cxx14::move(csrc), CountingAlloc<int>());
-    CHECK(cmv.size() == 2 && csrc.empty());
-    CHECK(cmv.front() == 3 && cmv.back() == 4);
-    CHECK(g_alloc_count == alloc_before); // 未分配节点：节点窃取
+    EXPECT_TRUE(cmv.size() == 2 && csrc.empty());
+    EXPECT_TRUE(cmv.front() == 3 && cmv.back() == 4);
+    EXPECT_TRUE(g_alloc_count == alloc_before); // 未分配节点：节点窃取
   }
 
   // 分配器扩展移动构造 / 移动赋值：分配器不等 -> 逐元素移动（move_if_noexcept
@@ -1036,32 +1020,16 @@ test_cxx14_interfaces()
     s1.push_back(10);
     s1.push_back(20);
     SList s2(cxx14::move(s1), StatefulAlloc<int>(2));
-    CHECK(s2.size() == 2 && s2.front() == 10 && s2.back() == 20);
-    CHECK(s1.size() == 2); // 源表节点保留
+    EXPECT_TRUE(s2.size() == 2 && s2.front() == 10 && s2.back() == 20);
+    EXPECT_TRUE(s1.size() == 2); // 源表节点保留
 
     SList s3(StatefulAlloc<int>(3));
     s3.push_back(99);
     s3 = cxx14::move(s2); // 分配器 3 != 2：逐元素移动/赋值
-    CHECK(s3.size() == 2 && s3.front() == 10 && s3.back() == 20);
-    CHECK(s2.size() == 2);
+    EXPECT_TRUE(s3.size() == 2 && s3.front() == 10 && s3.back() == 20);
+    EXPECT_TRUE(s2.size() == 2);
     (void)g_dealloc_count;
   }
 }
 
-int
-main()
-{
-  test_basic_api();
-  test_iterator_stability();
-  test_exception_and_alloc();
-  test_move_only();
-  test_random_diff();
-  test_cxx14_interfaces();
-  if (g_fail == 0)
-    {
-      std::printf("container_list_test: all checks passed\n");
-      return 0;
-    }
-  std::printf("container_list_test: %d failures\n", g_fail);
-  return 1;
-}
+

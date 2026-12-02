@@ -7,6 +7,7 @@
 // 比较运算符、异常安全（分配失败/元素拷贝抛出）、分配计数配平、
 // 有状态/不可默认构造比较器、键不可拷贝时的 tag 移动、随机操作序列对照模型。
 
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstdio>
@@ -18,20 +19,6 @@
 
 namespace
 {
-int g_fails = 0;
-int g_checks = 0;
-
-void
-check_impl(bool ok, int line, const char *what)
-{
-  ++g_checks;
-  if (!ok)
-    {
-      std::printf("FAIL set_test.cpp:%d: %s\n", line, what);
-      ++g_fails;
-    }
-}
-#define CHECK(cond) check_impl((cond), __LINE__, #cond)
 
 unsigned long g_rand = 0x9e3779b9UL;
 unsigned
@@ -236,9 +223,10 @@ model_erase(std::vector<int> &m, int v)
 }
 } // namespace
 
-int
-main()
+
+TEST(ContainerSet, main_cases)
 {
+
   // ------------- 类型别名/静态性质 -------------
   {
     typedef cxx14::set<int> S;
@@ -273,47 +261,47 @@ main()
     S::iterator i = S::iterator();
     S::const_iterator ci = i;
     (void)ci;
-    CHECK(sizeof(S::size_type) == sizeof(std::size_t));
+    EXPECT_TRUE(sizeof(S::size_type) == sizeof(std::size_t));
   }
 
   // ------------- 构造族 -------------
   {
     cxx14::set<int> a;
-    CHECK(a.empty() && a.size() == 0 && a.begin() == a.end());
+    EXPECT_TRUE(a.empty() && a.size() == 0 && a.begin() == a.end());
 
     cxx14::set<int> b((cxx14::detail::container::less<int>()));
-    CHECK(b.empty());
+    EXPECT_TRUE(b.empty());
 
     cxx14::set<int> c((cxx14::detail::container::less<int>()),
                       cxx14::set<int>::allocator_type());
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
 
     int arr[5] = { 3, 1, 4, 1, 5 };
     cxx14::set<int> d(arr, arr + 5);
-    CHECK(d.size() == 4 && *d.begin() == 1);
+    EXPECT_TRUE(d.size() == 4 && *d.begin() == 1);
 
     cxx14::set<int> e(arr, arr + 5, (cxx14::detail::container::less<int>()));
-    CHECK(e.size() == 4);
+    EXPECT_TRUE(e.size() == 4);
 
     cxx14::set<int> f(e);
-    CHECK(f == e);
+    EXPECT_TRUE(f == e);
 
     cxx14::set<int> g(cxx14::move(f));
-    CHECK(g == e && f.empty());
+    EXPECT_TRUE(g == e && f.empty());
     f.insert(9); // 源容器可复用
-    CHECK(f.size() == 1);
+    EXPECT_TRUE(f.size() == 1);
 
     cxx14::set<int> h((cxx14::set<int>::allocator_type()));
-    CHECK(h.empty());
+    EXPECT_TRUE(h.empty());
 
     cxx14::set<int> i(e, cxx14::set<int>::allocator_type());
-    CHECK(i == e);
+    EXPECT_TRUE(i == e);
 
     cxx14::set<int> j(cxx14::move(i), cxx14::set<int>::allocator_type());
-    CHECK(j == e && i.empty());
+    EXPECT_TRUE(j == e && i.empty());
 
     cxx14::set<int> k(arr, arr + 5, cxx14::set<int>::allocator_type());
-    CHECK(k.size() == 4);
+    EXPECT_TRUE(k.size() == 4);
   }
 
   // ------------- 赋值 -------------
@@ -323,20 +311,20 @@ main()
     a.insert(2);
     cxx14::set<int> b;
     b = a;
-    CHECK(b == a);
+    EXPECT_TRUE(b == a);
     cxx14::set<int> c;
     c = cxx14::move(b);
-    CHECK(c == a && b.empty());
+    EXPECT_TRUE(c == a && b.empty());
     c = cxx14::move(c); // 自 tag 移动：不变
-    CHECK(c == a);
+    EXPECT_TRUE(c == a);
   }
 
   // ------------- 观察器 -------------
   {
     cxx14::set<int> s;
-    CHECK(s.key_comp()(1, 2));
-    CHECK(s.value_comp()(1, 2));
-    CHECK(s.get_allocator() == cxx14::set<int>::allocator_type());
+    EXPECT_TRUE(s.key_comp()(1, 2));
+    EXPECT_TRUE(s.value_comp()(1, 2));
+    EXPECT_TRUE(s.get_allocator() == cxx14::set<int>::allocator_type());
   }
 
   // ------------- 迭代器（顺序/reverse/cbegin 族） -------------
@@ -348,68 +336,68 @@ main()
 
     int expect = 1;
     for (cxx14::set<int>::iterator i = s.begin(); i != s.end(); ++i)
-      CHECK(*i == expect++);
-    CHECK(expect == 6);
+      EXPECT_TRUE(*i == expect++);
+    EXPECT_TRUE(expect == 6);
 
     expect = 5;
     for (cxx14::set<int>::reverse_iterator i = s.rbegin(); i != s.rend(); ++i)
-      CHECK(*i == expect--);
-    CHECK(expect == 0);
+      EXPECT_TRUE(*i == expect--);
+    EXPECT_TRUE(expect == 0);
 
-    CHECK(s.cbegin() == s.begin());
-    CHECK(s.cend() == s.end());
-    CHECK(*s.crbegin() == *s.rbegin());
+    EXPECT_TRUE(s.cbegin() == s.begin());
+    EXPECT_TRUE(s.cend() == s.end());
+    EXPECT_TRUE(*s.crbegin() == *s.rbegin());
 
     const cxx14::set<int> &cs = s;
-    CHECK(cs.begin() != cs.end());
-    CHECK(cs.find(3) != cs.end());
-    CHECK(cs.count(3) == 1);
-    CHECK(*cs.lower_bound(3) == 3);
-    CHECK(*cs.upper_bound(3) == 4);
+    EXPECT_TRUE(cs.begin() != cs.end());
+    EXPECT_TRUE(cs.find(3) != cs.end());
+    EXPECT_TRUE(cs.count(3) == 1);
+    EXPECT_TRUE(*cs.lower_bound(3) == 3);
+    EXPECT_TRUE(*cs.upper_bound(3) == 4);
     cxx14::pair<cxx14::set<int>::const_iterator,
                 cxx14::set<int>::const_iterator>
       er = cs.equal_range(3);
-    CHECK(er.first == cs.find(3));
-    CHECK(++er.first == er.second);
+    EXPECT_TRUE(er.first == cs.find(3));
+    EXPECT_TRUE(++er.first == er.second);
 
     // 迭代器删除：返回下一个
     cxx14::set<int>::iterator i2 = s.begin();
     cxx14::set<int>::iterator nxt = s.erase(i2);
-    CHECK(*nxt == 2);
-    CHECK(s.size() == 4);
+    EXPECT_TRUE(*nxt == 2);
+    EXPECT_TRUE(s.size() == 4);
   }
 
   // ------------- 插入 / emplace -------------
   {
     cxx14::set<int> s;
     cxx14::pair<cxx14::set<int>::iterator, bool> r = s.insert(10);
-    CHECK(r.second && *r.first == 10);
+    EXPECT_TRUE(r.second && *r.first == 10);
     r = s.insert(10);
-    CHECK(!r.second && s.size() == 1);
+    EXPECT_TRUE(!r.second && s.size() == 1);
 
     cxx14::set<int>::iterator h = s.insert(s.begin(), 5); // hint
-    CHECK(*h == 5 && s.size() == 2);
+    EXPECT_TRUE(*h == 5 && s.size() == 2);
 
     int arr[4] = { 7, 8, 9, 5 };
     s.insert(arr, arr + 4);
-    CHECK(s.size() == 5);
+    EXPECT_TRUE(s.size() == 5);
 
     int mv = 42;
     r = s.insert(cxx14::move(mv)); // tag 插入（拷贝载体）
-    CHECK(r.second && s.count(42) == 1 && mv == 42);
+    EXPECT_TRUE(r.second && s.count(42) == 1 && mv == 42);
 
     cxx14::pair<cxx14::set<int>::iterator, bool> e0 = s.emplace();
-    CHECK(e0.second && *e0.first == 0);
+    EXPECT_TRUE(e0.second && *e0.first == 0);
     cxx14::pair<cxx14::set<int>::iterator, bool> e1 = s.emplace(100);
-    CHECK(e1.second && *e1.first == 100);
+    EXPECT_TRUE(e1.second && *e1.first == 100);
     cxx14::set<PairKey> ps;
     cxx14::pair<cxx14::set<PairKey>::iterator, bool> p1 = ps.emplace(1, 2);
-    CHECK(p1.second && p1.first->a == 1 && p1.first->b == 2);
+    EXPECT_TRUE(p1.second && p1.first->a == 1 && p1.first->b == 2);
     ps.emplace_hint(ps.begin(), 3, 4);
-    CHECK(ps.size() == 2);
+    EXPECT_TRUE(ps.size() == 2);
 
     cxx14::set<int>::iterator eh = s.emplace_hint(s.begin(), 55);
-    CHECK(*eh == 55);
+    EXPECT_TRUE(*eh == 55);
   }
 
   // ------------- erase / clear / swap -------------
@@ -417,25 +405,25 @@ main()
     cxx14::set<int> s;
     for (int i = 0; i < 10; ++i)
       s.insert(i);
-    CHECK(s.erase(5) == 1);
-    CHECK(s.erase(5) == 0);
-    CHECK(s.erase(5) == 0);
+    EXPECT_TRUE(s.erase(5) == 1);
+    EXPECT_TRUE(s.erase(5) == 0);
+    EXPECT_TRUE(s.erase(5) == 0);
     cxx14::set<int>::iterator first = s.lower_bound(3);
     cxx14::set<int>::iterator last = s.lower_bound(7);
     cxx14::set<int>::iterator ret = s.erase(first, last);
-    CHECK(*ret == 7);
-    CHECK(s.count(3) == 0 && s.count(6) == 0 && s.count(7) == 1);
+    EXPECT_TRUE(*ret == 7);
+    EXPECT_TRUE(s.count(3) == 0 && s.count(6) == 0 && s.count(7) == 1);
     s.clear();
-    CHECK(s.empty() && s.begin() == s.end());
+    EXPECT_TRUE(s.empty() && s.begin() == s.end());
 
     cxx14::set<int> x;
     cxx14::set<int> y;
     x.insert(1);
     y.insert(2);
     x.swap(y);
-    CHECK(*x.begin() == 2 && *y.begin() == 1);
+    EXPECT_TRUE(*x.begin() == 2 && *y.begin() == 1);
     swap(x, y);
-    CHECK(*x.begin() == 1 && *y.begin() == 2);
+    EXPECT_TRUE(*x.begin() == 1 && *y.begin() == 2);
   }
 
   // ------------- 查找 / 比较运算符 -------------
@@ -447,24 +435,24 @@ main()
         a.insert(i);
         b.insert(i);
       }
-    CHECK(a == b);
-    CHECK(!(a != b));
-    CHECK(!(a < b) && !(a > b));
+    EXPECT_TRUE(a == b);
+    EXPECT_TRUE(!(a != b));
+    EXPECT_TRUE(!(a < b) && !(a > b));
     b.insert(5);
-    CHECK(a != b);
-    CHECK(a < b && b > a);
-    CHECK(a <= b && b >= a);
+    EXPECT_TRUE(a != b);
+    EXPECT_TRUE(a < b && b > a);
+    EXPECT_TRUE(a <= b && b >= a);
     cxx14::set<int> c(a);
-    CHECK(a <= c && a >= c);
+    EXPECT_TRUE(a <= c && a >= c);
 
-    CHECK(a.find(3) != a.end());
-    CHECK(a.find(9) == a.end());
-    CHECK(a.count(9) == 0);
-    CHECK(*a.lower_bound(2) == 2);
-    CHECK(*a.upper_bound(2) == 3);
+    EXPECT_TRUE(a.find(3) != a.end());
+    EXPECT_TRUE(a.find(9) == a.end());
+    EXPECT_TRUE(a.count(9) == 0);
+    EXPECT_TRUE(*a.lower_bound(2) == 2);
+    EXPECT_TRUE(*a.upper_bound(2) == 3);
     cxx14::pair<cxx14::set<int>::iterator, cxx14::set<int>::iterator> er
       = a.equal_range(2);
-    CHECK(er.first == a.find(2) && ++er.first == er.second);
+    EXPECT_TRUE(er.first == a.find(2) && ++er.first == er.second);
   }
 
   // ------------- 分配计数：构造/析构/拷贝/tag 移动/交换 配平 -------------
@@ -477,30 +465,30 @@ main()
       CS s;
       for (int i = 0; i < 50; ++i)
         s.insert(i);
-      CHECK(g_live_blocks > 0);
+      EXPECT_TRUE(g_live_blocks > 0);
       int live_before = g_live_blocks;
       int alloc_before = g_alloc_count;
 
       CS c(s); // 拷贝构造：N 个节点
-      CHECK(g_live_blocks >= live_before * 2);
+      EXPECT_TRUE(g_live_blocks >= live_before * 2);
 
       int live_mid = g_live_blocks;
       int alloc_mid = g_alloc_count;
       CS m(cxx14::move(c)); // tag 移动：O(1)，0 次分配
-      CHECK(g_alloc_count == alloc_mid);
-      CHECK(g_live_blocks == live_mid);
-      CHECK(c.empty());
+      EXPECT_TRUE(g_alloc_count == alloc_mid);
+      EXPECT_TRUE(g_live_blocks == live_mid);
+      EXPECT_TRUE(c.empty());
 
       CS n;
       n = cxx14::move(m); // tag 赋值：clear + swap
-      CHECK(n.size() == 50);
-      CHECK(g_alloc_count == alloc_mid);
+      EXPECT_TRUE(n.size() == 50);
+      EXPECT_TRUE(g_alloc_count == alloc_mid);
       n.swap(m); // 空树交换
-      CHECK(n.empty());
+      EXPECT_TRUE(n.empty());
       (void)alloc_before;
     }
-    CHECK(g_live_blocks == 0);
-    CHECK(g_alloc_count == g_dealloc_count);
+    EXPECT_TRUE(g_live_blocks == 0);
+    EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
   // ------------- 异常安全：分配失败，容器不变且无泄漏 -------------
@@ -524,16 +512,16 @@ main()
       {
         threw = true;
       }
-    CHECK(threw);
-    CHECK(s.size() == size_before);
-    CHECK(s.count(100) == 0);
-    CHECK(g_live_blocks == live_before);
+    EXPECT_TRUE(threw);
+    EXPECT_TRUE(s.size() == size_before);
+    EXPECT_TRUE(s.count(100) == 0);
+    EXPECT_TRUE(g_live_blocks == live_before);
     g_fail_after = -1;
     s.insert(100);
-    CHECK(s.count(100) == 1);
+    EXPECT_TRUE(s.count(100) == 1);
     s.clear();
-    CHECK(g_live_blocks == 0);
-    CHECK(g_alloc_count == g_dealloc_count);
+    EXPECT_TRUE(g_live_blocks == 0);
+    EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
   // ------------- 异常安全：元素拷贝构造抛出 -------------
@@ -562,11 +550,11 @@ main()
         threw = true;
       }
     g_throw_copy_after = -1;
-    CHECK(threw);
-    CHECK(s.size() == size_before);
-    CHECK(g_thrower_live == live_before);
+    EXPECT_TRUE(threw);
+    EXPECT_TRUE(s.size() == size_before);
+    EXPECT_TRUE(g_thrower_live == live_before);
     s.clear();
-    CHECK(g_thrower_live == 0);
+    EXPECT_TRUE(g_thrower_live == 0);
   }
 
   // ------------- 有状态/不可默认构造比较器：拷贝/tag 移动/交换保留状态 ----
@@ -575,33 +563,33 @@ main()
     s.insert(1);
     s.insert(3);
     s.insert(2);
-    CHECK(*s.begin() == 3); // 降序
-    CHECK(s.key_comp().id == 7);
+    EXPECT_TRUE(*s.begin() == 3); // 降序
+    EXPECT_TRUE(s.key_comp().id == 7);
     cxx14::set<int, StatefulComp> c(s);
-    CHECK(c.key_comp().id == 7 && c.key_comp().reverse);
+    EXPECT_TRUE(c.key_comp().id == 7 && c.key_comp().reverse);
     cxx14::set<int, StatefulComp> m(cxx14::move(c));
-    CHECK(m.key_comp().id == 7 && c.empty());
+    EXPECT_TRUE(m.key_comp().id == 7 && c.empty());
     cxx14::set<int, StatefulComp> n(StatefulComp(1, false));
     n.swap(m);
-    CHECK(n.key_comp().id == 7 && n.size() == 3);
-    CHECK(*n.begin() == 3);
+    EXPECT_TRUE(n.key_comp().id == 7 && n.size() == 3);
+    EXPECT_TRUE(*n.begin() == 3);
 
     cxx14::set<int, NoDefaultComp> nd(NoDefaultComp(3));
     nd.insert(1);
     cxx14::set<int, NoDefaultComp> nd2(nd);
-    CHECK(nd2.key_comp().id == 3);
+    EXPECT_TRUE(nd2.key_comp().id == 3);
     cxx14::set<int, NoDefaultComp> nd3(cxx14::move(nd2));
-    CHECK(nd3.key_comp().id == 3 && nd2.empty());
+    EXPECT_TRUE(nd3.key_comp().id == 3 && nd2.empty());
   }
 
   // ------------- 键不可拷贝：容器 tag 移动/赋值仍可用（不拷贝元素） ----
   {
     cxx14::set<NoCopyKey, NoCopyKeyLess> a;
     cxx14::set<NoCopyKey, NoCopyKeyLess> b(cxx14::move(a));
-    CHECK(b.empty());
+    EXPECT_TRUE(b.empty());
     cxx14::set<NoCopyKey, NoCopyKeyLess> c;
     c = cxx14::move(a);
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
   }
 
   // ------------- 随机操作序列对照有序 vector 模型 -------------
@@ -618,7 +606,7 @@ main()
               cxx14::pair<cxx14::set<int>::iterator, bool> r = s.insert(key);
               bool inserted = !model_has(model, key);
               model_insert(model, key);
-              CHECK(r.second == inserted);
+              EXPECT_TRUE(r.second == inserted);
               break;
             }
           case 1:
@@ -628,12 +616,12 @@ main()
               break;
             }
           case 2:
-            CHECK(s.erase(key) == (model_has(model, key) ? 1u : 0u));
+            EXPECT_TRUE(s.erase(key) == (model_has(model, key) ? 1u : 0u));
             model_erase(model, key);
             break;
           case 3:
-            CHECK(s.count(key) == (model_has(model, key) ? 1u : 0u));
-            CHECK((s.find(key) != s.end()) == model_has(model, key));
+            EXPECT_TRUE(s.count(key) == (model_has(model, key) ? 1u : 0u));
+            EXPECT_TRUE((s.find(key) != s.end()) == model_has(model, key));
             break;
           case 4:
             {
@@ -641,18 +629,24 @@ main()
                 = std::lower_bound(model.begin(), model.end(), key);
               bool ok = (s.lower_bound(key) == s.end()) == (lo == model.end());
               if (!ok)
-                CHECK(ok);
+                {
+                  EXPECT_TRUE(ok);
+                }
               if (lo != model.end())
-                CHECK(*s.lower_bound(key) == *lo);
+                {
+                  EXPECT_TRUE(*s.lower_bound(key) == *lo);
+                }
               break;
             }
           case 5:
             {
               std::vector<int>::iterator up
                 = std::upper_bound(model.begin(), model.end(), key);
-              CHECK((s.upper_bound(key) == s.end()) == (up == model.end()));
+              EXPECT_TRUE((s.upper_bound(key) == s.end()) == (up == model.end()));
               if (up != model.end())
-                CHECK(*s.upper_bound(key) == *up);
+                {
+                  EXPECT_TRUE(*s.upper_bound(key) == *up);
+                }
               break;
             }
           case 6:
@@ -667,7 +661,7 @@ main()
               std::size_t m = 0;
               for (cxx14::set<int>::iterator i = er.first; i != er.second; ++i)
                 ++m;
-              CHECK(m == n);
+              EXPECT_TRUE(m == n);
               break;
             }
           case 7:
@@ -680,18 +674,17 @@ main()
               }
             break;
           }
-        CHECK(s.size() == model.size());
+        EXPECT_TRUE(s.size() == model.size());
         if (s.size() == model.size())
           {
             std::size_t k = 0;
             for (cxx14::set<int>::iterator i = s.begin(); i != s.end();
                  ++i, ++k)
-              CHECK(*i == model[k]);
+              EXPECT_TRUE(*i == model[k]);
           }
       }
   }
 
-  std::printf(
-    "== container_set_test: %d checks, %d failures ==\n", g_checks, g_fails);
-  return g_fails == 0 ? 0 : 1;
+
 }
+

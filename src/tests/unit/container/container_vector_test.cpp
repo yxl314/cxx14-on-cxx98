@@ -1,4 +1,4 @@
-// src/tests/container_vector_test.cpp
+// src/tests/unit/container/container_vector_test.cpp
 // cxx14/container/vector.hpp 的 C++14 公开面自测 TU（纯 C++98）。
 //
 // 覆盖（按 GCC 6.4 <vector> 公开名逐项走查）：
@@ -22,9 +22,10 @@
 //  13) 基础对齐：C++14 operator new 保证的元素自然对齐；
 //  14) vector<bool>：位引用代理、位迭代器、flip、全部容器接口。
 //
-// 编译：g++/clang++ -std=c++98 -Wall -Wextra -pedantic -I src/include
-//           src/tests/container_vector_test.cpp -pthread
+// 构建：CMake 目标 cxx14_test_unit_container_container_vector_test
+//       （C++98 + vendored GoogleTest 1.8.1；原 CXX14_CHECK 已迁移为 TEST/EXPECT_TRUE）
 
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 /* 对齐查询用 CXX14_ALIGNOF 宏（__alignof__/__alignof 的跨后端写法；宏由
@@ -37,21 +38,6 @@
 
 namespace
 {
-
-int g_checks = 0;
-int g_failures = 0;
-
-#define CXX14_CHECK(cond)                                                      \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_failures;                                                        \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 // 编译期断言（C++98）：false 档类型不完整 -> sizeof 处编译失败。
 template <bool B>
@@ -396,8 +382,7 @@ struct many_args
 // ---------------------------------------------------------------------------
 // 1) 类型别名 + 迭代器类别
 // ---------------------------------------------------------------------------
-void
-test_type_aliases()
+TEST(ContainerVector, type_aliases)
 {
   typedef cxx14::vector<int> V;
   typedef cxx14::vector<long> VL;
@@ -455,35 +440,34 @@ struct int_input_it
 // ---------------------------------------------------------------------------
 // 2) 构造
 // ---------------------------------------------------------------------------
-void
-test_constructors()
+TEST(ContainerVector, constructors)
 {
   // 默认 / 分配器
   cxx14::vector<int> v0;
-  CXX14_CHECK(v0.size() == 0 && v0.capacity() == 0 && v0.empty());
+  EXPECT_TRUE(v0.size() == 0 && v0.capacity() == 0 && v0.empty());
   cxx14::vector<int> va((cxx14::vector<int>::allocator_type()));
-  CXX14_CHECK(va.empty());
+  EXPECT_TRUE(va.empty());
 
   // (n) 值初始化
   cxx14::vector<int> v1(6);
-  CXX14_CHECK(v1.size() == 6);
+  EXPECT_TRUE(v1.size() == 6);
   for (std::size_t i = 0; i < v1.size(); ++i)
-    CXX14_CHECK(v1[i] == 0);
+    EXPECT_TRUE(v1[i] == 0);
 
   // (n, value) / (n, value, alloc)
   cxx14::vector<int> v2(4, 7);
-  CXX14_CHECK(v2.size() == 4 && v2[0] == 7 && v2[3] == 7);
+  EXPECT_TRUE(v2.size() == 4 && v2[0] == 7 && v2[3] == 7);
   cxx14::vector<int> v3(3, 5, cxx14::vector<int>::allocator_type());
-  CXX14_CHECK(v3.size() == 3 && v3[2] == 5);
+  EXPECT_TRUE(v3.size() == 3 && v3[2] == 5);
 
   // (n, alloc)（C++14 签名）
   cxx14::vector<int> v3b(3, cxx14::vector<int>::allocator_type());
-  CXX14_CHECK(v3b.size() == 3 && v3b[0] == 0);
+  EXPECT_TRUE(v3b.size() == 3 && v3b[0] == 0);
 
   // 区间构造：向前迭代器
   int raw[5] = { 1, 2, 3, 4, 5 };
   cxx14::vector<int> v4(raw, raw + 5);
-  CXX14_CHECK(v4.size() == 5 && v4[0] == 1 && v4[4] == 5);
+  EXPECT_TRUE(v4.size() == 5 && v4[0] == 1 && v4[4] == 5);
 
   // 区间构造：输入迭代器语义（手写输入迭代器，见命名空间作用域
   // int_input_it）
@@ -492,37 +476,36 @@ test_constructors()
   int_input_it ie;
   ie.p = raw + 5;
   cxx14::vector<int> v5(ib, ie);
-  CXX14_CHECK(v5.size() == 5 && v5[3] == 4);
+  EXPECT_TRUE(v5.size() == 5 && v5[3] == 4);
 
   // 拷贝 / 拷贝 + allocator
   cxx14::vector<int> v6(v4);
-  CXX14_CHECK(v6 == v4);
+  EXPECT_TRUE(v6 == v4);
   cxx14::vector<int> v7(v4, cxx14::vector<int>::allocator_type());
-  CXX14_CHECK(v7 == v4);
+  EXPECT_TRUE(v7 == v4);
 
   // tag 移动（窃取存储，源变空）
   cxx14::vector<int> *heap_v4 = new cxx14::vector<int>(v4);
   const std::size_t old_cap = heap_v4->capacity();
   cxx14::vector<int> v8(cxx14::move(*heap_v4));
-  CXX14_CHECK(v8.size() == 5 && v8 == v4);
-  CXX14_CHECK(v8.capacity() == old_cap);
-  CXX14_CHECK(heap_v4->empty());
-  CXX14_CHECK(heap_v4->capacity() == 0);
+  EXPECT_TRUE(v8.size() == 5 && v8 == v4);
+  EXPECT_TRUE(v8.capacity() == old_cap);
+  EXPECT_TRUE(heap_v4->empty());
+  EXPECT_TRUE(heap_v4->capacity() == 0);
   delete heap_v4;
 
   // 分配器扩展 tag 移动构造（C++14 vector(vector&&, const allocator_type&)）
   cxx14::vector<int> *heap_v9 = new cxx14::vector<int>(v4);
   cxx14::vector<int> v9(cxx14::move(*heap_v9),
                         cxx14::vector<int>::allocator_type());
-  CXX14_CHECK(v9 == v4 && heap_v9->empty());
+  EXPECT_TRUE(v9 == v4 && heap_v9->empty());
   delete heap_v9;
 }
 
 // ---------------------------------------------------------------------------
 // 3) 赋值
 // ---------------------------------------------------------------------------
-void
-test_assignment()
+TEST(ContainerVector, assignment)
 {
   cxx14::vector<int> src;
   for (int i = 0; i < 6; ++i)
@@ -530,16 +513,16 @@ test_assignment()
 
   cxx14::vector<int> a;
   a = src;
-  CXX14_CHECK(a == src);
+  EXPECT_TRUE(a == src);
 
   cxx14::vector<int> b;
   b.assign(std::size_t(4), 9);
-  CXX14_CHECK(b.size() == 4 && b[0] == 9 && b[3] == 9);
+  EXPECT_TRUE(b.size() == 4 && b[0] == 9 && b[3] == 9);
 
   b.assign(src.begin(), src.end());
-  CXX14_CHECK(b == src);
+  EXPECT_TRUE(b == src);
   b.assign(src.begin() + 1, src.begin() + 3);
-  CXX14_CHECK(b.size() == 2 && b[0] == 1 && b[1] == 2);
+  EXPECT_TRUE(b.size() == 2 && b[0] == 1 && b[1] == 2);
 
   // 自赋值：有意测试（语义必须安全），clang++ 的 -Wself-assign-overloaded
   // 会在 -Werror 口径下拦下，这里局部抑制并注明理由。
@@ -551,125 +534,122 @@ test_assignment()
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #endif
-  CXX14_CHECK(b.size() == 2);
+  EXPECT_TRUE(b.size() == 2);
 
   // tag 移动赋值（源变空）
   cxx14::vector<int> c(cxx14::move(src));
-  CXX14_CHECK(src.empty());
+  EXPECT_TRUE(src.empty());
   cxx14::vector<int> d;
   d.push_back(42);
   d = cxx14::move(c);
-  CXX14_CHECK(c.empty());
-  CXX14_CHECK(d.size() == 6 && d[5] == 5);
+  EXPECT_TRUE(c.empty());
+  EXPECT_TRUE(d.size() == 6 && d[5] == 5);
 }
 
 // ---------------------------------------------------------------------------
 // 4) 迭代器
 // ---------------------------------------------------------------------------
-void
-test_iterators()
+TEST(ContainerVector, iterators)
 {
   cxx14::vector<int> v;
   for (int i = 0; i < 8; ++i)
     v.push_back(i * 10);
 
   // 正向
-  CXX14_CHECK(v.end() - v.begin() == 8);
-  CXX14_CHECK(*(v.begin() + 3) == 30);
-  CXX14_CHECK(v.begin()[2] == 20);
-  CXX14_CHECK(*(v.end() - 1) == 70);
+  EXPECT_TRUE(v.end() - v.begin() == 8);
+  EXPECT_TRUE(*(v.begin() + 3) == 30);
+  EXPECT_TRUE(v.begin()[2] == 20);
+  EXPECT_TRUE(*(v.end() - 1) == 70);
 
   cxx14::vector<int>::iterator it = v.begin();
   it += 2;
-  CXX14_CHECK(*it == 20);
+  EXPECT_TRUE(*it == 20);
   it -= 1;
-  CXX14_CHECK(*it == 10);
-  CXX14_CHECK(it < v.end() && it <= v.end() - 1);
-  CXX14_CHECK(it + 1 > it);
-  CXX14_CHECK(2 + v.begin() == v.begin() + 2);
+  EXPECT_TRUE(*it == 10);
+  EXPECT_TRUE(it < v.end() && it <= v.end() - 1);
+  EXPECT_TRUE(it + 1 > it);
+  EXPECT_TRUE(2 + v.begin() == v.begin() + 2);
 
   // const_iterator：隐式转换 + 比较 + 运算
   cxx14::vector<int>::const_iterator cit = v.begin();
-  CXX14_CHECK(*cit == 0);
-  CXX14_CHECK(cit + 7 == v.cend() - 1);
-  CXX14_CHECK(v.cbegin() != v.cend());
+  EXPECT_TRUE(*cit == 0);
+  EXPECT_TRUE(cit + 7 == v.cend() - 1);
+  EXPECT_TRUE(v.cbegin() != v.cend());
 
   // 反向
-  CXX14_CHECK(*v.rbegin() == 70);
-  CXX14_CHECK(*(v.rend() - 1) == 0);
-  CXX14_CHECK(*v.crbegin() == 70);
-  CXX14_CHECK(*(v.crend() - 1) == 0);
-  CXX14_CHECK(v.rbegin() + 2 == v.rend() - 6);
+  EXPECT_TRUE(*v.rbegin() == 70);
+  EXPECT_TRUE(*(v.rend() - 1) == 0);
+  EXPECT_TRUE(*v.crbegin() == 70);
+  EXPECT_TRUE(*(v.crend() - 1) == 0);
+  EXPECT_TRUE(v.rbegin() + 2 == v.rend() - 6);
 
   // 遍历并写回
   for (cxx14::vector<int>::iterator i = v.begin(); i != v.end(); ++i)
     *i += 1;
-  CXX14_CHECK(v[0] == 1 && v[7] == 71);
+  EXPECT_TRUE(v[0] == 1 && v[7] == 71);
 
   // 空容器
   cxx14::vector<int> e;
-  CXX14_CHECK(e.begin() == e.end());
-  CXX14_CHECK(e.cbegin() == e.cend());
-  CXX14_CHECK(e.rbegin() == e.rend());
+  EXPECT_TRUE(e.begin() == e.end());
+  EXPECT_TRUE(e.cbegin() == e.cend());
+  EXPECT_TRUE(e.rbegin() == e.rend());
 }
 
 // ---------------------------------------------------------------------------
 // 5) 容量
 // ---------------------------------------------------------------------------
-void
-test_capacity()
+TEST(ContainerVector, capacity)
 {
   cxx14::vector<int> v;
-  CXX14_CHECK(v.size() == 0 && v.empty());
-  CXX14_CHECK(v.max_size() > 0);
+  EXPECT_TRUE(v.size() == 0 && v.empty());
+  EXPECT_TRUE(v.max_size() > 0);
 
   for (int i = 0; i < 10; ++i)
     v.push_back(i);
-  CXX14_CHECK(v.size() == 10 && !v.empty());
-  CXX14_CHECK(v.capacity() >= 10);
+  EXPECT_TRUE(v.size() == 10 && !v.empty());
+  EXPECT_TRUE(v.capacity() >= 10);
 
   // resize 两版
   v.resize(4);
-  CXX14_CHECK(v.size() == 4 && v[3] == 3);
+  EXPECT_TRUE(v.size() == 4 && v[3] == 3);
   v.resize(6);
-  CXX14_CHECK(v.size() == 6 && v[5] == 0);
+  EXPECT_TRUE(v.size() == 6 && v[5] == 0);
   v.resize(9, 7);
-  CXX14_CHECK(v.size() == 9 && v[8] == 7);
+  EXPECT_TRUE(v.size() == 9 && v[8] == 7);
   v.resize(3);
-  CXX14_CHECK(v.size() == 3);
+  EXPECT_TRUE(v.size() == 3);
 
   // reserve / capacity / shrink_to_fit
   v.reserve(100);
-  CXX14_CHECK(v.capacity() >= 100);
+  EXPECT_TRUE(v.capacity() >= 100);
   v.resize(20, 1);
   v.shrink_to_fit();
-  CXX14_CHECK(v.capacity() == v.size());
+  EXPECT_TRUE(v.capacity() == v.size());
   const std::size_t cap = v.capacity();
   v.reserve(10); // 已足够：不缩小
-  CXX14_CHECK(v.capacity() == cap);
+  EXPECT_TRUE(v.capacity() == cap);
 
   v.clear();
-  CXX14_CHECK(v.empty() && v.size() == 0);
+  EXPECT_TRUE(v.empty() && v.size() == 0);
 }
 
 // ---------------------------------------------------------------------------
 // 6) 元素访问
 // ---------------------------------------------------------------------------
-void
-test_element_access()
+TEST(ContainerVector, element_access)
 {
   cxx14::vector<int> v;
   for (int i = 0; i < 5; ++i)
     v.push_back(i * 2);
 
-  CXX14_CHECK(v[0] == 0 && v[4] == 8);
-  CXX14_CHECK(v.at(0) == 0 && v.at(4) == 8);
-  CXX14_CHECK(v.front() == 0 && v.back() == 8);
-  CXX14_CHECK(v.data() == &v[0] && v.data() + 5 == &v[0] + 5);
+  EXPECT_TRUE(v[0] == 0 && v[4] == 8);
+  EXPECT_TRUE(v.at(0) == 0 && v.at(4) == 8);
+  EXPECT_TRUE(v.front() == 0 && v.back() == 8);
+  EXPECT_TRUE(v.data() == &v[0] && v.data() + 5 == &v[0] + 5);
 
   const cxx14::vector<int> &cv = v;
-  CXX14_CHECK(cv[1] == 2 && cv.at(1) == 2 && cv.front() == 0 && cv.back() == 8);
-  CXX14_CHECK(cv.data() == &cv[0]);
+  EXPECT_TRUE(cv[1] == 2 && cv.at(1) == 2 && cv.front() == 0 && cv.back() == 8);
+  EXPECT_TRUE(cv.data() == &cv[0]);
 
   // at 越界：const 与非 const 两版
   bool threw = false;
@@ -681,7 +661,7 @@ test_element_access()
     {
       threw = true;
     }
-  CXX14_CHECK(threw);
+  EXPECT_TRUE(threw);
   threw = false;
   try
     {
@@ -691,113 +671,111 @@ test_element_access()
     {
       threw = true;
     }
-  CXX14_CHECK(threw);
+  EXPECT_TRUE(threw);
 }
 
 // ---------------------------------------------------------------------------
 // 7) 修改器
 // ---------------------------------------------------------------------------
-void
-test_modifiers()
+TEST(ContainerVector, modifiers)
 {
   cxx14::vector<int> v;
   v.push_back(1);
   v.push_back(2);
-  CXX14_CHECK(v.size() == 2 && v[1] == 2);
+  EXPECT_TRUE(v.size() == 2 && v[1] == 2);
 
   int tmp = 3;
   v.push_back(cxx14::move(tmp)); // int 走拷贝分支
-  CXX14_CHECK(v.size() == 3 && v[2] == 3);
+  EXPECT_TRUE(v.size() == 3 && v[2] == 3);
 
   v.pop_back();
-  CXX14_CHECK(v.size() == 2);
+  EXPECT_TRUE(v.size() == 2);
 
   // insert 单元素（iterator / const_iterator / tag）
   v.insert(v.begin(), 0);
-  CXX14_CHECK(v.size() == 3 && v[0] == 0);
+  EXPECT_TRUE(v.size() == 3 && v[0] == 0);
   v.insert(v.cbegin() + 2, 99);
-  CXX14_CHECK(v.size() == 4 && v[2] == 99);
+  EXPECT_TRUE(v.size() == 4 && v[2] == 99);
 
   // insert fill / range
   cxx14::vector<int> f;
   f.push_back(1);
   f.push_back(2);
   f.insert(f.begin(), std::size_t(3), 8);
-  CXX14_CHECK(f.size() == 5 && f[0] == 8 && f[1] == 8 && f[2] == 8);
+  EXPECT_TRUE(f.size() == 5 && f[0] == 8 && f[1] == 8 && f[2] == 8);
   f.insert(f.end(), std::size_t(2), 4);
-  CXX14_CHECK(f.size() == 7 && f[6] == 4);
+  EXPECT_TRUE(f.size() == 7 && f[6] == 4);
 
   const int raw[3] = { 11, 12, 13 };
   f.insert(f.begin() + 1, raw, raw + 3);
-  CXX14_CHECK(f.size() == 10 && f[1] == 11 && f[3] == 13);
+  EXPECT_TRUE(f.size() == 10 && f[1] == 11 && f[3] == 13);
   f.insert(f.end(), raw, raw + 3);
-  CXX14_CHECK(f.size() == 13 && f[12] == 13);
+  EXPECT_TRUE(f.size() == 13 && f[12] == 13);
 
   // insert 到尾部/中间扩容
   cxx14::vector<int> g;
   for (int i = 0; i < 20; ++i)
     g.push_back(i);
   g.insert(g.begin() + 10, 100);
-  CXX14_CHECK(g.size() == 21 && g[10] == 100 && g[11] == 10);
+  EXPECT_TRUE(g.size() == 21 && g[10] == 100 && g[11] == 10);
   g.insert(g.begin(), 200);
-  CXX14_CHECK(g[0] == 200 && g.size() == 22);
+  EXPECT_TRUE(g[0] == 200 && g.size() == 22);
 
   // erase 单点 / 区间
   cxx14::vector<int>::iterator e = g.erase(g.begin());
-  CXX14_CHECK(e == g.begin());
-  CXX14_CHECK(g.size() == 21);
+  EXPECT_TRUE(e == g.begin());
+  EXPECT_TRUE(g.size() == 21);
   e = g.erase(g.begin() + 2, g.begin() + 5);
-  CXX14_CHECK(g.size() == 18);
-  CXX14_CHECK(e == g.begin() + 2);
+  EXPECT_TRUE(g.size() == 18);
+  EXPECT_TRUE(e == g.begin() + 2);
   g.erase(g.begin(), g.begin());
-  CXX14_CHECK(g.size() == 18);
+  EXPECT_TRUE(g.size() == 18);
   g.erase(g.end(), g.end());
-  CXX14_CHECK(g.size() == 18);
+  EXPECT_TRUE(g.size() == 18);
 
   // swap / 自由 swap
   cxx14::vector<int> a(3, 1), b(4, 2);
   int *adata = a.data();
   a.swap(b);
-  CXX14_CHECK(a.size() == 4 && a[0] == 2);
-  CXX14_CHECK(b.size() == 3 && b[0] == 1);
-  CXX14_CHECK(b.data() == adata);
+  EXPECT_TRUE(a.size() == 4 && a[0] == 2);
+  EXPECT_TRUE(b.size() == 3 && b[0] == 1);
+  EXPECT_TRUE(b.data() == adata);
   cxx14::swap(a, b);
-  CXX14_CHECK(a.size() == 3 && b.size() == 4);
+  EXPECT_TRUE(a.size() == 3 && b.size() == 4);
 
   // emplace_back / emplace 0~8 元
   cxx14::vector<many_args> m;
   m.emplace_back(1, 2, 3, 4, 5, 6, 7, 8);
-  CXX14_CHECK(m.size() == 1 && m[0].a1 == 1 && m[0].a8 == 8);
+  EXPECT_TRUE(m.size() == 1 && m[0].a1 == 1 && m[0].a8 == 8);
   cxx14::vector<int> ei;
   ei.emplace_back();
-  CXX14_CHECK(ei.size() == 1 && ei[0] == 0);
+  EXPECT_TRUE(ei.size() == 1 && ei[0] == 0);
   ei.emplace_back(5);
-  CXX14_CHECK(ei[1] == 5);
+  EXPECT_TRUE(ei[1] == 5);
   ei.emplace(ei.begin(), 3);
-  CXX14_CHECK(ei.size() == 3 && ei[0] == 3 && ei[2] == 5);
+  EXPECT_TRUE(ei.size() == 3 && ei[0] == 3 && ei[2] == 5);
   ei.emplace(ei.end(), 9);
-  CXX14_CHECK(ei.back() == 9);
+  EXPECT_TRUE(ei.back() == 9);
 
   cxx14::vector<many_args> m2;
   m2.push_back(m[0]);
   m2.push_back(m[0]);
   m2.emplace(m2.begin() + 1, 1, 2, 3, 4, 5, 6, 7, 8);
-  CXX14_CHECK(m2.size() == 3 && m2[1].a8 == 8);
+  EXPECT_TRUE(m2.size() == 3 && m2[1].a8 == 8);
 
   // C++14 口径复核：emplace / tag-insert 的 const_iterator 形参（cbegin 可用）
   ei.emplace(ei.cbegin() + 1, 7);
-  CXX14_CHECK(ei.size() == 5 && ei[0] == 3 && ei[1] == 7 && ei[2] == 0
+  EXPECT_TRUE(ei.size() == 5 && ei[0] == 3 && ei[1] == 7 && ei[2] == 0
               && ei[4] == 9);
   int moved_val = 21;
   ei.insert(ei.cbegin() + 2, cxx14::move(moved_val));
-  CXX14_CHECK(ei.size() == 6 && ei[2] == 21);
+  EXPECT_TRUE(ei.size() == 6 && ei[2] == 21);
 }
 
 // ---------------------------------------------------------------------------
 // 8) 比较运算
 // ---------------------------------------------------------------------------
-void
-test_comparisons()
+TEST(ContainerVector, comparisons)
 {
   cxx14::vector<int> a, b;
   a.push_back(1);
@@ -805,23 +783,22 @@ test_comparisons()
   b.push_back(1);
   b.push_back(2);
 
-  CXX14_CHECK(a == b && !(a != b));
-  CXX14_CHECK(!(a < b) && a <= b && a >= b && !(a > b));
+  EXPECT_TRUE(a == b && !(a != b));
+  EXPECT_TRUE(!(a < b) && a <= b && a >= b && !(a > b));
 
   b.push_back(0);
-  CXX14_CHECK(a != b);
-  CXX14_CHECK(a < b && b > a && a <= b && b >= a);
+  EXPECT_TRUE(a != b);
+  EXPECT_TRUE(a < b && b > a && a <= b && b >= a);
 
   cxx14::vector<int> e1, e2;
-  CXX14_CHECK(e1 == e2);
-  CXX14_CHECK(!(e1 < e2));
+  EXPECT_TRUE(e1 == e2);
+  EXPECT_TRUE(!(e1 < e2));
 }
 
 // ---------------------------------------------------------------------------
 // 9) 计数分配器
 // ---------------------------------------------------------------------------
-void
-test_allocator_aware()
+TEST(ContainerVector, allocator_aware)
 {
   typedef cxx14::vector<int, counting_allocator<int> > V;
 
@@ -830,13 +807,13 @@ test_allocator_aware()
     V v((counting_allocator<int>(1)));
     for (int i = 0; i < 100; ++i)
       v.push_back(i);
-    CXX14_CHECK(v.size() == 100);
-    CXX14_CHECK(v.get_allocator().id == 1);
-    CXX14_CHECK(alloc_stats::allocs > 0);
-    CXX14_CHECK(alloc_stats::deallocs < alloc_stats::allocs);
+    EXPECT_TRUE(v.size() == 100);
+    EXPECT_TRUE(v.get_allocator().id == 1);
+    EXPECT_TRUE(alloc_stats::allocs > 0);
+    EXPECT_TRUE(alloc_stats::deallocs < alloc_stats::allocs);
   }
-  CXX14_CHECK(alloc_stats::allocs == alloc_stats::deallocs);
-  CXX14_CHECK(alloc_stats::bytes > 0);
+  EXPECT_TRUE(alloc_stats::allocs == alloc_stats::deallocs);
+  EXPECT_TRUE(alloc_stats::bytes > 0);
 
   // 拷贝构造：用 select_on_container_copy_construction（默认返回同一分配器）
   alloc_stats::reset();
@@ -845,36 +822,35 @@ test_allocator_aware()
     for (int i = 0; i < 10; ++i)
       a.push_back(i);
     V b(a);
-    CXX14_CHECK(b.size() == 10 && b == a);
-    CXX14_CHECK(b.get_allocator().id == 2);
+    EXPECT_TRUE(b.size() == 10 && b == a);
+    EXPECT_TRUE(b.get_allocator().id == 2);
     // 拷贝 + allocator 构造
     V c(a, counting_allocator<int>(3));
-    CXX14_CHECK(c == a && c.get_allocator().id == 3);
+    EXPECT_TRUE(c == a && c.get_allocator().id == 3);
   }
-  CXX14_CHECK(alloc_stats::allocs == alloc_stats::deallocs);
+  EXPECT_TRUE(alloc_stats::allocs == alloc_stats::deallocs);
 
   // 分配失败路径：只验证计数不变（vector 构造中抛出 bad_alloc 的情形）
   alloc_stats::reset();
   {
     V d;
-    CXX14_CHECK(d.capacity() == 0);
+    EXPECT_TRUE(d.capacity() == 0);
   }
-  CXX14_CHECK(alloc_stats::allocs == 0 && alloc_stats::deallocs == 0);
+  EXPECT_TRUE(alloc_stats::allocs == 0 && alloc_stats::deallocs == 0);
 }
 
 // ---------------------------------------------------------------------------
 // 10) 生命周期计数
 // ---------------------------------------------------------------------------
-void
-test_lifecycle()
+TEST(ContainerVector, lifecycle)
 {
   life_stats::reset();
   {
     cxx14::vector<tracked> v;
     for (int i = 0; i < 50; ++i)
       v.push_back(tracked(i));
-    CXX14_CHECK(v.size() == 50);
-    CXX14_CHECK(life_stats::alive > 0);
+    EXPECT_TRUE(v.size() == 50);
+    EXPECT_TRUE(life_stats::alive > 0);
 
     v.insert(v.begin() + 10, tracked(1000));
     v.erase(v.begin());
@@ -883,27 +859,26 @@ test_lifecycle()
     v.shrink_to_fit();
 
     cxx14::vector<tracked> copy(v);
-    CXX14_CHECK(copy.size() == v.size());
+    EXPECT_TRUE(copy.size() == v.size());
     cxx14::vector<tracked> moved(cxx14::move(copy));
-    CXX14_CHECK(copy.empty());
-    CXX14_CHECK(moved.size() == v.size());
+    EXPECT_TRUE(copy.empty());
+    EXPECT_TRUE(moved.size() == v.size());
   }
-  CXX14_CHECK(life_stats::alive == 0);
-  CXX14_CHECK(life_stats::ctor > 0);
+  EXPECT_TRUE(life_stats::alive == 0);
+  EXPECT_TRUE(life_stats::ctor > 0);
 }
 
 // ---------------------------------------------------------------------------
 // 11) 异常安全
 // ---------------------------------------------------------------------------
-void
-test_exception_safety()
+TEST(ContainerVector, exception_safety)
 {
   // 情形 A：扩容搬迁已有元素时抛异常 -> 原容器不变
   throwing::reset_life();
   cxx14::vector<throwing> v;
   for (int i = 0; i < 4; ++i)
     v.push_back(throwing(i));
-  CXX14_CHECK(v.size() == 4);
+  EXPECT_TRUE(v.size() == 4);
   const std::size_t size_before = v.size();
   const long alive_before = throwing::alive;
 
@@ -918,11 +893,11 @@ test_exception_safety()
     {
       threw = true;
     }
-  CXX14_CHECK(threw);
-  CXX14_CHECK(v.size() == size_before); // 强保证：push_back 失败不改变容器
+  EXPECT_TRUE(threw);
+  EXPECT_TRUE(v.size() == size_before); // 强保证：push_back 失败不改变容器
   for (std::size_t i = 0; i < v.size(); ++i)
-    CXX14_CHECK(v[i].v == static_cast<int>(i));
-  CXX14_CHECK(throwing::alive == alive_before);
+    EXPECT_TRUE(v[i].v == static_cast<int>(i));
+  EXPECT_TRUE(throwing::alive == alive_before);
 
   // 情形 B：插入时抛异常 -> 容器仍可用且无泄漏（注意：v 仍持有 4 个元素，
   // 不再清零 alive，否则最后 alive==0 检查会被 v 的析构带成负数）
@@ -940,22 +915,21 @@ test_exception_safety()
     {
       threw = true;
     }
-  CXX14_CHECK(threw);
-  CXX14_CHECK(w.size() >= 8); // 基本保证：至少原有元素仍有效
+  EXPECT_TRUE(threw);
+  EXPECT_TRUE(w.size() >= 8); // 基本保证：至少原有元素仍有效
   for (std::size_t i = 0; i < 8 && i < w.size(); ++i)
-    CXX14_CHECK(w[i].v >= 0);
+    EXPECT_TRUE(w[i].v >= 0);
 
   // 情形 C：析构清空 -> alive 归零
   w.clear();
   v.clear();
-  CXX14_CHECK(throwing::alive == 0);
+  EXPECT_TRUE(throwing::alive == 0);
 }
 
 // ---------------------------------------------------------------------------
 // 12) 仅 tag 可移动元素
 // ---------------------------------------------------------------------------
-void
-test_move_only()
+TEST(ContainerVector, move_only)
 {
   cxx14::vector<move_only> v;
   for (int i = 0; i < 20; ++i) // 触发多次扩容
@@ -963,18 +937,18 @@ test_move_only()
       move_only t(i);
       v.push_back(cxx14::move(t));
     }
-  CXX14_CHECK(v.size() == 20);
+  EXPECT_TRUE(v.size() == 20);
   for (int i = 0; i < 20; ++i)
-    CXX14_CHECK(v[static_cast<std::size_t>(i)].v == i);
+    EXPECT_TRUE(v[static_cast<std::size_t>(i)].v == i);
 
   move_only e(100);
   v.emplace_back(101);
   v.push_back(cxx14::move(e));
-  CXX14_CHECK(v.size() == 22 && v[20].v == 101 && v[21].v == 100);
+  EXPECT_TRUE(v.size() == 22 && v[20].v == 101 && v[21].v == 100);
 
   cxx14::vector<move_only> moved(cxx14::move(v));
-  CXX14_CHECK(v.empty());
-  CXX14_CHECK(moved.size() == 22 && moved[0].v == 0);
+  EXPECT_TRUE(v.empty());
+  EXPECT_TRUE(moved.size() == 22 && moved[0].v == 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -985,56 +959,54 @@ test_move_only()
 // vector 不承诺，本移植也不模拟。这里只验证 C++14 口径：元素地址与
 // data() 满足元素自身的自然对齐，不对过对齐动态存储做未定义行为假设。
 // ---------------------------------------------------------------------------
-void
-test_alignment()
+TEST(ContainerVector, alignment)
 {
   cxx14::vector<double> vd;
   for (int i = 0; i < 10; ++i)
     vd.push_back(static_cast<double>(i));
-  CXX14_CHECK(vd.size() == 10);
+  EXPECT_TRUE(vd.size() == 10);
   const std::size_t __ad = CXX14_ALIGNOF(double);
   for (std::size_t i = 0; i < vd.size(); ++i)
-    CXX14_CHECK(reinterpret_cast<std::size_t>(&vd[i]) % __ad == 0);
-  CXX14_CHECK(reinterpret_cast<std::size_t>(vd.data()) % __ad == 0);
+    EXPECT_TRUE(reinterpret_cast<std::size_t>(&vd[i]) % __ad == 0);
+  EXPECT_TRUE(reinterpret_cast<std::size_t>(vd.data()) % __ad == 0);
 
   cxx14::vector<long double> vl;
   for (int i = 0; i < 10; ++i)
     vl.push_back(static_cast<long double>(i));
-  CXX14_CHECK(vl.size() == 10);
+  EXPECT_TRUE(vl.size() == 10);
   const std::size_t __al = CXX14_ALIGNOF(long double);
   for (std::size_t i = 0; i < vl.size(); ++i)
-    CXX14_CHECK(reinterpret_cast<std::size_t>(&vl[i]) % __al == 0);
-  CXX14_CHECK(reinterpret_cast<std::size_t>(vl.data()) % __al == 0);
+    EXPECT_TRUE(reinterpret_cast<std::size_t>(&vl[i]) % __al == 0);
+  EXPECT_TRUE(reinterpret_cast<std::size_t>(vl.data()) % __al == 0);
 }
 
 // ---------------------------------------------------------------------------
 // 14) vector<bool>
 // ---------------------------------------------------------------------------
-void
-test_vector_bool()
+TEST(ContainerVector, vector_bool)
 {
   typedef cxx14::vector<bool> BV;
 
   BV b;
-  CXX14_CHECK(b.empty() && b.size() == 0 && b.capacity() == 0);
+  EXPECT_TRUE(b.empty() && b.size() == 0 && b.capacity() == 0);
 
   for (int i = 0; i < 20; ++i)
     b.push_back(i % 3 == 0);
-  CXX14_CHECK(b.size() == 20);
-  CXX14_CHECK(b[0] && !b[1] && !b[2] && b[3] && b[18]);
-  CXX14_CHECK(b.front() && !b[1]);
-  CXX14_CHECK(b.back() == (19 % 3 == 0));
+  EXPECT_TRUE(b.size() == 20);
+  EXPECT_TRUE(b[0] && !b[1] && !b[2] && b[3] && b[18]);
+  EXPECT_TRUE(b.front() && !b[1]);
+  EXPECT_TRUE(b.back() == (19 % 3 == 0));
 
   // 位引用代理：赋值 bool / 赋值 reference / 转 bool / flip
   BV::reference r = b[1];
-  CXX14_CHECK(!bool(r));
+  EXPECT_TRUE(!bool(r));
   r = true;
-  CXX14_CHECK(b[1]);
+  EXPECT_TRUE(b[1]);
   b[2] = true;
-  CXX14_CHECK(b[2]);
+  EXPECT_TRUE(b[2]);
   BV::reference r2 = b[0];
   r2 = r; // reference 赋值（按位拷贝）
-  CXX14_CHECK(b[0]);
+  EXPECT_TRUE(b[0]);
 
   bool threw = false;
   try
@@ -1045,84 +1017,84 @@ test_vector_bool()
     {
       threw = true;
     }
-  CXX14_CHECK(threw);
-  CXX14_CHECK(b.at(0));
+  EXPECT_TRUE(threw);
+  EXPECT_TRUE(b.at(0));
 
   // flip 单点/整体
   b.flip();
-  CXX14_CHECK(!b[0]);
+  EXPECT_TRUE(!b[0]);
   b.flip();
-  CXX14_CHECK(b[0]);
+  EXPECT_TRUE(b[0]);
   BV::swap(r, r2); // 静态 swap(reference, reference)
   (void)r;
   (void)r2;
 
   // 迭代器（位迭代器随机访问）
-  CXX14_CHECK(b.end() - b.begin() == 20);
-  CXX14_CHECK(*(b.begin() + 3));
-  CXX14_CHECK(b.begin()[1] == b[1]);
-  CXX14_CHECK(*(b.rbegin()) == b[19]);
-  CXX14_CHECK(b.cbegin() != b.cend());
-  CXX14_CHECK(*b.crbegin() == b[19]);
+  EXPECT_TRUE(b.end() - b.begin() == 20);
+  EXPECT_TRUE(*(b.begin() + 3));
+  EXPECT_TRUE(b.begin()[1] == b[1]);
+  EXPECT_TRUE(*(b.rbegin()) == b[19]);
+  EXPECT_TRUE(b.cbegin() != b.cend());
+  EXPECT_TRUE(*b.crbegin() == b[19]);
 
   // insert / erase / resize / reserve / capacity
   BV c;
   c.push_back(true);
   c.push_back(false);
   c.insert(c.begin(), true);
-  CXX14_CHECK(c.size() == 3 && c[0] && c[1] && !c[2]);
+  EXPECT_TRUE(c.size() == 3 && c[0] && c[1] && !c[2]);
   c.insert(c.begin() + 1, std::size_t(2), true);
-  CXX14_CHECK(c.size() == 5 && c[1] && c[2] && c[3] && !c[4]);
+  EXPECT_TRUE(c.size() == 5 && c[1] && c[2] && c[3] && !c[4]);
   c.erase(c.begin());
-  CXX14_CHECK(c.size() == 4);
+  EXPECT_TRUE(c.size() == 4);
   c.erase(c.begin(), c.begin() + 2);
-  CXX14_CHECK(c.size() == 2);
+  EXPECT_TRUE(c.size() == 2);
 
   c.resize(10);
-  CXX14_CHECK(c.size() == 10 && !c[9]);
+  EXPECT_TRUE(c.size() == 10 && !c[9]);
   c.resize(20, true);
-  CXX14_CHECK(c.size() == 20 && c[19]);
+  EXPECT_TRUE(c.size() == 20 && c[19]);
   c.resize(3);
-  CXX14_CHECK(c.size() == 3);
+  EXPECT_TRUE(c.size() == 3);
   c.reserve(100);
-  CXX14_CHECK(c.capacity() >= 100);
+  EXPECT_TRUE(c.capacity() >= 100);
   c.shrink_to_fit();
-  CXX14_CHECK(c.capacity() >= c.size());
-  CXX14_CHECK(c.capacity() - c.size() < 64);
-  CXX14_CHECK(c.max_size() > 0);
+  EXPECT_TRUE(c.capacity() >= c.size());
+  EXPECT_TRUE(c.capacity() - c.size() < 64);
+  EXPECT_TRUE(c.max_size() > 0);
 
   // 拷贝 / 赋值 / tag 移动
   BV d(c);
-  CXX14_CHECK(d == c);
+  EXPECT_TRUE(d == c);
   BV e;
   e = d;
-  CXX14_CHECK(e == c);
+  EXPECT_TRUE(e == c);
   BV f(cxx14::move(d));
-  CXX14_CHECK(d.empty());
-  CXX14_CHECK(f == c);
+  EXPECT_TRUE(d.empty());
+  EXPECT_TRUE(f == c);
   BV *hp = new BV(c);
   BV g(cxx14::move(*hp));
-  CXX14_CHECK(hp->empty() && g == c);
+  EXPECT_TRUE(hp->empty() && g == c);
   delete hp;
 
   // 分配器扩展 tag 移动构造（C++14 vector(vector&&, const allocator_type&)）
   BV *hp2 = new BV(c);
   BV g2(cxx14::move(*hp2), cxx14::vector<bool>::allocator_type());
-  CXX14_CHECK(g2 == c && hp2->empty());
+  EXPECT_TRUE(g2 == c && hp2->empty());
   delete hp2;
   g.assign(std::size_t(4), true);
-  CXX14_CHECK(g.size() == 4 && g[3]);
+  EXPECT_TRUE(g.size() == 4 && g[3]);
   g.assign(c.begin(), c.end());
-  CXX14_CHECK(g == c);
+  EXPECT_TRUE(g == c);
 
   // 构造：n / n+value / 区间 / 拷贝+alloc
   BV h(8);
-  CXX14_CHECK(h.size() == 8 && !h[0]);
+  EXPECT_TRUE(h.size() == 8 && !h[0]);
   BV h2(5, true);
-  CXX14_CHECK(h2.size() == 5 && h2[4]);
+  EXPECT_TRUE(h2.size() == 5 && h2[4]);
   BV h3(c.begin(), c.end());
-  CXX14_CHECK(h3 == c);
-  CXX14_CHECK(h3.get_allocator() == c.get_allocator());
+  EXPECT_TRUE(h3 == c);
+  EXPECT_TRUE(h3.get_allocator() == c.get_allocator());
 
   // 回归（UB，g++ -O2 偶发 FAIL 的根因）：(n) 与 (n, alloc) 构造语义是
   // 「值插入 n 个 false」（GCC C++11 委托到 (n, false, a)），必须把整字清零。
@@ -1140,32 +1112,32 @@ test_vector_bool()
         bool all_false = (nv.size() == n) && (nv.capacity() >= n);
         for (std::size_t i = 0; i < nv.size(); ++i)
           all_false = all_false && !nv[i];
-        CXX14_CHECK(all_false);
+        EXPECT_TRUE(all_false);
 
         BV nv2(n, cxx14::vector<bool>::allocator_type());
         all_false = (nv2.size() == n);
         for (std::size_t i = 0; i < nv2.size(); ++i)
           all_false = all_false && !nv2[i];
-        CXX14_CHECK(all_false);
+        EXPECT_TRUE(all_false);
 
         BV nv3(n, false);
         all_false = (nv3.size() == n);
         for (std::size_t i = 0; i < nv3.size(); ++i)
           all_false = all_false && !nv3[i];
-        CXX14_CHECK(all_false);
+        EXPECT_TRUE(all_false);
 
         typedef cxx14::vector<bool, dirty_allocator<bool> > DVB;
         DVB dv(n);
         all_false = (dv.size() == n);
         for (std::size_t i = 0; i < dv.size(); ++i)
           all_false = all_false && !dv[i];
-        CXX14_CHECK(all_false);
+        EXPECT_TRUE(all_false);
 
         DVB dv2(n, dirty_allocator<bool>());
         all_false = (dv2.size() == n);
         for (std::size_t i = 0; i < dv2.size(); ++i)
           all_false = all_false && !dv2[i];
-        CXX14_CHECK(all_false);
+        EXPECT_TRUE(all_false);
       }
   }
 
@@ -1178,13 +1150,13 @@ test_vector_bool()
     // “uninitialized const”，这里显式值初始化（el6 老编译器兼容）。
     const BVHash hasher = BVHash();
     BV empty1, empty2;
-    CXX14_CHECK(hasher(empty1) == 0);
-    CXX14_CHECK(hasher(empty1) == hasher(empty2));
+    EXPECT_TRUE(hasher(empty1) == 0);
+    EXPECT_TRUE(hasher(empty1) == hasher(empty2));
 
     BV za(70, false), zb(70, false);
-    CXX14_CHECK(hasher(za) == hasher(zb));
+    EXPECT_TRUE(hasher(za) == hasher(zb));
     za[69] = true;
-    CXX14_CHECK(hasher(za) != hasher(zb));
+    EXPECT_TRUE(hasher(za) != hasher(zb));
 
     // 0 / 非整字 / 整字 / 跨字：不应崩溃且与自身一致
     const std::size_t hsizes[] = { 0, 1, 63, 64, 65, 129 };
@@ -1192,72 +1164,50 @@ test_vector_bool()
       {
         BV hs(hsizes[k], true);
         BV hs2(hs);
-        CXX14_CHECK(hasher(hs) == hasher(hs2));
+        EXPECT_TRUE(hasher(hs) == hasher(hs2));
       }
   }
 
   // 比较 + 自由 swap
   BV x(3, true), y(3, true);
-  CXX14_CHECK(x == y && !(x != y) && x <= y && x >= y);
+  EXPECT_TRUE(x == y && !(x != y) && x <= y && x >= y);
   y[2] = false;
-  CXX14_CHECK(x != y && y < x && x > y);
+  EXPECT_TRUE(x != y && y < x && x > y);
   cxx14::swap(x, y);
-  CXX14_CHECK(x[2] == false && y[2] == true);
+  EXPECT_TRUE(x[2] == false && y[2] == true);
 
   // emplace_back / emplace（0/1 元；C++14 const_iterator 形参）
   BV z;
   z.emplace_back();
   z.emplace_back(true);
-  CXX14_CHECK(z.size() == 2 && !z[0] && z[1]);
+  EXPECT_TRUE(z.size() == 2 && !z[0] && z[1]);
   z.emplace(z.cbegin());
-  CXX14_CHECK(z.size() == 3 && !z[0]);
+  EXPECT_TRUE(z.size() == 3 && !z[0]);
   z.emplace(z.cbegin() + 1, true);
-  CXX14_CHECK(z.size() == 4 && z[1]);
+  EXPECT_TRUE(z.size() == 4 && z[1]);
 
   // C++14 const_iterator 形态的 insert / erase（返回 iterator）
   BV ii;
   ii.insert(ii.cbegin(), true);
-  CXX14_CHECK(ii.size() == 1 && ii[0]);
+  EXPECT_TRUE(ii.size() == 1 && ii[0]);
   ii.insert(ii.cbegin(), 2, false);
-  CXX14_CHECK(ii.size() == 3 && !ii[0] && !ii[1] && ii[2]);
+  EXPECT_TRUE(ii.size() == 3 && !ii[0] && !ii[1] && ii[2]);
   const bool pat[2] = { true, false };
   BV::iterator iit = ii.insert(ii.cbegin(), pat, pat + 2);
-  CXX14_CHECK(ii.size() == 5 && *iit && !iit[1] && !iit[2] && !iit[3]
+  EXPECT_TRUE(ii.size() == 5 && *iit && !iit[1] && !iit[2] && !iit[3]
               && iit[4]);
   BV::iterator et = ii.erase(ii.cbegin());
-  CXX14_CHECK(et == ii.begin() && ii.size() == 4);
+  EXPECT_TRUE(et == ii.begin() && ii.size() == 4);
   et = ii.erase(ii.cbegin(), ii.cbegin() + 2);
-  CXX14_CHECK(et == ii.begin() && ii.size() == 2);
+  EXPECT_TRUE(et == ii.begin() && ii.size() == 2);
 
   // pop_back / clear
   z.pop_back();
-  CXX14_CHECK(z.size() == 3);
+  EXPECT_TRUE(z.size() == 3);
   z.clear();
-  CXX14_CHECK(z.empty());
+  EXPECT_TRUE(z.empty());
 }
 
 } // namespace
 
-int
-main()
-{
-  std::printf("== cxx14 vector C++14 公开面自测（C++98）==\n");
 
-  test_type_aliases();
-  test_constructors();
-  test_assignment();
-  test_iterators();
-  test_capacity();
-  test_element_access();
-  test_modifiers();
-  test_comparisons();
-  test_allocator_aware();
-  test_lifecycle();
-  test_exception_safety();
-  test_move_only();
-  test_alignment();
-  test_vector_bool();
-
-  std::printf("== %d checks, %d failures ==\n", g_checks, g_failures);
-  return g_failures == 0 ? 0 : 1;
-}

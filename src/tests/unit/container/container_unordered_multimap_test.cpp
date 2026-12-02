@@ -17,6 +17,7 @@
 //  10. std::string 键/值（std 类型参与的 ADL 回归：__addressof 历史缺陷）
 //  11. 分配计数（alloc == dealloc）
 // ===========================================================================
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstddef>
@@ -24,18 +25,7 @@
 #include <string>
 #include <vector>
 
-static int g_fails = 0;
 
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                  \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 namespace
 {
@@ -124,17 +114,19 @@ std::size_t count_key(const M& m, const typename M::key_type& k)
 
 } // namespace
 
-int main()
+
+TEST(ContainerUnorderedMultimap, main_cases)
 {
+
   // 1. 类型别名与基本容量
   {
     typedef cxx14::unordered_multimap<int, int> M;
     M m;
-    CHECK(m.empty());
-    CHECK(m.size() == 0);
-    CHECK(m.max_size() > 0);
-    CHECK(m.begin() == m.end());
-    CHECK(m.cbegin() == m.cend());
+    EXPECT_TRUE(m.empty());
+    EXPECT_TRUE(m.size() == 0);
+    EXPECT_TRUE(m.max_size() > 0);
+    EXPECT_TRUE(m.begin() == m.end());
+    EXPECT_TRUE(m.cbegin() == m.cend());
     static_cast<void>(sizeof(M::key_type));
     static_cast<void>(sizeof(M::mapped_type));
     static_cast<void>(sizeof(M::value_type));
@@ -165,49 +157,49 @@ int main()
     const value_type* arr_end = arr + 4;
 
     M a(arr, arr_end);
-    CHECK(a.size() == 4);
-    CHECK(a.count(1) == 3);
+    EXPECT_TRUE(a.size() == 4);
+    EXPECT_TRUE(a.count(1) == 3);
 
     M b(a); // copy：保留等价键
-    CHECK(b.size() == 4 && b.count(1) == 3);
+    EXPECT_TRUE(b.size() == 4 && b.count(1) == 3);
 
     M c(8); // bucket 数构造
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
 
     M d(8, cxx14::hash<int>(), cxx14::detail::container::equal_to<int>());
-    CHECK(d.empty());
+    EXPECT_TRUE(d.empty());
 
     M e(4, cxx14::hash<int>(), cxx14::detail::container::equal_to<int>(),
         M::allocator_type());
-    CHECK(e.empty());
+    EXPECT_TRUE(e.empty());
 
     M f(arr, arr + 4, 8, cxx14::hash<int>(),
         cxx14::detail::container::equal_to<int>(), M::allocator_type());
-    CHECK(f.size() == 4);
+    EXPECT_TRUE(f.size() == 4);
 
     M g((M::allocator_type()));
-    CHECK(g.empty());
+    EXPECT_TRUE(g.empty());
 
     M h(a, M::allocator_type()); // copy + alloc：保留等价键
-    CHECK(h.size() == 4 && h.count(1) == 3);
+    EXPECT_TRUE(h.size() == 4 && h.count(1) == 3);
 
     M i(cxx14::move(a)); // tag 移动
-    CHECK(i.size() == 4 && a.empty());
+    EXPECT_TRUE(i.size() == 4 && a.empty());
 
     M j(arr, arr + 4, 8, M::allocator_type());
-    CHECK(j.size() == 4);
+    EXPECT_TRUE(j.size() == 4);
     M k(arr, arr + 4, 8, cxx14::hash<int>(), M::allocator_type());
-    CHECK(k.size() == 4);
+    EXPECT_TRUE(k.size() == 4);
 
     M l(cxx14::move(j), M::allocator_type());
-    CHECK(l.size() == 4 && j.empty());
+    EXPECT_TRUE(l.size() == 4 && j.empty());
 
     cxx14::unordered_multimap<int, int> asg;
     asg = l;
-    CHECK(asg.size() == 4);
+    EXPECT_TRUE(asg.size() == 4);
     cxx14::unordered_multimap<int, int> asg2;
     asg2 = cxx14::move(asg);
-    CHECK(asg2.size() == 4 && asg.empty());
+    EXPECT_TRUE(asg2.size() == 4 && asg.empty());
     static_cast<void>(asg2.get_allocator());
   }
 
@@ -216,17 +208,17 @@ int main()
     cxx14::unordered_multimap<int, int> m;
     cxx14::unordered_multimap<int, int>::iterator it
       = m.insert(cxx14::pair<const int, int>(5, 50));
-    CHECK(it->first == 5 && it->second == 50);
+    EXPECT_TRUE(it->first == 5 && it->second == 50);
     m.insert(cxx14::pair<const int, int>(5, 51));
     m.insert(cxx14::pair<const int, int>(5, 52));
-    CHECK(m.size() == 3 && m.count(5) == 3);
+    EXPECT_TRUE(m.size() == 3 && m.count(5) == 3);
 
     m.insert(m.cbegin(), cxx14::pair<const int, int>(5, 53)); // hint 也插入
-    CHECK(m.size() == 4 && m.count(5) == 4);
+    EXPECT_TRUE(m.size() == 4 && m.count(5) == 4);
 
     cxx14::pair<const int, int> v(6, 60);
     m.insert(cxx14::move(v)); // tag 载体
-    CHECK(m.count(6) == 1);
+    EXPECT_TRUE(m.count(6) == 1);
 
     // 普通数组：GCC 4.4.7 的 std::vector<pair<const K,V>>::push_back 实例化
     // 会要求可赋值，而 first 是 const（不可赋值）。
@@ -234,7 +226,7 @@ int main()
       cxx14::pair<const int, int>(7, 70),
       cxx14::pair<const int, int>(7, 71)};
     m.insert(av2, av2 + 2); // range insert 必须保留重复键
-    CHECK(m.count(7) == 2 && m.size() == 7);
+    EXPECT_TRUE(m.count(7) == 2 && m.size() == 7);
   }
 
   // 4. emplace 0~8 / emplace_hint（mapped_type 用可多参构造的类）
@@ -242,27 +234,27 @@ int main()
     typedef cxx14::unordered_multimap<int, Probe> M;
     M m;
     m.emplace(); // 0 元：键/值值初始化
-    CHECK(m.size() == 1 && m.find(0)->second.sum == 0);
+    EXPECT_TRUE(m.size() == 1 && m.find(0)->second.sum == 0);
     m.emplace(2, 20); // 2 元：mapped = Probe(20)
-    CHECK(m.find(2)->second.sum == 20);
+    EXPECT_TRUE(m.find(2)->second.sum == 20);
     m.emplace(3, 30, 31); // 3 元：mapped = Probe(30, 31)
-    CHECK(m.find(3)->second.sum == 61);
+    EXPECT_TRUE(m.find(3)->second.sum == 61);
     m.emplace(4, 40, 41, 42);
-    CHECK(m.find(4)->second.sum == 123);
+    EXPECT_TRUE(m.find(4)->second.sum == 123);
     m.emplace(5, 50, 51, 52, 53);
-    CHECK(m.find(5)->second.sum == 206);
+    EXPECT_TRUE(m.find(5)->second.sum == 206);
     m.emplace(6, 60, 61, 62, 63, 64);
-    CHECK(m.find(6)->second.sum == 310);
+    EXPECT_TRUE(m.find(6)->second.sum == 310);
     m.emplace(7, 70, 71, 72, 73, 74, 75);
-    CHECK(m.find(7)->second.sum == 435);
+    EXPECT_TRUE(m.find(7)->second.sum == 435);
     m.emplace(8, 80, 81, 82, 83, 84, 85, 86);
-    CHECK(m.find(8)->second.sum == 581);
+    EXPECT_TRUE(m.find(8)->second.sum == 581);
 
     M::iterator h = m.emplace_hint(m.cbegin(), 9, 90, 91, 92);
-    CHECK(h->first == 9 && h->second.sum == 273);
+    EXPECT_TRUE(h->first == 9 && h->second.sum == 273);
     M::iterator h0 = m.emplace_hint(m.cbegin());
     static_cast<void>(h0);
-    CHECK(m.size() == 10);
+    EXPECT_TRUE(m.size() == 10);
   }
 
   // 5. erase/clear/swap/==
@@ -275,16 +267,16 @@ int main()
     cxx14::unordered_multimap<int, int>::iterator pos = a.find(2);
     cxx14::unordered_multimap<int, int>::iterator nxt = a.erase(pos);
     static_cast<void>(nxt);
-    CHECK(a.count(2) == 0 && a.size() == 3);
+    EXPECT_TRUE(a.count(2) == 0 && a.size() == 3);
 
-    CHECK(a.erase(1) == 3); // 删除全部等价键
-    CHECK(a.empty());
+    EXPECT_TRUE(a.erase(1) == 3); // 删除全部等价键
+    EXPECT_TRUE(a.empty());
 
     cxx14::unordered_multimap<int, int> b;
     b.insert(cxx14::pair<const int, int>(1, 1));
     b.insert(cxx14::pair<const int, int>(2, 2));
     cxx14::unordered_multimap<int, int>::iterator e = b.erase(b.begin(), b.end());
-    CHECK(e == b.end() && b.empty());
+    EXPECT_TRUE(e == b.end() && b.empty());
 
     cxx14::unordered_multimap<int, int> c;
     c.insert(cxx14::pair<const int, int>(1, 1));
@@ -292,15 +284,15 @@ int main()
     cxx14::unordered_multimap<int, int> d;
     d.insert(cxx14::pair<const int, int>(9, 9));
     d.swap(c);
-    CHECK(d.size() == 2 && c.size() == 1);
+    EXPECT_TRUE(d.size() == 2 && c.size() == 1);
     cxx14::swap(c, d);
-    CHECK(c.size() == 2 && d.size() == 1);
+    EXPECT_TRUE(c.size() == 2 && d.size() == 1);
 
-    CHECK((b == cxx14::unordered_multimap<int, int>()));
+    EXPECT_TRUE((b == cxx14::unordered_multimap<int, int>()));
     c.clear();
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
     c.insert(cxx14::pair<const int, int>(3, 3));
-    CHECK(!(b == c));
+    EXPECT_TRUE(!(b == c));
   }
 
   // 6. find/count/equal_range（多键）
@@ -309,14 +301,14 @@ int main()
     for (int i = 0; i < 5; ++i)
       m.insert(cxx14::pair<const int, int>(42, i));
     m.insert(cxx14::pair<const int, int>(7, 70));
-    CHECK(m.count(42) == 5);
-    CHECK(m.count(7) == 1);
-    CHECK(m.count(8) == 0);
-    CHECK(count_key(m, 42) == 5);
+    EXPECT_TRUE(m.count(42) == 5);
+    EXPECT_TRUE(m.count(7) == 1);
+    EXPECT_TRUE(m.count(8) == 0);
+    EXPECT_TRUE(count_key(m, 42) == 5);
     const cxx14::unordered_multimap<int, int>& cm = m;
-    CHECK(cm.find(7) != cm.end());
-    CHECK(cm.find(8) == cm.end());
-    CHECK(count_key(cm, 42) == 5);
+    EXPECT_TRUE(cm.find(7) != cm.end());
+    EXPECT_TRUE(cm.find(8) == cm.end());
+    EXPECT_TRUE(count_key(cm, 42) == 5);
   }
 
   // 7. bucket 接口
@@ -324,19 +316,19 @@ int main()
     cxx14::unordered_multimap<int, int> m;
     for (int i = 0; i < 100; ++i)
       m.insert(cxx14::pair<const int, int>(i, i));
-    CHECK(m.bucket_count() > 0);
-    CHECK(m.max_bucket_count() > 0);
+    EXPECT_TRUE(m.bucket_count() > 0);
+    EXPECT_TRUE(m.max_bucket_count() > 0);
     std::size_t total = 0;
     for (std::size_t b = 0; b < m.bucket_count(); ++b)
       total += m.bucket_size(b);
-    CHECK(total == m.size());
+    EXPECT_TRUE(total == m.size());
     std::size_t bk = m.bucket(42);
-    CHECK(bk < m.bucket_count());
+    EXPECT_TRUE(bk < m.bucket_count());
     cxx14::unordered_multimap<int, int>::local_iterator li = m.begin(bk);
     std::size_t n = 0;
     for (; li != m.end(bk); ++li)
       ++n;
-    CHECK(n == m.bucket_size(bk));
+    EXPECT_TRUE(n == m.bucket_size(bk));
     const cxx14::unordered_multimap<int, int>& cm = m;
     static_cast<void>(cm.begin(bk));
     static_cast<void>(cm.end(bk));
@@ -348,15 +340,15 @@ int main()
   {
     cxx14::unordered_multimap<int, int> m;
     m.max_load_factor(0.7f);
-    CHECK(m.max_load_factor() > 0.69f && m.max_load_factor() < 0.71f);
+    EXPECT_TRUE(m.max_load_factor() > 0.69f && m.max_load_factor() < 0.71f);
     for (int i = 0; i < 200; ++i)
       m.insert(cxx14::pair<const int, int>(i, i));
-    CHECK(m.load_factor() <= m.max_load_factor());
+    EXPECT_TRUE(m.load_factor() <= m.max_load_factor());
     m.rehash(512);
-    CHECK(m.bucket_count() >= 512);
+    EXPECT_TRUE(m.bucket_count() >= 512);
     m.reserve(1000);
-    CHECK(m.load_factor() <= m.max_load_factor());
-    CHECK(m.count(123) == 1);
+    EXPECT_TRUE(m.load_factor() <= m.max_load_factor());
+    EXPECT_TRUE(m.count(123) == 1);
   }
 
   // 9. 有状态哈希器/相等谓词
@@ -365,14 +357,14 @@ int main()
     M m(16, IdHash(9), ModEq(3));
     m.insert(cxx14::pair<const int, int>(1, 1));
     m.insert(cxx14::pair<const int, int>(1, 2));
-    CHECK(m.hash_function().id == 9);
-    CHECK(m.key_eq().id == 3);
-    CHECK(m.count(1) == 2);
+    EXPECT_TRUE(m.hash_function().id == 9);
+    EXPECT_TRUE(m.key_eq().id == 3);
+    EXPECT_TRUE(m.count(1) == 2);
 
     M n(16, IdHash(1), ModEq(1));
     n.swap(m);
-    CHECK(n.hash_function().id == 9 && m.hash_function().id == 1);
-    CHECK(m.count(1) == 0 && n.count(1) == 2);
+    EXPECT_TRUE(n.hash_function().id == 9 && m.hash_function().id == 1);
+    EXPECT_TRUE(m.count(1) == 0 && n.count(1) == 2);
   }
 
   // 10. std::string 键/值（ADL 回归：__addressof 二义曾导致无法编译）
@@ -381,15 +373,15 @@ int main()
     m.insert(cxx14::make_pair(std::string("k"), std::string("a")));
     m.insert(cxx14::make_pair(std::string("k"), std::string("b")));
     m.insert(cxx14::make_pair(std::string("x"), std::string("c")));
-    CHECK(m.size() == 3 && m.count(std::string("k")) == 2);
-    CHECK(m.find(std::string("x"))->second == std::string("c"));
+    EXPECT_TRUE(m.size() == 3 && m.count(std::string("k")) == 2);
+    EXPECT_TRUE(m.find(std::string("x"))->second == std::string("c"));
     cxx14::unordered_multimap<std::string, std::string> n(m);
-    CHECK(n == m);
+    EXPECT_TRUE(n == m);
     n.emplace(std::string("y"), std::string("d"));
-    CHECK(n.count(std::string("y")) == 1);
+    EXPECT_TRUE(n.count(std::string("y")) == 1);
     // 值类型含 std 类型的 emplace 2 元路径
     m.emplace(std::string("z"), std::string("e"));
-    CHECK(m.count(std::string("z")) == 1);
+    EXPECT_TRUE(m.count(std::string("z")) == 1);
   }
 
   // 11. 分配计数
@@ -405,11 +397,9 @@ int main()
       M n(m);
       static_cast<void>(n);
     }
-    CHECK(g_allocs == g_deallocs);
+    EXPECT_TRUE(g_allocs == g_deallocs);
   }
 
-  std::printf(g_fails == 0 ? "container_unordered_multimap_test: PASS\n"
-                           : "container_unordered_multimap_test: %d FAILURES\n",
-              g_fails);
-  return g_fails == 0 ? 0 : 1;
+
 }
+

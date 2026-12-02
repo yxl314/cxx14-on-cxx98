@@ -16,24 +16,14 @@
 //   9. std::string 键（std 类型参与的 ADL 回归）
 //  10. 分配计数（alloc == dealloc）
 // ===========================================================================
+#include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstddef>
 #include <cstdio>
 #include <string>
 
-static int g_fails = 0;
 
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                  \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 namespace
 {
@@ -120,16 +110,18 @@ struct ProbeEq
 
 } // namespace
 
-int main()
+
+TEST(ContainerUnorderedMultiset, main_cases)
 {
+
   // 1. 类型别名与基本容量
   {
     typedef cxx14::unordered_multiset<int> S;
     S s;
-    CHECK(s.empty());
-    CHECK(s.size() == 0);
-    CHECK(s.max_size() > 0);
-    CHECK(s.begin() == s.end() && s.cbegin() == s.cend());
+    EXPECT_TRUE(s.empty());
+    EXPECT_TRUE(s.size() == 0);
+    EXPECT_TRUE(s.max_size() > 0);
+    EXPECT_TRUE(s.begin() == s.end() && s.cbegin() == s.cend());
     static_cast<void>(sizeof(S::key_type));
     static_cast<void>(sizeof(S::value_type));
     static_cast<void>(sizeof(S::hasher));
@@ -151,57 +143,57 @@ int main()
   {
     int arr[5] = {3, 3, 1, 2, 3};
     cxx14::unordered_multiset<int> a(arr, arr + 5);
-    CHECK(a.size() == 5 && a.count(3) == 3);
+    EXPECT_TRUE(a.size() == 5 && a.count(3) == 3);
 
     cxx14::unordered_multiset<int> b(a);
-    CHECK(b.size() == 5 && b.count(3) == 3);
+    EXPECT_TRUE(b.size() == 5 && b.count(3) == 3);
 
     cxx14::unordered_multiset<int> c(8);
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
 
     cxx14::unordered_multiset<int> d(
         8, cxx14::hash<int>(), cxx14::detail::container::equal_to<int>());
-    CHECK(d.empty());
+    EXPECT_TRUE(d.empty());
 
     cxx14::unordered_multiset<int> e(
         8, cxx14::hash<int>(), cxx14::detail::container::equal_to<int>(),
         cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(e.empty());
+    EXPECT_TRUE(e.empty());
 
     cxx14::unordered_multiset<int> f(
         arr, arr + 5, 8, cxx14::hash<int>(),
         cxx14::detail::container::equal_to<int>(),
         cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(f.size() == 5);
+    EXPECT_TRUE(f.size() == 5);
 
     cxx14::unordered_multiset<int> g(
         (cxx14::unordered_multiset<int>::allocator_type()));
-    CHECK(g.empty());
+    EXPECT_TRUE(g.empty());
 
     cxx14::unordered_multiset<int> h(
         a, cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(h.size() == 5 && h.count(3) == 3);
+    EXPECT_TRUE(h.size() == 5 && h.count(3) == 3);
 
     cxx14::unordered_multiset<int> i(cxx14::move(a));
-    CHECK(i.size() == 5 && a.empty());
+    EXPECT_TRUE(i.size() == 5 && a.empty());
 
     cxx14::unordered_multiset<int> j(
         arr, arr + 5, 8, cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(j.size() == 5);
+    EXPECT_TRUE(j.size() == 5);
     cxx14::unordered_multiset<int> k(
         arr, arr + 5, 8, cxx14::hash<int>(),
         cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(k.size() == 5);
+    EXPECT_TRUE(k.size() == 5);
     cxx14::unordered_multiset<int> l(
         cxx14::move(j), cxx14::unordered_multiset<int>::allocator_type());
-    CHECK(l.size() == 5 && j.empty());
+    EXPECT_TRUE(l.size() == 5 && j.empty());
 
     cxx14::unordered_multiset<int> asg;
     asg = l;
-    CHECK(asg.size() == 5);
+    EXPECT_TRUE(asg.size() == 5);
     cxx14::unordered_multiset<int> asg2;
     asg2 = cxx14::move(asg);
-    CHECK(asg2.size() == 5 && asg.empty());
+    EXPECT_TRUE(asg2.size() == 5 && asg.empty());
     static_cast<void>(asg2.get_allocator());
   }
 
@@ -209,43 +201,43 @@ int main()
   {
     cxx14::unordered_multiset<int> s;
     cxx14::unordered_multiset<int>::iterator it = s.insert(5);
-    CHECK(*it == 5);
+    EXPECT_TRUE(*it == 5);
     s.insert(5);
     s.insert(5);
-    CHECK(s.size() == 3 && s.count(5) == 3);
+    EXPECT_TRUE(s.size() == 3 && s.count(5) == 3);
     s.insert(s.cbegin(), 5);
-    CHECK(s.size() == 4 && s.count(5) == 4);
+    EXPECT_TRUE(s.size() == 4 && s.count(5) == 4);
     int v = 6;
     s.insert(cxx14::move(v));
-    CHECK(s.count(6) == 1);
+    EXPECT_TRUE(s.count(6) == 1);
     int arr[2] = {7, 7};
     s.insert(arr, arr + 2);
-    CHECK(s.count(7) == 2 && s.size() == 7);
+    EXPECT_TRUE(s.count(7) == 2 && s.size() == 7);
   }
 
   // 4. emplace 0~8 / emplace_hint
   {
     cxx14::unordered_multiset<int> s;
     s.emplace(); // 0 元：值初始化 0
-    CHECK(s.size() == 1 && s.count(0) == 1);
+    EXPECT_TRUE(s.size() == 1 && s.count(0) == 1);
     s.emplace(1);
     s.emplace(2);
-    CHECK(s.count(1) == 1 && s.count(2) == 1);
+    EXPECT_TRUE(s.count(1) == 1 && s.count(2) == 1);
     cxx14::unordered_multiset<int>::iterator h = s.emplace_hint(s.cbegin(), 3);
-    CHECK(*h == 3);
+    EXPECT_TRUE(*h == 3);
     static_cast<void>(s.emplace_hint(s.cbegin()));
-    CHECK(s.count(1) == 1);
+    EXPECT_TRUE(s.count(1) == 1);
 
     // Probe 多态：set 的键即 value_type，多参 emplace 用 value_type 构造实参
     cxx14::unordered_multiset<Probe, ProbeHash, ProbeEq> ps;
     ps.emplace(1, 2);
-    CHECK(ps.begin()->sum == 3);
+    EXPECT_TRUE(ps.begin()->sum == 3);
     ps.emplace(1, 2, 3, 4);
-    CHECK(ps.size() == 2);
+    EXPECT_TRUE(ps.size() == 2);
     ps.emplace(3, 4, 5);
-    CHECK(ps.size() == 3);
+    EXPECT_TRUE(ps.size() == 3);
     ps.emplace(1, 2);
-    CHECK(ps.count(Probe(1, 2)) == 2);
+    EXPECT_TRUE(ps.count(Probe(1, 2)) == 2);
   }
 
   // 5. erase/clear/swap/==
@@ -257,29 +249,29 @@ int main()
     a.insert(2);
     cxx14::unordered_multiset<int>::iterator pos = a.find(2);
     a.erase(pos);
-    CHECK(a.count(2) == 0 && a.size() == 3);
-    CHECK(a.erase(1) == 3);
-    CHECK(a.empty());
+    EXPECT_TRUE(a.count(2) == 0 && a.size() == 3);
+    EXPECT_TRUE(a.erase(1) == 3);
+    EXPECT_TRUE(a.empty());
 
     cxx14::unordered_multiset<int> b;
     b.insert(1);
     b.insert(2);
     cxx14::unordered_multiset<int>::iterator e = b.erase(b.begin(), b.end());
-    CHECK(e == b.end() && b.empty());
+    EXPECT_TRUE(e == b.end() && b.empty());
 
     cxx14::unordered_multiset<int> c, d;
     c.insert(1);
     c.insert(1);
     d.insert(9);
     d.swap(c);
-    CHECK(d.size() == 2 && c.size() == 1);
+    EXPECT_TRUE(d.size() == 2 && c.size() == 1);
     cxx14::swap(c, d);
-    CHECK(c.size() == 2 && d.size() == 1);
-    CHECK(b == cxx14::unordered_multiset<int>());
+    EXPECT_TRUE(c.size() == 2 && d.size() == 1);
+    EXPECT_TRUE(b == cxx14::unordered_multiset<int>());
     c.clear();
-    CHECK(c.empty());
+    EXPECT_TRUE(c.empty());
     c.insert(1);
-    CHECK(!(b == c));
+    EXPECT_TRUE(!(b == c));
   }
 
   // 6. find/count/equal_range（多键）
@@ -288,23 +280,23 @@ int main()
     for (int i = 0; i < 5; ++i)
       s.insert(42);
     s.insert(7);
-    CHECK(s.count(42) == 5 && s.count(7) == 1 && s.count(8) == 0);
+    EXPECT_TRUE(s.count(42) == 5 && s.count(7) == 1 && s.count(8) == 0);
     cxx14::pair<cxx14::unordered_multiset<int>::iterator,
                 cxx14::unordered_multiset<int>::iterator> r
       = s.equal_range(42);
     std::size_t n = 0;
     for (; r.first != r.second; ++r.first)
       ++n;
-    CHECK(n == 5);
+    EXPECT_TRUE(n == 5);
     const cxx14::unordered_multiset<int>& cs = s;
-    CHECK(cs.find(7) != cs.end() && cs.find(8) == cs.end());
+    EXPECT_TRUE(cs.find(7) != cs.end() && cs.find(8) == cs.end());
     cxx14::pair<cxx14::unordered_multiset<int>::const_iterator,
                 cxx14::unordered_multiset<int>::const_iterator> cr
       = cs.equal_range(42);
     n = 0;
     for (; cr.first != cr.second; ++cr.first)
       ++n;
-    CHECK(n == 5);
+    EXPECT_TRUE(n == 5);
   }
 
   // 7. bucket 接口与 hash 策略
@@ -313,23 +305,23 @@ int main()
     s.max_load_factor(0.6f);
     for (int i = 0; i < 150; ++i)
       s.insert(i % 37);
-    CHECK(s.load_factor() <= s.max_load_factor());
-    CHECK(s.bucket_count() > 0 && s.max_bucket_count() > 0);
+    EXPECT_TRUE(s.load_factor() <= s.max_load_factor());
+    EXPECT_TRUE(s.bucket_count() > 0 && s.max_bucket_count() > 0);
     std::size_t total = 0;
     for (std::size_t b = 0; b < s.bucket_count(); ++b)
       total += s.bucket_size(b);
-    CHECK(total == s.size());
+    EXPECT_TRUE(total == s.size());
     std::size_t bk = s.bucket(3);
-    CHECK(bk < s.bucket_count());
+    EXPECT_TRUE(bk < s.bucket_count());
     std::size_t n = 0;
     for (cxx14::unordered_multiset<int>::local_iterator li = s.begin(bk);
          li != s.end(bk); ++li)
       ++n;
-    CHECK(n == s.bucket_size(bk));
+    EXPECT_TRUE(n == s.bucket_size(bk));
     s.rehash(256);
-    CHECK(s.bucket_count() >= 256);
+    EXPECT_TRUE(s.bucket_count() >= 256);
     s.reserve(500);
-    CHECK(s.load_factor() <= s.max_load_factor());
+    EXPECT_TRUE(s.load_factor() <= s.max_load_factor());
   }
 
   // 8. 有状态哈希器/相等谓词
@@ -338,11 +330,11 @@ int main()
     S s(16, IdHash(5), ModEq(2));
     s.insert(1);
     s.insert(1);
-    CHECK(s.hash_function().id == 5 && s.key_eq().id == 2);
-    CHECK(s.count(1) == 2);
+    EXPECT_TRUE(s.hash_function().id == 5 && s.key_eq().id == 2);
+    EXPECT_TRUE(s.count(1) == 2);
     S t(16, IdHash(6), ModEq(6));
     t.swap(s);
-    CHECK(t.hash_function().id == 5 && s.hash_function().id == 6);
+    EXPECT_TRUE(t.hash_function().id == 5 && s.hash_function().id == 6);
   }
 
   // 9. std::string 键（ADL 回归）
@@ -351,17 +343,17 @@ int main()
     s.insert(std::string("a"));
     s.insert(std::string("a"));
     s.insert(std::string("b"));
-    CHECK(s.size() == 3 && s.count(std::string("a")) == 2);
-    CHECK(s.find(std::string("b")) != s.end());
+    EXPECT_TRUE(s.size() == 3 && s.count(std::string("a")) == 2);
+    EXPECT_TRUE(s.find(std::string("b")) != s.end());
     cxx14::unordered_multiset<std::string> t(s);
-    CHECK(t == s);
+    EXPECT_TRUE(t == s);
     t.emplace(std::string("a"));
-    CHECK(!(t == s));
+    EXPECT_TRUE(!(t == s));
     std::string arr[2];
     arr[0] = "c";
     arr[1] = "c";
     s.insert(arr, arr + 2);
-    CHECK(s.count(std::string("c")) == 2);
+    EXPECT_TRUE(s.count(std::string("c")) == 2);
   }
 
   // 10. 分配计数
@@ -377,11 +369,9 @@ int main()
       S t(s);
       static_cast<void>(t);
     }
-    CHECK(g_allocs == g_deallocs);
+    EXPECT_TRUE(g_allocs == g_deallocs);
   }
 
-  std::printf(g_fails == 0 ? "container_unordered_multiset_test: PASS\n"
-                           : "container_unordered_multiset_test: %d FAILURES\n",
-              g_fails);
-  return g_fails == 0 ? 0 : 1;
+
 }
+
