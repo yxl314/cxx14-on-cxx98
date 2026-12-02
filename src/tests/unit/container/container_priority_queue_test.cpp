@@ -217,12 +217,12 @@ __drain(_PQ __q)
 TEST(ContainerPriorityQueue, type_aliases)
 {
   typedef cxx14::priority_queue<int> PQ;
-  EXPECT_TRUE((cxx14::is_same<PQ::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<PQ::container_type, cxx14::vector<int> >::value));
-  EXPECT_TRUE((cxx14::is_same<PQ::size_type, std::size_t>::value));
-  EXPECT_TRUE((cxx14::is_same<PQ::reference, int &>::value));
-  EXPECT_TRUE((cxx14::is_same<PQ::const_reference, const int &>::value));
-  EXPECT_TRUE((cxx14::is_same<PQ::value_compare,
+  EXPECT_TRUE(!!((cxx14::is_same<PQ::value_type, int>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<PQ::container_type, cxx14::vector<int> >::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<PQ::size_type, std::size_t>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<PQ::reference, int &>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<PQ::const_reference, const int &>::value)));
+  EXPECT_TRUE(!!(cxx14::is_same<PQ::value_compare,
                               cxx14::detail::container::less<int> >::value));
 }
 

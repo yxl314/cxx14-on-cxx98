@@ -19,8 +19,7 @@
 // 走 CMake 目标 cxx14_test_unit_concurrency_concurrency_gthread_test。
 
 #include <gtest/gtest.h>
-#include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/concurrency/atomicity.hpp>
+#include <cxx14/concurrency/concurrency.hpp>
 
 #include <cerrno>
 #include <cstring>

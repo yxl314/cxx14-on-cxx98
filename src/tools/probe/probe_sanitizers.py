@@ -49,7 +49,13 @@ def main() -> int:
     src = Path(args.repo).resolve()
     include = src / "include"
     libs = src / "src" / "libs.cpp"
-    tests = sorted((src / "tests").glob("*.cpp"))
+    tests = sorted(list((src / "tests" / "unit").rglob("*_test.cpp"))
+                   + list((src / "tests" / "integration").rglob("*_test.cpp")))
+    tests = [t for t in tests if "_cxx14_diff" not in t.name]
+    gtest_dir = src / "third_party" / "googletest"
+    gtest_inc = gtest_dir / "include"
+    gtest_all = gtest_dir / "src" / "gtest-all.cc"
+    gtest_main = gtest_dir / "src" / "gtest_main.cc"
     cxx = shutil.which("g++")
     valgrind = shutil.which("valgrind")
     from common import run as _run  # 局部复用
@@ -79,7 +85,8 @@ def main() -> int:
         tmp = Path(tempfile.mkdtemp(prefix="cxx14asan-"))
         binary = tmp / "a.out"
         cmd = [cxx, *SAN_BASE, "-fsanitize=address,undefined",
-               "-I", str(include), str(test), str(libs), "-o", str(binary)]
+               "-I", str(include), "-I", str(gtest_inc), str(test), str(libs),
+               str(gtest_all), str(gtest_main), "-o", str(binary)]
         rc, out = run(cmd, cwd=tmp)
         if rc != 0:
             return name, "BUILD_FAIL", out[-500:]
@@ -102,7 +109,8 @@ def main() -> int:
         tmp = Path(tempfile.mkdtemp(prefix="cxx14tsan-"))
         binary = tmp / "a.out"
         cmd = [cxx, "-std=c++98", "-O1", "-g", "-fno-omit-frame-pointer", "-pthread",
-               "-fsanitize=thread", "-I", str(include), str(test), str(libs),
+               "-fsanitize=thread", "-I", str(include), "-I", str(gtest_inc),
+               str(test), str(libs), str(gtest_all), str(gtest_main),
                "-o", str(binary)]
         rc, out = run(cmd, cwd=tmp)
         if rc != 0:
@@ -135,7 +143,8 @@ def main() -> int:
             tmp = Path(tempfile.mkdtemp(prefix="cxx14vg-"))
             binary = tmp / "a.out"
             cmd = [cxx, "-std=c++98", "-O0", "-g", "-pthread", "-I", str(include),
-                   str(test), str(libs), "-o", str(binary)]
+                   "-I", str(gtest_inc), str(test), str(libs), str(gtest_all),
+                   str(gtest_main), "-o", str(binary)]
             rc, out = run(cmd, cwd=tmp)
             if rc != 0:
                 return name, "BUILD_FAIL", out[-400:]

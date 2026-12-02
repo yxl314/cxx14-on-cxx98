@@ -68,6 +68,11 @@ function(cxx14_add_gtest_test src)
   if(rel MATCHES "_cxx14_diff")
     set_target_properties(${target} PROPERTIES CXX_STANDARD 14)
   endif()
+  if(WIN32 AND rel MATCHES "^unit/concurrency/(concurrency_gthread|mutex|condition_variable|thread|future)_test\\.cpp$")
+    # Windows/winpthreads 已知边界：并发运行时用例只编译，不注册 CTest。
+    message(STATUS "WIN32: 跳过并发运行时用例 ${rel}（已知边界，仅编译）")
+    return()
+  endif()
   add_test(NAME ${target} COMMAND ${target})
   set_tests_properties(${target} PROPERTIES TIMEOUT 300)
 endfunction()
@@ -96,30 +101,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   list(SORT CXX14_INTEGRATION_TEST_SOURCES)
   foreach(src ${CXX14_UNIT_TEST_SOURCES} ${CXX14_INTEGRATION_TEST_SOURCES})
     cxx14_add_gtest_test("${src}")
-  endforeach()
-
-  # 旧布局兼容（迁移完成后移除）：tests/ 根目录下的 *.cpp。
-  file(GLOB CXX14_TEST_SOURCES CONFIGURE_DEPENDS
-       "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
-  list(SORT CXX14_TEST_SOURCES)
-  foreach(src ${CXX14_TEST_SOURCES})
-    get_filename_component(t "${src}" NAME_WE)
-    add_executable(${t} "${src}")
-    target_link_libraries(${t} PRIVATE cxx14::smart_ptr)
-    if(WIN32)
-      # Windows（MSYS2 UCRT64 + winpthreads）已知边界：并发模块的**运行时**用例
-      # 仍有 winpthreads 与 POSIX 线程实现差异导致的现象（待专项排查，见
-      # docs/cxx14兼容说明.md §8）；本平台只保证**编译通过**，
-      # 不注册运行用例。el6（CentOS 6.10，glibc pthread）为并发运行时权威验证端。
-      if(t MATCHES "^(concurrency_gthread_test|mutex_test|condition_variable_test|thread_test|future_test)$")
-        message(STATUS "WIN32: 跳过并发运行时用例 ${t}（已知边界，仅编译）")
-        continue()
-      endif()
-    endif()
-    add_test(NAME ${t} COMMAND ${t})
-    # 防挂死：所有自测统一给宽松超时。避免测试用“墙钟上界”兼职做
-    # hang guard（那会把机器调度延迟误判成库缺陷）。
-    set_tests_properties(${t} PROPERTIES TIMEOUT 300)
   endforeach()
 
   # -------------------------------------------------------------------------
@@ -228,6 +209,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_layout.py
                      --repo ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(layout_guard PROPERTIES TIMEOUT 120)
+  endif()
+
+  # 测试包含粒度守卫：测试只能 include 伞头或模块聚合头，禁止细头/detail。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_test_includes.py")
+    add_test(NAME test_include_guard
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_test_includes.py
+                     --repo ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(test_include_guard PROPERTIES TIMEOUT 120)
   endif()
 
   # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。

@@ -34,12 +34,13 @@ from common import (ProbeResult, add_common_args, compilers, main_guard,
 # ---------------------------------------------------------------------------
 # 当前口径（改代码/文档后先跑本脚本；须与 README 承诺一致）
 # ---------------------------------------------------------------------------
-EXPECT_TESTS = 78        # src/tests/*.cpp
-EXPECT_CTEST = 83        # 78 自测 + 5 gate（gcc_tests/negative_tests/layout_guard/std_deps_guard/module_guard）
-EXPECT_GATES = 5
+EXPECT_TESTS = 89        # src/tests/{unit,integration}/**/*_test.cpp
+EXPECT_CTEST = 102       # 89 gtest + 7 cross 探针 + 6 gate
+EXPECT_GATES = 6
 EXPECT_NEGATIVE = 216    # src/tests/negative/*.cpp
-EXPECT_HEADERS = 90      # src/include/cxx14/**/*.hpp
-EXPECT_AGGREGATES = 17   # 模块聚合头
+EXPECT_HEADERS = 107     # src/include/cxx14/**/*.hpp
+EXPECT_AGGREGATES = 19   # 模块聚合头
+EXPECT_UMBRELLA_MODULES = 17  # 伞头直接 include 的模块聚合头
 EXPECT_GCC = (137, 71, 0, 32, 34)  # total / PASS / FAIL-LIB / SKIP-CXX11 / SKIP-HARD
 
 DOMAIN_DOCS = [
@@ -106,7 +107,8 @@ def main() -> int:
     result = ProbeResult("探测项 10：文档-实现一致性（五域 10 份 + 兼容说明）")
 
     # ---------------- 1. 计数一致性 ----------------
-    tests = sorted((src / "tests").glob("*.cpp"))
+    tests = sorted(list((src / "tests" / "unit").rglob("*_test.cpp"))
+                   + list((src / "tests" / "integration").rglob("*_test.cpp")))
     negs = sorted((src / "tests" / "negative").glob("*.cpp"))
     headers = sorted((include / "cxx14").rglob("*.hpp"))
     aggregates = [p for p in headers
@@ -121,10 +123,10 @@ def main() -> int:
     result.add("计数", "头文件 = %d / 模块聚合头 = %d" % (EXPECT_HEADERS, EXPECT_AGGREGATES),
                len(headers) == EXPECT_HEADERS and len(aggregates) == EXPECT_AGGREGATES,
                "实际 %d / %d" % (len(headers), len(aggregates)))
-    result.add("计数", "伞头包含 %d 个模块" % EXPECT_AGGREGATES,
-               len(inc_mods) == EXPECT_AGGREGATES, "实际 %d" % len(inc_mods))
+    result.add("计数", "伞头包含 %d 个模块" % EXPECT_UMBRELLA_MODULES,
+               len(inc_mods) == EXPECT_UMBRELLA_MODULES, "实际 %d" % len(inc_mods))
     claims = {
-        "%d 个自测" % EXPECT_TESTS: "README 自测计数",
+        "%d 个 gtest 用例" % EXPECT_TESTS: "README gtest 用例计数",
         "%d/%d" % (EXPECT_CTEST, EXPECT_CTEST): "README ctest 计数",
         "%d" % EXPECT_NEGATIVE: "README 负向计数",
         "137": "README GCC 套件总数",

@@ -40,7 +40,7 @@
 #include <exception>
 #include <stdexcept>
 
-#include <cxx14/detail/concurrency/win32_thread.hpp>
+#include <cxx14/concurrency/concurrency.hpp>
 
 using namespace cxx14::detail::concurrency;
 

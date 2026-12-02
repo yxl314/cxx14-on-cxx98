@@ -30,7 +30,7 @@ main()
 
 #else // MSVC && _CPPUNWIND
 
-#include <cxx14/error/exception.hpp>
+#include <cxx14/error/error.hpp>
 
 #include <cstdio>
 #include <stdexcept>

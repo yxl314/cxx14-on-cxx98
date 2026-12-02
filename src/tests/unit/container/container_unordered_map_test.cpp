@@ -331,7 +331,7 @@ TEST(ContainerUnorderedMap, main_cases)
     r = m.insert(M::value_type(1, 99));
     EXPECT_TRUE(!r.second && r.first->second == 10 && m.size() == 1);
     M::value_type v(2, 20);
-    EXPECT_TRUE(m.insert(cxx14::tag<M::value_type>(v)).second);
+    EXPECT_TRUE(!!(m.insert(cxx14::tag<M::value_type>(v)).second));
     M::iterator i = m.insert(m.end(), M::value_type(3, 30));
     EXPECT_TRUE(i->first == 3 && i->second == 30);
     M::value_type v4(4, 40);

@@ -372,7 +372,7 @@ TEST(ChronoRatio, duration)
 
   // treat_as_floating_point 是 rep 级 trait
   EXPECT_TRUE(!!(cxx14::chrono::treat_as_floating_point<double>::value));
-  EXPECT_TRUE((!cxx14::chrono::treat_as_floating_point<seconds::rep>::value));
+  EXPECT_TRUE(!!((!cxx14::chrono::treat_as_floating_point<seconds::rep>::value)));
 }
 
 // ---------------------------------------------------------------------------

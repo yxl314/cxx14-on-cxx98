@@ -395,7 +395,7 @@ TEST(ContainerMap, main_cases)
     r = m.insert(cxx14::map<int, int>::value_type(1, 99));
     EXPECT_TRUE(!r.second && r.first->second == 10); // 重复键不覆盖
     cxx14::map<int, int>::value_type v2(2, 20);
-    EXPECT_TRUE(m.insert(cxx14::tag<cxx14::map<int, int>::value_type>(v2)).second);
+    EXPECT_TRUE(!!(m.insert(cxx14::tag<cxx14::map<int, int>::value_type>(v2)).second));
     m.insert(m.end(), cxx14::map<int, int>::value_type(3, 30));
     m.insert(m.begin(), cxx14::map<int, int>::value_type(0, 0)); // hint
     cxx14::map<int, int>::value_type v4(4, 40);
@@ -615,7 +615,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(expect == -1);
     EXPECT_TRUE(m.key_comp().state == 123);
     // value_comp 以 first 比较
-    EXPECT_TRUE(m.value_comp()(M::value_type(3, 0), M::value_type(1, 0)));
+    EXPECT_TRUE(!!(m.value_comp()(M::value_type(3, 0), M::value_type(1, 0))));
     cxx14::tag<M> tm(m);
     M m2(tm);
     EXPECT_TRUE(m2.key_comp().state == 123 && m2.size() == 5 && m.empty());
@@ -659,7 +659,7 @@ TEST(ContainerMap, main_cases)
   {
     // 元素拷贝抛出：容器不插入、不泄漏
     cxx14::map<int, Boom> m;
-    EXPECT_TRUE(m.insert(cxx14::map<int, Boom>::value_type(1, Boom(1))).second);
+    EXPECT_TRUE(!!(m.insert(cxx14::map<int, Boom>::value_type(1, Boom(1))).second));
     int live_before = Boom::live;
     Boom::throw_after = 0; // 下一次拷贝抛
     bool threw = false;

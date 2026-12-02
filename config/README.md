@@ -50,7 +50,7 @@ src/tests/
   **不进入 el6 的 C++98 门禁**（el6 无 CMake，走 `src/tools/el6_ci.py` 的 `-std=c++98`
   等价测试）。
 - `negative/` 用例由 `negative_tests` 门禁驱动；其余 CTest 门禁：`gcc_tests`、
-  `layout_guard`、`std_deps_guard`、`module_guard` 以及 `cxx14_cross_*`
+  `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard` 以及 `cxx14_cross_*`
   （cross 探针的运行/编译门禁）。
 
 ## 用法（在仓库根执行）

@@ -21,7 +21,7 @@
 //
 // 单序政策：本后端的全部操作语义固定 seq_cst（无 order 形参）。
 
-#include <cxx14/detail/atomic/msvc_atomic.hpp>
+#include <cxx14/atomic/atomic.hpp>
 
 #include <cstddef>
 #include <cstdio>

@@ -37,7 +37,7 @@ main()
 
 #else // MSVC && _CPPUNWIND
 
-#include <cxx14/detail/exception/msvc_exception.hpp>
+#include <cxx14/error/error.hpp>
 
 #include <cstdio>
 #include <stdexcept>

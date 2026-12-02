@@ -73,7 +73,10 @@ report = "reports/compat.txt"
 build_dir = "build/audit-asan"
 compiler = "g++"
 cxxflags = ["-fsanitize=address", "-fno-omit-frame-pointer", "-g"]
-ldflags = ["-fsanitize=address"]
+# 静态 ASan runtime：本机 /etc/ld.so.preload 注入的 /opt/.trld 会抢在动态
+# libasan 之前，导致 “ASan runtime does not come first”；-static-libasan 把
+# runtime 编进测试可执行文件，运行时不依赖 LD_PRELOAD。干净机器上此参数同样有效。
+ldflags = ["-fsanitize=address", "-static-libasan"]
 
 [ubsan]
 build_dir = "build/audit-ubsan"
@@ -93,6 +96,10 @@ cxxflags = ["-g"]
 framework = "ctest"
 report_asan = "reports/test-asan.txt"
 report_ubsan = "reports/test-ubsan.txt"
+# 本机环境 /etc/ld.so.preload 会注入 /opt/.trld/lib/libtr_inject64.so，
+# LeakSanitizer 会把该注入库及 python/gcc 子进程的退出清理误报成泄漏；ASan 的
+# 内存错误检测仍开启，仅关闭泄漏检测。干净 CI 环境可删掉此行恢复 detect_leaks=1。
+env = { ASAN_OPTIONS = "detect_leaks=0:halt_on_error=1:abort_on_error=0:symbolize=1:detect_stack_use_after_return=1" }
 
 [reports]
 dir = "reports"

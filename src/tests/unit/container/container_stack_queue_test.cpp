@@ -318,15 +318,15 @@ TEST(ContainerStackQueue, type_aliases)
 {
   typedef cxx14::stack<int> S;
   typedef cxx14::queue<int> Q;
-  EXPECT_TRUE((cxx14::is_same<S::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<S::container_type, cxx14::deque<int> >::value));
-  EXPECT_TRUE((cxx14::is_same<S::size_type, std::size_t>::value));
-  EXPECT_TRUE((cxx14::is_same<S::reference, int &>::value));
-  EXPECT_TRUE((cxx14::is_same<S::const_reference, const int &>::value));
-  EXPECT_TRUE((cxx14::is_same<Q::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<Q::container_type, cxx14::deque<int> >::value));
-  EXPECT_TRUE((cxx14::is_same<Q::reference, int &>::value));
-  EXPECT_TRUE((cxx14::is_same<Q::const_reference, const int &>::value));
+  EXPECT_TRUE(!!((cxx14::is_same<S::value_type, int>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<S::container_type, cxx14::deque<int> >::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<S::size_type, std::size_t>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<S::reference, int &>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<S::const_reference, const int &>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<Q::value_type, int>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<Q::container_type, cxx14::deque<int> >::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<Q::reference, int &>::value)));
+  EXPECT_TRUE(!!((cxx14::is_same<Q::const_reference, const int &>::value)));
 }
 
 // ---------------------------------------------------------------------------

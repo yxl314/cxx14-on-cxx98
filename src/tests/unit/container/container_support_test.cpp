@@ -246,7 +246,7 @@ TEST(ContainerSupport, main_cases)
     dc::allocator<int> a2 = dc::allocator_traits<
       dc::allocator<int> >::select_on_container_copy_construction(a);
     (void)a2;
-    EXPECT_TRUE(dc::allocator_traits<dc::allocator<int> >::is_always_equal::value);
+    EXPECT_TRUE(!!(dc::allocator_traits<dc::allocator<int> >::is_always_equal::value));
 
     // __allocated_ptr：未释放 → 恰好归还一次；release → 不归还
     {
@@ -344,8 +344,8 @@ TEST(ContainerSupport, main_cases)
   {
     int arr[5] = { 10, 20, 30, 40, 50 };
     typedef cxx14::iterator_traits<int *> traits;
-    EXPECT_TRUE((cxx14::is_same<traits::value_type, int>::value));
-    EXPECT_TRUE((cxx14::is_same<traits::iterator_category,
+    EXPECT_TRUE(!!((cxx14::is_same<traits::value_type, int>::value)));
+    EXPECT_TRUE(!!(cxx14::is_same<traits::iterator_category,
                           cxx14::random_access_iterator_tag>::value));
 
     EXPECT_TRUE(cxx14::distance(arr, arr + 5) == 5);
@@ -517,7 +517,7 @@ TEST(ContainerSupport, main_cases)
     EXPECT_TRUE(cxx14::hash<double>()(2.5) == cxx14::hash<double>()(2.5));
     EXPECT_TRUE(cxx14::hash<float>()(0.0f) == 0);
     EXPECT_TRUE(cxx14::hash<Color>()(RED) == 3);
-    EXPECT_TRUE((cxx14::is_same<cxx14::hash<int>::result_type, std::size_t>::value));
+    EXPECT_TRUE(!!((cxx14::is_same<cxx14::hash<int>::result_type, std::size_t>::value)));
   }
 
   // -----------------------------------------------------------------

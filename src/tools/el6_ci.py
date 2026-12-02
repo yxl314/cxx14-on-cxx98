@@ -5,9 +5,11 @@
     honor 与开发机本机不再编译/运行代码；所有编译、运行、测试统一在 el6 执行。
     el6 没有 CMake，无法直接跑 `ctest`，本脚本把 ctest 承载的门禁用等价方式执行：
 
-      1. 逐个编译并运行 src/tests/*.cpp（根目录，等价 CMake 自测自动发现）；
-         编译参数与库的 INTERFACE 属性一致：-std=c++98 -O2 -pthread
-         -Wall -Wextra -pedantic -I src/include，并统计警告（要求 0 警告）；
+      1. 逐个编译并运行 src/tests/unit|integration 下的 *_test.cpp（gtest 1.8.1
+         由 vendored 源码编译并链接；C++14 差分 _cxx14_diff 用例不在 el6 C++98
+         口径内，跳过）；编译参数与库的 INTERFACE 属性一致：
+         -std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I src/include，
+         并统计警告（要求 0 警告）；
       2. negative_tests：必须编译失败的负向用例门禁（python 运行器）；
       3. layout_guard：公开面布局守卫；
       4. port_audit：智能指针移植保真度审计（纯文本，无需编译）；
@@ -52,39 +54,65 @@ def _run(cmd, cwd, timeout, env=None):
         return 127, "OSError: %s" % e
 
 
+def _discover_tests(repo):
+    """发现新布局的 gtest 用例 TU；C++14 差分用例不在 el6 C++98 口径内。"""
+    roots = [os.path.join(repo, "src", "tests", "unit"),
+             os.path.join(repo, "src", "tests", "integration")]
+    tests = []
+    for root in roots:
+        for path in glob.glob(os.path.join(root, "**", "*_test.cpp"), recursive=True):
+            if os.path.isfile(path) and "_cxx14_diff" not in os.path.basename(path):
+                tests.append(path)
+    return sorted(tests)
+
+
 def compile_and_run_tests(repo, cxx, jobs, outdir):
-    """编译并运行 src/tests/*.cpp；返回 (结果列表, 警告总行数)。"""
+    """编译并运行新布局 gtest 用例；返回 (结果列表, 警告总行数)。"""
     inc = os.path.join(repo, "src", "include")
-    tests = sorted(glob.glob(os.path.join(repo, "src", "tests", "*.cpp")))
-    tests = [t for t in tests if os.path.isfile(t)]
-    print("== 自测 TU：%d 个（编译器 %s）" % (len(tests), cxx))
+    gtest_dir = os.path.join(repo, "src", "third_party", "googletest")
+    gtest_inc = os.path.join(gtest_dir, "include")
+    tests = _discover_tests(repo)
+    print("== 自测 TU：%d 个（编译器 %s，gtest 1.8.1）" % (len(tests), cxx))
 
     if os.path.isdir(outdir):
         shutil.rmtree(outdir)
     os.makedirs(outdir)
 
     lib_obj = os.path.join(outdir, "libs.o")
-    rc, out = _run([cxx] + FLAGS + ["-I", inc, "-c",
-                                    os.path.join(repo, "src", "src", "libs.cpp"),
-                                    "-o", lib_obj], repo, TIMEOUT_CC)
+    gtest_obj = os.path.join(outdir, "gtest-all.o")
+    gtest_main_obj = os.path.join(outdir, "gtest_main.o")
     results, warnings = [], []
-    if rc != 0:
-        print("  依赖 TU libs.cpp 编译失败：\n" + out[:2000])
-        return [{"name": "libs.cpp", "status": "BUILD-FAIL", "detail": out[:500]}], [out]
+    # 先编译依赖静态库（libs.cpp + gtest 1.8.1）；gtest 自身用 -w 静默老版本
+    # 在 C++98 下的 anonymous variadic macro 等第三方告警。
+    for src, obj, extra, label in [
+        (os.path.join(repo, "src", "src", "libs.cpp"), lib_obj, [], "libs.cpp"),
+        (os.path.join(gtest_dir, "src", "gtest-all.cc"), gtest_obj,
+         ["-w", "-I", gtest_inc, "-I", gtest_dir], "gtest-all.cc"),
+        (os.path.join(gtest_dir, "src", "gtest_main.cc"), gtest_main_obj,
+         ["-w", "-I", gtest_inc, "-I", gtest_dir], "gtest_main.cc"),
+    ]:
+        rc, out = _run([cxx] + FLAGS + ["-I", inc] + extra + ["-c", src, "-o", obj],
+                       repo, TIMEOUT_CC)
+        if rc != 0:
+            print("  依赖 TU %s 编译失败：\n%s" % (label, out[:2000]))
+            return [{"name": label, "status": "BUILD-FAIL", "detail": out[:500]}], [out]
 
     for t in tests:
-        name = os.path.splitext(os.path.basename(t))[0]
+        rel = os.path.relpath(t, os.path.join(repo, "src", "tests"))
+        name = rel.replace(os.sep, "_")[:-4]
         obj = os.path.join(outdir, name + ".o")
         exe = os.path.join(outdir, name)
-        rc, out = _run([cxx] + FLAGS + ["-I", inc, "-c", t, "-o", obj],
+        # gtest 头按系统头引入，避免把第三方头告警算进项目 0-warning 口径。
+        rc, out = _run([cxx] + FLAGS + ["-I", inc, "-isystem", gtest_inc,
+                                         "-c", t, "-o", obj],
                        repo, TIMEOUT_CC)
         warn_lines = [ln for ln in out.splitlines()
                       if "warning:" in ln or "error:" in ln]
         if rc != 0:
             status, detail = "BUILD-FAIL", out[:1500]
         else:
-            rc, out = _run([cxx, "-pthread", obj, lib_obj, "-o", exe],
-                           repo, TIMEOUT_CC)
+            rc, out = _run([cxx, "-pthread", obj, lib_obj, gtest_obj,
+                            gtest_main_obj, "-o", exe], repo, TIMEOUT_CC)
             if rc != 0:
                 status, detail = "LINK-FAIL", out[:1500]
             else:

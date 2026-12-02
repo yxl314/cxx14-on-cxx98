@@ -111,17 +111,17 @@ TEST(Platform, stdint_widths)
   EXPECT_TRUE((sizeof(cxx14::atomic_uint_least32_t::value_type) == 4));
   EXPECT_TRUE((sizeof(cxx14::atomic_uint_least64_t::value_type) == 8));
 
-  EXPECT_TRUE((sizeof(cxx14::atomic_int_fast8_t::value_type) >= 1));
-  EXPECT_TRUE((sizeof(cxx14::atomic_int_fast16_t::value_type) >= 2));
-  EXPECT_TRUE((sizeof(cxx14::atomic_int_fast32_t::value_type) >= 4));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_int_fast8_t::value_type) >= 1)));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_int_fast16_t::value_type) >= 2)));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_int_fast32_t::value_type) >= 4)));
   EXPECT_TRUE((sizeof(cxx14::atomic_int_fast64_t::value_type) == 8));
-  EXPECT_TRUE((sizeof(cxx14::atomic_uint_fast8_t::value_type) >= 1));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_uint_fast8_t::value_type) >= 1)));
   EXPECT_TRUE((sizeof(cxx14::atomic_uint_fast64_t::value_type) == 8));
 
   EXPECT_TRUE((sizeof(cxx14::atomic_intptr_t::value_type) == sizeof(void *)));
   EXPECT_TRUE((sizeof(cxx14::atomic_uintptr_t::value_type) == sizeof(void *)));
-  EXPECT_TRUE((sizeof(cxx14::atomic_intmax_t::value_type) >= 8));
-  EXPECT_TRUE((sizeof(cxx14::atomic_uintmax_t::value_type) >= 8));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_intmax_t::value_type) >= 8)));
+  EXPECT_TRUE(!!((sizeof(cxx14::atomic_uintmax_t::value_type) >= 8)));
 
   // 走的是哪条路：0 = 编译器内建宏（不依赖 <stdint.h>），1 = <stdint.h> 回退。
   EXPECT_TRUE(CXX14_HAS_C99_STDINT == 0 || CXX14_HAS_C99_STDINT == 1);
@@ -157,7 +157,7 @@ TEST(Platform, chrono_now)
   // steady_clock 只在有单调时钟源的平台提供（CXX14_CHRONO_HAS_STEADY_CLOCK；
   // 无单调时钟平台按 C 类诚实降级，不拿墙钟冒充）——退化构建必须仍然编译。
 #if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
-  EXPECT_TRUE(cxx14::chrono::steady_clock::is_steady);
+  EXPECT_TRUE(!!(cxx14::chrono::steady_clock::is_steady));
   cxx14::chrono::steady_clock::time_point __s1
     = cxx14::chrono::steady_clock::now();
   cxx14::chrono::steady_clock::time_point __s2

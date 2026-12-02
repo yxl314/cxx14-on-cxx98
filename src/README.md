@@ -33,12 +33,13 @@ src/
 │       ├── pre47_compat.hpp            GCC < 4.7 兼容垫片
 │       └── tuple.hpp                   两元素 tuple（unique_ptr 支撑件）
 ├── src/libs.cpp               版本标识（库本体 header-only）
-├── tests/                     各模块与整体的测试（ctest；38 个 TU）+ negative/（57 例负向）
-├── tools/                     测试运行器 / 保真度审计 / 布局守卫 / el6_ci.py / probe/（跨模块探针）
-└── third_party/gcc-6.4/
-    ├── include/               随库分发的 GCC 6.4 头文件树（原始基线用）
-    ├── reference/             C++14 原始源码（改造前的 bits/*.h 与 vendor.py）
-    └── testsuite/             GCC 6.4 自带智能指针测试（20_util 子集 + util）
+├── tests/                     测试（gtest 1.8.1 + CTest，见下）
+│   ├── unit/<模块>/           单元测试（C++98；每个 *_test.cpp 一个 CTest 用例）
+│   ├── integration/<模块>/    集成测试（composite/ 复合场景；composite/cross/ 多 TU/编译门禁）
+│   └── negative/              「必须编译失败」负向用例（216 例）
+├── tools/                     测试运行器 / 保真度审计 / 布局与测试包含守卫 / el6_ci.py / probe/
+├── third_party/gcc-6.4/       GCC 6.4 基线头 + C++14 参考源码 + GCC 测试集
+└── third_party/googletest/    vendored GoogleTest 1.8.1（最后一个支持 C++98 的版本）
 ```
 
 ## 包含方式（两级公开面）
@@ -56,7 +57,9 @@ src/
 
 **不要**直接包含细头（`variadic/typelist.hpp`、`smart_ptr/unique_ptr.hpp` 等）或
 `detail/` 实现头——它们不承诺兼容；该纪律由 `tools/check_layout.py` 机器校验
-（ctest 用例 `layout_guard`）。
+（ctest 用例 `layout_guard`）。**测试自身也遵守同一纪律**：测试只能 include 伞头或
+模块聚合头，不能更细；由 `tools/check_test_includes.py`（ctest 用例
+`test_include_guard`）机器校验。
 
 ## 基础模块
 
@@ -228,26 +231,26 @@ cmake --build build --target gcc_tests          # 跑完整 GCC 6.4 测试集（
 
 说明：运行器是独立 Python 脚本，不依赖 CMake 的编译参数，推荐直接
 `python3 src/tools/run_gcc_tests.py`（方便 `--filter/--jobs/--json/--tap`）。
-库的 ctest 用例只包含 7 个自测（type_traits/move/variadic/atomic/unique_ptr/
-shared_ptr/smoke）；`gcc_tests` **不注册为 ctest 用例**——它的退出码跟随四态，
-当前 8 个 FAIL-LIB 会让 `ctest` 变红，因此只保留 custom target，ctest 保持全绿，
-GCC 测试集的失败仍由运行器报告体现。修完 FAIL-LIB 后可自行把它加回
-`add_test(NAME gcc_tests ...)`。
+`gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；当前完整
+ctest 为 89 个 gtest 用例 + 7 个 cross 探针门禁 + `gcc_tests`/`layout_guard`/
+`test_include_guard`/`module_guard`/`negative_tests`/`std_deps_guard` 共 **102** 项。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
 
-## 验证（el6-only）
+## 验证
 
-按用户约定，honor 与开发机不再编译/运行，验证统一在 el6（CentOS 6.10）：
-GCC 4.4.7 与 GCC 9.1.1 双编译器、`python3.11`、valgrind 3.8.1（无 CMake →
-`src/tools/el6_ci.py` 等价 ctest 门禁）。
+本机（Ubuntu，g++15.2 / clang++21）当前实测：
 
-- 自测 TU：**39/39 PASS，0 警告**（双编译器）
-- 负向测试：**57/57 PASS**（双编译器）
-- GCC 6.4 原生套件（137 项）：**PASS 71 / FAIL-LIB 0**（双编译器各跑一遍）
-- 布局守卫 / 移植审计：通过（结构覆盖 4/4；保留率 59.7%~84.3%）
-- 缺陷排查（第三轮）与验证矩阵：见 `../docs/cxx14兼容说明.md`
+- `ctest --test-dir build --output-on-failure`：**102/102 PASS**（89 个 gtest
+  用例 + 7 个 cross 探针/编译门禁 + 6 个 gate）
+- `cxx-ci`（最新 cxx_tools）：clean/configure/build/test 全通过
+- `cxx-audit asan-test` / `ubsan-test`：通过（ASan 使用静态 libasan，避开本机
+  `/opt/.trld` 抢在动态 runtime 前的问题；LeakSanitizer 检测因该注入库关闭）
+- 负向测试：`run_negative_tests.py` 216/216；GCC 6.4 原生套件：137 项，
+  PASS 71 / FAIL-LIB 0
 
-CMake 用户仍可 `ctest`（41/41）在本机构建验证；el6 上的重点是 `el6_ci.py`。
+el6（CentOS 6.10，无 CMake）仍可用 `src/tools/el6_ci.py` 做等价门禁；测试发现
+已同步到 `src/tests/unit|integration` 并链接 vendored gtest 1.8.1（C++14 差分
+`_cxx14_diff` 在 el6 C++98 口径下跳过），el6 实机结果以运行器输出为准。
 

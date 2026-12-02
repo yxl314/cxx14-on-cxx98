@@ -25,22 +25,10 @@
 #include <cstdlib>
 #include <new>
 
-/* ── GCC 11+ -Wmismatched-new-delete 误报规避（只作用于本测试的统计脚手架）──
- *
- * 本测试替换全局 operator new/delete 统计分配/释放次数：new -> std::malloc、
- * delete -> std::free，配对正确。但 GCC 11 起被 -Wall 启用的
- * -Wmismatched-new-delete 在 -O2 内联后只把 new 一侧追到 std::malloc，却没有把
- * delete 一侧追到 std::free，于是在库头的 delete 处误报“释放函数与分配函数不
- * 匹配”（本机 g++15.2 实测 23 处，最小复现可 100% 复现）。这是编译器误报；
- * 给两侧 wrapper 标 noinline 让跨过程分析看不到 malloc/free 来源即可消除，
- * 计数与配对语义完全不变（与 move_optim_test.cpp 的 MOVE_OPT_NOINLINE 同法）。
- * 详见 docs/cxx14兼容说明.md。 */
-#if defined(__GNUC__) || defined(__clang__)
-#define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
-#else
-#define CXX14_TEST_ALLOC_NOINLINE
-#endif
-
+/* 分配/释放统计只针对本测试类型显式使用的堆内存（见 test_new_int /
+ * test_delete_int）；不再替换全局 operator new/delete，避免把 GoogleTest
+ * 框架自身的分配/释放噪声算进泄漏检查（Debug/Release 下 libgtest 的分配
+ * 模式不同，会令绝对计数误报）。 */
 namespace
 {
 
@@ -52,6 +40,26 @@ int g_failures = 0;
 long g_allocs = 0;
 long g_frees = 0;
 
+// 只统计本测试类型的堆分配：通过下面的 test_new_int/test_delete_int 统一
+// 记账，避免把 GoogleTest 框架自身的 new/delete 噪声算进泄漏检查。
+static int *
+test_new_int(int v)
+{
+  int *p = new int(v);
+  ++g_allocs;
+  return p;
+}
+
+static void
+test_delete_int(int *p)
+{
+  if (p)
+    {
+      ++g_frees;
+      delete p;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 测试资源
 // ---------------------------------------------------------------------------
@@ -62,10 +70,10 @@ struct Movable
 {
   int *p;
 
-  Movable() : p(new int(0)) {}
-  explicit Movable(int v) : p(new int(v)) {}
+  Movable() : p(test_new_int(0)) {}
+  explicit Movable(int v) : p(test_new_int(v)) {}
 
-  Movable(const Movable &o) : p(new int(*o.p)) {}
+  Movable(const Movable &o) : p(test_new_int(*o.p)) {}
 
   Movable(const cxx14::tag<Movable> &o) : p(o.get().p) { o.get().p = 0; }
 
@@ -74,8 +82,8 @@ struct Movable
   {
     if (this != &o)
       {
-        int *np = new int(*o.p);
-        delete p;
+        int *np = test_new_int(*o.p);
+        test_delete_int(p);
         p = np;
       }
     return *this;
@@ -86,14 +94,14 @@ struct Movable
   {
     if (this != &o.get())
       {
-        delete p;
+        test_delete_int(p);
         p = o.get().p;
         o.get().p = 0;
       }
     return *this;
   }
 
-  ~Movable() { delete p; }
+  ~Movable() { test_delete_int(p); }
 
   int
   value() const
@@ -117,8 +125,8 @@ struct ThrowingMovable
 {
   int *p;
 
-  explicit ThrowingMovable(int v) : p(new int(v)) {}
-  ThrowingMovable(const ThrowingMovable &o) : p(new int(*o.p)) {}
+  explicit ThrowingMovable(int v) : p(test_new_int(v)) {}
+  ThrowingMovable(const ThrowingMovable &o) : p(test_new_int(*o.p)) {}
   ThrowingMovable(const cxx14::tag<ThrowingMovable> &o) : p(o.get().p)
   {
     o.get().p = 0;
@@ -128,8 +136,8 @@ struct ThrowingMovable
   {
     if (this != &o)
       {
-        int *np = new int(*o.p);
-        delete p;
+        int *np = test_new_int(*o.p);
+        test_delete_int(p);
         p = np;
       }
     return *this;
@@ -139,13 +147,13 @@ struct ThrowingMovable
   {
     if (this != &o.get())
       {
-        delete p;
+        test_delete_int(p);
         p = o.get().p;
         o.get().p = 0;
       }
     return *this;
   }
-  ~ThrowingMovable() { delete p; }
+  ~ThrowingMovable() { test_delete_int(p); }
 
   int
   value() const
@@ -160,7 +168,7 @@ struct MoveOnly
 {
   int *p;
 
-  explicit MoveOnly(int v) : p(new int(v)) {}
+  explicit MoveOnly(int v) : p(test_new_int(v)) {}
 
   MoveOnly(const cxx14::tag<MoveOnly> &o) : p(o.get().p) { o.get().p = 0; }
 
@@ -169,14 +177,14 @@ struct MoveOnly
   {
     if (this != &o.get())
       {
-        delete p;
+        test_delete_int(p);
         p = o.get().p;
         o.get().p = 0;
       }
     return *this;
   }
 
-  ~MoveOnly() { delete p; }
+  ~MoveOnly() { test_delete_int(p); }
 
   int
   value() const
@@ -258,25 +266,6 @@ struct move_traits<ThrowingMovable> : move_traits_base<ThrowingMovable>
 };
 
 } // namespace cxx14
-
-// 全局替换 new/delete：只计数，不做其它事。
-CXX14_TEST_ALLOC_NOINLINE void *
-operator new(std::size_t n) throw(std::bad_alloc)
-{
-  ++g_allocs;
-  return std::malloc(n);
-}
-
-CXX14_TEST_ALLOC_NOINLINE void
-operator delete(void *p) throw()
-{
-  if (p)
-    {
-      ++g_frees;
-    }
-  std::free(p);
-}
-
 
 TEST(MoveUtility, main_cases)
 {

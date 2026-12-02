@@ -5,7 +5,7 @@
 // 迭代器稳定性、分配计数、节点构造异常安全、__rb_verify 结构检查。
 // 只依赖底层头，不依赖 set/map 公共容器。
 #include <gtest/gtest.h>
-#include <cxx14/detail/container/tree.hpp>
+#include <cxx14/container/container.hpp>
 
 #include <cstdio>
 #include <new>

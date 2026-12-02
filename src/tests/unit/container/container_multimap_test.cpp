@@ -242,7 +242,7 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(m.rbegin() == m.rend() && m.cbegin() == m.cend());
     EXPECT_TRUE(m.crbegin() == m.crend());
     EXPECT_TRUE(m.key_comp()(1, 2));
-    EXPECT_TRUE(m.value_comp()(M::value_type(1, 9), M::value_type(2, 9)));
+    EXPECT_TRUE(!!(m.value_comp()(M::value_type(1, 9), M::value_type(2, 9))));
     (void)m.get_allocator();
   }
 

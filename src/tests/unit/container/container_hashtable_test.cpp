@@ -4,7 +4,7 @@
 // rehash/reserve/load_factor、local_iterator/bucket_size、cache-hash 开关、
 // 迭代器与引用稳定性、分配计数、节点构造异常安全、multi 等值连续语义。
 #include <gtest/gtest.h>
-#include <cxx14/detail/container/hashtable.hpp>
+#include <cxx14/container/container.hpp>
 
 #include <cstdio>
 #include <new>

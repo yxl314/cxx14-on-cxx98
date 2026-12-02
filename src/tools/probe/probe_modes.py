@@ -57,7 +57,10 @@ def main() -> int:
 
     include, _ = repo_paths(args.repo)
     tests_dir = Path(args.repo).resolve() / "tests"
-    tests = sorted(tests_dir.glob("*.cpp"))
+    gtest_inc = Path(args.repo).resolve() / "third_party" / "googletest" / "include"
+    tests = sorted(list((tests_dir / "unit").rglob("*_test.cpp"))
+                   + list((tests_dir / "integration").rglob("*_test.cpp")))
+    tests = [t for t in tests if "_cxx14_diff" not in t.name]
     cxxs = compilers(only=args.cxx)
     if not cxxs:
         return 2
@@ -78,7 +81,7 @@ def main() -> int:
     def job(item):
         case, cname, std, path = item
         text = UMMBRELLA_TU if path is None else test_texts[path]
-        flags = ["-std=%s" % std]
+        flags = ["-std=%s" % std, "-I", str(gtest_inc)]
         rc, out = compile_only(text, cxxs[cname], include, extra_flags=flags)
         return case, cname, std, rc, out, path is not None
 
