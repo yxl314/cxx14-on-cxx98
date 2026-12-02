@@ -154,6 +154,8 @@ namespace concurrency
   ::cxx14::detail::concurrency::__gthread_recursive_mutex_init_function
 
 // 三态状态机的静态初始化：{ 0 } = 未执行。
+#define CXX14_GTHREAD_MUTEX_INIT { 0 }
+#define CXX14_GTHREAD_COND_INIT { 0 }
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
 // __gthread_time_t = struct timespec（绝对 CLOCK_REALTIME 语义）。

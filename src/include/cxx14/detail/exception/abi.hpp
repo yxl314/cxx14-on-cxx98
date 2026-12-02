@@ -483,7 +483,7 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 // MinGW 32 位 PE 对 cdecl 外部符号有额外的前导下划线；__asm__ 给出的是
 // 精确汇编名，必须补上，否则链接器找不到 libstdc++ 里的 C1/D1（64 位 PE
 // 无此前缀）。
-#if defined(__MINGW32__) && !defined(__x86_64__)
+#if (defined(__MINGW32__) && !defined(__x86_64__)) || defined(__APPLE__)
 # define CXX14_DETAIL_HOST_EP_ASM(s) "_" s
 #else
 # define CXX14_DETAIL_HOST_EP_ASM(s) s

@@ -79,6 +79,13 @@ namespace detail
 namespace container
 {
 
+#if defined(_MSC_VER)
+# define CXX14_HASHTABLE_EBO_ACCESS public
+#else
+# define CXX14_HASHTABLE_EBO_ACCESS private
+#endif
+
+
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
@@ -731,8 +738,8 @@ namespace __gnu_cxx
   template<typename _Key, typename _Value, typename _ExtractKey,
 	   typename _H1, typename _H2, typename _Hash>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2, _Hash, false>
-    : private _Hashtable_ebo_helper<0, _ExtractKey>,
-      private _Hashtable_ebo_helper<1, _Hash>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _Hash>
     {
     private:
       typedef _Hashtable_ebo_helper<0, _ExtractKey> __ebo_extract_key;
@@ -814,9 +821,9 @@ namespace __gnu_cxx
 	   typename _H1, typename _H2>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2,
 			   _Default_ranged_hash, false>
-    : private _Hashtable_ebo_helper<0, _ExtractKey>,
-      private _Hashtable_ebo_helper<1, _H1>,
-      private _Hashtable_ebo_helper<2, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2>
     {
     private:
       typedef _Hashtable_ebo_helper<0, _ExtractKey> __ebo_extract_key;
@@ -902,9 +909,9 @@ namespace __gnu_cxx
 	   typename _H1, typename _H2>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2,
 			   _Default_ranged_hash, true>
-    : private _Hashtable_ebo_helper<0, _ExtractKey>,
-      private _Hashtable_ebo_helper<1, _H1>,
-      private _Hashtable_ebo_helper<2, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2>
     {
     private:
       // Gives the local iterator implementation access to _M_h2().
@@ -1059,7 +1066,7 @@ namespace __gnu_cxx
 	   typename _H1, typename _H2, typename _Hash>
     struct _Local_iterator_base<_Key, _Value, _ExtractKey,
 				_H1, _H2, _Hash, true>
-    : private _Hashtable_ebo_helper<0, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _H2>
     {
     protected:
       typedef _Hashtable_ebo_helper<0, _H2> __base_type;
@@ -1355,7 +1362,7 @@ namespace __detail
   struct _Hashtable_base
   : public _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _Mod_range_hashing,
 			   _Default_ranged_hash, _Traits::__hash_cached::value>,
-    private _Hashtable_ebo_helper<0, _Equal>
+    CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _Equal>
   {
   public:
     typedef _Mod_range_hashing _H2;
@@ -1445,7 +1452,7 @@ namespace __detail
    * inheritance to benefit from EBO when possible.
    */
   template<typename _NodeAlloc>
-    struct _Hashtable_alloc : private _Hashtable_ebo_helper<0, _NodeAlloc>
+    struct _Hashtable_alloc : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _NodeAlloc>
     {
     private:
       typedef _Hashtable_ebo_helper<0, _NodeAlloc> __ebo_node_alloc;

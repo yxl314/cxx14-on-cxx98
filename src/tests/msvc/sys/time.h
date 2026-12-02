@@ -1,10 +1,7 @@
 #ifndef CXX14_TESTS_MSVC_SYS_TIME_H
 #define CXX14_TESTS_MSVC_SYS_TIME_H 1
+#include <winsock2.h>
 #include <windows.h>
-#ifndef _TIMEVAL_DEFINED
-#define _TIMEVAL_DEFINED
-struct timeval { long tv_sec; long tv_usec; };
-#endif
 static __inline int gettimeofday(struct timeval *tv, void *) {
   FILETIME ft;
   ULARGE_INTEGER ui;

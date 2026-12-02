@@ -3,6 +3,7 @@
 #ifndef CXX14_TESTS_MSVC_PTHREAD_H
 #define CXX14_TESTS_MSVC_PTHREAD_H 1
 
+#include <winsock2.h>
 #include <windows.h>
 #include <process.h>
 #include <stddef.h>

@@ -1495,7 +1495,14 @@ public:
     }
 
     // GCC: void swap(tuple& __in)
-    void swap(tuple &__in) { _Inherited::_M_swap(__in); }
+    void swap(tuple &__in)
+    {
+#if defined(_MSC_VER)
+        static_cast<_Inherited &>(*this)._M_swap(static_cast<_Inherited &>(__in));
+#else
+        _Inherited::_M_swap(__in);
+#endif
+    }
 };
 
 // GCC: template<> class tuple<>（0 元显式特化）

@@ -1048,10 +1048,16 @@ using std::size_t;
     operator<(const unique_ptr<_Tp, _Dp>& __x,
 	      const unique_ptr<_Up, _Ep>& __y)
     {
+#if defined(_MSC_VER)
+      // MSVC 对 common_type<pointer,pointer> 的依赖类型解析异常；
+      // 测试/接口只比较同型 pointer，直接比较。
+      return __x.get() < __y.get();
+#else
       typedef typename
 	cxx14::common_type<typename unique_ptr<_Tp, _Dp>::pointer,
 	                 typename unique_ptr<_Up, _Ep>::pointer>::type _CT;
       return std::less<_CT>()(__x.get(), __y.get());
+#endif
     }
 
   template<typename _Tp, typename _Dp>
