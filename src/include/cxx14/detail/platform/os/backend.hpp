@@ -1,0 +1,102 @@
+#ifndef _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP
+#define _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP 1
+
+// ===========================================================================
+// cxx14/detail/platform/os/backend.hpp —— 当前 OS 后端的统一 glue（P5）
+//
+// 平台层差异优化方案 P5：把「当前构建选中哪个 OS 后端」的 include 选择收口到
+// 一处，并暴露平台层约定的两个后端类型：
+//
+//   cxx14::detail::platform::backend_clock
+//       当前 OS 后端的 clock 类型（INTERFACE.md §3 契约）；
+//   cxx14::detail::platform::backend_wait_address
+//       当前 OS 后端的 wait_address 类型（INTERFACE.md §2 契约）。
+//
+// 选择规则（与 detail/concurrency/gthread.hpp 的薄转发层同一归一化宏，避免
+// 出现第二套后端选择逻辑）：
+//   CXX14_GTHREAD_WIN32   → os/win32/{clock,wait_address}.hpp
+//   CXX14_GTHREAD_PTHREAD → os/posix/{clock,wait_address}.hpp
+//   其它（SINGLE）        → os/single/{clock,wait_address}.hpp
+//
+// 约束（方案 §规则）：
+//   * 本头只做 include 选择与 typedef，不引入新的抽象层/运行时开销；
+//   * include 选择仍走预处理（模板不能条件包含头文件）；
+//   * 不定义 C++14 语义：clock 只给纳秒计数，wait_address 只给等待/唤醒原语，
+//     future/condition_variable 等语义仍在各自模块上层组合；
+//   * 不修改公开类型名/布局（本头只产生 typedef）。
+//
+// 与 platform_backend<id> 的关系：select/backend.hpp 为三个 ID 特化补了
+// clock / wait_address 的 typedef（引用各 OS 后端的同名结构，仅前向声明，
+// select/ 不引入系统头），与本文的 backend_clock / backend_wait_address 指向
+// 同一组类型；上层模块（P3 chrono 接线、P5 atomic_futex）统一使用
+// platform::backend_clock / platform::backend_wait_address。
+//
+// 等待能力判定用 platform_traits<id>：POSIX/Win32 后端有真实系统等待原语；
+// SINGLE 后端是显式选择的忙等退化（不是静默降级，P2b 的契约如此）。上层不得
+// 在有真实等待能力时改走忙等分支。
+//
+// 该头是 detail 内部实现，只允许库头包含（check_layout L5）。
+// ===========================================================================
+
+#include <cxx14/detail/platform/platform.hpp>
+
+#if defined(CXX14_GTHREAD_WIN32)
+# include <cxx14/detail/platform/os/win32/clock.hpp>
+# include <cxx14/detail/platform/os/win32/wait_address.hpp>
+#elif defined(CXX14_GTHREAD_PTHREAD)
+# include <cxx14/detail/platform/os/posix/clock.hpp>
+# include <cxx14/detail/platform/os/posix/wait_address.hpp>
+#else
+# include <cxx14/detail/platform/os/single/clock.hpp>
+# include <cxx14/detail/platform/os/single/wait_address.hpp>
+#endif
+
+namespace cxx14
+{
+namespace detail
+{
+namespace platform
+{
+
+/* 当前 OS 后端的原语集合（只聚合 typedef；用于上层需要成套引用时）。
+ * 注意：C++98 没有 namespace alias，故用带 typedef 的 struct 代替。 */
+struct os_current
+{
+#if defined(CXX14_GTHREAD_WIN32)
+  typedef ::cxx14::detail::platform::win32::clock clock;
+  typedef ::cxx14::detail::platform::win32::wait_address wait_address;
+#elif defined(CXX14_GTHREAD_PTHREAD)
+  typedef ::cxx14::detail::platform::posix::clock clock;
+  typedef ::cxx14::detail::platform::posix::wait_address wait_address;
+#else
+  typedef ::cxx14::detail::platform::single::clock clock;
+  typedef ::cxx14::detail::platform::single::wait_address wait_address;
+#endif
+};
+
+/// 当前 OS 后端的时钟原语（P3/P5 统一入口；INTERFACE.md §3）。
+typedef os_current::clock backend_clock;
+
+/// 当前 OS 后端的地址等待原语（P5 统一入口；INTERFACE.md §2）。
+typedef os_current::wait_address backend_wait_address;
+
+/// 当前平台的静态能力（select/traits.hpp 按 ID 给出；能力事实仍来自 detect）。
+typedef platform_traits<CXX14_PLATFORM_ID> backend_platform_traits;
+
+enum
+{
+	/* 是否有真实的系统级等待原语（POSIX futex/condvar、Win32 WaitOnAddress/
+	 * 条件变量）。有真实等待能力时上层**不允许**改走忙等。 */
+	backend_has_native_wait
+	    = backend_platform_traits::has_pthread | backend_platform_traits::has_win32,
+
+	/* 是否为显式选择的 SINGLE 忙等退化后端（P2b 契约：可编译可运行，占 CPU、
+	 * 超时为秒级/墙钟口径；文档化边界，不是静默降级）。 */
+	backend_has_busy_wait = backend_has_native_wait ? 0 : 1
+};
+
+} // namespace platform
+} // namespace detail
+} // namespace cxx14
+
+#endif // _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP

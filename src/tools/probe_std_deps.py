@@ -598,6 +598,11 @@ SELF_CONTAINED_SKIP = {
     # P1：Win32 gthread 后端占位转发到 win32_thread.hpp（Windows 专用，
     # Linux g++ 下其 #error 保护会生效）；P2b 在 Windows/MinGW 上单独验证。
     "cxx14/detail/platform/os/win32/gthread.hpp",
+    # P2b：Win32 OS 后端的 clock / wait_address（Windows 专用，#error 保护在
+    # Linux 上生效；自足性/告警由 Windows MSVC 独立 TU
+    # /tmp/platform-team/p2b-tests/win32 以 /W4 编译覆盖）。
+    "cxx14/detail/platform/os/win32/clock.hpp",
+    "cxx14/detail/platform/os/win32/wait_address.hpp",
 }
 
 

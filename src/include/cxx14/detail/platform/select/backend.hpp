@@ -13,8 +13,11 @@
 //
 // P1 只搭空特化骨架：给出三套 OS 后端的**标签类型**（os_tag）与 available
 // 标记，供 P2a/P2b 的后端实现挂接、P3/P5 的上层选择使用。mutex/
-// condition_variable/thread/clock 的 typedef 由 P2（后端）与 P3（公开层接线）
-// 在各自任务里补充 —— P1 不引入任何后端语义、不改公开类型布局。
+// condition_variable/thread 的 typedef 由 P3（公开层接线）补充；clock /
+// wait_address 的 typedef 由 P5 补齐（P2a/P2b 已分别提供三个 OS 后端的同名
+// 结构，INTERFACE.md §2/§3）。本头只做 typedef，不引入任何后端语义、不改公开
+// 类型布局，也不包含系统头/OS 后端头：目标类型在此**前向声明**，完整定义由
+// detail/platform/os/backend.hpp 按归一化 gthread 宏 include 一个后端提供。
 //
 // 约束（方案 §规则）：
 //   * select/ 不出现原始宏、系统头、裸属性；只消费 ID/能力值；
@@ -45,39 +48,67 @@ struct os_single_backend_tag
 {
 };
 
+/* P5：三个 OS 后端的 clock / wait_address 类型前向声明（完整定义在
+ * detail/platform/os/<name>/{clock,wait_address}.hpp，由 os/backend.hpp 按
+ * CXX14_GTHREAD_* 选择 include 一个）。select/ 只做选择，不引入系统头，故
+ * 这里只前向声明 + typedef；上层需要完整接口时改走
+ * platform::backend_clock / platform::backend_wait_address。 */
+namespace posix
+{
+struct clock;
+struct wait_address;
+} // namespace posix
+
+namespace win32
+{
+struct clock;
+struct wait_address;
+} // namespace win32
+
+namespace single
+{
+struct clock;
+struct wait_address;
+} // namespace single
+
 /* 主模板不定义：未特化 ID 是编译期错误。 */
 template<platform_id P>
 struct platform_backend;
 
-/* POSIX 后端骨架。
- * TODO(P2a/P3/P5)：补 mutex / recursive_mutex / condition_variable / thread /
- * once / this_thread / clock / wait_address 的类型与适配入口（方案 §接口）。 */
+/* POSIX 后端：clock / wait_address typedef 由 P5 补；mutex/thread 等公开类型
+ * 的适配入口由 P3 补（P2a 已提供 __gthread_* / wait_address / clock 实现）。 */
 template<>
 struct platform_backend<id_posix>
 {
   typedef os_posix_backend_tag os_tag;
+  typedef posix::clock clock;
+  typedef posix::wait_address wait_address;
   enum
   {
     available = 1
   };
 };
 
-/* Win32 后端骨架（P2b 实现；P5 的 Win32 wait_address 也挂在这里）。 */
+/* Win32 后端（P2b 实现；P5 补 clock / wait_address typedef）。 */
 template<>
 struct platform_backend<id_win32>
 {
   typedef os_win32_backend_tag os_tag;
+  typedef win32::clock clock;
+  typedef win32::wait_address wait_address;
   enum
   {
     available = 1
   };
 };
 
-/* 单线程退化后端骨架（P2b 实现；等待能力按 platform_traits 静态拒绝）。 */
+/* 单线程退化后端（P2b 实现；等待为显式忙等退化，能力见 platform_traits）。 */
 template<>
 struct platform_backend<id_single>
 {
   typedef os_single_backend_tag os_tag;
+  typedef single::clock clock;
+  typedef single::wait_address wait_address;
   enum
   {
     available = 1

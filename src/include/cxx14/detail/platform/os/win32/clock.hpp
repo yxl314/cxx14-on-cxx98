@@ -1,0 +1,194 @@
+// -*- C++ -*-
+// cxx14/detail/platform/os/win32/clock.hpp —— Win32 时钟原语（P2b）
+//
+// 平台层 P2b：Win32 OS 后端的 clock 原语。接口按 /tmp/platform-team/
+// INTERFACE.md §3 的共享约定：
+//
+//   struct clock
+//   {
+//     enum { has_monotonic = 1 };
+//     static long long now_realtime_ns();  // 绝对 CLOCK_REALTIME（Unix 纪元 ns）
+//     static long long now_monotonic_ns(); // 仅 has_monotonic=1 有效（QPC）
+//     static long long now_wall_ns();      // chrono system_clock 口径
+//   };
+//
+// 实现口径：
+//   * realtime/wall：GetSystemTimeAsFileTime 给 1601-01-01 起的 100ns 计数，
+//     减去 116444736000000000（1601→1970 的 100ns 数）得到 Unix 纪元时间。
+//     与 pthread 的 CLOCK_REALTIME 同口径：系统时间被调整时读数会跳变（B 边界）。
+//   * monotonic：QueryPerformanceCounter/QueryPerformanceFrequency。QPC 自系统
+//     启动起单调递增、不受时钟调整影响；频率在系统运行期固定，故换算可靠。
+//     QPC 的绝对起点是"启动时"，跨进程不可比（只保证同一进程内单调）。
+//   * 本文件另外提供后端内部用的绝对时间换算辅助（now_100ns / deadline_100ns /
+//     remaining_ms / sleep_for_ns）：gthread 的 timed* 接口收绝对 CLOCK_REALTIME
+//     时刻而 Win32 只有相对毫秒超时，换算集中在这里，另一处（os/win32/
+//     wait_address.hpp）复用。这些不是平台契约，P5 不需要。
+//
+// 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
+// 业务头/select/ 不得模仿。
+
+#ifndef _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP
+#define _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP 1
+
+// 本头只允许在 Windows（非 Cygwin）上编译；其它平台请走 os/posix 或 os/single。
+#if !defined(_WIN32) || defined(__CYGWIN__)
+# error "cxx14/detail/platform/os/win32/clock.hpp: 仅适用于 Windows（Win32 API）；其它平台请走 os/posix 或 os/single 后端"
+#endif
+
+// <windows.h> 的宏卫生：默认定义 min/max 宏并包含大量无关 API。本库是头文件
+// 库，必须不把宏泄漏给消费者：只在包含期间定义 WIN32_LEAN_AND_MEAN/NOMINMAX，
+// 包含后若原本没有则恢复（不覆盖用户已有定义）。与 os/win32/gthread.hpp 同法。
+#ifndef WIN32_LEAN_AND_MEAN
+# define WIN32_LEAN_AND_MEAN 1
+# define CXX14_WIN32_CLOCK_UNDEF_LEAN_AND_MEAN 1
+#endif
+#ifndef NOMINMAX
+# define NOMINMAX 1
+# define CXX14_WIN32_CLOCK_UNDEF_NOMINMAX 1
+#endif
+#include <windows.h>
+#ifdef CXX14_WIN32_CLOCK_UNDEF_NOMINMAX
+# undef NOMINMAX
+# undef CXX14_WIN32_CLOCK_UNDEF_NOMINMAX
+#endif
+#ifdef CXX14_WIN32_CLOCK_UNDEF_LEAN_AND_MEAN
+# undef WIN32_LEAN_AND_MEAN
+# undef CXX14_WIN32_CLOCK_UNDEF_LEAN_AND_MEAN
+#endif
+
+namespace cxx14
+{
+namespace detail
+{
+namespace platform
+{
+namespace win32
+{
+
+// ===========================================================================
+// 1. 平台契约：clock（INTERFACE.md §3）
+// ===========================================================================
+struct clock
+{
+  // QPC 在 Win32 上总是可用且单调（Windows 2000+），故声明 has_monotonic=1。
+  enum
+  {
+    has_monotonic = 1
+  };
+
+  /// 绝对 CLOCK_REALTIME（Unix 纪元起的纳秒）。系统时间被调整时会跳变。
+  static long long
+  now_realtime_ns ();
+  /// 单调时钟（QPC）：自系统启动起的纳秒；只保证同一进程内单调。
+  static long long
+  now_monotonic_ns ();
+  /// chrono system_clock 口径（与 realtime 相同；Win32 无独立墙钟原语）。
+  static long long
+  now_wall_ns ();
+};
+
+// ===========================================================================
+// 2. 后端内部辅助：绝对时间换算（gthread / wait_address 共用）
+//
+// pthread 的 timed* 接口收「绝对 CLOCK_REALTIME 时刻」（秒+纳秒）；Win32 只有
+// 相对毫秒超时，故统一换算为「距离 deadline 的剩余毫秒」（向上取整、至少
+// 1ms——Win32 超时 0 表示立即返回，不能用来"等到 deadline"）。语义
+// 「不早于 deadline 放弃、可能晚于 deadline 返回」：Sleep/条件变量粒度 ~1ms，
+// 系统负载高时更晚。系统时间被调整时等待长度会偏离请求值（B 边界，与直接用
+// CLOCK_REALTIME 的 pthread 实现同口径）。
+// ===========================================================================
+
+/// Unix 纪元（1970-01-01）起的 100ns 计数。
+static inline unsigned long long
+now_100ns (void)
+{
+  FILETIME __ft;
+  GetSystemTimeAsFileTime (&__ft);
+  const unsigned long long __win_epoch
+    = (static_cast<unsigned long long> (__ft.dwHighDateTime) << 32)
+      | static_cast<unsigned long long> (__ft.dwLowDateTime);
+  /* 1601-01-01 → 1970-01-01 的 100ns 数。 */
+  return __win_epoch - 116444736000000000ULL;
+}
+
+/// 绝对 CLOCK_REALTIME（秒+纳秒）→ Unix 纪元 100ns 计数。
+/// 注意：负数秒（1970 前）按无符号回绕处理，与原 gthread 实现逐字一致；
+/// 调用方传的一定是"当前时刻 + 相对超时"，不会落入该边界。
+static inline unsigned long long
+deadline_100ns (long long __abs_sec, long long __abs_nsec)
+{
+  return static_cast<unsigned long long> (__abs_sec) * 10000000ULL
+	 + static_cast<unsigned long long> (__abs_nsec) / 100ULL;
+}
+
+/// 剩余毫秒（向上取整；至少 1ms；超过 0xFFFFFFFE 的量返回 0xFFFFFFFE，由
+/// 调用方分段睡眠）。返回 0 = deadline 已过/正好到点。
+static inline DWORD
+remaining_ms (unsigned long long __now_100ns,
+	      unsigned long long __deadline_100ns)
+{
+  if (__now_100ns >= __deadline_100ns)
+    return 0;
+  unsigned long long __ms
+    = (__deadline_100ns - __now_100ns + 9999ULL) / 10000ULL;
+  if (__ms == 0)
+    __ms = 1;
+  return __ms > 0xFFFFFFFEULL ? 0xFFFFFFFEUL : static_cast<DWORD> (__ms);
+}
+
+/// 睡眠（纳秒 → 毫秒向上取整；超过 DWORD 上限分段；Sleep(INFINITE) 是
+/// "永久等待"的特殊值，不能直接传）。
+static inline void
+sleep_for_ns (long long __nanoseconds)
+{
+  if (__nanoseconds <= 0)
+    return;
+  long long __ms = (__nanoseconds + 999999LL) / 1000000LL;
+  if (__ms <= 0)
+    __ms = 1;
+  while (__ms > 0x7FFFFFFFLL)
+    {
+      Sleep (0x7FFFFFFFUL);
+      __ms -= 0x7FFFFFFFLL;
+    }
+  Sleep (static_cast<DWORD> (__ms));
+}
+
+// ===========================================================================
+// 3. clock 成员实现
+// ===========================================================================
+inline long long
+clock::now_realtime_ns ()
+{
+  // 100ns → ns（×100），约 1.8e18（2026 年），在 int64 范围内。
+  return static_cast<long long> (now_100ns () * 100ULL);
+}
+
+inline long long
+clock::now_monotonic_ns ()
+{
+  LARGE_INTEGER __freq;
+  LARGE_INTEGER __count;
+  QueryPerformanceFrequency (&__freq);
+  QueryPerformanceCounter (&__count);
+  if (__freq.QuadPart <= 0)
+    return 0;
+  // 先拆成整数秒+余数，避免 count*1e9 在 int64 内溢出。
+  const long long __sec = __count.QuadPart / __freq.QuadPart;
+  const long long __rem = __count.QuadPart % __freq.QuadPart;
+  return __sec * 1000000000LL
+	 + (__rem * 1000000000LL) / __freq.QuadPart;
+}
+
+inline long long
+clock::now_wall_ns ()
+{
+  return clock::now_realtime_ns ();
+}
+
+} // namespace win32
+} // namespace platform
+} // namespace detail
+} // namespace cxx14
+
+#endif // _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP

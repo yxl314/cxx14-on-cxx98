@@ -1,11 +1,15 @@
 // -*- C++ -*-
 // cxx14/detail/platform/os/single/gthread.hpp —— 单线程退化 gthread 后端
 //
-// 平台层 P1：本文件由 detail/concurrency/gthread.hpp 在未选中 pthread/Win32
-// 后端时包含（CXX14_GTHREAD_SINGLE；薄转发层只做 include 选择）。
+// 平台层 P1/P2b：本文件由 detail/concurrency/gthread.hpp 在未选中
+// pthread/Win32 后端时包含（CXX14_GTHREAD_SINGLE；薄转发层只做 include 选择）。
 // 内容为从旧 detail/concurrency/gthread.hpp 的单线程分支**原样迁移**
-// （GCC 6.4 bits/gthr-single.h 的 C++98 改造）；P1 不改变任何行为，后续 P2b
-// 在本文档内补齐（含 wait_address 的 busy-wait 退化）。
+// （GCC 6.4 bits/gthr-single.h 的 C++98 改造），P1 保证行为不变；P2b 保持
+// 本文件原语集合/语义不变（下游公共头按 CXX14_GTHREADS==0 退化），并在同目录
+// 补齐平台层兄弟文件：
+//   * clock.hpp        单线程时钟退化（has_monotonic==0，time() 秒级墙钟）；
+//   * wait_address.hpp busy-wait 退化的 wait_address（值已变/绝对 deadline）。
+// 三个文件都只依赖 C 标准头（<time.h>/<cstddef>），不引入 POSIX/Windows 头。
 //
 // 该分支必须能在**任意**编译器上编译（包括 MSVC 上 -DCXX14_GTHREAD_SINGLE 的
 // 强制退化，用于验证无并发路径）：GCC 的 __attribute__((__unused__)) 在 MSVC
