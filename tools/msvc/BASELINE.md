@@ -1,6 +1,6 @@
 # MSVC 19.51 基线（msvc-harness / 源码未做 MSVC 适配）
 
-- 源码基线：`msvc` 分支 tip `36aa0f6`（`src/` 库代码未做任何改动，本目录只新增 harness 脚本）
+- 源码基线：提交 `dae52bd`（`src/` 库代码未做任何改动，本目录只新增 harness 脚本）
 - 目标编译器：VS2022 MSVC **19.51.36260**（`cl` banner），Windows 11
 - 命令：
 
@@ -11,7 +11,7 @@
 - 结果目录（本地 `tools/msvc/out/20261202-103807/`，证据已复制到本目录 `baseline/`）
 - 耗时：约 75 秒（156 次 cl 调用 + 2 次库 TU）
 - 说明：`summary` 里 `tree=dirty` 仅因为当时 `tools/msvc/` 新脚本尚未提交；`src/`
-  与 `36aa0f6` 完全一致（`git diff 36aa0f6 -- src/` 为空）。
+  与 `dae52bd` 完全一致（`git diff dae52bd -- src/` 为空）。
 
 ## 1. 结论
 
@@ -247,11 +247,11 @@ tools/msvc/run_matrix.sh --strict
 
 ## 10. 最终集成实测（msvc 分支，2026-12-02）
 
-本节记录 core2 + thread2 合入后的最终矩阵。MSVC 支持随后已合并 `main`（merge commit `a2ce405`）。
+本节记录 core2 + thread2 合入后的最终矩阵。MSVC 支持随后已合并 `main`（merge commit `2edc8d9`）。
 
-- 分支：`msvc`，tip `f284abb`（本文件提交前的代码 tip）
-- 合并内容：`msvc-core2`（`1139ed97`，core/container 首错与根因）+
-  `msvc-thread2`（`23362a3`，pthread shim/Win32 后端/并发原子测试）+
+- 分支：`msvc`，代码收尾提交 `6e0a5da`
+- 合并内容：`msvc-core2`（`ce5037a`，core/container 首错与根因）+
+  `msvc-thread2`（`9982814`，pthread shim/Win32 后端/并发原子测试）+
   integration 冲突修正与两处收尾：
   - 去掉合并后重复的 Win32 gthread 静态初始化宏（递归锁误用 `{ 0 }` 导致 AV）；
   - `atomic_futex` 忙等后端改用 `_ftime64` 毫秒墙钟，修 50ms 超时在秒边界的抖动。

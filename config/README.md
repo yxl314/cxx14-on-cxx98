@@ -47,7 +47,7 @@ cxx_standardize -c config/standardize.toml --apply            # 应用暂存结�
 #      CXX=/usr/local/bin/g++-9 python3.11 -m cxx_tools.ci -c config/ci-el6.toml
 ```
 
-## 依赖与三端能力（实测，main 4dd47ea）
+## 依赖与三端能力（实测，main 30df179）
 
 | 环境 | ci | audit（ASan/UBSan） | standardize | 说明 |
 |---|---|---|---|---|
