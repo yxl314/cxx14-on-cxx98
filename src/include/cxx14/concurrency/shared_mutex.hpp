@@ -37,13 +37,15 @@
 //      CXX14_GTHREAD_WIN32）用 CRITICAL_SECTION + CONDITION_VARIABLE + 计数
 //      自实现（写者优先，见 detail/concurrency/win32_thread.hpp）。单线程
 //      退化后端（CXX14_GTHREAD_SINGLE / CXX14_PLATFORM_NO_POSIX）编译通过，
-//      但加锁/解锁是无并发语义的空操作，带超时接口立即返回成功；
+//      但加锁/解锁是无并发语义的空操作；P3 起超时接口由胶水按后端兑现（SINGLE
+//      单线程即刻成功，语义诚实）；
 //   2) 超时前提：try_lock_for/until 用 system_clock 墙钟绝对时间
 //      （pthread_rwlock_timed* 的 POSIX 语义）；**系统时间被调整时超时长度会
 //      偏离请求值**（B 类边界，与 std::timed_mutex 的 CLOCK_REALTIME 前提相同）；
 //   3) 无 pthread_rwlock_timed* 的 pthread 平台（CXX14_GTHREAD_HAS_RWLOCK_TIMED
-//      == 0）：退化为「trylock + 让出 CPU 轮询到截止时间」，不保证精确阻塞；
-//      已验证平台（Linux/Apple/FreeBSD/Cygwin/MinGW winpthreads）都有 timed 接口；
+//      == 0）：P3 起退化逻辑收进 detail/concurrency/concurrency_backend.hpp
+//      （trylock + 让出 CPU 轮询到截止时间，不保证精确阻塞）；已验证平台
+//      （Linux/Apple/FreeBSD/Cygwin/MinGW winpthreads）都有 timed 接口；
 //   4) 公平性：读写优先级由平台 rwlock 决定（pthread 默认实现可能读者饿死写者），
 //      标准不要求公平性。
 // ===========================================================================
@@ -54,20 +56,18 @@
 #include <ctime>
 #include <cerrno>
 
-/* 平台层纪律（probe S1 / 红线 §12-6）：本头**不直接包含/调用平台 API**——
- * pthread_rwlock_* 统一经 detail/concurrency/gthread.hpp 的 __gthread_rwlock_*
- * 包装（该头是该平台的登记平台层文件）。因此这里既不 include <pthread.h>，
- * 也不直接出现 pthread_* 名字。 */
+/* P3 平台层纪律：读写锁原语统一经 detail/concurrency/gthread.hpp 的
+ * __gthread_rwlock_*（OS 后端提供；三套后端都有），带超时的差异（真实 timed
+ * rwlock / 无 timed 平台的轮询回退 / SINGLE 单线程即刻成功）统一走
+ * detail/concurrency/concurrency_backend.hpp 的胶水。本头不包含系统头、不写
+ * 平台能力 #if；三套 OS 后端都提供 __gthread_rwlock_*（P2a/P2b 契约），故不再
+ * 需要运行期/预处理能力守卫。 */
 #include <cxx14/detail/concurrency/gthread.hpp>
+#include <cxx14/detail/concurrency/concurrency_backend.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/concurrency/mutex.hpp>
-
-/* 平台层必须提供读写锁原语（gthread.hpp 的 pthread 后端 / 单线程退化都会定义）。 */
-#if !defined(CXX14_GTHREAD_HAS_RWLOCK) || !CXX14_GTHREAD_HAS_RWLOCK
-# error "cxx14/shared_mutex：当前平台层没有读写锁原语（__gthread_rwlock_*）"
-#endif
 
 namespace cxx14
 {
@@ -157,36 +157,23 @@ public:
   }
 
 protected:
-#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
-    && CXX14_GTHREAD_HAS_RWLOCK_TIMED
-  // ---- 带超时的读写锁（绝对 CLOCK_REALTIME；由 shared_timed_mutex 换算） ----
+  // ---- 带超时的读写锁（绝对 CLOCK_REALTIME 纳秒；由 shared_timed_mutex 换算）----
+  // P3：真实 timed rwlock（POSIX/Win32）、无 timed rwlock 平台的轮询回退、SINGLE
+  // 单线程即刻成功，全部由 current_concurrency_backend 按后端兑现；返回 true =
+  // 取得，false = 超时/自死锁等失败。
   bool
-  _M_timed_wrlock(const detail::concurrency::__gthread_time_t &__abs_timeout)
+  _M_timed_wrlock(const chrono::nanoseconds &__abs_ns)
   {
-    int __ret = detail::concurrency::__gthread_rwlock_timedwrlock(
-        &_M_rwlock, &__abs_timeout);
-    // 自死锁按"获取失败"返回（标准规定调用方已违反前置条件）
-    if (__ret == ETIMEDOUT || __ret == EDEADLK)
-      return false;
-    // 其它错误（EINVAL）不处理
-    return true;
+    return detail::platform::current_concurrency_backend::
+      rwlock_timedwrlock_until(&_M_rwlock, __abs_ns);
   }
 
   bool
-  _M_timed_rdlock(const detail::concurrency::__gthread_time_t &__abs_timeout)
+  _M_timed_rdlock(const chrono::nanoseconds &__abs_ns)
   {
-    int __ret;
-    // 与 GCC 原文一致：读锁上限/自死锁按"再试一次"处理（最终仍会超时）。
-    do
-      __ret = detail::concurrency::__gthread_rwlock_timedrdlock(
-          &_M_rwlock, &__abs_timeout);
-    while (__ret == EAGAIN || __ret == EDEADLK);
-    if (__ret == ETIMEDOUT)
-      return false;
-    // 其它错误（EINVAL）不处理
-    return true;
+    return detail::platform::current_concurrency_backend::
+      rwlock_timedrdlock_until(&_M_rwlock, __abs_ns);
   }
-#endif // 真实线程后端 && CXX14_GTHREAD_HAS_RWLOCK_TIMED
 
 private:
   // GCC: = delete → C++98 私有未定义
@@ -285,104 +272,27 @@ private:
   shared_timed_mutex(const shared_timed_mutex &);
   shared_timed_mutex &operator=(const shared_timed_mutex &);
 
-  // 绝对时刻换算（GCC 原文用 auto）：秒部分 time_point_cast<seconds>，
-  // 纳秒余数 duration_cast<nanoseconds>。
-  template <typename _Duration>
-  static void
-  _M_split_atime(const chrono::time_point<__clock_t, _Duration> &__atime,
-                 chrono::seconds &__s, chrono::nanoseconds &__ns)
-  {
-    typedef chrono::time_point<__clock_t, chrono::seconds> __seconds_point;
-    __seconds_point __sp = chrono::time_point_cast<chrono::seconds>(__atime);
-    __s = __sp.time_since_epoch();
-    __ns = chrono::duration_cast<chrono::nanoseconds>(__atime - __sp);
-  }
-
   template <typename _Duration>
   bool
   _M_timed_wr_(const chrono::time_point<__clock_t, _Duration> &__atime)
   {
-    chrono::seconds __s;
-    chrono::nanoseconds __ns;
-    _M_split_atime(__atime, __s, __ns);
-#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
-    // 单线程退化后端：无并发 → 读写锁恒可获得；超时接口立即成功（语义诚实）。
-    (void)__s;
-    (void)__ns;
-    lock();
-    return true;
-#elif CXX14_GTHREAD_HAS_RWLOCK_TIMED
-    detail::concurrency::__gthread_time_t __ts;
-    __ts.tv_sec = static_cast< ::std::time_t>(__s.count());
-    __ts.tv_nsec = static_cast<long>(__ns.count());
-    return _Base::_M_timed_wrlock(__ts);
-#else
-    return _M_poll_wr_(__s, __ns);
-#endif
+    // P3：__clock_t = system_clock（墙钟），time_since_epoch 即绝对 CLOCK_REALTIME；
+    // 后端差异（真实 timed rwlock / 轮询回退 / SINGLE 即刻成功）在胶水里。
+    const chrono::nanoseconds __abs =
+      chrono::duration_cast<chrono::nanoseconds>(
+        __atime.time_since_epoch());
+    return _Base::_M_timed_wrlock(__abs);
   }
 
   template <typename _Duration>
   bool
   _M_timed_rd_(const chrono::time_point<__clock_t, _Duration> &__atime)
   {
-    chrono::seconds __s;
-    chrono::nanoseconds __ns;
-    _M_split_atime(__atime, __s, __ns);
-#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
-    (void)__s;
-    (void)__ns;
-    lock_shared();
-    return true;
-#elif CXX14_GTHREAD_HAS_RWLOCK_TIMED
-    detail::concurrency::__gthread_time_t __ts;
-    __ts.tv_sec = static_cast< ::std::time_t>(__s.count());
-    __ts.tv_nsec = static_cast<long>(__ns.count());
-    return _Base::_M_timed_rdlock(__ts);
-#else
-    return _M_poll_rd_(__s, __ns);
-#endif
+    const chrono::nanoseconds __abs =
+      chrono::duration_cast<chrono::nanoseconds>(
+        __atime.time_since_epoch());
+    return _Base::_M_timed_rdlock(__abs);
   }
-
-#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
-    && !CXX14_GTHREAD_HAS_RWLOCK_TIMED
-  // 无 timed rwlock 的 pthread 平台退化：trylock + 让出 CPU，轮询到截止时间
-  // （B 边界：不保证精确阻塞，仅保证不早于截止时间放弃）。
-  static chrono::nanoseconds
-  _M_deadline(chrono::seconds __s, chrono::nanoseconds __ns)
-  {
-    typedef chrono::nanoseconds::rep __rep;
-    return chrono::nanoseconds(static_cast<__rep>(
-        static_cast<__rep>(__s.count()) * 1000000000 + __ns.count()));
-  }
-
-  bool
-  _M_poll_wr_(chrono::seconds __s, chrono::nanoseconds __ns)
-  {
-    bool __ret = try_lock();
-    while (!__ret)
-      {
-        if (__clock_t::now().time_since_epoch() >= _M_deadline(__s, __ns))
-          return false;
-        detail::concurrency::__gthread_yield();
-        __ret = try_lock();
-      }
-    return true;
-  }
-
-  bool
-  _M_poll_rd_(chrono::seconds __s, chrono::nanoseconds __ns)
-  {
-    bool __ret = try_lock_shared();
-    while (!__ret)
-      {
-        if (__clock_t::now().time_since_epoch() >= _M_deadline(__s, __ns))
-          return false;
-        detail::concurrency::__gthread_yield();
-        __ret = try_lock_shared();
-      }
-    return true;
-  }
-#endif
 };
 
 // ---------------------------------------------------------------------------

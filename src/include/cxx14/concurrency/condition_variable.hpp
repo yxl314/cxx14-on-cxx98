@@ -34,17 +34,20 @@
 //     对照 gthr 的 __gthread_cond_*，文档标注“取自 out-of-line 实现”）。
 //
 // B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：条件变量原语经 detail/concurrency/gthread.hpp（pthread 后端；
-//     本头不直接写平台 API）。单线程退化后端（CXX14_GTHREAD_SINGLE）必须可
-//     编译：wait 立即返回（无其它线程可等）、超时接口按"无并发"语义退化，
-//     notify 为空操作；语义见各成员注释，属文档化边界。
-//   * 时钟前提：wait_for/wait_until 用 cxx14::chrono；有单调时钟用 steady_clock
-//     计算相对等待、再换算成 pthread_cond_timedwait 的绝对 CLOCK_REALTIME；
-//     无单调时钟平台（CXX14_CHRONO_HAS_STEADY_CLOCK==0）用 system_clock 墙钟
-//     （B 边界：系统时间被调整时等待/超时长度会偏离请求值）。
-//   * notify_all_at_thread_exit：pthread 后端用 pthread_key 析构器实现**真实**
-//     的"线程退出时通知"（B 类，非立即通知）；单线程后端无"线程退出"概念，
-//     退化为立即解锁并通知（诚实：单线程没有别的线程在等）。
+//   * 平台层：条件变量原语经 detail/concurrency/gthread.hpp；平台差异
+//     （cond init/destroy、timedwait、at-exit 能力）收进
+//     detail/concurrency/concurrency_backend.hpp（P3 胶水）。本头不包含系统头、
+//     不写平台能力 #if。
+//   * 时钟前提（P3 起）：wait_for/wait_until 用 cxx14::chrono 表达 API，内部把
+//     绝对时刻换算成**绝对 CLOCK_REALTIME 墙钟纳秒**（P5 glue 的
+//     platform::backend_clock::now_realtime_ns()）交给后端 timedwait（旧实现手拼
+//     timespec；口径等价但不再依赖平台结构体）。系统时间被调整时等待/超时长度会
+//     偏离请求值（B 边界，与 pthread_cond_timedwait 同口径）。
+//   * SINGLE 降级口径（P3 起）：timed wait 常驻提供；没有其它线程能 notify →
+//     忙等到绝对截止时间后按 timeout 返回（语义诚实，不伪造立即返回）。
+//   * notify_all_at_thread_exit：POSIX/Win32 用线程专有数据析构器实现**真实**的
+//     "线程退出时通知"（B 类，非立即通知）；SINGLE 无"线程退出"概念，退化为
+//     立即解锁并通知（按胶水的能力常量二选一，无 #if）。
 // ===========================================================================
 #ifndef _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
 #define _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
@@ -53,16 +56,11 @@
 #include <ctime>
 #include <exception>
 
-/* 深度扫描 T3：平台探测先于系统头；单线程/无 pthread 平台不包含 <pthread.h>
- * （pthread 专有的 cond init/destroy 与 at-exit 键已按 CXX14_GTHREAD_PTHREAD
- * 条件化）。 */
+/* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
+ * 差异操作 + 能力常量）；本头不再包含系统头、不再写平台能力分支。 */
 #include <cxx14/detail/platform.hpp>
-
-#if CXX14_PLATFORM_HAS_PTHREAD
-# include <pthread.h>
-#endif
-
 #include <cxx14/detail/concurrency/gthread.hpp>
+#include <cxx14/detail/concurrency/concurrency_backend.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
@@ -108,41 +106,20 @@ struct cv_status
 //     直接使用静态初始化的 cond，语义等价）；
 //   * 单线程后端：__gthread_cond_t 为 int，无需初始化/销毁（退化语义）。
 // 这是 T1 gthread 未提供 cond init 函数导致的跨任务 seam，文档记录。
-#if defined(CXX14_GTHREAD_PTHREAD)
+/* P3：cond 的初始化/销毁差异（POSIX pthread_cond_init/destroy、Win32 无状态、
+ * SINGLE 无操作）已由 detail::platform::current_concurrency_backend 统一兑现
+ * （三套 OS 后端的 gthread 层都提供 __gthread_cond_init_function/destroy）。 */
 inline void
 __cond_init(detail::concurrency::__gthread_cond_t *__cond)
 {
-  pthread_cond_init(__cond, NULL);
+  detail::platform::current_concurrency_backend::cond_init(__cond);
 }
 
 inline void
 __cond_destroy(detail::concurrency::__gthread_cond_t *__cond)
 {
-  pthread_cond_destroy(__cond);
+  detail::platform::current_concurrency_backend::cond_destroy(__cond);
 }
-#elif defined(CXX14_GTHREAD_WIN32)
-// Win32 后端：CONDITION_VARIABLE 无状态（初始化/销毁都不需要，但保持与 pthread
-// 后端同一对助手的存在性；语义见 win32_thread.hpp）。
-inline void
-__cond_init(detail::concurrency::__gthread_cond_t *__cond)
-{
-  detail::concurrency::__gthread_cond_init_function(__cond);
-}
-
-inline void
-__cond_destroy(detail::concurrency::__gthread_cond_t *__cond)
-{
-  detail::concurrency::__gthread_cond_destroy(__cond);
-}
-#else
-inline void
-__cond_init(detail::concurrency::__gthread_cond_t *)
-{ }
-
-inline void
-__cond_destroy(detail::concurrency::__gthread_cond_t *)
-{ }
-#endif
 
 } // namespace __cv_detail
 
@@ -190,10 +167,8 @@ public:
 	wait(__lock);
     }
 
-  // 带超时的 wait 族依赖运行库的 cond_timedwait（POSIX timespec 接口）；
-  // 单线程/无平台后端不提供（与 GCC gthr-single 下 <condition_variable>
-  // 不提供 timed wait 的口径一致；文档化边界）。
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
+  // 带超时的 wait 族（P3 起常驻提供）：POSIX/Win32 调后端 cond_timedwait；
+  // SINGLE 单线程无 notify 者 → 忙等到绝对截止时间后按超时返回（语义诚实）。
   template<typename _Duration>
     cv_status
     wait_until(unique_lock<mutex>& __lock,
@@ -243,7 +218,6 @@ public:
 	     const chrono::duration<_Rep, _Period>& __rtime,
 	     _Predicate __p)
     { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
-#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 
   native_handle_type
   native_handle()
@@ -256,31 +230,23 @@ private:
   condition_variable(const condition_variable&);
   condition_variable& operator=(const condition_variable&);
 
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   template<typename _Dur>
     cv_status
     __wait_until_impl(unique_lock<mutex>& __lock,
 		      const chrono::time_point<__clock_t, _Dur>& __atime)
     {
-      // GCC 原文用 auto：time_point_cast<seconds> 与 duration_cast<nanoseconds>。
-      const chrono::time_point<__clock_t, chrono::seconds> __s =
-	chrono::time_point_cast<chrono::seconds>(__atime);
-      const chrono::nanoseconds __ns =
-	chrono::duration_cast<chrono::nanoseconds>(__atime - __s);
+      // P3 时钟口径：__clock_t = system_clock（墙钟），time_since_epoch 即绝对
+      // CLOCK_REALTIME；交给胶水按后端换算（POSIX/Win32 timedwait；SINGLE 忙等）。
+      const chrono::nanoseconds __abs =
+	chrono::duration_cast<chrono::nanoseconds>(
+	  __atime.time_since_epoch());
 
-      detail::concurrency::__gthread_time_t __ts =
-	{
-	  static_cast< ::std::time_t>(__s.time_since_epoch().count()),
-	  static_cast<long>(__ns.count())
-	};
-
-      detail::concurrency::__gthread_cond_timedwait(
-	&_M_cond, __lock.mutex()->native_handle(), &__ts);
+      detail::platform::current_concurrency_backend::cond_timedwait_until(
+	&_M_cond, __lock.mutex()->native_handle(), __abs);
 
       return (__clock_t::now() < __atime
 	      ? cv_status::no_timeout : cv_status::timeout);
     }
-#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 };
 
 // ---------------------------------------------------------------------------
@@ -345,8 +311,6 @@ struct __at_thread_exit_elt
   __at_thread_exit_elt* _M_next;
   void (*_M_cb)(void*);
 };
-
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
 
 namespace __cv_detail
 {
@@ -430,8 +394,6 @@ __cv_at_exit_push(__cv_at_exit_arg* __a)
 }
 
 } // namespace __cv_detail
-
-#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 
 void
 notify_all_at_thread_exit(condition_variable&, unique_lock<mutex>);
@@ -524,7 +486,6 @@ public:
 	wait(__lock);
     }
 
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   template<typename _Lock, typename _Clock, typename _Duration>
     cv_status
     wait_until(_Lock& __lock,
@@ -563,7 +524,6 @@ public:
     wait_for(_Lock& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime, _Predicate __p)
     { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
-#endif // CXX14_GTHREAD_PTHREAD
 
 private:
   // GCC: condition_variable_any(const condition_variable_any&) = delete;
@@ -580,18 +540,23 @@ private:
 inline void
 notify_all_at_thread_exit(condition_variable& __cond, unique_lock<mutex> __lk)
 {
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
-  namespace __d = __cv_detail;
-  // 把传入的 unique_lock 以 O(1) 的 tag 移动放入堆节点（线程退出前一直持有）。
-  __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
-  __arg->_M_cond = &__cond;
-  __arg->_M_lock = new unique_lock<mutex>(cxx14::move(__lk));
-  __d::__cv_at_exit_push(__arg);
-#else
-  // 单线程后端：无“线程退出”概念，退化为立即解锁并通知（文档化差异）。
-  __lk.unlock();
-  __cond.notify_all();
-#endif
+  // P3：是否具备“线程退出时通知”的真实机制由胶水的编译期能力常量决定
+  // （POSIX/Win32 有；SINGLE 无“线程退出”概念 → 立即解锁+广播，文档化差异）。
+  if (detail::platform::current_concurrency_capabilities::
+	has_native_at_thread_exit)
+    {
+      namespace __d = __cv_detail;
+      // 把传入的 unique_lock 以 O(1) 的 tag 移动放入堆节点（线程退出前一直持有）。
+      __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
+      __arg->_M_cond = &__cond;
+      __arg->_M_lock = new unique_lock<mutex>(cxx14::move(__lk));
+      __d::__cv_at_exit_push(__arg);
+    }
+  else
+    {
+      __lk.unlock();
+      __cond.notify_all();
+    }
 }
 
 inline void
@@ -600,16 +565,20 @@ notify_all_at_thread_exit(condition_variable& __cond,
 {
   // 直接初始化（O(1) 接管），避免 g++ 4.4 的按值拷贝初始化不选 tag 构造。
   unique_lock<mutex> __lock(__lk);
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
-  namespace __d = __cv_detail;
-  __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
-  __arg->_M_cond = &__cond;
-  __arg->_M_lock = new unique_lock<mutex>(cxx14::move(__lock));
-  __d::__cv_at_exit_push(__arg);
-#else
-  __lock.unlock();
-  __cond.notify_all();
-#endif
+  if (detail::platform::current_concurrency_capabilities::
+	has_native_at_thread_exit)
+    {
+      namespace __d = __cv_detail;
+      __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
+      __arg->_M_cond = &__cond;
+      __arg->_M_lock = new unique_lock<mutex>(cxx14::move(__lock));
+      __d::__cv_at_exit_push(__arg);
+    }
+  else
+    {
+      __lock.unlock();
+      __cond.notify_all();
+    }
 }
 
 } // namespace cxx14

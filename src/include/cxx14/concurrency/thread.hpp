@@ -3,7 +3,8 @@
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
-#if defined(__GNUC__)
+/* P3：编译器族判断走 detect.hpp 的归一化宏（业务头不再出现原始编译器宏）。 */
+#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 # pragma GCC system_header
 #endif
 
@@ -76,20 +77,19 @@
 //   * `thread_local`/C++17 接口不做。
 //
 // B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：线程原语经 detail/concurrency/gthread.hpp，本头不直接写平台 API。
-//     真实线程后端有两个：pthread（POSIX / MinGW winpthreads）与 Win32
-//     （MSVC，见 detail/concurrency/win32_thread.hpp，CXX14_GTHREAD_WIN32）；
-//     无 pthread 且非 MSVC 的平台才自动/强制走单线程退化后端
-//     （CXX14_GTHREAD_SINGLE）。Win32 后端的语义边界（递归 CRITICAL_SECTION、
-//     32 位线程返回值、绝对时间换算）见该头文件头。
+//   * 平台层（P3 起）：线程原语经 detail/concurrency/gthread.hpp；无法用通用
+//     原语表达的平台操作（hardware_concurrency / sleep / id 哈希 / this_thread
+//     id / 线程启动代理）收进 detail/platform/os/thread_ops.hpp（os 后端轴），
+//     本头不包含系统头、不写平台宏/能力 #if。真实线程后端：pthread（POSIX /
+//     MinGW winpthreads）、Win32（MSVC）、单线程退化（SINGLE）。
 //   * 单线程退化后端必须可编译：thread 构造调用 __gthread_create（桩返回 -1）
 //     → 抛 system_error（不伪造"假线程"）；join/detach 对无效 id 抛/EINVAL；
 //     this_thread::sleep_for/until 用让出时间片忙等近似（无其它线程可调度）。
-//   * 时钟前提：sleep_for/sleep_until 依赖 cxx14::chrono；有单调时钟用
-//     steady_clock，无单调时钟平台（CXX14_CHRONO_HAS_STEADY_CLOCK==0）改用
-//     system_clock 墙钟（B 边界：系统时间被调整时实际睡眠长度可能偏离请求值）。
-//   * hardware_concurrency：POSIX sysconf(_SC_NPROCESSORS_ONLN)；其余平台返回 0
-//     （标准允许，不猜测）。
+//   * 时钟前提：sleep_for/sleep_until 依赖 cxx14::chrono；POSIX/Win32 用真实
+//     睡眠原语（nanosleep/Sleep）；SINGLE 用让出时间片忙等（有单调时钟用
+//     steady_clock，无则 system_clock 墙钟；系统时间调整会偏离请求长度，B 边界）。
+//   * hardware_concurrency：POSIX sysconf(_SC_NPROCESSORS_ONLN)；Win32
+//     GetSystemInfo；SINGLE 返回 0（标准允许，不猜测）。
 // ===========================================================================
 
 #include <algorithm>
@@ -103,6 +103,7 @@
 #include <cxx14/detail/container/functional_hash.hpp>
 #include <cxx14/detail/platform.hpp>
 #include <cxx14/detail/concurrency/gthread.hpp>
+#include <cxx14/detail/platform/os/thread_ops.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -110,10 +111,6 @@
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/detail/cxx98_vocab.hpp>
-
-#if CXX14_PLATFORM_POSIX
-# include <unistd.h>
-#endif
 
 // GCC 6.4 原文的 noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
@@ -682,11 +679,9 @@ using detail::concurrency::__gthread_time_t;
 	// Win32 后端 __gthread_t 是 { 句柄, 线程 id } 值类型（见
 	// win32_thread.hpp），按值哈希会掺入结构体 padding（复制后可能不定），
 	// 而 id 的相等语义只由线程 id 决定 —— 故哈希稳定的 _M_id 字段。
-#if defined(CXX14_GTHREAD_WIN32)
-	return detail::container::_Hash_impl::hash(__id._M_thread._M_id);
-#else
-	return detail::container::_Hash_impl::hash(__id._M_thread);
-#endif
+	// P3：Win32 的 __gthread_t 是含 padding 的值类型（只哈希稳定字段），
+	// POSIX/SINGLE 哈希值本身——差异在 os/thread_ops.hpp 按后端收口。
+	return detail::platform::thread_ops::hash_id(__id._M_thread);
       }
     };
 
@@ -697,15 +692,9 @@ using detail::concurrency::__gthread_time_t;
     inline thread::id
     get_id() noexcept
     {
-#if defined(__GLIBC__) || defined(CXX14_GTHREAD_SINGLE)
-      // For the GNU C library pthread_self() is usable without linking to
-      // libpthread.so but returns 0, so we cannot use it in single-threaded
-      // programs, because this_thread::get_id() != thread::id{} must be true.
-      // We know that pthread_t is an integral type in the GNU C library.
-      if (!detail::concurrency::__gthread_active_p())
-	return thread::id(1);
-#endif
-      return thread::id(detail::concurrency::__gthread_self());
+      // P3：glibc 的 inactive 哨兵（pthread_self() 返回 0 的兼容处理）与 SINGLE
+      // 的 id(1) 已收进 os/thread_ops.hpp 的 this_id()。
+      return thread::id(detail::platform::thread_ops::this_id());
     }
 
     /// yield
@@ -729,18 +718,9 @@ using detail::concurrency::__gthread_time_t;
 	chrono::seconds __s = chrono::duration_cast<chrono::seconds>(__rtime);
 	chrono::nanoseconds __ns
 	  = chrono::duration_cast<chrono::nanoseconds>(__rtime - __s);
-#if defined(CXX14_GTHREAD_PTHREAD) \
-    && (CXX14_PLATFORM_POSIX || defined(__MINGW32__))
-	__gthread_time_t __ts =
-	  {
-	    static_cast< ::std::time_t>(__s.count()),
-	    static_cast<long>(__ns.count())
-	  };
-	while (::nanosleep(&__ts, &__ts) == -1 && errno == EINTR)
-	  { }
-#else
+	// P3：真实睡眠（POSIX nanosleep / Win32 Sleep）与 SINGLE 的忙等降级统一在
+	// this_thread::__sleep_for 内按 os/thread_ops.hpp 的后端能力选择。
 	__sleep_for(__s, __ns);
-#endif
       }
 
     /// sleep_until
@@ -796,12 +776,9 @@ using detail::concurrency::__gthread_time_t;
   inline void
   thread::_M_start_thread(_State* __state)
   {
-#ifdef GTHR_ACTIVE_PROXY
-    // Create a reference to pthread_create, not just the gthr weak symbol.
-    void (*__depend)() = reinterpret_cast<void(*)()>(&pthread_create);
-#else
-    void (*__depend)() = 0;
-#endif
+    // Create a reference to pthread_create, not just the gthr weak symbol
+    // (GTHR_ACTIVE_PROXY 场景；其它后端返回 0)。P3：收进 os/thread_ops.hpp。
+    void (*__depend)() = detail::platform::thread_ops::start_thread_proxy();
     (void) __depend;
     const int __err = detail::concurrency::__gthread_create(&_M_id._M_thread,
 				       &execute_native_thread_routine, __state);
@@ -837,38 +814,39 @@ using detail::concurrency::__gthread_time_t;
   inline unsigned int
   thread::hardware_concurrency() noexcept
   {
-#if CXX14_PLATFORM_POSIX && defined(_SC_NPROCESSORS_ONLN)
-    long __n = ::sysconf(_SC_NPROCESSORS_ONLN);
-    return __n > 0 ? static_cast<unsigned int>(__n) : 0u;
-#else
-    return 0u;
-#endif
+    // P3：POSIX sysconf / Win32 GetSystemInfo / SINGLE 返回 0 的差异在
+    // os/thread_ops.hpp。
+    return detail::platform::thread_ops::hardware_concurrency();
   }
 
   inline void
   this_thread::__sleep_for(chrono::seconds __sec, chrono::nanoseconds __nsec)
   {
     // GCC 6.4 thread.cc: 无 nanosleep 平台用“让出时间片忙等”近似 sleep。
-#if defined(CXX14_GTHREAD_WIN32)
-    // Win32 后端：Sleep 是真正的阻塞原语（毫秒粒度，向上取整；语义见
-    // detail/concurrency/win32_thread.hpp 的 __gthread_sleep_for）。
-    detail::concurrency::__gthread_sleep_for(
-      static_cast<long long>(__sec.count()) * 1000000000LL
-      + static_cast<long long>(__nsec.count()));
-#elif defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
-    const chrono::steady_clock::time_point __end
-      = chrono::steady_clock::now() + __sec + __nsec;
-    while (chrono::steady_clock::now() < __end)
-      detail::concurrency::__gthread_yield();
+    // P3：真实睡眠原语由 os/thread_ops.hpp 按 OS 后端提供（POSIX/MinGW nanosleep、
+    // Win32 Sleep）；SINGLE 后端 has_native_sleep==0 → 保持 GCC “让出时间片忙等”
+    // 近似（编译期常量分支，优化后无运行期开销；不伪造阻塞）。
+    if (detail::platform::thread_ops::has_native_sleep)
+      {
+	detail::platform::thread_ops::sleep_ns(
+	  chrono::duration_cast<chrono::nanoseconds>(__sec + __nsec));
+      }
+    else
+      {
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+	const chrono::steady_clock::time_point __end
+	  = chrono::steady_clock::now() + __sec + __nsec;
+	while (chrono::steady_clock::now() < __end)
+	  detail::concurrency::__gthread_yield();
 #else
-    // B 边界（跨域 gate，chrono 诚实降级链）：无单调时钟平台不提供
-    // steady_clock（CXX14_CHRONO_HAS_STEADY_CLOCK==0），此处改用 system_clock
-    // 墙钟忙等；系统时间被调整时实际睡眠长度可能偏离请求值。
-    const chrono::system_clock::time_point __end
-      = chrono::system_clock::now() + __sec + __nsec;
-    while (chrono::system_clock::now() < __end)
-      detail::concurrency::__gthread_yield();
+	// B 边界（chrono 诚实降级链）：无单调时钟平台 → system_clock 墙钟忙等；
+	// 系统时间被调整时实际睡眠长度可能偏离请求值。
+	const chrono::system_clock::time_point __end
+	  = chrono::system_clock::now() + __sec + __nsec;
+	while (chrono::system_clock::now() < __end)
+	  detail::concurrency::__gthread_yield();
 #endif
+      }
   }
 
 } // namespace cxx14

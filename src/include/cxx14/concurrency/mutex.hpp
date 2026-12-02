@@ -19,24 +19,28 @@
 //   * 变参 `lock(...)`/`try_lock(...)`/`call_once` → 0~8 元定长重载
 //     （`call_once` 用 0~8 元 callable+args）；
 //   * 错误路径 → `cxx14::__throw_system_error(int)`（error 模块）；
-//   * 超时 → `cxx14::chrono`（steady_clock + duration_cast，对齐 GCC C++14
-//     的 `__timed_mutex_impl`），底层 `__gthread_*` 来自
-//     detail/concurrency/gthread.hpp（T1，只读使用）；
-//   * 后端：pthread（el6 / MinGW winpthreads）。
+//   * 超时 → `cxx14::chrono`（API 表达，对齐 GCC C++14 的 `__timed_mutex_impl`）；
+//     实际超时原语与绝对时间口径见下方 B 边界（P3 起走平台层胶水）；
+//   * 后端：pthread（el6 / MinGW winpthreads / Win32 MSVC / SINGLE 退化）。
 //
 // B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：mutex 族经 detail/concurrency/gthread.hpp（pthread 后端；本头
-//     不直接写平台 API）。无 pthread 平台自动/强制走单线程退化后端
-//     （CXX14_GTHREAD_SINGLE），全库可编译；该档 mutex/recursive_mutex/
-//     lock_guard/unique_lock/lock()/try_lock()/call_once 均可用（加锁恒成功，
-//     无并发能力，语义诚实）。
-//   * 单线程后端（或 pthread 无 pthread_mutex_timedlock 的平台，
-//     CXX14_GTHREAD_NO_TIMEDLOCK）**不提供** timed_mutex/recursive_timed_mutex：
-//     无阻塞语义可兑现（无并发即无超时），提供即为语义谎言；使用即编译错误。
-//   * 时钟前提：try_lock_for/try_lock_until 用 cxx14::chrono；有单调时钟用
-//     steady_clock 计算相对超时，无单调时钟平台（CXX14_CHRONO_HAS_STEADY_
-//     CLOCK==0）改用 system_clock 墙钟（B 边界：系统时间调整会影响超时长度）；
-//     底层送给 pthread_mutex_timedlock 的是绝对 CLOCK_REALTIME 时间。
+//   * 平台层：mutex 族经 detail/concurrency/gthread.hpp（OS 后端的
+//     __gthread_* 原语；本头不直接写平台 API）与
+//     detail/concurrency/concurrency_backend.hpp（P3 胶水，吸收后端差异）。
+//     无 pthread 平台自动/强制走单线程退化后端（CXX14_GTHREAD_SINGLE），全库
+//     可编译；该档加锁恒成功（无并发能力，语义诚实）。
+//   * P3 平台层接线：mutex/recursive_mutex 的初始化、timed_mutex/
+//     recursive_timed_mutex 的差异全部由
+//     detail::platform::current_concurrency_backend（detail/concurrency/
+//     concurrency_backend.hpp）按 OS 后端兑现；本头不再写平台宏/系统头/能力 #if。
+//   * SINGLE 降级口径（P3 起）：timed_mutex/recursive_timed_mutex **总是提供**
+//     （C++14 公开面常驻）；单线程无竞争 → 加锁/超时加锁即刻成功（语义诚实，
+//     不伪造超时），"无 timed 类型"的旧边界取消。
+//   * 时钟前提（P3 起）：try_lock_for/try_lock_until 用 cxx14::chrono 表达 API，
+//     内部统一换算成**绝对 CLOCK_REALTIME 墙钟纳秒**（P5 glue 的
+//     platform::backend_clock::now_realtime_ns()）再交给后端 timedlock；系统时间
+//     被调整时等待长度会偏离请求值（B 边界，与 pthread timed* 同口径）。旧实现把
+//     steady_clock epoch 直接当 CLOCK_REALTIME 传给 timedlock，P3 一并修正。
 //
 // 说明：T1 的 gthread 把 `__gthread_*` 放在 `cxx14::detail::concurrency` 命名
 // 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
@@ -49,15 +53,11 @@
 #include <ctime>
 #include <exception>
 
-/* 深度扫描 T3：平台探测先于系统头（无 pthread 平台走单线程退化，不包含
- * <pthread.h>；本头只在 pthread 后端直接使用 pthread_mutexattr_t 等）。 */
+/* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
+ * 差异操作 + 能力常量），本头不再包含系统头、不再写平台能力分支。 */
 #include <cxx14/detail/platform.hpp>
-
-#if CXX14_PLATFORM_HAS_PTHREAD
-# include <pthread.h>
-#endif
-
 #include <cxx14/detail/concurrency/gthread.hpp>
+#include <cxx14/detail/concurrency/concurrency_backend.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
@@ -65,54 +65,9 @@
 namespace cxx14
 {
 
-namespace __mutex_detail
-{
-// 递归 mutex 初始化：GCC bits/std_mutex.h 在 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT
-// 可用时用静态初始化，否则用 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION。本库
-// pthread 后端在 Linux 下只定义 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT（无 init
-// 函数），这里用 POSIX pthread_mutexattr_settype(PTHREAD_MUTEX_RECURSIVE)
-// 完成等价初始化（GCC gthr-posix 的 init function 同一实现）。
-inline int
-__recursive_mutex_init(
-    detail::concurrency::__gthread_recursive_mutex_t *__m)
-{
-#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
-  /* 单线程/无 pthread 后端：__gthread_recursive_mutex_t 是 int，无需初始化
-   * （GCC gthr-single.h 语义；此处不能走上面的宏——单线程后端把
-   * CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION 定义为 do{}while(0)，不能当表达式）。 */
-  (void)__m;
-  return 0;
-#elif defined(CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION)
-  return CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(__m);
-#else
-  pthread_mutexattr_t __attr;
-  int __r = pthread_mutexattr_init(&__attr);
-  if (!__r)
-    __r = pthread_mutexattr_settype(&__attr, PTHREAD_MUTEX_RECURSIVE);
-  if (!__r)
-    __r = pthread_mutex_init(__m, &__attr);
-  if (!__r)
-    __r = pthread_mutexattr_destroy(&__attr);
-  return __r;
-#endif
-}
-
-inline void
-__mutex_init(detail::concurrency::__gthread_mutex_t *__m)
-{
-#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
-  // GCC: CXX14_GTHREAD_MUTEX_INIT_FUNCTION(&_M_mutex)（宏展开为未限定名，
-  // 本库 gthread 在 detail::concurrency 命名空间，故显式全限定）。
-  // 真实线程后端（pthread / Win32）都需要运行期初始化原生互斥量。
-  detail::concurrency::__gthread_mutex_init_function(__m);
-#else
-  // 单线程/无 pthread 后端：__gthread_mutex_t 是 int，无需初始化
-  // （GCC gthr-single.h 语义；该后端没有 __gthread_mutex_init_function）。
-  (void)__m;
-#endif
-}
-
-} // namespace __mutex_detail
+/* P3：recursive/mutex 的初始化差异（POSIX 静态/函数式初始化、Win32 函数式、
+ * SINGLE 无操作）已收进 detail::platform::current_concurrency_backend，本头不再
+ * 保留平台初始化助手。 */
 
 // ---------------------------------------------------------------------------
 // __mutex_base（GCC bits/std_mutex.h C++14 分支）
@@ -120,18 +75,19 @@ __mutex_init(detail::concurrency::__gthread_mutex_t *__m)
 class __mutex_base
 {
  protected:
-  typedef detail::concurrency::__gthread_mutex_t __native_type;
+  typedef detail::platform::current_concurrency_backend::native_mutex_type
+      __native_type;
 
   __native_type _M_mutex;
 
   __mutex_base() throw()
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
-    __mutex_detail::__mutex_init(&_M_mutex);
+    detail::platform::current_concurrency_backend::mutex_init(&_M_mutex);
   }
 
   ~__mutex_base() throw()
-  { detail::concurrency::__gthread_mutex_destroy(&_M_mutex); }
+  { detail::platform::current_concurrency_backend::mutex_destroy(&_M_mutex); }
 
  private:
   // GCC: __mutex_base(const __mutex_base&) = delete;
@@ -188,18 +144,23 @@ class mutex : private __mutex_base
 class __recursive_mutex_base
 {
  protected:
-  typedef detail::concurrency::__gthread_recursive_mutex_t __native_type;
+  typedef detail::platform::current_concurrency_backend::
+      native_recursive_mutex_type __native_type;
 
   __native_type _M_mutex;
 
   __recursive_mutex_base()
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
-    __mutex_detail::__recursive_mutex_init(&_M_mutex);
+    detail::platform::current_concurrency_backend::recursive_mutex_init(
+      &_M_mutex);
   }
 
   ~__recursive_mutex_base()
-  { detail::concurrency::__gthread_recursive_mutex_destroy(&_M_mutex); }
+  {
+    detail::platform::current_concurrency_backend::recursive_mutex_destroy(
+      &_M_mutex);
+  }
 
  private:
   __recursive_mutex_base(const __recursive_mutex_base &);
@@ -248,12 +209,14 @@ class recursive_mutex : private __recursive_mutex_base
   recursive_mutex &operator=(const recursive_mutex &);
 };
 
-/* 深度扫描 T3：timed 类只在**本库真实线程后端**（pthread / Win32）可用——不能只看
- * CXX14_GTHREADS，因为 libstdc++ 自带的 bits/gthr.h 会在同 TU 里定义全局
- * CXX14_GTHREADS（即使本库选择了单线程后端）。 */
-#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
-    && !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
-
+/* P3：timed 类型改为**常驻提供**（C++14 <mutex> 的公开面总是存在），平台差异
+ * 由 detail::platform::current_concurrency_backend 兑现：
+ *   * POSIX/Win32：真实 timedlock（绝对 CLOCK_REALTIME；后端内部换算到各自的
+ *     pthread_mutex_timedlock / 相对毫秒等待）；
+ *   * SINGLE：单线程无竞争 → 加锁即刻成功（语义诚实，不伪造超时）。
+ * 旧口径（SINGLE / 无 timedlock 平台不提供 timed_mutex）由 P3 取消；绝对时间口径
+ * 统一用 platform::backend_clock::now_realtime_ns()（P5 glue），不再把
+ * steady_clock epoch 当 CLOCK_REALTIME 传给 timedlock。 */
 // ---------------------------------------------------------------------------
 // __timed_mutex_impl（GCC <mutex> C++14 分支的 timed 实现）
 // ---------------------------------------------------------------------------
@@ -267,45 +230,41 @@ class __timed_mutex_impl
   bool
   _M_try_lock_for(const chrono::duration<_Rep, _Period> &__rtime)
   {
-    // B 边界（跨域 gate，chrono 诚实降级链）：无单调时钟平台不提供
-    // steady_clock，相对超时退化为 system_clock 墙钟（系统时间调整会影响
-    // 超时长度）；有单调时钟时与 GCC 6.4 原文一致。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
-    typedef chrono::steady_clock __steady_clock;
-#else
-    typedef chrono::system_clock __steady_clock;
-#endif
-    typedef typename __steady_clock::duration __steady_duration;
-    __steady_duration __rt
-      = chrono::duration_cast<__steady_duration>(__rtime);
-    if (cxx14::ratio_greater<typename __steady_clock::period, _Period>::value)
-      ++__rt;
-    return _M_try_lock_until(__steady_clock::now() + __rt);
+    // 相对超时 → 绝对墙钟：now_realtime_ns()（CLOCK_REALTIME）+ 相对量。
+    // B 边界：系统时间被调整时实际等待长度会偏离请求值（与 pthread timed* 同
+    // 口径）。负/零相对量 = 只尝试一次（与 GCC 的 try_lock 语义一致）。
+    const chrono::nanoseconds __rel
+      = chrono::duration_cast<chrono::nanoseconds>(__rtime);
+    if (__rel <= __rel.zero())
+      return static_cast<_Derived *>(this)->_M_try_lock_once();
+    return static_cast<_Derived *>(this)->_M_timedlock_ns(
+      detail::platform::current_concurrency_backend::now_realtime_ns()
+      + __rel);
   }
 
   template <typename _Duration>
   bool
   _M_try_lock_until(const chrono::time_point<__clock_t, _Duration> &__atime)
   {
-    typedef chrono::seconds __seconds;
-    typedef chrono::nanoseconds __nanoseconds;
-    typedef chrono::time_point<__clock_t, __seconds> __seconds_point;
-    __seconds_point __s = chrono::time_point_cast<__seconds>(__atime);
-    __nanoseconds __ns = chrono::duration_cast<__nanoseconds>(__atime - __s);
-
-    detail::concurrency::__gthread_time_t __ts;
-    __ts.tv_sec = static_cast< ::std::time_t>(__s.time_since_epoch().count());
-    __ts.tv_nsec = static_cast<long>(__ns.count());
-
-    return static_cast<_Derived *>(this)->_M_timedlock(__ts);
+    // __clock_t = system_clock（墙钟），time_since_epoch 即绝对 CLOCK_REALTIME。
+    const chrono::nanoseconds __abs
+      = chrono::duration_cast<chrono::nanoseconds>(
+	  __atime.time_since_epoch());
+    return static_cast<_Derived *>(this)->_M_timedlock_ns(__abs);
   }
 
   template <typename _Clock, typename _Duration>
   bool
   _M_try_lock_until(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    typename _Clock::duration __rtime = __atime - _Clock::now();
-    return _M_try_lock_until(__clock_t::now() + __rtime);
+    // DR 887：任意时钟先化相对量，再换算到墙钟绝对时刻。
+    const chrono::nanoseconds __rel
+      = chrono::duration_cast<chrono::nanoseconds>(__atime - _Clock::now());
+    if (__rel <= __rel.zero())
+      return static_cast<_Derived *>(this)->_M_try_lock_once();
+    return static_cast<_Derived *>(this)->_M_timedlock_ns(
+      detail::platform::current_concurrency_backend::now_realtime_ns()
+      + __rel);
   }
 };
 
@@ -361,9 +320,14 @@ class timed_mutex
   friend class __timed_mutex_impl<timed_mutex>;
 
   bool
-  _M_timedlock(const detail::concurrency::__gthread_time_t &__ts)
+  _M_try_lock_once()
+  { return try_lock(); }
+
+  bool
+  _M_timedlock_ns(const chrono::nanoseconds &__abs_ns)
   {
-    return !detail::concurrency::__gthread_mutex_timedlock(&_M_mutex, &__ts);
+    return detail::platform::current_concurrency_backend::
+      mutex_timedlock_until(&_M_mutex, __abs_ns);
   }
 
   timed_mutex(const timed_mutex &);
@@ -423,22 +387,20 @@ class recursive_timed_mutex
   friend class __timed_mutex_impl<recursive_timed_mutex>;
 
   bool
-  _M_timedlock(const detail::concurrency::__gthread_time_t &__ts)
+  _M_try_lock_once()
+  { return try_lock(); }
+
+  bool
+  _M_timedlock_ns(const chrono::nanoseconds &__abs_ns)
   {
-    return !detail::concurrency::__gthread_recursive_mutex_timedlock(&_M_mutex,
-								      &__ts);
+    return detail::platform::current_concurrency_backend::
+      recursive_mutex_timedlock_until(&_M_mutex, __abs_ns);
   }
 
   recursive_timed_mutex(const recursive_timed_mutex &);
   recursive_timed_mutex &operator=(const recursive_timed_mutex &);
 };
 
-#else // 单线程后端或 CXX14_GTHREAD_NO_TIMEDLOCK
-
-// 单线程/无 timedlock 后端：不提供 timed_mutex（文档化边界）。
-// 仍然给类型声明以便上层代码不因未定义类型而报错；接口只在 pthread 后端可用。
-
-#endif
 
 // ---------------------------------------------------------------------------
 // lock tag 类型（GCC bits/std_mutex.h C++14 分支）
@@ -1096,7 +1058,6 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
 // ---------------------------------------------------------------------------
 // once_flag / call_once（GCC <mutex> C++14 分支）
 // ---------------------------------------------------------------------------
-#ifdef CXX14_GTHREADS
 /// once_flag
 struct once_flag
 {
@@ -1113,14 +1074,14 @@ struct once_flag
   once_flag() throw()
     : _M_state(0)
   {
-    detail::concurrency::__gthread_mutex_init_function(&_M_mutex);
-    detail::concurrency::__gthread_cond_init_function(&_M_cond);
+    detail::platform::current_concurrency_backend::mutex_init(&_M_mutex);
+    detail::platform::current_concurrency_backend::cond_init(&_M_cond);
   }
 
   ~once_flag()
   {
-    detail::concurrency::__gthread_cond_destroy(&_M_cond);
-    detail::concurrency::__gthread_mutex_destroy(&_M_mutex);
+    detail::platform::current_concurrency_backend::cond_destroy(&_M_cond);
+    detail::platform::current_concurrency_backend::mutex_destroy(&_M_mutex);
   }
 
   once_flag(const once_flag &);
@@ -1425,7 +1386,6 @@ call_once(once_flag &__once, _Callable __f, _A1 &__a1, _A2 &__a2, _A3 &__a3,
   __once_detail::_M_run(__once, __callable);
 }
 
-#endif // CXX14_GTHREADS
 
 } // namespace cxx14
 
