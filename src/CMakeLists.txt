@@ -24,6 +24,54 @@ target_include_directories(cxx14_smart_ptr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/i
 target_compile_options(cxx14_smart_ptr PUBLIC -Wall -Wextra -pedantic)
 target_link_libraries(cxx14_smart_ptr PUBLIC Threads::Threads)
 
+# ---------------------------------------------------------------------------
+# GoogleTest 1.8.1 —— 最后一个支持 C++98 的版本（src/third_party/googletest）
+#
+# 以源码形式编译为两个静态库：
+#   cxx14_gtest      gtest-all.cc
+#   cxx14_gtest_main gtest_main.cc（提供 main，测试 TU 只写 TEST()）
+# 第三方头按 SYSTEM 引入，避免 -Wall/-Wextra/-pedantic 噪声；gtest 自身用 -w
+# 编译（1.8.1 在 C++98 下仍有 anonymous variadic macro 扩展警告）。
+# ---------------------------------------------------------------------------
+set(CXX14_GTEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/googletest")
+if(NOT EXISTS "${CXX14_GTEST_DIR}/src/gtest-all.cc")
+  message(FATAL_ERROR "缺少 C++98 版 GoogleTest：${CXX14_GTEST_DIR}")
+endif()
+
+add_library(cxx14_gtest STATIC "${CXX14_GTEST_DIR}/src/gtest-all.cc")
+set_target_properties(cxx14_gtest PROPERTIES
+  CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(cxx14_gtest SYSTEM PUBLIC
+  "${CXX14_GTEST_DIR}/include" "${CXX14_GTEST_DIR}")
+target_link_libraries(cxx14_gtest PUBLIC Threads::Threads)
+if(MSVC)
+  target_compile_options(cxx14_gtest PRIVATE /w)
+else()
+  target_compile_options(cxx14_gtest PRIVATE -w)
+endif()
+
+add_library(cxx14_gtest_main STATIC "${CXX14_GTEST_DIR}/src/gtest_main.cc")
+set_target_properties(cxx14_gtest_main PROPERTIES
+  CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
+
+# 把 tests/unit|integration 下的 *_test.cpp 注册为独立 CTest 用例。
+function(cxx14_add_gtest_test src)
+  file(RELATIVE_PATH rel "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${src}")
+  string(REGEX REPLACE "/" "_" name "${rel}")
+  string(REGEX REPLACE "\.cpp$" "" name "${name}")
+  set(target "cxx14_test_${name}")
+  add_executable(${target} "${src}")
+  target_link_libraries(${target} PRIVATE cxx14::smart_ptr cxx14_gtest_main)
+  # C++14 差分用例是开发机用的 C++14 对照，单独用 C++14 编译；
+  # 其余 unit/integration 用例保持全库 C++98 口径。
+  if(rel MATCHES "_cxx14_diff")
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 14)
+  endif()
+  add_test(NAME ${target} COMMAND ${target})
+  set_tests_properties(${target} PROPERTIES TIMEOUT 300)
+endfunction()
+
 # Apple clang 走 libc++/libc++abi：exception_ptr 的 __cxa_* 入口在
 # libc++abi 中，clang++ 默认不会替用户拉这个库；这里由 CMake 统一链接，
 # 避免用户手工编译时只看到“undefined ___cxa_rethrow_primary_exception”。
@@ -38,8 +86,19 @@ endif()
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   enable_testing()
 
-  # 自测自动发现：tests/ 根目录下的 *.cpp（tests/gcc 等子目录不参与）。
-  # 新增一个自测只需放入 tests/，无需改本文件（CONFIGURE_DEPENDS 会让 CMake 重新扫描）。
+  # 新版布局：tests/unit/**/*_test.cpp、tests/integration/**/*_test.cpp。
+  # 旧的 tests/ 根目录扁平用例在迁移期间继续支持，迁移完成后删除。
+  file(GLOB_RECURSE CXX14_UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/*_test.cpp")
+  file(GLOB_RECURSE CXX14_INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/*_test.cpp")
+  list(SORT CXX14_UNIT_TEST_SOURCES)
+  list(SORT CXX14_INTEGRATION_TEST_SOURCES)
+  foreach(src ${CXX14_UNIT_TEST_SOURCES} ${CXX14_INTEGRATION_TEST_SOURCES})
+    cxx14_add_gtest_test("${src}")
+  endforeach()
+
+  # 旧布局兼容（迁移完成后移除）：tests/ 根目录下的 *.cpp。
   file(GLOB CXX14_TEST_SOURCES CONFIGURE_DEPENDS
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
   list(SORT CXX14_TEST_SOURCES)
