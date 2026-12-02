@@ -247,7 +247,7 @@ tools/msvc/run_matrix.sh --strict
 
 ## 10. 最终集成实测（msvc 分支，2026-12-02）
 
-本节记录 core2 + thread2 合入后的最终矩阵，不是把 §9 的 71/80 当成完成。
+本节记录 core2 + thread2 合入后的最终矩阵。MSVC 支持随后已合并 `main`（merge commit `a2ce405`）。
 
 - 分支：`msvc`，tip `f284abb`（本文件提交前的代码 tip）
 - 合并内容：`msvc-core2`（`1139ed97`，core/container 首错与根因）+
@@ -278,5 +278,5 @@ tools/msvc/run_matrix.sh --strict
 
 - 本地 GCC/Clang 回归：`ctest` **85/85** 通过。
 - 结果目录：`tools/msvc/out/20261202-141601/`（未入库，按上述命令可复现）。
-- 边界：本节结论只覆盖 `msvc` 分支当前源码；尚未合并到 `main`。平台层重构开始前，
-  以本 commit 为基线。
+- 边界：本节结论覆盖合并前后的同一份 `src/`/`tools/` 代码；该支持已合并到 `main`。
+  平台层重构以合并后的 `main` 为基线。

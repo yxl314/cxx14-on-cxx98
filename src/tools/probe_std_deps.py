@@ -78,6 +78,15 @@ PLATFORM_ALLOWED = {
     "cxx14/chrono/chrono.hpp": "clock",
     "cxx14/concurrency/shared_mutex.hpp": "rwlock",
 }
+# 平台层（detail/platform/）按**目录前缀**登记：P1 起平台差异收敛到这里
+# （方案：detect.hpp 之外，compiler/os/arch/abi 后端允许系统头/原始宏；
+#  select/ 与业务头不允许 —— 分别由 S1/S4 与后续 platform_guard 约束）。
+PLATFORM_ALLOWED_PREFIXES = (
+    "cxx14/detail/platform/compiler/",
+    "cxx14/detail/platform/os/",
+    "cxx14/detail/platform/arch/",
+    "cxx14/detail/platform/abi/",
+)
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
     r"dlfcn\.h$|fcntl\.h$|dirent\.h$|mach/|IOKit/|Carbon/)")
@@ -189,8 +198,9 @@ def classify_header(rel, name):
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
                                             "unistd.h", "windows.h",
                                             "process.h", "intrin.h"):
-        ok = rel in PLATFORM_ALLOWED
-        return "PLATFORM", ok, "平台头只允许出现在登记的平台层文件"
+        ok = (rel in PLATFORM_ALLOWED
+              or rel.startswith(PLATFORM_ALLOWED_PREFIXES))
+        return "PLATFORM", ok, "平台头只允许出现在登记的平台层文件/后端目录"
     # 其它：可能是自带引号头（"shared_ptr.hpp" 形式已按 quote 归 OWN）
     return "UNKNOWN", False, "未分类 include（需登记）"
 
@@ -584,6 +594,9 @@ def single_order_check(repo_root, cxx, results, tmpdir):
 SELF_CONTAINED_SKIP = {
     "cxx14/detail/concurrency/win32_thread.hpp",
     "cxx14/detail/atomic/msvc_atomic.hpp",
+    # P1：Win32 gthread 后端占位转发到 win32_thread.hpp（Windows 专用，
+    # Linux g++ 下其 #error 保护会生效）；P2b 在 Windows/MinGW 上单独验证。
+    "cxx14/detail/platform/os/win32/gthread.hpp",
 }
 
 
