@@ -41,6 +41,13 @@
 // 特性宏 CXX14_HAS_ITANIUM_EH）。本头不再包含 libgcc 的 unwinder 头、
 // libstdc++ 的 C++ ABI 头；详见该头注释与 docs/cxx14差分-02-STL.md。
 #include <cxx14/detail/exception/abi.hpp>
+// MSVC（MS ABI / SEH）后端：exception_ptr / nested_exception 族委托宿主
+// MSVC STL 的 std::exception_ptr（与 GNU 路径委托宿主 libstdc++ 的 C++11
+// ABI 入口同一分层；不在 C++98 里重写 SEH）。只在 /EH 开档时接入；无异常
+// （/EHs-）时保持诚实降级。详见该头注释。
+#if !CXX14_HAS_ITANIUM_EH && defined(_MSC_VER) && defined(_CPPUNWIND)
+# include <cxx14/detail/exception/msvc_exception.hpp>
+#endif
 
 namespace cxx14
 {
@@ -504,17 +511,27 @@ rethrow_if_nested(const _Ex &__ex)
 #else // !CXX14_HAS_ITANIUM_EH
 
 // ---------------------------------------------------------------------------
-// 非 Itanium ABI 平台（CXX14_HAS_ITANIUM_EH == 0，例如 MSVC/MSVC EH 或
-// -fno-exceptions 构建）：本扩展不提供 exception_ptr / nested_exception 族。
+// 非 Itanium ABI 平台（CXX14_HAS_ITANIUM_EH == 0）
 //
-// 原因：exception_ptr 的引用计数与重抛直接建立在 Itanium C++ ABI 的
-// __cxa_exception 头部布局与 __cxa_get_globals/__cxa_throw 运行库之上；
-// MSVC 的 EH 实现没有这族 ABI 符号（见 docs/cxx14差分-02-STL.md）。
-// 本平台上的 <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖
-// 异常传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
+//   * MSVC（MS ABI / SEH，_MSC_VER 且 /EH 开档）：exception_ptr 族与
+//     nested_exception 族由 <cxx14/detail/exception/msvc_exception.hpp> 提供
+//     ——**委托宿主 MSVC STL 的 std::exception_ptr**（vcruntime 的
+//     __ExceptionPtr* 稳定 ABI 入口）。这与 GNU 路径委托宿主 libstdc++ 的
+//     C++11 ABI 入口是同一宿主依赖分层：后端依赖宿主运行库，而不是在 C++98
+//     里重写 SEH 的 _Exception/_CatchInfo 机制。类型查询
+//     __cxa_exception_type() 通过只读解码 vcruntime 的 EXCEPTION_RECORD/
+//     _ThrowInfo 实现（可用 -DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭该依赖）。
+//
+//   * 其它非 Itanium 平台（无 __cxa_* 异常 ABI 且非 MSVC，或 MSVC /EHs-）：
+//     本扩展不提供 exception_ptr / nested_exception 族。原因：exception_ptr
+//     的引用计数与重抛直接建立在 Itanium C++ ABI 的 __cxa_exception 头部
+//     布局与 __cxa_get_globals/__cxa_throw 运行库之上；这些平台既没有这族
+//     ABI 符号，也没有可依赖的宿主 C++11 exception_ptr。本平台上的
+//     <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖异常
+//     传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
 //
 // C++98 本身没有 exception_ptr（C++11 起才有），本族是 libstdc++ C++14 的
-// 扩展接口；非 Itanium 平台上不提供即为诚实降级，不做伪实现。
+// 扩展接口；不提供即为诚实降级，不做伪实现。
 // ---------------------------------------------------------------------------
 
 #endif // CXX14_HAS_ITANIUM_EH

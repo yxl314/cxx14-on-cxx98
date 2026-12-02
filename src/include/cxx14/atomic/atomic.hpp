@@ -95,11 +95,14 @@
 //   * `auto`/`decltype`：GCC 源本文件未使用。
 //
 // 后端分派（detail 层，旧自研三后端复用为 GCC `__atomic_*` 内建的 C++98 替身）：
-//   __atomic_*（GCC>=4.7/Clang） > __sync_*（GCC>=4.1） > 自旋锁池。
+//   __atomic_*（GCC>=4.7/Clang） > __sync_*（GCC>=4.1） > MSVC _Interlocked* > 锁池。
 //   检测到 `__atomic_*` 时，类体里的 `__atomic_load_n(...)` 等名字直接落到编译器
 //   内建（与 GCC 原文一致）；没有内建时（el6 g++ 4.4.7），本头在
 //   `detail::atomic_builtin_shim` 里提供**同名**函数并经 using-directive 引入，
-//   类体源码不变。详细矩阵见 docs/cxx14差分-04-并发套件.md。
+//   类体源码不变。MSVC（_MSC_VER，x86/x64）没有 __atomic_*，走
+//   <cxx14/detail/atomic/msvc_atomic.hpp> 的 _Interlocked* 后端，同样经 shim 路由；
+//   要求 /std:c++14（库本身仍保持 C++98 词汇），实测 19.51 x64/x86。详细矩阵见
+//   docs/cxx14差分-04-并发套件.md。
 //
 // C++17+/C++20 不实现（文档化）：is_always_lock_free、atomic_ref、
 // atomic<T>::wait/notify_*。C++14 的 `atomic<T>::value_type`/`difference_type`
@@ -198,21 +201,39 @@
 # define CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE 0
 #endif
 
+/* ---- MSVC intrinsics 后端（MSVC 19.51 / x86 与 x64；见 msvc_atomic.hpp）---- */
+#if defined(CXX14_HAS_MSVC_ATOMIC)
+  /* 允许构建方显式覆盖。 */
+#elif defined(_MSC_VER)
+# define CXX14_HAS_MSVC_ATOMIC 1
+#else
+# define CXX14_HAS_MSVC_ATOMIC 0
+#endif
+
 /* ---- 短别名（既有对外宏，保持兼容）---- */
 #define CXX14_HAS_ATOMIC CXX14_HAS_ATOMIC_BUILTINS
 #define CXX14_HAS_SYNC   CXX14_HAS_SYNC_BUILTINS
 
-/* 既无 __atomic_* 也无 __sync_* 时无法保证任何原子性：明确报错。 */
-#if !CXX14_HAS_ATOMIC_BUILTINS && !CXX14_HAS_SYNC_BUILTINS
-# error "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+/* MSVC 无 __atomic_* 或 __sync_* 内建，其 seq_cst 后端为
+ * detail/atomic/msvc_atomic.hpp 的 _Interlocked* 内建；本头在该分支下
+ * 不包含任何 GCC 扩展。 */
+#if CXX14_HAS_MSVC_ATOMIC
+# include <cxx14/detail/atomic/msvc_atomic.hpp>
+#endif
+
+/* 既无 __atomic_* / __sync_* 也无 MSVC intrinsics 后端时无法保证原子性：明确报错。 */
+#if !CXX14_HAS_ATOMIC_BUILTINS && !CXX14_HAS_SYNC_BUILTINS \
+    && !CXX14_HAS_MSVC_ATOMIC
+# error "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，也没有 MSVC intrinsics 后端，无法实现原子操作与自旋锁。"
 #endif
 
 /* ---- 后端标识 ---- */
 #define CXX14_ATOMIC_BACKEND_LOCK   0
 #define CXX14_ATOMIC_BACKEND_SYNC   1
 #define CXX14_ATOMIC_BACKEND_ATOMIC 2
+#define CXX14_ATOMIC_BACKEND_MSVC   3
 
-/* ---- 默认后端：__atomic_* > __sync_* > 锁 ---- */
+/* ---- 默认后端：__atomic_* > __sync_* > MSVC _Interlocked* > 锁 ---- */
 #if defined(CXX14_FORCE_LOCK_BACKEND)
 # define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_LOCK
 #elif defined(CXX14_FORCE_SYNC_BACKEND)
@@ -221,6 +242,8 @@
 # define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_ATOMIC
 #elif CXX14_HAS_ATOMIC_BUILTINS
 # define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_ATOMIC
+#elif CXX14_HAS_MSVC_ATOMIC
+# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_MSVC
 #else
 # define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_SYNC
 #endif
@@ -231,10 +254,15 @@
 #if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_ATOMIC) && !CXX14_HAS_ATOMIC_BUILTINS
 # error "CXX14_FORCE_ATOMIC_BACKEND: 目标编译器没有 __atomic_* 内建，无法启用 atomic 后端。"
 #endif
+#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC) && !CXX14_HAS_MSVC_ATOMIC
+# error "CXX14_ATOMIC_BACKEND_MSVC: 目标编译器没有 MSVC intrinsics 后端（非 MSVC）。"
+#endif
 
 /* ---- 自旋等待提示：x86 用 pause，ARM 用 yield，其他架构空转 ---- */
 #if defined(__i386__) || defined(__x86_64__)
 # define CXX14_DETAIL_CPU_RELAX() __asm__ __volatile__("pause" ::: "memory")
+#elif defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+# define CXX14_DETAIL_CPU_RELAX() _mm_pause()
 #elif defined(__aarch64__) || defined(__arm__)
 # define CXX14_DETAIL_CPU_RELAX() __asm__ __volatile__("yield" ::: "memory")
 #else
@@ -256,6 +284,10 @@
  *     按 __sync_* 可用性给保守值 1。运行期以 is_lock_free() 为准。 */
 #if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK)
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 0
+# define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 0
+#elif (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC)
+/* MSVC 后端：1/2/4/8 字节在 x86/x64 上恒无锁（对齐由类型布局保证）。 */
+# define CXX14_ATOMIC_FALLBACK_LOCK_FREE 2
 # define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 0
 #elif CXX14_HAS_SYNC_BUILTINS
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 1
@@ -343,8 +375,15 @@
  * 因此可以把它们定义成宏，让 GCC 6.4 原文里的这些 token **逐字保留**。
  * 语义映射：noexcept→throw()、constexpr→空、alignas(x)→空（C++98 无对齐指定，
  * 本库锁路/内建路都不要求该对齐）、alignof(x)→__alignof__(x)（GNU 扩展）。
+ *
+ * MSVC 例外（_MSC_VER）：本库在 MSVC 上以 /std:c++14 编译，但 MSVC 默认
+ * __cplusplus == 199711L（未开 /Zc:__cplusplus），若照样宏化会把真关键字
+ * noexcept/constexpr/alignas/alignof 覆盖成宏。MSVC 本身已支持这些 C++11
+ * 关键字，故该分支整体跳过（alignas 因此真正生效，正好满足 msvc_atomic.hpp
+ * 的 8 字节对齐要求）；GCC 原文两处 `-__alignof(_M_i)` 的 token 改经
+ * CXX14_DETAIL_ALIGNOF 宏（MSVC 上补 int 转换，消除 C4146 告警）。
  * ====================================================================== */
-#if __cplusplus < 201103L
+#if __cplusplus < 201103L && !defined(_MSC_VER)
 /* C++98 档：关键字还是普通标识符，故可宏化，让 GCC 原文 token 逐字保留。 */
 # define noexcept throw()
 /* GCC 的 constexpr 函数隐含 inline；C++98 宏化的同时补 inline，避免命名空间
@@ -353,7 +392,15 @@
 # define alignas(x)
 # define alignof(x) __alignof__(x)
 #endif
-#define CXX14_ALWAYS_INLINE inline __attribute__((__always_inline__))
+#if defined(_MSC_VER)
+/* MSVC 的 __alignof 返回无符号值，直接取负会触发 C4146；本头只拿它构造
+ * "最小对齐的假指针"，加一级 int 转换既保持 GCC 原义又零告警。 */
+# define CXX14_DETAIL_ALIGNOF(x) (static_cast<int>(__alignof(x)))
+# define CXX14_ALWAYS_INLINE __forceinline
+#else
+# define CXX14_DETAIL_ALIGNOF(x) __alignof(x)
+# define CXX14_ALWAYS_INLINE inline __attribute__((__always_inline__))
+#endif
 /* cxx14 适配：libstdc++ 的 __glibcxx_assert 在非 _GLIBCXX_ASSERTIONS 档是空宏，
  * GCC 原文里被断言的局部变量会变成"未使用"（-Wextra 警告）。本头内改成
  * "只做 sizeof 引用、不求值"的断言：零开销、无副作用、变量视为已使用。 */
@@ -466,7 +513,12 @@ struct is_complete_object_type
 	enum { value = sizeof(probe<T>(0)) == 1 };
 };
 
-/* C++98 没有 `long long` 的 ISO 拼写许可（-pedantic 会告警）：__extension__ 别名。 */
+/* C++98 没有 `long long` 的 ISO 拼写许可（-pedantic 会告警）：__extension__ 别名。
+ * MSVC 无 __extension__ 关键字，且 /std:c++14 下 long long 是标准拼写，直接 typedef。 */
+#if defined(_MSC_VER)
+typedef long long cxx14_long_long;
+typedef unsigned long long cxx14_unsigned_long_long;
+#else
 #if defined(__clang__)
 # pragma clang diagnostic push
 # pragma clang diagnostic ignored "-Wc++11-long-long"
@@ -481,6 +533,7 @@ __extension__ typedef unsigned long long cxx14_unsigned_long_long;
 #elif defined(__GNUC__) && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)
 # pragma GCC diagnostic pop
 #endif
+#endif // !_MSC_VER
 
 /* 编译期断言：false 档主模板不完整，sizeof 处给出含 static_check 的诊断。 */
 template <bool B>
@@ -517,6 +570,9 @@ public:
 #if CXX14_HAS_ATOMIC_BUILTINS
 		while (__atomic_test_and_set(&_M_lock, __ATOMIC_ACQUIRE))
 			CXX14_DETAIL_CPU_RELAX();
+#elif CXX14_HAS_MSVC_ATOMIC
+		while (detail::msvc_atomic::flag_test_and_set(&_M_lock))
+			CXX14_DETAIL_CPU_RELAX();
 #else
 		while (__sync_lock_test_and_set(&_M_lock, 1))
 			CXX14_DETAIL_CPU_RELAX();
@@ -528,6 +584,8 @@ public:
 	{
 #if CXX14_HAS_ATOMIC_BUILTINS
 		return !__atomic_test_and_set(&_M_lock, __ATOMIC_ACQUIRE);
+#elif CXX14_HAS_MSVC_ATOMIC
+		return !detail::msvc_atomic::flag_test_and_set(&_M_lock);
 #else
 		return __sync_lock_test_and_set(&_M_lock, 1) == 0;
 #endif
@@ -538,6 +596,9 @@ public:
 	{
 #if CXX14_HAS_ATOMIC_BUILTINS
 		__atomic_clear(&_M_lock, __ATOMIC_RELEASE);
+#elif CXX14_HAS_MSVC_ATOMIC
+		// 单序政策：clear 用 seq_cst 全栅栏实现（比 GCC 原文的 release 更强，合法）。
+		detail::msvc_atomic::flag_clear(&_M_lock);
 #else
 		__sync_lock_release(&_M_lock);
 #endif
@@ -585,7 +646,8 @@ enum atomic_backend_id
 {
 	atomic_backend_lock = 0,
 	atomic_backend_sync = 1,
-	atomic_backend_atomic = 2
+	atomic_backend_atomic = 2,
+	atomic_backend_msvc = 3
 };
 
 /**
@@ -630,6 +692,13 @@ struct compile_time_lock_free
 {
 	enum { value = __atomic_always_lock_free(sizeof(T), 0) ? 1 : 0 };
 };
+#elif CXX14_HAS_MSVC_ATOMIC
+/* MSVC 后端覆盖的宽度（1/2/4/8 字节）在 x86/x64 上恒无锁。 */
+template <typename T>
+struct compile_time_lock_free
+{
+	enum { value = msvc_atomic::is_lock_free_size<sizeof(T)>::value };
+};
 #else
 template <typename T>
 struct compile_time_lock_free
@@ -661,6 +730,16 @@ struct selected_backend
 	{
 		value = (sizeof(T) <= sizeof(void *))
 		            ? CXX14_ATOMIC_BACKEND_SYNC
+
+		            : CXX14_ATOMIC_BACKEND_LOCK
+	};
+#elif (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC) \
+    && CXX14_HAS_MSVC_ATOMIC
+	enum
+	{
+		value = compile_time_lock_free<T>::value
+		            ? CXX14_ATOMIC_BACKEND_MSVC
+
 		            : CXX14_ATOMIC_BACKEND_LOCK
 	};
 #else
@@ -817,6 +896,61 @@ struct atomic_ops<atomic_backend_sync, T>
 	}
 };
 #endif // CXX14_HAS_SYNC_BUILTINS
+
+#if CXX14_HAS_MSVC_ATOMIC
+/// MSVC xxx_Interlocked* 后端：全部操作 seq_cst（见 detail/atomic/msvc_atomic.hpp）。
+/// 只覆盖 1/2/4/8 字节整型与指针；selected_backend 会把其它宽度降级到锁后端。
+template <typename T>
+struct atomic_ops<atomic_backend_msvc, T>
+{
+	typedef msvc_atomic::ops<T> _Ops;
+
+	static T load(const T* address)
+	{
+		return _Ops::load(address);
+	}
+
+	static void store(T* address, T value)
+	{
+		_Ops::store(address, value);
+	}
+
+	static T exchange(T* address, T value)
+	{
+		return _Ops::exchange(address, value);
+	}
+
+	static bool compare_exchange(T* address, T& expected, T desired)
+	{
+		return _Ops::compare_exchange(address, expected, desired);
+	}
+
+	static T fetch_add(T* address, T value)
+	{
+		return _Ops::fetch_add(address, value);
+	}
+
+	static T fetch_sub(T* address, T value)
+	{
+		return _Ops::fetch_sub(address, value);
+	}
+
+	static T fetch_and(T* address, T value)
+	{
+		return _Ops::fetch_and(address, value);
+	}
+
+	static T fetch_or(T* address, T value)
+	{
+		return _Ops::fetch_or(address, value);
+	}
+
+	static T fetch_xor(T* address, T value)
+	{
+		return _Ops::fetch_xor(address, value);
+	}
+};
+#endif // CXX14_HAS_MSVC_ATOMIC
 
 /// 锁后端：用全局自旋锁池保护普通读写；临界区即 full barrier，语义 seq_cst。
 template <typename T>
@@ -1114,7 +1248,11 @@ inline bool
 __atomic_is_lock_free(::std::size_t __size, const void* __p)
 {
   (void)__p;
+#if CXX14_HAS_MSVC_ATOMIC
+  return msvc_atomic::is_lock_free(__size);
+#else
   return __size <= sizeof(void*) && __size <= 8;
+#endif
 }
 
 /* atomic_flag 的内建替身（GCC 类体直接调用 __atomic_test_and_set/__atomic_clear）。
@@ -1124,17 +1262,20 @@ __atomic_test_and_set(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
-#if CXX14_HAS_SYNC_BUILTINS
+#if CXX14_HAS_MSVC_ATOMIC
+  return msvc_atomic::flag_test_and_set(__q);
+#elif CXX14_HAS_SYNC_BUILTINS
   __sync_synchronize();
   unsigned char __old
       = __sync_lock_test_and_set(__q, static_cast<unsigned char>(1));
   __sync_synchronize();
+  return __old != 0;
 #else
   unsigned char __old = *__q;
   *__q = 1;
   __asm__ __volatile__("" ::: "memory");
-#endif
   return __old != 0;
+#endif
 }
 
 inline void
@@ -1142,7 +1283,9 @@ __atomic_clear(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
-#if CXX14_HAS_SYNC_BUILTINS
+#if CXX14_HAS_MSVC_ATOMIC
+  msvc_atomic::flag_clear(__q);
+#elif CXX14_HAS_SYNC_BUILTINS
   __sync_synchronize();
   *__q = 0;
   __sync_synchronize();
@@ -1364,13 +1507,10 @@ using namespace detail::atomic_builtin_shim;
       bool
       is_lock_free() const noexcept
       {
-	// Use a fake, minimally aligned pointer. 先看 selected_backend：
-	// sync 后端的宽类型在 32 位会降级到锁池，即使宿主的
-	// __atomic_is_lock_free 对 8 字节报 true，也不能声称无锁。
-	return static_cast<int>(detail::selected_backend<__int_type>::value)
+return static_cast<int>(detail::selected_backend<__int_type>::value)
 	           != static_cast<int>(detail::atomic_backend_lock)
 	       && __atomic_is_lock_free(sizeof(_M_i),
-	           reinterpret_cast<void *>(-__alignof(_M_i)));
+	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_i)));
       }
 
 
@@ -1531,11 +1671,10 @@ using namespace detail::atomic_builtin_shim;
       bool
       is_lock_free() const noexcept
       {
-	// Produce a fake, minimally aligned pointer；同样先看 selected_backend。
-	return static_cast<int>(detail::selected_backend<__pointer_type>::value)
+return static_cast<int>(detail::selected_backend<__int_type>::value)
 	           != static_cast<int>(detail::atomic_backend_lock)
-	       && __atomic_is_lock_free(sizeof(_M_p),
-	           reinterpret_cast<void *>(-__alignof(_M_p)));
+	       && __atomic_is_lock_free(sizeof(_M_i),
+	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_i)));
       }
 
 
@@ -2316,12 +2455,13 @@ public:
 } // namespace cxx14
 
 /* 内部宏清理（不污染包含方）：词法适配宏、CPU relax、后端判据宏。 */
-#if __cplusplus < 201103L
+#if __cplusplus < 201103L && !defined(_MSC_VER)
 # undef noexcept
 # undef constexpr
 # undef alignas
 # undef alignof
 #endif
+#undef CXX14_DETAIL_ALIGNOF
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
 #undef CXX14_ALWAYS_INLINE
