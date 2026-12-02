@@ -43,6 +43,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 # ---------------------------------------------------------------------------
 # 允许的头文件集合
@@ -733,10 +734,9 @@ def main():
         scan_root = os.path.join(repo, "src")
     print("== probe_std_deps：%s" % scan_root)
     results = Result()
-    tmpdir = os.path.join("/tmp" if os.name != "nt" else os.environ.get("TEMP", "."),
-                          "cxx14_std_deps_probe")
-    if not os.path.isdir(tmpdir):
-        os.makedirs(tmpdir)
+    # 每次运行使用独立临时目录：多个 agent/ctest 并行时，固定目录
+    # /tmp/cxx14_std_deps_probe 会互相覆盖 TU，造成假失败。
+    tmpdir = tempfile.mkdtemp(prefix="cxx14_std_deps_probe_")
     scan(scan_root, results)
     cxx = find_cxx(args.cxx)
     if args.link_check:

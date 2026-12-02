@@ -13,7 +13,7 @@
 | `select/traits.hpp` | `platform_traits<id>` 能力查询 | 否 | 骨架（基础字段） | P3/P5 按需补字段 |
 | `select/backend.hpp` | `platform_backend<id>` 后端类型选择 | 否 | 骨架（os_tag） | P2/P3/P5 补 typedef |
 | `select/exception_ops.hpp` | `exception_ptr_ops<id>` ABI 操作分发 | 否 | 空特化 | P4b |
-| `compiler/` | 属性/内建/版本判断（`__has_builtin`、`CXX14_NORETURN` 等） | 是 | 占位接口 | **P4a** |
+| `compiler/` | 属性/内建/版本判断（`__has_builtin`、`CXX14_NORETURN` 等） | 是 | 已实现（P4a） | 保持 |
 | `os/posix/` | POSIX gthread 原语 / wait_address / clock | 是 | 已迁移现有 pthread 后端（行为不变） | **P2a** |
 | `os/win32/` | Win32 gthread 原语 / wait_address / clock | 是 | 转发既有 `detail/concurrency/win32_thread.hpp` | **P2b** |
 | `os/single/` | 单线程退化原语 + busy-wait wait_address | 是 | 已迁移现有单线程后端（行为不变） | **P2b** |
