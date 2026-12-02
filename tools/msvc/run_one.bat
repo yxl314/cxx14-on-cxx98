@@ -135,7 +135,7 @@ goto :bad_clarch
 rem ---- library TU (compile once) --------------------------------------
 set "LIBS_OBJ=%OBJDIR%\libs.obj"
 set "LIBS_LOG=%LOGDIR%\libs.compile.log"
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /Fo"%LIBS_OBJ%" "%SRC%\src\libs.cpp" > "%LIBS_LOG%" 2>&1
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\tests\msvc" /I"%SRC%\include" /Fo"%LIBS_OBJ%" "%SRC%\src\libs.cpp" > "%LIBS_LOG%" 2>&1
 set "LIBS_RC=%ERRORLEVEL%"
 if not "%LIBS_RC%"=="0" set "LIBS_STATUS=FAIL"
 >> "%BUILD_RESULTS%" echo %ARCH%^|__libs__^|%LIBS_RC%^|^-^|LIBS_%LIBS_STATUS%^|%LIBS_LOG%
@@ -163,7 +163,7 @@ set "TBUILD=%LOGDIR%\%T%.compile.log"
 set "TBIN=%BINDIR%\%T%.exe"
 set "TLINK=%LOGDIR%\%T%.link.log"
 
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\tests\msvc" /I"%SRC%\include" /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
 set "CRC=%ERRORLEVEL%"
 if not "%CRC%"=="0" goto :one_compile_fail
 

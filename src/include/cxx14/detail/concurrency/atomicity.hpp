@@ -25,6 +25,17 @@
 
 #include <cxx14/detail/concurrency/gthread.hpp>
 
+#if defined(_MSC_VER)
+# include <intrin.h>
+# define CXX14_ATOMICITY_FETCH_ADD(__p, __v) \
+    _InterlockedExchangeAdd(reinterpret_cast<long *>(__p), static_cast<long>(__v))
+# define CXX14_ATOMICITY_FENCE() \
+    do { _ReadWriteBarrier(); _mm_mfence(); _ReadWriteBarrier(); } while (0)
+#else
+# define CXX14_ATOMICITY_FETCH_ADD(__p, __v) __sync_fetch_and_add(__p, __v)
+# define CXX14_ATOMICITY_FENCE() __sync_synchronize()
+#endif
+
 // Low-level type for atomic operations（GCC: bits/atomic_word.h）
 typedef int _Atomic_word;
 
@@ -37,13 +48,13 @@ typedef int _Atomic_word;
 static inline _Atomic_word
 __exchange_and_add(_Atomic_word *__mem, int __val)
 {
-  return __sync_fetch_and_add (__mem, __val);
+  return CXX14_ATOMICITY_FETCH_ADD (__mem, __val);
 }
 
 static inline void
 __atomic_add(_Atomic_word *__mem, int __val)
 {
-  __sync_fetch_and_add (__mem, __val);
+  CXX14_ATOMICITY_FETCH_ADD (__mem, __val);
 }
 
 static inline _Atomic_word
@@ -59,7 +70,9 @@ __atomic_add_single(_Atomic_word *__mem, int __val)
 { *__mem += __val; }
 
 static inline _Atomic_word
+#if !defined(_MSC_VER)
 __attribute__ ((__unused__))
+#endif
 __exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
 {
 #ifdef CXX14_GTHREADS
@@ -73,7 +86,9 @@ __exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
 }
 
 static inline void
+#if !defined(_MSC_VER)
 __attribute__ ((__unused__))
+#endif
 __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 {
 #ifdef CXX14_GTHREADS
@@ -90,10 +105,10 @@ __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 // that the compiler doesn't reorder memory accesses across the
 // barriers.
 #ifndef CXX14_READ_MEM_BARRIER
-#define CXX14_READ_MEM_BARRIER __sync_synchronize ()
+#define CXX14_READ_MEM_BARRIER CXX14_ATOMICITY_FENCE ()
 #endif
 #ifndef CXX14_WRITE_MEM_BARRIER
-#define CXX14_WRITE_MEM_BARRIER __sync_synchronize ()
+#define CXX14_WRITE_MEM_BARRIER CXX14_ATOMICITY_FENCE ()
 #endif
 
 #endif // _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP

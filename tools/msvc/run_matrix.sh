@@ -209,6 +209,11 @@ for f in "${SELECTED[@]}"; do
   cp -a "$REPO_ROOT/src/tests/$f" "$STAGE/src/tests/$f"
   printf '%s\n' "${f%.cpp}" >> "$STAGE/src/tests/manifest.txt"
 done
+# MSVC 测试专用 shim（pthread/unistd/sys/time）也同步到远端，并对 tests 生效。
+if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
+  cp -a "$REPO_ROOT/src/tests/msvc" "$STAGE/src/tests/msvc"
+fi
+
 NUM_TESTS=${#SELECTED[@]}
 if [ -z "$FILTER" ] && [ "$NUM_TESTS" -ne "$CANONICAL_TESTS" ]; then
   printf '[run_matrix] NOTE: canonical matrix is %s tests, current tree has %s\n' \
