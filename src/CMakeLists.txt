@@ -24,6 +24,17 @@ target_include_directories(cxx14_smart_ptr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/i
 target_compile_options(cxx14_smart_ptr PUBLIC -Wall -Wextra -pedantic)
 target_link_libraries(cxx14_smart_ptr PUBLIC Threads::Threads)
 
+# Apple clang 走 libc++/libc++abi：exception_ptr 的 __cxa_* 入口在
+# libc++abi 中，clang++ 默认不会替用户拉这个库；这里由 CMake 统一链接，
+# 避免用户手工编译时只看到“undefined ___cxa_rethrow_primary_exception”。
+if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  find_library(CXX14_CXXABI_LIBRARY c++abi)
+  if(NOT CXX14_CXXABI_LIBRARY)
+    message(FATAL_ERROR "macOS/libc++ 构建需要 libc++abi（未找到 c++abi）")
+  endif()
+  target_link_libraries(cxx14_smart_ptr PUBLIC ${CXX14_CXXABI_LIBRARY})
+endif()
+
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   enable_testing()
 

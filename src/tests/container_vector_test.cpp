@@ -19,7 +19,7 @@
 //  10) 逐元素计数类型：全生命周期析构配平；
 //  11) 抛异常元素：增长/插入失败时强/基本保证 + 无泄漏；
 //  12) 仅 tag 可移动元素（不可拷贝）：push_back/emplace_back/扩容可用；
-//  13) 过对齐元素：data() 地址满足对齐；
+//  13) 基础对齐：C++14 operator new 保证的元素自然对齐；
 //  14) vector<bool>：位引用代理、位迭代器、flip、全部容器接口。
 //
 // 编译：g++/clang++ -std=c++98 -Wall -Wextra -pedantic -I src/include
@@ -367,14 +367,6 @@ private:
   move_only(const move_only &);
   move_only &operator=(const move_only &);
 };
-
-// ---------------------------------------------------------------------------
-// 过对齐元素
-// ---------------------------------------------------------------------------
-struct align16
-{
-  double d;
-} __attribute__((aligned(16)));
 
 // ---------------------------------------------------------------------------
 // 8 元构造类型（验证 emplace 定长上限）
@@ -982,34 +974,33 @@ test_move_only()
 }
 
 // ---------------------------------------------------------------------------
-// 13) 过对齐元素
+// 13) 基础对齐（C++14 operator new 的保证）
+//
+// C++14 的 operator new 只保证基础对齐（max_align_t）；把 alignas(16/32)
+// 这类过对齐元素放进 vector，属于 C++17 aligned new 的语义，GCC 6.4 的
+// vector 不承诺，本移植也不模拟。这里只验证 C++14 口径：元素地址与
+// data() 满足元素自身的自然对齐，不对过对齐动态存储做未定义行为假设。
 // ---------------------------------------------------------------------------
 void
 test_alignment()
 {
-#if defined(__i386__) || defined(_M_IX86)
-  // C++14 的 operator new 只保证基础对齐；i386 的 malloc 只给 8 字节，
-  // 把 align16 放进 vector 属未定义行为（旧 clang 32 位会真的崩）。
-  // 过对齐动态分配是 C++17 语义，GCC 6.4 的 vector 不承诺，故 32 位跳过。
-  std::printf("container_vector_test: 32 位跳过过对齐元素用例（C++14 边界）\n");
-  return;
-#else
-  cxx14::vector<align16> v;
+  cxx14::vector<double> vd;
   for (int i = 0; i < 10; ++i)
-    {
-      align16 a;
-      a.d = i;
-      v.push_back(a);
-    }
-  CXX14_CHECK(v.size() == 10);
-  // C++14 的 operator new 只保证基础对齐：x86_64/malloc 恰好给 16，
-  // i386 el6 的 malloc 只给 8；过对齐动态分配是 C++17 语义，GCC 6.4 的
-  // vector 不承诺 16。这里按 double 的对齐（8）验证基础保证。
-  const std::size_t __align = __alignof__(double);
-  for (std::size_t i = 0; i < v.size(); ++i)
-    CXX14_CHECK(reinterpret_cast<std::size_t>(&v[i]) % __align == 0);
-  CXX14_CHECK(reinterpret_cast<std::size_t>(v.data()) % __align == 0);
-#endif
+    vd.push_back(static_cast<double>(i));
+  CXX14_CHECK(vd.size() == 10);
+  const std::size_t __ad = __alignof__(double);
+  for (std::size_t i = 0; i < vd.size(); ++i)
+    CXX14_CHECK(reinterpret_cast<std::size_t>(&vd[i]) % __ad == 0);
+  CXX14_CHECK(reinterpret_cast<std::size_t>(vd.data()) % __ad == 0);
+
+  cxx14::vector<long double> vl;
+  for (int i = 0; i < 10; ++i)
+    vl.push_back(static_cast<long double>(i));
+  CXX14_CHECK(vl.size() == 10);
+  const std::size_t __al = __alignof__(long double);
+  for (std::size_t i = 0; i < vl.size(); ++i)
+    CXX14_CHECK(reinterpret_cast<std::size_t>(&vl[i]) % __al == 0);
+  CXX14_CHECK(reinterpret_cast<std::size_t>(vl.data()) % __al == 0);
 }
 
 // ---------------------------------------------------------------------------

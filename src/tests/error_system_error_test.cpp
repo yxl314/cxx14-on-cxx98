@@ -190,11 +190,11 @@ test_exception_ptr()
 	__copy.swap(__ep);
 	check(__copy != cxx14::exception_ptr() && __ep == cxx14::exception_ptr(), "exception_ptr swap");
 
-	cxx14::exception_ptr __depr = cxx14::make_exception_ptr(
+	cxx14::exception_ptr dep_ptr = cxx14::make_exception_ptr(
 		std::runtime_error("old"));
 	try
 	{
-		cxx14::rethrow_exception(__depr);
+		cxx14::rethrow_exception(dep_ptr);
 	}
 	catch (const std::runtime_error &__e)
 	{
