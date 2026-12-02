@@ -14,41 +14,23 @@
 //   6. notify_all_at_thread_exit：线程持锁退出时由线程退出挂接点解锁并
 //      notify_all，等待方观察到标志（pthread 线程，不依赖 thread 模块）
 //   7. notify_all 唤醒所有等待者
+// 构建/运行：CMake 目标 cxx14_test_unit_concurrency_condition_variable_test
 // 编译口径：-std=c++98 -pthread -Wall -Wextra -pedantic（C++98 无 lambda/auto）
 // ===========================================================================
+// ---- gtest 迁移 -----------------------------------------------------------
+// 已从 src/tests/condition_variable_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：
+// 原 test_*() 用例 -> TEST(ConditionVariable, <case>)，校验统一为 EXPECT_* 断言；构建/运行
+// 走 CMake 目标 cxx14_test_unit_concurrency_condition_variable_test。
+
+#include <gtest/gtest.h>
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/error/error.hpp>
 
-#include <cstdio>
 #include <cstddef>
 #include <pthread.h>
 #include <time.h>
-
-static int g_fail = 0;
-
-#define CHECK(cond)                                                          \
-  do                                                                         \
-    {                                                                        \
-      if (!(cond))                                                           \
-        {                                                                    \
-          std::printf("FAIL line %d: %s\n", __LINE__, #cond);                \
-          ++g_fail;                                                          \
-        }                                                                    \
-    }                                                                        \
-  while (0)
-
-#define CHECK_EQ(a, b)                                                       \
-  do                                                                         \
-    {                                                                        \
-      if (!((a) == (b)))                                                     \
-        {                                                                    \
-          std::printf("FAIL line %d: %s != %s\n", __LINE__, #a, #b);         \
-          ++g_fail;                                                          \
-        }                                                                    \
-  }                                                                        \
-  while (0)
 
 // ---------------------------------------------------------------------------
 // 极简线程封装（仅本测试；W2 的 thread 模块不在本任务范围内）
@@ -106,21 +88,21 @@ struct CounterPred
 // ---------------------------------------------------------------------------
 // 1. cv_status / notify 语义
 // ---------------------------------------------------------------------------
-static void test_cv_status_and_notify()
+TEST(ConditionVariable, cv_status_and_notify)
 {
   cxx14::cv_status s1 = cxx14::cv_status::no_timeout;
   cxx14::cv_status s2 = cxx14::cv_status::timeout;
-  CHECK(s1 == cxx14::cv_status::no_timeout);
-  CHECK(s2 == cxx14::cv_status::timeout);
-  CHECK(s1 != s2);
-  CHECK((s2 == cxx14::cv_status::timeout) ? true : false);
+  EXPECT_TRUE(s1 == cxx14::cv_status::no_timeout);
+  EXPECT_TRUE(s2 == cxx14::cv_status::timeout);
+  EXPECT_TRUE(s1 != s2);
+  EXPECT_TRUE((s2 == cxx14::cv_status::timeout) ? true : false);
 
   // 无等待者时 notify_one/notify_all 不阻塞
   cxx14::condition_variable cv;
   cv.notify_one();
   cv.notify_all();
   cv.notify_one();
-  CHECK(true);
+  EXPECT_TRUE(true);
 
   // condition_variable_any 无等待者 notify
   cxx14::condition_variable_any cva;
@@ -131,7 +113,7 @@ static void test_cv_status_and_notify()
 // ---------------------------------------------------------------------------
 // 2. 超时路径
 // ---------------------------------------------------------------------------
-static void test_timeouts()
+TEST(ConditionVariable, timeouts)
 {
   typedef cxx14::chrono::steady_clock __clock;
   typedef cxx14::chrono::milliseconds __ms;
@@ -143,9 +125,9 @@ static void test_timeouts()
     __clock::time_point __t0 = __clock::now();
     cxx14::cv_status st = cv.wait_for(lk, __ms(30));
     __clock::time_point __t1 = __clock::now();
-    CHECK(st == cxx14::cv_status::timeout);
-    CHECK(__t1 - __t0 >= __ms(25));       // 至少接近请求值
-    CHECK(__t1 - __t0 < __ms(5000));      // 不应异常久
+    EXPECT_TRUE(st == cxx14::cv_status::timeout);
+    EXPECT_TRUE(__t1 - __t0 >= __ms(25));       // 至少接近请求值
+    EXPECT_TRUE(__t1 - __t0 < __ms(5000));      // 不应异常久
   }
   {
     // 谓词形态：谓词一直为假 → 超时返回 false
@@ -153,11 +135,11 @@ static void test_timeouts()
     cxx14::condition_variable cv;
     cxx14::unique_lock<cxx14::mutex> lk(m);
     bool ok = cv.wait_for(lk, __ms(20), FalsePred());
-    CHECK(!ok);
+    EXPECT_TRUE(!ok);
     // 谓词立即为真 → 立即返回 true
     ok = cv.wait_for(lk, __ms(5000), TruePred());
-    CHECK(ok);
-    CHECK(lk.owns_lock());
+    EXPECT_TRUE(ok);
+    EXPECT_TRUE(lk.owns_lock());
   }
   {
     // wait_until 绝对时间：过去 → 立即 timeout
@@ -165,12 +147,12 @@ static void test_timeouts()
     cxx14::condition_variable cv;
     cxx14::unique_lock<cxx14::mutex> lk(m);
     __clock::time_point __past = __clock::now() - __ms(50);
-    CHECK(cv.wait_until(lk, __past) == cxx14::cv_status::timeout);
+    EXPECT_TRUE(cv.wait_until(lk, __past) == cxx14::cv_status::timeout);
     // wait_until 未来 → 超时
-    CHECK(cv.wait_until(lk, __clock::now() + __ms(20))
+    EXPECT_TRUE(cv.wait_until(lk, __clock::now() + __ms(20))
           == cxx14::cv_status::timeout);
     // wait_until 谓词形态
-    CHECK(!cv.wait_until(lk, __clock::now() + __ms(15), FalsePred()));
+    EXPECT_TRUE(!cv.wait_until(lk, __clock::now() + __ms(15), FalsePred()));
   }
   {
     // 任意时钟（DR 887 时钟同步路径）：用 system_clock 的绝对时间
@@ -179,14 +161,14 @@ static void test_timeouts()
     cxx14::unique_lock<cxx14::mutex> lk(m);
     cxx14::cv_status st = cv.wait_until(
       lk, cxx14::chrono::system_clock::now() + cxx14::chrono::milliseconds(15));
-    CHECK(st == cxx14::cv_status::timeout);
+    EXPECT_TRUE(st == cxx14::cv_status::timeout);
   }
   {
     // wait_for(0) 立即超时
     cxx14::mutex m;
     cxx14::condition_variable cv;
     cxx14::unique_lock<cxx14::mutex> lk(m);
-    CHECK(cv.wait_for(lk, __ms(0)) == cxx14::cv_status::timeout);
+    EXPECT_TRUE(cv.wait_for(lk, __ms(0)) == cxx14::cv_status::timeout);
   }
 }
 
@@ -256,7 +238,7 @@ struct ConsumerTask : Task
   }
 };
 
-static void test_queue_stress()
+TEST(ConditionVariable, queue_stress)
 {
   const int ITEMS = 20000;
   const int CONSUMERS = 7;
@@ -266,14 +248,14 @@ static void test_queue_stress()
       Queue q;
       ProducerTask prod(&q, ITEMS);
       pthread_t prod_th;
-      CHECK_EQ(start_thread(&prod_th, &prod), 0);
+      EXPECT_EQ(start_thread(&prod_th, &prod), 0);
 
       ConsumerTask* cons[CONSUMERS];
       pthread_t cons_th[CONSUMERS];
       for (int i = 0; i < CONSUMERS; ++i)
         {
           cons[i] = new ConsumerTask(&q, &prod, &prod_th, i == 0);
-          CHECK_EQ(start_thread(&cons_th[i], cons[i]), 0);
+          EXPECT_EQ(start_thread(&cons_th[i], cons[i]), 0);
         }
       for (int i = 0; i < CONSUMERS; ++i)
         {
@@ -281,9 +263,9 @@ static void test_queue_stress()
           delete cons[i];
         }
       // 生产者已被第一个消费者 join；这里再 join 一次会出错，故只 join 一次
-      CHECK_EQ(q.consumed, ITEMS);
-      CHECK_EQ(q.sum, (unsigned long)ITEMS * (ITEMS + 1) / 2);
-      CHECK(q.q.empty());
+      EXPECT_EQ(q.consumed, ITEMS);
+      EXPECT_EQ(q.sum, (unsigned long)ITEMS * (ITEMS + 1) / 2);
+      EXPECT_TRUE(q.q.empty());
     }
 }
 
@@ -305,7 +287,7 @@ struct HandoffTask : Task
   }
 };
 
-static void test_handoff()
+TEST(ConditionVariable, handoff)
 {
   for (int i = 0; i < 50; ++i)
     {
@@ -314,10 +296,10 @@ static void test_handoff()
       bool ready = false;
       HandoffTask t(&m, &cv, &ready);
       pthread_t th;
-      CHECK_EQ(start_thread(&th, &t), 0);
+      EXPECT_EQ(start_thread(&th, &t), 0);
       cxx14::unique_lock<cxx14::mutex> lk(m);
       cv.wait(lk, FlagPred(&ready));
-      CHECK(ready);
+      EXPECT_TRUE(ready);
       lk.unlock();
       join_thread(th);
     }
@@ -346,7 +328,7 @@ struct SpuriousNotifier : Task
   }
 };
 
-static void test_spurious_wakeup()
+TEST(ConditionVariable, spurious_wakeup)
 {
   cxx14::mutex m;
   cxx14::condition_variable cv;
@@ -355,16 +337,16 @@ static void test_spurious_wakeup()
   // 先 notify 但不改谓词：谓词 wait 必须继续等待
   SpuriousNotifier n1(&m, &cv, &flag, false);
   pthread_t th1;
-  CHECK_EQ(start_thread(&th1, &n1), 0);
+  EXPECT_EQ(start_thread(&th1, &n1), 0);
   join_thread(th1);
 
   // 再改谓词 + notify：必须返回
   SpuriousNotifier n2(&m, &cv, &flag, true);
   pthread_t th2;
-  CHECK_EQ(start_thread(&th2, &n2), 0);
+  EXPECT_EQ(start_thread(&th2, &n2), 0);
   cxx14::unique_lock<cxx14::mutex> lk(m);
   cv.wait(lk, FlagPred(&flag));
-  CHECK(flag);
+  EXPECT_TRUE(flag);
   lk.unlock();
   join_thread(th2);
 }
@@ -397,16 +379,16 @@ struct CvAnyTask : Task
   }
 };
 
-static void test_condition_variable_any()
+TEST(ConditionVariable, condition_variable_any)
 {
   typedef cxx14::chrono::milliseconds __ms;
   {
     cxx14::mutex m;
     cxx14::condition_variable_any cva;
     cxx14::unique_lock<cxx14::mutex> lk(m);
-    CHECK(cva.wait_for(lk, __ms(10), FalsePred()) == false);
-    CHECK(cva.wait_for(lk, __ms(5000), TruePred()) == true);
-    CHECK(cva.wait_until(lk, cxx14::chrono::steady_clock::now() - __ms(10))
+    EXPECT_TRUE(cva.wait_for(lk, __ms(10), FalsePred()) == false);
+    EXPECT_TRUE(cva.wait_for(lk, __ms(5000), TruePred()) == true);
+    EXPECT_TRUE(cva.wait_until(lk, cxx14::chrono::steady_clock::now() - __ms(10))
           == cxx14::cv_status::timeout);
   }
   {
@@ -416,11 +398,11 @@ static void test_condition_variable_any()
     bool ready = false;
     CvAnyTask t(&m, &cva, &ready);
     pthread_t th;
-    CHECK_EQ(start_thread(&th, &t), 0);
+    EXPECT_EQ(start_thread(&th, &t), 0);
     CustomLock lk(&m);
     lk.lock();
     cva.wait(lk, FlagPred(&ready));
-    CHECK(ready);
+    EXPECT_TRUE(ready);
     lk.unlock();
     join_thread(th);
   }
@@ -429,8 +411,8 @@ static void test_condition_variable_any()
     cxx14::timed_mutex m;
     cxx14::condition_variable_any cva;
     cxx14::unique_lock<cxx14::timed_mutex> lk(m);
-    CHECK(cva.wait_for(lk, __ms(10), FalsePred()) == false);
-    CHECK(cva.wait_for(lk, __ms(5000), TruePred()) == true);
+    EXPECT_TRUE(cva.wait_for(lk, __ms(10), FalsePred()) == false);
+    EXPECT_TRUE(cva.wait_for(lk, __ms(5000), TruePred()) == true);
   }
   {
     // notify_all 唤醒多个等待者
@@ -446,7 +428,7 @@ static void test_condition_variable_any()
         tasks[i] = new CvAnyTask(&m, &cva, &ready);
         started += start_thread(&th[i], tasks[i]);
       }
-    CHECK_EQ(started, 0);
+    EXPECT_EQ(started, 0);
     cxx14::unique_lock<cxx14::mutex> lk(m);
     while (!ready)
       cva.wait(lk);
@@ -456,7 +438,7 @@ static void test_condition_variable_any()
         join_thread(th[i]);
         delete tasks[i];
       }
-    CHECK(ready);
+    EXPECT_TRUE(ready);
   }
 }
 
@@ -480,17 +462,17 @@ struct AtExitTask : Task
   }
 };
 
-static void test_notify_all_at_thread_exit()
+TEST(ConditionVariable, notify_all_at_thread_exit)
 {
   cxx14::mutex m;
   cxx14::condition_variable cv;
   int counter = 0;
   AtExitTask t(&m, &cv, &counter);
   pthread_t th;
-  CHECK_EQ(start_thread(&th, &t), 0);
+  EXPECT_EQ(start_thread(&th, &t), 0);
   cxx14::unique_lock<cxx14::mutex> lk(m);
   cv.wait(lk, CounterPred(&counter, 1));
-  CHECK_EQ(counter, 1);
+  EXPECT_EQ(counter, 1);
   lk.unlock();
   join_thread(th);
   // 线程退出后锁应已释放，主线程可再次加锁
@@ -517,7 +499,7 @@ struct WaitFlagTask : Task
   }
 };
 
-static void test_notify_all()
+TEST(ConditionVariable, notify_all)
 {
   cxx14::mutex m;
   cxx14::condition_variable cv;
@@ -529,7 +511,7 @@ static void test_notify_all()
   for (int i = 0; i < N; ++i)
     {
       tasks[i] = new WaitFlagTask(&m, &cv, &ready, &woke);
-      CHECK_EQ(start_thread(&th[i], tasks[i]), 0);
+      EXPECT_EQ(start_thread(&th[i], tasks[i]), 0);
     }
   // 这里用的是带谓词的 wait：线程在 mutex 下检查 ready，只有 false 才进入等待；
   // 主线程在 mutex 下置 ready=true 后再 notify_all。因此无论线程已睡下还是
@@ -544,20 +526,5 @@ static void test_notify_all()
       join_thread(th[i]);
       delete tasks[i];
     }
-  CHECK_EQ(woke, N);
-}
-
-int main()
-{
-  test_cv_status_and_notify();
-  test_timeouts();
-  test_handoff();
-  test_spurious_wakeup();
-  test_condition_variable_any();
-  test_notify_all_at_thread_exit();
-  test_notify_all();
-  test_queue_stress();
-  std::printf("condition_variable_test: %s (fails=%d)\n",
-              g_fail == 0 ? "PASS" : "FAIL", g_fail);
-  return g_fail == 0 ? 0 : 1;
+  EXPECT_EQ(woke, N);
 }

@@ -1,5 +1,5 @@
 // ===========================================================================
-// src/tests/cross/odr_common.hpp —— 多 TU ODR 探针的共享头
+// src/tests/integration/composite/cross/odr_common.hpp —— 多 TU ODR 探针的共享头
 //
 // 同一 inline 函数在 3 个 TU 中定义：内联函数定义一致（ODR 合规）、
 // 函数内 static 局部变量在整个程序中共用一个实例（C++ 标准要求）。

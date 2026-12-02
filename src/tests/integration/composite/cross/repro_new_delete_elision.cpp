@@ -8,6 +8,10 @@
 //
 // 影响：本库 move_optim_test/move_exception_test 用替换 new/delete 计数，
 // 在 g++15 -O1/-Os 下 move_optim_test 出现 1 个误报（与库语义无关）。
+//
+// 门禁口径：本文件是「复现/证据」，只做**编译成功**门禁（CTest
+// cxx14_cross_compile_repro_new_delete_elision）；delta 取值依赖优化器行为
+// （-O0=1、g++15 -O1=0），不做运行断言。
 // ===========================================================================
 #include <cstdio>
 #include <cstdlib>

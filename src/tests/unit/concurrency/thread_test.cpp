@@ -1,4 +1,4 @@
-// src/tests/thread_test.cpp
+// src/tests/unit/concurrency/thread_test.cpp
 // cxx14/concurrency 模块自测 TU：<thread> / thread::id / this_thread 的纯
 // C++98 实现（GCC 6.4 libstdc++ C++14 源码改造），GCC 4.4.7 / GCC 9.1.1 下
 // 都要零告警编译运行。
@@ -19,18 +19,22 @@
 //      std::thread 并发计数一致、hardware_concurrency 一致、sleep 行为一致
 //      （见 docs/cxx14差分-04-并发套件.md，el6 g++-9 -std=c++14 入口）。
 //
-// 编译（el6）：g++ -std=c++98 -O2 -pthread -Wall -Wextra -pedantic
-//              -I src/include src/tests/thread_test.cpp -o t && ./t
-// 差分模式：  /usr/local/bin/g++-9 -std=c++14 ...（同上，含 <thread> 差分）
+// 构建/运行：cmake --build build --target cxx14_test_unit_concurrency_thread_test
+//            ctest -R cxx14_test_unit_concurrency_thread_test
+// 差分模式：  /usr/local/bin/g++-9 -std=c++14 ...（手工构建；C++14 下启用与
+//            std::thread 的差分分支）
 //
-// 约定：顶层断言统一用 check((表达式), __LINE__) 函数调用（避免预处理器把模板
-// 实参里的逗号拆成多参数）。
+// 约定：GoogleTest 断言（EXPECT_*），失败由 gtest 报告并定位到断言所在行。
 
+// ---- gtest 迁移 -----------------------------------------------------------
+// 已从 src/tests/thread_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：
+// 原 test_*() 用例 -> TEST(Thread, <case>)，校验统一为 EXPECT_* 断言；构建/运行
+// 走 CMake 目标 cxx14_test_unit_concurrency_thread_test。
+
+#include <gtest/gtest.h>
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <cxx14/atomic/atomic.hpp>
-
-#include <cstdio>
 
 #if __cplusplus >= 201103L
 # include <thread>
@@ -41,20 +45,6 @@
 
 namespace
 {
-
-int g_checks = 0;
-int g_failures = 0;
-
-void
-check(bool __ok, int __line)
-{
-  ++g_checks;
-  if (!__ok)
-    {
-      ++g_failures;
-      std::printf("FAIL line %d\n", __line);
-    }
-}
 
 // 毫秒级墙钟（steady_clock，不受系统时间调整影响）。
 cxx14::int64_t
@@ -132,29 +122,28 @@ bump_n(cxx14::atomic<int>* __target, int __n)
     ++(*__target);
 }
 
-void
-test_id()
+TEST(Thread, id)
 {
   typedef cxx14::thread::id id_type;
 
   const id_type __none;
   const id_type __none2;
-  check((__none == __none2), __LINE__);
-  check((! (__none != __none2)), __LINE__);
-  check((! (__none < __none2)), __LINE__);
-  check((__none <= __none2), __LINE__);
+  EXPECT_TRUE((__none == __none2));
+  EXPECT_TRUE((! (__none != __none2)));
+  EXPECT_TRUE((! (__none < __none2)));
+  EXPECT_TRUE((__none <= __none2));
 
   const id_type __main_id = cxx14::this_thread::get_id();
-  check((__main_id != __none), __LINE__);
-  check((__main_id == cxx14::this_thread::get_id()), __LINE__);
-  check((__none < __main_id || __main_id < __none), __LINE__);
+  EXPECT_TRUE((__main_id != __none));
+  EXPECT_TRUE((__main_id == cxx14::this_thread::get_id()));
+  EXPECT_TRUE((__none < __main_id || __main_id < __none));
 
   // 拷贝 id 后相等，哈希值一致（std::hash 契约）。
   id_type __copy(__main_id);
-  check((__copy == __main_id), __LINE__);
+  EXPECT_TRUE((__copy == __main_id));
 
   cxx14::hash<id_type> __hash;
-  check((__hash(__copy) == __hash(__main_id)), __LINE__);
+  EXPECT_TRUE((__hash(__copy) == __hash(__main_id)));
 
   // 不同线程的 id 不同。
   id_type __worker_id;
@@ -166,26 +155,25 @@ test_id()
     __t = cxx14::move(__w);
   }
   __t.join();
-  check((__worker_id != __none), __LINE__);
-  check((__worker_id != __main_id), __LINE__);
-  check((__hash(__worker_id) != __hash(id_type())), __LINE__);
+  EXPECT_TRUE((__worker_id != __none));
+  EXPECT_TRUE((__worker_id != __main_id));
+  EXPECT_TRUE((__hash(__worker_id) != __hash(id_type())));
 }
 
-void
-test_lifecycle()
+TEST(Thread, lifecycle)
 {
   cxx14::thread __idle;
-  check((! __idle.joinable()), __LINE__);
-  check((__idle.get_id() == cxx14::thread::id()), __LINE__);
+  EXPECT_TRUE((! __idle.joinable()));
+  EXPECT_TRUE((__idle.get_id() == cxx14::thread::id()));
 
   g_counter.store(0);
   cxx14::thread __t(increment_once);
-  check((__t.joinable()), __LINE__);
-  check((__t.get_id() != cxx14::thread::id()), __LINE__);
-  check((__t.native_handle() != 0), __LINE__);
+  EXPECT_TRUE((__t.joinable()));
+  EXPECT_TRUE((__t.get_id() != cxx14::thread::id()));
+  EXPECT_TRUE((__t.native_handle() != 0));
   __t.join();
-  check((! __t.joinable()), __LINE__);
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((! __t.joinable()));
+  EXPECT_TRUE((g_counter.load() == 1));
 
   // join 后再次 join：GCC/libstdc++ 语义 = 抛 system_error（EINVAL）。
   bool __threw = false;
@@ -197,13 +185,13 @@ test_lifecycle()
     {
       __threw = true;
     }
-  check((__threw), __LINE__);
+  EXPECT_TRUE((__threw));
 
   // detach：线程独立执行，主线程轮询等待其完成，不需要 join。
   g_flag.store(0);
   cxx14::thread __d(set_flag);
   __d.detach();
-  check((! __d.joinable()), __LINE__);
+  EXPECT_TRUE((! __d.joinable()));
 
   bool __seen = false;
   const cxx14::chrono::steady_clock::time_point __start
@@ -215,24 +203,23 @@ test_lifecycle()
       else
 	cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(1));
     }
-  check((__seen), __LINE__);
+  EXPECT_TRUE((__seen));
 }
 
-void
-test_ctors()
+TEST(Thread, ctors)
 {
   // 函数指针 + 0 实参
   g_counter.store(0);
   cxx14::thread __t0(increment_once);
   __t0.join();
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 1));
 
   // 函数对象
   g_counter.store(0);
   Functor __f(&g_counter);
   cxx14::thread __t1(__f);
   __t1.join();
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 1));
 
   // callable + 1~7 实参
   cxx14::atomic<int> __sum(0);
@@ -245,23 +232,22 @@ test_ctors()
     cxx14::thread __a3(__add, 5, 7, 9);
     __a3.join();
   }
-  check((__sum.load() == 5 + 12 + 21), __LINE__);
+  EXPECT_TRUE((__sum.load() == 5 + 12 + 21));
 
   // 普通函数 + 3 实参（函数返回 int 时返回值被忽略）
   g_counter.store(0);
   cxx14::thread __t3(add_three, 10, 20, 30);
   __t3.join();
-  check((g_counter.load() == 60), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 60));
 
   // 7 实参（variadic 上限：callable + 7）
   g_sum7 = 0;
   cxx14::thread __t7(sum_seven, 1, 2, 3, 4, 5, 6, 7);
   __t7.join();
-  check((g_sum7 == 28), __LINE__);
+  EXPECT_TRUE((g_sum7 == 28));
 }
 
-void
-test_concurrent_increment()
+TEST(Thread, concurrent_increment)
 {
   cxx14::atomic<int> __counter(0);
   const int __threads = 4;
@@ -275,53 +261,50 @@ test_concurrent_increment()
   __t2.join();
   __t3.join();
   __t4.join();
-  check((__counter.load() == __threads * __iters), __LINE__);
+  EXPECT_TRUE((__counter.load() == __threads * __iters));
 }
 
-void
-test_move()
+TEST(Thread, move)
 {
   // 移动构造：thread(cxx14::move(src))
   g_counter.store(0);
   cxx14::thread __src(increment_once);
-  check((__src.joinable()), __LINE__);
+  EXPECT_TRUE((__src.joinable()));
   cxx14::thread __dst(cxx14::move(__src));
-  check((! __src.joinable()), __LINE__);
-  check((__dst.joinable()), __LINE__);
+  EXPECT_TRUE((! __src.joinable()));
+  EXPECT_TRUE((__dst.joinable()));
   __dst.join();
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 1));
 
   // 移动赋值：dst = cxx14::move(src)
   g_counter.store(0);
   cxx14::thread __src2(increment_once);
   cxx14::thread __dst2;
-  check((! __dst2.joinable()), __LINE__);
+  EXPECT_TRUE((! __dst2.joinable()));
   __dst2 = cxx14::move(__src2);
-  check((! __src2.joinable()), __LINE__);
-  check((__dst2.joinable()), __LINE__);
+  EXPECT_TRUE((! __src2.joinable()));
+  EXPECT_TRUE((__dst2.joinable()));
   __dst2.join();
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 1));
 
   // swap
   g_counter.store(0);
   cxx14::thread __a(increment_once);
   cxx14::thread __b;
   cxx14::swap(__a, __b);
-  check((! __a.joinable()), __LINE__);
-  check((__b.joinable()), __LINE__);
+  EXPECT_TRUE((! __a.joinable()));
+  EXPECT_TRUE((__b.joinable()));
   __b.join();
-  check((g_counter.load() == 1), __LINE__);
+  EXPECT_TRUE((g_counter.load() == 1));
 }
 
-void
-test_hardware()
+TEST(Thread, hardware)
 {
   const unsigned int __n = cxx14::thread::hardware_concurrency();
-  check((__n <= 1024), __LINE__);
+  EXPECT_TRUE((__n <= 1024));
 }
 
-void
-test_this_thread()
+TEST(Thread, this_thread)
 {
   const cxx14::chrono::steady_clock::time_point __t0
     = cxx14::chrono::steady_clock::now();
@@ -333,30 +316,30 @@ test_this_thread()
   // 上界只做“没有睡成秒级”的宽松兜底；严格挂死由 ctest TIMEOUT 兜底
   // （机器卡顿可让任意墙钟上界误报，不能把它当成库语义）。
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(0));
-  check((elapsed_ms(__t0) < 5000), __LINE__);
+  EXPECT_TRUE((elapsed_ms(__t0) < 5000));
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(-5));
-  check((elapsed_ms(__t0) < 5000), __LINE__);
+  EXPECT_TRUE((elapsed_ms(__t0) < 5000));
 
   // sleep_for(50ms)：至少睡够（允许调度/时钟粒度误差 10ms），且不失控
   const cxx14::chrono::steady_clock::time_point __t1
     = cxx14::chrono::steady_clock::now();
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(50));
   cxx14::int64_t __elapsed = elapsed_ms(__t1);
-  check((__elapsed >= 40), __LINE__);
-  check((__elapsed < 5000), __LINE__);
+  EXPECT_TRUE((__elapsed >= 40));
+  EXPECT_TRUE((__elapsed < 5000));
 
   // 混合 duration（秒 + 毫秒）
   const cxx14::chrono::steady_clock::time_point __t2
     = cxx14::chrono::steady_clock::now();
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(30)
 				+ cxx14::chrono::microseconds(100));
-  check((elapsed_ms(__t2) >= 20), __LINE__);
+  EXPECT_TRUE((elapsed_ms(__t2) >= 20));
 
   // sleep_until：steady_clock 路径
   const cxx14::chrono::steady_clock::time_point __t3
     = cxx14::chrono::steady_clock::now();
   cxx14::this_thread::sleep_until(__t3 + cxx14::chrono::milliseconds(30));
-  check((elapsed_ms(__t3) >= 20), __LINE__);
+  EXPECT_TRUE((elapsed_ms(__t3) >= 20));
 
   // sleep_until：已过期时间点 → 立即返回
   const cxx14::chrono::steady_clock::time_point __past
@@ -364,18 +347,17 @@ test_this_thread()
   const cxx14::chrono::steady_clock::time_point __t4
     = cxx14::chrono::steady_clock::now();
   cxx14::this_thread::sleep_until(__past);
-  check((elapsed_ms(__t4) < 5000), __LINE__);
+  EXPECT_TRUE((elapsed_ms(__t4) < 5000));
 
   // system_clock（非 steady）路径：内部按 now() 轮询
   const cxx14::chrono::system_clock::time_point __sys
     = cxx14::chrono::system_clock::now();
   cxx14::this_thread::sleep_until(__sys + cxx14::chrono::milliseconds(20));
-  check((true), __LINE__);
+  EXPECT_TRUE((true));
 }
 
 #ifdef CXX14_THREAD_HAVE_STD_DIFF
-void
-test_std_diff()
+TEST(Thread, std_diff)
 {
   // 并发计数与 std::thread 一致
   cxx14::atomic<int> __ours(0);
@@ -397,13 +379,13 @@ test_std_diff()
     });
   __s1.join();
   __s2.join();
-  check((__ours.load() == __std.load()), __LINE__);
-  check((__std.load() == 2 * __iters), __LINE__);
+  EXPECT_TRUE((__ours.load() == __std.load()));
+  EXPECT_TRUE((__std.load() == 2 * __iters));
 
   // hardware_concurrency 若平台提供，libstdc++ 与 CPU 数一致
   const unsigned int __ours_hw = cxx14::thread::hardware_concurrency();
   const unsigned int __std_hw = std::thread::hardware_concurrency();
-  check((__ours_hw == __std_hw), __LINE__);
+  EXPECT_TRUE((__ours_hw == __std_hw));
 
   // sleep_for 行为与 std::this_thread 同量级
   std::chrono::steady_clock::time_point __s
@@ -412,36 +394,15 @@ test_std_diff()
   const cxx14::int64_t __ours_ms
     = std::chrono::duration_cast<std::chrono::milliseconds>(
 	  std::chrono::steady_clock::now() - __s).count();
-  check((__ours_ms >= 5), __LINE__);
-  check((__ours_ms < 5000), __LINE__);
+  EXPECT_TRUE((__ours_ms >= 5));
+  EXPECT_TRUE((__ours_ms < 5000));
 
   // id 类型/哈希接口形状一致（数值不比较，只验证可用）
   std::thread::id __std_id = std::this_thread::get_id();
-  check((std::hash<std::thread::id>()(__std_id)
-	 == std::hash<std::thread::id>()(__std_id)), __LINE__);
-  check((std::thread::hardware_concurrency() <= 1024), __LINE__);
+  EXPECT_TRUE((std::hash<std::thread::id>()(__std_id)
+	 == std::hash<std::thread::id>()(__std_id)));
+  EXPECT_TRUE((std::thread::hardware_concurrency() <= 1024));
 }
 #endif // CXX14_THREAD_HAVE_STD_DIFF
 
 } // namespace
-
-int
-main()
-{
-  test_id();
-  test_lifecycle();
-  test_ctors();
-  test_concurrent_increment();
-  test_move();
-  test_hardware();
-  test_this_thread();
-#ifdef CXX14_THREAD_HAVE_STD_DIFF
-  std::printf("info: std::thread C++14 diff enabled\n");
-  test_std_diff();
-#else
-  std::printf("info: C++98 mode (std::thread diff needs C++14 build)\n");
-#endif
-
-  std::printf("== %d checks, %d failures ==\n", g_checks, g_failures);
-  return g_failures == 0 ? 0 : 1;
-}

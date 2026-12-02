@@ -3,6 +3,12 @@
 // 口径：GCC 6.4 <future> C++14 分支改造后的公开面；C++98 定长 0~8 元。
 // 与真实 std::future 的可观察语义（返回值/异常/状态）在 el6 g++-9 上做过
 // 差分（docs/cxx14差分-04-并发套件.md 记录）；本文件不包含 C++11 语法。
+// ---- gtest 迁移 -----------------------------------------------------------
+// 已从 src/tests/future_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：
+// 原 test_*() 用例 -> TEST(Future, <case>)，校验统一为 EXPECT_* 断言；构建/运行
+// 走 CMake 目标 cxx14_test_unit_concurrency_future_test。
+
+#include <gtest/gtest.h>
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/container/container.hpp>
@@ -12,38 +18,6 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
-
-static int g_failures = 0;
-
-#define CHECK(cond)                                                          \
-  do                                                                         \
-    {                                                                        \
-      if (!(cond))                                                           \
-	{                                                                    \
-	  std::printf("FAIL %d: %s\n", __LINE__, #cond);                     \
-	  ++g_failures;                                                      \
-	}                                                                    \
-    }                                                                        \
-  while (0)
-
-#define CHECK_THROW(expr, extype)                                            \
-  do                                                                         \
-    {                                                                        \
-      bool __caught = false;                                                 \
-      try                                                                    \
-	{                                                                    \
-	  expr;                                                              \
-	}                                                                    \
-      catch (const extype &)                                                 \
-	{                                                                    \
-	  __caught = true;                                                   \
-	}                                                                    \
-      catch (...)                                                            \
-	{                                                                    \
-	}                                                                    \
-      CHECK(__caught);                                                       \
-    }                                                                        \
-  while (0)
 
 namespace
 {
@@ -124,7 +98,7 @@ static void stress_producer(cxx14::atomic<int> *__sum)
       cxx14::promise<int> __p;
       cxx14::future<int> __f = __p.get_future();
       __p.set_value(i);
-      CHECK(__f.get() == i);
+      EXPECT_TRUE(__f.get() == i);
       __sum->fetch_add(1);
     }
 }
@@ -134,34 +108,34 @@ static void stress_consumer(const cxx14::shared_future<int> *__sf,
 {
   for (int i = 0; i < 2000; ++i)
     {
-      CHECK(__sf->get() == 1234);
+      EXPECT_TRUE(__sf->get() == 1234);
       __sum->fetch_add(1);
     }
 }
 
 } // namespace
 
-static void test_promise_future()
+TEST(Future, promise_future)
 {
   // 值形态
   {
     cxx14::promise<int> __p;
     cxx14::future<int> __f = __p.get_future();
-    CHECK(__f.valid());
+    EXPECT_TRUE(__f.valid());
   }
   {
     cxx14::promise<int> __p;
     cxx14::future<int> __f = __p.get_future();
     __p.set_value(42);
-    CHECK(__f.valid());
-    CHECK(__f.get() == 42);
-    CHECK(!__f.valid());
+    EXPECT_TRUE(__f.valid());
+    EXPECT_TRUE(__f.get() == 42);
+    EXPECT_TRUE(!__f.valid());
   }
   {
     cxx14::promise<std::string> __p;
     cxx14::future<std::string> __f = __p.get_future();
     __p.set_value(std::string("hello"));
-    CHECK(__f.get() == "hello");
+    EXPECT_TRUE(__f.get() == "hello");
   }
 
   // void 形态
@@ -170,7 +144,7 @@ static void test_promise_future()
     cxx14::future<void> __f = __p.get_future();
     __p.set_value();
     __f.get();
-    CHECK(!__f.valid());
+    EXPECT_TRUE(!__f.valid());
   }
 
   // 引用形态
@@ -180,9 +154,9 @@ static void test_promise_future()
     cxx14::future<int &> __f = __p.get_future();
     __p.set_value(__v);
     int &__r = __f.get();
-    CHECK(&__r == &__v);
+    EXPECT_TRUE(&__r == &__v);
     __r = 9;
-    CHECK(__v == 9);
+    EXPECT_TRUE(__v == 9);
   }
 
   // tag 移动形态：promise / future
@@ -191,15 +165,15 @@ static void test_promise_future()
     cxx14::future<int> __f = __p.get_future();
     __p.set_value(11);
     cxx14::future<int> __f2(cxx14::move(__f));
-    CHECK(!__f.valid());
-    CHECK(__f2.valid() && __f2.get() == 11);
+    EXPECT_TRUE(!__f.valid());
+    EXPECT_TRUE(__f2.valid() && __f2.get() == 11);
   }
   {
     cxx14::promise<int> __p;
     cxx14::future<int> __f = __p.get_future();
     cxx14::promise<int> __p2(cxx14::move(__p));
     __p2.set_value(12);
-    CHECK(__f.get() == 12);
+    EXPECT_TRUE(__f.get() == 12);
   }
 
   // set_exception
@@ -216,13 +190,13 @@ static void test_promise_future()
       {
 	__ok = std::strcmp(__e.what(), "bad") == 0;
       }
-    CHECK(__ok);
+    EXPECT_TRUE(__ok);
   }
   {
     cxx14::promise<void> __p;
     cxx14::future<void> __f = __p.get_future();
     __p.set_exception(cxx14::make_exception_ptr(std::logic_error("vb")));
-    CHECK_THROW(__f.get(), std::logic_error);
+    EXPECT_THROW(__f.get(), std::logic_error);
   }
 
   // broken_promise
@@ -243,50 +217,50 @@ static void test_promise_future()
 	__ok = (__e.code() ==
 		cxx14::make_error_code(cxx14::future_errc::broken_promise));
       }
-    CHECK(__ok);
+    EXPECT_TRUE(__ok);
   }
 
   // 错误码：重复 get_future / 重复 set / 无状态
   {
     cxx14::promise<int> __p;
     __p.get_future();
-    CHECK_THROW(__p.get_future(), cxx14::future_error);
+    EXPECT_THROW(__p.get_future(), cxx14::future_error);
   }
   {
     cxx14::promise<int> __p;
     cxx14::future<int> __f = __p.get_future();
     __p.set_value(1);
-    CHECK_THROW(__p.set_value(2), cxx14::future_error);
-    CHECK(__f.get() == 1);
+    EXPECT_THROW(__p.set_value(2), cxx14::future_error);
+    EXPECT_TRUE(__f.get() == 1);
   }
   {
     cxx14::future<int> __f;
-    CHECK_THROW(__f.get(), cxx14::future_error);
-    CHECK_THROW(__f.wait(), cxx14::future_error);
-    CHECK(!__f.valid());
+    EXPECT_THROW(__f.get(), cxx14::future_error);
+    EXPECT_THROW(__f.wait(), cxx14::future_error);
+    EXPECT_TRUE(!__f.valid());
   }
   {
     cxx14::promise<int> __p;
     cxx14::future<int> __f = __p.get_future();
     __p.set_value(5);
-    CHECK(__f.get() == 5);
-    CHECK_THROW(__f.get(), cxx14::future_error);
+    EXPECT_TRUE(__f.get() == 5);
+    EXPECT_THROW(__f.get(), cxx14::future_error);
   }
 }
 
-static void test_shared_future()
+TEST(Future, shared_future)
 {
   cxx14::promise<int> __p;
   cxx14::shared_future<int> __sf = __p.get_future().share();
-  CHECK(__sf.valid());
+  EXPECT_TRUE(__sf.valid());
   __p.set_value(77);
-  CHECK(__sf.get() == 77);
-  CHECK(__sf.get() == 77);
+  EXPECT_TRUE(__sf.get() == 77);
+  EXPECT_TRUE(__sf.get() == 77);
   cxx14::shared_future<int> __sf2(__sf);
-  CHECK(__sf2.get() == 77);
+  EXPECT_TRUE(__sf2.get() == 77);
   cxx14::shared_future<int> __sf3(cxx14::move(__sf));
-  CHECK(__sf3.get() == 77);
-  CHECK(!__sf.valid());
+  EXPECT_TRUE(__sf3.get() == 77);
+  EXPECT_TRUE(!__sf.valid());
 
   // shared_future<void> / <T&>
   cxx14::promise<void> __pv;
@@ -299,10 +273,10 @@ static void test_shared_future()
   cxx14::promise<int &> __pr;
   cxx14::shared_future<int &> __sr = __pr.get_future().share();
   __pr.set_value(__v);
-  CHECK(&__sr.get() == &__v);
+  EXPECT_TRUE(&__sr.get() == &__v);
 }
 
-static void test_wait()
+TEST(Future, wait)
 {
   // wait 阻塞直到 set
   {
@@ -313,7 +287,7 @@ static void test_wait()
     __s._M_v = 21;
     cxx14::thread __t(__s);
     __f.wait();
-    CHECK(__f.get() == 21);
+    EXPECT_TRUE(__f.get() == 21);
     __t.join();
   }
 
@@ -323,11 +297,11 @@ static void test_wait()
     cxx14::future<int> __f = __p.get_future();
     cxx14::future_status __st =
 	__f.wait_for(cxx14::chrono::milliseconds(20));
-    CHECK(__st == cxx14::future_status::timeout);
+    EXPECT_TRUE(__st == cxx14::future_status::timeout);
     __p.set_value(1);
     __st = __f.wait_for(cxx14::chrono::milliseconds(20));
-    CHECK(__st == cxx14::future_status::ready);
-    CHECK(__f.get() == 1);
+    EXPECT_TRUE(__st == cxx14::future_status::ready);
+    EXPECT_TRUE(__f.get() == 1);
   }
 
   // wait_until（steady_clock；C++98 侧按“到绝对时间的剩余量”实现）
@@ -336,26 +310,26 @@ static void test_wait()
     cxx14::future<int> __f = __p.get_future();
     cxx14::future_status __st = __f.wait_until(
 	cxx14::chrono::steady_clock::now() + cxx14::chrono::milliseconds(20));
-    CHECK(__st == cxx14::future_status::timeout);
+    EXPECT_TRUE(__st == cxx14::future_status::timeout);
     __p.set_value(3);
     __st = __f.wait_until(cxx14::chrono::steady_clock::now() +
 			  cxx14::chrono::milliseconds(20));
-    CHECK(__st == cxx14::future_status::ready);
-    CHECK(__f.get() == 3);
+    EXPECT_TRUE(__st == cxx14::future_status::ready);
+    EXPECT_TRUE(__f.get() == 3);
   }
 }
 
-static void test_packaged_task()
+TEST(Future, packaged_task)
 {
   // 普通函数对象
   {
     Add __add;
     cxx14::packaged_task<int(int, int)> __pt(__add);
-    CHECK(__pt.valid());
+    EXPECT_TRUE(__pt.valid());
     cxx14::future<int> __f = __pt.get_future();
     __pt(3, 4);
-    CHECK(__f.get() == 7);
-    CHECK_THROW(__pt(1, 2), cxx14::future_error); // 已 satisfied
+    EXPECT_TRUE(__f.get() == 7);
+    EXPECT_THROW(__pt(1, 2), cxx14::future_error); // 已 satisfied
   }
 
   // void
@@ -373,7 +347,7 @@ static void test_packaged_task()
     cxx14::packaged_task<int(const char *)> __pt(&Len::_S_len);
     cxx14::future<int> __f = __pt.get_future();
     __pt("abcd");
-    CHECK(__f.get() == 4);
+    EXPECT_TRUE(__f.get() == 4);
   }
 
   // 引用实参
@@ -383,8 +357,8 @@ static void test_packaged_task()
     cxx14::packaged_task<int(int &)> __pt(__fn);
     cxx14::future<int> __f = __pt.get_future();
     __pt(__v);
-    CHECK(__f.get() == 6);
-    CHECK(__v == 6);
+    EXPECT_TRUE(__f.get() == 6);
+    EXPECT_TRUE(__v == 6);
   }
 
   // reset：可再次执行；reset 前旧 future 保持旧值
@@ -393,11 +367,11 @@ static void test_packaged_task()
     cxx14::packaged_task<int(int)> __pt(__fn);
     cxx14::future<int> __f1 = __pt.get_future();
     __pt(10);
-    CHECK(__f1.get() == 11);
+    EXPECT_TRUE(__f1.get() == 11);
     __pt.reset();
     cxx14::future<int> __f2 = __pt.get_future();
     __pt(20);
-    CHECK(__f2.get() == 21);
+    EXPECT_TRUE(__f2.get() == 21);
   }
 
   // 移动
@@ -405,19 +379,19 @@ static void test_packaged_task()
     Add __add;
     cxx14::packaged_task<int(int, int)> __pt(__add);
     cxx14::packaged_task<int(int, int)> __pt2(cxx14::move(__pt));
-    CHECK(!__pt.valid());
-    CHECK(__pt2.valid());
+    EXPECT_TRUE(!__pt.valid());
+    EXPECT_TRUE(__pt2.valid());
     cxx14::future<int> __f = __pt2.get_future();
     __pt2(2, 3);
-    CHECK(__f.get() == 5);
+    EXPECT_TRUE(__f.get() == 5);
   }
 
   // 空 packaged_task
   {
     cxx14::packaged_task<int()> __pt;
-    CHECK(!__pt.valid());
-    CHECK_THROW(__pt.get_future(), cxx14::future_error);
-    CHECK_THROW(__pt(), cxx14::future_error);
+    EXPECT_TRUE(!__pt.valid());
+    EXPECT_THROW(__pt.get_future(), cxx14::future_error);
+    EXPECT_THROW(__pt(), cxx14::future_error);
   }
 
   // 异常传播
@@ -426,7 +400,7 @@ static void test_packaged_task()
     cxx14::packaged_task<int()> __pt(__fn);
     cxx14::future<int> __f = __pt.get_future();
     __pt();
-    CHECK_THROW(__f.get(), std::runtime_error);
+    EXPECT_THROW(__f.get(), std::runtime_error);
   }
 
   // 成员函数指针（invoke 形态：对象指针 + 实参）
@@ -435,7 +409,7 @@ static void test_packaged_task()
     cxx14::packaged_task<int(Member *, int)> __pt(&Member::add);
     cxx14::future<int> __f = __pt.get_future();
     __pt(&__m, 3);
-    CHECK(__f.get() == 10);
+    EXPECT_TRUE(__f.get() == 10);
   }
 }
 
@@ -460,13 +434,13 @@ struct CaptureThrowOnThread
   }
 };
 
-static void test_exception_ptr_host_abi()
+TEST(Future, exception_ptr_host_abi)
 {
   // 1) make_exception_ptr + rethrow_exception
   {
     cxx14::exception_ptr __p
       = cxx14::make_exception_ptr(std::runtime_error("made"));
-    CHECK(__p != cxx14::exception_ptr());
+    EXPECT_TRUE(__p != cxx14::exception_ptr());
     bool __ok = false;
     try
       {
@@ -476,7 +450,7 @@ static void test_exception_ptr_host_abi()
       {
         __ok = (std::strcmp(__e.what(), "made") == 0);
       }
-    CHECK(__ok);
+    EXPECT_TRUE(__ok);
   }
 
   // 2) 工作线程捕获，主线程 join 后重抛（跨线程引用计数）
@@ -484,7 +458,7 @@ static void test_exception_ptr_host_abi()
     g_cross_thread_ep = cxx14::exception_ptr();
     cxx14::thread __t((CaptureThrowOnThread()));
     __t.join();
-    CHECK(g_cross_thread_ep != cxx14::exception_ptr());
+    EXPECT_TRUE(g_cross_thread_ep != cxx14::exception_ptr());
     bool __ok = false;
     try
       {
@@ -494,7 +468,7 @@ static void test_exception_ptr_host_abi()
       {
         __ok = (std::strcmp(__e.what(), "cross") == 0);
       }
-    CHECK(__ok);
+    EXPECT_TRUE(__ok);
   }
 
   // 3) vector 副本在原始 exception_ptr 释放后仍可重抛
@@ -512,7 +486,7 @@ static void test_exception_ptr_host_abi()
       {
         __ok = (std::strcmp(__e.what(), "cross") == 0);
       }
-    CHECK(__ok);
+    EXPECT_TRUE(__ok);
   }
 }
 
@@ -520,7 +494,7 @@ static void test_exception_ptr_host_abi()
 // 写入结果后、future.get() 之前析构，不得把已就绪状态改写为 broken_promise。
 // GCC 6.4 原文在 setter 里 return std::move(*_M_storage / *_M_result) 把预分配
 // 结果移出；移植早期误写成拷贝，导致析构时误判未就绪 → get() 抛 future_error。
-static void test_provider_destroyed_before_get()
+TEST(Future, provider_destroyed_before_get)
 {
 #if defined(CXX14_OLD_CPP_ABI) && CXX14_OLD_CPP_ABI
   // 仅当显式回退旧实现（-DCXX14_ABI_GNU_HOST_EP=0，自管 GCC 6.4 内部布局）
@@ -539,8 +513,8 @@ static void test_provider_destroyed_before_get()
       __f = __p.get_future();
       __p.set_value(42);
     }
-    CHECK(__f.valid());
-    CHECK(__f.get() == 42);
+    EXPECT_TRUE(__f.valid());
+    EXPECT_TRUE(__f.get() == 42);
   }
 
   // 2) packaged_task：执行后析构
@@ -551,7 +525,7 @@ static void test_provider_destroyed_before_get()
       __f = __pt.get_future();
       __pt();
     }
-    CHECK(__f.get() == 49);
+    EXPECT_TRUE(__f.get() == 49);
   }
 
   // 3) set_exception 后析构：异常必须原样传播（而非 broken_promise）
@@ -571,16 +545,16 @@ static void test_provider_destroyed_before_get()
       {
         __caught = (std::string(__e.what()) == "boom");
       }
-    CHECK(__caught);
+    EXPECT_TRUE(__caught);
   }
 }
 
-static void test_async()
+TEST(Future, async)
 {
   // launch::async
   {
     cxx14::future<int> __f = cxx14::async(cxx14::launch::async, AddOne(), 5);
-    CHECK(__f.get() == 6);
+    EXPECT_TRUE(__f.get() == 6);
   }
 
   // launch::deferred：首次 get 才执行（惰性）
@@ -588,34 +562,34 @@ static void test_async()
     Counter __c;
     cxx14::future<void> __f =
 	cxx14::async(cxx14::launch::deferred, &Counter::inc, &__c);
-    CHECK(__c._M_n.load() == 0);
+    EXPECT_TRUE(__c._M_n.load() == 0);
     // 对 deferred future 调 wait_for：GCC 语义返回 deferred，不执行函数
-    CHECK(__f.wait_for(cxx14::chrono::milliseconds(0)) ==
+    EXPECT_TRUE(__f.wait_for(cxx14::chrono::milliseconds(0)) ==
 	  cxx14::future_status::deferred);
-    CHECK(__c._M_n.load() == 0);
+    EXPECT_TRUE(__c._M_n.load() == 0);
     __f.get(); // 首次 get 执行
-    CHECK(__c._M_n.load() == 1);
+    EXPECT_TRUE(__c._M_n.load() == 1);
     __f = cxx14::async(cxx14::launch::deferred, &Counter::inc, &__c);
     __f.wait(); // wait 也会执行 deferred 函数
-    CHECK(__c._M_n.load() == 2);
+    EXPECT_TRUE(__c._M_n.load() == 2);
   }
 
   // 默认 policy（async|deferred）
   {
     cxx14::future<int> __f = cxx14::async(AddOne(), 9);
-    CHECK(__f.get() == 10);
+    EXPECT_TRUE(__f.get() == 10);
   }
 
   // 异常传播（async）
   {
     cxx14::future<int> __f =
 	cxx14::async(cxx14::launch::async, Thrower());
-    CHECK_THROW(__f.get(), std::runtime_error);
+    EXPECT_THROW(__f.get(), std::runtime_error);
   }
   {
     cxx14::future<void> __f =
 	cxx14::async(cxx14::launch::async, ThrowVoid());
-    CHECK_THROW(__f.get(), std::runtime_error);
+    EXPECT_THROW(__f.get(), std::runtime_error);
   }
 
   // 函数对象 + 引用包装
@@ -623,18 +597,18 @@ static void test_async()
     int __v = 4;
     cxx14::future<int> __f = cxx14::async(cxx14::launch::deferred, RefAdd(),
 					  cxx14::ref(__v));
-    CHECK(__f.get() == 5);
-    CHECK(__v == 5);
+    EXPECT_TRUE(__f.get() == 5);
+    EXPECT_TRUE(__v == 5);
   }
 
   // async 0~8 元实参（8 元）
   {
     cxx14::future<int> __f = cxx14::async(cxx14::launch::async, AddOne(), 41);
-    CHECK(__f.get() == 42);
+    EXPECT_TRUE(__f.get() == 42);
   }
 }
 
-static void test_stress()
+TEST(Future, stress)
 {
   // 8 线程 × 2000 次 = 16000 个 promise/future 共享状态
   {
@@ -647,7 +621,7 @@ static void test_stress()
       }
     for (int i = 0; i < 8; ++i)
       __t[i].join();
-    CHECK(__sum.load() == 16000);
+    EXPECT_TRUE(__sum.load() == 16000);
   }
 
   // 多消费者共享一个 shared_future
@@ -664,7 +638,7 @@ static void test_stress()
       }
     for (int i = 0; i < 8; ++i)
       __t[i].join();
-    CHECK(__sum.load() == 16000);
+    EXPECT_TRUE(__sum.load() == 16000);
   }
 
   // async 短循环
@@ -676,24 +650,6 @@ static void test_stress()
 	    cxx14::async(cxx14::launch::async, &AddOne::operator(), AddOne(), 1);
 	__sum.fetch_add(__f.get());
       }
-    CHECK(__sum.load() == 200); // AddOne(1) == 2，100 次累加
+    EXPECT_TRUE(__sum.load() == 200); // AddOne(1) == 2，100 次累加
   }
-}
-
-int main()
-{
-  test_promise_future();
-  test_shared_future();
-  test_wait();
-  test_packaged_task();
-  test_provider_destroyed_before_get();
-  test_exception_ptr_host_abi();
-  test_async();
-  test_stress();
-
-  if (g_failures == 0)
-    std::printf("future_test: all checks passed\n");
-  else
-    std::printf("future_test: %d failures\n", g_failures);
-  return g_failures == 0 ? 0 : 1;
 }

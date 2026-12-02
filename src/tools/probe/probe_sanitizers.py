@@ -12,7 +12,7 @@
 
 注意：move_optim_test / move_exception_test 通过替换全局 operator new/delete 计数，
 本矩阵用 -O2 编译（避开 GCC 15.2 -O1/-Os 的分配消除行为，见
-src/tests/cross/repro_new_delete_elision.cpp）。
+src/tests/integration/composite/cross/repro_new_delete_elision.cpp）。
 
 复跑：
     python3 src/tools/probe/probe_sanitizers.py --repo src

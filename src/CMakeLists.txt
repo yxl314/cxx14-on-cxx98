@@ -122,6 +122,97 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     set_tests_properties(${t} PROPERTIES TIMEOUT 300)
   endforeach()
 
+  # -------------------------------------------------------------------------
+  # 跨模块 adversarial 探针（tests/integration/composite/cross，原 tests/cross/）
+  #
+  # 这些文件不是普通单元测试，不能改写成 gtest TEST()：语义在多 TU 链接、
+  # 「必须编译成功 / 必须编译失败」的编译门禁、宏作用域证据上。这里按原语义
+  # 分别注册：可执行 + 运行型 CTest、编译门禁型 CTest（失败用例断言诊断正则，
+  # 避免「因其它原因失败」被当成通过）。同一批源码仍被
+  # tools/probe/probe_odr.py 直接编译使用（可脱离 CMake 复跑）。
+  # 统一 TIMEOUT=300：防 CTest 在异常编译器/挂死场景无限等待。
+  # -------------------------------------------------------------------------
+  set(CXX14_CROSS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/composite/cross")
+  set(CXX14_CROSS_TIMEOUT 300)
+  set(CXX14_CROSS_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+  # 编译型门禁只需要编译器 + 公共头，不链接库（-fsyntax-only / /c）。
+  if(MSVC)
+    set(CXX14_CROSS_COMPILE_ONLY_FLAGS
+        /nologo /EHsc /I "${CXX14_CROSS_INCLUDE}" /c)
+  else()
+    set(CXX14_CROSS_COMPILE_ONLY_FLAGS
+        -std=c++98 -Wall -Wextra -pedantic -I "${CXX14_CROSS_INCLUDE}" -fsyntax-only)
+  endif()
+
+  # 可执行 + 运行型 CTest：断言进程退出码 0（odr/probe 的 main 自带断言）。
+  function(cxx14_cross_add_run_test name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE cxx14::smart_ptr)
+    if(NOT MSVC)
+      # 与原探针命令口径一致：显式 -pthread（编译 + 链接两段）。
+      # 注意 glibc>=2.34 上 Threads::Threads 只查 libc、不再带 -pthread，
+      # 而 probe_odr.py 的手工编译命令是 `... -pthread`，这里保持同口径。
+      target_compile_options(${name} PRIVATE -pthread)
+      target_link_options(${name} PRIVATE -pthread)
+    endif()
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
+  endfunction()
+
+  # 编译成功门禁：源文件必须编译通过（退出码 0）。
+  function(cxx14_cross_add_compile_ok_test name src)
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_CROSS_COMPILE_ONLY_FLAGS} "${src}")
+    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
+  endfunction()
+
+  # 编译失败门禁：必须失败，且输出命中 expected_regex（只认预期诊断）。
+  function(cxx14_cross_add_compile_fail_test name src expected_regex)
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_CROSS_COMPILE_ONLY_FLAGS} "${src}")
+    set_tests_properties(${name} PROPERTIES
+      PASS_REGULAR_EXPRESSION "${expected_regex}"
+      TIMEOUT ${CXX14_CROSS_TIMEOUT})
+  endfunction()
+
+  # 1) ODR 多 TU：4 TU 全链接（main + tu1/2/3）与最小 2 TU（main_min + tu1）。
+  #    -pthread 在 helper 里显式加（编译 + 链接）；Threads::Threads 由
+  #    cxx14_smart_ptr 的 PUBLIC 依赖另行带入。
+  cxx14_cross_add_run_test(cxx14_cross_odr_4tu
+    "${CXX14_CROSS_DIR}/odr_main.cpp"
+    "${CXX14_CROSS_DIR}/odr_tu1.cpp"
+    "${CXX14_CROSS_DIR}/odr_tu2.cpp"
+    "${CXX14_CROSS_DIR}/odr_tu3.cpp")
+  cxx14_cross_add_run_test(cxx14_cross_odr_2tu
+    "${CXX14_CROSS_DIR}/odr_main_min.cpp"
+    "${CXX14_CROSS_DIR}/odr_tu1.cpp")
+
+  # 2) 宏作用域证据：伞头包含后 ext_shim 临时宏不得泄漏。
+  cxx14_cross_add_run_test(cxx14_cross_probe_macro_scope
+    "${CXX14_CROSS_DIR}/probe_macro_scope.cpp")
+
+  # 3) 编译成功门禁：证据文件只要求「可编译」，运行退出码不是断言
+  #    （probe_false_skip_dr1401 的 main 对空指针关系比较必然得 false，原样返回 1）。
+  cxx14_cross_add_compile_ok_test(cxx14_cross_compile_probe_false_skip_dr1401
+    "${CXX14_CROSS_DIR}/probe_false_skip_dr1401.cpp")
+  cxx14_cross_add_compile_ok_test(cxx14_cross_compile_repro_new_delete_elision
+    "${CXX14_CROSS_DIR}/repro_new_delete_elision.cpp")
+
+  # 4) 编译失败门禁：repro_void_neg 必须被编译期拒绝（void* 裸指针构造
+  #    shared_ptr<void>）；repro_ext_shim_first 由 configure_file 生成后必须命中
+  #    ext_shim 未成对使用的显式 #error。
+  cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_void_neg
+    "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
+    "static_assertion|sp_raw_nonvoid|incomplete type|is_void")
+
+  set(CXX14_CROSS_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/cross-generated")
+  file(MAKE_DIRECTORY "${CXX14_CROSS_GENERATED_DIR}")
+  configure_file("${CXX14_CROSS_DIR}/repro_ext_shim_first.cpp.in"
+                 "${CXX14_CROSS_GENERATED_DIR}/repro_ext_shim_first.cpp" @ONLY)
+  cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_ext_shim_first
+    "${CXX14_CROSS_GENERATED_DIR}/repro_ext_shim_first.cpp" "ext_shim")
+
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")

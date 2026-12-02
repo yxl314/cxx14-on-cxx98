@@ -17,30 +17,20 @@
 //
 // 说明：读写优先级由平台 rwlock 决定（标准不要求公平性），本测试不断言
 // 读者/写者优先级，只断言互斥与超时语义。
+// ---- gtest 迁移 -----------------------------------------------------------
+// 已从 src/tests/shared_mutex_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：
+// 原 test_*() 用例 -> TEST(SharedMutex, <case>)，校验统一为 EXPECT_* 断言；构建/运行
+// 走 CMake 目标 cxx14_test_unit_concurrency_shared_mutex_test。
+
+#include <gtest/gtest.h>
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <cerrno>
-#include <cstdio>
 #include <ctime>
 #include <pthread.h>
 
 namespace
 {
-int g_checks = 0;
-int g_fails = 0;
-
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
-
 // 墙钟毫秒（B 边界：shared_timed_mutex 的超时时钟是 system_clock）。
 long
 now_ms()
@@ -122,15 +112,14 @@ lock_holder(void *arg)
   return 0;
 }
 
-void
-test_try_paths()
+TEST(SharedMutex, try_paths)
 {
   cxx14::shared_timed_mutex __m;
 
   // 空闲：独占与共享 try 都成功（不递归）
-  CHECK(__m.try_lock());
+  EXPECT_TRUE(__m.try_lock());
   __m.unlock();
-  CHECK(__m.try_lock_shared());
+  EXPECT_TRUE(__m.try_lock_shared());
   __m.unlock_shared();
 
   // 后台线程持写锁：try_lock / try_lock_shared 必须失败
@@ -138,10 +127,10 @@ test_try_paths()
     HoldArg __a;
     hold_init(&__a, &__m, false);
     pthread_t __t;
-    CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
+    EXPECT_TRUE(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
     hold_wait_entered(&__a);
-    CHECK(!__m.try_lock());
-    CHECK(!__m.try_lock_shared());
+    EXPECT_TRUE(!__m.try_lock());
+    EXPECT_TRUE(!__m.try_lock_shared());
     hold_finish(&__a, __t);
   }
 
@@ -150,18 +139,18 @@ test_try_paths()
     HoldArg __a;
     hold_init(&__a, &__m, true);
     pthread_t __t;
-    CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
+    EXPECT_TRUE(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
     hold_wait_entered(&__a);
-    CHECK(!__m.try_lock());
-    CHECK(__m.try_lock_shared());
+    EXPECT_TRUE(!__m.try_lock());
+    EXPECT_TRUE(__m.try_lock_shared());
     __m.unlock_shared();
     hold_finish(&__a, __t);
   }
 
   // 全部释放后独占/共享可正常获取
-  CHECK(__m.try_lock());
+  EXPECT_TRUE(__m.try_lock());
   __m.unlock();
-  CHECK(__m.try_lock_shared());
+  EXPECT_TRUE(__m.try_lock_shared());
   __m.unlock_shared();
 }
 
@@ -169,47 +158,46 @@ test_try_paths()
 // 2. 超时路径：写锁被占用时 try_lock_for 约到期返回 false
 // ---------------------------------------------------------------------------
 
-void
-test_timed_paths()
+TEST(SharedMutex, timed_paths)
 {
   cxx14::shared_timed_mutex __m;
   // 无竞争：try_lock_for 立即成功
-  CHECK(__m.try_lock_for(cxx14::chrono::seconds(1)));
+  EXPECT_TRUE(__m.try_lock_for(cxx14::chrono::seconds(1)));
   __m.unlock();
 
   HoldArg __a;
   hold_init(&__a, &__m, false);
   pthread_t __t;
-  CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
+  EXPECT_TRUE(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
   hold_wait_entered(&__a);
 
   // 写锁被占：try_lock_for 超时 ~60ms
   long __t0 = now_ms();
   bool __got = __m.try_lock_for(cxx14::chrono::milliseconds(60));
   long __elapsed = now_ms() - __t0;
-  CHECK(!__got);
-  CHECK(__elapsed >= 40); // 至少等过一段时间（允许调度误差）
+  EXPECT_TRUE(!__got);
+  EXPECT_TRUE(__elapsed >= 40); // 至少等过一段时间（允许调度误差）
 
   // try_lock_until 超时路径
   __t0 = now_ms();
   __got = __m.try_lock_until(cxx14::chrono::system_clock::now()
                              + cxx14::chrono::milliseconds(40));
   __elapsed = now_ms() - __t0;
-  CHECK(!__got);
-  CHECK(__elapsed >= 20);
+  EXPECT_TRUE(!__got);
+  EXPECT_TRUE(__elapsed >= 20);
 
   // 共享锁也拿不到（写者持有）→ try_lock_shared_for 超时
   __t0 = now_ms();
   __got = __m.try_lock_shared_for(cxx14::chrono::milliseconds(40));
   __elapsed = now_ms() - __t0;
-  CHECK(!__got);
-  CHECK(__elapsed >= 20);
+  EXPECT_TRUE(!__got);
+  EXPECT_TRUE(__elapsed >= 20);
 
   // 释放写者后共享锁可获取
   hold_finish(&__a, __t);
-  CHECK(__m.try_lock_shared_for(cxx14::chrono::milliseconds(200)));
+  EXPECT_TRUE(__m.try_lock_shared_for(cxx14::chrono::milliseconds(200)));
   __m.unlock_shared();
-  CHECK(__m.try_lock_until(cxx14::chrono::system_clock::now()
+  EXPECT_TRUE(__m.try_lock_until(cxx14::chrono::system_clock::now()
                            + cxx14::chrono::milliseconds(200)));
   __m.unlock();
 }
@@ -217,39 +205,38 @@ test_timed_paths()
 // ---------------------------------------------------------------------------
 // 3. shared_lock 全接口
 // ---------------------------------------------------------------------------
-void
-test_shared_lock()
+TEST(SharedMutex, shared_lock)
 {
   cxx14::shared_timed_mutex __m;
 
   // 默认构造
   {
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk;
-    CHECK(!__lk.owns_lock());
-    CHECK(__lk.mutex() == 0);
-    CHECK(!static_cast<bool>(__lk));
+    EXPECT_TRUE(!__lk.owns_lock());
+    EXPECT_TRUE(__lk.mutex() == 0);
+    EXPECT_TRUE(!static_cast<bool>(__lk));
   }
 
   // 持有构造 / 析构释放
   {
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m);
-    CHECK(__lk.owns_lock());
-    CHECK(__lk.mutex() == &__m);
-    CHECK(static_cast<bool>(__lk));
+    EXPECT_TRUE(__lk.owns_lock());
+    EXPECT_TRUE(__lk.mutex() == &__m);
+    EXPECT_TRUE(static_cast<bool>(__lk));
     // 持共享锁期间独占尝试必须失败
-    CHECK(!__m.try_lock());
+    EXPECT_TRUE(!__m.try_lock());
   }
 
   // defer 构造 + lock/try_lock/unlock
   {
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m,
                                                        cxx14::defer_lock);
-    CHECK(!__lk.owns_lock());
+    EXPECT_TRUE(!__lk.owns_lock());
     __lk.lock();
-    CHECK(__lk.owns_lock());
+    EXPECT_TRUE(__lk.owns_lock());
     __lk.unlock();
-    CHECK(!__lk.owns_lock());
-    CHECK(__lk.try_lock());
+    EXPECT_TRUE(!__lk.owns_lock());
+    EXPECT_TRUE(__lk.try_lock());
     __lk.unlock();
   }
 
@@ -258,11 +245,11 @@ test_shared_lock()
     HoldArg __a;
     hold_init(&__a, &__m, false);
     pthread_t __t;
-    CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
+    EXPECT_TRUE(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
     hold_wait_entered(&__a);
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m,
                                                        cxx14::try_to_lock);
-    CHECK(!__lk.owns_lock());
+    EXPECT_TRUE(!__lk.owns_lock());
     hold_finish(&__a, __t);
   }
 
@@ -271,7 +258,7 @@ test_shared_lock()
     __m.lock_shared();
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m,
                                                        cxx14::adopt_lock);
-    CHECK(__lk.owns_lock());
+    EXPECT_TRUE(__lk.owns_lock());
   }
 
   // 超时构造：后台线程持写锁时失败（同线程递归属 UB，不制造）
@@ -279,15 +266,15 @@ test_shared_lock()
     HoldArg __a;
     hold_init(&__a, &__m, false);
     pthread_t __t;
-    CHECK(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
+    EXPECT_TRUE(::pthread_create(&__t, 0, &lock_holder, &__a) == 0);
     hold_wait_entered(&__a);
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(
         __m, cxx14::chrono::milliseconds(30));
-    CHECK(!__lk.owns_lock());
+    EXPECT_TRUE(!__lk.owns_lock());
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk2(
         __m, cxx14::chrono::system_clock::now()
                 + cxx14::chrono::milliseconds(30));
-    CHECK(!__lk2.owns_lock());
+    EXPECT_TRUE(!__lk2.owns_lock());
     hold_finish(&__a, __t);
   }
 
@@ -295,10 +282,10 @@ test_shared_lock()
   {
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m,
                                                        cxx14::defer_lock);
-    CHECK(__lk.try_lock_for(cxx14::chrono::milliseconds(20)));
-    CHECK(__lk.owns_lock());
+    EXPECT_TRUE(__lk.try_lock_for(cxx14::chrono::milliseconds(20)));
+    EXPECT_TRUE(__lk.owns_lock());
     __lk.unlock();
-    CHECK(__lk.try_lock_until(cxx14::chrono::system_clock::now()
+    EXPECT_TRUE(__lk.try_lock_until(cxx14::chrono::system_clock::now()
                               + cxx14::chrono::milliseconds(20)));
     __lk.unlock();
   }
@@ -307,8 +294,8 @@ test_shared_lock()
   {
     cxx14::shared_lock<cxx14::shared_timed_mutex> __lk(__m);
     cxx14::shared_timed_mutex *__p = __lk.release();
-    CHECK(__p == &__m);
-    CHECK(!__lk.owns_lock());
+    EXPECT_TRUE(__p == &__m);
+    EXPECT_TRUE(!__lk.owns_lock());
     __p->unlock_shared();
   }
 
@@ -317,18 +304,18 @@ test_shared_lock()
     cxx14::shared_lock<cxx14::shared_timed_mutex> __a(__m);
     cxx14::shared_lock<cxx14::shared_timed_mutex> __b;
     __a.swap(__b);
-    CHECK(!__a.owns_lock());
-    CHECK(__b.owns_lock());
+    EXPECT_TRUE(!__a.owns_lock());
+    EXPECT_TRUE(__b.owns_lock());
     swap(__a, __b);
-    CHECK(__a.owns_lock());
-    CHECK(!__b.owns_lock());
+    EXPECT_TRUE(__a.owns_lock());
+    EXPECT_TRUE(!__b.owns_lock());
 
     cxx14::shared_lock<cxx14::shared_timed_mutex> __c(cxx14::move(__a));
-    CHECK(!__a.owns_lock());
-    CHECK(__c.owns_lock());
+    EXPECT_TRUE(!__a.owns_lock());
+    EXPECT_TRUE(__c.owns_lock());
     __b = cxx14::move(__c);
-    CHECK(__b.owns_lock());
-    CHECK(!__c.owns_lock());
+    EXPECT_TRUE(__b.owns_lock());
+    EXPECT_TRUE(!__c.owns_lock());
   }
 
   // 错误路径：未持锁 unlock → system_error
@@ -342,7 +329,7 @@ test_shared_lock()
       }
     catch (const cxx14::system_error &)
       { __caught = true; }
-    CHECK(__caught);
+    EXPECT_TRUE(__caught);
   }
   // 错误路径：重复 lock → system_error
   {
@@ -354,7 +341,7 @@ test_shared_lock()
       }
     catch (const cxx14::system_error &)
       { __caught = true; }
-    CHECK(__caught);
+    EXPECT_TRUE(__caught);
   }
 }
 
@@ -395,8 +382,7 @@ rw_worker(void *arg)
   return 0;
 }
 
-void
-test_multithread_stress()
+TEST(SharedMutex, multithread_stress)
 {
   cxx14::shared_timed_mutex __m;
   int __value = 0;
@@ -410,30 +396,18 @@ test_multithread_stress()
 
   RwArg __rd[4];
   pthread_t __t[5];
-  CHECK(::pthread_create(&__t[0], 0, &rw_worker, &__wr) == 0);
+  EXPECT_TRUE(::pthread_create(&__t[0], 0, &rw_worker, &__wr) == 0);
   for (int i = 0; i < 4; ++i)
     {
       __rd[i].m = &__m;
       __rd[i].shared_value = &__value;
       __rd[i].rounds = __rounds;
       __rd[i].writer = false;
-      CHECK(::pthread_create(&__t[i + 1], 0, &rw_worker, &__rd[i]) == 0);
+      EXPECT_TRUE(::pthread_create(&__t[i + 1], 0, &rw_worker, &__rd[i]) == 0);
     }
   for (int i = 0; i < 5; ++i)
-    CHECK(::pthread_join(__t[i], 0) == 0);
-  CHECK(__value == __rounds);
+    EXPECT_TRUE(::pthread_join(__t[i], 0) == 0);
+  EXPECT_TRUE(__value == __rounds);
 }
 
 } // namespace
-
-int
-main()
-{
-  test_try_paths();
-  test_timed_paths();
-  test_shared_lock();
-  test_multithread_stress();
-  std::printf("== shared_mutex_test: %d checks, %d failures ==\n", g_checks,
-              g_fails);
-  return g_fails ? 1 : 0;
-}

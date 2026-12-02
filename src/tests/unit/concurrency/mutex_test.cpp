@@ -17,29 +17,20 @@
 // g++4.4.7 是 C++98 编译器，无 std::mutex，故不做与 std::mutex 的差分，
 // 改为可观察语义（计数/超时/异常）断言。
 
+// ---- gtest 迁移 -----------------------------------------------------------
+// 已从 src/tests/mutex_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：
+// 原 test_*() 用例 -> TEST(Mutex, <case>)，校验统一为 EXPECT_* 断言；构建/运行
+// 走 CMake 目标 cxx14_test_unit_concurrency_mutex_test。
+
+#include <gtest/gtest.h>
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <cerrno>
-#include <cstdio>
 #include <cstring>
 #include <pthread.h>
 
 namespace
 {
-
-int g_checks = 0;
-int g_failures = 0;
-
-void
-check(bool __ok, const char *__what)
-{
-	++g_checks;
-	if (!__ok)
-	{
-		++g_failures;
-		std::printf("FAIL: %s\n", __what);
-	}
-}
 
 // ---- 多线程竞争计数 ------------------------------------------------------
 struct counter_arg
@@ -153,29 +144,27 @@ struct once_thrower
 	}
 };
 
-void
-test_mutex_basic()
+TEST(Mutex, mutex_basic)
 {
 	cxx14::mutex __m;
-	check(__m.try_lock(), "mutex try_lock");
-	check(!__m.try_lock(), "mutex try_lock false when locked");
+	EXPECT_TRUE((__m.try_lock())) << "mutex try_lock";
+	EXPECT_TRUE((!__m.try_lock())) << "mutex try_lock false when locked";
 	__m.unlock();
 	__m.lock();
 	__m.unlock();
-	check(__m.native_handle() != 0, "mutex native_handle");
+	EXPECT_TRUE((__m.native_handle() != 0)) << "mutex native_handle";
 }
 
-void
-test_recursive_mutex()
+TEST(Mutex, recursive_mutex)
 {
 	cxx14::recursive_mutex __m;
 	__m.lock();
 	__m.lock();
-	check(__m.try_lock(), "recursive try_lock recursive");
+	EXPECT_TRUE((__m.try_lock())) << "recursive try_lock recursive";
 	__m.unlock();
 	__m.unlock();
 	__m.unlock();
-	check(true, "recursive unlock all");
+	EXPECT_TRUE((true)) << "recursive unlock all";
 }
 
 // 持锁线程的同步全部由 pthread mutex/cond 完成：
@@ -206,24 +195,19 @@ thread_hold_timed_mutex(void *__p)
 	return 0;
 }
 
-void
-test_timed_mutex()
+TEST(Mutex, timed_mutex)
 {
 	cxx14::timed_mutex __m;
-	check(__m.try_lock_for(cxx14::chrono::milliseconds(10)),
-		  "timed try_lock_for unlocked");
+	EXPECT_TRUE((__m.try_lock_for(cxx14::chrono::milliseconds(10)))) << "timed try_lock_for unlocked";
 	__m.unlock();
-	check(__m.try_lock_until(cxx14::chrono::steady_clock::now()
-							 + cxx14::chrono::milliseconds(10)),
-		  "timed try_lock_until unlocked");
+	EXPECT_TRUE((__m.try_lock_until(cxx14::chrono::steady_clock::now()
+							 + cxx14::chrono::milliseconds(10)))) << "timed try_lock_until unlocked";
 	__m.unlock();
-	check(__m.native_handle() != 0, "timed native_handle");
+	EXPECT_TRUE((__m.native_handle() != 0)) << "timed native_handle";
 
 	cxx14::recursive_timed_mutex __rm;
-	check(__rm.try_lock_for(cxx14::chrono::milliseconds(10)),
-		  "recursive_timed try_lock_for");
-	check(__rm.try_lock_for(cxx14::chrono::milliseconds(10)),
-		  "recursive_timed recursive try_lock_for");
+	EXPECT_TRUE((__rm.try_lock_for(cxx14::chrono::milliseconds(10)))) << "recursive_timed try_lock_for";
+	EXPECT_TRUE((__rm.try_lock_for(cxx14::chrono::milliseconds(10)))) << "recursive_timed recursive try_lock_for";
 	__rm.unlock();
 	__rm.unlock();
 
@@ -240,8 +224,7 @@ test_timed_mutex()
 	while (!__ctx.locked)
 		pthread_cond_wait(&__ctx.cv, &__ctx.mu);
 	pthread_mutex_unlock(&__ctx.mu);
-	check(!__m.try_lock_for(cxx14::chrono::milliseconds(1)),
-		  "timed try_lock_for timeout");
+	EXPECT_TRUE((!__m.try_lock_for(cxx14::chrono::milliseconds(1)))) << "timed try_lock_for timeout";
 	// 放行子线程、等其解锁后再验证“释放后可获取”
 	pthread_mutex_lock(&__ctx.mu);
 	__ctx.release = 1;
@@ -250,81 +233,74 @@ test_timed_mutex()
 	pthread_join(__th, 0);
 	pthread_cond_destroy(&__ctx.cv);
 	pthread_mutex_destroy(&__ctx.mu);
-	check(__m.try_lock_for(cxx14::chrono::milliseconds(10)),
-		  "timed try_lock_for after release");
+	EXPECT_TRUE((__m.try_lock_for(cxx14::chrono::milliseconds(10)))) << "timed try_lock_for after release";
 	__m.unlock();
 
 	// 未竞争时 try_lock_for(0) 成功。
-	check(__m.try_lock_for(cxx14::chrono::milliseconds(0)),
-		  "timed try_lock_for(0) unlocked success");
+	EXPECT_TRUE((__m.try_lock_for(cxx14::chrono::milliseconds(0)))) << "timed try_lock_for(0) unlocked success";
 	__m.unlock();
 }
 
-void
-test_lock_guard()
+TEST(Mutex, lock_guard)
 {
 	cxx14::mutex __m;
 	{
 		cxx14::lock_guard<cxx14::mutex> __lk(__m);
-		check(!__m.try_lock(), "lock_guard owns mutex");
+		EXPECT_TRUE((!__m.try_lock())) << "lock_guard owns mutex";
 	}
-	check(__m.try_lock(), "lock_guard released");
+	EXPECT_TRUE((__m.try_lock())) << "lock_guard released";
 	__m.unlock();
 
 	__m.lock();
 	{
 		cxx14::lock_guard<cxx14::mutex> __lk(__m, cxx14::adopt_lock);
 	}
-	check(__m.try_lock(), "lock_guard adopt released");
+	EXPECT_TRUE((__m.try_lock())) << "lock_guard adopt released";
 	__m.unlock();
 }
 
-void
-test_unique_lock()
+TEST(Mutex, unique_lock)
 {
 	cxx14::mutex __m;
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul;
-		check(!__ul.owns_lock() && !__ul, "unique_lock default empty");
-		check(__ul.mutex() == 0, "unique_lock default mutex null");
+		EXPECT_TRUE((!__ul.owns_lock() && !__ul)) << "unique_lock default empty";
+		EXPECT_TRUE((__ul.mutex() == 0)) << "unique_lock default mutex null";
 	}
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul(__m, cxx14::defer_lock);
-		check(!__ul.owns_lock() && __ul.mutex() == &__m,
-			  "unique_lock defer");
+		EXPECT_TRUE((!__ul.owns_lock() && __ul.mutex() == &__m)) << "unique_lock defer";
 		__ul.lock();
-		check(__ul.owns_lock() && static_cast<bool>(__ul),
-			  "unique_lock lock");
+		EXPECT_TRUE((__ul.owns_lock() && static_cast<bool>(__ul))) << "unique_lock lock";
 		__ul.unlock();
-		check(!__ul.owns_lock(), "unique_lock unlock");
+		EXPECT_TRUE((!__ul.owns_lock())) << "unique_lock unlock";
 	}
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul(__m, cxx14::try_to_lock);
-		check(__ul.owns_lock(), "unique_lock try_to_lock success");
+		EXPECT_TRUE((__ul.owns_lock())) << "unique_lock try_to_lock success";
 	}
 	{
 		__m.lock();
 		cxx14::unique_lock<cxx14::mutex> __ul(__m, cxx14::adopt_lock);
-		check(__ul.owns_lock(), "unique_lock adopt");
+		EXPECT_TRUE((__ul.owns_lock())) << "unique_lock adopt";
 	}
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul(__m);
 		cxx14::tag<cxx14::unique_lock<cxx14::mutex> > __tag1(__ul);
 		cxx14::unique_lock<cxx14::mutex> __ul2(__tag1);
-		check(!__ul.owns_lock() && __ul2.owns_lock(), "unique_lock tag move");
+		EXPECT_TRUE((!__ul.owns_lock() && __ul2.owns_lock())) << "unique_lock tag move";
 		cxx14::tag<cxx14::unique_lock<cxx14::mutex> > __tag2(__ul2);
 		__ul = __tag2;
-		check(__ul.owns_lock() && !__ul2.owns_lock(),
-			  "unique_lock tag move assign");
+		EXPECT_TRUE((__ul.owns_lock() && !__ul2.owns_lock())) << "unique_lock tag move assign";
 	}
 	{
 		cxx14::unique_lock<cxx14::mutex> __a(__m, cxx14::defer_lock);
 		cxx14::unique_lock<cxx14::mutex> __b(__m, cxx14::defer_lock);
 		__a.lock();
 		__a.swap(__b);
-		check(!__a.owns_lock() && __b.owns_lock(), "unique_lock swap");
+		EXPECT_TRUE((!__a.owns_lock() && __b.owns_lock())) << "unique_lock swap";
 		cxx14::mutex *__p = __b.release();
-		check(__p == &__m && !__b.owns_lock(), "unique_lock release");
+		EXPECT_TRUE((__p == &__m && !__b.owns_lock())) << "unique_lock release";
 		__p->unlock();
 	}
 
@@ -333,23 +309,21 @@ test_unique_lock()
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul(__m, cxx14::defer_lock);
 		__ul.unlock();
-		check(false, "unique_lock unlock unowned throws");
+		EXPECT_TRUE((false)) << "unique_lock unlock unowned throws";
 	}
 	catch (const cxx14::system_error &__e)
 	{
-		check(__e.code() == cxx14::errc::operation_not_permitted,
-			  "unique_lock unlock unowned errc");
+		EXPECT_TRUE((__e.code() == cxx14::errc::operation_not_permitted)) << "unique_lock unlock unowned errc";
 	}
 	try
 	{
 		cxx14::unique_lock<cxx14::mutex> __ul(__m);
 		__ul.lock();
-		check(false, "unique_lock double lock throws");
+		EXPECT_TRUE((false)) << "unique_lock double lock throws";
 	}
 	catch (const cxx14::system_error &__e)
 	{
-		check(__e.code() == cxx14::errc::resource_deadlock_would_occur,
-			  "unique_lock double lock errc");
+		EXPECT_TRUE((__e.code() == cxx14::errc::resource_deadlock_would_occur)) << "unique_lock double lock errc";
 	}
 
 	// 超时构造（timed_mutex）
@@ -357,24 +331,23 @@ test_unique_lock()
 	{
 		cxx14::unique_lock<cxx14::timed_mutex> __ul(
 			__tm, cxx14::chrono::milliseconds(10));
-		check(__ul.owns_lock(), "unique_lock duration ctor");
+		EXPECT_TRUE((__ul.owns_lock())) << "unique_lock duration ctor";
 	}
 	{
 		cxx14::unique_lock<cxx14::timed_mutex> __ul(
 			__tm, cxx14::chrono::steady_clock::now()
 					 + cxx14::chrono::milliseconds(10));
-		check(__ul.owns_lock(), "unique_lock time_point ctor");
+		EXPECT_TRUE((__ul.owns_lock())) << "unique_lock time_point ctor";
 	}
 }
 
-void
-test_once()
+TEST(Mutex, once)
 {
 	g_once_count = 0;
 	cxx14::once_flag __once;
 	cxx14::call_once(__once, once_increment);
 	cxx14::call_once(__once, once_increment);
-	check(g_once_count == 1, "call_once executes once");
+	EXPECT_TRUE((g_once_count == 1)) << "call_once executes once";
 
 	// 0~8 元参数：函数对象记录参数和。
 	int __total = 0;
@@ -390,8 +363,7 @@ test_once()
 	cxx14::call_once(__o6, __sum, __a, __b, __c, __d, __e, __f);
 	cxx14::call_once(__o7, __sum, __a, __b, __c, __d, __e, __f, __g);
 	cxx14::call_once(__o8, __sum, __a, __b, __c, __d, __e, __f, __g, __h);
-	check(__total == 1 + 3 + 6 + 10 + 15 + 21 + 28 + 36,
-		  "call_once 1~8 args");
+	EXPECT_TRUE((__total == 1 + 3 + 6 + 10 + 15 + 21 + 28 + 36)) << "call_once 1~8 args";
 
 	// 异常语义：第一次抛，once 未完成；第二次重试成功。
 	int __calls = 0;
@@ -399,37 +371,34 @@ test_once()
 	try
 	{
 		cxx14::call_once(__throwing, once_thrower(&__calls));
-		check(false, "call_once rethrows");
+		EXPECT_TRUE((false)) << "call_once rethrows";
 	}
 	catch (int __v)
 	{
-		check(__v == 42, "call_once exception value");
+		EXPECT_TRUE((__v == 42)) << "call_once exception value";
 	}
-	check(__calls == 1, "call_once threw once");
+	EXPECT_TRUE((__calls == 1)) << "call_once threw once";
 	cxx14::call_once(__throwing, once_thrower(&__calls));
-	check(__calls == 2, "call_once retries after exception");
+	EXPECT_TRUE((__calls == 2)) << "call_once retries after exception";
 }
 
-void
-test_lock_functions()
+TEST(Mutex, lock_functions)
 {
 	cxx14::mutex __m1, __m2, __m3, __m4;
 	cxx14::lock(__m1, __m2);
-	check(!__m1.try_lock() && !__m2.try_lock(), "lock 2 owns");
+	EXPECT_TRUE((!__m1.try_lock() && !__m2.try_lock())) << "lock 2 owns";
 	__m1.unlock();
 	__m2.unlock();
 
 	cxx14::lock(__m1, __m2, __m3);
-	check(!__m1.try_lock() && !__m2.try_lock() && !__m3.try_lock(),
-		  "lock 3 owns");
+	EXPECT_TRUE((!__m1.try_lock() && !__m2.try_lock() && !__m3.try_lock())) << "lock 3 owns";
 	__m1.unlock();
 	__m2.unlock();
 	__m3.unlock();
 
 	cxx14::lock(__m1, __m2, __m3, __m4);
-	check(!__m1.try_lock() && !__m2.try_lock() && !__m3.try_lock()
-			  && !__m4.try_lock(),
-		  "lock 4 owns");
+	EXPECT_TRUE((!__m1.try_lock() && !__m2.try_lock() && !__m3.try_lock()
+			  && !__m4.try_lock())) << "lock 4 owns";
 	__m1.unlock();
 	__m2.unlock();
 	__m3.unlock();
@@ -437,18 +406,17 @@ test_lock_functions()
 
 	// try_lock 失败回滚：先锁 m2，try_lock(m1,m2) 返回 1 且 m1 已释放。
 	__m2.lock();
-	check(cxx14::try_lock(__m1, __m2) == 1, "try_lock returns index");
-	check(__m1.try_lock(), "try_lock rolls back m1");
+	EXPECT_TRUE((cxx14::try_lock(__m1, __m2) == 1)) << "try_lock returns index";
+	EXPECT_TRUE((__m1.try_lock())) << "try_lock rolls back m1";
 	__m1.unlock();
 	__m2.unlock();
-	check(cxx14::try_lock(__m1, __m2, __m3) == -1, "try_lock 3 success");
+	EXPECT_TRUE((cxx14::try_lock(__m1, __m2, __m3) == -1)) << "try_lock 3 success";
 	__m1.unlock();
 	__m2.unlock();
 	__m3.unlock();
 }
 
-void
-test_threads()
+TEST(Mutex, threads)
 {
 	// mutex 竞争计数
 	{
@@ -463,7 +431,7 @@ test_threads()
 			pthread_create(&__th[__i], 0, thread_mutex_count, &__arg);
 		for (int __i = 0; __i < 4; ++__i)
 			pthread_join(__th[__i], 0);
-		check(__value == 20000, "mutex multithread counter");
+		EXPECT_TRUE((__value == 20000)) << "mutex multithread counter";
 	}
 
 	// recursive_mutex 竞争计数
@@ -479,7 +447,7 @@ test_threads()
 			pthread_create(&__th[__i], 0, thread_recursive_count, &__arg);
 		for (int __i = 0; __i < 3; ++__i)
 			pthread_join(__th[__i], 0);
-		check(__value == 6000, "recursive_mutex multithread counter");
+		EXPECT_TRUE((__value == 6000)) << "recursive_mutex multithread counter";
 	}
 
 	// lock() 两锁反序压力
@@ -493,7 +461,7 @@ test_threads()
 		pthread_create(&__th[1], 0, thread_lock_pair, &__a2);
 		pthread_join(__th[0], 0);
 		pthread_join(__th[1], 0);
-		check(__value == 4000, "lock() reverse order stress");
+		EXPECT_TRUE((__value == 4000)) << "lock() reverse order stress";
 	}
 
 	// call_once 多线程只执行一次
@@ -517,30 +485,8 @@ test_threads()
 			pthread_create(&__th[__i], 0, arg::run, &__a);
 		for (int __i = 0; __i < 8; ++__i)
 			pthread_join(__th[__i], 0);
-		check(g_once_count == 1, "call_once multithread once");
+		EXPECT_TRUE((g_once_count == 1)) << "call_once multithread once";
 	}
 }
 
 } // namespace
-
-int
-main()
-{
-	test_mutex_basic();
-	test_recursive_mutex();
-	test_timed_mutex();
-	test_lock_guard();
-	test_unique_lock();
-	test_once();
-	test_lock_functions();
-	test_threads();
-
-	if (g_failures != 0)
-	{
-		std::printf("mutex_test: %d failure(s) / %d checks\n", g_failures,
-					g_checks);
-		return 1;
-	}
-	std::printf("mutex_test OK: %d checks\n", g_checks);
-	return 0;
-}

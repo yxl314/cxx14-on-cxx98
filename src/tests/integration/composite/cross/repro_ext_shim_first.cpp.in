@@ -1,0 +1,18 @@
+// ===========================================================================
+// 最小复现：detail/ext_shim.hpp 不配对使用后，再 include 公开头会编译失败。
+//
+//   cp src/tests/integration/composite/cross/repro_ext_shim_first.cpp.in /tmp/repro.cpp
+//   g++ -std=c++98 -I src/include -fsyntax-only /tmp/repro.cpp
+//   预期（F8 修复后）：error: #error "cxx14: 检测到 <cxx14/detail/ext_shim.hpp>
+//     未与 <cxx14/detail/ext_shim_end.hpp> 成对使用 …"（不再是早期未加防护时的
+//     「expected unqualified-id before numeric constant」）。
+//   CMake 门禁：configure_file 生成本文件后编译，CTest
+//   cxx14_cross_compile_fail_repro_ext_shim_first 断言「失败且输出含 ext_shim」。
+//
+// 影响：detail/ 头按文档「不承诺兼容」；但包含顺序矩阵要求记录该边界。
+// 规避：成对使用 ext_shim.hpp + ext_shim_end.hpp，或只包含公开头/伞头。
+// ===========================================================================
+#include <cxx14/detail/ext_shim.hpp>
+#include <cxx14/smart_ptr/unique_ptr.hpp>
+
+int main() { return 0; }

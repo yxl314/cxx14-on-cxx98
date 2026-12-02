@@ -9,7 +9,7 @@
     g++ -flto -Wodr 是否报 ODR 违规；
   * 额外做一次 `-D_GLIBCXX_DEBUG`？不做（宿主 debug 模式不属于本库承诺）。
 
-探针源码：src/tests/cross/odr_*.{hpp,cpp}
+探针源码：src/tests/integration/composite/cross/odr_*.{hpp,cpp}
 
 复跑：
     python3 src/tools/probe/probe_odr.py --repo src
@@ -33,7 +33,8 @@ def main() -> int:
     args = ap.parse_args()
 
     include, _ = repo_paths(args.repo)
-    tests_dir = Path(args.repo).resolve() / "tests" / "cross"
+    tests_dir = (Path(args.repo).resolve() / "tests" / "integration"
+                 / "composite" / "cross")
     cxxs = compilers(include_gcc44=False, only=args.cxx) or compilers(include_gcc44=False)
     if not cxxs:
         print("错误：需要 g++/clang++", file=sys.stderr)
