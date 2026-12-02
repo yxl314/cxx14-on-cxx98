@@ -33,6 +33,7 @@
 #include <string>
 
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/compiler/compiler.hpp>
 
 namespace cxx14
 {
@@ -573,23 +574,23 @@ error_code::default_error_condition() const throw()
 // ---------------------------------------------------------------------------
 // 私有异常助手（GCC: bits/functexcept.h 的 __throw_system_error 等）
 // ---------------------------------------------------------------------------
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 __throw_system_error(int __ev)
 { throw system_error(error_code(__ev, system_category())); }
 
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 __throw_runtime_error(const char *__s)
 { throw ::std::runtime_error(__s); }
 
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 __throw_invalid_argument(const char *__s)
 { throw ::std::invalid_argument(__s); }
 
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 __throw_out_of_range(const char *__s)
 { throw ::std::out_of_range(__s); }
 
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 __throw_logic_error(const char *__s)
 { throw ::std::logic_error(__s); }
 

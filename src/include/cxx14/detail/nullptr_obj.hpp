@@ -45,6 +45,9 @@ struct _Nullptr_obj
 // （或宿主的宏展开成空指针），不受影响。
 #ifdef nullptr
 const _Nullptr_obj null_ptr = _Nullptr_obj();
+#elif defined(_MSC_VER)
+// MSVC 在 /std:c++14 下仍把 nullptr 当关键字；不声明同名对象。
+const _Nullptr_obj null_ptr = _Nullptr_obj();
 #else
 const _Nullptr_obj nullptr = _Nullptr_obj();
 const _Nullptr_obj null_ptr = _Nullptr_obj();

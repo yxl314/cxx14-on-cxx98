@@ -70,6 +70,8 @@ PLATFORM_ALLOWED = {
     "cxx14/detail/concurrency/win32_thread.hpp": "win32",
     "cxx14/detail/concurrency/atomicity.hpp": "__gthread_",
     "cxx14/detail/atomic/atomic_futex.hpp": "futex",
+    # MSVC 原子后端：<intrin.h> 只允许出现在这里（GCC/Clang 分支不编译）。
+    "cxx14/detail/atomic/msvc_atomic.hpp": "intrin",
     "cxx14/concurrency/mutex.hpp": "mutex",
     "cxx14/concurrency/condition_variable.hpp": "cond",
     "cxx14/concurrency/thread.hpp": "thread",
@@ -186,7 +188,7 @@ def classify_header(rel, name):
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
                                             "unistd.h", "windows.h",
-                                            "process.h"):
+                                            "process.h", "intrin.h"):
         ok = rel in PLATFORM_ALLOWED
         return "PLATFORM", ok, "平台头只允许出现在登记的平台层文件"
     # 其它：可能是自带引号头（"shared_ptr.hpp" 形式已按 quote 归 OWN）
@@ -581,6 +583,7 @@ def single_order_check(repo_root, cxx, results, tmpdir):
 # 其自足性/告警由 MSVC 上的独立自测（src/tests/win32，/W4 /WX）覆盖。
 SELF_CONTAINED_SKIP = {
     "cxx14/detail/concurrency/win32_thread.hpp",
+    "cxx14/detail/atomic/msvc_atomic.hpp",
 }
 
 

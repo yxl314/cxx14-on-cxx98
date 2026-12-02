@@ -1671,10 +1671,10 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       bool
       is_lock_free() const noexcept
       {
-return static_cast<int>(detail::selected_backend<__int_type>::value)
+return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 	           != static_cast<int>(detail::atomic_backend_lock)
-	       && __atomic_is_lock_free(sizeof(_M_i),
-	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_i)));
+	       && __atomic_is_lock_free(sizeof(_M_p),
+	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_p)));
       }
 
 

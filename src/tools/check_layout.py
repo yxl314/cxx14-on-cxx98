@@ -59,7 +59,13 @@ DETAIL_TEST_ALLOW = {"container_tree_test.cpp", "container_hashtable_test.cpp",
                      # 后端（win32_thread.hpp 无公共头，只经 gthread.hpp 使用），
                      # 且该测试只在 MSVC 上编译（src/tests/win32/ 不参与根目录
                      # 自动发现），故允许直接包含 detail/concurrency/。
-                     "win32_thread_test.cpp"}
+                     "win32_thread_test.cpp",
+                     # MSVC 后端独立自测：被测对象是 detail 后端与单个公共细头
+                     # （src/tests/msvc/ 不参与根目录自动发现），允许直包含。
+                     "error_exception_msvc_standalone_test.cpp",
+                     "atomic_msvc_standalone_test.cpp",
+                     "error_exception_header_smoke.cpp",
+                     "atomic_header_smoke.cpp"}
 AGGREGATE = "{m}/{m}.hpp"
 UMBRELLA = "cxx14.hpp"
 
@@ -176,6 +182,8 @@ def scan(repo):
         rel = os.path.relpath(path, repo).replace(os.sep, "/")
         base = os.path.basename(path)
         allow_detail = base in DETAIL_TEST_ALLOW
+        allow_fine = allow_detail and (rel.startswith("tests/msvc/")
+                                       or rel.startswith("tests/win32/"))
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
         incs = INCLUDE_RE.findall(text)
@@ -184,10 +192,13 @@ def scan(repo):
             if (i in allowed_detail and allow_detail
                     and (i.startswith("cxx14/detail/container/")
                          or i.startswith("cxx14/detail/concurrency/")
-                         or i.startswith("cxx14/detail/atomic/"))):
+                         or i.startswith("cxx14/detail/atomic/")
+                         or i.startswith("cxx14/detail/exception/"))):
                 continue  # 底层结构测试白名单
             if i in allowed_detail:
                 errors.append("L5 detail 实现头不允许被消费者包含：%s <- <%s>" % (rel, i))
+            elif i in allowed_fine and allow_fine:
+                continue  # MSVC 后端独立自测可包含单个公共细头
             elif i in allowed_fine:
                 errors.append("L6 细头不允许被消费者包含：%s <- <%s>" % (rel, i))
             elif i not in public_ok and i.startswith("cxx14/"):
