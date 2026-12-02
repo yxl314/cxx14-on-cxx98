@@ -1,28 +1,42 @@
 # =============================================================================
-# cxx-standardize 配置（cxx_tools：/home/honor/桌面/code/cxx_tools）
+# cxx-standardize 配置（cxx_tools 1.0.0；本地 clone：/home/wpx/cxx_tools-latest，
+# 对应 honor 上游 63f07f4。本仓库经 PYTHONPATH 从源码运行，不 pip install）。
 #
 # 用法（在仓库根执行）：
-#   cxx-standardize -c config/standardize.toml --check      # 只检查差异（不写源文件）
-#   cxx-standardize -c config/standardize.toml              # 生成 diff 与暂存
-#   cxx-standardize -c config/standardize.toml --apply      # 应用暂存结果
-#   cxx-standardize -c config/standardize.toml --check src/include/cxx14/container/vector.hpp
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.standardize \
+#       -c config/standardize.toml --check      # 只检查差异（不写源文件，退出码 1 = 有差异）
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.standardize \
+#       -c config/standardize.toml              # 生成 diff 与暂存
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.standardize \
+#       -c config/standardize.toml --apply      # 应用暂存结果（只应用 clang-format）
+#   # 只检查指定文件（agent 提交前自查）：
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.standardize \
+#       -c config/standardize.toml --check <自己的文件...>
 #
 # 风格口径：C++ 标准库（libstdc++/GNU）风格的排版 + 命名约定，
 #   排版：config/clang-format；命名/静态检查：config/clang-tidy。
 #
 # 说明：
 #   * tidy_apply = false：命名/风格建议只报告、不自动改名（移植代码的标识符
-#     有语义，自动重命名风险高）；自动应用只做 clang-format 排版。
+#     有语义，自动重命名风险高）；自动应用只做 clang-format 排版。最新版另有
+#     `--rename` 命名规范化模式（按 config/clang-tidy 的 readability-identifier-naming
+#     批量改名），本仓库不启用：不配置 rename_swaps / rename_compile。
 #   * header_steps = false：不重排头文件成员区（会改 ABI/成员顺序）。
-#   * paths 只含“手写代码”（src/src、src/tests、example）：
+#   * paths 只含「手写代码」（src/src、src/tests、example）：
 #       - src/include/cxx14/** 是 GCC 6.4 源码逐行镜像，必须保持原文排版，
-#         否则 src/tools/port_audit.py 的“逐字保留率/可保留改动”硬门禁会失败，
+#         否则 src/tools/port_audit.py 的「逐字保留率/可保留改动」硬门禁会失败，
 #         也无法与 src/third_party 参考源逐行对照；
 #       - src/tests/negative/** 的 NEG-LINE 注解依赖行号，不做重排；
-#       - src/tests/diff/** 是 C++14 差分用例、src/tests/cross/** 含故意不可编译的
-#         探针文件，clang-tidy 无法处理，不做重排。
-#   * 编译数据库：优先复用 build/ci/compile_commands.json（先跑 cxx-ci
-#     -c config/ci.toml 生成），缺失时按 auto_compile_commands 现场生成。
+#       - src/tests/integration/composite/cross/** 是故意不可编译 / 编译门禁探针，
+#         clang-tidy 无法处理，不做重排；
+#       - src/tests/integration/**/*_cxx14_diff* 是开发机 C++14 差分用例，不参与排版
+#         （沿袭旧布局 diff/ 的排除口径）。
+#   * 测试布局：src/tests/unit（单元）、src/tests/integration（集成/复合，含 cross 探针
+#     与 *_cxx14_diff* 差分）、src/tests/negative（必须编译失败）都由主工程
+#     src/CMakeLists.txt 自动发现；本配置只做排版/命名检查，不改变 C++98/C++14 口径。
+#   * 编译数据库：优先查找 build/ci/compile_commands.json（先跑 cxx-ci -c config/ci.toml
+#     生成）；缺失时按 auto_compile_commands 用 CMake 在 build/standardize 现场生成。
+#     CMake 会对路径含 _cxx14_diff 的目标使用 C++14，差分用例因此有正确编译参数。
 # =============================================================================
 [project]
 # 配置文件位于 config/，项目根为其上一级。
@@ -30,8 +44,11 @@ root = ".."
 
 [standardize]
 paths = ["src/src", "src/tests", "example"]
-exclude = ["src/third_party", "src/tests/negative", "src/tests/diff",
-           "src/tests/cross", "build", "ci-logs", "reports", ".standardize"]
+exclude = ["src/third_party",
+           "src/tests/negative",
+           "src/tests/integration/composite/cross",
+           "src/tests/integration/*_cxx14_diff*",
+           "build", "ci-logs", "reports", ".standardize"]
 jobs = 4
 build_dir = "build/standardize"
 diff = "build/standardize/standardize.diff"

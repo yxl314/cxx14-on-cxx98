@@ -1,10 +1,19 @@
 # =============================================================================
-# cxx-audit 配置（cxx_tools：/home/honor/桌面/code/cxx_tools）
+# cxx-audit 配置（cxx_tools 1.0.0；本地 clone：/home/wpx/cxx_tools-latest，
+# 对应 honor 上游 63f07f4。本仓库经 PYTHONPATH 从源码运行，不 pip install）。
 #
 # 全量开启：compat / tidy / cpd / asan / ubsan / debug / asan-test / ubsan-test
 # 用法（在仓库根执行）：
-#   cxx-audit -c config/audit.toml all
-#   cxx-audit -c config/audit.toml --check-config
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml all
+#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml --check-config
+#
+# 测试布局（与 src/CMakeLists.txt 的自动发现一致）：
+#   src/tests/unit/         单元测试（每个 *_test.cpp 一个 gtest 用例文件，C++98）
+#   src/tests/integration/  集成/复合测试（composite/ 复合场景、composite/cross/ 探针、
+#                           *_cxx14_diff* 开发机 C++14 差分用例）
+#   src/tests/negative/     「必须编译失败」负向用例
+# asan-test / ubsan-test 通过 [test].framework = "ctest" 运行整套 CTest：gtest 1.8.1
+# 由 CMake 编译、CTest 逐用例驱动，不直接调用 gtest 可执行文件。
 #
 # 注意：ASan/UBSan 由编译器提供（本机 g++15.2 / clang++21）；el6 的 g++4.4.7
 # 不支持 sanitizer，Windows 上 asan/ubsan 由工具记为平台不支持（SKIPPED）。
@@ -16,18 +25,25 @@ root = ".."
 sources = ["src"]
 excludes = ["build", "ci-logs", "reports", ".git", "src/third_party", "src/build"]
 build_system = "cmake"
-project_file = "src/CMakeLists.txt"
+# 项目根入口：顶层 CMakeLists.txt 以子工程方式引入 src/ 并打开测试开关，
+# asan/ubsan/debug 与 asan-test/ubsan-test 都在项目根配置构建。
+project_file = "CMakeLists.txt"
 build_dir = "build/audit"
-# 静态库目标（tests 目标随构建变体全部构建，由 [test] 驱动运行）。
-target = "smoke"
+# asan/ubsan/debug 只构建「一个可执行产物」（audit 按 project.target 构建并回找
+# 同名可执行文件）。本库本体是静态库，因此取测试布局里始终存在的最小 gtest
+# 可执行目标（源文件 src/tests/unit/smoke/gtest_smoke_test.cpp）：
+#   target = cxx14_test_ + "unit_smoke_gtest_smoke_test"
+# 旧布局的根目录 smoke 可执行目标已随测试迁移删除，不能再用 target = "smoke"。
+target = "cxx14_test_unit_smoke_gtest_smoke_test"
 jobs = 4
 
 [tidy]
 clang_tidy = ["clang-tidy-22", "clang-tidy-21", "clang-tidy"]
 report = "reports/clang-tidy.txt"
+# 只报告、不判失败：C++98 移植代码的历史风格噪声不作为门禁（见 config/README.md）。
 fail_on_warnings = false
 db_stale_policy = "regenerate"
-# 全量打开全部检查组。
+# 全量打开全部检查组（共 11 组；不写 [tidy.groups] 时只开 common_bugs）。
 [tidy.groups]
 null_pointer = true
 uninitialized = true
@@ -42,6 +58,7 @@ modernize = true
 style = true
 
 [cpd]
+# 覆盖手写代码：库头 + 库实现 + 测试（unit/integration/negative 都在 src/tests 下）。
 dirs = ["src/include", "src/src", "src/tests"]
 excludes = ["src/third_party"]
 min_tokens = 70
@@ -71,9 +88,9 @@ compiler = "g++"
 cxxflags = ["-g"]
 
 [test]
-# CTest 集成：asan-test / ubsan-test 在 sanitizer 构建目录构建全部目标并运行 ctest。
+# ctest 在 sanitizer 构建目录运行整套 CTest（工具自动追加 --output-on-failure）；
+# gtest 用例与各 python gate 都是 CTest 用例，框架口径保持 ctest。
 framework = "ctest"
-args = ["--output-on-failure"]
 report_asan = "reports/test-asan.txt"
 report_ubsan = "reports/test-ubsan.txt"
 

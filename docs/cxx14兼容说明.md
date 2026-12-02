@@ -280,7 +280,7 @@
 | 门禁 | 命令 | 期望 |
 |---|---|---|
 | 全量构建 | `cmake -S . -B build && cmake --build build -j` | 0 error / 0 warning |
-| ctest | `ctest -j` | 83/83 PASS（78 自测 + 5 gate：gcc_tests/negative_tests/layout_guard/std_deps_guard/module_guard） |
+| ctest | `ctest -j` | 全绿：`src/tests/unit/**`、`src/tests/integration/**` 下每个 `*_test.cpp` 一个 gtest 用例 + 各 gate（gcc_tests/negative_tests/layout_guard/std_deps_guard/module_guard/cxx14_cross_*）；旧扁平布局基线 83/83 |
 | 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 216/216 PASS |
 | GCC 原生套件 | `python3 src/tools/run_gcc_tests.py --profile cxx98` | 137 项：PASS 71 / FAIL-LIB 0 / SKIP 32+34 |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | 15 项 FAIL 0 |
@@ -288,6 +288,15 @@
 | 文档一致性 | `python3 src/tools/probe/probe_docs.py --repo src --gcc-report build/gcc-tests/cxx98/report.json` | 20 项 FAIL 0 |
 | 布局 | `python3 src/tools/check_layout.py --repo src` | 0 违规 |
 | 模块面 | `python3 src/tools/probe/probe_modules.py --repo src` | 17 个模块聚合头单头可用 + 代表 API 运行 PASS |
-| el6 双编译器 | `python3 src/tools/el6_ci.py --repo . --cxx g++` / `--cxx /usr/local/bin/g++-9` | 各 78/78 + 全部门禁 PASS |
+| el6 双编译器 | `python3 src/tools/el6_ci.py --repo . --cxx g++` / `--cxx /usr/local/bin/g++-9` | 全门禁 PASS（自测/负向/布局/模块面/原生套件；测试发现口径由 el6_ci.py 决定） |
 | 保真度审计 | `python3 src/tools/port_audit.py` | 结构覆盖 4/4，可保留改动在阈值内 |
 | 示例工程 | `cmake -S example -B build-example && cmake --build build-example -j` | 0 警告、exit 0、输出确定性 |
+
+测试布局约定（gtest 1.8.1 + CTest）：`src/tests/unit/<模块>/*_test.cpp` 为单元测试、
+`src/tests/integration/<模块>/*_test.cpp` 为集成测试（`composite/` 复合场景、
+`composite/cross/` 为多 TU/编译门禁对抗探针），两处每个 `*_test.cpp` 由 CMake 注册为
+独立 CTest 用例；`src/tests/negative/` 为「必须编译失败」负向用例（`negative_tests`
+门禁）。gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在
+`src/third_party/googletest`，无外部依赖；C++14 差分用例放在
+`src/tests/integration/<模块>/*_cxx14_diff_test.cpp`，CMake 按路径 `_cxx14_diff` 自动设
+`CXX_STANDARD 14`，**只在开发机 C++14 构建**，不进入 el6 的 C++98 门禁。

@@ -10,6 +10,11 @@
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
 
+测试布局迁移（2026-12-02）：自测从扁平 `src/tests/*.cpp` 迁到 **gtest 1.8.1 + CTest**
+分层布局（`src/tests/unit`、`src/tests/integration`、`src/tests/negative`；gtest 1.8.1
+以源码 vendored 在 `src/third_party/googletest`）；cxx_tools 配置与文档同步更新，见
+[`config/README.md`](config/README.md) 与「[构建与测试](#构建与测试)」。
+
 ## 文档索引
 
 | 文档 | 内容 |
@@ -73,12 +78,12 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控（GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口，不碰内部布局；libc++abi 路径用其引用计数原语）。门禁：`probe_std_deps.py`（S1–S12；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
 | GCC 原生测试 | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34） |
-| 本项目自测 | **78 个自测 TU**（`src/tests/*.cpp`）；CMake `ctest` **83/83**（78 自测 + `gcc_tests` + `negative_tests` + `layout_guard` + `std_deps_guard` + `module_guard` 5 个 gate）；**el6 双编译器（GCC 4.4.7 / 9.1.1）78/78 全过、0 警告、全部门禁 PASS**；Windows MSYS2 UCRT64 **78/78 编译 0 警告、77/78 运行通过**（`mutex_test` 等 5 个并发运行时用例按 CMakeLists 已记录边界仅编译不运行，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §10 平台层） |
+| 本项目自测 | 测试布局迁到 **gtest 1.8.1 + CTest**：`src/tests/unit/**/*_test.cpp`（单元）与 `src/tests/integration/**/*_test.cpp`（集成/复合）各注册为一个独立 CTest 用例，`negative/`、`gcc_tests`、`layout_guard`、`std_deps_guard`、`module_guard`、`cxx14_cross_*` 为其门禁；gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 本轮修复（第四轮） | 见下方「本轮 C++14 口径统一与三端修复」 |
-| 工具链 | cxx_tools（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`，三端能力矩阵与实测见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 工具链 | cxx_tools 1.0.0（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`（工具源码本地 clone `/home/wpx/cxx_tools-latest`，对应 honor `63f07f4`，经 `PYTHONPATH` 运行）；用法与测试布局约定见 [`config/README.md`](config/README.md) |
 
 ## 本轮 C++14 口径统一与三端修复
 
@@ -94,7 +99,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | list + forward_list | `feat/cxx14-list` | `stl_list.h` + `list.tcc` 共 44 处（forward_list 无 `__cplusplus` 分支） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 适配器复核 | `feat/cxx14-adaptor` | stack/queue/priority_queue 共 23 个条件项 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)；stack/queue 等价保留，priority_queue 删除 C++14 不提供的 6 个比较运算符 |
 | 三端现代编译器 | `feat/platform-modern` | 本机 g++15.2 / Windows g++16.2 / el6 g++4.4.7 三端 0 警告可用 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
-| cxx_tools 接入 | `feat/cxx-tools-config` | `config/` 配置 + 包装脚本 + 三端实测 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| cxx_tools 接入 | `feat/cxx-tools-config` | `config/` 配置 + 三端实测（工具经 `PYTHONPATH` 从源码运行，不 pip install） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 **本轮代码修复清单**（根因/修复/回归证据详见五域差分/模拟文档）：
 
@@ -121,7 +126,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 4 | `variadic`（typelist/tuple/construct） | 6（`index_of` 惰性、cv 查询、引用折叠、tuple 引用成员 swap、9 元负例假通过） | 6 TU | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 5 | `unique_ptr`（花式指针/异常安全） | 3（类花式指针不可析构、移动构造删除器抛出泄漏、g++9 `nullptr` 告警） | 3 TU + C++14 差分 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
-| 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `tests/cross/` 探针 + `tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
+| 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `src/tests/integration/composite/cross/` 探针 + `src/tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 **exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物实测 future 异常传播通过、valgrind 0 错误，自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；`-DCXX14_OLD_CPP_ABI=1` 仅在该回退时用于跳过回归。
 
@@ -135,16 +140,20 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 
 | 名字 | 环境 | 编译器/工具 | 角色 |
 |---|---|---|---|
-| **pad** | 192.168.3.20 | git 2.x | **唯一真实 git 源；只做 git，禁止编译/运行任何被测代码**。写入一律走 bundle 协议 `scripts/push-to-pad.sh`（`git bundle` → `scp` → pad 端 `git fetch`），**禁止 `git push pad`** |
+| **pad** | 192.168.3.20 | git 2.x | **唯一真实 git 源；只做 git，禁止编译/运行任何被测代码**。写入一律走 bundle 协议（`git bundle` → `scp` → pad 端 `git fetch`；`scripts/` 目录已移除，按该流程手工执行），**禁止 `git push pad`** |
 | 本机 | Ubuntu x86_64 | g++ 15.2.0、clang++ 21.1.8、cmake 4.2.3、ninja、python 3.11.16、valgrind 3.26.0、clang-format/tidy 21.1.8、pmd | 日常门禁：自测 + 负向 + C++14 差分 + 布局 + probe 家族 + cxx_tools |
-| windows | MSYS2 UCRT64（MinGW-w64 x86_64） | g++ 16.2.0、cmake 4.5.1、ninja 1.13.2、python 3.14.10、clang-format/tidy | CMake Release 构建 **0 error/0 warning** + **ctest 73/73**（含 python gate；并发运行时 5 用例按已知边界跳过，仅编译）；`win-sync.sh` / `win-build.sh` |
+| windows | MSYS2 UCRT64（MinGW-w64 x86_64） | g++ 16.2.0、cmake 4.5.1、ninja 1.13.2、python 3.14.10、clang-format/tidy | CMake Release 构建 **0 error/0 warning** + ctest 全绿（含 python gate；并发运行时 5 用例按已知边界仅编译）；在 MSYS2 UCRT64 bash 中直接构建/测试 |
 | el6 | CentOS 6.10 x86_64（4 核） | **g++ 4.4.7**（系统，`__sync` 后端）+ **`/usr/local/bin/g++-9` = GCC 9.1.1**（`__atomic` 现代前端）、python3.11 3.11.11、valgrind 3.8.1、cmake3 3.6.1 | 老编译器权威门禁（双编译器 `src/tools/el6_ci.py` 等价 ctest 全门禁） |
 
 0 警告口径统一为 `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic`（Windows 为 CMake Release +
 同 warning 口径）。三端数据与复现命令见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)（三端验证报告，
 文件名保留历史链接）与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)。
 
-### 本轮最终门禁实测（本轮收尾 main，见 `git log -1`）
+### 门禁实测（历史基线：旧扁平测试布局，见 `git log -1`）
+
+> 下表为本轮收尾前的实测数据（测试布局迁移前，旧 `src/tests/*.cpp` 扁平布局）。
+> 布局迁移后 CTest 用例由 `src/tests/unit`、`src/tests/integration` 下的文件自动决定，
+> 用例数以下方「构建与测试」的实际运行为准。
 
 | 门禁 | 环境 | 结果 |
 |---|---|---|
@@ -158,43 +167,37 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 
 ## 工具链：cxx_tools（config/）
 
-仓库内 `config/` 是本项目使用 cxx_tools 的唯一权威配置（工具源码在本机
-`/home/yxl/桌面/cxx14-work/tools/cxx_tools`，经 `PYTHONPATH` 从源码运行，不 pip install）：
+仓库内 `config/` 是本项目使用 cxx_tools 的唯一权威配置。工具源码的本地 clone 为
+`/home/wpx/cxx_tools-latest`（对应 honor 上游 `63f07f4`，版本 1.0.0），经 `PYTHONPATH`
+从源码运行，不 pip install（要求 Python 3.11+）：
 
 | 文件 | 作用 |
 |---|---|
-| `config/ci.toml` | cxx-ci：clean → configure → build → **ctest（57 项）** |
-| `config/audit.toml` | cxx-audit 全量：compat / tidy（11 组）/ cpd / asan / ubsan / debug / asan-test / ubsan-test |
+| `config/ci.toml` | cxx-ci：clean → configure → build → **test（ctest 驱动 gtest 用例 + 门禁）** |
+| `config/audit.toml` | cxx-audit 全量：compat / tidy（11 组）/ cpd / asan / ubsan / debug / asan-test / ubsan-test（ctest 驱动 gtest 用例；`target` 为 gtest 可执行目标） |
 | `config/ci-el6.toml` | el6 适配器：把 `src/tools/el6_ci.py` 接入统一入口（el6 的 cmake3 3.6 低于工程要求 3.16） |
-| `config/standardize.toml` + `config/clang-format` + `config/clang-tidy` | 排版/命名口径 = **C++ 标准库（GCC/libstdc++）风格**；tidy 只报告（`tidy_apply=false`） |
-| `config/README.md` | 配置速查 |
+| `config/standardize.toml` + `config/clang-format` + `config/clang-tidy` | 排版/命名口径 = **C++ 标准库（GCC/libstdc++）风格**；tidy 只报告（`tidy_apply=false`）；最新版 `--rename` 模式未启用 |
+| `config/README.md` | 配置速查（含测试布局约定与 target 说明） |
 
-feat/stl-concurrency-foundation  gthread pthread 垫片 + system_error/exception_ptr（W1-T1）
-feat/stl-chrono                 chrono/ratio（W1-T2）          feat/stl-atomic-gcc        atomic 按 GCC 6.4 源码重做（W1-T3）
-feat/stl-tuple-utility          tuple + utility/index_sequence（W1-T4）
-feat/stl-functional             functional 全家（W1-T5）       feat/stl-iterator          iterator 补全 + bitset/typeindex（W1-T6/T13）
-feat/stl-memory-algo            memory/allocator + algorithm/numeric（W1-T7/T8）
-feat/stl-concurrency-mutex      mutex 四族 + lock_guard/unique_lock + once/call_once（W2-T9）
-feat/stl-concurrency-cv         condition_variable 族（W2-T10）
-feat/stl-concurrency-thread     thread/this_thread（W2-T11）
-feat/stl-concurrency-future     future/shared_future/promise/packaged_task/async（W2-T12）
-feat/stl-concurrency            集成分支（lead：伞头/布局/审计映射/跨平台收口）
+用法（在仓库根执行，工具源码用 `PYTHONPATH` 从源码运行；`config/` 不提供包装脚本）：
+
 ```bash
-cxx-ci         -c config/ci.toml                    # 完整 CI（clean/configure/build/test，57 项）
-cxx-standardize -c config/standardize.toml --check  # 只算排版/命名差异（退出码 1 = 有差异，正常）
-cxx-audit      -c config/audit.toml all             # 全量审计（见下）
+export CXX_TOOLS=/home/wpx/cxx_tools-latest/src
+PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.ci          -c config/ci.toml             # 完整 CI（clean/configure/build/test）
+PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.standardize -c config/standardize.toml --check  # 只算排版/命名差异（退出码 1 = 有差异，正常）
+PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.audit       -c config/audit.toml all       # 全量审计（见下）
 ```
 
 **排版范围（重要取舍）**：`cxx-standardize` **只覆盖手写代码**——`src/src/`、`src/tests/`
-（`negative/`、`diff/`、`cross/` 除外）、`example/`；**`src/include/cxx14/**` 移植头保持 GCC
-原文镜像、不参与排版重排**。理由：
+（`negative/`、`integration/composite/cross/`、`integration/**/*_cxx14_diff*` 除外）、
+`example/`；**`src/include/cxx14/**` 移植头保持 GCC 原文镜像、不参与排版重排**。理由：
 
 1. `port_audit.py` 的**逐字保留率/可保留改动**是硬门禁，重排会破坏与 GCC 原文的逐行对照；
 2. 移植头需要能与 `src/third_party/gcc-6.4/` 的 vendored 原文**逐行对照**（这也是"逐条改造而非重写"的证据）；
-3. `src/tests/negative/**` 的 `NEG-LINE` 依赖行号，重排会漂移；`src/tests/diff|cross` 是 C++14/故意坏用例，不重排。
+3. `src/tests/negative/**` 的 `NEG-LINE` 依赖行号，重排会漂移；`src/tests/integration/composite/cross/**` 是故意坏/编译门禁用例、`*_cxx14_diff*` 是开发机 C++14 差分用例，不重排。
 
-**cxx-audit 全量口径**（本轮收尾 main 实测）：asan / ubsan / debug 三种构建成功 +
-**asan-test / ubsan-test 全部通过**（各 57 项 ctest）；tidy 全 11 组只报告、不判失败
+**cxx-audit 全量口径**（历史实测：旧扁平布局）：asan / ubsan / debug 三种构建成功 +
+**asan-test / ubsan-test 全部通过**（ctest 驱动整套 gtest 用例与门禁）；tidy 全 11 组只报告、不判失败
 （**0 error / 8146 条警告 / 55 个编译 TU**——C++98 移植代码的历史噪声）；compat
 （**220 条候选**）与 cpd（**142 组**）是**全仓历史基线**（规则/阈值对全部历史代码生效），
 不是本轮回归（audit 退出码 1 只源于这两条全仓基线）。完整字段说明与三端能力矩阵见
@@ -222,23 +225,42 @@ cxx-audit      -c config/audit.toml all             # 全量审计（见下）
 │   │   │              shared_ptr_atomic.hpp}              智能指针模块（聚合头 + 细头）
 │   │   └── detail/            libstdc++ 兼容层 / 容器支撑层（内部实现，不承诺兼容）
 │   ├── src/libs.cpp            版本标识
-│   ├── tests/                  71 个自测 TU + negative/（124 个必须编译失败的负向用例）
-│   │                           + diff/（C++14 差分）+ cross/（跨模块探针）
+│   ├── tests/                  测试（gtest 1.8.1 + CTest 布局，见「构建与测试」）：
+│   │   ├── unit/<模块>/        gtest 单元测试（C++98；每个 *_test.cpp 一个 CTest 用例）
+│   │   ├── integration/        集成/复合测试（composite/、composite/cross/ 探针、
+│   │   │                       *_cxx14_diff_test.cpp 开发机 C++14 差分）
+│   │   └── negative/           「必须编译失败」负向用例（NEG-EXPECT/NEG-LINE）
 │   ├── tools/                  port_audit.py / run_gcc_tests.py / run_negative_tests.py /
 │   │                           replay_adapted_tests.py / check_layout.py / el6_ci.py / probe/
-│   └── third_party/gcc-6.4/    原始基线头文件树、C++14 参考源码（reference/）、GCC 测试集
+│   └── third_party/            gcc-6.4/（基线头 + C++14 参考源码 + GCC 测试集）、
+│                               googletest/（vendored GoogleTest 1.8.1）
 ├── config/                     cxx_tools 配置（ci/audit/ci-el6/standardize/clang-format/clang-tidy）
-├── scripts/                    gate-linux.sh / win-sync.sh / push-to-pad.sh / tools/
 ├── docs/                       设计、矩阵与验证文档（索引见下）
 └── 参考/                       外部参考项目（gitignore，不入库）
 ```
 
 ## 构建与测试
 
+测试框架为 **GoogleTest 1.8.1 + CTest**（1.8.1 是最后一个支持 C++98 的版本，源码
+vendored 在 `src/third_party/googletest`，由 CMake 编译，无外部依赖）：
+
+| 目录 | 约定 |
+|---|---|
+| `src/tests/unit/<模块>/*_test.cpp` | 单元测试（C++98）；每个文件注册为一个独立 CTest 用例（`cxx14_test_unit_*`） |
+| `src/tests/integration/<模块>/*_test.cpp` | 集成测试（C++98）；同上（`cxx14_test_integration_*`） |
+| `src/tests/integration/composite/` | 复合场景集成测试（C++98 gtest） |
+| `src/tests/integration/composite/cross/` | 跨模块对抗探针（多 TU/ODR、必须编译成功/失败门禁），保留原语义注册为 `cxx14_cross_*` CTest |
+| `src/tests/integration/<模块>/*_cxx14_diff_test.cpp` | C++14 差分用例：CMake 按路径 `_cxx14_diff` 自动设 `CXX_STANDARD 14`，**只在开发机 C++14 构建**，不进入 el6 的 C++98 门禁 |
+| `src/tests/negative/` | 「必须编译失败」负向用例，由 `negative_tests` 门禁驱动 |
+
+`config/ci.toml`、`config/audit.toml` 的 `[test].framework` 仍为 `ctest`（CMake/CTest
+驱动 gtest，cxx-ci/audit 不直接调用 gtest 可执行文件）；audit 的 `target` 取
+`cxx14_test_unit_smoke_gtest_smoke_test` 作为「可执行产物」。
+
 ```bash
 # 本机 / Windows（CMake 用户视角）
 cmake -S src -B build && cmake --build build -j
-ctest --test-dir build --output-on-failure        # 83/83（78 自测 + 5 个 gate）
+ctest --test-dir build --output-on-failure        # gtest 用例 + gcc/negative/layout/std_deps/module/cross 门禁
 python3 src/tools/port_audit.py                   # 智能指针保真审计（结构 4/4，保留率 59.7%~84.3%）
 python3 src/tools/port_audit_container.py --repo .  # 容器保真审计（去注释/空行后同源度，51 模块）
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集（137：PASS 71 / FAIL-LIB 0 / SKIP 32+34）
@@ -248,7 +270,8 @@ python3 src/tools/probe/probe_modules.py --repo src           # 17 个模块聚�
 python3 src/tools/probe/probe_docs.py --repo src \
     --gcc-report build/gcc-tests/cxx98/report.json            # 文档-实现一致性抽查
 
-# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（78 自测 + 负向 + 布局 + 模块面 + 审计 + 原生套件）
+# el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（自测 + 负向 + 布局 + 模块面 + 审计 + 原生套件；
+# 测试发现口径由 src/tools/el6_ci.py 决定，测试布局迁移后需与该脚本同步）
 python3.11 src/tools/el6_ci.py --repo . --cxx g++ --jobs 4                    # GCC 4.4.7
 python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # GCC 9.1.1
 ```
@@ -374,6 +397,16 @@ feat/cxx14-adaptor    stack/queue/priority_queue 复核（23 个条件项；删 
 feat/platform-modern  本机 g++15 / Windows g++16 / el6 g++4.4.7 三端 0 警告可用性
 feat/cxx-tools-config cxx_tools 配置（config/）与三端接入
 style                 全局排版（cxx-standardize，只覆盖手写代码）→ main（本轮收尾）
+```
+
+测试布局迁移（gtest 1.8.1 + CTest，本轮）：
+
+```
+feat/test-layout-gtest          vendor C++98 GoogleTest 1.8.1、建立 unit/integration CTest 骨架
+feat/test-layout/unit-*         各模块单元测试迁到 src/tests/unit/<模块>/ 并 gtest 化
+feat/test-layout/integration    复合/集成测试 + C++14 差分迁到 src/tests/integration/
+feat/test-layout/integration-cross  跨模块 cross 探针迁到 integration/composite/cross 并注册 CTest
+feat/test-layout/config         删除 scripts/、按最新 cxx_tools（1.0.0 / honor 63f07f4）更新 config/ 与文档
 ```
 
 ## 许可与来源
