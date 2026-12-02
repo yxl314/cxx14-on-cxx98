@@ -653,6 +653,16 @@ struct selected_backend
 		            ? CXX14_ATOMIC_BACKEND_ATOMIC
 		            : CXX14_ATOMIC_BACKEND_LOCK
 	};
+#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+	/* __sync_* 没有原子的 load/store。32 位平台上 8 字节类型的普通
+	   读写会分两次 32 位访问；用锁池而不是普通读写冒充原子访问。
+	   该降级同时让 is_lock_free() 的 false 与实际后端一致。 */
+	enum
+	{
+		value = (sizeof(T) <= sizeof(void *))
+		            ? CXX14_ATOMIC_BACKEND_SYNC
+		            : CXX14_ATOMIC_BACKEND_LOCK
+	};
 #else
 	enum { value = CXX14_ATOMIC_BACKEND };
 #endif
@@ -1354,9 +1364,13 @@ using namespace detail::atomic_builtin_shim;
       bool
       is_lock_free() const noexcept
       {
-	// Use a fake, minimally aligned pointer.
-	return __atomic_is_lock_free(sizeof(_M_i),
-	    reinterpret_cast<void *>(-__alignof(_M_i)));
+	// Use a fake, minimally aligned pointer. 先看 selected_backend：
+	// sync 后端的宽类型在 32 位会降级到锁池，即使宿主的
+	// __atomic_is_lock_free 对 8 字节报 true，也不能声称无锁。
+	return static_cast<int>(detail::selected_backend<__int_type>::value)
+	           != static_cast<int>(detail::atomic_backend_lock)
+	       && __atomic_is_lock_free(sizeof(_M_i),
+	           reinterpret_cast<void *>(-__alignof(_M_i)));
       }
 
 
@@ -1517,9 +1531,11 @@ using namespace detail::atomic_builtin_shim;
       bool
       is_lock_free() const noexcept
       {
-	// Produce a fake, minimally aligned pointer.
-	return __atomic_is_lock_free(sizeof(_M_p),
-	    reinterpret_cast<void *>(-__alignof(_M_p)));
+	// Produce a fake, minimally aligned pointer；同样先看 selected_backend。
+	return static_cast<int>(detail::selected_backend<__pointer_type>::value)
+	           != static_cast<int>(detail::atomic_backend_lock)
+	       && __atomic_is_lock_free(sizeof(_M_p),
+	           reinterpret_cast<void *>(-__alignof(_M_p)));
       }
 
 
