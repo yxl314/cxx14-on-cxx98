@@ -244,3 +244,39 @@ tools/msvc/run_matrix.sh --strict
   `stress_atomic_seq_cst`、`platform_test`、`diamond_resource_test` 等。
 - Win32 后端独立自测（`src/tests/win32/run_win32_thread_test.bat`，不经矩阵）：
   x64 `checks=113 failures=0`、x86 `checks=113 failures=0`。
+
+## 10. 最终集成实测（msvc 分支，2026-12-02）
+
+本节记录 core2 + thread2 合入后的最终矩阵，不是把 §9 的 71/80 当成完成。
+
+- 分支：`msvc`，tip `f284abb`（本文件提交前的代码 tip）
+- 合并内容：`msvc-core2`（`1139ed97`，core/container 首错与根因）+
+  `msvc-thread2`（`23362a3`，pthread shim/Win32 后端/并发原子测试）+
+  integration 冲突修正与两处收尾：
+  - 去掉合并后重复的 Win32 gthread 静态初始化宏（递归锁误用 `{ 0 }` 导致 AV）；
+  - `atomic_futex` 忙等后端改用 `_ftime64` 毫秒墙钟，修 50ms 超时在秒边界的抖动。
+- 命令（独立 remote-root，避免上一轮 Windows 文件句柄未释放）：
+
+  ```bash
+  tools/msvc/run_matrix.sh \
+    --remote-root 'D:\Program Files\msys2\tmp\cxx14-msvc-green' \
+    --label green
+  ```
+
+- 结果（全量 80 测试 × 2 架构，真实编译+链接+运行）：
+
+  | 指标（每架构） | x64 | x86 |
+  | --- | --- | --- |
+  | 测试总数 | 80 | 80 |
+  | 编译通过 | **80** | **80** |
+  | 编译失败 | 0 | 0 |
+  | `libs.cpp` 库 TU 编译 | 成功（rc=0） | 成功（rc=0） |
+  | 链接成功 / 失败 | 80 / 0 | 80 / 0 |
+  | 运行通过 | **80** | **80** |
+  | 运行失败 / 超时 | 0 / 0 | 0 / 0 |
+  | 自检一致性 | ok | ok |
+
+- 本地 GCC/Clang 回归：`ctest` **85/85** 通过。
+- 结果目录：`tools/msvc/out/20261202-141601/`（未入库，按上述命令可复现）。
+- 边界：本节结论只覆盖 `msvc` 分支当前源码；尚未合并到 `main`。平台层重构开始前，
+  以本 commit 为基线。

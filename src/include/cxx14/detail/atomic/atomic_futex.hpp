@@ -485,6 +485,10 @@ namespace atomic_futex
 
 #else // CXX14_ATOMIC_FUTEX_BUSY_WAIT
 
+#if defined(_MSC_VER)
+# include <sys/timeb.h>	// _ftime64：毫秒级墙钟，避免 time(0) 秒级粒度
+#endif
+
   // 既无 futex 也无 pthread 的平台（无系统线程的裸机/RTOS 等）：忙等退化。
   // 语义：值仍由无锁 atomic 保存，wait 以 spin+yield 轮询；无系统线程时
   // 「等待方」与「通知方」不会真正并行，因此本类只在真实并发环境里有意义，
@@ -587,7 +591,16 @@ namespace atomic_futex
     static __cxx14_futex_ll
     __cxx14_system_now_ns()
     {
+#if defined(_MSC_VER)
+      // time(0) 只有秒级精度，50ms/20ms 超时在秒边界会提前返回；
+      // _ftime64 提供毫秒级墙钟（仍是退化后端，但超时精度与测试口径一致）。
+      struct __timeb64 __tb;
+      _ftime64(&__tb);
+      return (__cxx14_futex_ll)__tb.time * (__cxx14_futex_ll)1000000000
+             + (__cxx14_futex_ll)__tb.millitm * (__cxx14_futex_ll)1000000;
+#else
       return (__cxx14_futex_ll)::time(0) * (__cxx14_futex_ll)1000000000;
+#endif
     }
   };
 
