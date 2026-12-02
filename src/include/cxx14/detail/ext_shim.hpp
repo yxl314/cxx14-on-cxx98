@@ -71,6 +71,7 @@
 
 // 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
 #include <cxx14/detail/function_base.hpp>
+#include <cxx14/detail/compiler/compiler.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
 
 // ===========================================================================
@@ -215,7 +216,7 @@ namespace _Sp_impl
 // ---------------------------------------------------------------------------
 inline std::size_t
 _Sp_default_alignment()
-{ return __alignof__(long double); }
+{ return CXX14_ALIGNOF(long double); }
 
 inline void*
 _Sp_aligned_alloc(std::size_t __bytes, std::size_t __align)
@@ -302,10 +303,10 @@ public:
 // 的扩展对齐分配即可让 make_shared<over-aligned T> 得到正确对齐的对象。
 // 强制对齐标记：sizeof=对齐值、对象地址满足 __alignof__(_Tp) 对齐要求。
 template<typename _Tp>
-struct _Sp_aligned_marker
+struct CXX14_ALIGNAS(CXX14_ALIGNOF(_Tp)) _Sp_aligned_marker
 {
   char _M_c;
-} __attribute__((aligned(__alignof__(_Tp))));
+};
 
 template<typename _Tp>
 struct _Sp_aligned_buffer
@@ -1026,7 +1027,9 @@ __atomic_thread_fence(int __order)
 {
   // 单一 seq_cst 下全屏障；保留 int 形参以匹配调用点 token（见上）。
   (void)__order;
-#if CXX14_HAS_SYNC_BUILTINS
+#if defined(_MSC_VER)
+  cxx14::detail::msvc_atomic::thread_fence();
+#elif CXX14_HAS_SYNC_BUILTINS
   __sync_synchronize();
 #else
   __asm__ __volatile__("" ::: "memory");
