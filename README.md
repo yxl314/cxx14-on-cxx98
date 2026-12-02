@@ -5,7 +5,7 @@
 结构（类名、私有成员、控制流、注释），只替换 C++98 里根本不存在的设施，换来与原版最大的行为
 一致性。
 
-当前状态（2026-11-30 收尾）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据对应仓库当前 HEAD 的实测结果），已合入本轮 7 个 feat 分支
+当前状态（2026-12-02 测试布局迁移分支 `feat/test-layout-gtest`）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据对应仓库当前 HEAD 的实测结果），已合入本轮 7 个 feat 分支
 （`feat/cxx14-tree`、`feat/cxx14-vector`、`feat/cxx14-deque`、`feat/cxx14-list`、
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
@@ -78,7 +78,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控（GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口，不碰内部布局；libc++abi 路径用其引用计数原语）。门禁：`probe_std_deps.py`（S1–S12；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
 | GCC 原生测试 | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34） |
-| 本项目自测 | 测试布局迁到 **gtest 1.8.1 + CTest**：`src/tests/unit/**/*_test.cpp`（单元）与 `src/tests/integration/**/*_test.cpp`（集成/复合）各注册为一个独立 CTest 用例（本机实测 **89 个 gtest 用例 + 7 个 cross 探针/编译门禁 + 6 个 gate = 102/102 PASS**），`negative/`、`gcc_tests`、`layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、`cxx14_cross_*` 为其门禁；gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
+| 本项目自测 | 测试布局迁到 **gtest 1.8.1 + CTest**：`src/tests/unit/**/*_test.cpp`（单元）与 `src/tests/integration/**/*_test.cpp`（集成/复合）各注册为一个独立 CTest 用例（本机实测 **89 个 gtest 用例 + 7 个 cross 探针/编译门禁 + 8 个 gate = 104/104 PASS**），`negative/`、`gcc_tests`、`layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、`platform_guard`、`cxx14_cross_*` 为其门禁；gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |

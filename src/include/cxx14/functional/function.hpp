@@ -333,7 +333,9 @@ public:
     }
   };
 
-  _Function_base() : _M_manager(0) { }
+  // 空 function 的 _M_functor 未存可调用体；仍显式值初始化，避免 swap/赋值读取
+  // 未初始化 union 字节（gtest 的 TEST 内联会以 -Wmaybe-uninitialized 暴露）。
+  _Function_base() : _M_functor(), _M_manager(0) { }
 
   ~_Function_base()
   {

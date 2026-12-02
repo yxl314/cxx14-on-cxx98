@@ -35,8 +35,8 @@ from common import (ProbeResult, add_common_args, compilers, main_guard,
 # 当前口径（改代码/文档后先跑本脚本；须与 README 承诺一致）
 # ---------------------------------------------------------------------------
 EXPECT_TESTS = 89        # src/tests/{unit,integration}/**/*_test.cpp
-EXPECT_CTEST = 102       # 89 gtest + 7 cross 探针 + 6 gate
-EXPECT_GATES = 6
+EXPECT_CTEST = 104       # 89 gtest + 7 cross 探针 + 8 gate
+EXPECT_GATES = 8
 EXPECT_NEGATIVE = 216    # src/tests/negative/*.cpp
 EXPECT_HEADERS = 107     # src/include/cxx14/**/*.hpp
 EXPECT_AGGREGATES = 19   # 模块聚合头

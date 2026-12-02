@@ -233,7 +233,7 @@ cmake --build build --target gcc_tests          # 跑完整 GCC 6.4 测试集（
 `python3 src/tools/run_gcc_tests.py`（方便 `--filter/--jobs/--json/--tap`）。
 `gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；当前完整
 ctest 为 89 个 gtest 用例 + 7 个 cross 探针门禁 + `gcc_tests`/`layout_guard`/
-`test_include_guard`/`module_guard`/`negative_tests`/`std_deps_guard` 共 **102** 项。
+`test_include_guard`/`module_guard`/`platform_guard`/`platform_guard_selftest`/`negative_tests`/`std_deps_guard` 共 **104** 项。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
@@ -242,8 +242,8 @@ ctest 为 89 个 gtest 用例 + 7 个 cross 探针门禁 + `gcc_tests`/`layout_g
 
 本机（Ubuntu，g++15.2 / clang++21）当前实测：
 
-- `ctest --test-dir build --output-on-failure`：**102/102 PASS**（89 个 gtest
-  用例 + 7 个 cross 探针/编译门禁 + 6 个 gate）
+- `ctest --test-dir build --output-on-failure`：**104/104 PASS**（89 个 gtest
+  用例 + 7 个 cross 探针/编译门禁 + 8 个 gate）
 - `cxx-ci`（最新 cxx_tools）：clean/configure/build/test 全通过
 - `cxx-audit asan-test` / `ubsan-test`：通过（ASan 使用静态 libasan，避开本机
   `/opt/.trld` 抢在动态 runtime 前的问题；LeakSanitizer 检测因该注入库关闭）

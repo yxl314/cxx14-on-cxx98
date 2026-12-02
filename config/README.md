@@ -50,7 +50,7 @@ src/tests/
   **不进入 el6 的 C++98 门禁**（el6 无 CMake，走 `src/tools/el6_ci.py` 的 `-std=c++98`
   等价测试）。
 - `negative/` 用例由 `negative_tests` 门禁驱动；其余 CTest 门禁：`gcc_tests`、
-  `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard` 以及 `cxx14_cross_*`
+  `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、`platform_guard`/`platform_guard_selftest` 以及 `cxx14_cross_*`
   （cross 探针的运行/编译门禁）。
 
 ## 用法（在仓库根执行）
@@ -89,7 +89,7 @@ cxx_ci    -c config/ci-el6.toml --check-config
 
 | 环境 | ci | audit（ASan/UBSan） | standardize | 说明 |
 |---|---|---|---|---|
-| 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | ✅ ctest 全绿 | ✅ 8 项全执行（asan/ubsan/debug BUILT，asan-test PASS，ubsan-test 1 个真实 UB；compat/cpd 为全仓历史基线） | ✅ 全局排版已落地 | 工具主环境 |
+| 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | ✅ ctest 全绿 | ✅ 8 项全执行（asan/ubsan/debug BUILT，asan-test PASS，ubsan-test PASS；compat/cpd 为全仓历史基线） | ✅ 全局排版已落地 | 工具主环境 |
 | Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | ✅ CMake Release 构建 + ctest（并发运行时 5 用例按已知边界仅编译） | ⚠️ 可跑 `--check-config`；asan/ubsan 按平台 SKIPPED | ✅ clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
 | el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake3 3.6.1） | ❌ 原生 CMake 路径不可用（cmake 3.6 无 `-S/-B` 且低于 3.16）；✅ 用 `config/ci-el6.toml` 驱动 `el6_ci.py` | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
 

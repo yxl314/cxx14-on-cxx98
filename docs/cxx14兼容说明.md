@@ -280,7 +280,7 @@
 | 门禁 | 命令 | 期望 |
 |---|---|---|
 | 全量构建 | `cmake -S . -B build && cmake --build build -j` | 0 error / 0 warning |
-| ctest | `ctest -j` | 全绿：`src/tests/unit/**`、`src/tests/integration/**` 下每个 `*_test.cpp` 一个 gtest 用例 + 各 gate（gcc_tests/negative_tests/layout_guard/test_include_guard/std_deps_guard/module_guard/cxx14_cross_*）；旧扁平布局基线 83/83 |
+| ctest | `ctest -j` | 全绿：`src/tests/unit/**`、`src/tests/integration/**` 下每个 `*_test.cpp` 一个 gtest 用例 + 各 gate（gcc_tests/negative_tests/layout_guard/test_include_guard/platform_guard/platform_guard_selftest/std_deps_guard/module_guard/cxx14_cross_*）；旧扁平布局基线 83/83 |
 | 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 216/216 PASS |
 | GCC 原生套件 | `python3 src/tools/run_gcc_tests.py --profile cxx98` | 137 项：PASS 71 / FAIL-LIB 0 / SKIP 32+34 |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | 15 项 FAIL 0 |
