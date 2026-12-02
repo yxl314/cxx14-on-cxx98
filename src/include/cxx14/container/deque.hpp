@@ -114,8 +114,13 @@
 // 该 builtin（-Wdeprecated-builtins，probe_headers 92 条告警全部来自这里），
 // 改用 __is_trivially_destructible；GCC 4.4 只有 __has_trivial_destructor，
 // 故按编译器分档（本库 type_traits 不提供 is_trivially_destructible）。
-#if defined(__clang__)
-# define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __is_trivially_destructible(_Tp)
+#if defined(__clang__) && defined(__has_builtin)
+# if __has_builtin(__is_trivially_destructible)
+#  define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __is_trivially_destructible(_Tp)
+# else
+/* clang 3.x（如 3.8）没有 __is_trivially_destructible，但有旧拼写 */
+#  define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __has_trivial_destructor(_Tp)
+# endif
 #else
 # define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __has_trivial_destructor(_Tp)
 #endif

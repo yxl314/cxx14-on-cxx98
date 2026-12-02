@@ -307,6 +307,10 @@ template<typename T> struct is_class_type { enum { value = 1 }; };
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
+/* 注意：i386 的 long double 只有 4 字节对齐（sizeof 12），不能用它当 16 档；
+   必须显式 aligned(16)，否则 aligned_buffer<A16> 在 32 位下错位。 */
+struct move_align8   { char _M_c; } __attribute__((aligned(8)));
+struct move_align16  { char _M_c; } __attribute__((aligned(16)));
 struct move_align32  { char _M_c; } __attribute__((aligned(32)));
 struct move_align64  { char _M_c; } __attribute__((aligned(64)));
 struct move_align128 { char _M_c; } __attribute__((aligned(128)));
@@ -319,8 +323,13 @@ struct align_holder { };
 template<> struct align_holder<1> { typedef char type; };
 template<> struct align_holder<2> { typedef short type; };
 template<> struct align_holder<4> { typedef int type; };
+#if defined(__GNUC__) || defined(__clang__)
+template<> struct align_holder<8> { typedef move_align8 type; };
+template<> struct align_holder<16> { typedef move_align16 type; };
+#else
 template<> struct align_holder<8> { typedef double type; };
 template<> struct align_holder<16> { typedef long double type; };
+#endif
 #if defined(__GNUC__) || defined(__clang__)
 template<> struct align_holder<32> { typedef move_align32 type; };
 template<> struct align_holder<64> { typedef move_align64 type; };

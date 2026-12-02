@@ -150,6 +150,12 @@
  *
  * 依赖红线：这些内建是「编译器设施」，不是 glibc/libstdc++ 内部设施；GCC/Clang/
  * MinGW 均提供，不引入任何平台头。 */
+#if defined(__clang__)
+/* Clang 的 __has_builtin 对类型 trait 关键字（__is_class 等）在旧版本
+   （3.4/3.8 实测）返回 0，但它们确实是内建；这里直接按品牌给出经典集，
+   避免退化成“union 被 is_class 判真、is_union 恒 false”的近似。 */
+#define CXX14_HAS_TT_CLASSIC 1
+#endif
 #if defined(__has_builtin)
 /* ── Clang 3+ / GCC 10+：逐项精确探测 ── */
 #if __has_builtin(__is_class) && __has_builtin(__is_union)                       \
@@ -203,9 +209,9 @@
 #define CXX14_HAS_TT_TRIVIAL 1
 #define CXX14_HAS_TT_STANDARD_LAYOUT 1
 #define CXX14_HAS_TT_TRIVIALLY_COPYABLE 1
-#define CXX14_HAS_TT_CONSTRUCTIBLE 1
+/* GCC 5.4 实测没有 __is_constructible / __is_assignable（GCC 6+ 才有）；
+   这两项走纯模板近似，且不得在常量表达式里调用不存在的内建。 */
 #define CXX14_HAS_TT_TRIVIALLY_CONSTRUCTIBLE 1
-#define CXX14_HAS_TT_ASSIGNABLE 1
 #define CXX14_HAS_TT_TRIVIALLY_ASSIGNABLE 1
 #define CXX14_HAS_TT_UNDERLYING_TYPE 1
 #elif defined(__GNUC__) && __GNUC__ >= 4

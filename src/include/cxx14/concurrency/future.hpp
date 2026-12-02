@@ -318,62 +318,86 @@ struct __decay_arg<tag<_Tp> >
 // GCC: template<typename _Fn, typename... _Args>
 //       using __async_result_of = ::cxx14::detail::functional::result_of<decay<_Fn>(decay<_Args>...)>::type;
 // C++98：以 typelist 编码参数包，0~8 元特化。
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
+/* GCC 4.4 对“带默认 bool 的偏特化基类 + 嵌套 typelist”会误实例化
+   __async_result_of<_Fn, int>；旧编译器没有 clang 那个误配候选问题，
+   直接给 type（无效类型会硬错误，但不会被误实例化）。 */
+template <typename _Fn, typename _Signature>
+struct __async_result_base
+{
+  typedef typename ::cxx14::detail::functional::result_of<_Signature>::type type;
+};
+#else
+template <typename _Fn, typename _Signature,
+          bool = ::cxx14::detail::functional::_Weak_has<
+              typename decay<_Fn>::type>::value>
+struct __async_result_base
+{
+};
+
+template <typename _Fn, typename _Signature>
+struct __async_result_base<_Fn, _Signature, true>
+{
+  typedef typename ::cxx14::detail::functional::result_of<_Signature>::type type;
+};
+#endif
+
 template <typename _Fn, typename _TL>
 struct __async_result_of_impl;
 
 template <typename _Fn>
 struct __async_result_of_impl<_Fn, null_type>
+  : __async_result_base<_Fn, typename decay<_Fn>::type()>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type()>::type type;
 };
 
 
 template <typename _Fn, typename _A0>
 struct __async_result_of_impl<_Fn, typelist<_A0, null_type > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, null_type > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type)>::type type;
 };
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct __async_result_of_impl<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >
+  : __async_result_base<_Fn, typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type, typename __decay_arg<_A7>::type)>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type, typename __decay_arg<_A7>::type)>::type type;
 };
 
 } // namespace detail
@@ -403,6 +427,16 @@ struct __is_launch_policy<launch::_enum> : public true_type
 {
 };
 
+/* clang 3.4/3.8 在“返回类型里的 enable_if”上做重载决议时会把
+   async(AddOne(), 9) 误配到 async(launch, _Fn) 并推出 _Fn=int；
+   改成默认函数参数的 SFINAE 后旧 clang 也能正确处理（C++98 没有函数模板
+   默认模板实参，不能用默认模板参数绕）。 */
+template <typename _Fn>
+struct __async_enable_policy_less
+  : enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value>
+{
+};
+
 template <typename _Fn, typename _TL,
           bool = __is_launch_policy<typename decay<_Fn>::type>::value>
 struct __async_result_or_void : public __async_result_of<_Fn, _TL>
@@ -414,6 +448,16 @@ struct __async_result_or_void<_Fn, _TL, true>
 {
   typedef void type;
 };
+
+/* GCC 4.4 在函数模板返回类型里解析“嵌套 typelist 的 > >::type”有缺陷
+   （会把 _TL 误算成 int）；抽成类模板后签名只出现一层模板实参。 */
+template <typename _Fn, typename _A0>
+struct __async_res_2
+{
+  typedef typename __async_result_or_void<
+      _Fn, typelist<_A0, null_type > >::type type;
+};
+
 
 // Forward declarations.
 template <typename _Res>
@@ -435,81 +479,79 @@ future<typename __async_result_of<_Fn, null_type >::type>
 async(launch __policy, const _Fn &__fn);
 
 template <typename _Fn>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, null_type >::type> >::type
-async(const _Fn &__fn);
+future<typename __async_result_or_void<_Fn, null_type >::type>
+async(const _Fn &__fn, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0>
 future<typename __async_result_of<_Fn, typelist<_A0, null_type > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0);
 
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
 async(const _Fn &__fn, const _A0 &__a0);
+#else
+template <typename _Fn, typename _A0>
+future<typename __async_res_2<_Fn, _A0>::type>
+async(const _Fn &__fn, const _A0 &__a0, typename __async_enable_policy_less<_Fn>::type * = 0);
+#endif
 
 template <typename _Fn, typename _A0, typename _A1>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1);
 
 template <typename _Fn, typename _A0, typename _A1>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7);
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7);
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7, typename __async_enable_policy_less<_Fn>::type * = 0);
 
 inline void __throw_future_error(int __err);
 
@@ -3056,11 +3098,10 @@ async(launch __policy, const _Fn &__fn)
 }
 
 template <typename _Fn>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, null_type >::type> >::type
-async(const _Fn &__fn)
+future<typename __async_result_or_void<_Fn, null_type >::type>
+async(const _Fn &__fn, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn);
+  return async<_Fn>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn);
 }
 
 template <typename _Fn, typename _A0>
@@ -3092,6 +3133,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
   return future<__res_type>(__state);
 }
 
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
@@ -3099,6 +3141,14 @@ async(const _Fn &__fn, const _A0 &__a0)
 {
   return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0);
 }
+#else
+template <typename _Fn, typename _A0>
+future<typename __async_res_2<_Fn, _A0>::type>
+async(const _Fn &__fn, const _A0 &__a0, typename __async_enable_policy_less<_Fn>::type *)
+{
+  return async<_Fn, _A0>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0);
+}
+#endif
 
 template <typename _Fn, typename _A0, typename _A1>
 future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
@@ -3130,11 +3180,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1)
 }
 
 template <typename _Fn, typename _A0, typename _A1>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1);
+  return async<_Fn, _A0, _A1>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
@@ -3167,11 +3216,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2);
+  return async<_Fn, _A0, _A1, _A2>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
@@ -3204,11 +3252,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3);
+  return async<_Fn, _A0, _A1, _A2, _A3>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3241,11 +3288,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4);
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3278,11 +3324,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5);
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3315,11 +3360,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3352,11 +3396,10 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
-    future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type> >::type
-async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
+async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7, typename __async_enable_policy_less<_Fn>::type *)
 {
-  return async(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 

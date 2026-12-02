@@ -49,6 +49,7 @@
 # include <pthread.h>
 # include <sched.h>
 # include <time.h>
+# include <errno.h>
 #endif
 
 // 说明：GCC 的 bits/gthr.h 是**全局**名字；本库 <cxx14/...> 头会与 libstdc++
@@ -221,6 +222,34 @@ __gthread_mutex_trylock (__gthread_mutex_t *__mutex)
 }
 
 #if !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
+# if defined(__APPLE__)
+/* macOS 没有 pthread_mutex_timedlock；用 trylock + 1ms 睡眠在绝对
+   CLOCK_REALTIME 截止时间前轮询（这是平台能力缺口的标准模拟，语义仍是
+   “最多等到 deadline”，不是用 sleep 猜同步）。 */
+static inline int
+__gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
+			   const __gthread_time_t *__abs_timeout)
+{
+  if (!__gthread_active_p ())
+    return 0;
+  for (;;)
+    {
+      int __r = CXX14_GTHRW_(pthread_mutex_trylock) (__mutex);
+      if (__r != EBUSY)
+	return __r;
+      struct timespec __now;
+      clock_gettime (CLOCK_REALTIME, &__now);
+      if (__now.tv_sec > __abs_timeout->tv_sec
+	  || (__now.tv_sec == __abs_timeout->tv_sec
+	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+	return ETIMEDOUT;
+      struct timespec __nap;
+      __nap.tv_sec = 0;
+      __nap.tv_nsec = 1000000L;
+      nanosleep (&__nap, 0);
+    }
+}
+# else
 static inline int
 __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
 			   const __gthread_time_t *__abs_timeout)
@@ -230,6 +259,7 @@ __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
   else
     return 0;
 }
+# endif
 #endif
 
 static inline int
@@ -296,6 +326,12 @@ static inline int
 __gthread_recursive_mutex_destroy (__gthread_recursive_mutex_t *__mutex)
 {
   return cxx14::detail::concurrency::__gthread_mutex_destroy (__mutex);
+}
+
+static inline int
+__gthread_cond_init_function (__gthread_cond_t *__cond)
+{
+  return CXX14_GTHRW_(pthread_cond_init) (__cond, 0);
 }
 
 static inline int
@@ -416,7 +452,7 @@ __gthread_rwlock_unlock (__gthread_rwlock_t *__rwlock)
  * 平台探测口径：本库已验证的 pthread 平台（Linux/Apple/FreeBSD/Cygwin/
  * MinGW winpthreads）都提供；其它 POSIX 平台若没有，则 CXX14_GTHREAD_HAS_
  * RWLOCK_TIMED=0，shared_mutex 退化为「trylock + 让出 CPU 轮询」（B 边界）。 */
-#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) \
+#if defined(__linux__) || defined(__FreeBSD__) \
     || defined(__CYGWIN__) || defined(__MINGW32__)
 # define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1
 
@@ -432,6 +468,52 @@ __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 			      const __gthread_time_t *__abs_timeout)
 {
   return CXX14_GTHRW_(pthread_rwlock_timedwrlock) (__rwlock, __abs_timeout);
+}
+#elif defined(__APPLE__)
+# define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1
+/* macOS 也没有 pthread_rwlock_timed*；同样按绝对 deadline 轮询 trylock。 */
+static inline int
+__gthread_rwlock_timedrdlock (__gthread_rwlock_t *__rwlock,
+			      const __gthread_time_t *__abs_timeout)
+{
+  for (;;)
+    {
+      int __r = CXX14_GTHRW_(pthread_rwlock_tryrdlock) (__rwlock);
+      if (__r != EBUSY)
+	return __r;
+      struct timespec __now;
+      clock_gettime (CLOCK_REALTIME, &__now);
+      if (__now.tv_sec > __abs_timeout->tv_sec
+	  || (__now.tv_sec == __abs_timeout->tv_sec
+	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+	return ETIMEDOUT;
+      struct timespec __nap;
+      __nap.tv_sec = 0;
+      __nap.tv_nsec = 1000000L;
+      nanosleep (&__nap, 0);
+    }
+}
+
+static inline int
+__gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
+			      const __gthread_time_t *__abs_timeout)
+{
+  for (;;)
+    {
+      int __r = CXX14_GTHRW_(pthread_rwlock_trywrlock) (__rwlock);
+      if (__r != EBUSY)
+	return __r;
+      struct timespec __now;
+      clock_gettime (CLOCK_REALTIME, &__now);
+      if (__now.tv_sec > __abs_timeout->tv_sec
+	  || (__now.tv_sec == __abs_timeout->tv_sec
+	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+	return ETIMEDOUT;
+      struct timespec __nap;
+      __nap.tv_sec = 0;
+      __nap.tv_nsec = 1000000L;
+      nanosleep (&__nap, 0);
+    }
 }
 #else
 # define CXX14_GTHREAD_HAS_RWLOCK_TIMED 0
@@ -503,6 +585,12 @@ __gthread_getspecific (__gthread_key_t __key CXX14_UNUSED)
 static inline int
 __gthread_setspecific (__gthread_key_t __key CXX14_UNUSED,
 		       const void *__v CXX14_UNUSED)
+{
+  return 0;
+}
+
+static inline int
+__gthread_mutex_init_function (__gthread_mutex_t *__mutex CXX14_UNUSED)
 {
   return 0;
 }
@@ -593,6 +681,12 @@ __gthread_self (void)
 
 static inline int
 __gthread_yield (void)
+{
+  return 0;
+}
+
+static inline int
+__gthread_cond_init_function (__gthread_cond_t *__cond CXX14_UNUSED)
 {
   return 0;
 }

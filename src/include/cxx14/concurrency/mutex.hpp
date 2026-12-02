@@ -1099,15 +1099,27 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
 struct once_flag
 {
  public:
-  typedef detail::concurrency::__gthread_once_t __native_type;
-  // 实现细节：GCC 为 private + friend call_once；C++98 的 9 个定长
-  // call_once 重载经 __once_detail::_M_run 访问，公开本成员避免散落
-  // friend 声明（不属于公开接口承诺）。
-  __native_type _M_once;
+  typedef detail::concurrency::__gthread_mutex_t __native_type;
+  // 实现细节：不使用 pthread_once——glibc 2.12 i386 上 callable 抛异常穿过
+  // pthread_once 会把 once 控制字留在“进行中”，第二次调用永久死锁；而 C++14
+  // 明确要求异常后重试。这里改为 mutex+cond 的三态机（0=未执行，1=执行中，
+  // 2=已完成），异常时回滚到 0 并唤醒等待者，语义与标准一致且跨运行库可靠。
+  __native_type _M_mutex;
+  detail::concurrency::__gthread_cond_t _M_cond;
+  int _M_state;
 
   once_flag() throw()
-    : _M_once(CXX14_GTHREAD_ONCE_INIT)
-  { }
+    : _M_state(0)
+  {
+    detail::concurrency::__gthread_mutex_init_function(&_M_mutex);
+    detail::concurrency::__gthread_cond_init_function(&_M_cond);
+  }
+
+  ~once_flag()
+  {
+    detail::concurrency::__gthread_cond_destroy(&_M_cond);
+    detail::concurrency::__gthread_mutex_destroy(&_M_mutex);
+  }
 
   once_flag(const once_flag &);
   once_flag &operator=(const once_flag &);
@@ -1151,46 +1163,40 @@ struct _Callable_base
   virtual void _M_run() = 0;
 };
 
-// GCC C++14 用 __thread void* __once_callable；C++98 用 gthread TLS key
-// 保存当前线程的 callable（等价语义，避免全局状态串线）。
-inline detail::concurrency::__gthread_key_t &
-_M_key_storage()
-{
-  static detail::concurrency::__gthread_key_t __key;
-  return __key;
-}
-
-inline void
-_M_key_init()
-{
-  detail::concurrency::__gthread_key_create(&_M_key_storage(), 0);
-}
-
-inline detail::concurrency::__gthread_key_t &
-_M_key()
-{
-  static detail::concurrency::__gthread_once_t __once = CXX14_GTHREAD_ONCE_INIT;
-  detail::concurrency::__gthread_once(&__once, &_M_key_init);
-  return _M_key_storage();
-}
-
-inline void
-_M_proxy()
-{
-  _Callable_base *__p = static_cast<_Callable_base *>(
-    detail::concurrency::__gthread_getspecific(_M_key()));
-  if (__p)
-    __p->_M_run();
-}
-
 inline void
 _M_run(once_flag &__once, _Callable_base &__callable)
 {
-  detail::concurrency::__gthread_setspecific(_M_key(), &__callable);
-  int __e = detail::concurrency::__gthread_once(&__once._M_once, &_M_proxy);
-  detail::concurrency::__gthread_setspecific(_M_key(), 0);
-  if (__e)
-    __throw_system_error(__e);
+  detail::concurrency::__gthread_mutex_t *__m = &__once._M_mutex;
+  detail::concurrency::__gthread_cond_t *__c = &__once._M_cond;
+
+  detail::concurrency::__gthread_mutex_lock(__m);
+  while (__once._M_state == 1)
+    detail::concurrency::__gthread_cond_wait(__c, __m);
+  if (__once._M_state == 2)
+    {
+      detail::concurrency::__gthread_mutex_unlock(__m);
+      return;
+    }
+  __once._M_state = 1;
+  detail::concurrency::__gthread_mutex_unlock(__m);
+
+  try
+    {
+      __callable._M_run();
+    }
+  catch (...)
+    {
+      detail::concurrency::__gthread_mutex_lock(__m);
+      __once._M_state = 0;      // 回滚，允许后续调用重试
+      detail::concurrency::__gthread_cond_broadcast(__c);
+      detail::concurrency::__gthread_mutex_unlock(__m);
+      throw;
+    }
+
+  detail::concurrency::__gthread_mutex_lock(__m);
+  __once._M_state = 2;
+  detail::concurrency::__gthread_cond_broadcast(__c);
+  detail::concurrency::__gthread_mutex_unlock(__m);
 }
 
 template <typename _Callable>

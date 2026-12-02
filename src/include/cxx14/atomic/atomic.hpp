@@ -163,7 +163,11 @@
 #if defined(CXX14_HAS_ATOMIC_BUILTINS)
   /* 允许构建方显式覆盖。 */
 #elif defined(__clang__)
-# if CXX14_HAS_BUILTIN(__atomic_load_n) \
+# if defined(__i386__) && __clang_major__ < 4
+/* clang 3.x 在 i386 上没有 8 字节 __atomic 的代码生成（报
+   “cannot compile this atomic library call yet”），退回 __sync 后端。 */
+#  define CXX14_HAS_ATOMIC_BUILTINS 0
+# elif CXX14_HAS_BUILTIN(__atomic_load_n) \
   && CXX14_HAS_BUILTIN(__atomic_store_n) \
   && CXX14_HAS_BUILTIN(__atomic_exchange_n) \
   && CXX14_HAS_BUILTIN(__atomic_compare_exchange_n) \
@@ -188,7 +192,7 @@
 #elif CXX14_HAS_ATOMIC_BUILTINS \
       && (CXX14_HAS_BUILTIN(__atomic_always_lock_free) \
           || (defined(__GNUC__) && !defined(__clang__) \
-              && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 407)))
+              && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 700)))
 # define CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE 1
 #else
 # define CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE 0

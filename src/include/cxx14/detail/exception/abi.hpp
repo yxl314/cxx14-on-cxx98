@@ -474,27 +474,52 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 //   * current_exception：返回 non-trivial 类型 → sret（RDI = 返回缓冲地址）
 //   * rethrow_exception：按值传递 non-trivial 类型 → 实参按引用传递（RDI = 对象地址）
 //   * 拷贝构造/析构/__cxa_exception_type：成员函数（this 在 RDI）
+#if defined(__MINGW32__) && !defined(__x86_64__)
+# define CXX14_DETAIL_HOST_EP_THIS __attribute__((__thiscall__))
+#else
+# define CXX14_DETAIL_HOST_EP_THIS
+#endif
+
+// MinGW 32 位 PE 对 cdecl 外部符号有额外的前导下划线；__asm__ 给出的是
+// 精确汇编名，必须补上，否则链接器找不到 libstdc++ 里的 C1/D1（64 位 PE
+// 无此前缀）。
+#if defined(__MINGW32__) && !defined(__x86_64__)
+# define CXX14_DETAIL_HOST_EP_ASM(s) "_" s
+#else
+# define CXX14_DETAIL_HOST_EP_ASM(s) s
+#endif
+
 // 因此无需知道宿主内部类型名/布局，只依赖其导出的带版本 ABI 符号。
 // ---------------------------------------------------------------------------
+#if defined(__i386__) && !defined(_WIN32) && (defined(__GNUC__) || defined(__clang__))
+/* i386 SysV：返回非平凡类的函数由**被调用方**弹出隐藏返回指针
+   （libstdc++.so 的 current_exception 以 ret $4 返回）。这里必须用
+   callee-pops 约定声明，否则调用方再清一次栈会把 esp 弄错（clang 32 位
+   实测在宿主 __cxa_exception_type 中崩溃）。x86_64 无此问题。 */
+__attribute__((__stdcall__))
+#endif
 void
 __host_current_exception(void *__ret)
-  __asm__("_ZSt17current_exceptionv");
+  __asm__(CXX14_DETAIL_HOST_EP_ASM("_ZSt17current_exceptionv"));
 
 void
 __host_rethrow_exception(void *__ep)
-  __asm__("_ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE");
+  __asm__(CXX14_DETAIL_HOST_EP_ASM("_ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE"));
 
+CXX14_DETAIL_HOST_EP_THIS
 void
 __host_exception_ptr_copy_construct(void *__this, const void *__src)
-  __asm__("_ZNSt15__exception_ptr13exception_ptrC1ERKS0_");
+  __asm__(CXX14_DETAIL_HOST_EP_ASM("_ZNSt15__exception_ptr13exception_ptrC1ERKS0_"));
 
+CXX14_DETAIL_HOST_EP_THIS
 void
 __host_exception_ptr_destroy(void *__this)
-  __asm__("_ZNSt15__exception_ptr13exception_ptrD1Ev");
+  __asm__(CXX14_DETAIL_HOST_EP_ASM("_ZNSt15__exception_ptr13exception_ptrD1Ev"));
 
+CXX14_DETAIL_HOST_EP_THIS
 const ::std::type_info *
 __host_exception_ptr_type(const void *__this)
-  __asm__("_ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv");
+  __asm__(CXX14_DETAIL_HOST_EP_ASM("_ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv"));
 #endif
 
 } // namespace exception

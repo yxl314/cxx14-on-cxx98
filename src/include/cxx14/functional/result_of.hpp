@@ -619,76 +619,90 @@ struct _Weak_result_type_or_void<_Tp, true>
 template <typename _Signature>
 struct result_of;
 
+/* 无 result_type 时让 result_of<...> 干净地“没有 type”，而不是在类体里
+   硬错误：旧 clang（3.8）会把 async(AddOne(), 9) 误当成 policy 重载的候选，
+   并实例化其返回类型；这里保持可被 SFINAE 丢弃。 */
+template <bool, typename _F>
+struct result_of_weak_base
+{
+};
+
+template <typename _F>
+struct result_of_weak_base<true, _F>
+{
+  typedef typename _Weak_result_type<_F>::result_type type;
+};
+
 template <typename _F>
 struct result_of<_F()>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1>
 struct result_of<_F(_A1)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2>
 struct result_of<_F(_A1, _A2)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3>
 struct result_of<_F(_A1, _A2, _A3)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3, typename _A4>
 struct result_of<_F(_A1, _A2, _A3, _A4)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct result_of<_F(_A1, _A2, _A3, _A4, _A5)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct result_of<_F(_A1, _A2, _A3, _A4, _A5, _A6)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct result_of<_F(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 template <typename _F, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct result_of<_F(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
-    : public _Weak_result_type<typename remove_reference<_F>::type>
+    : public result_of_weak_base<
+          _Weak_has<typename remove_reference<_F>::type>::value,
+          typename remove_reference<_F>::type>
 {
-  typedef typename _Weak_result_type<
-      typename remove_reference<_F>::type>::result_type type;
 };
 
 } // namespace functional

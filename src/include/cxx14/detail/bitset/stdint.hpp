@@ -54,6 +54,11 @@ namespace cxx14
 namespace detail
 {
 
+#if defined(__GNUC__) && !defined(__clang__) \
+    && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wlong-long"
+#endif
 CXX14_DETAIL_STDINT_EXT typedef __INT8_TYPE__ int8_t;
 CXX14_DETAIL_STDINT_EXT typedef __INT16_TYPE__ int16_t;
 CXX14_DETAIL_STDINT_EXT typedef __INT32_TYPE__ int32_t;
@@ -88,6 +93,10 @@ CXX14_DETAIL_STDINT_EXT typedef __UINTMAX_TYPE__ uintmax_t;
 
 } // namespace detail
 } // namespace cxx14
+#if defined(__GNUC__) && !defined(__clang__) \
+    && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+# pragma GCC diagnostic pop
+#endif
 
 #undef CXX14_DETAIL_STDINT_EXT
 

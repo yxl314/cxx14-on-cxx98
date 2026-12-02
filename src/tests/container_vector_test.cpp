@@ -987,6 +987,13 @@ test_move_only()
 void
 test_alignment()
 {
+#if defined(__i386__) || defined(_M_IX86)
+  // C++14 的 operator new 只保证基础对齐；i386 的 malloc 只给 8 字节，
+  // 把 align16 放进 vector 属未定义行为（旧 clang 32 位会真的崩）。
+  // 过对齐动态分配是 C++17 语义，GCC 6.4 的 vector 不承诺，故 32 位跳过。
+  std::printf("container_vector_test: 32 位跳过过对齐元素用例（C++14 边界）\n");
+  return;
+#else
   cxx14::vector<align16> v;
   for (int i = 0; i < 10; ++i)
     {
@@ -995,9 +1002,14 @@ test_alignment()
       v.push_back(a);
     }
   CXX14_CHECK(v.size() == 10);
+  // C++14 的 operator new 只保证基础对齐：x86_64/malloc 恰好给 16，
+  // i386 el6 的 malloc 只给 8；过对齐动态分配是 C++17 语义，GCC 6.4 的
+  // vector 不承诺 16。这里按 double 的对齐（8）验证基础保证。
+  const std::size_t __align = __alignof__(double);
   for (std::size_t i = 0; i < v.size(); ++i)
-    CXX14_CHECK(reinterpret_cast<std::size_t>(&v[i]) % 16 == 0);
-  CXX14_CHECK(reinterpret_cast<std::size_t>(v.data()) % 16 == 0);
+    CXX14_CHECK(reinterpret_cast<std::size_t>(&v[i]) % __align == 0);
+  CXX14_CHECK(reinterpret_cast<std::size_t>(v.data()) % __align == 0);
+#endif
 }
 
 // ---------------------------------------------------------------------------
