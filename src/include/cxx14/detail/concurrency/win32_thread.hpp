@@ -27,21 +27,24 @@
 // ===========================================================================
 // 原语映射与语义边界（逐条与 pthread 对照）
 // ===========================================================================
-//   mutex / recursive_mutex   CRITICAL_SECTION（**递归**语义；pthread 的普通
-//                             mutex 是错误检查型/未定义递归，Windows 的
-//                             CRITICAL_SECTION 本身可重入。这是平台固有差异：
-//                             本库的 mutex 递归加锁在 Win32 后端**不会**死锁，
-//                             属更宽松的行为，文档化）。
-//   condition_variable        CONDITION_VARIABLE + SleepConditionVariableCS /
+//   mutex                     SRWLOCK（**非递归**，与 pthread 默认 mutex 一致：
+//                             同线程重复 lock 死锁、trylock 返回 EBUSY；零值
+//                             静态初始化 ⇒ CXX14_GTHREAD_MUTEX_INIT 可用）。
+//                             条件变量用 SleepConditionVariableSRW 搭配。
+//   recursive_mutex           CRITICAL_SECTION（可重入，等价 pthread 的
+//                             PTHREAD_MUTEX_RECURSIVE；无静态初始化器，只能
+//                             走 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION）。
+//   condition_variable        CONDITION_VARIABLE + SleepConditionVariableSRW /
+//                             SleepConditionVariableCS（仅递归 mutex 用）/
 //                             WakeConditionVariable / WakeAllConditionVariable。
 //                             等待返回时临界区按 Win32 契约重新持有（与
 //                             pthread_cond_wait 一致）；可能虚假唤醒（与
 //                             pthread 一致，标准允许）。
 //   thread                    _beginthreadex（CRT 线程初始化：locale/TLS/exit
 //                             回调）+ 句柄等待 join；detach 关闭句柄。
-//                             线程返回值是 32 位（Win32 32/64 位同口径），
-//                             x64 上 void* 返回值被截断——文档化（本库
-//                             thread 模块 join 不取返回值，无实际影响）。
+//                             完整 void* 返回值经**线程记录结构**（引用计数）
+//                             回传：Win32 线程退出码只有 32 位，x64 的指针不能
+//                             直接走退出码；join 从记录读完整指针。
 //   once_flag / call_once     InitOnceExecuteOnce 的**异常语义不满足** C++14
 //                             的「callable 抛异常后必须可重试」——MSDN 明确
 //                             回调抛异常时初始化单元保持"进行中"，其它线程
@@ -58,8 +61,9 @@
 //   timedlock / timedwait     Win32 没有「带超时的临界区/条件变量」绝对时间
 //                             接口：**绝对 deadline（CLOCK_REALTIME 语义 =
 //                             system_clock 墙钟）→ 相对毫秒**换算后交给
-//                             SleepConditionVariableCS；临界区 timedlock 用
-//                             TryEnterCriticalSection + Sleep(1) 轮询。语义
+//                             SleepConditionVariableSRW；timedlock 用
+//                             TryAcquireSRWLockExclusive / TryEnterCriticalSection
+//                             + Sleep(1) 轮询。语义
 //                             「不早于 deadline 放弃、可能晚于 deadline 返回」
 //                             （B 边界：系统时间被调整时等待长度会偏离请求值，
 //                             与 pthread_mutex_timedlock 的 CLOCK_REALTIME
@@ -80,10 +84,10 @@
 //     catch(...) + std::terminate，故对外语义仍与 GCC 一致）。
 //   * rwlock 无自死锁检测（EDEADLK 不返回）：同线程读锁后再写锁会死等，
 //     与 pthread_rwlock 默认（非 ERRORCHECK）行为一致。
-//   * condition_variable + 递归临界区：SleepConditionVariableCS 对递归持有的
-//     CRITICAL_SECTION 的释放/恢复次数由系统定义（MSDN 未承诺按递归计数
-//     释放），本库的 condition_variable（非 any）只与普通 mutex 搭配，
-//     condition_variable_any 用 shared_ptr<mutex>，不触发该边界；文档化。
+//   * condition_variable 只与普通 mutex（SRWLOCK）搭配（SleepConditionVariableSRW）；
+//     __gthread_cond_wait_recursive 与递归 mutex（CRITICAL_SECTION）搭配
+//     （SleepConditionVariableCS）。对递归持有的临界区，系统释放/恢复次数
+//     未按递归计数承诺，属库内非公开边界（公共 condition_variable 不触发）。
 //   * 全局 once 状态机锁/条件变量是**进程级**（inline 函数静态对象跨 TU 唯一），
 //     只用于 __gthread_once，不同 once_flag 之间共享同一把锁（串行化开销，
 //     语义正确）。
@@ -143,20 +147,22 @@ namespace concurrency
    in gthr.h for details. */
 #define CXX14_GTHREAD_HAS_COND	1
 
-// 本后端提供 __gthread_mutex_init_function / __gthread_cond_init_function 等
-// 动态初始化函数：CXX14_GTHREAD_*_INIT_FUNCTION 被 mutex.hpp 当**函数名**在
+// 普通 mutex 用 SRWLOCK（零值即未持有），故同时提供静态初始化器与动态初始化
+// 函数；recursive_mutex 用 CRITICAL_SECTION（必须运行期初始化，只有函数）。
+// CXX14_GTHREAD_*_INIT_FUNCTION 被 mutex.hpp 当**函数名**在
 // cxx14::__mutex_detail 命名空间里展开，故宏必须带全限定名（pthread 后端在
 // glibc 上走 PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP 静态初始化分支，不会
-// 展开这个宏；Win32 后端没有静态初始化器，必须走函数分支）。
+// 展开这个宏；Win32 后端的 recursive_mutex 必须走函数分支）。
+#define CXX14_GTHREAD_MUTEX_INIT SRWLOCK_INIT
 #define CXX14_GTHREAD_MUTEX_INIT_FUNCTION \
   ::cxx14::detail::concurrency::__gthread_mutex_init_function
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION \
   ::cxx14::detail::concurrency::__gthread_recursive_mutex_init_function
 
+// 条件变量是零值可用的无状态原语：静态初始化器可直用。
+#define CXX14_GTHREAD_COND_INIT CONDITION_VARIABLE_INIT
+
 // 三态状态机的静态初始化：{ 0 } = 未执行。
-#define CXX14_GTHREAD_MUTEX_INIT { 0 }
-#define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT { 0 }
-#define CXX14_GTHREAD_COND_INIT { 0 }
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
 // __gthread_time_t = struct timespec（绝对 CLOCK_REALTIME 语义）。
@@ -213,12 +219,14 @@ __gthread_remaining_ms (unsigned long long __now_100ns,
 // ===========================================================================
 // 2. mutex / recursive_mutex
 //
-// Windows 的 CRITICAL_SECTION 本身可重入（同一线程重复进入计数），因此普通
-// mutex 与 recursive_mutex 共用同一实现：recursive 语义天然满足；普通 mutex
-// 的递归加锁在 Win32 上**不会**像 pthread 默认实现那样死锁/未定义——这是
-// 平台更宽松的行为（文档化，不伪造错误）。
+// 两个类型用不同原生对象，分别对齐 pthread 的两种 mutex 语义：
+//   * 普通 mutex = SRWLOCK（独占、**非递归**）：与 pthread 默认 mutex 一致
+//     （同线程二次 lock 死锁、trylock 返回 EBUSY）。SRWLOCK 零值即"未持有"，
+//     因此支持零值静态初始化（CXX14_GTHREAD_MUTEX_INIT = SRWLOCK_INIT）。
+//   * recursive_mutex = CRITICAL_SECTION（可重入计数），等价 pthread 的
+//     PTHREAD_MUTEX_RECURSIVE；没有静态初始化器 → 走 INIT_FUNCTION。
 // ===========================================================================
-typedef CRITICAL_SECTION __gthread_mutex_t;
+typedef SRWLOCK __gthread_mutex_t;
 typedef CRITICAL_SECTION __gthread_recursive_mutex_t;
 
 static inline int
@@ -230,15 +238,92 @@ __gthread_active_p (void)
 static inline int
 __gthread_mutex_init_function (__gthread_mutex_t *__mutex)
 {
-  // 语义差异：pthread_mutex_init 失败返回 ENOMEM；InitializeCriticalSection
-  // 自 Vista 起只在极低内存时抛 STATUS_NO_MEMORY 异常，没有错误返回值。
-  // 本实现返回 0（成功），失败由之后的 EnterCriticalSection 的异常通道暴露。
-  InitializeCriticalSection (__mutex);
+  // SRWLOCK 零值即为未持有状态；InitializeSRWLock 显式置零，语义等价于
+  // pthread_mutex_init 的"未加锁、非递归"默认属性。
+  InitializeSRWLock (__mutex);
   return 0;
 }
 
 static inline int
 __gthread_mutex_destroy (__gthread_mutex_t *__mutex)
+{
+  // SRWLOCK 不需要销毁；保持 pthread 接口形状。
+  (void) __mutex;
+  return 0;
+}
+
+static inline int
+__gthread_mutex_lock (__gthread_mutex_t *__mutex)
+{
+  AcquireSRWLockExclusive (__mutex);
+  return 0;
+}
+
+static inline int
+__gthread_mutex_trylock (__gthread_mutex_t *__mutex)
+{
+  // pthread 口径：0 = 获得，EBUSY = 忙（含同线程重复 trylock：非递归语义）。
+  return TryAcquireSRWLockExclusive (__mutex) ? 0 : EBUSY;
+}
+
+static inline int
+__gthread_mutex_unlock (__gthread_mutex_t *__mutex)
+{
+  ReleaseSRWLockExclusive (__mutex);
+  return 0;
+}
+
+// 绝对 CLOCK_REALTIME 超时：TryAcquireSRWLockExclusive + Sleep(1) 轮询。
+// 语义：不早于 deadline 放弃；可能晚于 deadline 返回（Sleep 粒度 ~1ms，
+// 系统负载高时更晚）。与 pthread_mutex_timedlock 的 CLOCK_REALTIME 前提一致。
+static inline int
+__gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
+			   const __gthread_time_t *__abs_timeout)
+{
+  for (;;)
+    {
+      if (TryAcquireSRWLockExclusive (__mutex))
+	return 0;
+      const unsigned long long __now = __gthread_now_100ns ();
+      const DWORD __ms = __gthread_remaining_ms (__now, __abs_timeout);
+      if (__ms == 0)
+	return ETIMEDOUT;
+      Sleep (__ms > 1 ? 1 : __ms);
+    }
+}
+
+static inline int
+__gthread_recursive_mutex_init_function (__gthread_recursive_mutex_t *__mutex)
+{
+  // 语义差异：pthread_mutex_init 失败返回 ENOMEM；InitializeCriticalSection
+  // 自 Vista 起只在极低内存时抛 STATUS_NO_MEMORY 异常，没有错误返回值。
+  InitializeCriticalSection (__mutex);
+  return 0;
+}
+
+static inline int
+__gthread_recursive_mutex_lock (__gthread_recursive_mutex_t *__mutex)
+{
+  EnterCriticalSection (__mutex);
+  return 0;
+}
+
+static inline int
+__gthread_recursive_mutex_trylock (__gthread_recursive_mutex_t *__mutex)
+{
+  // 递归 mutex 的 trylock 在同线程已持有时成功（pthread 递归 mutex 同语义）。
+  return TryEnterCriticalSection (__mutex) ? 0 : EBUSY;
+}
+
+static inline int
+__gthread_recursive_mutex_unlock (__gthread_recursive_mutex_t *__mutex)
+{
+  LeaveCriticalSection (__mutex);
+  return 0;
+}
+
+static inline int
+__gthread_recursive_mutex_destroy (__gthread_recursive_mutex_t *__mutex)
 {
   // 未持有却 DeleteCriticalSection 是未定义行为；pthread 同样要求解锁后销毁。
   DeleteCriticalSection (__mutex);
@@ -246,62 +331,8 @@ __gthread_mutex_destroy (__gthread_mutex_t *__mutex)
 }
 
 static inline int
-__gthread_mutex_lock (__gthread_mutex_t *__mutex)
-{
-  EnterCriticalSection (__mutex);
-  return 0;
-}
-
-static inline int
-__gthread_mutex_trylock (__gthread_mutex_t *__mutex)
-{
-  // pthread 口径：0 = 获得，EBUSY = 忙。
-  return TryEnterCriticalSection (__mutex) ? 0 : EBUSY;
-}
-
-static inline int
-__gthread_mutex_unlock (__gthread_mutex_t *__mutex)
-{
-  LeaveCriticalSection (__mutex);
-  return 0;
-}
-
-static inline int
-__gthread_recursive_mutex_init_function (__gthread_recursive_mutex_t *__mutex)
-{
-  return __gthread_mutex_init_function (__mutex);
-}
-
-static inline int
-__gthread_recursive_mutex_lock (__gthread_recursive_mutex_t *__mutex)
-{
-  return __gthread_mutex_lock (__mutex);
-}
-
-static inline int
-__gthread_recursive_mutex_trylock (__gthread_recursive_mutex_t *__mutex)
-{
-  return __gthread_mutex_trylock (__mutex);
-}
-
-static inline int
-__gthread_recursive_mutex_unlock (__gthread_recursive_mutex_t *__mutex)
-{
-  return __gthread_mutex_unlock (__mutex);
-}
-
-static inline int
-__gthread_recursive_mutex_destroy (__gthread_recursive_mutex_t *__mutex)
-{
-  return __gthread_mutex_destroy (__mutex);
-}
-
-// 绝对 CLOCK_REALTIME 超时：TryEnterCriticalSection + Sleep(1) 轮询。
-// 语义：不早于 deadline 放弃；可能晚于 deadline 返回（Sleep 粒度 ~1ms，
-// 系统负载高时更晚）。与 pthread_mutex_timedlock 的 CLOCK_REALTIME 前提一致。
-static inline int
-__gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
-			   const __gthread_time_t *__abs_timeout)
+__gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *__mutex,
+				     const __gthread_time_t *__abs_timeout)
 {
   for (;;)
     {
@@ -315,19 +346,14 @@ __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
     }
 }
 
-static inline int
-__gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *__mutex,
-				     const __gthread_time_t *__abs_timeout)
-{
-  return __gthread_mutex_timedlock (__mutex, __abs_timeout);
-}
-
 // ===========================================================================
 // 3. condition_variable
 //
 // CONDITION_VARIABLE 是**无状态**（不需初始化/销毁）的 Win32 原语：
-//   * 与 CRITICAL_SECTION 搭配用 SleepConditionVariableCS（等待返回时临界区
-//     已重新持有，与 pthread_cond_wait 一致）；
+//   * 普通 mutex（SRWLOCK）搭配 SleepConditionVariableSRW；
+//   * 递归 mutex（CRITICAL_SECTION）搭配 SleepConditionVariableCS（仅供
+//     __gthread_cond_wait_recursive 使用）；
+//   * 等待返回时被搭配的锁已重新持有（与 pthread_cond_wait 一致）；
 //   * 非超时等待用 INFINITE；超时等待把绝对 deadline 换算成剩余毫秒。
 // 可能虚假唤醒（标准允许；所有 wait 调用点都在谓词循环里）。
 // ===========================================================================
@@ -367,9 +393,9 @@ static inline int
 __gthread_cond_wait (__gthread_cond_t *__cond,
 		     __gthread_mutex_t *__mutex)
 {
-  if (!SleepConditionVariableCS (__cond, __mutex, INFINITE))
+  if (!SleepConditionVariableSRW (__cond, __mutex, INFINITE, 0))
     {
-      // INFINITE 不会超时；失败只可能是句柄/参数错误。
+      // INFINITE 不会超时；失败只可能是参数/状态错误。
       return GetLastError () == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
     }
   return 0;
@@ -383,12 +409,12 @@ __gthread_cond_timedwait (__gthread_cond_t *__cond,
   const unsigned long long __now = __gthread_now_100ns ();
   const DWORD __ms = __gthread_remaining_ms (__now, __abs_timeout);
   // deadline 已过：立即返回 ETIMEDOUT（pthread 语义：仍重新持有 mutex——
-  // 调用点进来时持有，这里直接返回，临界区未被释放，语义正确）。
+  // 调用点进来时持有，这里直接返回，锁未被释放，语义正确）。
   if (__ms == 0)
     return ETIMEDOUT;
-  if (!SleepConditionVariableCS (__cond, __mutex, __ms))
+  if (!SleepConditionVariableSRW (__cond, __mutex, __ms, 0))
     {
-      // 超时返回时临界区已重新持有（Win32 契约），调用方可直接用锁。
+      // 超时返回时锁已重新持有（Win32 契约），调用方可直接用锁。
       return GetLastError () == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
     }
   return 0;
@@ -398,7 +424,9 @@ static inline int
 __gthread_cond_wait_recursive (__gthread_cond_t *__cond,
 			       __gthread_recursive_mutex_t *__mutex)
 {
-  return __gthread_cond_wait (__cond, __mutex);
+  if (!SleepConditionVariableCS (__cond, __mutex, INFINITE))
+    return GetLastError () == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
+  return 0;
 }
 
 // ===========================================================================
@@ -562,14 +590,21 @@ __gthread_setspecific (__gthread_key_t __key, const void *__ptr)
 //   * 隐式转换到 HANDLE：保持 `thread::native_handle() != 0` 这类写法可用
 //     （0 是空指针常量）；hash<thread::id> 由 thread.hpp 改为哈希 _M_id。
 // ===========================================================================
+// 线程启动/返回记录（定义见下节）：保存 callable 参数、返回值与引用计数。
+// 前向声明即可——__gthread_t 只按指针持有它。
+struct __gthread_thread_record;
+
 struct __gthread_t
 {
   HANDLE _M_handle;		// 线程句柄（join/detach 负责关闭；NULL = 无线程）
   unsigned long _M_id;		// GetCurrentThreadId；0 = 无线程
+  // 未 join/detach 前持有线程记录（用于取回完整 void* 返回值——Win32 线程
+  // 退出码只有 32 位，x64 的指针必须经记录回传）。join/detach 后置 0。
+  __gthread_thread_record *_M_state;
 
-  __gthread_t () : _M_handle (0), _M_id (0) { }
+  __gthread_t () : _M_handle (0), _M_id (0), _M_state (0) { }
   __gthread_t (HANDLE __handle, unsigned long __id)
-    : _M_handle (__handle), _M_id (__id) { }
+    : _M_handle (__handle), _M_id (__id), _M_state (0) { }
 
   operator HANDLE () const { return _M_handle; }
 };
@@ -597,11 +632,30 @@ operator< (const __gthread_t &__x, const __gthread_t &__y)
 
 // 线程启动状态：_beginthreadex 只接受 __stdcall 的 unsigned (*)(void*)，
 // 而 gthread API 是 void* (*)(void*)，用记录结构 + 蹦床转换。
+//
+// 记录同时负责**回传完整 void* 返回值**：Win32 线程退出码只有 32 位，x64 上
+// pthread_join 的 void* 返回值无法直接走退出码。记录用原子引用计数管理生命
+// 周期（创建者 + 线程自身各一份）：join/detach 释放创建者引用，线程退出时
+// 释放自身引用，最后一支负责 delete——detach 与线程退出并发也安全。
 struct __gthread_thread_record
 {
   void *(*_M_func) (void *);
   void *_M_arg;
+  void *_M_ret;
+  volatile LONG _M_refs;
+
+  __gthread_thread_record (void *(*__func) (void *), void *__arg)
+    : _M_func (__func), _M_arg (__arg), _M_ret (0), _M_refs (2)
+  {
+  }
 };
+
+static inline void
+__gthread_thread_record_release (__gthread_thread_record *__rec)
+{
+  if (__rec && InterlockedDecrement (&__rec->_M_refs) == 0)
+    delete __rec;
+}
 
 static inline unsigned __stdcall
 __gthread_thread_trampoline (void *__arg)
@@ -615,16 +669,20 @@ __gthread_thread_trampoline (void *__arg)
     }
   catch (...)
     {
-      // 未捕获异常：释放状态后 0 退出（不 terminate 进程——thread 模块自己
-      // 的 execute_native_thread_routine 已 catch(...) + terminate，对外语义
-      // 与 GCC 一致；这里是后端的防御性边界）。
-      delete __rec;
+      // 未捕获异常：记录返回值 0 并释放自身引用后 0 退出（不 terminate 进程——
+      // thread 模块自己的 execute_native_thread_routine 已 catch(...) +
+      // terminate，对外语义与 GCC 一致；这里是后端的防御性边界）。
+      __rec->_M_ret = 0;
+      __gthread_thread_record_release (__rec);
       _endthreadex (0);
     }
-  delete __rec;
-  // Win32 线程返回值是 32 位：x64 上 void* 被截断（文档化；thread 模块
-  // join 不取返回值，无实际影响）。返回后 CRT 会以该值调用 _endthreadex。
-  return static_cast<unsigned> (reinterpret_cast<UINT_PTR> (__ret));
+  __rec->_M_ret = __ret;
+  // 线程退出码保持低 32 位（给直接用 native handle 的调用方）；完整 void*
+  // 由 join 从记录读取。
+  const unsigned __code
+    = static_cast<unsigned> (reinterpret_cast<UINT_PTR> (__ret));
+  __gthread_thread_record_release (__rec);
+  return __code;
 }
 
 static inline int
@@ -633,27 +691,31 @@ __gthread_create (__gthread_t *__threadid, void *(*__func) (void *),
 {
   if (!__threadid || !__func)
     return EINVAL;
-  __gthread_thread_record *__rec = new (std::nothrow) __gthread_thread_record;
+  __gthread_thread_record *__rec = new (std::nothrow) __gthread_thread_record (
+      __func, __args);
   if (!__rec)
     return EAGAIN;
-  __rec->_M_func = __func;
-  __rec->_M_arg = __args;
   const UINT_PTR __handle
     = _beginthreadex (0, 0, &__gthread_thread_trampoline, __rec, 0, 0);
   if (!__handle)
     {
       const int __err = errno;
-      delete __rec;
+      __rec->_M_refs = 1;	// 只有创建者引用需要释放
+      __gthread_thread_record_release (__rec);
       return __err ? __err : EAGAIN;
     }
   const DWORD __id = GetThreadId (reinterpret_cast<HANDLE> (__handle));
   if (__id == 0)
     {
-      // GetThreadId 失败（Vista+ 不应发生）：回收句柄，按失败返回。
+      // GetThreadId 失败（Vista+ 不应发生）：回收句柄与记录，按失败返回。
+      // 线程已开始运行并持有自身那份引用；只释放创建者引用，由线程退出时
+      // 释放最后一份（此处若直接删记录会造成线程侧 use-after-free）。
       CloseHandle (reinterpret_cast<HANDLE> (__handle));
+      __gthread_thread_record_release (__rec);
       return EINVAL;
     }
   *__threadid = __gthread_t (reinterpret_cast<HANDLE> (__handle), __id);
+  __threadid->_M_state = __rec;
   return 0;
 }
 
@@ -669,10 +731,18 @@ __gthread_join (__gthread_t __threadid, void **__value_ptr)
   DWORD __code = 0;
   GetExitCodeThread (__threadid._M_handle, &__code);
   if (__value_ptr)
-    *__value_ptr = reinterpret_cast<void *> (static_cast<UINT_PTR> (__code));
+    {
+      // 完整 void* 从记录读取（x64 指针不能经 32 位退出码回传）；无记录
+      // （例如别的线程记录的 self 句柄）时退回退出码。
+      *__value_ptr = __threadid._M_state
+		       ? __threadid._M_state->_M_ret
+		       : reinterpret_cast<void *> (
+			     static_cast<UINT_PTR> (__code));
+    }
   // 句柄在本线程是唯一持有者（__gthread_create 创建后只经 thread 对象传递），
-  // join 即释放内核对象引用。
+  // join 即释放内核对象引用与线程记录引用。
   CloseHandle (__threadid._M_handle);
+  __gthread_thread_record_release (__threadid._M_state);
   return 0;
 }
 
@@ -682,7 +752,10 @@ __gthread_detach (__gthread_t __threadid)
   if (__threadid._M_handle == 0)
     return EINVAL;
   // 关闭句柄后线程继续运行、退出时由系统回收；与 pthread_detach 语义一致。
-  return CloseHandle (__threadid._M_handle) ? 0 : EINVAL;
+  // 线程记录交给线程自身在退出时释放（引用计数保证不泄漏）。
+  const BOOL __ok = CloseHandle (__threadid._M_handle);
+  __gthread_thread_record_release (__threadid._M_state);
+  return __ok ? 0 : EINVAL;
 }
 
 static inline int

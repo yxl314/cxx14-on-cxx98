@@ -1,11 +1,19 @@
 # MSVC 19.51（VS2022）编译 + 运行矩阵
 
 本目录是后端构建/测试组的 MSVC 矩阵工具：在 Linux 侧一条命令，把当前工作树的
-`src/include`、`src/src/libs.cpp`、`src/tests/*.cpp` 同步到 Windows 11 主机，用
-VS2022 的 MSVC 19.51 分别以 **x64 / x86** 编译 `libs.cpp + 每个测试`，链接成 exe
-并运行，最后把结果拉回 Linux 汇总。
+`src/include`、`src/src/libs.cpp`、`src/tests/*.cpp`（以及测试专用的
+`src/tests/msvc/` 兼容层）同步到 Windows 11 主机，用 VS2022 的 MSVC 19.51 分别
+以 **x64 / x86** 编译 `libs.cpp + 每个测试`，链接成 exe 并运行，最后把结果拉回
+Linux 汇总。
 
-当前源码的基线结果见 [BASELINE.md](BASELINE.md)（78 测试 × x64/x86）。
+测试编译命令带 `-I "<src>\tests\msvc"`（`run_one.bat` 的 `TEST_INCLUDES`）：
+MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 兼容层，让
+`src/tests/*.cpp` 里的 POSIX/pthread 并发自测可以原样在 cl 下构建（POSIX 门禁不
+受影响，见 `src/tests/msvc/README.md`）；库 TU（`libs.cpp`）不加该 include 路径。
+
+当前源码的基线结果见 [BASELINE.md](BASELINE.md)（78 测试 × x64/x86；其中
+§9 记录 thread 组完成 MSVC 适配后的最新实测：x64/x86 各 **71/80 编译通过**、
+**71/71 运行通过**）。
 
 ## 目录内容
 

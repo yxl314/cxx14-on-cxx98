@@ -19,6 +19,15 @@
 //       - 单线程 fallback 与 GCC 原文一致。
 //   * 本头**不** include 公开 <atomic> 头（避免循环依赖）；只依赖 gthread
 //     垫片。后续 atomic/mutex 任务只读使用。
+//
+// MSVC（cl 19.51）分支（本组新增）：
+//   * `__sync_fetch_and_add` / `__sync_synchronize` / `__attribute__` 都是
+//     GCC 扩展，cl 不认识。MSVC 走 atomic 组的 seq_cst 原子后端
+//     `detail/atomic/msvc_atomic.hpp`：`_InterlockedExchangeAdd`（x86/x64 上
+//     带 lock 前缀 = 全栅栏，与 __sync_* 的 seq_cst 语义一致）与
+//     `thread_fence()`（`_ReadWriteBarrier` + `_mm_mfence`，等价
+//     `MemoryBarrier()`）。GCC/Clang 路径**逐字保留**，不受影响。
+//   * 该分支只在 `_MSC_VER` 下编译；msvc_atomic.hpp 自身也是自包含 detail 后端。
 
 #ifndef _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP
 #define _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP 1
@@ -26,14 +35,14 @@
 #include <cxx14/detail/concurrency/gthread.hpp>
 
 #if defined(_MSC_VER)
-# include <intrin.h>
-# define CXX14_ATOMICITY_FETCH_ADD(__p, __v) \
-    _InterlockedExchangeAdd(reinterpret_cast<long *>(__p), static_cast<long>(__v))
-# define CXX14_ATOMICITY_FENCE() \
-    do { _ReadWriteBarrier(); _mm_mfence(); _ReadWriteBarrier(); } while (0)
+# include <cxx14/detail/atomic/msvc_atomic.hpp>
+#endif
+
+// MSVC 没有 __attribute__((unused))：静态内联函数本身不告警，宏置空。
+#if defined(_MSC_VER)
+# define CXX14_ATOMICITY_UNUSED
 #else
-# define CXX14_ATOMICITY_FETCH_ADD(__p, __v) __sync_fetch_and_add(__p, __v)
-# define CXX14_ATOMICITY_FENCE() __sync_synchronize()
+# define CXX14_ATOMICITY_UNUSED __attribute__ ((__unused__))
 #endif
 
 // Low-level type for atomic operations（GCC: bits/atomic_word.h）
@@ -48,13 +57,25 @@ typedef int _Atomic_word;
 static inline _Atomic_word
 __exchange_and_add(_Atomic_word *__mem, int __val)
 {
-  return CXX14_ATOMICITY_FETCH_ADD (__mem, __val);
+#if defined(_MSC_VER)
+  // MSVC: _InterlockedExchangeAdd 在 x86/x64 上是全栅栏（lock xadd），返回旧值；
+  // 与 __sync_fetch_and_add 的 seq_cst fetch-add 语义一致。
+  return cxx14::detail::msvc_atomic::ops<_Atomic_word>::fetch_add(
+      __mem, static_cast<_Atomic_word>(__val));
+#else
+  return __sync_fetch_and_add (__mem, __val);
+#endif
 }
 
 static inline void
 __atomic_add(_Atomic_word *__mem, int __val)
 {
-  CXX14_ATOMICITY_FETCH_ADD (__mem, __val);
+#if defined(_MSC_VER)
+  (void)cxx14::detail::msvc_atomic::ops<_Atomic_word>::fetch_add(
+      __mem, static_cast<_Atomic_word>(__val));
+#else
+  __sync_fetch_and_add (__mem, __val);
+#endif
 }
 
 static inline _Atomic_word
@@ -70,9 +91,7 @@ __atomic_add_single(_Atomic_word *__mem, int __val)
 { *__mem += __val; }
 
 static inline _Atomic_word
-#if !defined(_MSC_VER)
-__attribute__ ((__unused__))
-#endif
+CXX14_ATOMICITY_UNUSED
 __exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
 {
 #ifdef CXX14_GTHREADS
@@ -86,9 +105,7 @@ __exchange_and_add_dispatch(_Atomic_word *__mem, int __val)
 }
 
 static inline void
-#if !defined(_MSC_VER)
-__attribute__ ((__unused__))
-#endif
+CXX14_ATOMICITY_UNUSED
 __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 {
 #ifdef CXX14_GTHREADS
@@ -105,10 +122,20 @@ __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 // that the compiler doesn't reorder memory accesses across the
 // barriers.
 #ifndef CXX14_READ_MEM_BARRIER
-#define CXX14_READ_MEM_BARRIER CXX14_ATOMICITY_FENCE ()
+# if defined(_MSC_VER)
+#  define CXX14_READ_MEM_BARRIER cxx14::detail::msvc_atomic::thread_fence()
+# else
+#  define CXX14_READ_MEM_BARRIER __sync_synchronize ()
+# endif
 #endif
 #ifndef CXX14_WRITE_MEM_BARRIER
-#define CXX14_WRITE_MEM_BARRIER CXX14_ATOMICITY_FENCE ()
+# if defined(_MSC_VER)
+#  define CXX14_WRITE_MEM_BARRIER cxx14::detail::msvc_atomic::thread_fence()
+# else
+#  define CXX14_WRITE_MEM_BARRIER __sync_synchronize ()
+# endif
 #endif
+
+#undef CXX14_ATOMICITY_UNUSED
 
 #endif // _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP

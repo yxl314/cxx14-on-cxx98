@@ -191,6 +191,12 @@ if [ "$SELFTEST" -eq 1 ]; then
 else
 cp -a "$REPO_ROOT/src/include/." "$STAGE/src/include/"
 cp -a "$REPO_ROOT/src/src/libs.cpp" "$STAGE/src/src/libs.cpp"
+# 测试专用兼容层（MSVC 下的 <pthread.h> / <sys/time.h> shim）。run_one.bat 对
+# 测试编译加 /I "<src>\tests\msvc"，因此必须随测试一起镜像到 Windows。
+if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
+  mkdir -p "$STAGE/src/tests/msvc"
+  cp -a "$REPO_ROOT/src/tests/msvc/." "$STAGE/src/tests/msvc/"
+fi
 mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests" -maxdepth 1 -type f -name '*.cpp' -printf '%f\n' | LC_ALL=C sort)
 [ "${#ALL_TESTS[@]}" -gt 0 ] || die "no src/tests/*.cpp found"
 

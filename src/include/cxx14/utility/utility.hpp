@@ -152,24 +152,24 @@ struct __pair_get<1>
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
-get(pair<_Tp1, _Tp2> &__src)
+get(pair<_Tp1, _Tp2> &__pr)
 {
-    return detail::__pair_get<_Int>::__get(__src);
+    return detail::__pair_get<_Int>::__get(__pr);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline const typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
-get(const pair<_Tp1, _Tp2> &__src)
+get(const pair<_Tp1, _Tp2> &__pr)
 {
-    return detail::__pair_get<_Int>::__const_get(__src);
+    return detail::__pair_get<_Int>::__const_get(__pr);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline tag<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>
-get(const tag<pair<_Tp1, _Tp2> > &__src)
+get(const tag<pair<_Tp1, _Tp2> > &__pr)
 {
     // GCC get(pair&&) 返回元素右值引用；C++98 用 tag 载体承接右值形态。
-    return detail::__pair_get<_Int>::__move_get(__src.get());
+    return detail::__pair_get<_Int>::__move_get(__pr.get());
 }
 
 // GCC: free swap(pair<_T1,_T2>&, pair<_T1,_T2>&)（stl_pair.h 的 pair::swap

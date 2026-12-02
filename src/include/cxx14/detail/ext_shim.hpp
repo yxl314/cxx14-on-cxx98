@@ -147,13 +147,19 @@
 # define __throw_exception_again throw
 #endif
 
-// RTTI 能力：GCC/Clang 在开启 RTTI 时定义 __GXX_RTTI。-fno-rtti 时必须走
-// 无 RTTI 分支（58594-no-rtti / 42019）。不用 __cpp_rtti 作开关：它是编译器/
-// libstdc++ 的内建宏，#undef 会被 -Wbuiltin-macro-redefined 告警。
-#ifdef __GXX_RTTI
-# define CXX14_HAS_RTTI 1
-#else
-# define CXX14_HAS_RTTI 0
+// RTTI 能力：优先沿用 compiler.hpp 的探测结果（MSVC/clang-cl 用 _CPPRTTI，
+// GCC/Clang 用 __GXX_RTTI）；本文件不再无条件覆盖——MSVC 上 __GXX_RTTI 永不
+// 定义，旧写法会把 compiler.hpp 已探测出的 1 覆盖成 0，使 typeid 路径
+// （get_deleter / function 的 target 等）在 /GR 默认开启时被误关。
+// 仅在尚未定义时兜底探测。-fno-rtti 时必须走无 RTTI 分支（58594-no-rtti /
+// 42019）。不用 __cpp_rtti 作开关：它是编译器/libstdc++ 的内建宏，#undef 会被
+// -Wbuiltin-macro-redefined 告警。
+#ifndef CXX14_HAS_RTTI
+# if defined(__GXX_RTTI) || defined(_CPPRTTI)
+#  define CXX14_HAS_RTTI 1
+# else
+#  define CXX14_HAS_RTTI 0
+# endif
 #endif
 
 // GCC 的线程能力探测宏；本移植的锁后端总是可用（atomic.hpp 自旋锁）。
@@ -1055,12 +1061,12 @@ __atomic_store_n(_Tp* __p, _Tp __v, int __order)
 template<typename _Tp>
 inline bool
 __atomic_compare_exchange_n(_Tp* __p, _Tp* __expected, _Tp __desired,
-                            bool __weak, int __success, int __failure)
+                            bool __weak, int __succ, int __fail)
 {
   // __weak：GCC 的 weak 版允许伪失败，本实现不主动制造伪失败（合法）。
   (void)__weak;
-  (void)__success;
-  (void)__failure;
+  (void)__succ;
+  (void)__fail;
   return detail::atomic_ops<detail::selected_backend<_Tp>::value, _Tp>::
       compare_exchange(__p, *__expected, __desired);
 }

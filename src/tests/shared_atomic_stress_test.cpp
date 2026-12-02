@@ -21,6 +21,18 @@
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
+// 测试自身的共享计数用原子 fetch-add 保证线程安全（seq_cst）。GCC/Clang 用
+// __sync_* 扩展；MSVC 没有该扩展，用 _InterlockedExchangeAdd（x86/x64 上带
+// lock 前缀 = 全栅栏），语义同为 seq_cst fetch-add。
+#if defined(_MSC_VER)
+# include <intrin.h>
+# define CXX14_STRESS_FETCH_ADD(p, v) \
+    static_cast<long>(_InterlockedExchangeAdd(                         \
+        reinterpret_cast<volatile long *>(p), static_cast<long>(v)))
+#else
+# define CXX14_STRESS_FETCH_ADD(p, v) __sync_fetch_and_add(p, v)
+#endif
+
 // ---------------------------------------------------------------------------
 // 测试框架（线程安全失败计数）
 // ---------------------------------------------------------------------------
@@ -30,10 +42,10 @@ static long g_failures = 0;
 static void
 check_impl(bool __ok, const char *__what, int __line)
 {
-  __sync_fetch_and_add(&g_checks, 1);
+  CXX14_STRESS_FETCH_ADD(&g_checks, 1);
   if (!__ok)
     {
-      __sync_fetch_and_add(&g_failures, 1);
+      CXX14_STRESS_FETCH_ADD(&g_failures, 1);
       std::printf("FAIL line %d: %s\n", __line, __what);
     }
 }
@@ -49,15 +61,15 @@ static long g_dtor = 0;
 struct Payload
 {
   int v;
-  explicit Payload(int __v) : v(__v) { __sync_fetch_and_add(&g_ctor, 1); }
-  ~Payload() { __sync_fetch_and_add(&g_dtor, 1); }
+  explicit Payload(int __v) : v(__v) { CXX14_STRESS_FETCH_ADD(&g_ctor, 1); }
+  ~Payload() { CXX14_STRESS_FETCH_ADD(&g_dtor, 1); }
 };
 
 struct Self : cxx14::enable_shared_from_this<Self>
 {
   int v;
-  Self() : v(5) { __sync_fetch_and_add(&g_ctor, 1); }
-  ~Self() { __sync_fetch_and_add(&g_dtor, 1); }
+  Self() : v(5) { CXX14_STRESS_FETCH_ADD(&g_ctor, 1); }
+  ~Self() { CXX14_STRESS_FETCH_ADD(&g_dtor, 1); }
 };
 
 // ---------------------------------------------------------------------------

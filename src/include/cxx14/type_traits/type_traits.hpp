@@ -1525,12 +1525,12 @@ struct none
 template <typename A, typename B, bool = is_void<A>::value && is_void<B>::value>
 struct common_type2_impl
 {
-	/* cxx14 适配（MSVC）：本库 C++98 的 declval<T>() 返回 T&，MSVC 19.51 的
-	   decltype(条件表达式) 会保留引用（实测 common_type<int*,int*>::type
-	   得到 int*&，GCC/Clang 给 int*）；标准要求 type 是非引用，故统一
-	   remove_reference（对两族编译器结果一致）。 */
-	typedef typename remove_reference<
-		CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;
+	// 与 std 定义一致：条件表达式结果再 decay。C++98 的 declval<A>() 返回
+	// A&（左值），条件表达式因此是左值——MSVC 的 CXX14_TYPEOF=decltype 会给出
+	// 「T&」（如 int*&），而 GNU __typeof__ 给出 T；统一 decay 后两端一致，
+	// 否则 common_type<int*,int*>::type 在 MSVC 上是 int*&，unique_ptr 的
+	// std::less<common_type<...>> 比较会因参数类型不匹配而编译失败。
+	typedef typename decay<CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;
 };
 
 /* 两边（decay 后）都是 void：结果是 void。 */

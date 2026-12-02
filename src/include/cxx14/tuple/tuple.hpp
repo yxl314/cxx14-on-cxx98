@@ -378,45 +378,45 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__src)
-        : _Base(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__other)
+        : _Base(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__other))
     {
     }
 
     template <typename _U0>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, null_type > > > &__src)
-        : _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, null_type > > > &__other)
+        : _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
+        _M_head(*this) = _M_head(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
         return *this;
     }
 
     template <typename _U0>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
     }
 };
 
@@ -463,49 +463,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, null_type > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, null_type > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, null_type > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, null_type > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, null_type > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, null_type > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -552,49 +552,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -641,49 +641,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -730,49 +730,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -819,49 +819,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -908,49 +908,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 
@@ -997,49 +997,49 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
-    _Tuple_impl(const tag<_Tuple_impl> &__src)
-        : _Inherited(cxx14::move(_M_tail(__src.get()))), _Base(cxx14::move(_M_head(__src.get())))
+    _Tuple_impl(const tag<_Tuple_impl> &__other)
+        : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(cxx14::move(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__src)
-        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > &>(__src)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__src))
+    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__other)
+        : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > > &__src)
-        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > >::_M_tail(__src.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__src.get())))
+    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > > &__other)
+        : _Inherited(cxx14::move(_Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > >::_M_tail(__other.get()))), _Base(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__other.get())))
     {
     }
 
-    _Tuple_impl &operator=(const _Tuple_impl &__src)
+    _Tuple_impl &operator=(const _Tuple_impl &__other)
     {
-        _M_head(*this) = _M_head(__src);
-        _M_tail(*this) = _M_tail(__src);
+        _M_head(*this) = _M_head(__other);
+        _M_tail(*this) = _M_tail(__other);
         return *this;
     }
 
-    _Tuple_impl &operator=(const tag<_Tuple_impl> &__src)
+    _Tuple_impl &operator=(const tag<_Tuple_impl> &__other)
     {
-        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__src.get()));
-        _M_tail(*this) = cxx14::move(_M_tail(__src.get()));
+        _M_head(*this) = cxx14::move_if_noexcept(_M_head(__other.get()));
+        _M_tail(*this) = cxx14::move(_M_tail(__other.get()));
         return *this;
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__src)
+    _Tuple_impl &operator=(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__other)
     {
-        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__src);
-        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > &>(__src);
+        _M_head(*this) = _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__other);
+        _M_tail(*this) = static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > &>(__other);
         return *this;
     }
 
-    void _M_swap(_Tuple_impl &__src)
+    void _M_swap(_Tuple_impl &__other)
     {
-        detail::tuple_swap_one(_M_head(*this), _M_head(__src));
-        _Inherited::_M_swap(_M_tail(__src));
+        detail::tuple_swap_one(_M_head(*this), _M_head(__other));
+        _Inherited::_M_swap(_M_tail(__other));
     }
 };
 // ===========================================================================
@@ -1227,275 +1227,275 @@ public:
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（1 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（1 元转换构造）
     template <typename _U0>
-    explicit tuple(const tuple<_U0> &__src,
+    explicit tuple(const tuple<_U0> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（1 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（1 元转换移动；tag 载体）
     template <typename _U0>
-    explicit tuple(const tag<tuple<_U0> > &__src,
+    explicit tuple(const tag<tuple<_U0> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（2 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（2 元转换构造）
     template <typename _U0, typename _U1>
-    explicit tuple(const tuple<_U0, _U1> &__src,
+    explicit tuple(const tuple<_U0, _U1> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（2 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（2 元转换移动；tag 载体）
     template <typename _U0, typename _U1>
-    explicit tuple(const tag<tuple<_U0, _U1> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（3 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（3 元转换构造）
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tuple<_U0, _U1, _U2> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（3 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（3 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（4 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（4 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（4 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（4 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（5 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（5 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（5 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（5 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（6 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（6 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（6 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（6 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（7 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（7 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（7 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（7 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get())))
     {
     }
 
-    // GCC: tuple(const tuple<_UElements...>& __src)（8 元转换构造）
+    // GCC: tuple(const tuple<_UElements...>& __other)（8 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__src,
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
                       int>::type * = 0)
-        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__src))
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other))
     {
     }
 
-    // GCC: tuple(tuple<_UElements...>&& __src)（8 元转换移动；tag 载体）
+    // GCC: tuple(tuple<_UElements...>&& __other)（8 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__src,
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
                       int>::type * = 0)
-        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__src.get())))
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get())))
     {
     }
 
     // GCC: constexpr tuple(tuple&&) = default;（C++98 用 tag 载体表达移动）
-    tuple(const tag<tuple> &__src)
-        : _Inherited(cxx14::move(static_cast<_Inherited &>(__src.get())))
+    tuple(const tag<tuple> &__other)
+        : _Inherited(cxx14::move(static_cast<_Inherited &>(__other.get())))
     {
     }
 
-    // GCC: tuple& operator=(const tuple& __src) / operator=(tuple&&)
-    tuple &operator=(const tuple &__src)
+    // GCC: tuple& operator=(const tuple& __other) / operator=(tuple&&)
+    tuple &operator=(const tuple &__other)
     {
-        static_cast<_Inherited &>(*this) = __src;
+        static_cast<_Inherited &>(*this) = __other;
         return *this;
     }
 
-    tuple &operator=(const tag<tuple> &__src)
+    tuple &operator=(const tag<tuple> &__other)
     {
-        static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Inherited &>(__src.get()));
+        static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Inherited &>(__other.get()));
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0>
     typename cxx14::enable_if<detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0> &__src)
+    operator=(const tuple<_U0> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1> &__src)
+    operator=(const tuple<_U0, _U1> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2> &__src)
+    operator=(const tuple<_U0, _U1, _U2> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2, _U3> &__src)
+    operator=(const tuple<_U0, _U1, _U2, _U3> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2, _U3, _U4> &__src)
+    operator=(const tuple<_U0, _U1, _U2, _U3, _U4> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__src)
+    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__src)
+    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other);
         return *this;
     }
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
-    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__src)
+    operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other)
     {
-        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__src);
+        static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other);
         return *this;
     }
 
-    // GCC: void swap(tuple& __src)
-    void swap(tuple &__src) { _Inherited::_M_swap(__src); }
+    // GCC: void swap(tuple& __other)
+    void swap(tuple &__other) { _Inherited::_M_swap(__other); }
 };
 
 // GCC: template<> class tuple<>（0 元显式特化）

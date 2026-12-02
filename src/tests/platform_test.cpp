@@ -3,8 +3,9 @@
 // 覆盖：
 //  1) detail/platform.hpp 的平台探测宏在“默认构建”下自洽（POSIX/Windows 互斥、
 //     pthread/futex/clock_gettime 能力与后端选择一致）；
-//  2) 线程后端选择：默认 = pthread 后端；显式 -DCXX14_GTHREAD_SINGLE 时 =
-//     单线程后端（本文件用 #if 分支同时适配两种编译方式，便于 smoke）；
+//  2) 线程后端选择：默认 = pthread 后端（POSIX/MinGW）；MSVC/Win32 = WIN32
+//     真实线程后端（CXX14_GTHREAD_WIN32）；显式 -DCXX14_GTHREAD_SINGLE 时 =
+//     单线程后端（本文件用 #if 分支同时适配三种编译方式，便于 smoke）；
 //  3) detail/bitset/stdint.hpp 的定宽类型宽度正确（无论走编译器内建宏路径
 //     还是 <stdint.h> 回退路径；CXX14_HAS_C99_STDINT 记录实际路径）；
 //  4) chrono::system_clock::now() 在三种平台分支下都能返回非负、单调不倒退的
@@ -80,18 +81,31 @@ test_platform_macros()
 } // namespace
 
 // 线程后端选择的编译期断言：宏组合必须自洽（同一时刻至多一个后端）。
+// 三个后端：pthread（POSIX/MinGW）、WIN32（MSVC 真实线程后端）、SINGLE（退化）。
 #if defined(CXX14_GTHREAD_PTHREAD) && defined(CXX14_GTHREAD_SINGLE)
 # error "CXX14_GTHREAD_PTHREAD 与 CXX14_GTHREAD_SINGLE 不能同时定义"
 #endif
+#if defined(CXX14_GTHREAD_WIN32) && defined(CXX14_GTHREAD_PTHREAD)
+# error "CXX14_GTHREAD_WIN32 与 CXX14_GTHREAD_PTHREAD 不能同时定义"
+#endif
+#if defined(CXX14_GTHREAD_WIN32) && defined(CXX14_GTHREAD_SINGLE)
+# error "CXX14_GTHREAD_WIN32 与 CXX14_GTHREAD_SINGLE 不能同时定义"
+#endif
 #if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_SINGLE) \
     && !defined(CXX14_GTHREAD_WIN32)
-# error "必须选定一个 gthread 后端（PTHREAD/WIN32/SINGLE）"
+# error "必须选定一个 gthread 后端（PTHREAD / WIN32 / SINGLE）"
 #endif
 #if defined(CXX14_GTHREAD_PTHREAD) && !CXX14_PLATFORM_HAS_PTHREAD
 # error "无 pthread 平台不得选 pthread 后端"
 #endif
+#if defined(CXX14_GTHREAD_WIN32) && !CXX14_PLATFORM_WINDOWS
+# error "Win32 线程后端只能用于 Windows 平台"
+#endif
 #if defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREADS)
 # error "pthread 后端必须定义 CXX14_GTHREADS（与 GCC gthr-posix 的 __GTHREADS 语义一致）"
+#endif
+#if defined(CXX14_GTHREAD_WIN32) && (!defined(CXX14_GTHREADS) || !CXX14_GTHREADS)
+# error "Win32 真实线程后端必须定义 CXX14_GTHREADS=1"
 #endif
 
 namespace

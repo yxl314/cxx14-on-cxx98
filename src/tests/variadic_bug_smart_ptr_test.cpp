@@ -152,7 +152,13 @@ int Thrower::constructed = 0;
    ext_shim.hpp 的 __aligned_buffer 明确只保证基本对齐，make_unique/
    make_shared 的 over-aligned 属跨模块已知边界（见
    docs/cxx14兼容说明.md §5）。 */
-struct CXX14_ALIGNAS(16) A16
+#if defined(_MSC_VER)
+# define CXX14_TEST_ALIGNED16 __declspec(align(16))
+#else
+# define CXX14_TEST_ALIGNED16 __attribute__((aligned(16)))
+#endif
+
+struct CXX14_TEST_ALIGNED16 A16
 {
   int x;
 };

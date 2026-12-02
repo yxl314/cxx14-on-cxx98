@@ -28,6 +28,13 @@ if /i "%ARCH%"=="x64" set VCVARS_ARCH=amd64
 if /i "%ARCH%"=="x86" set VCVARS_ARCH=x86
 
 cd /d "%~dp0"
+rem include/ may be a copied header tree next to this script, or fall back
+rem to the repository src/include (when running inside the worktree).
+if exist "%~dp0include\cxx14\cxx14.hpp" (
+  set "INC=%~dp0include"
+) else (
+  set "INC=%~dp0..\..\include"
+)
 
 rem ---- locate vcvarsall ----
 set "VCVARS_FOUND="
@@ -61,7 +68,7 @@ set OBJDIR=%~dp0obj_%ARCH%
 if not exist "%OBJDIR%" mkdir "%OBJDIR%"
 
 echo === compile win32_thread_test.cpp (%ARCH%) ===
-cl /nologo /std:c++14 /EHsc /utf-8 /W4 /WX /I"%~dp0include" ^
+cl /nologo /std:c++14 /EHsc /utf-8 /W4 /WX /I"%INC%" ^
    /Fe:"%~dp0win32_thread_test_%ARCH%.exe" /Fo:"%OBJDIR%\\" ^
    "%~dp0win32_thread_test.cpp"
 if errorlevel 1 (

@@ -36,10 +36,17 @@
  * 给两侧 wrapper 标 noinline 让跨过程分析看不到 malloc/free 来源即可消除，
  * 计数与配对语义完全不变（与 move_optim_test.cpp 的 MOVE_OPT_NOINLINE 同法）。
  * 详见 docs/cxx14兼容说明.md。 */
-#if defined(__GNUC__) || defined(__clang__)
-#define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
+#if defined(_MSC_VER)
+// MSVC：noinline 用 __declspec；扩展对齐的 __declspec 必须写在 struct 关键字
+// 之前（GCC 的 __attribute__ 写在 struct 之后，两种语法位置不同，故整体成宏）。
+# define CXX14_TEST_ALLOC_NOINLINE __declspec(noinline)
+# define CXX14_TEST_ALIGNED64_STRUCT __declspec(align(64)) struct
+#elif defined(__GNUC__) || defined(__clang__)
+# define CXX14_TEST_ALLOC_NOINLINE __attribute__((noinline))
+# define CXX14_TEST_ALIGNED64_STRUCT struct __attribute__((aligned(64)))
 #else
-#define CXX14_TEST_ALLOC_NOINLINE
+# define CXX14_TEST_ALLOC_NOINLINE
+# define CXX14_TEST_ALIGNED64_STRUCT struct
 #endif
 
 namespace
@@ -162,7 +169,7 @@ struct RefMember
 };
 
 // 对齐类型（64 字节）：swap/exchange 的载体与临时对象必须保持对齐。
-struct CXX14_ALIGNAS(64) Aligned
+CXX14_TEST_ALIGNED64_STRUCT Aligned
 {
   static long live;
   int *p;

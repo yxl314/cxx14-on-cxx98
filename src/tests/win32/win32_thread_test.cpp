@@ -9,7 +9,8 @@
 //
 // 覆盖（与 pthread 后端逐条对照）：
 //   1. mutex / recursive_mutex：lock/trylock/unlock、跨线程 trylock=EBUSY、
-//      递归加锁；
+//      普通 mutex 非递归（同线程 trylock=EBUSY）、recursive_mutex 递归加锁、
+//      静态初始化器（CXX14_GTHREAD_MUTEX_INIT）；
 //   2. condition_variable：两个线程用 mutex+condvar **握手**（不 sleep 猜时序）、
 //      signal/broadcast、timedwait 超时=ETIMEDOUT、被 signal 唤醒=0；
 //   3. once：callable 抛异常后**重试**（C++14 call_once 语义）、并发只执行
@@ -99,11 +100,16 @@ test_mutex ()
   __gthread_mutex_t __m;
   CHECK (__gthread_mutex_init_function (&__m) == 0);
   CHECK (__gthread_mutex_lock (&__m) == 0);
-  // 同线程 trylock 成功（CRITICAL_SECTION 可重入；pthread 普通 mutex 上
-  // 这是未定义行为，Win32 后端按平台语义更宽松——文档化边界）。
-  CHECK (__gthread_mutex_trylock (&__m) == 0);
+  // 普通 mutex = SRWLOCK（非递归），语义对齐 pthread 默认 mutex：
+  // 同线程重复 lock 会死锁、重复 trylock 返回 EBUSY（本测试不做死锁尝试）。
+  CHECK (__gthread_mutex_trylock (&__m) == EBUSY);
   CHECK (__gthread_mutex_unlock (&__m) == 0);
-  CHECK (__gthread_mutex_unlock (&__m) == 0);
+
+  // 静态初始化器（SRWLOCK_INIT 零值）与动态初始化等价。
+  __gthread_mutex_t __m_static = CXX14_GTHREAD_MUTEX_INIT;
+  CHECK (__gthread_mutex_lock (&__m_static) == 0);
+  CHECK (__gthread_mutex_trylock (&__m_static) == EBUSY);
+  CHECK (__gthread_mutex_unlock (&__m_static) == 0);
 
   // 跨线程 trylock：主线程持锁时子线程必须拿到 EBUSY。
   CHECK (__gthread_mutex_lock (&__m) == 0);
@@ -376,6 +382,14 @@ struct join_arg
 };
 
 void *
+join_worker_ptr (void *__p)
+{
+  // 返回调用方给的指针对照值：验证 x64 上 join 能取回**完整 64 位指针**
+  // （Win32 线程退出码只有 32 位，后端用线程记录结构回传）。
+  return __p;
+}
+
+void *
 join_worker (void *__p)
 {
   join_arg *__a = static_cast<join_arg *> (__p);
@@ -416,8 +430,16 @@ test_thread ()
 
   void *__ret = 0;
   CHECK (__gthread_join (__tid, &__ret) == 0);
-  // 线程返回值：Win32 32 位返回值语义（x64 上截断，文档化；0x1234 可表示）。
+  // 线程返回值：0x1234 的低 32 位可经线程退出码；完整指针回传见下一段。
   CHECK (__ret == reinterpret_cast<void *> (static_cast<UINT_PTR> (0x1234)));
+
+  // 完整 void* 返回值（x64 上 >4GB 的地址不能被 32 位退出码承载；后端用
+  // 线程记录结构回传，join 必须取回原指针）。
+  __gthread_t __ptid;
+  CHECK (__gthread_create (&__ptid, &join_worker_ptr, &__a) == 0);
+  void *__pret = 0;
+  CHECK (__gthread_join (__ptid, &__pret) == 0);
+  CHECK (__pret == static_cast<void *> (&__a));
   // 线程内 this_thread::get_id 与 thread 对象保存的 id 是同一线程。
   CHECK (__gthread_equal (__tid, __a.self) != 0);
   // 主线程与工作线程身份不同。

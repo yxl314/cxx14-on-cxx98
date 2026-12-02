@@ -1084,13 +1084,13 @@ inline bool
 __atomic_compare_exchange_n_shim(_PTp* __p,
                                  typename remove_cv<_PTp>::type* __expected,
                                  typename remove_cv<_PTp>::type __desired,
-                                 bool __weak, int __success, int __failure)
+                                 bool __weak, int __succ, int __fail)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
   // __weak：允许伪失败的内建形态；本实现不主动制造伪失败（合法）。
   (void)__weak;
-  (void)__success;
-  (void)__failure;
+  (void)__succ;
+  (void)__fail;
   return atomic_ops<selected_backend<_Tp>::value, _Tp>::compare_exchange(
       const_cast<_Tp*>(__p), *__expected, __desired);
 }

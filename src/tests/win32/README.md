@@ -4,7 +4,8 @@
 `tests/*.cpp`，不会编译本目录；Linux/GCC 门禁不受影响）。
 
 被测头：`src/include/cxx14/detail/concurrency/win32_thread.hpp`
-（Win32 真实线程后端：`CRITICAL_SECTION` / `CONDITION_VARIABLE` /
+（Win32 真实线程后端：**普通 mutex = SRWLOCK（非递归）** /
+**recursive_mutex = CRITICAL_SECTION** / `CONDITION_VARIABLE` /
 `_beginthreadex` / 自管 once 三态机 / FLS TLS / 自实现读写锁），
 由 `detail/platform.hpp` 的 `CXX14_GTHREAD_WIN32` 在 MSVC 上选择。
 
@@ -24,6 +25,8 @@ rem 32 位
 src\tests\win32\run_win32_thread_test.bat x86
 ```
 
+脚本在仓库内可直接跑：若本目录没有 `include\cxx14\cxx14.hpp` 拷贝，会自动回退
+到仓库的 `src\include`（`%~dp0..\..\include`）。
 `vcvarsall.bat` 默认按本机 VS2022 安装位置（`D:\Program Files\Microsoft
 Visual Studio\VC\Auxiliary\Build\vcvarsall.bat`）查找；其它机器用环境变量
 `VCVARSALL` 指定。
@@ -44,10 +47,10 @@ win32_thread_test_x64.exe
 
 | 用例 | 验证点 |
 |---|---|
-| mutex / recursive_mutex | lock/trylock/unlock；跨线程 trylock=EBUSY；递归加锁 |
+| mutex / recursive_mutex | 普通 mutex 非递归（同线程 trylock=EBUSY，pthread 默认语义）、静态初始化器 `CXX14_GTHREAD_MUTEX_INIT`；跨线程 trylock=EBUSY；recursive_mutex 递归加锁 |
 | condition_variable | 两线程 mutex+condvar 握手 2000 轮（不 sleep 猜时序）；timedwait 超时=ETIMEDOUT；被 signal 唤醒=0 |
 | once | callable 抛异常后重试（C++14 call_once 语义）；并发 8 线程只执行一次 |
-| thread | create/join 返回值；join 自死锁=EDEADLK；detach；self/equal 身份 |
+| thread | create/join 返回值（含 x64 完整 `void*` 指针回传）；join 自死锁=EDEADLK；detach；self/equal 身份 |
 | TLS key | setspecific/getspecific；线程退出析构器恰好一次 |
 | timedlock | 绝对 CLOCK_REALTIME deadline → 剩余毫秒换算 |
 | rwlock | 并发读者同时持有；写者互斥；trylock=EBUSY；timed 读锁超时 |
@@ -55,9 +58,10 @@ win32_thread_test_x64.exe
 
 ## 已知边界（详见头文件注释）
 
-- `mutex` 基于 `CRITICAL_SECTION`，同线程递归加锁不会像 pthread 默认实现
-  那样死锁（平台更宽松）；
-- 线程返回值是 32 位（x64 上 `void*` 截断；thread 模块 `join` 不取返回值）；
+- 普通 `mutex` 基于 `SRWLOCK`（非递归），与 pthread 默认 mutex 语义一致；
+  `recursive_mutex` 基于 `CRITICAL_SECTION`（可重入，无静态初始化器）；
+- `join` 的 `void*` 返回值经线程记录结构回传（完整 x64 指针）；Win32 的原生
+  线程退出码本身只有 32 位，直接用 native handle 的调用方看到的是低 32 位；
 - `once` 用进程级 SRWLOCK+CONDITION_VARIABLE 自管三态机（异常可重试），
   不同 `once_flag` 共享同一把内部锁；
 - 读写锁自实现，写者优先；无自死锁检测（`EDEADLK` 不返回）；

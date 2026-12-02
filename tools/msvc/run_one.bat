@@ -13,6 +13,10 @@ rem   include\cxx14\cxx14.hpp   public headers
 rem   src\libs.cpp              library translation unit
 rem   tests\*.cpp               standalone main() tests
 rem   tests\manifest.txt        optional; one test name per line (no .cpp)
+rem   tests\msvc\pthread.h      test-only pthread/sys-time shim for cl.exe
+rem                             (POSIX tests are compiled with
+rem                             /I "<src>\tests\msvc" so <pthread.h> resolves
+rem                             to this shim; non-MSVC builds never see it)
 rem
 rem <out-root>\<arch>\ receives:
 rem   build_results.txt   arch|test|compile_rc|link_rc|status|log
@@ -97,6 +101,7 @@ set "LOGDIR=%OUT%\logs"
 set "OBJDIR=%OUT%\obj"
 set "BINDIR=%OUT%\bin"
 set "TMPDIR=%OUT%\tmp"
+set TEST_INCLUDES=/I"%SRC%\tests\msvc"
 set "BUILD_RESULTS=%OUT%\build_results.txt"
 set "RUN_RESULTS=%OUT%\run_results.txt"
 > "%BUILD_RESULTS%" echo arch^|test^|compile_rc^|link_rc^|status^|log
@@ -163,7 +168,7 @@ set "TBUILD=%LOGDIR%\%T%.compile.log"
 set "TBIN=%BINDIR%\%T%.exe"
 set "TLINK=%LOGDIR%\%T%.link.log"
 
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\tests\msvc" /I"%SRC%\include" /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" %TEST_INCLUDES% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
 set "CRC=%ERRORLEVEL%"
 if not "%CRC%"=="0" goto :one_compile_fail
 

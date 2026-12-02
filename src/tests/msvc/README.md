@@ -1,6 +1,27 @@
-# MSVC 原子后端独立验证（atomic 组）
+# MSVC 测试兼容层与独立验证用例
 
-本目录放 **MSVC（VS2022 / MSVC 19.51，x86 与 x64）** 原子后端的独立验证用例。
+本目录放 **MSVC（VS2022 / MSVC 19.51，x86 与 x64）** 的两类东西：
+
+1. 独立原子后端验证用例（atomic 组，见下表）——不依赖完整 cxx14 库；
+2. **测试专用 POSIX 兼容层** `pthread.h` + `sys/time.h`——让 `src/tests/*.cpp`
+   里的 POSIX/pthread 并发自测（mutex/condvar/线程/once、`gettimeofday` 绝对
+   超时）可以原样在 cl.exe 下编译运行，不需要为 MSVC 改写测试逻辑。
+
+## 测试专用 pthread / sys-time 兼容层（thread 组）
+
+| 文件 | 作用 |
+| --- | --- |
+| `pthread.h` | pthread 子集 → Win32：`pthread_t/_create/_join/_detach/_self/_equal`、`pthread_mutex_t`（SRWLOCK，零值静态初始化 = `PTHREAD_MUTEX_INITIALIZER`）、`pthread_cond_t`（CONDITION_VARIABLE，`PTHREAD_COND_INITIALIZER`）、`pthread_once`（INIT_ONCE）、TLS key（TlsAlloc，不模拟 key 析构器）、`pthread_cond_timedwait` / `pthread_mutex_timedlock`（绝对 CLOCK_REALTIME → 剩余毫秒） |
+| `sys/time.h` | `struct timeval` + `gettimeofday`（FILETIME 换算 Unix 墙钟），供构造绝对超时的测试使用 |
+
+启用方式：**只对测试 TU** 加 `-I "<src>\tests\msvc"`（见 `tools/msvc/run_one.bat`
+的 `TEST_INCLUDES`），且 `tools/msvc/run_matrix.sh` 会把本目录随测试一起镜像到
+Windows。非 MSVC 编译器（GNU/Linux、MinGW、Clang）不会拿到本目录的
+`pthread.h`/`sys/time.h`（两个头在非 MSVC 下走 `#include_next`），POSIX 门禁行为
+完全不变。**本目录不是库公共头**：`#include <cxx14/...>` 的消费者不应依赖它。
+
+## 独立原子后端验证用例（atomic 组）
+
 两个 TU 都不依赖完整 cxx14 库的其它模块，可直接用 cl.exe 编译运行。
 
 | 文件 | 作用 | 包含的头 |
@@ -29,9 +50,10 @@ atomic_header_smoke.exe
 
 * 本目录用例已覆盖**原子后端本身**（`_Interlocked*` 内建、seq_cst 语义、
   x86 32 位 8 字节 cmpxchg8b 路径、对齐要求）——MSVC 19.51 x64/x86 实测通过。
-* 仓库原 `src/tests/atomic_test.cpp` 是 POSIX/pthread 测试（`#include <pthread.h>`），
-  在 cl.exe 下无法编译（`fatal error C1083: pthread.h`）。它需要 MSVC 版线程/
-  测试框架适配后才能作为集成测试运行；在完成前以本目录两个 TU 为准。
+* 仓库原 `src/tests/atomic_test.cpp` 等 POSIX/pthread 测试此前在 cl.exe 下无法
+  编译（`fatal error C1083: pthread.h`）；thread 组已加入本目录的
+  `pthread.h`/`sys/time.h` 兼容层，矩阵（`tools/msvc/run_matrix.sh`）现在会把
+  这些测试原样编到 MSVC 上运行（见 `tools/msvc/BASELINE.md` 的更新章节）。
 * 完整库在 MSVC 上还有其它模块（thread/mutex/futex 等）待适配；本组只负责
   `<cxx14/atomic/atomic.hpp>` 及其后端，不做 core/线程模块改动。
 * 8 字节原子要求 8 字节对齐（x86 的 `cmpxchg8b` 硬性要求）；库内

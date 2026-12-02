@@ -270,7 +270,9 @@ void test_tuple_cat()
 
 void test_ebo_and_piecewise()
 {
-	// EBO：空元素 tuple 不因 _Head_base 多占空间
+	// EBO：空元素 tuple 不因 _Head_base 多占空间。
+	// 两个**同类型**空元素：GCC/Clang 按标准要求它们有不同地址（2 字节）；
+	// MSVC 对同类型空基类也做 EBO（已知非标准扩展），尺寸为 1。按平台取期望。
 	CXX14_CHECK((sizeof(cxx14::tuple<Empty>) == 1));
 #if defined(_MSC_VER)
 	// MSVC 19.51 的 EBO 会把不同继承层的**同类型空基址**合并（传统 MSVC

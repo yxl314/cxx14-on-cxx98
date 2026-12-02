@@ -197,3 +197,50 @@ tools/msvc/run_matrix.sh --strict
 - MSVC 错误数超过 100 会 `fatal error C1003` 截停（8 个测试/架构受影响），
   这些 TU 的真实错误数可能更多；先修 `type_traits.hpp` 根因再复测。
 - 级联错误（C4430/C2059/C3646/C2027/C2086/C2275 等）不要逐条追。
+
+## 9. 适配后实测（msvc-thread2 集成分支，2026-12-02）
+
+本节记录 thread 组完成 **CONCURRENCY 测试基础设施 MSVC 适配**后的真实矩阵结果
+（不是“已全部通过”；未通过项照实列在下面）。
+
+- 分支：`msvc-thread2`（基于 `msvc`），测试专用 pthread/sys-time 兼容层
+  `src/tests/msvc/pthread.h` + `src/tests/msvc/sys/time.h`，`run_one.bat` 的
+  `TEST_INCLUDES`，`run_matrix.sh` 镜像 `src/tests/msvc/`。
+- 命令（远程工作目录必须用独立的，避免与其它组并发冲突）：
+
+  ```bash
+  tools/msvc/run_matrix.sh \
+    --remote-root 'D:\Program Files\msys2\tmp\cxx14-msvc-thread2' \
+    --out /tmp/msvc-thread2/final
+  ```
+
+- 结果（全量 80 测试 × 2 架构，真实运行）：
+
+  | 指标（每架构） | x64 | x86 |
+  | --- | --- | --- |
+  | 测试总数 | 80 | 80 |
+  | 编译通过 | **71** | **71** |
+  | 编译失败 | 9 | 9 |
+  | `libs.cpp` 库 TU 编译 | 成功（rc=0） | 成功（rc=0） |
+  | 链接成功 / 失败 | 71 / 0 | 71 / 0 |
+  | 运行通过 | **71** | **71** |
+  | 运行失败 / 超时 | 0 / 0 | 0 / 0 |
+  | 自检一致性 | ok | ok |
+
+- 剩余 9 个编译失败（两架构相同，均**不属于** thread/concurrency 测试基础设施，
+  属 container / variadic / type_traits 模块的 MSVC 适配，需对应组修复）：
+  `container_hashtable_test`（EBO 私有基类访问 C2247/C2248）、
+  `container_priority_queue_test`、`container_unordered_map_test`、
+  `container_unordered_multimap_test`、`container_unordered_multiset_test`、
+  `container_unordered_set_test`（同 EBO 访问）、`type_traits_cxx14_compat_test`
+  （`__int64` 声明语法）、`variadic_test`、`variadic_bug_macro_matrix_test`
+  （`typelist` 参数个数/`detail::value`）。
+- 本组目标测试全部真实通过（x64/x86 一致，0 失败）：
+  `atomic_test`、`atomic_sync_wide_test`、`atomic_cxx14_compat_test`、
+  `atomic_seq_cst_api_test`、`atomic_std_diff_test`、`atomic_gcc_source_test`、
+  `atomic_futex_test`、`atomic_std_diff_test`、`condition_variable_test`、
+  `future_test`、`shared_atomic_stress_test`、`shared_ptr_test`、`shared_mutex_test`、
+  `mutex_test`、`thread_test`、`concurrency_gthread_test`、`stress_atomic_refcount`、
+  `stress_atomic_seq_cst`、`platform_test`、`diamond_resource_test` 等。
+- Win32 后端独立自测（`src/tests/win32/run_win32_thread_test.bat`，不经矩阵）：
+  x64 `checks=113 failures=0`、x86 `checks=113 failures=0`。

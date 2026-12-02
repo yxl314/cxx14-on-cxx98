@@ -165,7 +165,14 @@ test_mutex()
 void
 test_recursive_mutex()
 {
+#if defined(CXX14_GTHREAD_RECURSIVE_MUTEX_INIT)
 	__gthread_recursive_mutex_t __rm = CXX14_GTHREAD_RECURSIVE_MUTEX_INIT;
+#else
+	// Win32 后端的递归 mutex 基于 CRITICAL_SECTION，没有静态初始化器；
+	// 用 INIT_FUNCTION 等价初始化（测试语义不变）。
+	__gthread_recursive_mutex_t __rm;
+	CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(&__rm);
+#endif
 	check(__gthread_recursive_mutex_lock(&__rm) == 0, "recursive lock 1");
 	check(__gthread_recursive_mutex_lock(&__rm) == 0, "recursive lock 2");
 	check(__gthread_recursive_mutex_trylock(&__rm) == 0, "recursive trylock");

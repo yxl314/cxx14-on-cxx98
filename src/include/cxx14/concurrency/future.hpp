@@ -3079,8 +3079,8 @@ async(launch __policy, const _Fn &__fn)
     {
       try
 	{
-	  __bound_type __bound(__fn);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3091,8 +3091,8 @@ async(launch __policy, const _Fn &__fn)
     }
   if (!__state)
     {
-      __bound_type __bound(__fn);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3115,8 +3115,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3127,8 +3127,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3161,8 +3161,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1)
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3173,8 +3173,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1)
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3197,8 +3197,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3209,8 +3209,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3233,8 +3233,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2, __a3);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3245,8 +3245,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2, __a3);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3269,8 +3269,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3281,8 +3281,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3305,8 +3305,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3317,8 +3317,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3341,8 +3341,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3353,8 +3353,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
@@ -3377,8 +3377,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     {
       try
 	{
-	  __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
-	  __state = __future_base::_S_make_async_state(__bound);
+	  __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	  __state = __future_base::_S_make_async_state(__bound_fn);
 	}
       catch (const system_error &__e)
 	{
@@ -3389,8 +3389,8 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
     }
   if (!__state)
     {
-      __bound_type __bound(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
-      __state = __future_base::_S_make_deferred_state(__bound);
+      __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+      __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
   return future<__res_type>(__state);
 }
