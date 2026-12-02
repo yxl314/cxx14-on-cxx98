@@ -3,6 +3,7 @@
 // 不变式：weak_ptr::lock 的 add_ref_lock 与“最后一个强引用释放”竞争时，
 // 计数一旦到达 0 就不得再被复活；成功 add_ref_lock 期间计数必然 > 0。
 // 多轮随机交错（release 线程 × N 个 lock 线程）验证，TSAN 下减少轮数。
+#include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 #include <cstdio>
 #include <pthread.h>
@@ -20,18 +21,6 @@ const int kIters = 20000;
 typedef cxx14::detail::refcount_ops<int> ops;
 
 int g_fails = 0;
-int g_checks = 0;
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 int g_count
   = 1; // refcount_ops 直接操作裸计数（与 libstdc++ _M_use_count 同形）
@@ -72,9 +61,9 @@ locker(void *)
 }
 } // namespace
 
-int
-main()
+TEST(StressAtomicRefcount, main_cases)
 {
+
   int lockers = 3;
   for (int round = 0; round < kRounds; ++round)
     {
@@ -104,10 +93,6 @@ main()
           break;
         }
     }
-  CHECK(g_fails == 0);
-  std::printf("== stress_atomic_refcount: rounds=%d checks=%d failures=%d ==\n",
-              kRounds,
-              g_checks,
-              g_fails);
-  return g_fails ? 1 : 0;
+  EXPECT_TRUE(g_fails == 0);
 }
+

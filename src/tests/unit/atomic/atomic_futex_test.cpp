@@ -18,8 +18,8 @@
 // <pthread.h>）；时间基准用 platform::backend_clock::now_realtime_ns()，与
 // atomic_futex 内部的相对超时→绝对时间换算同一口径。
 
-#include <cxx14/detail/atomic/atomic_futex.hpp>
-#include <cxx14/detail/concurrency/gthread.hpp>
+#include <gtest/gtest.h>
+#include <cxx14/cxx14.hpp>
 // 注意：platform 后端头（detail/platform/os/backend.hpp）由 atomic_futex.hpp
 // 传递包含，本测试不直接 include——测试白名单只允许 detail/{container,
 // concurrency,atomic,exception}，platform 头不在此列（P6b 的 layout_guard
@@ -32,20 +32,6 @@ namespace gth = cxx14::detail::concurrency;
 
 namespace
 {
-int g_checks = 0;
-int g_fails = 0;
-
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 typedef cxx14::detail::atomic_futex::__atomic_futex_unsigned<> futex_t;
 typedef ::__cxx14_futex_ll futex_ll; // 由 atomic_futex.hpp 在全局作用域提供
@@ -151,11 +137,10 @@ waiter(void *arg)
 // ---------------------------------------------------------------------------
 // 1~3) 单线程语义
 // ---------------------------------------------------------------------------
-void
-test_single_thread()
+TEST(AtomicFutex, single_thread)
 {
   futex_t f(0);
-  CHECK(f._M_load() == 0);
+  EXPECT_TRUE(f._M_load() == 0);
 
   // 条件已满足：立即返回，不挂起
   f._M_load_when_equal(0);
@@ -165,42 +150,41 @@ test_single_thread()
   futex_ll t0 = now_ns();
   bool ok = f._M_load_when_equal_for(5, 50 * 1000 * 1000);
   long elapsed = elapsed_ms(t0, now_ns());
-  CHECK(!ok);
-  CHECK(elapsed >= 30); // 确实等过（允许调度误差）
+  EXPECT_TRUE(!ok);
+  EXPECT_TRUE(elapsed >= 30); // 确实等过（允许调度误差）
 
   // until 超时路径（绝对 CLOCK_REALTIME 纳秒）
   t0 = now_ns();
   bool ok2 = f._M_load_when_equal_until(6, now_ns() + 20 * 1000 * 1000);
-  CHECK(!ok2);
-  CHECK(elapsed_ms(t0, now_ns()) >= 10);
+  EXPECT_TRUE(!ok2);
+  EXPECT_TRUE(elapsed_ms(t0, now_ns()) >= 10);
 
   // store + notify：置为 7 后条件立即满足
   f._M_store_notify_all(7);
-  CHECK(f._M_load() == 7);
-  CHECK(f._M_load_when_equal_until(7, now_ns() + 10 * 1000 * 1000));
-  CHECK(f._M_load_when_not_equal(8) == 7);
+  EXPECT_TRUE(f._M_load() == 7);
+  EXPECT_TRUE(f._M_load_when_equal_until(7, now_ns() + 10 * 1000 * 1000));
+  EXPECT_TRUE(f._M_load_when_not_equal(8) == 7);
 
   // GCC 8+ 兼容别名（单线程快速路径）
   f._M_wait(7);
-  CHECK(f._M_wait_until(7, now_ns() + 10 * 1000 * 1000));
+  EXPECT_TRUE(f._M_wait_until(7, now_ns() + 10 * 1000 * 1000));
   f._M_store_notify_all(9);
   f._M_notify_one();
   f._M_notify_all();
-  CHECK(f._M_load() == 9);
+  EXPECT_TRUE(f._M_load() == 9);
 
   // 超时后 waiter bit 不泄漏：等一个不会出现的值，超时后再 store 能读到新值
   futex_t g(1);
-  CHECK(!g._M_load_when_equal_until(2,
+  EXPECT_TRUE(!g._M_load_when_equal_until(2,
                                     now_ns() + 10 * 1000 * 1000));
   g._M_store_notify_all(3);
-  CHECK(g._M_load() == 3);
+  EXPECT_TRUE(g._M_load() == 3);
 }
 
 // ---------------------------------------------------------------------------
 // 4~5) 双线程：唤醒与超时
 // ---------------------------------------------------------------------------
-void
-test_two_threads()
+TEST(AtomicFutex, two_threads)
 {
   // 唤醒路径
   futex_t f(0);
@@ -210,14 +194,14 @@ test_two_threads()
   a.use_timeout = false;
   waiter_init(&a);
   gth::__gthread_t t;
-  CHECK(spawn_thread(&t, &waiter, &a));
+  EXPECT_TRUE(spawn_thread(&t, &waiter, &a));
   waiter_wait_entered(&a); // 等待方已就绪
   f._M_store_notify_all(42);
   join_thread(t);
   waiter_destroy(&a);
-  CHECK(a.returned);
-  CHECK(a.result);
-  CHECK(f._M_load() == 42);
+  EXPECT_TRUE(a.returned);
+  EXPECT_TRUE(a.result);
+  EXPECT_TRUE(f._M_load() == 42);
 
   // 超时路径（等待方自己超时返回 false，不挂死）
   futex_t g(0);
@@ -226,15 +210,15 @@ test_two_threads()
   b.want = 7;
   b.use_timeout = true;
   waiter_init(&b);
-  CHECK(spawn_thread(&t, &waiter, &b));
+  EXPECT_TRUE(spawn_thread(&t, &waiter, &b));
   join_thread(t);
   waiter_destroy(&b);
-  CHECK(b.returned);
-  CHECK(!b.result);
+  EXPECT_TRUE(b.returned);
+  EXPECT_TRUE(!b.result);
   // 下界只证明“确实等过”（时钟/调度只会让它更大，不会误报）；上界不做断言：
   // 等待时长包含线程被抢占/调度延迟，属机器负载而非库语义，挂死由 ctest
   // TIMEOUT 兜底。
-  CHECK(elapsed_ms(b.wait_start, b.wait_end) >= 100);
+  EXPECT_TRUE(elapsed_ms(b.wait_start, b.wait_end) >= 100);
 
   // 多轮唤醒/超时交替，检查 waiter bit 不会泄漏/卡死
   for (int i = 0; i < 20; ++i)
@@ -245,7 +229,7 @@ test_two_threads()
       c.want = (unsigned)(i + 1);
       c.use_timeout = (i % 2) == 0;
       waiter_init(&c);
-      CHECK(spawn_thread(&t, &waiter, &c));
+      EXPECT_TRUE(spawn_thread(&t, &waiter, &c));
       if (!c.use_timeout)
         {
           waiter_wait_entered(&c);
@@ -253,9 +237,9 @@ test_two_threads()
         }
       join_thread(t);
       waiter_destroy(&c);
-      CHECK(c.returned);
+      EXPECT_TRUE(c.returned);
       // 有通知的轮次应被唤醒（true）；超时轮次应返回 false。
-      CHECK(c.result == (!c.use_timeout));
+      EXPECT_TRUE(c.result == (!c.use_timeout));
     }
 }
 
@@ -269,8 +253,7 @@ test_two_threads()
 // 进入等待后 notify 完全丢失导致挂死 —— 由 join 前的有界超时 + 本测试超时验证，
 // 若挂死 ctest TIMEOUT 会失败）。
 // ---------------------------------------------------------------------------
-void
-test_multi_waiters()
+TEST(AtomicFutex, multi_waiters)
 {
   enum
   {
@@ -287,7 +270,7 @@ test_multi_waiters()
       same[i].want = 77;
       same[i].use_timeout = false;
       waiter_init(&same[i]);
-      CHECK(spawn_thread(&tids[i], &waiter, &same[i]));
+      EXPECT_TRUE(spawn_thread(&tids[i], &waiter, &same[i]));
     }
   for (int i = 0; i < waiter_count; ++i)
     waiter_wait_entered(&same[i]);
@@ -295,11 +278,11 @@ test_multi_waiters()
   for (int i = 0; i < waiter_count; ++i)
     {
       join_thread(tids[i]);
-      CHECK(same[i].returned);
-      CHECK(same[i].result);
+      EXPECT_TRUE(same[i].returned);
+      EXPECT_TRUE(same[i].result);
       waiter_destroy(&same[i]);
     }
-  CHECK(g._M_load() == 77);
+  EXPECT_TRUE(g._M_load() == 77);
 
   // notify_one 不丢唤醒：单等待者，store 后 notify_one 必须唤醒。
   futex_t h(0);
@@ -309,30 +292,15 @@ test_multi_waiters()
   w.use_timeout = false;
   waiter_init(&w);
   gth::__gthread_t t;
-  CHECK(spawn_thread(&t, &waiter, &w));
+  EXPECT_TRUE(spawn_thread(&t, &waiter, &w));
   waiter_wait_entered(&w);
   h._M_store_notify_all(5); // store 置值（会清除 waiter bit）
   h._M_notify_one();        // GCC 8+ 别名：唤醒至少一个
   join_thread(t);
-  CHECK(w.returned);
-  CHECK(w.result);
-  CHECK(h._M_load() == 5);
+  EXPECT_TRUE(w.returned);
+  EXPECT_TRUE(w.result);
+  EXPECT_TRUE(h._M_load() == 5);
   waiter_destroy(&w);
 }
 
 } // namespace
-
-int
-main()
-{
-  std::printf("atomic_futex backend: %s\n",
-              ::cxx14::detail::platform::backend_has_native_wait
-                  ? "native wait (futex/WaitOnAddress/condvar)"
-                  : "SINGLE busy-wait");
-  test_single_thread();
-  test_two_threads();
-  test_multi_waiters();
-  std::printf("== atomic_futex_test: %d checks, %d failures ==\n", g_checks,
-              g_fails);
-  return g_fails ? 1 : 0;
-}

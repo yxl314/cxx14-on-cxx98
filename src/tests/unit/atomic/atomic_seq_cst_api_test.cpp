@@ -1,4 +1,4 @@
-// src/tests/atomic_seq_cst_api_test.cpp
+// src/tests/unit/atomic/atomic_seq_cst_api_test.cpp
 // cxx14/atomic/atomic.hpp 的「单内存序 + 去 volatile」公开 API 契约自测
 // （task-54 / docs/cxx14差分-04-并发套件.md §1、§3）。
 //
@@ -17,8 +17,9 @@
 // neg_atomic_explicit_fn / neg_atomic_fence 固化（编译必失败）。
 //
 // 编译：g++/clang++ -std=c++98 -Wall -Wextra -pedantic -I src/include
-//           src/tests/atomic_seq_cst_api_test.cpp -pthread
+//           src/tests/unit/atomic/atomic_seq_cst_api_test.cpp -pthread
 
+#include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 
 #include <cstddef>
@@ -26,21 +27,6 @@
 
 namespace
 {
-
-int g_checks = 0;
-int g_failures = 0;
-
-#define CXX14_CHECK(cond)                                                      \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_failures;                                                        \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 // 编译期契约断言：把「成员函数指针类型」作为模板实参传给检查模板。
 // 类型不符 → 模板特化不完整 → 编译失败（与标准库 static_assert 同形）。
@@ -62,8 +48,7 @@ require_compile_time()
 // ---------------------------------------------------------------------------
 // 1. atomic<int> 成员签名（__atomic_base<int> 提供）
 // ---------------------------------------------------------------------------
-void
-test_atomic_base_signatures()
+TEST(AtomicSeqCstApi, atomic_base_signatures)
 {
   typedef cxx14::atomic<int> A;
 
@@ -114,18 +99,17 @@ test_atomic_base_signatures()
   (void)lf;
 
   // 以上类型全部成立即通过；运行期再确认可调用性。
-  CXX14_CHECK(type_ok<load_t>::value == 1);
+  EXPECT_TRUE(type_ok<load_t>::value == 1);
 }
 
 // ---------------------------------------------------------------------------
 // 2. atomic<T> 主模板 / atomic<bool> / atomic<T*> 的签名面
 // ---------------------------------------------------------------------------
-void
-test_other_specialization_signatures()
+TEST(AtomicSeqCstApi, other_specialization_signatures)
 {
   // atomic<bool>：value_type = bool，有 load/store/exchange/CAS、operator bool
   typedef cxx14::atomic<bool> B;
-  CXX14_CHECK(sizeof(B::value_type) == sizeof(bool));
+  EXPECT_TRUE(sizeof(B::value_type) == sizeof(bool));
   typedef bool (B::*bload_t)() const;
   typedef bool (B::*bconv_t)() const;
   bload_t bl = &B::load;
@@ -135,8 +119,8 @@ test_other_specialization_signatures()
 
   // atomic<T*>：value_type/difference_type、指针 fetch_*
   typedef cxx14::atomic<int *> P;
-  CXX14_CHECK(sizeof(P::value_type) == sizeof(int *));
-  CXX14_CHECK(sizeof(P::difference_type) == sizeof(std::ptrdiff_t));
+  EXPECT_TRUE(sizeof(P::value_type) == sizeof(int *));
+  EXPECT_TRUE(sizeof(P::difference_type) == sizeof(std::ptrdiff_t));
   typedef int *(P::*pfetch_t)(std::ptrdiff_t);
   pfetch_t pfa = &P::fetch_add;
   pfetch_t pfs = &P::fetch_sub;
@@ -145,11 +129,11 @@ test_other_specialization_signatures()
 
   // __atomic_base<T> 是公开的基类设施（GCC 结构）
   cxx14::__atomic_base<int> raw(5);
-  CXX14_CHECK(raw.load() == 5);
+  EXPECT_TRUE(raw.load() == 5);
 
   // atomic_flag：默认构造为 clear，test_and_set()/clear() 无参数
   cxx14::atomic_flag f;
-  CXX14_CHECK(!f.test_and_set());
+  EXPECT_TRUE(!f.test_and_set());
   f.clear();
   typedef bool (cxx14::atomic_flag::*flag_tas_t)();
   typedef void (cxx14::atomic_flag::*flag_clear_t)();
@@ -162,8 +146,7 @@ test_other_specialization_signatures()
 // ---------------------------------------------------------------------------
 // 3. 原子自由函数签名（无 order 形参、无 volatile 形参）
 // ---------------------------------------------------------------------------
-void
-test_free_function_signatures()
+TEST(AtomicSeqCstApi, free_function_signatures)
 {
   typedef cxx14::atomic<int> A;
   typedef cxx14::__atomic_base<int> Base;
@@ -205,77 +188,62 @@ test_free_function_signatures()
   (void)pfadd;
   (void)pfsub;
 
-  CXX14_CHECK(1);
+  EXPECT_TRUE(1);
 }
 
 // ---------------------------------------------------------------------------
 // 4. 宏与类型面
 // ---------------------------------------------------------------------------
-void
-test_macros_and_types()
+TEST(AtomicSeqCstApi, macros_and_types)
 {
   // T1 政策特性宏
-  CXX14_CHECK(CXX14_ATOMIC_SEQ_CST_ONLY == 1);
+  EXPECT_TRUE(CXX14_ATOMIC_SEQ_CST_ONLY == 1);
 
   // 无锁属性宏（0/1/2）
-  CXX14_CHECK(ATOMIC_BOOL_LOCK_FREE >= 0 && ATOMIC_BOOL_LOCK_FREE <= 2);
-  CXX14_CHECK(ATOMIC_INT_LOCK_FREE >= 0 && ATOMIC_INT_LOCK_FREE <= 2);
-  CXX14_CHECK(ATOMIC_POINTER_LOCK_FREE >= 0
+  EXPECT_TRUE(ATOMIC_BOOL_LOCK_FREE >= 0 && ATOMIC_BOOL_LOCK_FREE <= 2);
+  EXPECT_TRUE(ATOMIC_INT_LOCK_FREE >= 0 && ATOMIC_INT_LOCK_FREE <= 2);
+  EXPECT_TRUE(ATOMIC_POINTER_LOCK_FREE >= 0
               && ATOMIC_POINTER_LOCK_FREE <= 2);
 
   // D 类初始化宏不提供（负向用例固化）；默认构造给出确定值
   cxx14::atomic<int> v(42);
-  CXX14_CHECK(v.load() == 42);
+  EXPECT_TRUE(v.load() == 42);
   cxx14::atomic_flag f;
-  CXX14_CHECK(!f.test_and_set());
+  EXPECT_TRUE(!f.test_and_set());
 
   // 别名族抽查（完整表在 atomic_cxx14_compat_test.cpp）
-  CXX14_CHECK(sizeof(cxx14::atomic_int) == sizeof(int));
-  CXX14_CHECK(sizeof(cxx14::atomic_uint) == sizeof(unsigned));
-  CXX14_CHECK(sizeof(cxx14::atomic_llong)
+  EXPECT_TRUE(sizeof(cxx14::atomic_int) == sizeof(int));
+  EXPECT_TRUE(sizeof(cxx14::atomic_uint) == sizeof(unsigned));
+  EXPECT_TRUE(sizeof(cxx14::atomic_llong)
               == sizeof(cxx14::detail::cxx14_long_long));
-  CXX14_CHECK(sizeof(cxx14::atomic_size_t) == sizeof(std::size_t));
-  CXX14_CHECK(sizeof(cxx14::atomic_ptrdiff_t) == sizeof(std::ptrdiff_t));
-  CXX14_CHECK(sizeof(cxx14::atomic_bool) == sizeof(bool));
-  CXX14_CHECK(sizeof(cxx14::atomic_wchar_t) == sizeof(wchar_t));
+  EXPECT_TRUE(sizeof(cxx14::atomic_size_t) == sizeof(std::size_t));
+  EXPECT_TRUE(sizeof(cxx14::atomic_ptrdiff_t) == sizeof(std::ptrdiff_t));
+  EXPECT_TRUE(sizeof(cxx14::atomic_bool) == sizeof(bool));
+  EXPECT_TRUE(sizeof(cxx14::atomic_wchar_t) == sizeof(wchar_t));
 }
 
 // ---------------------------------------------------------------------------
 // 5. 默认操作语义冒烟（单序 seq_cst；语义细节见 atomic_test.cpp）
 // ---------------------------------------------------------------------------
-void
-test_semantics_smoke()
+TEST(AtomicSeqCstApi, semantics_smoke)
 {
   cxx14::atomic<int> a(1);
-  CXX14_CHECK(a.load() == 1);
+  EXPECT_TRUE(a.load() == 1);
   a.store(2);
-  CXX14_CHECK(a.exchange(3) == 2);
+  EXPECT_TRUE(a.exchange(3) == 2);
   int expected = 3;
-  CXX14_CHECK(a.compare_exchange_strong(expected, 4));
-  CXX14_CHECK(a.load() == 4);
+  EXPECT_TRUE(a.compare_exchange_strong(expected, 4));
+  EXPECT_TRUE(a.load() == 4);
   expected = 99;
-  CXX14_CHECK(!a.compare_exchange_weak(expected, 5));
-  CXX14_CHECK(expected == 4); // 失败写回当前值
-  CXX14_CHECK(a.fetch_add(1) == 4);
-  CXX14_CHECK(a.fetch_sub(2) == 5);
-  CXX14_CHECK(++a == 4);
-  CXX14_CHECK(a-- == 4);
-  CXX14_CHECK(a.load() == 3);
+  EXPECT_TRUE(!a.compare_exchange_weak(expected, 5));
+  EXPECT_TRUE(expected == 4); // 失败写回当前值
+  EXPECT_TRUE(a.fetch_add(1) == 4);
+  EXPECT_TRUE(a.fetch_sub(2) == 5);
+  EXPECT_TRUE(++a == 4);
+  EXPECT_TRUE(a-- == 4);
+  EXPECT_TRUE(a.load() == 3);
   // C 类 kill_dependency 不提供（只配合 memory_order_consume 有意义）
 }
 
 } // namespace
 
-int
-main()
-{
-  test_atomic_base_signatures();
-  test_other_specialization_signatures();
-  test_free_function_signatures();
-  test_macros_and_types();
-  test_semantics_smoke();
-
-  std::printf("== atomic_seq_cst_api_test: %d checks, %d failures ==\n",
-              g_checks, g_failures);
-  return g_failures == 0 ? 0 : 1;
-}

@@ -4,6 +4,13 @@
 // 两形态（默认/自定义二元运算）、空区间/单元素/负数；
 // C++14 下每个算法 ≥ 400 组随机序列与 std:: 差分（el6 g++-9 手动跑）。
 // ===========================================================================
+#include <gtest/gtest.h>
+#ifndef CHECK_MSG
+# define CHECK_MSG(cond, msg) EXPECT_TRUE(cond) << msg
+#endif
+#ifndef CXX14_CHECK_MSG
+# define CXX14_CHECK_MSG(cond, msg) EXPECT_TRUE(cond) << msg
+#endif
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <cstddef>
@@ -14,41 +21,38 @@
 #include <numeric>
 #endif
 
-static int g_fails = 0;
 static long g_diff_cases = 0;
-#define CHECK(cond)                                                          \
-  do { if (!(cond)) { std::printf("FAIL line %d: %s\n", __LINE__, #cond); ++g_fails; } } while (0)
-#define CHECK_MSG(cond, msg)                                                 \
-  do { if (!(cond)) { std::printf("FAIL line %d: %s (%s)\n", __LINE__, #cond, msg); ++g_fails; } } while (0)
 
 struct Add { int operator()(int a, int b) const { return a + b; } };
 struct Sub { int operator()(int a, int b) const { return a - b; } };
 struct Mul { int operator()(int a, int b) const { return a * b; } };
 
-int main()
+
+TEST(Numeric, main_cases)
 {
+
   {
     int a[] = {1,2,3,4};
-    CHECK(cxx14::accumulate(a, a, 7) == 7);
-    CHECK(cxx14::accumulate(a, a+4, 0) == 10);
-    CHECK(cxx14::accumulate(a, a+4, 1, Mul()) == 24);
-    CHECK(cxx14::accumulate(a, a+4, 0, Add()) == 10);
-    CHECK(cxx14::inner_product(a, a+4, a, 0) == 30);
-    CHECK(cxx14::inner_product(a, a+4, a, 1, Mul(), Add()) == 384); // 1* (1+1)*(2+2)... 逐次累乘
+    EXPECT_TRUE(cxx14::accumulate(a, a, 7) == 7);
+    EXPECT_TRUE(cxx14::accumulate(a, a+4, 0) == 10);
+    EXPECT_TRUE(cxx14::accumulate(a, a+4, 1, Mul()) == 24);
+    EXPECT_TRUE(cxx14::accumulate(a, a+4, 0, Add()) == 10);
+    EXPECT_TRUE(cxx14::inner_product(a, a+4, a, 0) == 30);
+    EXPECT_TRUE(cxx14::inner_product(a, a+4, a, 1, Mul(), Add()) == 384); // 1* (1+1)*(2+2)... 逐次累乘
     int out[8] = {0};
-    CHECK(cxx14::partial_sum(a, a+4, out) == out+4);
-    CHECK(out[0] == 1 && out[3] == 10);
-    CHECK(cxx14::partial_sum(a, a+4, out, Mul()) == out+4);
-    CHECK(out[0] == 1 && out[3] == 24);
-    CHECK(cxx14::adjacent_difference(a, a+4, out) == out+4);
-    CHECK(out[0] == 1 && out[3] == 1);
-    CHECK(cxx14::adjacent_difference(a, a+4, out, Sub()) == out+4);
-    CHECK(out[0] == 1 && out[1] == 1 && out[2] == 1 && out[3] == 1);
+    EXPECT_TRUE(cxx14::partial_sum(a, a+4, out) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[3] == 10);
+    EXPECT_TRUE(cxx14::partial_sum(a, a+4, out, Mul()) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[3] == 24);
+    EXPECT_TRUE(cxx14::adjacent_difference(a, a+4, out) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[3] == 1);
+    EXPECT_TRUE(cxx14::adjacent_difference(a, a+4, out, Sub()) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[1] == 1 && out[2] == 1 && out[3] == 1);
     int iota_a[5];
     cxx14::iota(iota_a, iota_a+5, -2);
-    CHECK(iota_a[0] == -2 && iota_a[4] == 2);
-    CHECK(cxx14::partial_sum(iota_a, iota_a, out) == out);
-    CHECK(cxx14::adjacent_difference(iota_a, iota_a, out) == out);
+    EXPECT_TRUE(iota_a[0] == -2 && iota_a[4] == 2);
+    EXPECT_TRUE(cxx14::partial_sum(iota_a, iota_a, out) == out);
+    EXPECT_TRUE(cxx14::adjacent_difference(iota_a, iota_a, out) == out);
   }
 
 #if __cplusplus >= 201103L
@@ -91,8 +95,8 @@ int main()
     }
 #endif
 
-  std::printf("numeric_test: %s (diff cases=%ld)\n",
-	      g_fails == 0 ? "PASS" : "FAIL", g_diff_cases);
-  if (g_fails) std::printf("%d FAILURES\n", g_fails);
-  return g_fails == 0 ? 0 : 1;
+  // gtest 已逐条判定断言；这里只保留 C++14 差分模式的样本计数信息。
+  std::printf("numeric_test: diff cases=%ld\n", g_diff_cases);
+
 }
+

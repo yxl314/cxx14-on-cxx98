@@ -15,6 +15,7 @@
 // 说明：三后端（atomic/sync/lock）语义都固定 seq_cst（sync/lock 实现比标准
 // 最低要求更强，文档化），故本测试在 FORCE_{ATOMIC,SYNC,LOCK}_BACKEND 下均应
 // 通过；-fsanitize=thread 下会减少迭代。
+#include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 #include <cstdio>
 #include <pthread.h>
@@ -28,20 +29,6 @@ const int kRounds = 2000;
 const int kMsgs = 20000;
 const int kRounds = 20000;
 #endif
-
-int g_fails = 0;
-int g_checks = 0;
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 // ---- 1) release/acquire 发布订阅（原生） ----
 cxx14::atomic<int> g_data(0);
@@ -132,9 +119,9 @@ flag_lock_worker(void *)
 }
 } // namespace
 
-int
-main()
+TEST(StressAtomicSeqCst, main_cases)
 {
+
   // 1)
   {
     pthread_t a;
@@ -145,7 +132,7 @@ main()
     void *rb = 0;
     pthread_join(a, &ra);
     pthread_join(b, &rb);
-    CHECK(!ra && !rb);
+    EXPECT_TRUE(!ra && !rb);
   }
   // 2)
   {
@@ -160,7 +147,7 @@ main()
     void *rs[2];
     for (int i = 0; i < 2; ++i)
       pthread_join(t[i], &rs[i]);
-    CHECK(!rs[0] && !rs[1]);
+    EXPECT_TRUE(!rs[0] && !rs[1]);
   }
   // 3)
   {
@@ -169,7 +156,7 @@ main()
       pthread_create(&t[i], 0, &counter_worker, 0);
     for (int i = 0; i < 4; ++i)
       pthread_join(t[i], 0);
-    CHECK(g_counter.load() == 4 * kMsgs);
+    EXPECT_TRUE(g_counter.load() == 4 * kMsgs);
   }
   // 4)
   {
@@ -178,10 +165,8 @@ main()
       pthread_create(&t[i], 0, &flag_lock_worker, 0);
     for (int i = 0; i < 4; ++i)
       pthread_join(t[i], 0);
-    CHECK(g_af_locked == 4 * kMsgs);
+    EXPECT_TRUE(g_af_locked == 4 * kMsgs);
   }
-  std::printf("== stress_atomic_seq_cst: %d checks, %d failures ==\n",
-              g_checks,
-              g_fails);
-  return g_fails ? 1 : 0;
+
 }
+

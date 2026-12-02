@@ -1,4 +1,4 @@
-// src/tests/atomic_sync_wide_test.cpp
+// src/tests/unit/atomic/atomic_sync_wide_test.cpp
 // __sync_* 后端的宽类型（long long）并发 load/store 撕裂检测。
 //
 // 背景：__sync_* 没有原子的 load/store；如果在 32 位平台上用普通 8 字节
@@ -9,6 +9,7 @@
 //   * 并发 load/store 不能出现撕裂值。
 // 64 位强制 sync 时宽类型仍可走 __sync_*（硬件 8 字节访问天然原子）。
 
+#include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 
 #include <cstdio>
@@ -16,21 +17,6 @@
 
 namespace
 {
-
-int g_checks = 0;
-int g_failures = 0;
-
-#define CXX14_CHECK(cond)                                                      \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-          ++g_failures;                                                        \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 #if defined(__GNUC__) || defined(__clang__)
 __extension__ typedef long long wide_int;
@@ -94,30 +80,33 @@ reader_thread(void *)
 
 } // namespace
 
-int
-main()
+TEST(AtomicSyncWide, main_cases)
 {
+
   g_value.store(kEven);
 
   pthread_t reader;
   pthread_t writer;
   if (pthread_create(&reader, 0, reader_thread, 0) != 0)
     {
-      std::printf("pthread_create(reader) failed\n");
-      return 2;
+      ADD_FAILURE() << "pthread_create(reader) failed";
+      return;
     }
   if (pthread_create(&writer, 0, writer_thread, 0) != 0)
     {
-      std::printf("pthread_create(writer) failed\n");
-      return 2;
+      // 读线程已在自旋：先置停止位并回收，避免用例挂死。
+      g_stop.store(1);
+      pthread_join(reader, 0);
+      ADD_FAILURE() << "pthread_create(writer) failed";
+      return;
     }
 
   g_start.store(1);
   pthread_join(writer, 0);
   pthread_join(reader, 0);
 
-  CXX14_CHECK(g_reads.load() > 0);
-  CXX14_CHECK(g_torn == 0);
+  EXPECT_TRUE(g_reads.load() > 0);
+  EXPECT_TRUE(g_torn == 0);
 
 #if CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
   // sync 后端：is_lock_free 必须如实反映 selected_backend 是否降级到锁。
@@ -125,7 +114,7 @@ main()
       = static_cast<int>(cxx14::detail::selected_backend<wide_int>::value);
   const bool backend_is_lock
       = (backend == cxx14::detail::atomic_backend_lock);
-  CXX14_CHECK(g_value.is_lock_free() == !backend_is_lock);
+  EXPECT_TRUE(g_value.is_lock_free() == !backend_is_lock);
 #endif
 
 #if defined(CXX14_FORCE_SYNC_BACKEND)
@@ -133,11 +122,9 @@ main()
   const bool expected_lock = sizeof(wide_int) > sizeof(void *);
   const int forced_backend
       = static_cast<int>(cxx14::detail::selected_backend<wide_int>::value);
-  CXX14_CHECK((forced_backend == cxx14::detail::atomic_backend_lock)
+  EXPECT_TRUE((forced_backend == cxx14::detail::atomic_backend_lock)
               == expected_lock);
 #endif
 
-  std::printf("atomic_sync_wide_test: %d checks, %d failures\n",
-              g_checks, g_failures);
-  return g_failures == 0 ? 0 : 1;
 }
+

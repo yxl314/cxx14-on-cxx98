@@ -8,6 +8,13 @@
 //     每个算法在随机序列上与 std:: 同名算法逐元素/逐返回值比较，每个算法
 //     ≥ 400 组随机样本（总计数见输出）。
 // ===========================================================================
+#include <gtest/gtest.h>
+#ifndef CHECK_MSG
+# define CHECK_MSG(cond, msg) EXPECT_TRUE(cond) << msg
+#endif
+#ifndef CXX14_CHECK_MSG
+# define CXX14_CHECK_MSG(cond, msg) EXPECT_TRUE(cond) << msg
+#endif
 #include <cxx14/algorithm/algorithm.hpp>
 
 #if __cplusplus >= 201103L
@@ -21,12 +28,7 @@
 #include <cstdlib>
 #include <cstring>
 
-static int g_fails = 0;
 static long g_diff_cases = 0;
-#define CHECK(cond)                                                          \
-  do { if (!(cond)) { std::printf("FAIL line %d: %s\n", __LINE__, #cond); ++g_fails; } } while (0)
-#define CHECK_MSG(cond, msg)                                                 \
-  do { if (!(cond)) { std::printf("FAIL line %d: %s (%s)\n", __LINE__, #cond, msg); ++g_fails; } } while (0)
 
 static bool is_even(int x) { return x % 2 == 0; }
 static bool is_odd(int x) { return x % 2 != 0; }
@@ -78,269 +80,271 @@ static bool is_heap_ok(int* b, int* e)
 
 struct SumF { int* p; void operator()(int x) { *p += x; } };
 
-int main()
+
+TEST(Algorithm, main_cases)
 {
+
   // -----------------------------------------------------------------------
   // 固定用例
   // -----------------------------------------------------------------------
   {
     int b[] = {1,2,3,4,5};
-    CHECK(cxx14::all_of(b, b+5, is_even) == false);
-    CHECK(cxx14::any_of(b, b+5, is_even) == true);
-    CHECK(cxx14::none_of(b, b+5, is_even) == false);
-    CHECK(cxx14::all_of(b, b, is_even) == true);
+    EXPECT_TRUE(cxx14::all_of(b, b+5, is_even) == false);
+    EXPECT_TRUE(cxx14::any_of(b, b+5, is_even) == true);
+    EXPECT_TRUE(cxx14::none_of(b, b+5, is_even) == false);
+    EXPECT_TRUE(cxx14::all_of(b, b, is_even) == true);
     // C++11 find_if_not（A 类，公开面等价；此前仅内部 __find_if_not，示例发现缺公开名）
-    CHECK(cxx14::find_if_not(b, b+5, is_even) == b+0);
-    CHECK(cxx14::find_if_not(b+1, b+5, is_even) == b+2);
-    CHECK(cxx14::find_if_not(b, b+5, is_odd) == b+1);
-    CHECK(cxx14::find_if_not(b, b, is_even) == b);
+    EXPECT_TRUE(cxx14::find_if_not(b, b+5, is_even) == b+0);
+    EXPECT_TRUE(cxx14::find_if_not(b+1, b+5, is_even) == b+2);
+    EXPECT_TRUE(cxx14::find_if_not(b, b+5, is_odd) == b+1);
+    EXPECT_TRUE(cxx14::find_if_not(b, b, is_even) == b);
     int sum = 0; SumF s; s.p = &sum;
-    CHECK(cxx14::for_each(b+0, b+5, s).p == &sum);
-    CHECK(sum == 15);
+    EXPECT_TRUE(cxx14::for_each(b+0, b+5, s).p == &sum);
+    EXPECT_TRUE(sum == 15);
     int pat[] = {3,4};
-    CHECK(cxx14::find_end(b, b+5, pat, pat+2) == b+2);
-    CHECK(cxx14::find_first_of(b, b+5, pat, pat+2) == b+2);
-    CHECK(cxx14::adjacent_find(b, b+5) == b+5);
+    EXPECT_TRUE(cxx14::find_end(b, b+5, pat, pat+2) == b+2);
+    EXPECT_TRUE(cxx14::find_first_of(b, b+5, pat, pat+2) == b+2);
+    EXPECT_TRUE(cxx14::adjacent_find(b, b+5) == b+5);
     int dup[] = {1,1,2,3};
-    CHECK(cxx14::adjacent_find(dup, dup+4) == dup);
-    CHECK(cxx14::count_if(b, b+5, is_even) == 2);
+    EXPECT_TRUE(cxx14::adjacent_find(dup, dup+4) == dup);
+    EXPECT_TRUE(cxx14::count_if(b, b+5, is_even) == 2);
     int b2[] = {1,2,9,4,5};
     cxx14::pair<int*,int*> mm = cxx14::mismatch(b, b+5, b2);
-    CHECK(mm.first == b+2 && mm.second == b2+2);
-    CHECK(cxx14::equal(b, b+5, b2, b2+5) == false);
-    CHECK(cxx14::equal(b, b+5, b) == true);
-    CHECK(cxx14::search(b, b+5, pat, pat+2) == b+2);
-    CHECK(cxx14::search(b, b+5, b, b) == b);
+    EXPECT_TRUE(mm.first == b+2 && mm.second == b2+2);
+    EXPECT_TRUE(cxx14::equal(b, b+5, b2, b2+5) == false);
+    EXPECT_TRUE(cxx14::equal(b, b+5, b) == true);
+    EXPECT_TRUE(cxx14::search(b, b+5, pat, pat+2) == b+2);
+    EXPECT_TRUE(cxx14::search(b, b+5, b, b) == b);
     int three[] = {2,2,2};
-    CHECK(cxx14::search_n(three, three+3, 2, 2) == three);
+    EXPECT_TRUE(cxx14::search_n(three, three+3, 2, 2) == three);
     int perm[] = {1,2,3};
     int perm2[] = {3,2,1};
-    CHECK(cxx14::is_permutation(perm, perm+3, perm2) == true);
-    CHECK(cxx14::is_permutation(perm, perm+3, b) == true); // b 前 3 个为 1,2,3
+    EXPECT_TRUE(cxx14::is_permutation(perm, perm+3, perm2) == true);
+    EXPECT_TRUE(cxx14::is_permutation(perm, perm+3, b) == true); // b 前 3 个为 1,2,3
     int empty[1] = {0};
-    CHECK(cxx14::all_of(empty, empty, is_even));
+    EXPECT_TRUE(cxx14::all_of(empty, empty, is_even));
   }
   {
     // C++14 四迭代器重载：equal / mismatch / is_permutation（差分-02 §4.1）
     int e1[] = {1,2,3,4,5};
     int e2[] = {1,2,9,4,5};
-    CHECK(cxx14::equal(e1, e1+5, e2, e2+5) == false);
-    CHECK(cxx14::equal(e1, e1+3, e2, e2+3) == false);
+    EXPECT_TRUE(cxx14::equal(e1, e1+5, e2, e2+5) == false);
+    EXPECT_TRUE(cxx14::equal(e1, e1+3, e2, e2+3) == false);
     int e3[] = {1,2,3,0,0};
-    CHECK(cxx14::equal(e1, e1+3, e3, e3+3) == true);
-    CHECK(cxx14::equal(e1, e1+5, e2, e2+5, AbsEqual()) == false);
+    EXPECT_TRUE(cxx14::equal(e1, e1+3, e3, e3+3) == true);
+    EXPECT_TRUE(cxx14::equal(e1, e1+5, e2, e2+5, AbsEqual()) == false);
     cxx14::pair<int*,int*> mm4 = cxx14::mismatch(e1, e1+5, e2, e2+5);
-    CHECK(mm4.first == e1+2 && mm4.second == e2+2);
+    EXPECT_TRUE(mm4.first == e1+2 && mm4.second == e2+2);
     // 第二区间更短：不得越界读，返回者停在短区间末尾
     cxx14::pair<int*,int*> mm4b = cxx14::mismatch(e1, e1+5, e2, e2+2);
-    CHECK(mm4b.first == e1+2 && mm4b.second == e2+2);
+    EXPECT_TRUE(mm4b.first == e1+2 && mm4b.second == e2+2);
     cxx14::pair<int*,int*> mm4c = cxx14::mismatch(e1, e1+5, e2, e2+5, AbsEqual());
-    CHECK(mm4c.first == e1+2);
+    EXPECT_TRUE(mm4c.first == e1+2);
     int p1[] = {1,2,3}, p2[] = {3,1,2}, p3[] = {1,2};
-    CHECK(cxx14::is_permutation(p1, p1+3, p2, p2+3) == true);
-    CHECK(cxx14::is_permutation(p1, p1+3, p3, p3+2) == false); // 长度不等
-    CHECK(cxx14::is_permutation(p1, p1+3, p2, p2+3, AbsEqual()) == true);
-    CHECK(cxx14::is_permutation(p1, p1+3, p3, p3+2, AbsEqual()) == false);
+    EXPECT_TRUE(cxx14::is_permutation(p1, p1+3, p2, p2+3) == true);
+    EXPECT_TRUE(cxx14::is_permutation(p1, p1+3, p3, p3+2) == false); // 长度不等
+    EXPECT_TRUE(cxx14::is_permutation(p1, p1+3, p2, p2+3, AbsEqual()) == true);
+    EXPECT_TRUE(cxx14::is_permutation(p1, p1+3, p3, p3+2, AbsEqual()) == false);
   }
   {
     int b[] = {1,2,3,4,5,6};
     int out[8] = {0};
-    CHECK(cxx14::copy_if(b, b+6, out, is_even) == out+3);
-    CHECK(out[0] == 2 && out[1] == 4 && out[2] == 6);
+    EXPECT_TRUE(cxx14::copy_if(b, b+6, out, is_even) == out+3);
+    EXPECT_TRUE(out[0] == 2 && out[1] == 4 && out[2] == 6);
     cxx14::move(b, b+3, out);
-    CHECK(out[0] == 1 && out[2] == 3);
+    EXPECT_TRUE(out[0] == 1 && out[2] == 3);
     cxx14::move_backward(b, b+3, out+6);
-    CHECK(out[3] == 1 && out[5] == 3);
+    EXPECT_TRUE(out[3] == 1 && out[5] == 3);
     // 算法版 move/move_backward 的 B 类边界：类类型元素经 cxx14::move 载体
     // 真正移动（源对象被搬走），平凡类型退化为拷贝。
     MoveTagged ms[2];
     ms[0] = MoveTagged(11); ms[1] = MoveTagged(22);
     MoveTagged md[2];
     cxx14::move(ms, ms+2, md);
-    CHECK(md[0].v == 11 && md[1].v == 22);
-    CHECK(ms[0].v == -1 && ms[1].v == -1); // 源已搬空
+    EXPECT_TRUE(md[0].v == 11 && md[1].v == 22);
+    EXPECT_TRUE(ms[0].v == -1 && ms[1].v == -1); // 源已搬空
     ms[0] = MoveTagged(33); ms[1] = MoveTagged(44);
     cxx14::move_backward(ms, ms+2, md+2);
-    CHECK(md[0].v == 33 && md[1].v == 44);
-    CHECK(ms[0].v == -1 && ms[1].v == -1);
+    EXPECT_TRUE(md[0].v == 33 && md[1].v == 44);
+    EXPECT_TRUE(ms[0].v == -1 && ms[1].v == -1);
     int t1[4] = {1,2,3,4};
     int t2[4] = {0};
-    CHECK(cxx14::transform(t1, t1+4, t2, AbsTransform()) == t2+4);
-    CHECK(t2[0] == 1 && t2[3] == 4);
+    EXPECT_TRUE(cxx14::transform(t1, t1+4, t2, AbsTransform()) == t2+4);
+    EXPECT_TRUE(t2[0] == 1 && t2[3] == 4);
     int u1[3] = {1,2,3}, u2[3] = {10,20,30};
     cxx14::transform(u1, u1+3, u2, t2, AddOp());
-    CHECK(t2[0] == 11 && t2[2] == 33);
+    EXPECT_TRUE(t2[0] == 11 && t2[2] == 33);
     cxx14::generate(t2, t2+3, Gen());
-    CHECK(t2[0] == 1 && t2[2] == 3);
+    EXPECT_TRUE(t2[0] == 1 && t2[2] == 3);
     cxx14::generate_n(t2, 2, Gen());
-    CHECK(t2[0] == 1 && t2[1] == 2);
+    EXPECT_TRUE(t2[0] == 1 && t2[1] == 2);
     cxx14::reverse(b, b+6);
-    CHECK(b[0] == 6 && b[5] == 1);
+    EXPECT_TRUE(b[0] == 6 && b[5] == 1);
     cxx14::reverse_copy(b, b+3, out);
-    CHECK(out[0] == 4 && out[2] == 6);
+    EXPECT_TRUE(out[0] == 4 && out[2] == 6);
     int rot[] = {1,2,3,4,5};
-    CHECK(cxx14::rotate(rot, rot+2, rot+5) == rot+3);
-    CHECK(rot[0] == 3 && rot[4] == 2);
+    EXPECT_TRUE(cxx14::rotate(rot, rot+2, rot+5) == rot+3);
+    EXPECT_TRUE(rot[0] == 3 && rot[4] == 2);
     cxx14::rotate_copy(rot, rot+2, rot+5, out);
-    CHECK(out[0] == 5 && out[2] == 2);
+    EXPECT_TRUE(out[0] == 5 && out[2] == 2);
     int un[] = {1,1,2,2,2,3};
-    CHECK(cxx14::unique(un, un+6) == un+3);
-    CHECK(un[0] == 1 && un[2] == 3);
+    EXPECT_TRUE(cxx14::unique(un, un+6) == un+3);
+    EXPECT_TRUE(un[0] == 1 && un[2] == 3);
     int ucopy[8] = {0};
-    CHECK(cxx14::unique_copy(un, un+3, ucopy) == ucopy+3);
+    EXPECT_TRUE(cxx14::unique_copy(un, un+3, ucopy) == ucopy+3);
     int rem[] = {1,2,1,3,1};
-    CHECK(cxx14::remove(rem, rem+5, 1) == rem+2);
-    CHECK(rem[0] == 2 && rem[1] == 3);
+    EXPECT_TRUE(cxx14::remove(rem, rem+5, 1) == rem+2);
+    EXPECT_TRUE(rem[0] == 2 && rem[1] == 3);
     int rem2[] = {1,2,3,4};
-    CHECK(cxx14::remove_if(rem2, rem2+4, is_even) == rem2+2);
+    EXPECT_TRUE(cxx14::remove_if(rem2, rem2+4, is_even) == rem2+2);
     int src_rc[] = {1,2,1,3};
     int rc[4] = {0};
-    CHECK(cxx14::remove_copy(src_rc, src_rc+4, rc, 1) == rc+2);
-    CHECK(cxx14::remove_copy_if(src_rc, src_rc+4, rc, is_even) == rc+3);
+    EXPECT_TRUE(cxx14::remove_copy(src_rc, src_rc+4, rc, 1) == rc+2);
+    EXPECT_TRUE(cxx14::remove_copy_if(src_rc, src_rc+4, rc, is_even) == rc+3);
     int rep[] = {1,2,1};
     cxx14::replace(rep, rep+3, 1, 9);
-    CHECK(rep[0] == 9 && rep[2] == 9);
+    EXPECT_TRUE(rep[0] == 9 && rep[2] == 9);
     cxx14::replace_if(rep, rep+3, is_even, 0);
-    CHECK(rep[1] == 0);
+    EXPECT_TRUE(rep[1] == 0);
     cxx14::replace_copy(rep, rep+3, rc, 9, 7);
-    CHECK(rc[0] == 7);
+    EXPECT_TRUE(rc[0] == 7);
     cxx14::replace_copy_if(rep, rep+3, rc, is_even, 5);
-    CHECK(rc[1] == 5);
+    EXPECT_TRUE(rc[1] == 5);
     int sw1[] = {1,2,3}, sw2[] = {4,5,6};
-    CHECK(cxx14::swap_ranges(sw1, sw1+3, sw2) == sw2+3);
-    CHECK(sw1[0] == 4 && sw2[0] == 1);
+    EXPECT_TRUE(cxx14::swap_ranges(sw1, sw1+3, sw2) == sw2+3);
+    EXPECT_TRUE(sw1[0] == 4 && sw2[0] == 1);
   }
   {
     int b[] = {1,2,3,4,5,6,7};
     int* p = cxx14::partition(b, b+7, is_even);
-    CHECK(is_partitioned_odd(b, b+7));
-    CHECK(p == b+3 && b[0] == 2);
-    CHECK(cxx14::is_partitioned(b, b+7, is_even));
-    CHECK(cxx14::partition_point(b, b+7, is_even) == p);
+    EXPECT_TRUE(is_partitioned_odd(b, b+7));
+    EXPECT_TRUE(p == b+3 && b[0] == 2);
+    EXPECT_TRUE(cxx14::is_partitioned(b, b+7, is_even));
+    EXPECT_TRUE(cxx14::partition_point(b, b+7, is_even) == p);
     int t[8], f[8], src[] = {1,2,3,4,5,6};
     cxx14::pair<int*,int*> pr = cxx14::partition_copy(src, src+6, t, f, is_even);
-    CHECK(pr.first == t+3 && pr.second == f+3);
+    EXPECT_TRUE(pr.first == t+3 && pr.second == f+3);
     int sp[] = {1,2,3,4,5,6};
     int* mid = cxx14::stable_partition(sp, sp+6, is_even);
-    CHECK(mid == sp+3 && sp[0] == 2 && sp[2] == 6 && sp[3] == 1 && sp[5] == 5);
+    EXPECT_TRUE(mid == sp+3 && sp[0] == 2 && sp[2] == 6 && sp[3] == 1 && sp[5] == 5);
     int srt[] = {5,3,1,4,2};
     cxx14::sort(srt, srt+5);
-    CHECK(cxx14::is_sorted(srt, srt+5));
-    CHECK(cxx14::is_sorted_until(srt, srt+5) == srt+5);
+    EXPECT_TRUE(cxx14::is_sorted(srt, srt+5));
+    EXPECT_TRUE(cxx14::is_sorted_until(srt, srt+5) == srt+5);
     int un_s[] = {1,1,2};
-    CHECK(cxx14::is_sorted_until(un_s, un_s+3) == un_s+3);
+    EXPECT_TRUE(cxx14::is_sorted_until(un_s, un_s+3) == un_s+3);
     int desc[] = {9,5,3};
     cxx14::sort(desc, desc+3, cxx14::detail::container::greater<int>());
-    CHECK(desc[0] == 9 && desc[2] == 3);
+    EXPECT_TRUE(desc[0] == 9 && desc[2] == 3);
     int absv[] = {-5, 2, -1, 3};
     cxx14::sort(absv, absv+4, abs_less);
-    CHECK(absv[0] == -1 && absv[3] == -5);
+    EXPECT_TRUE(absv[0] == -1 && absv[3] == -5);
     int st[] = {3,1,2};
     cxx14::stable_sort(st, st+3);
-    CHECK(st[0] == 1 && st[2] == 3);
+    EXPECT_TRUE(st[0] == 1 && st[2] == 3);
     int ps[] = {9,8,7,6,5,4};
     cxx14::partial_sort(ps, ps+3, ps+6);
-    CHECK(ps[0] == 4 && ps[1] == 5 && ps[2] == 6);
+    EXPECT_TRUE(ps[0] == 4 && ps[1] == 5 && ps[2] == 6);
     int dst[3] = {0};
     cxx14::partial_sort_copy(ps, ps+6, dst, dst+3);
-    CHECK(dst[0] == 4 && dst[1] == 5 && dst[2] == 6);
+    EXPECT_TRUE(dst[0] == 4 && dst[1] == 5 && dst[2] == 6);
     int nth[] = {5,1,4,2,3};
     cxx14::nth_element(nth, nth+2, nth+5);
-    CHECK(nth[2] == 3);
-    for (int i = 0; i < 2; ++i) CHECK(nth[i] <= nth[2]);
-    for (int i = 3; i < 5; ++i) CHECK(nth[i] >= nth[2]);
+    EXPECT_TRUE(nth[2] == 3);
+    for (int i = 0; i < 2; ++i) EXPECT_TRUE(nth[i] <= nth[2]);
+    for (int i = 3; i < 5; ++i) EXPECT_TRUE(nth[i] >= nth[2]);
   }
   {
     int h[] = {4,3,1,2,5};
     cxx14::make_heap(h, h+5);
-    CHECK(is_heap_ok(h, h+5));
-    CHECK(cxx14::is_heap(h, h+5));
-    CHECK(cxx14::is_heap_until(h, h+5) == h+5);
+    EXPECT_TRUE(is_heap_ok(h, h+5));
+    EXPECT_TRUE(cxx14::is_heap(h, h+5));
+    EXPECT_TRUE(cxx14::is_heap_until(h, h+5) == h+5);
     cxx14::push_heap(h, h+5);
-    CHECK(is_heap_ok(h, h+5));
+    EXPECT_TRUE(is_heap_ok(h, h+5));
     cxx14::pop_heap(h, h+5);
-    CHECK(h[4] == 5);
+    EXPECT_TRUE(h[4] == 5);
     cxx14::sort_heap(h, h+4);
-    CHECK(cxx14::is_sorted(h, h+4));
+    EXPECT_TRUE(cxx14::is_sorted(h, h+4));
     int bs[] = {1,2,3,4,5,5,6};
-    CHECK(cxx14::lower_bound(bs, bs+7, 5) == bs+4);
-    CHECK(cxx14::upper_bound(bs, bs+7, 5) == bs+6);
-    CHECK(cxx14::binary_search(bs, bs+7, 4));
+    EXPECT_TRUE(cxx14::lower_bound(bs, bs+7, 5) == bs+4);
+    EXPECT_TRUE(cxx14::upper_bound(bs, bs+7, 5) == bs+6);
+    EXPECT_TRUE(cxx14::binary_search(bs, bs+7, 4));
     cxx14::pair<int*,int*> er = cxx14::equal_range(bs, bs+7, 5);
-    CHECK(er.first == bs+4 && er.second == bs+6);
+    EXPECT_TRUE(er.first == bs+4 && er.second == bs+6);
   }
   {
     int a1[] = {1,3,5}, a2[] = {2,3,4}, out[8];
     cxx14::merge(a1, a1+3, a2, a2+3, out);
-    CHECK(out[0] == 1 && out[5] == 5);
-    CHECK(cxx14::includes(a1, a1+3, a2, a2+2) == false);
+    EXPECT_TRUE(out[0] == 1 && out[5] == 5);
+    EXPECT_TRUE(cxx14::includes(a1, a1+3, a2, a2+2) == false);
     int sub[] = {1,5};
-    CHECK(cxx14::includes(a1, a1+3, sub, sub+2) == true);
+    EXPECT_TRUE(cxx14::includes(a1, a1+3, sub, sub+2) == true);
     int u[8];
-    CHECK(cxx14::set_union(a1, a1+3, a2, a2+3, u) == u+5);
-    CHECK(u[0] == 1 && u[4] == 5);
-    CHECK(cxx14::set_intersection(a1, a1+3, a2, a2+3, u) == u+1);
-    CHECK(cxx14::set_difference(a1, a1+3, a2, a2+3, u) == u+2);
-    CHECK(cxx14::set_symmetric_difference(a1, a1+3, a2, a2+3, u) == u+4);
+    EXPECT_TRUE(cxx14::set_union(a1, a1+3, a2, a2+3, u) == u+5);
+    EXPECT_TRUE(u[0] == 1 && u[4] == 5);
+    EXPECT_TRUE(cxx14::set_intersection(a1, a1+3, a2, a2+3, u) == u+1);
+    EXPECT_TRUE(cxx14::set_difference(a1, a1+3, a2, a2+3, u) == u+2);
+    EXPECT_TRUE(cxx14::set_symmetric_difference(a1, a1+3, a2, a2+3, u) == u+4);
     int im[] = {1,3,5,2,4,6};
     cxx14::inplace_merge(im, im+3, im+6);
-    CHECK(cxx14::is_sorted(im, im+6));
+    EXPECT_TRUE(cxx14::is_sorted(im, im+6));
   }
   {
     // 回归：comp 重载必须真正使用调用方比较器（历史缺陷：stable_sort(comp)/
     // inplace_merge(comp) 的辅助函数曾硬编码 less，自定义比较器被忽略）。
     int sr[] = {1, 3, 2, 5, 4};
     cxx14::stable_sort(sr, sr+5, abs_greater_int());
-    CHECK(sr[0] == 5 && sr[1] == 4 && sr[2] == 3 && sr[3] == 2 && sr[4] == 1);
+    EXPECT_TRUE(sr[0] == 5 && sr[1] == 4 && sr[2] == 3 && sr[3] == 2 && sr[4] == 1);
     int im2[] = {9, 7, 5, 8, 6, 4};
     cxx14::inplace_merge(im2, im2+3, im2+6, abs_greater_int());
-    CHECK(im2[0] == 9 && im2[1] == 8 && im2[2] == 7
+    EXPECT_TRUE(im2[0] == 9 && im2[1] == 8 && im2[2] == 7
           && im2[3] == 6 && im2[4] == 5 && im2[5] == 4);
     int st2[] = {2, 1, 4, 3};
     cxx14::stable_sort(st2, st2+4, abs_greater_int());
-    CHECK(st2[0] == 4 && st2[3] == 1);
+    EXPECT_TRUE(st2[0] == 4 && st2[3] == 1);
   }
   {
     int b[] = {3,1,2,5,4};
-    CHECK(cxx14::min_element(b, b+5) == b+1);
-    CHECK(cxx14::max_element(b, b+5) == b+3);
+    EXPECT_TRUE(cxx14::min_element(b, b+5) == b+1);
+    EXPECT_TRUE(cxx14::max_element(b, b+5) == b+3);
     cxx14::pair<int*,int*> mm = cxx14::minmax_element(b, b+5);
-    CHECK(mm.first == b+1 && mm.second == b+3);
+    EXPECT_TRUE(mm.first == b+1 && mm.second == b+3);
     cxx14::pair<int,int> pv = cxx14::minmax(3, 2);
-    CHECK(pv.first == 2 && pv.second == 3);
-    CHECK(cxx14::minmax(3, 2, cxx14::detail::container::greater<int>()).first == 3);
+    EXPECT_TRUE(pv.first == 2 && pv.second == 3);
+    EXPECT_TRUE(cxx14::minmax(3, 2, cxx14::detail::container::greater<int>()).first == 3);
     int perm[] = {1,2,3};
-    CHECK(cxx14::next_permutation(perm, perm+3) && perm[0] == 1 && perm[1] == 3);
-    CHECK(cxx14::next_permutation(perm, perm+3));
-    CHECK(cxx14::prev_permutation(perm, perm+3));
+    EXPECT_TRUE(cxx14::next_permutation(perm, perm+3) && perm[0] == 1 && perm[1] == 3);
+    EXPECT_TRUE(cxx14::next_permutation(perm, perm+3));
+    EXPECT_TRUE(cxx14::prev_permutation(perm, perm+3));
     int last[] = {3,2,1};
-    CHECK(cxx14::next_permutation(last, last+3) == false);
-    CHECK(last[0] == 1 && last[2] == 3);
+    EXPECT_TRUE(cxx14::next_permutation(last, last+3) == false);
+    EXPECT_TRUE(last[0] == 1 && last[2] == 3);
   }
   {
     int b[] = {1,2,3,4};
-    CHECK(cxx14::accumulate(b, b+4, 0) == 10);
-    CHECK(cxx14::accumulate(b, b+4, 1, MulAdd()) == 24);
-    CHECK(cxx14::inner_product(b, b+4, b, 0) == 30);
-    CHECK(cxx14::inner_product(b, b+3, b, 0, AddOp(), MulAdd()) == 14);
+    EXPECT_TRUE(cxx14::accumulate(b, b+4, 0) == 10);
+    EXPECT_TRUE(cxx14::accumulate(b, b+4, 1, MulAdd()) == 24);
+    EXPECT_TRUE(cxx14::inner_product(b, b+4, b, 0) == 30);
+    EXPECT_TRUE(cxx14::inner_product(b, b+3, b, 0, AddOp(), MulAdd()) == 14);
     int out[4] = {0};
-    CHECK(cxx14::partial_sum(b, b+4, out) == out+4);
-    CHECK(out[0] == 1 && out[3] == 10);
-    CHECK(cxx14::partial_sum(b, b+3, out, MulAdd()) == out+3);
-    CHECK(out[0] == 1 && out[2] == 6);
-    CHECK(cxx14::adjacent_difference(b, b+4, out) == out+4);
-    CHECK(out[0] == 1 && out[3] == 1);
-    CHECK(cxx14::adjacent_difference(b, b+3, out, AddOp()) == out+3);
-    CHECK(out[0] == 1 && out[2] == 5);
+    EXPECT_TRUE(cxx14::partial_sum(b, b+4, out) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[3] == 10);
+    EXPECT_TRUE(cxx14::partial_sum(b, b+3, out, MulAdd()) == out+3);
+    EXPECT_TRUE(out[0] == 1 && out[2] == 6);
+    EXPECT_TRUE(cxx14::adjacent_difference(b, b+4, out) == out+4);
+    EXPECT_TRUE(out[0] == 1 && out[3] == 1);
+    EXPECT_TRUE(cxx14::adjacent_difference(b, b+3, out, AddOp()) == out+3);
+    EXPECT_TRUE(out[0] == 1 && out[2] == 5);
     int iot[5];
     cxx14::iota(iot, iot+5, 10);
-    CHECK(iot[0] == 10 && iot[4] == 14);
+    EXPECT_TRUE(iot[0] == 10 && iot[4] == 14);
     // shuffle 只验证多重集合不变（D 类 random_shuffle 不提供，负向测试
     // neg_algorithm_random_shuffle.cpp 覆盖）
     int sh[] = {1,2,3,4,5,6,7,8};
     RandEngine eng; cxx14::shuffle(sh, sh+8, eng);
     int sum = 0; for (int i = 0; i < 8; ++i) sum += sh[i];
-    CHECK(sum == 36);
+    EXPECT_TRUE(sum == 36);
   }
 
 #if __cplusplus >= 201103L
@@ -550,8 +554,8 @@ int main()
     }
 #endif
 
-  std::printf("algorithm_test: %s (diff cases=%ld)\n",
-              g_fails == 0 ? "PASS" : "FAIL", g_diff_cases);
-  if (g_fails) std::printf("%d FAILURES\n", g_fails);
-  return g_fails == 0 ? 0 : 1;
+  // gtest 已逐条判定断言；这里只保留 C++14 差分模式的样本计数信息。
+  std::printf("algorithm_test: diff cases=%ld\n", g_diff_cases);
+
 }
+

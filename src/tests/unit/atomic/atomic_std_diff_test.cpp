@@ -8,10 +8,11 @@
 //
 // 运行方式（el6 g++-9，必须 -std=c++14 或更高）：
 //   /usr/local/bin/g++-9 -std=c++14 -pedantic-errors -Wall -Wextra -pthread
-//       -I src/include -o /tmp/t src/tests/atomic_std_diff_test.cpp && /tmp/t
+//       -I src/include -o /tmp/t src/tests/unit/atomic/atomic_std_diff_test.cpp && /tmp/t
 //
 // 在 -std=c++98（CI 门禁的默认档）下，本文件退化为"跳过"（本库是 C++98 库，
 // 真实 std::atomic 不可用），因此不影响 el6_ci 的 54+ 自测。
+#include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 
 #include <cstdio>
@@ -26,20 +27,6 @@
 namespace
 {
 #if CXX14_HAVE_STD_ATOMIC_DIFF
-int g_checks = 0;
-int g_fails = 0;
-
-#define CHECK(cond)                                                            \
-  do                                                                           \
-    {                                                                          \
-      ++g_checks;                                                              \
-      if (!(cond))                                                             \
-        {                                                                      \
-          std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);           \
-          ++g_fails;                                                           \
-        }                                                                      \
-    }                                                                          \
-  while (0)
 
 // ---------------------------------------------------------------------------
 // 同一份操作脚本跑两遍：一遍在 cxx14::atomic，一遍在 std::atomic，逐项比对。
@@ -150,70 +137,69 @@ run_flag_script()
 #endif // CXX14_HAVE_STD_ATOMIC_DIFF
 } // namespace
 
-int
-main()
+TEST(AtomicStdDiff, main_cases)
 {
+
 #if CXX14_HAVE_STD_ATOMIC_DIFF
   // 1) 整型全套成员语义
   {
     Trace ours = run_int_script<cxx14::atomic<int> >();
     Trace theirs = run_int_script<std::atomic<int> >();
-    CHECK(ours == theirs);
+    EXPECT_TRUE(ours == theirs);
   }
 
   // 2) 指针特化
   {
     Trace ours = run_pointer_script<cxx14::atomic<int *> >();
     Trace theirs = run_pointer_script<std::atomic<int *> >();
-    CHECK(ours == theirs);
+    EXPECT_TRUE(ours == theirs);
   }
 
   // 3) atomic_flag
   {
     Trace ours = run_flag_script<cxx14::atomic_flag>();
     Trace theirs = run_flag_script<std::atomic_flag>();
-    CHECK(ours == theirs);
+    EXPECT_TRUE(ours == theirs);
   }
 
   // 4) 自由函数语义
   {
     cxx14::atomic<int> a(1);
     std::atomic<int> b(1);
-    CHECK(cxx14::atomic_fetch_add(&a, 5) == std::atomic_fetch_add(&b, 5));
-    CHECK(cxx14::atomic_load(&a) == std::atomic_load(&b));
+    EXPECT_TRUE(cxx14::atomic_fetch_add(&a, 5) == std::atomic_fetch_add(&b, 5));
+    EXPECT_TRUE(cxx14::atomic_load(&a) == std::atomic_load(&b));
     int ea = 6, eb = 6;
-    CHECK(cxx14::atomic_compare_exchange_strong(&a, &ea, 9)
+    EXPECT_TRUE(cxx14::atomic_compare_exchange_strong(&a, &ea, 9)
           == std::atomic_compare_exchange_strong(&b, &eb, 9));
-    CHECK(cxx14::atomic_load(&a) == std::atomic_load(&b));
+    EXPECT_TRUE(cxx14::atomic_load(&a) == std::atomic_load(&b));
 
     cxx14::atomic<int *> pa(0);
     std::atomic<int *> pb(0);
-    CHECK((cxx14::atomic_fetch_add(&pa, 0) == std::atomic_fetch_add(&pb, 0)));
+    EXPECT_TRUE((cxx14::atomic_fetch_add(&pa, 0) == std::atomic_fetch_add(&pb, 0)));
   }
 
   // 5) bool 特化（无 fetch_*/++/--，只有 load/store/exchange/CAS）
   {
     cxx14::atomic<bool> a(true);
     std::atomic<bool> b(true);
-    CHECK(a.load() == b.load());
+    EXPECT_TRUE(a.load() == b.load());
     a.store(false);
     b.store(false);
-    CHECK(a.load() == b.load());
-    CHECK(a.exchange(true) == b.exchange(true));
+    EXPECT_TRUE(a.load() == b.load());
+    EXPECT_TRUE(a.exchange(true) == b.exchange(true));
     bool ea = true, eb = true;
-    CHECK(a.compare_exchange_strong(ea, false)
+    EXPECT_TRUE(a.compare_exchange_strong(ea, false)
           == b.compare_exchange_strong(eb, false));
-    CHECK(a.load() == b.load());
+    EXPECT_TRUE(a.load() == b.load());
   }
 
   // 6) kill_dependency 属 C 类不提供（只配合 memory_order_consume 有意义，
   //    本库不提供 consume 与强序 API），不做差分。
 
-  std::printf("== atomic_std_diff_test: %d checks, %d failures ==\n", g_checks,
-              g_fails);
-  return g_fails ? 1 : 0;
 #else
   std::printf("== atomic_std_diff_test: SKIP（需要 C++11+ 与真实 std::atomic） ==\n");
-  return 0; // C++98 档跳过；C++98 语义覆盖由 atomic_gcc_source_test 承担
+  // C++98 档跳过；C++98 语义覆盖由 atomic_gcc_source_test 承担
 #endif
+
 }
+
