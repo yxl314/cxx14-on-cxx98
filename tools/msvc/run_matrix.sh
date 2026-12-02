@@ -1,0 +1,321 @@
+#!/usr/bin/env bash
+# =============================================================================
+# run_matrix.sh -- Linux-side orchestrator for the MSVC 19.51 x64/x86 matrix.
+#
+# Mirrors the current working tree (src/include, src/src/libs.cpp, and the flat
+# src/tests/*.cpp set) plus tools/msvc/*.bat to the Windows host over ssh, runs
+# run_one.bat once per requested architecture, fetches the raw result files
+# back, then normalizes/aggregates everything with analyze.py.
+#
+# Nothing is "passed" here: a test that fails to compile is written to
+# build_results.txt as COMPILE_FAIL and is never counted as a pass.
+#
+# Usage:
+#   tools/msvc/run_matrix.sh [options]
+#
+# Options:
+#   --arch LIST        architectures to run; default "x64 x86"
+#                      (accepts "both", "x64", "x86", "x64,x86", "x86 x64")
+#   --out DIR          local result dir (default: tools/msvc/out/<timestamp>)
+#   --filter REGEX     only run tests whose file base name matches REGEX
+#                      (grep -E; useful for harness smoke testing)
+#   --timeout N        per-test run timeout in seconds (default: 300)
+#   --ssh HOST         ssh alias of the Windows host (default: win11)
+#   --remote-root DIR  remote work dir
+#                      (default: D:\Program Files\msys2\tmp\cxx14-msvc-harness)
+#   --vcvarsall PATH   vcvarsall.bat path on the Windows host
+#   --label TEXT       free-form label written to summary/top_errors (default: empty)
+#   --strict           exit 2 unless every test compiles, links and passes
+#   --selftest         do not run the real suite: run a synthetic 3-test matrix
+#                      (pass / rc!=0 / infinite-loop) against a stub libs.cpp to
+#                      prove compile+link+run+timeout works on both arches
+#   --keep-remote      do not delete the remote work tree at the end
+#   -h, --help         show this help
+#
+# Environment: MSVC_SSH, MSVC_REMOTE_ROOT, MSVC_VCVARSALL, MSVC_RUN_TIMEOUT,
+#              MSVC_LABEL (free-form label written to the summary)
+#
+# Exit codes:
+#   0 = matrix completed for every requested arch and result files exist
+#   1 = harness/transport problem (missing results, ssh failure, ...)
+#   2 = --strict gate failed (some test did not compile/link/pass)
+#
+# Result files written below --out:
+#   build_results.txt   merged per-test build status, both arches
+#   run_results.txt     merged per-test run status, both arches
+#   summary             per-arch counters + top error codes + consistency data
+#   top_errors.txt      top error codes / source files / (file,code) pairs
+#   failed_logs/<arch>/ UTF-8 decoded copies of every failing log
+#   <arch>/             raw fetched per-arch result dir (build/run results,
+#                       summary.txt, logs/, bin/, obj/, tmp/)
+#   <arch>.remote.log   stdout/stderr of the remote run_one.bat invocation
+# =============================================================================
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
+
+SSH_HOST=${MSVC_SSH:-win11}
+REMOTE_ROOT=${MSVC_REMOTE_ROOT:-'D:\Program Files\msys2\tmp\cxx14-msvc-harness'}
+VCVARSALL=${MSVC_VCVARSALL:-'D:\Program Files\Microsoft Visual Studio\VC\Tools\MSVC\14.51.36231\..\..\..\Auxiliary\Build\vcvarsall.bat'}
+RUN_TIMEOUT=${MSVC_RUN_TIMEOUT:-300}
+LABEL=${MSVC_LABEL:-}
+CANONICAL_TESTS=78
+
+ARCH_LIST="x64 x86"
+OUT=""
+FILTER=""
+STRICT=0
+KEEP_REMOTE=0
+SELFTEST=0
+TIMEOUT_SET=0
+
+die() { printf '[run_matrix] ERROR: %s\n' "$*" >&2; exit 1; }
+log() { printf '\n=== %s ===\n' "$*"; }
+
+usage() {
+  sed -n '2,60p' "${BASH_SOURCE[0]}" | sed -e 's/^# \{0,1\}//' -e '/^==*$/d'
+  exit 0
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --arch)        ARCH_LIST=${2:?--arch needs a value}; shift 2 ;;
+    --arch=*)      ARCH_LIST=${1#*=}; shift ;;
+    --out)         OUT=${2:?--out needs a value}; shift 2 ;;
+    --out=*)       OUT=${1#*=}; shift ;;
+    --filter)      FILTER=${2:?--filter needs a value}; shift 2 ;;
+    --filter=*)    FILTER=${1#*=}; shift ;;
+    --timeout)     RUN_TIMEOUT=${2:?--timeout needs a value}; TIMEOUT_SET=1; shift 2 ;;
+    --timeout=*)   RUN_TIMEOUT=${1#*=}; TIMEOUT_SET=1; shift ;;
+    --ssh)         SSH_HOST=${2:?--ssh needs a value}; shift 2 ;;
+    --ssh=*)       SSH_HOST=${1#*=}; shift ;;
+    --remote-root) REMOTE_ROOT=${2:?--remote-root needs a value}; shift 2 ;;
+    --remote-root=*) REMOTE_ROOT=${1#*=}; shift ;;
+    --vcvarsall)   VCVARSALL=${2:?--vcvarsall needs a value}; shift 2 ;;
+    --vcvarsall=*) VCVARSALL=${1#*=}; shift ;;
+    --label)       LABEL=${2:?--label needs a value}; shift 2 ;;
+    --label=*)     LABEL=${1#*=}; shift ;;
+    --strict)      STRICT=1; shift ;;
+    --selftest)    SELFTEST=1; shift ;;
+    --keep-remote) KEEP_REMOTE=1; shift ;;
+    -h|--help)     usage ;;
+    *)             die "unknown option: $1 (see --help)" ;;
+  esac
+done
+
+# ---- normalize / validate parameters ----------------------------------------
+ARCH_LIST=${ARCH_LIST//,/ }
+read -r -a ARCHES <<< "$ARCH_LIST"
+[ "${#ARCHES[@]}" -gt 0 ] || die "no architecture selected"
+for a in "${ARCHES[@]}"; do
+  case "$a" in
+    x64|x86) ;;
+    *) die "unsupported arch '$a' (expected x64 or x86)" ;;
+  esac
+done
+case "$RUN_TIMEOUT" in
+  ''|*[!0-9]*) die "invalid --timeout '$RUN_TIMEOUT' (expected a positive integer)" ;;
+esac
+[ "$RUN_TIMEOUT" -gt 0 ] || die "--timeout must be > 0"
+if [ "$SELFTEST" -eq 1 ]; then
+  # the synthetic hang test must not stall the self-check for the full matrix timeout
+  if [ "$TIMEOUT_SET" -eq 0 ]; then RUN_TIMEOUT=5; fi
+  if [ -z "$LABEL" ]; then LABEL=harness-selftest; fi
+fi
+
+for tool in ssh tar python3 git; do
+  command -v "$tool" >/dev/null 2>&1 || die "required tool not found: $tool"
+done
+[ -f "$REPO_ROOT/src/include/cxx14/cxx14.hpp" ] || die "not a cxx14_on_cxx98 tree: $REPO_ROOT"
+[ -f "$REPO_ROOT/src/src/libs.cpp" ] || die "missing $REPO_ROOT/src/src/libs.cpp"
+[ -d "$REPO_ROOT/src/tests" ] || die "missing $REPO_ROOT/src/tests"
+
+if [ -z "$OUT" ]; then
+  OUT="$REPO_ROOT/tools/msvc/out/$(date +%Y%m%d-%H%M%S)"
+fi
+OUT=$(mkdir -p -- "$OUT" && cd -- "$OUT" && pwd)
+mkdir -p "$OUT"
+exec > >(tee -a "$OUT/run_matrix.log") 2>&1
+
+ARCH_STR="${ARCHES[*]}"
+
+GIT_HEAD=$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)
+GIT_BRANCH=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
+GIT_DIRTY=clean
+if [ -n "$(git -C "$REPO_ROOT" status --porcelain 2>/dev/null | head -1)" ]; then
+  GIT_DIRTY=dirty
+fi
+
+log "MSVC matrix: arches=[$ARCH_STR] host=$SSH_HOST rsyncless mirror + remote batch"
+printf 'repo        : %s\n' "$REPO_ROOT"
+printf 'git         : %s (%s, %s)\n' "$GIT_HEAD" "$GIT_BRANCH" "$GIT_DIRTY"
+printf 'remote root : %s:%s\n' "$SSH_HOST" "$REMOTE_ROOT"
+printf 'vcvarsall   : %s\n' "$VCVARSALL"
+printf 'run timeout : %ss per test\n' "$RUN_TIMEOUT"
+printf 'out         : %s\n' "$OUT"
+
+# ---- stage the source tree -------------------------------------------------
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/msvc-harness.XXXXXX")
+cleanup() {
+  rm -rf -- "$STAGE"
+  if [ "$KEEP_REMOTE" -eq 0 ]; then
+    ssh -o BatchMode=yes "$SSH_HOST" "if exist \"$REMOTE_ROOT\" rmdir /s /q \"$REMOTE_ROOT\"" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT INT TERM
+
+log "stage source tree"
+mkdir -p "$STAGE/src/include" "$STAGE/src/src" "$STAGE/src/tests" "$STAGE/tools/msvc"
+for bat in run_one.bat _run_exe.bat; do
+  cp -a "$SCRIPT_DIR/$bat" "$STAGE/tools/msvc/$bat"
+done
+
+if [ "$SELFTEST" -eq 1 ]; then
+  # Synthetic tree: the real headers do not compile on MSVC yet, so the harness
+  # itself is proven with a stub library TU and three tiny standalone tests:
+  #   hello_pass -> exit 0, hello_rc3 -> exit 3, hello_hang -> infinite loop.
+  mkdir -p "$STAGE/src/include/cxx14"
+  printf '/* harness self-test stub umbrella (real portability work is separate) */\n' \
+    > "$STAGE/src/include/cxx14/cxx14.hpp"
+  printf 'namespace harness_selftest { int lib_stub = 1; }\n' > "$STAGE/src/src/libs.cpp"
+  printf '#include <cstdio>\nint main() { std::printf("hello pass\\n"); return 0; }\n' \
+    > "$STAGE/src/tests/hello_pass.cpp"
+  printf '#include <cstdio>\nint main() { std::printf("hello rc3\\n"); return 3; }\n' \
+    > "$STAGE/src/tests/hello_rc3.cpp"
+  printf 'int main() { for (;;) {} }\n' > "$STAGE/src/tests/hello_hang.cpp"
+  printf 'hello_pass\nhello_rc3\nhello_hang\n' > "$STAGE/src/tests/manifest.txt"
+  SELECTED=(hello_pass.cpp hello_rc3.cpp hello_hang.cpp)
+  NUM_TESTS=3
+  printf 'SELFTEST: synthetic matrix (3 tests + stub libs.cpp) to verify build/link/run/timeout\n'
+else
+cp -a "$REPO_ROOT/src/include/." "$STAGE/src/include/"
+cp -a "$REPO_ROOT/src/src/libs.cpp" "$STAGE/src/src/libs.cpp"
+mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests" -maxdepth 1 -type f -name '*.cpp' -printf '%f\n' | LC_ALL=C sort)
+[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no src/tests/*.cpp found"
+
+SELECTED=()
+for f in "${ALL_TESTS[@]}"; do
+  if [ -n "$FILTER" ]; then
+    printf '%s\n' "${f%.cpp}" | grep -Eq -- "$FILTER" || continue
+  fi
+  SELECTED+=("$f")
+done
+[ "${#SELECTED[@]}" -gt 0 ] || die "test filter '$FILTER' matched no test"
+mapfile -t SELECTED < <(printf '%s\n' "${SELECTED[@]}" | LC_ALL=C sort)
+
+: > "$STAGE/src/tests/manifest.txt"
+for f in "${SELECTED[@]}"; do
+  cp -a "$REPO_ROOT/src/tests/$f" "$STAGE/src/tests/$f"
+  printf '%s\n' "${f%.cpp}" >> "$STAGE/src/tests/manifest.txt"
+done
+NUM_TESTS=${#SELECTED[@]}
+if [ -z "$FILTER" ] && [ "$NUM_TESTS" -ne "$CANONICAL_TESTS" ]; then
+  printf '[run_matrix] NOTE: canonical matrix is %s tests, current tree has %s\n' \
+    "$CANONICAL_TESTS" "$NUM_TESTS"
+fi
+fi  # end !SELFTEST staging branch
+printf 'tests staged: %s' "$NUM_TESTS"
+if [ -n "$FILTER" ]; then printf ' (filter: %s)' "$FILTER"; fi
+printf '\n'
+
+# ---- mirror to the Windows host -------------------------------------------
+log "mirror to $SSH_HOST:$REMOTE_ROOT"
+if ! ssh -o BatchMode=yes "$SSH_HOST" "if exist \"$REMOTE_ROOT\" rmdir /s /q \"$REMOTE_ROOT\""; then
+  die "failed to clean remote root on $SSH_HOST"
+fi
+if ! ssh -o BatchMode=yes "$SSH_HOST" "mkdir \"$REMOTE_ROOT\""; then
+  die "failed to create remote root on $SSH_HOST"
+fi
+if ! tar -C "$STAGE" -cf - src tools | ssh -o BatchMode=yes "$SSH_HOST" "tar -xf - -C \"$REMOTE_ROOT\""; then
+  die "failed to mirror source tree to $SSH_HOST:$REMOTE_ROOT"
+fi
+echo "mirrored: src/ (include+libs.cpp+tests), tools/msvc/*.bat"
+
+# ---- run one architecture at a time ---------------------------------------
+HARNESS_OK=1
+for arch in "${ARCHES[@]}"; do
+  log "[$arch] run_one.bat on $SSH_HOST"
+  remote_cmd="cd /d \"$REMOTE_ROOT\" && set \"VCVARSALL=$VCVARSALL\" && call tools\\msvc\\run_one.bat $arch src out $RUN_TIMEOUT"
+  set +e
+  ssh -o BatchMode=yes "$SSH_HOST" "$remote_cmd" > "$OUT/$arch.remote.log" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    printf '[%s] HARNESS ERROR: remote run_one.bat exited %s (see %s)\n' "$arch" "$rc" "$OUT/$arch.remote.log"
+    tail -n 20 "$OUT/$arch.remote.log" || true
+    HARNESS_OK=0
+  else
+    printf '[%s] remote run_one.bat completed\n' "$arch"
+  fi
+
+  set +e
+  ssh -o BatchMode=yes "$SSH_HOST" "tar -cf - -C \"$REMOTE_ROOT\\out\" $arch" 2>/dev/null | tar -xf - -C "$OUT"
+  fetch_rc=$?
+  set -e
+  if [ ! -f "$OUT/$arch/build_results.txt" ] || [ ! -f "$OUT/$arch/run_results.txt" ]; then
+    printf '[%s] HARNESS ERROR: result files missing after fetch (fetch rc=%s)\n' "$arch" "$fetch_rc"
+    HARNESS_OK=0
+  else
+    printf '[%s] fetched %s lines build / %s lines run results\n' \
+      "$arch" "$(($(wc -l < "$OUT/$arch/build_results.txt") - 1))" \
+      "$(($(wc -l < "$OUT/$arch/run_results.txt") - 1))"
+  fi
+done
+
+# ---- normalize + aggregate ------------------------------------------------
+log "analyze results"
+ANALYZE_ARGS=(--out "$OUT" --arches "$ARCH_STR" --expected "$NUM_TESTS" --top 10
+              --commit "$GIT_HEAD" --branch "$GIT_BRANCH" --dirty "$GIT_DIRTY"
+              --label "$LABEL")
+ANALYZE_RC=0
+if [ "$STRICT" -eq 1 ]; then
+  python3 "$SCRIPT_DIR/analyze.py" "${ANALYZE_ARGS[@]}" --strict || ANALYZE_RC=$?
+else
+  python3 "$SCRIPT_DIR/analyze.py" "${ANALYZE_ARGS[@]}" || ANALYZE_RC=$?
+fi
+
+if [ "$SELFTEST" -eq 1 ]; then
+  log "selftest assertions"
+  SELFTEST_PROBLEMS=()
+  for arch in "${ARCHES[@]}"; do
+    afile="$OUT/$arch/summary.txt"
+    if [ ! -f "$afile" ]; then
+      SELFTEST_PROBLEMS+=("$arch: summary.txt missing")
+      continue
+    fi
+    for expect in \
+      "result=complete" "libs_compile_rc=0" "libs_compile_status=OK" \
+      "tests_total=3" "compile_pass=3" "compile_fail=0" \
+      "link_ok=3" "link_fail=0" "link_skip=0" \
+      "run_pass=1" "run_fail=1" "run_timeout=1" "cl_arch=$arch"; do
+      if ! tr -d '\r' < "$afile" | grep -qx -- "$expect"; then
+        SELFTEST_PROBLEMS+=("$arch: expected '$expect' in summary.txt")
+      fi
+    done
+  done
+  if [ "${#SELFTEST_PROBLEMS[@]}" -ne 0 ]; then
+    printf '[run_matrix] SELFTEST FAILED:\n'
+    printf '  %s\n' "${SELFTEST_PROBLEMS[@]}"
+    HARNESS_OK=0
+  else
+    printf '[run_matrix] SELFTEST PASSED: x64 and x86 each compiled+linked 3 exes and\n'
+    printf '  observed PASS(rc=0), FAIL(rc=3) and TIMEOUT(kill) exactly as expected\n'
+  fi
+fi
+
+printf '\n[run_matrix] result files in %s:\n' "$OUT"
+ls -1 "$OUT" | sed 's/^/  /'
+
+if [ "$ANALYZE_RC" -ne 0 ]; then
+  if [ "$ANALYZE_RC" -eq 3 ]; then
+    printf '\n[run_matrix] STRICT GATE FAILED: at least one test did not compile/link/pass\n'
+    exit 2
+  fi
+  HARNESS_OK=0
+fi
+if [ "$HARNESS_OK" -ne 1 ]; then
+  printf '\n[run_matrix] HARNESS INCOMPLETE: see errors above\n'
+  exit 1
+fi
+printf '\n[run_matrix] done: matrix completed for [%s]; compile failures are results, not passes\n' "$ARCH_STR"

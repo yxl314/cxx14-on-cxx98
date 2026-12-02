@@ -1,0 +1,29 @@
+# MSVC matrix summary
+label=baseline-msvc19.51-unadapted
+generated_utc=2026-12-02T02:39:49Z
+commit=36aa0f6
+branch=msvc-harness
+tree=dirty
+arches=x64 x86
+expected_tests_per_arch=78
+canonical_tests=78
+x64: tests=78 compile_pass=5 compile_fail=73 link_ok=0 link_fail=0 link_skip=5 run_pass=0 run_fail=0 run_timeout=0 libs_compile_rc=2 libs_status=LIBS_FAIL
+x64: compiler=Microsoft (R) C/C++ Optimizing Compiler Version 19.51.36260 for x64
+x86: tests=78 compile_pass=5 compile_fail=73 link_ok=0 link_fail=0 link_skip=5 run_pass=0 run_fail=0 run_timeout=0 libs_compile_rc=2 libs_status=LIBS_FAIL
+x86: compiler=Microsoft (R) C/C++ Optimizing Compiler Version 19.51.36260 for x86
+overall: tests=156 compile_pass=10 compile_fail=146 link_ok=0 link_fail=0 link_skip=10 run_pass=0 run_fail=0 run_timeout=0
+error_lines=8272 fatal_errors=92 warnings=12
+top_error_codes:
+  1. C4430 x1936
+  2. C2059 x1180
+  3. C3646 x1100
+  4. C2143 x1000
+  5. C2027 x982
+  6. C2086 x688
+  7. C2065 x348
+  8. C2146 x236
+  9. C2275 x214
+  10. C2447 x214
+consistency=ok
+result_files=build_results.txt run_results.txt summary top_errors.txt failed_logs/
+note=compile/link failures are recorded as results and never as passes; run PASS means the test exe returned exit code 0 only

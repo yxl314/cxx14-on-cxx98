@@ -1,0 +1,80 @@
+test	status	first_file	first_line	first_code	sample_message
+__libs__	LIBS_FAIL	-	-	-	-
+algorithm_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+atomic_cxx14_compat_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+atomic_futex_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+atomic_gcc_source_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+atomic_seq_cst_api_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+atomic_std_diff_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+atomic_test	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+bitset_typeindex_test	COMPILE_FAIL	bitset.hpp	531	C3861	“__builtin_popcountl”: 找不到标识符
+bug_atomic_alias_macros	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+bug_atomic_narrow_overflow	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+bug_atomic_ptr_arith	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+chrono_ratio_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+concurrency_gthread_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+condition_variable_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+container_array_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_deque_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_forward_list_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_hashtable_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_list_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_map_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_multimap_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_multiset_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_priority_queue_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_set_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_stack_queue_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_support_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_transparent_lookup_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_tree_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_unordered_map_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_unordered_multimap_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_unordered_multiset_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_unordered_set_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+container_vector_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+diamond_resource_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+error_system_error_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+functional_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+future_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+iterator_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+memory_allocator_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+memory_include_order_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+move_align_test	LINK_SKIP	-	-	-	-
+move_bug_carrier_lifecycle_test	LINK_SKIP	-	-	-	-
+move_bug_random_test	LINK_SKIP	-	-	-	-
+move_bug_swap_exchange_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+move_bug_trivial_matrix_test	LINK_SKIP	-	-	-	-
+move_exception_test	LINK_SKIP	-	-	-	-
+move_optim_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+move_test	COMPILE_FAIL	move.hpp	372	C2248	“`anonymous-namespace'::NonCopyable::NonCopyable”: 无法访问 private 成员(在“`anonymous-namespace'::NonCopyable”类中声明)
+move_utility_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+mutex_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+numeric_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+platform_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+shared_atomic_stress_test	COMPILE_FAIL	shared_atomic_stress_test.cpp	20	C1083	无法打开包括文件: “pthread.h”: No such file or directory
+shared_mutex_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+shared_ptr_bug_align_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+shared_ptr_bug_ref_deleter_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+shared_ptr_bug_void_raw_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+shared_ptr_test	COMPILE_FAIL	shared_ptr_test.cpp	30	C1083	无法打开包括文件: “pthread.h”: No such file or directory
+smoke	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+std_interop_after_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+std_interop_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+stress_atomic_refcount	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+stress_atomic_seq_cst	COMPILE_FAIL	atomic.hpp	207	C1189	#error: "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，无法实现原子操作与自旋锁（MSVC 等平台尚未移植）。"
+thread_test	COMPILE_FAIL	gthread.hpp	560	C2146	语法错误: 缺少“)”(在标识符“__attribute__”的前面)
+tuple_utility_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+type_traits_cxx14_compat_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+type_traits_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+unique_ptr_bug_exception_safety_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+unique_ptr_bug_fancy_pointer_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+unique_ptr_bug_gcc_skip_adapted_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+unique_ptr_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_cv_queries_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_index_of_contract_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_macro_matrix_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_ref_construct_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_smart_ptr_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_bug_tuple_ref_test	COMPILE_FAIL	type_traits.hpp	711	C2143	语法错误: 缺少“;”(在“'template<'”的前面)
+variadic_test	COMPILE_FAIL	variadic_test.cpp	407	C2977	“cxx14::typelist”: 模板 参数太多
