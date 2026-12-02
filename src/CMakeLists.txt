@@ -98,6 +98,25 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
                      --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 600)
   endif()
+
+  # 平台差异边界守卫（方案 §门禁 platform_guard）：detail/platform/ 之外不得出现
+  # 原始平台宏、平台系统头、裸 __attribute__/__declspec、内联汇编，业务头也不得
+  # 用 CXX14_PLATFORM_*/CXX14_HAS_* 做能力分支；select/ 与 platform.hpp 同样
+  # 只允许消费归一化宏/ID。存量业务头例外逐条登记在 tools/platform_guard.py 的
+  # BASELINE_EXCEPTIONS（文件前缀 + 规则 + 原因 + P6b 清零批次，只减不增）。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py")
+    add_test(NAME platform_guard
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
+                     --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    set_tests_properties(platform_guard PROPERTIES TIMEOUT 120)
+
+    # 合成违规自检：证明 scanner 对业务头/select 违规判 FAIL，同时不误伤
+    # detect.hpp 的原始宏与 compiler/os/arch/abi 后端的系统头/属性/asm。
+    add_test(NAME platform_guard_selftest
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
+                     --selftest --gate)
+    set_tests_properties(platform_guard_selftest PROPERTIES TIMEOUT 120)
+  endif()
 endif()
     # 标准库依赖门禁：仅依赖 C++98 标准库 + 编译器内建（静态扫描 + nm 链接级
     # + 与宿主 libstdc++ 内部头双向共存编译）。
