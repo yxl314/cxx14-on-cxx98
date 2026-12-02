@@ -140,9 +140,11 @@ def main() -> int:
         merged_build.extend(build)
         merged_run.extend(run)
 
-        tests = [r for r in build if r["test"] != "__libs__"]
+        tests = [r for r in build if not r["test"].startswith("__")]
         libs = [r for r in build if r["test"] == "__libs__"]
         libs_row = libs[0] if libs else {}
+        gtest = [r for r in build if r["test"] == "__gtest__"]
+        gtest_row = gtest[0] if gtest else {}
 
         def count(rows, pred):
             return sum(1 for r in rows if pred(r))
@@ -160,6 +162,8 @@ def main() -> int:
             "run_rows": len(run),
             "libs_rc": libs_row.get("compile_rc", "?"),
             "libs_status": libs_row.get("status", "?"),
+            "gtest_rc": gtest_row.get("compile_rc", "?"),
+            "gtest_status": gtest_row.get("status", "?"),
         }
         stats[arch] = s
 
@@ -352,7 +356,8 @@ def main() -> int:
             f"link_fail={s['link_fail']} link_skip={s['link_skip']} "
             f"run_pass={s['run_pass']} run_fail={s['run_fail']} "
             f"run_timeout={s['run_timeout']} "
-            f"libs_compile_rc={s['libs_rc']} libs_status={s['libs_status']}"
+            f"libs_compile_rc={s['libs_rc']} libs_status={s['libs_status']} "
+            f"gtest_compile_rc={s['gtest_rc']} gtest_status={s['gtest_status']}"
         )
 
     overall = {
@@ -377,7 +382,7 @@ def main() -> int:
     summary.append(f"tree={args.dirty}")
     summary.append(f"arches={' '.join(arches)}")
     summary.append(f"expected_tests_per_arch={args.expected}")
-    summary.append(f"canonical_tests=78")
+    summary.append("canonical_tests=82")
     for arch in arches:
         summary.append(fmt_arch(arch))
         if stats[arch].get("compiler"):

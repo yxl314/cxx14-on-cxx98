@@ -804,7 +804,10 @@ CXX14_STATIC_ASSERT(
 TEST(TypeTraitsCxx14Compat, main_cases)
 {
 
-  EXPECT_TRUE((cxx14::integral_constant<int, 7>()() == 7));
+  // 老编译器（如 GCC 4.4.7）无法解析「临时对象直接调用 operator()」的写法，
+  // 改为具名对象调用（语义不变）。
+  cxx14::integral_constant<int, 7> ic7;
+  EXPECT_TRUE(ic7() == 7);
   EXPECT_TRUE(!!cxx14::is_enum<tc_enum>::value);
 
   std::printf("type_traits cxx14 compat: all compile-time checks passed\n");

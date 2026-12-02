@@ -11,8 +11,11 @@ rem
 rem <src-root> layout (mirrored by run_matrix.sh):
 rem   include\cxx14\cxx14.hpp   public headers
 rem   src\libs.cpp              library translation unit
-rem   tests\*.cpp               standalone main() tests
-rem   tests\manifest.txt        optional; one test name per line (no .cpp)
+rem   third_party\googletest\   vendored GoogleTest 1.8.1 (built from source)
+rem   tests\unit\**\*_test.cpp  GoogleTest unit tests
+rem   tests\integration\**\*_test.cpp  integration tests (_cxx14_diff excluded)
+rem   tests\manifest.txt        optional; one test path per line (no .cpp,
+rem                             relative to tests\, e.g. unit\atomic\atomic_test)
 rem   tests\msvc\pthread.h      test-only pthread/sys-time shim for cl.exe
 rem                             (POSIX tests are compiled with
 rem                             /I "<src>\tests\msvc" so <pthread.h> resolves
@@ -145,13 +148,45 @@ set "LIBS_RC=%ERRORLEVEL%"
 if not "%LIBS_RC%"=="0" set "LIBS_STATUS=FAIL"
 >> "%BUILD_RESULTS%" echo %ARCH%^|__libs__^|%LIBS_RC%^|^-^|LIBS_%LIBS_STATUS%^|%LIBS_LOG%
 
+rem ---- GoogleTest 1.8.1 (vendored source, compile once) ----------------
+rem harness --selftest uses standalone main() stubs, no gtest (MSVC_NO_GTEST=1).
+set "GTEST_DIR=%SRC%\third_party\googletest"
+set "GTEST_OBJ=%OBJDIR%\gtest-all.obj"
+set "GTEST_MAIN_OBJ=%OBJDIR%\gtest_main.obj"
+set "GTEST_LOG=%LOGDIR%\gtest.compile.log"
+set "GTEST_RC=0"
+set "GTEST_STATUS=OK"
+set GTEST_OBJ_Q="%GTEST_OBJ%" "%GTEST_MAIN_OBJ%"
+if "%MSVC_NO_GTEST%"=="1" goto :gtest_skip
+if not exist "%GTEST_DIR%\src\gtest-all.cc" goto :gtest_missing
+cl %MSVC_CL_FLAGS% /w /c /I"%GTEST_DIR%\include" /I"%GTEST_DIR%" /Fo"%GTEST_OBJ%" "%GTEST_DIR%\src\gtest-all.cc" > "%GTEST_LOG%" 2>&1
+set "GTEST_RC=%ERRORLEVEL%"
+if not "%GTEST_RC%"=="0" set "GTEST_STATUS=FAIL"
+if not "%GTEST_RC%"=="0" goto :gtest_done
+cl %MSVC_CL_FLAGS% /w /c /I"%GTEST_DIR%\include" /I"%GTEST_DIR%" /Fo"%GTEST_MAIN_OBJ%" "%GTEST_DIR%\src\gtest_main.cc" >> "%GTEST_LOG%" 2>&1
+set "GTEST_RC=%ERRORLEVEL%"
+if not "%GTEST_RC%"=="0" set "GTEST_STATUS=FAIL"
+goto :gtest_done
+:gtest_missing
+set "GTEST_RC=-"
+set "GTEST_STATUS=MISSING"
+set "GTEST_OBJ_Q="
+goto :gtest_done
+:gtest_skip
+set "GTEST_RC=0"
+set "GTEST_STATUS=SKIP"
+set "GTEST_OBJ_Q="
+:gtest_done
+>> "%BUILD_RESULTS%" echo %ARCH%^|__gtest__^|%GTEST_RC%^|^-^|GTEST_%GTEST_STATUS%^|%GTEST_LOG%
+
 rem ---- compile + link one test at a time ------------------------------
 cd /d "%OUT%\run"
 set "MANIFEST=%SRC%\tests\manifest.txt"
 if exist "%MANIFEST%" goto :manifest_ready
 set "MANIFEST=%TMPDIR%\manifest.txt"
 del /q "%MANIFEST%" >nul 2>&1
-for %%f in ("%SRC%\tests\*.cpp") do >> "%MANIFEST%" echo %%~nf
+for /r "%SRC%\tests\unit" %%f in (*_test.cpp) do >> "%MANIFEST%" echo %%f
+for /r "%SRC%\tests\integration" %%f in (*_test.cpp) do >> "%MANIFEST%" echo %%f
 :manifest_ready
 for /f "usebackq delims=" %%t in ("%MANIFEST%") do call :one_test "%%t"
 goto :finish
@@ -162,39 +197,43 @@ rem ===========================================================================
 :one_test
 set "T=%~1"
 if "%T%"=="" goto :eof
+rem manifest entries are paths relative to tests\ (slash style free); result name joins them with _
+set "T=!T:/=\!"
+set "NAME=!T:\=_!"
 set /a N_TESTS+=1
-set "TOBJ=%OBJDIR%\%T%.obj"
-set "TBUILD=%LOGDIR%\%T%.compile.log"
-set "TBIN=%BINDIR%\%T%.exe"
-set "TLINK=%LOGDIR%\%T%.link.log"
+set "TOBJ=%OBJDIR%\%NAME%.obj"
+set "TBUILD=%LOGDIR%\%NAME%.compile.log"
+set "TBIN=%BINDIR%\%NAME%.exe"
+set "TLINK=%LOGDIR%\%NAME%.link.log"
 
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" %TEST_INCLUDES% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" %TEST_INCLUDES% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
 set "CRC=%ERRORLEVEL%"
 if not "%CRC%"=="0" goto :one_compile_fail
 
 if not "%LIBS_RC%"=="0" goto :one_link_skip
-link /nologo /OUT:"%TBIN%" "%TOBJ%" "%LIBS_OBJ%" > "%TLINK%" 2>&1
+if not "%GTEST_RC%"=="0" goto :one_link_skip
+link /nologo /OUT:"%TBIN%" "%TOBJ%" "%LIBS_OBJ%" %GTEST_OBJ_Q% > "%TLINK%" 2>&1
 set "LRC=%ERRORLEVEL%"
 if not "%LRC%"=="0" goto :one_link_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%T%^|%CRC%^|%LRC%^|BUILD_OK^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|BUILD_OK^|%TBUILD%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_OK+=1
-call :run_one_test "%T%"
+call :run_one_test "%NAME%"
 goto :eof
 
 :one_compile_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%T%^|%CRC%^|^-^|COMPILE_FAIL^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|COMPILE_FAIL^|%TBUILD%
 set /a N_COMPILE_FAIL+=1
 goto :eof
 
 :one_link_skip
->> "%BUILD_RESULTS%" echo %ARCH%^|%T%^|%CRC%^|^-^|LINK_SKIP^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|LINK_SKIP^|%TBUILD%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_SKIP+=1
 goto :eof
 
 :one_link_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%T%^|%CRC%^|%LRC%^|LINK_FAIL^|%TLINK%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|LINK_FAIL^|%TLINK%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_FAIL+=1
 goto :eof
@@ -262,6 +301,8 @@ rem ===========================================================================
 >> "%OUT%\summary.txt" echo run_timeout_s=%RUN_TIMEOUT%
 >> "%OUT%\summary.txt" echo libs_compile_rc=%LIBS_RC%
 >> "%OUT%\summary.txt" echo libs_compile_status=%LIBS_STATUS%
+>> "%OUT%\summary.txt" echo gtest_compile_rc=%GTEST_RC%
+>> "%OUT%\summary.txt" echo gtest_compile_status=%GTEST_STATUS%
 >> "%OUT%\summary.txt" echo tests_total=%N_TESTS%
 >> "%OUT%\summary.txt" echo compile_pass=%N_COMPILE_PASS%
 >> "%OUT%\summary.txt" echo compile_fail=%N_COMPILE_FAIL%

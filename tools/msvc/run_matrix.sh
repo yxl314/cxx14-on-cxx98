@@ -2,10 +2,11 @@
 # =============================================================================
 # run_matrix.sh -- Linux-side orchestrator for the MSVC 19.51 x64/x86 matrix.
 #
-# Mirrors the current working tree (src/include, src/src/libs.cpp, and the flat
-# src/tests/*.cpp set) plus tools/msvc/*.bat to the Windows host over ssh, runs
-# run_one.bat once per requested architecture, fetches the raw result files
-# back, then normalizes/aggregates everything with analyze.py.
+# Mirrors the current working tree (src/include, src/src/libs.cpp, vendored
+# GoogleTest 1.8.1, and the src/tests/unit|integration gtest suite) plus
+# tools/msvc/*.bat to the Windows host over ssh, runs run_one.bat once per
+# requested architecture, fetches the raw result files back, then
+# normalizes/aggregates everything with analyze.py.
 #
 # Nothing is "passed" here: a test that fails to compile is written to
 # build_results.txt as COMPILE_FAIL and is never counted as a pass.
@@ -60,7 +61,7 @@ REMOTE_ROOT=${MSVC_REMOTE_ROOT:-'D:\Program Files\msys2\tmp\cxx14-msvc-harness'}
 VCVARSALL=${MSVC_VCVARSALL:-'D:\Program Files\Microsoft Visual Studio\VC\Tools\MSVC\14.51.36231\..\..\..\Auxiliary\Build\vcvarsall.bat'}
 RUN_TIMEOUT=${MSVC_RUN_TIMEOUT:-300}
 LABEL=${MSVC_LABEL:-}
-CANONICAL_TESTS=78
+CANONICAL_TESTS=82
 
 ARCH_LIST="x64 x86"
 OUT=""
@@ -191,19 +192,26 @@ if [ "$SELFTEST" -eq 1 ]; then
 else
 cp -a "$REPO_ROOT/src/include/." "$STAGE/src/include/"
 cp -a "$REPO_ROOT/src/src/libs.cpp" "$STAGE/src/src/libs.cpp"
+# vendored GoogleTest 1.8.1（run_one.bat 编译 gtest-all.cc/gtest_main.cc）
+if [ -d "$REPO_ROOT/src/third_party/googletest" ]; then
+  mkdir -p "$STAGE/src/third_party"
+  cp -a "$REPO_ROOT/src/third_party/googletest" "$STAGE/src/third_party/googletest"
+fi
 # 测试专用兼容层（MSVC 下的 <pthread.h> / <sys/time.h> shim）。run_one.bat 对
 # 测试编译加 /I "<src>\tests\msvc"，因此必须随测试一起镜像到 Windows。
 if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
   mkdir -p "$STAGE/src/tests/msvc"
   cp -a "$REPO_ROOT/src/tests/msvc/." "$STAGE/src/tests/msvc/"
 fi
-mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests" -maxdepth 1 -type f -name '*.cpp' -printf '%f\n' | LC_ALL=C sort)
-[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no src/tests/*.cpp found"
+mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
+  -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' \
+  | sed "s#^$REPO_ROOT/src/tests/##" | LC_ALL=C sort)
+[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no src/tests/unit|integration/*_test.cpp found"
 
 SELECTED=()
 for f in "${ALL_TESTS[@]}"; do
   if [ -n "$FILTER" ]; then
-    printf '%s\n' "${f%.cpp}" | grep -Eq -- "$FILTER" || continue
+    printf '%s\n' "$(basename "${f%.cpp}")" | grep -Eq -- "$FILTER" || continue
   fi
   SELECTED+=("$f")
 done
@@ -212,6 +220,7 @@ mapfile -t SELECTED < <(printf '%s\n' "${SELECTED[@]}" | LC_ALL=C sort)
 
 : > "$STAGE/src/tests/manifest.txt"
 for f in "${SELECTED[@]}"; do
+  mkdir -p "$STAGE/src/tests/$(dirname "$f")"
   cp -a "$REPO_ROOT/src/tests/$f" "$STAGE/src/tests/$f"
   printf '%s\n' "${f%.cpp}" >> "$STAGE/src/tests/manifest.txt"
 done
@@ -247,7 +256,7 @@ echo "mirrored: src/ (include+libs.cpp+tests), tools/msvc/*.bat"
 HARNESS_OK=1
 for arch in "${ARCHES[@]}"; do
   log "[$arch] run_one.bat on $SSH_HOST"
-  remote_cmd="cd /d \"$REMOTE_ROOT\" && set \"VCVARSALL=$VCVARSALL\" && call tools\\msvc\\run_one.bat $arch src out $RUN_TIMEOUT"
+  remote_cmd="cd /d \"$REMOTE_ROOT\" && set \"VCVARSALL=$VCVARSALL\" && set \"MSVC_NO_GTEST=$([ "$SELFTEST" -eq 1 ] && echo 1 || echo 0)\" && call tools\\msvc\\run_one.bat $arch src out $RUN_TIMEOUT"
   set +e
   ssh -o BatchMode=yes "$SSH_HOST" "$remote_cmd" > "$OUT/$arch.remote.log" 2>&1
   rc=$?
@@ -261,7 +270,8 @@ for arch in "${ARCHES[@]}"; do
   fi
 
   set +e
-  ssh -o BatchMode=yes "$SSH_HOST" "tar -cf - -C \"$REMOTE_ROOT\\out\" $arch" 2>/dev/null | tar -xf - -C "$OUT"
+  # 只拉回结果/日志，不拉 obj/bin/tmp/run（体积大且本机 /tmp 有限）
+  ssh -o BatchMode=yes "$SSH_HOST" "cd /d \"$REMOTE_ROOT\\out\" && tar -cf - --exclude=$arch/obj --exclude=$arch/bin --exclude=$arch/tmp --exclude=$arch/run $arch" 2>/dev/null | tar -xf - -C "$OUT"
   fetch_rc=$?
   set -e
   if [ ! -f "$OUT/$arch/build_results.txt" ] || [ ! -f "$OUT/$arch/run_results.txt" ]; then
