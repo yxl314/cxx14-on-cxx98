@@ -83,8 +83,9 @@ test_platform_macros()
 #if defined(CXX14_GTHREAD_PTHREAD) && defined(CXX14_GTHREAD_SINGLE)
 # error "CXX14_GTHREAD_PTHREAD 与 CXX14_GTHREAD_SINGLE 不能同时定义"
 #endif
-#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_SINGLE)
-# error "必须选定一个 gthread 后端（PTHREAD 或 SINGLE）"
+#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_SINGLE) \
+    && !defined(CXX14_GTHREAD_WIN32)
+# error "必须选定一个 gthread 后端（PTHREAD/WIN32/SINGLE）"
 #endif
 #if defined(CXX14_GTHREAD_PTHREAD) && !CXX14_PLATFORM_HAS_PTHREAD
 # error "无 pthread 平台不得选 pthread 后端"

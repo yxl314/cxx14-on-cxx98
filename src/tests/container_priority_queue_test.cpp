@@ -216,13 +216,13 @@ template <typename _PQ>
 std::vector<int>
 __drain(_PQ __q)
 {
-  std::vector<int> __out;
+  std::vector<int> __seq;
   while (!__q.empty())
     {
-      __out.push_back(__q.top());
+      __seq.push_back(__q.top());
       __q.pop();
     }
-  return __out;
+  return __seq;
 }
 
 // ---------------------------------------------------------------------------

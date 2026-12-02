@@ -162,7 +162,7 @@ struct RefMember
 };
 
 // 对齐类型（64 字节）：swap/exchange 的载体与临时对象必须保持对齐。
-struct __attribute__((aligned(64))) Aligned
+struct CXX14_ALIGNAS(64) Aligned
 {
   static long live;
   int *p;

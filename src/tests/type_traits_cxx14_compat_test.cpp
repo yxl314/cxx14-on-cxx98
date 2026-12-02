@@ -41,8 +41,11 @@
 #endif
 
 CXX14_TEST_LL_PUSH
-__extension__ typedef long long tc_long_long;
-__extension__ typedef unsigned long long tc_unsigned_long_long;
+/* cxx14 适配（MSVC）：__extension__ 是 GNU 扩展关键字，MSVC 无；库的
+   CXX14_EXTENSION 在 GCC 下展开为 __extension__（继续压 -pedantic 告警）、
+   在 MSVC 下为空。语义相同，两族编译器均可编译。 */
+CXX14_EXTENSION typedef long long tc_long_long;
+CXX14_EXTENSION typedef unsigned long long tc_unsigned_long_long;
 CXX14_TEST_LL_POP
 
 /* 自测用类型。放全局作用域，避免 clang -Wunused-member-function

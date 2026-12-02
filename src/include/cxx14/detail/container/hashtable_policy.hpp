@@ -211,7 +211,7 @@ namespace __gnu_cxx
   /// Specialization using EBO.
   template<int _Nm, typename _Tp>
     struct _Hashtable_ebo_helper<_Nm, _Tp, true>
-    : private _Tp
+    : CXX14_HASHTABLE_EBO_ACCESS _Tp
     {
       _Hashtable_ebo_helper()
       { }
@@ -1025,7 +1025,14 @@ namespace __gnu_cxx
   // This type is DefaultConstructible and Assignable even if the
   // _Hash_code_base type isn't, so that _Local_iterator_base<..., false>
   // can be DefaultConstructible and Assignable.
-  template<typename _Tp, bool _IsEmpty = cxx14::is_empty<_Tp>::value>
+  /* cxx14 适配（MSVC）：GCC 用 std::is_empty 选择「空基址存放」分支。MSVC
+     19.51 的 EBO 对「多个空基类」只做部分重叠，存在 is_empty 为真但
+     sizeof(_Tp) > 1 的类型（实测 unordered_map 的 _Hash_code_base
+     sizeof == 2）；此时空基址分支的 reinterpret_cast 假对象不再真的是
+     “零字节”，局部迭代器会读写越界（bucket_size/local_iterator 崩溃）。
+     故空基址分支要求 sizeof(_Tp) == 1（真正不占字节）；否则走对齐缓冲。 */
+  template<typename _Tp,
+	   bool _IsEmpty = (cxx14::is_empty<_Tp>::value && sizeof(_Tp) == 1)>
     struct _Hash_code_storage
     {
       __gnu_cxx::__aligned_buffer<_Tp> _M_storage;
@@ -1042,8 +1049,8 @@ namespace __gnu_cxx
     struct _Hash_code_storage<_Tp, true>
     {
       // cxx14 适配：GCC 此处有 `static_assert(std::is_empty<_Tp>::value, ...)`；
-      // C++98 无 static_assert，默认模板实参的 is_empty 已保证该分支只用于
-      // 空类型（非 GCC 原文）。
+      // C++98 无 static_assert，默认模板实参的 (is_empty && sizeof == 1) 已
+      // 保证该分支只用于真正零字节的对象（MSVC 的 is_empty 不足够）。
 
       // As _Tp is an empty type there will be no bytes written/read through
       // the cast pointer, so no strict-aliasing violation.
@@ -1360,13 +1367,20 @@ namespace __detail
 	   typename _ExtractKey, typename _Equal,
 	   typename _H1, typename _Traits>
   struct _Hashtable_base
-  : public _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _Mod_range_hashing,
-			   _Default_ranged_hash, _Traits::__hash_cached::value>,
+  /* cxx14 适配（MSVC）：_Mod_range_hashing / _Default_ranged_hash 经
+     _Hash_code_base -> _Hashtable_ebo_helper<2, _H2> 的**私有继承**成为本类的
+     间接私有基类；MSVC 19.51 对类作用域里这两个名字的非限定查找按 C2247
+     （不可访问的私有基类）拒绝，GCC/Clang 会回退到命名空间作用域。这里显式
+     限定到命名空间，两族编译器语义相同。 */
+  : public _Hash_code_base<_Key, _Value, _ExtractKey, _H1,
+			   ::cxx14::detail::container::_Mod_range_hashing,
+			   ::cxx14::detail::container::_Default_ranged_hash,
+			   _Traits::__hash_cached::value>,
     CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _Equal>
   {
   public:
-    typedef _Mod_range_hashing _H2;
-    typedef _Default_ranged_hash _Hash;
+    typedef ::cxx14::detail::container::_Mod_range_hashing _H2;
+    typedef ::cxx14::detail::container::_Default_ranged_hash _Hash;
 
     typedef _Key					key_type;
     typedef _Value					value_type;
@@ -1433,6 +1447,11 @@ namespace __detail
     _M_swap(_Hashtable_base& __x)
     {
       __hash_code_base::_M_swap(__x);
+      /* cxx14 适配（MSVC）：GCC 原文的非限定 swap 靠 ADL 命中 std::swap；
+         MSVC 的延迟名字查找会先找到本命名空间的 _Rb_tree swap（模板推导失败，
+         且停止继续查找），故显式引入 std::swap —— 与 GCC 的 ADL 结果一致，
+         同时保留用户自定义 swap 的 ADL 候选。 */
+      using ::std::swap;
       swap(_M_eq(), __x._M_eq());
     }
 

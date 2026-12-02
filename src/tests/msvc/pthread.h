@@ -7,6 +7,17 @@
 #include <windows.h>
 #include <process.h>
 #include <stddef.h>
+#include <intrin.h>
+
+/* 测试直接使用了 GCC __sync_*；在 MSVC 上映射到等价 Interlocked 原语。 */
+#ifndef __sync_fetch_and_add
+#define __sync_fetch_and_add(p, v) \
+  _InterlockedExchangeAdd(reinterpret_cast<long *>(p), static_cast<long>(v))
+#endif
+#ifndef __sync_synchronize
+#define __sync_synchronize() \
+  do { _ReadWriteBarrier(); _mm_mfence(); _ReadWriteBarrier(); } while (0)
+#endif
 
 typedef HANDLE pthread_t;
 

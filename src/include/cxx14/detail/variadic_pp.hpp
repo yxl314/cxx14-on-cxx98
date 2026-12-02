@@ -52,9 +52,15 @@
 /* 1~8 元映射到真实类型表宏 CXX14_TYPELIST_1..8；9~16 元映射到显式错误宏    */
 /* （诊断含 CXX14_TYPELIST_ARITY），不会静默接受超上限实参。                 */
 /* ------------------------------------------------------------------------ */
+/* MSVC 传统预处理器（未开 /Zc:preprocessor）的已知缺陷：把 __VA_ARGS__ 作为
+   实参传给另一个宏时不会按逗号拆分，导致哨兵计数恒为 1。用恒等宏包住整个
+   NARG_ 调用可强制其先按正常规则展开（GCC/Clang 结果相同，无副作用）。
+   MSVC 19.51 用 /Zc:preprocessor 时两者一致；本项目不要求该开关。 */
+#define CXX14_DETAIL_PP_EXPAND(_x) _x
 #define CXX14_PP_NARG(...)                                                     \
-	CXX14_PP_NARG_(__VA_ARGS__, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,  \
-				   4, 3, 2, 1, 0)
+	CXX14_DETAIL_PP_EXPAND(                                                \
+		CXX14_PP_NARG_(__VA_ARGS__, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, \
+				6, 5, 4, 3, 2, 1, 0))
 #define CXX14_PP_NARG_(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, \
 					   a14, a15, a16, n, ...)                              \
 	n
@@ -153,8 +159,11 @@
 /* 错误宏并报出 CXX14_TYPELIST_ARITY；>16 个实参超出计数哨兵表上限，计数      */
 /* 结果无意义（同样编译失败，但不承诺诊断文本）。                            */
 /* ------------------------------------------------------------------------ */
+/* 同上的 MSVC 传统预处理器适配：__VA_ARGS__ 直接作为 CXX14_TYPELIST_n 的实参
+   时也不会拆分，故整个「按计数分派 + 调用」表达式外面再加恒等宏强制展开。 */
 #define CXX14_TYPELIST(...)                                                    \
-	CXX14_DETAIL_PP_DISPATCH(CXX14_TYPELIST_, CXX14_PP_NARG(__VA_ARGS__))             \
-	(__VA_ARGS__)
+	CXX14_DETAIL_PP_EXPAND(                                                \
+		CXX14_DETAIL_PP_DISPATCH(CXX14_TYPELIST_,                       \
+					 CXX14_PP_NARG(__VA_ARGS__))(__VA_ARGS__))
 
 #endif // _CXX14_VARIADIC_PP_HPP
