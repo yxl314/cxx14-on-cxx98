@@ -24,6 +24,11 @@
 #include <time.h>
 #include <errno.h>
 
+/* P2a：定时路径（macOS 缺失 pthread_mutex_timedlock / rwlock_timed* 时的
+ * deadline 轮询回退）复用本目录的 POSIX clock 原语，避免 gthread 内再重复一套
+ * clock_gettime 口径；clock.hpp 只含 POSIX 系统头与归一化平台宏，无循环依赖。 */
+#include <cxx14/detail/platform/os/posix/clock.hpp>
+
 namespace cxx14
 {
 namespace detail
@@ -184,23 +189,24 @@ __gthread_mutex_trylock (__gthread_mutex_t *__mutex)
 # if defined(__APPLE__)
 /* macOS 没有 pthread_mutex_timedlock；用 trylock + 1ms 睡眠在绝对
    CLOCK_REALTIME 截止时间前轮询（这是平台能力缺口的标准模拟，语义仍是
-   “最多等到 deadline”，不是用 sleep 猜同步）。 */
+   “最多等到 deadline”，不是用 sleep 猜同步）。P2a：截止时间比较改用
+   posix::clock::now_realtime_ns（与本目录 clock 原语同一口径）。 */
 static inline int
 __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
 			   const __gthread_time_t *__abs_timeout)
 {
   if (!__gthread_active_p ())
     return 0;
+  const cxx14::detail::platform::posix::clock_rep __deadline
+      = cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_sec)
+	* cxx14::detail::platform::posix::clock_rep (1000000000)
+	+ cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_nsec);
   for (;;)
     {
       int __r = CXX14_GTHRW_(pthread_mutex_trylock) (__mutex);
       if (__r != EBUSY)
 	return __r;
-      struct timespec __now;
-      clock_gettime (CLOCK_REALTIME, &__now);
-      if (__now.tv_sec > __abs_timeout->tv_sec
-	  || (__now.tv_sec == __abs_timeout->tv_sec
-	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+      if (cxx14::detail::platform::posix::clock::now_realtime_ns () >= __deadline)
 	return ETIMEDOUT;
       struct timespec __nap;
       __nap.tv_sec = 0;
@@ -430,21 +436,22 @@ __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 }
 #elif defined(__APPLE__)
 # define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1
-/* macOS 也没有 pthread_rwlock_timed*；同样按绝对 deadline 轮询 trylock。 */
+/* macOS 也没有 pthread_rwlock_timed*；同样按绝对 deadline 轮询 trylock
+   （P2a：deadline 比较复用 posix::clock::now_realtime_ns）。 */
 static inline int
 __gthread_rwlock_timedrdlock (__gthread_rwlock_t *__rwlock,
 			      const __gthread_time_t *__abs_timeout)
 {
+  const cxx14::detail::platform::posix::clock_rep __deadline
+      = cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_sec)
+	* cxx14::detail::platform::posix::clock_rep (1000000000)
+	+ cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_nsec);
   for (;;)
     {
       int __r = CXX14_GTHRW_(pthread_rwlock_tryrdlock) (__rwlock);
       if (__r != EBUSY)
 	return __r;
-      struct timespec __now;
-      clock_gettime (CLOCK_REALTIME, &__now);
-      if (__now.tv_sec > __abs_timeout->tv_sec
-	  || (__now.tv_sec == __abs_timeout->tv_sec
-	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+      if (cxx14::detail::platform::posix::clock::now_realtime_ns () >= __deadline)
 	return ETIMEDOUT;
       struct timespec __nap;
       __nap.tv_sec = 0;
@@ -457,16 +464,16 @@ static inline int
 __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 			      const __gthread_time_t *__abs_timeout)
 {
+  const cxx14::detail::platform::posix::clock_rep __deadline
+      = cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_sec)
+	* cxx14::detail::platform::posix::clock_rep (1000000000)
+	+ cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_nsec);
   for (;;)
     {
       int __r = CXX14_GTHRW_(pthread_rwlock_trywrlock) (__rwlock);
       if (__r != EBUSY)
 	return __r;
-      struct timespec __now;
-      clock_gettime (CLOCK_REALTIME, &__now);
-      if (__now.tv_sec > __abs_timeout->tv_sec
-	  || (__now.tv_sec == __abs_timeout->tv_sec
-	      && __now.tv_nsec >= __abs_timeout->tv_nsec))
+      if (cxx14::detail::platform::posix::clock::now_realtime_ns () >= __deadline)
 	return ETIMEDOUT;
       struct timespec __nap;
       __nap.tv_sec = 0;
