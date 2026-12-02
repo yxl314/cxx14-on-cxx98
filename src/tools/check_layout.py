@@ -54,7 +54,12 @@ DETAIL_DIR = "detail"
 # 没有公共头，只由并发/智能指针实现经 detail 使用）。
 DETAIL_TEST_ALLOW = {"container_tree_test.cpp", "container_hashtable_test.cpp",
                      "concurrency_gthread_test.cpp",
-                     "atomic_futex_test.cpp"}
+                     "atomic_futex_test.cpp",
+                     # MSVC/Win32 线程后端独立自测：被测对象就是 detail 层平台
+                     # 后端（win32_thread.hpp 无公共头，只经 gthread.hpp 使用），
+                     # 且该测试只在 MSVC 上编译（src/tests/win32/ 不参与根目录
+                     # 自动发现），故允许直接包含 detail/concurrency/。
+                     "win32_thread_test.cpp"}
 AGGREGATE = "{m}/{m}.hpp"
 UMBRELLA = "cxx14.hpp"
 

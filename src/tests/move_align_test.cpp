@@ -3,27 +3,31 @@
 //
 // 背景
 //   cxx14::rvalue<T> 把 T 就地存放在 aligned_buffer<T> 里（对齐 =
-//   __alignof__(T)）。 早期对齐桶只有 1/2/4/8/16 五档，__alignof__(T) > 16 的
+//   CXX14_ALIGNOF(T)）。 早期对齐桶只有 1/2/4/8/16 五档，CXX14_ALIGNOF(T) > 16 的
 //   over-aligned 类型会 落在错位地址上（placement-new 的未定义行为）。E.4 补齐
 //   32/64/128 三档， 并让超出支持档的对齐在编译期显式报错（负例
 //   neg_carrier_over_aligned）。
 //
 // 覆盖
-//   * aligned_buffer<T> 的地址满足 __alignof__(T)，且大小 >= sizeof(T)；
-//   * rvalue<T> 内就地对象的地址满足 __alignof__(T)（get() 取地址）；
+//   * aligned_buffer<T> 的地址满足 CXX14_ALIGNOF(T)，且大小 >= sizeof(T)；
+//   * rvalue<T> 内就地对象的地址满足 CXX14_ALIGNOF(T)（get() 取地址）；
 //   * A1/A8/A16/A32/A64 五档对齐类型；
-//   * 仅 GNU/Clang（__alignof__/__attribute__）可测，其它编译器 SKIP。
+//   * GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/__declspec）
+//     都测；无对齐设施的编译器才 SKIP。
 // ===========================================================================
 
 #include <cxx14/move/move.hpp>
+
+/* 对齐宏 CXX14_ALIGNOF / CXX14_ALIGNAS 由 move.hpp -> detail/compiler/compiler.hpp
+ * 传递提供；测试不直接包含 detail 头，保持公开面纪律。 */
 #include <cstdio>
 #include <cstddef>
 
-#if !defined(__GNUC__) && !defined(__clang__)
+#if !CXX14_HAS_ALIGNOF || !CXX14_HAS_ALIGNAS
 int
 main()
 {
-  std::printf("move_align_test: SKIP (需要 __alignof__/__attribute__)\n");
+  std::printf("move_align_test: SKIP (编译器无对齐设施)\n");
   return 0;
 }
 #else
@@ -52,18 +56,18 @@ struct A8
 {
   double d;
 };
-struct A16
+struct CXX14_ALIGNAS(16) A16
 {
   int x;
-} __attribute__((aligned(16)));
-struct A32
+};
+struct CXX14_ALIGNAS(32) A32
 {
   int x;
-} __attribute__((aligned(32)));
-struct A64
+};
+struct CXX14_ALIGNAS(64) A64
 {
   int x;
-} __attribute__((aligned(64)));
+};
 
 // 原始存储：地址满足 T 的对齐，容量不小于 sizeof(T)。
 template <typename T>
@@ -72,7 +76,7 @@ check_buffer(const char *name)
 {
   cxx14::move_detail::aligned_buffer<T> buf;
   std::size_t addr = reinterpret_cast<std::size_t>(static_cast<void *>(&buf));
-  check(addr % static_cast<std::size_t>(__alignof__(T)) == 0, name);
+  check(addr % static_cast<std::size_t>(CXX14_ALIGNOF(T)) == 0, name);
   check(sizeof(cxx14::move_detail::aligned_buffer<T>) >= sizeof(T), name);
 }
 
@@ -84,7 +88,7 @@ check_rvalue(const char *name, T *src)
   cxx14::rvalue<T> r(*src);
   std::size_t addr
     = reinterpret_cast<std::size_t>(static_cast<void *>(&r.get()));
-  check(addr % static_cast<std::size_t>(__alignof__(T)) == 0, name);
+  check(addr % static_cast<std::size_t>(CXX14_ALIGNOF(T)) == 0, name);
   check(sizeof(cxx14::rvalue<T>) >= sizeof(T), name);
   check(!r.empty(), name);
 }

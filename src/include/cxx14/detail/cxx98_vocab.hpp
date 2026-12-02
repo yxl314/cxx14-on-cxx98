@@ -48,9 +48,11 @@
 //    -fno-exceptions 时与 libstdc++ 一致：__try 退化为 if(true)，catch 分支
 //    编译期丢弃（__throw_exception_again 为空）。当前库整体仍要求异常支持
 //    （文档化边界），但保留该退化形态与 GCC 原文一致。
+//    异常开启探测：GCC/Clang 定义 __EXCEPTIONS；MSVC 在 /EH 下定义 _CPPUNWIND
+//    （无 __EXCEPTIONS），两者都要认，否则 MSVC 上重置/重抛路径会被错误丢弃。
 // ---------------------------------------------------------------------------
 #ifndef __try
-# if defined(__EXCEPTIONS)
+# if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 #  define __try try
 #  define __catch(X) catch (X)
 #  define __throw_exception_again throw

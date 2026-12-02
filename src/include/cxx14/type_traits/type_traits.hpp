@@ -83,6 +83,11 @@
  *   __alignof__ / __attribute__((aligned(N))) / __typeof__ / __extension__ /
  *   long long 告警抑制 pragma；均属 GCC/Clang 扩展，三端实测零告警。
  *
+ * 编译器后端：以上设施统一经 <cxx14/detail/compiler/compiler.hpp> 的
+ * CXX14_ALIGNOF / CXX14_ALIGNAS / CXX14_TYPEOF / CXX14_EXTENSION 宏表达。
+ * MSVC 19.51（/std:c++14）走 __alignof / __declspec(align) / decltype / 空
+ * 展开；B 类内建按 _MSC_VER 整体启用（实测经典集与现代集齐备）。
+ *
  * C++98 固有边界（各 trait 处另有说明）：
  *   - 访问检查不参与 SFINAE：is_base_of/is_convertible 探测私有/歧义基类、
  *     私有拷贝构造会变成硬错误（已由负向测试固化）；
@@ -97,6 +102,10 @@
  */
 
 #include <cstddef>
+
+/* 编译器设施统一封装（__alignof__ / __attribute__ / __extension__ / __typeof__
+ * 的跨后端写法；MSVC 走 __alignof / __declspec / decltype）。 */
+#include <cxx14/detail/compiler/compiler.hpp>
 
 /* ── long long 族的 -pedantic 告警抑制（编译器设施，按编译器/版本分档）──
  *
@@ -155,6 +164,25 @@
    （3.4/3.8 实测）返回 0，但它们确实是内建；这里直接按品牌给出经典集，
    避免退化成“union 被 is_class 判真、is_union 恒 false”的近似。 */
 #define CXX14_HAS_TT_CLASSIC 1
+#endif
+#if CXX14_COMPILER_MSVC
+/* ── MSVC 19.x（VS2022 19.51 实测）：经典集与现代集内建全部提供，
+ * 另有 __underlying_type；逐项按实测结果启用精确路径（与 GCC 5+/Clang 对齐）。
+ * 注：MSVC 未定义 __has_builtin，无法逐项探测，故按 _MSC_VER 整体启用。 */
+# define CXX14_HAS_TT_CLASSIC 1
+# define CXX14_HAS_TT_TRIVIAL 1
+# define CXX14_HAS_TT_STANDARD_LAYOUT 1
+# define CXX14_HAS_TT_TRIVIALLY_COPYABLE 1
+# define CXX14_HAS_TT_CONSTRUCTIBLE 1
+# define CXX14_HAS_TT_TRIVIALLY_CONSTRUCTIBLE 1
+# define CXX14_HAS_TT_ASSIGNABLE 1
+# define CXX14_HAS_TT_TRIVIALLY_ASSIGNABLE 1
+# define CXX14_HAS_TT_NOTHROW_CONSTRUCTIBLE 1
+# define CXX14_HAS_TT_NOTHROW_ASSIGNABLE 1
+# define CXX14_HAS_TT_DESTRUCTIBLE 1
+# define CXX14_HAS_TT_NOTHROW_DESTRUCTIBLE 1
+# define CXX14_HAS_TT_TRIVIALLY_DESTRUCTIBLE 1
+# define CXX14_HAS_TT_UNDERLYING_TYPE 1
 #endif
 #if defined(__has_builtin)
 /* ── Clang 3+ / GCC 10+：逐项精确探测 ── */
@@ -708,12 +736,12 @@ struct is_integral_impl<unsigned long> : true_type
 };
 
 CXX14_DETAIL_LONG_LONG_PUSH
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct is_integral_impl<long long> : true_type
 {
 };
 
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct is_integral_impl<unsigned long long> : true_type
 {
 };
@@ -805,7 +833,7 @@ struct is_signed_impl<long> : true_type
 };
 
 CXX14_DETAIL_LONG_LONG_PUSH
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct is_signed_impl<long long> : true_type
 {
 };
@@ -1231,13 +1259,13 @@ struct make_signed_impl<unsigned long>
 };
 
 CXX14_DETAIL_LONG_LONG_PUSH
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct make_signed_impl<long long>
 {
 	typedef long long type;
 };
 
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct make_signed_impl<unsigned long long>
 {
 	typedef long long type;
@@ -1315,13 +1343,13 @@ struct make_unsigned_impl<unsigned long>
 };
 
 CXX14_DETAIL_LONG_LONG_PUSH
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct make_unsigned_impl<long long>
 {
 	typedef unsigned long long type;
 };
 
-__extension__ template <>
+CXX14_EXTENSION template <>
 struct make_unsigned_impl<unsigned long long>
 {
 	typedef unsigned long long type;
@@ -1497,7 +1525,7 @@ struct none
 template <typename A, typename B, bool = is_void<A>::value && is_void<B>::value>
 struct common_type2_impl
 {
-	typedef __typeof__(false ? declval<A>() : declval<B>()) type;
+	typedef CXX14_TYPEOF(false ? declval<A>() : declval<B>()) type;
 };
 
 /* 两边（decay 后）都是 void：结果是 void。 */
@@ -3002,7 +3030,7 @@ struct underlying_type
  */
 
 template <typename T>
-struct alignment_of : integral_constant< ::std::size_t, __alignof__(T)>
+struct alignment_of : integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
 {
 };
 
@@ -3026,7 +3054,7 @@ struct aligned_storage_impl<Len, ALIGN>                                       \
 	union type                                                                 \
 	{                                                                          \
 		unsigned char data[Len];                                               \
-		struct __attribute__((aligned(ALIGN))) aligner                         \
+		struct CXX14_ALIGNAS(ALIGN) aligner                         \
 		{                                                                      \
 			char _cxx14_pad;                                                   \
 		} helper;                                                              \
@@ -3051,7 +3079,7 @@ struct max_size : integral_constant< ::std::size_t, (A > B ? A : B)>
 };
 } // namespace detail
 
-template < ::std::size_t Len, ::std::size_t Align = __alignof__(long double)>
+template < ::std::size_t Len, ::std::size_t Align = CXX14_ALIGNOF(long double)>
 struct aligned_storage : detail::aligned_storage_impl<Len, Align>
 {
 };
@@ -3081,7 +3109,7 @@ struct union_size_of<none> : integral_constant< ::std::size_t, 0>
 };
 
 template <typename T>
-struct union_align_of : integral_constant< ::std::size_t, __alignof__(T)>
+struct union_align_of : integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
 {
 };
 
@@ -3185,8 +3213,8 @@ struct aligned_union<Len, detail::none, detail::none, detail::none,
 #define CXX14_DETAIL_PP_CAT_(a, b) a##b
 #define CXX14_DETAIL_PP_CAT(a, b) CXX14_DETAIL_PP_CAT_(a, b)
 
-#if defined(__GNUC__) || defined(__clang__)
-#define CXX14_DETAIL_UNUSED __attribute__((unused))
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+#define CXX14_DETAIL_UNUSED CXX14_ATTRIBUTE_UNUSED
 #else
 #define CXX14_DETAIL_UNUSED
 #endif

@@ -27,6 +27,10 @@
 
 #include <cxx14/container/container.hpp>
 
+/* 对齐查询用 CXX14_ALIGNOF 宏（__alignof__/__alignof 的跨后端写法；宏由
+ * container.hpp -> type_traits.hpp -> detail/compiler/compiler.hpp 传递提供，
+ * 测试不直接包含 detail 头，保持公开面纪律）。 */
+
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -988,7 +992,7 @@ test_alignment()
   for (int i = 0; i < 10; ++i)
     vd.push_back(static_cast<double>(i));
   CXX14_CHECK(vd.size() == 10);
-  const std::size_t __ad = __alignof__(double);
+  const std::size_t __ad = CXX14_ALIGNOF(double);
   for (std::size_t i = 0; i < vd.size(); ++i)
     CXX14_CHECK(reinterpret_cast<std::size_t>(&vd[i]) % __ad == 0);
   CXX14_CHECK(reinterpret_cast<std::size_t>(vd.data()) % __ad == 0);
@@ -997,7 +1001,7 @@ test_alignment()
   for (int i = 0; i < 10; ++i)
     vl.push_back(static_cast<long double>(i));
   CXX14_CHECK(vl.size() == 10);
-  const std::size_t __al = __alignof__(long double);
+  const std::size_t __al = CXX14_ALIGNOF(long double);
   for (std::size_t i = 0; i < vl.size(); ++i)
     CXX14_CHECK(reinterpret_cast<std::size_t>(&vl[i]) % __al == 0);
   CXX14_CHECK(reinterpret_cast<std::size_t>(vl.data()) % __al == 0);

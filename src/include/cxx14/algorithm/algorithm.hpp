@@ -49,6 +49,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -121,11 +122,11 @@ __minmax_element(_ForwardIterator, _ForwardIterator, _Compare);
 // GCC: std::__lg（bits/stl_algobase.h）
 inline int
 __lg(int __n)
-{ return sizeof(int) * 8 - 1 - __builtin_clz(__n); }
+{ return sizeof(int) * 8 - 1 - CXX14_BUILTIN_CLZ(__n); }
 
 inline long
 __lg(long __n)
-{ return sizeof(long) * 8 - 1 - __builtin_clzl(__n); }
+{ return sizeof(long) * 8 - 1 - CXX14_BUILTIN_CLZL(__n); }
 
 // GCC 6.4 的 bits/stl_algobase.h 在 C++11 分支另有 __lg(long long)/
 // __lg(unsigned long long) 重载；本移植是 C++98（不引入 long long 拼写，避免

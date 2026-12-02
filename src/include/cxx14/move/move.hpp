@@ -142,14 +142,18 @@
 //     旧值取出后不再对同一对象做自赋值；源对象按“已搬空”语义保留。
 //   * 载体就地存储支持 alignment ≤ 128（1/2/4/8/16/32/64/128 桶）；>128 或
 //     非 2 的幂的对齐在编译期显式报错（align_holder 主模板没有 type，不会
-//     静默把对象放在错位地址上）。非 GNU 系编译器缺 __alignof__ 时退化按 8
-//     对齐（文档化边界）。
+//     静默把对象放在错位地址上）。经 compiler.hpp 探测对齐设施：
+//     GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/__declspec）
+//     都走精确对齐；无对齐设施的编译器退化为按 8 对齐（文档化边界）。
 //   * 不把 tag<T> 隐式转换回 T&（会造成拷贝/移动重载二义性），保持显式。
 //   * 本头不依赖 type_traits.hpp，自带最小元编程设施，可单独 include 编译。
 // ===========================================================================
 
 #include <cstddef>
 #include <new>
+
+/* 编译器设施统一封装（对齐/noreturn/builtin 的跨后端写法）。 */
+#include <cxx14/detail/compiler/compiler.hpp>
 
 namespace cxx14
 {
@@ -284,10 +288,11 @@ struct conditional<false, _A, _B2> { typedef _B2 type; };
 template<typename T>
 struct is_tag_form : is_tag_impl<typename remove_cv<T>::type> { };
 
-// 类类型判定：__is_class 是 GCC/Clang 扩展（GCC 4.4 起可用，参考工程 libs
-// 的 move_emulation.hpp 同样用它）；其它编译器退化为“一律按类处理”。
+// 类类型判定：__is_class 是编译器内建（GCC 4.4+/Clang/MSVC 19.x 均可用，
+// 经 compiler.hpp 的 CXX14_HAS_BUILTIN_IS_CLASS 探测）；其它编译器退化为
+// “一律按类处理”。
 // 用途：swap 泛型重载只对类类型启用，避免与 std::swap 在标量/指针实参上二义。
-#if defined(__GNUC__) || defined(__clang__)
+#if CXX14_HAS_BUILTIN_IS_CLASS
 template<typename T> struct is_class_type { enum { value = __is_class(T) ? 1 : 0 }; };
 #else
 template<typename T> struct is_class_type { enum { value = 1 }; };
@@ -296,41 +301,42 @@ template<typename T> struct is_class_type { enum { value = 1 }; };
 // ---------------------------------------------------------------------------
 // 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
 // ---------------------------------------------------------------------------
-// C++98 没有 alignof：GCC/Clang 用扩展 __alignof__，其它编译器退化为 8。
+// C++98 没有 alignof：三族后端经 compiler.hpp 的 CXX14_ALIGNOF 表达
+// （GCC/Clang __alignof__，MSVC __alignof）；无该设施的编译器退化为 8。
 // 对齐值映射到“对齐恰好为 N 的空结构体桶”，用 union 抬高存储的对齐。
-// 注意：__attribute__((aligned(N))) 的 N 必须是字面量 —— GCC 4.4 对依赖
-// 表达式形式的 N 直接报错，故这里每个桶写死字面量（不用模板参数拼）。
-#if defined(__GNUC__) || defined(__clang__)
-# define CXX14_DETAIL_MOVE_ALIGNOF(T) __alignof__(T)
+// 注意：对齐属性的 N 必须是字面量 —— GCC 4.4 对依赖表达式形式的 N 直接报错，
+// 故这里每个桶写死字面量（不用模板参数拼）；MSVC 的 __declspec(align) 同理。
+#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
+# define CXX14_DETAIL_MOVE_ALIGNOF(T) CXX14_ALIGNOF(T)
 #else
 # define CXX14_DETAIL_MOVE_ALIGNOF(T) 8
 #endif
 
-#if defined(__GNUC__) || defined(__clang__)
+#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
 /* 注意：i386 的 long double 只有 4 字节对齐（sizeof 12），不能用它当 16 档；
-   必须显式 aligned(16)，否则 aligned_buffer<A16> 在 32 位下错位。 */
-struct move_align8   { char _M_c; } __attribute__((aligned(8)));
-struct move_align16  { char _M_c; } __attribute__((aligned(16)));
-struct move_align32  { char _M_c; } __attribute__((aligned(32)));
-struct move_align64  { char _M_c; } __attribute__((aligned(64)));
-struct move_align128 { char _M_c; } __attribute__((aligned(128)));
+   必须显式 16 对齐，否则 aligned_buffer<A16> 在 32 位下错位。 */
+struct CXX14_ALIGNAS(8) move_align8 { char _M_c; };
+struct CXX14_ALIGNAS(16) move_align16 { char _M_c; };
+struct CXX14_ALIGNAS(32) move_align32 { char _M_c; };
+struct CXX14_ALIGNAS(64) move_align64 { char _M_c; };
+struct CXX14_ALIGNAS(128) move_align128 { char _M_c; };
 #endif
 
-// 主模板故意**没有 type**：__alignof__(T) 落在支持档之外（>128 或非 2 的幂）
+// 主模板故意**没有 type**：CXX14_ALIGNOF(T) 落在支持档之外（>128 或非 2 的幂）
 // 时，实例化 aligned_buffer<T> 即编译错误，而不是静默按 16 对齐（UB）。
 template< ::std::size_t _A>
 struct align_holder { };
 template<> struct align_holder<1> { typedef char type; };
 template<> struct align_holder<2> { typedef short type; };
 template<> struct align_holder<4> { typedef int type; };
-#if defined(__GNUC__) || defined(__clang__)
+#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
 template<> struct align_holder<8> { typedef move_align8 type; };
 template<> struct align_holder<16> { typedef move_align16 type; };
 #else
 template<> struct align_holder<8> { typedef double type; };
 template<> struct align_holder<16> { typedef long double type; };
 #endif
-#if defined(__GNUC__) || defined(__clang__)
+#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
 template<> struct align_holder<32> { typedef move_align32 type; };
 template<> struct align_holder<64> { typedef move_align64 type; };
 template<> struct align_holder<128> { typedef move_align128 type; };
@@ -354,11 +360,23 @@ union aligned_buffer
 template<typename T>
 struct has_tag_ctor
 {
+#if CXX14_COMPILER_MSVC
+	/* MSVC 19.51 的 SFINAE 在**形参类型**里对依赖类型构造表达式做 sizeof 探测
+	   会误判为不可构造（同表达式放进 decltype/尾置返回类型则正确；GCC/Clang
+	   两种写法等价）。MSVC 侧改用 trailing return type + decltype，语义相同：
+	   表达式合法 -> 匹配 int 重载返回 yes_type；不合法 -> 替换失败落省略号。 */
+	template<typename U>
+	static auto test(int) -> decltype(U(*(tag<U>*)0), yes_type());
+
+	template<typename U>
+	static no_type test(...);
+#else
 	template<typename U>
 	static yes_type test(char (*)[sizeof(U(*(tag<U>*)0))]);
 
 	template<typename U>
 	static no_type test(...);
+#endif
 
 	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
 };
@@ -484,12 +502,12 @@ public:
 			// 先 empty() 检查（与单次消费契约一致；修复前会解引用空指针）。
 			return;
 		}
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		try
 		{
 #endif
 			move_traits<T>::steal_from(_M_storage(), *__p);
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		}
 		catch (...)
 		{
@@ -557,12 +575,12 @@ public:
 	// （与参考实现的 ~rvalue 同策略）。
 	~rvalue()
 	{
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		try
 		{
 #endif
 			_M_reset();
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		}
 		catch (...)
 		{
@@ -580,12 +598,12 @@ public:
 			return 0;
 		}
 		T* __p = move_traits<T>::move_to_heap(*tag<T>::_M_ptr);
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		try
 		{
 #endif
 			_M_reset();
-#if defined(__EXCEPTIONS)
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 		}
 		catch (...)
 		{

@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <new>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/move/move.hpp>
@@ -51,7 +52,7 @@
 // （deque/vector 等容器头间接包含 <stdexcept>/<exception>），直接重定义会触发
 // 双编译器 0 警告硬门禁；此处复用系统定义（语义相同）。
 #ifndef __try
-# ifdef __EXCEPTIONS
+# if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 #  define __try try
 #  define __catch(X) catch (X)
 #  define __throw_exception_again throw
@@ -2181,7 +2182,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       {
 		// C++98 简化契约：默认分配器无状态；自定义分配器不等时节点交换为 UB。
 	if (!(_M_get_Node_allocator() == __x._M_get_Node_allocator()))
-	  __builtin_abort();
+	  CXX14_BUILTIN_ABORT();
       }
 
       // Used to implement resize.
@@ -2335,7 +2336,7 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       cxx14::_List_const_iterator<_Tp> __beyond = __last;
       ++__beyond;
       bool __whole = __first == __beyond;
-      if (__builtin_constant_p (__whole) && __whole)
+      if (CXX14_BUILTIN_CONSTANT_P (__whole) && __whole)
 	return *static_cast<const _Sentinel*>(__last._M_node)->_M_valptr();
 
       ptrdiff_t __n = 0;

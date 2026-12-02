@@ -65,6 +65,9 @@ FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
 # 平台层：只允许出现在这些文件里（POSIX/Windows 抽象实现）
 PLATFORM_ALLOWED = {
     "cxx14/detail/concurrency/gthread.hpp": "__gthread_",
+    # MSVC/Win32 真实线程后端（<windows.h>/<process.h> 只允许出现在这里；
+    # MSYS2/MinGW 仍走 pthread 后端，不受影响）。
+    "cxx14/detail/concurrency/win32_thread.hpp": "win32",
     "cxx14/detail/concurrency/atomicity.hpp": "__gthread_",
     "cxx14/detail/atomic/atomic_futex.hpp": "futex",
     "cxx14/concurrency/mutex.hpp": "mutex",
@@ -182,7 +185,8 @@ def classify_header(rel, name):
     if name in FORBIDDEN_HEADERS:
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
-                                            "unistd.h", "windows.h"):
+                                            "unistd.h", "windows.h",
+                                            "process.h"):
         ok = rel in PLATFORM_ALLOWED
         return "PLATFORM", ok, "平台头只允许出现在登记的平台层文件"
     # 其它：可能是自带引号头（"shared_ptr.hpp" 形式已按 quote 归 OWN）
@@ -573,6 +577,13 @@ def single_order_check(repo_root, cxx, results, tmpdir):
                 "运行 rc=%d" % rc, ok, (out or "")[:300])
 
 
+# Windows 专用头：Linux g++ 无法编译（#error 保护 + 无 <windows.h>），
+# 其自足性/告警由 MSVC 上的独立自测（src/tests/win32，/W4 /WX）覆盖。
+SELF_CONTAINED_SKIP = {
+    "cxx14/detail/concurrency/win32_thread.hpp",
+}
+
+
 def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     """S11：逐头自足性——每个 .hpp 单独 include 编译必须 0 警告 0 错误。
 
@@ -591,6 +602,8 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     tu = os.path.join(tmpdir, "header_selfcontained.cpp")
     bad = []
     for rel in sorted(headers):
+        if rel in SELF_CONTAINED_SKIP:
+            continue
         open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
         rc, out = run([cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
                        "-fsyntax-only", "-I", os.path.join(repo_root, "include"),
@@ -601,7 +614,8 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
             bad.append("%s(rc=%d,w=%d)%s" % (rel, rc, len(warns),
                                              (" " + errs[0]) if errs else ""))
     results.add("S11 每个头文件自足（单头 include 编译）",
-                "检查 %d 个头文件；不自足 %d 个" % (len(headers), len(bad)),
+                "检查 %d 个头文件（跳过 %d 个 Windows 专用头）；不自足 %d 个"
+                % (len(headers), len(SELF_CONTAINED_SKIP), len(bad)),
                 not bad, "；".join(bad[:6]))
 
 

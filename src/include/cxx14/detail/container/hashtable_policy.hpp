@@ -60,6 +60,7 @@
 #include <cstddef>
 #include <new>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/move/move.hpp>
@@ -563,7 +564,7 @@ namespace __gnu_cxx
     // Return a bucket count appropriate for n elements
     ::std::size_t
     _M_bkt_for_elements(::std::size_t __n) const
-    { return __builtin_ceil(__n / (long double)_M_max_load_factor); }
+    { return CXX14_BUILTIN_CEIL(__n / (long double)_M_max_load_factor); }
 
     // __n_bkt is current bucket count, __n_elt is current element count,
     // and __n_ins is number of elements to be inserted.  Do we need to
@@ -1559,7 +1560,7 @@ namespace __detail
       typename __bucket_alloc_traits::pointer __ptr
 	= __bucket_alloc_traits::allocate(__alloc, __n);
       __bucket_type* __p = ::cxx14::detail::container::__addressof(*__ptr);
-      __builtin_memset(__p, 0, __n * sizeof(__bucket_type));
+      CXX14_BUILTIN_MEMSET(__p, 0, __n * sizeof(__bucket_type));
       return __p;
     }
 

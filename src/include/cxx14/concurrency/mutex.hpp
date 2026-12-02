@@ -76,7 +76,7 @@ inline int
 __recursive_mutex_init(
     detail::concurrency::__gthread_recursive_mutex_t *__m)
 {
-#if !defined(CXX14_GTHREAD_PTHREAD)
+#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
   /* 单线程/无 pthread 后端：__gthread_recursive_mutex_t 是 int，无需初始化
    * （GCC gthr-single.h 语义；此处不能走上面的宏——单线程后端把
    * CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION 定义为 do{}while(0)，不能当表达式）。 */
@@ -100,9 +100,10 @@ __recursive_mutex_init(
 inline void
 __mutex_init(detail::concurrency::__gthread_mutex_t *__m)
 {
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   // GCC: CXX14_GTHREAD_MUTEX_INIT_FUNCTION(&_M_mutex)（宏展开为未限定名，
   // 本库 gthread 在 detail::concurrency 命名空间，故显式全限定）。
+  // 真实线程后端（pthread / Win32）都需要运行期初始化原生互斥量。
   detail::concurrency::__gthread_mutex_init_function(__m);
 #else
   // 单线程/无 pthread 后端：__gthread_mutex_t 是 int，无需初始化
@@ -247,10 +248,11 @@ class recursive_mutex : private __recursive_mutex_base
   recursive_mutex &operator=(const recursive_mutex &);
 };
 
-/* 深度扫描 T3：timed 类只在**本库 pthread 后端**可用——不能只看 CXX14_GTHREADS，
- * 因为 libstdc++ 自带的 bits/gthr.h 会在同 TU 里定义全局 CXX14_GTHREADS（即使
- * 本库选择了单线程后端）。 */
-#if defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
+/* 深度扫描 T3：timed 类只在**本库真实线程后端**（pthread / Win32）可用——不能只看
+ * CXX14_GTHREADS，因为 libstdc++ 自带的 bits/gthr.h 会在同 TU 里定义全局
+ * CXX14_GTHREADS（即使本库选择了单线程后端）。 */
+#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
+    && !defined(CXX14_GTHREAD_NO_TIMEDLOCK)
 
 // ---------------------------------------------------------------------------
 // __timed_mutex_impl（GCC <mutex> C++14 分支的 timed 实现）
@@ -431,7 +433,7 @@ class recursive_timed_mutex
   recursive_timed_mutex &operator=(const recursive_timed_mutex &);
 };
 
-#else // !CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_NO_TIMEDLOCK
+#else // 单线程后端或 CXX14_GTHREAD_NO_TIMEDLOCK
 
 // 单线程/无 timedlock 后端：不提供 timed_mutex（文档化边界）。
 // 仍然给类型声明以便上层代码不因未定义类型而报错；接口只在 pthread 后端可用。

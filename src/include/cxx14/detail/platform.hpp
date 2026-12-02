@@ -24,6 +24,9 @@
 //
 // 线程后端选择（沿用本库既有公开宏，T1 只重命名 __GTHREAD_* 宏，不动它们）：
 //   CXX14_GTHREAD_PTHREAD             1 = pthread 后端
+//   CXX14_GTHREAD_WIN32               1 = Win32 线程后端（MSVC 等无 pthread 的
+//                                         Windows 工具链；实现见
+//                                         detail/concurrency/win32_thread.hpp）
 //   CXX14_GTHREAD_SINGLE              1 = 单线程退化（不包含任何线程系统头）
 //
 // 用户覆盖：
@@ -101,20 +104,31 @@
  * 语义：
  *   * 用户显式 -DCXX14_GTHREAD_SINGLE → 单线程（不包含线程系统头）；
  *   * 否则平台有 pthread → CXX14_GTHREAD_PTHREAD=1；
+ *   * 否则 MSVC（_MSC_VER，无 <pthread.h>）→ CXX14_GTHREAD_WIN32=1
+ *     （Win32 API 真实线程后端，实现见 detail/concurrency/win32_thread.hpp）；
  *   * 否则自动视为单线程并补定义 CXX14_GTHREAD_SINGLE（让依赖该宏的
  *     thread::id 等退化分支一致生效）。
  * 注：CXX14_GTHREAD_PTHREAD 是本库既有公开选择宏（gthread 注释中有记），
- * 这里只是把“选择”从 gthread.hpp 的 include 之后提前到 include 之前。
+ * 这里只是把“选择”从 gthread.hpp 的 include 之后提前到 include 之前；
+ * CXX14_GTHREAD_WIN32 是同一选择位上的第三个后端（语义 = 真实线程后端，
+ * 公共头里与 CXX14_GTHREAD_PTHREAD 一起条件化“需要平台初始化/销毁”的路径）。
  * ------------------------------------------------------------------------- */
 #if defined(CXX14_GTHREAD_SINGLE)
 # ifdef CXX14_GTHREAD_PTHREAD
 #  undef CXX14_GTHREAD_PTHREAD
 # endif
+# ifdef CXX14_GTHREAD_WIN32
+#  undef CXX14_GTHREAD_WIN32
+# endif
 #elif CXX14_PLATFORM_HAS_PTHREAD && !defined(CXX14_GTHREAD_PTHREAD)
 # define CXX14_GTHREAD_PTHREAD 1
+#elif CXX14_PLATFORM_WINDOWS && defined(_MSC_VER) \
+      && !defined(CXX14_GTHREAD_WIN32)
+# define CXX14_GTHREAD_WIN32 1
 #endif
 
-#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_SINGLE)
+#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_SINGLE) \
+    && !defined(CXX14_GTHREAD_WIN32)
 # define CXX14_GTHREAD_SINGLE 1
 #endif
 

@@ -39,6 +39,7 @@
 #include <stdexcept>
 #include <string>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/detail/bitset/stdint.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
@@ -231,7 +232,7 @@ struct __check_position<0>
 
       void
       _M_do_reset() 
-      { __builtin_memset(_M_w, 0, _Nw * sizeof(_WordT)); }
+      { CXX14_BUILTIN_MEMSET(_M_w, 0, _Nw * sizeof(_WordT)); }
 
       bool
       _M_is_equal(const _Base_bitset<_Nw>& __x) const 
@@ -268,7 +269,7 @@ struct __check_position<0>
       {
 	size_t __result = 0;
 	for (size_t __i = 0; __i < _Nw; __i++)
-	  __result += __builtin_popcountl(_M_w[__i]);
+	  __result += CXX14_BUILTIN_POPCOUNTL(_M_w[__i]);
 	return __result;
       }
 
@@ -292,7 +293,7 @@ struct __check_position<0>
     void
     _Base_bitset<_Nw>::_M_do_left_shift(size_t __shift) 
     {
-      if (__builtin_expect(__shift != 0, 1))
+      if (CXX14_BUILTIN_EXPECT(__shift != 0, 1))
 	{
 	  const size_t __wshift = __shift / CXX14_BITSET_BITS_PER_WORD;
 	  const size_t __offset = __shift % CXX14_BITSET_BITS_PER_WORD;
@@ -319,7 +320,7 @@ struct __check_position<0>
     void
     _Base_bitset<_Nw>::_M_do_right_shift(size_t __shift) 
     {
-      if (__builtin_expect(__shift != 0, 1))
+      if (CXX14_BUILTIN_EXPECT(__shift != 0, 1))
 	{
 	  const size_t __wshift = __shift / CXX14_BITSET_BITS_PER_WORD;
 	  const size_t __offset = __shift % CXX14_BITSET_BITS_PER_WORD;
@@ -383,7 +384,7 @@ struct __check_position<0>
 	  _WordT __thisword = _M_w[__i];
 	  if (__thisword != static_cast<_WordT>(0))
 	    return (__i * CXX14_BITSET_BITS_PER_WORD
-		    + __builtin_ctzl(__thisword));
+		    + CXX14_BUILTIN_CTZL(__thisword));
 	}
       // not found, so return an indication of failure.
       return __not_found;
@@ -410,7 +411,7 @@ struct __check_position<0>
 
       if (__thisword != static_cast<_WordT>(0))
 	return (__i * CXX14_BITSET_BITS_PER_WORD
-		+ __builtin_ctzl(__thisword));
+		+ CXX14_BUILTIN_CTZL(__thisword));
 
       // check subsequent words
       __i++;
@@ -419,7 +420,7 @@ struct __check_position<0>
 	  __thisword = _M_w[__i];
 	  if (__thisword != static_cast<_WordT>(0))
 	    return (__i * CXX14_BITSET_BITS_PER_WORD
-		    + __builtin_ctzl(__thisword));
+		    + CXX14_BUILTIN_CTZL(__thisword));
 	}
       // not found, so return an indication of failure.
       return __not_found;
@@ -528,7 +529,7 @@ struct __check_position<0>
 
       size_t
       _M_do_count() const 
-      { return __builtin_popcountl(_M_w); }
+      { return CXX14_BUILTIN_POPCOUNTL(_M_w); }
 
       unsigned long
       _M_do_to_ulong() const 
@@ -542,7 +543,7 @@ struct __check_position<0>
       _M_do_find_first(size_t __not_found) const 
       {
         if (_M_w != 0)
-          return __builtin_ctzl(_M_w);
+          return CXX14_BUILTIN_CTZL(_M_w);
         else
           return __not_found;
       }
@@ -558,7 +559,7 @@ struct __check_position<0>
 
 	_WordT __x = _M_w >> __prev;
 	if (__x != 0)
-	  return __builtin_ctzl(__x) + __prev;
+	  return CXX14_BUILTIN_CTZL(__x) + __prev;
 	else
 	  return __not_found;
       }
@@ -1026,7 +1027,7 @@ struct __check_position<0>
       bitset<_Nb>&
       operator<<=(size_t __position) 
       {
-	if (__builtin_expect(__position < _Nb, 1))
+	if (CXX14_BUILTIN_EXPECT(__position < _Nb, 1))
 	  {
 	    this->_M_do_left_shift(__position);
 	    this->_M_do_sanitize();
@@ -1039,7 +1040,7 @@ struct __check_position<0>
       bitset<_Nb>&
       operator>>=(size_t __position) 
       {
-	if (__builtin_expect(__position < _Nb, 1))
+	if (CXX14_BUILTIN_EXPECT(__position < _Nb, 1))
 	  {
 	    this->_M_do_right_shift(__position);
 	    this->_M_do_sanitize();

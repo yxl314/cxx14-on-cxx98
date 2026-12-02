@@ -64,6 +64,7 @@
 #include <cstddef>
 #include <new>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/container/allocator.hpp>
@@ -180,7 +181,7 @@ namespace container
 
       bool
       _M_uses_single_bucket(__bucket_type* __bkts) const
-      { return __builtin_expect(__bkts == &_M_single_bucket, false); }
+      { return CXX14_BUILTIN_EXPECT(__bkts == &_M_single_bucket, false); }
 
       bool
       _M_uses_single_bucket() const
@@ -192,7 +193,7 @@ namespace container
       __bucket_type*
       _M_allocate_buckets(size_type __n)
       {
-	if (__builtin_expect(__n == 1, false))
+	if (CXX14_BUILTIN_EXPECT(__n == 1, false))
 	  {
 	    _M_single_bucket = 0;
 	    return &_M_single_bucket;
@@ -928,7 +929,7 @@ namespace container
 	    // Find the node before an equivalent one or use hint if it exists and
 	    // if it is equivalent.
 	    __node_base* __prev
-	      = __builtin_expect(__hint != 0, false)
+	      = CXX14_BUILTIN_EXPECT(__hint != 0, false)
 		&& this->_M_equals(__k, __code, __hint)
 		  ? __hint
 		  : _M_find_before_node(__bkt, __k, __code);
@@ -937,7 +938,7 @@ namespace container
 		// Insert after the node before the equivalent one.
 		__node->_M_nxt = __prev->_M_nxt;
 		__prev->_M_nxt = __node;
-		if (__builtin_expect(__prev == __hint, false))
+		if (CXX14_BUILTIN_EXPECT(__prev == __hint, false))
 		  // hint might be the last bucket node, in this case we need to
 		  // update next bucket.
 		  if (__node->_M_nxt
@@ -1394,7 +1395,7 @@ namespace container
       clear()
       {
 	this->_M_deallocate_nodes(_M_begin());
-	__builtin_memset(_M_buckets, 0, _M_bucket_count * sizeof(__bucket_type));
+	CXX14_BUILTIN_MEMSET(_M_buckets, 0, _M_bucket_count * sizeof(__bucket_type));
 	_M_element_count = 0;
 	_M_before_begin._M_nxt = 0;
       }
@@ -1422,7 +1423,7 @@ namespace container
       reserve(::std::size_t __n)
       {
 	_Hashtable* __this = static_cast<_Hashtable*>(this);
-	__this->rehash(__builtin_ceil(__n / max_load_factor()));
+	__this->rehash(CXX14_BUILTIN_CEIL(__n / max_load_factor()));
       }
 
     private:

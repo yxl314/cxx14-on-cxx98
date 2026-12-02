@@ -63,6 +63,7 @@
 #include <cstddef>
 #include <new>
 
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/container/allocator.hpp>
@@ -524,7 +525,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       const _Val*
       _M_valptr() const
       { return cxx14::addressof(_M_value_field); }
-    } __attribute__((__may_alias__));
+    } CXX14_ATTRIBUTE_MAY_ALIAS;
 
    _Rb_tree_node_base*
   _Rb_tree_increment(_Rb_tree_node_base* __x) throw ();

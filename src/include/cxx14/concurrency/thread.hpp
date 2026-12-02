@@ -76,11 +76,12 @@
 //   * `thread_local`/C++17 接口不做。
 //
 // B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：线程原语经 detail/concurrency/gthread.hpp（pthread 后端 = POSIX /
-//     MinGW winpthreads）；本头不直接写平台 API。**不直接使用 Win32 线程 API**
-//     ——没有 pthread 的平台（如 MSVC）自动/强制走单线程退化后端
-//     （CXX14_GTHREAD_SINGLE），这是本库「平台层 = pthread + 单线程退化」的
-//     既定边界（Windows 端经 MSYS2/winpthreads 支持真实线程）。
+//   * 平台层：线程原语经 detail/concurrency/gthread.hpp，本头不直接写平台 API。
+//     真实线程后端有两个：pthread（POSIX / MinGW winpthreads）与 Win32
+//     （MSVC，见 detail/concurrency/win32_thread.hpp，CXX14_GTHREAD_WIN32）；
+//     无 pthread 且非 MSVC 的平台才自动/强制走单线程退化后端
+//     （CXX14_GTHREAD_SINGLE）。Win32 后端的语义边界（递归 CRITICAL_SECTION、
+//     32 位线程返回值、绝对时间换算）见该头文件头。
 //   * 单线程退化后端必须可编译：thread 构造调用 __gthread_create（桩返回 -1）
 //     → 抛 system_error（不伪造"假线程"）；join/detach 对无效 id 抛/EINVAL；
 //     this_thread::sleep_for/until 用让出时间片忙等近似（无其它线程可调度）。
@@ -676,7 +677,17 @@ using detail::concurrency::__gthread_time_t;
     {
       ::std::size_t
       operator()(const thread::id& __id) const noexcept
-      { return detail::container::_Hash_impl::hash(__id._M_thread); }
+      {
+	// pthread 后端 __gthread_t 是 pthread_t（标量），直接按值哈希；
+	// Win32 后端 __gthread_t 是 { 句柄, 线程 id } 值类型（见
+	// win32_thread.hpp），按值哈希会掺入结构体 padding（复制后可能不定），
+	// 而 id 的相等语义只由线程 id 决定 —— 故哈希稳定的 _M_id 字段。
+#if defined(CXX14_GTHREAD_WIN32)
+	return detail::container::_Hash_impl::hash(__id._M_thread._M_id);
+#else
+	return detail::container::_Hash_impl::hash(__id._M_thread);
+#endif
+      }
     };
 
   namespace this_thread
@@ -838,7 +849,13 @@ using detail::concurrency::__gthread_time_t;
   this_thread::__sleep_for(chrono::seconds __sec, chrono::nanoseconds __nsec)
   {
     // GCC 6.4 thread.cc: 无 nanosleep 平台用“让出时间片忙等”近似 sleep。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if defined(CXX14_GTHREAD_WIN32)
+    // Win32 后端：Sleep 是真正的阻塞原语（毫秒粒度，向上取整；语义见
+    // detail/concurrency/win32_thread.hpp 的 __gthread_sleep_for）。
+    detail::concurrency::__gthread_sleep_for(
+      static_cast<long long>(__sec.count()) * 1000000000LL
+      + static_cast<long long>(__nsec.count()));
+#elif defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
     const chrono::steady_clock::time_point __end
       = chrono::steady_clock::now() + __sec + __nsec;
     while (chrono::steady_clock::now() < __end)

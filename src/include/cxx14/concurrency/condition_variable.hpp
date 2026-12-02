@@ -120,6 +120,20 @@ __cond_destroy(detail::concurrency::__gthread_cond_t *__cond)
 {
   pthread_cond_destroy(__cond);
 }
+#elif defined(CXX14_GTHREAD_WIN32)
+// Win32 后端：CONDITION_VARIABLE 无状态（初始化/销毁都不需要，但保持与 pthread
+// 后端同一对助手的存在性；语义见 win32_thread.hpp）。
+inline void
+__cond_init(detail::concurrency::__gthread_cond_t *__cond)
+{
+  detail::concurrency::__gthread_cond_init_function(__cond);
+}
+
+inline void
+__cond_destroy(detail::concurrency::__gthread_cond_t *__cond)
+{
+  detail::concurrency::__gthread_cond_destroy(__cond);
+}
 #else
 inline void
 __cond_init(detail::concurrency::__gthread_cond_t *)
@@ -179,7 +193,7 @@ public:
   // 带超时的 wait 族依赖运行库的 cond_timedwait（POSIX timespec 接口）；
   // 单线程/无平台后端不提供（与 GCC gthr-single 下 <condition_variable>
   // 不提供 timed wait 的口径一致；文档化边界）。
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   template<typename _Duration>
     cv_status
     wait_until(unique_lock<mutex>& __lock,
@@ -229,7 +243,7 @@ public:
 	     const chrono::duration<_Rep, _Period>& __rtime,
 	     _Predicate __p)
     { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
-#endif // CXX14_GTHREAD_PTHREAD
+#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 
   native_handle_type
   native_handle()
@@ -242,7 +256,7 @@ private:
   condition_variable(const condition_variable&);
   condition_variable& operator=(const condition_variable&);
 
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   template<typename _Dur>
     cv_status
     __wait_until_impl(unique_lock<mutex>& __lock,
@@ -266,7 +280,7 @@ private:
       return (__clock_t::now() < __atime
 	      ? cv_status::no_timeout : cv_status::timeout);
     }
-#endif // CXX14_GTHREAD_PTHREAD
+#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 };
 
 // ---------------------------------------------------------------------------
@@ -332,7 +346,7 @@ struct __at_thread_exit_elt
   void (*_M_cb)(void*);
 };
 
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
 
 namespace __cv_detail
 {
@@ -372,46 +386,52 @@ __cv_at_exit_run(void* __p)
     }
 }
 
-inline pthread_once_t&
+/* 平台中立：线程专有数据的创建/读写与 once 都经 detail::concurrency::__gthread_*
+ * 垫片（pthread 后端 = pthread_once/pthread_key_*；Win32 后端 = 三态 once +
+ * FLS 实现，见 win32_thread.hpp）。公共头不直接出现平台 API（红线 §12-6）。 */
+inline detail::concurrency::__gthread_once_t&
 __cv_at_exit_once()
 {
-  static pthread_once_t __once = PTHREAD_ONCE_INIT;
+  static detail::concurrency::__gthread_once_t __once
+    = CXX14_GTHREAD_ONCE_INIT;
   return __once;
 }
 
-inline pthread_key_t&
+inline detail::concurrency::__gthread_key_t&
 __cv_at_exit_key_slot()
 {
-  static pthread_key_t __key;
+  static detail::concurrency::__gthread_key_t __key;
   return __key;
 }
 
 inline void
 __cv_at_exit_key_init()
 {
-  pthread_key_create(&__cv_at_exit_key_slot(), &__cv_at_exit_run);
+  detail::concurrency::__gthread_key_create(&__cv_at_exit_key_slot(),
+					    &__cv_at_exit_run);
 }
 
-inline pthread_key_t
+inline detail::concurrency::__gthread_key_t
 __cv_at_exit_key()
 {
-  pthread_once(&__cv_at_exit_once(), &__cv_at_exit_key_init);
+  detail::concurrency::__gthread_once(&__cv_at_exit_once(),
+				      &__cv_at_exit_key_init);
   return __cv_at_exit_key_slot();
 }
 
 inline void
 __cv_at_exit_push(__cv_at_exit_arg* __a)
 {
-  pthread_key_t __key = __cv_at_exit_key();
+  detail::concurrency::__gthread_key_t __key = __cv_at_exit_key();
   __a->_M_next = static_cast<__at_thread_exit_elt*>(
-    pthread_getspecific(__key));
+    detail::concurrency::__gthread_getspecific(__key));
   __a->_M_cb = &__cv_at_exit_cb;
-  pthread_setspecific(__key, static_cast<void*>(__a));
+  detail::concurrency::__gthread_setspecific(__key, static_cast<void*>(__a));
 }
 
 } // namespace __cv_detail
 
-#endif // CXX14_GTHREAD_PTHREAD
+#endif // CXX14_GTHREAD_PTHREAD || CXX14_GTHREAD_WIN32
 
 void
 notify_all_at_thread_exit(condition_variable&, unique_lock<mutex>);
@@ -504,7 +524,7 @@ public:
 	wait(__lock);
     }
 
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   template<typename _Lock, typename _Clock, typename _Duration>
     cv_status
     wait_until(_Lock& __lock,
@@ -560,7 +580,7 @@ private:
 inline void
 notify_all_at_thread_exit(condition_variable& __cond, unique_lock<mutex> __lk)
 {
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   namespace __d = __cv_detail;
   // 把传入的 unique_lock 以 O(1) 的 tag 移动放入堆节点（线程退出前一直持有）。
   __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
@@ -580,7 +600,7 @@ notify_all_at_thread_exit(condition_variable& __cond,
 {
   // 直接初始化（O(1) 接管），避免 g++ 4.4 的按值拷贝初始化不选 tag 构造。
   unique_lock<mutex> __lock(__lk);
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
   namespace __d = __cv_detail;
   __d::__cv_at_exit_arg* __arg = new __d::__cv_at_exit_arg;
   __arg->_M_cond = &__cond;

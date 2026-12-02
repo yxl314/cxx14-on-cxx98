@@ -70,6 +70,7 @@
 // ===========================================================================
 
 #include <cstddef>
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 // intmax_t/uintmax_t/int64_t/uint64_t：C++98 没有 <cstdint>，由本模块提供
@@ -82,10 +83,10 @@ namespace cxx14
 
 // 64 位定宽类型（std 对应 <cstdint> 的 intmax_t/uintmax_t/int64_t/uint64_t；
 // C++98 没有 <cstdint>，由本模块提供）。
-__extension__ typedef long long intmax_t;
-__extension__ typedef unsigned long long uintmax_t;
-__extension__ typedef long long int64_t;
-__extension__ typedef unsigned long long uint64_t;
+CXX14_EXTENSION typedef long long intmax_t;
+CXX14_EXTENSION typedef unsigned long long uintmax_t;
+CXX14_EXTENSION typedef long long int64_t;
+CXX14_EXTENSION typedef unsigned long long uint64_t;
 
 // GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用空宏逐字保留原文行（C++11+ 模式不定义，

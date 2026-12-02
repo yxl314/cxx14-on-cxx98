@@ -79,6 +79,7 @@
 // ===========================================================================
 
 #include <cxx14/chrono/ratio.hpp>
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
@@ -97,6 +98,15 @@
 #include <cxx14/detail/platform.hpp>
 
 #if CXX14_PLATFORM_WINDOWS
+/* <windows.h> 会定义 min/max 函数式宏，破坏 std::numeric_limits<T>::min()/
+ * max() 这类写法（MSVC 实测 C4003/C2059）；NOMINMAX 避免污染，LEAN_AND_MEAN
+ * 只拉最小 API 面（只需 FILETIME/QueryPerformanceCounter）。 */
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
 # include <windows.h>
 #elif CXX14_PLATFORM_POSIX
 # include <sys/time.h>
@@ -198,7 +208,7 @@ namespace chrono
   template<typename _Tp, typename _Up>
     struct __rep_common_type
     {
-      typedef __typeof__(__declval_rep<_Tp>() + __declval_rep<_Up>()) type;
+      typedef CXX14_TYPEOF(__declval_rep<_Tp>() + __declval_rep<_Up>()) type;
     };
 
   template<typename _ToRep, typename _Rep>

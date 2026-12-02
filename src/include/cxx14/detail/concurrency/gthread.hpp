@@ -25,6 +25,9 @@
 // 上用单线程退化也编不过）：
 //   * 默认：平台有 pthread（POSIX 或 MinGW winpthreads）使用 pthread 后端
 //     （`CXX14_GTHREAD_PTHREAD=1`）；
+//   * MSVC（`_MSC_VER`，没有 <pthread.h>）使用 Win32 真实线程后端
+//     （`CXX14_GTHREAD_WIN32=1`，实现见 detail/concurrency/win32_thread.hpp；
+//     本头只做后端分派，平台 API 不出现在公共头里）；
 //   * 定义 `CXX14_GTHREAD_SINGLE` 强制单线程退化（gthr-single 语义），此时
 //     **不包含任何线程系统头**；
 //   * `-DCXX14_PLATFORM_NO_POSIX` 可强制按"无 POSIX"选择单线程后端，便于在
@@ -32,6 +35,11 @@
 //
 // 该头是 detail 内部实现，不承诺兼容；后续 mutex/condition_variable/thread
 // 任务只读使用，应逐行对照本文件的 `__gthread_*` 命名。
+//
+// Win32 后端（MSVC）说明：`__gthread_*` 的类型/函数名/参数名与 pthread 后端
+// 逐字一致，语义边界（递归 mutex、绝对时间换算、once 异常重试、读写锁实现）
+// 见 win32_thread.hpp 文件头；公共头只需按「真实线程后端」条件化，不必区分
+// 两个真实后端的差异。
 
 #ifndef _CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP
 #define _CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP 1
@@ -45,7 +53,11 @@
 // 但系统头内容不能跟着进命名空间）。
 // 深度扫描 T3：后端先探测再包含——单线程后端不包含任何线程系统头；
 // <time.h> 属 C89，pthread 后端需要它提供 struct timespec（__gthread_time_t）。
-#if defined(CXX14_GTHREAD_PTHREAD)
+// MSVC/Win32 后端：整族 __gthread_* 实现在独立头 win32_thread.hpp（含
+// <windows.h>/<process.h> 等系统头），本头只按已选定的后端分派。
+#if defined(CXX14_GTHREAD_WIN32)
+# include <cxx14/detail/concurrency/win32_thread.hpp>
+#elif defined(CXX14_GTHREAD_PTHREAD)
 # include <pthread.h>
 # include <sched.h>
 # include <time.h>
@@ -70,7 +82,18 @@ namespace concurrency
 // 选择逻辑见 <cxx14/detail/platform.hpp>（本头已在上方包含，且据此条件化了
 // 系统头包含）；此处只按已选定的后端分派实现。
 // ---------------------------------------------------------------------------
-#if defined(CXX14_GTHREAD_PTHREAD)
+#if defined(CXX14_GTHREAD_WIN32)
+
+// ===========================================================================
+// Win32 后端（MSVC）
+// ===========================================================================
+// 整族 __gthread_* 类型/函数/能力宏已在 win32_thread.hpp 中定义（该头在
+// 上方、命名空间之外包含；其内容自己打开 cxx14::detail::concurrency）。
+// 这里不再重复声明——两个真实后端（pthread / Win32）对公共头是同一套 API。
+// 实现要点见 win32_thread.hpp 文件头（原语映射、绝对时间换算、once 的异常
+// 重试语义、读写锁自实现）。
+
+#elif defined(CXX14_GTHREAD_PTHREAD)
 
 // ===========================================================================
 // pthread 后端（GCC: bits/gthr-posix.h）
@@ -519,11 +542,23 @@ __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 # define CXX14_GTHREAD_HAS_RWLOCK_TIMED 0
 #endif
 
-#else /* !CXX14_GTHREAD_PTHREAD */
+#else /* !CXX14_GTHREAD_PTHREAD && !CXX14_GTHREAD_WIN32 */
 
 // ===========================================================================
 // 单线程退化（GCC: bits/gthr-single.h）
 // ===========================================================================
+// 该分支必须能在**任意**编译器上编译（包括 MSVC 上 -DCXX14_GTHREAD_SINGLE
+// 的强制退化，用于验证无并发路径）：GCC 的 __attribute__((__unused__)) 在
+// MSVC 上不存在，改为空宏 + 对 MSVC 局部关闭 C4100/C4505 告警。
+#if defined(_MSC_VER)
+# pragma warning(push)
+# pragma warning(disable: 4100) /* 未引用的形参（CXX14_UNUSED 为空） */
+# pragma warning(disable: 4505) /* 未引用的本地 static 函数 */
+# define CXX14_UNUSED
+#else
+# define CXX14_UNUSED __attribute__((__unused__))
+#endif
+
 /* Just provide compatibility for mutex handling.  */
 
 typedef int __gthread_key_t;
@@ -547,8 +582,6 @@ typedef int __gthread_time_t;
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
 #define CXX14_GTHREAD_COND_INIT 0
 #define CXX14_GTHREAD_TIME_INIT {0,0}
-
-#define CXX14_UNUSED __attribute__((__unused__))
 
 static inline int
 __gthread_active_p (void)
@@ -781,8 +814,11 @@ __gthread_rwlock_unlock (__gthread_rwlock_t *__rwlock CXX14_UNUSED)
 }
 
 #undef CXX14_UNUSED
+#if defined(_MSC_VER)
+# pragma warning(pop)
+#endif
 
-#endif /* CXX14_GTHREAD_PTHREAD */
+#endif /* CXX14_GTHREAD_WIN32 / CXX14_GTHREAD_PTHREAD / 单线程退化 */
 
 } // namespace concurrency
 } // namespace detail

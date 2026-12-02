@@ -39,6 +39,7 @@
 #include <new>
 #include <typeinfo>
 #include <exception>
+#include <cxx14/detail/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/functional/result_of.hpp>
@@ -113,7 +114,7 @@ union _Any_data
   // pod 存储被 _M_access<T>() 以任意 T* 访问；GCC 4.4 的 -Wstrict-aliasing
   // 对 union 内字节数组的类型双关会误报，加 may_alias 表明这是有意的类型双关
   // （GCC/Clang 均支持该属性；语义与 GCC 6.4 _Any_data 一致）。
-  char _M_pod_data[sizeof(_Nocopy_types)] __attribute__((__may_alias__));
+  char _M_pod_data[sizeof(_Nocopy_types)] CXX14_ATTRIBUTE_MAY_ALIAS;
 };
 
 // GCC functional 第 1475-1483 行
@@ -184,7 +185,7 @@ class _Function_base
 {
 public:
   static const ::std::size_t _M_max_size = sizeof(_Nocopy_types);
-  static const ::std::size_t _M_max_align = __alignof__(_Nocopy_types);
+  static const ::std::size_t _M_max_align = CXX14_ALIGNOF(_Nocopy_types);
 
   template <typename _Functor>
   class _Base_manager
@@ -230,7 +231,7 @@ public:
     {
       switch (__op)
         {
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -310,7 +311,7 @@ public:
     {
       switch (__op)
         {
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -485,7 +486,7 @@ public:
     return _M_invoker(this->_M_functor);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -657,7 +658,7 @@ public:
     return _M_invoker(this->_M_functor, __a1);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -829,7 +830,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1001,7 +1002,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1173,7 +1174,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1345,7 +1346,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1517,7 +1518,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1689,7 +1690,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1861,7 +1862,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
   }
 
-#if defined(__GXX_RTTI)
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {

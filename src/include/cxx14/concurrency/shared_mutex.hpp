@@ -32,8 +32,11 @@
 //     pthread_rwlock_timed* 使用绝对 CLOCK_REALTIME），不依赖 steady_clock。
 //
 // B 边界（必须知道的平台前提）：
-//   1) 平台层：pthread 后端（el6/MinGW winpthreads 等）提供 pthread_rwlock_t；
-//      单线程退化后端（CXX14_GTHREAD_SINGLE / CXX14_PLATFORM_NO_POSIX）编译通过，
+//   1) 平台层：真实线程后端都提供读写锁原语——pthread 后端（el6/MinGW
+//      winpthreads 等）用 pthread_rwlock_t；Win32 后端（MSVC，
+//      CXX14_GTHREAD_WIN32）用 CRITICAL_SECTION + CONDITION_VARIABLE + 计数
+//      自实现（写者优先，见 detail/concurrency/win32_thread.hpp）。单线程
+//      退化后端（CXX14_GTHREAD_SINGLE / CXX14_PLATFORM_NO_POSIX）编译通过，
 //      但加锁/解锁是无并发语义的空操作，带超时接口立即返回成功；
 //   2) 超时前提：try_lock_for/until 用 system_clock 墙钟绝对时间
 //      （pthread_rwlock_timed* 的 POSIX 语义）；**系统时间被调整时超时长度会
@@ -154,7 +157,8 @@ public:
   }
 
 protected:
-#if defined(CXX14_GTHREAD_PTHREAD) && CXX14_GTHREAD_HAS_RWLOCK_TIMED
+#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
+    && CXX14_GTHREAD_HAS_RWLOCK_TIMED
   // ---- 带超时的读写锁（绝对 CLOCK_REALTIME；由 shared_timed_mutex 换算） ----
   bool
   _M_timed_wrlock(const detail::concurrency::__gthread_time_t &__abs_timeout)
@@ -182,7 +186,7 @@ protected:
     // 其它错误（EINVAL）不处理
     return true;
   }
-#endif // CXX14_GTHREAD_PTHREAD && CXX14_GTHREAD_HAS_RWLOCK_TIMED
+#endif // 真实线程后端 && CXX14_GTHREAD_HAS_RWLOCK_TIMED
 
 private:
   // GCC: = delete → C++98 私有未定义
@@ -301,7 +305,7 @@ private:
     chrono::seconds __s;
     chrono::nanoseconds __ns;
     _M_split_atime(__atime, __s, __ns);
-#if !defined(CXX14_GTHREAD_PTHREAD)
+#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
     // 单线程退化后端：无并发 → 读写锁恒可获得；超时接口立即成功（语义诚实）。
     (void)__s;
     (void)__ns;
@@ -324,7 +328,7 @@ private:
     chrono::seconds __s;
     chrono::nanoseconds __ns;
     _M_split_atime(__atime, __s, __ns);
-#if !defined(CXX14_GTHREAD_PTHREAD)
+#if !defined(CXX14_GTHREAD_PTHREAD) && !defined(CXX14_GTHREAD_WIN32)
     (void)__s;
     (void)__ns;
     lock_shared();
@@ -339,7 +343,8 @@ private:
 #endif
   }
 
-#if defined(CXX14_GTHREAD_PTHREAD) && !CXX14_GTHREAD_HAS_RWLOCK_TIMED
+#if (defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)) \
+    && !CXX14_GTHREAD_HAS_RWLOCK_TIMED
   // 无 timed rwlock 的 pthread 平台退化：trylock + 让出 CPU，轮询到截止时间
   // （B 边界：不保证精确阻塞，仅保证不早于截止时间放弃）。
   static chrono::nanoseconds
