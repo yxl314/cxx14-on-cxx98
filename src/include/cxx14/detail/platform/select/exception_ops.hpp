@@ -50,7 +50,7 @@ namespace platform
  * include platform.hpp，互相 include 会形成逻辑分层倒挂）。正常使用路径：
  *
  *   error/exception.hpp
- *     → detail/exception/abi.hpp（兼容转发）
+ *     → <cxx14/detail/platform/abi/eh.hpp>（P6b 前为 detail/exception/abi.hpp）
  *       → detail/platform/abi/eh.hpp（选 ABI）
  *         → abi/itanium.hpp 或 abi/msvc.hpp（定义本接口 + ABI 布局/符号）
  *

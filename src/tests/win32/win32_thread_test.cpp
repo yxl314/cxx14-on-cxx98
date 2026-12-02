@@ -2,7 +2,8 @@
 // MSVC / Win32 线程后端独立自测（不依赖完整 cxx14 库）
 //
 // 目的：在 Windows 11 + VS2022 MSVC 19.51（x64 与 x86）上验证
-//   <cxx14/detail/concurrency/win32_thread.hpp> 的原语语义。该头只依赖
+//   <cxx14/detail/platform/os/win32/gthread.hpp>（P6b 前为
+//   detail/concurrency/win32_thread.hpp，已迁入平台层）的原语语义。该头只依赖
 //   <windows.h>/<process.h>/<time.h>/<errno.h>，因此本测试**只包含该 detail
 //   头**，不包含 <cxx14/...> 的其它模块（core 头文件尚未 MSVC 适配，见
 //   docs 的待集成报告）。

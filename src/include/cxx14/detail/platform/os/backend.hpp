@@ -51,6 +51,29 @@
 # include <cxx14/detail/platform/os/single/wait_address.hpp>
 #endif
 
+/* ---------------------------------------------------------------------------
+ * chrono steady_clock 可用性归一化名（P6b）：由当前 OS 后端的 clock 能力决定。
+ *   Win32  : QPC → 有单调时钟；
+ *   POSIX  : clock_gettime(CLOCK_MONOTONIC)（syscall/libc 任一）→ 有；
+ *   SINGLE : 诚实降级 → 没有（不拿墙钟冒充）。
+ * 业务头 <chrono> 只消费 CXX14_CHRONO_HAS_MONOTONIC_CLOCK（不再是
+ * CXX14_PLATFORM_WINDOWS/POSIX/HAS_SYSCALL/HAS_CLOCK_GETTIME 分支）。
+ * ------------------------------------------------------------------------- */
+#if defined(CXX14_GTHREAD_WIN32)
+# define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
+#elif defined(CXX14_GTHREAD_PTHREAD)
+/* POSIX：posix/clock.hpp 用 CLOCK_MONOTONIC（syscall 或 libc，二者任一即可）。
+ * 该头的内部 mode 宏在文件末尾会 #undef，故这里直接按 detect 的归一化能力宏
+ * 判断，口径与 P6b 前 chrono 的可用性判定逐字一致。 */
+# if CXX14_PLATFORM_HAS_SYSCALL || CXX14_PLATFORM_HAS_CLOCK_GETTIME
+#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
+# else
+#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
+# endif
+#else
+# define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
+#endif
+
 namespace cxx14
 {
 namespace detail

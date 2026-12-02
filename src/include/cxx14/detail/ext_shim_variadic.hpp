@@ -24,9 +24,8 @@
 //   （与 ext_shim.hpp 的宏段一致），不能沿用首次包含留下的状态。
 // ===========================================================================
 
-#if defined(__GNUC__)
-# pragma GCC system_header
-#endif
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+CXX14_SYSTEM_HEADER
 
 // GCC 的「概念检查」在标准库里是空宏；这里保持与 libstdc++ release 构建一致。
 #undef __glibcxx_function_requires

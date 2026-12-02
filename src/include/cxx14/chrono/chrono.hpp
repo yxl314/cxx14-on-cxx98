@@ -4,9 +4,8 @@
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
 // C++14 libstdc++ 的每个公共头都有这一行。
-#if defined(__GNUC__)
-# pragma GCC system_header
-#endif
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+CXX14_SYSTEM_HEADER
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <chrono>（third_party 只读参考），
@@ -79,64 +78,35 @@
 // ===========================================================================
 
 #include <cxx14/chrono/ratio.hpp>
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
 #include <ctime>
 #include <limits>
 
-/* 平台三分支（探测宏见 cxx14/detail/platform.hpp）：
- *   * Windows（_WIN32，非 Cygwin）：<windows.h> 的 FILETIME（墙钟）/
- *     QueryPerformanceCounter（单调时钟）；
- *   * POSIX：<sys/time.h> 的 gettimeofday（墙钟）+ clock_gettime(CLOCK_MONOTONIC)
- *     取单调时间（Linux 优先走 syscall(SYS_clock_gettime)，避免 el6 的 librt 链接
- *     依赖；否则调 libc 包装）；
- *   * 其他（非 POSIX/非 Windows）：只有 C89 <time.h> 的 time()（秒级墙钟），
- *     **没有单调时钟源 → 不提供 steady_clock**（C 类诚实降级，不拿墙钟冒充）。
- * 这样本头在没有 <sys/time.h>/<windows.h> 的平台上也能编译。 */
-#include <cxx14/detail/platform.hpp>
-
-#if CXX14_PLATFORM_WINDOWS
-/* <windows.h> 会定义 min/max 函数式宏，破坏 std::numeric_limits<T>::min()/
- * max() 这类写法（MSVC 实测 C4003/C2059）；NOMINMAX 避免污染，LEAN_AND_MEAN
- * 只拉最小 API 面（只需 FILETIME/QueryPerformanceCounter）。 */
-# ifndef NOMINMAX
-#  define NOMINMAX
-# endif
-# ifndef WIN32_LEAN_AND_MEAN
-#  define WIN32_LEAN_AND_MEAN
-# endif
-# include <windows.h>
-#elif CXX14_PLATFORM_POSIX
-# include <sys/time.h>
-# include <time.h>
-# if CXX14_PLATFORM_HAS_SYSCALL
-#  include <sys/syscall.h>
-#  include <unistd.h>
-# endif
-#else
-/* 非 POSIX / 非 Windows：只有 C89 <time.h>（time()）。 */
-# include <time.h>
-#endif
+/* 平台层 P6b：时钟原语的三平台分支（<windows.h>/<sys/time.h>/syscall）已收进
+ * detail/platform/os/{win32,posix,single}/clock.hpp；本头只消费 backend_clock
+ * 的纳秒接口（now_wall_ns / now_monotonic_ns），不再直接包含平台系统头。 */
+#include <cxx14/detail/platform/os/backend.hpp>
 
 /* steady_clock 可用性（特性宏；C 类诚实降级的判定入口）：
  *   * Windows：QueryPerformanceCounter 提供单调计数 → 提供；
  *   * POSIX：需要 clock_gettime(CLOCK_MONOTONIC)（经 Linux syscall(SYS_*) 或
- *     libc 包装，探测宏见 detail/platform.hpp）→ 有则提供；
+ *     libc 包装，探测宏见 detail/platform/detect.hpp）→ 有则提供；
  *   * 其它平台（非 POSIX/非 Windows，或 POSIX 但既无 syscall 又无
  *     clock_gettime）：没有已知的单调时钟源 → **不提供 steady_clock**。
  * 允许 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 强制关闭（测试/裁剪；在单调时钟平台上
  * 也可用源码内 #define 复现"无单调时钟平台"的降级路径）。强行定义成 1 而平台
  * 无单调时钟源时本头会以 #error 明确拒绝（不做假实现）。 */
 #if !defined(CXX14_CHRONO_HAS_STEADY_CLOCK)
-# if CXX14_PLATFORM_WINDOWS \
-     || (CXX14_PLATFORM_POSIX \
-	 && (CXX14_PLATFORM_HAS_SYSCALL || CXX14_PLATFORM_HAS_CLOCK_GETTIME))
-#  define CXX14_CHRONO_HAS_STEADY_CLOCK 1
-# else
-#  define CXX14_CHRONO_HAS_STEADY_CLOCK 0
-# endif
+# define CXX14_CHRONO_HAS_STEADY_CLOCK CXX14_CHRONO_HAS_MONOTONIC_CLOCK
+#endif
+
+/* 显式打开 steady_clock 但当前 OS 后端没有单调时钟源：诚实拒绝，不拿墙钟
+ * 冒充单调时钟（C 类降级口径不变）。 */
+#if CXX14_CHRONO_HAS_STEADY_CLOCK && !CXX14_CHRONO_HAS_MONOTONIC_CLOCK
+# error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
 // GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
@@ -942,7 +912,7 @@ namespace chrono
   // 时钟后端（GCC 原文 now() 定义在 src/c++11/chrono.cc；本库为纯头文件实现，
   // 定义放在本头末尾，仍保持"类内声明 + 类外定义"的原文结构）。
   //
-  // 平台时钟来源（B 类边界；探测宏见 detail/platform.hpp）：
+  // 平台时钟来源（B 类边界；探测宏见 detail/platform/detect.hpp，P6b 起实际经 os/backend.hpp 的 backend_clock）：
   //   Windows（CXX14_PLATFORM_WINDOWS）：
   //     system_clock  = GetSystemTimeAsFileTime（墙钟，1601 纪元减 Unix 纪元偏移）；
   //     steady_clock  = QueryPerformanceCounter（单调，QPC 频率换算成 ns）。
@@ -962,86 +932,26 @@ namespace chrono
   // 存在 steady_clock 类型；不存在时使用 CXX14_CHRONO_HAS_STEADY_CLOCK 分支。
   // ---------------------------------------------------------------------------
 
-#if CXX14_PLATFORM_WINDOWS
+/* 平台差异收口（P6b）：OS 时钟原语全部经
+ * detail/platform/os/backend.hpp 的 backend_clock（Win32 FILETIME/QPC、
+ * POSIX gettimeofday/clock_gettime、SINGLE time()）；本头只做纳秒 → duration
+ * 换算，不再出现平台分支/系统头。 */
   inline system_clock::time_point
   system_clock::now() noexcept
   {
     typedef system_clock::duration __dur;
-    FILETIME __ft;
-    GetSystemTimeAsFileTime(&__ft);
-    ULARGE_INTEGER __u;
-    __u.LowPart = __ft.dwLowDateTime;
-    __u.HighPart = __ft.dwHighDateTime;
-    // 100ns 单位；Unix 纪元偏移 116444736000000000（100ns）= 116444736 s。
-    return time_point(__dur((__u.QuadPart
-	- __dur::rep(116444736) * __dur::rep(1000000000)) * __dur::rep(100)));
+    return time_point(__dur(static_cast<__dur::rep>(
+	::cxx14::detail::platform::backend_clock::now_wall_ns())));
   }
 
-# if CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
   inline steady_clock::time_point
   steady_clock::now() noexcept
   {
     typedef steady_clock::duration __dur;
-    LARGE_INTEGER __c, __f;
-    QueryPerformanceCounter(&__c);
-    QueryPerformanceFrequency(&__f);
-    __dur::rep __sec =
-	__dur::rep(__c.QuadPart / __f.QuadPart) * __dur::rep(1000000000);
-    __dur::rep __frac =
-	__dur::rep(__c.QuadPart % __f.QuadPart) * __dur::rep(1000000000)
-	/ __dur::rep(__f.QuadPart);
-    return time_point(__dur(__sec + __frac));
+    return time_point(__dur(static_cast<__dur::rep>(
+	::cxx14::detail::platform::backend_clock::now_monotonic_ns())));
   }
-# endif
-#elif CXX14_PLATFORM_POSIX
-  inline system_clock::time_point
-  system_clock::now() noexcept
-  {
-    typedef system_clock::duration __dur;
-    struct timeval __tv;
-    gettimeofday(&__tv, 0);
-    return time_point(__dur(
-	__dur::rep(__tv.tv_sec) * __dur::rep(1000000000)
-	+ __dur::rep(__tv.tv_usec) * __dur::rep(1000)));
-  }
-
-# if CXX14_CHRONO_HAS_STEADY_CLOCK
-  inline steady_clock::time_point
-  steady_clock::now() noexcept
-  {
-#  if CXX14_PLATFORM_HAS_SYSCALL
-    typedef steady_clock::duration __dur;
-    struct timespec __ts;
-    syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &__ts);
-    return time_point(__dur(
-	__dur::rep(__ts.tv_sec) * __dur::rep(1000000000)
-	+ __dur::rep(__ts.tv_nsec)));
-#  elif CXX14_PLATFORM_HAS_CLOCK_GETTIME
-    typedef steady_clock::duration __dur;
-    struct timespec __ts;
-    ::clock_gettime(CLOCK_MONOTONIC, &__ts);
-    return time_point(__dur(
-	__dur::rep(__ts.tv_sec) * __dur::rep(1000000000)
-	+ __dur::rep(__ts.tv_nsec)));
-#  else
-#   error "steady_clock: POSIX 平台既无 syscall 也无 clock_gettime，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
-#  endif
-  }
-# endif
-#else
-  /* 其他平台（非 POSIX/非 Windows，例如无系统线程的裸机/RTOS）：只有 C89
-   * <time.h> 的 time()，退化为**秒级墙钟**；没有单调时钟源，steady_clock 不
-   * 定义（CXX14_CHRONO_HAS_STEADY_CLOCK==0）。 */
-  inline system_clock::time_point
-  system_clock::now() noexcept
-  {
-    typedef system_clock::duration __dur;
-    return time_point(__dur(__dur::rep(::time(0)) * __dur::rep(1000000000)));
-  }
-
-# if CXX14_CHRONO_HAS_STEADY_CLOCK
-#  error "steady_clock: 该平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
-# endif
 #endif
 
   // C++14 chrono_literals（operator""ns 等）依赖用户定义字面量（C++11 语法）

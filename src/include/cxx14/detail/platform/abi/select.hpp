@@ -12,7 +12,8 @@
 //   2) 维持旧兼容宏 CXX14_HAS_ITANIUM_EH 的**名字/取值/覆盖语义**不变：
 //      它是业务头 <cxx14/error/exception.hpp>、<cxx14/concurrency/future.hpp>、
 //      负向测试与文档共同使用的既有能力宏；P4b 只把它从
-//      detail/exception/abi.hpp 搬到平台层，不改变判断规则：
+//      detail/platform/abi/（P6b 起旧 detail/exception/abi.hpp 转发已删除），
+//      不改变判断规则：
 //        * MSVC 工具链（含 clang-cl，_MSC_VER）→ 0（MS ABI，无 __cxa_*）
 //        * Itanium ABI 族（GCC/Clang，含 MinGW）+ 开异常（__EXCEPTIONS）→ 1
 //        * Itanium ABI 族 + -fno-exceptions → 0（诚实降级）
@@ -22,7 +23,7 @@
 //      是否真的可提供 exception_ptr」这一层（异常开关）与旧宏兼容。
 //
 // 该头是 detail 内部实现；旧的 <cxx14/detail/platform/abi/eh.hpp>（P1 占位）
-// 与兼容转发 <cxx14/detail/exception/abi.hpp> 都会经过本头。
+// 与 P6b 前 detail/exception/abi.hpp 兼容转发都会经过本头。
 // ===========================================================================
 
 #include <cxx14/detail/platform/platform.hpp>
@@ -56,5 +57,18 @@
 #else
 # define CXX14_HAS_MSVC_EH 0
 #endif
+
+
+/* ---------------------------------------------------------------------------
+ * 业务头归一化消费名（P6b）：异常 ABI 能力事实仍在本后端探测；业务头不再写
+ * `#if CXX14_HAS_ITANIUM_EH` / `#if CXX14_HAS_MSVC_EH` 能力分支，改消费：
+ *
+ *   CXX14_ABI_ITANIUM_EH_AVAILABLE  Itanium ABI 族且异常开启（= CXX14_HAS_ITANIUM_EH）
+ *   CXX14_ABI_MSVC_EH_AVAILABLE     MSVC /EH 开档（= CXX14_HAS_MSVC_EH）
+ *
+ * 旧兼容宏 CXX14_HAS_ITANIUM_EH 的名字/取值/-D 覆盖语义不变（测试/文档用）。
+ * ------------------------------------------------------------------------- */
+#define CXX14_ABI_ITANIUM_EH_AVAILABLE CXX14_HAS_ITANIUM_EH
+#define CXX14_ABI_MSVC_EH_AVAILABLE    CXX14_HAS_MSVC_EH
 
 #endif // _CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP

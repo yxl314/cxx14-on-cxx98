@@ -23,7 +23,7 @@
 // MSVC（cl 19.51）分支（本组新增）：
 //   * `__sync_fetch_and_add` / `__sync_synchronize` / `__attribute__` 都是
 //     GCC 扩展，cl 不认识。MSVC 走 atomic 组的 seq_cst 原子后端
-//     `detail/atomic/msvc_atomic.hpp`：`_InterlockedExchangeAdd`（x86/x64 上
+//     `detail/platform/compiler/msvc_atomic.hpp`：`_InterlockedExchangeAdd`（x86/x64 上
 //     带 lock 前缀 = 全栅栏，与 __sync_* 的 seq_cst 语义一致）与
 //     `thread_fence()`（`_ReadWriteBarrier` + `_mm_mfence`，等价
 //     `MemoryBarrier()`）。GCC/Clang 路径**逐字保留**，不受影响。
@@ -35,7 +35,7 @@
 #include <cxx14/detail/concurrency/gthread.hpp>
 
 #if defined(_MSC_VER)
-# include <cxx14/detail/atomic/msvc_atomic.hpp>
+# include <cxx14/detail/platform/compiler/msvc_atomic.hpp>
 #endif
 
 // MSVC 没有 __attribute__((unused))：静态内联函数本身不告警，宏置空。

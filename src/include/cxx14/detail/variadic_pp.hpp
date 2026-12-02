@@ -41,9 +41,8 @@
 //      CXX14_TYPELIST_1..8（见 variadic.hpp），本头只是便利层。
 // ===========================================================================
 
-#if defined(__GNUC__)
-# pragma GCC system_header
-#endif
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+CXX14_SYSTEM_HEADER
 
 /* ------------------------------------------------------------------------ */
 /* 计数分派：CXX14_PP_NARG(__VA_ARGS__) -> 实参个数（1~16）                  */

@@ -59,4 +59,29 @@
 # define CXX14_HAS_RTTI 0
 #endif
 
+
+/* ---------------------------------------------------------------------------
+ * 业务头归一化消费名（P6b）。能力事实仍在本后端按原始能力宏探测；业务头不再
+ * 直接写 CXX14_HAS_* 能力分支（P6a platform_guard 规则 R5），改消费本节名字：
+ *
+ *   CXX14_COMPILER_HAS_RTTI              = CXX14_HAS_RTTI
+ *   CXX14_COMPILER_HAS_ALIGNOF           = CXX14_HAS_ALIGNOF
+ *   CXX14_COMPILER_HAS_ALIGNAS           = CXX14_HAS_ALIGNAS
+ *   CXX14_COMPILER_HAS_BUILTIN_IS_CLASS  = CXX14_HAS_BUILTIN_IS_CLASS
+ *   CXX14_COMPILER_HAS_EXCEPTIONS        异常开启（GCC/Clang __EXCEPTIONS，
+ *                                        MSVC /EH 的 _CPPUNWIND）
+ *
+ * 旧名保留：测试/历史调用方（含负向测试的 -D 覆盖）继续可用。
+ * ------------------------------------------------------------------------- */
+#define CXX14_COMPILER_HAS_RTTI             CXX14_HAS_RTTI
+#define CXX14_COMPILER_HAS_ALIGNOF          CXX14_HAS_ALIGNOF
+#define CXX14_COMPILER_HAS_ALIGNAS          CXX14_HAS_ALIGNAS
+#define CXX14_COMPILER_HAS_BUILTIN_IS_CLASS CXX14_HAS_BUILTIN_IS_CLASS
+
+#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+# define CXX14_COMPILER_HAS_EXCEPTIONS 1
+#else
+# define CXX14_COMPILER_HAS_EXCEPTIONS 0
+#endif
+
 #endif // _CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP

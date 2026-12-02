@@ -24,8 +24,7 @@
 # define __ATOMIC_SEQ_CST 5
 #endif
 
-#if !defined(__clang__) && defined(__GNUC__) \
-    && (__GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 7))
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4007
 # ifndef __is_final
 #  define __is_final(_Tp) 0
 # endif
@@ -42,25 +41,7 @@
 // 但 pop_macro 恢复宿主变参宏（__glibcxx_assert 等）时新建的定义仍需本组宏
 // 在新编译器上就地屏蔽。
 // ---------------------------------------------------------------------------
-#if defined(__clang__)
-# define CXX14_DETAIL_DIAG_PUSH _Pragma("clang diagnostic push")
-# define CXX14_DETAIL_DIAG_POP _Pragma("clang diagnostic pop")
-# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT \
-	_Pragma("clang diagnostic ignored \"-Wc++11-compat\"")
-# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC \
-	_Pragma("clang diagnostic ignored \"-Wvariadic-macros\"")
-#elif defined(__GNUC__) && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
-# define CXX14_DETAIL_DIAG_PUSH _Pragma("GCC diagnostic push")
-# define CXX14_DETAIL_DIAG_POP _Pragma("GCC diagnostic pop")
-# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT \
-	_Pragma("GCC diagnostic ignored \"-Wc++11-compat\"")
-# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC \
-	_Pragma("GCC diagnostic ignored \"-Wvariadic-macros\"")
-#else
-# define CXX14_DETAIL_DIAG_PUSH
-# define CXX14_DETAIL_DIAG_POP
-# define CXX14_DETAIL_DIAG_IGNORE_CXX11COMPAT
-# define CXX14_DETAIL_DIAG_IGNORE_VARIADIC
-#endif
+#include <cxx14/detail/platform/compiler/diagnostics.hpp>
+
 
 #endif // _CXX14_PRE47_COMPAT_HPP

@@ -14,17 +14,17 @@
 // （所以下面的 CXX14_DETAIL_DIAG_* 在 g++-9 上对这类告警无效）；GCC 4.4 不报此
 // 告警、宏退化为空操作。把本文件整体标记为系统头即可定点屏蔽这些恢复
 // 动作产生的告警，又不会影响其它头（Clang 同样接受该 pragma）。
-#pragma GCC system_header
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+CXX14_SYSTEM_HEADER
 
 #ifdef CXX14_EXT_SHIM_ACTIVE
 # undef CXX14_EXT_SHIM_ACTIVE
-#if defined(__GNUC__)
+#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 // pop_macro 恢复宿主变参宏（如 __glibcxx_assert）时，cpp 会「重新定义」它，
 // -std=c++98 -pedantic 下触发 -Wvariadic-macros；这里就地屏蔽（GCC 4.4
 // 上该告警本来就不出现在 pop 处，宏退化为空操作）。
 CXX14_DETAIL_DIAG_PUSH
 CXX14_DETAIL_DIAG_IGNORE_VARIADIC
-# pragma pop_macro("CXX14_HAS_RTTI")
 # pragma pop_macro("CXX14_GTHREADS")
 # pragma pop_macro("__throw_exception_again")
 # pragma pop_macro("__catch")

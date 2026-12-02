@@ -78,33 +78,19 @@
 
 /* cxx14 适配：atomic.hpp 末尾会 #undef 内部词法宏；本头独立使用时自备。 */
 #ifndef CXX14_ALWAYS_INLINE
-# if defined(__GNUC__) || defined(__clang__)
-#  define CXX14_ALWAYS_INLINE inline __attribute__((__always_inline__))
-# else
-#  define CXX14_ALWAYS_INLINE inline
-# endif
+# define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE
 # define CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE 1
 #endif
 
 /* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错），用 __extension__
  * 别名。该 typedef 仍在全局作用域（既有测试/使用方按 ::__cxx14_futex_ll 引用）。 */
-#if defined(__clang__)
-# pragma clang diagnostic push
-# pragma clang diagnostic ignored "-Wc++11-long-long"
-#elif defined(__GNUC__) && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wlong-long"
-#endif
-#if defined(_MSC_VER)
+CXX14_LONG_LONG_DIAG_PUSH
+#if CXX14_COMPILER_MSVC
 typedef long long __cxx14_futex_ll;
 #else
 __extension__ typedef long long __cxx14_futex_ll;
 #endif
-#if defined(__clang__)
-# pragma clang diagnostic pop
-#elif defined(__GNUC__) && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)
-# pragma GCC diagnostic pop
-#endif
+CXX14_LONG_LONG_DIAG_POP
 
 namespace cxx14
 {

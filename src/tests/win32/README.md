@@ -3,11 +3,12 @@
 本目录是 **MSVC 专属**的独立测试（`src/tests/` 根目录的自动发现只 glob
 `tests/*.cpp`，不会编译本目录；Linux/GCC 门禁不受影响）。
 
-被测头：`src/include/cxx14/detail/concurrency/win32_thread.hpp`
+被测头：`src/include/cxx14/detail/platform/os/win32/gthread.hpp`（P6b 起；
+经 `detail/concurrency/gthread.hpp` 转发层包含，公开面为 `<cxx14/concurrency/concurrency.hpp>`）
 （Win32 真实线程后端：**普通 mutex = SRWLOCK（非递归）** /
 **recursive_mutex = CRITICAL_SECTION** / `CONDITION_VARIABLE` /
 `_beginthreadex` / 自管 once 三态机 / FLS TLS / 自实现读写锁），
-由 `detail/platform.hpp` 的 `CXX14_GTHREAD_WIN32` 在 MSVC 上选择。
+由 `detail/platform/detect.hpp` 的 `CXX14_GTHREAD_WIN32` 在 MSVC 上选择。
 
 测试只包含该 detail 头，不依赖 cxx14 其它模块（core 头文件的 MSVC 适配
 由其它任务负责；公共 `<cxx14/concurrency/*.hpp>` 的完整用例在 core 合入后

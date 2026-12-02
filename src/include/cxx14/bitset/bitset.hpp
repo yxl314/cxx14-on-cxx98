@@ -9,7 +9,7 @@
 // C++98 词汇替换（详见 docs/cxx14差分-02-STL.md）
 //   - namespace std → cxx14；constexpr/noexcept/花括号初始化/`= default` 去除；
 //   - C++14 分支的 unsigned long long → detail::uint64_t（宿主 <stdint.h> 定宽
-//     别名，见 detail/bitset/stdint.hpp；避免 C++98 -pedantic 的 long long 警告）；
+//     别名，见 detail/platform/compiler/stdint.hpp；避免 C++98 -pedantic 的 long long 警告）；
 //   - 异常助手 __throw_*（GCC bits/functexcept.h）→ detail::bitset::__throw_*
 //     （std::out_of_range/invalid_argument/overflow_error/logic_error 抛出）；
 //   - 流运算符使用宿主 C++98 iostream（本库不重写 iostream；GCC 原文的
@@ -39,8 +39,8 @@
 #include <stdexcept>
 #include <string>
 
-#include <cxx14/detail/compiler/compiler.hpp>
-#include <cxx14/detail/bitset/stdint.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/stdint.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）

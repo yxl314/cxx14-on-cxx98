@@ -40,13 +40,13 @@
 // Itanium C++ ABI 的自包含最小声明（_Unwind_Exception 布局 + __cxa_* 原型 +
 // 特性宏 CXX14_HAS_ITANIUM_EH）。本头不再包含 libgcc 的 unwinder 头、
 // libstdc++ 的 C++ ABI 头；详见该头注释与 docs/cxx14差分-02-STL.md。
-#include <cxx14/detail/exception/abi.hpp>
+#include <cxx14/detail/platform/abi/eh.hpp>
 // MSVC（MS ABI / SEH）后端：exception_ptr / nested_exception 族委托宿主
 // MSVC STL 的 std::exception_ptr（与 GNU 路径委托宿主 libstdc++ 的 C++11
 // ABI 入口同一分层；不在 C++98 里重写 SEH）。只在 /EH 开档时接入；无异常
 // （/EHs-）时保持诚实降级。详见该头注释。
-#if !CXX14_HAS_ITANIUM_EH && defined(_MSC_VER) && defined(_CPPUNWIND)
-# include <cxx14/detail/exception/msvc_exception.hpp>
+#if !CXX14_ABI_ITANIUM_EH_AVAILABLE && CXX14_ABI_MSVC_EH_AVAILABLE
+# include <cxx14/detail/platform/abi/msvc.hpp>
 #endif
 
 namespace cxx14
@@ -70,7 +70,7 @@ using ::std::set_terminate;
 // ---------------------------------------------------------------------------
 // Itanium C++ ABI 布局与运行库原型
 //
-// 已整体移入 <cxx14/detail/exception/abi.hpp>（自包含声明，按 Itanium C++ ABI
+// 已整体移入 <cxx14/detail/platform/abi/itanium.hpp>（自包含声明，按 Itanium C++ ABI
 // 与 libgcc/libsupc++ 的布局逐字对照；不再包含 libgcc 的 unwinder 头/libstdc++ 的 C++ ABI 头）。
 // 该头在本文件顶部 include，并在 cxx14::__cxxabiv1 中提供历史代码一致的别名
 // （__cxa_exception / __cxa_refcounted_exception / __cxa_eh_globals /
@@ -79,7 +79,7 @@ using ::std::set_terminate;
 // __cxa_get_globals）。
 // ---------------------------------------------------------------------------
 
-#if CXX14_HAS_ITANIUM_EH
+#if CXX14_ABI_ITANIUM_EH_AVAILABLE
 
 // ---------------------------------------------------------------------------
 // exception_ptr（GCC: bits/exception_ptr.h 的 C++14 分支）
@@ -98,8 +98,7 @@ using __exception_ptr::exception_ptr;
 exception_ptr current_exception() throw();
 
 /// Throw the object pointed to by the exception_ptr.
-void rethrow_exception(exception_ptr)
-  __attribute__ ((__noreturn__));
+CXX14_NORETURN void rethrow_exception(exception_ptr);
 
 namespace __exception_ptr
 {
@@ -119,7 +118,7 @@ class exception_ptr
   void _M_addref() throw();
   void _M_release() throw();
 
-  void *_M_get() const throw() __attribute__ ((__pure__));
+  void *_M_get() const throw() CXX14_PURE;
 
   void _M_safe_bool_dummy() throw() { }
 
@@ -149,24 +148,24 @@ class exception_ptr
   void
   swap(exception_ptr &) throw();
 
-  bool operator!() const throw() __attribute__ ((__pure__));
+  bool operator!() const throw() CXX14_PURE;
   operator __safe_bool() const throw();
 
   friend bool
   operator==(const exception_ptr &, const exception_ptr &) throw()
-    __attribute__ ((__pure__));
+    CXX14_PURE;
 
   const class ::std::type_info *
-  __cxa_exception_type() const throw() __attribute__ ((__pure__));
+  __cxa_exception_type() const throw() CXX14_PURE;
 };
 
 bool
 operator==(const exception_ptr &, const exception_ptr &) throw()
-  __attribute__ ((__pure__));
+  CXX14_PURE;
 
 bool
 operator!=(const exception_ptr &, const exception_ptr &) throw()
-  __attribute__ ((__pure__));
+  CXX14_PURE;
 
 inline void
 swap(exception_ptr &__lhs, exception_ptr &__rhs)
@@ -432,7 +431,7 @@ class nested_exception
 
   virtual ~nested_exception() throw() { }
 
-  __attribute__ ((__noreturn__)) void
+  CXX14_NORETURN void
   rethrow_nested() const
   {
     if (_M_ptr)
@@ -473,7 +472,7 @@ __throw_with_nested_impl(const _Tp &__t, cxx14::false_type)
 /// If @p __t is derived from nested_exception, throws @p __t.
 /// Else, throws an implementation-defined object derived from both.
 template <typename _Tp>
-__attribute__ ((__noreturn__)) inline void
+CXX14_NORETURN inline void
 throw_with_nested(const _Tp &__t)
 {
   __throw_with_nested_impl(
@@ -514,7 +513,7 @@ rethrow_if_nested(const _Ex &__ex)
 // 非 Itanium ABI 平台（CXX14_HAS_ITANIUM_EH == 0）
 //
 //   * MSVC（MS ABI / SEH，_MSC_VER 且 /EH 开档）：exception_ptr 族与
-//     nested_exception 族由 <cxx14/detail/exception/msvc_exception.hpp> 提供
+//     nested_exception 族由 <cxx14/detail/platform/abi/msvc.hpp> 提供
 //     ——**委托宿主 MSVC STL 的 std::exception_ptr**（vcruntime 的
 //     __ExceptionPtr* 稳定 ABI 入口）。这与 GNU 路径委托宿主 libstdc++ 的
 //     C++11 ABI 入口是同一宿主依赖分层：后端依赖宿主运行库，而不是在 C++98

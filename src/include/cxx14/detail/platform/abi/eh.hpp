@@ -25,8 +25,8 @@
 //     类本体与 nested_exception 族、exception_ptr ABI 原语。
 //
 // 兼容转发：
-//   <cxx14/detail/exception/abi.hpp>            → 本头
-//   <cxx14/detail/exception/msvc_exception.hpp> → abi/msvc.hpp
+//   （P6b 已把 detail/exception/abi.hpp 兼容转发删除；业务头直接包含本头）
+//   （P6b 已把 detail/exception/msvc_exception.hpp 兼容转发删除）
 //
 // 本目录是 ABI 后端，允许原始宏/系统头/裸属性；本头自身只做选择。
 // ===========================================================================

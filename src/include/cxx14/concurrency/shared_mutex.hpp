@@ -35,7 +35,7 @@
 //   1) 平台层：真实线程后端都提供读写锁原语——pthread 后端（el6/MinGW
 //      winpthreads 等）用 pthread_rwlock_t；Win32 后端（MSVC，
 //      CXX14_GTHREAD_WIN32）用 CRITICAL_SECTION + CONDITION_VARIABLE + 计数
-//      自实现（写者优先，见 detail/concurrency/win32_thread.hpp）。单线程
+//      自实现（写者优先，见 detail/platform/os/win32/gthread.hpp）。单线程
 //      退化后端（CXX14_GTHREAD_SINGLE / CXX14_PLATFORM_NO_POSIX）编译通过，
 //      但加锁/解锁是无并发语义的空操作；P3 起超时接口由胶水按后端兑现（SINGLE
 //      单线程即刻成功，语义诚实）；

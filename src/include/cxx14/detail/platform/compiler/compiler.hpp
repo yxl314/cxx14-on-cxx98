@@ -35,8 +35,8 @@
 //   5) 不覆盖/不清理宿主宏；MSVC 分支需要 <cstring>/<cmath>/<cstdlib> 提供
 //      memset/ceil/abort，故在这些后端上多拉三个 C 标准头（GNU 分支零额外
 //      依赖，保持 C++98 老环境干净）。
-//   6) 旧 include 路径 <cxx14/detail/compiler/compiler.hpp> 仍可用（兼容转发层，
-//      不保留重复定义）；新旧路径混用由 guard 保证只展开一次。
+//   6) 旧 include 路径 <cxx14/detail/compiler/compiler.hpp> 的兼容转发已在 P6b
+//      删除；业务头直接包含本平台层路径。
 //
 // 兼容性（P1 → P4a 迁移口径）
 //   * 全部宏名/展开值/放置位置与 P1 前逐字一致（P4a 已用 -dM 全宏对比验证）；
@@ -48,6 +48,8 @@
 #include <cxx14/detail/platform/detect.hpp>
 #include <cxx14/detail/platform/compiler/version.hpp>
 #include <cxx14/detail/platform/compiler/traits.hpp>
+#include <cxx14/detail/platform/compiler/types.hpp>
+#include <cxx14/detail/platform/compiler/diagnostics.hpp>
 #include <cxx14/detail/platform/compiler/attributes.hpp>
 #include <cxx14/detail/platform/compiler/builtins.hpp>
 

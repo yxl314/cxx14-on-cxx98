@@ -22,8 +22,8 @@
 //   CXX14_PLATFORM_POSIX / _WINDOWS
 //   CXX14_PLATFORM_HAS_PTHREAD / _HAS_FUTEX / _HAS_CLOCK_GETTIME / _HAS_SYSCALL
 //   CXX14_GTHREAD_PTHREAD / _WIN32 / _SINGLE
-//   —— 全部由 detect.hpp 定义；旧 include 路径 <cxx14/detail/platform.hpp> 经
-//      兼容 shim 转到本头（两个 include 可混用，guard 保证只展开一次）。
+//   —— 全部由 detect.hpp 定义；旧 include 路径 <cxx14/detail/platform.hpp> 的
+//      兼容 shim 已在 P6b 删除（本头是唯一入口）。
 //
 // 新增归一化入口（P1）：
 //   CXX14_PLATFORM_SINGLE

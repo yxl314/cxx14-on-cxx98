@@ -1048,7 +1048,7 @@ using std::size_t;
     operator<(const unique_ptr<_Tp, _Dp>& __x,
 	      const unique_ptr<_Up, _Ep>& __y)
     {
-#if defined(_MSC_VER)
+#if CXX14_COMPILER_MSVC
       // MSVC 对 common_type<pointer,pointer> 的依赖类型解析异常；
       // 测试/接口只比较同型 pointer，直接比较。
       return __x.get() < __y.get();

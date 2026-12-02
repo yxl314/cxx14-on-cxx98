@@ -153,7 +153,7 @@
 #include <new>
 
 /* 编译器设施统一封装（对齐/noreturn/builtin 的跨后端写法）。 */
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 
 namespace cxx14
 {
@@ -289,10 +289,10 @@ template<typename T>
 struct is_tag_form : is_tag_impl<typename remove_cv<T>::type> { };
 
 // 类类型判定：__is_class 是编译器内建（GCC 4.4+/Clang/MSVC 19.x 均可用，
-// 经 compiler.hpp 的 CXX14_HAS_BUILTIN_IS_CLASS 探测）；其它编译器退化为
+// 经 compiler.hpp 的 CXX14_COMPILER_HAS_BUILTIN_IS_CLASS 探测）；其它编译器退化为
 // “一律按类处理”。
 // 用途：swap 泛型重载只对类类型启用，避免与 std::swap 在标量/指针实参上二义。
-#if CXX14_HAS_BUILTIN_IS_CLASS
+#if CXX14_COMPILER_HAS_BUILTIN_IS_CLASS
 template<typename T> struct is_class_type { enum { value = __is_class(T) ? 1 : 0 }; };
 #else
 template<typename T> struct is_class_type { enum { value = 1 }; };
@@ -306,13 +306,13 @@ template<typename T> struct is_class_type { enum { value = 1 }; };
 // 对齐值映射到“对齐恰好为 N 的空结构体桶”，用 union 抬高存储的对齐。
 // 注意：对齐属性的 N 必须是字面量 —— GCC 4.4 对依赖表达式形式的 N 直接报错，
 // 故这里每个桶写死字面量（不用模板参数拼）；MSVC 的 __declspec(align) 同理。
-#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
+#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
 # define CXX14_DETAIL_MOVE_ALIGNOF(T) CXX14_ALIGNOF(T)
 #else
 # define CXX14_DETAIL_MOVE_ALIGNOF(T) 8
 #endif
 
-#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
+#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
 /* 注意：i386 的 long double 只有 4 字节对齐（sizeof 12），不能用它当 16 档；
    必须显式 16 对齐，否则 aligned_buffer<A16> 在 32 位下错位。 */
 struct CXX14_ALIGNAS(8) move_align8 { char _M_c; };
@@ -329,14 +329,14 @@ struct align_holder { };
 template<> struct align_holder<1> { typedef char type; };
 template<> struct align_holder<2> { typedef short type; };
 template<> struct align_holder<4> { typedef int type; };
-#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
+#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
 template<> struct align_holder<8> { typedef move_align8 type; };
 template<> struct align_holder<16> { typedef move_align16 type; };
 #else
 template<> struct align_holder<8> { typedef double type; };
 template<> struct align_holder<16> { typedef long double type; };
 #endif
-#if CXX14_HAS_ALIGNOF && CXX14_HAS_ALIGNAS
+#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
 template<> struct align_holder<32> { typedef move_align32 type; };
 template<> struct align_holder<64> { typedef move_align64 type; };
 template<> struct align_holder<128> { typedef move_align128 type; };
@@ -502,12 +502,12 @@ public:
 			// 先 empty() 检查（与单次消费契约一致；修复前会解引用空指针）。
 			return;
 		}
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		try
 		{
 #endif
 			move_traits<T>::steal_from(_M_storage(), *__p);
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		}
 		catch (...)
 		{
@@ -575,12 +575,12 @@ public:
 	// （与参考实现的 ~rvalue 同策略）。
 	~rvalue()
 	{
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		try
 		{
 #endif
 			_M_reset();
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		}
 		catch (...)
 		{
@@ -598,12 +598,12 @@ public:
 			return 0;
 		}
 		T* __p = move_traits<T>::move_to_heap(*tag<T>::_M_ptr);
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		try
 		{
 #endif
 			_M_reset();
-#if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 		}
 		catch (...)
 		{

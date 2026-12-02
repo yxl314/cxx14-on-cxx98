@@ -1,7 +1,7 @@
 // -*- C++ -*- test.
 //
 // cxx14 MSVC 原子后端独立测试：**只包含**新后端头
-//   <cxx14/detail/atomic/msvc_atomic.hpp>
+//   <cxx14/detail/platform/compiler/msvc_atomic.hpp>
 // 不依赖完整 cxx14 库（不包含 atomic.hpp），用于在 cl.exe / x64 与 x86 上
 // 直接验证 MSVC intrinsics 后端的正确性。
 //

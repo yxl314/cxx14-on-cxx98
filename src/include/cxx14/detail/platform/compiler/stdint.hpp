@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_BITSET_STDINT_HPP 1
 
 // ===========================================================================
-// cxx14/detail/bitset/stdint.hpp —— 定宽整型别名（内部 detail，不新增公开头）
+// cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail，不新增公开头）
 //
 // 背景：C++98 没有 <cstdint>/<stdint.h> 的 C++ 包装，而 GCC 6.4 <bitset> 的
 // C++14 分支使用 unsigned long long（to_ullong / _S_do_sanitize_val /

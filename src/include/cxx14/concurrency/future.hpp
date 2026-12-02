@@ -90,6 +90,7 @@
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/detail/atomic/atomic_futex.hpp>
+#include <cxx14/detail/platform/abi/select.hpp>
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/functional/functional.hpp>
@@ -99,8 +100,8 @@
 // 建立在 Itanium C++ ABI 的 __cxa_* 运行库上（见
 // docs/cxx14差分-02-STL.md）；非 Itanium ABI 平台
 // （CXX14_HAS_ITANIUM_EH == 0）不提供该设施，故 future 模块不可用。
-#if !CXX14_HAS_ITANIUM_EH && !(defined(_MSC_VER) && defined(_CPPUNWIND))
-# error "cxx14/concurrency/future 依赖 Itanium C++ ABI 异常传播（exception_ptr）；当前平台 CXX14_HAS_ITANIUM_EH=0，future 不可用（error 模块仍可用，见 docs/cxx14差分-02-STL.md）"
+#if !CXX14_ABI_ITANIUM_EH_AVAILABLE && !CXX14_ABI_MSVC_EH_AVAILABLE
+# error "cxx14/concurrency/future 依赖异常 ABI（exception_ptr）；当前平台无可用的 Itanium/MSVC EH ABI，future 不可用（error 模块仍可用，见 docs/cxx14差分-02-STL.md）"
 #endif
 
 namespace cxx14
@@ -318,7 +319,7 @@ struct __decay_arg<tag<_Tp> >
 // GCC: template<typename _Fn, typename... _Args>
 //       using __async_result_of = ::cxx14::detail::functional::result_of<decay<_Fn>(decay<_Args>...)>::type;
 // C++98：以 typelist 编码参数包，0~8 元特化。
-#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 /* GCC 4.4 对“带默认 bool 的偏特化基类 + 嵌套 typelist”会误实例化
    __async_result_of<_Fn, int>；旧编译器没有 clang 那个误配候选问题，
    直接给 type（无效类型会硬错误，但不会被误实例化）。 */
@@ -486,7 +487,7 @@ template <typename _Fn, typename _A0>
 future<typename __async_result_of<_Fn, typelist<_A0, null_type > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0);
 
-#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
@@ -3133,7 +3134,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
   return future<__res_type>(__state);
 }
 
-#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type

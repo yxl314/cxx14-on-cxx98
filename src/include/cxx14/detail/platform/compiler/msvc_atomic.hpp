@@ -2,7 +2,7 @@
 #define CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP 1
 
 // ===========================================================================
-// cxx14/detail/atomic/msvc_atomic.hpp —— MSVC x86/x64 的 seq_cst 原子原语后端
+// cxx14/detail/platform/compiler/msvc_atomic.hpp —— MSVC x86/x64 的 seq_cst 原子原语后端
 //
 // 目标工具链：Windows 11 + Visual Studio 2022 + MSVC 19.51（x64 与 x86 目标）。
 // 本头是**独立的自包含后端**：只依赖 <cstddef> 与 MSVC 的 <intrin.h>，不包含
@@ -47,11 +47,11 @@
 // ===========================================================================
 
 #if !defined(_MSC_VER)
-# error "cxx14/detail/atomic/msvc_atomic.hpp: 本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端。"
+# error "cxx14/detail/platform/compiler/msvc_atomic.hpp: 本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端。"
 #endif
 
 #if !defined(_M_IX86) && !defined(_M_X64)
-# error "cxx14/detail/atomic/msvc_atomic.hpp: 当前只实现 MSVC x86/x64 目标。"
+# error "cxx14/detail/platform/compiler/msvc_atomic.hpp: 当前只实现 MSVC x86/x64 目标。"
 #endif
 
 #include <cstddef>

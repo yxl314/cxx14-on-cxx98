@@ -17,7 +17,8 @@
 //     符号前缀/调用约定差异见 abi/symbols.hpp）；
 //   * exception_ptr ABI 操作原语（select/exception_ops.hpp 的接口实现）。
 //
-// 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
+// 选择边界（P6b 起旧 detail/exception/abi.hpp 转发已删除）：本后端由
+// <cxx14/detail/platform/abi/eh.hpp> 在
 // CXX14_HAS_ITANIUM_EH==1 时 include；旧 include 路径
 // <cxx14/detail/exception/abi.hpp> 是兼容转发。兼容宏 CXX14_HAS_ITANIUM_EH
 // 的探测在 abi/select.hpp（语义与迁移前逐字一致，仍支持 -D 覆盖）。
@@ -73,7 +74,7 @@
 #include <exception>
 #include <typeinfo>
 
-#include <cxx14/detail/concurrency/atomicity.hpp>
+#include <cxx14/detail/platform/compiler/atomicity.hpp>
 
 // ---------------------------------------------------------------------------
 // 异常运行库 ABI 变体（深度扫描：支持 libc++/libc++abi）

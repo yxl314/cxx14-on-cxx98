@@ -60,7 +60,7 @@
 #include <cstddef>
 #include <new>
 
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/move/move.hpp>
@@ -79,7 +79,7 @@ namespace detail
 namespace container
 {
 
-#if defined(_MSC_VER)
+#if CXX14_COMPILER_MSVC
 # define CXX14_HASHTABLE_EBO_ACCESS public
 #else
 # define CXX14_HASHTABLE_EBO_ACCESS private

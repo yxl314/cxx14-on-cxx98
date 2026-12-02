@@ -32,10 +32,9 @@
   例外：本工具不扫描 README/非 .hpp 文件；宏/头/属性出现在注释或字符串里不算。
 
 白名单
-  验收要求「当前基线在允许白名单下通过，且白名单有注释和清零计划」：P6a 阶段
-  只登记**存量**业务头（见 BASELINE_EXCEPTIONS，每条 = 文件前缀 + 命中规则 +
-  原因 + 清零批次 P6b-*），P6a 不修业务头、不清零；P6b 逐批清空整段白名单。
-  新增违规**不得**加白名单，必须改到 platform 层；白名单只减不增。
+  P6a 用「文件前缀 + 规则 + 原因 + 清零批次」登记存量业务头；P6b（最终整合）
+  已把 34 项全部迁入 detail/platform/，白名单清空（BASELINE_EXCEPTIONS = ()）。
+  纪律不变：新增违规**不得**加白名单，必须改到 platform 层；--gate 直接 FAIL。
 
 用法
   python3 src/tools/platform_guard.py --repo src            # 报告（退出码 0）
@@ -172,112 +171,16 @@ def _allow(prefix, rules, reason, plan):
 #     P2/P3 OS 线程与公开层）落地后，逐条删除，最终整段 BASELINE_EXCEPTIONS
 #     清空；删除后同一违规会自动变红，防止回潮。
 #   * 新代码产生平台差异 → 必须改到 detail/platform/，禁止在此加条目。
-BASELINE_EXCEPTIONS = (
-    # ---- P6b-P4a：编译器内建/属性/版本探测（P4a 收进 platform/compiler/）----
-    _allow("cxx14/type_traits/type_traits.hpp",
-           ("raw_macro", "capability_if"),
-           "类型萃取的编译器内建探测（__GNUC__/__clang__/_MSC_VER/__has_builtin）"
-           "与 CXX14_HAS_TT_* 实现选择分支仍在业务头",
-           "P6b-P4a"),
-    _allow("cxx14/smart_ptr/shared_ptr.hpp", ("capability_if",),
-           "CXX14_HAS_RTTI 能力分支（RTTI 可用性选择实现）", "P6b-P4a"),
-    _allow("cxx14/smart_ptr/shared_ptr_base.hpp", ("capability_if",),
-           "CXX14_HAS_RTTI 能力分支（3 处）", "P6b-P4a"),
-    _allow("cxx14/smart_ptr/unique_ptr.hpp", ("raw_macro",),
-           "_MSC_VER 特判（MSVC 编译器差异）", "P6b-P4a"),
-    _allow("cxx14/move/move.hpp", ("raw_macro", "capability_if"),
-           "__EXCEPTIONS 与 CXX14_HAS_ALIGNOF/ALIGNAS/BUILTIN_IS_CLASS 能力分支",
-           "P6b-P4a"),
-    _allow("cxx14/functional/function.hpp", ("raw_macro", "capability_if"),
-           "__GNUC__/__GNUC_MINOR__ 编译器版本判断与 CXX14_HAS_RTTI 分支",
-           "P6b-P4a"),
-    _allow("cxx14/detail/cxx98_vocab.hpp", ("raw_macro",),
-           "C++11 词汇兼容用的 __GNUC__/__clang__/__EXCEPTIONS 探测", "P6b-P4a"),
-    _allow("cxx14/detail/ext_shim.hpp", ("raw_macro", "inline_asm",
-                                        "capability_if"),
-           "宿主宏 shim 的 __GNUC__/_MSC_VER/__asm__ 与 CXX14_HAS_* 分支",
-           "P6b-P4a"),
-    _allow("cxx14/detail/ext_shim_end.hpp", ("raw_macro",),
-           "__GNUC__ shim 收尾", "P6b-P4a"),
-    _allow("cxx14/detail/ext_shim_variadic.hpp", ("raw_macro",),
-           "__GNUC__ 变参宏 shim", "P6b-P4a"),
-    _allow("cxx14/detail/nullptr_obj.hpp", ("raw_macro",),
-           "_MSC_VER nullptr shim", "P6b-P4a"),
-    _allow("cxx14/detail/pre47_compat.hpp", ("raw_macro",),
-           "GCC<4.7 兼容探测（__GNUC__/__GNUC_MINOR__/__clang__）", "P6b-P4a"),
-    _allow("cxx14/detail/variadic_pp.hpp", ("raw_macro",),
-           "__GNUC__ 变参宏兼容", "P6b-P4a"),
-    _allow("cxx14/detail/compiler/compiler.hpp",
-           ("raw_macro", "attribute", "capability_if"),
-           "__GNUC__/__clang__/_MSC_VER/__has_builtin + __attribute__/"
-           "__declspec + CXX14_HAS_BUILTIN（P4a 目标文件本身，迁移中）",
-           "P6b-P4a"),
-    _allow("cxx14/detail/bitset/stdint.hpp", ("raw_macro",),
-           "C++98 回退 stdint 的编译器宏探测", "P6b-P4a"),
-    _allow("cxx14/detail/container/hashtable_policy.hpp", ("raw_macro",),
-           "_MSC_VER 特判", "P6b-P4a"),
-    _allow("cxx14/container/deque.hpp", ("raw_macro",),
-           "__clang__/__has_builtin 兼容分支", "P6b-P4a"),
-    _allow("cxx14/container/forward_list.hpp", ("raw_macro",),
-           "__EXCEPTIONS 分支", "P6b-P4a"),
-    _allow("cxx14/container/list.hpp", ("raw_macro",),
-           "__EXCEPTIONS 分支", "P6b-P4a"),
-    _allow("cxx14/container/priority_queue.hpp", ("raw_macro",),
-           "__GNUC__ 老版本兼容", "P6b-P4a"),
-    _allow("cxx14/chrono/ratio.hpp", ("raw_macro",),
-           "__GNUC__ 兼容", "P6b-P4a"),
-
-    # ---- P6b-P4b：异常 ABI（P4b 收进 platform/abi/ + exception_ops）----
-    _allow("cxx14/error/exception.hpp",
-           ("raw_macro", "attribute", "capability_if"),
-           "_MSC_VER + __attribute__（noreturn 等）+ CXX14_HAS_ITANIUM_EH 分支",
-           "P6b-P4b"),
-    _allow("cxx14/detail/exception/abi.hpp",
-           ("raw_macro", "attribute", "inline_asm", "capability_if"),
-           "Itanium/MSVC EH ABI 探测 + __attribute__ + __asm__ thiscall + "
-           "CXX14_HAS_ITANIUM_EH", "P6b-P4b"),
-    _allow("cxx14/detail/exception/msvc_exception.hpp",
-           ("raw_macro", "attribute", "capability_if"),
-           "_MSC_VER/_M_X64/_M_ARM64 + __declspec + CXX14_HAS_ITANIUM_EH",
-           "P6b-P4b"),
-
-    # ---- P6b-P5：原子/架构（P5 收进 platform/{os,arch,compiler}）----
-    _allow("cxx14/atomic/atomic.hpp",
-           ("raw_macro", "attribute", "inline_asm", "capability_if"),
-           "atomic 后端探测/选择：__GNUC__/__clang__/_MSC_VER/架构宏/"
-           "__has_builtin + __attribute__ + __asm__ + CXX14_HAS_* 能力分支",
-           "P6b-P5"),
-    _allow("cxx14/detail/atomic/atomic_futex.hpp",
-           ("raw_macro", "system_header", "attribute", "inline_asm",
-            "capability_if"),
-           "futex 后端：__GNUC__/__clang__/_MSC_VER + <linux/futex.h> 等系统头"
-           " + __asm__ + CXX14_PLATFORM_HAS_* 分支", "P6b-P5"),
-    _allow("cxx14/detail/atomic/msvc_atomic.hpp", ("raw_macro", "system_header"),
-           "MSVC 原子后端：_MSC_VER/_M_X64/_M_IX86 + <intrin.h>", "P6b-P5"),
-    _allow("cxx14/detail/concurrency/atomicity.hpp", ("raw_macro", "attribute"),
-           "_MSC_VER 与 __attribute__", "P6b-P5"),
-
-    # ---- P6b-P2P3：OS 线程/时钟/公开层接线（P2/P3 收进 platform/os + 公开层）----
-    _allow("cxx14/detail/concurrency/win32_thread.hpp",
-           ("raw_macro", "system_header"),
-           "_WIN32/__CYGWIN__ + <windows.h>/<process.h>（真实 Win32 线程实现，"
-           "P2b 迁入 platform/os/win32/）", "P6b-P2P3"),
-    _allow("cxx14/concurrency/condition_variable.hpp",
-           ("system_header", "capability_if"),
-           "<pthread.h> + CXX14_PLATFORM_HAS_PTHREAD 分支", "P6b-P2P3"),
-    _allow("cxx14/concurrency/mutex.hpp", ("system_header", "capability_if"),
-           "<pthread.h> + CXX14_PLATFORM_HAS_PTHREAD 分支", "P6b-P2P3"),
-    _allow("cxx14/concurrency/thread.hpp",
-           ("raw_macro", "system_header", "capability_if"),
-           "__GNUC__/__MINGW32__ + <unistd.h> + CXX14_PLATFORM_POSIX 分支",
-           "P6b-P2P3"),
-    _allow("cxx14/concurrency/future.hpp", ("raw_macro", "capability_if"),
-           "__GNUC__/__clang__/_MSC_VER + CXX14_HAS_ITANIUM_EH", "P6b-P2P3"),
-    _allow("cxx14/chrono/chrono.hpp",
-           ("raw_macro", "system_header", "capability_if"),
-           "__GNUC__ + <windows.h>/<sys/time.h>/<sys/syscall.h>/<unistd.h> + "
-           "CXX14_PLATFORM_* 分支", "P6b-P2P3"),
-)
+# P6b（最终整合）已把清单里的 34 项存量全部迁入 detail/platform/：
+#   * P4a 编译器内建/属性/版本探测 → platform/compiler/{type_traits_probe,
+#     traits,builtins,atomic_backend,msvc_atomic,atomicity,stdint}.hpp；
+#   * P4b 异常 ABI 探测 → platform/abi/（业务头只消费 CXX14_ABI_* 归一化名）；
+#   * P5 原子后端/等待/时钟 → platform/compiler/atomic_backend.hpp +
+#     platform/os/{posix,win32,single}/{clock,wait_address}.hpp；
+#   * P2/P3 OS 线程/时钟 → platform/os/（chrono 只消费 backend_clock）。
+# 因此白名单清空：当前基线 0 违规。纪律不变 —— 新增违规必须改到
+# detail/platform/，禁止在此加条目；--gate 会直接 FAIL。
+BASELINE_EXCEPTIONS = ()
 
 
 def match_allow(rel, rule, allowlist):
@@ -616,7 +519,7 @@ def selftest():
 # 6. 报告 / CLI
 # ---------------------------------------------------------------------------
 def print_allowlist(allowlist, hits=None):
-    print("\n存量白名单（P6b 清零目标：只减不增）共 %d 项：" % len(allowlist))
+    print("\n存量白名单（P6b 已清零，只减不增）共 %d 项：" % len(allowlist))
     print("  %-58s %-46s %-10s %s"
           % ("文件前缀", "允许规则", "清零批次", "命中" if hits else ""))
     for idx, entry in enumerate(allowlist):

@@ -34,7 +34,7 @@
 #include <cstddef>
 #include <new>
 
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/move/move.hpp>
@@ -52,7 +52,7 @@
 // （deque/vector 等容器头间接包含 <stdexcept>/<exception>），直接重定义会触发
 // 双编译器 0 警告硬门禁；此处复用系统定义（语义相同）。
 #ifndef __try
-# if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+# if CXX14_COMPILER_HAS_EXCEPTIONS
 #  define __try try
 #  define __catch(X) catch (X)
 #  define __throw_exception_again throw

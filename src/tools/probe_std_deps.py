@@ -59,26 +59,17 @@ STD_C89 = set("""
 assert.h ctype.h errno.h float.h limits.h locale.h math.h setjmp.h signal.h
 stdarg.h stddef.h stdio.h stdlib.h string.h time.h wchar.h wctype.h iso646.h
 """.split())
-# C99 扩展头：C++98 标准没有，只允许在**回退分支**出现（detail/bitset/stdint.hpp）
+# C99 扩展头：C++98 标准没有，只允许在**回退分支**出现（platform/compiler/stdint.hpp）
 C99_EXT = {"stdint.h", "inttypes.h", "stdbool.h"}
 # 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/cxx14兼容说明.md）
 FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
 # 平台层：只允许出现在这些文件里（POSIX/Windows 抽象实现）
-PLATFORM_ALLOWED = {
-    "cxx14/detail/concurrency/gthread.hpp": "__gthread_",
-    # MSVC/Win32 真实线程后端（<windows.h>/<process.h> 只允许出现在这里；
-    # MSYS2/MinGW 仍走 pthread 后端，不受影响）。
-    "cxx14/detail/concurrency/win32_thread.hpp": "win32",
-    "cxx14/detail/concurrency/atomicity.hpp": "__gthread_",
-    "cxx14/detail/atomic/atomic_futex.hpp": "futex",
-    # MSVC 原子后端：<intrin.h> 只允许出现在这里（GCC/Clang 分支不编译）。
-    "cxx14/detail/atomic/msvc_atomic.hpp": "intrin",
-    "cxx14/concurrency/mutex.hpp": "mutex",
-    "cxx14/concurrency/condition_variable.hpp": "cond",
-    "cxx14/concurrency/thread.hpp": "thread",
-    "cxx14/chrono/chrono.hpp": "clock",
-    "cxx14/concurrency/shared_mutex.hpp": "rwlock",
-}
+# P6b 之后平台系统头已全部收进 detail/platform/ 后端：业务头不再出现
+# <pthread.h>/<windows.h>/<intrin.h>/<sys/*> 等（P6a platform_guard 的 R2 规则
+# 同样保证）。本字典保留给平台层目录外的历史例外，目前为空。
+PLATFORM_ALLOWED = {}
+# 平台层（detail/platform/）按**目录前缀**登记：P6b 起 detect.hpp 之外，
+# compiler/os/arch/abi 后端允许系统头/原始宏；select/ 与业务头不允许。
 # 平台层（detail/platform/）按**目录前缀**登记：P1 起平台差异收敛到这里
 # （方案：detect.hpp 之外，compiler/os/arch/abi 后端允许系统头/原始宏；
 #  select/ 与业务头不允许 —— 分别由 S1/S4 与后续 platform_guard 约束）。
@@ -191,9 +182,10 @@ def classify_header(rel, name):
     if name in STD_C89:
         return "C89", True, ""
     if name in C99_EXT:
-        # 只允许在 detail/bitset/stdint.hpp 的 fallback 分支
-        ok = rel.endswith("detail/bitset/stdint.hpp")
-        return "C99", ok, "C99 扩展头只允许 detail/bitset/stdint.hpp 的回退分支"
+        # 只允许在平台层定宽类型头的 fallback 分支
+        ok = rel in ("cxx14/detail/bitset/stdint.hpp",
+                     "cxx14/detail/platform/compiler/stdint.hpp")
+        return "C99", ok, "C99 扩展头只允许平台层定宽类型头（stdint.hpp）的回退分支"
     if name in FORBIDDEN_HEADERS:
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
@@ -593,14 +585,13 @@ def single_order_check(repo_root, cxx, results, tmpdir):
 # Windows 专用头：Linux g++ 无法编译（#error 保护 + 无 <windows.h>），
 # 其自足性/告警由 MSVC 上的独立自测（src/tests/win32，/W4 /WX）覆盖。
 SELF_CONTAINED_SKIP = {
-    "cxx14/detail/concurrency/win32_thread.hpp",
-    "cxx14/detail/atomic/msvc_atomic.hpp",
-    # P1：Win32 gthread 后端占位转发到 win32_thread.hpp（Windows 专用，
-    # Linux g++ 下其 #error 保护会生效）；P2b 在 Windows/MinGW 上单独验证。
+    # MSVC 原子后端（P6b 从 detail/atomic/ 迁入平台层）：Windows 专用
+    # （<intrin.h> + #error 保护），Linux g++ 下无法单独编译；自足性/告警由
+    # Windows MSVC 独立自测（src/tests/msvc）以 /W4 覆盖。
+    "cxx14/detail/platform/compiler/msvc_atomic.hpp",
+    # Win32 OS 后端（gthread / clock / wait_address）：Windows 专用，#error
+    # 保护在 Linux 上生效；自足性/告警由 Windows MSVC 独立 TU 以 /W4 编译覆盖。
     "cxx14/detail/platform/os/win32/gthread.hpp",
-    # P2b：Win32 OS 后端的 clock / wait_address（Windows 专用，#error 保护在
-    # Linux 上生效；自足性/告警由 Windows MSVC 独立 TU
-    # /tmp/platform-team/p2b-tests/win32 以 /W4 编译覆盖）。
     "cxx14/detail/platform/os/win32/clock.hpp",
     "cxx14/detail/platform/os/win32/wait_address.hpp",
 }

@@ -7,7 +7,8 @@
 // 平台层差异优化方案（P1）：本文件是 detail/platform/ 内**唯一**允许出现原始
 // 平台宏（_WIN32 / __linux__ / __APPLE__ / __GNUC__ / __clang__ / _MSC_VER /
 // __i386__ / __x86_64__ ...）的探测头，只做「探测 + 翻译成归一化宏 / 平台 ID」，
-// **不包含任何系统头** —— 与旧 detail/platform.hpp 的既有约束一致：探测头可被
+// **不包含任何系统头** —— 与旧 detail/platform.hpp 的既有约束一致（旧 shim
+// 已在 P6b 删除）：探测头可被
 // 任意实现头安全包含，不会把 <pthread.h>/<windows.h> 带进公共 TU。
 //
 // 目录职责（见 detail/platform/README.md）：

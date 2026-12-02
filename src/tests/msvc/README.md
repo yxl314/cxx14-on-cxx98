@@ -26,7 +26,7 @@ Windows。非 MSVC 编译器（GNU/Linux、MinGW、Clang）不会拿到本目录
 
 | 文件 | 作用 | 包含的头 |
 | --- | --- | --- |
-| `atomic_msvc_standalone_test.cpp` | 后端原语直测：1/2/4/8 字节整型与指针的 load/store/exchange/CAS/fetch_*、atomic_flag、is_lock_free、多线程计数、CAS 循环、Dekker 栅栏、x86 8 字节原子性 | 仅 `cxx14/detail/atomic/msvc_atomic.hpp` |
+| `atomic_msvc_standalone_test.cpp` | 后端原语直测：1/2/4/8 字节整型与指针的 load/store/exchange/CAS/fetch_*、atomic_flag、is_lock_free、多线程计数、CAS 循环、Dekker 栅栏、x86 8 字节原子性 | 仅 `cxx14/detail/platform/compiler/msvc_atomic.hpp` |
 | `atomic_header_smoke.cpp` | 集成冒烟：真实 `cxx14/atomic/atomic.hpp` 可编译/链接/运行（atomic<T>/atomic<T*>、自由函数、atomic_flag、spinlock、refcount_ops、多线程与 seq_cst 语义） | `cxx14/atomic/atomic.hpp` |
 
 ## 构建与运行

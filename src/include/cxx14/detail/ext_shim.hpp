@@ -71,7 +71,7 @@
 
 // 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
 #include <cxx14/detail/function_base.hpp>
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
 
 // ===========================================================================
@@ -80,7 +80,7 @@
 
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #define CXX14_EXT_SHIM_ACTIVE 1
-#if defined(__GNUC__)
+#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 # pragma push_macro("nullptr")
 # pragma push_macro("final")
 # pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
@@ -95,7 +95,6 @@
 # pragma push_macro("__catch")
 # pragma push_macro("__throw_exception_again")
 # pragma push_macro("CXX14_GTHREADS")
-# pragma push_macro("CXX14_HAS_RTTI")
 #endif
 // ---------------------------------------------------------------------------
 // 1. libstdc++ / GCC 宏的 C++98 等价物
@@ -147,20 +146,9 @@
 # define __throw_exception_again throw
 #endif
 
-// RTTI 能力：优先沿用 compiler.hpp 的探测结果（MSVC/clang-cl 用 _CPPRTTI，
-// GCC/Clang 用 __GXX_RTTI）；本文件不再无条件覆盖——MSVC 上 __GXX_RTTI 永不
-// 定义，旧写法会把 compiler.hpp 已探测出的 1 覆盖成 0，使 typeid 路径
-// （get_deleter / function 的 target 等）在 /GR 默认开启时被误关。
-// 仅在尚未定义时兜底探测。-fno-rtti 时必须走无 RTTI 分支（58594-no-rtti /
-// 42019）。不用 __cpp_rtti 作开关：它是编译器/libstdc++ 的内建宏，#undef 会被
-// -Wbuiltin-macro-redefined 告警。
-#ifndef CXX14_HAS_RTTI
-# if defined(__GXX_RTTI) || defined(_CPPRTTI)
-#  define CXX14_HAS_RTTI 1
-# else
-#  define CXX14_HAS_RTTI 0
-# endif
-#endif
+// RTTI 能力：平台层 P6b 起由 <cxx14/detail/platform/compiler/traits.hpp> 统一
+// 探测（CXX14_HAS_RTTI / 业务头消费名 CXX14_COMPILER_HAS_RTTI），本文件不再
+// 自行覆盖或兜底；-fno-rtti 时平台层给出 0，走无 RTTI 分支。
 
 // GCC 的线程能力探测宏；本移植的锁后端总是可用（atomic.hpp 自旋锁）。
 #ifndef CXX14_GTHREADS
@@ -1027,18 +1015,16 @@ private:
 // 让 smart_ptr 的所有原子访问统一走 atomic_ops<selected_backend>（= 锁池）。
 // 实测：修复前 shared_atomic_stress_test FORCE_LOCK 20/20 崩，修复后四后端
 // （默认/ATOMIC/SYNC/LOCK）全部通过。
-#if !CXX14_HAS_ATOMIC_BUILTINS || defined(CXX14_FORCE_LOCK_BACKEND)
+#if !CXX14_ATOMIC_USE_BUILTINS || defined(CXX14_FORCE_LOCK_BACKEND)
 inline void
 __atomic_thread_fence(int __order)
 {
   // 单一 seq_cst 下全屏障；保留 int 形参以匹配调用点 token（见上）。
   (void)__order;
-#if defined(_MSC_VER)
+#if CXX14_COMPILER_MSVC
   cxx14::detail::msvc_atomic::thread_fence();
-#elif CXX14_HAS_SYNC_BUILTINS
-  __sync_synchronize();
 #else
-  __asm__ __volatile__("" ::: "memory");
+  CXX14_COMPILER_MEMORY_BARRIER();
 #endif
 }
 

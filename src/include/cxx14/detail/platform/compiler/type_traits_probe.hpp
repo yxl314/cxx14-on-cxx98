@@ -1,0 +1,188 @@
+#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP
+#define _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP 1
+
+// ===========================================================================
+// cxx14/detail/platform/compiler/type_traits_probe.hpp —— 类型萃取内建探测
+//
+// 平台层差异优化方案 P6b：type_traits 的「编译器内建 trait 能力探测」整体从
+// 业务头 <cxx14/type_traits/type_traits.hpp> 搬入 compiler 轴后端（原探测
+// 块逐字迁移，只是输出宏改为归一化名 CXX14_TT_*）。业务头只消费
+// CXX14_TT_*，不再出现 __GNUC__/__clang__/__has_builtin 等原始宏，也不再
+// 出现 CXX14_HAS_* 能力分支。
+//
+// 兼容：旧名 CXX14_HAS_TT_*（测试/历史调用方只做 defined() 探测）在本头末尾
+// 按同名可见性补齐为 1，检测块本身仍用原始宏（本目录允许）。
+//
+// 探测分档（GCC 4.4.7 / GCC 9.5 / GCC 15.2 / Clang 22 / MSVC 19.51 实测）：
+//   - Clang 3+ 与 GCC 10+：有 __has_builtin，逐项精确探测；
+//   - GCC 5–9：无 __has_builtin，按版本假定「现代集」；
+//   - GCC 4.4–4.9：只有经典集；
+//   - MSVC 19.x：经典集与现代集齐备（按编译器族整体启用）；
+//   - 其余编译器：无内建 trait，走纯模板近似。
+// ===========================================================================
+
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+
+/* ── 编译器内建 trait 探测（B 类判定的精度来源）──
+ * 规范依据：docs/cxx14模拟-01-类型萃取.md §5「优先用编译器内建（__is_*、
+ * __alignof__、__underlying_type）保证语义精确；无内建时降级为模板近似」。
+ *
+ * CXX14_TT_* 是归一化「实现选择」宏（非接口）：type_traits 据其选择
+ * 内建精确值或模板近似；值只在可用时定义（与旧 CXX14_HAS_TT_* 可见性一致）。 */
+/* ═══════════════════ 编译器内建 trait 探测（B 类判定的精度来源）═══════════════════
+ *
+ * 规范依据：docs/cxx14模拟-01-类型萃取.md §5「优先用编译器内建（__is_*、
+ * __alignof__、__underlying_type）保证语义精确；无内建时降级为模板近似，并在
+ * 文档标注误判风险（不隐藏）」。
+ *
+ * 探测分档（GCC 4.4.7 / GCC 9.5 / GCC 15.2 / Clang 22 实测）：
+ *   - Clang 3+ 与 GCC 10+：有 __has_builtin，**逐项精确探测**；
+ *   - GCC 5–9：没有 __has_builtin，按版本假定「现代集」可用（GCC 9.5 实测齐备：
+ *     __is_trivial / __is_standard_layout / __is_trivially_copyable /
+ *     __is_constructible / __is_trivially_constructible / __is_assignable /
+ *     __is_trivially_assignable / __underlying_type；__is_nothrow_constructible
+ *     与 __is_destructible 族在此区间不存在）；
+ *   - GCC 4.4–4.9：只有「经典集」（GCC 4.4.7 实测：__is_class / __is_union /
+ *     __is_enum / __is_pod / __is_empty / __is_polymorphic / __is_abstract /
+ *     __is_base_of / __has_virtual_destructor / __has_trivial_* / __has_nothrow_*）；
+ *   - 其余编译器：无内建 trait，B 类全部走纯模板近似（各 trait 注释写边界）。
+ *
+ * CXX14_TT_* 是**编译器能力宏**（不是接口）：测试/调用方可据
+ * CXX14_TT_CONSTRUCTIBLE / _TRIVIAL / _NOTHROW_CONSTRUCTIBLE / _DESTRUCTIBLE /
+ * _UNDERLYING_TYPE 分支「内建精确值」与「近似值」。公开头不做 #undef。
+ *
+ * 依赖红线：这些内建是「编译器设施」，不是 glibc/libstdc++ 内部设施；GCC/Clang/
+ * MinGW 均提供，不引入任何平台头。 */
+#if defined(__clang__)
+/* Clang 的 __has_builtin 对类型 trait 关键字（__is_class 等）在旧版本
+   （3.4/3.8 实测）返回 0，但它们确实是内建；这里直接按品牌给出经典集，
+   避免退化成“union 被 is_class 判真、is_union 恒 false”的近似。 */
+#define CXX14_TT_CLASSIC 1
+#endif
+#if CXX14_COMPILER_MSVC
+/* ── MSVC 19.x（VS2022 19.51 实测）：经典集与现代集内建全部提供，
+ * 另有 __underlying_type；逐项按实测结果启用精确路径（与 GCC 5+/Clang 对齐）。
+ * 注：MSVC 未定义 __has_builtin，无法逐项探测，故按 _MSC_VER 整体启用。 */
+# define CXX14_TT_CLASSIC 1
+# define CXX14_TT_TRIVIAL 1
+# define CXX14_TT_STANDARD_LAYOUT 1
+# define CXX14_TT_TRIVIALLY_COPYABLE 1
+# define CXX14_TT_CONSTRUCTIBLE 1
+# define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 1
+# define CXX14_TT_ASSIGNABLE 1
+# define CXX14_TT_TRIVIALLY_ASSIGNABLE 1
+# define CXX14_TT_NOTHROW_CONSTRUCTIBLE 1
+# define CXX14_TT_NOTHROW_ASSIGNABLE 1
+# define CXX14_TT_DESTRUCTIBLE 1
+# define CXX14_TT_NOTHROW_DESTRUCTIBLE 1
+# define CXX14_TT_TRIVIALLY_DESTRUCTIBLE 1
+# define CXX14_TT_UNDERLYING_TYPE 1
+#endif
+#if defined(__has_builtin)
+/* ── Clang 3+ / GCC 10+：逐项精确探测 ── */
+#if __has_builtin(__is_class) && __has_builtin(__is_union)                       \
+	&& __has_builtin(__is_enum) && __has_builtin(__is_pod)                       \
+	&& __has_builtin(__is_empty) && __has_builtin(__is_polymorphic)              \
+	&& __has_builtin(__is_abstract)
+#define CXX14_TT_CLASSIC 1
+#endif
+#if __has_builtin(__is_trivial)
+#define CXX14_TT_TRIVIAL 1
+#endif
+#if __has_builtin(__is_standard_layout)
+#define CXX14_TT_STANDARD_LAYOUT 1
+#endif
+#if __has_builtin(__is_trivially_copyable)
+#define CXX14_TT_TRIVIALLY_COPYABLE 1
+#endif
+#if __has_builtin(__is_constructible)
+#define CXX14_TT_CONSTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_trivially_constructible)
+#define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_assignable)
+#define CXX14_TT_ASSIGNABLE 1
+#endif
+#if __has_builtin(__is_trivially_assignable)
+#define CXX14_TT_TRIVIALLY_ASSIGNABLE 1
+#endif
+#if __has_builtin(__is_nothrow_constructible)
+#define CXX14_TT_NOTHROW_CONSTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_nothrow_assignable)
+#define CXX14_TT_NOTHROW_ASSIGNABLE 1
+#endif
+#if __has_builtin(__is_destructible)
+#define CXX14_TT_DESTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_nothrow_destructible)
+#define CXX14_TT_NOTHROW_DESTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_trivially_destructible)
+#define CXX14_TT_TRIVIALLY_DESTRUCTIBLE 1
+#endif
+#if __has_builtin(__underlying_type)
+#define CXX14_TT_UNDERLYING_TYPE 1
+#endif
+#elif defined(__GNUC__) && __GNUC__ >= 5
+/* ── GCC 5–9：无 __has_builtin，按版本假定现代集（GCC 4.8 起逐个引入） ── */
+#define CXX14_TT_CLASSIC 1
+#define CXX14_TT_TRIVIAL 1
+#define CXX14_TT_STANDARD_LAYOUT 1
+#define CXX14_TT_TRIVIALLY_COPYABLE 1
+/* GCC 5.4 实测没有 __is_constructible / __is_assignable（GCC 6+ 才有）；
+   这两项走纯模板近似，且不得在常量表达式里调用不存在的内建。 */
+#define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 1
+#define CXX14_TT_TRIVIALLY_ASSIGNABLE 1
+#define CXX14_TT_UNDERLYING_TYPE 1
+#elif defined(__GNUC__) && __GNUC__ >= 4
+/* ── GCC 4.4–4.9：只有经典集（更早的 GCC 同样走“无内建”分支） ── */
+#define CXX14_TT_CLASSIC 1
+#endif
+
+/* 兼容旧名（测试/历史调用方按 defined(CXX14_HAS_TT_*) 分档）。 */
+# if defined(CXX14_TT_CLASSIC)
+#  define CXX14_HAS_TT_CLASSIC 1
+# endif
+# if defined(CXX14_TT_TRIVIAL)
+#  define CXX14_HAS_TT_TRIVIAL 1
+# endif
+# if defined(CXX14_TT_STANDARD_LAYOUT)
+#  define CXX14_HAS_TT_STANDARD_LAYOUT 1
+# endif
+# if defined(CXX14_TT_TRIVIALLY_COPYABLE)
+#  define CXX14_HAS_TT_TRIVIALLY_COPYABLE 1
+# endif
+# if defined(CXX14_TT_CONSTRUCTIBLE)
+#  define CXX14_HAS_TT_CONSTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#  define CXX14_HAS_TT_TRIVIALLY_CONSTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_ASSIGNABLE)
+#  define CXX14_HAS_TT_ASSIGNABLE 1
+# endif
+# if defined(CXX14_TT_TRIVIALLY_ASSIGNABLE)
+#  define CXX14_HAS_TT_TRIVIALLY_ASSIGNABLE 1
+# endif
+# if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#  define CXX14_HAS_TT_NOTHROW_CONSTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_NOTHROW_ASSIGNABLE)
+#  define CXX14_HAS_TT_NOTHROW_ASSIGNABLE 1
+# endif
+# if defined(CXX14_TT_DESTRUCTIBLE)
+#  define CXX14_HAS_TT_DESTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
+#  define CXX14_HAS_TT_NOTHROW_DESTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_TRIVIALLY_DESTRUCTIBLE)
+#  define CXX14_HAS_TT_TRIVIALLY_DESTRUCTIBLE 1
+# endif
+# if defined(CXX14_TT_UNDERLYING_TYPE)
+#  define CXX14_HAS_TT_UNDERLYING_TYPE 1
+# endif
+
+#endif // _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP

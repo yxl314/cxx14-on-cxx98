@@ -22,7 +22,7 @@
 //
 // 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
 // CXX14_HAS_MSVC_EH==1（MS ABI + /EH 开档）时 include；旧 include 路径
-// <cxx14/detail/exception/msvc_exception.hpp> 是兼容转发。
+// <cxx14/detail/exception/msvc_exception.hpp> 兼容转发已在 P6b 删除。
 //
 // 可行性结论（MSVC 19.51 x64/x86 实测；详见迁移前的头注释历史）：
 //   1) MSVC /std:c++14 自带完整 C++11 exception_ptr 族，由 <exception> 的

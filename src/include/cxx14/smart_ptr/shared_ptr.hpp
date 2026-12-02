@@ -151,7 +151,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline _Del*
     get_deleter(const __shared_ptr<_Tp, _Lp>& __p) 
     {
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
       return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
 #else
       (void)__p; // -fno-rtti：get_deleter 不可用（文档化边界）

@@ -19,7 +19,7 @@
 #include <gtest/gtest.h>
 #include <cxx14/move/move.hpp>
 
-/* 对齐宏 CXX14_ALIGNOF / CXX14_ALIGNAS 由 move.hpp -> detail/compiler/compiler.hpp
+/* 对齐宏 CXX14_ALIGNOF / CXX14_ALIGNAS 由 move.hpp -> detail/platform/compiler/compiler.hpp
  * 传递提供；测试不直接包含 detail 头，保持公开面纪律。 */
 #include <cstdio>
 #include <cstddef>

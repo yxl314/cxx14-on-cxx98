@@ -101,7 +101,7 @@
 
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
-#include <cxx14/detail/platform.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/detail/platform/os/thread_ops.hpp>
 #include <cxx14/error/error.hpp>

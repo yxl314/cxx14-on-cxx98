@@ -55,10 +55,9 @@ DETAIL_DIR = "detail"
 DETAIL_TEST_ALLOW = {"container_tree_test.cpp", "container_hashtable_test.cpp",
                      "concurrency_gthread_test.cpp",
                      "atomic_futex_test.cpp",
-                     # MSVC/Win32 线程后端独立自测：被测对象就是 detail 层平台
-                     # 后端（win32_thread.hpp 无公共头，只经 gthread.hpp 使用），
-                     # 且该测试只在 MSVC 上编译（src/tests/win32/ 不参与根目录
-                     # 自动发现），故允许直接包含 detail/concurrency/。
+                     # MSVC/Win32 独立自测：被测对象就是 detail 层平台后端
+                     # （P6b 起位于 detail/platform/），且这些测试只在 MSVC 上
+                     # 编译（src/tests/{win32,msvc}/ 不参与根目录自动发现）。
                      "win32_thread_test.cpp",
                      # MSVC 后端独立自测：被测对象是 detail 后端与单个公共细头
                      # （src/tests/msvc/ 不参与根目录自动发现），允许直包含。
@@ -193,7 +192,8 @@ def scan(repo):
                     and (i.startswith("cxx14/detail/container/")
                          or i.startswith("cxx14/detail/concurrency/")
                          or i.startswith("cxx14/detail/atomic/")
-                         or i.startswith("cxx14/detail/exception/"))):
+                         or i.startswith("cxx14/detail/exception/")
+                         or i.startswith("cxx14/detail/platform/"))):
                 continue  # 底层结构测试白名单
             if i in allowed_detail:
                 errors.append("L5 detail 实现头不允许被消费者包含：%s <- <%s>" % (rel, i))

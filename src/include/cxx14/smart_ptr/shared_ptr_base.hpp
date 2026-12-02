@@ -644,7 +644,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       virtual void*
       _M_get_deleter(const std::type_info& __ti) 
       {
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
 	// _GLIBCXX_RESOLVE_LIB_DEFECTS
 	// 2400. shared_ptr's get_deleter() should use addressof()
         return __ti == typeid(_Deleter)
@@ -652,7 +652,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  : nullptr;
 #else
         // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
-        // 显式标注形参未用，避免 -Wunused-parameter（CXX14_HAS_RTTI=0 构建）。
+        // 显式标注形参未用，避免 -Wunused-parameter（CXX14_COMPILER_HAS_RTTI=0 构建）。
         (void)__ti;
         return nullptr;
 #endif
@@ -760,7 +760,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       virtual void*
       _M_get_deleter(const std::type_info& __ti) 
       {
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
 	if (__ti == typeid(_Sp_make_shared_tag))
 	  return const_cast<typename remove_cv<_Tp>::type*>(_M_ptr());
 #else
@@ -1394,7 +1394,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	owner_before(__weak_ptr<_Tp1, _Lp> const& __rhs) const 
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
     protected:
       // This constructor is non-standard, it is used by allocate_shared.
       template<typename _Alloc>

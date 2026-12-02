@@ -150,4 +150,36 @@ popcount32(unsigned int __x)
 # define CXX14_BUILTIN_POPCOUNTL(x) __builtin_popcountl(x)
 #endif
 
+
+/* ---------------------------------------------------------------------------
+ * P6b 归一化消费名与编译器栅栏
+ * ------------------------------------------------------------------------- */
+
+/* __has_feature 统一封装（原 atomic.hpp 自带；搬到 compiler 轴后端）。 */
+#ifndef CXX14_HAS_FEATURE
+# if defined(__has_feature)
+#  define CXX14_HAS_FEATURE(x) __has_feature(x)
+# else
+#  define CXX14_HAS_FEATURE(x) 0
+# endif
+#endif
+
+/* 业务头归一化名（= CXX14_HAS_BUILTIN；原 CXX14_HAS_* 名保留给测试/历史）。 */
+#define CXX14_COMPILER_HAS_BUILTIN(x) CXX14_HAS_BUILTIN(x)
+
+/* 编译器/CPU 全内存屏障（seq_cst 栅栏的等价物）：
+ *   GNU/Clang  : __asm__ __volatile__("" ::: "memory") —— 编译器序 + 调用方
+ *                需要 CPU 序时由 __sync_synchronize 族承担（本宏只做编译屏障，
+ *                与 ext_shim 原实现逐字一致；atomic 后端的 CPU 栅栏在
+ *                atomic_backend.hpp 用 __sync_* 与 _Interlocked 族表达）。
+ *   MSVC       : _ReadWriteBarrier()（纯编译器屏障；CPU 栅栏由 _Interlocked* /
+ *                _mm_mfence 在 msvc_atomic.hpp 内承担）。
+ * 该宏放在 compiler 轴后端是因为拼写是编译器方言；业务头只消费名字。 */
+#if CXX14_COMPILER_MSVC
+# include <intrin.h>
+# define CXX14_COMPILER_MEMORY_BARRIER() ::_ReadWriteBarrier()
+#else
+# define CXX14_COMPILER_MEMORY_BARRIER() __asm__ __volatile__("" ::: "memory")
+#endif
+
 #endif // _CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP

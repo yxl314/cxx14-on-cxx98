@@ -10,8 +10,8 @@
 //   wait_address.hpp  Win32 等地址原语（WaitOnAddress，另有 condvar 回退）
 //   gthread.hpp       本文件：__gthread_* C API（GCC 6.4 bits/gthr 形状）
 //
-// 旧文件 detail/concurrency/win32_thread.hpp 保留为 P6b 的删除对象（P2b 不删，
-// 避免与 P6b 写范围冲突；目前只有 src/tests/win32/ 的独立自测直接包含它）。
+// 旧文件 detail/concurrency/win32_thread.hpp 已由 P6b 删除（其实现全部在本目录；
+// src/tests/win32/ 的独立自测经公开头使用本后端）。
 //
 // ===========================================================================
 // 后端选择

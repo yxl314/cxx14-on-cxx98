@@ -31,15 +31,17 @@
 // 是用户头，故仅在 GCC < 4.6 上把本文件标记为 system header，定点屏蔽该误报
 // （与 detail/ext_shim_end.hpp、container/priority_queue.hpp 的既有做法一致；
 // GCC 4.6+ / clang 不受影响、仍按普通头参与全部告警检查）。
-#if defined(__GNUC__) && (__GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 6))
-# pragma GCC system_header
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+CXX14_SYSTEM_HEADER
 #endif
 
 #include <cstddef>
 #include <new>
 #include <typeinfo>
 #include <exception>
-#include <cxx14/detail/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/functional/result_of.hpp>
@@ -231,7 +233,7 @@ public:
     {
       switch (__op)
         {
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -311,7 +313,7 @@ public:
     {
       switch (__op)
         {
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -488,7 +490,7 @@ public:
     return _M_invoker(this->_M_functor);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -660,7 +662,7 @@ public:
     return _M_invoker(this->_M_functor, __a1);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -832,7 +834,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1004,7 +1006,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1176,7 +1178,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1348,7 +1350,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1520,7 +1522,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1692,7 +1694,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -1864,7 +1866,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
   }
 
-#if CXX14_HAS_RTTI
+#if CXX14_COMPILER_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {

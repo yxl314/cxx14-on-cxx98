@@ -29,7 +29,7 @@
 #include <cxx14/container/container.hpp>
 
 /* 对齐查询用 CXX14_ALIGNOF 宏（__alignof__/__alignof 的跨后端写法；宏由
- * container.hpp -> type_traits.hpp -> detail/compiler/compiler.hpp 传递提供，
+ * container.hpp -> type_traits.hpp -> detail/platform/compiler/compiler.hpp 传递提供，
  * 测试不直接包含 detail 头，保持公开面纪律）。 */
 
 #include <cstdio>

@@ -23,7 +23,8 @@
 // 注意：本头由库内部头包含，消费者不要直接包含（布局守卫 L5）。
 // ===========================================================================
 
-#pragma GCC system_header
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+CXX14_SYSTEM_HEADER
 
 namespace cxx14
 {
@@ -45,7 +46,7 @@ struct _Nullptr_obj
 // （或宿主的宏展开成空指针），不受影响。
 #ifdef nullptr
 const _Nullptr_obj null_ptr = _Nullptr_obj();
-#elif defined(_MSC_VER)
+#elif CXX14_COMPILER_MSVC
 // MSVC 在 /std:c++14 下仍把 nullptr 当关键字；不声明同名对象。
 const _Nullptr_obj null_ptr = _Nullptr_obj();
 #else

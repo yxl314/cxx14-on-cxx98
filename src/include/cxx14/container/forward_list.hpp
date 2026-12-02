@@ -51,7 +51,7 @@
 
 // GCC 异常宏（与 list.hpp 相同；用 #ifndef 防止组合包含时重复定义）
 #ifndef __try
-# if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+# if CXX14_COMPILER_HAS_EXCEPTIONS
 #  define __try try
 #  define __catch(X) catch (X)
 #  define __throw_exception_again throw

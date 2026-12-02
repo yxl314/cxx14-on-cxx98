@@ -39,9 +39,9 @@
 
 #include <cstddef>
 
-#if defined(__GNUC__) || defined(__clang__)
-# pragma GCC system_header
-#endif
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+
+CXX14_SYSTEM_HEADER
 
 // ---------------------------------------------------------------------------
 // 1. 异常词汇宏（GCC: <bits/exception_defines.h>）
@@ -52,7 +52,7 @@
 //    （无 __EXCEPTIONS），两者都要认，否则 MSVC 上重置/重抛路径会被错误丢弃。
 // ---------------------------------------------------------------------------
 #ifndef __try
-# if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+# if CXX14_COMPILER_HAS_EXCEPTIONS
 #  define __try try
 #  define __catch(X) catch (X)
 #  define __throw_exception_again throw

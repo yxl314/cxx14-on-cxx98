@@ -6,7 +6,7 @@
 //
 // 平台层差异优化方案 P4a：GNU 属性语法在 MSVC 上的等价物集中在本文件。
 // 宏名/展开值/放置位置与 P1 前的 detail/compiler/compiler.hpp **逐字一致**
-// （所有调用点不受影响）；旧头 detail/compiler/compiler.hpp 现为兼容转发。
+// （所有调用点不受影响）；旧 detail/compiler/compiler.hpp 兼容转发已在 P6b 删除。
 //
 //     GNU/Clang                          MSVC 19.51
 //     __attribute__((aligned(N)))        __declspec(align(N))
