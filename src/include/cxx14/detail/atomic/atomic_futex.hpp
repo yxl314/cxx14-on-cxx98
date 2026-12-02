@@ -77,7 +77,11 @@
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wlong-long"
 #endif
+#if defined(_MSC_VER)
+typedef long long __cxx14_futex_ll;
+#else
 __extension__ typedef long long __cxx14_futex_ll;
+#endif
 #if defined(__clang__)
 # pragma clang diagnostic pop
 #elif defined(__GNUC__) && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)

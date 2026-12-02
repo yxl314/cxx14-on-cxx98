@@ -211,7 +211,7 @@ namespace _Sp_impl
 // 若直接 new 会得到错位地址，是 UB（UBSan -fsanitize=alignment 可检出）。
 // make_shared/allocate_shared 把用户对象就地放进控制块，控制块的类型对齐
 // 等于用户类型的对齐，因此这里给 _Sp_default_allocator 增加按需手工对齐：
-// 只对 __alignof__(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型
+// 只对 CXX14_ALIGNOF(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型
 // 仍走原来的 ::operator new，行为/开销不变。
 // ---------------------------------------------------------------------------
 inline std::size_t
@@ -263,16 +263,16 @@ public:
   allocate(size_type __n, const void* = 0)
   {
     // 扩展对齐类型（见上）：C++98 的 operator new 不保证 > 基础的地址对齐。
-    if (__alignof__(_Tp) > _Sp_default_alignment())
+    if (CXX14_ALIGNOF(_Tp) > _Sp_default_alignment())
       return static_cast<pointer>(_Sp_aligned_alloc(__n * sizeof(_Tp),
-                                                    __alignof__(_Tp)));
+                                                    CXX14_ALIGNOF(_Tp)));
     return static_cast<pointer>(::operator new(__n * sizeof(_Tp)));
   }
 
   void
   deallocate(pointer __p, size_type)
   {
-    if (__alignof__(_Tp) > _Sp_default_alignment())
+    if (CXX14_ALIGNOF(_Tp) > _Sp_default_alignment())
       _Sp_aligned_free(__p);
     else
       ::operator delete(__p);
@@ -299,9 +299,9 @@ public:
 };
 
 // 对齐缓冲区（替代 __gnu_cxx::__aligned_buffer 的存储部分）。
-// 按 __alignof__(_Tp) 强制对齐（扩展对齐类型也支持），配合 _Sp_default_allocator
+// 按 CXX14_ALIGNOF(_Tp) 强制对齐（扩展对齐类型也支持），配合 _Sp_default_allocator
 // 的扩展对齐分配即可让 make_shared<over-aligned T> 得到正确对齐的对象。
-// 强制对齐标记：sizeof=对齐值、对象地址满足 __alignof__(_Tp) 对齐要求。
+// 强制对齐标记：sizeof=对齐值、对象地址满足 CXX14_ALIGNOF(_Tp) 对齐要求。
 template<typename _Tp>
 struct CXX14_ALIGNAS(CXX14_ALIGNOF(_Tp)) _Sp_aligned_marker
 {
@@ -318,7 +318,7 @@ struct _Sp_aligned_buffer
     double      _M_align_double;
     void*       _M_align_pointer;
     long        _M_align_long;
-    // 关键：让 union/结构体的对齐 ≥ __alignof__(_Tp)（含 over-aligned 类型）。
+    // 关键：让 union/结构体的对齐 ≥ CXX14_ALIGNOF(_Tp)（含 over-aligned 类型）。
     _Sp_aligned_marker<_Tp> _M_align_marker;
   };
 
