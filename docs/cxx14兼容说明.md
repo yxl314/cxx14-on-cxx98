@@ -47,6 +47,7 @@
 | 编译期常量 | `constexpr int N = 3;` | `enum { N = 3 };` / `static const int N = 3;` | A（常量）/ C（求值语义） |
 | 编译期函数 | `constexpr int f();` | 普通函数（无编译期求值承诺） | C |
 | 异常规格 | `void f() noexcept;` | `void f() throw();` 或删除（`noexcept(expr)` 不模拟） | B |
+| 编译器关闭异常 | `g++/clang++ -fno-exceptions` | **error 模块**：`<cxx14/error/error.hpp>` 可编译，不抛路径（`error_code`/`system_error`/`error_category`/`system_error` 构造与 `what()` 等）完整可用；`__throw_*` 助手（`detail/error/throw_helpers.hpp`、`__throw_system_error`）按 `CXX14_COMPILER_HAS_EXCEPTIONS` 退化为 `abort()`（调用即终止，与 GCC 6.4 libstdc++ `bits/exception_defines.h` 在 `-fno-exceptions` 下手工 `__builtin_abort()` 的退化方式一致）；`exception_ptr`/`nested_exception`/`future` 不提供（`future` 以 `#error` 明确拒绝）。其它模块（容器/算法等）的 `-fno-exceptions` 支持不在本库承诺内（伞头整体不保证） | B |
 | 强类型枚举 | `enum class Color : int { red, green };` | `struct Color { enum _enum { red, green }; typedef _enum type; ... };` + 转换/位运算 | B |
 | 类型推导 | `auto x = f();` | 显式类型 `T x = f();` | C |
 | 表达式类型 | `decltype(x) y;` | 手写类型 / 模板参数 | C |
@@ -150,6 +151,7 @@
 | `type_index` | `std::type_index` | `cxx14::type_index`（构造/比较/`name()` 委托宿主 `std::type_info`；`hash_code()` 统一为 `name()` 字节哈希，与 `__cplusplus` 无关；可作有序/无序容器键） | A（内部链接类型跨 TU 另有 B 类边界，见下） |
 | `exception_ptr` | `std::current_exception()` | `cxx14::current_exception()`（**唯一公共壳** `cxx14::exception_ptr`/`nested_exception`；捕获/重抛/引用计数/类型查询统一经 `detail/platform/select/exception_ops.hpp` 的 `exception_ptr_ops<platform_id>` 分派；`detail/platform/abi/itanium.hpp`/`detail/platform/abi/msvc.hpp` 只提供 ABI 原语与存储适配、不再定义公开类；Itanium EH 或 MSVC EH 可用即提供） | B |
 | `system_error` | `std::system_error` | `cxx14::system_error`（`errc` 78 项） | A |
+| `system_category`/`generic_category` 的 `message` 文本 | `std::system_category().message(n)` | `cxx14::system_category().message(n)`：文本取宿主 `strerror`（MSVC 下用 UCRT 推荐的 `strerror_s`，同时规避 C4996 告警）；GCC 的 libstdc++ 在编译单元里用 switch 表，越界/非 errno 值的文本属**实现定义差异**（不影响 `name()`/比较/`default_error_condition`） | B |
 | `std::string` | 直接用 | 直接用宿主 `std::string`（C++98 标准库） | A |
 
 **B 类边界：`cxx14::type_index` 对内部链接类型的跨 TU 可区分性由宿主 ABI 决定**

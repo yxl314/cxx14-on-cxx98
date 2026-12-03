@@ -18,9 +18,13 @@
 //       - `hash<error_code>` 特化（C++11）→跳过（本库暂无 <functional> 公共面）；
 //       - `is_error_code_enum`/`is_error_condition_enum`→cxx14 布尔 traits；
 //   * 消息串：GCC 的 `generic_category().message` 在 libstdc++ 编译单元里用
-//     switch 表；本库 C++98 头内改为 `std::strerror`（对系统错误码等价，对
-//     generic_category 取同一 errno 文本），并在 docs 记录该差异；
-//   * `errc` 常量表逐项拷贝 bits/error_constants.h（保留条件编译项）。
+//     switch 表；本库 C++98 头内改为宿主 `strerror`（对系统错误码等价，对
+//     generic_category 取同一 errno 文本；MSVC 下改用推荐写法 `strerror_s`，
+//     规避 C4996 告警——BUG-ERROR-008），越界值的文本为实现定义差异，见
+//     docs/cxx14兼容说明.md 的记录；
+//   * `errc` 常量表逐项拷贝 bits/error_constants.h（保留条件编译项）；
+//   * `-fno-exceptions`（CXX14_COMPILER_HAS_EXCEPTIONS==0）下 `__throw_system_error`
+//     退化为 abort()，使 error 聚合头仍可编译（BUG-ERROR-007）。
 
 #ifndef _CXX14_ERROR_SYSTEM_ERROR_HPP
 #define _CXX14_ERROR_SYSTEM_ERROR_HPP 1
@@ -487,6 +491,25 @@ class system_error : public ::std::runtime_error
 namespace __detail_system_error
 {
 
+/* errno → 文本。GCC 原文在 libstdc++ 编译单元里用 switch 表/strerror；
+ * 本库 C++98 头内取宿主 strerror 文本（见文件头注释的文档化差异）。
+ *
+ * cxx14 适配（BUG-ERROR-008）：MSVC CRT 把 ::std::strerror 标记为 deprecated
+ * （C4996，/W3 起告警）且业务头不写 pragma；MSVC 下改用 UCRT 推荐的
+ * strerror_s（同一错误文本表，语义等价），非 MSVC 平台保持 std::strerror。 */
+inline string
+__errno_message(int __i)
+{
+#if CXX14_COMPILER_MSVC
+  char __buf[128];
+  if (::strerror_s(__buf, sizeof(__buf), __i) == 0)
+    return string(__buf);
+  return string("Unknown error");
+#else
+  return ::std::strerror(__i);
+#endif
+}
+
 class _Generic_error_category : public error_category
 {
  public:
@@ -496,7 +519,7 @@ class _Generic_error_category : public error_category
 
   virtual string
   message(int __i) const
-  { return ::std::strerror(__i); }
+  { return __errno_message(__i); }
 
   virtual error_condition
   default_error_condition(int __i) const throw()
@@ -512,7 +535,7 @@ class _System_error_category : public error_category
 
   virtual string
   message(int __i) const
-  { return ::std::strerror(__i); }
+  { return __errno_message(__i); }
 
   virtual error_condition
   default_error_condition(int __i) const throw()
@@ -578,7 +601,17 @@ error_code::default_error_condition() const throw()
 // ---------------------------------------------------------------------------
 CXX14_NORETURN inline void
 __throw_system_error(int __ev)
-{ throw system_error(error_code(__ev, system_category())); }
+{
+  // cxx14 适配（BUG-ERROR-007）：-fno-exceptions 下无 throw 语法；本助手是
+  // "抛 system_error"的唯一入口，无法诚实抛出时退化为 abort()（保持
+  // CXX14_NORETURN 契约，且使 <cxx14/error/error.hpp> 在该开关下可编译）。
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+  throw system_error(error_code(__ev, system_category()));
+#else
+  (void)__ev;
+  CXX14_BUILTIN_ABORT();
+#endif
+}
 
 // P22（D4）：runtime_error/invalid_argument/out_of_range/logic_error 的唯一实现
 // 见 <detail/error/throw_helpers.hpp>，这里只做 using 转发；

@@ -13,6 +13,11 @@
 //   7. nested_exception：throw_with_nested + rethrow_if_nested、
 //      nested_ptr()、非 nested 异常 rethrow_if_nested 无效果；
 //   8. uncaught_exception 在 catch 外为 false；operator<< 输出 name:value。
+//
+// BUG 回归（reports/error.md + reports/fix_error.md）：
+//   * BUG-ERROR-003：用户声明析构（无 throw()）的异常类型可被 throw_with_nested 包装；
+//   * BUG-ERROR-004：throw_with_nested(非类类型) 直接 throw t（std 语义）；
+//   * BUG-ERROR-005：rethrow_if_nested 对非多态/非类/无关多态类型可编译且无效果。
 
 #include <gtest/gtest.h>
 #include <cxx14/error/error.hpp>
@@ -246,6 +251,139 @@ TEST(ErrorSystemError, nested)
 		cxx14::rethrow_if_nested(__e);
 		check(true, "rethrow_if_nested non-nested no effect");
 	}
+}
+
+// BUG-ERROR-003 回归：C++98 常见写法"用户声明析构（无 throw() 规范）"的异常
+// 类型也必须能作为 throw_with_nested 的包装对象（此前 _Nested_exception 的
+// 隐式析构异常规范比基类 throw() 更松，导致编译错误）。
+struct nested_dtor_error
+{
+	int value;
+	explicit nested_dtor_error(int __v) : value(__v) { }
+	nested_dtor_error(const nested_dtor_error &__o) : value(__o.value) { }
+	virtual ~nested_dtor_error() { }	// 无 throw()：C++98 里被视为可抛
+};
+
+TEST(ErrorSystemError, nested_user_dtor)
+{
+	try
+	{
+		try
+		{
+			throw std::runtime_error("inner");
+		}
+		catch (...)
+		{
+			cxx14::throw_with_nested(nested_dtor_error(7));
+		}
+	}
+	catch (const nested_dtor_error &__e)
+	{
+		check(__e.value == 7, "throw_with_nested user-dtor payload");
+		const cxx14::nested_exception *__ne =
+			dynamic_cast<const cxx14::nested_exception *>(&__e);
+		check(__ne != 0 && static_cast<bool>(__ne->nested_ptr()),
+			  "throw_with_nested user-dtor nested_ptr");
+		try
+		{
+			cxx14::rethrow_if_nested(__e);
+		}
+		catch (const std::runtime_error &__inner)
+		{
+			check(std::string(__inner.what()) == "inner",
+				  "rethrow_if_nested user-dtor inner");
+		}
+		catch (...)
+		{
+			check(false, "rethrow_if_nested user-dtor wrong type");
+		}
+	}
+	catch (...)
+	{
+		check(false, "throw_with_nested user-dtor wrong type");
+	}
+}
+
+// BUG-ERROR-004 回归：非类类型（int）应直接 throw t（std 语义），不得实例化
+// _Nested_exception<int>（否则 `public int` 硬编译错）。
+TEST(ErrorSystemError, throw_with_nested_non_class)
+{
+	int __caught = 0;
+	try
+	{
+		cxx14::throw_with_nested(7);
+	}
+	catch (int __v)
+	{
+		__caught = __v;
+	}
+	catch (...)
+	{
+		__caught = -1;
+	}
+	check(__caught == 7, "throw_with_nested non-class throws t");
+}
+
+// BUG-ERROR-005 回归：rethrow_if_nested 对非多态 / 非类 / 无关多态类型必须
+// 可编译且无效果（此前 dynamic_cast 直接硬错误）；对"静态类型是无关多态基类、
+// 动态类型派生自 nested_exception"的对象仍应重抛内层异常。
+struct non_poly_type
+{
+	int v;
+};
+
+struct poly_unrelated
+{
+	virtual ~poly_unrelated() { }
+};
+
+template <typename _Ex>
+static void
+generic_rethrow_if_nested(const _Ex &__ex)
+{
+	cxx14::rethrow_if_nested(__ex);
+}
+
+TEST(ErrorSystemError, rethrow_if_nested_non_polymorphic)
+{
+	non_poly_type __np;
+	__np.v = 1;
+	generic_rethrow_if_nested(__np);	// 非多态类
+	cxx14::rethrow_if_nested(42);		// 非类
+	poly_unrelated __pu;
+	generic_rethrow_if_nested(__pu);	// 多态但无关类型：无效果
+
+	struct multi_derived : poly_unrelated, cxx14::nested_exception
+	{
+		// C++98：poly_unrelated 的虚析构未写 throw()（被视为可抛），
+		// 若用隐式析构会因"比 nested_exception::~nested_exception()
+		// throw() 更松"而编译失败；用户侧显式声明 throw() 即可（C++11
+		// 里该析构隐式 noexcept，无需此声明）。
+		virtual ~multi_derived() throw() { }
+	};
+	try
+	{
+		throw std::runtime_error("deep");
+	}
+	catch (...)
+	{
+		multi_derived __md;
+		const poly_unrelated &__base = __md;
+		try
+		{
+			cxx14::rethrow_if_nested(__base);
+		}
+		catch (const std::runtime_error &__inner)
+		{
+			check(std::string(__inner.what()) == "deep",
+				  "rethrow_if_nested dynamic nested");
+		}
+		catch (...)
+		{
+			check(false, "rethrow_if_nested dynamic nested wrong type");
+		}
+	}
+	check(true, "rethrow_if_nested non-polymorphic compiles");
 }
 
 } // namespace

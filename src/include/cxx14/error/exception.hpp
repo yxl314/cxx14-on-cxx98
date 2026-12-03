@@ -356,6 +356,16 @@ struct _Nested_exception : public _Except, public nested_exception
   explicit _Nested_exception(const _Except &__ex)
     : _Except(__ex)
   { }
+
+  // cxx14 适配（BUG-ERROR-003）：GCC 6.4 原文在 C++11 下由隐式析构承担
+  // 重写 nested_exception 的 virtual 析构；C++98 里"用户声明但未写异常规范"
+  // 的析构被视为可抛（may-throw），隐式 ~_Nested_exception() 的异常规范成为
+  // 各基类析构的并集（更松），重写基类 `virtual ~nested_exception() throw()`
+  // 直接非法（GCC: looser exception specification / Clang: more lax than
+  // base version）。此处显式声明 throw() 复现 C++11 语义：参考实现的隐式
+  // 析构同样只能覆盖 throw()，真正 may-throw 的基类析构在 C++11 参考实现中
+  // 亦非法。
+  ~_Nested_exception() throw() { }
 };
 
 // [except.nested]/8
@@ -381,15 +391,41 @@ template <typename _Tp>
 CXX14_NORETURN inline void
 throw_with_nested(const _Tp &__t)
 {
+  // cxx14 适配（BUG-ERROR-004）：与 GCC 6.4 原文 bits/nested_exception.h 的
+  //   __nest = is_class<_Up> && !is_final<_Up> && !is_base_of<nested_exception,_Up>
+  // 等价（C++98 无 final 语法，final 类不可派生）。非类类型直接 throw __t
+  // （std 语义），不得实例化 _Nested_exception<T>（否则 `public int` 硬错误）。
   __throw_with_nested_impl(
     __t, cxx14::integral_constant<bool,
-	   cxx14::is_base_of<nested_exception, _Tp>::value>());
+	   !cxx14::is_class<_Tp>::value
+	   || cxx14::is_base_of<nested_exception, _Tp>::value>());
   terminate();
 }
 
 // Determine if dynamic_cast<const nested_exception&> would be well-formed.
+// cxx14 适配（BUG-ERROR-005）：恢复 GCC 6.4 原文的 SFINAE 守卫
+//   enable_if<is_polymorphic<_Tp>
+//             && (!is_base_of<nested_exception,_Tp>
+//                 || is_convertible<_Tp*, nested_exception*>)>
+// 仅对 dynamic_cast 良构的类型生成该重载；非多态/非类类型走下面的
+// const void* 空实现（无效果），不再产生 dynamic_cast 硬错误。
+// 用 partial specialization 延迟 is_base_of/is_convertible 的实例化，使非多态
+// 类型完全不触碰这两个 trait（C++98 实现里非类类型进入转换探针无意义）。
+template <typename _Ex, bool = cxx14::is_polymorphic<_Ex>::value>
+struct __rethrow_if_nested_cond : cxx14::false_type
+{
+};
+
 template <typename _Ex>
-inline void
+struct __rethrow_if_nested_cond<_Ex, true>
+  : cxx14::integral_constant<bool,
+      !cxx14::is_base_of<nested_exception, _Ex>::value
+      || cxx14::is_convertible<_Ex *, nested_exception *>::value>
+{
+};
+
+template <typename _Ex>
+inline typename cxx14::enable_if<__rethrow_if_nested_cond<_Ex>::value>::type
 __rethrow_if_nested_impl(const _Ex *__ptr)
 {
   const nested_exception *__ne_ptr =
@@ -426,6 +462,10 @@ rethrow_if_nested(const _Ex &__ex)
 //
 // 本平台上的 <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖
 // 异常传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
+// cxx14 适配（BUG-ERROR-007）：Itanium 族 -fno-exceptions 时 error 模块的
+// __throw_* 助手（detail/error/throw_helpers.hpp、__throw_system_error）按
+// CXX14_COMPILER_HAS_EXCEPTIONS 退化为 abort()，故本降级下 error.hpp 的
+// 非抛路径完全可用（见 docs/cxx14兼容说明.md 的编译器开关边界）。
 // ---------------------------------------------------------------------------
 
 #endif // CXX14_ABI_ITANIUM_EH_AVAILABLE || CXX14_ABI_MSVC_EH_AVAILABLE
