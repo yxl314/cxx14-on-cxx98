@@ -315,6 +315,14 @@ template<typename _Key, typename _Tp,
       insert(const ::std::pair<_U1, _U2>& __x)
       { return emplace(__x.first, __x.second); }
 
+    /** C++98 互操作构造入口（R3）：cxx14::make_pair 返回 cxx14::pair（与
+        std::pair 不同型），元素可为 tag 载体；两元素转发到 emplace 在树节点
+        内就地构造 value_type（move-only mapped value 不经 pair 转换构造）。 */
+    template<typename _U1, typename _U2>
+      iterator
+      insert(const cxx14::pair<_U1, _U2>& __x)
+      { return emplace(__x.first, __x.second); }
+
     /**
      *  @brief Inserts a std::pair into the %multimap.
      *  @param  __position  An iterator that serves as a hint as to where the

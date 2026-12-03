@@ -162,9 +162,40 @@ struct __pair_implicitly_convertible_from : false_type
 {
 };
 
+/* tag 载体探测：识别 cxx14::tag<_U>（C++14 右值 T&& 的 C++98 载体）。 */
+template <typename _From>
+struct __pair_is_tag : false_type
+{
+};
+
+template <typename _U>
+struct __pair_is_tag<cxx14::tag<_U> > : true_type
+{
+};
+
+/* 隐式可转换探测：普通类型仍用 is_convertible；**tag 载体不得实例化
+   is_convertible** —— 其 C++98 按值探针 `test(_To)` 要求目标类型可拷贝，
+   move-only 目标会因访问私有拷贝构造而硬错（是编译错误而非 SFINAE）。
+   语义：tag<T> 对应 C++14 的 T&&，而 T 的 tag 构造入口非 explicit，故
+   tag<T> → T 属隐式可转换；能走到本分支时 __pair_constructible_from 已为
+   真，直接 true_type。
+   代改说明：本节由 container 任务（task-100 R3）代打，utility owner 已知会
+   （lead 裁决），详见 reports/fix-composite-residual-container.md。 */
+template <typename _To, typename _From,
+          bool _IsTag = __pair_is_tag<_From>::value>
+struct __pair_conv_probe
+    : is_convertible<typename __pair_param<_From>::type, _To>
+{
+};
+
+template <typename _To, typename _U>
+struct __pair_conv_probe<_To, cxx14::tag<_U>, true> : true_type
+{
+};
+
 template <typename _To, typename _From>
 struct __pair_implicitly_convertible_from<_To, _From, true>
-    : is_convertible<typename __pair_param<_From>::type, _To>
+    : __pair_conv_probe<_To, _From>
 {
 };
 

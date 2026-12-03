@@ -85,6 +85,27 @@ struct Ret8
   int operator()(int x1, int, int, int, int, int, int, int) const { return x1; }
 };
 
+// R2：mem_fn 右值/临时量实参回归用的类型。
+struct R2Node
+{
+  int v;
+  explicit R2Node(int x) : v(x) {}
+  int getc() const { return v; }
+  int addc(int d) const { return v + d; }
+  void bump(int d) { v += d; }
+  void incr(int& r) { v += r; ++r; }
+  int sum(int n, ...)
+  {
+    va_list ap;
+    va_start(ap, n);
+    int s = 0;
+    for (int i = 0; i < n; ++i)
+      s += va_arg(ap, int);
+    va_end(ap);
+    return s;
+  }
+};
+
 // 无 result_type 的函数对象：经 std::ref 构造 function 不应依赖它（BUG-002）。
 struct NoResult
 {
@@ -439,4 +460,71 @@ TEST(FunctionalBugfix, FunctionManagerOperations)
 
   f = &Widget::v;                      // 成员数据指针目标
   EXPECT_EQ(f(w), 2);
+}
+
+// ---------------------------------------------------------------------------
+// R2（复合验证残留）：mem_fn 的右值/临时量实参
+// C++14 std::mem_fn 的 operator() 用转发引用接收实参，右值/临时量合法；
+// 修复前 cxx14 只有 `_A&` 形参（`mem_fn(&C::m)(sp, 5)`、`mem_fn(&C::add)(C(), 2)`
+// 硬错）。修复：补 `const _A&` 重载族；非 const 左值仍走 `_A&` 重载保持引用
+// 语义；目标形参为非 const 左值引用时，右值/const 左值实参仍硬错（与 C++14 一致）。
+// 已知 C++98 边界：非 const 成员函数作用于**临时对象**仍是硬错（std C++14 允许；
+// C++98 无法在重载决议区分 const 左值与右值对象，若强行支持会误接受 const
+// 对象修改，见 reports/fix-composite-residual-functional.md）。
+// ---------------------------------------------------------------------------
+TEST(FunctionalBugfix, MemFnRvalueArguments)
+{
+  // 临时对象 + 右值实参（const 成员函数）
+  EXPECT_EQ(cxx14::mem_fn(&R2Node::addc)(R2Node(5), 2), 7);
+  // 临时对象 + 左值实参（const 成员函数）
+  int d = 3;
+  EXPECT_EQ(cxx14::mem_fn(&R2Node::addc)(R2Node(5), d), 8);
+  // 临时对象 + 成员数据
+  EXPECT_EQ(cxx14::mem_fn(&R2Node::v)(R2Node(9)), 9);
+  // 非 const 对象 + 右值实参
+  {
+    R2Node n(1);
+    cxx14::mem_fn(&R2Node::bump)(n, 5);
+    EXPECT_EQ(n.v, 6);
+  }
+  // 非 const 左值实参仍走 `_A&` 重载：引用语义不变（形参为 int& 时改的是调用方变量）
+  {
+    R2Node n(1);
+    int r = 2;
+    cxx14::mem_fn(&R2Node::incr)(n, r);
+    EXPECT_EQ(n.v, 3);
+    EXPECT_EQ(r, 3);
+  }
+  // 指针对象 + 右值实参
+  {
+    R2Node n(4);
+    EXPECT_EQ(cxx14::mem_fn(&R2Node::addc)(&n, 2), 6);
+  }
+  // reference_wrapper + 右值实参（含临时 wrapper）
+  {
+    R2Node n(4);
+    EXPECT_EQ(cxx14::mem_fn(&R2Node::addc)(cxx14::ref(n), 2), 6);
+  }
+  // const 左值对象 + const 左值实参（const 引用形参）
+  {
+    const R2Node n(10);
+    const int cd = 2;
+    EXPECT_EQ(cxx14::mem_fn(&R2Node::addc)(n, cd), 12);
+  }
+  // 变参成员函数 + 右值实参
+  {
+    R2Node n(0);
+    EXPECT_EQ(cxx14::mem_fn(&R2Node::sum)(n, 2, 3, 4), 7);
+  }
+  // shared_ptr 对象 + 右值实参（c28 / rv09b V_C 场景）
+  {
+    cxx14::shared_ptr<R2Node> sp(new R2Node(1));
+    cxx14::mem_fn(&R2Node::bump)(sp, 5);
+    EXPECT_EQ(sp->v, 6);
+  }
+  // 临时对象经 bind 进入 function
+  {
+    cxx14::function<int()> f = cxx14::bind(cxx14::mem_fn(&R2Node::getc), R2Node(8));
+    EXPECT_EQ(f(), 8);
+  }
 }

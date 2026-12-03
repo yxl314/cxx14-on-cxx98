@@ -375,11 +375,45 @@ template<typename _Key, typename _Tp,
       iterator __i = lower_bound(__k);
       // __i->first is greater than or equivalent to __k.
       if (__i == end() || key_comp()(__k, (*__i).first))
-	__i = insert(__i, value_type(__k, mapped_type()));
+	__i = _M_default_emplace(__k,
+	    cxx14::integral_constant<bool,
+	      cxx14::move_detail::has_tag_ctor<mapped_type>::value != 0>());
       return (*__i).second;
     }
 
   private:
+    // operator[] 的“缺省 mapped 值”插入（R3 修复）：
+    // GCC 6.4 的 operator[] 写 `insert(__i, value_type(__k, mapped_type()))`，
+    // 在 C++14 里 value_type 的移动/转发构造可用；C++98 的 pair 只有
+    // (const&, const&) 拷贝构造与 tag 载体构造，对 move-only 的 mapped_type
+    // （如 unique_ptr）会硬错。这里 mapped_type 有 tag 移动入口时先默认构造
+    // 局部对象、再按 tag 在树节点内就地搬移构造，元素自身 0 次拷贝；否则
+    // 退回拷贝形态（mapped_type 须可拷贝，与 C++98 语义一致）。
+    iterator
+    _M_default_emplace(const key_type& __k, cxx14::true_type)
+    {
+      mapped_type __v;
+      return _M_t._M_emplace_unique(__k, cxx14::move(__v)).first;
+    }
+
+    iterator
+    _M_default_emplace(const key_type& __k, cxx14::false_type)
+    { return _M_t._M_insert_unique(value_type(__k, mapped_type())).first; }
+
+    // operator[] 的“缺省 mapped 值”插入（键已按 tag 就地搬移形态）：
+    // 键走 tag、mapped_type 有 tag 入口时两者都就地搬移；mapped_type 无 tag
+    // 入口时按拷贝缺省值（键仍搬移）。
+    iterator
+    _M_subscript_tag_value(const cxx14::tag<key_type>& __k, cxx14::true_type)
+    {
+      mapped_type __v;
+      return _M_t._M_emplace_unique(__k, cxx14::move(__v)).first;
+    }
+
+    iterator
+    _M_subscript_tag_value(const cxx14::tag<key_type>& __k, cxx14::false_type)
+    { return _M_t._M_emplace_unique(__k, mapped_type()).first; }
+
     // operator[](tag<key_type>) 的两条形态：键类型有 tag 就地移动入口时按 tag
     // 构造（move-only 键可用）；否则退回拷贝（见 operator[] 注释）。
     mapped_type&
@@ -387,7 +421,9 @@ template<typename _Key, typename _Tp,
     {
       iterator __i = lower_bound(__k.get());
       if (__i == end() || key_comp()(__k.get(), (*__i).first))
-	__i = _M_t._M_emplace_unique(__k, mapped_type()).first;
+	__i = _M_subscript_tag_value(__k,
+	    cxx14::integral_constant<bool,
+	      cxx14::move_detail::has_tag_ctor<mapped_type>::value != 0>());
       return (*__i).second;
     }
 
@@ -466,6 +502,17 @@ template<typename _Key, typename _Tp,
     template<typename _U1, typename _U2>
       pair<iterator, bool>
       insert(const ::std::pair<_U1, _U2>& __x)
+      { return emplace(__x.first, __x.second); }
+
+    /** C++98 互操作构造入口（R3）：cxx14::make_pair 返回 cxx14::pair（与
+        std::pair 不同型），元素可为 tag 载体（cxx14::move 的结果）。两元素
+        转发到 emplace 在树节点内就地构造 value_type；**不得**经 pair 的
+        转换构造——move-only 的 mapped value 会在转换构造的 SFINAE 探测里
+        硬错。C++14 的 insert(value_type&&) 在 C++98 无法区分左/右值，本模板
+        即其“转发形态”等价入口。 */
+    template<typename _U1, typename _U2>
+      pair<iterator, bool>
+      insert(const cxx14::pair<_U1, _U2>& __x)
       { return emplace(__x.first, __x.second); }
 
     /**

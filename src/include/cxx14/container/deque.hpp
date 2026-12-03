@@ -3035,16 +3035,20 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       iterator __next = __position;
       ++__next;
       const difference_type __index = __position - begin();
+      // R1（BUG-COMPOSITE-001 残余）：GCC 6.4 此处用 _GLIBCXX_MOVE_BACKWARD3 /
+      // _GLIBCXX_MOVE3 搬移剩余元素；C++98 用 __move_backward_a/__move_a（逐元素
+      // move_if_noexcept 赋值：有 tag 移动赋值的元素真移动，否则回退拷贝），
+      // 使 deque<unique_ptr> 的中间/首/尾 erase 可用。
       if (static_cast<size_type>(__index) < (size() >> 1))
 	{
 	  if (__position != begin())
-	    cxx14::copy_backward(begin(), __position, __next);
+	    __deque_detail::__move_backward_a(begin(), __position, __next);
 	  pop_front();
 	}
       else
 	{
 	  if (__next != end())
-	    cxx14::copy(__next, end(), __position);
+	    __deque_detail::__move_a(__next, end(), __position);
 	  pop_back();
 	}
       return begin() + __index;
@@ -3068,14 +3072,15 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 	  const difference_type __elems_before = __first - begin();
 	  if (static_cast<size_type>(__elems_before) <= (size() - __n) / 2)
 	    {
+	      // R1：同 _M_erase(iterator)，逐元素 move_if_noexcept 搬移。
 	      if (__first != begin())
-		cxx14::copy_backward(begin(), __first, __last);
+		__deque_detail::__move_backward_a(begin(), __first, __last);
 	      _M_erase_at_begin(begin() + __n);
 	    }
 	  else
 	    {
 	      if (__last != end())
-		cxx14::copy(__last, end(), __first);
+		__deque_detail::__move_a(__last, end(), __first);
 	      _M_erase_at_end(end() - __n);
 	    }
 	  return begin() + __elems_before;
