@@ -1,5 +1,10 @@
 # 公开模块测试范围预审计（task-30，只读）
 
+> **历史证据（非当前基线，不得作为豁免依据）**：本文是 `main = f04f300` 时点的只读审计快照，
+> 计数/映射已随测试范围与门禁改造变化；文中“已知例外”等旧口径已废止，相关项按 must_fix 缺陷处理，
+> 当前测试范围以 `src/CMakeLists.txt`、门禁与实跑为准。本审计**不得引用为“已通过/可放行”依据**，
+> 也不构成 allowlist/baseline/skip 豁免口径。历史快照统一索引见 [历史文档索引](历史文档索引.md)。
+
 - 基线：`main = f04f300`（P24 已合入）；工作树 `/tmp/platform-team/p30`，分支 `platform/p30`
 - 口径：只做盘点 —— `cmake -S src -B /tmp/p30-build && ctest -N` + 对 `src/tests/**` 静态 include 扫描；**未运行任何库测试**
 - 模块清单（task-27 口径，18 项）：algorithm、atomic、bitset、chrono、concurrency、container、cxx14.hpp、error、functional、iterator、memory、move、smart_ptr、tuple、typeindex、type_traits、utility、variadic
@@ -10,7 +15,7 @@
 - **CTest 实际测试目标数：110**（unit 79 + integration 14 + composite/cross 7 + 脚本门禁 10）
 - 18 个模块**均有**直接 include 覆盖，无“零测试”模块；`utility` 无专属用例目录（由 tuple/utility、core_headers_smoke 覆盖），`cxx14.hpp` 伞头无专属用例（由 composite 集成用例覆盖）
 - 93 个 unit/integration gtest 目标中：**76 个直接包含具体模块头**，17 个仅含伞头（集成口径）；只统计 18 模块判定范围内的 84 个目标时为 73 直接 / 11 仅伞头
-- **直接 include detail 的测试：1 个**（`cxx14_cross_compile_fail_repro_ext_shim_first` → `cxx14/detail/ext_shim.hpp`），属 composite/cross 已知例外
+- **直接 include detail 的测试：1 个**（`cxx14_cross_compile_fail_repro_ext_shim_first` → `cxx14/detail/ext_shim.hpp`），属 composite/cross 已知例外（旧口径；P27 已删除该 detail 测试并取消例外，见 §8.3）
 - 非 18 模块判定范围内的 CTest 目标：**26 个**（numeric 1、smoke 1、composite 集成 7、composite/cross 探针 7、gcc_tests 1、negative_tests 1、工具门禁 8）
 - CTest 之外另有 `src/tests/msvc/**`（4 TU + 兼容头）与 `src/tests/win32/**`（1 TU + bat），由 `tools/msvc/run_matrix.sh` 远端 MSVC/MinGW 矩阵使用，未注册 CTest
 

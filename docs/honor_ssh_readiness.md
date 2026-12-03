@@ -1,10 +1,16 @@
 # honor 免密 SSH 与矩阵执行就绪验证
 
+> **历史证据（非当前基线，不得作为豁免依据）**：本文是 `main = 7f1853b` 时点的
+> **ssh / 工具链 / dry-run 就绪记录**：未编译库、未跑 ctest、未启动矩阵。表中 PASS 均为当时的
+> 环境探测结果，不是测试/矩阵通过依据；当前环境可能已变化，本文数字
+> **不得引用为“已通过/可放行”依据**，也不构成 allowlist/baseline/skip 豁免口径。
+> 历史快照统一索引见 [历史文档索引](历史文档索引.md)。
+
 > 基线：`main = 7f1853b`（已含 P53 的 honor 默认参数修正）；工作树 `/tmp/platform-team/p55`（分支 `platform/p55`）。
 > 范围：**只做 ssh / 工具链 / dry-run**；未编译库、未跑 ctest、未启动矩阵。
-> 结论：honor 免密 SSH 已生效（`BatchMode=yes` 直连成功）；`drive_matrix.sh --only honor --opts "" --dry-run`
+> 历史结论：honor 免密 SSH 已生效（`BatchMode=yes` 直连成功）；`drive_matrix.sh --only honor --opts "" --dry-run`
 > 真实输出 **8 组**，`/tmp` 路径、`python3`、机器锁、`CMAKE_BUILD_PARALLEL_LEVEL=2`/`MAKEFLAGS=-j2`、`--jobs 1` 均正确。
-> 只需 1 处环境修复（authorized_keys），**当前 main 无需再改矩阵脚本**。
+> 只需 1 处环境修复（authorized_keys），**当时 main 无需再改矩阵脚本**（历史结论；当前以最新代码与实跑为准）。
 
 ## 1. 免密 SSH 配置（真实过程）
 

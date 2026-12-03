@@ -1,5 +1,12 @@
 # macOS 最终矩阵执行报告（8 组）
 
+> **历史证据（非当前基线，不得作为豁免依据）**：本文是 `main = 1e2da92` 时点的 macOS 8 组
+> **历史失败报告**（DEP-FAIL，0 个用例执行）；根因（原子头标识符与 macOS 预定义宏冲突）已在后续
+> `a7ef49c` 修复。文末“临时诊断验证两个 Debug 组合 84/84 通过”只是**远端一次性暂存副本上的诊断数据，
+> 不是当前基线结果**；当前 macOS 结果必须按新基线重跑矩阵后才有效。本文任何数字
+> **不得引用为“已通过/可放行”依据**，也不构成 allowlist/baseline/skip 豁免口径。
+> 历史快照统一索引见 [历史文档索引](历史文档索引.md)。
+
 - 日期：2026-12-03
 - 基线：`main = 1e2da92`；工作树 `/tmp/platform-team/p64`，分支 `platform/p64`
 - 执行机：macOS 15.7.7（Darwin 24.6.0，x86_64，8 核）经 `ssh macos`
@@ -82,8 +89,8 @@ tools/cross_matrix/drive_matrix.sh --only macos --jobs 1 \
 
 - JSON 证据：`/tmp/platform-team/final-matrix/macos/diag/diag-clang64-Debug.json`、
   `diag-gcc14-Debug.json`；运行日志 `/tmp/macos-diag.log`。
-- 结论：除 `__weak` 宏冲突外，macOS 当前 main 在 Debug 档没有其它用例级失败；
-  修复后 8 组预期可通过（每组约 3.5 分钟，8 组约 30 分钟）。
+- 历史诊断结论：除 `__weak` 宏冲突外，macOS 当时 main（`1e2da92`）在 Debug 档没有其它用例级失败；
+  该诊断不是当前基线结果，修复后 8 组需按新基线重跑才有效（每组约 3.5 分钟，8 组约 30 分钟）。
 
 ## 5. 修复建议（待库代码负责人处理）
 

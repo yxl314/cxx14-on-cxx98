@@ -1,4 +1,4 @@
-# 当前 main 本地全量 ctest 预检报告
+# 本地全量 ctest 预检报告（历史证据，非当前基线）
 
 > **历史证据（非当前基线）**：本预检是 P39 时点（`551576e`）的历史结果。文中“登记豁免/跳过”等旧口径已废止；
 > 相关 FAIL-LIB 与降级项均为 **must_fix 缺陷**，当前门禁应 FAIL，修复归零后才恢复，不得登记豁免或跳过。
@@ -73,7 +73,7 @@ flock /tmp/cxx14-full-ctest-p39.lock \
 
 ### 3.3 测试集规模
 
-`ctest -N` 实际注册 **114** 个测试目标（当前 main 仍是 task-27 收口前的测试集；task-30 审计时为 110，后续合并新增了测试）：
+`ctest -N` 实际注册 **114** 个测试目标（当时 main 仍是 task-27 收口前的测试集；task-30 审计时为 110，后续合并新增了测试）：
 
 | 类别 | 数量 | 说明 |
 |---|---:|---|
@@ -182,7 +182,7 @@ g++ -std=c++98 -I src/include src/tests/gcc/fail_lib_repros/allocate_shared_priv
 
 ## 6. 结论
 
-- 当前 main（`581e2c2`）本地全量 ctest：**113/114 通过，1 项失败（`gcc_tests`）**，总耗时 36.58 s。
+- 当时 main（`581e2c2`）本地全量 ctest（历史结果，非当前基线）：**113/114 通过，1 项失败（`gcc_tests`）**，总耗时 36.58 s。
 - 唯一失败集中在 `gcc_tests` 的 `shared_ptr/creation/private`（FAIL-LIB）：**代码（库）已知降级**（allocate_shared 未走 allocator 的 construct/destroy，LWG2070），非测试/配置/环境问题，静态对照倾向“既有降级”而非本轮合并新回归。
 - 其余所有 gtest/cross/门禁均通过，**未发现其它多轮合并后的集成回归**。
 - 该项只能修复归零，**禁止登记豁免/跳过**；本任务只跑一次、未修改代码/测试、未跑矩阵。
