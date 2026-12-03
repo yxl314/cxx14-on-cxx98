@@ -198,7 +198,7 @@ class future_error : public ::std::logic_error
 
 public:
   explicit future_error(error_code __ec)
-      : ::std::logic_error("::std::future_error: " + __ec.message()), _M_code(__ec)
+      : ::std::logic_error("std::future_error: " + __ec.message()), _M_code(__ec)
   {
   }
 
@@ -1073,15 +1073,23 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res()>
   typedef __future_base::_Task_state_base<_Res()> _Base;
 
 public:
+
+  // [BUG-CONCURRENCY-001 修复] GCC 6.4 原文 _M_run 用
+  //   std::__bind_simple(std::ref(_M_impl._M_fn), ...)
+  // 按引用调用**存储的任务**；移植早期改成按值拷贝 _M_fn，导致有状态函数对象
+  // 的状态在每次调用后丢失（reset() 后结果错误）。C++98 等价写法：
+  //   _Bind_simple<reference_wrapper<_Fn>, ...>(cxx14::ref(_M_fn), ...)
+  // （_Bound_call 按值持有 reference_wrapper，_Unwrap_arg/cxx14::invoke 在调用时
+  // 还原为 _M_fn 本体；8 个元数同形）。
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
 private:
   virtual void _M_run()
   {
-    detail::_Bind_simple<_Fn, null_type > __boundfn(_M_fn);
+    detail::_Bind_simple<reference_wrapper<_Fn>, null_type > __boundfn(cxx14::ref(_M_fn));
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, null_type >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, null_type >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1127,9 +1135,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, null_type > > __boundfn(_M_fn, __a0);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, null_type > > __boundfn(cxx14::ref(_M_fn), __a0);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, null_type > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, null_type > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1175,9 +1183,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type > > > __boundfn(_M_fn, __a0, __a1);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, null_type > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, null_type > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1223,9 +1231,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __boundfn(_M_fn, __a0, __a1, __a2);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1271,9 +1279,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1319,9 +1327,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1367,9 +1375,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1415,9 +1423,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5, __a6);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1463,9 +1471,9 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
   {
-    detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __boundfn(_M_fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >, _Res> __set;
+        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);

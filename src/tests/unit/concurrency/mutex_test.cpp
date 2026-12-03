@@ -537,3 +537,84 @@ TEST(Mutex, threads)
 }
 
 } // namespace
+
+// ===========================================================================
+// [BUG-CONCURRENCY-002 回归] call_once 必须接受 C++14 合法的**右值实参**
+// （字面量、&obj、this、reference_wrapper 临时量等）。原实现的 0~8 元定长
+// 重载以非 const 左值引用收实参，导致上述调用编译失败；修复补一组
+// const 左值引用重载（非 const 左值实参仍走原重载，保持引用语义）。
+// ===========================================================================
+namespace
+{
+
+struct rv_adder
+{
+  int *_M_total;
+  explicit rv_adder(int *__t) : _M_total(__t) { }
+  void operator()(int __a) const { *_M_total += __a; }
+  void operator()(int __a, int __b) const { *_M_total += __a + __b; }
+  void operator()(int __a, int __b, int __c) const { *_M_total += __a + __b + __c; }
+};
+
+struct rv_ptr_sink
+{
+  void operator()(int *__p) const { *__p += 7; }
+};
+
+struct rv_ref_inc
+{
+  void operator()(int &__v) const { ++__v; }
+};
+
+struct rv_mutator
+{
+  void operator()(int &__v) const { __v = 9; }
+};
+
+} // namespace
+
+TEST(Mutex, call_once_rvalue_args)
+{
+  int __total = 0;
+  // 右值字面量
+  {
+    cxx14::once_flag __o;
+    cxx14::call_once(__o, rv_adder(&__total), 42);
+    EXPECT_TRUE(__total == 42);
+  }
+  // 左值 + 右值混合
+  {
+    cxx14::once_flag __o;
+    int __v = 1;
+    cxx14::call_once(__o, rv_adder(&__total), __v, 2);
+    EXPECT_TRUE(__total == 45) << __total;
+  }
+  // const 左值
+  {
+    cxx14::once_flag __o;
+    const int __c = 5;
+    cxx14::call_once(__o, rv_adder(&__total), __c);
+    EXPECT_TRUE(__total == 50) << __total;
+  }
+  // reference_wrapper 临时量（functor 形参为非 const 引用）
+  {
+    cxx14::once_flag __o;
+    int __v = 0;
+    cxx14::call_once(__o, rv_ref_inc(), cxx14::ref(__v));
+    EXPECT_TRUE(__v == 1) << __v;
+  }
+  // this / 对象地址（右值指针）
+  {
+    cxx14::once_flag __o;
+    int __v = 0;
+    cxx14::call_once(__o, rv_ptr_sink(), &__v);
+    EXPECT_TRUE(__v == 7) << __v;
+  }
+  // 非 const 左值实参仍走原重载：引用语义（修改对调用方可见）
+  {
+    cxx14::once_flag __o;
+    int __v = 0;
+    cxx14::call_once(__o, rv_mutator(), __v);
+    EXPECT_TRUE(__v == 9) << __v;
+  }
+}

@@ -1381,6 +1381,109 @@ call_once(once_flag &__once, _Callable __f, _A1 &__a1, _A2 &__a2, _A3 &__a3,
   __once_detail::_M_run(__once, __callable);
 }
 
+// ---------------------------------------------------------------------------
+// [BUG-CONCURRENCY-002 修复] call_once 右值实参重载（const 左值引用版本）
+//
+// C++14 的 call_once(once_flag&, Callable&&, Args&&...) 完美转发实参，右值实参
+// （字面量、&obj、this、t::ref(x) 等）合法。原实现的 0~8 元定长重载以非 const
+// 左值引用 `_A1&` 收实参，导致上述合法调用编译失败。
+//
+// C++98 无法表达转发，这里补一组 `const _A1&` 重载：
+//   * 非 const 左值实参 → 更特化的 `_A1&` 原重载优先（保持引用语义，无拷贝）；
+//   * 右值 / 其余实参 → 本组重载，实参临时量在 call_once 完整表达式内有效，
+//     `_CallN<_Callable, const _A1, ...>` 以 const 引用保存（无拷贝）；
+//   * 与 C++14 的可观察差异：右值实参在 functor 形参为非 const 左值引用时
+//     同样编译失败（C++14 亦然）；非 const 左值实参走原重载，行为不变。
+// ---------------------------------------------------------------------------
+
+template <typename _Callable, typename _A1>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1)
+{
+  __once_detail::_Call1<_Callable, const _A1>
+    __callable(__f, __a1);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2)
+{
+  __once_detail::_Call2<_Callable, const _A1, const _A2>
+    __callable(__f, __a1, __a2);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3)
+{
+  __once_detail::_Call3<_Callable, const _A1, const _A2, const _A3>
+    __callable(__f, __a1, __a2, __a3);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3,
+	  typename _A4>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3, const _A4 &__a4)
+{
+  __once_detail::_Call4<_Callable, const _A1, const _A2, const _A3, const _A4>
+    __callable(__f, __a1, __a2, __a3, __a4);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3,
+	  typename _A4, typename _A5>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+{
+  __once_detail::_Call5<_Callable, const _A1, const _A2, const _A3, const _A4,
+			const _A5>
+    __callable(__f, __a1, __a2, __a3, __a4, __a5);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3,
+	  typename _A4, typename _A5, typename _A6>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+{
+  __once_detail::_Call6<_Callable, const _A1, const _A2, const _A3, const _A4,
+			const _A5, const _A6>
+    __callable(__f, __a1, __a2, __a3, __a4, __a5, __a6);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3,
+	  typename _A4, typename _A5, typename _A6, typename _A7>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+	  const _A7 &__a7)
+{
+  __once_detail::_Call7<_Callable, const _A1, const _A2, const _A3, const _A4,
+			const _A5, const _A6, const _A7>
+    __callable(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  __once_detail::_M_run(__once, __callable);
+}
+
+template <typename _Callable, typename _A1, typename _A2, typename _A3,
+	  typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+inline void
+call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
+	  const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+	  const _A7 &__a7, const _A8 &__a8)
+{
+  __once_detail::_Call8<_Callable, const _A1, const _A2, const _A3, const _A4,
+			const _A5, const _A6, const _A7, const _A8>
+    __callable(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  __once_detail::_M_run(__once, __callable);
+}
 
 } // namespace cxx14
 

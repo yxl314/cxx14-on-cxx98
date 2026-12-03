@@ -766,3 +766,74 @@ TEST(Future, state_ops_move_and_exception_boundaries)
     EXPECT_TRUE(__s2.valid());
   }
 }
+
+// ===========================================================================
+// [BUG-CONCURRENCY-001 回归] packaged_task 必须按引用调用**存储的任务**
+// （GCC 6.4 _Task_state::_M_run 用 std::ref(_M_impl._M_fn)）。移植早期按值
+// 拷贝 _M_fn，有状态函数对象的状态在每次调用后丢失：reset() 后第二次调用
+// r2 错误地等于 1（正确为 2）。
+// ===========================================================================
+namespace
+{
+
+struct StateCounter
+{
+  typedef int result_type;
+  int _M_n;
+  StateCounter() : _M_n(0) { }
+  int operator()() { return ++_M_n; }
+  int operator()(int __add) { _M_n += __add; return _M_n; }
+};
+
+} // namespace
+
+TEST(Future, packaged_task_invokes_stored_task)
+{
+  // 0 元：reset() 后第二次调用结果必须是 2（不是 1）
+  {
+    cxx14::packaged_task<int()> __pt((StateCounter()));
+    cxx14::future<int> __f1 = __pt.get_future();
+    __pt();
+    EXPECT_TRUE(__f1.get() == 1);
+    __pt.reset();
+    cxx14::future<int> __f2 = __pt.get_future();
+    __pt();
+    EXPECT_TRUE(__f2.get() == 2) << "reset 后必须调用存储任务本体（状态延续）";
+  }
+  // 1 元：首次 5，reset 后累积为 10
+  {
+    cxx14::packaged_task<int(int)> __pt((StateCounter()));
+    cxx14::future<int> __f1 = __pt.get_future();
+    __pt(5);
+    EXPECT_TRUE(__f1.get() == 5);
+    __pt.reset();
+    cxx14::future<int> __f2 = __pt.get_future();
+    __pt(5);
+    EXPECT_TRUE(__f2.get() == 10) << "reset 后累积状态必须延续（5+5）";
+  }
+}
+
+// ===========================================================================
+// [BUG-CONCURRENCY-003 回归] future_error::what() 文本前缀与 GCC 6.4 原文一致
+// （logic_error("std::future_error: " + code.message())，无前导 "::"）。
+// ===========================================================================
+TEST(Future, future_error_what_matches_reference)
+{
+  cxx14::future<int> __f;
+  {
+    cxx14::promise<int> __p;
+    cxx14::future<int> __tmp = __p.get_future();
+    __f = cxx14::move(__tmp);
+  }
+  try
+    {
+      (void)__f.get();
+      EXPECT_TRUE(false) << "broken_promise 必须抛 future_error";
+    }
+  catch (const cxx14::future_error &__e)
+    {
+      const char *__w = __e.what();
+      EXPECT_TRUE(std::strncmp(__w, "std::future_error: ", 19) == 0)
+          << "what() 前 19 字节应为 \"std::future_error: \"（无前导 ::）: " << __w;
+    }
+}
