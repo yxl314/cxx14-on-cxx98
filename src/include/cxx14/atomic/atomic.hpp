@@ -1017,8 +1017,10 @@ __atomic_clear(void* __p, int __order)
 #if !CXX14_ATOMIC_USE_BUILTINS
 /* GCC 源码里的 __atomic_* 名字在无内建的编译器上解析到 detail 的同名 shim。
  * 其余名字（__atomic_exchange_n / fetch_* 族 / test_and_set / clear /
- * is_lock_free）用 using-directive 引入即可；下面 3 个与 ext_shim.hpp 在
- * cxx14 顶层重名的名字改用宏路由（否则两套同名函数会形成二义）。 */
+ * is_lock_free）用 using-directive 引入即可；下面 3 个名字在宏作用域内改用
+ * 宏路由到 _shim 函数（本头末尾 #undef），供本头自身 class body 的 token
+ * 使用；下游（smart_ptr）的 token 由 ext_shim.hpp 在 cxx14 顶层薄转发同一
+ * 套 atomic_ops 包装（P23/D6：不再各写一套实现）。 */
 using namespace detail::atomic_builtin_shim;
 
 # define __atomic_load_n(__p, __order) \
