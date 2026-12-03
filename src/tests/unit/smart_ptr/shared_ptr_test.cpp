@@ -31,6 +31,8 @@
 #include <pthread.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
+
+#include <sstream>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/move/move.hpp>
@@ -763,4 +765,25 @@ TEST(SharedPtr, threads)
   p.reset();
   EXPECT_TRUE(Counted::alive() == 0);
   EXPECT_TRUE(Counted::destroyed == 1);
+}
+
+/* shared_ptr I/O（[util.smartptr.shared.io]）：operator<< 输出存储指针，
+ * 与直接流输出 get() 的宿主格式一致。覆盖变异 smart_ptr-019（实现体内
+ * 误改成 <<=，一旦实例化即编译失败 → 变异变为无效）。 */
+TEST(SharedPtr, OstreamPrintsStoredPointer)
+{
+	int *__raw = new int(7);
+	cxx14::shared_ptr<int> __p(__raw);
+	std::ostringstream __want;
+	__want << __p.get();
+	std::ostringstream __got;
+	__got << __p;
+	EXPECT_EQ(__want.str(), __got.str());
+
+	cxx14::shared_ptr<int> __null_ptr;
+	std::ostringstream __want_null;
+	__want_null << __null_ptr.get();
+	std::ostringstream __got_null;
+	__got_null << __null_ptr;
+	EXPECT_EQ(__want_null.str(), __got_null.str());
 }

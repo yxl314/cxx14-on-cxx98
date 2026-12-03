@@ -163,3 +163,17 @@ TEST(IteratorReverse, ContainerTraversal)
 		rev += *rs;
 	EXPECT_EQ(rev, "dcba");
 }
+
+/* 混合（不同底层迭代器类型、可比较）reverse_iterator 的不等比较：
+ * 只有 operator!= 的混合重载（iterator.hpp 的 _IteratorL/_IteratorR 版）
+ * 会被实例化——同型比较走同型重载。覆盖变异 iterator-body-007
+ * （混合 operator!= 体从 !(__x == __y) 翻成 !(__x != __y) → 无限递归）。 */
+TEST(IteratorReverse, MixedTypeInequalityOperator)
+{
+	int __a[3] = {10, 20, 30};
+	cxx14::reverse_iterator<int *> __r(__a + 3);
+	cxx14::reverse_iterator<const int *> __rc(__a + 3);
+	EXPECT_FALSE(__r != __rc);
+	EXPECT_TRUE(__r != cxx14::reverse_iterator<const int *>(__a + 2));
+	EXPECT_TRUE(cxx14::reverse_iterator<const int *>(__a + 2) != __r);
+}

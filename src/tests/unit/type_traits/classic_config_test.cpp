@@ -31,7 +31,7 @@
 #define CXX14_TT_SIM_CLASSIC_ONLY 1
 /* 关掉宿主精确探测，并伪造 GCC 4.x 版本，让平台层选择经典集 + 保守近似。
  * task-148：`#undef __has_builtin` 的告警下沉到 no_has_builtin.hpp（system_header）。 */
-#include "no_has_builtin.hpp"
+#include "oracle/no_has_builtin.hpp"
 #undef __GNUC__
 #define __GNUC__ 4
 #undef __GNUC_MINOR__

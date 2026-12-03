@@ -215,3 +215,17 @@ TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
 		EXPECT_EQ(8, e.v);
 	}
 }
+
+/* move 模块私有的最小元编程别名（P21 起统一来自 detail/traits_minimal.hpp）：
+ * false_type/true_type 必须分别解析到标准假/真类型；数组形态判定三件套
+ * （is_array 主模板/T[]/T[N]）在 move 的平凡移动与函数类型判据里使用。
+ * 覆盖变异 move-r004/r005（using 别名指向错误 minimal 类型）与
+ * move-r012（is_array<T[]> 特化基类 true_type → false_type）。 */
+TEST(MoveTag, DetailMinimalAliasesAndArrayTrait)
+{
+	EXPECT_FALSE(!!cxx14::move_detail::false_type::value);
+	EXPECT_TRUE(!!cxx14::move_detail::true_type::value);
+	EXPECT_FALSE(!!cxx14::move_detail::is_array<int>::value);
+	EXPECT_TRUE(!!cxx14::move_detail::is_array<int[]>::value);
+	EXPECT_TRUE(!!cxx14::move_detail::is_array<int[3]>::value);
+}

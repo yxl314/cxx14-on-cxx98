@@ -34,9 +34,11 @@
 #if defined(_WIN32)
 #include <io.h>
 #include <fcntl.h>
+#include <process.h>
 #else
 #include <sys/types.h>
 #include <sys/socket.h>
+#include <unistd.h>
 #endif
 
 namespace
@@ -46,7 +48,19 @@ namespace
 // POSIX 直接用 /tmp；**原生 Windows 程序不认 MSYS2 的 /tmp 虚拟路径**（会被
 // 解析成 "<当前盘>:\tmp"，通常不存在），故 Windows 取 %TEMP%/%TMP%。
 // 该函数把结果写入进程级静态缓冲，返回的指针在本测试生命周期内有效。
+// 文件名带进程号：验收/并行场景下多进程同时跑本测试时不会互相覆盖临时文件
+// （task-142 审计：固定文件名在并发实例下是额外的假红来源）。
 char g_tmp_path_buf[2][512];
+
+int
+test_process_id()
+{
+#if defined(_WIN32)
+  return static_cast<int>(::_getpid());
+#else
+  return static_cast<int>(::getpid());
+#endif
+}
 
 const char *
 tmp_path(int __idx, const char *__name)
@@ -63,13 +77,14 @@ tmp_path(int __idx, const char *__name)
 #endif
   if (__dir == 0 || *__dir == '\0')
     __dir = ".";
-  std::snprintf(g_tmp_path_buf[__idx], sizeof(g_tmp_path_buf[__idx]), "%s%c%s", __dir,
+  std::snprintf(g_tmp_path_buf[__idx], sizeof(g_tmp_path_buf[__idx]),
+                "%s%c%s_%d", __dir,
 #if defined(_WIN32)
-               '\\',
+                '\\',
 #else
-               '/',
+                '/',
 #endif
-               __name);
+                __name, test_process_id());
   return g_tmp_path_buf[__idx];
 }
 
@@ -454,7 +469,17 @@ TEST(DiamondResource, file_resource)
     int closed_before = g_file_closed;
     {
       std::FILE *fp = std::fopen(tmp_path(0, "cxx14_diamond_test.txt"), "w+");
-      check(fp != 0, "fopen 成功");
+      if (fp == 0)
+        {
+          // task-142/156（A 类测试缺陷）：TMPDIR 指向不存在/不可写目录时 fopen 失败，
+          // 旧代码只 check（EXPECT 非致命）就继续 std::fputs(NULL)/fflush(NULL) → SIGSEGV。
+          // 这里按环境 SKIP 处理：不碰 NULL FILE*，进程正常退出（正式验收由
+          // probe/acceptance/run_machine.sh 的 TMPDIR 预检兜底并报 FAIL）。
+          std::fprintf(stderr,
+                       "[  SKIP  ] DiamondResource.file_resource: fopen 失败（TMPDIR 无效/不可写？），"
+                       "不执行文件资源断言\n");
+          return;
+        }
       cxx14::shared_ptr<std::FILE> file(fp, FileCloser());
       cxx14::weak_ptr<std::FILE> wfile(file);
       check(!wfile.expired(), "weak_ptr<FILE> 有效");
@@ -614,7 +639,9 @@ TEST(DiamondResource, multithread_stress)
     cxx14::shared_ptr<Bottom> shared(new Bottom());
     ThreadArg args[kThreads];
     pthread_t tids[kThreads];
+    bool created[kThreads];
 
+    int created_count = 0;
     for (int i = 0; i < kThreads; ++i)
       {
         args[i].shared = shared;
@@ -622,17 +649,24 @@ TEST(DiamondResource, multithread_stress)
         args[i].iterations = kIters;
         args[i].errors = 0;
         int rc = pthread_create(&tids[i], 0, thread_body, &args[i]);
+        created[i] = (rc == 0);
+        if (created[i])
+          ++created_count;
         check(rc == 0, "pthread_create 成功");
       }
+    // task-142/156（A 类测试缺陷）：只 join 创建成功的线程。旧代码无条件 join，
+    // pthread_create 失败（资源耗尽）时会对未初始化 pthread_t 调 join → SIGSEGV/abort。
     for (int i = 0; i < kThreads; ++i)
-      pthread_join(tids[i], 0);
+      if (created[i])
+        pthread_join(tids[i], 0);
 
     int errors = 0;
     for (int i = 0; i < kThreads; ++i)
       errors += args[i].errors;
     check(errors == 0, "多线程共享/转型/弱引用全部正确");
-    check(shared.use_count() == 1 + 2 * kThreads,
-          "线程结束后 use_count 回到 1+2*线程数（args 仍持有）");
+    if (created_count == kThreads)
+      check(shared.use_count() == 1 + 2 * kThreads,
+            "线程结束后 use_count 回到 1+2*线程数（args 仍持有）");
 
     shared.reset();
     for (int i = 0; i < kThreads; ++i)

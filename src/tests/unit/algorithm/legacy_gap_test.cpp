@@ -204,3 +204,30 @@ TEST(LegacyGap, HeteroMergeAndSetOps)
   EXPECT_TRUE(cxx14::includes(__b, __b + 4, __sub2, __sub2 + 2));
   EXPECT_FALSE(cxx14::includes(__a, __a + 2, __b, __b + 1));
 }
+
+/* ---------------------------------------------------------------------------
+ * __lg（GCC bits/stl_algobase.h 内部辅助：向下取 log2）边界：
+ * int/long 内建 clz 快速路径 + 其它整型（long long 等价）模板兜底路径。
+ * 覆盖变异 algorithm-001/003（内建 clz 返回式算术翻转 → 全值域 +1）与
+ * algorithm-005（模板兜底 while 条件 >1 → >=1 → __lg(1) 误返回 1）。
+ * ------------------------------------------------------------------------- */
+TEST(AlgorithmLgBoundary, LgOverloadsAndFallback)
+{
+	EXPECT_EQ(0, cxx14::__lg(1));
+	EXPECT_EQ(1, cxx14::__lg(2));
+	EXPECT_EQ(1, cxx14::__lg(3));
+	EXPECT_EQ(2, cxx14::__lg(4));
+	EXPECT_EQ(7, cxx14::__lg(255));
+	EXPECT_EQ(8, cxx14::__lg(256));
+	EXPECT_EQ(10, cxx14::__lg(1024));
+
+	/* long 重载（内建 clzl 路径） */
+	EXPECT_EQ(0, cxx14::__lg(1L));
+	EXPECT_EQ(3, cxx14::__lg(8L));
+	EXPECT_EQ(10, cxx14::__lg(1024L));
+
+	/* 非 int/long 整型 → 模板兜底（GCC 6.4 的 long long 重载 C++98 等价路径） */
+	EXPECT_EQ(0, cxx14::__lg(static_cast<unsigned short>(1)));
+	EXPECT_EQ(3, cxx14::__lg(static_cast<unsigned short>(8)));
+	EXPECT_EQ(15, cxx14::__lg(static_cast<unsigned short>(65535)));
+}
