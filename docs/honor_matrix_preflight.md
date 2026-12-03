@@ -131,7 +131,7 @@ tools/cross_matrix/drive_matrix.sh --only honor --opts "" --dry-run
 1. **honor ssh 免密未配置**：`ssh -o BatchMode=yes honor@192.168.5.30` 返回
    `Permission denied (publickey,password)`；当前仅密码登录（`sshpass`）可用。
    `drive_matrix.sh` 使用 `BatchMode=yes` 且无密码通道 → **最终矩阵前需配置免密 key，
-   或把 `HONOR_SSH` 换成等价的 ssh 封装**，否则 honor 的 8 组会因 ssh 不可达被跳过/失败。
+   或把 `HONOR_SSH` 换成等价的 ssh 封装**，否则 honor 的 8 组会因 ssh 不可达而失败/跳过——该跳过是**运行失败记录，不是豁免**，必须修复连通性后重跑。
 2. **未验证 honor 上 run_group.py 的实际编译/运行**：本任务只做 dry-run/锁冒烟；
    库测试与矩阵未执行（符合任务边界）。honor 的 Python 3.12 / aarch64 编译器与 `run_group.py`
    兼容性、PRoot 下子进程/文件系统行为需在最终矩阵首次执行时观察。

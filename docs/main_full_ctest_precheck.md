@@ -1,5 +1,8 @@
 # 当前 main 本地全量 ctest 预检报告
 
+> **历史证据（非当前基线）**：本预检是 P39 时点（`551576e`）的历史结果。文中“登记豁免/跳过”等旧口径已废止；
+> 相关 FAIL-LIB 与降级项均为 **must_fix 缺陷**，当前门禁应 FAIL，修复归零后才恢复，不得登记豁免或跳过。
+
 > **性质：task-39 一次性全量预检（只跑一次，不重复、不跑矩阵）。**
 > 目的：最终全矩阵前，提前暴露多轮跨任务合并后的集成回归。
 > 本报告只记录真实执行结果并给失败分类；**不修改代码/测试**，修复由 task-26/task-27 决定。
@@ -138,7 +141,7 @@ test.cc:42               class Private { private: ~Private() = default; ... };
 | 测试问题？ | 否。测试源码已由 `run_gcc_tests.py` 机械适配为 C++98（`= default` 仅产生 `-Wc++11-extensions` 告警），源码本身 C++98 可表达 |
 | 配置/环境问题？ | 否。GCC 15.2.0 / Release / 编译与链接正常；除该项外 113/114 通过 |
 | 是否本轮合并新引入？ | **倾向既有已知降级，而非本轮合并回归**。仓库已有登记：`src/tests/gcc/fail_lib_repros/README.md`（`allocate_shared_private_dtor.cpp`）与 `src/README.md` 的 FAIL-LIB 已知清单均把 `shared_ptr/creation/private` 列为“allocate_shared 未走 allocator 的 construct/destroy（README 已知降级，LWG2070）”；静态对照：`allocator.hpp` 的 C++98 `destroy` 兜底自 `c435602` 起即存在，P32（`a92d045`）只是把 `construct/destroy` 家族收编进共享基类、未恢复成员 `destroy` 分派 → 该缺口在本轮合并前已在代码中 |
-| 门禁口径 | `gcc_tests` 是**有意门禁**：`FAIL-LIB>0` 即失败（README 明示）。因此当前 full ctest 必然 1 失败；这属于“已知降级未登记为跳过”的门禁口径问题，需 task-26/27 决策 |
+| 门禁口径 | `gcc_tests` 是**有意门禁**：`FAIL-LIB>0` 即失败（README 明示）。因此当前 full ctest 必然 1 失败；这属于**必须修复的缺陷**（不得登记为跳过/豁免）；修复归零前门禁应保持 FAIL |
 | 计数漂移 | `probe_docs.py` 的 `EXPECT_GCC` 仍期望 `(137, 71, 0, 32, 34)`，本次实测 `(137, 70, 1, 32, 34)`（FAIL-LIB 1）；probe_docs 计数项归 task-27/26 统一，本任务不改计数 |
 
 ### 4.3 复现命令（仅记录，本任务未重跑）
@@ -182,4 +185,4 @@ g++ -std=c++98 -I src/include src/tests/gcc/fail_lib_repros/allocate_shared_priv
 - 当前 main（`581e2c2`）本地全量 ctest：**113/114 通过，1 项失败（`gcc_tests`）**，总耗时 36.58 s。
 - 唯一失败集中在 `gcc_tests` 的 `shared_ptr/creation/private`（FAIL-LIB）：**代码（库）已知降级**（allocate_shared 未走 allocator 的 construct/destroy，LWG2070），非测试/配置/环境问题，静态对照倾向“既有降级”而非本轮合并新回归。
 - 其余所有 gtest/cross/门禁均通过，**未发现其它多轮合并后的集成回归**。
-- 该项由 task-26/task-27 决定修复或登记豁免；本任务只跑一次、未修改代码/测试、未跑矩阵。
+- 该项只能修复归零，**禁止登记豁免/跳过**；本任务只跑一次、未修改代码/测试、未跑矩阵。

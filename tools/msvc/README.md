@@ -11,9 +11,10 @@ MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 
 `src/tests/*.cpp` 里的 POSIX/pthread 并发自测可以原样在 cl 下构建（POSIX 门禁不
 受影响，见 `src/tests/msvc/README.md`）；库 TU（`libs.cpp`）不加该 include 路径。
 
-当前源码的基线结果见 [BASELINE.md](BASELINE.md)（历史 78 测试快照；task-27 后本矩阵只跑 **84 个公开模块测试** × x64/x86；其中
-§9 记录 thread 组完成 MSVC 适配后的最新实测：x64/x86 各 **71/80 编译通过**、
-**71/71 运行通过**）。
+当前基线结果**不要引用** [BASELINE.md](BASELINE.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
+本矩阵当前只跑 **84 个公开模块测试 × x64/x86**，当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
+当前 84 计数口径与 harness 自测见 `docs/msvc_preflight.md`，最近一次真实 MSVC 过滤矩阵结果见
+`docs/msvc_allocator_verify.md`（过滤矩阵，不是全量）。历史 78/80 时期结果（含失败）只能作为历史证据，不能当通过。
 
 ## 目录内容
 
@@ -23,8 +24,8 @@ MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 
 | `_run_exe.bat` | `run_one.bat` 的内部辅助：后台启动一个 exe、写 rc 文件、清 “running” 标记 |
 | `run_matrix.sh` | Linux 侧编排：ssh 同步源码 → x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
 | `analyze.py` | 解码日志（UTF-8，GB18030 兜底）、合并两架构结果、统计 top 错误、复制失败日志 |
-| `BASELINE.md` | 当前源码（未做 MSVC 适配）的基线统计与 Top 错误清单 |
-| `baseline/` | 基线证据文件（build/run 结果表、summary、top_errors、逐测试首错） |
+| `BASELINE.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 84 测试结果以矩阵新跑为准 |
+| `baseline/` | 历史快照原始证据（build/run 结果表、summary、top_errors、逐测试首错；非当前基线） |
 | `out/` | 每次运行的本地结果目录（`.gitignore` 忽略，不入库） |
 
 ## 环境前提
@@ -117,7 +118,7 @@ failed_logs/<arch>/   失败日志的 UTF-8 解码副本
 
 ## harness 自检（`--selftest`）
 
-真实库代码当前还编译不过（见 BASELINE），所以自检用一份**合成树**（桩
+真实库代码当前状态以 `tools/msvc/run_matrix.sh --strict` 的 84 测试新跑结果为准（BASELINE.md 只是历史证据，不能用来说明当前是否可编译）；自检用的是**合成树**（桩
 `libs.cpp` + `hello_pass` / `hello_rc3` / `hello_hang` 三个小测试）跑完整
 “编译→链接→运行→超时杀进程”链路：
 
@@ -163,5 +164,5 @@ call tools\msvc\run_one.bat x86 src out 300
 - MSVC 默认错误数超过 100 时会 `fatal error C1003` 停止；这类 TU 的真实错误数
   可能被截断，基线统计中已注明。
 - 并发/线程相关测试（`thread_test`、`mutex_test`、`condition_variable_test` 等
-  依赖 pthread 的用例）当前源码在 MSVC 上还不可用，属待适配范围（见 BASELINE
-  第 4 节）；harness 只如实记录编译/链接/运行结果。
+  依赖 pthread 的用例）在历史 78 测试基线下未适配（见 BASELINE 历史记录）；当前 84 测试矩阵
+  已包含这些用例，**结果以新跑矩阵为准**，历史失败不算通过、也不构成豁免。

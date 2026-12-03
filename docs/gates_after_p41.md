@@ -1,6 +1,10 @@
 # P41 修复后门禁与 allocator 布局复核（task-52）
 
-- 复核基线：`main = 46657a5`（P41 已合入；P41 提交 `20bfe13 "修复：分配器构造和析构优先使用分配器自身实现，并补回归测试"`）
+> **历史证据，非当前通过依据**：本报告记录 `main = 46657a5` 时点的门禁结果。当时 layer/api/cpd 通过依赖
+> allowlist/白名单；按当前零容忍规则，这些白名单项全部是 **must_fix 缺陷**，当前门禁应 **FAIL**，
+> 归零并删除 allowlist 机制后才恢复。下文 PASS 仅作历史证据，不得作为豁免依据。
+
+- 复核基线：`main = 46657a5`（P41 已合入；P41 提交 `20bfe13 "修复：分配器构造和析构优先使用分配器自身实现，并补回归测试"`）；历史证据，非当前基线
 - P41 前布局基线：`738f8a1`（即 `20bfe13^`，P41 之前的 main）
 - 工作树：`/tmp/platform-team/p52`（分支 `platform/p52`，干净）；只验证，未改库语义
 - 工具版本：g++ 15.2.0、clang-query 22.1.2、Python 3.14.4、PMD 7.28.0；均在最新 main 上实跑
@@ -14,17 +18,17 @@
 | 2 | platform_guard selftest | `python3 src/tools/platform_guard.py --selftest --gate` | **PASS**（11 项，FAIL 0；合成违规全部被检出） |
 | 3 | layout_guard | `python3 src/tools/check_layout.py --repo src` | **PASS**（L1–L7；132 头，两级公开面完整） |
 | 4 | test_include_guard | `python3 src/tools/check_test_includes.py --repo src` | **PASS**（375 条 include，允许 18 头，细粒度/detail 违规 0，detail 测试目录 0） |
-| 5 | layer_guard | `python3 src/tools/layer_guard.py --repo src --gate` | **PASS**（132 头，违规 2 均为白名单，未登记 0） |
+| 5 | layer_guard | `python3 src/tools/layer_guard.py --repo src --gate` | 历史 **PASS**（132 头，违规 2 在当时白名单）；**当前门禁应 FAIL 直到归零** |
 | 6 | layer_guard selftest | `python3 src/tools/layer_guard.py --selftest --gate` | **PASS**（合成违规 3/3 检出，8/8） |
-| 7 | api_guard | `python3 src/tools/api_guard.py --repo src` | **PASS**（门禁规则违规 0，白名单超限 0；clang-query AST 实跑） |
+| 7 | api_guard | `python3 src/tools/api_guard.py --repo src` | 历史 **PASS**（当时门禁规则违规 0、白名单超限 0）；report 级规则现为 must_fix |
 | 8 | api_guard selftest | `python3 src/tools/api_guard.py --repo src --selftest` | **PASS**（命中 4、允许 1，6/6） |
-| 9 | cpd_guard --gate | `python3 src/tools/cpd_guard.py --repo src --gate` | **PASS**：克隆组 785，actionable 10，**新增 actionable = 0**；白名单 10/10 组（7 entry） |
+| 9 | cpd_guard --gate | `python3 src/tools/cpd_guard.py --repo src --gate` | 历史 **PASS**（当时白名单 10/10 组/7 entry）；**7 entry/10 组现为 must_fix，当前门禁应 FAIL 直到归零** |
 | 10 | cpd_guard --selftest | `python3 src/tools/cpd_guard.py --repo src --selftest` | **PASS**（克隆组 5，排除 3，actionable 2；9/9） |
-| 11 | cpd 定向（container/memory/smart_ptr） | `cpd_guard --repo src --dirs 'src/include/cxx14/{container,memory,smart_ptr,detail/container,detail/memory}' --gate` | **PASS**：克隆组 119，actionable 9，**新增 actionable = 0**（提示：1 条白名单在定向范围内 0 命中，属信息项，不阻塞） |
+| 11 | cpd 定向（container/memory/smart_ptr） | 历史 `cpd_guard --repo src --dirs ... --gate` | 历史 **PASS**（当时白名单）；**白名单项现为 must_fix，当前门禁应 FAIL 直到归零** |
 
-cpd 机器可读报告：`/tmp/p52-evidence/cpd-gate.json` → `params={min_tokens:100, ignore_identifiers:True, ignore_literals:True}`，`groups_total=785`、`actionable_total=10`、`excluded_total=775`、`allowlisted=10`、**`new_actionable=0`**、`new_actionable_baseline=0`。
+cpd 历史机器可读报告：`/tmp/p52-evidence/cpd-gate.json` → `params={min_tokens:100, ignore_identifiers:True, ignore_literals:True}`，`groups_total=785`、`actionable_total=10`、`excluded_total=775`、`allowlisted=10`、**`new_actionable=0`**、`new_actionable_baseline=0`（**历史证据；allowlisted=10 现按 must_fix 处理，不得当通过依据**）。
 
-> 结论：P41 之后全部门禁 PASS；cpd 无新增 actionable 克隆（=0），layer/api 无未登记违规，layout 公开面未变。
+> 历史结论（P41 时点）：当时全部门禁 PASS（含白名单）；**按当前零容忍，layer/api/cpd 的白名单项均为 must_fix，当前门禁应 FAIL，归零后才恢复**。layout 公开面未变是历史事实。
 
 ## 2. allocator 公开类型布局 ABI 对照（P41 前 vs 当前）
 
@@ -84,7 +88,7 @@ cpd 机器可读报告：`/tmp/p52-evidence/cpd-gate.json` → `params={min_toke
 
 - **未跑全量 ctest、未跑矩阵**；仅跑上述 5 个定向既有测试与门禁脚本。
 - **未新增/删除测试**，未改库语义；`git status` 干净（本任务只新增本报告对应文档）。
-- 无门禁失败，因此**没有改任何 allowlist**（无需最小 allowlist 修补）。
+- 当时无门禁失败，因此没有改 allowlist；**按当前零容忍，既有 allowlist 机制本身必须删除，历史“无须修补”不再是可接受口径**。
 - P41 前→当前的头文件差异只有 `detail/container/allocator.hpp`、`detail/memory/allocator_traits.hpp`
   两文件（`git diff --stat 738f8a1..46657a5 -- src/include`）；其余为文档/快照 hash 同步，与 ABI 无关。
 
@@ -95,7 +99,5 @@ cpd 机器可读报告：`/tmp/p52-evidence/cpd-gate.json` → `params={min_toke
    预期不引入 ABI 差异，但未实测）。
 2. 控制块成员偏移来自 GCC `-fdump-lang-class` 编译期转储，非运行时探针；与既有
    `unique_ptr_layout_boundary_test`（运行时/编译期边界）互补。
-3. cpd 定向运行中 1 条白名单 entry 在扫描范围内 0 命中，属信息提示（代码已清零），不影响 PASS；
-   全仓库 cpd 门禁仍 10/10 组命中。
-4. 若后续再有 allocator 分派相关改动，应重跑本报告 §1/§2 命令；`--gate` 的基线以
-   `src/config/cpd_allowlist.json` 为准，当前 `new_actionable=0`。
+3. cpd 定向运行中 1 条白名单 entry 在扫描范围内 0 命中，属历史信息；**按当前零容忍，空/未命中白名单 entry 也要删除机制，不能视为通过依据**；全仓库 cpd 门禁仍 10/10 组命中（must_fix）。
+4. 若后续再有 allocator 分派相关改动，应重跑本报告 §1/§2 命令；`--gate` 不得以 `cpd_allowlist.json` 作为通过基线——该文件是 must_fix 缺陷清单，归零后必须删除 allowlist 机制。

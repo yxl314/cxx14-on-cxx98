@@ -224,7 +224,7 @@
 | `CXX14_PLATFORM_NO_POSIX` | 未定义 | 强制走非 POSIX 退化分支（在 POSIX 机器上测退化路径） |
 | `CXX14_FORCE_LOCK_BACKEND` | 未定义 | 强制锁池后端；此时必须整体接管 smart_ptr 控制块的 `__atomic_*` token |
 | `CXX14_ABI_GNU_HOST_EP` | 1（GNU 路径；libc++abi 分支固定 0） | Itanium ABI **原语层**（`detail/platform/abi/itanium.hpp`）的 GNU 运行库托管模式：绑定宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（默认开，旧新运行库通用）。设 0 回退「按 GCC 6.4 内部布局自管引用计数」的旧原语实现（研究/对照用；GCC 4.x 运行库上不安全）。属 ABI 原语实现选择，与公开壳无关 |
-| `CXX14_OLD_CPP_ABI` | 未定义 | 仅测试用：配合 `-DCXX14_ABI_GNU_HOST_EP=0` 的旧原语回退配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（旧原语在 GCC 4.x 运行库上 UAF）；托管模式（默认）下**无需**该宏 |
+| `CXX14_OLD_CPP_ABI` | 未定义 | **历史兼容宏（属 must_fix 缺陷，不是豁免）**：配合 `-DCXX14_ABI_GNU_HOST_EP=0` 的旧原语回退配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（旧原语在 GCC 4.x 运行库上 UAF）；托管模式（默认）下无需该宏。必须修复旧 ABI UAF 或删除旧回退路径后移除跳过，不得登记为豁免 |
 
 exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_exception` 一个壳（`error/exception.hpp`）；壳内所有操作经 `exception_ptr_ops<platform_id>` 分派到当前 EH ABI 后端。`detail/platform/abi/itanium.hpp`、`abi/msvc.hpp` 只保留 ABI 布局/符号与 `exception_ptr_abi_*` 原语、`exception_ptr_abi_storage` 存储适配，**不再定义公共类**（MSVC 旧重复公开类已删除）。
 
