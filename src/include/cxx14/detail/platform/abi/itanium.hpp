@@ -453,6 +453,22 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 // 归一化为 CXX14_ABI_ASM_SYMBOL / CXX14_ABI_THIS_CALL / CXX14_ABI_SRET_CALLEE_POPS。
 // 因此无需知道宿主内部类型名/布局，只依赖其导出的带版本 ABI 符号。
 // ---------------------------------------------------------------------------
+#if defined(__aarch64__)
+/* AAPCS64 的间接返回地址在 x8，而不是第一个整型参数。声明一个带非平凡
+   析构的 8 字节返回类型，强制编译器按 sret 调用宿主 current_exception；
+   宿主把 std::exception_ptr 的单指针表示写入该缓冲。 */
+struct __host_exception_ptr_return
+{
+  void *__ptr;
+  __host_exception_ptr_return() : __ptr(0) { }
+  __host_exception_ptr_return(const __host_exception_ptr_return& __o)
+      : __ptr(__o.__ptr) { }
+  ~__host_exception_ptr_return() { }
+};
+__host_exception_ptr_return
+__host_current_exception()
+  __asm__(CXX14_ABI_ASM_SYMBOL("_ZSt17current_exceptionv"));
+#else
 #if defined(__i386__) && !defined(_WIN32) && (defined(__GNUC__) || defined(__clang__))
 /* i386 SysV：返回非平凡类的函数由**被调用方**弹出隐藏返回指针
    （libstdc++.so 的 current_exception 以 ret $4 返回）。这里必须用
@@ -463,6 +479,7 @@ CXX14_ABI_SRET_CALLEE_POPS
 void
 __host_current_exception(void *__ret)
   __asm__(CXX14_ABI_ASM_SYMBOL("_ZSt17current_exceptionv"));
+#endif
 
 void
 __host_rethrow_exception(void *__ep)
@@ -596,7 +613,13 @@ exception_ptr_abi_current(void *__storage) throw()
 #if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
   // 托管模式：宿主 current_exception 的 sret 缓冲即 storage（exception_ptr
   // 对象地址；宿主 exception_ptr 与本体同为单 void* 存储）。
+#if defined(__aarch64__)
+  ::cxx14::detail::exception::__host_exception_ptr_return __ret =
+    ::cxx14::detail::exception::__host_current_exception();
+  *static_cast<void **>(__storage) = __ret.__ptr;
+#else
   ::cxx14::detail::exception::__host_current_exception(__storage);
+#endif
 #else
   // 运行库的 ::__cxxabiv1::__cxa_get_globals() 只以 ABI 前置声明暴露；本库
   // 内部同名 struct 与 ABI 布局逐字一致，故做布局等价的指针转换后读取
