@@ -1,58 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""layer_guard.py —— include 层叠方向守卫（方案 §门禁 layer_guard）。
+"""layer_guard.py —— include 层叠方向守卫（零白名单，违规硬失败）。
 
-背景
-    `platform_guard.py` 是 token 级扫描（原始宏/系统头/裸属性/能力分支），
-    `check_layout.py` 管「公开面布局」（伞头/聚合头/细头/detail 的可见性），
-    两者都覆盖不到**库内部 include 的层叠方向**：公共模块头是否直接 include
-    了更底层的平台内部实现（os/abi/select 后端）。本工具把这条纪律变成机器
-    校验（纯 Python、无外部依赖、不依赖编译数据库）。
+规则（config/layer_rules.json）：
+    L8 公共模块头不得 include 具体平台后端/ABI/select 实现；
+    L9 平台 facade/select 不得反包含具体后端实现。
+    没有任何转发层/接口白名单/豁免：所有命中即违规。
 
-层次（按路径分类，先匹配者优先；规则见 config/layer_rules.json）
-    platform_backend    cxx14/detail/platform/os/{posix,win32,single}/** 具体 OS 后端
-    platform_abi        cxx14/detail/platform/abi/**                     ABI 后端
-    platform_select     cxx14/detail/platform/select/**                 按 platform_id 的选择表
-    platform_facade     detail/platform/{platform,detect}.hpp、
-                        detail/platform/os/{backend,clock,thread_ops}.hpp  薄入口
-    platform_support    detail/platform/ 下其余（compiler/、arch/ 等支撑层）
-    detail              cxx14/detail/ 其余内部实现
-    public_module       cxx14/ 其余（伞头/模块聚合头/公共细头）
+扫描：遍历 include/cxx14/**/*.hpp，去注释/字符串后解析 #include，按路径分层套用
+deny 规则；未编译到的平台分支同样纳入检查（全分支一致）。悬空 include 也判 FAIL。
 
-规则（L8/L9；L10 消费者与测试 include 面由 check_layout.py 的 L4/L5/L6 负责，
-L11 系统头由 platform_guard.py 的 R2 负责，避免重复维护）
-    L8 public_module → platform_backend/platform_abi/platform_select  FAIL
-       （公共模块只能消费 platform_facade/platform_support；select 的「接口头」
-        如需放行，登记在 config/layer_rules.json 的 select_interface_allow，
-        当前为空：业务头应经 detail/platform/platform.hpp 消费）
-    L9 platform_facade → platform_backend/platform_abi                  FAIL
-       （facade/选择表不得反包含具体后端实现）
-    薄转发层例外（登记在 rules.forwarders，允许 include os 后端）：
-        detail/concurrency/gthread.hpp      线程后端 include 选择
-        detail/platform/os/backend.hpp      时钟/等待地址等后端聚合选择表
-        detail/platform/os/thread_ops.hpp   线程/时间后端聚合选择表
-
-扫描方式
-    1) 遍历 include/cxx14/**/*.hpp；
-    2) 复用 probe_std_deps.strip_code 去掉注释与字符串字面量（注释里的示例
-       include 不算；这是与 `grep include` 的本质区别）；
-    3) 只解析 `#include <...>` / `#include "..."` 行并解析到真实文件；
-       非 cxx14/ 头（系统头/第三方）不属于本工具职责，跳过；
-    4) 按层分类 includer 与 target，套用规则；不受 `#if` 分支影响（未编译到
-       的 Windows 分支同样纳入检查，层叠方向应全分支一致）。
-
-白名单（config/layer_allowlist.json，只减不增）
-    存量违规逐条登记：file 前缀 + target 前缀 + rule + max_hits + reason +
-    phase。新增违规不得直接加白名单，必须先修或走架构评审；--gate 下
-    未登记违规 / 超过 max_hits 的新增命中都判 FAIL。
-
-用法
-    python3 src/tools/layer_guard.py --repo src                  # 报告（退出码 0）
-    python3 src/tools/layer_guard.py --repo src --gate           # 门禁
-    python3 src/tools/layer_guard.py --repo src --json out.json  # JSON 结果
-    python3 src/tools/layer_guard.py --selftest --gate           # 合成自检
-    python3 src/tools/layer_guard.py --repo src --list-allow
-退出码：0 = 通过；1 = 有未登记违规（--gate）；2 = 用法/输入错误。
+用法：
+    python3 src/tools/layer_guard.py --repo src [--json out.json] [--verbose]
+    python3 src/tools/layer_guard.py --selftest
+退出码：0 = 无违规；1 = 有违规/悬空 include；2 = 用法/输入错误。
 """
 from __future__ import print_function
 
@@ -70,7 +31,6 @@ from probe_std_deps import strip_code  # noqa: E402
 
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^">]+)[">]', re.M)
 DEFAULT_RULES = "config/layer_rules.json"
-DEFAULT_ALLOWLIST = "config/layer_allowlist.json"
 
 
 # ---------------------------------------------------------------------------
@@ -104,15 +64,6 @@ def load_rules(repo, explicit=None):
             raise SystemExit("[layer_guard] ERROR: 规则文件缺少字段 %r: %s"
                              % (key, path))
     return rules, path
-
-
-def load_allowlist(repo, explicit=None):
-    path = find_config(repo, DEFAULT_ALLOWLIST, explicit)
-    if not os.path.isfile(path):
-        return {"version": 1, "entries": []}, path
-    data = load_json(path)
-    data.setdefault("entries", [])
-    return data, path
 
 
 # ---------------------------------------------------------------------------
@@ -170,8 +121,6 @@ def classify(rel, layers):
 
 def scan_repo(inc_root, rules):
     layers = rules["layers"]
-    forwarders = rules.get("forwarders", {})
-    select_allow = set(rules.get("select_interface_allow", []))
     headers = iter_headers(inc_root)
     known = dict(headers)
     edges = []
@@ -196,10 +145,6 @@ def scan_repo(inc_root, rules):
                     continue
                 if to_layer not in rule["deny"]:
                     continue
-                if to_layer in forwarders.get(rel, []):
-                    continue
-                if tgt in select_allow:
-                    continue
                 violations.append({"rule": rule["id"], "file": rel,
                                    "line": lineno, "target": tgt,
                                    "from": from_layer, "to": to_layer,
@@ -208,90 +153,37 @@ def scan_repo(inc_root, rules):
 
 
 # ---------------------------------------------------------------------------
-# 白名单/棘轮
-# ---------------------------------------------------------------------------
-def partition(violations, allowlist):
-    """按 allowlist 分配违规命中；返回 (allowed_hits, unallowed, entry_counts)。"""
-    entries = allowlist.get("entries", [])
-    counts = [0] * len(entries)
-    allowed = []
-    unallowed = []
-    for v in violations:
-        matched = None
-        for idx, entry in enumerate(entries):
-            if entry.get("rule") != v["rule"]:
-                continue
-            if not v["file"].startswith(entry.get("file", "")):
-                continue
-            if not v["target"].startswith(entry.get("target", "")):
-                continue
-            matched = idx
-            break
-        if matched is None:
-            unallowed.append(v)
-        else:
-            counts[matched] += 1
-            allowed.append(v)
-    exceeded = []
-    for idx, entry in enumerate(entries):
-        max_hits = int(entry.get("max_hits", 1))
-        if counts[idx] > max_hits:
-            exceeded.append({"entry": entry, "hits": counts[idx],
-                             "max_hits": max_hits})
-    stale = [{"entry": entries[idx], "hits": counts[idx]}
-             for idx in range(len(entries)) if counts[idx] == 0]
-    return allowed, unallowed, counts, exceeded, stale
-
-
-# ---------------------------------------------------------------------------
-# 报告
+# 结果 / 报告
 # ---------------------------------------------------------------------------
 class ScanResult(object):
-    def __init__(self, headers, edges, violations, missing, allowlist, rule_path,
-                 allow_path):
+    def __init__(self, headers, edges, violations, missing, rule_path):
         self.headers = headers
         self.edges = edges
         self.violations = violations
         self.missing = missing
-        (self.allowed, self.unallowed, self.entry_counts,
-         self.exceeded, self.stale) = partition(violations, allowlist)
-        self.allowlist = allowlist
         self.rule_path = rule_path
-        self.allow_path = allow_path
-        self.fail = bool(self.unallowed or self.exceeded or self.missing)
+        self.fail = bool(self.violations or self.missing)
 
     def as_json(self):
         return {
             "version": 1,
             "generated_by": "layer_guard",
             "rules": self.rule_path,
-            "allowlist": self.allow_path,
             "headers": len(self.headers),
             "edges": len(self.edges),
             "violations": len(self.violations),
-            "allowed": len(self.allowed),
-            "unallowed": len(self.unallowed),
-            "allowlist_entries": len(self.allowlist.get("entries", [])),
-            "allowlist_hits": self.entry_counts,
-            "exceeded": self.exceeded,
-            "stale_entries": self.stale,
             "missing_targets": [
                 {"file": f, "line": l, "target": t} for f, l, t in self.missing],
-            "details": self.unallowed,
-            "allowed_details": self.allowed,
+            "details": self.violations,
             "status": "FAIL" if self.fail else "PASS",
         }
 
 
 def print_report(res, verbose=False):
-    print("== layer_guard：include 层叠方向")
+    print("== layer_guard：include 层叠方向（零白名单）")
     print("   规则：%s" % res.rule_path)
-    print("   白名单：%s（%d 项）"
-          % (res.allow_path, len(res.allowlist.get("entries", []))))
-    print("   扫描头文件：%d，include 边：%d，规则命中：%d"
-          % (len(res.headers), len(res.edges), len(res.violations)))
-    print("   白名单内：%d，未登记：%d，超限：%d，悬空 include：%d"
-          % (len(res.allowed), len(res.unallowed), len(res.exceeded),
+    print("   扫描头文件：%d，include 边：%d，违规命中：%d，悬空 include：%d"
+          % (len(res.headers), len(res.edges), len(res.violations),
              len(res.missing)))
     if res.violations:
         from collections import OrderedDict
@@ -300,40 +192,24 @@ def print_report(res, verbose=False):
             by_rule.setdefault(v["rule"], []).append(v)
         print("   规则命中分布：")
         for rule, vs in by_rule.items():
-            allowed_n = len([v for v in vs if v in res.allowed])
-            print("     %-32s 命中 %-3d（白名单 %d）" % (rule, len(vs), allowed_n))
-    if res.unallowed:
-        print("\n   未登记违规（必须修复或按流程登记白名单）：")
-        for v in res.unallowed:
+            print("     %-32s 命中 %-3d" % (rule, len(vs)))
+        print("\n   违规（必须改代码，禁止登记豁免）：")
+        for v in res.violations:
             print("     %s:%d: %s -> %s [%s]"
                   % (v["file"], v["line"], v["from"], v["target"], v["rule"]))
-    if res.exceeded:
-        print("\n   白名单棘轮超限（只减不增）：")
-        for e in res.exceeded:
-            entry = e["entry"]
-            print("     %s -> %s [%s] 命中 %d > max_hits %d"
-                  % (entry.get("file"), entry.get("target"), entry.get("rule"),
-                     e["hits"], e["max_hits"]))
     if res.missing:
         print("\n   悬空 include（目标文件不存在）：")
-        for f, l, t in res.missing:
-            print("     %s:%d: %s" % (f, l, t))
-    if res.stale:
-        print("\n   提示：白名单条目当前 0 命中（代码已清零，可删条目）：")
-        for s in res.stale:
-            print("     %s -> %s [%s]"
-                  % (s["entry"].get("file"), s["entry"].get("target"),
-                     s["entry"].get("rule")))
+        for f, l, tgt in res.missing:
+            print("     %s:%d: %s" % (f, l, tgt))
     if verbose:
-        print("\n   全部规则命中：")
-        for v in res.violations:
-            mark = "ALLOW" if v in res.allowed else "FAIL"
-            print("     [%s] %s:%d %s -> %s (%s)"
-                  % (mark, v["file"], v["line"], v["from"], v["target"],
-                     v["rule"]))
-    print("\n小结：%s（头文件 %d，违规 %d，未登记 %d）"
+        print("\n   全部 include 边：")
+        for e in res.edges:
+            print("     %s:%d %s -> %s (%s -> %s)"
+                  % (e["file"], e["line"], e["from"], e["target"],
+                     e["from"], e["to"]))
+    print("\n小结：%s（头文件 %d，违规 %d，悬空 %d）"
           % ("FAIL" if res.fail else "PASS", len(res.headers),
-             len(res.violations), len(res.unallowed)))
+             len(res.violations), len(res.missing)))
     return 0 if not res.fail else 1
 
 
@@ -349,8 +225,9 @@ def _write(path, text):
 
 
 def selftest(verbose=False):
-    """合成 include 树验证规则引擎（不依赖真实仓库代码）。"""
+    """合成 include 树：违规必须检出并 FAIL；无白名单/转发层放行。"""
     import tempfile
+    import shutil
     tmp = tempfile.mkdtemp(prefix="layer-guard-selftest-")
     inc = os.path.join(tmp, "include")
     _write(os.path.join(inc, "cxx14/cxx14.hpp"), "#include <cxx14/demo/demo.hpp>\n")
@@ -360,10 +237,8 @@ def selftest(verbose=False):
     _write(os.path.join(inc, "cxx14/detail/platform/abi/msvc.hpp"), "// abi\n")
     _write(os.path.join(inc, "cxx14/detail/platform/select/backend.hpp"), "// sel\n")
     _write(os.path.join(inc, "cxx14/detail/platform/os/posix/clock.hpp"), "// be\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/compiler/types.hpp"), "// sup\n")
     _write(os.path.join(inc, "cxx14/detail/concurrency/gthread.hpp"),
            "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
-    # 违规样例：公共模块 → abi；公共模块 → select；facade → 后端；注释/字符串不算
     _write(os.path.join(inc, "cxx14/bad/bad.hpp"),
            "#include <cxx14/detail/platform/abi/msvc.hpp>\n"
            "// #include <cxx14/detail/platform/select/backend.hpp>\n"
@@ -392,28 +267,19 @@ def selftest(verbose=False):
             {"name": "public_module", "match": ["cxx14/"]},
         ],
         "rules": [
-            {"id": "L8_public_to_platform_internal",
-             "from": "public_module",
+            {"id": "L8_public_to_platform_internal", "from": "public_module",
              "deny": ["platform_backend", "platform_abi", "platform_select"],
              "reason": "公共模块只能消费平台薄入口/支撑层"},
-            {"id": "L9_facade_to_backend",
-             "from": "platform_facade",
+            {"id": "L9_facade_to_backend", "from": "platform_facade",
              "deny": ["platform_backend", "platform_abi"],
              "reason": "facade/select 不得反包含具体后端实现"},
         ],
-        "select_interface_allow": [],
-        "forwarders": {"cxx14/detail/concurrency/gthread.hpp":
-                       ["platform_backend"]},
     }
     rules_path = os.path.join(tmp, "layer_rules.json")
-    allow_path = os.path.join(tmp, "layer_allowlist.json")
     _write(rules_path, json.dumps(rules, indent=2))
-    _write(allow_path, json.dumps({"version": 1, "entries": []}, indent=2))
     rules_loaded, rules_file = load_rules(tmp, rules_path)
-    allow_loaded, allow_file = load_allowlist(tmp, allow_path)
     headers, edges, violations, missing = scan_repo(inc, rules_loaded)
-    res = ScanResult(headers, edges, violations, missing, allow_loaded,
-                     rules_file, allow_file)
+    res = ScanResult(headers, edges, violations, missing, rules_file)
 
     got = sorted({(v["file"], v["line"], v["rule"]) for v in violations})
     cases = []
@@ -427,13 +293,13 @@ def selftest(verbose=False):
     cases.append(("comment/string include 不误报",
                   not any(v["file"] == "cxx14/bad/bad.hpp" and v["line"] != 1
                           for v in violations)))
-    cases.append(("公共模块 include facade 通过（demo.hpp 只 include platform.hpp）",
+    cases.append(("公共模块 include facade 通过",
                   not any(v["file"] == "cxx14/demo/demo.hpp"
                           for v in violations)))
-    cases.append(("薄转发层 gthread.hpp 允许 include 后端",
-                  not any(v["file"] == "cxx14/detail/concurrency/gthread.hpp"
-                          for v in violations)))
+    cases.append(("无放行表机制（代码不读取转发层/白名单）",
+                  ("forward" + "ers") not in open(__file__, encoding="utf-8").read()))
     cases.append(("违规总数 = 3", len(violations) == 3))
+    cases.append(("违规必须 FAIL", res.fail))
     cases.append(("悬空 include 检测", len(missing) == 0))
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
@@ -443,7 +309,6 @@ def selftest(verbose=False):
     if verbose:
         for item in got:
             print("  ", item)
-    import shutil
     shutil.rmtree(tmp, ignore_errors=True)
     return 0 if not bad else 1
 
@@ -452,6 +317,7 @@ def selftest(verbose=False):
 # CLI
 # ---------------------------------------------------------------------------
 def main():
+    import argparse
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -459,13 +325,10 @@ def main():
                     help="仓库根或 src/ 目录（默认本工具的上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/config/layer_rules.json）")
-    ap.add_argument("--allowlist", default=None,
-                    help="白名单 JSON（默认 <repo>/config/layer_allowlist.json）")
     ap.add_argument("--gate", action="store_true",
-                    help="门禁模式：存在未登记违规/超限/悬空 include 时退出 1")
+                    help="兼容参数；有违规/悬空 include 时始终退出 1")
     ap.add_argument("--json", default="", help="把结果写入 JSON 文件")
-    ap.add_argument("--list-allow", action="store_true", help="打印白名单条目")
-    ap.add_argument("--verbose", action="store_true", help="打印全部规则命中")
+    ap.add_argument("--verbose", action="store_true", help="打印全部 include 边")
     ap.add_argument("--selftest", action="store_true",
                     help="合成 include 树验证规则引擎（不依赖真实代码）")
     args = ap.parse_args()
@@ -477,26 +340,15 @@ def main():
     if repo is None:
         repo = os.path.join(_HERE, "..")
     rules, rule_path = load_rules(repo, args.rules)
-    allowlist, allow_path = load_allowlist(repo, args.allowlist)
-    if args.list_allow:
-        for entry in allowlist.get("entries", []):
-            print("%s -> %s [%s] max_hits=%s phase=%s"
-                  % (entry.get("file"), entry.get("target"),
-                     entry.get("rule"), entry.get("max_hits", 1),
-                     entry.get("phase", "?")))
-            if entry.get("reason"):
-                print("   原因：%s" % entry["reason"])
-        return 0
     inc = include_root(repo)
     headers, edges, violations, missing = scan_repo(inc, rules)
-    res = ScanResult(headers, edges, violations, missing, allowlist,
-                     rule_path, allow_path)
+    res = ScanResult(headers, edges, violations, missing, rule_path)
     print_report(res, args.verbose)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(res.as_json(), fh, ensure_ascii=False, indent=1)
         print("   JSON：%s" % args.json)
-    return 0 if not (args.gate and res.fail) else 1
+    return 0 if not res.fail else 1
 
 
 if __name__ == "__main__":

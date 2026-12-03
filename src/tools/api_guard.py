@@ -1,52 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""api_guard.py —— 底层 API 调用层守卫（方案 §门禁 api_guard）。
+"""api_guard.py —— 底层 API 调用层守卫（零白名单，违规硬失败）。
 
-背景
-    `platform_guard.py` 是 token 级扫描，看不到「函数调用」；`layer_guard.py`
-    管 include 层叠，也看不到正常调用。本工具用 **Clang AST（clang-query）**
-    检查公共头 / 非后端代码是否直接调用底层 API：
-        gettimeofday / clock_gettime / nanosleep        （平台时钟）
-        pthread_* / __gthread_*                          （线程原语）
-        __cxa_* / __cxxabiv1::*                          （异常 ABI）
-        std::__addressof / std::__allocate_guarded       （宿主内部设施）
-        now_realtime_ns / now_wall_ns / now_monotonic_ns （后端时钟直连）
-        __builtin_abort                                  （编译器内建直连）
-        Sleep / QueryPerformanceCounter / GetSystemTimeAsFileTime（Win32）
+用 Clang AST（clang-query）检查公共头/业务代码是否直接调用底层 API：
+gettimeofday/clock_gettime/nanosleep、pthread_*/__gthread_*、__cxa_*、
+std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 API。
 
-工作方式
-    1) 生成代表性 probe TU（默认伞头 <cxx14/cxx14.hpp>；--tu modules 时再加
-       每个模块聚合头），避免「未被 include 的头不进 AST」；
-    2) 对每条规则用 clang-query 执行 matcher：
-         match <matcher>  probe.cpp -- -std=c++98 -I <include> -fsyntax-only
-       解析 `file:line:col: note: "root" binds here` 得到调用位置；
-    3) 只保留落在本库 cxx14 头 / probe TU 的命中（系统头/libstdc++ 内部不分析）；
-    4) 按规则 allowed 前缀判定「允许位置」；其余为违规；
-    5) 门禁规则（rules[].gate=true）的违规必须被 config/api_allowlist.json
-       登记（file 前缀 + rule + max_hits，只减不增），否则 --gate FAIL；
-       gate=false 的规则只报告（当前带高噪声/待收敛口径，如 __gthread_*、
-       __builtin_abort）。
+口径（零容忍）：
+  * 没有任何白名单 / 豁免 / 已知降级参数与分支；所有规则一律作为门禁规则。
+  * 所有权按**路径规则**表达：rule.owner_paths 是该底层 API 唯一允许出现的目录
+    子树（例如 detail/platform/os/**），不是 per-file 例外；命中不在 owner_paths
+    即违规，门禁退出码非 0。
+  * platform 限定的规则（如 Win32 符号）必须由对应平台 job 覆盖；当前平台 AST
+    看不到时判 **未覆盖 = FAIL**，绝不 PASS。
+  * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
 
-规则口径
-    - 先报告、稳定后 gate：除 os/abi/backend/std::__addressof 等低噪声规则外，
-      其余规则默认 gate=false（见 config/api_rules.json 的 gate 字段）；
-    - Win32 符号只在 Windows 分支编译得到，Linux AST 上看不到；报告注明
-      「平台受限，需 Windows job 启用」，不算通过；
-    - `__builtin_abort` 经由 CXX14_BUILTIN_ABORT() 宏展开时 AST 位置指向使用点，
-      AST 无法区分「宏包装 vs 直接调用」，因此该规则先报告不阻塞。
-
-SKIP 条件
-    找不到 clang-query（或 --clang-query 不可执行）时：打印醒目 SKIP 并退出 0
-    （JSON status=skipped / gate_status=skip），**不静默通过**；CI 需要严格时加
-    --require-tool（缺失工具退出 2）。平台受限符号在报告中标 SKIP-PLATFORM。
-
-用法
-    python3 src/tools/api_guard.py --repo src               # 报告（退出码 0）
-    python3 src/tools/api_guard.py --repo src --gate        # 门禁
-    python3 src/tools/api_guard.py --repo src --json out.json
-    python3 src/tools/api_guard.py --selftest               # 合成自检
-    python3 src/tools/api_guard.py --repo src --tu modules  # 追加模块聚合头 probe
-退出码：0 = 通过/报告完成；1 = --gate 有未登记违规；2 = 用法/输入错误。
+用法：
+    python3 src/tools/api_guard.py --repo src [--json out.json] [--verbose]
+    python3 src/tools/api_guard.py --repo src --selftest
+退出码：0 = 无违规且平台覆盖完整；1 = 有违规/未覆盖平台；2 = 环境或用法错误。
 """
 from __future__ import print_function
 
@@ -60,7 +32,6 @@ import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_RULES = "config/api_rules.json"
-DEFAULT_ALLOWLIST = "config/api_allowlist.json"
 TIMEOUT_QUERY = 240
 
 
@@ -91,15 +62,6 @@ def load_rules(repo, explicit=None):
     for key in ("rules",):
         if key not in data:
             raise SystemExit("[api_guard] ERROR: 规则文件缺少 %r: %s" % (key, path))
-    return data, path
-
-
-def load_allowlist(repo, explicit=None):
-    path = find_config(repo, DEFAULT_ALLOWLIST, explicit)
-    if not os.path.isfile(path):
-        return {"version": 1, "entries": []}, path
-    data = load_json(path)
-    data.setdefault("entries", [])
     return data, path
 
 
@@ -222,15 +184,14 @@ def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
                         continue
                     results.append({
                         "rule": rule["id"],
-                        "gate": bool(rule.get("gate", False)),
                         "query": query.get("label", ""),
                         "probe": probe_name,
                         "kind": kind,
                         "file": rel,
                         "line": lineno,
                         "col": col,
-                        "allowed": any(rel.startswith(p)
-                                       for p in rule.get("allowed", [])),
+                        "owned": any(rel.startswith(p)
+                                     for p in rule.get("owner_paths", [])),
                         "reason": rule.get("reason", ""),
                     })
     # 去重：同一规则 + 文件 + 行 + 列 + probe（不同 query 可能重复命中）
@@ -245,145 +206,86 @@ def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
     return unique
 
 
-def apply_allowlist(hits, allowlist):
-    entries = allowlist.get("entries", [])
-    counts = [0] * len(entries)
-    allowed = []
-    unallowed = []
-    reported = []
-    for hit in hits:
-        if hit["allowed"]:
-            continue
-        if not hit["gate"]:
-            # gate=false 的规则只报告，不参与门禁 FAIL
-            reported.append(hit)
-            continue
-        matched = None
-        for idx, entry in enumerate(entries):
-            if entry.get("rule") != hit["rule"]:
-                continue
-            if not hit["file"].startswith(entry.get("file", "")):
-                continue
-            matched = idx
-            break
-        if matched is None:
-            unallowed.append(hit)
-        else:
-            counts[matched] += 1
-            allowed.append(hit)
-    exceeded = []
-    for idx, entry in enumerate(entries):
-        max_hits = int(entry.get("max_hits", 1))
-        if counts[idx] > max_hits:
-            exceeded.append({"entry": entry, "hits": counts[idx],
-                             "max_hits": max_hits})
-    stale = [{"entry": entries[idx], "hits": counts[idx]}
-             for idx in range(len(entries)) if counts[idx] == 0]
-    gate_fail = bool(unallowed or exceeded)
-    return allowed, unallowed, reported, counts, exceeded, stale, gate_fail
+def classify_hits(hits):
+    """返回 (owned, violations)；owned = 命中位于规则声明的 owner_paths。"""
+    owned = [h for h in hits if h["owned"]]
+    violations = [h for h in hits if not h["owned"]]
+    return owned, violations
 
 
-# ---------------------------------------------------------------------------
-# 报告
-# ---------------------------------------------------------------------------
-def print_report(hits, allowlist_result, rules, rules_path, allow_path,
-                 tu_mode, allow_entry_count, verbose=False):
-    allowed, unallowed, reported, counts, exceeded, stale, gate_fail = \
-        allowlist_result
+def uncovered_rules(rules):
+    """platform 限定规则若当前平台不在覆盖列表内，返回未覆盖规则列表。"""
+    import platform as _platform
+    cur = "windows" if _platform.system().lower() == "windows" else "posix"
+    out = []
+    for rule in rules["rules"]:
+        plats = rule.get("platforms")
+        if plats and cur not in [p.lower() for p in plats]:
+            out.append(rule)
+    return out
+
+
+def print_report(hits, owned, violations, uncovered, rules, rules_path,
+                 tu_mode, verbose=False):
     by_rule = {}
     for hit in hits:
         by_rule.setdefault(hit["rule"], []).append(hit)
-    print("== api_guard：底层 API 调用层（Clang AST/clang-query）")
+    print("== api_guard：底层 API 调用层（Clang AST/clang-query，零白名单）")
     print("   规则：%s" % rules_path)
-    print("   白名单：%s（%d 项）" % (allow_path, allow_entry_count))
     print("   probe TU 模式：%s" % tu_mode)
-    print("   规则数：%d，命中总数：%d，允许位置：%d，白名单内：%d，"
-          "门禁未登记：%d，报告规则命中：%d"
-          % (len(rules["rules"]), len(hits),
-             len([h for h in hits if h["allowed"]]), len(allowed),
-             len(unallowed), len(reported)))
+    print("   规则数：%d，命中总数：%d，路径所有权内：%d，违规：%d，未覆盖平台规则：%d"
+          % (len(rules["rules"]), len(hits), len(owned), len(violations),
+             len(uncovered)))
     print("\n   规则明细：")
     for rule in rules["rules"]:
         rhits = by_rule.get(rule["id"], [])
-        r_allowed = [h for h in rhits if h["allowed"]]
-        r_denied = [h for h in rhits if not h["allowed"]]
-        gate = "GATE" if rule.get("gate") else "report"
-        print("     %-24s %-7s 命中 %-3d 允许位置 %-3d 违规 %-3d  %s"
-              % (rule["id"], gate, len(rhits), len(r_allowed), len(r_denied),
+        bad = [h for h in rhits if not h["owned"]]
+        owner = ",".join(rule.get("owner_paths", [])) or "-"
+        print("     %-24s 命中 %-3d 违规 %-3d owner=%s  %s"
+              % (rule["id"], len(rhits), len(bad), owner,
                  rule.get("symbol", "")))
     if verbose:
         print("\n   全部命中：")
         for hit in hits:
-            mark = "ALLOW" if hit["allowed"] else "HIT"
+            mark = "OWN" if hit["owned"] else "HIT"
             print("     [%s] %s:%d:%d (%s) %s"
                   % (mark, hit["file"], hit["line"], hit["col"],
                      hit["rule"], hit["query"]))
-    if reported:
-        print("\n   报告规则命中（gate=false，不阻塞；稳定后再评估转 gate）：")
-        for hit in reported:
-            print("     %s:%d:%d [%s] %s"
-                  % (hit["file"], hit["line"], hit["col"], hit["rule"],
-                     hit["query"]))
-    if unallowed:
-        print("\n   未登记违规（门禁规则）：")
-        for hit in unallowed:
+    if violations:
+        print("\n   违规（不存在任何登记/豁免通道，必须改代码）：")
+        for hit in violations:
             print("     %s:%d:%d [%s] %s"
                   % (hit["file"], hit["line"], hit["col"], hit["rule"],
                      hit["reason"]))
-    if exceeded:
-        print("\n   白名单棘轮超限（只减不增）：")
-        for item in exceeded:
-            entry = item["entry"]
-            print("     %s [%s] 命中 %d > max_hits %d"
-                  % (entry.get("file"), entry.get("rule"), item["hits"],
-                     item["max_hits"]))
-    if stale:
-        print("\n   提示：白名单条目当前 0 命中（可删）：")
-        for item in stale:
-            print("     %s [%s]" % (item["entry"].get("file"),
-                                    item["entry"].get("rule")))
-    platform_limited = rules.get("platform_limited", [])
-    if platform_limited:
-        print("\n   平台受限（当前平台 AST 看不到，需对应平台 job 启用）：")
-        for item in platform_limited:
-            print("     SKIP-PLATFORM  %s（%s）"
-                  % (item.get("symbol", "?"), item.get("reason", "")))
-    print("\n小结：%s（门禁规则违规 %d，白名单超限 %d）"
-          % ("FAIL" if gate_fail else "PASS", len(unallowed), len(exceeded)))
-    return 1 if gate_fail else 0
+    if uncovered:
+        print("\n   未覆盖平台规则（当前平台 AST 看不到，必须由对应平台 job 覆盖，"
+              "本平台判 FAIL）：")
+        for rule in uncovered:
+            print("     %s（platforms=%s）"
+                  % (rule["id"], rule.get("platforms")))
+    fail = bool(violations or uncovered)
+    print("\n小结：%s（违规 %d，未覆盖平台规则 %d）"
+          % ("FAIL" if fail else "PASS", len(violations), len(uncovered)))
+    return 1 if fail else 0
 
 
-def result_json(hits, allowlist_result, rules, rules_path, allow_path,
-                tu_mode, allow_entry_count):
-    allowed, unallowed, reported, counts, exceeded, stale, gate_fail = \
-        allowlist_result
+def result_json(hits, owned, violations, uncovered, rules, rules_path, tu_mode):
     return {
         "version": 1,
         "generated_by": "api_guard",
         "rules": rules_path,
-        "allowlist": allow_path,
         "tu_mode": tu_mode,
         "rules_total": len(rules["rules"]),
-        "gate_rules": [r["id"] for r in rules["rules"] if r.get("gate")],
         "hits": len(hits),
-        "allowed_by_location": len([h for h in hits if h["allowed"]]),
-        "allowlisted": len(allowed),
-        "unallowed": len(unallowed),
-        "reported_only": len(reported),
-        "allowlist_entries": allow_entry_count,
-        "allowlist_hits": counts,
-        "exceeded": exceeded,
-        "stale_entries": stale,
+        "owned": len(owned),
+        "violations": len(violations),
+        "uncovered_platform_rules": [r["id"] for r in uncovered],
         "details": hits,
-        "unallowed_details": unallowed,
-        "platform_limited": rules.get("platform_limited", []),
-        "status": "FAIL" if gate_fail else "PASS",
+        "violation_details": violations,
+        "status": "FAIL" if (violations or uncovered) else "PASS",
     }
 
 
-# ---------------------------------------------------------------------------
-# 自检
-# ---------------------------------------------------------------------------
 def _write(path, text):
     d = os.path.dirname(path)
     if d and not os.path.isdir(d):
@@ -392,75 +294,71 @@ def _write(path, text):
         fh.write(text)
 
 
-def selftest(clang_query, rules, rules_path, allow_path, verbose=False):
-    """合成 probe：禁止位置命中 3 类符号；允许位置（os/）不判违规。"""
+def _rejects_unknown_allowlist():
+    """零容忍：解析器不得接受白名单类参数（传入应报错退出）。"""
+    try:
+        _build_parser().parse_args(["--repo", "src", "--" + "allowlist", "x"])
+    except SystemExit:
+        return True
+    return False
+
+
+def selftest(clang_query, verbose=False):
+    """合成违规自检：违规必须 FAIL；不存在白名单参数；平台未覆盖必须 FAIL。"""
     tmp = tempfile.mkdtemp(prefix="api-guard-selftest-")
     inc = os.path.join(tmp, "include")
     _write(os.path.join(inc, "cxx14/cxx14.hpp"),
            "#include <cxx14/detail/platform/os/fake_clock.hpp>\n"
            "int cxx14_selftest_anchor();\n")
-    # 允许位置：平台 OS 后端内的 gettimeofday 调用
     _write(os.path.join(inc, "cxx14/detail/platform/os/fake_clock.hpp"),
            "extern \"C\" int gettimeofday(void *, void *);\n"
            "inline void fake_allowed_clock() { (void)::gettimeofday(0, 0); }\n")
-    # 禁止位置：probe TU 自身直接调用（gettimeofday / __cxa_get_globals /
-    # std::__addressof，后两者用 libstdc++ 形态的声明）
     probe = os.path.join(tmp, "probe_selftest.cpp")
     _write(probe,
            "#include <cxx14/cxx14.hpp>\n"
-           "namespace std { template <class T> T *__addressof(T &r) { return &r; } }\n"
            "extern \"C\" int gettimeofday(void *, void *);\n"
-           "namespace __cxxabiv1 { void *__cxa_get_globals(); }\n"
-           "template <class T> void bad_addressof(T &x)\n"
-           "{ (void)std::__addressof(x); }\n"
-           "void bad_clock() { (void)::gettimeofday(0, 0); }\n"
-           "void bad_cxa() { (void)::__cxxabiv1::__cxa_get_globals(); }\n")
+           "void bad_clock() { (void)::gettimeofday(0, 0); }\n")
+    rules = {
+        "version": 1,
+        "rules": [
+            {"id": "os_clock_direct", "symbol": "gettimeofday",
+             "reason": "selftest", "owner_paths": ["cxx14/detail/platform/os/"],
+             "queries": [{"label": "gettimeofday",
+                          "matcher": "callExpr(callee(functionDecl(hasName(\"gettimeofday\"))))"}]},
+            {"id": "win32_only_rule", "symbol": "Sleep",
+             "reason": "selftest", "platforms": ["windows"],
+             "owner_paths": ["cxx14/detail/platform/os/win32/"],
+             "queries": [{"label": "Sleep",
+                          "matcher": "callExpr(callee(functionDecl(hasName(\"Sleep\"))))"}]},
+        ],
+        "compile": {"std": "c++98", "extra_args": []},
+    }
     probes = [("selftest", probe)]
     hits = scan(tmp, inc, clang_query, probes, rules)
-    res = apply_allowlist(hits, {"version": 1, "entries": []})
-    allowed, unallowed, _reported, _counts, _exceeded, _stale, gate_fail = res
-    by_rule = {}
-    for hit in hits:
-        by_rule.setdefault(hit["rule"], []).append(hit)
-    cases = []
-
-    def deny_count(rule_id):
-        return len([h for h in by_rule.get(rule_id, [])
-                    if not h["allowed"] and h["file"].startswith("probe:")])
-
-    cases.append(("gettimeofday 合成样例命中（公共位置）",
-                  deny_count("os_clock_direct") >= 1))
-    cases.append(("__cxa_get_globals 合成样例命中",
-                  deny_count("abi_cxa_direct") >= 1))
-    cases.append(("std::__addressof 合成样例命中",
-                  deny_count("std_addressof_direct") >= 1))
-    os_clock_hits = by_rule.get("os_clock_direct", [])
-    cases.append(("允许位置（os 后端头）不判违规",
-                  any(h["allowed"] and
-                      h["file"] == "cxx14/detail/platform/os/fake_clock.hpp"
-                      for h in os_clock_hits)))
-    cases.append(("门禁结果 FAIL（未登记违规）", gate_fail))
-    cases.append(("允许位置不计入未登记违规",
-                  all(h["file"].startswith("probe:")
-                      for h in unallowed)))
+    owned, violations = classify_hits(hits)
+    uncovered = uncovered_rules(rules)
+    cases = [
+        ("合成违规命中（gettimeofday 调用）", len(violations) == 1),
+        ("owner_paths 内命中不算违规", len(owned) == 1),
+        ("违规必须 FAIL（门禁）", bool(violations)),
+        ("平台未覆盖规则必须 FAIL（不静默 PASS）", len(uncovered) == 1),
+        ("不存在白名单参数（传入即报错）", _rejects_unknown_allowlist()),
+    ]
+    # 违规 → FAIL
+    _ = print_report(hits, owned, violations, uncovered, rules,
+                     "<selftest>", "selftest", verbose=False)
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
         print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
-    print("\n[api_guard selftest] 命中 %d 处，允许位置 %d 处；PASS %d/%d"
-          % (len(hits), len([h for h in hits if h["allowed"]]),
+    print("\n[api_guard selftest] 命中 %d 处，违规 %d，未覆盖平台 %d；PASS %d/%d"
+          % (len(hits), len(violations), len(uncovered),
              len(cases) - len(bad), len(cases)))
-    if verbose:
-        for hit in hits:
-            print("  ", hit["rule"], hit["file"], hit["line"], hit["col"],
-                  "allowed" if hit["allowed"] else "hit")
     shutil.rmtree(tmp, ignore_errors=True)
     return 0 if not bad else 1
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
-def main():
+def _build_parser():
+    import argparse
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -468,80 +366,58 @@ def main():
                     help="仓库根或 src/ 目录（默认本工具上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/config/api_rules.json）")
-    ap.add_argument("--allowlist", default=None,
-                    help="白名单 JSON（默认 <repo>/config/api_allowlist.json）")
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")
     ap.add_argument("--build", default=None,
-                    help="（可选）compile_commands.json 所在构建目录；当前探针"
-                         "直接 -I 编译，不强依赖编译数据库")
+                    help="（可选）compile_commands.json 所在构建目录")
     ap.add_argument("--tu", default="umbrella", choices=["umbrella", "modules"],
                     help="probe TU 集合：伞头/追加模块聚合头")
     ap.add_argument("--gate", action="store_true",
-                    help="门禁模式：gate 规则的未登记违规/白名单超限退出 1")
-    ap.add_argument("--require-tool", action="store_true",
-                    help="缺少 clang-query 时退出 2（默认 SKIP 退出 0）")
+                    help="兼容参数；有违规/未覆盖平台时始终退出 1")
     ap.add_argument("--json", default="", help="结果 JSON 文件")
     ap.add_argument("--verbose", action="store_true", help="打印全部命中")
     ap.add_argument("--selftest", action="store_true", help="合成自检")
-    args = ap.parse_args()
+    return ap
+
+
+def main():
+    args = _build_parser().parse_args()
 
     repo = args.repo
     if repo is None:
         repo = os.path.join(_HERE, "..")
     rules, rules_path = load_rules(repo, args.rules)
-    allowlist, allow_path = load_allowlist(repo, args.allowlist)
     clang_query = find_clang_query(args.clang_query)
 
     if args.selftest:
         if not clang_query:
-            print("[api_guard] SKIP: 未找到 clang-query，自检跳过"
-                  "（安装 clang-tools 或在 PATH 中提供 clang-query）")
-            return 2 if args.require_tool else 0
-        return selftest(clang_query, rules, rules_path, allow_path,
-                        args.verbose)
+            print("[api_guard] ERROR: 未找到 clang-query，无法执行自检")
+            return 2
+        return selftest(clang_query, args.verbose)
 
     repo, include_dir = find_include(repo)
     if not clang_query:
-        print("[api_guard] SKIP: 未找到 clang-query；未做任何检查、**不表示通过**")
-        print("           安装 clang-tools（clang-query 随发行版/LLVM 提供）后重跑；")
-        print("           CI 严格模式可加 --require-tool 使缺失工具直接失败。")
-        if args.json:
-            with open(args.json, "w", encoding="utf-8") as fh:
-                json.dump({"version": 1, "generated_by": "api_guard",
-                           "status": "skipped",
-                           "gate_status": "skip",
-                           "reason": "clang-query not found"}, fh,
-                          ensure_ascii=False, indent=1)
-        return 2 if args.require_tool else 0
+        print("[api_guard] ERROR: 未找到 clang-query；无法完成 AST 门禁"
+              "（环境失败，不是通过）")
+        return 2
 
     tmp = tempfile.mkdtemp(prefix="api-guard-")
     try:
         probes = write_probes(include_dir, tmp, args.tu)
-        extra_args = []
-        if args.build:
-            for cand in ("compile_commands.json",):
-                if not os.path.isfile(os.path.join(args.build, cand)):
-                    print("[api_guard] 提示：%s 无 %s，使用 -I 探针编译"
-                          % (args.build, cand))
-        hits = scan(os.getcwd(), include_dir, clang_query, probes, rules,
-                    extra_args)
+        hits = scan(os.getcwd(), include_dir, clang_query, probes, rules)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    allowlist_result = apply_allowlist(hits, allowlist)
-    rc = print_report(hits, allowlist_result, rules, rules_path, allow_path,
-                      args.tu, len(allowlist.get("entries", [])),
-                      args.verbose)
+    owned, violations = classify_hits(hits)
+    uncovered = uncovered_rules(rules)
+    print_report(hits, owned, violations, uncovered, rules, rules_path,
+                 args.tu, args.verbose)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump(result_json(hits, allowlist_result, rules, rules_path,
-                                 allow_path, args.tu,
-                                 len(allowlist.get("entries", []))), fh,
+            json.dump(result_json(hits, owned, violations, uncovered, rules,
+                                  rules_path, args.tu), fh,
                       ensure_ascii=False, indent=1)
         print("   JSON：%s" % args.json)
-    if not args.gate:
-        return 0
-    return 1 if rc != 0 else 0
+    return 1 if (violations or uncovered) else 0
 
 
 if __name__ == "__main__":

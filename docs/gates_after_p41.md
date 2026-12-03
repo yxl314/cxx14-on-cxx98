@@ -1,3 +1,7 @@
+> **历史记录（白名单拆除后已失效）**：本文件中“白名单/基线/只减不增/预期重复登记”等
+> 放行机制已在后续零容忍改造中全部拆除（`config/*_allowlist.json` 删除，guard 无放行
+> 分支与豁免参数）。历史 PASS 数字不再代表当前验收状态；当前门禁以真实违规 FAIL 为准。
+
 # P41 修复后门禁与 allocator 布局复核（task-52）
 
 > **历史证据，非当前通过依据**：本报告记录 `main = 46657a5` 时点的门禁结果。当时 layer/api/cpd 通过依赖
@@ -101,3 +105,4 @@ cpd 历史机器可读报告：`/tmp/p52-evidence/cpd-gate.json` → `params={mi
    `unique_ptr_layout_boundary_test`（运行时/编译期边界）互补。
 3. cpd 定向运行中 1 条白名单 entry 在扫描范围内 0 命中，属历史信息；**按当前零容忍，空/未命中白名单 entry 也要删除机制，不能视为通过依据**；全仓库 cpd 门禁仍 10/10 组命中（must_fix）。
 4. 若后续再有 allocator 分派相关改动，应重跑本报告 §1/§2 命令；`--gate` 不得以 `cpd_allowlist.json` 作为通过基线——该文件是 must_fix 缺陷清单，归零后必须删除 allowlist 机制。
+5. 白名单文件已全部删除；当前 cpd/layer/api 门禁真实 FAIL，必须修代码归零，不能登记豁免。

@@ -20,9 +20,8 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 | `clang-format` | 排版规范：C++ 标准库（GCC / libstdc++）风格，2 空格、大括号起新行、80 列、include 不排序 |
 | `clang-tidy` | 命名规范：libstdc++ 命名约定（lower_case 公开名、`_M_` 成员、`_Tp` 模板参数等）+ bugprone/performance 检查 |
 | `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `src/tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
-| `layer_rules.json` / `layer_allowlist.json` | `layer_guard`（include 层叠方向）：层/规则/select 接口头白名单/薄转发层 + 存量违规白名单（只减不增） |
-| `api_rules.json` / `api_allowlist.json` | `api_guard`（Clang AST 调用层）：底层 API 规则/允许位置/gate 开关 + 存量违规白名单 |
-| `cpd_allowlist.json` | `cpd_guard`（CPD 审计）基线：排除表计数 + actionable 克隆 allowlist（新增 actionable 基线=0） |
+| `layer_rules.json` | `layer_guard`（include 层叠方向）：层与 deny 规则（零白名单/零豁免） |
+| `api_rules.json` | `api_guard`（Clang AST 调用层）：底层 API 规则 + 路径所有权（零白名单/零豁免） |
 
 ## 测试布局与测试框架口径（重要）
 

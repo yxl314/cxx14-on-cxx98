@@ -2,20 +2,12 @@
   "version": 1,
   "generated_by": "layer_guard",
   "_doc": [
-    "include 层叠方向规则（方案《脚本提案.md》§3）。",
+    "include 层叠方向规则：所有命中即门禁 FAIL，无转发层/接口白名单/豁免。",
     "层按 match 前缀顺序匹配（先匹配者优先）；规则只表达 deny 方向。",
     "L8：公共模块只能消费平台薄入口/支撑层，不得直接 include 具体 OS 后端、ABI 后端、select 选择表。",
-    "L9：平台 facade/select 不得反包含具体后端实现（选择表自身除外，见 rules.forwarders）。",
-    "select_interface_allow：select/ 接口头白名单。当前为空——业务头应经",
-    "  detail/platform/platform.hpp 消费；确需直接使用某个 select 接口头时，",
-    "  必须先评审再登记（只增接口白名单，不放开整个 select/）。",
-    "forwarders：设计内的薄转发层（只做后端 include 选择），允许 include 后端。",
-    "L10 消费者/测试 include 面由 check_layout.py L4/L5/L6 负责；L11 系统头由",
-    "platform_guard.py R2 负责，本文件不重复维护。",
-    "修改本文件属于架构规则变更，需与 config/layer_allowlist.json 同步评审。",
-    "薄转发层（forwarders）：detail/concurrency/gthread.hpp、detail/platform/os/backend.hpp、",
-    "  detail/platform/os/thread_ops.hpp 是设计内的「后端 include 选择」入口（选择表），",
-    "  允许 include 具体 OS 后端；其余 facade/select 仍受 L9 约束。"
+    "L9：平台 facade/select 不得反包含具体后端实现。",
+    "L10 消费者/测试 include 面由 check_layout.py 负责；L11 系统头由 platform_guard.py R2 负责。",
+    "修改本文件属于架构规则变更，必须同时修改库代码使门禁真实通过，不得引入放行条目。"
   ],
   "layers": [
     {
@@ -85,19 +77,7 @@
         "platform_backend",
         "platform_abi"
       ],
-      "reason": "平台 facade/select 不得反包含具体后端实现（facade 只做 ID/能力分发；后端 include 由薄转发层负责）"
+      "reason": "平台 facade/select 不得反包含具体后端实现（后端 include 必须迁到平台层内部，不得设转发层例外）"
     }
-  ],
-  "select_interface_allow": [],
-  "forwarders": {
-    "cxx14/detail/concurrency/gthread.hpp": [
-      "platform_backend"
-    ],
-    "cxx14/detail/platform/os/backend.hpp": [
-      "platform_backend"
-    ],
-    "cxx14/detail/platform/os/thread_ops.hpp": [
-      "platform_backend"
-    ]
-  }
+  ]
 }

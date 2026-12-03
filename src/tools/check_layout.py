@@ -48,23 +48,6 @@ MODULES = ["type_traits", "move", "variadic", "atomic", "smart_ptr", "container"
            "iterator", "bitset", "typeindex", "concurrency", "functional"]
 DETAIL_DIR = "detail"
 
-# 底层结构专用测试：允许直接包含 detail/container/ 内部头（仅限这些测试文件；
-# 其余消费者包含 detail 头仍按 L5 判违规）。容器 tree/hashtable 是它们唯一被测
-# 对象，无法通过公共容器头间接覆盖。并发 gthread/atomic_futex 同理（基础设施
-# 没有公共头，只由并发/智能指针实现经 detail 使用）。
-DETAIL_TEST_ALLOW = {"container_tree_test.cpp", "container_hashtable_test.cpp",
-                     "concurrency_gthread_test.cpp",
-                     "atomic_futex_test.cpp",
-                     # MSVC/Win32 独立自测：被测对象就是 detail 层平台后端
-                     # （P6b 起位于 detail/platform/），且这些测试只在 MSVC 上
-                     # 编译（src/tests/{win32,msvc}/ 不参与根目录自动发现）。
-                     "win32_thread_test.cpp",
-                     # MSVC 后端独立自测：被测对象是 detail 后端与单个公共细头
-                     # （src/tests/msvc/ 不参与根目录自动发现），允许直包含。
-                     "error_exception_msvc_standalone_test.cpp",
-                     "atomic_msvc_standalone_test.cpp",
-                     "error_exception_header_smoke.cpp",
-                     "atomic_header_smoke.cpp"}
 AGGREGATE = "{m}/{m}.hpp"
 UMBRELLA = "cxx14.hpp"
 
@@ -174,34 +157,14 @@ def scan(repo):
                 if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
                     consumer_files.append(os.path.join(root, fn))
     public_ok = {"cxx14/" + AGGREGATE.format(m=m) for m in MODULES} | {"cxx14/" + UMBRELLA}
-    allowed_detail = set("cxx14/" + h for h in detail_headers)
-    allowed_fine = set("cxx14/" + h for h in fine)
     c_checked = 0
     for path in consumer_files:
         rel = os.path.relpath(path, repo).replace(os.sep, "/")
-        base = os.path.basename(path)
-        allow_detail = base in DETAIL_TEST_ALLOW
-        allow_fine = allow_detail and (rel.startswith("tests/msvc/")
-                                       or rel.startswith("tests/win32/"))
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
-        incs = INCLUDE_RE.findall(text)
         c_checked += 1
-        for i in incs:
-            if (i in allowed_detail and allow_detail
-                    and (i.startswith("cxx14/detail/container/")
-                         or i.startswith("cxx14/detail/concurrency/")
-                         or i.startswith("cxx14/detail/atomic/")
-                         or i.startswith("cxx14/detail/exception/")
-                         or i.startswith("cxx14/detail/platform/"))):
-                continue  # 底层结构测试白名单
-            if i in allowed_detail:
-                errors.append("L5 detail 实现头不允许被消费者包含：%s <- <%s>" % (rel, i))
-            elif i in allowed_fine and allow_fine:
-                continue  # MSVC 后端独立自测可包含单个公共细头
-            elif i in allowed_fine:
-                errors.append("L6 细头不允许被消费者包含：%s <- <%s>" % (rel, i))
-            elif i not in public_ok and i.startswith("cxx14/"):
+        for i in INCLUDE_RE.findall(text):
+            if i not in public_ok and i.startswith("cxx14/"):
                 errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>" % (rel, i))
     stats["L6"] = "%d 个消费者文件" % c_checked
 

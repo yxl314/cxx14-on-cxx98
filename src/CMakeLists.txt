@@ -322,8 +322,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   # 平台差异边界守卫（方案 §门禁 platform_guard）：detail/platform/ 之外不得出现
   # 原始平台宏、平台系统头、裸 __attribute__/__declspec、内联汇编，业务头也不得
   # 用 CXX14_PLATFORM_*/CXX14_HAS_* 做能力分支；select/ 与 platform.hpp 同样
-  # 只允许消费归一化宏/ID。存量业务头例外逐条登记在 tools/platform_guard.py 的
-  # BASELINE_EXCEPTIONS（文件前缀 + 规则 + 原因 + P6b 清零批次，只减不增）。
+  # 只允许消费归一化宏/ID。零白名单/零豁免：任何违规直接 FAIL，必须改到
+  # detail/platform/，不存在登记放行通道。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py")
     add_test(NAME platform_guard
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
@@ -340,8 +340,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
 
   # include 层叠方向守卫（方案 §门禁 layer_guard）：公共模块头不得直接 include
   # 平台内部实现（os/abi/select），平台 facade/select 不得反包含具体后端；
-  # 规则在 config/layer_rules.json，存量基线登记在 config/layer_allowlist.json
-  # （只减不增）。纯 Python、无编译依赖，默认常驻。
+  # 规则在 config/layer_rules.json。零白名单/零豁免：任何违规直接 FAIL，
+  # 不得登记转发层或接口白名单。纯 Python、无编译依赖，默认常驻。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py")
     add_test(NAME layer_guard
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py"
