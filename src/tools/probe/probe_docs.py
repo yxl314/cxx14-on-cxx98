@@ -8,7 +8,7 @@
 
 本探测校验「文档承诺 ↔ 仓库现实」：
   1. 计数：自测 TU / ctest 用例 / 负向用例 / 头文件 / 模块聚合头，与 README 承诺一致；
-  2. 文档清单：11 份文档存在、篇幅达标、五域文档保持纯表格格式；
+  2. 文档清单：全部文档（五域差分/模拟 10 份 + 兼容说明 + 测试审计/收敛报告）存在、篇幅达标、五域文档保持纯表格格式；
   3. 链接：README 与文档中的 `docs/*.md` 引用全部可解析，README 索引覆盖全部文档；
   4. 禁用串：旧口径计数/已删除文档名/失效路径不得残留（文档漂移）；
   5. API 存在性：文档点名的关键接口在其头文件中真实存在（不空口承诺）；
@@ -50,7 +50,8 @@ DOMAIN_DOCS = [
     "cxx14模拟-04-并发套件.md", "cxx14模拟-05-时间.md",
 ]
 COMPAT_DOC = "cxx14兼容说明.md"
-ALL_DOCS = DOMAIN_DOCS + [COMPAT_DOC]
+REPORT_DOCS = ["test_scope_audit.md", "底层穿透与重复造轮子收敛报告.md"]
+ALL_DOCS = DOMAIN_DOCS + [COMPAT_DOC] + REPORT_DOCS
 
 # 旧口径/失效路径禁用串（出现即文档漂移）
 FORBIDDEN_STRINGS = [
@@ -158,7 +159,7 @@ def main() -> int:
     actual_docs = set(docs)
     missing = [n for n in ALL_DOCS if n not in actual_docs]
     extra = sorted(actual_docs - set(ALL_DOCS))
-    result.add("文档清单", "11 份文档齐备（五域差分/模拟 + 兼容说明）",
+    result.add("文档清单", "%d 份文档齐备（五域差分/模拟 + 兼容说明 + 测试审计/收敛报告）" % len(ALL_DOCS),
                not missing and not extra,
                "缺失 %s / 多余 %s" % (missing, extra) if (missing or extra) else "")
     thin = [n for n in ALL_DOCS if n in docs and len(docs[n]) < 600]
@@ -194,7 +195,7 @@ def main() -> int:
     result.add("链接", "docs/ 引用全部可解析", not broken,
                "断链：%s" % broken[:6] if broken else "")
     index_missing = [n for n in ALL_DOCS if n not in readme]
-    result.add("链接", "README 索引覆盖全部 11 份文档", not index_missing,
+    result.add("链接", "README 索引覆盖全部 %d 份文档" % len(ALL_DOCS), not index_missing,
                "未索引：%s" % index_missing if index_missing else "")
 
     # ---------------- 4. 文档漂移（禁用串） ----------------

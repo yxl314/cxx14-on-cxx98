@@ -30,6 +30,8 @@
 | [`docs/cxx14模拟-03-智能指针.md`](docs/cxx14模拟-03-智能指针.md) | 智能指针：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-04-并发套件.md`](docs/cxx14模拟-04-并发套件.md) | 并发：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
+| [`docs/test_scope_audit.md`](docs/test_scope_audit.md) | 公开模块测试范围预审计：CTest 目标 → 18 个公开模块映射、detail/非模块测试清单、缺失与建议（task-30 产出，供测试范围收敛） |
+| [`docs/底层穿透与重复造轮子收敛报告.md`](docs/底层穿透与重复造轮子收敛报告.md) | 底层穿透与重复造轮子收敛闭环报告：P0–P3 逐项状态/修复 commit/门禁结果、预期重复清单、矩阵与 bug 修复占位（初稿，最终数字由 task-26 矩阵补全） |
 
 ## 使用示例（`example/`）
 
@@ -83,7 +85,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 本轮修复（第四轮） | 见下方「本轮 C++14 口径统一与三端修复」 |
-| 工具链 | cxx_tools 1.0.0（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`（工具源码本地 clone `/home/wpx/cxx_tools-latest`，对应 honor `63f07f4`，经 `PYTHONPATH` 运行）；用法与测试布局约定见 [`config/README.md`](config/README.md) |
+| 工具链 | cxx_tools 1.0.0（cxx-ci / cxx-audit / cxx-standardize）配置落在仓库 `config/`（工具源码为仓库外本地 clone，路径由 `CXX_TOOLS` 指定，如 `$HOME/cxx_tools-latest`；对应 honor `63f07f4`，经 `PYTHONPATH` 运行）；用法与测试布局约定见 [`config/README.md`](config/README.md) |
 
 ## 本轮 C++14 口径统一与三端修复
 
@@ -167,8 +169,8 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 
 ## 工具链：cxx_tools（config/）
 
-仓库内 `config/` 是本项目使用 cxx_tools 的唯一权威配置。工具源码的本地 clone 为
-`/home/wpx/cxx_tools-latest`（对应 honor 上游 `63f07f4`，版本 1.0.0），经 `PYTHONPATH`
+仓库内 `config/` 是本项目使用 cxx_tools 的唯一权威配置。工具源码为仓库外本地 clone（示例路径 `$HOME/cxx_tools-latest`，由环境变量 `CXX_TOOLS` 指定；
+对应 honor 上游 `63f07f4`，版本 1.0.0），经 `PYTHONPATH`
 从源码运行，不 pip install（要求 Python 3.11+）：
 
 | 文件 | 作用 |
@@ -182,7 +184,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 用法（在仓库根执行，工具源码用 `PYTHONPATH` 从源码运行；`config/` 不提供包装脚本）：
 
 ```bash
-export CXX_TOOLS=/home/wpx/cxx_tools-latest/src
+export CXX_TOOLS=$HOME/cxx_tools-latest/src
 PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.ci          -c config/ci.toml             # 完整 CI（clean/configure/build/test）
 PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.standardize -c config/standardize.toml --check  # 只算排版/命名差异（退出码 1 = 有差异，正常）
 PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.audit       -c config/audit.toml all       # 全量审计（见下）
