@@ -1,0 +1,17 @@
+host	label	opt	pass	fail	total	warnings	elapsed	status
+ubuntu26	gcc64	Debug	86	0	86	0	86.7	PASS
+ubuntu26	gcc64	O1	86	0	86	8	94.7	PASS
+ubuntu26	gcc64	O2	86	0	86	0	135.3	PASS
+ubuntu26	gcc64	O3	86	0	86	0	142.5	PASS
+ubuntu26	clang64	Debug	86	0	86	0	82.3	PASS
+ubuntu26	clang64	O1	86	0	86	0	114.9	PASS
+ubuntu26	clang64	O2	86	0	86	0	118.6	PASS
+ubuntu26	clang64	O3	86	0	86	0	110.2	PASS
+ubuntu26	gcc32	Debug	86	0	86	0	91.2	PASS
+ubuntu26	gcc32	O1	86	0	86	8	106.7	PASS
+ubuntu26	gcc32	O2	86	0	86	0	122.4	PASS
+ubuntu26	gcc32	O3	86	0	86	0	140.8	PASS
+ubuntu26	clang32	Debug	86	0	86	0	69.7	PASS
+ubuntu26	clang32	O1	86	0	86	0	83.8	PASS
+ubuntu26	clang32	O2	86	0	86	0	88.3	PASS
+ubuntu26	clang32	O3	86	0	86	0	86.9	PASS

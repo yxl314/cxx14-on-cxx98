@@ -1,0 +1,12 @@
+baseline=2937b6856f8a54c30ad9f6ab5522a415df6be94a
+cmd=/home/wpx/桌面/tmp/platform-team/m60/tools/cross_matrix/drive_matrix.sh --only ubuntu26 --results /home/wpx/桌面/tmp/final-matrix/ubuntu26 --jobs 1
+started=2026-12-03T05:16:59Z
+finished=2026-12-03T05:44:56Z rc=1
+
+== summary rebuild metadata ==
+library_baseline=2937b68
+summary_tool_baseline=0902fa2
+original_driver_rc=1 (summary tool bug: plan TAB vs summary pipe; EXIT.summary-bug preserved)
+summarize_only_rc=0
+summarize_only_cmd=tools/cross_matrix/drive_matrix.sh --only ubuntu26 --results /home/wpx/桌面/tmp/final-matrix/ubuntu26 --summarize-only
+summary_rebuilt_at=2026-12-03T05:47:35Z

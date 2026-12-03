@@ -165,6 +165,18 @@ python3 docs/evidence/public_contract_abi_layout.py --repo . \
 - [`api_guard_windows_host_main_9b5e7e5.env.log`](api_guard_windows_host_main_9b5e7e5.env.log)：
   Windows/PowerShell/Python/clang-query 环境、tar hash、wrapper 命令/rc。
 
+## Ubuntu26 最终矩阵 16 组（task-60）
+
+- [`docs/final_matrix_ubuntu26.md`](../final_matrix_ubuntu26.md)：库/测试基线
+  `2937b68` + summary 工具 `0902fa2`；16/16 组 PASS，每组 86/86，共 1376/1376；
+- [`final_matrix_ubuntu26_summary.tsv`](final_matrix_ubuntu26_summary.tsv)：
+  16 行真实 summary；
+- [`final_matrix_ubuntu26_serial.log`](final_matrix_ubuntu26_serial.log)：
+  LAUNCH/DONE 串行证据；
+- [`final_matrix_ubuntu26_run_meta.txt`](final_matrix_ubuntu26_run_meta.txt) /
+  [`final_matrix_ubuntu26_exit.txt`](final_matrix_ubuntu26_exit.txt)：
+  原始 summary bug EXIT=1 与 summarize-only 后 EXIT=0 记录。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
@@ -231,3 +243,10 @@ CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wp
   矩阵清单 112/92/20/2 核对（`validate_matrix_plan.py` 4873 项 PASS、`drive_matrix.sh --dry-run`
   理论 112/有效 92/未列 20、MSVC 单列 2），20 组排除依据与未验证/风险清单；
 - 口径：只做 `--version`/`--dry-run`/只读探测，未编译、未跑测试/矩阵，未写 `/tmp`。
+
+## 最终矩阵 Ubuntu 16.04（task-62）
+
+- [`final_matrix_ubuntu16.md`](final_matrix_ubuntu16.md)：main=2937b68 上
+  Ubuntu16 全 16 组真实结果（16/16 PASS，每组 86/86 tests，老编译器告警记录
+  不判失败，0 排除）；结果目录 `/home/wpx/桌面/tmp/final-matrix/ubuntu16/`。
+  CentOS6 已拆到 task-131。汇总器 `summary.tsv` quirk 与逐组 JSON 证据说明见报告。
