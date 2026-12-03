@@ -66,7 +66,14 @@
 /* POSIX：posix/clock.hpp 用 CLOCK_MONOTONIC（syscall 或 libc，二者任一即可）。
  * 该头的内部 mode 宏在文件末尾会 #undef，故这里直接按 detect 的归一化能力宏
  * 判断，口径与 P6b 前 chrono 的可用性判定逐字一致。 */
-# if CXX14_PLATFORM_HAS_SYSCALL || CXX14_PLATFORM_HAS_CLOCK_GETTIME
+/* 文档化测试钩子 -DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY：强制
+ * posix/clock.hpp 走 gettimeofday 路径（无单调源）。此时 steady_clock 的
+ * 可用性必须与后端真实能力一致地归零——归一化在平台层完成，业务头
+ * <chrono> 只消费 CXX14_CHRONO_HAS_MONOTONIC_CLOCK，不再出现
+ * CXX14_PLATFORM_* 能力分支（platform_guard R5）。 */
+# if defined(CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY)
+#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
+# elif CXX14_PLATFORM_HAS_SYSCALL || CXX14_PLATFORM_HAS_CLOCK_GETTIME
 #  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
 # else
 #  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0

@@ -87,10 +87,19 @@ using detail::uintmax_t;
 using detail::int64_t;
 using detail::uint64_t;
 
-// GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
-// nullptr→0 / final→空 同一手法，用空宏逐字保留原文行（C++11+ 模式不定义，
-// 保留原生语义）。本头末尾 #undef。
+/* GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
+ * nullptr→0 / final→空 同一手法，用 `const` 宏逐字保留原文行。
+ *
+ * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头只在
+ * C++98 模式临时覆盖，并用 push_macro/pop_macro 成对保存/恢复（同
+ * ext_shim.hpp 既有手法），保证 #include 前后用户宏状态不变——修复"公共头
+ * 无条件 #undef 用户宏"（BUG-CXX14-002 的 chrono 部分）。C++11+ 模式不定义、
+ * 也不删除任何宏。 */
 #if defined(__cplusplus) && __cplusplus < 201103L
+# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#  pragma push_macro("constexpr")
+# endif
+# undef constexpr
 # define constexpr const
 #endif
 
@@ -200,6 +209,13 @@ struct __ratio_assert_in_range<true>
     public:
       static const intmax_t value = _Pn * _Qn;
     };
+
+  // C++98 的 static const 数据成员被 ODR 使用（取地址）时同样需要类外定义；
+  // 类模板成员的类外定义是 vague linkage（多 TU 安全），见下方 ratio::num 的说明。
+  // 注意 value 在类内是 `static const`（不是 constexpr），故类外定义用 const
+  // （C++11+ 模式下给非 constexpr 成员写 constexpr 定义是非法的）。
+  template<intmax_t _Pn, intmax_t _Qn>
+    const intmax_t __safe_multiply<_Pn, _Qn>::value;
 
   // Some double-precision utilities, where numbers are represented as
   // __hi*2^(8*sizeof(uintmax_t)) + __lo.
@@ -413,8 +429,22 @@ struct __ratio_assert_in_range<true>
       typedef ratio<num, den> type;
     };
 
-  // GCC 原文在此为 num/den 提供 constexpr 类外定义（C++11 ODR 规则需要）；
-  // C++98 的 static const 整型成员作为常量表达式使用无需类外定义，故跳过。
+  /* C++98 ODR 定义（BUG-CHRONO-002 修复）：static 数据成员被 ODR 使用
+   * （取地址 / 绑定引用，如 &ratio<1, 2>::num）时必须有类外定义，否则 -O0
+   * 链接失败（-O1+ 的常量折叠只是掩盖）。GCC 6.4 原文同样提供
+   * `constexpr intmax_t ratio<_Num, _Den>::num;`（见
+   * third_party/gcc-6.4/include/c++/6/ratio 的类外定义）；C++98 模式下本头的
+   * `constexpr` 宏展开为 `const`，故同一行源码在 C++98 得到 const 定义、在
+   * C++11+ 模式保持原生 constexpr 语义（constexpr 静态数据成员的类外定义必须
+   * 带 constexpr，不能只写 const）。
+   * 类模板成员的类外定义是 vague linkage（COMDAT/weak），放在头文件里多 TU
+   * 安全；非模板的 clock::is_steady 不能这样做，见 chrono.hpp 的
+   * __clock_steady_flag 模板基类方案。 */
+  template<intmax_t _Num, intmax_t _Den>
+    constexpr intmax_t ratio<_Num, _Den>::num;
+
+  template<intmax_t _Num, intmax_t _Den>
+    constexpr intmax_t ratio<_Num, _Den>::den;
 
   template<typename _R1, typename _R2>
     struct __ratio_multiply
@@ -436,6 +466,12 @@ struct __ratio_assert_in_range<true>
       static constexpr intmax_t den = type::den;
     };
 
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_multiply<_R1, _R2>::num;
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_multiply<_R1, _R2>::den;
+
   /// ratio_multiply（C++98 无 alias template，用同构类模板模拟）
   template<typename _R1, typename _R2>
     struct ratio_multiply
@@ -455,6 +491,12 @@ struct __ratio_assert_in_range<true>
       static constexpr intmax_t num = type::num;
       static constexpr intmax_t den = type::den;
     };
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_divide<_R1, _R2>::num;
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_divide<_R1, _R2>::den;
 
   /// ratio_divide（C++98 无 alias template，用同构类模板模拟）
   template<typename _R1, typename _R2>
@@ -621,6 +663,12 @@ struct __ratio_assert_in_range<true>
       static constexpr intmax_t den = type::den;
     };
 
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_add<_R1, _R2>::num;
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_add<_R1, _R2>::den;
+
   /// ratio_add（C++98 无 alias template，用同构类模板模拟）
   template<typename _R1, typename _R2>
     struct ratio_add
@@ -637,6 +685,12 @@ struct __ratio_assert_in_range<true>
       static constexpr intmax_t num = type::num;
       static constexpr intmax_t den = type::den;
     };
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_subtract<_R1, _R2>::num;
+
+  template<typename _R1, typename _R2>
+    constexpr intmax_t __ratio_subtract<_R1, _R2>::den;
 
   /// ratio_subtract（C++98 无 alias template，用同构类模板模拟）
   template<typename _R1, typename _R2>
@@ -695,8 +749,13 @@ struct __ratio_assert_in_range<true>
 
 } // namespace cxx14
 
+/* 恢复用户宏（与上方的 push_macro 成对；C++11+ 模式没动过宏，不删除）。 */
 #if defined(__cplusplus) && __cplusplus < 201103L
-# undef constexpr
+# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#  pragma pop_macro("constexpr")
+# else
+#  undef constexpr
+# endif
 #endif
 
 #endif // _CXX14_CHRONO_RATIO_HPP

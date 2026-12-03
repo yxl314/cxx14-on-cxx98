@@ -48,9 +48,10 @@ CXX14_SYSTEM_HEADER
 //                                                 <C>::type（false 特化未定义 →
 //                                                 "invalid use of incomplete type"）
 //   common_type<duration...> / <rep...>       -> 内部运算用 __duration_common_type /
-//                                                 __rep_common_type（__typeof__ 推导）；
-//                                                 公开 cxx14::common_type 特化在
-//                                                 本头末尾（20.11.4.3，逐项等价）
+//                                                 __rep_common_type（按标准定义用条件
+//                                                 表达式 + decay 推导，同类型不提升）；
+//                                                 公开 cxx14::common_type 特化在本头
+//                                                 末尾（20.11.4.3 的 1~8 元，逐项等价）
 //   inline namespace _V2                      -> 去掉（C++98 无 inline namespace；
 //                                                 system_clock/steady_clock 直接定义）
 //   duration() = default / ~duration() = default
@@ -90,6 +91,10 @@ CXX14_SYSTEM_HEADER
  * 的纳秒接口（now_wall_ns / now_monotonic_ns），不再直接包含平台系统头。 */
 #include <cxx14/detail/platform/platform.hpp>
 
+/* steady_clock 可用性：POSIX 的「文档化钩子强制退化」归一化已在
+ * detail/platform/os/backend.hpp 完成（platform_guard R5：业务头不得出现
+ * CXX14_PLATFORM_* 能力分支）。本头只消费 CXX14_CHRONO_HAS_MONOTONIC_CLOCK。 */
+
 /* steady_clock 可用性（特性宏；C 类诚实降级的判定入口）：
  *   * Windows：QueryPerformanceCounter 提供单调计数 → 提供；
  *   * POSIX：需要 clock_gettime(CLOCK_MONOTONIC)（经 Linux syscall(SYS_*) 或
@@ -109,10 +114,21 @@ CXX14_SYSTEM_HEADER
 # error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
-// GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
-// nullptr→0 / final→空 同一手法，用空宏 / throw() 逐字保留原文关键字
-// （C++11+ 模式不定义，保留原生语义）。本头末尾 #undef。
+/* GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
+ * nullptr→0 / final→空 同一手法，用空宏 / throw() 逐字保留原文关键字。
+ *
+ * 用户 TU 可能自带同名兼容宏（C++98 兼容层的常见手法，例如用户自己的
+ * #define noexcept throw()）；本头**只在 C++98 模式临时覆盖**这两个名字，并用
+ * push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一既有手法），保证
+ * #include 本头前后用户宏状态不变——修复"公共头/伞头无条件 #undef 用户宏"
+ * （BUG-CXX14-002 的 chrono 部分）。C++11+ 模式不定义、也不删除任何宏。 */
 #if defined(__cplusplus) && __cplusplus < 201103L
+# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#  pragma push_macro("constexpr")
+#  pragma push_macro("noexcept")
+# endif
+# undef constexpr
+# undef noexcept
 # define constexpr
 # define noexcept throw()
 #endif
@@ -169,16 +185,29 @@ namespace chrono
     { typedef int type; };
 
   // C++98 没有 decltype/common_type；用 __typeof__ 在未求值表达式上推导 C++14
-  // common_type<Rep1, Rep2> 的等价结果（算术类型上就是 usual arithmetic
-  // conversions 的结果类型）。GCC 原文的 common_type 还承担 SFINAE 包装，本库
-  // 对 duration 自己的运算已用 __duration_common_type 直接给出。
+  // common_type<Rep1, Rep2> 的等价结果。GCC 原文的 common_type 还承担 SFINAE
+  // 包装，本库对 duration 自己的运算已用 __duration_common_type 直接给出。
+  //
+  // [meta.trans.other] 的 common_type 定义是
+  //   decay<decltype(false ? declval<T>() : declval<U>())>
+  // ——**同类型时不做整型提升**（common_type<short, short> 是 short，
+  // common_type<bool, bool> 是 bool），异类型时才是条件表达式/通常算术转换的
+  // 结果（int + double → double、int + unsigned → unsigned）。
+  // 早期实现写成 __typeof__(a + b)，那会触发**整型提升**（short + short → int），
+  // 使 duration<short>/<signed char>/<unsigned char>/<bool> 的算术结果类型、
+  // 20.11.4.3 的 common_type 特化、time_point 算术全部得到 duration<int>，
+  // 与 C++14 标准（及 libstdc++/libc++/MSVC STL）不一致，且值也会变
+  // （unsigned char(200) + unsigned char(100)：标准结果 44，提升成全 int 后 300）。
+  // 这里按标准用「条件表达式 + decay」实现（BUG-CHRONO-001 修复）。
   template<typename _Tp>
     _Tp& __declval_rep();
 
   template<typename _Tp, typename _Up>
     struct __rep_common_type
     {
-      typedef CXX14_TYPEOF(__declval_rep<_Tp>() + __declval_rep<_Up>()) type;
+      typedef typename decay<
+	CXX14_TYPEOF(false ? __declval_rep<_Tp>()
+			   : __declval_rep<_Up>())>::type type;
     };
 
   template<typename _ToRep, typename _Rep>
@@ -216,6 +245,54 @@ namespace chrono
       typedef time_point<_Clock,
 	typename __duration_common_type<_Dur1, _Dur2>::type> type;
     };
+
+  // 3~8 元 duration 公共类型（BUG-CHRONO-004 修复）：
+  // C++11 [meta.trans.other] 把多实参 common_type 定义为递归
+  //   common_type<T1,T2,T3,...> == common_type<common_type<T1,T2>::type,T3,...>
+  // C++98 没有变参模板，这里按元数逐级展开（每一级都重新命中上面的 2 元
+  // duration 特化，语义与标准递归逐项等价）。
+  template<typename _D1, typename _D2, typename _D3>
+    struct __duration_common_type3
+    : __duration_common_type<typename __duration_common_type<_D1, _D2>::type,
+			     _D3>
+    { };
+
+  template<typename _D1, typename _D2, typename _D3, typename _D4>
+    struct __duration_common_type4
+    : __duration_common_type<
+	typename __duration_common_type3<_D1, _D2, _D3>::type, _D4>
+    { };
+
+  template<typename _D1, typename _D2, typename _D3, typename _D4,
+	   typename _D5>
+    struct __duration_common_type5
+    : __duration_common_type<
+	typename __duration_common_type4<_D1, _D2, _D3, _D4>::type, _D5>
+    { };
+
+  template<typename _D1, typename _D2, typename _D3, typename _D4,
+	   typename _D5, typename _D6>
+    struct __duration_common_type6
+    : __duration_common_type<
+	typename __duration_common_type5<_D1, _D2, _D3, _D4, _D5>::type, _D6>
+    { };
+
+  template<typename _D1, typename _D2, typename _D3, typename _D4,
+	   typename _D5, typename _D6, typename _D7>
+    struct __duration_common_type7
+    : __duration_common_type<
+	typename __duration_common_type6<_D1, _D2, _D3, _D4, _D5, _D6>::type,
+	_D7>
+    { };
+
+  template<typename _D1, typename _D2, typename _D3, typename _D4,
+	   typename _D5, typename _D6, typename _D7, typename _D8>
+    struct __duration_common_type8
+    : __duration_common_type<
+	typename __duration_common_type7<_D1, _D2, _D3, _D4, _D5, _D6,
+					 _D7>::type,
+	_D8>
+    { };
 
     // Primary template for duration_cast impl.
     template<typename _ToDur, typename _CF, typename _CR,
@@ -831,12 +908,31 @@ namespace chrono
     // C++98 没有 inline namespace：命名空间版本化标注（_V2）跳过，两个 clock
     // 直接定义在 cxx14::chrono（差异见文档矩阵）。
 
+    /* C++98 头文件库的 static 数据成员定义策略（BUG-CHRONO-002 修复）：
+     * clock 的 is_steady 是**非模板** static 数据成员，被 ODR 使用（取地址/绑定
+     * 引用，如 &system_clock::is_steady）时需要类外定义，否则 -O0 链接失败
+     * （-O1+ 的常量折叠只是掩盖）。普通定义放在头里会多 TU 重复定义；
+     * __attribute__((weak)) 在 PE/COFF（MinGW）上对数据不可靠（实测取址读到
+     * 未初始化值）。这里把 is_steady 放进一个**类模板**基类：类模板的 static
+     * 数据成员是 vague linkage（ELF weak / PE COMDAT），由链接器合并，全平台
+     * 多 TU 安全；system_clock/steady_clock 继承后 `system_clock::is_steady`
+     * 仍是可按值使用的常量表达式（名字查找照常，取址类型仍是 const bool*，
+     * 空基类不改变 sizeof/is_empty）。 */
+    template<bool _IsSteady>
+      struct __clock_steady_flag
+      {
+	static const bool is_steady = _IsSteady;
+      };
+
+    template<bool _IsSteady>
+      const bool __clock_steady_flag<_IsSteady>::is_steady;
+
     /**
      *  @brief System clock.
      *
      *  Time returned represents wall time from the system-wide clock.
     */
-    struct system_clock
+    struct system_clock : __clock_steady_flag<false>
     {
       typedef chrono::nanoseconds     				duration;
       typedef duration::rep    					rep;
@@ -849,7 +945,7 @@ namespace chrono
       typedef __chrono_assert_clock_min_check<
 	is_signed<rep>::value>::type			__min_check;
 
-      static const bool is_steady = false;
+      // is_steady 由基类 __clock_steady_flag<false> 提供（见其上方说明）。
 
       static time_point
       now() noexcept;
@@ -872,6 +968,7 @@ namespace chrono
     };
 
 
+
 #if CXX14_CHRONO_HAS_STEADY_CLOCK
     /**
      *  @brief Monotonic clock
@@ -884,14 +981,14 @@ namespace chrono
      *  不拿 system_clock 墙钟冒充 is_steady==true）。可用
      *  CXX14_CHRONO_HAS_STEADY_CLOCK 判断本头是否提供了它。
     */
-    struct steady_clock
+    struct steady_clock : __clock_steady_flag<true>
     {
       typedef chrono::nanoseconds 				duration;
       typedef duration::rep	  				rep;
       typedef duration::period	  				period;
       typedef chrono::time_point<steady_clock, duration> 	time_point;
 
-      static const bool is_steady = true;
+      // is_steady 由基类 __clock_steady_flag<true> 提供（见 system_clock 上方）。
 
       static time_point
       now() noexcept;
@@ -994,10 +1091,14 @@ namespace chrono
   //    * duration::operator%=(rep/duration) 的 enable_if 约束：C++14 对浮点 rep
   //      是"无此重载"（SFINAE 软失败），本实现是普通成员（调用时函数体实例化
   //      错误，硬错误）；合法程序行为一致。
-  //    * common_type<duration...>/<time_point...>：提供 20.11.4.3 的 2 元特化
-  //      （见本头末尾），语义与 C++14 一致；但当两个 rep 没有公共类型时，本库
-  //      的 common_type 主体是硬错误而非"无 type 成员"（type_traits 文档化边界），
-  //      依赖 SFINAE 的代码不适用。
+  //    * common_type<duration...>/<time_point...>：提供 20.11.4.3 的特化，且
+  //      按 [meta.trans.other] 的递归定义同时提供 1~8 元形态（2 元 + 本头末尾
+  //      的 3~8 元；全 duration / 全 time_point），语义与 C++14 一致；但当两个
+  //      rep 没有公共类型时，本库的 common_type 主体是硬错误而非"无 type 成员"
+  //      （type_traits 文档化边界），依赖 SFINAE 的代码不适用。
+  //    * （BUG-CHRONO-001/004 修复说明）常见的窄整型 rep（short/char/bool）
+  //      与 3 元以上 common_type 已按标准修正；早期版本分别因整型提升与
+  //      3~8 元形态绕过特化而偏离，见 reports/fix_chrono.md。
   // 4) C 类不提供：chrono_literals（operator""ns 等）——C++98 无 UDL 语法。
   // 5) D 类（废弃/移除）：时间库为 C++11 全新引入，C++14 无废弃项；C++17 及以后
   //    的 floor/ceil/round、calendar、tzdb 等**不实现**（不在本库口径内）。
@@ -1027,11 +1128,252 @@ namespace chrono
       typedef typename chrono::__timepoint_common_type<
 	_Clock, _Dur1, _Dur2>::type type;
     };
+
+  /* 3~8 元形态（BUG-CHRONO-004 修复）：[meta.trans.other] 规定
+     common_type<T1,T2,T3,...> == common_type<common_type<T1,T2>::type,T3,...>，
+     即“先 2 元、再逐元套特化”。type_traits 的通用 3~8 元特化走条件表达式
+     语义（detail::common_type2），对 duration/time_point 会**绕过**上面的 2 元
+     特化：rep/period 选错（例如 duration<int64_t> 变 duration<int>，1e6 秒的
+     3000 分之一计数 3000000000 截成 -1294967296），甚至两向都能隐式转换时
+     条件表达式歧义而硬错误。这里补齐全 duration / 全 time_point 的 3~8 元
+     形态（这是 std 下能成功的全部情形；duration/time_point 混合形态在标准下
+     本来就没有公共类型）。实现与标准递归逐项等价。 */
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none,
+		       ::cxx14::none, ::cxx14::none>
+    {
+      typedef typename chrono::__duration_common_type3<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3> >::type type;
+    };
+
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3,
+	   typename _Rep4, typename _Period4>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       chrono::duration<_Rep4, _Period4>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none,
+		       ::cxx14::none>
+    {
+      typedef typename chrono::__duration_common_type4<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3>,
+	chrono::duration<_Rep4, _Period4> >::type type;
+    };
+
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3,
+	   typename _Rep4, typename _Period4,
+	   typename _Rep5, typename _Period5>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       chrono::duration<_Rep4, _Period4>,
+		       chrono::duration<_Rep5, _Period5>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none>
+    {
+      typedef typename chrono::__duration_common_type5<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3>,
+	chrono::duration<_Rep4, _Period4>,
+	chrono::duration<_Rep5, _Period5> >::type type;
+    };
+
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3,
+	   typename _Rep4, typename _Period4,
+	   typename _Rep5, typename _Period5,
+	   typename _Rep6, typename _Period6>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       chrono::duration<_Rep4, _Period4>,
+		       chrono::duration<_Rep5, _Period5>,
+		       chrono::duration<_Rep6, _Period6>,
+		       ::cxx14::none, ::cxx14::none>
+    {
+      typedef typename chrono::__duration_common_type6<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3>,
+	chrono::duration<_Rep4, _Period4>,
+	chrono::duration<_Rep5, _Period5>,
+	chrono::duration<_Rep6, _Period6> >::type type;
+    };
+
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3,
+	   typename _Rep4, typename _Period4,
+	   typename _Rep5, typename _Period5,
+	   typename _Rep6, typename _Period6,
+	   typename _Rep7, typename _Period7>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       chrono::duration<_Rep4, _Period4>,
+		       chrono::duration<_Rep5, _Period5>,
+		       chrono::duration<_Rep6, _Period6>,
+		       chrono::duration<_Rep7, _Period7>,
+		       ::cxx14::none>
+    {
+      typedef typename chrono::__duration_common_type7<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3>,
+	chrono::duration<_Rep4, _Period4>,
+	chrono::duration<_Rep5, _Period5>,
+	chrono::duration<_Rep6, _Period6>,
+	chrono::duration<_Rep7, _Period7> >::type type;
+    };
+
+  template<typename _Rep1, typename _Period1,
+	   typename _Rep2, typename _Period2,
+	   typename _Rep3, typename _Period3,
+	   typename _Rep4, typename _Period4,
+	   typename _Rep5, typename _Period5,
+	   typename _Rep6, typename _Period6,
+	   typename _Rep7, typename _Period7,
+	   typename _Rep8, typename _Period8>
+    struct common_type<chrono::duration<_Rep1, _Period1>,
+		       chrono::duration<_Rep2, _Period2>,
+		       chrono::duration<_Rep3, _Period3>,
+		       chrono::duration<_Rep4, _Period4>,
+		       chrono::duration<_Rep5, _Period5>,
+		       chrono::duration<_Rep6, _Period6>,
+		       chrono::duration<_Rep7, _Period7>,
+		       chrono::duration<_Rep8, _Period8> >
+    {
+      typedef typename chrono::__duration_common_type8<
+	chrono::duration<_Rep1, _Period1>,
+	chrono::duration<_Rep2, _Period2>,
+	chrono::duration<_Rep3, _Period3>,
+	chrono::duration<_Rep4, _Period4>,
+	chrono::duration<_Rep5, _Period5>,
+	chrono::duration<_Rep6, _Period6>,
+	chrono::duration<_Rep7, _Period7>,
+	chrono::duration<_Rep8, _Period8> >::type type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none,
+		       ::cxx14::none, ::cxx14::none>
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type3<_Dur1, _Dur2,
+						 _Dur3>::type> type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3, typename _Dur4>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       chrono::time_point<_Clock, _Dur4>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none,
+		       ::cxx14::none>
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type4<_Dur1, _Dur2, _Dur3,
+						 _Dur4>::type> type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3, typename _Dur4,
+	   typename _Dur5>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       chrono::time_point<_Clock, _Dur4>,
+		       chrono::time_point<_Clock, _Dur5>,
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none>
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type5<_Dur1, _Dur2, _Dur3, _Dur4,
+						 _Dur5>::type> type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3, typename _Dur4,
+	   typename _Dur5, typename _Dur6>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       chrono::time_point<_Clock, _Dur4>,
+		       chrono::time_point<_Clock, _Dur5>,
+		       chrono::time_point<_Clock, _Dur6>,
+		       ::cxx14::none, ::cxx14::none>
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type6<_Dur1, _Dur2, _Dur3, _Dur4,
+						 _Dur5, _Dur6>::type> type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3, typename _Dur4,
+	   typename _Dur5, typename _Dur6, typename _Dur7>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       chrono::time_point<_Clock, _Dur4>,
+		       chrono::time_point<_Clock, _Dur5>,
+		       chrono::time_point<_Clock, _Dur6>,
+		       chrono::time_point<_Clock, _Dur7>,
+		       ::cxx14::none>
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type7<_Dur1, _Dur2, _Dur3, _Dur4,
+						 _Dur5, _Dur6,
+						 _Dur7>::type> type;
+    };
+
+  template<typename _Clock,
+	   typename _Dur1, typename _Dur2, typename _Dur3, typename _Dur4,
+	   typename _Dur5, typename _Dur6, typename _Dur7, typename _Dur8>
+    struct common_type<chrono::time_point<_Clock, _Dur1>,
+		       chrono::time_point<_Clock, _Dur2>,
+		       chrono::time_point<_Clock, _Dur3>,
+		       chrono::time_point<_Clock, _Dur4>,
+		       chrono::time_point<_Clock, _Dur5>,
+		       chrono::time_point<_Clock, _Dur6>,
+		       chrono::time_point<_Clock, _Dur7>,
+		       chrono::time_point<_Clock, _Dur8> >
+    {
+      typedef chrono::time_point<_Clock,
+	typename chrono::__duration_common_type8<_Dur1, _Dur2, _Dur3, _Dur4,
+						 _Dur5, _Dur6, _Dur7,
+						 _Dur8>::type> type;
+    };
 } // namespace cxx14
 
+/* 恢复用户宏（与上方的 push_macro 成对；用户原本未定义则恢复为未定义）。
+ * 只在 C++98 模式做过临时覆盖，C++11+ 模式此处**不得** #undef——那正是
+ * BUG-CXX14-002 里"把用户宏永久删掉"的缺陷。 */
 #if defined(__cplusplus) && __cplusplus < 201103L
-# undef constexpr
-# undef noexcept
+# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#  pragma pop_macro("noexcept")
+#  pragma pop_macro("constexpr")
+# else
+#  undef noexcept
+#  undef constexpr
+# endif
 #endif
 
 #endif // _CXX14_CHRONO_HPP
