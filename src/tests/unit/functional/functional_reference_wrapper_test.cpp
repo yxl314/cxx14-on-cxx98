@@ -74,17 +74,29 @@ TEST(FunctionalReferenceWrapper, AddressOfWithOverloadedOperator)
 {
   tricky_address __t(42);
   tricky_address::decoy = reinterpret_cast<tricky_address *>(0x1);
-  tricky_address::real = &__t;
+  tricky_address::real = cxx14::addressof(__t);
+
+  // SD-01 回归：断言必须用 cxx14::addressof，不能写 `&x == &y`——两侧都会调用
+  // 重载 operator& 返回同一个 decoy，导致恒真（旧写法正是这么漏掉 const 档缺陷）。
+  tricky_address *const __real_addr = cxx14::addressof(__t);
 
   // ref() 必须绕过重载 operator& 取真实地址（BUG-MOVE-001 同源）
   cxx14::reference_wrapper<tricky_address> __r = cxx14::ref(__t);
-  EXPECT_TRUE(&__r.get() == &__t);
+  EXPECT_TRUE(cxx14::addressof(__r.get()) == __real_addr);
+  EXPECT_TRUE(cxx14::addressof(__r.get()) != tricky_address::decoy);
   EXPECT_EQ(42, __r.get().v);
 
-  // cref 同理
+  // cref 同理：SD-01 的 const 档曾用 `&__r` 取到 decoy（0x1），get()/解引用即 UB/段错误
   const tricky_address &__ct = __t;
   cxx14::reference_wrapper<const tricky_address> __cr = cxx14::cref(__ct);
-  EXPECT_TRUE(&__cr.get() == &__t);
+  EXPECT_TRUE(cxx14::addressof(__cr.get()) == __real_addr);
+  EXPECT_TRUE(cxx14::addressof(__cr.get()) != tricky_address::decoy);
+  EXPECT_EQ(42, __cr.get().v);
+
+  // cref(非 const 左值) 也走 const 档：同样必须取真实地址
+  cxx14::reference_wrapper<const tricky_address> __cr2 = cxx14::cref(__t);
+  EXPECT_TRUE(cxx14::addressof(__cr2.get()) == __real_addr);
+  EXPECT_EQ(42, __cr2.get().v);
 }
 
 // ---------------------------------------------------------------------------

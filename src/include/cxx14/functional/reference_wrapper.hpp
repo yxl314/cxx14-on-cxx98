@@ -48,9 +48,11 @@ struct _Refwrap_result
 };
 
 // reference_wrapper 构造用 addressof：
-//   * 普通对象类型绕过重载 operator&（C++98 无 std::addressof）；
-//   * const 对象类型直接取地址（reinterpret_cast 不能加 const）；
-//   * 函数类型（reference_wrapper<R(A...)>）直接取函数指针。
+//   * 普通对象类型/const 对象类型都绕过重载 operator&（C++98 无 std::addressof，
+//     用 cxx14::addressof；const 档由 const_cast 保持 _Tp 的 cv 语义）——
+//     SD-01：旧 const 档写 `&__r` 会把重载 operator& 的返回值（诱饵指针）当对象地址；
+//   * 函数类型（reference_wrapper<R(A...)>）直接用 `&__r` 取函数指针
+//     （函数类型不能 reinterpret_cast 成 char&，且函数没有重载 operator&）。
 template <typename _Tp, bool = is_function<_Tp>::value,
           bool = is_const<_Tp>::value>
 struct _Refwrap_addressof;
@@ -79,7 +81,9 @@ struct _Refwrap_addressof<_Tp, false, true>
   static _Tp*
   get(_Tp& __r)
   {
-    return &__r;
+    // _Tp 本身已是 const 限定：addressof 返回 const 指针，const_cast 仅为匹配
+    // _Tp* 返回类型（去掉的是 addressof 实现内部的 const volatile，不是对象的 const）。
+    return const_cast<_Tp*>(::cxx14::addressof(__r));
   }
 };
 

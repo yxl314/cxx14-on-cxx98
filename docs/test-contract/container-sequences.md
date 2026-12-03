@@ -154,7 +154,7 @@
 | 104 | `push_front`（拷贝 + tag）/ `pop_front` | A/B | [forwardlist.modifiers] | 头部增删 | **无 push_back/pop_back**（负向证明） | 强 | O(1) | `sequence_forward_list_test.cpp`、负向 `neg_sequence_forward_list_push_back.cpp` | `[x]` |
 | 105 | `resize(n)` / `resize(n, v)` | A | [forwardlist.capacity] | 增删到 n | 默认构造抛异常时回滚已建节点 | 强 | O(n) | `sequence_forward_list_test.cpp`、`sequence_forward_list_extra_test.cpp:resize_and_default_insert` | `[x]` |
 | 106 | `clear()` | A | [forwardlist.modifiers] | 清空释放节点 | — | 不抛 | O(n) | `sequence_forward_list_test.cpp` | `[x]` |
-| 107 | `splice_after(pos, other)` / `splice_after(pos, other, it)` / `splice_after(pos, other, first, last)` | A | [forwardlist.ops] 23.3.4.6 | 节点转移，**O(1)**，返回 void | 空表/整表/区间边界（`__end==0` 分支） | 不抛 | **O(1)** | `sequence_forward_list_test.cpp`、`sequence_forward_list_extra_test.cpp:splice_after_variants`、`sequence_complexity_test.cpp` | `[x]` |
+| 107 | `splice_after(pos, other)` / `splice_after(pos, other, it)` / `splice_after(pos, other, first, last)` | A | [forwardlist.ops] 23.3.4.6 | 节点转移，**O(1)**，返回 void | 空表/整表/区间边界（`__end==0` 分支）；**空区间 `last==before_begin` 形态为继承边界，见 §1.7** | 不抛 | **O(1)** | `sequence_forward_list_test.cpp`、`sequence_forward_list_extra_test.cpp:splice_after_variants`、`sequence_complexity_test.cpp`、`sequence_edge_branches_test.cpp:forward_list_boundary_paths`（合法空区间） | `[x]` |
 | 108 | `remove(const T&)` / `remove_if(pred)` | A | [forwardlist.ops] | 删除相等元素 | 实参为自身元素路径 | 随比较 | O(n) | `sequence_forward_list_test.cpp`、`sequence_forward_list_extra_test.cpp:remove_self_reference` | `[x]` |
 | 109 | `unique()` / `unique(pred)` | A | [forwardlist.ops] | 删相邻重复 | 二元谓词 | 随比较 | O(n) | `sequence_forward_list_test.cpp`、`sequence_edge_branches_test.cpp` | `[x]` |
 | 110 | `merge(other)` / `merge(other, comp)` | A | [forwardlist.ops] | 归并，O(1) 节点转移 | 空表边界 | 随比较 | O(n+m) 比较 | `sequence_forward_list_test.cpp`、`sequence_edge_branches_test.cpp` | `[x]` |
@@ -175,6 +175,17 @@
 | 120 | `forward_list::size()` / `rbegin` / `push_back` | C | [forwardlist] 未提供 | 单向链表标准面 | `neg_sequence_forward_list_size.cpp` / `_rbegin.cpp` / `_push_back.cpp` | `[x]` |
 | 121 | `emplace*` 超过 8 元实参 | B（边界） | 兼容说明 §3/§4（0~8 元定长） | 变长模板不可用，第 9 元无重载 | `neg_sequence_vector_emplace_back_9_args.cpp` | `[x]` |
 | 122 | move-only 元素经拷贝入口插入 | B（边界） | 兼容说明 §3/§4 | C++98 移动必须显式 tag；拷贝入口要求 CopyInsertable | `neg_sequence_move_only_element.cpp` | `[x]` |
+
+### 1.7 B 类边界登记（实现继承 / 非标准语义承诺）
+
+> 本库部分实现逐条改造自 GCC 6.4 libstdc++，其中少数**前置条件边缘形态**与
+> GCC 实现同源：行为与宿主 libstdc++ 一致，但**不承诺** C++14 标准文字语义。
+> 这些边界按宪法口径登记为 B 类（边界近似），测试锁定"实际行为/合法形态"，
+> 不用会触发泄漏的形态做回归。
+
+| # | 接口/用法 | 类 | 边界内容 | 与 std 对照（GCC 15 libstdc++） | 测试锁定 |
+|---|---|---|---|---|---|
+| 123 | `forward_list::splice_after(pos, other, before_first, before_last)`，且 `before_first == before_last == other.before_begin()`（"空区间"的最左形态） | B（继承边界） | `_M_splice_after` 的终止条件 `while (__end && __end->_M_next != __last._M_node)` 在 `__last==before_begin` 时永远无法命中（`__end` 只会向 0 走），退化为 `_M_transfer_after(__b, 0)`：把 **other 整条链表**挂到 pos 后，并让原链表节点不可达（**ASan/LSan 32B、valgrind 32B definitely lost**）；C++14 [forwardlist.ops] 语义上该区间为空 → 应 no-op。 | **与 `std::forward_list`（GCC 15）实测逐字节相同**：同一复现 `x=2 y=0` 且同样 32B 泄漏（`reports/sanitizer/repro/fl_splice_std.cpp`）→ 上游继承边界，**本库不修**（非本库引入；修复需改实现并偏离上游行为）。 | `sequence_edge_branches_test.cpp:forward_list_boundary_paths` 只覆盖**合法空区间** `(before_begin, begin)`（两侧均 no-op，强断言 x/y 长度都不变）；继承边界形态以本表 + 报告记录，不写入会泄漏的回归用例。 |
 
 ## 2. oracle 双标准差分清单
 

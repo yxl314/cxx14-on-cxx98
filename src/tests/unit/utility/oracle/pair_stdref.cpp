@@ -153,7 +153,10 @@ int case_ref_assign_first()
 
 int case_get0()
 {
-	return std::get<0>(*new std::pair<int, int>(11, 22));
+	// SD-03：原实现 `std::get<0>(*new std::pair<int,int>(11,22))` 泄漏 8B（LSan）；
+	// 参考侧用例与所有权无关，改用栈对象，语义不变（返回值仍是 11）。
+	std::pair<int, int> __p(11, 22);
+	return std::get<0>(__p);
 }
 
 int case_get1()

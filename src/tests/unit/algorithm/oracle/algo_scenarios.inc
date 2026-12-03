@@ -201,9 +201,11 @@ static int scen_heap_pred()
 	out[1] = (int)ALG::is_heap(a, a + 6, TTDescCmp());
 	ALG::pop_heap(a, a + 6, TTDescCmp());
 	out[2] = a[5];
+	ALG::push_heap(a, a + 6, TTDescCmp()); /* SD-04b：恢复堆，满足 sort_heap 前置条件 */
+	out[3] = a[0];
 	ALG::sort_heap(a, a + 6, TTDescCmp());
-	for (int i = 0; i < 4; ++i)
-		out[3 + i] = a[i];
+	for (int i = 0; i < 3; ++i)
+		out[4 + i] = a[i];
 	return tt_digest(out, 7);
 }
 
@@ -258,7 +260,12 @@ static int scen_includes()
 	int b[3] = {2, 2, 5};
 	int out[4];
 	out[0] = (int)ALG::includes(a, a + 5, b, b + 3);
-	out[1] = (int)ALG::includes(a, a + 5, b, b + 3, TTDescCmp());
+	// SD-04b（同类）：includes(comp) 的 [first,last) 必须按 comp 有序；TTDescCmp
+	// 是降序比较器，用升序数组会违反前置条件（_GLIBCXX_DEBUG 直接中止）。
+	// 换一组降序有序数组，覆盖“带比较器重载”的意图不变。
+	int da[5] = {5, 3, 2, 2, 1};
+	int db[3] = {5, 2, 2};
+	out[1] = (int)ALG::includes(da, da + 5, db, db + 3, TTDescCmp());
 	int c[2] = {2, 4};
 	out[2] = (int)ALG::includes(a, a + 5, c, c + 2);
 	out[3] = (int)ALG::includes(a, a + 5, a, a);

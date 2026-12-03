@@ -110,7 +110,9 @@ static long itd_range_begin_end(long *aux)
 		v.push_back(i);
 	int a[7] = {0};
 	*aux = (long)(ALG::end(v) - ALG::begin(v)) + (long)(ALG::end(a) - ALG::begin(a));
-	return (long)*ALG::begin(v) + (long)*ALG::end(v);
+	// SD-04a：不得解引用 end 迭代器（原写法 `*ALG::end(v)` 是 UB，正常模式静默、
+	// _GLIBCXX_DEBUG 下 `std::debug::vector` 直接中止）。用末元素替代，覆盖意图不变。
+	return (long)*ALG::begin(v) + (long)*(ALG::end(v) - 1);
 }
 
 static long itd_range_const(long *aux)

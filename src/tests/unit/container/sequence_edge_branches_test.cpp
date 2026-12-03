@@ -382,11 +382,16 @@ TEST(SequenceEdgeBranches, forward_list_boundary_paths)
     (void)c;
     EXPECT_TRUE(!(d == b));
   }
-  // splice_after 空区间（__b != __end 为假）与单元素
+  // splice_after 合法空区间 (before_first, before_last) = (before_begin, begin)：
+  // 区间为空 → no-op，两侧链表都不变。旧写法用 (before_begin, before_begin)：
+  // 那是 libstdc++ 实现的边缘形态（last 不可从 before 经 ++ 到达），GCC 15 会把
+  // 整条链表搬走并泄漏节点；本库实现与 GCC 同源（契约 §1.7 B 类继承边界），
+  // 因此不把它写进会泄漏的回归用例，只用标准合法空区间。
   {
     int a[2] = {1, 2};
     cxx14::forward_list<int> x(a, a + 2), y(a, a + 2);
-    x.splice_after(x.before_begin(), y, y.before_begin(), y.before_begin());
-    EXPECT_EQ(2L, fwd_count(x));
+    x.splice_after(x.before_begin(), y, y.before_begin(), y.begin());
+    EXPECT_EQ(2L, fwd_count(x));  // x 不变
+    EXPECT_EQ(2L, fwd_count(y));  // 空区间 no-op：y 也不变（旧弱断言只查 x=2）
   }
 }
