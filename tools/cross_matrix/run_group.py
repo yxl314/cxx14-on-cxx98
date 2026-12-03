@@ -194,7 +194,8 @@ def main():
     ap.add_argument("--link-flags", default="",
                     help="额外链接参数（空格分隔，如 macOS 的 -lc++abi）")
     ap.add_argument("--jobs", type=int, default=1,
-                    help="兼容参数，**忽略**：本脚本始终单进程串行（编译/运行）")
+                    help="编译并发度（默认 1）；测试链接/运行始终串行，"
+                         "仅 honor 等大核机器可 >1")
     ap.add_argument("--out", default="",
                     help="构建输出目录（默认 <CXX14_MATRIX_WORK>/run-group；"
                          "禁止用系统临时盘）")
@@ -253,8 +254,12 @@ def main():
         return 0
 
     t0 = time.time()
-    headers = "host=%s label=%s opt=%s cxx=%s flags=%s" % (
-        host, label, args.opt, cxx, " ".join(flags))
+    jobs = args.jobs
+    if jobs < 1:
+        print("ERROR: --jobs 必须 >= 1")
+        return 2
+    headers = "host=%s label=%s opt=%s cxx=%s flags=%s jobs=%d" % (
+        host, label, args.opt, cxx, " ".join(flags), jobs)
     failures = []
     warnings = []
     for cmd, dl in deps:
@@ -267,6 +272,7 @@ def main():
             res = {"label": label, "host": host, "opt": args.opt, "cxx": cxx,
                    "flags": flags, "link_flags": link_extra,
                    "status": "DEP-FAIL", "serial": True,
+                   "compile_jobs": jobs,
                    "deps": {dl: out[:2000]}, "results": [],
                    "started_at": started, "finished_at": _ts(),
                    "elapsed": round(time.time() - t0, 1)}
@@ -275,9 +281,18 @@ def main():
                     json.dump(res, fp, indent=1)
             return 2
 
+    compile_results = None
+    if jobs > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            compile_results = list(pool.map(
+                lambda tt: _run(tt["cc"], repo, TIMEOUT_CC), tests))
     results = []
-    for t in tests:
-        rc, out = _run(t["cc"], repo, TIMEOUT_CC)
+    for idx, t in enumerate(tests):
+        if compile_results is not None:
+            rc, out = compile_results[idx]
+        else:
+            rc, out = _run(t["cc"], repo, TIMEOUT_CC)
         warn_lines = [ln for ln in out.splitlines()
                       if "warning:" in ln or "error:" in ln]
         warn_sample = [ln.strip() for ln in warn_lines if "warning:" in ln][:2]
@@ -325,6 +340,7 @@ def main():
           % (passed, len(failures), len(tests), len(warnings), elapsed, finished))
     res = {"label": label, "host": host, "opt": args.opt, "cxx": cxx,
            "flags": flags, "link_flags": link_extra, "serial": True,
+           "compile_jobs": jobs,
            "pass": passed, "fail": len(failures), "total": len(tests),
            "warnings": len(warnings), "elapsed": round(elapsed, 1),
            "started_at": started, "finished_at": finished,
