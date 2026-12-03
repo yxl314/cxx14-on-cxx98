@@ -1,28 +1,37 @@
 // ===========================================================================
-// neg_carrier_over_aligned.cpp —— 载体就地存储不支持 >128 字节的对齐：必须
-// 编译期拒绝，而不是把对象静默放在错位地址上（E.4）。
+// neg_carrier_over_aligned.cpp —— 载体就地存储只接受 1..256 对齐桶：超出范围
+// 的对齐必须在实例化期编译期拒绝，而不是把对象静默放在错位地址上（E.4）。
 //
-// 规格来源：《参考移动模块分析.md》E.4；实现：move_detail::align_holder 的
-// 主模板故意没有 type，只有 1/2/4/8/16/32/64/128 八个对齐桶；__alignof__(T)
-// 落在这八档之外时，实例化 aligned_buffer<T>（rvalue<T> 的成员）即报错。
+// 契约来源（P21 统一对齐存储后）：move 载体的就地存储统一为
+// detail::aligned_buffer<T>（<cxx14/detail/aligned_buffer.hpp>），底层复用规范
+// cxx14::aligned_storage<sizeof(T), alignof(T)>；对齐桶为
+// 1/2/4/8/16/32/64/128/256，主模板 aligned_storage_impl 只声明不定义，
+// 对齐落在桶外（>256）时实例化 aligned_storage::type 即编译期报
+// 「invalid use of incomplete type / implicit instantiation of undefined
+// template」——不会静默错位，也不回退到堆分配。
 //
-// 注意：GCC 4.4 对 __attribute__((aligned(N))) 的“依赖表达式 N”会报错，所以
-// 实现里每个桶写死字面量；本用例的 256 是字面量，GCC 4.4 可正常解析该类型。
+// 与旧用例的差异（P21 前）：旧约束是“旧 carrier 只到 128 对齐”，当时
+// aligned(256) 即触发失败；P21 起 256 档已支持，故本用例改用 512 触发同一条
+// 真实约束（负向用例保留，不是删除）。1..256（含 over-aligned 256 档）的正向
+// 覆盖在 src/tests/unit/move/move_align_test.cpp 的 A256 用例。
+//
+// 实现里每个对齐桶写死字面量（GCC 4.4 不接受 __attribute__((aligned(N))) 的
+// 依赖表达式），本用例的 512 同样是字面量，GCC 4.4 可正常解析该类型。
 // ===========================================================================
-// NEG-EXPECT: no type named 'type'|align_holder<256
+// NEG-EXPECT: (incomplete type|undefined template).*aligned_storage_impl<512
 
 #include <cxx14/move/move.hpp>
 
-struct OverAligned
+struct OverAligned512
 {
 	int x;
-} __attribute__((aligned(256)));
+} __attribute__((aligned(512)));
 
 int main()
 {
-	OverAligned v;
+	OverAligned512 v;
 	v.x = 1;
-	cxx14::rvalue<OverAligned> r(v); // NEG-LINE: >128 对齐的载体应被拒绝
+	cxx14::rvalue<OverAligned512> r(v); // NEG-LINE: >256 对齐落在桶外，应被拒绝
 	(void)r;
 	return 0;
 }
