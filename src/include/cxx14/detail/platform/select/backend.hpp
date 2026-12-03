@@ -48,6 +48,12 @@ struct os_single_backend_tag
 {
 };
 
+/* P1/D9：并发后端胶水的类型也收进本选择表（实现/定义在
+ * detail/concurrency/concurrency_backend.hpp；select/ 只前向声明 + typedef，
+ * 不引入 gthread/系统头）。os/backend.hpp 与 concurrency_backend.hpp 都经
+ * platform_backend<id> 取后端类型，选择规则只在本文件一份。 */
+struct concurrency_ops;
+
 /* P5：三个 OS 后端的 clock / wait_address 类型前向声明（完整定义在
  * detail/platform/os/<name>/{clock,wait_address}.hpp，由 os/backend.hpp 按
  * CXX14_GTHREAD_* 选择 include 一个）。select/ 只做选择，不引入系统头，故
@@ -81,6 +87,7 @@ template<>
 struct platform_backend<id_posix>
 {
   typedef os_posix_backend_tag os_tag;
+  typedef concurrency_ops concurrency;  /* P1/D9：并发原语胶水 */
   typedef posix::clock clock;
   typedef posix::wait_address wait_address;
   enum
@@ -94,6 +101,7 @@ template<>
 struct platform_backend<id_win32>
 {
   typedef os_win32_backend_tag os_tag;
+  typedef concurrency_ops concurrency;  /* P1/D9：并发原语胶水 */
   typedef win32::clock clock;
   typedef win32::wait_address wait_address;
   enum
@@ -107,6 +115,7 @@ template<>
 struct platform_backend<id_single>
 {
   typedef os_single_backend_tag os_tag;
+  typedef concurrency_ops concurrency;  /* P1/D9：并发原语胶水 */
   typedef single::clock clock;
   typedef single::wait_address wait_address;
   enum

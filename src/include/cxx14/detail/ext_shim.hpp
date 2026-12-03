@@ -11,6 +11,8 @@
 //     (2) libstdc++ 内部名字：__allocated_ptr / __allocate_guarded /
 //         __alloc_rebind / __hash_base / allocator_traits / _GLIBCXX_* 宏 /
 //         __try / __catch / __throw_exception_again / __glibcxx_assert 等；
+//         （P18 起 allocator / allocator_traits / __allocated_ptr 的唯一实体
+//         在 detail/container 与 detail/memory，本文件只做 using；见下方声明区）
 //     (3) 标准设施：std::less / std::allocator / std::swap / std::nothrow /
 //         std::type_info / std::__addressof / std::hash / std::common_type ...
 //
@@ -26,7 +28,7 @@
 //   * cxx14::__gnu_cxx  : libstdc++ 扩展设施（原子计数、锁、对齐缓冲区）。
 //   * cxx14::std        : 在 cxx14 内嵌一个名为 std 的子命名空间，使 GCC 原文里
 //                         的 `std::less` / `std::common_type` / `std::hash` /
-//                         `std::__addressof` ... 在 namespace cxx14 内解析到本
+//                         `std::type_info` 等 ... 在 namespace cxx14 内解析到本
 //                         shim；真实 std 的名字用 using 声明导入。这不是改标准库，
 //                         只是给 cxx14 一个「同名兼容层」（C++98 允许）。
 //   * cxx14 顶层名字     : __allocated_ptr / __allocate_guarded / __alloc_rebind /
@@ -70,6 +72,9 @@
 #include <cxx14/atomic/atomic.hpp>
 
 // 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
+#include <cxx14/detail/container/allocator.hpp>
+#include <cxx14/detail/container/allocated_ptr.hpp>
+#include <cxx14/detail/memory/allocator_traits.hpp>
 #include <cxx14/detail/function_base.hpp>
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
@@ -180,16 +185,19 @@
 namespace cxx14
 {
 
-// 供 cxx14::std 里的 using/别名使用的前置声明。
-// 若 <cxx14/memory/memory.hpp> 已先包含，cxx14::allocator 是
-// detail::container::allocator 的顶层 using 实体（规范面），此处不得再声明/定义
-// 同名 class（模块级包含顺序契约，见兼容说明 §10）。
-#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
-template<typename _Tp> class allocator;
-#endif
+// P18：allocator / allocator_traits / __allocated_ptr 的唯一实体在
+// detail/container 与 detail/memory（容器/公开 memory 支撑层）。本文件只做
+// 顶层 using（GCC 原文内部名的薄转发），不再定义第二套；两种 include 顺序下
+// cxx14::allocator / cxx14::allocator_traits 始终是同一类型。
+using detail::container::allocator;
+using detail::container::__alloc_rebind;
+using detail::container::__alloc_rebind_traits;
+using detail::container::__allocated_ptr;
+using detail::container::__allocate_guarded;
+using detail::memory::allocator_traits;
+
 template<typename _Tp> struct less;
 template<typename _Tp> struct hash;
-template<typename _Alloc> class __allocated_ptr;
 
 // ---------------------------------------------------------------------------
 // 2. 自研基础件（供上面的 shim 使用；不暴露给智能指针源码）
@@ -197,104 +205,9 @@ template<typename _Alloc> class __allocated_ptr;
 namespace _Sp_impl
 {
 
-// 最简 C++98 分配器（替代 std::allocator，不 include <memory>）。
-// ---------------------------------------------------------------------------
-// 扩展对齐（over-aligned）分配助手。
-// C++98 的 ::operator new / malloc 只保证基础对齐（x86-64 上 16 字节）；
-// 对齐要求高于基础对齐的类型（如 __attribute__((aligned(64))) 的用户类型）
-// 若直接 new 会得到错位地址，是 UB（UBSan -fsanitize=alignment 可检出）。
-// make_shared/allocate_shared 把用户对象就地放进控制块，控制块的类型对齐
-// 等于用户类型的对齐，因此这里给 _Sp_default_allocator 增加按需手工对齐：
-// 只对 CXX14_ALIGNOF(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型
-// 仍走原来的 ::operator new，行为/开销不变。
-// ---------------------------------------------------------------------------
-inline std::size_t
-_Sp_default_alignment()
-{ return CXX14_ALIGNOF(long double); }
-
-inline void*
-_Sp_aligned_alloc(std::size_t __bytes, std::size_t __align)
-{
-  // 多要 __align 字节 + 一个指针槽：把原始 malloc 指针藏在返回地址前。
-  void* __raw = std::malloc(__bytes + __align + sizeof(void*));
-  if (__raw == 0)
-    throw std::bad_alloc();
-  std::size_t __p = reinterpret_cast<std::size_t>(__raw) + sizeof(void*);
-  std::size_t __aligned = (__p + (__align - 1)) & ~(__align - 1);
-  *reinterpret_cast<void**>(__aligned - sizeof(void*)) = __raw;
-  return reinterpret_cast<void*>(__aligned);
-}
-
-inline void
-_Sp_aligned_free(void* __p)
-{ std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
-
-template<typename _Tp>
-class _Sp_default_allocator
-{
-public:
-  typedef _Tp             value_type;
-  typedef std::size_t     size_type;
-  typedef std::ptrdiff_t  difference_type;
-  typedef _Tp*            pointer;
-  typedef const _Tp*      const_pointer;
-  typedef _Tp&            reference;
-  typedef const _Tp&      const_reference;
-
-  template<typename _Up>
-  struct rebind
-  {
-    typedef _Sp_default_allocator<_Up> other;
-  };
-
-  _Sp_default_allocator() { }
-  _Sp_default_allocator(const _Sp_default_allocator&) { }
-
-  template<typename _Up>
-  _Sp_default_allocator(const _Sp_default_allocator<_Up>&) { }
-
-  pointer
-  allocate(size_type __n, const void* = 0)
-  {
-    // 扩展对齐类型（见上）：C++98 的 operator new 不保证 > 基础的地址对齐。
-    if (CXX14_ALIGNOF(_Tp) > _Sp_default_alignment())
-      return static_cast<pointer>(_Sp_aligned_alloc(__n * sizeof(_Tp),
-                                                    CXX14_ALIGNOF(_Tp)));
-    return static_cast<pointer>(::operator new(__n * sizeof(_Tp)));
-  }
-
-  void
-  deallocate(pointer __p, size_type)
-  {
-    if (CXX14_ALIGNOF(_Tp) > _Sp_default_alignment())
-      _Sp_aligned_free(__p);
-    else
-      ::operator delete(__p);
-  }
-
-  size_type
-  max_size() const
-  {
-    return size_type(-1) / sizeof(_Tp);
-  }
-};
-
-template<>
-class _Sp_default_allocator<void>
-{
-public:
-  typedef void value_type;
-
-  template<typename _Up>
-  struct rebind
-  {
-    typedef _Sp_default_allocator<_Up> other;
-  };
-};
-
 // 对齐缓冲区（替代 __gnu_cxx::__aligned_buffer 的存储部分）。
-// 按 CXX14_ALIGNOF(_Tp) 强制对齐（扩展对齐类型也支持），配合 _Sp_default_allocator
-// 的扩展对齐分配即可让 make_shared<over-aligned T> 得到正确对齐的对象。
+// 按 CXX14_ALIGNOF(_Tp) 强制对齐（扩展对齐类型也支持）；控制块由唯一
+// allocator 实体（detail::container::allocator）的扩展对齐分支分配。
 // 强制对齐标记：sizeof=对齐值、对象地址满足 CXX14_ALIGNOF(_Tp) 对齐要求。
 template<typename _Tp>
 struct CXX14_ALIGNAS(CXX14_ALIGNOF(_Tp)) _Sp_aligned_marker
@@ -472,23 +385,6 @@ struct common_type<_Tp1*, _Tp2*>
   typedef const void* type;
 };
 
-// std::__addressof：绕过用户重载 operator&（GCC 原文 get_deleter 用）。
-template<typename _Tp>
-inline _Tp*
-__addressof(_Tp& __r)
-{
-  return reinterpret_cast<_Tp*>(
-      &const_cast<char&>(reinterpret_cast<const volatile char&>(__r)));
-}
-
-// std::__allocate_guarded：分配 1 个元素并交给 __allocated_ptr 守卫。
-template<typename _Alloc>
-inline ::cxx14::__allocated_ptr<_Alloc>
-__allocate_guarded(_Alloc& __a)
-{
-  return ::cxx14::__allocated_ptr<_Alloc>(__a, __a.allocate(1));
-}
-
 } // namespace std
 
 // ---------------------------------------------------------------------------
@@ -634,198 +530,15 @@ struct __hash_base
   typedef _Arg    argument_type;
 };
 
-// GCC: <bits/allocator.h> 的 allocator<T>。C++98 语义：rebind/allocate/
-// deallocate/转换构造（不依赖 <memory>，由自研分配器提供）。
-// 若 memory 模块已先包含（cxx14::allocator 已是 detail::container::allocator
-// 的 using 实体），跳过本兼容层定义，直接复用规范面。
-#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
-template<typename _Tp>
-class allocator : public _Sp_impl::_Sp_default_allocator<_Tp>
-{
-public:
-  template<typename _Up>
-  struct rebind
-  {
-    typedef allocator<_Up> other;
-  };
-
-  allocator() : _Sp_impl::_Sp_default_allocator<_Tp>() { }
-  allocator(const allocator& __o)
-  : _Sp_impl::_Sp_default_allocator<_Tp>(__o) { }
-
-  template<typename _Up>
-  allocator(const allocator<_Up>&) { }
-};
-
-template<>
-class allocator<void> : public _Sp_impl::_Sp_default_allocator<void>
-{
-public:
-  template<typename _Up>
-  struct rebind
-  {
-    typedef allocator<_Up> other;
-  };
-};
-#endif // _CXX14_MEMORY_ALLOCATOR_HPP
-
-// GCC: <bits/alloc_traits.h> 的 allocator_traits，本移植只提供用到的钩子。
-
-// C++98 分配器可以自带 construct/destroy 成员（SGI 风格，LWG2070 依赖它来访问
-// 私有构造/析构）。C++98 无法做表达式 SFINAE 探测，这里用类型关系判断：
-// 「派生自 std::allocator<T>、但不是 std::allocator<T> 本身」的分配器视为
-// 自带钩子的传统 C++98 分配器，直接调用其 construct/destroy；其余（包括
-// std::allocator 本身和本移植的 cxx14::allocator）退回 placement new / 显式
-// 析构，语义与 GCC 6.4 allocator_traits 的默认路径一致。
-template<typename _Alloc, typename _Tp>
-struct _Sp_alloc_custom_hooks
-{
-  // value_type 可能是 const T（make_shared<const T>）；std::allocator<const T>
-  // 在很老的 libstdc++（如 GCC 4.4）上会实例化失败，所以去掉 cv 再比较。
-  typedef typename remove_cv<_Tp>::type _Tp_nc;
-  enum {
-    value = is_base_of< ::std::allocator<_Tp_nc>, _Alloc >::value
-	    && !is_same< ::std::allocator<_Tp_nc>, _Alloc >::value
-  };
-};
-
-template<bool _B> struct _Sp_bool_tag { };
-
-template<typename _Alloc, typename _Tp>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, _Sp_bool_tag<true>)
-{ __a.construct(__p); }
-
-template<typename _Alloc, typename _Tp>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(); }
-
-template<typename _Alloc, typename _Tp, typename _A1>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1); }
-
-template<typename _Alloc, typename _Tp, typename _A1>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2,
-	 typename _A3>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2,
-	 typename _A3>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2,
-	 typename _A3, typename _A4>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3, __a4); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2,
-	 typename _A3, typename _A4>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4); }
-
-/* 5~8 元：本库 make_shared/allocate_shared 从 4 元补到 8 元后，
-   allocator_traits::construct 也要跟着扩到同元数（LWG 2070：分配器钩子路径
-   不能只覆盖 0~4 元，否则 5 元以上就地构造没有匹配重载）。
-   形态与上面 0~4 元逐项一致：true = 传统 C++98 分配器自带 construct，
-   false = placement new 默认路径。 */
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5,
-                    _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5,
-                    _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6,
-                    _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6,
-                    _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7,
-                    _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7,
-                    _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-inline void
-_Sp_alloc_construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8,
-                    _Sp_bool_tag<true>)
-{ __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
-
-template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-inline void
-_Sp_alloc_construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8,
-                    _Sp_bool_tag<false>)
-{ ::new ((void*)__p) _Tp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
-
-template<typename _Alloc, typename _Tp>
-inline void
-_Sp_alloc_destroy(_Alloc& __a, _Tp* __p, _Sp_bool_tag<true>)
-{ __a.destroy(__p); }
-
-template<typename _Alloc, typename _Tp>
-inline void
-_Sp_alloc_destroy(_Alloc&, _Tp* __p, _Sp_bool_tag<false>)
-{ __p->~_Tp(); }
-
-// GCC: <bits/allocated_ptr.h> 的 __alloc_rebind。GCC 里它是 alias template（直接
-// 等于 rebind 后的分配器）；C++98 没有 alias template，改成一个派生类：它
-// 「就是」rebind 后的分配器，并提供从原分配器转换的构造函数，使用处的
-// `__alloc_rebind<A, T>` 写法保持不变。
-//
-// 若 memory 模块已先包含，cxx14 顶层的 allocator_traits / __alloc_rebind /
-// __alloc_rebind_traits 已是 detail::container / detail::memory 规范面的
-// using 实体，本兼容层不再重复定义（模块级包含顺序契约）。
+// ---------------------------------------------------------------------------
+// GCC 原文内部名适配（P18）：allocator / allocator_traits / __alloc_rebind 的
+// 唯一实体在 detail/container 与 detail/memory（上方已 using 到 cxx14 顶层）；
+// 本文件只保留控制块分配需要的 rebind 适配器（不是第二套 allocator 实体）。
+// ---------------------------------------------------------------------------
 template<typename _Alloc, typename _Up>
-class _Sp_alloc_rebind : public _Alloc::template rebind<_Up>::other
+class _Sp_alloc_rebind : public __alloc_rebind<_Alloc, _Up>::type
 {
-  typedef typename _Alloc::template rebind<_Up>::other _Base;
+  typedef typename __alloc_rebind<_Alloc, _Up>::type _Base;
 
 public:
   _Sp_alloc_rebind() : _Base() { }
@@ -834,161 +547,9 @@ public:
   _Sp_alloc_rebind(const _Other& __a) : _Base(__a) { }
 };
 
-// rebind 后的 allocator_traits（GCC: allocator_traits<A>::rebind_traits<U>）；
-// 定义放在 allocator_traits 之后（它要派生自 allocator_traits<rebind_alloc>）。
-// 若 memory 模块已先包含，allocator_traits / __alloc_rebind_traits 已是
-// detail::memory 规范面的 using 实体，本兼容层整体跳过（模块级包含顺序契约）。
-#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
-template<typename _Alloc, typename _Tp>
-struct __alloc_rebind_traits;
 
-template<typename _Alloc>
-struct allocator_traits
-{
-  // GCC: <bits/alloc_traits.h> 的 rebind_traits（no-RTTI 的 make_shared 路径用）。
-  template<typename _Tp>
-  struct rebind_traits : __alloc_rebind_traits<_Alloc, _Tp>
-  { };
-
-  typedef _Alloc allocator_type;
-
-  static typename _Alloc::value_type*
-  allocate(_Alloc& __a, std::size_t __n)
-  { return __a.allocate(__n); }
-
-  static void
-  deallocate(_Alloc& __a, typename _Alloc::value_type* __p, std::size_t __n)
-  { __a.deallocate(__p, __n); }
-
-  template<typename _Tp>
-  static void
-  destroy(_Alloc& __a, _Tp* __p)
-  {
-    _Sp_alloc_destroy(__a, __p,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp>
-  static void
-  construct(_Alloc& __a, _Tp* __p)
-  {
-    _Sp_alloc_construct(__a, __p,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1)
-  {
-    _Sp_alloc_construct(__a, __p, __a1,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2,
-            const _A3& __a3)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  /* 5~8 元（P1：make_shared/allocate_shared 4->8 元后同步扩构造钩子）。 */
-  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-           typename _A4>
-  static void
-  construct(_Alloc& __a, _Tp* __p, const _A1& __a1, const _A2& __a2,
-            const _A3& __a3, const _A4& __a4)
-  {
-    _Sp_alloc_construct(__a, __p, __a1, __a2, __a3, __a4,
-        _Sp_bool_tag<_Sp_alloc_custom_hooks<_Alloc, _Tp>::value>());
-  }
-};
-template<typename _Alloc, typename _Tp>
-struct __alloc_rebind_traits : allocator_traits<_Sp_alloc_rebind<_Alloc, _Tp> >
-{ };
-#endif // _CXX14_MEMORY_ALLOCATOR_HPP
-
-template<typename _Alloc>
-class __allocated_ptr
-{
-public:
-  typedef typename _Alloc::value_type value_type;
-
-  __allocated_ptr(_Alloc& __a, value_type* __p)
-  : _M_alloc(__a), _M_ptr(__p)
-  { }
-
-  ~__allocated_ptr()
-  {
-    if (_M_ptr != 0)
-      _M_alloc.deallocate(_M_ptr, 1);
-  }
-
-  value_type*
-  get()
-  { return _M_ptr; }
-
-  __allocated_ptr&
-  operator=(nullptr_t)
-  {
-    _M_ptr = 0;
-    return *this;
-  }
-
-  // C++98 没有移动构造：GCC 用 `auto __guard = std::__allocate_guarded(__a);`
-  // 从临时对象初始化，语义是“转移所有权”。这里给一个接管式构造函数，
-  // 把源对象置空（仅在上述初始化场景使用；对应 GCC 的 __allocated_ptr 移动构造）。
-  __allocated_ptr(const __allocated_ptr& __o)
-  : _M_alloc(__o._M_alloc), _M_ptr(__o._M_ptr)
-  { const_cast<__allocated_ptr&>(__o)._M_ptr = 0; }
-
-private:
-  __allocated_ptr& operator=(const __allocated_ptr&);
-
-  _Alloc&     _M_alloc;
-  value_type* _M_ptr;
-};
+// __allocated_ptr / __allocate_guarded：见 <detail/container/allocated_ptr.hpp>
+// （上方已用 using 暴露到 cxx14 顶层；P18 起为唯一实体）。
 
 // ---------------------------------------------------------------------------
 // 6. 编译器 __atomic_* 内建名的 C++98 等价包装

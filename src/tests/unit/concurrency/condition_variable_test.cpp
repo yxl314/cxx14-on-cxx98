@@ -155,12 +155,16 @@ TEST(ConditionVariable, timeouts)
     EXPECT_TRUE(!cv.wait_until(lk, __clock::now() + __ms(15), FalsePred()));
   }
   {
-    // 任意时钟（DR 887 时钟同步路径）：用 system_clock 的绝对时间
+    // P1：wait_until 按传入 Clock 计算（system_clock 路；steady_clock 路由上方
+    // __clock 用例覆盖）；过去时刻立即 timeout。
     cxx14::mutex m;
     cxx14::condition_variable cv;
     cxx14::unique_lock<cxx14::mutex> lk(m);
     cxx14::cv_status st = cv.wait_until(
       lk, cxx14::chrono::system_clock::now() + cxx14::chrono::milliseconds(15));
+    EXPECT_TRUE(st == cxx14::cv_status::timeout);
+    st = cv.wait_until(
+      lk, cxx14::chrono::system_clock::now() - cxx14::chrono::milliseconds(15));
     EXPECT_TRUE(st == cxx14::cv_status::timeout);
   }
   {

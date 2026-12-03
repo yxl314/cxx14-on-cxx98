@@ -144,12 +144,12 @@
 	  /* 局部变量名避开生成形参 __a2（-Wshadow / -Werror 下会报遮蔽）。 */     \
 	  typename _Sp_cp_type::__allocator_type __alloc2(__a);                        \
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard          \
-	      = std::__allocate_guarded(__alloc2);                                     \
+	      = ::cxx14::__allocate_guarded(__alloc2);                                     \
 	  _Sp_cp_type* __mem = __guard.get();                                      \
 	  ::new (__mem) _Sp_cp_type(__a,                                          \
 	                            CXX14_DETAIL_PP_ARG_NAMES_##n);                       \
 	  _M_pi = __mem;                                                           \
-	  __guard = nullptr;                                                       \
+	  __guard.release();                                                       \
 	}
 
 /* __shared_ptr 的 5~8 元 tag 构造（RTTI 档：经 _M_get_deleter 取回对象指针）。 */
@@ -179,13 +179,13 @@
 	  _Deleter<typename __traits::allocator_type> __del;                       \
 	  __del._M_alloc = typename __traits::allocator_type(__a);                 \
 	  __allocated_ptr<typename __traits::allocator_type> __guard               \
-	      = std::__allocate_guarded(__del._M_alloc);                           \
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);                           \
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();    \
 	  /* _GLIBCXX_RESOLVE_LIB_DEFECTS 2070. allocate_shared should use         \
 	     allocator_traits<A>::construct */                                     \
 	  __traits::construct(__del._M_alloc, __ptr,                               \
 	                      CXX14_DETAIL_PP_ARG_NAMES_##n);                             \
-	  __guard = nullptr;                                                       \
+	  __guard.release();                                                       \
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);               \
 	  _M_refcount._M_swap(__count);                                            \
 	  _M_ptr = __ptr;                                                          \
@@ -648,7 +648,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	// _GLIBCXX_RESOLVE_LIB_DEFECTS
 	// 2400. shared_ptr's get_deleter() should use addressof()
         return __ti == typeid(_Deleter)
-	  ? std::__addressof(_M_impl._M_del())
+	  ? ::cxx14::detail::container::__addressof(_M_impl._M_del())
 	  : nullptr;
 #else
         // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
@@ -818,11 +818,11 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;
 	  typename _Sp_cp_type::__allocator_type __a2(__a);
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard
-	      = std::__allocate_guarded(__a2);
+	      = ::cxx14::__allocate_guarded(__a2);
 	  _Sp_cp_type* __mem = __guard.get();
 	  ::new (__mem) _Sp_cp_type(__a);
 	  _M_pi = __mem;
-	  __guard = nullptr;
+	  __guard.release();
 	}
 
       template<typename _Tp, typename _Alloc, typename _A1>
@@ -833,12 +833,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;
 	  typename _Sp_cp_type::__allocator_type __a2(__a);
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard
-	      = std::__allocate_guarded(__a2);
+	      = ::cxx14::__allocate_guarded(__a2);
 	  _Sp_cp_type* __mem = __guard.get();
 	  ::new (__mem) _Sp_cp_type(__a,
 				    __arg1);
 	  _M_pi = __mem;
-	  __guard = nullptr;
+	  __guard.release();
 	}
 
       template<typename _Tp, typename _Alloc, typename _A1, typename _A2>
@@ -849,12 +849,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;
 	  typename _Sp_cp_type::__allocator_type __a2(__a);
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard
-	      = std::__allocate_guarded(__a2);
+	      = ::cxx14::__allocate_guarded(__a2);
 	  _Sp_cp_type* __mem = __guard.get();
 	  ::new (__mem) _Sp_cp_type(__a,
 				    __arg1, __arg2);
 	  _M_pi = __mem;
-	  __guard = nullptr;
+	  __guard.release();
 	}
 
       template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3>
@@ -865,12 +865,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;
 	  typename _Sp_cp_type::__allocator_type __a2(__a);
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard
-	      = std::__allocate_guarded(__a2);
+	      = ::cxx14::__allocate_guarded(__a2);
 	  _Sp_cp_type* __mem = __guard.get();
 	  ::new (__mem) _Sp_cp_type(__a,
 				    __arg1, __arg2, __arg3);
 	  _M_pi = __mem;
-	  __guard = nullptr;
+	  __guard.release();
 	}
 
       template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -881,12 +881,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  typedef _Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp> _Sp_cp_type;
 	  typename _Sp_cp_type::__allocator_type __a2(__a);
 	  __allocated_ptr<typename _Sp_cp_type::__allocator_type> __guard
-	      = std::__allocate_guarded(__a2);
+	      = ::cxx14::__allocate_guarded(__a2);
 	  _Sp_cp_type* __mem = __guard.get();
 	  ::new (__mem) _Sp_cp_type(__a,
 				    __arg1, __arg2, __arg3, __arg4);
 	  _M_pi = __mem;
-	  __guard = nullptr;
+	  __guard.release();
 	}
 
       /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
@@ -1000,11 +1000,11 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  {
 	    typename _Sp_cd_type::__allocator_type __a2(__a);
 	    __allocated_ptr<typename _Sp_cd_type::__allocator_type> __guard
-		= std::__allocate_guarded(__a2);
+		= ::cxx14::__allocate_guarded(__a2);
 	    _Sp_cd_type* __mem = __guard.get();
 	    ::new (__mem) _Sp_cd_type(__p, __d, __a);
 	    _M_pi = __mem;
-	    __guard = nullptr;
+	    __guard.release();
 	  }
 	__catch(...)
 	  {
@@ -1483,12 +1483,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
-	      = std::__allocate_guarded(__del._M_alloc);
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr);
-	  __guard = nullptr;
+	  __guard.release();
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);
 	  _M_refcount._M_swap(__count);
 	  _M_ptr = __ptr;
@@ -1505,13 +1505,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
-	      = std::__allocate_guarded(__del._M_alloc);
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1);
-	  __guard = nullptr;
+	  __guard.release();
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);
 	  _M_refcount._M_swap(__count);
 	  _M_ptr = __ptr;
@@ -1528,13 +1528,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
-	      = std::__allocate_guarded(__del._M_alloc);
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2);
-	  __guard = nullptr;
+	  __guard.release();
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);
 	  _M_refcount._M_swap(__count);
 	  _M_ptr = __ptr;
@@ -1551,13 +1551,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
-	      = std::__allocate_guarded(__del._M_alloc);
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2, __a3);
-	  __guard = nullptr;
+	  __guard.release();
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);
 	  _M_refcount._M_swap(__count);
 	  _M_ptr = __ptr;
@@ -1574,13 +1574,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
-	      = std::__allocate_guarded(__del._M_alloc);
+	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2, __a3, __a4);
-	  __guard = nullptr;
+	  __guard.release();
 	  __shared_count<_Lp> __count(__ptr, __del, __del._M_alloc);
 	  _M_refcount._M_swap(__count);
 	  _M_ptr = __ptr;
@@ -1649,12 +1649,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_S_raw_ptr(_Tp1* __ptr)
 	{ return __ptr; }
 
-      // GCC: static auto _S_raw_ptr(_Tp1 __ptr) -> decltype(std::__addressof(*__ptr))
+      // GCC: static auto _S_raw_ptr(_Tp1 __ptr) -> decltype(::cxx14::detail::container::__addressof(*__ptr))
       // C++98 没有 decltype，用 fancy pointer 的 element_type 表示返回类型。
       template<typename _Tp1>
 	static typename _Tp1::element_type*
 	_S_raw_ptr(_Tp1 __ptr)
-	{ return std::__addressof(*__ptr); }
+	{ return ::cxx14::detail::container::__addressof(*__ptr); }
 
       template<typename _Tp1, _Lock_policy _Lp1> friend class __shared_ptr;
       template<typename _Tp1, _Lock_policy _Lp1> friend class __weak_ptr;

@@ -38,11 +38,15 @@
 //     （cond init/destroy、timedwait、at-exit 能力）收进
 //     detail/concurrency/concurrency_backend.hpp（P3 胶水）。本头不包含系统头、
 //     不写平台能力 #if。
-//   * 时钟前提（P3 起）：wait_for/wait_until 用 cxx14::chrono 表达 API，内部把
-//     绝对时刻换算成**绝对 CLOCK_REALTIME 墙钟纳秒**（P5 glue 的
-//     platform::backend_clock::now_realtime_ns()）交给后端 timedwait（旧实现手拼
-//     timespec；口径等价但不再依赖平台结构体）。系统时间被调整时等待/超时长度会
-//     偏离请求值（B 边界，与 pthread_cond_timedwait 同口径）。
+//   * 时钟前提（P1 收口）：
+//     * wait_for：相对超时按 **steady 语义**计算（单调时钟 now()+相对量；无单调
+//       时钟后端诚实降级 system_clock，与 thread.hpp sleep_for 同一口径）；
+//     * wait_until：按**传入 Clock**计算，不再把其它时钟的 time_since_epoch 直接
+//       当 CLOCK_REALTIME（删除旧的 DR887 手工同步）；
+//     * 本头只构造/传入 chrono::time_point；时间点→后端绝对时间的换算统一在
+//       concurrency_backend.hpp 的唯一入口 to_backend_abs_ns()，公开层不再出现
+//       纳秒/绝对时间。B 边界：后端 cond_timedwait 按 CLOCK_REALTIME 绝对时刻
+//       判定，等待期间系统时间被调整会影响实际等待长度（与 pthread 同口径）。
 //   * SINGLE 降级口径（P3 起）：timed wait 常驻提供；没有其它线程能 notify →
 //     忙等到绝对截止时间后按 timeout 返回（语义诚实，不伪造立即返回）。
 //   * notify_all_at_thread_exit：POSIX/Win32 用线程专有数据析构器实现**真实**的
@@ -138,7 +142,13 @@ typedef __cv_detail::cv_status cv_status;
 /// condition_variable
 class condition_variable
 {
-  typedef chrono::system_clock		__clock_t;
+  // P1：wait_for 的相对超时基准——优先单调时钟（steady 语义）；无单调时钟后端
+  // （SINGLE 诚实降级）退 system_clock 墙钟（B 边界，与 thread.hpp 同口径）。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+  typedef chrono::steady_clock		__wait_for_clock_t;
+#else
+  typedef chrono::system_clock		__wait_for_clock_t;
+#endif
   typedef detail::concurrency::__gthread_cond_t	__native_type;
 
   __native_type				_M_cond;
@@ -167,32 +177,15 @@ public:
 	wait(__lock);
     }
 
-  // 带超时的 wait 族（P3 起常驻提供）：POSIX/Win32 调后端 cond_timedwait；
-  // SINGLE 单线程无 notify 者 → 忙等到绝对截止时间后按超时返回（语义诚实）。
-  template<typename _Duration>
-    cv_status
-    wait_until(unique_lock<mutex>& __lock,
-	       const chrono::time_point<__clock_t, _Duration>& __atime)
-    { return __wait_until_impl(__lock, __atime); }
-
+  // 带超时的 wait 族（常驻提供）：POSIX/Win32 调后端 cond_timedwait；
+  // SINGLE 单线程无 notify 者 → 忙等到截止时间后按超时返回（语义诚实）。
+  // P1：wait_until 按传入 Clock 计算；本头只传 chrono::time_point，绝对时间换算
+  // 在胶水（to_backend_abs_ns）完成。
   template<typename _Clock, typename _Duration>
     cv_status
     wait_until(unique_lock<mutex>& __lock,
 	       const chrono::time_point<_Clock, _Duration>& __atime)
-    {
-      // DR 887 - Sync unknown clock to known clock.
-      // C++98 词汇替换：auto/decltype → 显式 typedef（同 GCC 的公共类型规则）。
-      typedef typename chrono::__duration_common_type<
-	_Duration, typename _Clock::duration>::type __delta_t;
-      typedef typename __clock_t::time_point __s_time_point;
-
-      const typename _Clock::time_point __c_entry = _Clock::now();
-      const __s_time_point __s_entry = __clock_t::now();
-      const __delta_t __delta = __atime - __c_entry;
-      const __s_time_point __s_atime = __s_entry + __delta;
-
-      return __wait_until_impl(__lock, __s_atime);
-    }
+    { return __wait_until_impl(__lock, __atime); }
 
   template<typename _Clock, typename _Duration, typename _Predicate>
     bool
@@ -210,14 +203,14 @@ public:
     cv_status
     wait_for(unique_lock<mutex>& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime)
-    { return wait_until(__lock, __clock_t::now() + __rtime); }
+    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime); }
 
   template<typename _Rep, typename _Period, typename _Predicate>
     bool
     wait_for(unique_lock<mutex>& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime,
 	     _Predicate __p)
-    { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
+    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime, __p); }
 
   native_handle_type
   native_handle()
@@ -230,21 +223,18 @@ private:
   condition_variable(const condition_variable&);
   condition_variable& operator=(const condition_variable&);
 
-  template<typename _Dur>
+  template<typename _Clock, typename _Duration>
     cv_status
     __wait_until_impl(unique_lock<mutex>& __lock,
-		      const chrono::time_point<__clock_t, _Dur>& __atime)
+		      const chrono::time_point<_Clock, _Duration>& __atime)
     {
-      // P3 时钟口径：__clock_t = system_clock（墙钟），time_since_epoch 即绝对
-      // CLOCK_REALTIME；交给胶水按后端换算（POSIX/Win32 timedwait；SINGLE 忙等）。
-      const chrono::nanoseconds __abs =
-	chrono::duration_cast<chrono::nanoseconds>(
-	  __atime.time_since_epoch());
-
+      // P1：唯一时间换算入口在胶水（to_backend_abs_ns）；本头只传 chrono 时间点，
+      // 不把纳秒/绝对时间暴露给公开实现。超时判定用**该 Clock 自己的 now()**与
+      // atime 比较（按传入 Clock 计算，跨时钟语义正确）。
       detail::platform::current_concurrency_backend::cond_timedwait_until(
-	&_M_cond, __lock.mutex()->native_handle(), __abs);
+	&_M_cond, __lock.mutex()->native_handle(), __atime);
 
-      return (__clock_t::now() < __atime
+      return (_Clock::now() < __atime
 	      ? cv_status::no_timeout : cv_status::timeout);
     }
 };
@@ -412,7 +402,13 @@ notify_all_at_thread_exit(condition_variable&,
 // Like above, but mutex is not required to have try_lock.
 class condition_variable_any
 {
-  typedef chrono::system_clock		__clock_t;
+  // P1：与 condition_variable 同一口径（wait_for 用 steady 语义；无单调时钟后端
+  // 诚实降级 system_clock 墙钟，B 边界）。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+  typedef chrono::steady_clock		__wait_for_clock_t;
+#else
+  typedef chrono::system_clock		__wait_for_clock_t;
+#endif
   condition_variable			_M_cond;
   shared_ptr<mutex>			_M_mutex;
 
@@ -516,14 +512,14 @@ public:
   template<typename _Lock, typename _Rep, typename _Period>
     cv_status
     wait_for(_Lock& __lock, const chrono::duration<_Rep, _Period>& __rtime)
-    { return wait_until(__lock, __clock_t::now() + __rtime); }
+    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime); }
 
   template<typename _Lock, typename _Rep,
 	   typename _Period, typename _Predicate>
     bool
     wait_for(_Lock& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime, _Predicate __p)
-    { return wait_until(__lock, __clock_t::now() + __rtime, __p); }
+    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime, __p); }
 
 private:
   // GCC: condition_variable_any(const condition_variable_any&) = delete;

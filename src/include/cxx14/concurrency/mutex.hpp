@@ -36,11 +36,17 @@
 //   * SINGLE 降级口径（P3 起）：timed_mutex/recursive_timed_mutex **总是提供**
 //     （C++14 公开面常驻）；单线程无竞争 → 加锁/超时加锁即刻成功（语义诚实，
 //     不伪造超时），"无 timed 类型"的旧边界取消。
-//   * 时钟前提（P3 起）：try_lock_for/try_lock_until 用 cxx14::chrono 表达 API，
-//     内部统一换算成**绝对 CLOCK_REALTIME 墙钟纳秒**（P5 glue 的
-//     platform::backend_clock::now_realtime_ns()）再交给后端 timedlock；系统时间
-//     被调整时等待长度会偏离请求值（B 边界，与 pthread timed* 同口径）。旧实现把
-//     steady_clock epoch 直接当 CLOCK_REALTIME 传给 timedlock，P3 一并修正。
+//   * 时钟前提（P1 收口）：try_lock_for/try_lock_until 用 cxx14::chrono 表达 API。
+//     * try_lock_for：相对超时按 **steady 语义**计算——用单调时钟
+//       （cfg 有 steady_clock 时）的 now()+相对量构造时间点；无单调时钟后端
+//       （SINGLE）诚实降级 system_clock（与 thread.hpp sleep_for 同一口径）；
+//     * try_lock_until：按**传入 Clock** 计算，不再把其它时钟的
+//       time_since_epoch 直接当 CLOCK_REALTIME；
+//     * 两者都只把 chrono::time_point 交给 detail/concurrency/
+//       concurrency_backend.hpp 的唯一换算入口 to_backend_abs_ns()，由胶水换成
+//       后端 timed 原语需要的绝对时间；本头不再出现纳秒/绝对时间/直接调后端
+//       时钟。B 边界：后端 timed 原语按 CLOCK_REALTIME 绝对时刻判定，等待期间
+//       系统时间被调整仍会影响实际等待长度（与 pthread timed* 同口径）。
 //
 // 说明：T1 的 gthread 把 `__gthread_*` 放在 `cxx14::detail::concurrency` 命名
 // 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
@@ -209,14 +215,13 @@ class recursive_mutex : private __recursive_mutex_base
   recursive_mutex &operator=(const recursive_mutex &);
 };
 
-/* P3：timed 类型改为**常驻提供**（C++14 <mutex> 的公开面总是存在），平台差异
- * 由 detail::platform::current_concurrency_backend 兑现：
- *   * POSIX/Win32：真实 timedlock（绝对 CLOCK_REALTIME；后端内部换算到各自的
- *     pthread_mutex_timedlock / 相对毫秒等待）；
+/* timed 类型**常驻提供**（C++14 <mutex> 的公开面总是存在），平台差异由
+ * detail::platform::current_concurrency_backend 兑现：
+ *   * POSIX/Win32：真实 timedlock（后端内部换算到各自的 pthread timedlock /
+ *     相对毫秒等待）；
  *   * SINGLE：单线程无竞争 → 加锁即刻成功（语义诚实，不伪造超时）。
- * 旧口径（SINGLE / 无 timedlock 平台不提供 timed_mutex）由 P3 取消；绝对时间口径
- * 统一用 platform::backend_clock::now_realtime_ns()（P5 glue），不再把
- * steady_clock epoch 当 CLOCK_REALTIME 传给 timedlock。 */
+ * P1 时间口径：try_lock_for = steady 语义、try_lock_until = 传入 Clock 语义；
+ * 本头只构造 chrono::time_point，绝对值换算统一在胶水 to_backend_abs_ns()。 */
 // ---------------------------------------------------------------------------
 // __timed_mutex_impl（GCC <mutex> C++14 分支的 timed 实现）
 // ---------------------------------------------------------------------------
@@ -224,47 +229,36 @@ template <typename _Derived>
 class __timed_mutex_impl
 {
  protected:
-  typedef chrono::high_resolution_clock __clock_t;
+  // P1：相对超时基准时钟——优先单调时钟（steady 语义）；当前 OS 后端没有单调
+  // 时钟源（SINGLE 诚实降级）时退到 system_clock 墙钟，并在文档标注 B 边界。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+  typedef chrono::steady_clock __wait_for_clock_t;
+#else
+  typedef chrono::system_clock __wait_for_clock_t;
+#endif
 
   template <typename _Rep, typename _Period>
   bool
   _M_try_lock_for(const chrono::duration<_Rep, _Period> &__rtime)
   {
-    // 相对超时 → 绝对墙钟：now_realtime_ns()（CLOCK_REALTIME）+ 相对量。
-    // B 边界：系统时间被调整时实际等待长度会偏离请求值（与 pthread timed* 同
-    // 口径）。负/零相对量 = 只尝试一次（与 GCC 的 try_lock 语义一致）。
+    // 相对超时按 steady 语义计算：deadline = 单调时钟 now() + 相对量；随后交给
+    // 胶水换算成后端绝对时刻（唯一入口 to_backend_abs_ns）。
+    // 负/零相对量 = 只尝试一次（与 GCC 的 try_lock 语义一致，不白等）。
     const chrono::nanoseconds __rel
       = chrono::duration_cast<chrono::nanoseconds>(__rtime);
     if (__rel <= __rel.zero())
       return static_cast<_Derived *>(this)->_M_try_lock_once();
-    return static_cast<_Derived *>(this)->_M_timedlock_ns(
-      detail::platform::current_concurrency_backend::now_realtime_ns()
-      + __rel);
-  }
-
-  template <typename _Duration>
-  bool
-  _M_try_lock_until(const chrono::time_point<__clock_t, _Duration> &__atime)
-  {
-    // __clock_t = system_clock（墙钟），time_since_epoch 即绝对 CLOCK_REALTIME。
-    const chrono::nanoseconds __abs
-      = chrono::duration_cast<chrono::nanoseconds>(
-	  __atime.time_since_epoch());
-    return static_cast<_Derived *>(this)->_M_timedlock_ns(__abs);
+    return static_cast<_Derived *>(this)->_M_timedlock(
+      __wait_for_clock_t::now() + __rel);
   }
 
   template <typename _Clock, typename _Duration>
   bool
   _M_try_lock_until(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    // DR 887：任意时钟先化相对量，再换算到墙钟绝对时刻。
-    const chrono::nanoseconds __rel
-      = chrono::duration_cast<chrono::nanoseconds>(__atime - _Clock::now());
-    if (__rel <= __rel.zero())
-      return static_cast<_Derived *>(this)->_M_try_lock_once();
-    return static_cast<_Derived *>(this)->_M_timedlock_ns(
-      detail::platform::current_concurrency_backend::now_realtime_ns()
-      + __rel);
+    // try_lock_until 按**传入 Clock** 计算：直接把该时钟的时间点交给胶水，
+    // 由其唯一换算入口按“atime - _Clock::now()”换到后端绝对时刻。
+    return static_cast<_Derived *>(this)->_M_timedlock(__atime);
   }
 };
 
@@ -323,11 +317,12 @@ class timed_mutex
   _M_try_lock_once()
   { return try_lock(); }
 
+  template <typename _Clock, typename _Duration>
   bool
-  _M_timedlock_ns(const chrono::nanoseconds &__abs_ns)
+  _M_timedlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
     return detail::platform::current_concurrency_backend::
-      mutex_timedlock_until(&_M_mutex, __abs_ns);
+      mutex_timedlock_until(&_M_mutex, __atime);
   }
 
   timed_mutex(const timed_mutex &);
@@ -390,11 +385,12 @@ class recursive_timed_mutex
   _M_try_lock_once()
   { return try_lock(); }
 
+  template <typename _Clock, typename _Duration>
   bool
-  _M_timedlock_ns(const chrono::nanoseconds &__abs_ns)
+  _M_timedlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
     return detail::platform::current_concurrency_backend::
-      recursive_mutex_timedlock_until(&_M_mutex, __abs_ns);
+      recursive_mutex_timedlock_until(&_M_mutex, __atime);
   }
 
   recursive_timed_mutex(const recursive_timed_mutex &);

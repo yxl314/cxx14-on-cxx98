@@ -225,6 +225,18 @@ TEST(Mutex, timed_mutex)
 		pthread_cond_wait(&__ctx.cv, &__ctx.mu);
 	pthread_mutex_unlock(&__ctx.mu);
 	EXPECT_TRUE((!__m.try_lock_for(cxx14::chrono::milliseconds(1)))) << "timed try_lock_for timeout";
+	// P1：try_lock_for 用 steady 语义计时——请求 40ms 应至少等过 ~30ms。
+	{
+		cxx14::chrono::steady_clock::time_point __st0
+		    = cxx14::chrono::steady_clock::now();
+		EXPECT_TRUE((!__m.try_lock_for(cxx14::chrono::milliseconds(40))))
+		    << "P1 try_lock_for steady 40ms timeout";
+		cxx14::chrono::milliseconds __waited
+		    = cxx14::chrono::duration_cast<cxx14::chrono::milliseconds>(
+			cxx14::chrono::steady_clock::now() - __st0);
+		EXPECT_TRUE(__waited >= cxx14::chrono::milliseconds(30))
+		    << "P1 try_lock_for steady waited >= 30ms";
+	}
 	// 放行子线程、等其解锁后再验证“释放后可获取”
 	pthread_mutex_lock(&__ctx.mu);
 	__ctx.release = 1;
@@ -239,6 +251,41 @@ TEST(Mutex, timed_mutex)
 	// 未竞争时 try_lock_for(0) 成功。
 	EXPECT_TRUE((__m.try_lock_for(cxx14::chrono::milliseconds(0)))) << "timed try_lock_for(0) unlocked success";
 	__m.unlock();
+
+	// P1：try_lock_until 按传入 Clock 计算（system_clock / steady_clock 两路都
+	// 支持）：未来时刻在未竞争时成功；过去时刻必须**立即返回、不误等**（具体
+	// true/false 由后端 timedlock 对“已过期绝对时刻”的处理决定，标准允许 false，
+	// 故只断言快速返回，并在取得时解锁）。
+	EXPECT_TRUE((__m.try_lock_until(cxx14::chrono::system_clock::now()
+					 + cxx14::chrono::milliseconds(10))))
+	    << "P1 try_lock_until system_clock future unlocked";
+	__m.unlock();
+	{
+		cxx14::chrono::steady_clock::time_point __p0
+		    = cxx14::chrono::steady_clock::now();
+		bool __got = __m.try_lock_until(cxx14::chrono::system_clock::now()
+						- cxx14::chrono::milliseconds(10));
+		cxx14::chrono::milliseconds __elapsed
+		    = cxx14::chrono::duration_cast<cxx14::chrono::milliseconds>(
+			cxx14::chrono::steady_clock::now() - __p0);
+		EXPECT_TRUE(__elapsed < cxx14::chrono::milliseconds(2000))
+		    << "P1 try_lock_until system_clock past returns promptly";
+		if (__got)
+			__m.unlock();
+	}
+	{
+		cxx14::chrono::steady_clock::time_point __p0
+		    = cxx14::chrono::steady_clock::now();
+		bool __got = __m.try_lock_until(cxx14::chrono::steady_clock::now()
+						- cxx14::chrono::milliseconds(10));
+		cxx14::chrono::milliseconds __elapsed
+		    = cxx14::chrono::duration_cast<cxx14::chrono::milliseconds>(
+			cxx14::chrono::steady_clock::now() - __p0);
+		EXPECT_TRUE(__elapsed < cxx14::chrono::milliseconds(2000))
+		    << "P1 try_lock_until steady_clock past returns promptly";
+		if (__got)
+			__m.unlock();
+	}
 }
 
 TEST(Mutex, lock_guard)

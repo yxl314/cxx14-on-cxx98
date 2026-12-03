@@ -271,14 +271,14 @@ struct allocator_traits
   template<typename _Tp>
     static void
     construct(_Alloc&, _Tp* __p)
-    { ::new (static_cast<void*>(__p)) _Tp(); }
+    { ::new (const_cast<void*>(static_cast<const void*>(__p))) _Tp(); }
 
   template<typename _Tp, typename _A1>
     static void
     construct(_Alloc&, _Tp* __p, const _A1& __a1)
     {
       typedef cxx14::variadic::construct<_Tp, CXX14_TYPELIST_1(_A1)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1);
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1);
     }
 
   template<typename _Tp, typename _A1, typename _A2>
@@ -286,7 +286,7 @@ struct allocator_traits
     construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2)
     {
       typedef cxx14::variadic::construct<_Tp, CXX14_TYPELIST_2(_A1, _A2)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2);
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3>
@@ -296,7 +296,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3);
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -307,7 +307,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_4(_A1, _A2, _A3, _A4)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3, __a4);
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -318,7 +318,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3, __a4, __a5);
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5);
     }
 
   template<typename _Tp, typename _A1, typename _A2, typename _A3,
@@ -330,7 +330,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_6(_A1, _A2, _A3, _A4, _A5, _A6)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3, __a4, __a5,
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
 		   __a6);
     }
 
@@ -343,7 +343,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3, __a4, __a5,
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
 		   __a6, __a7);
     }
 
@@ -357,7 +357,7 @@ struct allocator_traits
     {
       typedef cxx14::variadic::construct<_Tp,
 		CXX14_TYPELIST_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)> _C;
-      _C::in_place(static_cast<void*>(__p), __a1, __a2, __a3, __a4, __a5,
+      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
 		   __a6, __a7, __a8);
     }
 
@@ -379,11 +379,11 @@ struct allocator_traits<_Alloc>::rebind_traits
 } // namespace memory
 } // namespace detail
 
-// 公开面：cxx14::allocator_traits（完整版）；容器继续用 detail 子集，互不影响。
-// smart_ptr 兼容层已提供同名顶层名字时，跳过顶层转发（见 memory/allocator.hpp）。
-#ifndef _CXX14_EXT_SHIM_HPP
+// 公开面：cxx14::allocator_traits（完整版；P18 起这是唯一实体）。
+// 容器继续用 detail::container::allocator_traits 子集（内部实现，互不影响）；
+// smart_ptr 兼容层 detail/ext_shim.hpp 也 using 本实体，故这里**无条件**
+// 暴露顶层名字（重复 using 同一实体合法，含序无关）。
 using detail::memory::allocator_traits;
-#endif
 
 } // namespace cxx14
 

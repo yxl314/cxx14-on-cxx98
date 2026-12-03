@@ -62,6 +62,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <new>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -99,6 +100,38 @@ __throw_bad_alloc()
 {
   throw ::std::bad_alloc();
 }
+
+// ---------------------------------------------------------------------------
+// 扩展对齐（over-aligned）分配助手（P18 从 ext_shim 的 _Sp_default_allocator
+// 迁入；C++98 的 ::operator new / malloc 只保证基础对齐）。
+//
+// make_shared/allocate_shared 把用户对象就地放进控制块，控制块类型对齐等于
+// 用户类型对齐；容器对 over-aligned 元素也有同样要求。只对
+// CXX14_ALIGNOF(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型仍走
+// 原生 ::operator new / delete，行为/开销不变。
+// cxx14 适配：GCC 6.4 new_allocator 无该分支（非 GCC 原文；原实现位于
+// detail/ext_shim.hpp 的 _Sp_default_allocator，P18 收口到唯一 allocator 实体）。
+// ---------------------------------------------------------------------------
+inline ::std::size_t
+__aligned_default_align()
+{ return CXX14_ALIGNOF(long double); }
+
+inline void*
+__aligned_alloc(::std::size_t __bytes, ::std::size_t __align)
+{
+  // 多要 __align 字节 + 一个指针槽：把原始 malloc 指针藏在返回地址前。
+  void* __raw = ::std::malloc(__bytes + __align + sizeof(void*));
+  if (__raw == 0)
+    __throw_bad_alloc();
+  ::std::size_t __p = reinterpret_cast< ::std::size_t>(__raw) + sizeof(void*);
+  ::std::size_t __aligned = (__p + (__align - 1)) & ~(__align - 1);
+  *reinterpret_cast<void**>(__aligned - sizeof(void*)) = __raw;
+  return reinterpret_cast<void*>(__aligned);
+}
+
+inline void
+__aligned_free(void* __p)
+{ ::std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
 
 // ---------------------------------------------------------------------------
 // new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → throw()）
@@ -157,13 +190,25 @@ namespace __gnu_cxx
 	if (__n > this->max_size())
 	  __throw_bad_alloc();
 
+	// cxx14 适配：扩展对齐类型走手工对齐分配（非 GCC 原文，见上方助手）。
+	if (CXX14_ALIGNOF(_Tp) > ::cxx14::detail::container::__aligned_default_align())
+	  return static_cast<_Tp*>(
+	      ::cxx14::detail::container::__aligned_alloc(
+		  __n * sizeof(_Tp), CXX14_ALIGNOF(_Tp)));
+
 	return static_cast<_Tp*>(::operator new(__n * sizeof(_Tp)));
       }
 
       // __p is not permitted to be a null pointer.
       void
       deallocate(pointer __p, size_type)
-      { ::operator delete(__p); }
+      {
+	// cxx14 适配：与 allocate 的扩展对齐分支对称（非 GCC 原文）。
+	if (CXX14_ALIGNOF(_Tp) > ::cxx14::detail::container::__aligned_default_align())
+	  ::cxx14::detail::container::__aligned_free(__p);
+	else
+	  ::operator delete(__p);
+      }
 
       size_type
       max_size() const

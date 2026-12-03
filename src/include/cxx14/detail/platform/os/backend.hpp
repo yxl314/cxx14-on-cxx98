@@ -25,11 +25,12 @@
 //     future/condition_variable 等语义仍在各自模块上层组合；
 //   * 不修改公开类型名/布局（本头只产生 typedef）。
 //
-// 与 platform_backend<id> 的关系：select/backend.hpp 为三个 ID 特化补了
-// clock / wait_address 的 typedef（引用各 OS 后端的同名结构，仅前向声明，
-// select/ 不引入系统头），与本文的 backend_clock / backend_wait_address 指向
-// 同一组类型；上层模块（P3 chrono 接线、P5 atomic_futex）统一使用
-// platform::backend_clock / platform::backend_wait_address。
+// 与 platform_backend<id> 的关系（P1/D9 收口后）：select/backend.hpp 是**唯一
+// 选择表**（三个 ID 特化分别 typedef clock / wait_address / concurrency）；本
+// 文件只按 CXX14_GTHREAD_* 做 include 选择（模板不能条件包含头文件），然后从
+// platform_backend<CXX14_PLATFORM_ID> 取 typedef。CXX14_PLATFORM_ID 与这些
+// 宏由 detect.hpp 同一规则导出，不会不一致。上层模块（chrono / atomic_futex /
+// concurrency 胶水）统一使用 platform::backend_clock / backend_wait_address。
 //
 // 等待能力判定用 platform_traits<id>：POSIX/Win32 后端有真实系统等待原语；
 // SINGLE 后端是显式选择的忙等退化（不是静默降级，P2b 的契约如此）。上层不得
@@ -82,19 +83,17 @@ namespace platform
 {
 
 /* 当前 OS 后端的原语集合（只聚合 typedef；用于上层需要成套引用时）。
- * 注意：C++98 没有 namespace alias，故用带 typedef 的 struct 代替。 */
+ * 注意：C++98 没有 namespace alias，故用带 typedef 的 struct 代替。
+ *
+ * P1/D9 收口：类型选择**只在 select/backend.hpp::platform_backend<id> 一处**
+ * （CXX14_PLATFORM_ID 与上面的 CXX14_GTHREAD_* include 选择由同一组检测宏
+ * 导出，必然一致）；本文件只做「按当前后端 include + 从选择表取 typedef」的
+ * 薄 glue，不再复写一份 per-ID typedef 选择逻辑。 */
 struct os_current
 {
-#if defined(CXX14_GTHREAD_WIN32)
-  typedef ::cxx14::detail::platform::win32::clock clock;
-  typedef ::cxx14::detail::platform::win32::wait_address wait_address;
-#elif defined(CXX14_GTHREAD_PTHREAD)
-  typedef ::cxx14::detail::platform::posix::clock clock;
-  typedef ::cxx14::detail::platform::posix::wait_address wait_address;
-#else
-  typedef ::cxx14::detail::platform::single::clock clock;
-  typedef ::cxx14::detail::platform::single::wait_address wait_address;
-#endif
+  typedef ::cxx14::detail::platform::current_platform_backend::clock clock;
+  typedef ::cxx14::detail::platform::current_platform_backend::wait_address
+      wait_address;
 };
 
 /// 当前 OS 后端的时钟原语（P3/P5 统一入口；INTERFACE.md §3）。

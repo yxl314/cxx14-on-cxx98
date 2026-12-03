@@ -51,6 +51,7 @@
 #include <new>
 
 #include <cxx14/detail/container/allocator.hpp>
+#include <cxx14/detail/container/allocated_ptr.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/container/iterator.hpp>
@@ -314,75 +315,10 @@ __uninitialized_fill_n_a(_ForwardIterator __first, _Size __n, const _Tp &__x,
 }
 
 // ---------------------------------------------------------------------------
-// 5. __allocated_ptr（GCC: bits/allocated_ptr.h）
-//    异常安全分配守卫：分配 1 个元素后若后续构造抛异常，析构时归还。
+// 5. __allocated_ptr / __allocate_guarded
+//    P18 起归属唯一实体 <detail/container/allocated_ptr.hpp>（容器与
+//    smart_ptr 兼容层都只 using 它，不再各自定义）。
 // ---------------------------------------------------------------------------
-template <typename _Alloc>
-class __allocated_ptr
-{
-  public:
-	typedef typename _Alloc::value_type value_type;
-	typedef value_type *pointer;
-
-	__allocated_ptr(_Alloc &__a, pointer __ptr)
-		: _M_alloc(&__a), _M_ptr(__ptr)
-	{
-	}
-
-	template <typename _Ptr>
-	__allocated_ptr(_Alloc &__a, _Ptr __ptr)
-		: _M_alloc(&__a), _M_ptr(__ptr)
-	{
-	}
-
-	~__allocated_ptr()
-	{
-		if (_M_ptr != 0)
-			_S_deallocate(_M_alloc, _M_ptr, 1);
-	}
-
-	value_type *
-	get() const
-	{
-		return _M_ptr;
-	}
-
-	value_type *
-	release()
-	{
-		value_type *__ptr = _M_ptr;
-		_M_ptr = 0;
-		return __ptr;
-	}
-
-	void reset(value_type *__p = 0)
-	{
-		if (_M_ptr != 0)
-			_S_deallocate(_M_alloc, _M_ptr, 1);
-		_M_ptr = __p;
-	}
-
-  private:
-	// C++98 没有 = delete：用私有未定义声明等价（GCC 原文的删除接口）。
-	__allocated_ptr(const __allocated_ptr &);
-	__allocated_ptr &operator=(const __allocated_ptr &);
-
-	static void
-	_S_deallocate(_Alloc *__a, value_type *__p, ::std::size_t __n)
-	{
-		allocator_traits<_Alloc>::deallocate(*__a, __p, __n);
-	}
-
-	_Alloc *_M_alloc;
-	value_type *_M_ptr;
-};
-
-template <typename _Alloc>
-inline __allocated_ptr<_Alloc>
-__allocate_guarded(_Alloc &__a)
-{
-	return __allocated_ptr<_Alloc>(__a, __a.allocate(1));
-}
 
 } // namespace container
 } // namespace detail

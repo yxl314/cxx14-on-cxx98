@@ -28,8 +28,10 @@
 //   * `std::swap` → 逐成员临时变量交换（避免依赖 <algorithm> 的 swap 可见性）；
 //   * 平台原语：pthread_rwlock_* 收在 detail/concurrency/gthread.hpp 的
 //     `__gthread_rwlock_*`（公共头不直接写平台 API，红线 §12-6）；
-//   * 超时接口用本库 cxx14::chrono 的 system_clock（与 GCC 6.4 原文一致：
-//     pthread_rwlock_timed* 使用绝对 CLOCK_REALTIME），不依赖 steady_clock。
+//   * 超时接口用本库 cxx14::chrono 表达；P1 起 try_lock_for/try_lock_shared_for
+//     用 steady 语义（无单调时钟后端诚实降级 system_clock），try_lock_until/
+//     try_lock_shared_until 按传入 Clock 计算，时间点→后端绝对值的换算统一在
+//     concurrency_backend.hpp 的唯一入口 to_backend_abs_ns()。
 //
 // B 边界（必须知道的平台前提）：
 //   1) 平台层：真实线程后端都提供读写锁原语——pthread 后端（el6/MinGW
@@ -39,7 +41,7 @@
 //      退化后端（CXX14_GTHREAD_SINGLE / CXX14_PLATFORM_NO_POSIX）编译通过，
 //      但加锁/解锁是无并发语义的空操作；P3 起超时接口由胶水按后端兑现（SINGLE
 //      单线程即刻成功，语义诚实）；
-//   2) 超时前提：try_lock_for/until 用 system_clock 墙钟绝对时间
+//   2) 超时前提：P1 起 try_lock_for 用 steady 语义、try_lock_until 按传入 Clock
 //      （pthread_rwlock_timed* 的 POSIX 语义）；**系统时间被调整时超时长度会
 //      偏离请求值**（B 类边界，与 std::timed_mutex 的 CLOCK_REALTIME 前提相同）；
 //   3) 无 pthread_rwlock_timed* 的 pthread 平台（CXX14_GTHREAD_HAS_RWLOCK_TIMED
@@ -157,22 +159,25 @@ public:
   }
 
 protected:
-  // ---- 带超时的读写锁（绝对 CLOCK_REALTIME 纳秒；由 shared_timed_mutex 换算）----
-  // P3：真实 timed rwlock（POSIX/Win32）、无 timed rwlock 平台的轮询回退、SINGLE
-  // 单线程即刻成功，全部由 current_concurrency_backend 按后端兑现；返回 true =
-  // 取得，false = 超时/自死锁等失败。
+  // ---- 带超时的读写锁（P1：输入 chrono::time_point，任意 Clock）----
+  // 真实 timed rwlock（POSIX/Win32）、无 timed rwlock 平台的轮询回退、SINGLE
+  // 单线程即刻成功，全部由 current_concurrency_backend 按后端兑现；时间点→后端
+  // 绝对时间的换算在胶水的唯一入口 to_backend_abs_ns()。返回 true = 取得，
+  // false = 超时/自死锁等失败。
+  template <typename _Clock, typename _Duration>
   bool
-  _M_timed_wrlock(const chrono::nanoseconds &__abs_ns)
+  _M_timed_wrlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
     return detail::platform::current_concurrency_backend::
-      rwlock_timedwrlock_until(&_M_rwlock, __abs_ns);
+      rwlock_timedwrlock_until(&_M_rwlock, __atime);
   }
 
+  template <typename _Clock, typename _Duration>
   bool
-  _M_timed_rdlock(const chrono::nanoseconds &__abs_ns)
+  _M_timed_rdlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
     return detail::platform::current_concurrency_backend::
-      rwlock_timedrdlock_until(&_M_rwlock, __abs_ns);
+      rwlock_timedrdlock_until(&_M_rwlock, __atime);
   }
 
 private:
@@ -193,9 +198,13 @@ class shared_timed_mutex
 {
   typedef __shared_mutex_detail::__shared_mutex_pthread _Base;
 
-  // 与 GCC 6.4 原文一致：超时用 system_clock（pthread_rwlock_timed* 是
-  // CLOCK_REALTIME 绝对时间），因此**不依赖** chrono::steady_clock。
-  typedef chrono::system_clock __clock_t;
+  // P1：相对超时基准——优先单调时钟（steady 语义）；无单调时钟后端（SINGLE
+  // 诚实降级）退 system_clock 墙钟（B 边界，与 thread.hpp 同口径）。
+#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+  typedef chrono::steady_clock __wait_for_clock_t;
+#else
+  typedef chrono::system_clock __wait_for_clock_t;
+#endif
 
 public:
   shared_timed_mutex() throw() { }
@@ -217,7 +226,7 @@ public:
   template <typename _Rep, typename _Period>
   bool
   try_lock_for(const chrono::duration<_Rep, _Period> &__rel_time)
-  { return try_lock_until(__clock_t::now() + __rel_time); }
+  { return try_lock_until(__wait_for_clock_t::now() + __rel_time); }
 
   // 共享所有权
   void
@@ -235,64 +244,25 @@ public:
   template <typename _Rep, typename _Period>
   bool
   try_lock_shared_for(const chrono::duration<_Rep, _Period> &__rel_time)
-  { return try_lock_shared_until(__clock_t::now() + __rel_time); }
+  { return try_lock_shared_until(__wait_for_clock_t::now() + __rel_time); }
 
-  // 同 __clock_t 的绝对时刻重载（GCC 原文：先换算到 system_clock 秒+纳秒）
-  template <typename _Duration>
-  bool
-  try_lock_until(const chrono::time_point<__clock_t, _Duration> &__atime)
-  { return _M_timed_wr_(__atime); }
-
-  template <typename _Duration>
-  bool
-  try_lock_shared_until(const chrono::time_point<__clock_t, _Duration> &__atime)
-  { return _M_timed_rd_(__atime); }
-
-  // DR 887：任意时钟 → 同步到 __clock_t 后再试（GCC 原文同形）。
+  // P1：try_lock_until / try_lock_shared_until 按**传入 Clock**计算（不再把
+  // 其它时钟的 time_since_epoch 直接当墙钟绝对时间，也不再把任意时钟 DR887
+  // 同步到 system_clock）；时间点直接交给胶水唯一换算入口。
   template <typename _Clock, typename _Duration>
   bool
-  try_lock_until(const chrono::time_point<_Clock, _Duration> &__abs_time)
-  {
-    const typename _Clock::time_point __c_entry = _Clock::now();
-    const __clock_t::time_point __s_entry = __clock_t::now();
-    return try_lock_until(__s_entry + (__abs_time - __c_entry));
-  }
+  try_lock_until(const chrono::time_point<_Clock, _Duration> &__atime)
+  { return _Base::_M_timed_wrlock(__atime); }
 
   template <typename _Clock, typename _Duration>
   bool
-  try_lock_shared_until(const chrono::time_point<_Clock, _Duration> &__abs_time)
-  {
-    const typename _Clock::time_point __c_entry = _Clock::now();
-    const __clock_t::time_point __s_entry = __clock_t::now();
-    return try_lock_shared_until(__s_entry + (__abs_time - __c_entry));
-  }
+  try_lock_shared_until(const chrono::time_point<_Clock, _Duration> &__atime)
+  { return _Base::_M_timed_rdlock(__atime); }
 
 private:
   // GCC: = delete → C++98 私有未定义
   shared_timed_mutex(const shared_timed_mutex &);
   shared_timed_mutex &operator=(const shared_timed_mutex &);
-
-  template <typename _Duration>
-  bool
-  _M_timed_wr_(const chrono::time_point<__clock_t, _Duration> &__atime)
-  {
-    // P3：__clock_t = system_clock（墙钟），time_since_epoch 即绝对 CLOCK_REALTIME；
-    // 后端差异（真实 timed rwlock / 轮询回退 / SINGLE 即刻成功）在胶水里。
-    const chrono::nanoseconds __abs =
-      chrono::duration_cast<chrono::nanoseconds>(
-        __atime.time_since_epoch());
-    return _Base::_M_timed_wrlock(__abs);
-  }
-
-  template <typename _Duration>
-  bool
-  _M_timed_rd_(const chrono::time_point<__clock_t, _Duration> &__atime)
-  {
-    const chrono::nanoseconds __abs =
-      chrono::duration_cast<chrono::nanoseconds>(
-        __atime.time_since_epoch());
-    return _Base::_M_timed_rdlock(__abs);
-  }
 };
 
 // ---------------------------------------------------------------------------

@@ -57,13 +57,11 @@ using detail::memory::uses_allocator;
 // 顶层转发：GCC bits/allocator.h 的 allocator/allocator<void>/new_allocator 与
 // bits/alloc_traits.h 的 __alloc_rebind/__alloc_traits（同一实体）。
 //
-// 与 smart_ptr 的兼容层（detail/ext_shim.hpp）同名：它也为智能指针源码提供
-// cxx14::allocator/allocator_traits/__alloc_rebind 等顶层名字。若 smart_ptr
-// 已先包含，这里跳过顶层转发以避免重定义；需要规范面时用 cxx14::memory::*。
-// （lead 集成伞头时建议把 <cxx14/memory/memory.hpp> 放在 smart_ptr 之后，
-// 即可无冲突使用；sm_prop_ptr 自有分配器语义不受影响。详见报告。）
+// P18：唯一实体在 detail/container 与 detail/memory；smart_ptr 兼容层
+// detail/ext_shim.hpp 也使用同一实体（顶层 using），因此这里**无条件**
+// 暴露顶层名字，不再按 _CXX14_EXT_SHIM_HPP 条件转发（历史含序歧义已删除）。
+// 两种 include 顺序下 cxx14::allocator / allocator_traits 都是同一类型。
 // ---------------------------------------------------------------------------
-#ifndef _CXX14_EXT_SHIM_HPP
 using detail::container::allocator;
 using detail::container::__gnu_cxx::new_allocator;
 using detail::container::__alloc_rebind;
@@ -73,7 +71,6 @@ using detail::memory::allocator_traits;
 using detail::memory::allocator_arg_t;
 using detail::memory::allocator_arg;
 using detail::memory::uses_allocator;
-#endif
 
 } // namespace cxx14
 

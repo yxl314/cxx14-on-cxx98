@@ -18,9 +18,11 @@
 //        的 timedwait、rwlock 的 timedrd/wrlock。POSIX/Win32 调各自后端；
 //        SINGLE 给出**诚实降级**（单线程无竞争 → 加锁即刻成功；cond 等待忙等到
 //        绝对截止时间后按超时返回，不伪造“立即返回”）；
-//      * 绝对时间口径统一为 CONCURRENCY_REALTIME（CLOCK_REALTIME 墙钟纳秒，
-//        用 P5 glue 的 platform::backend_clock::now_realtime_ns()），替代公开头
-//        里手拼 timespec、甚至混用 steady_clock epoch 的旧口径；
+//      * 时间口径（P1 收口）：公开头只传 chrono::time_point（任意 Clock），
+//        本头用唯一入口 concurrency_ops::to_backend_abs_ns() 换算成后端 timed
+//        原语需要的绝对 CLOCK_REALTIME 纳秒；公开层不再出现纳秒/绝对时间，
+//        try_lock_for 的相对量在调用点用 steady_clock 计算（无单调时钟后端
+//        诚实降级 system_clock），try_lock_until 按传入 Clock 计算；
 //      * 运行期毫秒级等待的容量：错误码/超时返回语义与 gthread 后端一致。
 //
 // 3. concurrency_capabilities（platform_id 非类型模板参数 + 特化）——
@@ -81,23 +83,39 @@ struct concurrency_native_types
 // ---------------------------------------------------------------------------
 struct concurrency_ops : public concurrency_native_types
 {
-  /* 绝对 CLOCK_REALTIME 墙钟纳秒（公开头的所有超时换算都落到这一口径）。 */
+  /* -----------------------------------------------------------------------
+   * P1：唯一「chrono 时间点 → 后端绝对时间」转换入口（chrono ↔ 平台边界）
+   *
+   * 公开头（mutex / recursive_mutex / timed_mutex / recursive_timed_mutex /
+   *        condition_variable / shared_mutex）
+   * 只传 chrono::time_point（可以是 system_clock / steady_clock / 自定义
+   * Clock）；本入口把「距该 Clock 现在的剩余量」换算到后端 timed 原语需要的
+   * 绝对 CLOCK_REALTIME 纳秒（POSIX pthread_*_timed* 直接吃该绝对时刻，
+   * Win32 gthread 后端再换算为相对毫秒）：
+   *
+   *     abs = backend_now_realtime_ns + (atime - Clock::now())
+   *
+   * 语义：
+   *   * steady / 自定义 Clock：以该时钟的剩余量为准，**不再**把其它时钟的
+   *     time_since_epoch 直接当 CLOCK_REALTIME（P3 时各公开头各写一遍 DR887
+   *     同步，现已删除）；
+   *   * atime 已过（剩余量 <= 0）：返回后端当前时刻，后端按“立即超时”处理，
+   *     不会误等（try_lock 语义仍由后端 trylock 快速路径保证）；
+   *   * 只有本入口知道“纳秒/绝对时间”，公开层与平台后端之间不再暴露该表示。
+   *
+   * B 边界（与 pthread timed* 同口径）：后端原语按 CLOCK_REALTIME 绝对时刻
+   * 判定，等待期间系统时间被调整仍会改变实际等待长度；try_lock_for 的相对量
+   * 在公开层调用点用 steady 时钟计算，保证“请求时长”按单调时钟度量。
+   * ----------------------------------------------------------------------- */
+  template<typename _Clock, typename _Duration>
   static ::cxx14::chrono::nanoseconds
-  now_realtime_ns ()
+  to_backend_abs_ns (const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
-    return ::cxx14::chrono::nanoseconds (backend_clock::now_realtime_ns ());
-  }
-
-  /* 绝对时间 → 后端 __gthread_time_t（POSIX/Win32 都是 struct timespec；
-   * SINGLE 的 __gthread_time_t 是 int，本成员模板不会被实例化——成员类型
-   * 依赖模板参数，故字段访问延迟到实际选中的后端检查）。 */
-  template<typename _Time>
-  static void
-  make_abs_time (_Time *__ts, ::cxx14::chrono::nanoseconds __abs_ns)
-  {
-    const ::cxx14::chrono::nanoseconds::rep __n = __abs_ns.count ();
-    __ts->tv_sec = static_cast< ::std::time_t> (__n / 1000000000);
-    __ts->tv_nsec = static_cast<long> (__n % 1000000000);
+    const ::cxx14::chrono::nanoseconds __rel
+      = ::cxx14::chrono::duration_cast< ::cxx14::chrono::nanoseconds>(
+	  __atime - _Clock::now ());
+    const ::cxx14::chrono::nanoseconds __now = _M_now_realtime_ns ();
+    return __rel <= __rel.zero () ? __now : __now + __rel;
   }
 
   // -------------------------------------------------------------------------
@@ -157,113 +175,155 @@ struct concurrency_ops : public concurrency_native_types
   }
 
   // -------------------------------------------------------------------------
-  // 加锁/等待（绝对墙钟纳秒；返回 true = 取得/被唤醒，false = 超时）
+  // 加锁/等待（P1：输入统一为 chrono::time_point，返回值语义不变：
+  //   true = 取得/被唤醒，false = 超时；SINGLE 为诚实降级，见各成员注释）
   // -------------------------------------------------------------------------
+  template<typename _Clock, typename _Duration>
   static bool
   mutex_timedlock_until (native_mutex_type *__m,
-			 ::cxx14::chrono::nanoseconds __abs_ns)
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
     native_time_type __ts;
-    make_abs_time (&__ts, __abs_ns);
+    make_abs_time (&__ts, to_backend_abs_ns (__atime));
     return !::cxx14::detail::concurrency::__gthread_mutex_timedlock (__m,
 								     &__ts);
 #else
     /* 单线程无竞争：加锁即刻成功（语义诚实，不是伪造超时）。 */
+    (void) __atime;
     ::cxx14::detail::concurrency::__gthread_mutex_lock (__m);
-    (void) __abs_ns;
     return true;
 #endif
   }
 
+  template<typename _Clock, typename _Duration>
   static bool
   recursive_mutex_timedlock_until (native_recursive_mutex_type *__m,
-				   ::cxx14::chrono::nanoseconds __abs_ns)
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
     native_time_type __ts;
-    make_abs_time (&__ts, __abs_ns);
+    make_abs_time (&__ts, to_backend_abs_ns (__atime));
     return !::cxx14::detail::concurrency::__gthread_recursive_mutex_timedlock (
 	__m, &__ts);
 #else
+    (void) __atime;
     ::cxx14::detail::concurrency::__gthread_recursive_mutex_lock (__m);
-    (void) __abs_ns;
     return true;
 #endif
   }
 
+  template<typename _Clock, typename _Duration>
   static void
   cond_timedwait_until (native_cond_type *__c, native_mutex_type *__m,
-			::cxx14::chrono::nanoseconds __abs_ns)
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
     native_time_type __ts;
-    make_abs_time (&__ts, __abs_ns);
+    make_abs_time (&__ts, to_backend_abs_ns (__atime));
     ::cxx14::detail::concurrency::__gthread_cond_timedwait (__c, __m, &__ts);
 #else
     /* 单线程：没有其它线程能 notify，唯一诚实的结果是“等到截止时间后按超时
      * 返回”。忙等退化（SINGLE clock 为秒级墙钟，P2b 契约口径）；公开头随后用
-     * __clock_t::now() 与 atime 比较判定 timeout，不会被谎报为立即成功。 */
+     * 该时间点对应 Clock 的 now() 与 atime 比较判定 timeout，不会被谎报为
+     * 立即成功。 */
     (void) __c;
     (void) __m;
-    while (now_realtime_ns () < __abs_ns)
+    const ::cxx14::chrono::nanoseconds __abs = to_backend_abs_ns (__atime);
+    while (_M_now_realtime_ns () < __abs)
       ::cxx14::detail::concurrency::__gthread_yield ();
 #endif
   }
 
+  template<typename _Clock, typename _Duration>
   static bool
   rwlock_timedrdlock_until (native_rwlock_type *__r,
-			    ::cxx14::chrono::nanoseconds __abs_ns)
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
 # if CXX14_GTHREAD_HAS_RWLOCK_TIMED
     native_time_type __ts;
-    make_abs_time (&__ts, __abs_ns);
+    make_abs_time (&__ts, to_backend_abs_ns (__atime));
     return !::cxx14::detail::concurrency::__gthread_rwlock_timedrdlock (__r,
 									&__ts);
 # else
     /* B 边界：没有 timed rwlock 的 pthread 平台退化为 trylock + 让出 CPU 轮询到
      * 绝对截止时间（不保证精确阻塞，只保证不早于 deadline 放弃）。 */
+    const ::cxx14::chrono::nanoseconds __abs = to_backend_abs_ns (__atime);
     for (;;)
       {
 	if (!::cxx14::detail::concurrency::__gthread_rwlock_tryrdlock (__r))
 	  return true;
-	if (now_realtime_ns () >= __abs_ns)
+	if (_M_now_realtime_ns () >= __abs)
 	  return false;
 	::cxx14::detail::concurrency::__gthread_yield ();
       }
 # endif
 #else
     /* 单线程无竞争：读写锁恒可获得（既有“立即成功”语义）。 */
-    (void) __abs_ns;
+    (void) __atime;
     return !::cxx14::detail::concurrency::__gthread_rwlock_rdlock (__r);
 #endif
   }
 
+  template<typename _Clock, typename _Duration>
   static bool
   rwlock_timedwrlock_until (native_rwlock_type *__r,
-			    ::cxx14::chrono::nanoseconds __abs_ns)
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
 # if CXX14_GTHREAD_HAS_RWLOCK_TIMED
     native_time_type __ts;
-    make_abs_time (&__ts, __abs_ns);
+    make_abs_time (&__ts, to_backend_abs_ns (__atime));
     return !::cxx14::detail::concurrency::__gthread_rwlock_timedwrlock (__r,
 									&__ts);
 # else
+    const ::cxx14::chrono::nanoseconds __abs = to_backend_abs_ns (__atime);
     for (;;)
       {
 	if (!::cxx14::detail::concurrency::__gthread_rwlock_trywrlock (__r))
 	  return true;
-	if (now_realtime_ns () >= __abs_ns)
+	if (_M_now_realtime_ns () >= __abs)
 	  return false;
 	::cxx14::detail::concurrency::__gthread_yield ();
       }
 # endif
 #else
-    (void) __abs_ns;
+    (void) __atime;
     return !::cxx14::detail::concurrency::__gthread_rwlock_wrlock (__r);
 #endif
+  }
+
+private:
+  /* 后端内部时钟口径：绝对 CLOCK_REALTIME 墙钟纳秒（P1 起公开层不再调用；
+   * 所有公开换算经上面的 to_backend_abs_ns 唯一入口）。SINGLE 忙等/无 timed
+   * rwlock 平台的轮询回退也用它（后端内部实现细节）。 */
+  static ::cxx14::chrono::nanoseconds
+  _M_now_realtime_ns ()
+  {
+    return ::cxx14::chrono::nanoseconds (backend_clock::now_realtime_ns ());
+  }
+
+  /* 绝对纳秒 → 后端 __gthread_time_t（POSIX/Win32 都是 struct timespec；
+   * SINGLE 的 __gthread_time_t 是 int，本成员模板不会被实例化——成员类型
+   * 依赖模板参数，故字段访问延迟到实际选中的后端检查）。 */
+  template<typename _Time>
+  static void
+  make_abs_time (_Time *__ts, ::cxx14::chrono::nanoseconds __abs_ns)
+  {
+    typedef ::cxx14::chrono::nanoseconds::rep __rep;
+    const __rep __n = __abs_ns.count ();
+    /* 正负分开取模：负纳秒（理论上只会出现在“已过期”换算边界）也能落到
+     * timespec 规范形式，避免负数 % 的符号歧义。 */
+    __rep __sec = __n / (__rep)1000000000;
+    __rep __rem = __n % (__rep)1000000000;
+    if (__rem < 0)
+      {
+	__rem += (__rep)1000000000;
+	--__sec;
+      }
+    __ts->tv_sec = static_cast< ::std::time_t> (__sec);
+    __ts->tv_nsec = static_cast<long> (__rem);
   }
 };
 
@@ -301,8 +361,10 @@ struct concurrency_capabilities<id_single, _Enable>
   };
 };
 
-/* 当前构建选中的并发后端胶水（按 CXX14_PLATFORM_ID 选一次，零运行期开销）。 */
-typedef concurrency_ops current_concurrency_backend;
+/* 当前构建选中的并发后端胶水（P1/D9：唯一选择表是 select/backend.hpp 的
+ * platform_backend<id>::concurrency；本 typedef 只保留公开头既有拼写）。 */
+typedef ::cxx14::detail::platform::current_platform_backend::concurrency
+    current_concurrency_backend;
 typedef concurrency_capabilities<CXX14_PLATFORM_ID>
     current_concurrency_capabilities;
 

@@ -1,21 +1,13 @@
 // ===========================================================================
 // memory_include_order_test.cpp —— <smart_ptr> 与 <memory> 公开面的头序守卫
 //
-// 背景（task-60 复核结论）：本库公开头存在两套 allocator / default_delete
-// 定义源——
-//   * src/include/cxx14/detail/ext_shim.hpp 为 shared_ptr/shared_ptr_base 提供
-//     cxx14::allocator 与 __allocated_ptr 等兼容设施；
-//   * src/include/cxx14/detail/container/allocator.hpp 与
-//     src/include/cxx14/detail/memory/default_delete.hpp 为容器支撑层与公开
-//     <memory> 面提供完整 allocator_traits / pointer_traits / default_delete。
-//
-// **唯一受支持的头序是先 <smart_ptr> 后 <memory>**（与伞头
-// <cxx14/cxx14.hpp> 的 container → smart_ptr → memory 顺序一致）：此顺序下
-// <memory> 对 default_delete / make_unique 走 using 转发（见
-// detail/memory/default_delete.hpp 的 _CXX14_UNIQUE_PTR_H 分支），不会重复定义。
-// 反过来「<memory> 先于 <smart_ptr>」会命中两套定义源的同名实体重复定义，
-// 属历史遗留、**不受支持**（细节见 detail/memory/default_delete.hpp 头注释），
-// 因此本守卫只固化受支持顺序。
+// 背景（P18 / D2 后）：allocator / allocator_traits 已收口为**唯一实体**
+// （detail/container/allocator.hpp + detail/memory/allocator_traits.hpp）；
+// smart_ptr 兼容层 detail/ext_shim.hpp 只做 using，不再定义第二套。
+// 因此 <smart_ptr> 与 <memory> 两种先后顺序都得到同一类型（编译期 is_same
+// 断言见 memory_allocator_odr_forward_test.cpp / _reverse_test.cpp）。
+// 本用例继续固化「先 smart_ptr 后 memory」顺序下的公开面共存 smoke
+// （default_delete / make_unique 的 using 转发见 detail/memory/default_delete.hpp）。
 //
 // 覆盖：两个公开面共存 + allocator/allocator_traits/pointer_traits/
 // uses_allocator/allocator_arg + unique_ptr/shared_ptr/weak_ptr/make_shared/
@@ -166,10 +158,9 @@ TEST(MemoryIncludeOrder, shared_ptr_surface)
 // ---------------------------------------------------------------------------
 TEST(MemoryIncludeOrder, memory_surface)
 {
-  // 规范面（不受包含顺序影响）：cxx14::memory::allocator 是完整版
-  // （构造/析构/分配 + 五件套 typedef）。注：受支持头序下顶层
-  // cxx14::allocator 由 detail/ext_shim.hpp 的 shared_ptr 最小分配器占用，
-  // 因此完整公开面按 memory/allocator.hpp 的约定走 cxx14::memory::*。
+  // 规范面（不受包含顺序影响）：cxx14::memory::allocator 与顶层
+  // cxx14::allocator 自 P18 起是同一实体（完整版，含构造/析构/分配 +
+  // 五件套 typedef）；这里继续用 memory:: 限定名做公开面 smoke。
   {
     cxx14::memory::allocator<int> a;
     int* p = a.allocate(1);

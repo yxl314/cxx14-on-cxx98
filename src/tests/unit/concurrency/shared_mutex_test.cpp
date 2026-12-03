@@ -186,6 +186,15 @@ TEST(SharedMutex, timed_paths)
   EXPECT_TRUE(!__got);
   EXPECT_TRUE(__elapsed >= 20);
 
+  // P1：try_lock_until 按传入 Clock 计算——steady_clock 超时路径（此前只验证
+  // system_clock）；写者持有时应等到请求时刻后返回 false。
+  __t0 = now_ms();
+  __got = __m.try_lock_until(cxx14::chrono::steady_clock::now()
+                             + cxx14::chrono::milliseconds(40));
+  __elapsed = now_ms() - __t0;
+  EXPECT_TRUE(!__got);
+  EXPECT_TRUE(__elapsed >= 20);
+
   // 共享锁也拿不到（写者持有）→ try_lock_shared_for 超时
   __t0 = now_ms();
   __got = __m.try_lock_shared_for(cxx14::chrono::milliseconds(40));
@@ -200,6 +209,27 @@ TEST(SharedMutex, timed_paths)
   EXPECT_TRUE(__m.try_lock_until(cxx14::chrono::system_clock::now()
                            + cxx14::chrono::milliseconds(200)));
   __m.unlock();
+
+  // P1：任意 Clock 的过去时刻必须立即返回、不误等（具体 true/false 由后端
+  // timed rwlock 对“已过期绝对时刻”的处理决定，标准允许 false；取得时解锁）。
+  {
+    long __p0 = now_ms();
+    bool __got = __m.try_lock_until(cxx14::chrono::system_clock::now()
+                                    - cxx14::chrono::milliseconds(10));
+    EXPECT_TRUE(now_ms() - __p0 < 2000)
+        << "P1 try_lock_until system_clock past returns promptly";
+    if (__got)
+      __m.unlock();
+  }
+  {
+    long __p0 = now_ms();
+    bool __got = __m.try_lock_until(cxx14::chrono::steady_clock::now()
+                                    - cxx14::chrono::milliseconds(10));
+    EXPECT_TRUE(now_ms() - __p0 < 2000)
+        << "P1 try_lock_until steady_clock past returns promptly";
+    if (__got)
+      __m.unlock();
+  }
 }
 
 // ---------------------------------------------------------------------------
