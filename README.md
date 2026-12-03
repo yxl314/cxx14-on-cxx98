@@ -91,11 +91,11 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 
 本轮把容器头从"此前的 C++98 回退分支"统一到 **C++14 编译器实际编译的分支**：对 GCC 6.4 源文件中
 每个 `#if/#elif` 按 `__cplusplus == 201402L` 求值，C++11 主分支 / C++14 子分支保留并用 cxx14
-设施（tag move / 定长 emplace / trait）落地，C++98-only 回退与 C++17+ 跳过；逐文件产出分支矩阵。
+设施（tag move / 定长 emplace / trait）落地，C++98-only 回退与 C++17+ 不覆盖（技术矩阵分类，非豁免）；逐文件产出分支矩阵。
 
 | 任务 | 分支 | 覆盖 | 交付/证据 |
 |---|---|---|---|
-| tree | `feat/cxx14-tree` | `bits/stl_tree.h` 33 处 | [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md)（改写 12 / 跳过 4 / 等价 17） |
+| tree | `feat/cxx14-tree` | `bits/stl_tree.h` 33 处 | [`docs/cxx14差分-02-STL.md`](docs/cxx14差分-02-STL.md)（改写 12 / 不适用 4 / 等价 17；技术矩阵分类，非豁免） |
 | vector + array | `feat/cxx14-vector` | `stl_vector.h` + `vector.tcc` + `stl_bvector.h` + `array` 共 67 处 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)；含 `vector<bool>(n)` 未初始化位 UB 修复（-O2 偶发 FAIL 根因） |
 | deque | `feat/cxx14-deque` | `stl_deque.h` + `deque.tcc` 共 43 处 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | list + forward_list | `feat/cxx14-list` | `stl_list.h` + `list.tcc` 共 44 处（forward_list 无 `__cplusplus` 分支） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
@@ -130,7 +130,9 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `src/tests/integration/composite/cross/` 探针 + `src/tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物实测 future 异常传播通过、valgrind 0 错误，自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；`-DCXX14_OLD_CPP_ABI=1` 仅在该回退时用于跳过回归。
+**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物实测 future 异常传播通过、valgrind 0 错误，自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库实测 9/9 通过；GCC 4.x 老运行库由设备矩阵真实暴露）。
+
+> 旧原语在 GCC 4.x 运行库上的 UAF 仍是 must_fix；删除 SKIP 只是暴露问题，不是修复。
 
 **已知边界（不是移植 bug）**：`atomic<带 padding 类型>`（如 `long double`）在锁路
 `compare_exchange` 按对象表示 `memcmp`，会读取未初始化 padding——这与 GCC 6.4 参考实现
@@ -363,7 +365,7 @@ GCC 9.1.1 双编译器）：**71 个自测 TU 全部 0 警告通过**，`diamond
 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **本轮交付总结**：任务/分支映射、验收数据、已知边界、过程中修复的缺陷 |
 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) | **本轮（并发 + STL 补齐）**：§0 硬性口径（GCC C++14 分支逐段拷贝 + 本库 move/variadic 落地）、任务划分、**§6 完成状态与验收总览** |
 | [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | gthread pthread 垫片 / atomicity / system_error / exception_ptr（W1 基础设施） |
-| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | 并发四组件的 GCC 源→保留/改写/跳过矩阵、gthread 映射、压力/valgrind 数据与已知边界 |
+| [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) / [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | 并发四组件的 GCC 源→保留/改写/不适用分类矩阵（技术分类，非豁免）、gthread 映射、压力/valgrind 数据与已知边界 |
 | [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | **原子模块政策 v1（用户决策）**：单一内存序 seq_cst（删除 memory_order/order 形参/全部 *_explicit/volatile 原子接口/公开 fence）、公开 API 契约、内部实现要求、测试/负向清单、probe S12 门禁、三端验证矩阵 |
 | [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) | `atomic` 按 GCC 6.4 C++14 源重做（同源 4.7%→58.4%）、`atomic_futex`、三后端矩阵 |
 | [`docs/cxx14差分-05-时间.md`](docs/cxx14差分-05-时间.md) | `<chrono>`/`<ratio>` 改造与 clocks 后端 |

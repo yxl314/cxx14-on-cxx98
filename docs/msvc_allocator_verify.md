@@ -1,5 +1,9 @@
 # MSVC 分配器构造/析构修复验证报告
 
+> **历史局部结果，非全量通过**：本文是 P41 后（`main 46657a5`、工作树 p50）的 **27 用例过滤矩阵**；
+> x64/x86 各 `tests=27`、`compile_pass=26 / compile_fail=1`（合计 54 实例：52 通过、2 编译失败）。
+> **不是全量 MSVC 矩阵，也不是最终 MSVC 结果**；引用时不得写成全量通过，当前 84 公开测试矩阵以新跑为准。
+
 - 日期：2026-12-03
 - 环境：Windows 11 + MSVC 19.51.36260（x64 / x86），经 `ssh win11` 远程执行
 - 工作树：`/tmp/platform-team/p50`，分支 `platform/p50`，基线 `main 46657a5`
@@ -12,10 +16,10 @@
 | --- | --- |
 | 新增分配器回归用例 `container_allocator_construct_destroy_test` | x64/x86 **BUILD_OK + 运行 PASS**（各 2 个 gtest 用例） |
 | 新增分配器回归用例 `shared_ptr_allocator_construct_destroy_test` | x64/x86 **BUILD_OK + 运行 PASS**（各 3 个 gtest 用例） |
-| 过滤矩阵总体 | x64/x86 各 `tests=27`：`compile_pass=26 / compile_fail=1`、`link_ok=26`、`run_pass=26`；合计 54 个测试实例：52 通过、2 编译失败 |
+| 过滤矩阵总体（27 用例/架构，非全量） | x64/x86 各 `tests=27`：`compile_pass=26 / compile_fail=1`、`link_ok=26`、`run_pass=26`；合计 54 个测试实例：52 通过、2 编译失败 |
 | strict 门禁 | 退出码 2（唯一失败为下述与本修复无关的用例，见 §4） |
 | 失败分类 | 1 个测试用例 × 2 架构：**测试/工具链限制**（MSVC 不允许 256 对齐类型按值传参），与 P41 无关、非库缺陷、非环境问题 |
-| P41 分配器修复结论 | **真实 MSVC x64/x86 上验证通过**，未发现 P41 相关失败 |
+| P41 分配器修复结论 | **局部过滤矩阵内的真实 MSVC x64/x86 验证通过**（非全量，2 个 compile_fail 见 §4），未发现 P41 相关失败 |
 
 ## 2. 验证命令
 
@@ -62,6 +66,8 @@ tools/msvc/run_matrix.sh --arch "x64 x86" \
   `make_pair`（如直接构造 `pair<int, Aligned256>` / 用 `insert(value_type)` 等以引用传递的路径），
   在保持“哈希节点值地址满足对齐”验证目标不变的前提下做 MSVC 兼容写法；不建议为此改
   `make_pair`/`pair` 的公开语义。
+- **分类不等于豁免**：该 2 个 `compile_fail` 必须在最终验收前修复（或形成正式规则并登记为 must_fix 缺陷），
+  过滤矩阵 52/54 不得当全量通过；本文不能作为最终 MSVC 结果引用。
 
 ## 5. 其它说明
 

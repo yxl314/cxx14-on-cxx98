@@ -496,15 +496,6 @@ TEST(Future, exception_ptr_host_abi)
 // 结果移出；移植早期误写成拷贝，导致析构时误判未就绪 → get() 抛 future_error。
 TEST(Future, provider_destroyed_before_get)
 {
-#if defined(CXX14_OLD_CPP_ABI) && CXX14_OLD_CPP_ABI
-  // 仅当显式回退旧实现（-DCXX14_ABI_GNU_HOST_EP=0，自管 GCC 6.4 内部布局）
-  // 且运行库为 GCC 4.x 老 ABI 时才需要跳过：旧实现在该组合下跨 provider/future
-  // 异常传播会 UAF。默认托管模式（绑定宿主 C++11 exception_ptr ABI 入口）下
-  // el6 4.4.7 运行库也通过，无需本宏。
-  std::printf("[SKIP] provider-destroyed-before-get: 显式回退旧布局实现"
-              "（-DCXX14_ABI_GNU_HOST_EP=0）时跳过\n");
-  return;
-#endif
   // 1) promise：set_value 后析构
   {
     cxx14::future<int> __f;

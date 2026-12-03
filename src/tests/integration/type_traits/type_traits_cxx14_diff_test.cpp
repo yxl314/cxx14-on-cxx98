@@ -7,9 +7,10 @@
 //
 // 方法：同一个 TU 同时包含 <type_traits> 与 <cxx14/type_traits/type_traits.hpp>，
 // 对大规模类型矩阵逐 trait 比较 std::X<T> 与 cxx14::X<T>：
-//   * 等价项：值/类型必须完全一致，不一致打印 MISMATCH；
-//   * 近似项（docs/cxx14差分-01-类型萃取.md 已记录）：不一致符合预期，报告里
-//     人工归类（本程序只负责把全部不一致打印出来，便于统计）。
+//   * 全部比较项：值/类型必须完全一致，任何不一致都打印 MISMATCH 并计为失败；
+//   * C++11 语言新增类型/构造（char16_t/char32_t/nullptr_t、右值引用、ref 限定
+//     函数与成员函数指针、cv 限定函数类型）不在 C++98 实现目标范围内，不进入
+//     比较矩阵（是不比较，不是过滤）；任何已知差异都不允许计为通过。
 //
 // 编译运行（dev，g++/clang 各一次）：
 //   g++ -std=c++14 -Wall -Wextra -pedantic -Werror -I src/include
@@ -18,7 +19,7 @@
 //   g++ -std=c++17 ...（C++17 段已随「C++17 及以后排除」口径删除）
 //   clang++ 同理。
 //
-// 退出码：0 = 没有未归类的不一致（由 KNOWN 表过滤后）；1 = 有真 bug。
+// 退出码：0 = 全部比较项一致；1 = 存在任意 std vs cxx14 差异（真实失败）。
 // ===========================================================================
 
 #include <gtest/gtest.h>
@@ -60,12 +61,6 @@ typedef const volatile int TyCVInt;
 typedef const void TyConstVoid;
 typedef volatile void TyVolatileVoid;
 typedef const volatile void TyCVVoid;
-
-#if __cplusplus >= 201103L
-typedef char16_t TyChar16;
-typedef char32_t TyChar32;
-typedef decltype(nullptr) TyNullptr;
-#endif
 
 /* —— 枚举 —— */
 enum PlainEnum
@@ -239,12 +234,6 @@ typedef void FnVar(int, ...);
 typedef void FnEllipsis(...);
 typedef void FnNoParamVar(...);
 typedef double FnRet(double, char);
-typedef void FnRefQual() &;
-typedef void FnRefQualR() &&;
-typedef void FnCv() const;
-typedef void FnVolatile() volatile;
-typedef void FnCvVol() const volatile;
-typedef void FnCvArgs(int) const;
 
 /* —— 指针 —— */
 typedef int TyIntPtr;
@@ -269,14 +258,6 @@ typedef void (WithMembers::*VMFnPtr)() volatile;
 typedef void (WithMembers::*CVMFnPtr)() const volatile;
 typedef int WithMembers::*const CConstMObjPtr;
 typedef MObjPtr *MPtrPtr; /* 成员对象指针的指针 */
-typedef void (WithMembers::*RefMFnPtr)() &;
-typedef void (WithMembers::*RefMFnPtrR)() &&;
-typedef void (WithMembers::*CVRefMFnPtr)() const &;
-/* C++11 独占的右值引用类型（语言范围外，仅作差分边界登记） */
-#if __cplusplus >= 201103L
-typedef int &&TyIntRRef;
-typedef const int &&TyConstIntRRef;
-#endif
 
 /* —— 数组 —— */
 typedef int Arr3[3];
@@ -330,96 +311,6 @@ struct BaseToDerived
 
 static int g_checks = 0;
 static int g_mismatch = 0;
-static int g_known = 0;
-
-/* 文档化近似 / C++98 语言范围外的已知不一致：trait 名 + 类型名子串。
-   匹配到的不计入 MISMATCH（报告 KNOWN 行）。清单来源：
-   docs/cxx14差分-01-类型萃取.md §5「与 std 的行为差异清单」与 §8.3。 */
-struct KnownDiff
-{
-	const char *trait;
-	const char *type_hint;
-};
-
-static const KnownDiff k_known[] = {
-    /* is_class<union> 为本库已知近似（文档 §5.1）；is_empty/is_base_of 随之受影响 */
-    {"is_class", "Union"},
-    {"is_base_of", "Union"},
-    /* char16_t / char32_t（C++11 新增算术类型，C++98 类型空间外） */
-    {"is_arithmetic", "Char16"},
-    {"is_fundamental", "Char16"},
-    {"is_compound", "Char16"},
-    {"is_enum", "Char16"},
-    {"is_arithmetic", "Char32"},
-    {"is_fundamental", "Char32"},
-    {"is_compound", "Char32"},
-    {"is_enum", "Char32"},
-    /* nullptr_t（C++11 新增基础类型，C++98 类型空间外） */
-    {"is_fundamental", "Nullptr"},
-    {"is_compound", "Nullptr"},
-    /* ref 限定成员函数指针（C++11 独占类型） */
-    {"is_member_function_pointer", "RefMFn"},
-    {"is_member_object_pointer", "RefMFn"},
-    /* 右值引用类型（C++11 独占） */
-    {"is_enum", "RRef"},
-    {"is_scalar", "RRef"},
-    /* ref 限定函数类型（C++11 独占语法） */
-    {"is_enum", "RefQual"},
-    {"is_object", "RefQual"},
-    {"is_scalar", "RefQual"},
-    {"is_empty", "CharMember"},
-    {"is_empty", "TwoCharMembers"},
-    {"is_member_function_pointer", "RefQual"},
-    {"is_member_object_pointer", "RefQual"},
-    {"is_function", "RefQual"},
-    /* is_empty 用 sizeof==1 近似：单 char 成员的类判真（文档 §5.2） */
-    {"is_empty", "SmallUnion"},
-    {"is_empty", "FullCharClass"},
-    {"is_empty", "CharClass"},
-    /* is_enum 对 nullptr_t（C++11 基础类型，C++98 类型空间外） */
-    {"is_enum", "Nullptr"},
-    /* is_convertible：目标为引用时偏宽松、declval 给左值引用（文档 §5.5） */
-    {"is_convertible", "&&"},
-    /* is_rvalue_reference 恒 false（C++98 类型空间无右值引用，文档 §5.4/8.3） */
-    {"is_rvalue_reference", "RRef"},
-    {"is_reference", "RRef"},
-    {"is_object", "RRef"},
-    {"is_compound", "RRef"},
-    {"is_lvalue_reference", "RRef"},
-    /* is_function / is_member_function_pointer：元数与 cv/ref 限定覆盖上限 */
-    {"is_function", "Cv"},
-    {"is_function", "Volatile"},
-    {"is_function", "RefQual"},
-    {"is_member_function_pointer", "RefQual"},
-    /* is_integral 不含 char16_t/char32_t（C++98 不存在的类型，文档 §5.10） */
-    {"is_integral", "Char16"},
-    {"is_integral", "Char32"},
-    /* is_scalar 的算术表同样不含 C++11 基础类型 char16_t/char32_t/nullptr_t：
-       本库是 C++98 实现，这些类型在 C++98 类型空间外（char16_t/char32_t 在
-       本头里既非 is_arithmetic 也非 is_enum，nullptr_t 同理）——差分 TU 在
-       C++14 下拿 std 对比时属预期差异。 */
-    {"is_scalar", "Char16"},
-    {"is_scalar", "Char32"},
-    {"is_scalar", "Nullptr"},
-    {"is_signed", "Char16"},
-    {"is_unsigned", "Char16"},
-    {"is_signed", "Char32"},
-    {"is_unsigned", "Char32"},
-    /* 成员函数指针的 ref 限定形态（C++11 类型，C++98 无对应形态） */
-    {"is_member_object_pointer", "RefQual"},
-    /* 本库不模拟的名字不会出现在本程序里（只比较已实现项） */
-};
-
-static bool is_known(const char *trait, const char *type)
-{
-	for (std::size_t i = 0; i < sizeof(k_known) / sizeof(k_known[0]); ++i)
-	{
-		if (std::strcmp(k_known[i].trait, trait) == 0
-		    && std::strstr(type, k_known[i].type_hint) != 0)
-			return true;
-	}
-	return false;
-}
 
 static void report_value(const char *trait, const char *type, bool std_v,
                          bool cxx_v)
@@ -427,13 +318,6 @@ static void report_value(const char *trait, const char *type, bool std_v,
 	++g_checks;
 	if (std_v == cxx_v)
 		return;
-	if (is_known(trait, type))
-	{
-		++g_known;
-		std::printf("KNOWN    %-32s type=%-24s std=%d cxx14=%d\n", trait, type,
-		            (int)std_v, (int)cxx_v);
-		return;
-	}
 	++g_mismatch;
 	std::printf("MISMATCH %-32s type=%-24s std=%d cxx14=%d\n", trait, type,
 	            (int)std_v, (int)cxx_v);
@@ -442,12 +326,6 @@ static void report_value(const char *trait, const char *type, bool std_v,
 static void report_type(const char *trait, const char *type)
 {
 	++g_checks;
-	if (is_known(trait, type))
-	{
-		++g_known;
-		std::printf("KNOWN    %-32s type=%-24s (type differs)\n", trait, type);
-		return;
-	}
 	++g_mismatch;
 	std::printf("MISMATCH %-32s type=%-24s (type differs)\n", trait, type);
 }
@@ -538,13 +416,9 @@ static void diff_array_props(const char *tname)
 	++g_checks;
 	if (std::rank<T>::value != cxx14::rank<T>::value)
 	{
-		if (!is_known("rank", tname))
-		{
-			++g_mismatch;
-			std::printf("MISMATCH %-32s type=%-24s std=%d cxx14=%d\n", "rank",
-			            tname, (int)std::rank<T>::value,
-			            (int)cxx14::rank<T>::value);
-		}
+		++g_mismatch;
+		std::printf("MISMATCH %-32s type=%-24s std=%d cxx14=%d\n", "rank", tname,
+		            (int)std::rank<T>::value, (int)cxx14::rank<T>::value);
 	}
 	/* rank+1 个维度都检查（覆盖越界维度） */
 	diff_extent_0_to_4<T>(tname);
@@ -626,20 +500,6 @@ static void diff_convertible(const char *fname, const char *tname)
 	++g_checks;
 	if (s == c)
 		return;
-	/* 文档化近似（docs §5.5）：本库 declval 统一给左值引用，无法还原 C++11
-	   std 的"亡值→非 const 左值引用目标不可绑定"语义；目标为右值引用则属
-	   C++11 语言范围外。两者都记为 KNOWN。 */
-	bool ref_target_approx =
-	    (std::is_lvalue_reference<To>::value
-	     && !std::is_const<typename std::remove_reference<To>::type>::value)
-	    || std::is_rvalue_reference<To>::value;
-	if (ref_target_approx)
-	{
-		++g_known;
-		std::printf("KNOWN    %-32s pair=%-20s std=%d cxx14=%d (引用目标近似)\n",
-		            "is_convertible", buf, (int)s, (int)c);
-		return;
-	}
 	++g_mismatch;
 	std::printf("MISMATCH %-32s pair=%-20s std=%d cxx14=%d\n", "is_convertible",
 	            buf, (int)s, (int)c);
@@ -777,11 +637,6 @@ TEST(TypeTraitsDiff, std_vs_cxx14_type_matrix)
 	RUN_ANY(TyConstVoid);
 	RUN_ANY(TyVolatileVoid);
 	RUN_ANY(TyCVVoid);
-#if __cplusplus >= 201103L
-	RUN_ANY(TyChar16);
-	RUN_ANY(TyChar32);
-	RUN_ANY(TyNullptr);
-#endif
 	RUN_ANY(TyPlainEnum);
 	RUN_ANY(TyScopedEnum);
 	RUN_ANY(TyScopedEnumU);
@@ -807,21 +662,6 @@ TEST(TypeTraitsDiff, std_vs_cxx14_type_matrix)
 	RUN_ANY(TyTwoCharMembers);
 	RUN_ANY(TyEmptyFinal);
 	RUN_ANY(TyFinalDerived);
-	RUN_ANY(RefMFnPtr);
-	RUN_ANY(RefMFnPtrR);
-	RUN_ANY(CVRefMFnPtr);
-#if __cplusplus >= 201103L
-	/* 右值引用是 C++11 独占类型：本库的 remove_reference 等变换无法处理，
-	   只跑判定组（差分中用于登记语言范围边界）。 */
-#define RUN_ANY_RVREF(Ty)                                                     \
-	do                                                                        \
-	{                                                                         \
-		diff_any_type<Ty>(#Ty);                                               \
-		diff_array_props<Ty>(#Ty);                                            \
-	} while (0)
-	RUN_ANY_RVREF(TyIntRRef);
-	RUN_ANY_RVREF(TyConstIntRRef);
-#endif
 	RUN_ANY(Fn0);
 	RUN_ANY(Fn1);
 	RUN_ANY(Fn1i);
@@ -877,22 +717,6 @@ TEST(TypeTraitsDiff, std_vs_cxx14_type_matrix)
 	RUN_ANY(BaseToDerived);
 	RUN_ANY(Incomplete);
 
-	/* C++11 独占类型（语言范围外；add_const/add_pointer 等变换在 C++14 里对
-	   cv/ref 限定函数类型本身是硬错误，故只跑判定类 + 数组属性组） */
-#define RUN_ANY_ABOMINABLE(Ty)                                                \
-	do                                                                        \
-	{                                                                         \
-		diff_any_type<Ty>(#Ty);                                               \
-		diff_array_props<Ty>(#Ty);                                            \
-		diff_transform_safe_for_abominable<Ty>(#Ty);                          \
-	} while (0)
-	RUN_ANY_ABOMINABLE(FnCv);
-	RUN_ANY_ABOMINABLE(FnVolatile);
-	RUN_ANY_ABOMINABLE(FnCvVol);
-	RUN_ANY_ABOMINABLE(FnCvArgs);
-	/* ref 限定函数类型（C++11 独占）：只跑判定组。 */
-	RUN_ANY_RVREF(FnRefQual);
-	RUN_ANY_RVREF(FnRefQualR);
 
 	/* 10.2 类属性 / is_empty */
 #define RUN_CLASS(Ty)                                                         \
@@ -1154,10 +978,9 @@ TEST(TypeTraitsDiff, std_vs_cxx14_type_matrix)
 	   std::bool_constant）不在本库目标范围（C++14 口径，C++17 及以后排除），
 	   2026-12 合规清理已删除，无差分项。 */
 
-	/* 10.11 汇总：KNOWN 表过滤后，未归类的真实不一致必须为 0。
+	/* 10.11 汇总：任何不一致都必须为 0（不存在 KNOWN/白名单过滤）。
 	   统计输出仅作报告；判定交给 gtest（g_mismatch 非 0 即失败）。 */
-	std::printf("\n差分统计：checks=%d mismatch=%d known=%d\n", g_checks,
-	            g_mismatch, g_known);
-	EXPECT_EQ(g_mismatch, 0) << "存在未归类的 std vs cxx14 type_traits 差异";
+	std::printf("\n差分统计：checks=%d mismatch=%d\n", g_checks, g_mismatch);
+	EXPECT_EQ(g_mismatch, 0) << "存在 std vs cxx14 type_traits 差异（真实失败）";
 }
 

@@ -2,10 +2,11 @@
 
 本目录实现《平台层差异优化方案》的「探测边界 + 局部 TMP 分发 + 条件 include」
 结构。P1 搭骨架，P2a/P2b/P3/P4a/P4b/P5 分头实现各轴，P6a 加机器门禁
-（`src/tools/platform_guard.py`），P6b 完成最终整合：业务头平台差异全部收口到
-本目录，**platform_guard 白名单已清零（当前基线 0 违规）**。
+（`src/tools/platform_guard.py`），P6b 做历史整合。**当前按零容忍口径**：
+`config/violations_inventory.json` 仍有 **109 条必修**（平台 detail/基础 detail/跨模块 detail/raw 穿透/存量机制债务），
+**当前门禁应 FAIL，全部归零后才恢复**；本目录不提供任何白名单/例外口径，历史清零记录不能当当前通过依据。
 
-## 分层与职责（P6b 终态）
+## 分层与职责（P6b 架构基线；当前违规清零状态见文首）
 
 | 路径 | 职责 | 允许原始宏/系统头/属性/asm | 状态 |
 |---|---|---|---|
@@ -51,8 +52,8 @@
 
 ## P6b 整合摘要
 
-- 34 项存量白名单（P6b-P4a/P4b/P5/P2P3）全部清零，`BASELINE_EXCEPTIONS = ()`；
-  新增违规**不得**加白名单，必须改到平台层，`--gate` 直接 FAIL。
+- **历史记录**：P6b 曾把 34 项存量白名单（P6b-P4a/P4b/P5/P2P3）迁入平台层并清空 `BASELINE_EXCEPTIONS`；
+  这是历史清零证据，**不代表当前无违规**。当前 109 条必修未归零，门禁应 FAIL；不得再引入/保留白名单或例外。
 - `atomic` 后端探测/无锁属性宏 → `compiler/atomic_backend.hpp`；MSVC 原子后端
   `msvc_atomic.hpp`、原子字（`_Atomic_word`）`atomicity.hpp`、定宽整型
   `stdint.hpp` 迁入 `compiler/`；`<chrono>` 时钟分支改消费 `backend_clock`

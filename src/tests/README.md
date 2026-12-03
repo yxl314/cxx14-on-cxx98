@@ -11,7 +11,7 @@ src/tests/
 │   ├── composite/cross/             多 TU / ODR / 编译成功或失败对抗探针（非 gtest，保原语义）
 │   └── <模块>/*_cxx14_diff_test.cpp C++14 差分对照（开发机 C++14 构建，不进 C++98/el6）
 ├── negative/                        必须编译失败的负向用例（negative_tests gate）
-├── gcc/fail_lib_repros/             GCC 6.4 原生测试集 FAIL-LIB 最小复现参考（非 ctest 用例）
+├── gcc/fail_lib_repros/             GCC 6.4 库差异最小回归用例（真实测试；infra 启用后注册为 ctest，失败即库缺陷）
 ├── win32/、msvc/                    Windows 平台专属独立测试/兼容层（不进 Linux CMake 发现）
 └── unit/smoke/gtest_smoke_test.cpp  框架自检
 ```

@@ -46,6 +46,16 @@
 # include_next <pthread.h>
 #else
 
+// 显式提示（每次 MSVC 编译都会出现在构建日志里）：本文件是**测试专用 Win32
+// 模拟层**，不是 POSIX pthread 的等价实现。使用它的测试通过只代表"在该模拟
+// 层上的行为"，不得计为 POSIX/公开矩阵通过；被掩盖的平台差异逐项列在同目录
+// README「掩盖的平台差异」表。禁止把该层结果加入任何白名单。
+#ifndef CXX14_TESTS_MSVC_COMPAT_NOTICE
+# define CXX14_TESTS_MSVC_COMPAT_NOTICE 1
+# pragma message("cxx14-tests-msvc-compat: Win32 pthread 测试模拟层（非 POSIX 等价），结果不得计为 POSIX 通过")
+#endif
+#define CXX14_TESTS_MSVC_COMPAT_LAYER 1
+
 // <windows.h> 宏卫生：测试只需要 Win32 线程原语，避免 min/max 宏泄漏到测试
 // 代码里（测试包含顺序可能是 cxx14 头在前、pthread.h 在后）。
 #ifndef WIN32_LEAN_AND_MEAN

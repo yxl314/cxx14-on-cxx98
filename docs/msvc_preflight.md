@@ -1,5 +1,9 @@
 # MSVC 测试矩阵前置自测报告
 
+> **历史证据（非当前基线）**：本文是 P36 时点（`main 0f2cee4`）的自测快照；§2 的 89/82 与 §4 的 strict 失败
+> （x64/x86 各 4 用例：2 编译通过+运行通过、2 编译失败；strict 退出码 2）均为历史结果，**不得当当前通过依据、不得写成通过**。
+> 当前基线 `main = 86f2042`，MSVC 运行时选择 **84 个公开测试**；当前结果必须用 `tools/msvc/run_matrix.sh --strict` 新跑为准。
+
 > **计数更新（P41 合入后）**：当前公开模块测试 **91**（unit 84 + integration 7），
 > MSVC 运行时选择 **84**、`CANONICAL_TESTS=84`；本文 §2 的 89/82 为 P36 自测时快照。
 
@@ -18,7 +22,7 @@
 | harness 传输/工具链/编译链接/运行/超时通路（合成自测） | **x64、x86 均 PASS** |
 | harness 测试布局与 gtest 布局 | **一致，无问题** |
 | harness 测试计数常量 | **过期**：`CANONICAL_TESTS=82`，当前树实际 **89**（7 个新增用例） |
-| 最小真实过滤矩阵（4 用例 × 2 架构，strict） | **4/8 通过，4/8 编译失败**，strict 门禁退出 2 |
+| 最小真实过滤矩阵（4 用例 × 2 架构，strict；**历史证据，非当前基线**） | **4/8 通过，4/8 编译失败**，strict 门禁退出 2（历史失败，不是通过） |
 | 失败分类 | 2 个用例 × 2 架构：均为 **Windows SDK/SAL 保留宏名冲突**（1 个库代码、1 个测试代码），**非环境问题** |
 | 修复后的预期 | 两个根因均为一两行级改名；修复后同一过滤命令应 8/8 编译+运行通过 |
 
@@ -54,7 +58,7 @@ find src/tests/unit src/tests/integration \
 - 影响：该常量只在**全量（无 --filter）**运行时用于打印 NOTE（`run_matrix.sh:233`），
   不会阻断运行；但全量 summary 的 `canonical_tests` 会是 82、实际 `expected_tests_per_arch`
   会按实际用例数（89）计算，两者不一致易误读。进入最终全矩阵前应更新为 89 或改为动态计数。
-- 另：`tools/msvc/README.md` 与 `tools/msvc/BASELINE.md` 仍按 **78 测试**描述（比 82 更旧），
+- 另（P36 时点观察）：`tools/msvc/README.md` 与 `tools/msvc/BASELINE.md` 当时仍按 **78 测试**描述（比 82 更旧）；当前文档已按零容忍清理，见最新 BASELINE/README，
   建议随计数一并刷新（不阻塞 harness 运行）。
 
 ### 2.3 gtest 布局
@@ -182,3 +186,10 @@ x64/x86 与重复运行中稳定复现，18 条错误行全部落在上述两类
 4. 本报告未跑全矩阵、未跑 Linux 测试、未修改库代码；原始输出保存在
    `/tmp/p36-selftest-out/` 与 `/tmp/p36-filter-out/`（含 `summary`、`build_results.txt`、
    `run_results.txt`、`top_errors.txt`、`failed_logs/{x64,x86}/`），远端临时目录已清理。
+
+## 7. 当前口径（非本文历史快照）
+
+- 当前基线 `main = 86f2042`；MSVC harness 当前选择 **84 个公开测试 × x64/x86**，不是本文 P36 的 89/82。
+- 本文 §4 的 `4/8 通过、4/8 编译失败、strict 退出码 2` 是历史失败，**不得当通过**；当前结果必须用
+  `tools/msvc/run_matrix.sh --strict` 新跑，历史 89/82 与 strict 失败均只作历史证据。
+- 历史 78/80 测试基线见 `tools/msvc/BASELINE.md`（已明确非当前基线、不提供豁免）。

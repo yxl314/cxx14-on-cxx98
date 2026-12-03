@@ -192,10 +192,14 @@ python3 src/tools/run_gcc_tests.py --no-auto-skip
 | `SKIP-TESTCXX11` | 测试源码依赖 C++11 语法/标准设施，无法机械适配（`&&`、`constexpr`、`decltype`、可变参数模板、`= delete`、`auto`、`std::hash`、`nullptr_t` 比较、`std::ref` 等） |
 | `SKIP-HARD` | 与移植无关：DejaGnu 负向测试（22）、`std::auto_ptr`（5）、libstdc++ 私有设施（6）、本移植明确不提供的 `operator<<`（1） |
 
-当前基线（`g++ 13.3.0 / aarch64-linux-gnu`，137 个测试，jobs=8 约 90s）：
+**历史基线（旧记录，已过期，不作为当前验收/放行依据）**：下述数字是一次
+旧版本运行快照（`g++ 13.3.0 / aarch64-linux-gnu`）。其中的 8 个 FAIL-LIB 最小
+复现均已在当前代码修复并通过回归（见
+`tests/gcc/fail_lib_repros/README.md` 的实测状态与 CTest 注册）；FAIL-LIB 不再
+有"已知失败清单"口径，门禁只看当次真实运行结果。
 
 ```
-总计 137： PASS 60  FAIL-LIB 8  SKIP-TESTCXX11 35  SKIP-HARD 34
+历史快照：总计 137： PASS 60  FAIL-LIB 8  SKIP-TESTCXX11 35  SKIP-HARD 34
 ```
 
 | 目录 | 总数 | PASS | FAIL-LIB | SKIP-TESTCXX11 | SKIP-HARD |
@@ -207,7 +211,9 @@ python3 src/tools/run_gcc_tests.py --no-auto-skip
 | owner_less | 1 | 1 | 0 | 0 | 0 |
 | default_delete | 3 | 0 | 0 | 1 | 2 |
 
-**FAIL-LIB = 0 才是"纯 C++98 可表达的测试全部通过"**。当前 8 个（7 个根因）：
+**FAIL-LIB = 0 才是"纯 C++98 可表达的测试全部通过"**。下表是上述历史快照中
+8 个 FAIL-LIB（7 个根因）的**历史记录（已过期）**，仅用于追溯；当前状态以
+`tests/gcc/fail_lib_repros/README.md` 的实测为准，不得据此豁免任何失败：
 
 | 测试 | 根因 | 最小复现 |
 | --- | --- | --- |

@@ -23,6 +23,11 @@
 # include_next <sys/time.h>
 #else
 
+// 测试专用 Win32 墙钟换算层，不是 POSIX <sys/time.h> 等价实现（见 README）。
+#ifndef CXX14_TESTS_MSVC_COMPAT_NOTICE
+# define CXX14_TESTS_MSVC_COMPAT_NOTICE 1
+# pragma message("cxx14-tests-msvc-compat: Win32 sys/time 测试模拟层（非 POSIX 等价），结果不得计为 POSIX 通过")
+#endif
 #include <windows.h>
 #include <time.h>
 

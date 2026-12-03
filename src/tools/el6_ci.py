@@ -156,7 +156,7 @@ def main():
                     help="跳过 GCC 原生测试集（较慢）")
     ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/el6-ci-<cc>）")
     ap.add_argument("--define", action="append", default=[],
-                    help="额外编译宏（可重复，如 -DCXX14_OLD_CPP_ABI=1）；"
+                    help="额外编译宏（可重复，如 -DCXX14_ABI_GNU_HOST_EP=0）；"
                          "用于旧 libstdc++ ABI 等平台差异")
     args = ap.parse_args()
 

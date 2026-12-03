@@ -83,11 +83,6 @@ function(cxx14_add_gtest_test src scope)
   if(rel MATCHES "_cxx14_diff")
     set_target_properties(${target} PROPERTIES CXX_STANDARD 14)
   endif()
-  if(WIN32 AND rel MATCHES "^unit/concurrency/(concurrency_gthread|mutex|condition_variable|thread|future)_test\\.cpp$")
-    # Windows/winpthreads 已知边界：并发运行时用例只编译，不注册 CTest。
-    message(STATUS "WIN32: 跳过并发运行时用例 ${rel}（已知边界，仅编译）")
-    return()
-  endif()
   add_test(NAME ${target} COMMAND ${target})
   # 测试范围标签（task-27）：
   #   cxx14_public                     公开模块矩阵（ctest -L cxx14_public）
@@ -169,6 +164,32 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     unset(_infra_sources)
     unset(_u)
     unset(_c)
+
+    # ---- 库差异回归用例（tests/gcc/fail_lib_repros/*.cpp，真实测试） ----
+    # 每个 .cpp 是普通 main() 可执行（非 gtest）：作为 infra CTest 真实注册，
+    # 任一失败即库缺陷，不配置 SKIP/白名单，也不承认"已知失败"放行口径。
+    file(GLOB _repro_sources CONFIGURE_DEPENDS
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/gcc/fail_lib_repros/*.cpp")
+    list(SORT _repro_sources)
+    foreach(src ${_repro_sources})
+      get_filename_component(_repro_name "${src}" NAME_WE)
+      set(_repro_target "cxx14_repro_${_repro_name}")
+      add_executable(${_repro_target} "${src}")
+      set_target_properties(${_repro_target} PROPERTIES
+        CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+      target_link_libraries(${_repro_target} PRIVATE cxx14::smart_ptr)
+      if(MSVC)
+        target_compile_options(${_repro_target} PRIVATE /GR-)
+      else()
+        target_compile_options(${_repro_target} PRIVATE -fno-rtti)
+      endif()
+      add_test(NAME ${_repro_target} COMMAND ${_repro_target})
+      set_tests_properties(${_repro_target} PROPERTIES TIMEOUT 120
+        LABELS "cxx14_infra")
+    endforeach()
+    unset(_repro_sources)
+    unset(_repro_name)
+    unset(_repro_target)
 
   # -------------------------------------------------------------------------
   # 跨模块 adversarial 探针（tests/integration/composite/cross，原 tests/cross/）
