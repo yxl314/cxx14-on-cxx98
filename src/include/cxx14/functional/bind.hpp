@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
+#include <cxx14/variadic/typelist.hpp>
 #include <cxx14/functional/result_of.hpp>
 #include <cxx14/functional/invoke.hpp>
 #include <cxx14/functional/reference_wrapper.hpp>
@@ -160,6 +161,156 @@ struct _Maybe_wrap_member_pointer<void>
 };
 
 // ---------------------------------------------------------------------------
+// F2 修复（const 成员数据）：bind 的返回类型按 INVOKE 结果静态推导。
+// C++98 无 decltype，故先求“第 1 个绑定实参经 _bind_mu 后的对象值类型”，再按
+// 成员指针形态分派：成员数据指针按对象 const 性得到 R& / const R&；成员函数
+// 指针与普通函数对象沿用 TR1 弱结果类型（文档化 B 边界）。
+// ---------------------------------------------------------------------------
+template <typename _B0, typename _CallTL>
+struct _Bind_mu_obj
+{
+  typedef _B0 type;
+};
+
+template <typename _Tp, typename _CallTL>
+struct _Bind_mu_obj<reference_wrapper<_Tp>, _CallTL>
+{
+  typedef _Tp type;
+};
+
+template <int _N, typename _CallTL>
+struct _Bind_mu_obj<_Placeholder<_N>, _CallTL>
+{
+  typedef typename tuple_element<_N - 1, _CallTL>::type type;
+};
+
+// 嵌套 bind：_bind_mu 以“值/引用”返回其结果类型。引用结果保持原 cv（非 const
+// 左值可写）；值结果按临时量补 const（[func.require]/1 的 prvalue 绑定）。
+template <typename _Tp>
+struct _Bind_mu_obj_ref
+{
+  typedef const _Tp type;
+};
+
+template <typename _Tp>
+struct _Bind_mu_obj_ref<_Tp&>
+{
+  typedef _Tp type;
+};
+
+template <typename _Sig, typename _CallTL>
+struct _Bind_mu_obj<_Bind<_Sig>, _CallTL>
+{
+  typedef typename _Bind_mu_obj_ref<
+      typename _Weak_result_type_or_void<_Bind<_Sig> >::type>::type type;
+};
+
+template <bool, typename _MemPtr, typename _Obj>
+struct _Bind_invoke_result
+{
+};
+
+template <typename _MemPtr, typename _Obj>
+struct _Bind_invoke_result<false, _MemPtr, _Obj>
+{
+  typedef typename _Weak_result_type_or_void<_MemPtr>::type type;
+};
+
+template <typename _MemPtr, typename _Obj>
+struct _Bind_invoke_result<true, _MemPtr, _Obj>
+{
+  typedef typename detail::functional::_Memobj_ref_result<_MemPtr, _Obj>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _CallTL>
+struct _Bind_result_of
+{
+  typedef typename _Weak_result_type_or_void<_Functor>::type type;
+};
+
+template <typename _MemPtr, typename _B0, typename _CallTL>
+struct _Bind_result_of<_Mem_fn<_MemPtr>, _B0, _CallTL>
+{
+  typedef typename _Bind_invoke_result<
+      is_member_object_pointer<_MemPtr>::value, _MemPtr,
+      typename _Bind_mu_obj<_B0, _CallTL>::type>::type type;
+};
+
+// 0 元调用（无调用实参）：占位符无从取值，只有“绑定实参为 reference_wrapper”
+// 的形态能静态得知对象 const 性（其余沿用弱结果类型，0 元调用非法时本就不可用）。
+template <typename _Functor, typename _B0>
+struct _Bind_result_nocall
+{
+  typedef typename _Weak_result_type_or_void<_Functor>::type type;
+};
+
+template <typename _MemPtr, typename _Tp>
+struct _Bind_result_nocall<_Mem_fn<_MemPtr>, reference_wrapper<_Tp> >
+{
+  typedef typename _Bind_invoke_result<
+      is_member_object_pointer<_MemPtr>::value, _MemPtr, _Tp>::type type;
+};
+
+// _bind_mu(_Bind<Sig>&, 调用实参...) 的返回类型：等于嵌套 bind 以该实参调用
+// 的返回类型（按 _Bind 的绑定元数取第 1 个绑定实参推导）。
+template <typename _BindT, typename _CallTL>
+struct _Bind_applied_result;
+
+template <typename _Functor, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor()>, _CallTL>
+{
+  typedef typename _Weak_result_type_or_void<_Functor>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3, _B4)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7, typename _CallTL>
+struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>, _CallTL>
+{
+  typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
+};
+
+// ---------------------------------------------------------------------------
 // _bind_mu：GCC functional 第 761-870 行 _Mu 的 C++98 定长自由函数形态。
 // 分派规则 [func.bind.bind]/10：
 //   1. reference_wrapper<T> -> T&；
@@ -178,7 +329,7 @@ _T& _bind_mu(reference_wrapper<_T> __r)
 { return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _Sig>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, null_type >::type
 _bind_mu(_Bind<_Sig>& __b)
 { return __b(); }
 
@@ -202,7 +353,7 @@ _A1& _bind_mu(_Placeholder<1>, _A1& __a1)
 { return __a1; }
 
 template <typename _Sig, typename _A1>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, null_type > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1)
 { return __b(__a1); }
 
@@ -230,7 +381,7 @@ _A2& _bind_mu(_Placeholder<2>, _A1&, _A2& __a2)
 { return __a2; }
 
 template <typename _Sig, typename _A1, typename _A2>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, null_type > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2)
 { return __b(__a1, __a2); }
 
@@ -262,7 +413,7 @@ _A3& _bind_mu(_Placeholder<3>, _A1&, _A2&, _A3& __a3)
 { return __a3; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3)
 { return __b(__a1, __a2, __a3); }
 
@@ -298,7 +449,7 @@ _A4& _bind_mu(_Placeholder<4>, _A1&, _A2&, _A3&, _A4& __a4)
 { return __a4; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 { return __b(__a1, __a2, __a3, __a4); }
 
@@ -338,7 +489,7 @@ _A5& _bind_mu(_Placeholder<5>, _A1&, _A2&, _A3&, _A4&, _A5& __a5)
 { return __a5; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 { return __b(__a1, __a2, __a3, __a4, __a5); }
 
@@ -382,7 +533,7 @@ _A6& _bind_mu(_Placeholder<6>, _A1&, _A2&, _A3&, _A4&, _A5&, _A6& __a6)
 { return __a6; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 { return __b(__a1, __a2, __a3, __a4, __a5, __a6); }
 
@@ -430,7 +581,7 @@ _A7& _bind_mu(_Placeholder<7>, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7& __a7)
 { return __a7; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 { return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
 
@@ -482,7 +633,7 @@ _A8& _bind_mu(_Placeholder<8>, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8& __
 { return __a8; }
 
 template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-typename _Weak_result_type_or_void<_Bind<_Sig> >::type
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
 _bind_mu(_Bind<_Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 { return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
 
@@ -695,14 +846,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -710,7 +861,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -719,7 +870,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -729,7 +880,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -740,7 +891,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -752,7 +903,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -765,7 +916,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -779,7 +930,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -796,63 +947,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -881,14 +1032,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -896,7 +1047,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -905,7 +1056,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -915,7 +1066,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -926,7 +1077,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -938,7 +1089,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -951,7 +1102,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -965,7 +1116,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -982,63 +1133,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -1068,14 +1219,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -1083,7 +1234,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -1092,7 +1243,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -1102,7 +1253,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -1113,7 +1264,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -1125,7 +1276,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -1138,7 +1289,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -1152,7 +1303,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -1169,63 +1320,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -1256,14 +1407,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -1271,7 +1422,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -1280,7 +1431,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -1290,7 +1441,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -1301,7 +1452,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -1313,7 +1464,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -1326,7 +1477,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -1340,7 +1491,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -1357,63 +1508,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -1445,14 +1596,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -1460,7 +1611,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -1469,7 +1620,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -1479,7 +1630,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -1490,7 +1641,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -1502,7 +1653,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -1515,7 +1666,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -1529,7 +1680,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -1546,63 +1697,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -1635,14 +1786,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -1650,7 +1801,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -1659,7 +1810,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -1669,7 +1820,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -1680,7 +1831,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -1692,7 +1843,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -1705,7 +1856,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -1719,7 +1870,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -1736,63 +1887,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -1826,14 +1977,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -1841,7 +1992,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -1850,7 +2001,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -1860,7 +2011,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -1871,7 +2022,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -1883,7 +2034,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -1896,7 +2047,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -1910,7 +2061,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -1927,63 +2078,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
@@ -2018,14 +2169,14 @@ public:
   {
   }
 
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()()
   {
     return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6), _bind_mu(_M_b7));
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1)
   {
     (void)__a1;
@@ -2033,7 +2184,7 @@ public:
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2)
   {
     (void)__a1;
@@ -2042,7 +2193,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3)
   {
     (void)__a1;
@@ -2052,7 +2203,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
   {
     (void)__a1;
@@ -2063,7 +2214,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
   {
     (void)__a1;
@@ -2075,7 +2226,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
   {
     (void)__a1;
@@ -2088,7 +2239,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
   {
     (void)__a1;
@@ -2102,7 +2253,7 @@ public:
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
   {
     (void)__a1;
@@ -2119,63 +2270,63 @@ public:
   // BUG-FUNCTIONAL-010：const 对象调用（std::bind 返回类型提供 const
   // operator()，GCC 6.4 functional:1010-1038）。内部绑定数据只读，
   // const_cast 转发到普通版本（调用语义不变）。
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_nocall<_Functor, _B0>::type
   operator()() const
   {
     return const_cast<__self_type*>(this)->operator()();
   }
 
   template <typename _A1>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type > >::type
   operator()(_A1& __a1) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1);
   }
 
   template <typename _A1, typename _A2>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type > > >::type
   operator()(_A1& __a1, _A2& __a2) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2);
   }
 
   template <typename _A1, typename _A2, typename _A3>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-  typename _Weak_result_type_or_void<_Functor>::type
+  typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
   {
     return const_cast<__self_type*>(this)->operator()(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);

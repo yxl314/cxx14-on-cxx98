@@ -125,10 +125,19 @@ struct _Invoke_obj_deref<reference_wrapper<_Tp> >
 //   false 档：按 C++14 INVOKE 回退解引用（*t1）
 template <typename _Tp, typename _C, bool = _Invoke_obj_direct<_Tp, _C>::value>
 struct _Invoke_obj_get
-    : public _Invoke_obj_deref<_Tp>
+    : public _Invoke_obj_deref<typename remove_cv<_Tp>::type>
 {
-  typedef typename _Invoke_obj_deref<_Tp>::type type;
-  using _Invoke_obj_deref<_Tp>::__get;
+  /* BUG-TW-CONCURRENCY-003 / BUG-FUNCTIONAL-cv-ptr：call_once（以及直接
+     invoke）的实参经 const 转发后，指针/reference_wrapper 对象会带**顶层
+     const**（如 `C* const`）。_Invoke_obj_deref 的偏特化 `_Tp*` /
+     `reference_wrapper<_Tp>` 不匹配 cv 限定形态（顶层 const 使 `C* const`
+     不匹配 `_Tp*`），会落到主模板的 `_Tp::element_type` 分支并报
+     “‘C* const’ is not a class, struct, or union type”。这里先 remove_cv
+     去掉**顶层** cv（指针所指对象的 const 保留：`const C* const` ->
+     `const C*` -> `const C&`），再做 deref 分派。 */
+  typedef typename remove_cv<_Tp>::type _Tp_nc;
+  typedef typename _Invoke_obj_deref<_Tp_nc>::type type;
+  using _Invoke_obj_deref<_Tp_nc>::__get;
 };
 
 template <typename _Tp, typename _C>
