@@ -61,7 +61,7 @@
 
 /* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
  * 差异操作 + 能力常量），本头不再包含系统头、不再写平台能力分支。 */
-#include <cxx14/detail/concurrency/native_ops.hpp>
+#include <cxx14/concurrency/detail/native_ops_include.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>

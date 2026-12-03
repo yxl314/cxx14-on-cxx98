@@ -32,7 +32,7 @@
 //                                 packaged_task / async（GCC 6.4 <future> 改造）
 //
 // 来源（third_party/gcc-6.4/include/c++/6/future，按 __cplusplus == 201402L
-// 取 C++14 分支；共享状态底层另用 bits/atomic_futex.h 的 __atomic_futex_unsigned）：
+// 取 C++14 分支；共享状态底层另用 bits/atomic_futex.h 的 CXX14_ATOMIC_FUTEX_UNSIGNED）：
 //   _Result_base / _Result<T>/<T&>/<void> / _State_baseV2 / __basic_future /
 //   future / shared_future / promise / _Task_setter / _Task_state_base /
 //   _Task_state / packaged_task / _Deferred_state / _Async_state_commonV2 /
@@ -59,8 +59,8 @@
 //     （allocator_arg_t/promise 分配器重载/uses_allocator）跳过；
 //   - `initializer_list`/C++17 扩展不实现。
 //
-// 共享状态：shared_ptr<_State_baseV2> + __atomic_futex_unsigned + atomic_flag
-// + once_flag（GCC 源结构）；condition_variable 仅作为 __atomic_futex_unsigned
+// 共享状态：shared_ptr<_State_baseV2> + CXX14_ATOMIC_FUTEX_UNSIGNED + atomic_flag
+// + once_flag（GCC 源结构）；condition_variable 仅作为 CXX14_ATOMIC_FUTEX_UNSIGNED
 // 无 futex 平台的内部回退使用，本文件不直接依赖 <condition_variable>。
 //
 // D11（P3）状态管理收敛：promise 值/引用/void 三形态共用 detail::_Promise_ops；
@@ -639,7 +639,7 @@ struct __future_base
 
   private:
     _Ptr_type _M_result;
-    detail::atomic_futex::__atomic_futex_unsigned<> _M_status;
+    detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED<> _M_status;
     atomic_flag _M_retrieved;
     once_flag _M_once;
 

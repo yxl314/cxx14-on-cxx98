@@ -26,6 +26,7 @@
 #include <cstddef>
 
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/memory/traits_probe.hpp>
 #include <cxx14/detail/container/memory.hpp> // cxx14::addressof（GCC: std::addressof）
 
 namespace cxx14
@@ -37,26 +38,6 @@ namespace memory
 
 // GCC: class __undefined;（用于「未探测到 element_type」的占位）
 class __undefined;
-
-// ---------------------------------------------------------------------------
-// 探测指针类是否提供 element_type / difference_type（GCC: __detected_or_t）
-// C++98 用 sizeof 重载探测（不实例化缺失成员）。
-// ---------------------------------------------------------------------------
-template<typename _Tp>
-struct __has_element_type
-{
-  template<typename _U> static char _S_test(typename _U::element_type*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
-};
-
-template<typename _Tp>
-struct __has_difference_type
-{
-  template<typename _U> static char _S_test(typename _U::difference_type*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
-};
 
 // GCC: __get_first_arg_t<_Tp>：对指针类给出 element_type（缺失时 __undefined）
 template<typename _Tp, bool = __has_element_type<_Tp>::value>

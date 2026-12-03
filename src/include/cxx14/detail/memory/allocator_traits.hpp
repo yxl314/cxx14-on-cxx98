@@ -32,6 +32,7 @@
 #include <new>
 
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/memory/traits_probe.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/detail/container/allocator.hpp> // __alloc_rebind / allocator（已 GCC 原文改造）
 
@@ -45,83 +46,6 @@ namespace memory
 // ---------------------------------------------------------------------------
 // C++98 重载探测工具（GCC: __void_t / __detected_or_t 的等价物）
 // ---------------------------------------------------------------------------
-template<typename _Alloc>
-struct __has_pointer
-{
-  template<typename _U> static char _S_test(typename _U::pointer*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __has_const_pointer
-{
-  template<typename _U> static char _S_test(typename _U::const_pointer*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __has_void_pointer
-{
-  template<typename _U> static char _S_test(typename _U::void_pointer*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __has_const_void_pointer
-{
-  template<typename _U> static char _S_test(typename _U::const_void_pointer*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __alloc_has_difference_type
-{
-  template<typename _U> static char _S_test(typename _U::difference_type*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __has_size_type
-{
-  template<typename _U> static char _S_test(typename _U::size_type*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
-template<typename _Alloc>
-struct __has_pocca
-{
-  template<typename _U> static char _S_test(typename _U::propagate_on_container_copy_assignment*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-template<typename _Alloc>
-struct __has_pocma
-{
-  template<typename _U> static char _S_test(typename _U::propagate_on_container_move_assignment*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-template<typename _Alloc>
-struct __has_pocs
-{
-  template<typename _U> static char _S_test(typename _U::propagate_on_container_swap*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-template<typename _Alloc>
-struct __has_is_always_equal
-{
-  template<typename _U> static char _S_test(typename _U::is_always_equal*);
-  template<typename _U> static char (&_S_test(...))[2];
-  enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
-};
-
 // 条件选择（避免实例化缺失成员）
 template<typename _Alloc, bool = __has_pointer<_Alloc>::value>
 struct __pointer_select

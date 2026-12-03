@@ -10,8 +10,8 @@
 // ===========================================================================
 
 #include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/concurrency/concurrency_backend.hpp>
-#include <cxx14/detail/concurrency/thread_ops_include.hpp>
+#include <cxx14/detail/platform/os/concurrency_backend.hpp>
+#include <cxx14/detail/platform/os/thread_ops.hpp>
 
 namespace cxx14
 {

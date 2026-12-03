@@ -154,7 +154,7 @@ _Sp_locker::~_Sp_locker()
     {
       (void)__p; // 本实现用自旋锁串行化，恒非 lock-free（与 GCC 语义一致）
 #ifdef CXX14_GTHREADS
-      return __gthread_active_p() == 0;
+      return CXX14_PLATFORM_THREAD_ACTIVE_P() == 0;
 #else
       return true;
 #endif

@@ -58,6 +58,7 @@
 #include <cxx14/detail/platform/compiler/stdint.hpp>
 #include <cxx14/detail/platform/compiler/types.hpp>
 #include <cxx14/detail/platform/compiler/atomic_backend.hpp>
+#include <cxx14/detail/platform/compiler/atomic_raw.hpp>
 
 namespace cxx14
 {
@@ -79,5 +80,8 @@ typedef platform_os_tag<CXX14_PLATFORM_ID>::type current_os_tag;
 /* OS 后端 glue 放在 facade 末尾：os/backend.hpp 会回包含本文件，需先完成
  * current_platform_traits/current_platform_backend/current_os_tag 的定义。 */
 #include <cxx14/detail/platform/os/backend.hpp>
+
+/* 源码兼容别名（raw 旧名）集中在本平台头；模块头不出现 raw 标识符。 */
+#include <cxx14/detail/platform/compat/raw_names.hpp>
 
 #endif // _CXX14_DETAIL_PLATFORM_PLATFORM_HPP

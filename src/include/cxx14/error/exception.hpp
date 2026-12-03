@@ -154,7 +154,7 @@ class exception_ptr
     CXX14_PURE;
 
   const class ::std::type_info *
-  __cxa_exception_type() const throw() CXX14_PURE;
+  CXX14_EXCEPTION_TYPE_CXA() const throw() CXX14_PURE;
 };
 
 bool
@@ -257,7 +257,7 @@ __exception_ptr::exception_ptr::operator __safe_bool() const throw()
 
 inline
 const ::std::type_info *
-__exception_ptr::exception_ptr::__cxa_exception_type() const throw()
+__exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const throw()
 {
   return static_cast<const ::std::type_info *>(
     _M_ops::type(static_cast<const void *>(&_M_storage)));

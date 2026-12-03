@@ -102,6 +102,7 @@
 #endif
 
 #include <cstddef>
+#include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
@@ -1077,117 +1078,102 @@ using std::size_t;
     inline bool
     operator==(const unique_ptr<_Tp, _Dp>& __x,
 	       const unique_ptr<_Up, _Ep>& __y)
-    { return __x.get() == __y.get(); }
+    { return detail::smart_ptr_compare::eq_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator==(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return !__x; }
+    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator==(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return !__x; }
+    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
     inline bool
     operator!=(const unique_ptr<_Tp, _Dp>& __x,
 	       const unique_ptr<_Up, _Ep>& __y)
-    { return __x.get() != __y.get(); }
+    { return detail::smart_ptr_compare::ne_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator!=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return (bool)__x; }
+    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator!=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return (bool)__x; }
+    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
     inline bool
     operator<(const unique_ptr<_Tp, _Dp>& __x,
 	      const unique_ptr<_Up, _Ep>& __y)
-    {
-#if CXX14_COMPILER_MSVC
-      // MSVC 对 common_type<pointer,pointer> 的依赖类型解析异常；
-      // 测试/接口只比较同型 pointer，直接比较。
-      return __x.get() < __y.get();
-#else
-      typedef typename
-	cxx14::common_type<typename unique_ptr<_Tp, _Dp>::pointer,
-	                 typename unique_ptr<_Up, _Ep>::pointer>::type _CT;
-      return std::less<_CT>()(__x.get(), __y.get());
-#endif
-    }
+    { return detail::smart_ptr_compare::lt_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return std::less<typename unique_ptr<_Tp, _Dp>::pointer>()(__x.get(),
-								 nullptr); }
+    { return detail::smart_ptr_compare::lt_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return std::less<typename unique_ptr<_Tp, _Dp>::pointer>()(nullptr,
-								 __x.get()); }
+    { return detail::smart_ptr_compare::lt_null_ptr_rev(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
     inline bool
     operator<=(const unique_ptr<_Tp, _Dp>& __x,
 	       const unique_ptr<_Up, _Ep>& __y)
-    { return !(__y < __x); }
+    { return detail::smart_ptr_compare::le_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return !(nullptr < __x); }
+    { return detail::smart_ptr_compare::le_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return !(__x < nullptr); }
+    { return detail::smart_ptr_compare::le_null_ptr_rev(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
     inline bool
     operator>(const unique_ptr<_Tp, _Dp>& __x,
 	      const unique_ptr<_Up, _Ep>& __y)
-    { return (__y < __x); }
+    { return detail::smart_ptr_compare::gt_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return std::less<typename unique_ptr<_Tp, _Dp>::pointer>()(nullptr,
-								 __x.get()); }
+    { return detail::smart_ptr_compare::gt_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return std::less<typename unique_ptr<_Tp, _Dp>::pointer>()(__x.get(),
-								 nullptr); }
+    { return detail::smart_ptr_compare::gt_null_ptr_rev(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
     inline bool
     operator>=(const unique_ptr<_Tp, _Dp>& __x,
 	       const unique_ptr<_Up, _Ep>& __y)
-    { return !(__x < __y); }
+    { return detail::smart_ptr_compare::ge_ptr(__x.get(), __y.get()); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return !(__x < nullptr); }
+    { return detail::smart_ptr_compare::ge_null_ptr(__x.get(), nullptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return !(nullptr < __x); }
+    { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), nullptr); }
 
   /// std::hash specialization for unique_ptr.
   template<typename _Tp, typename _Dp>

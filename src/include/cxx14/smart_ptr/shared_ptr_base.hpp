@@ -98,6 +98,7 @@
 #include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
 # define CXX14_EXT_SHIM_OWNS_BASE 1
 #endif
+#include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <typeinfo>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
@@ -1664,105 +1665,102 @@ CXX14_BEGIN_NAMESPACE_VERSION
     };
 
 
-  // 20.7.2.2.7 shared_ptr comparisons
+  // 20.7.2.2.7 shared_ptr comparisons（单一实现见 detail/smart_ptr/compare_ops.hpp）
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator==(const __shared_ptr<_Tp1, _Lp>& __a,
 	       const __shared_ptr<_Tp2, _Lp>& __b) 
-    { return __a.get() == __b.get(); }
+    { return detail::smart_ptr_compare::eq(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator==(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return !__a; }
+    { return detail::smart_ptr_compare::eq_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator==(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return !__a; }
+    { return detail::smart_ptr_compare::eq_null(__a.get(), nullptr); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator!=(const __shared_ptr<_Tp1, _Lp>& __a,
 	       const __shared_ptr<_Tp2, _Lp>& __b) 
-    { return __a.get() != __b.get(); }
+    { return detail::smart_ptr_compare::ne(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator!=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return (bool)__a; }
+    { return detail::smart_ptr_compare::ne_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator!=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return (bool)__a; }
+    { return detail::smart_ptr_compare::ne_null(__a.get(), nullptr); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator<(const __shared_ptr<_Tp1, _Lp>& __a,
 	      const __shared_ptr<_Tp2, _Lp>& __b) 
-    {
-      typedef typename std::common_type<_Tp1*, _Tp2*>::type _CT;
-      return std::less<_CT>()(__a.get(), __b.get());
-    }
+    { return detail::smart_ptr_compare::lt_common(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::lt_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return std::less<_Tp*>()(nullptr, __a.get()); }
+    { return detail::smart_ptr_compare::lt_null_rev(__a.get(), nullptr); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator<=(const __shared_ptr<_Tp1, _Lp>& __a,
 	       const __shared_ptr<_Tp2, _Lp>& __b) 
-    { return !(__b < __a); }
+    { return detail::smart_ptr_compare::le(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return !(nullptr < __a); }
+    { return detail::smart_ptr_compare::le_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return !(__a < nullptr); }
+    { return detail::smart_ptr_compare::le_null_rev(__a.get(), nullptr); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator>(const __shared_ptr<_Tp1, _Lp>& __a,
 	      const __shared_ptr<_Tp2, _Lp>& __b) 
-    { return (__b < __a); }
+    { return detail::smart_ptr_compare::gt(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(nullptr, __a.get()); }
+    { return detail::smart_ptr_compare::gt_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return std::less<_Tp*>()(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::gt_null_rev(__a.get(), nullptr); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator>=(const __shared_ptr<_Tp1, _Lp>& __a,
 	       const __shared_ptr<_Tp2, _Lp>& __b) 
-    { return !(__a < __b); }
+    { return detail::smart_ptr_compare::ge(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return !(__a < nullptr); }
+    { return detail::smart_ptr_compare::ge_null(__a.get(), nullptr); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return !(nullptr < __a); }
+    { return detail::smart_ptr_compare::ge_null_rev(__a.get(), nullptr); }
 
   template<typename _Sp>
     struct _Sp_less : public binary_function<_Sp, _Sp, bool>

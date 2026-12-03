@@ -29,7 +29,7 @@
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/atomic_futex.h（290 行）。
 // 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值，逐段
-// 拷贝 C++14 分支，保留 __atomic_futex_unsigned 的类名/成员名/注释/控制流；
+// 拷贝 C++14 分支，保留 CXX14_ATOMIC_FUTEX_UNSIGNED 的类名/成员名/注释/控制流；
 // 只替换 C++98 不可表达的设施。
 //
 // ★ P5 平台层收拢（本文件的等待后端选择）：
@@ -98,23 +98,23 @@ namespace atomic_futex
 //
 // futex/WaitOnAddress 直接对对象内 32 位字做原子比较/等待，因此 atomic<unsigned>
 // 必须与 unsigned 同布局且宽度是目标架构的「无撕裂」宽度。失败时这里因
-// __atomic_futex_word_check<false> 不完整而在编译期报错（不会运行期算错）。
+// CXX14_ATOMIC_FUTEX_WORD_CHECK<false> 不完整而在编译期报错（不会运行期算错）。
 // ---------------------------------------------------------------------------
 template <bool>
-struct __atomic_futex_word_check;
+struct CXX14_ATOMIC_FUTEX_WORD_CHECK;
 
 template <>
-struct __atomic_futex_word_check<true>
+struct CXX14_ATOMIC_FUTEX_WORD_CHECK<true>
 {
 	typedef int type;
 };
 
-typedef __atomic_futex_word_check<
+typedef CXX14_ATOMIC_FUTEX_WORD_CHECK<
     ::cxx14::detail::atomic_futex_platform::is_native_atomic_width<
-        (unsigned)sizeof(unsigned)>::value>::type __atomic_futex_word_check_t;
+        (unsigned)sizeof(unsigned)>::value>::type CXX14_ATOMIC_FUTEX_WORD_CHECK_T;
 
 // ===========================================================================
-// GCC 6.4 bits/atomic_futex.h: __atomic_futex_unsigned_base（库函数入口）
+// GCC 6.4 bits/atomic_futex.h: CXX14_ATOMIC_FUTEX_UNSIGNED_BASE（库函数入口）
 //
 // GCC 原文是两个 out-of-line 库函数（futex.cc 内联汇编/syscall）；本库是
 // header-only，且 P5 起后端选择下沉到平台层 os/backend.hpp，故这里只做
@@ -122,7 +122,7 @@ typedef __atomic_futex_word_check<
 //   _M_futex_wait_until(addr, val, has_timeout, s, ns) -> bool
 //     false 当且仅当超时；其它（值已变/EAGAIN/EINTR/伪唤醒/错误）true。
 // ===========================================================================
-struct __atomic_futex_unsigned_base
+struct CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 {
 	// Returns false iff a timeout occurred.
 	bool
@@ -150,20 +150,20 @@ struct __atomic_futex_unsigned_base
 };
 
 // ===========================================================================
-// GCC 6.4 bits/atomic_futex.h: __atomic_futex_unsigned<>（原文 futex 分支）
+// GCC 6.4 bits/atomic_futex.h: CXX14_ATOMIC_FUTEX_UNSIGNED<>（原文 futex 分支）
 //
 // 控制流/成员名/注释与 GCC 原文逐段对应；P5 只把等待与时钟换成平台后端。
 // requires lock-free
 // ===========================================================================
 template <unsigned _Waiter_bit = 0x80000000>
-class __atomic_futex_unsigned : __atomic_futex_unsigned_base
+class CXX14_ATOMIC_FUTEX_UNSIGNED : CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 {
 	// This must be lock-free and at offset 0.
 	atomic<unsigned> _M_data;
 
 public:
 	explicit
-	__atomic_futex_unsigned(unsigned __data) : _M_data(__data)
+	CXX14_ATOMIC_FUTEX_UNSIGNED(unsigned __data) : _M_data(__data)
 	{ }
 
 	CXX14_ALWAYS_INLINE unsigned

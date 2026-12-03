@@ -26,7 +26,7 @@
 #define CXX14_ATOMIC_HPP 1
 
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 atomic_base.h 的指针类型双关
-// （__atomic_fetch_add 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
+// （CXX14_ATOMIC_RAW_FETCH_ADD 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
 // 本身如此（其头作为系统头屏蔽该告警）。本移植头是用户头，故仅在 GCC < 4.6 上
 // 把本文件标记为 system header 定点屏蔽（与 functional/function.hpp、
 // container/priority_queue.hpp 的既有做法一致；GCC 4.6+ / clang 不受影响）。
@@ -43,7 +43,7 @@ CXX14_SYSTEM_HEADER
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：
 //   - <atomic>（1256 行）                ：atomic<T>/atomic<T*>/整型特化/别名/自由函数
-//   - bits/atomic_base.h（796 行）       ：__atomic_base/atomic_flag/内建分派
+//   - bits/atomic_base.h（796 行）       ：CXX14_ATOMIC_BASE/atomic_flag/内建分派
 //   - bits/atomic_lockfree_defines.h（63）：ATOMIC_*_LOCK_FREE 宏
 //
 // 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值 GCC 源，
@@ -58,7 +58,7 @@ CXX14_SYSTEM_HEADER
 //     * atomic_flag；atomic<bool>；
 //     * 整型特化：char / signed char / unsigned char / short / unsigned short /
 //       int / unsigned int / long / unsigned long / long long / unsigned long long /
-//       wchar_t（经 __atomic_base，含 fetch_*/++/--/复合赋值）；
+//       wchar_t（经 CXX14_ATOMIC_BASE，含 fetch_*/++/--/复合赋值）；
 //     * 指针特化 atomic<T*>（含指针算术 fetch_add/fetch_sub）；
 //     * 非 explicit 自由函数族（atomic_is_lock_free/store/load/exchange/
 //       compare_exchange_weak/strong/fetch_*/atomic_flag_*）；
@@ -79,7 +79,7 @@ CXX14_SYSTEM_HEADER
 //   语义偏差（有意、文档化）：默认构造零初始化（C++14 的 atomic<T> 默认构造
 //   不初始化，本库给确定值）；atomic_flag 默认构造即 clear（C++14 依赖
 //   ATOMIC_FLAG_INIT，该宏已按 D 类删除，故默认构造必须给出确定状态）。
-//   `__atomic_base<>` / `cxx14::spinlock` / `__atomic_lock_guard` 是内部/兼容
+//   `CXX14_ATOMIC_BASE<>` / `cxx14::spinlock` / `CXX14_ATOMIC_LOCK_GUARD` 是内部/兼容
 //   设施，不属 C++14 公开面。
 //
 //   特性宏 `CXX14_ATOMIC_SEQ_CST_ONLY`（=1）明示「只有单一 seq_cst、无 order
@@ -100,7 +100,7 @@ CXX14_SYSTEM_HEADER
 //
 // 后端分派（detail 层，旧自研三后端复用为 GCC `__atomic_*` 内建的 C++98 替身）：
 //   __atomic_*（GCC>=4.7/Clang） > __sync_*（GCC>=4.1） > MSVC _Interlocked* > 锁池。
-//   检测到 `__atomic_*` 时，类体里的 `__atomic_load_n(...)` 等名字直接落到编译器
+//   检测到 `__atomic_*` 时，类体里的 `CXX14_ATOMIC_RAW_LOAD_N(...)` 等名字直接落到编译器
 //   内建（与 GCC 原文一致）；没有内建时（el6 g++ 4.4.7），本头在
 //   `detail::atomic_builtin_shim` 里提供**同名**函数并经 using-directive 引入，
 //   类体源码不变。MSVC（_MSC_VER，x86/x64）没有 __atomic_*，走
@@ -263,8 +263,8 @@ struct static_check<true>
 /**
  * @brief 不可重入、不可拷贝的自旋锁。
  *
- * 优先 __atomic_test_and_set/__atomic_clear（acquire/release），退化到
- * __sync_lock_test_and_set/__sync_lock_release（全栅栏）。自旋体按架构插入
+ * 优先 CXX14_ATOMIC_RAW_TEST_AND_SET/CXX14_ATOMIC_RAW_CLEAR（acquire/release），退化到
+ * CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET/CXX14_ATOMIC_RAW_SYNC_LOCK_RELEASE（全栅栏）。自旋体按架构插入
  * pause（x86）或 yield（ARM）。用途：锁后端、非原生类型原子操作、ext_shim 的
  * __gnu_cxx::__mutex。局限：不保证异步信号安全；可抢占单核上会空转。
  */
@@ -278,13 +278,13 @@ public:
 	void lock()
 	{
 #if CXX14_ATOMIC_USE_BUILTINS
-		while (__atomic_test_and_set(&_M_lock, __ATOMIC_ACQUIRE))
+		while (CXX14_ATOMIC_RAW_TEST_AND_SET(&_M_lock, __ATOMIC_ACQUIRE))
 			CXX14_DETAIL_CPU_RELAX();
 #elif CXX14_ATOMIC_USE_MSVC
 		while (detail::msvc_atomic::flag_test_and_set(&_M_lock))
 			CXX14_DETAIL_CPU_RELAX();
 #else
-		while (__sync_lock_test_and_set(&_M_lock, 1))
+		while (CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(&_M_lock, 1))
 			CXX14_DETAIL_CPU_RELAX();
 #endif
 	}
@@ -293,11 +293,11 @@ public:
 	bool try_lock()
 	{
 #if CXX14_ATOMIC_USE_BUILTINS
-		return !__atomic_test_and_set(&_M_lock, __ATOMIC_ACQUIRE);
+		return !CXX14_ATOMIC_RAW_TEST_AND_SET(&_M_lock, __ATOMIC_ACQUIRE);
 #elif CXX14_ATOMIC_USE_MSVC
 		return !detail::msvc_atomic::flag_test_and_set(&_M_lock);
 #else
-		return __sync_lock_test_and_set(&_M_lock, 1) == 0;
+		return CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(&_M_lock, 1) == 0;
 #endif
 	}
 
@@ -305,12 +305,12 @@ public:
 	void unlock()
 	{
 #if CXX14_ATOMIC_USE_BUILTINS
-		__atomic_clear(&_M_lock, __ATOMIC_RELEASE);
+		CXX14_ATOMIC_RAW_CLEAR(&_M_lock, __ATOMIC_RELEASE);
 #elif CXX14_ATOMIC_USE_MSVC
 		// 单序政策：clear 用 seq_cst 全栅栏实现（比 GCC 原文的 release 更强，合法）。
 		detail::msvc_atomic::flag_clear(&_M_lock);
 #else
-		__sync_lock_release(&_M_lock);
+		CXX14_ATOMIC_RAW_SYNC_LOCK_RELEASE(&_M_lock);
 #endif
 	}
 
@@ -327,20 +327,20 @@ private:
  * cxx14 适配（task-40，与并发套件 T9 <mutex> 模块协同）：<mutex> 模块
  * （GCC 6.4 bits/std_mutex.h 移植）已提供公开的 `cxx14::lock_guard<_Mutex>`；
  * atomic 内部自旋锁 guard 若继续用 `cxx14::lock_guard`，伞头同址包含时会重定义。
- * 故内部 guard 改名为 `cxx14::__atomic_lock_guard`（保留在 cxx14 作用域，供
+ * 故内部 guard 改名为 `cxx14::CXX14_ATOMIC_LOCK_GUARD`（保留在 cxx14 作用域，供
  * `atomic_test.cpp` 等直接引用；等价语义、纯内部设施）。公开的
  * `cxx14::spinlock` 与 atomic 全部公开接口保持不变。
  */
 template <typename Lock>
-class __atomic_lock_guard
+class CXX14_ATOMIC_LOCK_GUARD
 {
 public:
-	explicit __atomic_lock_guard(Lock& lock) : _M_lock(lock) { _M_lock.lock(); }
-	~__atomic_lock_guard() { _M_lock.unlock(); }
+	explicit CXX14_ATOMIC_LOCK_GUARD(Lock& lock) : _M_lock(lock) { _M_lock.lock(); }
+	~CXX14_ATOMIC_LOCK_GUARD() { _M_lock.unlock(); }
 
 private:
-	__atomic_lock_guard(const __atomic_lock_guard&);
-	__atomic_lock_guard& operator=(const __atomic_lock_guard&);
+	CXX14_ATOMIC_LOCK_GUARD(const CXX14_ATOMIC_LOCK_GUARD&);
+	CXX14_ATOMIC_LOCK_GUARD& operator=(const CXX14_ATOMIC_LOCK_GUARD&);
 
 	Lock& _M_lock;
 };
@@ -393,14 +393,14 @@ typedef spinlock_pool<atomic_lock_pool_tag> atomic_lock_pool;
 /**
  * @brief 编译期"该类型原子宽度是否恒定无锁"的判据。
  *
- * 有 __atomic_always_lock_free 时直接问编译器（避免 8 字节原子拖进 libatomic
+ * 有 CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE 时直接问编译器（避免 8 字节原子拖进 libatomic
  * 导致链接失败）；没有时按"不宽于指针"的保守判据近似。
  */
 #if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
 template <typename T>
 struct compile_time_lock_free
 {
-	enum { value = __atomic_always_lock_free(sizeof(T), 0) ? 1 : 0 };
+	enum { value = CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0 };
 };
 #elif CXX14_ATOMIC_USE_MSVC
 /* MSVC 后端覆盖的宽度（1/2/4/8 字节）在 x86/x64 上恒无锁。 */
@@ -477,71 +477,71 @@ struct atomic_ops<atomic_backend_atomic, T>
 {
 	static T load(const T* address)
 	{
-		return __atomic_load_n(const_cast<T*>(address), __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_LOAD_N(const_cast<T*>(address), __ATOMIC_SEQ_CST);
 	}
 
 	static void store(T* address, T value)
 	{
-		__atomic_store_n(address, value, __ATOMIC_SEQ_CST);
+		CXX14_ATOMIC_RAW_STORE_N(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static T exchange(T* address, T value)
 	{
-		return __atomic_exchange_n(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_EXCHANGE_N(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		return __atomic_compare_exchange_n(address, &expected, desired, 0,
+		return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(address, &expected, desired, 0,
 		                                   __ATOMIC_SEQ_CST,
 		                                   __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_add(T* address, T value)
 	{
-		return __atomic_fetch_add(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_ADD(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_sub(T* address, T value)
 	{
-		return __atomic_fetch_sub(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_SUB(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_and(T* address, T value)
 	{
-		return __atomic_fetch_and(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_AND(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_or(T* address, T value)
 	{
-		return __atomic_fetch_or(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_OR(address, value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_xor(T* address, T value)
 	{
-		return __atomic_fetch_xor(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_XOR(address, value, __ATOMIC_SEQ_CST);
 	}
 };
 #endif // CXX14_ATOMIC_USE_BUILTINS
 
 #if CXX14_ATOMIC_USE_SYNC
-/// __sync_* 后端：__sync_* 本身即全栅栏，前后补 __sync_synchronize()；语义 seq_cst。
+/// __sync_* 后端：__sync_* 本身即全栅栏，前后补 CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE()；语义 seq_cst。
 template <typename T>
 struct atomic_ops<atomic_backend_sync, T>
 {
 	static T load(const T* address)
 	{
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		T value = *address;
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return value;
 	}
 
 	static void store(T* address, T value)
 	{
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		*address = value;
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 	}
 
 	static T exchange(T* address, T value)
@@ -556,9 +556,9 @@ struct atomic_ops<atomic_backend_sync, T>
 
 	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		__sync_synchronize();
-		T old = __sync_val_compare_and_swap(address, expected, desired);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_VAL_CAS(address, expected, desired);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		if (old == expected)
 			return true;
 		expected = old; // 失败：按 C++11 语义把当前值写回 expected
@@ -567,41 +567,41 @@ struct atomic_ops<atomic_backend_sync, T>
 
 	static T fetch_add(T* address, T value)
 	{
-		__sync_synchronize();
-		T old = __sync_fetch_and_add(address, value);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_FETCH_ADD(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
 
 	static T fetch_sub(T* address, T value)
 	{
-		__sync_synchronize();
-		T old = __sync_fetch_and_sub(address, value);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_FETCH_SUB(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
 
 	static T fetch_and(T* address, T value)
 	{
-		__sync_synchronize();
-		T old = __sync_fetch_and_and(address, value);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_FETCH_AND(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
 
 	static T fetch_or(T* address, T value)
 	{
-		__sync_synchronize();
-		T old = __sync_fetch_and_or(address, value);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_FETCH_OR(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
 
 	static T fetch_xor(T* address, T value)
 	{
-		__sync_synchronize();
-		T old = __sync_fetch_and_xor(address, value);
-		__sync_synchronize();
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T old = CXX14_ATOMIC_RAW_SYNC_FETCH_XOR(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
 };
@@ -673,19 +673,19 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T load(const T* address)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		return *address;
 	}
 
 	static void store(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		*address = value;
 	}
 
 	static T exchange(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = value;
 		return old;
@@ -693,7 +693,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		if (*address == expected)
 		{
 			*address = desired;
@@ -705,7 +705,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T fetch_add(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old + value);
 		return old;
@@ -713,7 +713,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T fetch_sub(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old - value);
 		return old;
@@ -721,7 +721,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T fetch_and(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old & value);
 		return old;
@@ -729,7 +729,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T fetch_or(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old | value);
 		return old;
@@ -737,7 +737,7 @@ struct atomic_ops<atomic_backend_lock, T>
 
 	static T fetch_xor(T* address, T value)
 	{
-		__atomic_lock_guard<spinlock> guard(mutex_for(address));
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
 		*address = static_cast<T>(old ^ value);
 		return old;
@@ -747,7 +747,7 @@ struct atomic_ops<atomic_backend_lock, T>
 /* ======================================================================
  * 5. 编译器 __atomic_* 内建名的 C++98 替身（仅无内建的编译器需要）
  *
- * GCC 源码在类体里直接写 __atomic_load_n / __atomic_store_n / ... 本库在
+ * GCC 源码在类体里直接写 CXX14_ATOMIC_RAW_LOAD_N / CXX14_ATOMIC_RAW_STORE_N / ... 本库在
  * 有内建时原样交给编译器；没有内建时（g++ 4.4.7）在同名 shim 里用三后端实现，
  * 再经 using-directive 引入 cxx14，使类体源码不变。
  * ====================================================================== */
@@ -761,7 +761,7 @@ namespace atomic_builtin_shim
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_load_n_shim(const _PTp* __p, int __order)
+CXX14_ATOMIC_LOAD_N_SHIM(const _PTp* __p, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
   (void)__order;
@@ -771,7 +771,7 @@ __atomic_load_n_shim(const _PTp* __p, int __order)
 
 template <typename _PTp>
 inline void
-__atomic_store_n_shim(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_STORE_N_SHIM(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
   (void)__order;
@@ -781,7 +781,7 @@ __atomic_store_n_shim(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_exchange_n(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_EXCHANGE_N(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   typedef typename remove_cv<_PTp>::type _Tp;
   (void)__order;
@@ -791,7 +791,7 @@ __atomic_exchange_n(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 
 template <typename _PTp>
 inline bool
-__atomic_compare_exchange_n_shim(_PTp* __p,
+CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM(_PTp* __p,
                                  typename remove_cv<_PTp>::type* __expected,
                                  typename remove_cv<_PTp>::type __desired,
                                  bool __is_weak, int __succ, int __fail)
@@ -824,11 +824,11 @@ CXX14_DETAIL_FETCH_SHIM(fetch_xor)
 
 #undef CXX14_DETAIL_FETCH_SHIM
 
-/* 指针变量的 +/-：GCC 内建的 __atomic_fetch_add(指针地址, 元素偏移, 序) 形式
+/* 指针变量的 +/-：GCC 内建的 CXX14_ATOMIC_RAW_FETCH_ADD(指针地址, 元素偏移, 序) 形式
  * 第二实参是整数偏移（不是指针值），C++98 用"按字节指针 CAS 循环"等价实现。 */
 template <typename _PTp, typename _Diff>
 inline _PTp*
-__atomic_fetch_add(_PTp** __p, _Diff __v, int __order)
+CXX14_ATOMIC_RAW_FETCH_ADD(_PTp** __p, _Diff __v, int __order)
 {
   (void)__order;
   typedef char* __byte_ptr;
@@ -846,7 +846,7 @@ __atomic_fetch_add(_PTp** __p, _Diff __v, int __order)
 
 template <typename _PTp, typename _Diff>
 inline _PTp*
-__atomic_fetch_sub(_PTp** __p, _Diff __v, int __order)
+CXX14_ATOMIC_RAW_FETCH_SUB(_PTp** __p, _Diff __v, int __order)
 {
   (void)__order;
   typedef char* __byte_ptr;
@@ -864,7 +864,7 @@ __atomic_fetch_sub(_PTp** __p, _Diff __v, int __order)
 
 template <typename _PTp, typename _Diff>
 inline _PTp*
-__atomic_add_fetch(_PTp** __p, _Diff __v, int __order)
+CXX14_ATOMIC_RAW_ADD_FETCH(_PTp** __p, _Diff __v, int __order)
 {
   (void)__order;
   typedef char* __byte_ptr;
@@ -882,7 +882,7 @@ __atomic_add_fetch(_PTp** __p, _Diff __v, int __order)
 
 template <typename _PTp, typename _Diff>
 inline _PTp*
-__atomic_sub_fetch(_PTp** __p, _Diff __v, int __order)
+CXX14_ATOMIC_RAW_SUB_FETCH(_PTp** __p, _Diff __v, int __order)
 {
   (void)__order;
   typedef char* __byte_ptr;
@@ -901,7 +901,7 @@ __atomic_sub_fetch(_PTp** __p, _Diff __v, int __order)
 /* 整型的 add/sub/or/and/xor_fetch（GCC 内建语义：返回新值）。 */
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_add_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_ADD_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
@@ -912,7 +912,7 @@ __atomic_add_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_sub_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_SUB_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
@@ -923,7 +923,7 @@ __atomic_sub_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_and_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_AND_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
@@ -934,7 +934,7 @@ __atomic_and_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_or_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_OR_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
@@ -945,7 +945,7 @@ __atomic_or_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 
 template <typename _PTp>
 inline typename remove_cv<_PTp>::type
-__atomic_xor_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
+CXX14_ATOMIC_RAW_XOR_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
@@ -955,7 +955,7 @@ __atomic_xor_fetch(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)
 }
 
 inline bool
-__atomic_is_lock_free(::std::size_t __size, const void* __p)
+CXX14_ATOMIC_RAW_IS_LOCK_FREE(::std::size_t __size, const void* __p)
 {
   (void)__p;
 #if CXX14_ATOMIC_USE_MSVC
@@ -965,20 +965,20 @@ __atomic_is_lock_free(::std::size_t __size, const void* __p)
 #endif
 }
 
-/* atomic_flag 的内建替身（GCC 类体直接调用 __atomic_test_and_set/__atomic_clear）。
+/* atomic_flag 的内建替身（GCC 类体直接调用 CXX14_ATOMIC_RAW_TEST_AND_SET/CXX14_ATOMIC_RAW_CLEAR）。
  * T1 去 volatile：形参改为普通 void*（类体传 &_M_i，POD 成员地址）；语义 seq_cst。 */
 inline bool
-__atomic_test_and_set(void* __p, int __order)
+CXX14_ATOMIC_RAW_TEST_AND_SET(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
 #if CXX14_ATOMIC_USE_MSVC
   return msvc_atomic::flag_test_and_set(__q);
 #elif CXX14_ATOMIC_USE_SYNC
-  __sync_synchronize();
+  CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
   unsigned char __old
-      = __sync_lock_test_and_set(__q, static_cast<unsigned char>(1));
-  __sync_synchronize();
+      = CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(__q, static_cast<unsigned char>(1));
+  CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
   return __old != 0;
 #else
   unsigned char __old = *__q;
@@ -989,16 +989,16 @@ __atomic_test_and_set(void* __p, int __order)
 }
 
 inline void
-__atomic_clear(void* __p, int __order)
+CXX14_ATOMIC_RAW_CLEAR(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
 #if CXX14_ATOMIC_USE_MSVC
   msvc_atomic::flag_clear(__q);
 #elif CXX14_ATOMIC_USE_SYNC
-  __sync_synchronize();
+  CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
   *__q = 0;
-  __sync_synchronize();
+  CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 #else
   *__q = 0;
   CXX14_COMPILER_MEMORY_BARRIER();
@@ -1016,19 +1016,19 @@ __atomic_clear(void* __p, int __order)
 
 #if !CXX14_ATOMIC_USE_BUILTINS
 /* GCC 源码里的 __atomic_* 名字在无内建的编译器上解析到 detail 的同名 shim。
- * 其余名字（__atomic_exchange_n / fetch_* 族 / test_and_set / clear /
+ * 其余名字（CXX14_ATOMIC_RAW_EXCHANGE_N / fetch_* 族 / test_and_set / clear /
  * is_lock_free）用 using-directive 引入即可；下面 3 个名字在宏作用域内改用
  * 宏路由到 _shim 函数（本头末尾 #undef），供本头自身 class body 的 token
  * 使用；下游（smart_ptr）的 token 由 ext_shim.hpp 在 cxx14 顶层薄转发同一
  * 套 atomic_ops 包装（P23/D6：不再各写一套实现）。 */
 using namespace detail::atomic_builtin_shim;
 
-# define __atomic_load_n(__p, __order) \
-    ::cxx14::detail::atomic_builtin_shim::__atomic_load_n_shim((__p), (__order))
-# define __atomic_store_n(__p, __v, __order) \
-    ::cxx14::detail::atomic_builtin_shim::__atomic_store_n_shim((__p), (__v), (__order))
-# define __atomic_compare_exchange_n(__p, __e, __d, __w, __s, __f) \
-    ::cxx14::detail::atomic_builtin_shim::__atomic_compare_exchange_n_shim( \
+# define CXX14_ATOMIC_RAW_LOAD_N(__p, __order) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_LOAD_N_SHIM((__p), (__order))
+# define CXX14_ATOMIC_RAW_STORE_N(__p, __v, __order) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_STORE_N_SHIM((__p), (__v), (__order))
+# define CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(__p, __e, __d, __w, __s, __f) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM( \
         (__p), (__e), (__d), (__w), (__s), (__f))
 #endif
 
@@ -1038,7 +1038,7 @@ using namespace detail::atomic_builtin_shim;
 
   // Base types for atomics.
   template<typename _IntTp>
-    struct __atomic_base;
+    struct CXX14_ATOMIC_BASE;
 
   /* 泛型 atomic<T> 主模板只声明、不定义（C 类不提供，见文件头「公开面判定」）；
    * 下列整型/指针/bool 特化是唯一可实例化的原子类型。 */
@@ -1053,9 +1053,9 @@ using namespace detail::atomic_builtin_shim;
 # define __GCC_ATOMIC_TEST_AND_SET_TRUEVAL 1
 #endif
 #if __GCC_ATOMIC_TEST_AND_SET_TRUEVAL == 1
-    typedef bool __atomic_flag_data_type;
+    typedef bool CXX14_ATOMIC_FLAG_DATA_TYPE;
 #else
-    typedef unsigned char __atomic_flag_data_type;
+    typedef unsigned char CXX14_ATOMIC_FLAG_DATA_TYPE;
 #endif
 
   /**
@@ -1065,12 +1065,12 @@ using namespace detail::atomic_builtin_shim;
    * it and meet the standard layout type requirement. In addition to
    * compatibility with a C interface, this allows different
    * implementations of atomic_flag to use the same atomic operation
-   * functions, via a standard conversion to the __atomic_flag_base
+   * functions, via a standard conversion to the CXX14_ATOMIC_FLAG_BASE
    * argument.
    */
-  struct __atomic_flag_base
+  struct CXX14_ATOMIC_FLAG_BASE
   {
-    __atomic_flag_data_type _M_i;
+    CXX14_ATOMIC_FLAG_DATA_TYPE _M_i;
   };
 
 
@@ -1080,15 +1080,15 @@ using namespace detail::atomic_builtin_shim;
   // 构造（GCC 6.4 为 ATOMIC_FLAG_INIT 提供的非标准扩展）整体删除。默认构造
   // **显式清零**，因此 `atomic_flag f;` 可直接 test_and_set/clear（有意偏离
   // C++14 的「默认构造未初始化、必须用 ATOMIC_FLAG_INIT」；文档化差异）。
-  struct atomic_flag : public __atomic_flag_base
+  struct atomic_flag : public CXX14_ATOMIC_FLAG_BASE
   {
-    atomic_flag() noexcept : __atomic_flag_base() { }
+    atomic_flag() noexcept : CXX14_ATOMIC_FLAG_BASE() { }
     ~atomic_flag() noexcept { }
 
     CXX14_ALWAYS_INLINE bool
     test_and_set() noexcept
     {
-      return __atomic_test_and_set (&_M_i, __ATOMIC_SEQ_CST);
+      return CXX14_ATOMIC_RAW_TEST_AND_SET (&_M_i, __ATOMIC_SEQ_CST);
     }
 
 
@@ -1096,7 +1096,7 @@ using namespace detail::atomic_builtin_shim;
     clear() noexcept
     {
 
-      __atomic_clear (&_M_i, __ATOMIC_SEQ_CST);
+      CXX14_ATOMIC_RAW_CLEAR (&_M_i, __ATOMIC_SEQ_CST);
     }
 
 
@@ -1129,7 +1129,7 @@ using namespace detail::atomic_builtin_shim;
   // 8 bytes, since that is what GCC built-in functions for atomic
   // memory access expect.
   template<typename _ITp>
-    struct __atomic_base
+    struct CXX14_ATOMIC_BASE
     {
     private:
       typedef _ITp 	__int_type;
@@ -1153,11 +1153,11 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：`= default` → 显式值初始化（本库默认零初始化，文档化差异）；
       // `= delete` 的拷贝封印下移到 atomic<> 特化（C++98 的 using-declaration
       // 不能取私有基类成员，故基类不封印）。
-      __atomic_base() noexcept : _M_i() { }
-      ~__atomic_base() noexcept { }
+      CXX14_ATOMIC_BASE() noexcept : _M_i() { }
+      ~CXX14_ATOMIC_BASE() noexcept { }
 
       // Requires __int_type convertible to _M_i.
-      constexpr __atomic_base(__int_type __i) noexcept : _M_i (__i) { }
+      constexpr CXX14_ATOMIC_BASE(__int_type __i) noexcept : _M_i (__i) { }
 
       operator __int_type() const noexcept
       { return load(); }
@@ -1183,37 +1183,37 @@ using namespace detail::atomic_builtin_shim;
 
       __int_type
       operator++() noexcept
-      { return __atomic_add_fetch(&_M_i, 1, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_i, 1, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator--() noexcept
-      { return __atomic_sub_fetch(&_M_i, 1, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_i, 1, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator+=(__int_type __i) noexcept
-      { return __atomic_add_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator-=(__int_type __i) noexcept
-      { return __atomic_sub_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator&=(__int_type __i) noexcept
-      { return __atomic_and_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_AND_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator|=(__int_type __i) noexcept
-      { return __atomic_or_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_OR_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       __int_type
       operator^=(__int_type __i) noexcept
-      { return __atomic_xor_fetch(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_XOR_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       bool
@@ -1221,7 +1221,7 @@ using namespace detail::atomic_builtin_shim;
       {
 return static_cast<int>(detail::selected_backend<__int_type>::value)
 	           != static_cast<int>(detail::atomic_backend_lock)
-	       && __atomic_is_lock_free(sizeof(_M_i),
+	       && CXX14_ATOMIC_RAW_IS_LOCK_FREE(sizeof(_M_i),
 	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_i)));
       }
 
@@ -1230,7 +1230,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       store(__int_type __i) noexcept
       {
 
-	__atomic_store_n(&_M_i, __i, __ATOMIC_SEQ_CST);
+	CXX14_ATOMIC_RAW_STORE_N(&_M_i, __i, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1238,14 +1238,14 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       load() const noexcept
       {
 
-	return __atomic_load_n(&_M_i, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_LOAD_N(&_M_i, __ATOMIC_SEQ_CST);
       }
 
 
       CXX14_ALWAYS_INLINE __int_type
       exchange(__int_type __i) noexcept
       {
-	return __atomic_exchange_n(&_M_i, __i, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_EXCHANGE_N(&_M_i, __i, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1254,7 +1254,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       compare_exchange_weak(__int_type& __i1, __int_type __i2) noexcept
       {
 
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_i, &__i1, __i2, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1264,7 +1264,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       compare_exchange_strong(__int_type& __i1, __int_type __i2) noexcept
       {
 
-	return __atomic_compare_exchange_n(&_M_i, &__i1, __i2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_i, &__i1, __i2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1272,27 +1272,27 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_add(__int_type __i) noexcept
-      { return __atomic_fetch_add(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_ADD(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_sub(__int_type __i) noexcept
-      { return __atomic_fetch_sub(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_SUB(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_and(__int_type __i) noexcept
-      { return __atomic_fetch_and(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_AND(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_or(__int_type __i) noexcept
-      { return __atomic_fetch_or(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_OR(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_xor(__int_type __i) noexcept
-      { return __atomic_fetch_xor(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_XOR(&_M_i, __i, __ATOMIC_SEQ_CST); }
 
     };
 
@@ -1302,7 +1302,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
   // cxx14 适配（T1）：不再有 volatile 成员函数，`&_M_p` 直接就是
   // `__pointer_type*`，GCC 原文的 6 处 const_cast 已不需要（已删）。
   template<typename _PTp>
-    struct __atomic_base<_PTp*>
+    struct CXX14_ATOMIC_BASE<_PTp*>
     {
     private:
       typedef _PTp* 	__pointer_type;
@@ -1328,11 +1328,11 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
 
     public:
       // cxx14 适配：同整型基类——`= default` 改显式值初始化、拷贝封印下移。
-      __atomic_base() noexcept : _M_p() { }
-      ~__atomic_base() noexcept { }
+      CXX14_ATOMIC_BASE() noexcept : _M_p() { }
+      ~CXX14_ATOMIC_BASE() noexcept { }
 
       // Requires __pointer_type convertible to _M_p.
-      constexpr __atomic_base(__pointer_type __p) noexcept : _M_p (__p) { }
+      constexpr CXX14_ATOMIC_BASE(__pointer_type __p) noexcept : _M_p (__p) { }
 
       operator __pointer_type() const noexcept
       { return load(); }
@@ -1358,25 +1358,25 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
 
       __pointer_type
       operator++() noexcept
-      { return __atomic_add_fetch(&_M_p, _M_type_size(1),
+      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_p, _M_type_size(1),
 				  __ATOMIC_SEQ_CST); }
 
 
       __pointer_type
       operator--() noexcept
-      { return __atomic_sub_fetch(&_M_p, _M_type_size(1),
+      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_p, _M_type_size(1),
 				  __ATOMIC_SEQ_CST); }
 
 
       __pointer_type
       operator+=(ptrdiff_t __d) noexcept
-      { return __atomic_add_fetch(&_M_p, _M_type_size(__d),
+      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_p, _M_type_size(__d),
 				  __ATOMIC_SEQ_CST); }
 
 
       __pointer_type
       operator-=(ptrdiff_t __d) noexcept
-      { return __atomic_sub_fetch(&_M_p, _M_type_size(__d),
+      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_p, _M_type_size(__d),
 				  __ATOMIC_SEQ_CST); }
 
 
@@ -1385,7 +1385,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       {
 return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 	           != static_cast<int>(detail::atomic_backend_lock)
-	       && __atomic_is_lock_free(sizeof(_M_p),
+	       && CXX14_ATOMIC_RAW_IS_LOCK_FREE(sizeof(_M_p),
 	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_p)));
       }
 
@@ -1395,7 +1395,7 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
       {
 
 
-	__atomic_store_n(&_M_p, __p, __ATOMIC_SEQ_CST);
+	CXX14_ATOMIC_RAW_STORE_N(&_M_p, __p, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1403,14 +1403,14 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
       load() const noexcept
       {
 
-	return __atomic_load_n(&_M_p, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_LOAD_N(&_M_p, __ATOMIC_SEQ_CST);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       exchange(__pointer_type __p) noexcept
       {
-	return __atomic_exchange_n(&_M_p, __p, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_EXCHANGE_N(&_M_p, __p, __ATOMIC_SEQ_CST);
       }
 
 
@@ -1419,18 +1419,18 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
       compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
       {
 
-	return __atomic_compare_exchange_n(&_M_p, &__p1, __p2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_p, &__p1, __p2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       fetch_add(ptrdiff_t __d) noexcept
-      { return __atomic_fetch_add(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_ADD(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       fetch_sub(ptrdiff_t __d) noexcept
-      { return __atomic_fetch_sub(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
+      { return CXX14_ATOMIC_RAW_FETCH_SUB(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
 
     };
 
@@ -1440,7 +1440,7 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
   struct atomic<bool>
   {
   private:
-    __atomic_base<bool>	_M_base;
+    CXX14_ATOMIC_BASE<bool>	_M_base;
 
   public:
     // cxx14 适配：= default → 显式值初始化（本库默认零初始化）；
@@ -1519,7 +1519,7 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
     struct atomic<_Tp*>
     {
       typedef _Tp* 			__pointer_type;
-      typedef __atomic_base<_Tp*>	__base_type;
+      typedef CXX14_ATOMIC_BASE<_Tp*>	__base_type;
       __base_type			_M_b;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
@@ -1622,10 +1622,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for char.
   template<>
-    struct atomic<char> : __atomic_base<char>
+    struct atomic<char> : CXX14_ATOMIC_BASE<char>
     {
       typedef char 			__integral_type;
-      typedef __atomic_base<char> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1643,10 +1643,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for signed char.
   template<>
-    struct atomic<signed char> : __atomic_base<signed char>
+    struct atomic<signed char> : CXX14_ATOMIC_BASE<signed char>
     {
       typedef signed char 			__integral_type;
-      typedef __atomic_base<signed char> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<signed char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1664,10 +1664,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for unsigned char.
   template<>
-    struct atomic<unsigned char> : __atomic_base<unsigned char>
+    struct atomic<unsigned char> : CXX14_ATOMIC_BASE<unsigned char>
     {
       typedef unsigned char 			__integral_type;
-      typedef __atomic_base<unsigned char> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<unsigned char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1685,10 +1685,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for short.
   template<>
-    struct atomic<short> : __atomic_base<short>
+    struct atomic<short> : CXX14_ATOMIC_BASE<short>
     {
       typedef short 			__integral_type;
-      typedef __atomic_base<short> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1706,10 +1706,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for unsigned short.
   template<>
-    struct atomic<unsigned short> : __atomic_base<unsigned short>
+    struct atomic<unsigned short> : CXX14_ATOMIC_BASE<unsigned short>
     {
       typedef unsigned short 			__integral_type;
-      typedef __atomic_base<unsigned short> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<unsigned short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1727,10 +1727,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for int.
   template<>
-    struct atomic<int> : __atomic_base<int>
+    struct atomic<int> : CXX14_ATOMIC_BASE<int>
     {
       typedef int 			__integral_type;
-      typedef __atomic_base<int> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1748,10 +1748,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for unsigned int.
   template<>
-    struct atomic<unsigned int> : __atomic_base<unsigned int>
+    struct atomic<unsigned int> : CXX14_ATOMIC_BASE<unsigned int>
     {
       typedef unsigned int 			__integral_type;
-      typedef __atomic_base<unsigned int> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<unsigned int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1769,10 +1769,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for long.
   template<>
-    struct atomic<long> : __atomic_base<long>
+    struct atomic<long> : CXX14_ATOMIC_BASE<long>
     {
       typedef long 			__integral_type;
-      typedef __atomic_base<long> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1790,10 +1790,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for unsigned long.
   template<>
-    struct atomic<unsigned long> : __atomic_base<unsigned long>
+    struct atomic<unsigned long> : CXX14_ATOMIC_BASE<unsigned long>
     {
       typedef unsigned long 			__integral_type;
-      typedef __atomic_base<unsigned long> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<unsigned long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1813,10 +1813,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
   // 用 __extension__ typedef 别名；特化与别名的 token 与 GCC 原文不同（4~6 行）。
   /// Explicit specialization for long long.
   template<>
-    struct atomic<detail::cxx14_long_long> : __atomic_base<detail::cxx14_long_long>
+    struct atomic<detail::cxx14_long_long> : CXX14_ATOMIC_BASE<detail::cxx14_long_long>
     {
       typedef detail::cxx14_long_long 		__integral_type;
-      typedef __atomic_base<detail::cxx14_long_long> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<detail::cxx14_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1835,10 +1835,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
   /// Explicit specialization for unsigned long long.
   template<>
     struct atomic<detail::cxx14_unsigned_long_long>
-      : __atomic_base<detail::cxx14_unsigned_long_long>
+      : CXX14_ATOMIC_BASE<detail::cxx14_unsigned_long_long>
     {
       typedef detail::cxx14_unsigned_long_long       	__integral_type;
-      typedef __atomic_base<detail::cxx14_unsigned_long_long> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<detail::cxx14_unsigned_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -1856,10 +1856,10 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
 
   /// Explicit specialization for wchar_t.
   template<>
-    struct atomic<wchar_t> : __atomic_base<wchar_t>
+    struct atomic<wchar_t> : CXX14_ATOMIC_BASE<wchar_t>
     {
       typedef wchar_t 			__integral_type;
-      typedef __atomic_base<wchar_t> 	__base_type;
+      typedef CXX14_ATOMIC_BASE<wchar_t> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
@@ -2033,33 +2033,33 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
     { return __a->compare_exchange_strong(*__i1, __i2); }
 
   // Function templates for atomic_integral operations only, using
-  // __atomic_base. Template argument should be constricted to
+  // CXX14_ATOMIC_BASE. Template argument should be constricted to
   // intergral types as specified in the standard, excluding address
   // types.
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_add(__atomic_base<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_add(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
     { return __a->fetch_add(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_sub(__atomic_base<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_sub(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
     { return __a->fetch_sub(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_and(__atomic_base<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_and(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
     { return __a->fetch_and(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_or(__atomic_base<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_or(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
     { return __a->fetch_or(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_xor(__atomic_base<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
     { return __a->fetch_xor(__i); }
 
   // Partial specializations for pointers.
@@ -2191,9 +2191,9 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
  *   * 后端优先级：编译器 `__atomic_*` 内建（GCC >= 4.7 / Clang）→ `__sync_*`
  *     （GCC >= 4.1）→ 自旋锁池。探测宏由本头顶部给出，平台族判定见
  *     detail/platform/detect.hpp；atomic 层**不依赖 pthread**，无 pthread/单线程平台
- *     也可编译（锁池只用 __atomic_test_and_set / __sync_lock_test_and_set 或
+ *     也可编译（锁池只用 CXX14_ATOMIC_RAW_TEST_AND_SET / CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET 或
  *     内存栅栏）。
- *   * 非原生宽度的整型/指针在 ATOMIC 后端下按 __atomic_always_lock_free 判据
+ *   * 非原生宽度的整型/指针在 ATOMIC 后端下按 CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE 判据
  *     降级到锁池（selected_backend，避免拖进 libatomic 导致链接失败）；
  *     强制档：-DCXX14_FORCE_ATOMIC_BACKEND / _FORCE_SYNC_BACKEND /
  *     _FORCE_LOCK_BACKEND（测试三后端矩阵用）。
@@ -2227,9 +2227,9 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 #undef CXX14_ALWAYS_INLINE
 /* 见文件中部：无 __atomic_* 内建时按名路由到 detail shim 的 4 个宏。 */
 #if !CXX14_ATOMIC_USE_BUILTINS
-# undef __atomic_load_n
-# undef __atomic_store_n
-# undef __atomic_compare_exchange_n
+# undef CXX14_ATOMIC_RAW_LOAD_N
+# undef CXX14_ATOMIC_RAW_STORE_N
+# undef CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N
 #endif
 
 /* 跨模块共享的 futex 等待实现（owner=atomic；消费者经本聚合头取得）。

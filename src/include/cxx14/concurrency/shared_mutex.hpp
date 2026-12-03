@@ -64,7 +64,7 @@
  * detail/concurrency/concurrency_backend.hpp 的胶水。本头不包含系统头、不写
  * 平台能力 #if；三套 OS 后端都提供 __gthread_rwlock_*（P2a/P2b 契约），故不再
  * 需要运行期/预处理能力守卫。 */
-#include <cxx14/detail/concurrency/native_ops.hpp>
+#include <cxx14/concurrency/detail/native_ops_include.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>

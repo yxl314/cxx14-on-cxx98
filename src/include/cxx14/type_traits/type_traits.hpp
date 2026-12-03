@@ -116,6 +116,7 @@
  * （该头自 P6b 起已 include compiler.hpp，不再是零 include 头）；本头不再
  * 复制一份拼接宏。 */
 #include <cxx14/type_traits/detail/variadic_pp_include.hpp>
+#include <cxx14/detail/platform/support/traits_minimal.hpp>
 
 namespace cxx14
 {
@@ -242,95 +243,53 @@ template <typename R, typename A1, typename A2, typename A3, typename A4, typena
 
 /* ────────────────────────────── 条件选择 ────────────────────────────── */
 
-/* 条件启用：仅当 B 为真时提供 type，否则空类（配合 SFINAE 使用）。 */
+/* 条件启用：仅当 B 为真时提供 type，否则空类（配合 SFINAE 使用）。
+   实现唯一来源：detail::minimal（低层模块共用，避免重复实现）。 */
 template <bool B, typename T = void>
-struct enable_if
+struct enable_if : detail::minimal::enable_if<B, T>
 {
-};
-
-template <typename T>
-struct enable_if<true, T>
-{
-	typedef T type;
 };
 
 /* 二选一类型。 */
 template <bool B, typename T, typename F>
-struct conditional
+struct conditional : detail::minimal::conditional<B, T, F>
 {
-	typedef T type;
-};
-
-template <typename T, typename F>
-struct conditional<false, T, F>
-{
-	typedef F type;
 };
 
 /* ────────────────────────────── 类型判定 ────────────────────────────── */
 
 template <typename T, typename U>
-struct is_same : false_type
-{
-};
-
-template <typename T>
-struct is_same<T, T> : true_type
+struct is_same : detail::minimal::is_same<T, U>
 {
 };
 
 /* 注意：引用类型自身的顶层 const 不归 is_const（引用本身不能被 cv 限定）。 */
 template <typename T>
-struct is_const : false_type
+struct is_const : detail::minimal::is_const<T>
 {
 };
 
 template <typename T>
-struct is_const<const T> : true_type
-{
-};
-
-template <typename T>
-struct is_volatile : false_type
-{
-};
-
-template <typename T>
-struct is_volatile<volatile T> : true_type
+struct is_volatile : detail::minimal::is_volatile<T>
 {
 };
 
 /* ────────────────────────────── cv 变换 ────────────────────────────── */
 
 template <typename T>
-struct remove_const
+struct remove_const : detail::minimal::remove_const<T>
 {
-	typedef T type;
 };
 
 template <typename T>
-struct remove_const<const T>
+struct remove_volatile : detail::minimal::remove_volatile<T>
 {
-	typedef T type;
-};
-
-template <typename T>
-struct remove_volatile
-{
-	typedef T type;
-};
-
-template <typename T>
-struct remove_volatile<volatile T>
-{
-	typedef T type;
 };
 
 /* 先剥 volatile 再剥 const，两种顺序等价。 */
 template <typename T>
-struct remove_cv
+struct remove_cv : detail::minimal::remove_cv<T>
 {
-	typedef typename remove_const<typename remove_volatile<T>::type>::type type;
 };
 
 /* ────────────────────────────── 引用变换 ────────────────────────────── */

@@ -26,11 +26,25 @@ namespace detail
 namespace minimal
 {
 
-/* 编译期布尔常量（低层模块的布尔 trait 基座）。 */
+/* 编译期布尔常量（低层模块的布尔 trait 基座）。
+   同时提供 integral_constant 的公开成员面（value/value_type/type/转换/调用），
+   使 type_traits.hpp 的公开 trait 可复用本实现而无需复制代码。 */
 template<bool _B>
 struct bool_constant
 {
-	enum { value = _B ? 1 : 0 };
+	static const bool value = _B;
+	typedef bool value_type;
+	typedef bool_constant type;
+
+	operator value_type() const
+	{
+		return value;
+	}
+
+	value_type operator()() const
+	{
+		return value;
+	}
 };
 
 typedef bool_constant<true> true_type;

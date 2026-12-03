@@ -102,7 +102,7 @@
 #include <exception>
 #include <time.h>
 
-#include <cxx14/detail/concurrency/native_ops.hpp>
+#include <cxx14/concurrency/detail/native_ops_include.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/detail/platform/platform.hpp>
