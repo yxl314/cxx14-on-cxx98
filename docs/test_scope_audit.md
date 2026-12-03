@@ -1,6 +1,6 @@
 # 公开模块测试范围预审计（task-30，只读）
 
-- 基线：`main = 4ba2665`（P24 已合入）；工作树 `/tmp/platform-team/p30`，分支 `platform/p30`
+- 基线：`main = f04f300`（P24 已合入）；工作树 `/tmp/platform-team/p30`，分支 `platform/p30`
 - 口径：只做盘点 —— `cmake -S src -B /tmp/p30-build && ctest -N` + 对 `src/tests/**` 静态 include 扫描；**未运行任何库测试**
 - 模块清单（task-27 口径，18 项）：algorithm、atomic、bitset、chrono、concurrency、container、cxx14.hpp、error、functional、iterator、memory、move、smart_ptr、tuple、typeindex、type_traits、utility、variadic
 - 分类规则：测试 TU 直接 `#include` 的 `cxx14/<模块>/**`（聚合头或细头）计为该模块覆盖；仅含 `<cxx14/cxx14.hpp>` 记为“伞头（集成）”；`cxx14/detail/**`、`cxx14/<模块>/detail/**` 单独列 detail 清单
@@ -211,15 +211,15 @@
 ## 8. P27 最终收敛结果（`platform/p27`，待 cherry-pick）
 
 > 本节是 task-27 的最终口径；上面的 §1-§7 是 task-30 的**只读预审计**（基线
-> `main = 4ba2665`，110 目标），保留作历史对照。
+> `main = f04f300`，110 目标），保留作历史对照。
 
 ### 8.1 CTest 分组（`ctest -N`）
 
 | 组 | 默认 | 数量 | 说明 |
 | --- | --- | --- | --- |
-| 公开模块测试 | **ON** | **89** | unit 82 + integration 7；`LABELS=cxx14_public`，每目标另带 `cxx14_module_<模块>`；`ctest -L cxx14_public` |
+| 公开模块测试 | **ON** | **91** | unit 84 + integration 7；`LABELS=cxx14_public`，每目标另带 `cxx14_module_<模块>`；`ctest -L cxx14_public` |
 | infra 单列组 | OFF | 27 | `-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册；`LABELS=cxx14_infra`；`ctest -L cxx14_infra` |
-| 合计（infra ON） | — | 116 | 默认 `ctest -N` 只有 89 个公开模块测试 |
+| 合计（infra ON） | — | 118 | 默认 `ctest -N` 只有 91 个公开模块测试 |
 
 infra 27 项明细：`integration/composite` 7、`composite/cross` 7、`unit/numeric` 1、
 `unit/smoke` 1、`gcc_tests` 1、`negative_tests` 1、脚本门禁 9
@@ -236,10 +236,10 @@ std_deps / test_scope）。`api_guard` 仍由 `CXX14_ENABLE_API_GUARD=ON` 单独
 | --- | --- | --- | --- |
 | algorithm | 1 | memory | 4 |
 | atomic | 12 | move | 9 |
-| bitset | 2 | smart_ptr | 10 |
+| bitset | 2 | smart_ptr | 11 |
 | chrono | 1 | tuple | 1 |
 | concurrency | 7 | typeindex | 1 |
-| container | 23 | type_traits | 3 |
+| container | 24 | type_traits | 3 |
 | error | 1 | utility | 1（新增 `unit/utility/utility_test.cpp`） |
 | functional | 3 | variadic | 7 |
 | iterator | 2 | cxx14.hpp（伞头） | 1（新增 `unit/cxx14/umbrella_test.cpp`） |
@@ -258,15 +258,16 @@ std_deps / test_scope）。`api_guard` 仍由 `CXX14_ENABLE_API_GUARD=ON` 单独
 
 ### 8.4 矩阵与文档计数
 
-- MSVC `tools/msvc/run_matrix.sh`：`CANONICAL_TESTS=82`，选择器改为只跑
+- MSVC `tools/msvc/run_matrix.sh`：`CANONICAL_TESTS=84`，选择器改为只跑
   18 公开模块目录 + 伞头映射目录，排除 composite/numeric/smoke/cross/gcc/
   diff/negative。
 - 跨系统 `tools/cross_matrix/run_group.py`：`discover_tests` 同步只发现
-  公开模块测试（82 个运行时用例）。
+  公开模块测试（84 个运行时用例）。
 - README、`tools/msvc/README.md`、`tools/msvc/BASELINE.md`（历史注记）同步。
 
-### 8.5 待复核
+### 8.5 计数基线（P41/P42 合入后复核）
 
-P41（allocate_shared 未走 allocator construct/destroy）与 P42（测试未初始化
-告警）在本文写作时**尚未合入**；其回归测试会增加公开模块测试数。本节的
-89/27/116/82 计数需在 P41/P42 合入后复核（预计只增不减，映射结构不变）。
+P41（allocate_shared 构造/析构回归）与 P42（未初始化告警）均已合入 main：
+公开模块测试 **91**（unit 84 + integration 7）、infra 单列 **27**、
+infra ON 合计 **118**；MSVC/跨系统矩阵运行时用例 **84**（= 91 − 7 个 C++14
+差分）。P45（Windows SAL 形参改名）不增删测试，不影响计数。

@@ -139,8 +139,8 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
   已验收组合）。
 - Windows MSYS2 的 `flock` 可用性未在最终矩阵中验证；脚本已内置 `mkdir` 原子锁
   退化路径（逻辑审查通过，未在 Windows 真机执行）。
-- `run_group.py` 当前按目录发现全部 `unit|integration` 运行时用例（main `9bef6b5`
-  为 89 个 TU）；task-27 的公开模块测试范围映射落地后，若需收窄到 18 个公开模块，
-  应在最终矩阵前同步更新发现规则/清单，并记录口径。
-- MSVC 编排的 `CANONICAL_TESTS=82` 为旧基线提示值，当前树 TU 数变化时仅打印
-  NOTE，不视为失败；最终矩阵以实际注册结果为准。
+- `run_group.py` 当前按目录发现 18 个公开模块的 `unit|integration` 运行时用例
+  （当前 main 为 84 个 TU）；P27 的公开模块测试范围映射已落地，选择器与 CMake
+  注册口径一致（91 个公开 CTest − 7 个 C++14 差分 = 84）。
+- MSVC 编排的 `CANONICAL_TESTS=84` 与当前公开模块运行时用例数一致；树变化时
+  仅打印 NOTE，不视为失败，最终矩阵以实际注册结果为准。

@@ -69,10 +69,13 @@
 ```bash
 cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-cd build && TMPDIR=<独立 tmp 目录> ctest -j8     # 基线 104/104（含下列门禁）
+cd build && TMPDIR=<独立 tmp 目录> ctest -L cxx14_public -j1   # 公开模块 91 项
+# 下列平台/布局/依赖门禁属 infra 单列组，需显式开启后单独跑：
+cmake -S src -B build -DCXX14_ENABLE_INFRA_TESTS=ON
+cd build && TMPDIR=<独立 tmp 目录> ctest -L cxx14_infra -j1    # infra 27 项
 ```
 
-门禁测试（ctest）：
+门禁测试（infra 单列组，ctest）：
 
 - `platform_guard` / `platform_guard_selftest`：平台差异边界 + 自检（本目录纪律）
 - `std_deps_guard`：宿主标准库依赖/逐头自足/平台与特性退化编译

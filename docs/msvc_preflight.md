@@ -1,8 +1,11 @@
 # MSVC 测试矩阵前置自测报告
 
+> **计数更新（P41 合入后）**：当前公开模块测试 **91**（unit 84 + integration 7），
+> MSVC 运行时选择 **84**、`CANONICAL_TESTS=84`；本文 §2 的 89/82 为 P36 自测时快照。
+
 - 日期：2026-12-03
 - 环境：Windows 11 + MSVC 19.51.36260（x64 / x86），经 `ssh win11` 远程执行
-- 工作树：`/tmp/platform-team/p36`，分支 `platform/p36`，基线 `main 87f35d5`
+- 工作树：`/tmp/platform-team/p36`，分支 `platform/p36`，基线 `main 0f2cee4`
 - 范围：只做 harness 合成自测 + 最小真实过滤矩阵；不跑全矩阵、不跑 Linux 测试、不改库代码
 - harness：`tools/msvc/run_matrix.sh`（未改动）
 
@@ -35,8 +38,8 @@ find src/tests/unit src/tests/integration \
 
 ### 2.2 `CANONICAL_TESTS` 已过期
 
-- `tools/msvc/run_matrix.sh:64` 仍写 `CANONICAL_TESTS=82`（最后一次更新在 `2cadf72`）。
-- 与当前树 89 个相比**少 7 个**；相对 `2cadf72` 无删除用例，新增 7 个：
+- `tools/msvc/run_matrix.sh:64` 仍写 `CANONICAL_TESTS=82`（最后一次更新在 `f7eb58e`）。
+- 与当前树 89 个相比**少 7 个**；相对 `f7eb58e` 无删除用例，新增 7 个：
 
 | # | 新增用例 |
 | --- | --- |
@@ -144,9 +147,9 @@ tools/msvc/run_matrix.sh --arch "x64 x86" \
   2. `#ifdef __bound` 检查：裸 TU 未定义，仅包含真实头后成立；`#pragma message`
      显示该宏展开为**空**。
   3. 影子副本把 `thread.hpp` 中 4 处 `__bound` 全部改名后，同一 `cl` 命令编译 **rc=0**。
-  4. 同一 harness 在 `2cadf72`（P17 合入后）上运行同一过滤矩阵时，
+  4. 同一 harness 在 `f7eb58e`（P17 合入后）上运行同一过滤矩阵时，
      `future_test` 在 x64/x86 均 BUILD_OK 且运行 PASS；回归由后续 callable/thread
-     统一重构引入（`99681fa` 新增 `_State_impl<_Bound>` / `_S_make_state_from`
+     统一重构引入（`f680faa` 新增 `_State_impl<_Bound>` / `_S_make_state_from`
      及 `__bound` 标识符）。
 - 建议修复（库代码负责人）：将 `thread.hpp` 中 `__bound` 改为不冲突的名字
   （如 `__b`）；并可顺带以 SAL/Windows SDK 宏名清单扫描一次 `src/include`。
@@ -172,8 +175,8 @@ x64/x86 与重复运行中稳定复现，18 条错误行全部落在上述两类
 
 1. 修复库代码 `__bound` 与 SAL 宏冲突（阻断 `future_test` 的模式），修复测试
    `__out` 与 SAL 宏冲突；两者修复后建议用第 4 节同一命令回归，预期 8/8 编译+运行通过。
-2. 最终全矩阵前更新 `CANONICAL_TESTS`（82 → 89，或改为按发现规则动态计数），
-   并同步 `tools/msvc/README.md` / `tools/msvc/BASELINE.md` 的旧计数（78）。
+2. `CANONICAL_TESTS` 已同步为 84（公开模块测试 91 − 7 个 C++14 差分）；
+   `tools/msvc/README.md` / `tools/msvc/BASELINE.md` 的计数已同步。
 3. 本次自测的 4 个用例不涉及 `allocate_shared`，与 allocator 真实缺陷修复无耦合，
    无需延迟复测。
 4. 本报告未跑全矩阵、未跑 Linux 测试、未修改库代码；原始输出保存在

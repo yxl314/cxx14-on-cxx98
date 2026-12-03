@@ -231,9 +231,10 @@ cmake --build build --target gcc_tests          # 跑完整 GCC 6.4 测试集（
 
 说明：运行器是独立 Python 脚本，不依赖 CMake 的编译参数，推荐直接
 `python3 src/tools/run_gcc_tests.py`（方便 `--filter/--jobs/--json/--tap`）。
-`gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；当前完整
-ctest 为 89 个 gtest 用例 + 7 个 cross 探针门禁 + `gcc_tests`/`layout_guard`/
-`test_include_guard`/`module_guard`/`platform_guard`/`platform_guard_selftest`/`negative_tests`/`std_deps_guard` 共 **104** 项。
+`gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；当前 ctest
+默认只注册 18 个公开模块的 **91** 个用例（`ctest -L cxx14_public`）；infra 单列组
+27 项（composite/cross 探针、`gcc_tests`/`negative_tests`、布局/分层/平台/依赖
+等门禁）需 `-DCXX14_ENABLE_INFRA_TESTS=ON`，合计 **118** 项。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
@@ -242,8 +243,9 @@ ctest 为 89 个 gtest 用例 + 7 个 cross 探针门禁 + `gcc_tests`/`layout_g
 
 本机（Ubuntu，g++15.2 / clang++21）当前实测：
 
-- `ctest --test-dir build --output-on-failure`：**104/104 PASS**（89 个 gtest
-  用例 + 7 个 cross 探针/编译门禁 + 8 个 gate）
+- `ctest --test-dir build --output-on-failure`：默认公开模块集 **91** 个用例
+  （unit 84 + integration 7；P41 新增 2 项后的计数，最近一次公开集全绿为 P27
+  收口时 89/89，最终矩阵前复跑为准）；infra 单列组 27 项需显式开启
 - `cxx-ci`（最新 cxx_tools）：clean/configure/build/test 全通过
 - `cxx-audit asan-test` / `ubsan-test`：通过（ASan 使用静态 libasan，避开本机
   `/opt/.trld` 抢在动态 runtime 前的问题；LeakSanitizer 检测因该注入库关闭）

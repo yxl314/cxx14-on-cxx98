@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 工作树 | `/tmp/platform-team/p39`，分支 `platform/p39` |
-| main commit | `551576e1088a4f04e66e21675684b33b6154eb7e`（`551576e docs: 登记收敛报告与测试审计到文档索引并清理 README 绝对路径`） |
+| main commit | `581e2c28fe18a6e3045719b92d59c4c8c33dc4c0`（`581e2c2 文档：把新报告加入索引，修正 README 中的绝对路径`） |
 | 基线说明 | 已包含 P17/P18/P19/P20/P21/P22/P24/P29/P31/P32/P33/P34/P35/P38 的合并结果 |
 | OS | Ubuntu 26.04.1 LTS，x86_64 |
 | CPU | 8 核（构建并行 `-j8`；测试严格串行 `-j1`） |
@@ -137,7 +137,7 @@ test.cc:42               class Private { private: ~Private() = default; ... };
 | **主分类** | **代码（库）**：`allocator_traits::destroy` 的 C++98 兜底路径丢失“优先调用 allocator 成员 destroy”的语义，导致私有析构场景编译失败 |
 | 测试问题？ | 否。测试源码已由 `run_gcc_tests.py` 机械适配为 C++98（`= default` 仅产生 `-Wc++11-extensions` 告警），源码本身 C++98 可表达 |
 | 配置/环境问题？ | 否。GCC 15.2.0 / Release / 编译与链接正常；除该项外 113/114 通过 |
-| 是否本轮合并新引入？ | **倾向既有已知降级，而非本轮合并回归**。仓库已有登记：`src/tests/gcc/fail_lib_repros/README.md`（`allocate_shared_private_dtor.cpp`）与 `src/README.md` 的 FAIL-LIB 已知清单均把 `shared_ptr/creation/private` 列为“allocate_shared 未走 allocator 的 construct/destroy（README 已知降级，LWG2070）”；静态对照：`allocator.hpp` 的 C++98 `destroy` 兜底自 `c435602` 起即存在，P32（`f5e093e`）只是把 `construct/destroy` 家族收编进共享基类、未恢复成员 `destroy` 分派 → 该缺口在本轮合并前已在代码中 |
+| 是否本轮合并新引入？ | **倾向既有已知降级，而非本轮合并回归**。仓库已有登记：`src/tests/gcc/fail_lib_repros/README.md`（`allocate_shared_private_dtor.cpp`）与 `src/README.md` 的 FAIL-LIB 已知清单均把 `shared_ptr/creation/private` 列为“allocate_shared 未走 allocator 的 construct/destroy（README 已知降级，LWG2070）”；静态对照：`allocator.hpp` 的 C++98 `destroy` 兜底自 `c435602` 起即存在，P32（`a92d045`）只是把 `construct/destroy` 家族收编进共享基类、未恢复成员 `destroy` 分派 → 该缺口在本轮合并前已在代码中 |
 | 门禁口径 | `gcc_tests` 是**有意门禁**：`FAIL-LIB>0` 即失败（README 明示）。因此当前 full ctest 必然 1 失败；这属于“已知降级未登记为跳过”的门禁口径问题，需 task-26/27 决策 |
 | 计数漂移 | `probe_docs.py` 的 `EXPECT_GCC` 仍期望 `(137, 71, 0, 32, 34)`，本次实测 `(137, 70, 1, 32, 34)`（FAIL-LIB 1）；probe_docs 计数项归 task-27/26 统一，本任务不改计数 |
 
@@ -179,7 +179,7 @@ g++ -std=c++98 -I src/include src/tests/gcc/fail_lib_repros/allocate_shared_priv
 
 ## 6. 结论
 
-- 当前 main（`551576e`）本地全量 ctest：**113/114 通过，1 项失败（`gcc_tests`）**，总耗时 36.58 s。
+- 当前 main（`581e2c2`）本地全量 ctest：**113/114 通过，1 项失败（`gcc_tests`）**，总耗时 36.58 s。
 - 唯一失败集中在 `gcc_tests` 的 `shared_ptr/creation/private`（FAIL-LIB）：**代码（库）已知降级**（allocate_shared 未走 allocator 的 construct/destroy，LWG2070），非测试/配置/环境问题，静态对照倾向“既有降级”而非本轮合并新回归。
 - 其余所有 gtest/cross/门禁均通过，**未发现其它多轮合并后的集成回归**。
 - 该项由 task-26/task-27 决定修复或登记豁免；本任务只跑一次、未修改代码/测试、未跑矩阵。

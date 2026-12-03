@@ -1,7 +1,7 @@
 # MSVC 19.51 基线（msvc-harness / 源码未做 MSVC 适配）
 
 > **历史快照**：本文记录 78 测试扁平布局时期的基线。测试范围收敛后，
-> `tools/msvc/run_matrix.sh` 只跑 **82 个公开模块测试**（见 [README.md](README.md)）；
+> `tools/msvc/run_matrix.sh` 只跑 **84 个公开模块测试**（见 [README.md](README.md)）；
 > 本文件的逐项数字仅用于该历史提交（`dae52bd`）的对照，不对应当前测试集。
 
 - 源码基线：提交 `dae52bd`（`src/` 库代码未做任何改动，本目录只新增 harness 脚本）

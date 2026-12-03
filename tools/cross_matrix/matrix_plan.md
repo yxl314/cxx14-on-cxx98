@@ -1,6 +1,6 @@
 # 全设备有效矩阵执行清单（task-26 可直接执行）
 
-> 基线：`main = ca34486`（本清单已按 P37 执行器同步）。
+> 基线：`main = 20bfe13`（本清单已按 P37 执行器同步；P41 修复已合入）。
 > 执行器：`tools/cross_matrix/drive_matrix.sh` 在目标机统一用 `run_group.py` 逐组**单进程编译 + 串行运行**；**不使用 CMake/ctest**（老系统无 CMake；新系统同口径）。
 > 校验器：`python3 tools/cross_matrix/validate_matrix_plan.py`（dry-run，不构建/不跑测试）。
 

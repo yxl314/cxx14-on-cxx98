@@ -11,7 +11,7 @@ MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 
 `src/tests/*.cpp` 里的 POSIX/pthread 并发自测可以原样在 cl 下构建（POSIX 门禁不
 受影响，见 `src/tests/msvc/README.md`）；库 TU（`libs.cpp`）不加该 include 路径。
 
-当前源码的基线结果见 [BASELINE.md](BASELINE.md)（历史 78 测试快照；task-27 后本矩阵只跑 **82 个公开模块测试** × x64/x86；其中
+当前源码的基线结果见 [BASELINE.md](BASELINE.md)（历史 78 测试快照；task-27 后本矩阵只跑 **84 个公开模块测试** × x64/x86；其中
 §9 记录 thread 组完成 MSVC 适配后的最新实测：x64/x86 各 **71/80 编译通过**、
 **71/71 运行通过**）。
 
@@ -51,7 +51,7 @@ MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 
 
 ```bash
 cd <repo-root>
-tools/msvc/run_matrix.sh                         # x64 + x86 公开模块 82 测试（默认 300s/测试超时）
+tools/msvc/run_matrix.sh                         # x64 + x86 公开模块 84 测试（默认 300s/测试超时）
 tools/msvc/run_matrix.sh --arch x64              # 只跑一个架构
 tools/msvc/run_matrix.sh --arch x86
 tools/msvc/run_matrix.sh --filter '^smoke$'      # 只跑文件名匹配 ^smoke$ 的测试（自检/调试用）
@@ -112,7 +112,7 @@ failed_logs/<arch>/   失败日志的 UTF-8 解码副本
 - **x86 在 x64 Windows 上运行**：x86 exe 走 WOW64 正常执行；`run_one.bat` 的
   `cl_arch` 字段记录实际编译器目标架构，可用 `dumpbin /headers` 复核 exe machine。
 - **只扫 `src/tests/*.cpp`**：与 `src/CMakeLists.txt` 的 `file(GLOB tests/*.cpp)`
-  口径一致，82 个测试（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`）。
+  口径一致，84 个测试（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`）。
 - **测试是独立 main**（不依赖 gtest），rc=0 视为通过；负向测试等不属于本矩阵。
 
 ## harness 自检（`--selftest`）
@@ -139,7 +139,7 @@ tools/msvc/run_matrix.sh --selftest
 另外用 `dumpbin /headers` 人工复核过自检产物：x64 exe machine=8664，x86 exe
 machine=14C 且 “32 bit word machine”。
 
-公开模块 82 测试矩阵本身也在 x64/x86 各自产出了完整结果文件（83 行 build 结果、
+公开模块 84 测试矩阵本身也在 x64/x86 各自产出了完整结果文件（85 行 build 结果、
 run_results、summary、top_errors、failed_logs），`consistency=ok`。
 
 ## 手工在 Windows 上直接调用
