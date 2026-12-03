@@ -270,7 +270,7 @@ namespace cxx14
       multiset(const cxx14::tag<multiset>& __x, const allocator_type& __a)
       : _M_t(_Compare(), _Key_alloc_type(__a))
       {
-	if (allocator_type(_M_t.get_allocator()) == __a)
+	if (allocator_type(__x.get()._M_t.get_allocator()) == __a)
 	  _M_t.swap(__x.get()._M_t);
 	else
 	  {

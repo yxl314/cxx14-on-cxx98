@@ -280,7 +280,7 @@ namespace cxx14
 		    const allocator_type& __a)
       : _M_h(0, __uset.get().hash_function(), __uset.get().key_eq(), __a)
       {
-	if (allocator_type(_M_h.get_allocator()) == __a)
+	if (allocator_type(__uset.get()._M_h.get_allocator()) == __a)
 	  _M_h.swap(__uset.get()._M_h);
 	else
 	  {
