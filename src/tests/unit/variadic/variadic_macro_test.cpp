@@ -26,17 +26,17 @@ namespace
 typedef ::cxx14::null_type null_type;
 
 // 手写期望结构，逐元数比对宏展开结果（元素类型相同 + 顺序相同）。
-typedef ::cxx14::typelist<int> exp1;
-typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > exp2_list;
+typedef ::cxx14::typelist<int> expected1;
+typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > expected2;
 typedef ::cxx14::typelist<int, ::cxx14::typelist<char,
                                                ::cxx14::typelist<double> > >
-    exp3;
-typedef CXX14_TYPELIST_4(int, char, double, long) exp4;
-typedef CXX14_TYPELIST_5(int, char, double, long, short) exp5;
-typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) exp6;
-typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) exp7;
+    expected3;
+typedef CXX14_TYPELIST_4(int, char, double, long) expected4;
+typedef CXX14_TYPELIST_5(int, char, double, long, short) expected5;
+typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) expected6;
+typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) expected7;
 typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
-                         bool) exp8;
+                         bool) expected8;
 
 } // namespace
 
@@ -46,29 +46,29 @@ typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
 TEST(VariadicMacro, FixedArityMacros)
 {
   typedef CXX14_TYPELIST_1(int) m1;
-  EXPECT_TRUE((vtest::same<m1, exp1>::value));
+  EXPECT_TRUE((vtest::same<m1, expected1>::value));
 
   typedef CXX14_TYPELIST_2(int, char) m2;
-  EXPECT_TRUE((vtest::same<m2, exp2_list>::value));
+  EXPECT_TRUE((vtest::same<m2, expected2>::value));
 
   typedef CXX14_TYPELIST_3(int, char, double) m3;
-  EXPECT_TRUE((vtest::same<m3, exp3>::value));
+  EXPECT_TRUE((vtest::same<m3, expected3>::value));
 
   typedef CXX14_TYPELIST_4(int, char, double, long) m4;
-  EXPECT_TRUE((vtest::same<m4, exp4>::value));
+  EXPECT_TRUE((vtest::same<m4, expected4>::value));
 
   typedef CXX14_TYPELIST_5(int, char, double, long, short) m5;
-  EXPECT_TRUE((vtest::same<m5, exp5>::value));
+  EXPECT_TRUE((vtest::same<m5, expected5>::value));
 
   typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) m6;
-  EXPECT_TRUE((vtest::same<m6, exp6>::value));
+  EXPECT_TRUE((vtest::same<m6, expected6>::value));
 
   typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) m7;
-  EXPECT_TRUE((vtest::same<m7, exp7>::value));
+  EXPECT_TRUE((vtest::same<m7, expected7>::value));
 
   typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
                            bool) m8;
-  EXPECT_TRUE((vtest::same<m8, exp8>::value));
+  EXPECT_TRUE((vtest::same<m8, expected8>::value));
 
   // 元数正确
   EXPECT_TRUE(::cxx14::tuple_size<m8>::value == 8u);
@@ -81,25 +81,25 @@ TEST(VariadicMacro, FixedArityMacros)
 TEST(VariadicMacro, UnifiedEntry)
 {
   typedef CXX14_TYPELIST(int) u1;
-  EXPECT_TRUE((vtest::same<u1, exp1>::value));
+  EXPECT_TRUE((vtest::same<u1, expected1>::value));
 
   typedef CXX14_TYPELIST(int, char) u2;
-  EXPECT_TRUE((vtest::same<u2, exp2_list>::value));
+  EXPECT_TRUE((vtest::same<u2, expected2>::value));
 
   typedef CXX14_TYPELIST(int, char, double) u3;
-  EXPECT_TRUE((vtest::same<u3, exp3>::value));
+  EXPECT_TRUE((vtest::same<u3, expected3>::value));
 
   typedef CXX14_TYPELIST(int, char, double, long) u4;
-  EXPECT_TRUE((vtest::same<u4, exp4>::value));
+  EXPECT_TRUE((vtest::same<u4, expected4>::value));
   typedef CXX14_TYPELIST(int, char, double, long, short) u5;
-  EXPECT_TRUE((vtest::same<u5, exp5>::value));
+  EXPECT_TRUE((vtest::same<u5, expected5>::value));
   typedef CXX14_TYPELIST(int, char, double, long, short, unsigned) u6;
-  EXPECT_TRUE((vtest::same<u6, exp6>::value));
+  EXPECT_TRUE((vtest::same<u6, expected6>::value));
   typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float) u7;
-  EXPECT_TRUE((vtest::same<u7, exp7>::value));
+  EXPECT_TRUE((vtest::same<u7, expected7>::value));
   typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float, bool)
       u8;
-  EXPECT_TRUE((vtest::same<u8, exp8>::value));
+  EXPECT_TRUE((vtest::same<u8, expected8>::value));
 
   // 统一入口 1..8 元与固定宏完全同型
   typedef CXX14_TYPELIST_3(int, char, double) f3;

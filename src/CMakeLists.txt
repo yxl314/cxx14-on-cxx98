@@ -40,6 +40,25 @@ endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/cxx14_cmake_compat.cmake")
 find_package(Threads REQUIRED)
 
+# ---------------------------------------------------------------------------
+# P0-2（task-121）：MSVC 测试体系统一编译口径
+#
+# 旧配置只给库目标加 /W4 /utf-8（见下文 cxx14_smart_ptr 处），测试 TU、
+# oracle 参考侧、vendored gtest 都没有这些旗标 → win11 MSVC 全量构建在第一个
+# 测试 TU 即失败：
+#   * UTF-8 头（注释里是多字节字符）按本地代码页 936 解码 → C4819×20；
+#   * 未开启 C++ 异常展开（无 _CPPUNWIND）→ concurrency/future.hpp 触发
+#     “无可用异常 ABI” #error 与 C4530；
+#   * 无显式标准旗标（CMake 的 CXX_STANDARD 98 在 cl 上不产生标准旗标）→
+#     detail/platform/compiler/msvc_atomic.hpp 走错分支（C7525/C2061 75 errors）。
+# 统一加在 CMAKE_CXX_FLAGS（对库/测试/oracle 参考侧/第三方 gtest 与
+# try_compile 全部生效），与已验收的 tools/msvc/run_one.bat
+# （`/utf-8 /EHsc /std:c++14`）口径一致；只影响 MSVC。
+# ---------------------------------------------------------------------------
+if(MSVC)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /utf-8 /EHsc /std:c++14")
+endif()
+
 # 调用层守卫 api_guard（Clang AST/clang-query）默认 OFF：需要现代 clang-query，
 # 老编译器/无 LLVM 环境不应被阻塞；CI 单独 job 用
 #   mkdir build && cd build && cmake .. -DCXX14_ENABLE_API_GUARD=ON
@@ -207,12 +226,88 @@ function(cxx14_test_uses_win32_emulation src out_var)
   if(NOT MSVC)
     return()
   endif()
-  file(STRINGS "${src}" _cxx14_compat_include_lines REGEX
-       "#[ \t]*include[ \t]*[<\"](pthread|sys/time|unistd)\\.h[>\"]")
-  if(_cxx14_compat_include_lines)
-    set(${out_var} TRUE PARENT_SCOPE)
-  endif()
+  # 除测试 TU 本身外，还要沿「本地 #include "x.hpp"」递归扫描它引用的 helper 头：
+  # 真实用例把 POSIX 依赖封装在 *.hpp/*.inc 里（例如
+  # tests/unit/atomic/oracle/atomic_contention_matrix.hpp 直接 include
+  # <pthread.h>），只扫 .cpp 会漏判 → C1083（win11 实测）。
+  # 注意：只沿**实际 include 链**走，不能按目录 GLOB —— 同目录的共享 helper 会被
+  # 无关 TU 误判成 win32-emulation（win11 实测 public 数从 226 掉到 178）。
+  get_filename_component(_cxx14_compat_dir "${src}" DIRECTORY)
+  set(_cxx14_compat_oracle "${_cxx14_compat_dir}/oracle")
+  set(_cxx14_compat_queue "${src}")
+  set(_cxx14_compat_seen "")
+  while(_cxx14_compat_queue)
+    list(GET _cxx14_compat_queue 0 _cxx14_compat_cur)
+    list(REMOVE_AT _cxx14_compat_queue 0)
+    list(APPEND _cxx14_compat_seen "${_cxx14_compat_cur}")
+    file(STRINGS "${_cxx14_compat_cur}" _cxx14_compat_include_lines REGEX
+         "#[ \t]*include[ \t]*[<\"](pthread|sys/time|unistd)\\.h[>\"]")
+    if(_cxx14_compat_include_lines)
+      set(${out_var} TRUE PARENT_SCOPE)
+      return()
+    endif()
+    file(STRINGS "${_cxx14_compat_cur}" _cxx14_compat_local_incs REGEX
+         "#[ \t]*include[ \t]*\"[^\"]+\"")
+    foreach(_cxx14_compat_inc ${_cxx14_compat_local_incs})
+      string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" _cxx14_compat_name
+             "${_cxx14_compat_inc}")
+      foreach(_cxx14_compat_root "${_cxx14_compat_dir}" "${_cxx14_compat_oracle}")
+        if(EXISTS "${_cxx14_compat_root}/${_cxx14_compat_name}")
+          list(FIND _cxx14_compat_seen "${_cxx14_compat_root}/${_cxx14_compat_name}"
+               _cxx14_compat_seen_idx)
+          list(FIND _cxx14_compat_queue "${_cxx14_compat_root}/${_cxx14_compat_name}"
+               _cxx14_compat_queue_idx)
+          if(_cxx14_compat_seen_idx EQUAL -1 AND _cxx14_compat_queue_idx EQUAL -1)
+            list(APPEND _cxx14_compat_queue
+                 "${_cxx14_compat_root}/${_cxx14_compat_name}")
+          endif()
+        endif()
+      endforeach()
+    endforeach()
+  endwhile()
 endfunction()
+
+# ---------------------------------------------------------------------------
+# P0-1（task-121）：双标准 oracle 参考侧的 C++14 能力探测（R18 修复）
+#
+# 旧实现用 `list(FIND CMAKE_CXX_COMPILE_FEATURES cxx_std_14 ...)` 判断编译器
+# 是否支持 C++14：`cxx_std_14` 元特性是 CMake 3.8 才引入的，CMake 2.8–3.7 的
+# CMAKE_CXX_COMPILE_FEATURES 里**没有**它；同时 `cxx14_set_cxx_standard(target
+# 14)` 在 CMake 2.8 上直接 FATAL_ERROR。于是 ubuntu16（CMake 3.5 + g++5.4，
+# 编译器明明支持 `-std=c++14`）与 centos6（CMake 2.8/3.6 + g++-9）上 35 个
+# stdref 参考侧被全部 SKIP，而被测 TU 无条件引用 `*_oracle_std_cases()` →
+# 36 个 undefined reference（ubuntu16 public 165/203）。
+#
+# 修复：改为**编译器能力探测**（真实 try_compile 一段 C++14 代码，不猜 CMake
+# 版本）；老 CMake 也用手动标准旗标构建参考侧。只有编译器真的没有 C++14 模式
+# （如 centos6 系统 g++4.4.7）才明确 SKIP，且 SKIP 时整测试不注册（避免悬空
+# extern 链接失败；此前的“SKIP 参考侧但注册被测 TU”是 bug 根因）。
+# ---------------------------------------------------------------------------
+include(CheckCXXSourceCompiles)
+unset(CXX14_ORACLE_STDREF_SUPPORTED CACHE)
+if(MSVC)
+  set(_cxx14_oracle_flag "/std:c++14")
+else()
+  set(_cxx14_oracle_flag "-std=c++14")
+endif()
+set(CMAKE_REQUIRED_FLAGS "${_cxx14_oracle_flag}")
+# 泛型 lambda 是 C++14 语言特性：能编过即说明编译器真实进入 C++14 模式
+# （也顺带验证标准旗标被接受；g++4.4.7 的 `-std=c++14` 会直接报错）。
+check_cxx_source_compiles("
+int main()
+{
+  auto __f = [](auto __x) { return __x; };
+  return __f(0);
+}" CXX14_ORACLE_STDREF_SUPPORTED)
+unset(CMAKE_REQUIRED_FLAGS)
+if(CXX14_ORACLE_STDREF_SUPPORTED)
+  set(CXX14_ORACLE_STDREF_FLAG "${_cxx14_oracle_flag}")
+  message(STATUS "oracle stdref：C++14 参考侧启用（${_cxx14_oracle_flag}，不依赖 CMake 版本）")
+else()
+  set(CXX14_ORACLE_STDREF_FLAG "")
+  message(STATUS "oracle stdref：编译器无可用 C++14 模式，参考侧明确 SKIP（不注册 oracle 用例，见下）")
+endif()
+set(CXX14_ORACLE_SKIPPED_COUNT 0)
 
 # 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（legacy 语料/门禁）。
 #
@@ -246,21 +341,66 @@ function(cxx14_add_gtest_test src scope)
   endif()
   set(_oracle_lib "")
   if(_oracle_stdref)
-    set(_oracle_ok TRUE)
-    if(CXX14_OLD_CMAKE)
-      set(_oracle_ok FALSE)
-      message(STATUS "SKIP oracle 参考侧（CMake 2.8 老环境）：${target}")
-    else()
-      list(FIND CMAKE_CXX_COMPILE_FEATURES cxx_std_14 _cxx14_feature_idx)
-      if(_cxx14_feature_idx EQUAL -1)
-        set(_oracle_ok FALSE)
-        message(STATUS "SKIP oracle 参考侧（编译器不支持 CXX14）：${target}")
+    if(NOT CXX14_ORACLE_STDREF_SUPPORTED)
+      # 编译器没有 C++14 模式：参考侧无法构建，而被测 TU 里的
+      # `*_oracle_std_cases()` 引用会成为悬空 extern（旧行为的 36 个链接失败）。
+      # 按「明确 SKIP」处理：该 oracle 用例整测试不注册，打印可审计 SKIP 行；
+      # 只有“该 TU 确实引用 std 用例”时才跳过（没引用则照常注册）。
+      file(STRINGS "${src}" _oracle_std_calls REGEX "_std_cases[ \t]*\\(")
+      if(_oracle_std_calls)
+        math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
+        set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
+        message(STATUS "SKIP oracle 用例（编译器无 C++14 参考侧）：${target}")
+        return()
       endif()
-    endif()
-    if(_oracle_ok)
+    else()
+      # ---- 资产级 C++14 可编译性探测 ----
+      # 参考侧用例表可能用到比本机 std 实现更新的库设施（真实例：C++17 的
+      # shared_ptr<T[]> 与 allocator_traits::is_always_equal 在 GCC 5.4 的
+      # libstdc++ 上不可用；libc++ 的 shared_ptr<T[]> 也仅 C++17 提供）。
+      # 这里逐资产真实语法检查：不兼容时明确 SKIP 整个 oracle 用例并打印
+      # 诊断首行，避免“一个资产编译失败打断全量 build”（旧行为）。
+      set(_oracle_probe_ok TRUE)
+      set(_oracle_diag "")
+      if(MSVC)
+        # 注意：cl 的 /Zs 只是“语法检查”，不在模板实例化阶段做语义检查，
+        # 会漏掉 C2440 一类的真实错误（win11 实测）。必须真实编译成 .obj。
+        set(_oracle_probe_obj
+            "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/oracle_probe_${name}.obj")
+        execute_process(
+          COMMAND ${CMAKE_CXX_COMPILER} /nologo /std:c++14 /c
+                  /I "${_oracle_dir}" /I "${CMAKE_CURRENT_SOURCE_DIR}/include"
+                  /Fo${_oracle_probe_obj} "${_oracle_stdref}"
+          RESULT_VARIABLE _oracle_probe_rc
+          OUTPUT_VARIABLE _oracle_probe_out
+          ERROR_VARIABLE _oracle_probe_err)
+        file(REMOVE "${_oracle_probe_obj}")
+      else()
+        execute_process(
+          COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_ORACLE_STDREF_FLAG} -fsyntax-only
+                  -I "${_oracle_dir}" -I "${CMAKE_CURRENT_SOURCE_DIR}/include"
+                  "${_oracle_stdref}"
+          RESULT_VARIABLE _oracle_probe_rc
+          OUTPUT_VARIABLE _oracle_probe_out
+          ERROR_VARIABLE _oracle_probe_err)
+      endif()
+      if(NOT _oracle_probe_rc EQUAL 0)
+        set(_oracle_probe_ok FALSE)
+        string(REGEX MATCH "[^\n]*error[^\n]*" _oracle_diag "${_oracle_probe_err}")
+        string(SUBSTRING "${_oracle_diag}" 0 200 _oracle_diag)
+      endif()
+      if(NOT _oracle_probe_ok)
+        math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
+        set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
+        message(STATUS "SKIP oracle 用例（参考侧资产在本机 std 实现上不可编）：${target} :: ${_oracle_diag}")
+        return()
+      endif()
       set(_oracle_lib "cxx14_oracle_${name}_std")
       add_library(${_oracle_lib} STATIC "${_oracle_stdref}")
-      cxx14_set_cxx_standard(${_oracle_lib} 14)
+      # 标准旗标用上面探测得到的那一个：CMake 2.8 没有 CXX_STANDARD 支持，
+      # CMake 3.5 的 cxx_std_14 元特性检测不可用；统一用编译器旗标保证
+      # 2.8/3.5/3.22/4.x 行为一致（GNU/Clang `-std=c++14`，MSVC `/std:c++14`）。
+      cxx14_target_compile_options(${_oracle_lib} ${CXX14_ORACLE_STDREF_FLAG})
       target_include_directories(${_oracle_lib} PRIVATE "${_oracle_dir}")
       if(MSVC)
         cxx14_target_compile_options(${_oracle_lib} /W4 /utf-8)
@@ -379,6 +519,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   endforeach()
   list(LENGTH CXX14_INTEGRATION_TEST_SOURCES CXX14_INTEGRATION_TEST_COUNT)
   message(STATUS "Phase 2 集成测试：${CXX14_INTEGRATION_TEST_COUNT} 个（LABELS=cxx14_integration）")
+
+  # P0-1：无 C++14 参考侧时被明确 SKIP 的 oracle 用例数（不静默：逐条 SKIP 行
+  # 在上面注册时打印，这里再给一行汇总，方便 CI 日志核对“public 数为何变小”）。
+  if(CXX14_ORACLE_SKIPPED_COUNT GREATER 0)
+    message(STATUS "oracle SKIP 汇总：${CXX14_ORACLE_SKIPPED_COUNT} 个 oracle 用例因编译器无 C++14 参考侧未注册（明确 SKIP，不计入公开矩阵）")
+  endif()
 
   if(MSVC)
     # 公开模块里使用测试专用 POSIX 兼容层的用例单列计数：它们已在注册时去掉

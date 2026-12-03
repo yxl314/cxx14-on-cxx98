@@ -11,39 +11,53 @@
 #include <new>
 #include <stdexcept>
 
+/* 全局 operator new 里的计数/注入点必须是真原子操作（三后端并集，task-136）：
+ *   1) GCC >= 4.7 / Clang：__atomic_* 内建（__ATOMIC_SEQ_CST 存在）；
+ *   2) 老 GCC/Clang（centos6 g++ 4.4.7 等）：退化为 __sync_*（GCC 4.1+）；
+ *   3) MSVC：无 __atomic_* 或 __sync_* 内建（C3861 实测）→ _Interlocked* 等价实现。
+ * 语义：add_fetch 返回**新值**（ExchangeAdd 返回旧值，故 +v）。
+ * 注意：不能按 `defined(__ATOMIC_SEQ_CST)` 探测——cxx14 自己的
+ * detail/platform/support/pre47_compat.hpp 会为老编译器补齐 __ATOMIC_* 宏，
+ * 且 MSVC 19.5x 的 <atomic> 也定义该宏但 cl 没有内建；必须先按编译器身份判。 */
+#if defined(_MSC_VER)
+# include <intrin.h>
+namespace test_atomic
+{
+inline long add_fetch(long *p, long v)
+{
+  return static_cast<long>(_InterlockedExchangeAdd(p, v)) + v;
+}
+inline long load(long *p) { return static_cast<long>(_InterlockedCompareExchange(p, 0, 0)); }
+inline void store(long *p, long v) { _InterlockedExchange(p, v); }
+} // namespace test_atomic
+# define CXX14_TEST_ATOMIC_ADD_FETCH(ptr, val) ::test_atomic::add_fetch((ptr), (val))
+# define CXX14_TEST_ATOMIC_LOAD(ptr) ::test_atomic::load((ptr))
+# define CXX14_TEST_ATOMIC_STORE(ptr, val) ::test_atomic::store((ptr), (val))
+#elif defined(__clang__) || \
+    (defined(__GNUC__) && (__GNUC__ > 4 || \
+     (__GNUC__ == 4 && __GNUC_MINOR__ >= 7)))
+# define CXX14_TEST_ATOMIC_ADD_FETCH(ptr, val) \
+  __atomic_add_fetch((ptr), (val), __ATOMIC_SEQ_CST)
+# define CXX14_TEST_ATOMIC_LOAD(ptr) __atomic_load_n((ptr), __ATOMIC_SEQ_CST)
+# define CXX14_TEST_ATOMIC_STORE(ptr, val) \
+  __atomic_store_n((ptr), (val), __ATOMIC_SEQ_CST)
+#elif defined(__GNUC__) || defined(__clang__)
+# define CXX14_TEST_ATOMIC_ADD_FETCH(ptr, val) __sync_add_and_fetch((ptr), (val))
+# define CXX14_TEST_ATOMIC_LOAD(ptr) \
+  __sync_val_compare_and_swap((ptr), 0L, 0L)
+# define CXX14_TEST_ATOMIC_STORE(ptr, val) __sync_lock_test_and_set((ptr), (val))
+#else
+# error "coverage_alloc_fail_test: 需要 __atomic_*/__sync_* 内建或 MSVC _Interlocked* 后端"
+#endif
+
 static long g_allocs = 0;
 static long g_fail_at = -1;
 
-/* C++98 / 老 g++ 兼容的原子计数（本 TU 是 C++98 口径）：
- *   GCC >= 4.7：__atomic_* 内建（__ATOMIC_SEQ_CST 存在）；
- *   老 GCC/Clang（含 centos6 g++ 4.4.7）：退化为 __sync_*（GCC 4.1+）；
- *   其它编译器（MSVC）：普通读写（本 TU 只在 GCC/Clang 的 el6/本机矩阵跑）。 */
-/* 注意：不能按 `defined(__ATOMIC_SEQ_CST)` 探测——cxx14 自己的
- * detail/platform/support/pre47_compat.hpp 会为老编译器补齐 __ATOMIC_* 宏
- * （供 ext_shim 的 __atomic_* 包装用），老 g++4.4 上宏存在但内建函数不存在。
- * 因此按编译器版本判断：GCC >= 4.7 / Clang 用 __atomic_*，更老的用 __sync_*。 */
-#if defined(__clang__) || \
-    (defined(__GNUC__) && (__GNUC__ > 4 || \
-     (__GNUC__ == 4 && __GNUC_MINOR__ >= 7)))
-# define CC_ATOMIC_ADD(p, v) __atomic_add_fetch((p), (v), __ATOMIC_SEQ_CST)
-# define CC_ATOMIC_LOAD(p)   __atomic_load_n((p), __ATOMIC_SEQ_CST)
-# define CC_ATOMIC_STORE(p, v) __atomic_store_n((p), (v), __ATOMIC_SEQ_CST)
-#elif defined(__GNUC__) || defined(__clang__)
-# define CC_ATOMIC_ADD(p, v) __sync_add_and_fetch((p), (v))
-# define CC_ATOMIC_LOAD(p)   __sync_val_compare_and_swap((p), 0L, 0L)
-# define CC_ATOMIC_STORE(p, v) __sync_lock_test_and_set((p), (v))
-#else
-# define CC_ATOMIC_ADD(p, v) (*(p) = *(p) + (v))
-# define CC_ATOMIC_LOAD(p)   (*(p))
-# define CC_ATOMIC_STORE(p, v) (*(p) = (v))
-#endif
-
-/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里）。
- * C++98 的替换函数必须与 <new> 中的声明同异常规格：throw(std::bad_alloc)。 */
-void *operator new(std::size_t n) throw(std::bad_alloc)
+/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里） */
+void *operator new(std::size_t n)
 {
-  long seq = CC_ATOMIC_ADD(&g_allocs, 1);
-  if (seq == CC_ATOMIC_LOAD(&g_fail_at))
+  long seq = CXX14_TEST_ATOMIC_ADD_FETCH(&g_allocs, 1);
+  if (seq == CXX14_TEST_ATOMIC_LOAD(&g_fail_at))
     throw std::bad_alloc();
   void *p = std::malloc(n ? n : 1);
   if (!p)
@@ -56,10 +70,10 @@ void operator delete(void *p) throw()
   std::free(p);
 }
 
-void *operator new[](std::size_t n) throw(std::bad_alloc)
+void *operator new[](std::size_t n)
 {
-  long seq = CC_ATOMIC_ADD(&g_allocs, 1);
-  if (seq == CC_ATOMIC_LOAD(&g_fail_at))
+  long seq = CXX14_TEST_ATOMIC_ADD_FETCH(&g_allocs, 1);
+  if (seq == CXX14_TEST_ATOMIC_LOAD(&g_fail_at))
     throw std::bad_alloc();
   void *p = std::malloc(n ? n : 1);
   if (!p)
@@ -82,8 +96,8 @@ void inject_alloc_failures()
 {
   for (int i = 1; i <= 24; ++i)
     {
-      long base = CC_ATOMIC_LOAD(&g_allocs);
-      CC_ATOMIC_STORE(&g_fail_at, base + i);
+      long base = CXX14_TEST_ATOMIC_LOAD(&g_allocs);
+      CXX14_TEST_ATOMIC_STORE(&g_fail_at, base + i);
       bool threw = false;
       try
         {
@@ -93,11 +107,11 @@ void inject_alloc_failures()
         {
           threw = true;
         }
-      CC_ATOMIC_STORE(&g_fail_at, -1L);
+      CXX14_TEST_ATOMIC_STORE(&g_fail_at, -1L);
       if (!threw)
         break; /* 操作分配点少于 i：已全部覆盖 */
     }
-  CC_ATOMIC_STORE(&g_fail_at, -1L);
+  CXX14_TEST_ATOMIC_STORE(&g_fail_at, -1L);
 }
 
 struct PromiseIntOp

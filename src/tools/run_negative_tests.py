@@ -67,6 +67,33 @@ NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 DIAG_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
     r"(?P<kind>fatal error|error|warning|note)\s*:\s*(?P<msg>.*)$")
+# 预处理阶段失败的特征（防伪前置错误）。
+# ---------------------------------------------------------------------------
+# py3.5 兼容：subprocess.run 的 encoding/errors/text/universal_newlines kwarg 是
+# Python 3.6+ 才有的；ubuntu16 的 python3 是 3.5（Python 3.5.2）→ 直接
+# `TypeError: __init__() got an unexpected keyword argument 'encoding'`，负向
+# 门禁崩溃。这里统一用 bytes 收集 + 手动 UTF-8 decode（replace），行为与
+# text=True, encoding="utf-8", errors="replace" 等价，3.5/3.6+ 都能跑。
+# ---------------------------------------------------------------------------
+def _decode_bytes(data):
+    if isinstance(data, bytes):
+        return data.decode("utf-8", "replace")
+    return data
+
+
+class _CompatCompleted(object):
+    def __init__(self, proc):
+        self.returncode = proc.returncode
+        self.stdout = _decode_bytes(proc.stdout)
+        self.stderr = _decode_bytes(proc.stderr)
+
+
+def _run_compat(cmd, **kwargs):
+    for _kw in ("encoding", "errors", "universal_newlines", "text"):
+        kwargs.pop(_kw, None)
+    return _CompatCompleted(subprocess.run(cmd, **kwargs))
+
+
 # 诊断上下文帧（GCC/Clang 的实例化回溯行，不带 error:/note: 前缀）：
 #   test.cpp:18:   instantiated from here
 #   test.cpp:18:   required from here
@@ -173,8 +200,8 @@ def run_one(case, ctx):
     pcmd = [ctx["cxx"], "-std=c++98", "-E", path, "-o", os.devnull,
             "-I", ctx["inc"]] + ctx["flags"]
     try:
-        pp = subprocess.run(pcmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            universal_newlines=True, encoding="utf-8", errors="replace", env=env, timeout=300)
+        pp = _run_compat(pcmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env=env, timeout=300)
     except subprocess.TimeoutExpired:
         return name, "MISCONFIG", "预处理超时（>300s）"
     if pp.returncode != 0 or PRECHECK_BAD.search(pp.stderr or ""):
@@ -204,8 +231,8 @@ def run_one(case, ctx):
     env["LC_ALL"] = "C"
     env["LANG"] = "C"
     try:
-        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           universal_newlines=True, encoding="utf-8", errors="replace", env=env, timeout=300)
+        p = _run_compat(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        env=env, timeout=300)
     except subprocess.TimeoutExpired:
         return name, "TIMEOUT", "编译超时（>300s）"
 
@@ -311,8 +338,8 @@ def main():
         "neg_dir": os.path.join(repo, "tests", "negative"),
     }
 
-    version = subprocess.run([args.cxx, "--version"], stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
+    version = _run_compat([args.cxx, "--version"], stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE)
     print("编译器: %s" % (version.stdout.splitlines() or ["<unknown>"])[0])
     print("负向用例: %d 项（每项都必须编译失败且命中 NEG-EXPECT）" % len(cases))
     print("")

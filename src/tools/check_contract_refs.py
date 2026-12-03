@@ -27,7 +27,7 @@ def list_tests(repo):
     try:
         out = subprocess.check_output(
             ["git", "-C", os.path.dirname(repo) or ".", "ls-files", repo],
-            text=True, stderr=subprocess.DEVNULL)
+            universal_newlines=True, stderr=subprocess.DEVNULL)
         files = [os.path.join(os.path.dirname(repo), p)
                  for p in out.splitlines() if p]
     except Exception:
@@ -104,9 +104,9 @@ def class_counts(text):
 def check_placeholders(name, text, fails):
     for i, ln in enumerate(text.splitlines(), 1):
         if "{rows_txt}" in ln:
-            fails.append(f"{name}:{i}: 残留占位符 {{rows_txt}}")
+            fails.append("%s:%d: 残留占位符 {rows_txt}" % (name, i))
         elif re.fullmatch(r"\s*\{[a-z][a-z0-9_]*\}\s*", ln):
-            fails.append(f"{name}:{i}: 残留模板占位符 {ln.strip()}")
+            fails.append("%s:%d: 残留模板占位符 %s" % (name, i, ln.strip()))
 
 
 def check_refs(name, text, tests, fails):
@@ -115,14 +115,14 @@ def check_refs(name, text, tests, fails):
         base, names = m.group(1), m.group(2)
         path = tests.get(base) or tests.get(os.path.basename(base))
         if path is None:
-            fails.append(f"{name}: 引用文件不存在 {base}")
+            fails.append("%s: 引用文件不存在 %s" % (name, base))
             continue
         content = open(path, encoding="utf-8", errors="replace").read()
         for n in names.split("/"):
             if not n:
                 continue
             if not re.search(r"\b" + re.escape(n) + r"\b", content):
-                fails.append(f"{name}: {base}:{n} 测试名不存在")
+                fails.append("%s: %s:%s 测试名不存在" % (name, base, n))
 
 
 def check_counts(name, text, fails):
@@ -149,7 +149,7 @@ def check_counts(name, text, fails):
     cnt, rows = class_counts(text)
     actual = (cnt.get("A", 0), cnt.get("B", 0), cnt.get("C", 0), cnt.get("D", 0))
     if rows and actual != claim:
-        fails.append(f"{name}: 自述 {claim} != 表行 {actual}（共 {rows} 行）")
+        fails.append("%s: 自述 %s != 表行 %s（共 %s 行）" % (name, claim, actual, rows))
     return claim, actual, rows
 
 
@@ -164,7 +164,7 @@ def main():
     docs = os.path.join(repo, "..", "docs", "test-contract")
     docs = os.path.normpath(docs)
     if not os.path.isdir(docs):
-        print(f"FAIL: docs/test-contract not found: {docs}")
+        print("FAIL: docs/test-contract not found: %s" % docs)
         return 1
     tests = list_tests(repo)
     mods = set()
@@ -187,12 +187,12 @@ def main():
             info = check_counts(name, text, fails)
             if info:
                 count_info.append((name,) + info)
-    print(f"契约文档校验：{checked} 份（tests 索引 {len(tests)} 文件）")
+    print("契约文档校验：%d 份（tests 索引 %d 文件）" % (checked, len(tests)))
     for name, claim, actual, rows in count_info:
         flag = "OK" if claim == actual else "MISMATCH"
-        print(f"  计数 {name:16s} 自述={claim} 表行={actual} rows={rows} {flag}")
+        print("  计数 %-16s 自述=%s 表行=%s rows=%s %s" % (name, claim, actual, rows, flag))
     if fails:
-        print(f"\nFAIL（{len(fails)} 项）：")
+        print("\nFAIL（%d 项）：" % len(fails))
         for f in fails:
             print("  -", f)
         return 1
