@@ -58,6 +58,18 @@ struct tt_convert_source
   operator int() const;
 };
 
+/* is_convertible 引用目标回归用：转换运算符返回左值引用（C++14 std 语义下
+   仍可从 prvalue 源绑定 Base&，不能被"非 const 左值引用目标"修正误判为假）。 */
+struct tt_convert_to_base_ref
+{
+  operator tt_base &() const;
+};
+
+/* 成员指针边界回归类型（测试类无需真正含对应成员，类型层面即可验证转换序列）。 */
+typedef int tt_base::*tt_member_data_ptr;
+typedef int tt_derived::*tt_derived_member_data_ptr;
+typedef const int tt_base::*tt_const_member_data_ptr;
+
 enum tt_enum
 {
   tt_enum_value = 0
@@ -487,6 +499,108 @@ CXX14_STATIC_ASSERT((!cxx14::is_convertible<void (*)(), void()>::value),
                     conv_function_target_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int *, int[3]>::value),
                     conv_array_target_false_);
+
+/* ───────── is_convertible 引用目标语义回归（P70 差分暴露的真实差异）─────────
+ * 依据 C++14 std::is_convertible 语义：From 为 prvalue 时不能绑定非 const
+ * 左值引用（含 volatile），故以下 5 条必须判假；const T& 可绑定 prvalue，
+ * 用户定义转换返回左值引用、左值引用源到兼容引用目标仍判真。任何回退都会
+ * 使这些编译期断言失败。 */
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_derived_twice, tt_base &>::value),
+  conv_ref_rvalue_derived_twice_to_base_false_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_derived, tt_derived &>::value),
+  conv_ref_rvalue_derived_to_self_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<int, int &>::value),
+                    conv_ref_rvalue_int_to_int_ref_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<int, volatile int &>::value),
+                    conv_ref_rvalue_int_to_volatile_ref_false_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_derived_twice, tt_derived &>::value),
+  conv_ref_rvalue_derived_twice_to_derived_false_);
+
+/* 同族边界：派生类 prvalue、const 源、const/const volatile 引用目标。 */
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<tt_derived, tt_base &>::value),
+                    conv_ref_rvalue_derived_to_base_false_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<int, const volatile int &>::value),
+  conv_ref_rvalue_int_to_const_volatile_ref_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<const int, int &>::value),
+                    conv_ref_const_rvalue_to_mutable_ref_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<const int &, int &>::value),
+                    conv_ref_const_lvalue_to_mutable_ref_false_);
+
+/* 真：const T& 可绑定 prvalue；左值引用源可绑定兼容左值引用；用户定义转换
+   返回左值引用仍合法。 */
+CXX14_STATIC_ASSERT((cxx14::is_convertible<int, const int &>::value),
+                    conv_ref_int_to_const_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_derived &, tt_base &>::value),
+  conv_ref_lvalue_derived_to_base_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_derived_twice &, tt_base &>::value),
+  conv_ref_lvalue_derived_twice_to_base_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_convert_to_base_ref, tt_base &>::value),
+  conv_ref_user_convert_to_base_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_convert_to_base_ref &, tt_base &>::value),
+  conv_ref_user_convert_lvalue_to_base_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_derived, const tt_base &>::value),
+  conv_ref_rvalue_derived_to_const_base_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_derived_twice, const tt_derived &>::value),
+  conv_ref_rvalue_derived_twice_to_const_derived_ref_true_);
+CXX14_STATIC_ASSERT((cxx14::is_convertible<int &, int &>::value),
+                    conv_ref_lvalue_int_to_int_ref_true_);
+
+/* 数组/函数边界：数组右值不能绑定数组左值引用，但可退化为指针；函数表达式
+   在 C++98 中恒为左值，函数左值引用目标判真。 */
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<int[3], int (&)[3]>::value),
+                    conv_ref_array_rvalue_to_array_ref_false_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<int[3], int *&>::value),
+                    conv_ref_array_rvalue_to_ptr_ref_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<int (&)[3], int (&)[3]>::value),
+  conv_ref_array_lvalue_to_array_ref_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<void (*)(), void (&)()>::value),
+                    conv_ref_ptr_to_fn_to_fn_ref_false_);
+CXX14_STATIC_ASSERT((cxx14::is_convertible<void (), void (&)()>::value),
+                    conv_ref_fn_to_fn_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<void (&)(), void (&)()>::value),
+  conv_ref_fn_lvalue_to_fn_ref_true_);
+
+/* 成员指针边界：prvalue 不能绑定非 const 左值引用；可加 const 引用绑定；
+   基类成员指针可转派生类成员指针（反向不可）。 */
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_member_data_ptr, tt_member_data_ptr &>::value),
+  conv_ref_member_ptr_to_member_ptr_ref_false_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_derived_member_data_ptr,
+                          tt_member_data_ptr>::value),
+  conv_ref_derived_member_ptr_to_base_false_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<tt_derived_member_data_ptr,
+                          tt_member_data_ptr &>::value),
+  conv_ref_derived_member_ptr_to_base_ref_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_member_data_ptr,
+                         tt_member_data_ptr const &>::value),
+  conv_ref_member_ptr_to_const_member_ptr_ref_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_member_data_ptr,
+                         tt_derived_member_data_ptr>::value),
+  conv_ref_member_ptr_base_to_derived_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_member_data_ptr,
+                         tt_const_member_data_ptr>::value),
+  conv_ref_member_ptr_add_const_pointee_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_member_data_ptr &,
+                         tt_member_data_ptr &>::value),
+  conv_ref_member_ptr_lvalue_to_member_ptr_ref_true_);
 
 /* 假：非 void 不能转换为 void；void 之间为真。 */
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int, void>::value),
