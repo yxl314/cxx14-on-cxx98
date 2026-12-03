@@ -2583,8 +2583,8 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         _M_initialize_dispatch(_InputIterator __first, _InputIterator __last,
 			       false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
 	  _M_range_initialize(__first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 
@@ -2648,8 +2648,8 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         _M_assign_dispatch(_InputIterator __first, _InputIterator __last,
 			   false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
 	  _M_assign_aux(__first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 
@@ -2734,8 +2734,8 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 			   _InputIterator __first, _InputIterator __last,
 			   false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
           _M_range_insert_aux(__pos, __first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 

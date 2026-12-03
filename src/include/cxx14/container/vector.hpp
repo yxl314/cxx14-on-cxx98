@@ -1947,8 +1947,8 @@ __vector_shrink_to_fit(_Vector &__v)
         _M_initialize_dispatch(_InputIterator __first, _InputIterator __last,
 			       cxx14::false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
 	  _M_range_initialize(__first, __last, _IterCategory());
 	}
 
@@ -2014,8 +2014,8 @@ __vector_shrink_to_fit(_Vector &__v)
         _M_assign_dispatch(_InputIterator __first, _InputIterator __last,
 			   cxx14::false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
 	  _M_assign_aux(__first, __last, _IterCategory());
 	}
 
@@ -2054,8 +2054,8 @@ __vector_shrink_to_fit(_Vector &__v)
         _M_insert_dispatch(iterator __pos, _InputIterator __first,
 			   _InputIterator __last, cxx14::false_type)
         {
-	  typedef typename cxx14::iterator_traits<_InputIterator>::
-	    iterator_category _IterCategory;
+	  typedef typename cxx14::__iterator_category_of<_InputIterator>::
+	    type _IterCategory;
 	  _M_range_insert(__pos, __first, __last, _IterCategory());
 	}
 

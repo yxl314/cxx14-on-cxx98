@@ -49,6 +49,7 @@
 #define _CXX14_ITERATOR_ITERATOR_HPP 1
 
 #include <cstddef>
+#include <iterator>
 #include <ios>
 #include <istream>
 #include <ostream>
@@ -200,14 +201,51 @@ __addressof(_Tp &__r)
       typedef const _Tp&                  reference;
     };
 
+  namespace iterator_detail
+  {
+  // 正向互操作（BUG-CONTAINER-SEQ-001 / BUG-ALGORITHM-001 统一修法）：
+  // 宿主 std 迭代器（std::vector/list/deque/istream_iterator 等）的
+  // iterator_category 是 ::std::*_iterator_tag，与本库 tag 是两套不同类型；
+  // 本库算法/容器的 tag 分派只认 cxx14::*_iterator_tag，故在"取类别"这一步
+  // 把宿主 tag 归一到本库 tag。非 std tag（本库 tag、用户自定义派生 tag）
+  // 原样保留，不影响既有行为。
+  //
+  // 本库 tag 自身仍保持 cxx14::*_iterator_tag 不变；反向不兼容（宿主
+  // std::distance/advance/copy 按 std tag 分派，无法接受本库迭代器）是 C++98
+  // 语言级 B 类边界，不在本兼容层处理（详见 docs/test-contract/iterator.md §6）。
+  template<typename _Tag> struct __host_iterator_tag { typedef _Tag type; };
+  template<> struct __host_iterator_tag< ::std::input_iterator_tag>
+  { typedef ::cxx14::input_iterator_tag type; };
+  template<> struct __host_iterator_tag< ::std::output_iterator_tag>
+  { typedef ::cxx14::output_iterator_tag type; };
+  template<> struct __host_iterator_tag< ::std::forward_iterator_tag>
+  { typedef ::cxx14::forward_iterator_tag type; };
+  template<> struct __host_iterator_tag< ::std::bidirectional_iterator_tag>
+  { typedef ::cxx14::bidirectional_iterator_tag type; };
+  template<> struct __host_iterator_tag< ::std::random_access_iterator_tag>
+  { typedef ::cxx14::random_access_iterator_tag type; };
+  } // namespace iterator_detail
+
+  /** 迭代器类别（宿主 tag 归一后）：
+      算法/容器的 tag 分派请使用本 trait，不要直接写
+      iterator_traits<_Iter>::iterator_category（后者可能是 ::std tag）。 */
+  template<typename _Iter>
+    struct __iterator_category_of
+    {
+      typedef typename iterator_detail::__host_iterator_tag<
+	typename iterator_traits<_Iter>::iterator_category>::type type;
+    };
+
   /**
    *  This function is not a part of the C++ standard but is syntactic
    *  sugar for internal library use only.
+   *  cxx14 适配：返回**归一后**的类别 tag（宿主 std tag → 本库 tag），
+   *  使算法/容器的 tag 分派同时接受宿主 std 迭代器与本库迭代器。
   */
   template<typename _Iter>
-    inline typename iterator_traits<_Iter>::iterator_category
+    inline typename __iterator_category_of<_Iter>::type
     __iterator_category(const _Iter&)
-    { return typename iterator_traits<_Iter>::iterator_category(); }
+    { return typename __iterator_category_of<_Iter>::type(); }
 
 // ---------------------------------------------------------------------------
 // 2. distance / advance / next / prev（GCC: bits/stl_iterator_base_funcs.h）
