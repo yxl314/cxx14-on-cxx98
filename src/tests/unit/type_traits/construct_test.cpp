@@ -108,7 +108,9 @@ TEST(TypeTraitsConstruct, IsConstructible)
 	EXPECT_TRUE((cxx14::is_constructible<int>::value));
 	EXPECT_TRUE((cxx14::is_constructible<int, int>::value));
 	EXPECT_FALSE((cxx14::is_constructible<int, int, int>::value));
-	EXPECT_TRUE((cxx14::is_constructible<ct_user_ctor, int>::value));
+	/* static_cast<bool>：探针值类型为匿名 enum，旧 gtest1.8 不能隐式转换（task-161）。 */
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_constructible<ct_user_ctor, int>::value)));
 	EXPECT_FALSE((cxx14::is_constructible<ct_user_ctor>::value));
 	EXPECT_TRUE((cxx14::is_constructible<ct_pod>::value));
 	EXPECT_FALSE((cxx14::is_constructible<ct_abstract>::value));
@@ -141,8 +143,10 @@ TEST(TypeTraitsConstruct, IsAssignable)
 	EXPECT_FALSE((cxx14::is_copy_assignable<ct_const_member>::value));
 	EXPECT_FALSE((cxx14::is_copy_assignable<ct_ref_member>::value));
 #else
-	EXPECT_TRUE((cxx14::is_copy_assignable<ct_const_member>::value));
-	EXPECT_TRUE((cxx14::is_copy_assignable<ct_ref_member>::value));
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_copy_assignable<ct_const_member>::value)));
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_copy_assignable<ct_ref_member>::value)));
 #endif
 	EXPECT_TRUE((cxx14::is_copy_assignable<ct_const_member>::value)
 		== (cxx14::is_assignable<ct_const_member &,

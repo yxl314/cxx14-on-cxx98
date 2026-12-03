@@ -473,8 +473,12 @@ TEST(UtilityPair, TraitsConstraints)
 	 * pair<int,int> 正是该形态 → 近似判 0。近似档按登记口径断言，现代档仍判 1。 */
 	EXPECT_FALSE((cxx14::is_default_constructible<PII>::value));
 #endif
-	EXPECT_TRUE((cxx14::is_assignable<PII &, const PII &>::value));
-	EXPECT_TRUE((cxx14::is_assignable<PII &, const cxx14::pair<long, long> &>::value));
+	/* static_cast<bool>：is_assignable 部分特化继承的探针值是匿名 enum（b56fa35），
+	 * g++4.4.7+gtest1.8 不能隐式转 AssertionResult（task-161）。 */
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_assignable<PII &, const PII &>::value)));
+	EXPECT_TRUE(static_cast<bool>((
+	    cxx14::is_assignable<PII &, const cxx14::pair<long, long> &>::value)));
 
 	/* 元素不可拷贝 / const 元素不可赋值（std C++14 _PCC 约束语义）。
 	   近似档精度随编译器而变（契约 type_traits §2.2 B 类边界）：
@@ -488,8 +492,10 @@ TEST(UtilityPair, TraitsConstraints)
 #elif defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
 	/* GCC 4.4 近似档登记假阳性（type_traits §2.2；task-140 centos6 实测） */
 	EXPECT_TRUE((cxx14::is_copy_constructible<PNC>::value));
-	EXPECT_TRUE((cxx14::is_assignable<PCI &, const PII &>::value));
-	EXPECT_TRUE((cxx14::is_assignable<PCI &, const PCI &>::value));
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_assignable<PCI &, const PII &>::value)));
+	EXPECT_TRUE(static_cast<bool>(
+	    (cxx14::is_assignable<PCI &, const PCI &>::value)));
 #else
 	/* g++5.4 近似档：保持 false（task-137 ubuntu16 实测） */
 	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));

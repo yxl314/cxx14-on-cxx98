@@ -43,8 +43,14 @@ static const TUPLE_CORE_CASE kCases[] = {
     TUPLE_CORE_CASE(ref_write, tuple_core_ref_write())
     TUPLE_CORE_CASE(const_element, tuple_core_const_element())
     TUPLE_CORE_CASE(empty_size, tuple_core_empty_size())
+#if !defined(_MSC_VER)
+  /* task-162（D 类平台特性）：C++14 不要求 tuple 应用 EBO，sizeof(tuple) 是
+   * 实现定义。libstdc++/libc++ 应用 EBO（与 cxx14 同为 1），MSVC STL 不应用
+   * （0）→ 这两项只在应用 EBO 的实现上做跨实现差分。用 _MSC_VER 能力门控
+   * （不硬编码版本号）；GCC/Clang 严格差分保留。 */
     TUPLE_CORE_CASE(ebo_tuple_int, tuple_core_ebo_tuple_int())
     TUPLE_CORE_CASE(ebo_empty_int, tuple_core_ebo_empty_int())
+#endif
     TUPLE_CORE_CASE(make_literal, tuple_core_make_literal())
     TUPLE_CORE_CASE(make_array, tuple_core_make_array())
     TUPLE_CORE_CASE(make_ref_decay, tuple_core_make_ref_decay())

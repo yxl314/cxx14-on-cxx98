@@ -305,10 +305,12 @@ TEST(FunctionalFunction, ConstructorSfinaeConstraint)
 {
   // C++14 [func.wrap.func.con]/1：模板构造只在 Lvalue-Callable 时参与重载
   // 决议（否则 SFINAE 拒绝，is_constructible 为 false）。
-  EXPECT_TRUE(
-      (cxx14::is_constructible<cxx14::function<int(int)>, fntest::fun1>::value));
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(int)>,
-                                       int (*)(int)>::value));
+  /* 显式 static_cast<bool>：探针值类型是匿名 enum（b56fa35 修 -O0 ODR 引入）；
+   * g++4.4.7 自带的 gtest 1.8 无法把匿名 enum 隐式转 AssertionResult（task-161）。 */
+  EXPECT_TRUE(static_cast<bool>(
+      (cxx14::is_constructible<cxx14::function<int(int)>, fntest::fun1>::value)));
+  EXPECT_TRUE(static_cast<bool>((
+      cxx14::is_constructible<cxx14::function<int(int)>, int (*)(int)>::value)));
 
   // 已知缺陷（reports/test-found-bugs.md TB-FUNCTIONAL-01）：不可调用体与
   // 返回类型不兼容的函数指针当前被接受（应 false）——两条断言保持红色，
