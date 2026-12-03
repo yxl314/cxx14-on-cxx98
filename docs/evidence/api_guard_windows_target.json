@@ -1,0 +1,1573 @@
+{
+ "version": 1,
+ "generated_by": "api_guard",
+ "rules": "/tmp/platform-team/p101/config/api_rules.json",
+ "platform": "windows",
+ "compile_db": "/tmp/p101-win-compile_commands.json",
+ "tu_mode": "umbrella",
+ "rules_total": 8,
+ "hits": 105,
+ "owned": 105,
+ "violations": 0,
+ "uncovered_platform_rules": [],
+ "details": [
+  {
+   "rule": "os_clock_direct",
+   "query": "gettimeofday",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/clock.hpp",
+   "line": 101,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "平台时钟调用只允许出现在 detail/platform/os/** 后端；公共头/支撑层应消费 chrono 或 os/backend.hpp 薄入口"
+  },
+  {
+   "rule": "os_clock_direct",
+   "query": "gettimeofday",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/clock.hpp",
+   "line": 123,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "平台时钟调用只允许出现在 detail/platform/os/** 后端；公共头/支撑层应消费 chrono 或 os/backend.hpp 薄入口"
+  },
+  {
+   "rule": "os_clock_direct",
+   "query": "clock_gettime",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/clock.hpp",
+   "line": 141,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "平台时钟调用只允许出现在 detail/platform/os/** 后端；公共头/支撑层应消费 chrono 或 os/backend.hpp 薄入口"
+  },
+  {
+   "rule": "os_clock_direct",
+   "query": "clock_gettime",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/clock.hpp",
+   "line": 155,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "平台时钟调用只允许出现在 detail/platform/os/** 后端；公共头/支撑层应消费 chrono 或 os/backend.hpp 薄入口"
+  },
+  {
+   "rule": "os_clock_direct",
+   "query": "nanosleep",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/thread_ops.hpp",
+   "line": 115,
+   "col": 12,
+   "owned": true,
+   "expansions": [],
+   "reason": "平台时钟调用只允许出现在 detail/platform/os/** 后端；公共头/支撑层应消费 chrono 或 os/backend.hpp 薄入口"
+  },
+  {
+   "rule": "abi_cxa_direct",
+   "query": "__cxa_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/abi/itanium.hpp",
+   "line": 386,
+   "col": 7,
+   "owned": true,
+   "expansions": [],
+   "reason": "异常 ABI 原语调用只允许出现在 detail/platform/abi/** 后端；select/ 只做 platform_id 分发，公共头不得直连 __cxa_*"
+  },
+  {
+   "rule": "backend_clock_direct",
+   "query": "now_*_ns",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/chrono/chrono.hpp",
+   "line": 944,
+   "col": 2,
+   "owned": true,
+   "expansions": [],
+   "reason": "后端时钟只允许 os/** 后端、concurrency_backend 适配层、atomic_futex 等待路径与 chrono 模块消费；公开定时锁不得直连"
+  },
+  {
+   "rule": "backend_clock_direct",
+   "query": "now_*_ns",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/chrono/chrono.hpp",
+   "line": 953,
+   "col": 2,
+   "owned": true,
+   "expansions": [],
+   "reason": "后端时钟只允许 os/** 后端、concurrency_backend 适配层、atomic_futex 等待路径与 chrono 模块消费；公开定时锁不得直连"
+  },
+  {
+   "rule": "backend_clock_direct",
+   "query": "now_*_ns",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/atomic/atomic_futex.hpp",
+   "line": 316,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "后端时钟只允许 os/** 后端、concurrency_backend 适配层、atomic_futex 等待路径与 chrono 模块消费；公开定时锁不得直连"
+  },
+  {
+   "rule": "backend_clock_direct",
+   "query": "now_*_ns",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 304,
+   "col": 42,
+   "owned": true,
+   "expansions": [],
+   "reason": "后端时钟只允许 os/** 后端、concurrency_backend 适配层、atomic_futex 等待路径与 chrono 模块消费；公开定时锁不得直连"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 202,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 207,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 212,
+   "col": 16,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 217,
+   "col": 6,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 226,
+   "col": 16,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 233,
+   "col": 6,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 238,
+   "col": 6,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 252,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 253,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 254,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 261,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 262,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/wait_address.hpp",
+   "line": 263,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 88,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 94,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 100,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 106,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 112,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 125,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 133,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 139,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 145,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 151,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 158,
+   "col": 18,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 165,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 174,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 183,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 223,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 234,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 249,
+   "col": 26,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 251,
+   "col": 21,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 254,
+   "col": 21,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 256,
+   "col": 21,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 299,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 305,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 311,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 317,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 324,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 337,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 364,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 372,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 380,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 388,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 396,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 404,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 412,
+   "col": 25,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 428,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "pthread_direct",
+   "query": "pthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 435,
+   "col": 23,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+     "line": 76,
+     "col": 28,
+     "macro": "CXX14_GTHRW_",
+     "owned": true
+    }
+   ],
+   "reason": "POSIX 线程原语只允许出现在 detail/platform/os/** 后端与 concurrency 薄适配层；其余代码走 cxx14::concurrency 接口"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 266,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 272,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 280,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 287,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 293,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/posix/gthread.hpp",
+   "line": 331,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 127,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 133,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 162,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 168,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 174,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 189,
+   "col": 13,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 207,
+   "col": 13,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 224,
+   "col": 5,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 247,
+   "col": 13,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/concurrency_backend.hpp",
+   "line": 278,
+   "col": 13,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/thread_ops.hpp",
+   "line": 149,
+   "col": 12,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 38,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 40,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 42,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 44,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 46,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 48,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 52,
+   "col": 3,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 54,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 56,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 58,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 61,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 65,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 67,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 69,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 71,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 75,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 77,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 79,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 81,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 83,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 85,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 87,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 91,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 93,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 95,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 97,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 99,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "gthread_direct",
+   "query": "__gthread_*",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/native_ops.hpp",
+   "line": 101,
+   "col": 10,
+   "owned": true,
+   "expansions": [],
+   "reason": "GCC gthr 内部 C API 只允许平台线程后端与 gthread 薄转发层；其它位置一律违规"
+  },
+  {
+   "rule": "raw_builtin_abort",
+   "query": "__builtin_abort",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/error/exception.hpp",
+   "line": 300,
+   "col": 3,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/compiler/builtins.hpp",
+     "line": 143,
+     "col": 32,
+     "macro": "CXX14_BUILTIN_ABORT",
+     "owned": true
+    }
+   ],
+   "reason": "编译器内建必须经平台收口宏（如 CXX14_BUILTIN_ABORT()）调用；直接调用或非平台 owner 宏展开即违规（平台宏展开归属按 AST expanded-from 位置判定）"
+  },
+  {
+   "rule": "raw_builtin_abort",
+   "query": "__builtin_abort",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/container/list.hpp",
+   "line": 2185,
+   "col": 4,
+   "owned": true,
+   "expansions": [
+    {
+     "file": "cxx14/detail/platform/compiler/builtins.hpp",
+     "line": 143,
+     "col": 32,
+     "macro": "CXX14_BUILTIN_ABORT",
+     "owned": true
+    }
+   ],
+   "reason": "编译器内建必须经平台收口宏（如 CXX14_BUILTIN_ABORT()）调用；直接调用或非平台 owner 宏展开即违规（平台宏展开归属按 AST expanded-from 位置判定）"
+  }
+ ],
+ "violation_details": [],
+ "status": "PASS"
+}
