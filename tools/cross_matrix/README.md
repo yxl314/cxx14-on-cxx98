@@ -110,7 +110,26 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 （如 `--exclude` 文件不存在）。`run_group.py`：`0` 全 PASS、`1` 有失败、
 `2` 环境/参数错误。
 
-## 5. 已知边界（最终矩阵前需确认）
+## 5. 清单与执行器一致性（matrix_plan）
+
+`tools/cross_matrix/matrix_plan.json` / `matrix_plan.md` 是 92 组有效矩阵的
+执行清单，已按当前执行器（P37 起：`drive_matrix.sh` 在目标机统一用
+`run_group.py` 逐组单进程编译+运行；**不使用 CMake/ctest**；MSVC 2 组由
+`tools/msvc/run_matrix.sh` 单列）对齐：
+
+- 92 组命令均为 `run_group.py --opt <Debug|O1|O2|O3> --extra-flags <位宽flags> --jobs 1 ...`；
+  优化档显式走 `--opt`（真实 flags 记录进 JSON），不再用 `--extra-flags` 传 `-O*`；
+- 每台机器用 `/tmp/cxx14-matrix-<host>.lock`，`flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600}`
+  （默认 21600 s，超时 exit 75），串行证据写 `serial.log` / `<host>.log`；
+- `run_group.py` 恒单进程（`--jobs` 为兼容参数，默认 1）；honor 只允许 2 核
+  （drive 导出 `CMAKE_BUILD_PARALLEL_LEVEL=2`/`MAKEFLAGS=-j2` 策略口径）；
+- MSVC 2 组单列，命令为 `run_matrix.sh --arch {x64,x86} --out ...`，机器锁与 92 组隔离。
+
+```bash
+python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命令模板与执行器参数一致性
+```
+
+## 6. 已知边界（最终矩阵前需确认）
 
 - P28 预检排除清单尚未产出：未提供 `--exclude` 时驱动只按组表执行，`--dry-run`
   会把“组表未列”的组合数（如 macOS 32 位 ×4、Win 除 clang32 ×4 = 12）单独报出，
