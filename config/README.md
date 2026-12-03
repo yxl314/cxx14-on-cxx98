@@ -112,7 +112,7 @@ cxx_ci    -c config/ci-el6.toml --check-config
 |---|---|---|---|---|
 | 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | 历史：ctest 全绿（非当前） | 历史：8 项全执行（asan/ubsan/debug BUILT，asan-test/ubsan-test PASS；compat/cpd 数值为历史基线记录，基线机制已删除） | 历史：全局排版已落地 | 工具主环境 |
 | Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | 历史：CMake Release 构建 + ctest；**Windows 并发测试已取消跳过并真实接入（win32-emulation/兼容层 PASS 单列，不计入公开矩阵通过）** | 历史：可跑 `--check-config`；asan/ubsan 在 Windows 无等价工具，不得当 PASS | 历史：clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
-| el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake3 3.6.1） | ❌ 原生 CMake 路径不可用（cmake 3.6 无 `-S/-B` 且低于 3.16）；✅ 用 `config/ci-el6.toml` 驱动 `el6_ci.py` | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
+| el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake 2.8.12.2 / cmake3 3.6.1） | ✅ CMake 2.8.12/3.6.1 可 configure/build 工程与测试（最低要求 2.8.12；无 `-S/-B`，用 `mkdir build && cmake ..`）；`config/ci-el6.toml` 仍作为统一门禁入口 | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
 
 > 上表能力矩阵是旧布局/零容忍整改前的**历史实测记录，非当前基线**；“ctest 全绿/asan-test PASS”
 > 等只代表当时结果，**不得引用为当前通过依据**。当前 main 处于零容忍整改期，白名单/allowlist/

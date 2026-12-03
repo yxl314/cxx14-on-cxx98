@@ -6,9 +6,9 @@
 // 这里不写任何 cxx14:: 用法，方便读者按域阅读。
 //
 // 编译口径（任选其一，均要求纯 C++98）：
-//   * CMake 独立工程：cmake -S example -B build-example
-//                      cmake --build build-example -j
-//                      ./build-example/cxx14_example
+//   * CMake 独立工程（兼容 CMake 2.8.12 起）：
+//       cd example && mkdir -p build-example && cd build-example
+//       cmake .. && cmake --build . -j && ./cxx14_example
 //   * 直接编译（不依赖 CMake）：
 //       g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp
 //           src/src/libs.cpp -o /tmp/cxx14_example && /tmp/cxx14_example

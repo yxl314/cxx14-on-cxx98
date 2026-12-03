@@ -65,16 +65,19 @@ POSIX 上 `python3 src/tools/guards/run_all.py` 为 **PASS 8 / FAIL 1**，唯一
 构建与运行（两种方式等价）：
 
 ```bash
-# 方式一：CMake 独立示例工程
-cmake -S example -B build-example
-cmake --build build-example -j
-./build-example/cxx14_example
+# 方式一：CMake 独立示例工程（兼容 CMake 2.8.12 起）
+cd example
+mkdir -p build-example && cd build-example
+cmake ..
+cmake --build . -j
+./cxx14_example
 
 # 方式二：直接编译（不依赖 CMake）
 g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tmp/cxx14_example
 /tmp/cxx14_example
 ```
 
+CMake 最低版本为 **2.8.12**；老版本不支持 `cmake -S/-B`，按上面的 `cmake ..` 写法。
 示例要求：纯 C++98、`-Wall -Wextra -pedantic` 0 警告、运行 < 2 秒、输出确定性
 （无随机/地址/时间戳；同一次编译产物两次运行逐字节一致）。
 
@@ -194,7 +197,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 |---|---|
 | `config/ci.toml` | cxx-ci：clean → configure → build → **test（ctest 驱动 gtest 用例 + 门禁）** |
 | `config/audit.toml` | cxx-audit 全量：compat / tidy（11 组）/ cpd / asan / ubsan / debug / asan-test / ubsan-test（ctest 驱动 gtest 用例；`target` 为 gtest 可执行目标） |
-| `config/ci-el6.toml` | el6 适配器：把 `src/tools/el6_ci.py` 接入统一入口（el6 的 cmake3 3.6 低于工程要求 3.16） |
+| `config/ci-el6.toml` | el6 适配器：把 `src/tools/el6_ci.py` 接入统一入口（工程 CMake 最低已降到 2.8.12，el6 的 cmake 2.8.12/cmake3 3.6 可构建；适配器仍保留作为统一入口） |
 | `config/standardize.toml` + `config/clang-format` + `config/clang-tidy` | 排版/命名口径 = **C++ 标准库（GCC/libstdc++）风格**；tidy 只报告（`tidy_apply=false`）；最新版 `--rename` 模式未启用 |
 | `config/README.md` | 配置速查（含测试布局约定与 target 说明） |
 
@@ -278,8 +281,8 @@ vendored 在 `src/third_party/googletest`，由 CMake 编译，无外部依赖�
 
 ```bash
 # 本机 / Windows（CMake 用户视角）
-cmake -S src -B build && cmake --build build -j
-ctest --test-dir build --output-on-failure        # gtest 用例 + gcc/negative/layout/std_deps/module/cross 门禁
+mkdir -p build && cd build && cmake ../src && cmake --build . -j
+ctest --output-on-failure        # gtest 用例 + gcc/negative/layout/std_deps/module/cross 门禁
 python3 src/tools/port_audit.py                   # 智能指针保真审计（结构 4/4，保留率 59.7%~84.3%）
 python3 src/tools/port_audit_container.py --repo .  # 容器保真审计（去注释/空行后同源度，51 模块）
 python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试集（历史口径快照：137 项，PASS 71 / FAIL-LIB 0 / SKIP 32+34；当前以重跑为准）

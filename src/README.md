@@ -117,9 +117,16 @@ cxx14::shared_ptr<int> l = w.lock();
 ## 构建与测试
 
 ```bash
-cmake -S src -B build
-cmake --build build -j
-ctest --test-dir build --output-on-failure
+mkdir -p build && cd build
+cmake ../src
+cmake --build . -j
+ctest --output-on-failure
+```
+
+CMake 最低版本为 **2.8.12**（CentOS6 的 cmake 2.8.12.2、Ubuntu16 的 3.5.1 与现代 CMake 均已验证）；
+老 CMake 不支持 `cmake -S/-B`，请使用上面的 `mkdir build && cd build && cmake ../src` 写法。
+
+```bash
 ```
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
