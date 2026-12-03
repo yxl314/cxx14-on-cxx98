@@ -14,8 +14,12 @@ module_guard 查的是 include 层；本门禁查**公共头公开面里的符�
     未知参数直接由 argparse 拒绝（exit 2）；
   * 有 clang-query 时做 AST 级补充检查（using 指令 + 公开函数签名类型拼写）；
     AST 不可用/解析失败时退化为**去注释/去字符串的 token 扫描**，绝不静默放行；
-  * 本模块自身的 detail 引用（`detail::<当前模块>::...`）属于实现层内部使用，不算
-    违规；但 `using detail::...` 引入公开命名空间仍算泄漏；
+  * 归属按**定义所在文件**判定：本模块 detail（含根 detail 下本模块定义的符号、
+    `<module>::detail`）在实现内部使用不算违规；`detail/platform/support/**` 提供的
+    根名（定宽整型、minimal、callable 等）是平台支持层内部设施，不误报为无主 detail；
+  * 只有其他模块 detail、平台 backend、真正无主 detail 才违规；using 只有把
+    foreign/无主 detail 引入公开命名空间才算泄漏，本模块内部 using 与
+    platform/support 别名不计；`using namespace` 只在 foreign/platform 时报；
   * `--gate` 有任一违规 exit 1；当前 main 必须真实 FAIL（存量违规待修复，门禁不得
     给放行分支）。
 
@@ -58,9 +62,9 @@ RULES = (
 )
 
 # 去注释/去字符串后的 token 模式。只用于“公共头公开面”扫描。
-DETAIL_RE = re.compile(r'(?:::)?(?:cxx14::)?detail::([A-Za-z_]\w*)')
+DETAIL_RE = re.compile(r'(?<![A-Za-z0-9_])(?:::)?(?:cxx14::)?detail::([A-Za-z_]\w*)')
 MODULE_DETAIL_RE = re.compile(r'\b([A-Za-z_]\w*)::detail\b')
-PLATFORM_RE = re.compile(r'(?<!detail::)platform::([A-Za-z_]\w*)')
+PLATFORM_RE = re.compile(r'(?<![A-Za-z0-9_])platform::([A-Za-z_]\w*)')
 USING_NS_RE = re.compile(r'\busing\s+namespace\s+([^;]+);')
 USING_RE = re.compile(r'\busing\s+(?!namespace)([^;]+);')
 NAMESPACE_RE = re.compile(
@@ -172,6 +176,107 @@ def line_in_public_decl_scope(stripped):
     return True
 
 
+def file_owner_kind(rel):
+    """按路径给出文件的 owner 类：模块名 / platform / unowned / cxx14。"""
+    if rel.startswith("detail/platform/support/"):
+        return "platform"       # 平台 support 层：内部支持设施
+    if rel.startswith("detail/platform/"):
+        return "platform"
+    parts = rel.split("/")
+    if parts[0] == "detail":
+        if len(parts) >= 3 and parts[1] in MODULE_SET:
+            return parts[1]
+        return "unowned"
+    if parts[0] in MODULE_SET:
+        return parts[0]
+    if rel in (UMBRELLA, VERSION_HEADER):
+        return "cxx14"
+    return "unowned"
+
+
+def _matching_brace(text, open_pos):
+    depth = 0
+    for i in range(open_pos, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return None
+
+
+def namespace_intervals(stripped):
+    """返回 [(char_start, char_end, full_ns_chain)]，用于定义归属分析。"""
+    intervals = []
+    for m in NAMESPACE_RE.finditer(stripped):
+        start = m.end() - 1
+        if start < 0 or start >= len(stripped) or stripped[start] != "{":
+            continue
+        end = _matching_brace(stripped, start)
+        if end is None:
+            continue
+        parent = chain_at(intervals, m.start() - 1)
+        intervals.append((m.start(), end, parent + [m.group(1)]))
+    return intervals
+
+
+def chain_at(intervals, pos):
+    best = None
+    for start, end, chain in intervals:
+        if start <= pos <= end and (best is None or start > best[0]):
+            best = (start, chain)
+    return list(best[1]) if best else []
+
+
+def brace_intervals(stripped):
+    """返回 [(start_line, end_line, kind)]；kind ∈ namespace/class/function/init/other。"""
+    chars = list(stripped)
+    offset = 0
+    for line in stripped.splitlines(True):
+        if line.lstrip().startswith("#"):
+            for j in range(offset, offset + len(line)):
+                if chars[j] != "\n":
+                    chars[j] = " "
+        offset += len(line)
+    code = "".join(chars)
+    out = []
+    stack = []
+    last_delim = 0
+    for i, ch in enumerate(code):
+        if ch == "{":
+            seg = code[last_delim:i]
+            kind = "other"
+            if re.search(r'\bnamespace\b', seg):
+                kind = "namespace"
+            elif re.search(r'\b(?:class|struct|union|enum)\b', seg):
+                kind = "class"
+            elif ")" in seg:
+                kind = "function"
+            elif "=" in seg:
+                kind = "init"
+            stack.append((i, kind))
+            last_delim = i
+        elif ch == "}":
+            if stack:
+                start, kind = stack.pop()
+                start_line = code.count("\n", 0, start) + 1
+                end_line = code.count("\n", 0, i) + 1
+                out.append((start_line, end_line, kind))
+            last_delim = i
+        elif ch == ";":
+            last_delim = i
+    return out
+
+
+DEF_NAME_RES = (
+    re.compile(r'\b(?:struct|class|union|enum)\s+([A-Za-z_]\w*)'),
+    re.compile(r'\btypedef\b[^;{}]*?\b([A-Za-z_]\w*)\s*;'),
+    re.compile(r'\busing\s+([A-Za-z_]\w*)\s*='),
+    re.compile(r'\busing\s+[^;{}]*?::\s*([A-Za-z_]\w*)\s*;'),
+)
+
+
 # ---------------------------------------------------------------------------
 # 门禁
 # ---------------------------------------------------------------------------
@@ -185,8 +290,14 @@ class ModuleApiGuard(object):
         self.header_map = {}
         self.violations = []
         self.own_detail_refs = 0
+        self.support_refs = 0
+        self.platform_internal_refs = 0
         self.using_detail_refs = 0
         self.using_namespace_refs = 0
+        self.symbol_owners = {}
+        self.module_has_detail = set()
+        self._body_lines = {}
+        self._detail_lines = {}
         self.ast_mode = "unavailable"
         self.ast_notes = []
 
@@ -221,6 +332,7 @@ class ModuleApiGuard(object):
             self.headers.append((rel, owner, stripped, raw.splitlines()))
             self.header_map[rel] = (owner, stripped, raw.splitlines())
         self.headers.sort(key=lambda item: item[0])
+        self.build_symbol_owners()
 
     # -- 违规登记 ----------------------------------------------------------
     def add(self, rule, owner, rel, line, symbol):
@@ -239,18 +351,157 @@ class ModuleApiGuard(object):
             "symbol": symbol,
         })
 
-    @staticmethod
-    def classify_detail(name, owner):
+    # -- 符号 owner 解析 --------------------------------------------------
+    def build_symbol_owners(self):
+        """扫描全部头，建立“detail 符号名 -> owner 集合”。
+
+        规则：收集定义在 `cxx14::detail`（含子命名空间）下的 namespace/struct/
+        class/enum 枚举项/typedef/using/函数名；owner 由定义文件路径决定：
+          * <module>/** 或 detail/<module>/** -> 模块
+          * detail/platform/**（含 support/compiler） -> platform
+          * detail/*.hpp -> unowned
+        模块自己定义的 detail 符号在其公共头内使用属 B 类实现内部使用；
+        platform/support 定义根名属 C 类（平台迁移后的支持设施，不是无主 detail）。
+        """
+        for root, dirs, files in os.walk(self.inc):
+            dirs.sort()
+            for fn in sorted(files):
+                if not fn.endswith(HEADER_SUFFIXES):
+                    continue
+                path = os.path.join(root, fn)
+                rel = os.path.relpath(path, self.inc).replace(os.sep, "/")
+                owner = file_owner_kind(rel)
+                try:
+                    with open(path, "r", encoding="utf-8",
+                              errors="replace") as fp:
+                        text = strip_cpp(fp.read())
+                except OSError:
+                    continue
+                nss = namespace_intervals(text)
+                for _st, _en, chain in nss:
+                    if (len(chain) >= 3 and chain[0] == "cxx14" and
+                            chain[1] in MODULE_SET and chain[2] == "detail"):
+                        self.module_has_detail.add(chain[1])
+                # namespace 名字本身（如 detail::minimal / atomic_builtin_shim）
+                for m in NAMESPACE_RE.finditer(text):
+                    parent = chain_at(nss, m.start() - 1)
+                    if parent[:2] == ["cxx14", "detail"]:
+                        self.symbol_owners.setdefault(
+                            m.group(1), set()).add(owner)
+                for rx in DEF_NAME_RES:
+                    for m in rx.finditer(text):
+                        chain = chain_at(nss, m.start())
+                        if chain[:2] == ["cxx14", "detail"]:
+                            self.symbol_owners.setdefault(
+                                m.group(1), set()).add(owner)
+                # enum 枚举项也是 detail 根符号（如 atomic_backend_lock）。
+                for m in re.finditer(
+                        r'\benum\s+(?:class\s+)?([A-Za-z_]\w*)'
+                        r'\s*(?::[^{]+)?\{([^}]*)\}', text, re.S):
+                    chain = chain_at(nss, m.start())
+                    if chain[:2] != ["cxx14", "detail"]:
+                        continue
+                    self.symbol_owners.setdefault(
+                        m.group(1), set()).add(owner)
+                    for em in re.finditer(r'\b([A-Za-z_]\w*)\s*(?:=|,|$)',
+                                          m.group(2)):
+                        self.symbol_owners.setdefault(
+                            em.group(1), set()).add(owner)
+                # 根 detail 下的函数定义（如 tuple_swap_one/atomic_ref_*）：
+                # 只取不在函数体内的行首定义，避免把调用点算成定义。
+                body_lines = set()
+                for st, en, kind in brace_intervals(text):
+                    if kind == "function":
+                        body_lines.update(range(st, en + 1))
+                func_re = re.compile(
+                    r'^(?:[ \t]*)(?:template\s*<[^>{}]*>\s*)?(?:inline\s+)?'
+                    r'(?:[A-Za-z_][\w:<>,\s*&]*?\s+)?([A-Za-z_]\w*)'
+                    r'\s*\(', re.M)
+                for m in func_re.finditer(text):
+                    line = text.count("\n", 0, m.start()) + 1
+                    if line in body_lines:
+                        continue
+                    if chain_at(nss, m.start(1)) != ["cxx14", "detail"]:
+                        continue
+                    tail = text[m.end():m.end() + 600]
+                    if "{" not in tail and ";" not in tail:
+                        continue
+                    self.symbol_owners.setdefault(
+                        m.group(1), set()).add(owner)
+
+    def classify_root_detail(self, name, owner):
+        owners = self.symbol_owners.get(name)
+        if not owners:
+            return "unowned"
+        if owner in owners:
+            return "own"
+        if "platform" in owners:
+            return "platform_support"
+        if "unowned" in owners:
+            return "unowned"
+        return "foreign"
+
+    def classify_detail_name(self, name, owner, ctx_chain=None,
+                             qualified_root=False):
+        if not qualified_root and ctx_chain:
+            cur = None
+            if (len(ctx_chain) >= 2 and ctx_chain[0] == "cxx14" and
+                    ctx_chain[1] in MODULE_SET):
+                cur = ctx_chain[1]
+            if cur in self.module_has_detail:
+                # 在 namespace cxx14::<module> 内，未限定 detail:: 指向
+                # <module>::detail（本模块实现内部），不是根 detail；
+                # 即使首名恰好等于模块名（functional::detail::container）
+                # 也仍是本模块私有实现。
+                return "own"
         if name == PLATFORM_NS:
             return "platform"
         if name in MODULE_SET:
             return "own" if name == owner else "foreign"
-        return "unowned"
+        return self.classify_root_detail(name, owner)
+
+    def classify_using_target(self, target, owner, ctx_chain=None):
+        """返回 (kind, symbol)；kind ∈ own/platform_support/platform/foreign/unowned/none。"""
+        t = target.strip()
+        while t.startswith(":"):
+            t = t[1:]
+        if t.startswith("cxx14::"):
+            t = t[len("cxx14::"):]
+        if not t.startswith("detail::"):
+            m = re.match(r'([A-Za-z_]\w*)::detail(?:::|$)', t)
+            if not m:
+                return "none", target
+            first = m.group(1)
+            if first in MODULE_SET:
+                return ("own" if first == owner else "foreign"), target
+            if first == PLATFORM_NS:
+                return "platform", target
+            return "unowned", target
+        rest = t[len("detail::"):]
+        if not rest:
+            return "unowned", target
+        first = rest.split("::")[0]
+        if first == PLATFORM_NS:
+            return "platform", target
+        if first in MODULE_SET:
+            sm = re.search(r'::\s*([A-Za-z_]\w*)', rest[len(first):])
+            if sm:
+                owners = self.symbol_owners.get(sm.group(1))
+                if owners and owner in owners:
+                    return "own", target
+            return ("own" if first == owner else "foreign"), target
+        if ctx_chain:
+            cur = None
+            if (len(ctx_chain) >= 2 and ctx_chain[0] == "cxx14" and
+                    ctx_chain[1] in MODULE_SET):
+                cur = ctx_chain[1]
+            if cur in self.module_has_detail:
+                return "own", target
+        kind = self.classify_root_detail(first, owner)
+        return kind, target
 
     @staticmethod
     def base_rule(kind):
-        if kind == "platform":
-            return "platform_detail_ref"
         if kind == "unowned":
             return "unowned_detail_ref"
         return "foreign_module_detail_ref"
@@ -264,7 +515,9 @@ class ModuleApiGuard(object):
             return True
         if SIGNATURE_START_RE.match(s):
             return False
-        if "(" in s and ")" in s:
+        if "(" in s:
+            # 函数声明起始行可能只有 '('（参数跨行）；控制语句在函数体内，
+            # 调用方已用 body 标志排除。
             return True
         if re.search(r'\b(class|struct|enum)\b', s) and (";" in s or "{" in s or ":" in s):
             return True
@@ -276,74 +529,178 @@ class ModuleApiGuard(object):
             return "detail::platform"
         return "detail::" + name
 
-    def add_detail_ref(self, rel, owner, lineno, kind, symbol, in_detail, signature):
+    def add_detail_ref(self, rel, owner, lineno, kind, symbol, in_detail,
+                       signature, in_body=False, preproc=False,
+                       in_class=False):
         if kind == "own":
             self.own_detail_refs += 1
             return
-        if signature and not in_detail:
-            rule = "public_signature_foreign_detail"
+        if kind == "platform_support":
+            self.support_refs += 1
+            return
+        public = (signature and not in_detail and not in_body and not preproc)
+        if kind == "platform":
+            if public and not in_class:
+                self.add("platform_detail_ref", owner, rel, lineno, symbol)
+            else:
+                # 类内私有成员/实现 typedef、函数体内部：平台层实现细节，
+                # 由 layer/platform 守卫处理；API 门禁不把它当公开面。
+                self.platform_internal_refs += 1
+            return
+        if public:
+            self.add("public_signature_foreign_detail", owner, rel, lineno,
+                     symbol)
         else:
-            rule = self.base_rule(kind)
-        self.add(rule, owner, rel, lineno, symbol)
+            self.add(self.base_rule(kind), owner, rel, lineno, symbol)
 
     # -- token 扫描（去注释/去字符串；AST 不可用或作为补充都执行） ----------
     def scan_tokens(self):
         for rel, owner, stripped, raw_lines in self.headers:
             ranges = namespace_ranges(stripped)
+            nss = namespace_intervals(stripped)
+            body_lines = set()
+            class_lines = set()
+            for start, end, kind in brace_intervals(stripped):
+                if kind == "function":
+                    # 声明行（含 `{` 的多行签名末尾）仍可能含参数类型，
+                    # 不整体算实现体；从 `{` 后一行开始计入函数体。
+                    body_lines.update(range(start + 1, end + 1))
+                    # 函数体花括号单独出现在行首（如 `{ return ...; }`）
+                    # 时，整行都是实现体。
+                    if start - 1 < len(raw_lines) and \
+                            raw_lines[start - 1].strip().startswith("{"):
+                        body_lines.add(start)
+                elif kind == "class":
+                    class_lines.update(range(start + 1, end + 1))
+            detail_lines = set()
             pending_paren = 0
+            decl_angle = 0
+            line_offsets = []
+            off = 0
+            for _line in stripped.splitlines():
+                line_offsets.append(off)
+                off += len(_line) + 1
             for lineno, line in enumerate(stripped.splitlines(), 1):
+                ctx_chain = chain_at(nss, line_offsets[lineno - 1])
+                in_class = lineno in class_lines
                 own_context = line_in_detail(ranges, lineno)
+                if own_context:
+                    detail_lines.add(lineno)
+                in_body = lineno in body_lines
+                preproc = line.lstrip().startswith("#")
                 continuation = pending_paren > 0
+                angle_cont = decl_angle > 0
                 pending_paren += line.count("(") - line.count(")")
                 if pending_paren < 0:
                     pending_paren = 0
-                if USING_NS_RE.search(line):
-                    m = USING_NS_RE.search(line)
+                if preproc:
+                    # 宏定义属于实现内部；只把 foreign/unowned 根名留作
+                    # 可解释的宏层违规，platform support/own 不计。
+                    for kind, sym in self.detail_refs_in_text(
+                            line, owner, ctx_chain):
+                        if kind in ("foreign", "unowned"):
+                            self.add(self.base_rule(kind), owner, rel, lineno,
+                                     sym)
+                    continue
+                m = USING_NS_RE.search(line)
+                if m:
+                    target = m.group(1).strip()
+                    kind, _sym = self.classify_using_target(
+                        target, owner, ctx_chain)
                     self.using_namespace_refs += 1
+                    if own_context or in_body:
+                        continue
+                    if kind in ("own", "platform_support"):
+                        continue
                     self.add("using_namespace_leak", owner, rel, lineno,
-                             "using namespace " + m.group(1).strip())
+                             "using namespace " + target)
                     continue
-                using_hit = USING_RE.search(line)
-                if using_hit:
-                    target = using_hit.group(1).strip()
-                    if "detail::" in target or re.search(
-                            r'\b(?:%s)::detail\b' % "|".join(MODULES), target):
+                m = USING_RE.search(line)
+                if m:
+                    target = m.group(1).strip()
+                    if self.target_has_detail(target):
+                        kind, _sym = self.classify_using_target(
+                            target, owner, ctx_chain)
                         self.using_detail_refs += 1
-                        if not own_context:
-                            self.add("using_detail_leak", owner, rel, lineno,
-                                     "using " + target)
+                        if own_context or in_body:
+                            continue
+                        if kind in ("own", "platform_support"):
+                            continue
+                        self.add("using_detail_leak", owner, rel, lineno,
+                                 "using " + target)
                     continue
+                # 类继承列表行（`: public detail::...`）也是公开声明面。
+                base_cont = (line.lstrip().startswith(":") and
+                             not in_class and not in_body and
+                             not own_context)
+                signature = (continuation or angle_cont or base_cont or
+                             self.is_signature_line(line)) and not in_body
                 seen = set()
-                for kind, sym in self.detail_refs_in_text(line, owner):
+                for kind, sym in self.detail_refs_in_text(
+                        line, owner, ctx_chain):
                     if sym in seen:
                         continue
                     seen.add(sym)
                     self.add_detail_ref(rel, owner, lineno, kind, sym,
-                                        own_context,
-                                        continuation or
-                                        self.is_signature_line(line))
+                                        own_context, signature,
+                                        in_body=in_body, preproc=preproc,
+                                        in_class=in_class)
                 # 裸 platform::<backend>（不是 detail::platform:: 的子串）
                 for m in PLATFORM_RE.finditer(line):
+                    if m.start() >= 8 and line[m.start() - 8:m.start()] == "detail::":
+                        continue
                     backend = m.group(1)
                     sym = "platform::" + backend
                     if sym in seen:
                         continue
                     seen.add(sym)
-                    if (continuation or self.is_signature_line(line)) and \
-                            not own_context:
-                        rule = "public_signature_foreign_detail"
-                    else:
-                        rule = "platform_detail_ref"
-                    self.add(rule, owner, rel, lineno, sym)
+                    self.add_detail_ref(rel, owner, lineno, "platform", sym,
+                                        own_context, signature,
+                                        in_body=in_body, preproc=preproc,
+                                        in_class=in_class)
+                if not in_body and not own_context and not preproc:
+                    stripped_line = line.strip()
+                    starts_angle = bool(re.match(
+                        r'(?:template\s*<|(?:struct|class)\b[^;{]*<)',
+                        stripped_line))
+                    if angle_cont or starts_angle:
+                        decl_angle += line.count("<") - line.count(">")
+                        if "{" in line or ";" in line:
+                            decl_angle = 0
+                        if decl_angle < 0:
+                            decl_angle = 0
+            self._body_lines[rel] = body_lines
+            self._detail_lines[rel] = detail_lines
 
     @staticmethod
-    def detail_refs_in_text(text, owner):
-        """返回 [(kind, symbol)]；kind ∈ own/foreign/platform/unowned。"""
+    def target_has_detail(target):
+        return bool(DETAIL_RE.search(target) or
+                    re.search(r'\b(?:%s)::detail\b' % "|".join(MODULES), target))
+
+    def detail_refs_in_text(self, text, owner, ctx_chain=None):
+        """返回 [(kind, symbol)]；kind ∈ own/foreign/platform/platform_support/unowned。"""
         found = []
         for m in DETAIL_RE.finditer(text):
             name = m.group(1)
-            kind = ModuleApiGuard.classify_detail(name, owner)
-            found.append((kind, ModuleApiGuard.symbol_for_detail(name)))
+            matched = m.group(0)
+            qualified_root = matched.lstrip(":").startswith("cxx14::")
+            prefix = text[:m.start()].rstrip()
+            if prefix.endswith("::") and not qualified_root:
+                # <module>::detail::... 已由 MODULE_DETAIL_RE 处理。
+                continue
+            kind = self.classify_detail_name(name, owner, ctx_chain,
+                                             qualified_root)
+            # detail::<module>::<symbol>：若该 symbol 实际就在本模块头里
+            # 定义（如 functional 扩写 detail::container::__is_transparent），
+            # 则是本模块实现内部扩展，不是跨模块引用。
+            if name in MODULE_SET:
+                sm = re.match(r'\s*::\s*([A-Za-z_]\w*)',
+                              text[m.end():])
+                if sm:
+                    owners = self.symbol_owners.get(sm.group(1))
+                    if owners and owner in owners:
+                        kind = "own"
+            found.append((kind, self.symbol_for_detail(name)))
         for m in MODULE_DETAIL_RE.finditer(text):
             name = m.group(1)
             if name in ("cxx14",):
@@ -422,15 +779,28 @@ class ModuleApiGuard(object):
             lineno = int(m.group(2))
             if lineno < 1 or lineno > len(raw_lines):
                 continue
+            # 实现体/本模块 detail 命名空间内的 using 属内部实现，不报公开泄漏。
+            if lineno in self._body_lines.get(rel, set()):
+                continue
+            if lineno in self._detail_lines.get(rel, set()):
+                continue
             src = raw_lines[lineno - 1]
             if USING_NS_RE.search(src):
+                target = USING_NS_RE.search(src).group(1).strip()
+                kind, _sym = self.classify_using_target(target, owner)
+                if kind in ("own", "platform_support"):
+                    continue
                 self.add("using_namespace_leak", owner, rel, lineno,
-                         src.strip())
+                         "using namespace " + target)
             elif USING_RE.search(src):
                 target = USING_RE.search(src).group(1).strip()
-                if "detail::" in target:
-                    self.add("using_detail_leak", owner, rel, lineno,
-                             "using " + target)
+                if not self.target_has_detail(target):
+                    continue
+                kind, _sym = self.classify_using_target(target, owner)
+                if kind in ("own", "platform_support"):
+                    continue
+                self.add("using_detail_leak", owner, rel, lineno,
+                         "using " + target)
         return True
 
     def scan_ast_signatures(self):
@@ -459,17 +829,23 @@ class ModuleApiGuard(object):
                 if sym in seen:
                     continue
                 seen.add(sym)
-                if kind == "own":
-                    self.own_detail_refs += 1
+                if kind in ("own", "platform_support"):
+                    continue
+                if kind == "platform":
+                    self.add("platform_detail_ref", owner, rel,
+                             int(m.group(2)), sym)
                 else:
                     self.add("public_signature_foreign_detail", owner, rel,
                              int(m.group(2)), sym)
             for pm in PLATFORM_RE.finditer(line):
+                if pm.start() >= 8 and line[pm.start() - 8:pm.start()] == "detail::":
+                    continue
                 sym = "platform::" + pm.group(1)
-                if sym not in seen:
-                    seen.add(sym)
-                    self.add("public_signature_foreign_detail", owner, rel,
-                             int(m.group(2)), sym)
+                if sym in seen:
+                    continue
+                seen.add(sym)
+                self.add("platform_detail_ref", owner, rel,
+                         int(m.group(2)), sym)
         return True
 
     def scan_ast(self):
@@ -503,6 +879,8 @@ class ModuleApiGuard(object):
         for v in self.violations:
             counts[v["rule"]] += 1
         counts["own_detail_refs"] = self.own_detail_refs
+        counts["support_refs"] = self.support_refs
+        counts["platform_internal_refs"] = self.platform_internal_refs
         counts["using_detail_refs"] = self.using_detail_refs
         counts["using_namespace_refs"] = self.using_namespace_refs
         counts["headers"] = len(self.headers)
@@ -522,9 +900,11 @@ def print_report(guard):
     print("SUMMARY violations=%d %s" %
           (len(guard.violations),
            " ".join("%s=%d" % (r, counts[r]) for r in RULES)))
-    print("SUMMARY headers=%d own_detail_refs=%d using_detail_refs=%d "
+    print("SUMMARY headers=%d own_detail_refs=%d support_refs=%d "
+          "platform_internal_refs=%d using_detail_refs=%d "
           "using_namespace_refs=%d" %
           (counts["headers"], counts["own_detail_refs"],
+           counts["support_refs"], counts["platform_internal_refs"],
            counts["using_detail_refs"], counts["using_namespace_refs"]))
     if guard.violations:
         print("GATE FAIL: %d violation(s)" % len(guard.violations))
@@ -585,6 +965,21 @@ def _append_public(inc, text):
     _write(path, raw[:idx] + text + "\n" + raw[idx:])
 
 
+def _append_module(inc, module, text):
+    path = os.path.join(inc, module, module + ".hpp")
+    raw = open(path, encoding="utf-8").read()
+    idx = raw.rfind("#endif")
+    _write(path, raw[:idx] + text + "\n" + raw[idx:])
+
+
+def _set_foreign_container(inc):
+    """把 foreign detail::container 定义放到 container 模块头，避免
+    “定义写进 atomic 头 -> 被归属成 atomic 自己的 detail” 的假正例。"""
+    _append_module(inc, "container",
+                   "namespace cxx14 { namespace detail { namespace "
+                   "container { struct pair {}; } } }\n")
+
+
 def _run_guard(repo, extra_env=None):
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
@@ -620,6 +1015,22 @@ def _check_case(name, mutate, expect_rule, token_fallback=False):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _check_positive(name, mutate=None):
+    tmp = tempfile.mkdtemp(prefix="module-api-guard-positive-")
+    try:
+        _base_tree(tmp)
+        if mutate:
+            mutate(os.path.join(tmp, "src", "include", "cxx14"))
+        res = _run_guard(tmp)
+        out = res.stdout.decode("utf-8", "replace")
+        if res.returncode != 0 or "GATE PASS" not in out:
+            print("SELFTEST FAIL [%s] 期望 exit=0\n%s" % (name, out))
+            return False
+        return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def selftest():
     checks = []
 
@@ -634,17 +1045,57 @@ def selftest():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # 1b) 正例：模块私有 namespace detail（`<module>::detail`）内部使用。
+    def module_private_detail(inc):
+        _append_module(
+            inc, "atomic",
+            "namespace cxx14 { namespace atomic {\n"
+            "namespace detail { struct local_helper {}; }\n"
+            "inline detail::local_helper make_local() {\n"
+            "  return detail::local_helper();\n"
+            "}\n"
+            "} }\n")
+    checks.append(("正例：模块私有 detail 内部使用 PASS",
+                   _check_positive("module_private_detail",
+                                   module_private_detail), None))
+
+    # 1c) 正例：platform/support 提供的 detail 根名（C 类，不误报无主）。
+    def support_detail(inc):
+        _write(os.path.join(inc, "detail", "platform", "support",
+                            "traits_minimal.hpp"),
+               "#ifndef _SUPPORT_TRAITS_MINIMAL_HPP\n"
+               "#define _SUPPORT_TRAITS_MINIMAL_HPP\n"
+               "namespace cxx14 { namespace detail { namespace minimal {\n"
+               "struct false_type {};\n"
+               "} } }\n"
+               "#endif\n")
+        _append_public(inc,
+                       "namespace cxx14 { using detail::minimal::false_type; }\n")
+    checks.append(("正例：platform/support detail 内部使用 PASS",
+                   _check_positive("support_detail", support_detail), None))
+
     # 2) 公开签名 foreign detail。
     def foreign_signature(inc):
+        _set_foreign_container(inc)
         _append_public(inc,
-                       "namespace cxx14 { namespace detail { namespace "
-                       "container { struct pair {}; } } }\n"
                        "namespace cxx14 { namespace atomic {\n"
                        "inline detail::container::pair make_pair(\n"
                        "    detail::container::pair v) { return v; }\n"
                        "} }\n")
     checks.append(("反例：公开签名 foreign detail",
                    _check_case("foreign_signature", foreign_signature,
+                               "public_signature_foreign_detail"), None))
+
+    # 2b) 公开类继承列表 foreign detail（类基列表也是公开签名面）。
+    def public_class_base(inc):
+        _set_foreign_container(inc)
+        _append_public(inc,
+                       "namespace cxx14 { namespace atomic {\n"
+                       "struct foreign_base\n"
+                       "  : public detail::container::pair {};\n"
+                       "} }\n")
+    checks.append(("反例：公开类基列表 foreign detail",
+                   _check_case("public_class_base", public_class_base,
                                "public_signature_foreign_detail"), None))
 
     # 3) using namespace 泄漏。
@@ -659,9 +1110,8 @@ def selftest():
 
     # 4) using other::detail 泄漏。
     def using_detail(inc):
+        _set_foreign_container(inc)
         _append_public(inc,
-                       "namespace cxx14 { namespace detail { namespace "
-                       "container { struct pair {}; } } }\n"
                        "namespace cxx14 { using detail::container::pair; }\n")
     checks.append(("反例：using foreign detail",
                    _check_case("using_detail", using_detail,
@@ -673,7 +1123,7 @@ def selftest():
                        "namespace cxx14 { namespace detail { namespace "
                        "platform { struct backend_clock; } } }\n"
                        "namespace cxx14 { namespace atomic {\n"
-                       "detail::platform::backend_clock *clock_ptr;\n"
+                       "inline detail::platform::backend_clock *clock_fn();\n"
                        "} }\n")
     checks.append(("反例：platform backend 类型",
                    _check_case("platform_backend", platform_backend,

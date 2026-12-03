@@ -1,6 +1,6 @@
 {
   "schema": "cxx14-module-graph/1",
-  "baseline_main": "59c6074cbf8c1991c1706f88b417b95911d2e75e",
+  "baseline_main": "b56a03baf30b61adf093a6b2968fe9655e2e51ff",
   "module_count": 18,
   "doc": "docs/防底层穿透规则与门禁.md",
   "modules": [
@@ -495,6 +495,12 @@
       "note": "iterator 模块私有实现（P72 addressof 迁移）"
     },
     {
+      "prefix": "cxx14/detail/smart_ptr/",
+      "owner": "smart_ptr",
+      "kind": "module_detail",
+      "note": "smart_ptr 模块私有实现（P73 compare_ops）"
+    },
+    {
       "prefix": "cxx14/detail/memory/",
       "owner": "memory",
       "kind": "module_detail"
@@ -663,7 +669,7 @@
   ],
   "unowned_detail": [],
   "audit": {
-    "scope": "src/include/cxx14 下 161 个头文件",
+    "scope": "src/include/cxx14 下 163 个头文件",
     "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",
