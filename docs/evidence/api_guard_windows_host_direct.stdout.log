@@ -1,0 +1,18 @@
+== api_guard：底层 API 调用层（Clang AST/clang-query，零白名单）
+   规则：C:\Users\wpx\cxx14-api-guard-r119\config/api_rules.json
+   门禁平台：windows（规则 platforms 未覆盖即 FAIL）
+   probe TU 模式：umbrella
+   规则数：8，命中总数：0，路径所有权内：0，违规：0，未覆盖平台规则：0
+
+   规则明细：
+     os_clock_direct          命中 0   违规 0   owner=cxx14/detail/platform/os/  gettimeofday / clock_gettime / nanosleep
+     abi_cxa_direct           命中 0   违规 0   owner=cxx14/detail/platform/abi/  __cxa_* / __cxxabiv1::*
+     backend_clock_direct     命中 0   违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/concurrency_backend.hpp,cxx14/detail/atomic/atomic_futex.hpp,cxx14/chrono/chrono.hpp  now_wall_ns / now_monotonic_ns / now_realtime_ns
+     std_addressof_direct     命中 0   违规 0   owner=cxx14/detail/ext_shim.hpp,cxx14/detail/container/memory.hpp  std::__addressof / std::__allocate_guarded
+     pthread_direct           命中 0   违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/concurrency_backend.hpp,cxx14/detail/concurrency/gthread.hpp  pthread_*
+     gthread_direct           命中 0   违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/gthread.hpp  __gthread_*
+     raw_builtin_abort        命中 0   违规 0   owner=cxx14/detail/platform/compiler/builtins.hpp  __builtin_abort
+     win32_time_api           命中 0   违规 0   owner=cxx14/detail/platform/os/win32/  Sleep / QueryPerformanceCounter / GetSystemTimeAsFileTime
+
+小结：PASS（违规 0，未覆盖平台规则 0）
+   JSON：C:\Users\wpx\cxx14-api-guard-r119\out\api_guard_windows_direct.json

@@ -1,0 +1,322 @@
+PUBLIC-CONTRACT-ABI-LAYOUT
+repo=/home/wpx/桌面/tmp/platform-team/r117
+main=d91de27
+baseline_ref=eeacab3^ baseline_commit=404eea9
+contract_src=/home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp
+layout_src=/home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/layout_probe.cpp
+
+compiler g++: /usr/bin/g++
+compiler clang++: /usr/local/bin/clang++
+
+-- contract g++ c++98: compile/link rc=0 run rc=0 status=PASS
+cmd=g++ -std=c++98 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_gpp_c++98 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+
+-- contract g++ c++11: compile/link rc=0 run rc=0 status=PASS
+cmd=g++ -std=c++11 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_gpp_c++11 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+
+-- contract g++ c++14: compile/link rc=0 run rc=0 status=PASS
+cmd=g++ -std=c++14 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_gpp_c++14 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+
+-- contract g++ c++17: compile/link rc=0 run rc=0 status=PASS
+cmd=g++ -std=c++17 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_gpp_c++17 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/concurrency.hpp:31,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:49,
+                 from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp:12:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp: In destructor ‘cxx14::condition_variable_any::_Unlock<_Lock>::~_Unlock()’:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp:426:38: warning: ‘bool std::uncaught_exception()’ is deprecated: use 'std::uncaught_exceptions()' instead [-Wdeprecated-declarations]
+  426 |         if (::std::uncaught_exception())
+      |             ~~~~~~~~~~~~~~~~~~~~~~~~~^~
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/error/exception.hpp:42,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/error/error.hpp:16,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:42:
+/usr/include/c++/15/exception:127:8: note: declared here
+  127 |   bool uncaught_exception() _GLIBCXX_USE_NOEXCEPT __attribute__ ((__pure__));
+      |        ^~~~~~~~~~~~~~~~~~
+
+
+-- contract clang++ c++98: compile/link rc=0 run rc=0 status=PASS
+cmd=clang++ -std=c++98 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_clangpp_c++98 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+
+-- contract clang++ c++11: compile/link rc=0 run rc=0 status=PASS
+cmd=clang++ -std=c++11 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_clangpp_c++11 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp:12:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:41:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/atomic/atomic.hpp:1318:2: warning: type definition in a constexpr function is a C++14 extension [-Wc++14-extensions]
+ 1318 |         enum
+      |         ^
+1 warning generated.
+
+
+-- contract clang++ c++14: compile/link rc=0 run rc=0 status=PASS
+cmd=clang++ -std=c++14 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_clangpp_c++14 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+
+-- contract clang++ c++17: compile/link rc=0 run rc=0 status=PASS
+cmd=clang++ -std=c++17 -O2 -Wall -Wextra -I/home/wpx/桌面/tmp/platform-team/r117/src/include /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp -o /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/bin/contract_clangpp_c++17 -pthread
+stdout=CONTRACT_ABI_OK shared=16 weak=16 unique=8 umap=56 list=16 flist=8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/contract_use.cpp:12:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:49:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/concurrency.hpp:31:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp:426:13: warning: 'uncaught_exception' is deprecated: use 'std::uncaught_exceptions()' instead [-Wdeprecated-declarations]
+  426 |         if (::std::uncaught_exception())
+      |                    ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/exception:126:3: note: 'uncaught_exception' has been explicitly marked deprecated here
+  126 |   _GLIBCXX17_DEPRECATED_SUGGEST("std::uncaught_exceptions()")
+      |   ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/x86_64-linux-gnu/c++/15/bits/c++config.h:136:45: note: expanded from macro '_GLIBCXX17_DEPRECATED_SUGGEST'
+  136 | # define _GLIBCXX17_DEPRECATED_SUGGEST(ALT) _GLIBCXX_DEPRECATED_SUGGEST(ALT)
+      |                                             ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/x86_64-linux-gnu/c++/15/bits/c++config.h:112:19: note: expanded from macro '_GLIBCXX_DEPRECATED_SUGGEST'
+  112 |   __attribute__ ((__deprecated__ ("use '" ALT "' instead")))
+      |                   ^
+1 warning generated.
+
+
+baseline headers: /home/wpx/桌面/tmp/platform-team/r117/.public_contract_abi_trzsa5ls/baseline/src/include
+
+-- baseline layout g++ c++98: compile/link rc=0 run rc=0
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- baseline layout clang++ c++98: compile/link rc=0 run rc=0
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout g++ c++98: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout g++ c++11: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout g++ c++14: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout g++ c++17: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/concurrency.hpp:31,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:49,
+                 from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/layout_probe.cpp:9:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp: In destructor ‘cxx14::condition_variable_any::_Unlock<_Lock>::~_Unlock()’:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp:426:38: warning: ‘bool std::uncaught_exception()’ is deprecated: use 'std::uncaught_exceptions()' instead [-Wdeprecated-declarations]
+  426 |         if (::std::uncaught_exception())
+      |             ~~~~~~~~~~~~~~~~~~~~~~~~~^~
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/error/exception.hpp:42,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/error/error.hpp:16,
+                 from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:42:
+/usr/include/c++/15/exception:127:8: note: declared here
+  127 |   bool uncaught_exception() _GLIBCXX_USE_NOEXCEPT __attribute__ ((__pure__));
+      |        ^~~~~~~~~~~~~~~~~~
+
+
+-- current layout clang++ c++98: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout clang++ c++11: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/layout_probe.cpp:9:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:41:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/atomic/atomic.hpp:1318:2: warning: type definition in a constexpr function is a C++14 extension [-Wc++14-extensions]
+ 1318 |         enum
+      |         ^
+1 warning generated.
+
+
+-- current layout clang++ c++14: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+
+-- current layout clang++ c++17: compile/link rc=0 run rc=0 equal_to_baseline=True
+shared_ptr<int>|16|8
+weak_ptr<int>|16|8
+unique_ptr<int>|8|8
+unique_ptr<int[]>|8|8
+unordered_map<int,int>|56|8
+list<int>|16|8
+forward_list<int>|8|8
+vector<int>|24|8
+detail::aligned_buffer<int>|4|4
+detail::aligned_buffer<double>|8|8
+detail::aligned_buffer<OverAligned>|64|64
+move_detail::aligned_buffer<int>|4|4
+move_detail::aligned_buffer<double>|8|8
+atomic<int>|4|4
+atomic_flag|1|1
+tuple<int,long>|16|8
+function<void()>|32|8
+chrono::duration<long,ratio<1>>|8|8
+compile_stderr=In file included from /home/wpx/桌面/tmp/platform-team/r117/docs/evidence/fixtures/public_contract_abi/layout_probe.cpp:9:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/cxx14.hpp:49:
+In file included from /home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/concurrency.hpp:31:
+/home/wpx/桌面/tmp/platform-team/r117/src/include/cxx14/concurrency/condition_variable.hpp:426:13: warning: 'uncaught_exception' is deprecated: use 'std::uncaught_exceptions()' instead [-Wdeprecated-declarations]
+  426 |         if (::std::uncaught_exception())
+      |                    ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/exception:126:3: note: 'uncaught_exception' has been explicitly marked deprecated here
+  126 |   _GLIBCXX17_DEPRECATED_SUGGEST("std::uncaught_exceptions()")
+      |   ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/x86_64-linux-gnu/c++/15/bits/c++config.h:136:45: note: expanded from macro '_GLIBCXX17_DEPRECATED_SUGGEST'
+  136 | # define _GLIBCXX17_DEPRECATED_SUGGEST(ALT) _GLIBCXX_DEPRECATED_SUGGEST(ALT)
+      |                                             ^
+/usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/x86_64-linux-gnu/c++/15/bits/c++config.h:112:19: note: expanded from macro '_GLIBCXX_DEPRECATED_SUGGEST'
+  112 |   __attribute__ ((__deprecated__ ("use '" ALT "' instead")))
+      |                   ^
+1 warning generated.
+
+
+SUMMARY contract_builds=8/8 layout_equal_to_pre_p102=8/8 failures=0
+PUBLIC-CONTRACT-ABI: PASS

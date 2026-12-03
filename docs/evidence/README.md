@@ -76,6 +76,39 @@ python3 docs/evidence/32bit_api_semantics_smoke.py --repo . \
 - [`api_guard_windows_host.script_attempt.stderr.log`](api_guard_windows_host.script_attempt.stderr.log)：
   wrapper 在当前 SSH 调用下 rc=1 的真实错误（等价直接命令已 PASS）。
 
+## 公开契约 ABI/布局与多标准编译（task-117）
+
+- [`public_contract_abi_layout.md`](public_contract_abi_layout.md)：报告（P102
+  container/atomic/functional 契约使用；18 个关键类型 sizeof/alignof 与
+  `eeacab3^` 对照；C++98/11/14/17 × g++/clang++）；
+- [`public_contract_abi_layout.log`](public_contract_abi_layout.log)：8/8 契约
+  编译+链接+运行、8/8 布局与 P102 前一致的完整输出；
+- [`public_contract_abi_layout.json`](public_contract_abi_layout.json)：逐构建
+  compiler/std/rc/布局 baseline/current 结构化数据；
+- [`public_contract_abi_layout.py`](public_contract_abi_layout.py)：可复现脚本
+  （临时目录只在 worktree 内）；
+- [`fixtures/public_contract_abi/`](fixtures/public_contract_abi/)：两个独立小 TU
+  （契约使用 + ABI 布局探针）。
+
+```bash
+python3 docs/evidence/public_contract_abi_layout.py --repo . \
+    --json docs/evidence/public_contract_abi_layout.json \
+    --log docs/evidence/public_contract_abi_layout.log
+# 期望 rc=0；"SUMMARY contract_builds=8/8 layout_equal_to_pre_p102=8/8 failures=0"
+```
+## Windows api_guard 包装脚本修复与双证据（task-121）
+
+- [`api_guard_windows_host_wrapper_fix.md`](api_guard_windows_host_wrapper_fix.md)：
+  根因（UTF-8 无 BOM 导致 PowerShell 5.1 ANSI 解码）、修复与双 PASS 报告；
+- [`api_guard_windows_host_wrapper.stdout.log`](api_guard_windows_host_wrapper.stdout.log)
+  / [`api_guard_windows_host_wrapper.json`](api_guard_windows_host_wrapper.json)：
+  修复后 wrapper（ssh 非交互原样运行）rc=0 / PASS 证据；
+- [`api_guard_windows_host_direct.stdout.log`](api_guard_windows_host_direct.stdout.log)
+  / [`api_guard_windows_host_direct.json`](api_guard_windows_host_direct.json)：
+  直接 api_guard 命令独立复跑 rc=0 / PASS 证据；
+- [`api_guard_windows_host.script_attempt.stderr.log`](api_guard_windows_host.script_attempt.stderr.log)：
+  修复前 wrapper 失败证据（保留，不掩盖）。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
