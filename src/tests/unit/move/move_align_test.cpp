@@ -5,13 +5,14 @@
 //   cxx14::rvalue<T> 把 T 就地存放在 aligned_buffer<T> 里（对齐 =
 //   CXX14_ALIGNOF(T)）。 早期对齐桶只有 1/2/4/8/16 五档，CXX14_ALIGNOF(T) > 16 的
 //   over-aligned 类型会 落在错位地址上（placement-new 的未定义行为）。E.4 补齐
-//   32/64/128 三档， 并让超出支持档的对齐在编译期显式报错（负例
-//   neg_carrier_over_aligned）。
+//   32/64/128 三档；P21 起 move 的 aligned_buffer 收敛为统一实现
+//   detail/aligned_buffer.hpp（底层规范 aligned_storage 的 1..256 桶），本用例
+//   同时覆盖 128/256 两档 over-aligned。
 //
 // 覆盖
 //   * aligned_buffer<T> 的地址满足 CXX14_ALIGNOF(T)，且大小 >= sizeof(T)；
 //   * rvalue<T> 内就地对象的地址满足 CXX14_ALIGNOF(T)（get() 取地址）；
-//   * A1/A8/A16/A32/A64 五档对齐类型；
+//   * A1/A8/A16/A32/A64/A128/A256 七档对齐类型；
 //   * GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/__declspec）
 //     都测；无对齐设施的编译器才 SKIP。
 // ===========================================================================
@@ -72,6 +73,14 @@ struct CXX14_ALIGNAS(64) A64
 {
   int x;
 };
+struct CXX14_ALIGNAS(128) A128
+{
+  int x;
+};
+struct CXX14_ALIGNAS(256) A256
+{
+  int x;
+};
 
 // 原始存储：地址满足 T 的对齐，容量不小于 sizeof(T)。
 template <typename T>
@@ -106,6 +115,8 @@ TEST(MoveAlign, main_cases)
   check_buffer<A16>("aligned_buffer<A16> 地址满足对齐");
   check_buffer<A32>("aligned_buffer<A32> 地址满足对齐");
   check_buffer<A64>("aligned_buffer<A64> 地址满足对齐");
+  check_buffer<A128>("aligned_buffer<A128> 地址满足对齐");
+  check_buffer<A256>("aligned_buffer<A256> 地址满足对齐");
 
   A1 a1;
   a1.c = 'x';
@@ -117,12 +128,18 @@ TEST(MoveAlign, main_cases)
   a32.x = 32;
   A64 a64;
   a64.x = 64;
+  A128 a128;
+  a128.x = 128;
+  A256 a256;
+  a256.x = 256;
 
   check_rvalue<A1>("rvalue<A1> 内对象地址满足对齐", &a1);
   check_rvalue<A8>("rvalue<A8> 内对象地址满足对齐", &a8);
   check_rvalue<A16>("rvalue<A16> 内对象地址满足对齐", &a16);
   check_rvalue<A32>("rvalue<A32> 内对象地址满足对齐", &a32);
   check_rvalue<A64>("rvalue<A64> 内对象地址满足对齐", &a64);
+  check_rvalue<A128>("rvalue<A128> 内对象地址满足对齐", &a128);
+  check_rvalue<A256>("rvalue<A256> 内对象地址满足对齐", &a256);
 
   std::printf("move_align_test: %d checks, %d failures "
               "(sizeof(rvalue<A32>)=%lu, sizeof(rvalue<A64>)=%lu)\n",

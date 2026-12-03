@@ -11,9 +11,11 @@
 //   2) detail/ext_shim.hpp 的 _Sp_default_allocator 用 ::operator new 分配
 //      控制块，C++98（以及 C++11/14）的 operator new 只保证基础对齐，对齐
 //      要求更高的类型会拿到未对齐地址。
-// 修复：__aligned_buffer 用 aligned(__alignof__(_Tp)) 的 marker 抬高 union
-// 对齐；_Sp_default_allocator 在 __alignof__(_Tp) > 基础对齐时走
-// malloc + 手工对齐（deallocate 对称 free）。
+// 修复（历史）：__aligned_buffer 抬高到 over-aligned；allocator 在
+// __alignof__(_Tp) > 基础对齐时走 malloc + 手工对齐。
+// P18/P21 后：ext_shim 的 _Sp_aligned_buffer 已收敛为统一
+// detail/aligned_buffer（底层规范 aligned_storage 的 1..256 对齐桶），
+// 控制块由唯一 allocator 实体的扩展对齐分支分配；本用例继续固化行为。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
 //           -I src/include src/tests/unit/smart_ptr/shared_ptr_bug_align_test.cpp -o /tmp/t

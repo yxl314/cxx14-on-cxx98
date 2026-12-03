@@ -16,6 +16,9 @@
 //   * _Mu 的变参 operator() -> 按调用元数 0~8 的 _bind_mu 自由函数重载。
 //   * 移动：bind() 提供 const _Func& 与 cxx14::tag<_Func> 形参；绑定实参
 //     按值存储（C++98 无完美转发，无右值实参移动；文档化）。
+
+// D1（P1）统一：reference_wrapper 解包原语复用 detail/callable_store.hpp 的
+// callable::_Unwrap_arg；bind 的占位符/子表达式/_Bind 公开 API 语义独立保留。
 // ===========================================================================
 #ifndef _CXX14_FUNCTIONAL_BIND_HPP
 #define _CXX14_FUNCTIONAL_BIND_HPP 1
@@ -28,6 +31,7 @@
 #include <cxx14/functional/reference_wrapper.hpp>
 #include <cxx14/functional/mem_fn.hpp>
 #include <cxx14/functional/detail/arity_macros.hpp>
+#include <cxx14/detail/callable_store.hpp>
 
 namespace cxx14
 {
@@ -171,7 +175,7 @@ _B& _bind_mu(_B& __b)
 
 template <typename _T>
 _T& _bind_mu(reference_wrapper<_T> __r)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _Sig>
 typename _Weak_result_type_or_void<_Bind<_Sig> >::type
@@ -191,7 +195,7 @@ _B& _bind_mu(_B& __b, _A1&)
 
 template <typename _T, typename _A1>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1)
@@ -215,7 +219,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&)
 
 template <typename _T, typename _A1, typename _A2>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&)
@@ -243,7 +247,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&)
@@ -275,7 +279,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&, _A4&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3, typename _A4>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&, _A4&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3, typename _A4>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&, _A4&)
@@ -311,7 +315,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&, _A4&, _A5&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&, _A4&, _A5&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&, _A4&, _A5&)
@@ -351,7 +355,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&, _A4&, _A5&, _A6&)
@@ -395,7 +399,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&)
@@ -443,7 +447,7 @@ _B& _bind_mu(_B& __b, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&)
 
 template <typename _T, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 _T& _bind_mu(reference_wrapper<_T> __r, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&)
-{ return __r.get(); }
+{ return cxx14::detail::callable::_Unwrap_arg<reference_wrapper<_T> >::_M_get(__r); }
 
 template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 _A1& _bind_mu(_Placeholder<1>, _A1& __a1, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&)

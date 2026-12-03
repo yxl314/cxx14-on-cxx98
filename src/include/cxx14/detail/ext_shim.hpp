@@ -72,6 +72,7 @@
 #include <cxx14/atomic/atomic.hpp>
 
 // 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
+#include <cxx14/detail/aligned_buffer.hpp>
 #include <cxx14/detail/container/allocator.hpp>
 #include <cxx14/detail/container/allocated_ptr.hpp>
 #include <cxx14/detail/memory/allocator_traits.hpp>
@@ -206,46 +207,13 @@ namespace _Sp_impl
 {
 
 // 对齐缓冲区（替代 __gnu_cxx::__aligned_buffer 的存储部分）。
-// 按 CXX14_ALIGNOF(_Tp) 强制对齐（扩展对齐类型也支持）；控制块由唯一
-// allocator 实体（detail::container::allocator）的扩展对齐分支分配。
-// 强制对齐标记：sizeof=对齐值、对象地址满足 CXX14_ALIGNOF(_Tp) 对齐要求。
+// P21（分析 D8）：统一复用 <detail/aligned_buffer.hpp>（底层规范 aligned_storage
+// 的 1..256 对齐桶）；只保留 _Sp_impl 命名空间的薄封装，不再自带 marker/union。
+// over-aligned 类型仍按 CXX14_ALIGNOF(_Tp) 精确对齐；控制块由唯一 allocator
+// 实体的扩展对齐分支分配。
 template<typename _Tp>
-struct CXX14_ALIGNAS(CXX14_ALIGNOF(_Tp)) _Sp_aligned_marker
+struct _Sp_aligned_buffer : ::cxx14::detail::aligned_buffer<_Tp>
 {
-  char _M_c;
-};
-
-template<typename _Tp>
-struct _Sp_aligned_buffer
-{
-  union _Storage
-  {
-    char        _M_bytes[sizeof(_Tp)];
-    long double _M_align_long_double;
-    double      _M_align_double;
-    void*       _M_align_pointer;
-    long        _M_align_long;
-    // 关键：让 union/结构体的对齐 ≥ CXX14_ALIGNOF(_Tp)（含 over-aligned 类型）。
-    _Sp_aligned_marker<_Tp> _M_align_marker;
-  };
-
-  _Storage _M_storage;
-
-  void*
-  _M_addr()
-  { return &_M_storage; }
-
-  const void*
-  _M_addr() const
-  { return &_M_storage; }
-
-  _Tp*
-  _M_ptr()
-  { return static_cast<_Tp*>(_M_addr()); }
-
-  const _Tp*
-  _M_ptr() const
-  { return static_cast<const _Tp*>(_M_addr()); }
 };
 
 // _Sp_locker（shared_ptr_atomic.hpp）用的自旋锁池：按地址散列，64 把。

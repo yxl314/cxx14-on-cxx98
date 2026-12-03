@@ -140,13 +140,15 @@
 //     const/volatile 对象与 const 元素数组不参与重载（编译期“无匹配”拒绝）。
 //   * exchange(T&, const T&) 与 exchange(T&, const tag<T>&) 都有自交换保护：
 //     旧值取出后不再对同一对象做自赋值；源对象按“已搬空”语义保留。
-//   * 载体就地存储支持 alignment ≤ 128（1/2/4/8/16/32/64/128 桶）；>128 或
-//     非 2 的幂的对齐在编译期显式报错（align_holder 主模板没有 type，不会
-//     静默把对象放在错位地址上）。经 compiler.hpp 探测对齐设施：
-//     GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/__declspec）
-//     都走精确对齐；无对齐设施的编译器退化为按 8 对齐（文档化边界）。
+//   * 载体就地存储 P21 起统一复用 <detail/aligned_buffer.hpp>（底层规范
+//     cxx14::aligned_storage，支持 1/2/4/8/16/32/64/128/256 对齐桶，含
+//     over-aligned）；超出桶范围/非法对齐在实例化期由 aligned_storage 主模板
+//     编译期拒绝，不会静默把对象放在错位地址上。经 compiler.hpp 探测对齐
+//     设施：GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/
+//     __declspec）都走精确对齐。
 //   * 不把 tag<T> 隐式转换回 T&（会造成拷贝/移动重载二义性），保持显式。
-//   * 本头不依赖 type_traits.hpp，自带最小元编程设施，可单独 include 编译。
+//   * 本头自带最小元编程设施（detail/traits_minimal.hpp，不拉完整
+//     type_traits 公开面）；对齐存储复用规范 aligned_storage。
 // ===========================================================================
 
 #include <cstddef>
@@ -154,6 +156,8 @@
 
 /* 编译器设施统一封装（对齐/noreturn/builtin 的跨后端写法）。 */
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/traits_minimal.hpp>
+#include <cxx14/detail/aligned_buffer.hpp>
 
 namespace cxx14
 {
@@ -163,38 +167,22 @@ template<typename T> class tag;
 template<typename T> class rvalue;
 template<typename T> struct move_traits;
 
-// 本模块私有的最小元编程设施。
-// 注意：这里**故意**不定义 cxx14::true_type / cxx14::enable_if 等公共名字，
-// 以免与 type_traits.hpp 冲突。
+// 本模块私有的最小元编程设施：P21 起统一来自 detail/traits_minimal.hpp
+// （不再复制 true_type / enable_if / remove_cv 等实现；见分析 D7）。
 namespace move_detail
 {
 
-struct false_type { enum { value = 0 }; };
-struct true_type  { enum { value = 1 }; };
-
-template<bool b, typename t = void>
-struct enable_if { };
-
-template<typename t>
-struct enable_if<true, t> { typedef t type; };
+using ::cxx14::detail::minimal::false_type;
+using ::cxx14::detail::minimal::true_type;
+using ::cxx14::detail::minimal::enable_if;
+using ::cxx14::detail::minimal::conditional;
+using ::cxx14::detail::minimal::is_const;
+using ::cxx14::detail::minimal::is_volatile;
+using ::cxx14::detail::minimal::remove_cv;
 
 // SFINAE 尺寸探针（2 字节 = 命中，1 字节 = 落空）；供多个探测 trait 复用。
 struct yes_type { char _M_pad[2]; };
 struct no_type  { char _M_pad; };
-
-template<typename T> struct is_const : false_type { };
-template<typename T> struct is_const<const T> : true_type { };
-
-template<typename T> struct is_volatile : false_type { };
-template<typename T> struct is_volatile<volatile T> : true_type { };
-
-// 去掉顶层 cv（供公开 trait 使用；tag/载体自身没有 cv 语义）。
-template<typename T> struct remove_cv { typedef T type; };
-template<typename T> struct remove_cv<const T> { typedef typename remove_cv<T>::type type; };
-template<typename T> struct remove_cv<volatile T> { typedef typename remove_cv<T>::type type; };
-// const volatile 必须显式特化：否则对 const volatile 数组等类型，
-// “const T”与“volatile T”两条偏特化同时匹配 → 二义（本次 E.2 数组入口触发）。
-template<typename T> struct remove_cv<const volatile T> { typedef typename remove_cv<T>::type type; };
 
 // tag 形态判定：tag<U> 与“载体”rvalue<U> 都算 tag 形态（载体派生自 tag）。
 template<typename T> struct is_tag_impl : false_type { };
@@ -206,32 +194,10 @@ template<typename T> struct is_rvalue_impl : false_type { };
 template<typename T> struct is_rvalue_impl<rvalue<T> > : true_type { };
 
 // ---- move 六入口分派用的判据（E.2） ---------------------------------------
-template<bool _B> struct bool_constant { enum { value = _B ? 1 : 0 }; };
 
 template<typename T> struct is_array : false_type { };
 template<typename T> struct is_array<T[]> : true_type { };
 template<typename T, ::std::size_t N> struct is_array<T[N]> : true_type { };
-
-template<typename T> struct is_pointer_like : false_type { };
-template<typename T> struct is_pointer_like<T*> : true_type { };
-
-template<typename T> struct is_integral : false_type { };
-template<> struct is_integral<bool> : true_type { };
-template<> struct is_integral<char> : true_type { };
-template<> struct is_integral<signed char> : true_type { };
-template<> struct is_integral<unsigned char> : true_type { };
-template<> struct is_integral<wchar_t> : true_type { };
-template<> struct is_integral<short> : true_type { };
-template<> struct is_integral<unsigned short> : true_type { };
-template<> struct is_integral<int> : true_type { };
-template<> struct is_integral<unsigned int> : true_type { };
-template<> struct is_integral<long> : true_type { };
-template<> struct is_integral<unsigned long> : true_type { };
-
-template<typename T> struct is_floating_point : false_type { };
-template<> struct is_floating_point<float> : true_type { };
-template<> struct is_floating_point<double> : true_type { };
-template<> struct is_floating_point<long double> : true_type { };
 
 // 类/联合类型探针：非类类型上 “void (U::*)()” 是替换失败，落到省略号重载。
 // （纯 C++98，不依赖 __is_class；GCC 4.4 亦可。）
@@ -276,13 +242,6 @@ public:
 	};
 };
 
-// 条件类型（C++98 无 std::conditional；供 move_if_noexcept 的返回类型选择）。
-template<bool _B, typename _A, typename _B2>
-struct conditional { typedef _A type; };
-
-template<typename _A, typename _B2>
-struct conditional<false, _A, _B2> { typedef _B2 type; };
-
 // 去掉顶层 cv 后的 tag 形态判定（move 的 const/volatile 降级入口要排除
 // const tag<T> / const rvalue<T>，否则会与幂等重载争抢实参）。
 template<typename T>
@@ -301,56 +260,13 @@ template<typename T> struct is_class_type { enum { value = 1 }; };
 // ---------------------------------------------------------------------------
 // 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
 // ---------------------------------------------------------------------------
-// C++98 没有 alignof：三族后端经 compiler.hpp 的 CXX14_ALIGNOF 表达
-// （GCC/Clang __alignof__，MSVC __alignof）；无该设施的编译器退化为 8。
-// 对齐值映射到“对齐恰好为 N 的空结构体桶”，用 union 抬高存储的对齐。
-// 注意：对齐属性的 N 必须是字面量 —— GCC 4.4 对依赖表达式形式的 N 直接报错，
-// 故这里每个桶写死字面量（不用模板参数拼）；MSVC 的 __declspec(align) 同理。
-#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
-# define CXX14_DETAIL_MOVE_ALIGNOF(T) CXX14_ALIGNOF(T)
-#else
-# define CXX14_DETAIL_MOVE_ALIGNOF(T) 8
-#endif
-
-#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
-/* 注意：i386 的 long double 只有 4 字节对齐（sizeof 12），不能用它当 16 档；
-   必须显式 16 对齐，否则 aligned_buffer<A16> 在 32 位下错位。 */
-struct CXX14_ALIGNAS(8) move_align8 { char _M_c; };
-struct CXX14_ALIGNAS(16) move_align16 { char _M_c; };
-struct CXX14_ALIGNAS(32) move_align32 { char _M_c; };
-struct CXX14_ALIGNAS(64) move_align64 { char _M_c; };
-struct CXX14_ALIGNAS(128) move_align128 { char _M_c; };
-#endif
-
-// 主模板故意**没有 type**：CXX14_ALIGNOF(T) 落在支持档之外（>128 或非 2 的幂）
-// 时，实例化 aligned_buffer<T> 即编译错误，而不是静默按 16 对齐（UB）。
-template< ::std::size_t _A>
-struct align_holder { };
-template<> struct align_holder<1> { typedef char type; };
-template<> struct align_holder<2> { typedef short type; };
-template<> struct align_holder<4> { typedef int type; };
-#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
-template<> struct align_holder<8> { typedef move_align8 type; };
-template<> struct align_holder<16> { typedef move_align16 type; };
-#else
-template<> struct align_holder<8> { typedef double type; };
-template<> struct align_holder<16> { typedef long double type; };
-#endif
-#if CXX14_COMPILER_HAS_ALIGNOF && CXX14_COMPILER_HAS_ALIGNAS
-template<> struct align_holder<32> { typedef move_align32 type; };
-template<> struct align_holder<64> { typedef move_align64 type; };
-template<> struct align_holder<128> { typedef move_align128 type; };
-#endif
-
-// T 的原始存储：大小 = sizeof(T)，对齐 = alignof(T)（支持档见上）。
-// union 大小 = max(sizeof(T), 对齐桶大小)：over-aligned 类型的载体相应变大，
-// 属对齐存储的固有代价（与参考 aligned_storage 同性质）。
-template<typename T>
-union aligned_buffer
-{
-	char _M_bytes[sizeof(T)];
-	typename align_holder<CXX14_DETAIL_MOVE_ALIGNOF(T)>::type _M_align;
-};
+// P21（分析 D8）：唯一实现见 <detail/aligned_buffer.hpp>（底层复用规范
+// cxx14::aligned_storage，1/2/4/8/16/32/64/128/256 对齐桶 + over-aligned）。
+// 这里保留 move_detail::aligned_buffer 名字的薄转发；载体 rvalue<T> 的
+// 大小/对齐与旧实现逐字节一致（max(sizeof(T), alignof(T))），公开布局不变。
+// 旧实现只到 128 对齐、且自带 move_align* 桶；P21 起随 aligned_storage
+// 支持到 256，超出桶范围仍在实例化期编译失败（不会静默错位）。
+using ::cxx14::detail::aligned_buffer;
 
 // ---------------------------------------------------------------------------
 // “T 是否能由 tag<T> 直接初始化”检测（即 T 是否实现了 tag 移动构造）。
@@ -622,7 +538,7 @@ public:
 private:
 	// 内部存储地址（未构造状态也可取地址）。
 	T* _M_storage()
-	{ return static_cast<T*>(static_cast<void*>(&_M_buf)); }
+	{ return _M_buf._M_ptr(); }
 
 	// 销毁存储中的对象并置为空态。
 	// const：载体复制/赋值是“从 const 源搬空”，与 tag<T>::get() 的
@@ -1036,7 +952,5 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 
 } // namespace cxx14
 
-// 内部宏清理（F7）：CXX14_DETAIL_MOVE_ALIGNOF 仅在本头内展开。
-#undef CXX14_DETAIL_MOVE_ALIGNOF
 
 #endif // _CXX14_MOVE_H

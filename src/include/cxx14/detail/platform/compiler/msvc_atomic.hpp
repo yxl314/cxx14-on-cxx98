@@ -57,6 +57,8 @@
 #include <cstddef>
 #include <intrin.h>
 
+#include <cxx14/detail/traits_minimal.hpp>
+
 namespace cxx14
 {
 namespace detail
@@ -68,25 +70,11 @@ namespace msvc_atomic
  * 0. 位模式转换与类型判据（C++98 风格的独立小工具）
  * ====================================================================== */
 
-struct true_type
-{
-	enum { value = 1 };
-};
-
-struct false_type
-{
-	enum { value = 0 };
-};
-
-template <typename _A, typename _B>
-struct is_same : false_type
-{
-};
-
-template <typename _A>
-struct is_same<_A, _A> : true_type
-{
-};
+// P21（分析 D7）：最小 type traits 统一来自 detail/traits_minimal.hpp
+// （编译器后端不再各自重造 true_type/false_type/is_same）。
+using ::cxx14::detail::minimal::true_type;
+using ::cxx14::detail::minimal::false_type;
+using ::cxx14::detail::minimal::is_same;
 
 template <typename _To>
 inline _To

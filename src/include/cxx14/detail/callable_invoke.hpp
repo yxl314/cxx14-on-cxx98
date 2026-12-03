@@ -1,0 +1,435 @@
+// -*- C++ -*-
+// cxx14/detail/callable_invoke.hpp —— 统一 0~8 元 callable 存储/调用框架（D1）
+//
+// 背景（《底层穿透与重复造轮子分析》D1）：future::_Bind_simple、thread::_
+// State_impl、functional::bind 的 _Bind 都各自展开 0~8 元 callable 存储 +
+// 实参解包 + 调用。本头把 **存储 + 构造 + 调用** 这一最小框架收敛成一份：
+//
+//   callable::_Bound_call<_Fn, _TL>
+//       _TL 是「实参类型表」（typelist<_A0, typelist<_A1, ...> >，0~8 元）；
+//       成员按 _Bind_store<_A_i> 规则存储 callable 与实参，构造后提供：
+//         void _M_invoke()                 丢弃结果的调用（thread 复用，等价
+//                                          GCC _State_impl::_M_run 的直接调用语义）
+//         template<_Result> _Result _M_invoke_result()
+//                                          cxx14::invoke 分派并按 _Result 返回
+//                                          （future 复用；_Result = void 时自然
+//                                          丢弃，与 callable 返回值匹配）
+//   callable::_Bound_result<_Fn, _TL>
+//       同一 _TL 上的结果类型（result_of<decay<_Fn>(__decay_arg<A>...)>）；
+//       future::_Bind_simple 继承它得到 result_type（旧代码逐字同公式）。
+//   callable::_Make_bound(f, a0...a7)
+//       thread 构造入口：decay 全部实参后构造 _Bound_call；reference_wrapper
+//       原样存储，由 _Unwrap_arg 在调用时还原引用。
+//
+// 明确不合并：functional::bind 的 _Bind/_Bind_result 公开 API、占位符
+// (_Placeholder)、子表达式 (is_bind_expression)、_bind_mu 分派属于 bind 语义，
+// 继续留在 functional/bind.hpp（D1 建议原文：“不强行合并完整的 public bind API”）；
+// bind 仅复用本头的 _Bind_store/_Unwrap_arg 底层原语。
+//
+// 异常安全：
+//   * 构造：按成员声明顺序逐成员拷贝（callable 先于实参）；任一拷贝抛出时，
+//     已构造成员按 RAII 逆序析构，无泄漏、无半初始化对象逃逸（标准成员构造语义）。
+//   * 调用：本框架不捕获异�常——future 由 _Task_setter 捕获并写入共享状态，
+//     thread 由线程例程捕获后 terminate（GCC 同语义），即“调用方决定异常策略”。
+//
+// 归属：detail/ 内部实现，只允许库头包含（check_layout L5）。
+
+#ifndef _CXX14_DETAIL_CALLABLE_INVOKE_HPP
+#define _CXX14_DETAIL_CALLABLE_INVOKE_HPP 1
+
+#include <cxx14/detail/callable_store.hpp>
+#include <cxx14/functional/functional.hpp>
+
+namespace cxx14
+{
+namespace detail
+{
+namespace callable
+{
+
+// 主模板不定义：未支持元数/未格式化 typelist 是编译期错误。
+template <typename _Fn, typename _TL>
+struct _Bound_call;
+
+template <typename _Fn, typename _TL>
+struct _Bound_result;
+// 调用元数 = 0
+template <typename _Fn>
+struct _Bound_call<_Fn, null_type>
+{
+  _Fn _M_fn;
+
+  explicit
+  _Bound_call (const _Fn &__f) : _M_fn (__f) { }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke () { _M_fn (); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn); }
+};
+// 调用元数 = 1
+template <typename _Fn, typename _A0>
+struct _Bound_call<_Fn, typelist<_A0, null_type> >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
+};
+// 调用元数 = 2
+template <typename _Fn, typename _A0, typename _A1>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
+};
+// 调用元数 = 3
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
+};
+// 调用元数 = 4
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+  typename _Bind_store<_A3>::type _M_a3;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
+};
+// 调用元数 = 5
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+  typename _Bind_store<_A3>::type _M_a3;
+  typename _Bind_store<_A4>::type _M_a4;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
+};
+// 调用元数 = 6
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+  typename _Bind_store<_A3>::type _M_a3;
+  typename _Bind_store<_A4>::type _M_a4;
+  typename _Bind_store<_A5>::type _M_a5;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
+};
+// 调用元数 = 7
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+  typename _Bind_store<_A3>::type _M_a3;
+  typename _Bind_store<_A4>::type _M_a4;
+  typename _Bind_store<_A5>::type _M_a5;
+  typename _Bind_store<_A6>::type _M_a6;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5)), _M_a6 (_Bind_store<_A6>::_M_make (__a6))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
+};
+// 调用元数 = 8
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >
+{
+  _Fn _M_fn;
+  typename _Bind_store<_A0>::type _M_a0;
+  typename _Bind_store<_A1>::type _M_a1;
+  typename _Bind_store<_A2>::type _M_a2;
+  typename _Bind_store<_A3>::type _M_a3;
+  typename _Bind_store<_A4>::type _M_a4;
+  typename _Bind_store<_A5>::type _M_a5;
+  typename _Bind_store<_A6>::type _M_a6;
+  typename _Bind_store<_A7>::type _M_a7;
+
+  _Bound_call (const _Fn &__f, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6, typename _Bind_store<_A7>::param __a7)
+      : _M_fn (__f), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5)), _M_a6 (_Bind_store<_A6>::_M_make (__a6)), _M_a7 (_Bind_store<_A7>::_M_make (__a7))
+  {
+  }
+
+  // thread 路径：直接调用（GCC _State_impl::_M_run 语义，丢弃返回值）
+  void
+  _M_invoke ()
+  { _M_fn (_Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
+
+  // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
+  template <typename _Result>
+  _Result
+  _M_invoke_result ()
+  { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
+};
+
+// ---------------------------------------------------------------------------
+// _Bound_result：0~8 元结果类型（result_of<decay<Fn>(decay<A>...)>）
+//
+// D1 前 future::_Bind_simple 每个元数各写一份同一公式；现集中在 _Bound_result，
+// future::_Bind_simple 继承后得到 result_type（公式/边界与旧实现逐字相同：
+// 非弱结果类型（无 result_type 的函数对象）仍然没有 type，async 的
+// __async_result_of 门禁维持一致行为）。
+// ---------------------------------------------------------------------------
+// 调用元数 = 0
+template <typename _Fn>
+struct _Bound_result<_Fn, null_type>
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type()>::type result_type;
+};
+// 调用元数 = 1
+template <typename _Fn, typename _A0>
+struct _Bound_result<_Fn, typelist<_A0, null_type> >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type)>::type result_type;
+};
+// 调用元数 = 2
+template <typename _Fn, typename _A0, typename _A1>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, null_type> > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type)>::type result_type;
+};
+// 调用元数 = 3
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type)>::type result_type;
+};
+// 调用元数 = 4
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type)>::type result_type;
+};
+// 调用元数 = 5
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type)>::type result_type;
+};
+// 调用元数 = 6
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type)>::type result_type;
+};
+// 调用元数 = 7
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type)>::type result_type;
+};
+// 调用元数 = 8
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >
+{
+  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type, typename __decay_arg<_A7>::type)>::type result_type;
+};
+
+// ---------------------------------------------------------------------------
+// _Make_bound：thread 构造入口（0~8 元）
+//
+// 与 std::thread / GCC _S_make_state 同口径：callable 与实参全部 decay 拷贝，
+// reference_wrapper 保留并在调用时由 _Unwrap_arg 还原引用。返回 _Bound_call，
+// 由 thread 的通用 _State_impl 持有。
+// ---------------------------------------------------------------------------
+// 调用元数 = 0
+template <typename _Fn>
+_Bound_call<typename decay<_Fn>::type, null_type>
+_Make_bound (const _Fn &__f)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, null_type> _Tp;
+  return _Tp (__f);
+}
+// 调用元数 = 1
+template <typename _Fn, typename _A0>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, null_type> >
+_Make_bound (const _Fn &__f, const _A0 &__a0)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, null_type> > _Tp;
+  return _Tp (__f, __a0);
+}
+// 调用元数 = 2
+template <typename _Fn, typename _A0, typename _A1>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type> > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type> > > _Tp;
+  return _Tp (__f, __a0, __a1);
+}
+// 调用元数 = 3
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type> > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type> > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2);
+}
+// 调用元数 = 4
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type> > > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type> > > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2, __a3);
+}
+// 调用元数 = 5
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type> > > > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type> > > > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2, __a3, __a4);
+}
+// 调用元数 = 6
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type> > > > > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type> > > > > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5);
+}
+// 调用元数 = 7
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type> > > > > > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type> > > > > > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+}
+// 调用元数 = 8
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type> > > > > > > > >
+_Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+{
+  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type> > > > > > > > > _Tp;
+  return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+}
+
+} // namespace callable
+} // namespace detail
+} // namespace cxx14
+
+#endif // _CXX14_DETAIL_CALLABLE_INVOKE_HPP

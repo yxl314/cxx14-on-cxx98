@@ -44,7 +44,8 @@
 //     `_Args&&...` 形参统一为 `_A0..` 值形参（引用形参按 `_A&` 绑定）；
 //   - `noexcept/constexpr/=delete/=default/using/auto/decltype` -> C++98 写法；
 //   - `std::thread` 变参构造 -> cxx14::thread 定长重载；`std::bind_simple`
-//     -> 本文件 detail::_Bind_simple（0~8 元）；
+//     -> detail/callable_invoke.hpp 的 _Bound_call/_Bound_result（D1 统一
+//        0~8 元存储/解包/调用框架），本文件 detail::_Bind_simple 只做适配；
 //   - `std::call_once` 成员指针调用 -> 本地小函数对象（见 _State_baseV2）；
 //   - `*_at_thread_exit` 系列（promise::set_value_at_thread_exit /
 //     set_exception_at_thread_exit、packaged_task::make_ready_at_thread_exit）
@@ -94,6 +95,8 @@
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/functional/functional.hpp>
+#include <cxx14/detail/callable_store.hpp>
+#include <cxx14/detail/callable_invoke.hpp>
 
 // future/promise/async 的异常传播以 exception_ptr 为载体（set_exception /
 // current_exception / make_exception_ptr / rethrow_exception）。exception_ptr
@@ -303,19 +306,7 @@ struct future_status
 namespace detail
 {
 
-// C++98 tag 载体的结果类型归一：tag<X> 视为 X（GCC 的 decay<X&&> == X）。
-template <typename _Tp>
-struct __decay_arg
-{
-  typedef typename decay<_Tp>::type type;
-};
-
-template <typename _Tp>
-struct __decay_arg<tag<_Tp> >
-{
-  typedef _Tp type;
-};
-
+// __decay_arg（含 tag<X> 归一）已收进 detail/callable_store.hpp（D1 统一）。
 // GCC: template<typename _Fn, typename... _Args>
 //       using __async_result_of = ::cxx14::detail::functional::result_of<decay<_Fn>(decay<_Args>...)>::type;
 // C++98：以 typelist 编码参数包，0~8 元特化。
@@ -888,252 +879,162 @@ struct __future_base::_Task_setter<_PtrTp, _Fn, void>
 
 
 // ===========================================================================
-// detail::_Bind_simple —— GCC std::__bind_simple 的 C++98 定长等价
+// detail::_Bind_simple —— 0~8 元绑定调用（复用 D1 统一 callable 框架）
+//
+// GCC std::__bind_simple 的 C++98 定长等价。存储规则、reference_wrapper 解包、
+// 0~8 元调用展开的唯一实现位于 detail/callable_invoke.hpp：
+//   * _Bound_call<_Fn, _TL>     存储 callable/实参 + _M_invoke_result<_Result>()
+//   * _Bound_result<_Fn, _TL>   同一实参表上的 result_type（result_of 公式）
+// 本适配类只把两者组合成 future 需要的 _Bind_simple<Fn, typelist<...> >，保留
+// 原来的 0~8 元构造签名与 operator()，async/packaged_task 的源码逐字不变。
 // ===========================================================================
 namespace detail
 {
 
-template <typename _Tp>
-struct _Unwrap_arg
-{
-  static _Tp &_M_get(_Tp &__t) { return __t; }
-};
-
-template <typename _Tp>
-struct _Unwrap_arg<reference_wrapper<_Tp> >
-{
-  static _Tp &_M_get(reference_wrapper<_Tp> &__t) { return __t.get(); }
-};
-
-template <typename _Tp>
-struct _Bind_stored
-{
-  typedef typename decay<_Tp>::type type;
-};
-
-// 绑定实参存储：左值引用保持引用语义（reference_wrapper 载体），其余按值
-// decay 存储。C++98 无转发引用，故构造形参也按 param 区分（避免 const T& &）。
-template <typename _Tp>
-struct _Bind_store
-{
-  typedef typename decay<_Tp>::type type;
-  typedef const _Tp &param;
-  static type _M_make(const _Tp &__t) { return type(__t); }
-};
-
-template <typename _Tp>
-struct _Bind_store<_Tp &>
-{
-  typedef reference_wrapper<_Tp> type;
-  typedef _Tp &param;
-  static type _M_make(_Tp &__t) { return type(__t); }
-};
-
-template <typename _Fn, typename _TL>
+template <typename _Fn, typename _TL = null_type>
 struct _Bind_simple;
 
-
+// 调用元数 = 0
 template <typename _Fn>
-struct _Bind_simple<_Fn, null_type >
+struct _Bind_simple<_Fn, null_type>
+    : public cxx14::detail::callable::_Bound_call<_Fn, null_type>,
+      public cxx14::detail::callable::_Bound_result<_Fn, null_type>
 {
-  typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type()>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, null_type> _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, null_type>::result_type result_type;
 
-  _Fn _M_fn;
-
-  explicit _Bind_simple(const _Fn &__fn) : _M_fn(__fn) { }
+  explicit _Bind_simple(const _Fn &__fn) : _Base(__fn) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn);
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 1
 template <typename _Fn, typename _A0>
-struct _Bind_simple<_Fn, typelist<_A0, null_type > >
+struct _Bind_simple<_Fn, typelist<_A0, null_type> >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, null_type> >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, null_type> >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, null_type> > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, null_type> >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0)
+      : _Base(__fn, __a0) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 2
 template <typename _Fn, typename _A0, typename _A1>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type> > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, null_type> > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, null_type> > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1)
+      : _Base(__fn, __a0, __a1) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 3
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2)
+      : _Base(__fn, __a0, __a1, __a2) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 4
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-  typename _Bind_store<_A3>::type _M_a3;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2)), _M_a3(_Bind_store<_A3>::_M_make(__a3))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3)
+      : _Base(__fn, __a0, __a1, __a2, __a3) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get(_M_a3));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 5
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-  typename _Bind_store<_A3>::type _M_a3;
-  typename _Bind_store<_A4>::type _M_a4;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2)), _M_a3(_Bind_store<_A3>::_M_make(__a3)), _M_a4(_Bind_store<_A4>::_M_make(__a4))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4)
+      : _Base(__fn, __a0, __a1, __a2, __a3, __a4) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get(_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get(_M_a4));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 6
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-  typename _Bind_store<_A3>::type _M_a3;
-  typename _Bind_store<_A4>::type _M_a4;
-  typename _Bind_store<_A5>::type _M_a5;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2)), _M_a3(_Bind_store<_A3>::_M_make(__a3)), _M_a4(_Bind_store<_A4>::_M_make(__a4)), _M_a5(_Bind_store<_A5>::_M_make(__a5))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5)
+      : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get(_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get(_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get(_M_a5));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 7
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-  typename _Bind_store<_A3>::type _M_a3;
-  typename _Bind_store<_A4>::type _M_a4;
-  typename _Bind_store<_A5>::type _M_a5;
-  typename _Bind_store<_A6>::type _M_a6;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2)), _M_a3(_Bind_store<_A3>::_M_make(__a3)), _M_a4(_Bind_store<_A4>::_M_make(__a4)), _M_a5(_Bind_store<_A5>::_M_make(__a5)), _M_a6(_Bind_store<_A6>::_M_make(__a6))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6)
+      : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get(_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get(_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get(_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get(_M_a6));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+// 调用元数 = 8
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >
+struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >
+    : public cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >,
+      public cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >
 {
-  typedef typename ::cxx14::detail::functional::result_of<
-      typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type, typename __decay_arg<_A7>::type)>::type result_type;
+  typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > > _Base;
+  typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >::result_type result_type;
 
-  _Fn _M_fn;
-  typename _Bind_store<_A0>::type _M_a0;
-  typename _Bind_store<_A1>::type _M_a1;
-  typename _Bind_store<_A2>::type _M_a2;
-  typename _Bind_store<_A3>::type _M_a3;
-  typename _Bind_store<_A4>::type _M_a4;
-  typename _Bind_store<_A5>::type _M_a5;
-  typename _Bind_store<_A6>::type _M_a6;
-  typename _Bind_store<_A7>::type _M_a7;
-
-  _Bind_simple(const _Fn &__fn, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6, typename _Bind_store<_A7>::param __a7)
-      : _M_fn(__fn), _M_a0(_Bind_store<_A0>::_M_make(__a0)), _M_a1(_Bind_store<_A1>::_M_make(__a1)), _M_a2(_Bind_store<_A2>::_M_make(__a2)), _M_a3(_Bind_store<_A3>::_M_make(__a3)), _M_a4(_Bind_store<_A4>::_M_make(__a4)), _M_a5(_Bind_store<_A5>::_M_make(__a5)), _M_a6(_Bind_store<_A6>::_M_make(__a6)), _M_a7(_Bind_store<_A7>::_M_make(__a7))
-  {
-  }
+  _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6, typename cxx14::detail::callable::_Bind_store<_A7>::param __a7)
+      : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7) { }
 
   result_type operator()()
-  {
-    return cxx14::invoke(_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get(_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get(_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get(_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get(_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get(_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get(_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get(_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get(_M_a7));
-  }
+  { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
 } // namespace detail

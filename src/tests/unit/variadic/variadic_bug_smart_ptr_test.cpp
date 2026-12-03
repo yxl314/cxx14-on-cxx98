@@ -9,11 +9,10 @@
      因此 BUG-3（引用/函数类型实参）与 BUG-1（index_of 惰性）的修复必须在
      这两条工厂路径上验证“没有回归、且 5~8 元照常工作”。
 
-     另：make_shared 的 over-aligned 支持由 smart_ptr 的
-     _Sp_default_allocator / __aligned_buffer 负责（不属于 variadic 模块），
-     这里只做交叉验收，不修改它们；make_unique 走普通 `new T(...)`，over-aligned
-     类型在 C++98 没有 aligned new，属于 smart_ptr
-   的已知边界（见文档“上报项”）。
+     另：make_shared 的 over-aligned 支持由唯一 allocator 实体（P18）与统一
+     对齐存储 detail/aligned_buffer（P21）负责（不属于 variadic 模块），
+     这里只做交叉验收，不修改它们；make_unique 走普通 `new T(...)`，
+     over-aligned 类型在 C++98 没有 aligned new，属文档化边界。
 
    覆盖
      * make_unique 5/6/8 元（数值正确、析构一次）；
@@ -139,10 +138,11 @@ struct Thrower
 };
 int Thrower::constructed = 0;
 
-/* 基础对齐（16）类型：正常范围；扩展对齐（>16）不在本库支持范围——
-   ext_shim.hpp 的 __aligned_buffer 明确只保证基本对齐，make_unique/
-   make_shared 的 over-aligned 属跨模块已知边界（见
-   docs/cxx14兼容说明.md §5）。 */
+/* 基础对齐（16）类型：正常范围。扩展对齐（>16）P21 起由统一对齐存储
+   （detail/aligned_buffer.hpp，底层 aligned_storage 1..256 桶）与唯一
+   allocator 的扩展对齐分支覆盖（回归见
+   container_hashtable_overaligned_test / shared_ptr_bug_align_test）；
+   本用例只验证基础对齐 16 下 variadic 与 smart_ptr 的交互。 */
 #if defined(_MSC_VER)
 # define CXX14_TEST_ALIGNED16 __declspec(align(16))
 #else

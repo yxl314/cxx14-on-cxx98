@@ -48,8 +48,9 @@
 //   template<typename _Callable, typename... _Args>
 //     thread(_Callable&&, _Args&&...)         ->  thread(const _Callable&,
 //                                                   const _A1& ... _A7&) 定长重载
-//   std::__bind_simple(f, args...)            ->  _State_impl<_Callable, typelist<...>>
-//                                                  + variadic::construct（0~8 元）
+//   std::__bind_simple(f, args...)            ->  detail/callable_invoke.hpp 的
+//                                                  callable::_Make_bound + _Bound_call
+//                                                  （D1 统一框架；_State_impl 只做适配）
 //   unique_ptr<_State>                        ->  _State*（所有权手工转移给线程例程）
 //   std::forward<_Tp>/_Tp&&/decay             ->  const _Tp& + cxx14::decay 拷贝语义
 //   std::terminate/std::swap/std::size_t      ->  ::std:: 全局限定（兼容 ext_shim 的
@@ -63,12 +64,14 @@
 //                                                  hash 特化基于 detail::container::_Hash_impl
 //
 // 保留：`thread`/`id`/`this_thread` 的类名、成员名（`_M_id`、`_State`、
-// `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state`、`_M_thread`）、
+// `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state_from`、`_M_thread`）、
 // 注释、函数签名形状与判断逻辑；`detail::concurrency::__gthread_create/join/detach/self/equal/
 // active_p/yield` 经 T1 垫片逐字调用。
 //
 // 已知边界（详见 docs/cxx14差分-04-并发套件.md）：
-//   * 变参上限由 `variadic::construct` 的 8 元决定：callable + 最多 7 个实参；
+//   * 变参上限与原实现一致：callable + 最多 7 个实参（thread 构造重载集），
+//     调用框架本身支持到 8 个实参（async 路径）；
+//   * 实参存储/解包/调用原语与 async/packaged_task 共用 detail/callable_*.hpp；
 //   * 线程实参按 `cxx14::decay` 拷贝进线程状态（C++11 的右值移动实参不模拟；
 //     thread 对象自身上/下移仍用 `cxx14::tag<thread>` 载体）；
 //   * 线程函数抛出的未捕获异常 → `std::terminate`（与 GCC 一致；不重抛
@@ -108,6 +111,8 @@
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
+#include <cxx14/detail/callable_store.hpp>
+#include <cxx14/detail/callable_invoke.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/detail/cxx98_vocab.hpp>
@@ -213,42 +218,42 @@ using detail::concurrency::__gthread_time_t;
 
     // GCC: template<typename _Callable, typename... _Args>
     //        explicit thread(_Callable&& __f, _Args&&... __args)
-    // C++98：variadic::construct 上限 8 元，故给出 callable + 0~7 个实参的
-    // 定长重载（0~8 元构造）；实参按 cxx14::decay 拷贝进线程状态。
+    // C++98：0~8 元定长重载（variadic 上限）；实参由 callable::_Make_bound
+    // 按 cxx14::decay 拷贝进线程状态（reference_wrapper 保留引用语义）。
     template<typename _Callable>
       explicit
       thread(const _Callable& __f)
-      { _M_start_thread(_S_make_state(__f)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f))); }
 
     template<typename _Callable, typename _A1>
       explicit
       thread(const _Callable& __f, const _A1& __a1)
-      { _M_start_thread(_S_make_state(__f, __a1)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1))); }
 
     template<typename _Callable, typename _A1, typename _A2>
       explicit
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2))); }
 
     template<typename _Callable, typename _A1, typename _A2, typename _A3>
       explicit
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2,
 	     const _A3& __a3)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2, __a3)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2, __a3))); }
 
     template<typename _Callable, typename _A1, typename _A2, typename _A3,
 	     typename _A4>
       explicit
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2,
 	     const _A3& __a3, const _A4& __a4)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2, __a3, __a4)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2, __a3, __a4))); }
 
     template<typename _Callable, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5>
       explicit
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2,
 	     const _A3& __a3, const _A4& __a4, const _A5& __a5)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2, __a3, __a4, __a5)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2, __a3, __a4, __a5))); }
 
     template<typename _Callable, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5, typename _A6>
@@ -256,8 +261,8 @@ using detail::concurrency::__gthread_time_t;
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2,
 	     const _A3& __a3, const _A4& __a4, const _A5& __a5,
 	     const _A6& __a6)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2, __a3, __a4, __a5,
-				      __a6)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2, __a3, __a4, __a5,
+				      __a6))); }
 
     template<typename _Callable, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5, typename _A6, typename _A7>
@@ -265,8 +270,8 @@ using detail::concurrency::__gthread_time_t;
       thread(const _Callable& __f, const _A1& __a1, const _A2& __a2,
 	     const _A3& __a3, const _A4& __a4, const _A5& __a5,
 	     const _A6& __a6, const _A7& __a7)
-      { _M_start_thread(_S_make_state(__f, __a1, __a2, __a3, __a4, __a5,
-				      __a6, __a7)); }
+      { _M_start_thread(_S_make_state_from(cxx14::detail::callable::_Make_bound(__f, __a1, __a2, __a3, __a4, __a5,
+				      __a6, __a7))); }
 
     ~thread()
     {
@@ -312,335 +317,28 @@ using detail::concurrency::__gthread_time_t;
 
   private:
     // GCC: template<typename _Callable> struct _State_impl : public _State
-    // C++98：按“实参类型表”（typelist 0~n 元）偏特化，一个模板名覆盖 0~8 元。
-    template<typename _Callable, typename _TL = cxx14::null_type>
-      struct _State_impl;
-
-    template<typename _Callable>
-      struct _State_impl<_Callable, cxx14::null_type> : public _State
+    // C++98：callable + 实参的存储、reference_wrapper 解包、0~8 元调用展开都复用
+    // detail/callable_invoke.hpp 的 _Bound_call（D1 统一框架）；本类只做 _State
+    // 适配（线程例程的入口），不再按元数复制 8 份存储/调用代码。
+    template<typename _Bound>
+      struct _State_impl : public _State
       {
-	_Callable		_M_func;
+	_Bound		_M_bound;
 
-	_State_impl(const _Callable& __f) : _M_func(__f)
+	explicit _State_impl(const _Bound& __bound) : _M_bound(__bound)
 	{ }
 
 	void
-	_M_run() { _M_func(); }
+	_M_run() { _M_bound._M_invoke(); }
       };
 
-    template<typename _Callable, typename _A1>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::null_type> > : public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-
-	_State_impl(const _Callable& __f, const _A1& __a1)
-	  : _M_func(__f), _M_a1(__a1)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-							     cxx14::null_type> > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-			   cxx14::typelist<_A3, cxx14::null_type> > > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-	_A3			_M_a3;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2, _M_a3); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-			   cxx14::typelist<_A3, cxx14::typelist<_A4,
-			     cxx14::null_type> > > > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-	_A3			_M_a3;
-	_A4			_M_a4;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2, _M_a3, _M_a4); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-			   cxx14::typelist<_A3, cxx14::typelist<_A4,
-			     cxx14::typelist<_A5, cxx14::null_type> > > > > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-	_A3			_M_a3;
-	_A4			_M_a4;
-	_A5			_M_a5;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
-	    _M_a5(__a5)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-			   cxx14::typelist<_A3, cxx14::typelist<_A4,
-			     cxx14::typelist<_A5, cxx14::typelist<_A6,
-			       cxx14::null_type> > > > > > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-	_A3			_M_a3;
-	_A4			_M_a4;
-	_A5			_M_a5;
-	_A6			_M_a6;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		    const _A6& __a6)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
-	    _M_a5(__a5), _M_a6(__a6)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
-      };
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6, typename _A7>
-      struct _State_impl<_Callable,
-			 cxx14::typelist<_A1, cxx14::typelist<_A2,
-			   cxx14::typelist<_A3, cxx14::typelist<_A4,
-			     cxx14::typelist<_A5, cxx14::typelist<_A6,
-			       cxx14::typelist<_A7, cxx14::null_type> > > > > > > >
-	: public _State
-      {
-	_Callable		_M_func;
-	_A1			_M_a1;
-	_A2			_M_a2;
-	_A3			_M_a3;
-	_A4			_M_a4;
-	_A5			_M_a5;
-	_A6			_M_a6;
-	_A7			_M_a7;
-
-	_State_impl(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		    const _A6& __a6, const _A7& __a7)
-	  : _M_func(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
-	    _M_a5(__a5), _M_a6(__a6), _M_a7(__a7)
-	{ }
-
-	void
-	_M_run() { _M_func(_M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
-      };
-
-    // GCC: template<typename _Callable>
-    //        static _State_ptr _S_make_state(_Callable&& __f)
-    //      { using _Impl = _State_impl<_Callable>;
-    //        return _State_ptr{new _Impl{std::forward<_Callable>(__f)}}; }
-    // C++98：按元数重载；堆对象由 variadic::construct 以 placement 语义的
-    // new T(args...) 构造，返回 _State*（所有权交给 _M_start_thread / 线程例程）。
-    template<typename _Callable>
+    // GCC: template<typename _Callable> static _State_ptr _S_make_state(_Callable&& __f)
+    // C++98：具体绑定由 callable::_Make_bound(f, args...) 完成（decay 拷贝实参、
+    // 保留 reference_wrapper），这里只做类型擦除后的堆对象构造。
+    template<typename _Bound>
       static _State*
-      _S_make_state(const _Callable& __f)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef _State_impl<_F, cxx14::null_type> _Impl;
-	typedef cxx14::typelist<_F, cxx14::null_type> _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f);
-      }
-
-    template<typename _Callable, typename _A1>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::null_type> > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::null_type> > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::null_type> > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::null_type> > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef typename cxx14::decay<_A3>::type _D3;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::typelist<_D3, cxx14::null_type> > > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::typelist<_D3, cxx14::null_type> > > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2,
-							       __a3);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef typename cxx14::decay<_A3>::type _D3;
-	typedef typename cxx14::decay<_A4>::type _D4;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::typelist<_D3, cxx14::typelist<_D4,
-			     cxx14::null_type> > > > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::typelist<_D3, cxx14::typelist<_D4,
-				 cxx14::null_type> > > > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2,
-							       __a3, __a4);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef typename cxx14::decay<_A3>::type _D3;
-	typedef typename cxx14::decay<_A4>::type _D4;
-	typedef typename cxx14::decay<_A5>::type _D5;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::typelist<_D3, cxx14::typelist<_D4,
-			     cxx14::typelist<_D5, cxx14::null_type> > > > > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::typelist<_D3, cxx14::typelist<_D4,
-				 cxx14::typelist<_D5, cxx14::null_type> > > > > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2,
-							       __a3, __a4, __a5);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		    const _A6& __a6)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef typename cxx14::decay<_A3>::type _D3;
-	typedef typename cxx14::decay<_A4>::type _D4;
-	typedef typename cxx14::decay<_A5>::type _D5;
-	typedef typename cxx14::decay<_A6>::type _D6;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::typelist<_D3, cxx14::typelist<_D4,
-			     cxx14::typelist<_D5, cxx14::typelist<_D6,
-			       cxx14::null_type> > > > > > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::typelist<_D3, cxx14::typelist<_D4,
-				 cxx14::typelist<_D5, cxx14::typelist<_D6,
-				   cxx14::null_type> > > > > > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2,
-							       __a3, __a4, __a5,
-							       __a6);
-      }
-
-    template<typename _Callable, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6, typename _A7>
-      static _State*
-      _S_make_state(const _Callable& __f, const _A1& __a1, const _A2& __a2,
-		    const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		    const _A6& __a6, const _A7& __a7)
-      {
-	typedef typename cxx14::decay<_Callable>::type _F;
-	typedef typename cxx14::decay<_A1>::type _D1;
-	typedef typename cxx14::decay<_A2>::type _D2;
-	typedef typename cxx14::decay<_A3>::type _D3;
-	typedef typename cxx14::decay<_A4>::type _D4;
-	typedef typename cxx14::decay<_A5>::type _D5;
-	typedef typename cxx14::decay<_A6>::type _D6;
-	typedef typename cxx14::decay<_A7>::type _D7;
-	typedef _State_impl<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			   cxx14::typelist<_D3, cxx14::typelist<_D4,
-			     cxx14::typelist<_D5, cxx14::typelist<_D6,
-			       cxx14::typelist<_D7, cxx14::null_type> > > > > > > > _Impl;
-	typedef cxx14::typelist<_F, cxx14::typelist<_D1, cxx14::typelist<_D2,
-			       cxx14::typelist<_D3, cxx14::typelist<_D4,
-				 cxx14::typelist<_D5, cxx14::typelist<_D6,
-				   cxx14::typelist<_D7, cxx14::null_type> > > > > > > > _Args;
-	return cxx14::variadic::construct<_Impl, _Args>::apply(__f, __a1, __a2,
-							       __a3, __a4, __a5,
-							       __a6, __a7);
-      }
+      _S_make_state_from(const _Bound& __bound)
+      { return new _State_impl<_Bound>(__bound); }
 
     void
     _M_start_thread(_State* __state);

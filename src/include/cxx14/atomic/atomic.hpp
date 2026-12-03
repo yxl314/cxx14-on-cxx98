@@ -31,6 +31,7 @@
 // 把本文件标记为 system header 定点屏蔽（与 functional/function.hpp、
 // container/priority_queue.hpp 的既有做法一致；GCC 4.6+ / clang 不受影响）。
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/traits_minimal.hpp>
 
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 CXX14_SYSTEM_HEADER
@@ -214,54 +215,15 @@ using detail::uintptr_t;
 namespace detail
 {
 
-template <bool B>
-struct bool_constant
-{
-	enum { value = B ? 1 : 0 };
-};
-
-typedef bool_constant<true> true_type;
-typedef bool_constant<false> false_type;
-
-template <typename T, typename U>
-struct is_same : false_type
-{
-};
-
-template <typename T>
-struct is_same<T, T> : true_type
-{
-};
-
-template <typename T>
-struct remove_const
-{
-	typedef T type;
-};
-
-template <typename T>
-struct remove_const<const T>
-{
-	typedef T type;
-};
-
-template <typename T>
-struct remove_volatile
-{
-	typedef T type;
-};
-
-template <typename T>
-struct remove_volatile<volatile T>
-{
-	typedef T type;
-};
-
-template <typename T>
-struct remove_cv
-{
-	typedef typename remove_const<typename remove_volatile<T>::type>::type type;
-};
+// P21（分析 D7）：最小元编程设施统一来自 detail/traits_minimal.hpp，
+// 这里只把名字引入 cxx14::detail（atomic 正文沿用 detail:: 限定名）。
+using ::cxx14::detail::minimal::bool_constant;
+using ::cxx14::detail::minimal::true_type;
+using ::cxx14::detail::minimal::false_type;
+using ::cxx14::detail::minimal::is_same;
+using ::cxx14::detail::minimal::remove_const;
+using ::cxx14::detail::minimal::remove_volatile;
+using ::cxx14::detail::minimal::remove_cv;
 
 /* 是否为"完整对象类型"：指针算术 T* + n 的准入条件。
  * void / 函数类型 / 不完整类型都不能做指针算术（std 同样 ill-formed），

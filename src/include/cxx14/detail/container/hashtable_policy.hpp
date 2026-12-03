@@ -58,6 +58,8 @@
 
 #include <algorithm>   // std::swap（C++98 标准设施；见下 ADL 适配说明）
 #include <cstddef>
+
+#include <cxx14/detail/aligned_buffer.hpp>
 #include <new>
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
@@ -91,42 +93,17 @@ using ::std::ptrdiff_t;
 
 // ---------------------------------------------------------------------------
 // 兼容垫片：GCC ext/aligned_buffer.h 的 __gnu_cxx::__aligned_buffer
-// cxx14 适配：C++98 无 alignof/aligned_storage，用 union 成员的自然对齐
-// 保证存储区对齐；节点内的 value 仍由 placement new 就地构造/显式析构，
-// 节点本身不构造 value（与 GCC 语义一致）。（非 GCC 原文）
+// cxx14 适配：P21（分析 D8）起统一复用 <detail/aligned_buffer.hpp>
+// （底层是规范 cxx14::aligned_storage 的 1..256 对齐桶），因此哈希节点与
+// list/forward_list 节点一样支持 over-aligned 值类型（旧 union 实现只到
+// long double 对齐，over-aligned 值会错位）。（非 GCC 原文）
 // ---------------------------------------------------------------------------
 namespace __gnu_cxx
 {
 
   template<typename _Tp>
-    struct __aligned_buffer
+    struct __aligned_buffer : ::cxx14::detail::aligned_buffer<_Tp>
     {
-      union _Storage
-      {
-	char        _M_bytes[sizeof(_Tp)];
-	long double _M_align_long_double;
-	double      _M_align_double;
-	void*       _M_align_pointer;
-	long        _M_align_long;
-      };
-
-      _Storage _M_storage;
-
-      void*
-      _M_addr()
-      { return &_M_storage; }
-
-      const void*
-      _M_addr() const
-      { return &_M_storage; }
-
-      _Tp*
-      _M_ptr()
-      { return static_cast<_Tp*>(_M_addr()); }
-
-      const _Tp*
-      _M_ptr() const
-      { return static_cast<const _Tp*>(_M_addr()); }
     };
 
 } // namespace __gnu_cxx
