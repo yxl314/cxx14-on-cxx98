@@ -95,37 +95,8 @@ __atomic_thread_fence(int __order)
 	CXX14_COMPILER_MEMORY_BARRIER();
 }
 
-// 无编译器内建时，atomic/atomic.hpp 已在 detail::atomic_builtin_shim 提供同一
-// atomic_ops 之上的 shim（其 _shim 命名只服务 atomic 模块自身的 token 路由）。
-// 这里直接复用，避免同一套 load/store/CAS 包装逻辑写第二遍；有内建（含
-// FORCE_LOCK 场景）时 atomic_builtin_shim 不存在，走下方 atomic_ops 直连。
-#if !CXX14_ATOMIC_USE_BUILTINS
-template <typename _Tp>
-inline _Tp
-__atomic_load_n(const _Tp *__p, int __order)
-{
-	return ::cxx14::detail::atomic_builtin_shim::__atomic_load_n_shim(__p,
-	                                                                 __order);
-}
-
-template <typename _Tp>
-inline void
-__atomic_store_n(_Tp *__p, _Tp __v, int __order)
-{
-	::cxx14::detail::atomic_builtin_shim::__atomic_store_n_shim(__p, __v,
-	                                                           __order);
-}
-
-template <typename _Tp>
-inline bool
-__atomic_compare_exchange_n(_Tp *__p, _Tp *__expected, _Tp __desired,
-                            bool __is_weak, int __succ, int __fail)
-{
-	return ::cxx14::detail::atomic_builtin_shim::
-	    __atomic_compare_exchange_n_shim(__p, __expected, __desired, __is_weak,
-	                                     __succ, __fail);
-}
-#else
+// 统一走 atomic_ops<selected_backend>：atomicity.hpp 自身已包含 atomic.hpp，
+// 不再依赖 atomic.hpp 内部 shim 的拼写/包含顺序。内建与无内建路径同一实现。
 template <typename _Tp>
 inline _Tp
 __atomic_load_n(const _Tp *__p, int __order)
@@ -159,7 +130,6 @@ __atomic_compare_exchange_n(_Tp *__p, _Tp *__expected, _Tp __desired,
 	    ::cxx14::detail::selected_backend<_Tp>::value,
 	    _Tp>::compare_exchange(__p, *__expected, __desired);
 }
-#endif // !CXX14_ATOMIC_USE_BUILTINS
 
 } // namespace compiler
 } // namespace platform

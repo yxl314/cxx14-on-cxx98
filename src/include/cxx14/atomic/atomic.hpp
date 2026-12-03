@@ -1147,6 +1147,7 @@ using namespace detail::atomic_builtin_shim;
     {
     private:
       typedef _ITp 	__int_type;
+      typedef detail::atomic_ops<detail::selected_backend<_ITp>::value, _ITp> _M_ops;
 
       // cxx14 适配：GCC 原文是 `static constexpr int _S_alignment = ...`；C++98
       // 不允许类内初始化依赖模板形参的静态数据成员，改等价 enum 常量（只被
@@ -1197,37 +1198,37 @@ using namespace detail::atomic_builtin_shim;
 
       __int_type
       operator++() noexcept
-      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_i, 1, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_add(&_M_i, 1) + 1); }
 
 
       __int_type
       operator--() noexcept
-      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_i, 1, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_sub(&_M_i, 1) - 1); }
 
 
       __int_type
       operator+=(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_add(&_M_i, __i) + __i); }
 
 
       __int_type
       operator-=(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_sub(&_M_i, __i) - __i); }
 
 
       __int_type
       operator&=(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_AND_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_and(&_M_i, __i) & __i); }
 
 
       __int_type
       operator|=(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_OR_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_or(&_M_i, __i) | __i); }
 
 
       __int_type
       operator^=(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_XOR_FETCH(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return (_M_ops::fetch_xor(&_M_i, __i) ^ __i); }
 
 
       bool
@@ -1244,7 +1245,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       store(__int_type __i) noexcept
       {
 
-	CXX14_ATOMIC_RAW_STORE_N(&_M_i, __i, __ATOMIC_SEQ_CST);
+	_M_ops::store(&_M_i, __i);
       }
 
 
@@ -1252,14 +1253,14 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       load() const noexcept
       {
 
-	return CXX14_ATOMIC_RAW_LOAD_N(&_M_i, __ATOMIC_SEQ_CST);
+	return _M_ops::load(&_M_i);
       }
 
 
       CXX14_ALWAYS_INLINE __int_type
       exchange(__int_type __i) noexcept
       {
-	return CXX14_ATOMIC_RAW_EXCHANGE_N(&_M_i, __i, __ATOMIC_SEQ_CST);
+	return _M_ops::exchange(&_M_i, __i);
       }
 
 
@@ -1268,7 +1269,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       compare_exchange_weak(__int_type& __i1, __int_type __i2) noexcept
       {
 
-	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_i, &__i1, __i2, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
 
@@ -1278,7 +1279,7 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
       compare_exchange_strong(__int_type& __i1, __int_type __i2) noexcept
       {
 
-	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_i, &__i1, __i2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
 
@@ -1286,27 +1287,27 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_add(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_ADD(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return _M_ops::fetch_add(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_sub(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_SUB(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return _M_ops::fetch_sub(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_and(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_AND(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return _M_ops::fetch_and(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_or(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_OR(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return _M_ops::fetch_or(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
       fetch_xor(__int_type __i) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_XOR(&_M_i, __i, __ATOMIC_SEQ_CST); }
+      { return _M_ops::fetch_xor(&_M_i, __i); }
 
     };
 

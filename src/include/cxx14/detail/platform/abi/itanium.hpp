@@ -73,6 +73,12 @@
 #include <exception>
 #include <typeinfo>
 
+#if defined(__MINGW32__) && !defined(__x86_64__)
+/* MinGW32 的 cxxabi.h 用 __attribute__((thiscall)) 声明 __cxa_throw 的
+   throw-helper 参数；直接复用宿主声明，避免 ABI 原型冲突。 */
+# include <cxxabi.h>
+#endif
+
 #include <cxx14/detail/platform/compiler/atomicity.hpp>
 
 // ---------------------------------------------------------------------------
@@ -153,9 +159,11 @@ extern "C"
   void
   __cxa_free_exception(void *) throw();
 
+#if !(defined(__MINGW32__) && !defined(__x86_64__))
   void
   __cxa_throw(void *, ::std::type_info *, void (*) (void *))
     __attribute__ ((__noreturn__));
+#endif
 
   __cxa_eh_globals *
   __cxa_get_globals() throw() __attribute__ ((__const__));
