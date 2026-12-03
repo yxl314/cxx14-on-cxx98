@@ -63,6 +63,19 @@ python3 docs/evidence/32bit_api_semantics_smoke.py --repo . \
 # 期望 rc=0；"all 32-bit API semantics smoke passed (5 TUs x 2 compilers)"
 ```
 
+## Windows 主机 api_guard 真实验证（task-119）
+
+- [`api_guard_windows_host.md`](api_guard_windows_host.md)：Windows 主机
+  `api_guard --platform windows` 报告；基线 `7f04bd1`；
+- [`api_guard_windows_host.stdout.log`](api_guard_windows_host.stdout.log)：
+  rc=0、`小结：PASS` 完整 stdout；
+- [`api_guard_windows_host.json`](api_guard_windows_host.json)：JSON
+  `platform=windows`、`status=PASS`、`violations=0`、`uncovered_platform_rules=[]`；
+- [`api_guard_windows_host.env.log`](api_guard_windows_host.env.log)：Windows /
+  PowerShell / Python / clang-query 环境；
+- [`api_guard_windows_host.script_attempt.stderr.log`](api_guard_windows_host.script_attempt.stderr.log)：
+  wrapper 在当前 SSH 调用下 rc=1 的真实错误（等价直接命令已 PASS）。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
