@@ -133,6 +133,57 @@ struct __pair_param_if<_Tp, true>
     typedef typename __pair_param<_Tp>::type type;
 };
 
+/* 直接初始化可用性探针（task-124）：`_To` 能否由实参类型 `_Arg` 直接初始化
+   （[dcl.init] 直接初始化语义：explicit 构造函数可用、访问检查按直接初始化）。
+   动机：无 __is_constructible 内建的老编译器（GCC 4.4–5.4 / 老 Clang）上，
+   is_constructible 的跨类型源近似走“隐式转换到 const To&”，会把 explicit
+   构造判假 —— pair 的 tag 转发构造（元素 tag 构造为 explicit）与跨类型转换
+   构造（如 Expl 的 explicit Expl(int)）因此被 SFINAE 整体禁掉，g++5.4/4.4.7
+   下 pair_tag_test/pair_test 编译失败。
+   能力分档（见 detail/platform/compiler/type_traits_probe.hpp 的
+   CXX14_TT_DIRECT_INIT_EXPR_SFINAE）：有表达式 SFINAE 的编译器用
+   `__typeof__(T(declval<A>()))` 精确判定（不触碰目标拷贝构造，故无 GCC
+   4.4.7 私有拷贝构造硬错误）；其它无内建编译器退回 is_constructible
+   （B 类近似）。
+   注意：**不在 type_traits.hpp 全局改 is_constructible** —— 全局直接初始化
+   探针会实例化 functional/function.hpp 的 ctor SFINAE 近似，在 GCC 4.4.7
+   上是硬错误（实测功能性 TU 构建红），故更精确的语义只限制在 pair 的元素
+   构造判定内。 */
+template <typename _Tp>
+struct __pair_expr_id
+{
+    typedef _Tp type;
+};
+
+/* 直接初始化表达式的实参形态：`_Arg` 是形参类型（`const T&` / 引用折叠后的
+   `T&`），先剥引用再取对象左值（`*(_Arg*)0`），不能直接 `*(_Arg*)0`
+   （指向引用的指针非法——GCC 4.4.7/5.4 实测会把所有类目标误判为假）。 */
+template <typename _Arg>
+struct __pair_probe_source
+{
+    typedef typename remove_reference<_Arg>::type type;
+};
+
+template <typename _To, typename _Arg>
+struct __pair_direct_init
+#if defined(CXX14_TT_DIRECT_INIT_EXPR_SFINAE)
+{
+    template <typename _T2, typename _A2>
+    static char test(typename __pair_expr_id<
+                         __typeof__(_T2(*(
+                             typename __pair_probe_source<_A2>::type *)0))>::type *);
+
+    template <typename _T2, typename _A2>
+    static char (&test(...))[2];
+
+    static const bool value = sizeof(test<_To, _Arg>(0)) == 1;
+};
+#else
+    : is_constructible<_To, _Arg>
+{
+};
+#endif
+
 /* 可赋值（对应 GCC 的 is_copy_assignable<_T1>；引用元素按“引用可赋值”）。 */
 template <typename _Tp>
 struct __pair_assignable : is_assignable<_Tp &, const _Tp &>
@@ -148,7 +199,7 @@ struct __pair_assignable<_Tp &> : is_assignable<_Tp &, _Tp &>
    `const _U1&` 的 C++98 折叠走 __pair_param）。 */
 template <typename _To, typename _From>
 struct __pair_constructible_from
-    : is_constructible<_To, typename __pair_param<_From>::type>
+    : __pair_direct_init<_To, typename __pair_param<_From>::type>
 {
 };
 
@@ -216,7 +267,7 @@ struct __pair_lref<_Tp &>
    map 的 value_type 是 pair<const K, V>：_To = const K 时同样成立
    （const 成员是“初始化”而不是“赋值”，K(const tag<K>&) 可直接构造它）。 */
 template <typename _To, typename _From>
-struct __pair_tag_constructible : is_constructible<_To, const tag<_From> &>
+struct __pair_tag_constructible : __pair_direct_init<_To, const tag<_From> &>
 {
 };
 

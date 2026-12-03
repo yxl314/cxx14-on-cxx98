@@ -441,10 +441,16 @@ template<typename _Key, typename _Tp,
     mapped_type&
     operator[](const cxx14::tag<key_type>& __k)
     {
-      return _M_subscript_tag(__k,
-	  cxx14::integral_constant<bool,
-	    cxx14::is_constructible<const key_type,
-				    const cxx14::tag<key_type>&>::value>());
+      // 用 pair 层的 tag 构造判定（task-124）：无 __is_constructible 内建的
+      // 老编译器（GCC 4.4–5.4 / 老 Clang）上 is_constructible 的跨类型源
+      // 近似会把 explicit tag 构造判假 → 这里会退回“拷贝 key”形态，
+      // move-only 键硬错。pair::detail::__pair_tag_constructible 按直接
+      // 初始化语义判定（与 pair 的 tag 转发构造同一判据）。
+      return _M_subscript_tag(
+	  __k, cxx14::integral_constant<
+		   bool,
+		   cxx14::detail::__pair_tag_constructible<const key_type,
+							   key_type>::value>());
     }
 
     /**

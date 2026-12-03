@@ -161,7 +161,22 @@
  *   “__typeof__(T(declval<A>())) 直接初始化表达式”嵌进**函数模板形参**做
  *   表达式 SFINAE（访问错误 = 替换失败）。实测：GCC 5.4 可用（私有拷贝构造
  *   返回假而非硬错误）；GCC 4.4.7 / Clang 3.4 / Clang 3.8 是硬错误，不启用，
- *   走保守近似。仅用于 type_traits.hpp 的一元构造近似（N1）。
+ *   走保守近似。仅用于 type_traits.hpp 的**同型源**拷贝构造近似（N1）。
+ *
+ * CXX14_TT_DIRECT_INIT_EXPR_SFINAE：无 __is_constructible 内建时，能否对
+ *   **跨类型源**做直接初始化表达式 SFINAE（`__typeof__(T(declval<A>()))`）。
+ *   与上一条的区别：跨类型源不触碰目标 T 的拷贝构造，故不会遇到 GCC 4.4.7
+ *   的“私有拷贝构造 = 硬错误”问题 —— 实测 GCC 4.4.7/5.4 与 Clang 3.4/3.8
+ *   均可用（公有 explicit 构造 = 真、无匹配 = 假、const 目标 = 真）。用于
+ *   pair 层的元素构造判定（detail/container/pair.hpp 的 __pair_direct_init）：
+ *   旧引用探针（隐式转换到 const T&）把 explicit 构造判假，使 pair 的 tag
+ *   转发构造 / 跨类型转换构造在无内建老编译器上被 SFINAE 禁掉（task-124：
+ *   g++5.4/4.4.7 下 pair_tag_test/pair_test 编译失败）。Clang 3.x 也没有
+ *   __is_constructible 内建，同一宏启用（Clang 定义 __GNUC__=4）。
+ *   不在 type_traits.hpp 全局 is_constructible 上启用：全局直接初始化探针会
+ *   实例化 functional/function.hpp 的 ctor SFINAE 近似，GCC 4.4.7 上硬错误。
+ *   访问性错误（私有**转换**构造）在 GCC 4.4.7 / 老 Clang 上仍可能硬错误，
+ *   与既有引用探针同类风险，按 B 类近似登记。
  *
  * CXX14_TT_CONVERTIBLE / CXX14_TT_IS_CONVERTIBLE(From, To)：是否有
  *   “访问检查参与”的 is_convertible 内建（GCC 13+/Clang 的 __is_convertible；
@@ -177,6 +192,10 @@
 #if !defined(CXX14_TT_CONSTRUCTIBLE) && defined(__GNUC__) \
     && !defined(__clang__) && (__GNUC__ >= 5)
 # define CXX14_TT_CONSTRUCT_EXPR_SFINAE 1
+#endif
+#if !defined(CXX14_TT_CONSTRUCTIBLE) && defined(__GNUC__) \
+    && (__GNUC__ >= 4)
+# define CXX14_TT_DIRECT_INIT_EXPR_SFINAE 1
 #endif
 #if CXX14_COMPILER_MSVC
 # define CXX14_TT_FUNCTION_SIZE_PROBE 1
