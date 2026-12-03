@@ -193,6 +193,22 @@ struct ThrowingCtor
   }
 };
 
+// -O3 分配消除回归（task-145）：make_unique<int[]>(n) 的结果未被使用且元素
+// 类型平凡时，g++11 -O3 可把 new[]/delete[] 整对消除（死代码消除），导致
+// 分配失败注入器的全局 operator new[] 根本不被调用。改用**非平凡元素类型**
+// （构造/析构有可观测副作用）阻止消除，并断言注入器确实拦截到一次分配。
+struct AllocWatchedElem
+{
+  static int constructed;
+  int value;
+  AllocWatchedElem() : value(0) { ++constructed; }
+  explicit AllocWatchedElem(int __v) : value(__v) { ++constructed; }
+  AllocWatchedElem(const AllocWatchedElem &__o) : value(__o.value) { ++constructed; }
+  ~AllocWatchedElem() { --constructed; }
+};
+
+int AllocWatchedElem::constructed = 0;
+
 // 数组元素构造在 make_unique<T[]>(n) 中抛异常：new[] 表达式回滚已构造元素。
 struct ThrowingElem
 {
@@ -567,6 +583,7 @@ TEST(SmartPtrExceptionPaths, MakeSharedAllocFailure)
 // ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeUniqueArrayAllocFailure)
 {
+  AllocWatchedElem::constructed = 0;
   reset_injector();
   g_alloc_count = 0;
   g_fail_at = 1; // new[] 分配本身失败
@@ -574,15 +591,24 @@ TEST(SmartPtrExceptionPaths, MakeUniqueArrayAllocFailure)
   bool threw = false;
   try
     {
-      cxx14::unique_ptr<int[]> p(cxx14::make_unique<int[]>(16));
+      /* 非平凡元素类型：构造/析构副作用阻止 -O3 把 new[] 当死代码消除
+       * （task-145 回归：原先 int[] 在 ubuntu22 g++11 -O3 下被整对消除）。 */
+      cxx14::unique_ptr<AllocWatchedElem[]> p(
+          cxx14::make_unique<AllocWatchedElem[]>(16));
     }
   catch (const std::bad_alloc &)
     {
       threw = true;
     }
+  const long injector_allocations = g_alloc_count; // reset 前快照
   g_enabled = false;
   reset_injector();
-  EXPECT_TRUE(threw);
+  EXPECT_TRUE(threw) << "new[] 分配失败必须传播 std::bad_alloc";
+  /* 注入器只有在全局 operator new[] 真被调用时才会计数；若 -O3 把分配消除，
+   * 此断言会直接失败（而不是像 threw 那样静默通过）。 */
+  EXPECT_GE(injector_allocations, 1)
+      << "分配注入器必须拦截到至少一次分配（new[] 未被优化消除）";
+  EXPECT_EQ(0, AllocWatchedElem::constructed) << "分配失败时不得构造任何元素";
 }
 
 // ---------------------------------------------------------------------------

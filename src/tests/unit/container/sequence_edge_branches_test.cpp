@@ -109,10 +109,13 @@ TEST(SequenceEdgeBranches, vector_empty_paths)
     v = alias;
     EXPECT_EQ(3u, v.size());
     EXPECT_EQ(2, v[2]);
-    v.resize(1);
-    v = cxx14::move(v); // self-move-assign：必须被守卫（不得清空自己）
-    EXPECT_EQ(1u, v.size());
-    EXPECT_EQ(2, v[0]);
+    /* self-move-assign 用独立的单元素容器直接构造（原写法 v.resize(1) 触发
+     * GCC11 -O3 在 _M_default_append 内联链上的 -Wstringop-overflow 假阳性；
+     * 见 task-145 报告，ASan -O3 复核无真实越界）。 */
+    cxx14::vector<int> w(1, 2);
+    w = cxx14::move(w); // self-move-assign：必须被守卫（不得清空自己）
+    EXPECT_EQ(1u, w.size());
+    EXPECT_EQ(2, w[0]);
   }
   // emplace_back() 0 元扩容路径（capacity == size 时）
   {

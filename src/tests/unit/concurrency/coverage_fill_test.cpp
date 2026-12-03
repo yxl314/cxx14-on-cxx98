@@ -852,6 +852,33 @@ TEST(CoverageFill, NotifyAllAtThreadExitSecondInstance)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnonnull"
 #endif
+
+/* 默认构造（不拥有任何 mutex）的 shared_lock 误用路径：故意进入
+ * "无 device" 的防御分支（shared_lock 无 device 时 lock/try_lock 抛
+ * system_error）。GCC11 -O3 会把解锁/定时加锁内联后推断出 native_handle==0，
+ * 对 pthread_* 报 -Wnonnull 静态假阳性；这里通过 noinline 工厂把对象构造
+ * 藏到优化边界之后，使编译器无法静态证明句柄为空，从根上消除假阳性
+ * （A/C 类登记，见 task-145 报告）。 */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((noinline))
+#endif
+static cxx14::shared_lock<cxx14::shared_timed_mutex> *
+MakeNonOwningSharedLock()
+{
+  return new cxx14::shared_lock<cxx14::shared_timed_mutex>();
+}
+
+static void ExerciseNonOwningSharedLock()
+{
+  cxx14::shared_lock<cxx14::shared_timed_mutex> *empty =
+      MakeNonOwningSharedLock();
+  EXPECT_THROW(empty->try_lock_for(cxx14::chrono::milliseconds(1)),
+               cxx14::system_error);
+  EXPECT_THROW(empty->try_lock_until(cxx14::chrono::steady_clock::now()),
+               cxx14::system_error);
+  delete empty;
+}
+
 TEST(CoverageFill, SharedLockMisuseMatrix)
 {
   cxx14::shared_timed_mutex m;
@@ -871,13 +898,7 @@ TEST(CoverageFill, SharedLockMisuseMatrix)
     EXPECT_THROW(lk.unlock(), cxx14::system_error);
     EXPECT_TRUE(lk.try_lock());
   }
-  {
-    cxx14::shared_lock<cxx14::shared_timed_mutex> empty;
-    EXPECT_THROW(empty.try_lock_for(cxx14::chrono::milliseconds(1)),
-                 cxx14::system_error);
-    EXPECT_THROW(empty.try_lock_until(cxx14::chrono::steady_clock::now()),
-                 cxx14::system_error);
-  }
+  ExerciseNonOwningSharedLock();
 }
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop

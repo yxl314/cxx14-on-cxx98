@@ -63,7 +63,7 @@ tmp_path(int __idx, const char *__name)
 #endif
   if (__dir == 0 || *__dir == '\0')
     __dir = ".";
-  std::sprintf(g_tmp_path_buf[__idx], "%s%c%s", __dir,
+  std::snprintf(g_tmp_path_buf[__idx], sizeof(g_tmp_path_buf[__idx]), "%s%c%s", __dir,
 #if defined(_WIN32)
                '\\',
 #else

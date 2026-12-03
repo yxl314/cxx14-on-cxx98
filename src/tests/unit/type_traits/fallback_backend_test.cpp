@@ -29,12 +29,22 @@
 
 #include <gtest/gtest.h>
 
-#undef __has_builtin
+/* task-148：库头在「__has_builtin 未定义」时走经典集/模板近似路径，其中
+ * __has_trivial_* / __has_nothrow_* 内建在 Clang 17 已弃用；显式压掉
+ * -Wdeprecated-builtins（仅 clang；GCC 面没有该告警组）。 */
+#if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wdeprecated-builtins"
+#endif
+#include "no_has_builtin.hpp" /* #undef __has_builtin（system_header 静默 undef 告警） */
 
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include "static_contract_matrix.hpp"
 #include "fallback_contract_matrix.hpp"
+#if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)
+# pragma clang diagnostic pop
+#endif
 
 /* 运行时兜底用例：保证本 TU 作为 gtest 目标有真实执行的断言
  * （编译期矩阵本身已由上面的 include 完成检查）。 */

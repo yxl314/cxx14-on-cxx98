@@ -676,7 +676,7 @@ TEST(SequenceVectorExtra, vector_bool_bit_iterators)
   // 随机访问算术：+= / -= 跨字（_M_incr 的正负两条路径）
   it = vb.begin();
   it += 70;
-  EXPECT_EQ((70 % 3) == 0, bool(*it));
+  EXPECT_TRUE(bool(*it) == ((70 % 3) == 0));
   it -= 61; // 9 < 64
   EXPECT_EQ((9 % 3) == 0, bool(*it));
   it += 100;
@@ -701,7 +701,7 @@ TEST(SequenceVectorExtra, vector_bool_bit_iterators)
   cit += 129;
   EXPECT_EQ((129 % 3) == 0, bool(*cit));
   cit -= 128;
-  EXPECT_EQ((1 % 3) == 0, bool(*cit));
+  EXPECT_TRUE(bool(*cit) == ((1 % 3) == 0));
   EXPECT_TRUE(cit + 129 == cvb.end());
 }
 

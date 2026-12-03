@@ -29,8 +29,9 @@
 #if defined(__GNUC__) && !defined(__clang__) && !defined(_MSC_VER) \
 	&& (__GNUC__ >= 5)
 #define CXX14_TT_SIM_CLASSIC_ONLY 1
-/* 关掉宿主精确探测，并伪造 GCC 4.x 版本，让平台层选择经典集 + 保守近似。 */
-#undef __has_builtin
+/* 关掉宿主精确探测，并伪造 GCC 4.x 版本，让平台层选择经典集 + 保守近似。
+ * task-148：`#undef __has_builtin` 的告警下沉到 no_has_builtin.hpp（system_header）。 */
+#include "no_has_builtin.hpp"
 #undef __GNUC__
 #define __GNUC__ 4
 #undef __GNUC_MINOR__
@@ -39,10 +40,19 @@
 #define __GNUC_PATCHLEVEL__ 7
 #endif
 
+/* task-148：经典/近似档会实例化 __has_trivial_* / __has_nothrow_* 内建；
+ * Clang 17 已弃用 → 局部压掉 -Wdeprecated-builtins（GCC 面无该告警组）。 */
+#if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wdeprecated-builtins"
+#endif
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include "static_contract_matrix.hpp"
 #include "legacy_config_matrix.hpp"
+#if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)
+# pragma clang diagnostic pop
+#endif
 
 TEST(TypeTraitsClassicOnlyBackend, ConservativeApproximationContract)
 {
