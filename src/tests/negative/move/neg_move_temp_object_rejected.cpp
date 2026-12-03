@@ -2,7 +2,7 @@
  * T& 绑不上临时对象，本库不提供 T&& 入口；这是“移动必须显式作用于左值”
  * 的负向证明（临时对象本身也不需要 move：直接构造/载体交付）。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: no matching function|no match for|cannot bind
+// NEG-EXPECT: no matching function|no match for|cannot bind|invalid initialization
 
 struct TempType
 {

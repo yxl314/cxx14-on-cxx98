@@ -67,6 +67,15 @@ NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 DIAG_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
     r"(?P<kind>fatal error|error|warning|note)\s*:\s*(?P<msg>.*)$")
+# 诊断上下文帧（GCC/Clang 的实例化回溯行，不带 error:/note: 前缀）：
+#   test.cpp:18:   instantiated from here
+#   test.cpp:18:   required from here
+# 用于把"命中 error 报在声明处、NEG-LINE 处只有实例化上下文"的老编译器诊断
+# 与 NEG-LINE 关联起来（GCC 4.4 访问控制错误即此形态）。
+CTX_RE = re.compile(
+    r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):\s+"
+    r"(?P<msg>(?:instantiated|required)\s+from|In instantiation of|"
+    r"within this context)")
 # 预处理阶段失败的特征（防伪前置错误）。
 PRECHECK_BAD = re.compile(
     r"No such file or directory|file not found|cannot open source file|"
@@ -178,8 +187,16 @@ def run_one(case, ctx):
     # make temporary file" 一类诊断 → 负向用例全部误判 WRONG-REASON。
     # g++ 会自己建父目录所以不明显；这里统一预建。
     obj_dir = os.path.dirname(obj)
-    if obj_dir and not os.path.isdir(obj_dir):
-        os.makedirs(obj_dir)
+    if obj_dir:
+        # --jobs > 1 时多个线程会同时给同一模块目录建父目录：先 isdir 再 makedirs
+        # 存在 TOCTOU 竞态（实测 centos6/el6 上偶发 FileExistsError，整个门禁崩）。
+        # exist_ok=True 之外再兜底校验目录确实存在（并发 mkdir 失败但目录已由
+        # 另一线程建好时视为成功；其它 OSError 仍上抛）。
+        try:
+            os.makedirs(obj_dir, exist_ok=True)
+        except OSError:
+            if not os.path.isdir(obj_dir):
+                raise
     cmd = [ctx["cxx"], "-std=c++98", "-c", path, "-o", obj,
            "-I", ctx["inc"]] + ctx["flags"]
     # 固定英文诊断：GCC 4.4 在 zh_CN 环境下输出中文，跨编译器正则无法复用。
@@ -218,6 +235,7 @@ def run_one(case, ctx):
     case_abs = os.path.abspath(path)
     inc_abs = os.path.abspath(ctx["inc"])
     window_errs = []
+    window_ctx = []
     case_errs = []
     for m in err_lines:
         f = os.path.abspath(os.path.join(os.path.dirname(case_abs), m.group("file")))
@@ -225,6 +243,15 @@ def run_one(case, ctx):
             case_errs.append(m)
             if abs(int(m.group("line")) - negline) <= 3:
                 window_errs.append(m)
+    # 实例化回溯帧（note 级：如 GCC 4.4 在 NEG-LINE 处输出
+    # "instantiated from here"），作为命中 error 与 NEG-LINE 的关联证据。
+    for ln in diag.splitlines():
+        m = CTX_RE.match(ln.strip())
+        if not m:
+            continue
+        f = os.path.abspath(os.path.join(os.path.dirname(case_abs), m.group("file")))
+        if f == case_abs and abs(int(m.group("line")) - negline) <= 3:
+            window_ctx.append(m)
     good = []
     for m in matched:
         f = os.path.abspath(os.path.join(os.path.dirname(case_abs), m.group("file")))
@@ -232,7 +259,9 @@ def run_one(case, ctx):
             good.append(m)
         elif f == case_abs and abs(int(m.group("line")) - negline) <= 3:
             good.append(m)
-        elif f == case_abs and window_errs:
+        elif f == case_abs and (window_errs or window_ctx):
+            # 同用例文件内的命中错误：NEG-LINE 窗口内有 error，或有把该错误
+            # 实例化到 NEG-LINE 的上下文帧（老 GCC 访问控制诊断形态）。
             good.append(m)
     if not good:
         first = matched[0]

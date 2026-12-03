@@ -104,9 +104,18 @@ MSVC_EVIDENCE_REL = os.path.join("..", "config", "msvc_header_evidence.json")
 # 公共模块头中的非 CXX14_ 宏只有一种允许形态：同一文件内稍后用 #undef 恢复
 # 的“瞬时词汇桥”（如 noexcept→throw() 后 #undef），否则判真实违规 A（宏泄漏）。
 PLATFORM_MACRO_OWNER = "cxx14/detail/platform/"
-# S4 owner 路径：只有 ext_shim.hpp 这个隔离层可以定义/导入 GNU 风格兼容名
-# （cxx14::__gnu_cxx / cxx14::std / std::__）；模块头里出现即真实违规（A）。
-GNU_STYLE_OWNER = "cxx14/detail/platform/support/ext_shim.hpp"
+# S4 owner 路径：以下隔离层头可以定义/导入 GNU 风格兼容名：
+#   * ext_shim.hpp：GCC/Clang shim 关键字宏层（历史 owner）
+#   * cxx98_vocab_begin/end.hpp：libstdc++ 词汇宏 push/pop 窗口层（BUG-CXX14-003
+#     修复引入；需检测 __GLIBCXX__ 判断宿主，属平台隔离层而非模块头，与
+#     ext_shim 同待遇放行）
+# 模块头里出现即真实违规（A）。
+GNU_STYLE_OWNERS = (
+    "cxx14/detail/platform/support/ext_shim.hpp",
+    "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+    "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+)
+GNU_STYLE_OWNER = GNU_STYLE_OWNERS[0]  # 兼容旧引用
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
     r"dlfcn\.h$|fcntl\.h$|dirent\.h$|mach/|IOKit/|Carbon/)")
@@ -309,9 +318,13 @@ def scan(repo_root, results):
             if kind == "PLATFORM":
                 platform_files.add(rel)
         # S2 token
-        for m in BANNED_TOKEN.finditer(code):
-            line = code.count("\n", 0, m.start()) + 1
-            bad_tok.append((rel, line, m.group(0)))
+        # 平台隔离层 owner（ext_shim / cxx98_vocab_* 窗口头）例外：它们必须检测
+        # 宿主是否为 libstdc++（__GLIBCXX__）来决定 shim/词汇宏是否启用，属于
+        # 平台边界的必要宿主探测；模块头/公开头仍零容忍。
+        if rel not in GNU_STYLE_OWNERS:
+            for m in BANNED_TOKEN.finditer(code):
+                line = code.count("\n", 0, m.start()) + 1
+                bad_tok.append((rel, line, m.group(0)))
         # S3 宏前缀：public 宏必须 CXX14_ 前缀；include guard 允许 _CXX14_。
         # 零容忍：不存在兼容宏/编译器内建宏/宿主宏白名单。仅两条 owner 规则：
         #   1) 平台层（detail/platform/**）拥有词汇/兼容/OS 卫生宏 → B；
@@ -368,7 +381,7 @@ def scan(repo_root, results):
         for m in GNU_STYLE_RE.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
             item = (rel, line, m.group(0))
-            if rel == GNU_STYLE_OWNER:
+            if rel in GNU_STYLE_OWNERS:
                 gn_owner.append(item)
             else:
                 gn.append(item)

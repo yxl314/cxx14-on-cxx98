@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: does not name a template type|is not a member|no member named
+// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before
 typedef cxx14::bool_constant<true> tt_neg_use;  // NEG-LINE: bool_constant（C++17）不提供

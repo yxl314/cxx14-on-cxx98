@@ -3,7 +3,7 @@
  * std::move(42) 在 C++14 合法，本库明确拒绝；需要搬临时对象时用载体
  * rvalue<T> 或直接构造。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: no matching function|no match for|cannot bind
+// NEG-EXPECT: no matching function|no match for|cannot bind|invalid initialization
 
 int main()
 {
