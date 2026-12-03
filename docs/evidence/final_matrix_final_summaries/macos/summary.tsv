@@ -1,9 +1,0 @@
-host	label	opt	pass	fail	total	warnings	elapsed	status
-macos	clang64	Debug	86	0	86	0	111.1	PASS
-macos	clang64	O1	86	0	86	0	149.2	PASS
-macos	clang64	O2	86	0	86	0	166.8	PASS
-macos	clang64	O3	86	0	86	0	161.1	PASS
-macos	gnu-gcc14-64	Debug	86	0	86	173	137.7	PASS
-macos	gnu-gcc14-64	O1	86	0	86	181	148.3	PASS
-macos	gnu-gcc14-64	O2	86	0	86	173	174.2	PASS
-macos	gnu-gcc14-64	O3	86	0	86	173	191.8	PASS

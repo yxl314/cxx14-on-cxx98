@@ -15,15 +15,12 @@
 以源码 vendored 在 `src/third_party/googletest`）；cxx_tools 配置与文档同步更新，见
 [`config/README.md`](config/README.md) 与「[构建与测试](#构建与测试)」。
 
-**文档与验证口径（最终静态验收后）**：“白名单 / allowlist / 跳过 / 已知差异 / 基线 / historical PASS”
-全部**已废止或仅为历史证据**，不得作为当前“已通过/可放行”依据。零容忍静态门禁已按适用平台全部 PASS：
-POSIX 上 `python3 src/tools/guards/run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 `api_guard` 的 Windows
-专属规则在 POSIX 上“未覆盖”（跨平台正确判定）；Windows 真机同一规则集 **PASS、违规 0、未覆盖 0**；
-无 allowlist/baseline/waiver 文件。**测试与 92+2 矩阵尚未执行**，不得引用历史测试/矩阵数字作为通过依据。
-验收报告见 [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md)，
-证据索引见 [`docs/evidence/README.md`](docs/evidence/README.md)，历史快照可引用范围与 MSVC 兼容层单列口径见
-[`docs/历史文档索引.md`](docs/历史文档索引.md)，当前规则见
-[`docs/防底层穿透规则与门禁.md`](docs/防底层穿透规则与门禁.md)。
+**文档与验证口径（最终验收后）**：“白名单 / allowlist / 跳过 / 已知差异 / 基线 / historical PASS”
+全部**已废止或仅为历史证据**，不得作为当前“已通过/可放行”依据。最终有效矩阵 **96/96 PASS**
+（每组 86/86），Win11 MSVC 独立 2 组 **172/172**；POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，
+唯一 FAIL 是 `api_guard` 的 Windows 专属规则在 POSIX 上“未覆盖”（跨平台正确判定），
+Windows 真机同一规则集 **PASS、违规 0、未覆盖 0**；无 allowlist/baseline/waiver 文件。
+`docs/` 目录只保留差分、兼容分析、模拟分析三类文档；历史报告、证据与门禁记录已清理，可在 git 历史中查阅。
 
 ## 文档索引
 
@@ -40,13 +37,6 @@ POSIX 上 `python3 src/tools/guards/run_all.py` 为 **PASS 8 / FAIL 1**，唯一
 | [`docs/cxx14模拟-03-智能指针.md`](docs/cxx14模拟-03-智能指针.md) | 智能指针：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-04-并发套件.md`](docs/cxx14模拟-04-并发套件.md) | 并发：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
-| [`docs/test_scope_audit.md`](docs/test_scope_audit.md) | 公开模块测试范围预审计：CTest 目标 → 18 个公开模块映射、detail/非模块测试清单、缺失与建议（task-30 产出，供测试范围收敛） |
-| [`docs/底层穿透与重复造轮子收敛报告.md`](docs/底层穿透与重复造轮子收敛报告.md) | 历史初稿（非当前基线）：P0–P3 逐项状态/修复 commit/门禁结果；原“预期重复/白名单”放行口径已废止，相关项均已按 must_fix 修复；当前静态门禁 PASS，见 [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md) |
-| [`docs/历史文档索引.md`](docs/历史文档索引.md) | **历史快照索引**：列明 docs/、src/、config/、tools/cross_matrix/ 与根目录的旧基线/历史证据文档（非当前基线、不得作为豁免）及可引用范围；含 `src/tests/gcc/fail_lib_repros` 历史目录名、MSVC 兼容层单列口径、MSVC 历史快照新位置（`docs/evidence/msvc_historical_snapshots/`）与机器可读历史计划数据说明 |
-| [`docs/evidence/README.md`](docs/evidence/README.md) | 门禁与静态审计**证据索引**：Windows API 规则自检/fixture、全模块公开头严格编译、32/64 位链接与 API 冒烟、ABI 布局、probe 平台验证、最终矩阵设备预检（只作证据，不是放行入口） |
-| [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md) | **静态门禁最终验收（task-74）**：9 固定门禁 + `check_test_includes`/`test_scope_matrix` PASS、Windows 真机 `api_guard` PASS、无 allowlist/baseline/waiver；未包含测试/矩阵 |
-| [`docs/门禁运行说明.md`](docs/门禁运行说明.md) | 零容忍统一运行器 `run_all.py` 用法与判定：POSIX 因 Windows 专属规则未覆盖而 FAIL 1 属正确；Windows job 覆盖后 PASS；无放行参数 |
-| [`docs/零容忍最终审计.md`](docs/零容忍最终审计.md) | 白名单/藏身点最终审计：真实放行机制已删除、门禁未知参数 rc=2、`run_all` 无 N/A 冒充 PASS、无 allowlist/baseline/waiver 文件 |
 
 ## 使用示例（`example/`）
 
@@ -98,7 +88,7 @@ CMake 最低版本为 **2.8.12**；老版本不支持 `cmake -S/-B`，按上面�
 | 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控（GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口，不碰内部布局；libc++abi 路径用其引用计数原语）。门禁：`probe_std_deps.py`（S1–S12；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
 | GCC 原生测试（历史实测） | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34）；**历史证据，非当前通过依据**：当前零容忍整改期尚未按当前基线重跑 |
-| 本项目自测 | 测试范围收敛到 **18 个公开模块**：`ctest` 默认只注册公开模块测试 **91 个**（unit 84 + integration 7；`ctest -L cxx14_public`），并保证每个模块至少有一个测试目标（映射见 [`docs/test_scope_audit.md`](docs/test_scope_audit.md)）；`integration/composite`、`composite/cross`、`numeric`/`smoke`、`negative`/`gcc` 与布局/分层/平台/依赖等门禁属于 **infra 单列组**，默认不注册，`-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册为 27 个 `cxx14_infra` 用例（合计 118 项）；测试只允许 include 伞头或模块聚合头（`check_test_includes.py`，detail 例外已删除）；MSVC 矩阵与跨系统矩阵只跑 **84 个公开模块运行时用例**（91 − 7 个 C++14 差分）。gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
+| 本项目自测 | 测试范围收敛到 **18 个公开模块**：`ctest` 默认只注册公开模块测试 **91 个**（unit 84 + integration 7；`ctest -L cxx14_public`），并保证每个模块至少有一个测试目标（测试范围以 CTest 注册与测试源码为准）；`integration/composite`、`composite/cross`、`numeric`/`smoke`、`negative`/`gcc` 与布局/分层/平台/依赖等门禁属于 **infra 单列组**，默认不注册，`-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册为 27 个 `cxx14_infra` 用例（合计 118 项）；测试只允许 include 伞头或模块聚合头（`check_test_includes.py`，detail 例外已删除）；MSVC 矩阵与跨系统矩阵只跑 **84 个公开模块运行时用例**（91 − 7 个 C++14 差分）。gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |

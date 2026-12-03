@@ -1,5 +1,0 @@
-[api_guard] ERROR: Windows 模式 _WIN32 预检失败（rc=1）；未验证=FAIL（不是通过）
-           /tmp/api-guard-winpre-wu60fcox/win_preflight.cpp:2:2: error: API_GUARD_NOT_WINDOWS
-               2 | #error API_GUARD_NOT_WINDOWS
-                 |  ^
-           1 error generated.

@@ -1,5 +1,0 @@
-host	label	opt	pass	fail	total	warnings	elapsed	status
-win11	win11-clang32-Debug	Debug	86	0	86	3	121.9	PASS
-win11	win11-clang32-O1	O1	86	0	86	3	108.9	PASS
-win11	win11-clang32-O2	O2	86	0	86	3	114.2	PASS
-win11	win11-clang32-O3	O3	86	0	86	3	115.3	PASS
