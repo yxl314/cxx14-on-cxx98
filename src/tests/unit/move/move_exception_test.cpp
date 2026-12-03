@@ -36,7 +36,10 @@
 #define CXX14_TEST_ALLOC_NOINLINE
 #endif
 
-#if !defined(__EXCEPTIONS)
+/* 异常开关：GCC/Clang 定义 __EXCEPTIONS；MSVC 在 /EHsc 下定义 _CPPUNWIND，
+ * 不定义 __EXCEPTIONS。二者任一存在都表示真实启用 C++ 异常；都没有才报错
+ * （不跳过、不削弱断言）。 */
+#if !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
 # error "move_exception_test 需要开启 C++ 异常（不得用跳过冒充通过）"
 #endif
 
