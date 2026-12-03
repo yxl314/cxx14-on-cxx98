@@ -7,7 +7,8 @@
      允许依赖表完整、路径真实存在、owner 覆盖每个头文件、依赖图无环自洽；
   2. `config/violations_inventory.json`：违规清单按路径/类型逐条存在，计数与
      对 `src/include/cxx14` 的静态 include 审计一致（19 跨模块 detail +
-     29 platform + 32 无主 detail = 61 platform/基础 detail，另 6 条 raw 穿透）；
+     48 platform + 0 无主 detail = 48 platform/基础 detail，另 raw 穿透
+     逐条与 raw_guard 当前扫描一致）；
   3. 零容忍约束：清单只作为缺陷盘点（门禁不得读取它放行），无 allowlist/豁免
      文件、无通配符路径、无 waiver/skip/expiry 字段。
 
@@ -15,7 +16,7 @@
 等）由后续批次实现，只读规则与当前代码、禁止读 `violations_inventory.json`。
 
 用法：
-  python3 src/tools/guards/config_check.py [--repo REPO] [--print-audit]
+  python3 src/tools/guards/config_check.py [--repo REPO] [--gate] [--print-audit]
 
 退出码：0 = 全部通过；1 = 有不一致；2 = 环境/用法错误。
 """
@@ -30,6 +31,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, HERE)
+try:
+    import raw_guard
+except Exception as _raw_guard_exc:  # pragma: no cover - 环境异常在检查中显式暴露
+    raw_guard = None
+    _RAW_GUARD_IMPORT_ERROR = str(_raw_guard_exc)
 DETAIL = "detail"
 UMBRELLA = "cxx14.hpp"
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"](cxx14/[^>"]+)[>"]', re.M)
@@ -219,7 +226,7 @@ class Checker(object):
                     return None
             return best[1]
         headers = self.rel_headers()
-        self.check(len(headers) == 132, "头文件总数 = 132（实际 %d）" % len(headers))
+        self.check(len(headers) == 158, "头文件总数 = 158（实际 %d）" % len(headers))
         disk_owner = {}
         for h in headers:
             o = owner_of(h)
@@ -298,8 +305,9 @@ class Checker(object):
             self.check(not os.path.exists(os.path.join(self.repo, bad)),
                        "不存在豁免文件：%s" % bad)
         for root, dirs, files in os.walk(os.path.join(self.repo, "src", "tools")):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
             for fn in files:
-                if fn in ("config_check.py",):
+                if fn in ("config_check.py",) or fn.endswith(".pyc"):
                     continue
                 path = os.path.join(root, fn)
                 try:
@@ -340,8 +348,14 @@ class Checker(object):
                    "platform/基础 detail 总数 = platform + 无主 detail")
         self.check(blocking.get("cross_module_detail") == 19,
                    "跨模块 detail = 19")
-        self.check(blocking.get("platform_basic_detail_total") == 61,
-                   "platform/基础 detail = 61")
+        self.check(blocking.get("platform_basic_detail_total") == 48,
+                   "platform/基础 detail = 48")
+        self.check((counts.get("theory") or {}).get("headers_total") == len(headers),
+                   "清单头文件总数与磁盘一致：%d" % len(headers))
+        self.check(blocking.get("platform_detail_internal", 0) +
+                   blocking.get("platform_detail_facade", 0) ==
+                   blocking.get("platform_detail", 0),
+                   "platform detail = internal + facade")
         self.check(own_info.get("own_detail_includes") == len(aud["own_detail"]),
                    "own detail 统计一致：%d" % len(aud["own_detail"]))
         self.check(own_info.get("by_module") == aud["own_by_module"],
@@ -374,67 +388,74 @@ class Checker(object):
         total = len(inv.get("violations") or [])
         self.check(blocking.get("total_blocking_entries", 0) >= total,
                    "总阻断条目包含全部 include 违规")
-        # raw 穿透
+        self.check((counts.get("totals") or {}).get("include_violations") == total,
+                   "totals.include_violations 一致：%d" % total)
+        # raw 穿透：逐条与 raw_guard 对当前树的扫描结果一致
         raws = inv.get("raw_penetration") or []
-        self.check(len(raws) == 6 and
-                   blocking.get("raw_penetration_entries") == 6,
-                   "raw 穿透 6 条（实际 %d）" % len(raws))
-        occ_sum = 0
+        self.check(len(raws) == blocking.get("raw_penetration_entries"),
+                   "raw 条目计数与清单一致（实际 %d）" % len(raws))
+        self.check(raw_guard is not None,
+                   "raw_guard 可导入用于 raw 清单核对：%s" %
+                   ("" if raw_guard is not None else _RAW_GUARD_IMPORT_ERROR))
+        expected = []
+        if raw_guard is not None:
+            gate = raw_guard.RawGuard(self.repo)
+            gate.scan()
+            for v in gate.violations:
+                expected.append((v["file"][len("src/include/cxx14/"):],
+                                 v["line"], v["rule"], v["token"],
+                                 v["owner"]))
+        pattern_by_rule = dict(raw_guard.PATTERNS) if raw_guard is not None else {}
+        claimed = []
         for r in raws:
+            eid = r.get("id")
+            self.check(r.get("type") == "raw_penetration",
+                       "raw 条目 type=raw_penetration：%s" % eid)
+            self.check(r.get("status") in VALID_STATUS,
+                       "raw 条目 status=open：%s" % eid)
+            self.check(r.get("must_fix") is True,
+                       "raw 条目 must_fix=true：%s" % eid)
             f = r.get("file", "")
-            self.check(not WILDCARD_RE.search(f), "raw 条目无通配符：%s" % r.get("id"))
+            rule = r.get("rule")
+            token = r.get("token", "")
+            ln = r.get("line")
+            self.check(not WILDCARD_RE.search(f) and
+                       not WILDCARD_RE.search(token),
+                       "raw 条目无通配符：%s" % eid)
+            self.check(rule in pattern_by_rule if raw_guard is not None else False,
+                       "raw 规则合法：%s / %s" % (eid, rule))
             self.check(os.path.isfile(os.path.join(self.inc, f)),
                        "raw 文件存在：%s" % f)
-            text = open(os.path.join(self.inc, f), "r", encoding="utf-8",
-                        errors="replace").read()
-            for sym in r.get("symbols") or []:
-                self.check(not WILDCARD_RE.search(sym),
-                           "raw symbol 无通配符：%s" % sym)
-                self.check(sym in text, "raw 符号存在：%s / %s" % (f, sym))
-            occ = self.count_raw(r)
-            self.check(occ == r.get("occurrences"),
-                       "raw 出现次数一致：%s（清单 %s / 审计 %s）" %
-                       (r.get("id"), r.get("occurrences"), occ))
-            lines = r.get("lines") or []
-            self.check(len(lines) == r.get("occurrences"),
-                       "raw 行号条数一致：%s" % r.get("id"))
-            src = text.splitlines()
-            for ln in lines:
-                self.check(isinstance(ln, int) and 1 <= ln <= len(src),
-                           "raw 行号有效：%s:%s" % (r.get("id"), ln))
-                if isinstance(ln, int) and 1 <= ln <= len(src):
-                    self.check(bool(src[ln - 1].strip()),
-                               "raw 行非空：%s:%d" % (r.get("id"), ln))
-            occ_sum += occ
-        self.check(occ_sum == blocking.get("raw_penetration_occurrences"),
-                   "raw 出现总次数一致：%d" % occ_sum)
+            src = []
+            path = os.path.join(self.inc, f)
+            if os.path.isfile(path):
+                src = open(path, "r", encoding="utf-8",
+                           errors="replace").read().splitlines()
+            self.check(isinstance(ln, int) and 1 <= ln <= len(src),
+                       "raw 行号有效：%s:%s" % (eid, ln))
+            if isinstance(ln, int) and 1 <= ln <= len(src):
+                line_text = src[ln - 1]
+                self.check(bool(token) and token in line_text,
+                           "raw 行含 token：%s:%d %s" % (eid, ln, token))
+                rx = pattern_by_rule.get(rule)
+                if rx is not None:
+                    self.check(any(m.group(0) == token
+                                   for m in rx.finditer(line_text)),
+                               "raw token 匹配规则：%s / %s / %s" %
+                               (eid, rule, token))
+            claimed.append((f, ln, rule, token, r.get("owner")))
+        self.check(claimed == expected,
+                   "raw 条目逐条与 raw_guard 当前扫描一致（清单 %d / 门禁 %d）" %
+                   (len(claimed), len(expected)))
+        self.check(len(raws) == blocking.get("raw_penetration_occurrences"),
+                   "raw 出现总次数一致：%d" % len(raws))
+        self.check((counts.get("totals") or {}).get("raw_entries") == len(raws),
+                   "totals.raw_entries 一致：%d" % len(raws))
+        self.check(blocking.get("total_blocking_entries") ==
+                   total + len(raws),
+                   "总阻断条目 = include + raw")
         info["audit"] = aud
-        info["raw_total"] = occ_sum
-
-    def count_raw(self, r):
-        rel = r.get("file")
-        subtype = r.get("subtype")
-        lines = open(os.path.join(self.inc, rel), "r", encoding="utf-8",
-                     errors="replace").read().splitlines()
-
-        def code(l):
-            s = l.strip()
-            return not (s.startswith("//") or s.startswith("*"))
-
-        if subtype == "smart_ptr_raw_atomic":
-            syms = r.get("symbols") or []
-            return sum(1 for l in lines if code(l) and any(s in l for s in syms))
-        if subtype == "concurrency_raw_backend_glue":
-            return sum(1 for l in lines if code(l) and
-                       ("__gthread_" in l or "current_concurrency_backend" in l))
-        if subtype == "atomic_futex_raw_platform":
-            inc = sum(1 for l in lines if l.lstrip().startswith("#include") and
-                      "detail/platform" in l)
-            cod = sum(1 for l in lines if code(l) and
-                      not l.lstrip().startswith("#include") and
-                      "detail::platform::" in l)
-            return inc + cod
-        return -1
+        info["raw_total"] = len(raws)
 
     # -- 存量债务盘点（只允许测试/兼容层必修债务；放行机制不得回潮） -------
     def check_debt(self, inv, info):
@@ -571,11 +592,22 @@ class Checker(object):
             if len(self.errors) > 40:
                 print("  ...")
             return 1
-        print("[config_check] PASS：%d 项检查；18 模块 / 132 头；"
-              "跨模块 detail=19、platform detail=29、无主 detail=32"
-              "（platform/基础=61）、own detail=117、raw 穿透=6 条/98 处；"
+        counts = inv.get("counts") or {}
+        blocking = counts.get("blocking") or {}
+        own_info = counts.get("informational") or {}
+        print("[config_check] PASS：%d 项检查；18 模块 / 158 头；"
+              "跨模块 detail=%d、platform detail=%d、无主 detail=%d"
+              "（platform/基础=%d）、own detail=%d、raw 穿透=%d 条/%d 处；"
               "存量测试/兼容债务=%d 条（必修；放行机制已全部拆除）"
-              % (self.checks, len(inv.get("debt_inventory") or [])))
+              % (self.checks,
+                 blocking.get("cross_module_detail", 0),
+                 blocking.get("platform_detail", 0),
+                 blocking.get("unowned_detail", 0),
+                 blocking.get("platform_basic_detail_total", 0),
+                 own_info.get("own_detail_includes", 0),
+                 blocking.get("raw_penetration_entries", 0),
+                 blocking.get("raw_penetration_occurrences", 0),
+                 len(inv.get("debt_inventory") or [])))
         return 0
 
 
@@ -583,6 +615,8 @@ def main(argv):
     ap = argparse.ArgumentParser(description="防底层穿透配置校验（基线，不实现门禁）")
     ap.add_argument("--repo", default=DEFAULT_REPO,
                     help="仓库根（默认从脚本位置上溯三级）")
+    ap.add_argument("--gate", action="store_true",
+                    help="门禁模式：存在不一致 exit 1（默认行为相同）")
     ap.add_argument("--print-audit", action="store_true",
                     help="额外打印静态审计计数/违规清单")
     args = ap.parse_args(argv)
@@ -608,9 +642,10 @@ def main(argv):
             print("\n[%s]" % key)
             for f, inc in sorted(aud[key]):
                 print("  %-55s -> %s" % (f, inc))
-        print("\n[raw_penetration] %d 条 / %d 处" %
-              (len(inv["raw_penetration"]),
-               sum(c.count_raw(r) for r in inv["raw_penetration"])))
+        blocking = (inv.get("counts") or {}).get("blocking") or {}
+        print("\n[raw_penetration] %d 条 / %d 处（raw_guard 当前扫描）" %
+              (blocking.get("raw_penetration_entries", 0),
+               blocking.get("raw_penetration_occurrences", 0)))
     return rc
 
 

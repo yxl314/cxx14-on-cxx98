@@ -1,6 +1,6 @@
 {
   "schema": "cxx14-module-graph/1",
-  "baseline_main": "a7ef49c",
+  "baseline_main": "4115f50e83b0741e0b2857b7239c761dd641057e",
   "module_count": 18,
   "doc": "docs/防底层穿透规则与门禁.md",
   "modules": [
@@ -570,14 +570,21 @@
       "cxx14/detail/platform/select/platform_id.hpp",
       "cxx14/detail/platform/select/traits.hpp",
       "cxx14/detail/platform/select/backend.hpp",
-      "cxx14/detail/platform/select/exception_ops.hpp"
+      "cxx14/detail/platform/select/exception_ops.hpp",
+      "cxx14/detail/platform/compiler/compiler.hpp",
+      "cxx14/detail/platform/compiler/type_traits_probe.hpp",
+      "cxx14/detail/platform/compiler/stdint.hpp",
+      "cxx14/detail/platform/compiler/types.hpp",
+      "cxx14/detail/platform/compiler/atomic_backend.hpp",
+      "cxx14/detail/platform/os/backend.hpp"
     ],
     "backend_dirs": [
-      "cxx14/detail/platform/arch/",
       "cxx14/detail/platform/abi/",
+      "cxx14/detail/platform/arch/",
       "cxx14/detail/platform/compiler/",
       "cxx14/detail/platform/os/",
-      "cxx14/detail/platform/select/"
+      "cxx14/detail/platform/select/",
+      "cxx14/detail/platform/support/"
     ],
     "os_backends": [
       "posix",
@@ -596,20 +603,31 @@
       "move",
       "type_traits"
     ],
-    "facade_requires_extensions": [
-      "concurrency 的 gthread/backend 语义入口",
-      "atomic_futex 的 wait_address/clock",
-      "atomic 的原子内建封装",
-      "chrono 的 clock/backend"
-    ],
-    "note": "facade 现有能力尚不足以覆盖全部模块需求；扩展 facade 属后续整改批次，不得因此允许模块直连后端",
+    "facade_requires_extensions": [],
+    "note": "facade 已汇总 detect/select/compiler/os 子头；模块头只经 facade 消费，新增平台能力必须扩展 facade，禁止模块直连后端",
     "current_facade_consumers": [
+      "algorithm",
       "atomic",
-      "concurrency"
+      "bitset",
+      "chrono",
+      "concurrency",
+      "container",
+      "error",
+      "functional",
+      "move",
+      "type_traits"
     ],
     "current_facade_include_counts": {
-      "atomic": 1,
-      "concurrency": 3
+      "algorithm": 1,
+      "atomic": 5,
+      "bitset": 2,
+      "chrono": 7,
+      "concurrency": 4,
+      "container": 1,
+      "error": 2,
+      "functional": 2,
+      "move": 1,
+      "type_traits": 2
     }
   },
   "allowed_dependency_rule": "模块之间只允许 include 对方模块聚合头 <other>/<other>.hpp；禁止 include 对方 public 细头/detail；允许依赖表为当前实际聚合依赖（静态审计），整改不得新增未登记依赖",
@@ -620,81 +638,10 @@
     "unowned detail from any module",
     "compiler/OS raw primitives in public headers"
   ],
-  "unowned_detail": [
-    {
-      "path": "cxx14/detail/aligned_buffer.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/callable_invoke.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/callable_store.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/cxx98_vocab.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/debug_pedassert.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/ext_shim.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/ext_shim_end.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/ext_shim_variadic.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/function_base.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/nullptr_obj.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/pre47_compat.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/traits_minimal.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/tuple.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    },
-    {
-      "path": "cxx14/detail/variadic_pp.hpp",
-      "owner": "unowned",
-      "required_fix": "指派唯一 owner（并入模块 detail 或 platform support）"
-    }
-  ],
+  "unowned_detail": [],
   "audit": {
-    "scope": "src/include/cxx14 下 132 个头文件",
-    "module_headers": "18 个公共模块聚合头 + 17 个模块目录内的 public 细头（不含 detail/）",
+    "scope": "src/include/cxx14 下 158 个头文件",
+    "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",
       "platform_detail": "公共模块头 include detail/platform/ 下任何路径（绕过 facade）",

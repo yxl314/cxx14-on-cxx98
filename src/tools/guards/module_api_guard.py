@@ -701,7 +701,7 @@ def selftest():
         _base_tree(tmp)
         _write(os.path.join(tmp, "config", "module_api_allowlist.json"),
                '{"entries": [{"file": "*", "rule": "*"}]}\n')
-        _write(os.path.join(tmp, "config", "violations_inventory.json"),
+        _write(os.path.join(tmp, "config", "guard_override.json"),
                '{"debt_inventory": []}\n')
         foreign_signature(os.path.join(tmp, "src", "include", "cxx14"))
         res = _run_guard(tmp)
