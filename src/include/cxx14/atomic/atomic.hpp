@@ -553,7 +553,19 @@ struct lock_free_check
 		            : (CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0)
 	};
 #elif CXX14_ATOMIC_USE_MSVC
-	enum { value = msvc_atomic::is_lock_free_size<sizeof(T)>::value };
+	/* BUG-ATOMIC-006 修复：与上面两个后端分支同源——先尊重 selected_backend，
+	 * FORCE_LOCK_BACKEND（或宽类型降级）时 selected_backend==lock => 非无锁；
+	 * 只有后端确为 MSVC _Interlocked* 路径时才按宽度判据报 true。
+	 * 修复前本分支无条件 msvc_atomic::is_lock_free_size → MSVC 上
+	 * CXX14_FORCE_LOCK_BACKEND 的 TU 里 atomic<int>::is_lock_free() 仍为 true，
+	 * 与原子后端矩阵哨兵（atomic_backend_lock_test）的宏/is_lock_free 一致性断言冲突。 */
+	enum
+	{
+		value = (static_cast<int>(selected_backend<T>::value)
+		             == static_cast<int>(atomic_backend_lock))
+		            ? 0
+		            : (msvc_atomic::is_lock_free_size<sizeof(T)>::value ? 1 : 0)
+	};
 #else
 	enum
 	{

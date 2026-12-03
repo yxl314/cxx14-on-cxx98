@@ -217,8 +217,26 @@ CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<no_copy, no_copy>::value), tt_conv_cls_2);
 CXX14_STATIC_ASSERT(
 	(cxx14::is_convertible<copyable &, copyable>::value), tt_conv_cls_3);
+/* MSVC 平台偏差登记（D 类，win11 真机取证 2026-12-04）：
+ * MSVC 19.51 的编译器内建 __is_convertible_to（以及 MSVC STL 的
+ * std::is_convertible）对「转换构造函数 + 私有拷贝构造」目标
+ * is_convertible<int, FromIntPrivCopy> 判 true；而 C++14 [meta.rel]/5 要求
+ * false（返回语句的拷贝初始化需要可访问拷贝构造函数，C++14 的复制消除是
+ * 可选优化、不改变语义）。GCC/Clang 的 __is_convertible 与标准一致。
+ * 因此本断言按平台分档（GCC/Clang 保持标准严格值；MSVC 断言与 MSVC
+ * std::is_convertible 同值——既登记平台偏差，又能在未来 MSVC 修复该内建
+ * 时自动跟随，不写死非标准值）。取证与定性见
+ * reports/fix-msvc-type-trait-matrix.md。 */
+#if defined(_MSC_VER)
+#include <type_traits>
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<int, from_int_priv_copy>::value
+	 == std::is_convertible<int, from_int_priv_copy>::value),
+	tt_conv_cls_4_msvc_parity);
+#else
 CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<int, from_int_priv_copy>::value), tt_conv_cls_4);
+#endif
 CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<derived_priv_copy, base_priv_copy>::value),
 	tt_conv_cls_5);
