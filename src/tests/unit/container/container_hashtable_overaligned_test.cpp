@@ -63,12 +63,17 @@ template <typename T>
 void
 check_map_value_alignment(std::size_t __align, const char* __what)
 {
+  // 避免 make_pair 按值传 over-aligned 的 T：MSVC 不允许对齐要求超过 16 的
+  // 值形参（C2719，pair.hpp 的 make_pair(_T1, _T2) 形参即报错），而
+  // value_type 的构造形参为 const&，不产生 by-value 对齐要求；插入路径与
+  // 原语义一致（仍走 map::insert）。
+  typedef typename cxx14::unordered_map<int, T>::value_type _Value;
   cxx14::unordered_map<int, T> __m;
   for (int __i = 0; __i < 12; ++__i)
     {
       T __v;
       __v.v = __i;
-      __m.insert(cxx14::make_pair(__i, __v));
+      __m.insert(_Value(__i, __v));
     }
 
   int __seen = 0;
@@ -92,7 +97,7 @@ check_map_value_alignment(std::size_t __align, const char* __what)
   {
     T __v;
     __v.v = 100;
-    __m.insert(cxx14::make_pair(100, __v));
+    __m.insert(_Value(100, __v));
   }
   for (typename cxx14::unordered_map<int, T>::iterator __it = __m.begin();
        __it != __m.end(); ++__it)
