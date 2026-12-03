@@ -42,6 +42,8 @@
 //   本头会把 GCC 原文依赖的宏临时定义/改写（nullptr、final、_GLIBCXX_*、
 //   __glibcxx_assert 等）。为了不污染下游 TU，本头只负责「push + 定义」，
 //   由配套的 <cxx14/detail/platform/support/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
+//   push/pop 覆盖 GNU/Clang/MSVC（三者均支持 #pragma push_macro/pop_macro；
+//   MSVC 见 FD-CXX14-02：其默认 __cplusplus==199711L 也会走 C++98 关键字宏化）。
 //   公开头（shared_ptr_base/shared_ptr/shared_ptr_atomic）用
 //   CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可以被嵌套包含，
 //   也可被单独包含（拥有者自己恢复宏）。#include 我们的头前后，用户 TU 的
@@ -87,7 +89,14 @@
 
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #define CXX14_EXT_SHIM_ACTIVE 1
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
+/* FD-CXX14-02 修复：push/pop 原先只对 GNU/Clang 生效。MSVC 19.51 支持
+ * #pragma push_macro/pop_macro（真机探针验证），且 MSVC 默认
+ * __cplusplus == 199711L（未开 /Zc:__cplusplus）时会走下面的 C++98 分支，
+ * 把 nullptr/final 等关键字宏化；若 window 结束不恢复，就会把 14 个 shim
+ * 宏泄漏给下游 TU（用户代码里 final 变空宏、nullptr→0）。这里把恢复路径
+ * 扩到 MSVC，window 内行为与修复前逐字一致（不改变 MSVC 编译结果）。
+ * 平台判定经 CXX14_COMPILER_* 归一化宏（platform_guard R1）。 */
+#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 # pragma push_macro("nullptr")
 # pragma push_macro("final")
 # pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
