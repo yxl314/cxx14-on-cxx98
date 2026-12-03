@@ -99,7 +99,7 @@
 | 工厂 | `std::make_shared<T>(a,b)` / `std::make_unique<T>(a,b)` | `cxx14::make_shared<T>(a,b)` / `cxx14::make_unique<T>(a,b)`（0~8） | B |
 | 转发 | `std::forward<A>(a)...` | `cxx14::variadic::construct` 内按 `const&` 转发；引用/数组/函数类型元素精确传递 | B |
 | 类型表运算 | `std::tuple`/`index_sequence` 元编程 | `cxx14::typelist` + `tuple_size`/`tuple_element`/`contains`/`index_of`/`concat` | A |
-| 定长形参表宏 | — | `CXX14_TYPELIST(...)`（1~8 元统一入口；0 元用 `null_type`；9~16 元显式诊断报错） | A |
+| 定长形参表宏 | — | `CXX14_TYPELIST(...)`（1~8 元统一入口；0 元用 `null_type`；9~16 元显式诊断报错）。实参含裸模板逗号（如 `std::pair<int,int>`）**必须先用 typedef 中转**；"整体加一层括号"不是 workaround（括号只影响预处理计数，语言层不是合法 type-id，VARIADIC-001） | A |
 
 ## 5. 类型萃取
 
@@ -143,7 +143,7 @@
 | 移动迭代器 | `std::make_move_iterator(it)` | `cxx14::make_move_iterator(it)`（解引用 `tag<T>`） | B |
 | `function` | `std::function<int(int)> f = ...;` | `cxx14::function<int(int)> f = ...;`（B：无 SBO、可调用体堆分配、值语义；无 `operator==(nullptr_t)`，用 `!f`） | B |
 | `bind` | `std::bind(f, 1, std::placeholders::_1)` | `cxx14::bind(f, 1, cxx14::placeholders::_1)`（0~8；类函数对象需 `result_type`） | B |
-| `mem_fn` | `std::mem_fn(&T::f)` | `cxx14::mem_fn(&T::f)`（0~4 元） | B |
+| `mem_fn` | `std::mem_fn(&T::f)` | `cxx14::mem_fn(&T::f)`（对象+实参合计 0~8 元；成员函数形参 0~7 个） | B |
 | `ref/cref` | `std::ref(x)` | `cxx14::ref(x)` | A |
 | `hash` | `std::hash<std::string>()(s)` | `cxx14::hash<std::string>()(s)`（整型/字符串/指针） | A |
 | `tuple` | `std::make_tuple(1,2)` / `std::get<0>(t)` | `cxx14::make_tuple(1,2)` / `cxx14::get<0>(t)`（0~8 元；`apply` 不提供） | B |
@@ -326,8 +326,8 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 
 - 全设备有效矩阵 **96/96 PASS**（每组 86/86），Win11 MSVC 独立 2 组 **172/172**；
 - CMake 最低版本 **2.8.12**；旧 CMake 使用 `mkdir build && cd build && cmake ..`；
-- 公开 CTest 测试源 **93** 个（18 个公开模块），其中 C++14 差分 7 个，C++98 矩阵用例 **86**；
-  CTest 实际注册数随工具链能力略有差异（本机 CMake 4.2.3 = 93；honor CMake 3.28 = 94），以本机 configure 输出为准；
+- 公开 CTest 测试源 **115** 个（unit 108 + integration 7；18 个公开模块），其中 C++14 差分 7 个，C++98 矩阵用例 **108**；
+  CTest 实际注册数随工具链能力略有差异（本机 CMake 4.2.3：公开 **115** 个、`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra **35** 个、合计 **150**），以本机 configure 输出为准；
 - `test_scope_matrix`、`check_test_includes`、`check_layout` 等静态门禁 PASS；
 - POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 Windows 专属 `api_guard` 规则在 POSIX
   上“未覆盖”；Windows 真机同一规则集 PASS、违规 0、未覆盖 0。
@@ -337,12 +337,12 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 | 项目 | 命令 | 结果/口径 |
 |---|---|---|
 | 全量构建 | `mkdir build && cd build && cmake .. && cmake --build . -j` | 0 error；CMake 2.8.12+ 可用 |
-| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 本机 93 个公开测试（含 7 个 C++14 差分）；实际以 configure 输出为准 |
+| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 本机 115 个公开测试（含 7 个 C++14 差分）；实际以 configure 输出为准 |
 | infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 34 个 infra 用例（默认不注册） |
 | 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 216/216 必须编译失败 |
 | 布局 | `python3 src/tools/check_layout.py --repo src` | 0 违规 |
-| 测试 include | `python3 src/tools/check_test_includes.py --repo src` | 377 条 include，0 条 detail/细头 |
-| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 93 个公开源→18 模块，PASS |
+| 测试 include | `python3 src/tools/check_test_includes.py --repo src` | 411 条 include，0 条 detail/细头 |
+| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 115 个公开源→18 模块，PASS |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | A 类真实违规 0；S10/S11b 环境未验证按 FAIL 记录，属于诊断项，不纳入静态 PASS 判定 |
 | 模块面 | `python3 src/tools/probe/probe_modules.py --repo src` | 17 个模块聚合头单头可用 |
 | el6 兼容门禁 | `python3 src/tools/el6_ci.py --repo . --cxx g++` | 门禁脚本入口；历史结果仅作追溯（最终矩阵 CentOS6 16/16 PASS，见最终矩阵报告） |
@@ -353,7 +353,7 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 `src/tests/integration/<模块>/*_test.cpp` 为集成测试（`composite/` 复合场景、
 `composite/cross/` 为多 TU/编译门禁对抗探针）；`src/tests/negative/` 为「必须编译失败」
 负向用例；`src/tests/gcc/fail_lib_repros/`、`src/tests/win32/`、`src/tests/msvc/` 为单独资产。
-默认 CTest 只注册公开模块测试（93 个），C++14 差分 7 个仅在支持 `cxx_std_14` 的现代
+默认 CTest 只注册公开模块测试（115 个），C++14 差分 7 个仅在支持 `cxx_std_14` 的现代
 CMake/编译器下注册；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册。
 C++14 差分用例位于 `src/tests/integration/<模块>/*_cxx14_diff_test.cpp`，旧 CMake/编译器直接跳过。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖。

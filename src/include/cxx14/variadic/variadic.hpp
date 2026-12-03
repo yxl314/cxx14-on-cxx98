@@ -459,8 +459,12 @@ struct construct<
    需要按实参个数自动分派的写法用 CXX14_TYPELIST(...)（定义在
    <cxx14/detail/platform/support/variadic_pp.hpp>：无 include 的独立系统头，靠 #pragma GCC
    system_header 抑制变参宏定义告警，本头底部自动引入）。
-   宏实参里若含裸逗号（如 std::pair<int, int>），请先用 typedef 起别名，
-   或整体加一层括号后手动展开。 */
+   宏实参里若含裸逗号（如 std::pair<int, int>），**必须先用 typedef 起别名
+   中转**（例：typedef std::pair<int, int> pair_ii; CXX14_TYPELIST(pair_ii, int)）。
+   注意：“整体加一层括号”不是可用的 workaround —— 括号只影响预处理器计数
+   （把裸逗号藏进 1 个实参），到语言层展开成 typelist<(pair<int,int>), ...>
+   时括号不是合法 type-id 的一部分，g++/clang++ 均报错（VARIADIC-001；负向
+   neg_variadic_paren_workaround.cpp 固化该边界）。 */
 
 #define CXX14_TYPELIST_1(T1) cxx14::typelist<T1, cxx14::null_type>
 #define CXX14_TYPELIST_2(T1, T2) cxx14::typelist<T1, CXX14_TYPELIST_1(T2)>

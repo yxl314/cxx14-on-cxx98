@@ -56,8 +56,10 @@
 | `initializer_list` 构造/插入重载 | C++98 无 initializer_list 语法 |
 | 容器/算法的 `constexpr` 求值 | 编译期语义无法保证 |
 | 非成员 `size`/`empty`/`data` | C++17 特性，超出目标范围 |
-| `apply`（tuple）/`invoke` 公开名 | C++17 名字，GCC 6.4 无；`invoke` 仅作内部实现辅助，不列入公开面 |
+| `apply`（tuple） | C++17 名字，GCC 6.4 无 → 不提供 |
 | `_t` 别名模板、UDL | 语法层不可能 |
+
+> **`cxx14::invoke` 说明**：C++17 名字，C++14 标准面无该接口；本库为 `function`/`bind`/`mem_fn` 的 INVOKE 语义提供**公开扩展**（`functional/invoke.hpp`，经模块聚合头可达，functional 模块契约 #6~#13 覆盖），不计入 C++14 等价条目（差分口径见 [差分 02 §8](cxx14差分-02-STL.md)）。
 
 ## 6 废弃（D 类：不提供）
 

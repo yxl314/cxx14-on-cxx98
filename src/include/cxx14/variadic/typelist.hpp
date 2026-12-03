@@ -12,7 +12,9 @@
     - 查询：@c tuple_size / @c tuple_element / @c contains / @c index_of
              （均含 cv 限定类型表的转发；contains/index_of 命中即止，
               npos 是延迟定义的静态常量，只在真正使用时才付出 O(N)）
-    - 变换：@c push_front / @c push_back / @c concat / @c reverse
+    - 变换：@c push_front / @c push_back / @c concat（公开名）；
+            @c detail::reverse 是**内部名**（与公开 @c cxx14::reverse 算法函数同名，
+            为免冲突按 task-45 决定放在 detail，见本头 reverse 定义处注释）
 
     “按类型表构造对象”（construct）在 <cxx14/variadic/variadic.hpp>；
     一般使用包含模块聚合头即可，不建议单独包含本细头。
