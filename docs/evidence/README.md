@@ -154,6 +154,17 @@ python3 docs/evidence/public_contract_abi_layout.py --repo . \
 - [`msvc_atomic_windows_compile.cxx98_flag_attempt.stderr.log`](msvc_atomic_windows_compile.cxx98_flag_attempt.stderr.log)：
   clang-cl 不支持 `-std=c++98/-pedantic` 的驱动告警。
 
+## 最终 main Windows 主机 api_guard 复验（task-128）
+
+- [`api_guard_windows_host_main_9b5e7e5.md`](api_guard_windows_host_main_9b5e7e5.md)：
+  最终静态验收基线 `main=9b5e7e5`（含 task-81 变更）干净同步后，wrapper
+  无额外参数运行 rc=0 / PASS / `uncovered=[]`；
+- [`api_guard_windows_host_main_9b5e7e5.stdout.log`](api_guard_windows_host_main_9b5e7e5.stdout.log)
+  / [`api_guard_windows_host_main_9b5e7e5.json`](api_guard_windows_host_main_9b5e7e5.json)：
+  完整 stdout 与 JSON；
+- [`api_guard_windows_host_main_9b5e7e5.env.log`](api_guard_windows_host_main_9b5e7e5.env.log)：
+  Windows/PowerShell/Python/clang-query 环境、tar hash、wrapper 命令/rc。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
