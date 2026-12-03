@@ -17,6 +17,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Threads REQUIRED)
 
+# 调用层守卫 api_guard（Clang AST/clang-query）默认 OFF：需要现代 clang-query，
+# 老编译器/无 LLVM 环境不应被阻塞；CI 单独 job 用
+#   cmake -S . -B build -DCXX14_ENABLE_API_GUARD=ON
+# 显式开启（开启后仍允许 clang-query 缺失时由脚本明确 SKIP，见 tools/api_guard.py）。
+option(CXX14_ENABLE_API_GUARD
+       "Enable api_guard CTest cases (requires clang-query)" OFF)
+
 add_library(cxx14_smart_ptr STATIC src/libs.cpp)
 add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
 
@@ -255,6 +262,45 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
                      --selftest --gate)
     set_tests_properties(platform_guard_selftest PROPERTIES TIMEOUT 120)
+  endif()
+
+  # include 层叠方向守卫（方案 §门禁 layer_guard）：公共模块头不得直接 include
+  # 平台内部实现（os/abi/select），平台 facade/select 不得反包含具体后端；
+  # 规则在 config/layer_rules.json，存量基线登记在 config/layer_allowlist.json
+  # （只减不增）。纯 Python、无编译依赖，默认常驻。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py")
+    add_test(NAME layer_guard
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py"
+                     --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    set_tests_properties(layer_guard PROPERTIES TIMEOUT 120)
+
+    # 合成 include 树自检：公共头 include abi 必 FAIL、include platform.hpp PASS、
+    # 薄转发层放行、注释/字符串里的 include 不误报。
+    add_test(NAME layer_guard_selftest
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py"
+                     --selftest --gate)
+    set_tests_properties(layer_guard_selftest PROPERTIES TIMEOUT 120)
+  endif()
+
+  # 底层 API 调用层守卫（方案 §门禁 api_guard）：Clang AST/clang-query。
+  # 默认 OFF（CXX14_ENABLE_API_GUARD=ON 显式开启；需要 clang-query）；
+  # 缺 clang-query 时脚本明确 SKIP（不静默通过），CI 严格模式可加 --require-tool。
+  if(CXX14_ENABLE_API_GUARD)
+    find_program(CXX14_CLANG_QUERY NAMES clang-query clang-query-22 clang-query-21)
+    set(CXX14_API_GUARD_TOOL_ARGS --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    if(CXX14_CLANG_QUERY)
+      list(APPEND CXX14_API_GUARD_TOOL_ARGS --clang-query "${CXX14_CLANG_QUERY}")
+    endif()
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/api_guard.py")
+      add_test(NAME api_guard
+               COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/api_guard.py"
+                       ${CXX14_API_GUARD_TOOL_ARGS})
+      set_tests_properties(api_guard PROPERTIES TIMEOUT 300)
+      add_test(NAME api_guard_selftest
+               COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/api_guard.py"
+                       --selftest)
+      set_tests_properties(api_guard_selftest PROPERTIES TIMEOUT 300)
+    endif()
   endif()
 endif()
     # 标准库依赖门禁：仅依赖 C++98 标准库 + 编译器内建（静态扫描 + nm 链接级

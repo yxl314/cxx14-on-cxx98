@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "generated_by": "cpd_guard",
+  "baseline": {
+    "dirs": [
+      "src/include/cxx14"
+    ],
+    "min_tokens": 100,
+    "ignore_identifiers": true,
+    "ignore_literals": true,
+    "groups_total": 776,
+    "excluded_groups": 761,
+    "actionable_groups": 15,
+    "new_actionable_baseline": 0
+  },
+  "entries": [
+    {
+      "files": [
+        "src/include/cxx14/detail/container/allocator.hpp",
+        "src/include/cxx14/detail/memory/allocator_traits.hpp"
+      ],
+      "tokens": 848,
+      "lines": 115,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "allocator 与 allocator_traits 双轨实现（分析文档 §2.2/3.3 基础支撑层双轨），待统一到 traits 单一实现",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/move/move.hpp",
+        "src/include/cxx14/type_traits/type_traits.hpp"
+      ],
+      "tokens": 160,
+      "lines": 12,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "move 与 type_traits 的小型 trait 辅助函数重复，待抽公共设施",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/detail/memory/allocator_traits.hpp",
+        "src/include/cxx14/detail/memory/pointer_traits.hpp"
+      ],
+      "tokens": 129,
+      "lines": 19,
+      "occurrences": 2,
+      "count": 4,
+      "reason": "allocator_traits 与 pointer_traits 的指针类型推导重复（4 段），待合并到单一 traits 实现",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/detail/memory/allocator_traits.hpp",
+        "src/include/cxx14/detail/memory/pointer_traits.hpp"
+      ],
+      "tokens": 128,
+      "lines": 17,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "allocator_traits 与 pointer_traits 的指针类型推导重复（1 段），待合并",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/detail/container/functional.hpp",
+        "src/include/cxx14/detail/platform/abi/itanium.hpp"
+      ],
+      "tokens": 126,
+      "lines": 18,
+      "occurrences": 8,
+      "count": 1,
+      "reason": "异常类型解码与 functional 的模板样板重复（8 处展开），跨层重复待收敛",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
+        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
+      ],
+      "tokens": 125,
+      "lines": 17,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "shared_ptr_base 与 unique_ptr 的删除器/分配器样板重复（4 段），待抽公共基类",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
+        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
+      ],
+      "tokens": 124,
+      "lines": 17,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "shared_ptr_base 与 unique_ptr 的删除器/分配器样板重复（4 段），待抽公共基类",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
+        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
+      ],
+      "tokens": 121,
+      "lines": 17,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "shared_ptr_base 与 unique_ptr 的删除器/分配器样板重复（4 段），待抽公共基类",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/detail/container/functional.hpp",
+        "src/include/cxx14/detail/platform/abi/itanium.hpp"
+      ],
+      "tokens": 120,
+      "lines": 18,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "functional 与 abi/itanium 的模板样板重复（2 处），跨层重复待收敛",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
+        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
+      ],
+      "tokens": 118,
+      "lines": 17,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "shared_ptr_base 与 unique_ptr 的删除器/分配器样板重复（4 段），待抽公共基类",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/detail/platform/abi/msvc.hpp",
+        "src/include/cxx14/error/exception.hpp"
+      ],
+      "tokens": 114,
+      "lines": 41,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "MSVC exception_ptr 公开类与公共 error/exception.hpp 重复（分析文档 §2.2 ABI 两套），待收敛",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "files": [
+        "src/include/cxx14/atomic/atomic.hpp",
+        "src/include/cxx14/type_traits/type_traits.hpp"
+      ],
+      "tokens": 105,
+      "lines": 40,
+      "occurrences": 2,
+      "count": 1,
+      "reason": "atomic 模块重复 type_traits 的小设施，待收口",
+      "phase": "底层穿透收敛"
+    }
+  ],
+  "_doc": [
+    "cpd_guard 基线/白名单：当前 actionable 克隆（跨文件、非容器包装、非 arity 展开）。",
+    "基线口径：dirs=src/include/cxx14, min-tokens=100, ignore_identifiers/ignore_literals=true；",
+    "  776 组克隆中 761 组属于标准容器包装/同文件 arity 展开（排除表），15 组 actionable。",
+    "只减不增：tokens 容差 ±max(10,5%)；occurrences 必须一致；新增 actionable 克隆数基线=0。",
+    "新增克隆不得直接加白名单，必须先修或走架构评审；phase 为清零批次。"
+  ]
+}

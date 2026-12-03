@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "generated_by": "api_guard",
+  "_doc": [
+    "api_guard 存量违规白名单（只减不增）。",
+    "每条：file 前缀 + rule + max_hits + reason + phase。",
+    "只对 gate=true 的规则生效；gate=false 的规则仅报告、不阻塞。",
+    "新增违规不得直接加白名单，必须先修或走架构评审；max_hits 超限判 FAIL。",
+    "phase 为清零批次（当前登记项随底层穿透收敛任务一并处理）。"
+  ],
+  "entries": [
+    {
+      "file": "cxx14/concurrency/mutex.hpp",
+      "rule": "backend_clock_direct",
+      "max_hits": 2,
+      "reason": "定时锁在 duration→绝对超时换算处直接调用 current_concurrency_backend::now_realtime_ns()，绕过 chrono；P1 定时锁时间换算待收口",
+      "phase": "底层穿透收敛"
+    },
+    {
+      "file": "cxx14/smart_ptr/shared_ptr_base.hpp",
+      "rule": "std_addressof_direct",
+      "max_hits": 12,
+      "reason": "智能指针 get_deleter/allocate_guarded 复用 libstdc++ 内部设施；应收口到 cxx14::addressof / __allocated_ptr",
+      "phase": "底层穿透收敛"
+    }
+  ]
+}

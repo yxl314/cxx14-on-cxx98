@@ -58,10 +58,17 @@ modernize = true
 style = true
 
 [cpd]
+# CPD 审计为**必做项**（不做普通构建/ctest 的硬门禁）：重复度趋势与「新增
+# actionable 克隆数=0」的棘轮由 src/tools/cpd_guard.py 负责，基线/排除表/
+# actionable 克隆/allowlist 见 config/cpd_allowlist.json。
+# 口径与分析文档《底层穿透与重复造轮子分析.md》§1.2 对齐：
+#   min-tokens=100 + 忽略标识符/字面量 → 当前 776 组克隆、15 组 actionable。
 # 覆盖手写代码：库头 + 库实现 + 测试（unit/integration/negative 都在 src/tests 下）。
 dirs = ["src/include", "src/src", "src/tests"]
 excludes = ["src/third_party"]
-min_tokens = 70
+min_tokens = 100
+ignore_identifiers = true
+ignore_literals = true
 report = "reports/cpd.txt"
 
 [compat]

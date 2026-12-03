@@ -20,6 +20,9 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 | `clang-format` | 排版规范：C++ 标准库（GCC / libstdc++）风格，2 空格、大括号起新行、80 列、include 不排序 |
 | `clang-tidy` | 命名规范：libstdc++ 命名约定（lower_case 公开名、`_M_` 成员、`_Tp` 模板参数等）+ bugprone/performance 检查 |
 | `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `src/tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
+| `layer_rules.json` / `layer_allowlist.json` | `layer_guard`（include 层叠方向）：层/规则/select 接口头白名单/薄转发层 + 存量违规白名单（只减不增） |
+| `api_rules.json` / `api_allowlist.json` | `api_guard`（Clang AST 调用层）：底层 API 规则/允许位置/gate 开关 + 存量违规白名单 |
+| `cpd_allowlist.json` | `cpd_guard`（CPD 审计）基线：排除表计数 + actionable 克隆 allowlist（新增 actionable 基线=0） |
 
 ## 测试布局与测试框架口径（重要）
 
@@ -50,8 +53,15 @@ src/tests/
   **不进入 el6 的 C++98 门禁**（el6 无 CMake，走 `src/tools/el6_ci.py` 的 `-std=c++98`
   等价测试）。
 - `negative/` 用例由 `negative_tests` 门禁驱动；其余 CTest 门禁：`gcc_tests`、
-  `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、`platform_guard`/`platform_guard_selftest` 以及 `cxx14_cross_*`
-  （cross 探针的运行/编译门禁）。
+  `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、
+  `platform_guard`/`platform_guard_selftest`、`layer_guard`/`layer_guard_selftest`
+  以及 `cxx14_cross_*`（cross 探针的运行/编译门禁）。
+- **api_guard 默认不启用**：需要现代 `clang-query`，CI 单独 job 用
+  `cmake -S . -B build -DCXX14_ENABLE_API_GUARD=ON` 显式开启（缺失 clang-query 时
+  脚本明确 SKIP，不静默通过）。
+- **cpd_guard 不进 ctest**：作为 audit 必做项用
+  `python3 src/tools/cpd_guard.py --repo src --gate` 执行（缺 pmd 时明确 SKIP）；
+  当前基线口径：776 组克隆、排除 761、actionable 15、新增基线 0。
 
 ## 用法（在仓库根执行）
 
