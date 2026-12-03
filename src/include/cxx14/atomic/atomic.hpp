@@ -178,9 +178,11 @@ CXX14_SYSTEM_HEADER
  * 聚合头）。改为 push_macro/pop_macro 配对（参照 detail/platform/support/
  * ext_shim.hpp 的既有手法）：本头作用域内保持原行为，文件末尾恢复宿主定义，
  * 不污染包含方。 */
-#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+/* 平台判定经 detail/platform/detect.hpp 的归一化宏（原子头已包含
+ * platform.hpp），不在公共模块头里直接出现 __GNUC__/__clang__/_MSC_VER。 */
+#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 # pragma push_macro("__glibcxx_assert")
-# define CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT 1
+# define CXX14_ATOMIC_ASSERT_PUSHED 1
 #endif
 #ifdef __glibcxx_assert
 # undef __glibcxx_assert
@@ -2602,10 +2604,10 @@ using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
 
 /* BUG-atomic-003 修复：恢复包含本头之前的宿主 __glibcxx_assert 定义（见上方
  * push_macro），避免把本头的 sizeof 空断言泄漏到包含方 TU。 */
-#ifdef CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT
+#ifdef CXX14_ATOMIC_ASSERT_PUSHED
 # undef __glibcxx_assert
 # pragma pop_macro("__glibcxx_assert")
-# undef CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT
+# undef CXX14_ATOMIC_ASSERT_PUSHED
 #endif
 
 #endif // CXX14_ATOMIC_HPP
