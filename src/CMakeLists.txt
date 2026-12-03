@@ -582,6 +582,17 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   cxx14_set_test_labels(test_purity_guard "cxx14_infra")
   endif()
 
+  # 契约文档引用门禁（task-128/129）：docs/test-contract/** 不得残留
+  # {rows_txt} 等模板占位符；所有 `file_test.cpp:TestName` 测试证据引用必须
+  # 能解析到 src/tests 下真实文件与测试名；声明计数（A/B/C/D）必须与 §1
+  # 表行数一致（默认 G4 五模块，--all-counts 全量）。防 2026-12-03 期间发现的
+  # 「type_traits 123 行契约整表缺失 / chrono 67.6% 引用陈旧」类文档漂移复发。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_contract_refs.py")
+    cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_contract_refs.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(contract_refs PROPERTIES TIMEOUT 120)
+  cxx14_set_test_labels(contract_refs "cxx14_infra")
+  endif()
+
   # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py")
     cxx14_add_test_command(module_guard ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py --repo ${CMAKE_CURRENT_SOURCE_DIR} --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
