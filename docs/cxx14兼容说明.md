@@ -147,9 +147,40 @@
 | `hash` | `std::hash<std::string>()(s)` | `cxx14::hash<std::string>()(s)`（整型/字符串/指针） | A |
 | `tuple` | `std::make_tuple(1,2)` / `std::get<0>(t)` | `cxx14::make_tuple(1,2)` / `cxx14::get<0>(t)`（0~8 元；`apply` 不提供） | B |
 | `pair` | `std::make_pair(1,2)` | `cxx14::make_pair(1,2)`；分段构造 `cxx14::piecewise_construct` | A |
+| `type_index` | `std::type_index` | `cxx14::type_index`（构造/比较/`name()` 委托宿主 `std::type_info`；`hash_code()` 统一为 `name()` 字节哈希，与 `__cplusplus` 无关；可作有序/无序容器键） | A（内部链接类型跨 TU 另有 B 类边界，见下） |
 | `exception_ptr` | `std::current_exception()` | `cxx14::current_exception()`（**唯一公共壳** `cxx14::exception_ptr`/`nested_exception`；捕获/重抛/引用计数/类型查询统一经 `detail/platform/select/exception_ops.hpp` 的 `exception_ptr_ops<platform_id>` 分派；`detail/platform/abi/itanium.hpp`/`detail/platform/abi/msvc.hpp` 只提供 ABI 原语与存储适配、不再定义公开类；Itanium EH 或 MSVC EH 可用即提供） | B |
 | `system_error` | `std::system_error` | `cxx14::system_error`（`errc` 78 项） | A |
 | `std::string` | 直接用 | 直接用宿主 `std::string`（C++98 标准库） | A |
+
+**B 类边界：`cxx14::type_index` 对内部链接类型的跨 TU 可区分性由宿主 ABI 决定**
+
+`cxx14::type_index` 的 `==`/`!=`/`<`/`<=`/`>`/`>=` 全部委托宿主 `::std::type_info`
+的 `operator==`/`before`（与 libstdc++/MSVC 的 `std::type_index` 实现一致），
+`hash_code()` 统一取 `name()` 的字节哈希；因此**类型身份的可区分性由宿主 ABI 决定**，
+库无法在信息已被宿主抹掉后恢复：
+
+| 用法 | GCC/Itanium ≥4.5（含 MinGW） | Clang + libstdc++ | Apple clang + libc++（macOS） | MSVC 19.5x | el6 GCC 4.4.7（GCC<4.5） |
+|---|---|---|---|---|---|
+| 外部链接类型跨 TU 作键 | ✅ 正常 | ✅ 正常 | ✅ 正常 | ✅ 正常 | ✅ 正常（实测 `cross_tu_eq=1`、hash 一致） |
+| 同一 TU 内的内部链接类型作键 | ✅ 正常 | ✅ 正常 | ✅ 正常 | ✅ 正常 | ✅ 正常 |
+| **匿名命名空间类型**跨 TU 作键 | ✅ 不相等 | ❌ 边界：判等（`hidden_eq=1`、容器 size 2 而非 4） | ✅ 不相等 | ✅ 不相等 | ❌ 边界：判等（`hidden_eq=1`、size 3 而非 4） |
+| **函数局部类**跨 TU 作键 | ✅ 不相等 | ❌ 边界：判等（`local_eq=1`） | ✅ 不相等 | ❌ 边界：判等（`local_eq=1`，与 MSVC `std::type_index` 相同） | ✅ 不相等 |
+
+- 根因：`type_info` 名对内部链接类型的编码方式由编译器/宿主 ABI 决定。
+  GCC ≥4.5 在 `type_info` 名上加 `*` 前缀、libstdc++ 的 `operator==` 据此阻止跨 TU
+  按名合并；GCC<4.5（el6 g++ 4.4.7）不加 `*`，同名内部链接类型被判等；
+  Clang 即使搭配 libstdc++ 也不生成该前缀（实测 clang 3.8/14/18/22 均判等，属
+  Clang+libstdc++ 组合的宿主行为）；MSVC 对函数局部类按 decorated name 合并。
+  Apple libc++ 自身规则可区分（macOS 实测不相等）。
+- 处置：**库无法修复**（类型身份信息已被宿主抹掉，无法诚实模拟）⇒ 记为 **B 类边界**，
+  且 `cxx14::type_index` 的行为与宿主 `std::type_index` **完全一致**（不是 cxx14 缺陷）。
+  需要跨 TU 的 `type_index` 键时改用**外部链接类型**；内部链接类型仅在单 TU 内作键。
+- 同一程序内 `hash_code()` 与 `__cplusplus` 无关（单一 `name()` 字节哈希定义），
+  混合标准 TU 链接不再产生 ODR 违规或两套 hash 值；但本库整体不承诺混合标准编译，
+  type_index 的这一保证不改变其它模块的“单一标准编译”口径。
+- **`-fno-rtti` 边界**：`type_index` 构造需要 `typeid`，`-fno-rtti` TU 内使用会在
+  编译层明确报错（显式拒绝，不会静默坏语义）；跨 TU 接收 RTTI TU 产生的
+  `type_index` 值、比较、`hash_code`/容器键均正常（g++/clang/MSVC `/GR-` 实测）。
 
 ## 7. 智能指针
 

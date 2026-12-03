@@ -1413,12 +1413,20 @@ namespace __detail
     _M_swap(_Hashtable_base& __x)
     {
       __hash_code_base::_M_swap(__x);
-      /* cxx14 适配（MSVC）：GCC 原文的非限定 swap 靠 ADL 命中 std::swap；
-         MSVC 的延迟名字查找会先找到本命名空间的 _Rb_tree swap（模板推导失败，
-         且停止继续查找），故显式引入 std::swap —— 与 GCC 的 ADL 结果一致，
-         同时保留用户自定义 swap 的 ADL 候选。 */
-      using ::std::swap;
-      swap(_M_eq(), __x._M_eq());
+      /* cxx14 适配：改回 GCC 6.4 原文的限定调用 `std::swap`。早期为适配
+         MSVC 的延迟名字查找，此处写作 `using ::std::swap; swap(...)` 的
+         非限定调用（本意是“保留用户自定义 swap 的 ADL 候选”）；但非限定
+         调用会把实参的 ADL 关联命名空间也拉进候选：当键类型本身位于
+         cxx14 命名空间（如 cxx14::type_index、cxx14::bitset<N>）时，
+         `equal_to<Key>` 的模板实参使 cxx14 成为关联命名空间，于是
+         “using 引入的 std::swap” 与 “ADL 找到的 cxx14::swap（move 模块的
+         泛型类类型重载）” 都是可行模板 ⇒ 调用二义，导致
+         unordered_map/unordered_set<type_index, ...> 的 swap() 与
+         operator=（经 swap 实现）硬编译失败（12 编译器/ABI 全复现）。
+         改回限定 ::std::swap 与 GCC 原文一致，也与同文件 _Hash_code_base
+         各 _M_swap 重载的写法一致；_Equal 为用户自定义比较器类型时按
+         std::swap 规则交换（GCC 上游同样如此，不走用户 swap ADL）。 */
+      ::std::swap(_M_eq(), __x._M_eq());
     }
 
     const _Equal&

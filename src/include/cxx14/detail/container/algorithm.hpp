@@ -55,6 +55,30 @@ namespace cxx14
 {
 
 // ---------------------------------------------------------------------------
+// 0. 默认“异构比较器”（GCC 6.4: bits/predefined_ops.h 的
+//    __gnu_cxx::__ops::__iter_less_val / __val_less_iter / __iter_less_iter）
+//
+// 标准要求二分查找/集合算法的默认比较按“两个操作数各自的类型”进行：
+//   lower_bound 默认：*it < val      （不是 value_type(*it) < value_type(val)）
+//   upper_bound 默认：val < *it
+//   merge/set_*/includes 默认：*it1 < *it2
+// 若先把两个操作数统一到同一 value_type 再比较，则
+//   - 可转换但有损时（double 区间查 int 键）结果错误；
+//   - 不可转换时（string 区间查 const char*）直接编译失败。
+// GCC 6.4 用 __gnu_cxx::__ops 的空标签仿函数实现，其内部算法按**迭代器**
+// 调用比较器；本移植的内部算法（__lower_bound/__upper_bound/__merge/__set_*/
+// __includes）按**值**调用比较器（与公开定制点一致），故这里的等价物是
+// 两参数全模板的值比较器：两操作数各自保持原类型，不做统一的 value_type
+// 转换，从而得到与 GCC 相同的异构语义。
+// ---------------------------------------------------------------------------
+struct __less_hetero
+{
+	template<typename _Tp1, typename _Tp2>
+	bool operator()(const _Tp1 &__a, const _Tp2 &__b) const
+	{ return __a < __b; }
+};
+
+// ---------------------------------------------------------------------------
 // 1. iter_swap / swap_ranges（GCC: stl_algobase.h）
 // ---------------------------------------------------------------------------
 template <typename _ForwardIterator1, typename _ForwardIterator2>
@@ -301,7 +325,7 @@ inline _ForwardIterator
 lower_bound(_ForwardIterator __first, _ForwardIterator __last, const _Tp &__val)
 {
 	return cxx14::__lower_bound(__first, __last, __val,
-								detail::container::less<_Tp>());
+								cxx14::__less_hetero());
 }
 
 template <typename _ForwardIterator, typename _Tp, typename _Compare>
@@ -341,7 +365,7 @@ inline _ForwardIterator
 upper_bound(_ForwardIterator __first, _ForwardIterator __last, const _Tp &__val)
 {
 	return cxx14::__upper_bound(__first, __last, __val,
-								detail::container::less<_Tp>());
+								cxx14::__less_hetero());
 }
 
 template <typename _ForwardIterator, typename _Tp, typename _Compare>

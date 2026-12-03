@@ -48,6 +48,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -96,6 +97,11 @@ _OutputIterator __set_symmetric_difference(_InputIterator1, _InputIterator1,
 template<typename _ForwardIterator1, typename _ForwardIterator2>
 _ForwardIterator1 search(_ForwardIterator1, _ForwardIterator1,
 			 _ForwardIterator2, _ForwardIterator2);
+template<typename _ForwardIterator1, typename _ForwardIterator2,
+	 typename _BinaryPredicate>
+_ForwardIterator1 search(_ForwardIterator1, _ForwardIterator1,
+			 _ForwardIterator2, _ForwardIterator2,
+			 _BinaryPredicate);
 template<typename _InputIterator1, typename _InputIterator2,
 	 typename _OutputIterator>
 _OutputIterator merge(_InputIterator1, _InputIterator1,
@@ -287,6 +293,142 @@ __find_if_not(_InputIterator __first, _InputIterator __last, _Predicate __pred)
   return __first;
 }
 
+// GCC: std::__find_if_not_n（bits/stl_algo.h）
+template<typename _InputIterator, typename _Distance, typename _Predicate>
+_InputIterator
+__find_if_not_n(_InputIterator __first, _Distance& __len, _Predicate __pred)
+{
+  for (; __len; --__len, ++__first)
+    if (!__pred(*__first))
+      break;
+  return __first;
+}
+
+// ---------------------------------------------------------------------------
+// 0.5 内部临时缓冲区（GCC: bits/stl_tempbuf.h 的 _Temporary_buffer）
+//
+// C++98 改造说明：
+//   - GCC 公开的 std::get_temporary_buffer/return_temporary_buffer 属 C++17
+//     废弃/移除（本库文档 D 类明确不提供），故这里只做**算法内部**等价设施，
+//     名字带 __ 前缀不进入公开面；
+//   - 用 ::operator new 取原始存储，再对前 _M_len 个槽位逐元素**拷贝构造**
+//     （C++98 无移动语义；GCC 6.4 在 -std=c++98 下 _GLIBCXX_MOVE(x) 亦展开为
+//     x，即同一语义）。这修复了 `new _ValueType[n]` 额外要求元素
+//     DefaultConstructible 的缺陷：C++14 的 stable_sort/stable_partition/
+//     inplace_merge 只要求 Copy/MoveConstructible + Assignable；
+//   - 分配失败时按 GCC 语义把请求长度折半重试，直到 0；调用方据此回退到
+//     __inplace_stable_sort/__merge_without_buffer（不抛 bad_alloc）。
+// ---------------------------------------------------------------------------
+template<typename _Tp>
+pair<_Tp*, ptrdiff_t>
+__get_temporary_buffer(ptrdiff_t __len)
+{
+  while (__len > 0)
+    {
+      try
+	{
+	  _Tp* __tmp = static_cast<_Tp*>(::operator new(__len * sizeof(_Tp)));
+	  return pair<_Tp*, ptrdiff_t>(__tmp, __len);
+	}
+      catch (...)
+	{ __len /= 2; }
+    }
+  return pair<_Tp*, ptrdiff_t>(static_cast<_Tp*>(0), ptrdiff_t(0));
+}
+
+template<typename _Tp>
+inline void
+__return_temporary_buffer(_Tp* __p)
+{ ::operator delete(__p); }
+
+template<typename _Tp>
+inline void
+__construct_copy(_Tp* __p, const _Tp& __value)
+{ ::new (static_cast<void*>(__p)) _Tp(__value); }
+
+template<typename _Tp>
+inline void
+__destroy_one(_Tp* __p)
+{ __p->~_Tp(); }
+
+template<typename _ForwardIterator, typename _Tp>
+class _Temporary_buffer
+{
+public:
+  typedef _Tp         value_type;
+  typedef value_type* pointer;
+  typedef pointer     iterator;
+  typedef ptrdiff_t   size_type;
+
+protected:
+  size_type  _M_original_len;
+  size_type  _M_len;
+  pointer    _M_buffer;
+
+public:
+  size_type
+  size() const
+  { return _M_len; }
+
+  size_type
+  requested_size() const
+  { return _M_original_len; }
+
+  iterator
+  begin()
+  { return _M_buffer; }
+
+  iterator
+  end()
+  { return _M_buffer + _M_len; }
+
+  _Temporary_buffer(_ForwardIterator __first, _ForwardIterator __last);
+  ~_Temporary_buffer();
+
+private:
+  _Temporary_buffer(const _Temporary_buffer&);
+  _Temporary_buffer& operator=(const _Temporary_buffer&);
+};
+
+template<typename _ForwardIterator, typename _Tp>
+_Temporary_buffer<_ForwardIterator, _Tp>::
+_Temporary_buffer(_ForwardIterator __first, _ForwardIterator __last)
+  : _M_original_len(cxx14::distance(__first, __last)),
+    _M_len(0), _M_buffer(0)
+{
+  pair<_Tp*, ptrdiff_t> __p
+    = cxx14::__get_temporary_buffer<_Tp>(ptrdiff_t(_M_original_len));
+  _M_buffer = __p.first;
+  _M_len = __p.second;
+  if (_M_buffer)
+    {
+      pointer __cur = _M_buffer;
+      try
+	{
+	  for (; __cur != _M_buffer + _M_len; ++__cur)
+	    cxx14::__construct_copy(__cur, *__first);
+	}
+      catch (...)
+	{
+	  while (__cur != _M_buffer)
+	    { --__cur; cxx14::__destroy_one(__cur); }
+	  cxx14::__return_temporary_buffer(_M_buffer);
+	  _M_buffer = 0;
+	  _M_len = 0;
+	  throw;
+	}
+    }
+}
+
+template<typename _ForwardIterator, typename _Tp>
+_Temporary_buffer<_ForwardIterator, _Tp>::~_Temporary_buffer()
+{
+  for (pointer __p = _M_buffer; __p != _M_buffer + _M_len; ++__p)
+    cxx14::__destroy_one(__p);
+  if (_M_buffer)
+    cxx14::__return_temporary_buffer(_M_buffer);
+}
+
 // ---------------------------------------------------------------------------
 // 1. 非修改序列算法（GCC: bits/stl_algo.h）
 // ---------------------------------------------------------------------------
@@ -375,11 +517,39 @@ template<typename _ForwardIterator1, typename _ForwardIterator2,
 _ForwardIterator1
 __find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
 	   _ForwardIterator2 __first2, _ForwardIterator2 __last2,
-	   _BinaryPredicate __comp, bidirectional_iterator_tag,
-	   bidirectional_iterator_tag)
+	   forward_iterator_tag, forward_iterator_tag,
+	   _BinaryPredicate __comp)
 {
-  return cxx14::__find_end(__first1, __last1, __first2, __last2, __comp,
-			   forward_iterator_tag(), forward_iterator_tag());
+  if (__first2 == __last2)
+    return __last1;
+  _ForwardIterator1 __result = __last1;
+  while (1)
+    {
+      _ForwardIterator1 __new_result
+	= cxx14::search(__first1, __last1, __first2, __last2, __comp);
+      if (__new_result == __last1)
+	return __result;
+      __result = __new_result;
+      __first1 = __new_result;
+      ++__first1;
+    }
+}
+
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2,
+	 typename _BinaryPredicate>
+_BidirectionalIterator1
+__find_end(_BidirectionalIterator1 __first1,
+	   _BidirectionalIterator1 __last1,
+	   _BidirectionalIterator2 __first2,
+	   _BidirectionalIterator2 __last2,
+	   bidirectional_iterator_tag, bidirectional_iterator_tag,
+	   _BinaryPredicate __comp)
+{
+  // GCC 6.4 的 bidirectional 版用 reverse_iterator + __search 反向搜索；
+  // 语义等价，这里委托 forward 版实现（正确性相同，仅常数差异）。
+  return cxx14::__find_end(__first1, __last1, __first2, __last2,
+			   forward_iterator_tag(), forward_iterator_tag(),
+			   __comp);
 }
 
 template<typename _ForwardIterator1, typename _ForwardIterator2,
@@ -389,9 +559,10 @@ find_end(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
 	 _ForwardIterator2 __first2, _ForwardIterator2 __last2,
 	 _BinaryPredicate __comp)
 {
-  return cxx14::__find_end(__first1, __last1, __first2, __last2, __comp,
+  return cxx14::__find_end(__first1, __last1, __first2, __last2,
 			   cxx14::__iterator_category(__first1),
-			   cxx14::__iterator_category(__first2));
+			   cxx14::__iterator_category(__first2),
+			   __comp);
 }
 
 template<typename _InputIterator, typename _ForwardIterator>
@@ -1141,72 +1312,91 @@ partition_copy(_InputIterator __first, _InputIterator __last,
   return pair<_OutputIterator1, _OutputIterator2>(__out_true, __out_false);
 }
 
-// GCC: __stable_partition_adaptive（C++98 版用临时缓冲区，结构与 GCC 一致）
-template<typename _ForwardIterator, typename _Predicate, typename _Distance,
-	 typename _Pointer>
+// GCC: __stable_partition_adaptive（C++98 版用拷贝替代 _GLIBCXX_MOVE）
+//
+// 原文前置条件（见 GCC 6.4 stl_algo.h:1540 注释）：
+//   __first != __last、!__pred(__first)、__len == distance(__first,__last)。
+// 公开层 __stable_partition 先做 __find_if_not，保证进入本函数时首元素
+// 不满足谓词——这正是单元素基例 `if (__len == 1) return __first;` 正确的
+// 前提（BUG-ALGO-004：旧移植删掉了该前置，导致单元素 pred=true 返回
+// begin 而非 end）。
+template<typename _ForwardIterator, typename _Pointer, typename _Predicate,
+	 typename _Distance>
 _ForwardIterator
 __stable_partition_adaptive(_ForwardIterator __first, _ForwardIterator __last,
 			    _Predicate __pred, _Distance __len,
 			    _Pointer __buffer, _Distance __buffer_size)
 {
-  if (__len == 1) return __first;
+  if (__len == 1)
+    return __first;
+
   if (__len <= __buffer_size)
     {
       _ForwardIterator __result1 = __first;
       _Pointer __result2 = __buffer;
-      for (_ForwardIterator __i = __first; __i != __last; ++__i)
-	if (__pred(*__i))
-	  { *__result1 = *__i; ++__result1; }
+
+      // 前置条件保证 !__pred(*__first)：先把它搬到缓冲区，保证每个元素
+      // 只调用一次谓词（与 GCC 6.4 原文一致）。
+      *__result2 = *__first;
+      ++__result2;
+      ++__first;
+      for (; __first != __last; ++__first)
+	if (__pred(*__first))
+	  {
+	    *__result1 = *__first;
+	    ++__result1;
+	  }
 	else
-	  { *__result2 = *__i; ++__result2; }
+	  {
+	    *__result2 = *__first;
+	    ++__result2;
+	  }
+
       cxx14::copy(__buffer, __result2, __result1);
       return __result1;
     }
-  _Distance __half = __len / 2;
+
   _ForwardIterator __middle = __first;
-  cxx14::advance(__middle, __half);
-  _ForwardIterator __left
+  cxx14::advance(__middle, __len / 2);
+  _ForwardIterator __left_split
     = cxx14::__stable_partition_adaptive(__first, __middle, __pred,
-					 __half, __buffer, __buffer_size);
-  _ForwardIterator __right
-    = cxx14::__stable_partition_adaptive(__middle, __last, __pred,
-					 __len - __half,
-					 __buffer, __buffer_size);
-  return cxx14::rotate(__left, __middle, __right);
+					 __len / 2, __buffer,
+					 __buffer_size);
+  // 跳过右侧前导 true 值以满足递归前置条件（GCC: __find_if_not_n）。
+  _Distance __right_len = __len - __len / 2;
+  _ForwardIterator __right_split
+    = cxx14::__find_if_not_n(__middle, __right_len, __pred);
+
+  if (__right_len)
+    __right_split
+      = cxx14::__stable_partition_adaptive(__right_split, __last, __pred,
+					   __right_len,
+					   __buffer, __buffer_size);
+
+  cxx14::rotate(__left_split, __middle, __right_split);
+  cxx14::advance(__left_split, cxx14::distance(__middle, __right_split));
+  return __left_split;
 }
 
+// GCC: __stable_partition（C++98 版；缓冲区为 _Temporary_buffer 原始存储）
 template<typename _ForwardIterator, typename _Predicate>
 _ForwardIterator
-__stable_partition_impl(_ForwardIterator __first, _ForwardIterator __last,
-			_Predicate __pred, forward_iterator_tag)
+__stable_partition(_ForwardIterator __first, _ForwardIterator __last,
+		   _Predicate __pred)
 {
-  typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
-  typedef typename iterator_traits<_ForwardIterator>::difference_type _Distance;
-  _Distance __len = cxx14::distance(__first, __last);
-  _ValueType* __buffer = new _ValueType[__len];
-  try
-    {
-      _ForwardIterator __res
-	= cxx14::__stable_partition_adaptive(__first, __last, __pred,
-					     __len, __buffer, __len);
-      delete[] __buffer;
-      return __res;
-    }
-  catch (...)
-    {
-      delete[] __buffer;
-      throw;
-    }
-}
+  __first = cxx14::__find_if_not(__first, __last, __pred);
 
-template<typename _BidirectionalIterator, typename _Predicate>
-_BidirectionalIterator
-__stable_partition_impl(_BidirectionalIterator __first,
-			_BidirectionalIterator __last,
-			_Predicate __pred, bidirectional_iterator_tag)
-{
-  return cxx14::__stable_partition_impl(__first, __last, __pred,
-					forward_iterator_tag());
+  if (__first == __last)
+    return __first;
+
+  typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
+  typedef typename iterator_traits<_ForwardIterator>::difference_type _DistanceType;
+
+  _Temporary_buffer<_ForwardIterator, _ValueType> __buf(__first, __last);
+  return cxx14::__stable_partition_adaptive(__first, __last, __pred,
+					    _DistanceType(__buf.requested_size()),
+					    __buf.begin(),
+					    _DistanceType(__buf.size()));
 }
 
 template<typename _ForwardIterator, typename _Predicate>
@@ -1214,8 +1404,7 @@ inline _ForwardIterator
 stable_partition(_ForwardIterator __first, _ForwardIterator __last,
 		 _Predicate __pred)
 {
-  return cxx14::__stable_partition_impl(__first, __last, __pred,
-					cxx14::__iterator_category(__first));
+  return cxx14::__stable_partition(__first, __last, __pred);
 }
 
 // ---------------------------------------------------------------------------
@@ -1246,13 +1435,34 @@ __unguarded_partition(_RandomAccessIterator __first,
 {
   while (true)
     {
-      while (__comp(*__first, *__pivot)) ++__first;
+      while (__comp(*__first, *__pivot))
+	++__first;
       --__last;
-      while (__comp(*__pivot, *__last)) --__last;
-      if (!(__first < __last)) return __first;
+      while (__comp(*__pivot, *__last))
+	--__last;
+      if (!(__first < __last))
+	return __first;
       cxx14::iter_swap(__first, __last);
       ++__first;
     }
+}
+
+// GCC: __unguarded_partition_pivot（bits/stl_algo.h:1914）
+// 先把首/中/尾三点的中位数换到 *__first 作为哨兵 pivot，再对
+// [__first+1, __last) 做无守卫划分。pivot 值是 __first 位置的元素值，
+// __unguarded_partition 内部只交换 __first+1 之后的迭代器，不会再改写
+// *__pivot —— 这是 introsort O(n log n) 的关键（BUG-ALGO-001：旧实现把
+// 内部分区点的迭代器 mid 直接当 pivot 传入，划分中被 iter_swap 改写，
+// 导致“左半 <= 右半”不变量破坏、__final_insertion_sort 前提失效 → O(n²)）。
+template<typename _RandomAccessIterator, typename _Compare>
+inline _RandomAccessIterator
+__unguarded_partition_pivot(_RandomAccessIterator __first,
+			    _RandomAccessIterator __last, _Compare __comp)
+{
+  _RandomAccessIterator __mid = __first + (__last - __first) / 2;
+  cxx14::__move_median_to_first(__first, __first + 1, __mid, __last - 1,
+				__comp);
+  return cxx14::__unguarded_partition(__first + 1, __last, __first, __comp);
 }
 
 template<typename _RandomAccessIterator, typename _Compare>
@@ -1320,7 +1530,7 @@ void
 __introsort_loop(_RandomAccessIterator __first, _RandomAccessIterator __last,
 		 _Size __depth_limit, _Compare __comp)
 {
-  while (__last - __first > _S_threshold)
+  while (__last - __first > int(_S_threshold))
     {
       if (__depth_limit == 0)
 	{
@@ -1329,8 +1539,7 @@ __introsort_loop(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	}
       --__depth_limit;
       _RandomAccessIterator __cut
-	= cxx14::__unguarded_partition(__first, __last,
-		      __first + (__last - __first) / 2, __comp);
+	= cxx14::__unguarded_partition_pivot(__first, __last, __comp);
       cxx14::__introsort_loop(__cut, __last, __depth_limit, __comp);
       __last = __cut;
     }
@@ -1364,11 +1573,12 @@ sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
      _Compare __comp)
 { cxx14::__sort(__first, __last, __comp); }
 
-// GCC: __partial_sort（make_heap + 逐个 pop_heap）
+// GCC: __heap_select（bits/stl_algo.h:1885；partial_sort/nth_element 的
+// 深度限制回退共用）
 template<typename _RandomAccessIterator, typename _Compare>
 void
-__partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
-	       _RandomAccessIterator __last, _Compare __comp)
+__heap_select(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	      _RandomAccessIterator __last, _Compare __comp)
 {
   cxx14::__make_heap(__first, __middle, __comp);
   for (_RandomAccessIterator __i = __middle; __i < __last; ++__i)
@@ -1377,6 +1587,15 @@ __partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
 	typename iterator_traits<_RandomAccessIterator>::value_type __tmp = *__i;
 	cxx14::__pop_heap(__first, __middle, __i, __tmp, __comp);
       }
+}
+
+// GCC: __partial_sort（make_heap + 逐个 pop_heap）
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
+	       _RandomAccessIterator __last, _Compare __comp)
+{
+  cxx14::__heap_select(__first, __middle, __last, __comp);
   cxx14::__sort_heap(__first, __middle, __comp);
 }
 
@@ -1444,16 +1663,36 @@ partial_sort_copy(_InputIterator __first, _InputIterator __last,
 { return cxx14::__partial_sort_copy(__first, __last, __result_first,
 				    __result_last, __comp); }
 
-// GCC: __introselect / nth_element
-template<typename _RandomAccessIterator, typename _Compare>
+// GCC: __introselect（bits/stl_algo.h:1974，逐段移植）
+//
+// 与 __introsort_loop 的结构差异：划分后只递归（迭代）**包含 nth 的一侧**，
+// 因此平均比较次数 = O(N)；深度用尽时改用堆选择 __heap_select 兜底，
+// 保证最坏 O(N log N)。BUG-ALGO-008：旧实现直接复用完整 introsort + 插入
+// 排序（全排序），复杂度 O(N log N) 且继承 BUG-001 的 O(N²)。
+template<typename _RandomAccessIterator, typename _Size, typename _Compare>
 void
 __introselect(_RandomAccessIterator __first, _RandomAccessIterator __nth,
-	      _RandomAccessIterator __last, _Compare __comp)
+	      _RandomAccessIterator __last, _Size __depth_limit,
+	      _Compare __comp)
 {
-  if (__first == __last || __nth == __last) return;
-  cxx14::__introsort_loop(__first, __last,
-			  cxx14::__lg(__last - __first) * 2, __comp);
-  cxx14::__final_insertion_sort(__first, __last, __comp);
+  while (__last - __first > 3)
+    {
+      if (__depth_limit == 0)
+	{
+	  cxx14::__heap_select(__first, __nth + 1, __last, __comp);
+	  // Place the nth largest element in its final position.
+	  cxx14::iter_swap(__first, __nth);
+	  return;
+	}
+      --__depth_limit;
+      _RandomAccessIterator __cut
+	= cxx14::__unguarded_partition_pivot(__first, __last, __comp);
+      if (__cut <= __nth)
+	__first = __cut;
+      else
+	__last = __cut;
+    }
+  cxx14::__insertion_sort(__first, __last, __comp);
 }
 
 template<typename _RandomAccessIterator>
@@ -1461,16 +1700,22 @@ inline void
 nth_element(_RandomAccessIterator __first, _RandomAccessIterator __nth,
 	    _RandomAccessIterator __last)
 {
+  if (__first == __last || __nth == __last) return;
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
   ::cxx14::container::less<_ValueType> __comp;
-  cxx14::__introselect(__first, __nth, __last, __comp);
+  cxx14::__introselect(__first, __nth, __last,
+		       cxx14::__lg(__last - __first) * 2, __comp);
 }
 
 template<typename _RandomAccessIterator, typename _Compare>
 inline void
 nth_element(_RandomAccessIterator __first, _RandomAccessIterator __nth,
 	    _RandomAccessIterator __last, _Compare __comp)
-{ cxx14::__introselect(__first, __nth, __last, __comp); }
+{
+  if (__first == __last || __nth == __last) return;
+  cxx14::__introselect(__first, __nth, __last,
+		       cxx14::__lg(__last - __first) * 2, __comp);
+}
 
 template<typename _ForwardIterator>
 _ForwardIterator
@@ -1587,6 +1832,122 @@ __merge_adaptive(_BidirectionalIterator __first,
 				  __comp);
 }
 
+// GCC: __move_merge 在 C++98 下改名为 __copy_merge（见文件头注释：
+// 无 move 语义，结构不变；GCC 6.4 -std=c++98 下 _GLIBCXX_MOVE(x) 即 x）。
+template<typename _InputIterator, typename _OutputIterator, typename _Compare>
+_OutputIterator
+__copy_merge(_InputIterator __first1, _InputIterator __last1,
+	     _InputIterator __first2, _InputIterator __last2,
+	     _OutputIterator __result, _Compare __comp)
+{
+  while (__first1 != __last1 && __first2 != __last2)
+    {
+      if (__comp(*__first2, *__first1))
+	{
+	  *__result = *__first2;
+	  ++__first2;
+	}
+      else
+	{
+	  *__result = *__first1;
+	  ++__first1;
+	}
+      ++__result;
+    }
+  return cxx14::copy(__first2, __last2, cxx14::copy(__first1, __last1,
+						    __result));
+}
+
+// GCC: __merge_sort_loop（bits/stl_algo.h:2662）
+template<typename _RandomAccessIterator1, typename _RandomAccessIterator2,
+	 typename _Distance, typename _Compare>
+void
+__merge_sort_loop(_RandomAccessIterator1 __first,
+		  _RandomAccessIterator1 __last,
+		  _RandomAccessIterator2 __result, _Distance __step_size,
+		  _Compare __comp)
+{
+  const _Distance __two_step = 2 * __step_size;
+
+  while (__last - __first >= __two_step)
+    {
+      __result = cxx14::__copy_merge(__first, __first + __step_size,
+				     __first + __step_size,
+				     __first + __two_step,
+				     __result, __comp);
+      __first += __two_step;
+    }
+  __step_size = cxx14::min(_Distance(__last - __first), __step_size);
+
+  cxx14::__copy_merge(__first, __first + __step_size,
+		      __first + __step_size, __last, __result, __comp);
+}
+
+// GCC: __chunk_insertion_sort（bits/stl_algo.h:2685）
+template<typename _RandomAccessIterator, typename _Distance,
+	 typename _Compare>
+void
+__chunk_insertion_sort(_RandomAccessIterator __first,
+		       _RandomAccessIterator __last,
+		       _Distance __chunk_size, _Compare __comp)
+{
+  while (__last - __first >= __chunk_size)
+    {
+      cxx14::__insertion_sort(__first, __first + __chunk_size, __comp);
+      __first += __chunk_size;
+    }
+  cxx14::__insertion_sort(__first, __last, __comp);
+}
+
+enum { _S_chunk_size = 7 };
+
+// GCC: __merge_sort_with_buffer（bits/stl_algo.h:2702）
+template<typename _RandomAccessIterator, typename _Pointer, typename _Compare>
+void
+__merge_sort_with_buffer(_RandomAccessIterator __first,
+			 _RandomAccessIterator __last,
+			 _Pointer __buffer, _Compare __comp)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type
+    _Distance;
+
+  const _Distance __len = __last - __first;
+  const _Pointer __buffer_last = __buffer + __len;
+
+  _Distance __step_size = _S_chunk_size;
+  cxx14::__chunk_insertion_sort(__first, __last, __step_size, __comp);
+
+  while (__step_size < __len)
+    {
+      cxx14::__merge_sort_loop(__first, __last, __buffer,
+			       __step_size, __comp);
+      __step_size *= 2;
+      cxx14::__merge_sort_loop(__buffer, __buffer_last, __first,
+			       __step_size, __comp);
+      __step_size *= 2;
+    }
+}
+
+// GCC: __inplace_stable_sort（缓冲分配失败时的就地回退，bits/stl_algo.h:2758）
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__inplace_stable_sort(_RandomAccessIterator __first,
+		      _RandomAccessIterator __last, _Compare __comp)
+{
+  if (__last - __first < 15)
+    {
+      cxx14::__insertion_sort(__first, __last, __comp);
+      return;
+    }
+  _RandomAccessIterator __middle = __first + (__last - __first) / 2;
+  cxx14::__inplace_stable_sort(__first, __middle, __comp);
+  cxx14::__inplace_stable_sort(__middle, __last, __comp);
+  cxx14::__merge_without_buffer(__first, __middle, __last,
+				__middle - __first,
+				__last - __middle,
+				__comp);
+}
+
 template<typename _BidirectionalIterator>
 void
 __inplace_merge(_BidirectionalIterator __first,
@@ -1613,20 +1974,22 @@ __inplace_merge(_BidirectionalIterator __first,
 {
   typedef typename iterator_traits<_BidirectionalIterator>::difference_type _Distance;
   typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  _Distance __len1 = cxx14::distance(__first, __middle);
-  _Distance __len2 = cxx14::distance(__middle, __last);
-  _ValueType* __buffer = new _ValueType[__len1 + __len2];
-  try
-    {
-      cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
-			      __buffer, __len1 + __len2, __comp);
-      delete[] __buffer;
-    }
-  catch (...)
-    {
-      delete[] __buffer;
-      throw;
-    }
+
+  if (__first == __middle || __middle == __last)
+    return;
+
+  const _Distance __len1 = cxx14::distance(__first, __middle);
+  const _Distance __len2 = cxx14::distance(__middle, __last);
+
+  // GCC: _Temporary_buffer（原始存储 + 拷贝构造），不要求 DefaultConstructible；
+  // 分配失败时回退到 __merge_without_buffer（GCC 语义：不抛 bad_alloc）。
+  _Temporary_buffer<_BidirectionalIterator, _ValueType> __buf(__first, __last);
+  if (__buf.begin() == 0)
+    cxx14::__merge_without_buffer(__first, __middle, __last, __len1, __len2,
+				  __comp);
+  else
+    cxx14::__merge_adaptive(__first, __middle, __last, __len1, __len2,
+			    __buf.begin(), _Distance(__buf.size()), __comp);
 }
 
 template<typename _BidirectionalIterator, typename _Compare>
@@ -1655,8 +2018,11 @@ __stable_sort_adaptive(_RandomAccessIterator __first,
     }
   else
     {
-      cxx14::__insertion_sort(__first, __middle, __comp);
-      cxx14::__insertion_sort(__middle, __last, __comp);
+      // GCC: 半区可整段放入缓冲区时用带缓冲的自底向上归并（O(n log n)），
+      // 而不是插入排序（BUG-ALGO-002：旧移植在此处误用 __insertion_sort，
+      // 使整体退化为 O(n²)）。
+      cxx14::__merge_sort_with_buffer(__first, __middle, __buffer, __comp);
+      cxx14::__merge_sort_with_buffer(__middle, __last, __buffer, __comp);
     }
   cxx14::__merge_adaptive(__first, __middle, __last,
 			  __middle - __first, __last - __middle,
@@ -1676,20 +2042,18 @@ void
 __stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	      _Compare __comp)
 {
-  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  _Distance __len = __last - __first;
-  _ValueType* __buffer = new _ValueType[__len];
-  try
-    {
-      cxx14::__stable_sort_adaptive(__first, __last, __buffer, __len, __comp);
-      delete[] __buffer;
-    }
-  catch (...)
-    {
-      delete[] __buffer;
-      throw;
-    }
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
+
+  // GCC: _Temporary_buffer（原始存储，不要求 DefaultConstructible）；
+  // 分配失败回退 __inplace_stable_sort（不抛 bad_alloc）。
+  _Temporary_buffer<_RandomAccessIterator, _ValueType> __buf(__first, __last);
+
+  if (__buf.begin() == 0)
+    cxx14::__inplace_stable_sort(__first, __last, __comp);
+  else
+    cxx14::__stable_sort_adaptive(__first, __last, __buf.begin(),
+				  _Distance(__buf.size()), __comp);
 }
 
 template<typename _RandomAccessIterator>
@@ -1777,8 +2141,8 @@ merge(_InputIterator1 __first1, _InputIterator1 __last1,
       _InputIterator2 __first2, _InputIterator2 __last2,
       _OutputIterator __result)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（逐操作数异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp);
 }
 
@@ -1844,8 +2208,8 @@ inline bool
 includes(_InputIterator1 __first1, _InputIterator1 __last1,
 	 _InputIterator2 __first2, _InputIterator2 __last2)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__includes(__first1, __last1, __first2, __last2, __comp);
 }
 
@@ -1883,8 +2247,8 @@ set_union(_InputIterator1 __first1, _InputIterator1 __last1,
 	  _InputIterator2 __first2, _InputIterator2 __last2,
 	  _OutputIterator __result)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__set_union(__first1, __last1, __first2, __last2,
 			    __result, __comp);
 }
@@ -1922,8 +2286,8 @@ set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
 		 _InputIterator2 __first2, _InputIterator2 __last2,
 		 _OutputIterator __result)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__set_intersection(__first1, __last1, __first2, __last2,
 				   __result, __comp);
 }
@@ -1961,8 +2325,8 @@ set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 	       _InputIterator2 __first2, _InputIterator2 __last2,
 	       _OutputIterator __result)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__set_difference(__first1, __last1, __first2, __last2,
 				 __result, __comp);
 }
@@ -2000,8 +2364,8 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 			 _InputIterator2 __first2, _InputIterator2 __last2,
 			 _OutputIterator __result)
 {
-  typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  ::cxx14::container::less<_ValueType1> __comp;
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
+  cxx14::__less_hetero __comp;
   return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
 					   __last2, __result, __comp);
 }
