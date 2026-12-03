@@ -55,7 +55,7 @@
 |---|---|
 | 工具 | `next` `prev` `begin` `end` `cbegin` `cend` `rbegin` `rend` `crbegin` `crend` `make_reverse_iterator` |
 | 移动迭代器 | `move_iterator`、`make_move_iterator` |
-| 变更 | `iterator_traits`：严格按 GCC 6.4 只提供 `_Tp*` / `const _Tp*` 两个偏特化；C++14 的 SFINAE-friendly（DR2408）版本在 C++98 以结构转发等价实现（编译期诊断差异属 P4） |
+| 变更 | `iterator_traits`：严格按 GCC 6.4 只提供 `_Tp*` / `const _Tp*` 两个偏特化；C++14 的 SFINAE-friendly（DR2408）版本在 C++98 以结构转发等价实现（编译期诊断差异属已知实现边界） |
 
 ## 4 算法与数值
 
@@ -80,7 +80,7 @@
 
 | 头 | 新增 | 废弃（D） |
 |---|---|---|
-| `<utility>` | `move` `forward` `declval` `piecewise_construct`、`pair` 的移动/`get`/`tuple_size` 支持 | `rel_ops` |
+| `<utility>` | `move` `forward` `declval` `piecewise_construct`、`pair` 的 `get`/`tuple_size` 支持（`pair` 自身保持 C++98 值语义，不提供 tag 移动构造） | `rel_ops` |
 | `<functional>` | `function` `bind` `mem_fn` `reference_wrapper` `ref/cref` `hash` `bit_and/or/xor` | `bind1st` `bind2nd` `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` |
 | `<tuple>` | `tuple` `tuple_size` `tuple_element` `get` `make_tuple` `tie` `forward_as_tuple` `tuple_cat` `ignore`（`apply` 是 C++17 且 GCC 6.4 无，**不提供**） | — |
 | `<exception>` | `exception_ptr` `current_exception` `rethrow_exception` `make_exception_ptr` `nested_exception` `throw_with_nested` `rethrow_if_nested`、`exception_ptr` 比较 | `uncaught_exception()` `unexpected` `unexpected_handler` `set_unexpected` |

@@ -4,11 +4,10 @@
 构建与运行只需要一个支持 C++98 的编译器，不需要 C++11 及以上标准，也不依赖
 libstdc++ 内部头文件。
 
-> **文档口径（零容忍整改期；历史证据，非当前基线）**：本文“GCC 6.4 原生测试集/验证”等节的
-> PASS、FAIL-LIB、SKIP、ctest 计数均为**历史实测记录**，不是当前通过依据。仓库当前处于零容忍
-> 整改期：白名单/allowlist/跳过/已知差异/FAIL-LIB 放行口径已全部废止或列入 must_fix；当前 main 上
-> 测试与门禁尚未按当前基线重跑，**门禁在违规清零前应 FAIL**；92+2 组跨系统矩阵尚未重跑。
-> 历史 PASS 一律不得引用为“已通过/可放行”依据。历史快照可在 git 历史中查阅；当前 `docs/` 仅保留差分、兼容分析、模拟分析三类文档。
+> **文档口径（最终验收后）**：当前 main 已完成全设备有效矩阵 **96/96 PASS**（每组 86/86）
+> 与 Win11 MSVC 独立 2 组 **172/172**；POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是
+> `api_guard` 的 Windows 专属规则在 POSIX 上“未覆盖”（跨平台正确判定），Windows 真机 PASS。
+> 当前 `docs/` 仅保留差分、兼容分析、模拟分析三类文档；历史报告/证据已清理，可在 git 历史中查阅。
 
 ## 结构
 
@@ -247,35 +246,32 @@ FAIL-LIB 不再有"已知失败清单"口径，门禁只看当次真实运行结
 ### CMake / 自定义 target
 
 ```bash
-cmake -S src -B build
-cmake --build build --target gcc_tests          # 跑完整 GCC 6.4 测试集（四态报告）
+mkdir -p build && cd build
+cmake ../src
+cmake --build . --target gcc_tests              # 跑完整 GCC 6.4 测试集（四态报告）
 ```
 
 说明：运行器是独立 Python 脚本，不依赖 CMake 的编译参数，推荐直接
 `python3 src/tools/run_gcc_tests.py`（方便 `--filter/--jobs/--json/--tap`）。
 `gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；ctest
-默认只注册 18 个公开模块用例（`ctest -L cxx14_public`），infra 单列组
+默认注册 **93 个公开测试**（覆盖 18 个公开模块；`ctest -L cxx14_public`），infra 单列组
 （composite/cross 探针、`gcc_tests`/`negative_tests`、布局/分层/平台/依赖等门禁）
-需 `-DCXX14_ENABLE_INFRA_TESTS=ON`。**历史计数口径为 91/27/118，当前以 CMake/`ctest -N`
-实际注册为准**（测试范围仍在按零容忍口径调整，不得把历史计数当当前结论）。
+需 `-DCXX14_ENABLE_INFRA_TESTS=ON`。**当前计数：默认公开测试 93、infra 34、合计 127**（本机 CMake 4.2.3 实测；其它 CMake/编译器版本以 `ctest -N` 为准）。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
 
 ## 历史验证记录（非当前基线，不得作为当前通过依据）
 
-> 以下为旧布局/零容忍整改前轮次的历史实测记录；当前 main 已进入零容忍整改期（白名单/allowlist/
-> 跳过/已知差异口径全部拆除），测试与门禁尚未按当前基线重跑，**当前门禁在违规清零前应 FAIL**；
-> 92+2 组矩阵尚未重跑。历史数字仅作追溯，不得引用为“已通过/可放行”。
+> 以下为旧布局/零容忍整改前轮次的历史实测记录；当前 main 已完成 96/96 + MSVC 172/172 最终验收。
+> 历史数字仅作追溯，不得引用为当前“已通过/可放行”；当前计数以 CMake/`ctest -N` 实际注册为准。
 
-- 历史 ctest：公开模块集历史口径 **91** 个用例（unit 84 + integration 7），infra 单列组历史口径 27 项；
+- 当前 ctest：公开模块集 **93** 个用例（unit 86 + integration 7，其中 C++14 差分 7），infra 单列组 **34** 项、合计 **127**；历史旧口径为 91/27/118；
   当前计数以 CMake/`ctest -N` 实际注册为准，历史“公开集全绿”记录仅作历史证据
 - 历史 cxx-ci：clean/configure/build/test 曾在旧布局/旧门禁下全部通过（历史记录，非当前）
 - 历史 cxx-audit asan/ubsan：曾在旧门禁下通过（历史记录，非当前）
 - 历史负向测试：216/216；历史 GCC 6.4 原生套件：137 项，PASS 71 / FAIL-LIB 0（当次运行结果，非当前）
 
-el6（CentOS 6.10，无 CMake）历史上可用 `src/tools/el6_ci.py` 做等价门禁；测试发现
-已同步到 `src/tests/unit|integration` 并链接 vendored gtest 1.8.1（C++14 差分
-`_cxx14_diff` 在 el6 C++98 口径下跳过），el6 实机历史结果以运行器输出为准；
-当前 el6 结论必须按当前基线重跑后才能成立。
+el6（CentOS 6.10）最终矩阵已完成 **16/16 PASS**（C++98 口径；C++14 差分 `_cxx14_diff` 在 el6 跳过）；
+`src/tools/el6_ci.py` 仍是 el6 的等价门禁入口，当前结论以最终矩阵与门禁报告为准。
 

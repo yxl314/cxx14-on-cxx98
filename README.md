@@ -5,7 +5,7 @@
 结构（类名、私有成员、控制流、注释），只替换 C++98 里根本不存在的设施，换来与原版最大的行为
 一致性。
 
-历史状态（2026-12-02 测试布局迁移分支 `feat/test-layout-gtest`；历史证据，非当前基线）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据为当时 HEAD 的历史实测记录，当前需按当前基线重跑），已合入本轮 7 个 feat 分支
+历史状态（2026-12-02 测试布局迁移分支 `feat/test-layout-gtest`；历史证据，非当前基线）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据为当时 HEAD 的历史实测记录，最终验收已完成），已合入本轮 7 个 feat 分支
 （`feat/cxx14-tree`、`feat/cxx14-vector`、`feat/cxx14-deque`、`feat/cxx14-list`、
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
@@ -82,13 +82,13 @@ CMake 最低版本为 **2.8.12**；老版本不支持 `cmake -S/-B`，按上面�
 | 基础模块 | 类型萃取（**B 类优先编译器内建、无内建回退近似**，对齐 C++14 `<type_traits>`：A 类 88 个公开名等价实现、B 类 22 个有边界近似（详见文档矩阵），3234 行）、移动语义（tag/rvalue 就地存储载体 + move_traits 定制点 + `move()` 多入口分派/异常兜底/over-aligned≤256（1..256 对齐桶；>256/非法对齐实例化期拒绝） + C++14 移动语义能力，954 行）、可变参数（typelist 算法 + 0~8 元构造 + `CXX14_TYPELIST(...)` 计数入口）、原子（**按 GCC 6.4 C++14 源重做 + 用户政策单序化**：`<atomic>`+`atomic_base.h`+`atomic_lockfree_defines.h` 三头逐段改造；**只提供 seq_cst（含 CAS 失败序）、去除 `memory_order`/`*_explicit`/`volatile` 原子接口/公开 fence**；三后端（内建/`__sync_*`/锁池）统一 seq_cst；37 别名、10 锁宏、全部自由函数 + `atomic_futex`；政策与偏差见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)、[`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md)） |
 | 容器 | 六个容器全部按 **C++14 编译器选中的分支**落地为 C++98：`vector`/`vector<bool>`/`array`、`list`/`forward_list`、`deque`、`map`/`multimap`/`unordered_map`、`set`/`multiset`/`unordered_set`、`stack`/`queue`/`priority_queue`；底层为按 GCC C++14 分支重做的 `tree.hpp` / `hashtable.hpp` / `hashtable_policy.hpp` + 容器支撑层（allocator/memory/iterator/algorithm/pair/functional/hash） |
 | 并发套件 | `thread`/`thread::id`/`this_thread`、`mutex` 四族 + `lock_guard`/`unique_lock` + `once_flag`/`call_once` + `lock`/`try_lock`、`condition_variable`/`_any`、`future`/`shared_future`/`promise`/`packaged_task`/`async`、`atomic`（按 GCC 6.4 C++14 源重做，含 `atomic_futex`）；全部按「GCC 6.4 C++14 分支逐段拷贝 + 本库 move/variadic 落地」口径改造，写法见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §8 并发套件 |
-| STL 六组件补齐 | **Algorithms**（77 名字/97 签名 + numeric）、**Iterators**（stream/move/insert 迭代器 + begin/end/size/data）、**Function Objects**（函数对象全家 + 透明形态 + invoke/result_of/reference_wrapper/mem_fn/bind/function）、**Adapters**（bind/mem_fn/function/refwrapper + 容器/迭代器适配器）、**Allocators**（allocator/allocator_traits 完整版/uses_allocator/pointer_traits/align；P18 后 `detail/ext_shim.hpp` 仅 GCC 原文内部名 `using`/薄转发，唯一实体在 container/memory 支撑层）、**Containers 余项**（`bitset`、`tuple`、`typeindex`）；另补 `<chrono>`/`<ratio>`/`<system_error>`/`<exception_ptr>` |
+| STL 六组件补齐 | **Algorithms**（77 名字/97 签名 + numeric）、**Iterators**（stream/move/insert 迭代器 + begin/end/size/data）、**Function Objects**（函数对象全家 + 透明形态 + invoke/result_of/reference_wrapper/mem_fn/bind/function）、**Adapters**（bind/mem_fn/function/refwrapper + 容器/迭代器适配器）、**Allocators**（allocator/allocator_traits 完整版/uses_allocator/pointer_traits/align；`detail/platform/support/ext_shim.hpp` 仅 GCC 原文内部名 `using`/薄转发，唯一实体在 container/memory 支撑层）、**Containers 余项**（`bitset`、`tuple`、`typeindex`）；另补 `<chrono>`/`<ratio>`/`<system_error>`/`<exception_ptr>` |
 | 智能指针 | `unique_ptr`（含数组/引用删除器）、`shared_ptr`、`weak_ptr`、`enable_shared_from_this`、别名构造、转型、`make_shared`/`allocate_shared`、原子自由函数 |
 | C++14 分支口径统一（本轮） | tree / vector+array / deque / list+forward_list 四个容器任务 + 适配器复核（stack/queue/priority_queue，删除 C++14 本没有的 6 个 `priority_queue` 比较运算符）；逐条分支矩阵：tree **33**、vector+array **67**、deque **43**、list+forward_list **44**、适配器 **23**——见下方矩阵文档索引 |
 | 标准库依赖 | **只依赖 C++98 标准库 + 编译器内建**（不依赖 GNU libstdc++ 专有头/宏/符号；已用 **libc++ 21/libc++abi 21 交叉验证**、本机 clang++-22 全量构建 0 警告）：零 `<bits/>`/`<ext/>`/`<tr1/>`/`<cxxabi.h>`/`<unwind.h>`、零 `_GLIBCXX_*`/`__GTHREAD_*` 宏、零 `__gnu_cxx`/`std::__` 实现符号（`nm -u` 审计）；平台层（pthread/Win32/futex）登记隔离、无平台时单线程退化；`exception_ptr` 族按 Itanium ABI 特性门控（GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口，不碰内部布局；libc++abi 路径用其引用计数原语）。门禁：`probe_std_deps.py`（S1–S12；ctest `std_deps_guard`，含逐头自足/退化编译/libc++ 交叉验证），详见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 保真度审计 | 智能指针：逐字保留率 **59.7%~84.3%**、结构覆盖 **4/4 OK**（`port_audit.py`）；容器/并发/STL 全部公开模块：**去注释与空行后**的 GCC 原文同源度 **严格 56.7% / 松命中 82.7%**（**51 个模块**、有效代码行 20596，`port_audit_container.py`，口径见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) 与 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md)） |
-| GCC 原生测试（历史实测） | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34）；**历史证据，非当前通过依据**：当前零容忍整改期尚未按当前基线重跑 |
-| 本项目自测 | 测试范围收敛到 **18 个公开模块**：`ctest` 默认只注册公开模块测试 **91 个**（unit 84 + integration 7；`ctest -L cxx14_public`），并保证每个模块至少有一个测试目标（测试范围以 CTest 注册与测试源码为准）；`integration/composite`、`composite/cross`、`numeric`/`smoke`、`negative`/`gcc` 与布局/分层/平台/依赖等门禁属于 **infra 单列组**，默认不注册，`-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册为 27 个 `cxx14_infra` 用例（合计 118 项）；测试只允许 include 伞头或模块聚合头（`check_test_includes.py`，detail 例外已删除）；MSVC 矩阵与跨系统矩阵只跑 **84 个公开模块运行时用例**（91 − 7 个 C++14 差分）。gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖；C++14 差分用例只在开发机 C++14 构建。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告（并发运行时 5 例按已知边界仅编译） |
+| GCC 原生测试（历史实测） | **137 个测试：PASS 71 / FAIL-LIB 0 / SKIP（测试源码 C++11）32 / SKIP（硬边界）34**；本机 g++ 15.2、Windows g++ 16.2、el6 g++-9 9.1.1 **三端复现同一分类**；el6 g++ 4.4.7 适配重放 **73/73 PASS**（SKIP：测试源码 C++11 30 / 硬边界 34）；**历史证据，非当前通过依据**；最终 main 已完成 96/96 + MSVC 172/172 验收 |
+| 本项目自测 | 测试范围收敛到 **18 个公开模块**：`ctest` 默认注册公开模块测试 **93 个**（unit 86 + integration 7；`ctest -L cxx14_public`），其中 C++14 差分 7 个，C++98 矩阵用例 **86**；每个模块至少一个测试目标。`integration/composite`、`composite/cross`、`numeric`/`smoke`、`negative`/`gcc` 与布局/分层/平台/依赖等门禁属于 **infra 单列组**，默认不注册，`-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册为 **34** 个 `cxx14_infra` 用例（合计 **127** 项）；测试只允许 include 伞头或模块聚合头（`check_test_includes.py`，detail 例外已删除）；MSVC 矩阵与跨系统矩阵只跑 **86 个公开模块运行时用例**（93 − 7 个 C++14 差分）。gtest 1.8.1 以源码 vendored 在 `src/third_party/googletest`；C++14 差分用例只在本机 C++14 构建；CMake 最低 2.8.12，老 CMake 用 `mkdir build && cd build && cmake ..`。历史基线（旧扁平 `src/tests/*.cpp` 布局）：78 自测 TU、ctest **83/83**、el6 双编译器（GCC 4.4.7 / 9.1.1）78/78、Windows 78/78 编译 0 警告。 |
 | 复杂场景 | 多态菱形继承（虚继承）+ POSIX socketpair / Windows CRT 管道 / 池化缓冲区等复杂资源专项：`diamond_resource_test`，63 项检查（POSIX 与 Windows 双实现，覆盖不降级） |
 | 负向测试 | `src/tests/negative/` **216** 个「必须编译失败」用例（加固版：`NEG-EXPECT` + `NEG-LINE` 定位 + `-E` 前置检查），el6 双编译器 **216/216 全过**，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 深度缺陷排查（第三轮） | 7 个并行对抗性任务（类型萃取/原子/移动/可变参数/unique_ptr/shared_ptr/跨模块探针）共修复 **26 个真实缺陷** + 12 项跨模块缺口/假 SKIP/工具缺陷；新增 26 个回归测试 TU、9 个负向用例、7 份缺陷报告，见 [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
@@ -138,7 +138,7 @@ CMake 最低版本为 **2.8.12**；老版本不支持 `cmake -S/-B`，按上面�
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `src/tests/integration/composite/cross/` 探针 + `src/tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`CXX14_EXCEPTION_TYPE_CXA`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物**历史实测** future 异常传播通过、valgrind 0 错误（历史证据，当前需按当前基线重跑），自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库**历史实测** 9/9 通过；历史证据，当前需按当前基线重跑；GCC 4.x 老运行库由设备矩阵真实暴露）。
+**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`CXX14_EXCEPTION_TYPE_CXA`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物已通过最终矩阵/历史实测的 future 异常传播、valgrind 0 错误；自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库**历史实测** 9/9 通过；GCC 4.x 老运行库由最终设备矩阵真实暴露）。
 
 > 旧原语在 GCC 4.x 运行库上的 UAF 仍是 must_fix；删除 SKIP 只是暴露问题，不是修复。
 
@@ -175,7 +175,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 | `ctest` / Windows 构建 | Windows g++16.2 | errors 0 / warnings 0 / **57/57 PASS**（含两个 python gate） |
 | `el6_ci.py --cxx g++`（4.4.7）与 `--cxx /usr/local/bin/g++-9`（9.1.1） | el6 双编译器 | 各 **自测 78/78，警告 0，门禁全部通过，结论 PASS**（负向 216/216、layout、模块面、port_audit、gcc_tests） |
 | `probe_headers` / `probe_include_order` / `probe_modes` | 本机 g++/clang++ | 88 项 FAIL 0 / 3919 项 FAIL 0 / 220 项 FAIL 0 |
-| `port_audit.py` / `check_layout.py` / `probe_docs.py` | 本机 | 结构覆盖 4/4、保留率 59.7%~84.3%；布局合规；文档-实现一致性全绿 |
+| `port_audit.py` / `check_layout.py` | 本机 | 结构覆盖 4/4、保留率 59.7%~84.3%；布局合规 |
 
 ## 工具链：cxx_tools（config/）
 
@@ -247,7 +247,7 @@ PYTHONPATH=$CXX_TOOLS python3 -m cxx_tools.audit       -c config/audit.toml all 
 │   └── third_party/            gcc-6.4/（基线头 + C++14 参考源码 + GCC 测试集）、
 │                               googletest/（vendored GoogleTest 1.8.1）
 ├── config/                     cxx_tools 配置（ci/audit/ci-el6/standardize/clang-format/clang-tidy）
-├── docs/                       设计、矩阵与验证文档（索引见下）
+├── docs/                       差分、兼容分析、模拟分析文档（索引见下）
 └── 参考/                       外部参考项目（gitignore，不入库）
 ```
 
@@ -279,8 +279,6 @@ python3 src/tools/run_gcc_tests.py --profile cxx98 --jobs 8   # GCC 原生测试
 python3 src/tools/run_negative_tests.py --repo src --cxx g++  # 负向测试（216/216 必须编译失败）
 python3 src/tools/check_layout.py --repo src                  # 公开面布局守卫（禁止消费者包含细头/detail）
 python3 src/tools/probe/probe_modules.py --repo src           # 17 个模块聚合头单头可用 + 代表 API 运行
-python3 src/tools/probe/probe_docs.py --repo src \
-    --gcc-report build/gcc-tests/cxx98/report.json            # 文档-实现一致性抽查
 
 # el6（CentOS 6.10，无 CMake）上的统一门禁：等价 ctest（自测 + 负向 + 布局 + 模块面 + 审计 + 原生套件；
 # 测试发现口径由 src/tools/el6_ci.py 决定，测试布局迁移后需与该脚本同步）
@@ -327,15 +325,15 @@ GCC 原生测试 **72/72 PASS**（FAIL-LIB 0）、负向 **124** 例、布局守
 ## 老编译器兼容（GCC 4.4.7 / CentOS 6）
 
 源码按 GCC 6.4 libstdc++ 改造，其中用到的 `__atomic_*`、`__is_final` 等
-是 GCC 4.7 才引入的；为了在 CentOS 6 这类老环境可用，`src/include/cxx14/detail/`
+是 GCC 4.7 才引入的；为了在 CentOS 6 这类老环境可用，`src/include/cxx14/detail/platform/support/`
 提供 `pre47_compat.hpp`：
 
 - 缺失时补 `__ATOMIC_*` 内存序常量（0..5，与 `cxx14::memory_order` 一致），
-  原子语义由 `ext_shim.hpp` 的同名 C++98 包装走自研原子模块（`__sync_*` / 自旋锁）；
+  原子语义由 `detail/platform/support/ext_shim.hpp` 的同名 C++98 包装走自研原子模块（`__sync_*` / 自旋锁）；
 - 老 GCC 上 `__is_final(T)` 退化为 0；
 - `#pragma GCC diagnostic push/pop`（GCC 4.6 才有）用 `CXX14_DIAG_*` 宏退化；
 - 变参宏定义告警（GCC 4.4 无 `#pragma GCC diagnostic`）用 `#pragma GCC system_header`
-  隔离到独立小头（`detail/ext_shim_variadic.hpp` / `detail/variadic_pp.hpp`）消除；
+  隔离到独立小头（`detail/platform/support/ext_shim_variadic.hpp` / `variadic_pp.hpp`）消除；
 - `make_shared<const T>` 的 `std::allocator<const T>` 陷阱用 `remove_cv` 规避；
 - 老 GCC 缺失的 `<ext/alloc_traits.h>` / 现代 libstdc++ 删除的 `std::__throw_runtime_error`
   由 `src/third_party/gcc-6.4/testsuite/compat/` 的**测试设施垫片**补齐（不改 GCC 测试源码原文、

@@ -1,7 +1,7 @@
 {
   "schema": "cxx14-penetration-violations/1",
   "baseline_main": "3985674",
-  "doc": "docs/防底层穿透规则与门禁.md",
+  "doc": "docs/cxx14兼容说明.md",
   "purpose": "当前违规与存量测试/兼容层债务清单（唯一用途：盘点与整改跟踪，全部 open 必修）。门禁只读规则与当前代码，禁止读取本文件放行/降级；本文件不是 allowlist，不含 skip/expiry/waiver 语义。所有 allowlist/baseline/gate=false/platform_limited/design-boundary 放行机制已全部拆除，由 config_check 的删除不变量防止回潮；debt_inventory 仅保留测试/兼容层的真实必修缺陷。",
   "counts": {
     "theory": {

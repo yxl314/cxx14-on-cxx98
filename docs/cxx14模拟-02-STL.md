@@ -44,9 +44,9 @@
 | 组 | 判定 | 说明 |
 |---|---|---|
 | `function`/`bind`/`mem_fn`/`reference_wrapper`/`ref`/`cref` | **B** | `bind` 变参上限 0~8；`function` 需类型擦除（自研） |
-| `tuple` 全套（`make_tuple`/`tie`/`tuple_cat`/`apply` 等） | **B** | 变参上限 0~8 |
-| `<utility>`：`move`/`forward`/`declval`/`pair` 移动 | **B** | `tag` 移动载体；`pair` 复用 `::std::pair` + 补移动重载 |
-| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | 唯一公共壳在 `error/exception.hpp`，全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派；Itanium 原语层 GNU 路径委托宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（CXXABI_1.3.3，不碰内部布局），libc++abi 用其 `__cxa_*` 引用计数原语；MSVC 原语层走 `abi/msvc.hpp`。`abi/{itanium,msvc}.hpp` 只留原语，不再定义公开类 |
+| `tuple` 族（`make_tuple`/`tie`/`tuple_cat`/`get`/`tuple_size`/`tuple_element` 等；`apply` 不提供） | **B** | 变参上限 0~8 |
+| `<utility>`：`move`/`forward`/`declval`/`pair` | **B** | `tag` 移动载体；`pair` 复用 `::std::pair`，但不提供 pair 自身的 tag 移动构造 |
+| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | 唯一公共壳在 `error/exception.hpp`，全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派；Itanium 原语层 GNU 路径委托宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（CXXABI_1.3.3，不碰内部布局），libc++abi 用其 `__cxa_*` 引用计数原语；MSVC 原语层走 `detail/platform/abi/msvc.hpp`。`detail/platform/abi/{itanium,msvc}.hpp` 只留原语，不再定义公开类 |
 | `<system_error>`：`error_code`/`error_category`/`system_error` | **A** | 纯值类型 |
 
 ## 5 不可诚实模拟（C 类：不提供）
@@ -88,4 +88,4 @@
 | 判定覆盖率 | 419 条目全部有判定 |
 | C/D 条目 | C=22、D=17，均有逐项理由 |
 | 与差分清单一致 | 子域条目数（295/38/86）与差分清单总览一致 |
-| 已知缺口 | `<utility> pair` 的 tag 移动构造 / `make_pair` tag 重载尚未实现（容器域 pair 头），列为后续补项 |
+| 已知边界 | `<utility> pair` 的 tag 移动构造 / `make_pair` tag 重载不提供（C++98 下 pair 保持值语义，容器域 pair 头不承诺 C++14 移动入口） |

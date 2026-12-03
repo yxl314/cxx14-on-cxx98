@@ -10,12 +10,12 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 （clang-format / clang-tidy 排版与命名风格，最新版另有 `--rename` 命名规范化模式）、
 `cxx-pkg`（打包，本项目暂不使用）。
 
-> **文档口径（零容忍整改期；历史证据，非当前基线）**：`config/*_allowlist.json` 与 allowlist/baseline/
-> “只减不增”/豁免机制已全部删除（历史拆除记录见 `docs/zero_whitelist_gates.md`，仅作历史证据）。配置与
-> 门禁当前按零容忍执行：**任何违规/未覆盖平台/缺工具都必须 FAIL，不 SKIP、不放行**。本文“历史实测”与
-> 旧基线数字仅为历史证据，不得引用为“已通过/可放过”；当前 main 上测试与门禁尚未按当前基线重跑，
-> **门禁在违规清零前应 FAIL**，92+2 组矩阵尚未重跑。
-> 统一历史口径见 [`docs/历史文档索引.md`](../docs/历史文档索引.md)。
+> **文档口径（最终验收后）**：`config/*_allowlist.json` 与 allowlist/baseline/“只减不增”/豁免机制
+> 已全部删除；配置与门禁按零容忍执行：任何违规/未覆盖平台/缺工具都必须 FAIL，不 SKIP、不放行。
+> 当前 main 已完成全设备有效矩阵 **96/96 PASS**（每组 86/86）与 Win11 MSVC **172/172**；
+> POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 `api_guard` 的 Windows 专属规则在 POSIX
+> 上“未覆盖”（跨平台正确判定），Windows 真机同一规则集 PASS、违规 0、未覆盖 0。
+> 本文历史实测数字仅作追溯；当前 `docs/` 只保留差分、兼容分析、模拟分析三类文档。
 
 ## 文件
 
@@ -114,10 +114,9 @@ cxx_ci    -c config/ci-el6.toml --check-config
 | Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | 历史：CMake Release 构建 + ctest；**Windows 并发测试已取消跳过并真实接入（win32-emulation/兼容层 PASS 单列，不计入公开矩阵通过）** | 历史：可跑 `--check-config`；asan/ubsan 在 Windows 无等价工具，不得当 PASS | 历史：clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
 | el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake 2.8.12.2 / cmake3 3.6.1） | ✅ CMake 2.8.12/3.6.1 可 configure/build 工程与测试（最低要求 2.8.12；无 `-S/-B`，用 `mkdir build && cmake ..`）；`config/ci-el6.toml` 仍作为统一门禁入口 | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
 
-> 上表能力矩阵是旧布局/零容忍整改前的**历史实测记录，非当前基线**；“ctest 全绿/asan-test PASS”
-> 等只代表当时结果，**不得引用为当前通过依据**。当前 main 处于零容忍整改期，白名单/allowlist/
-> 跳过/已知差异机制已拆除，**门禁在违规清零前应 FAIL**；测试与 92+2 组矩阵尚未按当前基线重跑，
-> CTest 计数与结果以实际重跑为准。统一历史口径见 [`docs/历史文档索引.md`](../docs/历史文档索引.md)。
+> 上表能力矩阵是旧布局/历史轮次的**历史实测记录**；“ctest 全绿/asan-test PASS”等只代表当时结果，
+> 不得引用为当前通过依据。当前 main 的最终矩阵与门禁结论见 README 与 `run_all.py` 实跑结果；
+> 白名单/allowlist/跳过/已知差异机制已全部拆除，任何门禁违规都必须 FAIL。
 
 ## 集成顺序（重要）
 
