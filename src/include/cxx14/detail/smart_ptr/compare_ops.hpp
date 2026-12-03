@@ -182,12 +182,12 @@ ge_ptr(const _P1& __a, const _P2& __b)
 template<typename _P, typename _N>
 inline bool
 eq_null_ptr(const _P& __p, const _N&)
-{ return !__p; }
+{ return __p == _P(); }
 
 template<typename _P, typename _N>
 inline bool
 ne_null_ptr(const _P& __p, const _N&)
-{ return (bool)__p; }
+{ return !(__p == _P()); }
 
 template<typename _P, typename _N>
 inline bool
