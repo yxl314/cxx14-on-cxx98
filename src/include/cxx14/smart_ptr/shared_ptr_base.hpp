@@ -267,7 +267,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
   template<>
     class _Mutex_base<_S_mutex>
-    : public __gnu_cxx::__mutex
+    : public ::cxx14::spinlock
     {
     protected:
       // This policy is used when atomic builtins are not available.
@@ -331,8 +331,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
             // Be race-detector-friendly.  For more info see bits/c++config.
             CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
-	    if (__gnu_cxx::__exchange_and_add_dispatch(&_M_weak_count,
-						       -1) == 1)
+	    if (::cxx14::detail::atomic_ref_exchange_add(&_M_weak_count,
+							 -1) == 1)
               {
                 CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	        _M_destroy();
@@ -393,7 +393,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _Sp_counted_base<_S_mutex>::
     _M_add_ref_lock()
     {
-      __gnu_cxx::__scoped_lock sentry(*this);
+      ::cxx14::CXX14_ATOMIC_LOCK_GUARD< ::cxx14::spinlock > sentry(*this);
       if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
@@ -434,7 +434,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _Sp_counted_base<_S_mutex>::
     _M_add_ref_lock_nothrow()
     {
-      __gnu_cxx::__scoped_lock sentry(*this);
+      ::cxx14::CXX14_ATOMIC_LOCK_GUARD< ::cxx14::spinlock > sentry(*this);
       if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
@@ -676,7 +676,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
 	_Alloc& _M_alloc() { return _A_base::_S_get(*this); }
 
-	__gnu_cxx::__aligned_buffer<_Tp> _M_storage;
+	::cxx14::detail::aligned_buffer<_Tp> _M_storage;
       };
 
     public:

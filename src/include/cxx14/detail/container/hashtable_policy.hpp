@@ -49,7 +49,7 @@
 // C++98 适配（每处另有行内标注）：
 //   - noexcept / _GLIBCXX_* 说明符 → throw()；using 别名 → typedef；
 //     = default → { }；nullptr → 0；C++11 完美转发 → const&；
-//   - __gnu_cxx::__aligned_buffer → 本头内 C++98 等价实现（见下）；
+//   - __gnu_cxx::__aligned_buffer → 平台 support 唯一实现 detail::aligned_buffer；
 //   - 表达式 SFINAE 探测（allocator_traits 风格）不保留，直接选 GCC 的
 //     "..." 兜底分支；
 //   - _Identity/_Select1st 保留本库 C++98 模板形态（公共容器按
@@ -92,21 +92,10 @@ using ::std::size_t;
 using ::std::ptrdiff_t;
 
 // ---------------------------------------------------------------------------
-// 兼容垫片：GCC ext/aligned_buffer.h 的 __gnu_cxx::__aligned_buffer
-// cxx14 适配：P21（分析 D8）起统一复用 <detail/aligned_buffer.hpp>
-// （底层是规范 cxx14::aligned_storage 的 1..256 对齐桶），因此哈希节点与
-// list/forward_list 节点一样支持 over-aligned 值类型（旧 union 实现只到
-// long double 对齐，over-aligned 值会错位）。（非 GCC 原文）
+// 对齐存储：直接用平台 support 的唯一实现 cxx14::detail::aligned_buffer
+// （P21/D8 统一起点；底层是规范 cxx14::aligned_storage 的 1..256 对齐桶，
+// 哈希节点因此支持 over-aligned 值类型）。不再保留 __gnu_cxx 兼容垫片。
 // ---------------------------------------------------------------------------
-namespace __gnu_cxx
-{
-
-  template<typename _Tp>
-    struct __aligned_buffer : ::cxx14::detail::aligned_buffer<_Tp>
-    {
-    };
-
-} // namespace __gnu_cxx
 
 // ---------------------------------------------------------------------------
 // __distance_fw（GCC: bits/hashtable_policy.h，逐字保留）
@@ -279,7 +268,7 @@ namespace __gnu_cxx
     {
       typedef _Value value_type;
 
-      __gnu_cxx::__aligned_buffer<_Value> _M_storage;
+      ::cxx14::detail::aligned_buffer<_Value> _M_storage;
 
       _Value*
       _M_valptr()
@@ -1012,7 +1001,7 @@ namespace __gnu_cxx
 	   bool _IsEmpty = (cxx14::is_empty<_Tp>::value && sizeof(_Tp) == 1)>
     struct _Hash_code_storage
     {
-      __gnu_cxx::__aligned_buffer<_Tp> _M_storage;
+      ::cxx14::detail::aligned_buffer<_Tp> _M_storage;
 
       _Tp*
       _M_h() { return _M_storage._M_ptr(); }

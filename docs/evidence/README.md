@@ -28,6 +28,23 @@ python3 docs/evidence/module_header_compile_audit.py --repo . \
 # 期望 rc=0；"190/190 ... all compiles passed"
 ```
 
+## 32 位公开头链接/运行冒烟（task-112）
+
+- [`32bit_link_run_smoke.md`](32bit_link_run_smoke.md)：审计报告（19 个 TU，g++/clang++
+  `-m32` 真实编译+链接+运行，含 multilib 探针与 ELF 类型）；
+- [`32bit_link_run_smoke.log`](32bit_link_run_smoke.log)：38/38 链接、38/38 运行
+  `run_rc=0` 的完整结果；
+- [`32bit_link_run_smoke.json`](32bit_link_run_smoke.json)：逐 TU 的
+  compiler/header/link_rc/run_rc/ELF 类型/命令/输出明细；
+- [`32bit_link_run_smoke.py`](32bit_link_run_smoke.py)：可复现脚本（只读仓库）。
+
+```bash
+python3 docs/evidence/32bit_link_run_smoke.py --repo . \
+    --json docs/evidence/32bit_link_run_smoke.json \
+    --log docs/evidence/32bit_link_run_smoke.log
+# 期望 rc=0；"all 32-bit link+run passed (19 TUs x 2 compilers)"
+```
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
