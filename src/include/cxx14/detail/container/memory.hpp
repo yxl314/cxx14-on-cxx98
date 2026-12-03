@@ -50,6 +50,7 @@
 #include <cstddef>
 #include <new>
 
+#include <cxx14/detail/container/addressof.hpp>
 #include <cxx14/detail/container/allocator.hpp>
 #include <cxx14/detail/container/allocated_ptr.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -61,14 +62,9 @@ namespace cxx14
 
 // ---------------------------------------------------------------------------
 // 1. addressof（GCC: bits/stl_construct.h 用 std::__addressof 的等价物）
+//    P22（D3）：唯一实现已移至 <detail/container/addressof.hpp>，本头 include
+//    后即公开 cxx14::addressof（同一个实体，签名/语义不变）。
 // ---------------------------------------------------------------------------
-template <typename _Tp>
-inline _Tp *
-addressof(_Tp &__r) throw()
-{
-	return reinterpret_cast<_Tp *>(
-		&const_cast<char &>(reinterpret_cast<const volatile char &>(__r)));
-}
 
 // ---------------------------------------------------------------------------
 // 2. 构造/销毁（GCC: bits/stl_construct.h 的 _Construct/_Destroy）

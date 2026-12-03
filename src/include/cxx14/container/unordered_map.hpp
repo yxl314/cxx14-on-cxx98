@@ -64,6 +64,7 @@
 #include <cstddef>
 #include <stdexcept>
 
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -747,7 +748,7 @@ template<typename _Key, typename _Tp,
     {
       iterator __i = _M_h.find(__k);
       if (__i == _M_h.end())
-	throw ::std::out_of_range("unordered_map::at");
+	::cxx14::detail::container::__throw_out_of_range("unordered_map::at");
       return __i->second;
     }
 
@@ -756,7 +757,7 @@ template<typename _Key, typename _Tp,
     {
       const_iterator __i = find(__k);
       if (__i == _M_h.end())
-	throw ::std::out_of_range("unordered_map::at");
+	::cxx14::detail::container::__throw_out_of_range("unordered_map::at");
       return __i->second;
     }
 

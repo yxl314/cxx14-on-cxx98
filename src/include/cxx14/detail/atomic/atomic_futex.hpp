@@ -74,6 +74,7 @@
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/detail/platform/arch/cache_line.hpp>
+#include <cxx14/detail/platform/compiler/types.hpp>
 #include <cxx14/detail/platform/os/backend.hpp>
 
 /* cxx14 适配：atomic.hpp 末尾会 #undef 内部词法宏；本头独立使用时自备。 */
@@ -82,15 +83,10 @@
 # define CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE 1
 #endif
 
-/* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错），用 __extension__
- * 别名。该 typedef 仍在全局作用域（既有测试/使用方按 ::__cxx14_futex_ll 引用）。 */
-CXX14_LONG_LONG_DIAG_PUSH
-#if CXX14_COMPILER_MSVC
-typedef long long __cxx14_futex_ll;
-#else
-__extension__ typedef long long __cxx14_futex_ll;
-#endif
-CXX14_LONG_LONG_DIAG_POP
+/* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错）。P22（D5）：
+ * 统一取 platform/compiler/types.hpp 的 long_long（诊断抑制同处收口）；该
+ * typedef 仍在全局作用域（既有测试/使用方按 ::__cxx14_futex_ll 引用）。 */
+typedef ::cxx14::detail::platform::compiler::long_long __cxx14_futex_ll;
 
 namespace cxx14
 {

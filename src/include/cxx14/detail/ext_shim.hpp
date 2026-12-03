@@ -131,7 +131,9 @@
 // 宿主 libstdc++ 在 C++98 模式下可能把 __glibcxx_assert 展开成带运行期检查的
 // 版本，这里强制换成空宏（libstdc++ release 构建的语义）。
 #undef CXX14_DEBUG_PEDASSERT
-#define CXX14_DEBUG_PEDASSERT(COND) ((void)0)
+// P22（D12）：唯一定义见 detail/debug_pedassert.hpp（无 include guard 的宏负载头，
+// 每次 shim 窗口重新给出 release 空定义；窗口结束由 ext_shim_end 的 pop_macro 恢复）。
+#include <cxx14/detail/debug_pedassert.hpp>
 #undef __glibcxx_assert
 #define __glibcxx_assert(COND) ((void)0)
 

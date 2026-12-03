@@ -30,6 +30,8 @@
 #include <iosfwd>
 #include <ostream>
 #include <stdexcept>
+
+#include <cxx14/detail/error/throw_helpers.hpp>
 #include <string>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -578,21 +580,13 @@ CXX14_NORETURN inline void
 __throw_system_error(int __ev)
 { throw system_error(error_code(__ev, system_category())); }
 
-CXX14_NORETURN inline void
-__throw_runtime_error(const char *__s)
-{ throw ::std::runtime_error(__s); }
-
-CXX14_NORETURN inline void
-__throw_invalid_argument(const char *__s)
-{ throw ::std::invalid_argument(__s); }
-
-CXX14_NORETURN inline void
-__throw_out_of_range(const char *__s)
-{ throw ::std::out_of_range(__s); }
-
-CXX14_NORETURN inline void
-__throw_logic_error(const char *__s)
-{ throw ::std::logic_error(__s); }
+// P22（D4）：runtime_error/invalid_argument/out_of_range/logic_error 的唯一实现
+// 见 <detail/error/throw_helpers.hpp>，这里只做 using 转发；
+// __throw_system_error 依赖 cxx14::system_error 类型，保留在本头。
+using detail::error::__throw_runtime_error;
+using detail::error::__throw_invalid_argument;
+using detail::error::__throw_out_of_range;
+using detail::error::__throw_logic_error;
 
 } // namespace cxx14
 

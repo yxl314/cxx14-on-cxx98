@@ -18,6 +18,7 @@
 #ifndef _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
 
+#include <cxx14/detail/container/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/functional/result_of.hpp>
 #include <cxx14/functional/invoke.hpp>
@@ -57,19 +58,18 @@ struct _Refwrap_addressof;
 template <typename _Tp>
 struct _Refwrap_addressof<_Tp, false, false>
 {
+  // P22（D3）：普通对象档改调唯一实现 cxx14::addressof（绕过重载 operator&）；
+  // const 档用 const_cast 保持原语义（addressof 对 const T 返回 const T*）。
   static _Tp*
   get(_Tp& __r)
   {
-    return reinterpret_cast<_Tp*>(
-        &const_cast<char&>(reinterpret_cast<const volatile char&>(__r)));
+    return ::cxx14::addressof(__r);
   }
 
   static _Tp*
   get(const _Tp& __r)
   {
-    return const_cast<_Tp*>(
-        reinterpret_cast<const _Tp*>(
-            &const_cast<char&>(reinterpret_cast<const volatile char&>(__r))));
+    return const_cast<_Tp*>(::cxx14::addressof(__r));
   }
 };
 

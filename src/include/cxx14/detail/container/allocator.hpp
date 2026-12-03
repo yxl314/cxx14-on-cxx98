@@ -65,6 +65,8 @@
 #include <cstdlib>
 #include <new>
 
+#include <cxx14/detail/container/addressof.hpp>
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 
@@ -86,20 +88,14 @@ using ::std::ptrdiff_t;
 // 本库把这些设施内联提供，使 GCC 原文行可以原样保留。
 // cxx14 适配：C++98 没有 std::__addressof/__throw_bad_alloc 名字（非 GCC 原文）。
 
+// P22（D3）：唯一实现见 <detail/container/addressof.hpp>，这里只做薄转发
+// （GCC 原文内部名保持可用）。
 template<typename _Tp>
   inline _Tp*
   __addressof(_Tp& __r) throw()
   {
-    return reinterpret_cast<_Tp*>(
-      &const_cast<char&>(reinterpret_cast<const volatile char&>(__r)));
+    return ::cxx14::addressof(__r);
   }
-
-inline
-void
-__throw_bad_alloc()
-{
-  throw ::std::bad_alloc();
-}
 
 // ---------------------------------------------------------------------------
 // 扩展对齐（over-aligned）分配助手（P18 从 ext_shim 的 _Sp_default_allocator

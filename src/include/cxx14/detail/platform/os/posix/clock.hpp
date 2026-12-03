@@ -32,6 +32,7 @@
 // 本目录是 OS 后端轴：允许系统头/原始平台宏/内建；业务头与 select/ 不得模仿。
 // ===========================================================================
 
+#include <cxx14/detail/platform/compiler/types.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 
 #include <time.h>
@@ -67,20 +68,11 @@ namespace platform
 namespace posix
 {
 
-/* C++98 没有 `<cstdint>`/int64_t 保证；本库统一用 `long long` 的 __extension__
- * 别名。时钟计数统一用纳秒（与 chrono 的 duration<int64_t, nano> 一致；
- * int64 纳秒约 ±292 年）。GCC 老版本对 `__extension__ typedef` 仍会报
- * -Wlong-long，故照 atomic.hpp 的既有做法在 GCC>=4.6 上定点屏蔽该告警。 */
-# if defined(__GNUC__) && !defined(__clang__) \
-     && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wlong-long"
-# endif
-__extension__ typedef long long clock_rep;
-# if defined(__GNUC__) && !defined(__clang__) \
-     && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 406)
-#  pragma GCC diagnostic pop
-# endif
+/* C++98 没有 `<cstdint>`/int64_t 保证；P22（D5）起 64 位扩展整型统一取
+ * compiler/types.hpp 的 long_long（-Wlong-long 诊断抑制在平台层收口）。
+ * 时钟计数统一用纳秒（与 chrono 的 duration<int64_t, nano> 一致；
+ * int64 纳秒约 ±292 年）。 */
+typedef ::cxx14::detail::platform::compiler::long_long clock_rep;
 
 /// POSIX 时钟原语；接口约定见 /tmp/platform-team/INTERFACE.md §3。
 struct clock

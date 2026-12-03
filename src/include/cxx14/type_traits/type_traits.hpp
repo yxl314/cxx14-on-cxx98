@@ -112,6 +112,11 @@
  * 本头只消费归一化实现选择宏 CXX14_TT_*（能力事实由平台后端探测）。 */
 #include <cxx14/detail/platform/compiler/type_traits_probe.hpp>
 
+/* P22（D12）：CXX14_DETAIL_PP_CAT 的唯一来源是 detail/variadic_pp.hpp
+ * （该头自 P6b 起已 include compiler.hpp，不再是零 include 头）；本头不再
+ * 复制一份拼接宏。 */
+#include <cxx14/detail/variadic_pp.hpp>
+
 namespace cxx14
 {
 
@@ -3080,9 +3085,6 @@ struct aligned_union<Len, detail::none, detail::none, detail::none,
  *   - cond 含逗号（模板实参）时用括号包一层，例如
  *     CXX14_STATIC_ASSERT((is_same<int, int>::value), tag);
  */
-#define CXX14_DETAIL_PP_CAT_(a, b) a##b
-#define CXX14_DETAIL_PP_CAT(a, b) CXX14_DETAIL_PP_CAT_(a, b)
-
 #if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #define CXX14_DETAIL_UNUSED CXX14_ATTRIBUTE_UNUSED
 #else
@@ -3118,7 +3120,8 @@ struct static_assertion<true>
 
 // ---------------------------------------------------------------------------
 // 内部宏清理（F7）：只清「仅在本头内展开」的宏；CXX14_DETAIL_UNUSED /
-// CXX14_DETAIL_PP_CAT / CXX14_STATIC_ASSERT* 会被其它模块头在展开点使用，保留。
+// CXX14_STATIC_ASSERT* 会被其它模块头在展开点使用，保留。
+// CXX14_DETAIL_PP_CAT 由 detail/variadic_pp.hpp 提供（P22/D12），在本头不再定义。
 // 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。
 // ---------------------------------------------------------------------------
 #undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC

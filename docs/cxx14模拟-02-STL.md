@@ -46,7 +46,7 @@
 | `function`/`bind`/`mem_fn`/`reference_wrapper`/`ref`/`cref` | **B** | `bind` 变参上限 0~8；`function` 需类型擦除（自研） |
 | `tuple` 全套（`make_tuple`/`tie`/`tuple_cat`/`apply` 等） | **B** | 变参上限 0~8 |
 | `<utility>`：`move`/`forward`/`declval`/`pair` 移动 | **B** | `tag` 移动载体；`pair` 复用 `::std::pair` + 补移动重载 |
-| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | GNU 路径委托宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（CXXABI_1.3.3，不碰内部布局）；libc++abi 路径用其 `__cxa_*` 引用计数原语 |
+| `<exception>`：`exception_ptr`/`nested_exception` 族 | **A** | 唯一公共壳在 `error/exception.hpp`，全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派；Itanium 原语层 GNU 路径委托宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（CXXABI_1.3.3，不碰内部布局），libc++abi 用其 `__cxa_*` 引用计数原语；MSVC 原语层走 `abi/msvc.hpp`。`abi/{itanium,msvc}.hpp` 只留原语，不再定义公开类 |
 | `<system_error>`：`error_code`/`error_category`/`system_error` | **A** | 纯值类型 |
 
 ## 5 不可诚实模拟（C 类：不提供）

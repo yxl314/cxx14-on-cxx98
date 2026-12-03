@@ -59,6 +59,7 @@
 #include <cstddef>
 #include <stdexcept>
 
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -390,7 +391,7 @@ template<typename _Key, typename _Tp,
     {
       iterator __i = lower_bound(__k);
       if (__i == end() || key_comp()(__k, (*__i).first))
-	throw ::std::out_of_range("map::at");
+	::cxx14::detail::container::__throw_out_of_range("map::at");
       return (*__i).second;
     }
 
@@ -399,7 +400,7 @@ template<typename _Key, typename _Tp,
     {
       const_iterator __i = lower_bound(__k);
       if (__i == end() || key_comp()(__k, (*__i).first))
-	throw ::std::out_of_range("map::at");
+	::cxx14::detail::container::__throw_out_of_range("map::at");
       return (*__i).second;
     }
 

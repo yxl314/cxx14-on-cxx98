@@ -51,6 +51,7 @@
 #include <ostream>
 #include <streambuf>
 
+#include <cxx14/detail/container/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 
@@ -75,14 +76,13 @@ struct __move_iterator_ref<_Tp, true>
 };
 
 // GCC 6.4 bits/move.h 的 std::__addressof 等价物：插入迭代器用它避开用户重载
-// 的 operator&。C++98 词汇替换；与容器 support 层的 addressof 同语义但独立，
-// 避免 iterator 模块反向依赖 detail/container/memory.hpp。
+// 的 operator&。P22（D3）起唯一实现是 <detail/container/addressof.hpp> 的
+// cxx14::addressof，这里只做薄转发（叶子头，无反向层叠依赖）。
 template <typename _Tp>
 inline _Tp *
 __addressof(_Tp &__r)
 {
-	return reinterpret_cast<_Tp *>(
-		&const_cast<char &>(reinterpret_cast<const volatile char &>(__r)));
+	return ::cxx14::addressof(__r);
 }
 } // namespace iterator_detail
 

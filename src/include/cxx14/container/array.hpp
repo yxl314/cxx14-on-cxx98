@@ -64,6 +64,7 @@
 #include <new>
 #include <stdexcept>
 
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
@@ -77,29 +78,9 @@ namespace detail
 namespace container
 {
 
-// 与 vector.hpp 共享同一组异常助手（inline + 宏保护，避免重复定义）。
-#ifndef _CXX14_CONTAINER_THROW_HELPERS
-#define _CXX14_CONTAINER_THROW_HELPERS
-
-inline void
-__throw_length_error(const char *__s)
-{
-	throw ::std::length_error(__s);
-}
-
-inline void
-__throw_out_of_range(const char *__s)
-{
-	throw ::std::out_of_range(__s);
-}
-
-inline void
-__throw_logic_error(const char *__s)
-{
-	throw ::std::logic_error(__s);
-}
-
-#endif // _CXX14_CONTAINER_THROW_HELPERS
+// P22（D4）：异常助手唯一实现见 <detail/error/throw_helpers.hpp>；GCC 内部名
+// detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一
+// using 转发（不再与 vector.hpp 用宏互相规避重复定义）。
 
 // ---------------------------------------------------------------------------
 // __array_traits（GCC: `array` 头里的 std::__array_traits）

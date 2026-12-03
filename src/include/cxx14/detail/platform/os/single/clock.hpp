@@ -29,6 +29,8 @@
 
 #include <time.h>		// ::time（C 标准头；不引入 POSIX/Windows 头）
 
+#include <cxx14/detail/platform/compiler/types.hpp>
+
 namespace cxx14
 {
 namespace detail
@@ -38,14 +40,10 @@ namespace platform
 namespace single
 {
 
-// C++98 没有 long long 关键字（GCC/Clang 扩展），-pedantic 下会告警。用带
-// __extension__ 的 typedef 保持接口类型仍是 long long，又不产生告警；
-// MSVC 无 __extension__ 且不报该扩展告警，直接 typedef。
-#if defined(_MSC_VER)
-typedef long long cxx14_single_ll;
-#else
-__extension__ typedef long long cxx14_single_ll;
-#endif
+// C++98 没有 long long 关键字（GCC/Clang 扩展），-pedantic 下会告警。P22（D5）：
+// 统一取 platform/compiler/types.hpp 的 long_long（接口类型仍是 64 位长整型，
+// 诊断抑制在平台层收口）。
+typedef ::cxx14::detail::platform::compiler::long_long cxx14_single_ll;
 
 struct clock
 {

@@ -84,6 +84,7 @@
 #include <limits>
 #include <climits>
 
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -108,30 +109,10 @@ namespace container
 
 // ---------------------------------------------------------------------------
 // 适配层 1：异常设施（GCC: bits/functexcept.h 的 __throw_*）
-// 与 array.hpp 共享同一组 inline 助手：用宏保护避免重复定义。
+// P22（D4）：唯一实现见 <detail/error/throw_helpers.hpp>，GCC 内部名
+// detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一
+// using 转发（旧 _CXX14_CONTAINER_THROW_HELPERS 宏保护已删除）。
 // ---------------------------------------------------------------------------
-#ifndef _CXX14_CONTAINER_THROW_HELPERS
-#define _CXX14_CONTAINER_THROW_HELPERS
-
-inline void
-__throw_length_error(const char *__s)
-{
-	throw ::std::length_error(__s);
-}
-
-inline void
-__throw_out_of_range(const char *__s)
-{
-	throw ::std::out_of_range(__s);
-}
-
-inline void
-__throw_logic_error(const char *__s)
-{
-	throw ::std::logic_error(__s);
-}
-
-#endif // _CXX14_CONTAINER_THROW_HELPERS
 
 // ---------------------------------------------------------------------------
 // 适配层 2：allocator 感知的 _Destroy（GCC: bits/stl_construct.h 的

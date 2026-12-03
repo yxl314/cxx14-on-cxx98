@@ -32,6 +32,7 @@
 // container/priority_queue.hpp 的既有做法一致；GCC 4.6+ / clang 不受影响）。
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/detail/traits_minimal.hpp>
+#include <cxx14/detail/platform/compiler/types.hpp>
 
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 CXX14_SYSTEM_HEADER
@@ -238,17 +239,11 @@ struct is_complete_object_type
 	enum { value = sizeof(probe<T>(0)) == 1 };
 };
 
-/* C++98 没有 `long long` 的 ISO 拼写许可（-pedantic 会告警）：__extension__ 别名。
- * MSVC 无 __extension__ 关键字，且 /std:c++14 下 long long 是标准拼写，直接 typedef。 */
-CXX14_LONG_LONG_DIAG_PUSH
-#if CXX14_COMPILER_MSVC
-typedef long long cxx14_long_long;
-typedef unsigned long long cxx14_unsigned_long_long;
-#else
-__extension__ typedef long long cxx14_long_long;
-__extension__ typedef unsigned long long cxx14_unsigned_long_long;
-#endif
-CXX14_LONG_LONG_DIAG_POP
+/* C++98 没有 `long long` 的 ISO 拼写许可（-pedantic 会告警）。P22（D5）：
+ * 64 位扩展整型统一由 platform/compiler/types.hpp 提供（long_long /
+ * unsigned_long_long，诊断抑制同处收口），这里只做本地别名。 */
+typedef platform::compiler::long_long cxx14_long_long;
+typedef platform::compiler::unsigned_long_long cxx14_unsigned_long_long;
 
 /* 编译期断言：false 档主模板不完整，sizeof 处给出含 static_check 的诊断。 */
 template <bool B>

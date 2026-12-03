@@ -12,8 +12,9 @@
 //                                  （GCC>=4.6 / Clang 有 diagnostic push；
 //                                    GCC4.4 只有 __extension__，宏退化为空）
 //   CXX14_DETAIL_LONG_LONG_PUSH/POP  历史兼容名（= 上两者，type_traits 使用）
-//   cxx14::detail::platform::compiler::long_long  带 __extension__ 抑制的
-//                                  64 位有符号整型（各后端按需 typedef 引用）
+//   cxx14::detail::platform::compiler::long_long / unsigned_long_long
+//                                  带 __extension__ 抑制的 64 位有/无符号整型
+//                                  （各后端按需 typedef 引用；P22/D5 收敛点）
 //
 // 本目录是 compiler 轴后端：允许读编译器原始宏/扩展拼写；业务头与 select/
 // 不得模仿（P6a platform_guard 约束）。
@@ -60,8 +61,10 @@ namespace compiler
  * __extension__ 只在 GNU 族展开（MSVC 无该关键字）。 */
 #if CXX14_COMPILER_MSVC
 typedef long long long_long;
+typedef unsigned long long unsigned_long_long;
 #else
 __extension__ typedef long long long_long;
+__extension__ typedef unsigned long long unsigned_long_long;
 #endif
 
 } // namespace compiler

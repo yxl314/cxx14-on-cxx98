@@ -45,6 +45,8 @@
 // 编译器/平台归一化设施：CXX14_NORETURN / CXX14_PURE / CXX14_BUILTIN_ABORT
 // 等一律经 platform/compiler 统一（本头不再出现 __builtin_* / __declspec 等）。
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+// addressof 唯一实现（rethrow_if_nested 等使用；不直连 std::__addressof）。
+#include <cxx14/detail/container/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 // 异常 ABI 选择器：按平台归一化事实只选一个 ABI 后端（Itanium EH / MSVC EH），
@@ -406,9 +408,9 @@ template <typename _Ex>
 inline void
 rethrow_if_nested(const _Ex &__ex)
 {
-  __rethrow_if_nested_impl(
-    reinterpret_cast<const _Ex *>(
-      const_cast<char *>(reinterpret_cast<const volatile char *>(&__ex))));
+  // P22（D3）：addressof 唯一实现（绕过重载 operator&；GCC 原文此处用
+  // std::__addressof）。
+  __rethrow_if_nested_impl(::cxx14::addressof(__ex));
 }
 
 #else // 无可用异常 ABI 后端

@@ -109,12 +109,10 @@
 
 #include <cxx14/detail/nullptr_obj.hpp>
 
-// CXX14_DEBUG_PEDASSERT：本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，
-// 而 ext_shim 只在 shared_ptr* 中按需引入；给独立包含 unique_ptr.hpp 的场景
-// 提供与 ext_shim 完全相同（release 空）的 fallback，避免宏未定义。
-#ifndef CXX14_DEBUG_PEDASSERT
-# define CXX14_DEBUG_PEDASSERT(COND) ((void)0)
-#endif
+// CXX14_DEBUG_PEDASSERT：唯一实现见 <cxx14/detail/debug_pedassert.hpp>（P22/D12；
+// 本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，故直接 include 该宏头，
+// 不再自带第二份 fallback 文本）。
+#include <cxx14/detail/debug_pedassert.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/detail/memory/default_delete.hpp>  // default_delete 唯一实现源
 #include <cxx14/move/move.hpp>

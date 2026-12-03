@@ -101,6 +101,7 @@
 #include <new>
 #include <stdexcept>
 #include <iterator>
+#include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
@@ -385,7 +386,8 @@ __advance(_It& __i, _Dist __n)
 inline void
 __out_of_range_check(const char*, ::std::size_t, ::std::size_t)
 {
-  throw ::std::out_of_range("deque::_M_range_check: index out of range");
+  ::cxx14::detail::container::__throw_out_of_range(
+      "deque::_M_range_check: index out of range");
 }
 
 // C++98 简化分配器契约下不传播/不交换分配器（GCC: _Alloc_traits::_S_on_swap）。
@@ -3307,7 +3309,8 @@ __alloc_on_swap(_Alloc&, _Alloc&)
     _M_new_elements_at_front(size_type __new_elems)
     {
       if (this->max_size() - this->size() < __new_elems)
-	throw ::std::length_error("deque::_M_new_elements_at_front");
+	::cxx14::detail::container::__throw_length_error(
+	    "deque::_M_new_elements_at_front");
 
       const size_type __new_nodes = ((__new_elems + _S_buffer_size() - 1)
 				     / _S_buffer_size());
@@ -3332,7 +3335,8 @@ __alloc_on_swap(_Alloc&, _Alloc&)
     _M_new_elements_at_back(size_type __new_elems)
     {
       if (this->max_size() - this->size() < __new_elems)
-	throw ::std::length_error("deque::_M_new_elements_at_back");
+	::cxx14::detail::container::__throw_length_error(
+	    "deque::_M_new_elements_at_back");
 
       const size_type __new_nodes = ((__new_elems + _S_buffer_size() - 1)
 				     / _S_buffer_size());

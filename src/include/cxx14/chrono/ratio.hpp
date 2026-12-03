@@ -5,6 +5,7 @@
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
 // C++14 libstdc++ 的每个公共头都有这一行。
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/stdint.hpp>
 CXX14_SYSTEM_HEADER
 
 //
@@ -70,22 +71,21 @@ CXX14_SYSTEM_HEADER
 
 #include <cstddef>
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/stdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 // intmax_t/uintmax_t/int64_t/uint64_t：C++98 没有 <cstdint>，由本模块提供
-// （与 GCC 原文的 intmax_t/uintmax_t 同型：64 位有符号/无符号；LP64 与 LLP64
-// 两端都是 long long，保证跨平台类型一致）。long long 是 C++11 扩展类型：
-// 本头已声明为 system header（见文件开头），GCC>=4.6 在库头内的 -Wlong-long
-// 告警被抑制；GCC 4.4 用 __extension__ 抑制。
+// （std 对应类型；64 位有符号/无符号）。P22（D5）：定义统一取自
+// platform/compiler/stdint.hpp（唯一 64 位定宽别名源，含 C99 回退与
+// -pedantic 诊断处理），本头只做公开面 using 转发。
 namespace cxx14
 {
 
-// 64 位定宽类型（std 对应 <cstdint> 的 intmax_t/uintmax_t/int64_t/uint64_t；
-// C++98 没有 <cstdint>，由本模块提供）。
-CXX14_EXTENSION typedef long long intmax_t;
-CXX14_EXTENSION typedef unsigned long long uintmax_t;
-CXX14_EXTENSION typedef long long int64_t;
-CXX14_EXTENSION typedef unsigned long long uint64_t;
+// 64 位定宽类型（std 对应 <cstdint> 的 intmax_t/uintmax_t/int64_t/uint64_t）。
+using detail::intmax_t;
+using detail::uintmax_t;
+using detail::int64_t;
+using detail::uint64_t;
 
 // GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用空宏逐字保留原文行（C++11+ 模式不定义，

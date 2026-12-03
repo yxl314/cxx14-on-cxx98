@@ -42,6 +42,7 @@
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/detail/platform/compiler/stdint.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
+#include <cxx14/detail/error/throw_helpers.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/detail/cxx98_vocab.hpp>
@@ -68,38 +69,14 @@ namespace bitset
 {
 
 // GCC: bits/functexcept.h 的 __throw_* 助手（C++98 词汇替换为宿主 std 异常）。
-inline void
-__throw_out_of_range(const char* __s)
-{ throw ::std::out_of_range(__s); }
-
-inline void
-__throw_invalid_argument(const char* __s)
-{ throw ::std::invalid_argument(__s); }
-
-inline void
-__throw_overflow_error(const char* __s)
-{ throw ::std::overflow_error(__s); }
-
-inline void
-__throw_logic_error(const char* __s)
-{ throw ::std::logic_error(__s); }
-
-inline void
-__throw_length_error(const char* __s)
-{ throw ::std::length_error(__s); }
-
-// GCC: std::__throw_out_of_range_fmt（C++11 起带格式串）；C++98 用 vsnprintf
-// 组装消息后抛 out_of_range（语义一致，消息文本尽量保持 GCC 形制）。
-inline void
-__throw_out_of_range_fmt(const char* __fmt, ...)
-{
-  char __buf[256];
-  va_list __ap;
-  va_start(__ap, __fmt);
-  ::std::vsnprintf(__buf, sizeof(__buf), __fmt, __ap);
-  va_end(__ap);
-  throw ::std::out_of_range(__buf);
-}
+// P22（D4）：唯一实现见 <detail/error/throw_helpers.hpp>，这里只做 using 转发
+// （含 __throw_out_of_range_fmt / __throw_overflow_error）。
+using ::cxx14::detail::error::__throw_out_of_range;
+using ::cxx14::detail::error::__throw_invalid_argument;
+using ::cxx14::detail::error::__throw_overflow_error;
+using ::cxx14::detail::error::__throw_logic_error;
+using ::cxx14::detail::error::__throw_length_error;
+using ::cxx14::detail::error::__throw_out_of_range_fmt;
 
 // GCC 的 bitset<_Nb> 用 `if (__position >= _Nb)` 做越界检查；_Nb == 0 时该比较
 // 恒真，C++98 下 -Wtype-limits（-Wextra）会告警（GCC 头是 system header

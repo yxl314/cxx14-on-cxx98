@@ -55,7 +55,7 @@
 | 默认函数 | `A() = default;` | 空实现 `A() {}` | A |
 | override / final | `void f() override;` / `class X final` | 删除关键字；`is_final` 不提供 | C |
 | 静态断言 | `static_assert(cond, "msg");` | `CXX14_STATIC_ASSERT((cond), tag);` | A |
-| 对齐 | `alignas(64) struct X;` / `alignof(T)` | `__attribute__((aligned(64)))` / `__alignof__(T)`、`alignment_of<T>::value`、`aligned_storage` | B |
+| 对齐 | `alignas(64) struct X;` / `alignof(T)` | `__attribute__((aligned(64)))` / `__alignof__(T)`、`alignment_of<T>::value`、`aligned_storage`；对齐桶 1/2/4/8/16/32/64/128/256，over-aligned（1..256）在 move 载体 / smart_ptr 控制块 / hashtable 节点一致支持，>256 或非法对齐在实例化期编译期拒绝（P21） | B |
 | 线程局部 | `thread_local int x;` | 不提供 | C |
 | 用户定义字面量 | `3s` / `500ms` | `chrono::seconds(3)` / `chrono::milliseconds(500)` | C |
 | 字符类型 | `char16_t` / `char32_t` / `u16string` | 不提供 | C |
@@ -113,6 +113,8 @@
 | `aligned_union` 元数 | `std::aligned_union<N, A, B>`（可变） | 同名 1~8 元；0 元不可表达 | B |
 | 属性判定 | `std::is_empty`/`is_polymorphic`/`is_abstract`/`has_virtual_destructor` | 同名；有内建精确，无内建保守近似（不误报 true） | B |
 
+对齐存储能力（P21，D8 收敛）：`aligned_storage`/`aligned_union` 与 `detail/aligned_buffer.hpp` 统一到 1/2/4/8/16/32/64/128/256 对齐桶；`rvalue<T>` 载体、smart_ptr 控制块、hashtable 节点共用同一实现（hashtable 的 over-aligned 节点已按规范对齐存储修正），over-aligned 1..256 支持，>256 或非法对齐在实例化期编译期拒绝、不会静默错位。
+
 ## 6. STL（容器 / 迭代器 / 算法 / 支撑层）
 
 | 场景 | 原本写法（C++11/14） | 兼容写法（纯 C++98） | 判定 |
@@ -139,7 +141,7 @@
 | `hash` | `std::hash<std::string>()(s)` | `cxx14::hash<std::string>()(s)`（整型/字符串/指针） | A |
 | `tuple` | `std::make_tuple(1,2)` / `std::get<0>(t)` | `cxx14::make_tuple(1,2)` / `cxx14::get<0>(t)`（0~8 元；`apply` 不提供） | B |
 | `pair` | `std::make_pair(1,2)` | `cxx14::make_pair(1,2)`；分段构造 `cxx14::piecewise_construct` | A |
-| `exception_ptr` | `std::current_exception()` | `cxx14::current_exception()`（Itanium ABI 门控；GNU 路径托管宿主 C++11 ABI 入口，GCC 4.6+/旧新运行库通用） | B |
+| `exception_ptr` | `std::current_exception()` | `cxx14::current_exception()`（**唯一公共壳** `cxx14::exception_ptr`/`nested_exception`；捕获/重抛/引用计数/类型查询统一经 `detail/platform/select/exception_ops.hpp` 的 `exception_ptr_ops<platform_id>` 分派；`detail/platform/abi/itanium.hpp`/`abi/msvc.hpp` 只提供 ABI 原语与存储适配、不再定义公开类；Itanium EH 或 MSVC EH 可用即提供） | B |
 | `system_error` | `std::system_error` | `cxx14::system_error`（`errc` 78 项） | A |
 | `std::string` | 直接用 | 直接用宿主 `std::string`（C++98 标准库） | A |
 
@@ -178,7 +180,7 @@
 | 条件变量 | `std::condition_variable` / `_any` | `cxx14::condition_variable` / `_any`；`notify_all_at_thread_exit` 提供 | B |
 | 异步/任务 | `std::async(std::launch::async, f, a)` | `cxx14::async(cxx14::launch::async, f, a)`（`launch` 为 struct enum，支持 `\|` 组合） | B |
 | future 错误类型 | `std::future_error` / `future_errc` / `future_status` | `cxx14::` 同名 | A |
-| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，GNU 路径**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`__cxa_exception_type`，CXXABI_1.3.3 起；不碰内部布局）。GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**实测通过**（跨线程 + valgrind 0 错误）；libc++abi 路径走其 `__cxa_*` 引用计数原语，维持原实现 | A |
+| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，重抛经唯一公共壳的 `exception_ptr_ops` 分派。Itanium ABI 原语默认**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`__cxa_exception_type`，CXXABI_1.3.3 起；不碰内部布局），GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**实测通过**（跨线程 + valgrind 0 错误）；libc++abi 走其 `__cxa_*` 引用计数原语；MSVC 走 `abi/msvc.hpp` 的 vcruntime `__ExceptionPtr*` 原语（19.51 x64/x86）。ABI 头只留原语，公开壳唯一 | A |
 | 原子整型/指针 | `std::atomic<int> x;` | `cxx14::atomic<int> x;`（seq_cst） | B |
 | 泛型原子 | `std::atomic<T>`（任意可平凡拷贝 T） | **不提供**；仅 `bool`/整型/指针/`atomic_flag` | C |
 | 内存序 | `memory_order_relaxed/acquire/release/...` | 不提供（**单一 seq_cst 政策**） | C |
@@ -216,13 +218,15 @@
 
 | 特性宏 | 默认 | 作用 |
 |---|---|---|
-| `CXX14_HAS_ITANIUM_EH` | 按平台探测 | `exception_ptr`/`future` 依赖；=0 时 future 不可用（error 模块仍可用） |
+| `CXX14_HAS_ITANIUM_EH` | 按平台探测 | `exception_ptr`/`future` 的 Itanium ABI 族开关；与 `CXX14_HAS_MSVC_EH` 都不可用时 `exception_ptr`/`future` 不提供（error 模块其余部分仍可用） |
 | `CXX14_CHRONO_HAS_STEADY_CLOCK` | POSIX/Windows = 1 | =0 时 `steady_clock` **类型不存在**（不退化墙钟；强行 =1 无时钟源为明确 `#error`） |
 | `CXX14_GTHREAD_SINGLE` | 未定义 | 单线程退化后端（不包含 pthread 系统头） |
 | `CXX14_PLATFORM_NO_POSIX` | 未定义 | 强制走非 POSIX 退化分支（在 POSIX 机器上测退化路径） |
 | `CXX14_FORCE_LOCK_BACKEND` | 未定义 | 强制锁池后端；此时必须整体接管 smart_ptr 控制块的 `__atomic_*` token |
-| `CXX14_ABI_GNU_HOST_EP` | 1（GNU 路径） | exception_ptr 托管模式：绑定宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（默认开，旧新运行库通用）。设 0 回退「按 GCC 6.4 内部布局自管引用计数」的旧实现（研究/对照用；GCC 4.x 运行库上不安全）。libc++abi 路径不受影响 |
-| `CXX14_OLD_CPP_ABI` | 未定义 | 仅测试用：配合 `-DCXX14_ABI_GNU_HOST_EP=0` 的旧实现回退配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（旧实现在 GCC 4.x 运行库上 UAF）；托管模式（默认）下**无需**该宏 |
+| `CXX14_ABI_GNU_HOST_EP` | 1（GNU 路径；libc++abi 分支固定 0） | Itanium ABI **原语层**（`detail/platform/abi/itanium.hpp`）的 GNU 运行库托管模式：绑定宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（默认开，旧新运行库通用）。设 0 回退「按 GCC 6.4 内部布局自管引用计数」的旧原语实现（研究/对照用；GCC 4.x 运行库上不安全）。属 ABI 原语实现选择，与公开壳无关 |
+| `CXX14_OLD_CPP_ABI` | 未定义 | 仅测试用：配合 `-DCXX14_ABI_GNU_HOST_EP=0` 的旧原语回退配置。置 1 时 `future_test` 跳过「provider 析构后异常传播」回归（旧原语在 GCC 4.x 运行库上 UAF）；托管模式（默认）下**无需**该宏 |
+
+exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_exception` 一个壳（`error/exception.hpp`）；壳内所有操作经 `exception_ptr_ops<platform_id>` 分派到当前 EH ABI 后端。`detail/platform/abi/itanium.hpp`、`abi/msvc.hpp` 只保留 ABI 布局/符号与 `exception_ptr_abi_*` 原语、`exception_ptr_abi_storage` 存储适配，**不再定义公共类**（MSVC 旧重复公开类已删除）。
 
 | 平台 | 线程/锁 | 时钟 | 备注 |
 |---|---|---|---|
@@ -230,7 +234,7 @@
 | Windows（MSYS2/UCRT64） | winpthreads | `GetSystemTimeAsFileTime` + QPC | 5 个并发运行时用例按 CMakeLists 边界仅编译不运行 |
 | 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族不提供 |
 | 无 POSIX 且无 Win32 | 单线程 | `time()` 秒级 | `steady_clock` 不提供 |
-| 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：exception_ptr 托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 实测 future 异常传播（含 provider 析构后重抛）通过、valgrind 0 错误。旧「自管布局」实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
+| 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：Itanium ABI 原语层默认托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 实测 future 异常传播（含 provider 析构后重抛）通过、valgrind 0 错误。旧「自管布局」原语实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
 
 | 包含顺序 | 支持 | 说明 |
 |---|---|---|
@@ -239,6 +243,8 @@
 | `<cxx14/memory/*>` 先于 `<cxx14/smart_ptr/*>` | ✅ | default_delete 已统一为 `detail/memory/default_delete.hpp` 唯一实现源；smart_ptr 兼容层改用私有 `_Sp_alloc_rebind` 并对其公有别名按 memory 模块条件化（17×16 双向矩阵实测 0 失败） |
 | `detail/ext_shim.hpp` 单独使用 | ❌ | 必须与 `detail/ext_shim_end.hpp` 成对（F8 防护 `#error`） |
 | `detail/` 内部头任意组合 | ❌（不作承诺） | 内部头，非公开面 |
+
+allocator/ext_shim（P18 收敛）：`detail/ext_shim.hpp` 只保留 GCC 原文内部名的 `using`/薄转发；`cxx14::allocator`/`allocator_traits`/`__allocated_ptr` 的唯一实体在 `detail/container/allocator.hpp`、`detail/memory/allocator_traits.hpp`（`cxx14::memory` 支撑层），**不存在第二套**，include 顺序不再产生两态同名类型；`ext_shim.hpp`/`ext_shim_end.hpp` 成对使用的要求不变。
 
 ## 11. C/D 类不提供总表
 
