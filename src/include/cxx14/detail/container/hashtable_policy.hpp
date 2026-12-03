@@ -1484,10 +1484,20 @@ namespace __detail
       { return __ebo_node_alloc::_S_cget(*this); }
 
       // cxx14 适配：GCC 是 `template<typename... _Args> _M_allocate_node(...)`；
-      // 本库 emplace 先在栈上构造 value_type 再插入，节点分配只需拷贝构造
+      // 本库 1 元路径先在栈上构造 value_type 再插入，节点分配只需拷贝构造
       // value（非 GCC 原文）。
       __node_type*
       _M_allocate_node(const __value_type& __v);
+
+      // BUG-COMPOSITE-003 收尾：2 元就地构造路径（等价 GCC 变参形态）——
+      // 直接用实参在节点内构造 value_type，无临时 value、无拷贝。tree 侧对应
+      // _M_create_node(_Args&...)（已就地构造）；旧 hashtable 的 2 元 emplace
+      // 先 value_type __v(a1,a2) 再 _M_allocate_node(__v) 拷贝，move-only 元素
+      // （unordered_map 的 pair<const unique_ptr<...>, V> 键）因此不可用。
+      // 失败（键已存在）由调用方销毁节点，std emplace 允许消耗实参。
+      template<typename _A1, typename _A2>
+	__node_type*
+	_M_allocate_node(const _A1& __a1, const _A2& __a2);
 
       void
       _M_deallocate_node(__node_type* __n);
@@ -1520,6 +1530,29 @@ namespace __detail
 	  __value_alloc_type __a(_M_node_allocator());
 	  ::new ((void*)__n) __node_type;
 	  __value_alloc_traits::construct(__a, __n->_M_valptr(), __v);
+	  return __n;
+	}
+      catch(...)
+	{
+	  __node_alloc_traits::deallocate(_M_node_allocator(), __nptr, 1);
+	  throw;
+	}
+    }
+
+  template<typename _NodeAlloc>
+    template<typename _A1, typename _A2>
+    typename _Hashtable_alloc<_NodeAlloc>::__node_type*
+    _Hashtable_alloc<_NodeAlloc>::_M_allocate_node(const _A1& __a1,
+						   const _A2& __a2)
+    {
+      typename __node_alloc_traits::pointer __nptr
+	= __node_alloc_traits::allocate(_M_node_allocator(), 1);
+      __node_type* __n = ::cxx14::detail::container::__addressof(*__nptr);
+      try
+	{
+	  __value_alloc_type __a(_M_node_allocator());
+	  ::new ((void*)__n) __node_type;
+	  __value_alloc_traits::construct(__a, __n->_M_valptr(), __a1, __a2);
 	  return __n;
 	}
       catch(...)

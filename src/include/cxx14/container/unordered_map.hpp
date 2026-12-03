@@ -346,6 +346,14 @@ template<typename _Key, typename _Tp,
     insert(const cxx14::tag<value_type>& __x)
     { return insert(__x.get()); }
 
+    /// C++98 互操作构造入口（BUG-COMPOSITE-003 收尾）：std::make_pair 返回
+    /// std::pair（与 cxx14::pair 不同类型），两元素转发到 emplace 节点内就地
+    /// 构造；move-only 键经 tag 载体（std::pair<tag<K>, V>）可用。
+    template<typename _U1, typename _U2>
+      pair<iterator, bool>
+      insert(const ::std::pair<_U1, _U2>& __x)
+      { return emplace(__x.first, __x.second); }
+
     /**
      *  @brief Attempts to insert an element into the %unordered_map.
      *  @param  __hint  An iterator that serves as a hint as to where the
@@ -731,10 +739,34 @@ template<typename _Key, typename _Tp,
       return __i->second;
     }
 
+  private:
+    // operator[](tag<key_type>) 的两条形态（与 map 同构）。
+    mapped_type&
+    _M_subscript_tag(const cxx14::tag<key_type>& __k, cxx14::true_type)
+    {
+      iterator __i = _M_h.find(__k.get());
+      if (__i == _M_h.end())
+	__i = _M_h.emplace(__k, mapped_type()).first;
+      return __i->second;
+    }
+
+    mapped_type&
+    _M_subscript_tag(const cxx14::tag<key_type>& __k, cxx14::false_type)
+    { return (*this)[__k.get()]; }
+
+  public:
     /// C++14 operator[](key_type&&) 的 C++98 载体形态。
+    /// BUG-COMPOSITE-003 收尾：旧实现 `(*this)[__k.get()]` 会**拷贝 key**
+    /// （move-only 键不可用）；改为先查重、未命中再按 tag 就地构造插入。
+    /// key_type 无 tag 移动入口（如 int）时退回拷贝形态（见 map 同名注释）。
     mapped_type&
     operator[](const cxx14::tag<key_type>& __k)
-    { return (*this)[__k.get()]; }
+    {
+      return _M_subscript_tag(__k,
+	  cxx14::integral_constant<bool,
+	    cxx14::is_constructible<const key_type,
+				    const cxx14::tag<key_type>&>::value>());
+    }
 
     /**
      *  @brief  Access to %unordered_map data.

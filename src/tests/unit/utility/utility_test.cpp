@@ -344,3 +344,157 @@ TEST(UtilityRegression, pair_sfinae_traits)
   // 表达，is_default_constructible<pair<UtilityNoDef,int>> 仍为 true；
   // 这里不固化该边界的行为断言，只保留说明。
 }
+
+// ===========================================================================
+// BUG-COMPOSITE-003 收尾（task-40）：pair 的 tag 转发构造
+//
+// map/unordered_map 的 value_type 是 pair<const K, V>；容器 emplace 在节点内
+// 就地构造时传入 tag<K>/tag<V>（cxx14::move 的载体），pair 必须能就地移动
+// 构造成员（C++14 pair(U1&&,U2&&) 的 C++98 等价形态）。另加 std::pair 互操作
+// 构造：C++98 的 std::make_pair 返回 std::pair（与 cxx14::pair 不同类型）。
+// 见 reports/fix_pair_tag.md。
+// ===========================================================================
+
+namespace
+{
+
+int g_pair_tag_moves = 0;
+int g_pair_tag_copies = 0;
+
+// move-only 测试类型：只有 tag 构造（就地移动），拷贝构造私有。
+// 与 unique_ptr 的 tag 构造同形态（搬空源）。
+class UtilityTagMovable
+{
+public:
+  explicit UtilityTagMovable(int __x) : _M_v(__x) {}
+  UtilityTagMovable(const cxx14::tag<UtilityTagMovable> &__o)
+      : _M_v(__o.get()._M_v)
+  {
+    ++g_pair_tag_moves;
+    __o.get()._M_v = -1;
+  }
+  int value() const { return _M_v; }
+
+private:
+  UtilityTagMovable(const UtilityTagMovable &);
+  UtilityTagMovable &operator=(const UtilityTagMovable &);
+  int _M_v;
+};
+
+} // namespace
+
+TEST(PairTag, two_tag_construct)
+{
+  UtilityTagMovable __a(1), __b(2);
+  g_pair_tag_moves = 0;
+  cxx14::pair<UtilityTagMovable, UtilityTagMovable> __p(cxx14::move(__a),
+                                                        cxx14::move(__b));
+  EXPECT_EQ(g_pair_tag_moves, 2);
+  EXPECT_EQ(__a.value(), -1);
+  EXPECT_EQ(__b.value(), -1);
+  EXPECT_EQ(__p.first.value(), 1);
+  EXPECT_EQ(__p.second.value(), 2);
+}
+
+TEST(PairTag, mixed_tag_construct)
+{
+  // (tag, value)：emplace(move(k), v) 的常见形态
+  UtilityTagMovable __a(3);
+  g_pair_tag_moves = 0;
+  cxx14::pair<UtilityTagMovable, long> __p(cxx14::move(__a), 4L);
+  EXPECT_EQ(g_pair_tag_moves, 1);
+  EXPECT_EQ(__a.value(), -1);
+  EXPECT_EQ(__p.first.value(), 3);
+  EXPECT_EQ(__p.second, 4L);
+
+  // (value, tag)
+  UtilityTagMovable __b(5);
+  g_pair_tag_moves = 0;
+  cxx14::pair<long, UtilityTagMovable> __q(6L, cxx14::move(__b));
+  EXPECT_EQ(g_pair_tag_moves, 1);
+  EXPECT_EQ(__b.value(), -1);
+  EXPECT_EQ(__q.first, 6L);
+  EXPECT_EQ(__q.second.value(), 5);
+}
+
+TEST(PairTag, const_member_cv)
+{
+  // map 的 value_type：pair<const K, V>，const 成员由 tag 就地初始化
+  UtilityTagMovable __a(7);
+  g_pair_tag_moves = 0;
+  cxx14::pair<const UtilityTagMovable, int> __p(cxx14::move(__a), 8);
+  EXPECT_EQ(g_pair_tag_moves, 1);
+  EXPECT_EQ(__a.value(), -1);
+  EXPECT_EQ(__p.first.value(), 7);
+  EXPECT_EQ(__p.second, 8);
+
+  // pair<const K, const V>
+  UtilityTagMovable __b(9), __c(10);
+  cxx14::pair<const UtilityTagMovable, const UtilityTagMovable> __q(
+      cxx14::move(__b), cxx14::move(__c));
+  EXPECT_EQ(__b.value(), -1);
+  EXPECT_EQ(__c.value(), -1);
+  EXPECT_EQ(__q.first.value(), 9);
+  EXPECT_EQ(__q.second.value(), 10);
+}
+
+TEST(PairTag, std_pair_interop)
+{
+  // C++98 的 std::make_pair 返回 std::pair（与 cxx14::pair 不同类型）
+  UtilityTagMovable __a(11);
+  g_pair_tag_moves = 0;
+  std::pair<cxx14::tag<UtilityTagMovable>, int> __sp
+      = std::make_pair(cxx14::move(__a), 12);
+  cxx14::pair<const UtilityTagMovable, int> __p(__sp);
+  EXPECT_EQ(g_pair_tag_moves, 1);
+  EXPECT_EQ(__a.value(), -1);
+  EXPECT_EQ(__p.first.value(), 11);
+  EXPECT_EQ(__p.second, 12);
+
+  // 可拷贝类型的 std::pair 互操作
+  std::pair<int, long> __ip(13, 14L);
+  cxx14::pair<const int, long> __cp(__ip);
+  EXPECT_EQ(__cp.first, 13);
+  EXPECT_EQ(__cp.second, 14L);
+}
+
+TEST(PairTag, sfinae_traits)
+{
+  // 元素可由 tag 构造 -> pair 的 tag 转发构造可用
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<const UtilityTagMovable, int>,
+               const cxx14::tag<UtilityTagMovable> &, const int &>::value));
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<UtilityTagMovable, UtilityTagMovable>,
+               const cxx14::tag<UtilityTagMovable> &,
+               const cxx14::tag<UtilityTagMovable> &>::value));
+  // 元素不可由 tag 构造（int 无 tag 构造入口）-> 该构造不可行
+  EXPECT_FALSE((cxx14::is_constructible<cxx14::pair<int, int>,
+                                        const cxx14::tag<int> &,
+                                        const int &>::value));
+  // std::pair 互操作构造
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<const UtilityTagMovable, int>,
+               const std::pair<cxx14::tag<UtilityTagMovable>, int> &>::value));
+}
+
+TEST(PairTag, regression_value_semantics)
+{
+  // 引用成员 pair 的折叠回归（BUG-UTILITY-001）
+  int __x = 1, __y = 2;
+  cxx14::pair<int &, int &> __r(__x, __y);
+  __r.first = 10;
+  EXPECT_EQ(__x, 10);
+  EXPECT_EQ(__y, 2);
+  // make_pair decay 回归（BUG-UTILITY-006）
+  cxx14::pair<int, int> __p = cxx14::make_pair(__x, __y);
+  EXPECT_EQ(__p.first, 10);
+  EXPECT_EQ(__p.second, 2);
+  // swap 别名回归（BUG-UTILITY-003）
+  __p.swap(__p);
+  EXPECT_EQ(__p.first, 10);
+  // 拷贝赋值回归（BUG-UTILITY-002）
+  cxx14::pair<int &, int &> __s(__x, __y);
+  __s = __r;
+  EXPECT_EQ(__x, 10);
+}

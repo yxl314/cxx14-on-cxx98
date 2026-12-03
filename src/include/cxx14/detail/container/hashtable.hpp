@@ -1158,6 +1158,60 @@ namespace container
 		      const value_type& __v)
       { return this->insert_equal(__hint, __v); }
 
+      // BUG-COMPOSITE-003 收尾：2 元实参版就地构造（等价 GCC 变参 emplace，
+      // 与 tree 的 _M_emplace_unique(_Args&...) 同形态）。value_type 直接由
+      // (__a1, __a2) 在节点内构造 —— 无临时 value、无拷贝，move-only 元素
+      // （unordered_map 的 pair<const unique_ptr<...>, V> 键）可用。
+      // 唯一键：先按节点内构造出的 key 查重；重复时销毁节点（std emplace
+      // 允许消耗实参）。
+      template<typename _A1, typename _A2>
+	__ireturn_type
+	_M_emplace(cxx14::true_type, const _A1& __a1, const _A2& __a2)
+	{
+	  __node_type* __n = this->_M_allocate_node(__a1, __a2);
+	  __hash_code __code = 0;
+	  size_type __bkt = 0;
+	  try
+	    {
+	      const key_type& __k = this->_M_extract()(*__n->_M_valptr());
+	      __code = this->_M_hash_code(__k);
+	      __bkt = _M_bucket_index(__k, __code);
+	      __node_type* __exist = _M_find_node(__bkt, __k, __code);
+	      if (__exist)
+		{
+		  this->_M_deallocate_node(__n);
+		  return cxx14::make_pair(iterator(__exist), false);
+		}
+	    }
+	  catch(...)
+	    {
+	      // 节点尚未交给 _M_insert_unique_node，异常路径由本函数回收。
+	      this->_M_deallocate_node(__n);
+	      throw;
+	    }
+	  // _M_insert_unique_node 接管节点所有权（异常时自行销毁节点）。
+	  return cxx14::make_pair(_M_insert_unique_node(__bkt, __code, __n),
+				  true);
+	}
+
+      template<typename _A1, typename _A2>
+	iterator
+	_M_emplace(cxx14::false_type, const _A1& __a1, const _A2& __a2)
+	{
+	  __node_type* __n = this->_M_allocate_node(__a1, __a2);
+	  __hash_code __code;
+	  try
+	    {
+	      __code = this->_M_hash_code(this->_M_extract()(*__n->_M_valptr()));
+	    }
+	  catch(...)
+	    {
+	      this->_M_deallocate_node(__n);
+	      throw;
+	    }
+	  return _M_insert_multi_node(0, __code, __n);  // 接管节点所有权
+	}
+
     public:
       // Emplace
       __ireturn_type
@@ -1175,13 +1229,12 @@ namespace container
 	  return _M_emplace(__unique_keys(), __v);
 	}
 
+      // BUG-COMPOSITE-003 收尾：2 元 emplace 改走节点内就地构造（与 tree 的
+      // 2 元 emplace 对齐）；move-only 键经 tag 载体（emplace(move(k), v)）可用。
       template<typename _A1, typename _A2>
 	__ireturn_type
 	emplace(const _A1& __a1, const _A2& __a2)
-	{
-	  value_type __v(__a1, __a2);
-	  return _M_emplace(__unique_keys(), __v);
-	}
+	{ return _M_emplace(__unique_keys(), __a1, __a2); }
 
       template<typename _A1, typename _A2, typename _A3>
 	__ireturn_type

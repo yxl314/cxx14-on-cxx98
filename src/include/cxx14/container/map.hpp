@@ -379,10 +379,37 @@ template<typename _Key, typename _Tp,
       return (*__i).second;
     }
 
-    /** C++14 operator[](key_type&&) 的 C++98 载体形态。 */
+  private:
+    // operator[](tag<key_type>) 的两条形态：键类型有 tag 就地移动入口时按 tag
+    // 构造（move-only 键可用）；否则退回拷贝（见 operator[] 注释）。
+    mapped_type&
+    _M_subscript_tag(const cxx14::tag<key_type>& __k, cxx14::true_type)
+    {
+      iterator __i = lower_bound(__k.get());
+      if (__i == end() || key_comp()(__k.get(), (*__i).first))
+	__i = _M_t._M_emplace_unique(__k, mapped_type()).first;
+      return (*__i).second;
+    }
+
+    mapped_type&
+    _M_subscript_tag(const cxx14::tag<key_type>& __k, cxx14::false_type)
+    { return (*this)[__k.get()]; }
+
+  public:
+    /** C++14 operator[](key_type&&) 的 C++98 载体形态。
+        BUG-COMPOSITE-003 收尾：旧实现 `return (*this)[__k.get()]` 会**拷贝
+        key**（move-only 键不可用）；改为先查重、未命中再按 tag 就地构造插入
+        （不拷贝 key，语义与 std 的 try_emplace 一致：键已存在时不消耗实参）。
+        key_type 无 tag 移动入口（如 int 等平凡类型）时退回拷贝形态：此时
+        “移动”本就是拷贝，tag 载体只是显式左值化。 */
     mapped_type&
     operator[](const cxx14::tag<key_type>& __k)
-    { return (*this)[__k.get()]; }
+    {
+      return _M_subscript_tag(__k,
+	  cxx14::integral_constant<bool,
+	    cxx14::is_constructible<const key_type,
+				    const cxx14::tag<key_type>&>::value>());
+    }
 
     /**
      *  @brief  Access to %map data.
@@ -429,6 +456,17 @@ template<typename _Key, typename _Tp,
     pair<iterator, bool>
     insert(const cxx14::tag<value_type>& __x)
     { return _M_t._M_insert_unique(__x.get()); }
+
+    /** C++98 互操作构造入口（BUG-COMPOSITE-003 收尾）：C++98 的 std::make_pair
+        返回 std::pair（与 cxx14::pair 是不同类型），`m.insert(std::make_pair(
+        cxx14::move(k), v))` 是 C++14 惯用法；两元素转发到 emplace 节点内就地
+        构造，move-only 键经 tag 载体（std::pair<tag<K>, V>）可用。
+        注：C++14 的 insert(value_type&&) 在 C++98 无法用左/右值区分，
+        move-only 键的 value_type 临时量仍请用 tag 载体接口。 */
+    template<typename _U1, typename _U2>
+      pair<iterator, bool>
+      insert(const ::std::pair<_U1, _U2>& __x)
+      { return emplace(__x.first, __x.second); }
 
     /**
      *  @brief Attempts to insert a std::pair into the %map.

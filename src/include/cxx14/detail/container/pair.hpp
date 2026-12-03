@@ -63,8 +63,20 @@
 //   - make_pair：按 C++14 std::make_pair 的 __decay_and_strip 语义，对
 //     reference_wrapper<T> 解包为 T&（GCC 6.4 的 C++98 分支不剥，属 C++14 语义
 //     补正；见 std::make_pair 的 C++14 分支）。
+//   - tag 转发构造（BUG-COMPOSITE-003 收尾）：C++14 `pair(U1&&, U2&&)` /
+//     piecewise 的 C++98 载体形态。容器节点内就地构造 pair<const K,V> 时，
+//     emplace(move(k), v) 传入的是 tag<K>（move() 的载体），pair 必须有入口
+//     把它就地移动进 first（map/unordered 的 move-only 键因此可用）。
+//     形参按“tag 载体元素类型”推导（template<typename _U1> pair(const tag<_U1>&, ...)），
+//     因此 _T1 = const K（map 的 value_type）时 tag<K> 可直接构造 const K。
+//     另加 `pair(const std::pair<U1,U2>&)` 互操作构造：C++98 的 std::make_pair
+//     返回 std::pair（与 cxx14::pair 是不同类型），`m.insert(std::make_pair(...))`
+//     这一 C++14 惯用法需要跨类型转换入口（std C++14 中二者是同一类型）。
 // ===========================================================================
 
+#include <utility>   // std::pair（C++98 标准设施）：pair 的 std::pair 互操作构造
+
+#include <cxx14/move/move.hpp>   // cxx14::tag（tag 转发构造的载体类型）
 #include <cxx14/detail/container/memory.hpp>
 
 namespace cxx14
@@ -169,6 +181,14 @@ struct __pair_lref<_Tp &>
     typedef _Tp &type;
 };
 
+/* _To 可由 tag<_From> 载体就地移动构造（C++14 pair 转发构造的 C++98 约束）。
+   map 的 value_type 是 pair<const K, V>：_To = const K 时同样成立
+   （const 成员是“初始化”而不是“赋值”，K(const tag<K>&) 可直接构造它）。 */
+template <typename _To, typename _From>
+struct __pair_tag_constructible : is_constructible<_To, const tag<_From> &>
+{
+};
+
 /* 目标元素可由源元素赋值（转换赋值约束）。 */
 template <typename _To, typename _From>
 struct __pair_assignable_from
@@ -246,6 +266,38 @@ struct pair
     {
     }
 
+    /* tag 转发构造：C++14 `pair(U1&&, U2&&)` 的 C++98 载体形态。
+       容器 emplace 在节点内就地构造 pair<const K,V> 时传入 tag<K>/tag<V>，
+       这里把 first/second 就地移动构造（move-only 元素可用）。
+       三段形态覆盖 emplace(move(k), move(v)) / emplace(move(k), v) /
+       emplace(k, move(v))；_T1 = const K 时 tag<K> 仍可直接初始化 const 成员。 */
+    template <typename _U1, typename _U2>
+    pair(const tag<_U1> &__a, const tag<_U2> &__b,
+         typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
+                                && detail::__pair_tag_constructible<_T2, _U2>::value,
+                            int>::type * = 0)
+        : first(__a), second(__b)
+    {
+    }
+
+    template <typename _U1>
+    pair(const tag<_U1> &__a, typename detail::__pair_param<_T2>::type __b,
+         typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
+                                && detail::__pair_constructible<_T2>::value,
+                            int>::type * = 0)
+        : first(__a), second(__b)
+    {
+    }
+
+    template <typename _U2>
+    pair(typename detail::__pair_param<_T1>::type __a, const tag<_U2> &__b,
+         typename enable_if<detail::__pair_constructible<_T1>::value
+                                && detail::__pair_tag_constructible<_T2, _U2>::value,
+                            int>::type * = 0)
+        : first(__a), second(__b)
+    {
+    }
+
     /* 拷贝构造（GCC 6.4 C++14: `pair(const pair&) = default;` 的 C++98 等价；
        修复 BUG-UTILITY-007 的 copy 构造面）。元素不可拷贝时形参退化为 pair&，
        const pair& 源不可绑定 -> 重载不可行，使
@@ -312,6 +364,23 @@ struct pair
         first = __p.first;
         second = __p.second;
         return *this;
+    }
+
+    /* std::pair 互操作构造：C++98 的 std::make_pair 返回 std::pair（与
+       cxx14::pair 不是同一类型），`m.insert(std::make_pair(...))` 是 C++14 惯用法
+       （std C++14 里两者同型）。条件与转换构造保持一致（元素可由源元素构造）；
+       对 tag 载体（std::pair<tag<K>, V>）同样成立，因此 move-only 键的
+       `insert(std::make_pair(move(k), v))` 可经此构造就地转移。
+       注：C++14 std::pair 跨类型构造的 implicit/explicit 细分无法在 C++98 忠实
+       表达（对本库 is_convertible 探针会因按值形参而硬错），此处统一隐式。 */
+    template <typename _U1, typename _U2>
+    pair(const ::std::pair<_U1, _U2> &__p,
+         typename enable_if<
+             detail::__pair_constructible_from<_T1, _U1>::value
+                 && detail::__pair_constructible_from<_T2, _U2>::value,
+             int>::type * = 0)
+        : first(__p.first), second(__p.second)
+    {
     }
 
     void
