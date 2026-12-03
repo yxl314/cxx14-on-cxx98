@@ -21,5 +21,5 @@ g++ -std=c++98 -fno-rtti -I ../../../include make_shared_no_rtti.cpp -o /tmp/r &
 | `shared_from_unique_ref_deleter.cpp` | `shared_ptr/cons/unique_ptr_deleter_ref_1` | 删除器类型为 `D&` 时 `_Sp_ebo_helper<0, D&>` 形成"引用的引用"。需对引用删除器做退化（`remove_reference`）。 |
 | `make_shared_no_rtti.cpp` | `shared_ptr/creation/58594-no-rtti`、`shared_ptr/misc/42019` | `_Sp_make_shared_tag` 路径用 `typeid(__tag)`（表达式），`-fno-rtti` 下非法。改成 `typeid(_Sp_make_shared_tag)`（type-id）即可保持 RTTI-free。 |
 | `make_shared_class_operator_new.cpp` | `shared_ptr/creation/dr402` | `variadic::construct<T,...>::in_place` 用未限定 placement new，命中类的 `operator new(size_t)`。改成 `::new (storage) T(...)`。 |
-| `allocate_shared_private_dtor.cpp` | `shared_ptr/creation/private` | `allocate_shared` 未走 allocator 的 `construct/destroy`（README 已知降级），私有构造/析构不可达（LWG2070）。若要支持，需在控制块就地构造/析构处调用 allocator 的 `construct/destroy`。 |
+| `allocate_shared_private_dtor.cpp` | `shared_ptr/creation/private` | **已修复**：`allocator_traits` 的 construct/destroy 改为优先分配器成员（缺省回退 placement new / 直接析构），`allocate_shared` 控制块就地构造/析构走该分派（LWG2070）。回归测试：`src/tests/unit/smart_ptr/shared_ptr_allocator_construct_destroy_test.cpp`。 |
 | `unique_ptr_array_null_constant.cpp` | `unique_ptr/cons/ptr_deleter` | `unique_ptr<T[], D>` 的模板 Ctor SFINAE 不接受空指针常量 `0`（测试里的 `nullptr` 被适配为 `0`）。需要允许 `0`/空指针常量，或提供非模板 `pointer` 形参重载。 |

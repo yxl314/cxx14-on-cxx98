@@ -271,6 +271,8 @@ struct allocator_traits
   // construct/destroy 的 0~8 元转发家族由共享基类
   // cxx14::detail::container::__alloc_construct_ops 提供（容器子集 traits 与
   // 本完整版 traits 共用同一实现；pointer/size/传播探测等差异仍保留在本类）。
+  // 分派规则见该基类：优先分配器成员 construct/destroy（LWG2070），缺失才
+  // 回退 placement new / 析构函数（allocate_shared 的私有析构依赖前者）。
 };
 
 // GCC: allocator_traits<A>::rebind_traits<U>（类外定义：依赖 allocator_traits

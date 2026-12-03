@@ -57,7 +57,9 @@
 //   - C++17 从 std::allocator 删除的成员（address/construct/destroy/
 //     pointer/reference 等）**按 GCC 6.4 的 C++98 分支实现**（本库按 C++98
 //     口径落地该分支，不是 C++17 口径），因此 new_allocator 保留 address/
-//     construct/destroy；allocator_traits 仍统一走自己的 construct/destroy。
+//     construct/destroy；allocator_traits 按 LWG2070 优先调用分配器成员
+//     construct/destroy，缺失才回退 placement new / 直接析构（见
+//     __alloc_construct_ops 的探测/分派）。
 // ===========================================================================
 
 #include <algorithm>
@@ -382,125 +384,526 @@ template<typename _Alloc, typename _Up>
     typedef typename _Alloc::template rebind<_Up>::other type;
   };
 
+
 // ---------------------------------------------------------------------------
-// cxx14 适配（CPD 收敛）：0~8 元 construct/destroy 转发家族共享基类。
+// cxx14 适配（CPD 收敛 + LWG2070 分派）：0~8 元 construct/destroy 转发家族。
 //
 // 容器子集 traits（本文件 allocator_traits）与完整版 traits
 // （detail/memory/allocator_traits.hpp）的 pointer/size/传播探测不同，按 P18
-// 契约保持两个实体；但 construct/destroy 只依赖 variadic::construct 定长
-// 展开、与 traits 类型无关，抽到此无状态基类共享，避免两份逐字重复漂移。
+// 契约保持两个实体；construct/destroy 与 traits 类型无关，抽到本无状态基类
+// 共享，避免两份逐字重复漂移。
 //
-// 放置 new 统一用 const_cast 写法：对非 const 元素等价于原先容器侧的
-// static_cast（同一地址），同时兼容完整版 traits 的用法；destroy 直接调
-// 析构函数（等价于 GCC "..." SFINAE 兜底版本，分配器契约不要求旧式钩子）。
+// 分派规则（LWG2070 / allocator_traits 语义）：
+//   * 分配器有成员 construct(args...) / destroy(p) 时优先调用（允许分配器
+//     自定义构造/析构，例如 friend 分配器访问私有析构——allocate_shared 依赖
+//     这条路径）；
+//   * 没有对应成员时回退 placement new / 直接调用析构函数。
+// C++98 无表达式 SFINAE：探测用“形参类型中的 sizeof 表达式 + 省略号兜底”
+// （GCC/Clang 的 C++98 模式验证）；MSVC 的 C++14 模式对形参类型表达式
+// SFINAE 行为不同，改用 decltype 尾置返回类型探测（与 move/move.hpp 同一
+// 适配口径）。C++98 无变参模板，故 0~8 元各一个探测/分派结构。
 // ---------------------------------------------------------------------------
+template<typename _Alloc, typename _Tp>
+  struct __alloc_has_construct0
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T>
+      static auto
+      _S_test(_A* __a, _T* __p, ...) -> decltype((__a->construct(__p), char()));
+#else
+    template<typename _A, typename _T>
+      static char
+      _S_test(_A* __a, _T* __p,
+              char (*)[sizeof((__a->construct(__p), 0))]);
+#endif
+    template<typename _A, typename _T>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp>((_Alloc*)0, (_Tp*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1>
+  struct __alloc_has_construct1
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, ...) -> decltype((__a->construct(__p, *__b1), char()));
+#else
+    template<typename _A, typename _T, typename _B1>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1,
+              char (*)[sizeof((__a->construct(__p, *__b1), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1>((_Alloc*)0, (_Tp*)0, (_A1*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2>
+  struct __alloc_has_construct2
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, ...) -> decltype((__a->construct(__p, *__b1, *__b2), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3>
+  struct __alloc_has_construct3
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
+  struct __alloc_has_construct4
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3, *__b4), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3, _A4>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, (_A4*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  struct __alloc_has_construct5
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3, _A4, _A5>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, (_A4*)0, (_A5*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  struct __alloc_has_construct6
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3, _A4, _A5, _A6>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, (_A4*)0, (_A5*)0, (_A6*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  struct __alloc_has_construct7
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3, _A4, _A5, _A6, _A7>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, (_A4*)0, (_A5*)0, (_A6*)0, (_A7*)0, 0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  struct __alloc_has_construct8
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7, typename _B8>
+      static auto
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7, _B8* __b8, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7, *__b8), char()));
+#else
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7, typename _B8>
+      static char
+      _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7, _B8* __b8,
+              char (*)[sizeof((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7, *__b8), 0))]);
+#endif
+    template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7, typename _B8>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>((_Alloc*)0, (_Tp*)0, (_A1*)0, (_A2*)0, (_A3*)0, (_A4*)0, (_A5*)0, (_A6*)0, (_A7*)0, (_A8*)0, 0)) == 1
+    };
+  };
+
+// 右值模拟（cxx14::tag<T>）不能交给 C++98 复制型 construct 成员：复制构造
+// 在 body 里才实例化，对 move-only 类型会硬错误。tag 实参一律回退
+// variadic::construct（按 tag 走移动构造），与 C++14 语义一致。
+template <typename _Tp>
+  struct __alloc_is_move_tag : public cxx14::false_type
+  {
+  };
+
+template <typename _Tp>
+  struct __alloc_is_move_tag<cxx14::tag<_Tp> > : public cxx14::true_type
+  {
+  };
+
+template<typename _Alloc, typename _Tp>
+  struct __alloc_has_destroy
+  {
+#if CXX14_COMPILER_MSVC
+    template<typename _A, typename _T>
+      static auto
+      _S_test(_A* __a, _T* __p, ...) -> decltype((__a->destroy(__p), char()));
+#else
+    template<typename _A, typename _T>
+      static char
+      _S_test(_A* __a, _T* __p,
+              char (*)[sizeof((__a->destroy(__p), 0))]);
+#endif
+    template<typename _A, typename _T>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp>((_Alloc*)0, (_Tp*)0, 0)) == 1
+    };
+  };
+
+
+template<typename _Alloc, typename _Up, bool = __alloc_has_construct0<_Alloc, _Up>::value>
+  struct __alloc_construct_dispatch0
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p)
+    { __a.construct(__p); }
+  };
+
+template<typename _Alloc, typename _Up>
+  struct __alloc_construct_dispatch0<_Alloc, _Up, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p)
+    { ::new (const_cast<void *>(static_cast<const void *>(__p))) _Up(); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, bool = __alloc_has_construct1<_Alloc, _Up, _A1>::value && !__alloc_is_move_tag<_A1>::value>
+  struct __alloc_construct_dispatch1
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1)
+    { __a.construct(__p, __a1); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1>
+  struct __alloc_construct_dispatch1<_Alloc, _Up, _A1, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, bool = __alloc_has_construct2<_Alloc, _Up, _A1, _A2>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value>
+  struct __alloc_construct_dispatch2
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2)
+    { __a.construct(__p, __a1, __a2); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2>
+  struct __alloc_construct_dispatch2<_Alloc, _Up, _A1, _A2, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, bool = __alloc_has_construct3<_Alloc, _Up, _A1, _A2, _A3>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value>
+  struct __alloc_construct_dispatch3
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+    { __a.construct(__p, __a1, __a2, __a3); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3>
+  struct __alloc_construct_dispatch3<_Alloc, _Up, _A1, _A2, _A3, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, bool = __alloc_has_construct4<_Alloc, _Up, _A1, _A2, _A3, _A4>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value>
+  struct __alloc_construct_dispatch4
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+    { __a.construct(__p, __a1, __a2, __a3, __a4); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4>
+  struct __alloc_construct_dispatch4<_Alloc, _Up, _A1, _A2, _A3, _A4, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_4(_A1, _A2, _A3, _A4)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, bool = __alloc_has_construct5<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value>
+  struct __alloc_construct_dispatch5
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  struct __alloc_construct_dispatch5<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, bool = __alloc_has_construct6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value>
+  struct __alloc_construct_dispatch6
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  struct __alloc_construct_dispatch6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_6(_A1, _A2, _A3, _A4, _A5, _A6)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, bool = __alloc_has_construct7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value && !__alloc_is_move_tag<_A7>::value>
+  struct __alloc_construct_dispatch7
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  struct __alloc_construct_dispatch7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, bool = __alloc_has_construct8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::value && !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value && !__alloc_is_move_tag<_A7>::value && !__alloc_is_move_tag<_A8>::value>
+  struct __alloc_construct_dispatch8
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  struct __alloc_construct_dispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+    }
+  };
+
+template<typename _Alloc, typename _Up, bool = __alloc_has_destroy<_Alloc, _Up>::value>
+  struct __alloc_destroy_dispatch
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p)
+    { __a.destroy(__p); }
+  };
+
+template<typename _Alloc, typename _Up>
+  struct __alloc_destroy_dispatch<_Alloc, _Up, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p)
+    { __p->~_Up(); }
+  };
+
 template<typename _Alloc>
   struct __alloc_construct_ops
   {
     template<typename _Up>
       static void
-      construct(_Alloc&, _Up* __p)
-      { ::new (const_cast<void *>(static_cast<const void *>(__p))) _Up(); }
+      construct(_Alloc& __a, _Up* __p)
+      { __alloc_construct_dispatch0<_Alloc, _Up>::_S_do(__a, __p); }
 
     template<typename _Up, typename _A1>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1)
-      {
-	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1);
-      }
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1)
+      { __alloc_construct_dispatch1<_Alloc, _Up, _A1>::_S_do(__a, __p, __a1); }
 
     template<typename _Up, typename _A1, typename _A2>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2)
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2)
       {
-	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2);
+	__alloc_construct_dispatch2<_Alloc, _Up, _A1, _A2>::_S_do(
+	    __a, __p, __a1, __a2);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3);
+	__alloc_construct_dispatch3<_Alloc, _Up, _A1, _A2, _A3>::_S_do(
+	    __a, __p, __a1, __a2, __a3);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3,
 	     typename _A4>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3, const _A4& __a4)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_4(_A1, _A2, _A3,
-							    _A4)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4);
+	__alloc_construct_dispatch4<_Alloc, _Up, _A1, _A2, _A3, _A4>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3, const _A4& __a4, const _A5& __a5)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_5(_A1, _A2, _A3,
-							    _A4, _A5)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5);
+	__alloc_construct_dispatch5<_Alloc, _Up, _A1, _A2, _A3, _A4,
+				    _A5>::_S_do(__a, __p, __a1, __a2, __a3,
+						__a4, __a5);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5, typename _A6>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		const _A6& __a6)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_6(_A1, _A2, _A3,
-							    _A4, _A5, _A6)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
-		     __a6);
+	__alloc_construct_dispatch6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5,
+				    _A6>::_S_do(__a, __p, __a1, __a2, __a3,
+						__a4, __a5, __a6);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5, typename _A6, typename _A7>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		const _A6& __a6, const _A7& __a7)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_7(_A1, _A2, _A3,
-							    _A4, _A5, _A6,
-							    _A7)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
-		     __a6, __a7);
+	__alloc_construct_dispatch7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5,
+				    _A6, _A7>::_S_do(__a, __p, __a1, __a2,
+						     __a3, __a4, __a5, __a6,
+						     __a7);
       }
 
     template<typename _Up, typename _A1, typename _A2, typename _A3,
 	     typename _A4, typename _A5, typename _A6, typename _A7,
 	     typename _A8>
       static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+      construct(_Alloc& __a, _Up* __p, const _A1& __a1, const _A2& __a2,
 		const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		const _A6& __a6, const _A7& __a7, const _A8& __a8)
       {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_8(_A1, _A2, _A3,
-							    _A4, _A5, _A6,
-							    _A7, _A8)> _C;
-	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
-		     __a6, __a7, __a8);
+	__alloc_construct_dispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5,
+				    _A6, _A7, _A8>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
 
     template<typename _Up>
       static void
-      destroy(_Alloc&, _Up* __p)
-      { __p->~_Up(); }
+      destroy(_Alloc& __a, _Up* __p)
+      { __alloc_destroy_dispatch<_Alloc, _Up>::_S_do(__a, __p); }
   };
 
 // ---------------------------------------------------------------------------
