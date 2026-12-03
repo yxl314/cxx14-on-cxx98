@@ -73,10 +73,16 @@
 #include <exception>
 #include <typeinfo>
 
+/* R1：本库自声明 ABI 原型，**不 include 编译器私有头 <cxxabi.h>**
+ * （std_deps_guard S1 红线）。32 位 MinGW 的宿主 <bits/os_defines.h> 把
+ * _GLIBCXX_CDTOR_CALLABI 定义为 __thiscall，其 cxxabi.h 据此把 __cxa_throw
+ * 的 throw-helper 形参声明为 __thiscall 函数指针；自声明必须复刻同一 ABI
+ * 原型，否则用户 TU 同时包含 <cxxabi.h> 时与宿主重声明冲突（i686-MinGW
+ * 实测；其它目标无调用约定差异）。 */
 #if defined(__MINGW32__) && !defined(__x86_64__)
-/* MinGW32 的 cxxabi.h 用 __attribute__((thiscall)) 声明 __cxa_throw 的
-   throw-helper 参数；直接复用宿主声明，避免 ABI 原型冲突。 */
-# include <cxxabi.h>
+# define CXX14_ABI_CDTOR_CALL __attribute__((__thiscall__))
+#else
+# define CXX14_ABI_CDTOR_CALL
 #endif
 
 #include <cxx14/detail/platform/compiler/atomicity.hpp>
@@ -127,6 +133,12 @@
 //
 // 设 CXX14_ABI_GNU_HOST_EP=0 可回退旧的“按 GCC 6.4 布局自管引用计数”实现
 // （仅研究/对照用；旧运行库上不安全）。libc++abi 分支不受影响。
+//
+// BUG-ERROR-006：回退模式此前的 current_exception/rethrow_exception 自管实现
+// 在「重抛后 catch 外 current_exception」会读到运行库残留的 caughtExceptions
+// 记账（悬挂非空指针 → 析构 UAF，valgrind Invalid read）。现 current/rethrow
+// **两种 GNU 模式都委托宿主 ABI 入口**（宿主自行处理 dependent exception 与
+// 引用计数）；回退模式只保留 copy/destroy/type 的自管布局镜像作研究对照。
 // ---------------------------------------------------------------------------
 #ifndef CXX14_ABI_GNU_HOST_EP
 # if CXX14_ABI_LIBCXXABI
@@ -159,11 +171,12 @@ extern "C"
   void
   __cxa_free_exception(void *) throw();
 
-#if !(defined(__MINGW32__) && !defined(__x86_64__))
+  /* R1：Always 自声明（不 include <cxxabi.h>）；MinGW32 的第三参按宿主
+   * _GLIBCXX_CDTOR_CALLABI（__thiscall）原型声明，避免与宿主头冲突。 */
   void
-  __cxa_throw(void *, ::std::type_info *, void (*) (void *))
+  __cxa_throw(void *, ::std::type_info *,
+              void (CXX14_ABI_CDTOR_CALL *) (void *))
     __attribute__ ((__noreturn__));
-#endif
 
   __cxa_eh_globals *
   __cxa_get_globals() throw() __attribute__ ((__const__));
@@ -176,6 +189,10 @@ extern "C"
   // 按 Itanium ABI 语义重抛 primary 异常对象（引用计数 +1、构造 dependent
   // 异常、清理由运行库负责）。
   void __cxa_rethrow_primary_exception(void *);
+  // BUG-ERROR-001：libc++abi 导出稳定入口，返回当前 primary 异常对象
+  // （对 dependent exception 也返回其 primary 对象）并**自行 addref**；
+  // 无异常在途时返回空指针。Linux libc++abi 21 / Apple libc++abi 均导出。
+  void *__cxa_current_primary_exception() throw();
 #endif
 }
 
@@ -268,7 +285,9 @@ struct __cxa_exception
 #endif
   // Manage the exception object itself.
   ::std::type_info *exceptionType;
-  void (*exceptionDestructor)(void *);
+  // R1：MinGW32 的异常析构回调是 thiscall（与宿主 _GLIBCXX_CDTOR_CALLABI
+  // 原型一致）；其它目标为空宏，类型/布局不变（指针大小与对齐不受调用约定影响）。
+  void (CXX14_ABI_CDTOR_CALL *exceptionDestructor)(void *);
 
   // The C++ standard has entertaining rules wrt calling set_terminate
   // and set_unexpected in the middle of the exception cleanup process.
@@ -439,9 +458,10 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
       || c == __clang_primary_exception_class;
 }
 
-#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
+#if !CXX14_ABI_LIBCXXABI
 // ---------------------------------------------------------------------------
-// 宿主 libstdc++ 的 exception_ptr 标准 ABI 入口（托管模式）
+// 宿主 libstdc++ 的 exception_ptr 标准 ABI 入口（GNU 运行库；托管模式使用，
+// BUG-ERROR-006 后 current/rethrow 在研究回退模式也使用）
 //
 // 声明为等价的“内存/指针”形式（Itanium C++ ABI 调用约定）：
 //   * current_exception：返回 non-trivial 类型 → sret（RDI = 返回缓冲地址）
@@ -610,9 +630,20 @@ exception_ptr_abi_to_bool(const void *__storage) throw()
 inline void
 exception_ptr_abi_current(void *__storage) throw()
 {
-#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
-  // 托管模式：宿主 current_exception 的 sret 缓冲即 storage（exception_ptr
-  // 对象地址；宿主 exception_ptr 与本体同为单 void* 存储）。
+#if CXX14_ABI_LIBCXXABI
+  // BUG-ERROR-001：libc++abi 的 __cxa_rethrow_primary_exception 产生的是
+  // dependent exception（exception_class 尾字节 0x01），按 globals 读会算出
+  // 错误对象/返回空；libc++abi 导出的 __cxa_current_primary_exception 对
+  // primary 与 dependent 都返回正确的 primary 对象，且**自行 addref**（实测
+  // 连续调用 refcount 3→4），故直接存它、不再二次 addref（无异常时返回 0）。
+  *static_cast<void **>(__storage) =
+    ::__cxxabiv1::__cxa_current_primary_exception();
+#else
+  // GNU 运行库：托管模式与 BUG-ERROR-006 之后的研究回退模式都走宿主
+  // current_exception（宿主按自己的内部布局处理 dependent exception 与引用
+  // 计数；回退模式原“读 globals”实现在重抛后会返回悬挂指针）。
+  // 宿主 current_exception 的 sret 缓冲即 storage（exception_ptr 对象地址；
+  // 宿主 exception_ptr 与本体同为单 void* 存储）。
 #if defined(__aarch64__)
   ::cxx14::detail::exception::__host_exception_ptr_return __ret =
     ::cxx14::detail::exception::__host_current_exception();
@@ -620,32 +651,6 @@ exception_ptr_abi_current(void *__storage) throw()
 #else
   ::cxx14::detail::exception::__host_current_exception(__storage);
 #endif
-#else
-  // 运行库的 ::__cxxabiv1::__cxa_get_globals() 只以 ABI 前置声明暴露；本库
-  // 内部同名 struct 与 ABI 布局逐字一致，故做布局等价的指针转换后读取
-  // （与旧业务头内联实现逐字一致）。
-  ::cxx14::detail::exception::__cxa_eh_globals *__globals =
-    reinterpret_cast< ::cxx14::detail::exception::__cxa_eh_globals *>(
-      static_cast<void *>(::__cxxabiv1::__cxa_get_globals()));
-  ::cxx14::detail::exception::__cxa_exception *__header =
-    __globals->caughtExceptions;
-  if (!__header)
-    {
-      *static_cast<void **>(__storage) = 0;
-      return;
-    }
-  if (!::cxx14::detail::exception::__is_gxx_exception_class(
-        __header->unwindHeader.exception_class))
-    {
-      // 外来异常（非 C++ 运行库抛出的）无法计数，返回空。
-      *static_cast<void **>(__storage) = 0;
-      return;
-    }
-  void *__obj =
-    ::cxx14::detail::exception::__get_object_from_ambiguous_exception(
-      __header);
-  *static_cast<void **>(__storage) = __obj;
-  ::cxx14::detail::exception::__exception_refcount_addref(__obj);
 #endif
 }
 
@@ -653,29 +658,22 @@ exception_ptr_abi_current(void *__storage) throw()
 inline void
 exception_ptr_abi_rethrow(const void *__storage)
 {
-#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
-  // 托管模式：调用宿主 libstdc++ 的 std::rethrow_exception。按 Itanium ABI，
-  // 按值传递的 non-trivial 形参由**调用方**负责销毁：宿主只读取该
-  // exception_ptr，异常展开时调用方形参的析构释放其引用。
-  ::cxx14::detail::exception::__host_rethrow_exception(
-    const_cast<void *>(__storage));
-  ::abort(); // 不会到达（宿主原语不返回）
-#elif CXX14_ABI_LIBCXXABI
+#if CXX14_ABI_LIBCXXABI
   // libc++abi 提供 __cxa_rethrow_primary_exception：按 Itanium ABI 语义增加
   // 引用计数并重抛（内部构造 dependent 异常、catch 结束时清理由运行库负责）。
   ::__cxxabiv1::__cxa_rethrow_primary_exception(
     *static_cast<void *const *>(__storage));
   ::abort(); // 不会到达（原语不返回）
 #else
-  // GNU 运行库（libsupc++/libstdc++）未导出 dependent-exception 符号：直接
-  // 重抛 primary 异常对象并转移所有权（storage 不再释放；catch/end_catch
-  // 清理路径负责最终释放）。这是既有文档化的 ABI 边界。
-  void *__obj = *static_cast<void *const *>(__storage);
-  ::cxx14::detail::exception::__cxa_exception *__eh =
-    ::cxx14::detail::exception::__get_exception_header_from_obj(__obj);
-  *static_cast<void **>(const_cast<void *>(__storage)) = 0;
-  ::__cxxabiv1::__cxa_throw(__obj, __eh->exceptionType,
-                            __eh->exceptionDestructor);
+  // GNU 运行库：托管模式与 BUG-ERROR-006 之后的研究回退模式都调用宿主导出的
+  // std::rethrow_exception（GCC 4.4.7 起即有 CXXABI_1.3.3 入口）。按 Itanium
+  // ABI，按值传递的 non-trivial 形参由**调用方**负责销毁：宿主只读取该
+  // exception_ptr，异常展开时调用方形参的析构释放其引用。
+  // 回退模式原实现直接 __cxa_throw 一个带额外引用的 primary 对象“转移所有权”，
+  // catch 结束后运行库的 caughtExceptions 记账会残留悬挂指针（BUG-ERROR-006）。
+  ::cxx14::detail::exception::__host_rethrow_exception(
+    const_cast<void *>(__storage));
+  ::abort(); // 不会到达（宿主原语不返回）
 #endif
 }
 
@@ -698,6 +696,9 @@ exception_ptr_abi_type(const void *__storage) throw()
 } // namespace detail
 
 } // namespace cxx14
+
+/* R1：调用约定宏只在本头内部使用，避免泄漏到用户 TU。 */
+#undef CXX14_ABI_CDTOR_CALL
 
 #endif // CXX14_HAS_ITANIUM_EH
 

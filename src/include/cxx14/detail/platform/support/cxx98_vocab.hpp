@@ -41,7 +41,15 @@
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 
+/* BUG-TT-011b：GCC 4.4/4.5 的 _Pragma("GCC system_header") 不生效（实测
+ * GCC 4.4.7 对本文件的匿名变参宏定义仍报 -Wvariadic-macros），且 4.4 不支持
+ * diagnostic push/ignored；只有文件内直接写的 #pragma GCC system_header 才
+ * 能把本文件剩余内容当系统头。GCC 4.6+/Clang/MSVC 继续走 CXX14_SYSTEM_HEADER。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC system_header
+#else
 CXX14_SYSTEM_HEADER
+#endif
 
 // ---------------------------------------------------------------------------
 // 1. 异常词汇宏（GCC: <bits/exception_defines.h>）

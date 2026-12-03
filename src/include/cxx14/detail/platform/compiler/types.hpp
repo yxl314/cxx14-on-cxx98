@@ -22,6 +22,15 @@
 
 #include <cxx14/detail/platform/compiler/version.hpp>
 
+/* BUG-TT-011a 回退档：GCC 4.4/4.5 不支持 #pragma GCC diagnostic 的
+ * push/ignored "-Wlong-long"（实测 GCC 4.4.7：诊断名未知、告警照旧），
+ * 但支持文件内**直接写**的 #pragma GCC system_header（_Pragma 形式在 4.4.7
+ * 不生效，见 BUG-TT-011 根因）。该档只把本头当系统头；GCC 4.6+ 走下面的
+ * 精确 push/ignored/pop 区段。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC system_header
+#endif
+
 /* long long 族的 -pedantic 告警抑制：与编译器/版本相关（三端 + honor 主机
  * GCC 13.3 实测）：
  *   - GCC 4.4.7：__extension__ 可抑制，但不支持 diagnostic push/pop；
@@ -63,8 +72,14 @@ namespace compiler
 typedef long long long_long;
 typedef unsigned long long unsigned_long_long;
 #else
+/* BUG-TT-011a：GCC ≤11.4 的 __extension__ 对 -pedantic 的 -Wlong-long
+ * **不生效**（GCC 15/Clang 才生效），必须用 diagnostic push/ignored/pop
+ * 包住表区段；GCC 4.4/4.5 无 diagnostic pragma，由上面的 system_header
+ * 回退档覆盖。 */
+CXX14_LONG_LONG_DIAG_PUSH
 __extension__ typedef long long long_long;
 __extension__ typedef unsigned long long unsigned_long_long;
+CXX14_LONG_LONG_DIAG_POP
 #endif
 
 } // namespace compiler

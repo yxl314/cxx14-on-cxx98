@@ -78,6 +78,51 @@ endif()
 cxx14_link_threads(cxx14_smart_ptr)
 
 # ---------------------------------------------------------------------------
+# AUD-001：clang ≤18 的 atomic<T>::is_lock_free() 需要 libatomic
+#
+# clang ≤18 对 __atomic_is_lock_free 生成 libatomic 库调用（LLVM 19+ 才把常量
+# 尺寸/对齐情形内联）；g++/clang22 恰好内联，掩盖了缺 -latomic，导致任何调用
+# atomic<T>::is_lock_free() / atomic_is_lock_free 的 TU 在 clang ≤18 上链接
+# 失败（ubuntu16 clang3.8、centos6 clang3.4 实机）。
+#
+# 处理口径（零猜版本号）：
+#   * 先用**裸链接探针**判定当前工具链是否自足（g++/clang22 内联 → 探针通过，
+#     绝不为 g++ 追加 libatomic 依赖）；
+#   * 探针失败才 check_library_exists(atomic) 探测 libatomic，找到则作为
+#     PUBLIC 链接项挂在 cxx14_smart_ptr 上（测试/下游 target 自动继承）；
+#   * 找不到 libatomic 时给显式 warning（不静默放行、也不改变原有失败面）。
+# ---------------------------------------------------------------------------
+if(NOT MSVC)
+  include(CheckCXXSourceCompiles)
+  include(CheckLibraryExists)
+  # 编译器切换后必须重测（缓存变量不跨工具链复用）。
+  unset(CXX14_ATOMIC_LOCK_FREE_LINKS CACHE)
+  unset(CXX14_HAVE_LIBATOMIC CACHE)
+  set(CMAKE_REQUIRED_INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  set(CMAKE_REQUIRED_FLAGS "-std=c++98")
+  # 老 glibc（<2.34）上 pthread 符号不在 libc，探针需与库目标同口径。
+  set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_THREAD_LIBS_INIT}")
+  check_cxx_source_compiles("
+#include <cxx14/atomic/atomic.hpp>
+int main() { cxx14::atomic<int> __a(0); return __a.is_lock_free() ? 0 : 1; }"
+    CXX14_ATOMIC_LOCK_FREE_LINKS)
+  unset(CMAKE_REQUIRED_INCLUDES)
+  unset(CMAKE_REQUIRED_FLAGS)
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  if(NOT CXX14_ATOMIC_LOCK_FREE_LINKS)
+    check_library_exists(atomic __atomic_is_lock_free "" CXX14_HAVE_LIBATOMIC)
+    if(CXX14_HAVE_LIBATOMIC)
+      target_link_libraries(cxx14_smart_ptr PUBLIC atomic)
+      message(STATUS "AUD-001: is_lock_free 需要 libatomic（clang≤18 库调用），已为 cxx14_smart_ptr 追加 PUBLIC 链接")
+    else()
+      message(WARNING "AUD-001: atomic<T>::is_lock_free() 链接不自足且未找到 libatomic（clang≤18 需要，g++/clang22 不需要）")
+    endif()
+  else()
+    message(STATUS "AUD-001: 原子内建自足（is_lock_free 已内联，无需 libatomic）")
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # GoogleTest 1.8.1 —— 最后一个支持 C++98 的版本（src/third_party/googletest）
 #
 # 以源码形式编译为两个静态库：
@@ -402,6 +447,22 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_void_neg
     "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
     "static_assertion|sp_raw_nonvoid|incomplete type|is_void")
+
+  # 5) 平台词汇头「零告警」门禁（R2/BUG-TT-011a、R3/BUG-TT-011b 回归）：
+  #    基线在 GCC 4.4.7 / 5.4 / 11.4 上由 types.hpp 的 __extension__ long long
+  #    与三处平台变参宏定义产生 -Wlong-long / -Wvariadic-macros 告警级联
+  #    （module_guard 17/17、std_deps_guard 8 FAIL）。这里用 -Werror 把
+  #    「零告警」固化成编译失败门禁：任何一条告警都 FAIL。
+  #    MSVC 无 -std/-pedantic 口径且其 __alignof/变参宏行为不同，不注册。
+  if(NOT MSVC)
+    cxx14_add_test_command(platform_warn_error_guard
+      ${CMAKE_CXX_COMPILER}
+      -std=c++98 -Wall -Wextra -pedantic -Werror
+      -I "${CXX14_CROSS_INCLUDE}" -fsyntax-only
+      "${CXX14_CROSS_DIR}/platform_warn_error_probe.cpp")
+    set_tests_properties(platform_warn_error_guard PROPERTIES TIMEOUT 120)
+    cxx14_set_test_labels(platform_warn_error_guard "cxx14_infra")
+  endif()
 
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")

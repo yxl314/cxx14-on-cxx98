@@ -160,9 +160,11 @@ CXX14_SYSTEM_HEADER
 #if CXX14_COMPILER_MSVC
 /* MSVC 的 __alignof 返回无符号值，直接取负会触发 C4146；本头只拿它构造
  * "最小对齐的假指针"，加一级 int 转换既保持 GCC 原义又零告警。 */
-# define CXX14_DETAIL_ALIGNOF(x) (static_cast<int>(CXX14_ALIGNOF(x)))
+# define CXX14_DETAIL_ALIGNOF(x) (static_cast<int>(CXX14_ALIGNOF_OBJ(x)))
 #else
-# define CXX14_DETAIL_ALIGNOF(x) CXX14_ALIGNOF(x)
+/* 传的是成员表达式（_M_i），用表达式口径（AUD-002 后 CXX14_ALIGNOF 在
+ * i386 上只接受类型实参；这里必须保持 AUD-002 之前的 __alignof__ 值）。 */
+# define CXX14_DETAIL_ALIGNOF(x) CXX14_ALIGNOF_OBJ(x)
 #endif
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
 #define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE

@@ -65,6 +65,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
+#include <limits>
 #include <new>
 
 #include <cxx14/detail/iterator/addressof.hpp>
@@ -117,6 +118,21 @@ __aligned_default_align()
 inline void*
 __aligned_alloc(::std::size_t __bytes, ::std::size_t __align)
 {
+  // cxx14 适配（BUG-MEMORY-001，非 GCC 原文）：先做上界检查。
+  //   * C++ 对象大小不能超过 PTRDIFF_MAX，请求超过它必然无法满足，直接
+  //     bad_alloc（否则 n == max_size() 这类请求会把 ~SIZE_MAX 字节交给
+  //     malloc，在消毒器/大页分配器上表现为“分配上限中止”而不是 bad_alloc）；
+  //   * __bytes 接近 SIZE_MAX 时 `__bytes + __align + sizeof(void*)` 还会
+  //     回绕成小值，malloc 得到过小缓冲区，下面写隐藏指针槽即堆越界。
+  //     用 PTRDIFF_MAX 作上限、并先判 __align 上界后，这两处减法都不会
+  //     下溢，且不超过上限的请求其 `__bytes + __align + sizeof(void*)`
+  //     不会回绕（旧代码 n == max_size() 时正是回绕成小值后越界写）。
+  const ::std::size_t __limit = static_cast< ::std::size_t>(
+    (::std::numeric_limits< ::std::ptrdiff_t>::max)());
+  if (__align > __limit - sizeof(void*)
+      || __bytes > __limit - __align - sizeof(void*))
+    __throw_bad_alloc();
+
   // 多要 __align 字节 + 一个指针槽：把原始 malloc 指针藏在返回地址前。
   void* __raw = ::std::malloc(__bytes + __align + sizeof(void*));
   if (__raw == 0)
@@ -211,7 +227,16 @@ namespace __gnu_cxx
       size_type
       max_size() const
       throw()
-      { return size_t(-1) / sizeof(_Tp); }
+      {
+	// cxx14 适配（BUG-MEMORY-001，非 GCC 原文）：over-aligned 类型经
+	// __aligned_alloc 分配时额外需要 __align + sizeof(void*) 字节头部，
+	// max_size() 必须扣减该开销，否则 n == max_size() 时
+	// __bytes + __align + sizeof(void*) 会回绕（返回过小缓冲区并堆越界）。
+	// 非 over-aligned 类型保持 GCC 原文返回值 size_t(-1) / sizeof(_Tp)。
+	if (CXX14_ALIGNOF(_Tp) > ::cxx14::detail::container::__aligned_default_align())
+	  return (size_t(-1) - CXX14_ALIGNOF(_Tp) - sizeof(void*)) / sizeof(_Tp);
+	return size_t(-1) / sizeof(_Tp);
+      }
 
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 402. wrong new expression in [some_] allocator::construct

@@ -229,7 +229,7 @@
 | `CXX14_GTHREAD_SINGLE` | 未定义 | 单线程退化后端（不包含 pthread 系统头） |
 | `CXX14_PLATFORM_NO_POSIX` | 未定义 | 强制走非 POSIX 退化分支（在 POSIX 机器上测退化路径） |
 | `CXX14_FORCE_LOCK_BACKEND` | 未定义 | 强制锁池后端；此时必须整体接管 smart_ptr 控制块的 `__atomic_*` token |
-| `CXX14_ABI_GNU_HOST_EP` | 1（GNU 路径；libc++abi 分支固定 0） | Itanium ABI **原语层**（`detail/platform/abi/itanium.hpp`）的 GNU 运行库托管模式：绑定宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（默认开，旧新运行库通用）。设 0 回退「按 GCC 6.4 内部布局自管引用计数」的旧原语实现（研究/对照用；GCC 4.x 运行库上不安全）。属 ABI 原语实现选择，与公开壳无关 |
+| `CXX14_ABI_GNU_HOST_EP` | 1（GNU 路径；libc++abi 分支固定 0） | Itanium ABI **原语层**（`detail/platform/abi/itanium.hpp`）的 GNU 运行库托管模式：绑定宿主 libstdc++ 的 C++11 exception_ptr ABI 入口（默认开，旧新运行库通用）。设 0 保留「按 GCC 6.4 内部布局自管 copy/destroy/type 原语」的研究/对照实现；其中 `current_exception`/`rethrow_exception` 两种模式都委托宿主 ABI 入口——旧回退的自管重抛在重抛后 `current_exception()` 会读到运行库残留记账（悬挂非空指针 → 析构 UAF，BUG-error-006），已不再使用。属 ABI 原语实现选择，与公开壳无关 |
 
 exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_exception` 一个壳（`error/exception.hpp`）；壳内所有操作经 `exception_ptr_ops<platform_id>` 分派到当前 EH ABI 后端。`detail/platform/abi/itanium.hpp`、`detail/platform/abi/msvc.hpp` 只保留 ABI 布局/符号与 `exception_ptr_abi_*` 原语、`exception_ptr_abi_storage` 存储适配，**不再定义公共类**（MSVC 旧重复公开类已删除）。
 
@@ -240,6 +240,7 @@ exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_e
 | 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族不提供 |
 | 无 POSIX 且无 Win32 | 单线程 | `time()` 秒级 | `steady_clock` 不提供 |
 | 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：Itanium ABI 原语层默认托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 最终矩阵已通过 future 异常传播（含 provider 析构后重抛）与 valgrind 0 错误（历史细节仅作追溯）。旧「自管布局」原语实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
+| macOS / Apple clang（libc++abi，动态库在 dyld 共享缓存） | pthread | 完整 | `exception_ptr` 族调用 libc++abi 原语（`__cxa_rethrow_primary_exception`/`__cxa_current_primary_exception`/引用计数），**必须显式链接 `-lc++abi`**：macOS 的 `libc++.dylib` 未再导出这些符号（Linux 上 `clang++ -stdlib=libc++` 会自动带 `-lc++abi`，macOS 不会）。CMake 构建对 APPLE 的 target 已自动 `find_library(c++abi)` 并 PUBLIC 链接；手工编译请自行追加 `-lc++abi`（BUG-error-002） |
 
 | 包含顺序 | 支持 | 说明 |
 |---|---|---|

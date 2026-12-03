@@ -73,6 +73,15 @@ int Counted::ctors = 0;
 int Counted::dtors = 0;
 int Counted::throw_after = -1;
 
+// default_delete 的真实断言载体（BUG-MEMORY-007）：用析构计数证明“恰好删除
+// 一次 / 空指针不删除 / 数组逐个析构”，而不是靠“没崩溃”当通过。
+struct DeleteTracked
+{
+  static int destroyed;
+  ~DeleteTracked() { ++destroyed; }
+};
+int DeleteTracked::destroyed = 0;
+
 // ---------------------------------------------------------------------------
 // 自定义分配器：不提供 pointer/const_pointer/void_pointer/difference_type/
 // size_type（测试 traits 的默认回退），带分配计数。
@@ -202,9 +211,13 @@ TEST(MemoryAllocator, allocator_basics)
     int* q = na.allocate(1);
     na.construct(q, 7);
     EXPECT_TRUE(*q == 7);
+    // BUG-MEMORY-007：原断言 `na.address(*q) == 0 || true` 恒真且对象已析构。
+    // address 只能在对象存活时调用，且必须返回对象真地址（const 重载同理）。
+    EXPECT_TRUE(na.address(*q) == q);
+    const cxx14::new_allocator<int>& cna = na;
+    EXPECT_TRUE(cna.address(*q) == q);
     na.destroy(q);
     na.deallocate(q, 1);
-    EXPECT_TRUE(na.address(*q) == 0 || true); // address 仅在对象存活时可用
   }
 }
 
@@ -450,6 +463,22 @@ TEST(MemoryAllocator, default_delete)
       int* p = new int[4];
       da.operator()<int>(p);
     }
-    EXPECT_TRUE(true); // 若 delete 错误会在此前崩溃/valgrind 报错
+    // BUG-MEMORY-007：原断言 `EXPECT_TRUE(true)` 恒真，“没崩溃”不构成断言。
+    // 用析构计数证明：标量 delete 恰好 1 次、空指针删除不触碰对象、
+    // 数组 delete[] 对每个元素各析构 1 次。
+    {
+      cxx14::default_delete<DeleteTracked> d;
+      DeleteTracked::destroyed = 0;
+      d(new DeleteTracked);
+      EXPECT_TRUE(DeleteTracked::destroyed == 1);
+      d(static_cast<DeleteTracked*>(0));
+      EXPECT_TRUE(DeleteTracked::destroyed == 1);
+    }
+    {
+      cxx14::default_delete<DeleteTracked[]> da;
+      DeleteTracked::destroyed = 0;
+      da.operator()<DeleteTracked>(new DeleteTracked[4]);
+      EXPECT_TRUE(DeleteTracked::destroyed == 4);
+    }
   }
 }

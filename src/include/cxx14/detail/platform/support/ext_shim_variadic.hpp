@@ -25,7 +25,16 @@
 // ===========================================================================
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+
+/* BUG-TT-011b：GCC 4.4/4.5 的 _Pragma("GCC system_header") 不生效（实测
+ * GCC 4.4.7 仍报 -Wvariadic-macros），且 4.4 不支持 diagnostic push/ignored；
+ * 只有文件内直接写的 #pragma GCC system_header 才能把本文件剩余内容当系统头。
+ * GCC 4.6+/Clang/MSVC 继续走 CXX14_SYSTEM_HEADER。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC system_header
+#else
 CXX14_SYSTEM_HEADER
+#endif
 
 // GCC 的「概念检查」在标准库里是空宏；这里保持与 libstdc++ release 构建一致。
 #undef __glibcxx_function_requires
