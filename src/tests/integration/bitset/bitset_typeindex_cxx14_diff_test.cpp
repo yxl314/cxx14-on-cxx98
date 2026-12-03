@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <cstring>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <typeindex>
 #include <typeinfo>
@@ -35,8 +36,14 @@
 #define DIFF_CHECK(cond, what) EXPECT_TRUE(cond) << what
 
 
+// BUG-BITSET-001 / 基线 R12 修复：形参必须是 64 位载体。原实现为 `unsigned long`，
+// 在 LLP64（Windows MinGW/MSVC）与 Linux -m32 上把下面的 64 位实参在调用点截断成
+// 低 32 位 → 既触发 4 条 -Woverflow，又让 bitset<64>/<65>/<100>/<130> 的高位差分
+// 退化为假通过（BUG-BITSET-001 因此在 Windows CI 漏网）。形参改 detail::uint64_t
+// 后，十六进制 `UL` 字面量按宿主自动选 unsigned long / unsigned long long，
+// 均可精确转换为 uint64_t，调用点无需改动。
 template <std::size_t N>
-static void diff_bitset_ops(unsigned long v)
+static void diff_bitset_ops(cxx14::detail::uint64_t v)
 {
   std::bitset<N> s(v);
   cxx14::bitset<N> c(v);
@@ -45,7 +52,30 @@ static void diff_bitset_ops(unsigned long v)
   DIFF_CHECK(s.size() == c.size(), "size");
   DIFF_CHECK(s.none() == c.none(), "none");
   DIFF_CHECK(s.any() == c.any(), "any");
-  DIFF_CHECK(s.to_ulong() == c.to_ulong(), "to_ulong");
+  // to_ulong 的溢出行为也要一致：32 位 unsigned long 宿主（Windows LLP64 /
+  // Linux -m32）上 N>32 或值超出 unsigned long 时，std 与 cxx14 都必须抛
+  // overflow_error（本 TU 的 64 位实参在 R12 修复后才会真正走到这里）。
+  {
+    unsigned long su = 0, cu = 0;
+    bool s_ok = true, c_ok = true;
+    try { su = s.to_ulong(); } catch (const std::overflow_error&) { s_ok = false; }
+    try { cu = c.to_ulong(); } catch (const std::overflow_error&) { c_ok = false; }
+    DIFF_CHECK(s_ok == c_ok, "to_ulong throw");
+    if (s_ok && c_ok)
+      {
+        DIFF_CHECK(su == cu, "to_ulong");
+      }
+  }
+
+  // BUG-BITSET-001 回归：32..min(N,64)-1 位必须与 std 逐位一致；若把上面的形参
+  // 退回 `unsigned long`（或回退库内高层补写修复），本断言在 Windows/-m32 上必失败。
+  if (N > 32)
+    {
+      const std::size_t hi_end = (N < 64) ? N : 64;
+      for (std::size_t i = 32; i < hi_end; ++i)
+        DIFF_CHECK(s.test(i) == c.test(i), "u64 high bit");
+      DIFF_CHECK(s.count() == c.count(), "u64 high count");
+    }
 
   // 逐位读改写序列
   for (std::size_t i = 0; i < N; ++i)
@@ -131,6 +161,25 @@ static void diff_bitset_stream()
     cxx14::bitset<4> c;
     b >> c;
     DIFF_CHECK(s.to_string() == c.to_string(), "stream in custom");
+  }
+  {
+    // BUG-BITSET-002 回归：提取到部分位后遇到非 0/1 字符只终止提取、字符留在
+    // 流中，**不置 failbit**（GCC 6.4/libstdc++/libc++/MSVC 一致）；随后对同一
+    // 流的继续提取必须不受影响。
+    std::istringstream a("1102");
+    std::bitset<4> s;
+    a >> s;
+    std::istringstream b("1102");
+    cxx14::bitset<4> c;
+    b >> c;
+    DIFF_CHECK(s.to_string() == c.to_string(), "stream in stop value");
+    DIFF_CHECK(a.fail() == b.fail(), "stream in stop fail");
+    DIFF_CHECK(a.eof() == b.eof(), "stream in stop eof");
+    int x1 = -1, x2 = -1;
+    a >> x1;
+    b >> x2;
+    DIFF_CHECK(a.fail() == b.fail(), "stream in stop chain fail");
+    DIFF_CHECK(x1 == x2, "stream in stop chain value");
   }
 }
 

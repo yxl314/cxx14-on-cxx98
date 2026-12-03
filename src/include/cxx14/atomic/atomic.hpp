@@ -170,7 +170,18 @@ CXX14_SYSTEM_HEADER
 #define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE
 /* cxx14 适配：libstdc++ 的 __glibcxx_assert 在非 _GLIBCXX_ASSERTIONS 档是空宏，
  * GCC 原文里被断言的局部变量会变成"未使用"（-Wextra 警告）。本头内改成
- * "只做 sizeof 引用、不求值"的断言：零开销、无副作用、变量视为已使用。 */
+ * "只做 sizeof 引用、不求值"的断言：零开销、无副作用、变量视为已使用。
+ *
+ * BUG-atomic-003 修复：原实现 #undef 后重新定义且文件末尾不还原，导致包含本头
+ * 的 TU 里宿主（libstdc++）的 __glibcxx_assert 被永久替换成 sizeof 空断言，
+ * -D_GLIBCXX_ASSERTIONS 下后续标准头断言被静默关闭（经 cxx14 伞头扩散到多个
+ * 聚合头）。改为 push_macro/pop_macro 配对（参照 detail/platform/support/
+ * ext_shim.hpp 的既有手法）：本头作用域内保持原行为，文件末尾恢复宿主定义，
+ * 不污染包含方。 */
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+# pragma push_macro("__glibcxx_assert")
+# define CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT 1
+#endif
 #ifdef __glibcxx_assert
 # undef __glibcxx_assert
 #endif
@@ -255,6 +266,27 @@ template <>
 struct static_check<true>
 {
 };
+
+/* BUG-atomic-001 修复：有符号整型二补回绕的加/减，避免 C++ 层有符号溢出 UB。
+ * GCC 6.4 原文的 operator++/--/+=/-= 直接调用 __atomic_add_fetch/__sync_*_and_fetch
+ * （内建语义为二补回绕、无 UB）；本库需要为“锁池/无内建/MSVC”后端提供同语义原语：
+ * 先提升到无符号 64 位做模运算，再转回 T（目标编译器均为二补码截断，实现定义但无 UB）。
+ * 仅实例化于 1/2/4/8 字节整型（原子类型全集），不用于指针/浮点/超过 64 位类型。 */
+template <typename _Tp>
+inline _Tp atomic_wrap_add(_Tp __a, _Tp __b)
+{
+	return static_cast<_Tp>(
+	    static_cast<cxx14_unsigned_long_long>(__a)
+	    + static_cast<cxx14_unsigned_long_long>(__b));
+}
+
+template <typename _Tp>
+inline _Tp atomic_wrap_sub(_Tp __a, _Tp __b)
+{
+	return static_cast<_Tp>(
+	    static_cast<cxx14_unsigned_long_long>(__a)
+	    - static_cast<cxx14_unsigned_long_long>(__b));
+}
 
 } // namespace detail
 
@@ -402,15 +434,17 @@ typedef spinlock_pool<atomic_lock_pool_tag> atomic_lock_pool;
 template <typename T>
 struct compile_time_lock_free
 {
-	/* 32 位目标的 8 字节 __atomic 原语可能退化为 x87/两次 32 位访问，
-	 * __atomic_always_lock_free 在部分 GCC 上仍返回 1；以指针宽度作保守上限，
-	 * 宽于指针一律降级到锁后端，避免撕裂。 */
+	/* BUG-atomic-002 修复：判据只信 __atomic_always_lock_free（编译器保证该宽度
+	 * 在所有地址上恒无锁）。原实现额外叠加 `sizeof(T) <= sizeof(void*)` 的保守
+	 * 上限：32 位目标上 8 字节原子会被强制降级到锁池，而 ATOMIC_LLONG_LOCK_FREE
+	 * 仍取编译器权威值 2（恒无锁）→ 宏与运行期 is_lock_free() 自相矛盾，且与
+	 * std::atomic 差分（std 在 i686 为 is_lock_free()==true）。
+	 * 现在：编译器判定恒无锁（如 i686 的 cmpxchg8b）→ 用 __atomic_* 内建，宏 2
+	 * 与运行期 true 一致；判定不能恒无锁（如无 cmpxchg8b 的 i386）→ 仍降级锁池
+	 * （不会拖入 libatomic，宏为 1/0 时允许运行期 false，见“B 边界”注释）。 */
 	enum
 	{
-		value = (sizeof(T) <= sizeof(void *))
-		            && CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0)
-		            ? 1
-		            : 0
+		value = CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0
 	};
 };
 #elif CXX14_ATOMIC_USE_MSVC
@@ -465,6 +499,43 @@ struct selected_backend
 	};
 #else
 	enum { value = CXX14_ATOMIC_BACKEND };
+#endif
+};
+
+/**
+ * @brief `is_lock_free()` 的编译期判据（BUG-atomic-002 修复配套）。
+ *
+ * 原实现运行期调用 `__atomic_is_lock_free`：32 位目标上该符号由 libatomic 提供，
+ * 一旦 8 字节原子改走 __atomic 内建就直接链接失败（libstdc++ 自己链了 libatomic，
+ * 本库是 header-only 用户代码，不能要求 -latomic）。改为编译期常量：
+ *   * LOCK 后端                         -> 0（自旋锁池实现，恒非无锁）
+ *   * ATOMIC 后端 + always_lock_free 可用 -> __atomic_always_lock_free（编译期常量）
+ *   * MSVC 后端                         -> msvc_atomic::is_lock_free_size<尺寸>
+ *   * SYNC 后端                         -> 1（<=指针宽度，__sync RMW 恒无锁；
+ *                                          宽于指针的已在 selected_backend 降级 LOCK）
+ * 该判据与 selected_backend / ATOMIC_*_LOCK_FREE 宏同源，三者保持一致。
+ */
+template <typename T>
+struct lock_free_check
+{
+#if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
+	enum
+	{
+		value = (static_cast<int>(selected_backend<T>::value)
+		             == static_cast<int>(atomic_backend_lock))
+		            ? 0
+		            : (CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0)
+	};
+#elif CXX14_ATOMIC_USE_MSVC
+	enum { value = msvc_atomic::is_lock_free_size<sizeof(T)>::value };
+#else
+	enum
+	{
+		value = (static_cast<int>(selected_backend<T>::value)
+		             == static_cast<int>(atomic_backend_lock))
+		            ? 0
+		            : 1
+	};
 #endif
 };
 
@@ -532,6 +603,18 @@ struct atomic_ops<atomic_backend_atomic, T>
 	{
 		return CXX14_ATOMIC_RAW_FETCH_XOR(address, value, __ATOMIC_SEQ_CST);
 	}
+
+	/* BUG-atomic-001 修复：GCC 6.4 原文 operator++/--/+=/-= 直接使用
+	 * __atomic_add_fetch/__atomic_sub_fetch（返回值=新值、二补回绕无 UB）。 */
+	static T add_fetch(T* address, T value)
+	{
+		return CXX14_ATOMIC_RAW_ADD_FETCH(address, value, __ATOMIC_SEQ_CST);
+	}
+
+	static T sub_fetch(T* address, T value)
+	{
+		return CXX14_ATOMIC_RAW_SUB_FETCH(address, value, __ATOMIC_SEQ_CST);
+	}
 };
 #endif // CXX14_ATOMIC_USE_BUILTINS
 
@@ -540,10 +623,16 @@ struct atomic_ops<atomic_backend_atomic, T>
 template <typename T>
 struct atomic_ops<atomic_backend_sync, T>
 {
+	/* BUG-atomic-004 修复：__sync_* 没有原子 load/store，原先用普通读写冒充，
+	 * 与并发 RMW 构成 C++ 数据竞争（TSAN 报 race，形式 UB）。改为：
+	 *   load  = CAS(p, 0, 0) 的返回值（__sync_val_compare_and_swap 无论是否交换
+	 *           都原子返回旧值，是标准的“CAS 读”）；
+	 *   store = CAS 循环（把当前值 CAS 成新值），全程原子。 */
 	static T load(const T* address)
 	{
 		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
-		T value = *address;
+		T value = CXX14_ATOMIC_RAW_SYNC_LOAD(const_cast<T*>(address),
+		                                     static_cast<T>(0));
 		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return value;
 	}
@@ -551,7 +640,11 @@ struct atomic_ops<atomic_backend_sync, T>
 	static void store(T* address, T value)
 	{
 		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
-		*address = value;
+		T expected = load(address);
+		while (!compare_exchange(address, expected, value))
+		{
+			// compare_exchange 失败时已把最新值写回 expected，直接重试。
+		}
 		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 	}
 
@@ -615,6 +708,24 @@ struct atomic_ops<atomic_backend_sync, T>
 		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
 		return old;
 	}
+
+	/* BUG-atomic-001 修复：__sync_add_and_fetch/__sync_sub_and_fetch 内建
+	 * 返回值=新值、二补回绕无 UB，供 operator++/--/+=/-= 使用。 */
+	static T add_fetch(T* address, T value)
+	{
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T nv = CXX14_ATOMIC_RAW_SYNC_ADD_AND_FETCH(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		return nv;
+	}
+
+	static T sub_fetch(T* address, T value)
+	{
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		T nv = CXX14_ATOMIC_RAW_SYNC_SUB_AND_FETCH(address, value);
+		CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+		return nv;
+	}
 };
 #endif // CXX14_ATOMIC_USE_SYNC
 
@@ -670,6 +781,20 @@ struct atomic_ops<atomic_backend_msvc, T>
 	{
 		return _Ops::fetch_xor(address, value);
 	}
+
+	/* BUG-atomic-001 修复：MSVC 后端无 *_and_fetch 原语，用 fetch_* 的旧值 +
+	 * 无符号回绕辅助函数计算新值（不再触发 C++ 有符号溢出 UB）。 */
+	static T add_fetch(T* address, T value)
+	{
+		T old = _Ops::fetch_add(address, value);
+		return atomic_wrap_add(old, value);
+	}
+
+	static T sub_fetch(T* address, T value)
+	{
+		T old = _Ops::fetch_sub(address, value);
+		return atomic_wrap_sub(old, value);
+	}
 };
 #endif // CXX14_ATOMIC_USE_MSVC
 
@@ -714,11 +839,14 @@ struct atomic_ops<atomic_backend_lock, T>
 		return false;
 	}
 
+	/* BUG-atomic-001 修复：原实现用 C++ 有符号加法 old + value，在 INT_MAX /
+	 * INT_MIN 处是 signed overflow UB；改用无符号回绕辅助函数（结果与 std 的
+	 * 二补回绕一致）。 */
 	static T fetch_add(T* address, T value)
 	{
 		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
-		*address = static_cast<T>(old + value);
+		*address = atomic_wrap_add(old, value);
 		return old;
 	}
 
@@ -726,7 +854,7 @@ struct atomic_ops<atomic_backend_lock, T>
 	{
 		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
 		T old = *address;
-		*address = static_cast<T>(old - value);
+		*address = atomic_wrap_sub(old, value);
 		return old;
 	}
 
@@ -752,6 +880,21 @@ struct atomic_ops<atomic_backend_lock, T>
 		T old = *address;
 		*address = static_cast<T>(old ^ value);
 		return old;
+	}
+
+	/* BUG-atomic-001 修复：供 operator++/--/+=/-= 使用的新值原语（无有符号 UB）。 */
+	static T add_fetch(T* address, T value)
+	{
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
+		*address = atomic_wrap_add(*address, value);
+		return *address;
+	}
+
+	static T sub_fetch(T* address, T value)
+	{
+		CXX14_ATOMIC_LOCK_GUARD<spinlock> guard(mutex_for(address));
+		*address = atomic_wrap_sub(*address, value);
+		return *address;
 	}
 };
 
@@ -921,9 +1064,10 @@ CXX14_ATOMIC_RAW_ADD_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
-  return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_add(
-             const_cast<_Tp*>(__p), __v)
-         + __v;
+  /* BUG-atomic-001 修复：fetch_add 的旧值 + __v 是 C++ 有符号加法（溢出 UB）；
+   * 改走各后端的 add_fetch（返回值=新值、二补回绕无 UB）。 */
+  return atomic_ops<selected_backend<_Tp>::value, _Tp>::add_fetch(
+      const_cast<_Tp*>(__p), __v);
 }
 
 template <typename _PTp>
@@ -932,9 +1076,9 @@ CXX14_ATOMIC_RAW_SUB_FETCH(_PTp* __p, typename remove_cv<_PTp>::type __v, int __
 {
   (void)__order;
   typedef typename remove_cv<_PTp>::type _Tp;
-  return atomic_ops<selected_backend<_Tp>::value, _Tp>::fetch_sub(
-             const_cast<_Tp*>(__p), __v)
-         - __v;
+  /* BUG-atomic-001 修复：同 ADD_FETCH，改为 sub_fetch（无有符号 UB）。 */
+  return atomic_ops<selected_backend<_Tp>::value, _Tp>::sub_fetch(
+      const_cast<_Tp*>(__p), __v);
 }
 
 template <typename _PTp>
@@ -1048,6 +1192,108 @@ using namespace detail::atomic_builtin_shim;
         (__p), (__e), (__d), (__w), (__s), (__f))
 #endif
 
+  /* ======================================================================
+   * 5b. 指针原子 fetch 操作的按后端分派（BUG-atomic-005 修复）
+   *
+   * GCC 6.4 原文的指针特化直接用 __atomic_fetch_add/... 内建；本库在
+   * -DCXX14_FORCE_LOCK_BACKEND / _FORCE_SYNC_BACKEND 下必须让 atomic<T*> 也走
+   * 选中的后端，否则三后端矩阵对指针是假覆盖（is_lock_free() 报 false 但操作
+   * 仍是 __atomic_* 内建）。分派规则：
+   *   * ATOMIC / MSVC 后端：沿用 GCC 6.4 原文的内建路径（第二参数是“字节
+   *     偏移”，与 _M_type_size 配套，保持与原实现逐字一致）；
+   *   * SYNC / LOCK 后端：CAS 循环 + 元素指针算术（每次重试重算目标地址；
+   *     fetch_* 返回旧值、add_fetch/sub_fetch 返回新值，契约与 std 一致）。
+   * 完整性检查仍由调用点 _M_type_size(__d) 的 static_check 保证：void / 函数 /
+   * 不完整类型指针的算术照旧编译失败（负向用例不变）。
+   * ====================================================================== */
+  template <typename _P, int _Backend>
+  struct atomic_pointer_ops
+  {
+    typedef detail::atomic_ops<_Backend, _P> _Ops;
+
+    static _P fetch_add(_P* __p, ptrdiff_t __d, ptrdiff_t)
+    {
+      _P __old = _Ops::load(__p);
+      for (;;)
+	{
+	  _P __new = __old + __d;
+	  if (_Ops::compare_exchange(__p, __old, __new))
+	    return __old;
+	}
+    }
+
+    static _P fetch_sub(_P* __p, ptrdiff_t __d, ptrdiff_t)
+    {
+      _P __old = _Ops::load(__p);
+      for (;;)
+	{
+	  _P __new = __old - __d;
+	  if (_Ops::compare_exchange(__p, __old, __new))
+	    return __old;
+	}
+    }
+
+    static _P add_fetch(_P* __p, ptrdiff_t __d, ptrdiff_t)
+    {
+      _P __old = _Ops::load(__p);
+      for (;;)
+	{
+	  _P __new = __old + __d;
+	  if (_Ops::compare_exchange(__p, __old, __new))
+	    return __new;
+	}
+    }
+
+    static _P sub_fetch(_P* __p, ptrdiff_t __d, ptrdiff_t)
+    {
+      _P __old = _Ops::load(__p);
+      for (;;)
+	{
+	  _P __new = __old - __d;
+	  if (_Ops::compare_exchange(__p, __old, __new))
+	    return __new;
+	}
+    }
+  };
+
+#if CXX14_ATOMIC_USE_BUILTINS
+  template <typename _P>
+  struct atomic_pointer_ops<_P, detail::atomic_backend_atomic>
+  {
+    static _P fetch_add(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_FETCH_ADD(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P fetch_sub(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_FETCH_SUB(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P add_fetch(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_ADD_FETCH(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P sub_fetch(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_SUB_FETCH(__p, __bytes, __ATOMIC_SEQ_CST); }
+  };
+#endif
+
+#if CXX14_ATOMIC_USE_MSVC
+  /* MSVC 无 __atomic_*：无内建 shim 已把同名函数路由到 msvc_atomic（第二参数
+   * 同样是字节偏移），保持与迁移前一致的实现路径。 */
+  template <typename _P>
+  struct atomic_pointer_ops<_P, detail::atomic_backend_msvc>
+  {
+    static _P fetch_add(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_FETCH_ADD(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P fetch_sub(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_FETCH_SUB(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P add_fetch(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_ADD_FETCH(__p, __bytes, __ATOMIC_SEQ_CST); }
+
+    static _P sub_fetch(_P* __p, ptrdiff_t, ptrdiff_t __bytes)
+    { return CXX14_ATOMIC_RAW_SUB_FETCH(__p, __bytes, __ATOMIC_SEQ_CST); }
+  };
+#endif
+
   // C 类不提供：kill_dependency 只配合 memory_order_consume 有意义（consume
   // 不提供，见 docs/cxx14模拟-04-并发套件.md §3）；D 类不提供：ATOMIC_VAR_INIT
   // 与 atomic_init（C++20 移除）。负向用例 neg_atomic_* 固化「不存在」。
@@ -1073,6 +1319,63 @@ using namespace detail::atomic_builtin_shim;
 #else
     typedef unsigned char CXX14_ATOMIC_FLAG_DATA_TYPE;
 #endif
+
+  namespace detail
+  {
+  /* BUG-atomic-005 修复：atomic_flag 也必须按“选中后端”分派。
+   * 原实现无条件调用 __atomic_test_and_set/__atomic_clear（能力宏判定），
+   * -DCXX14_FORCE_LOCK_BACKEND 下锁池不接管 → 三后端矩阵对 atomic_flag 是
+   * 假覆盖。这里按 CXX14_ATOMIC_BACKEND 选择与整型原子一致的实现：
+   *   LOCK  -> atomic_ops<lock>（自旋锁池，非原子机器码）
+   *   SYNC  -> __sync_lock_test_and_set / __sync_lock_release（+ 全栅栏）
+   *   MSVC  -> msvc_atomic::flag_test_and_set/flag_clear
+   *   ATOMIC-> __atomic_test_and_set/__atomic_clear（GCC 原文路径）
+   * 真值统一取 __GCC_ATOMIC_TEST_AND_SET_TRUEVAL（目标可能不是 1）。 */
+  template <typename _FlagDataT>
+  inline bool
+  atomic_flag_test_and_set_impl(_FlagDataT* __p)
+  {
+#if CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK
+    typedef atomic_ops<atomic_backend_lock, _FlagDataT> _Ops;
+    return _Ops::exchange(__p,
+                          static_cast<_FlagDataT>(
+                              __GCC_ATOMIC_TEST_AND_SET_TRUEVAL))
+           != static_cast<_FlagDataT>(0);
+#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+    /* 用 unsigned char* 访问等待字：__sync 内建对 bool 的 1 字节支持允许，
+     * 但按字节访问与“set 值可为 2”的目标语义更贴合。 */
+    unsigned char* __q = reinterpret_cast<unsigned char*>(__p);
+    CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+    unsigned char __old = CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(
+        __q, static_cast<unsigned char>(__GCC_ATOMIC_TEST_AND_SET_TRUEVAL));
+    CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+    return __old != 0;
+#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC
+    return msvc_atomic::flag_test_and_set(__p);
+#else
+    return CXX14_ATOMIC_RAW_TEST_AND_SET(__p, __ATOMIC_SEQ_CST);
+#endif
+  }
+
+  template <typename _FlagDataT>
+  inline void
+  atomic_flag_clear_impl(_FlagDataT* __p)
+  {
+#if CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK
+    typedef atomic_ops<atomic_backend_lock, _FlagDataT> _Ops;
+    _Ops::store(__p, static_cast<_FlagDataT>(0));
+#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+    unsigned char* __q = reinterpret_cast<unsigned char*>(__p);
+    CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+    CXX14_ATOMIC_RAW_SYNC_LOCK_RELEASE(__q);
+    CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
+#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC
+    msvc_atomic::flag_clear(__p);
+#else
+    CXX14_ATOMIC_RAW_CLEAR(__p, __ATOMIC_SEQ_CST);
+#endif
+  }
+  } // namespace detail
 
   /**
    * @brief Base type for atomic_flag.
@@ -1104,15 +1407,14 @@ using namespace detail::atomic_builtin_shim;
     CXX14_ALWAYS_INLINE bool
     test_and_set() noexcept
     {
-      return CXX14_ATOMIC_RAW_TEST_AND_SET (&_M_i, __ATOMIC_SEQ_CST);
+      return detail::atomic_flag_test_and_set_impl(&_M_i);
     }
 
 
     CXX14_ALWAYS_INLINE void
     clear() noexcept
     {
-
-      CXX14_ATOMIC_RAW_CLEAR (&_M_i, __ATOMIC_SEQ_CST);
+      detail::atomic_flag_clear_impl(&_M_i);
     }
 
 
@@ -1198,24 +1500,27 @@ using namespace detail::atomic_builtin_shim;
       { return fetch_sub(1); }
 
 
+      /* BUG-atomic-001 修复：GCC 6.4 原文即 __atomic_add_fetch/__atomic_sub_fetch
+       * （返回值=新值）。原移植写成 fetch_* + 运算，在 INT_MAX/MIN 触发 C++ 层
+       * signed overflow UB（三后端都一样）；改用 add_fetch/sub_fetch 原语。 */
       __int_type
       operator++() noexcept
-      { return (_M_ops::fetch_add(&_M_i, 1) + 1); }
+      { return _M_ops::add_fetch(&_M_i, 1); }
 
 
       __int_type
       operator--() noexcept
-      { return (_M_ops::fetch_sub(&_M_i, 1) - 1); }
+      { return _M_ops::sub_fetch(&_M_i, 1); }
 
 
       __int_type
       operator+=(__int_type __i) noexcept
-      { return (_M_ops::fetch_add(&_M_i, __i) + __i); }
+      { return _M_ops::add_fetch(&_M_i, __i); }
 
 
       __int_type
       operator-=(__int_type __i) noexcept
-      { return (_M_ops::fetch_sub(&_M_i, __i) - __i); }
+      { return _M_ops::sub_fetch(&_M_i, __i); }
 
 
       __int_type
@@ -1236,10 +1541,9 @@ using namespace detail::atomic_builtin_shim;
       bool
       is_lock_free() const noexcept
       {
-return static_cast<int>(detail::selected_backend<__int_type>::value)
-	           != static_cast<int>(detail::atomic_backend_lock)
-	       && CXX14_ATOMIC_RAW_IS_LOCK_FREE(sizeof(_M_i),
-	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_i)));
+	/* BUG-atomic-002 修复：改用编译期判据（与 selected_backend /
+	 * ATOMIC_*_LOCK_FREE 同源），避免 32 位 8 字节原子链接 libatomic。 */
+	return detail::lock_free_check<__int_type>::value != 0;
       }
 
 
@@ -1324,6 +1628,18 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
     private:
       typedef _PTp* 	__pointer_type;
 
+      /* BUG-atomic-005 修复：load/store/exchange/CAS 也经“选中后端”分派
+       * （原实现无条件走 CXX14_ATOMIC_RAW_* 内建，FORCE_LOCK/FORCE_SYNC 下
+       * 指针原子不接管，三后端矩阵假覆盖且 is_lock_free() 与实现相反）。
+       * fetch_* / ++ / -- / += / -= 另见 atomic_pointer_ops（锁/sync 用 CAS
+       * 循环 + 元素指针算术；atomic/MSVC 保持 GCC 6.4 原文内建路径）。 */
+      typedef detail::atomic_ops<
+	  detail::selected_backend<__pointer_type>::value,
+	  __pointer_type> _M_ops;
+      typedef atomic_pointer_ops<
+	  __pointer_type,
+	  detail::selected_backend<__pointer_type>::value> _M_fetch_ops;
+
       __pointer_type 	_M_p;
 
       // Factored out to facilitate explicit specialization.
@@ -1375,59 +1691,50 @@ return static_cast<int>(detail::selected_backend<__int_type>::value)
 
       __pointer_type
       operator++() noexcept
-      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_p, _M_type_size(1),
-				  __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::add_fetch(&_M_p, 1, _M_type_size(1)); }
 
 
       __pointer_type
       operator--() noexcept
-      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_p, _M_type_size(1),
-				  __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::sub_fetch(&_M_p, 1, _M_type_size(1)); }
 
 
       __pointer_type
       operator+=(ptrdiff_t __d) noexcept
-      { return CXX14_ATOMIC_RAW_ADD_FETCH(&_M_p, _M_type_size(__d),
-				  __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::add_fetch(&_M_p, __d, _M_type_size(__d)); }
 
 
       __pointer_type
       operator-=(ptrdiff_t __d) noexcept
-      { return CXX14_ATOMIC_RAW_SUB_FETCH(&_M_p, _M_type_size(__d),
-				  __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::sub_fetch(&_M_p, __d, _M_type_size(__d)); }
 
 
       bool
       is_lock_free() const noexcept
       {
-return static_cast<int>(detail::selected_backend<__pointer_type>::value)
-	           != static_cast<int>(detail::atomic_backend_lock)
-	       && CXX14_ATOMIC_RAW_IS_LOCK_FREE(sizeof(_M_p),
-	           reinterpret_cast<void *>(-CXX14_DETAIL_ALIGNOF(_M_p)));
+	/* BUG-atomic-002 修复：同整型基类，改编译期判据。 */
+	return detail::lock_free_check<__pointer_type>::value != 0;
       }
 
 
       CXX14_ALWAYS_INLINE void
       store(__pointer_type __p) noexcept
       {
-
-
-	CXX14_ATOMIC_RAW_STORE_N(&_M_p, __p, __ATOMIC_SEQ_CST);
+	_M_ops::store(&_M_p, __p);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       load() const noexcept
       {
-
-	return CXX14_ATOMIC_RAW_LOAD_N(&_M_p, __ATOMIC_SEQ_CST);
+	return _M_ops::load(&_M_p);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       exchange(__pointer_type __p) noexcept
       {
-	return CXX14_ATOMIC_RAW_EXCHANGE_N(&_M_p, __p, __ATOMIC_SEQ_CST);
+	return _M_ops::exchange(&_M_p, __p);
       }
 
 
@@ -1435,19 +1742,18 @@ return static_cast<int>(detail::selected_backend<__pointer_type>::value)
       CXX14_ALWAYS_INLINE bool
       compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
       {
-
-	return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(&_M_p, &__p1, __p2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return _M_ops::compare_exchange(&_M_p, __p1, __p2);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       fetch_add(ptrdiff_t __d) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_ADD(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::fetch_add(&_M_p, __d, _M_type_size(__d)); }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
       fetch_sub(ptrdiff_t __d) noexcept
-      { return CXX14_ATOMIC_RAW_FETCH_SUB(&_M_p, _M_type_size(__d), __ATOMIC_SEQ_CST); }
+      { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
     };
 
@@ -2293,5 +2599,13 @@ using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
 
 } // namespace atomic_contract
 } // namespace cxx14
+
+/* BUG-atomic-003 修复：恢复包含本头之前的宿主 __glibcxx_assert 定义（见上方
+ * push_macro），避免把本头的 sizeof 空断言泄漏到包含方 TU。 */
+#ifdef CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT
+# undef __glibcxx_assert
+# pragma pop_macro("__glibcxx_assert")
+# undef CXX14_ATOMIC_HAS_PUSHED_GLIBCXX_ASSERT
+#endif
 
 #endif // CXX14_ATOMIC_HPP

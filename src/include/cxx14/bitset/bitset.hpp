@@ -127,7 +127,26 @@ struct __check_position<0>
 
       _Base_bitset(detail::uint64_t __val)
       : _M_w()
-      { _M_w[0] = _WordT(__val); }
+      {
+	_M_w[0] = _WordT(__val);
+	// BUG-BITSET-001 修复：GCC 6.4 的 C++14 分支在
+	// __SIZEOF_LONG_LONG__ > __SIZEOF_LONG__ 时把 __val 的高半字写入
+	// _M_w[1]；C++98 移植必须保持同一语义，否则 32 位 unsigned long 平台
+	// （Windows LLP64 / Linux -m32）上 bitset<N≥33>(64 位值) 会静默丢弃
+	// 32..63 位。LP64 上 __dw 恒为 false、该分支不求值；移位量经函数形参
+	// 传递（非整型常量表达式），避免 LP64 上把 `>> 64` 折叠成常量移位而
+	// 触发 -Wshift-count-overflow 或产生 UB。
+	_S_init_hi_word(_M_w, __val, CXX14_BITSET_BITS_PER_WORD,
+			sizeof(detail::uint64_t) > sizeof(unsigned long));
+      }
+
+      static void
+      _S_init_hi_word(_WordT* __w, detail::uint64_t __val,
+		      size_t __shift, bool __dw)
+      {
+	if (__dw)
+	  __w[1] = _WordT(__val >> __shift);
+      }
 
       static  size_t
       _S_whichword(size_t __pos) 
@@ -1472,8 +1491,10 @@ struct __check_position<0>
 	       bitset<_Nb>& __x)
     {
       // GCC 原文用 __catch/__cxxabiv1::__forced_unwind/__ios_base 等 libstdc++
-      // 内部设施；C++98 词汇替换为公共流接口（行为：读 _Nb 个 0/1 字符、
-      // 非 0/1 时 setstate(failbit)，与 GCC 语义一致）。
+      // 内部设施；C++98 词汇替换为公共流接口（行为：提取至多 _Nb 个 0/1
+      // 字符；遇非 0/1 字符时只终止提取、字符留在流中，不置 failbit；
+      // 仅当"一个字符都没提取到"时才由末尾 __tmp.empty() && _Nb 置 failbit
+      // —— 与 C++14 [bitset.operators] 及 GCC 6.4 实现一致）。
       typedef ::std::basic_string<_CharT, _Traits> __string_type;
       typedef typename __string_type::size_type __size_type;
       typedef typename _Traits::int_type __int_type;
@@ -1505,7 +1526,9 @@ struct __check_position<0>
 		    }
 		  else
 		    {
-		      __state |= ::std::ios_base::failbit;
+		      // BUG-BITSET-002 修复：非 0/1 字符只终止提取（不消费、
+		      // 不置 failbit）；failbit 仅在"一个字符都没提取到"时由
+		      // 后面的 __tmp.empty() && _Nb 统一设置（GCC 6.4 语义）。
 		      break;
 		    }
 		}
@@ -1568,5 +1591,11 @@ template<>
   };
 
 } // namespace cxx14
+
+// BUG-BITSET-003 修复：内部宏在头末尾清理（GCC 6.4 原文同样 #undef 这 3 个宏），
+// 避免泄漏到包含本头的用户 TU 的预处理命名空间。
+#undef CXX14_BITSET_WORDS
+#undef CXX14_BITSET_BITS_PER_WORD
+#undef CXX14_BITSET_BITS_PER_ULL
 
 #endif // _CXX14_BITSET_BITSET_HPP

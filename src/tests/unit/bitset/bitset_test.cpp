@@ -42,6 +42,30 @@ static void diff_ctor_ulong(unsigned long v)
     }
 }
 
+// BUG-BITSET-001 回归：64 位载体构造必须逐位保留（32 位 unsigned long 平台——
+// Windows LLP64 / Linux -m32——曾静默丢弃 32..63 位）。这里用"位 i == 值第 i 位"
+// 的绝对值断言（不依赖 C++98 宿主 std::bitset 是否有 64 位构造），修前在 -m32
+// 上必失败。
+template <std::size_t N>
+static void expect_u64_ctor(cxx14::detail::uint64_t v)
+{
+  cxx14::bitset<N> c(v);
+  std::size_t cnt = 0;
+  for (std::size_t i = 0; i < N; ++i)
+    {
+      bool bit = (i < 64) && (((v >> i) & 1) != 0);
+      EXPECT_EQ(c.test(i), bit) << "bit " << i;
+      if (bit) ++cnt;
+    }
+  EXPECT_EQ(c.count(), cnt);
+  EXPECT_EQ(c.size(), std::size_t(N));
+  // N<=128 时只有低 64 位可能非零：to_ullong 必须等于输入值的截断
+  cxx14::detail::uint64_t expect = v;
+  if (N < 64)
+    expect = v & ((cxx14::detail::uint64_t(1) << N) - 1);
+  EXPECT_EQ(c.to_ullong(), expect);
+}
+
 template <std::size_t N>
 static void diff_ops(const std::bitset<N>& s, const cxx14::bitset<N>& c)
 {
@@ -80,7 +104,7 @@ TEST(Bitset, bitset_basic)
   EXPECT_TRUE(b2.any());
   EXPECT_TRUE(!b2.none());
 
-  cxx14::bitset<8> b3(cxx14::detail::uint64_t(0xF0));  // 64 位载体（高字截断）
+  cxx14::bitset<8> b3(cxx14::detail::uint64_t(0xF0));  // 64 位载体（值按 N 位截断）
   EXPECT_EQ(b3.to_ulong(), 0xF0UL);
   EXPECT_EQ(b3.to_ullong(), cxx14::detail::uint64_t(0xF0));
 
@@ -117,6 +141,29 @@ TEST(Bitset, bitset_basic)
   // 触发 -Wlong-long/-Woverflow；~0UL 表示"unsigned long 全 1"，语义等价。
   diff_ctor_ulong<64>(~0UL);
   diff_ctor_ulong<1>(1);
+
+  // BUG-BITSET-001 回归（绝对值断言，LP64 与 ILP32/LLP64 必须一致）
+  {
+    const cxx14::detail::uint64_t bit32 =
+        (cxx14::detail::uint64_t(0x1UL) << 32) | cxx14::detail::uint64_t(0x9ABCDEF0UL);
+    expect_u64_ctor<33>(bit32);   // 边界：第 32 位（第二个字最低位）
+    expect_u64_ctor<64>(bit32);
+    expect_u64_ctor<65>(bit32);
+    expect_u64_ctor<100>(bit32);
+
+    const cxx14::detail::uint64_t mixed =
+        (cxx14::detail::uint64_t(0x12345678UL) << 32) | cxx14::detail::uint64_t(0x9ABCDEF0UL);
+    expect_u64_ctor<64>(mixed);
+    expect_u64_ctor<65>(mixed);
+    expect_u64_ctor<100>(mixed);
+    expect_u64_ctor<128>(mixed);
+
+    const cxx14::detail::uint64_t all = ~cxx14::detail::uint64_t(0);
+    expect_u64_ctor<33>(all);
+    expect_u64_ctor<64>(all);
+    expect_u64_ctor<65>(all);
+    expect_u64_ctor<100>(all);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -267,10 +314,12 @@ TEST(Bitset, bitset_string_io)
   std::bitset<4> sib3;
   sin3 >> sib3;
   EXPECT_EQ(sib3.to_string(), ib3.to_string());
-  // 宿主 g++ 4.4 的 std::bitset 对非法字符不置 failbit（不符合 C++14
-  // [bitset.operators]，GCC 6.4 源是置 failbit）；本库按 GCC 6.4 源码行为断言，
-  // 不与 g++4.4 std 差分该位。
-  EXPECT_TRUE(in3.fail());  // 非 0/1 字符 → failbit
+  // BUG-BITSET-002（已修）：C++14 [bitset.operators] 与 GCC 6.4 实现语义——
+  // 提取到部分位后遇到非 0/1 字符只终止提取、字符留在流中，**不置 failbit**；
+  // 仅当"一个字符都没提取到"时才置 failbit。
+  EXPECT_FALSE(in3.fail());
+  EXPECT_EQ(sin3.fail(), in3.fail());   // 与宿主 std::bitset 差分
+  EXPECT_EQ(sin3.eof(), in3.eof());
 
   // 与 std:: 流行为差分
   std::istringstream sin("10101010");

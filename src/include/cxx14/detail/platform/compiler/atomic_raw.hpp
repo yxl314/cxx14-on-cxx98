@@ -62,6 +62,15 @@
     __sync_fetch_and_or((__p), (__v))
 # define CXX14_ATOMIC_RAW_SYNC_FETCH_XOR(__p, __v) \
     __sync_fetch_and_xor((__p), (__v))
+/* BUG-atomic-001/004 修复：__sync_* 无原子 load/store；用“CAS 读回当前值”的
+ * 标准手法实现原子 load（expected/desired 传同一值，返回的必是原子读到的旧值），
+ * 以及 add/sub_and_fetch 内建（二补回绕、无 C++ 有符号 UB）。 */
+# define CXX14_ATOMIC_RAW_SYNC_LOAD(__p, __zero) \
+    __sync_val_compare_and_swap((__p), (__zero), (__zero))
+# define CXX14_ATOMIC_RAW_SYNC_ADD_AND_FETCH(__p, __v) \
+    __sync_add_and_fetch((__p), (__v))
+# define CXX14_ATOMIC_RAW_SYNC_SUB_AND_FETCH(__p, __v) \
+    __sync_sub_and_fetch((__p), (__v))
 # define CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(__p, __v) \
     __sync_lock_test_and_set((__p), (__v))
 # define CXX14_ATOMIC_RAW_SYNC_LOCK_RELEASE(__p) \
