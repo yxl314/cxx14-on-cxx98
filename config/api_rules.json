@@ -7,7 +7,8 @@
     "  命中不在 owner_paths 即违规。",
     "platforms：规则只在列出的平台可被 AST 覆盖（posix/windows）；当前平台未覆盖时判 FAIL，",
     "  不得因“AST 看不到”而 PASS——Windows-only 规则必须由 Windows job 实际执行同一规则集。",
-    "queries 是 clang-query matcher；每个 matcher 对每个 probe TU 各跑一次。"
+    "queries 是 clang-query matcher；每个 matcher 对每个 probe TU 各跑一次。",
+    "宏展开归因：clang AST 的 expanded-from 位置落在 owner_paths 时按 owner 命中计（合法平台收口宏，如 CXX14_BUILTIN_ABORT()）；直接在非 owner 位置写 raw 调用/非 owner 宏展开仍违规，这是语义归因而非文件白名单。"
   ],
   "compile": {
     "std": "c++98",
@@ -94,7 +95,7 @@
     {
       "id": "raw_builtin_abort",
       "symbol": "__builtin_abort",
-      "reason": "编译器内建必须经 CXX14_BUILTIN_ABORT() 收口；直接调用即违规（宏展开位置同样计入，必须修到调用点）",
+      "reason": "编译器内建必须经平台收口宏（如 CXX14_BUILTIN_ABORT()）调用；直接调用或非平台 owner 宏展开即违规（平台宏展开归属按 AST expanded-from 位置判定）",
       "owner_paths": [
         "cxx14/detail/platform/compiler/builtins.hpp"
       ],

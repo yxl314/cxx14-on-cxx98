@@ -11,6 +11,10 @@ std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 
   * 所有权按**路径规则**表达：rule.owner_paths 是该底层 API 唯一允许出现的目录
     子树（例如 detail/platform/os/**），不是 per-file 例外；命中不在 owner_paths
     即违规，门禁退出码非 0。
+  * 宏展开归因：clang AST 的 `expanded from macro` 位置落在规则的 owner_paths
+    时，该命中按 owner 命中计（合法平台收口宏，例如 CXX14_BUILTIN_ABORT()）；
+    直接在非 owner 位置写 raw 调用/非 owner 宏展开仍违规。这是语义归因，不是
+    文件白名单/豁免。
   * platform 限定的规则（如 Win32 符号）必须由对应平台 job 覆盖；当前平台 AST
     看不到时判 **未覆盖 = FAIL**，绝不 PASS。
   * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
@@ -233,7 +237,11 @@ def windows_preflight(clang_query, extra_args):
 # ---------------------------------------------------------------------------
 def run_query(clang_query, probe, include_dir, matcher,
               extra_args=None):
-    """执行一条 matcher，返回 [(abs_path, line, col)]。"""
+    """执行一条 matcher，返回 [(abs_path, line, col, expansions)]。
+
+    expansions = [(abs_path, line, col, macro_name), ...]，来自 clang-query 的
+    `note: expanded from macro '...'` 行；用于判断合法平台收口宏的展开归属。
+    """
     cmd = [clang_query, "-c", "match " + matcher, probe, "--",
            "-std=c++98", "-I", include_dir, "-fsyntax-only"]
     if extra_args:
@@ -249,21 +257,49 @@ def run_query(clang_query, probe, include_dir, matcher,
         return []
     text = out.decode("utf-8", "replace")
     hits = []
+    cur = None
+
+    def flush():
+        if cur is not None:
+            hits.append(tuple(cur))
+
     for line in text.splitlines():
+        if line.startswith("Match #"):
+            flush()
+            cur = None
+            continue
         # 形如 "include/cxx14/x.hpp:12:3: note: "root" binds here"
         idx = line.find(': note: "root" binds here')
-        if idx < 0:
+        if idx >= 0:
+            flush()
+            cur = None
+            head = line[:idx]
+            parts = head.rsplit(":", 2)
+            if len(parts) != 3:
+                continue
+            path, lineno, col = parts
+            if not lineno.isdigit() or not col.isdigit():
+                continue
+            cur = [path, int(lineno), int(col), []]
+            continue
+        # 形如 ".../builtins.hpp:143:32: note: expanded from macro 'X'"
+        idx = line.find(": note: expanded from macro '")
+        if idx < 0 or cur is None:
             continue
         head = line[:idx]
         parts = head.rsplit(":", 2)
         if len(parts) != 3:
             continue
-        path, lineno, col = parts
-        if not lineno.isdigit() or not col.isdigit():
+        epath, eline, ecol = parts
+        if not eline.isdigit() or not ecol.isdigit():
             continue
-        if path.startswith("Match #"):
-            continue
-        hits.append((path, int(lineno), int(col)))
+        macro = ""
+        q1 = line.find("'", idx)
+        q2 = line.find("'", q1 + 1) if q1 >= 0 else -1
+        if q1 >= 0 and q2 > q1:
+            macro = line[q1 + 1:q2]
+        cur[3].append((epath, int(eline), int(ecol), macro))
+    flush()
     return hits
 
 
@@ -321,10 +357,24 @@ def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
                                      query["matcher"], extra_args)
                 except SystemExit:
                     raise
-                for path, lineno, col in hits:
+                owners = rule.get("owner_paths", [])
+                def is_owned(rel):
+                    return any(rel.startswith(p) for p in owners)
+                for path, lineno, col, expansions in hits:
                     kind, rel = normalize_hit(path, cwd, include_dir, probes)
                     if kind == "other":
                         continue
+                    exps = []
+                    for epath, eline, ecol, macro in expansions:
+                        ekind, erel = normalize_hit(epath, cwd, include_dir,
+                                                    probes)
+                        if ekind in ("include", "probe"):
+                            exps.append({"file": erel, "line": eline,
+                                         "col": ecol, "macro": macro,
+                                         "owned": is_owned(erel)})
+                    # 归属：root 在 owner_paths，或其合法平台收口宏定义也在
+                    # owner_paths（AST 证明 raw 调用来自平台宏展开）。
+                    owned = is_owned(rel) or any(e["owned"] for e in exps)
                     results.append({
                         "rule": rule["id"],
                         "query": query.get("label", ""),
@@ -333,8 +383,8 @@ def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
                         "file": rel,
                         "line": lineno,
                         "col": col,
-                        "owned": any(rel.startswith(p)
-                                     for p in rule.get("owner_paths", [])),
+                        "owned": owned,
+                        "expansions": exps,
                         "reason": rule.get("reason", ""),
                     })
     # 去重：同一规则 + 文件 + 行 + 列 + probe（不同 query 可能重复命中）
@@ -459,12 +509,14 @@ def selftest(clang_query, verbose=False):
            "int cxx14_selftest_anchor();\n")
     _write(os.path.join(inc, "cxx14/detail/platform/os/fake_clock.hpp"),
            "extern \"C\" int gettimeofday(void *, void *);\n"
-           "inline void fake_allowed_clock() { (void)::gettimeofday(0, 0); }\n")
+           "#define CXX14_FAKE_PLATFORM_CLOCK() (void)::gettimeofday(0, 0)\n"
+           "inline void fake_allowed_clock() { CXX14_FAKE_PLATFORM_CLOCK(); }\n")
     probe = os.path.join(tmp, "probe_selftest.cpp")
     _write(probe,
            "#include <cxx14/cxx14.hpp>\n"
            "extern \"C\" int gettimeofday(void *, void *);\n"
-           "void bad_clock() { (void)::gettimeofday(0, 0); }\n")
+           "void bad_clock() { (void)::gettimeofday(0, 0); }\n"
+           "void macro_clock() { CXX14_FAKE_PLATFORM_CLOCK(); }\n")
     rules = {
         "version": 1,
         "rules": [
@@ -499,9 +551,19 @@ def selftest(clang_query, verbose=False):
          "--platform", "windows"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     win_text = win_proc.stdout.decode("utf-8", "replace")
+    macro_owned = [h for h in hits
+                   if h["owned"] and h.get("expansions")]
+    probe_macro = [h for h in hits
+                   if h["kind"] == "probe" and h.get("expansions")]
+    direct_bad = [h for h in violations
+                  if h["kind"] == "probe" and not h.get("expansions")]
     cases = [
-        ("合成违规命中（gettimeofday 调用）", len(violations) == 1),
-        ("owner_paths 内命中不算违规", len(owned) == 1),
+        ("合成违规命中（直接 gettimeofday 调用）", len(violations) == 1),
+        ("直接 raw 调用仍在非 owner 处违规", len(direct_bad) == 1),
+        ("平台收口宏展开归 owner_paths（合法宏）",
+         len(probe_macro) == 1 and probe_macro[0]["owned"] and
+         all(e["owned"] for e in probe_macro[0]["expansions"])),
+        ("owner_paths 内直接命中不算违规", len(owned) >= 2),
         ("违规必须 FAIL（门禁）", bool(violations)),
         ("Linux 未覆盖 win32 规则必须 FAIL（不静默 PASS）",
          len(uncovered) == 1 and uncovered[0]["id"] == "win32_only_rule"),
