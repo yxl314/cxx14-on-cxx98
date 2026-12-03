@@ -109,6 +109,16 @@ python3 docs/evidence/public_contract_abi_layout.py --repo . \
 - [`api_guard_windows_host.script_attempt.stderr.log`](api_guard_windows_host.script_attempt.stderr.log)：
   修复前 wrapper 失败证据（保留，不掩盖）。
 
+## 当前 main Windows 主机 api_guard 复验（task-123）
+
+- [`api_guard_windows_host_current_main.md`](api_guard_windows_host_current_main.md)：
+  基线 `main=89ec62e`，干净同步后 wrapper 无参数运行 rc=0 / PASS / `uncovered=[]`；
+- [`api_guard_windows_host_current_main.stdout.log`](api_guard_windows_host_current_main.stdout.log)
+  / [`api_guard_windows_host_current_main.json`](api_guard_windows_host_current_main.json)：
+  完整 stdout 与 JSON；
+- [`api_guard_windows_host_current_main.env.log`](api_guard_windows_host_current_main.env.log)：
+  Windows/PowerShell/Python/clang-query 环境、同步 tar hash、wrapper 命令/rc。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
@@ -149,3 +159,17 @@ python3 src/tools/api_guard.py \
 - Linux 原生平台仍须因 `win32_time_api` 未覆盖而 FAIL；Windows 主机 job 仍按
   task-100 的权威入口单独执行，本目录不替代 Windows 主机验收；
 - 无 allowlist/baseline/skip；合成 fixture 的违规是预期的规则捕获，不是库缺陷。
+
+## probe 平台未验证项真实验证（task-113）
+
+- [`probe_platform_verification.md`](probe_platform_verification.md)：S10 libc++
+  交叉编译/运行冒烟（PASS）与 S11b mingw-w64 实际编译 4 个 Windows 专属头
+  （msvc_atomic 未验证=FAIL；clock/gthread/wait_address 编译通过但 C++98
+  `-pedantic` 告警未清零=FAIL）的报告与复现命令；
+- [`probe_platform_verification.log`](probe_platform_verification.log)：完整
+  `probe_std_deps.py --repo . --link-check --hostile` 输出（probe_rc=1）。
+
+```bash
+# 依赖在桌面解包（见 md 第 1 节），不写 /tmp
+CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wpx/桌面/tmp/r113-deps/mingw/usr/bin/x86_64-w64-mingw32-g++-posix CXX14_MINGW_FLAGS="..." python3 src/tools/probe_std_deps.py --repo . --link-check --hostile
+```

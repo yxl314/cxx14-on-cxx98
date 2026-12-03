@@ -77,6 +77,14 @@ C99_OWNER_PREFIXES = (
     "cxx14/detail/platform/compiler/",
     "cxx14/detail/bitset/",
 )
+# Windows 专属头：Linux 宿主编译必然命中 #error 守卫，必须用 mingw-w64 目标
+# 实际编译才能给出真实结果（未验证=FAIL，不当作 PASS）。
+WINDOWS_HEADERS = (
+    "cxx14/detail/platform/compiler/msvc_atomic.hpp",
+    "cxx14/detail/platform/os/win32/clock.hpp",
+    "cxx14/detail/platform/os/win32/gthread.hpp",
+    "cxx14/detail/platform/os/win32/wait_address.hpp",
+)
 # S3 owner 路径：平台层（detail/platform/**）拥有编译器/OS/宿主词汇兼容宏
 # （compat 别名、C++11 词汇桥、标准 ATOMIC_*_LOCK_FREE/Windows 宏卫生等），
 # 这些非 CXX14_ 宏按 owner 归属判 B（不是 per-file 白名单）。
@@ -659,6 +667,8 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     bad = []
     unverified = []
     for rel in sorted(headers):
+        if rel in WINDOWS_HEADERS:
+            continue  # 由 S11b 的 mingw-w64 交叉编译给真实结果
         open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
         rc, out = run([cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
                        "-fsyntax-only", "-I", os.path.join(repo_root, "include"),
@@ -688,6 +698,74 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     results.add("S11 每个头文件自足（单头 include 编译，零跳过）",
                 detail, not bad and not unverified, hint,
                 klass=("A" if bad else ("C" if unverified else None)))
+    # Windows 专属头：mingw-w64 目标真实编译（无编译器/编译器报错均明确 FAIL）
+    _windows_cross_check(repo_root, results, tmpdir)
+
+
+def _find_mingw_cxx():
+    explicit = os.environ.get("CXX14_MINGW_GXX", "")
+    if explicit and os.path.isfile(explicit) and os.access(explicit, os.X_OK):
+        return explicit
+    for name in ("x86_64-w64-mingw32-g++", "x86_64-w64-mingw32-g++-posix",
+                 "x86_64-w64-mingw32-g++-win32"):
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def _windows_cross_check(repo_root, results, tmpdir):
+    """S11b：用 mingw-w64 目标实际编译 4 个 Windows 专属头。
+
+    真实结果分类（未验证=FAIL，不 PASS）：
+      * 编译通过且 0 告警：PASS；
+      * 编译通过但有告警：FAIL（记录告警原文）；
+      * 命中 MSVC 守卫 #error（msvc_atomic 需要 MSVC）：未验证=FAIL；
+      * 无 mingw 编译器：未验证=FAIL（给出安装/环境变量契约）。
+    """
+    cxx = _find_mingw_cxx()
+    label = "S11b Windows 专属头 mingw-w64 交叉编译（真实结果，未验证=FAIL）"
+    if not cxx:
+        results.add(label, "未验证（C）：找不到 x86_64-w64-mingw32-g++；"
+                    "请安装 mingw-w64 或设 CXX14_MINGW_GXX", False, klass="C")
+        return
+    extra = []
+    raw_flags = os.environ.get("CXX14_MINGW_FLAGS", "")
+    if raw_flags:
+        import shlex
+        extra = shlex.split(raw_flags)
+    inc = os.path.join(repo_root, "include")
+    rows = []
+    for rel in WINDOWS_HEADERS:
+        tu = os.path.join(tmpdir, "win_cross.cpp")
+        open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
+        cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
+               "-fsyntax-only", "-I", inc] + extra + [tu]
+        rc, out = run(cmd)
+        warns = [l for l in out.splitlines() if "warning:" in l]
+        guard = (rc != 0 and not warns and "error: #error" in out)
+        if rc == 0 and not warns:
+            state = "PASS"
+        elif guard:
+            state = "UNVERIFIED"
+        elif rc == 0:
+            state = "WARN"
+        else:
+            state = "FAIL"
+        rows.append((rel, state, rc, len(warns),
+                     (warns[0] if warns else
+                      ([l for l in out.splitlines() if "error:" in l][:1] or [""])[0])))
+    bad = [r for r in rows if r[1] in ("WARN", "FAIL")]
+    unverified = [r for r in rows if r[1] == "UNVERIFIED"]
+    detail = ("mingw=%s；4 头：PASS %d、告警 %d、未验证 %d、失败 %d"
+              % (cxx, sum(1 for r in rows if r[1] == "PASS"),
+                 sum(1 for r in rows if r[1] == "WARN"),
+                 len(unverified), sum(1 for r in rows if r[1] == "FAIL")))
+    hint = "；".join("%s=%s(rc=%d,w=%d)%s" %
+                     (r[0].split("/")[-1], r[1], r[2], r[3],
+                      (" " + r[4][:120]) if r[4] else "") for r in rows)
+    results.add(label, detail, not bad and not unverified, hint,
+                klass=("C" if unverified and not bad else ("A" if bad else None)))
 
 
 def libcxx_cross_check(results, tmpdir):
@@ -698,11 +776,19 @@ def libcxx_cross_check(results, tmpdir):
     该检查用 clang++（唯一支持 -stdlib=libc++ 的驱动）编译一个冒烟程序并运行。
     """
     root = os.environ.get("CXX14_LIBCXX_ROOT", "")
-    label = "S10 libc++/libc++abi 交叉验证（可选）"
+    label = "S10 libc++/libc++abi 交叉验证（真实结果，未验证=FAIL）"
+    if not root:
+        # 系统安装的 libc++（/usr/include/c++/v1 + 运行时库）直接可用；否则
+        # 必须显式给 CXX14_LIBCXX_ROOT（解包前缀），不能静默 PASS。
+        for cand in ("/", "/usr", "/usr/local"):
+            if (os.path.isdir(os.path.join(cand, "usr", "include", "c++", "v1"))
+                    or os.path.isdir(os.path.join(cand, "include", "c++", "v1"))):
+                root = cand
+                break
     if not root or not os.path.isdir(root):
-        results.add(label, "未验证（C）：未设置 CXX14_LIBCXX_ROOT；"
-                    "libc++/libc++abi 交叉编译未执行，保持 FAIL", False,
-                    klass="C")
+        results.add(label, "未验证（C）：未设置 CXX14_LIBCXX_ROOT 且系统无 "
+                    "libc++ 头；libc++/libc++abi 交叉编译未执行，保持 FAIL",
+                    False, klass="C")
         return
     cxx = None
     for cand in ("clang++", "clang"):
