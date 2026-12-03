@@ -5,7 +5,7 @@
 // 整型（C++11 起含枚举）但**不含 bool**；make_signed<bool>::type 必须是
 // 编译错误。本库的整型表不含 bool，主模板没有 type，故实例化 ::type 失败。
 // ===========================================================================
-// NEG-EXPECT: no type named
+// NEG-EXPECT: does not name a type
 
 #include <cxx14/type_traits/type_traits.hpp>
 

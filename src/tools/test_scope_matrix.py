@@ -66,6 +66,19 @@ def read_includes(path):
     return out
 
 
+# 差分测试的配套资产：不是独立 gtest TU，而是被某个 *_test.cpp / 独立 TU 使用的
+# 用例清单或「另一方言」参照 TU，由 CMakeLists 显式注册（见 type_traits 的双标准
+# 三 TU 方案：impl 用 C++98、std_ref 用 C++14、gtest 运行期比对）。
+# 它们出现在公开模块目录是**设计如此**，不算未注册资产；新增此类文件必须同时在
+# 此登记（门禁仍会拦下真正遗漏注册的资产）。
+AUX_TEST_ASSETS = frozenset([
+    "type_traits_cxx14_diff_cases.hpp",
+    "type_traits_cxx14_diff_cases.inc",
+    "type_traits_cxx14_diff_impl.cpp",
+    "type_traits_cxx14_diff_std_ref.cpp",
+])
+
+
 def collect_sources(tests_root, kind, dirs):
     out = []
     base = os.path.join(tests_root, kind)
@@ -131,7 +144,7 @@ def main():
                 problems.append(
                     "公开模块目录出现子目录（不会被 CMake 注册）：%s"
                     % rel_entry)
-            elif not entry.endswith("_test.cpp"):
+            elif not entry.endswith("_test.cpp") and entry not in AUX_TEST_ASSETS:
                 problems.append(
                     "公开模块目录出现非 *_test.cpp 文件（未注册测试资产）：%s"
                     % rel_entry)
