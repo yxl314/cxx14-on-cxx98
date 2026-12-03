@@ -114,7 +114,7 @@
 // 不再自带第二份 fallback 文本）。
 #include <cxx14/smart_ptr/detail/debug_pedassert_include.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
-#include <cxx14/detail/memory/default_delete.hpp>  // default_delete 唯一实现源
+#include <cxx14/smart_ptr/detail/default_delete.hpp>  // default_delete 唯一实现源
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/smart_ptr/detail/tuple_include.hpp>
@@ -382,7 +382,7 @@ using std::size_t;
 
 
   // default_delete / default_delete<T[]> 的实现已移到
-  // <cxx14/detail/memory/default_delete.hpp>（唯一实现源），
+  // <cxx14/smart_ptr/detail/default_delete.hpp>（唯一实现源），
   // 本头只沿用其 cxx14 顶层 using 实体，保证与 <memory> 任意顺序。
 
   namespace unique_ptr_detail

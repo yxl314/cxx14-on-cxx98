@@ -50,7 +50,7 @@
 #include <cstddef>
 #include <new>
 
-#include <cxx14/detail/container/addressof.hpp>
+#include <cxx14/detail/iterator/addressof.hpp>
 #include <cxx14/detail/container/allocator.hpp>
 #include <cxx14/detail/container/allocated_ptr.hpp>
 #include <cxx14/type_traits/type_traits.hpp>

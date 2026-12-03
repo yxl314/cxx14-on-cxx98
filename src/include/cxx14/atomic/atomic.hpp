@@ -2232,4 +2232,9 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 # undef __atomic_compare_exchange_n
 #endif
 
+/* 跨模块共享的 futex 等待实现（owner=atomic；消费者经本聚合头取得）。
+ * 放在文件末尾：本头已完成 atomic_ops/后端定义，futex 头回包含本头时
+ * guard 已生效，不会形成递归展开。 */
+#include <cxx14/detail/atomic/atomic_futex.hpp>
+
 #endif // CXX14_ATOMIC_HPP

@@ -30,7 +30,7 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
-#include <cxx14/detail/container/allocator.hpp>       // GCC await 改造：allocator/new_allocator
+#include <cxx14/container/container.hpp>       // GCC await 改造：allocator/new_allocator
 #include <cxx14/detail/memory/allocator_traits.hpp>    // 完整版 allocator_traits
 #include <cxx14/detail/memory/uses_allocator.hpp>      // uses_allocator/allocator_arg
 

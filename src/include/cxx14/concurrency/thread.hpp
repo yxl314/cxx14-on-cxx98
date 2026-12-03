@@ -104,7 +104,7 @@
 
 #include <cxx14/detail/concurrency/native_ops.hpp>
 #include <cxx14/chrono/chrono.hpp>
-#include <cxx14/detail/container/functional_hash.hpp>
+#include <cxx14/container/container.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>

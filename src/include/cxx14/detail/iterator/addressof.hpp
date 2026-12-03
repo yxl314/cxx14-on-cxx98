@@ -2,7 +2,7 @@
 #define _CXX14_CONTAINER_ADDRESSOF_HPP 1
 
 // ===========================================================================
-// cxx14/detail/container/addressof.hpp —— addressof 唯一实现（P22 / D3）
+// cxx14/detail/iterator/addressof.hpp —— addressof 唯一实现（P22 / D3）
 //
 // 库内原有五份「绕过用户重载 operator& 取真实地址」实现：
 //   * detail/ext_shim.hpp 的 std::__addressof（P18 已删除，业务改薄转发）；

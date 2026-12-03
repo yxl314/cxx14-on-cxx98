@@ -95,7 +95,6 @@
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/atomic/atomic.hpp>
-#include <cxx14/detail/atomic/atomic_futex.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/concurrency/abi_select_include.hpp>
 #include <cxx14/concurrency/concurrency.hpp>

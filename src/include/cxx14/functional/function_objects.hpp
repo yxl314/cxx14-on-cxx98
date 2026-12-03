@@ -23,7 +23,7 @@
 #define _CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP 1
 
 #include <cxx14/type_traits/type_traits.hpp>
-#include <cxx14/detail/container/functional.hpp>
+#include <cxx14/container/container.hpp>
 
 namespace cxx14
 {

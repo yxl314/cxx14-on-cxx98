@@ -15,5 +15,7 @@
 
 #include <cxx14/error/exception.hpp>
 #include <cxx14/error/system_error.hpp>
+// 跨模块共享的 __throw_* 助手（owner=error；消费者经本聚合头取得）
+#include <cxx14/detail/error/throw_helpers.hpp>
 
 #endif // _CXX14_ERROR_ERROR_HPP

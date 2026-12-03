@@ -40,9 +40,8 @@
 #include <string>
 
 #include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/container/functional_hash.hpp>
-#include <cxx14/detail/error/throw_helpers.hpp>
+#include <cxx14/container/container.hpp>
+#include <cxx14/error/error.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/bitset/detail/cxx98_vocab_include.hpp>

@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP 1
 
 // ===========================================================================
-// cxx14/detail/memory/default_delete.hpp —— default_delete 唯一实现源
+// cxx14/smart_ptr/detail/default_delete.hpp —— default_delete 唯一实现源
 //
 // 来源：GCC 6.4 libstdc++ `bits/unique_ptr.h` 的 `default_delete`（C++14 分支）。
 // 本头是**唯一实现源**：<cxx14/memory/memory.hpp> 与

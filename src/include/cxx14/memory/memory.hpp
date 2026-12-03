@@ -19,7 +19,7 @@
 //     **直接复用** 容器支撑层（detail/container/memory.hpp 已在 GCC 原文上
 //     改造并放在 cxx14 顶层），本头只 include，不重复定义；
 //   - default_delete<T>/default_delete<T[]> 公开化：smart_ptr 已有同名实体，
-//     见 detail/memory/default_delete.hpp 的转发/独立路径说明；
+//     见 smart_ptr/detail/default_delete.hpp 的转发/独立路径说明；
 //   - make_unique：smart_ptr/unique_ptr.hpp 已有 → using 复用（依赖包含顺序，
 //     见文档）。
 //
@@ -42,10 +42,10 @@
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
 
-#include <cxx14/detail/container/memory.hpp>   // addressof/destroy/uninitialized_*
+#include <cxx14/container/container.hpp>   // addressof/destroy/uninitialized_*
 #include <cxx14/detail/memory/pointer_traits.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>   // default_delete/make_unique 唯一实体 owner=smart_ptr
 #include <cxx14/detail/memory/align.hpp>
-#include <cxx14/detail/memory/default_delete.hpp>
 
 #include <cxx14/memory/allocator.hpp>
 

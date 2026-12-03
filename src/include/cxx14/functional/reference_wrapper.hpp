@@ -18,7 +18,7 @@
 #ifndef _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
 
-#include <cxx14/detail/container/addressof.hpp>
+#include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/functional/result_of.hpp>
 #include <cxx14/functional/invoke.hpp>

@@ -19,7 +19,7 @@
 #include <typeinfo>
 #include <cstddef>
 
-#include <cxx14/detail/container/functional_hash.hpp>
+#include <cxx14/container/container.hpp>
 
 namespace cxx14
 {

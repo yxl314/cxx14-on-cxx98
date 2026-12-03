@@ -67,7 +67,7 @@
 #include <cstdlib>
 #include <new>
 
-#include <cxx14/detail/container/addressof.hpp>
+#include <cxx14/detail/iterator/addressof.hpp>
 #include <cxx14/detail/container/throw_helpers.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>

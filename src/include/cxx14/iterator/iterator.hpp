@@ -51,7 +51,7 @@
 #include <ostream>
 #include <streambuf>
 
-#include <cxx14/detail/container/addressof.hpp>
+#include <cxx14/detail/iterator/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 

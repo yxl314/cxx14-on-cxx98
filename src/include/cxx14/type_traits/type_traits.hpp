@@ -1363,8 +1363,9 @@ struct declval_result<const volatile void>
 } // namespace detail
 
 /* 只声明不定义：declval 只能在 sizeof / 模板实参等**未求值**场景使用。
-   C++98 里 `declval<T>()` 给的是左值引用，因此 is_convertible 对"目标是引用"
-   的判定与 C++11 的 ::std::declval 存在差异（见 is_convertible 注释）。 */
+   C++98 里 `declval<T>()` 给的是左值引用（C++11 declval 是 xvalue）；该差异
+   会影响"目标是引用"的判定，is_convertible 已对"非 const 左值引用目标"在
+   内部改用"按值返回制造 prvalue"的探针修正（见 is_convertible 注释）。 */
 template <typename T>
 typename detail::declval_result<T>::type declval();
 
@@ -1492,6 +1493,133 @@ struct is_convertible_probe
 	static const bool value = sizeof(test(declval<From>())) == 1;
 };
 
+/* 目标为“非 const 左值引用”（含 volatile）时，C++11 的
+   declval<From>() 是 xvalue/prvalue：它不能绑定到非 const 左值引用，只有
+   “用户定义转换运算符返回左值引用”等少数合法路径。本库旧的左值 declval
+   近似在该场景判得过宽（P70 差分暴露：int -> int&、int -> volatile int&、
+   Derived -> Base& 等）。修正方式：这类目标改用“右值源探针”。
+
+   C++98 没有右值引用，用“只声明不定义、按值返回 From”的函数制造 prvalue
+   表达式（C++98 的 rvalue），再交给 To 形参做引用绑定判定。判定分派：
+     0 = 源是非类/非联合且非函数（标量、指针、成员指针、数组）：非 const
+         左值引用目标一律不可绑定，直接假（数组临时量不能绑定数组左值引用）；
+     1 = 源是类/联合且非抽象：用按值返回制造 prvalue，走引用绑定探针；
+     2 = 源是抽象类：不能作函数返回类型，回退旧左值探针（C++98 语言手段
+         无法表达抽象类的 prvalue，属无法消除的近似，不引入假阴性）；
+     3 = 源是函数类型（C++98 函数表达式恒为左值），或 C++11+ 编译时的右值
+         引用源（C++98 库目标范围外）：回退旧左值探针，保持原近似、不新增
+         假阴性。
+   仅在编译器提供经典集内建（CXX14_TT_CLASSIC：GCC 4.4+/Clang/MSVC）时
+   启用；无内建的老编译器保持旧左值探针（近似保留，不会假阴性）。 */
+/* rvalue 只能绑定到“const 且非 volatile”的左值引用（const T&）；
+   volatile 限定（含 const volatile）左值引用不能绑定临时量。故目标为
+   const T&（T 无 volatile）时旧左值探针与 std 一致，其它引用目标走右值源。 */
+template <typename T>
+struct is_const_nonvolatile
+	: integral_constant<bool, is_const<T>::value && !is_volatile<T>::value>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_needs_rvalue_probe
+	: integral_constant<bool,
+	    is_lvalue_reference<To>::value
+	    && !is_const_nonvolatile<
+	           typename remove_reference<To>::type>::value
+	    && !is_lvalue_reference<From>::value>
+{
+};
+
+/* T 是按值返回制造出来的 prvalue 静态类型（非引用源即 From 本身）。 */
+template <typename T, typename To>
+struct is_convertible_prvalue_probe
+{
+	/* 只声明不定义：仅在 sizeof 未求值场景使用。 */
+	static T make_rvalue();
+
+	static char test(To);
+	static char (&test(...))[2];
+
+	static const bool value = sizeof(test(make_rvalue())) == 1;
+};
+
+#if defined(CXX14_TT_CLASSIC)
+/* 右值源类别（0/1/2/3 见 is_convertible_rvalue_dispatch 注释）。C++98 里
+   不存在“引用但非左值引用”的类型；C++11+ 编译该头时可能遇到右值引用源，
+   它在 C++98 库目标范围外，保持旧左值探针（不新增假阴性，近似维持）。 */
+template <typename From, bool = is_reference<From>::value>
+struct is_convertible_rvalue_category_ref : integral_constant<int, 3>
+{
+};
+
+template <typename From>
+struct is_convertible_rvalue_category_ref<From, false>
+	: integral_constant<int,
+	    is_array<From>::value
+	        ? 0
+	        : (is_function<From>::value
+	               ? 3
+	               : ((__is_class(From) || __is_union(From))
+	                      ? (__is_abstract(From) ? 2 : 1)
+	                      : 0))>
+{
+};
+
+template <typename From>
+struct is_convertible_rvalue_category
+	: is_convertible_rvalue_category_ref<From>
+{
+};
+
+/* 分派取值：
+   0 = 非类/非联合且非函数（标量、指针、成员指针、数组）：直接假；
+   1 = 类/联合且非抽象：按值返回制造 prvalue 后走引用绑定探针；
+   2 = 抽象类：不能按值返回，回退旧左值探针（剩余近似，只可能假阳性）；
+   3 = 函数类型 / C++11 右值引用源：回退旧左值探针（C++98 函数表达式恒为
+       左值，与 std 对函数引用目标的结果一致；右值引用源属 C++11 语言范围外，
+       保持旧近似，不新增假阴性）。 */
+template <typename From, typename To,
+          int = is_convertible_rvalue_category<From>::value>
+struct is_convertible_rvalue_dispatch;
+
+template <typename From, typename To>
+struct is_convertible_rvalue_dispatch<From, To, 0> : false_type
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_rvalue_dispatch<From, To, 1>
+	: integral_constant<bool, is_convertible_prvalue_probe<From, To>::value>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_rvalue_dispatch<From, To, 2>
+	: integral_constant<bool, is_convertible_probe<From, To>::value>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_rvalue_dispatch<From, To, 3>
+	: integral_constant<bool, is_convertible_probe<From, To>::value>
+{
+};
+#endif
+
+template <typename From, typename To,
+          bool = is_convertible_needs_rvalue_probe<From, To>::value>
+struct is_convertible_probe_select : is_convertible_probe<From, To>
+{
+};
+
+#if defined(CXX14_TT_CLASSIC)
+template <typename From, typename To>
+struct is_convertible_probe_select<From, To, true>
+	: is_convertible_rvalue_dispatch<From, To>
+{
+};
+#endif
+
 /* 按"源/目标是否为（可 cv）void"分派：
    0 = 普通情形，走探针；
    1 = 源为 void、目标非 void：不存在从 void 表达式到非 void 的转换，假；
@@ -1507,7 +1635,7 @@ struct is_convertible_impl;
 template <typename From, typename To>
 struct is_convertible_impl<From, To, 0>
 	: integral_constant<bool, !is_function<To>::value && !is_array<To>::value
-	                && is_convertible_probe<From, To>::value>
+	                && is_convertible_probe_select<From, To>::value>
 {
 };
 
@@ -1533,9 +1661,18 @@ struct is_convertible_impl<From, To, 3> : true_type
  * 因而覆盖隐式转换序列（算术转换、派生到基类指针、用户定义转换、数组/函数
  * 到指针退化）。
  *
+ * 引用目标语义（P70 起的修正）：
+ *   - 目标为“非 const 左值引用”（含 volatile）时，按 C++11 declval 的
+ *     xvalue/prvalue 语义判定：标量/指针/数组/函数源无法绑定 → 假；类源用
+ *     “按值返回制造 prvalue”的探针判定（保留 `operator T&` 等合法路径，如
+ *     is_convertible<ConvertibleToBase, Base &> 仍为真）；抽象类源因无法
+ *     按值返回而回退旧左值探针（剩余近似，只可能假阳性，不产生假阴性）；
+ *   - 目标为 const T&（T 非 volatile）时 rvalue 可绑定，仍走左值探针，
+ *     结果与 std 一致；const volatile T& 目标不能绑定 rvalue，同样走右值源。
+ *
  * 已知局限（C++98 固有，无法用标准手段完全对齐 std::is_convertible）：
- *   - declval 返回左值引用：判断"目标为引用"时比 C++11 宽松，例如
- *     is_convertible<int, int &> 判真（C++11 std 判假）；
+ *   - 抽象类源 -> 非 const 左值引用目标的判定仍可能偏宽（见上）；
+ *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
  *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
  *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
  *   - 访问检查不参与 SFINAE：To 的拷贝构造私有 / 有歧义转换时是**硬错误**，
