@@ -296,13 +296,30 @@ if "%LAYER%"=="win32-emulation" (
   set /a N_NATIVE_TESTS+=1
 )
 
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" %TINC% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
+rem ---- task-131: oracle include path (mirrors CMake target_include_directories) ----
+set "TDIR=%SRC%\tests\%T%"
+for %%d in ("%TDIR%") do set "TDIR=%%~dpd"
+for %%f in ("%T%") do set "TSTEM=%%~nf"
+set "TSTEM=%TSTEM:_test=%"
+set "ORACLE_INC="
+if exist "%TDIR%oracle" set ORACLE_INC=/I "%TDIR%oracle"
+set "ORACLE_SRC="
+if exist "%TDIR%oracle\%TSTEM%_stdref.cpp" set "ORACLE_SRC=%TDIR%oracle\%TSTEM%_stdref.cpp"
+set "ORACLE_OBJ_Q="
+set "ORACLE_RC=0"
+
+
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" %TINC% %ORACLE_INC% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
 set "CRC=%ERRORLEVEL%"
 if not "%CRC%"=="0" goto :one_compile_fail
 
+if not "%ORACLE_SRC%"=="" call :build_oracle_stdref
+if not "%ORACLE_RC%"=="0" set "CRC=%ORACLE_RC%"
+if not "%ORACLE_RC%"=="0" goto :one_compile_fail
+
 if not "%LIBS_RC%"=="0" goto :one_link_skip
 if not "%GTEST_RC%"=="0" goto :one_link_skip
-link /nologo /OUT:"%TBIN%" "%TOBJ%" "%LIBS_OBJ%" %GTEST_OBJ_Q% > "%TLINK%" 2>&1
+link /nologo /OUT:"%TBIN%" "%TOBJ%" %ORACLE_OBJ_Q% "%LIBS_OBJ%" %GTEST_OBJ_Q% > "%TLINK%" 2>&1
 set "LRC=%ERRORLEVEL%"
 if not "%LRC%"=="0" goto :one_link_fail
 >> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|BUILD_OK^|%LAYER%^|%TBUILD%
@@ -353,6 +370,20 @@ if /i "%LAYER%"=="win32-emulation" (
   set /a N_NATIVE_LINK_FAIL+=1
 )
 goto :eof
+
+rem ===========================================================================
+rem :build_oracle_stdref -- compile oracle stdref side as C++14 object
+rem inputs set by :one_test: ORACLE_SRC TDIR NAME OBJDIR LOGDIR
+rem outputs: ORACLE_RC / ORACLE_OBJ_Q (quoted obj for link on success)
+rem ===========================================================================
+:build_oracle_stdref
+set "ORACLE_OBJ=%OBJDIR%\%NAME%_stdref.obj"
+set "ORACLE_LOG=%LOGDIR%\%NAME%.stdref.compile.log"
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" /I"%TDIR%oracle" /Fo"%ORACLE_OBJ%" "%ORACLE_SRC%" > "%ORACLE_LOG%" 2>&1
+set "ORACLE_RC=%ERRORLEVEL%"
+if not "%ORACLE_RC%"=="0" set "TBUILD=%ORACLE_LOG%"
+if "%ORACLE_RC%"=="0" set ORACLE_OBJ_Q="%ORACLE_OBJ%"
+exit /b 0
 
 rem ===========================================================================
 rem :run_one_test -- run one built exe with a portable polling timeout.

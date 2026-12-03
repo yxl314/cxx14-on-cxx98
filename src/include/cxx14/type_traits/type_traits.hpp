@@ -1941,7 +1941,9 @@ struct copy_construct_probe
 	template <typename T2>
 	static char (&test(...))[2];
 
-	static const bool value = sizeof(test<T>(0)) == 1;
+	/* 旧 g++ -O0 下 gtest EXPECT_EQ 以 const& 绑定 ::value → ODR 使用 → 需类外
+	 * 定义；用 enum 常量避免未定义引用（同 is_pointer_formable 修复，08fb4e7）。 */
+	enum { value = ((sizeof(test<T>(0)) == 1) ? 1 : 0) };
 };
 #else
 	: true_type
@@ -1971,7 +1973,8 @@ struct constructible_ref_probe
 
 	static char (&test(...))[2];
 
-	static const bool value = sizeof(test(declval<From>())) == 1;
+	/* enum 常量：避免旧 g++ -O0 下 gtest const& 绑定 ::value 的 ODR 未定义引用。 */
+	enum { value = ((sizeof(test(declval<From>())) == 1) ? 1 : 0) };
 };
 
 namespace detail
@@ -3027,7 +3030,8 @@ struct assign_probe
 	template <typename T2, typename U2>
 	static char (&test(...))[2];
 
-	static const bool value = sizeof(test<T, U>(0)) == 1;
+	/* enum 常量：避免旧 g++ -O0 下 gtest const& 绑定 ::value 的 ODR 未定义引用。 */
+	enum { value = ((sizeof(test<T, U>(0)) == 1) ? 1 : 0) };
 };
 #else
 	: false_type

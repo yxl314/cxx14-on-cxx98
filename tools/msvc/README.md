@@ -30,7 +30,7 @@ C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用
 | --- | --- |
 | `run_one.bat` | Windows 侧单架构矩阵：调 vcvarsall，编译库 TU 和每个测试，链接、运行并记录 rc |
 | `_run_exe.bat` | `run_one.bat` 的内部辅助：后台启动一个 exe、写 rc 文件、清 “running” 标记 |
-| `run_matrix.sh` | Linux 侧编排：ssh 同步源码 → x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
+| `run_matrix.sh` | Linux 侧编排：ssh 同步源码（含 manifest 选中测试的 `oracle/**` 支持资产与参考侧）→ x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
 | `analyze.py` | 解码日志（UTF-8，GB18030 兜底）、合并两架构结果、统计 top 错误、复制失败日志 |
 | `docs/evidence/msvc_historical_snapshots/history.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 86 测试结果以矩阵新跑为准 |
 | `docs/evidence/msvc_historical_snapshots/` | **历史快照原始证据（已迁移，非当前基线、不提供豁免）**：`README.md` + `history.md` + `results/`（build/run 结果表、summary、top_errors、逐测试首错）；当前 86 用例结果以矩阵新跑为准 |
@@ -55,6 +55,30 @@ C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用
   ```
 
   目录名带空格，脚本已按 cmd 规则处理引号；每次运行前会清空并重建该目录。
+
+## 测试支持资产 staging 与 oracle 参考侧（task-131）
+
+矩阵 staging 除 manifest 选中的 `*_test.cpp` 外，还会镜像每个入选测试所在目录下的测试支持资产：
+
+- `oracle/**`：双标准 oracle 用例表（`*_cases.hpp` / `*_util.hpp` / `*.inc`）与参考侧
+  `*_stdref.cpp` 源码（旧实现不 stage 这些文件 → Windows 侧 `C1083: 无法打开包括文件`）；
+- 同目录非测试辅助头（`*_test_helpers.hpp` 等；**不含**其它 `*_test.cpp`，manifest 仍只决定
+  编译哪些 TU）。
+
+`run_one.bat` 复刻 `src/CMakeLists.txt` 的 `cxx14_add_gtest_test()` oracle 语义：
+
+- `<test-dir>/oracle` 存在 → 加入被测 TU 的 `/I` include 路径（测试以 `#include "xxx_cases.hpp"`
+  引用 oracle 目录下的头）；
+- `<test-dir>/oracle/<stem>_stdref.cpp` 存在（`<stem>` = 测试文件名去掉 `_test`）→ 以
+  `/std:c++14` 单独编译为参考侧对象，并链接进同名测试 exe（被测侧仍按 harness 口径编译）。
+
+这两步缺一不可：只补 staging 会把 `C1083` 变成链接缺 `*_std_cases()` 的 `LINK_FAIL`。
+
+层判定（native / win32-emulation）也随 support 资产扩展：测试源码**或其直接引用的
+support 头**（`oracle/**`、同目录 `*.hpp/*.inc`）出现 `<pthread.h>` / `<sys/time.h>` /
+`<unistd.h>` include 时，该测试自动判为 `win32-emulation`（编译时加 `tests\msvc` 测试
+专用 POSIX 兼容层）。旧实现只看测试源码，helper 头 include `<pthread.h>` 时会误判
+native → `C1083: pthread.h`。
 
 ## 快速开始
 

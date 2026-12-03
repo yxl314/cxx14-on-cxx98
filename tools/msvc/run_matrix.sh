@@ -191,12 +191,32 @@ select_public_tests() {
 # 专用 POSIX 兼容层编译。分类只决定证据类别，不跳过任何用例、不是放行名单。
 test_layer() {
   local f=$1
-  if grep -Eq '^[[:space:]]*#[[:space:]]*include[[:space:]]*<(pthread|sys/time|unistd)\.h>' \
-       "$REPO_ROOT/src/tests/$f"; then
+  local dir
+  dir=$(dirname "$f")
+  local posix_re='^[[:space:]]*#[[:space:]]*include[[:space:]]*<(pthread|sys/time|unistd)\.h>'
+  # 1) 测试源码自身 include POSIX 头（历史口径）
+  if grep -Eq "$posix_re" "$REPO_ROOT/src/tests/$f"; then
     printf 'win32-emulation\n'
-  else
-    printf 'native\n'
+    return
   fi
+  # 2) task-131：测试直接引用的支持资产（oracle/** 与同目录 *.hpp/*.inc，均由 staging
+  #    镜像）也参与层判定——helper 头 include <pthread.h> 时，该测试同样需要
+  #    src/tests/msvc 测试专用 POSIX 兼容层，否则会出现 C1083: pthread.h。
+  #    注意按「测试实际引用的文件」判定（oracle 目录是模块级共享的，不能一键全模块判）。
+  local _h _base
+  while IFS= read -r -d '' _h; do
+    _base=$(basename "$_h")
+    if ! grep -Fq "\"$_base\"" "$REPO_ROOT/src/tests/$f" && \
+       ! grep -Fq "<$_base>" "$REPO_ROOT/src/tests/$f"; then
+      continue
+    fi
+    if grep -Eq "$posix_re" "$_h"; then
+      printf 'win32-emulation\n'
+      return
+    fi
+  done < <(find "$REPO_ROOT/src/tests/$dir" -maxdepth 2 -type f \
+             \( -name '*.hpp' -o -name '*.inc' \) -print0 2>/dev/null)
+  printf 'native\n'
 }
 
 if [ -z "$OUT" ]; then
@@ -373,6 +393,32 @@ for f in "${SELECTED[@]}"; do
   # manifest 第二列是层分类：run_one.bat 据此决定是否启用测试专用 POSIX 兼容层，
   # 并给 build/run 结果行打 layer 列。不含 | 的旧格式行仍可用（回退到源码自检）。
   printf '%s|%s\n' "${f%.cpp}" "$layer" >> "$STAGE/src/tests/manifest.txt"
+done
+
+# ---- task-131: 测试支持资产 staging（oracle/** 与同目录辅助头）---------
+# 旧实现只镜像 manifest 选中的 *_test.cpp；测试 include 的 oracle 资产
+#   tests/unit/<模块>/oracle/**: *_cases.hpp / *_util.hpp / *.inc / *_stdref.cpp
+# 以及同目录辅助头在 Windows 侧缺失 → C1083（task-127 的 5×2，task-126 全量
+# 矩阵同因）。这里对每个「入选测试所在目录」补镜像除 *_test.cpp 外的全部测试
+# 资产；manifest 仍只决定编译哪些 TU（未入选的测试文件不会被编译）。
+declare -A _staged_asset_dirs=()
+for _f in "${SELECTED[@]}"; do
+  _d=$(dirname "$_f")
+  if [ -n "${_staged_asset_dirs[$_d]:-}" ]; then continue; fi
+  _staged_asset_dirs[$_d]=1
+  [ -d "$REPO_ROOT/src/tests/$_d" ] || continue
+  if [ -d "$REPO_ROOT/src/tests/$_d/oracle" ]; then
+    mkdir -p "$STAGE/src/tests/$_d/oracle"
+    while IFS= read -r -d '' _rel; do
+      _rel=${_rel#./}
+      mkdir -p "$STAGE/src/tests/$_d/oracle/$(dirname "$_rel")"
+      cp -a "$REPO_ROOT/src/tests/$_d/oracle/$_rel" \
+            "$STAGE/src/tests/$_d/oracle/$_rel"
+    done < <(cd "$REPO_ROOT/src/tests/$_d/oracle" && find . -type f -print0)
+  fi
+  while IFS= read -r -d '' _asset; do
+    cp -a "$_asset" "$STAGE/src/tests/$_d/$(basename "$_asset")"
+  done < <(find "$REPO_ROOT/src/tests/$_d" -maxdepth 1 -type f ! -name '*_test.cpp' -print0)
 done
 
 NUM_TESTS=${#SELECTED[@]}
