@@ -64,7 +64,9 @@
 //   - 右值引用（deque&&、value_type&&）→ cxx14::tag<T> 载体 + cxx14::move；
 //     容器 tag 移动构造/赋值 O(1) 接管 map，源容器变为空；
 //   - 变参模板 emplace/emplace_back/emplace_front → 0~8 元定长重载，
-//     快路径用 allocator_traits::construct 就地构造，慢路径构造临时再插入；
+//     快路径用 allocator_traits::construct 就地构造；节点边界/中间位置的慢
+//     路径也把实参原样转发到目标节点就地构造（XM-2/BUG-COMPOSITE-001 修复：
+//     emplace 不再“先构造临时对象再拷贝插入”，元素自身拷贝 0 次，与 std 一致）；
 //   - emplace 中 std::forward 按 C++98 语义退化为 const 引用转发；
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写或去掉；
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟）；
@@ -76,8 +78,13 @@
 //     insert* 返回 iterator 且位置类型为 const_iterator、copy+allocator 构造。
 //
 // 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
-//   - 移动构造/移动赋值在 C++98 下不标注 noexcept；元素搬运是拷贝语义
-//     （C++98 没有移动构造，__uninitialized_move_* 用拷贝实现）；
+//   - 移动构造/移动赋值在 C++98 下不标注 noexcept；
+//   - 元素搬移按 move_if_noexcept 分派：有 tag 移动入口的元素真正搬移（实现
+//     GCC 的 _GLIBCXX_MOVE/MOVE3/MOVE_BACKWARD3），无 tag 移动入口的元素退化
+//     为拷贝（对应 C++14 中无移动构造时移动退化为拷贝）；__uninitialized_*
+//     等未初始化区间构造仍为拷贝语义；
+//   - tag 载体插入（push_front/push_back/insert(tag)）命中移动语义（源被搬
+//     空，move-only 元素可用）；push/pop 等未标 tag 的入口仍按 const T& 拷贝；
 //   - swap/tag 移动假设两个 deque 的分配器相等（C++98 标准同样要求）；
 //   - 迭代器/引用失效语义与 GCC 6.4 完全一致（map 重分配使全部失效，
 //     首尾插入只使迭代器失效、引用保持有效等）。
@@ -87,8 +94,10 @@
 //   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
 //      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
 //   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
-//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
-//      右值推导）；
+//      才会命中移动/载体重载，否则按 const T& 拷贝（无隐式右值推导）；注意
+//      C++14 里 `push_back(T(1))` 这类“临时对象实参”会命中 T&& 移动重载，
+//      C++98 没有右值引用无法区分，只能绑定 const T& 拷贝 —— move-only 元素
+//      必须写成 `push_back(cxx14::move(named_lvalue))`；
 //   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
 //      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
@@ -158,6 +167,296 @@ _Destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc& __alloc)
   for (; __first != __last; ++__first)
     _Traits::destroy(__alloc, cxx14::addressof(*__first));
 }
+
+// ---------------------------------------------------------------------------
+// tag 载体的构造/赋值分派（BUG-COMPOSITE-001 / XM-2 适配）。
+//
+// C++14 中 `push_back(std::move(x))` 对“有移动构造”的元素走移动构造，对
+// “无移动构造但可拷贝”的类型 T&& 绑定拷贝构造（可观察行为是拷贝）。本库用
+// tag<T> 载体表达右值，这里按同一规则分派（与 vector 的适配层 5b 同构）：
+//   - T 有 tag 移动构造 -> 真正转移；
+//   - T 无 tag 移动构造 -> 退化为拷贝；
+//   - 赋值优先用 tag 移动赋值，其次经 tag 临时对象 + 普通赋值，最后拷贝。
+// ---------------------------------------------------------------------------
+template <typename _Tp>
+struct __has_tag_assign
+{
+  template <typename _Up>
+  static cxx14::true_type
+  test(char (*)[sizeof(*(_Up *)0 = *(const cxx14::tag<_Up> *)0)]);
+
+  template <typename _Up>
+  static cxx14::false_type test(...);
+
+  enum { value = sizeof(test<_Tp>(0)) == sizeof(cxx14::true_type) };
+};
+
+template <typename _Alloc, typename _Tp>
+void
+__construct_tag_impl(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x,
+                     cxx14::true_type)
+{
+  cxx14::detail::container::allocator_traits<_Alloc>::construct(__a, __p, __x);
+}
+
+template <typename _Alloc, typename _Tp>
+void
+__construct_tag_impl(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x,
+                     cxx14::false_type)
+{
+  cxx14::detail::container::allocator_traits<_Alloc>::construct(__a, __p,
+                                                               __x.get());
+}
+
+// 就地构造：tag 载体（T 有 tag 移动构造 -> 转移；否则拷贝）。
+template <typename _Alloc, typename _Tp>
+void
+__construct_tag(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x)
+{
+  __construct_tag_impl(
+      __a, __p, __x,
+      cxx14::integral_constant<bool,
+          cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+}
+
+// 就地构造的实参分派：普通 const T& -> 拷贝构造；tag<T> -> 上面的分派。
+template <typename _Alloc, typename _Tp>
+void
+__construct_arg(_Alloc& __a, _Tp* __p, const _Tp& __x)
+{
+  cxx14::detail::container::allocator_traits<_Alloc>::construct(__a, __p, __x);
+}
+
+template <typename _Alloc, typename _Tp, typename _Up>
+void
+__construct_arg(_Alloc& __a, _Up* __p, const cxx14::tag<_Tp>& __x)
+{
+  __construct_tag(__a, __p, __x);
+}
+
+template <typename _Tp>
+void
+__assign_tag_impl2(_Tp& __dst, const cxx14::tag<_Tp>& __src, cxx14::true_type)
+{
+  __dst = _Tp(__src);
+}
+
+template <typename _Tp>
+void
+__assign_tag_impl2(_Tp& __dst, const cxx14::tag<_Tp>& __src, cxx14::false_type)
+{
+  __dst = __src.get();
+}
+
+template <typename _Tp>
+void
+__assign_tag_impl(_Tp& __dst, const cxx14::tag<_Tp>& __src, cxx14::true_type)
+{
+  __dst = __src;
+}
+
+template <typename _Tp>
+void
+__assign_tag_impl(_Tp& __dst, const cxx14::tag<_Tp>& __src, cxx14::false_type)
+{
+  __assign_tag_impl2(
+      __dst, __src,
+      cxx14::integral_constant<bool,
+          cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+}
+
+template <typename _Tp>
+void
+__assign_arg(_Tp& __dst, const _Tp& __src)
+{
+  __dst = __src;
+}
+
+template <typename _Tp>
+void
+__assign_arg(_Tp& __dst, const cxx14::tag<_Tp>& __src)
+{
+  __assign_tag_impl(
+      __dst, __src,
+      cxx14::integral_constant<bool, __has_tag_assign<_Tp>::value != 0>());
+}
+
+// 移动感知的区间搬移（GCC 6.4 _GLIBCXX_MOVE3 / _GLIBCXX_MOVE_BACKWARD3 的
+// C++98 等价）：逐元素 move_if_noexcept 赋值（有 tag 移动赋值的元素真正
+// 搬移，否则拷贝），向后处理保证重叠区间安全。
+template <typename _ForwardIterator>
+void
+__move_a(_ForwardIterator __first, _ForwardIterator __last,
+         _ForwardIterator __result)
+{
+  for (; __first != __last; ++__first, ++__result)
+    __assign_arg(*__result, cxx14::move_if_noexcept(*__first));
+}
+
+template <typename _BidirectionalIterator>
+void
+__move_backward_a(_BidirectionalIterator __first,
+                  _BidirectionalIterator __last,
+                  _BidirectionalIterator __result)
+{
+  while (__first != __last)
+    {
+      --__last;
+      --__result;
+      __assign_arg(*__result, cxx14::move_if_noexcept(*__last));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// emplace 慢路径的“就地构造器”（0~8 元定长，XM-2 / BUG-COMPOSITE-001 适配）。
+//
+// GCC 6.4 的变参 emplace_back/emplace_front/emplace 慢路径把 std::forward 后
+// 的实参直接交给 _M_push_back_aux/_M_push_front_aux/_M_insert_aux 在目标节点
+// 就地构造；C++98 没有变参模板，这里用一组构造器对象携带定长实参，慢路径
+// helper 在新节点上调用它，等价于 allocator_traits::construct(实参...)。
+// ---------------------------------------------------------------------------
+template <typename _Alloc, typename _Tp>
+struct __emplace_ctor0
+{
+  _Alloc& _M_alloc;
+  explicit __emplace_ctor0(_Alloc& __a) : _M_alloc(__a) { }
+  void operator()(_Tp* __p) const
+  { cxx14::detail::container::allocator_traits<_Alloc>::construct(_M_alloc, __p); }
+};
+template <typename _Alloc, typename _Tp, typename _A1>
+struct __emplace_ctor1
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  __emplace_ctor1(_Alloc& __a, const _A1& __a1) : _M_alloc(__a), _M_a1(__a1) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2>
+struct __emplace_ctor2
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  __emplace_ctor2(_Alloc& __a, const _A1& __a1, const _A2& __a2) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3>
+struct __emplace_ctor3
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  __emplace_ctor3(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
+struct __emplace_ctor4
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  const _A4& _M_a4;
+  __emplace_ctor4(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3, _M_a4);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct __emplace_ctor5
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  const _A4& _M_a4;
+  const _A5& _M_a5;
+  __emplace_ctor5(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct __emplace_ctor6
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  const _A4& _M_a4;
+  const _A5& _M_a5;
+  const _A6& _M_a6;
+  __emplace_ctor6(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct __emplace_ctor7
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  const _A4& _M_a4;
+  const _A5& _M_a5;
+  const _A6& _M_a6;
+  const _A7& _M_a7;
+  __emplace_ctor7(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7);
+  }
+};
+template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct __emplace_ctor8
+{
+  _Alloc& _M_alloc;
+  const _A1& _M_a1;
+  const _A2& _M_a2;
+  const _A3& _M_a3;
+  const _A4& _M_a4;
+  const _A5& _M_a5;
+  const _A6& _M_a6;
+  const _A7& _M_a7;
+  const _A8& _M_a8;
+  __emplace_ctor8(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
+  void operator()(_Tp* __p) const
+  {
+    cxx14::detail::container::allocator_traits<_Alloc>::construct(
+        _M_alloc, __p, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8);
+  }
+};
+template <typename _Alloc, typename _Tp>
+struct __emplace_ctor_tag
+{
+  _Alloc& _M_alloc;
+  const cxx14::tag<_Tp>& _M_x;
+  __emplace_ctor_tag(_Alloc& __a, const cxx14::tag<_Tp>& __x)
+  : _M_alloc(__a), _M_x(__x) { }
+  void operator()(_Tp* __p) const
+  { __construct_tag(_M_alloc, __p, _M_x); }
+};
 
 // GCC: __uninitialized_move_a / __uninitialized_fill_a 等（C++98 用拷贝代替移动）
 template <typename _InputIterator, typename _ForwardIterator, typename _Alloc>
@@ -1540,10 +1839,22 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       shrink_to_fit()
       { _M_shrink_to_fit(); }
 
-      /** C++14 insert(pos, value_type&&) 的载体形态。 */
+      /** C++14 insert(pos, value_type&&) 的载体形态。
+       *  BUG-COMPOSITE-001：tag 命中移动/载体重载 —— 两端的插入复用
+       *  push_front/push_back(tag)（就构造/移动），中间位置先 tag 构造临时
+       *  对象（源被搬空，与 C++14 insert(pos, T&&) 的可观察语义一致），再按
+       *  deque 文档化的拷贝语义搬运（deque 元素搬移为拷贝，见文件头）。 */
       iterator
       insert(const_iterator __position, const cxx14::tag<value_type>& __x)
-      { return insert(__position._M_const_cast(), __x.get()); }
+      { return _M_insert_tag(__position._M_const_cast(), __x); }
+
+      /** BUG-CONTAINER-001：C++14 insert(iterator, value_type&&) 的 C++98
+       *  载体形态。C++98 的 insert(iterator, const value_type&) 与 C++14 的
+       *  insert(const_iterator, const tag<value_type>&) 对 (iterator, tag<T>)
+       *  实参各胜一项 -> 二义；补一个精确实参重载消解。 */
+      iterator
+      insert(iterator __position, const cxx14::tag<value_type>& __x)
+      { return _M_insert_tag(__position, __x); }
 
       /** C++14 insert(iterator, ...) 的 const_iterator 重载。 */
       iterator
@@ -1585,14 +1896,43 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       erase(const_iterator __first, const_iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
-      /** C++14 push_front/push_back 的 tag 载体形态（拷贝语义，见文档）。 */
+      /** C++14 push_front/push_back 的 tag 载体形态。
+       *  BUG-COMPOSITE-001：tag 命中移动/载体重载（C++14 push_front(T&&) /
+       *  push_back(T&&)）；T 无 tag 移动构造时退化为拷贝（等价 C++14 中
+       *  T&& 绑定拷贝构造）。节点边界处的慢路径也直接就地构造，不经过临时
+       *  对象拷贝。 */
       void
       push_front(const cxx14::tag<value_type>& __x)
-      { push_front(__x.get()); }
+      {
+	if (this->_M_impl._M_start._M_cur != this->_M_impl._M_start._M_first)
+	  {
+	    __deque_detail::__construct_tag(this->_M_impl,
+					    this->_M_impl._M_start._M_cur - 1,
+					    __x);
+	    --this->_M_impl._M_start._M_cur;
+	  }
+	else
+	  _M_push_front_aux_ctor(
+	      __deque_detail::__emplace_ctor_tag<_Tp_alloc_type, value_type>(
+		  this->_M_get_Tp_allocator(), __x));
+      }
 
       void
       push_back(const cxx14::tag<value_type>& __x)
-      { push_back(__x.get()); }
+      {
+	if (this->_M_impl._M_finish._M_cur
+	    != this->_M_impl._M_finish._M_last - 1)
+	  {
+	    __deque_detail::__construct_tag(this->_M_impl,
+					    this->_M_impl._M_finish._M_cur,
+					    __x);
+	    ++this->_M_impl._M_finish._M_cur;
+	  }
+	else
+	  _M_push_back_aux_ctor(
+	      __deque_detail::__emplace_ctor_tag<_Tp_alloc_type, value_type>(
+		  this->_M_get_Tp_allocator(), __x));
+      }
       void
       emplace_back()
       {
@@ -1605,8 +1945,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x = value_type();
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor0<_Tp_alloc_type, value_type>(this->_M_get_Tp_allocator()));
           }
       }
 
@@ -1622,8 +1961,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x = value_type();
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor0<_Tp_alloc_type, value_type>(this->_M_get_Tp_allocator()));
           }
       }
 
@@ -1636,7 +1974,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(); return end() - 1; }
         value_type __x = value_type();
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1>
@@ -1652,8 +1990,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1>(this->_M_get_Tp_allocator(), __a1));
           }
       }
 
@@ -1670,8 +2007,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1>(this->_M_get_Tp_allocator(), __a1));
           }
       }
 
@@ -1685,7 +2021,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1); return end() - 1; }
         value_type __x(__a1);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2>
@@ -1701,8 +2037,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1, _A2>(this->_M_get_Tp_allocator(), __a1, __a2));
           }
       }
 
@@ -1719,8 +2054,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1, _A2>(this->_M_get_Tp_allocator(), __a1, __a2));
           }
       }
 
@@ -1734,7 +2068,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2); return end() - 1; }
         value_type __x(__a1, __a2);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3>
@@ -1750,8 +2084,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1, _A2, _A3>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
           }
       }
 
@@ -1768,8 +2101,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1, _A2, _A3>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
           }
       }
 
@@ -1783,7 +2115,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3); return end() - 1; }
         value_type __x(__a1, __a2, __a3);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4>
@@ -1799,8 +2131,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
           }
       }
 
@@ -1817,8 +2148,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
           }
       }
 
@@ -1832,7 +2162,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3, __a4); return end() - 1; }
         value_type __x(__a1, __a2, __a3, __a4);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -1848,8 +2178,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
           }
       }
 
@@ -1866,8 +2195,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
           }
       }
 
@@ -1881,7 +2209,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3, __a4, __a5); return end() - 1; }
         value_type __x(__a1, __a2, __a3, __a4, __a5);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -1897,8 +2225,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
           }
       }
 
@@ -1915,8 +2242,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
           }
       }
 
@@ -1930,7 +2256,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6); return end() - 1; }
         value_type __x(__a1, __a2, __a3, __a4, __a5, __a6);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -1946,8 +2272,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
           }
       }
 
@@ -1964,8 +2289,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
           }
       }
 
@@ -1979,7 +2303,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return end() - 1; }
         value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -1995,8 +2319,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-            _M_push_back_aux(__x);
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
           }
       }
 
@@ -2013,8 +2336,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
           }
         else
           {
-            value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-            _M_push_front_aux(__x);
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
           }
       }
 
@@ -2028,7 +2350,7 @@ __alloc_on_swap(_Alloc&, _Alloc&)
         if (__p == end())
           { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return end() - 1; }
         value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-        return insert(__p, __x);
+        return _M_insert_aux_value(__p, __x);
       }
 
       // [23.2.1.2] modifiers
@@ -2378,6 +2700,15 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 
       void _M_push_front_aux(const value_type&);
 
+      // XM-2 / BUG-COMPOSITE-001：节点边界处的就地构造版本（_Ctor 携带
+      // 定长实参，等价 GCC 变参 _M_push_back_aux/_M_push_front_aux 的
+      // std::forward 转发），不经过临时对象拷贝。
+      template <typename _Ctor>
+      void _M_push_back_aux_ctor(const _Ctor& __ctor);
+
+      template <typename _Ctor>
+      void _M_push_front_aux_ctor(const _Ctor& __ctor);
+
       void _M_pop_back_aux();
 
       void _M_pop_front_aux();
@@ -2429,6 +2760,24 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       // called by insert(p,x)
       iterator
       _M_insert_aux(iterator __pos, const value_type& __x);
+
+      // called by emplace(pos, args...) 的中间位置：__x 是独立临时对象（不
+      // 引用容器元素），无需再拷贝一份；搬运后用 move_if_noexcept 赋值。
+      iterator
+      _M_insert_aux_value(iterator __pos, value_type& __x);
+
+      // called by insert(p, tag)：tag 命中移动，中间位置先构造独立临时对象
+      // 再走 _M_insert_aux_value（T 无 tag 移动构造时回退到拷贝入口）。
+      iterator
+      _M_insert_tag(iterator __pos, const cxx14::tag<value_type>& __x);
+
+      iterator
+      _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
+			 cxx14::true_type);
+
+      iterator
+      _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
+			 cxx14::false_type);
 
       // called by insert(p,n,x) via fill_insert
       void
@@ -2968,6 +3317,32 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 	  }
       }
 
+  // XM-2 / BUG-COMPOSITE-001：_M_push_back_aux 的“就地构造”版本（GCC 6.4
+  // 变参 _M_push_back_aux(args...) 的 C++98 等价）。新节点上直接由 __ctor
+  // 构造元素，不先构造临时对象再拷贝 -> move-only 元素（unique_ptr 等）
+  // 首次插入可用，emplace_back 慢路径不再多 1 次拷贝。
+  template<typename _Tp, typename _Alloc>
+    template<typename _Ctor>
+      void
+      deque<_Tp, _Alloc>::
+      _M_push_back_aux_ctor(const _Ctor& __ctor)
+      {
+	_M_reserve_map_at_back();
+	*(this->_M_impl._M_finish._M_node + 1) = this->_M_allocate_node();
+	try
+	  {
+	    __ctor(this->_M_impl._M_finish._M_cur);
+	    this->_M_impl._M_finish._M_set_node(this->_M_impl._M_finish._M_node
+						+ 1);
+	    this->_M_impl._M_finish._M_cur = this->_M_impl._M_finish._M_first;
+	  }
+	catch(...)
+	  {
+	    _M_deallocate_node(*(this->_M_impl._M_finish._M_node + 1));
+	    throw;
+	  }
+      }
+
   // Called only if _M_impl._M_start._M_cur == _M_impl._M_start._M_first.
   template<typename _Tp, typename _Alloc>
       void
@@ -2982,6 +3357,30 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 					       - 1);
 	    this->_M_impl._M_start._M_cur = this->_M_impl._M_start._M_last - 1;
 	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_start._M_cur, __t);
+	  }
+	catch(...)
+	  {
+	    ++this->_M_impl._M_start;
+	    _M_deallocate_node(*(this->_M_impl._M_start._M_node - 1));
+	    throw;
+	  }
+      }
+
+  // XM-2 / BUG-COMPOSITE-001：_M_push_front_aux 的“就地构造”版本。
+  template<typename _Tp, typename _Alloc>
+    template<typename _Ctor>
+      void
+      deque<_Tp, _Alloc>::
+      _M_push_front_aux_ctor(const _Ctor& __ctor)
+      {
+	_M_reserve_map_at_front();
+	*(this->_M_impl._M_start._M_node - 1) = this->_M_allocate_node();
+	try
+	  {
+	    this->_M_impl._M_start._M_set_node(this->_M_impl._M_start._M_node
+					       - 1);
+	    this->_M_impl._M_start._M_cur = this->_M_impl._M_start._M_last - 1;
+	    __ctor(this->_M_impl._M_start._M_cur);
 	  }
 	catch(...)
 	  {
@@ -3080,10 +3479,23 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       _M_insert_aux(iterator __pos, const value_type& __x)
       {
 	value_type __x_copy = __x; // XXX copy
+	return _M_insert_aux_value(__pos, __x_copy);
+      }
+
+  // XM-2 适配：待插入值由调用方保证是“独立对象”（不引用本容器元素），因此
+  // 无需像 GCC 原文那样先拷贝一份 __x_copy；搬运（deque 文档化为拷贝语义）后
+  // 用 move_if_noexcept 赋值（有 tag 移动赋值的元素真正搬移）。
+  // 调用方：emplace(中间位置)（独立临时对象）、insert(p, tag)（tag 构造的
+  // 独立临时对象）、_M_insert_aux（已先拷贝出 __x_copy）。
+  template<typename _Tp, typename _Alloc>
+    typename deque<_Tp, _Alloc>::iterator
+      deque<_Tp, _Alloc>::
+      _M_insert_aux_value(iterator __pos, value_type& __x)
+      {
 	difference_type __index = __pos - this->_M_impl._M_start;
 	if (static_cast<size_type>(__index) < size() / 2)
 	  {
-	    push_front((front()));
+	    push_front(cxx14::move_if_noexcept(front()));
 	    iterator __front1 = this->_M_impl._M_start;
 	    ++__front1;
 	    iterator __front2 = __front1;
@@ -3091,21 +3503,57 @@ __alloc_on_swap(_Alloc&, _Alloc&)
 	    __pos = this->_M_impl._M_start + __index;
 	    iterator __pos1 = __pos;
 	    ++__pos1;
-	    cxx14::copy(__front2, __pos1, __front1);
+	    __deque_detail::__move_a(__front2, __pos1, __front1);
 	  }
 	else
 	  {
-	    push_back((back()));
+	    push_back(cxx14::move_if_noexcept(back()));
 	    iterator __back1 = this->_M_impl._M_finish;
 	    --__back1;
 	    iterator __back2 = __back1;
 	    --__back2;
 	    __pos = this->_M_impl._M_start + __index;
-	    cxx14::copy_backward(__pos, __back2, __back1);
+	    __deque_detail::__move_backward_a(__pos, __back2, __back1);
 	  }
-	*__pos = (__x_copy);
+	__deque_detail::__assign_arg(*__pos, cxx14::move_if_noexcept(__x));
 	return __pos;
       }
+
+  // BUG-COMPOSITE-001：insert(p, tag) 的中间位置实现。T 有 tag 移动构造时先
+  // 用 tag 构造独立临时对象（源被搬到临时对象，与 C++14 insert(pos, T&&)
+  // 一致），再走 _M_insert_aux_value；无 tag 移动构造时回退到拷贝入口
+  // （_M_insert_aux 先拷贝，保证实参引用容器元素时也安全）。
+  template<typename _Tp, typename _Alloc>
+    typename deque<_Tp, _Alloc>::iterator
+      deque<_Tp, _Alloc>::
+      _M_insert_tag(iterator __pos, const cxx14::tag<value_type>& __x)
+      {
+	if (__pos == begin())
+	  { push_front(__x); return begin(); }
+	if (__pos == end())
+	  { push_back(__x); return end() - 1; }
+	return _M_insert_tag_impl(
+	    __pos, __x,
+	    cxx14::integral_constant<bool,
+		cxx14::move_detail::has_tag_ctor<value_type>::value != 0>());
+      }
+
+  template<typename _Tp, typename _Alloc>
+    typename deque<_Tp, _Alloc>::iterator
+      deque<_Tp, _Alloc>::
+      _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
+			 cxx14::true_type)
+      {
+	value_type __tmp(__x); // tag 构造（源被搬空）
+	return _M_insert_aux_value(__pos, __tmp);
+      }
+
+  template<typename _Tp, typename _Alloc>
+    typename deque<_Tp, _Alloc>::iterator
+      deque<_Tp, _Alloc>::
+      _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
+			 cxx14::false_type)
+      { return _M_insert_aux(__pos, __x.get()); }
 
   template <typename _Tp, typename _Alloc>
     void

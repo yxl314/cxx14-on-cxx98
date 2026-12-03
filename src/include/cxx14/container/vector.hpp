@@ -63,9 +63,14 @@
 //     cbegin/cend/crbegin/crend、分配器扩展 tag 移动构造、hash<vector<bool>>
 //     （DR 1182，见文件尾）；分支矩阵见
 //     docs/cxx14差分-02-STL.md。
-//   - C++98 无表达式 SFINAE 的完美转发：emplace 先构造临时对象再按
-//     move_if_noexcept 迁入（有 tag 移动构造走移动，否则拷贝）；语义与
-//     C++14 对可拷贝/可 tag 移动类型一致，仅缺“就地构造”的优化。
+//   - C++98 无变参模板：emplace/emplace_back 的 0~8 元定长重载把实参直接
+//     转发给 allocator_traits::construct 在目标位置就地构造（快路径与扩容
+//     路径均无临时对象，元素自身拷贝 0 次，与 C++14 std 一致）；中间位置按
+//     GCC 6.4 变参 _M_insert_aux 的语义先构造定长实参临时对象再按
+//     move_if_noexcept 搬移/赋值（有 tag 移动入口走移动，否则拷贝）。
+//   - C++11 的移动语义入口（右值重载/内部搬移）用 tag<T> 载体：
+//     push_back/insert/erase/中间 insert 的搬移按 move_if_noexcept 分派，
+//     move-only 元素（MoveInsertable/MoveAssignable）因此可用。
 //
 // 已知边界（详见 docs）：
 //   - emplace/emplace_back 元数上限 8；vector<bool>::emplace(_back) 仅支持
@@ -190,23 +195,125 @@ __swap_val(_Tp &__a, _Tp &__b)
 }
 
 // ---------------------------------------------------------------------------
-// 适配层 5b：带 tag 的“赋值”（C++14 的 *pos = T(args...) 在 C++98 的近似）。
-//   - Arg == _Tp        -> 普通拷贝赋值；
-//   - Arg == tag<_Tp>   -> 先用 tag 构造临时对象，再拷贝赋值（要求 _Tp 可赋
-//     值；C++14 的 vector::insert 中间插入同样要求 MoveAssignable）。
+// 适配层 5b：tag 载体的构造/赋值分派（C++14 右值语义的 C++98 近似）。
+//
+// C++14 中 `push_back(std::move(x))` 对“有移动构造”的元素类型走移动构造，
+// 对“无移动构造但可拷贝”的类型 T&& 绑定到拷贝构造（可观察行为是拷贝）。
+// 本库用 tag<T> 载体表达右值，这里按同一规则分派：
+//   - T 有 tag 移动构造（move_detail::has_tag_ctor）-> 真正转移；
+//   - T 无 tag 移动构造 -> 退化为拷贝（等价 C++14 的拷贝回退）。
+//
+// 赋值（C++14 `*pos = T(args...)` / `*pos = std::move(v)` 的 C++98 近似）：
+//   - T 有 tag 移动赋值（`operator=(const tag<T>&)`）-> 直接 tag 移动赋值；
+//   - T 只有 tag 移动构造 -> 先用 tag 构造临时对象，再普通拷贝赋值（要求
+//     T 可拷贝赋值；C++14 的中间插入同样要求 MoveAssignable）；
+//   - T 无 tag 移动构造 -> 普通拷贝赋值（tag 载体直接解回左值）。
 // ---------------------------------------------------------------------------
 template <typename _Tp>
+struct __vector_has_tag_assign
+{
+	template <typename _Up>
+	static cxx14::true_type
+	test(char (*)[sizeof(*(_Up *)0 = *(const cxx14::tag<_Up> *)0)]);
+
+	template <typename _Up>
+	static cxx14::false_type test(...);
+
+	enum { value = sizeof(test<_Tp>(0)) == sizeof(cxx14::true_type) };
+};
+
+template <typename _Alloc, typename _Tp>
 inline void
-__assign_arg(_Tp &__dst, const _Tp &__src)
+__vector_construct_tag_impl(_Alloc &__a, _Tp *__p,
+			    const cxx14::tag<_Tp> &__x, cxx14::true_type)
+{
+	allocator_traits<_Alloc>::construct(__a, __p, __x);
+}
+
+template <typename _Alloc, typename _Tp>
+inline void
+__vector_construct_tag_impl(_Alloc &__a, _Tp *__p,
+			    const cxx14::tag<_Tp> &__x, cxx14::false_type)
+{
+	allocator_traits<_Alloc>::construct(__a, __p, __x.get());
+}
+
+// 就地构造：tag 载体（T 有 tag 移动构造 -> 转移；否则拷贝）。
+template <typename _Alloc, typename _Tp>
+inline void
+__vector_construct_tag(_Alloc &__a, _Tp *__p, const cxx14::tag<_Tp> &__x)
+{
+	__vector_construct_tag_impl(
+		__a, __p, __x,
+		cxx14::integral_constant<bool,
+			cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+}
+
+// 就地构造的实参分派：普通 const T& -> 拷贝构造；tag<T> -> 上面的分派。
+template <typename _Alloc, typename _Tp>
+inline void
+__vector_construct_arg(_Alloc &__a, _Tp *__p, const _Tp &__x)
+{
+	allocator_traits<_Alloc>::construct(__a, __p, __x);
+}
+
+template <typename _Alloc, typename _Tp, typename _Up>
+inline void
+__vector_construct_arg(_Alloc &__a, _Up *__p, const cxx14::tag<_Tp> &__x)
+{
+	__vector_construct_tag(__a, __p, __x);
+}
+
+template <typename _Tp>
+inline void
+__vector_assign_tag_impl2(_Tp &__dst, const cxx14::tag<_Tp> &__src,
+			  cxx14::true_type)
+{
+	__dst = _Tp(__src);
+}
+
+template <typename _Tp>
+inline void
+__vector_assign_tag_impl2(_Tp &__dst, const cxx14::tag<_Tp> &__src,
+			  cxx14::false_type)
+{
+	__dst = __src.get();
+}
+
+template <typename _Tp>
+inline void
+__vector_assign_tag_impl(_Tp &__dst, const cxx14::tag<_Tp> &__src,
+			 cxx14::true_type)
 {
 	__dst = __src;
 }
 
 template <typename _Tp>
 inline void
-__assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
+__vector_assign_tag_impl(_Tp &__dst, const cxx14::tag<_Tp> &__src,
+			 cxx14::false_type)
 {
-	__dst = _Tp(__src);
+	__vector_assign_tag_impl2(
+		__dst, __src,
+		cxx14::integral_constant<bool,
+			cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+}
+
+template <typename _Tp>
+inline void
+__vector_assign_arg(_Tp &__dst, const _Tp &__src)
+{
+	__dst = __src;
+}
+
+template <typename _Tp>
+inline void
+__vector_assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
+{
+	__vector_assign_tag_impl(
+		__dst, __src,
+		cxx14::integral_constant<bool,
+			__vector_has_tag_assign<_Tp>::value != 0>());
 }
 
 // ---------------------------------------------------------------------------
@@ -697,116 +804,471 @@ __vector_shrink_to_fit(_Vector &__v)
 	return *this;
       }
 
+    protected:
+      // -------------------------------------------------------------------
+      // XM-1 适配：emplace 慢路径的“就地构造器”（0~8 元定长）。
+      //
+      // GCC 6.4 的变参 emplace_back 慢路径把 std::forward 后的实参直接交给
+      // _M_emplace_back_aux/_M_insert_aux 在目标位置就地构造；C++98 没有变参
+      // 模板，这里用一组“构造器”对象携带定长实参，扩容 helper 在新存储上
+      // 调用它，等价于把实参原样转发给 allocator_traits::construct。
+      // -------------------------------------------------------------------
+      struct _Emplace_ctor0
+      {
+	vector *_M_v;
+	explicit _Emplace_ctor0(vector *__v) : _M_v(__v) { }
+	void operator()(pointer __p) const
+	{ _Alloc_traits::construct(_M_v->_M_impl, __p); }
+      };
+      template <typename _A1>
+      struct _Emplace_ctor1
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	_Emplace_ctor1(vector *__v, const _A1 &__a1) : _M_v(__v), _M_a1(__a1) { }
+	void operator()(pointer __p) const
+	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1); }
+      };
+      template <typename _A1, typename _A2>
+      struct _Emplace_ctor2
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	_Emplace_ctor2(vector *__v, const _A1 &__a1, const _A2 &__a2)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2) { }
+	void operator()(pointer __p) const
+	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2); }
+      };
+      template <typename _A1, typename _A2, typename _A3>
+      struct _Emplace_ctor3
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	_Emplace_ctor3(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
+	void operator()(pointer __p) const
+	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3); }
+      };
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      struct _Emplace_ctor4
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	const _A4 &_M_a4;
+	_Emplace_ctor4(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3, const _A4 &__a4)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
+	void operator()(pointer __p) const
+	{
+	  _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3,
+				   _M_a4);
+	}
+      };
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5>
+      struct _Emplace_ctor5
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	const _A4 &_M_a4;
+	const _A5 &_M_a5;
+	_Emplace_ctor5(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
+	  _M_a5(__a5) { }
+	void operator()(pointer __p) const
+	{
+	  _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3,
+				   _M_a4, _M_a5);
+	}
+      };
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6>
+      struct _Emplace_ctor6
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	const _A4 &_M_a4;
+	const _A5 &_M_a5;
+	const _A6 &_M_a6;
+	_Emplace_ctor6(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+		       const _A6 &__a6)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
+	  _M_a5(__a5), _M_a6(__a6) { }
+	void operator()(pointer __p) const
+	{
+	  _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3,
+				   _M_a4, _M_a5, _M_a6);
+	}
+      };
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7>
+      struct _Emplace_ctor7
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	const _A4 &_M_a4;
+	const _A5 &_M_a5;
+	const _A6 &_M_a6;
+	const _A7 &_M_a7;
+	_Emplace_ctor7(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+		       const _A6 &__a6, const _A7 &__a7)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
+	  _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
+	void operator()(pointer __p) const
+	{
+	  _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3,
+				   _M_a4, _M_a5, _M_a6, _M_a7);
+	}
+      };
+      template <typename _A1, typename _A2, typename _A3, typename _A4,
+		typename _A5, typename _A6, typename _A7, typename _A8>
+      struct _Emplace_ctor8
+      {
+	vector *_M_v;
+	const _A1 &_M_a1;
+	const _A2 &_M_a2;
+	const _A3 &_M_a3;
+	const _A4 &_M_a4;
+	const _A5 &_M_a5;
+	const _A6 &_M_a6;
+	const _A7 &_M_a7;
+	const _A8 &_M_a8;
+	_Emplace_ctor8(vector *__v, const _A1 &__a1, const _A2 &__a2,
+		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+		       const _A6 &__a6, const _A7 &__a7, const _A8 &__a8)
+	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
+	  _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
+	void operator()(pointer __p) const
+	{
+	  _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3,
+				   _M_a4, _M_a5, _M_a6, _M_a7, _M_a8);
+	}
+      };
+      // tag 超转载体的构造器（push_back(tag) 的扩容路径）。
+      struct _Emplace_ctor_tag
+      {
+	vector *_M_v;
+	const cxx14::tag<value_type> &_M_x;
+	_Emplace_ctor_tag(vector *__v, const cxx14::tag<value_type> &__x)
+	: _M_v(__v), _M_x(__x) { }
+	void operator()(pointer __p) const
+	{
+	  detail::container::__vector_construct_tag<_Tp_alloc_type>(
+	      _M_v->_M_impl, __p, _M_x);
+	}
+      };
+
+    public:
       /** @brief 追加一个 tag 标记的右值（C++14 push_back(value_type&&) 改造）。 */
       void
       push_back(const cxx14::tag<value_type>& __x)
       {
 	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
 	  {
-	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-				     __x);
+	    detail::container::__vector_construct_tag<_Tp_alloc_type>(
+		this->_M_impl, this->_M_impl._M_finish, __x);
 	    ++this->_M_impl._M_finish;
 	  }
 	else
-	  _M_emplace_back_aux_arg(__x);
+	  _M_emplace_back_aux_ctor(_Emplace_ctor_tag(this, __x));
       }
 
       /** @brief 默认构造尾插（C++14 emplace_back 的 0 元形态）。 */
       void
       emplace_back()
       {
-	_Tp __tmp = _Tp();
-	_M_append_tmp(__tmp);
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor0(this));
       }
 
-      /** @brief emplace_back 的定长重载（0~8 元，利用 variadic::construct）。 */
+      /** @brief emplace_back 的定长重载（0~8 元，利用 variadic::construct）。
+       *  XM-1：容量充足时在 finish 处就地构造（0 次元素自身拷贝，与 C++14
+       *  std 一致）；容量不足时由 _M_emplace_back_aux_ctor 在新存储上就地
+       *  构造新元素，也不再“先构造临时对象再 move_if_noexcept 迁入”。 */
       template <typename _A1>
       void emplace_back(const _A1& __a1)
-      { _Tp __tmp(__a1); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor1<_A1>(this, __a1));
+      }
       template <typename _A1, typename _A2>
       void emplace_back(const _A1& __a1, const _A2& __a2)
-      { _Tp __tmp(__a1, __a2); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor2<_A1, _A2>(this, __a1, __a2));
+      }
       template <typename _A1, typename _A2, typename _A3>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3)
-      { _Tp __tmp(__a1, __a2, __a3); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor3<_A1, _A2, _A3>(this, __a1, __a2, __a3));
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 			const _A4& __a4)
-      { _Tp __tmp(__a1, __a2, __a3, __a4); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor4<_A1, _A2, _A3, _A4>(this, __a1, __a2, __a3, __a4));
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 			const _A4& __a4, const _A5& __a5)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor5<_A1, _A2, _A3, _A4, _A5>(this, __a1, __a2, __a3,
+						      __a4, __a5));
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 			const _A4& __a4, const _A5& __a5, const _A6& __a6)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6); _M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor6<_A1, _A2, _A3, _A4, _A5, _A6>(
+		  this, __a1, __a2, __a3, __a4, __a5, __a6));
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 			const _A4& __a4, const _A5& __a5, const _A6& __a6,
 			const _A7& __a7)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-	_M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor7<_A1, _A2, _A3, _A4, _A5, _A6, _A7>(
+		  this, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7, typename _A8>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 			const _A4& __a4, const _A5& __a5, const _A6& __a6,
 			const _A7& __a7, const _A8& __a8)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-	_M_append_tmp(__tmp); }
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6, __a7,
+				     __a8);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(
+	      _Emplace_ctor8<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(
+		  this, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+      }
 
-      /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。 */
+      /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。
+       *  XM-1：末尾位置复用 emplace_back 的就地构造（快路径 0 次元素拷贝，
+       *  扩容路径由构造器直接在新存储构造）。中间位置按 GCC 6.4 变参
+       *  _M_insert_aux 的语义：先用实参构造一个临时对象，再按
+       *  move_if_noexcept 分派逆序搬移 + 赋值（tag 类型走移动，无 tag 移动
+       *  入口的类型退化为拷贝）。 */
       iterator
       emplace(const_iterator __position)
       {
-	_Tp __tmp = _Tp();
-	return _M_emplace_arg(__position._M_const_cast(), __tmp);
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back();
+	else
+	  {
+	    _Tp __tmp = _Tp();
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
       }
       template <typename _A1>
       iterator emplace(const_iterator __position, const _A1& __a1)
-      { _Tp __tmp(__a1); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1);
+	else
+	  {
+	    _Tp __tmp(__a1);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2)
-      { _Tp __tmp(__a1, __a2); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3)
-      { _Tp __tmp(__a1, __a2, __a3); return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4)
-      { _Tp __tmp(__a1, __a2, __a3, __a4);
-	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5);
-	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6);
-	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6, const _A7& __a7)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
-	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5, typename _A6, typename _A7, typename _A8>
       iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,
 		       const _A3& __a3, const _A4& __a4, const _A5& __a5,
 		       const _A6& __a6, const _A7& __a7, const _A8& __a8)
-      { _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-	return _M_emplace_arg(__position._M_const_cast(), __tmp); }
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
 
       /** @brief C++14 resize(size_type)（值初始化新增元素）。 */
       void
@@ -817,6 +1279,16 @@ __vector_shrink_to_fit(_Vector &__v)
 	else if (__new_size < size())
 	  _M_erase_at_end(this->_M_impl._M_start + __new_size);
       }
+
+      // ---- C++98 iterator 形参的 insert（GCC 原文签名）+ C++14 tag 载体 ----
+
+      /** @brief C++14 insert(iterator, value_type&&) 的 C++98 载体形态。
+       *  BUG-CONTAINER-001：C++98 的 insert(iterator, const value_type&) 与
+       *  C++14 的 insert(const_iterator, const tag<value_type>&) 对
+       *  (iterator, tag<T>) 实参各胜一项 -> 二义；补一个精确实参重载。 */
+      iterator
+      insert(iterator __position, const cxx14::tag<value_type>& __x)
+      { return insert(const_iterator(__position), __x); }
 
       // ---- const_iterator 形态的 insert/erase（C++14 签名）----
 
@@ -844,39 +1316,6 @@ __vector_shrink_to_fit(_Vector &__v)
       iterator
       erase(const_iterator __first, const_iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
-
-      // ---- 内部私有助手（GCC 变参接口的 C++98 定长替代）----
-
-      void
-      _M_append_tmp(_Tp& __tmp)
-      {
-	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
-	  {
-	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-				     cxx14::move_if_noexcept(__tmp));
-	    ++this->_M_impl._M_finish;
-	  }
-	else
-	  _M_emplace_back_aux_arg(cxx14::move_if_noexcept(__tmp));
-      }
-
-      iterator
-      _M_emplace_arg(iterator __position, _Tp& __tmp)
-      {
-	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
-	    && __position == end())
-	  {
-	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-				     cxx14::move_if_noexcept(__tmp));
-	    ++this->_M_impl._M_finish;
-	    return __position;
-	  }
-	const size_type __n = __position - begin();
-	_M_insert_aux_arg(__position, cxx14::move_if_noexcept(__tmp));
-	return iterator(this->_M_impl._M_start + __n);
-      }
-
-
 
       /**
        *  @brief  Creates a %vector with copies of an exemplar element.
@@ -1646,8 +2085,10 @@ __vector_shrink_to_fit(_Vector &__v)
       template <typename _Arg>
       void _M_insert_aux_arg(iterator __position, const _Arg& __arg);
 
-      template <typename _Arg>
-      void _M_emplace_back_aux_arg(const _Arg& __arg);
+      // XM-1：emplace_back 的扩容路径（_Ctor 携带定长实参，在新存储上就地
+      // 构造新元素）。
+      template <typename _Ctor>
+      void _M_emplace_back_aux_ctor(const _Ctor& __ctor);
 
 
       // Called by insert(p,x)
@@ -2898,8 +3339,13 @@ template<typename _Alloc>
     vector<_Tp, _Alloc>::
     _M_erase(iterator __position)
     {
-      if (__position + 1 != end())
-	cxx14::copy(__position + 1, end(), __position);
+      // GCC: _GLIBCXX_MOVE3(__position + 1, end(), __position)。C++98 适配：
+      // 逐元素 move_if_noexcept 赋值（tag 移动赋值优先，否则拷贝），使
+      // move-only 元素的 erase 可用（BUG-CONTAINER-004）。
+      for (iterator __first = __position + 1, __result = __position;
+	   __first != end(); ++__first, ++__result)
+	detail::container::__vector_assign_arg(
+	    *__result, cxx14::move_if_noexcept(*__first));
       --this->_M_impl._M_finish;
       _Alloc_traits::destroy(this->_M_impl, this->_M_impl._M_finish);
       return __position;
@@ -2912,8 +3358,12 @@ template<typename _Alloc>
     {
       if (__first != __last)
 	{
-	  if (__last != end())
-	    cxx14::copy(__last, end(), __first);
+	  // GCC: _GLIBCXX_MOVE3(__last, end(), __first)。逐元素 move_if_noexcept
+	  // 赋值（move-only 元素的区间 erase 由此可用）。
+	  for (iterator __i = __last, __result = __first; __i != end();
+	       ++__i, ++__result)
+	    detail::container::__vector_assign_arg(
+		*__result, cxx14::move_if_noexcept(*__i));
 	  _M_erase_at_end(__first.base() + (end() - __last));
 	}
       return __first;
@@ -3061,9 +3511,10 @@ template<typename _Alloc>
 	    // case, where the moves could alter a new element belonging
 	    // to the existing vector.  This is an issue only for callers
 	    // taking the element by const lvalue ref (see 23.1/13).
-	    _Alloc_traits::construct(this->_M_impl,
-				     __new_start + __elems_before,
-				     __arg);
+	    // cxx14 适配：__arg 是 value_type 或 tag<value_type>，由
+	    // __vector_construct_arg 分派（tag -> tag 构造，否则拷贝构造）。
+	    detail::container::__vector_construct_arg<_Tp_alloc_type>(
+		this->_M_impl, __new_start + __elems_before, __arg);
 	    __new_finish = pointer();
 
 	    __new_finish
@@ -3117,14 +3568,24 @@ template<typename _Alloc>
     }
 
   // 原地插入第二步：把 [position, finish-2] 右移到 [position+1, finish-1]。
+  // GCC 原文为 _GLIBCXX_MOVE_BACKWARD3（C++11 std::move_backward）。C++98
+  // 适配：逐元素 move_if_noexcept 赋值，从后往前处理保证重叠区间安全；
+  // 有 tag 移动赋值的元素真正搬移（只要求 MoveAssignable，BUG-CONTAINER-004
+  // 的 move-only 中间 insert 由此可用），无 tag 移动入口的类型退化为拷贝。
   template<typename _Tp, typename _Alloc>
     void
     vector<_Tp, _Alloc>::
     _M_insert_aux_shift_right(iterator __position)
     {
-      cxx14::copy_backward(__position.base(),
-			   this->_M_impl._M_finish - 2,
-			   this->_M_impl._M_finish - 1);
+      pointer __last = this->_M_impl._M_finish - 2;
+      pointer __result = this->_M_impl._M_finish - 1;
+      while (__last != __position.base())
+	{
+	  --__last;
+	  --__result;
+	  detail::container::__vector_assign_arg(
+	      *__result, cxx14::move_if_noexcept(*__last));
+	}
     }
 
   template<typename _Tp, typename _Alloc>
@@ -3544,7 +4005,7 @@ template<typename _Alloc>
 	  {
 	    _M_insert_aux_grow_one();
 	    _M_insert_aux_shift_right(__position);
-	    detail::container::__assign_arg(*__position, __arg);
+	    detail::container::__vector_assign_arg(*__position, __arg);
 	  }
 	else
 	  _M_realloc_insert(__position, __arg);
@@ -3559,7 +4020,8 @@ template<typename _Alloc>
       if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage
 	  && __position == end())
 	{
-	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish, __x);
+	  detail::container::__vector_construct_tag<_Tp_alloc_type>(
+	      this->_M_impl, this->_M_impl._M_finish, __x);
 	  ++this->_M_impl._M_finish;
 	}
       else
@@ -3567,11 +4029,14 @@ template<typename _Alloc>
       return iterator(this->_M_impl._M_start + __n);
     }
 
+  // XM-1：emplace_back 扩容路径（GCC vector.tcc 的 _M_emplace_back_aux 变参
+  // 形态）。新元素由 __ctor 在新存储上就地构造（不经过临时对象），随后把旧
+  // 元素 move_if_noexcept 搬入；构造新元素抛异常时回滚新块（强保证）。
   template<typename _Tp, typename _Alloc>
-    template<typename _Arg>
+    template<typename _Ctor>
       void
       vector<_Tp, _Alloc>::
-      _M_emplace_back_aux_arg(const _Arg& __arg)
+      _M_emplace_back_aux_ctor(const _Ctor& __ctor)
       {
 	const size_type __len =
 	  _M_check_len(size_type(1), "vector::_M_emplace_back_aux");
@@ -3579,8 +4044,7 @@ template<typename _Alloc>
 	pointer __new_finish(__new_start);
 	try
 	  {
-	    _Alloc_traits::construct(this->_M_impl, __new_start + size(),
-				     __arg);
+	    __ctor(__new_start + size());
 	    __new_finish = pointer();
 
 	    __new_finish

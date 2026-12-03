@@ -169,6 +169,12 @@ namespace __gnu_cxx
         struct rebind
         { typedef new_allocator<_Tp1> other; };
 
+      // cxx14 适配：GCC 原文该 typedef 位于 `#if __cplusplus >= 201103L`
+      // 分支（std::true_type）；本库按 C++14 公开面语义在 C++98 下同样提供。
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 2103. propagate_on_container_move_assignment
+      typedef cxx14::true_type propagate_on_container_move_assignment;
+
       new_allocator()
       throw()
       { }
@@ -307,6 +313,14 @@ template<typename _Tp>
         struct rebind
         { typedef allocator<_Tp1> other; };
 
+      // cxx14 适配：GCC 原文位于 `#if __cplusplus >= 201103L` 分支；C++98 下
+      // 按 C++14 公开面语义同样提供（BUG-MEMORY-005）。
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 2103. std::allocator propagate_on_container_move_assignment
+      typedef cxx14::true_type propagate_on_container_move_assignment;
+
+      typedef cxx14::true_type is_always_equal;
+
       allocator() throw() { }
 
       allocator(const allocator& __a) throw()
@@ -334,6 +348,15 @@ template<typename _Tp>
       template<typename _Tp1>
         struct rebind
         { typedef allocator<_Tp1> other; };
+
+      // cxx14 适配：GCC 原文位于 `#if __cplusplus >= 201103L` 分支；C++98 下
+      // 按 C++14 公开面语义同样提供（BUG-MEMORY-005；allocator<void> 走通用
+      // traits 主模板，成员缺失会让 pocma 回退成 false_type）。
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // 2103. std::allocator propagate_on_container_move_assignment
+      typedef cxx14::true_type propagate_on_container_move_assignment;
+
+      typedef cxx14::true_type is_always_equal;
     };
 
 
@@ -399,15 +422,80 @@ template<typename _Tp>
     };
 
 // ---------------------------------------------------------------------------
-// __alloc_rebind（GCC: bits/alloc_traits.h）
-// C++98 适配：GCC 用别名模板 __alloc_rebind<A,U>，C++98 用 traits 结构 +
-// ::type（非 GCC 原文）。
+// __alloc_rebind（GCC 6.4: bits/alloc_traits.h 的
+// __allocator_traits_base::__rebind / __alloc_rebind<A,U>）
+//
+// GCC 6.4（C++11/14）语义（[allocator.requirements] Note A）：
+//   1) Alloc 有嵌套 `template rebind<U>::other` 时用它的 other；
+//   2) 否则若 Alloc 是类模板实例化 Alloc<T, Args...>，用 Alloc<U, Args...>；
+//   3) 两者都不可用则无默认（使用处硬错误）。
+// C++98 适配：别名模板 → traits 结构 + ::type；成员探测用 sizeof 重载 +
+// bool 偏特化（非 GCC 原文）。C++98 无变参模板，第 2 分支按全库 0~8 变参
+// 口径展开为 1~8 个「类型模板形参」的模板模板形参偏特化；含非类型形参或
+// 超过 8 个类型形参的类模板实例不兜底（与 GCC「no default is provided」
+// 对无法匹配者的行为一致：使用处硬错误）。
 // ---------------------------------------------------------------------------
+namespace alloc_rebind_detail
+{
+
+// 探测嵌套 rebind<_Up>::other 是否存在（GCC: __void_t<typename ...>）
 template<typename _Alloc, typename _Up>
-  struct __alloc_rebind
+  struct __has_rebind
   {
-    typedef typename _Alloc::template rebind<_Up>::other type;
+    template<typename _A, typename _U>
+      static char _S_test(typename _A::template rebind<_U>::other*);
+    template<typename _A, typename _U>
+      static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Alloc, _Up>((_Alloc*)0)) == 1 };
   };
+
+// 有嵌套 rebind → true 分支；无嵌套 rebind → 由下方 Note A 兜底偏特化接管。
+template<typename _Alloc, typename _Up,
+	 bool = __has_rebind<_Alloc, _Up>::value>
+  struct __alloc_rebind_impl
+  { };
+
+template<typename _Alloc, typename _Up>
+  struct __alloc_rebind_impl<_Alloc, _Up, true>
+  { typedef typename _Alloc::template rebind<_Up>::other type; };
+
+template<template<typename> class _Tmpl, typename _Tp, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp>, _Up, false>
+  { typedef _Tmpl<_Up> type; };
+
+template<template<typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1>, _Up, false>
+  { typedef _Tmpl<_Up, _A1> type; };
+
+template<template<typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2> type; };
+
+template<template<typename, typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _A3, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2, _A3>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2, _A3> type; };
+
+template<template<typename, typename, typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2, _A3, _A4>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2, _A3, _A4> type; };
+
+template<template<typename, typename, typename, typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2, _A3, _A4, _A5>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2, _A3, _A4, _A5> type; };
+
+template<template<typename, typename, typename, typename, typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2, _A3, _A4, _A5, _A6>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2, _A3, _A4, _A5, _A6> type; };
+
+template<template<typename, typename, typename, typename, typename, typename, typename, typename> class _Tmpl, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Up>
+  struct __alloc_rebind_impl<_Tmpl<_Tp, _A1, _A2, _A3, _A4, _A5, _A6, _A7>, _Up, false>
+  { typedef _Tmpl<_Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7> type; };
+
+} // namespace alloc_rebind_detail
+
+template<typename _Alloc, typename _Up>
+  struct __alloc_rebind : alloc_rebind_detail::__alloc_rebind_impl<_Alloc, _Up>
+  { };
 
 
 // ---------------------------------------------------------------------------

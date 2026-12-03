@@ -545,8 +545,10 @@ TEST(ContainerStackQueue, queue_basic)
 
 // ---------------------------------------------------------------------------
 // 4) 仅 tag 可移动、不可拷贝元素（stack + vector 底层）
-//    边界：deque 的 tag push 是拷贝语义（deque 文档写明），因此默认 deque
-//    不能承载不可拷贝元素；vector 的 tag push 才是转移。
+//    边界：C++98 用 tag 载体表达右值，调用点写 cxx14::move(x) 才命中转移；
+//    deque 的 tag push 同样转移（BUG-COMPOSITE-001 修复后默认 deque 底的
+//    stack/queue 也可承载不可拷贝元素，见 container_bugfix_regression_test）。
+//    这里保留 vector 底层显式实例化，覆盖适配器对底层容器 tag push 的委派。
 // ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, move_only)
 {

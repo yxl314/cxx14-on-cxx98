@@ -147,6 +147,11 @@ template<typename _Key, typename _Tp,
 	     const allocator_type& __a = allocator_type())
     : _M_t(__comp, _Pair_alloc_type(__a)) { }
 
+    /// Allocator-extended default constructor（C++14 `multimap(const allocator_type&)`）。
+    explicit
+    multimap(const allocator_type& __a)
+    : _M_t(_Pair_alloc_type(__a)) { }
+
     /**
      *  @brief  %Multimap copy constructor.
      *  @param  __x  A %multimap of identical element and allocator types.
@@ -501,10 +506,9 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __position)
     {
-      iterator __next = iterator(__position);
-      ++__next;
-      _M_t.erase(__position);
-      return __next;
+      // BUG-CONTAINER-003：直接委托 _Rb_tree::erase(const_iterator)
+      // （GCC 6.4 stl_multimap.h 原文），返回被删元素后继的 iterator。
+      return _M_t.erase(__position);
     }
 
     /**
@@ -531,9 +535,9 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __first, const_iterator __last)
     {
-      iterator __next = iterator(__last);
-      _M_t.erase(__first, __last);
-      return __next;
+      // BUG-CONTAINER-003：直接委托 _Rb_tree::erase(const_iterator,
+      // const_iterator)（GCC 6.4 stl_multimap.h 原文）。
+      return _M_t.erase(__first, __last);
     }
 
     /**

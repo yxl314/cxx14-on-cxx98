@@ -611,14 +611,17 @@ namespace cxx14
 	return cxx14::pair<iterator, bool>(__p.first, __p.second);
       }
 
-      /// C++14 insert(value_type&&) 的 C++98 载体形态（拷贝语义，见文件头）。
+      /// C++14 insert(value_type&&) 的 C++98 载体形态。
+      /// BUG-COMPOSITE-003：tag 命中移动/载体重载 —— 有 tag 移动构造的元素
+      /// 经树节点就地构造直接转移（源被搬空，move-only 元素可用）；无 tag
+      /// 移动构造的元素退化为拷贝（等价 C++14 中 T&& 绑定拷贝构造）。
       cxx14::pair<iterator, bool>
       insert(const cxx14::tag<value_type>& __x)
       {
-	value_type __v(__x.get());
-	cxx14::pair<typename _Rep_type::iterator, bool> __p =
-	  _M_t._M_insert_unique(__v);
-	return cxx14::pair<iterator, bool>(__p.first, __p.second);
+	return _M_insert_tag_impl(
+	    __x,
+	    cxx14::integral_constant<bool,
+		cxx14::move_detail::has_tag_ctor<value_type>::value != 0>());
       }
 
       /**
@@ -641,12 +644,15 @@ namespace cxx14
       insert(const_iterator __position, const value_type& __x)
       { return _M_t._M_insert_unique_(__position, __x); }
 
-      /// C++14 insert(const_iterator, value_type&&) 的 C++98 载体形态。
+      /// C++14 insert(const_iterator, value_type&&) 的 C++98 载体形态
+      /// （tag 命中移动；无 tag 移动构造时退化为拷贝）。
       iterator
       insert(const_iterator __position, const cxx14::tag<value_type>& __x)
       {
-	value_type __v(__x.get());
-	return _M_t._M_insert_unique_(__position, __v);
+	return _M_insert_tag_hint_impl(
+	    __position, __x,
+	    cxx14::integral_constant<bool,
+		cxx14::move_detail::has_tag_ctor<value_type>::value != 0>());
       }
 
       /**
@@ -895,6 +901,32 @@ namespace cxx14
         equal_range(const _Kt& __x) const
         { return _M_t._M_equal_range_tr(__x); }
 
+
+    private:
+      // BUG-COMPOSITE-003：tag 插入的编译期分派。有 tag 移动构造的元素走
+      // 树节点就地构造（直接转移、源被搬空、move-only 元素可用），无 tag
+      // 移动构造的元素回退到拷贝入口（等价 C++14 中 T&& 绑定拷贝构造）。
+      cxx14::pair<iterator, bool>
+      _M_insert_tag_impl(const cxx14::tag<value_type>& __x, cxx14::true_type)
+      { return cxx14::pair<iterator, bool>(_M_t._M_emplace_unique(__x)); }
+
+      cxx14::pair<iterator, bool>
+      _M_insert_tag_impl(const cxx14::tag<value_type>& __x, cxx14::false_type)
+      { return cxx14::pair<iterator, bool>(_M_t._M_insert_unique(__x.get())); }
+
+      iterator
+      _M_insert_tag_hint_impl(const_iterator __position,
+			      const cxx14::tag<value_type>& __x,
+			      cxx14::true_type)
+      { return iterator(_M_t._M_emplace_hint_unique(__position, __x)); }
+
+      iterator
+      _M_insert_tag_hint_impl(const_iterator __position,
+			      const cxx14::tag<value_type>& __x,
+			      cxx14::false_type)
+      { return iterator(_M_t._M_insert_unique_(__position, __x.get())); }
+
+    public:
       template<typename _K1, typename _C1, typename _A1>
 	friend bool
 	operator==(const set<_K1, _C1, _A1>&, const set<_K1, _C1, _A1>&);
