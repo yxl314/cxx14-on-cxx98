@@ -15,7 +15,7 @@ Linux 汇总。
 `public_matrix_pass`，不得写成 POSIX/公开矩阵通过**（逐项差异见
 `src/tests/msvc/README.md`）。
 
-当前基线结果**不要引用** [BASELINE.md](BASELINE.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
+当前基线结果**不要引用** [history.md](../../docs/evidence/msvc_historical_snapshots/history.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
 本矩阵当前 staged **86 个公开 C++98 运行时用例 × x64/x86**（native 76 + win32-emulation 10；7 个
 `*_cxx14_diff` 差分用例不进本矩阵），当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
 `CANONICAL_TESTS=86` 与当前 staged 数一致（emulation 的 PASS 单列、不计入 `public_matrix_pass`）。
@@ -32,7 +32,7 @@ C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用
 | `_run_exe.bat` | `run_one.bat` 的内部辅助：后台启动一个 exe、写 rc 文件、清 “running” 标记 |
 | `run_matrix.sh` | Linux 侧编排：ssh 同步源码 → x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
 | `analyze.py` | 解码日志（UTF-8，GB18030 兜底）、合并两架构结果、统计 top 错误、复制失败日志 |
-| `BASELINE.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 86 测试结果以矩阵新跑为准 |
+| `docs/evidence/msvc_historical_snapshots/history.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 86 测试结果以矩阵新跑为准 |
 | `baseline/` | 历史快照原始证据（build/run 结果表、summary、top_errors、逐测试首错；非当前基线） |
 | `out/` | 每次运行的本地结果目录（`.gitignore` 忽略，不入库） |
 
@@ -144,7 +144,7 @@ native/win32-emulation 分列计数与 `public_matrix_pass`），防止“结果
 
 ## harness 自检（`--selftest`）
 
-真实库代码当前状态以 `tools/msvc/run_matrix.sh --strict` 的 86 测试新跑结果为准（BASELINE.md 只是历史证据，不能用来说明当前是否可编译）；自检用的是**合成树**（桩
+真实库代码当前状态以 `tools/msvc/run_matrix.sh --strict` 的 86 测试新跑结果为准（历史快照只是证据，不能用来说明当前是否可编译）；自检用的是**合成树**（桩
 `libs.cpp` + `hello_pass` / `hello_rc3` / `hello_hang` 三个小测试）跑完整
 “编译→链接→运行→超时杀进程”链路：
 

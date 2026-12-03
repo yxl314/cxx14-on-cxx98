@@ -268,7 +268,7 @@ std_deps / test_scope）。`api_guard` 仍由 `CXX14_ENABLE_API_GUARD=ON` 单独
   diff/negative。
 - 跨系统 `tools/cross_matrix/run_group.py`：`discover_tests` 同步只发现
   公开模块测试（84 个运行时用例）。
-- README、`tools/msvc/README.md`、`tools/msvc/BASELINE.md`（历史注记）同步。
+- README、`tools/msvc/README.md`、`docs/evidence/msvc_historical_snapshots/history.md`（历史注记）同步。
 
 ### 8.5 计数基线（P41/P42 合入后复核）
 

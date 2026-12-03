@@ -160,7 +160,7 @@ error_exception_msvc_standalone_test.exe
 - pthread 兼容层用例：仅代表 Win32 模拟层行为，**不是** POSIX/公开矩阵通过
   证据（§2/§3）；最终验收必须单列。
 - 完整库在 MSVC 上其它模块（thread/mutex/futex 等）的历史适配状态见
-  `tools/msvc/BASELINE.md`，该文件是历史记录，不作为当前通过依据。
+  `docs/evidence/msvc_historical_snapshots/history.md`，该文件是历史记录，不作为当前通过依据。
 - **当前基线定向实测（非全量矩阵，不得当全量通过）**：Windows 11 + MSVC
   19.51.36260，工作树分支 `platform/r81`（基线 `d91de27` + 本次 windows 接入改动）：
   - CMake/Ninja x64：`ctest -L cxx14_public` = 83 个原生用例，

@@ -59,7 +59,7 @@ find src/tests/unit src/tests/integration \
 - 影响：该常量只在**全量（无 --filter）**运行时用于打印 NOTE（`run_matrix.sh:233`），
   不会阻断运行；但全量 summary 的 `canonical_tests` 会是 82、实际 `expected_tests_per_arch`
   会按实际用例数（89）计算，两者不一致易误读。进入最终全矩阵前应更新为 89 或改为动态计数。
-- 另（P36 时点观察）：`tools/msvc/README.md` 与 `tools/msvc/BASELINE.md` 当时仍按 **78 测试**描述（比 82 更旧）；当前文档已按零容忍清理，见最新 BASELINE/README，
+- 另（P36 时点观察）：`tools/msvc/README.md` 与 `docs/evidence/msvc_historical_snapshots/history.md` 当时仍按 **78 测试**描述（比 82 更旧）；当前文档已按零容忍清理，见最新 README，
   建议随计数一并刷新（不阻塞 harness 运行）。
 
 ### 2.3 gtest 布局
@@ -181,7 +181,7 @@ x64/x86 与重复运行中稳定复现，18 条错误行全部落在上述两类
 1. 修复库代码 `__bound` 与 SAL 宏冲突（阻断 `future_test` 的模式），修复测试
    `__out` 与 SAL 宏冲突；两者修复后建议用第 4 节同一命令回归，预期 8/8 编译+运行通过。
 2. `CANONICAL_TESTS` 已同步为 84（公开模块测试 91 − 7 个 C++14 差分）；
-   `tools/msvc/README.md` / `tools/msvc/BASELINE.md` 的计数已同步。
+   `tools/msvc/README.md` / `docs/evidence/msvc_historical_snapshots/history.md` 的计数已同步。
 3. 本次自测的 4 个用例不涉及 `allocate_shared`，与 allocator 真实缺陷修复无耦合，
    无需延迟复测。
 4. 本报告未跑全矩阵、未跑 Linux 测试、未修改库代码；原始输出保存在
@@ -193,4 +193,4 @@ x64/x86 与重复运行中稳定复现，18 条错误行全部落在上述两类
 - 本文撰写时基线 `main = 86f2042`（已过时，当前以 `git log -1` 为准）；MSVC harness 当前选择 **84 个公开测试 × x64/x86**，不是本文 P36 的 89/82。
 - 本文 §4 的 `4/8 通过、4/8 编译失败、strict 退出码 2` 是历史失败，**不得当通过**；当前结果必须用
   `tools/msvc/run_matrix.sh --strict` 新跑，历史 89/82 与 strict 失败均只作历史证据。
-- 历史 78/80 测试基线见 `tools/msvc/BASELINE.md`（已明确非当前基线、不提供豁免）。
+- 历史 78/80 测试基线见 `docs/evidence/msvc_historical_snapshots/history.md`（已明确非当前基线、不提供豁免）。

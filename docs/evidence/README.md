@@ -219,6 +219,11 @@ python3 src/tools/api_guard.py \
 # 依赖在桌面解包（见 md 第 1 节），不写 /tmp
 CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wpx/桌面/tmp/r113-deps/mingw/usr/bin/x86_64-w64-mingw32-g++-posix CXX14_MINGW_FLAGS="..." python3 src/tools/probe_std_deps.py --repo . --link-check --hostile
 ```
+## 静态门禁最终验收（task-74）
+
+- [`static_gate_acceptance.md`](static_gate_acceptance.md)：当前 main 的静态门禁
+  汇总（POSIX 8/9 + Windows API 真实 PASS、无 allowlist/baseline/waiver、未包含矩阵）。
+
 ## 最终矩阵设备与工具链预检（task-122）
 
 - [`final_matrix_preflight.md`](final_matrix_preflight.md)：7 台设备（ubuntu26/22/16、centos6、
