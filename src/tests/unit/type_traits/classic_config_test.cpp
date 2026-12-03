@@ -1,0 +1,58 @@
+/* ===========================================================================
+ * type_traits · 「经典集 + 无现代构造/转换内建 + 无表达式 SFINAE」后端配置测试
+ * （task-132）
+ *
+ * 背景：GCC 4.4–4.9 / 老 Clang 档位下（无 __has_builtin 精确探测、无
+ * __is_constructible / __is_convertible 内建、无表达式 SFINAE 能力），
+ * 拷贝构造近似走 `copy_construct_probe : true_type` 乐观判真分支
+ * （type_traits.hpp 的 `#else` 分支），默认现代后端完全不会实例化它，
+ * 因此变异 020 在默认配置下是等价变异。
+ *
+ * 本 TU 在现代 GCC 上模拟该档位：暖好系统头 + gtest 后，`#undef __has_builtin`
+ * 并把 __GNUC__ 降到 4.x，再 include 库头 → 平台探测落到
+ *   CXX14_TT_CLASSIC=1，CXX14_TT_CONSTRUCTIBLE/CONVERTIBLE 未定义，
+ *   CXX14_TT_CONSTRUCT_EXPR_SFINAE 未定义（走乐观判真分支）。
+ * 这是测试侧的后端配置矩阵模拟（库头把 CXX14_TT_* 定义为能力宏并允许测试按
+ * 能力分档），不修改库实现。
+ *
+ * 可移植性：仅在「real GCC 且非 clang/MSVC、__GNUC__>=5」时启用模拟；
+ * 其它编译器退化为普通黑盒冒烟用例（保证跨机不误红）。
+ * =========================================================================== */
+
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+
+#include <gtest/gtest.h>
+
+#if defined(__GNUC__) && !defined(__clang__) && !defined(_MSC_VER) \
+	&& (__GNUC__ >= 5)
+#define CXX14_TT_SIM_CLASSIC_ONLY 1
+/* 关掉宿主精确探测，并伪造 GCC 4.x 版本，让平台层选择经典集 + 保守近似。 */
+#undef __has_builtin
+#undef __GNUC__
+#define __GNUC__ 4
+#undef __GNUC_MINOR__
+#define __GNUC_MINOR__ 4
+#undef __GNUC_PATCHLEVEL__
+#define __GNUC_PATCHLEVEL__ 7
+#endif
+
+#include <cxx14/type_traits/type_traits.hpp>
+
+#include "static_contract_matrix.hpp"
+#include "legacy_config_matrix.hpp"
+
+TEST(TypeTraitsClassicOnlyBackend, ConservativeApproximationContract)
+{
+	/* 编译期矩阵已在 include 时完成检查（legacy_config_matrix.hpp 的
+	 * 乐观判真/不可引用类型守卫段）；这里补运行时冒烟。 */
+	EXPECT_TRUE((cxx14::is_same<int, int>::value));
+	EXPECT_FALSE((cxx14::is_same<int, long>::value));
+#if defined(CXX14_TT_SIM_CLASSIC_ONLY)
+	/* 模拟档位：无表达式 SFINAE → 私有拷贝构造乐观判真（文档化 B 类边界）。 */
+	EXPECT_TRUE(
+		(cxx14::is_copy_constructible<tt_static_matrix::no_copy>::value));
+#endif
+}

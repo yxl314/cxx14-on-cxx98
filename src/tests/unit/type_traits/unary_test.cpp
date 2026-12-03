@@ -13,6 +13,9 @@
 
 #include <gtest/gtest.h>
 
+/* task-132：编译期契约断言矩阵（变异杀伤率修复；黑盒，只依赖公开头）。 */
+#include "static_contract_matrix.hpp"
+
 namespace
 {
 namespace tt_types

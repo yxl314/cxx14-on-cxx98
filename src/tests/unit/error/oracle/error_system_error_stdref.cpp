@@ -252,6 +252,20 @@ static const ERR_SE_CASE err_se_cases[] = {
 };
 #undef ERR_CASE
 
+/* 参考侧宿主能力探针（task-137）：见 error_system_error_cases.hpp 声明。
+ * 标准要求 system_category().default_error_condition(ENOENT) 映射到 generic
+ * 类别（POSIX 规定），且 system code 与 generic condition 等价。libstdc++ 5.4
+ * 未实现该映射（旧宿主参考侧事实），现代 libstdc++/libc++ 已实现。 */
+extern "C" int err_se_std_has_posix_system_mapping(void)
+{
+	std::error_condition c = std::system_category().default_error_condition(ENOENT);
+	return (c.value() == ENOENT && c.category() == std::generic_category()
+	        && std::system_category().equivalent(
+	               ENOENT, std::make_error_condition(std::errc::no_such_file_or_directory)))
+	           ? 1
+	           : 0;
+}
+
 extern "C" const ERR_SE_CASE *err_se_std_cases(void)
 {
 	return err_se_cases;

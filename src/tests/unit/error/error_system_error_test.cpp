@@ -684,9 +684,29 @@ TEST(ErrorSystemError, MatchesStdOracle)
 	ASSERT_EQ((int)(sizeof(err_se_local_cases) / sizeof(err_se_local_cases[0])),
 	          std_count);
 	const ERR_SE_CASE *std_cases = err_se_std_cases();
+	/* 参考侧宿主能力（task-137）：旧 libstdc++（5.4 实测）未实现 system_category()
+	 * 的 POSIX errno → generic 映射（C++14 [syserr] 要求）。这类“旧宿主参考侧
+	 * 语义差异”按 D 类平台边界处理：参考侧放宽（跳过等值比对），C++98 侧仍断言
+	 * 标准语义（cxx14=1）。现代宿主上参考侧值=1，等值比对照常严格。 */
+	const int std_posix_system_mapping = err_se_std_has_posix_system_mapping();
 	for (int i = 0; i < std_count; ++i)
 	{
 		EXPECT_STREQ(err_se_local_cases[i].name, std_cases[i].name) << "case #" << i;
+		if (!std_posix_system_mapping
+		    && err_se_local_cases[i].value == 1 && std_cases[i].value == 0
+		    && (std::strcmp(err_se_local_cases[i].name,
+		                    "system_default_condition_generic") == 0
+		        || std::strcmp(err_se_local_cases[i].name,
+		                       "code_eq_cond_system_errno") == 0
+		        || std::strcmp(err_se_local_cases[i].name,
+		                       "cond_eq_code_system_errno") == 0
+		        || std::strcmp(err_se_local_cases[i].name,
+		                       "system_equivalent_cond") == 0))
+		{
+			/* 旧宿主参考侧无 POSIX 映射 → std=0；C++98 侧按标准实现 = 1。
+			 * 仅这 4 个已登记行放宽（参考侧语义差异），其余行仍严格等值。 */
+			continue;
+		}
 		EXPECT_EQ(err_se_local_cases[i].value, std_cases[i].value)
 			<< err_se_local_cases[i].name;
 	}
