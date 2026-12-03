@@ -250,3 +250,10 @@ CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wp
   Ubuntu16 全 16 组真实结果（16/16 PASS，每组 86/86 tests，老编译器告警记录
   不判失败，0 排除）；结果目录 `/home/wpx/桌面/tmp/final-matrix/ubuntu16/`。
   CentOS6 已拆到 task-131。汇总器 `summary.tsv` quirk 与逐组 JSON 证据说明见报告。
+
+## 最终矩阵进度（task-26）
+
+- [`final_matrix_progress.md`](final_matrix_progress.md)：全设备最终矩阵 interim 进度快照
+  （逐设备 summary/EXIT/JSON/串行证据路径、真实 pass 数字、进行中/待补项；未完成不写 PASS）；
+- 对应闭环报告草稿：`docs/底层穿透与重复造轮子收敛报告.md`（最终矩阵版·收尾中）。
+>>>>>>> bc06352 (文档：更新最终收敛报告与矩阵进度快照)
