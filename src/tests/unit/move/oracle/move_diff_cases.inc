@@ -166,7 +166,7 @@ static long mv_case_exchange_moveonly_values(long *aux)
 {
 	(void)aux;
 	MV_MoveOnly a(3);
-#if __cplusplus >= 201103L
+#if MV_ORACLE_CXX14_SIDE
 	MV_MoveOnly old = ALG::exchange(a, MV_MoveOnly(4));
 	return (long)old.v * 10 + a.v;
 #else
@@ -182,7 +182,7 @@ static long mv_case_move_array_noop(long *aux)
 	int a[3] = {1, 2, 3};
 	/* std::move(数组) 返回 int(&&)[3]、cxx14 返回 int(&)[3]（类型不同是 B 边界），
 	   但“对数组 move 是 no-op、元素仍可写穿透”的可观察语义一致。 */
-#if __cplusplus >= 201103L
+#if MV_ORACLE_CXX14_SIDE
 	int(&&r)[3] = ALG::move(a);
 #else
 	int(&r)[3] = ALG::move(a);

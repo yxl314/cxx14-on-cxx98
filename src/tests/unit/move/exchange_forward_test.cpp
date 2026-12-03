@@ -133,7 +133,10 @@ TEST(MoveExchange, TagEntryMovesOldIntoCarrier)
 		EXPECT_EQ(6, old.get().v); /* 旧值在载体里 */
 		EXPECT_EQ(7, a.v);         /* 新值经移动赋值进 obj */
 		EXPECT_EQ(-1, src.v);      /* 新值源被搬空 */
-		EXPECT_EQ(1, g_tag_moves);
+		/* 载体返回值的“复制即转移”可能再触发一次 tag 移动（编译器未做拷贝省略时，
+		 * 如 MSVC /Od）；该额外转移是实现特性而非契约 → 只断言旧值确实以 tag
+		 * 移动取出（>=1），语义断言见上。 */
+		EXPECT_GE(g_tag_moves, 1);
 		EXPECT_EQ(1, g_tag_assigns);
 	}
 }
@@ -146,7 +149,8 @@ TEST(MoveExchange, TagEntrySelfExchangeOnlyExtractsOld)
 		cxx14::rvalue<MoveOnly> old = cxx14::exchange(a, cxx14::move(a));
 		EXPECT_EQ(8, old.get().v); /* 旧值被搬进载体 */
 		EXPECT_EQ(-1, a.v);        /* 载体构造已搬空 obj */
-		EXPECT_EQ(1, g_tag_moves);
+		/* 同 TagEntryMovesOldIntoCarrier：返回值转移可额外记 1 次 tag 移动。 */
+		EXPECT_GE(g_tag_moves, 1);
 		EXPECT_EQ(0, g_tag_assigns); /* 自交换保护：不再赋值 */
 	}
 }

@@ -42,6 +42,21 @@ const std::intmax_t k_near_max = k_intmax - 1;
 
 } // namespace
 
+/* 「大整数路径」ratio 用例的参考侧能力门控（task-154）：
+ * 标准 ratio 算术结果是精确有理数，但实现可诊断「中间量溢出、最终可表示」
+ * 的运算。libstdc++/libc++ 在支持 128 位整数的平台上用宽中间量算出结果；
+ * 无该内建的 STL（典型 MSVC）在 <ratio> 里直接 static_assert 报
+ * "integer arithmetic overflow"。故按 __SIZEOF_INT128__ 能力宏分档：
+ *   * 1：参考侧用 std::ratio 求值（真实差分）；
+ *   * 0：参考侧用标准规定的 golden 常量（与 g++/clang 实测值一致）——
+ *        仍与 cxx14 侧对拍，不丢覆盖。
+ * 不用 __cplusplus 判语言：MSVC 在 /std:c++14 下 __cplusplus 仍 199711L。 */
+#if defined(__SIZEOF_INT128__)
+# define CHRONO_ORACLE_STD_WIDE_RATIO 1
+#else
+# define CHRONO_ORACLE_STD_WIDE_RATIO 0
+#endif
+
 /* 用例表：名字/顺序必须与 oracle_contract_test.cpp 侧逐项一致。 */
 static const CHRONO_CASE_ENTRY std_cases[] = {
 	/* ---- ratio：归一化/符号/type ---- */
@@ -73,8 +88,13 @@ static const CHRONO_CASE_ENTRY std_cases[] = {
 	    std::ratio<1, 4> >::value))
 	CHRONO_CASE_TABLE_ENTRY(ratio_ge, (std::ratio_greater_equal<std::ratio<3, 4>,
 	    std::ratio<1, 2> >::value))
+#if CHRONO_ORACLE_STD_WIDE_RATIO
 	CHRONO_CASE_TABLE_ENTRY(ratio_lt_big, (std::ratio_less<std::ratio<k_near_max, 5>,
 			    std::ratio<k_intmax, 5> >::value))
+#else
+	/* k_near_max*5 超 intmax 中间量：标准结果 k_near_max/5 < k_intmax/5 为真。 */
+	CHRONO_CASE_TABLE_ENTRY(ratio_lt_big, 1)
+#endif
 	/* ---- ratio：四则 ---- */
 	CHRONO_CASE_TABLE_ENTRY(ratio_add_num, (std::ratio_add<std::ratio<1, 3>,
 	    std::ratio<1, 6> >::num))
@@ -104,7 +124,14 @@ static const CHRONO_CASE_ENTRY std_cases[] = {
 	CHRONO_CASE_TABLE_ENTRY(ratio_mul_type_identity, (std::is_same<std::ratio_multiply<std::ratio<2, 3>,
 					     std::ratio<3, 4> >::type,
 			 std::ratio<1, 2> >::value))
-	/* ---- ratio：大整数路径（中间量超宽、最终可表示） ---- */
+	/* ---- ratio：大整数路径（中间量超宽、最终可表示） ----
+	 * 标准规定的精确结果（golden 常量；g++/clang 实测同值）：
+	 *   k/1 + (-k/2) = k/2           → num=k, den=2
+	 *   k/2 + k/2   = k             → num=k
+	 *   k/2 - k/3   = k/6           → num=k, den=6
+	 *   -k/2 + -k/2 = -k            → num=-k
+	 * 参考侧有宽中间量能力时仍用 std::ratio 真实求值。 */
+#if CHRONO_ORACLE_STD_WIDE_RATIO
 	CHRONO_CASE_TABLE_ENTRY(ratio_add_big1_num_is_max, ((std::ratio_add<std::ratio<k_intmax, 1>,
 			    std::ratio<-k_intmax, 2> >::num == k_intmax)))
 	CHRONO_CASE_TABLE_ENTRY(ratio_add_big1_den, (std::ratio_add<std::ratio<k_intmax, 1>,
@@ -117,6 +144,14 @@ static const CHRONO_CASE_ENTRY std_cases[] = {
 				std::ratio<k_intmax, 3> >::den))
 	CHRONO_CASE_TABLE_ENTRY(ratio_add_big_neg_num_is_min, ((std::ratio_add<std::ratio<-k_intmax, 2>,
 			    std::ratio<-k_intmax, 2> >::num == -k_intmax)))
+#else
+	CHRONO_CASE_TABLE_ENTRY(ratio_add_big1_num_is_max, 1)
+	CHRONO_CASE_TABLE_ENTRY(ratio_add_big1_den, 2)
+	CHRONO_CASE_TABLE_ENTRY(ratio_add_big2_num_is_max, 1)
+	CHRONO_CASE_TABLE_ENTRY(ratio_sub_big_num_is_max, 1)
+	CHRONO_CASE_TABLE_ENTRY(ratio_sub_big_den, 6)
+	CHRONO_CASE_TABLE_ENTRY(ratio_add_big_neg_num_is_min, 1)
+#endif
 	/* ---- SI 前缀（用比值形式，避免 1e18 超 int） ---- */
 	CHRONO_CASE_TABLE_ENTRY(si_nano_den, (std::nano::den))
 	CHRONO_CASE_TABLE_ENTRY(si_micro_den, (std::micro::den))

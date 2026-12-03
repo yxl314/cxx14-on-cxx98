@@ -110,12 +110,14 @@ TEST(Bitset64, ToULongWidth)
   EXPECT_EQ(1UL << 31, __b32.to_ulong());
 
   ::cxx14::bitset<64> __b63(bstest::u64_t(1) << 63);
-#if defined(__LP64__) || defined(_WIN64)
+#if ULONG_MAX > 0xFFFFFFFFUL
   // LP64：unsigned long 64 位，最高位可表示
   EXPECT_EQ(1UL << 63, __b63.to_ulong());
 #else
   // ILP32 / LLP64：unsigned long 32 位，64 位值必须抛 overflow_error，
   // 绝不能静默截断（静默截断正是 BUG-BITSET-001 的"兄弟"缺陷面）。
+  // 注意（task-154）：不能按 `_WIN64` 判 LP64——Windows x64 是 **LLP64**
+  // （unsigned long 仍 32 位），用 ULONG_MAX 能力宏判宽度才可移植。
   EXPECT_THROW(__b63.to_ulong(), std::overflow_error);
 #endif
 

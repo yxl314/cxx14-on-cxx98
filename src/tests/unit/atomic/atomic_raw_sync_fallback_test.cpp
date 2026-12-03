@@ -11,6 +11,15 @@
 // CXX14_FORCE_SYNC_BACKEND=1 ⇒ spinlock::lock/try_lock、atomic_flag 的
 // __sync_* 分支、lock_free_check 的 #else 分支全部参与编译。
 // ===========================================================================
+/* task-143（六机验收 win11 阻塞）：本 TU 是 POSIX/__sync_* 专属的后端一致性用例。
+ * MSVC（cl.exe）没有 __sync_* 内建，atomic_backend.hpp 在 CXX14_FORCE_SYNC_BACKEND
+ * 下是文档化的 #error（“目标编译器没有 __sync_* 内建”）——因此该 TU 必须平台门控：
+ *   * GCC/Clang：照常编译并真实执行（强制 sync 后端回归）；
+ *   * MSVC：整个 TU 编译为空（CMake 侧同时不注册该测试，见 cxx14_add_gtest_test
+ *     的 POSIX 专属门控）；MSVC 的 _Interlocked* 后端等价覆盖见
+ *     atomic_backend_default_test.cpp 的 MsvcInterlockedBackendContract。
+ * 这样 tools/msvc/run_one.bat 单 TU 编译也不再被 #error 打断。 */
+#if defined(__GNUC__) || defined(__clang__)
 #define CXX14_HAS_ATOMIC_BUILTINS 0
 #define CXX14_HAS_SYNC_BUILTINS 1
 #define CXX14_FORCE_SYNC_BACKEND 1
@@ -65,12 +74,25 @@ TEST(AtomicRawSyncFallback, AtomicFlagSyncBranch)
 
 TEST(AtomicRawSyncFallback, BackendIsSyncAndConsistent)
 {
-  // FORCE_SYNC + 无 __atomic_*：不宽于指针的整型恒无锁，宏=2 ⇒ 运行期 true。
+  // FORCE_SYNC + 无 __atomic_*：不宽于指针的整型恒无锁；宏值按能力宏分档（A 类测试假设，
+  // 非库缺陷）：
+  //   * 编译器提供 __GCC_ATOMIC_*_LOCK_FREE（GCC >= 4.7 / Clang）→ 平台头照抄权威值，
+  //     本机 x86-64 为 2（恒无锁），保持强断言；
+  //   * 老 GCC（4.4/4.6）无这组宏 → atomic_backend.hpp 按 __sync_* 可用性给保守值
+  //     CXX14_ATOMIC_FALLBACK_LOCK_FREE（本 TU 强制 CXX14_HAS_SYNC_BUILTINS=1 ⇒ 1），
+  //     设计上"运行期以 is_lock_free() 为准"，不得硬断言 2。
   cxx14::atomic<int> __i(0);
   EXPECT_TRUE(__i.is_lock_free());
   EXPECT_TRUE(cxx14::atomic_is_lock_free(&__i));
+#if defined(__GCC_ATOMIC_INT_LOCK_FREE) && defined(__GCC_ATOMIC_POINTER_LOCK_FREE)
   EXPECT_EQ(2, ATOMIC_INT_LOCK_FREE);
   EXPECT_EQ(2, ATOMIC_POINTER_LOCK_FREE);
+#else
+  EXPECT_GE(ATOMIC_INT_LOCK_FREE, 1);
+  EXPECT_GE(ATOMIC_POINTER_LOCK_FREE, 1);
+  EXPECT_EQ(CXX14_ATOMIC_FALLBACK_LOCK_FREE, ATOMIC_INT_LOCK_FREE);
+  EXPECT_EQ(CXX14_ATOMIC_FALLBACK_LOCK_FREE, ATOMIC_POINTER_LOCK_FREE);
+#endif
 
   cxx14::atomic<int *> __p(0);
   EXPECT_TRUE(__p.is_lock_free());
@@ -138,3 +160,5 @@ TEST(AtomicRawSyncFallback, RawShimDirectContract)
   EXPECT_EQ(0, static_cast<int>(__f));
   EXPECT_FALSE(cxx14::CXX14_ATOMIC_RAW_TEST_AND_SET(&__f, 0));
 }
+
+#endif /* __GNUC__ || __clang__ */

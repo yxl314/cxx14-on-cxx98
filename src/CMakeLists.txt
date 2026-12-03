@@ -308,6 +308,9 @@ else()
   message(STATUS "oracle stdref：编译器无可用 C++14 模式，参考侧明确 SKIP（不注册 oracle 用例，见下）")
 endif()
 set(CXX14_ORACLE_SKIPPED_COUNT 0)
+# task-143：POSIX/__sync_* 专属用例在 MSVC 上不注册（MSVC 无 __sync_* 内建，
+# 平台后端选择是文档化 #error）。逐条打印 SKIP 行 + 末尾汇总，不静默。
+set(CXX14_POSIX_ONLY_SKIPPED_COUNT 0)
 
 # 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（legacy 语料/门禁）。
 #
@@ -326,6 +329,22 @@ function(cxx14_add_gtest_test src scope)
   string(REGEX REPLACE "/" "_" name "${rel}")
   string(REGEX REPLACE "\\.cpp$" "" name "${name}")
   set(target "cxx14_test_${name}")
+
+  # ---- POSIX/__sync_* 专属用例（task-143） ----
+  # 强制 sync 后端的 TU 在 MSVC 上没有可用的 __sync_* 内建（atomic_backend.hpp 的
+  # 文档化 #error），源文件已按平台编译为空 TU；CMake 侧同时明确 SKIP 注册，
+  # 避免“空测试”被误计入公开矩阵（MSVC 的 _Interlocked* 后端等价覆盖见
+  # atomic_backend_default_test.cpp 的 MsvcInterlockedBackendContract）。
+  if(MSVC)
+    file(STRINGS "${src}" _cxx14_force_sync_lines REGEX
+         "#[ \t]*define[ \t]+CXX14_FORCE_SYNC_BACKEND")
+    if(_cxx14_force_sync_lines)
+      math(EXPR _posix_skipped "${CXX14_POSIX_ONLY_SKIPPED_COUNT} + 1")
+      set(CXX14_POSIX_ONLY_SKIPPED_COUNT "${_posix_skipped}" PARENT_SCOPE)
+      message(STATUS "SKIP POSIX 专属用例（MSVC 无 __sync_* 内建）：${target}")
+      return()
+    endif()
+  endif()
 
   # ---- 双标准 oracle 差分参考侧（Phase 0 通用机制） ----
   get_filename_component(_src_dir "${src}" DIRECTORY)
@@ -524,6 +543,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   # 在上面注册时打印，这里再给一行汇总，方便 CI 日志核对“public 数为何变小”）。
   if(CXX14_ORACLE_SKIPPED_COUNT GREATER 0)
     message(STATUS "oracle SKIP 汇总：${CXX14_ORACLE_SKIPPED_COUNT} 个 oracle 用例因编译器无 C++14 参考侧未注册（明确 SKIP，不计入公开矩阵）")
+  endif()
+  if(CXX14_POSIX_ONLY_SKIPPED_COUNT GREATER 0)
+    message(STATUS "POSIX 专属用例 SKIP 汇总：${CXX14_POSIX_ONLY_SKIPPED_COUNT} 个 force-sync 后端用例在 MSVC 上不注册（MSVC 用 _Interlocked* 后端，等价覆盖见 default 后端用例）")
   endif()
 
   if(MSVC)

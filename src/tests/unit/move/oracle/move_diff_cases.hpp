@@ -14,7 +14,17 @@
 
 #include <cstddef>
 
-#if __cplusplus >= 201103L
+/* 语言侧判定（task-154）：不能再用 `__cplusplus` —— MSVC 在 `/std:c++14`
+ * 下仍报 199711L（除非 /Zc:__cplusplus），会让参考侧（C++14 std）误走 C++98
+ * 分支并引用 cxx14::tag。改由参考侧 TU 定义 MV_ORACLE_USE_STD 标识 C++14 侧
+ * （能力/实现门控，不依赖编译器版本宏）。 */
+#if defined(MV_ORACLE_USE_STD)
+# define MV_ORACLE_CXX14_SIDE 1
+#else
+# define MV_ORACLE_CXX14_SIDE 0
+#endif
+
+#if MV_ORACLE_CXX14_SIDE
 #include <utility>
 #else
 #include <cxx14/move/move.hpp>
@@ -59,7 +69,7 @@ struct MV_TagType
 
 	MV_TagType(const MV_TagType &o) : v(o.v), heap(new int(*o.heap)) { ++mv_copy_count(); }
 
-#if __cplusplus >= 201103L
+#if MV_ORACLE_CXX14_SIDE
 	MV_TagType(MV_TagType &&o) noexcept : v(o.v), heap(o.heap)
 	{
 		++mv_move_count();
@@ -129,7 +139,7 @@ struct MV_MoveOnly
 
 	explicit MV_MoveOnly(int x) : v(x) {}
 
-#if __cplusplus >= 201103L
+#if MV_ORACLE_CXX14_SIDE
 	MV_MoveOnly(MV_MoveOnly &&o) noexcept : v(o.v)
 	{
 		++mv_move_count();

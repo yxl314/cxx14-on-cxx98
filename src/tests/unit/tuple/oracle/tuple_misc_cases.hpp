@@ -1,6 +1,15 @@
 #ifndef CXX14_TESTS_TUPLE_MISC_CASES_HPP
 #define CXX14_TESTS_TUPLE_MISC_CASES_HPP 1
 
+/* 语言侧判定（task-154）：不用 `__cplusplus` —— MSVC 在 `/std:c++14` 下仍为
+ * 199711L（除非 /Zc:__cplusplus），会让参考侧走 C++98 分支并引用 cxx14::tag。
+ * 由参考侧 TU 定义 TUPLE_MISC_ORACLE_USE_STD 标识 C++14 侧。 */
+#if defined(TUPLE_MISC_ORACLE_USE_STD)
+# define TUPLE_MISC_ORACLE_CXX14_SIDE 1
+#else
+# define TUPLE_MISC_ORACLE_CXX14_SIDE 0
+#endif
+
 /* ===========================================================================
  * tuple 模块 oracle 组 2（交换/移动/异常安全/ADL/tuple_cat 矩阵）共享资产。
  * 两侧：tuple_misc_oracle_test.cpp（-std=c++98，TUP=cxx14）
@@ -38,7 +47,7 @@ struct TupleTracked
       throw 42;
     ++constructed();
   }
-#if __cplusplus >= 201103L
+#if TUPLE_MISC_ORACLE_CXX14_SIDE
   TupleTracked(TupleTracked &&o) : value(o.value)
   {
     ++moves();
@@ -60,7 +69,7 @@ struct TupleTracked
     value = o.value;
     return *this;
   }
-#if __cplusplus < 201103L
+#if !TUPLE_MISC_ORACLE_CXX14_SIDE
   TupleTracked &operator=(const cxx14::tag<TupleTracked> &o)
   {
     value = o.get().value;
@@ -85,7 +94,7 @@ struct TupleMoveOnly
   int value;
   TupleMoveOnly() : value(0) {}
   explicit TupleMoveOnly(int v) : value(v) {}
-#if __cplusplus >= 201103L
+#if TUPLE_MISC_ORACLE_CXX14_SIDE
   TupleMoveOnly(TupleMoveOnly &&o) : value(o.value) { o.value = -1; }
   TupleMoveOnly &operator=(TupleMoveOnly &&o)
   {

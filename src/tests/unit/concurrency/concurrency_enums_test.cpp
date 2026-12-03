@@ -11,6 +11,17 @@
 namespace
 {
 
+/* task-154：C++ 标准未规定 future_errc/future_status/launch/cv_status 的
+ * 枚举值（实现定义）。cxx14 采用 libstdc++ 的取值；只有「标准库实现与
+ * cxx14 同值」的宿主（libstdc++/libc++）才比对原始数值，其它实现
+ * （MSVC STL 等）只比对名字 + 语义。按标准库实现特征宏门控，不硬编码
+ * 编译器版本。 */
+#if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
+# define CXX14_ORACLE_ENUMS_MATCH_STD 1
+#else
+# define CXX14_ORACLE_ENUMS_MATCH_STD 0
+#endif
+
 #define CC_CASE(name, expr) { #name, (int)(expr) },
 static const Cxx14OracleCase local_cases[] = {
   CC_CASE(future_errc_broken, cxx14::future_errc::broken_promise)
@@ -58,6 +69,12 @@ TEST(OracleEnums, MatchStd)
   for (int i = 0; i < std_count; ++i)
     {
       EXPECT_STREQ(local_cases[i].name, std_cases[i].name) << "case #" << i;
+#if CXX14_ORACLE_ENUMS_MATCH_STD
       EXPECT_EQ(local_cases[i].value, std_cases[i].value) << local_cases[i].name;
+#else
+      /* 实现定义枚举值：不同 STL 取值不同，不做跨实现等值断言（D 类平台
+       * 边界）；名字对拍 + 本 TU 其它语义断言仍全覆盖。 */
+      (void)std_cases[i].value;
+#endif
     }
 }

@@ -110,6 +110,16 @@ void inject_alloc_failures()
         {
           threw = true;
         }
+#if defined(_MSC_VER)
+      catch (const cxx14::system_error &)
+        {
+          /* task-154（D 类平台边界）：线程创建的分配失败注入在 Win32 后端
+           * 走 `new (std::nothrow)` 记录结构 → 失败映射为
+           * cxx14::system_error(EAGAIN)（与 pthread_create 资源不足语义
+           * 一致），而不是 bad_alloc。两种都算覆盖到 new-表达式 EH 边。 */
+          threw = true;
+        }
+#endif
       CXX14_TEST_ATOMIC_STORE(&g_fail_at, -1L);
       if (!threw)
         break; /* 操作分配点少于 i：已全部覆盖 */

@@ -6,6 +6,9 @@
 #include <type_traits>
 #include <utility>
 
+/* task-154：参考侧（C++14 std）显式声明语言侧，见 cases.hpp 的侧判定说明。 */
+#define TUPLE_MISC_ORACLE_USE_STD 1
+
 namespace TUP = std;
 
 #include "tuple_misc_cases.hpp"
