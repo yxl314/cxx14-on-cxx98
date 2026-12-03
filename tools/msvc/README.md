@@ -166,3 +166,24 @@ call tools\msvc\run_one.bat x86 src out 300
 - 并发/线程相关测试（`thread_test`、`mutex_test`、`condition_variable_test` 等
   依赖 pthread 的用例）在历史 78 测试基线下未适配（见 BASELINE 历史记录）；当前 84 测试矩阵
   已包含这些用例，**结果以新跑矩阵为准**，历史失败不算通过、也不构成豁免。
+
+## API 门禁（Windows 专属规则，零 SKIP）
+
+`src/tools/api_guard.py` 的 `win32_time_api` 规则只在 Windows 目标 AST 上可见。
+Linux 上未覆盖该规则会 **FAIL（退出 1）**，绝不当作 PASS；Windows job 必须实际
+执行同一规则集：
+
+```powershell
+# 在 Windows + LLVM（clang-query.exe 在 PATH）上：
+powershell -ExecutionPolicy Bypass -File tools/msvc/run_api_guard_windows.ps1
+# 可选：从 Windows 构建的 compile_commands.json 提取目标标志
+powershell -ExecutionPolicy Bypass -File tools/msvc/run_api_guard_windows.ps1 `
+    -CompileDb C:\build\compile_commands.json
+```
+
+契约（未验证=FAIL）：
+- 必须有 Windows clang-query.exe 与 clang/clang-cl 驱动；`_WIN32` 预检失败退出 2。
+- 无 allowlist/baseline/skip/waiver；`Sleep`/`QueryPerformanceCounter`/
+  `GetSystemTimeAsFileTime` 等真实命中即违规，退出码非 0 即 FAIL。
+- Linux 侧复现：`python3 src/tools/api_guard.py --repo src` 会报告
+  `win32_time_api（platforms=['windows']）` 未覆盖并 FAIL。

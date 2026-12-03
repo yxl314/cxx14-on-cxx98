@@ -15,8 +15,24 @@ std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 
     看不到时判 **未覆盖 = FAIL**，绝不 PASS。
   * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
 
+平台契约（零 SKIP）：
+  * `--platform auto|posix|windows`（默认 auto=宿主平台）。规则可声明
+    `platforms`；当前门禁平台不在规则声明内 → **未覆盖 = FAIL（退出 1）**。
+  * `--platform windows` 必须在 Windows 目标上执行（`_WIN32` 预定义 +
+    Windows clang-query）。当前宿主无法验证时退出 2 并打印“未验证=FAIL”，
+    绝不把未覆盖当 PASS；Linux 上 `win32_time_api` 仍按未覆盖 FAIL。
+  * `--compile-db <compile_commands.json>`：从 Windows TU 的编译命令提取
+    `-D/-U/-I/-isystem/-target/--target/-fms-*` 等标志，作为 probe 编译参数；
+    仍须通过 `_WIN32` 预检，否则未验证=FAIL。
+  * Windows job 可复现入口：
+        powershell -ExecutionPolicy Bypass -File tools/msvc/run_api_guard_windows.ps1
+    等价直接命令（clang-query.exe 在 PATH）：
+        python src/tools/api_guard.py --repo src --platform windows --json out/api_guard_windows.json
+  * 无 allowlist/baseline/skip/waiver 参数或放行分支。
+
 用法：
     python3 src/tools/api_guard.py --repo src [--json out.json] [--verbose]
+    python3 src/tools/api_guard.py --repo src --platform windows [--compile-db compile_commands.json]
     python3 src/tools/api_guard.py --repo src --selftest
 退出码：0 = 无违规且平台覆盖完整；1 = 有违规/未覆盖平台；2 = 环境或用法错误。
 """
@@ -83,6 +99,133 @@ def find_clang_query(explicit=None):
         if path:
             return path
     return None
+
+
+# ---------------------------------------------------------------------------
+# 平台 / compile_commands
+# ---------------------------------------------------------------------------
+PLATFORM_CHOICES = ("auto", "posix", "windows")
+# 从 compile_commands.json 透传给 probe 的编译标志（Windows 目标头/宏/ABI）。
+_COMPILE_DB_PREFIXES = ("-D", "-U", "-I", "-isystem", "-iquote", "-idirafter",
+                        "-std=", "-target=", "--target=", "-fms-", "-m",
+                        "-fno-", "-f")
+_COMPILE_DB_SEPARATE = ("-I", "-isystem", "-iquote", "-idirafter",
+                        "-target", "--target")
+
+
+def host_platform():
+    import platform as _platform
+    return "windows" if _platform.system().lower() == "windows" else "posix"
+
+
+def resolve_platform(explicit):
+    if explicit and explicit != "auto":
+        return explicit
+    return host_platform()
+
+
+def parse_compile_db(path):
+    """从 compile_commands.json 提取 probe 编译标志；失败退出 2（未验证=FAIL）。"""
+    if not path:
+        return [], ""
+    if not os.path.isfile(path):
+        raise SystemExit("[api_guard] ERROR: compile_commands.json 不存在: %s"
+                         "（未验证=FAIL）" % path)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            entries = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise SystemExit("[api_guard] ERROR: 无法解析 compile_commands.json: %s"
+                         "（未验证=FAIL）" % exc)
+    if not isinstance(entries, list) or not entries:
+        raise SystemExit("[api_guard] ERROR: compile_commands.json 为空"
+                         "（未验证=FAIL）")
+    entry = entries[0]
+    args = entry.get("arguments")
+    if args is None:
+        command = entry.get("command") or ""
+        import shlex
+        try:
+            args = shlex.split(command, posix=False)
+        except ValueError:
+            args = command.split()
+    # clang-cl 的 /D /I /std: /fms-* 需归一化为 clang driver 标志。
+    slash_map = (("/D", "-D"), ("/U", "-U"), ("/I", "-I"),
+                 ("/std:", "-std:"), ("/fms-", "-fms-"), ("/Fms-", "-fms-"))
+    flags = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in _COMPILE_DB_SEPARATE and i + 1 < len(args):
+            flags.extend([arg, args[i + 1]])
+            i += 2
+            continue
+        if arg in ("/I", "/D", "/U") and i + 1 < len(args):
+            flags.extend(["-" + arg[1:], args[i + 1]])
+            i += 2
+            continue
+        norm = arg
+        for slash, dash in slash_map:
+            if arg.startswith(slash):
+                norm = dash + arg[len(slash):]
+                break
+        if norm.startswith(_COMPILE_DB_PREFIXES):
+            flags.append(norm)
+        i += 1
+    if not flags:
+        raise SystemExit("[api_guard] ERROR: compile_commands.json 首条命令未提供"
+                         "可用编译标志（未验证=FAIL）")
+    return flags, entry.get("file", "")
+
+
+def find_clang(clang_query):
+    """Windows 预检用的 clang 驱动（优先与 clang-query 同目录）。"""
+    names = ("clang.exe", "clang", "clang++.exe", "clang++", "clang-cl.exe",
+             "clang-cl")
+    qdir = os.path.dirname(os.path.abspath(clang_query))
+    for name in names:
+        cand = os.path.join(qdir, name)
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    for name in names:
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def windows_preflight(clang_query, extra_args):
+    """确认 probe 真的按 Windows 目标解析（_WIN32 预定义）；否则未验证=FAIL。"""
+    clang = find_clang(clang_query)
+    if not clang:
+        print("[api_guard] ERROR: Windows 模式找不到 clang/clang-cl 驱动；"
+              "未验证=FAIL（不是通过）")
+        return False
+    tmp = tempfile.mkdtemp(prefix="api-guard-winpre-")
+    try:
+        tu = os.path.join(tmp, "win_preflight.cpp")
+        with open(tu, "w", encoding="utf-8") as fh:
+            fh.write("#ifndef _WIN32\n#error API_GUARD_NOT_WINDOWS\n#endif\n"
+                     "int main() { return 0; }\n")
+        cmd = [clang, "-std=c++98", "-fsyntax-only"] + list(extra_args or []) + [tu]
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT)
+            out, _ = proc.communicate(timeout=TIMEOUT_QUERY)
+            rc = proc.returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print("[api_guard] ERROR: Windows 预检无法执行: %s；未验证=FAIL" % exc)
+            return False
+        if rc != 0:
+            text = out.decode("utf-8", "replace")
+            print("[api_guard] ERROR: Windows 模式 _WIN32 预检失败（rc=%d）；"
+                  "未验证=FAIL（不是通过）" % rc)
+            for line in text.splitlines()[:5]:
+                print("           " + line)
+            return False
+        return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
@@ -213,10 +356,9 @@ def classify_hits(hits):
     return owned, violations
 
 
-def uncovered_rules(rules):
-    """platform 限定规则若当前平台不在覆盖列表内，返回未覆盖规则列表。"""
-    import platform as _platform
-    cur = "windows" if _platform.system().lower() == "windows" else "posix"
+def uncovered_rules(rules, platform=None):
+    """platform 限定规则若当前门禁平台不在覆盖列表内，返回未覆盖规则列表。"""
+    cur = platform or host_platform()
     out = []
     for rule in rules["rules"]:
         plats = rule.get("platforms")
@@ -226,12 +368,14 @@ def uncovered_rules(rules):
 
 
 def print_report(hits, owned, violations, uncovered, rules, rules_path,
-                 tu_mode, verbose=False):
+                 tu_mode, verbose=False, platform=None):
     by_rule = {}
     for hit in hits:
         by_rule.setdefault(hit["rule"], []).append(hit)
     print("== api_guard：底层 API 调用层（Clang AST/clang-query，零白名单）")
     print("   规则：%s" % rules_path)
+    print("   门禁平台：%s（规则 platforms 未覆盖即 FAIL）"
+          % (platform or host_platform()))
     print("   probe TU 模式：%s" % tu_mode)
     print("   规则数：%d，命中总数：%d，路径所有权内：%d，违规：%d，未覆盖平台规则：%d"
           % (len(rules["rules"]), len(hits), len(owned), len(violations),
@@ -269,11 +413,14 @@ def print_report(hits, owned, violations, uncovered, rules, rules_path,
     return 1 if fail else 0
 
 
-def result_json(hits, owned, violations, uncovered, rules, rules_path, tu_mode):
+def result_json(hits, owned, violations, uncovered, rules, rules_path, tu_mode,
+                platform=None, compile_db=""):
     return {
         "version": 1,
         "generated_by": "api_guard",
         "rules": rules_path,
+        "platform": platform or host_platform(),
+        "compile_db": compile_db or "",
         "tu_mode": tu_mode,
         "rules_total": len(rules["rules"]),
         "hits": len(hits),
@@ -336,12 +483,34 @@ def selftest(clang_query, verbose=False):
     probes = [("selftest", probe)]
     hits = scan(tmp, inc, clang_query, probes, rules)
     owned, violations = classify_hits(hits)
-    uncovered = uncovered_rules(rules)
+    uncovered = uncovered_rules(rules, "posix")
+    # compile_commands 输入契约（Windows 目标标志）
+    cdb = os.path.join(tmp, "compile_commands.json")
+    _write(cdb, json.dumps([{
+        "directory": tmp,
+        "file": probe,
+        "command": "clang-cl /std:c++98 /D_WIN32 /D_WIN64 /I inc /Fms-compatibility",
+    }]))
+    cdb_flags, cdb_file = parse_compile_db(cdb)
+    win_uncovered = uncovered_rules(rules, "windows")
+    # Windows 模式在非 Windows 宿主必须“未验证=FAIL（退出 2）”，不能 PASS。
+    win_proc = subprocess.run(
+        [sys.executable, os.path.abspath(__file__), "--repo", tmp,
+         "--platform", "windows"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    win_text = win_proc.stdout.decode("utf-8", "replace")
     cases = [
         ("合成违规命中（gettimeofday 调用）", len(violations) == 1),
         ("owner_paths 内命中不算违规", len(owned) == 1),
         ("违规必须 FAIL（门禁）", bool(violations)),
-        ("平台未覆盖规则必须 FAIL（不静默 PASS）", len(uncovered) == 1),
+        ("Linux 未覆盖 win32 规则必须 FAIL（不静默 PASS）",
+         len(uncovered) == 1 and uncovered[0]["id"] == "win32_only_rule"),
+        ("Windows 模式覆盖全部规则（含 win32）", win_uncovered == []),
+        ("compile_commands 提取 Windows 标志",
+         "-D_WIN32" in cdb_flags and "-I" in cdb_flags and
+         cdb_file == probe),
+        ("Windows 模式非 Windows 宿主：未验证=FAIL rc2",
+         win_proc.returncode == 2 and "未验证=FAIL" in win_text),
         ("不存在白名单参数（传入即报错）", _rejects_unknown_allowlist()),
     ]
     # 违规 → FAIL
@@ -350,8 +519,9 @@ def selftest(clang_query, verbose=False):
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
         print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
-    print("\n[api_guard selftest] 命中 %d 处，违规 %d，未覆盖平台 %d；PASS %d/%d"
-          % (len(hits), len(violations), len(uncovered),
+    print("\n[api_guard selftest] 命中 %d 处，违规 %d，Linux 未覆盖 %d，"
+          "Windows 未覆盖 %d；PASS %d/%d"
+          % (len(hits), len(violations), len(uncovered), len(win_uncovered),
              len(cases) - len(bad), len(cases)))
     shutil.rmtree(tmp, ignore_errors=True)
     return 0 if not bad else 1
@@ -369,6 +539,12 @@ def _build_parser():
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")
     ap.add_argument("--build", default=None,
                     help="（可选）compile_commands.json 所在构建目录")
+    ap.add_argument("--platform", default="auto", choices=PLATFORM_CHOICES,
+                    help="门禁平台：auto(宿主)/posix/windows；规则 platforms "
+                         "未覆盖即 FAIL")
+    ap.add_argument("--compile-db", default=None,
+                    help="Windows 目标 compile_commands.json（提取 -D/-I/-target "
+                         "等标志；预检失败=未验证 FAIL）")
     ap.add_argument("--tu", default="umbrella", choices=["umbrella", "modules"],
                     help="probe TU 集合：伞头/追加模块聚合头")
     ap.add_argument("--gate", action="store_true",
@@ -385,7 +561,6 @@ def main():
     repo = args.repo
     if repo is None:
         repo = os.path.join(_HERE, "..")
-    rules, rules_path = load_rules(repo, args.rules)
     clang_query = find_clang_query(args.clang_query)
 
     if args.selftest:
@@ -394,27 +569,48 @@ def main():
             return 2
         return selftest(clang_query, args.verbose)
 
+    platform = resolve_platform(args.platform)
     repo, include_dir = find_include(repo)
     if not clang_query:
         print("[api_guard] ERROR: 未找到 clang-query；无法完成 AST 门禁"
               "（环境失败，不是通过）")
         return 2
 
+    # Windows 模式：没有 Windows 目标/工具即“未验证=FAIL”，绝不 PASS。
+    # 必须在读取规则前预检，避免把环境未验证误报成配置错误。
+    extra_args = []
+    if platform == "windows":
+        try:
+            extra_args, _cdb_file = parse_compile_db(args.compile_db)
+        except SystemExit as exc:
+            print(exc)
+            return 2
+        if not windows_preflight(clang_query, extra_args):
+            return 2
+    elif args.compile_db:
+        print("[api_guard] ERROR: --compile-db 仅用于 --platform windows"
+              "（未验证=FAIL）")
+        return 2
+
+    rules, rules_path = load_rules(repo, args.rules)
+
     tmp = tempfile.mkdtemp(prefix="api-guard-")
     try:
         probes = write_probes(include_dir, tmp, args.tu)
-        hits = scan(os.getcwd(), include_dir, clang_query, probes, rules)
+        hits = scan(os.getcwd(), include_dir, clang_query, probes, rules,
+                    extra_args=extra_args)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
     owned, violations = classify_hits(hits)
-    uncovered = uncovered_rules(rules)
+    uncovered = uncovered_rules(rules, platform)
     print_report(hits, owned, violations, uncovered, rules, rules_path,
-                 args.tu, args.verbose)
+                 args.tu, args.verbose, platform=platform)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(result_json(hits, owned, violations, uncovered, rules,
-                                  rules_path, args.tu), fh,
+                                  rules_path, args.tu, platform=platform,
+                                  compile_db=args.compile_db or ""), fh,
                       ensure_ascii=False, indent=1)
         print("   JSON：%s" % args.json)
     return 1 if (violations or uncovered) else 0
