@@ -97,7 +97,7 @@
 #include <cxx14/detail/container/functional_hash.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/container/detail/cxx98_vocab_include.hpp>
 
 namespace cxx14
 {

@@ -98,29 +98,29 @@
 // 若用户直接把 ext_shim.hpp 当独立头包含，宏 nullptr→0 / final 会处于激活状态，
 // 后续公开头会以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
 #if defined(CXX14_EXT_SHIM_ACTIVE)
-# error "cxx14: 检测到 <cxx14/detail/ext_shim.hpp> 未与 <cxx14/detail/ext_shim_end.hpp> 成对使用；请只包含公开头或伞头 <cxx14/cxx14.hpp>（detail/ 为内部实现，不承诺兼容）。"
+# error "cxx14: 检测到 <cxx14/detail/platform/support/ext_shim.hpp> 未与 <cxx14/detail/platform/support/ext_shim_end.hpp> 成对使用；请只包含公开头或伞头 <cxx14/cxx14.hpp>（detail/ 为内部实现，不承诺兼容）。"
 #endif
 
 #include <cstddef>
-#include <cxx14/detail/pre47_compat.hpp>
+#include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
 #include <functional>	// C++98 标准头：std::less
 
-#include <cxx14/detail/nullptr_obj.hpp>
+#include <cxx14/smart_ptr/detail/nullptr_obj_include.hpp>
 
-// CXX14_DEBUG_PEDASSERT：唯一实现见 <cxx14/detail/debug_pedassert.hpp>（P22/D12；
+// CXX14_DEBUG_PEDASSERT：唯一实现见 <cxx14/detail/platform/support/debug_pedassert.hpp>（P22/D12；
 // 本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，故直接 include 该宏头，
 // 不再自带第二份 fallback 文本）。
-#include <cxx14/detail/debug_pedassert.hpp>
+#include <cxx14/smart_ptr/detail/debug_pedassert_include.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/detail/memory/default_delete.hpp>  // default_delete 唯一实现源
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>
-#include <cxx14/detail/tuple.hpp>
+#include <cxx14/smart_ptr/detail/tuple_include.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/smart_ptr/detail/cxx98_vocab_include.hpp>
 
 // ---------------------------------------------------------------------------
 // C++98 兼容层

@@ -35,7 +35,7 @@
 #include <string>
 
 #include <cxx14/type_traits/type_traits.hpp>
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 namespace cxx14
 {

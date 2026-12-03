@@ -1,6 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_atomic.h —— 纯 C++98 移植版。
 // 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；等价物见
-// <cxx14/detail/ext_shim.hpp>，shared_ptr 本体见 shared_ptr.hpp。
+// <cxx14/detail/platform/support/ext_shim.hpp>，shared_ptr 本体见 shared_ptr.hpp。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_ATOMIC）。
 //
 // ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@
 #ifndef _CXX14_SHARED_PTR_ATOMIC_H
 #define _CXX14_SHARED_PTR_ATOMIC_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
-# include <cxx14/detail/ext_shim.hpp>
+#include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
 # define CXX14_EXT_SHIM_OWNS_ATOMIC 1
 #endif
 #include "shared_ptr.hpp"
@@ -325,7 +325,7 @@ owner_less<shared_ptr<_Tp>> __less;
 
 #ifdef CXX14_EXT_SHIM_OWNS_ATOMIC
 # undef CXX14_EXT_SHIM_OWNS_ATOMIC
-#include <cxx14/detail/ext_shim_end.hpp>
+#include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
 #endif
 
 #endif // _CXX14_SHARED_PTR_ATOMIC_H

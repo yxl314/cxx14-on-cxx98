@@ -2,7 +2,7 @@
 #define _CXX14_VARIADIC_PP_HPP 1
 
 // ===========================================================================
-// cxx14/detail/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
+// cxx14/detail/platform/support/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
 //
 // 定位
 //   为「按实参个数自动分派」的调用点（如 CXX14_TYPELIST(a, b, c)）以及

@@ -59,7 +59,7 @@
 #include <algorithm>   // std::swap（C++98 标准设施；见下 ADL 适配说明）
 #include <cstddef>
 
-#include <cxx14/detail/aligned_buffer.hpp>
+#include <cxx14/detail/platform/support/aligned_buffer.hpp>
 #include <new>
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>

@@ -4,7 +4,7 @@
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
 // C++14 libstdc++ 的每个公共头都有这一行。
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 CXX14_SYSTEM_HEADER
 
 //
@@ -78,7 +78,7 @@ CXX14_SYSTEM_HEADER
 // ===========================================================================
 
 #include <cxx14/chrono/ratio.hpp>
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
@@ -88,7 +88,7 @@ CXX14_SYSTEM_HEADER
 /* 平台层 P6b：时钟原语的三平台分支（<windows.h>/<sys/time.h>/syscall）已收进
  * detail/platform/os/{win32,posix,single}/clock.hpp；本头只消费 backend_clock
  * 的纳秒接口（now_wall_ns / now_monotonic_ns），不再直接包含平台系统头。 */
-#include <cxx14/detail/platform/os/backend.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 /* steady_clock 可用性（特性宏；C 类诚实降级的判定入口）：
  *   * Windows：QueryPerformanceCounter 提供单调计数 → 提供；

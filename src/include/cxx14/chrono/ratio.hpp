@@ -4,8 +4,8 @@
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
 // C++14 libstdc++ 的每个公共头都有这一行。
-#include <cxx14/detail/platform/compiler/compiler.hpp>
-#include <cxx14/detail/platform/compiler/stdint.hpp>
+#include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 CXX14_SYSTEM_HEADER
 
 //
@@ -70,8 +70,8 @@ CXX14_SYSTEM_HEADER
 // ===========================================================================
 
 #include <cstddef>
-#include <cxx14/detail/platform/compiler/compiler.hpp>
-#include <cxx14/detail/platform/compiler/stdint.hpp>
+#include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 // intmax_t/uintmax_t/int64_t/uint64_t：C++98 没有 <cstdint>，由本模块提供

@@ -15,7 +15,7 @@
              “单次分配 + 就地构造”路径使用）
     - 元数宏：@c CXX14_TYPELIST_1 .. @c CXX14_TYPELIST_8，
              以及计数入口 @c CXX14_TYPELIST(...)（定义在扩展小头
-             <cxx14/detail/variadic_pp.hpp>，本头底部自动引入）
+             <cxx14/detail/platform/support/variadic_pp.hpp>，本头底部自动引入）
 
     消费者请包含模块聚合头（本文件）或伞头 <cxx14/cxx14.hpp>，不要直接
     包含 typelist.hpp / detail/variadic_pp.hpp 等细头。
@@ -457,7 +457,7 @@ struct construct<
 /* C++98 下变参宏（__VA_ARGS__）只是 GNU 扩展，-pedantic 会告警，故这里用
    固定元数宏枚举：CXX14_TYPELIST_n 覆盖 1~8 元，避免把逗号交给编译器扩展。
    需要按实参个数自动分派的写法用 CXX14_TYPELIST(...)（定义在
-   <cxx14/detail/variadic_pp.hpp>：无 include 的独立系统头，靠 #pragma GCC
+   <cxx14/detail/platform/support/variadic_pp.hpp>：无 include 的独立系统头，靠 #pragma GCC
    system_header 抑制变参宏定义告警，本头底部自动引入）。
    宏实参里若含裸逗号（如 std::pair<int, int>），请先用 typedef 起别名，
    或整体加一层括号后手动展开。 */
@@ -511,7 +511,7 @@ struct construct<
    7) detail::same / add_const / add_volatile / add_cv 是 type_traits 模块
       合并前的临时件；合并后换成 cxx14::is_same / add_const 等即可
       （语义一致，调用点只要求 ::value / ::type）。
-   8) CXX14_TYPELIST(...) 统一入口（<cxx14/detail/variadic_pp.hpp>）依赖 C99 变参宏
+   8) CXX14_TYPELIST(...) 统一入口（<cxx14/detail/platform/support/variadic_pp.hpp>）依赖 C99 变参宏
       扩展，仅 g++/clang++ 支持；它只是便利层，严格标准路径仍是固定元数宏
       CXX14_TYPELIST_1..8。空表请直接写 cxx14::null_type（不提供 0 元宏）。
    9) 预处理固有限制：CXX14_TYPELIST(...) 的实参若在展开时先展开出裸逗号
@@ -525,7 +525,7 @@ struct construct<
    放在末尾是因为它要用本头前面定义的 CXX14_TYPELIST_1..8；它自身无
    include，仅靠 #pragma GCC system_header 抑制变参宏定义在 -pedantic
    下的告警（与 ext_shim_variadic.hpp 同一手法）。 */
-#include <cxx14/detail/variadic_pp.hpp>
+#include <cxx14/variadic/detail/variadic_pp_include.hpp>
 
 #endif // CXX14_VARIADIC_HPP
 

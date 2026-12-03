@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/detail/debug_pedassert.hpp —— CXX14_DEBUG_PEDASSERT 唯一定义（P22 / D12）
+// cxx14/detail/platform/support/debug_pedassert.hpp —— CXX14_DEBUG_PEDASSERT 唯一定义（P22 / D12）
 //
 // libstdc++ 的 __glibcxx_assert / _GLIBCXX_DEBUG_PEDASSERT 在本移植里统一由
 // CXX14_DEBUG_PEDASSERT 表达；release 语义下就是空操作（GCC release 构建同）。

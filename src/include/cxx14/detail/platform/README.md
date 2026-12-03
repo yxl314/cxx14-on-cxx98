@@ -11,7 +11,8 @@
 | 路径 | 职责 | 允许原始宏/系统头/属性/asm | 状态 |
 |---|---|---|---|
 | `detect.hpp` | 唯一探测边界：原始宏 → 归一化宏/平台 ID | **是（唯一探测点）** | 完成 |
-| `platform.hpp` | 总伞头：detect + select/* | 否 | 完成 |
+| `platform.hpp` | 总伞头：detect + select/* + compiler 聚合 + os/backend glue（first batch/B2 扩展） | 否（经条件 include 带当前 OS 后端系统头） | 完成（B2 扩展） |
+| `support/` | 原 detail/ 根下无主基础设施头的唯一 owner（ext_shim、cxx98_vocab、callable_store、traits_minimal、aligned_buffer 等 14 头）；模块头不得直连，需经各模块私有 detail 适配层 | 允许（平台层内部头；不含 OS 专属实现） | first batch 归属收口完成 |
 | `select/` | 4 轴 ID、`platform_traits<id>` 能力查询、`platform_backend<id>` 后端类型、`exception_ptr_ops<id>` ABI 操作分发 | 否（不出现原始宏/系统头/裸属性） | 完成（P3/P4b/P5 补字段） |
 | `compiler/` | 编译器族/版本、属性/语法扩展、内建函数、类型 trait 探测、原子后端探测、C++98 扩展类型、诊断 pragma | 是 | 完成（P4a + P6b 整合） |
 | `os/{posix,win32,single}/` | gthread 线程原语、clock 时钟原语、wait_address 地址等待原语 | 是 | 完成（P2a/P2b + P5） |
@@ -26,6 +27,11 @@
 - 条件 include（选哪个后端）仍由预处理完成（模板不能条件包含头文件）；
   当前选择点集中在 `detail/concurrency/gthread.hpp`（线程）与
   `os/backend.hpp`（clock/wait_address），业务头不再自行判断平台。
+- first batch（平台 facade/raw 收口）：`platform.hpp` 已聚合 compiler 设施与
+  os/backend；公共模块头不再直连 `compiler/*`、`os/*`、`abi/*`、`select/*`。
+  `support/` 为原 `detail/` 根 14 个无主头的唯一 owner；ext_shim 等需要
+  push/pop 配对的宏头由模块私有 detail 适配层在原位置包含（facade 不能安全
+  全局包含配对宏），完整 support 契约 API 留待后续门禁批次。
 - 公开类型布局/ABI 不变：平台层只做选择/适配，不定义公开类型的存储。
 
 ## 业务头纪律（P6a platform_guard 机器校验）

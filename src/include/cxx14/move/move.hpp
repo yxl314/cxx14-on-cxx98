@@ -155,9 +155,9 @@
 #include <new>
 
 /* 编译器设施统一封装（对齐/noreturn/builtin 的跨后端写法）。 */
-#include <cxx14/detail/platform/compiler/compiler.hpp>
-#include <cxx14/detail/traits_minimal.hpp>
-#include <cxx14/detail/aligned_buffer.hpp>
+#include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/move/detail/traits_minimal_include.hpp>
+#include <cxx14/move/detail/aligned_buffer_include.hpp>
 
 namespace cxx14
 {

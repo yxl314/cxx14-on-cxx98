@@ -62,16 +62,15 @@
 
 /* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
  * 差异操作 + 能力常量）；本头不再包含系统头、不再写平台能力分支。 */
+#include <cxx14/detail/concurrency/native_ops.hpp>
 #include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/concurrency/concurrency_backend.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
 
 // 本头使用 mutex/unique_lock（同模块细头）；显式包含以保持单头自足。
 #include <cxx14/concurrency/mutex.hpp>
@@ -111,18 +110,18 @@ struct cv_status
 //   * 单线程后端：__gthread_cond_t 为 int，无需初始化/销毁（退化语义）。
 // 这是 T1 gthread 未提供 cond init 函数导致的跨任务 seam，文档记录。
 /* P3：cond 的初始化/销毁差异（POSIX pthread_cond_init/destroy、Win32 无状态、
- * SINGLE 无操作）已由 detail::platform::current_concurrency_backend 统一兑现
+ * SINGLE 无操作）已由 detail::concurrency::native_backend 统一兑现
  * （三套 OS 后端的 gthread 层都提供 __gthread_cond_init_function/destroy）。 */
 inline void
-__cond_init(detail::concurrency::__gthread_cond_t *__cond)
+__cond_init(detail::concurrency::native_cond_t *__cond)
 {
-  detail::platform::current_concurrency_backend::cond_init(__cond);
+  detail::concurrency::native_backend::cond_init(__cond);
 }
 
 inline void
-__cond_destroy(detail::concurrency::__gthread_cond_t *__cond)
+__cond_destroy(detail::concurrency::native_cond_t *__cond)
 {
-  detail::platform::current_concurrency_backend::cond_destroy(__cond);
+  detail::concurrency::native_backend::cond_destroy(__cond);
 }
 
 } // namespace __cv_detail
@@ -149,7 +148,7 @@ class condition_variable
 #else
   typedef chrono::system_clock		__wait_for_clock_t;
 #endif
-  typedef detail::concurrency::__gthread_cond_t	__native_type;
+  typedef detail::concurrency::native_cond_t	__native_type;
 
   __native_type				_M_cond;
 
@@ -231,7 +230,7 @@ private:
       // P1：唯一时间换算入口在胶水（to_backend_abs_ns）；本头只传 chrono 时间点，
       // 不把纳秒/绝对时间暴露给公开实现。超时判定用**该 Clock 自己的 now()**与
       // atime 比较（按传入 Clock 计算，跨时钟语义正确）。
-      detail::platform::current_concurrency_backend::cond_timedwait_until(
+      detail::concurrency::native_backend::cond_timedwait_until(
 	&_M_cond, __lock.mutex()->native_handle(), __atime);
 
       return (_Clock::now() < __atime
@@ -260,7 +259,7 @@ condition_variable::~condition_variable() throw()
 inline void
 condition_variable::notify_one() throw()
 {
-  int __e = detail::concurrency::__gthread_cond_signal(&_M_cond);
+  int __e = detail::concurrency::native_cond_signal(&_M_cond);
   if (__e)
     __throw_system_error(__e);
 }
@@ -268,7 +267,7 @@ condition_variable::notify_one() throw()
 inline void
 condition_variable::notify_all() throw()
 {
-  int __e = detail::concurrency::__gthread_cond_broadcast(&_M_cond);
+  int __e = detail::concurrency::native_cond_broadcast(&_M_cond);
   if (__e)
     __throw_system_error(__e);
 }
@@ -276,7 +275,7 @@ condition_variable::notify_all() throw()
 inline void
 condition_variable::wait(unique_lock<mutex>& __lock) throw()
 {
-  int __e = detail::concurrency::__gthread_cond_wait(
+  int __e = detail::concurrency::native_cond_wait(
     &_M_cond, __lock.mutex()->native_handle());
   if (__e)
     __throw_system_error(__e);
@@ -340,35 +339,35 @@ __cv_at_exit_run(void* __p)
     }
 }
 
-/* 平台中立：线程专有数据的创建/读写与 once 都经 detail::concurrency::__gthread_*
+/* 平台中立：线程专有数据的创建/读写与 once 都经 detail::concurrency::native_*
  * 垫片（pthread 后端 = pthread_once/pthread_key_*；Win32 后端 = 三态 once +
  * FLS 实现，见 win32_thread.hpp）。公共头不直接出现平台 API（红线 §12-6）。 */
-inline detail::concurrency::__gthread_once_t&
+inline detail::concurrency::native_once_t&
 __cv_at_exit_once()
 {
-  static detail::concurrency::__gthread_once_t __once
+  static detail::concurrency::native_once_t __once
     = CXX14_GTHREAD_ONCE_INIT;
   return __once;
 }
 
-inline detail::concurrency::__gthread_key_t&
+inline detail::concurrency::native_key_t&
 __cv_at_exit_key_slot()
 {
-  static detail::concurrency::__gthread_key_t __key;
+  static detail::concurrency::native_key_t __key;
   return __key;
 }
 
 inline void
 __cv_at_exit_key_init()
 {
-  detail::concurrency::__gthread_key_create(&__cv_at_exit_key_slot(),
+  detail::concurrency::native_key_create(&__cv_at_exit_key_slot(),
 					    &__cv_at_exit_run);
 }
 
-inline detail::concurrency::__gthread_key_t
+inline detail::concurrency::native_key_t
 __cv_at_exit_key()
 {
-  detail::concurrency::__gthread_once(&__cv_at_exit_once(),
+  detail::concurrency::native_once(&__cv_at_exit_once(),
 				      &__cv_at_exit_key_init);
   return __cv_at_exit_key_slot();
 }
@@ -376,11 +375,11 @@ __cv_at_exit_key()
 inline void
 __cv_at_exit_push(__cv_at_exit_arg* __a)
 {
-  detail::concurrency::__gthread_key_t __key = __cv_at_exit_key();
+  detail::concurrency::native_key_t __key = __cv_at_exit_key();
   __a->_M_next = static_cast<__at_thread_exit_elt*>(
-    detail::concurrency::__gthread_getspecific(__key));
+    detail::concurrency::native_getspecific(__key));
   __a->_M_cb = &__cv_at_exit_cb;
-  detail::concurrency::__gthread_setspecific(__key, static_cast<void*>(__a));
+  detail::concurrency::native_setspecific(__key, static_cast<void*>(__a));
 }
 
 } // namespace __cv_detail

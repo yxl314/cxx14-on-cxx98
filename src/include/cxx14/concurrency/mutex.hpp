@@ -31,7 +31,7 @@
 //     可编译；该档加锁恒成功（无并发能力，语义诚实）。
 //   * P3 平台层接线：mutex/recursive_mutex 的初始化、timed_mutex/
 //     recursive_timed_mutex 的差异全部由
-//     detail::platform::current_concurrency_backend（detail/concurrency/
+//     detail::concurrency::native_backend（detail/concurrency/
 //     concurrency_backend.hpp）按 OS 后端兑现；本头不再写平台宏/系统头/能力 #if。
 //   * SINGLE 降级口径（P3 起）：timed_mutex/recursive_timed_mutex **总是提供**
 //     （C++14 公开面常驻）；单线程无竞争 → 加锁/超时加锁即刻成功（语义诚实，
@@ -50,7 +50,7 @@
 //
 // 说明：T1 的 gthread 把 `__gthread_*` 放在 `cxx14::detail::concurrency` 命名
 // 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
-// 全限定名 `detail::concurrency::__gthread_xxx`；语义/控制流与 GCC 原文一致。
+// 全限定名 `detail::concurrency::native_xxx`；语义/控制流与 GCC 原文一致。
 
 #ifndef _CXX14_CONCURRENCY_MUTEX_HPP
 #define _CXX14_CONCURRENCY_MUTEX_HPP 1
@@ -61,9 +61,8 @@
 
 /* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
  * 差异操作 + 能力常量），本头不再包含系统头、不再写平台能力分支。 */
+#include <cxx14/detail/concurrency/native_ops.hpp>
 #include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/concurrency/concurrency_backend.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
@@ -72,7 +71,7 @@ namespace cxx14
 {
 
 /* P3：recursive/mutex 的初始化差异（POSIX 静态/函数式初始化、Win32 函数式、
- * SINGLE 无操作）已收进 detail::platform::current_concurrency_backend，本头不再
+ * SINGLE 无操作）已收进 detail::concurrency::native_backend，本头不再
  * 保留平台初始化助手。 */
 
 // ---------------------------------------------------------------------------
@@ -81,7 +80,7 @@ namespace cxx14
 class __mutex_base
 {
  protected:
-  typedef detail::platform::current_concurrency_backend::native_mutex_type
+  typedef detail::concurrency::native_backend::native_mutex_type
       __native_type;
 
   __native_type _M_mutex;
@@ -89,11 +88,11 @@ class __mutex_base
   __mutex_base() throw()
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
-    detail::platform::current_concurrency_backend::mutex_init(&_M_mutex);
+    detail::concurrency::native_backend::mutex_init(&_M_mutex);
   }
 
   ~__mutex_base() throw()
-  { detail::platform::current_concurrency_backend::mutex_destroy(&_M_mutex); }
+  { detail::concurrency::native_backend::mutex_destroy(&_M_mutex); }
 
  private:
   // GCC: __mutex_base(const __mutex_base&) = delete;
@@ -113,7 +112,7 @@ class mutex : private __mutex_base
   void
   lock()
   {
-    int __e = detail::concurrency::__gthread_mutex_lock(&_M_mutex);
+    int __e = detail::concurrency::native_mutex_lock(&_M_mutex);
 
     // EINVAL, EAGAIN, EBUSY, EINVAL, EDEADLK(may)
     if (__e)
@@ -124,14 +123,14 @@ class mutex : private __mutex_base
   try_lock() throw()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    return !detail::concurrency::__gthread_mutex_trylock(&_M_mutex);
+    return !detail::concurrency::native_mutex_trylock(&_M_mutex);
   }
 
   void
   unlock()
   {
     // XXX EINVAL, EAGAIN, EPERM
-    detail::concurrency::__gthread_mutex_unlock(&_M_mutex);
+    detail::concurrency::native_mutex_unlock(&_M_mutex);
   }
 
   native_handle_type
@@ -150,7 +149,7 @@ class mutex : private __mutex_base
 class __recursive_mutex_base
 {
  protected:
-  typedef detail::platform::current_concurrency_backend::
+  typedef detail::concurrency::native_backend::
       native_recursive_mutex_type __native_type;
 
   __native_type _M_mutex;
@@ -158,13 +157,13 @@ class __recursive_mutex_base
   __recursive_mutex_base()
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
-    detail::platform::current_concurrency_backend::recursive_mutex_init(
+    detail::concurrency::native_backend::recursive_mutex_init(
       &_M_mutex);
   }
 
   ~__recursive_mutex_base()
   {
-    detail::platform::current_concurrency_backend::recursive_mutex_destroy(
+    detail::concurrency::native_backend::recursive_mutex_destroy(
       &_M_mutex);
   }
 
@@ -185,7 +184,7 @@ class recursive_mutex : private __recursive_mutex_base
   void
   lock()
   {
-    int __e = detail::concurrency::__gthread_recursive_mutex_lock(&_M_mutex);
+    int __e = detail::concurrency::native_recursive_mutex_lock(&_M_mutex);
 
     // EINVAL, EAGAIN, EBUSY, EINVAL, EDEADLK(may)
     if (__e)
@@ -196,14 +195,14 @@ class recursive_mutex : private __recursive_mutex_base
   try_lock() throw()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    return !detail::concurrency::__gthread_recursive_mutex_trylock(&_M_mutex);
+    return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
   }
 
   void
   unlock()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    detail::concurrency::__gthread_recursive_mutex_unlock(&_M_mutex);
+    detail::concurrency::native_recursive_mutex_unlock(&_M_mutex);
   }
 
   native_handle_type
@@ -216,7 +215,7 @@ class recursive_mutex : private __recursive_mutex_base
 };
 
 /* timed 类型**常驻提供**（C++14 <mutex> 的公开面总是存在），平台差异由
- * detail::platform::current_concurrency_backend 兑现：
+ * detail::concurrency::native_backend 兑现：
  *   * POSIX/Win32：真实 timedlock（后端内部换算到各自的 pthread timedlock /
  *     相对毫秒等待）；
  *   * SINGLE：单线程无竞争 → 加锁即刻成功（语义诚实，不伪造超时）。
@@ -275,7 +274,7 @@ class timed_mutex
   void
   lock()
   {
-    int __e = detail::concurrency::__gthread_mutex_lock(&_M_mutex);
+    int __e = detail::concurrency::native_mutex_lock(&_M_mutex);
 
     // EINVAL, EAGAIN, EBUSY, EINVAL, EDEADLK(may)
     if (__e)
@@ -286,7 +285,7 @@ class timed_mutex
   try_lock() throw()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    return !detail::concurrency::__gthread_mutex_trylock(&_M_mutex);
+    return !detail::concurrency::native_mutex_trylock(&_M_mutex);
   }
 
   template <class _Rep, class _Period>
@@ -303,7 +302,7 @@ class timed_mutex
   unlock()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    detail::concurrency::__gthread_mutex_unlock(&_M_mutex);
+    detail::concurrency::native_mutex_unlock(&_M_mutex);
   }
 
   native_handle_type
@@ -321,7 +320,7 @@ class timed_mutex
   bool
   _M_timedlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    return detail::platform::current_concurrency_backend::
+    return detail::concurrency::native_backend::
       mutex_timedlock_until(&_M_mutex, __atime);
   }
 
@@ -343,7 +342,7 @@ class recursive_timed_mutex
   void
   lock()
   {
-    int __e = detail::concurrency::__gthread_recursive_mutex_lock(&_M_mutex);
+    int __e = detail::concurrency::native_recursive_mutex_lock(&_M_mutex);
 
     // EINVAL, EAGAIN, EBUSY, EINVAL, EDEADLK(may)
     if (__e)
@@ -354,7 +353,7 @@ class recursive_timed_mutex
   try_lock() throw()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    return !detail::concurrency::__gthread_recursive_mutex_trylock(&_M_mutex);
+    return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
   }
 
   template <class _Rep, class _Period>
@@ -371,7 +370,7 @@ class recursive_timed_mutex
   unlock()
   {
     // XXX EINVAL, EAGAIN, EBUSY
-    detail::concurrency::__gthread_recursive_mutex_unlock(&_M_mutex);
+    detail::concurrency::native_recursive_mutex_unlock(&_M_mutex);
   }
 
   native_handle_type
@@ -389,7 +388,7 @@ class recursive_timed_mutex
   bool
   _M_timedlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    return detail::platform::current_concurrency_backend::
+    return detail::concurrency::native_backend::
       recursive_mutex_timedlock_until(&_M_mutex, __atime);
   }
 
@@ -1058,26 +1057,26 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
 struct once_flag
 {
  public:
-  typedef detail::concurrency::__gthread_mutex_t __native_type;
+  typedef detail::concurrency::native_mutex_t __native_type;
   // 实现细节：不使用 pthread_once——glibc 2.12 i386 上 callable 抛异常穿过
   // pthread_once 会把 once 控制字留在“进行中”，第二次调用永久死锁；而 C++14
   // 明确要求异常后重试。这里改为 mutex+cond 的三态机（0=未执行，1=执行中，
   // 2=已完成），异常时回滚到 0 并唤醒等待者，语义与标准一致且跨运行库可靠。
   __native_type _M_mutex;
-  detail::concurrency::__gthread_cond_t _M_cond;
+  detail::concurrency::native_cond_t _M_cond;
   int _M_state;
 
   once_flag() throw()
     : _M_state(0)
   {
-    detail::platform::current_concurrency_backend::mutex_init(&_M_mutex);
-    detail::platform::current_concurrency_backend::cond_init(&_M_cond);
+    detail::concurrency::native_backend::mutex_init(&_M_mutex);
+    detail::concurrency::native_backend::cond_init(&_M_cond);
   }
 
   ~once_flag()
   {
-    detail::platform::current_concurrency_backend::cond_destroy(&_M_cond);
-    detail::platform::current_concurrency_backend::mutex_destroy(&_M_mutex);
+    detail::concurrency::native_backend::cond_destroy(&_M_cond);
+    detail::concurrency::native_backend::mutex_destroy(&_M_mutex);
   }
 
   once_flag(const once_flag &);
@@ -1125,19 +1124,19 @@ struct _Callable_base
 inline void
 _M_run(once_flag &__once, _Callable_base &__callable)
 {
-  detail::concurrency::__gthread_mutex_t *__m = &__once._M_mutex;
-  detail::concurrency::__gthread_cond_t *__c = &__once._M_cond;
+  detail::concurrency::native_mutex_t *__m = &__once._M_mutex;
+  detail::concurrency::native_cond_t *__c = &__once._M_cond;
 
-  detail::concurrency::__gthread_mutex_lock(__m);
+  detail::concurrency::native_mutex_lock(__m);
   while (__once._M_state == 1)
-    detail::concurrency::__gthread_cond_wait(__c, __m);
+    detail::concurrency::native_cond_wait(__c, __m);
   if (__once._M_state == 2)
     {
-      detail::concurrency::__gthread_mutex_unlock(__m);
+      detail::concurrency::native_mutex_unlock(__m);
       return;
     }
   __once._M_state = 1;
-  detail::concurrency::__gthread_mutex_unlock(__m);
+  detail::concurrency::native_mutex_unlock(__m);
 
   try
     {
@@ -1145,17 +1144,17 @@ _M_run(once_flag &__once, _Callable_base &__callable)
     }
   catch (...)
     {
-      detail::concurrency::__gthread_mutex_lock(__m);
+      detail::concurrency::native_mutex_lock(__m);
       __once._M_state = 0;      // 回滚，允许后续调用重试
-      detail::concurrency::__gthread_cond_broadcast(__c);
-      detail::concurrency::__gthread_mutex_unlock(__m);
+      detail::concurrency::native_cond_broadcast(__c);
+      detail::concurrency::native_mutex_unlock(__m);
       throw;
     }
 
-  detail::concurrency::__gthread_mutex_lock(__m);
+  detail::concurrency::native_mutex_lock(__m);
   __once._M_state = 2;
-  detail::concurrency::__gthread_cond_broadcast(__c);
-  detail::concurrency::__gthread_mutex_unlock(__m);
+  detail::concurrency::native_cond_broadcast(__c);
+  detail::concurrency::native_mutex_unlock(__m);
 }
 
 template <typename _Callable>

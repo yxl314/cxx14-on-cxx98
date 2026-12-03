@@ -7,16 +7,20 @@
 // 平台层差异优化方案的分层：
 //
 //   detect.hpp    唯一探测边界：原始宏 → 归一化宏/平台 ID（不含系统头）
-//   platform.hpp  本文件：detect + select/* 的总入口；旧宏兼容语义在此收口
+//   platform.hpp  本文件：detect + select/* + compiler 聚合 + os/backend glue
+//                 的总入口；旧宏兼容语义在此收口（first batch/B2 扩展）
 //   select/       platform_id / platform_traits / platform_backend /
 //                 exception_ptr_ops（局部 TMP 分发，只消费归一化宏/ID）
 //   compiler/ os/ arch/ abi/   各轴后端（允许系统头/原始宏；P2/P4/P5 实现）
 //
-// 本头**不包含任何系统头**，也不 include 具体 OS 后端 —— 与旧
-// detail/platform.hpp 的既有约束一致：平台总头可被任意实现头安全包含，不会把
-// <pthread.h>/<windows.h> 带进公共 TU。条件 include（选哪个 OS 后端）仍由预
-// 处理完成，当前收口在 `detail/concurrency/gthread.hpp` 这个薄转发层；后续
-// P3/P5 迁移公开层时同样遵循「选择用宏、实现用模板 trait」的边界。
+// 说明（first batch / B2 facade 扩展）：本头现在聚合 compiler/* 归一化设施，
+// 并在**文件末尾**包含 os/backend.hpp（经条件 include 选择当前 OS 后端）。
+// 因此本头会间接带入当前 OS 后端所需的系统头；平台层独占这些系统头，公共
+// 模块不再直连 compiler/os/abi/select 子头。条件 include 仍由预处理完成；
+// 选择用宏、实现用模板 trait 的边界不变。
+// 从 detail/ 根迁移来的、无模块 owner 的基础设施头统一放在
+// detail/platform/support/（owner = platform），任何模块头不得直接包含；
+// ext_shim 等宏配对头由各模块私有 detail 适配层在正确位置包含。
 //
 // 旧宏兼容（保持不变，P1 不改任何取值/语义）：
 //   CXX14_PLATFORM_POSIX / _WINDOWS
@@ -47,6 +51,14 @@
 #include <cxx14/detail/platform/select/backend.hpp>
 #include <cxx14/detail/platform/select/exception_ops.hpp>
 
+/* B2 facade 扩展：平台层对业务的唯一入口，聚合编译期事实/ABI 选择/OS 能力。
+ * 说明：facade 是平台层内部头，允许向业务屏蔽这些后端的 include 选择。 */
+#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/type_traits_probe.hpp>
+#include <cxx14/detail/platform/compiler/stdint.hpp>
+#include <cxx14/detail/platform/compiler/types.hpp>
+#include <cxx14/detail/platform/compiler/atomic_backend.hpp>
+
 namespace cxx14
 {
 namespace detail
@@ -63,5 +75,9 @@ typedef platform_os_tag<CXX14_PLATFORM_ID>::type current_os_tag;
 } // namespace platform
 } // namespace detail
 } // namespace cxx14
+
+/* OS 后端 glue 放在 facade 末尾：os/backend.hpp 会回包含本文件，需先完成
+ * current_platform_traits/current_platform_backend/current_os_tag 的定义。 */
+#include <cxx14/detail/platform/os/backend.hpp>
 
 #endif // _CXX14_DETAIL_PLATFORM_PLATFORM_HPP

@@ -1,5 +1,5 @@
 // ===========================================================================
-// cxx14/detail/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行「原样保留」的 C++98 兼容层
+// cxx14/detail/platform/support/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行「原样保留」的 C++98 兼容层
 //
 // 背景
 //   本项目的目标不是重写一套玩具智能指针，而是**直接在 GCC 6.4 源码上动刀**：
@@ -41,7 +41,7 @@
 // 宏作用域（重要）
 //   本头会把 GCC 原文依赖的宏临时定义/改写（nullptr、final、_GLIBCXX_*、
 //   __glibcxx_assert 等）。为了不污染下游 TU，本头只负责「push + 定义」，
-//   由配套的 <cxx14/detail/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
+//   由配套的 <cxx14/detail/platform/support/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
 //   公开头（shared_ptr_base/shared_ptr/shared_ptr_atomic）用
 //   CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可以被嵌套包含，
 //   也可被单独包含（拥有者自己恢复宏）。#include 我们的头前后，用户 TU 的
@@ -73,11 +73,11 @@
 #include <cxx14/detail/platform/compiler/atomicity.hpp>
 
 // 函数对象基座（less / reference_wrapper 的唯一实现；与 functional 模块共享）
-#include <cxx14/detail/aligned_buffer.hpp>
+#include <cxx14/detail/platform/support/aligned_buffer.hpp>
 #include <cxx14/detail/container/allocator.hpp>
 #include <cxx14/detail/container/allocated_ptr.hpp>
 #include <cxx14/detail/memory/allocator_traits.hpp>
-#include <cxx14/detail/function_base.hpp>
+#include <cxx14/detail/platform/support/function_base.hpp>
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #endif // _CXX14_EXT_SHIM_BOOTSTRAP
 
@@ -134,15 +134,15 @@
 #undef CXX14_DEBUG_PEDASSERT
 // P22（D12）：唯一定义见 detail/debug_pedassert.hpp（无 include guard 的宏负载头，
 // 每次 shim 窗口重新给出 release 空定义；窗口结束由 ext_shim_end 的 pop_macro 恢复）。
-#include <cxx14/detail/debug_pedassert.hpp>
+#include <cxx14/detail/platform/support/debug_pedassert.hpp>
 #undef __glibcxx_assert
 #define __glibcxx_assert(COND) ((void)0)
 
 // GCC 的「概念检查」在标准库里是空宏；调用处实参含逗号，必须用可变参数宏。
-// 定义隔离在 <cxx14/detail/ext_shim_variadic.hpp>（system_header）里：
+// 定义隔离在 <cxx14/detail/platform/support/ext_shim_variadic.hpp>（system_header）里：
 // -std=c++98 -pedantic 会对变参宏**定义**告警，而 GCC 4.4 不支持
 // #pragma GCC diagnostic，无法就地屏蔽。
-#include <cxx14/detail/ext_shim_variadic.hpp>
+#include <cxx14/detail/platform/support/ext_shim_variadic.hpp>
 
 // GCC 头里的异常宏（<bits/c++config.h> 定义）；C++98 用最直接的等价写法。
 #ifndef __try
@@ -465,14 +465,14 @@ template<typename _Arg1, typename _Arg2, typename _Result>
 using ::std::binary_function;
 #endif
 
-// reference_wrapper 已移至 <cxx14/detail/function_base.hpp>（functional 模块唯一实现）。
+// reference_wrapper 已移至 <cxx14/detail/platform/support/function_base.hpp>（functional 模块唯一实现）。
 
 // GCC 原文里无前缀的 conditional / is_reference / remove_reference。
 using ::cxx14::conditional;
 using ::cxx14::is_reference;
 using ::cxx14::remove_reference;
 
-// cxx14::less 已移至 <cxx14/detail/function_base.hpp>（functional 模块唯一实现，
+// cxx14::less 已移至 <cxx14/detail/platform/support/function_base.hpp>（functional 模块唯一实现，
 // 含 C++14 透明形态 less<void>）。
 
 // GCC 原文对 shared_ptr 的 std::hash 偏特化（这里对应 cxx14::hash）。

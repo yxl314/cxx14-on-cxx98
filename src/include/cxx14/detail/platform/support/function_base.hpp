@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_FUNCTION_BASE_HPP 1
 
 // ===========================================================================
-// cxx14/detail/function_base.hpp —— 函数对象基座（less / reference_wrapper）
+// cxx14/detail/platform/support/function_base.hpp —— 函数对象基座（less / reference_wrapper）
 //
 // 背景：smart_ptr 兼容层 detail/ext_shim.hpp 历史上自带一份最小的
 //   `cxx14::less` 与 `cxx14::reference_wrapper`（GCC 原文 shared_ptr 源码
@@ -16,7 +16,6 @@
 // 依赖：functional 模块的两个细头；不含任何 C++11 标准设施。
 // ===========================================================================
 
-#include <cxx14/functional/function_objects.hpp>
-#include <cxx14/functional/reference_wrapper.hpp>
+#include <cxx14/functional/functional.hpp>
 
 #endif // _CXX14_DETAIL_FUNCTION_BASE_HPP

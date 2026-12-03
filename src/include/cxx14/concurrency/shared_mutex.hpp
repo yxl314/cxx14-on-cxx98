@@ -64,8 +64,7 @@
  * detail/concurrency/concurrency_backend.hpp 的胶水。本头不包含系统头、不写
  * 平台能力 #if；三套 OS 后端都提供 __gthread_rwlock_*（P2a/P2b 契约），故不再
  * 需要运行期/预处理能力守卫。 */
-#include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/concurrency/concurrency_backend.hpp>
+#include <cxx14/detail/concurrency/native_ops.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/move/move.hpp>
@@ -81,14 +80,14 @@ namespace __shared_mutex_detail
 // __shared_mutex_pthread（GCC 6.4 <shared_mutex> 的 pthread_rwlock 实现）
 //
 // GCC 原文直接调 pthread_rwlock_*；本库按「平台原语集中在 gthread.hpp」纪律
-// 改调 detail::concurrency::__gthread_rwlock_*（语义/控制流逐条对照）。
+// 改调 detail::concurrency::native_rwlock_*（语义/控制流逐条对照）。
 // ---------------------------------------------------------------------------
 class __shared_mutex_pthread
 {
 public:
   __shared_mutex_pthread()
   {
-    int __ret = detail::concurrency::__gthread_rwlock_init(&_M_rwlock);
+    int __ret = detail::concurrency::native_rwlock_init(&_M_rwlock);
     if (__ret == ENOMEM)
       __throw_system_error(int(errc::not_enough_memory));
     else if (__ret == EAGAIN)
@@ -100,13 +99,13 @@ public:
 
   ~__shared_mutex_pthread()
   {
-    detail::concurrency::__gthread_rwlock_destroy(&_M_rwlock);
+    detail::concurrency::native_rwlock_destroy(&_M_rwlock);
   }
 
   void
   lock()
   {
-    int __ret = detail::concurrency::__gthread_rwlock_wrlock(&_M_rwlock);
+    int __ret = detail::concurrency::native_rwlock_wrlock(&_M_rwlock);
     if (__ret == EDEADLK)
       __throw_system_error(int(errc::resource_deadlock_would_occur));
     // 其它错误（EINVAL）不处理
@@ -115,7 +114,7 @@ public:
   bool
   try_lock()
   {
-    int __ret = detail::concurrency::__gthread_rwlock_trywrlock(&_M_rwlock);
+    int __ret = detail::concurrency::native_rwlock_trywrlock(&_M_rwlock);
     if (__ret == EBUSY)
       return false;
     return true;
@@ -124,7 +123,7 @@ public:
   void
   unlock()
   {
-    detail::concurrency::__gthread_rwlock_unlock(&_M_rwlock);
+    detail::concurrency::native_rwlock_unlock(&_M_rwlock);
   }
 
   // ---- 共享（读者）所有权 ----
@@ -135,7 +134,7 @@ public:
     int __ret;
     // 读锁数超过 POSIX 实现上限（EAGAIN）时重试；标准允许忙等。
     do
-      __ret = detail::concurrency::__gthread_rwlock_rdlock(&_M_rwlock);
+      __ret = detail::concurrency::native_rwlock_rdlock(&_M_rwlock);
     while (__ret == EAGAIN);
     if (__ret == EDEADLK)
       __throw_system_error(int(errc::resource_deadlock_would_occur));
@@ -145,7 +144,7 @@ public:
   bool
   try_lock_shared()
   {
-    int __ret = detail::concurrency::__gthread_rwlock_tryrdlock(&_M_rwlock);
+    int __ret = detail::concurrency::native_rwlock_tryrdlock(&_M_rwlock);
     // 读锁数超上限时按标准要求"失败"而不是抛异常（与 GCC 原文一致）。
     if (__ret == EBUSY || __ret == EAGAIN)
       return false;
@@ -168,7 +167,7 @@ protected:
   bool
   _M_timed_wrlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    return detail::platform::current_concurrency_backend::
+    return detail::concurrency::native_backend::
       rwlock_timedwrlock_until(&_M_rwlock, __atime);
   }
 
@@ -176,7 +175,7 @@ protected:
   bool
   _M_timed_rdlock(const chrono::time_point<_Clock, _Duration> &__atime)
   {
-    return detail::platform::current_concurrency_backend::
+    return detail::concurrency::native_backend::
       rwlock_timedrdlock_until(&_M_rwlock, __atime);
   }
 
@@ -185,7 +184,7 @@ private:
   __shared_mutex_pthread(const __shared_mutex_pthread &);
   __shared_mutex_pthread &operator=(const __shared_mutex_pthread &);
 
-  detail::concurrency::__gthread_rwlock_t _M_rwlock;
+  detail::concurrency::native_rwlock_t _M_rwlock;
 };
 
 } // namespace __shared_mutex_detail

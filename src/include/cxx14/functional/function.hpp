@@ -31,7 +31,7 @@
 // 是用户头，故仅在 GCC < 4.6 上把本文件标记为 system header，定点屏蔽该误报
 // （与 detail/ext_shim_end.hpp、container/priority_queue.hpp 的既有做法一致；
 // GCC 4.6+ / clang 不受影响、仍按普通头参与全部告警检查）。
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 CXX14_SYSTEM_HEADER
@@ -41,7 +41,7 @@ CXX14_SYSTEM_HEADER
 #include <new>
 #include <typeinfo>
 #include <exception>
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/functional/result_of.hpp>

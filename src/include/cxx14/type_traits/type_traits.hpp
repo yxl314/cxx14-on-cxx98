@@ -105,17 +105,17 @@
 
 /* 编译器设施统一封装（__alignof__ / __attribute__ / __extension__ / __typeof__
  * 的跨后端写法；MSVC 走 __alignof / __declspec / decltype）。 */
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 /* 平台层 P6b：编译器内建 trait 探测（原本文件内联的 __GNUC__/__clang__/
  * __has_builtin 分档）整体搬入 <cxx14/detail/platform/compiler/type_traits_probe.hpp>，
  * 本头只消费归一化实现选择宏 CXX14_TT_*（能力事实由平台后端探测）。 */
-#include <cxx14/detail/platform/compiler/type_traits_probe.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 /* P22（D12）：CXX14_DETAIL_PP_CAT 的唯一来源是 detail/variadic_pp.hpp
  * （该头自 P6b 起已 include compiler.hpp，不再是零 include 头）；本头不再
  * 复制一份拼接宏。 */
-#include <cxx14/detail/variadic_pp.hpp>
+#include <cxx14/type_traits/detail/variadic_pp_include.hpp>
 
 namespace cxx14
 {

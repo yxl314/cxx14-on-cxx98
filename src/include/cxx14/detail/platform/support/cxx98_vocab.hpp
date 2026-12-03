@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_CXX98_VOCAB_HPP 1
 
 // ===========================================================================
-// cxx14/detail/cxx98_vocab.hpp —— GCC 词汇兼容宏（C++98 标准库中立）
+// cxx14/detail/platform/support/cxx98_vocab.hpp —— GCC 词汇兼容宏（C++98 标准库中立）
 //
 // 背景（深度扫描发现）：GCC 6.4 的容器/指针源码里保留了 libstdc++ 的
 // **词汇宏**：

@@ -73,9 +73,7 @@
 // ===========================================================================
 
 #include <cxx14/atomic/atomic.hpp>
-#include <cxx14/detail/platform/arch/cache_line.hpp>
-#include <cxx14/detail/platform/compiler/types.hpp>
-#include <cxx14/detail/platform/os/backend.hpp>
+#include <cxx14/detail/atomic/atomic_futex_platform.hpp>
 
 /* cxx14 适配：atomic.hpp 末尾会 #undef 内部词法宏；本头独立使用时自备。 */
 #ifndef CXX14_ALWAYS_INLINE
@@ -84,9 +82,9 @@
 #endif
 
 /* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错）。P22（D5）：
- * 统一取 platform/compiler/types.hpp 的 long_long（诊断抑制同处收口）；该
- * typedef 仍在全局作用域（既有测试/使用方按 ::__cxx14_futex_ll 引用）。 */
-typedef ::cxx14::detail::platform::compiler::long_long __cxx14_futex_ll;
+ * 平台/编译器 typedef 由 atomic 模块私有平台胶水统一提供（first batch raw
+ * 穿透收口）；该 typedef 仍在全局作用域（既有测试按 ::__cxx14_futex_ll 引用）。 */
+typedef ::cxx14::detail::atomic_futex_platform::futex_ll __cxx14_futex_ll;
 
 namespace cxx14
 {
@@ -112,7 +110,7 @@ struct __atomic_futex_word_check<true>
 };
 
 typedef __atomic_futex_word_check<
-    ::cxx14::detail::platform::arch::is_native_atomic_width<
+    ::cxx14::detail::atomic_futex_platform::is_native_atomic_width<
         (unsigned)sizeof(unsigned)>::value>::type __atomic_futex_word_check_t;
 
 // ===========================================================================
@@ -133,7 +131,7 @@ struct __atomic_futex_unsigned_base
 	{
 		// P5：唯一等待入口——当前 OS 后端（futex / WaitOnAddress / condvar /
 		// SINGLE 忙等）由 detail/platform/os/backend.hpp 在编译期选定。
-		return ::cxx14::detail::platform::backend_wait_address::wait(
+		return ::cxx14::detail::atomic_futex_platform::wait(
 		    __addr, __val, __has_timeout, __s, __ns);
 	}
 
@@ -141,13 +139,13 @@ struct __atomic_futex_unsigned_base
 	static void
 	_M_futex_notify_all(unsigned* __addr)
 	{
-		::cxx14::detail::platform::backend_wait_address::notify_all(__addr);
+		::cxx14::detail::atomic_futex_platform::notify_all(__addr);
 	}
 
 	static void
 	_M_futex_notify_one(unsigned* __addr)
 	{
-		::cxx14::detail::platform::backend_wait_address::notify_one(__addr);
+		::cxx14::detail::atomic_futex_platform::notify_one(__addr);
 	}
 };
 
@@ -315,8 +313,7 @@ private:
 	static __cxx14_futex_ll
 	__cxx14_system_now_ns()
 	{
-		return (__cxx14_futex_ll)
-		    ::cxx14::detail::platform::backend_clock::now_realtime_ns();
+		return ::cxx14::detail::atomic_futex_platform::now_realtime_ns();
 	}
 };
 

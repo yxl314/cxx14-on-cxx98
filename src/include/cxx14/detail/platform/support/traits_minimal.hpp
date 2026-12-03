@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_TRAITS_MINIMAL_HPP 1
 
 // ===========================================================================
-// cxx14/detail/traits_minimal.hpp —— 低层模块共用的最小 type traits
+// cxx14/detail/platform/support/traits_minimal.hpp —— 低层模块共用的最小 type traits
 //
 // P21（分析 D7）：move / atomic / msvc_atomic 原先各自重造 bool_constant /
 // true_type / false_type / is_same / remove_cv / enable_if / conditional 等

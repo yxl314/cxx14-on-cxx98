@@ -1,7 +1,7 @@
 #ifndef _CXX14_TUPLE_HPP
 #define _CXX14_TUPLE_HPP 1
 
-// cxx14/detail/tuple.hpp —— 兼容垫片（W1 起由 <cxx14/tuple/tuple.hpp> 提供实现）
+// cxx14/detail/platform/support/tuple.hpp —— 兼容垫片（W1 起由 <cxx14/tuple/tuple.hpp> 提供实现）
 //
 // 历史：unique_ptr 需要 std::tuple<typename _Pointer::type, _Dp> 的最小等价物，
 // 本头曾内联定义 cxx14::tuple（两元素、get<0>/get<1>、swap）。W1 引入完整

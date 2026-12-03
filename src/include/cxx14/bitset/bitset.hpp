@@ -39,13 +39,13 @@
 #include <stdexcept>
 #include <string>
 
-#include <cxx14/detail/platform/compiler/compiler.hpp>
-#include <cxx14/detail/platform/compiler/stdint.hpp>
+#include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 #include <cxx14/detail/error/throw_helpers.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/bitset/detail/cxx98_vocab_include.hpp>
 
 // GCC: CXX14_BITSET_BITS_PER_WORD / CXX14_BITSET_WORDS /
 //      CXX14_BITSET_BITS_PER_ULL。GCC 用 __CHAR_BIT__/__SIZEOF_LONG__*

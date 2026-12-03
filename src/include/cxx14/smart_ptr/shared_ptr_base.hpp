@@ -1,6 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_base.h —— 纯 C++98 移植版。
 // 移植原则：逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；
-// 等价物集中在 <cxx14/detail/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
+// 等价物集中在 <cxx14/detail/platform/support/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
 // 行号与 GCC 6.4 原文件基本一一对应，便于溯源对照。
 // 宏兼容层在 include guard 内按“拥有者”模式引入（见 CXX14_EXT_SHIM_OWNS_BASE）。
 //
@@ -24,7 +24,7 @@
 //      _Sp_counted_base 按 libstdc++ 原样调用
 //      __gnu_cxx::__atomic_add_dispatch / __atomic_load_n /
 //      __atomic_compare_exchange_n：有 __atomic_* 内建（GCC>=4.7）时直接用
-//      内建；无内建时由 <cxx14/detail/ext_shim.hpp> 回退到 __sync_* 或平台
+//      内建；无内建时由 <cxx14/detail/platform/support/ext_shim.hpp> 回退到 __sync_* 或平台
 //      自旋锁（_Sp_lock_pool）。三档锁策略 _S_single/_S_mutex/_S_atomic 见
 //      _Sp_counted_base 特化。
 //
@@ -94,11 +94,12 @@
 #ifndef _CXX14_SHARED_PTR_BASE_H
 #define _CXX14_SHARED_PTR_BASE_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
-# include <cxx14/detail/ext_shim.hpp>
+#include <cxx14/atomic/atomic.hpp>
+#include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
 # define CXX14_EXT_SHIM_OWNS_BASE 1
 #endif
 #include <typeinfo>
-#include <cxx14/detail/variadic_pp.hpp>
+#include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
 /* ===========================================================================
    5~8 元新增档的生成宏（P1 受限版）。
@@ -114,7 +115,7 @@
        port_audit.py 的“结构覆盖”是按单文件字符串包含判定的，不能用
        make_##name 之类拼接（否则被审计文件里没有字面 token）。
      * 元数表 CXX14_DETAIL_PP_TYPENAME_n / CONST_PARAMS_n / ARG_NAMES_n /
-       COMMA_IF_n 来自 <cxx14/detail/variadic_pp.hpp>（无 include 的 system_header，
+       COMMA_IF_n 来自 <cxx14/detail/platform/support/variadic_pp.hpp>（无 include 的 system_header，
        抑制 -pedantic 的变参宏定义告警）。
      * 每个宏只在本文件内定义/使用，用后立即 #undef，避免外泄到使用者。
    =========================================================================== */
@@ -301,7 +302,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       void
       _M_add_ref_copy()
-      { __gnu_cxx::__atomic_add_dispatch(&_M_use_count, 1); }
+      { ::cxx14::detail::atomic_ref_add(&_M_use_count, 1); }
   
       void
       _M_add_ref_lock();
@@ -314,7 +315,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       {
         // Be race-detector-friendly.  For more info see bits/c++config.
         CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_use_count);
-	if (__gnu_cxx::__exchange_and_add_dispatch(&_M_use_count, -1) == 1)
+	if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, -1) == 1)
 	  {
             CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_use_count);
 	    _M_dispose();
@@ -324,7 +325,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	    // See http://gcc.gnu.org/ml/libstdc++/2005-11/msg00136.html
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
-		__atomic_thread_fence (__ATOMIC_ACQ_REL);
+		::cxx14::detail::atomic_ref_fence_acq_rel();
 	      }
 
             // Be race-detector-friendly.  For more info see bits/c++config.
@@ -340,21 +341,21 @@ CXX14_BEGIN_NAMESPACE_VERSION
   
       void
       _M_weak_add_ref() 
-      { __gnu_cxx::__atomic_add_dispatch(&_M_weak_count, 1); }
+      { ::cxx14::detail::atomic_ref_add(&_M_weak_count, 1); }
 
       void
       _M_weak_release() 
       {
         // Be race-detector-friendly. For more info see bits/c++config.
         CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
-	if (__gnu_cxx::__exchange_and_add_dispatch(&_M_weak_count, -1) == 1)
+	if (::cxx14::detail::atomic_ref_exchange_add(&_M_weak_count, -1) == 1)
 	  {
             CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
 	        // See _M_release(),
 	        // destroy() must observe results of dispose()
-		__atomic_thread_fence (__ATOMIC_ACQ_REL);
+		::cxx14::detail::atomic_ref_fence_acq_rel();
 	      }
 	    _M_destroy();
 	  }
@@ -365,7 +366,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       {
         // No memory barrier is used here so there is no synchronization
         // with other threads.
-        return __atomic_load_n(&_M_use_count, __ATOMIC_RELAXED);
+        return ::cxx14::detail::atomic_ref_load_relaxed(&_M_use_count);
       }
 
     private:  
@@ -392,7 +393,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock()
     {
       __gnu_cxx::__scoped_lock sentry(*this);
-      if (__gnu_cxx::__exchange_and_add_dispatch(&_M_use_count, 1) == 0)
+      if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
 	  __throw_bad_weak_ptr();
@@ -413,9 +414,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  // Replace the current counter value with the old value + 1, as
 	  // long as it's not changed meanwhile. 
 	}
-      while (!__atomic_compare_exchange_n(&_M_use_count, &__count, __count + 1,
-					  true, __ATOMIC_ACQ_REL, 
-					  __ATOMIC_RELAXED));
+      while (!::cxx14::detail::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
     }
 
   template<>
@@ -435,7 +434,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock_nothrow()
     {
       __gnu_cxx::__scoped_lock sentry(*this);
-      if (__gnu_cxx::__exchange_and_add_dispatch(&_M_use_count, 1) == 0)
+      if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
 	  return false;
@@ -457,9 +456,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  // Replace the current counter value with the old value + 1, as
 	  // long as it's not changed meanwhile.
 	}
-      while (!__atomic_compare_exchange_n(&_M_use_count, &__count, __count + 1,
-					  true, __ATOMIC_ACQ_REL,
-					  __ATOMIC_RELAXED));
+      while (!::cxx14::detail::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
       return true;
     }
 
@@ -2187,10 +2184,10 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 
 #ifdef CXX14_EXT_SHIM_OWNS_BASE
 # undef CXX14_EXT_SHIM_OWNS_BASE
-#include <cxx14/detail/ext_shim_end.hpp>
+#include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/smart_ptr/detail/cxx98_vocab_include.hpp>
 #endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */

@@ -44,7 +44,7 @@
 
 // 编译器/平台归一化设施：CXX14_NORETURN / CXX14_PURE / CXX14_BUILTIN_ABORT
 // 等一律经 platform/compiler 统一（本头不再出现 __builtin_* / __declspec 等）。
-#include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 // addressof 唯一实现（rethrow_if_nested 等使用；不直连 std::__addressof）。
 #include <cxx14/detail/container/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -52,7 +52,7 @@
 // 异常 ABI 选择器：按平台归一化事实只选一个 ABI 后端（Itanium EH / MSVC EH），
 // 由它提供 exception_ptr_abi_storage 存储适配类型与 exception_ptr_abi_* 原语；
 // 能力宏 CXX14_ABI_{ITANIUM,MSVC}_EH_AVAILABLE 在本层归一化消费。
-#include <cxx14/detail/platform/abi/eh.hpp>
+#include <cxx14/detail/error/abi_eh_include.hpp>
 
 namespace cxx14
 {

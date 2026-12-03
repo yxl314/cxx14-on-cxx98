@@ -1,5 +1,5 @@
 // -*- C++ -*-
-// cxx14/detail/callable_invoke.hpp —— 统一 0~8 元 callable 存储/调用框架（D1）
+// cxx14/detail/platform/support/callable_invoke.hpp —— 统一 0~8 元 callable 存储/调用框架（D1）
 //
 // 背景（《底层穿透与重复造轮子分析》D1）：future::_Bind_simple、thread::_
 // State_impl、functional::bind 的 _Bind 都各自展开 0~8 元 callable 存储 +
@@ -37,7 +37,7 @@
 #ifndef _CXX14_DETAIL_CALLABLE_INVOKE_HPP
 #define _CXX14_DETAIL_CALLABLE_INVOKE_HPP 1
 
-#include <cxx14/detail/callable_store.hpp>
+#include <cxx14/detail/platform/support/callable_store.hpp>
 #include <cxx14/functional/functional.hpp>
 
 namespace cxx14

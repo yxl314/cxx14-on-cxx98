@@ -47,7 +47,7 @@
 #include <cxx14/detail/container/functional.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/container/detail/cxx98_vocab_include.hpp>
 
 // GCC 异常宏（与 list.hpp 相同；用 #ifndef 防止组合包含时重复定义）
 #ifndef __try

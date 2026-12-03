@@ -30,9 +30,9 @@
 // 本身如此（其头作为系统头屏蔽该告警）。本移植头是用户头，故仅在 GCC < 4.6 上
 // 把本文件标记为 system header 定点屏蔽（与 functional/function.hpp、
 // container/priority_queue.hpp 的既有做法一致；GCC 4.6+ / clang 不受影响）。
-#include <cxx14/detail/platform/compiler/compiler.hpp>
-#include <cxx14/detail/traits_minimal.hpp>
-#include <cxx14/detail/platform/compiler/types.hpp>
+#include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/atomic/detail/traits_minimal_include.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 CXX14_SYSTEM_HEADER
@@ -118,20 +118,20 @@ CXX14_SYSTEM_HEADER
 #include <cstring>
 /* 深度扫描 T3：不直接依赖 C99 <stdint.h>——定宽类型由 detail 头统一提供
  * （优先编译器内建宏 __INT8_TYPE__…，无则回退 <stdint.h>；见该头注释）。 */
-#include <cxx14/detail/platform/compiler/stdint.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 
 /* GCC < 4.7（CentOS 6 的 4.4.7 等）补齐 __ATOMIC_* 常量与 __is_final；
  * 必须在能力探测/后端实现之前包含。 */
-#include <cxx14/detail/pre47_compat.hpp>
+#include <cxx14/atomic/detail/pre47_compat_include.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/atomic/detail/cxx98_vocab_include.hpp>
 
 /* 平台层 P6b：编译器/内建能力探测、后端选择、C++14 无锁属性宏整体在
  * <cxx14/detail/platform/compiler/atomic_backend.hpp>（原块逐字迁移）；
  * 本头只消费归一化结果（CXX14_ATOMIC_USE_* / CXX14_ATOMIC_BACKEND）。 */
-#include <cxx14/detail/platform/compiler/atomic_backend.hpp>
+#include <cxx14/detail/platform/platform.hpp>
 
 /* ======================================================================
  * 0c. C++98 词法适配宏（文件末尾 #undef 还原，不污染包含方）
@@ -2133,6 +2133,54 @@ public:
 		}
 	}
 };
+
+} // namespace detail
+
+/* ======================================================================
+ * 6b. smart_ptr 控制块使用的原子引用原语（atomic owner 唯一实现）
+ *
+ * smart_ptr 不得再出现 __atomic_* / __gnu_cxx::__atomic_* 裸调用（first batch
+ * raw 穿透收口）；统一经本模块 atomic_ops<selected_backend> 的 int 计数封装。
+ * 语义与原 libstdc++ dispatch 包装一致：计数增减/ACQ_REL 栅栏/relaxed load/
+ * compare_exchange 全部固定 seq_cst 后端；只覆盖 int（_Atomic_word 即 int）。
+ * ====================================================================== */
+namespace detail
+{
+
+inline void
+atomic_ref_add(int *__p, int __v)
+{
+	(void)atomic_ops<selected_backend<int>::value, int>::fetch_add(__p, __v);
+}
+
+inline int
+atomic_ref_exchange_add(int *__p, int __v)
+{
+	return atomic_ops<selected_backend<int>::value, int>::fetch_add(__p, __v);
+}
+
+inline void
+atomic_ref_fence_acq_rel()
+{
+	/* C++98 无 std::atomic_thread_fence；用同一后端的 seq_cst RMW 表达 ACQ_REL
+	 * 栅栏，避免引入第二套同步机制（与计数增减共用 atomic_ops 后端）。 */
+	static int __s_fence_word = 0;
+	(void)atomic_ops<selected_backend<int>::value, int>::fetch_add(
+	    &__s_fence_word, 0);
+}
+
+inline int
+atomic_ref_load_relaxed(const int *__p)
+{
+	return atomic_ops<selected_backend<int>::value, int>::load(__p);
+}
+
+inline bool
+atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
+{
+	return atomic_ops<selected_backend<int>::value, int>::compare_exchange(
+	    __p, __expected, __desired);
+}
 
 } // namespace detail
 

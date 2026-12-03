@@ -1,5 +1,5 @@
 // -*- C++ -*-
-// cxx14/detail/callable_store.hpp —— callable 存储/实参解包原语（D1 统一）
+// cxx14/detail/platform/support/callable_store.hpp —— callable 存储/实参解包原语（D1 统一）
 //
 // 背景（《底层穿透与重复造轮子分析》D1）：future 的 _Bind_store/_Unwrap_arg、
 // thread 的 _State_impl 存储、functional::bind 的绑定实参存储曾是三套等价

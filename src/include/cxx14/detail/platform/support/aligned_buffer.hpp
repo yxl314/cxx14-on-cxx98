@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_ALIGNED_BUFFER_HPP 1
 
 // ===========================================================================
-// cxx14/detail/aligned_buffer.hpp —— 统一对齐存储缓冲区
+// cxx14/detail/platform/support/aligned_buffer.hpp —— 统一对齐存储缓冲区
 //
 // P21（分析 D8）：库内原有四套对齐存储实现：
 //   * type_traits::aligned_storage（规范，1/2/4/8/16/32/64/128/256 对齐桶）；

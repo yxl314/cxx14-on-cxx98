@@ -65,7 +65,7 @@
 //
 // 保留：`thread`/`id`/`this_thread` 的类名、成员名（`_M_id`、`_State`、
 // `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state_from`、`_M_thread`）、
-// 注释、函数签名形状与判断逻辑；`detail::concurrency::__gthread_create/join/detach/self/equal/
+// 注释、函数签名形状与判断逻辑；`detail::concurrency::native_create/join/detach/self/equal/
 // active_p/yield` 经 T1 垫片逐字调用。
 //
 // 已知边界（详见 docs/cxx14差分-04-并发套件.md）：
@@ -102,20 +102,19 @@
 #include <exception>
 #include <time.h>
 
+#include <cxx14/detail/concurrency/native_ops.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 #include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/concurrency/gthread.hpp>
-#include <cxx14/detail/platform/os/thread_ops.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
-#include <cxx14/detail/callable_store.hpp>
-#include <cxx14/detail/callable_invoke.hpp>
+#include <cxx14/concurrency/detail/callable_store_include.hpp>
+#include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/detail/cxx98_vocab.hpp>
+#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
 
 // GCC 6.4 原文的 noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
@@ -130,18 +129,18 @@ namespace cxx14
 // T1 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
 // bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用
 // using 声明把同一族名字带进 cxx14，逐行对照时拼写一致。
-// 注意：ext_shim.hpp 在 cxx14 作用域另有一个 detail::concurrency::__gthread_active_p 兼容声明
+// 注意：ext_shim.hpp 在 cxx14 作用域另有一个 detail::concurrency::native_active_p 兼容声明
 // （原子模块自旋锁用），若整族 using 会把两者变成重载集而出歧义，故
 // __gthread_active_p 单独用全限定名调用，其余类型/函数名逐个 using。
 // 深度扫描 T3：__gthread_t 也必须 using——单线程后端下它是 int，若落到全局
 // libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
-using detail::concurrency::__gthread_t;
-using detail::concurrency::__gthread_create;
-using detail::concurrency::__gthread_join;
-using detail::concurrency::__gthread_detach;
-using detail::concurrency::__gthread_self;
-using detail::concurrency::__gthread_yield;
-using detail::concurrency::__gthread_time_t;
+using detail::concurrency::native_t;
+using detail::concurrency::native_create;
+using detail::concurrency::native_join;
+using detail::concurrency::native_detach;
+using detail::concurrency::native_self;
+using detail::concurrency::native_yield;
+using detail::concurrency::native_time_t;
 
   /**
    * @defgroup threads Threads
@@ -163,7 +162,7 @@ using detail::concurrency::__gthread_time_t;
       virtual void _M_run() = 0;
     };
 
-    typedef detail::concurrency::__gthread_t			native_handle_type;
+    typedef detail::concurrency::native_t			native_handle_type;
 
     /// thread::id
     class id
@@ -184,7 +183,7 @@ using detail::concurrency::__gthread_time_t;
       operator==(thread::id __x, thread::id __y) noexcept
       {
 	// pthread_equal is undefined if either thread ID is not valid, so we
-	// can't safely use detail::concurrency::__gthread_equal on default-constructed values (nor
+	// can't safely use detail::concurrency::native_equal on default-constructed values (nor
 	// the non-zero value returned by this_thread::get_id() for
 	// single-threaded programs using GNU libc). Assume EqualityComparable.
 	return __x._M_thread == __y._M_thread;
@@ -379,7 +378,7 @@ using detail::concurrency::__gthread_time_t;
 	// 而 id 的相等语义只由线程 id 决定 —— 故哈希稳定的 _M_id 字段。
 	// P3：Win32 的 __gthread_t 是含 padding 的值类型（只哈希稳定字段），
 	// POSIX/SINGLE 哈希值本身——差异在 os/thread_ops.hpp 按后端收口。
-	return detail::platform::thread_ops::hash_id(__id._M_thread);
+	return detail::concurrency::thread_ops::hash_id(__id._M_thread);
       }
     };
 
@@ -392,7 +391,7 @@ using detail::concurrency::__gthread_time_t;
     {
       // P3：glibc 的 inactive 哨兵（pthread_self() 返回 0 的兼容处理）与 SINGLE
       // 的 id(1) 已收进 os/thread_ops.hpp 的 this_id()。
-      return thread::id(detail::platform::thread_ops::this_id());
+      return thread::id(detail::concurrency::thread_ops::this_id());
     }
 
     /// yield
@@ -400,7 +399,7 @@ using detail::concurrency::__gthread_time_t;
     yield() noexcept
     {
       // 本库 gthread 的 pthread 后端提供 __gthread_yield；单线程后端为空操作。
-      detail::concurrency::__gthread_yield();
+      detail::concurrency::native_yield();
     }
 
     void
@@ -476,9 +475,9 @@ using detail::concurrency::__gthread_time_t;
   {
     // Create a reference to pthread_create, not just the gthr weak symbol
     // (GTHR_ACTIVE_PROXY 场景；其它后端返回 0)。P3：收进 os/thread_ops.hpp。
-    void (*__depend)() = detail::platform::thread_ops::start_thread_proxy();
+    void (*__depend)() = detail::concurrency::thread_ops::start_thread_proxy();
     (void) __depend;
-    const int __err = detail::concurrency::__gthread_create(&_M_id._M_thread,
+    const int __err = detail::concurrency::native_create(&_M_id._M_thread,
 				       &execute_native_thread_routine, __state);
     if (__err)
       {
@@ -492,7 +491,7 @@ using detail::concurrency::__gthread_time_t;
   {
     int __e = EINVAL;
     if (_M_id != id())
-      __e = detail::concurrency::__gthread_join(_M_id._M_thread, 0);
+      __e = detail::concurrency::native_join(_M_id._M_thread, 0);
     if (__e)
       __throw_system_error(__e);
     _M_id = id();
@@ -503,7 +502,7 @@ using detail::concurrency::__gthread_time_t;
   {
     int __e = EINVAL;
     if (_M_id != id())
-      __e = detail::concurrency::__gthread_detach(_M_id._M_thread);
+      __e = detail::concurrency::native_detach(_M_id._M_thread);
     if (__e)
       __throw_system_error(__e);
     _M_id = id();
@@ -514,7 +513,7 @@ using detail::concurrency::__gthread_time_t;
   {
     // P3：POSIX sysconf / Win32 GetSystemInfo / SINGLE 返回 0 的差异在
     // os/thread_ops.hpp。
-    return detail::platform::thread_ops::hardware_concurrency();
+    return detail::concurrency::thread_ops::hardware_concurrency();
   }
 
   inline void
@@ -524,9 +523,9 @@ using detail::concurrency::__gthread_time_t;
     // P3：真实睡眠原语由 os/thread_ops.hpp 按 OS 后端提供（POSIX/MinGW nanosleep、
     // Win32 Sleep）；SINGLE 后端 has_native_sleep==0 → 保持 GCC “让出时间片忙等”
     // 近似（编译期常量分支，优化后无运行期开销；不伪造阻塞）。
-    if (detail::platform::thread_ops::has_native_sleep)
+    if (detail::concurrency::thread_ops::has_native_sleep)
       {
-	detail::platform::thread_ops::sleep_ns(
+	detail::concurrency::thread_ops::sleep_ns(
 	  chrono::duration_cast<chrono::nanoseconds>(__sec + __nsec));
       }
     else
@@ -535,14 +534,14 @@ using detail::concurrency::__gthread_time_t;
 	const chrono::steady_clock::time_point __end
 	  = chrono::steady_clock::now() + __sec + __nsec;
 	while (chrono::steady_clock::now() < __end)
-	  detail::concurrency::__gthread_yield();
+	  detail::concurrency::native_yield();
 #else
 	// B 边界（chrono 诚实降级链）：无单调时钟平台 → system_clock 墙钟忙等；
 	// 系统时间被调整时实际睡眠长度可能偏离请求值。
 	const chrono::system_clock::time_point __end
 	  = chrono::system_clock::now() + __sec + __nsec;
 	while (chrono::system_clock::now() < __end)
-	  detail::concurrency::__gthread_yield();
+	  detail::concurrency::native_yield();
 #endif
       }
   }

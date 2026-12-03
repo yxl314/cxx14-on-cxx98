@@ -2,7 +2,7 @@
 #define _CXX14_DETAIL_NULLPTR_OBJ_HPP 1
 
 // ===========================================================================
-// cxx14/detail/nullptr_obj.hpp —— C++98 侧 nullptr 替身对象（内部实现头）
+// cxx14/detail/platform/support/nullptr_obj.hpp —— C++98 侧 nullptr 替身对象（内部实现头）
 //
 // 背景：GCC 原文的 unique_ptr 代码里大量使用 `nullptr`（C++11 关键字）。
 // C++98 没有该关键字，本库用一个**类类型常量对象** `cxx14::nullptr` 冒充：

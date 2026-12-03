@@ -57,7 +57,7 @@
 #include <cstddef>
 #include <intrin.h>
 
-#include <cxx14/detail/traits_minimal.hpp>
+#include <cxx14/detail/platform/support/traits_minimal.hpp>
 
 namespace cxx14
 {
