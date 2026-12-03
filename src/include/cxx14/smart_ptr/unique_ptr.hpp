@@ -102,6 +102,10 @@
 #endif
 
 #include <cstddef>
+// cxx14::hash 唯一实体（主模板 + 全部特化，含 hash<_Tp*> 指针偏特化）：
+// 见 BUG-CXX14-003 修复——旧实现在本头自带最小替身，导致只包含
+// functional/container 等单模块聚合头时 hash<T*> 不可用。
+#include <cxx14/detail/container/functional_hash.hpp>
 #include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
 #include <cassert>
@@ -128,9 +132,10 @@
 //
 // 原则：不向 std 注入任何名字、不定义 nullptr/static_assert 之类的宏。
 // GCC 原文用到的 C++11 名字分两类处理：
-//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference / hash；
-//      common_type 由类型萃取模块统一提供。GCC 原文对应行的前缀改为
-//      cxx14::，其余字符不变。
+//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference；
+//      common_type 由类型萃取模块统一提供；hash 的唯一实体在容器支撑层
+//      <cxx14/detail/container/functional_hash.hpp>（含 hash<_Tp*>）。
+//      GCC 原文对应行的前缀改为 cxx14::，其余字符不变。
 //   2) nullptr / nullptr_t：C++98 里用“类型 + 对象”替身，不用宏：
 //        - nullptr_t：C++11 用 std::nullptr_t（using 声明，合法）；
 //                     C++98 用 _Sp_nullptr_t*（与 detail/ext_shim.hpp 同型，
@@ -176,20 +181,10 @@ namespace cxx14
   // 2 元语义 = 条件表达式退化；本文件由 smart_ptr 聚合头在 type_traits 之后
   // 包含，见 smart_ptr.hpp）。这样全库只有一个 common_type 定义。
 
-  // std::hash 的最小替身：只为保留 GCC 的 hash<unique_ptr<...>> 特化。
-  template<typename _Tp>
-    struct hash;
-
-  template<typename _Tp>
-    struct hash<_Tp*>
-    {
-      std::size_t
-      operator()(_Tp* __p) const
-      { return (std::size_t)__p; }
-    };
-
-  // 注：GCC 原文的 __hash_base 由 ext_shim.hpp 统一提供（cxx14 命名空间），
-  // 本头不再重复定义，避免两处定义冲突。
+  // std::hash：不需要本头再给最小替身。cxx14::hash 的唯一实体（主模板 +
+  // 全部特化，含 hash<_Tp*> 指针偏特化与 hash<unique_ptr<...>>）在容器支撑层
+  // <cxx14/detail/container/functional_hash.hpp>，本头文件顶部已 include；
+  // 下方 hash<unique_ptr<...>> 显式特化因此有完整主模板可用（BUG-CXX14-003）。
 } // namespace cxx14
 
 namespace cxx14

@@ -149,6 +149,25 @@ CXX14_SYSTEM_HEADER
  * CXX14_DETAIL_ALIGNOF 宏（MSVC 上补 int 转换，消除 C4146 告警）。
  * ====================================================================== */
 #if __cplusplus < 201103L && !CXX14_COMPILER_MSVC
+/* BUG-CXX14-002 修复：用户（或前置兼容头）可能已把 noexcept/constexpr/
+ * alignas/alignof 定义成宏（C++98 复用 C++11 源码的常见手法）。旧实现直接
+ * 覆盖、文件末再 #undef，会把用户宏永久删除、破坏包含方后续代码。现用
+ * #pragma push_macro/pop_macro 配对：本头作用域内使用本头的词法映射，文件末
+ * 恢复包含本头之前的用户定义（未定义则恢复为未定义）。仅 GNU/Clang 有该
+ * pragma；平台判定经 CXX14_COMPILER_* 归一化宏（platform_guard R1）。 */
+# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
+#  pragma push_macro("noexcept")
+#  pragma push_macro("constexpr")
+#  pragma push_macro("alignas")
+#  pragma push_macro("alignof")
+#  define CXX14_ATOMIC_KEYWORD_MACROS_PUSHED 1
+/* 先 #undef 再 #define：消除用户已定义同名宏时的 redefinition 告警
+ * （与 ext_shim.hpp 对 __glibcxx_assert 的 push/undef/define 手法一致）。 */
+#  undef noexcept
+#  undef constexpr
+#  undef alignas
+#  undef alignof
+# endif
 /* C++98 档：关键字还是普通标识符，故可宏化，让 GCC 原文 token 逐字保留。 */
 # define noexcept throw()
 /* GCC 的 constexpr 函数隐含 inline；C++98 宏化的同时补 inline，避免命名空间
@@ -2545,6 +2564,15 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 # undef constexpr
 # undef alignas
 # undef alignof
+/* BUG-CXX14-002 修复：恢复包含本头之前的用户关键字宏定义（见文件上方
+ * push_macro）；未定义则保持未定义。 */
+# ifdef CXX14_ATOMIC_KEYWORD_MACROS_PUSHED
+#  pragma pop_macro("alignof")
+#  pragma pop_macro("alignas")
+#  pragma pop_macro("constexpr")
+#  pragma pop_macro("noexcept")
+#  undef CXX14_ATOMIC_KEYWORD_MACROS_PUSHED
+# endif
 #endif
 #undef CXX14_DETAIL_ALIGNOF
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS

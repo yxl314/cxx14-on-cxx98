@@ -35,15 +35,19 @@
 //   - src/c++11/hash_bytes.cc（_Hash_bytes 的实现；**参考树只有声明**，
 //     本头用等价的 FNV-1a 字节哈希重写，见文档 §3）
 //
-// 与 smart_ptr 的冲突（lead 整合时决策，本轮只在文档记录）：
-//   - smart_ptr/unique_ptr.hpp 在 cxx14 命名空间**声明**了主模板
-//     `template<typename _Tp> struct hash;` 并定义了 `hash<_Tp*>` 偏特化；
-//   - 本头也提供 cxx14::hash 主模板**定义**与整型/浮点/枚举特化，
-//     但**不提供指针偏特化**（否则与 unique_ptr.hpp 重复定义）。
-//     因此：包含伞头时指针 hash<T*> 由 unique_ptr.hpp 提供；只包含容器
-//     聚合头时没有指针 hash（文档 §6 记录，等待 lead 统一整合）。
-//   - include 顺序：伞头把容器聚合头放在 smart_ptr **之前**，保证主模板定义
-//     先出现、unique_ptr 的偏特化后出现（合法顺序）。
+// cxx14::hash 的**唯一实体**（主模板 + 全部显式/偏特化，含 hash<_Tp*> 指针
+// 偏特化）：任何需要 hash 的模块（functional/container/tuple/utility/bitset/
+// typeindex/algorithm 等）经各自 DAG 到达本头即可获得完整 hash，满足单模块
+// 头自足契约（BUG-CXX14-003 修复）。
+//
+// 历史与修复（BUG-CXX14-003）：旧实现把 `hash<_Tp*>` 偏特化放在
+// smart_ptr/unique_ptr.hpp（该头只声明主模板 + 自备指针偏特化以支持
+// hash<unique_ptr<...>> 特化），导致只包含 functional/container 等单模块
+// 聚合头时 `hash<T*>` 落回主模板、在 `static_cast<std::size_t>(指针)` 处
+// 硬错（伞头可用只是因为伞头先包含容器、后包含 smart_ptr）。现把
+// `hash<_Tp*>` 收敛到本头，unique_ptr.hpp 只 include 本头，全库单一定义、
+// 不再有跨模块重复定义风险，也不再依赖包含顺序（容器先于/后于 smart_ptr
+// 均合法）。
 //
 // C++98 改造约定：
 //   - namespace std → cxx14；__hash_base 放 detail::container（顶层
@@ -141,6 +145,19 @@ struct hash : public detail::container::__hash_base< ::std::size_t, _Tp>
 	operator()(_Tp __val) const
 	{
 		return static_cast< ::std::size_t>(__val);
+	}
+};
+
+// GCC: bits/functional_hash.h 的 `hash<_Tp*>` 偏特化（指针直接取地址值）。
+// 唯一实体：见文件头「cxx14::hash 的唯一实体」说明（BUG-CXX14-003 修复后
+// 从 smart_ptr/unique_ptr.hpp 收口到本头）。
+template <typename _Tp>
+struct hash<_Tp*> : public detail::container::__hash_base< ::std::size_t, _Tp*>
+{
+	::std::size_t
+	operator()(_Tp* __p) const
+	{
+		return reinterpret_cast< ::std::size_t>(__p);
 	}
 };
 
