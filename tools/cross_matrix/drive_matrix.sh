@@ -4,12 +4,15 @@
 #
 # 做法：把当前工作树的 src/ + tools/cross_matrix/run_group.py 打包同步到各目标
 # 机，在目标机上用 run_group.py 逐组（编译器 × 64/32 × Debug/O1/O2/O3）编译并
-# 运行 84 个公开模块的 C++98 gtest 运行时用例，收集每组 RESULT 行与 JSON 到本地 results 目录。
+# 运行当前树公开模块的 C++98 gtest 运行时用例（实际数量以 run_group.py 当次
+# 发现为准；当前 MSVC 编排 staged 86 = native 76 + win32-emulation 10，
+# 该 86 口径仅适用于 MSVC，跨系统 Linux/macOS/MinGW 不得写死）。
 #
 # 串行保证（task-26 B2 硬性要求）：
-#   * 每台机器一个锁文件（/tmp/cxx14-matrix-<host>.lock），执行整台机器的矩阵
-#     前用 flock 加锁（无 flock 时退化为 mkdir 原子锁），同一台机器同一时间只
-#     允许一个矩阵进程；不同机器可以并行；
+#   * 每台机器一个锁文件（本机在 <CXX14_MATRIX_WORK>/locks/<host>.lock；远程在
+#     该机持久盘 root 旁的 <root>.<host>.lock，均由 host_lock_file 统一生成），
+#     执行整台机器的矩阵前用 flock 加锁（无 flock 时退化为 mkdir 原子锁），
+#     同一台机器同一时间只允许一个矩阵进程；不同机器可以并行；
 #   * 每台机器内部逐组串行（for 循环，无 & 并发，也无跨组后台进程）；
 #   * run_group.py 自身是单进程编译 + 单进程运行（逐用例串行，无 -jN 测试并发）；
 #   * 锁获取/等待/释放与每组开始/结束都打印 UTC 时间戳，作为串行执行证据
@@ -32,6 +35,13 @@
 #      被剔除的组合不执行、单独记录到 <results>/exclusions.tsv，不伪造 UNSUPPORTED。
 #   --dry-run：只打印各目标机将执行的脚本与组合数，不做 tar/scp/ssh、不跑矩阵。
 #
+# 工作目录（禁止使用系统临时盘；全部落在持久磁盘）：
+#   CXX14_MATRIX_WORK 本机 stage/lock/scripts/results 根，默认
+#                    /home/wpx/桌面/tmp/cxx14-matrix-work；
+#   HONOR_ROOT        honor 持久工作根，默认 /home/wpx/cxx14-matrix-work。
+#   stage tar、本机机器锁、生成脚本、每组中间构建都由这两处派生；不静默回退到
+#   系统临时目录。
+#
 # MSVC cl 19.51 的 x64/x86 矩阵由 tools/msvc/run_matrix.sh 单独驱动（见 README）。
 # ============================================================================
 set -uo pipefail
@@ -45,7 +55,9 @@ RESULTS=""
 DRY_RUN=0
 EXCLUDE_FILE=""
 LOCK_TIMEOUT="${CXX14_MATRIX_LOCK_TIMEOUT:-21600}"
-STAGE_TAR="/tmp/cxx14-matrix-src.tgz"
+# 持久磁盘工作目录（用户禁止系统临时盘）：stage/lock/scripts/results 全部派生于此。
+MATRIX_WORK="${CXX14_MATRIX_WORK:-/home/wpx/桌面/tmp/cxx14-matrix-work}"
+STAGE_TAR="$MATRIX_WORK/src.tgz"
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10"
 SCP_OPTS="-q -o BatchMode=yes -o ConnectTimeout=10"
 
@@ -57,7 +69,7 @@ WIN_ROOT_UNIX=/c/Users/wpx/p7-matrix
 WIN_ROOT_WIN='C:/Users/wpx/p7-matrix'
 # honor 真机（P28 预检）：aarch64 / 只允许 2 核；密码登录默认目标见 README。
 HONOR_SSH="${HONOR_SSH:-honor@192.168.5.30}"
-HONOR_ROOT="${HONOR_ROOT:-/tmp/cxx14-p7-matrix}"   # 构建/结果只放 honor /tmp，不写仓库
+HONOR_ROOT="${HONOR_ROOT:-/home/wpx/cxx14-matrix-work}"   # honor 持久磁盘构建/结果根，不写仓库
 HONOR_PY="${HONOR_PY:-python3}"
 HONOR_BUILD_JOBS="${HONOR_BUILD_JOBS:-2}"
 
@@ -102,7 +114,7 @@ if [ -n "$EXCLUDE_FILE" ] && [ ! -f "$EXCLUDE_FILE" ]; then
   exit 2
 fi
 
-[ -z "$RESULTS" ] && RESULTS="$REPO/tools/cross_matrix/out/$(date +%Y%m%d-%H%M%S)"
+[ -z "$RESULTS" ] && RESULTS="$MATRIX_WORK/results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$RESULTS"
 PLAN_DIR="$RESULTS/plan"
 mkdir -p "$PLAN_DIR"
@@ -127,6 +139,19 @@ host_root() {
     win11)    echo "$WIN_ROOT_UNIX" ;;
     honor)    echo "$HONOR_ROOT" ;;
     *)        echo "$LINUX_ROOT" ;;
+  esac
+}
+
+# 机器锁：本机放持久工作目录；远程放该机持久 root 旁的兄弟文件。
+# 远程 root 在同步前会被 rm -rf，所以锁不能放 root 内；兄弟路径不会被清掉。
+host_lock_file() {
+  case "$1" in
+    ubuntu26) echo "$MATRIX_WORK/locks/ubuntu26.lock" ;;
+    ubuntu22|ubuntu16|centos6) echo "$LINUX_ROOT.$1.lock" ;;
+    macos)    echo "$MAC_ROOT.$1.lock" ;;
+    win11)    echo "$WIN_ROOT_UNIX.$1.lock" ;;
+    honor)    echo "$HONOR_ROOT.$1.lock" ;;
+    *)        echo "$MATRIX_WORK/locks/$1.lock" ;;
   esac
 }
 host_py() {
@@ -180,7 +205,7 @@ emit_script() {  # $1=host $2=脚本内结果目录
   root=$(host_root "$host")
   py=$(host_py "$host")
   groups=$(host_groups "$host")
-  lock="/tmp/cxx14-matrix-$host.lock"
+  lock=$(host_lock_file "$host")
   if [ "$host" = "honor" ]; then
     build_jobs="export CMAKE_BUILD_PARALLEL_LEVEL=$HONOR_BUILD_JOBS; export MAKEFLAGS=-j$HONOR_BUILD_JOBS"
   fi
@@ -216,6 +241,7 @@ lock_release() {
 trap 'rc=$?; lock_release; exit $rc' EXIT INT TERM
 lock_acquire() {
   echo "[$(ts)] LOCK-WAIT host=$HOST lock=$LOCK timeout=${LOCK_TIMEOUT}s"
+  mkdir -p "$(dirname "$LOCK")"
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$LOCK"
     if ! flock -w "$LOCK_TIMEOUT" 9; then
@@ -244,8 +270,9 @@ if [ "$STYLE" = "win" ]; then
   export PATH=/ucrt64/bin:/mingw32/bin:/usr/bin:/bin
 fi
 cd "$ROOT" || { echo "[$(ts)] ERROR cd $ROOT failed"; exit 9; }
-mkdir -p "$OUT" /tmp
-echo "[$(ts)] HOST-START host=$HOST root=$ROOT python=$PY opts=[$OPTS]"
+GRP_ROOT="$OUT/.work"
+mkdir -p "$OUT" "$GRP_ROOT"
+echo "[$(ts)] HOST-START host=$HOST root=$ROOT python=$PY opts=[$OPTS] grp_root=$GRP_ROOT"
 lock_acquire
 
 FAIL=0
@@ -259,13 +286,13 @@ while IFS='|' read -r label cxx flags lflags; do
     grc=0
     "$PY" "$ROOT/tools/cross_matrix/run_group.py" --repo "$ROOT" --cxx "$cxx" \
       --label "$tag" --opt "$opt" --extra-flags="$flags" --link-flags="$lflags" \
-      --jobs "$JOBS" --out "/tmp/cxx14-grp-$tag" \
+      --jobs "$JOBS" --out "$GRP_ROOT/$tag" \
       --json "$OUT/$tag.json" --fail-log "$OUT/$tag.fail.log" \
       2>&1 | tee "$OUT/$tag.log"
     grc=${PIPESTATUS[0]}
     echo "[$(ts)] GROUP-END host=$HOST label=$tag opt=$opt rc=$grc"
     [ "$grc" -eq 0 ] || FAIL=1
-    rm -rf "/tmp/cxx14-grp-$tag"
+    rm -rf "$GRP_ROOT/$tag"
   done
 done <<'GEOF'
 EOS
@@ -287,7 +314,8 @@ run_host() {  # $1=host
   local host="$1" style root script log rc outdir remote_root ssh_host
   style=$(host_style "$host")
   root=$(host_root "$host")
-  script="/tmp/cxx14-matrix-$host.sh"
+  mkdir -p "$MATRIX_WORK/scripts"
+  script="$MATRIX_WORK/scripts/$host.sh"
   log="$RESULTS/$host.log"
   ssh_host="$host"
   [ "$host" = "honor" ] && ssh_host="$HONOR_SSH"
@@ -384,6 +412,7 @@ fi
 # ---------------------------------------------------------------------------
 # 1. 打包源码（不含 .git / build / third_party/gcc-6.4：矩阵只跑运行时测试）
 # ---------------------------------------------------------------------------
+mkdir -p "$MATRIX_WORK"
 echo "== 打包源码 -> $STAGE_TAR"
 tar czf "$STAGE_TAR" -C "$REPO" \
     --exclude='src/third_party/gcc-6.4' \

@@ -15,11 +15,15 @@
 以源码 vendored 在 `src/third_party/googletest`）；cxx_tools 配置与文档同步更新，见
 [`config/README.md`](config/README.md) 与「[构建与测试](#构建与测试)」。
 
-**文档与验证口径（零容忍整改期）**：仓库当前处于零容忍整改期，“白名单 / allowlist / 跳过 / 已知差异 /
-基线 / historical PASS”全部**已废止或仅为历史证据**，不得作为当前“已通过/可放行”依据；门禁在违规清零前
-应为 FAIL，测试/矩阵归零后才恢复。历史快照文档（覆盖 docs/、src/、config/、tools/cross_matrix/ 与根目录）、
-可引用范围、`fail_lib_repros` 目录名与 MSVC 兼容层单列口径见 [`docs/历史文档索引.md`](docs/历史文档索引.md)；
-当前规则见 [`docs/防底层穿透规则与门禁.md`](docs/防底层穿透规则与门禁.md)。
+**文档与验证口径（最终静态验收后）**：“白名单 / allowlist / 跳过 / 已知差异 / 基线 / historical PASS”
+全部**已废止或仅为历史证据**，不得作为当前“已通过/可放行”依据。零容忍静态门禁已按适用平台全部 PASS：
+POSIX 上 `python3 src/tools/guards/run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 `api_guard` 的 Windows
+专属规则在 POSIX 上“未覆盖”（跨平台正确判定）；Windows 真机同一规则集 **PASS、违规 0、未覆盖 0**；
+无 allowlist/baseline/waiver 文件。**测试与 92+2 矩阵尚未执行**，不得引用历史测试/矩阵数字作为通过依据。
+验收报告见 [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md)，
+证据索引见 [`docs/evidence/README.md`](docs/evidence/README.md)，历史快照可引用范围与 MSVC 兼容层单列口径见
+[`docs/历史文档索引.md`](docs/历史文档索引.md)，当前规则见
+[`docs/防底层穿透规则与门禁.md`](docs/防底层穿透规则与门禁.md)。
 
 ## 文档索引
 
@@ -37,8 +41,12 @@
 | [`docs/cxx14模拟-04-并发套件.md`](docs/cxx14模拟-04-并发套件.md) | 并发：A/B/C/D 四态判定与边界 |
 | [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
 | [`docs/test_scope_audit.md`](docs/test_scope_audit.md) | 公开模块测试范围预审计：CTest 目标 → 18 个公开模块映射、detail/非模块测试清单、缺失与建议（task-30 产出，供测试范围收敛） |
-| [`docs/底层穿透与重复造轮子收敛报告.md`](docs/底层穿透与重复造轮子收敛报告.md) | 历史初稿（非当前基线）：P0–P3 逐项状态/修复 commit/门禁结果；原“预期重复/白名单”放行口径已废止，相关项现均为 must_fix，当前门禁应 FAIL，归零后才恢复 |
-| [`docs/历史文档索引.md`](docs/历史文档索引.md) | **历史快照索引**：列明 docs/、src/、config/、tools/cross_matrix/ 与根目录的旧基线/历史证据文档（非当前基线、不得作为豁免）及可引用范围；含 `src/tests/gcc/fail_lib_repros` 历史目录名、MSVC 兼容层单列口径与机器可读历史计划数据说明 |
+| [`docs/底层穿透与重复造轮子收敛报告.md`](docs/底层穿透与重复造轮子收敛报告.md) | 历史初稿（非当前基线）：P0–P3 逐项状态/修复 commit/门禁结果；原“预期重复/白名单”放行口径已废止，相关项均已按 must_fix 修复；当前静态门禁 PASS，见 [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md) |
+| [`docs/历史文档索引.md`](docs/历史文档索引.md) | **历史快照索引**：列明 docs/、src/、config/、tools/cross_matrix/ 与根目录的旧基线/历史证据文档（非当前基线、不得作为豁免）及可引用范围；含 `src/tests/gcc/fail_lib_repros` 历史目录名、MSVC 兼容层单列口径、MSVC 历史快照新位置（`docs/evidence/msvc_historical_snapshots/`）与机器可读历史计划数据说明 |
+| [`docs/evidence/README.md`](docs/evidence/README.md) | 门禁与静态审计**证据索引**：Windows API 规则自检/fixture、全模块公开头严格编译、32/64 位链接与 API 冒烟、ABI 布局、probe 平台验证、最终矩阵设备预检（只作证据，不是放行入口） |
+| [`docs/evidence/static_gate_acceptance.md`](docs/evidence/static_gate_acceptance.md) | **静态门禁最终验收（task-74）**：9 固定门禁 + `check_test_includes`/`test_scope_matrix` PASS、Windows 真机 `api_guard` PASS、无 allowlist/baseline/waiver；未包含测试/矩阵 |
+| [`docs/门禁运行说明.md`](docs/门禁运行说明.md) | 零容忍统一运行器 `run_all.py` 用法与判定：POSIX 因 Windows 专属规则未覆盖而 FAIL 1 属正确；Windows job 覆盖后 PASS；无放行参数 |
+| [`docs/零容忍最终审计.md`](docs/零容忍最终审计.md) | 白名单/藏身点最终审计：真实放行机制已删除、门禁未知参数 rc=2、`run_all` 无 N/A 冒充 PASS、无 allowlist/baseline/waiver 文件 |
 
 ## 使用示例（`example/`）
 

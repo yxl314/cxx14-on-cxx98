@@ -42,10 +42,12 @@
 ## 2. 串行保证（task-26 B2，硬性）
 
 1. **每台机器同一时间只跑一个矩阵进程**：`drive_matrix.sh` 为每台机器生成一个
-   执行脚本，脚本启动即对 `/tmp/cxx14-matrix-<host>.lock` 加机器锁：
+   执行脚本，脚本启动即对机器锁加锁：本机锁在
+   `<CXX14_MATRIX_WORK>/locks/<host>.lock`；远程锁在该机持久 root 旁的
+   `<root>.<host>.lock`（root 同步前会被 `rm -rf`，所以锁不能放进 root 内）。
    优先 `flock -w <timeout>`，无 `flock` 时退化为 `mkdir` 原子锁；同一台机器
-   两个矩阵进程会串行等待，不同机器可并行。MSVC 编排同理使用
-   `/tmp/cxx14-matrix-win11-msvc.lock`。
+   两个矩阵进程会串行等待，不同机器可并行。MSVC 编排使用其自身的
+   `MSVC_LOCK_FILE`（见 `tools/msvc/run_matrix.sh`，本驱动不改该编排）。
 2. **机器内部逐组串行**：生成脚本用 `for` 循环依次执行
    `组 × 优化级别`，组与组之间没有 `&`/并行 job。
 3. **组合内测试串行**：`run_group.py` 是单进程实现——顺序编译依赖，再逐 TU
@@ -54,7 +56,7 @@
    `run_one.bat` 同样在单 cmd 进程内 `call :one_test` 逐用例串行。
 4. **证据（时间戳）**：锁等待/获取/释放、每组开始/结束都打印 UTC 时间戳：
    ```text
-   [2026-12-03T01:19:54Z] LOCK-WAIT host=ubuntu26 lock=/tmp/cxx14-matrix-ubuntu26.lock ...
+   [2026-12-03T01:19:54Z] LOCK-WAIT host=ubuntu26 lock=$CXX14_MATRIX_WORK/locks/ubuntu26.lock ...
    [2026-12-03T01:19:57Z] LOCK-ACQUIRED host=ubuntu26 ... mode=flock pid=...
    [..] GROUP-START host=... label=... opt=... cxx=... flags=...
    [..] GROUP-END host=... label=... opt=... rc=0
@@ -74,12 +76,15 @@
 ## 3. 用法
 
 ```bash
+# 工作目录必须在持久磁盘（默认 /home/wpx/桌面/tmp/cxx14-matrix-work）
+WORK="${CXX14_MATRIX_WORK:-/home/wpx/桌面/tmp/cxx14-matrix-work}"
+
 # 0) 只看计划（不打包/不联网/不跑测试）：打印每台机器组合数与生成脚本
-tools/cross_matrix/drive_matrix.sh --dry-run --results /tmp/matrix-plan
+tools/cross_matrix/drive_matrix.sh --dry-run --results "$WORK/dryrun"
 
 # 1) 全设备矩阵（默认 7 台设备 × 16 组合；P28 预检后传 --exclude）
-tools/cross_matrix/drive_matrix.sh --exclude /tmp/p28-exclusions.tsv \
-    --results /tmp/cxx14-final-matrix
+tools/cross_matrix/drive_matrix.sh --exclude "$WORK/p28-exclusions.tsv" \
+    --results "$WORK/final-matrix"
 
 # 2) 只跑部分机器 / 部分优化级别
 tools/cross_matrix/drive_matrix.sh --only ubuntu26,ubuntu16 --opts "Debug O3" ...
@@ -96,11 +101,12 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
+| `CXX14_MATRIX_WORK` | `/home/wpx/桌面/tmp/cxx14-matrix-work` | 本机 stage/lock/生成脚本/results 根（必须持久磁盘；不静默回退系统临时目录） |
 | `CXX14_MATRIX_OPTS` | `Debug O1 O2 O3` | 优化级别列表 |
 | `CXX14_MATRIX_JOBS` | `1` | 兼容参数（`run_group.py` 忽略并串行执行；>1 也不会并发） |
 | `CXX14_MATRIX_LOCK_TIMEOUT` | `21600` | 机器锁等待秒数（超时退出 75） |
 | `CXX14_UBUNTU26_LOCAL` | `1` | 本机即 Ubuntu 26.04（不走 ssh） |
-| `HONOR_SSH` / `HONOR_ROOT` / `HONOR_PY` | `honor@192.168.5.30` / `/tmp/cxx14-p7-matrix` / `python3` | honor 设备连接参数（P28/P53 预检确认；构建与结果只放 honor `/tmp`，不写仓库） |
+| `HONOR_SSH` / `HONOR_ROOT` / `HONOR_PY` | `honor@192.168.5.30` / `/home/wpx/cxx14-matrix-work` / `python3` | honor 设备连接参数（P28/P53 预检确认；构建与结果只放 honor 持久磁盘根，不写仓库；锁为 `<HONOR_ROOT>.honor.lock`，root 同步不清锁） |
 | `HONOR_GROUPS` | `gcc64\|g++\|` / `clang64\|clang++\|`（仅 64 位） | honor 工具链组；aarch64 无 32 位，对应 P28 排除的 8 组 |
 | `MSVC_SSH` / `MSVC_REMOTE_ROOT` / `MSVC_LOCK_FILE` / `MSVC_LOCK_TIMEOUT` | win11 / 见 `--help` | MSVC 编排参数 |
 
@@ -135,7 +141,8 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 
 - 92 组命令均为 `run_group.py --opt <Debug|O1|O2|O3> --extra-flags <位宽flags> --jobs 1 ...`；
   优化档显式走 `--opt`（真实 flags 记录进 JSON），不再用 `--extra-flags` 传 `-O*`；
-- 每台机器用 `/tmp/cxx14-matrix-<host>.lock`，`flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600}`
+- 每台机器用 `host_lock_file` 生成的持久锁（本机 `$CXX14_MATRIX_WORK/locks/<host>.lock`，
+  远程 `<root>.<host>.lock`），`flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600}`
   （默认 21600 s，超时 exit 75），串行证据写 `serial.log` / `<host>.log`；
 - `run_group.py` 恒单进程（`--jobs` 为兼容参数，默认 1）；honor 只允许 2 核
   （drive 导出 `CMAKE_BUILD_PARALLEL_LEVEL=2`/`MAKEFLAGS=-j2` 策略口径）；
@@ -155,13 +162,15 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
   对结构性不存在的 20 组不适用。
 - honor 设备（P28/P53/P55 历史记录）：ssh 目标 `honor@192.168.5.30`（当时曾为密码登录，后续已配置
   免密 key；**当前连通性以真实探测为准**，不得据历史记录当作已就绪/已通过）；
-  远端根 `/tmp/cxx14-p7-matrix`（仅 /tmp，不写仓库）；`python3` 3.12.3、`cmake` 3.28.3、
+  远端根 `/home/wpx/cxx14-matrix-work`（持久磁盘，不写仓库；可用 `HONOR_ROOT` 覆盖）；`python3` 3.12.3、`cmake` 3.28.3、
   `ninja` 1.11.1、aarch64 `g++` 13.3.0 / `clang++` 18.1.3；`flock` 可用。
   `--only honor --opts "" --dry-run` 应列出 **8 组**（gcc64/clang64 × Debug/O1/O2/O3）；
   报出的“组表未列 8”即 aarch64 32 位（P28 排除口径，不伪造 UNSUPPORTED）。
 - Windows MSYS2 的 `flock` 可用性未在最终矩阵中验证；脚本已内置 `mkdir` 原子锁
   退化路径（逻辑审查通过，未在 Windows 真机执行）。
-- `run_group.py` 按目录发现 18 个公开模块的 `unit|integration` 运行时用例（**历史口径 84 个 TU**）；
-  当前以运行器实际发现/CMake 实际注册为准（91 个公开 CTest − 7 个 C++14 差分 = 84 为历史计数）。
-- MSVC 编排的历史口径 `CANONICAL_TESTS=84` 与当时公开模块运行时用例数一致；树变化时仅打印 NOTE，
-  不视为失败；最终矩阵以实际注册结果为准，历史计数不得当当前通过依据。
+- `run_group.py` 按当前树实际发现 18 个公开模块的 `unit|integration` 运行时用例；**跨系统
+  Linux/macOS/MinGW 不写死用例数**，以运行器当次发现/CMake 公开 C++98 注册为准（旧计数已不是
+  当前口径，不得作为通过依据）。
+- MSVC 编排当前 staged **86** 个公开 C++98 运行时用例 = **native 76 + win32-emulation 10**；
+  该 86 是 MSVC harness 口径（`CANONICAL_TESTS=86`），不是跨系统驱动用例数；win32-emulation
+  仅 MSVC/test-only POSIX shim，单列且不计入 `public_matrix_pass`。树变化时以实际注册结果为准。

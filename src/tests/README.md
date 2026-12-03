@@ -87,7 +87,8 @@ python3 src/tools/test_scope_matrix.py --repo src --gate
 
 - `src/tests/msvc/`（`pthread.h` / `sys/time.h` 兼容层 + 4 个 standalone 自测）与
   `src/tests/win32/`（`win32_thread_test.cpp` + bat）是平台专属、不进 Linux CMake
-  发现；其 `win32-emulation` 单列标记与真实执行由 Windows 矩阵接入工作负责，
+  发现；`win32-emulation` 单列标记与真实执行已接入（CMake 标签 `cxx14_win32_emulation`，
+  矩阵 native 76 / emulation 10，`public_matrix_pass` 只算 native），
   emulation 结果**不得**计入 POSIX/公开模块矩阵通过数。
 - 包含粒度以公开头为准：不存在 detail 目录/detail include。个别模块测试经公开
   聚合头传递使用 detail 符号做白盒断言（如 `atomic_futex` / `concurrency_gthread`），

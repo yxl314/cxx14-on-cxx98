@@ -31,7 +31,8 @@
 
 用法
     python3 run_group.py --repo <项目根，含 src/> --cxx <编译器> \
-        --opt O2 --extra-flags "-m32" --jobs 4 --out /tmp/grp --json /tmp/grp.json
+        --opt O2 --extra-flags "-m32" --jobs 4 --out <持久工作目录>/grp \
+        --json <持久工作目录>/grp.json
     python3 run_group.py --repo . --cxx g++ --opt Debug --dry-run   # 只打印计划
 
 输出（stdout，均带 UTC 时间戳）
@@ -53,6 +54,8 @@ import subprocess
 import sys
 import time
 
+WORK_ROOT = os.environ.get("CXX14_MATRIX_WORK",
+                          "/home/wpx/桌面/tmp/cxx14-matrix-work")
 BASE_FLAGS = ["-std=c++98", "-pthread", "-Wall", "-Wextra", "-pedantic"]
 OPT_FLAGS = {
     "Debug": ["-O0", "-g"],
@@ -192,7 +195,9 @@ def main():
                     help="额外链接参数（空格分隔，如 macOS 的 -lc++abi）")
     ap.add_argument("--jobs", type=int, default=1,
                     help="兼容参数，**忽略**：本脚本始终单进程串行（编译/运行）")
-    ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/cxx14-grp）")
+    ap.add_argument("--out", default="",
+                    help="构建输出目录（默认 <CXX14_MATRIX_WORK>/run-group；"
+                         "禁止用系统临时盘）")
     ap.add_argument("--json", default="", help="可选：写 JSON 结果")
     ap.add_argument("--fail-log", default="",
                     help="可选：失败用例与复现命令写入该固定路径")
@@ -207,7 +212,7 @@ def main():
     flags = BASE_FLAGS + OPT_FLAGS[args.opt] + extra
     cxx = args.cxx
     label = args.label or _dot(os.path.basename(cxx)) + ("_" + _dot(" ".join(extra)) if extra else "")
-    outdir = args.out or os.path.join("/tmp", "cxx14-grp")
+    outdir = args.out or os.path.join(WORK_ROOT, "run-group")
     host = socket.gethostname()
     inc, gtest_dir, gtest_inc = _paths(repo)
     started = _ts()

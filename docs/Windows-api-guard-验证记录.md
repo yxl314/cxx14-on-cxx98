@@ -1,5 +1,11 @@
 # Windows API 门禁验证记录（Windows target AST；Windows 主机未验证）
 
+> **最终状态补充（本文件之后）**：Windows **真机** api_guard 已由
+> [`docs/evidence/api_guard_windows_host_main_9b5e7e5.md`](evidence/api_guard_windows_host_main_9b5e7e5.md)
+> 记录为 **PASS**（rc=0、规则 8、命中 0、违规 0、未覆盖 0）。本文仅保留为“Windows target AST”
+> 历史未验证记录，**不得再用“Windows 主机未验证 FAIL”描述当前状态**；当前状态以静态验收报告
+> [`docs/evidence/static_gate_acceptance.md`](evidence/static_gate_acceptance.md) 为准。
+
 > **历史证据 / 非当前基线 / 不得作为 Windows 主机通过依据**
 >
 > 记录时点：`main = f8cbb4b`，工作树 `platform/p101`。本文记录 Linux 上以 mingw-w64 13

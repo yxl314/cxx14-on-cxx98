@@ -33,7 +33,7 @@ C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用
 | `run_matrix.sh` | Linux 侧编排：ssh 同步源码 → x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
 | `analyze.py` | 解码日志（UTF-8，GB18030 兜底）、合并两架构结果、统计 top 错误、复制失败日志 |
 | `docs/evidence/msvc_historical_snapshots/history.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 86 测试结果以矩阵新跑为准 |
-| `baseline/` | 历史快照原始证据（build/run 结果表、summary、top_errors、逐测试首错；非当前基线） |
+| `docs/evidence/msvc_historical_snapshots/` | **历史快照原始证据（已迁移，非当前基线、不提供豁免）**：`README.md` + `history.md` + `results/`（build/run 结果表、summary、top_errors、逐测试首错）；当前 86 用例结果以矩阵新跑为准 |
 | `out/` | 每次运行的本地结果目录（`.gitignore` 忽略，不入库） |
 
 ## 环境前提
