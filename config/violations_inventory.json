@@ -1,8 +1,8 @@
 {
   "schema": "cxx14-penetration-violations/1",
-  "baseline_main": "a7ef49c",
+  "baseline_main": "cc769db",
   "doc": "docs/防底层穿透规则与门禁.md",
-  "purpose": "当前违规与存量豁免机制缺陷清单（唯一用途：盘点与整改跟踪，全部 open 必修）。门禁只读规则与当前代码，禁止读取本文件放行/降级；本文件不是 allowlist，不含 skip/expiry/waiver 语义；debt_inventory 中的 allowlist/gate=false/跳过测试/已知差分/空机制均按缺陷处理，最终必须清零/删除机制。",
+  "purpose": "当前违规与存量测试/兼容层债务清单（唯一用途：盘点与整改跟踪，全部 open 必修）。门禁只读规则与当前代码，禁止读取本文件放行/降级；本文件不是 allowlist，不含 skip/expiry/waiver 语义。所有 allowlist/baseline/gate=false/platform_limited/design-boundary 放行机制已全部拆除，由 config_check 的删除不变量防止回潮；debt_inventory 仅保留测试/兼容层的真实必修缺陷。",
   "counts": {
     "theory": {
       "modules": 18,
@@ -31,49 +31,29 @@
       "note": "own detail 属于模块自己的实现层，不构成越界；仅统计口径"
     },
     "debt": {
-      "entries_total": 23,
+      "entries_total": 5,
       "by_kind": {
-        "compat_shim": 1,
-        "cpd_allowlist_entry": 7,
-        "dead_mechanism": 2,
-        "design_boundary_allowed_positions": 1,
-        "design_boundary_forwarder": 1,
-        "gate_disabled_rule": 3,
-        "known_diff_filter": 1,
-        "layer_allowlist_entry": 2,
-        "platform_limited": 1,
+        "test_not_registered": 1,
         "runtime_skip": 1,
+        "known_diff_filter": 1,
         "stale_evidence_doc": 1,
-        "test_include_exception": 1,
-        "test_not_registered": 1
+        "compat_shim": 1
       },
       "impacts": {
-        "layer_allowlist_entries": 2,
-        "cpd_allowlist_entries": 7,
-        "cpd_allowlist_groups": 10,
-        "api_gate_false_rules": 3,
-        "api_gthread_direct_hits": 74,
-        "api_gthread_direct_unallowed": 52,
-        "api_raw_builtin_abort_locations": 2,
-        "api_platform_limited_entries": 2,
         "win32_skipped_concurrency_tests": 5,
-        "detail_test_allow_files": 9,
         "runtime_skips": 1,
         "known_diff_entries": 48,
         "gcc_readme_rows": 7,
         "gcc_readme_unverified": 6,
-        "msvc_compat_shim_files": 3,
-        "layer_forwarders": 3,
-        "api_design_allowed_prefixes": 6,
-        "empty_allowlist_mechanisms": 2
+        "msvc_compat_shim_files": 3
       },
-      "note": "存量豁免/跳过/已知差分/空机制全部是必修缺陷，不是豁免入口；batch 对应 docs 整改批次"
+      "note": "剩余债务均为测试/兼容层必修缺陷（非豁免入口）；放行机制已全部拆除，不得新增。"
     },
     "totals": {
       "include_violations": 80,
       "raw_entries": 6,
-      "debt_entries": 23,
-      "total_must_fix_entries": 109
+      "debt_entries": 5,
+      "total_must_fix_entries": 91
     }
   },
   "audit": {
@@ -1349,266 +1329,6 @@
   "inventory_rule": "每条为必须修复的 open 缺陷；批次按整改顺序推进，任何批次完成后该批条目必须从清单删除（数量归零），不得改状态为 exempt/waive/skip",
   "debt_inventory": [
     {
-      "id": "V-DEBT-001",
-      "type": "stock_debt",
-      "kind": "layer_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/layer_allowlist.json",
-      "count": 1,
-      "owner": "concurrency",
-      "reason": "L8 白名单条目：future 直接消费 platform/abi/select.hpp（公开模块→平台内部），靠 max_hits=1 才不 FAIL",
-      "required_fix": "按 platform facade 收口后从 layer_allowlist.json 删除该条，并由 layer_guard 正式 gate 检出新违规",
-      "paths": [
-        "cxx14/concurrency/future.hpp",
-        "cxx14/detail/platform/abi/select.hpp"
-      ]
-    },
-    {
-      "id": "V-DEBT-002",
-      "type": "stock_debt",
-      "kind": "layer_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/layer_allowlist.json",
-      "count": 1,
-      "owner": "error",
-      "reason": "L8 白名单条目：error/exception.hpp 直接包含 platform/abi/eh.hpp（公开模块→平台内部）",
-      "required_fix": "收口到 facade/exception_ops 后删除该条，layer_guard 不得再保留存量白名单",
-      "paths": [
-        "cxx14/error/exception.hpp",
-        "cxx14/detail/platform/abi/eh.hpp"
-      ]
-    },
-    {
-      "id": "V-DEBT-003",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "type_traits + 低层模块",
-      "reason": "cpd 白名单：detail/traits_minimal.hpp ↔ type_traits/type_traits.hpp 256-token 重复；原 reason 明确写“预期重复，不合并”，与零容忍单一实现源 R6 冲突",
-      "required_fix": "不得以白名单维持双轨：合并到唯一实现，或经架构评审把最小 traits 设计正式登记为公共规则（删除 cpd 白名单机制），二者必居其一",
-      "paths": [
-        "src/include/cxx14/detail/traits_minimal.hpp",
-        "src/include/cxx14/type_traits/type_traits.hpp"
-      ],
-      "subtype": "expected_duplication",
-      "tokens": 256
-    },
-    {
-      "id": "V-DEBT-004",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 4,
-      "owner": "memory",
-      "reason": "cpd 白名单：detail/memory/allocator_traits.hpp ↔ pointer_traits.hpp 指针类型推导重复（4 组，129 tokens），标注“待合并”",
-      "required_fix": "合并到单一 traits 实现，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/detail/memory/allocator_traits.hpp",
-        "src/include/cxx14/detail/memory/pointer_traits.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 129
-    },
-    {
-      "id": "V-DEBT-005",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "memory",
-      "reason": "cpd 白名单：allocator_traits ↔ pointer_traits 指针类型推导重复（1 组，128 tokens），标注“待合并”",
-      "required_fix": "合并到单一 traits 实现，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/detail/memory/allocator_traits.hpp",
-        "src/include/cxx14/detail/memory/pointer_traits.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 128
-    },
-    {
-      "id": "V-DEBT-006",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "smart_ptr",
-      "reason": "cpd 白名单：shared_ptr_base.hpp ↔ unique_ptr.hpp 删除器/分配器样板重复（1 组，125 tokens），标注“待抽公共基类”",
-      "required_fix": "抽公共基类消除重复，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
-        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 125
-    },
-    {
-      "id": "V-DEBT-007",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "smart_ptr",
-      "reason": "cpd 白名单：shared_ptr_base.hpp ↔ unique_ptr.hpp 删除器/分配器样板重复（1 组，124 tokens），标注“待抽公共基类”",
-      "required_fix": "抽公共基类消除重复，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
-        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 124
-    },
-    {
-      "id": "V-DEBT-008",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "smart_ptr",
-      "reason": "cpd 白名单：shared_ptr_base.hpp ↔ unique_ptr.hpp 删除器/分配器样板重复（1 组，121 tokens），标注“待抽公共基类”",
-      "required_fix": "抽公共基类消除重复，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
-        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 121
-    },
-    {
-      "id": "V-DEBT-009",
-      "type": "stock_debt",
-      "kind": "cpd_allowlist_entry",
-      "status": "open",
-      "must_fix": true,
-      "batch": 4,
-      "source": "config/cpd_allowlist.json",
-      "count": 1,
-      "owner": "smart_ptr",
-      "reason": "cpd 白名单：shared_ptr_base.hpp ↔ unique_ptr.hpp 删除器/分配器样板重复（1 组，118 tokens），标注“待抽公共基类”",
-      "required_fix": "抽公共基类消除重复，删除白名单条目",
-      "paths": [
-        "src/include/cxx14/smart_ptr/shared_ptr_base.hpp",
-        "src/include/cxx14/smart_ptr/unique_ptr.hpp"
-      ],
-      "subtype": "pending_merge",
-      "tokens": 118
-    },
-    {
-      "id": "V-DEBT-010",
-      "type": "stock_debt",
-      "kind": "gate_disabled_rule",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/api_rules.json",
-      "count": 1,
-      "owner": "concurrency",
-      "reason": "api_guard 规则 gthread_direct gate=false（仅报告）：当前命中 74、允许位置 22、未允许 52；公开 concurrency 头直接消费 GCC gthr C API",
-      "required_fix": "把 gthread 收口到 concurrency_backend/公开接口后，规则转 gate=true，未允许命中必须为 0；不得以 gate=false 长期报告",
-      "paths": [
-        "config/api_rules.json"
-      ],
-      "measured": {
-        "rule": "gthread_direct",
-        "hits": 74,
-        "allowed": 22,
-        "unallowed": 52,
-        "gate": false
-      }
-    },
-    {
-      "id": "V-DEBT-011",
-      "type": "stock_debt",
-      "kind": "gate_disabled_rule",
-      "status": "open",
-      "must_fix": true,
-      "batch": 5,
-      "source": "config/api_rules.json",
-      "count": 2,
-      "owner": "error + container",
-      "reason": "api_guard 规则 raw_builtin_abort gate=false：__builtin_abort 仍有 2 处未允许命中（error/exception.hpp:300、container/list.hpp:2185），应经 CXX14_BUILTIN_ABORT() 收口",
-      "required_fix": "改走 CXX14_BUILTIN_ABORT() 唯一收口后，规则转 gate=true 且未允许命中为 0",
-      "paths": [
-        "cxx14/error/exception.hpp",
-        "cxx14/container/list.hpp"
-      ],
-      "locations": [
-        "cxx14/error/exception.hpp:300",
-        "cxx14/container/list.hpp:2185"
-      ],
-      "measured": {
-        "rule": "raw_builtin_abort",
-        "hits": 2,
-        "allowed": 0,
-        "unallowed": 2,
-        "gate": false
-      }
-    },
-    {
-      "id": "V-DEBT-012",
-      "type": "stock_debt",
-      "kind": "gate_disabled_rule",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/api_rules.json",
-      "count": 1,
-      "owner": "platform",
-      "reason": "api_guard 规则 win32_time_api gate=false：Win32 时间原语（Sleep/QueryPerformanceCounter/GetSystemTimeAsFileTime）仅 Windows AST 可见，Linux 门禁看不到，长期不阻塞",
-      "required_fix": "Windows job 启用同一规则集并转 gate=true；不得因平台差异保留只报告规则",
-      "paths": [
-        "config/api_rules.json"
-      ],
-      "measured": {
-        "rule": "win32_time_api",
-        "hits": 0,
-        "gate": false,
-        "windows_only": true
-      }
-    },
-    {
-      "id": "V-DEBT-013",
-      "type": "stock_debt",
-      "kind": "platform_limited",
-      "status": "open",
-      "must_fix": true,
-      "batch": 5,
-      "source": "config/api_rules.json",
-      "count": 2,
-      "owner": "platform",
-      "reason": "api_rules.platform_limited 2 项（Win32 时间原语、MSVC 专属 ABI 路径）只在 Windows/MSVC 目标编译，Linux 门禁看不到，不等于通过",
-      "required_fix": "Windows/MSVC job 启用同一规则集并把 platform_limited 清零；Linux 侧不得把 platform_limited 当豁免",
-      "paths": [
-        "config/api_rules.json"
-      ],
-      "entries": [
-        "Sleep/QueryPerformanceCounter/GetSystemTimeAsFileTime",
-        "MSVC 专属 ABI 路径（abi/msvc.hpp）"
-      ]
-    },
-    {
       "id": "V-DEBT-014",
       "type": "stock_debt",
       "kind": "test_not_registered",
@@ -1627,31 +1347,6 @@
         "condition_variable_test",
         "thread_test",
         "future_test"
-      ]
-    },
-    {
-      "id": "V-DEBT-015",
-      "type": "stock_debt",
-      "kind": "test_include_exception",
-      "status": "open",
-      "must_fix": true,
-      "batch": 6,
-      "source": "src/tools/check_layout.py:55-67",
-      "count": 9,
-      "owner": "container/concurrency/atomic/msvc",
-      "reason": "check_layout.py 的 DETAIL_TEST_ALLOW 仍有 9 个测试文件允许直连 detail/platform 实现：container_tree_test.cpp, container_hashtable_test.cpp, concurrency_gthread_test.cpp, atomic_futex_test.cpp, win32_thread_test.cpp, error_exception_msvc_standalone_test.cpp, atomic_msvc_standalone_test.cpp, error_exception_header_smoke.cpp, atomic_header_smoke.cpp",
-      "required_fix": "detail 归属/门禁完成后删除 DETAIL_TEST_ALLOW 机制与条目；测试改为消费公开头或纳入正式的 detail 自测白名单设计",
-      "evidence": "src/tools/check_layout.py:55-67",
-      "tests": [
-        "container_tree_test.cpp",
-        "container_hashtable_test.cpp",
-        "concurrency_gthread_test.cpp",
-        "atomic_futex_test.cpp",
-        "win32_thread_test.cpp",
-        "error_exception_msvc_standalone_test.cpp",
-        "atomic_msvc_standalone_test.cpp",
-        "error_exception_header_smoke.cpp",
-        "atomic_header_smoke.cpp"
       ]
     },
     {
@@ -1717,74 +1412,6 @@
         "src/tests/msvc/unistd.h",
         "src/tests/msvc/sys/time.h"
       ]
-    },
-    {
-      "id": "V-DEBT-020",
-      "type": "stock_debt",
-      "kind": "design_boundary_forwarder",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/layer_rules.json",
-      "count": 3,
-      "owner": "platform/concurrency",
-      "reason": "layer_rules.json forwarders 有 3 条薄转发层：cxx14/detail/concurrency/gthread.hpp, cxx14/detail/platform/os/backend.hpp, cxx14/detail/platform/os/thread_ops.hpp；属平台/并发设计边界，不能隐藏",
-      "required_fix": "评审并写入正式分层规则（若边界成立），否则删除转发层、目录归 platform_backend",
-      "paths": [
-        "cxx14/detail/concurrency/gthread.hpp",
-        "cxx14/detail/platform/os/backend.hpp",
-        "cxx14/detail/platform/os/thread_ops.hpp"
-      ]
-    },
-    {
-      "id": "V-DEBT-021",
-      "type": "stock_debt",
-      "kind": "design_boundary_allowed_positions",
-      "status": "open",
-      "must_fix": true,
-      "batch": 3,
-      "source": "config/api_rules.json",
-      "count": 6,
-      "owner": "platform/concurrency/atomic/chrono",
-      "reason": "api_rules 的设计边界允许位置：backend_clock_direct 允许 4 个前缀（os/、concurrency_backend、atomic_futex、chrono），gthread_direct 允许 2 个前缀（os/、gthread.hpp）",
-      "required_fix": "评审这些允许位置是否属于正式设计边界并登记到规则文档；不得只藏在 api_rules.json 的 allowed 数组里",
-      "paths": [
-        "config/api_rules.json"
-      ],
-      "rules": {
-        "backend_clock_direct": 4,
-        "gthread_direct": 2
-      }
-    },
-    {
-      "id": "V-DEBT-022",
-      "type": "stock_debt",
-      "kind": "dead_mechanism",
-      "status": "open",
-      "must_fix": true,
-      "batch": 6,
-      "source": "config/api_allowlist.json",
-      "count": 0,
-      "owner": "api_guard",
-      "reason": "api_allowlist.json 当前 0 条、机制仍在（api_guard 读白名单放行）；空机制仍是豁免入口",
-      "required_fix": "删除 api_allowlist.json 与 api_guard 的 allowlist 读取/匹配代码（零容忍不允许机制存在）",
-      "paths": [
-        "config/api_allowlist.json"
-      ]
-    },
-    {
-      "id": "V-DEBT-023",
-      "type": "stock_debt",
-      "kind": "dead_mechanism",
-      "status": "open",
-      "must_fix": true,
-      "batch": 6,
-      "source": "src/tools/platform_guard.py:159-181",
-      "count": 0,
-      "owner": "platform_guard",
-      "reason": "platform_guard BASELINE_EXCEPTIONS 已清空（= ()），但 _allow/match_allow/partition 白名单机制与参数仍在",
-      "required_fix": "删除 platform_guard 的 BASELINE_EXCEPTIONS/_allow/match_allow/partition 等豁免机制代码",
-      "evidence": "src/tools/platform_guard.py:159-181"
     }
   ]
 }

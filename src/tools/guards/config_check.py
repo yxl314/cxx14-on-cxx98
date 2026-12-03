@@ -436,12 +436,12 @@ class Checker(object):
             return inc + cod
         return -1
 
-    # -- 存量豁免/机制债务盘点 ---------------------------------------------
+    # -- 存量债务盘点（只允许测试/兼容层必修债务；放行机制不得回潮） -------
     def check_debt(self, inv, info):
-        """校验 debt_inventory：全部是必修缺陷，计数/证据与源文件一致。
+        """校验 debt_inventory 只含测试/兼容层必修债务，且放行机制已全部拆除。
 
-        注意：本方法只做清单与源文件的一致性校验，绝不把债务当豁免放行；
-        债务条目的最终验收标准是“从清单删除/机制代码删除”，不是改状态。
+        零容忍：任何 allowlist/baseline/waiver/gate=false/platform_limited/
+        design-boundary 条目都属于回潮，直接 FAIL；债务条目自身也不作为通过依据。
         """
         debt = inv.get("debt_inventory") or []
         counts = inv.get("counts") or {}
@@ -463,138 +463,96 @@ class Checker(object):
                 token = m.group(1)
             if token.startswith("cxx14/"):
                 return os.path.exists(os.path.join(inc, token[len("cxx14/"):]))
-            if token.startswith("src/") or token.startswith("config/"):
-                return os.path.exists(os.path.join(repo, token))
             return os.path.exists(os.path.join(repo, token))
 
-        kinds = {"layer_allowlist_entry", "cpd_allowlist_entry",
-                 "gate_disabled_rule", "platform_limited",
-                 "test_not_registered", "test_include_exception",
-                 "runtime_skip", "known_diff_filter", "stale_evidence_doc",
-                 "compat_shim", "design_boundary_forwarder",
-                 "design_boundary_allowed_positions", "dead_mechanism"}
+        # 1) 允许的债务 kind 仅限测试/兼容层（不允许任何放行机制条目）
+        allowed_kinds = {"test_not_registered", "runtime_skip",
+                         "known_diff_filter", "stale_evidence_doc",
+                         "compat_shim"}
+        removed_kinds = ("layer_allowlist_entry", "cpd_allowlist_entry",
+                         "gate_disabled_rule", "platform_limited",
+                         "test_include_exception", "design_boundary_forwarder",
+                         "design_boundary_allowed_positions", "dead_mechanism")
         for e in debt:
             eid = e.get("id")
-            self.check(e.get("type") == "stock_debt", "债务条目 type=stock_debt：%s" % eid)
-            self.check(e.get("status") == "open", "债务条目 status=open（非豁免）：%s" % eid)
-            self.check(e.get("must_fix") is True, "债务条目 must_fix=true：%s" % eid)
-            self.check(e.get("kind") in kinds, "债务条目 kind 合法：%s" % eid)
+            self.check(e.get("kind") in allowed_kinds,
+                       "债务条目不得是放行机制：%s (%s)" % (eid, e.get("kind")))
+            self.check(e.get("type") == "stock_debt",
+                       "债务条目 type=stock_debt：%s" % eid)
+            self.check(e.get("status") == "open",
+                       "债务条目 status=open（非豁免）：%s" % eid)
+            self.check(e.get("must_fix") is True,
+                       "债务条目 must_fix=true：%s" % eid)
             self.check(isinstance(e.get("count"), int) and e.get("count") >= 0,
                        "债务条目 count 非负整数：%s" % eid)
-            self.check(e.get("batch") in range(1, 7), "债务条目 batch 1..6：%s" % eid)
-            self.check(bool(e.get("required_fix")), "债务条目有 required_fix：%s" % eid)
-            for token in (e.get("paths") or []) + ([e["evidence"]] if e.get("evidence") else []):
+            self.check(bool(e.get("required_fix")),
+                       "债务条目有 required_fix：%s" % eid)
+            for token in (e.get("paths") or []) + (
+                    [e["evidence"]] if e.get("evidence") else []):
                 if isinstance(token, str):
-                    self.check(path_exists(token), "债务证据存在：%s / %s" % (eid, token))
-
+                    self.check(path_exists(token),
+                               "债务证据存在：%s / %s" % (eid, token))
         by_kind = {}
         for e in debt:
             by_kind[e.get("kind")] = by_kind.get(e.get("kind"), 0) + 1
+        self.check(not any(k in removed_kinds for k in by_kind),
+                   "不存在放行机制债务条目：%s" % sorted(by_kind))
 
-        def count_kind(kind):
-            return sum(e.get("count", 0) for e in debt if e.get("kind") == kind)
-
-        # 1) layer_allowlist：2 条
-        la = load("config/layer_allowlist.json").get("entries") or []
-        self.check(len(la) == 2 and count_kind("layer_allowlist_entry") == len(la) == 2,
-                   "layer_allowlist 条目 2 条与债务清单一致")
-        # 2) cpd_allowlist：7 条 entry / 10 组
-        cpd = load("config/cpd_allowlist.json").get("entries") or []
-        self.check(len(cpd) == 7 and by_kind.get("cpd_allowlist_entry") == 7,
-                   "cpd_allowlist 7 条 entry 与债务清单一致")
-        self.check(sum(int(x.get("count", 1)) for x in cpd) == count_kind("cpd_allowlist_entry") == 10,
-                   "cpd_allowlist 10 组与债务清单一致")
-        # 3) api_rules：3 条 gate=false + platform_limited 2 项
+        # 2) 删除不变量：配置/机制文件不得存在
+        for rel in ("config/api_allowlist.json",
+                    "config/layer_allowlist.json",
+                    "config/cpd_allowlist.json"):
+            self.check(not os.path.exists(os.path.join(repo, rel)),
+                       "allowlist 文件不存在：%s" % rel)
+        # 3) api_rules：无 gate/platform_limited/allowed 白名单
         api = load("config/api_rules.json")
-        gate_false = [x.get("id") for x in api.get("rules") or [] if x.get("gate") is False]
-        self.check(len(gate_false) == 3 and by_kind.get("gate_disabled_rule") == 3,
-                   "api_rules gate=false 规则 3 条与债务清单一致")
-        self.check(set(gate_false) == {"gthread_direct", "raw_builtin_abort", "win32_time_api"},
-                   "api_rules gate=false 规则 id 正确：%s" % sorted(gate_false))
-        self.check(len(api.get("platform_limited") or []) == 2 and
-                   count_kind("platform_limited") == 2,
-                   "api_rules.platform_limited 2 项与债务清单一致")
-        allowed_prefixes = 0
-        for x in api.get("rules") or []:
-            if x.get("id") in ("backend_clock_direct", "gthread_direct"):
-                allowed_prefixes += len(x.get("allowed") or [])
-        self.check(allowed_prefixes == 6 and count_kind("design_boundary_allowed_positions") == 6,
-                   "api_rules backend_clock/gthread 设计边界允许位置 6 个与债务清单一致")
-        raw_abort = [x for x in api.get("rules") or [] if x.get("id") == "raw_builtin_abort"]
-        self.check(len(raw_abort) == 1 and by_kind.get("gate_disabled_rule", 0) >= 1,
-                   "raw_builtin_abort gate=false 规则存在")
-        # 4) CMake WIN32 跳过 5 个并发运行时测试
-        cmake = read("src/CMakeLists.txt").splitlines()
-        skip_tests = []
-        for line in cmake:
-            m = re.search(r"unit/concurrency/\(([^)]+)\)_test", line)
-            if m:
-                skip_tests.extend(m.group(1).split("|"))
-        self.check("if(WIN32 AND rel MATCHES" in "\n".join(cmake),
-                   "CMake WIN32 跳过块存在")
-        self.check(len(skip_tests) == 5 and count_kind("test_not_registered") == 5,
-                   "CMake WIN32 跳过测试 5 个与债务清单一致：%s" % skip_tests)
-        # 5) check_layout DETAIL_TEST_ALLOW 9 个
-        cl = read("src/tools/check_layout.py")
-        block = cl.split("DETAIL_TEST_ALLOW = {", 1)
-        det = re.findall(r'"([^"]+)"', block[1].split("\nAGGREGATE", 1)[0]) if len(block) == 2 else []
-        self.check(len(det) == 9 and count_kind("test_include_exception") == 9,
-                   "DETAIL_TEST_ALLOW 9 个测试文件与债务清单一致")
-        declared = set()
-        for e in debt:
-            if e.get("kind") == "test_include_exception":
-                declared = set(e.get("tests") or [])
-        self.check(declared == set(det), "DETAIL_TEST_ALLOW 名单与债务清单一致")
-        # 6) future UAF skip 1 处
-        fut = read("src/tests/unit/concurrency/future_test.cpp")
-        self.check("CXX14_OLD_CPP_ABI" in fut and
-                   "provider_destroyed_before_get" in fut and
-                   "[SKIP] provider-destroyed-before-get" in fut,
-                   "future_test CXX14_OLD_CPP_ABI SKIP 存在")
-        self.check(count_kind("runtime_skip") == 1, "运行时跳过 1 处与债务清单一致")
-        # 7) k_known 48 条
-        difft = read("src/tests/integration/type_traits/type_traits_cxx14_diff_test.cpp")
-        km = re.search(r"static const KnownDiff k_known\[\] = \{(.*?)\n\};", difft, re.S)
-        kcnt = len(re.findall(r'\{"[^"]+",\s*"[^"]+"\}', km.group(1))) if km else -1
-        self.check(kcnt == 48 and count_kind("known_diff_filter") == 48,
-                   "k_known 已知差分 48 条与债务清单一致（实际 %d）" % kcnt)
-        # 8) gcc README 7 行 / 6 个未复核
-        gcc = read("src/tests/gcc/fail_lib_repros/README.md")
-        rows = re.findall(r"^\| `([^`]+\.cpp)` \|", gcc, re.M)
-        self.check(len(rows) == 7 and count_kind("stale_evidence_doc") == 7,
-                   "gcc fail_lib_repros README 7 行与债务清单一致")
-        unverified = [r for r in rows if r != "allocate_shared_private_dtor.cpp"]
-        self.check(len(unverified) == 6, "gcc README 6 个未复核根因")
-        # 9) msvc 兼容层 3 个
-        shims = ["pthread.h", "unistd.h", "sys/time.h"]
-        for f in shims:
-            self.check(os.path.isfile(os.path.join(repo, "src/tests/msvc", f)),
-                       "MSVC 兼容层文件存在：%s" % f)
-        self.check(count_kind("compat_shim") == 3, "MSVC 兼容层 3 个文件与债务清单一致")
-        # 10) layer_rules forwarders 3 条
-        lr = load("config/layer_rules.json").get("forwarders") or {}
-        self.check(len(lr) == 3 and count_kind("design_boundary_forwarder") == 3,
-                   "layer_rules forwarders 3 条与债务清单一致")
-        # 11) 空白名单机制 2 个
-        aal = load("config/api_allowlist.json").get("entries")
-        self.check(aal is not None and len(aal) == 0, "api_allowlist entries=0（空机制待删除）")
+        self.check(all("gate" not in r for r in api.get("rules") or []),
+                   "api_rules 无 gate 字段（全规则硬失败）")
+        self.check(not api.get("platform_limited"),
+                   "api_rules 无 platform_limited 跳过即通过")
+        self.check(all("allowed" not in r for r in api.get("rules") or []),
+                   "api_rules 无 allowed 路径白名单（使用 owner_paths）")
+        # 4) layer_rules：无 forwarders/select_interface_allow
+        lr = load("config/layer_rules.json")
+        self.check(not lr.get("forwarders"),
+                   "layer_rules 无 forwarders 放行表")
+        self.check(not lr.get("select_interface_allow"),
+                   "layer_rules 无 select_interface_allow 白名单")
+        # 5) 守卫代码：无白名单加载/放行参数
         pg = read("src/tools/platform_guard.py")
-        self.check("BASELINE_EXCEPTIONS = ()" in pg, "platform_guard BASELINE_EXCEPTIONS 为空")
-        self.check("def _allow(" in pg and "def match_allow(" in pg and "def partition(" in pg,
-                   "platform_guard 空白名单机制代码仍存在（待删除）")
-        self.check(by_kind.get("dead_mechanism") == 2 and
-                   count_kind("dead_mechanism") == 0,
-                   "空机制 2 个与债务清单一致")
-        # 汇总一致性
-        self.check(dc.get("entries_total") == len(debt) == 23,
-                   "债务清单 23 条")
-        self.check(dc.get("by_kind") == by_kind, "债务清单按 kind 统计一致")
+        for tok in ("BASELINE_" + "EXCEPTIONS", "def _allow(",
+                    "def match_allow(", "def partition(",
+                    "--" + "list-allow"):
+            self.check(tok not in pg, "platform_guard 无 %s 放行机制" % tok)
+        ag = read("src/tools/api_guard.py")
+        self.check("def load_allowlist(" not in ag and
+                   "--" + "allowlist" not in ag,
+                   "api_guard 无 allowlist 加载/参数")
+        lg = read("src/tools/layer_guard.py")
+        self.check("def load_allowlist(" not in lg and
+                   "--" + "allowlist" not in lg,
+                   "layer_guard 无 allowlist 加载/参数")
+        cg = read("src/tools/cpd_guard.py")
+        self.check("def load_allowlist(" not in cg and
+                   "--" + "baseline-out" not in cg,
+                   "cpd_guard 无 allowlist/baseline 写放行机制")
+        cl = read("src/tools/check_layout.py")
+        self.check("DETAIL_TEST_ALLOW" not in cl and
+                   "allow_fine" not in cl and "allow_detail" not in cl,
+                   "check_layout 无 DETAIL_TEST_ALLOW/allow_fine 白名单")
+
+        # 6) 计数一致性（剩余债务自身也不作为通过依据）
+        self.check(dc.get("entries_total") == len(debt),
+                   "债务清单 entries_total 一致")
+        self.check(dc.get("by_kind") == by_kind,
+                   "债务清单 by_kind 统计一致：%s" % by_kind)
         totals = counts.get("totals") or {}
-        self.check(totals.get("include_violations") == 80 and
-                   totals.get("raw_entries") == 6 and
-                   totals.get("debt_entries") == len(debt) and
-                   totals.get("total_must_fix_entries") == 80 + 6 + len(debt),
-                   "必修条目总数 109 = 80 include + 6 raw + 23 债务")
+        self.check(totals.get("debt_entries") == len(debt),
+                   "totals.debt_entries 一致")
+        self.check(totals.get("total_must_fix_entries") ==
+                   totals.get("include_violations", 0) +
+                   totals.get("raw_entries", 0) + len(debt),
+                   "必修条目总数 = include + raw + 债务")
         info["debt"] = {"entries": len(debt), "by_kind": by_kind}
 
     # -- run ---------------------------------------------------------------
@@ -616,8 +574,8 @@ class Checker(object):
         print("[config_check] PASS：%d 项检查；18 模块 / 132 头；"
               "跨模块 detail=19、platform detail=29、无主 detail=32"
               "（platform/基础=61）、own detail=117、raw 穿透=6 条/98 处；"
-              "存量机制债务=23 条（必修，见 debt_inventory）"
-              % self.checks)
+              "存量测试/兼容债务=%d 条（必修；放行机制已全部拆除）"
+              % (self.checks, len(inv.get("debt_inventory") or [])))
         return 0
 
 

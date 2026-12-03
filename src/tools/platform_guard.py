@@ -108,13 +108,15 @@ BACKEND_PREFIXES = tuple(
     PLATFORM_ROOT + axis + "/" for axis in ("compiler", "os", "arch", "abi"))
 SELECT_PREFIX = PLATFORM_ROOT + "select/"
 
-# zone -> 该 zone 需要检查的规则；不在集合里的规则按设计豁免。
-ZONE_CHECKS = {
-    "business": RULES,
-    "detect": ("system_header", "attribute", "inline_asm"),
-    "backend": (),
-    "select": RULES,
-    "platform_core": RULES,
+# 规则 owner 表：每条规则列出声明的 owner zone（路径所有权，不是白名单）。
+# 命中只有在“该规则声明的 owner zone”内才合法；其它 zone 一律违规。
+# 不存在“不在集合里就豁免”的隐含放行，也没有空 allow 集合（空集合=无 owner=全违规）。
+RULE_OWNER_ZONES = {
+    "raw_macro": ("detect", "backend"),
+    "system_header": ("backend",),
+    "attribute": ("backend",),
+    "inline_asm": ("backend",),
+    "capability_if": ("detect", "backend"),
 }
 
 
@@ -137,8 +139,12 @@ def scan_header(rel, raw_text):
     """扫描单个头文件，返回违规列表（不应用白名单）。"""
     code = strip_code(raw_text)
     lines = code.splitlines()
-    checks = ZONE_CHECKS[classify_zone(rel)]
+    zone = classify_zone(rel)
     violations = []
+
+    def owned(rule):
+        """规则是否由该路径 zone 拥有；未知 zone/规则一律不拥有（违规）。"""
+        return zone in RULE_OWNER_ZONES.get(rule, ())
 
     def add(rule, lineno, token, snippet):
         violations.append({
@@ -152,31 +158,31 @@ def scan_header(rel, raw_text):
     def line_of(pos):
         return code.count("\n", 0, pos) + 1
 
-    if "raw_macro" in checks:
+    if not owned("raw_macro"):
         for m in RAW_PLATFORM_MACRO_RE.finditer(code):
             ln = line_of(m.start())
             add("raw_macro", ln, m.group(0),
                 lines[ln - 1] if ln <= len(lines) else "")
 
-    if "system_header" in checks:
+    if not owned("system_header"):
         for ln, line in enumerate(lines, 1):
             m = INCLUDE_LINE_RE.match(line)
             if m and is_system_header(m.group(1)):
                 add("system_header", ln, m.group(1).strip(), line)
 
-    if "attribute" in checks:
+    if not owned("attribute"):
         for m in ATTRIBUTE_RE.finditer(code):
             ln = line_of(m.start())
             add("attribute", ln, m.group(0),
                 lines[ln - 1] if ln <= len(lines) else "")
 
-    if "inline_asm" in checks:
+    if not owned("inline_asm"):
         for m in INLINE_ASM_RE.finditer(code):
             ln = line_of(m.start())
             add("inline_asm", ln, m.group(0),
                 lines[ln - 1] if ln <= len(lines) else "")
 
-    if "capability_if" in checks:
+    if not owned("capability_if"):
         # 预处理条件可以以反斜杠续行；按「逻辑行」匹配，行号取起始行。
         logical = []
         buf, start = [], None

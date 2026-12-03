@@ -9,8 +9,8 @@
     （cxx14.hpp 伞头的映射目录为 tests/unit/cxx14/）；
   * 每个公开模块必须至少有一个公开测试源；否则 FAIL（--gate）；
   * 公开测试不得 include detail/模块 detail 头（与 check_test_includes.py 双保险）；
-  * 已知 infra 目录（unit/numeric、unit/smoke、integration/composite、
-    integration/composite/cross）不计入公开矩阵；出现未分类的 unit/integration
+  * infra owner 目录（unit/numeric、unit/smoke、integration/composite、
+    integration/composite/cross；结构性归属，非放行白名单）不计入公开矩阵；出现未分类的 unit/integration
     目录同样 FAIL，防止测试悄悄长出 19 号模块。
 
 用法：
@@ -89,7 +89,7 @@ def main():
                         (sorted(aggregates - expected_aggregates),
                          sorted(expected_aggregates - aggregates)))
 
-    # 目录分类检查：unit/integration 下只允许公开模块目录 + 已知 infra 目录。
+    # 目录 owner 检查：unit/integration 下只允许公开模块目录 + infra owner 目录（无放行名单）。
     for kind, infra in (("unit", INFRA_UNIT_DIRS),
                         ("integration", INFRA_INTEGRATION_DIRS)):
         base = os.path.join(tests_root, kind)

@@ -10,7 +10,7 @@
     * 不得定义或引用 _GLIBCXX_* / __GTHREAD_* / __gnu_cxx:: / std::__* 等
       libstdc++ 专有名（本库自己的同名设施必须放在 namespace cxx14 内且用
       CXX14_ 前缀的宏）
-    * 平台头（pthread/sys/windows/linux）只允许出现在明确登记的平台层文件里
+    * 平台头（pthread/sys/windows/linux）只允许出现在平台 owner 目录里
     * C++98 标准头（<string>/<vector>/<iostream>/...）与 C89 头允许使用
     * 编译器内建（__builtin_* / __sync_* / __atomic_* / __attribute__ /
       __asm__ / __extension__）允许使用
@@ -19,7 +19,7 @@
       实现的专有符号**（如 __gnu_cxx::__exchange_and_add、std::__throw_*）
 
 检查项
-  S1 头文件 include 分类（标准库/C89/自库/平台层白名单/编译器 ABI）
+  S1 头文件 include 分类（标准库/C89/自库/平台 owner 目录/编译器 ABI）
   S2 头文件 token 分类（禁止 libstdc++ 专有宏/名字；内建宏单列）
   S3 宏污染：本库 public 头里 #define 的宏必须全部以 CXX14_ 前缀
   S4 （--link-check）编译一个只含伞头的 TU，`nm -u` 不得出现 libstdc++ 专有符号
@@ -63,21 +63,19 @@ stdarg.h stddef.h stdio.h stdlib.h string.h time.h wchar.h wctype.h iso646.h
 C99_EXT = {"stdint.h", "inttypes.h", "stdbool.h"}
 # 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/cxx14兼容说明.md）
 FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
-# 平台层：只允许出现在这些文件里（POSIX/Windows 抽象实现）
+# 平台层：只允许出现在平台 owner 目录里（目录所有权规则，不是 per-file 白名单）。
 # P6b 之后平台系统头已全部收进 detail/platform/ 后端：业务头不再出现
-# <pthread.h>/<windows.h>/<intrin.h>/<sys/*> 等（P6a platform_guard 的 R2 规则
-# 同样保证）。本字典保留给平台层目录外的历史例外，目前为空。
-PLATFORM_ALLOWED = {}
-# 平台层（detail/platform/）按**目录前缀**登记：P6b 起 detect.hpp 之外，
-# compiler/os/arch/abi 后端允许系统头/原始宏；select/ 与业务头不允许。
-# 平台层（detail/platform/）按**目录前缀**登记：P1 起平台差异收敛到这里
-# （方案：detect.hpp 之外，compiler/os/arch/abi 后端允许系统头/原始宏；
-#  select/ 与业务头不允许 —— 分别由 S1/S4 与后续 platform_guard 约束）。
-PLATFORM_ALLOWED_PREFIXES = (
+# <pthread.h>/<windows.h>/<intrin.h>/<sys/*> 等（platform_guard R2 同样保证）。
+PLATFORM_OWNER_PREFIXES = (
     "cxx14/detail/platform/compiler/",
     "cxx14/detail/platform/os/",
     "cxx14/detail/platform/arch/",
     "cxx14/detail/platform/abi/",
+)
+# C99 定宽类型头只允许出现在定宽类型头的 owner 目录（回退实现）。
+C99_OWNER_PREFIXES = (
+    "cxx14/detail/platform/compiler/",
+    "cxx14/detail/bitset/",
 )
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
@@ -89,10 +87,9 @@ OS_HEADER_RE = re.compile(
 # 禁止：libstdc++ 专有**宏**（全局预处理名字，无法被命名空间隔离）
 BANNED_TOKEN = re.compile(
     r"_GLIBCXX_[A-Za-z0-9_]*|__GLIBCXX__|\b__GTHREAD[A-Z_]*")
-# 本库 cxx14 命名空间内的 GNU 风格设施（smart_ptr 移植源码逐段对照所需，
-# 全部定义在本库命名空间内，引用时解析到 cxx14::__gnu_cxx / cxx14::std，
-# 不依赖 libstdc++ 实体）。单列统计，不判失败。
-OURS_GNU_STYLE = re.compile(
+# 本库 cxx14 命名空间内的 GNU 风格设施（smart_ptr 逐段对照所需；零容忍：
+# 存在即审计 FAIL，不由信息项掩盖）。
+GNU_STYLE_RE = re.compile(
     r"__gnu_cxx::__[A-Za-z0-9_]+|std::__[A-Za-z0-9_]+|cxx14::__gnu_cxx")
 # C++ ABI 运行时（不依赖 libstdc++ 实现；编译器运行时提供）
 ABI_RUNTIME = re.compile(
@@ -111,38 +108,13 @@ COMPILER_MACRO = re.compile(
     r"__LP64__|__x86_64__|__i386__|__aarch64__|__EXCEPTIONS|__GXX_ABI_VERSION|"
     r"__INT[0-9]+_TYPE__|__UINT[0-9]+_TYPE__|__INTPTR_TYPE__|__UINTPTR_TYPE__")
 
-# C++98 词汇兼容宏（GCC 生态惯例：libstdc++/编译器也用同名宏；本库只在
-# #ifndef/#undef/push_macro 保护下定义，语义与宿主一致，不构成依赖）
-COMPAT_MACRO_ALLOW = {
-    "__try", "__catch", "__throw_exception_again",
-    "__glibcxx_assert", "__glibcxx_function_requires",
-    "__glibcxx_requires_nonempty", "__glibcxx_requires_valid_range",
-    "nullptr", "final", "override", "alignas", "alignof",
-    "constexpr", "noexcept", "char16_t", "char32_t",
-}
-COMPAT_MACRO_PREFIX_ALLOW = ("__ATOMIC_", "__GCC_ATOMIC_", "__is_", "__has_")
-# 编译器内建函数名的回退定义（编译器无该 builtin 时的 C++98 包装；属“编译器
-# 内建”策略允许面）与 C++11 标准接口宏（本库 atomic 模块公开面的一部分，
-# 不是 libstdc++ 专有名字）。
-COMPILER_BUILTIN_PREFIX = ("__atomic_", "__sync_", "__builtin_")
-STD_IFACE_MACROS = {"ATOMIC_VAR_INIT", "ATOMIC_FLAG_INIT"}
-STD_IFACE_PREFIX = ("ATOMIC_",)  # ATOMIC_*_LOCK_FREE 等
-
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)
 DEFINE_RE = re.compile(r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)', re.M)
 COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 STRING_RE = re.compile(r'"(\\.|[^"\\])*"')
 
-# link-check 允许的未定义符号（编译器运行时 / 标准 C 库 / 本库自实现）
-LINK_ALLOW_SYMS = {
-    "__cxa_atexit", "__cxa_pure_virtual", "__cxa_call_unexpected",
-    "__dso_handle", "__gxx_personality_v0", "_Unwind_Resume",
-    "_ZdlPv", "_ZTVN10__cxxabiv117__class_type_infoE",
-}
-# 只禁止**显式**的 libstdc++ 扩展/实现符号（__gnu_cxx / _GLIBCXX_*）。
-# `_ZSt*__*`/`_ZNSt*__*` 多为宿主标准库自身的内部符号（如使用 std::string 时
-# 由 libstdc++ 的 inline ctor 间接引用的 __throw_logic_error），属「使用 C++98
-# 标准库」的允许面；单列为信息供评审（不判失败）。
+# 零容忍：不存在“允许的未定义符号”名单。任何 libstdc++ 扩展/实现符号
+# （__gnu_cxx / _GLIBCXX_* / _ZSt* / _ZNSt* 等宿主实现细节）都判 FAIL。
 LINK_BANNED_RE = re.compile(r"__gnu_cxx|_GLIBCXX")
 LINK_STDIMPL_RE = re.compile(r"^_ZSt|^_ZNSt|^_ZNKSt|^_ZTVNSt")
 
@@ -182,18 +154,16 @@ def classify_header(rel, name):
     if name in STD_C89:
         return "C89", True, ""
     if name in C99_EXT:
-        # 只允许在平台层定宽类型头的 fallback 分支
-        ok = rel in ("cxx14/detail/bitset/stdint.hpp",
-                     "cxx14/detail/platform/compiler/stdint.hpp")
-        return "C99", ok, "C99 扩展头只允许平台层定宽类型头（stdint.hpp）的回退分支"
+        # 只允许在定宽类型头的 owner 目录（回退实现）
+        ok = rel.startswith(C99_OWNER_PREFIXES)
+        return "C99", ok, "C99 扩展头只允许定宽类型头 owner 目录（platform/compiler、bitset）"
     if name in FORBIDDEN_HEADERS:
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
                                             "unistd.h", "windows.h",
                                             "process.h", "intrin.h"):
-        ok = (rel in PLATFORM_ALLOWED
-              or rel.startswith(PLATFORM_ALLOWED_PREFIXES))
-        return "PLATFORM", ok, "平台头只允许出现在登记的平台层文件/后端目录"
+        ok = rel.startswith(PLATFORM_OWNER_PREFIXES)
+        return "PLATFORM", ok, "平台头只允许出现在平台 owner 目录（detail/platform 后端）"
     # 其它：可能是自带引号头（"shared_ptr.hpp" 形式已按 quote 归 OWN）
     return "UNKNOWN", False, "未分类 include（需登记）"
 
@@ -232,45 +202,15 @@ def scan(repo_root, results):
         for m in BANNED_TOKEN.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
             bad_tok.append((rel, line, m.group(0)))
-        # S3 宏前缀：public 宏必须 CXX14_ 前缀；include guard 允许 _CXX14_ 形式。
-        #   例外（安全）：① 同文件有 #pragma push_macro("<name>") 的兼容宏
-        #   （C++98 关键词/宿主宏的瞬态 shim，ext_shim_end.hpp 成对 pop）；
-        #   ② 以 #ifndef <name> 保护的编译器预定义宏回退（__ATOMIC_* 等）。
-        pushed = set(re.findall(r'#\s*pragma\s+push_macro\s*\(\s*"([^"]+)"',
-                                raw))
+        # S3 宏前缀：public 宏必须 CXX14_ 前缀；include guard 允许 _CXX14_。
+        # 零容忍：不存在兼容宏/编译器内建宏/宿主宏白名单，任何其它宏均违规。
         for m in DEFINE_RE.finditer(code):
             name = m.group(1)
             line = code.count("\n", 0, m.start()) + 1
             ok_prefix = (name.startswith("CXX14_")
                          or re.match(r"^_CXX14_[A-Z0-9_]*$", name) is not None)
-            if ok_prefix or name in pushed:
+            if ok_prefix:
                 continue
-            # 编译器预定义宏回退：前 24 行内有 #ifndef/#undef <name>
-            prev = code[:m.start()].splitlines()[-24:]
-            guarded = any(("ifndef %s" % name) in ln
-                          or ("undef %s" % name) in ln
-                          or ("!defined(%s)" % name) in ln
-                          or ("!defined %s" % name) in ln for ln in prev)
-            if guarded:
-                continue
-            # C++98 词汇兼容宏/编译器宏族：要求有明确保护——
-            #   ① 本文件有 #undef <name>（文件末尾恢复），或 push_macro；
-            #   ② 本文件存在 `__cplusplus < 201103L`/`#ifndef` 守卫块。
-            compat = (name in COMPAT_MACRO_ALLOW
-                      or name in STD_IFACE_MACROS
-                      or name.startswith(COMPAT_MACRO_PREFIX_ALLOW)
-                      or name.startswith(COMPILER_BUILTIN_PREFIX)
-                      or name.startswith(STD_IFACE_PREFIX))
-            if compat:
-                fam_guard = any(k in raw for k in
-                                ("#ifndef __ATOMIC", "#ifndef __is_",
-                                 "#ifndef __try", "#ifndef __glibcxx",
-                                 "#undef __glibcxx", "#pragma push_macro",
-                                 "#if __cplusplus < 201103L",
-                                 "#if defined(__cplusplus) && __cplusplus < 201103L",
-                                 "#if __cplusplus <= 199711L"))
-                if fam_guard:
-                    continue
             bad_mac.append((rel, line, name))
         # 收集内建/ABI 数量用于报告
         builtins = len(BUILTIN.findall(code))
@@ -285,31 +225,36 @@ def scan(repo_root, results):
     results.add("S2 libstdc++ 专有宏/名字（应为 0）",
                 "命中 %d 处" % len(bad_tok), not bad_tok,
                 "；".join("%s:%d %s" % x for x in bad_tok[:6]))
-    results.add("S3 public 头 #define 一律 CXX14_ 前缀"
-                "（兼容宏/编译器回退除外）",
+    results.add("S3 public 头 #define 一律 CXX14_ 前缀",
                 "违规宏 %d 个" % len(bad_mac), not bad_mac,
                 "；".join("%s:%d %s" % x for x in bad_mac[:8]))
-    # 信息项：本库命名空间内 GNU 风格设施（非依赖，smart_ptr 逐段对照所需）
+    # 零容忍：本库命名空间内 GNU 风格设施按审计违规 FAIL（不列信息项）
     gn = []
     for p in headers:
         rel = os.path.relpath(p, base).replace(os.sep, "/")
         raw = open(p, encoding="utf-8", errors="replace").read()
         code = strip_code(raw)
-        n = len(OURS_GNU_STYLE.findall(code))
+        n = len(GNU_STYLE_RE.findall(code))
         if n:
             gn.append((rel, n))
-    if gn:
-        print("\n[信息] 本库命名空间内 GNU 风格设施（非 libstdc++ 依赖，"
-              "逐段对照保真度所需）：" +
-              "；".join("%s:%d" % x for x in sorted(gn, key=lambda x: -x[1])[:6]))
-    results.add("S4 平台层文件白名单",
-                "平台头出现在 %d 个登记文件" % len(platform_files), True)
-    results.add("S5 C99 头仅在回退分支",
-                "；".join("%s -> <%s>" % x for x in c99_hits) or "未使用（编译器内建宏路径）",
-                True)
-    # 信息：内建/ABI 使用分布（不判失败）
+    results.add("S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）",
+                "命中 %d 个文件" % len(gn), not gn,
+                "；".join("%s:%d" % x for x in sorted(gn, key=lambda x: -x[1])[:6]))
+    bad_platform = [rel for rel in platform_files
+                    if not rel.startswith(PLATFORM_OWNER_PREFIXES)]
+    results.add("S5 平台头只出现在平台 owner 目录",
+                "平台头文件 %d 个；越界 %d 个"
+                % (len(platform_files), len(bad_platform)),
+                not bad_platform, "；".join(bad_platform[:6]))
+    bad_c99 = [rel for rel, _name in c99_hits
+               if not rel.startswith(C99_OWNER_PREFIXES)]
+    results.add("S6 C99 头只在定宽类型头 owner 目录",
+                "C99 命中 %d 处；越界 %d 处"
+                % (len(c99_hits), len(bad_c99)), not bad_c99,
+                "；".join(bad_c99[:6]))
+    # 内建/ABI 使用分布仅作统计打印，不参与通过判定（无放行语义）。
     top = sorted(compile_files, key=lambda x: -(x[1] + x[2]))[:5]
-    print("\n[信息] 内建/ABI 运行时使用 Top5：" +
+    print("\n[统计] 内建/ABI 运行时使用 Top5：" +
           "；".join("%s(builtin=%d,abi=%d)" % t for t in top))
     return headers
 
@@ -356,13 +301,11 @@ def link_check(repo_root, cxx, results, tmpdir):
     uniq = sorted(set(syms))
     banned = [s for s in uniq if LINK_BANNED_RE.search(s)]
     stdimpl = [s for s in uniq if LINK_STDIMPL_RE.search(s)]
-    if stdimpl:
-        print("\n[信息] 宿主标准库自身内部符号（std::string 等标准类型的 inline "
-              "实现间接引用，允许面）%d 个，例如：%s" %
-              (len(stdimpl), ", ".join(stdimpl[:4])))
-    results.add("S6 伞头 TU 不引入 libstdc++ 扩展符号（nm -u）",
-                "未定义符号 %d 个；显式扩展符号 %d 个" % (len(uniq), len(banned)),
-                not banned, "；".join(banned[:8]))
+    all_bad = sorted(set(banned + stdimpl))
+    results.add("S7 伞头 TU 不引入 libstdc++ 扩展/实现符号（nm -u）",
+                "未定义符号 %d 个；扩展/实现符号 %d 个"
+                % (len(uniq), len(all_bad)), not all_bad,
+                "；".join(all_bad[:8]))
 
 
 def detect_libstdcxx(cxx, tmpdir):
@@ -458,9 +401,8 @@ def single_order_check(repo_root, cxx, results, tmpdir):
     memory_order 类型/全部 order 形参/全部 *_explicit 函数/volatile 原子接口/
     公开 fence。本检查三部分：
       1) 静态：头文件中不得出现 memory_order* 标识符、atomic_*_explicit 名称、
-         atomic_thread_fence/atomic_signal_fence；指定 5 个并发/原子文件中不得
-         出现 volatile（白名单：__asm__ __volatile__、remove_volatile 等语言层
-         trait、addressof 的 volatile cast）；
+         atomic_thread_fence/atomic_signal_fence；指定并发/原子文件中不得出现
+         volatile（零容忍：不存在 __asm__/remove_volatile/addressof 等按行放行）；
       2) 负向编译：传 order 实参 / volatile 原子对象 / explicit 函数 / fence
          必须编译失败；
       3) 正向：新 API 冒烟程序编译、链接、运行通过。
@@ -489,7 +431,7 @@ def single_order_check(repo_root, cxx, results, tmpdir):
         for m in banned_pat.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
             static_bad.append("%s:%d %s" % (rel, line, m.group(0)))
-    # 指定文件不得出现 volatile（白名单行）
+    # 指定文件不得出现 volatile（零容忍，无按行放行）
     vol_files = [
         "cxx14/atomic/atomic.hpp",
         "cxx14/detail/atomic/atomic_futex.hpp",
@@ -501,19 +443,15 @@ def single_order_check(repo_root, cxx, results, tmpdir):
         "cxx14/concurrency/thread.hpp",
         "cxx14/concurrency/condition_variable.hpp",
     ]
-    vol_allow = ("__asm__", "remove_volatile", "addressof",
-                 "reinterpret_cast")
+    # 零容忍：volatile 在指定文件出现即违规，无按行/按文件放行。
     for rel in vol_files:
         p = os.path.join(inc, rel)
         if not os.path.isfile(p):
             continue
         code = strip_code(open(p, encoding="utf-8", errors="replace").read())
         for lineno, line in enumerate(code.splitlines(), 1):
-            if "volatile" not in line:
-                continue
-            if any(a in line for a in vol_allow):
-                continue
-            static_bad.append("%s:%d volatile" % (rel, lineno))
+            if "volatile" in line:
+                static_bad.append("%s:%d volatile" % (rel, lineno))
     results.add("S12a 静态扫描（memory_order/explicit/fence/volatile=0）",
                 "头文件 %d 个；违例 %d 处" % (len(all_headers), len(static_bad)),
                 not static_bad, "；".join(static_bad[:6]))
@@ -582,21 +520,6 @@ def single_order_check(repo_root, cxx, results, tmpdir):
                 "运行 rc=%d" % rc, ok, (out or "")[:300])
 
 
-# Windows 专用头：Linux g++ 无法编译（#error 保护 + 无 <windows.h>），
-# 其自足性/告警由 MSVC 上的独立自测（src/tests/win32，/W4 /WX）覆盖。
-SELF_CONTAINED_SKIP = {
-    # MSVC 原子后端（P6b 从 detail/atomic/ 迁入平台层）：Windows 专用
-    # （<intrin.h> + #error 保护），Linux g++ 下无法单独编译；自足性/告警由
-    # Windows MSVC 独立自测（src/tests/msvc）以 /W4 覆盖。
-    "cxx14/detail/platform/compiler/msvc_atomic.hpp",
-    # Win32 OS 后端（gthread / clock / wait_address）：Windows 专用，#error
-    # 保护在 Linux 上生效；自足性/告警由 Windows MSVC 独立 TU 以 /W4 编译覆盖。
-    "cxx14/detail/platform/os/win32/gthread.hpp",
-    "cxx14/detail/platform/os/win32/clock.hpp",
-    "cxx14/detail/platform/os/win32/wait_address.hpp",
-}
-
-
 def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     """S11：逐头自足性——每个 .hpp 单独 include 编译必须 0 警告 0 错误。
 
@@ -615,8 +538,6 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     tu = os.path.join(tmpdir, "header_selfcontained.cpp")
     bad = []
     for rel in sorted(headers):
-        if rel in SELF_CONTAINED_SKIP:
-            continue
         open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
         rc, out = run([cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
                        "-fsyntax-only", "-I", os.path.join(repo_root, "include"),
@@ -626,9 +547,8 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
             errs = [l for l in out.splitlines() if "error:" in l][:1]
             bad.append("%s(rc=%d,w=%d)%s" % (rel, rc, len(warns),
                                              (" " + errs[0]) if errs else ""))
-    results.add("S11 每个头文件自足（单头 include 编译）",
-                "检查 %d 个头文件（跳过 %d 个 Windows 专用头）；不自足 %d 个"
-                % (len(headers), len(SELF_CONTAINED_SKIP), len(bad)),
+    results.add("S11 每个头文件自足（单头 include 编译，零跳过）",
+                "检查 %d 个头文件；不自足 %d 个" % (len(headers), len(bad)),
                 not bad, "；".join(bad[:6]))
 
 
@@ -642,7 +562,7 @@ def libcxx_cross_check(results, tmpdir):
     root = os.environ.get("CXX14_LIBCXX_ROOT", "")
     label = "S10 libc++/libc++abi 交叉验证（可选）"
     if not root or not os.path.isdir(root):
-        results.add(label, "SKIP（未设置 CXX14_LIBCXX_ROOT）", True)
+        results.add(label, "未设置 CXX14_LIBCXX_ROOT，未验证（FAIL）", False)
         return
     cxx = None
     for cand in ("clang++", "clang"):
@@ -653,7 +573,7 @@ def libcxx_cross_check(results, tmpdir):
         if cxx:
             break
     if not cxx:
-        results.add(label, "SKIP（找不到 clang++）", True)
+        results.add(label, "找不到 clang++，未验证（FAIL）", False)
         return
     inc = os.path.join(root, "usr", "include", "c++", "v1")
     libdirs = []
@@ -704,6 +624,53 @@ def libcxx_cross_check(results, tmpdir):
                 ok, (out or "")[:300])
 
 
+def selftest():
+    """合成树证明：违规必须 FAIL；常量里不存在任何允许名单/放行分支。"""
+    import shutil
+    tmp = tempfile.mkdtemp(prefix="std_deps_selftest_")
+    try:
+        inc = os.path.join(tmp, "include", "cxx14")
+        os.makedirs(os.path.join(inc, "demo"))
+        with open(os.path.join(inc, "demo", "bad.hpp"), "w", encoding="utf-8") as fh:
+            fh.write("#include <pthread.h>\n"
+                     "#include <cxx14/detail/platform/detect.hpp>\n"
+                     "#define nullptr 0\n"
+                     "#define CXX14_OK 1\n"
+                     "static inline void f() { __asm__ __volatile__(\"nop\"); }\n")
+        os.makedirs(os.path.join(inc, "detail", "platform", "compiler"))
+        with open(os.path.join(inc, "detail", "platform", "compiler", "ok.hpp"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("#include <pthread.h>\nstatic int x;\n")
+        results = Result()
+        headers = scan(tmp, results)
+        rows = {r["item"]: r for r in results.rows}
+        cases = [
+            ("违规树：S1 平台头越界必须 FAIL",
+             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["ok"] is False),
+            ("违规树：S3 非 CXX14_ 宏必须 FAIL",
+             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["ok"] is False),
+            ("owner 目录平台头不误报",
+             "cxx14/detail/platform/compiler/ok.hpp" not in
+             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
+            ("无 per-file/存量放行名单",
+             not any(hasattr(sys.modules[__name__], n) for n in
+                     ("PLATFORM_" + "ALLOWED", "COMPAT_" + "MACRO_ALLOW",
+                      "vol_" + "allow", "LINK_" + "ALLOW_SYMS"))),
+            ("无放行参数（" + "--" + "allowlist/" + "--" + "baseline 等）",
+             not any(x in open(__file__, encoding="utf-8").read()
+                     for x in ("--" + "allowlist", "--" + "baseline"))),
+            ("违规总体必须 FAIL", results.summary() != 0),
+        ]
+        bad = [n for n, ok in cases if not ok]
+        for n, ok in cases:
+            print("  %-58s %s" % (n, "PASS" if ok else "FAIL"))
+        print("\n[probe_std_deps selftest] 头文件 %d；PASS %d/%d"
+              % (len(headers), len(cases) - len(bad), len(cases)))
+        return 0 if not bad else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", default=None, help="仓库根或 src 目录")
@@ -719,7 +686,12 @@ def main():
                     help="跳过 S11 逐头自足性检查（默认执行）")
     ap.add_argument("--no-single-order", action="store_true",
                     help="跳过 S12 原子单序/去 volatile 政策检查（默认执行）")
+    ap.add_argument("--selftest", action="store_true",
+                    help="合成树自检：违规必须 FAIL、无放行名单")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     here = os.path.dirname(os.path.abspath(__file__))
     repo = args.repo or os.path.join(here, "..")
