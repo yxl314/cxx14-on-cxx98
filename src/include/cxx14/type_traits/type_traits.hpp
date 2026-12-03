@@ -116,7 +116,10 @@
  * （该头自 P6b 起已 include compiler.hpp，不再是零 include 头）；本头不再
  * 复制一份拼接宏。 */
 #include <cxx14/type_traits/detail/variadic_pp_include.hpp>
+<<<<<<< HEAD
 #include <cxx14/detail/type_traits/traits_minimal_include.hpp>
+=======
+>>>>>>> fcd562c (收口跨模块公开面 detail 引用)
 
 namespace cxx14
 {
@@ -1351,7 +1354,6 @@ namespace detail
 struct none
 {
 };
-
 template <typename A, typename B, bool = is_void<A>::value && is_void<B>::value>
 struct common_type2_impl
 {
@@ -1613,6 +1615,11 @@ struct is_convertible_impl<From, To, 3> : true_type
 {
 };
 } // namespace detail
+
+/* owner 内部契约：common_type/is_constructible 的尾随占位类型需跨模块共用
+ * （chrono 的 common_type 偏特化要匹配 type_traits 自动补齐的 none）。
+ * 以 cxx14::none 显式公开为内部契约；实体仍是 detail::none，ABI/语义不变。 */
+using detail::none;
 
 /* is_convertible<From, To>：From 能否隐式转换为 To。
  *

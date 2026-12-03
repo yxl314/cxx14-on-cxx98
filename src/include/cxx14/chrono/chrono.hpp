@@ -1012,7 +1012,7 @@ namespace chrono
 	   typename _Rep2, typename _Period2>
     struct common_type<chrono::duration<_Rep1, _Period1>,
 		       chrono::duration<_Rep2, _Period2>,
-		       detail::none, detail::none, detail::none>
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none>
     {
       typedef typename chrono::__duration_common_type<
 	chrono::duration<_Rep1, _Period1>,
@@ -1022,7 +1022,7 @@ namespace chrono
   template<typename _Clock, typename _Dur1, typename _Dur2>
     struct common_type<chrono::time_point<_Clock, _Dur1>,
 		       chrono::time_point<_Clock, _Dur2>,
-		       detail::none, detail::none, detail::none>
+		       ::cxx14::none, ::cxx14::none, ::cxx14::none>
     {
       typedef typename chrono::__timepoint_common_type<
 	_Clock, _Dur1, _Dur2>::type type;

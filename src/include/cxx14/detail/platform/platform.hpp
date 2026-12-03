@@ -60,6 +60,9 @@
 #include <cxx14/detail/platform/compiler/atomic_backend.hpp>
 #include <cxx14/detail/platform/compiler/atomic_raw.hpp>
 
+/* support 层由平台 facade 统一带入：模块头不得直接 include support/。 */
+#include <cxx14/detail/platform/support/traits_minimal.hpp>
+
 namespace cxx14
 {
 namespace detail

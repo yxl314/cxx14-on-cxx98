@@ -1354,7 +1354,7 @@ inline void
 sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   cxx14::__sort(__first, __last, __comp);
 }
 
@@ -1395,7 +1395,7 @@ partial_sort(_RandomAccessIterator __first, _RandomAccessIterator __middle,
 	     _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   cxx14::partial_sort(__first, __middle, __last, __comp);
 }
 
@@ -1430,7 +1430,7 @@ partial_sort_copy(_InputIterator __first, _InputIterator __last,
 		  _RandomAccessIterator __result_last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__partial_sort_copy(__first, __last, __result_first,
 				    __result_last, __comp);
 }
@@ -1462,7 +1462,7 @@ nth_element(_RandomAccessIterator __first, _RandomAccessIterator __nth,
 	    _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   cxx14::__introselect(__first, __nth, __last, __comp);
 }
 
@@ -1477,7 +1477,7 @@ _ForwardIterator
 is_sorted_until(_ForwardIterator __first, _ForwardIterator __last)
 {
   typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__is_sorted_until(__first, __last, __comp);
 }
 
@@ -1595,7 +1595,7 @@ __inplace_merge(_BidirectionalIterator __first,
 {
   typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
   cxx14::__inplace_merge(__first, __middle, __last,
-			 detail::container::less<_ValueType>());
+			 ::cxx14::container::less<_ValueType>());
 }
 
 template<typename _BidirectionalIterator>
@@ -1668,7 +1668,7 @@ void
 __stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  cxx14::__stable_sort(__first, __last, detail::container::less<_ValueType>());
+  cxx14::__stable_sort(__first, __last, ::cxx14::container::less<_ValueType>());
 }
 
 template<typename _RandomAccessIterator, typename _Compare>
@@ -1728,7 +1728,7 @@ inline _RandomAccessIterator
 is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__is_heap_until(__first, __last, __comp);
 }
 
@@ -1778,7 +1778,7 @@ merge(_InputIterator1 __first1, _InputIterator1 __last1,
       _OutputIterator __result)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp);
 }
 
@@ -1845,7 +1845,7 @@ includes(_InputIterator1 __first1, _InputIterator1 __last1,
 	 _InputIterator2 __first2, _InputIterator2 __last2)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__includes(__first1, __last1, __first2, __last2, __comp);
 }
 
@@ -1884,7 +1884,7 @@ set_union(_InputIterator1 __first1, _InputIterator1 __last1,
 	  _OutputIterator __result)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__set_union(__first1, __last1, __first2, __last2,
 			    __result, __comp);
 }
@@ -1923,7 +1923,7 @@ set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
 		 _OutputIterator __result)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__set_intersection(__first1, __last1, __first2, __last2,
 				   __result, __comp);
 }
@@ -1962,7 +1962,7 @@ set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 	       _OutputIterator __result)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__set_difference(__first1, __last1, __first2, __last2,
 				 __result, __comp);
 }
@@ -2001,7 +2001,7 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 			 _OutputIterator __result)
 {
   typedef typename iterator_traits<_InputIterator1>::value_type _ValueType1;
-  detail::container::less<_ValueType1> __comp;
+  ::cxx14::container::less<_ValueType1> __comp;
   return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
 					   __last2, __result, __comp);
 }
@@ -2073,7 +2073,7 @@ pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__minmax_element(__first, __last, __comp);
 }
 
@@ -2177,7 +2177,7 @@ next_permutation(_BidirectionalIterator __first,
 		 _BidirectionalIterator __last)
 {
   typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__next_permutation(__first, __last, __comp);
 }
 
@@ -2224,7 +2224,7 @@ prev_permutation(_BidirectionalIterator __first,
 		 _BidirectionalIterator __last)
 {
   typedef typename iterator_traits<_BidirectionalIterator>::value_type _ValueType;
-  detail::container::less<_ValueType> __comp;
+  ::cxx14::container::less<_ValueType> __comp;
   return cxx14::__prev_permutation(__first, __last, __comp);
 }
 

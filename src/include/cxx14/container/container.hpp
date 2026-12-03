@@ -62,4 +62,28 @@
 #include <cxx14/container/queue.hpp>
 #include <cxx14/container/priority_queue.hpp>
 
+// ---------------------------------------------------------------------------
+// owner 内部契约（非 std 公共 API；跨模块只允许经本聚合头使用这些名字）
+//
+// 以下实体仍定义在 detail/container/**（容器内部实现）；为消除其他模块对
+// detail 名字的跨模块引用，在 owner 聚合头中显式公开为 `cxx14::container::*`
+// 内部契约。全部为 using-declaration，绑定同一实体：ABI/布局/语义不变。
+// ---------------------------------------------------------------------------
+namespace cxx14
+{
+namespace container
+{
+
+using detail::container::allocator;
+using detail::container::__gnu_cxx::new_allocator;
+using detail::container::__alloc_rebind;
+using detail::container::__alloc_traits;
+using detail::container::__alloc_rebind_traits;
+using detail::container::less;
+using detail::container::__hash_base;
+using detail::container::_Hash_impl;
+
+} // namespace container
+} // namespace cxx14
+
 #endif // _CXX14_CONTAINER_HPP

@@ -17,6 +17,7 @@
 
 用法：
   python3 src/tools/guards/config_check.py [--repo REPO] [--gate] [--print-audit]
+  python3 src/tools/guards/config_check.py --selftest
 
 退出码：0 = 全部通过；1 = 有不一致；2 = 环境/用法错误。
 """
@@ -27,7 +28,10 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -625,15 +629,97 @@ class Checker(object):
         return 0
 
 
+def _run_self(repo):
+    """以真实 CLI 方式运行自身，返回 (rc, merged_output)。"""
+    proc = subprocess.run(
+        [sys.executable, os.path.abspath(__file__), "--repo", repo, "--gate"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+    return proc.returncode, proc.stdout.decode("utf-8", "replace")
+
+
+def _link_or_copy(src, dst):
+    """临时合成树优先 symlink；无权限平台退回复制。"""
+    if os.path.isdir(src):
+        try:
+            os.symlink(src, dst, target_is_directory=True)
+            return
+        except (OSError, NotImplementedError):
+            shutil.copytree(src, dst)
+    else:
+        try:
+            os.symlink(src, dst)
+            return
+        except (OSError, NotImplementedError):
+            shutil.copy2(src, dst)
+
+
+def selftest():
+    """真实合成树自检：合法临时树必须 PASS，注入不一致必须 FAIL。
+
+    * 正例：临时仓库的 config 复制自当前仓库，src/docs 链接当前树；
+    * 反例：篡改临时树清单头文件计数后，config_check 必须 rc=1 且报不一致。
+    不读取当前仓库的盘点结果作为放行依据；正/反例均走真实 CLI 路径。
+    """
+    checks = []
+    tmp = tempfile.mkdtemp(prefix="config-check-selftest-")
+    try:
+        os.makedirs(os.path.join(tmp, "config"))
+        shutil.copytree(os.path.join(DEFAULT_REPO, "config"),
+                        os.path.join(tmp, "config"), dirs_exist_ok=True)
+        os.makedirs(os.path.join(tmp, "src"))
+        _link_or_copy(os.path.join(DEFAULT_REPO, "src", "include"),
+                      os.path.join(tmp, "src", "include"))
+        _link_or_copy(os.path.join(DEFAULT_REPO, "src", "tools"),
+                      os.path.join(tmp, "src", "tools"))
+        _link_or_copy(os.path.join(DEFAULT_REPO, "src", "tests"),
+                      os.path.join(tmp, "src", "tests"))
+        _link_or_copy(os.path.join(DEFAULT_REPO, "src", "CMakeLists.txt"),
+                      os.path.join(tmp, "src", "CMakeLists.txt"))
+        _link_or_copy(os.path.join(DEFAULT_REPO, "docs"),
+                      os.path.join(tmp, "docs"))
+        rc, out = _run_self(tmp)
+        checks.append(("合法合成树必须 PASS",
+                       rc == 0 and "[config_check] PASS" in out,
+                       "rc=%s" % rc))
+        inv_path = os.path.join(tmp, "config", "violations_inventory.json")
+        inv = json.load(open(inv_path, encoding="utf-8"))
+        inv["counts"]["theory"]["headers_total"] = int(
+            inv["counts"]["theory"]["headers_total"]) + 1
+        json.dump(inv, open(inv_path, "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
+        rc, out = _run_self(tmp)
+        checks.append(("清单不一致必须 FAIL",
+                       rc == 1 and "[config_check] FAIL" in out
+                       and "清单头文件总数与磁盘一致" in out,
+                       "rc=%s" % rc))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        print("SELFTEST FAIL: %d/%d 失败" % (len(failed), len(checks)))
+        for name, _ok, detail in failed:
+            print("  - %s（%s）" % (name, detail))
+        return 1
+    print("SELFTEST PASS: %d/%d 用例通过（合法合成树 PASS / 注入不一致 FAIL）"
+          % (len(checks), len(checks)))
+    return 0
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description="防底层穿透配置校验（基线，不实现门禁）")
     ap.add_argument("--repo", default=DEFAULT_REPO,
                     help="仓库根（默认从脚本位置上溯三级）")
     ap.add_argument("--gate", action="store_true",
                     help="门禁模式：存在不一致 exit 1（默认行为相同）")
+    ap.add_argument("--selftest", action="store_true",
+                    help="运行合成树正例/反例自检")
     ap.add_argument("--print-audit", action="store_true",
                     help="额外打印静态审计计数/违规清单")
     args = ap.parse_args(argv)
+    if args.selftest:
+        return selftest()
     repo = os.path.abspath(args.repo)
     if not os.path.isdir(os.path.join(repo, "src", "include", "cxx14")):
         print("[config_check] ERROR：repo 下找不到 src/include/cxx14：%s" % repo,

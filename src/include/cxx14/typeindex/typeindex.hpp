@@ -74,7 +74,7 @@ namespace cxx14
       ::std::size_t __len = 0;
       while (__n[__len] != '\0')
         ++__len;
-      return detail::container::_Hash_impl::hash(__n, __len);
+      return ::cxx14::container::_Hash_impl::hash(__n, __len);
 #endif
     }
 

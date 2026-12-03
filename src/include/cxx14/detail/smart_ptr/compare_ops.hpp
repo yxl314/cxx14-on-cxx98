@@ -17,6 +17,8 @@
 #include <functional>
 
 #include <cxx14/type_traits/type_traits.hpp>
+// smart_ptr 私有实现需要唯一实现的 cxx14::addressof（叶子头，无反向依赖）：
+#include <cxx14/detail/iterator/addressof.hpp>
 
 namespace cxx14
 {

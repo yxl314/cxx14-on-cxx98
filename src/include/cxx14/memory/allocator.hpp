@@ -13,6 +13,9 @@
 //
 // 命名空间与转发方案：
 //   - 实体仍定义在 cxx14::detail::container（容器源码继续用限定名，行为不变）；
+//   - 跨模块公开面经 container 聚合头的 owner 内部契约
+//     `cxx14::container::{allocator,new_allocator,__alloc_rebind,...}` 转发
+//     （using-declaration 绑定同一实体，ABI/布局不变）；
 //   - 公开面 `cxx14::allocator`/`new_allocator`/`__alloc_rebind`/`__alloc_traits`
 //     用 using-declaration 暴露（同一实体，不是复制）；
 //   - 完整版 `cxx14::allocator_traits` 定义在 detail/memory/allocator_traits.hpp
@@ -42,11 +45,11 @@ namespace cxx14
 // ---------------------------------------------------------------------------
 namespace memory
 {
-using detail::container::allocator;
-using detail::container::__gnu_cxx::new_allocator;
-using detail::container::__alloc_rebind;
-using detail::container::__alloc_traits;
-using detail::container::__alloc_rebind_traits;
+using ::cxx14::container::allocator;
+using ::cxx14::container::new_allocator;
+using ::cxx14::container::__alloc_rebind;
+using ::cxx14::container::__alloc_traits;
+using ::cxx14::container::__alloc_rebind_traits;
 using detail::memory::allocator_traits;
 using detail::memory::allocator_arg_t;
 using detail::memory::allocator_arg;
@@ -62,11 +65,11 @@ using detail::memory::uses_allocator;
 // 暴露顶层名字，不再按 _CXX14_EXT_SHIM_HPP 条件转发（历史含序歧义已删除）。
 // 两种 include 顺序下 cxx14::allocator / allocator_traits 都是同一类型。
 // ---------------------------------------------------------------------------
-using detail::container::allocator;
-using detail::container::__gnu_cxx::new_allocator;
-using detail::container::__alloc_rebind;
-using detail::container::__alloc_traits;
-using detail::container::__alloc_rebind_traits;
+using ::cxx14::container::allocator;
+using ::cxx14::container::new_allocator;
+using ::cxx14::container::__alloc_rebind;
+using ::cxx14::container::__alloc_traits;
+using ::cxx14::container::__alloc_rebind_traits;
 using detail::memory::allocator_traits;
 using detail::memory::allocator_arg_t;
 using detail::memory::allocator_arg;

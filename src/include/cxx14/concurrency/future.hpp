@@ -313,7 +313,7 @@ namespace detail
 
 // __decay_arg（含 tag<X> 归一）已收进 detail/callable_store.hpp（D1 统一）。
 // GCC: template<typename _Fn, typename... _Args>
-//       using __async_result_of = ::cxx14::detail::functional::result_of<decay<_Fn>(decay<_Args>...)>::type;
+//       using __async_result_of = ::cxx14::functional_contract::result_of<decay<_Fn>(decay<_Args>...)>::type;
 // C++98：以 typelist 编码参数包，0~8 元特化。
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 /* GCC 4.4 对“带默认 bool 的偏特化基类 + 嵌套 typelist”会误实例化
@@ -322,11 +322,11 @@ namespace detail
 template <typename _Fn, typename _Signature>
 struct __async_result_base
 {
-  typedef typename ::cxx14::detail::functional::result_of<_Signature>::type type;
+  typedef typename ::cxx14::functional_contract::result_of<_Signature>::type type;
 };
 #else
 template <typename _Fn, typename _Signature,
-          bool = ::cxx14::detail::functional::_Weak_has<
+          bool = ::cxx14::functional_contract::_Weak_has<
               typename decay<_Fn>::type>::value>
 struct __async_result_base
 {
@@ -335,7 +335,7 @@ struct __async_result_base
 template <typename _Fn, typename _Signature>
 struct __async_result_base<_Fn, _Signature, true>
 {
-  typedef typename ::cxx14::detail::functional::result_of<_Signature>::type type;
+  typedef typename ::cxx14::functional_contract::result_of<_Signature>::type type;
 };
 #endif
 
@@ -639,7 +639,7 @@ struct __future_base
 
   private:
     _Ptr_type _M_result;
-    detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED<> _M_status;
+    ::cxx14::atomic_contract::CXX14_ATOMIC_FUTEX_UNSIGNED<> _M_status;
     atomic_flag _M_retrieved;
     once_flag _M_once;
 

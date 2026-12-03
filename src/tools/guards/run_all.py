@@ -15,12 +15,12 @@
     src/tools/cpd_guard.py                 --gate
     src/tools/guards/module_guard.py       --gate
     src/tools/guards/raw_guard.py          --gate
+    src/tools/guards/module_api_guard.py   --gate
     src/tools/guards/config_check.py       --gate（配置盘点/零白名单一致性）
     src/tools/check_layout.py              --repo <repo>/src
-    另外：src/tools/**/*_guard.py 中尚未列入固定清单的门禁脚本（例如
-    module_api_guard.py）会被自动发现并纳入。module_api_guard 属于必纳入的
-    自动门禁：脚本缺失、缺工具、未验证一律 FAIL，不能 N/A PASS。纳入的门禁
-    同样零容忍，必须有明确 PASS 摘要，否则判 FAIL（不静默当 PASS）。
+    另外：src/tools/**/*_guard.py 中尚未列入固定清单的门禁脚本会被自动发现并
+    纳入；纳入后同样零容忍，必须有明确 PASS 摘要，否则判 FAIL（不静默当 PASS）。
+    固定门禁脚本缺失必须 FAIL，不允许被“自动发现未命中”静默跳过。
 
 零容忍口径（无 allow/baseline/skip 参数，本文件也不读取任何豁免文件）
     * 任一门禁非 0 退出：FAIL；
@@ -196,7 +196,7 @@ def parse_discovered_guard(out):
 
 
 # ---------------------------------------------------------------------------
-# 门禁清单：固定 8 项 + 自动发现其它 *_guard.py（module_api_guard 必纳入）
+# 门禁清单：固定 9 项 + 自动发现其它 *_guard.py
 # ---------------------------------------------------------------------------
 def _gate(name, script_rel, repo_kind, parser, gate_args=None,
           selftest_args=None):
@@ -225,29 +225,16 @@ REQUIRED_GATES = [
           parse_summary_guard, ["--gate"], ["--selftest"]),
     _gate("raw_guard", "tools/guards/raw_guard.py", "root",
           parse_summary_guard, ["--gate"], ["--selftest"]),
+    _gate("module_api_guard", "tools/guards/module_api_guard.py", "root",
+          parse_summary_guard, ["--gate"], ["--selftest"]),
     # config_check：配置盘点/零白名单一致性（--gate；repo 根传参）。
-    # 任何不一致即 FAIL，不能因“整改期工具”被排除或 N/A 放行。
+    # 固定必跑；不一致即 FAIL；提供真实合成树 --selftest。
     _gate("config_check", "tools/guards/config_check.py", "root",
-          parse_config_check, ["--gate"], None),
-    # check_layout 没有 --gate（默认即门禁）也没有 --selftest，按正确参数调用。
+          parse_config_check, ["--gate"], ["--selftest"]),
+    # check_layout 没有 --gate（默认即门禁），但提供 --selftest。
     _gate("check_layout", "tools/check_layout.py", "src",
-          parse_check_layout, [], None),
+          parse_check_layout, [], ["--selftest"]),
 ]
-
-# 必纳入的自动发现门禁：存在则自动发现；缺失也必须补 FAIL 记录（不能 N/A PASS）。
-REQUIRED_AUTO_GATES = [
-    {
-        "name": "module_api_guard",
-        "script": "tools/guards/module_api_guard.py",
-        "repo_kind": "root",
-        "gate_args": ["--gate"],
-        "selftest_args": ["--selftest"],
-        "parser": parse_discovered_guard,
-        "required": False,
-        "auto": True,
-    },
-]
-
 
 def discover_extra_gates(src_root):
     """自动发现固定清单之外的 *_guard.py（含 module_api_guard.py）。
@@ -281,19 +268,6 @@ def discover_extra_gates(src_root):
                 "required": False,
                 "auto": True,
             })
-    return extras
-
-
-def ensure_required_auto_gates(extras):
-    """必纳入自动门禁缺失时补一个“缺脚本”条目：缺失=FAIL，绝不静默或 N/A PASS。
-
-    脚本存在性由 evaluate_gate/evaluate_selftest 统一判定，这里只负责登记。
-    """
-    names = set(spec["name"] for spec in extras)
-    for spec in REQUIRED_AUTO_GATES:
-        if spec["name"] in names:
-            continue
-        extras.append(dict(spec))
     return extras
 
 
@@ -525,7 +499,7 @@ def run_runner_selftests(src_root, repo_root):
             "status=%s rc=%s 不一致=%s reason=%s"
             % (res["status"], res["rc"], res["violations"], res["reason"])))
 
-        # B) 缺脚本注入：config_check 脚本不存在 -> FAIL（不是 N/A/PASS）
+        # B) 缺脚本注入：config_check 脚本不存在 -> FAIL（不当作通过）
         fake_src = os.path.join(tmp, "fake-src")
         os.makedirs(fake_src)
         res = evaluate_gate(config_spec, fake_src, bad_repo)
@@ -653,15 +627,14 @@ def execute_all(specs, src_root, repo_root, mode):
             print("")
             print("-" * 72)
             print("[%d/%d] %s" % (i, total, spec["name"]))
-            print("  状态：N/A（该门禁未提供 --selftest 接口，不参与自检聚合；"
-                  "N/A 不计 PASS，配置类失败路径由运行器负向自检覆盖）")
+            print("  状态：FAIL（该门禁未提供 --selftest 接口，无法确认自检）")
             results.append({
                 "name": spec["name"],
                 "script": os.path.relpath(
                     os.path.join(src_root, spec["script"]), repo_root),
                 "auto": bool(spec.get("auto")),
-                "status": "N/A",
-                "reason": "无 --selftest 接口",
+                "status": "FAIL",
+                "reason": "未提供 --selftest 接口（无法确认，按 FAIL 处理）",
                 "rc": None,
                 "violations": None,
                 "parts": [],
@@ -693,26 +666,23 @@ def summarize(results, mode, extras, notes, runner_checks=None):
         stats = format_parts(result["parts"]) if mode != "selftest" else ""
         print("  %-22s %-5s %-22s %s" % (
             result["name"], result["status"], stats,
-            "" if result["status"] in ("PASS", "N/A") else result["reason"]))
+            "" if result["status"] == "PASS" else result["reason"]))
     if mode != "selftest":
         for note in notes:
             print("  说明：%s" % note)
         if extras:
             print("  自动纳入：%s" % "、".join(e["name"] for e in extras))
     parsed = [r for r in results if r["violations"] is not None]
-    unknown = [r for r in results if r["status"] != "N/A"
-               and r["violations"] is None and mode != "selftest"]
+    unknown = [r for r in results if r["violations"] is None
+               and mode != "selftest"]
     fail_count = len([r for r in results if r["status"] == "FAIL"])
     pass_count = len([r for r in results if r["status"] == "PASS"])
-    na_count = len([r for r in results if r["status"] == "N/A"])
     if mode == "selftest":
         checks = list(runner_checks or [])
         check_failed = [c for c in checks if not c[1]]
-        print("  合计：PASS %d / FAIL %d / N/A %d；运行器负向自检 %d/%d" % (
-            pass_count, fail_count, na_count,
+        print("  合计：PASS %d / FAIL %d；运行器负向自检 %d/%d" % (
+            pass_count, fail_count,
             len(checks) - len(check_failed), len(checks)))
-        print("  说明：N/A 表示该门禁未提供 --selftest 接口，不计作 PASS；"
-              "config_check 的失败路径由运行器负向自检覆盖")
         for name, _ok, detail in check_failed:
             print("  负向自检失败：%s（%s）" % (name, detail))
         ok = fail_count == 0 and not check_failed
@@ -761,13 +731,12 @@ def main(argv=None):
               % (args.repo or DEFAULT_REPO))
         return 2
 
-    extras = ensure_required_auto_gates(discover_extra_gates(src_root))
+    extras = discover_extra_gates(src_root)
     specs = list(REQUIRED_GATES) + extras
     notes = [
-        "固定门禁 %d 项 + 自动纳入 %d 项；本运行器不接受任何放行参数"
+        "固定门禁 %d 项（缺失即 FAIL）+ 自动纳入 %d 项；"
+        "本运行器不接受任何放行参数，也不把未自检门禁当 PASS"
         % (len(REQUIRED_GATES), len(extras)),
-        "module_api_guard 为必纳入自动门禁：脚本缺失/缺工具/无法确认均 FAIL，"
-        "不 N/A、不当 PASS",
     ]
 
     mode = "selftest" if args.selftest else "gates"

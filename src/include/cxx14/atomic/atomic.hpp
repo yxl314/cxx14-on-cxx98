@@ -2237,4 +2237,27 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
  * guard 已生效，不会形成递归展开。 */
 #include <cxx14/detail/atomic/atomic_futex.hpp>
 
+/* -------------------------------------------------------------------------
+ * owner 内部契约（非 std 公共 API；跨模块只允许经 atomic 聚合头使用）
+ *
+ * smart_ptr 的引用计数原语与 future 的 futex 状态类型仍需跨模块复用；
+ * 这里经 using-declaration 公开为 `cxx14::atomic_contract::*` 内部契约。
+ * 绑定同一实体，ABI/布局/语义不变。
+ * ------------------------------------------------------------------------- */
+namespace cxx14
+{
+namespace atomic_contract
+{
+
+using detail::atomic_ref_add;
+using detail::atomic_ref_exchange_add;
+using detail::atomic_ref_fence_acq_rel;
+using detail::atomic_ref_load_relaxed;
+using detail::atomic_ref_compare_exchange;
+using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED;
+using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
+
+} // namespace atomic_contract
+} // namespace cxx14
+
 #endif // CXX14_ATOMIC_HPP

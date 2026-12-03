@@ -61,7 +61,7 @@
 //   std::system_error / __throw_system_error  ->  cxx14::system_error / __throw_system_error
 //   _GLIBCXX_USE_NANOSLEEP / SCHED_YIELD      ->  平台探测宏（POSIX 恒有 nanosleep）
 //   thread_local / std::hash<thread::id>      ->  C++98 无 thread_local，不提供；
-//                                                  hash 特化基于 detail::container::_Hash_impl
+//                                                  hash 特化基于 ::cxx14::container::_Hash_impl
 //
 // 保留：`thread`/`id`/`this_thread` 的类名、成员名（`_M_id`、`_State`、
 // `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state_from`、`_M_thread`）、
@@ -367,7 +367,7 @@ using detail::concurrency::native_time_t;
   /// hash specialization for thread::id（GCC: std::hash<thread::id>）。
   template<>
     struct hash<thread::id>
-    : public detail::container::__hash_base< ::std::size_t, thread::id>
+    : public ::cxx14::container::__hash_base< ::std::size_t, thread::id>
     {
       ::std::size_t
       operator()(const thread::id& __id) const noexcept

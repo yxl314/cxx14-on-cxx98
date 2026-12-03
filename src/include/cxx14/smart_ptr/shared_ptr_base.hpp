@@ -303,7 +303,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       void
       _M_add_ref_copy()
-      { ::cxx14::detail::atomic_ref_add(&_M_use_count, 1); }
+      { ::cxx14::atomic_contract::atomic_ref_add(&_M_use_count, 1); }
   
       void
       _M_add_ref_lock();
@@ -316,7 +316,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       {
         // Be race-detector-friendly.  For more info see bits/c++config.
         CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_use_count);
-	if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, -1) == 1)
+	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_use_count, -1) == 1)
 	  {
             CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_use_count);
 	    _M_dispose();
@@ -326,7 +326,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	    // See http://gcc.gnu.org/ml/libstdc++/2005-11/msg00136.html
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
-		::cxx14::detail::atomic_ref_fence_acq_rel();
+		::cxx14::atomic_contract::atomic_ref_fence_acq_rel();
 	      }
 
             // Be race-detector-friendly.  For more info see bits/c++config.
@@ -342,21 +342,21 @@ CXX14_BEGIN_NAMESPACE_VERSION
   
       void
       _M_weak_add_ref() 
-      { ::cxx14::detail::atomic_ref_add(&_M_weak_count, 1); }
+      { ::cxx14::atomic_contract::atomic_ref_add(&_M_weak_count, 1); }
 
       void
       _M_weak_release() 
       {
         // Be race-detector-friendly. For more info see bits/c++config.
         CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
-	if (::cxx14::detail::atomic_ref_exchange_add(&_M_weak_count, -1) == 1)
+	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_weak_count, -1) == 1)
 	  {
             CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
 	        // See _M_release(),
 	        // destroy() must observe results of dispose()
-		::cxx14::detail::atomic_ref_fence_acq_rel();
+		::cxx14::atomic_contract::atomic_ref_fence_acq_rel();
 	      }
 	    _M_destroy();
 	  }
@@ -367,7 +367,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       {
         // No memory barrier is used here so there is no synchronization
         // with other threads.
-        return ::cxx14::detail::atomic_ref_load_relaxed(&_M_use_count);
+        return ::cxx14::atomic_contract::atomic_ref_load_relaxed(&_M_use_count);
       }
 
     private:  
@@ -394,7 +394,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock()
     {
       ::cxx14::CXX14_ATOMIC_LOCK_GUARD< ::cxx14::spinlock > sentry(*this);
-      if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
+      if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
 	  __throw_bad_weak_ptr();
@@ -415,7 +415,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  // Replace the current counter value with the old value + 1, as
 	  // long as it's not changed meanwhile. 
 	}
-      while (!::cxx14::detail::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
+      while (!::cxx14::atomic_contract::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
     }
 
   template<>
@@ -435,7 +435,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock_nothrow()
     {
       ::cxx14::CXX14_ATOMIC_LOCK_GUARD< ::cxx14::spinlock > sentry(*this);
-      if (::cxx14::detail::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
+      if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_use_count, 1) == 0)
 	{
 	  _M_use_count = 0;
 	  return false;
@@ -457,7 +457,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  // Replace the current counter value with the old value + 1, as
 	  // long as it's not changed meanwhile.
 	}
-      while (!::cxx14::detail::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
+      while (!::cxx14::atomic_contract::atomic_ref_compare_exchange(&_M_use_count, __count, __count + 1));
       return true;
     }
 
@@ -646,7 +646,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	// _GLIBCXX_RESOLVE_LIB_DEFECTS
 	// 2400. shared_ptr's get_deleter() should use addressof()
         return __ti == typeid(_Deleter)
-	  ? ::cxx14::detail::container::__addressof(_M_impl._M_del())
+	  ? ::cxx14::addressof(_M_impl._M_del())
 	  : nullptr;
 #else
         // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
@@ -1647,12 +1647,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_S_raw_ptr(_Tp1* __ptr)
 	{ return __ptr; }
 
-      // GCC: static auto _S_raw_ptr(_Tp1 __ptr) -> decltype(::cxx14::detail::container::__addressof(*__ptr))
+      // GCC: static auto _S_raw_ptr(_Tp1 __ptr) -> decltype(::cxx14::addressof(*__ptr))
       // C++98 没有 decltype，用 fancy pointer 的 element_type 表示返回类型。
       template<typename _Tp1>
 	static typename _Tp1::element_type*
 	_S_raw_ptr(_Tp1 __ptr)
-	{ return ::cxx14::detail::container::__addressof(*__ptr); }
+	{ return ::cxx14::addressof(*__ptr); }
 
       template<typename _Tp1, _Lock_policy _Lp1> friend class __shared_ptr;
       template<typename _Tp1, _Lock_policy _Lp1> friend class __weak_ptr;

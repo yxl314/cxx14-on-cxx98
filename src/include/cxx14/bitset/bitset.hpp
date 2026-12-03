@@ -14,7 +14,7 @@
 //     （std::out_of_range/invalid_argument/overflow_error/logic_error 抛出）；
 //   - 流运算符使用宿主 C++98 iostream（本库不重写 iostream；GCC 原文的
 //     __catch/__cxxabiv1::__forced_unwind/__ios_base 内部设施替换为公共流接口）；
-//   - hash<bitset> 特化（C++11 分支）使用本库 detail::container::_Hash_impl
+//   - hash<bitset> 特化（C++11 分支）使用本库 ::cxx14::container::_Hash_impl
 //     （FNV-1a，等价 std::_Hash_impl::hash 的位置哈希）。
 // ===========================================================================
 //
@@ -1543,24 +1543,24 @@ struct __check_position<0>
 
 // ---------------------------------------------------------------------------
 // hash<bitset> 特化（GCC: bitset 尾部 C++11 分支，DR 1182）
-//   C++98 词汇替换：__hash_base → detail::container::__hash_base；
-//   std::_Hash_impl::hash → detail::container::_Hash_impl::hash（FNV-1a）。
+//   C++98 词汇替换：__hash_base → ::cxx14::container::__hash_base；
+//   std::_Hash_impl::hash → ::cxx14::container::_Hash_impl::hash（FNV-1a）。
 // ---------------------------------------------------------------------------
 template<size_t _Nb>
   struct hash< bitset<_Nb> >
-  : public detail::container::__hash_base< ::std::size_t, bitset<_Nb> >
+  : public ::cxx14::container::__hash_base< ::std::size_t, bitset<_Nb> >
   {
     ::std::size_t
     operator()(const bitset<_Nb>& __b) const
     {
       const ::std::size_t __clength = (_Nb + CHAR_BIT - 1) / CHAR_BIT;
-      return detail::container::_Hash_impl::hash(__b._M_getdata(), __clength);
+      return ::cxx14::container::_Hash_impl::hash(__b._M_getdata(), __clength);
     }
   };
 
 template<>
   struct hash< bitset<0> >
-  : public detail::container::__hash_base< ::std::size_t, bitset<0> >
+  : public ::cxx14::container::__hash_base< ::std::size_t, bitset<0> >
   {
     ::std::size_t
     operator()(const bitset<0>&) const

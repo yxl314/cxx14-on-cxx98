@@ -26,4 +26,21 @@
 #include <cxx14/functional/bind.hpp>
 #include <cxx14/functional/function.hpp>
 
+// ---------------------------------------------------------------------------
+// owner 内部契约（非 std 公共 API；跨模块只允许经本聚合头使用）
+// future/async 需要 C++98 版 result_of 与 weak-result 检测；它们定义在
+// detail/functional（不属于标准公开面），这里显式公开为内部契约，
+// 避免消费方直接引用 detail::functional::*。using-declaration 绑定同一实体。
+// ---------------------------------------------------------------------------
+namespace cxx14
+{
+namespace functional_contract
+{
+
+using detail::functional::result_of;
+using detail::functional::_Weak_has;
+
+} // namespace functional_contract
+} // namespace cxx14
+
 #endif // _CXX14_FUNCTIONAL_FUNCTIONAL_HPP
