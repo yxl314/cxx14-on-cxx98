@@ -1,116 +1,97 @@
-# ==========================================================================
-# smart_ptr 模块覆盖率例外登记（docs/test-spec.md §5.1 允许的结构性不可达 +
-# §5.3 臂并集口径下的 gcov 后端合并残臂）。每条：<头文件>:<行号>  原因
-# 分类统计见 reports/test-rewrite-smart_ptr.md §覆盖率。
-# ==========================================================================
+# smart_ptr 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 86 条。
 
-## shared_ptr.hpp
-# gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:575   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:580   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:586   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:589   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:663   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:709   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:713   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:756   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:764   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:772   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:780   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:788   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:810   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:819   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:828   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:837   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr.hpp:846   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-# 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:791   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:792   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:793   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:794   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:849   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:850   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:851   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:852   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-# 多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr.hpp:221   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr.hpp:461   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr.hpp:477   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr.hpp:500   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr.hpp:736   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
+## smart_ptr/shared_ptr.hpp
+cxx14/smart_ptr/shared_ptr.hpp:221  跨实例化正常边残臂（同一行不同模板实例化各有一套臂：本行该实例化只走了抛异常用例，正常返回边为 0；同语义其它实例化已覆盖正常路径，§5.3 臂并集口径）
+cxx14/smart_ptr/shared_ptr.hpp:461  call-site EH 边（-O0 -fexceptions 对可抛调用生成 landing-pad 边；正常返回路径已覆盖，非 fallthrough 臂恒 0，属 §5.1.1 已知 lcov --filter exception 未剔除的 call-site 异常边，基建 task-95 待办）
+cxx14/smart_ptr/shared_ptr.hpp:477  call-site EH 边（同上：operator!= 成员调用 landing-pad 边）
+cxx14/smart_ptr/shared_ptr.hpp:500  call-site EH 边（同上：operator< 成员调用 landing-pad 边）
+cxx14/smart_ptr/shared_ptr.hpp:575  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:580  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:586  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:589  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:663  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:709  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:713  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:736  call-site EH 边（同上：_M_weak_assign 调用 landing-pad 边）
+cxx14/smart_ptr/shared_ptr.hpp:756  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:764  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:772  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:780  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:788  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:791  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:792  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:793  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:794  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:810  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:819  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:828  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:837  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:846  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:849  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:850  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:851  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr.hpp:852  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
 
-## shared_ptr_atomic.hpp
-# gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:185   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:193   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:233   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:242   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-# 多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:262   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:290   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
+## smart_ptr/shared_ptr_atomic.hpp
+cxx14/smart_ptr/shared_ptr_atomic.hpp:185  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:193  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:233  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:242  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:262  call-site EH 边（atomic_compare_exchange_strong 的成员调用 landing-pad 边；正常路径已覆盖；同块另有 bad_alloc throw 边）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:290  call-site EH 边（atomic_compare_exchange_strong<void> 的 landing-pad 边；正常路径已覆盖）
 
-## shared_ptr_base.hpp
-# gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:1957   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2096   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2104   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2113   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2123   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2133   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2147   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2156   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2165   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2175   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2186   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-# 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:828   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:840   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:855   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:871   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:887   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:903   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:910   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:911   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:912   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:913   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1019   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1023   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1040   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-# 防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:298   防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:1407   防御性不可达（该函数体永不执行）
-# noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
-cxx14/smart_ptr/shared_ptr_base.hpp:400   noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
-cxx14/smart_ptr/shared_ptr_base.hpp:414   noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
-# delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:299   delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:540   delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:544   delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:785   delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-# 多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr_base.hpp:1239   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/shared_ptr_base.hpp:1285   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
+## smart_ptr/shared_ptr_base.hpp
+cxx14/smart_ptr/shared_ptr_base.hpp:298  防御性不可达（该函数体永不执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:299  delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
+cxx14/smart_ptr/shared_ptr_base.hpp:400  noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
+cxx14/smart_ptr/shared_ptr_base.hpp:414  noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
+cxx14/smart_ptr/shared_ptr_base.hpp:418  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）（_M_add_ref_lock 的 CAS 重试回边：内联克隆实例化臂恒 0）
+cxx14/smart_ptr/shared_ptr_base.hpp:540  delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
+cxx14/smart_ptr/shared_ptr_base.hpp:544  delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
+cxx14/smart_ptr/shared_ptr_base.hpp:785  delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
+cxx14/smart_ptr/shared_ptr_base.hpp:828  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:840  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:855  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:871  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:887  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:903  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:910  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:911  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:912  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:913  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:1019  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:1023  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:1040  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/shared_ptr_base.hpp:1239  跨实例化正常边残臂（同上：__shared_ptr 构造初始化器在抛异常实例化中正常边 0）
+cxx14/smart_ptr/shared_ptr_base.hpp:1285  call-site EH 边（同上：__shared_ptr 拷贝构造初始化器 landing-pad 边）
+cxx14/smart_ptr/shared_ptr_base.hpp:1407  防御性不可达（该函数体永不执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:1957  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2096  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2104  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2113  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2123  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2133  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2147  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2156  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2165  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2175  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_base.hpp:2186  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
 
-## unique_ptr.hpp
-# gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1214   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1226   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1237   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1248   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1261   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1275   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1290   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1306   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1323   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/unique_ptr.hpp:1334   gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-# 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/unique_ptr.hpp:1332   控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-# 防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/unique_ptr.hpp:737   防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/unique_ptr.hpp:1058   防御性不可达（该函数体永不执行）
-# assert 失败臂：前置条件由库语义保证，失败即未定义行为（防御性不可达）
-cxx14/smart_ptr/unique_ptr.hpp:674   assert 失败臂：前置条件由库语义保证，失败即未定义行为（防御性不可达）
-cxx14/smart_ptr/unique_ptr.hpp:980   assert 失败臂：前置条件由库语义保证，失败即未定义行为（防御性不可达）
-# 多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/unique_ptr.hpp:485   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
-cxx14/smart_ptr/unique_ptr.hpp:613   多 TU gcov 合并的位置索引残臂：同文件同行在不同 TU 的模板实例化分支数不同导致臂号错位（工具 gcov 后端按行内出现顺序编号；单 TU 原始数据该行各实例化分支均被执行，语义等价于 §5.3 臂并集口径）
+## smart_ptr/unique_ptr.hpp
+cxx14/smart_ptr/unique_ptr.hpp:485  call-site EH 边 + throw 边（unique_ptr _Unique_ptr_ops::is_nonnull 的调用/异常边；正常布尔路径在其它实例化已覆盖）
+cxx14/smart_ptr/unique_ptr.hpp:613  异常边 + 跨实例化正常边残臂（转换移动构造在“删除器拷贝抛异常”实例化中只走异常路径；正常路径在其它实例化已覆盖）
+cxx14/smart_ptr/unique_ptr.hpp:737  防御性不可达（该函数体永不执行）
+cxx14/smart_ptr/unique_ptr.hpp:1058  防御性不可达（该函数体永不执行）
+cxx14/smart_ptr/unique_ptr.hpp:1214  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1226  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1237  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1248  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1261  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1275  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1290  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1306  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1323  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:1332  控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
+cxx14/smart_ptr/unique_ptr.hpp:1334  gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）

@@ -1,51 +1,49 @@
-# functional 模块覆盖率例外登记（docs/test-spec.md §5.1，v1.1 工具口径）
-#
-# 语法：<相对 include 根的路径>:<行号>   # 原因
-# 只登记结构性/工具口径不可达，不登记"没写测试"的普通分支。
-# 本模块的例外全部属于三类：① 成员指针调用表达式的 EH edge（无局部清理
-# 的函数里该边永不记账，抛异常传播已用 throwing_target 用例真实验证）；
-# ② 堆存储 manager 的 new/delete 异常清理边（已用 big_throwing_copy 验证拷贝
-#   抛异常路径）；③ RTTI 编译开关下的防御性 switch default 与函数收尾行。
+# functional 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 38 条。
 
-# cxx14/functional/bind.hpp
-cxx14/functional/bind.hpp:3356   函数收尾行：返回临时量的异常清理 landing-pad 行，正常路径不落到该行（gcov 行映射）
+## functional/bind.hpp
+cxx14/functional/bind.hpp:3507  [C] cleanup landing-pad：-O0 --coverage 对“返回非平凡对象/异常清理”生成的合成边，仅异常展开时经过（正常返回路径已覆盖）（bind 返回 _Bind 对象的闭括号清理行）
 
-# cxx14/functional/function.hpp
-cxx14/functional/function.hpp:236   堆存储 manager 的 EH edge（new 拷贝构造抛异常才走；clone 抛异常已由 big_throwing_copy 用例验证）
-cxx14/functional/function.hpp:237   堆存储 manager 的 EH edge（new 拷贝构造抛异常才走）
-cxx14/functional/function.hpp:249   delete 的 EH edge（析构抛异常才走；实际析构不抛）
-cxx14/functional/function.hpp:257   防御性 switch default（只用 4 个内部操作码，default 不可达）
-cxx14/functional/function.hpp:281   防御性 switch default（-fno-rtti 时 __get_type_info 被条件编译剔除，default 兜底不可达）
-cxx14/functional/function.hpp:282   防御性 switch default 的 break（同上）
-cxx14/functional/function.hpp:331   堆存储 _M_init_functor 的 EH edge（new 拷贝构造抛异常才走；已由 big_throwing_copy 用例验证）
+## functional/function.hpp
+cxx14/functional/function.hpp:1327  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走；clone 抛异常已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 236）
+cxx14/functional/function.hpp:1328  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走）（-O0 重基线行号重映射，原登记行 237）
+cxx14/functional/function.hpp:1340  delete 的 EH edge（析构抛异常才走；实际析构不抛）（-O0 重基线行号重映射，原登记行 249）
+cxx14/functional/function.hpp:1348  防御性 switch default（只用 4 个内部操作码，default 不可达）（-O0 重基线行号重映射，原登记行 257）
+cxx14/functional/function.hpp:1372  防御性 switch default（-fno-rtti 时 __get_type_info 被条件编译剔除，default 兜底不可达）（-O0 重基线行号重映射，原登记行 281）
+cxx14/functional/function.hpp:1373  防御性 switch default（_Manager_operation 枚举全列举，default 仅为编译屏障；break 行不可达）
+cxx14/functional/function.hpp:1422  堆存储 _M_init_functor 的 EH edge（new 拷贝构造抛异常才走；已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 331）
 
-# cxx14/functional/invoke.hpp
-cxx14/functional/invoke.hpp:393   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:408   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:414   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:423   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:429   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:438   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:453   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:468   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:483   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:498   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:528   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:534   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:543   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:549   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:663   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:798   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:957   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:966   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:982   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/invoke.hpp:1041   成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）
+## functional/invoke.hpp
+cxx14/functional/invoke.hpp:402  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 393）
+cxx14/functional/invoke.hpp:408  call-site EH 边（成员指针调用表达式异常边；throwing_target 用例验证异常穿透）
+cxx14/functional/invoke.hpp:417  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 408）
+cxx14/functional/invoke.hpp:423  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 414）
+cxx14/functional/invoke.hpp:432  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 423）
+cxx14/functional/invoke.hpp:438  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 429）
+cxx14/functional/invoke.hpp:447  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 438）
+cxx14/functional/invoke.hpp:462  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 453）
+cxx14/functional/invoke.hpp:477  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 468）
+cxx14/functional/invoke.hpp:492  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 483）
+cxx14/functional/invoke.hpp:507  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 498）
+cxx14/functional/invoke.hpp:537  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 528）
+cxx14/functional/invoke.hpp:543  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 534）
+cxx14/functional/invoke.hpp:552  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 543）
+cxx14/functional/invoke.hpp:558  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 549）
+cxx14/functional/invoke.hpp:567  [C] cleanup landing-pad：-O0 --coverage 对“返回非平凡对象/异常清理”生成的合成边，仅异常展开时经过（正常返回路径已覆盖）（成员函数指针调用表达式的 call-site EH 边）
+cxx14/functional/invoke.hpp:672  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 663）
+cxx14/functional/invoke.hpp:807  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 798）
+cxx14/functional/invoke.hpp:966  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 957）
+cxx14/functional/invoke.hpp:975  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 966）
+cxx14/functional/invoke.hpp:983  call-site EH 边（成员指针调用表达式异常边；throwing_target 用例验证异常穿透）
+cxx14/functional/invoke.hpp:991  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 982）
+cxx14/functional/invoke.hpp:1050  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 1041）
 
-# cxx14/functional/mem_fn.hpp
-cxx14/functional/mem_fn.hpp:559   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:567   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:575   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:584   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:593   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:643   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
-cxx14/functional/mem_fn.hpp:854   成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+## functional/mem_fn.hpp
+cxx14/functional/mem_fn.hpp:559  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:567  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:575  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:584  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:593  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:643  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）
+cxx14/functional/mem_fn.hpp:854  成员指针调用表达式的 EH edge：同上（抛异常传播已由 throwing_target 用例验证）

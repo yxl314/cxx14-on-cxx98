@@ -1,56 +1,26 @@
-# container 模块覆盖率例外登记（关联/无序/adapters 半区，task-49 口径）
-#
-# 语法：<相对 include 根的路径>:<行号>   [原因]
-# 有效登记按文件行号从分母剔除；行被登记时该行全部分支一并剔除。
-#
-# 本半区（map/multimap/set/multiset/unordered_*/queue/priority_queue/stack）
-# 线条目 100%；分支残留均为结构性不可达/工具伪影，三类分布见文末。
-#
-# 说明 1（缺陷致死分支，已修复，0 条）：
-#   set/multiset/unordered_set/unordered_multiset 的
-#   `X(const tag<X>&, const allocator_type&)` 曾在判断分配器相等时误比较
-#   “刚用 __a 构造的空容器”（恒真），使 C++14 要求的“分配器不相等 → 逐元素
-#   O(n) 移动”分支成为死代码。BUG-TESTREWRITE-CONTAINER-001 已修复（比较源
-#   容器分配器：set/multiset 用 __x.get()._M_t.get_allocator()，unordered 用
-#   __x.get()._M_h.get_allocator()；红测 assoc_allocator_known_bug_test 已转绿），
-#   原登记 12 行已从本文件删除。
+# container 关联半区覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 17 条。
 
+## container/map.hpp
+cxx14/container/map.hpp:423  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）（_M_subscript_tag 的 key_comp 短路臂：多实例化臂并集残余）
 
-# 说明 2（cleanup landing-pad / 调用边伪影，12 行）：
-#   unordered_* 的 `begin(bkt)/end(bkt)/cbegin(bkt)/cend(bkt)` 是单行转调
-#   `_M_h.local_begin/local_end(__bkt)`；源码行没有任何条件表达式，gcov 在
-#   -O0 模板内联下记录了调用/析构 landing-pad 分支（BRDA block 0 branch 2/3
-#   恒 0），属结构性不可达的 cleanup 边，非真实语义分支。
+## container/unordered_map.hpp
+cxx14/container/unordered_map.hpp:669  [cleanup landing-pad：单行转调无源码条件（gcov 调用/析构边）]
+cxx14/container/unordered_map.hpp:673  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:677  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:681  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:686  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:691  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:839  [多实例 gcov 分支编号合并伪影（== 失败路径已覆盖）]
 
-cxx14/container/unordered_map.hpp:669   [cleanup landing-pad：单行转调无源码条件（gcov 调用/析构边）]
-cxx14/container/unordered_map.hpp:673   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:677   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:681   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:686   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:691   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:666   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:670   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:674   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:678   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:683   [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:688   [cleanup landing-pad：单行转调无源码条件]
-
-# 说明 3（多实例 gcov 分支编号合并伪影，5 行）：
-#   同一模板源码行在多个测试 TU/实例中的 gcov block/branch 编号不同，
-#   lcov 合并（BRDA 按 block,branch 取 max）后出现无对应真实条件的残留
-#   分支编号。对应逻辑条件的两向均已被用例覆盖：
-#     map.hpp:389         map<move-only 键>::operator[](tag) —— 尾部/中间/头部/
-#                         已存在键四种路径在 assoc_moveonly_test 覆盖；
-#     unordered_map.hpp:833 / unordered_multimap.hpp:769/776/778
-#                         operator== 的“大小不同 / 键缺失 / 映射值不同 /
-#                         多重性不同”四类失败路径在 unordered_contract_test
-#                         Comparisons 覆盖。
-
-cxx14/container/map.hpp:389   [多实例 gcov 分支编号合并伪影（条件两向已覆盖）]
-cxx14/container/unordered_map.hpp:833   [多实例 gcov 分支编号合并伪影（== 失败路径已覆盖）]
-cxx14/container/unordered_multimap.hpp:769   [多实例 gcov 分支编号合并伪影（== 多重性路径已覆盖）]
-cxx14/container/unordered_multimap.hpp:776   [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]
-cxx14/container/unordered_multimap.hpp:778   [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]
-
-# 结构性不可达分布：缺陷致死（防御）0（已修复移出）/ cleanup landing-pad 12 /
-#   多实例合并伪影 5 / 异常边 0（工具自动过滤，不计入分母）。
+## container/unordered_multimap.hpp
+cxx14/container/unordered_multimap.hpp:666  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:670  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:674  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:678  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:683  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:688  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:769  [多实例 gcov 分支编号合并伪影（== 多重性路径已覆盖）]
+cxx14/container/unordered_multimap.hpp:776  [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]
+cxx14/container/unordered_multimap.hpp:778  [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]

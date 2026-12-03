@@ -117,3 +117,24 @@ TEST(AssocKnownBug, UnorderedSetTagMoveUnequalAllocatorCopies)
   // 目标容器的初始 bucket 数组（≤ a few），故以 size 为界可区分两者。
   EXPECT_GE(after - before, 16);
 }
+
+/* -O0 覆盖率重基线（task-139）：unordered_multiset 的分配器扩展 tag 移动构造
+ * 在“分配器不相等”时的逐元素移动路径（insert_equal + 源容器 clear）从未被测
+ * （其余 set/multiset/unordered_set 已在上方用例覆盖）。 */
+TEST(AssocKnownBug, UnorderedMultisetTagMoveUnequalAllocatorCopies)
+{
+  typedef cxx14::unordered_multiset<int, cxx14::hash<int>, cxx14::equal_to<int>,
+                                    counted_alloc<int> >
+      UMS;
+  UMS src((UMS::allocator_type(1)));
+  for (int i = 0; i < 16; ++i)
+    src.insert(i % 8); // 多重集合：每值 2 个
+  long before = alloc_state::allocs;
+  UMS dst(cxx14::tag<UMS>(src), UMS::allocator_type(2));
+  long after = alloc_state::allocs;
+  EXPECT_EQ(dst.size(), 16u);
+  EXPECT_EQ(src.size(), 0u); // 不等分配器路径：源容器被清空
+  EXPECT_EQ(dst.get_allocator().id, 2);
+  EXPECT_EQ(dst.count(3), 2u);
+  EXPECT_GE(after - before, 16); // 逐元素移动至少 size 次节点分配
+}

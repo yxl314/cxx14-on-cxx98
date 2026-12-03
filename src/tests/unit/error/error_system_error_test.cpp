@@ -711,3 +711,18 @@ TEST(ErrorSystemError, MatchesStdOracle)
 			<< err_se_local_cases[i].name;
 	}
 }
+
+/* -O0 覆盖率重基线（task-139）暴露的 BUG-ERROR-009 修复缺口：
+ * `_System_error_category::equivalent(const error_code&, int)` 的
+ * `*this == __code.category() && __code.value() == __i` 中，**category 相同、
+ * value 不同** 时第二个操作数 false 方向从未被测（-O3 时该臂因行号偏移
+ * 被误当作 cleanup landing-pad 登记为不可达；-O0 下归属回真实条件分支）。
+ * C++14 [syserr.errcat.virtuals]/7 默认行为：类别相同且值相等才等价。 */
+TEST(ErrorSystemError, SystemCategoryEquivalentCodeValueMismatch)
+{
+	const cxx14::error_code system_enoent(ENOENT, cxx14::system_category());
+	EXPECT_FALSE(cxx14::system_category().equivalent(system_enoent, EACCES))
+		<< "同 category 不同 value 应不等价（第二个 && 操作数 false 方向）";
+	/* 对照：同 category 同 value 仍为 true */
+	EXPECT_TRUE(cxx14::system_category().equivalent(system_enoent, ENOENT));
+}

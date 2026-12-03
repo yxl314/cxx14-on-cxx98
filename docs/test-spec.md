@@ -163,7 +163,12 @@ STATIC 库并链接。
 
 ```bash
 # 1) 覆盖率构建（--coverage -O0 -g）
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON
+#    **覆盖率构建必须纯 -O0**：CMake 在 CXX14_ENABLE_COVERAGE=ON 时已把所有构建
+#    类型的优化旗标压平为 -O0（c7a7d59）。历史上曾因 Release 旗标（-O3）覆盖 -O0，
+#    导致 cleanup landing-pad/EH 边膨胀、行/分支归属偏移（container 序列半区
+#    branch 62.7% vs 纯 -O0 91.0%）；**历史 -O3 数字与据此登记的例外全部作废**，
+#    以 `reports/coverage-rebaseline-unified.md` 的 -O0 权威数字为准。
+cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j
 # 2) 跑测试产 .gcda（先公开矩阵，模块任务可只跑自己模块）
 ctest --test-dir build-cov -L cxx14_public

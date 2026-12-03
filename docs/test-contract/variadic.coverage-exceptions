@@ -1,46 +1,23 @@
-# variadic 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3 口径）
-# 语法：<相对 include 根的路径>:<行号>   [原因]
-#
-# 本模块公开头有两类"0 可执行行/结构性不可达"情况：
-# A) cxx14/variadic/typelist.hpp 是纯编译期元编程头（类型表算法全部是
-#    模板特化 + static const 常量，没有任何运行期可执行行）→ gcov 无数据是
-#    正确语义；其行为全部由测试 TU 的编译期断言覆盖（typelist/构造/宏测试），
-#    按"0 可执行行头文件"处理，不进 line/branch 分母：
-#      module-zero-executable-lines: 公开头 typelist.hpp 仅编译期元编程（无运行期可执行行），行为由编译期断言覆盖
-#
-# B) variadic.hpp 各元数 construct::apply/in_place 的 `new T(...)` /
-#    placement-new 语句：GCC -O0 --coverage 为 new-expression 生成 EH
-#    landing pad / call-site EH edge（只有 T 构造或 operator new 抛异常才走）。
-#    异常传播行为已由 bitset 式用例实际验证：
-#      - ArityExceptionPropagates（1~8 元逐档：ctor 抛 int 被 construct 原样透传）
-#      - CtorExceptionPropagates（0 元）
-#    但 gcov 的该 EH 记账边在异常真正抛出时也不计 taken（与 functional 模块
-#    同类工具记账局限），属结构性不可达分支，逐行登记：
-#
-# 0 元
-cxx14/variadic/variadic.hpp:186   [EH] apply() 的 new T() call-site EH edge（分配/构造抛异常才走；ArityExceptionPropagates 已验传播）
-cxx14/variadic/variadic.hpp:193   [EH] in_place() 的 placement-new EH edge（同上）
-# 1 元
-cxx14/variadic/variadic.hpp:212   [EH] apply(a1) 的 new T(a1) EH edge
-cxx14/variadic/variadic.hpp:217   [EH] in_place(storage,a1) 的 placement-new EH edge
-# 2 元
-cxx14/variadic/variadic.hpp:237   [EH] apply(a1,a2) 的 new T(a1,a2) EH edge
-cxx14/variadic/variadic.hpp:242   [EH] in_place(storage,a1,a2) 的 placement-new EH edge
-# 3 元
-cxx14/variadic/variadic.hpp:264   [EH] apply(a1..a3) 的 new T(a1..a3) EH edge
-cxx14/variadic/variadic.hpp:269   [EH] in_place(a1..a3) 的 placement-new EH edge
-# 4 元
-cxx14/variadic/variadic.hpp:293   [EH] apply(a1..a4) 的 new T(a1..a4) EH edge
-cxx14/variadic/variadic.hpp:299   [EH] in_place(a1..a4) 的 placement-new EH edge
-# 5 元
-cxx14/variadic/variadic.hpp:327   [EH] apply(a1..a5) 的 new T(a1..a5) EH edge
-cxx14/variadic/variadic.hpp:333   [EH] in_place(a1..a5) 的 placement-new EH edge
-# 6 元
-cxx14/variadic/variadic.hpp:362   [EH] apply(a1..a6) 的 new T(a1..a6) EH edge
-cxx14/variadic/variadic.hpp:368   [EH] in_place(a1..a6) 的 placement-new EH edge
-# 7 元
-cxx14/variadic/variadic.hpp:399   [EH] apply(a1..a7) 的 new T(a1..a7) EH edge
-cxx14/variadic/variadic.hpp:405   [EH] in_place(a1..a7) 的 placement-new EH edge
-# 8 元
-cxx14/variadic/variadic.hpp:438   [EH] apply(a1..a8) 的 new T(a1..a8) EH edge
-cxx14/variadic/variadic.hpp:445   [EH] in_place(a1..a8) 的 placement-new EH edge
+# variadic 模块覆盖率例外登记（docs/test-spec.md §5.1）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 18 条。
+
+## variadic/variadic.hpp
+cxx14/variadic/variadic.hpp:186  [EH] apply() 的 new T() call-site EH edge（分配/构造抛异常才走；ArityExceptionPropagates 已验传播）
+cxx14/variadic/variadic.hpp:193  [EH] in_place() 的 placement-new EH edge（同上）
+cxx14/variadic/variadic.hpp:212  [EH] apply(a1) 的 new T(a1) EH edge
+cxx14/variadic/variadic.hpp:217  [EH] in_place(storage,a1) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:237  [EH] apply(a1,a2) 的 new T(a1,a2) EH edge
+cxx14/variadic/variadic.hpp:242  [EH] in_place(storage,a1,a2) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:264  [EH] apply(a1..a3) 的 new T(a1..a3) EH edge
+cxx14/variadic/variadic.hpp:269  [EH] in_place(a1..a3) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:293  [EH] apply(a1..a4) 的 new T(a1..a4) EH edge
+cxx14/variadic/variadic.hpp:299  [EH] in_place(a1..a4) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:327  [EH] apply(a1..a5) 的 new T(a1..a5) EH edge
+cxx14/variadic/variadic.hpp:333  [EH] in_place(a1..a5) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:362  [EH] apply(a1..a6) 的 new T(a1..a6) EH edge
+cxx14/variadic/variadic.hpp:368  [EH] in_place(a1..a6) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:399  [EH] apply(a1..a7) 的 new T(a1..a7) EH edge
+cxx14/variadic/variadic.hpp:405  [EH] in_place(a1..a7) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:438  [EH] apply(a1..a8) 的 new T(a1..a8) EH edge
+cxx14/variadic/variadic.hpp:445  [EH] in_place(a1..a8) 的 placement-new EH edge

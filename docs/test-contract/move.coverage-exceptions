@@ -1,39 +1,16 @@
-# move 模块覆盖率例外登记（docs/test-spec.md §5.1 / v1.1 工具口径）
-#
-# 语法：<相对 include 根的路径>:<行号>   [原因]
-# 登记项从 line + branch 分母一起剔除；普通条件分支必须真测到，不得藏“懒得写测试”。
-#
-# 本模块登记 11 行，全部属于 gcov 结构性异常边/cleanup landing-pad（三类）：
-#   A) 放置构造/new/delete 表达式的 EH 清理块：-O0 --coverage 为每个可能抛异常
-#      的表达式生成恒 0 的异常清理臂。**异常传播语义本身已被真实用例覆盖**
-#      （src/tests/unit/move/exception_safety_test.cpp 的 steal/destroy/heap 违约
-#      注入 + exception_default_protocol_test.cpp 的类级 operator new / 抛异常
-#      拷贝构造/tag 构造注入），但“正常返回”路径下这些 EH 清理臂永不执行。
-#   B) 返回非平凡对象（rvalue<T>）的函数收尾 cleanup landing-pad：函数返回行/
-#      收尾行由 GCC 生成“返回对象拷贝抛异常才走”的清理分支，C++98 的返回值
-#      复制省略使它结构性不可达（与 error/functional/algorithm 模块同类登记）。
-#   C) 析构违约场景的 delete 清理边：delete 表达式为“析构抛异常”生成的 EH 臂。
-#      T 析构不抛是契约前提（C++98 15.5.1 之下也会终止）；该违约路径的
-#      “不二次 destroy / 不泄漏”兜底语义已由 ~rvalue、release、复制转移的
-#      destroy 注入用例真实验证（BUG-MOVE-003 回归），EH 臂本身不可在正常
-#      进程中执行（catch 块内 delete 时析构再抛会直接 std::terminate）。
-#
-# 说明：throw:true 异常边已由 lcov 的 --filter exception 过滤（见 coverage_report.py
-# 的 lcov 后端）；下列条目是 GCC 15 + lcov 2.x 下未被该过滤器剔除的 call-site
-# EH 清理边/cleanup 臂（test-spec §5.1.1 已把“lcov call-site EH edge 兜底剔除”
-# 列为基建 task-95 的待办，模块侧以本文件登记）。
+# move 模块覆盖率例外登记（docs/test-spec.md §5.1）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 11 条。
 
-# ---- A) 放置构造 / new / delete 表达式的 EH 清理臂 ----
-cxx14/move/move.hpp:330   steal_dispatch<false> 放置构造 ::new 的 EH 清理臂（构造抛异常传播已由 ThrowOnCopy 用例覆盖；正常路径不执行）
-cxx14/move/move.hpp:338   steal_dispatch<true> 放置构造 T(tag<T>) 的 EH 清理臂（tag 构造抛异常传播已由 ThrowOnTagCtor 用例覆盖）
-cxx14/move/move.hpp:346   heap_dispatch<false> `new T(__src)` 的分配失败 EH 清理臂（operator new 抛异常传播已由 ThrowOnNew 用例覆盖）
-cxx14/move/move.hpp:353   heap_dispatch<true> `new T(tag<T>(__src))` 的分配失败 EH 清理臂（同上，ThrowOnNewTag）
-cxx14/move/move.hpp:464   rvalue(T*) 窃取失败 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
-cxx14/move/move.hpp:470   rvalue(T*) 正常路径 `delete __p` 的 EH 臂（T 析构违约场景；析构不抛是契约前提）
-cxx14/move/move.hpp:588   release 的 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
-
-# ---- B) 返回非平凡对象的 cleanup landing-pad ----
-cxx14/move/move.hpp:643   make_rvalue 返回 rvalue<T>（非平凡）的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:649   make_rvalue_copy 中 `new T(v)` 的分配/构造失败 EH 清理臂（MakeRvalueCopyAllocationOrCopyThrow 已覆盖异常传播）
-cxx14/move/move.hpp:650   make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
+## move/move.hpp
+cxx14/move/move.hpp:330  steal_dispatch<false> 放置构造 ::new 的 EH 清理臂（构造抛异常传播已由 ThrowOnCopy 用例覆盖；正常路径不执行）
+cxx14/move/move.hpp:338  steal_dispatch<true> 放置构造 T(tag<T>) 的 EH 清理臂（tag 构造抛异常传播已由 ThrowOnTagCtor 用例覆盖）
+cxx14/move/move.hpp:346  heap_dispatch<false> `new T(__src)` 的分配失败 EH 清理臂（operator new 抛异常传播已由 ThrowOnNew 用例覆盖）
+cxx14/move/move.hpp:353  heap_dispatch<true> `new T(tag<T>(__src))` 的分配失败 EH 清理臂（同上，ThrowOnNewTag）
+cxx14/move/move.hpp:464  rvalue(T*) 窃取失败 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
+cxx14/move/move.hpp:470  rvalue(T*) 正常路径 `delete __p` 的 EH 臂（T 析构违约场景；析构不抛是契约前提）
+cxx14/move/move.hpp:588  release 的 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
+cxx14/move/move.hpp:643  make_rvalue 返回 rvalue<T>（非平凡）的函数收尾 cleanup landing-pad
+cxx14/move/move.hpp:649  make_rvalue_copy 中 `new T(v)` 的分配/构造失败 EH 清理臂（MakeRvalueCopyAllocationOrCopyThrow 已覆盖异常传播）
+cxx14/move/move.hpp:650  make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 cxx14/move/move.hpp:1017  exchange(T&, const tag<T>&) 返回 rvalue<T> 的函数收尾 cleanup landing-pad

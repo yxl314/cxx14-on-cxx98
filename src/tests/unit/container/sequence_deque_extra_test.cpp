@@ -431,3 +431,33 @@ TEST(SequenceDequeExtra, misc_standard_surface)
                                  cxx14::deque<int>::iterator>::iterator_category,
                              cxx14::random_access_iterator_tag>::value));
 }
+
+/* -O0 覆盖率重基线（task-139）暴露：__deque_detail::copy_backward 的
+ * `!__llen` / `!__rlen` 块边界回卷分支（deque.hpp:3920/3925）。
+ * int 的节点缓冲 = 512 / sizeof(int) = 128 个元素；范围插入走“后对齐”路径时
+ *   __finish_n = _M_finish - n、__old_finish = _M_finish，
+ * 只要 old_size 与 n 都是 128 的倍数，两个差值都落在节点缓冲首元素上，
+ * 两个回卷分支各执行一次（源/目标都取另一容器，避免自引用插入 UB）。 */
+TEST(SequenceDequeExtra, insert_range_block_boundary_rewind)
+{
+  const int kBuf = 128; // 512 / sizeof(int)
+  cxx14::deque<int> src;
+  cxx14::deque<int> dst;
+  int i = 0;
+  for (i = 0; i < 3 * kBuf; ++i) // 源 384 = 3 个满缓冲块
+    src.push_back(i);
+  for (i = 0; i < 3 * kBuf; ++i) // 目标 384 = 3 个满缓冲块
+    dst.push_back(1000 + i);
+
+  /* 后对齐路径：elems_after = 384 - 234 = 150 > n = 128。 */
+  cxx14::deque<int>::iterator it = dst.insert(dst.begin() + 234,
+                                              src.begin() + kBuf,
+                                              src.begin() + 2 * kBuf);
+  ASSERT_EQ(static_cast<cxx14::deque<int>::size_type>(4 * kBuf), dst.size());
+  EXPECT_EQ(kBuf, *it); // 插入首元素 = src[128]
+  EXPECT_EQ(1000, dst[0]);
+  EXPECT_EQ(1000 + 233, dst[233]);
+  EXPECT_EQ(kBuf, dst[234]); // 插入区首元素 = src[128]
+  EXPECT_EQ(1000 + 234, dst[234 + kBuf]);
+  EXPECT_EQ(1000 + 383, dst[4 * kBuf - 1]);
+}

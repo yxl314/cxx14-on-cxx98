@@ -1,43 +1,42 @@
-# algorithm 模块覆盖率例外登记（v1.1 口径，详见 docs/test-spec.md §5.1）
-#
-# 语法：<相对 include 根的路径>:<行号>   [原因]
-# 登记项从 line + branch 分母剔除；普通条件分支必须真测到，不得藏"懒得写测试"。
-#
-# 本模块共 21 行，分三类：
-#   A) gcov 异常边/cleanup landing-pad：调用点可能抛异常（谓词/比较器/拷贝构造），
-#      GCC -O0 --coverage 为每个 call 生成恒 0 的 EH 分支块。异常传播语义已由
-#      src/tests/unit/algorithm/exception_paths_test.cpp 覆盖（谓词/比较器/拷贝
-#      构造在 sort/stable_sort/search/mismatch/equal/partition 等 20 余处抛异常
-#      均被正确传播），但 EH 清理块本身在"正常返回"路径永不执行，属结构性不可达。
-#   B) introsort/introselect 深度上限兜底（对抗 median-of-3 killer 输入才可达）：
-#      边界矩阵（有序/逆序/全等/随机/bit-reversal/伪 killer，n=512..4096）均未
-#      触发深度上限；构造真实对抗语料属 Phase 2 外部语料任务。兜底逻辑
-#      __heap_select 的语义已由 nth_element/partial_sort/堆族测试独立覆盖。
-#   C) 防御性分支：调用点不变式保证不可达（__merge_backward 左区间非空）。
+# algorithm 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
+# **-O0 权威基线（统一基线 577216a / task-139）**：F1 move-only 改造后行号已核对；历史 -O3 数字作废。
+# 共 37 条（含 1 条防御性不可达、1 条 catch 清理行、其余 call-site EH/幽灵臂残）。
 
-# ---- A) gcov 异常边 / EH cleanup（谓词/比较器/拷贝可能抛异常的调用点） ----
-cxx14/algorithm/algorithm.hpp:347   _Temporary_buffer 拷贝构造 ::new 的 EH 清理边（异常路径已由 ThrowOnCopy 用例覆盖传播，EH 块正常路径不可达）
-cxx14/algorithm/algorithm.hpp:639   mismatch 谓词版 while 条件中谓词调用的 EH 边
-cxx14/algorithm/algorithm.hpp:709   search 内层相等比较的 EH 边（整型比较不抛，但 gcov 仍为 call 生成 EH 块）
-cxx14/algorithm/algorithm.hpp:729   search 谓词版内层谓词调用的 EH 边（8 个 EH/cleanup 分支）
-cxx14/algorithm/algorithm.hpp:735   search 谓词版内层谓词调用的 EH 边
-cxx14/algorithm/algorithm.hpp:742   search 谓词版匹配延续谓词调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1288  partition_point 二分谓词调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1344  stable_partition 谓词调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1368  stable_partition 递归 __find_if_not_n 调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1472  insertion_sort 拷贝构造 __val 的 EH 边
-cxx14/algorithm/algorithm.hpp:1494  unguarded_linear_insert 拷贝构造 __val 的 EH 边
-cxx14/algorithm/algorithm.hpp:1587  __heap_select 拷贝构造 __tmp 的 EH 边
-cxx14/algorithm/algorithm.hpp:1588  __pop_heap 调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1780  merge_without_buffer 比较器调用的 EH 边
-cxx14/algorithm/algorithm.hpp:1781  merge_without_buffer iter_swap 的 EH 边
-cxx14/algorithm/algorithm.hpp:2572  next_permutation 比较器调用的 EH 边
-
-# ---- B) 对抗输入才可达：introsort/introselect 深度上限 → 堆选择兜底 ----
-cxx14/algorithm/algorithm.hpp:1680  introsort/introselect 深度上限分支：需 median-of-3 killer 对抗语料（Phase 2 外部语料）；兜底语义由 __heap_select 正常路径独立覆盖
-cxx14/algorithm/algorithm.hpp:1682  深度上限兜底 __heap_select 调用（同上）
-cxx14/algorithm/algorithm.hpp:1684  深度上限兜底 iter_swap（同上）
-cxx14/algorithm/algorithm.hpp:1685  深度上限兜底 return（同上）
-
-# ---- C) 防御性不可达分支 ----
-cxx14/algorithm/algorithm.hpp:2167  __merge_backward 的「左区间为空」防御分支：唯一调用点 __merge_adaptive 在 len1<=len2 分支且 __inplace_merge 前置已排除 len1==0，公开 API 不可达
+## algorithm/algorithm.hpp
+cxx14/algorithm/algorithm.hpp:403  [C] 防御性不可达（前置/循环不变量保证）：条件方向在合法状态空间不可达，测试无法确定性覆盖；已附证明（缓冲非空 ⇒ _M_len>0 ⇒ first≠last，空区间快速返回分支在 _Temporary_buffer 调用点不可达）
+cxx14/algorithm/algorithm.hpp:417  [C] cleanup landing-pad：-O0 --coverage 对“返回非平凡对象/异常清理”生成的合成边，仅异常展开时经过（正常返回路径已覆盖）（__uninitialized_construct_buf 的 catch 清理 destroy 行）
+cxx14/algorithm/algorithm.hpp:665  mismatch 谓词版 while 条件中谓词调用的 EH 边（-O0 重基线行号重映射，原登记行 639）
+cxx14/algorithm/algorithm.hpp:727  call-site EH 边（search 内 find 调用与元素比较的异常调用边；正常返回路径已覆盖）
+cxx14/algorithm/algorithm.hpp:735  search 内层相等比较的 EH 边（整型比较不抛，但 gcov 仍为 call 生成 EH 块）（-O0 重基线行号重映射，原登记行 709）
+cxx14/algorithm/algorithm.hpp:755  search 谓词版内层谓词调用的 EH 边（8 个 EH/cleanup 分支）（-O0 重基线行号重映射，原登记行 729）
+cxx14/algorithm/algorithm.hpp:768  search 谓词版匹配延续谓词调用的 EH 边（-O0 重基线行号重映射，原登记行 742）
+cxx14/algorithm/algorithm.hpp:1314  partition_point 二分谓词调用的 EH 边（-O0 重基线行号重映射，原登记行 1288）
+cxx14/algorithm/algorithm.hpp:1370  call-site EH 边（partition_copy 的 __pred 调用异常边；正常路径已覆盖）
+cxx14/algorithm/algorithm.hpp:1394  stable_partition 递归 __find_if_not_n 调用的 EH 边（-O0 重基线行号重映射，原登记行 1368）
+cxx14/algorithm/algorithm.hpp:1499  call-site EH 边（unguarded_linear_insert 的 move_if_noexcept 构造异常边；F1 改造前的 *__last 拷贝初始化行已迁移至此）
+cxx14/algorithm/algorithm.hpp:1502  call-site EH 边（insertion_sort 的 __comp 调用异常边；正常路径已覆盖）
+cxx14/algorithm/algorithm.hpp:1522  call-site EH 边（unguarded_insertion_sort 的 move_if_noexcept 构造异常边；F1 改造前拷贝初始化行已迁移至此）
+cxx14/algorithm/algorithm.hpp:1536  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:1537  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:1565  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:1570  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:1571  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:1616  call-site EH 边（__unguarded_linear_insert 的 move_if_noexcept 构造异常边；F1 改造前拷贝初始化行已迁移至此）
+cxx14/algorithm/algorithm.hpp:1709  introsort/introselect 深度上限分支：需 median-of-3 killer 对抗语料（Phase 2 外部语料）；兜底语义由 __heap_select 正常路径独立覆盖（-O0 重基线行号重映射，原登记行 1680）
+cxx14/algorithm/algorithm.hpp:1711  深度上限兜底 __heap_select 调用（同上）（-O0 重基线行号重映射，原登记行 1682）
+cxx14/algorithm/algorithm.hpp:1713  深度上限兜底 iter_swap（同上）（-O0 重基线行号重映射，原登记行 1684）
+cxx14/algorithm/algorithm.hpp:1714  深度上限兜底 return（同上）（-O0 重基线行号重映射，原登记行 1685）
+cxx14/algorithm/algorithm.hpp:1744  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:1809  merge_without_buffer 比较器调用的 EH 边（-O0 重基线行号重映射，原登记行 1780）
+cxx14/algorithm/algorithm.hpp:1850  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:1878  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:1969  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2026  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:2028  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2031  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:2032  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2033  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2034  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）
+cxx14/algorithm/algorithm.hpp:2103  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2105  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；gcov 行归属/臂并集口径，§5.3）
+cxx14/algorithm/algorithm.hpp:2661  next_permutation 比较器调用的 EH 边（-O0 重基线行号重映射，原登记行 2572）
