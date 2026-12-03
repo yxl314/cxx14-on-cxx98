@@ -2,7 +2,7 @@
  * `T d(cxx14::move(x))` 编译失败而不会静默拷贝 —— 这类类型请直接传左值。
  * 负向锁定“不静默降级”的语义。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert
+// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no matching constructor
 
 struct PureCopy
 {

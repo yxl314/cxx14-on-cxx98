@@ -8,4 +8,4 @@ int main()
 	cxx14::get_terminate();  // NEG-LINE
 	return 0;
 }
-// NEG-EXPECT: is not a member of|has not been declared
+// NEG-EXPECT: is not a member of|has not been declared|no member named

@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: is not a member|no member named|does not name a template type
+// NEG-EXPECT: is not a member|no member named|does not name a template type|no template named
 int tt_neg_use = cxx14::is_null_pointer<int>::value;  // NEG-LINE: is_null_pointer 不提供

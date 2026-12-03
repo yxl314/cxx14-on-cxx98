@@ -10,32 +10,17 @@
 #define CXX14_TESTS_SMART_PTR_SHARED_PTR_ORACLE_CASES_HPP 1
 
 /* ---------------------------------------------------------------------------
- * shared_ptr<T[]> 是 C++17 API，在 C++14 参考侧能否实例化取决于标准库实现：
- *   * libstdc++ 7+（__GLIBCXX__ >= 20170101）在 C++14 模式也提供该数组扩展；
- *     GCC 5.4/6.4 的 libstdc++ 没有 → 参考侧编译失败（ubuntu16 实测）；
- *   * libc++ 只在 C++17 模式提供（Apple clang 17 + -std=c++14 实测失败）；
- *   * MSVC STL 需 /std:c++17。
- * 关键：本头同时被被测侧（C++98 TU）与参考侧（C++14 TU）包含，**判据必须在
- * 两个 TU 里得到同一结果**（否则两侧用例数不一致、oracle 比对必然 FAIL）。
- * 因此不按 __cplusplus 判（两侧不同），而按标准库实现版本宏判（两侧一致）。
+ * 数组删除用例（array_delete）的可移植性（task-140）：
+ *   本用例只需 C++11 的 `shared_ptr<T>(T*, D)` 形态（deleter 里 `delete[]`），
+ *   所有 C++14 参考侧实现（libstdc++ 4.4+/libc++/MSVC STL）都提供；**不再**依赖
+ *   C++17 的 shared_ptr<T[]> 数组特化。
+ *   历史：本表曾按宿主 `__GLIBCXX__ >= 20170101` 在头内 `#if` 增删该行——在
+ *   单编译器构建里两侧一致，但 centos6 el6_ci 是混合编译器口径（被测 TU 用
+ *   g++4.4 旧宿主、stdref 用现代 g++ 新宿主）→ 两个 TU 得到不同宏值、用例表
+ *   长/行值分裂，oracle 比对必然 FAIL（task-140 定性为 D 类 oracle 表分裂）。
+ *   修法：表行恒存在，两侧各自求值；宿主无 C++11 deleter 形态的兼容层属于
+ *   契约外，不进入本表。
  * --------------------------------------------------------------------------- */
-#if defined(_LIBCPP_VERSION)
-# if __cplusplus >= 201703L
-#  define CXX14_ORACLE_HAS_SP_ARRAYS 1
-# else
-#  define CXX14_ORACLE_HAS_SP_ARRAYS 0
-# endif
-#elif defined(__GLIBCXX__)
-# if __GLIBCXX__ >= 20170101
-#  define CXX14_ORACLE_HAS_SP_ARRAYS 1
-# else
-#  define CXX14_ORACLE_HAS_SP_ARRAYS 0
-# endif
-#else
-/* MSVC STL 与未知标准库：保守关闭（C++17 才保证有该 API）。 */
-# define CXX14_ORACLE_HAS_SP_ARRAYS 0
-#endif
-
 struct SP_SHARED_ORACLE_CASE
 {
   const char *name;
@@ -189,7 +174,6 @@ inline int sh_case_allocate_shared()
   return __p->sum;
 }
 
-#if CXX14_ORACLE_HAS_SP_ARRAYS
 inline int sh_case_array_delete()
 {
   sh_oracle_reset();
@@ -201,7 +185,6 @@ inline int sh_case_array_delete()
   }
   return sh_oracle_dtor();
 }
-#endif /* CXX14_ORACLE_HAS_SP_ARRAYS */
 
 inline int sh_case_casts()
 {
@@ -331,13 +314,6 @@ inline int sh_case_owner_less()
   return __v;
 }
 
-#if CXX14_ORACLE_HAS_SP_ARRAYS
-# define SP_SHARED_ORACLE_CASE_ARRAY_DELETE(X) \
-  X(array_delete, sh_case_array_delete())
-#else
-/* C++14 参考侧无 shared_ptr<T[]>：该用例两侧一致剔除（不占位）。 */
-# define SP_SHARED_ORACLE_CASE_ARRAY_DELETE(X)
-#endif
 
 #define SP_SHARED_ORACLE_CASE_LIST(X)                       \
   X(default_ctor, sh_case_default())                        \
@@ -347,7 +323,7 @@ inline int sh_case_owner_less()
   X(make_shared, sh_case_make_shared())                     \
   X(make_shared_arity8, sh_case_make_shared_arity8())       \
   X(allocate_shared, sh_case_allocate_shared())             \
-  SP_SHARED_ORACLE_CASE_ARRAY_DELETE(X)                     \
+  X(array_delete, sh_case_array_delete())                    \
   X(casts, sh_case_casts())                                 \
   X(compare, sh_case_compare())                             \
   X(get_deleter, sh_case_get_deleter())                     \

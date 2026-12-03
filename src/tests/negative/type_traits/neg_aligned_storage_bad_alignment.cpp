@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: incomplete type|does not name a type|no type named .type.|alignment
+// NEG-EXPECT: incomplete type|does not name a type|no type named .type.|alignment|implicit instantiation of undefined template
 typedef cxx14::aligned_storage<1, 3>::type tt_neg_use;  // NEG-LINE: 非法对齐 3 必须拒绝

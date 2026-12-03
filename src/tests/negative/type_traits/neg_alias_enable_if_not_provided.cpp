@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before
+// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before|no template named
 typedef cxx14::enable_if_t<true, int> tt_neg_use;  // NEG-LINE: enable_if_t 别名不提供

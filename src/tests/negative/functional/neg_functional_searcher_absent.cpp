@@ -3,7 +3,7 @@
 
 int main()
 {
-  // NEG-EXPECT: default_searcher.*(not a member|no member|not declared)
+  // NEG-EXPECT: default_searcher.*(not a member|no member|not declared)|no member named
   // NEG-LINE: cxx14 不提供 default_searcher（C++17 [func.search]）
   cxx14::default_searcher<const char *> __s("ab");
   (void)__s;

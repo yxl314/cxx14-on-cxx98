@@ -8,9 +8,10 @@ int main()
 	typedef cxx14::common_type<
 	    cxx14::chrono::seconds, cxx14::chrono::milliseconds,
 	    cxx14::chrono::microseconds, cxx14::chrono::nanoseconds,
+	    // NEG-LINE（诊断行随编译器不同，取 ±3 公共窗口）
 	    cxx14::chrono::minutes, cxx14::chrono::hours,
 	    cxx14::chrono::seconds, cxx14::chrono::milliseconds,
-	    cxx14::chrono::microseconds> bad_t; // NEG-LINE
+	    cxx14::chrono::microseconds> bad_t;
 	bad_t b;
 	(void)b;
 	return 0;

@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: incomplete type|does not name a type|no type named .type.|alignment
+// NEG-EXPECT: incomplete type|does not name a type|no type named .type.|alignment|implicit instantiation of undefined template
 typedef cxx14::aligned_storage<1, 512>::type tt_neg_use;  // NEG-LINE: 超 256 对齐桶必须拒绝

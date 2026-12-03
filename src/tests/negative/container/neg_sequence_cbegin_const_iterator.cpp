@@ -10,4 +10,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: cannot convert|no viable conversion|no matching (function|constructor)|conversion from
+// NEG-EXPECT: cannot convert|no viable conversion|no matching (function|constructor)|conversion from|cannot initialize a member subobject

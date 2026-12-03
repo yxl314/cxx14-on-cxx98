@@ -2,7 +2,7 @@
  * 需要可访问拷贝构造）。负向证明“两者都没有 -> 编译失败”的契约（不是运行时
  * 跳过）。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted
+// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted|calling a private constructor
 
 struct NoCopyNoMove
 {

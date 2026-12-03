@@ -11,7 +11,7 @@ int main()
 {
   NegInvokeFunctor __f;
   int __a = 1;
-  // NEG-EXPECT: __invoke.*(not a member|no member|not declared)
+  // NEG-EXPECT: __invoke.*(not a member|no member|not declared)|no member named
   // NEG-LINE: cxx14::__invoke 公开别名不存在（内部实现在 detail::functional）
   int __r = cxx14::__invoke(__f, __a);
   return __r;

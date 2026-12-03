@@ -6,4 +6,4 @@ int main()
 {
 	return cxx14::uncaught_exception() ? 1 : 0;  // NEG-LINE
 }
-// NEG-EXPECT: is not a member of|has not been declared
+// NEG-EXPECT: is not a member of|has not been declared|no member named

@@ -2,7 +2,7 @@
  * move_if_noexcept 走“拷贝回退”返回 const T&，对不可拷贝类型的消费在消费端
  * 报错 —— 与 C++14 对不可拷贝类型返回右值后的失败面一致（文档化边界）。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted
+// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted|calling a private constructor
 
 struct MoveOnlyBoundary
 {

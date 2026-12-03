@@ -9,4 +9,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: no match for .operator\[\]|has no member named .operator|invalid types|no matching function
+// NEG-EXPECT: no match for .operator\[\]|has no member named .operator|invalid types|no matching function|does not provide a subscript operator

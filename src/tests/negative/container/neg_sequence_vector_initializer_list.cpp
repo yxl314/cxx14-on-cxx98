@@ -10,4 +10,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: is not a member|no type named|does not name a type|has not been declared
+// NEG-EXPECT: is not a member|no type named|does not name a type|has not been declared|no member named

@@ -2,7 +2,7 @@
 // 本库用未定义的断言模板特化表达（等价于标准库 static_assert）。
 #include <cxx14/chrono/chrono.hpp>
 
-// NEG-EXPECT: incomplete type|invalid use of incomplete
+// NEG-EXPECT: incomplete type|invalid use of incomplete|implicit instantiation of undefined template
 int main()
 {
 	cxx14::chrono::duration<cxx14::chrono::seconds> d; // NEG-LINE

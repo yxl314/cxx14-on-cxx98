@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: is not a member|no member named|does not name a template type|expected initializer before
+// NEG-EXPECT: is not a member|no member named|does not name a template type|expected initializer before|no template named
 typedef cxx14::result_of<int(int)>::type tt_neg_use;  // NEG-LINE: result_of（D 类）不提供

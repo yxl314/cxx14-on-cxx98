@@ -8,7 +8,7 @@ const cxx14::intmax_t k_max = cxx14::intmax_t(cxx14::uint64_t(-1) >> 1);
 const cxx14::intmax_t k_near = k_max - 1;
 }
 
-// NEG-EXPECT: incomplete type|invalid use of incomplete
+// NEG-EXPECT: incomplete type|invalid use of incomplete|implicit instantiation of undefined template
 int main()
 {
 	typedef cxx14::ratio_add<cxx14::ratio<1, k_max>,

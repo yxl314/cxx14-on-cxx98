@@ -6,5 +6,5 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before
+// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before|no template named
 typedef cxx14::remove_extent_t<int> tt_neg_use;  // NEG-LINE: remove_extent_t 别名不提供

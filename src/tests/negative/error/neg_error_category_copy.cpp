@@ -17,4 +17,4 @@ int main()
 	my_category second(first);
 	return second.name() == 0 ? 1 : 0;
 }
-// NEG-EXPECT: is private|within this context|cannot be copied
+// NEG-EXPECT: is private|within this context|cannot be copied|has private copy constructor

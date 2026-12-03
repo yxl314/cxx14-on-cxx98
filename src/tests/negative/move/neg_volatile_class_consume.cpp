@@ -2,7 +2,7 @@
  * （no-op），无法绑定到 tag 移动构造/拷贝构造的 const T& 形参，消费端拒绝。
  * 与 C++11 消费 volatile 右值的失败面一致。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: no matching function|no match for|cannot bind|no viable conversion|discards qualifiers
+// NEG-EXPECT: no matching function|no match for|cannot bind|no viable conversion|discards qualifiers|no matching constructor
 
 struct VolType
 {

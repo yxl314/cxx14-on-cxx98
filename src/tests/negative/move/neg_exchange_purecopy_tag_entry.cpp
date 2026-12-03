@@ -2,7 +2,7 @@
  * （`exchange(a, cxx14::move(b))`）—— 该入口要求 T 有 tag 移动赋值；纯拷贝
  * 类型请用 `exchange(a, b)` 拷贝入口。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert
+// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no viable overloaded
 
 struct PureCopy2
 {

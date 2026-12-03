@@ -6,4 +6,4 @@ int main()
 	cxx14::unexpected_handler handler = 0;  // NEG-LINE
 	return handler == 0 ? 0 : 1;
 }
-// NEG-EXPECT: is not a member of|has not been declared
+// NEG-EXPECT: is not a member of|has not been declared|no type named

@@ -2,7 +2,7 @@
 // duration_cast；隐式转换构造被 enable_if 约束禁用。
 #include <cxx14/chrono/chrono.hpp>
 
-// NEG-EXPECT: conversion from .* to non-scalar|no matching function|cannot convert
+// NEG-EXPECT: conversion from .* to non-scalar|no matching function|cannot convert|no viable conversion
 int main()
 {
 	cxx14::chrono::seconds s = cxx14::chrono::milliseconds(1500); // NEG-LINE

@@ -6,4 +6,4 @@ int main()
 	cxx14::error_category category;  // NEG-LINE
 	return category.name() == 0 ? 1 : 0;
 }
-// NEG-EXPECT: abstract type|cannot declare variable
+// NEG-EXPECT: abstract type|cannot declare variable|is an abstract class

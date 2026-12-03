@@ -6,4 +6,4 @@ int main()
 	cxx14::exception_ptr p = cxx14::copy_exception(1);  // NEG-LINE
 	return p ? 1 : 0;
 }
-// NEG-EXPECT: is not a member of|has not been declared
+// NEG-EXPECT: is not a member of|has not been declared|no member named

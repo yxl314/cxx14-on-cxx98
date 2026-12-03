@@ -1,7 +1,7 @@
 // C++14 [ratio.arithmetic] 20.4/3：ratio_divide<R1,R2> 要求 R2 != 0（除零 ill-formed）。
 #include <cxx14/chrono/chrono.hpp>
 
-// NEG-EXPECT: incomplete type|invalid use of incomplete
+// NEG-EXPECT: incomplete type|invalid use of incomplete|implicit instantiation of undefined template
 int main()
 {
 	typedef cxx14::ratio_divide<cxx14::ratio<1, 2>,

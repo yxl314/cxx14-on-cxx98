@@ -20,4 +20,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: is private|within this context|cannot access|no matching function
+// NEG-EXPECT: is private|within this context|cannot access|no matching function|calling a private constructor

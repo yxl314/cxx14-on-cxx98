@@ -53,8 +53,11 @@ inline void store(long *p, long v) { _InterlockedExchange(p, v); }
 static long g_allocs = 0;
 static long g_fail_at = -1;
 
-/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里） */
-void *operator new(std::size_t n)
+/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里）。
+ * C++98：全局 operator new/new[] 隐含 throw(std::bad_alloc)，替换函数的异常
+ * 规范必须一致（g++4.4.7 严格检查，报 "throws different exceptions"；
+ * 新 g++ 宽松不报）。delete 对应 throw()。 */
+void *operator new(std::size_t n) throw(std::bad_alloc)
 {
   long seq = CXX14_TEST_ATOMIC_ADD_FETCH(&g_allocs, 1);
   if (seq == CXX14_TEST_ATOMIC_LOAD(&g_fail_at))
@@ -70,7 +73,7 @@ void operator delete(void *p) throw()
   std::free(p);
 }
 
-void *operator new[](std::size_t n)
+void *operator new[](std::size_t n) throw(std::bad_alloc)
 {
   long seq = CXX14_TEST_ATOMIC_ADD_FETCH(&g_allocs, 1);
   if (seq == CXX14_TEST_ATOMIC_LOAD(&g_fail_at))
