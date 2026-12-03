@@ -1,121 +1,118 @@
 # macOS 最终矩阵执行报告（8 组）
 
-> **历史证据（非当前基线，不得作为豁免依据）**：本文是 `main = 1e2da92` 时点的 macOS 8 组
-> **历史失败报告**（DEP-FAIL，0 个用例执行）；根因（原子头标识符与 macOS 预定义宏冲突）已在后续
-> `a7ef49c` 修复。文末“临时诊断验证两个 Debug 组合 84/84 通过”只是**远端一次性暂存副本上的诊断数据，
-> 不是当前基线结果**；当前 macOS 结果必须按新基线重跑矩阵后才有效。本文任何数字
-> **不得引用为“已通过/可放行”依据**，也不构成 allowlist/baseline/skip 豁免口径。
-> 历史快照统一索引见 [历史文档索引](历史文档索引.md)。
-
 - 日期：2026-12-03
-- 基线：`main = 1e2da92`；工作树 `/tmp/platform-team/p64`，分支 `platform/p64`
+- 基线：`main = 2937b68`；工作树 `/home/wpx/桌面/tmp/platform-team/m66`，分支 `platform/m66`
 - 执行机：macOS 15.7.7（Darwin 24.6.0，x86_64，8 核）经 `ssh macos`
-- 范围：macOS 2 工具链（Apple clang 17 / GNU g++-14）× 64 位 × 4 优化档 = **8 组**；32 位客观不存在
-- 执行器：`tools/cross_matrix/drive_matrix.sh --only macos`（未改动），`run_group.py` 单进程串行
-- 结果：**8/8 组在依赖编译阶段失败（DEP-FAIL libs.cpp），0 个用例被执行**；根因是库头
-  标识符与 macOS 预定义宏冲突，与执行器/机器无关。修复后已用临时诊断验证两个 Debug 组合
-  各 84/84 通过。
+- 范围：macOS 2 工具链（Apple clang 17 / GNU g++-14）× 64 位 × 4 优化档 = **8 组**；
+  32 位在该机**客观不存在**（组表未列，不是 `UNSUPPORTED`，也不计入通过证据）
+- 执行器：`tools/cross_matrix/drive_matrix.sh --only macos`（本报告另修复其汇总 TSV 解析 bug，
+  见 §5），`run_group.py` 单进程串行
+- 结果：**8/8 组真实执行且 PASS，0 用例失败**；每组 86 个公开模块用例，合计 **688 次用例执行**
+- 历史：`1e2da92` 时点的 macOS 8/8 DEP-FAIL（`__weak` 宏冲突）报告已被本结果取代；该失败
+  根因及后续 5 轮被作废运行均留有归档（§6），不进本报告的通过证据。
 
-## 1. 执行命令与口径
+## 1. 执行命令与组表核对
 
 ```bash
-# 先核对组表（不联网、不执行）
+# 1) 先核对组表（不联网、不执行；理论 16，组表有效 8，P28 排除 0，组表未列 8）
 tools/cross_matrix/drive_matrix.sh --only macos --dry-run \
-  --results /tmp/platform-team/final-matrix/macos
-# → 理论 16，组表有效 8，P28 排除 0，组表未列 8（32 位结构性不存在，不伪造 UNSUPPORTED）
+  --results /home/wpx/桌面/tmp/final-matrix/macos
 
-# 真实执行（一机一组合、run_group 单进程、--jobs 1）
+# 2) 真实执行（一机一锁、机器内逐组串行、run_group 单进程、--jobs 1）
 tools/cross_matrix/drive_matrix.sh --only macos --jobs 1 \
-  --results /tmp/platform-team/final-matrix/macos
+  --results /home/wpx/桌面/tmp/final-matrix/macos
 ```
 
-- 工具链路径按矩阵清单：`/usr/bin/clang++`（Apple clang 17，链接需 `-lc++abi`，组表已带）、
-  `/usr/local/bin/g++-14`；`python3` 为系统 3.9.6。
-- 该执行路径为 `run_group.py` 直编（不依赖 CMake/ninja，P56 的 `/usr/local/bin/cmake` 口径
-  在本路径不涉及）。
-- 串行与机器锁证据：`/tmp/platform-team/final-matrix/macos/serial.log` 与 `macos.log` 的
-  `LOCK-WAIT` / `LOCK-ACQUIRED`（mkdir 锁，macOS 无 flock）/ `GROUP-START` / `GROUP-END` /
-  `HOST-DONE` UTC 时间戳；8 组依次串行，同机无并发。
+- 工具链：`/usr/bin/clang++`（Apple clang 17，链接 `-lc++abi`，组表已带）、
+  `/usr/local/bin/g++-14`（GCC 14.4.0）；`python3` 为系统 3.9.6。
+- 组表：`plan/macos.tsv` 共 8 行（clang64/gnu-gcc14-64 × Debug/O1/O2/O3）；
+  `exclusions.tsv` 0 项；未列 8 项 = 32 位结构性不存在。
+- 串行保证：`serial.log` + `macos.log` 的 `LOCK-WAIT`/`LOCK-ACQUIRED`（macOS 无 flock，
+  mkdir 原子锁）/`GROUP-START`/`GROUP-END`/`HOST-DONE` UTC 时间戳；8 组依次串行，同机无并发。
+- SSH 稳定性：按要求执行最多 3 次重试包装（banner/连接超时类才重试，且保留失败尝试），
+  本次 **attempt=1 一次成功、无需重试**；`ssh_retries.log` 已随结果归档。
 
-## 2. 真实执行结果：8 组全部失败于依赖编译
+## 2. 真实结果（`summary.tsv`）
 
-设备日志（`/tmp/platform-team/final-matrix/macos/macos.log`）显示 8 组均在
-`DEP-FAIL libs.cpp` 处终止，`rc=2`，无任何用例被执行：
+| 组 | 优化档 | pass | fail | total | warnings | elapsed(s) | status |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| macos-clang64 | Debug | 86 | 0 | 86 | 0 | 111.1 | **PASS** |
+| macos-clang64 | O1 | 86 | 0 | 86 | 0 | 149.2 | **PASS** |
+| macos-clang64 | O2 | 86 | 0 | 86 | 0 | 166.8 | **PASS** |
+| macos-clang64 | O3 | 86 | 0 | 86 | 0 | 161.1 | **PASS** |
+| macos-gnu-gcc14-64 | Debug | 86 | 0 | 86 | 173 | 137.7 | **PASS** |
+| macos-gnu-gcc14-64 | O1 | 86 | 0 | 86 | 181 | 148.3 | **PASS** |
+| macos-gnu-gcc14-64 | O2 | 86 | 0 | 86 | 173 | 174.2 | **PASS** |
+| macos-gnu-gcc14-64 | O3 | 86 | 0 | 86 | 173 | 191.8 | **PASS** |
 
-| 组 | 优化档 | GROUP-END rc | 状态 | 执行用例数 |
-| --- | --- | --- | --- | --- |
-| macos-clang64 | Debug | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-clang64 | O1 | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-clang64 | O2 | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-clang64 | O3 | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-gnu-gcc14-64 | Debug | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-gnu-gcc14-64 | O1 | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-gnu-gcc14-64 | O2 | 2 | DEP-FAIL libs.cpp | 0/84 |
-| macos-gnu-gcc14-64 | O3 | 2 | DEP-FAIL libs.cpp | 0/84 |
+- 8/8 组 `rc=0`；每组 JSON `pass=86 fail=0 total=86`；`fail.log` 仅含组头（无失败用例）；
+- clang 组 warnings=0；gcc 组 173~181 条为基线 `-Wlong-long` 等 pedantic 告警（非错误，
+  与库代码本次改动无关）；
+- 总墙钟：`05:15:12Z` LOCK-ACQUIRED → `05:35:56Z` DONE（约 20m44s），8 组串行。
 
-- 8 组的首个（也是唯一）编译错误相同：
-  `cxx14/detail/platform/compiler/atomicity.hpp:155:10: error: expected expression` /
-  `(void)__weak;`
-- 因 `run_group.py` 在依赖编译失败时提前退出，未生成各组 JSON → `summary.tsv` 8 行均为
-  `MISSING`（这是失败记录，不是通过）。
-- 排除清单：`exclusions.tsv` 0 项（8 组即组表全部有效组合）。
+## 3. 串行/锁证据（节选自 `macos.log` / `serial.log`）
 
-## 3. 根因：库头标识符 `__weak` 与 macOS 预定义宏冲突
+```text
+[2026-12-03T05:15:12Z] LOCK-WAIT   host=macos lock=/Users/wpx/cxx14-p7-matrix.macos.lock
+[2026-12-03T05:15:12Z] LOCK-ACQUIRED host=macos mode=mkdir pid=19966
+[2026-12-03T05:15:12Z] GROUP-START host=macos label=macos-clang64-Debug opt=Debug
+[2026-12-03T05:17:03Z] GROUP-END   host=macos label=macos-clang64-Debug opt=Debug rc=0
+[2026-12-03T05:19:32Z] GROUP-END   host=macos label=macos-clang64-O1  opt=O1  rc=0
+[2026-12-03T05:22:19Z] GROUP-END   host=macos label=macos-clang64-O2  opt=O2  rc=0
+[2026-12-03T05:25:01Z] GROUP-END   host=macos label=macos-clang64-O3  opt=O3  rc=0
+[2026-12-03T05:27:18Z] GROUP-END   host=macos label=macos-gnu-gcc14-64-Debug rc=0
+[2026-12-03T05:29:47Z] GROUP-END   host=macos label=macos-gnu-gcc14-64-O1    rc=0
+[2026-12-03T05:32:41Z] GROUP-END   host=macos label=macos-gnu-gcc14-64-O2    rc=0
+[2026-12-03T05:35:53Z] GROUP-END   host=macos label=macos-gnu-gcc14-64-O3    rc=0
+[2026-12-03T05:35:53Z] HOST-DONE   host=macos combos=8 fail=0
+[2026-12-03T05:35:53Z] LOCK-RELEASE host=macos lock=/Users/wpx/cxx14-p7-matrix.macos.lock.d
+[2026-12-03T05:35:56Z] host=macos DONE remote rc=0          # serial.log
+```
 
-- Apple clang 预定义（`clang++ -dM -E` 实测）：
-  `#define __weak __attribute__((objc_gc(weak)))`
-- macOS GNU g++-14 预定义（实测）：`#define __weak`（展开为空）
-- Linux 的 g++/clang++ 均**未**定义该宏（实测），故此前 Linux 矩阵未暴露。
-- 库内 `__weak` 作为普通参数名/局部名，共 **8 处、2 个文件**（发起提交
-  `b939383`「原子：原子计数和底层操作统一走同一套实现」）：
-  - `src/include/cxx14/detail/platform/compiler/atomicity.hpp`：5 处
-    （第 122/125 行 builtins 转发分支、第 152/155 行 fallback 分支，含 `(void)__weak;`）
-  - `src/include/cxx14/atomic/atomic.hpp`：3 处
-    （第 797/801 行 `__atomic_compare_exchange_n_shim` 参数与 `(void)__weak;`，第 800 行注释）
-- 冲突后果：`bool __weak,` / `(void)__weak;` 被宏改写为 `bool ,` / `(void);` 或
-  `(void)__attribute__((objc_gc(weak)));`，任一被编译的原子头入口都会编译失败。
-  这是**库代码问题**（非测试、非环境、非执行器），阻塞 macOS 全部 8 组。
+无同机并发：锁获取到释放期间只有一个 `run_groups.sh`，8 组首尾相接（下一组 START 时间 =
+上一组 END 时间）。
 
-## 4. 临时诊断验证（不改仓库代码）
+## 4. 与历史失败/作废轮次的关系
 
-为确认“仅此一处阻塞、修后矩阵可跑通”，在 **macOS 远端一次性暂存副本**
-（`/Users/wpx/cxx14-p7-matrix`，每次矩阵都会清空重建，不属于仓库）上把上述 8 处
-`__weak` 临时改名为 `__weak_p`，然后手工单组运行（同一机器锁、单进程）：
+- `main = 1e2da92` 的历史报告：8 组 DEP-FAIL，根因 `__weak` 与 Darwin 预定义宏冲突
+  （已在 `a7ef49c` 修复）；本报告为该历史报告被取代后的**最终有效结果**。
+- 期间后续真实缺陷（非执行器/机器问题）由库负责人修复后各轮重跑，均已作废并归档：
+  `unique_ptr` fancy pointer 与 nullptr 比较（`2eb7075`）、MinGW32 `__cxa_throw` 原型
+  （`b1ba0cd`）、32 位宽原子撕裂（`e88ce45`）、原子类成员操作统一后端（`e5ae0ac`）、
+  B4 原子兼容包装直连（`2937b68`）。最终仅 `2937b68` 这一轮作为通过证据。
+- 被作废各轮保留在 `/home/wpx/桌面/tmp/final-matrix-invalidated/macos*`
+  （`macos`、`macos-round2`、`macos-round3`、`macos-round4`、`macos-round5`）；
+  每轮含 README 说明，**不得引用为通过证据**。
 
-| 诊断组合 | 结果 | 用时 | 警告 |
-| --- | --- | --- | --- |
-| diag-clang64-Debug（Apple clang 17） | **pass=84 fail=0 total=84** | 213.6s | 0 |
-| diag-gcc14-Debug（GNU g++-14） | **pass=84 fail=0 total=84** | 209.4s | 169（基线 `-Wlong-long` 等） |
+## 5. 执行器工具 bug（已修复，不影响库/测试结论）
 
-- JSON 证据：`/tmp/platform-team/final-matrix/macos/diag/diag-clang64-Debug.json`、
-  `diag-gcc14-Debug.json`；运行日志 `/tmp/macos-diag.log`。
-- 历史诊断结论：除 `__weak` 宏冲突外，macOS 当时 main（`1e2da92`）在 Debug 档没有其它用例级失败；
-  该诊断不是当前基线结果，修复后 8 组需按新基线重跑才有效（每组约 3.5 分钟，8 组约 30 分钟）。
-
-## 5. 修复建议（待库代码负责人处理）
-
-1. 把两个文件中 8 处 `__weak` 统一改名为不冲突的合法名字（如 `__is_weak`；
-   同时更新第 800 行注释），纯参数名/局部名改动，无公开接口或 ABI 语义变化。
-2. 修复后重跑同一命令：
-   ```bash
-   tools/cross_matrix/drive_matrix.sh --only macos --jobs 1 \
-     --results /tmp/platform-team/final-matrix/macos
-   ```
-   预期 8 组均 PASS，summary.tsv 产生真实 pass/fail 数字。
-3. 可考虑在矩阵预检中加一条“库头不得使用 Darwin/ObjC 预定义宏名”的静态检查
-   （本次全仓扫描仅 `__weak` 命中；`__block`/`__strong` 等其它 ObjC 宏名未出现）。
+- 现象：`drive_matrix.sh` 的 `plan_combos` 以 **TSV**（`label<TAB>opt`）写计划，但汇总阶段
+  曾用 `while IFS='|' read -r label opt` 读取（按 `|` 分隔）→ `label` 带 tab、`opt` 为空，
+  JSON 路径拼错，`summary.tsv` 把真实全部 PASS 的组合误报为 `MISSING`。
+- 官方修复：`main = 0902fa2`（`tools/cross_matrix`，新增 `--summarize-only`）；最终
+  `summary.tsv` 已用该驱动 `--summarize-only` 重建为 8/8 PASS（rc=0）。本报告成文时本地
+  曾以等价的 `IFS=$'\t'` 补丁完成本轮汇总，结论与官方重建一致。
+  这是**执行器汇总 bug，不是库/测试失败**；修复前一轮 b1ba0cd 的 8 组 JSON 实际全为
+  `pass=86 fail=0`（归档在 `macos-round4`），但因该 bug 未作为有效汇总，故仍重跑了
+  `2937b68` 全量轮，本报告只采用本轮数据。
 
 ## 6. 边界与未执行项
 
-- 只执行 macOS 本机 8 组；未跑其它设备、未跑全量 Linux/MSVC 矩阵。
-- 同机无并发：8 组串行、单进程，机器锁获取/释放时间戳见 `serial.log` / `macos.log`。
-- 未修改仓库任何源码或库头；第 4 节仅为远端一次性暂存副本上的诊断改名。
-- 本次未跑测试用例（0/84×8），`summary.tsv` 的 MISSING 为真实失败记录；诊断数据单独标注。
+- 只执行 macOS 本机 8 组；未跑其它设备，未跑 32 位（客观不存在）、未跑 Linux/MSVC 全矩阵。
+- 每轮复核皆真实执行：无 SKIP / 无 exclude 放行 / 无 allowlist / 无 baseline；
+  `exclusions.tsv` 0 项，组表未列 8 项是 32 位结构性不存在，不计入通过。
+- 只覆盖公开模块运行时用例（86/组）这一层；完整门禁（negative/layout/module/std_deps 等）
+  由本机 CTest 承担，不在本报告范围。
 
-## 7. 证据路径
+## 7. 证据路径与提交
 
-- 驱动日志：`/tmp/platform-team/final-matrix/macos/macos.log`
-- 串行/锁证据：`/tmp/platform-team/final-matrix/macos/serial.log`、`macos.console.log`
-- 组计划与排除：`/tmp/platform-team/final-matrix/macos/plan/macos.tsv`、`exclusions.tsv`
-- 汇总（本次全 MISSING）：`/tmp/platform-team/final-matrix/macos/summary.tsv`
-- 诊断验证：`/tmp/platform-team/final-matrix/macos/diag/*.json`、`/tmp/macos-diag.log`
+- 驱动日志：`/home/wpx/桌面/tmp/final-matrix/macos/macos.log`
+- 汇总：`/home/wpx/桌面/tmp/final-matrix/macos/summary.tsv`
+- 逐组 JSON：`/home/wpx/桌面/tmp/final-matrix/macos/macos/*.json`
+  （`host/label/opt/cxx/flags/link_flags/pass/fail/total/warnings/elapsed/serial/results`）
+- 组计划/排除：`/home/wpx/桌面/tmp/final-matrix/macos/plan/macos.tsv`、`exclusions.tsv`
+- 串行/锁：`/home/wpx/桌面/tmp/final-matrix/macos/serial.log`、`macos.log`、`macos.console.log`
+- SSH 重试记录：`/home/wpx/桌面/tmp/final-matrix/macos/ssh_retries.log`
+- 运行元信息：`/home/wpx/桌面/tmp/final-matrix/macos/run_meta.txt`
+- 驱动汇总修复：`tools/cross_matrix/drive_matrix.sh`（`main = 0902fa2`，含 `--summarize-only`）
+- 报告更新：`docs/final_matrix_macos.md`、`docs/历史文档索引.md`
