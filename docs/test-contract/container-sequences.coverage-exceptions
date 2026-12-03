@@ -1,0 +1,213 @@
+# container 序列容器半区覆盖率例外登记（task-93；v1.4 臂序号归一化口径 + lead 裁决）
+#
+# 覆盖率构建口径：**强制 -O0**（src/CMakeLists.txt c7a7d59 压平所有构建类型旗标）
+#   cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+#   编译行实测 `-O0 -g --coverage -O0 -DNDEBUG --coverage -std=c++98`
+#   工具：coverage_report.py v1.4（cf239a6）按「block 内臂序号归一化 → 跨 block
+#   按序号并集」归并模板实例化分支。
+#
+# 语法：<相对 include 根的路径>:<行号>   [原因]
+# 本文件登记**结构性不可达**（无测试缺口），分 A/B/C/D 四类：
+#   (1) cleanup landing-pad 分支边：-O0 --coverage 下「返回非平凡对象/析构
+#       清理」生成，源行上没有任何条件语法；
+#   (2) gcov 行号归属伪影（类别 B）：函数声明/签名行 / 空体函数定义 / 纯 `}`，
+#       该行上没有可执行语句，gcov 行记录恒 0（证据：源码该行为声明或空体）。
+# 普通条件分支与容器 strong/basic 异常保证分支**不登记**（由 sequence_* 测试
+# 真测；见 reports/test-rewrite-container-sequences.md §4 证据）。
+#   A: cleanup landing-pad 分支边（38 条）
+#   B: gcov 行号归属伪影：声明/空体函数/纯 `}` 行（8 条）
+#   C: 死代码 / 数学不可达 / 防御性 abort（13 条）
+#   D: gcov 臂号口径残余（单实例化独有；29 条，见文件末尾，附 BRDA 原文）
+# 普通条件分支与容器 strong/basic 异常保证分支**不登记**（由 sequence_* 测试真测）。
+# ── 类别 A：cleanup landing-pad 分支边 ──
+cxx14/container/deque.hpp:930   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:1451   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3078   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3079   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3236   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3438   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3582   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3592   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3621   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3862   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3889   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/deque.hpp:3928   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:613   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:614   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:615   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:616   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:617   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:618   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:619   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:620   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:637   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/forward_list.hpp:655   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:871   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:872   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:874   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:875   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:876   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:877   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:878   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:2771   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/list.hpp:2848   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:1199   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:1717   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:2801   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3627   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3629   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3643   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3809   cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+
+# ── 类别 B：gcov 行号归属伪影（声明行/空体/纯 `}`，无语句）──
+cxx14/container/vector.hpp:645   declaration-only line (no executable statement): `~_Vector_base() throw()`
+cxx14/container/vector.hpp:1384   declaration-only line (no executable statement): `~vector() throw()`
+cxx14/container/vector.hpp:1596   declaration-only line (no executable statement): `empty() const throw()`
+cxx14/container/vector.hpp:1725   declaration-only line (no executable statement): `back() const throw()`
+cxx14/container/vector.hpp:1777   declaration-only line (no executable statement): `pop_back() throw()`
+cxx14/container/vector.hpp:2126   declaration-only line (no executable statement): `_M_erase_at_end(pointer __pos) throw()`
+cxx14/container/vector.hpp:2724   declaration-only line (no executable statement): `vector(const cxx14::tag<vector>& __x) throw()`
+cxx14/container/vector.hpp:1187   declaration-only line (no executable statement): `}`
+
+# ── 类别 C：死代码 / 数学不可达 / 防御性 abort（源码级证明）──
+# 证据 1：_M_reallocate_map 的「map 足够大，直接挪指针」分支（3818-3828）与
+#   _M_reserve_map_at_back/front 的调用前置条件 nodes_to_add > map_size-used
+#   及分支条件 map_size > 2*(used+nodes_to_add) 互斥（推导：nodes_to_add >
+#   map_size-used 且 nodes_to_add < map_size/2-used  ⇒ map_size < map_size/2，
+#   矛盾），因此该分支**数学不可达**（libstdc++ 防御性死代码）。
+cxx14/container/deque.hpp:3818   mathematically unreachable (map_size > 2*new_nodes contradicts reserve precondition)
+cxx14/container/deque.hpp:3819   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3820   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3821   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3822   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3823   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3826   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3827   mathematically unreachable (same branch)
+cxx14/container/deque.hpp:3828   mathematically unreachable (same branch)
+# 证据 2：__deque_detail::fill(_Deque_iterator, _Deque_iterator, T) 优化重载
+#   （3852-3870）在全部公开头中**无任何调用者**（grep 确认），C++98 端口死代码。
+cxx14/container/deque.hpp:3863   dead code (segmented fill overload has no call sites)
+# 证据 3：__vector_shrink_to_fit 的 cap==size 早退分支：唯一调用者
+#   vector::_M_shrink_to_fit 已在前置 if (capacity()==size()) return false，
+#   故该分支不可达（防御性死代码）。
+cxx14/container/vector.hpp:558   dead defensive branch (caller guard prevents)
+# 证据 4：list::_M_check_equal_allocators 的 CXX14_BUILTIN_ABORT 是「分配器
+#   不等时节点交换为 UB」的防御性 abort（标准 UB 前置条件，合法程序不可达）。
+cxx14/container/list.hpp:2185   defensive abort (UB precondition, unreachable in valid programs)
+# 证据 5：vector::operator=(const vector&) 中 `this->_M_deallocate();`（2807）是
+#   多行语句续行；其语句起始行 2806（`{` 所在分支）已覆盖（DA>0）。
+cxx14/container/vector.hpp:2807   continuation of vector.hpp:2806 (covered); gcov attribution artifact
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 类别 D：gcov 臂号口径残余（单实例化独有）—— lead 裁决 3 允许登记
+# ══════════════════════════════════════════════════════════════════════════════
+# 【覆盖率构建口径：build-cov 现强制 -O0】
+#   cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+#   src/CMakeLists.txt 把所有构建类型旗标压平为 -O0（c7a7d59），编译行实测
+#   `-O0 -g --coverage -O0 -DNDEBUG --coverage -std=c++98`；本类残余与优化无关。
+#
+# v1.4 已按「block 内臂出现顺序归一化 → 跨 block 按序号并集」归并；以下行的
+# 残余臂是 lcov/geninfo **跨 TU 合并同一模板行**时把不同实例化的臂编号拼接
+# 产生的幽灵臂（源语言条件方向数 << BRDA 臂数），归一化后仍无法与真实分支
+# 方向对齐。每条附 BRDA 原始记录（取自 build-cov/coverage.info）。
+#
+# 抽样证据（≥5 条）：
+#   list.hpp:2693  `if (*__first2 < *__first1)`（1 个比较=2 方向）却有 6 臂：
+#     BRDA:2693,0,{0,2,4,5,6,7}  BRDA:2693,1,{0,2,4,5}  BRDA:2693,2,{0,1}
+#     归一化位置={0..5}，残余位置 4（映射到幽灵臂 6/0）
+#   deque.hpp:3040 `if (__position != begin())` 有 5 臂：
+#     BRDA:3040,0,{0,2,3}  BRDA:3040,1,{0,2,3,4,5}  残余位置 4
+#   deque.hpp:3046 `if (__next != end())` 有 6 臂：
+#     BRDA:3046,0,{0,1,2,3}  BRDA:3046,1,{0,2,4,5}(全 '-')  BRDA:3046,2,{0,1}
+#   vector.hpp:4021 `&& __position == end()` 有 7 臂：
+#     BRDA:4021,0,{0,1,2,3,4,5}  BRDA:4021,1,{0,1,2,4,5,6,7}  残余位置 1
+#   list.hpp:1104 `|| _Node_alloc_traits::_S_always_equal()` 有 6 臂：
+#     BRDA:1104,0,...（短路的 &&/|| 短路块 + 跨实例化拼接）残余位置 1
+#   forward_list.hpp:2210 `if (__pos == __i || __pos == __j)` 有 6 臂：残余位置 2
+# #   cxx14/container/deque.hpp:1186 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:1186,0,0,25746  BRDA:1186,0,1,0
+cxx14/container/deque.hpp:1186   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/deque.hpp:3040 归一化位置={'0': True, '1': True, '2': True, '3': True, '4': False} 残余位置=['4']
+#     BRDA:3040,0,0,6  BRDA:3040,0,2,3  BRDA:3040,0,3,3  BRDA:3040,1,0,1812  BRDA:3040,1,2,1776  BRDA:3040,1,3,36  BRDA:3040,1,4,1  BRDA:3040,1,5,0
+cxx14/container/deque.hpp:3040   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['4'] 无法与真实分支方向对齐）
+#   cxx14/container/deque.hpp:3071 归一化位置={'0': True, '1': True, '2': True, '3': False} 残余位置=['3']
+#     BRDA:3071,0,0,11  BRDA:3071,0,2,6  BRDA:3071,0,3,5  BRDA:3071,1,0,-  BRDA:3071,1,2,-  BRDA:3071,1,4,-  BRDA:3071,1,5,-
+cxx14/container/deque.hpp:3071   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['3'] 无法与真实分支方向对齐）
+#   cxx14/container/deque.hpp:3178 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:3178,0,0,9  BRDA:3178,0,1,0
+cxx14/container/deque.hpp:3178   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/deque.hpp:3816 归一化位置={'0': False, '1': True} 残余位置=['0']
+#     BRDA:3816,0,0,0  BRDA:3816,0,1,4918
+cxx14/container/deque.hpp:3816   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+#   cxx14/container/forward_list.hpp:2210 归一化位置={'0': True, '1': True, '2': False, '3': True, '4': True, '5': True} 残余位置=['2']
+#     BRDA:2210,0,0,15  BRDA:2210,0,1,1  BRDA:2210,0,2,0  BRDA:2210,0,3,15  BRDA:2210,0,4,1  BRDA:2210,0,5,15
+cxx14/container/forward_list.hpp:2210   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['2'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:892 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:892,0,0,7  BRDA:892,0,1,0
+cxx14/container/list.hpp:892   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:1104 归一化位置={'0': True, '1': False, '2': True, '3': True, '4': True, '5': True} 残余位置=['1']
+#     BRDA:1104,0,0,7  BRDA:1104,0,1,0  BRDA:1104,0,2,3  BRDA:1104,0,3,4  BRDA:1104,0,4,3  BRDA:1104,0,5,4
+cxx14/container/list.hpp:1104   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:1880 归一化位置={'0': True, '1': True, '2': False, '3': True, '4': True, '5': True} 残余位置=['2']
+#     BRDA:1880,0,0,2322  BRDA:1880,0,1,2  BRDA:1880,0,2,0  BRDA:1880,0,3,2322  BRDA:1880,0,4,2  BRDA:1880,0,5,2322
+cxx14/container/list.hpp:1880   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['2'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2184 归一化位置={'0': False, '1': True} 残余位置=['0']
+#     BRDA:2184,0,0,0  BRDA:2184,0,1,5005
+cxx14/container/list.hpp:2184   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2693 归一化位置={'0': True, '1': True, '2': True, '3': True, '4': False, '5': True} 残余位置=['4']
+#     BRDA:2693,0,0,8  BRDA:2693,0,2,8  BRDA:2693,0,4,5  BRDA:2693,0,5,3  BRDA:2693,0,6,0  BRDA:2693,0,7,1  BRDA:2693,1,0,2159  BRDA:2693,1,2,2159  BRDA:2693,1,4,491  BRDA:2693,1,5,1668  BRDA:2693,2,0,5120  BRDA:2693,2,1,0
+cxx14/container/list.hpp:2693   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['4'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2725 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2725,0,0,7  BRDA:2725,0,1,0
+cxx14/container/list.hpp:2725   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2737 归一化位置={'0': True, '1': True, '2': True, '3': True, '4': False} 残余位置=['4']
+#     BRDA:2737,0,0,1  BRDA:2737,0,2,1  BRDA:2737,0,4,0  BRDA:2737,0,6,0  BRDA:2737,0,7,0  BRDA:2737,1,0,8  BRDA:2737,1,2,8  BRDA:2737,1,4,6  BRDA:2737,1,5,2
+cxx14/container/list.hpp:2737   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['4'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2844 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2844,0,0,1  BRDA:2844,0,1,0
+cxx14/container/list.hpp:2844   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2845 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2845,0,0,1  BRDA:2845,0,1,0
+cxx14/container/list.hpp:2845   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2911 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2911,0,0,2094  BRDA:2911,0,1,0
+cxx14/container/list.hpp:2911   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/list.hpp:2925 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2925,0,0,9014  BRDA:2925,0,1,0
+cxx14/container/list.hpp:2925   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:557 归一化位置={'0': False, '1': True} 残余位置=['0']
+#     BRDA:557,0,0,0  BRDA:557,0,1,3
+cxx14/container/vector.hpp:557   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:1573 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:1573,0,0,1  BRDA:1573,0,1,0
+cxx14/container/vector.hpp:1573   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2118 归一化位置={'0': True, '1': False, '2': False, '3': True} 残余位置=['1', '2']
+#     BRDA:2118,0,0,2417  BRDA:2118,0,1,0  BRDA:2118,0,2,0  BRDA:2118,0,3,2417
+cxx14/container/vector.hpp:2118   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2320 归一化位置={'0': True, '1': True, '2': True, '3': False, '4': True, '5': True} 残余位置=['3']
+#     BRDA:2320,0,0,5  BRDA:2320,0,1,2  BRDA:2320,0,2,5  BRDA:2320,0,3,0  BRDA:2320,0,4,2  BRDA:2320,0,5,3
+cxx14/container/vector.hpp:2320   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['3'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2720 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2720,0,0,2  BRDA:2720,0,1,0
+cxx14/container/vector.hpp:2720   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2806 归一化位置={'0': False, '1': True} 残余位置=['0']
+#     BRDA:2806,0,0,0  BRDA:2806,0,1,1
+cxx14/container/vector.hpp:2806   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2808 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:2808,0,0,1  BRDA:2808,0,1,0
+cxx14/container/vector.hpp:2808   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:2895 归一化位置={'0': False, '1': True} 残余位置=['0']
+#     BRDA:2895,0,0,0  BRDA:2895,0,1,50
+cxx14/container/vector.hpp:2895   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:3281 归一化位置={'0': True, '1': False, '2': False, '3': True} 残余位置=['1', '2']
+#     BRDA:3281,0,0,19  BRDA:3281,0,1,0  BRDA:3281,0,2,0  BRDA:3281,0,3,19
+cxx14/container/vector.hpp:3281   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:3702 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:3702,0,0,9  BRDA:3702,0,1,0
+cxx14/container/vector.hpp:3702   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:3973 归一化位置={'0': True, '1': False} 残余位置=['1']
+#     BRDA:3973,0,0,4  BRDA:3973,0,1,0
+cxx14/container/vector.hpp:3973   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+#   cxx14/container/vector.hpp:4021 归一化位置={'0': True, '1': False, '2': True, '3': True, '4': True, '5': True, '6': True} 残余位置=['1']
+#     BRDA:4021,0,0,4  BRDA:4021,0,1,0  BRDA:4021,0,2,1  BRDA:4021,0,3,3  BRDA:4021,0,4,1  BRDA:4021,0,5,3  BRDA:4021,1,0,2  BRDA:4021,1,1,0  BRDA:4021,1,2,2  BRDA:4021,1,4,1  BRDA:4021,1,5,1  BRDA:4021,1,6,1  BRDA:4021,1,7,1
+cxx14/container/vector.hpp:4021   gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）

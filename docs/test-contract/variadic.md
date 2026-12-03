@@ -1,0 +1,190 @@
+# variadic 模块测试契约（`cxx14::typelist` / `cxx14::variadic::construct` / 元数宏族）
+
+## 0. 模块概览
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
+| 公开头文件 | `src/include/cxx14/variadic/variadic.hpp`（531 行）、`src/include/cxx14/variadic/typelist.hpp`（394 行）；`detail/` 进覆盖率排除分母 |
+| 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
+| 测试目录 | `src/tests/unit/variadic/`（6 个 gtest TU / **27 TEST** + 1 组 oracle 13 用例）、`src/tests/negative/variadic/`（7 个负向 TU） |
+| 历史缺陷 | `reports/variadic.md` 的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
+| 完成状态 | **已完成（2026-12-03）**：6 TU/27 TEST 全绿；oracle 13 条全 SAME；负向 7/7 PASS；覆盖率 gate PASS（line 100%；branch 口径见 §4 说明）；purity/scope PASS；mutation 5 条全 KILLED（4 断言 + 1 编译级）|
+
+**A/B/C/D 总数**：A 类 11 行、B 类 20 行、C 类 3 行、D 类 0 行（共 **34** 行）。
+A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证明）；B 类 = C++98
+载体边界（0~8 元、`const A&` 转发、tag 透传、宏扩展依赖 C99）；C 类 = 不可诚实
+模拟、显式不提供（可变参模板语法/参数包/引用折叠/完美转发；含裸逗号宏实参的
+"括号 workaround"承诺不成立，必须 typedef 中转）。
+
+## 1. 接口契约表
+
+> 一行一个公开接口/语义承诺。A = 语义等价（oracle 与 C++14 真变参模板比对 SAME）；
+> B = 有边界近似（边界已写并测）；C = 不可诚实模拟（未提供，负向固化）；D = 现代标准已废弃/移除（本模块无）。
+> 每行"测试证据"给出 gtest 用例或负向文件名。
+
+| # | 接口签名 | A/B/C/D | 标准依据 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试证据 | 覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `cxx14::null_type` 类型表终结符 | B | [temp.variadic] 14.5.3 的 C++98 编码 | 空表；所有尾递归算法的基例 | 本库扩展名（标准无此名） | — | — | `variadic_typelist_test.cpp:BasicStructure`、负向中空表写 `null_type` | `[x]` |
+| 2 | `cxx14::typelist<H, T=null_type>`（`head`/`tail`） | B | 同上 | 尾递归类型序列；单元素表可写 `typelist<int>` | 本库扩展名；类型表本身**无元数上限** | — | — | `variadic_typelist_test.cpp:BasicStructure` | `[x]` |
+| 3 | `tuple_size<TL>::value` | A | [meta] 20.15.1（参照） | 空表 0；N 元 = N | 无 std 同名设施可对照，语义按 tuple_size 定义 | — | O(N) 模板递归 | `variadic_typelist_test.cpp:TupleSize` + oracle | `[x]` |
+| 4 | `tuple_size<cv TL>::value` 转发 | A | [meta] 20.15.1 cv 转发 | `const/volatile/const volatile` 表长度不变 | — | — | O(N) | `variadic_typelist_test.cpp:TupleSize` | `[x]` |
+| 5 | `tuple_element<I, TL>::type` | A | [meta] 20.15.2（参照） | 第 I 元类型（0 计）；越界无特化 → 编译失败 | I 必须 `< tuple_size`；深表 64 元可编译 | — | O(I) | `variadic_typelist_test.cpp:TupleElement`；负向 `neg_variadic_tuple_element_oob.cpp` | `[x]` |
+| 6 | `tuple_element<I, cv TL>::type` | A | [meta] 20.15.2 cv 语义 | cv 表元素加相同顶层 cv；元素已带 cv 时幂等 | 函数类型元素不做 cv（C++98 限制，见 §6） | — | O(I) | `variadic_typelist_test.cpp:TupleElement` | `[x]` |
+| 7 | `contains<TL, T>::value` | B | 本库 scoped 承诺 | TL 是否包含 T（恒等匹配，不忽略 cv） | 命中即止（头部匹配偏特化）；重复类型为真 | — | O(命中位置) | `variadic_typelist_test.cpp:Contains` | `[x]` |
+| 8 | `contains<cv TL, T>::value` 转发 | B | 本库 scoped 承诺 | 表级 cv 不改结果（元素恒等匹配） | 与 tuple_size 的 cv 转发口径一致 | — | O(命中位置) | `variadic_typelist_test.cpp:Contains` | `[x]` |
+| 9 | `index_of<TL, T>::value` | B | 本库 scoped 承诺 | 首次出现下标；未命中 = 表长（**哨兵不是 -1**） | 命中即止；重复类型取首个；空表 0 | — | O(命中位置)/O(N) | `variadic_typelist_test.cpp:IndexOf` | `[x]` |
+| 10 | `index_of<TL, T>::npos` | B | 本库 scoped 承诺 | 恒等于表长（命中/未命中两种特化都定义） | **声明不初始化、延迟定义**：只读 value 不实例化 tuple_size（首元命中深表 O(1)） | — | 命中即止 | `variadic_typelist_test.cpp:IndexOf`（96 元深表首元命中） | `[x]` |
+| 11 | `index_of<cv TL, T>::value` 转发 | B | 本库 scoped 承诺 | 表级 cv 不改结果 | 同上 | — | — | `variadic_typelist_test.cpp:IndexOf` | `[x]` |
+| 12 | `push_front<TL, T>::type` | B | 本库 scoped 承诺（std::tuple 无对应） | 插到表首；空表 → 单元素表 | 8+8 深表可用 | — | O(N) | `variadic_typelist_test.cpp:Transforms` | `[x]` |
+| 13 | `push_back<TL, T>::type` | B | 本库 scoped 承诺 | 追加表尾；空表 → 单元素表 | 64 元深表尾插 = 65 元 | — | O(N) | `variadic_typelist_test.cpp:Transforms` | `[x]` |
+| 14 | `concat<TL1, TL2>::type` | B | 本库 scoped 承诺 | TL2 接在 TL1 后；空+空/空+表/表+空/表+表 | 8+8=16 元（类型表无上限） | — | O(N1) | `variadic_typelist_test.cpp:Transforms` | `[x]` |
+| 15 | 类型表深表查询（64/96 元） | B | 本库 scoped 承诺 | 递归算法受编译器模板深度限制，不设人为上限 | 64 元 tuple_size/element、96 元首元 index_of 命中 | — | O(N) | `variadic_typelist_test.cpp`（deep_list_impl<64>/deep96） | `[x]` |
+| 16 | `variadic::construct<T, TL>` 主模板 | B | [temp.variadic] 14.5.3 的 C++98 编码 | 以 T + 类型表为键分派到 0~8 元特化；**9 元以上无特化 → 编译失败**（诚实不可用，不静默截断） | 元数上限 8 与全库变参 API 统一（兼容说明 §5.4） | — | O(1) 分派 | `variadic_construct_test.cpp:MetaTypes`；负向 `neg_variadic_construct_nine_args.cpp` | `[x]` |
+| 17 | `construct::apply(...)` 0 元 | A | 等价 `new T()` | 堆分配并默认构造，返回新对象 | T 需可默认构造 | 分配/构造异常透传 | O(1) | `variadic_construct_test.cpp:ArityMatrixApply` + oracle `arity0`；异常：`CtorExceptionPropagates` | `[x]` |
+| 18 | `construct::apply(a1..aN)` 1~8 元 | A | 等价 `new T(args...)` | 逐实参交给 T 的构造函数；元数与类型表一致 | 实参按 `const A&` 或引用元素按 `A&`（#20~#25） | 构造/分配异常透传 | O(1) | `variadic_construct_test.cpp:ArityMatrixApply` + oracle `arity1/2/3/8`；异常矩阵 `ArityExceptionPropagates` | `[x]` |
+| 19 | `construct::in_place(storage, ...)` 0~8 元 | A | 等价 placement `new(storage) T(args...)` | 在给定原始内存就地构造，返回 storage 地址；不额外分配（make_shared 单次分配路径） | 调用方保证对齐/生存期/手动析构 | 同上 | O(1) | `variadic_construct_test.cpp:ArityMatrixInPlace` + oracle `in_place` | `[x]` |
+| 20 | `construct::value_type` / `typelist_type` / `arity` / `param1..paramN` | B | 本库 scoped 承诺 | 元数据类型自查：arity == 类型表元数；paramN 为转发形参类型 | paramN 是 `detail::construct_param` 的公开结果类型（测试可直接使用） | — | — | `variadic_construct_test.cpp:MetaTypes` | `[x]` |
+| 21 | 值元素转发：`typelist<A>` → `const A&` | A | C++14 值传递语义的 C++98 近似 | 目标按值形参时恰好一次拷贝（无额外拷贝） | 不模拟转发引用；oracle 拷贝计数 SAME | 拷贝异常透传 | O(1) | `variadic_forward_test.cpp:ValueConstRef` + oracle `copy_count_1/2` | `[x]` |
+| 22 | 引用元素转发：`typelist<A&>` → `A&` | A | C++14 左值引用语义 | 绑定原对象、写穿可见 | 避免 C++98 非法"引用的引用"（`const A&` 无法用于引用元素） | — | O(1) | `variadic_forward_test.cpp:ReferenceElement` + oracle `ref_write_through` | `[x]` |
+| 23 | 函数类型元素：`typelist<R(A1..)>` → `R(&)(A1..)` | B | C++14 函数引用传递语义 | 绑定函数左值，不衰变；0~8 形参函数类型特化矩阵 | 超过 8 形参请写函数指针类型元素 | — | O(1) | `variadic_forward_test.cpp:FunctionElementMatrix` + oracle `function_bind` | `[x]` |
+| 24 | 数组元素：`typelist<A[N]>` → `const A(&)[N]` | A | C++14 数组引用语义 | 绑定原数组，不衰变/不拷贝 | N 由类型表元素固定 | — | O(1) | `variadic_forward_test.cpp:ArrayElement` + oracle `array_bind` | `[x]` |
+| 25 | volatile 元素：`typelist<volatile A>` → `const volatile A&` | B | C++98 载体 | 只读访问 volatile 原对象 | 目标 ctor 形参写 `const volatile A&` | — | O(1) | `variadic_forward_test.cpp:VolatileAndMemberPointer` | `[x]` |
+| 26 | 成员指针元素：`typelist<A B::*>` → `const A B::* const&` | B | C++98 载体 | 成员指针按 const 引用转发 | — | — | O(1) | `variadic_forward_test.cpp:VolatileAndMemberPointer` | `[x]` |
+| 27 | `tag<X>` 元素透传（不解读、不拷贝） | B | 本库移动载体互操作（兼容说明 §5.3） | 类型表元素写 `cxx14::tag<X>`，调用点 `cxx14::move(x)`；construct 以 `const tag<X>&` 原样透传，消费侧 `T(const tag<X>&)` 自行 `get()` | tag 只做前向声明；使用 tag 形态须包含 `<cxx14/move/move.hpp>`（或伞头）；移动职责在目标类型 | 目标 ctor 异常透传 | O(1) | `variadic_tag_test.cpp`（3 TEST，含地址一致性/置空职责） | `[x]` |
+| 28 | `CXX14_TYPELIST_1..8` 固定元数宏 | B | 本库 scoped 承诺 | 展开为 1~8 元 `cxx14::typelist`；严格标准路径（不依赖 C99 变参宏） | 宏实参含裸逗号类型必须先 typedef | — | — | `variadic_macro_test.cpp:FixedArityMacros` | `[x]` |
+| 29 | `CXX14_TYPELIST(...)` 统一入口（1~8 元） | B | 本库 scoped 承诺（便利层） | 按实参个数分派到固定元数宏 | 依赖 `__VA_ARGS__` 扩展（仅 g++/clang++ 等支持；严格标准路径用 #28）；0 元不提供（空表写 `null_type`）；嵌套展开出裸逗号会计数错（§6） | — | — | `variadic_macro_test.cpp:UnifiedEntry/AsTypeArgument` + oracle 全部用例 | `[x]` |
+| 30 | 9~16 元诊断：`CXX14_TYPELIST_9..16` 命中显式错误宏 | B | 本库 scoped 承诺 | 超过 8 元必编译失败，诊断稳定含 `CXX14_TYPELIST_ARITY`（不静默截断） | >16 个实参超出计数哨兵，不承诺诊断文本 | — | — | 负向 `neg_variadic_macro_nine_args.cpp` | `[x]` |
+| 31 | `CXX14_PP_NARG(...)` 计数 1~16 | B | 本库预处理设施（公开便利层） | 数出实参个数（哨兵表上限 16） | 9~16 只用于诊断分派，不是接口上限 | — | — | `variadic_macro_test.cpp:NargCount` | `[x]` |
+| 32 | 含裸模板逗号的类型实参：必须 typedef 中转 | C | 预处理固有限制（VARIADIC-001 固化） | `CXX14_TYPELIST(std::pair<int,int>)` / `CXX14_TYPELIST((std::pair<int,int>))` 均**编译失败**；正确写法是先 `typedef pair_ii` 再传 | 头注释旧版"整体加括号后手动展开"的承诺在语言层不成立（括号不是合法 type-id 的一部分）；负向固化 | — | — | 负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp` | `[x]` |
+| 33 | 可变参数模板语法 / 参数包展开 / 引用折叠 / 完美转发 | C | [temp.variadic] 14.5.3 | **不提供**（C++98 语言不可表达）；本模块用显式类型表 + 固定元数特化替代 | 不支持 `template<class...> `、`Args&&...`、包展开 | — | — | 契约声明 + 头注释 §4；负向见 #16/#30 | `[x]` |
+| 34 | `detail::reverse`（文档承诺的 `reverse` 变换） | B | 本库 scoped 承诺的**文档-实现偏差** | 头注释 @brief 曾列 `reverse` 为变换；task-45 集成后实现移入 `cxx14::detail::reverse`（与 `<algorithm>` 公开面 `cxx14::reverse` 函数同名冲突） | 公开契约**不含** `reverse`；本契约按实现事实登记，测试不把 detail 当公开面（黑盒不测） | — | — | 契约 §6 说明（无正向测试） | `[x]` |
+
+### 1.1 历史逃逸缺陷逐条映射
+
+| 历史缺陷 | 契约行 | 测试/负向证据 | 结论 |
+|---|---|---|---|
+| **VARIADIC-001**（P2/B1）：`variadic.hpp:462` 注释承诺"宏实参含裸逗号（如 `std::pair<int,int>`）可整体加一层括号后手动展开"——**语言层不成立**：`CXX14_TYPELIST((T))` 展开成 `typelist<(T), null_type>`，括号不是合法 type-id 部分，g++/clang++ 均报错；括号只影响预处理计数 | #32 | 负向 `neg_variadic_paren_workaround.cpp`（括号 workaround 必须失败）；`neg_variadic_bare_template_comma.cpp`（裸逗号必须失败）；正向 `variadic_macro_test.cpp` 用 typedef 中转后成功 | 契约明确：**含逗号模板实参必须 typedef 中转**；该缺陷属文档承诺与实现不一致（无运行期行为偏差），**不修库**，按 lead 口径登记为 C 类边界 + 负向固化；修复建议仅删注释措辞（供 bugfix 任务） |
+| 文档-实现偏差 2：`typelist.hpp` @brief 把 `reverse` 列为公开变换，实际在 `cxx14::detail::reverse`（task-45 集成决定） | #34 | 无正向测试（黑盒不测 detail）；契约 §6 记录偏差事实 | 公开契约按实现事实登记，不承诺 `cxx14::reverse` 类型工具 |
+
+## 2. oracle 双标准差分
+
+- 目录 `src/tests/unit/variadic/oracle/`：
+  - `variadic_oracle_targets.hpp`：两侧共享目标类型（纯 C++98，C++14 TU 可原样 include）；
+  - `variadic_oracle_stdref.cpp`：**-std=c++14 参考侧**，用真可变参数模板
+    `template<class T, class... A> T* direct_new(A&... a) { return new T(a...); }`
+    （以及 `direct_place` placement new）表达同一构造语义；
+  - 被测侧在 `variadic_oracle_test.cpp`（-std=c++98 + `construct`），两侧同名
+    `extern "C"` 编码访问器逐项比较。
+- **13 条用例全 SAME**：0/1/2/3/8 元构造值、混合类型 4 元、按值拷贝次数（1/2 元）、
+  引用写穿、数组地址绑定、函数类型绑定、in_place 就地构造（地址编码）、const 引用实参。
+- 已知差异（不进对拍表）：① `tag<X>` 移动载体是 C++98 载体（C++14 用右值引用），
+  语义差异属 B 类边界，只做单元测试；② 宏便利层依赖 C99 变参宏，C++14 参考侧
+  不需要宏；③ 拷贝计数对比以"目标按值形参一次拷贝"为等价基准（C++14 侧镜像
+  `A&...` 转发，避免把转发引用差异误判为缺陷）。
+
+## 3. 负向测试清单（7 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+
+| # | 被拒绝用法 | 文件 | NEG-EXPECT（措辞无关） | 期望 |
+|---|---|---|---|---|
+| 1 | 9 元类型表的 `construct`（只特化 0~8） | `neg_variadic_construct_nine_args.cpp` | `(incomplete\|no member\|invalid use\|implicit instantiation\|no matching)` | 编译失败 |
+| 2 | `CXX14_TYPELIST` 9 元（显式元数错误） | `neg_variadic_macro_nine_args.cpp` | `CXX14_TYPELIST_ARITY` | 编译失败 |
+| 3 | 括号 workaround `CXX14_TYPELIST((T<...>))`（VARIADIC-001） | `neg_variadic_paren_workaround.cpp` | `(template argument\|invalid\|expected\|not a type\|no type)` | 编译失败 |
+| 4 | 裸模板逗号 `CXX14_TYPELIST(T<int,int>)` 未 typedef | `neg_variadic_bare_template_comma.cpp` | `(CXX14_TYPELIST_ARITY\|template argument\|invalid\|expected\|not declared)` | 编译失败 |
+| 5 | `CXX14_TYPELIST()` 空调用（不提供 0 元宏） | `neg_variadic_empty_macro_call.cpp` | `(CXX14_TYPELIST_ARITY\|template argument\|invalid\|expected\|not declared\|primary-expression)` | 编译失败 |
+| 6 | `tuple_element` 下标越界 | `neg_variadic_tuple_element_oob.cpp` | `(incomplete\|no type named\|invalid use\|implicit instantiation)` | 编译失败 |
+| 7 | 类型表元数与 `apply` 实参数不一致 | `neg_variadic_construct_arity_mismatch.cpp` | `(no matching\|no member\|invalid\|too few\|candidate)` | 编译失败 |
+
+运行器：`python3 src/tools/run_negative_tests.py --repo src --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 7 项：PASS 7`。
+
+## 4. 覆盖率记录（剔除前 / 剔除后两套数字 + 解释）
+
+```bash
+cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=ON
+cmake --build build-cov -j2 --target <6 个 variadic 测试目标>
+ctest --test-dir build-cov -L cxx14_module_variadic -j2
+python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module variadic --gate
+```
+
+| 口径 | line | branch | 备注 |
+|---|---|---|---|
+| 剔除前 | **36/36 = 100%** | **29/72 = 40.28%** | 18 条 EH 边登记前；未覆盖臂全部是 new-expression 的 EH landing pad |
+| 剔除后（gate 口径） | **18/18 = 100%** | **0/0** | 18 条例外（excepted_branches 84，含模板实例臂） |
+
+**为什么剔除后 branch 分母为 0（重要口径说明，不是"真空通过"）**：
+本模块公开头的**唯一运行期可执行代码**是 `construct::apply/in_place` 的 18 条
+`new T(...)` / placement-new 语句；GCC `-O0 --coverage` 对这些 new-expression
+只生成 **EH landing-pad / call-site EH edge**（只有 T 构造或 `operator new` 抛
+异常才走），没有任何普通条件分支。18 行全部登记后分母自然为 0（工具输出
+`0/0`），line 侧仍有 18 条覆盖行（100%）。这 18 条的行为证据：
+- `variadic_construct_test.cpp:ArityExceptionPropagates`（1~8 元逐档 ctor 抛 int →
+  construct 原样透传，delete 不泄漏）；`CtorExceptionPropagates`（0 元）；
+- 与 functional 模块同一工具记账局限：抛异常真实发生时 gcov 的该记账边仍恒 0，
+  故按 `docs/test-spec.md §5.1` 的"异常边"类别登记。
+- `typelist.hpp` 是**纯编译期元编程头**（类型表算法全为模板特化 + static const，
+  无运行期可执行行）→ 工具输出"无覆盖率数据（该头文件未被任何测试 TU 编译/
+  实例化）"属**正确语义**（`data_headers 1/2`）；其行为由 6 个 TU 的编译期断言覆盖。
+
+`docs/test-contract/variadic.coverage-exceptions` 逐行原因（18 条，全部为
+"new/placement-new 的 EH 边"，附异常传播用例名）。
+
+## 5. 先红后绿（mutation）证据
+
+> 工具：`src/tools/test_mutation_smoke.py --repo src --build-dir build --module variadic`；
+> 自动备份/还原，`git status --porcelain src/include` 每条后 0 行；基线 6 个测试全绿。
+> 结果：**5 条全 KILLED**（4 条断言失败 + 1 条编译失败）。
+
+| # | 契约簇 | 注入（头:行） | 结果 |
+|---|---|---|---|
+| M1 | tuple_size（#3） | `typelist.hpp:143` `value = 0;` → `value = 1;` | **KILLED**（tuple_size 空表断言失败） |
+| M2 | contains 命中（#7） | `typelist.hpp:230` `value = true;` → `false;` | **KILLED**（contains 命中用法失败） |
+| M3 | index_of 递归（#9） | `typelist.hpp:277` `= 1 + index_of` → `= 2 + index_of` | **KILLED**（下标/哨兵断言失败） |
+| M4 | push_front（#12） | `typelist.hpp:330` `typelist<T, typelist<H, Tail>>` → `typelist<H, typelist<T, Tail>>` | **KILLED**（变换结构断言失败） |
+| M5 | construct 转发（#18） | `variadic.hpp:212` `new T(a1)` → `new T()` | **KILLED-BY-BUILD**（部分实例化目标无默认构造，编译失败） |
+
+## 6. 文档承诺 vs 实现事实（VARIADIC-001 与逆变换 reverse）
+
+1. **`CXX14_TYPELIST((T))` 括号 workaround 不存在**（VARIADIC-001）：括号只影响
+   预处理器计数（把裸逗号藏进括号 → 计为 1 个实参），到语言层展开为
+   `typelist<(T), null_type>`，`(T)` 不是合法 type-id → g++/clang++ 均编译失败。
+   本契约按实现事实规定：**含逗号模板实参必须 typedef 中转**；
+   负向 `neg_variadic_paren_workaround.cpp` / `neg_variadic_bare_template_comma.cpp`
+   固化该契约。库侧修复建议（供 bugfix 任务）仅删除头注释中"整体加一层括号"
+   的措辞，不新增语言层能力。
+2. **`reverse` 不在公开面**：`typelist.hpp` @brief 把它列为变换，但 task-45 集成
+   决定移入 `cxx14::detail::reverse`（与 `<algorithm>` 的公开 `cxx14::reverse`
+   函数同名冲突）。契约按实现事实登记（#34），黑盒不测 detail 名。
+3. **`-pedantic` 告警口径**：`CXX14_TYPELIST(...)` 依赖 `__VA_ARGS__` 扩展，
+   扩展头靠 `#pragma GCC system_header` 抑制其**定义**告警；本模块测试 TU 在
+   `-std=c++98 -Wall -Wextra -pedantic` 下 0 告警（本仓库 CMake 测试口径）。
+4. **预处理嵌套误算**（头注释 §6 已知局限 9）：`CXX14_TYPELIST(CXX14_TYPELIST_1(int), char)`
+   内层展开出的裸逗号会被计数一并数入 → 元数错算；契约要求改用固定元数宏或先
+   typedef 内层（文档已声明，不做静默修正）。
+
+## 7. 已知边界（非缺陷）
+
+1. **0~8 元上限**：`construct` 只有 0~8 元特化；9 元及以上无特化 → 使用处编译失败
+   （不静默截断到 8）。类型表本身无上限（仅受编译器模板深度限制）。
+2. **无转发引用/引用折叠/完美转发**（C 类）：值实参按 `const A&`、引用元素按 `A&`、
+   数组/函数类型各按其引用族转发；需要"移动/独占"时用 `tag<X>` + 显式 `cxx14::move`。
+3. **tag 形态要求目标类型显式消费**：`T(const cxx14::tag<X>&)`；库只透传不解读，
+   且 tag 只做前向声明（使用 tag 必须包含 move.hpp/伞头）。
+4. **跨 std 边界只能拷贝**：无转发引用可保持，std 类型实参按 const 左值参与构造。
+5. **类型表元素不自动 decay**：必须精确描述实参类型；多组构造重载时由调用方保证
+   类型表唯一命中（不代替重载决议）。
+6. **cv 限定只支持查询**：tuple_size/tuple_element/contains/index_of 支持 cv 表；
+   `construct` 与变换算法要求表本身无限定；函数类型元素不能加 cv（C++98 限制）。
+7. **宏实参含裸逗号**：必须 typedef 中转（VARIADIC-001 固化的 C 类边界）。
+
+## 8. 验收清单
+
+- [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A11/B20/C3/D0）
+- [x] `reports/variadic.md` 的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
+- [x] 6 个 gtest TU / **27 TEST** 全绿（`ctest -L cxx14_module_variadic`）
+- [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
+- [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）
+- [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）
+- [x] mutation **5 条全 KILLED**（4 断言 + 1 编译级）
+- [x] `test_purity.py --repo src --module variadic --gate` PASS
+- [x] `test_scope_matrix.py --repo src --gate` 结构合规
+- [x] 未改库实现；未 push/未动 main（分支 `feat/test-variadic`，基线 `feat/test-rewrite@702d1c4`）

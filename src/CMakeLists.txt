@@ -55,6 +55,37 @@ option(CXX14_ENABLE_API_GUARD
 option(CXX14_ENABLE_INFRA_TESTS
        "Register non-public/infra CTest gates (composite/cross/negative/gcc/guards)" OFF)
 
+# Phase 0 测试重写（task-45）：
+#   CXX14_ENABLE_COVERAGE=ON
+#       测试目标用 --coverage -O0 -g 构建，并注册 ctest -L cxx14_coverage 门禁
+#       （tools/coverage_report.py --gate；先跑 ctest -L cxx14_public 产 .gcda）。
+#   CXX14_REQUIRE_MODULE_TESTS=ON
+#       严格模式：test_scope_matrix.py 要求 18 个公开模块各 >=1 个 *_test.cpp。
+#       Phase 0（空测试集）默认 OFF；模块任务陆续交付后由 CI/验收任务打开。
+#       模块任务加测试永远不需要改 CMakeLists（GLOB 自动注册）。
+option(CXX14_ENABLE_COVERAGE
+       "Build tests with --coverage and register the coverage gate" OFF)
+option(CXX14_REQUIRE_MODULE_TESTS
+       "Require >=1 public *_test.cpp per module in test_scope_matrix gate" OFF)
+
+if(CXX14_ENABLE_COVERAGE)
+  if(MSVC OR CXX14_OLD_CMAKE)
+    message(WARNING "CXX14_ENABLE_COVERAGE 仅支持非 MSVC 的现代 CMake 环境，已忽略")
+    set(CXX14_ENABLE_COVERAGE OFF)
+  else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g --coverage")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --coverage")
+    # 构建类型旗标（-O2/-O3）在编译行上排在 CMAKE_CXX_FLAGS 之后，会把 -O0
+    # 覆盖掉——覆盖率构建一旦带优化，内联会让 cleanup landing-pad 分支膨胀、
+    # 行/分支归属偏移，产生大量假缺口（container 序列半区实测：Release 构建下
+    # branch 62.7%，改纯 -O0 后 91.0%）。这里把所有构建类型的优化旗标压平为 -O0。
+    set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g --coverage")
+    set(CMAKE_CXX_FLAGS_RELEASE "-O0 -DNDEBUG --coverage")
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O0 -g -DNDEBUG --coverage")
+    set(CMAKE_CXX_FLAGS_MINSIZEREL "-O0 -DNDEBUG --coverage")
+  endif()
+endif()
+
 add_library(cxx14_smart_ptr STATIC src/libs.cpp)
 if(NOT CXX14_OLD_CMAKE)
   add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
@@ -183,71 +214,72 @@ function(cxx14_test_uses_win32_emulation src out_var)
   endif()
 endfunction()
 
-# 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（单列组）。
+# 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（legacy 语料/门禁）。
+#
+# Phase 0 测试重写（task-45）约定 —— 模块任务只往目录丢文件，不改 CMakeLists：
+#   tests/unit/<模块>/<name>_test.cpp           gtest 用例（-std=c++98 编译）
+#   tests/unit/<模块>/oracle/<name>_stdref.cpp  可选 std:: 参考侧：自动生成
+#       STATIC 库并用 -std=c++14 编译，再链接进同名测试目标 → 双标准 oracle
+#       差分（被测 cxx14 侧 C++98、参考侧 C++14，运行期比对）
+#   tests/unit/<模块>/oracle/**                 整目录自动加入被测 TU 的 include
+#       路径；允许任意 .hpp/.inc（oracle 子目录是路径白名单，不需要人工清单）
+# 命名约定：<name>_test.cpp <-> oracle/<name>_stdref.cpp（<name> 去掉 _test 后缀）。
+# 老环境（CMake 2.8 / 编译器不支持 C++14）自动跳过参考侧并打印 SKIP；被测 TU
+# 仍按 C++98 注册，保持 C++98 交付口径。
 function(cxx14_add_gtest_test src scope)
   file(RELATIVE_PATH rel "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${src}")
   string(REGEX REPLACE "/" "_" name "${rel}")
   string(REGEX REPLACE "\\.cpp$" "" name "${name}")
   set(target "cxx14_test_${name}")
-  # C++14 差分用例是开发机对照，不进 C++98 矩阵；老编译器（CMake 3.6 +
-  # GCC 4.4 等）根本不支持 cxx_std_14，不能在老 C++98 环境上硬注册，
-  # 否则 configure 直接报 “does not know compile flags for CXX14”。
-  if(rel MATCHES "_cxx14_diff")
-    if(CXX14_OLD_CMAKE)
-      message(STATUS "SKIP C++14 diff（CMake 2.8 老环境不注册）：${target}")
-      return()
-    endif()
-    list(FIND CMAKE_CXX_COMPILE_FEATURES cxx_std_14 _cxx14_feature_idx)
-    if(_cxx14_feature_idx EQUAL -1)
-      message(STATUS "SKIP C++14 diff（编译器不支持 CXX14）：${target}")
-      return()
+
+  # ---- 双标准 oracle 差分参考侧（Phase 0 通用机制） ----
+  get_filename_component(_src_dir "${src}" DIRECTORY)
+  get_filename_component(_src_stem "${src}" NAME_WE)
+  string(REGEX REPLACE "_test$" "" _oracle_base "${_src_stem}")
+  set(_oracle_dir "${_src_dir}/oracle")
+  set(_oracle_stdref "")
+  if(IS_DIRECTORY "${_oracle_dir}")
+    set(_oracle_candidate "${_oracle_dir}/${_oracle_base}_stdref.cpp")
+    if(EXISTS "${_oracle_candidate}")
+      set(_oracle_stdref "${_oracle_candidate}")
     endif()
   endif()
-  # BUG-TT-012：类型萃取差分测试是"双标准"用例——被测 cxx14 实现必须用
-  # C++98 编译、std 参考侧必须用 C++14 编译，再在运行期比对。旧实现把两边
-  # 放进同一个 C++14 TU，cxx14 实现跟着 C++14 语义编译，C++98 交付口径下的
-  # 缺陷（例如 BUG-TT-003 的 deleted 赋值语义、BUG-TT-005 的旧内建差异）
-  # 永远抓不到 = 假通过。
-  #
-  # 具体拆法：
-  #   type_traits_cxx14_diff_std_ref.cpp  → 独立 STATIC 库，C++14 编译；
-  #   本 TU + type_traits_cxx14_diff_impl.cpp → gtest 可执行，C++98 编译，
-  #   链接上面的 std 参考库。
-  # 仅 type_traits 模块的差分测试做双标准拆分（BUG-TT-012）；其它模块的
-  # `_cxx14_diff` 用例保持原口径（整个 TU 用 C++14 编译），避免越权改动。
-  if(rel MATCHES "type_traits/type_traits_cxx14_diff_test")
-    set(_diff_std_ref_target "cxx14_test_${name}_std_ref")
-    add_library(${_diff_std_ref_target} STATIC
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits/type_traits_cxx14_diff_std_ref.cpp")
-    cxx14_set_cxx_standard(${_diff_std_ref_target} 14)
-    target_include_directories(${_diff_std_ref_target} PRIVATE
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits")
-    if(MSVC)
-      cxx14_target_compile_options(${_diff_std_ref_target} /W4 /utf-8)
+  set(_oracle_lib "")
+  if(_oracle_stdref)
+    set(_oracle_ok TRUE)
+    if(CXX14_OLD_CMAKE)
+      set(_oracle_ok FALSE)
+      message(STATUS "SKIP oracle 参考侧（CMake 2.8 老环境）：${target}")
     else()
-      cxx14_target_compile_options(${_diff_std_ref_target} -Wall -Wextra -pedantic)
+      list(FIND CMAKE_CXX_COMPILE_FEATURES cxx_std_14 _cxx14_feature_idx)
+      if(_cxx14_feature_idx EQUAL -1)
+        set(_oracle_ok FALSE)
+        message(STATUS "SKIP oracle 参考侧（编译器不支持 CXX14）：${target}")
+      endif()
     endif()
-    set(_diff_extra_sources
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits/type_traits_cxx14_diff_impl.cpp")
-    set(_diff_extra_libs ${_diff_std_ref_target})
-  else()
-    set(_diff_extra_sources "")
-    set(_diff_extra_libs "")
+    if(_oracle_ok)
+      set(_oracle_lib "cxx14_oracle_${name}_std")
+      add_library(${_oracle_lib} STATIC "${_oracle_stdref}")
+      cxx14_set_cxx_standard(${_oracle_lib} 14)
+      target_include_directories(${_oracle_lib} PRIVATE "${_oracle_dir}")
+      if(MSVC)
+        cxx14_target_compile_options(${_oracle_lib} /W4 /utf-8)
+      else()
+        cxx14_target_compile_options(${_oracle_lib} -Wall -Wextra -pedantic)
+      endif()
+    endif()
   endif()
 
-  add_executable(${target} "${src}" ${_diff_extra_sources})
+  add_executable(${target} "${src}")
   cxx14_set_cxx_standard(${target} 98)
-  target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main ${_diff_extra_libs})
+  target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
+  if(_oracle_lib)
+    target_link_libraries(${target} PRIVATE ${_oracle_lib})
+  endif()
+  if(IS_DIRECTORY "${_oracle_dir}")
+    target_include_directories(${target} PRIVATE "${_oracle_dir}")
+  endif()
   cxx14_link_threads(${target})
-  if(_diff_extra_sources)
-    target_include_directories(${target} PRIVATE
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits")
-  endif()
-  # 其它模块的 C++14 差分用例（非 type_traits）：保持历史口径，整体 C++14。
-  if(rel MATCHES "_cxx14_diff"
-     AND NOT rel MATCHES "type_traits/type_traits_cxx14_diff_test")
-    cxx14_set_cxx_standard(${target} 14)
-  endif()
   # MSVC 上真正使用测试专用 POSIX 兼容层的用例：单独加该 include 路径并打
   # win32-emulation 单列标记（详见上面的说明块）。测试仍然 add_test 真实执行。
   cxx14_test_uses_win32_emulation("${src}" _win32_emulation)
@@ -256,12 +288,13 @@ function(cxx14_add_gtest_test src scope)
     message(STATUS "WIN32 win32-emulation: ${target}（测试专用 POSIX 兼容层，结果不计入公开矩阵）")
   endif()
   cxx14_add_test_target(${target} ${target})
-  # 测试范围标签（task-27）：
-  #   cxx14_public                     公开模块矩阵（ctest -L cxx14_public）
-  #   cxx14_module_<模块>              目录映射到的 18 公开模块之一
-  #   cxx14_infra                      非公开模块/infra 门禁（需显式开启）
-  #   cxx14_win32_emulation            仅 MSVC：使用测试专用 POSIX 兼容层的用例，
-  #                                    PASS 不得计为 POSIX/公开矩阵通过
+  # 测试范围标签（Phase 0）：
+  #   cxx14_public          18 公开模块矩阵（ctest -L cxx14_public）
+  #   cxx14_module_<模块>   目录映射到的公开模块（伞头目录为 cxx14）
+  #   cxx14_infra           非公开模块/infra 门禁（需显式开启）
+  #   cxx14_legacy_corpus   旧语料（composite/cross/gcc；Phase 2 重写或外部语料，
+  #                         不计入覆盖率分母与契约完成度）
+  #   cxx14_win32_emulation 仅 MSVC：测试专用 POSIX 兼容层用例，不计入公开矩阵
   string(REGEX MATCH "^(unit|integration)/([^/]+)/" _scope_match "${rel}")
   if(_scope_match)
     set(_module "${CMAKE_MATCH_2}")
@@ -275,12 +308,18 @@ function(cxx14_add_gtest_test src scope)
     else()
       cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${_module}")
     endif()
+  elseif(scope STREQUAL "integration")
+    # Phase 2 集成测试（复合日常调用线）：独立标签，不计入 18 单模块矩阵。
+    cxx14_set_test_labels(${target} "cxx14_integration")
   else()
-    if(_win32_emulation)
-      cxx14_set_test_labels(${target} "cxx14_infra;cxx14_win32_emulation")
-    else()
-      cxx14_set_test_labels(${target} "cxx14_infra")
+    set(_infra_labels "cxx14_infra")
+    if(rel MATCHES "^integration/(composite|cross)/")
+      set(_infra_labels "${_infra_labels};cxx14_legacy_corpus")
     endif()
+    if(_win32_emulation)
+      set(_infra_labels "${_infra_labels};cxx14_win32_emulation")
+    endif()
+    cxx14_set_test_labels(${target} "${_infra_labels}")
   endif()
 endfunction()
 
@@ -299,11 +338,15 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   enable_testing()
 
   # -------------------------------------------------------------------------
-  # 公开模块测试（task-27）：CTest 默认只注册 18 个公开模块口径内的测试。
-  # 目录即映射：tests/unit/<模块>/、tests/integration/<模块>/；
-  # 伞头 cxx14.hpp 的映射目录为 tests/unit/cxx14/。
-  # 全部公开目标带 LABELS=cxx14_public（+ cxx14_module_<模块>）；detail/模块
-  # detail 测试不再注册（包含粒度由 check_test_includes.py 强制）。
+  # 公开模块测试（Phase 0 测试重写，task-45）：GLOB 自动发现，模块任务永远
+  # 不需要改 CMakeLists —— 往 tests/unit/<模块>/ 丢 <name>_test.cpp 即可。
+  # 目录即映射：tests/unit/<模块>/；伞头 cxx14.hpp 的映射目录为 unit/cxx14/。
+  # 全部公开目标带 LABELS=cxx14_public（+ cxx14_module_<模块>）；
+  # oracle/ 子目录（双标准 std:: 差分参考侧）按命名约定自动识别并链接。
+  # Phase 0 空测试集必须仍然 configure/build 通过：这里只打印计数，不做
+  # 「每模块必须有测试」的硬失败；严格模式由
+  # tools/test_scope_matrix.py --require-tests（CMake 选项
+  # CXX14_REQUIRE_MODULE_TESTS=ON）在模块任务陆续交付后开启。
   # -------------------------------------------------------------------------
   set(CXX14_PUBLIC_MODULES
       algorithm atomic bitset chrono concurrency container error functional
@@ -312,15 +355,31 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   set(CXX14_PUBLIC_TEST_SOURCES "")
   foreach(mod ${CXX14_PUBLIC_TEST_DIRS})
     file(GLOB _unit "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/${mod}/*_test.cpp")
-    file(GLOB _integ "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/${mod}/*_test.cpp")
-    list(APPEND CXX14_PUBLIC_TEST_SOURCES ${_unit} ${_integ})
+    list(APPEND CXX14_PUBLIC_TEST_SOURCES ${_unit})
   endforeach()
   list(SORT CXX14_PUBLIC_TEST_SOURCES)
   foreach(src ${CXX14_PUBLIC_TEST_SOURCES})
     cxx14_add_gtest_test("${src}" public)
   endforeach()
   list(LENGTH CXX14_PUBLIC_TEST_SOURCES CXX14_PUBLIC_TEST_COUNT)
-  message(STATUS "公开模块 CTest 测试：${CXX14_PUBLIC_TEST_COUNT} 个（LABELS=cxx14_public）")
+  message(STATUS "公开模块 CTest 测试：${CXX14_PUBLIC_TEST_COUNT} 个（LABELS=cxx14_public；GLOB 自动注册，加测试无需改 CMakeLists）")
+  if(CXX14_PUBLIC_TEST_COUNT EQUAL 0)
+    message(STATUS "Phase 0 空测试集：仅骨架/门禁可用，18 模块任务将按目录约定自动注册测试。")
+  endif()
+  # -------------------------------------------------------------------------
+  # Phase 2 集成测试（task-64）：复合日常调用线（多个模块组合的真实用法）。
+  # 目录：tests/integration/phase2/<name>_test.cpp；标签 cxx14_integration。
+  # 与 unit/ 一样 GLOB 注册，加测试只需重建（re-run cmake）不需要改本文件。
+  # -------------------------------------------------------------------------
+  file(GLOB CXX14_INTEGRATION_TEST_SOURCES
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/phase2/*_test.cpp")
+  list(SORT CXX14_INTEGRATION_TEST_SOURCES)
+  foreach(src ${CXX14_INTEGRATION_TEST_SOURCES})
+    cxx14_add_gtest_test("${src}" integration)
+  endforeach()
+  list(LENGTH CXX14_INTEGRATION_TEST_SOURCES CXX14_INTEGRATION_TEST_COUNT)
+  message(STATUS "Phase 2 集成测试：${CXX14_INTEGRATION_TEST_COUNT} 个（LABELS=cxx14_integration）")
+
   if(MSVC)
     # 公开模块里使用测试专用 POSIX 兼容层的用例单列计数：它们已在注册时去掉
     # cxx14_public、改标 cxx14_win32_emulation，PASS 不计入 POSIX/公开矩阵。
@@ -346,21 +405,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   #   gcc_tests/negative_tests、布局/分层/平台/依赖/测试范围等脚本门禁。
   # -------------------------------------------------------------------------
   if(CXX14_ENABLE_INFRA_TESTS)
-    # 非 18 模块的单元测试（numeric / gtest 框架 smoke）
-    set(_infra_sources "")
-    foreach(mod numeric smoke)
-      file(GLOB _u "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/${mod}/*_test.cpp")
-      list(APPEND _infra_sources ${_u})
-    endforeach()
-    # 跨模块集成（composite/*_test.cpp，不映射到单一公开模块）
+    # 旧语料（Phase 0 保留、Phase 2 重写）：tests/integration/composite/*_test.cpp
+    # 不映射到单一公开模块，统一 LABELS=cxx14_infra;cxx14_legacy_corpus；
+    # 不计入覆盖率分母与契约完成度。
     file(GLOB _c "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/composite/*_test.cpp")
-    list(APPEND _infra_sources ${_c})
-    list(SORT _infra_sources)
-    foreach(src ${_infra_sources})
+    list(SORT _c)
+    foreach(src ${_c})
       cxx14_add_gtest_test("${src}" infra)
     endforeach()
-    unset(_infra_sources)
-    unset(_u)
     unset(_c)
 
     # ---- 库差异回归用例（tests/gcc/fail_lib_repros/*.cpp，真实测试） ----
@@ -382,7 +434,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       endif()
       cxx14_add_test_target(${_repro_target} ${_repro_target})
       set_tests_properties(${_repro_target} PROPERTIES TIMEOUT 120)
-      cxx14_set_test_labels(${_repro_target} "cxx14_infra")
+      cxx14_set_test_labels(${_repro_target} "cxx14_infra;cxx14_legacy_corpus")
     endforeach()
     unset(_repro_sources)
     unset(_repro_name)
@@ -426,14 +478,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     endif()
     cxx14_add_test_target(${name} ${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
-    cxx14_set_test_labels(${name} "cxx14_infra")
+    cxx14_set_test_labels(${name} "cxx14_infra;cxx14_legacy_corpus")
   endfunction()
 
   # 编译成功门禁：源文件必须编译通过（退出码 0）。
   function(cxx14_cross_add_compile_ok_test name src)
     cxx14_add_test_command(${name} ${CMAKE_CXX_COMPILER} ${CXX14_CROSS_COMPILE_ONLY_FLAGS} "${src}")
     set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
-    cxx14_set_test_labels(${name} "cxx14_infra")
+    cxx14_set_test_labels(${name} "cxx14_infra;cxx14_legacy_corpus")
   endfunction()
 
   # 编译失败门禁：必须失败，且输出命中 expected_regex（只认预期诊断）。
@@ -442,7 +494,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     set_tests_properties(${name} PROPERTIES
       PASS_REGULAR_EXPRESSION "${expected_regex}"
       TIMEOUT ${CXX14_CROSS_TIMEOUT})
-    cxx14_set_test_labels(${name} "cxx14_infra")
+    cxx14_set_test_labels(${name} "cxx14_infra;cxx14_legacy_corpus")
   endfunction()
 
   # 1) ODR 多 TU：4 TU 全链接（main + tu1/2/3）与最小 2 TU（main_min + tu1）。
@@ -504,7 +556,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py")
     cxx14_add_test_command(gcc_tests ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py --profile cxx98 --jobs 4)
     set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
-  cxx14_set_test_labels(gcc_tests "cxx14_infra")
+  cxx14_set_test_labels(gcc_tests "cxx14_infra;cxx14_legacy_corpus")
   endif()
 
   # 公开面布局守卫：两级公开面（伞头 → 模块聚合头 → 细头/detail）机器校验
@@ -521,6 +573,15 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   cxx14_set_test_labels(test_include_guard "cxx14_infra")
   endif()
 
+  # 测试纯净度门禁（Phase 0，task-45）：黑盒铁律机器化 —— ①include detail
+  # ②恒真断言 ③自带 main ④运行时跳过 ⑤相对路径 include；并校验负向用例的
+  # NEG-EXPECT 不得绑定编译器文案（措辞无关的正则）。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_purity.py")
+    cxx14_add_test_command(test_purity_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_purity.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    set_tests_properties(test_purity_guard PROPERTIES TIMEOUT 120)
+  cxx14_set_test_labels(test_purity_guard "cxx14_infra")
+  endif()
+
   # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py")
     cxx14_add_test_command(module_guard ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py --repo ${CMAKE_CURRENT_SOURCE_DIR} --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
@@ -531,7 +592,11 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   # 测试范围/模块覆盖守卫（task-27）：公开测试源码 → 18 公开模块映射，
   # 每模块必须 ≥1 目标；detail/非公开目录不得混入公开注册。
   if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py")
-    cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    if(CXX14_REQUIRE_MODULE_TESTS)
+      cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate --require-tests)
+    else()
+      cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    endif()
     set_tests_properties(test_scope_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(test_scope_guard "cxx14_infra")
   endif()
@@ -577,6 +642,24 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   cxx14_set_test_labels(layer_guard_selftest "cxx14_infra")
   endif()
 
+  # 工作区合规守卫（宪法规则 1）：唯一合法工作区 /home/wpx/桌面/tmp/cxx14/**。
+  # 硬规则：git 跟踪路径不得绝对化/越界、符号链接不得逃出仓库、worktree 不得
+  # 逃出工作区、src/include|tests|cross 与 CMake 不得出现 /tmp 绝对路径引用。
+  # src/tools 的 CLI 默认输出目录（R17 基线项）与 docs/reports 历史 /tmp 引用
+  # 记为 WARN（迁移清单见 reports/workspace-guard.md；--strict-docs 可升级 FAIL）。
+  # 沙箱副本（仓库根本身位于 /tmp，规则 1 例外条款）worktree 检查降级 WARN。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/workspace_guard.py")
+    cxx14_add_test_command(workspace_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/workspace_guard.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    set_tests_properties(workspace_guard PROPERTIES TIMEOUT 120)
+  cxx14_set_test_labels(workspace_guard "cxx14_infra")
+
+    # 合成用例自检：证明绝对路径/../越界/源码 /tmp 引用判 FAIL，docs 引用记
+    # WARN、干净文件与 mytmp/foo 不误报。
+    cxx14_add_test_command(workspace_guard_selftest ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/workspace_guard.py" --selftest --gate)
+    set_tests_properties(workspace_guard_selftest PROPERTIES TIMEOUT 120)
+  cxx14_set_test_labels(workspace_guard_selftest "cxx14_infra")
+  endif()
+
   # 底层 API 调用层守卫（方案 §门禁 api_guard）：Clang AST/clang-query。
   # 默认 OFF（CXX14_ENABLE_API_GUARD=ON 显式开启；需要 clang-query）；
   # 缺 clang-query 时脚本明确 SKIP（不静默通过），CI 严格模式可加 --require-tool。
@@ -604,6 +687,23 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   cxx14_set_test_labels(std_deps_guard "cxx14_infra")
     endif()
   endif() # CXX14_ENABLE_INFRA_TESTS
+
+  # -------------------------------------------------------------------------
+  # 覆盖率门禁（Phase 0，task-45）：先跑公开测试产 .gcda，再判 100%。
+  #   cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov
+  #   ctest --test-dir build-cov -L cxx14_public         # 产覆盖率数据
+  #   ctest --test-dir build-cov -L cxx14_coverage       # 判定 18 模块 100%
+  # 单模块自查（模块任务常用，无需全库）：
+  #   python3 src/tools/coverage_report.py --build-dir build-cov --module <m> --gate
+  # -------------------------------------------------------------------------
+  if(CXX14_ENABLE_COVERAGE AND Python3_Interpreter_FOUND
+     AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/coverage_report.py")
+    cxx14_add_test_command(coverage_gate
+      ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/coverage_report.py"
+      --repo "${CMAKE_CURRENT_SOURCE_DIR}" --build-dir "${CMAKE_BINARY_DIR}" --gate)
+    set_tests_properties(coverage_gate PROPERTIES TIMEOUT 600)
+    cxx14_set_test_labels(coverage_gate "cxx14_coverage;cxx14_infra")
+  endif()
 
 endif() # CMAKE_SOURCE_DIR == src 或 CXX14_BUILD_TESTS
 

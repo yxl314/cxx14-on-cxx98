@@ -68,7 +68,7 @@
 #include <cxx14/move/move.hpp>
 /* BUG-TW-CONCURRENCY-002：call_once 的 INVOKE 语义（成员函数/成员数据指针）
  * 复用 functional 模块的 cxx14::invoke；is_member_pointer 来自 type_traits。 */
-#include <cxx14/functional/invoke.hpp>
+#include <cxx14/functional/functional.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 namespace cxx14

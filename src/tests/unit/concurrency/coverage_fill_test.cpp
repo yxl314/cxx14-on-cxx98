@@ -1,0 +1,924 @@
+/* 覆盖率续补 TU（task-112）：模板实例化矩阵 + 状态机错误路径 + 超时/重试路径。
+ * 全部并发握手用 mutex+condition_variable（Latch/Barrier），无 sleep 同步。
+ * 标准依据：同各契约行（[thread]/[futures] 各条款）。 */
+#include <cxx14/concurrency/concurrency.hpp>
+
+#include <gtest/gtest.h>
+
+#include <stdexcept>
+
+#include "concurrency_test_helpers.hpp"
+
+using cxx14_test::Latch;
+using cxx14_test::PredicateRef;
+using cxx14_test::Barrier;
+
+namespace
+{
+
+/* ---------- 通用可调用体（C++98：类函数对象需 result_type） ---------- */
+
+struct Sum
+{
+  typedef int result_type;
+  int operator()() const { return 0; }
+  int operator()(int a) const { return a; }
+  int operator()(int a, int b) const { return a + b; }
+  int operator()(int a, int b, int c) const { return a + b + c; }
+  int operator()(int a, int b, int c, int d) const { return a + b + c + d; }
+  int operator()(int a, int b, int c, int d, int e) const
+  { return a + b + c + d + e; }
+  int operator()(int a, int b, int c, int d, int e, int f) const
+  { return a + b + c + d + e + f; }
+  int operator()(int a, int b, int c, int d, int e, int f, int g) const
+  { return a + b + c + d + e + f + g; }
+};
+
+struct ThrowInt
+{
+  typedef int result_type;
+  int operator()() const { throw std::runtime_error("int task boom"); }
+  int operator()(int) const { throw std::runtime_error("int task boom"); }
+};
+
+struct ThrowVoid
+{
+  typedef void result_type;
+  void operator()() const { throw std::runtime_error("void task boom"); }
+};
+
+struct ThrowRef
+{
+  typedef int &result_type;
+  int *p;
+  explicit ThrowRef(int *x) : p(x) { }
+  int &operator()() const { throw std::runtime_error("ref task boom"); }
+};
+
+struct RefTask
+{
+  typedef int &result_type;
+  int *p;
+  explicit RefTask(int *x) : p(x) { }
+  int &operator()() const { return *p; }
+};
+
+struct VoidOk
+{
+  typedef void result_type;
+  int *calls;
+  explicit VoidOk(int *c) : calls(c) { }
+  void operator()() const { ++*calls; }
+};
+
+/* 让 call_once 的 callable 阻塞在 latches 上，制造“执行中 + 等待者”状态。 */
+struct BlockingOnceBody
+{
+  int *calls;
+  Latch *entered;
+  Latch *release;
+  void operator()() const
+  {
+    ++*calls;
+    entered->set();
+    release->wait();
+  }
+};
+
+struct OnceCaller
+{
+  cxx14::once_flag *flag;
+  BlockingOnceBody *body;
+  void operator()() const { cxx14::call_once(*flag, *body); }
+};
+
+/* 持有 mutex 直到 release 的线程体。 */
+struct HoldMutex
+{
+  cxx14::mutex *m;
+  Latch *acquired;
+  Latch *release;
+  void operator()() const
+  {
+    m->lock();
+    acquired->set();
+    release->wait();
+    m->unlock();
+  }
+};
+
+struct HoldTimed
+{
+  cxx14::timed_mutex *m;
+  Latch *acquired;
+  Latch *release;
+  void operator()() const
+  {
+    m->lock();
+    acquired->set();
+    release->wait();
+    m->unlock();
+  }
+};
+
+struct HoldRecursiveTimed
+{
+  cxx14::recursive_timed_mutex *m;
+  Latch *acquired;
+  Latch *release;
+  void operator()() const
+  {
+    m->lock();
+    acquired->set();
+    release->wait();
+    m->unlock();
+  }
+};
+
+/* lock(...) 重试路径：线程先 set entered，再 lock 全部；main 释放最后一个。 */
+#define CXX14_DEF_LOCK_CALLER(N)                                              \
+  struct LockCaller##N                                                        \
+  {                                                                           \
+    cxx14::mutex *ms[N];                                                      \
+    Latch *entered;                                                           \
+    void operator()() const                                                   \
+    {                                                                         \
+      entered->set();                                                         \
+      cxx14::lock(*ms[0], *ms[1]                                           \
+                  CXX14_LOCK_ARGS_##N);                                       \
+      for (int i = 0; i < N; ++i) ms[i]->unlock();                            \
+    }                                                                         \
+  };
+#define CXX14_LOCK_ARGS_2
+#define CXX14_LOCK_ARGS_3 , *ms[2]
+#define CXX14_LOCK_ARGS_4 , *ms[2], *ms[3]
+#define CXX14_LOCK_ARGS_5 , *ms[2], *ms[3], *ms[4]
+#define CXX14_LOCK_ARGS_6 , *ms[2], *ms[3], *ms[4], *ms[5]
+#define CXX14_LOCK_ARGS_7 , *ms[2], *ms[3], *ms[4], *ms[5], *ms[6]
+#define CXX14_LOCK_ARGS_8 , *ms[2], *ms[3], *ms[4], *ms[5], *ms[6], *ms[7]
+CXX14_DEF_LOCK_CALLER(2)
+CXX14_DEF_LOCK_CALLER(3)
+CXX14_DEF_LOCK_CALLER(4)
+CXX14_DEF_LOCK_CALLER(5)
+CXX14_DEF_LOCK_CALLER(6)
+CXX14_DEF_LOCK_CALLER(7)
+CXX14_DEF_LOCK_CALLER(8)
+#undef CXX14_LOCK_ARGS_2
+#undef CXX14_LOCK_ARGS_3
+#undef CXX14_LOCK_ARGS_4
+#undef CXX14_LOCK_ARGS_5
+#undef CXX14_LOCK_ARGS_6
+#undef CXX14_LOCK_ARGS_7
+#undef CXX14_LOCK_ARGS_8
+
+/* “等待期间就绪”触发体：先在 condvar 上登记已开始等待，再 set_value。 */
+struct LateSetter
+{
+  cxx14::promise<int> *p;
+  cxx14::mutex *m;
+  cxx14::condition_variable *cv;
+  bool *started;
+  void operator()() const
+  {
+    {
+      cxx14::unique_lock<cxx14::mutex> lk(*m);
+      *started = true;
+      cv->notify_one();
+    }
+    (*p).set_value(7);
+  }
+};
+
+} // namespace
+
+/* ============================================================
+ * A. future/promise 状态机错误路径矩阵（值/引用/void 三形态）
+ * ============================================================ */
+
+TEST(CoverageFill, PromiseStateMachineAllShapes)
+{
+  /* 值形态：重复 get / 重复 wait / get_future 两次 / 重复 set_value / broken */
+  {
+    cxx14::promise<int> p;
+    cxx14::future<int> f = p.get_future();
+    p.set_value(1);
+    f.wait();
+    f.wait();
+    EXPECT_EQ(1, f.get());
+    EXPECT_THROW(f.get(), cxx14::future_error);
+    EXPECT_THROW(f.wait(), cxx14::future_error);
+  }
+  {
+    cxx14::promise<int> p;
+    p.get_future();
+    EXPECT_THROW(p.get_future(), cxx14::future_error);
+  }
+  {
+    cxx14::promise<int> p;
+    cxx14::future<int> f = p.get_future();
+    p.set_value(2);
+    EXPECT_THROW(p.set_value(3), cxx14::future_error);
+    EXPECT_EQ(2, f.get());
+  }
+  /* 引用形态 */
+  {
+    int x = 5;
+    cxx14::promise<int &> p;
+    cxx14::future<int &> f = p.get_future();
+    p.set_value(x);
+    f.wait();
+    EXPECT_EQ(&x, &f.get());
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+  {
+    cxx14::promise<int &> p;
+    p.get_future();
+    EXPECT_THROW(p.get_future(), cxx14::future_error);
+  }
+  /* void 形态 */
+  {
+    cxx14::promise<void> p;
+    cxx14::future<void> f = p.get_future();
+    p.set_value();
+    f.wait();
+    EXPECT_NO_THROW(f.get());
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+  {
+    cxx14::promise<void> p;
+    cxx14::future<void> f = p.get_future();
+    p.set_value();
+    EXPECT_THROW(p.set_value(), cxx14::future_error);
+    EXPECT_NO_THROW(f.get());
+  }
+}
+
+TEST(CoverageFill, PromiseBreakPromiseUseCountBranches)
+{
+  /* use_count()==1（未取 future）→ 析构不做 broken_promise */
+  {
+    cxx14::promise<int> p;
+    (void)p;
+  }
+  {
+    cxx14::promise<void> p;
+    (void)p;
+  }
+  /* 取走 future 后析构 → broken_promise；先 wait 后 get 也得 broken */
+  {
+    cxx14::future<int> f;
+    {
+      cxx14::promise<int> p;
+      f = p.get_future();
+    }
+    EXPECT_NO_THROW(f.wait()); /* broken_promise 使状态 ready；get 才重抛 */
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+  {
+    cxx14::future<void> f;
+    {
+      cxx14::promise<void> p;
+      f = p.get_future();
+    }
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+  {
+    cxx14::future<int &> f;
+    {
+      cxx14::promise<int &> p;
+      f = p.get_future();
+    }
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+}
+
+TEST(CoverageFill, PromiseThrowingSetterMatrix)
+{
+  /* set_exception 在引用/void 形态、以及异常类型传播 */
+  {
+    cxx14::promise<int &> p;
+    cxx14::future<int &> f = p.get_future();
+    try
+      {
+        throw std::runtime_error("ref err");
+      }
+    catch (...)
+      {
+        p.set_exception(cxx14::current_exception());
+      }
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+  {
+    cxx14::promise<int> p;
+    cxx14::future<int> f = p.get_future();
+    try
+      {
+        throw 42;
+      }
+    catch (...)
+      {
+        p.set_exception(cxx14::current_exception());
+      }
+    try
+      {
+        f.get();
+        FAIL();
+      }
+    catch (int v)
+      {
+        EXPECT_EQ(42, v);
+      }
+  }
+}
+
+TEST(CoverageFill, SharedFutureInvalidAndMovedShapes)
+{
+  cxx14::shared_future<int> empty;
+  EXPECT_THROW(empty.get(), cxx14::future_error);
+  EXPECT_THROW(empty.wait(), cxx14::future_error);
+  EXPECT_THROW(empty.wait_for(cxx14::chrono::milliseconds(1)),
+               cxx14::future_error);
+
+  cxx14::promise<int> p;
+  cxx14::future<int> f = p.get_future();
+  cxx14::shared_future<int> sf(cxx14::move(f));
+  cxx14::shared_future<int> sf2;
+  sf2 = sf; /* copy assign 共享状态 */
+  p.set_value(9);
+  EXPECT_EQ(9, sf.get());
+  EXPECT_EQ(9, sf2.get());
+}
+
+/* ============================================================
+ * B. packaged_task 状态机矩阵（int 返回 0..7 元 + reset + 异常 + 未取 future）
+ * ============================================================ */
+
+TEST(CoverageFill, PackagedTaskIntReturnArityMatrixWithReset)
+{
+  Sum body;
+  cxx14::packaged_task<int()> t0(body);
+  t0();
+  EXPECT_EQ(0, t0.get_future().get());
+  t0.reset();
+  t0();
+  EXPECT_EQ(0, t0.get_future().get());
+
+#define CXX14_PT_RESET_CASE(N)                                                \
+  {                                                                           \
+    cxx14::packaged_task<int(CXX14_PT_PARAMS_##N)> t(body);                   \
+    cxx14::future<int> f = t.get_future();                                    \
+    t(CXX14_PT_ARGS_##N);                                                     \
+    EXPECT_EQ(CXX14_PT_EXPECT_##N, f.get());                                  \
+    t.reset();                                                                \
+    cxx14::future<int> f2 = t.get_future();                                   \
+    t(CXX14_PT_ARGS_##N);                                                     \
+    EXPECT_EQ(CXX14_PT_EXPECT_##N, f2.get());                                 \
+  }
+#define CXX14_PT_PARAMS_1 int
+#define CXX14_PT_PARAMS_2 int, int
+#define CXX14_PT_PARAMS_3 int, int, int
+#define CXX14_PT_PARAMS_4 int, int, int, int
+#define CXX14_PT_PARAMS_5 int, int, int, int, int
+#define CXX14_PT_PARAMS_6 int, int, int, int, int, int
+#define CXX14_PT_PARAMS_7 int, int, int, int, int, int, int
+#define CXX14_PT_ARGS_1 1
+#define CXX14_PT_ARGS_2 1, 2
+#define CXX14_PT_ARGS_3 1, 2, 3
+#define CXX14_PT_ARGS_4 1, 2, 3, 4
+#define CXX14_PT_ARGS_5 1, 2, 3, 4, 5
+#define CXX14_PT_ARGS_6 1, 2, 3, 4, 5, 6
+#define CXX14_PT_ARGS_7 1, 2, 3, 4, 5, 6, 7
+#define CXX14_PT_EXPECT_1 1
+#define CXX14_PT_EXPECT_2 3
+#define CXX14_PT_EXPECT_3 6
+#define CXX14_PT_EXPECT_4 10
+#define CXX14_PT_EXPECT_5 15
+#define CXX14_PT_EXPECT_6 21
+#define CXX14_PT_EXPECT_7 28
+  CXX14_PT_RESET_CASE(1)
+  CXX14_PT_RESET_CASE(2)
+  CXX14_PT_RESET_CASE(3)
+  CXX14_PT_RESET_CASE(4)
+  CXX14_PT_RESET_CASE(5)
+  CXX14_PT_RESET_CASE(6)
+  CXX14_PT_RESET_CASE(7)
+#undef CXX14_PT_EXPECT_7
+#undef CXX14_PT_EXPECT_6
+#undef CXX14_PT_EXPECT_5
+#undef CXX14_PT_RESET_CASE
+}
+
+TEST(CoverageFill, PackagedTaskThrowingAllReturnShapes)
+{
+  {
+    cxx14::packaged_task<int()> t((ThrowInt()));
+    cxx14::future<int> f = t.get_future();
+    t();
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+  {
+    cxx14::packaged_task<void()> t((ThrowVoid()));
+    cxx14::future<void> f = t.get_future();
+    t();
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+  {
+    int storage = 3;
+    cxx14::packaged_task<int &()> t((RefTask(&storage)));
+    cxx14::future<int &> f = t.get_future();
+    t();
+    int &r = f.get();
+    EXPECT_EQ(&storage, &r);
+  }
+  {
+    int storage = 0;
+    cxx14::packaged_task<int &()> t((ThrowRef(&storage)));
+    cxx14::future<int &> f = t.get_future();
+    t();
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+}
+
+TEST(CoverageFill, PackagedTaskWithoutFutureBreakPromise)
+{
+  /* 未取 future 就析构：use_count()==1 → 不写 broken_promise */
+  {
+    cxx14::packaged_task<int()> t((Sum()));
+    t();
+  }
+  /* 取了 future 未调用就析构 → broken_promise */
+  {
+    cxx14::future<int> f;
+    {
+      cxx14::packaged_task<int(int)> t((Sum()));
+      f = t.get_future();
+    }
+    EXPECT_THROW(f.get(), cxx14::future_error);
+  }
+  /* 默认构造 packaged_task：valid=false，reset/get_future 抛 no_state */
+  {
+    cxx14::packaged_task<int()> t;
+    EXPECT_FALSE(t.valid());
+    EXPECT_THROW(t.get_future(), cxx14::future_error);
+    EXPECT_THROW(t.reset(), cxx14::future_error);
+  }
+}
+
+/* ============================================================
+ * C. async 矩阵：deferred 4..7 元 + 各元数析构未 get（线程 join）+ 异常形态
+ * ============================================================ */
+
+TEST(CoverageFill, AsyncDeferredArityFourToSeven)
+{
+  Sum body;
+  int a = 1, b = 2, c = 3, d = 4, e = 5, f = 6, g = 7;
+  cxx14::future<int> f4 = cxx14::async(cxx14::launch::deferred, body, a, b, c, d);
+  EXPECT_EQ(10, f4.get());
+  cxx14::future<int> f5 =
+      cxx14::async(cxx14::launch::deferred, body, a, b, c, d, e);
+  EXPECT_EQ(15, f5.get());
+  cxx14::future<int> f6 =
+      cxx14::async(cxx14::launch::deferred, body, a, b, c, d, e, f);
+  EXPECT_EQ(21, f6.get());
+  cxx14::future<int> f7 =
+      cxx14::async(cxx14::launch::deferred, body, a, b, c, d, e, f, g);
+  EXPECT_EQ(28, f7.get());
+}
+
+TEST(CoverageFill, AsyncDestroyWithoutGetJoinsThread)
+{
+  Sum body;
+  int a = 1, b = 2, c = 3, d = 4, e = 5, f = 6, g = 7;
+  { cxx14::future<int> x = cxx14::async(cxx14::launch::async, body); }
+  { cxx14::future<int> x = cxx14::async(cxx14::launch::async, body, a); }
+  { cxx14::future<int> x = cxx14::async(cxx14::launch::async, body, a, b); }
+  {
+    cxx14::future<int> x =
+        cxx14::async(cxx14::launch::async, body, a, b, c);
+  }
+  {
+    cxx14::future<int> x =
+        cxx14::async(cxx14::launch::async, body, a, b, c, d);
+  }
+  {
+    cxx14::future<int> x =
+        cxx14::async(cxx14::launch::async, body, a, b, c, d, e);
+  }
+  {
+    cxx14::future<int> x =
+        cxx14::async(cxx14::launch::async, body, a, b, c, d, e, f);
+  }
+  {
+    cxx14::future<int> x =
+        cxx14::async(cxx14::launch::async, body, a, b, c, d, e, f, g);
+  }
+}
+
+TEST(CoverageFill, AsyncPolicyBranchesForHighArity)
+{
+  Sum body;
+  int a = 1;
+  /* 组合策略（any）：async 分支成功；再各元数走一次组合策略 */
+  cxx14::future<int> f0 = cxx14::async(
+      cxx14::launch::async | cxx14::launch::deferred, body);
+  EXPECT_EQ(0, f0.get());
+  cxx14::future<int> f1 = cxx14::async(
+      cxx14::launch::async | cxx14::launch::deferred, body, a);
+  EXPECT_EQ(1, f1.get());
+  /* deferred 的 wait 族：future_status::deferred */
+  cxx14::future<int> fd =
+      cxx14::async(cxx14::launch::deferred, body, 1, 2, 3, 4);
+  EXPECT_EQ(cxx14::future_status::deferred,
+            fd.wait_for(cxx14::chrono::milliseconds(1)));
+  EXPECT_EQ(cxx14::future_status::deferred,
+            fd.wait_until(cxx14::chrono::steady_clock::now()));
+  fd.wait(); /* deferred：wait 无副作用 */
+  EXPECT_EQ(10, fd.get());
+}
+
+TEST(CoverageFill, AsyncThrowingAllReturnShapes)
+{
+  {
+    cxx14::future<int> f = cxx14::async(cxx14::launch::async, ThrowInt());
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+  {
+    cxx14::future<void> f = cxx14::async(cxx14::launch::async, ThrowVoid());
+    EXPECT_THROW(f.get(), std::runtime_error);
+  }
+  {
+    int storage = 1;
+    cxx14::future<int &> f =
+        cxx14::async(cxx14::launch::async, RefTask(&storage));
+    EXPECT_EQ(&storage, &f.get());
+  }
+}
+
+/* ============================================================
+ * D. “wait 期间就绪”分支（future.hpp:673/677/693/698）
+ * 握手：waiter 先在 cv 上登记 started，setter 收到后才 set_value（无 sleep）。
+ * ============================================================ */
+
+TEST(CoverageFill, WaitForCompletesWhileWaiting)
+{
+  for (int iter = 0; iter < 100; ++iter)
+    {
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      cxx14::mutex m;
+      cxx14::condition_variable cv;
+      bool started = false;
+      LateSetter setter = { &p, &m, &cv, &started };
+      cxx14::thread t(setter);
+      {
+        cxx14::unique_lock<cxx14::mutex> lk(m);
+        while (!started)
+          cv.wait(lk);
+      }
+      cxx14::future_status st = f.wait_for(cxx14::chrono::seconds(5));
+      EXPECT_EQ(cxx14::future_status::ready, st);
+      EXPECT_EQ(7, f.get());
+      t.join();
+    }
+}
+
+TEST(CoverageFill, WaitUntilCompletesWhileWaiting)
+{
+  for (int iter = 0; iter < 100; ++iter)
+    {
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      cxx14::mutex m;
+      cxx14::condition_variable cv;
+      bool started = false;
+      LateSetter setter = { &p, &m, &cv, &started };
+      cxx14::thread t(setter);
+      {
+        cxx14::unique_lock<cxx14::mutex> lk(m);
+        while (!started)
+          cv.wait(lk);
+      }
+      cxx14::future_status st =
+          f.wait_until(cxx14::chrono::system_clock::now()
+                       + cxx14::chrono::seconds(5));
+      EXPECT_EQ(cxx14::future_status::ready, st);
+      EXPECT_EQ(7, f.get());
+      t.join();
+    }
+}
+
+/* ============================================================
+ * E. mutex：try_lock 自由函数失败位置矩阵 2..8 元 + lock 重试路径
+ * ============================================================ */
+
+#define CXX14_TRY_FAIL_CASE(N, POS, CALL)                                     \
+  {                                                                           \
+    cxx14::mutex ms[N];                                                       \
+    Latch acq;                                                                \
+    Latch rel;                                                                \
+    HoldMutex holder = { &ms[POS], &acq, &rel };                             \
+    cxx14::thread t(holder);                                                  \
+    acq.wait();                                                               \
+    EXPECT_EQ(POS, CALL);                                                     \
+    rel.set();                                                                \
+    t.join();                                                                 \
+  }
+
+TEST(CoverageFill, TryLockFailureIndexMatrix)
+{
+  CXX14_TRY_FAIL_CASE(2, 0, cxx14::try_lock(ms[0], ms[1]))
+  CXX14_TRY_FAIL_CASE(2, 1, cxx14::try_lock(ms[0], ms[1]))
+  CXX14_TRY_FAIL_CASE(3, 0, cxx14::try_lock(ms[0], ms[1], ms[2]))
+  CXX14_TRY_FAIL_CASE(3, 1, cxx14::try_lock(ms[0], ms[1], ms[2]))
+  CXX14_TRY_FAIL_CASE(3, 2, cxx14::try_lock(ms[0], ms[1], ms[2]))
+  CXX14_TRY_FAIL_CASE(4, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]))
+  CXX14_TRY_FAIL_CASE(4, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]))
+  CXX14_TRY_FAIL_CASE(4, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]))
+  CXX14_TRY_FAIL_CASE(4, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]))
+  CXX14_TRY_FAIL_CASE(5, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]))
+  CXX14_TRY_FAIL_CASE(5, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]))
+  CXX14_TRY_FAIL_CASE(5, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]))
+  CXX14_TRY_FAIL_CASE(5, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]))
+  CXX14_TRY_FAIL_CASE(5, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]))
+  CXX14_TRY_FAIL_CASE(6, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(6, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(6, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(6, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(6, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(6, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]))
+  CXX14_TRY_FAIL_CASE(7, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6]))
+  CXX14_TRY_FAIL_CASE(7, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6]))
+  CXX14_TRY_FAIL_CASE(7, 6, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6]))
+  CXX14_TRY_FAIL_CASE(8, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6], ms[7]))
+  CXX14_TRY_FAIL_CASE(8, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6], ms[7]))
+  CXX14_TRY_FAIL_CASE(8, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6], ms[7]))
+  CXX14_TRY_FAIL_CASE(8, 7, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6], ms[7]))
+}
+#undef CXX14_TRY_FAIL_CASE
+
+#define CXX14_LOCK_RETRY_CASE(N)                                              \
+  {                                                                           \
+    cxx14::mutex ms[N];                                                       \
+    Latch entered;                                                            \
+    LockCaller##N caller;                                                     \
+    for (int i = 0; i < N; ++i) caller.ms[i] = &ms[i];                        \
+    caller.entered = &entered;                                                \
+    ms[N - 1].lock(); /* 先占最后一个，迫使 lock() 首次重试 */               \
+    cxx14::thread t(caller);                                                  \
+    entered.wait();                                                           \
+    ms[N - 1].unlock();                                                       \
+    t.join();                                                                 \
+  }
+
+TEST(CoverageFill, LockFreeFunctionRetryPaths)
+{
+  CXX14_LOCK_RETRY_CASE(2)
+  CXX14_LOCK_RETRY_CASE(3)
+  CXX14_LOCK_RETRY_CASE(4)
+  CXX14_LOCK_RETRY_CASE(5)
+  CXX14_LOCK_RETRY_CASE(6)
+  CXX14_LOCK_RETRY_CASE(7)
+  CXX14_LOCK_RETRY_CASE(8)
+}
+#undef CXX14_LOCK_RETRY_CASE
+
+/* ============================================================
+ * F. unique_lock/shared_lock 误用矩阵 + timed 0/负 duration 分支
+ * ============================================================ */
+
+TEST(CoverageFill, UniqueLockMisuseMatrix)
+{
+  cxx14::mutex m;
+  /* 未关联 mutex 的锁：lock/try_lock/unlock 各错误路径 */
+  {
+    cxx14::unique_lock<cxx14::mutex> empty;
+    EXPECT_THROW(empty.lock(), cxx14::system_error);
+    EXPECT_THROW(empty.try_lock(), cxx14::system_error);
+    EXPECT_THROW(empty.unlock(), cxx14::system_error);
+  }
+  /* 已持有：lock/try_lock 抛 deadlock_would_occur；未持有：unlock 抛 */
+  {
+    cxx14::unique_lock<cxx14::mutex> lk(m);
+    EXPECT_THROW(lk.lock(), cxx14::system_error);
+    EXPECT_THROW(lk.try_lock(), cxx14::system_error);
+  }
+  {
+    cxx14::unique_lock<cxx14::mutex> lk(m, cxx14::defer_lock);
+    EXPECT_THROW(lk.unlock(), cxx14::system_error);
+    EXPECT_TRUE(lk.try_lock());
+  }
+  /* timed mutex + unique_lock：device 为空时的 try_lock_for/until 路径 */
+  {
+    cxx14::unique_lock<cxx14::timed_mutex> empty;
+    EXPECT_THROW(empty.try_lock_for(cxx14::chrono::milliseconds(1)),
+                 cxx14::system_error);
+    EXPECT_THROW(empty.try_lock_until(cxx14::chrono::steady_clock::now()),
+                 cxx14::system_error);
+  }
+  /* 已持有 timed mutex：try_lock_for/until 抛 */
+  {
+    cxx14::timed_mutex tm;
+    cxx14::unique_lock<cxx14::timed_mutex> lk(tm);
+    EXPECT_THROW(lk.try_lock_for(cxx14::chrono::milliseconds(1)),
+                 cxx14::system_error);
+    EXPECT_THROW(lk.try_lock_until(cxx14::chrono::steady_clock::now()),
+                 cxx14::system_error);
+  }
+}
+
+TEST(CoverageFill, TimedMutexZeroAndNegativeDurations)
+{
+  cxx14::timed_mutex m;
+  Latch acq;
+  Latch rel;
+  HoldTimed holder = { &m, &acq, &rel };
+  cxx14::thread t(holder);
+  acq.wait();
+  /* 0/负 duration 直接走 try_lock_once 分支 */
+  EXPECT_FALSE(m.try_lock_for(cxx14::chrono::milliseconds(0)));
+  EXPECT_FALSE(m.try_lock_for(cxx14::chrono::milliseconds(-5)));
+  EXPECT_FALSE(m.try_lock_until(cxx14::chrono::steady_clock::now()));
+  rel.set();
+  t.join();
+
+  cxx14::recursive_timed_mutex rm;
+  Latch acq2;
+  Latch rel2;
+  HoldRecursiveTimed holder2 = { &rm, &acq2, &rel2 };
+  cxx14::thread t2(holder2);
+  acq2.wait();
+  EXPECT_FALSE(rm.try_lock_for(cxx14::chrono::milliseconds(0)));
+  EXPECT_FALSE(rm.try_lock_for(cxx14::chrono::milliseconds(-5)));
+  EXPECT_FALSE(rm.try_lock_until(cxx14::chrono::steady_clock::now()));
+  rel2.set();
+  t2.join();
+}
+
+TEST(CoverageFill, CallOnceWaiterPath)
+{
+  /* 一个 caller 执行中（阻塞在 latch），另一个 caller 在 cond 上等待 → 
+     call_once 状态机等待分支 + 唤醒分支。 */
+  cxx14::once_flag flag;
+  int calls = 0;
+  Latch entered;
+  Latch release;
+  BlockingOnceBody body;
+  body.calls = &calls;
+  body.entered = &entered;
+  body.release = &release;
+  OnceCaller caller;
+  caller.flag = &flag;
+  caller.body = &body;
+  cxx14::thread t1(caller);
+  entered.wait();
+  cxx14::thread t2(caller);
+  release.set();
+  t1.join();
+  t2.join();
+  EXPECT_EQ(1, calls);
+}
+
+/* ============================================================
+ * G. condition_variable 矩阵：谓词超时/任意时钟/二次 at_thread_exit
+ * ============================================================ */
+
+struct AtExitBody2
+{
+  cxx14::mutex *m;
+  cxx14::condition_variable *cv;
+  bool *ready;
+  int *which;
+  void operator()() const
+  {
+    cxx14::unique_lock<cxx14::mutex> lk(*m);
+    *ready = true;
+    *which = 2;
+    cxx14::notify_all_at_thread_exit(*cv, cxx14::move(lk));
+  }
+};
+
+TEST(CoverageFill, ConditionVariableTimeoutAndClockMatrix)
+{
+  cxx14::mutex m;
+  cxx14::condition_variable cv;
+  cxx14::unique_lock<cxx14::mutex> lk(m);
+  bool flag = false;
+  /* 谓词立即为真：no_timeout 返回 true */
+  flag = true;
+  EXPECT_TRUE(cv.wait_for(lk, cxx14::chrono::milliseconds(1), PredicateRef(flag)));
+  flag = false;
+  /* 谓词过期仍假：返回 false（覆盖 __p() 超时分支） */
+  EXPECT_FALSE(cv.wait_for(lk, cxx14::chrono::milliseconds(1),
+                           PredicateRef(flag)));
+  EXPECT_FALSE(cv.wait_until(lk, cxx14::chrono::steady_clock::now(),
+                             PredicateRef(flag)));
+  /* 无谓词 wait_until 未来/过去两种 cv_status */
+  EXPECT_EQ(cxx14::cv_status::timeout,
+            cv.wait_until(lk, cxx14::chrono::system_clock::now()));
+  cxx14::condition_variable_any cva;
+  EXPECT_FALSE(cva.wait_for(lk, cxx14::chrono::milliseconds(1),
+                            PredicateRef(flag)));
+  EXPECT_FALSE(cva.wait_until(lk, cxx14::chrono::system_clock::now(),
+                              PredicateRef(flag)));
+  EXPECT_EQ(cxx14::cv_status::timeout,
+            cva.wait_for(lk, cxx14::chrono::milliseconds(1)));
+}
+
+TEST(CoverageFill, NotifyAllAtThreadExitSecondInstance)
+{
+  cxx14::mutex m;
+  cxx14::condition_variable cv;
+  bool ready = false;
+  int which = 0;
+  AtExitBody2 body = { &m, &cv, &ready, &which };
+  cxx14::thread t(body);
+  {
+    cxx14::unique_lock<cxx14::mutex> lk(m);
+    EXPECT_TRUE(cv.wait_for(lk, cxx14::chrono::seconds(10),
+                            PredicateRef(ready)));
+  }
+  t.join();
+  EXPECT_EQ(2, which);
+}
+
+/* ============================================================
+ * H. shared_mutex/shared_lock 状态矩阵
+ * ============================================================ */
+
+/* GCC 15 对 shared_lock 析构内联出的 pthread_rwlock_unlock 报 -Wnonnull 假阳性
+ * （误用矩阵故意在空 device 上调用成员；运行时由 system_error 兜底）。测试侧
+ * 抑制该诊断，保证合并基线 0 告警；clang 不产生该告警，不加 pragma。 */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnonnull"
+#endif
+TEST(CoverageFill, SharedLockMisuseMatrix)
+{
+  cxx14::shared_timed_mutex m;
+  {
+    cxx14::shared_lock<cxx14::shared_timed_mutex> empty;
+    EXPECT_THROW(empty.unlock(), cxx14::system_error);
+    EXPECT_THROW(empty.try_lock(), cxx14::system_error); /* 无 device 抛 */
+    EXPECT_THROW(empty.lock(), cxx14::system_error);
+  }
+  {
+    cxx14::shared_lock<cxx14::shared_timed_mutex> lk(m);
+    EXPECT_THROW(lk.lock(), cxx14::system_error);
+    EXPECT_THROW(lk.try_lock(), cxx14::system_error);
+  }
+  {
+    cxx14::shared_lock<cxx14::shared_timed_mutex> lk(m, cxx14::defer_lock);
+    EXPECT_THROW(lk.unlock(), cxx14::system_error);
+    EXPECT_TRUE(lk.try_lock());
+  }
+  {
+    cxx14::shared_lock<cxx14::shared_timed_mutex> empty;
+    EXPECT_THROW(empty.try_lock_for(cxx14::chrono::milliseconds(1)),
+                 cxx14::system_error);
+    EXPECT_THROW(empty.try_lock_until(cxx14::chrono::steady_clock::now()),
+                 cxx14::system_error);
+  }
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
+struct HoldSharedExclusive
+{
+  cxx14::shared_timed_mutex *m;
+  Latch *acq;
+  Latch *rel;
+  void operator()() const
+  {
+    m->lock();
+    acq->set();
+    rel->wait();
+    m->unlock();
+  }
+};
+
+TEST(CoverageFill, SharedTimedMutexTimedPaths)
+{
+  cxx14::shared_timed_mutex m;
+  /* 未来/过去 deadline 的 timed lock 两方向 */
+  EXPECT_TRUE(m.try_lock_until(cxx14::chrono::steady_clock::now()
+                               + cxx14::chrono::milliseconds(100)));
+  m.unlock();
+  EXPECT_TRUE(m.try_lock_shared_until(cxx14::chrono::steady_clock::now()
+                                      + cxx14::chrono::milliseconds(100)));
+  m.unlock_shared();
+  /* 竞争：另一线程持排它锁，共享 timed lock 超时 */
+  {
+    cxx14::shared_timed_mutex blocked;
+    Latch acq;
+    Latch rel;
+    HoldSharedExclusive holder = { &blocked, &acq, &rel };
+    cxx14::thread t(holder);
+    acq.wait();
+    EXPECT_FALSE(blocked.try_lock_shared_for(cxx14::chrono::milliseconds(1)));
+    EXPECT_FALSE(blocked.try_lock_shared_until(
+        cxx14::chrono::steady_clock::now() + cxx14::chrono::milliseconds(1)));
+    rel.set();
+    t.join();
+  }
+}

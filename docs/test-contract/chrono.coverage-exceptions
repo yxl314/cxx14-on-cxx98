@@ -1,0 +1,15 @@
+# chrono 模块覆盖率例外登记（docs/test-spec.md §5.1）
+# 语法：<相对 include 根的路径>:<行号>   [原因]
+# 登记项从 line/branch 分母一起剔除；未登记的真实条件分支必须被测试覆盖。
+#
+# chrono 模块共 3 条，全部是 **cleanup landing-pad 结构性不可达**：
+# GCC -O0 --coverage 对含临时对象/非平凡返回的 inline 函数会生成清理块，
+# 其行号被归到函数签名行；这些块只在临时对象析构/拷贝抛异常时执行，
+# 而本模块这些函数的返回类型（std::time_t / time_point<clock,nanoseconds>）
+# 析构与拷贝均不抛异常 ⇒ 恒 0。函数体实际执行行（958/966/1049）均已覆盖
+# （clock_test 实测：to_time_t 5 次、from_time_t 4 次、steady now 2004 次）。
+
+# ---- cleanup landing-pad（3 条，各含 2 个恒 0 图分支） ----
+cxx14/chrono/chrono.hpp:955  cleanup landing-pad：to_time_t 签名的清理块（函数体 958 行已覆盖 5 次；返回 std::time_t 平凡析构，清理块仅异常路径）
+cxx14/chrono/chrono.hpp:962  cleanup landing-pad：from_time_t 签名的清理块（函数体 966 行已覆盖 4 次；返回 time_point 平凡析构，清理块仅异常路径）
+cxx14/chrono/chrono.hpp:1046 cleanup landing-pad：steady_clock::now 签名的清理块（函数体 1049 行已覆盖 2004 次；返回 time_point 平凡析构，清理块仅异常路径）

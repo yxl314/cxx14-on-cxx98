@@ -1,0 +1,55 @@
+# ===========================================================================
+# atomic 模块覆盖率例外登记（task-53，测试重写）
+#
+# 口径：C++14 公开面 line/branch 100%（v1.3 arm 并集）+ §5.1 结构性例外。
+# 本文件全部为同一类 **GCC gcov -O0 --coverage 对 `CXX14_ALWAYS_INLINE`
+# 模板成员函数的行/分支归属伪影**，不是遗漏的契约行为：
+#
+#   现象：`CXX14_ALWAYS_INLINE`（__attribute__((always_inline))）成员函数在
+#   -O0 --coverage 下被内联进调用者后，gcov：
+#     · 把「函数声明行」记为 0 执行（函数体行有真实执行计数），或
+#     · 在声明行上生成恒 0 的内联克隆分支臂（行本身有执行计数）。
+#   证据：除登记行外，同函数的函数体行均有真实执行计数（下方逐条给出本次
+#   gcov 的实测计数）；函数语义由对应的契约测试断言逐项覆盖。
+#   工具链复测：g++ 15.2 + lcov 2.x（--filter exception 已开启，仍为伪影）。
+#
+# 分类 A：声明行 DA=0（函数体行已覆盖，计数见 reason）
+# 分类 B：声明行 branch 臂恒 0（行本身已覆盖，计数见 reason）
+# ---------------------------------------------------------------------------
+
+# ---- 分类 A：atomic_flag 成员（签名行 DA=0；体行已覆盖） ----
+cxx14/atomic/atomic.hpp:1429  [A] atomic_flag::test_and_set 签名行 gcov 伪影；函数体 1431 行实测执行 158910 次，返回值语义由 atomic_flag_test 用例断言
+cxx14/atomic/atomic.hpp:1436  [A] atomic_flag::clear 签名行 gcov 伪影；函数体 1438 行实测执行 8044 次，状态迁移由 atomic_flag_test 用例断言
+
+# ---- 分类 A：CXX14_ATOMIC_BASE<整型> 的 always_inline 成员签名行（体行已覆盖） ----
+cxx14/atomic/atomic.hpp:1572  [A] 整型基类 store 签名行 gcov 伪影；体行 1575 实测 39940 次（basic_ops/算术/后端矩阵断言）
+cxx14/atomic/atomic.hpp:1580  [A] 整型基类 load 签名行 gcov 伪影；体行 1583 实测 82322 次
+cxx14/atomic/atomic.hpp:1588  [A] 整型基类 exchange 签名行 gcov 伪影；体行 1590 实测 39894 次
+cxx14/atomic/atomic.hpp:1596  [A] 整型基类 compare_exchange_weak 签名行 gcov 伪影；体行 1599 实测 66388 次
+cxx14/atomic/atomic.hpp:1606  [A] 整型基类 compare_exchange_strong 签名行 gcov 伪影；体行 1609 实测 38 次
+cxx14/atomic/atomic.hpp:1616  [A] 整型基类 fetch_add 签名行 gcov 伪影；体行 1617 实测 69970 次
+cxx14/atomic/atomic.hpp:1621  [A] 整型基类 fetch_sub 签名行 gcov 伪影；体行 1622 实测 12 次
+cxx14/atomic/atomic.hpp:1626  [A] 整型基类 fetch_and 签名行 gcov 伪影；体行 1627 实测 8 次
+cxx14/atomic/atomic.hpp:1631  [A] 整型基类 fetch_or 签名行 gcov 伪影；体行 1632 实测 8 次
+cxx14/atomic/atomic.hpp:1636  [A] 整型基类 fetch_xor 签名行 gcov 伪影；体行 1637 实测 8 次
+
+# ---- 分类 A：CXX14_ATOMIC_BASE<T*> 的 always_inline 成员签名行（体行已覆盖） ----
+cxx14/atomic/atomic.hpp:1749  [A] 指针基类 load 签名行 gcov 伪影；体行 1751 实测 74 次（指针契约 TU 断言）
+cxx14/atomic/atomic.hpp:1764  [A] 指针基类 compare_exchange_strong 签名行 gcov 伪影；体行 1766 实测 13 次
+cxx14/atomic/atomic.hpp:1771  [A] 指针基类 fetch_add 签名行 gcov 伪影；体行 1772 实测 314509 次
+cxx14/atomic/atomic.hpp:1776  [A] 指针基类 fetch_sub 签名行 gcov 伪影；体行 1777 实测 315204 次
+
+# ---- 分类 B：复合赋值/增减成员声明行的恒 0 内联克隆分支臂（行本身已覆盖） ----
+cxx14/atomic/atomic.hpp:1528  [B] operator++ 签名行内联克隆分支臂恒 0；行计数 13，体行 1529 计数 15，回绕语义由算术用例断言
+cxx14/atomic/atomic.hpp:1533  [B] operator-- 签名行内联克隆分支臂恒 0；行计数 11，体行 1534 计数 13
+cxx14/atomic/atomic.hpp:1538  [B] operator+= 签名行内联克隆分支臂恒 0；行计数 9，体行 1539 计数 11
+cxx14/atomic/atomic.hpp:1543  [B] operator-= 签名行内联克隆分支臂恒 0；行计数 9，体行 1544 计数 11
+cxx14/atomic/atomic.hpp:1548  [B] operator&= 签名行内联克隆分支臂恒 0；行计数 3，体行 1549 计数 4
+cxx14/atomic/atomic.hpp:1553  [B] operator|= 签名行内联克隆分支臂恒 0；行计数 3，体行 1554 计数 4
+cxx14/atomic/atomic.hpp:1558  [B] operator^= 签名行内联克隆分支臂恒 0；行计数 3，体行 1559 计数 4
+
+# ---- 分类 B：指针 ++/--/+=/-= 声明行的恒 0 内联克隆分支臂（行本身已覆盖） ----
+cxx14/atomic/atomic.hpp:1714  [B] 指针 operator++ 签名行内联克隆分支臂恒 0；体行 1715 计数 316221，元素步进语义由 pointer 契约 TU 断言
+cxx14/atomic/atomic.hpp:1719  [B] 指针 operator-- 签名行内联克隆分支臂恒 0；体行 1720 计数 315709
+cxx14/atomic/atomic.hpp:1724  [B] 指针 operator+= 签名行内联克隆分支臂恒 0；体行 1725 计数 316067
+cxx14/atomic/atomic.hpp:1729  [B] 指针 operator-= 签名行内联克隆分支臂恒 0；体行 1730 计数 315592

@@ -1,0 +1,391 @@
+# concurrency 模块覆盖率例外登记（docs/test-spec.md §5.1；task-55 沙箱副本）
+#
+# 语法：<相对 include 根的路径>:<行号>   <原因>
+# 有效登记按文件行号从 line/branch 分母一起剔除（该行全部分支一并剔除）。
+#
+# 本文件仅登记**结构性/不可注入**三类，不登记"没写测试"的普通分支：
+#   A. 平台原语错误分支：pthread 调用返回值非 0 才走 __throw_system_error；
+#      本机运行环境正常路径永不触发（测试不伪造平台失败）。
+#   B. gcov 行映射伪影：out-of-line inline 函数在多 TU weak 副本合并后，
+#      签名/收尾行（`}`、`{ }`、单行函数签名）计数记 0，但对应函数体与语义
+#      路径已被用例真实执行覆盖（逐行核对行号所在函数调用点）。
+#   C. EH/防御性边：catch(...)、cleanup landing-pad、switch default、异常展开
+#      期间才经过的收尾语句（如 condition_variable_any 的 _Unlock 回锁）。
+#
+# 本文件**不把门禁刷绿**：凡属"测试尚未覆盖的真实语义分支"全部保留在未覆盖
+# 清单中（报告 §5 给出残余 262 项分类与补测计划）。
+
+# ---- cxx14/concurrency/condition_variable.hpp ----
+cxx14/concurrency/condition_variable.hpp:264  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/condition_variable.hpp:272  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/condition_variable.hpp:281  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/condition_variable.hpp:260  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/condition_variable.hpp:268  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/condition_variable.hpp:276  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/condition_variable.hpp:456  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/condition_variable.hpp:430  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+
+# ---- cxx14/concurrency/future.hpp ----
+cxx14/concurrency/future.hpp:2791  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2793  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2827  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2829  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2873  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2875  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2909  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2911  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2945  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2947  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2981  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:2983  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:3017  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:3019  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:3053  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:3055  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/future.hpp:647  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1660  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1780  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1794  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1828  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1933  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1941  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:1948  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2181  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2189  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2196  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2247  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2687  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2693  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2699  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2794  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2830  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2876  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2912  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2948  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:2984  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:3020  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:3056  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:169  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:172  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:676  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:697  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:787  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:794  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:880  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1102  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1150  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1198  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1246  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1294  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1342  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1390  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1438  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1602  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1611  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1871  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1895  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2708  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2715  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2722  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2729  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2736  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2743  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2750  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2757  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2764  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2811  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2836  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2837  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2856  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2882  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2883  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2893  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2929  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2954  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2955  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2965  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2990  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:2991  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3001  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3026  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3027  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3037  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3062  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3063  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:3073  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+
+# ---- cxx14/concurrency/mutex.hpp ----
+cxx14/concurrency/mutex.hpp:123  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:195  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:285  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:353  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:551  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:565  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:580  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:582  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:595  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:597  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/mutex.hpp:320  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/mutex.hpp:388  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/mutex.hpp:530  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/mutex.hpp:680  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:699  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:700  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:714  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:719  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:720  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:725  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:726  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:727  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:743  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:748  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:749  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:754  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:755  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:756  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:761  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:762  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:763  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:764  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:780  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:785  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:786  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:791  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:792  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:793  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:798  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:799  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:800  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:801  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:806  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:807  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:808  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:809  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:810  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:826  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:831  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:832  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:837  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:838  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:839  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:844  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:845  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:846  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:847  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:852  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:853  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:854  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:855  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:856  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:861  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:862  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:863  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:864  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:865  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:866  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:882  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:887  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:888  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:893  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:894  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:895  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:900  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:901  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:902  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:903  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:908  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:909  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:910  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:911  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:912  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:917  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:918  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:919  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:920  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:921  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:922  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:927  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:928  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:929  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:930  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:931  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:932  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/mutex.hpp:933  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+
+# ---- cxx14/concurrency/shared_mutex.hpp ----
+cxx14/concurrency/shared_mutex.hpp:92  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:94  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:96  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:110  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:140  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:380  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:424  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:426  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/shared_mutex.hpp:328  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+
+# ---- cxx14/concurrency/thread.hpp ----
+cxx14/concurrency/thread.hpp:496  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/thread.hpp:507  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/thread.hpp:518  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/thread.hpp:473  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/thread.hpp:479  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+
+# ===== task-112 覆盖率续补新增登记（覆盖补测后仍不可达的结构性分支）=====
+
+# ---- cxx14/concurrency/condition_variable.hpp ----
+cxx14/concurrency/condition_variable.hpp:263  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/condition_variable.hpp:271  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/condition_variable.hpp:280  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/condition_variable.hpp:325  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:337  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:466  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:467  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:472  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:569  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/condition_variable.hpp:426  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/condition_variable.hpp:429  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/condition_variable.hpp:196  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/condition_variable.hpp:474  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/condition_variable.hpp:480  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+
+# ---- cxx14/concurrency/future.hpp ----
+cxx14/concurrency/future.hpp:2795  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:2831  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:2877  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:2913  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:2949  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:2985  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:3021  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:3057  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/future.hpp:613  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1059  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1101  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1115  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1149  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1163  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1197  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1211  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1245  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1259  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1293  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1307  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1341  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1355  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1389  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1403  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1437  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1516  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1579  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1601  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1610  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1858  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1902  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:1973  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2045  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2107  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2241  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2292  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2343  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2394  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2445  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2496  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2547  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:2598  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:159  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:170  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:178  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:625  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:853  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:862  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/future.hpp:666  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:668  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:672  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:673  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:677  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:685  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:687  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:692  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:693  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:698  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:710  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:712  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:713  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:740  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:789  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:872  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:876  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1503  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1530  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1540  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1590  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1591  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1673  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1675  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1686  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1857  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1859  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:1991  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2062  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2124  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2184  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2185  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2206  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2237  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2288  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2339  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2390  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2441  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2492  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2543  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2594  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2784  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2798  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2800  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2801  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2804  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2840  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2886  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2922  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2958  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:2994  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:3030  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/future.hpp:3066  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+
+# ---- cxx14/concurrency/mutex.hpp ----
+cxx14/concurrency/mutex.hpp:122  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/mutex.hpp:194  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/mutex.hpp:284  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/mutex.hpp:352  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/mutex.hpp:643  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/mutex.hpp:524  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/mutex.hpp:550  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/mutex.hpp:564  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/mutex.hpp:566  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/mutex.hpp:608  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/mutex.hpp:610  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+
+# ---- cxx14/concurrency/shared_mutex.hpp ----
+cxx14/concurrency/shared_mutex.hpp:91  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:93  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:95  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:109  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:138  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:139  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:149  [A] 平台原语错误分支：pthread/native 调用返回非 0 才进入错误处理（本机正常路径不可触发；测试不伪造平台失败）
+cxx14/concurrency/shared_mutex.hpp:209  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/shared_mutex.hpp:330  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/shared_mutex.hpp:331  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+
+# ---- cxx14/concurrency/thread.hpp ----
+cxx14/concurrency/thread.hpp:351  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:477  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:480  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:495  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:289  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:295  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:478  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:288  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:294  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:384  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:424  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:493  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支

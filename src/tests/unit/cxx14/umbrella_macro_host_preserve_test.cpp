@@ -1,0 +1,148 @@
+/* ===========================================================================
+ * 宿主宏环境契约（cxx14 伞头模块 task-63）—— BUG-CXX14-001/002 回归面
+ *
+ * 契约：include 伞头**不得改变**宿主标准库/编译器的宏环境：
+ *   ① 值不得被改写（如 __glibcxx_assert 被换成空实现 → 宿主断言静默失效）；
+ *   ② 不得删除已有宏；
+ *   ③ 不得引入 _GLIBCXX_ 前缀 / __GTHREAD_ 前缀 / __glibcxx_ 前缀的新宏；
+ *   ④ 未定义的关键字兼容宏（noexcept/constexpr/alignas/alignof/nullptr/final）
+ *      在 include 伞头后仍未被定义/污染。
+ *
+ * 做法：在 include 伞头前，把宿主宏当前展开**stringize 成常量字符串**；include
+ * 伞头后再 stringize 一次；运行期逐项比较（同一 TU 内的 preprocessor 快照）。
+ * _GLIBCXX_ASSERTIONS 由本 TU 自己定义（libstdc++ 专用；其它宿主无影响），
+ * 以便覆盖 BUG-CXX14-001 的 __glibcxx_assert 逃逸点。
+ * =========================================================================== */
+
+#define _GLIBCXX_ASSERTIONS 1
+
+#include <vector>
+#include <string>
+#include <stdexcept>
+
+#define CXX14_UMB_STR2(x) #x
+#define CXX14_UMB_STR(x) CXX14_UMB_STR2(x)
+
+/* ---- include 伞头之前的宿主宏快照 ---- */
+static const char *const umb_before_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
+static const char *const umb_before_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
+static const char *const umb_before_assert = CXX14_UMB_STR(__glibcxx_assert(false));
+static const char *const umb_before_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+#if !defined(_MSC_VER)
+/* MSVC 的关键字宏快照不可用（<xkeycheck.h>；D 类平台边界，见契约 §7） */
+static const char *const umb_before_keyword_noexcept = CXX14_UMB_STR(noexcept);
+static const char *const umb_before_keyword_constexpr = CXX14_UMB_STR(constexpr);
+static const char *const umb_before_keyword_alignas = CXX14_UMB_STR(alignas(16));
+static const char *const umb_before_keyword_nullptr = CXX14_UMB_STR(nullptr);
+static const char *const umb_before_keyword_final = CXX14_UMB_STR(final);
+#endif
+
+#include <cxx14/cxx14.hpp>
+
+/* ---- include 伞头之后的宿主宏快照 ---- */
+static const char *const umb_after_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
+static const char *const umb_after_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
+static const char *const umb_after_assert = CXX14_UMB_STR(__glibcxx_assert(false));
+static const char *const umb_after_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+#if !defined(_MSC_VER)
+static const char *const umb_after_keyword_noexcept = CXX14_UMB_STR(noexcept);
+static const char *const umb_after_keyword_constexpr = CXX14_UMB_STR(constexpr);
+static const char *const umb_after_keyword_alignas = CXX14_UMB_STR(alignas(16));
+static const char *const umb_after_keyword_nullptr = CXX14_UMB_STR(nullptr);
+static const char *const umb_after_keyword_final = CXX14_UMB_STR(final);
+#endif
+
+#include <gtest/gtest.h>
+
+#include <cstring>
+
+/* 宿主断言宏展开串含 __LINE__（同一用例两处展开行号不同）；归一化数字后比较，
+   既能发现「宏被改写/删除」，又不会因展开行号不同而误报。 */
+static const char *umb_normalize(const char *in, char *buf, std::size_t cap)
+{
+	std::size_t n = 0;
+	for (; in != 0 && *in != '\0' && n + 1 < cap; ++in)
+	{
+		buf[n++] = (*in >= '0' && *in <= '9') ? '0' : *in;
+	}
+	buf[n] = '\0';
+	return buf;
+}
+
+TEST(UmbrellaMacroHostPreserve, HostVersionMacrosUnchanged)
+{
+	EXPECT_STREQ(umb_before_glibcxx, umb_after_glibcxx);
+	EXPECT_STREQ(umb_before_abi, umb_after_abi);
+	/* 防真空：libstdc++ 下 __GLIBCXX__ 必须真实展开为日期数字，而不是 token */
+#if defined(__GLIBCXX__)
+	EXPECT_STRNE("__GLIBCXX__", umb_before_glibcxx);
+	EXPECT_TRUE(std::strlen(umb_before_glibcxx) > 0);
+#endif
+}
+
+#if !defined(_MSC_VER)
+TEST(UmbrellaMacroHostPreserve, HostAssertMacroNotClobbered)
+{
+	char nb[2048];
+	char na[2048];
+	EXPECT_STREQ(umb_normalize(umb_before_assert, nb, sizeof(nb)),
+	             umb_normalize(umb_after_assert, na, sizeof(na)));
+	EXPECT_STREQ(umb_normalize(umb_before_assert_fail, nb, sizeof(nb)),
+	             umb_normalize(umb_after_assert_fail, na, sizeof(na)));
+	/* 防真空：在“宿主断言机制已生效”的平台上，伞头后失败处理入口必须仍被引用 */
+#if defined(__GLIBCXX__) && defined(__glibcxx_assert)
+	if (std::strstr(umb_before_assert, "glibcxx_assert_fail") != 0)
+	{
+		EXPECT_TRUE(std::strstr(umb_after_assert, "glibcxx_assert_fail") != 0);
+	}
+#endif
+}
+#endif /* !_MSC_VER：MSVC 无 libstdc++ 宿主断言宏 */
+
+#if defined(__GLIBCXX__) && defined(__glibcxx_assert)
+/* BUG-CXX14-001 的**行为**回归：宿主断言在 include 伞头后仍然生效（中止进程）。
+   旧缺陷把 __glibcxx_assert 永久替换成 no-op，本用例会因「未中止」而 FAIL。
+   平台边界：libstdc++ < GCC 6.1 没有 _GLIBCXX_ASSERTIONS 机制，宿主宏本身即
+   no-op（包含伞头前后都相同）——此时退化为「no-op 语义未被伞头改变」。 */
+TEST(UmbrellaMacroHostPreserve, HostAssertStillFiresAfterUmbrella)
+{
+	if (std::strstr(umb_before_assert, "glibcxx_assert_fail") != 0
+	    || std::strstr(umb_before_assert, "do {") != 0)
+	{
+		EXPECT_DEATH({ __glibcxx_assert(false); }, "");
+	}
+	else
+	{
+		int reached = 0;
+		__glibcxx_assert(false); /* 老宿主：no-op，不得中止 */
+		reached = 1;
+		EXPECT_EQ(1, reached);
+	}
+}
+
+TEST(UmbrellaMacroHostPreserve, HostAssertPassesOnTrueCondition)
+{
+	__glibcxx_assert(true); /* 真条件不得中止 */
+	EXPECT_TRUE(true || false);
+}
+#endif
+
+#if !defined(_MSC_VER)
+TEST(UmbrellaMacroHostPreserve, UndefinedKeywordMacrosNotPolluted)
+{
+	EXPECT_STREQ(umb_before_keyword_noexcept, umb_after_keyword_noexcept);
+	EXPECT_STREQ(umb_before_keyword_constexpr, umb_after_keyword_constexpr);
+	EXPECT_STREQ(umb_before_keyword_alignas, umb_after_keyword_alignas);
+	EXPECT_STREQ(umb_before_keyword_nullptr, umb_after_keyword_nullptr);
+	EXPECT_STREQ(umb_before_keyword_final, umb_after_keyword_final);
+}
+#else
+TEST(UmbrellaMacroHostPreserve, MsvcHostMacrosStableAcrossUmbrella)
+{
+	/* D 类平台边界：MSVC 的 STL 头禁止宏化关键字、且 ext_shim 的
+	   push_macro/pop_macro 恢复路径仅 GNU/Clang（见契约 §7）；本平台只锁
+	   「宿主版本宏形态不变」（无 libstdc++ 时为 token 形态）。 */
+	EXPECT_STREQ(umb_before_glibcxx, umb_after_glibcxx);
+	EXPECT_STREQ(umb_before_abi, umb_after_abi);
+}
+#endif

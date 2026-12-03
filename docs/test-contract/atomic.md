@@ -1,0 +1,264 @@
+# 契约文件 · atomic（测试重写 task-53）
+
+## 0. 模块概览
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
+| 公开头文件 | `src/include/cxx14/atomic/atomic.hpp`（1 个，2,641 行；无 `detail/` 公开子目录；不计伞头）。文件内含**非标准内部/兼容设施**（`spinlock`/`CXX14_ATOMIC_LOCK_GUARD`/`atomic_contract`/`detail::refcount_ops`），单独登记在 §1.8，不冒充 C++14 公开面 |
+| 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
+| 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/cxx14差分-04-并发套件.md`（§0/§6 单序政策与后端矩阵）、`docs/cxx14模拟-04-并发套件.md` |
+| 测试目录 | `src/tests/unit/atomic/`（14 个 gtest TU + `oracle/` 资产：1 组双标准差分 18 用例、三后端矩阵、竞争矩阵）、`src/tests/negative/atomic/`（14 条负向） |
+| 负责任务 | task-53 / 基线 `feat/test-rewrite` `444c0f3`（move 合并后 tip） |
+| 完成状态 | **已完成**（2026-12-03）：契约 50 行（A 31 / B 6 / C 8 / D 5；A 含 5 项非标准兼容设施，别名 36 个分 5 组列于 §1.5）；gtest **73 TEST / 550 断言**（宏展开后）全绿；oracle 双标准 **18/18 用例等值**；负向 **14/14 PASS**；覆盖率 **line 406/406 = 100%、branch（v1.3 arm 并集）127/127 = 100%、raw branch 146/352**，**例外登记 27 条**（全部 `CXX14_ALWAYS_INLINE` 声明行 gcov 伪影，逐条登记）；mutation **KILLED ×4**（断言级）；三后端矩阵 **8×3 TEST 全绿**、UBSan **0 UB**、TSan **0 race**、ASan **0 error/leak**；`test_purity`/`test_scope_matrix` PASS |
+| 背景（为什么重写） | 旧测试 line 95.9% / branch 100.0% 仍逃逸 5 条缺陷（2×P1）：有符号 `++/--/+=/-=` 回绕 UB、`-m32` `ATOMIC_LLONG_LOCK_FREE` 与 `is_lock_free()` 矛盾、`__glibcxx_assert` 泄漏、sync 后端非原子 load/store、FORCE_LOCK 不接管指针/flag。**分支覆盖 ≠ 行为正确**：本重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
+
+---
+
+## 1. 接口契约表
+
+> A = 语义等价；B = 有边界近似（边界写明并测试）；C = C++14 标准要求但 C++98 无法诚实模拟（显式不提供，负向证明）；D = C++11/14 后废弃/移除（不提供，负向证明）。
+> 异常保证：C++14 `std::atomic` 全部成员 `noexcept`；C++98 无 `noexcept` 语法，本库行为不抛异常（后端内建/内联，不依赖宿主 `std::atomic`）。
+> 复杂度：全部操作 O(1)（无锁后端为单条 RMW；锁后端为一次自旋锁池临界区；`is_lock_free()` 编译期常量）。
+
+### 1.1 类型与通用契约（[atomics.types.generic] 29.5）
+
+| # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|
+| A1 | `template<> struct atomic<bool>`：`atomic() / atomic(bool) / ~atomic() / operator= / operator bool / is_lock_free / store / load / exchange / compare_exchange_weak / compare_exchange_strong / value_type=bool` | A | 29.5, 29.6.1–29.6.5 | bool 特化具备标准成员集；无 fetch/算术成员（标准如此） | 拷贝构造/赋值私有封印（标准要求不可拷贝）；默认构造零初始化见 B1 | `types_test:BasicLayout/value...`、`basic_ops:BoolSpecialization` | `[x]` |
+| A2 | 整型特化（12 个，经 `CXX14_ATOMIC_BASE<T>`）：`atomic<char/signed char/unsigned char/short/unsigned short/int/unsigned int/long/unsigned long/长整型(2)/wchar_t>` | A | 29.5 表 145/146 | 每个整型特化完整可用；成员经基类继承 | 长整型用平台 `long long` 载体（`atomic_llong`/`atomic_ullong` 的 `value_type`）；C++98 无 `char16_t/char32_t` 见 C7 | `types_test:ThirtySixAliasesMapToExpectedSpecializations`、`basic_ops:IntegralTypesRoundtrip`、三后端 `BasicIntegralOps` | `[x]` |
+| A3 | `void store(T) / T load() const / T exchange(T)` | A | 29.6.1/29.6.2/29.6.6 | store 后 load 必须可见；exchange 返回**旧值**并写入新值 | 单 seq_cst 强序（C1 类） | `basic_ops:IntegralTypesRoundtrip`、oracle `int_store_load/int_exchange`、三后端 `BasicIntegralOps` | `[x]` |
+| A4 | `bool compare_exchange_weak(T& expected, T desired)` / `bool compare_exchange_strong(T& expected, T desired)` | A | 29.6.5 | 成功：写入 desired、expected 不变、返回 true；失败：**expected 回写当前值**、值不变、返回 false | weak 允许伪失败（本实现不主动制造伪失败，属合法实现选择） | `basic_ops:CompareExchangeIntegral/PointerAtomicCompareExchange`、oracle `int_cas_success/failure/free_functions`、三后端 `CasFailurePaths` | `[x]` |
+| A5 | `T fetch_add(T) / T fetch_sub(T)` | A | 29.6.6 | 返回**旧值**；整型按二补回绕（见 A7） | — | `arithmetic:FetchOpsReturnOldValue`、oracle `int_fetch_ops` | `[x]` |
+| A6 | `T fetch_and/fetch_or/fetch_xor(T)` | A | 29.6.6 | 返回旧值，按位运算写回 | — | `arithmetic:FetchOpsReturnOldValue`、oracle `int_fetch_ops` | `[x]` |
+| A7 | `operator++() / operator++(int) / operator--() / operator--(int) / operator+= / operator-= / operator&= / operator|= / operator^=` | A | 29.6.6 | 前缀/复合赋值返回**新值**，后缀返回**旧值**；有符号整型在 INT_MAX/INT_MIN/LONG_MAX/LONG_MIN/LLONG 边界按二补回绕、**使用返回值时也不得 UB**（BUG-atomic-001 回归）；无符号自然回绕 | 无 `operator*//%=`（标准整型原子无此成员） | `arithmetic:IntPrefixAndPostfixWrapWithoutUb/LongPrefixAndPostfixWrap/LongLongPrefixAndPostfixWrap/UnsignedWrap/CompoundAssignmentsReturnNewValue/BitwiseCompoundAssignments`、三后端 `WrapPrefixPostfixNoUb`、**UBSan 6 格表**（§6.2） | `[x]` |
+| A8 | `T operator=(T)`（返回写入值）与 `operator T() const`（load 转换） | A | 29.6.1 | 赋值返回写入值；转换运算符返回当前值 | — | `types_test:AssignmentAndConversionOperators`、oracle `int_assign_and_conversion` | `[x]` |
+| A9 | `bool is_lock_free() const` + 10 个 `ATOMIC_*_LOCK_FREE` 宏 | A | [atomics.lockfree] 29.4 | **宏=2 ⇒ is_lock_free()==true；宏=0 ⇒ false**（BUG-atomic-002 回归）；`atomic_is_lock_free(ptr)` 与成员一致；`-m32` 下 `atomic<long long>` 必须一致 | 后端相关取值见 B3/B4；宏值依平台（x86-64 全 2） | `types_test:LockFreeMacrosAreDefinedAndLegal/IsLockFreeConsistentWithMacros`、三后端 `LockFreeSemantics`、oracle `is_lock_free`、`-m32` 构建全矩阵 | `[x]` |
+| A10 | 兼容成员 `value_type` / `difference_type` | A | 非 GCC 6.4 原文（C++17 才标准化，旧自研版已公开，下游依赖） | 整型特化：`value_type=difference_type=底座整型`；指针特化：`value_type=T*`、`difference_type=ptrdiff_t`；`atomic<bool>::value_type=bool` | 旧公开面兼容成员（头注释标注） | `types_test:ValueTypeAndDifferenceType` | `[x]` |
+| A11 | 默认构造 `atomic()`（零初始化） | **B** | 29.6.1（C++14 默认构造不初始化，需 `atomic_init`/`ATOMIC_VAR_INIT`） | 本库默认构造**值初始化**：整型 0 / bool false / 指针空 / flag clear | **文档化差异**：比 C++14 更确定（不是缺陷）；D1/D2 因此不需要 | `types_test:DefaultConstructionGivesDeterministicValue` | `[x]` |
+| A12 | `template<typename T> struct atomic;`（**泛型主模板**） | **C** | 29.5（标准对 trivially-copyable 任意 T 提供） | C++98 无法判定 trivially-copyable，泛化实现会破坏原子性保证 → 主模板**只声明不定义**；`atomic<X>` 对未特化 X 是不完整类型 | 可用类型仅 bool/整型/指针（A1/A2/A13） | 负向 `neg_generic_type_not_provided`、`neg_generic_long_double_not_provided` | `[x]` |
+
+### 1.2 指针特化 `atomic<T*>`（[atomics.types.generic]）
+
+| # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|
+| A13 | `atomic<T*>`：构造/`operator=`/`operator T*`/`is_lock_free`/`store/load/exchange`/`compare_exchange_weak/strong` | A | 29.5, 29.6 | 指针值原子读写与 CAS；expected 失败回写 | `void`/函数/不完整类型指针的**算术**被静态检查拒绝（C6） | `basic_ops:PointerAtomicLoadStoreExchange/PointerAtomicCompareExchange`、`pointer_test:*`、oracle `pointer_cas`、三后端 `PointerAtomicOps` | `[x]` |
+| A14 | `T* fetch_add(ptrdiff_t) / T* fetch_sub(ptrdiff_t)`、`operator++/--`（前后缀）、`operator+=/-=` | A | 29.6.6 | **以元素为单位**（内部 ×`sizeof(T)`）：返回新/旧指针；指针算术语义与 `p + n` 一致 | `std::atomic<T*>` 的 `operator+/-` 不存在（标准也无），不提供 | `pointer_test:FetchAddSubUsesElementUnits/IncDecOperators/CompoundAssignments`、oracle `pointer_fetch_add_sub/pointer_incdec_compound`、三后端 `PointerAtomicOps`、竞争 TU | `[x]` |
+| A15 | 指针特化 `value_type`/`difference_type` | A | 29.5 | `value_type=T*`；`difference_type=ptrdiff_t` | 同 A10 兼容成员说明 | `pointer_test:FetchAddSubUsesElementUnits`（sizeof 关系断言） | `[x]` |
+
+### 1.3 `atomic_flag`（[atomics.flag] 29.7）
+
+| # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|
+| A16 | `atomic_flag`：默认构造 / `bool test_and_set()` / `void clear()` | A（构造为 B） | 29.7 | `test_and_set` 返回**旧值**并把 flag 置位；`clear` 清零；同一 flag 多次 test_and_set 幂等 | **B2**：C++14 默认构造不初始化（必须 `ATOMIC_FLAG_INIT`），本库默认构造即 clear（文档化差异）；拷贝构造/赋值私有封印 | `flag_test:TestAndSetStateMachine/IndependentInstances/MutexProtocolSingleThread`、oracle `flag_ops`、三后端 `AtomicFlagOps`、竞争矩阵（flag 互斥） | `[x]` |
+
+### 1.4 自由函数（[atomics.types.operations] 29.6 / [atomics.flag] 29.7）
+
+| # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|
+| A17 | `bool atomic_flag_test_and_set(atomic_flag*)` / `void atomic_flag_clear(atomic_flag*)` | A | 29.7 | 转调成员，语义同 A16 | 非 `_explicit` 形态（单序政策，无 order 形参） | `flag_test:FreeFunctions`、oracle `flag_ops` | `[x]` |
+| A18 | `bool atomic_is_lock_free(const atomic<T>*)` | A | 29.6.4 | 与成员 `is_lock_free()` 一致 | — | `types_test:IsLockFreeConsistentWithMacros`、oracle `is_lock_free` | `[x]` |
+| A19 | `void atomic_store(atomic<T>*, T) / T atomic_load(const atomic<T>*) / T atomic_exchange(atomic<T>*, T)` | A | 29.6.1/2/6 | 转调成员 | 整型 `atomic_fetch_*` 的自由函数形参是 `CXX14_ATOMIC_BASE<_ITp>*`（见 A21 说明） | `basic_ops:FreeFunctionsOnIntegral`、oracle `int_free_load_store_exchange` | `[x]` |
+| A20 | `bool atomic_compare_exchange_weak/strong(atomic<T>*, T* expected, T desired)` | A | 29.6.5 | expected 失败回写语义（A4） | — | `basic_ops:CompareExchangeIntegral`、oracle `int_cas_free_functions` | `[x]` |
+| A21 | `T atomic_fetch_add/sub/and/or/xor(CXX14_ATOMIC_BASE<T>*, T)`（整型专用） | A | 29.6.6 | 返回旧值；形参接受 `atomic<整型>*`（派生到基类转换），也可直接作用于基类 | 非 GCC 原文形参（GCC 6.4 同形参），头注释标注"非 CXX14 标准面细节" | `arithmetic:FetchOpsReturnOldValue`（自由函数 5 连测） | `[x]` |
+| A22 | `T* atomic_fetch_add/sub(atomic<T*>*, ptrdiff_t)` | A | 29.6.6 | 元素单位指针算术（A14） | — | `pointer_test:FetchAddSubUsesElementUnits`、三后端 `PointerAtomicOps` | `[x]` |
+
+### 1.5 类型别名（[atomics.types.generic] 表 146；36 个 = 标准 37 个别名剔除 char16_t/char32_t 两个 C 类）
+
+> 每个别名必须指向对应 `atomic<底座类型>` 的同一类型；`types_test:ThirtySixAliasesMapToExpectedSpecializations`
+> 用"仅接受 `atomic<底座>*` 的重载"逐个编译期校验（映射错误 = 测试编译失败），并实例化读写。
+> 负向证明 `atomic_char16_t` 不提供（C7）。
+
+| 组 | 别名（共 36） | 类 | 测试 |
+|---|---|---|---|
+| bool + 字符 | `atomic_bool`、`atomic_char`、`atomic_schar`、`atomic_uchar`、`atomic_wchar_t` | A | 同上 |
+| 短/整/长/长整 | `atomic_short`、`atomic_ushort`、`atomic_int`、`atomic_uint`、`atomic_long`、`atomic_ulong`、`atomic_llong`、`atomic_ullong` | A | 同上 |
+| least | `atomic_int_least8/16/32/64_t`、`atomic_uint_least8/16/32/64_t`（8） | A | 同上 |
+| fast | `atomic_int_fast8/16/32/64_t`、`atomic_uint_fast8/16/32/64_t`（8） | A | 同上 |
+| 指针宽度/极值 | `atomic_intptr_t`、`atomic_uintptr_t`、`atomic_size_t`、`atomic_intmax_t`、`atomic_uintmax_t`、`atomic_ptrdiff_t`（6） | A | 同上 |
+
+### 1.6 单一 seq_cst 强序模型（[atomics.order] 29.3 的 B 类收口）
+
+| # | 接口/语义 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|
+| A23 | 全部原子操作等价 `memory_order_seq_cst`（特性宏 `CXX14_ATOMIC_SEQ_CST_ONLY=1` 明示） | **B** | 29.3 | 提供**单一全序**：同线程顺序一致、跨线程发布-消费可见性、RMW 单序 | **近似边界**：没有 relaxed/acquire/release/acq_rel 的弱序表现（显式接口 C1–C2 不提供）；所有操作强于或等于 seq_cst 要求（合法） | `concurrency:ConcurrentFetchAdd/CasRetry/FlagSpinlock/SeqCstPublication`、oracle `seq_cst_single_thread_order`、TSan 0 race（§6.3） | `[x]` |
+| A24 | 多线程安全性（数据竞争自由） | A | [intro.races] | 同一 atomic 对象并发 RMW/load/store 无数据竞争；seq_cst 发布-消费成立 | 并发测试用 mutex+condvar 确定性握手（禁止 sleep） | `concurrency:*`（pthread，4/8 线程）、`*_contention_test`（TSan 目标）、TSan 0 race | `[x]` |
+| A25 | `atomic<bool>` 无 fetch/算术成员（标准如此） | A | 29.6.6 注 | 误用必须编译失败 | 同标准 | `basic_ops:BoolSpecialization`（成员集）+ 编译期约束由标准成员表保证 | `[x]` |
+| A26 | `atomic<T*>` 指针算术要求完整对象类型 | A | 29.6.6 + [expr.add] | `atomic<void*>`/函数/不完整类型指针的 fetch_add 必须编译失败 | 同标准（本库用编译期静态检查拒绝） | 负向 `neg_void_pointer_arithmetic_rejected` | `[x]` |
+
+### 1.7 B 类边界（已文档化，不判缺陷；逐条测试/登记）
+
+| # | 契约点 | 类 | 边界说明（原因） | 测试/登记 |
+|---|---|---|---|---|
+| B1 | 默认构造值初始化（整型 0/bool false/指针空） | B | C++14 的 `atomic<T>` 默认构造不初始化；本库给确定值（更安全、但非标准语义）。见 A11 | `types_test:DefaultConstructionGivesDeterministicValue` |
+| B2 | `atomic_flag` 默认构造即 clear | B | C++14 依赖 `ATOMIC_FLAG_INIT`；本库删除该宏（D3）后必须给出确定状态。见 A16 | `flag_test:TestAndSetStateMachine`、三后端 `AtomicFlagOps` |
+| B3 | `is_lock_free()`/宏取值随**后端**变化 | B | LOCK 后端：全部宏=0、`is_lock_free()==false`（自旋锁池实现，如实反映）；默认 `__atomic_*` 后端：取编译器权威宏 + `__atomic_always_lock_free` 编译期判据（两者同源，A9 断言一致）；SYNC 后端：不宽于指针宽度恒 true（`__sync` RMW 无锁） | 三后端 `LockFreeSemantics`、`-m32` 构建 |
+| B4 | SYNC 后端宽于指针类型（`-m32` 的 8 字节整型）降级锁池 | B | `-m32` 上 `__sync_*` 对 8 字节类型不做原子 load/store（读会分两次 32 位），故降级锁池：`is_lock_free()==false`。**宏仍取编译器 `__GCC_ATOMIC_*_LOCK_FREE` 权威值（`-m32` 为 2）**，二者在"宏=2 但非 `__atomic` 代码路径"这一后端组合下不一致——**已知边界（task-53 新发现，登记 `reports/test-found-bugs.md`）**：仅 `-DCXX14_FORCE_SYNC_BACKEND` + `-m32` + 8 字节类型组合；默认后端（生产路径）无此矛盾（BUG-atomic-002 已修） | 报告 §6.4 `-m32` 矩阵证据；默认构建矩阵测试只按 B3 断言 |
+| B5 | 公开头内非标准内部/兼容设施（§1.8） | B | 非 C++14 公开面（头注释明确），但被 `smart_ptr` 等下游依赖；行为级回归，不承诺标准语义 | `compat_facilities_test` |
+| B6 | MSVC 后端（`_Interlocked*`）在 x86/x64 的 1/2/4/8 字节恒无锁 | B | 非 `__atomic_*` 编译器的替代后端；六机矩阵 MSVC 覆盖（本机 linux 不执行该分支，由平台门禁/Windows 机验收） | `std_deps_guard`/六机验收口径（本机不可执行分支，登记） |
+
+### 1.8 非标准内部/兼容设施（公开头内，非 C++14 面；行为级验证）
+
+| # | 接口 | 类型 | 说明 | 测试 |
+|---|---|---|---|---|
+| A27 | `cxx14::spinlock`（`lock/try_lock/unlock`） | 兼容设施 | 自旋锁；被 `shared_ptr` 控制块与锁后端使用 | `compat_facilities:SpinlockLockTryLockUnlock/SpinlockMutualExclusionProtocol`、竞争矩阵 |
+| A28 | `cxx14::CXX14_ATOMIC_LOCK_GUARD<Lock>` | 兼容设施 | 作用域锁（构造 lock/析构 unlock，不可拷贝） | `compat_facilities:LockGuardLocksAndUnlocks` |
+| A29 | `cxx14::atomic_contract::atomic_ref_add / atomic_ref_exchange_add / atomic_ref_fence_acq_rel / atomic_ref_load_relaxed / atomic_ref_compare_exchange` | 兼容设施 | `shared_ptr` 引用计数原语（seq_cst 后端） | `compat_facilities:AtomicRefAddAndLoadRelaxed/AtomicRefFenceAndCompareExchange` |
+| A30 | `cxx14::detail::refcount_ops<T>`（`load/load_relaxed/increment/decrement_and_test/add_ref_lock`） | 兼容设施（detail 命名空间） | 控制块计数语义；MSVC 冒烟测试覆盖，linux 由实现路径 | 契约仅登记（detail 命名空间不测，避免 promoted 为公开面） |
+| A31 | `cxx14::detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED`（含 `atomic_contract` 转发） | 兼容设施 | 来自 `detail/atomic/atomic_futex.hpp`（detail 路径，不在覆盖率分母）；concurrency 模块使用 | 契约登记；具体语义归 concurrency 模块验收 |
+
+### 1.9 C/D 类（显式不提供；负向用例证明"真的没有"）
+
+| # | 接口 | 类 | 判定依据 | 负向用例（NEG-EXPECT 摘要） |
+|---|---|---|---|---|
+| C1 | `memory_order` 枚举与 `memory_order_relaxed/consume/acquire/release/acq_rel/seq_cst` 常量 | C | 单序政策：C++98 无 `memory_order`；本库 `CXX14_ATOMIC_SEQ_CST_ONLY=1`，不模拟弱序 | `neg_memory_order_not_provided`（`not declared/is not a member/...`） |
+| C2 | 全部 `*_explicit` 家族（`atomic_load_explicit` 等 10+ 个）与带 order 形参的成员 | C | 单序政策下无 order 形参 | `neg_load_explicit_not_provided`、`neg_store_order_parameter_not_provided` |
+| C3 | `atomic_thread_fence` | C | [atomics.fences] 29.8；无 order 模型 → 无独立栅栏公开接口（RMW 自身全栅栏） | `neg_thread_fence_not_provided` |
+| C4 | `atomic_signal_fence` | C | 同上（signal fence 只对 signal handler 有意义） | `neg_signal_fence_not_provided` |
+| C5 | `kill_dependency` | C | 只配合 `memory_order_consume`；consume 不提供 | `neg_kill_dependency_not_provided` |
+| C6 | 泛型 `atomic<T>`（任意 trivially-copyable / long double / 用户类型） | C | C++98 无 trivially-copyable 判定；泛化会破坏原子性 | `neg_generic_type_not_provided`、`neg_generic_long_double_not_provided` |
+| C7 | `atomic_char16_t` / `atomic_char32_t` 别名 | C | C++98 无 `char16_t/char32_t` 底座类型 | `neg_atomic_char16_alias_not_provided` |
+| C8 | `atomic<T*>::fetch_add` 对 void/函数/不完整类型指针 | C（标准即非法） | 指针算术要求完整对象类型 | `neg_void_pointer_arithmetic_rejected` |
+| D1 | `atomic_init` | D | C++20 移除；本库默认构造给出确定值 | `neg_atomic_init_not_provided` |
+| D2 | `ATOMIC_VAR_INIT` | D | C++20 移除（头注释标注） | 与 D1 同族；`neg_atomic_init_not_provided` 覆盖（同一删除批次的初始化族） |
+| D3 | `ATOMIC_FLAG_INIT` | D | C++20 移除；本库 flag 默认 clear（B2） | `neg_atomic_flag_init_not_provided` |
+| D4 | `volatile` 原子操作（`volatile atomic<T>` 的成员调用） | D | C++20 弃用/移除 volatile 原子访问 | `neg_volatile_atomic_store_not_provided` |
+| D5 | 拷贝构造 / 拷贝赋值 | D（标准要求不可拷贝） | [atomics.types.operations]：atomic 不可拷贝 | `neg_copy_constructor_private` |
+
+---
+
+## 2. oracle 双标准差分清单
+
+| 组 | 被测契约 | 用例表 | 参考侧（-std=c++14） | 被测侧 TU（-std=c++98） | 已知差异清单 |
+|---|---|---|---|---|---|
+| 1 | A3/A4/A5/A6/A7/A8/A9/A13/A14/A16/A19/A20/A21/A22 的可观察等价语义 | `oracle/atomic_diff_cases.hpp`（`ATOMIC_DIFF_CASE_LIST`，**18 项**） | `oracle/atomic_diff_stdref.cpp`（只 include `<atomic>`+`<climits>`+ 用例表） | `atomic_diff_test.cpp`（include `<cxx14/atomic/atomic.hpp>` + 用例表） | **无值差异对拍项**；平台相关量 `is_lock_free` 的 aux 用 `ATOMIC_DIFF_AUX_DYNAMIC` 哨兵只做双侧对拍、不写死数值（理由见下） |
+
+**用例**（18）：`int_store_load / int_exchange / int_assign_and_conversion / int_fetch_ops / int_prefix_postfix_wrap / int_compound_assign_wrap / int_cas_success / int_cas_failure / int_cas_free_functions / int_free_load_store_exchange / bool_ops / pointer_fetch_add_sub / pointer_incdec_compound / pointer_cas / flag_ops / wide_ll_fetch_and_wrap / is_lock_free / seq_cst_single_thread_order`。每项写死 `check`（返回值）与 `aux_check`（附加观测），两侧逐名/同值比对；表规模哨兵 ≥18 防截断。
+
+**口径说明（为什么没有 known-diff 值表）**：
+1. **默认构造零初始化**（B1）不进用例表：std 侧默认构造未初始化，用例全部显式构造初始化，两侧语义同一。
+2. **`atomic_flag` 默认状态**（B2）不进用例表：两侧都先 `clear()` 再 test_and_set；`ATOMIC_FLAG_INIT` 是 D3（std 侧用默认构造 + clear 即合法）。
+3. **`is_lock_free` 数值**按平台实现定义：契约要求"同机同平台两个实现取值一致（x86-64/arm64/32 位 cmpxchg8b 场景）"，用例做**双侧对拍**而非硬编码；若某平台宿主 std 与 cxx14 判定不同，测试会 FAIL（这正是要暴露的偏离），不允许静默白名单。
+4. 弱序/`_explicit`/fence 接口为 C 类不提供，不进用例表（负向证明）。
+
+---
+
+## 3. 负向测试清单（14 条，全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
+
+> 运行：`python3 src/tools/run_negative_tests.py --repo src --module atomic --cxx g++`
+> 结果：**14/14 PASS**（全部编译失败且诊断命中措辞无关正则；无 detail include、无编译器文案绑定）。
+
+| # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
+|---|---|---|---|---|
+| 1 | C6 泛型 atomic<T> 不提供（用户类型） | `neg_generic_type_not_provided.cpp` | `incomplete type/undefined template/invalid use of incomplete` | 编译失败 |
+| 2 | C6 泛型 atomic<long double> 不提供 | `neg_generic_long_double_not_provided.cpp` | 同上 | 编译失败 |
+| 3 | C1 memory_order 不提供 | `neg_memory_order_not_provided.cpp` | `not declared/is not a member/no member named/undeclared identifier` | 编译失败 |
+| 4 | C2 `*_explicit` 不提供 | `neg_load_explicit_not_provided.cpp` | `not declared/no matching function/not a member/...` | 编译失败 |
+| 5 | C2 原子操作无 order 形参 | `neg_store_order_parameter_not_provided.cpp` | `no matching function/no matching constructor/no viable/cannot convert` | 编译失败 |
+| 6 | C3 thread_fence 不提供 | `neg_thread_fence_not_provided.cpp` | `not declared/not a member/no member named/...` | 编译失败 |
+| 7 | C4 signal_fence 不提供 | `neg_signal_fence_not_provided.cpp` | 同上 | 编译失败 |
+| 8 | C5 kill_dependency 不提供 | `neg_kill_dependency_not_provided.cpp` | 同上 | 编译失败 |
+| 9 | C7 atomic_char16_t 不提供 | `neg_atomic_char16_alias_not_provided.cpp` | 同上 | 编译失败 |
+| 10 | D3 ATOMIC_FLAG_INIT 不提供 | `neg_atomic_flag_init_not_provided.cpp` | `not declared/no member named/undeclared identifier/ATOMIC_FLAG_INIT` | 编译失败 |
+| 11 | D1 atomic_init 不提供 | `neg_atomic_init_not_provided.cpp` | `not declared/not a member/no member named/...` | 编译失败 |
+| 12 | D4 volatile 原子操作不提供 | `neg_volatile_atomic_store_not_provided.cpp` | `no matching function/discards.*qualifier/no viable/cannot convert` | 编译失败 |
+| 13 | D5 拷贝构造封印 | `neg_copy_constructor_private.cpp` | `private/within this context/no matching constructor/cannot convert` | 编译失败 |
+| 14 | C8 指针算术要求完整类型 | `neg_void_pointer_arithmetic_rejected.cpp` | `incomplete type/invalid use of incomplete/void` | 编译失败 |
+
+---
+
+## 4. 覆盖率记录（公开接口口径，三套数字）
+
+| 指标 | 例外登记前 | 例外登记后（gate 口径） |
+|---|---|---|
+| line | 96.30%（417/433） | **100.00%（406/406）** |
+| branch（v1.3 arm 并集） | 42.47%（127/299） | **100.00%（127/127）** |
+| raw branch（未归并，参考） | 146/352 | 146/352（分母口径见 §4.1） |
+| 例外登记 | — | **27 条**（`.coverage-exceptions`），分布：分类 A 声明行 DA=0 **16 条** / 分类 B 声明行内联克隆分支臂 **11 条**；EH/cleanup landing-pad **0 条**（atomic 公开面无异常路径） |
+
+命令与结果（实际输出摘要；backend=lcov 2.x，`~/.local/lcov` 本地解包）：
+
+```bash
+export PATH=$HOME/.local/lcov/usr/bin:$PATH
+export PERL5LIB=$HOME/.local/lcov/usr/share/perl5:$HOME/.local/lcov/usr/lib/lcov:$HOME/.local/lcov/usr/lib/x86_64-linux-gnu/perl5/5.40
+cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+cmake --build build-cov -j2   # 14 个 atomic TU + oracle 参考侧
+for t in build-cov/cxx14_test_unit_atomic_*; do "$t"; done
+python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module atomic --gate
+# 结果：
+#   atomic         100.0%    406/406     100.0%    127/127
+#   例外登记：docs/test-contract/atomic.coverage-exceptions（27 条，已从分母剔除）
+#   覆盖率门禁 PASS：1 个模块 line/branch 均 100%
+```
+
+### 4.1 例外说明（27 条，全部同一类 gcov 工具链伪影）
+
+`CXX14_ALWAYS_INLINE`（`__attribute__((always_inline))`）成员函数在 `-O0 --coverage` 下被内联后：
+①函数**声明行**被 gcov 记为 0 执行（16 条，函数体行有真实计数，例如 `store` 体行 1575 执行 39,940 次、
+`load` 体行 1583 执行 82,322 次、指针 `fetch_sub` 体行 1777 执行 315,204 次）；
+②声明行上出现恒 0 的**内联克隆分支臂**（11 条，行本身有执行计数，如 `operator++` 行 1528 计数 13 / 体行 1529 计数 15）。
+两类都只发生在 `CXX14_ALWAYS_INLINE` 的**函数声明行**，函数体/语义均有真实执行计数与断言覆盖；
+**无普通条件分支、无 EH/cleanup 被登记**。逐条原因见 `atomic.coverage-exceptions`。
+
+---
+
+## 5. 先红后绿（mutation）证据
+
+> 机制：`src/tools/test_mutation_smoke.py`（自动备份/还原；基线必须全绿；`MUTATION KILLED` = 测试断言失败）。
+> 构建目录 `build`（Debug，GLOB 14 TU）；每条注入后重编译 + `ctest -L cxx14_module_atomic`。
+
+| # | 契约簇 | 注入位置 | 注入内容 | 结果 | 被哪些测试杀死 |
+|---|---|---|---|---|---|
+| 1 | A5/A6/A7 有符号回绕（BUG-atomic-001 回归点） | `atomic.hpp:1529` | `replace: add_fetch(&_M_i, 1) → add_fetch(&_M_i, 2)` | **MUTATION KILLED（断言级）** | `arithmetic:IntPrefixAndPostfixWrapWithoutUb` 等算术断言 + 三后端 `WrapPrefixPostfixNoUb` |
+| 2 | A9 `is_lock_free`/宏一致性（BUG-atomic-002 回归点） | `atomic.hpp:1567` | `replace: value != 0 → value == 0`（is_lock_free 取反） | **MUTATION KILLED（断言级）** | `types:IsLockFreeConsistentWithMacros`、`*_backend:LockFreeSemantics`、oracle `is_lock_free` |
+| 3 | A14 指针元素单位 | `atomic.hpp:1679` | `replace: __d * sizeof(_PTp) → __d`（字节单位错误） | **MUTATION KILLED（断言级）** | `pointer:FetchAddSubUsesElementUnits/IncDecOperators`、三后端 `PointerAtomicOps`、oracle `pointer_fetch_add_sub` |
+| 4 | A16 flag 返回值语义 | `atomic.hpp:1377` | `replace: return RAW_TEST_AND_SET(...) → return !RAW_TEST_AND_SET(...)` | **MUTATION KILLED（断言级）** | `flag:TestAndSetStateMachine/FreeFunctions`、三后端 `AtomicFlagOps`、oracle `flag_ops` |
+
+> 全部 `restore: OK`（`git status` 无残留改动）。
+
+---
+
+## 6. 任务附加验证矩阵（三后端 / 回绕 / TSan / m32）
+
+### 6.1 三后端一致性矩阵（同一组断言，三个 TU 各自编译）
+
+| 后端 | 编译方式 | 矩阵 TEST | 结果 |
+|---|---|---|---|
+| 默认 `__atomic_*` | 不强制宏 | `AtomicDefaultBackend.*`（8） | PASS |
+| `__sync_*` | `#define CXX14_FORCE_SYNC_BACKEND` | `AtomicSyncBackend.*`（8） | PASS |
+| 自旋锁池 | `#define CXX14_FORCE_LOCK_BACKEND` | `AtomicLockBackend.*`（8） | PASS |
+
+三 TU 期望值逐字相同（A3–A22 的基础操作/回绕/CAS/指针/flag/is_lock_free 语义），并额外拷问历史 BUG-atomic-005（FORCE_LOCK 不接管 `atomic<T*>`/`atomic_flag`）：**指针/flag 在强制后端的操作路径由独立 `LockFreeSemantics` 与指针/flag 用例锁定**。竞争 TU（`*_contention_test`，pthread 握手）覆盖 sync/lock 后端的 CAS 重试回边与自旋锁忙等路径。
+
+### 6.2 UBSan 回绕 6 格表（`-fsanitize=undefined -fno-sanitize-recover=all`）
+
+| 后端 | `++a`（前缀，使用返回值） | `a++`（后缀，使用返回值） | `--a` / `a--` | `+=` / `-=` 边界 |
+|---|---|---|---|---|
+| 默认 `__atomic_*` | **0 UB** | **0 UB** | **0 UB** | **0 UB** |
+| `FORCE_SYNC_BACKEND` | **0 UB** | **0 UB** | **0 UB** | **0 UB** |
+| `FORCE_LOCK_BACKEND` | **0 UB** | **0 UB** | **0 UB** | **0 UB** |
+
+证据：`build-ub`（14 TU 全量 UBSan 构建）14/14 PASS、`grep "runtime error"` = 0；回绕用例在三个后端 TU 的 `WrapPrefixPostfixNoUb` + `arithmetic:IntPrefixAndPostfixWrapWithoutUb` 中**保留返回值**（历史缺陷只在 `int r = ++a;` 路径触发）。
+
+### 6.3 TSan（并发/竞争）
+
+`build-tsan`（`-fsanitize=thread -O1 -g`）构建全部 14 TU：并发计数、CAS 重试、flag 互斥临界区、seq_cst 发布-消费、sync/lock 后端竞争矩阵全部运行，**0 data race**（`WARNING: ThreadSanitizer` 计数 = 0）。
+
+### 6.4 `-m32` 矩阵
+
+- 默认后端：`is_lock_free` 与 `ATOMIC_LLONG_LOCK_FREE` 一致性（历史 BUG-atomic-002 的 -m32 场景）通过（`types:IsLockFreeConsistentWithMacros` 在 -m32 构建重跑）。
+- 三后端矩阵在 `-m32` 下重跑：默认/sync/lock 均 PASS（sync 宽类型降级按 B4 登记）。
+
+---
+
+## 7. 完成核对清单
+
+- [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、36 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
+- [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 14 条负向用例
+- [x] 每契约簇有 gtest 断言（73 TEST / 550 断言；无恒真、无运行时跳过、无 detail include）
+- [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明
+- [x] 覆盖率 `--module atomic --gate` **PASS**（line 406/406、branch 127/127、raw 146/352；27 条 always_inline 伪影例外逐条登记）
+- [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
+- [x] `ctest -L cxx14_module_atomic` 14/14 PASS；`test_purity`/`test_scope_matrix` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
+- [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
+- [x] 未解决项/新发现缺陷登记：`reports/test-rewrite-atomic.md` §6 + `reports/test-found-bugs.md`（B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）

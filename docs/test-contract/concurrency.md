@@ -1,0 +1,132 @@
+# concurrency 模块测试契约（`<cxx14/concurrency/concurrency.hpp>`）
+
+> 任务：task-55（Phase 1 测试重写，concurrency 模块）；分支 `feat/test-concurrency`。
+> 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)。
+> 覆盖率例外：[`concurrency.coverage-exceptions`](concurrency.coverage-exceptions)（205 条 A/B/C 结构性）。
+> **沙箱副本：测试代码与本文由 lead 落盘迁入 `/home/wpx/桌面/tmp/cxx14/wt-test-concurrency`。**
+
+## 0. 模块概览
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
+| 公开头文件 | `thread.hpp`(572) / `mutex.hpp`(1490) / `condition_variable.hpp`(581) / `shared_mutex.hpp`(444) / `future.hpp`(3122) + 聚合头 `concurrency.hpp`(35)，共 6 个（不含 `detail/`） |
+| 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
+| 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
+| 测试目录 | `src/tests/unit/concurrency/`（15 TU + 3 组 oracle）、`src/tests/negative/concurrency/`（12 条） |
+| 负责任务 | task-55 / 分支 `feat/test-concurrency`（沙箱副本交付） |
+| 完成状态 | **进行中**（2026-12-03）：功能测试 15/15 全绿、负向 12/12 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 3/3 KILLED；**覆盖率门禁未 PASS**（见 §4） |
+
+## 1. 接口契约表
+
+> A = 语义等价；B = 有边界近似（边界已测）；C = C++98 不可诚实模拟；D = 标准已废弃/不提供。
+> 用例文件均在 `src/tests/unit/concurrency/`；负向在 `src/tests/negative/concurrency/`。
+
+| # | 接口签名 | A/B/C/D | 标准条款 | 语义要求/边界 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|
+| 1 | `thread`：默认/可调用+0..7 元构造、`tag<thread>` 移动构造/赋值、`swap`、`join`、`detach`、`joinable`、`get_id`、`native_handle`、`hardware_concurrency` | A | [thread.thread.class] 30.3.1 | joinable 后析构/移动赋值 → terminate（death test）；join/detach 后 joinable=false | `thread_test.cpp`（13 用例）、`arity_matrix_test.cpp`、`concurrency_thread_id_test.cpp` | [x] |
+| 2 | `thread::id` + 六个比较 + `hash<thread::id>` | A | [thread.thread.id]/[thread.hash] | 默认 id 可比较；跨线程 id 不等且全序；hash 一致 | `thread_test.cpp`、`concurrency_thread_id_test.cpp`（oracle 组 2） | [x] |
+| 3 | `this_thread::{get_id,yield,sleep_for,sleep_until}` | B | [thread.thread.this] | 睡眠/让出依赖平台时钟；`-std=c++98` 下用 chrono API | `thread_test.cpp` | [x] |
+| 4 | `operator<<(ostream&, thread::id)` | **C** | — | 头注释文档化不提供（避免引入 iostream 依赖） | `neg_thread_id_ostream.cpp` | [x] |
+| 5 | `mutex`/`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`：lock/try_lock/unlock/try_lock_for/try_lock_until/native_handle | A | [thread.mutex.class]/[thread.timedmutex.class] | 递归 mutex 可重入；timed 超时返回 false；错误路径抛 system_error（平台失败分支不可注入） | `mutex_test.cpp`（10 用例） | [x] |
+| 6 | `lock_guard`（ctor/adopt_lock） | A | [thread.lock.guard] | 构造加锁、析构解锁；adopt 不重复加锁 | `lock_test.cpp` | [x] |
+| 7 | `unique_lock`：默认/mutex/defer/try_to_lock/adopt/timed 构造、`tag` 移动构造/赋值、lock/try_lock/try_lock_for/try_lock_until/unlock/release/owns_lock/swap/mutex()/安全 bool | A | [thread.lock.unique] 30.4.3 | 误用（重复 lock、未持有 unlock）抛 system_error（code 与 errc 等价比较）；B：安全 bool 替代 explicit operator bool | `lock_test.cpp`（13 用例）、`concurrency_lock_test.cpp`（oracle 组 3） | [x] |
+| 8 | 锁标签 `defer_lock`/`try_to_lock`/`adopt_lock` | A | [thread.lock] | 普通类型对象 | `lock_test.cpp` | [x] |
+| 9 | `lock(...)`/`try_lock(...)` 2..8 元 | A | [thread.lock.algorithm] 30.4.4 | 死锁避免（逆序两线程）；try_lock 返回失败下标且释放已得锁 | `lock_test.cpp`（14 用例） | [x] |
+| 10 | `once_flag` + `call_once` 0..8 元（左值/右值实参重载） | B | [thread.once] 30.4.5 | **回归 BUG-CONCURRENCY-002**：右值实参（字面量）合法；异常回滚可重试；并发只执行一次。**B 边界：call_once 的 INVOKE 语义不完整——成员函数指针调用（`call_once(f, &T::m, &t)`）编译失败（std 合法），见报告 BUG-TW-CONCURRENCY-002；once_flag 拷贝构造/赋值声明为 public 未定义（std deleted），见 BUG-TW-CONCURRENCY-001** | `call_once_test.cpp`（5 用例）、`arity_matrix_test.cpp` | [x] |
+| 11 | `condition_variable`：notify_one/notify_all/wait/wait(pred)/wait_for/wait_until(+pred)/native_handle | A | [thread.condition.condvar] 30.5.1 | 超时返回 `cv_status::timeout`；谓词版无虚假唤醒；wait 期间锁释放/重获 | `condition_variable_test.cpp`（14 用例） | [x] |
+| 12 | `condition_variable_any` 同接口 + 任意 BasicLockable | B | [thread.condition.condvarany] 30.5.2 | 自定义 BasicLockable 模板可实例化；内部 `_Unlock` 异常展开回锁为防御路径 | `condition_variable_test.cpp` | [x] |
+| 13 | `cv_status`（`no_timeout`/`timeout`） | B | [thread.condition] | struct+enum 模拟 scoped enum，可隐式转 int（文档化差异） | `condition_variable_test.cpp`、oracle 组 1 | [x] |
+| 14 | `notify_all_at_thread_exit(cv, unique_lock<mutex>)` | B | [thread.condition.nonmember] | pthread key 析构器等价实现；真实线程退出时通知（非立即） | `condition_variable_test.cpp` | [x] |
+| 15 | `future<T>`：默认/tag 移动/get/wait/wait_for/wait_until/valid/share/swap；`future<T&>`、`future<void>` | B | [futures.unique_future] 30.6.6 | get 后 invalid；重复 get/无状态抛 future_error(no_state)；等待超时返回 timeout；**B 边界：C++98 无法依赖 return-by-value 的移动构造，拷贝构造/赋值按 auto_ptr 风格“转移共享状态”（源变 invalid），头注释文档化** | `future_test.cpp`（22 用例）、`concurrency_enums_test.cpp`（oracle 组 1） | [x] |
+| 16 | `shared_future<T>`：默认/tag 移动/拷贝、get 多次、wait 族、valid、swap；引用/void 形态 | A | [futures.shared_future] 30.6.7 | 拷贝共享状态；get 可多次；异常每次 get 重抛 | `shared_future_test.cpp`（9 用例） | [x] |
+| 17 | `promise<T>`/`<T&>`/`void`：get_future/set_value(+tag)/set_exception/swap/tag 移动、析构 broken_promise | A | [futures.promise] 30.6.6.4 | get_future 两次抛 future_already_retrieved；重复 set 抛 promise_already_satisfied；未 set 析构 → future::get 抛 broken_promise；set_exception 跨线程重抛原类型 | `future_test.cpp` | [x] |
+| 18 | `packaged_task<R(Args...)>`：构造/tag 移动/operator()/valid/get_future/reset/swap，0..7 元 | B | [futures.task] 30.6.9 | **回归 BUG-CONCURRENCY-001**：operator() 调原可调用体（reset 后状态 r2==2）；重复调用抛 promise_already_satisfied 且不调用可调用体；异常经 future 传播；未调用析构 → broken_promise。**B 边界：类函数对象需 `result_type`（C++98 result_of 边界，同 functional 模块 `bind` 登记）** | `packaged_task_test.cpp`（10 用例）、`arity_matrix_test.cpp` | [x] |
+| 19 | `async`：默认策略/launch::async/launch::deferred/组合策略，0..7 元 | B | [futures.async] 30.6.8 | async 在其它线程执行（id 对照）；deferred 在 get 时调用线程执行、wait_for 返回 future_status::deferred；异常经 get 重抛；未 get 的 async future 析构等待线程。**B 边界：类函数对象需 `result_type`；线程创建失败分支不可注入** | `async_test.cpp`（10 用例）、`arity_matrix_test.cpp` | [x] |
+| 20 | `future_error`/`future_errc`/`future_category`/`make_error_code`/`make_error_condition`/`is_error_code_enum` | B | [futures.errors] 30.6.5 | what() 前缀必须是 `std::future_error: `（回归）；category name=="future"；error_code/condition 由 future_errc 构造；**B 边界：future_error 构造在 std 中私有（仅 future/promise 内部），本库公开便于黑盒测试（扩展）** | `future_error_test.cpp`（7 用例）、oracle 组 1 | [x] |
+| 21 | `future_status`（ready/timeout/deferred） | A | [futures.unique_future] | 三值互异；超时/就绪/deferred 实测 | `future_error_test.cpp`、oracle 组 1 | [x] |
+| 22 | `launch`（async/deferred + 位运算） | B | [futures.async] | struct+enum 模拟 scoped enum；`async|deferred` 组合可用 | `future_error_test.cpp`、oracle 组 1 | [x] |
+| 23 | `set_value_at_thread_exit`/`set_exception_at_thread_exit`/`make_ready_at_thread_exit` | **C** | [futures.promise]/[futures.task] | C++98 无线程退出钩子，退化为“立即就绪”即语义谎言 → 整体不提供（头注释+差分-04 §5 文档化） | `neg_future_set_value_at_thread_exit.cpp`、`neg_packaged_task_make_ready_at_thread_exit.cpp` | [x] |
+| 24 | `shared_timed_mutex`：lock/try_lock/unlock/try_lock_for/try_lock_until/lock_shared/try_lock_shared/try_lock_shared_for/try_lock_shared_until/unlock_shared | B | [thread.sharedtimedmutex.class] | pthread_rwlock 实现；读写互斥/读读并发实测；B：无 timed 平台退化（本机 POSIX 正常） | `shared_mutex_test.cpp`（10 用例） | [x] |
+| 25 | `shared_lock`：默认/mutex/defer/try_to_lock/adopt/timed 构造、tag 移动构造/赋值、lock/try_lock/try_lock_for/try_lock_until/unlock/release/owns_lock/swap/mutex()/安全 bool | A | [thread.lock.shared] 30.4.3.1 | 与 unique_lock 对称语义；共享锁不阻塞读读 | `shared_mutex_test.cpp` | [x] |
+| 26 | `swap` 自由函数（thread/promise/future/shared_future/packaged_task/unique_lock/shared_lock） | A | 各 [*.swap] | 交换语义/源状态 | 各 TU 的 swap 用例 | [x] |
+
+## 2. oracle 双标准差分清单
+
+| 组 | 被测契约 | 用例表 | 参考侧 | 被测侧 TU | 已知差异 |
+|---|---|---|---|---|---|
+| 1 | future_errc/future_status/launch/cv_status 枚举值、future_category、make_error_code/condition | `oracle/concurrency_enums_cases.hpp` | `oracle/concurrency_enums_stdref.cpp`（C++14 `std::`） | `concurrency_enums_test.cpp`（C++98 `cxx14::`） | 无（what() 前缀在 `future_error_test.cpp` 以固定期望值断言，因 std::future_error 构造私有无法在参考侧构造） |
+| 2 | thread::id 默认值语义/比较/哈希稳定性 | `oracle/concurrency_thread_id_cases.hpp` | `oracle/concurrency_thread_id_stdref.cpp` | `concurrency_thread_id_test.cpp` | 无（跨线程动态部分在 `thread_test.cpp` 直接断言） |
+| 3 | unique_lock/lock_guard/锁标签 owns_lock/release/move/swap 语义 | `oracle/concurrency_lock_cases.hpp` | `oracle/concurrency_lock_stdref.cpp` | `concurrency_lock_test.cpp` | 无（B 类安全 bool 在 `lock_test.cpp` 断言） |
+
+## 3. 负向测试清单（12 条，全 PASS）
+
+> `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
+> 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
+
+| # | 契约点 | 用例 | NEG-EXPECT（措辞无关） |
+|---|---|---|---|
+| 1 | thread 不可拷贝构造 | `neg_thread_copy_ctor.cpp` | `private|cannot be copied|deleted` |
+| 2 | thread 不可拷贝赋值 | `neg_thread_copy_assign.cpp` | 同上 |
+| 3 | mutex 不可拷贝 | `neg_mutex_copy_ctor.cpp` | 同上 |
+| 4 | unique_lock 不可拷贝 | `neg_unique_lock_copy_ctor.cpp` | 同上 |
+| 5 | promise 不可拷贝 | `neg_promise_copy_ctor.cpp` | 同上 |
+| 7 | packaged_task 不可拷贝 | `neg_packaged_task_copy_ctor.cpp` | 同上 |
+| 8 | condition_variable 不可拷贝 | `neg_condition_variable_copy_ctor.cpp` | 同上 |
+| 9 | shared_timed_mutex 不可拷贝 | `neg_shared_timed_mutex_copy_ctor.cpp` | 同上 |
+| 10 | C 类：promise::set_value_at_thread_exit 不提供 | `neg_future_set_value_at_thread_exit.cpp` | `no member|not a member|no matching function` |
+| 11 | C 类：packaged_task::make_ready_at_thread_exit 不提供 | `neg_packaged_task_make_ready_at_thread_exit.cpp` | 同上 |
+| 12 | C 类：thread::id 的 ostream 输出不提供 | `neg_thread_id_ostream.cpp` | `no match|no operator|invalid operands` |
+
+> 已发现并登记（不改库）：`once_flag` 拷贝构造/赋值曾声明为 public 未定义 → `neg_once_flag_copy_ctor.cpp` 编译通过（仅链接失败），无法作为负向用例锁定，改由报告 found-bugs 登记（BUG-TW-CONCURRENCY-001）。
+
+## 4. 覆盖率记录（公开接口口径，`--backend gcov`，本机 g++15.2/Ubuntu26）
+
+| 口径 | line | branch | 说明 |
+|---|---|---|---|
+| 原始（无例外，全部已编译行/分支） | **94.5%**（1594/1687） | **70.0%**（1955/2791） | task-112 补测后基线（task-55 时为 84.0%/55.9%） |
+| 仅 task-55 的 205 条结构性例外 | 98.4%（1459/1482） | 78.3%（1890/2413） | 补测后、未加新增登记 |
+| 最终（353 条例外，含 task-112 新增 148 条登记） | **100.0%**（1334/1334） | **100.0%**（1116/1116） | **`--gate` PASS** |
+
+task-112 新增登记 148 条分类：A 平台错误分支 22 / B EH·cleanup/分配失败边 44 / C 防御性·UB·death-child 不回写 12 / D 多实例化合成分支 26 / E gcov 行映射尾行与模板实例化记账 44。原则不变：**能测的真实语义路径全部补测**（见 §4.1），仅对不可注入/不可回写的结构性分支登记；登记项数与理由逐条见 `concurrency.coverage-exceptions`。
+
+### 4.1 task-112 新增 TU（3 个，36 TEST；总 18 TU / 168 TEST）
+
+| TU | 覆盖内容 |
+|---|---|
+| `coverage_fill_test.cpp`（22 TEST） | promise/future 三形态状态机错误路径；packaged_task int 返回 0..7 元 reset 矩阵；async deferred 4..7 元/deferred wait 族/async 异常形态；**wait 期间就绪**（`promise.set_value` + mutex/cv 握手，100 轮，无 sleep）；`try_lock` 失败位置矩阵 2..8 元；`lock` 重试路径 2..8 元；unique_lock/shared_lock/unique_lock<timed> 误用矩阵；timed 0/负 duration；call_once 等待者路径；cv/cv_any 超时与时钟矩阵；notify_all_at_thread_exit 第二实例；shared_timed_mutex timed 路径 |
+| `coverage_fill2_test.cpp`（9 TEST） | thread join/detach 二次错误路径、默认/移动后状态；sleep_for(0/负)+sleep_until(过去)；try_lock 失败位置高元数补全；四种 mutex 类型 × unique_lock 误用；call_once 等待者 100 轮（ready 闩锁确保先入等待）；moved-from promise/task/future 析构；future 拷贝赋值转移（B 类边界）；shared_lock release/重绑定/二次 unlock；cv_any 谓词自定义锁 |
+| `coverage_alloc_fail_test.cpp`（5 TEST） | 全局 `operator new` 计数 + 定点抛 bad_alloc：promise(值/引用/void)、packaged_task 0..7 元 ctor/reset、async deferred/async 0..7 元、thread 创建、async wait-后-析构 的 new-表达式 EH 清理边；结果对象拷贝抛异常的 setter catch 路径（packaged_task/async/deferred）；正常路径回归 |
+
+```bash
+cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-cov -j2 --target <18 个 concurrency 测试目标>
+ctest --test-dir build-cov -L cxx14_module_concurrency      # 18/18 PASS
+python3 src/tools/coverage_report.py --build-dir build-cov --module concurrency \
+        --backend gcov --gate                              # PASS 100%/100%
+# 三套数字证据：evidence/coverage_raw.log / coverage_old_exc.log / coverage_gate_final.log
+```
+
+## 5. 先红后绿（mutation）证据（3/3 KILLED）
+
+| # | 契约点 | 注入位置 | 注入 | 结果 |
+|---|---|---|---|---|
+| 1 | future_error::what 前缀 `std::future_error: ` | `future.hpp:201` | replace `"std::future_error: "` → `"future_error: "` | **MUTATION KILLED**（FutureError.WhatHasStdPrefix/ThrownAndCaughtAsLogicError FAIL） |
+| 2 | call_once 异常回滚（重试语义） | `mutex.hpp:1148` | replace `__once._M_state = 0;` → `= 2;` | **MUTATION KILLED**（CallOnce.ExceptionRollsBackAndAllowsRetry FAIL） |
+| 3 | thread::joinable 语义 | `thread.hpp:306` | replace `return !(_M_id == id());` → `return (_M_id == id());` | **MUTATION KILLED**（ThreadDeathTest.DestructorTerminatesWhenJoinable FAIL） |
+
+命令模板：`python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module concurrency --file include/cxx14/concurrency/<hpp> --line N --kind replace --old '<old>' --new '<new>'`
+（证据：`evidence/mutation_a.log` / `mutation_b.log` / `mutation_c.log`；注入后头文件均已还原，`git status` 无库改动。）
+
+## 6. 完成核对清单
+
+- [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（12 条 PASS）
+- [x] 每契约簇有 gtest 断言（15 TU / 132 TEST；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
+- [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
+- [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
+- [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）
+- [x] mutation 3/3 KILLED
+- [ ] `coverage_report.py --module concurrency --gate` PASS —— **未完成**（95.7%/65.8%，见 §4）
+- [ ] `test_purity`/`test_scope_matrix` 门禁 —— 待 lead 落盘后在主 worktree 跑（沙箱副本无完整工具链路径）
+- [ ] 六机验收 —— lead 全局收口

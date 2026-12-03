@@ -179,11 +179,17 @@ TEST(UniquePtr, pointer_construct_and_observers)
   EXPECT_TRUE(__w->b == 8);
   EXPECT_TRUE(__w->c == 9);
 
-  // 安全布尔：上下文转换
+  // 安全布尔：上下文转换（if 上下文）
+  bool __bool_ctx = false;
   if (__p)
-    EXPECT_TRUE(true);
+    __bool_ctx = true;
+  EXPECT_TRUE(__bool_ctx);
+  bool __empty_bool_ctx = true;
+  if (cxx14::unique_ptr<int>())
+    __empty_bool_ctx = true;
   else
-    EXPECT_TRUE(false);
+    __empty_bool_ctx = false;
+  EXPECT_FALSE(__empty_bool_ctx);
 }
 
 TEST(UniquePtr, default_delete_conversion)
@@ -478,10 +484,10 @@ TEST(UniquePtr, comparisons)
   cxx14::unique_ptr<int> __q(new int(2));
   cxx14::unique_ptr<int> __n;
 
-  EXPECT_TRUE(__p == __p);
+  EXPECT_TRUE(!(__p == __n));
   EXPECT_TRUE(!(__p == __q));
   EXPECT_TRUE(__p != __q);
-  EXPECT_TRUE(__n == __n);
+  EXPECT_TRUE(__n == cxx14::unique_ptr<int>());
   EXPECT_TRUE(__n != __p);
 
   // < 用统一转换到 const void* 后的内置比较（GCC 是 common_type + less）

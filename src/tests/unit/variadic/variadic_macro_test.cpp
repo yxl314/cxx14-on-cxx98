@@ -1,0 +1,160 @@
+// ===========================================================================
+// src/tests/unit/variadic/variadic_macro_test.cpp
+//
+// 契约簇：元数宏族（variadic.hpp §5 + 平台扩展头，公开便利层）：
+//   * CXX14_TYPELIST_1..8：固定元数宏，严格标准路径（不依赖 C99 变参宏）；
+//   * CXX14_TYPELIST(...)：1~8 元统一入口（依赖 GNU/C99 __VA_ARGS__ 扩展，
+//     仅 g++/clang++；9 元以上命中显式错误宏，见负向用例）；
+//   * CXX14_PP_NARG(...)：计数 1~16（哨兵表上限 16，9~16 只用于诊断）；
+//   * 宏展开结果可直接用于 typedef / 模板实参 / construct 的类型表实参；
+//   * 空表请直接写 cxx14::null_type（不提供 CXX14_TYPELIST_0 / 空调用）。
+// ===========================================================================
+
+#include <cxx14/variadic/variadic.hpp>
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+
+#include "variadic_test_util.hpp"
+
+int vtest::variadic_target::ctor_calls = 0;
+
+namespace
+{
+
+typedef ::cxx14::null_type null_type;
+
+// 手写期望结构，逐元数比对宏展开结果（元素类型相同 + 顺序相同）。
+typedef ::cxx14::typelist<int> exp1;
+typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > exp2;
+typedef ::cxx14::typelist<int, ::cxx14::typelist<char,
+                                               ::cxx14::typelist<double> > >
+    exp3;
+typedef CXX14_TYPELIST_4(int, char, double, long) exp4;
+typedef CXX14_TYPELIST_5(int, char, double, long, short) exp5;
+typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) exp6;
+typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) exp7;
+typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
+                         bool) exp8;
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// 固定元数宏 1..8
+// ---------------------------------------------------------------------------
+TEST(VariadicMacro, FixedArityMacros)
+{
+  typedef CXX14_TYPELIST_1(int) m1;
+  EXPECT_TRUE((vtest::same<m1, exp1>::value));
+
+  typedef CXX14_TYPELIST_2(int, char) m2;
+  EXPECT_TRUE((vtest::same<m2, exp2>::value));
+
+  typedef CXX14_TYPELIST_3(int, char, double) m3;
+  EXPECT_TRUE((vtest::same<m3, exp3>::value));
+
+  typedef CXX14_TYPELIST_4(int, char, double, long) m4;
+  EXPECT_TRUE((vtest::same<m4, exp4>::value));
+
+  typedef CXX14_TYPELIST_5(int, char, double, long, short) m5;
+  EXPECT_TRUE((vtest::same<m5, exp5>::value));
+
+  typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) m6;
+  EXPECT_TRUE((vtest::same<m6, exp6>::value));
+
+  typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) m7;
+  EXPECT_TRUE((vtest::same<m7, exp7>::value));
+
+  typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
+                           bool) m8;
+  EXPECT_TRUE((vtest::same<m8, exp8>::value));
+
+  // 元数正确
+  EXPECT_TRUE(::cxx14::tuple_size<m8>::value == 8u);
+  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<7, m8>::type, bool>::value));
+}
+
+// ---------------------------------------------------------------------------
+// 统一入口 CXX14_TYPELIST(...)（1~8 元）
+// ---------------------------------------------------------------------------
+TEST(VariadicMacro, UnifiedEntry)
+{
+  typedef CXX14_TYPELIST(int) u1;
+  EXPECT_TRUE((vtest::same<u1, exp1>::value));
+
+  typedef CXX14_TYPELIST(int, char) u2;
+  EXPECT_TRUE((vtest::same<u2, exp2>::value));
+
+  typedef CXX14_TYPELIST(int, char, double) u3;
+  EXPECT_TRUE((vtest::same<u3, exp3>::value));
+
+  typedef CXX14_TYPELIST(int, char, double, long) u4;
+  EXPECT_TRUE((vtest::same<u4, exp4>::value));
+  typedef CXX14_TYPELIST(int, char, double, long, short) u5;
+  EXPECT_TRUE((vtest::same<u5, exp5>::value));
+  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned) u6;
+  EXPECT_TRUE((vtest::same<u6, exp6>::value));
+  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float) u7;
+  EXPECT_TRUE((vtest::same<u7, exp7>::value));
+  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float, bool)
+      u8;
+  EXPECT_TRUE((vtest::same<u8, exp8>::value));
+
+  // 统一入口 1..8 元与固定宏完全同型
+  typedef CXX14_TYPELIST_3(int, char, double) f3;
+  EXPECT_TRUE((vtest::same<u3, f3>::value));
+}
+
+// ---------------------------------------------------------------------------
+// CXX14_PP_NARG：1~16 计数
+// ---------------------------------------------------------------------------
+TEST(VariadicMacro, NargCount)
+{
+  EXPECT_EQ(1, CXX14_PP_NARG(a));
+  EXPECT_EQ(2, CXX14_PP_NARG(a, b));
+  EXPECT_EQ(3, CXX14_PP_NARG(a, b, c));
+  EXPECT_EQ(4, CXX14_PP_NARG(a, b, c, d));
+  EXPECT_EQ(5, CXX14_PP_NARG(a, b, c, d, e));
+  EXPECT_EQ(6, CXX14_PP_NARG(a, b, c, d, e, f));
+  EXPECT_EQ(7, CXX14_PP_NARG(a, b, c, d, e, f, g));
+  EXPECT_EQ(8, CXX14_PP_NARG(a, b, c, d, e, f, g, h));
+  EXPECT_EQ(9, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i));
+  EXPECT_EQ(10, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j));
+  EXPECT_EQ(11, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k));
+  EXPECT_EQ(12, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l));
+  EXPECT_EQ(13, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m));
+  EXPECT_EQ(14, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n));
+  EXPECT_EQ(15, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o));
+  EXPECT_EQ(16,
+            CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p));
+}
+
+// ---------------------------------------------------------------------------
+// 宏展开结果直接作为 construct 的类型表 / 模板实参使用
+// ---------------------------------------------------------------------------
+TEST(VariadicMacro, MacroAsTypeArgument)
+{
+  typedef CXX14_TYPELIST(int, int, int) tl3;
+  vtest::variadic_target *__p =
+      ::cxx14::variadic::construct<vtest::variadic_target, tl3>::apply(4, 5, 6);
+  ASSERT_TRUE(__p != 0);
+  EXPECT_EQ(3, __p->arity);
+  EXPECT_EQ(15, __p->sum);
+  delete __p;
+
+  // 直接内联在模板实参位
+  vtest::variadic_target *__q =
+      ::cxx14::variadic::construct<vtest::variadic_target,
+                                   CXX14_TYPELIST(int, int)>::apply(7, 8);
+  EXPECT_EQ(2, __q->arity);
+  EXPECT_EQ(15, __q->sum);
+  delete __q;
+
+  // 类型表作为模板的普通类型参数（而非宏实参）传递
+  struct wrapper
+  {
+    typedef CXX14_TYPELIST(int, char) list_type;
+  };
+  EXPECT_TRUE(::cxx14::tuple_size<wrapper::list_type>::value == 2u);
+}

@@ -80,7 +80,7 @@
 
 | 头 | 新增 | 废弃（D） |
 |---|---|---|
-| `<utility>` | `move` `forward` `declval` `piecewise_construct`、`pair` 的 `get`/`tuple_size` 支持（`pair` 自身保持 C++98 值语义，不提供 tag 移动构造） | `rel_ops` |
+| `<utility>` | `move` `forward` `declval` `piecewise_construct`、`pair` 的 `get`/`tuple_size` 支持；`pair` 提供 **tag 转发构造三段形态**（`pair(tag,tag)` / `pair(tag,const&)` / `pair(const&,tag)`），用于 move-only 元素的就地构造（`map::emplace` / `insert(make_pair(k,tag(v)))` / `operator[]` 消费方见证；集成 `dc18fc7`/`976e1ab`） | `rel_ops` |
 | `<functional>` | `function` `bind` `mem_fn` `reference_wrapper` `ref/cref` `hash` `bit_and/or/xor`、`invoke`（C++17 名字；本库作为 INVOKE 语义的公开扩展提供，见 §8 范围外） | `bind1st` `bind2nd` `ptr_fun` `mem_fun` `mem_fun_ref` `not1` `not2` `unary_function` `binary_function` |
 | `<tuple>` | `tuple` `tuple_size` `tuple_element` `get` `make_tuple` `tie` `forward_as_tuple` `tuple_cat` `ignore`（`apply` 是 C++17 且 GCC 6.4 无，**不提供**） | — |
 | `<exception>` | `exception_ptr` `current_exception` `rethrow_exception` `make_exception_ptr` `nested_exception` `throw_with_nested` `rethrow_if_nested`、`exception_ptr` 比较 | `uncaught_exception()` `unexpected` `unexpected_handler` `set_unexpected` |

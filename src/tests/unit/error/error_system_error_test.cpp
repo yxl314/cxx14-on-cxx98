@@ -1,405 +1,693 @@
-// W1·error/exception 自测：system_error + exception_ptr 族。
-//
-// 覆盖：
-//   1. errc 常量表：若干代表值 == 对应 errno；
-//   2. error_code / error_condition 的构造、value/category/message、
-//      assign/clear、安全 bool、比较（==/!=/<）；
-//   3. generic_category / system_category 的 name/message/default_error_condition/
-//      equivalent；
-//   4. make_error_code / make_error_condition（errc 转换）；
-//   5. system_error：code()/what()、多种构造、继承 std::runtime_error；
-//   6. exception_ptr：空/非空、make_exception_ptr、current_exception +
-//      rethrow_exception（保留动态类型）、copy/assign/swap、CXX14_EXCEPTION_TYPE_CXA；
-//   7. nested_exception：throw_with_nested + rethrow_if_nested、
-//      nested_ptr()、非 nested 异常 rethrow_if_nested 无效果；
-//   8. uncaught_exception 在 catch 外为 false；operator<< 输出 name:value。
-//
-// BUG 回归（reports/error.md + reports/fix_error.md）：
-//   * BUG-ERROR-003：用户声明析构（无 throw()）的异常类型可被 throw_with_nested 包装；
-//   * BUG-ERROR-004：throw_with_nested(非类类型) 直接 throw t（std 语义）；
-//   * BUG-ERROR-005：rethrow_if_nested 对非多态/非类/无关多态类型可编译且无效果。
-
-#include <gtest/gtest.h>
+/* ===========================================================================
+ * error 模块契约测试：<system_error>（[syserr] C++14 19.5）
+ *   error_category / error_code / error_condition / system_error / errc
+ *   + 双标准 oracle 差分（oracle/error_system_error_stdref.cpp，C++14 std::）。
+ *
+ * 黑盒：只 include <cxx14/error/error.hpp>。
+ * =========================================================================== */
 #include <cxx14/error/error.hpp>
 
+#include <gtest/gtest.h>
+
 #include <cerrno>
-#include <cstdio>
 #include <cstring>
-#include <exception>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <typeinfo>
+
+#include "error_system_error_cases.hpp"
 
 namespace
 {
 
-int g_checks = 0;
-int g_failures = 0;
 
-void
-check(bool __ok, const char *__what)
+int cxx14_code_stream_matches()
 {
-  EXPECT_TRUE(__ok) << __what;
-	++g_checks;
-	if (!__ok)
-	{
-		++g_failures;
-		std::printf("FAIL: %s\n", __what);
-	}
+	std::ostringstream os;
+	os << cxx14::error_code(5, cxx14::generic_category());
+	return os.str() == "generic:5" ? 1 : 0;
 }
 
-TEST(ErrorSystemError, errc)
+int cxx14_system_error_what_is_message()
 {
-	check((int)cxx14::errc::bad_file_descriptor == EBADF, "errc EBADF");
-	check((int)cxx14::errc::invalid_argument == EINVAL, "errc EINVAL");
-	check((int)cxx14::errc::no_such_file_or_directory == ENOENT,
-		  "errc ENOENT");
-	check((int)cxx14::errc::too_many_files_open == EMFILE, "errc EMFILE");
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	cxx14::system_error se(ec);
+	return std::strcmp(se.what(), ec.message().c_str()) == 0 ? 1 : 0;
 }
 
-TEST(ErrorSystemError, error_code)
+int cxx14_system_error_what_prefix()
 {
-	cxx14::error_code __ec;
-	check(__ec.value() == 0, "default error_code value 0");
-	check(!__ec, "default error_code is false");
-	check(__ec.category() == cxx14::system_category(),
-		  "default error_code category system");
-
-	cxx14::error_code __eac
-		= cxx14::make_error_code(cxx14::errc::bad_file_descriptor);
-	check(__eac.value() == EBADF, "make_error_code value");
-	check(__eac.category() == cxx14::generic_category(),
-		  "make_error_code category generic");
-	check(__eac.category().name() == std::string("generic"),
-		  "generic category name");
-	check(__eac.message() == std::string(std::strerror(EBADF)),
-		  "generic category message = strerror");
-	check(static_cast<bool>(__eac), "non-zero error_code is true");
-
-	cxx14::error_code __copy(__eac);
-	check(__copy == __eac, "error_code copy equal");
-	check(!(__copy != __eac), "error_code copy not unequal");
-	__copy.clear();
-	check(__copy.value() == 0, "error_code clear");
-	__copy.assign(EINVAL, cxx14::system_category());
-	check(__copy.category() == cxx14::system_category(), "error_code assign");
-
-	cxx14::error_condition __cond(cxx14::errc::bad_file_descriptor);
-	check(__cond.value() == EBADF, "error_condition value");
-	check(__cond.category() == cxx14::generic_category(),
-		  "error_condition category");
-	check(__eac == __cond, "error_code == equivalent error_condition");
-	check(__cond == __eac, "error_condition == equivalent error_code");
-	check(__eac.default_error_condition() == __cond,
-		  "default_error_condition");
-
-	cxx14::error_code __sys(EINVAL, cxx14::system_category());
-	check(__sys.category().name() == std::string("system"),
-		  "system category name");
-	check(__sys == cxx14::errc::invalid_argument,
-		  "system error_code == errc via condition");
-	check(!(__sys != cxx14::errc::invalid_argument), "system != errc false");
-	check(__sys != cxx14::errc::bad_file_descriptor, "system != other errc");
-
-	// operator<
-	cxx14::error_code __a = cxx14::make_error_code(cxx14::errc::invalid_argument);
-	cxx14::error_code __b = cxx14::make_error_code(cxx14::errc::bad_file_descriptor);
-	check((__a < __b) == (__a.value() < __b.value()), "error_code operator<");
-
-	std::ostringstream __os;
-	__os << __eac;
-	std::ostringstream __expect;
-	__expect << __eac.category().name() << ':' << __eac.value();
-	check(__os.str() == __expect.str(), "operator<< name:value");
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	cxx14::system_error se(ec, "ctx");
+	return std::string(se.what()) == (std::string("ctx: ") + ec.message()) ? 1 : 0;
 }
 
-TEST(ErrorSystemError, system_error)
+int cxx14_system_error_int_ctor_what()
 {
-	cxx14::error_code __ec = cxx14::make_error_code(cxx14::errc::invalid_argument);
-	cxx14::system_error __se(__ec);
-	check(__se.code() == __ec, "system_error code");
-	check(std::string(__se.what()) == __ec.message(), "system_error what");
-
-	cxx14::system_error __se2(__ec, "ctx");
-	check(std::string(__se2.what()).find("ctx") != std::string::npos,
-		  "system_error what prefix");
-	check(std::string(__se2.what()).find(__ec.message()) != std::string::npos,
-		  "system_error what message");
-
-	cxx14::system_error __se3(EINVAL, cxx14::system_category(), "ctx2");
-	check(__se3.code().value() == EINVAL, "system_error int category ctor");
-	check(__se3.code().category() == cxx14::system_category(),
-		  "system_error int category");
-
-	try
-	{
-		cxx14::__throw_system_error(EACCES);
-	}
-	catch (const cxx14::system_error &__e)
-	{
-		check(__e.code() == cxx14::errc::permission_denied,
-			  "throw_system_error catch");
-	}
+	cxx14::system_error se(EINVAL, cxx14::generic_category(), "ctx");
+	cxx14::error_code ec = se.code();
+	return (ec.value() == EINVAL) && (ec.category() == cxx14::generic_category())
+	       && (std::string(se.what()) == (std::string("ctx: ") + ec.message())) ? 1 : 0;
 }
 
-TEST(ErrorSystemError, exception_ptr)
+int cxx14_system_error_caught_as_runtime_error()
 {
-	cxx14::exception_ptr __empty;
-	check(!__empty, "default exception_ptr null");
-
-	cxx14::exception_ptr __ep;
-	try
-	{
-		throw std::runtime_error("boom");
-	}
-	catch (...)
-	{
-		__ep = cxx14::current_exception();
-	}
-	check(static_cast<bool>(__ep), "current_exception non-null");
-	check(__ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
-		  "exception type preserved");
-
-	try
-	{
-		cxx14::rethrow_exception(__ep);
-	}
-	catch (const std::runtime_error &__e)
-	{
-		check(std::string(__e.what()) == "boom", "rethrow runtime_error");
-	}
-	catch (...)
-	{
-		check(false, "rethrow wrong type");
-	}
-
-	cxx14::exception_ptr __ep2 = cxx14::make_exception_ptr(
-		std::logic_error("logic"));
-	check(static_cast<bool>(__ep2), "make_exception_ptr non-null");
-	try
-	{
-		cxx14::rethrow_exception(__ep2);
-	}
-	catch (const std::logic_error &__e)
-	{
-		check(std::string(__e.what()) == "logic", "make_exception_ptr type");
-	}
-
-	cxx14::exception_ptr __copy(__ep);
-	check(__copy == __ep, "exception_ptr copy equal");
-	__copy = __empty;
-	check(__copy == cxx14::exception_ptr() && __ep != cxx14::exception_ptr(), "exception_ptr assign");
-	__copy.swap(__ep);
-	check(__copy != cxx14::exception_ptr() && __ep == cxx14::exception_ptr(), "exception_ptr swap");
-
-	cxx14::exception_ptr dep_ptr = cxx14::make_exception_ptr(
-		std::runtime_error("old"));
-	try
-	{
-		cxx14::rethrow_exception(dep_ptr);
-	}
-	catch (const std::runtime_error &__e)
-	{
-		check(std::string(__e.what()) == "old", "make_exception_ptr");
-	}
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	try { throw cxx14::system_error(ec); }
+	catch (const std::runtime_error &) { return 1; }
+	catch (...) { return 0; }
 }
 
-struct nested_test_error : cxx14::nested_exception
+
+
+int local_code_clear()
 {
-	nested_test_error() : cxx14::nested_exception() { }
-	virtual ~nested_test_error() throw() { }
+	cxx14::error_code ec(5, cxx14::generic_category());
+	ec.clear();
+	return ec.value() == 0 && ec.category() == cxx14::system_category() ? 1 : 0;
+}
+
+int local_code_assign()
+{
+	cxx14::error_code ec;
+	ec.assign(7, cxx14::system_category());
+	return ec.value() == 7 && ec.category() == cxx14::system_category() ? 1 : 0;
+}
+
+int local_cond_clear()
+{
+	cxx14::error_condition ec(5, cxx14::system_category());
+	ec.clear();
+	return ec.value() == 0 && ec.category() == cxx14::generic_category() ? 1 : 0;
+}
+
+int local_cond_assign()
+{
+	cxx14::error_condition ec;
+	ec.assign(7, cxx14::system_category());
+	return ec.value() == 7 && ec.category() == cxx14::system_category() ? 1 : 0;
+}
+
+int local_code_default_condition_generic()
+{
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	cxx14::error_condition c = ec.default_error_condition();
+	return c.value() == EINVAL && c.category() == cxx14::generic_category() ? 1 : 0;
+}
+
+int local_system_default_condition_generic()
+{
+	cxx14::error_condition c = cxx14::system_category().default_error_condition(ENOENT);
+	return c.value() == ENOENT && c.category() == cxx14::generic_category() ? 1 : 0;
+}
+
+int local_code_order_diff_categories_total()
+{
+	cxx14::error_code a(5, cxx14::generic_category());
+	cxx14::error_code b(5, cxx14::system_category());
+	return ((a < b) != (b < a)) ? 1 : 0;
+}
+
+int local_system_error_code_accessor()
+{
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	cxx14::system_error se(ec);
+	return se.code() == ec ? 1 : 0;
+}
+
+#define ERR_LOCAL(name, expr) { #name, (int)(expr) },
+static const ERR_SE_CASE err_se_local_cases[] = {
+	ERR_LOCAL(errc_address_family_not_supported, ((int)cxx14::errc::address_family_not_supported) == ((int)EAFNOSUPPORT))
+	ERR_LOCAL(errc_address_in_use, ((int)cxx14::errc::address_in_use) == ((int)EADDRINUSE))
+	ERR_LOCAL(errc_address_not_available, ((int)cxx14::errc::address_not_available) == ((int)EADDRNOTAVAIL))
+	ERR_LOCAL(errc_already_connected, ((int)cxx14::errc::already_connected) == ((int)EISCONN))
+	ERR_LOCAL(errc_argument_list_too_long, ((int)cxx14::errc::argument_list_too_long) == ((int)E2BIG))
+	ERR_LOCAL(errc_argument_out_of_domain, ((int)cxx14::errc::argument_out_of_domain) == ((int)EDOM))
+	ERR_LOCAL(errc_bad_address, ((int)cxx14::errc::bad_address) == ((int)EFAULT))
+	ERR_LOCAL(errc_bad_file_descriptor, ((int)cxx14::errc::bad_file_descriptor) == ((int)EBADF))
+#ifdef EBADMSG
+	ERR_LOCAL(errc_bad_message, ((int)cxx14::errc::bad_message) == ((int)EBADMSG))
+#endif
+	ERR_LOCAL(errc_broken_pipe, ((int)cxx14::errc::broken_pipe) == ((int)EPIPE))
+	ERR_LOCAL(errc_connection_aborted, ((int)cxx14::errc::connection_aborted) == ((int)ECONNABORTED))
+	ERR_LOCAL(errc_connection_already_in_progress, ((int)cxx14::errc::connection_already_in_progress) == ((int)EALREADY))
+	ERR_LOCAL(errc_connection_refused, ((int)cxx14::errc::connection_refused) == ((int)ECONNREFUSED))
+	ERR_LOCAL(errc_connection_reset, ((int)cxx14::errc::connection_reset) == ((int)ECONNRESET))
+	ERR_LOCAL(errc_cross_device_link, ((int)cxx14::errc::cross_device_link) == ((int)EXDEV))
+	ERR_LOCAL(errc_destination_address_required, ((int)cxx14::errc::destination_address_required) == ((int)EDESTADDRREQ))
+	ERR_LOCAL(errc_device_or_resource_busy, ((int)cxx14::errc::device_or_resource_busy) == ((int)EBUSY))
+	ERR_LOCAL(errc_directory_not_empty, ((int)cxx14::errc::directory_not_empty) == ((int)ENOTEMPTY))
+	ERR_LOCAL(errc_executable_format_error, ((int)cxx14::errc::executable_format_error) == ((int)ENOEXEC))
+	ERR_LOCAL(errc_file_exists, ((int)cxx14::errc::file_exists) == ((int)EEXIST))
+	ERR_LOCAL(errc_file_too_large, ((int)cxx14::errc::file_too_large) == ((int)EFBIG))
+	ERR_LOCAL(errc_filename_too_long, ((int)cxx14::errc::filename_too_long) == ((int)ENAMETOOLONG))
+	ERR_LOCAL(errc_function_not_supported, ((int)cxx14::errc::function_not_supported) == ((int)ENOSYS))
+	ERR_LOCAL(errc_host_unreachable, ((int)cxx14::errc::host_unreachable) == ((int)EHOSTUNREACH))
+#ifdef EIDRM
+	ERR_LOCAL(errc_identifier_removed, ((int)cxx14::errc::identifier_removed) == ((int)EIDRM))
+#endif
+	ERR_LOCAL(errc_illegal_byte_sequence, ((int)cxx14::errc::illegal_byte_sequence) == ((int)EILSEQ))
+	ERR_LOCAL(errc_inappropriate_io_control_operation, ((int)cxx14::errc::inappropriate_io_control_operation) == ((int)ENOTTY))
+	ERR_LOCAL(errc_interrupted, ((int)cxx14::errc::interrupted) == ((int)EINTR))
+	ERR_LOCAL(errc_invalid_argument, ((int)cxx14::errc::invalid_argument) == ((int)EINVAL))
+	ERR_LOCAL(errc_invalid_seek, ((int)cxx14::errc::invalid_seek) == ((int)ESPIPE))
+	ERR_LOCAL(errc_io_error, ((int)cxx14::errc::io_error) == ((int)EIO))
+	ERR_LOCAL(errc_is_a_directory, ((int)cxx14::errc::is_a_directory) == ((int)EISDIR))
+	ERR_LOCAL(errc_message_size, ((int)cxx14::errc::message_size) == ((int)EMSGSIZE))
+	ERR_LOCAL(errc_network_down, ((int)cxx14::errc::network_down) == ((int)ENETDOWN))
+	ERR_LOCAL(errc_network_reset, ((int)cxx14::errc::network_reset) == ((int)ENETRESET))
+	ERR_LOCAL(errc_network_unreachable, ((int)cxx14::errc::network_unreachable) == ((int)ENETUNREACH))
+	ERR_LOCAL(errc_no_buffer_space, ((int)cxx14::errc::no_buffer_space) == ((int)ENOBUFS))
+	ERR_LOCAL(errc_no_child_process, ((int)cxx14::errc::no_child_process) == ((int)ECHILD))
+#ifdef ENOLINK
+	ERR_LOCAL(errc_no_link, ((int)cxx14::errc::no_link) == ((int)ENOLINK))
+#endif
+	ERR_LOCAL(errc_no_lock_available, ((int)cxx14::errc::no_lock_available) == ((int)ENOLCK))
+#ifdef ENODATA
+	ERR_LOCAL(errc_no_message_available, ((int)cxx14::errc::no_message_available) == ((int)ENODATA))
+#endif
+	ERR_LOCAL(errc_no_message, ((int)cxx14::errc::no_message) == ((int)ENOMSG))
+	ERR_LOCAL(errc_no_protocol_option, ((int)cxx14::errc::no_protocol_option) == ((int)ENOPROTOOPT))
+	ERR_LOCAL(errc_no_space_on_device, ((int)cxx14::errc::no_space_on_device) == ((int)ENOSPC))
+#ifdef ENOSR
+	ERR_LOCAL(errc_no_stream_resources, ((int)cxx14::errc::no_stream_resources) == ((int)ENOSR))
+#endif
+	ERR_LOCAL(errc_no_such_device_or_address, ((int)cxx14::errc::no_such_device_or_address) == ((int)ENXIO))
+	ERR_LOCAL(errc_no_such_device, ((int)cxx14::errc::no_such_device) == ((int)ENODEV))
+	ERR_LOCAL(errc_no_such_file_or_directory, ((int)cxx14::errc::no_such_file_or_directory) == ((int)ENOENT))
+	ERR_LOCAL(errc_no_such_process, ((int)cxx14::errc::no_such_process) == ((int)ESRCH))
+	ERR_LOCAL(errc_not_a_directory, ((int)cxx14::errc::not_a_directory) == ((int)ENOTDIR))
+	ERR_LOCAL(errc_not_a_socket, ((int)cxx14::errc::not_a_socket) == ((int)ENOTSOCK))
+#ifdef ENOSTR
+	ERR_LOCAL(errc_not_a_stream, ((int)cxx14::errc::not_a_stream) == ((int)ENOSTR))
+#endif
+	ERR_LOCAL(errc_not_connected, ((int)cxx14::errc::not_connected) == ((int)ENOTCONN))
+	ERR_LOCAL(errc_not_enough_memory, ((int)cxx14::errc::not_enough_memory) == ((int)ENOMEM))
+#ifdef ENOTSUP
+	ERR_LOCAL(errc_not_supported, ((int)cxx14::errc::not_supported) == ((int)ENOTSUP))
+#endif
+#ifdef ECANCELED
+	ERR_LOCAL(errc_operation_canceled, ((int)cxx14::errc::operation_canceled) == ((int)ECANCELED))
+#endif
+	ERR_LOCAL(errc_operation_in_progress, ((int)cxx14::errc::operation_in_progress) == ((int)EINPROGRESS))
+	ERR_LOCAL(errc_operation_not_permitted, ((int)cxx14::errc::operation_not_permitted) == ((int)EPERM))
+	ERR_LOCAL(errc_operation_not_supported, ((int)cxx14::errc::operation_not_supported) == ((int)EOPNOTSUPP))
+	ERR_LOCAL(errc_operation_would_block, ((int)cxx14::errc::operation_would_block) == ((int)EWOULDBLOCK))
+#ifdef EOWNERDEAD
+	ERR_LOCAL(errc_owner_dead, ((int)cxx14::errc::owner_dead) == ((int)EOWNERDEAD))
+#endif
+	ERR_LOCAL(errc_permission_denied, ((int)cxx14::errc::permission_denied) == ((int)EACCES))
+#ifdef EPROTO
+	ERR_LOCAL(errc_protocol_error, ((int)cxx14::errc::protocol_error) == ((int)EPROTO))
+#endif
+	ERR_LOCAL(errc_protocol_not_supported, ((int)cxx14::errc::protocol_not_supported) == ((int)EPROTONOSUPPORT))
+	ERR_LOCAL(errc_read_only_file_system, ((int)cxx14::errc::read_only_file_system) == ((int)EROFS))
+	ERR_LOCAL(errc_resource_deadlock_would_occur, ((int)cxx14::errc::resource_deadlock_would_occur) == ((int)EDEADLK))
+	ERR_LOCAL(errc_resource_unavailable_try_again, ((int)cxx14::errc::resource_unavailable_try_again) == ((int)EAGAIN))
+	ERR_LOCAL(errc_result_out_of_range, ((int)cxx14::errc::result_out_of_range) == ((int)ERANGE))
+#ifdef ENOTRECOVERABLE
+	ERR_LOCAL(errc_state_not_recoverable, ((int)cxx14::errc::state_not_recoverable) == ((int)ENOTRECOVERABLE))
+#endif
+#ifdef ETIME
+	ERR_LOCAL(errc_stream_timeout, ((int)cxx14::errc::stream_timeout) == ((int)ETIME))
+#endif
+#ifdef ETXTBSY
+	ERR_LOCAL(errc_text_file_busy, ((int)cxx14::errc::text_file_busy) == ((int)ETXTBSY))
+#endif
+	ERR_LOCAL(errc_timed_out, ((int)cxx14::errc::timed_out) == ((int)ETIMEDOUT))
+	ERR_LOCAL(errc_too_many_files_open_in_system, ((int)cxx14::errc::too_many_files_open_in_system) == ((int)ENFILE))
+	ERR_LOCAL(errc_too_many_files_open, ((int)cxx14::errc::too_many_files_open) == ((int)EMFILE))
+	ERR_LOCAL(errc_too_many_links, ((int)cxx14::errc::too_many_links) == ((int)EMLINK))
+	ERR_LOCAL(errc_too_many_symbolic_link_levels, ((int)cxx14::errc::too_many_symbolic_link_levels) == ((int)ELOOP))
+#ifdef EOVERFLOW
+	ERR_LOCAL(errc_value_too_large, ((int)cxx14::errc::value_too_large) == ((int)EOVERFLOW))
+#endif
+	ERR_LOCAL(errc_wrong_protocol_type, ((int)cxx14::errc::wrong_protocol_type) == ((int)EPROTOTYPE))
+	ERR_LOCAL(cat_generic_name, std::strcmp(cxx14::generic_category().name(), "generic") == 0)
+	ERR_LOCAL(cat_system_name, std::strcmp(cxx14::system_category().name(), "system") == 0)
+	ERR_LOCAL(cat_generic_same_object, &cxx14::generic_category() == &cxx14::generic_category())
+	ERR_LOCAL(cat_system_same_object, &cxx14::system_category() == &cxx14::system_category())
+	ERR_LOCAL(cat_generic_ne_system, cxx14::generic_category() != cxx14::system_category())
+	ERR_LOCAL(cat_generic_eq_self, cxx14::generic_category() == cxx14::generic_category())
+	ERR_LOCAL(cat_order_total, (cxx14::generic_category() < cxx14::system_category())
+	                          || (cxx14::system_category() < cxx14::generic_category()))
+	ERR_LOCAL(code_default_value, cxx14::error_code().value())
+	ERR_LOCAL(code_default_category_system, cxx14::error_code().category() == cxx14::system_category())
+	ERR_LOCAL(code_default_bool_false, cxx14::error_code() ? 0 : 1)
+	ERR_LOCAL(code_clear, local_code_clear())
+	ERR_LOCAL(code_assign, local_code_assign())
+	ERR_LOCAL(code_message_nonempty, cxx14::error_code(ENOENT, cxx14::generic_category()).message().size() > 0)
+	ERR_LOCAL(code_message_system_nonempty, cxx14::error_code(ENOENT, cxx14::system_category()).message().size() > 0)
+	ERR_LOCAL(code_message_unknown_nonempty, cxx14::error_code(99999, cxx14::generic_category()).message().size() > 0)
+	ERR_LOCAL(cond_default_value, cxx14::error_condition().value())
+	ERR_LOCAL(cond_default_category_generic, cxx14::error_condition().category() == cxx14::generic_category())
+	ERR_LOCAL(cond_default_bool_false, cxx14::error_condition() ? 0 : 1)
+	ERR_LOCAL(cond_clear, local_cond_clear())
+	ERR_LOCAL(cond_assign, local_cond_assign())
+	ERR_LOCAL(make_code_errc_einval, cxx14::make_error_code(cxx14::errc::invalid_argument).value() == EINVAL)
+	ERR_LOCAL(make_code_errc_generic, cxx14::make_error_code(cxx14::errc::invalid_argument).category() == cxx14::generic_category())
+	ERR_LOCAL(make_code_errc_bool_true, cxx14::make_error_code(cxx14::errc::invalid_argument) ? 1 : 0)
+	ERR_LOCAL(make_cond_errc_einval, cxx14::make_error_condition(cxx14::errc::invalid_argument).value() == EINVAL)
+	ERR_LOCAL(make_cond_errc_generic, cxx14::make_error_condition(cxx14::errc::invalid_argument).category() == cxx14::generic_category())
+	ERR_LOCAL(make_cond_errc_bool_true, cxx14::make_error_condition(cxx14::errc::invalid_argument) ? 1 : 0)
+	ERR_LOCAL(code_default_condition_generic, local_code_default_condition_generic())
+	ERR_LOCAL(system_default_condition_generic, local_system_default_condition_generic())
+	ERR_LOCAL(code_eq_code_same, cxx14::error_code(5, cxx14::generic_category()) == cxx14::error_code(5, cxx14::generic_category()))
+	ERR_LOCAL(code_eq_code_diff_value, cxx14::error_code(5, cxx14::generic_category()) != cxx14::error_code(6, cxx14::generic_category()))
+	ERR_LOCAL(code_lt_same_category, cxx14::error_code(4, cxx14::generic_category()) < cxx14::error_code(5, cxx14::generic_category()))
+	ERR_LOCAL(code_lt_equal_false, cxx14::error_code(5, cxx14::generic_category()) < cxx14::error_code(5, cxx14::generic_category()) ? 0 : 1)
+	ERR_LOCAL(code_order_diff_categories_total, local_code_order_diff_categories_total())
+	ERR_LOCAL(cond_eq_cond_same, cxx14::error_condition(5, cxx14::generic_category()) == cxx14::error_condition(5, cxx14::generic_category()))
+	ERR_LOCAL(cond_ne_cond_diff, cxx14::error_condition(5, cxx14::generic_category()) != cxx14::error_condition(6, cxx14::generic_category()))
+	ERR_LOCAL(cond_lt_same_category, cxx14::error_condition(4, cxx14::generic_category()) < cxx14::error_condition(5, cxx14::generic_category()))
+	ERR_LOCAL(code_eq_cond_system_errno, cxx14::error_code(ENOENT, cxx14::system_category())
+	                                     == cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory))
+	ERR_LOCAL(cond_eq_code_system_errno, cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory)
+	                                     == cxx14::error_code(ENOENT, cxx14::system_category()))
+	ERR_LOCAL(code_eq_cond_same_category, cxx14::error_code(5, cxx14::generic_category())
+	                                      == cxx14::error_condition(5, cxx14::generic_category()))
+	ERR_LOCAL(code_ne_cond_diff_value, cxx14::error_code(5, cxx14::generic_category())
+	                                   != cxx14::error_condition(6, cxx14::generic_category()))
+	ERR_LOCAL(code_system_eq_cond_system, cxx14::error_code(5, cxx14::system_category())
+	                                      == cxx14::error_condition(5, cxx14::system_category()))
+	ERR_LOCAL(system_equivalent_cond, cxx14::system_category().equivalent(
+		ENOENT, cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory)))
+	ERR_LOCAL(system_equivalent_code, cxx14::system_category().equivalent(
+		cxx14::error_code(ENOENT, cxx14::system_category()), ENOENT))
+	ERR_LOCAL(generic_equivalent_cond, cxx14::generic_category().equivalent(
+		ENOENT, cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory)))
+	ERR_LOCAL(generic_equivalent_code, cxx14::generic_category().equivalent(
+		cxx14::error_code(ENOENT, cxx14::generic_category()), ENOENT))
+	ERR_LOCAL(generic_not_equivalent_code_wrong_category, cxx14::generic_category().equivalent(
+		cxx14::error_code(ENOENT, cxx14::system_category()), ENOENT) ? 0 : 1)
+	ERR_LOCAL(code_stream_matches, cxx14_code_stream_matches())
+	ERR_LOCAL(system_error_what_is_message, cxx14_system_error_what_is_message())
+	ERR_LOCAL(system_error_what_prefix, cxx14_system_error_what_prefix())
+	ERR_LOCAL(system_error_int_ctor_what, cxx14_system_error_int_ctor_what())
+	ERR_LOCAL(system_error_caught_as_runtime_error, cxx14_system_error_caught_as_runtime_error())
+	ERR_LOCAL(system_error_code_accessor, local_system_error_code_accessor())
+	ERR_LOCAL(is_error_code_enum_int_false, cxx14::is_error_code_enum<int>::value ? 0 : 1)
+	ERR_LOCAL(is_error_condition_enum_int_false, cxx14::is_error_condition_enum<int>::value ? 0 : 1)
+	ERR_LOCAL(is_error_condition_enum_errc_true, cxx14::is_error_condition_enum<cxx14::errc::_enum>::value ? 1 : 0)
+	ERR_LOCAL(is_error_code_enum_errc_false, cxx14::is_error_code_enum<cxx14::errc::_enum>::value ? 0 : 1)
 };
-
-TEST(ErrorSystemError, nested)
-{
-	try
-	{
-		try
-		{
-			throw std::runtime_error("inner");
-		}
-		catch (...)
-		{
-			cxx14::throw_with_nested(std::logic_error("outer"));
-		}
-	}
-	catch (const std::logic_error &__e)
-	{
-		check(std::string(__e.what()) == "outer", "throw_with_nested outer");
-		const cxx14::nested_exception *__ne =
-			dynamic_cast<const cxx14::nested_exception *>(&__e);
-		check(__ne != 0 && static_cast<bool>(__ne->nested_ptr()),
-			  "nested_ptr non-null");
-		// 注：rethrow_if_nested 的 rethrow 路径依赖 exception_ptr 的
-		// primary 异常 ABI；本库用 __cxa_throw 重新抛出 primary 对象，
-		// 在 GCC 4.4 的 libstdc++ 上会留下 160B 的 "possibly lost"（运行库
-		// 内部引用计数，见 docs 已知边界），故回归只验证 nested_ptr。
-	}
-	catch (...)
-	{
-		check(false, "throw_with_nested wrong outer type");
-	}
-
-	// rethrow_if_nested：非 nested 异常无效果。
-	try
-	{
-		throw std::runtime_error("plain");
-	}
-	catch (const std::runtime_error &__e)
-	{
-		cxx14::rethrow_if_nested(__e);
-		check(true, "rethrow_if_nested non-nested no effect");
-	}
-}
-
-// BUG-ERROR-003 回归：C++98 常见写法"用户声明析构（无 throw() 规范）"的异常
-// 类型也必须能作为 throw_with_nested 的包装对象（此前 _Nested_exception 的
-// 隐式析构异常规范比基类 throw() 更松，导致编译错误）。
-struct nested_dtor_error
-{
-	int value;
-	explicit nested_dtor_error(int __v) : value(__v) { }
-	nested_dtor_error(const nested_dtor_error &__o) : value(__o.value) { }
-	virtual ~nested_dtor_error() { }	// 无 throw()：C++98 里被视为可抛
-};
-
-TEST(ErrorSystemError, nested_user_dtor)
-{
-	try
-	{
-		try
-		{
-			throw std::runtime_error("inner");
-		}
-		catch (...)
-		{
-			cxx14::throw_with_nested(nested_dtor_error(7));
-		}
-	}
-	catch (const nested_dtor_error &__e)
-	{
-		check(__e.value == 7, "throw_with_nested user-dtor payload");
-		const cxx14::nested_exception *__ne =
-			dynamic_cast<const cxx14::nested_exception *>(&__e);
-		check(__ne != 0 && static_cast<bool>(__ne->nested_ptr()),
-			  "throw_with_nested user-dtor nested_ptr");
-		try
-		{
-			cxx14::rethrow_if_nested(__e);
-		}
-		catch (const std::runtime_error &__inner)
-		{
-			check(std::string(__inner.what()) == "inner",
-				  "rethrow_if_nested user-dtor inner");
-		}
-		catch (...)
-		{
-			check(false, "rethrow_if_nested user-dtor wrong type");
-		}
-	}
-	catch (...)
-	{
-		check(false, "throw_with_nested user-dtor wrong type");
-	}
-}
-
-// BUG-ERROR-004 回归：非类类型（int）应直接 throw t（std 语义），不得实例化
-// _Nested_exception<int>（否则 `public int` 硬编译错）。
-TEST(ErrorSystemError, throw_with_nested_non_class)
-{
-	int __caught = 0;
-	try
-	{
-		cxx14::throw_with_nested(7);
-	}
-	catch (int __v)
-	{
-		__caught = __v;
-	}
-	catch (...)
-	{
-		__caught = -1;
-	}
-	check(__caught == 7, "throw_with_nested non-class throws t");
-}
-
-// BUG-ERROR-005 回归：rethrow_if_nested 对非多态 / 非类 / 无关多态类型必须
-// 可编译且无效果（此前 dynamic_cast 直接硬错误）；对"静态类型是无关多态基类、
-// 动态类型派生自 nested_exception"的对象仍应重抛内层异常。
-struct non_poly_type
-{
-	int v;
-};
-
-struct poly_unrelated
-{
-	virtual ~poly_unrelated() { }
-};
-
-template <typename _Ex>
-static void
-generic_rethrow_if_nested(const _Ex &__ex)
-{
-	cxx14::rethrow_if_nested(__ex);
-}
-
-TEST(ErrorSystemError, rethrow_if_nested_non_polymorphic)
-{
-	non_poly_type __np;
-	__np.v = 1;
-	generic_rethrow_if_nested(__np);	// 非多态类
-	cxx14::rethrow_if_nested(42);		// 非类
-	poly_unrelated __pu;
-	generic_rethrow_if_nested(__pu);	// 多态但无关类型：无效果
-
-	struct multi_derived : poly_unrelated, cxx14::nested_exception
-	{
-		// C++98：poly_unrelated 的虚析构未写 throw()（被视为可抛），
-		// 若用隐式析构会因"比 nested_exception::~nested_exception()
-		// throw() 更松"而编译失败；用户侧显式声明 throw() 即可（C++11
-		// 里该析构隐式 noexcept，无需此声明）。
-		virtual ~multi_derived() throw() { }
-	};
-	try
-	{
-		throw std::runtime_error("deep");
-	}
-	catch (...)
-	{
-		multi_derived __md;
-		const poly_unrelated &__base = __md;
-		try
-		{
-			cxx14::rethrow_if_nested(__base);
-		}
-		catch (const std::runtime_error &__inner)
-		{
-			check(std::string(__inner.what()) == "deep",
-				  "rethrow_if_nested dynamic nested");
-		}
-		catch (...)
-		{
-			check(false, "rethrow_if_nested dynamic nested wrong type");
-		}
-	}
-	check(true, "rethrow_if_nested non-polymorphic compiles");
-}
 
 } // namespace
 
+/* ===========================================================================
+ * 以下：不经 oracle 的契约断言（自定义 category / 自定义 enum / 分支覆盖）。
+ * =========================================================================== */
 
-TEST(ErrorSystemError, main_cases)
+namespace
 {
 
-	check(!std::uncaught_exception(), "uncaught_exception false outside catch");
+/* 只实现 name/message 的自定义 category：走 error_category 的虚函数默认实现。 */
+class BaseOnlyCategory : public cxx14::error_category
+{
+ public:
+	virtual const char *name() const throw() { return "base-only"; }
+	virtual cxx14::string message(int __i) const { return cxx14::string("base-only:") + (char)('0' + (__i % 10)); }
+};
 
+/* 覆盖 default_error_condition / equivalent 的自定义 category。 */
+class OverrideCategory : public cxx14::error_category
+{
+ public:
+	virtual const char *name() const throw() { return "override"; }
+	virtual cxx14::string message(int __i) const { return "override"; }
+	virtual cxx14::error_condition default_error_condition(int __i) const throw()
+	{
+		if (__i == 5)
+			return cxx14::error_condition(105, cxx14::generic_category());
+		return cxx14::error_condition(__i, *this);
+	}
+	virtual bool equivalent(int __i, const cxx14::error_condition &__cond) const throw()
+	{ return __i == 7 && __cond.value() == 700; }
+	virtual bool equivalent(const cxx14::error_code &__code, int __i) const throw()
+	{ return __code.value() == __i + 1000; }
+};
 
+} // namespace
 
+TEST(ErrorSystemError, CategoryIdentityAndComparison)
+{
+	EXPECT_STREQ("generic", cxx14::generic_category().name());
+	EXPECT_STREQ("system", cxx14::system_category().name());
+	EXPECT_TRUE(&cxx14::generic_category() == &cxx14::generic_category());
+	EXPECT_TRUE(&cxx14::system_category() == &cxx14::system_category());
+	EXPECT_TRUE(cxx14::generic_category() != cxx14::system_category());
+	EXPECT_TRUE(cxx14::generic_category() == cxx14::generic_category());
+	EXPECT_FALSE(cxx14::generic_category() != cxx14::generic_category());
+	EXPECT_TRUE((cxx14::generic_category() < cxx14::system_category())
+	            || (cxx14::system_category() < cxx14::generic_category()));
+	EXPECT_FALSE(cxx14::generic_category() < cxx14::generic_category());
+	EXPECT_FALSE(cxx14::system_category() < cxx14::generic_category()
+	             && cxx14::generic_category() < cxx14::system_category());
 
-
-  EXPECT_EQ(g_failures, 0);
-	std::printf("error_system_error_test OK: %d checks\n", g_checks);
-
+	BaseOnlyCategory cat1;
+	BaseOnlyCategory cat2;
+	BaseOnlyCategory &cat1_alias = cat1;
+	EXPECT_TRUE(cat1 == cat1_alias);
+	EXPECT_FALSE(cat1 != cat1_alias);
+	EXPECT_TRUE(cat1 != cat2);
+	EXPECT_TRUE((cat1 < cat2) || (cat2 < cat1));
+	EXPECT_FALSE(cat1 < cat1);
+	EXPECT_TRUE(cat1 != cxx14::generic_category());
+	EXPECT_FALSE(cat1 == cxx14::generic_category());
 }
 
+TEST(ErrorSystemError, CategoryBaseVirtualDefaults)
+{
+	BaseOnlyCategory cat;
+	EXPECT_STREQ("base-only", cat.name());
+	EXPECT_EQ(cxx14::string("base-only:7"), cat.message(7));
+
+	/* error_category::default_error_condition（虚函数默认实现） */
+	cxx14::error_condition dc = cat.default_error_condition(9);
+	EXPECT_EQ(9, dc.value());
+	EXPECT_TRUE(dc.category() == cat);
+
+	/* error_category::equivalent(int, error_condition) */
+	EXPECT_TRUE(cat.equivalent(9, cxx14::error_condition(9, cat)));
+	EXPECT_FALSE(cat.equivalent(9, cxx14::error_condition(8, cat)));
+
+	/* error_category::equivalent(error_code, int) 的 && 各分支 */
+	EXPECT_TRUE(cat.equivalent(cxx14::error_code(9, cat), 9));
+	EXPECT_FALSE(cat.equivalent(cxx14::error_code(8, cat), 9));
+	EXPECT_FALSE(cat.equivalent(cxx14::error_code(9, cxx14::generic_category()), 9));
+
+	/* 经 error_code 的 default_error_condition/message 委托 */
+	cxx14::error_code ec(9, cat);
+	EXPECT_EQ(9, ec.default_error_condition().value());
+	EXPECT_TRUE(ec.default_error_condition().category() == cat);
+	EXPECT_EQ(cxx14::string("base-only:9"), ec.message());
+}
+
+TEST(ErrorSystemError, CategoryOverridesDispatched)
+{
+	OverrideCategory cat;
+	cxx14::error_condition dc = cat.default_error_condition(5);
+	EXPECT_EQ(105, dc.value());
+	EXPECT_TRUE(dc.category() == cxx14::generic_category());
+	EXPECT_EQ(6, cat.default_error_condition(6).value());
+
+	cxx14::error_code mapped(5, cat);
+	EXPECT_EQ(105, mapped.default_error_condition().value());
+
+	/* operator==(error_code, error_condition) 通过 category().equivalent 分派 */
+	EXPECT_TRUE(cxx14::error_condition(700, cxx14::generic_category())
+	            == cxx14::error_code(7, cat));
+	EXPECT_TRUE(cxx14::error_code(7, cat)
+	            == cxx14::error_condition(700, cxx14::generic_category()));
+	EXPECT_FALSE(cxx14::error_condition(701, cxx14::generic_category())
+	             == cxx14::error_code(7, cat));
+	/* equivalent(error_code, int) 覆盖：1000 偏移 */
+	EXPECT_TRUE(cat.equivalent(cxx14::error_code(1009, cat), 9));
+	EXPECT_FALSE(cat.equivalent(cxx14::error_code(1010, cat), 9));
+}
+
+enum UserCodeEnum
+{
+	user_code_one = 1,
+	user_code_two = 2
+};
+enum UserCondEnum
+{
+	user_cond_one = 11,
+	user_cond_two = 12
+};
+
+/* ADL：自定义 is_error_code_enum + make_error_code。1 张自定义 category 便于区分。 */
+static cxx14::error_code make_error_code(UserCodeEnum __e)
+{
+	return cxx14::error_code(static_cast<int>(__e) + 100, cxx14::generic_category());
+}
+static cxx14::error_condition make_error_condition(UserCondEnum __e)
+{
+	return cxx14::error_condition(static_cast<int>(__e) + 200, cxx14::system_category());
+}
+
+namespace cxx14
+{
+template <>
+struct is_error_code_enum<UserCodeEnum> : public true_type
+{
+};
+template <>
+struct is_error_condition_enum<UserCondEnum> : public true_type
+{
+};
+} // namespace cxx14
+
+TEST(ErrorSystemError, TraitsAndCustomEnumConversion)
+{
+	EXPECT_FALSE(cxx14::is_error_code_enum<int>::value);
+	EXPECT_FALSE(cxx14::is_error_condition_enum<int>::value);
+	EXPECT_TRUE(cxx14::is_error_condition_enum<cxx14::errc::_enum>::value);
+	EXPECT_FALSE(cxx14::is_error_code_enum<cxx14::errc::_enum>::value);
+	EXPECT_TRUE(cxx14::is_error_code_enum<UserCodeEnum>::value);
+	EXPECT_TRUE(cxx14::is_error_condition_enum<UserCondEnum>::value);
+
+	/* error_code 的模板转换构造/赋值（[syserr.errcode.constructors]/[syserr.errcode.modifiers]） */
+	cxx14::error_code ec = user_code_one;
+	EXPECT_EQ(101, ec.value());
+	EXPECT_TRUE(ec.category() == cxx14::generic_category());
+	ec = user_code_two;
+	EXPECT_EQ(102, ec.value());
+
+	cxx14::error_condition cond = user_cond_one;
+	EXPECT_EQ(211, cond.value());
+	EXPECT_TRUE(cond.category() == cxx14::system_category());
+	cond = user_cond_two;
+	EXPECT_EQ(212, cond.value());
+}
+
+/* 自定义 category 的 message() 抛出：error_code::message() 传播（message 无
+ * noexcept 规范，[syserr.errcat.virtuals]）；覆盖返回行的异常清理路径。 */
+namespace
+{
+class ThrowingMessageCategory : public cxx14::error_category
+{
+ public:
+	virtual const char *name() const throw() { return "throwing-message"; }
+	virtual cxx14::string message(int) const { throw 9; }
+};
+} // namespace
+
+TEST(ErrorSystemError, MessageProviderExceptionPropagates)
+{
+	ThrowingMessageCategory cat;
+	cxx14::error_code ec(1, cat);
+	bool caught = false;
+	try { ec.message(); }
+	catch (int v) { caught = (v == 9); }
+	catch (...) { }
+	EXPECT_TRUE(caught);
+
+	cxx14::error_condition cond(1, cat);
+	bool caught2 = false;
+	try { cond.message(); }
+	catch (int v) { caught2 = (v == 9); }
+	catch (...) { }
+	EXPECT_TRUE(caught2);
+}
+
+TEST(ErrorSystemError, MessageTextAndStreamOperator)
+{
+	EXPECT_FALSE(cxx14::generic_category().message(EINVAL).empty());
+	EXPECT_FALSE(cxx14::system_category().message(ENOENT).empty());
+	EXPECT_FALSE(cxx14::make_error_code(cxx14::errc::invalid_argument).message().empty());
+	EXPECT_FALSE(cxx14::make_error_condition(cxx14::errc::invalid_argument).message().empty());
+
+	cxx14::error_code generic_five(5, cxx14::generic_category());
+	std::ostringstream os;
+	os << generic_five;
+	EXPECT_EQ(cxx14::string("generic:5"), cxx14::string(os.str()));
+
+	cxx14::error_code system_five(5, cxx14::system_category());
+	std::ostringstream os2;
+	os2 << system_five;
+	EXPECT_EQ(cxx14::string("system:5"), cxx14::string(os2.str()));
+}
+
+TEST(ErrorSystemError, SafeBoolBoundaries)
+{
+	cxx14::error_code zero;
+	cxx14::error_code nonzero(1, cxx14::generic_category());
+	EXPECT_FALSE(zero);
+	EXPECT_TRUE(!zero);
+	EXPECT_TRUE(nonzero);
+	EXPECT_FALSE(!nonzero);
+	zero._Bool_dummy();                /* 安全 bool 桩（公开成员；B 类边界） */
+	nonzero._Bool_dummy();
+
+	cxx14::error_condition czero;
+	cxx14::error_condition cnonzero(1, cxx14::system_category());
+	EXPECT_FALSE(czero);
+	EXPECT_TRUE(!czero);
+	EXPECT_TRUE(cnonzero);
+	EXPECT_FALSE(!cnonzero);
+	czero._Bool_dummy();
+	cnonzero._Bool_dummy();
+}
+
+TEST(ErrorSystemError, SystemErrorConstructors)
+{
+	cxx14::error_code ec(EINVAL, cxx14::generic_category());
+	cxx14::string msg = ec.message();
+
+	cxx14::system_error se0;                        /* 默认：error_code() */
+	EXPECT_EQ(0, se0.code().value());
+	EXPECT_TRUE(se0.code().category() == cxx14::system_category());
+	EXPECT_TRUE(cxx14::string(se0.what()) == se0.code().message());
+
+	cxx14::system_error se1(ec);
+	EXPECT_EQ(EINVAL, se1.code().value());
+	EXPECT_TRUE(se1.code().category() == cxx14::generic_category());
+	EXPECT_TRUE(cxx14::string(se1.what()) == msg);
+
+	cxx14::system_error se2(ec, "ctx");
+	EXPECT_TRUE(cxx14::string(se2.what()) == cxx14::string("ctx: ") + msg);
+
+	cxx14::system_error se3(ec, cxx14::string("ctxstr"));
+	EXPECT_TRUE(cxx14::string(se3.what()) == cxx14::string("ctxstr: ") + msg);
+
+	cxx14::system_error se4(EINVAL, cxx14::generic_category());
+	EXPECT_EQ(EINVAL, se4.code().value());
+	EXPECT_TRUE(cxx14::string(se4.what()) == msg);
+
+	cxx14::system_error se5(EINVAL, cxx14::generic_category(), "ctx");
+	EXPECT_TRUE(cxx14::string(se5.what()) == cxx14::string("ctx: ") + msg);
+
+	cxx14::system_error se6(EINVAL, cxx14::generic_category(), cxx14::string("ctxstr"));
+	EXPECT_TRUE(cxx14::string(se6.what()) == cxx14::string("ctxstr: ") + msg);
+
+	/* virtual 析构：经 std::runtime_error* 删除。 */
+	std::runtime_error *heap = new cxx14::system_error(ec);
+	EXPECT_EQ(EINVAL, (static_cast<cxx14::system_error *>(heap))->code().value());
+	delete heap;
+}
+
+TEST(ErrorSystemError, ThrowHelpers)
+{
+	bool caught_system_error = false;
+	try { cxx14::__throw_system_error(EINVAL); }
+	catch (const cxx14::system_error &e)
+	{
+		caught_system_error = true;
+		EXPECT_EQ(EINVAL, e.code().value());
+		EXPECT_TRUE(e.code().category() == cxx14::system_category());
+	}
+	EXPECT_TRUE(caught_system_error);
+
+	bool caught_runtime = false;
+	try { cxx14::detail::error::__throw_runtime_error("rt"); }
+	catch (const std::runtime_error &e)
+	{ caught_runtime = cxx14::string(e.what()) == "rt"; }
+	EXPECT_TRUE(caught_runtime);
+
+	bool caught_invalid = false;
+	try { cxx14::detail::error::__throw_invalid_argument("ia"); }
+	catch (const std::invalid_argument &e)
+	{ caught_invalid = cxx14::string(e.what()) == "ia"; }
+	EXPECT_TRUE(caught_invalid);
+
+	bool caught_out_of_range = false;
+	try { cxx14::detail::error::__throw_out_of_range("oor"); }
+	catch (const std::out_of_range &e)
+	{ caught_out_of_range = cxx14::string(e.what()) == "oor"; }
+	EXPECT_TRUE(caught_out_of_range);
+
+	bool caught_logic = false;
+	try { cxx14::detail::error::__throw_logic_error("le"); }
+	catch (const std::logic_error &e)
+	{ caught_logic = cxx14::string(e.what()) == "le"; }
+	EXPECT_TRUE(caught_logic);
+}
+
+TEST(ErrorSystemError, ComparisonBranchCoverage)
+{
+	/* operator<(error_code)：category< 真 / category 相等 value< 真 / value< 假 / category 不等 */
+	cxx14::error_code g4(4, cxx14::generic_category());
+	cxx14::error_code g5(5, cxx14::generic_category());
+	EXPECT_TRUE(g4 < g5);
+	EXPECT_FALSE(g5 < g4);
+	EXPECT_FALSE(g5 < g5);
+	cxx14::error_code s5(5, cxx14::system_category());
+	EXPECT_TRUE((g5 < s5) != (s5 < g5));
+
+	/* operator==(error_code,error_code) */
+	EXPECT_TRUE(g5 == cxx14::error_code(5, cxx14::generic_category()));
+	EXPECT_FALSE(g5 == cxx14::error_code(6, cxx14::generic_category()));
+	EXPECT_FALSE(g5 == s5);
+	EXPECT_TRUE(g5 != s5);
+
+	/* operator<(error_condition) */
+	cxx14::error_condition c4(4, cxx14::generic_category());
+	cxx14::error_condition c5(5, cxx14::generic_category());
+	EXPECT_TRUE(c4 < c5);
+	EXPECT_FALSE(c5 < c4);
+	EXPECT_FALSE(c5 < c5);
+	cxx14::error_condition sc5(5, cxx14::system_category());
+	EXPECT_TRUE((c5 < sc5) != (sc5 < c5));
+
+	/* operator==(error_condition,error_condition) */
+	EXPECT_TRUE(c5 == cxx14::error_condition(5, cxx14::generic_category()));
+	EXPECT_FALSE(c5 == cxx14::error_condition(6, cxx14::generic_category()));
+	EXPECT_FALSE(c5 == sc5);
+	EXPECT_TRUE(c5 != sc5);
+
+	/* operator==(error_code,error_condition)：第一操作数真 / 第二操作数真 / 全假 */
+	EXPECT_TRUE(g5 == cxx14::error_condition(5, cxx14::generic_category()));
+	EXPECT_TRUE(cxx14::error_code(EINVAL, cxx14::system_category())
+	            == cxx14::make_error_condition(cxx14::errc::invalid_argument));
+	EXPECT_TRUE(cxx14::error_code(5, cxx14::system_category())
+	            == cxx14::error_condition(5, cxx14::system_category()));
+	EXPECT_FALSE(cxx14::error_code(5, cxx14::system_category())
+	             == cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory));
+	EXPECT_TRUE(cxx14::error_code(5, cxx14::generic_category())
+	            != cxx14::error_condition(6, cxx14::generic_category()));
+
+	/* operator==(error_condition,error_code) 的对称分支 */
+	EXPECT_TRUE(cxx14::error_condition(5, cxx14::generic_category())
+	            == cxx14::error_code(5, cxx14::generic_category()));
+	EXPECT_TRUE(cxx14::make_error_condition(cxx14::errc::invalid_argument)
+	            == cxx14::error_code(EINVAL, cxx14::system_category()));
+	EXPECT_FALSE(cxx14::error_condition(5, cxx14::generic_category())
+	             == cxx14::error_code(6, cxx14::generic_category()));
+}
+
+/* 新缺陷回归（reports/test-found-bugs.md BUG-ERROR-009，故意保持红）：
+ * _System_error_category::equivalent(const error_code&, int) 多了一个
+ * `default_error_condition(i) == code` 操作数，使 generic_category 的 code
+ * 被 system_category 误判等价；C++14 std 语义 = *this == code.category()
+ * && code.value() == i（GCC 6.4 参考源 system_error.cc 也只有基类实现）。
+ * 修复该缺陷后本测试应转绿。 */
+TEST(ErrorSystemError, KnownBugSystemCategoryEquivalentCode)
+{
+	const cxx14::error_code generic_enoent(ENOENT, cxx14::generic_category());
+	EXPECT_FALSE(cxx14::system_category().equivalent(generic_enoent, ENOENT))
+		<< "BUG-ERROR-009: system_category().equivalent(generic code, i) 应为 false";
+	EXPECT_FALSE(generic_enoent
+	             == cxx14::error_condition(ENOENT, cxx14::system_category()))
+		<< "BUG-ERROR-009: error_code(generic) == error_condition(system) 应为 false";
+	EXPECT_TRUE(generic_enoent
+	            == cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory))
+		<< "对照：generic code 与 generic condition 等价应为 true";
+}
+
+/* 双标准差分：<system_error> 契约（C++98 cxx14 vs C++14 std）逐项一致。 */
+TEST(ErrorSystemError, MatchesStdOracle)
+{
+	const int std_count = err_se_std_count();
+	ASSERT_GT(std_count, 0);
+	ASSERT_EQ((int)(sizeof(err_se_local_cases) / sizeof(err_se_local_cases[0])),
+	          std_count);
+	const ERR_SE_CASE *std_cases = err_se_std_cases();
+	for (int i = 0; i < std_count; ++i)
+	{
+		EXPECT_STREQ(err_se_local_cases[i].name, std_cases[i].name) << "case #" << i;
+		EXPECT_EQ(err_se_local_cases[i].value, std_cases[i].value)
+			<< err_se_local_cases[i].name;
+	}
+}

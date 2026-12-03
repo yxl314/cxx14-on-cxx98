@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
-"""测试范围矩阵守卫：公开测试源码 → 18 个公开模块映射（task-27）。
+"""测试范围矩阵守卫（Phase 0 测试重写，task-45）。
 
-规则
-  * 公开模块恰好 18 项：algorithm atomic bitset chrono concurrency container
-    error functional iterator memory move smart_ptr tuple typeindex type_traits
-    utility variadic + 伞头 cxx14.hpp；
-  * 公开测试 = tests/unit/<模块>/*_test.cpp 与 tests/integration/<模块>/*_test.cpp
-    （cxx14.hpp 伞头的映射目录为 tests/unit/cxx14/）；
-  * 每个公开模块必须至少有一个公开测试源；否则 FAIL（--gate）；
-  * 公开测试不得 include detail/模块 detail 头（与 check_test_includes.py 双保险）；
-  * 公开测试源必须真实执行：至少一个 TEST()/TEST_F()，且不得自带 main()
-    （空测试/无断言的“PASS”等于假绿）；
-  * 公开模块目录只允许顶层 *_test.cpp：出现子目录或其它文件即 FAIL
-    （这些资产不会被 CMake 的 *_test.cpp glob 注册，属于未注册测试）；
-  * 公开测试源不得打印运行时跳过文案（SKIP/跳过）——跳过不得冒充通过；
-  * infra owner 目录（unit/numeric、unit/smoke、integration/composite、
-    integration/composite/cross；结构性归属，非放行白名单）不计入公开矩阵；出现未分类的 unit/integration
-    目录同样 FAIL，防止测试悄悄长出 19 号模块。
+与旧版（task-27）的区别
+  * 目录结构：公开测试**只**注册 `tests/unit/<模块>/*_test.cpp`（GLOB 自动发现）；
+    旧 `tests/integration/<模块>/` 已删除，`tests/integration/` 只保留
+    `composite/` 旧语料（Phase 2 重写，标 cxx14_legacy_corpus）。
+  * 辅助资产改为**路径白名单**：`tests/unit/<模块>/oracle/**` 整目录是双标准
+    oracle 差分资产（任意 `.hpp/.inc` + `<name>_stdref.cpp`），不需要人工清单，
+    避免「加一个 aux 文件就假红」。
+  * 负向用例：`tests/negative/<模块>/**`，`*.cpp` 必须自带 NEG-EXPECT/NEG-LINE
+    （措辞无关正则由 tools/test_purity.py 深查），允许 `.txt` 期望文件。
+  * 空测试集（Phase 0 初始状态）只做**结构检查**即 PASS；`--require-tests`
+    严格模式才要求 18 个公开模块各 >=1 个 `*_test.cpp`（模块任务陆续交付后
+    由 CI/验收任务开启，模块任务永远不需要改 CMakeLists）。
 
-用法：
-  python3 src/tools/test_scope_matrix.py --repo src          # 打印映射表
-  python3 src/tools/test_scope_matrix.py --repo src --gate   # 门禁（缺模块/未分类目录/ detail 即 FAIL）
+规则汇总
+  * include/cxx14 的 18 个聚合头必须与清单完全一致；
+  * tests/unit 下只允许 18 模块目录 + 伞头目录 cxx14；tests/integration 下只允许
+    composite；tests/negative 下只允许 18 模块目录；
+  * tests/unit/<模块>/ 顶层只允许 `<name>_test.cpp` 与 `oracle/` 目录；
+  * oracle/ 内允许任意 .hpp/.inc/.md；`.cpp` 必须命名 `<name>_stdref.cpp`，且
+    必须有配对的顶层 `<name>_test.cpp`（防未注册资产/孤儿参考侧）；
+  * 公开测试源不得 include detail 头（与 test_purity.py 双保险）；不得出现旧的
+    `*_cxx14_diff_test.cpp` 命名（双标准差分统一走 oracle/ 机制）；
+  * `--require-tests`：18 个公开模块各需 >=1 个公开测试源（伞头 cxx14 也要求）。
+
+用法
+  python3 src/tools/test_scope_matrix.py --repo src
+  python3 src/tools/test_scope_matrix.py --repo src --gate
+  python3 src/tools/test_scope_matrix.py --repo src --gate --require-tests
+退出码：0 = PASS；1 = FAIL（--gate 下）。
 """
 from __future__ import print_function
 
@@ -36,15 +45,25 @@ PUBLIC_MODULES = [
 ]
 UMBRELLA_MODULE = "cxx14.hpp"
 UMBRELLA_TEST_DIR = "cxx14"
-INFRA_UNIT_DIRS = {"numeric", "smoke"}
-INFRA_INTEGRATION_DIRS = {"composite"}
+# tests/integration 只保留的旧语料目录（Phase 2 重写，不计公开矩阵）
+LEGACY_INTEGRATION_DIRS = {"composite"}
+# Phase 2 集成测试目录（复合日常调用线，标签 cxx14_integration；
+# 不属于旧语料，也不计入 18 单模块矩阵）
+NEW_INTEGRATION_DIRS = ["phase2"]
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*<([^>]+)>')
 DETAIL_RE = re.compile(r'^cxx14/(?:detail/|[^/]+/detail/)')
-TEST_MACRO_RE = re.compile(r'\bTEST(_F)?\s*\(')
-MAIN_RE = re.compile(r'^\s*int\s+main\s*\(', re.M)
-SKIP_PRINT_RE = re.compile(r'printf\s*\([^;]{0,400}"[^"]*(?:SKIP|跳过)',
-                           re.IGNORECASE)
+NEG_EXPECT_RE = re.compile(r'^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+)$', re.M)
+NEG_LINE_RE = re.compile(r'//[ \t]*NEG-LINE\b')
+LEGACY_DIFF_NAME_RE = re.compile(r'_cxx14_diff_test\.cpp$')
+ORACLE_STDREF_RE = re.compile(r'_stdref\.cpp$')
+
+ORACLE_ALLOWED_EXTS = (".hpp", ".inc", ".md")
+NEG_ALLOWED_EXTS = (".cpp", ".txt", ".hpp", ".inc", ".md")
+
+
+def read_text(path):
+    return open(path, encoding="utf-8", errors="replace").read()
 
 
 def aggregate_modules(include_root):
@@ -57,157 +76,233 @@ def aggregate_modules(include_root):
     return mods
 
 
-def read_includes(path):
+def listdir_sorted(path):
+    if not os.path.isdir(path):
+        return []
+    return sorted(os.listdir(path))
+
+
+def walk_files(base):
     out = []
-    for line in open(path, encoding="utf-8", errors="replace"):
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        for fn in sorted(filenames):
+            out.append(os.path.join(dirpath, fn))
+    return out
+
+
+def check_include_purity(rel, path, problems):
+    for line in read_text(path).splitlines():
         m = INCLUDE_RE.match(line)
-        if m and m.group(1).startswith("cxx14/"):
-            out.append(m.group(1))
-    return out
+        if m and DETAIL_RE.match(m.group(1)):
+            problems.append("%s 直接 include detail 头：%s" % (rel, m.group(1)))
 
 
-# 差分测试的配套资产：不是独立 gtest TU，而是被某个 *_test.cpp / 独立 TU 使用的
-# 用例清单或「另一方言」参照 TU，由 CMakeLists 显式注册（见 type_traits 的双标准
-# 三 TU 方案：impl 用 C++98、std_ref 用 C++14、gtest 运行期比对）。
-# 它们出现在公开模块目录是**设计如此**，不算未注册资产；新增此类文件必须同时在
-# 此登记（门禁仍会拦下真正遗漏注册的资产）。
-AUX_TEST_ASSETS = frozenset([
-    "type_traits_cxx14_diff_cases.hpp",
-    "type_traits_cxx14_diff_cases.inc",
-    "type_traits_cxx14_diff_impl.cpp",
-    "type_traits_cxx14_diff_std_ref.cpp",
-])
-
-
-def collect_sources(tests_root, kind, dirs):
-    out = []
-    base = os.path.join(tests_root, kind)
-    if not os.path.isdir(base):
-        return out
-    for d in dirs:
-        p = os.path.join(base, d)
-        if not os.path.isdir(p):
+def check_oracle_assets(module_dir, rel_dir, problems):
+    """oracle/ 路径白名单：任意 hpp/inc/md；cpp 只能是 <name>_stdref.cpp 且有配对测试。"""
+    oracle = os.path.join(module_dir, "oracle")
+    top_tests = set()
+    for fn in listdir_sorted(module_dir):
+        if fn.endswith("_test.cpp"):
+            top_tests.add(fn[:-len("_test.cpp")])
+    for path in walk_files(oracle):
+        rel = rel_dir + "/" + os.path.basename(path)
+        name = os.path.basename(path)
+        lower = name.lower()
+        if ORACLE_STDREF_RE.search(name):
+            base = name[:-len("_stdref.cpp")]
+            if base not in top_tests:
+                problems.append(
+                    "%s 是孤儿 oracle 参考侧（缺少 test 侧 oracle/%s_stdref.cpp "
+                    "<-> %s_test.cpp 配对）" % (rel, base, base))
+            # 参考侧被测侧共享声明只允许 include 公开头或 oracle/ 内本地文件
+            check_include_purity(rel, path, problems)
             continue
-        for fn in sorted(os.listdir(p)):
-            if fn.endswith("_test.cpp"):
-                out.append(os.path.join(p, fn))
-    return out
+        if lower.endswith(".cpp"):
+            problems.append(
+                "%s 非法 oracle 源（oracle/ 内 .cpp 只允许 <name>_stdref.cpp；"
+                "其它辅助逻辑放 .hpp/.inc）" % rel)
+            continue
+        if not lower.endswith(ORACLE_ALLOWED_EXTS):
+            problems.append(
+                "%s 非法 oracle 资产扩展名（只允许 .hpp/.inc/.md 或 "
+                "<name>_stdref.cpp）" % rel)
+
+
+def check_module_unit_dir(tests_root, module, problems, mapping):
+    module_dir = os.path.join(tests_root, "unit", module)
+    if not os.path.isdir(module_dir):
+        return
+    rel_dir = "tests/unit/%s" % module
+    for entry in listdir_sorted(module_dir):
+        path = os.path.join(module_dir, entry)
+        rel = rel_dir + "/" + entry
+        if os.path.isdir(path):
+            if entry != "oracle":
+                problems.append(
+                    "%s 出现非 oracle 子目录（不会被 CMake 自动注册；辅助资产"
+                    "请放 oracle/）" % rel)
+            continue
+        if entry == "README.md":
+            continue
+        if LEGACY_DIFF_NAME_RE.search(entry):
+            problems.append(
+                "%s 使用旧差分命名；双标准差分请用 oracle/<name>_stdref.cpp "
+                "机制（见 docs/test-spec.md）" % rel)
+            continue
+        if entry.endswith("_test.cpp"):
+            mapping[module].append(rel)
+            text = read_text(path)
+            if not re.search(r'\bTEST(_F)?\s*\(', text):
+                problems.append(
+                    "%s 没有任何 TEST()/TEST_F() 用例（空测试等于假 PASS）" % rel)
+            check_include_purity(rel, path, problems)
+            continue
+        problems.append(
+            "%s 是未登记资产（公开模块顶层只允许 *_test.cpp 与 oracle/ 目录）"
+            % rel)
+    check_oracle_assets(module_dir, rel_dir, problems)
+
+
+def check_unit_tree(tests_root, problems, mapping):
+    base = os.path.join(tests_root, "unit")
+    for entry in listdir_sorted(base):
+        path = os.path.join(base, entry)
+        if not os.path.isdir(path):
+            problems.append("tests/unit/%s 是未归类文件（只允许模块目录）" % entry)
+            continue
+        if entry in PUBLIC_MODULES:
+            check_module_unit_dir(tests_root, entry, problems, mapping)
+        elif entry == UMBRELLA_TEST_DIR:
+            check_module_unit_dir(tests_root, entry, problems, mapping)
+        else:
+            problems.append(
+                "未分类 unit 测试目录：tests/unit/%s（18 公开模块之外不得"
+                "自行长目录）" % entry)
+
+
+def check_integration_tree(tests_root, problems):
+    base = os.path.join(tests_root, "integration")
+    for entry in listdir_sorted(base):
+        path = os.path.join(base, entry)
+        if not os.path.isdir(path):
+            problems.append("tests/integration/%s 是未归类文件（旧语料已迁走）" % entry)
+            continue
+        if entry not in LEGACY_INTEGRATION_DIRS and entry not in NEW_INTEGRATION_DIRS:
+            problems.append(
+                "tests/integration/%s 不是允许的旧语料目录；新测试请放 "
+                "tests/unit/<模块>/" % entry)
+
+
+def check_negative_tree(tests_root, problems):
+    base = os.path.join(tests_root, "negative")
+    for entry in listdir_sorted(base):
+        path = os.path.join(base, entry)
+        if not os.path.isdir(path):
+            problems.append(
+                "tests/negative/%s 是未归类文件（负向用例按模块目录归档）" % entry)
+            continue
+        if entry not in PUBLIC_MODULES and entry != UMBRELLA_TEST_DIR:
+            problems.append(
+                "tests/negative/%s 未分类（负向用例目录必须是 18 公开模块之一"
+                "或伞头目录 %s）" % (entry, UMBRELLA_TEST_DIR))
+            continue
+        for neg in walk_files(path):
+            rel = "tests/negative/%s/%s" % (
+                entry, os.path.relpath(neg, path).replace(os.sep, "/"))
+            lower = os.path.basename(neg).lower()
+            if lower.endswith(NEG_ALLOWED_EXTS) is False:
+                problems.append(
+                    "%s 非法负向资产扩展名（只允许 .cpp/.txt/.hpp/.inc/.md）" % rel)
+                continue
+            if not lower.endswith(".cpp"):
+                continue
+            text = read_text(neg)
+            expects = NEG_EXPECT_RE.findall(text)
+            if len(expects) != 1:
+                problems.append(
+                    "%s NEG-EXPECT 必须恰有 1 条（实际 %d 条）" % (rel, len(expects)))
+            if not NEG_LINE_RE.search(text):
+                problems.append("%s 缺少 NEG-LINE 标记" % rel)
+            check_include_purity(rel, neg, problems)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="18 公开模块测试范围矩阵")
+    ap = argparse.ArgumentParser(description="公开模块测试范围矩阵守卫（Phase 0）")
     ap.add_argument("--repo", default="src", help="项目 src 目录（默认 src）")
     ap.add_argument("--gate", action="store_true", help="门禁模式：不合规退出 1")
+    ap.add_argument("--require-tests", action="store_true",
+                    help="严格模式：18 个公开模块各需 >=1 个 *_test.cpp")
     args = ap.parse_args()
     root = os.path.abspath(args.repo)
     include_root = os.path.join(root, "include")
     tests_root = os.path.join(root, "tests")
 
     aggregates = aggregate_modules(include_root)
-    expected_aggregates = set(PUBLIC_MODULES)
+    expected = set(PUBLIC_MODULES)
     problems = []
-    if aggregates != expected_aggregates:
-        problems.append("include/cxx14 聚合头模块与 18 项清单不一致：多=%s 缺=%s" %
-                        (sorted(aggregates - expected_aggregates),
-                         sorted(expected_aggregates - aggregates)))
+    if aggregates != expected:
+        problems.append(
+            "include/cxx14 聚合头模块与 18 项清单不一致：多=%s 缺=%s" %
+            (sorted(aggregates - expected), sorted(expected - aggregates)))
 
-    # 目录 owner 检查：unit/integration 下只允许公开模块目录 + infra owner 目录（无放行名单）。
-    for kind, infra in (("unit", INFRA_UNIT_DIRS),
-                        ("integration", INFRA_INTEGRATION_DIRS)):
-        base = os.path.join(tests_root, kind)
-        if not os.path.isdir(base):
-            continue
-        for name in sorted(os.listdir(base)):
-            p = os.path.join(base, name)
-            if not os.path.isdir(p):
-                continue
-            if name in PUBLIC_MODULES:
-                continue
-            if name in infra:
-                continue
-            if kind == "unit" and name == UMBRELLA_TEST_DIR:
-                continue
-            problems.append("未分类 %s 测试目录：tests/%s/%s" % (kind, kind, name))
+    mapping = dict((m, []) for m in PUBLIC_MODULES + [UMBRELLA_TEST_DIR])
+    check_unit_tree(tests_root, problems, mapping)
+    check_integration_tree(tests_root, problems)
+    check_negative_tree(tests_root, problems)
 
-    # 公开模块目录卫生：只允许顶层 *_test.cpp（防未注册测试资产/嵌套目录）。
-    public_dirs = [(kind, name) for kind in ("unit", "integration")
-                   for name in PUBLIC_MODULES]
-    public_dirs.append(("unit", UMBRELLA_TEST_DIR))
-    for kind, name in public_dirs:
-        base = os.path.join(tests_root, kind, name)
-        if not os.path.isdir(base):
-            continue
-        for entry in sorted(os.listdir(base)):
-            entry_path = os.path.join(base, entry)
-            rel_entry = "tests/%s/%s/%s" % (kind, name, entry)
-            if os.path.isdir(entry_path):
-                problems.append(
-                    "公开模块目录出现子目录（不会被 CMake 注册）：%s"
-                    % rel_entry)
-            elif not entry.endswith("_test.cpp") and entry not in AUX_TEST_ASSETS:
-                problems.append(
-                    "公开模块目录出现非 *_test.cpp 文件（未注册测试资产）：%s"
-                    % rel_entry)
+    # 严格模式（Phase 1+）：18 个公开模块各需 >=1 个公开测试源。
+    pending_modules = []
+    for m in PUBLIC_MODULES:
+        if not mapping[m]:
+            pending_modules.append(m)
+    if args.require_tests and pending_modules:
+        for m in pending_modules:
+            problems.append("公开模块无 CTest 测试源：%s（要求 >=1 个 "
+                            "tests/unit/%s/*_test.cpp）" % (m, m))
 
-    # 公开测试映射：目录即主模块；include 扫描做 detail 双保险 + 记录直接模块。
-    mapping = dict((m, []) for m in PUBLIC_MODULES + [UMBRELLA_MODULE])
-    source_count = 0
-    for kind in ("unit", "integration"):
-        dirs = list(PUBLIC_MODULES)
-        if kind == "unit":
-            dirs.append(UMBRELLA_TEST_DIR)
-        for src in collect_sources(tests_root, kind, dirs):
-            source_count += 1
-            rel = os.path.relpath(src, root).replace(os.sep, "/")
-            moddir = os.path.basename(os.path.dirname(src))
-            primary = UMBRELLA_MODULE if moddir == UMBRELLA_TEST_DIR else moddir
-            mapping[primary].append(rel)
-            for hdr in read_includes(src):
-                if DETAIL_RE.match(hdr):
-                    problems.append("%s 直接 include detail 头：%s" %
-                                    (rel, hdr))
-            text = open(src, encoding="utf-8", errors="replace").read()
-            if not TEST_MACRO_RE.search(text):
-                problems.append(
-                    "%s 没有任何 TEST()/TEST_F() 用例（空测试等于假 PASS）"
-                    % rel)
-            if MAIN_RE.search(text):
-                problems.append(
-                    "%s 自带 main()（与 gtest_main 链接冲突）" % rel)
-            if SKIP_PRINT_RE.search(text):
-                problems.append(
-                    "%s 打印运行时跳过文案（不得用跳过冒充通过）" % rel)
-
-    missing = [m for m in PUBLIC_MODULES + [UMBRELLA_MODULE]
-               if not mapping[m]]
-    for m in missing:
-        problems.append("公开模块无 CTest 测试源：%s" % m)
-
-    print("== 公开模块测试范围矩阵（%d 个公开测试源）" % source_count)
-    for m in PUBLIC_MODULES + [UMBRELLA_MODULE]:
+    public_count = sum(len(v) for v in mapping.values())
+    print("== 公开模块测试范围矩阵（%d 个公开测试源，%d 个模块有测试）" %
+          (public_count, len([m for m in PUBLIC_MODULES
+                              if mapping[m]])))
+    for m in PUBLIC_MODULES + [UMBRELLA_TEST_DIR]:
         items = mapping[m]
         rep = items[0] if items else "-"
-        print("  %-12s %2d  %s" % (m, len(items), rep))
-    infra_assets = []
-    for kind, dirs in (("unit", sorted(INFRA_UNIT_DIRS)),
-                       ("integration", sorted(INFRA_INTEGRATION_DIRS))):
-        for d in dirs:
-            p = os.path.join(tests_root, kind, d)
-            if os.path.isdir(p):
-                n = len([f for f in os.listdir(p) if f.endswith("_test.cpp")])
-                infra_assets.append("tests/%s/%s=%d" % (kind, d, n))
-    cross = os.path.join(tests_root, "integration", "composite", "cross")
-    if os.path.isdir(cross):
-        infra_assets.append("composite/cross=%d" %
-                            len([f for f in os.listdir(cross)
-                                 if f.endswith((".cpp", ".cpp.in"))]))
-    print("  infra 单列资产（不计入公开矩阵）：%s" % ", ".join(infra_assets))
+        label = UMBRELLA_MODULE if m == UMBRELLA_TEST_DIR else m
+        print("  %-12s %2d  %s" % (label, len(items), rep))
+
+    legacy = []
+    composite = os.path.join(tests_root, "integration", "composite")
+    if os.path.isdir(composite):
+        legacy.append("tests/integration/composite=%d" %
+                      len([f for f in walk_files(composite)
+                           if f.endswith((".cpp", ".hpp"))]))
+    gcc_dir = os.path.join(tests_root, "gcc")
+    if os.path.isdir(gcc_dir):
+        legacy.append("tests/gcc=%d" % len(walk_files(gcc_dir)))
+    print("  legacy 旧语料（cxx14_legacy_corpus，不计覆盖率/契约）：%s" %
+          (", ".join(legacy) if legacy else "-"))
+
+    negative_count = len([f for f in walk_files(os.path.join(tests_root, "negative"))
+                          if f.endswith(".cpp")])
+    print("  负向用例：%d 个（tests/negative/<模块>/）" % negative_count)
+
+    if pending_modules:
+        if args.require_tests:
+            pass  # 已计入 problems
+        else:
+            print("  Phase 0 结构模式：%d 个模块尚无测试（--require-tests 严格"
+                  "模式下会 FAIL）：%s" % (len(pending_modules),
+                                           " ".join(pending_modules)))
+
     if problems:
         for p in problems:
             print("  FAIL %s" % p)
         print("小结：FAIL（%d 项）" % len(problems))
         return 1 if args.gate else 0
-    print("小结：PASS（18 模块均有公开测试源；无 detail 测试；无未分类目录）")
+    print("小结：PASS（结构合规；%s）" %
+          ("18 模块均有测试源" if not pending_modules
+           else "Phase 0 空测试集/部分模块待交付"))
     return 0
 
 

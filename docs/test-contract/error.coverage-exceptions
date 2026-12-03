@@ -1,0 +1,29 @@
+# error 模块覆盖率例外登记（docs/test-spec.md §5.1）
+# 语法：<相对 include 根的路径>:<行号>   [原因]
+# 登记项从 line/branch 分母一起剔除；未登记的真实条件分支必须被测试覆盖。
+#
+# error 模块共 14 条，分三类：
+#   A. 防御性不可达代码（前置逻辑必抛/不返回）：3 条
+#   B. gcov cleanup landing-pad 分支（-O0 --coverage 对返回非平凡对象的函数自动
+#      生成的返回对象拷贝/清理分支；只有拷贝/构造抛 bad_alloc 才走）：10 条
+#   C. 静态单例初始化 guard 的异常路径（ctor 为 throw()，不可能抛）：1 条
+
+# ---- A. 防御性不可达（2 条） ----
+cxx14/error/exception.hpp:300  防御性 CXX14_BUILTIN_ABORT()：rethrow_exception 调用的 ABI 重抛原语不返回
+cxx14/error/exception.hpp:402  防御性 terminate()：throw_with_nested 的 __throw_with_nested_impl 两个重载都必抛
+
+# ---- B. gcov cleanup landing-pad 分支（11 条） ----
+cxx14/error/exception.hpp:306      cleanup landing-pad：make_exception_ptr 签名行的异常清理分支对（int/自定义类型/带抛拷贝类型 4 种实例化实测恒 0；函数体在 310-314 行且已覆盖）
+cxx14/error/system_error.hpp:302  cleanup landing-pad：error_code::message() 返回 string 的清理分支；同行正常调用分支已覆盖（24 次）
+cxx14/error/system_error.hpp:378  cleanup landing-pad：error_condition::message() 返回 string 的清理分支；同行正常调用分支已覆盖
+cxx14/error/system_error.hpp:422  cleanup landing-pad：operator==(error_condition,error_code) 第二操作数 equivalent() 调用的清理分支；同行真实 || 分支已覆盖（2/7 次）
+cxx14/error/system_error.hpp:511  cleanup landing-pad：__errno_message() 返回 string 的闭括号清理分支；同行 return strerror 已覆盖（50 次）
+cxx14/error/system_error.hpp:522  cleanup landing-pad：_Generic_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（20 次）
+cxx14/error/system_error.hpp:538  cleanup landing-pad：_System_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（5 次）
+cxx14/error/system_error.hpp:548  cleanup landing-pad：_System_error_category::equivalent(int,cond) 第二操作数调用的清理分支；同行真实 || 分支已覆盖（3/8 次）
+cxx14/error/system_error.hpp:555  cleanup landing-pad：_System_error_category::equivalent(code,int) 清理分支；同行真实 || 分支已覆盖（0/4 次）
+cxx14/error/exception.hpp:432      cleanup landing-pad：rethrow_if_nested 里指针 dynamic_cast 的异常清理分支；dynamic_cast 成功/失败两路径均已覆盖
+cxx14/error/system_error.hpp:562  cleanup landing-pad：generic_category() 静态对象的 guard 初始化异常路径；同行 guard 已初始化/首初始化两路径已覆盖（1/134 次）
+
+# ---- C. 静态单例初始化 guard 异常路径（1 条） ----
+cxx14/error/system_error.hpp:569  cleanup landing-pad：system_category() 静态对象的 guard 初始化异常路径（ctor 为 throw()，不可能抛）；同行 guard 两路径已覆盖（1/53 次）

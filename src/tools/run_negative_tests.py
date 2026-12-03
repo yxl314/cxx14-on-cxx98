@@ -18,7 +18,14 @@
     如果写错方向，往往会「静默地能编过」——那比报错更危险。正向自测只能证明
     "该能用的能用"，负向测试补上另一半："该拒绝的必须拒绝，而且拒绝原因要对"。
 
-用例格式（src/tests/negative/neg_*.cpp）
+用例格式（Phase 0 起：src/tests/negative/<模块>/<任意名>.cpp）
+    目录布局（task-45 测试重写）：
+        src/tests/negative/<模块>/*.cpp    每模块一组负向用例
+        src/tests/negative/<模块>/*.txt    期望文件/说明（不参与编译）
+    旧版平铺的 src/tests/negative/neg_*.cpp 已随旧测试删除。
+    负向用例的 NEG-EXPECT 必须是**措辞无关的正则**（只描述语言/标准库语义，
+    不得绑定编译器文案；禁止出现 gcc/clang/msvc/cc1plus/note:/warning: 等
+    token，见 WORDING_BANNED）；test_purity.py 会做同一份检查。
     每个用例是一个独立的 TU，必须编译失败，并在文件里用一行注释声明期望的
     诊断正则：
 
@@ -65,51 +72,88 @@ PRECHECK_BAD = re.compile(
     r"No such file or directory|file not found|cannot open source file|"
     r"fatal error|#include.*(?:failed|missing)", re.IGNORECASE)
 
+# 措辞无关守卫：NEG-EXPECT 不得绑定编译器/驱动文案（今天的教训：GCC 换个
+# 措辞就让 216 条里 1 条假红）。允许描述语言语义的词（private/deleted/
+# no matching function/ambiguous 等），禁止编译器标识与诊断排版 token。
+WORDING_BANNED = re.compile(
+    r"\b(?:gcc|g\+\+|clang\+\+|clang|msvc|cc1plus|mingw)\b|"
+    r"\bnote\s*:|\bwarning\s*:|<source>|in expansion of",
+    re.IGNORECASE)
 
-def collect(repo):
-    """返回 [(路径, 期望正则, NEG-LINE 行号, 配置问题或 None)]，按文件名排序。"""
+
+def lint_expect(expect):
+    """返回 NEG-EXPECT 措辞问题（None=合规）。"""
+    if expect is None:
+        return None
+    banned = WORDING_BANNED.search(expect)
+    if banned:
+        return ("NEG-EXPECT 绑定编译器文案 %r（措辞无关正则禁止 gcc/clang/msvc/"
+                "note:/warning: 等；只描述语言语义）" % banned.group(0))
+    return None
+
+
+def collect(repo, module_filter=None):
+    """返回 [(路径, 期望正则, NEG-LINE 行号, 配置问题或 None)]，按相对路径排序。
+
+    Phase 0 布局：recursive 扫描 tests/negative/<模块>/**.cpp（排除 .txt）。
+    """
     neg_dir = os.path.join(repo, "tests", "negative")
     if not os.path.isdir(neg_dir):
-        sys.exit("找不到负向测试目录：%s" % neg_dir)
+        return []
     cases = []
-    for name in sorted(os.listdir(neg_dir)):
-        if not (name.startswith("neg_") and name.endswith(".cpp")):
+    for dirpath, dirnames, filenames in os.walk(neg_dir):
+        dirnames.sort()
+        rel_dir = os.path.relpath(dirpath, neg_dir).replace(os.sep, "/")
+        if rel_dir == ".":
+            # 根下直接放文件属于旧平铺布局，Phase 0 要求按模块目录归档
+            for fn in sorted(filenames):
+                if fn.endswith(".cpp"):
+                    cases.append((os.path.join(dirpath, fn), None, None,
+                                  "负向用例必须放在 tests/negative/<模块>/ 子目录下"))
             continue
-        path = os.path.join(neg_dir, name)
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        matches = EXPECT_RE.findall(text)
-        expect = matches[0] if matches else None
-        markers = NEGLINE_RE.findall(text)
-        marker = NEGLINE_RE.search(text)
-        negline = text[:marker.start()].count("\n") + 1 if marker else None
-        problem = None
-        if not matches:
-            problem = "缺少 // NEG-EXPECT: <正则> 声明"
-        elif len(matches) > 1:
-            problem = "声明了多条 // NEG-EXPECT（%d 条，只允许一条）" % len(matches)
-        elif not marker:
-            problem = "缺少 // NEG-LINE 标记（加固版要求指出出错语句行）"
-        elif len(markers) > 1:
-            # 行标记必须唯一：说明性注释里出现 “// NEG-LINE ...” 等文本会把
-            # 扫描位置带到错误行，削弱“命中必须落在出错语句行”的防假绿判定。
-            problem = "声明了 %d 处 // NEG-LINE 标记（只允许一处）" % len(markers)
-        else:
-            total = text.count("\n") + 1
-            if negline < 1 or negline > total:
-                problem = "NEG-LINE 行号 %d 越界（文件共 %d 行）" % (negline, total)
-        if expect is not None:
-            try:
-                re.compile(expect)
-            except re.error as e:
-                problem = "NEG-EXPECT 不是合法正则：%s" % e
-        cases.append((path, expect, negline, problem))
+        mod = rel_dir.split("/")[0]
+        if module_filter and mod != module_filter:
+            continue
+        for fn in sorted(filenames):
+            if not fn.endswith(".cpp"):
+                continue
+            path = os.path.join(dirpath, fn)
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            matches = EXPECT_RE.findall(text)
+            expect = matches[0] if matches else None
+            markers = NEGLINE_RE.findall(text)
+            marker = NEGLINE_RE.search(text)
+            negline = text[:marker.start()].count("\n") + 1 if marker else None
+            problem = None
+            if not matches:
+                problem = "缺少 // NEG-EXPECT: <正则> 声明"
+            elif len(matches) > 1:
+                problem = "声明了多条 // NEG-EXPECT（%d 条，只允许一条）" % len(matches)
+            elif not marker:
+                problem = "缺少 // NEG-LINE 标记（加固版要求指出出错语句行）"
+            elif len(markers) > 1:
+                problem = ("声明了 %d 处 // NEG-LINE 标记（只允许一处）" % len(markers))
+            else:
+                total = text.count("\n") + 1
+                if negline < 1 or negline > total:
+                    problem = "NEG-LINE 行号 %d 越界（文件共 %d 行）" % (negline, total)
+            wording = lint_expect(expect)
+            if wording:
+                problem = wording if problem is None else problem + "；" + wording
+            if expect is not None:
+                try:
+                    re.compile(expect)
+                except re.error as e:
+                    problem = "NEG-EXPECT 不是合法正则：%s" % e
+            cases.append((path, expect, negline, problem))
+    cases.sort(key=lambda c: c[0])
     return cases
 
 
 def run_one(case, ctx):
     path, expect, negline, problem = case
-    name = os.path.basename(path)
+    name = os.path.relpath(path, ctx["neg_dir"]).replace(os.sep, "/")
     if problem is not None:
         return name, "MISCONFIG", problem
 
@@ -129,6 +173,13 @@ def run_one(case, ctx):
         return name, "MISCONFIG", "前置错误：预处理/include 失败：%s" % line
 
     obj = os.path.join(ctx["out"], name[:-4] + ".o")
+    # 嵌套模块目录（tests/negative/<模块>/x.cpp）时对象路径带子目录：clang
+    # driver 会先 open(-o) 再编译，父目录不存在会直接失败并输出 "unable to
+    # make temporary file" 一类诊断 → 负向用例全部误判 WRONG-REASON。
+    # g++ 会自己建父目录所以不明显；这里统一预建。
+    obj_dir = os.path.dirname(obj)
+    if obj_dir and not os.path.isdir(obj_dir):
+        os.makedirs(obj_dir)
     cmd = [ctx["cxx"], "-std=c++98", "-c", path, "-o", obj,
            "-I", ctx["inc"]] + ctx["flags"]
     # 固定英文诊断：GCC 4.4 在 zh_CN 环境下输出中文，跨编译器正则无法复用。
@@ -201,12 +252,17 @@ def main():
     ap.add_argument("--jobs", type=int, default=4, help="并行度（默认 4）")
     ap.add_argument("--out", default="", help="中间产物目录（默认临时目录）")
     ap.add_argument("--list", action="store_true", help="只列出用例，不编译")
+    ap.add_argument("--module", default="",
+                    help="只跑某个模块目录（tests/negative/<模块>/）")
     args = ap.parse_args()
 
     repo = os.path.abspath(args.repo)
-    cases = collect(repo)
+    cases = collect(repo, args.module or None)
     if not cases:
-        sys.exit("没有找到 neg_*.cpp 用例：%s" % os.path.join(repo, "tests", "negative"))
+        # Phase 0 空集：负向用例由 18 个模块任务陆续交付；空集必须 PASS，
+        # 不能恐慌性红（CMake 门禁在空集下同样要绿）。
+        print("负向用例: 0 项（tests/negative/ 当前为空；Phase 0 骨架通过）")
+        return 0
     if args.list:
         for path, expect, negline, problem in cases:
             print("%-46s NEG-LINE=%-5s %s%s" % (
@@ -223,6 +279,7 @@ def main():
         "inc": os.path.join(repo, "include"),
         "flags": args.cxxflags.split(),
         "out": out,
+        "neg_dir": os.path.join(repo, "tests", "negative"),
     }
 
     version = subprocess.run([args.cxx, "--version"], stdout=subprocess.PIPE,
