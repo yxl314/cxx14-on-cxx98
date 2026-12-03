@@ -21,9 +21,8 @@
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 // 注意：platform 后端头（detail/platform/os/backend.hpp）由 atomic_futex.hpp
-// 传递包含，本测试不直接 include——测试白名单只允许 detail/{container,
-// concurrency,atomic,exception}，platform 头不在此列（P6b 的 layout_guard
-// 规则）；本测试的被测对象是 atomic_futex 的接线，用其传递暴露的
+// 传递包含，本测试不直接 include——测试包含粒度只允许伞头或公开模块聚合头
+// （无任何例外）；本测试的被测对象是 atomic_futex 的接线，用其传递暴露的
 // platform::backend_clock / backend_has_native_wait 即已足够。
 
 #include <cstdio>

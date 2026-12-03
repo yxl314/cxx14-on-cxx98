@@ -978,7 +978,7 @@ TEST(TypeTraitsDiff, std_vs_cxx14_type_matrix)
 	   std::bool_constant）不在本库目标范围（C++14 口径，C++17 及以后排除），
 	   2026-12 合规清理已删除，无差分项。 */
 
-	/* 10.11 汇总：任何不一致都必须为 0（不存在 KNOWN/白名单过滤）。
+	/* 10.11 汇总：任何不一致都必须为 0（不存在任何已知差异过滤）。
 	   统计输出仅作报告；判定交给 gtest（g_mismatch 非 0 即失败）。 */
 	std::printf("\n差分统计：checks=%d mismatch=%d\n", g_checks, g_mismatch);
 	EXPECT_EQ(g_mismatch, 0) << "存在 std vs cxx14 type_traits 差异（真实失败）";

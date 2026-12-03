@@ -1,7 +1,7 @@
 // ===========================================================================
-// src/tests/unit/smart_ptr/unique_ptr_bug_gcc_skip_adapted_test.cpp
+// src/tests/unit/smart_ptr/unique_ptr_bug_gcc_adapted_test.cpp
 //
-// 把 GCC 6.4 原生测试集中因“测试源码用 C++11 语法/设施”被运行器 SKIP、
+// 把 GCC 6.4 原生测试集中因“测试源码用 C++11 语法/设施”被运行器跳过的
 // 但语义本身在 C++98 可表达的 unique_ptr 用例，改写成纯 C++98 回归测试
 // （对应 src/third_party/gcc-6.4/testsuite/20_util/unique_ptr/）：
 //
@@ -36,12 +36,12 @@
 # define CXX14_TEST_NULLPTR cxx14::nullptr
 #endif
 
-namespace uptest_skip
+namespace uptest_adapted
 {
 
 /* ───────────── 1) comparison/dr1401.cc：与 nullptr 的六个比较 ───────────── */
 
-TEST(UniquePtrBugGccSkipAdapted, dr1401_single)
+TEST(UniquePtrBugGccAdapted, dr1401_single)
 {
   cxx14::unique_ptr<int> ptr1;
   cxx14::unique_ptr<int> ptr2;
@@ -66,7 +66,7 @@ TEST(UniquePtrBugGccSkipAdapted, dr1401_single)
   EXPECT_TRUE(CXX14_TEST_NULLPTR >= ptr1);
 }
 
-TEST(UniquePtrBugGccSkipAdapted, dr1401_nonnull)
+TEST(UniquePtrBugGccAdapted, dr1401_nonnull)
 {
   cxx14::unique_ptr<int> ptr1(new int(1));
   cxx14::unique_ptr<int> ptr2(new int(2));
@@ -89,7 +89,7 @@ TEST(UniquePtrBugGccSkipAdapted, dr1401_nonnull)
   EXPECT_TRUE(CXX14_TEST_NULLPTR <= ptr1);
 }
 
-TEST(UniquePtrBugGccSkipAdapted, dr1401_array)
+TEST(UniquePtrBugGccAdapted, dr1401_array)
 {
   cxx14::unique_ptr<int[]> ptr1;
   cxx14::unique_ptr<int[]> ptr2;
@@ -121,7 +121,7 @@ struct HashT
   HashT() : v(0) {}
 };
 
-TEST(UniquePtrBugGccSkipAdapted, hash_1)
+TEST(UniquePtrBugGccAdapted, hash_1)
 {
   cxx14::unique_ptr<HashT> u0(new HashT);
   cxx14::hash<cxx14::unique_ptr<HashT> > hu0;
@@ -173,7 +173,7 @@ int CountingDeleter::copy_assigns = 0;
 int CountingDeleter::move_assigns = 0;
 int CountingDeleter::copies = 0;
 
-TEST(UniquePtrBugGccSkipAdapted, 48635)
+TEST(UniquePtrBugGccAdapted, 48635)
 {
   CountingDeleter::copy_assigns = 0;
   CountingDeleter::move_assigns = 0;
@@ -219,7 +219,7 @@ struct CharPtrDel
   }
 };
 
-TEST(UniquePtrBugGccSkipAdapted, pointer_type)
+TEST(UniquePtrBugGccAdapted, pointer_type)
 {
   typedef cxx14::unique_ptr<int> up;
   typedef cxx14::unique_ptr<int, VoidDel> upA;
@@ -246,4 +246,4 @@ TEST(UniquePtrBugGccSkipAdapted, pointer_type)
   EXPECT_TRUE(static_cast<bool>(cxx14::is_same<upaBr::pointer, char *>::value));
 }
 
-} // namespace uptest_skip
+} // namespace uptest_adapted

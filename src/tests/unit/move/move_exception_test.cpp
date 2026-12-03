@@ -8,7 +8,9 @@
 //     2) rvalue(T&)：steal 抛异常时异常传播，载体未构造、源对象保持原样；
 //     3) ~rvalue：destroy（T 析构）抛异常被吞下，不传播（C++98 15.5.1）。
 //
-// 仅异常开档有意义；-fno-exceptions 档直接 SKIP。
+// 异常语义测试必须在开启异常（-fexceptions）的配置下构建；不存在“跳过”档：
+// 用 -fno-exceptions 下打印跳过并返回 0 来冒充通过，等于该用例从未执行。
+// 无异常配置若构建到本用例，必须显式失败（由构建方单独排除本用例）。
 // ===========================================================================
 
 #include <gtest/gtest.h>
@@ -35,15 +37,8 @@
 #endif
 
 #if !defined(__EXCEPTIONS)
-
-TEST(MoveException, main_cases)
-{
-
-  std::printf("move_exception_test: SKIP (-fno-exceptions)\n");
-
-}
-
-#else
+# error "move_exception_test 需要开启 C++ 异常（不得用跳过冒充通过）"
+#endif
 
 int g_checks = 0;
 int g_failures = 0;
@@ -206,4 +201,3 @@ TEST(MoveException, main_cases)
     g_frees);
   EXPECT_EQ(g_failures, 0);
 }
-#endif

@@ -9,6 +9,11 @@
     （cxx14.hpp 伞头的映射目录为 tests/unit/cxx14/）；
   * 每个公开模块必须至少有一个公开测试源；否则 FAIL（--gate）；
   * 公开测试不得 include detail/模块 detail 头（与 check_test_includes.py 双保险）；
+  * 公开测试源必须真实执行：至少一个 TEST()/TEST_F()，且不得自带 main()
+    （空测试/无断言的“PASS”等于假绿）；
+  * 公开模块目录只允许顶层 *_test.cpp：出现子目录或其它文件即 FAIL
+    （这些资产不会被 CMake 的 *_test.cpp glob 注册，属于未注册测试）；
+  * 公开测试源不得打印运行时跳过文案（SKIP/跳过）——跳过不得冒充通过；
   * infra owner 目录（unit/numeric、unit/smoke、integration/composite、
     integration/composite/cross；结构性归属，非放行白名单）不计入公开矩阵；出现未分类的 unit/integration
     目录同样 FAIL，防止测试悄悄长出 19 号模块。
@@ -36,6 +41,10 @@ INFRA_INTEGRATION_DIRS = {"composite"}
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*<([^>]+)>')
 DETAIL_RE = re.compile(r'^cxx14/(?:detail/|[^/]+/detail/)')
+TEST_MACRO_RE = re.compile(r'\bTEST(_F)?\s*\(')
+MAIN_RE = re.compile(r'^\s*int\s+main\s*\(', re.M)
+SKIP_PRINT_RE = re.compile(r'printf\s*\([^;]{0,400}"[^"]*(?:SKIP|跳过)',
+                           re.IGNORECASE)
 
 
 def aggregate_modules(include_root):
@@ -107,6 +116,26 @@ def main():
                 continue
             problems.append("未分类 %s 测试目录：tests/%s/%s" % (kind, kind, name))
 
+    # 公开模块目录卫生：只允许顶层 *_test.cpp（防未注册测试资产/嵌套目录）。
+    public_dirs = [(kind, name) for kind in ("unit", "integration")
+                   for name in PUBLIC_MODULES]
+    public_dirs.append(("unit", UMBRELLA_TEST_DIR))
+    for kind, name in public_dirs:
+        base = os.path.join(tests_root, kind, name)
+        if not os.path.isdir(base):
+            continue
+        for entry in sorted(os.listdir(base)):
+            entry_path = os.path.join(base, entry)
+            rel_entry = "tests/%s/%s/%s" % (kind, name, entry)
+            if os.path.isdir(entry_path):
+                problems.append(
+                    "公开模块目录出现子目录（不会被 CMake 注册）：%s"
+                    % rel_entry)
+            elif not entry.endswith("_test.cpp"):
+                problems.append(
+                    "公开模块目录出现非 *_test.cpp 文件（未注册测试资产）：%s"
+                    % rel_entry)
+
     # 公开测试映射：目录即主模块；include 扫描做 detail 双保险 + 记录直接模块。
     mapping = dict((m, []) for m in PUBLIC_MODULES + [UMBRELLA_MODULE])
     source_count = 0
@@ -124,6 +153,17 @@ def main():
                 if DETAIL_RE.match(hdr):
                     problems.append("%s 直接 include detail 头：%s" %
                                     (rel, hdr))
+            text = open(src, encoding="utf-8", errors="replace").read()
+            if not TEST_MACRO_RE.search(text):
+                problems.append(
+                    "%s 没有任何 TEST()/TEST_F() 用例（空测试等于假 PASS）"
+                    % rel)
+            if MAIN_RE.search(text):
+                problems.append(
+                    "%s 自带 main()（与 gtest_main 链接冲突）" % rel)
+            if SKIP_PRINT_RE.search(text):
+                problems.append(
+                    "%s 打印运行时跳过文案（不得用跳过冒充通过）" % rel)
 
     missing = [m for m in PUBLIC_MODULES + [UMBRELLA_MODULE]
                if not mapping[m]]

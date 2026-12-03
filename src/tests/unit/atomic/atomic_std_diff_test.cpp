@@ -10,12 +10,13 @@
 //   /usr/local/bin/g++-9 -std=c++14 -pedantic-errors -Wall -Wextra -pthread
 //       -I src/include -o /tmp/t src/tests/unit/atomic/atomic_std_diff_test.cpp && /tmp/t
 //
-// 在 -std=c++98（CI 门禁的默认档）下，本文件退化为"跳过"（本库是 C++98 库，
-// 真实 std::atomic 不可用），因此不影响 el6_ci 的 54+ 自测。
+// 本文件在两种标准档下都必须真实执行（零容忍：不存在“跳过即通过”）：
+//   * C++11+（开发机手动/差分档）：与真实 std::atomic 做逐项可观察语义对照；
+//   * C++98（CI/matrix 默认档，本库主口径）：真实 std::atomic 不可用，改为对
+//     cxx14::atomic 的默认（seq_cst）操作做确定性语义断言——同样会真实执行，
+//     不得打印跳过后返回 0 来充当通过。
 #include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
-
-#include <cstdio>
 
 #if __cplusplus >= 201103L && defined(__GNUC__) && (__GNUC__ >= 4 || defined(__clang__))
 # include <atomic>
@@ -197,8 +198,103 @@ TEST(AtomicStdDiff, main_cases)
   //    本库不提供 consume 与强序 API），不做差分。
 
 #else
-  std::printf("== atomic_std_diff_test: SKIP（需要 C++11+ 与真实 std::atomic） ==\n");
-  // C++98 档跳过；C++98 语义覆盖由 atomic_gcc_source_test 承担
+  // -----------------------------------------------------------------------
+  // C++98 口径：无真实 std::atomic 可差分，改为对 cxx14::atomic 默认操作做
+  // 确定性语义断言（单线程、无内存序参数）。任何一条失败都是真实缺陷。
+  // -----------------------------------------------------------------------
+
+  // 1) 整型语义：load/store/exchange/CAS/fetch_*/复合赋值
+  {
+    cxx14::atomic<int> a(5);
+    EXPECT_TRUE(a.load() == 5);
+    a.store(10);
+    EXPECT_TRUE(a.load() == 10);
+    EXPECT_TRUE(a.exchange(20) == 10);
+    EXPECT_TRUE(a.load() == 20);
+
+    int e = 20;
+    EXPECT_TRUE(a.compare_exchange_strong(e, 30) == true);
+    EXPECT_TRUE(a.load() == 30);
+    e = 999;
+    EXPECT_TRUE(a.compare_exchange_strong(e, 40) == false);
+    EXPECT_TRUE(e == 30);          // 失败时 expected 写回当前值
+    EXPECT_TRUE(a.load() == 30);
+
+    EXPECT_TRUE(a.fetch_add(4) == 30);
+    EXPECT_TRUE(a.load() == 34);
+    EXPECT_TRUE(a.fetch_sub(2) == 34);
+    EXPECT_TRUE(a.load() == 32);
+    EXPECT_TRUE(a.fetch_and(0x3F) == 32);
+    EXPECT_TRUE(a.load() == 32);
+    EXPECT_TRUE(a.fetch_or(0x40) == 32);
+    EXPECT_TRUE(a.load() == 96);
+    EXPECT_TRUE(a.fetch_xor(0x01) == 96);
+    EXPECT_TRUE(a.load() == 97);
+
+    EXPECT_TRUE(++a == 98);
+    EXPECT_TRUE(a.load() == 98);
+    EXPECT_TRUE(a-- == 98);
+    EXPECT_TRUE(a.load() == 97);
+    EXPECT_TRUE((a += 3) == 100);
+    EXPECT_TRUE(a.load() == 100);
+    EXPECT_TRUE((a -= 1) == 99);
+    EXPECT_TRUE((a &= 0xFF) == 99);
+    EXPECT_TRUE((a |= 0x100) == 355);
+    EXPECT_TRUE((a ^= 0x0F) == 364);
+    EXPECT_TRUE(a.load() == 364);
+  }
+
+  // 2) 指针特化：地址运算与返回旧值语义
+  {
+    static int arr[8];
+    cxx14::atomic<int *> p(&arr[0]);
+    EXPECT_TRUE(p.load() == &arr[0]);
+    EXPECT_TRUE(p.fetch_add(2) == &arr[0]);
+    EXPECT_TRUE(p.load() == &arr[2]);
+    EXPECT_TRUE(++p == &arr[3]);
+    EXPECT_TRUE(p-- == &arr[3]);
+    EXPECT_TRUE(p.load() == &arr[2]);
+    EXPECT_TRUE((p += 3) == &arr[5]);
+    EXPECT_TRUE((p -= 1) == &arr[4]);
+    EXPECT_TRUE(p.fetch_sub(1) == &arr[4]);
+    EXPECT_TRUE(p.load() == &arr[3]);
+    int *ep = &arr[5];
+    EXPECT_TRUE(p.compare_exchange_strong(ep, &arr[6]) == false);
+    EXPECT_TRUE(ep == &arr[3]);
+    EXPECT_TRUE(p.load() == &arr[3]);
+  }
+
+  // 3) atomic_flag：clear / test_and_set
+  {
+    cxx14::atomic_flag f;
+    f.clear();
+    EXPECT_TRUE(f.test_and_set() == false);
+    EXPECT_TRUE(f.test_and_set() == true);
+    f.clear();
+    EXPECT_TRUE(f.test_and_set() == false);
+  }
+
+  // 4) 自由函数语义
+  {
+    cxx14::atomic<int> a(1);
+    EXPECT_TRUE(cxx14::atomic_fetch_add(&a, 5) == 1);
+    EXPECT_TRUE(cxx14::atomic_load(&a) == 6);
+    int e = 6;
+    EXPECT_TRUE(cxx14::atomic_compare_exchange_strong(&a, &e, 9) == true);
+    EXPECT_TRUE(cxx14::atomic_load(&a) == 9);
+  }
+
+  // 5) bool 特化
+  {
+    cxx14::atomic<bool> a(true);
+    EXPECT_TRUE(a.load() == true);
+    a.store(false);
+    EXPECT_TRUE(a.load() == false);
+    EXPECT_TRUE(a.exchange(true) == false);
+    bool e = true;
+    EXPECT_TRUE(a.compare_exchange_strong(e, false) == true);
+    EXPECT_TRUE(a.load() == false);
+  }
 #endif
 
 }

@@ -10,8 +10,9 @@
 //   7. 原子字：__exchange_and_add_dispatch / __atomic_add_dispatch 多线程压力；
 //   8. 多线程互斥保护计数器 + 线程 join 后状态一致。
 //
-// 说明：本文件直测 detail/concurrency/（check_layout 的底层结构测试白名单，
-// 与 container_{tree,hashtable}_test 同口径）；消费者不应包含该 detail 头。
+// 说明：测试包含粒度只允许伞头或 18 个公开模块聚合头（无任何例外）；本文件
+// 只 include <cxx14/concurrency/concurrency.hpp>，被测对象是该聚合头传递暴露的
+// detail/concurrency gthread 垫片语义（消费者不应直接包含 detail 头）。
 
 // ---- gtest 迁移 -----------------------------------------------------------
 // 已从 src/tests/concurrency_gthread_test.cpp 迁移到 src/tests/unit/concurrency/ 并 GoogleTest 化：

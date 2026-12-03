@@ -47,3 +47,49 @@ C++14 差分用例如本机编译器不支持 C++14 会被 CMake 直接拒绝；
 > 不存在“可放过”的测试或例外；历史测试/门禁 PASS 数字仅作历史证据，不得引用为“已通过/可放行”。
 > 当前门禁在违规清零前应 FAIL，测试与 92+2 组矩阵尚未按当前基线重跑；验证结论以当前 main 重跑为准。
 > 统一历史口径见 [`docs/历史文档索引.md`](../../docs/历史文档索引.md)。
+
+## 测试范围与 detail 依赖审计（零容忍）
+
+机器校验（三条，基线实测全部 PASS）：
+
+```bash
+python3 src/tools/check_layout.py --repo src
+python3 src/tools/check_test_includes.py --repo src
+python3 src/tools/test_scope_matrix.py --repo src --gate
+```
+
+- `check_layout`：两级公开面（伞头 → 18 模块聚合头 → 细头/detail）完整，PASS；
+- `check_test_includes`：375 条测试 include 全部是伞头或模块聚合头，
+  0 条细粒度/detail include、0 个 detail 测试目录，PASS；
+- `test_scope_matrix --gate`：91 个公开测试源映射到 18 个公开模块（每个模块 ≥1），
+  84 个 C++98 矩阵用例 + 7 个 `*_cxx14_diff` 差分用例；无 detail 测试、
+  无未分类目录、无未注册公开测试，PASS。
+
+本轮清理的真实缺口（均属测试层，无库代码改动）：
+
+1. 删除“运行时跳过 = 通过”路径：
+   - `unit/atomic/atomic_std_diff_test.cpp` 在 C++98 档原来打印 SKIP 并返回 0，
+     在 C++98 矩阵里等于一条从未执行的 PASS；现改为对 `cxx14::atomic` 默认
+     操作的确定性语义断言（C++11+ 档继续做与真实 `std::atomic` 的逐项差分）。
+   - `unit/move/move_exception_test.cpp`、`unit/move/move_align_test.cpp` 的
+     SKIP 分支改为“缺能力即显式构建失败”，不再静默跳过。
+2. 负向用例 `negative/neg_move_swap_refmember.cpp` 的说明文字曾被误识别为第二个
+   `// NEG-LINE` 标记，导致出错行扫描位置漂移；`run_negative_tests.py` 现强制
+   `NEG-LINE` 唯一（多标记 = MISCONFIG），用例注释同步修正。
+3. 删除已不存在的“测试白名单/豁免”口径注释（`atomic_futex_test`、
+   `concurrency_gthread_test` 等）；历史 `*_skip_adapted_test.cpp` 更名为
+   `*_adapted_test.cpp`（测试本身从不跳过，只是 GCC 6.4 原生用例的 C++98 改写）。
+4. `test_scope_matrix.py` 加固：公开模块目录只允许顶层 `*_test.cpp`（子目录/其它
+   文件即 FAIL，防未注册测试资产）、每个公开测试源必须有 `TEST()/TEST_F()` 且不得
+   自带 `main()`（防空测试假绿）、不得打印运行时跳过文案。
+
+边界（Windows 专属测试资产，不在 Linux/公开矩阵口径内）：
+
+- `src/tests/msvc/`（`pthread.h` / `sys/time.h` 兼容层 + 4 个 standalone 自测）与
+  `src/tests/win32/`（`win32_thread_test.cpp` + bat）是平台专属、不进 Linux CMake
+  发现；其 `win32-emulation` 单列标记与真实执行由 Windows 矩阵接入工作负责，
+  emulation 结果**不得**计入 POSIX/公开模块矩阵通过数。
+- 包含粒度以公开头为准：不存在 detail 目录/detail include。个别模块测试经公开
+  聚合头传递使用 detail 符号做白盒断言（如 `atomic_futex` / `concurrency_gthread`），
+  不构成 detail 测试资产，也不作为独立矩阵项。
+

@@ -14,7 +14,9 @@
 //   * rvalue<T> 内就地对象的地址满足 CXX14_ALIGNOF(T)（get() 取地址）；
 //   * A1/A8/A16/A32/A64/A128/A256 七档对齐类型；
 //   * GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/__declspec）
-//     都测；无对齐设施的编译器才 SKIP。
+//     都测。CXX14_HAS_ALIGNOF/CXX14_HAS_ALIGNAS 在 GNU/Clang/MSVC 三族均为 1
+//     （见 detail/platform/compiler/traits.hpp）；不存在“无对齐设施就跳过”的
+//     通过路径，缺设施必须显式构建失败。
 // ===========================================================================
 
 #include <gtest/gtest.h>
@@ -26,15 +28,8 @@
 #include <cstddef>
 
 #if !CXX14_HAS_ALIGNOF || !CXX14_HAS_ALIGNAS
-
-TEST(MoveAlign, main_cases)
-{
-
-  std::printf("move_align_test: SKIP (编译器无对齐设施)\n");
-
-}
-
-#else
+# error "move_align_test 需要 CXX14_ALIGNOF/CXX14_ALIGNAS（不得用跳过冒充通过）"
+#endif
 namespace
 {
 
@@ -149,4 +144,3 @@ TEST(MoveAlign, main_cases)
               (unsigned long)sizeof(cxx14::rvalue<A64>));
   EXPECT_EQ(g_failures, 0);
 }
-#endif

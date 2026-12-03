@@ -10,8 +10,9 @@
 
 #include <cxx14/move/move.hpp>
 
-// NEG-LINE 标在类定义处：Clang/GCC 把“引用成员使隐式拷贝赋值 ill-formed”的
-// 诊断定位到类定义（触发点是下面 swap 调用实例化到 a = b 的地方），三端一致。
+// 出错行标记（NEG-LINE）标在类定义处：Clang/GCC 把“引用成员使隐式拷贝赋值
+// ill-formed”的诊断定位到类定义（触发点是下面 swap 调用实例化到 a = b 的地方），
+// 三端一致；本注释不写成标记格式，避免被扫描成第二个标记。
 struct RefMember
 { // NEG-LINE: 诊断定位（类定义）
 	int& r;

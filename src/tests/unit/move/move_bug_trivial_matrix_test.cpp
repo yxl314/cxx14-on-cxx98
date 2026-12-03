@@ -2,7 +2,7 @@
 // src/tests/move_bug_trivial_matrix_test.cpp
 // 回归：move() 入口矩阵的“平凡类型”分支（缺陷 #1）
 //
-// 缺陷：早期 is_trivial_for_move 用“算术 + 指针”白名单，把**枚举**与**成员
+// 缺陷：早期 is_trivial_for_move 用“算术 + 指针”的封闭集合判断，把**枚举**与**成员
 // 指针**漏在 tag 分支；move(enum)/move(member ptr) 返回的 tag<T> 无法被任何
 // 构造消费（tag 只是移动标记），于是 C++14 里 std::move(e) 只是拷贝的普通
 // 写法在本库编译失败。函数左值更糟：move(f) 掉进 ② 的 tag<T> 分支后，

@@ -80,6 +80,7 @@ def collect(repo):
             text = f.read()
         matches = EXPECT_RE.findall(text)
         expect = matches[0] if matches else None
+        markers = NEGLINE_RE.findall(text)
         marker = NEGLINE_RE.search(text)
         negline = text[:marker.start()].count("\n") + 1 if marker else None
         problem = None
@@ -89,6 +90,10 @@ def collect(repo):
             problem = "声明了多条 // NEG-EXPECT（%d 条，只允许一条）" % len(matches)
         elif not marker:
             problem = "缺少 // NEG-LINE 标记（加固版要求指出出错语句行）"
+        elif len(markers) > 1:
+            # 行标记必须唯一：说明性注释里出现 “// NEG-LINE ...” 等文本会把
+            # 扫描位置带到错误行，削弱“命中必须落在出错语句行”的防假绿判定。
+            problem = "声明了 %d 处 // NEG-LINE 标记（只允许一处）" % len(markers)
         else:
             total = text.count("\n") + 1
             if negline < 1 or negline > total:
