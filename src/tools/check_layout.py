@@ -28,6 +28,7 @@
 
 用法
     python3 src/tools/check_layout.py [--repo src]
+    python3 src/tools/check_layout.py --selftest
 
 退出码：0 = 全部通过；1 = 有违规。
 """
@@ -37,7 +38,9 @@ from __future__ import print_function
 import argparse
 import os
 import re
+import shutil
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
@@ -186,11 +189,61 @@ def scan(repo):
     return errors, stats
 
 
+def _write(path, text):
+    parent = os.path.dirname(path)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent)
+    with open(path, "w", encoding="utf-8") as fp:
+        fp.write(text)
+
+
+def _build_valid_tree(root):
+    inc = os.path.join(root, "include", "cxx14")
+    _write(os.path.join(inc, "version.hpp"), "#ifndef _VERSION_HPP\n"
+           "#define _VERSION_HPP\n#endif\n")
+    lines = ["#ifndef _CXX14_HPP", "#define _CXX14_HPP",
+             "#include <cxx14/version.hpp>"]
+    for m in MODULES:
+        _write(os.path.join(inc, m, m + ".hpp"),
+               "#ifndef _%s_HPP\n#define _%s_HPP\n#endif\n" % (m.upper(), m.upper()))
+        lines.append("#include <cxx14/%s/%s.hpp>" % (m, m))
+    lines.append("#endif")
+    _write(os.path.join(inc, "cxx14.hpp"), "\n".join(lines) + "\n")
+    return root
+
+
+def selftest():
+    """合成树正例/反例：合法两级公开面 PASS，非法平铺头必须 FAIL。"""
+    tmp = tempfile.mkdtemp(prefix="layout-guard-selftest-")
+    checks = []
+    try:
+        _build_valid_tree(tmp)
+        errs, _stats = scan(tmp)
+        checks.append(("合法两级公开面", errs == []))
+        bad = os.path.join(tmp, "include", "cxx14", "bad_toplevel.hpp")
+        _write(bad, "#ifndef _BAD_HPP\n#define _BAD_HPP\n#endif\n")
+        errs, _stats = scan(tmp)
+        checks.append(("顶层平铺头违规检出", any(
+            "L1" in e and "bad_toplevel.hpp" in e for e in errs)))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        print("SELFTEST FAIL: %d/%d 失败" % (len(failed), len(checks)))
+        return 1
+    print("SELFTEST PASS: %d/%d 用例通过（正例 + 反例）" % (len(checks), len(checks)))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="cxx14 头文件公开面布局守卫")
     ap.add_argument("--repo", default=DEFAULT_REPO,
                     help="含 include/cxx14/、tests/、tools/ 的目录（默认 src/）")
+    ap.add_argument("--selftest", action="store_true",
+                    help="运行合成树正例/反例自检")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
     repo = os.path.abspath(args.repo)
 
     errors, stats = scan(repo)

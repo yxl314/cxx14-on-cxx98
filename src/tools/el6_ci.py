@@ -152,8 +152,6 @@ def main():
     ap.add_argument("--cxx", required=True, help="编译器，如 g++ 或 /usr/local/bin/g++-9")
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--json", default="", help="可选：结果写 JSON")
-    ap.add_argument("--skip-gcc-tests", action="store_true",
-                    help="跳过 GCC 原生测试集（较慢）")
     ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/el6-ci-<cc>）")
     ap.add_argument("--define", action="append", default=[],
                     help="额外编译宏（可重复，如 -DCXX14_ABI_GNU_HOST_EP=0）；"
@@ -191,10 +189,9 @@ def main():
         repo, "probe_std_deps.py",
         ["--repo", "src", "--cxx", args.cxx, "--link-check", "--hostile", "--gate"],
         "std_deps_guard"))
-    if not args.skip_gcc_tests:
-        gates.append(run_python_gate(repo, "run_gcc_tests.py",
-                                     ["--profile", "cxx98", "--jobs", str(args.jobs)],
-                                     "gcc_tests"))
+    gates.append(run_python_gate(repo, "run_gcc_tests.py",
+                                 ["--profile", "cxx98", "--jobs", str(args.jobs)],
+                                 "gcc_tests"))
     report["gates"] = gates
     report["elapsed_sec"] = round(time.time() - t0, 1)
 

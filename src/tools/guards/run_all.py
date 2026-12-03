@@ -225,13 +225,15 @@ REQUIRED_GATES = [
           parse_summary_guard, ["--gate"], ["--selftest"]),
     _gate("raw_guard", "tools/guards/raw_guard.py", "root",
           parse_summary_guard, ["--gate"], ["--selftest"]),
+    _gate("module_api_guard", "tools/guards/module_api_guard.py", "root",
+          parse_summary_guard, ["--gate"], ["--selftest"]),
     # config_check：配置盘点/零白名单一致性（--gate；repo 根传参）。
     # 任何不一致即 FAIL，不能因“整改期工具”被排除或 N/A 放行。
     _gate("config_check", "tools/guards/config_check.py", "root",
           parse_config_check, ["--gate"], None),
     # check_layout 没有 --gate（默认即门禁）也没有 --selftest，按正确参数调用。
     _gate("check_layout", "tools/check_layout.py", "src",
-          parse_check_layout, [], None),
+          parse_check_layout, [], ["--selftest"]),
 ]
 
 # 必纳入的自动发现门禁：存在则自动发现；缺失也必须补 FAIL 记录（不能 N/A PASS）。
@@ -297,371 +299,13 @@ def ensure_required_auto_gates(extras):
     return extras
 
 
-# ---------------------------------------------------------------------------
-# 执行
-# ---------------------------------------------------------------------------
-def child_env():
-    env = dict(os.environ)
-    env.setdefault("PYTHONIOENCODING", "utf-8")
-    env.setdefault("PYTHONUTF8", "1")
-    return env
-
-
-def run_command(cmd, cwd, timeout):
-    """执行命令，返回 (rc 或 None, 合并输出, 耗时秒)。rc=None 表示没跑起来/超时。"""
-    t0 = time.time()
-    try:
-        proc = subprocess.run(
-            cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            timeout=timeout, env=child_env())
-        rc = proc.returncode
-        out = proc.stdout.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired as exc:
-        rc = None
-        out = "TIMEOUT after %ss: %s\n%s" % (
-            timeout, " ".join(cmd),
-            (exc.output or b"").decode("utf-8", "replace")
-            if isinstance(exc.output, bytes) else (exc.output or ""))
-    except OSError as exc:
-        rc = None
-        out = "OSError: %s\n命令：%s" % (exc, " ".join(cmd))
-    return rc, out, time.time() - t0
-
-
-def evaluate_gate(spec, src_root, repo_root):
-    """真实执行一个门禁并给出零容忍判定。"""
-    script = os.path.normpath(os.path.join(src_root, spec["script"]))
-    repo_arg = repo_root if spec["repo_kind"] == "root" else src_root
-    result = {
-        "name": spec["name"],
-        "script": os.path.relpath(script, repo_root),
-        "auto": bool(spec.get("auto")),
-        "status": "FAIL",
-        "reason": "",
-        "rc": None,
-        "violations": None,
-        "parts": [],
-        "uncovered": 0,
-        "seconds": 0.0,
-        "cmd": "",
-        "output": "",
-    }
-
-    if not os.path.isfile(script):
-        result["reason"] = "缺门禁脚本：%s（不当作 PASS）" % result["script"]
-        result["cmd"] = "(missing) %s" % result["script"]
-        result["status"] = "FAIL"
-        return result
-
-    cmd = [sys.executable, script, "--repo", repo_arg] + spec["gate_args"]
-    result["cmd"] = " ".join(
-        [os.path.basename(sys.executable)] + cmd[1:])
-    rc, out, seconds = run_command(cmd, repo_root, GATE_TIMEOUT)
-    result["rc"] = rc
-    result["output"] = out
-    result["seconds"] = round(seconds, 2)
-
-    parsed = spec["parser"](out)
-    result["violations"] = parsed.violations
-    result["parts"] = parsed.parts
-    result["uncovered"] = parsed.uncovered
-
-    if rc is None:
-        result["status"] = "FAIL"
-        result["reason"] = "无法执行或超时（缺工具/缺环境不当作 PASS）"
-        return result
-    if rc != 0:
-        result["status"] = "FAIL"
-        if rc == 2:
-            result["reason"] = ("环境/用法失败 rc=2（缺工具或输入错误，"
-                                "不当作 PASS）")
-        else:
-            result["reason"] = "门禁失败 rc=%d" % rc
-        if parsed.violations is not None and parsed.violations > 0:
-            result["reason"] += "；违规 %d" % parsed.violations
-        if parsed.uncovered > 0:
-            result["reason"] += "；未覆盖平台规则 %d（必须 FAIL）" % (
-                parsed.uncovered)
-        return result
-
-    # rc == 0：仍要做零容忍一致性校验，任一不满足都 FAIL。
-    if parsed.violations is None:
-        result["status"] = "FAIL"
-        result["reason"] = "退出 0 但输出无违规统计，无法确认通过（不当作 PASS）"
-        return result
-    if parsed.violations > 0:
-        result["status"] = "FAIL"
-        result["reason"] = ("退出 0 但报告违规 %d > 0（不一致按 FAIL）"
-                            % parsed.violations)
-        return result
-    if parsed.uncovered > 0:
-        result["status"] = "FAIL"
-        result["reason"] = "退出 0 但存在未覆盖平台规则 %d（必须 FAIL）" % (
-            parsed.uncovered)
-        return result
-    if not parsed.evidence_ok:
-        result["status"] = "FAIL"
-        result["reason"] = ("退出 0 但输出没有明确 PASS 证据，无法确认真的检查过"
-                            "（不当作 PASS）")
-        return result
-
-    result["status"] = "PASS"
-    result["reason"] = "真实 PASS"
-    return result
-
-
-def evaluate_selftest(spec, src_root, repo_root):
-    """执行一个门禁的 --selftest；仅 rc==0 且输出有自检通过证据才算 PASS。"""
-    script = os.path.normpath(os.path.join(src_root, spec["script"]))
-    result = {
-        "name": spec["name"],
-        "script": os.path.relpath(script, repo_root),
-        "auto": bool(spec.get("auto")),
-        "status": "FAIL",
-        "reason": "",
-        "rc": None,
-        "violations": None,
-        "parts": [],
-        "uncovered": 0,
-        "seconds": 0.0,
-        "cmd": "",
-        "output": "",
-    }
-    if not os.path.isfile(script):
-        result["reason"] = "缺门禁脚本：%s" % result["script"]
-        result["cmd"] = "(missing) %s" % result["script"]
-        return result
-
-    cmd = [sys.executable, script] + list(spec["selftest_args"])
-    result["cmd"] = " ".join([os.path.basename(sys.executable)] + cmd[1:])
-    rc, out, seconds = run_command(cmd, repo_root, SELFTEST_TIMEOUT)
-    result["rc"] = rc
-    result["output"] = out
-    result["seconds"] = round(seconds, 2)
-
-    if rc is None:
-        result["reason"] = "无法执行或超时（缺工具不当作 PASS）"
-        return result
-    if rc == 2:
-        result["reason"] = "环境/用法失败 rc=2（缺工具或输入错误）"
-        return result
-    if rc != 0:
-        result["reason"] = "selftest 失败 rc=%d" % rc
-        return result
-    if re.search(r"SELFTEST PASS|\bPASS\b", out) is None:
-        result["reason"] = ("selftest 退出 0 但输出没有 PASS 证据，"
-                            "无法确认通过（不当作 PASS）")
-        return result
-    result["status"] = "PASS"
-    result["reason"] = "自检 PASS"
-    return result
-
-
-# ---------------------------------------------------------------------------
-# 运行器零容忍负向自检（--selftest 的一部分）
-# ---------------------------------------------------------------------------
-def _write_text(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
-def _fake_gate_spec(name, script):
-    return {
-        "name": name,
-        "script": os.path.normpath(script),
-        "repo_kind": "root",
-        "gate_args": ["--gate"],
-        "selftest_args": None,
-        "parser": parse_discovered_guard,
-        "required": False,
-        "auto": True,
-    }
-
-
-def _rejects_forbidden_args():
-    """运行器不得接受任何放行参数：传入必须被 argparse 拒绝（退出 2）。"""
-    for bad in ("--" + "allow", "--" + "baseline", "--" + "skip",
-                "--" + "waiver", "--" + "exempt"):
-        try:
-            main([bad, "x"])
-        except SystemExit as exc:
-            if exc.code != 2:
-                return False
-        else:
-            return False
-    return True
-
-
-def run_runner_selftests(src_root, repo_root):
-    """零容忍负向自检：证明失败注入/缺脚本/缺工具/未覆盖/无证据/放行参数都 FAIL。
-
-    用临时合成树把失败注入到与真实门禁相同的执行（evaluate_gate）和判定路径，
-    断言运行器一律 FAIL；任何一项被当成 PASS 都说明存在放行分支。
-    """
-    checks = []
-    tmp = tempfile.mkdtemp(prefix="run-all-selftest-")
-    try:
-        # A) config_check 失败注入：临时仓库缺配置文件 -> 真实 config_check rc=1
-        bad_repo = os.path.join(tmp, "bad-repo")
-        os.makedirs(os.path.join(bad_repo, "src", "include", "cxx14"))
-        config_spec = {
-            "name": "config_check(失败注入)",
-            "script": "tools/guards/config_check.py",
-            "repo_kind": "root",
-            "gate_args": ["--gate"],
-            "selftest_args": None,
-            "parser": parse_config_check,
-            "required": True,
-            "auto": False,
-        }
-        res = evaluate_gate(config_spec, src_root, bad_repo)
-        checks.append((
-            "config_check 失败注入必须判 FAIL",
-            res["status"] == "FAIL" and res["rc"] == 1
-            and (res["violations"] or 0) > 0,
-            "status=%s rc=%s 不一致=%s reason=%s"
-            % (res["status"], res["rc"], res["violations"], res["reason"])))
-
-        # B) 缺脚本注入：config_check 脚本不存在 -> FAIL（不是 N/A/PASS）
-        fake_src = os.path.join(tmp, "fake-src")
-        os.makedirs(fake_src)
-        res = evaluate_gate(config_spec, fake_src, bad_repo)
-        checks.append((
-            "缺门禁脚本必须判 FAIL",
-            res["status"] == "FAIL" and "缺门禁脚本" in res["reason"],
-            "status=%s reason=%s" % (res["status"], res["reason"])))
-
-        # C) 缺工具/环境失败注入：合成 guard 以 rc=2 退出 -> FAIL
-        tool_missing = os.path.join(tmp, "fake-tools",
-                                    "tool_missing_guard.py")
-        _write_text(tool_missing,
-                    "import sys\n"
-                    "print('[fake] ERROR: 未找到 clang-query/pmd（环境失败）')\n"
-                    "sys.exit(2)\n")
-        res = evaluate_gate(_fake_gate_spec("缺工具注入", tool_missing), tmp, tmp)
-        checks.append((
-            "缺工具/环境失败必须判 FAIL",
-            res["status"] == "FAIL" and res["rc"] == 2,
-            "status=%s rc=%s reason=%s"
-            % (res["status"], res["rc"], res["reason"])))
-
-        # D) 未覆盖平台注入：rc=0 但输出「未覆盖平台规则：1」-> FAIL
-        uncovered_gate = os.path.join(tmp, "uncovered_guard.py")
-        _write_text(uncovered_gate,
-                    "print('SUMMARY violations=0')\n"
-                    "print('GATE PASS: 0 violation(s)')\n"
-                    "print('未覆盖平台规则：1')\n"
-                    "raise SystemExit(0)\n")
-        res = evaluate_gate(_fake_gate_spec("未覆盖注入", uncovered_gate),
-                            tmp, tmp)
-        checks.append((
-            "未覆盖平台即使退出 0 也必须 FAIL",
-            res["status"] == "FAIL" and res["uncovered"] == 1,
-            "status=%s uncovered=%s reason=%s"
-            % (res["status"], res["uncovered"], res["reason"])))
-
-        # E) 无 PASS 证据注入：rc=0 但输出无统计/无 PASS 摘要 -> FAIL
-        silent_gate = os.path.join(tmp, "silent_guard.py")
-        _write_text(silent_gate, "raise SystemExit(0)\n")
-        res = evaluate_gate(_fake_gate_spec("无证据注入", silent_gate), tmp, tmp)
-        checks.append((
-            "退出 0 但无 PASS 证据必须 FAIL",
-            res["status"] == "FAIL",
-            "status=%s reason=%s" % (res["status"], res["reason"])))
-
-        # F) config_check PASS 注入：同步完成后必须能识别为 PASS（不永久红）
-        pass_gate = os.path.join(tmp, "config_pass_guard.py")
-        _write_text(pass_gate,
-                    "print('[config_check] PASS：6878 项检查；18 模块 / 158 头；"
-                    "放行机制已全部拆除')\n"
-                    "raise SystemExit(0)\n")
-        pass_spec = {
-            "name": "config_check(PASS注入)",
-            "script": pass_gate,
-            "repo_kind": "root",
-            "gate_args": ["--gate"],
-            "selftest_args": None,
-            "parser": parse_config_check,
-            "required": False,
-            "auto": True,
-        }
-        res = evaluate_gate(pass_spec, tmp, tmp)
-        checks.append((
-            "config_check PASS 输出必须识别为 PASS",
-            res["status"] == "PASS",
-            "status=%s reason=%s" % (res["status"], res["reason"])))
-
-        # G) 无放行参数：--allow/--baseline/--skip/--waiver/--exempt 必须被拒绝
-        checks.append((
-            "无 allow/baseline/skip 放行参数",
-            _rejects_forbidden_args(), "放行参数未被 argparse 拒绝"))
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-    print("")
-    print("=" * 72)
-    print("运行器零容忍负向自检（失败注入；任一项被当 PASS => 总 rc=1）")
-    failed = 0
-    for name, ok, detail in checks:
-        print("  %-42s %s" % (name, "PASS" if ok else "FAIL"))
-        if not ok:
-            failed += 1
-            print("     %s" % detail)
-    print("  合计：PASS %d / FAIL %d" % (len(checks) - failed, failed))
-    return checks
-
-
-# ---------------------------------------------------------------------------
-# 输出 / 汇总
-# ---------------------------------------------------------------------------
-def format_parts(parts):
-    if not parts:
-        return ""
-    return "，".join("%s %s" % (label, ("?" if value is None else value))
-                    for label, value in parts)
-
-
-def print_gate_block(spec, result, index, total):
-    print("")
-    print("-" * 72)
-    print("[%d/%d] %s%s" % (index, total, result["name"],
-                           "（自动纳入）" if result["auto"] else ""))
-    print("  命令：%s" % result["cmd"])
-    status = result["status"]
-    detail = format_parts(result["parts"])
-    line = "  状态：%s" % status
-    if detail:
-        line += "  （%s）" % detail
-    line += "  rc=%s  耗时 %ss" % (result["rc"], result["seconds"])
-    print(line)
-    if status != "PASS":
-        print("  原因：%s" % result["reason"])
-    print("  --- 门禁真实输出 ---")
-    for line in (result["output"] or "(无输出)").splitlines():
-        print("  " + line)
-    print("  --- 输出结束 ---")
-
-
-def execute_all(specs, src_root, repo_root, mode):
-    results = []
-    total = len(specs)
-    for i, spec in enumerate(specs, 1):
-        if mode == "selftest" and not spec.get("selftest_args"):
-            print("")
-            print("-" * 72)
-            print("[%d/%d] %s" % (i, total, spec["name"]))
-            print("  状态：N/A（该门禁未提供 --selftest 接口，不参与自检聚合；"
-                  "N/A 不计 PASS，配置类失败路径由运行器负向自检覆盖）")
             results.append({
                 "name": spec["name"],
                 "script": os.path.relpath(
                     os.path.join(src_root, spec["script"]), repo_root),
                 "auto": bool(spec.get("auto")),
-                "status": "N/A",
-                "reason": "无 --selftest 接口",
+                "status": "FAIL",
+                "reason": "未提供 --selftest 接口（无法确认，按 FAIL 处理）",
                 "rc": None,
                 "violations": None,
                 "parts": [],
@@ -693,18 +337,17 @@ def summarize(results, mode, extras, notes, runner_checks=None):
         stats = format_parts(result["parts"]) if mode != "selftest" else ""
         print("  %-22s %-5s %-22s %s" % (
             result["name"], result["status"], stats,
-            "" if result["status"] in ("PASS", "N/A") else result["reason"]))
+            "" if result["status"] == "PASS" else result["reason"]))
     if mode != "selftest":
         for note in notes:
             print("  说明：%s" % note)
         if extras:
             print("  自动纳入：%s" % "、".join(e["name"] for e in extras))
     parsed = [r for r in results if r["violations"] is not None]
-    unknown = [r for r in results if r["status"] != "N/A"
-               and r["violations"] is None and mode != "selftest"]
+    unknown = [r for r in results if r["violations"] is None
+               and mode != "selftest"]
     fail_count = len([r for r in results if r["status"] == "FAIL"])
     pass_count = len([r for r in results if r["status"] == "PASS"])
-    na_count = len([r for r in results if r["status"] == "N/A"])
     if mode == "selftest":
         checks = list(runner_checks or [])
         check_failed = [c for c in checks if not c[1]]
