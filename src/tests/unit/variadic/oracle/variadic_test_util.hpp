@@ -24,23 +24,27 @@ namespace vtest
 {
 
 // ---- 最小 is_same（编译期常量） ----
+/* 老 GCC（4.4.7）的 SFINAE 缺陷：类模板内的匿名枚举直接传给 EXPECT_TRUE 时，
+ * gtest 的 AssertionResult 模板构造会被隐式转换探测误禁用（报
+ * "no matching function ... <anonymous enum>"）。改用 static const int 编译期
+ * 常量（头内 out-of-line 定义；C++98 合法），语义不变。 */
 template <typename A, typename B>
 struct same
 {
-  enum
-  {
-    value = false
-  };
+  static const int value = 0;
 };
 
 template <typename A>
 struct same<A, A>
 {
-  enum
-  {
-    value = true
-  };
+  static const int value = 1;
 };
+
+template <typename A, typename B>
+const int same<A, B>::value;
+
+template <typename A>
+const int same<A, A>::value;
 
 // ---- N 个 int 的类型表：all_ints<0> = null_type ----
 template <int _N>

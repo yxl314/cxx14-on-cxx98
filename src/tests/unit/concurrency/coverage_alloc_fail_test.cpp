@@ -14,11 +14,36 @@
 static long g_allocs = 0;
 static long g_fail_at = -1;
 
-/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里） */
-void *operator new(std::size_t n)
+/* C++98 / 老 g++ 兼容的原子计数（本 TU 是 C++98 口径）：
+ *   GCC >= 4.7：__atomic_* 内建（__ATOMIC_SEQ_CST 存在）；
+ *   老 GCC/Clang（含 centos6 g++ 4.4.7）：退化为 __sync_*（GCC 4.1+）；
+ *   其它编译器（MSVC）：普通读写（本 TU 只在 GCC/Clang 的 el6/本机矩阵跑）。 */
+/* 注意：不能按 `defined(__ATOMIC_SEQ_CST)` 探测——cxx14 自己的
+ * detail/platform/support/pre47_compat.hpp 会为老编译器补齐 __ATOMIC_* 宏
+ * （供 ext_shim 的 __atomic_* 包装用），老 g++4.4 上宏存在但内建函数不存在。
+ * 因此按编译器版本判断：GCC >= 4.7 / Clang 用 __atomic_*，更老的用 __sync_*。 */
+#if defined(__clang__) || \
+    (defined(__GNUC__) && (__GNUC__ > 4 || \
+     (__GNUC__ == 4 && __GNUC_MINOR__ >= 7)))
+# define CC_ATOMIC_ADD(p, v) __atomic_add_fetch((p), (v), __ATOMIC_SEQ_CST)
+# define CC_ATOMIC_LOAD(p)   __atomic_load_n((p), __ATOMIC_SEQ_CST)
+# define CC_ATOMIC_STORE(p, v) __atomic_store_n((p), (v), __ATOMIC_SEQ_CST)
+#elif defined(__GNUC__) || defined(__clang__)
+# define CC_ATOMIC_ADD(p, v) __sync_add_and_fetch((p), (v))
+# define CC_ATOMIC_LOAD(p)   __sync_val_compare_and_swap((p), 0L, 0L)
+# define CC_ATOMIC_STORE(p, v) __sync_lock_test_and_set((p), (v))
+#else
+# define CC_ATOMIC_ADD(p, v) (*(p) = *(p) + (v))
+# define CC_ATOMIC_LOAD(p)   (*(p))
+# define CC_ATOMIC_STORE(p, v) (*(p) = (v))
+#endif
+
+/* 全局 operator new/delete 计数（本 TU 单独成二进制，gtest 运行时也走这里）。
+ * C++98 的替换函数必须与 <new> 中的声明同异常规格：throw(std::bad_alloc)。 */
+void *operator new(std::size_t n) throw(std::bad_alloc)
 {
-  long seq = __atomic_add_fetch(&g_allocs, 1, __ATOMIC_SEQ_CST);
-  if (seq == __atomic_load_n(&g_fail_at, __ATOMIC_SEQ_CST))
+  long seq = CC_ATOMIC_ADD(&g_allocs, 1);
+  if (seq == CC_ATOMIC_LOAD(&g_fail_at))
     throw std::bad_alloc();
   void *p = std::malloc(n ? n : 1);
   if (!p)
@@ -31,10 +56,10 @@ void operator delete(void *p) throw()
   std::free(p);
 }
 
-void *operator new[](std::size_t n)
+void *operator new[](std::size_t n) throw(std::bad_alloc)
 {
-  long seq = __atomic_add_fetch(&g_allocs, 1, __ATOMIC_SEQ_CST);
-  if (seq == __atomic_load_n(&g_fail_at, __ATOMIC_SEQ_CST))
+  long seq = CC_ATOMIC_ADD(&g_allocs, 1);
+  if (seq == CC_ATOMIC_LOAD(&g_fail_at))
     throw std::bad_alloc();
   void *p = std::malloc(n ? n : 1);
   if (!p)
@@ -57,8 +82,8 @@ void inject_alloc_failures()
 {
   for (int i = 1; i <= 24; ++i)
     {
-      long base = __atomic_load_n(&g_allocs, __ATOMIC_SEQ_CST);
-      __atomic_store_n(&g_fail_at, base + i, __ATOMIC_SEQ_CST);
+      long base = CC_ATOMIC_LOAD(&g_allocs);
+      CC_ATOMIC_STORE(&g_fail_at, base + i);
       bool threw = false;
       try
         {
@@ -68,11 +93,11 @@ void inject_alloc_failures()
         {
           threw = true;
         }
-      __atomic_store_n(&g_fail_at, -1L, __ATOMIC_SEQ_CST);
+      CC_ATOMIC_STORE(&g_fail_at, -1L);
       if (!threw)
         break; /* 操作分配点少于 i：已全部覆盖 */
     }
-  __atomic_store_n(&g_fail_at, -1L, __ATOMIC_SEQ_CST);
+  CC_ATOMIC_STORE(&g_fail_at, -1L);
 }
 
 struct PromiseIntOp

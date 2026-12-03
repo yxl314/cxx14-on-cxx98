@@ -1,6 +1,11 @@
 #ifndef _CXX14_CONTAINER_HPP
 #define _CXX14_CONTAINER_HPP 1
 
+/* BUG-CXX14-003 修复（task-127）：libstdc++ 词汇宏窗口。聚合头 include 前
+ * 诸宏状态由本头 push，末尾经对称 end 头 pop 恢复（libc++/MSVC 宿主不再
+ * 永久泄漏 __try/__glibcxx_* 等宏；GNU 宿主窗口内行为不变）。 */
+#include <cxx14/container/detail/cxx98_vocab_begin_include.hpp>
+
 // ===========================================================================
 // cxx14/container/container.hpp —— 容器模块聚合头
 //
@@ -86,4 +91,7 @@ using detail::container::_Hash_impl;
 } // namespace container
 } // namespace cxx14
 
+
+/* BUG-CXX14-003：恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
+#include <cxx14/container/detail/cxx98_vocab_end_include.hpp>
 #endif // _CXX14_CONTAINER_HPP

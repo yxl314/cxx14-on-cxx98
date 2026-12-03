@@ -1,5 +1,3 @@
-#ifndef _CXX14_DETAIL_CXX98_VOCAB_HPP
-#define _CXX14_DETAIL_CXX98_VOCAB_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/cxx98_vocab.hpp —— GCC 词汇兼容宏（C++98 标准库中立）
@@ -36,6 +34,12 @@
 // `#pragma GCC system_header`（GCC/Clang 均支持；GCC 4.4 也支持），把告警
 // 限制在本文件内（与 detail/ext_shim_variadic.hpp 同一手法）。
 // ===========================================================================
+//
+// 故意**没有 include guard**（BUG-CXX14-003 修复，task-127）：本头是「词汇宏
+// 窗口负载头」——公开模块聚合头窗口（cxx98_vocab_begin/end.hpp）内每次都需要
+// 按窗口重放 `#ifndef` 补齐逻辑（同一手法见 ext_shim_end.hpp / debug_pedassert.hpp）。
+// 每次重放都只补宿主未定义的宏，不会覆盖宿主定义；窗口结束后由 begin/end 配对
+// 恢复（GNU 宿主由 libstdc++ 自身永久提供这些宏，窗口不启用、行为不变）。
 
 #include <cstddef>
 
@@ -156,5 +160,3 @@ CXX14_SYSTEM_HEADER
 #ifndef __glibcxx_requires_sequence
 # define __glibcxx_requires_sequence(...)
 #endif
-
-#endif // _CXX14_DETAIL_CXX98_VOCAB_HPP

@@ -217,8 +217,15 @@ int ThrowingCtor::attempts = 0;
 } // namespace
 
 // 全局 operator new/delete 替换（仅注入用；flag 关闭时等价 malloc/free）。
-void *operator new(std::size_t __n) { return injected_alloc(__n); }
-void *operator new[](std::size_t __n) { return injected_alloc(__n); }
+/* C++98 的替换函数必须与 <new> 声明同异常规格（g++4.4 硬错，现代 GCC/Clang 宽松）。 */
+void *operator new(std::size_t __n) throw(std::bad_alloc)
+{
+  return injected_alloc(__n);
+}
+void *operator new[](std::size_t __n) throw(std::bad_alloc)
+{
+  return injected_alloc(__n);
+}
 void operator delete(void *__p) throw() { injected_free(__p); }
 void operator delete[](void *__p) throw() { injected_free(__p); }
 

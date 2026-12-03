@@ -775,6 +775,8 @@ namespace
 
 struct throwing_target
 {
+  /* C++98：const 对象必须有用户提供的默认构造（否则 g++4.4 报 uninitialized const）。 */
+  throwing_target() {}
   int boom0() { throw 1; }
   int boom1(int) { throw 1; }
   int boom2(int, int) { throw 1; }

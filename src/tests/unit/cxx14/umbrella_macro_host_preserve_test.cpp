@@ -28,6 +28,23 @@ static const char *const umb_before_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_before_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_before_assert = CXX14_UMB_STR(__glibcxx_assert(false));
 static const char *const umb_before_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+/* BUG-CXX14-003 回归快照（task-127）：cxx98_vocab 自备的 libstdc++ 词汇宏
+ * （GNU 宿主由 libstdc++ 提供；libc++/MSVC 宿主原本不存在，伞头 include 后
+ * 必须恢复原状，不得泄漏本库定义）。 */
+static const char *const umb_before_vocab_throw_again =
+    CXX14_UMB_STR(__throw_exception_again);
+static const char *const umb_before_vocab_class_requires =
+    CXX14_UMB_STR(__glibcxx_class_requires(a, b));
+static const char *const umb_before_vocab_function_requires =
+    CXX14_UMB_STR(__glibcxx_function_requires(a, b));
+static const char *const umb_before_vocab_valid_range =
+    CXX14_UMB_STR(__glibcxx_requires_valid_range(a, b));
+static const char *const umb_before_vocab_nonempty =
+    CXX14_UMB_STR(__glibcxx_requires_nonempty());
+#if !defined(_MSC_VER)
+static const char *const umb_before_vocab_try = CXX14_UMB_STR(__try);
+static const char *const umb_before_vocab_catch = CXX14_UMB_STR(__catch(0));
+#endif
 #if !defined(_MSC_VER)
 /* MSVC 的关键字宏快照不可用（<xkeycheck.h>；D 类平台边界，见契约 §7） */
 static const char *const umb_before_keyword_noexcept = CXX14_UMB_STR(noexcept);
@@ -44,6 +61,20 @@ static const char *const umb_after_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_after_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_after_assert = CXX14_UMB_STR(__glibcxx_assert(false));
 static const char *const umb_after_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+static const char *const umb_after_vocab_throw_again =
+    CXX14_UMB_STR(__throw_exception_again);
+static const char *const umb_after_vocab_class_requires =
+    CXX14_UMB_STR(__glibcxx_class_requires(a, b));
+static const char *const umb_after_vocab_function_requires =
+    CXX14_UMB_STR(__glibcxx_function_requires(a, b));
+static const char *const umb_after_vocab_valid_range =
+    CXX14_UMB_STR(__glibcxx_requires_valid_range(a, b));
+static const char *const umb_after_vocab_nonempty =
+    CXX14_UMB_STR(__glibcxx_requires_nonempty());
+#if !defined(_MSC_VER)
+static const char *const umb_after_vocab_try = CXX14_UMB_STR(__try);
+static const char *const umb_after_vocab_catch = CXX14_UMB_STR(__catch(0));
+#endif
 #if !defined(_MSC_VER)
 static const char *const umb_after_keyword_noexcept = CXX14_UMB_STR(noexcept);
 static const char *const umb_after_keyword_constexpr = CXX14_UMB_STR(constexpr);
@@ -108,6 +139,30 @@ TEST(UmbrellaMacroHostPreserve, HostAssertMacroNotClobbered)
 #endif
 }
 #endif /* !_MSC_VER：MSVC 无 libstdc++ 宿主断言宏 */
+
+/* BUG-CXX14-003 回归锁（task-127）：cxx98_vocab 自备的整套 libstdc++ 词汇宏
+ * 不得在伞头 include 后泄漏 —— 非 GNU 宿主上它们原本未定义，伞头结束后必须
+ * 仍是未定义 token（修复前 libc++/MSVC 上 __glibcxx_assert 等被永久定义）。
+ *
+ * 平台分档：libstdc++ 宿主（__GLIBCXX__）上这些宏本就是宿主词汇（release 构建
+ * 会由 <debug/assertions.h> 等定义、且本库修复前就对缺失项永久补齐）——本任务
+ * 契约明确「GNU 宿主行为不变」，故该宿主不做“必须不存在”断言（其宏形态/语义
+ * 由上面的 HostAssertMacroNotClobbered 与 -D_GLIBCXX_ASSERTIONS 行为回归覆盖）。 */
+#if !defined(__GLIBCXX__)
+TEST(UmbrellaMacroHostPreserve, HostVocabMacrosNotIntroduced)
+{
+	EXPECT_STREQ(umb_before_vocab_throw_again, umb_after_vocab_throw_again);
+	EXPECT_STREQ(umb_before_vocab_class_requires, umb_after_vocab_class_requires);
+	EXPECT_STREQ(umb_before_vocab_function_requires,
+	             umb_after_vocab_function_requires);
+	EXPECT_STREQ(umb_before_vocab_valid_range, umb_after_vocab_valid_range);
+	EXPECT_STREQ(umb_before_vocab_nonempty, umb_after_vocab_nonempty);
+#if !defined(_MSC_VER)
+	EXPECT_STREQ(umb_before_vocab_try, umb_after_vocab_try);
+	EXPECT_STREQ(umb_before_vocab_catch, umb_after_vocab_catch);
+#endif
+}
+#endif /* !__GLIBCXX__ */
 
 #if defined(__GLIBCXX__) && defined(__glibcxx_assert)
 /* BUG-CXX14-001 的**行为**回归：宿主断言在 include 伞头后仍然生效（中止进程）。

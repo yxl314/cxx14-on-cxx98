@@ -121,7 +121,7 @@ TEST(FunctionalBind, PlaceholdersAndArity)
   // C++98 边界：bind 结果的调用实参按左值引用接收（与 std 转发引用不同），
   // 下面所有调用实参都是具名左值。
   int __i0 = 1, __i1 = 2, __i2 = 3, __i3 = 4, __i4 = 5, __i5 = 6,
-      __i6 = 7, __i7 = 8, __i8 = 9;
+      __i6 = 7, __i7 = 8;
 
   // 9 档占位符各实例化一次（_1.._9）
   EXPECT_EQ(__v[0], cxx14::bind(&fntest::twice, ph::_1)(__v[0]) / 2);

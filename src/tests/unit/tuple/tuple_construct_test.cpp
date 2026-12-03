@@ -108,6 +108,7 @@ TEST(TupleConstruct, DefaultAndElementwiseArities)
 {
   // 0 元
   cxx14::tuple<> t0;
+  (void)t0;
   EXPECT_TRUE((cxx14::tuple_size<cxx14::tuple<> >::value == 0));
 
   // 1~8 元逐元素构造（explicit + 值正确）

@@ -66,13 +66,85 @@ def _discover_tests(repo):
     return sorted(tests)
 
 
-def compile_and_run_tests(repo, cxx, jobs, outdir):
-    """编译并运行新布局 gtest 用例；返回 (结果列表, 警告总行数)。"""
+def _stdref_for(test_path):
+    """按 CMake 命名约定返回要链接的 std:: 参考侧 TU（无则 None）。
+
+    约定（src/CMakeLists.txt cxx14_add_gtest_test）：
+        <dir>/<name>_test.cpp  +  <dir>/oracle/<name>_stdref.cpp
+    参考侧用 -std=c++14 编译（el6 上 g++4.4.7 编不了，需 --stdref-cxx / g++-9）。
+    """
+    tdir = os.path.dirname(test_path)
+    base = os.path.basename(test_path)[:-len("_test.cpp")]
+    cand = os.path.join(tdir, "oracle", base + "_stdref.cpp")
+    return cand if os.path.isfile(cand) else None
+
+
+def _detect_cxx14(candidates, outdir):
+    """探测可用的 C++14 编译器（无则 None → 参考侧 SKIP，登记环境限制）。"""
+    probe_src = os.path.join(outdir, "cxx14_probe.cpp")
+    probe_bin = os.path.join(outdir, "cxx14_probe.bin")
+    with open(probe_src, "w") as f:
+        f.write("#include <tuple>\n#include <vector>\n"
+                "int main() { std::tuple<int> t(1); (void)t; return 0; }\n")
+    for cand in candidates:
+        if not cand:
+            continue
+        rc, _out = _run([cand, "-std=c++14", "-O0", probe_src, "-o", probe_bin],
+                        outdir, 120)
+        if rc == 0:
+            return cand
+    return None
+
+
+def _extra_runtime_libdirs():
+    """返回额外运行时库目录（如 centos6 devtoolset-9 的新 libstdc++.so.6）。
+
+    stdref 用 g++-9 编译时，测试二进制链接的是 g++-9 的新 libstdc++；若系统默认
+    libstdc++ 较老（centos6 系统库是 GCC 4.4 的），运行时需要把 g++-9 的运行时库
+    目录加入 LD_LIBRARY_PATH（否则报 GLIBCXX_3.4.xx not found）。
+    """
+    dirs = []
+    for pat in ("/opt/rh/*/root/usr/lib64", "/opt/rh/*/root/usr/lib",
+                "/opt/rh/*/root/usr/lib/gcc/*/*"):
+        for d in sorted(glob.glob(pat)):
+            if glob.glob(os.path.join(d, "libstdc++.so.6*")):
+                dirs.append(d)
+    return dirs
+
+
+def _run_env(extra_dirs):
+    if not extra_dirs:
+        return None
+    env = dict(os.environ)
+    cur = env.get("LD_LIBRARY_PATH", "")
+    env["LD_LIBRARY_PATH"] = ":".join(extra_dirs + ([cur] if cur else []))
+    return env
+
+
+def _write_log(outdir, name, suffix, text):
+    logdir = os.path.join(outdir, "logs")
+    if not os.path.isdir(logdir):
+        os.makedirs(logdir)
+    with open(os.path.join(logdir, name + suffix), "w") as f:
+        f.write(text or "")
+
+
+def compile_and_run_tests(repo, cxx, jobs, outdir, stdref_cxx=None):
+    """编译并运行新布局 gtest 用例；返回 (结果列表, 警告行列表)。
+
+    与 CMake cxx14_add_gtest_test 口径对齐：
+      * 发现 tests/unit|integration/**/*_test.cpp（排除 *_cxx14_diff*）；
+      * tests/<m>/oracle/ 存在 → 加入被测 TU include 路径（helper/cases 头）；
+      * <name>_test.cpp + oracle/<name>_stdref.cpp 成对 → 用 C++14 编译器
+        （--stdref-cxx，el6 默认探测 g++-9）编译参考侧并链接进被测 TU；
+      * 无 C++14 编译器 → 参考侧 SKIP（与 CMake 老环境口径一致，登记环境限制）。
+    """
     inc = os.path.join(repo, "src", "include")
     gtest_dir = os.path.join(repo, "src", "third_party", "googletest")
     gtest_inc = os.path.join(gtest_dir, "include")
     tests = _discover_tests(repo)
-    print("== 自测 TU：%d 个（编译器 %s，gtest 1.8.1）" % (len(tests), cxx))
+    print("== 自测 TU：%d 个（编译器 %s，gtest 1.8.1；stdref 编译器 %s）"
+          % (len(tests), cxx, stdref_cxx or "SKIP"))
 
     if os.path.isdir(outdir):
         shutil.rmtree(outdir)
@@ -81,7 +153,6 @@ def compile_and_run_tests(repo, cxx, jobs, outdir):
     lib_obj = os.path.join(outdir, "libs.o")
     gtest_obj = os.path.join(outdir, "gtest-all.o")
     gtest_main_obj = os.path.join(outdir, "gtest_main.o")
-    results, warnings = [], []
     # 先编译依赖静态库（libs.cpp + gtest 1.8.1）；gtest 自身用 -w 静默老版本
     # 在 C++98 下的 anonymous variadic macro 等第三方告警。
     for src, obj, extra, label in [
@@ -97,32 +168,77 @@ def compile_and_run_tests(repo, cxx, jobs, outdir):
             print("  依赖 TU %s 编译失败：\n%s" % (label, out[:2000]))
             return [{"name": label, "status": "BUILD-FAIL", "detail": out[:500]}], [out]
 
+    results, warnings = [], []
     for t in tests:
         rel = os.path.relpath(t, os.path.join(repo, "src", "tests"))
         name = rel.replace(os.sep, "_")[:-4]
         obj = os.path.join(outdir, name + ".o")
         exe = os.path.join(outdir, name)
-        # gtest 头按系统头引入，避免把第三方头告警算进项目 0-warning 口径。
-        rc, out = _run([cxx] + FLAGS + ["-I", inc, "-isystem", gtest_inc,
-                                         "-c", t, "-o", obj],
-                       repo, TIMEOUT_CC)
-        warn_lines = [ln for ln in out.splitlines()
-                      if "warning:" in ln or "error:" in ln]
-        if rc != 0:
-            status, detail = "BUILD-FAIL", out[:1500]
-        else:
-            rc, out = _run([cxx, "-pthread", obj, lib_obj, gtest_obj,
-                            gtest_main_obj, "-o", exe], repo, TIMEOUT_CC)
-            if rc != 0:
-                status, detail = "LINK-FAIL", out[:1500]
+        tdir = os.path.dirname(t)
+        oracle_dir = os.path.join(tdir, "oracle")
+        tinc = ["-I", oracle_dir] if os.path.isdir(oracle_dir) else []
+        stdref = _stdref_for(t)
+        stdref_obj = None
+        status = None
+        detail = ""
+        out = ""
+        # ---- 双标准差分参考侧（C++14；el6 主编译器不支持时 SKIP）----
+        if stdref is not None:
+            if not stdref_cxx:
+                print("  %-34s SKIP  oracle 参考侧（无 C++14 编译器，登记环境限制）"
+                      % name)
             else:
-                rc, out = _run([exe], repo, TIMEOUT_RUN)
-                status = "PASS" if rc == 0 else "RUN-FAIL"
-                detail = "" if rc == 0 else out[-1500:]
-        if warn_lines:
-            warnings.extend(warn_lines)
+                stdref_obj = os.path.join(outdir, name + "_stdref.o")
+                rc, out = _run([stdref_cxx, "-std=c++14", "-O2", "-Wall",
+                                "-Wextra", "-pedantic", "-I", oracle_dir,
+                                "-c", stdref, "-o", stdref_obj], repo, TIMEOUT_CC)
+                _write_log(outdir, name, ".stdref.log", out)
+                if rc != 0:
+                    status = "BUILD-FAIL"
+                    detail = ("stdref 参考侧编译失败（%s）：\n%s"
+                              % (os.path.basename(stdref), out[:1500]))
+        # ---- 被测 TU（C++98）----
+        if status is None:
+            rc, out = _run([cxx] + FLAGS + ["-I", inc] + tinc +
+                           ["-isystem", gtest_inc, "-c", t, "-o", obj],
+                           repo, TIMEOUT_CC)
+            warn_lines = [ln for ln in out.splitlines() if "warning:" in ln]
+            if rc != 0:
+                status, detail = "BUILD-FAIL", out[:1500]
+            else:
+                # 参考侧若是另一个（更新的）编译器编的，用它来链接：
+                # 老系统 libstdc++ 缺参考侧需要的符号（如 _M_hook /
+                # __throw_out_of_range_fmt / future_category），必须链新运行时。
+                link_cxx = stdref_cxx if (stdref_obj and stdref_cxx) else cxx
+                link = [link_cxx, "-pthread", obj, lib_obj, gtest_obj,
+                        gtest_main_obj]
+                if link_cxx != cxx:
+                    # 混合编译器：系统运行库可能是老 libstdc++（centos6 是
+                    # GCC4.4），新头文件+旧运行时会破坏异常/静态初始化 ABI
+                    # （实测 error 模块 SIGSEGV/terminate），静态链入新
+                    # libstdc++.a 使整二进制运行时一致。
+                    link.append("-static-libstdc++")
+                if stdref_obj:
+                    link.append(stdref_obj)
+                link += ["-o", exe]
+                rc, out = _run(link, repo, TIMEOUT_CC)
+                if rc != 0:
+                    status, detail = "LINK-FAIL", out[:1500]
+                else:
+                    rc, out = _run([exe], repo, TIMEOUT_RUN)
+                    status = "PASS" if rc == 0 else "RUN-FAIL"
+                    detail = "" if rc == 0 else out[-1500:]
+            if warn_lines:
+                warnings.extend(["%s: %s" % (name, ln) for ln in warn_lines])
+        else:
+            warn_lines = [ln for ln in out.splitlines() if "warning:" in ln]
+            if warn_lines:
+                warnings.extend(["%s(stdref): %s" % (name, ln) for ln in warn_lines])
+        if status != "PASS":
+            _write_log(outdir, name, ".error.log", detail or out)
         results.append({"name": name, "status": status,
-                        "warnings": len(warn_lines), "detail": detail})
+                        "warnings": len(warn_lines) if status is not None else 0,
+                        "detail": detail})
         mark = {"PASS": "PASS", "BUILD-FAIL": "BUILD-FAIL",
                 "LINK-FAIL": "LINK-FAIL", "RUN-FAIL": "RUN-FAIL"}[status]
         print("  %-34s %-11s%s" % (name, mark,
@@ -153,6 +269,9 @@ def main():
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--json", default="", help="可选：结果写 JSON")
     ap.add_argument("--out", default="", help="构建输出目录（默认 /tmp/el6-ci-<cc>）")
+    ap.add_argument("--stdref-cxx", default="",
+                    help="oracle C++14 参考侧编译器（默认自动探测：--cxx、"
+                         "g++-9、/usr/local/bin/g++-9、g++-11、g++-14）")
     ap.add_argument("--define", action="append", default=[],
                     help="额外编译宏（可重复，如 -DCXX14_ABI_GNU_HOST_EP=0）；"
                          "用于旧 libstdc++ ABI 等平台差异")
@@ -166,7 +285,15 @@ def main():
 
     global FLAGS
     FLAGS = FLAGS + ["-D" + d for d in args.define]
-    results, warnings = compile_and_run_tests(repo, args.cxx, args.jobs, outdir)
+    if not os.path.isdir(outdir):
+        os.makedirs(outdir)
+    candidates = ([args.stdref_cxx] if args.stdref_cxx else
+                  [args.cxx, "g++-9", "/usr/local/bin/g++-9", "g++-11",
+                   "g++-14"])
+    stdref_cxx = _detect_cxx14([c for c in candidates if c], outdir)
+    report["stdref_cxx"] = stdref_cxx
+    results, warnings = compile_and_run_tests(repo, args.cxx, args.jobs, outdir,
+                                              stdref_cxx)
     report["tests"] = results
     report["warnings"] = warnings
     bad = [r for r in results if r["status"] != "PASS"]

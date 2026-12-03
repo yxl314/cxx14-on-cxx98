@@ -19,6 +19,14 @@ struct Hash
   }
 };
 
+/* 老 g++4.4 在局部声明/初始化列表里把 `Hash()()` 解析成"函数返回函数类型"，
+ * 用命名辅助函数表达同一语义。 */
+inline int self_hash_stable()
+{
+  Hash h;
+  return h();
+}
+
 #define CC_CASE(name, expr) { #name, (int)(expr) },
 static const Cxx14OracleCase local_cases[] = {
   CC_CASE(default_eq, cxx14::thread::id() == cxx14::thread::id())
@@ -28,7 +36,7 @@ static const Cxx14OracleCase local_cases[] = {
   CC_CASE(default_gt, cxx14::thread::id() > cxx14::thread::id())
   CC_CASE(default_ge, cxx14::thread::id() >= cxx14::thread::id())
   CC_CASE(self_eq, cxx14::this_thread::get_id() == cxx14::this_thread::get_id())
-  CC_CASE(self_hash_stable, Hash()())
+  CC_CASE(self_hash_stable, self_hash_stable())
   CC_CASE(self_not_default,
           cxx14::this_thread::get_id() != cxx14::thread::id())
   CC_CASE(self_lt_self,

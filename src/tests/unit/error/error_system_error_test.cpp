@@ -314,7 +314,7 @@ class OverrideCategory : public cxx14::error_category
 {
  public:
 	virtual const char *name() const throw() { return "override"; }
-	virtual cxx14::string message(int __i) const { return "override"; }
+	virtual cxx14::string message(int) const { return "override"; }
 	virtual cxx14::error_condition default_error_condition(int __i) const throw()
 	{
 		if (__i == 5)

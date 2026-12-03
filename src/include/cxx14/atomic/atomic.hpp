@@ -25,6 +25,11 @@
 #ifndef CXX14_ATOMIC_HPP
 #define CXX14_ATOMIC_HPP 1
 
+/* BUG-CXX14-003 修复（task-127）：libstdc++ 词汇宏窗口。聚合头 include 前
+ * 诸宏状态由本头 push，末尾经对称 end 头 pop 恢复（libc++/MSVC 宿主不再
+ * 永久泄漏 __try/__glibcxx_* 等宏；GNU 宿主窗口内行为不变）。 */
+#include <cxx14/atomic/detail/cxx98_vocab_begin_include.hpp>
+
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 atomic_base.h 的指针类型双关
 // （CXX14_ATOMIC_RAW_FETCH_ADD 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
 // 本身如此（其头作为系统头屏蔽该告警）。本移植头是用户头，故仅在 GCC < 4.6 上
@@ -2638,4 +2643,7 @@ using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
 # undef CXX14_ATOMIC_ASSERT_PUSHED
 #endif
 
+
+/* BUG-CXX14-003：恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
+#include <cxx14/atomic/detail/cxx98_vocab_end_include.hpp>
 #endif // CXX14_ATOMIC_HPP

@@ -173,41 +173,58 @@ struct BoomAlloc
     ::operator delete(p);
   }
   size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
-  /* C++98 无变参模板：0~8 元定长 construct 重载（与容器 emplace 0~8 元一致）。 */
-  void construct(pointer p) { ::new (static_cast<void*>(p)) T(); }
-  template <typename U> void construct(U* p) { ::new (static_cast<void*>(p)) U(); }
+  /* C++98 等价写法：库的 allocator_traits 用 0~8 元固定探测调用 construct，
+   * 测试代码不能写 C++11 变参模板（g++4.4 -std=c++98 直接报错）。 */
+  template <typename U>
+  void construct(U* p) { ::new (static_cast<void*>(p)) U(); }
   template <typename U, typename A1>
   void construct(U* p, const A1& a1)
-  { ::new (static_cast<void*>(p)) U(a1); }
+  {
+    ::new (static_cast<void*>(p)) U(a1);
+  }
   template <typename U, typename A1, typename A2>
   void construct(U* p, const A1& a1, const A2& a2)
-  { ::new (static_cast<void*>(p)) U(a1, a2); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2);
+  }
   template <typename U, typename A1, typename A2, typename A3>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3);
+  }
   template <typename U, typename A1, typename A2, typename A3, typename A4>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3, const A4& a4)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3, a4); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3, a4);
+  }
   template <typename U, typename A1, typename A2, typename A3, typename A4,
             typename A5>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3, const A4& a4,
                  const A5& a5)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5);
+  }
   template <typename U, typename A1, typename A2, typename A3, typename A4,
             typename A5, typename A6>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3, const A4& a4,
                  const A5& a5, const A6& a6)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6);
+  }
   template <typename U, typename A1, typename A2, typename A3, typename A4,
             typename A5, typename A6, typename A7>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3, const A4& a4,
                  const A5& a5, const A6& a6, const A7& a7)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6, a7); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6, a7);
+  }
   template <typename U, typename A1, typename A2, typename A3, typename A4,
             typename A5, typename A6, typename A7, typename A8>
   void construct(U* p, const A1& a1, const A2& a2, const A3& a3, const A4& a4,
                  const A5& a5, const A6& a6, const A7& a7, const A8& a8)
-  { ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6, a7, a8); }
+  {
+    ::new (static_cast<void*>(p)) U(a1, a2, a3, a4, a5, a6, a7, a8);
+  }
   template <typename U> void destroy(U* p) { p->~U(); }
 };
 
@@ -906,7 +923,8 @@ TEST(SequenceVectorExtra, emplace_back_zero_self_copies)
     // emplace_back 返回 void（C++14 口径）：编译期验证
     // （C++98 无 decltype；用函数指针类型断言）
     typedef void (cxx14::vector<Counted>::*EmplaceBack1)(const int&);
-    EmplaceBack1 f = &cxx14::vector<Counted>::template emplace_back<int>;
+    /* C++98：非依赖名无需 template 消歧义（该关键字在 C++98/老 g++ 会硬错） */
+    EmplaceBack1 f = &cxx14::vector<Counted>::emplace_back<int>;
     (void)f;
   }
   EXPECT_EQ(0, Counted::live);

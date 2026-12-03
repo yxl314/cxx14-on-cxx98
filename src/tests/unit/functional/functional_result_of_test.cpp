@@ -49,11 +49,14 @@ struct has_type
   template <typename _U>
   static char (&__test(...))[2];
 
-  enum
-  {
-    value = sizeof(__test<_Tp>(0)) == 1
-  };
+  /* 老 g++4.4：类模板内匿名枚举传给 EXPECT_TRUE/EXPECT_FALSE 会被 gtest 的
+   * 隐式转换探测误禁用；改用 static const bool 编译期常量（头内 out-of-line
+   * 定义，模板实例化弱符号不重复）。 */
+  static const bool value = sizeof(__test<_Tp>(0)) == 1;
 };
+
+template <typename _Tp>
+const bool has_type<_Tp>::value;
 
 struct with_result0
 {
