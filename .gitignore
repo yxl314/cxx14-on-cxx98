@@ -26,3 +26,16 @@ build/audit-*/
 # Python 缓存
 __pycache__/
 *.pyc
+
+# CMake 构建产物（build/ 已覆盖，但单独配置的目录常见这些）
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+Testing/
+*.d
+*.gcda
+*.gcno
+*.gcov
+coverage/
+*.log

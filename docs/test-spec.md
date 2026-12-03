@@ -152,6 +152,13 @@ STATIC 库并链接。
   所以 `--platform linux` 不会把 Windows/Mac 专属分支算进分母；
   `--platform` 只做合法性校验 + 其它平台专属文件排除（不手工解析 `#if`）。
 
+> **覆盖构建口径（v1.5，2026-12-03）**：`-DCXX14_ENABLE_COVERAGE=ON` 时
+> CMake **强制** `-O0 -g --coverage`（`c7a7d59`；`Release` 构建类型会被压平），
+> 历史 **-O3 覆盖率数字全部作废**；本仓库权威 -O0 基线见
+> [`reports/coverage-rebaseline-o0.md`](../../reports/coverage-rebaseline-o0.md)
+> （19 模块 13 PASS / 4 个真实缺口 + 562 条结构性例外登记，697→562 修剪口径）。
+> 当前 236 TU 的最终重基线以 task-138 验收报告为准（本文件只固定口径，不复制数字）。
+
 命令（Phase 0 骨架已接入 CMake）：
 
 ```bash
