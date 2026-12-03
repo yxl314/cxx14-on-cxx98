@@ -31,7 +31,7 @@
     "version": "clang 22.1.2",
     "cxx32": "clang++"
    },
-   "note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "style": "local",
    "root": "$REPO",
    "python": "python3",
@@ -396,7 +396,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc64-Debug --json $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.log > $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc64-Debug.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc64",
    "executor_tag": "ubuntu26-gcc64-Debug"
   },
@@ -427,7 +427,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc64-O1 --json $RESULTS/ubuntu26/ubuntu26-gcc64-O1.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc64-O1.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc64-O1.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc64-O1.log > $RESULTS/ubuntu26/ubuntu26-gcc64-O1.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc64-O1.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc64",
    "executor_tag": "ubuntu26-gcc64-O1"
   },
@@ -458,7 +458,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc64-O2 --json $RESULTS/ubuntu26/ubuntu26-gcc64-O2.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc64-O2.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc64-O2.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc64-O2.log > $RESULTS/ubuntu26/ubuntu26-gcc64-O2.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc64-O2.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc64",
    "executor_tag": "ubuntu26-gcc64-O2"
   },
@@ -489,7 +489,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc64-O3 --json $RESULTS/ubuntu26/ubuntu26-gcc64-O3.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc64-O3.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc64-O3.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc64-O3.log > $RESULTS/ubuntu26/ubuntu26-gcc64-O3.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc64-O3.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc64",
    "executor_tag": "ubuntu26-gcc64-O3"
   },
@@ -520,7 +520,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc32-Debug --opt Debug --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc32-Debug --json $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.log > $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc32-Debug.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc32",
    "executor_tag": "ubuntu26-gcc32-Debug"
   },
@@ -551,7 +551,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc32-O1 --opt O1 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc32-O1 --json $RESULTS/ubuntu26/ubuntu26-gcc32-O1.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc32-O1.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc32-O1.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc32-O1.log > $RESULTS/ubuntu26/ubuntu26-gcc32-O1.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc32-O1.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc32",
    "executor_tag": "ubuntu26-gcc32-O1"
   },
@@ -582,7 +582,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc32-O2 --opt O2 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc32-O2 --json $RESULTS/ubuntu26/ubuntu26-gcc32-O2.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc32-O2.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc32-O2.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc32-O2.log > $RESULTS/ubuntu26/ubuntu26-gcc32-O2.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc32-O2.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc32",
    "executor_tag": "ubuntu26-gcc32-O2"
   },
@@ -613,7 +613,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx g++ --label ubuntu26-gcc32-O3 --opt O3 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-gcc32-O3 --json $RESULTS/ubuntu26/ubuntu26-gcc32-O3.json --fail-log $RESULTS/ubuntu26/ubuntu26-gcc32-O3.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-gcc32-O3.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-gcc32-O3.log > $RESULTS/ubuntu26/ubuntu26-gcc32-O3.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-gcc32-O3.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "gcc32",
    "executor_tag": "ubuntu26-gcc32-O3"
   },
@@ -644,7 +644,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang64-Debug --json $RESULTS/ubuntu26/ubuntu26-clang64-Debug.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang64-Debug.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang64-Debug.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang64-Debug.log > $RESULTS/ubuntu26/ubuntu26-clang64-Debug.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang64-Debug.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang64",
    "executor_tag": "ubuntu26-clang64-Debug"
   },
@@ -675,7 +675,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang64-O1 --json $RESULTS/ubuntu26/ubuntu26-clang64-O1.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang64-O1.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang64-O1.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang64-O1.log > $RESULTS/ubuntu26/ubuntu26-clang64-O1.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang64-O1.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang64",
    "executor_tag": "ubuntu26-clang64-O1"
   },
@@ -706,7 +706,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang64-O2 --json $RESULTS/ubuntu26/ubuntu26-clang64-O2.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang64-O2.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang64-O2.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang64-O2.log > $RESULTS/ubuntu26/ubuntu26-clang64-O2.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang64-O2.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang64",
    "executor_tag": "ubuntu26-clang64-O2"
   },
@@ -737,7 +737,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang64-O3 --json $RESULTS/ubuntu26/ubuntu26-clang64-O3.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang64-O3.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang64-O3.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang64-O3.log > $RESULTS/ubuntu26/ubuntu26-clang64-O3.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang64-O3.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang64",
    "executor_tag": "ubuntu26-clang64-O3"
   },
@@ -768,7 +768,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang32-Debug --opt Debug --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang32-Debug --json $RESULTS/ubuntu26/ubuntu26-clang32-Debug.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang32-Debug.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang32-Debug.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang32-Debug.log > $RESULTS/ubuntu26/ubuntu26-clang32-Debug.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang32-Debug.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang32",
    "executor_tag": "ubuntu26-clang32-Debug"
   },
@@ -799,7 +799,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang32-O1 --opt O1 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang32-O1 --json $RESULTS/ubuntu26/ubuntu26-clang32-O1.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang32-O1.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang32-O1.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang32-O1.log > $RESULTS/ubuntu26/ubuntu26-clang32-O1.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang32-O1.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang32",
    "executor_tag": "ubuntu26-clang32-O1"
   },
@@ -830,7 +830,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang32-O2 --opt O2 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang32-O2 --json $RESULTS/ubuntu26/ubuntu26-clang32-O2.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang32-O2.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang32-O2.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang32-O2.log > $RESULTS/ubuntu26/ubuntu26-clang32-O2.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang32-O2.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang32",
    "executor_tag": "ubuntu26-clang32-O2"
   },
@@ -861,7 +861,7 @@
     "test": "cd $REPO && python3 tools/cross_matrix/run_group.py --repo $REPO --cxx clang++ --label ubuntu26-clang32-O3 --opt O3 --extra-flags \"-m32\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-ubuntu26-clang32-O3 --json $RESULTS/ubuntu26/ubuntu26-clang32-O3.json --fail-log $RESULTS/ubuntu26/ubuntu26-clang32-O3.fail.log 2>&1 | tee $RESULTS/ubuntu26/ubuntu26-clang32-O3.log",
     "collect": "grep -E 'RESULT pass=' $RESULTS/ubuntu26/ubuntu26-clang32-O3.log > $RESULTS/ubuntu26/ubuntu26-clang32-O3.summary.txt; test -s $RESULTS/ubuntu26/ubuntu26-clang32-O3.json"
    },
-   "host_note": "本机直跑（源码即 $REPO；--skip-stage 亦可用），不写 /tmp 大构建",
+   "host_note": "本机直跑（源码即 $REPO；无阶段跳过开关，未执行≠通过），不写 /tmp 大构建",
    "label": "clang32",
    "executor_tag": "ubuntu26-clang32-O3"
   },

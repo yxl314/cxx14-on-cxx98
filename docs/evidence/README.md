@@ -1,13 +1,32 @@
-# 门禁正向覆盖证据（Win32 / api_guard）
+# 门禁与静态审计证据（Win32 / 全模块编译）
 
-本目录是 task-104 的**证据**，不是放行/豁免入口；它证明 `api_guard`
-`win32_time_api` 规则不是空转，并保留未覆盖/缺工具时 FAIL 的输出。
+本目录是 task-104 / task-107 的**证据**，不是放行/豁免入口；它证明 `api_guard`
+`win32_time_api` 规则不是空转、全模块公开头可独立严格编译，并保留未覆盖/缺工具时
+FAIL 的输出。
 
 | 文件 | 内容 |
 |---|---|
 | `api_guard_selftest_win32_positive.log` | `python3 src/tools/api_guard.py --repo src --selftest` 完整输出；含 Win32 正向 fixture：公共模块 3 条 raw 调用违规、platform/win32 owner 3 条不误报、Linux 未覆盖与缺 clang-query 均 FAIL；15/15 PASS |
 | `api_guard_win32_fixture.log` | 独立 mingw-w64 头 + Windows target AST fixture 输出：`win32_time_api` 命中 6 / 违规 3 / owner 内 3 条 allowed |
 | `api_guard_win32_fixture.json` | 同一 fixture 的完整 JSON（`platform=windows`、`violations=3`、owner/violation 明细） |
+
+## 全模块公开头静态编译审计（task-107）
+
+- [`module_header_compile_audit.md`](module_header_compile_audit.md)：审计报告（19 个 TU，
+  严格 C++98 告警，g++/clang++，含 32 位语法检查）；
+- [`module_header_compile_audit.log`](module_header_compile_audit.log)：190/190 编译、
+  0 失败的完整结果；
+- [`module_header_compile_audit.json`](module_header_compile_audit.json)：逐 TU 的
+  compiler/arch/header/mode/rc/command/诊断明细；
+- [`module_header_compile_audit.py`](module_header_compile_audit.py)：可复现脚本
+  （只读仓库，不修改库代码）。
+
+```bash
+python3 docs/evidence/module_header_compile_audit.py --repo . \
+    --json docs/evidence/module_header_compile_audit.json \
+    --log docs/evidence/module_header_compile_audit.log
+# 期望 rc=0；"190/190 ... all compiles passed"
+```
 
 ## 复现
 

@@ -20,8 +20,12 @@
 #
 # 用法：
 #   tools/cross_matrix/drive_matrix.sh [--only HOSTS] [--opts "Debug O1 O2 O3"]
-#       [--jobs N] [--results DIR] [--exclude FILE] [--skip-stage]
+#       [--jobs N] [--results DIR] [--exclude FILE]
 #       [--lock-timeout SEC] [--dry-run] [--help]
+#
+# 零容忍口径：本编排器**没有任何阶段跳过开关**（历史阶段跳过参数已删除，传入即
+# 按未知参数退出 2）。排除项（--exclude / 组表未列）不是放行、不是通过；退出码 0
+# 仅表示组表内每个组合都真实执行且 PASS，未执行/被排除的组合不得计入通过证据。
 #
 #   HOSTS ∈ ubuntu26,ubuntu22,ubuntu16,centos6,macos,win11,honor（逗号分隔）
 #   --exclude FILE：P28 预检生成的排除清单（host|label|opt|reason，host 可用 *），
@@ -38,7 +42,6 @@ ONLY=""
 OPTS="${CXX14_MATRIX_OPTS:-Debug O1 O2 O3}"
 JOBS="${CXX14_MATRIX_JOBS:-1}"   # 串行运行器：仅作兼容参数，>1 也不会并发
 RESULTS=""
-SKIP_STAGE=0
 DRY_RUN=0
 EXCLUDE_FILE=""
 LOCK_TIMEOUT="${CXX14_MATRIX_LOCK_TIMEOUT:-21600}"
@@ -84,7 +87,6 @@ while [ $# -gt 0 ]; do
     --jobs)         JOBS="$2"; shift 2 ;;
     --results)      RESULTS="$2"; shift 2 ;;
     --exclude)      EXCLUDE_FILE="$2"; shift 2 ;;
-    --skip-stage)   SKIP_STAGE=1; shift ;;
     --lock-timeout) LOCK_TIMEOUT="$2"; shift 2 ;;
     --dry-run)      DRY_RUN=1; shift ;;
     -h|--help)      usage ;;
@@ -382,12 +384,10 @@ fi
 # ---------------------------------------------------------------------------
 # 1. 打包源码（不含 .git / build / third_party/gcc-6.4：矩阵只跑运行时测试）
 # ---------------------------------------------------------------------------
-if [ "$SKIP_STAGE" -eq 0 ]; then
-  echo "== 打包源码 -> $STAGE_TAR"
-  tar czf "$STAGE_TAR" -C "$REPO" \
-      --exclude='src/third_party/gcc-6.4' \
-      src tools/cross_matrix/run_group.py || exit 1
-fi
+echo "== 打包源码 -> $STAGE_TAR"
+tar czf "$STAGE_TAR" -C "$REPO" \
+    --exclude='src/third_party/gcc-6.4' \
+    src tools/cross_matrix/run_group.py || exit 1
 
 # ---------------------------------------------------------------------------
 # 2. 每台机器一个后台进程（机器之间可并行；机器内部由脚本内锁 + 串行循环保证）
@@ -457,10 +457,11 @@ done
 
 echo "== 结果目录：$RESULTS"
 echo "== 组合口径：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项=组表未声明的结构性排除，见 matrix_plan.json）"
-echo "== 排除清单：$EXCLUSIONS_TSV（$excluded 项）"
+echo "== 排除清单：$EXCLUSIONS_TSV（$excluded 项；排除≠放行、未执行≠通过，不得计入通过证据）"
 echo "== 串行证据：$SERIAL_LOG 与各 <host>.log 内 LOCK-*/GROUP-START/GROUP-END 时间戳"
 cat "$SUMMARY"
 
+echo "== 零容忍：退出码 0 仅表示组表内组合全部真实执行且 PASS；排除/未列项不是通过证据。"
 if [ "$HOST_FAIL" -ne 0 ] || [ "$SUMMARY_FAIL" -ne 0 ]; then
   echo "== 矩阵未全部完成：host_fail=$HOST_FAIL summary_fail=$SUMMARY_FAIL" >&2
   exit 1
