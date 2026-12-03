@@ -119,10 +119,10 @@ __atomic_store_n(_Tp *__p, _Tp __v, int __order)
 template <typename _Tp>
 inline bool
 __atomic_compare_exchange_n(_Tp *__p, _Tp *__expected, _Tp __desired,
-                            bool __weak, int __succ, int __fail)
+                            bool __is_weak, int __succ, int __fail)
 {
 	return ::cxx14::detail::atomic_builtin_shim::
-	    __atomic_compare_exchange_n_shim(__p, __expected, __desired, __weak,
+	    __atomic_compare_exchange_n_shim(__p, __expected, __desired, __is_weak,
 	                                     __succ, __fail);
 }
 #else
@@ -149,10 +149,10 @@ __atomic_store_n(_Tp *__p, _Tp __v, int __order)
 template <typename _Tp>
 inline bool
 __atomic_compare_exchange_n(_Tp *__p, _Tp *__expected, _Tp __desired,
-                            bool __weak, int __succ, int __fail)
+                            bool __is_weak, int __succ, int __fail)
 {
-	// __weak：GCC 的 weak 版允许伪失败，本实现不主动制造伪失败（合法）。
-	(void)__weak;
+	// __is_weak：GCC 的 weak 版允许伪失败，本实现不主动制造伪失败（合法）。
+	(void)__is_weak;
 	(void)__succ;
 	(void)__fail;
 	return ::cxx14::detail::atomic_ops<
