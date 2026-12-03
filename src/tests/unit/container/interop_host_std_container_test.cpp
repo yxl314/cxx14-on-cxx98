@@ -26,8 +26,8 @@
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, VectorFromIstreamIterator)
 {
-  std::istringstream __in("1 2 3 4 5");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("1 2 3 4 5");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::vector<int> __v(__first, __last);
   ASSERT_EQ(5u, __v.size());
   EXPECT_EQ(1, __v[0]);
@@ -39,8 +39,8 @@ TEST(HostStdInteropContainer, VectorFromIstreamIterator)
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, ListFromIstreamIterator)
 {
-  std::istringstream __in("7 8 9");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("7 8 9");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::list<int> __l(__first, __last);
   ASSERT_EQ(3u, __l.size());
   EXPECT_EQ(7, __l.front());
@@ -52,8 +52,8 @@ TEST(HostStdInteropContainer, ListFromIstreamIterator)
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, DequeFromIstreamIterator)
 {
-  std::istringstream __in("10 20 30");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("10 20 30");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::deque<int> __d(__first, __last);
   ASSERT_EQ(3u, __d.size());
   EXPECT_EQ(10, __d[0]);
@@ -65,8 +65,8 @@ TEST(HostStdInteropContainer, DequeFromIstreamIterator)
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, AssignFromIstreamIterator)
 {
-  std::istringstream __in("4 5 6 7");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("4 5 6 7");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::vector<int> __v;
   __v.assign(__first, __last);
   ASSERT_EQ(4u, __v.size());
@@ -86,8 +86,8 @@ TEST(HostStdInteropContainer, AssignFromIstreamIterator)
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, InsertFromIstreamIterator)
 {
-  std::istringstream __in("2 3");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("2 3");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::vector<int> __v;
   __v.push_back(1);
   __v.insert(__v.end(), __first, __last);
@@ -131,8 +131,8 @@ TEST(HostStdInteropContainer, FromHostContainers)
 // ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, CopyFromHostStreamIterator)
 {
-  std::istringstream __in("9 8 7");
-  std::istream_iterator<int> __first(__in), __last;
+  std::istringstream input("9 8 7");
+  std::istream_iterator<int> __first(input), __last;
   cxx14::vector<int> __v(3, 0);
   cxx14::copy(__first, __last, __v.begin());
   EXPECT_EQ(9, __v[0]);

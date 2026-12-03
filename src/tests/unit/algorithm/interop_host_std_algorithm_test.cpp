@@ -147,17 +147,17 @@ TEST(HostStdInteropAlgorithm, StreamIteratorInput)
 {
   // copy：宿主输入迭代器 → 宿主输出
   {
-    std::istringstream __in("1 2 3");
-    std::istream_iterator<int> __first(__in), __last;
-    std::vector<int> __out(3, 0);
-    cxx14::copy(__first, __last, __out.begin());
-    EXPECT_EQ(1, __out[0]);
-    EXPECT_EQ(3, __out[2]);
+    std::istringstream input("1 2 3");
+    std::istream_iterator<int> __first(input), __last;
+    std::vector<int> output(3, 0);
+    cxx14::copy(__first, __last, output.begin());
+    EXPECT_EQ(1, output[0]);
+    EXPECT_EQ(3, output[2]);
   }
   // advance / next：宿主输入迭代器
   {
-    std::istringstream __in("10 20 30 40");
-    std::istream_iterator<int> __it(__in);
+    std::istringstream input("10 20 30 40");
+    std::istream_iterator<int> __it(input);
     cxx14::advance(__it, 2);
     EXPECT_EQ(30, *__it);
     std::istream_iterator<int> __n = cxx14::next(__it);
@@ -165,8 +165,8 @@ TEST(HostStdInteropAlgorithm, StreamIteratorInput)
   }
   // distance：宿主输入迭代器（单遍计数）
   {
-    std::istringstream __in("5 6 7 8");
-    std::istream_iterator<int> __first(__in), __last;
+    std::istringstream input("5 6 7 8");
+    std::istream_iterator<int> __first(input), __last;
     EXPECT_EQ(4, static_cast<int>(cxx14::distance(__first, __last)));
   }
 }

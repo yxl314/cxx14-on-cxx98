@@ -30,7 +30,9 @@
 // 宿主的 C++98/C++03 模式可能把 nullptr 定义成宏（libc++ 的 <__config>），
 // 此时 `cxx14::nullptr` 令牌无法拼写；本库同时提供宏安全的 cxx14::null_ptr。
 // 测试里统一用 CXX14_TEST_NULLPTR 代表“当前可用”的 nullptr 替身对象。
-#ifdef nullptr
+#if defined(nullptr) || defined(_MSC_VER)
+/* nullptr 已是宿主宏（libc++ C++98 会宏化）或 MSVC 原生关键字（无法拼成
+ * cxx14::nullptr 成员名）时，改用宏安全等价名 cxx14::null_ptr。 */
 # define CXX14_TEST_NULLPTR cxx14::null_ptr
 #else
 # define CXX14_TEST_NULLPTR cxx14::nullptr
