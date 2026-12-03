@@ -130,7 +130,7 @@ tools/msvc/run_matrix.sh --selftest
 `run_pass=1`、`run_fail=1`（预期 rc=3）、`run_timeout=1`（5 秒超时被杀）、
 `cl_arch=<arch>`、`result=complete`，任一不符即整体失败（exit 1）。
 
-2026-12-02 在本机（Windows 11 + MSVC 19.51.36260 中文版）实测通过：
+2026-12-02 在本机（Windows 11 + MSVC 19.51.36260 中文版）历史实测通过（历史证据，非当前基线；当前以重跑为准）：
 
 ```text
 [run_matrix] SELFTEST PASSED: x64 and x86 each compiled+linked 3 exes and

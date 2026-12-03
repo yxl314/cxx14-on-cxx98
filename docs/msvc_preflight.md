@@ -38,7 +38,7 @@ find src/tests/unit src/tests/integration \
   -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp'
 ```
 
-当前分支实测：`unit/` 82 个 + `integration/` 7 个 = **89 个**（相对该规则无遗漏）；
+当时分支实测（历史证据，非当前基线）：`unit/` 82 个 + `integration/` 7 个 = **89 个**（相对该规则无遗漏）；
 `*_cxx14_diff_test.cpp` 按设计排除。
 
 ### 2.2 `CANONICAL_TESTS` 已过期

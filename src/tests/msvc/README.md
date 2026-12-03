@@ -1,5 +1,11 @@
 # MSVC 测试兼容层与独立验证用例
 
+> **文档口径（零容忍整改期；历史证据，非当前基线）**：本目录说明 MSVC 测试兼容层与独立验证用例；
+> 文中 **MSVC 实测通过/PASS 均为历史实测记录**，不是当前通过依据。当前 `tools/msvc/run_matrix.sh`
+> 尚未输出 `win32-emulation` 单列标记（已知缺口），因此**不得用 MSVC 矩阵结果宣称任何 POSIX/公开矩阵
+> 用例通过**；当前 main 上 MSVC 结果须按当前基线重跑，门禁在违规清零前应 FAIL。历史快照与可引用范围见
+> [`docs/历史文档索引.md`](../../../docs/历史文档索引.md)。
+
 本目录放 **MSVC（VS2022 / MSVC 19.51，x86 与 x64）** 的两类东西：
 
 1. 测试专用 Win32 兼容层（`pthread.h` + `sys/time.h`）——让使用 POSIX
@@ -106,7 +112,8 @@ error_exception_msvc_standalone_test.exe
 
 ## 7. 状态与边界
 
-- 独立原子/exception 用例：MSVC 19.51 x64/x86 实测通过（不经兼容层）。
+- 独立原子/exception 用例：MSVC 19.51 x64/x86 **历史实测通过**（不经兼容层；历史证据，非当前基线，
+  当前需按当前基线重跑，不得作为当前通过依据）。
 - pthread 兼容层用例：仅代表 Win32 模拟层行为，**不是** POSIX/公开矩阵通过
   证据（§2/§3）；最终验收必须单列。
 - 完整库在 MSVC 上其它模块（thread/mutex/futex 等）的历史适配状态见

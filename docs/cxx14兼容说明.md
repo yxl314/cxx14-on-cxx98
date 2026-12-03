@@ -1,7 +1,12 @@
 # cxx14_on_cxx98 兼容说明（写法对照表）
 
+> **文档口径（零容忍整改期；历史证据，非当前基线）**：本文件的技术对照与判定口径仍有效，但文中
+> “实测/通过/全绿/PASS/SKIP”等验证数字均为**历史轮次实测记录**，不是当前通过依据。当前 main 处于
+> 零容忍整改期，测试/门禁尚未按当前基线重跑，**门禁在违规清零前应 FAIL**；92+2 组矩阵尚未重跑。
+> 历史快照统一口径见 [历史文档索引](历史文档索引.md)。
+
 本文件只给「原本写法 ↔ 兼容写法」对照表；逐条判定与实现细节见五域差分/模拟文档（[`docs/`](.)）。
-所有对照均以**当前代码实测**为准：表中「不提供」的接口均有负向测试固化，不提供假实现。
+所有对照均以**代码事实**为准：表中「不提供」的接口均有负向测试固化，不提供假实现；历史实测数字不作为当前通过依据。
 
 ## 1. 总则与判定口径
 
@@ -180,7 +185,7 @@
 | 条件变量 | `std::condition_variable` / `_any` | `cxx14::condition_variable` / `_any`；`notify_all_at_thread_exit` 提供 | B |
 | 异步/任务 | `std::async(std::launch::async, f, a)` | `cxx14::async(cxx14::launch::async, f, a)`（`launch` 为 struct enum，支持 `\|` 组合） | B |
 | future 错误类型 | `std::future_error` / `future_errc` / `future_status` | `cxx14::` 同名 | A |
-| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，重抛经唯一公共壳的 `exception_ptr_ops` 分派。Itanium ABI 原语默认**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`__cxa_exception_type`，CXXABI_1.3.3 起；不碰内部布局），GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**实测通过**（跨线程 + valgrind 0 错误）；libc++abi 走其 `__cxa_*` 引用计数原语；MSVC 走 `abi/msvc.hpp` 的 vcruntime `__ExceptionPtr*` 原语（19.51 x64/x86）。ABI 头只留原语，公开壳唯一 | A |
+| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，重抛经唯一公共壳的 `exception_ptr_ops` 分派。Itanium ABI 原语默认**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`__cxa_exception_type`，CXXABI_1.3.3 起；不碰内部布局），GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**历史实测通过**（跨线程 + valgrind 0 错误；历史证据，非当前基线，当前需按当前基线重跑）；libc++abi 走其 `__cxa_*` 引用计数原语；MSVC 走 `abi/msvc.hpp` 的 vcruntime `__ExceptionPtr*` 原语（19.51 x64/x86）。ABI 头只留原语，公开壳唯一 | A |
 | 原子整型/指针 | `std::atomic<int> x;` | `cxx14::atomic<int> x;`（seq_cst） | B |
 | 泛型原子 | `std::atomic<T>`（任意可平凡拷贝 T） | **不提供**；仅 `bool`/整型/指针/`atomic_flag` | C |
 | 内存序 | `memory_order_relaxed/acquire/release/...` | 不提供（**单一 seq_cst 政策**） | C |
@@ -231,16 +236,16 @@ exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_e
 | 平台 | 线程/锁 | 时钟 | 备注 |
 |---|---|---|---|
 | POSIX（Linux） | pthread | `gettimeofday` + `clock_gettime(CLOCK_MONOTONIC)`（Linux 走 `syscall` 免 `-lrt`） | 完整能力 |
-| Windows（MSYS2/UCRT64） | winpthreads | `GetSystemTimeAsFileTime` + QPC | 5 个并发运行时用例按 CMakeLists 边界仅编译不运行 |
+| Windows（MSYS2/UCRT64） | winpthreads | `GetSystemTimeAsFileTime` + QPC | 历史：5 个并发运行时用例曾按 CMakeLists 边界仅编译不运行；**该跳过已删除**，Windows 并发测试按真实接入执行（兼容层结果按 `win32-emulation` 单列，不计入公开矩阵通过） |
 | 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族不提供 |
 | 无 POSIX 且无 Win32 | 单线程 | `time()` 秒级 | `steady_clock` 不提供 |
-| 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：Itanium ABI 原语层默认托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 实测 future 异常传播（含 provider 析构后重抛）通过、valgrind 0 错误。旧「自管布局」原语实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
+| 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：Itanium ABI 原语层默认托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 **历史实测** future 异常传播（含 provider 析构后重抛）通过、valgrind 0 错误（历史证据，当前需按当前基线重跑）。旧「自管布局」原语实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
 
 | 包含顺序 | 支持 | 说明 |
 |---|---|---|
 | 伞头 `<cxx14/cxx14.hpp>` | ✅ | 推荐 |
-| 模块聚合头任意顺序（含 `memory` 先、`smart_ptr` 先、伞头后） | ✅ | 17×16=272 种双向顺序实测 0 失败（`probe_include_order.py` 90 头矩阵亦通过） |
-| `<cxx14/memory/*>` 先于 `<cxx14/smart_ptr/*>` | ✅ | default_delete 已统一为 `detail/memory/default_delete.hpp` 唯一实现源；smart_ptr 兼容层改用私有 `_Sp_alloc_rebind` 并对其公有别名按 memory 模块条件化（17×16 双向矩阵实测 0 失败） |
+| 模块聚合头任意顺序（含 `memory` 先、`smart_ptr` 先、伞头后） | ✅ | 17×16=272 种双向顺序**历史实测** 0 失败（`probe_include_order.py` 90 头矩阵历史通过；当前需重跑） |
+| `<cxx14/memory/*>` 先于 `<cxx14/smart_ptr/*>` | ✅ | default_delete 已统一为 `detail/memory/default_delete.hpp` 唯一实现源；smart_ptr 兼容层改用私有 `_Sp_alloc_rebind` 并对其公有别名按 memory 模块条件化（17×16 双向矩阵**历史实测** 0 失败；当前需重跑） |
 | `detail/ext_shim.hpp` 单独使用 | ❌ | 必须与 `detail/ext_shim_end.hpp` 成对（F8 防护 `#error`） |
 | `detail/` 内部头任意组合 | ❌（不作承诺） | 内部头，非公开面 |
 

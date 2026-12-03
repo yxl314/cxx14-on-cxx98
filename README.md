@@ -5,7 +5,7 @@
 结构（类名、私有成员、控制流、注释），只替换 C++98 里根本不存在的设施，换来与原版最大的行为
 一致性。
 
-当前状态（2026-12-02 测试布局迁移分支 `feat/test-layout-gtest`）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据对应仓库当前 HEAD 的实测结果），已合入本轮 7 个 feat 分支
+历史状态（2026-12-02 测试布局迁移分支 `feat/test-layout-gtest`；历史证据，非当前基线）：**本轮收尾 main 见 `git log -1`**（不绑定固定 hash；本文档数据为当时 HEAD 的历史实测记录，当前需按当前基线重跑），已合入本轮 7 个 feat 分支
 （`feat/cxx14-tree`、`feat/cxx14-vector`、`feat/cxx14-deque`、`feat/cxx14-list`、
 `feat/cxx14-adaptor`、`feat/platform-modern`、`feat/cxx-tools-config`）与全局排版提交
 （`cxx-standardize`，只覆盖手写代码）。
@@ -17,8 +17,9 @@
 
 **文档与验证口径（零容忍整改期）**：仓库当前处于零容忍整改期，“白名单 / allowlist / 跳过 / 已知差异 /
 基线 / historical PASS”全部**已废止或仅为历史证据**，不得作为当前“已通过/可放行”依据；门禁在违规清零前
-应为 FAIL，测试/矩阵归零后才恢复。历史快照文档、可引用范围与 `fail_lib_repros` 目录名说明见
-[`docs/历史文档索引.md`](docs/历史文档索引.md)；当前规则见 [`docs/防底层穿透规则与门禁.md`](docs/防底层穿透规则与门禁.md)。
+应为 FAIL，测试/矩阵归零后才恢复。历史快照文档（覆盖 docs/、src/、config/、tools/cross_matrix/ 与根目录）、
+可引用范围、`fail_lib_repros` 目录名与 MSVC 兼容层单列口径见 [`docs/历史文档索引.md`](docs/历史文档索引.md)；
+当前规则见 [`docs/防底层穿透规则与门禁.md`](docs/防底层穿透规则与门禁.md)。
 
 ## 文档索引
 
@@ -37,7 +38,7 @@
 | [`docs/cxx14模拟-05-时间.md`](docs/cxx14模拟-05-时间.md) | 时间：A/B/C/D 四态判定与边界 |
 | [`docs/test_scope_audit.md`](docs/test_scope_audit.md) | 公开模块测试范围预审计：CTest 目标 → 18 个公开模块映射、detail/非模块测试清单、缺失与建议（task-30 产出，供测试范围收敛） |
 | [`docs/底层穿透与重复造轮子收敛报告.md`](docs/底层穿透与重复造轮子收敛报告.md) | 历史初稿（非当前基线）：P0–P3 逐项状态/修复 commit/门禁结果；原“预期重复/白名单”放行口径已废止，相关项现均为 must_fix，当前门禁应 FAIL，归零后才恢复 |
-| [`docs/历史文档索引.md`](docs/历史文档索引.md) | **历史快照索引**：列明所有旧基线/历史证据文档（非当前基线、不得作为豁免）及其可引用范围；含 `src/tests/gcc/fail_lib_repros` 历史目录名说明 |
+| [`docs/历史文档索引.md`](docs/历史文档索引.md) | **历史快照索引**：列明 docs/、src/、config/、tools/cross_matrix/ 与根目录的旧基线/历史证据文档（非当前基线、不得作为豁免）及可引用范围；含 `src/tests/gcc/fail_lib_repros` 历史目录名、MSVC 兼容层单列口径与机器可读历史计划数据说明 |
 
 ## 使用示例（`example/`）
 
@@ -136,7 +137,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `src/tests/integration/composite/cross/` 探针 + `src/tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物实测 future 异常传播通过、valgrind 0 错误，自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库实测 9/9 通过；GCC 4.x 老运行库由设备矩阵真实暴露）。
+**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物**历史实测** future 异常传播通过、valgrind 0 错误（历史证据，当前需按当前基线重跑），自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库**历史实测** 9/9 通过；历史证据，当前需按当前基线重跑；GCC 4.x 老运行库由设备矩阵真实暴露）。
 
 > 旧原语在 GCC 4.x 运行库上的 UAF 仍是 must_fix；删除 SKIP 只是暴露问题，不是修复。
 
@@ -152,7 +153,7 @@ uninitialised 提示；已记录在兼容说明（并发/平台层）与差分�
 |---|---|---|---|
 | **pad** | 192.168.3.20 | git 2.x | **唯一真实 git 源；只做 git，禁止编译/运行任何被测代码**。写入一律走 bundle 协议（`git bundle` → `scp` → pad 端 `git fetch`；`scripts/` 目录已移除，按该流程手工执行），**禁止 `git push pad`** |
 | 本机 | Ubuntu x86_64 | g++ 15.2.0、clang++ 21.1.8、cmake 4.2.3、ninja、python 3.11.16、valgrind 3.26.0、clang-format/tidy 21.1.8、pmd | 日常门禁：自测 + 负向 + C++14 差分 + 布局 + probe 家族 + cxx_tools |
-| windows | MSYS2 UCRT64（MinGW-w64 x86_64） | g++ 16.2.0、cmake 4.5.1、ninja 1.13.2、python 3.14.10、clang-format/tidy | CMake Release 构建 **0 error/0 warning** + ctest 全绿（含 python gate；并发运行时 5 用例按已知边界仅编译）；在 MSYS2 UCRT64 bash 中直接构建/测试 |
+| windows | MSYS2 UCRT64（MinGW-w64 x86_64） | g++ 16.2.0、cmake 4.5.1、ninja 1.13.2、python 3.14.10、clang-format/tidy | 历史记录：CMake Release 构建 0 error/0 warning + ctest；**Windows 并发测试已取消跳过并真实接入**（兼容层结果按 `win32-emulation` 单列，不计入 POSIX/公开矩阵通过）；当前结果需按当前基线重跑；在 MSYS2 UCRT64 bash 中直接构建/测试 |
 | el6 | CentOS 6.10 x86_64（4 核） | **g++ 4.4.7**（系统，`__sync` 后端）+ **`/usr/local/bin/g++-9` = GCC 9.1.1**（`__atomic` 现代前端）、python3.11 3.11.11、valgrind 3.8.1、cmake3 3.6.1 | 老编译器权威门禁（双编译器 `src/tools/el6_ci.py` 等价 ctest 全门禁） |
 
 0 警告口径统一为 `-std=c++98 -O2 -pthread -Wall -Wextra -pedantic`（Windows 为 CMake Release +
