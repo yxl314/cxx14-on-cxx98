@@ -400,7 +400,16 @@ typedef spinlock_pool<atomic_lock_pool_tag> atomic_lock_pool;
 template <typename T>
 struct compile_time_lock_free
 {
-	enum { value = CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0 };
+	/* 32 位目标的 8 字节 __atomic 原语可能退化为 x87/两次 32 位访问，
+	 * __atomic_always_lock_free 在部分 GCC 上仍返回 1；以指针宽度作保守上限，
+	 * 宽于指针一律降级到锁后端，避免撕裂。 */
+	enum
+	{
+		value = (sizeof(T) <= sizeof(void *))
+		            && CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0)
+		            ? 1
+		            : 0
+	};
 };
 #elif CXX14_ATOMIC_USE_MSVC
 /* MSVC 后端覆盖的宽度（1/2/4/8 字节）在 x86/x64 上恒无锁。 */
