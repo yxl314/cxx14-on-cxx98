@@ -85,6 +85,73 @@ typedef void tt_vararg_fn(int, ...);
 typedef void tt_vararg_fn8(int, int, int, int, int, int, int, int, ...);
 typedef void (tt_base::*tt_member_vararg_cv_fn)(int, ...) const;
 
+/* ── task-33 修复回归类型（BUG-TT-001/003/004/008/010） ── */
+
+/* 含 const 成员的类：C++14 std 的隐式拷贝赋值被 deleted（BUG-TT-003 的
+   跨方言差异对象；C++98 下见下方断言的分支说明）。 */
+struct tt_const_member
+{
+  const int x;
+  tt_const_member();
+};
+
+/* 含引用成员的类（同上）。 */
+struct tt_ref_member
+{
+  int &r;
+  tt_ref_member(int &);
+};
+
+/* 私有析构类：is_destructible / is_nothrow_destructible 数组回归用。 */
+struct tt_priv_dtor
+{
+private:
+  ~tt_priv_dtor();
+};
+
+/* 抽象类：is_convertible 按值目标、is_copy_constructible 等硬错误回归用。 */
+struct tt_abstract
+{
+  virtual void f() = 0;
+  virtual ~tt_abstract();
+};
+
+/* 9/16 形参函数类型（BUG-TT-001：旧实现 0~8 元枚举上限后判假）。 */
+typedef void tt_fn9(int, int, int, int, int, int, int, int, int);
+typedef void tt_fn16(int, int, int, int, int, int, int, int, int, int, int, int,
+                     int, int, int, int);
+typedef void (tt_base::*tt_mfn9)(int, int, int, int, int, int, int, int, int) const;
+
+/* 成员函数指针的 pointee 取型（C++98 无法直接拼写 abominable function 类型）。 */
+template <typename MP>
+struct tt_pointee;
+
+template <typename M, typename C>
+struct tt_pointee<M C::*>
+{
+  typedef M type;
+};
+
+/* 探测 U 是否有嵌套 value_type（用于验证 alignment_of<void> 的诚实失败：
+   void 特化不提供 integral_constant 基类，故没有 value_type/value）。 */
+template <typename T>
+struct tt_has_value_type
+{
+  template <typename U>
+  static char test(typename U::value_type *);
+
+  template <typename U>
+  static char (&test(...))[2];
+
+  enum
+  {
+    value = sizeof(test<T>(0)) == 1 ? 1 : 0
+  };
+};
+
+typedef int tt_arr3[3];
+typedef int tt_arr_unbound[];
+
 /* 探测 T 是否有嵌套 type：用来验证 enable_if<false> 的 SFINAE 行为
    （C++98 无 void_t，手工写尺寸探针）。 */
 template <typename T>
@@ -435,10 +502,18 @@ CXX14_STATIC_ASSERT((!cxx14::is_function<int tt_base::*>::value),
                     fn_member_pointer_false_);
 CXX14_STATIC_ASSERT((!cxx14::is_function<int (tt_base::*)()>::value),
                     fn_member_function_pointer_false_);
-/* 覆盖上限：>8 个形参的形态落到主模板判假（已知局限，见头文件注释）。 */
-CXX14_STATIC_ASSERT((!cxx14::is_function<void(
+/* BUG-TT-001 回归：>8 形参函数类型也必须判真（旧实现枚举 0~8 元，9 元判假；
+   现实现形态无关，任意元数正确）。 */
+CXX14_STATIC_ASSERT((cxx14::is_function<void(
                        int, int, int, int, int, int, int, int, int)>::value),
-                    fn_nine_arg_false_);
+                    fn_nine_arg_true_);
+CXX14_STATIC_ASSERT((cxx14::is_function<void(
+                       int, int, int, int, int, int, int, int, int, int, int,
+                       int, int, int, int, int)>::value),
+                    fn_sixteen_arg_true_);
+CXX14_STATIC_ASSERT((!cxx14::is_function<void (*)(
+                       int, int, int, int, int, int, int, int, int)>::value),
+                    fn_nine_arg_pointer_false_);
 
 /* ────────────────────────────── declval ────────────────────────────── */
 
@@ -638,6 +713,174 @@ CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
 CXX14_STATIC_ASSERT((cxx14::is_same<cxx14::add_rvalue_reference<void>::type,
                                     void>::value),
                     ext_add_rvalue_ref_void_);
+/* ═══════════════════════════════════════════════════════════════════════
+ * task-33 修复回归：每条缺陷至少一条编译期断言（与集成差分测试互补：
+ * 本文件在 C++98 交付口径下编译；差分测试另有 C++14 std 参考侧）。
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* BUG-TT-001：is_function 任意元数 / abominable function（旧实现 0~8 元上限）。 */
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_fn9>::value), bug001_fn9_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_fn16>::value), bug001_fn16_);
+CXX14_STATIC_ASSERT((!cxx14::is_function<tt_fn9 *>::value), bug001_fn9ptr_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_function<tt_pointee<tt_member_vararg_cv_fn>::type>::value),
+  bug001_abom_vararg_);
+CXX14_STATIC_ASSERT((cxx14::is_function<tt_pointee<tt_mfn9>::type>::value),
+                    bug001_abom9_);
+CXX14_STATIC_ASSERT((cxx14::is_member_function_pointer<tt_mfn9>::value),
+                    bug001_mfn9_);
+CXX14_STATIC_ASSERT((!cxx14::is_object<tt_fn9>::value), bug001_obj_fn9_);
+/* abominable function 的变换返回自身（旧实现 >8 元时是硬错误）。 */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::add_lvalue_reference<
+                    tt_pointee<tt_mfn9>::type>::type,
+                  tt_pointee<tt_mfn9>::type>::value),
+  bug001_add_lref_abom9_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<
+    cxx14::add_pointer<tt_pointee<tt_mfn9>::type>::type,
+    tt_pointee<tt_mfn9>::type>::value),
+  bug001_add_ptr_abom9_);
+
+/* BUG-TT-002：::type 必须是 true_type/false_type（旧实现是 minimal::bool_constant）。 */
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::is_same<int, int>::type, cxx14::true_type>::value),
+  bug002_same_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::is_same<int, long>::type, cxx14::false_type>::value),
+  bug002_same_false_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::is_const<const int>::type, cxx14::true_type>::value),
+  bug002_const_true_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_same<cxx14::is_volatile<int>::type, cxx14::false_type>::value),
+  bug002_volatile_false_);
+
+/* BUG-TT-003：C++98 语言边界（详见 detail::assign_impl 与 README 已知差异）。
+   C++14 语义下这两条应为假（same header 以 C++14 编译即如此）；C++98 交付
+   口径下表达式合法、故为真——断言按语言模式分派，把该边界固定成可观测行为。 */
+#if defined(__cplusplus) && (__cplusplus >= 201103L)
+CXX14_STATIC_ASSERT((!cxx14::is_copy_assignable<tt_const_member>::value),
+                    bug003_const_member_cxx11_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_assignable<tt_ref_member &, const tt_ref_member &>::value),
+  bug003_ref_member_cxx11_);
+#else
+CXX14_STATIC_ASSERT((cxx14::is_copy_assignable<tt_const_member>::value),
+                    bug003_const_member_cxx98_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_assignable<tt_ref_member &, const tt_ref_member &>::value),
+  bug003_ref_member_cxx98_);
+#endif
+/* 普通类赋值不受影响（二者恒真）。 */
+CXX14_STATIC_ASSERT((cxx14::is_copy_assignable<tt_non_empty>::value),
+                    bug003_normal_assign_);
+CXX14_STATIC_ASSERT((!cxx14::is_assignable<int, int>::value),
+                    bug003_assign_nonref_);
+
+/* BUG-TT-004：数组析构语义（已知界按元素递归、未知界为假；旧实现恒真）。 */
+CXX14_STATIC_ASSERT((cxx14::is_destructible<tt_arr3>::value), bug004_des_arr3_);
+CXX14_STATIC_ASSERT((!cxx14::is_destructible<tt_arr_unbound>::value),
+                    bug004_des_unbound_);
+CXX14_STATIC_ASSERT((cxx14::is_destructible<tt_non_empty[2]>::value),
+                    bug004_des_pod_arr_);
+CXX14_STATIC_ASSERT((!cxx14::is_destructible<tt_priv_dtor[2]>::value),
+                    bug004_des_priv_arr_);
+CXX14_STATIC_ASSERT((cxx14::is_destructible<int[3][4]>::value),
+                    bug004_des_2d_arr_);
+CXX14_STATIC_ASSERT((cxx14::is_nothrow_destructible<tt_arr3>::value),
+                    bug004_ndes_arr3_);
+CXX14_STATIC_ASSERT((!cxx14::is_nothrow_destructible<tt_priv_dtor[2]>::value),
+                    bug004_ndes_priv_arr_);
+
+/* BUG-TT-005：1 元 trivial 构造的非类类型矩阵（g++5.4 旧内建对非类类型错真）。 */
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_constructible<int *, int>::value),
+                    bug005_intptr_int_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_trivially_constructible<int *, char *>::value),
+  bug005_intptr_charptr_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_constructible<void, int>::value),
+                    bug005_void_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_constructible<int &, int>::value),
+                    bug005_intref_int_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_trivially_constructible<tt_arr3, int>::value),
+  bug005_arr_int_);
+CXX14_STATIC_ASSERT((!cxx14::is_trivially_constructible<int, int *>::value),
+                    bug005_int_intptr_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_constructible<int, double>::value), bug005_int_double_);
+CXX14_STATIC_ASSERT((cxx14::is_trivially_constructible<int, int>::value),
+                    bug005_int_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_trivially_constructible<const int &, int>::value),
+  bug005_constref_int_);
+
+/* BUG-TT-006：枚举 make_signed/make_unsigned（有 __underlying_type 时按底层类型）。 */
+#if defined(CXX14_TT_UNDERLYING_TYPE)
+CXX14_STATIC_ASSERT(
+  (cxx14::is_signed<cxx14::make_signed<tt_enum>::type>::value),
+  bug006_enum_signed_);
+CXX14_STATIC_ASSERT(
+  (sizeof(cxx14::make_signed<tt_enum>::type)
+   == sizeof(cxx14::underlying_type<tt_enum>::type)),
+  bug006_enum_width_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_signed<cxx14::make_unsigned<tt_enum>::type>::value),
+  bug006_enum_unsigned_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_signed<cxx14::make_signed<const tt_enum>::type>::value),
+  bug006_enum_cv_);
+#endif
+
+/* BUG-TT-007：wchar_t 按宽度映射（4 字节 → int，2 字节 → short；
+   -fshort-wchar / Windows 下为 2 字节）。 */
+CXX14_STATIC_ASSERT(
+  (sizeof(cxx14::make_signed<wchar_t>::type)
+   == (sizeof(wchar_t) == 2 ? sizeof(short) : sizeof(int))),
+  bug007_wchar_signed_width_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_signed<cxx14::make_signed<wchar_t>::type>::value),
+  bug007_wchar_signed_);
+CXX14_STATIC_ASSERT(
+  (sizeof(cxx14::make_unsigned<wchar_t>::type)
+   == (sizeof(wchar_t) == 2 ? sizeof(unsigned short) : sizeof(unsigned int))),
+  bug007_wchar_unsigned_width_);
+
+/* BUG-TT-008：抽象类作按值转换目标 → 假（旧实现是硬错误）。 */
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<int, tt_abstract>::value),
+                    bug008_int_abstract_);
+CXX14_STATIC_ASSERT((!cxx14::is_convertible<tt_abstract, int>::value),
+                    bug008_abstract_int_);
+CXX14_STATIC_ASSERT(
+  (cxx14::is_convertible<tt_abstract *, void *>::value),
+  bug008_abstract_ptr_void_);
+CXX14_STATIC_ASSERT(
+  (!cxx14::is_convertible<int, tt_abstract &>::value),
+  bug008_int_abstract_ref_);
+
+/* BUG-TT-009：alignment_of<void> 诚实失败（不提供 value/value_type，读即编译错误；
+   旧实现返回 1 并触发 __alignof__(void) 告警）。 */
+CXX14_STATIC_ASSERT(
+  (!tt_has_value_type<cxx14::alignment_of<void> >::value),
+  bug009_align_void_no_value_);
+CXX14_STATIC_ASSERT(
+  (!tt_has_value_type<cxx14::alignment_of<const volatile void> >::value),
+  bug009_align_cv_void_no_value_);
+CXX14_STATIC_ASSERT(
+  (tt_has_value_type<cxx14::alignment_of<int> >::value),
+  bug009_align_int_has_value_);
+
+/* BUG-TT-010：抽象类构造类 trait → 假（旧 g++5.4/4.4.7 无内建路径硬错误）。 */
+CXX14_STATIC_ASSERT((!cxx14::is_copy_constructible<tt_abstract>::value),
+                    bug010_copy_ctor_abstract_);
+CXX14_STATIC_ASSERT((!cxx14::is_default_constructible<tt_abstract>::value),
+                    bug010_default_ctor_abstract_);
+CXX14_STATIC_ASSERT((!cxx14::is_constructible<tt_abstract, int>::value),
+                    bug010_ctor_abstract_int_);
+CXX14_STATIC_ASSERT((cxx14::is_copy_constructible<tt_non_empty>::value),
+                    bug010_copy_ctor_normal_);
+
 /* ────────────────────────────── 静态断言宏 ────────────────────────────── */
 
 /* 这里再在函数作用域内用一次宏，确认不触发 -Wunused-local-typedefs。 */
@@ -652,5 +895,45 @@ TEST(TypeTraits, main_cases)
   EXPECT_TRUE(!!cxx14::is_class<tt_base>::value);
 
   std::printf("type_traits: all compile-time checks passed\n");
+}
+
+/* ─────────────────── BUG-TT-014：value 的 odr-use 回归 ───────────────────
+ *
+ * `static const` 成员只在类内初始化不隐含定义：一旦被 odr-use（绑定
+ * `const bool&` 形参、取地址等）链接器就需要类外定义。回归方式就是在
+ * -O0 / san 构建里真的把 trait::value 传给按引用接收的函数——若头文件缺类外
+ * 定义，本 TU 链接失败（不是运行期失败，所以必须保留真实调用，不能只写
+ * static_assert）。 */
+namespace
+{
+const bool &tt_value_ref(const bool &b)
+{
+	return b;
+}
+
+bool tt_value_hold(const bool &b)
+{
+	return b;
+}
+} // namespace
+
+TEST(TypeTraits, value_odr_use)
+{
+	EXPECT_TRUE(tt_value_hold(cxx14::is_same<int, int>::value));
+	EXPECT_FALSE(tt_value_hold(cxx14::is_same<int, long>::value));
+	EXPECT_TRUE(tt_value_hold(cxx14::is_const<const int>::value));
+	EXPECT_FALSE(tt_value_hold(cxx14::is_volatile<int>::value));
+	EXPECT_TRUE(tt_value_hold(cxx14::is_function<void()>::value));
+
+	/* 取地址/绑定引用：同样是 odr-use。 */
+	const bool &r = tt_value_ref(cxx14::is_same<int, int>::value);
+	EXPECT_TRUE(r);
+	EXPECT_FALSE(tt_value_ref(cxx14::is_same<int, long>::value));
+
+	/* detail::minimal::bool_constant 的 value 也补了类外定义（低层模块共用）。 */
+	EXPECT_TRUE(cxx14::detail::minimal::true_type::value);
+	EXPECT_FALSE(cxx14::detail::minimal::false_type::value);
+	const bool &mr = tt_value_ref(cxx14::detail::minimal::true_type::value);
+	EXPECT_TRUE(mr);
 }
 

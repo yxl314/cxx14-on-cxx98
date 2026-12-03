@@ -47,6 +47,13 @@ struct bool_constant
 	}
 };
 
+/* 类外定义（BUG-TT-014）：`bool_constant<V>::value` 被 odr-use 时（绑定
+   `const bool&` 形参、取地址等）需要符号；C++98 的 static const 整型成员
+   类内初始化不隐含定义，-O0 / ASan 构建下缺失会链接失败。注意本类型与
+   公开 cxx14::integral_constant 是不同模板，各需一份定义、不会重复。 */
+template<bool _B>
+const bool bool_constant<_B>::value;
+
 typedef bool_constant<true> true_type;
 typedef bool_constant<false> false_type;
 

@@ -297,13 +297,45 @@ python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # 
 
 | 模块 | 对齐对象 | 规模与结果 | 文档 |
 |---|---|---|---|
-| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → **3234 行**；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) |
+| `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → 约 3400 行；对齐矩阵 **120 项 = A 类 88（等价实现）+ B 类 22（有边界近似，边界逐项写在头注释）+ C 类 4 行（不可诚实模拟：`_t` 别名 / `is_null_pointer` / `is_final` 等，不提供并由负向测试固化）+ D 类 6（C++11/14 后废弃：`is_pod`/`is_literal_type`/`result_of` 等，不提供）**；单元断言 165+ 条、负向 +4；差分测试为**双标准**（cxx14 侧 C++98 + std 参考侧 C++14）| [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) |
 | `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → **3502 行**；**按 GCC 6.4 C++14 分支逐段重做**（同源严格率 4.7%→58.4%）；`CXX14_ATOMIC_BASE`/`atomic<T>`/整型指针特化/`atomic_flag`/栅栏/锁宏全部按原文结构，三后端不变；新增 `atomic_futex`（35.3%/51.8%）与 `atomic_std_diff_test` 差分；见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) |
 | `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → **954 行**；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 三模块保持既有严格契约与门禁（以下为历史轮次实测数据，非当前通过依据）：`port_audit` 结构覆盖 4/4 OK（保留率 59.7%~84.3%）、
 GCC 原生测试 **72/72 PASS**（FAIL-LIB 0）、负向 **124** 例、布局守卫通过、
 三端 0 警告保持。
+
+### type_traits 缺陷修复轮次（task-33，12 条缺陷 + 1 条 ODR）
+
+本轮对 `type_traits` 做定向缺陷修复，并重做差分测试口径（详见
+`reports/fix_type_traits.md`）：
+
+- **差分测试双标准（BUG-TT-012）**：旧差分把 cxx14 实现与 `<type_traits>`
+  放进同一个 C++14 TU，被测实现被迫按 C++14 语义编译 → 假通过。现在拆成
+  `type_traits_cxx14_diff_std_ref.cpp`（**C++14**，只 include `<type_traits>`）
+  + `type_traits_cxx14_diff_impl.cpp`（**C++98**，只 include cxx14 头）
+  + C++98 gtest 比对 TU，运行期逐项核对 176 条用例；已知跨方言差异必须登记
+  并双向核对（清单过期或差异扩散都会失败），不允许静默通过。
+- **`is_copy_assignable`/`is_assignable` 的 C++98 语言边界（BUG-TT-003，
+  已知差异，登记于差分测试清单）**：C++14 std 对"含 const/引用成员的类"判假
+  的依据是 C++11 起隐式拷贝赋值被定义为 deleted；C++98 没有 deleted 函数，
+  隐式拷贝赋值是"已声明、定义在 odr-use 时才 ill-formed"，因此未求值赋值
+  表达式在 C++98 语义下合法。实测 GCC 4.4.7/5.4/11.4/15 与 Clang 3.4/14/18/22
+  的 `-std=c++98` 模式：`__typeof__` 表达式 SFINAE 探针与内建
+  `__is_assignable` 均判真；要观测 ill-formed 必须实例化其定义，而那是
+  SFINAE 之外的硬错误。故该差异是**语言范围差异**，在 C++98 交付口径下由
+  单元断言 + 差分测试"已知差异"清单双向固化；以 C++14 模式编译本头时语义
+  精确（内建路径）。
+- 其余 10 条已修复并有回归：`is_function`/`is_member_function_pointer`
+  /`is_object` 的 >8 形参与 abominable function（BUG-TT-001）、
+  `is_same`/`is_const`/`is_volatile` 的 `::type` 类型身份（BUG-TT-002）、
+  数组 `is_destructible`/`is_nothrow_destructible`（BUG-TT-004）、
+  g++5.4 一元 `is_trivially_constructible` 非类类型错真（BUG-TT-005）、
+  枚举 `make_signed`/`make_unsigned`（BUG-TT-006）、16 位 `wchar_t` 映射
+  （BUG-TT-007）、抽象类作按值转换目标/构造目标（BUG-TT-008/010）、
+  `alignment_of<void>` 诚实失败（BUG-TT-009）、`integral_constant`/
+  `minimal::bool_constant` 的 `value` 类外定义（BUG-TT-014，-O0/ASan 链接
+  回归，ODR）。
 
 ## 包含方式（模块化两级公开面）
 

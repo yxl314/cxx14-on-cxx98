@@ -203,13 +203,49 @@ function(cxx14_add_gtest_test src scope)
       return()
     endif()
   endif()
-  add_executable(${target} "${src}")
+  # BUG-TT-012：类型萃取差分测试是"双标准"用例——被测 cxx14 实现必须用
+  # C++98 编译、std 参考侧必须用 C++14 编译，再在运行期比对。旧实现把两边
+  # 放进同一个 C++14 TU，cxx14 实现跟着 C++14 语义编译，C++98 交付口径下的
+  # 缺陷（例如 BUG-TT-003 的 deleted 赋值语义、BUG-TT-005 的旧内建差异）
+  # 永远抓不到 = 假通过。
+  #
+  # 具体拆法：
+  #   type_traits_cxx14_diff_std_ref.cpp  → 独立 STATIC 库，C++14 编译；
+  #   本 TU + type_traits_cxx14_diff_impl.cpp → gtest 可执行，C++98 编译，
+  #   链接上面的 std 参考库。
+  # 仅 type_traits 模块的差分测试做双标准拆分（BUG-TT-012）；其它模块的
+  # `_cxx14_diff` 用例保持原口径（整个 TU 用 C++14 编译），避免越权改动。
+  if(rel MATCHES "type_traits/type_traits_cxx14_diff_test")
+    set(_diff_std_ref_target "cxx14_test_${name}_std_ref")
+    add_library(${_diff_std_ref_target} STATIC
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits/type_traits_cxx14_diff_std_ref.cpp")
+    cxx14_set_cxx_standard(${_diff_std_ref_target} 14)
+    target_include_directories(${_diff_std_ref_target} PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits")
+    if(MSVC)
+      cxx14_target_compile_options(${_diff_std_ref_target} /W4 /utf-8)
+    else()
+      cxx14_target_compile_options(${_diff_std_ref_target} -Wall -Wextra -pedantic)
+    endif()
+    set(_diff_extra_sources
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits/type_traits_cxx14_diff_impl.cpp")
+    set(_diff_extra_libs ${_diff_std_ref_target})
+  else()
+    set(_diff_extra_sources "")
+    set(_diff_extra_libs "")
+  endif()
+
+  add_executable(${target} "${src}" ${_diff_extra_sources})
   cxx14_set_cxx_standard(${target} 98)
-  target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
+  target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main ${_diff_extra_libs})
   cxx14_link_threads(${target})
-  # C++14 差分用例是开发机用的 C++14 对照，单独用 C++14 编译；
-  # 其余 unit/integration 用例保持全库 C++98 口径。
-  if(rel MATCHES "_cxx14_diff")
+  if(_diff_extra_sources)
+    target_include_directories(${target} PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/type_traits")
+  endif()
+  # 其它模块的 C++14 差分用例（非 type_traits）：保持历史口径，整体 C++14。
+  if(rel MATCHES "_cxx14_diff"
+     AND NOT rel MATCHES "type_traits/type_traits_cxx14_diff_test")
     cxx14_set_cxx_standard(${target} 14)
   endif()
   # MSVC 上真正使用测试专用 POSIX 兼容层的用例：单独加该 include 路径并打
