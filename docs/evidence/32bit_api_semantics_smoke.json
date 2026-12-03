@@ -1,0 +1,348 @@
+{
+ "schema": "cxx14-32bit-api-semantics-smoke/1",
+ "repo": "/tmp/platform-team/p105",
+ "generated_by": "docs/evidence/32bit_api_semantics_smoke.py",
+ "generated_at": "2026-12-03T11:19:06+0800",
+ "compile_flags": [
+  "-m32",
+  "-std=c++98",
+  "-pthread",
+  "-I",
+  "src/include"
+ ],
+ "link_flags": [
+  "-pthread",
+  "-latomic"
+ ],
+ "sources": [
+  "docs/evidence/fixtures/32bit_api_smoke/atomic_smoke.cpp",
+  "docs/evidence/fixtures/32bit_api_smoke/smart_ptr_smoke.cpp",
+  "docs/evidence/fixtures/32bit_api_smoke/containers_smoke.cpp",
+  "docs/evidence/fixtures/32bit_api_smoke/concurrency_smoke.cpp",
+  "docs/evidence/fixtures/32bit_api_smoke/chrono_smoke.cpp"
+ ],
+ "compiler_versions": {
+  "g++": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "clang++": "Ubuntu clang version 22.1.2 (1ubuntu1)"
+ },
+ "host": {
+  "uname -a": "Linux tipray 7.0.0-31-generic #31-Ubuntu SMP PREEMPT_DYNAMIC Sat Aug  1 04:26:38 UTC 2026 x86_64 GNU/Linux",
+  "getconf LONG_BIT": "64"
+ },
+ "multilib": {
+  "available": true,
+  "probe": [
+   {
+    "compiler": "g++",
+    "link_ok": true,
+    "link_rc": 0,
+    "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=048fe40bcd3f23a022c8b696fc34d5844c1c4763, for GNU/Linux 3.2.0, not stripped",
+    "run_rc": 7,
+    "link_output": "",
+    "run_output": "",
+    "command": [
+     "g++",
+     "-m32",
+     "-std=c++98",
+     "-pthread",
+     "-I",
+     "/tmp/platform-team/p105/src/include",
+     "/tmp/cxx14-32bit-api-ov84w4y_/probe.cpp",
+     "-o",
+     "/tmp/cxx14-32bit-api-ov84w4y_/probe_gpp",
+     "-latomic"
+    ]
+   },
+   {
+    "compiler": "clang++",
+    "link_ok": true,
+    "link_rc": 0,
+    "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=a294d067e15ecfa35608fb79d317d14aa2951c8a, for GNU/Linux 3.2.0, not stripped",
+    "run_rc": 7,
+    "link_output": "",
+    "run_output": "",
+    "command": [
+     "clang++",
+     "-m32",
+     "-std=c++98",
+     "-pthread",
+     "-I",
+     "/tmp/platform-team/p105/src/include",
+     "/tmp/cxx14-32bit-api-ov84w4y_/probe.cpp",
+     "-o",
+     "/tmp/cxx14-32bit-api-ov84w4y_/probe_clangpp",
+     "-latomic"
+    ]
+   }
+  ]
+ },
+ "results": [
+  {
+   "compiler": "g++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/atomic_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=30bf18d03d0da17a25636f75ae2bc5fa14c569e4, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.13,
+   "run_seconds": 0.0,
+   "command": [
+    "g++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/atomic_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_gpp_atomic_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "g++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/smart_ptr_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=b95e1f99b681262577c01164f19ef48b892ef5bc, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.57,
+   "run_seconds": 0.01,
+   "command": [
+    "g++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/smart_ptr_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_gpp_smart_ptr_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "g++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/containers_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=baa381e1d47945450e991880e751fad453b4ace0, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.67,
+   "run_seconds": 0.01,
+   "command": [
+    "g++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/containers_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_gpp_containers_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "g++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/concurrency_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=f25666d1f1cb70da60fddf03927d3f1c088f7eb0, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.57,
+   "run_seconds": 0.0,
+   "command": [
+    "g++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/concurrency_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_gpp_concurrency_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "g++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/chrono_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=42123a247050587771164280c105cef74692d018, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.13,
+   "run_seconds": 0.0,
+   "command": [
+    "g++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/chrono_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_gpp_chrono_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "clang++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/atomic_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=ff5a082aa80a58c1a3c4296a13c24a8b69cb6ae3, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.22,
+   "run_seconds": 0.0,
+   "command": [
+    "clang++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/atomic_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_clangpp_atomic_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "clang++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/smart_ptr_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=75a8fb68c782840df7f3f6b6a5e3876bdd1dbbff, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.58,
+   "run_seconds": 0.0,
+   "command": [
+    "clang++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/smart_ptr_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_clangpp_smart_ptr_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "clang++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/containers_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=04088a08b6ed032ed30215ea74f5336fdb1ae7f3, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.62,
+   "run_seconds": 0.0,
+   "command": [
+    "clang++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/containers_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_clangpp_containers_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "clang++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/concurrency_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=523e9dbedf9f60026b4f02c637ae59a6e60a367c, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.82,
+   "run_seconds": 0.0,
+   "command": [
+    "clang++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/concurrency_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_clangpp_concurrency_smoke",
+    "-latomic"
+   ]
+  },
+  {
+   "compiler": "clang++",
+   "source": "docs/evidence/fixtures/32bit_api_smoke/chrono_smoke.cpp",
+   "link_ok": true,
+   "link_rc": 0,
+   "link_output": "",
+   "file_type": "ELF 32-bit LSB pie executable, Intel i386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, BuildID[sha1]=5bbe3d0ad334a133046e8afa895ca0d9e31ebbb0, for GNU/Linux 3.2.0, not stripped",
+   "run_ok": true,
+   "run_rc": 0,
+   "run_output": "",
+   "link_seconds": 0.23,
+   "run_seconds": 0.0,
+   "command": [
+    "clang++",
+    "-m32",
+    "-std=c++98",
+    "-pthread",
+    "-I",
+    "/tmp/platform-team/p105/src/include",
+    "/tmp/platform-team/p105/docs/evidence/fixtures/32bit_api_smoke/chrono_smoke.cpp",
+    "-o",
+    "/tmp/cxx14-32bit-api-ov84w4y_/exe_clangpp_chrono_smoke",
+    "-latomic"
+   ]
+  }
+ ],
+ "failures": [],
+ "totals": {
+  "builds": 10,
+  "link_ok": 10,
+  "run_ok": 10,
+  "failed": 0,
+  "by_compiler": {
+   "g++": {
+    "builds": 5,
+    "failed": 0
+   },
+   "clang++": {
+    "builds": 5,
+    "failed": 0
+   }
+  }
+ }
+}
