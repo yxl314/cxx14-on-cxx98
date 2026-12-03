@@ -63,6 +63,19 @@ struct SH_ORACLE_NULL_DEL
   }
 };
 
+/* 数组删除：C++17 的 shared_ptr<T[]> 在 C++14 参考侧（libc++）不可用，
+ * 本用例改用 C++11 兼容的 shared_ptr<T> + 自定义 delete[] deleter 覆盖
+ * 同一语义（控制块调 delete[]、逐元素析构）。cxx14 对 shared_ptr<T[]> 的
+ * 支持由 shared_ptr_bug_array_delete_test.cpp 单独覆盖。 */
+struct SH_ORACLE_ARRAY_DEL
+{
+  void operator()(SH_ORACLE_TRACKED *__p) const
+  {
+    ++sh_oracle_del_calls();
+    delete [] __p;
+  }
+};
+
 struct SH_ORACLE_BASE
 {
   int b;
@@ -153,7 +166,8 @@ inline int sh_case_array_delete()
 {
   sh_oracle_reset();
   {
-    ct::shared_ptr<SH_ORACLE_TRACKED[]> __a(new SH_ORACLE_TRACKED[3]);
+    ct::shared_ptr<SH_ORACLE_TRACKED> __a(new SH_ORACLE_TRACKED[3],
+                                         SH_ORACLE_ARRAY_DEL());
     if (__a.use_count() != 1)
       return -1;
   }

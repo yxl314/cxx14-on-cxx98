@@ -30,7 +30,7 @@ typedef std::chrono::duration<bool> dbool;
 struct StdTestClock
 {
 	typedef milliseconds duration;
-	static const bool is_steady = false;
+	enum { is_steady = false };
 };
 
 typedef std::chrono::time_point<StdTestClock, milliseconds> tp_ms;

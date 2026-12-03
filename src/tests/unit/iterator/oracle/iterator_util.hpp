@@ -15,23 +15,27 @@ namespace itest
 /* ------------------------------------------------------------------------- */
 /* 类型相等断言（C++98 无 static_assert；编译期常量 + EXPECT_TRUE）           */
 /* ------------------------------------------------------------------------- */
+/* 老 GCC（4.4.7）的 SFINAE 缺陷：类模板内的匿名枚举直接传给 EXPECT_TRUE 时，
+ * gtest 的 AssertionResult 模板构造会被隐式转换探测误禁用（报
+ * "no matching function ... <anonymous enum>"）。改用 static const int 编译期
+ * 常量（头内 out-of-line 定义，C++98 合法；模板实例化弱符号不重复），语义不变。 */
 template <typename _A, typename _B>
 struct same_type
 {
-	enum
-	{
-		value = 0
-	};
+	static const int value = 0;
 };
 
 template <typename _A>
 struct same_type<_A, _A>
 {
-	enum
-	{
-		value = 1
-	};
+	static const int value = 1;
 };
+
+template <typename _A, typename _B>
+const int same_type<_A, _B>::value;
+
+template <typename _A>
+const int same_type<_A, _A>::value;
 
 /* ------------------------------------------------------------------------- */
 /* tag 派生关系的行为检查（重载：派生 tag 可隐式转基类 tag）                  */
@@ -132,7 +136,7 @@ struct CountingInputIter
 	bool operator!=(const CountingInputIter &o) const { return p != o.p; }
 };
 
-/* bidirectional：++/--/!=/* */
+/* bidirectional：++/--/!=/解引用 */
 struct CountingBidiIter
 {
 	typedef cxx14::bidirectional_iterator_tag iterator_category;

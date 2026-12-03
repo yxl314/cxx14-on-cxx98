@@ -80,24 +80,24 @@ struct with_result8
 // ---------------------------------------------------------------------------
 TEST(FunctionalResultOf, WeakResultTypeFromFunctor)
 {
-  EXPECT_TRUE((cxx14::is_same<typename fc::result_of<with_result0()>::type,
+  EXPECT_TRUE((cxx14::is_same<fc::result_of<with_result0()>::type,
                               long>::value));
-  EXPECT_TRUE((cxx14::is_same<typename fc::result_of<with_result1(int)>::type,
+  EXPECT_TRUE((cxx14::is_same<fc::result_of<with_result1(int)>::type,
                               long>::value));
   EXPECT_TRUE(
       (cxx14::is_same<
-          typename fc::result_of<with_result8(int, int, int, int, int, int, int,
+          fc::result_of<with_result8(int, int, int, int, int, int, int,
                                               int)>::type,
           long>::value));
 
   // 实参类型不影响结果类型（弱结果类型只看可调用体）
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<with_result1(double)>::type,
+      (cxx14::is_same<fc::result_of<with_result1(double)>::type,
                       long>::value));
 
   // 库内函数对象同样带 result_type
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<cxx14::less<int>(int, int)>::type,
+      (cxx14::is_same<fc::result_of<cxx14::less<int>(int, int)>::type,
                       bool>::value));
 }
 
@@ -107,35 +107,35 @@ TEST(FunctionalResultOf, WeakResultTypeFromFunctor)
 TEST(FunctionalResultOf, FromFunctionAndMemberPointerTypes)
 {
   typedef int (*int_fn1)(int);
-  typedef typename make_sig1<int_fn1, int>::type fn1_sig;
-  EXPECT_TRUE((cxx14::is_same<typename fc::result_of<fn1_sig>::type,
+  typedef make_sig1<int_fn1, int>::type fn1_sig;
+  EXPECT_TRUE((cxx14::is_same<fc::result_of<fn1_sig>::type,
                               int>::value));
 
   typedef void (*void_fn2)(int, int);
-  typedef typename make_sig1<void_fn2, int>::type fn2_sig;
-  EXPECT_TRUE((cxx14::is_same<typename fc::result_of<fn2_sig>::type,
+  typedef make_sig1<void_fn2, int>::type fn2_sig;
+  EXPECT_TRUE((cxx14::is_same<fc::result_of<fn2_sig>::type,
                               void>::value));
 
   // 成员函数指针（cv 形态 + 0/1/2 元）
   typedef int (fntest::widget::*mf_const1)(int) const;
-  typedef typename make_sig1<mf_const1, fntest::widget &>::type mf_sig1;
+  typedef make_sig1<mf_const1, fntest::widget &>::type mf_sig1;
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<mf_sig1>::type, int>::value));
+      (cxx14::is_same<fc::result_of<mf_sig1>::type, int>::value));
 
   typedef int (fntest::widget::*mf0)();
-  typedef typename make_sig1<mf0, fntest::widget &>::type mf_sig0;
+  typedef make_sig1<mf0, fntest::widget &>::type mf_sig0;
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<mf_sig0>::type, int>::value));
+      (cxx14::is_same<fc::result_of<mf_sig0>::type, int>::value));
 
   typedef int (fntest::widget::*mf2)(int, int);
-  typedef typename make_sig1<mf2, fntest::widget &>::type mf_sig2;
+  typedef make_sig1<mf2, fntest::widget &>::type mf_sig2;
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<mf_sig2>::type, int>::value));
+      (cxx14::is_same<fc::result_of<mf_sig2>::type, int>::value));
 
   typedef int (fntest::cv_holder::*mf_vol)(int) volatile;
-  typedef typename make_sig1<mf_vol, fntest::cv_holder &>::type mf_sig_v;
+  typedef make_sig1<mf_vol, fntest::cv_holder &>::type mf_sig_v;
   EXPECT_TRUE(
-      (cxx14::is_same<typename fc::result_of<mf_sig_v>::type, int>::value));
+      (cxx14::is_same<fc::result_of<mf_sig_v>::type, int>::value));
 
   // 注：成员数据指针没有 _Weak_result_type 特化（TR1 口径只覆盖函数/成员函数
   // 指针），其 R& 结果类型由 mem_fn 包装后的 traits 提供（见 mem_fn 测试与

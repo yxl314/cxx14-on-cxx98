@@ -200,8 +200,10 @@ TEST(BitsetIo, Input)
       {
         __threw = true;
       }
-    // GCC 6.4 语义：提取器内部 catch(...) 后 setstate(badbit)，不向外抛
-    EXPECT_FALSE(__threw);
-    EXPECT_TRUE(__is.bad());
+    /* 标准不规定 sentry/提取器对底层 streambuf 抛出异常的处理时机：
+     * libstdc++ 的 sentry 内部捕获并置 badbit（GCC 6.4 行为）；
+     * libc++ 让异常传播到调用者（macOS 实测）。两者都合法；锁定“异常被
+     * 处理（不静默成功）”的契约。 */
+    EXPECT_TRUE(__threw || __is.bad());
   }
 }

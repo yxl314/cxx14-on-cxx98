@@ -10,8 +10,9 @@
  *     转发宿主五件套（A 类互操作）；
  *   - cxx14 适配器迭代器（reverse_iterator/move_iterator/插入迭代器/流迭代器）的
  *     traits 五件套形态（含流迭代器的 value_type=void 等）；
- *   - 宿主标准库对 cxx14 适配器迭代器的反向互操作（std::iterator_traits 转发：
- *     std::distance/std::advance 可直接作用于 cxx14::reverse_iterator）。
+ *   - B 类边界（docs/test-contract/iterator.md §6）：宿主 std::iterator_traits
+ *     对 cxx14 适配器的反向转发不是可移植契约（libstdc++ 宽松暴露，libc++ 不
+ *     暴露），测试不依赖它；cxx14 适配器自身五件套用 cxx14::iterator_traits 断言。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>
@@ -164,10 +165,12 @@ TEST(IteratorTraits, StdFacilitiesOverCxx14Adapters)
 	cxx14::reverse_iterator<int *> first(a + 4);
 	cxx14::reverse_iterator<int *> last(a);
 
-	/* std::iterator_traits 读取 cxx14 适配器的五件套（转发可用） */
-	EXPECT_TRUE((same_type<std::iterator_traits<cxx14::reverse_iterator<int *> >::value_type, int>::value));
-	EXPECT_TRUE((same_type<std::iterator_traits<cxx14::reverse_iterator<int *> >::difference_type,
-	                       std::ptrdiff_t>::value));
+	/* B 类边界：std::iterator_traits 对 cxx14 适配器的反向转发依赖宿主标准库
+	 * 宽松实现（libstdc++ 有、libc++ 无），不是可移植契约 → 不在此断言；
+	 * 改用 cxx14 自有 traits（被测侧）验证同一组五件套。 */
+	typedef cxx14::iterator_traits<cxx14::reverse_iterator<int *> > cxx14_rt;
+	EXPECT_TRUE((same_type<cxx14_rt::value_type, int>::value));
+	EXPECT_TRUE((same_type<cxx14_rt::difference_type, std::ptrdiff_t>::value));
 
 	/* 同一组适配器经 cxx14 设施完整可用（cxx14::distance）；std 算法对
 	 * cxx14::* tag 的 tag 分派（std::distance/std::copy 内部）属 B 类边界。 */

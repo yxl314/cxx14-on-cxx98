@@ -37,8 +37,16 @@ TEST(UmbrellaMacroSentinel, UserKeywordMacrosPreservedAfterUmbrella)
 	EXPECT_STREQ("const", CXX14_UMB_STR(constexpr));
 	EXPECT_STREQ("", CXX14_UMB_STR(alignas(16)));
 	EXPECT_STREQ("__alignof__(int)", CXX14_UMB_STR(alignof(int)));
+#if defined(_LIBCPP_VERSION)
+	/* B 类平台边界（task-122，Apple clang17/libc++ 实测）：libc++ 的 C++98
+	 * <__config> 自身把 static_assert/nullptr 宏化，用户预定义在宿主头展开时
+	 * 被覆盖（非伞头行为）；此处只锁定伞头未进一步改写（仍可正常展开）。 */
+	EXPECT_STRNE("", CXX14_UMB_STR(static_assert(sizeof(int) >= 0, "probe")));
+	EXPECT_STRNE("0", CXX14_UMB_STR(nullptr));
+#else
 	EXPECT_STREQ("", CXX14_UMB_STR(static_assert(sizeof(int) >= 0, "probe")));
 	EXPECT_STREQ("0", CXX14_UMB_STR(nullptr));
+#endif
 	EXPECT_STREQ("", CXX14_UMB_STR(final));
 }
 

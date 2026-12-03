@@ -286,9 +286,9 @@ TEST(TupleSwapCompare, ComparisonOperators)
 
   // call-site EH 边：元素比较抛异常时正确透传（只触及异常清理边，不吞异常）
   cxx14::tuple<ThrowingCompare> tc1, tc2;
-  EXPECT_THROW(tc1 == tc2, int);
-  EXPECT_THROW(tc1 < tc2, int);
+  EXPECT_THROW((void)(tc1 == tc2), int);
+  EXPECT_THROW((void)(tc1 < tc2), int);
   cxx14::tuple<ThrowingCompare, ThrowingCompare> td1, td2;
-  EXPECT_THROW(td1 == td2, int);
-  EXPECT_THROW(td2 < td1, int);
+  EXPECT_THROW((void)(td1 == td2), int);
+  EXPECT_THROW((void)(td2 < td1), int);
 }

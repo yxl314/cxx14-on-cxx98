@@ -34,7 +34,7 @@ typedef ::cxx14::null_type null_type;
 #define CHECK_APPLY(N, EXPECTED, ...)                                          \
   do                                                                           \
     {                                                                          \
-      typedef typename vtest::all_ints<N>::type tl;                            \
+      typedef vtest::all_ints<N>::type tl;                            \
       typedef ::cxx14::variadic::construct<vtest::variadic_target, tl> ctor;   \
       const int __before = vtest::variadic_target::ctor_calls;                 \
       vtest::variadic_target *__p = ctor::apply(__VA_ARGS__);                  \
@@ -64,7 +64,7 @@ typedef ::cxx14::null_type null_type;
 #define CHECK_IN_PLACE(N, EXPECTED, ...)                                       \
   do                                                                           \
     {                                                                          \
-      typedef typename vtest::all_ints<N>::type tl;                            \
+      typedef vtest::all_ints<N>::type tl;                            \
       typedef ::cxx14::variadic::construct<vtest::variadic_target, tl> ctor;   \
       vtest::storage<vtest::variadic_target> __store;                          \
       vtest::variadic_target *__p = ctor::in_place(&__store, __VA_ARGS__);     \
@@ -112,20 +112,20 @@ TEST(VariadicConstruct, ArityMatrixInPlace)
 // ---------------------------------------------------------------------------
 TEST(VariadicConstruct, MetaTypes)
 {
-  typedef typename vtest::all_ints<3>::type tl3;
+  typedef vtest::all_ints<3>::type tl3;
   typedef ::cxx14::variadic::construct<vtest::variadic_target, tl3> c3;
   EXPECT_TRUE((vtest::same<c3::value_type, vtest::variadic_target>::value));
   EXPECT_TRUE((vtest::same<c3::typelist_type, tl3>::value));
-  EXPECT_EQ(3, c3::arity);
+  EXPECT_EQ(3, (int)c3::arity);
 
   typedef ::cxx14::variadic::construct<vtest::variadic_target, null_type> c0;
   EXPECT_TRUE((vtest::same<c0::value_type, vtest::variadic_target>::value));
   EXPECT_TRUE((vtest::same<c0::typelist_type, null_type>::value));
-  EXPECT_EQ(0, c0::arity);
+  EXPECT_EQ(0, (int)c0::arity);
 
   typedef ::cxx14::variadic::construct<vtest::variadic_target,
-                                       typename vtest::all_ints<8>::type> c8;
-  EXPECT_EQ(8, c8::arity);
+                                       vtest::all_ints<8>::type> c8;
+  EXPECT_EQ(8, (int)c8::arity);
 
   // paramN 类型：值元素 → const A&（引用/函数/数组另有特化，见 forward 测试）
   typedef c3::param1 p1;
@@ -168,7 +168,7 @@ TEST(VariadicConstruct, MixedAndZero)
 #define CHECK_THROW_ARITY(N, ...)                                            \
   do                                                                          \
     {                                                                         \
-      typedef typename vtest::all_ints<N>::type tl;                           \
+      typedef vtest::all_ints<N>::type tl;                           \
       typedef ::cxx14::variadic::construct<vtest::throwing_by_arity, tl> ctor;\
       vtest::throwing_by_arity::should_throw = true;                          \
       bool __caught = false;                                                  \

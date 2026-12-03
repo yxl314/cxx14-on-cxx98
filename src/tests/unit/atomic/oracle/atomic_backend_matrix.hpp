@@ -12,6 +12,28 @@
 #ifndef CXX14_TESTS_ATOMIC_BACKEND_MATRIX_HPP
 #define CXX14_TESTS_ATOMIC_BACKEND_MATRIX_HPP 1
 
+/* 快照 cxx14 后端能力宏：libc++ 的 <atomic> 若在 gtest/后续宿主头里才被包含，
+ * 会重定义 ATOMIC_* 宿主宏（include 顺序差异，非本库语义）；矩阵断言用“包含
+ * cxx14 atomic 后立即看到的值”，三后端 TU 各自在 include 本头前已包含 cxx14
+ * atomic。 */
+namespace atomic_backend_matrix
+{
+namespace lf_snapshot
+{
+enum
+{
+	bool_ = ATOMIC_BOOL_LOCK_FREE,
+	char_ = ATOMIC_CHAR_LOCK_FREE,
+	wchar_ = ATOMIC_WCHAR_T_LOCK_FREE,
+	short_ = ATOMIC_SHORT_LOCK_FREE,
+	int_ = ATOMIC_INT_LOCK_FREE,
+	long_ = ATOMIC_LONG_LOCK_FREE,
+	llong_ = ATOMIC_LLONG_LOCK_FREE,
+	pointer_ = ATOMIC_POINTER_LOCK_FREE
+};
+} // namespace lf_snapshot
+} // namespace atomic_backend_matrix
+
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
@@ -135,14 +157,14 @@ inline void lock_free_semantics()
 {
 #if defined(CXX14_FORCE_LOCK_BACKEND)
 	/* 锁后端：全部原子由自旋锁池实现 ⇒ 宏全 0、is_lock_free 全 false。 */
-	EXPECT_EQ(0, ATOMIC_BOOL_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_CHAR_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_WCHAR_T_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_SHORT_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_INT_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_LONG_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_LLONG_LOCK_FREE);
-	EXPECT_EQ(0, ATOMIC_POINTER_LOCK_FREE);
+	EXPECT_EQ(0, (int)lf_snapshot::bool_);
+	EXPECT_EQ(0, (int)lf_snapshot::char_);
+	EXPECT_EQ(0, (int)lf_snapshot::wchar_);
+	EXPECT_EQ(0, (int)lf_snapshot::short_);
+	EXPECT_EQ(0, (int)lf_snapshot::int_);
+	EXPECT_EQ(0, (int)lf_snapshot::long_);
+	EXPECT_EQ(0, (int)lf_snapshot::llong_);
+	EXPECT_EQ(0, (int)lf_snapshot::pointer_);
 
 	cxx14::atomic<int> a(0);
 	cxx14::atomic_llong ll(0);
@@ -171,14 +193,14 @@ inline void lock_free_semantics()
 #else
 	/* 默认后端：宏与 is_lock_free 同源（宏 2 ⇒ true，宏 0 ⇒ false）。 */
 	cxx14::atomic<int> a(0);
-	if (ATOMIC_INT_LOCK_FREE == 2)
+	if (lf_snapshot::int_ == 2)
 		EXPECT_TRUE(a.is_lock_free());
-	else if (ATOMIC_INT_LOCK_FREE == 0)
+	else if (lf_snapshot::int_ == 0)
 		EXPECT_FALSE(a.is_lock_free());
 	cxx14::atomic_llong ll(0);
-	if (ATOMIC_LLONG_LOCK_FREE == 2)
+	if (lf_snapshot::llong_ == 2)
 		EXPECT_TRUE(ll.is_lock_free());
-	else if (ATOMIC_LLONG_LOCK_FREE == 0)
+	else if (lf_snapshot::llong_ == 0)
 		EXPECT_FALSE(ll.is_lock_free());
 #endif
 }

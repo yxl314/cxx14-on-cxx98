@@ -226,16 +226,16 @@ TEST(BitsetMembers, FindExtensions)
   EXPECT_EQ(65u, __b._Find_next(64));
 
   // 单字特化（N<=64）的 _Find_next 路径：找到 / 后续无位 / 越过字宽
-  ::cxx14::bitset<8> __single;
-  EXPECT_EQ(8u, __single._Find_first());
-  EXPECT_EQ(8u, __single._Find_next(0));
-  __single.set(2);
-  __single.set(5);
-  EXPECT_EQ(2u, __single._Find_first());
-  EXPECT_EQ(5u, __single._Find_next(2));
-  EXPECT_EQ(5u, __single._Find_next(3));
-  EXPECT_EQ(8u, __single._Find_next(5));
-  EXPECT_EQ(8u, __single._Find_next(63)); // prev+1 越过字宽
+  ::cxx14::bitset<8> single_val;
+  EXPECT_EQ(8u, single_val._Find_first());
+  EXPECT_EQ(8u, single_val._Find_next(0));
+  single_val.set(2);
+  single_val.set(5);
+  EXPECT_EQ(2u, single_val._Find_first());
+  EXPECT_EQ(5u, single_val._Find_next(2));
+  EXPECT_EQ(5u, single_val._Find_next(3));
+  EXPECT_EQ(8u, single_val._Find_next(5));
+  EXPECT_EQ(8u, single_val._Find_next(63)); // prev+1 越过字宽
 
   __b.set(3);
   __b.set(32);

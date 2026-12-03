@@ -9,6 +9,14 @@
 
 #include "error_system_error_cases.hpp"
 
+/* libc++ 把 no_message_available/no_stream_resources/not_a_stream/stream_timeout
+ * 等旧 POSIX 名 errc 枚举标为 deprecated（取值不变）；参考侧只是取整数值做对拍，
+ * 不是测试 POSIX 名可用性，故就地屏蔽该告警。 */
+#if defined(__clang__)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
 namespace
 {
 
@@ -253,3 +261,7 @@ extern "C" int err_se_std_count(void)
 {
 	return (int)(sizeof(err_se_cases) / sizeof(err_se_cases[0]));
 }
+
+#if defined(__clang__)
+# pragma clang diagnostic pop
+#endif

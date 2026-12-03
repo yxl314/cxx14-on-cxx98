@@ -200,12 +200,15 @@ TEST(Thread, HardwareConcurrencyIsNonNegative)
   EXPECT_TRUE(n >= 1u || n == 0u); /* 标准：无法检测时可返回 0 */
 }
 
+/* 标准不要求 std::terminate 向 stderr 输出文本（libc++/macOS 默认 terminate
+ * handler 静默 abort，stderr 为空）；这里只断言“进程必然终止”（宏语义：
+ * 可 join 线程析构 / 异常从入口函数逃逸都触发 std::terminate）。 */
 TEST(ThreadDeathTest, DestructorTerminatesWhenJoinable)
 {
-  EXPECT_DEATH({ cxx14::thread t(noop); }, "terminate");
+  EXPECT_DEATH({ cxx14::thread t(noop); }, "");
 }
 
 TEST(ThreadDeathTest, ThrowingFunctionTerminates)
 {
-  EXPECT_DEATH({ cxx14::thread t(throwing_fn); t.join(); }, "terminate");
+  EXPECT_DEATH({ cxx14::thread t(throwing_fn); t.join(); }, "");
 }

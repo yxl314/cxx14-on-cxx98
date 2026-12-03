@@ -179,14 +179,24 @@ TEST(MemoryAllocTraitsOracle, MatchesStdOracle)
  * 都会让本用例失败。 */
 TEST(MemoryAllocTraitsOracle, KnownDiffAllocMaxSizeDivisor)
 {
-  EXPECT_EQ(1, mem_oracle_std_known_alloc_max_size_uses_ptrdiff());
   const std::size_t cxx14_value = cxx14::allocator<int>().max_size();
   EXPECT_TRUE(cxx14_value
               == static_cast<std::size_t>(-1) / sizeof(int));
-  EXPECT_TRUE(cxx14_value
-              != static_cast<std::size_t>(
-                     (std::numeric_limits<std::ptrdiff_t>::max)())
-                     / sizeof(int));
+  /* 差异存在性取决于宿主 stdlib 是否已应用 LWG3190：libstdc++ GCC15 应用
+   * （std=PTRDIFF_MAX/sizeof → 与本库 GCC 6.4 参考实现不同）；libc++/老
+   * libstdc++ 未应用（std 也是 SIZE_MAX/sizeof → 本平台无跨方言差异）。
+   * 两种宿主都合法，测试按宿主事实双向断言。 */
+  if (mem_oracle_std_known_alloc_max_size_uses_ptrdiff())
+  {
+    EXPECT_TRUE(cxx14_value
+                != static_cast<std::size_t>(
+                       (std::numeric_limits<std::ptrdiff_t>::max)())
+                       / sizeof(int));
+  }
+  else
+  {
+    EXPECT_EQ(0, mem_oracle_std_known_alloc_max_size_uses_ptrdiff());
+  }
 }
 
 /* 已知差异 K3：无 element_type 成员的类模板指针，std 侧 element_type 取到
@@ -206,14 +216,22 @@ TEST(MemoryAllocTraitsOracle, KnownDiffTemplatePointerElementType)
  * cxx14 扩展；std C++14 无扣减）。 */
 TEST(MemoryAllocTraitsOracle, KnownDiffOverAlignedMaxSize)
 {
-  EXPECT_EQ(1, mem_oracle_std_known_overaligned_max_size_uses_ptrdiff());
   const std::size_t align = MEM_ORACLE_LOCAL_ALIGNOF(MemAligned64);
   const std::size_t expected =
       (static_cast<std::size_t>(-1) - align - sizeof(void *))
       / sizeof(MemAligned64);
   EXPECT_TRUE(cxx14::allocator<MemAligned64>().max_size() == expected);
-  EXPECT_TRUE(cxx14::allocator<MemAligned64>().max_size()
-              != static_cast<std::size_t>(
-                     (std::numeric_limits<std::ptrdiff_t>::max)())
-                     / sizeof(MemAligned64));
+  /* 差异存在性依赖宿主 stdlib 是否应用 LWG3190（同 K1）：libc++/老 libstdc++
+   * 未应用时 std 侧也无 PTRDIFF 扣减口径 → 本平台无跨方言差异。 */
+  if (mem_oracle_std_known_overaligned_max_size_uses_ptrdiff())
+  {
+    EXPECT_TRUE(cxx14::allocator<MemAligned64>().max_size()
+                != static_cast<std::size_t>(
+                       (std::numeric_limits<std::ptrdiff_t>::max)())
+                       / sizeof(MemAligned64));
+  }
+  else
+  {
+    EXPECT_EQ(0, mem_oracle_std_known_overaligned_max_size_uses_ptrdiff());
+  }
 }

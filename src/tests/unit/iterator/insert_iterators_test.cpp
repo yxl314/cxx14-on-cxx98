@@ -83,7 +83,10 @@ TEST(IteratorInsert, TypedefsAndFactories)
 	cxx14::back_insert_iterator<std::vector<int> > bi = cxx14::back_inserter(v);
 	cxx14::front_insert_iterator<std::list<int> > fi = cxx14::front_inserter(l);
 	cxx14::insert_iterator<std::vector<int> > ii = cxx14::inserter(v, vi);
-	EXPECT_EQ((std::size_t)(&bi != 0) + (std::size_t)(&fi != 0) + (std::size_t)(&ii != 0), 3u);
+	/* 工厂返回对象的类型已由上面的拷贝初始化验证；&iterator 恒非空，不做无意义断言。 */
+	(void)bi;
+	(void)fi;
+	(void)ii;
 	(void)vi;
 }
 

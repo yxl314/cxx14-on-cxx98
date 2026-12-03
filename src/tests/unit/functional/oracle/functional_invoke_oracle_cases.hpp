@@ -49,6 +49,7 @@ struct FN_INVOKE_WIDGET
   }
 };
 
+
 /* ---- 用例实现（mem_fn 组：std::mem_fn 与 cxx14::mem_fn 行为对拍） ---- */
 static int fn_invoke_case_memfn_0()
 {

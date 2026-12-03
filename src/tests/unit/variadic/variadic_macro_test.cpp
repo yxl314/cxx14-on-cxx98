@@ -27,7 +27,7 @@ typedef ::cxx14::null_type null_type;
 
 // 手写期望结构，逐元数比对宏展开结果（元素类型相同 + 顺序相同）。
 typedef ::cxx14::typelist<int> exp1;
-typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > exp2;
+typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > exp2_list;
 typedef ::cxx14::typelist<int, ::cxx14::typelist<char,
                                                ::cxx14::typelist<double> > >
     exp3;
@@ -49,7 +49,7 @@ TEST(VariadicMacro, FixedArityMacros)
   EXPECT_TRUE((vtest::same<m1, exp1>::value));
 
   typedef CXX14_TYPELIST_2(int, char) m2;
-  EXPECT_TRUE((vtest::same<m2, exp2>::value));
+  EXPECT_TRUE((vtest::same<m2, exp2_list>::value));
 
   typedef CXX14_TYPELIST_3(int, char, double) m3;
   EXPECT_TRUE((vtest::same<m3, exp3>::value));
@@ -84,7 +84,7 @@ TEST(VariadicMacro, UnifiedEntry)
   EXPECT_TRUE((vtest::same<u1, exp1>::value));
 
   typedef CXX14_TYPELIST(int, char) u2;
-  EXPECT_TRUE((vtest::same<u2, exp2>::value));
+  EXPECT_TRUE((vtest::same<u2, exp2_list>::value));
 
   typedef CXX14_TYPELIST(int, char, double) u3;
   EXPECT_TRUE((vtest::same<u3, exp3>::value));
