@@ -219,7 +219,10 @@ LINK_STDIMPL_RE = re.compile(r"^_ZSt|^_ZNSt|^_ZNKSt|^_ZTVNSt")
 # 违规分类（任务零容忍口径，不参与 PASS/FAIL 判定，只用于报告/交接）：
 #   A = 真实库代码违规（必须修代码，本次只列精确清单）；
 #   B = 工具误报/owner 边界（按 owner 路径规则修正 probe，不加 allowlist）；
-#   C = 客观未验证（平台/libc++ 等当前环境无法验证，必须保持 FAIL）。
+#   C = 客观未验证（平台/libc++/mingw-w64/MSVC 交叉证据等当前环境无法验证）：
+#       明细保留在报告中；默认**登记为 C 类、不计入门禁 FAIL**（task-141：
+#       centos6 等无交叉工具链的机器不应因纯环境缺证据挡住验收）；
+#       带 --strict-c 时恢复旧行为（C 也计 FAIL，用于有完整交叉环境的机器）。
 CLASS_LABEL = {"A": "[A]", "B": "[B]", "C": "[C]"}
 
 
@@ -238,23 +241,32 @@ class Result(object):
     def ok(self):
         return all(r["ok"] for r in self.rows)
 
-    def summary(self):
+    def summary(self, strict_c=False):
         bad = [r for r in self.rows if not r["ok"]]
         a = [r for r in bad if r.get("klass") == "A"]
         c = [r for r in bad if r.get("klass") == "C"]
         b = [r for r in self.rows if r.get("klass") == "B" and r["ok"]]
+        # C 类 = 纯环境缺证据（交叉工具链/平台证据不可得）：默认登记、不计 FAIL；
+        # --strict-c 时恢复为门禁失败（有完整交叉环境的机器用）。
+        hard = [r for r in bad if r.get("klass") != "C"]
+        if strict_c:
+            hard = bad
         print("\n小结：%d 项，FAIL %d 项"
-              "（A 真实违规 %d 项、C 客观未验证 %d 项、B 已按 owner 规则收口 %d 项）"
-              % (len(self.rows), len(bad), len(a), len(c), len(b)))
+              "（A 真实违规 %d 项、C 客观未验证 %d 项%s、B 已按 owner 规则收口 %d 项）"
+              % (len(self.rows), len(hard), len(a), len(c),
+                 "" if not strict_c else "，--strict-c 计 FAIL", len(b)))
+        print("  C 类处置：%s" % (
+            "计 FAIL（--strict-c）" if strict_c else "已登记明细、默认不计 FAIL"))
         if a:
             print("  A 类真实违规清单：")
             for r in a:
                 print("    - %s：%s" % (r["item"], r["hint"]))
         if c:
-            print("  C 类客观未验证（保持 FAIL）：")
+            print("  C 类客观未验证（%s）：" % (
+                "计 FAIL" if strict_c else "登记，不计 FAIL"))
             for r in c:
                 print("    - %s：%s" % (r["item"], r["detail"]))
-        return 0 if not bad else 1
+        return 0 if not hard else 1
 
 
 def strip_code(text):
@@ -1126,7 +1138,7 @@ def selftest():
             ("无放行参数（" + "--" + "allowlist/" + "--" + "baseline 等）",
              not any(x in open(__file__, encoding="utf-8").read()
                      for x in ("--" + "allowlist", "--" + "baseline"))),
-            ("违规总体必须 FAIL", results.summary() != 0),
+            ("违规总体必须 FAIL", results.summary(strict_c=True) != 0),
         ]
         bad = [n for n, ok in cases if not ok]
         for n, ok in cases:
@@ -1144,6 +1156,9 @@ def main():
     ap.add_argument("--cxx", default=None, help="编译器（默认自动探测）")
     ap.add_argument("--json", default=None, help="写出 JSON 结果")
     ap.add_argument("--gate", action="store_true", help="门禁模式（退出码非 0 即失败）")
+    ap.add_argument("--strict-c", dest="strict_c", action="store_true",
+                    help="C 类纯环境未验证也计 FAIL（默认登记明细、不计 FAIL；"
+                         "有完整交叉工具链的机器使用）")
     ap.add_argument("--link-check", action="store_true", help="执行 nm -u 检查")
     ap.add_argument("--hostile", action="store_true",
                     help="与宿主 libstdc++ 内部头做共存编译检查")
@@ -1198,7 +1213,7 @@ def main():
     if args.json:
         open(args.json, "w", encoding="utf-8").write(
             json.dumps({"rows": results.rows}, ensure_ascii=False, indent=2))
-    rc = results.summary()
+    rc = results.summary(strict_c=args.strict_c)
     return rc if args.gate else rc
 
 

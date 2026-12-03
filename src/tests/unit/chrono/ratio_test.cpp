@@ -326,3 +326,61 @@ TEST(ChronoRatio, StaticMembersHaveOutOfClassDefinitions)
 	/* 取址类型必须是 const intmax_t*（不是临时/代理对象） */
 	EXPECT_TRUE((sizeof(*pnum) == sizeof(cxx14::intmax_t)));
 }
+
+// ---------------------------------------------------------------------------
+// 补强 hunt2 变异真空洞：ratio/duration 编译期判据边界（chrono.hpp:169/173/209/420）
+// ---------------------------------------------------------------------------
+namespace
+{
+
+template <bool _B>
+struct ChronoStaticAssert;
+template <>
+struct ChronoStaticAssert<true>
+{
+  typedef int type;
+};
+
+} // namespace
+
+// 转换约束真值组合表：A && (B || C) / A || (B && C) 在 A=false 行必须为 false/true
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__duration_convert_ok<false, true, true>::value
+     == false)>::type chrono_check_convert_ok_false_row;
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__duration_convert_ok<true, true, false>::value
+     == true)>::type chrono_check_convert_ok_true_row;
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__duration_dur_convert_ok<false, true, false>::value
+     == false)>::type chrono_check_dur_convert_ok_false_row;
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__duration_dur_convert_ok<true, false, false>::value
+     == true)>::type chrono_check_dur_convert_ok_second_row;
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__is_ratio<cxx14::ratio<1, 2> >::value == true)>::type
+    chrono_check_is_ratio_true;
+typedef ChronoStaticAssert<
+    (cxx14::chrono::__is_ratio<int>::value == false)>::type
+    chrono_check_is_ratio_false;
+
+TEST(ChronoRatio, MutationGapTraitTruthTables)
+{
+  // 先做静态真值表（上方 typedef 已在编译期断言）；运行时用局部常量观测，
+  // 避免直接 ODR 使用静态 const 成员。
+  const bool __cv1
+      = cxx14::chrono::__duration_convert_ok<false, true, true>::value;
+  const bool __cv2
+      = cxx14::chrono::__duration_convert_ok<true, true, false>::value;
+  const bool __cv3
+      = cxx14::chrono::__duration_dur_convert_ok<false, true, false>::value;
+  const bool __cv4
+      = cxx14::chrono::__duration_dur_convert_ok<true, false, false>::value;
+  const bool __isr1 = cxx14::chrono::__is_ratio<cxx14::ratio<1, 2> >::value;
+  const bool __isr2 = cxx14::chrono::__is_ratio<int>::value;
+  EXPECT_FALSE(__cv1);
+  EXPECT_TRUE(__cv2);
+  EXPECT_FALSE(__cv3);
+  EXPECT_TRUE(__cv4);
+  EXPECT_TRUE(__isr1);
+  EXPECT_FALSE(__isr2);
+}

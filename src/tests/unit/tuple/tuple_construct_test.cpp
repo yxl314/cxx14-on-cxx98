@@ -441,3 +441,101 @@ TEST(TupleConstruct, MoveOnlyElements)
   c = cxx14::move(b);
   EXPECT_EQ(11, cxx14::get<0>(c).value);
 }
+
+// ---------------------------------------------------------------------------
+// 补强 hunt2 变异真空洞：tuple traits 特化（tuple.hpp:321/342）、
+// 2~5 元拷贝赋值链（tuple.hpp:736/835/934/1033）、get<T> 类型选择正例
+// （tuple.hpp:274）。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+template <bool _B>
+struct TupleBooleanAssert;
+template <>
+struct TupleBooleanAssert<true>
+{
+  typedef int type;
+};
+
+// __is_empty_non_tuple 对 tuple 特化必须为 false_type（禁止把 tuple 当 EBO 空基类）
+typedef TupleBooleanAssert<
+    !cxx14::detail::__is_empty_non_tuple<cxx14::tuple<int, int> >::value>::type
+    tuple_trait_check_tuple_is_not_ebo;
+// 对普通空类沿用 is_empty 判据
+struct TupleEmptyTag
+{
+};
+typedef TupleBooleanAssert<
+    cxx14::detail::__is_empty_non_tuple<TupleEmptyTag>::value>::type
+    tuple_trait_check_plain_empty;
+// is_tuple_type：tuple 特化 true、其它类型 false
+typedef TupleBooleanAssert<
+    cxx14::detail::is_tuple_type<cxx14::tuple<int> >::value>::type
+    tuple_trait_check_is_tuple;
+typedef TupleBooleanAssert<
+    !cxx14::detail::is_tuple_type<int>::value>::type
+    tuple_trait_check_is_not_tuple;
+
+} // namespace
+
+TEST(TupleConstruct, MutationGapTraitsStaticAssertions)
+{
+  // 静态断言已在编译期执行；运行时再观测一次等价属性，避免空测试。
+  EXPECT_FALSE((cxx14::detail::__is_empty_non_tuple<cxx14::tuple<int, int> >::value));
+  EXPECT_TRUE(cxx14::detail::__is_empty_non_tuple<TupleEmptyTag>::value);
+  EXPECT_TRUE(cxx14::detail::is_tuple_type<cxx14::tuple<int> >::value);
+  EXPECT_FALSE(cxx14::detail::is_tuple_type<int>::value);
+}
+
+TEST(TupleConstruct, MutationGapCopyAssignmentArities)
+{
+  // 2 元：全部元素被赋值
+  cxx14::tuple<int, int> __a2(1, 2);
+  cxx14::tuple<int, int> __b2(3, 4);
+  __a2 = __b2;
+  EXPECT_EQ(3, cxx14::get<0>(__a2));
+  EXPECT_EQ(4, cxx14::get<1>(__a2));
+
+  // 3 元
+  cxx14::tuple<int, int, int> __a3(1, 2, 3);
+  cxx14::tuple<int, int, int> __b3(4, 5, 6);
+  __a3 = __b3;
+  EXPECT_EQ(4, cxx14::get<0>(__a3));
+  EXPECT_EQ(5, cxx14::get<1>(__a3));
+  EXPECT_EQ(6, cxx14::get<2>(__a3));
+
+  // 4 元
+  cxx14::tuple<int, int, int, int> __a4(1, 2, 3, 4);
+  cxx14::tuple<int, int, int, int> __b4(5, 6, 7, 8);
+  __a4 = __b4;
+  EXPECT_EQ(5, cxx14::get<0>(__a4));
+  EXPECT_EQ(6, cxx14::get<1>(__a4));
+  EXPECT_EQ(7, cxx14::get<2>(__a4));
+  EXPECT_EQ(8, cxx14::get<3>(__a4));
+
+  // 5 元
+  cxx14::tuple<int, int, int, int, int> __a5(1, 2, 3, 4, 5);
+  cxx14::tuple<int, int, int, int, int> __b5(6, 7, 8, 9, 10);
+  __a5 = __b5;
+  EXPECT_EQ(6, cxx14::get<0>(__a5));
+  EXPECT_EQ(7, cxx14::get<1>(__a5));
+  EXPECT_EQ(8, cxx14::get<2>(__a5));
+  EXPECT_EQ(9, cxx14::get<3>(__a5));
+  EXPECT_EQ(10, cxx14::get<4>(__a5));
+}
+
+TEST(TupleConstruct, MutationGapGetByTypePositive)
+{
+  // get<T> 按**类型**选择（唯一出现）：__tuple_occurrences == 1 的启用条件
+  cxx14::tuple<int, double, int> __t(7, 2.5, 9);
+  EXPECT_EQ(2.5, cxx14::get<double>(__t));
+
+  cxx14::tuple<int, double> __u(11, 3.25);
+  EXPECT_EQ(11, cxx14::get<int>(__u));
+  EXPECT_EQ(3.25, cxx14::get<double>(__u));
+
+  const cxx14::tuple<int, double> __v(13, 4.5);
+  EXPECT_EQ(13, cxx14::get<int>(__v));
+  EXPECT_EQ(4.5, cxx14::get<double>(__v));
+}

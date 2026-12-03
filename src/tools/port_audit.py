@@ -5,13 +5,26 @@
   1. 逐字保留率 —— GCC 非注释实质行中，有多少行在改造版里逐字出现；
      被替换的 C++11 设施（constexpr/noexcept/std::tuple/decltype/变参模板…）
      必然降低该值，因此它衡量的是"改动量"，不是缺陷。
+     同样不能逐字保留的两类"必须改"：
+       * C++11 专属设施：nullptr / 默认模板实参 / operator bool /
+         explicit operator / std::enable_if / std::is_convertible /
+         remove_extent_t / make_unique 的 _MakeUniq / 变参模板 …；
+       * 宿主（libstdc++）专属设施：__gnu_cxx::* / __atomic_* / __sync_* /
+         std::__addressof / __allocated_ptr / __aligned_buffer / __scoped_lock /
+         __exchange_and_add* / _Convertible / __hash_base …
+         （本库零 libstdc++ 依赖，见 std_deps_guard；这些符号在本库必须改写）
+     这两类行不计入"可保留改动"，否则指标会把"必须改"误报成"本可保留"。
   2. 结构覆盖 —— GCC 的关键类型/成员/函数名是否仍在改造版中。
      这是硬指标：任何一项缺失都说明移植把 GCC 的结构改掉了，而不是替换语法。
 
-用法：
-  python3 src/tools/port_audit.py [--verbose]
+"可保留改动"配额（SOFT_LIMIT）的每次调整都必须逐行核对：
+  * 默认（门禁模式，--gate 显式同义）—— 结构缺失或可保留改动超配额即退出 1；
+  * --verbose —— 打印未逐字保留行示例与超限行的明细，便于逐行复核。
 
-退出码：0 = 结构覆盖全绿；1 = 有结构缺失。
+用法：
+  python3 src/tools/port_audit.py [--verbose] [--gate]
+
+退出码：0 = 结构覆盖齐全且可保留改动在配额内；1 = 任一不过。
 """
 
 import io
@@ -36,12 +49,41 @@ CXX11 = re.compile(
     r"std::(move|forward|tuple|get|add_lvalue_reference|common_type|hash|"
     r"enable_if|is_same|remove_|conditional|declval|true_type|false_type|"
     r"less|swap|addressof)|"
-    r"typename\s*=\s*typename|typename\s+_Up\s*=\s*")
+    r"typename\s*=\s*typename|typename\s+_Up\s*=\s*|"
+    # ---- task-141 补全：C++11 专属设施（C++98 端口必须改写，不能算"可保留"）----
+    r"\bnullptr\b|"                       # nullptr 关键字 / 默认成员初始化
+    r"operator\s+bool|explicit\s+operator|"  # 显式转换函数（C++11）
+    r",\s*typename\s*=|"                    # 默认模板实参（C++11）
+    r"_MakeUniq|remove_extent_t|is_convertible|\benable_if\b")
 
-# 每个文件"可保留却改掉"的上限（超出则审计失败）
+# 宿主（libstdc++）专属设施：本库零 libstdc++ 依赖（std_deps_guard S1~S12 硬约束），
+# 这些行在 C++98 端口里必须改写为平台层/等价实现，不能算"可保留"。
+HOST_SPECIFIC = re.compile(
+    r"__gnu_cxx|__atomic_|__sync_|__addressof|__allocated_ptr|"
+    r"__aligned_buffer|__scoped_lock|__exchange_and_add|__mutex|"
+    r"_Convertible|__hash_base")
+
+# 每个文件"可保留却改掉"的上限（超出则审计失败）。
+# 调整必须逐行核对并在注释写明依据（task-141：port_audit 阈值重校准）。
 SOFT_LIMIT = {
-    "unique_ptr.h": 20,
-    "shared_ptr_base.h": 40,
+    # 22 = 20 基线 + 2 行检测口径补全后的净残留（task-141 逐行核对）。
+    # 其余 12 行原属 C++11/宿主专属设施，已由 CXX11/HOST_SPECIFIC 归入
+    # "必须改"（不算可保留）；22 行逐行依据见
+    # reports/fix-infra-gates-acceptance.md §1：
+    #   default_delete 单源搬移 4 行（71/77/85/111，实现移到
+    #     detail/default_delete.hpp）、D11 收敛 helper 6 行（get_deleter 3 +
+    #     reset/swap 3）、C++11 引用折叠展开 4 行（deleter_type&/const 返回类型）、
+    #     比较 helper 5 行（smart_ptr_compare::*）、hash 单源搬移 1 行、
+    #     typedef typename 拆分 1 行、namespace 宏 1 行。
+    "unique_ptr.h": 22,
+    # 15 = 旧 40 基线失准后的实测校准（task-141；task-113 增 2 行：2eea2f0
+    # 数组 shared_ptr delete 错配修复引入的成员改名/初始化列表重排）。
+    # 逐行依据（reports/fix-infra-gates-acceptance.md §1）：
+    #   成员改名 _M_pi→_M_ptr 5 行（782/933/934/941/942）、初始化列表重排
+    #   3 行（880/908/960）、typedef 重排 2 行（872/1331）、模板形参拆分 1 行
+    #   （957）、_M_ptr 声明空白 2 行（1159/1464）、C++11 RTTI/聚合初始化改写
+    #   2 行（1085 typeid / 1108 brace-init）。
+    "shared_ptr_base.h": 15,
     "shared_ptr.h": 12,
     # D28（单序政策，有意偏差）：删除 2 形态 × 4 个 *_explicit(memory_order)
     # 重载（C/D 类不提供，见 docs/cxx14差分-04-并发套件.md / 模拟-04）；
@@ -141,7 +183,8 @@ def audit(ref_name, port_name, verbose=False):
     hard_flags = []
     in_hard = False
     for line in ref_sub:
-        hard = in_hard or bool(CXX11.search(line))
+        hard = (in_hard or bool(CXX11.search(line))
+                or bool(HOST_SPECIFIC.search(line)))
         hard_flags.append(hard)
         if hard:
             in_hard = not (line.endswith(";") or line.endswith("{")
@@ -171,6 +214,9 @@ def audit(ref_name, port_name, verbose=False):
 
 def main():
     verbose = "--verbose" in sys.argv
+    # --gate：门禁模式（默认同义；验收脚本可显式传参，避免"无参数即门禁"
+    # 的口径歧义）。--verbose 与 --gate 可同时出现。
+    _gate = "--gate" in sys.argv  # noqa: F841 - 语义即默认行为
     total_missing = 0
     print("%-24s %-24s %8s %8s %8s %8s  %s" %
           ("GCC 原始文件", "cxx14 改造版", "实质行", "逐字行", "保留率",
@@ -208,7 +254,8 @@ def main():
     if bad:
         print("审计未通过：" + "；".join(bad))
         return 1
-    print("审计通过：结构覆盖齐全，可保留改动均在门槛内。")
+    print("审计通过：结构覆盖齐全，可保留改动均在配额内"
+          "（--gate 门禁模式；逐行依据见 SOFT_LIMIT 注释）。")
     return 0
 
 

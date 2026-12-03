@@ -283,3 +283,27 @@ TEST(ChronoDuration, MixedArithmeticAndComparisons)
 	EXPECT_TRUE((cxx14::chrono::duration<double>(1.5)
 		     > milliseconds(1400)));
 }
+
+// ---------------------------------------------------------------------------
+// 补强 hunt2 变异真空洞：duration 混合 rep 的 common_type 必须走**条件表达式**
+// 推导（chrono.hpp:209 的 false ? rep1 : rep2）：int 与 double 混合算术的
+// 结果 rep 必须是 double，值不得截断。
+// ---------------------------------------------------------------------------
+TEST(Duration, MutationGapMixedRepCommonType)
+{
+  cxx14::chrono::duration<int> __i(1);
+  cxx14::chrono::duration<double> __d(0.5);
+  cxx14::chrono::duration<double> __sum = __i + __d;
+  EXPECT_DOUBLE_EQ(1.5, __sum.count());
+
+  cxx14::chrono::duration<double> __diff = __i - __d;
+  EXPECT_DOUBLE_EQ(0.5, __diff.count());
+
+  // unsigned char/char 的混合：条件表达式不做整型提升（BUG-CHRONO-001 回归）
+  cxx14::chrono::duration<unsigned char> __uc(
+      static_cast<unsigned char>(200));
+  cxx14::chrono::duration<unsigned char> __uc2(
+      static_cast<unsigned char>(100));
+  cxx14::chrono::duration<unsigned char> __ucs = __uc + __uc2;
+  EXPECT_EQ(static_cast<unsigned char>(44), __ucs.count());
+}

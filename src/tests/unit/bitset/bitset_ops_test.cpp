@@ -213,3 +213,210 @@ TEST(BitsetOps, Shift)
   __n >>= 7;
   EXPECT_EQ("00000001", __n.to_string());
 }
+
+// ---------------------------------------------------------------------------
+// 多字（_Nw > 1）位运算/移位：< _Nw 循环与 <<= / >>= 跨字边界
+// canary：在 bitset 对象后紧邻放置哨兵字；若循环/移位越界写 _M_w[_Nw]
+// 会改写哨兵 ⇒ 断言失败（多字循环越界写是 hunt2 变异真空洞）。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+template <std::size_t _Nb>
+struct CanaryBitset
+{
+  ::cxx14::bitset<_Nb> bits;
+  bstest::u64_t canary;
+};
+
+} // namespace
+
+TEST(BitsetOps, MultiwordInPlaceOpsKeepCanary)
+{
+  const bstest::u64_t kCanary = (bstest::u64_t(0xDEADBEEFu) << 32)
+                                 | bstest::u64_t(0xCAFEBABEu);
+
+  CanaryBitset<128> __x;
+  CanaryBitset<128> __y;
+  __x.bits.reset();
+  __y.bits.reset();
+  __y.bits.set(0);
+  __y.bits.set(127);
+  __x.bits.set(64);
+
+  __x.canary = kCanary;
+  __x.bits &= __y.bits;
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_EQ(0u, __x.bits.count());
+
+  __x.bits.set(127);
+  __x.canary = kCanary;
+  __x.bits |= __y.bits;
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_TRUE(__x.bits.test(0));
+  EXPECT_FALSE(__x.bits.test(64));
+  EXPECT_TRUE(__x.bits.test(127));
+
+  __x.bits.reset();
+  __x.bits.set(127);
+  __y.bits.reset();
+  __y.bits.set(127);
+  __x.canary = kCanary;
+  __x.bits ^= __y.bits;
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_EQ(0u, __x.bits.count());
+
+  __x.bits.set(0);
+  __x.canary = kCanary;
+  __x.bits.flip();
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_TRUE(__x.bits.test(127));
+  EXPECT_FALSE(__x.bits.test(0));
+
+  __x.canary = kCanary;
+  __x.bits.set();
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_EQ(128u, __x.bits.count());
+
+  __x.canary = kCanary;
+  __x.bits.reset();
+  EXPECT_EQ(kCanary, __x.canary);
+  EXPECT_EQ(0u, __x.bits.count());
+}
+
+TEST(BitsetOps, MultiwordBitwiseValues)
+{
+  // 192 位三字：& | ^ ~ 的值语义（非越界写：越界写由 canary 用例抓）
+  ::cxx14::bitset<192> __a;
+  ::cxx14::bitset<192> __b;
+  __a.set(0);
+  __a.set(64);
+  __a.set(128);
+  __a.set(191);
+  __b.set(0);
+  __b.set(65);
+  __b.set(128);
+  __b.set(190);
+
+  EXPECT_EQ(2u, (__a & __b).count());
+  EXPECT_EQ(6u, (__a | __b).count());
+  EXPECT_EQ(4u, (__a ^ __b).count());
+  EXPECT_EQ(188u, (~__a).count());
+
+  __a &= __b;
+  EXPECT_TRUE(__a.test(0));
+  EXPECT_TRUE(__a.test(128));
+  EXPECT_FALSE(__a.test(64));
+  EXPECT_EQ(2u, __a.count());
+
+  __a |= ::cxx14::bitset<192>(bstest::u64_t(0));
+  __a.set(191);
+  EXPECT_EQ(3u, __a.count());
+  __a ^= __a;
+  EXPECT_EQ(0u, __a.count());
+}
+
+TEST(BitsetOps, MultiwordShiftWordBoundary)
+{
+  // 跨字左移：偏移 0 / 1 / 63 / 64 / 65 / 128（含 offset != 0 的级联字）
+  for (std::size_t __i = 0; __i < 3; ++__i)
+  {
+    CanaryBitset<192> __x;
+    __x.bits.reset();
+    __x.bits.set(0);       // 最低位
+    __x.bits.set(64);      // 第 1 字最低位
+    __x.bits.set(128);     // 第 2 字最低位
+    const bstest::u64_t kCanary = (bstest::u64_t(0x01234567u) << 32)
+                                   | bstest::u64_t(0x89ABCDEFu);
+    __x.canary = kCanary;
+    if (__i == 0)
+    {
+      __x.bits <<= 1;
+      EXPECT_EQ(3u, __x.bits.count());
+      EXPECT_TRUE(__x.bits.test(1));
+      EXPECT_TRUE(__x.bits.test(65));
+      EXPECT_TRUE(__x.bits.test(129));
+    }
+    else if (__i == 1)
+    {
+      __x.bits <<= 63;
+      EXPECT_EQ(3u, __x.bits.count());
+      EXPECT_TRUE(__x.bits.test(63));
+      EXPECT_TRUE(__x.bits.test(127));
+      EXPECT_TRUE(__x.bits.test(191));
+    }
+    else
+    {
+      __x.bits <<= 65;
+      EXPECT_EQ(2u, __x.bits.count()); // 191 位移出
+      EXPECT_TRUE(__x.bits.test(65));
+      EXPECT_TRUE(__x.bits.test(129));
+    }
+    EXPECT_EQ(kCanary, __x.canary);
+  }
+
+  ::cxx14::bitset<192> __b;
+  __b.set(0);
+  __b.set(1);
+  __b.set(64);
+  __b.set(65);
+  __b.set(128);
+  __b.set(129);
+  __b <<= 64; // {0,1,64,65,128,129} → {64,65,128,129}（192/193 移出）
+  EXPECT_EQ(4u, __b.count());
+  EXPECT_TRUE(__b.test(64));
+  EXPECT_TRUE(__b.test(65));
+  EXPECT_TRUE(__b.test(128));
+  EXPECT_TRUE(__b.test(129));
+  EXPECT_FALSE(__b.test(191));
+  __b >>= 64;
+  EXPECT_EQ(4u, __b.count());
+  EXPECT_TRUE(__b.test(0));
+  EXPECT_TRUE(__b.test(1));
+  EXPECT_TRUE(__b.test(64));
+  EXPECT_TRUE(__b.test(65));
+  __b >>= 1;
+  EXPECT_EQ(3u, __b.count());
+  __b <<= 1;
+  EXPECT_EQ(3u, __b.count());
+}
+
+TEST(BitsetOps, MultiwordRightShiftWordBoundary)
+{
+  // offset != 0 的右移级联字：<< / >> 各 1 / 63 / 65 / 127 位
+  ::cxx14::bitset<192> __b;
+  __b.set(0);
+  __b.set(63);
+  __b.set(64);
+  __b.set(127);
+  __b.set(128);
+  __b.set(191);
+
+  ::cxx14::bitset<192> __r = __b;
+  __r >>= 1; // {0,63,64,127,128,191} → {62,63,126,127,190}
+  EXPECT_EQ(5u, __r.count());
+  EXPECT_FALSE(__r.test(0));
+  EXPECT_TRUE(__r.test(62));
+  EXPECT_TRUE(__r.test(63));
+  EXPECT_TRUE(__r.test(126));
+  EXPECT_TRUE(__r.test(127));
+  EXPECT_TRUE(__r.test(190));
+
+  __r = __b;
+  __r >>= 65; // 191→126, 128→63, 127→62
+  EXPECT_EQ(3u, __r.count());
+  EXPECT_TRUE(__r.test(62));
+  EXPECT_TRUE(__r.test(63));
+  EXPECT_TRUE(__r.test(126));
+  EXPECT_FALSE(__r.test(0));
+  EXPECT_FALSE(__r.test(191));
+
+  // 右移越界：全部清零
+  __r = __b;
+  __r >>= 192;
+  EXPECT_EQ(0u, __r.count());
+  __r = __b;
+  __r >>= 191;
+  EXPECT_EQ(1u, __r.count());
+  EXPECT_TRUE(__r.test(0));
+}

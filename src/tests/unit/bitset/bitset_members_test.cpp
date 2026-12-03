@@ -262,3 +262,89 @@ TEST(BitsetMembers, FindExtensions)
   EXPECT_EQ(0u, __b1._Find_first());
   EXPECT_EQ(1u, __b1._Find_next(0));
 }
+
+// ---------------------------------------------------------------------------
+// 多字（_Nw > 1）与边界字：_M_w[_Nw-1]、< _Nw 循环、全 1 判定
+// （补强 hunt2 变异真空洞：bitset 多字/边界字 5/6 全 TU 存活）
+// ---------------------------------------------------------------------------
+TEST(BitsetMembers, MultiwordHighWordQueries)
+{
+  // _Nw == 2（128 位）：高位字参与 count/any/none/all/test/set/reset/flip
+  ::cxx14::bitset<128> __b;
+  EXPECT_TRUE(__b.none());
+  EXPECT_FALSE(__b.any());
+  EXPECT_FALSE(__b.all());
+  EXPECT_EQ(0u, __b.count());
+
+  __b.set(127); // 最高位 ⇒ 高位字
+  EXPECT_FALSE(__b.none());
+  EXPECT_TRUE(__b.any());
+  EXPECT_FALSE(__b.all());
+  EXPECT_EQ(1u, __b.count());
+  EXPECT_TRUE(__b.test(127));
+  EXPECT_FALSE(__b.test(126));
+
+  __b.set();
+  EXPECT_TRUE(__b.all());
+  EXPECT_EQ(128u, __b.count());
+
+  __b.reset(0);
+  EXPECT_FALSE(__b.all());
+  EXPECT_TRUE(__b.any());
+  EXPECT_EQ(127u, __b.count());
+
+  __b.flip(); // 1 个 0 → 127 个 1
+  EXPECT_FALSE(__b.all());
+  EXPECT_EQ(1u, __b.count());
+  EXPECT_TRUE(__b.test(0));
+
+  __b.reset();
+  EXPECT_TRUE(__b.none());
+}
+
+TEST(BitsetMembers, PartialHighWordAllBoundary)
+{
+  // 130 位：末尾字只有 2 个有效位 ⇒ all() 的高位字掩码分支
+  ::cxx14::bitset<130> __b;
+  EXPECT_FALSE(__b.all());
+  __b.set();
+  EXPECT_TRUE(__b.all());
+  EXPECT_EQ(130u, __b.count());
+  EXPECT_TRUE(__b.test(129));
+  EXPECT_TRUE(__b.test(128));
+  __b.reset(129);
+  EXPECT_FALSE(__b.all());
+  EXPECT_EQ(129u, __b.count());
+  __b.set(129);
+  EXPECT_TRUE(__b.all());
+  // 高字全 1 但低字缺位：不得误判 all()
+  __b.reset(0);
+  EXPECT_FALSE(__b.all());
+  __b.set(0);
+  EXPECT_TRUE(__b.all());
+
+  // 192 位（3 字，末字满）：全 1/清一位/any/none
+  ::cxx14::bitset<192> __c;
+  __c.set();
+  EXPECT_TRUE(__c.all());
+  EXPECT_EQ(192u, __c.count());
+  __c.reset(64);
+  EXPECT_FALSE(__c.all());
+  EXPECT_TRUE(__c.any());
+  __c.reset();
+  EXPECT_TRUE(__c.none());
+}
+
+TEST(BitsetMembers, MultiwordFindFirstNext)
+{
+  ::cxx14::bitset<192> __b;
+  __b.set(3);
+  __b.set(70);
+  __b.set(130);
+  EXPECT_EQ(3u, __b._Find_first());
+  EXPECT_EQ(70u, __b._Find_next(3));
+  EXPECT_EQ(130u, __b._Find_next(70));
+  EXPECT_EQ(192u, __b._Find_next(130)); // npos
+  __b.reset();
+  EXPECT_EQ(192u, __b._Find_first());
+}

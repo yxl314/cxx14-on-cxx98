@@ -245,3 +245,49 @@ TEST(UtilityIndexSequence, NonSizeTElementType)
 	typedef cxx14::make_integer_sequence<long, 3>::type l3;
 	EXPECT_EQ(2L, ((long)cxx14::seq_at<l3, 2>::value));
 }
+
+// ---------------------------------------------------------------------------
+// 补强 hunt2 变异真空洞：index_sequence 空序列/边界长度（index_sequence.hpp:91/105）
+// - make_index_sequence<0>：空序列（负长度判定边界，_Num == 0 不得走负分支）
+// - make_index_sequence<N> 的 size 与逐元素值
+// 静态断言用模板真/假特化，断言失败即编译期硬错（测试编译杀死变异）。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+template <bool _B>
+struct SeqStaticAssert;
+template <>
+struct SeqStaticAssert<true>
+{
+  typedef int type;
+};
+
+} // namespace
+
+typedef SeqStaticAssert<
+    (cxx14::tuple_size<cxx14::make_index_sequence<0>::type>::value == 0)>::type seq_check_zero_size;
+typedef SeqStaticAssert<
+    (cxx14::tuple_size<cxx14::make_index_sequence<1>::type>::value == 1)>::type seq_check_one_size;
+typedef SeqStaticAssert<
+    (cxx14::tuple_size<cxx14::make_index_sequence<5>::type>::value == 5)>::type seq_check_five_size;
+typedef SeqStaticAssert<
+    (cxx14::tuple_size<cxx14::make_index_sequence<0>::type>::value == 0)>::type
+    seq_check_zero_tuple_size;
+typedef SeqStaticAssert<
+    (cxx14::tuple_size<cxx14::make_index_sequence<8>::type>::value == 8)>::type
+    seq_check_eight_tuple_size;
+
+TEST(IndexSequence, MutationGapEmptyAndBoundaryLengths)
+{
+  EXPECT_EQ(0u, cxx14::tuple_size<cxx14::make_index_sequence<0>::type>::value);
+  EXPECT_EQ(1u, cxx14::tuple_size<cxx14::make_index_sequence<1>::type>::value);
+  EXPECT_EQ(5u, cxx14::tuple_size<cxx14::make_index_sequence<5>::type>::value);
+  EXPECT_EQ(0u, cxx14::tuple_size<cxx14::make_index_sequence<0>::type>::value);
+
+  // 逐元素值：第 I 个元素 == I
+  typedef cxx14::make_index_sequence<5>::type seq5;
+  EXPECT_EQ(0, (cxx14::seq_at<seq5, 0>::value));
+  EXPECT_EQ(1, (cxx14::seq_at<seq5, 1>::value));
+  EXPECT_EQ(4, (cxx14::seq_at<seq5, 4>::value));
+}
