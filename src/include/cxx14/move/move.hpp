@@ -24,7 +24,14 @@
 //   1) tag<T>    调用点标记，不拥有对象；只有一个指针，开销 ≈ 0。
 //                - explicit tag(T&)：只能由 move() 显式产生；
 //                - T& get() const：即使 const tag<T>&，get() 仍返回可写 T&
-//                  （被标记的对象必须允许被搬空）。
+//                  （被标记的对象必须允许被搬空）；
+//                - 取地址一律经 cxx14::addressof：用户类型合法重载一元
+//                  operator&（COM/CComPtr 风格）时仍指向真实对象，显式 move、
+//                  swap/exchange 自交换保护、vector 扩容与 move_iterator 内部
+//                  构造 tag 的路径都不受影响（BUG-MOVE-001/COMPOSITE-004）；
+//                - T 允许为引用类型（utility 层 pair<T&,U> 的 tag 版 get 会产出
+//                  tag<T&>）：载体把 T 归一化为被引用类型存储，get() 返回该引用；
+//                  rvalue<T&> 仍不提供（持有式载体要求对象类型）。
 //   2) rvalue<T> 持有式载体（工厂返回值形态），派生自 tag<T>：
 //                **T 就地对齐存储在载体内部**（move_detail::aligned_buffer），
 //                载体自身不再额外 new 一个堆对象 —— 这是与早期实现最重要的
@@ -159,6 +166,14 @@
 #include <cxx14/move/detail/traits_minimal_include.hpp>
 #include <cxx14/move/detail/aligned_buffer_include.hpp>
 
+/* 取真实地址（绕过用户重载的一元 operator&）：tag 必须缓存被标记对象的真实
+   地址。用户类型合法重载 operator&（COM/CComPtr 风格代理/句柄）时，裸 &v 会
+   取到代理对象地址甚至空指针，导致显式 move、swap/exchange 自交换保护、以及
+   vector 扩容 / move_iterator 内部构造 tag 的路径搬错对象或空指针崩溃
+   （BUG-MOVE-001 / COMPOSITE-004）。复用库内唯一实现 cxx14::addressof
+   （P22/D3 收口，零依赖叶子头，避免重复实现漂移）。 */
+#include <cxx14/detail/iterator/addressof.hpp>
+
 namespace cxx14
 {
 
@@ -247,15 +262,24 @@ public:
 template<typename T>
 struct is_tag_form : is_tag_impl<typename remove_cv<T>::type> { };
 
-// 类类型判定：__is_class 是编译器内建（GCC 4.4+/Clang/MSVC 19.x 均可用，
-// 经 compiler.hpp 的 CXX14_COMPILER_HAS_BUILTIN_IS_CLASS 探测）；其它编译器退化为
-// “一律按类处理”。
-// 用途：swap 泛型重载只对类类型启用，避免与 std::swap 在标量/指针实参上二义。
-#if CXX14_COMPILER_HAS_BUILTIN_IS_CLASS
-template<typename T> struct is_class_type { enum { value = __is_class(T) ? 1 : 0 }; };
-#else
-template<typename T> struct is_class_type { enum { value = 1 }; };
-#endif
+// 载体值类型归一（BUG-MOVE-005 交叉线索）：C++98 没有引用折叠，若 tag 的模板
+// 实参 T 是引用类型（utility 层 pair<T&, U> 的 tag 版 get 的返回类型就是
+// tag<T&>），直接写 T& / T* 会形成“引用的引用 / 指向引用的指针”硬错误。
+// 本 trait 先把 T 归一化为被引用类型，再给出统一的引用形态，使
+// tag<T&> 与 tag<T> 等价可用（get() 返回的仍是对该对象的引用）。
+template<typename T>
+struct tag_value
+{
+	typedef T type;
+	typedef T& reference;
+};
+
+template<typename T>
+struct tag_value<T&>
+{
+	typedef T type;
+	typedef T& reference;
+};
 
 // ---------------------------------------------------------------------------
 // 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
@@ -383,21 +407,29 @@ struct move_traits : move_traits_base<T>
 template<typename T>
 class tag
 {
+private:
+	// T 归一化：T 为引用时按被引用类型存储（见 move_detail::tag_value）；
+	// 对非引用 T 与旧实现逐字节一致（_M_ptr 仍是指向 T 的指针）。
+	typedef typename move_detail::tag_value<T>::type _M_value_type;
+	typedef typename move_detail::tag_value<T>::reference _M_reference;
+
 public:
 	// 由 move() 显式调用；explicit 保证不会有人靠隐式转换“顺手移动”。
-	explicit tag(T& v) : _M_ptr(&v) { }
+	// 取真实地址：裸 &v 会被用户重载的 operator& 劫持（BUG-MOVE-001），
+	// 这里统一走 cxx14::addressof。
+	explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
 
-	// 注意返回 T&（不是 const T&）：即使拿到的是 const tag<T>&，
-	// 被标记的对象也必须允许被搬空。
-	T& get() const { return *_M_ptr; }
+	// 注意返回引用（不是 const 引用）：即使拿到的是 const tag<T>&，
+	// 被标记的对象也必须允许被搬空。T 为引用类型时返回同一引用。
+	_M_reference get() const { return *_M_ptr; }
 
 protected:
 	// 供载体（rvalue<T>）指向自己的内部存储。
-	explicit tag(T* p) : _M_ptr(p) { }
+	explicit tag(_M_value_type* p) : _M_ptr(p) { }
 
 	// mutable：载体的“复制即转移”需要在 const 形参上把源载体置空；
 	// 对普通 tag 而言本字段只读不写。
-	mutable T* _M_ptr;
+	mutable _M_value_type* _M_ptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -457,6 +489,10 @@ public:
 	}
 
 	// 复制即转移：C++98 没有移动构造，载体复制 = 所有权转移，源载体被搬空。
+	// 异常安全（BUG-MOVE-003）：steal 成功后本载体已持有对象；此时源载体的
+	// destroy 若违约抛异常，异常绝不能从构造函数逸出——构造失败不会调用
+	// 本载体析构，已窃取对象会永久泄漏。_M_reset 已在内部先置空源载体，
+	// 故与 ~rvalue 同策略吞下，载体构造正常完成。
 	rvalue(const rvalue& __o) : tag<T>(0), _M_live(false)
 	{
 		if (__o._M_live)
@@ -464,7 +500,19 @@ public:
 			move_traits<T>::steal_from(_M_storage(), __o.get());
 			tag<T>::_M_ptr = _M_storage();
 			_M_live = true;
-			__o._M_reset();
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+			try
+			{
+#endif
+				__o._M_reset();
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+			}
+			catch (...)
+			{
+				// destroy 违约：源载体已置空，不与本载体双重析构；吞下异常
+				// 避免已窃取对象因构造失败而泄漏（与 ~rvalue 同策略）。
+			}
+#endif
 		}
 	}
 
@@ -479,7 +527,19 @@ public:
 				move_traits<T>::steal_from(_M_storage(), __o.get());
 				tag<T>::_M_ptr = _M_storage();
 				_M_live = true;
-				__o._M_reset();
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+				try
+				{
+#endif
+					__o._M_reset();
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+				}
+				catch (...)
+				{
+					// 同复制构造/~rvalue 策略：源载体已置空，destroy 违约
+					// 抛异常时吞下，赋值本身已成功完成（BUG-MOVE-003 同源）。
+				}
+#endif
 			}
 		}
 		return *this;
@@ -859,10 +919,12 @@ struct swap_dispatch<false>
 };
 
 // 单个元素的 swap：自交换直接跳过（自移动保护在契约层还有一层）。
+// 地址比较必须绕过用户重载的 operator&（否则不同对象可能被误判为自交换，
+// 静默不交换；BUG-MOVE-001）。
 template<typename T>
 inline void swap_one(T& a, T& b)
 {
-	if (&a != &b)
+	if (::cxx14::addressof(a) != ::cxx14::addressof(b))
 	{
 		swap_dispatch<has_tag_ctor<T>::value>::apply(a, b);
 	}
@@ -888,11 +950,14 @@ inline void swap_element(T (&a)[N], T (&b)[N])
 
 } // namespace move_detail
 
-// 泛型 swap：类类型且非 const/volatile（C++14 std::swap 对 const 对象同样
-// 不参与重载 / 编译拒绝；这里用 enable_if 让它干净地“无匹配”）。
+// 泛型 swap：类/联合类型且非 const/volatile（C++14 std::swap 对 const 对象
+// 同样不参与重载 / 编译拒绝；这里用 enable_if 让它干净地“无匹配”）。
+// 用 is_class_or_union 而非 __is_class：union 在标准里也是 class type，
+// std::swap 对可拷贝 union 可用（BUG-MOVE-002）；同时仍排除标量/指针，
+// 避免与 std::swap 在它们的实参上二义。
 template<typename T>
 inline typename move_detail::enable_if<
-	move_detail::is_class_type<T>::value
+	move_detail::is_class_or_union<T>::value
 	&& !move_detail::is_const<T>::value
 	&& !move_detail::is_volatile<T>::value>::type
 swap(T& a, T& b)
@@ -927,7 +992,8 @@ inline T exchange(T& obj, const T& new_value)
 	T old(cxx14::move_if_noexcept(obj));
 	// 自交换保护：旧值取出后 obj 已是“有效但内容未指定”；若 new_value 就是
 	// obj 自身，不再对它做自赋值（避免对移动后对象做未定义的自拷贝）。
-	if (&obj != &new_value)
+	// 地址比较绕开用户重载的 operator&（BUG-MOVE-001）。
+	if (::cxx14::addressof(obj) != ::cxx14::addressof(new_value))
 	{
 		obj = new_value;
 	}
@@ -943,7 +1009,7 @@ template<typename T>
 inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 {
 	rvalue<T> old(cxx14::move(obj));
-	if (&obj != &new_value.get())
+	if (::cxx14::addressof(obj) != ::cxx14::addressof(new_value.get()))
 	{
 		obj = cxx14::move(new_value);
 	}

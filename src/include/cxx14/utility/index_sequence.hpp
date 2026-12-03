@@ -32,22 +32,37 @@
 // cxx14/utility/index_sequence.hpp —— integer_sequence / index_sequence
 //
 // 来源（third_party/gcc-6.4/include/c++/6/utility，按 __cplusplus == 201402L
-// 取 C++14 分支）：保留 GCC 的
-//   _Index_tuple / _Itup_cat / _Build_index_tuple（折半递归）/
+// 取 C++14 分支）：保留 GCC 的公开面
 //   integer_sequence / _Make_integer_sequence / make_integer_sequence /
 //   index_sequence / make_index_sequence / index_sequence_for
-// 实现结构与命名。
+// 的结构与命名。
 //
-// C++98 词汇替换：
-//   - GCC `_Index_tuple<size_t... _Idx>` -> `_Index_tuple<typelist<...>>`
-//     （序列元素用 integral_constant<size_t, _Idx> 编码）；
-//   - `integer_sequence<_Tp, _Tp... _Idx>` -> `integer_sequence<_Tp, 类型表>`
-//     （变参非类型模板实参在 C++98 不可表达，用类型表等价编码）；
-//   - GCC 的 alias template `make_integer_sequence/_Tp,_Num>` /
-//     `make_index_sequence<_Num>` / `index_sequence_for<_Types...>` ->
-//     C++98 的 struct + `__type`（alias 不存在），语义与 GCC 相同；
+// 与 GCC 原实现的差异（C++98 语言限制 ⇒ 编码替换，语义等价）：
+//   - GCC `_Index_tuple<size_t... _Idx>` 用参数包，`_Itup_cat` 用包展开
+//     `_Index_tuple<_Ind1..., (_Ind2 + sizeof...(_Ind1))...>` 拼接，实例化
+//     深度 O(log N)。C++98 没有参数包/包展开；**任何“物化”的 typelist 编码**
+//     （cons 表）其 tuple_size/tuple_element/concat 的递归深度都是 O(N)，
+//     逐元素递归的 _Seq_add/_Seq_cast 同样无济于事 —— 旧实现即因此在大 N
+//     撞默认模板深度（GCC N≥897、Clang N≥1022 硬错，clang-18 N=1024 ICE）。
+//   - 因此 make_integer_sequence / make_index_sequence 改产**惰性区间编码**
+//     `detail::_Index_range<_Tp, _Offset, _Num>`：只记（起值, 长度），第 I 个
+//     元素由 tuple_element<_I, ...> 用算术 O(1) 得到，实例化深度 O(1)。
+//     make_index_sequence<16384> 在默认 -ftemplate-depth（GCC 900 /
+//     Clang 1024）下即可编译，与 std C++14 同规模可用。
+//   - 序列的读取接口不变：tuple_size / tuple_element / seq_at / cv 转发对
+//     惰性区间与显式 typelist 编码（旧调用点仍可写
+//     `integer_sequence<int, typelist<integral_constant<int,0>, ...> >`）都可用。
+//     `integer_sequence<_Tp, _TL>` 的第二形参因此由“类型表”放宽为“序列编码”。
+//   - 非类型形参类型保留 GCC 的 `_Tp _Num`（旧实现误改成 size_t，会接受 std
+//     拒绝的越界 N，如 make_integer_sequence<char, 200> 生成截断值）；负长度用
+//     _Seq_check 的未定义特化等价于 GCC 的 static_assert(_Num >= 0)。
 //   - `static constexpr size_t size()` -> `static const std::size_t size`；
 //   - index_sequence_for 的变参类型包 -> 单类型表形参（C++98 无变参模板）。
+// 修复（reports/utility.md）：
+//   - BUG-UTILITY-005：make_integer_sequence/make_index_sequence 大 N 模板深度
+//     硬错（clang-18 N=1024 ICE）—— 改惰性区间编码，N=16384 默认深度可用。
+//   - BUG-UTILITY-008：_Num 形参类型从 size_t 恢复为 _Tp，拒绝 std 拒绝的
+//     越界 N（如 make_integer_sequence<char, 200>），并保留负长度拒绝语义。
 // 边界见 docs/cxx14差分-02-STL.md。
 // ===========================================================================
 
@@ -62,101 +77,83 @@ namespace cxx14
 namespace detail
 {
 
-/* GCC: template<std::size_t...> struct _Index_tuple;
-   C++98：元素序列用 integral_constant<size_t, i> 的类型表编码。 */
-template <typename _TL>
-struct _Index_tuple
+/* 惰性区间编码：表示连续整数序列 [_Offset, _Offset + _Num)，第 I 个元素的
+   类型为 integral_constant<_Tp, static_cast<_Tp>(_Offset + I)>。
+   对应 GCC 的 `_Index_tuple<_Idx...>`（C++98 无法用参数包物化；见文件头）。 */
+template <typename _Tp, ::std::size_t _Offset, ::std::size_t _Num>
+struct _Index_range
 {
-    typedef _TL __type;
 };
 
-/* GCC: struct _Itup_cat<_Index_tuple<_I1...>, _Index_tuple<_I2...>>
-   （拼接两个 index tuple）；这里用 typelist::concat 等价实现。 */
-/* 把 integral_constant<size_t, v> 序列整体加上 _Offset（对应 GCC
-   `_Ind2 + sizeof...(_Ind1)`）。 */
-template < ::std::size_t _Offset, typename _TL>
-struct _Seq_add;
+/* 区间第 _I 个元素。越界（_I >= _Num）时无匹配定义 —— 等价于 GCC 侧
+   “序列没有第 _I 个元素”的硬错，不静默产出假值。 */
+template <typename _Tp, ::std::size_t _Offset, ::std::size_t _Num,
+          ::std::size_t _I, bool = (_I < _Num)>
+struct _Index_range_at;
 
-template < ::std::size_t _Offset>
-struct _Seq_add<_Offset, null_type>
+template <typename _Tp, ::std::size_t _Offset, ::std::size_t _Num,
+          ::std::size_t _I>
+struct _Index_range_at<_Tp, _Offset, _Num, _I, true>
 {
-    typedef null_type type;
+    typedef integral_constant<_Tp, static_cast<_Tp>(_Offset + _I)> type;
 };
 
-template < ::std::size_t _Offset, ::std::size_t _V, typename _T>
-struct _Seq_add<_Offset, typelist<integral_constant< ::std::size_t, _V>, _T> >
+/* 负长度判定（对应 GCC: static_assert(_Num >= 0,
+   "Cannot make integer sequence of negative length")）。无符号 _Tp 恒非负，
+   走特化以避免 signed/unsigned 比较告警。 */
+template <typename _Tp, _Tp _Num, bool _IsUnsigned = is_unsigned<_Tp>::value>
+struct _Seq_negative : integral_constant<bool, (_Num < static_cast<_Tp>(0))>
 {
-    typedef typelist<integral_constant< ::std::size_t, _V + _Offset>,
-                     typename _Seq_add<_Offset, _T>::type> type;
 };
 
-/* GCC: _Itup_cat<_Index_tuple<_Ind1...>, _Index_tuple<_Ind2...>>
-   { using __type = _Index_tuple<_Ind1..., (_Ind2 + sizeof...(_Ind1))...>; } */
-template <typename _Itup1, typename _Itup2>
-struct _Itup_cat
+template <typename _Tp, _Tp _Num>
+struct _Seq_negative<_Tp, _Num, true> : false_type
 {
-    typedef _Index_tuple<
-        typename concat<typename _Itup1::__type,
-                        typename _Seq_add<tuple_size<typename _Itup1::__type>::value,
-                                          typename _Itup2::__type>::type>::type>
+};
+
+/* 长度检查 + 序列构造：_Negative == true 时无定义（使用即硬错）。 */
+template <bool _Negative, typename _Tp, ::std::size_t _Num>
+struct _Seq_check;
+
+template <typename _Tp, ::std::size_t _Num>
+struct _Seq_check<false, _Tp, _Num>
+{
+    typedef _Index_range<_Tp, 0, _Num> __type;
+};
+
+/* GCC: template<typename _Tp, _Tp _Num,
+                 typename _ISeq = typename _Build_index_tuple<_Num>::__type>
+           struct _Make_integer_sequence;
+   C++98：直接产出惰性区间，不再经过 _Build_index_tuple（保持 GCC 的
+   “入口做长度检查、序列编码 O(1) 深度”语义）。 */
+template <typename _Tp, _Tp _Num>
+struct _Make_integer_sequence
+{
+    typedef typename _Seq_check<_Seq_negative<_Tp, _Num>::value, _Tp,
+                                static_cast< ::std::size_t>(_Num)>::__type
         __type;
-};
-
-/* GCC: _Build_index_tuple<_Num> 折半递归，构造 _Index_tuple<0,1,...,_Num-1> */
-template < ::std::size_t _Num>
-struct _Build_index_tuple
-    : _Itup_cat<typename _Build_index_tuple<_Num / 2>::__type,
-                typename _Build_index_tuple<_Num - _Num / 2>::__type>
-{
-};
-
-template <>
-struct _Build_index_tuple<1>
-{
-    typedef _Index_tuple<typelist<integral_constant< ::std::size_t, 0>,
-                                  null_type> > __type;
-};
-
-template <>
-struct _Build_index_tuple<0>
-{
-    typedef _Index_tuple<null_type> __type;
-};
-
-/* 把 integral_constant<size_t, v> 序列转换成 integral_constant<_Tp, v>
-   （对应 GCC `_Make_integer_sequence` 里的 static_cast<_Tp>(_Idx)...）。 */
-template <typename _Tp, typename _TL>
-struct _Seq_cast;
-
-template <typename _Tp>
-struct _Seq_cast<_Tp, null_type>
-{
-    typedef null_type type;
-};
-
-template <typename _Tp, ::std::size_t _V, typename _T>
-struct _Seq_cast<_Tp, typelist<integral_constant< ::std::size_t, _V>, _T> >
-{
-    typedef typelist<integral_constant<_Tp, static_cast<_Tp>(_V)>,
-                     typename _Seq_cast<_Tp, _T>::type> type;
-};
-
-/* GCC: template<typename _Tp, _Tp _Num, typename _ISeq> struct
-   _Make_integer_sequence;（_ISeq 默认 _Build_index_tuple<_Num>::__type） */
-template <typename _Tp, ::std::size_t _Num,
-          typename _ISeq = typename _Build_index_tuple<_Num>::__type>
-struct _Make_integer_sequence;
-
-template <typename _Tp, ::std::size_t _Num, typename _TL>
-struct _Make_integer_sequence<_Tp, _Num, _Index_tuple<_TL> >
-{
-    typedef typename _Seq_cast<_Tp, _TL>::type __type;
 };
 
 } // namespace detail
 
+/* 惰性区间编码的 tuple 接口（与 typelist 编码并存；cv 转发由 typelist.hpp
+   的通用偏特化提供）。 */
+template <typename _Tp, ::std::size_t _Offset, ::std::size_t _Num>
+struct tuple_size<detail::_Index_range<_Tp, _Offset, _Num> >
+    : integral_constant< ::std::size_t, _Num>
+{
+};
+
+template < ::std::size_t _I, typename _Tp, ::std::size_t _Offset,
+           ::std::size_t _Num>
+struct tuple_element<_I, detail::_Index_range<_Tp, _Offset, _Num> >
+{
+    typedef typename detail::_Index_range_at<_Tp, _Offset, _Num, _I>::type type;
+};
+
 /* GCC: template<typename _Tp, _Tp... _Idx> struct integer_sequence
-   { typedef _Tp value_type; static constexpr size_t size(); }; */
+   { typedef _Tp value_type; static constexpr size_t size(); };
+   C++98：第二形参是“序列编码”（detail::_Index_range 或显式 typelist）。 */
 template <typename _Tp, typename _TL>
 struct integer_sequence
 {
@@ -170,8 +167,8 @@ const ::std::size_t integer_sequence<_Tp, _TL>::size;
 
 /* GCC: template<typename _Tp, _Tp _Num>
    using make_integer_sequence = typename _Make_integer_sequence<_Tp,_Num>::__type;
-   C++98 以 struct + __type 等价。 */
-template <typename _Tp, ::std::size_t _Num>
+   C++98 以 struct + `__type`/`type` 等价（语义与 GCC 相同）。 */
+template <typename _Tp, _Tp _Num>
 struct make_integer_sequence
 {
     typedef typename detail::_Make_integer_sequence<_Tp, _Num>::__type __type;
@@ -204,7 +201,7 @@ struct index_sequence_for
     typedef typename make_index_sequence<tuple_size<_TL>::value>::__type type;
 };
 
-/* 序列第 _I 个元素（GCC 的序列是值包，这里从类型表取 integral_constant）。 */
+/* 序列第 _I 个元素（GCC 的序列是值包，这里从序列编码取 integral_constant）。 */
 template <typename _TL, ::std::size_t _I>
 struct seq_at
 {

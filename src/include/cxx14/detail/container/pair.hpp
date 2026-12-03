@@ -30,14 +30,39 @@
 // ===========================================================================
 // cxx14/detail/container/pair.hpp —— 容器支撑层：pair
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_pair.h
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_pair.h（取
+// __cplusplus == 201402L 的 C++14 分支语义，用 C++98 词汇表达）。
 //
 // C++98 改造约定：
 //   - namespace std → cxx14；pair 放顶层（与 smart_ptr/其它模块无重名）。
 //   - C++11 的移动构造/移动赋值/完美转发 → 跳过（本库移动走 tag/rvalue，
 //     容器任务在需要时用 tag 版本；pair 保持 C++98 值语义）。
-//   - std::get<pair>（C++14 新增）不实现；容器只用 first/second。
+//   - std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件
+//     不引入 utility 依赖，避免容器 ↔ utility 循环包含；容器只用 first/second。
 //   - 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
+//
+// 与 GCC 6.4 C++98 分支的差异（均为修复 C++14 语义偏离，逐项对照 stl_pair.h）：
+//   - 二参构造参数类型对“引用元素”折叠为 A&（C++98 不能写 const _T1& 再指望
+//     C++11 的引用折叠；否则 pair<T&,U&> 形成“引用的引用”硬错）。
+//     GCC C++14 用 `const _T1&` + 引用折叠；C++98 等价见 detail::__pair_param。
+//   - 显式声明拷贝赋值（GCC 6.4 C++14: `pair& operator=(const pair&)`）。C++11
+//     起“非静态引用成员使隐式拷贝赋值被删除”，引用成员 pair 因此不可赋值；
+//     显式声明后按 std 语义逐个赋值（引用元素即改所指对象）。
+//   - 拷贝赋值/转换赋值/转换构造/二参构造按 GCC 6.4 的 _PCC* 约束做 SFINAE：
+//     C++98 无默认模板实参（函数模板）也不能写 = delete，故：
+//       * 转换构造/转换赋值（函数模板）用 deduced 参数 + enable_if（参数或缺省
+//         形参位置）实现；
+//       * 拷贝赋值/二参构造（非模板）用“条件形参类型”实现：条件不满足时形参
+//         退化为不可由 pair 转换的类型/不可绑定的引用，重载不可行（不触发
+//         函数体实例化，traits 得 std 语义的 false）。
+//   - 默认构造保持 C++98 的“值初始化”语义（first(), second()）。C++11 的
+//     “仅当元素默认可构造才参与重载”约束在 C++98 **无法表达**（函数模板默认
+//     模板实参是 C++11 特性；用条件默认实参则在 Clang 的 __is_constructible
+//     下是硬错误）——记为 C++98 语言边界，is_default_constructible<pair<NoDef,int>>
+//     仍报 true（与 GCC 6.4 的 C++98 分支一致）。
+//   - make_pair：按 C++14 std::make_pair 的 __decay_and_strip 语义，对
+//     reference_wrapper<T> 解包为 T&（GCC 6.4 的 C++98 分支不剥，属 C++14 语义
+//     补正；见 std::make_pair 的 C++14 分支）。
 // ===========================================================================
 
 #include <cxx14/detail/container/memory.hpp>
@@ -45,94 +70,324 @@
 namespace cxx14
 {
 
+/* 前置声明（定义见 cxx14/functional/reference_wrapper.hpp）。make_pair 的
+   __pair_decay_and_strip 需要识别 reference_wrapper<T> 才能像 std C++14 一样
+   解包成 T&；这里只前置声明，不引入 functional 模块依赖。 */
+template <typename _Tp>
+class reference_wrapper;
+
+namespace detail
+{
+
+/* pair 二参构造的形参类型（GCC `const _T1&` 的 C++98 等价）：
+   普通元素 -> const A&；引用元素 -> A&（C++98 对 _T1 = A& 写 const _T1& 会
+   形成“引用的引用”硬错，必须折叠掉）。 */
+template <typename _Tp>
+struct __pair_param
+{
+    typedef const _Tp &type;
+};
+
+template <typename _Tp>
+struct __pair_param<_Tp &>
+{
+    typedef _Tp &type;
+};
+
+/* 占位形参类型：元素不可构造时二参构造退化为该类型，重载不可行（SFINAE）。 */
+class __pair_unusable
+{
+  private:
+    __pair_unusable();
+};
+
+/* 可由“二参构造的形参类型”构造（对应 GCC _PCC 的 _ConstructiblePair）。 */
+template <typename _Tp>
+struct __pair_constructible
+    : is_constructible<_Tp, typename __pair_param<_Tp>::type>
+{
+};
+
+/* 二参构造形参：可构造时用真类型，否则退化为 __pair_unusable。 */
+template <typename _Tp, bool _Ok = __pair_constructible<_Tp>::value>
+struct __pair_param_if
+{
+    typedef __pair_unusable type;
+};
+
+template <typename _Tp>
+struct __pair_param_if<_Tp, true>
+{
+    typedef typename __pair_param<_Tp>::type type;
+};
+
+/* 可赋值（对应 GCC 的 is_copy_assignable<_T1>；引用元素按“引用可赋值”）。 */
+template <typename _Tp>
+struct __pair_assignable : is_assignable<_Tp &, const _Tp &>
+{
+};
+
+template <typename _Tp>
+struct __pair_assignable<_Tp &> : is_assignable<_Tp &, _Tp &>
+{
+};
+
+/* _T1 可由 _U1 构造（对应 GCC _PCC 的 _ConstructiblePair；
+   `const _U1&` 的 C++98 折叠走 __pair_param）。 */
+template <typename _To, typename _From>
+struct __pair_constructible_from
+    : is_constructible<_To, typename __pair_param<_From>::type>
+{
+};
+
+/* _To 可由 _From 隐式转换（对应 GCC _PCC 的 _ImplicitlyConvertiblePair）。
+   注意：is_convertible 对“目标不可拷贝”的类型会因按值探针访问私有拷贝构造
+   而硬错（如 NonCopy），故仅在 __pair_constructible_from 为真时才实例化
+   is_convertible（惰性二段分派）；不可构造时直接假。 */
+template <typename _To, typename _From,
+          bool _Constructible = __pair_constructible_from<_To, _From>::value>
+struct __pair_implicitly_convertible_from : false_type
+{
+};
+
+template <typename _To, typename _From>
+struct __pair_implicitly_convertible_from<_To, _From, true>
+    : is_convertible<typename __pair_param<_From>::type, _To>
+{
+};
+
+/* pair 元素的可写引用类型：对应 C++11 的 `_Tp1&`（引用元素折叠为自身）。 */
+template <typename _Tp>
+struct __pair_lref
+{
+    typedef _Tp &type;
+};
+
+template <typename _Tp>
+struct __pair_lref<_Tp &>
+{
+    typedef _Tp &type;
+};
+
+/* 目标元素可由源元素赋值（转换赋值约束）。 */
+template <typename _To, typename _From>
+struct __pair_assignable_from
+    : is_assignable<_To &, typename __pair_param<_From>::type>
+{
+};
+
+template <typename _To, typename _From>
+struct __pair_assignable_from<_To &, _From>
+    : is_assignable<_To &, typename __pair_param<_From>::type>
+{
+};
+
+/* make_pair 的 __decay_and_strip（GCC 6.4 type_traits 的 __decay_and_strip /
+   __strip_reference_wrapper）：decay 之后再把 reference_wrapper<T> 解包成 T&。
+   名字带 __pair_ 前缀是为了与 tuple 模块（make_tuple 用）的同名 helper 区分，
+   二者语义不同且 pair 层不能反向依赖 tuple.hpp。 */
+template <typename _Tp>
+struct __pair_strip_reference_wrapper
+{
+    typedef _Tp __type;
+};
+
+template <typename _Tp>
+struct __pair_strip_reference_wrapper<reference_wrapper<_Tp> >
+{
+    typedef _Tp &__type;
+};
+
+template <typename _Tp>
+struct __pair_decay_and_strip
+{
+    typedef typename __pair_strip_reference_wrapper<
+        typename decay<_Tp>::type>::__type __type;
+};
+
+/* 把 make_pair 的按值形参转成元素构造实参：reference_wrapper 解包为 T&，
+   其余按原左值转发。 */
+template <typename _Tp>
+inline _Tp &
+__pair_unwrap_ref(_Tp &__v)
+{
+    return __v;
+}
+
+template <typename _Tp>
+inline _Tp &
+__pair_unwrap_ref(reference_wrapper<_Tp> &__v)
+{
+    return __v.get();
+}
+
+} // namespace detail
+
 template <typename _T1, typename _T2>
 struct pair
 {
-	typedef _T1 first_type;
-	typedef _T2 second_type;
+    typedef _T1 first_type;
+    typedef _T2 second_type;
 
-	_T1 first;
-	_T2 second;
+    _T1 first;
+    _T2 second;
 
-	pair() : first(), second() {}
+    /* 默认构造：保持 C++98 的“值初始化”语义。
+       C++11 的 SFINAE 约束（仅当元素默认可构造才参与重载）在 C++98 无法
+       表达——函数模板默认模板实参是 C++11 特性；条件默认实参则在 Clang
+       的 __is_constructible 下是硬错误。见文件头 “C++98 语言边界”。 */
+    pair() : first(), second() {}
 
-	pair(const _T1 &__a, const _T2 &__b) : first(__a), second(__b) {}
+    /* 二参构造（GCC C++14: pair(const _T1&, const _T2&) + _ConstructiblePair
+       约束；引用元素参数类型折叠为 A&）。修复 BUG-UTILITY-001（引用的引用硬错）。 */
+    pair(typename detail::__pair_param_if<_T1>::type __a,
+         typename detail::__pair_param_if<_T2>::type __b)
+        : first(__a), second(__b)
+    {
+    }
 
-	template <typename _U1, typename _U2>
-	pair(const pair<_U1, _U2> &__p) : first(__p.first), second(__p.second)
-	{
-	}
+    /* 拷贝构造（GCC 6.4 C++14: `pair(const pair&) = default;` 的 C++98 等价；
+       修复 BUG-UTILITY-007 的 copy 构造面）。元素不可拷贝时形参退化为 pair&，
+       const pair& 源不可绑定 -> 重载不可行，使
+       is_copy_constructible<pair<NonCopy,int>> 与 std 一致为 false。 */
+    pair(typename conditional<
+         detail::__pair_constructible<_T1>::value
+             && detail::__pair_constructible<_T2>::value,
+         const pair &, pair &>::type __p)
+        : first(__p.first), second(__p.second)
+    {
+    }
 
-	template <typename _U1, typename _U2>
-	pair &operator=(const pair<_U1, _U2> &__p)
-	{
-		first = __p.first;
-		second = __p.second;
-		return *this;
-	}
+    /* 转换构造（隐式）：GCC _PCCFP + _ConstructiblePair + _ImplicitlyConvertiblePair。 */
+    template <typename _U1, typename _U2>
+    pair(const pair<_U1, _U2> &__p,
+         typename enable_if<
+             detail::__pair_constructible_from<_T1, _U1>::value
+             && detail::__pair_constructible_from<_T2, _U2>::value
+             && detail::__pair_implicitly_convertible_from<_T1, _U1>::value
+             && detail::__pair_implicitly_convertible_from<_T2, _U2>::value
+             && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
+             int>::type * = 0)
+        : first(__p.first), second(__p.second)
+    {
+    }
 
-	void
-	swap(pair &__p)
-	{
-		// C++98 的 std::swap 只在 <algorithm>/<utility> 里；为避免把真实标准库
-		// 容器头引进来，这里手写三段交换（与 std::swap 语义等价）。
-		_T1 __tmp1 = first;
-		first = __p.first;
-		__p.first = __tmp1;
-		_T2 __tmp2 = second;
-		second = __p.second;
-		__p.second = __tmp2;
-	}
+    /* 转换构造（显式）：可构造但不可隐式转换（GCC 的 explicit 分支）。 */
+    template <typename _U1, typename _U2>
+    explicit pair(const pair<_U1, _U2> &__p,
+                  typename enable_if<
+                      detail::__pair_constructible_from<_T1, _U1>::value
+                      && detail::__pair_constructible_from<_T2, _U2>::value
+                      && !(detail::__pair_implicitly_convertible_from<_T1, _U1>::value
+                           && detail::__pair_implicitly_convertible_from<_T2, _U2>::value)
+                      && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
+                      int>::type * = 0)
+        : first(__p.first), second(__p.second)
+    {
+    }
+
+    /* 拷贝赋值（GCC 6.4 C++14 显式声明 `pair& operator=(const pair&)`；
+       修复 BUG-UTILITY-002/003/007 的赋值面）。
+       C++11 起引用成员使隐式拷贝赋值被删除，故必须显式声明；元素不可赋值时
+       形参退化为 pair&（const pair& 源不可绑定）使重载不可行，traits 得
+       std 语义的 false（对应 GCC 的 __wrap_nonesuch 分支）。 */
+    pair &operator=(typename conditional<
+                   detail::__pair_assignable<_T1>::value
+                           && detail::__pair_assignable<_T2>::value,
+                   const pair &, pair &>::type __p)
+    {
+        first = __p.first;
+        second = __p.second;
+        return *this;
+    }
+
+    /* 转换赋值（GCC: enable_if<is_assignable<_T1&, const _U1&>
+       && is_assignable<_T2&, const _U2&>> 的 template operator=）。 */
+    template <typename _U1, typename _U2>
+    typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value
+                           && detail::__pair_assignable_from<_T2, _U2>::value,
+                       pair &>::type
+    operator=(const pair<_U1, _U2> &__p)
+    {
+        first = __p.first;
+        second = __p.second;
+        return *this;
+    }
+
+    void
+    swap(pair &__p)
+    {
+        /* 修复 BUG-UTILITY-003：元素临时量必须是“去引用”的值类型 —— _T1 为
+           引用时 `_T1 __tmp = first` 声明的是别名而不是独立临时量，三拷贝会
+           退化成别名自赋值（std 的 pair::swap 走 std::swap，对引用元素即交换
+           所指对象的值）。 */
+        typedef typename remove_reference<_T1>::type _V1;
+        typedef typename remove_reference<_T2>::type _V2;
+        _V1 __tmp1 = first;
+        first = __p.first;
+        __p.first = __tmp1;
+        _V2 __tmp2 = second;
+        second = __p.second;
+        __p.second = __tmp2;
+    }
 };
 
+/* GCC 6.4 C++14 make_pair：按 __decay_and_strip 推导元素类型，对
+   reference_wrapper<T> 解包成 T&（C++98 按值形参已天然完成数组/函数/顶层 cv
+   的 decay，故 __decay_and_strip 实际只剩 reference_wrapper 展开）。
+   修复 BUG-UTILITY-006（make_pair(ref(x),1) 类型应为 pair<int&,int>）。 */
 template <typename _T1, typename _T2>
-inline pair<_T1, _T2>
+inline pair<typename detail::__pair_decay_and_strip<_T1>::__type,
+            typename detail::__pair_decay_and_strip<_T2>::__type>
 make_pair(_T1 __x, _T2 __y)
 {
-	return pair<_T1, _T2>(__x, __y);
+    typedef typename detail::__pair_decay_and_strip<_T1>::__type __ds_type1;
+    typedef typename detail::__pair_decay_and_strip<_T2>::__type __ds_type2;
+    typedef pair<__ds_type1, __ds_type2> __pair_type;
+    return __pair_type(detail::__pair_unwrap_ref(__x), detail::__pair_unwrap_ref(__y));
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator==(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return __x.first == __y.first && __x.second == __y.second;
+    return __x.first == __y.first && __x.second == __y.second;
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator!=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return !(__x == __y);
+    return !(__x == __y);
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator<(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return __x.first < __y.first ||
-		   (!(__y.first < __x.first) && __x.second < __y.second);
+    return __x.first < __y.first ||
+           (!(__y.first < __x.first) && __x.second < __y.second);
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator>(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return __y < __x;
+    return __y < __x;
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator<=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return !(__y < __x);
+    return !(__y < __x);
 }
 
 template <typename _T1, typename _T2>
 inline bool
 operator>=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
-	return !(__x < __y);
+    return !(__x < __y);
 }
 
 } // namespace cxx14

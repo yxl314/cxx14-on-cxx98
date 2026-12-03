@@ -107,14 +107,17 @@ struct __pair_get;
 template <>
 struct __pair_get<0>
 {
+    // BUG-UTILITY-001：返回类型不能写 `_Tp1&`（_Tp1 为引用时形成引用的引用），
+    // 否则 pair<T&,U&> 的 get 在重载消解阶段被丢弃（"no matching function"）。
     template <typename _Tp1, typename _Tp2>
-    static _Tp1 &__get(pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_lref<_Tp1>::type __get(pair<_Tp1, _Tp2> &__pair)
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static const _Tp1 &__const_get(const pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_param<_Tp1>::type
+    __const_get(const pair<_Tp1, _Tp2> &__pair)
     {
         return __pair.first;
     }
@@ -122,7 +125,11 @@ struct __pair_get<0>
     template <typename _Tp1, typename _Tp2>
     static tag<_Tp1> __move_get(pair<_Tp1, _Tp2> &__pair)
     {
-        return cxx14::move(__pair.first);
+        // GCC `return std::move(__pair.first);` 的 C++98 等价：tag<T>(T&) 直接
+        // 绑定元素左值，平凡/非平凡元素都成立。
+        // （旧实现写 cxx14::move(__pair.first)：move() 对平凡类型返回值副本，
+        //  int 复制品无法绑定 tag<T> 的 explicit tag(T&) -> 硬错，BUG-UTILITY-004。）
+        return tag<_Tp1>(__pair.first);
     }
 };
 
@@ -130,13 +137,14 @@ template <>
 struct __pair_get<1>
 {
     template <typename _Tp1, typename _Tp2>
-    static _Tp2 &__get(pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_lref<_Tp2>::type __get(pair<_Tp1, _Tp2> &__pair)
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static const _Tp2 &__const_get(const pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_param<_Tp2>::type
+    __const_get(const pair<_Tp1, _Tp2> &__pair)
     {
         return __pair.second;
     }
@@ -144,21 +152,24 @@ struct __pair_get<1>
     template <typename _Tp1, typename _Tp2>
     static tag<_Tp2> __move_get(pair<_Tp1, _Tp2> &__pair)
     {
-        return cxx14::move(__pair.second);
+        return tag<_Tp2>(__pair.second);
     }
 };
 
 } // namespace detail
 
+// BUG-UTILITY-001：get 的返回类型按引用折叠取（见 __pair_lref/__pair_param）。
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
+inline typename detail::__pair_lref<
+    typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(pair<_Tp1, _Tp2> &__pr)
 {
     return detail::__pair_get<_Int>::__get(__pr);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline const typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type &
+inline typename detail::__pair_param<
+    typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(const pair<_Tp1, _Tp2> &__pr)
 {
     return detail::__pair_get<_Int>::__const_get(__pr);
