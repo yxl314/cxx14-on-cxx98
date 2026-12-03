@@ -52,8 +52,9 @@ LINUX_ROOT=/home/wpx/cxx14-p7-matrix
 MAC_ROOT=/Users/wpx/cxx14-p7-matrix
 WIN_ROOT_UNIX=/c/Users/wpx/p7-matrix
 WIN_ROOT_WIN='C:/Users/wpx/p7-matrix'
-HONOR_SSH="${HONOR_SSH:-honor}"
-HONOR_ROOT="${HONOR_ROOT:-/home/wpx/cxx14-p7-matrix}"
+# honor 真机（P28 预检）：aarch64 / 只允许 2 核；密码登录默认目标见 README。
+HONOR_SSH="${HONOR_SSH:-honor@192.168.5.30}"
+HONOR_ROOT="${HONOR_ROOT:-/tmp/cxx14-p7-matrix}"   # 构建/结果只放 honor /tmp，不写仓库
 HONOR_PY="${HONOR_PY:-python3}"
 HONOR_BUILD_JOBS="${HONOR_BUILD_JOBS:-2}"
 
@@ -66,8 +67,10 @@ gnu-gcc14-64|/usr/local/bin/g++-14|'
 WIN_GROUPS='mingw-gcc64|/ucrt64/bin/g++.exe|
 mingw-gcc32|/mingw32/bin/g++.exe|
 mingw-clang64|/ucrt64/bin/clang++.exe|'
-# honor 设备（只允许 2 核）：默认与 Linux 同工具链，可用 HONOR_GROUPS 覆盖
-HONOR_GROUPS="${HONOR_GROUPS:-$LINUX_GROUPS}"
+# honor 设备（aarch64 仅 64 位、只允许 2 核）：默认只列真实存在的 64 位组；
+# 32 位组合按 P28 预检排除清单剔除，不在执行器里伪造 UNSUPPORTED。可用 HONOR_GROUPS 覆盖。
+HONOR_GROUPS="${HONOR_GROUPS:-gcc64|g++|
+clang64|clang++|}"
 
 usage() {
   awk 'NR > 1 { if ($0 ~ /^#/) { sub(/^# ?/, ""); if ($0 !~ /^=+$/) print } else { exit } }' "$0"
@@ -90,6 +93,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$JOBS" in ''|*[!0-9]*) echo "[drive_matrix] ERROR: --jobs 必须是正整数" >&2; exit 2 ;; esac
+# --opts 显式空串表示使用默认四档（Debug O1 O2 O3）；正常矩阵请显式传四档或子集。
+[ -z "$OPTS" ] && OPTS="Debug O1 O2 O3"
 if [ -n "$EXCLUDE_FILE" ] && [ ! -f "$EXCLUDE_FILE" ]; then
   echo "[drive_matrix] ERROR: --exclude 文件不存在：$EXCLUDE_FILE" >&2
   exit 2

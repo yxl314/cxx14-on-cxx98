@@ -48,7 +48,7 @@ HOST_EXPECT = {
     "centos6": ("remote", "/home/wpx/cxx14-p7-matrix", "/usr/local/bin/python3.11", "centos6"),
     "win11": ("win", "/c/Users/wpx/p7-matrix", "/ucrt64/bin/python3", "win11"),
     "macos": ("remote", "/Users/wpx/cxx14-p7-matrix", "python3", "macos"),
-    "honor": ("remote", "/home/wpx/cxx14-p7-matrix", "$HONOR_PY", "$HONOR_SSH"),
+    "honor": ("remote", "/tmp/cxx14-p7-matrix", "$HONOR_PY", "$HONOR_SSH"),
 }
 # drive_matrix.sh host_groups()：label -> (cxx, extra_flags, link_flags)
 LINUX_GROUPS = {
@@ -66,6 +66,11 @@ WIN_GROUPS = {
     ("gcc", 32): ("mingw-gcc32", "/mingw32/bin/g++.exe", "", ""),
     ("clang", 64): ("mingw-clang64", "/ucrt64/bin/clang++.exe", "", ""),
 }
+# honor：aarch64 仅 64 位（P28 排除 gcc32/clang32 × 4 档 = 8 组）
+HONOR_GROUPS = {
+    ("gcc", 64): ("gcc64", "g++", "", ""),
+    ("clang", 64): ("clang64", "clang++", "", ""),
+}
 
 errors = []
 checks = []
@@ -82,6 +87,8 @@ def expected_group(host, compiler, bits):
         return MAC_GROUPS[(compiler, bits)]
     if host == "win11":
         return WIN_GROUPS[(compiler, bits)]
+    if host == "honor":
+        return HONOR_GROUPS[(compiler, bits)]
     return LINUX_GROUPS[(compiler, bits)]
 
 

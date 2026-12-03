@@ -333,44 +333,28 @@
    "policy_cores": 2,
    "method": "run_group.py",
    "jobs": 2,
-   "base": "/home/wpx/cxx14-p7-matrix",
+   "base": "/tmp/cxx14-p7-matrix",
    "gcc": {
     "cxx": "g++",
     "version": "gcc 13.3.0",
-    "cxx32": "g++"
+    "cxx32": null
    },
    "clang": {
     "cxx": "clang++",
     "version": "clang 18.1.3",
-    "cxx32": "clang++"
+    "cxx32": null
    },
-   "note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
+   "note": "aarch64 仅 64 位；策略 2 核（构建 -j2、测试/run_group 串行 -j1）；构建与结果只放 /tmp，不写仓库",
    "style": "remote",
-   "root": "/home/wpx/cxx14-p7-matrix",
+   "root": "/tmp/cxx14-p7-matrix",
    "python": "$HONOR_PY",
    "groups": [
-    {
-     "label": "clang32",
-     "compiler": "clang",
-     "bits": 32,
-     "cxx": "clang++",
-     "extra_flags": "-m32",
-     "link_flags": ""
-    },
     {
      "label": "clang64",
      "compiler": "clang",
      "bits": 64,
      "cxx": "clang++",
      "extra_flags": "",
-     "link_flags": ""
-    },
-    {
-     "label": "gcc32",
-     "compiler": "gcc",
-     "bits": 32,
-     "cxx": "g++",
-     "extra_flags": "-m32",
      "link_flags": ""
     },
     {
@@ -3208,20 +3192,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-gcc64-Debug",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-Debug --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-Debug --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.log > /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-gcc64-Debug.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-Debug --json /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-Debug --json /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.log > /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-gcc64-Debug.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "gcc64",
@@ -3242,20 +3226,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-gcc64-O1",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O1 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O1 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.log > /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O1.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O1 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O1 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.log > /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-gcc64-O1.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "gcc64",
@@ -3276,20 +3260,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-gcc64-O2",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O2 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O2 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.log > /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O2.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O2 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O2 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.log > /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-gcc64-O2.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "gcc64",
@@ -3310,20 +3294,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-gcc64-O3",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O3 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O3 --json /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.log > /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-gcc64-O3.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O3 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx g++ --label honor-gcc64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-gcc64-O3 --json /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.json --fail-log /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.log > /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-gcc64-O3.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "gcc64",
@@ -3344,20 +3328,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-clang64-Debug",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-Debug --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-Debug --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.log > /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-clang64-Debug.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-Debug --json /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-Debug --opt Debug --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-Debug --json /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.log > /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-clang64-Debug.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "clang64",
@@ -3378,20 +3362,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-clang64-O1",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O1 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O1 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.log > /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-clang64-O1.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O1 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O1.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O1.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O1.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O1 --opt O1 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O1 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O1.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O1.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O1.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-clang64-O1.log > /tmp/cxx14-p7-matrix/out/honor-clang64-O1.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-clang64-O1.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "clang64",
@@ -3412,20 +3396,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-clang64-O2",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O2 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O2 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.log > /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-clang64-O2.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O2 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O2.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O2.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O2.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O2 --opt O2 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O2 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O2.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O2.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O2.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-clang64-O2.log > /tmp/cxx14-p7-matrix/out/honor-clang64-O2.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-clang64-O2.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "clang64",
@@ -3446,20 +3430,20 @@
    "build_method": "run_group.py",
    "generator": null,
    "build_dir": "/tmp/cxx14-grp-honor-clang64-O3",
-   "result_dir": "/home/wpx/cxx14-p7-matrix/out",
+   "result_dir": "/tmp/cxx14-p7-matrix/out",
    "jobs": 2,
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
      "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
-     "$HONOR_SSH \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
-     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/home/wpx/cxx14-p7-matrix/src.tgz'",
-     "$HONOR_SSH \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
+     "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
+     "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
+     "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
     ],
     "lock": "LOCK=/tmp/cxx14-matrix-honor.lock; exec 9>\"$LOCK\"; flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600} 9 || { echo \"LOCK-TIMEOUT host=honor\"; exit 75; }",
-    "run": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O3 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.log",
-    "test": "cd /home/wpx/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /home/wpx/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O3 --json /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.json --fail-log /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.fail.log 2>&1 | tee /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.log",
-    "collect": "grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.log > /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.summary.txt; test -s /home/wpx/cxx14-p7-matrix/out/honor-clang64-O3.json"
+    "run": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O3 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O3.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O3.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O3.log",
+    "test": "cd /tmp/cxx14-p7-matrix && $HONOR_PY tools/cross_matrix/run_group.py --repo /tmp/cxx14-p7-matrix --cxx clang++ --label honor-clang64-O3 --opt O3 --extra-flags \"\" --link-flags \"\" --jobs 1 --out /tmp/cxx14-grp-honor-clang64-O3 --json /tmp/cxx14-p7-matrix/out/honor-clang64-O3.json --fail-log /tmp/cxx14-p7-matrix/out/honor-clang64-O3.fail.log 2>&1 | tee /tmp/cxx14-p7-matrix/out/honor-clang64-O3.log",
+    "collect": "grep -E 'RESULT pass=' /tmp/cxx14-p7-matrix/out/honor-clang64-O3.log > /tmp/cxx14-p7-matrix/out/honor-clang64-O3.summary.txt; test -s /tmp/cxx14-p7-matrix/out/honor-clang64-O3.json"
    },
    "host_note": "aarch64 仅 64 位；策略 2 核（drive 设 -j2 策略；run_group 单进程串行）",
    "label": "clang64",

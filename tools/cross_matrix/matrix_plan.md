@@ -23,7 +23,7 @@
 | centos6 | CentOS 6.10 | x86_64 | 4 | gcc 4.4.7 | clang 3.4.2 | run_group.py（drive 同步 + 机器锁） | `/usr/local/bin/python3.11` | `/home/wpx/cxx14-p7-matrix` | `/tmp/cxx14-matrix-centos6.lock` |
 | win11 | Windows 11 专业版 10.0.26300 (MSYS2) | x86_64 | 20 | MinGW gcc 16.2.0 (ucrt64) | MinGW clang 23.1.5 (ucrt64) | run_group.py（drive 同步 + 机器锁） | `/ucrt64/bin/python3` | `/c/Users/wpx/p7-matrix` | `/tmp/cxx14-matrix-win11.lock` |
 | macos | macOS 15.7.7 (Darwin 24.6.0) | x86_64 | 8 | GNU gcc 14.4.0 | Apple clang 17.0.0 | run_group.py（drive 同步 + 机器锁） | `python3` | `/Users/wpx/cxx14-p7-matrix` | `/tmp/cxx14-matrix-macos.lock` |
-| honor | Ubuntu 24.04.5 LTS (PRoot aarch64) | aarch64 | 2 | gcc 13.3.0 | clang 18.1.3 | run_group.py（drive 同步 + 机器锁） | `$HONOR_PY` | `/home/wpx/cxx14-p7-matrix` | `/tmp/cxx14-matrix-honor.lock` |
+| honor | Ubuntu 24.04.5 LTS (PRoot aarch64) | aarch64 | 2 | gcc 13.3.0 | clang 18.1.3 | run_group.py（drive 同步 + 机器锁） | `$HONOR_PY` | `/tmp/cxx14-p7-matrix` | `/tmp/cxx14-matrix-honor.lock` |
 
 > 每台机器同一时间只跑一个组合；机器锁 `flock -w ${CXX14_MATRIX_LOCK_TIMEOUT:-21600}`（默认 6h，超时 exit 75）。
 > honor：aarch64 仅 64 位，只允许 2 核（drive 导出 `CMAKE_BUILD_PARALLEL_LEVEL=2`/`MAKEFLAGS=-j2` 策略，run_group 自身串行）。
@@ -203,7 +203,7 @@ grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/ubuntu22-gcc64-Debug.log \
 | centos6 | remote | ? | `/home/wpx/cxx14-p7-matrix` | `/usr/local/bin/python3.11` | clang32(clang++; -m32; -); clang64(clang++; -; -); gcc32(g++; -m32; -); gcc64(g++; -; -) |
 | win11 | win | ? | `/c/Users/wpx/p7-matrix` | `/ucrt64/bin/python3` | mingw-clang64(/ucrt64/bin/clang++.exe; -; -); mingw-gcc32(/mingw32/bin/g++.exe; -; -); mingw-gcc64(/ucrt64/bin/g++.exe; -; -) |
 | macos | remote | ? | `/Users/wpx/cxx14-p7-matrix` | `python3` | clang64(/usr/bin/clang++; -; -lc++abi); gnu-gcc14-64(/usr/local/bin/g++-14; -; -) |
-| honor | remote | ? | `/home/wpx/cxx14-p7-matrix` | `$HONOR_PY` | clang32(clang++; -m32; -); clang64(clang++; -; -); gcc32(g++; -m32; -); gcc64(g++; -; -) |
+| honor | remote | ? | `/tmp/cxx14-p7-matrix` | `$HONOR_PY` | clang64(clang++; -; -); gcc64(g++; -; -)（aarch64 仅 64 位；gcc32/clang32 属 P28 排除 8 组） |
 
 ### 4.3 源码同步（drive 统一 stage；每机一次）
 

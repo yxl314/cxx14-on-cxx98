@@ -78,6 +78,9 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
     --extra-flags='-m32' --label ubuntu26-gcc32-Debug --dry-run
 ```
 
+> `--opts ""`（显式空串）视为使用默认四档 `Debug O1 O2 O3`，便于快速做“按设备/单机”
+> 计划自检；正常矩阵请显式传四档或子集。
+
 环境变量：
 
 | 变量 | 默认 | 说明 |
@@ -86,8 +89,8 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 | `CXX14_MATRIX_JOBS` | `1` | 兼容参数（`run_group.py` 忽略并串行执行；>1 也不会并发） |
 | `CXX14_MATRIX_LOCK_TIMEOUT` | `21600` | 机器锁等待秒数（超时退出 75） |
 | `CXX14_UBUNTU26_LOCAL` | `1` | 本机即 Ubuntu 26.04（不走 ssh） |
-| `HONOR_SSH` / `HONOR_ROOT` / `HONOR_PY` | `honor` / `/home/wpx/cxx14-p7-matrix` / `python3` | honor 设备连接参数（需 P28 预检确认） |
-| `HONOR_GROUPS` | 同 `LINUX_GROUPS` | honor 工具链组（P28 确认后可覆盖） |
+| `HONOR_SSH` / `HONOR_ROOT` / `HONOR_PY` | `honor@192.168.5.30` / `/tmp/cxx14-p7-matrix` / `python3` | honor 设备连接参数（P28/P53 预检确认；构建与结果只放 honor `/tmp`，不写仓库） |
+| `HONOR_GROUPS` | `gcc64\|g++\|` / `clang64\|clang++\|`（仅 64 位） | honor 工具链组；aarch64 无 32 位，对应 P28 排除的 8 组 |
 | `MSVC_SSH` / `MSVC_REMOTE_ROOT` / `MSVC_LOCK_FILE` / `MSVC_LOCK_TIMEOUT` | win11 / 见 `--help` | MSVC 编排参数 |
 
 ## 4. 结果目录与退出码
@@ -131,12 +134,16 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
 
 ## 6. 已知边界（最终矩阵前需确认）
 
-- P28 预检排除清单尚未产出：未提供 `--exclude` 时驱动只按组表执行，`--dry-run`
-  会把“组表未列”的组合数（如 macOS 32 位 ×4、Win 除 clang32 ×4 = 12）单独报出，
-  最终矩阵必须把它们写入 P28 排除清单，避免总表口径不清。
-- honor 设备的真实 ssh 目标/远端路径/工具链版本需 P28 预检后确认（可用
-  `HONOR_SSH`/`HONOR_ROOT`/`HONOR_PY`/`HONOR_GROUPS` 覆盖；未确认前不要把它算入
-  已验收组合）。
+- P28 排除清单已固化：`tools/cross_matrix/matrix_plan.json` 的 `excluded` 共 **20 组**
+  （Win11 clang32×4、macOS clang32/gcc32×8、honor gcc32/clang32×8）。未提供 `--exclude`
+  时驱动只按组表执行，`--dry-run` 会把“组表未列”的客观不存在组合单独报出；最终矩阵应把它们
+  作为排除项记录、不伪造 UNSUPPORTED（可用 `--exclude` 传入 `host|label|opt|reason` 清单）。
+- honor 设备（P28/P53 已确认）：ssh 目标 `honor@192.168.5.30`（**密码登录**，
+  执行前需配置免密 key 或等价封装；默认 `BatchMode=yes` 直连会 `Permission denied`）；
+  远端根 `/tmp/cxx14-p7-matrix`（仅 /tmp，不写仓库）；`python3` 3.12.3、`cmake` 3.28.3、
+  `ninja` 1.11.1、aarch64 `g++` 13.3.0 / `clang++` 18.1.3；`flock` 可用。
+  `--only honor --opts "" --dry-run` 应列出 **8 组**（gcc64/clang64 × Debug/O1/O2/O3）；
+  报出的“组表未列 8”即 aarch64 32 位（P28 排除口径，不伪造 UNSUPPORTED）。
 - Windows MSYS2 的 `flock` 可用性未在最终矩阵中验证；脚本已内置 `mkdir` 原子锁
   退化路径（逻辑审查通过，未在 Windows 真机执行）。
 - `run_group.py` 当前按目录发现 18 个公开模块的 `unit|integration` 运行时用例
