@@ -446,7 +446,12 @@ template<typename _Alloc, typename _Up>
       static char _S_test(typename _A::template rebind<_U>::other*);
     template<typename _A, typename _U>
       static char (&_S_test(...))[2];
-    enum { value = sizeof(_S_test<_Alloc, _Up>((_Alloc*)0)) == 1 };
+    // cxx14 适配：探测实参必须是**字面量 0**（空指针常量，可转换到任意指针类型）。
+    // 原写法 `(_Alloc*)0` 是带类型的空指针，无法转换到 rebind<_U>::other*，
+    // 会使首个重载永远落选 → __has_rebind 恒为 false → 所有分配器都走 Note A
+    // 兜底，对「模板第二参不是类型的分配器」（如 GCC testsuite 的
+    // tracker_allocator<T, Alloc>）会构造出非法类型。
+    enum { value = sizeof(_S_test<_Alloc, _Up>(0)) == 1 };
   };
 
 // 有嵌套 rebind → true 分支；无嵌套 rebind → 由下方 Note A 兜底偏特化接管。
