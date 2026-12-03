@@ -169,12 +169,15 @@ TEST(UniquePtrLayoutBoundary, storage_layout_unchanged)
   del_state d(7);
   stateful_ptr p(new int(3), d);
   storage_tuple t(static_cast<int *>(0), del_state(1));
-  const std::ptrdiff_t up_off =
-      reinterpret_cast<const char *>(&p.get_deleter()) -
-      reinterpret_cast<const char *>(&p);
-  const std::ptrdiff_t tup_off =
-      reinterpret_cast<const char *>(&cxx14::get<1>(t)) -
-      reinterpret_cast<const char *>(&t);
+  // 偏移用「指针→size_t 地址」后相减计算：同一对象的两个子对象之间做指针
+  // 相减不是合法指针算术（clang-analyzer PointerSub 判 UB），转成整型地址
+  // 后相减只依赖实现定义的对象地址，无 UB。
+  const std::size_t up_off =
+      reinterpret_cast<std::size_t>(&p.get_deleter()) -
+      reinterpret_cast<std::size_t>(&p);
+  const std::size_t tup_off =
+      reinterpret_cast<std::size_t>(&cxx14::get<1>(t)) -
+      reinterpret_cast<std::size_t>(&t);
   EXPECT_TRUE(up_off == tup_off);
   EXPECT_TRUE(p.get_deleter().state == 7);
   EXPECT_TRUE(*p == 3);

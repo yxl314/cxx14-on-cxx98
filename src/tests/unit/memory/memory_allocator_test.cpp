@@ -409,8 +409,15 @@ TEST(MemoryAllocator, uninitialized_ops)
 {
   {
     Counted::live = 0;
-    unsigned char storage[8 * sizeof(Counted)];
-    Counted* p = reinterpret_cast<Counted*>(storage);
+    // placement new 的目标存储必须满足 alignof(Counted) 的对齐要求；C++98
+    // 没有 alignas，直接在 unsigned char[]（对齐 1）上构造是形式 UB（x86
+    // 栈槽恰好对齐时不触发，严格对齐平台会崩）。用库内 aligned_storage
+    // （按对齐档位的 union 存储）显式给出对齐契约。
+    typedef cxx14::aligned_storage<8 * sizeof(Counted),
+                                   cxx14::alignment_of<Counted>::value>::type
+        counted_storage;
+    counted_storage storage;
+    Counted* p = reinterpret_cast<Counted*>(&storage);
 
     Counted src[3] = { Counted(1), Counted(2), Counted(3) };
     cxx14::uninitialized_copy(src, src + 3, p);
