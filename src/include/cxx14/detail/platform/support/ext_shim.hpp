@@ -555,10 +555,10 @@ using ::cxx14::detail::platform::compiler::__atomic_store_n;
 using ::cxx14::detail::platform::compiler::__atomic_compare_exchange_n;
 #endif // !CXX14_ATOMIC_USE_BUILTINS || CXX14_FORCE_LOCK_BACKEND
 
-// GCC: <bits/gthr.h> 的 __gthread_active_p。本移植的原子访问用自旋锁串行化，
+// GCC: <bits/gthr.h> 的 CXX14_PLATFORM_THREAD_ACTIVE_P。本移植的原子访问用自旋锁串行化，
 // 视为“线程已启用”。
 inline int
-__gthread_active_p()
+CXX14_PLATFORM_THREAD_ACTIVE_P()
 { return 1; }
 
 } // namespace cxx14

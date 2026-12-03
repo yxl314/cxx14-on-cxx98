@@ -14,7 +14,7 @@
 //   3) make_exception_ptr()：std 异常类型与用户类型；
 //   4) rethrow_exception()：保留动态类型、重抛后 exception_ptr 仍可用、
 //      依赖异常（catch 内取出的 ptr 在 catch 外重抛）；
-//   5) bool / 类型查询：operator! / 安全 bool / __cxa_exception_type()；
+//   5) bool / 类型查询：operator! / 安全 bool / CXX14_EXCEPTION_TYPE_CXA()；
 //   6) 跨线程传递：子线程捕获 → 主线程重抛 + 类型查询；
 //   7) nested_exception 族（throw_with_nested / nested_ptr /
 //      rethrow_if_nested）。
@@ -85,7 +85,7 @@ test_empty()
   check(!__empty, "empty: operator! true");
   check(!static_cast<bool>(__empty), "empty: safe bool false");
   check(__empty == cxx14::exception_ptr(), "empty: == default");
-  check(__empty.__cxa_exception_type() == 0, "empty: type query null");
+  check(__empty.CXX14_EXCEPTION_TYPE_CXA() == 0, "empty: type query null");
 
   cxx14::exception_ptr __from_zero(0);
   check(__from_zero == __empty, "empty: ctor from 0");
@@ -100,10 +100,10 @@ test_make_and_rethrow()
   cxx14::exception_ptr __ep =
     cxx14::make_exception_ptr(std::runtime_error("made"));
   check(static_cast<bool>(__ep), "make: non-null");
-  check(__ep.__cxa_exception_type() == &typeid(std::runtime_error),
+  check(__ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
         "make: type query runtime_error (pointer)");
-  check(__ep.__cxa_exception_type() != 0
-          && *__ep.__cxa_exception_type() == typeid(std::runtime_error),
+  check(__ep.CXX14_EXCEPTION_TYPE_CXA() != 0
+          && *__ep.CXX14_EXCEPTION_TYPE_CXA() == typeid(std::runtime_error),
         "make: type query runtime_error (value)");
 
   try
@@ -137,7 +137,7 @@ test_make_and_rethrow()
 
   // 用户类型 + 整数异常。
   cxx14::exception_ptr __ui = cxx14::make_exception_ptr(user_error(7));
-  check(__ui.__cxa_exception_type() == &typeid(user_error),
+  check(__ui.CXX14_EXCEPTION_TYPE_CXA() == &typeid(user_error),
         "make: type query user_error");
   try
     {
@@ -153,7 +153,7 @@ test_make_and_rethrow()
     }
 
   cxx14::exception_ptr __int = cxx14::make_exception_ptr(42);
-  check(__int.__cxa_exception_type() == &typeid(int), "make: type query int");
+  check(__int.CXX14_EXCEPTION_TYPE_CXA() == &typeid(int), "make: type query int");
   try
     {
       cxx14::rethrow_exception(__int);
@@ -187,7 +187,7 @@ test_current_exception()
       __ep = cxx14::current_exception();
     }
   check(static_cast<bool>(__ep), "current: non-null");
-  check(__ep.__cxa_exception_type() == &typeid(std::out_of_range),
+  check(__ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::out_of_range),
         "current: type query out_of_range");
 
   // 重抛保留动态类型（即使 catch 基类也能拿回原始类型）。
@@ -200,7 +200,7 @@ test_current_exception()
     {
       __derived = cxx14::current_exception();
     }
-  check(__derived.__cxa_exception_type() == &typeid(derived_error),
+  check(__derived.CXX14_EXCEPTION_TYPE_CXA() == &typeid(derived_error),
         "current: dynamic type derived_error");
   try
     {
@@ -232,7 +232,7 @@ test_copy_assign_swap()
   cxx14::exception_ptr __a = make_runtime("a");
   cxx14::exception_ptr __b(__a); // 拷贝构造：引用计数 +1
   check(__a == __b, "copy: equal");
-  check(__b.__cxa_exception_type() == &typeid(std::runtime_error),
+  check(__b.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
         "copy: type preserved");
 
   __a = cxx14::exception_ptr(); // 释放一份引用
@@ -254,7 +254,7 @@ test_copy_assign_swap()
   // 成员 swap
   cxx14::exception_ptr __c = make_runtime("c");
   __b.swap(__c);
-  check(__b.__cxa_exception_type() == &typeid(std::runtime_error),
+  check(__b.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
         "swap: member type");
   try
     {
@@ -323,10 +323,10 @@ thread_worker()
     {
       g_thread_ep = cxx14::current_exception();
       g_thread_type_ok =
-        g_thread_ep.__cxa_exception_type() == &typeid(std::runtime_error);
+        g_thread_ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error);
     }
   g_thread_make_ok =
-    cxx14::make_exception_ptr(user_error(9)).__cxa_exception_type()
+    cxx14::make_exception_ptr(user_error(9)).CXX14_EXCEPTION_TYPE_CXA()
     == &typeid(user_error);
 }
 
@@ -339,7 +339,7 @@ test_cross_thread()
   check(g_thread_type_ok, "cross-thread: type query in worker");
   check(g_thread_make_ok, "cross-thread: make in worker");
   check(static_cast<bool>(g_thread_ep), "cross-thread: ptr non-null in main");
-  check(g_thread_ep.__cxa_exception_type() == &typeid(std::runtime_error),
+  check(g_thread_ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
         "cross-thread: type query in main");
   try
     {

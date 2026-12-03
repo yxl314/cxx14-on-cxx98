@@ -2,13 +2,13 @@
 // 结构/接口与 GCC 源一致（task-40）。
 //
 // 覆盖：
-//  1) `atomic<T>` 继承/包含 `__atomic_base<T>`（GCC 结构：整型特化继承，
+//  1) `atomic<T>` 继承/包含 `CXX14_ATOMIC_BASE<T>`（GCC 结构：整型特化继承，
 //     bool 与指针特化用成员 `_M_base`/`_M_b`）；
-//  2) `__atomic_base` 的直接使用：load/store/exchange/CAS/fetch_*/复合赋值/++/--
+//  2) `CXX14_ATOMIC_BASE` 的直接使用：load/store/exchange/CAS/fetch_*/复合赋值/++/--
 //     （T1 单序政策：无 order 形参、无 volatile 重载）；
-//  3) fetch_* 自由函数按 `__atomic_base<_ITp>*` 分派（GCC 6.4 签名）；
+//  3) fetch_* 自由函数按 `CXX14_ATOMIC_BASE<_ITp>*` 分派（GCC 6.4 签名）；
 //  4) `atomic<T*>` 的指针算术与 `_M_b` 组合结构；
-//  5) `atomic_flag` 的 `__atomic_flag_base` 基类与 `_M_i` POD 布局；
+//  5) `atomic_flag` 的 `CXX14_ATOMIC_FLAG_BASE` 基类与 `_M_i` POD 布局；
 //  6) `ATOMIC_*_LOCK_FREE`（取值与后端一致）；
 //  7) 别名与 `sizeof` 不膨胀。
 //
@@ -29,19 +29,19 @@ namespace
 {
 
 // ---------------------------------------------------------------------------
-// 1) __atomic_base 是整型 atomic 的基类，且可被直接使用
+// 1) CXX14_ATOMIC_BASE 是整型 atomic 的基类，且可被直接使用
 // ---------------------------------------------------------------------------
 TEST(AtomicGccSource, atomic_base_structure)
 {
   cxx14::atomic<int> a(1);
-  // GCC 6.4：struct atomic<int> : __atomic_base<int>
-  cxx14::__atomic_base<int> *base = &a;
+  // GCC 6.4：struct atomic<int> : CXX14_ATOMIC_BASE<int>
+  cxx14::CXX14_ATOMIC_BASE<int> *base = &a;
   EXPECT_TRUE(base->load() == 1);
   base->store(2);
   EXPECT_TRUE(a.load() == 2);
 
-  // 直接构造 __atomic_base（GCC 原文是公开的基类设施）
-  cxx14::__atomic_base<int> raw(5);
+  // 直接构造 CXX14_ATOMIC_BASE（GCC 原文是公开的基类设施）
+  cxx14::CXX14_ATOMIC_BASE<int> raw(5);
   EXPECT_TRUE(raw.load() == 5);
   EXPECT_TRUE(raw.fetch_add(3) == 5);
   EXPECT_TRUE(raw.load() == 8);
@@ -50,7 +50,7 @@ TEST(AtomicGccSource, atomic_base_structure)
   EXPECT_TRUE(raw.fetch_or(0x10) == 7);
   EXPECT_TRUE(raw.fetch_xor(0x3) == 23);
 
-  // 前置返回新值 / 后置返回旧值（GCC __atomic_base 语义）
+  // 前置返回新值 / 后置返回旧值（GCC CXX14_ATOMIC_BASE 语义）
   EXPECT_TRUE(raw.load() == 20); // 5→+3→8→-1→7→&0xF→7→|0x10→23→^0x3→20
   EXPECT_TRUE(++raw == 21);
   EXPECT_TRUE(raw-- == 21);
@@ -61,7 +61,7 @@ TEST(AtomicGccSource, atomic_base_structure)
   EXPECT_TRUE((raw |= 0x100) == 277);
   EXPECT_TRUE((raw ^= 0x0F) == 282);
 
-  // exchange / CAS（__atomic_base 的成员）
+  // exchange / CAS（CXX14_ATOMIC_BASE 的成员）
   EXPECT_TRUE(raw.exchange(7) == 282);
   int expected = 7;
   EXPECT_TRUE(raw.compare_exchange_strong(expected, 8));
@@ -82,11 +82,11 @@ TEST(AtomicGccSource, atomic_base_structure)
 }
 
 // ---------------------------------------------------------------------------
-// 2) fetch_* 自由函数按 __atomic_base<_ITp>* 分派（GCC 6.4 签名）
+// 2) fetch_* 自由函数按 CXX14_ATOMIC_BASE<_ITp>* 分派（GCC 6.4 签名）
 // ---------------------------------------------------------------------------
 TEST(AtomicGccSource, free_functions_on_base)
 {
-  cxx14::__atomic_base<int> b(10);
+  cxx14::CXX14_ATOMIC_BASE<int> b(10);
   EXPECT_TRUE(cxx14::atomic_fetch_add(&b, 5) == 10);
   EXPECT_TRUE(b.load() == 15);
   EXPECT_TRUE(cxx14::atomic_fetch_sub(&b, 5) == 15);
@@ -107,7 +107,7 @@ TEST(AtomicGccSource, free_functions_on_base)
 }
 
 // ---------------------------------------------------------------------------
-// 3) atomic<T*>：组合 __atomic_base<T*>（GCC 结构）+ 指针算术
+// 3) atomic<T*>：组合 CXX14_ATOMIC_BASE<T*>（GCC 结构）+ 指针算术
 // ---------------------------------------------------------------------------
 TEST(AtomicGccSource, pointer_specialization)
 {
@@ -144,15 +144,15 @@ TEST(AtomicGccSource, pointer_specialization)
 }
 
 // ---------------------------------------------------------------------------
-// 4) atomic_flag：__atomic_flag_base 基类 + _M_i POD 成员
+// 4) atomic_flag：CXX14_ATOMIC_FLAG_BASE 基类 + _M_i POD 成员
 // ---------------------------------------------------------------------------
 TEST(AtomicGccSource, atomic_flag_structure)
 {
   cxx14::atomic_flag f;
-  // GCC 6.4：struct atomic_flag : public __atomic_flag_base { _M_i; }
-  cxx14::__atomic_flag_base *fb = &f;
+  // GCC 6.4：struct atomic_flag : public CXX14_ATOMIC_FLAG_BASE { _M_i; }
+  cxx14::CXX14_ATOMIC_FLAG_BASE *fb = &f;
   EXPECT_TRUE(fb->_M_i == 0 || fb->_M_i != 0); // 成员存在且可读（POD 布局）
-  EXPECT_TRUE(sizeof(cxx14::atomic_flag) == sizeof(cxx14::__atomic_flag_data_type));
+  EXPECT_TRUE(sizeof(cxx14::atomic_flag) == sizeof(cxx14::CXX14_ATOMIC_FLAG_DATA_TYPE));
   EXPECT_TRUE(sizeof(cxx14::atomic_flag) <= sizeof(unsigned long));
 
   // D 类：ATOMIC_FLAG_INIT 与配套的 atomic_flag(bool) 均不提供；

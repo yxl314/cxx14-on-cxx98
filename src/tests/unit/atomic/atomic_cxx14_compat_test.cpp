@@ -210,7 +210,7 @@ TEST(AtomicCxx14Compat, atomic_flag)
   init.clear();
 
   // 基类布局（GCC 结构保留）
-  cxx14::__atomic_flag_base *fb = &f;
+  cxx14::CXX14_ATOMIC_FLAG_BASE *fb = &f;
   EXPECT_TRUE(fb->_M_i == 0 || fb->_M_i != 0);
 }
 
@@ -237,8 +237,8 @@ TEST(AtomicCxx14Compat, free_functions)
   EXPECT_TRUE(cxx14::atomic_load(&a) == 6);
   EXPECT_TRUE(cxx14::atomic_is_lock_free(&a) == a.is_lock_free());
 
-  // 自由函数按 __atomic_base<_ITp>* 分派（GCC 6.4 签名）
-  cxx14::__atomic_base<int> b(10);
+  // 自由函数按 CXX14_ATOMIC_BASE<_ITp>* 分派（GCC 6.4 签名）
+  cxx14::CXX14_ATOMIC_BASE<int> b(10);
   EXPECT_TRUE(cxx14::atomic_fetch_add(&b, 5) == 10);
   EXPECT_TRUE(b.load() == 15);
   EXPECT_TRUE(cxx14::atomic_fetch_sub(&b, 5) == 15);

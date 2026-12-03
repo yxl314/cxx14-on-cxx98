@@ -10,7 +10,7 @@
 //     _CatchableTypeArray / _CatchableType（来源：MSVC 随附的
 //     <ehdata_values.h>/<ehdata.h>/<ehdata_forceinclude.h>/<rttidata.h>、
 //     <winnt.h>；x64 image-relative 偏移 / x86 绝对指针两套布局）；
-//   * __cxa_exception_type() 的 MSVC 实现：解码 exception_ptr 记录里的
+//   * CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现：解码 exception_ptr 记录里的
 //     EXCEPTION_RECORD → _ThrowInfo → 首个 _CatchableType → pType
 //     （_TypeDescriptor* 与 std::type_info 布局同构）；可用
 //     -DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭该内部布局依赖；
@@ -83,9 +83,9 @@
  * platform.hpp 引入；这里显式 include 以说明依赖）。 */
 #include <cxx14/detail/platform/select/exception_ops.hpp>
 
-// __cxa_exception_type() 的 MSVC 实现策略（见文件头“可行性结论 3”）：
+// CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现策略（见文件头“可行性结论 3”）：
 //   1 = 解码 vcruntime 的 EXCEPTION_RECORD/_ThrowInfo 只读布局（默认）；
-//   0 = 不做内部布局依赖，__cxa_exception_type() 恒返回空（研究/保守回退）。
+//   0 = 不做内部布局依赖，CXX14_EXCEPTION_TYPE_CXA() 恒返回空（研究/保守回退）。
 #ifndef CXX14_ABI_MSVC_EP_TYPEINFO
 # define CXX14_ABI_MSVC_EP_TYPEINFO 1
 #endif

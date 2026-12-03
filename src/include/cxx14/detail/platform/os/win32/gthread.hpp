@@ -219,7 +219,7 @@ typedef SRWLOCK __gthread_mutex_t;
 typedef CRITICAL_SECTION __gthread_recursive_mutex_t;
 
 static inline int
-__gthread_active_p (void)
+CXX14_PLATFORM_THREAD_ACTIVE_P (void)
 {
   return 1;
 }

@@ -76,7 +76,7 @@ typedef struct timespec __gthread_time_t;
 #define CXX14_GTHRW_(name) name
 
 static inline int
-__gthread_active_p (void)
+CXX14_PLATFORM_THREAD_ACTIVE_P (void)
 {
   return 1;
 }
@@ -121,7 +121,7 @@ __gthread_yield (void)
 static inline int
 __gthread_once (__gthread_once_t *__once, void (*__func) (void))
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_once) (__once, __func);
   else
     return -1;
@@ -154,14 +154,14 @@ __gthread_setspecific (__gthread_key_t __key, const void *__ptr)
 static inline void
 __gthread_mutex_init_function (__gthread_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     CXX14_GTHRW_(pthread_mutex_init) (__mutex, NULL);
 }
 
 static inline int
 __gthread_mutex_destroy (__gthread_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_mutex_destroy) (__mutex);
   else
     return 0;
@@ -170,7 +170,7 @@ __gthread_mutex_destroy (__gthread_mutex_t *__mutex)
 static inline int
 __gthread_mutex_lock (__gthread_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_mutex_lock) (__mutex);
   else
     return 0;
@@ -179,7 +179,7 @@ __gthread_mutex_lock (__gthread_mutex_t *__mutex)
 static inline int
 __gthread_mutex_trylock (__gthread_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_mutex_trylock) (__mutex);
   else
     return 0;
@@ -195,7 +195,7 @@ static inline int
 __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
 			   const __gthread_time_t *__abs_timeout)
 {
-  if (!__gthread_active_p ())
+  if (!CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return 0;
   const cxx14::detail::platform::posix::clock_rep __deadline
       = cxx14::detail::platform::posix::clock_rep (__abs_timeout->tv_sec)
@@ -219,7 +219,7 @@ static inline int
 __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
 			   const __gthread_time_t *__abs_timeout)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_mutex_timedlock) (__mutex, __abs_timeout);
   else
     return 0;
@@ -230,7 +230,7 @@ __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
 static inline int
 __gthread_mutex_unlock (__gthread_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_mutex_unlock) (__mutex);
   else
     return 0;
@@ -241,7 +241,7 @@ __gthread_mutex_unlock (__gthread_mutex_t *__mutex)
 static inline int
 __gthread_recursive_mutex_init_function (__gthread_recursive_mutex_t *__mutex)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     {
       pthread_mutexattr_t __attr;
       int __r;
@@ -360,7 +360,7 @@ typedef pthread_rwlock_t __gthread_rwlock_t;
 static inline int
 __gthread_rwlock_init (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_init) (__rwlock, NULL);
   return 0;
 }
@@ -368,7 +368,7 @@ __gthread_rwlock_init (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_destroy (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_destroy) (__rwlock);
   return 0;
 }
@@ -376,7 +376,7 @@ __gthread_rwlock_destroy (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_rdlock (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_rdlock) (__rwlock);
   return 0;
 }
@@ -384,7 +384,7 @@ __gthread_rwlock_rdlock (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_tryrdlock (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_tryrdlock) (__rwlock);
   return 0;
 }
@@ -392,7 +392,7 @@ __gthread_rwlock_tryrdlock (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_wrlock (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_wrlock) (__rwlock);
   return 0;
 }
@@ -400,7 +400,7 @@ __gthread_rwlock_wrlock (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_trywrlock (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_trywrlock) (__rwlock);
   return 0;
 }
@@ -408,7 +408,7 @@ __gthread_rwlock_trywrlock (__gthread_rwlock_t *__rwlock)
 static inline int
 __gthread_rwlock_unlock (__gthread_rwlock_t *__rwlock)
 {
-  if (__gthread_active_p ())
+  if (CXX14_PLATFORM_THREAD_ACTIVE_P ())
     return CXX14_GTHRW_(pthread_rwlock_unlock) (__rwlock);
   return 0;
 }

@@ -140,7 +140,7 @@ struct thread_ops
 # if defined(__GLIBC__)
     /* glibc：未链接 libpthread 时 pthread_self() 返回 0，不能用来区分
      * “无线程”与当前线程；inactive 时用哨兵 1（GCC libstdc++ 同口径）。 */
-    if (!::cxx14::detail::concurrency::__gthread_active_p ())
+    if (!::cxx14::detail::concurrency::CXX14_PLATFORM_THREAD_ACTIVE_P ())
       {
 	typedef ::cxx14::detail::concurrency::__gthread_t __native_type;
 	return __native_type (1);
@@ -148,7 +148,7 @@ struct thread_ops
 # endif
     return ::cxx14::detail::concurrency::__gthread_self ();
 #else
-    /* SINGLE：__gthread_active_p() 恒 0，等价 GCC 的
+    /* SINGLE：CXX14_PLATFORM_THREAD_ACTIVE_P() 恒 0，等价 GCC 的
      * this_thread::get_id() == thread::id(1)（!= thread::id{}）。 */
     typedef ::cxx14::detail::concurrency::__gthread_t __native_type;
     return __native_type (1);

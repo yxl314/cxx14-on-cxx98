@@ -9,7 +9,7 @@
 //   3) atomic<long> 100000 次递增 + 原子自由函数；
 //   4) atomic<T*> 指针特化（含 fetch_add/fetch_sub 的 CAS 循环）；
 //   5) atomic_flag 的 test_and_set/clear；
-//   6) spinlock 的基本语义、__atomic_lock_guard 的作用域加锁、thread 互斥；
+//   6) spinlock 的基本语义、CXX14_ATOMIC_LOCK_GUARD 的作用域加锁、thread 互斥；
 //   7) 三套后端原语（lock/sync/atomic，按宏可用性裁剪）直测；
 //   8) detail::refcount_ops 的 add_ref_lock / increment / decrement_and_test；
 //   9) pthread 多线程：4 线程 × 100000 次 fetch_add 结果正确。
@@ -212,7 +212,7 @@ TEST(Atomic, atomic_flag)
 }
 
 // ---------------------------------------------------------------------------
-// 5. spinlock / __atomic_lock_guard
+// 5. spinlock / CXX14_ATOMIC_LOCK_GUARD
 // ---------------------------------------------------------------------------
 TEST(Atomic, spinlock_basic)
 {
@@ -222,7 +222,7 @@ TEST(Atomic, spinlock_basic)
   lock.unlock();
 
   {
-    cxx14::__atomic_lock_guard<cxx14::spinlock> guard(lock);
+    cxx14::CXX14_ATOMIC_LOCK_GUARD<cxx14::spinlock> guard(lock);
     EXPECT_TRUE(!lock.try_lock());
   }
   EXPECT_TRUE(lock.try_lock());
@@ -387,7 +387,7 @@ locked_counter_worker(void *arg)
   LockedCounterJob *job = static_cast<LockedCounterJob *>(arg);
   for (int i = 0; i < job->iterations; ++i)
     {
-      cxx14::__atomic_lock_guard<cxx14::spinlock> guard(*job->lock);
+      cxx14::CXX14_ATOMIC_LOCK_GUARD<cxx14::spinlock> guard(*job->lock);
       ++(*job->counter);
     }
   return 0;

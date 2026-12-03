@@ -69,7 +69,7 @@ typedef int __gthread_time_t;
 #define CXX14_GTHREAD_TIME_INIT {0,0}
 
 static inline int
-__gthread_active_p (void)
+CXX14_PLATFORM_THREAD_ACTIVE_P (void)
 {
   return 0;
 }

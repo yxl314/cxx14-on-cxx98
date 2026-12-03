@@ -603,7 +603,7 @@ def libcxx_cross_check(results, tmpdir):
         "  cxx14::exception_ptr ep;\n"
         "  try { throw std::runtime_error(\"x\"); } catch (...) { ep = cxx14::current_exception(); }\n"
         "  if (!p || v.size() != 1 || b.count() != 1) return 2;\n"
-        "  if (!ep || ep.__cxa_exception_type() != &typeid(std::runtime_error)) return 3;\n"
+        "  if (!ep || ep.CXX14_EXCEPTION_TYPE_CXA() != &typeid(std::runtime_error)) return 3;\n"
         "  std::printf(\"LIBCXX_CROSS_OK %d\\n\", *p);\n"
         "  return 0;\n"
         "}\n")

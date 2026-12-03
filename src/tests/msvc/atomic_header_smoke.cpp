@@ -250,7 +250,7 @@ main()
 	p = &arr[3];
 	CHECK(p.load() == &arr[3]);
 
-	// spinlock / __atomic_lock_guard
+	// spinlock / CXX14_ATOMIC_LOCK_GUARD
 	cxx14::spinlock sl;
 	sl.lock();
 	CHECK(!sl.try_lock());
@@ -258,7 +258,7 @@ main()
 	CHECK(sl.try_lock());
 	sl.unlock();
 	{
-		cxx14::__atomic_lock_guard<cxx14::spinlock> guard(sl);
+		cxx14::CXX14_ATOMIC_LOCK_GUARD<cxx14::spinlock> guard(sl);
 		CHECK(!sl.try_lock());
 	}
 

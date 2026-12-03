@@ -10,7 +10,7 @@
 //   1. 不同 include 顺序 / 不同公开头组合下，cxx14::exception_ptr 仍只有一个
 //      ODR 定义（跨 TU 的 sizeof、inline 函数地址、成员函数指针、函数内
 //      static 局部变量必须一致/共享）；
-//   2. exception_ptr 可以在 TU 之间自由传递/拷贝/重抛，__cxa_exception_type()
+//   2. exception_ptr 可以在 TU 之间自由传递/拷贝/重抛，CXX14_EXCEPTION_TYPE_CXA()
 //      在同一程序中指向同一 type_info；
 //   3. 公共 API 的返回类型/成员签名编译期固定（CXX14_STATIC_ASSERT）。
 //

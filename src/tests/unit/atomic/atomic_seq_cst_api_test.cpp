@@ -6,7 +6,7 @@
 // volatile 重载 + *_explicit 家族」的完整签名表；T1 政策把它们整体删除，
 // 故改为断言**新契约**——用「成员函数指针类型」在编译期固化：
 //   1) 成员操作签名精确匹配（无 order 形参、无 volatile 限定）；
-//   2) atomic_flag / atomic<bool> / atomic<T*> / __atomic_base 各面
+//   2) atomic_flag / atomic<bool> / atomic<T*> / CXX14_ATOMIC_BASE 各面
 //      （泛型 atomic<T> 属 C 类不提供，见 docs/cxx14模拟-04 §3）；
 //   3) 自由函数签名精确匹配（无 order 形参、无 volatile 形参）；
 //   4) 宏与类型：CXX14_ATOMIC_SEQ_CST_ONLY、ATOMIC_*、value_type/difference_type；
@@ -46,7 +46,7 @@ require_compile_time()
 }
 
 // ---------------------------------------------------------------------------
-// 1. atomic<int> 成员签名（__atomic_base<int> 提供）
+// 1. atomic<int> 成员签名（CXX14_ATOMIC_BASE<int> 提供）
 // ---------------------------------------------------------------------------
 TEST(AtomicSeqCstApi, atomic_base_signatures)
 {
@@ -127,8 +127,8 @@ TEST(AtomicSeqCstApi, other_specialization_signatures)
   (void)pfa;
   (void)pfs;
 
-  // __atomic_base<T> 是公开的基类设施（GCC 结构）
-  cxx14::__atomic_base<int> raw(5);
+  // CXX14_ATOMIC_BASE<T> 是公开的基类设施（GCC 结构）
+  cxx14::CXX14_ATOMIC_BASE<int> raw(5);
   EXPECT_TRUE(raw.load() == 5);
 
   // atomic_flag：默认构造为 clear，test_and_set()/clear() 无参数
@@ -149,7 +149,7 @@ TEST(AtomicSeqCstApi, other_specialization_signatures)
 TEST(AtomicSeqCstApi, free_function_signatures)
 {
   typedef cxx14::atomic<int> A;
-  typedef cxx14::__atomic_base<int> Base;
+  typedef cxx14::CXX14_ATOMIC_BASE<int> Base;
 
   // 类型化函数指针：签名不符即编译失败
   bool (*is_lf)(const A *) = &cxx14::atomic_is_lock_free<int>;

@@ -438,7 +438,7 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 // 声明为等价的“内存/指针”形式（Itanium C++ ABI 调用约定）：
 //   * current_exception：返回 non-trivial 类型 → sret（RDI = 返回缓冲地址）
 //   * rethrow_exception：按值传递 non-trivial 类型 → 实参按引用传递（RDI = 对象地址）
-//   * 拷贝构造/析构/__cxa_exception_type：成员函数（this 在 RDI）
+//   * 拷贝构造/析构/CXX14_EXCEPTION_TYPE_CXA：成员函数（this 在 RDI）
 //
 // 平台差异（PE 32 前导下划线、Mach-O 前导下划线、MinGW32 thiscall、i386 SysV
 // 隐藏返回指针 callee-pops）统一由 <cxx14/detail/platform/abi/symbols.hpp>
@@ -449,7 +449,7 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 /* i386 SysV：返回非平凡类的函数由**被调用方**弹出隐藏返回指针
    （libstdc++.so 的 current_exception 以 ret $4 返回）。这里必须用
    callee-pops 约定声明，否则调用方再清一次栈会把 esp 弄错（clang 32 位
-   实测在宿主 __cxa_exception_type 中崩溃）。x86_64 无此问题。 */
+   实测在宿主 CXX14_EXCEPTION_TYPE_CXA 中崩溃）。x86_64 无此问题。 */
 CXX14_ABI_SRET_CALLEE_POPS
 #endif
 void
@@ -648,7 +648,7 @@ exception_ptr_abi_rethrow(const void *__storage)
 #endif
 }
 
-/* 动态类型查询（__cxa_exception_type 语义）；空指针返回 0。 */
+/* 动态类型查询（CXX14_EXCEPTION_TYPE_CXA 语义）；空指针返回 0。 */
 inline const void *
 exception_ptr_abi_type(const void *__storage) throw()
 {

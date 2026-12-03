@@ -100,7 +100,7 @@ inline native_t native_self()
 inline int native_yield()
 { return ::cxx14::detail::concurrency::__gthread_yield(); }
 inline int native_active_p()
-{ return ::cxx14::detail::concurrency::__gthread_active_p(); }
+{ return ::cxx14::detail::concurrency::CXX14_PLATFORM_THREAD_ACTIVE_P(); }
 
 } // namespace concurrency
 } // namespace detail

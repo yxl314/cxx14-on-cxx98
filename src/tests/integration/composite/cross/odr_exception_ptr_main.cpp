@@ -63,10 +63,10 @@ main()
   // 3) TU1 创建 → 主 TU / TU2 重抛，动态类型保留。
   cxx14::exception_ptr p1 = cross_ep::make_from_tu1(41);
   check(static_cast<bool>(p1), "tu1 make 非空");
-  check(p1.__cxa_exception_type() == &typeid(cross_ep::payload),
+  check(p1.CXX14_EXCEPTION_TYPE_CXA() == &typeid(cross_ep::payload),
         "tu1 创建的类型在 main 可见");
   check(cross_ep::rethrow_from_tu2(p1) == 41, "tu1 创建 → tu2 重抛");
-  check(p1.__cxa_exception_type() == &typeid(cross_ep::payload),
+  check(p1.CXX14_EXCEPTION_TYPE_CXA() == &typeid(cross_ep::payload),
         "重抛后 exception_ptr 仍可用");
 
   // 4) TU2 创建 → TU1 重抛。
@@ -94,7 +94,7 @@ main()
     {
       cxx14::exception_ptr cur = cross_ep::current_from_tu1();
       check(static_cast<bool>(cur), "catch 内 current_exception 非空");
-      check(cur.__cxa_exception_type() == &typeid(cross_ep::payload),
+      check(cur.CXX14_EXCEPTION_TYPE_CXA() == &typeid(cross_ep::payload),
             "catch 内类型一致");
       caught = cross_ep::rethrow_from_tu2(cur);
     }

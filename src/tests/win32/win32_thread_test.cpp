@@ -96,7 +96,7 @@ trylock_worker (void *__p)
 void
 test_mutex ()
 {
-  CHECK (__gthread_active_p () == 1);
+  CHECK (CXX14_PLATFORM_THREAD_ACTIVE_P () == 1);
 
   __gthread_mutex_t __m;
   CHECK (__gthread_mutex_init_function (&__m) == 0);

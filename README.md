@@ -137,7 +137,7 @@ g++ -std=c++98 -O2 -pthread -I src/include example/*.cpp src/src/libs.cpp -o /tm
 | 6 | `shared_ptr`（并发/异常/对齐/引用删除器） | 3+1（over-aligned `make_shared` 错位、引用删除器转发、`binary_function` 弃用告警、`shared_ptr<void>` 负向缺口） | 5 TU（含 6 线程×3 万次压力） | +1 | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 | 7 | 跨模块探针（头自足/包含顺序/ODR/模式/消毒器/平台/假 SKIP） | 修复 F1/F2 交给 owner、F3–F8 运行器/宏 hygiene、F13 记录为已知边界 | `src/tests/integration/composite/cross/` 探针 + `src/tools/probe/` 8 脚本 | — | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
-**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`__cxa_exception_type`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物**历史实测** future 异常传播通过、valgrind 0 错误（历史证据，当前需按当前基线重跑），自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库**历史实测** 9/9 通过；历史证据，当前需按当前基线重跑；GCC 4.x 老运行库由设备矩阵真实暴露）。
+**exception_ptr 的 ABI 策略（本轮修复）**：C++98 无 `exception_ptr` API，旧实现按 GCC 6.4 libsupc++ 内部布局自管引用计数，在 GCC 4.x 老运行库（el6 `libstdc++.so.6.0.13`）上布局不匹配 → 跨线程重抛 UAF。现改为 **GNU 路径委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝构造/析构/`CXX14_EXCEPTION_TYPE_CXA`，CXXABI_1.3.3 起，不碰内部布局）；el6 GCC 4.4.7 运行库与 g++-9 编译产物**历史实测** future 异常传播通过、valgrind 0 错误（历史证据，当前需按当前基线重跑），自动旧运行库边界**消除**。libc++abi 路径维持其自身原语实现（交叉验证通过）。P17 起公共面收敛为唯一 `cxx14::exception_ptr` 壳：全部 ABI 操作经 `exception_ptr_ops<platform_id>` 分派，`detail/platform/abi/{itanium,msvc}.hpp` 只保留原语（MSVC 旧重复公开类已删除）。旧实现保留为 `-DCXX14_ABI_GNU_HOST_EP=0` 研究回退；测试不再有 `-DCXX14_OLD_CPP_ABI=1` 跳过口径——旧回退下 `future_test` 的 provider 析构后异常传播回归必须真实执行（本地现代运行库**历史实测** 9/9 通过；历史证据，当前需按当前基线重跑；GCC 4.x 老运行库由设备矩阵真实暴露）。
 
 > 旧原语在 GCC 4.x 运行库上的 UAF 仍是 must_fix；删除 SKIP 只是暴露问题，不是修复。
 
@@ -299,7 +299,7 @@ python3.11 src/tools/el6_ci.py --repo . --cxx /usr/local/bin/g++-9 --jobs 4   # 
 | 模块 | 对齐对象 | 规模与结果 | 文档 |
 |---|---|---|---|
 | `type_traits` | `include/c++/6/type_traits`（C++14） | 704 → **3234 行**；**59 个公开名**等价/近似实现（新增 31 个），**62 项不模拟**并逐项写因（`is_trivially_*`/`is_nothrow_*`/`_t` 别名等）；新增测试 165 条编译期断言、负向 +4 | [`docs/cxx14差分-01-类型萃取.md`](docs/cxx14差分-01-类型萃取.md) |
-| `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → **3502 行**；**按 GCC 6.4 C++14 分支逐段重做**（同源严格率 4.7%→58.4%）；`__atomic_base`/`atomic<T>`/整型指针特化/`atomic_flag`/栅栏/锁宏全部按原文结构，三后端不变；新增 `atomic_futex`（35.3%/51.8%）与 `atomic_std_diff_test` 差分；见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) |
+| `atomic` | `include/c++/6/atomic` + `bits/atomic_base.h` + `bits/atomic_lockfree_defines.h` | 1229 → **3502 行**；**按 GCC 6.4 C++14 分支逐段重做**（同源严格率 4.7%→58.4%）；`CXX14_ATOMIC_BASE`/`atomic<T>`/整型指针特化/`atomic_flag`/栅栏/锁宏全部按原文结构，三后端不变；新增 `atomic_futex`（35.3%/51.8%）与 `atomic_std_diff_test` 差分；见 [`docs/cxx14差分-04-并发套件.md`](docs/cxx14差分-04-并发套件.md) |
 | `move` | `<bits/move.h>` / `<utility>` 的移动语义设施 | 565 → **954 行**；新增 const/volatile 左值降级、`move_if_noexcept`、受限 `fwd/forward`、move 感知 `swap`（含数组）、`exchange` 两入口；`move_test` 96 → 104 CHECK，新增 37 checks、负向 +3（2 例语义同步收紧） | [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) |
 
 三模块保持既有严格契约与门禁（以下为历史轮次实测数据，非当前通过依据）：`port_audit` 结构覆盖 4/4 OK（保留率 59.7%~84.3%）、

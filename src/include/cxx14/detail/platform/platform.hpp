@@ -81,7 +81,6 @@ typedef platform_os_tag<CXX14_PLATFORM_ID>::type current_os_tag;
  * current_platform_traits/current_platform_backend/current_os_tag 的定义。 */
 #include <cxx14/detail/platform/os/backend.hpp>
 
-/* 源码兼容别名（raw 旧名）集中在本平台头；模块头不出现 raw 标识符。 */
-#include <cxx14/detail/platform/compat/raw_names.hpp>
+/* 旧的 raw 源码兼容别名已全部删除：库/测试统一使用 CXX14_* 平台安全名。 */
 
 #endif // _CXX14_DETAIL_PLATFORM_PLATFORM_HPP

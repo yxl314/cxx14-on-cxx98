@@ -33,7 +33,7 @@ namespace gth = cxx14::detail::concurrency;
 namespace
 {
 
-typedef cxx14::detail::atomic_futex::__atomic_futex_unsigned<> futex_t;
+typedef cxx14::detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED<> futex_t;
 typedef ::__cxx14_futex_ll futex_ll; // 由 atomic_futex.hpp 在全局作用域提供
 
 futex_ll

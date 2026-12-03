@@ -61,7 +61,7 @@ main()
   cxx14::exception_ptr __ep = cxx14::make_exception_ptr(
     std::runtime_error("smoke"));
   check(static_cast<bool>(__ep), "smoke: non-null");
-  check(__ep.__cxa_exception_type() == &typeid(std::runtime_error),
+  check(__ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
         "smoke: type query");
   try
     {

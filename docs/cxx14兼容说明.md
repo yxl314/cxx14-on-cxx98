@@ -185,7 +185,7 @@
 | 条件变量 | `std::condition_variable` / `_any` | `cxx14::condition_variable` / `_any`；`notify_all_at_thread_exit` 提供 | B |
 | 异步/任务 | `std::async(std::launch::async, f, a)` | `cxx14::async(cxx14::launch::async, f, a)`（`launch` 为 struct enum，支持 `\|` 组合） | B |
 | future 错误类型 | `std::future_error` / `future_errc` / `future_status` | `cxx14::` 同名 | A |
-| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，重抛经唯一公共壳的 `exception_ptr_ops` 分派。Itanium ABI 原语默认**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`__cxa_exception_type`，CXXABI_1.3.3 起；不碰内部布局），GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**历史实测通过**（跨线程 + valgrind 0 错误；历史证据，非当前基线，当前需按当前基线重跑）；libc++abi 走其 `__cxa_*` 引用计数原语；MSVC 走 `abi/msvc.hpp` 的 vcruntime `__ExceptionPtr*` 原语（19.51 x64/x86）。ABI 头只留原语，公开壳唯一 | A |
+| future 异常传播 | 任务 `throw` 任意异常 → `future.get()` 原样重抛 | 同名语义；C++98 无 `exception_ptr` API，重抛经唯一公共壳的 `exception_ptr_ops` 分派。Itanium ABI 原语默认**委托宿主 libstdc++ 的 C++11 稳定 ABI 入口**（`std::current_exception` / `std::rethrow_exception` / `exception_ptr` 拷贝/析构/`CXX14_EXCEPTION_TYPE_CXA`，CXXABI_1.3.3 起；不碰内部布局），GCC 4.6+/5+/MinGW libstdc++ 与 el6 4.4.7 运行库**历史实测通过**（跨线程 + valgrind 0 错误；历史证据，非当前基线，当前需按当前基线重跑）；libc++abi 走其 `__cxa_*` 引用计数原语；MSVC 走 `abi/msvc.hpp` 的 vcruntime `__ExceptionPtr*` 原语（19.51 x64/x86）。ABI 头只留原语，公开壳唯一 | A |
 | 原子整型/指针 | `std::atomic<int> x;` | `cxx14::atomic<int> x;`（seq_cst） | B |
 | 泛型原子 | `std::atomic<T>`（任意可平凡拷贝 T） | **不提供**；仅 `bool`/整型/指针/`atomic_flag` | C |
 | 内存序 | `memory_order_relaxed/acquire/release/...` | 不提供（**单一 seq_cst 政策**） | C |

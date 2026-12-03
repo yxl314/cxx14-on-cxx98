@@ -116,7 +116,7 @@
  * （该头自 P6b 起已 include compiler.hpp，不再是零 include 头）；本头不再
  * 复制一份拼接宏。 */
 #include <cxx14/type_traits/detail/variadic_pp_include.hpp>
-#include <cxx14/detail/platform/support/traits_minimal.hpp>
+#include <cxx14/detail/type_traits/traits_minimal_include.hpp>
 
 namespace cxx14
 {

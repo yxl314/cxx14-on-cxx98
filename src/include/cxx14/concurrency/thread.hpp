@@ -131,7 +131,7 @@ namespace cxx14
 // using 声明把同一族名字带进 cxx14，逐行对照时拼写一致。
 // 注意：ext_shim.hpp 在 cxx14 作用域另有一个 detail::concurrency::native_active_p 兼容声明
 // （原子模块自旋锁用），若整族 using 会把两者变成重载集而出歧义，故
-// __gthread_active_p 单独用全限定名调用，其余类型/函数名逐个 using。
+// CXX14_PLATFORM_THREAD_ACTIVE_P 单独用全限定名调用，其余类型/函数名逐个 using。
 // 深度扫描 T3：__gthread_t 也必须 using——单线程后端下它是 int，若落到全局
 // libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
 using detail::concurrency::native_t;

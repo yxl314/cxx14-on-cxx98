@@ -20,14 +20,14 @@
 //      （d018ca7/d15957e「Mach-O 需要前导下划线」）。
 //   2) CXX14_ABI_THIS_CALL
 //      MinGW 32 位下，宿主 libstdc++ 的 exception_ptr 成员函数（拷贝构造/
-//      析构/__cxa_exception_type）按 thiscall（ECX 传 this）调用；按 cdecl
+//      析构/CXX14_EXCEPTION_TYPE_CXA）按 thiscall（ECX 传 this）调用；按 cdecl
 //      声明会在调用点把实参压栈而宿主按 ECX 取，实测崩溃（07d708a）。
 //      其余平台成员函数即普通 cdecl/系统默认。
 //   3) CXX14_ABI_SRET_CALLEE_POPS
 //      i386 SysV（非 Windows）：返回非平凡类的函数由**被调用方**弹出隐藏
 //      返回指针（libstdc++.so 的 current_exception 以 ret $4 返回）。
 //      __stdcall__ 在这里表达的正是 callee-pops；否则调用方再清一次栈会把
-//      esp 弄错（clang -m32 实测在宿主 __cxa_exception_type 中崩溃；8ba5e0a）。
+//      esp 弄错（clang -m32 实测在宿主 CXX14_EXCEPTION_TYPE_CXA 中崩溃；8ba5e0a）。
 //      x86_64/PE/Mach-O 无此问题（8e8b8e0 系列五系统 x GCC/Clang x 32/64 修复）。
 //
 // 用法：只被 abi/ 后端（当前为 itanium.hpp 的宿主 C++11 ABI 入口声明）使用。

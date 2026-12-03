@@ -50,7 +50,7 @@
 //   （含 waiter bit）比较；值已变/EAGAIN/EINTR/伪唤醒返回 true，调用方重读。
 //
 //   语义差异（有意、已验证）：
-//     * 无 futex 平台不再在__atomic_futex_unsigned 对象内嵌 pthread mutex/cond，
+//     * 无 futex 平台不再在CXX14_ATOMIC_FUTEX_UNSIGNED 对象内嵌 pthread mutex/cond，
 //       改由 OS 后端的地址哈希等待池实现（与 futex 路径同布局：对象只含
 //       atomic<unsigned>；不再因平台改变本 detail 类型布局）。
 //     * SINGLE 后端的 wait 是显式忙等退化（P2b 契约）：可编译可运行、占 CPU，

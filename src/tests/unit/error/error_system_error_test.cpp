@@ -9,7 +9,7 @@
 //   4. make_error_code / make_error_condition（errc 转换）；
 //   5. system_error：code()/what()、多种构造、继承 std::runtime_error；
 //   6. exception_ptr：空/非空、make_exception_ptr、current_exception +
-//      rethrow_exception（保留动态类型）、copy/assign/swap、__cxa_exception_type；
+//      rethrow_exception（保留动态类型）、copy/assign/swap、CXX14_EXCEPTION_TYPE_CXA；
 //   7. nested_exception：throw_with_nested + rethrow_if_nested、
 //      nested_ptr()、非 nested 异常 rethrow_if_nested 无效果；
 //   8. uncaught_exception 在 catch 外为 false；operator<< 输出 name:value。
@@ -153,7 +153,7 @@ TEST(ErrorSystemError, exception_ptr)
 		__ep = cxx14::current_exception();
 	}
 	check(static_cast<bool>(__ep), "current_exception non-null");
-	check(__ep.__cxa_exception_type() == &typeid(std::runtime_error),
+	check(__ep.CXX14_EXCEPTION_TYPE_CXA() == &typeid(std::runtime_error),
 		  "exception type preserved");
 
 	try
