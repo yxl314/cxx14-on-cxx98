@@ -1,0 +1,17 @@
+{
+  "machine": "tipray",
+  "compiler": "D:\\Program Files\\Microsoft Visual Studio\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+  "compiler_version": "Microsoft (R) C/C++ Optimizing Compiler Version 19.51.36260 for x64",
+  "flags": "/nologo /utf-8 /std:c++14 /EHsc /W4 /c /I src\\include",
+  "recorded_at": "2026-12-03T18:47:37+0800",
+  "note": "S11c 原生 MSVC 证据。msvc_atomic.hpp 按设计在非 MSVC 上 #error（mingw 的 intrin.h 缺 _InterlockedExchange8、Linux clang-cl 缺 MSVC 标准库头），故只能在装有 MSVC 的机器上真实验证；头内容 sha256 一变证据即失效。",
+  "headers": {
+    "cxx14/detail/platform/compiler/msvc_atomic.hpp": {
+      "sha256": "9c81a4da5464c281f7281da29911ca955a4e54866f01547690e563d7a77d5004",
+      "result": "pass",
+      "rc": 0,
+      "warnings": 0,
+      "detail": "cl 19.51.36260 /utf-8：/std:c++14 与 /std:c++17 均 0 error 0 warning"
+    }
+  }
+}

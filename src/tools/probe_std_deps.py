@@ -78,14 +78,26 @@ C99_OWNER_PREFIXES = (
     "cxx14/detail/platform/compiler/",
     "cxx14/detail/bitset/",
 )
-# Windows 专属头：Linux 宿主编译必然命中 #error 守卫，必须用 mingw-w64 目标
+# Windows OS 专属头：Linux 宿主编译必然命中 #error 守卫，必须用 mingw-w64 目标
 # 实际编译才能给出真实结果（未验证=FAIL，不当作 PASS）。
-WINDOWS_HEADERS = (
-    "cxx14/detail/platform/compiler/msvc_atomic.hpp",
+WINDOWS_OS_HEADERS = (
     "cxx14/detail/platform/os/win32/clock.hpp",
     "cxx14/detail/platform/os/win32/gthread.hpp",
     "cxx14/detail/platform/os/win32/wait_address.hpp",
 )
+# MSVC 编译器专属头：本头在非 MSVC 上按设计 `#error`（契约见头内注释
+# “本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端”），
+# mingw-w64 与 Linux 上的 clang-cl 都**无法**编译它（mingw 的 <intrin.h> 缺
+# `_InterlockedExchange8`；Linux clang-cl 缺 MSVC 标准库头）。因此真实验证只有两条：
+#   1) 本机可用的 MSVC 编译器（Windows 原生 cl.exe / clang-cl，或 CXX14_MSVC_CXX 指定）；
+#   2) config/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
+#      头内容一变证据即失效（FAIL[C] 要求重新录制），不允许用旧证据掩盖新问题。
+WINDOWS_MSVC_HEADERS = (
+    "cxx14/detail/platform/compiler/msvc_atomic.hpp",
+)
+WINDOWS_HEADERS = WINDOWS_OS_HEADERS + WINDOWS_MSVC_HEADERS
+# 原生 MSVC 证据文件（相对 src/ 目录）
+MSVC_EVIDENCE_REL = os.path.join("..", "config", "msvc_header_evidence.json")
 # S3 owner 路径：平台层（detail/platform/**）拥有编译器/OS/宿主词汇兼容宏
 # （compat 别名、C++11 词汇桥、标准 ATOMIC_*_LOCK_FREE/Windows 宏卫生等），
 # 这些非 CXX14_ 宏按 owner 归属判 B（不是 per-file 白名单）。
@@ -716,16 +728,19 @@ def _find_mingw_cxx():
 
 
 def _windows_cross_check(repo_root, results, tmpdir):
-    """S11b：用 mingw-w64 目标实际编译 4 个 Windows 专属头。
+    """S11b：用 mingw-w64 目标实际编译 3 个 Windows OS 专属头。
+
+    （MSVC 编译器专属头 msvc_atomic.hpp 由 S11c 的 MSVC 原生验证负责：
+     mingw-w64 的 <intrin.h> 缺 `_InterlockedExchange8` 等 MSVC 内建，按设计无法编译它。）
 
     真实结果分类（未验证=FAIL，不 PASS）：
       * 编译通过且 0 告警：PASS；
       * 编译通过但有告警：FAIL（记录告警原文）；
-      * 命中 MSVC 守卫 #error（msvc_atomic 需要 MSVC）：未验证=FAIL；
+      * 命中平台守卫 #error：未验证=FAIL；
       * 无 mingw 编译器：未验证=FAIL（给出安装/环境变量契约）。
     """
     cxx = _find_mingw_cxx()
-    label = "S11b Windows 专属头 mingw-w64 交叉编译（真实结果，未验证=FAIL）"
+    label = "S11b Windows OS 专属头 mingw-w64 交叉编译（真实结果，未验证=FAIL）"
     if not cxx:
         results.add(label, "未验证（C）：找不到 x86_64-w64-mingw32-g++；"
                     "请安装 mingw-w64 或设 CXX14_MINGW_GXX", False, klass="C")
@@ -737,7 +752,7 @@ def _windows_cross_check(repo_root, results, tmpdir):
         extra = shlex.split(raw_flags)
     inc = os.path.join(repo_root, "include")
     rows = []
-    for rel in WINDOWS_HEADERS:
+    for rel in WINDOWS_OS_HEADERS:
         tu = os.path.join(tmpdir, "win_cross.cpp")
         open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
         cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
@@ -758,7 +773,7 @@ def _windows_cross_check(repo_root, results, tmpdir):
                       ([l for l in out.splitlines() if "error:" in l][:1] or [""])[0])))
     bad = [r for r in rows if r[1] in ("WARN", "FAIL")]
     unverified = [r for r in rows if r[1] == "UNVERIFIED"]
-    detail = ("mingw=%s；4 头：PASS %d、告警 %d、未验证 %d、失败 %d"
+    detail = ("mingw=%s；3 头：PASS %d、告警 %d、未验证 %d、失败 %d"
               % (cxx, sum(1 for r in rows if r[1] == "PASS"),
                  sum(1 for r in rows if r[1] == "WARN"),
                  len(unverified), sum(1 for r in rows if r[1] == "FAIL")))
@@ -767,6 +782,169 @@ def _windows_cross_check(repo_root, results, tmpdir):
                       (" " + r[4][:120]) if r[4] else "") for r in rows)
     results.add(label, detail, not bad and not unverified, hint,
                 klass=("C" if unverified and not bad else ("A" if bad else None)))
+
+
+# ---------------------------------------------------------------------------
+# S11c：MSVC 编译器专属头的真实验证
+# ---------------------------------------------------------------------------
+def _find_msvc_cxx():
+    """找可用的 MSVC 兼容编译器（cl.exe / clang-cl）用于真实验证。"""
+    explicit = os.environ.get("CXX14_MSVC_CXX", "")
+    if explicit:
+        p = shutil.which(explicit) or (explicit if os.path.isfile(explicit) else None)
+        if p:
+            return p
+    for name in ("cl", "cl.exe", "clang-cl", "clang-cl.exe"):
+        p = shutil.which(name)
+        if p:
+            return p
+    return None
+
+
+def _sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        h.update(f.read())
+    return h.hexdigest()
+
+
+def _msvc_toolchain_usable(cxx, tmpdir):
+    """判断找到的 cl/clang-cl 是否具备**可用的 MSVC 标准库**。
+
+    Linux 上的 clang-cl（LLVM 自带）能识别 /nologo 但找不到 MSVC 的 <cstddef>，
+    用它验证 msvc_atomic 只会得到 "file not found" 的假失败 —— 必须视为不可用并
+    回落到原生证据路径，否则会把"环境缺头"误报成 A 类真实违规。
+    """
+    tu = os.path.join(tmpdir, "msvc_usable.cpp")
+    open(tu, "w", encoding="utf-8").write(
+        "#include <cstddef>\nint main() { return 0; }\n")
+    base = os.path.basename(cxx).lower()
+    if base.startswith("cl"):
+        cmd = [cxx, "/nologo", "/std:c++14", "/EHsc", "/c", "/Fo"
+               + os.path.join(tmpdir, "msvc_usable.obj"), tu]
+    else:
+        cmd = [cxx, "-fsyntax-only", tu]
+    rc, _out = run(cmd)
+    return rc == 0
+
+
+def _msvc_evidence_path(repo_root):
+    return os.path.normpath(os.path.join(repo_root, MSVC_EVIDENCE_REL))
+
+
+def _compile_msvc_header(cxx, repo_root, rel, tmpdir):
+    """用 MSVC 兼容编译器编译一个专属头；返回 (rc, warning 数, 首条消息)。"""
+    tu = os.path.join(tmpdir, "msvc_head.cpp")
+    open(tu, "w", encoding="utf-8").write(
+        "#include <%s>\nint main() { return 0; }\n" % rel)
+    inc = os.path.join(repo_root, "include")
+    base = os.path.basename(cxx).lower()
+    if base.startswith("cl"):
+        # cl.exe / clang-cl：MSVC 前端
+        obj = os.path.join(tmpdir, "msvc_head.obj")
+        cmd = [cxx, "/nologo", "/std:c++14", "/EHsc", "/W4", "/c",
+               "/I", inc, "/Fo" + obj, tu]
+    else:
+        cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
+               "-fsyntax-only", "-I", inc, tu]
+    rc, out = run(cmd)
+    warns = [l for l in out.splitlines() if " warning " in l or "warning:" in l]
+    errs = [l for l in out.splitlines() if "error" in l.lower()][:1]
+    msg = (warns[0] if warns else (errs[0] if errs else ""))[:200]
+    return rc, len(warns), msg
+
+
+def record_msvc_evidence(repo_root):
+    """在装有 MSVC 的机器上录制原生编译证据（逐头 sha256 绑定）。"""
+    import platform as _platform
+    import time as _time
+    cxx = _find_msvc_cxx()
+    if not cxx:
+        print("录制失败（C）：找不到 MSVC 编译器（cl / clang-cl）；"
+              "可用 CXX14_MSVC_CXX 指定路径")
+        return 1
+    tmpdir = tempfile.mkdtemp(prefix="cxx14_msvc_evidence_")
+    rec = {"machine": _platform.node(), "compiler": cxx,
+           "recorded_at": _time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+           "headers": {}}
+    rc_all = 0
+    for rel in WINDOWS_MSVC_HEADERS:
+        rc, nwarn, msg = _compile_msvc_header(cxx, repo_root, rel, tmpdir)
+        ok = (rc == 0 and nwarn == 0)
+        rec["headers"][rel] = {
+            "sha256": _sha256_file(os.path.join(repo_root, "include", rel)),
+            "result": "pass" if ok else "fail",
+            "rc": rc, "warnings": nwarn, "detail": msg,
+        }
+        print("  %-60s rc=%d warn=%d %s" % (rel, rc, nwarn, msg))
+        rc_all = rc_all or (0 if ok else 1)
+    out = _msvc_evidence_path(repo_root)
+    if os.path.dirname(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, "w", encoding="utf-8").write(
+        json.dumps(rec, ensure_ascii=False, indent=2) + "\n")
+    print("证据已写出：%s" % out)
+    return rc_all
+
+
+def _msvc_native_check(repo_root, results, tmpdir):
+    """S11c：MSVC 编译器专属头的真实验证（原生 MSVC，或已录制的原生证据）。"""
+    label = "S11c MSVC 专属头原生编译（cl/clang-cl 或原生证据，未验证=FAIL）"
+    cxx = _find_msvc_cxx()
+    if cxx and not _msvc_toolchain_usable(cxx, tmpdir):
+        cxx = None
+    if cxx:
+        rows = []
+        for rel in WINDOWS_MSVC_HEADERS:
+            rc, nwarn, msg = _compile_msvc_header(cxx, repo_root, rel, tmpdir)
+            rows.append((rel, rc == 0 and nwarn == 0,
+                         "rc=%d,w=%d%s" % (rc, nwarn, (" " + msg) if msg else "")))
+        bad = [r for r in rows if not r[1]]
+        detail = "原生编译器=%s；%d 头：PASS %d、失败 %d" % (
+            os.path.basename(cxx), len(WINDOWS_MSVC_HEADERS),
+            sum(1 for r in rows if r[1]), len(bad))
+        hint = "；".join("%s(%s)" % (r[0].split("/")[-1], r[2]) for r in (bad or rows))
+        results.add(label, detail, not bad, hint, klass=("A" if bad else None))
+        return
+    ev_path = _msvc_evidence_path(repo_root)
+    if not os.path.isfile(ev_path):
+        results.add(label,
+                    "未验证（C）：本机无 MSVC，且缺少 %s；请在装有 MSVC 的机器上运行 "
+                    "`python3 src/tools/probe_std_deps.py --record-msvc-evidence`"
+                    % os.path.basename(ev_path), False, klass="C")
+        return
+    try:
+        ev = json.load(open(ev_path, encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001 - 证据损坏一律判 C
+        results.add(label, "未验证（C）：证据文件无法解析：%s" % exc, False, klass="C")
+        return
+    stale, missing, fails = [], [], []
+    for rel in WINDOWS_MSVC_HEADERS:
+        item = (ev.get("headers") or {}).get(rel)
+        if not item:
+            missing.append(rel)
+            continue
+        cur = _sha256_file(os.path.join(repo_root, "include", rel))
+        if item.get("sha256") != cur:
+            stale.append(rel)
+        elif item.get("result") != "pass":
+            fails.append(rel)
+    ok = not (stale or missing or fails)
+    parts = []
+    if stale:
+        parts.append("证据过期（头内容已变，请重新录制）："
+                     + ",".join(os.path.basename(x) for x in stale))
+    if missing:
+        parts.append("证据缺项：" + ",".join(os.path.basename(x) for x in missing))
+    if fails:
+        parts.append("录制结果为失败：" + ",".join(os.path.basename(x) for x in fails))
+    detail = "原生 MSVC 证据：%s / %s / %s；sha256 校验 %d/%d" % (
+        ev.get("machine", "?"), os.path.basename(str(ev.get("compiler", "?"))),
+        ev.get("recorded_at", "?"),
+        len(WINDOWS_MSVC_HEADERS) - len(stale) - len(missing),
+        len(WINDOWS_MSVC_HEADERS))
+    results.add(label, detail, ok, "；".join(parts), klass=(None if ok else "C"))
 
 
 def libcxx_cross_check(results, tmpdir):
@@ -964,6 +1142,9 @@ def main():
                     help="跳过 S12 原子单序/去 volatile 政策检查（默认执行）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成树自检：违规必须 FAIL、无放行名单")
+    ap.add_argument("--record-msvc-evidence", action="store_true",
+                    help="在装有 MSVC 的机器上录制 Windows MSVC 专属头的原生编译证据"
+                         "（写出 config/msvc_header_evidence.json，逐头 sha256 绑定）")
     args = ap.parse_args()
 
     if args.selftest:
@@ -976,6 +1157,8 @@ def main():
         scan_root = repo
     else:
         scan_root = os.path.join(repo, "src")
+    if args.record_msvc_evidence:
+        return record_msvc_evidence(scan_root)
     print("== probe_std_deps：%s" % scan_root)
     results = Result()
     # 每次运行使用独立临时目录：多个 agent/ctest 并行时，固定目录
@@ -992,6 +1175,7 @@ def main():
     if not args.no_single_order:
         single_order_check(scan_root, cxx, results, tmpdir)
     libcxx_cross_check(results, tmpdir)
+    _msvc_native_check(scan_root, results, tmpdir)
     if args.hostile:
         if detect_libstdcxx(cxx, tmpdir):
             hostile_check(scan_root, cxx, results, tmpdir)
