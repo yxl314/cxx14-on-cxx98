@@ -53,7 +53,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 | 26 | 成员指针元素：`typelist<A B::*>` → `const A B::* const&` | B | C++98 载体 | 成员指针按 const 引用转发 | — | — | O(1) | `variadic_forward_test.cpp:VolatileAndMemberPointer` | `[x]` |
 | 27 | `tag<X>` 元素透传（不解读、不拷贝） | B | 本库移动载体互操作（兼容说明 §5.3） | 类型表元素写 `cxx14::tag<X>`，调用点 `cxx14::move(x)`；construct 以 `const tag<X>&` 原样透传，消费侧 `T(const tag<X>&)` 自行 `get()` | tag 只做前向声明；使用 tag 形态须包含 `<cxx14/move/move.hpp>`（或伞头）；移动职责在目标类型 | 目标 ctor 异常透传 | O(1) | `variadic_tag_test.cpp`（3 TEST，含地址一致性/置空职责） | `[x]` |
 | 28 | `CXX14_TYPELIST_1..8` 固定元数宏 | B | 本库 scoped 承诺 | 展开为 1~8 元 `cxx14::typelist`；严格标准路径（不依赖 C99 变参宏） | 宏实参含裸逗号类型必须先 typedef | — | — | `variadic_macro_test.cpp:FixedArityMacros` | `[x]` |
-| 29 | `CXX14_TYPELIST(...)` 统一入口（1~8 元） | B | 本库 scoped 承诺（便利层） | 按实参个数分派到固定元数宏 | 依赖 `__VA_ARGS__` 扩展（仅 g++/clang++ 等支持；严格标准路径用 #28）；0 元不提供（空表写 `null_type`）；嵌套展开出裸逗号会计数错（§6） | — | — | `variadic_macro_test.cpp:UnifiedEntry/AsTypeArgument` + oracle 全部用例 | `[x]` |
+| 29 | `CXX14_TYPELIST(...)` 统一入口（1~8 元） | B | 本库 scoped 承诺（便利层） | 按实参个数分派到固定元数宏 | 依赖 `__VA_ARGS__` 扩展（仅 g++/clang++ 等支持；严格标准路径用 #28）；0 元不提供（空表写 `null_type`）；嵌套展开出裸逗号会计数错（§6） | — | — | `variadic_macro_test.cpp:UnifiedEntry/MacroAsTypeArgument` + oracle 全部用例 | `[x]` |
 | 30 | 9~16 元诊断：`CXX14_TYPELIST_9..16` 命中显式错误宏 | B | 本库 scoped 承诺 | 超过 8 元必编译失败，诊断稳定含 `CXX14_TYPELIST_ARITY`（不静默截断） | >16 个实参超出计数哨兵，不承诺诊断文本 | — | — | 负向 `neg_variadic_macro_nine_args.cpp` | `[x]` |
 | 31 | `CXX14_PP_NARG(...)` 计数 1~16 | B | 本库预处理设施（公开便利层） | 数出实参个数（哨兵表上限 16） | 9~16 只用于诊断分派，不是接口上限 | — | — | `variadic_macro_test.cpp:NargCount` | `[x]` |
 | 32 | 含裸模板逗号的类型实参：必须 typedef 中转 | C | 预处理固有限制（VARIADIC-001 固化） | `CXX14_TYPELIST(std::pair<int,int>)` / `CXX14_TYPELIST((std::pair<int,int>))` 均**编译失败**；正确写法是先 `typedef pair_ii` 再传 | 头注释旧版"整体加括号后手动展开"的承诺在语言层不成立（括号不是合法 type-id 的一部分）；负向固化 | — | — | 负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp` | `[x]` |
@@ -178,7 +178,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module v
 
 ## 8. 验收清单
 
-- [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A11/B20/C3/D0）
+- [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
 - [x] `reports/variadic.md` 的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
 - [x] 6 个 gtest TU / **27 TEST** 全绿（`ctest -L cxx14_module_variadic`）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**

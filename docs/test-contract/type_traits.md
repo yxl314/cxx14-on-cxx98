@@ -24,11 +24,138 @@
 > （显式不提供，负向用例证明真的没有）；**D** C++11/14 后废弃/移除（不提供）。
 > 所有 trait 的异常保证均为「无（编译期，不抛）」、复杂度均为 O(1) 编译期（表内不再重复展开）。
 
-### 1.1 类别判定与属性判定（A，27 项）
+### 1.1 接口契约全表（A 53 / B 36 / C 28 / D 6，共 123 行）
+
+> 行号前缀 `A01..A53` / `B01..B36` / `C01..C28` / `D01..D06` 与类判定一一对应；
+> 每行「测试用例」列均可解析到现存测试（等值/oracle/负向），校验工具见
+> `src/tools/check_contract_refs.py`。type_traits 为纯编译期模块：
+> 异常保证=无、复杂度=O(1)（表内统一口径）。
 
 | # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-{rows_txt}
+| A01 | `is_void<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isvoid | `[x]` |
+| A02 | `is_integral<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isintegral | `[x]` |
+| A03 | `is_floating_point<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfloatingpoint | `[x]` |
+| A04 | `is_array<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarray | `[x]` |
+| A05 | `is_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ispointer | `[x]` |
+| A06 | `is_lvalue_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Islvaluereference | `[x]` |
+| A07 | `is_rvalue_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isrvaluereference | `[x]` |
+| A08 | `is_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isreference | `[x]` |
+| A09 | `is_enum<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isenum | `[x]` |
+| A10 | `is_union<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isunion | `[x]` |
+| A11 | `is_class<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isclass | `[x]` |
+| A12 | `is_function<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfunction | `[x]` |
+| A13 | `is_member_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberpointer | `[x]` |
+| A14 | `is_member_object_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberobjectpointer | `[x]` |
+| A15 | `is_member_function_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberfunctionpointer | `[x]` |
+| A16 | `is_fundamental<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfundamental | `[x]` |
+| A17 | `is_arithmetic<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarithmetic | `[x]` |
+| A18 | `is_scalar<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isscalar | `[x]` |
+| A19 | `is_object<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isobject | `[x]` |
+| A20 | `is_compound<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Iscompound | `[x]` |
+| A21 | `is_const<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isconst | `[x]` |
+| A22 | `is_volatile<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isvolatile | `[x]` |
+| A23 | `is_empty<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isempty | `[x]` |
+| A24 | `is_signed<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Issigned | `[x]` |
+| A25 | `is_unsigned<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isunsigned | `[x]` |
+| A26 | `has_virtual_destructor<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:hasvirtualdestructor | `[x]` |
+| A27 | `is_same<T,U>::value` | A | [meta.rel] | 同型判定 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Issame | `[x]` |
+| A28 | `is_base_of<Base,Derived>::value` | A | [meta.rel] | 基类关系（含私有/歧义基类语义按标准） | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isbaseof | `[x]` |
+| A29 | `integral_constant<T,v>`（`value_type`/`type`/`value`/转换/`operator()`） | A | [meta.help] | 编译期常量载体；`true_type`/`false_type` 为其别名 | — | 无（编译期） | O(1) 编译期 | core_test.cpp:IntegralConstantValueAndTypes | `[x]` |
+| A30 | `true_type` / `false_type` | A | [meta.help] | `integral_constant<bool,true/false>` 别名 | — | 无（编译期） | O(1) 编译期 | core_test.cpp:IntegralConstantValueAndTypes | `[x]` |
+| A31 | `integral_constant::value` 类外定义（ODR） | A | [meta.help] | 取址/多 TU 链接必须唯一（历史回归面） | — | 无（编译期） | O(1) 编译期 | core_test.cpp:IntegralConstantValueHasOutOfClassDefinition | `[x]` |
+| A32 | `remove_const<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:RemoveCv | `[x]` |
+| A33 | `remove_volatile<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:RemoveCv | `[x]` |
+| A34 | `remove_cv<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:RemoveCv | `[x]` |
+| A35 | `add_const<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:AddCv | `[x]` |
+| A36 | `add_volatile<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:AddCv | `[x]` |
+| A37 | `add_cv<T>::type` | A | [meta.trans.cv] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:AddCv | `[x]` |
+| A38 | `remove_reference<T>::type` | A | [meta.trans.ref] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
+| A39 | `add_lvalue_reference<T>::type` | A | [meta.trans.ref] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
+| A40 | `remove_pointer<T>::type` | A | [meta.trans.ptr] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:Pointers | `[x]` |
+| A41 | `add_pointer<T>::type` | A | [meta.trans.ptr] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:Pointers | `[x]` |
+| A42 | `make_signed<T>::type` | A | [meta.trans.sign] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:MakeSignedUnsignedIntegerTypes | `[x]` |
+| A43 | `make_unsigned<T>::type` | A | [meta.trans.sign] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:MakeSignedUnsignedIntegerTypes | `[x]` |
+| A44 | `remove_extent<T>::type` | A | [meta.trans.arr] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:RemoveExtent | `[x]` |
+| A45 | `remove_all_extents<T>::type` | A | [meta.trans.arr] | 类型变换；`type` 为变换结果 | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:RemoveExtent | `[x]` |
+| A46 | `decay` 变换族 | A | [meta.trans.other] | 类型变换/选择；`type` 为结果（`enable_if` 失败无 `type`） | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:Decay | `[x]` |
+| A47 | `conditional` 变换族 | A | [meta.trans.other] | 类型变换/选择；`type` 为结果（`enable_if` 失败无 `type`） | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:ConditionalAndEnableIf | `[x]` |
+| A48 | `enable_if` 变换族 | A | [meta.trans.other] | 类型变换/选择；`type` 为结果（`enable_if` 失败无 `type`） | — | 无（编译期） | O(1) 编译期 | transform_test.cpp:ConditionalAndEnableIf | `[x]` |
+| A49 | `common_type<T1,T2>::type`（2 元） | A | [meta.trans.other] | 2 元公共类型（`decay` 后按条件运算符规则） | C++98 无变参模板：3~8 元为另一行（B） | 无（编译期） | O(1) 编译期 | transform_test.cpp:CommonType | `[x]` |
+| A50 | `rank<T>::value` | A | [meta.unary.prop] | 数组维度秩 | — | 无（编译期） | O(1) 编译期 | core_test.cpp:RankAndExtent | `[x]` |
+| A51 | `extent<T,I>::value` | A | [meta.array] | 数组第 I 维长度 | — | 无（编译期） | O(1) 编译期 | core_test.cpp:RankAndExtent | `[x]` |
+| A52 | `declval<T>()` | A | [declval] | 未求值上下文中的 `T&&` 替身（C++98 以 tag 实现） | 仅声明、不产生运行期代码 | 无（编译期） | O(1) 编译期 | core_test.cpp:DeclvalUsableInUnevaluatedContext | `[x]` |
+| A53 | 数组版 `swap(T(&)[N], T(&)[N])` | A | [utility.swap] | 逐元素交换；`N` 由推导得出 | C++98 载体：模板重载而非 `enable_if` 约束 | 无（编译期） | O(1) 编译期 | move/swap_test.cpp:PredefinedArrayOverloadSwapsElementwise | `[x]` |
+| B01 | `is_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsConstructible | `[x]` |
+| B02 | `is_trivially_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B03 | `is_nothrow_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B04 | `is_default_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsDefaultConstructible | `[x]` |
+| B05 | `is_trivially_default_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B06 | `is_nothrow_default_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B07 | `is_copy_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsCopyMoveConstructible | `[x]` |
+| B08 | `is_trivially_copy_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B09 | `is_nothrow_copy_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B10 | `is_move_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsCopyMoveConstructible | `[x]` |
+| B11 | `is_trivially_move_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B12 | `is_nothrow_move_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B13 | `is_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsAssignable | `[x]` |
+| B14 | `is_trivially_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B15 | `is_nothrow_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B16 | `is_copy_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsAssignable | `[x]` |
+| B17 | `is_trivially_copy_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B18 | `is_nothrow_copy_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B19 | `is_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsAssignable | `[x]` |
+| B20 | `is_trivially_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B21 | `is_nothrow_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B22 | `is_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsDestructible | `[x]` |
+| B23 | `is_trivially_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
+| B24 | `is_nothrow_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
+| B25 | `is_trivial<T>::value` | B | [meta.unary.prop] | 平凡/标准布局判定 | 依赖编译器内建；无内建时模板近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TrivialAndStandardLayout | `[x]` |
+| B26 | `is_trivially_copyable<T>::value` | B | [meta.unary.prop] | 平凡/标准布局判定 | 依赖编译器内建；无内建时模板近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TrivialAndStandardLayout | `[x]` |
+| B27 | `is_standard_layout<T>::value` | B | [meta.unary.prop] | 平凡/标准布局判定 | 依赖编译器内建；无内建时模板近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TrivialAndStandardLayout | `[x]` |
+| B28 | `is_polymorphic<T>::value` | B | [meta.unary.prop] | 多态类判定 | 依赖 `__is_polymorphic` 内建；无内建时近似 | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ispolymorphic | `[x]` |
+| B29 | `is_abstract<T>::value` | B | [meta.unary.prop] | 抽象类判定 | 基于 `__is_abstract` 内建或 `is_polymorphic` 派生 | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isabstract | `[x]` |
+| B30 | `is_convertible<From,To>::value` | B | [meta.rel] | 可转换性判定 | 内建 `__is_convertible` 优先；无内建时表达式 SFINAE 假阳性优先（契约 §2.2） | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isconvertible | `[x]` |
+| B31 | `aligned_storage<Len,Align>::type` | B | [meta.trans.other] | 对齐存储块 | `__alignof__` + `aligned` 属性；跨编译器对齐属性口径不一致；超桶负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedStorageSatisfiesSizeAndAlignmentContract | `[x]` |
+| B32 | `aligned_union<Len,Types...>::type` | B | [meta.trans.other] | 对齐联合块 | C++98 无变参模板：0~8 元固定重载；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedUnionSizeAndAlignmentContract | `[x]` |
+| B33 | `alignment_of<T>::value` | B | [meta.unary.prop] | 类型对齐要求 | `__alignof__`；`void` 等非法类型负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignmentOf | `[x]` |
+| B34 | `add_rvalue_reference<T>::type` | B | [meta.trans.ref] | 右值引用变换 | C++98 无右值引用语法，与 `add_lvalue_reference` 同值（oracle 已知差异 §2.1 #1） | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
+| B35 | `underlying_type<T>::type` | B | [meta.trans.other] | 枚举底层类型 | 依赖 `__underlying_type` 内建；无内建时有限推导；非枚举负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:UnderlyingType | `[x]` |
+| B36 | `common_type<T1..T8>::type`（3~8 元） | B | [meta.trans.other] | 多参数公共类型 | C++98 无变参模板：3~8 元固定特化；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:CommonType | `[x]` |
+| C01 | `add_const_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_const_not_provided.cpp | `[x]` |
+| C02 | `add_cv_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_cv_not_provided.cpp | `[x]` |
+| C03 | `add_lvalue_reference_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_lvalue_reference_not_provided.cpp | `[x]` |
+| C04 | `add_pointer_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_pointer_not_provided.cpp | `[x]` |
+| C05 | `add_rvalue_reference_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_rvalue_reference_not_provided.cpp | `[x]` |
+| C06 | `add_volatile_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_volatile_not_provided.cpp | `[x]` |
+| C07 | `aligned_storage_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_aligned_storage_not_provided.cpp | `[x]` |
+| C08 | `aligned_union_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_aligned_union_not_provided.cpp | `[x]` |
+| C09 | `common_type_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_common_type_not_provided.cpp | `[x]` |
+| C10 | `conditional_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_conditional_not_provided.cpp | `[x]` |
+| C11 | `decay_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_decay_not_provided.cpp | `[x]` |
+| C12 | `enable_if_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_enable_if_not_provided.cpp | `[x]` |
+| C13 | `make_signed_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_make_signed_not_provided.cpp | `[x]` |
+| C14 | `make_unsigned_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_make_unsigned_not_provided.cpp | `[x]` |
+| C15 | `remove_all_extents_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_all_extents_not_provided.cpp | `[x]` |
+| C16 | `remove_const_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_const_not_provided.cpp | `[x]` |
+| C17 | `remove_cv_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_cv_not_provided.cpp | `[x]` |
+| C18 | `remove_extent_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_extent_not_provided.cpp | `[x]` |
+| C19 | `remove_pointer_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_pointer_not_provided.cpp | `[x]` |
+| C20 | `remove_reference_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_reference_not_provided.cpp | `[x]` |
+| C21 | `remove_volatile_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_remove_volatile_not_provided.cpp | `[x]` |
+| C22 | `result_of_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_result_of_not_provided.cpp | `[x]` |
+| C23 | `underlying_type_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_underlying_type_not_provided.cpp | `[x]` |
+| C24 | `is_null_pointer<T>::value` | C | [meta.unary.cat] | 判定 `nullptr_t` | C++98 无 `nullptr_t`；恒 false 属误导 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_null_pointer_not_provided.cpp | `[x]` |
+| C25 | `is_final<T>::value` | C | [meta.unary.prop] | 判定 `final` 类 | C++98 无 `final` 语义，无法判定 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_final_not_provided.cpp | `[x]` |
+| C26 | `bool_constant<B>`（C++17） | C | [meta.help] | `integral_constant<bool,B>` 别名 | C++17 设施，C++14 契约范围外 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_bool_constant_not_provided.cpp | `[x]` |
+| C27 | `_v` 变量模板族（`is_same_v` 等）（C++17） | C | [meta] C++17 | C++17 `_v` 变量模板 | C++17 设施 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_same_v_not_provided.cpp | `[x]` |
+| C28 | `void_t<...>`（C++17） | C | [meta.trans.other] | `void` 探测辅助 | C++17 设施 —— 不提供（C++98 用重载探测代替） | 无（编译期） | O(1) 编译期 | —（C++17 排除，无负向用例） | `[x]` |
+| D01 | `is_pod<T>::value` | D | [depr.meta.types] | POD 判定 | C++20 废弃/移除 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_pod_not_provided.cpp | `[x]` |
+| D02 | `is_literal_type<T>::value` | D | [depr.meta.types] | 字面类型判定 | C++17 废弃/C++20 移除 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_literal_type_not_provided.cpp | `[x]` |
+| D03 | `result_of<F(Args...)>::type` | D | [depr.meta.types] | 调用结果类型（C++11 形式） | C++17 废弃/C++20 移除（由 `invoke_result` 取代）—— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_result_of_not_provided.cpp | `[x]` |
+| D04 | `has_trivial_default_constructor<T>::value` | D | [depr.meta.types] | 平凡构造/赋值判定（C++11 废弃形式） | C++17 废弃 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_has_trivial_default_constructor_not_provided.cpp | `[x]` |
+| D05 | `has_trivial_copy_constructor<T>::value` | D | [depr.meta.types] | 平凡构造/赋值判定（C++11 废弃形式） | C++17 废弃 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_has_trivial_copy_constructor_not_provided.cpp | `[x]` |
+| D06 | `has_trivial_copy_assign<T>::value` | D | [depr.meta.types] | 平凡构造/赋值判定（C++11 废弃形式） | C++17 废弃 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_has_trivial_copy_assign_not_provided.cpp | `[x]` |
 
 ## 2. oracle 双标准差分清单
 

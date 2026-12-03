@@ -24,7 +24,7 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试证据 | 覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `bitset<N>`（N 为 `size_t` 编译期常量；含 N=0/1/33/63/64/65/100/128） | A | [template.bitset] 20.6 | 定长 N 位；`size()==N`；N=0 合法 | 位宽/宿主字宽无关的绝对值断言（§6） | — | O(N/字宽) | `bitset_construct_test.cpp:Default/Boundary`、`bitset_64bit_test.cpp` | `[x]` |
+| 1 | `bitset<N>`（N 为 `size_t` 编译期常量；含 N=0/1/33/63/64/65/100/128） | A | [template.bitset] 20.6 | 定长 N 位；`size()==N`；N=0 合法 | 位宽/宿主字宽无关的绝对值断言（§6） | — | O(N/字宽) | `bitset_construct_test.cpp:Default`、`bitset_64bit_test.cpp:BoundaryValues`、`bitset_64bit_test.cpp` | `[x]` |
 | 2 | `bitset() ` 默认构造 | A | [bitset.cons] 20.6.1 | 全部位清零 | N=0/1/8/64/100 各档 | 不抛 | O(1)（零初始化） | `bitset_construct_test.cpp:Default` + oracle `default_queries` | `[x]` |
 | 3 | `bitset(unsigned long long)` 64 位值构造 | **B** | [bitset.cons] | 取 64 位值低 N 位；N>64 高位清零；高半字在 32 位 `unsigned long` 平台不得丢弃（BUG-BITSET-001） | C++98 无 `long long` 词法：公开签名载体为 `cxx14::detail::uint64_t`（LP64 上即 64 位 `unsigned long`，ILP32/LLP64 上为定宽 64 位别名）；调用点传可精确转换的定宽值 | 不抛 | O(N/字宽) | `bitset_construct_test.cpp:FromUint64`、`bitset_64bit_test.cpp:HighBitsPreserved/EachHighBit` + oracle `from_ulong` | `[x]` |
 | 4 | `explicit bitset(const basic_string<CharT,Traits,Alloc>&, size_t pos=0)` | A | [bitset.cons] | 从字符串取 [pos, size())；`pos > size()` 抛 out_of_range；非 0/1 字符抛 invalid_argument | 模板 CharT/Alloc 全族；N 小于/大于串长均按标准截断/补零 | `out_of_range` / `invalid_argument` | O(N) | `bitset_construct_test.cpp:FromString/FromStringErrors` + oracle `from_string` | `[x]` |
@@ -62,14 +62,14 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 36 | `to_string() const`（char 非模板） | A | LWG 434 | 返回 `std::string` | N=0 空串；64/100 位长度 | 同上 | O(N) | `bitset_convert_test.cpp:ToString` + oracle `to_string_default` | `[x]` |
 | 37 | `to_string(char zero, char one='1') const` | A | LWG 853 | 返回 `std::string`，自定义字符 | — | 同上 | O(N) | `bitset_convert_test.cpp:ToString` | `[x]` |
 | 38 | `bitset& operator&=(const bitset&)` | A | [bitset.members] | 按位与并返回 `*this` | N=0/65 跨字 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Bitwise` + oracle `bitwise_ops` | `[x]` |
-| 39 | `bitset& operator|=(const bitset&)` | A | [bitset.members] | 按位或并返回 `*this` | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
+| 39 | `bitset& operator\|=(const bitset&)` | A | [bitset.members] | 按位或并返回 `*this` | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 40 | `bitset& operator^=(const bitset&)` | A | [bitset.members] | 按位异或并返回 `*this` | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 41 | `bitset& operator<<=(size_t pos)` | A | [bitset.members] | 左移；`pos >= N` 全清（不是 UB）；高位按 N 截断 | pos=0/1/字宽倍数/跨字/N-1/N/超界；N=1/33/63/64/65/100/128 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Shift` + oracle `shifts_basic/shifts_cross_word` | `[x]` |
 | 42 | `bitset& operator>>=(size_t pos)` | A | [bitset.members] | 右移；`pos >= N` 全清；逻辑右移高位补 0 | 同上 + 非整字 offset 跨字组合 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 43 | `bool operator==(const bitset&) const` | A | [bitset.members] | 逐位相等 | 跨字/空集 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Compare` + oracle `compare_ops` | `[x]` |
 | 44 | `bool operator!=(const bitset&) const` | A | [bitset.members] | 逐位不等 | — | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 45 | `bitset operator&(const bitset&, const bitset&)`（自由函数） | A | [bitset.operators] | 按位与返回新值 | N=0/65 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Bitwise` + oracle `bitwise_ops` | `[x]` |
-| 46 | `bitset operator|(const bitset&, const bitset&)` | A | [bitset.operators] | 按位或 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
+| 46 | `bitset operator\|(const bitset&, const bitset&)` | A | [bitset.operators] | 按位或 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 47 | `bitset operator^(const bitset&, const bitset&)` | A | [bitset.operators] | 按位异或 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 48 | `bitset operator<<(const bitset&, size_t)` | A | [bitset.operators] | 左移返回新值（不改原对象） | 0/跨字/超界 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Shift` + oracle `shifts_basic` | `[x]` |
 | 49 | `bitset operator>>(const bitset&, size_t)` | A | [bitset.operators] | 右移返回新值 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
@@ -226,7 +226,7 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 
 ## 8. 验收清单
 
-- [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A43/B12/C0/D0）
+- [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A50/B5/C0/D0）
 - [x] `reports/bitset.md` 的 3 条历史缺陷 + R12 逐条映射（§1.1）
 - [x] 8 个 gtest TU / 26 TEST，LP64 与 `-m32` 均全绿（`ctest -L cxx14_module_bitset`）
 - [x] oracle 双标准差分 1 组 35 用例全 SAME（§2）
