@@ -147,10 +147,12 @@ TEST(ContainerHashtableOveraligned, aligned_storage_buckets)
   typedef cxx14::aligned_storage<sizeof(int), 128>::type S128;
   typedef cxx14::aligned_storage<sizeof(int), 256>::type S256;
 
-  S32 __s32;
-  S64 __s64;
-  S128 __s128;
-  S256 __s256;
+  // 存储只用来取地址验证对齐；显式值初始化，避免 -O2 -Wmaybe-uninitialized
+  // 把未初始化的联合体存储误报为「可能未初始化使用」。
+  S32 __s32 = S32();
+  S64 __s64 = S64();
+  S128 __s128 = S128();
+  S256 __s256 = S256();
 
   check_aligned(static_cast<void*>(&__s32), 32, "aligned_storage 32 桶");
   check_aligned(static_cast<void*>(&__s64), 64, "aligned_storage 64 桶");
