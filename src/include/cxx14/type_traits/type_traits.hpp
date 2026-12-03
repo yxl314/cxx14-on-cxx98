@@ -201,7 +201,9 @@ struct is_pointer_formable
 	template <typename U>
 	static char (&test(...))[2];
 
-	static const bool value = sizeof(test<T>(0)) == 1;
+	/* 旧 g++（如 5.4 / 4.4.7）在 -O0 下对 `static const bool` 成员做 ODR 使用时
+	 * 需要类外定义；这里用 enum 常量避免未定义引用（a375b1b 修复，六机预验证）。 */
+	enum { value = ((sizeof(test<T>(0)) == 1) ? 1 : 0) };
 };
 
 /* cv/ref 限定函数类型（C++11 术语 abominable function）的签名形态匹配。

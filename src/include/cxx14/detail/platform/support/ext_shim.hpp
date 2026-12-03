@@ -176,15 +176,23 @@
 // C++98 没有 nullptr 关键字，但 nullptr 在 C++98 里是合法标识符：
 // 用宏把它映射成空指针常量，这样 GCC 原文里的 nullptr 行可以原样保留。
 #if __cplusplus < 201103L
+// MSVC（cl.exe/clang-cl，两者都有 _MSC_VER）：`nullptr`/`final` 是**关键字**
+// （VS2010 起即支持），且 MSVC 没有真正的 C++98 语言模式——即使 /std:c++14 下
+// __cplusplus 仍报 199711。此时若 `#define nullptr 0` 会污染其后包含的 MSVC
+// 标准库头（例如 <vector> 的析构 std::exchange(..., nullptr) 展开成 0 →
+// C2440 int→_Container_proxy*，win11 MSVC 19.51 实测）。因此 MSVC 不覆盖这两个
+// 关键字（a375b1b 修复，六机预验证；push/pop 窗口仍按 FD-CXX14-02 覆盖 MSVC）。
+# if !CXX14_COMPILER_MSVC
 // 宿主标准库可能已在 C++98/C++03 模式下把 nullptr 定义成宏（libc++ 的
 // <__config> 会做 `#define nullptr __nullptr`）；此时不覆盖，GCC 原文里的
 // nullptr 令牌会展开成宿主的空指针关键字/宏，语义等价。
-# ifndef nullptr
-#  define nullptr 0
-# endif
+#  ifndef nullptr
+#   define nullptr 0
+#  endif
 // C++98 没有 final：定义成空宏，GCC 原文的 `class X final : public Y` 行可原样保留。
-# ifndef final
-#  define final
+#  ifndef final
+#   define final
+#  endif
 # endif
 #endif
 #endif // CXX14_EXT_SHIM_ACTIVE
