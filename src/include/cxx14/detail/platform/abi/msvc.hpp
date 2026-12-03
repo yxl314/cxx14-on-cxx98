@@ -2,9 +2,9 @@
 // ===========================================================================
 // cxx14/detail/platform/abi/msvc.hpp —— MSVC（MS ABI / SEH）异常 ABI 后端
 //
-// 平台层差异优化方案 P4b：本文件是 MSVC EH 的 ABI 收拢点，内容自
-// <cxx14/detail/exception/msvc_exception.hpp> **迁移**（P4b 前该头同时承载
-// ABI 解码与公开面；迁移后旧头只做兼容转发）：
+// 平台层差异优化方案 P4b/P17：本文件是 MSVC EH 的 ABI 收拢点，只保留
+// ABI 解码与原语（P17 删除了 P4b 时残留的 MSVC 版公开 exception_ptr /
+// nested_exception 重复类——唯一公开壳在 <cxx14/error/exception.hpp>）：
 //
 //   * MS EH（SEH）只读 ABI 布局：EXCEPTION_RECORD 前缀、_ThrowInfo /
 //     _CatchableTypeArray / _CatchableType（来源：MSVC 随附的
@@ -16,9 +16,8 @@
 //     -DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭该内部布局依赖；
 //   * exception_ptr ABI 操作原语（select/exception_ops.hpp 的接口实现，
 //     委托宿主 vcruntime 的 __ExceptionPtr* 稳定 ABI 入口与 std::exception_ptr）；
-//   * 公开面（MSVC 专用）：cxx14::exception_ptr 轻量包装（单个
-//     std::exception_ptr 成员，**布局/ABI 与 P4b 前逐字节一致**）、
-//     current_exception/rethrow_exception/make_exception_ptr、nested_exception 族。
+//   * exception_ptr_abi_storage 存储适配类型（= 宿主 std::exception_ptr，
+//     x64 16B/x86 8B；公开壳的布局/ABI 与迁移前逐字节一致）。
 //
 // 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
 // CXX14_HAS_MSVC_EH==1（MS ABI + /EH 开档）时 include；旧 include 路径
@@ -31,12 +30,13 @@
 //        CurrentException/Rethrow/CopyException
 //      与 GNU 路径委托宿主 libstdc++ 的 C++11 ABI 入口**同一宿主依赖分层**：
 //      后端依赖宿主运行库，不在 C++98 里重写 SEH。
-//   2) std::exception_ptr 存储是**两个 void***（x64 16B / x86 8B；空 = 两空
-//      指针）。非空时 _Data1 实测是 EXCEPTION_RECORD*：
+//   2) 公开壳的 storage 适配类型就是宿主 std::exception_ptr（**两个 void***，
+//      x64 16B / x86 8B；空 = 两空指针）。非空时 _Data1 实测是
+//      EXCEPTION_RECORD*：
 //        ExceptionCode=0xE06D7363、NumberParameters=4(x64)/3(x86)、
 //        ExceptionInformation[0]=EH magic 0x19930520/21/22、
 //        [1]=异常对象指针、[2]=_ThrowInfo*、[3]=抛出模块 image base(仅 x64)。
-//      公开类布局依赖该「两指针」存储（vcruntime 的 void* 形参 ABI 固定）。
+//      公开布局依赖该「两指针」存储（vcruntime 的 void* 形参 ABI 固定）。
 //   3) 类型查询的跨 DLL 边界：返回抛出模块的 TypeDescriptor（动态类型正确）；
 //      MSVC RTTI 每模块各自生成 TypeDescriptor，故跨 DLL 时与 &typeid(T) 的
 //      指针相等不成立（type_info::operator== 按修饰名值比较成立）；同模块内
@@ -67,8 +67,8 @@
 
 #if CXX14_HAS_MSVC_EH
 
-/* 与 Itanium 分支互斥：防止用户 -DCXX14_HAS_ITANIUM_EH=1 覆盖后两套公开面
- * 同时定义（与迁移前的互斥断言一致）。 */
+/* 与 Itanium 分支互斥：防止用户 -DCXX14_HAS_ITANIUM_EH=1 覆盖后两个 EH
+ * 后端同时展开（与迁移前的互斥断言一致）。 */
 #if CXX14_HAS_ITANIUM_EH
 # error "cxx14/detail/platform/abi/msvc.hpp 与 Itanium ABI 分支互斥（CXX14_HAS_ITANIUM_EH 被覆盖为 1？）"
 #endif
@@ -78,8 +78,6 @@
 #include <exception>
 #include <typeinfo>
 #include <utility>
-
-#include <cxx14/move/move.hpp>
 
 /* ABI 操作原语接口 + exception_ptr_ops 分发（select/exception_ops.hpp 经
  * platform.hpp 引入；这里显式 include 以说明依赖）。 */
@@ -318,11 +316,16 @@ exception_type_of(const ::std::exception_ptr &) throw()
 } // namespace msvc
 } // namespace abi
 
+/* 公开壳的 ABI 存储适配类型（MSVC：直接使用宿主 std::exception_ptr；存储
+ * 大小/对齐由 vcruntime 的 void* 形参 ABI 固定，x64 16B / x86 8B）。
+ * exception_ptr_ops 的 storage 契约见 select/exception_ops.hpp。 */
+typedef ::std::exception_ptr exception_ptr_abi_storage;
+
 // ===========================================================================
 // 三、exception_ptr ABI 原语（MSVC EH 实现；select/exception_ops.hpp 接口）
 //
-// 存储契约：storage 指向公开 exception_ptr 内部的 std::exception_ptr 成员
-// （x64 16B/x86 8B 两指针存储；由 vcruntime 的 void* 形参 ABI 固定）。
+// 存储契约：storage 指向公开壳的 exception_ptr_abi_storage 对象（= 宿主
+// std::exception_ptr，x64 16B/x86 8B；由 vcruntime 的 void* 形参 ABI 固定）。
 // 生命周期/引用计数/重抛全部委托宿主 vcruntime；本库不碰 SEH 内部状态。
 // ===========================================================================
 inline void
@@ -347,8 +350,20 @@ exception_ptr_abi_assign(void *__dst, const void *__src) throw()
     = *static_cast<const ::std::exception_ptr *>(__src);
 }
 
+/* 移动语义：把 __src 的所有权转移给 __dst（__src 置空，引用计数不变）。
+ * 宿主 std::exception_ptr 移动 = 两指针搬运 + 源清空；用拷贝赋值 + 源置空
+ * 表达同一语义（不依赖 std::move）。 */
+inline void
+exception_ptr_abi_move(void *__dst, const void *__src) throw()
+{
+  *static_cast< ::std::exception_ptr *>(__dst)
+    = *static_cast<const ::std::exception_ptr *>(__src);
+  *static_cast< ::std::exception_ptr *>(const_cast<void *>(__src))
+    = ::std::exception_ptr();
+}
+
 /* 释放所持引用并把存储置空（等价于 std::exception_ptr 析构 + 空值；成员本体
- * 的自动析构仍由公开类负责，故这里不真正销毁对象）。 */
+ * 的自动析构仍由公开壳负责，故这里不真正销毁对象）。 */
 inline void
 exception_ptr_abi_destroy(void *__storage) throw()
 {
@@ -398,292 +413,6 @@ exception_ptr_abi_type(const void *__storage) throw()
 
 } // namespace platform
 } // namespace detail
-
-// ===========================================================================
-// 旧命名空间兼容：P4b 前 MSVC 的 ABI 解码在 cxx14::detail::exception::msvc
-// 下（detail/exception/msvc_exception.hpp）。旧 include 路径现在转发到本头，
-// 这里保留等价别名，避免既有 detail 使用者（无兼容承诺）因搬家中断。
-// ===========================================================================
-namespace detail
-{
-namespace exception
-{
-namespace msvc
-{
-
-typedef ::cxx14::detail::platform::abi::msvc::host_exception_ptr
-  host_exception_ptr;
-using ::cxx14::detail::platform::abi::msvc::exception_type_of;
-
-} // namespace msvc
-} // namespace exception
-} // namespace detail
-
-// ===========================================================================
-// 四、公开面（与 GNU 分支逐名对齐；C++98 化口径见文件头）
-// ===========================================================================
-
-// 让 `cxx14::exception` 可直接用作 C++98 标准异常基类（对齐 GCC 的
-// std::exception 公开面；不重复定义）。
-using ::std::exception;
-using ::std::bad_exception;
-using ::std::terminate;
-using ::std::terminate_handler;
-using ::std::set_terminate;
-
-namespace __exception_ptr
-{
-class exception_ptr;
-} // namespace __exception_ptr
-
-using __exception_ptr::exception_ptr;
-
-/** Obtain an exception_ptr to the currently handled exception. If there
- *  is none, or the currently handled exception is foreign, return the null
- *  value.
- */
-exception_ptr current_exception() throw();
-
-/// Throw the object pointed to by the exception_ptr.
-__declspec(noreturn) void rethrow_exception(exception_ptr);
-
-namespace __exception_ptr
-{
-
-using cxx14::rethrow_exception;
-
-/**
- *  @brief An opaque pointer to an arbitrary exception.
- *  @ingroup exceptions
- *
- *  MSVC 后端的轻量包装：内部只有宿主 std::exception_ptr 一个成员，引用计数/
- *  dependent exception/重抛全部由 vcruntime 完成；本类只补 C++98 的公开面。
- */
-class exception_ptr
-{
-  ::std::exception_ptr _M_host;
-
-  /* ABI 操作经平台层分发：exception_ptr_ops<platform_id> → 当前 ABI 原语
-   * （MSVC EH 后端在 detail/platform/abi/msvc.hpp 实现）。
-   * 公开布局/ABI 不变：成员仍是单个 std::exception_ptr（x64 16B/x86 8B）。 */
-  typedef ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>
-    _M_ops;
-
-  void _M_safe_bool_dummy() throw() { }
-
-  // 仅供本命名空间内的 current_exception 使用（不要把 std::exception_ptr
-  // 变成公开的隐式转换入口）。
-  explicit exception_ptr(const ::std::exception_ptr &__host) throw()
-    : _M_host(__host)
-  { }
-
-  friend exception_ptr cxx14::current_exception() throw();
-  friend void cxx14::rethrow_exception(exception_ptr);
-
- public:
-  exception_ptr() throw() : _M_host() { }
-
-  exception_ptr(const exception_ptr &__o) throw() : _M_host()
-  { _M_ops::copy(&_M_host, &__o._M_host); }
-
-  // C++14 的 exception_ptr(exception_ptr&&) 语义：把源搬空（tag<T> 是
-  // 本库的“右值引用”载体，见 <cxx14/move/move.hpp>）。
-  exception_ptr(const cxx14::tag<exception_ptr> &__o) throw()
-    : _M_host()
-  {
-    _M_ops::copy(&_M_host, &__o.get()._M_host);
-    _M_ops::create(&__o.get()._M_host);
-  }
-
-  typedef void (exception_ptr::*__safe_bool)();
-
-  // For construction from nullptr or 0.
-  exception_ptr(__safe_bool) throw() : _M_host() { }
-
-  exception_ptr &operator=(const exception_ptr &__o) throw()
-  {
-    _M_ops::assign(&_M_host, &__o._M_host);
-    return *this;
-  }
-
-  exception_ptr &operator=(const cxx14::tag<exception_ptr> &__o) throw()
-  {
-    exception_ptr(__o).swap(*this);
-    return *this;
-  }
-
-  ~exception_ptr() throw() { }
-
-  void swap(exception_ptr &__o) throw()
-  {
-    _M_ops::swap(&_M_host, &__o._M_host);
-  }
-
-  bool operator!() const throw() { return !_M_ops::to_bool(&_M_host); }
-
-  operator __safe_bool() const throw()
-  {
-    return _M_ops::to_bool(&_M_host) ? &exception_ptr::_M_safe_bool_dummy : 0;
-  }
-
-  friend bool operator==(const exception_ptr &__lhs,
-                         const exception_ptr &__rhs) throw()
-  {
-    return _M_ops::equal(&__lhs._M_host, &__rhs._M_host);
-  }
-
-  const ::std::type_info *
-  __cxa_exception_type() const throw()
-  {
-    return static_cast<const ::std::type_info *>(_M_ops::type(&_M_host));
-  }
-};
-
-inline bool
-operator!=(const exception_ptr &__lhs, const exception_ptr &__rhs) throw()
-{
-  return !(__lhs == __rhs);
-}
-
-inline void
-swap(exception_ptr &__lhs, exception_ptr &__rhs)
-{
-  __lhs.swap(__rhs);
-}
-
-} // namespace __exception_ptr
-
-inline exception_ptr
-current_exception() throw()
-{
-  // ABI 操作经平台层分发（exception_ptr_ops<platform_id> → 当前 ABI 原语）。
-  // MSVC 原语委托 vcruntime 读取当前 caught 异常并建立引用计数。
-  exception_ptr __ret;
-  ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>::current(
-    static_cast<void *>(&__ret._M_host));
-  return __ret;
-}
-
-inline void
-rethrow_exception(exception_ptr __ep)
-{
-  // ABI 操作经平台层分发（exception_ptr_ops<platform_id> → 当前 ABI 原语）。
-  // 按值形参在展开时由本函数析构正常释放其引用（vcruntime 按引用计数/
-  // 依赖异常机制处理）。
-  ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>::rethrow(
-    static_cast<const void *>(&__ep._M_host));
-}
-
-/// Obtain an exception_ptr pointing to a copy of the supplied object.
-template <typename _Ex>
-exception_ptr
-make_exception_ptr(_Ex __ex) throw()
-{
-  // 与 GNU 分支同形：throw 一次拿动态类型，再由 current_exception 建立宿主
-  // 引用计数（MSVC 的 std::make_exception_ptr 走同一语义；本库保持与
-  // libstdc++ 分支一致的实现形态）。
-  try
-    {
-      throw __ex;
-    }
-  catch (...)
-    {
-      return current_exception();
-    }
-}
-
-// ---------------------------------------------------------------------------
-// nested_exception（GCC: bits/nested_exception.h 的 C++14 分支；ABI 无关）
-// ---------------------------------------------------------------------------
-/// Exception class with exception_ptr data member.
-class nested_exception
-{
-  exception_ptr _M_ptr;
-
- public:
-  nested_exception() throw() : _M_ptr(current_exception()) { }
-
-  nested_exception(const nested_exception &__o) throw()
-    : _M_ptr(__o._M_ptr) { }
-
-  nested_exception &operator=(const nested_exception &__o) throw()
-  { _M_ptr = __o._M_ptr; return *this; }
-
-  virtual ~nested_exception() throw() { }
-
-  __declspec(noreturn) void
-  rethrow_nested() const
-  {
-    if (_M_ptr)
-      rethrow_exception(_M_ptr);
-    terminate();
-  }
-
-  exception_ptr
-  nested_ptr() const throw()
-  { return _M_ptr; }
-};
-
-template <typename _Except>
-struct _Nested_exception : public _Except, public nested_exception
-{
-  explicit _Nested_exception(const _Except &__ex)
-    : _Except(__ex)
-  { }
-};
-
-// [except.nested]/8
-// Throw an exception of unspecified type that is publicly derived from
-// both remove_reference_t<_Tp> and nested_exception.
-template <typename _Tp>
-inline void
-__throw_with_nested_impl(const _Tp &__t, const nested_exception *)
-{
-  // _Tp 派生自 nested_exception：原样抛出（指针重载优先于 ... 重载）。
-  throw __t;
-}
-
-template <typename _Tp>
-inline void
-__throw_with_nested_impl(const _Tp &__t, ...)
-{
-  throw _Nested_exception<_Tp>(__t);
-}
-
-/// If @p __t is derived from nested_exception, throws @p __t.
-/// Else, throws an implementation-defined object derived from both.
-template <typename _Tp>
-__declspec(noreturn) inline void
-throw_with_nested(const _Tp &__t)
-{
-  __throw_with_nested_impl(__t, &__t);
-  terminate();
-}
-
-// Determine if dynamic_cast<const nested_exception&> would be well-formed.
-template <typename _Ex>
-inline void
-__rethrow_if_nested_impl(const _Ex *__ptr)
-{
-  const nested_exception *__ne_ptr =
-    dynamic_cast<const nested_exception *>(__ptr);
-  if (__ne_ptr)
-    __ne_ptr->rethrow_nested();
-}
-
-// Otherwise, no effects.
-inline void
-__rethrow_if_nested_impl(const void *)
-{ }
-
-/// If @p __ex is derived from nested_exception, @p __ex.rethrow_nested().
-template <typename _Ex>
-inline void
-rethrow_if_nested(const _Ex &__ex)
-{
-  __rethrow_if_nested_impl(&__ex);
-}
-
 } // namespace cxx14
 
 #endif // CXX14_HAS_MSVC_EH

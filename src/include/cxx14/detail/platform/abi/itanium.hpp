@@ -17,16 +17,15 @@
 //     符号前缀/调用约定差异见 abi/symbols.hpp）；
 //   * exception_ptr ABI 操作原语（select/exception_ops.hpp 的接口实现）。
 //
-// 选择边界（P6b 起旧 detail/exception/abi.hpp 转发已删除）：本后端由
-// <cxx14/detail/platform/abi/eh.hpp> 在
-// CXX14_HAS_ITANIUM_EH==1 时 include；旧 include 路径
-// <cxx14/detail/exception/abi.hpp> 是兼容转发。兼容宏 CXX14_HAS_ITANIUM_EH
-// 的探测在 abi/select.hpp（语义与迁移前逐字一致，仍支持 -D 覆盖）。
+// 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
+// CXX14_HAS_ITANIUM_EH==1 时 include（旧 detail/exception/abi.hpp 兼容转发
+// 已在 P6b 删除）。兼容宏 CXX14_HAS_ITANIUM_EH 的探测在 abi/select.hpp
+// （语义不变，仍支持 -D 覆盖）。
 //
-// 公开 exception_ptr 类本体仍在 <cxx14/error/exception.hpp>：本头通过
-// cxx14::__cxxabiv1 / cxx14::detail::exception 兼容别名继续为它提供原语，
-// 因此**公开类布局/ABI 不变**（P4b 前后一致；P6b 再把类体切到
-// exception_ptr_ops 分发）。
+// P17 起本后端**只提供 ABI 事实与原语**（布局/符号/引用计数辅助 /
+// exception_ptr_abi_* 原语 / exception_ptr_abi_storage 存储适配类型），
+// 不再有公开 exception_ptr/nested_exception 类：唯一公开壳在
+// <cxx14/error/exception.hpp>，经 exception_ptr_ops 调用本后端原语。
 //
 // 版权与许可 —— 本文件内容改造自 GCC 6.4 libstdc++ 的 ABI 相关声明（third_party
 // 只读参考），属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -488,15 +487,19 @@ __host_exception_ptr_type(const void *__this)
 // select/exception_ops.hpp 文件头：Itanium 后端的 storage 指向公开
 // exception_ptr 的 ABI 存储单元（单 void* 成员，对象地址 == 成员地址）。
 //
-// 说明：P4b 只把操作收进平台层；公开类本体仍在 <cxx14/error/exception.hpp>
-// （其布局/ABI 不变），P6b 再把类成员函数体切换为经 exception_ptr_ops 分发。
-// 本节的实现与业务头现有内联实现逐条等价（引用计数/类型查询/宿主入口），
-// 供 P6b 直接复用。
+// P17：唯一的公开 exception_ptr/nested_exception 壳在
+// <cxx14/error/exception.hpp>，壳内全部操作经 exception_ptr_ops 分发到本节
+// 原语；本后端只认「存储适配类型 + 原语」，不含任何公共类定义。
 // ===========================================================================
 namespace detail
 {
 namespace platform
 {
+
+/* 公开壳的 ABI 存储适配类型（Itanium：单 void* 存储，对象地址 == 存储
+ * 地址；公开布局/ABI 与迁移前一致）。exception_ptr_ops 的 storage 契约见
+ * select/exception_ops.hpp。 */
+typedef void *exception_ptr_abi_storage;
 
 /* 置空（不释放旧值；storage 视为尚未持有引用）。 */
 inline void
@@ -529,6 +532,16 @@ exception_ptr_abi_assign(void *__dst, const void *__src) throw()
     return;
   exception_ptr_abi_destroy(__dst);
   exception_ptr_abi_copy(__dst, __src);
+}
+
+/* 移动语义：把 __src 的所有权转移给 __dst（__src 置空，引用计数不变）。
+ * Itanium 存储是单指针：移动即指针搬运 + 源存储清零（与宿主 libstdc++
+ * exception_ptr 的移动构造等价）。 */
+inline void
+exception_ptr_abi_move(void *__dst, const void *__src) throw()
+{
+  *static_cast<void **>(__dst) = *static_cast<void *const *>(__src);
+  *static_cast<void **>(const_cast<void *>(__src)) = 0;
 }
 
 /* 析构/释放语义：释放所持引用并把存储置空。 */
@@ -652,61 +665,6 @@ exception_ptr_abi_type(const void *__storage) throw()
 
 } // namespace platform
 } // namespace detail
-
-// ===========================================================================
-// 五、内部兼容别名
-//
-// 本库其余代码（error/exception.hpp 及其历史注释）以 `cxx14::__cxxabiv1::`
-// 命名访问这些 ABI 布局；运行库原型从全局 ::__cxxabiv1 引入（C linkage 的
-// 同名符号）。布局类型只在本库内部命名空间出现，不与系统 ABI 头冲突。
-// ===========================================================================
-namespace __cxxabiv1
-{
-
-using detail::exception::_Unwind_Word;
-using detail::exception::_Unwind_Ptr;
-using detail::exception::_Unwind_Exception_Class;
-using detail::exception::_Unwind_Reason_Code;
-using detail::exception::_Unwind_Exception_Cleanup_Fn;
-using detail::exception::_Unwind_Exception;
-using detail::exception::__cxa_exception;
-#if !CXX14_ABI_LIBCXXABI
-using detail::exception::__cxa_refcounted_exception;
-#endif
-using detail::exception::__cxa_eh_globals;
-using detail::exception::__exception_refcount_addref;
-using detail::exception::__exception_refcount_release;
-using detail::exception::__exception_type_of;
-using detail::exception::__get_exception_header_from_obj;
-#if !CXX14_ABI_LIBCXXABI
-using detail::exception::__get_refcounted_exception_header_from_obj;
-#endif
-using detail::exception::__get_object_from_ue;
-using detail::exception::__get_object_from_ambiguous_exception;
-using detail::exception::__gxx_primary_exception_class;
-using detail::exception::__clang_primary_exception_class;
-using detail::exception::__is_gxx_exception_class;
-
-#if !CXX14_ABI_LIBCXXABI && CXX14_ABI_GNU_HOST_EP
-// 托管模式：宿主 libstdc++ 的 exception_ptr 标准 ABI 入口
-using detail::exception::__host_current_exception;
-using detail::exception::__host_rethrow_exception;
-using detail::exception::__host_exception_ptr_copy_construct;
-using detail::exception::__host_exception_ptr_destroy;
-using detail::exception::__host_exception_ptr_type;
-#endif
-
-using ::__cxxabiv1::__cxa_allocate_exception;
-using ::__cxxabiv1::__cxa_free_exception;
-#if CXX14_ABI_LIBCXXABI
-using ::__cxxabiv1::__cxa_increment_exception_refcount;
-using ::__cxxabiv1::__cxa_decrement_exception_refcount;
-using ::__cxxabiv1::__cxa_rethrow_primary_exception;
-#endif
-using ::__cxxabiv1::__cxa_throw;
-using ::__cxxabiv1::__cxa_get_globals;
-
-} // namespace __cxxabiv1
 
 } // namespace cxx14
 

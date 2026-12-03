@@ -1,14 +1,9 @@
 // ===========================================================================
 // src/tests/msvc/error_exception_header_smoke.cpp —— MSVC 的 exception_ptr
 // 后端**集成冒烟**：只包含真实公共头 <cxx14/error/exception.hpp>，验证
-// `#if _MSC_VER` 接入点把 <cxx14/detail/exception/msvc_exception.hpp> 正确
-// 带进公共面（与独立后端测试互补）。
-//
-// 前提：公共头 <cxx14/error/exception.hpp> 还包含 core 组的
-// <cxx14/type_traits/type_traits.hpp> 与 <cxx14/move/move.hpp>；MSVC 上这两
-// 个头需要 core 组的编译器设施封装层（msvc-core 分支的
-// src/include/cxx14/detail/compiler/compiler.hpp）先合入。因此在**纯基线**
-// 上本 TU 不能编译属预期；在 core + exception 合并树上通过。
+// P17 的唯一公共壳（内部经 exception_ptr_ops → detail/platform/abi/
+// msvc.hpp 的 ABI 原语）与 MSVC（MS ABI / SEH）工具链正确接通
+// （与独立后端测试互补）。
 //
 // 覆盖：make_exception_ptr / rethrow_exception / current_exception /
 // exception_ptr 拷贝赋值 swap 与 bool/type 查询 / nested_exception 族 /
@@ -54,7 +49,7 @@ check(bool ok, const char *what)
 int
 main()
 {
-  // 公开别名面（GNU 分支同样提供；MSVC 分支由 msvc_exception.hpp 给出）。
+  // 公开别名面（GNU/MSVC 两个 ABI 路径同样提供；P17 起由唯一公共壳给出）。
   cxx14::exception *__base = 0;
   (void)__base;
   cxx14::terminate_handler __th = 0;

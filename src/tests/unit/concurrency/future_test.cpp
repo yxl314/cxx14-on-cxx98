@@ -653,3 +653,125 @@ TEST(Future, stress)
     EXPECT_TRUE(__sum.load() == 200); // AddOne(1) == 2，100 次累加
   }
 }
+
+// ---------------------------------------------------------------------------
+// [P3/task-24 D11] 共享状态管理收敛后的边界回归：
+//   * promise 三形态共用 detail::_Promise_ops：tag 赋值/swap/移动后源不可用；
+//   * packaged_task 九形态共用 detail::_Packaged_task_ops：tag 赋值/移动边界、
+//     reset 的旧状态中断、operator() 的异常注入；
+//   * future/shared_future 主模板合并（detail::_Future_get_result /
+//     _Shared_future_get_result）：值/引用/void 三形态 get、拷贝与移动。
+// 这些都是「与结果形态无关的状态管理」抽出后最容易漂移的路径。
+// ---------------------------------------------------------------------------
+TEST(Future, state_ops_move_and_exception_boundaries)
+{
+  // 1) promise::swap：交换的是共享状态，各自的 future 跟随自己的状态
+  {
+    cxx14::promise<int> __p1;
+    cxx14::promise<int> __p2;
+    cxx14::future<int> __f1 = __p1.get_future();
+    cxx14::future<int> __f2 = __p2.get_future();
+    __p1.swap(__p2);
+    __p1.set_value(21); // 写 p2 原来的状态
+    __p2.set_value(22); // 写 p1 原来的状态
+    EXPECT_TRUE(__f1.get() == 22);
+    EXPECT_TRUE(__f2.get() == 21);
+  }
+
+  // 2) promise tag 赋值（移动）：源对象失去状态，get_future 抛 future_error
+  {
+    cxx14::promise<int> __p;
+    cxx14::promise<int> __p2;
+    __p2 = cxx14::move(__p);
+    EXPECT_THROW(__p.get_future(), cxx14::future_error);
+    cxx14::future<int> __f = __p2.get_future();
+    __p2.set_value(7);
+    EXPECT_TRUE(__f.get() == 7);
+  }
+
+  // 3) promise<int&>：引用形态 get 指向原对象；异常注入按值语义传播
+  {
+    cxx14::promise<int &> __p;
+    cxx14::future<int &> __f = __p.get_future();
+    int __x = 3;
+    __p.set_value(__x);
+    EXPECT_TRUE(&__f.get() == &__x);
+  }
+  {
+    cxx14::promise<int &> __p;
+    cxx14::future<int &> __f = __p.get_future();
+    __p.set_exception(cxx14::make_exception_ptr(std::runtime_error("rb")));
+    EXPECT_THROW(__f.get(), std::runtime_error);
+  }
+  {
+    cxx14::promise<void> __p;
+    cxx14::future<void> __f = __p.get_future();
+    __p.set_exception(cxx14::make_exception_ptr(std::logic_error("vb2")));
+    EXPECT_THROW(__f.get(), std::logic_error);
+  }
+
+  // 4) packaged_task tag 赋值/移动边界：源对象 valid()==false 且调用抛错
+  {
+    cxx14::packaged_task<int()> __t((Sqr()));
+    cxx14::future<int> __f = __t.get_future();
+    cxx14::packaged_task<int()> __t2;
+    __t2 = cxx14::move(__t);
+    EXPECT_TRUE(!__t.valid());
+    EXPECT_THROW(__t(), cxx14::future_error);
+    __t2();
+    EXPECT_TRUE(__f.get() == 49);
+  }
+
+  // 5) packaged_task::reset：旧状态移入临时对象，析构时中断 → broken_promise
+  {
+    cxx14::packaged_task<int()> __t((Sqr()));
+    cxx14::future<int> __f = __t.get_future();
+    __t.reset();
+    bool __ok = false;
+    try
+      {
+	__f.get();
+      }
+    catch (const cxx14::future_error &__e)
+      {
+	__ok = (__e.code() ==
+		cxx14::make_error_code(cxx14::future_errc::broken_promise));
+      }
+    EXPECT_TRUE(__ok);
+  }
+
+  // 6) packaged_task 执行异常注入：异常进入共享状态，get 原样重抛
+  {
+    cxx14::packaged_task<int()> __t((Thrower()));
+    cxx14::future<int> __f = __t.get_future();
+    __t();
+    EXPECT_THROW(__f.get(), std::runtime_error);
+  }
+
+  // 7) packaged_task 未取 future 就析构：状态无人等待，不产生 broken_promise
+  {
+    cxx14::packaged_task<int()> __t((Sqr()));
+    EXPECT_TRUE(__t.valid());
+  }
+
+  // 8) shared_future<int&>/<void>：拷贝共享 + tag 移动，引用指向不变
+  {
+    cxx14::promise<int &> __p;
+    int __x = 8;
+    cxx14::shared_future<int &> __s = __p.get_future().share();
+    __p.set_value(__x);
+    cxx14::shared_future<int &> __s2(__s);
+    cxx14::shared_future<int &> __s3(cxx14::move(__s));
+    EXPECT_TRUE(&__s2.get() == &__x);
+    EXPECT_TRUE(&__s3.get() == &__x);
+  }
+  {
+    cxx14::promise<void> __p;
+    cxx14::shared_future<void> __s = __p.get_future().share();
+    cxx14::shared_future<void> __s2;
+    __s2 = cxx14::move(__s);
+    __p.set_value();
+    __s2.get();
+    EXPECT_TRUE(__s2.valid());
+  }
+}

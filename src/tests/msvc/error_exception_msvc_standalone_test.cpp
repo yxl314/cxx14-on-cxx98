@@ -2,10 +2,10 @@
 // src/tests/msvc/error_exception_msvc_standalone_test.cpp —— MSVC（MS ABI /
 // SEH）的 cxx14::exception_ptr 后端**独立**测试。
 //
-// **只包含新后端头** <cxx14/detail/exception/msvc_exception.hpp>（它自包含，
-// 只依赖 <cstddef>/<cstring>/<exception>/<typeinfo>/<utility> 与
-// <cxx14/move/move.hpp>），不依赖完整 cxx14 库的其它模块（type_traits 等
-// core 头在 MSVC 上的适配由 core 组负责）——因此可在基线上直接编译运行。
+// 只包含公共聚合头 <cxx14/error/error.hpp>：P17 起 exception_ptr /
+// nested_exception 是**唯一公共壳**（error/exception.hpp），内部操作经
+// exception_ptr_ops 分发到 detail/platform/abi/msvc.hpp 的 ABI 原语；
+// 本用例从公共面验证 MSVC（MS ABI / SEH）路径。
 //
 // 覆盖面（与任务清单逐项对应）：
 //   1) current_exception()：catch 外为空、catch 内拿到动态类型；

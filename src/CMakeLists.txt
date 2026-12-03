@@ -176,6 +176,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     "${CXX14_CROSS_DIR}/odr_main_min.cpp"
     "${CXX14_CROSS_DIR}/odr_tu1.cpp")
 
+  # 1b) exception_ptr「唯一公开类型 / 跨 TU ODR」：2 TU 不同 include 顺序 +
+  #     main，链接后断言 sizeof/内联函数地址/成员函数指针/static 局部变量一致、
+  #     exception_ptr 可跨 TU 传递/拷贝/重抛（P17 收口 MSVC 重复公开类后锁住）。
+  cxx14_cross_add_run_test(cxx14_cross_odr_exception_ptr
+    "${CXX14_CROSS_DIR}/odr_exception_ptr_main.cpp"
+    "${CXX14_CROSS_DIR}/odr_exception_ptr_tu1.cpp"
+    "${CXX14_CROSS_DIR}/odr_exception_ptr_tu2.cpp")
+
   # 2) 宏作用域证据：伞头包含后 ext_shim 临时宏不得泄漏。
   cxx14_cross_add_run_test(cxx14_cross_probe_macro_scope
     "${CXX14_CROSS_DIR}/probe_macro_scope.cpp")

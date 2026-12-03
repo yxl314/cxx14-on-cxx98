@@ -29,6 +29,23 @@ Windows。非 MSVC 编译器（GNU/Linux、MinGW、Clang）不会拿到本目录
 | `atomic_msvc_standalone_test.cpp` | 后端原语直测：1/2/4/8 字节整型与指针的 load/store/exchange/CAS/fetch_*、atomic_flag、is_lock_free、多线程计数、CAS 循环、Dekker 栅栏、x86 8 字节原子性 | 仅 `cxx14/detail/platform/compiler/msvc_atomic.hpp` |
 | `atomic_header_smoke.cpp` | 集成冒烟：真实 `cxx14/atomic/atomic.hpp` 可编译/链接/运行（atomic<T>/atomic<T*>、自由函数、atomic_flag、spinlock、refcount_ops、多线程与 seq_cst 语义） | `cxx14/atomic/atomic.hpp` |
 
+## 独立 exception_ptr 后端验证用例（exception 组）
+
+P17 起 exception_ptr / nested_exception 只有唯一公共壳
+`<cxx14/error/exception.hpp>`（内部经 `exception_ptr_ops` 分发），两个 TU 都只
+包含公共聚合头，可用 cl.exe 直接编译运行（与 `tests/integration/composite/
+cross/odr_exception_ptr_*` 的跨 TU ODR 探针互补）。
+
+| 文件 | 作用 | 包含的头 |
+| --- | --- | --- |
+| `error_exception_msvc_standalone_test.cpp` | 公共面全量语义：空值/copy/assign/swap/move(tag)/make/current/rethrow/type/nested/跨线程 | `<cxx14/error/error.hpp>` |
+| `error_exception_header_smoke.cpp` | 集成冒烟：公共别名面 + 异常传播往返 + nested 族 | `<cxx14/error/error.hpp>` |
+
+```bat
+cl /nologo /std:c++14 /EHsc /utf-8 /W4 error_exception_msvc_standalone_test.cpp
+error_exception_msvc_standalone_test.exe
+```
+
 ## 构建与运行
 
 `vcvarsall.bat x64` / `x86` 之后（源码放在任意工作目录，`inc/` 为 `src/include` 拷贝或直接 `-I src/include`）：

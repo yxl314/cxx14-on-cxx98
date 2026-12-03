@@ -63,6 +63,11 @@
 // + once_flag（GCC 源结构）；condition_variable 仅作为 __atomic_futex_unsigned
 // 无 futex 平台的内部回退使用，本文件不直接依赖 <condition_variable>。
 //
+// D11（P3）状态管理收敛：promise 值/引用/void 三形态共用 detail::_Promise_ops；
+// packaged_task 0~8 元签名共用 detail::_Packaged_task_ops；future/shared_future
+// 的引用/void 特化并回主模板，get 形态差异收进 detail::_Future_get_result /
+// _Shared_future_get_result。公开 API、sizeof/alignof、标准布局特征与异常语义不变。
+//
 // B 边界（平台层/时钟前提/单线程退化，docs/cxx14兼容说明.md §10、模拟-04 §2）：
 //   * 平台层：线程创建经 cxx14::thread（→ detail/concurrency/gthread.hpp 的
 //     pthread 后端：POSIX / MinGW winpthreads）；共享状态等待经
@@ -1681,7 +1686,66 @@ protected:
 };
 
 // ===========================================================================
-// future / shared_future（0 元/引用/void 三形态）
+// future / shared_future（值/引用/void 统一主模板 + get 形态 traits）
+// ===========================================================================
+namespace detail
+{
+// ---------------------------------------------------------------------------
+// D11：future / shared_future 的 get() 三形态（值 / 引用 / void）返回语义。
+//
+// 原实现为 future<_Res&>、future<void>、shared_future<_Res&>、shared_future<void>
+// 各写一份特化样板（构造/赋值/swap/get 基本重复）；这里把“与结果形态相关”
+// 的唯一差异（get 的返回形态）收进 traits，公开类模板只保留一份实现：
+//   * 公开 API/布局不变：future<_Res&>/future<void>/shared_future<_Res&>/
+//     shared_future<void> 仍是同样的实例化类型，sizeof/offset 与特化版一致；
+//   * __basic_future<_Res> 的状态管理（_M_state/_M_get_result/三形态的
+//     _Result<_Res> 特化）本来就是公共的，本次把外层样板也并回主模板。
+// ---------------------------------------------------------------------------
+template <typename _Res>
+struct _Future_get_result
+{
+  typedef _Res type;
+  static type _M_get(__future_base::_Result<_Res> &__r) { return __r._M_value(); }
+};
+
+template <typename _Res>
+struct _Future_get_result<_Res &>
+{
+  typedef _Res &type;
+  static type _M_get(__future_base::_Result<_Res &> &__r) { return __r._M_get(); }
+};
+
+template <>
+struct _Future_get_result<void>
+{
+  typedef void type;
+  static void _M_get(__future_base::_Result<void> &__r) { (void) __r; }
+};
+
+template <typename _Res>
+struct _Shared_future_get_result
+{
+  typedef const _Res &type;
+  static type _M_get(__future_base::_Result<_Res> &__r) { return __r._M_value(); }
+};
+
+template <typename _Res>
+struct _Shared_future_get_result<_Res &>
+{
+  typedef _Res &type;
+  static type _M_get(__future_base::_Result<_Res &> &__r) { return __r._M_get(); }
+};
+
+template <>
+struct _Shared_future_get_result<void>
+{
+  typedef void type;
+  static void _M_get(__future_base::_Result<void> &__r) { (void) __r; }
+};
+} // namespace detail
+
+// ===========================================================================
+// future / shared_future（值/引用/void 统一主模板 + detail get traits）
 // ===========================================================================
 template <typename _Res>
 class future : public __basic_future<_Res>
@@ -1726,107 +1790,13 @@ public:
     return *this;
   }
 
-  _Res get()
+  typename detail::_Future_get_result<_Res>::type get()
   {
     typename _Base_type::_Reset __reset(*this);
-    return _Base_type::_M_get_result()._M_value();
+    return detail::_Future_get_result<_Res>::_M_get(this->_M_get_result());
   }
 
   shared_future<_Res> share();
-
-  void swap(future &__other) throw() { this->_M_swap(__other); }
-};
-
-template <typename _Res>
-class future<_Res &> : public __basic_future<_Res &>
-{
-  friend class promise<_Res &>;
-  template <typename _Signature>
-  friend class packaged_task;
-
-  typedef __basic_future<_Res &> _Base_type;
-  typedef typename _Base_type::__state_type __state_type;
-
-public:
-  explicit future(const __state_type &__state) : _Base_type(__state) { }
-
-public:
-  future() throw() : _Base_type() { }
-
-  future(const tag<future> &__uf) throw() : _Base_type(__uf) { }
-
-  future &operator=(const tag<future> &__uf) throw()
-  {
-    future(cxx14::move(__uf.get())).swap(*this);
-    return *this;
-  }
-
-  future(const future &__uf) throw() : _Base_type(__uf)
-  {
-    const_cast<future &>(__uf)._M_clear_state();
-  }
-
-  future &operator=(const future &__uf) throw()
-  {
-    future __tmp(__uf);
-    this->swap(__tmp);
-    return *this;
-  }
-
-  _Res &get()
-  {
-    typename _Base_type::_Reset __reset(*this);
-    return _Base_type::_M_get_result()._M_get();
-  }
-
-  shared_future<_Res &> share();
-
-  void swap(future &__other) throw() { this->_M_swap(__other); }
-};
-
-template <>
-class future<void> : public __basic_future<void>
-{
-  friend class promise<void>;
-  template <typename _Signature>
-  friend class packaged_task;
-
-  typedef __basic_future<void> _Base_type;
-  typedef _Base_type::__state_type __state_type;
-
-public:
-  explicit future(const __state_type &__state) : _Base_type(__state) { }
-
-public:
-  future() throw() : _Base_type() { }
-
-  future(const tag<future> &__uf) throw() : _Base_type(__uf) { }
-
-  future &operator=(const tag<future> &__uf) throw()
-  {
-    future(cxx14::move(__uf.get())).swap(*this);
-    return *this;
-  }
-
-  future(const future &__uf) throw() : _Base_type(__uf)
-  {
-    const_cast<future &>(__uf)._M_clear_state();
-  }
-
-  future &operator=(const future &__uf) throw()
-  {
-    future __tmp(__uf);
-    this->swap(__tmp);
-    return *this;
-  }
-
-  void get()
-  {
-    _Base_type::_Reset __reset(*this);
-    _Base_type::_M_get_result();
-  }
-
-  shared_future<void> share();
 
   void swap(future &__other) throw() { this->_M_swap(__other); }
 };
@@ -1855,59 +1825,11 @@ public:
   }
 
   // GCC: explicit shared_future(future<_Res>&&) noexcept
-  const _Res &get() const { return _Base_type::_M_get_result()._M_value(); }
-
-  void swap(shared_future &__other) throw() { this->_M_swap(__other); }
-};
-
-template <typename _Res>
-class shared_future<_Res &> : public __basic_future<_Res &>
-{
-  typedef __basic_future<_Res &> _Base_type;
-
-public:
-  shared_future() throw() : _Base_type() { }
-
-  shared_future(const tag<future<_Res &> > &__uf) throw() : _Base_type(__uf) { }
-
-  shared_future(const shared_future &__sf) throw() : _Base_type(__sf) { }
-
-  shared_future(const tag<shared_future> &__sf) throw() : _Base_type(__sf) { }
-
-  shared_future &operator=(const tag<shared_future> &__sf) throw()
+  typename detail::_Shared_future_get_result<_Res>::type get() const
   {
-    shared_future __tmp(cxx14::move(__sf.get()));
-    this->swap(__tmp);
-    return *this;
+    return detail::_Shared_future_get_result<_Res>::_M_get(
+        this->_M_get_result());
   }
-
-  _Res &get() const { return _Base_type::_M_get_result()._M_get(); }
-
-  void swap(shared_future &__other) throw() { this->_M_swap(__other); }
-};
-
-template <>
-class shared_future<void> : public __basic_future<void>
-{
-  typedef __basic_future<void> _Base_type;
-
-public:
-  shared_future() throw() : _Base_type() { }
-
-  shared_future(const tag<future<void> > &__uf) throw() : _Base_type(__uf) { }
-
-  shared_future(const shared_future &__sf) throw() : _Base_type(__sf) { }
-
-  shared_future(const tag<shared_future> &__sf) throw() : _Base_type(__sf) { }
-
-  shared_future &operator=(const tag<shared_future> &__sf) throw()
-  {
-    shared_future __tmp(cxx14::move(__sf.get()));
-    this->swap(__tmp);
-    return *this;
-  }
-
-  void get() const { _Base_type::_M_get_result(); }
 
   void swap(shared_future &__other) throw() { this->_M_swap(__other); }
 };
@@ -1973,20 +1895,71 @@ struct _Promise_void_setter
 };
 } // namespace detail
 
+namespace detail
+{
+// ---------------------------------------------------------------------------
+// D11：promise 三形态（值/引用/void）共用的“与结果形态无关”的状态管理。
+//
+// 无数据 CRTP 基类：共享状态（_M_future）与结果存储（_M_storage）仍由派生类
+// 声明，公开类布局 / 标准布局特征 / sizeof 不变；三个 promise 特化只保留
+// 形态相关部分（默认构造、tag 移动构造、析构转发、get_future、
+// set_value/set_exception），其余检查/交换/tag 赋值/析构中断语义只有一份。
+//
+// 异常安全：与 GCC 原文一致——_M_check_state 在状态已失效时抛
+// future_error(broken_promise)；_M_break_promise 只在析构路径调用且不抛。
+// ---------------------------------------------------------------------------
+template <typename _Derived, typename _State_ptr, typename _Storage_ptr>
+class _Promise_ops
+{
+protected:
+  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const throw()
+  { return static_cast<const _Derived &>(*this); }
+
+  void _M_check_state() const
+  { __future_base::_State_base::_S_check(_M_self()._M_future); }
+
+  // GCC promise::~promise：共享状态还有其它持有者（future 尚未取走）时，
+  // 把尚未就绪的结果标记为 broken_promise。由派生类析构函数转发调用
+  // （此时派生类成员仍存活，不能放进基类析构）。
+  void _M_break_promise() throw()
+  {
+    if (static_cast<bool>(_M_self()._M_future)
+        && _M_self()._M_future.use_count() != 1)
+      _M_self()._M_future->_M_break_promise(_M_self()._M_storage);
+  }
+
+public:
+  _Derived &operator=(const tag<_Derived> &__rhs) throw()
+  {
+    _Derived __tmp(cxx14::move(__rhs.get()));
+    _M_self().swap(__tmp);
+    return _M_self();
+  }
+
+  void swap(_Derived &__rhs) throw()
+  {
+    _M_self()._M_future.swap(__rhs._M_future);
+    _M_self()._M_storage.swap(__rhs._M_storage);
+  }
+};
+} // namespace detail
+
 template <typename _Res>
 class promise
+    : public detail::_Promise_ops<promise<_Res>,
+          shared_ptr<__future_base::_State_base>,
+          shared_ptr<__future_base::_Result<_Res> > >
 {
   typedef __future_base::_State_base _State;
   typedef __future_base::_Result<_Res> _Res_type;
   typedef shared_ptr<_Res_type> _Ptr_type;
+  typedef detail::_Promise_ops<promise, shared_ptr<_State>, _Ptr_type> _Ops;
+  template <typename, typename, typename>
+  friend class detail::_Promise_ops;
 
   shared_ptr<_State> _M_future;
   _Ptr_type _M_storage;
-
-  void _M_check_state() const
-  {
-    _State::_S_check(_M_future);
-  }
 
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
@@ -2001,33 +1974,17 @@ private:
   promise(const promise &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~promise()
-  {
-    // cxx14 适配：shared_ptr::unique() 属 D 类（C++17 废弃 / C++20 移除），
-    // 本库删除该成员后语义等价改写为 use_count() == 1（见
-    // src/include/cxx14/smart_ptr/shared_ptr_base.hpp 的 D 类删除说明）。
-    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
-      _M_future->_M_break_promise(_M_storage);
-  }
-
-  promise &operator=(const tag<promise> &__rhs) throw()
-  {
-    promise(cxx14::move(__rhs.get())).swap(*this);
-    return *this;
-  }
-
-  void swap(promise &__rhs) throw()
-  {
-    _M_future.swap(__rhs._M_future);
-    _M_storage.swap(__rhs._M_storage);
-  }
+  { this->_M_break_promise(); }
 
   future<_Res> get_future() { return future<_Res>(_M_future); }
 
   void set_value(const _Res &__r)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_value_setter<_Res, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_value = &__r;
@@ -2036,7 +1993,7 @@ public:
 
   void set_value(const tag<_Res> &__r)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_tag_setter<_Res, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_value = &__r;
@@ -2045,7 +2002,7 @@ public:
 
   void set_exception(exception_ptr __p)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_exception_setter<_Res, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_error = &__p;
@@ -2062,15 +2019,19 @@ inline void swap(promise<_Res> &__x, promise<_Res> &__y) throw()
 
 template <typename _Res>
 class promise<_Res &>
+    : public detail::_Promise_ops<promise<_Res &>,
+          shared_ptr<__future_base::_State_base>,
+          shared_ptr<__future_base::_Result<_Res &> > >
 {
   typedef __future_base::_State_base _State;
   typedef __future_base::_Result<_Res &> _Res_type;
   typedef shared_ptr<_Res_type> _Ptr_type;
+  typedef detail::_Promise_ops<promise, shared_ptr<_State>, _Ptr_type> _Ops;
+  template <typename, typename, typename>
+  friend class detail::_Promise_ops;
 
   shared_ptr<_State> _M_future;
   _Ptr_type _M_storage;
-
-  void _M_check_state() const { _State::_S_check(_M_future); }
 
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
@@ -2085,30 +2046,16 @@ private:
   promise(const promise &);
 
 public:
+  using _Ops::operator=;
 
   ~promise()
-  {
-    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
-      _M_future->_M_break_promise(_M_storage);
-  }
-
-  promise &operator=(const tag<promise> &__rhs) throw()
-  {
-    promise(cxx14::move(__rhs.get())).swap(*this);
-    return *this;
-  }
-
-  void swap(promise &__rhs) throw()
-  {
-    _M_future.swap(__rhs._M_future);
-    _M_storage.swap(__rhs._M_storage);
-  }
+  { this->_M_break_promise(); }
 
   future<_Res &> get_future() { return future<_Res &>(_M_future); }
 
   void set_value(_Res &__r)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_ref_setter<_Res, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_value = &__r;
@@ -2117,7 +2064,7 @@ public:
 
   void set_exception(exception_ptr __p)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_exception_setter<_Res, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_error = &__p;
@@ -2134,15 +2081,19 @@ inline void swap(promise<_Res &> &__x, promise<_Res &> &__y) throw()
 
 template <>
 class promise<void>
+    : public detail::_Promise_ops<promise<void>,
+          shared_ptr<__future_base::_State_base>,
+          shared_ptr<__future_base::_Result<void> > >
 {
   typedef __future_base::_State_base _State;
   typedef __future_base::_Result<void> _Res_type;
   typedef shared_ptr<_Res_type> _Ptr_type;
+  typedef detail::_Promise_ops<promise, shared_ptr<_State>, _Ptr_type> _Ops;
+  template <typename, typename, typename>
+  friend class detail::_Promise_ops;
 
   shared_ptr<_State> _M_future;
   _Ptr_type _M_storage;
-
-  void _M_check_state() const { _State::_S_check(_M_future); }
 
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
@@ -2157,30 +2108,16 @@ private:
   promise(const promise &);
 
 public:
+  using _Ops::operator=;
 
   ~promise()
-  {
-    if (static_cast<bool>(_M_future) && _M_future.use_count() != 1)
-      _M_future->_M_break_promise(_M_storage);
-  }
-
-  promise &operator=(const tag<promise> &__rhs) throw()
-  {
-    promise(cxx14::move(__rhs.get())).swap(*this);
-    return *this;
-  }
-
-  void swap(promise &__rhs) throw()
-  {
-    _M_future.swap(__rhs._M_future);
-    _M_storage.swap(__rhs._M_storage);
-  }
+  { this->_M_break_promise(); }
 
   future<void> get_future() { return future<void>(_M_future); }
 
   void set_value()
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_void_setter<void, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     _M_future->_M_set_result(__set);
@@ -2188,7 +2125,7 @@ public:
 
   void set_exception(exception_ptr __p)
   {
-    _M_check_state();
+    this->_M_check_state();
     detail::_Promise_exception_setter<void, _Ptr_type> __set;
     __set._M_storage = &_M_storage;
     __set._M_error = &__p;
@@ -2206,11 +2143,85 @@ inline void swap(promise<void> &__x, promise<void> &__y) throw()
 // GCC 6.4 <future> L1473-1588：packaged_task（0~8 元定长）
 // ===========================================================================
 
+namespace detail
+{
+// ---------------------------------------------------------------------------
+// D11：packaged_task 的“与结果类型/调用元数无关”的状态管理（0~8 元签名共用）。
+//
+// 无数据 CRTP 基类：shared_ptr 状态仍在派生类中声明，公开类布局 / 标准布局
+// 特征 / sizeof 不变；派生类只保留 typedef、默认/可调用/tag 移动构造、
+// 析构转发与 operator()(args) 执行，其余（tag 赋值、swap、valid、get_future、
+// reset、析构中断）只有一份实现。
+//
+// 异常安全与 GCC 原文一致：_M_check 在状态失效时抛 future_error；
+// 析构中断只在析构路径调用且不抛；reset 先取旧状态（临时对象析构时按
+// use_count 决定是否中断），保持原实现的两阶段顺序。
+// ---------------------------------------------------------------------------
+template <typename _Derived, typename _Res, typename _Task_state_base>
+class _Packaged_task_ops
+{
+protected:
+  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const throw()
+  { return static_cast<const _Derived &>(*this); }
+
+  void _M_check() const
+  { __future_base::_State_base::_S_check(_M_self()._M_state); }
+
+  // 析构语义：还有其它持有者（future 尚未取走）时标记 broken_promise。
+  // 由派生类析构函数转发调用（派生成员此时仍存活）。
+  void _M_break_promise() throw()
+  {
+    if (static_cast<bool>(_M_self()._M_state)
+        && _M_self()._M_state.use_count() != 1)
+      _M_self()._M_state->_M_break_promise(_M_self()._M_state->_M_result);
+  }
+
+public:
+  _Derived &operator=(const tag<_Derived> &__t) throw()
+  {
+    _Derived __tmp(cxx14::move(__t.get()));
+    _M_self().swap(__tmp);
+    return _M_self();
+  }
+
+  void swap(_Derived &__t) throw()
+  { _M_self()._M_state.swap(__t._M_state); }
+
+  bool valid() const throw() { return static_cast<bool>(_M_self()._M_state); }
+
+  future<_Res> get_future()
+  {
+    _M_check();
+    return future<_Res>(
+        shared_ptr<__future_base::_State_base>(_M_self()._M_state));
+  }
+
+  void reset()
+  {
+    _M_check();
+    _Derived __tmp;
+    __tmp._M_state = _M_self()._M_state;
+    _M_self()._M_state = _M_self()._M_state->_M_reset();
+  }
+};
+} // namespace detail
+
+// ===========================================================================
+// GCC 6.4 <future> L1473-1588：packaged_task（0~8 元定长，状态管理见
+// detail::_Packaged_task_ops；公开 API/布局不变）
+// ===========================================================================
+
 template <typename _Res>
 class packaged_task<_Res()>
+    : public detail::_Packaged_task_ops<packaged_task<_Res()>, _Res,
+          __future_base::_Task_state_base<_Res()> >
 {
   typedef __future_base::_Task_state_base<_Res()> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2232,44 +2243,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    // cxx14 适配：同上（shared_ptr::unique() 删除后的等价改写）。
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()()
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run();
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2282,9 +2265,14 @@ inline void swap(packaged_task<_Res()> &__x,
 
 template <typename _Res, typename _A0>
 class packaged_task<_Res(_A0)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2306,43 +2294,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2355,9 +2316,14 @@ inline void swap(packaged_task<_Res(_A0)> &__x,
 
 template <typename _Res, typename _A0, typename _A1>
 class packaged_task<_Res(_A0, _A1)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2379,43 +2345,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2428,9 +2367,14 @@ inline void swap(packaged_task<_Res(_A0, _A1)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2>
 class packaged_task<_Res(_A0, _A1, _A2)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2452,43 +2396,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2501,9 +2418,14 @@ inline void swap(packaged_task<_Res(_A0, _A1, _A2)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
 class packaged_task<_Res(_A0, _A1, _A2, _A3)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2, _A3)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2525,43 +2447,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2, __a3);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2574,9 +2469,14 @@ inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2598,43 +2498,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2647,9 +2520,14 @@ inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2671,43 +2549,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2720,9 +2571,14 @@ inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2744,43 +2600,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2793,9 +2622,14 @@ inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__x,
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
+    : public detail::_Packaged_task_ops<packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>, _Res,
+          __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> >
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> _Task_state_base;
+  typedef detail::_Packaged_task_ops<packaged_task, _Res, _Task_state_base> _Ops;
   template <typename> friend class future;
+  template <typename, typename, typename>
+  friend class detail::_Packaged_task_ops;
 
   shared_ptr<_Task_state_base> _M_state;
 
@@ -2817,43 +2651,16 @@ private:
   packaged_task(const packaged_task &);
 
 public:
+  // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
+  using _Ops::operator=;
 
   ~packaged_task()
-  {
-    if (static_cast<bool>(_M_state) && _M_state.use_count() != 1)
-      _M_state->_M_break_promise(_M_state->_M_result);
-  }
-
-  packaged_task &operator=(const tag<packaged_task> &__t) throw()
-  {
-    packaged_task(cxx14::move(__t.get())).swap(*this);
-    return *this;
-  }
-
-  // GCC: packaged_task& operator=(const packaged_task&) = delete;
-
-  void swap(packaged_task &__t) throw() { _M_state.swap(__t._M_state); }
-
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
-
-  future<_Res> get_future()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    return future<_Res>(_M_state);
-  }
+  { this->_M_break_promise(); }
 
   void operator()(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
   {
-    __future_base::_State_base::_S_check(_M_state);
+    this->_M_check();
     _M_state->_M_run(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
-  }
-
-  void reset()
-  {
-    __future_base::_State_base::_S_check(_M_state);
-    packaged_task __tmp;
-    __tmp._M_state = _M_state;
-    _M_state = _M_state->_M_reset();
   }
 };
 
@@ -2890,17 +2697,6 @@ template <typename _Res>
 shared_future<_Res> future<_Res>::share()
 {
   return shared_future<_Res>(cxx14::move(*this));
-}
-
-template <typename _Res>
-shared_future<_Res &> future<_Res &>::share()
-{
-  return shared_future<_Res &>(cxx14::move(*this));
-}
-
-inline shared_future<void> future<void>::share()
-{
-  return shared_future<void>(cxx14::move(*this));
 }
 
 template <typename _Fn>

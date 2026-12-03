@@ -8,10 +8,10 @@
 //
 // 分层边界（重要）
 //   1) 本头只声明「ABI 操作原语接口」+ 按 platform_id 的**操作分发**；
-//      **不定义 exception_ptr 的存储/布局**。cxx14::exception_ptr 的公开
-//      布局/ABI 由业务头 <cxx14/error/exception.hpp>（Itanium 路径）与 ABI
-//      后端 abi/msvc.hpp（MSVC 路径）定义，P4b 前后保持不变（Itanium:
-//      单 void* 成员；MSVC: 单个 std::exception_ptr 成员 = 2 指针）。
+//      **不定义 exception_ptr 的存储/布局**。唯一的公开 exception_ptr /
+//      nested_exception 壳在业务头 <cxx14/error/exception.hpp>，其内部存储
+//      使用 ABI 后端提供的 `exception_ptr_abi_storage` 适配类型（Itanium:
+//      单 void*；MSVC: 宿主 std::exception_ptr），公开布局/ABI 保持不变。
 //   2) 操作实现（ABI 原语）落在 detail/platform/abi/ 后端：
 //        abi/eh.hpp      按归一化宏选 Itanium EH / MSVC EH（含兼容宏）
 //        abi/itanium.hpp Itanium ABI 布局/符号/宿主 C++11 ABI 入口 + 原语
@@ -24,9 +24,9 @@
 //      三个特化都转发给**当前构建选中的 ABI 后端**提供的原语，保证
 //      platform_id × ABI 的组合都正确，同时保留方案要求的按 ID 特化面
 //      （将来若某 OS 后端需要额外操作，可在对应特化里覆盖）。
-//   4) 存储契约 storage：指向公开 exception_ptr 的 ABI 存储单元——
-//        Itanium 后端：exception_ptr 对象地址（单 void* 成员，成员在偏移 0）；
-//        MSVC 后端：内部 std::exception_ptr 成员的地址。
+//   4) 存储契约 storage：指向公开壳的 `exception_ptr_abi_storage` 对象地址——
+//        Itanium 后端：单 void* 存储（对象地址 == 存储地址）；
+//        MSVC 后端：宿主 std::exception_ptr 存储（vcruntime 的 void* 形参 ABI）。
 //      本头不解释存储内容，只透传给 ABI 原语；只有 ABI 后端知道怎么读。
 //
 // 约束（方案 §规则）：select/ 不出现原始平台宏、平台系统头、裸属性；
@@ -50,16 +50,17 @@ namespace platform
  * include platform.hpp，互相 include 会形成逻辑分层倒挂）。正常使用路径：
  *
  *   error/exception.hpp
- *     → <cxx14/detail/platform/abi/eh.hpp>（P6b 前为 detail/exception/abi.hpp）
+ *     → <cxx14/detail/platform/abi/eh.hpp>（按 ABI 只 include 一个后端）
  *       → detail/platform/abi/eh.hpp（选 ABI）
  *         → abi/itanium.hpp 或 abi/msvc.hpp（定义本接口 + ABI 布局/符号）
  *
- * 三个后端各自实现的语义见 abi/ 下各后端头的「exception_ptr ABI 原语」一节；
- * 两个 ABI 的公开类只依赖本接口，不依赖对方布局。
+ * 两个 ABI 后端各自实现的语义见 abi/ 下各后端头的「exception_ptr ABI
+ * 原语」一节；唯一公开壳只依赖本接口，不依赖具体 ABI 布局。
  * ------------------------------------------------------------------------- */
 void exception_ptr_abi_create(void *__storage) throw();
 void exception_ptr_abi_copy(void *__dst, const void *__src) throw();
 void exception_ptr_abi_assign(void *__dst, const void *__src) throw();
+void exception_ptr_abi_move(void *__dst, const void *__src) throw();
 void exception_ptr_abi_destroy(void *__storage) throw();
 void exception_ptr_abi_swap(void *__lhs, void *__rhs) throw();
 bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw();
@@ -72,8 +73,9 @@ const void *exception_ptr_abi_type(const void *__storage) throw();
  * 二、exception_ptr_ops<platform_id>（方案 §4）
  *
  * 三个特化当前都转发到同一套「当前 ABI 原语」（理由见文件头第 3 条）。
- * 只做操作分发：不定义存储、不改变公开布局/ABI、不带运行时开销
- * （全部 inline 静态成员，正常优化下与直接调用等价）。
+ * 操作集：create/copy/assign/move/destroy/swap/equal/to_bool/current/
+ * rethrow/type。只做操作分发：不定义存储、不改变公开布局/ABI、不带运行时
+ * 开销（全部 inline 静态成员，正常优化下与直接调用等价）。
  * ------------------------------------------------------------------------- */
 
 /* 操作实现的公共转发体：当前 ABI 后端原语。
@@ -89,6 +91,9 @@ struct exception_ptr_ops_abi_forward
 
   static void assign(void *__dst, const void *__src) throw()
   { exception_ptr_abi_assign(__dst, __src); }
+
+  static void move(void *__dst, const void *__src) throw()
+  { exception_ptr_abi_move(__dst, __src); }
 
   static void destroy(void *__storage) throw()
   { exception_ptr_abi_destroy(__storage); }
