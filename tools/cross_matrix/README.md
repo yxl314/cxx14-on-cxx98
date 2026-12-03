@@ -135,9 +135,11 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
 ## 6. 已知边界（最终矩阵前需确认）
 
 - P28 排除清单已固化：`tools/cross_matrix/matrix_plan.json` 的 `excluded` 共 **20 组**
-  （Win11 clang32×4、macOS clang32/gcc32×8、honor gcc32/clang32×8）。未提供 `--exclude`
-  时驱动只按组表执行，`--dry-run` 会把“组表未列”的客观不存在组合单独报出；最终矩阵应把它们
-  作为排除项记录、不伪造 UNSUPPORTED（可用 `--exclude` 传入 `host|label|opt|reason` 清单）。
+  （Win11 clang32×4、macOS clang32/gcc32×8、honor gcc32/clang32×8）。这 20 组是**组表未声明
+  的客观不存在组合**：驱动组表本身不列它们，`--dry-run` 以“组表未列 20”报出，不执行、不生成
+  假结果、不伪造 UNSUPPORTED；最终矩阵以 `matrix_plan.json` 的 `excluded` 为排除口径权威清单。
+  `--exclude host|label|opt|reason` 只作用于**组表内**组合（用于“工具链存在但预检失败”的组合），
+  对结构性不存在的 20 组不适用。
 - honor 设备（P28/P53 已确认）：ssh 目标 `honor@192.168.5.30`（**密码登录**，
   执行前需配置免密 key 或等价封装；默认 `BatchMode=yes` 直连会 `Permission denied`）；
   远端根 `/tmp/cxx14-p7-matrix`（仅 /tmp，不写仓库）；`python3` 3.12.3、`cmake` 3.28.3、

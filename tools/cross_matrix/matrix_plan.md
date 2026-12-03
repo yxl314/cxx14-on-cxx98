@@ -1,6 +1,6 @@
 # 全设备有效矩阵执行清单（task-26 可直接执行）
 
-> 基线：`main = 20bfe13`（本清单已按 P37 执行器同步；P41 修复已合入）。
+> 基线：`main = 7f1853b`（P41 修复与 P44/P49/P53 工具/计数更新后；本清单已按当前执行器同步）。
 > 执行器：`tools/cross_matrix/drive_matrix.sh` 在目标机统一用 `run_group.py` 逐组**单进程编译 + 串行运行**；**不使用 CMake/ctest**（老系统无 CMake；新系统同口径）。
 > 校验器：`python3 tools/cross_matrix/validate_matrix_plan.py`（dry-run，不构建/不跑测试）。
 
@@ -225,6 +225,8 @@ cd $REPO && tools/msvc/run_matrix.sh --arch x86 --out tools/msvc/out/task26-x86
 ```
 
 ## 5. 排除清单（20，客观不存在，不补造/不算失败）
+
+> 这 20 组不在 `drive_matrix.sh` 组表内（aarch64/win clang32/mac 32 位），因此 `--exclude` 不适用；本清单的 `excluded` 是排除口径权威来源，dry-run 以“组表未列 20”报出。
 
 | 设备 | 编译器 | 位宽 | 优化档 | 排除原因 |
 |---|---|---|---|---|

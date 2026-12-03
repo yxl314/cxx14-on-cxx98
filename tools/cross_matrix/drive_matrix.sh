@@ -370,7 +370,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
     echo "-- [$h] style=$(host_style "$h") root=$(host_root "$h") python=$(host_py "$h") combos=$n"
     sed 's/^/     combo: /' "$PLAN_DIR/$h.tsv"
   done
-  echo "== dry-run：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项须写入 P28 排除清单，不在执行器伪造 UNSUPPORTED）"
+  echo "== dry-run：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项=组表未声明的结构性排除，口径见 matrix_plan.json；不在执行器伪造 UNSUPPORTED）"
   first=$(echo "$HOSTS" | awk '{print $1}')
   echo "== dry-run：$first 将执行的脚本（不执行）"
   echo "----- $first -----"
@@ -456,7 +456,7 @@ for h in $HOSTS; do
 done
 
 echo "== 结果目录：$RESULTS"
-echo "== 组合口径：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted"
+echo "== 组合口径：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项=组表未声明的结构性排除，见 matrix_plan.json）"
 echo "== 排除清单：$EXCLUSIONS_TSV（$excluded 项）"
 echo "== 串行证据：$SERIAL_LOG 与各 <host>.log 内 LOCK-*/GROUP-START/GROUP-END 时间戳"
 cat "$SUMMARY"
