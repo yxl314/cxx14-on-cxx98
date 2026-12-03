@@ -119,6 +119,20 @@ python3 docs/evidence/public_contract_abi_layout.py --repo . \
 - [`api_guard_windows_host_current_main.env.log`](api_guard_windows_host_current_main.env.log)：
   Windows/PowerShell/Python/clang-query 环境、同步 tar hash、wrapper 命令/rc。
 
+## MSVC / clang-cl 真实编译 Windows 平台头（task-125）
+
+- [`msvc_atomic_windows_compile.md`](msvc_atomic_windows_compile.md)：基线
+  `main=7471d7a`；真实 MSVC 19.51 x64 与 clang-cl 23.1.5 单独编译 4 头，
+  `/utf-8` 下全部 rc=0/0 告警，`msvc_atomic` 的 `_MSC_VER` 分支真实命中；
+- [`msvc_atomic_windows_compile.stdout.log`](msvc_atomic_windows_compile.stdout.log)：
+  正式日志（4 头 × 2 编译器）；
+- [`msvc_atomic_windows_compile.env.log`](msvc_atomic_windows_compile.env.log)：
+  真实编译器版本/路径/tar hash/对象列表；
+- [`msvc_atomic_windows_compile.no_utf8_all_headers.log`](msvc_atomic_windows_compile.no_utf8_all_headers.log)：
+  无 `/utf-8` 的编码诊断错误（保留，非库缺陷）；
+- [`msvc_atomic_windows_compile.cxx98_flag_attempt.stderr.log`](msvc_atomic_windows_compile.cxx98_flag_attempt.stderr.log)：
+  clang-cl 不支持 `-std=c++98/-pedantic` 的驱动告警。
+
 ## 复现
 
 ### 1. 纯合成 selftest（无需 Windows 主机/头）
@@ -173,3 +187,10 @@ python3 src/tools/api_guard.py \
 # 依赖在桌面解包（见 md 第 1 节），不写 /tmp
 CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wpx/桌面/tmp/r113-deps/mingw/usr/bin/x86_64-w64-mingw32-g++-posix CXX14_MINGW_FLAGS="..." python3 src/tools/probe_std_deps.py --repo . --link-check --hostile
 ```
+## 最终矩阵设备与工具链预检（task-122）
+
+- [`final_matrix_preflight.md`](final_matrix_preflight.md)：7 台设备（ubuntu26/22/16、centos6、
+  win11、macOS、honor）可达性/OS/架构/核数/gcc+clang/32 位 multilib/python3/CMake 只读实测，
+  矩阵清单 112/92/20/2 核对（`validate_matrix_plan.py` 4873 项 PASS、`drive_matrix.sh --dry-run`
+  理论 112/有效 92/未列 20、MSVC 单列 2），20 组排除依据与未验证/风险清单；
+- 口径：只做 `--version`/`--dry-run`/只读探测，未编译、未跑测试/矩阵，未写 `/tmp`。

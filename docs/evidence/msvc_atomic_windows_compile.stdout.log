@@ -1,0 +1,36 @@
+**********************************************************************
+** Visual Studio 2026 Developer Command Prompt v18.11.2
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+== CL_VERSION ==
+Microsoft (R) C/C++ Optimizing Compiler Version 19.51.36260 for x64
+CL_VERSION_RC=0
+== CLANGCL_VERSION ==
+clang version 23.1.5 (https://github.com/msys2/MINGW-packages efc96badda99c076509ef01986c673d1cd30f725)
+Target: x86_64-pc-windows-msvc
+Thread model: posix
+InstalledDir: D:/Program Files/msys2/mingw64/bin
+CLANGCL_VERSION_RC=0
+== MSVC_UTF8_ATOMIC ==
+tu_msvc_atomic.cpp
+R125_MSVC_ATOMIC_BRANCH_ACTIVE
+MSVC_UTF8_ATOMIC_RC=0
+== MSVC_UTF8_CLOCK ==
+tu_win32_clock.cpp
+MSVC_UTF8_CLOCK_RC=0
+== MSVC_UTF8_GTHREAD ==
+tu_win32_gthread.cpp
+MSVC_UTF8_GTHREAD_RC=0
+== MSVC_UTF8_WAIT_ADDRESS ==
+tu_win32_wait_address.cpp
+MSVC_UTF8_WAIT_ADDRESS_RC=0
+== CLANGCL_UTF8_ATOMIC ==
+CLANGCL_UTF8_ATOMIC_RC=0
+== CLANGCL_UTF8_CLOCK ==
+CLANGCL_UTF8_CLOCK_RC=0
+== CLANGCL_UTF8_GTHREAD ==
+CLANGCL_UTF8_GTHREAD_RC=0
+== CLANGCL_UTF8_WAIT_ADDRESS ==
+CLANGCL_UTF8_WAIT_ADDRESS_RC=0
+R125_FORMAL_FAIL=0
