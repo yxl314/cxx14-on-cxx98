@@ -63,6 +63,27 @@ python3 docs/evidence/32bit_api_semantics_smoke.py --repo . \
 # 期望 rc=0；"all 32-bit API semantics smoke passed (5 TUs x 2 compilers)"
 ```
 
+## 64 位公开 API 语义冒烟（task-118）
+
+- [`64bit_api_semantics_smoke.md`](64bit_api_semantics_smoke.md)：报告（复用
+  task-115 的 5 个 TU：atomic / shared_ptr / vector/deque/map/unordered_map /
+  thread+mutex+condvar / chrono，宿主默认 64 位目标）；
+- [`64bit_api_semantics_smoke.log`](64bit_api_semantics_smoke.log)：10/10 构建、
+  10/10 ELF64、10/10 运行 rc=0 的完整输出；
+- [`64bit_api_semantics_smoke.json`](64bit_api_semantics_smoke.json)：逐 TU
+  compiler/link_rc/ELF 类型/run_rc/命令明细；
+- [`64bit_api_semantics_smoke.py`](64bit_api_semantics_smoke.py)：可复现脚本
+  （`--workdir` 可指定非 tmpfs 工作目录）；
+- 源码 TU 复用 [`fixtures/32bit_api_smoke/`](fixtures/32bit_api_smoke/)。
+
+```bash
+python3 docs/evidence/64bit_api_semantics_smoke.py --repo . \
+    --workdir "$HOME/tmp/cxx14-64bit-api" \
+    --json docs/evidence/64bit_api_semantics_smoke.json \
+    --log docs/evidence/64bit_api_semantics_smoke.log
+# 期望 rc=0；"all 64-bit API semantics smoke passed (5 TUs x 2 compilers)"
+```
+
 ## Windows 主机 api_guard 真实验证（task-119）
 
 - [`api_guard_windows_host.md`](api_guard_windows_host.md)：Windows 主机

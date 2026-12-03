@@ -16,9 +16,13 @@ Linux 汇总。
 `src/tests/msvc/README.md`）。
 
 当前基线结果**不要引用** [BASELINE.md](BASELINE.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
-本矩阵当前只跑 **84 个公开模块测试 × x64/x86**，当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
-当前 84 计数口径与 harness 自测见 `docs/msvc_preflight.md`，最近一次真实 MSVC 过滤矩阵结果见
-`docs/msvc_allocator_verify.md`（过滤矩阵，不是全量）。历史 78/80 时期结果（含失败）只能作为历史证据，不能当通过。
+本矩阵当前 staged **86 个公开 C++98 运行时用例 × x64/x86**（native 76 + win32-emulation 10；7 个
+`*_cxx14_diff` 差分用例不进本矩阵），当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
+`CANONICAL_TESTS=86` 与当前 staged 数一致（emulation 的 PASS 单列、不计入 `public_matrix_pass`）。
+注意 CMake/CTest 口径是 **93 个公开目标**（native 83 + win32-emulation 10，多出的 7 个 native 是
+C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用。历史计数口径见
+`docs/msvc_preflight.md`（历史文档）；最近一次真实 MSVC 过滤矩阵结果见
+`docs/msvc_allocator_verify.md`（过滤矩阵，不是全量）。历史 78/80 时期结果只能作为历史证据，不能当通过。
 
 ## 目录内容
 
@@ -28,7 +32,7 @@ Linux 汇总。
 | `_run_exe.bat` | `run_one.bat` 的内部辅助：后台启动一个 exe、写 rc 文件、清 “running” 标记 |
 | `run_matrix.sh` | Linux 侧编排：ssh 同步源码 → x64/x86 依次跑 `run_one.bat` → 拉回结果 → 调 `analyze.py` |
 | `analyze.py` | 解码日志（UTF-8，GB18030 兜底）、合并两架构结果、统计 top 错误、复制失败日志 |
-| `BASELINE.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 84 测试结果以矩阵新跑为准 |
+| `BASELINE.md` | **历史 78/80 测试快照证据（非当前基线、不提供豁免）**；当前 86 测试结果以矩阵新跑为准 |
 | `baseline/` | 历史快照原始证据（build/run 结果表、summary、top_errors、逐测试首错；非当前基线） |
 | `out/` | 每次运行的本地结果目录（`.gitignore` 忽略，不入库） |
 
@@ -56,7 +60,7 @@ Linux 汇总。
 
 ```bash
 cd <repo-root>
-tools/msvc/run_matrix.sh                         # x64 + x86 公开模块 84 测试（默认 300s/测试超时）
+tools/msvc/run_matrix.sh                         # x64 + x86 公开模块 86 测试（native 76 + emulation 10；默认 300s/测试超时）
 tools/msvc/run_matrix.sh --arch x64              # 只跑一个架构
 tools/msvc/run_matrix.sh --arch x86
 tools/msvc/run_matrix.sh --filter '^smoke$'      # 只跑文件名匹配 ^smoke$ 的测试（自检/调试用）
@@ -135,12 +139,12 @@ native/win32-emulation 分列计数与 `public_matrix_pass`），防止“结果
   `cxx14_test_uses_win32_emulation()` 同一规则，不是 allowlist、不跳过任何用例）；
   `run_one.bat` 只对 `win32-emulation` TU 加兼容层 include 路径，库 TU 永远不加。
 - **只扫 `src/tests/*.cpp`**：与 `src/CMakeLists.txt` 的 `file(GLOB tests/unit|integration/*_test.cpp)`
-  口径一致，84 个测试（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`）。
+  口径一致，86 个公开 C++98 运行时用例（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`；native 76 + win32-emulation 10）。
 - **测试是独立 main**（不依赖 gtest），rc=0 视为通过；负向测试等不属于本矩阵。
 
 ## harness 自检（`--selftest`）
 
-真实库代码当前状态以 `tools/msvc/run_matrix.sh --strict` 的 84 测试新跑结果为准（BASELINE.md 只是历史证据，不能用来说明当前是否可编译）；自检用的是**合成树**（桩
+真实库代码当前状态以 `tools/msvc/run_matrix.sh --strict` 的 86 测试新跑结果为准（BASELINE.md 只是历史证据，不能用来说明当前是否可编译）；自检用的是**合成树**（桩
 `libs.cpp` + `hello_pass` / `hello_rc3` / `hello_hang` 三个小测试）跑完整
 “编译→链接→运行→超时杀进程”链路：
 
@@ -163,7 +167,7 @@ tools/msvc/run_matrix.sh --selftest
 另外用 `dumpbin /headers` 人工复核过自检产物：x64 exe machine=8664，x86 exe
 machine=14C 且 “32 bit word machine”。
 
-公开模块 84 测试矩阵本身也在 x64/x86 各自产出了完整结果文件（85 行 build 结果、
+历史 84 测试口径下，公开模块矩阵也在 x64/x86 各自产出过完整结果文件（85 行 build 结果、
 run_results、summary、top_errors、failed_logs），`consistency=ok`。
 
 ## 手工在 Windows 上直接调用
@@ -187,7 +191,7 @@ call tools\msvc\run_one.bat x86 src out 300
 - MSVC 默认错误数超过 100 时会 `fatal error C1003` 停止；这类 TU 的真实错误数
   可能被截断，基线统计中已注明。
 - 并发/线程相关测试在历史 78 测试基线下未适配（见 BASELINE 历史记录）；当前
-  84 测试矩阵已包含这些用例（不再有 WIN32 跳过），其中直接 include POSIX 头的
+  86 测试矩阵已包含这些用例（不再有 WIN32 跳过），其中直接 include POSIX 头的
   用例按 `win32-emulation` 单列，**结果以新跑矩阵为准**，历史失败不算通过、
   也不构成豁免。
 

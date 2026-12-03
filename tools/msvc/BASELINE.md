@@ -2,10 +2,11 @@
 
 > **历史证据，非当前基线、非豁免依据**：本文记录历史提交 `dae52bd` 的 **78 测试扁平布局快照**，
 > 以及后续 80 测试时期的实测记录（§9/§10）。这些数字只作历史对照：
-> - **当前 MSVC harness 只跑 84 个公开模块测试 × x64/x86**（见 [README.md](README.md)）；当前结果必须用
+> - **当前 MSVC harness 的公开用例计数以 [README.md](README.md) 与 `run_matrix.sh` 的 `CANONICAL_TESTS=86` 为准**
+>   （当前树 staged 86 = native 76 + win32-emulation 10）；当前结果必须用
 >   `tools/msvc/run_matrix.sh --strict` 重新实测，不得引用本文旧数字当作当前结果。
 >   最近的真实 MSVC 结果引用：`docs/msvc_allocator_verify.md`（P41 后过滤矩阵真实结果，非全量）、
->   `docs/msvc_preflight.md`（84 计数口径与 harness 自测历史）。
+>   `docs/msvc_preflight.md`（历史计数口径与 harness 自测历史，当前值以 README 为准）。
 > - 历史失败（78 测试时 5/78 编译、0 运行；80 测试时期 §9 71/80、§10 80/80）**均不代表当前状态**，
 >   也不构成“已通过/可放行/豁免”依据。
 > - `baseline/` 只是历史快照原始证据；当前门禁与验收不以本文为准。
@@ -185,7 +186,7 @@ warning 仅 12 行（两架构）：C4003 ×10、C4180 ×2，与本基线结论�
 ## 7. 如何复现 / 判断进展
 
 ```bash
-# 历史基线复现（x64+x86，78 测试；当前矩阵为 84，见 README）
+# 历史基线复现（x64+x86，78 测试；当前矩阵为 86，见 README）
 tools/msvc/run_matrix.sh --label <label>
 
 # 只看编译/链接/运行计数
@@ -195,7 +196,7 @@ cat tools/msvc/out/<时间戳>/summary
 tools/msvc/run_matrix.sh --strict
 ```
 
-历史 78 测试时期关注 `summary` 的 `compile_pass`（历史目标 78；当前矩阵为 84）、`libs_compile_rc`（到 0）、
+历史 78 测试时期关注 `summary` 的 `compile_pass`（历史目标 78；当前矩阵为 86）、`libs_compile_rc`（到 0）、
 `link_ok`、`run_pass`；`LINK_SKIP` 永远不算通过。
 
 ## 8. 注意事项
@@ -209,7 +210,7 @@ tools/msvc/run_matrix.sh --strict
 
 ## 9. 历史实测：适配后实测（msvc-thread2 集成分支，2026-12-02；80 测试，历史证据）
 
-> 本节是 80 测试时期的历史证据，非当前基线；当前 84 测试矩阵必须重新实测。
+> 本节是 80 测试时期的历史证据，非当前基线；当前 86 测试矩阵必须重新实测。
 
 本节记录 thread 组完成 **CONCURRENCY 测试基础设施 MSVC 适配**后的真实矩阵结果
 （不是“已全部通过”；未通过项照实列在下面）。
@@ -225,7 +226,7 @@ tools/msvc/run_matrix.sh --strict
     --out /tmp/msvc-thread2/final
   ```
 
-- 历史结果（旧 80 测试口径 × 2 架构，真实运行；**非当前 84 测试矩阵**）：
+- 历史结果（旧 80 测试口径 × 2 架构，真实运行；**非当前 86 测试矩阵**）：
 
   | 指标（每架构） | x64 | x86 |
   | --- | --- | --- |
@@ -258,7 +259,7 @@ tools/msvc/run_matrix.sh --strict
 
 ## 10. 历史实测：最终集成实测（msvc 分支，2026-12-02；80 测试，历史证据）
 
-> 本节 80 测试数字仅作历史证据，不是当前 84 测试矩阵的通过依据；当前结果以新跑矩阵为准。
+> 本节 80 测试数字仅作历史证据，不是当前 86 测试矩阵的通过依据；当前结果以新跑矩阵为准。
 
 本节记录 core2 + thread2 合入后的最终矩阵。MSVC 支持随后已合并 `main`（merge commit `2edc8d9`）。
 
@@ -276,7 +277,7 @@ tools/msvc/run_matrix.sh --strict
     --label green
   ```
 
-- 历史结果（旧 80 测试口径 × 2 架构，真实编译+链接+运行；**非当前 84 测试矩阵**）：
+- 历史结果（旧 80 测试口径 × 2 架构，真实编译+链接+运行；**非当前 86 测试矩阵**）：
 
   | 指标（每架构） | x64 | x86 |
   | --- | --- | --- |
@@ -292,4 +293,4 @@ tools/msvc/run_matrix.sh --strict
 - 本地 GCC/Clang 回归：`ctest` **104/104** 通过（测试布局迁移 + 平台层 P6b 整合后基线）。
 - 结果目录：`tools/msvc/out/20261202-141601/`（未入库，按上述命令可复现）。
 - 边界：本节结论覆盖合并前后的同一份 `src/`/`tools/` 代码；该支持已合并到 `main`。
-  平台层重构以合并后的 `main` 为基线；本节 80 测试记录仍只是历史证据，非当前 84 测试结果。
+  平台层重构以合并后的 `main` 为基线；本节 80 测试记录仍只是历史证据，非当前 86 测试结果。

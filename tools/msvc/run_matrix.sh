@@ -92,7 +92,13 @@ LOCK_TIMEOUT=${MSVC_LOCK_TIMEOUT:-21600}
 # （tests/unit/<模块>/ 与 tests/integration/<模块>/；伞头映射目录 unit/cxx14）。
 # 不含 integration/composite、unit/numeric、unit/smoke、跨模块探针与工具门禁；
 # C++14 差分用例（*_cxx14_diff_test.cpp）仍由开发机 C++14 构建覆盖。
-CANONICAL_TESTS=84
+#
+# 计数口径（当前树）：本矩阵 staged 的公开 C++98 运行时用例共 86 个
+# = native 76 + win32-emulation 10。emulation 由 test_layer() 动态统计并写入
+# tests/manifest.txt，其 PASS 单列、不计入 public_matrix_pass（native 口径）。
+# CMake/CTest 的公开目标是 93 个（native 83 + win32-emulation 10，多出的 7 个
+# native 是 C++14 差分用例，不进本矩阵），两者不是同一口径，勿混用。
+CANONICAL_TESTS=86
 PUBLIC_TEST_DIRS='algorithm|atomic|bitset|chrono|concurrency|container|error|functional|iterator|memory|move|smart_ptr|tuple|typeindex|type_traits|utility|variadic|cxx14'
 
 ARCH_LIST="x64 x86"
@@ -267,7 +273,7 @@ trap cleanup EXIT INT TERM
 # ---- dry-run: validate parameters and print the plan, touch nothing ---------
 if [ "$DRY_RUN" -eq 1 ]; then
   # 与正式 staging 完全同一发现/过滤规则（含 --filter 的 basename 匹配），
-  # 避免 dry-run 计数（旧实现用未过滤 find，93）与 CANONICAL_TESTS=84 漂移。
+  # 避免 dry-run 计数（旧实现用未过滤 find，93）与 CANONICAL_TESTS=86 漂移。
   NUM_DRY=0
   NUM_DRY_EMU=0
   if [ "$SELFTEST" -eq 1 ]; then
