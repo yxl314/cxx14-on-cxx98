@@ -225,6 +225,63 @@ struct tuple_arity
 {
 };
 
+/* TB-TUPLE-01（[tuple.elem] 20.4.2.6/4）：get<T>(tuple) 要求 T 在元素类型表
+   中**恰好出现一次**。GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 在
+   返回类型推导阶段硬错；C++98 没有 static_assert，这里用 SFINAE 在 get 的
+   **返回类型**上落地（与 std 同为编译期可见错误，不是函数体里的延迟断言）：
+     * T 出现 ≥2 次（歧义）或 0 次（找不到）→ __tuple_get_enable 无 type，
+       该重载从重载集移除，调用点报「no matching function」；
+     * 恰好 1 次 → type = tuple_ref/tuple_cref<T>::type，行为与修复前一致。
+   计数必须数全（不能像 index_of 那样命中即止）。 */
+template <typename _TL, typename _Tp>
+struct __tuple_occurrences;
+
+template <typename _Tp>
+struct __tuple_occurrences<null_type, _Tp>
+{
+    static const ::std::size_t value = 0;
+};
+
+template <typename _H, typename _Tail, typename _Tp>
+struct __tuple_occurrences<typelist<_H, _Tail>, _Tp>
+{
+    static const ::std::size_t value =
+        (is_same<_H, _Tp>::value ? 1u : 0u) +
+        __tuple_occurrences<_Tail, _Tp>::value;
+};
+
+/* cv 限定元素类型表：与 tuple_size/index_of 口径一致转发。 */
+template <typename _TL, typename _Tp>
+struct __tuple_occurrences<const _TL, _Tp> : __tuple_occurrences<_TL, _Tp>
+{
+};
+
+template <typename _TL, typename _Tp>
+struct __tuple_occurrences<volatile _TL, _Tp> : __tuple_occurrences<_TL, _Tp>
+{
+};
+
+template <typename _TL, typename _Tp>
+struct __tuple_occurrences<const volatile _TL, _Tp>
+    : __tuple_occurrences<_TL, _Tp>
+{
+};
+
+/* get<T> 的返回类型守卫：条件在**模板实参替换**阶段求值，假分支无 type →
+   SFINAE 移除 get<T> 重载（与 GCC __find_exactly_one_t 的硬错等价：都是
+   编译期、且在重载决议/返回类型推导阶段可见）。 */
+template <typename _TL, typename _Tp, typename _T,
+          bool = (__tuple_occurrences<_TL, _Tp>::value == 1)>
+struct __tuple_get_enable
+{
+};
+
+template <typename _TL, typename _Tp, typename _T>
+struct __tuple_get_enable<_TL, _Tp, _T, true>
+{
+    typedef _T type;
+};
+
 /* 丢弃类型表前 _N 个元素（_Tuple_impl 递归链的“尾类型表”）。 */
 template < ::std::size_t _N, typename _TL>
 struct tuple_sublist;
@@ -1245,13 +1302,19 @@ get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t);
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<_Tp>::type
+inline typename detail::__tuple_get_enable<
+    typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                 _T7>::type,
+    _Tp, typename detail::tuple_ref<_Tp>::type>::type
 get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
 
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_cref<_Tp>::type
+inline typename detail::__tuple_get_enable<
+    typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                 _T7>::type,
+    _Tp, typename detail::tuple_cref<_Tp>::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
 
 // ===========================================================================
@@ -2106,7 +2169,10 @@ get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t)
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<_Tp>::type
+inline typename detail::__tuple_get_enable<
+    typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                 _T7>::type,
+    _Tp, typename detail::tuple_ref<_Tp>::type>::type
 get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
@@ -2117,7 +2183,10 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_cref<_Tp>::type
+inline typename detail::__tuple_get_enable<
+    typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                 _T7>::type,
+    _Tp, typename detail::tuple_cref<_Tp>::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
