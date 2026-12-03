@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""测试包含粒度守卫：测试只允许包含伞头或模块聚合头。
+"""测试包含粒度守卫：测试只允许包含伞头或模块聚合头（task-27 收紧）。
 
-规则（用户要求）：
+规则（用户要求 + task-27）：
   * 允许 `<cxx14/cxx14.hpp>`（伞头，引入整个项目）；
   * 允许 `<cxx14/<模块>/<模块>.hpp>`（模块级聚合头）；
-  * **禁止** `<cxx14/<模块>/<细头>.hpp>` 与 `<cxx14/detail/...>`（更细粒度头），
-    测试需要具体设施时通过模块聚合头传递获得。
+  * **禁止** `<cxx14/<模块>/<细头>.hpp>` 与 `<cxx14/detail/...>`（更细粒度头）；
+  * 禁止测试源码位于 `detail/` 目录（detail 测试一律不得存在）。
 
-范围：src/tests/**/*.{cpp,hpp}（negative/platform 适配目录同样适用）。
-例外：src/tests/integration/composite/cross/ 是故意针对 detail/ 内部头做包含顺序/
-失败门禁的对抗性编译探针（repro_ext_shim_first.cpp.in 必须先 include detail 头才能
-复现 ext_shim 未配对边界），不属于普通测试，跳过该目录。
+范围：src/tests/**/*.{cpp,hpp,in}（negative/gcc/msvc 等 infra 适配目录同样适用）。
+已删除的历史例外：`src/tests/integration/composite/cross/` 原先整目录跳过，
+允许 `repro_ext_shim_first.cpp.in` 直接 include `detail/ext_shim.hpp`；该 detail
+测试已删除、例外取消（cross 目录内的公共头探针仍按同一规则检查）。
+
 用法：python3 src/tools/check_test_includes.py --repo src
 退出码：0 = 合规；1 = 有违规。
 """
@@ -52,7 +53,9 @@ def main():
                 continue
             path = os.path.join(dirpath, fn)
             rel = os.path.relpath(path, root).replace(os.sep, "/")
-            if "/integration/composite/cross/" in "/" + rel:
+            # 规则 0：测试源码不得位于 detail/ 目录（detail 测试一律禁止）。
+            if "/detail/" in "/" + rel:
+                bad.append((rel, 0, "<测试位于 detail/ 目录>"))
                 continue
             for lineno, line in enumerate(open(path, encoding="utf-8",
                                                errors="replace"), 1):
@@ -69,10 +72,14 @@ def main():
           (total, len(allowed)))
     if bad:
         for rel, lineno, hdr in bad:
-            print("  FAIL %s:%d: %s（只允许伞头或模块聚合头）" % (rel, lineno, hdr))
+            if lineno:
+                print("  FAIL %s:%d: %s（只允许伞头或模块聚合头）" %
+                      (rel, lineno, hdr))
+            else:
+                print("  FAIL %s（%s）" % (rel, hdr))
         print("小结：FAIL %d 条" % len(bad))
         return 1
-    print("小结：PASS（0 条细粒度 include）")
+    print("小结：PASS（0 条细粒度/detail include，0 个 detail 测试目录）")
     return 0
 
 

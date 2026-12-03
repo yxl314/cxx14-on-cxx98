@@ -4,7 +4,7 @@
 #
 # 做法：把当前工作树的 src/ + tools/cross_matrix/run_group.py 打包同步到各目标
 # 机，在目标机上用 run_group.py 逐组（编译器 × 64/32 × Debug/O1/O2/O3）编译并
-# 运行运行时用例，收集每组 RESULT 行与 JSON 到本地 results 目录。
+# 运行 82 个公开模块的 C++98 gtest 运行时用例，收集每组 RESULT 行与 JSON 到本地 results 目录。
 #
 # 串行保证（task-26 B2 硬性要求）：
 #   * 每台机器一个锁文件（/tmp/cxx14-matrix-<host>.lock），执行整台机器的矩阵

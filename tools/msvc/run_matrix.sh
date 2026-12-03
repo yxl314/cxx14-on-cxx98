@@ -71,7 +71,12 @@ RUN_TIMEOUT=${MSVC_RUN_TIMEOUT:-300}
 LABEL=${MSVC_LABEL:-}
 LOCK_FILE=${MSVC_LOCK_FILE:-/tmp/cxx14-matrix-${SSH_HOST:-win11}-msvc.lock}
 LOCK_TIMEOUT=${MSVC_LOCK_TIMEOUT:-21600}
+# 测试范围（task-27）：MSVC 矩阵只跑 18 个公开模块口径下的 gtest 运行时用例
+# （tests/unit/<模块>/ 与 tests/integration/<模块>/；伞头映射目录 unit/cxx14）。
+# 不含 integration/composite、unit/numeric、unit/smoke、跨模块探针与工具门禁；
+# C++14 差分用例（*_cxx14_diff_test.cpp）仍由开发机 C++14 构建覆盖。
 CANONICAL_TESTS=82
+PUBLIC_TEST_DIRS='algorithm|atomic|bitset|chrono|concurrency|container|error|functional|iterator|memory|move|smart_ptr|tuple|typeindex|type_traits|utility|variadic|cxx14'
 
 ARCH_LIST="x64 x86"
 OUT=""
@@ -282,8 +287,9 @@ if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
 fi
 mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
   -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' \
-  | sed "s#^$REPO_ROOT/src/tests/##" | LC_ALL=C sort)
-[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no src/tests/unit|integration/*_test.cpp found"
+  | sed "s#^$REPO_ROOT/src/tests/##" | LC_ALL=C sort \
+  | grep -E "^(unit|integration)/($PUBLIC_TEST_DIRS)/")
+[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no public-module src/tests/unit|integration tests found"
 
 SELECTED=()
 for f in "${ALL_TESTS[@]}"; do

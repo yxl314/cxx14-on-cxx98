@@ -152,7 +152,7 @@
 | `cxx14_cross_compile_probe_false_skip_dr1401` | `integration/composite/cross/probe_false_skip_dr1401.cpp` | cxx14.hpp(伞头) | — | 保留（编译门禁/ODR/宏作用域探针） |
 | `cxx14_cross_compile_repro_new_delete_elision` | `integration/composite/cross/repro_new_delete_elision.cpp` | — | — | 保留（编译门禁/ODR/宏作用域探针） |
 | `cxx14_cross_compile_fail_repro_void_neg` | `integration/composite/cross/repro_void_neg.cpp` | cxx14.hpp(伞头) | — | 保留（编译门禁/ODR/宏作用域探针） |
-| `cxx14_cross_compile_fail_repro_ext_shim_first` | `integration/composite/cross/repro_ext_shim_first.cpp.in` | smart_ptr | cxx14/detail/ext_shim.hpp | 保留（composite/cross detail 例外：编译失败门禁） |
+| `cxx14_cross_compile_fail_repro_ext_shim_first` | `integration/composite/cross/repro_ext_shim_first.cpp.in` | smart_ptr | cxx14/detail/ext_shim.hpp | **P27 已删除**（detail 测试不再保留，见 §8.3） |
 
 ### 3.4 脚本门禁/专项（10）
 
@@ -173,7 +173,7 @@
 
 | CTest 目标 | 源文件 | 直接 include | 说明 |
 | --- | --- | --- | --- |
-| `cxx14_cross_compile_fail_repro_ext_shim_first` | `integration/composite/cross/repro_ext_shim_first.cpp.in` | `cxx14/detail/ext_shim.hpp` | composite/cross 已知 detail 例外（编译失败门禁：ext_shim 先于 memory 包含的 ODR/两态回归） |
+| `cxx14_cross_compile_fail_repro_ext_shim_first` | `integration/composite/cross/repro_ext_shim_first.cpp.in` | `cxx14/detail/ext_shim.hpp` | **P27 已删除**（detail 测试/例外均取消，见 §8.3） |
 
 其余 109 个目标均未直接 include detail 头；`composite/cross` 之外没有 detail 直连测试。库内 detail 覆盖经由公开模块/伞头间接发生。
 
@@ -205,5 +205,68 @@
 
 1. 18 模块口径下无“零测试”模块，**不需要补最小公开 API 测试**；若 task-27 要求“每模块至少一个专属目标”，则仅 `utility`（建议 `unit/utility/` 或复用 tuple/utility 目标）与伞头 `cxx14.hpp`（建议明确不要求专属用例）需要决策。
 2. 公开模块测试统计建议排除 26 项（`unit/numeric`、`unit/smoke`、`integration/composite/*` 7 项含 platform_test、`composite/cross` 7 项、`gcc_tests`、`negative_tests`、10 个脚本门禁），保留 **84 个 unit/integration gtest 目标**（其中 73 个直接含模块头、11 个仅含伞头）。
-3. detail 直连唯一例外 `cxx14_cross_compile_fail_repro_ext_shim_first`（`cxx14/detail/ext_shim.hpp`）建议在 task-27 白名单中保留并注明理由：ext_shim 两态回归的编译失败门禁属 composite/cross 例外。
+3. ~~detail 直连唯一例外 `cxx14_cross_compile_fail_repro_ext_shim_first` 建议保留~~ → **P27 决策：删除该 detail 测试、取消 checker 例外**（见 §8.3）。
 4. `negative_tests`（216 个负向 TU + 正则期望门禁）按文件名前缀覆盖 16 个模块：algorithm 5、atomic 20、bitset 4、chrono 8、container 35、error 1、functional 13、iterator 8、memory 7、move 12、smart_ptr 4、tuple 4、type_traits 36、typeindex 1、utility 1、variadic 4；其余 53 个为 thread/future/mutex/unique_ptr/carrier 等子项前缀（仍属 concurrency/smart_ptr/move 的负向面）。它可作为模块负向覆盖证据，但不应计作“模块单元/集成测试”。
+
+## 8. P27 最终收敛结果（`platform/p27`，待 cherry-pick）
+
+> 本节是 task-27 的最终口径；上面的 §1-§7 是 task-30 的**只读预审计**（基线
+> `main = 4ba2665`，110 目标），保留作历史对照。
+
+### 8.1 CTest 分组（`ctest -N`）
+
+| 组 | 默认 | 数量 | 说明 |
+| --- | --- | --- | --- |
+| 公开模块测试 | **ON** | **89** | unit 82 + integration 7；`LABELS=cxx14_public`，每目标另带 `cxx14_module_<模块>`；`ctest -L cxx14_public` |
+| infra 单列组 | OFF | 27 | `-DCXX14_ENABLE_INFRA_TESTS=ON` 后注册；`LABELS=cxx14_infra`；`ctest -L cxx14_infra` |
+| 合计（infra ON） | — | 116 | 默认 `ctest -N` 只有 89 个公开模块测试 |
+
+infra 27 项明细：`integration/composite` 7、`composite/cross` 7、`unit/numeric` 1、
+`unit/smoke` 1、`gcc_tests` 1、`negative_tests` 1、脚本门禁 9
+（layout / test_include / module / platform(+selftest) / layer(+selftest) /
+std_deps / test_scope）。`api_guard` 仍由 `CXX14_ENABLE_API_GUARD=ON` 单独开启
+（计入其自身开关，不在默认计数内）。
+
+### 8.2 18 公开模块 → 公开测试源映射（目录即主映射）
+
+由 `src/tools/test_scope_matrix.py --repo src` 生成并作为 infra 门禁
+`test_scope_guard`；每个模块至少一个公开测试源：
+
+| 模块 | 目标数 | 模块 | 目标数 |
+| --- | --- | --- | --- |
+| algorithm | 1 | memory | 4 |
+| atomic | 12 | move | 9 |
+| bitset | 2 | smart_ptr | 10 |
+| chrono | 1 | tuple | 1 |
+| concurrency | 7 | typeindex | 1 |
+| container | 23 | type_traits | 3 |
+| error | 1 | utility | 1（新增 `unit/utility/utility_test.cpp`） |
+| functional | 3 | variadic | 7 |
+| iterator | 2 | cxx14.hpp（伞头） | 1（新增 `unit/cxx14/umbrella_test.cpp`） |
+
+### 8.3 删除/退出项
+
+- 删除 `src/tests/integration/composite/cross/repro_ext_shim_first.cpp.in` 及其
+  `cxx14_cross_compile_fail_repro_ext_shim_first` 注册：这是全库唯一直接
+  include `detail/ext_shim.hpp` 的 detail 测试；公开包含顺序回归由
+  `memory_allocator_odr_forward/reverse_test` 覆盖。
+- 默认退出 CTest（迁移到 infra 单列组）：`integration/composite/*`（7）、
+  `composite/cross/*`（7）、`unit/numeric`（1）、`unit/smoke`（1）、
+  `gcc_tests`、`negative_tests`、9 个脚本门禁。
+- `src/tools/check_test_includes.py` 删除 composite/cross 整目录 detail 例外，
+  现在 0 违规；同时禁止测试源码位于 `detail/` 目录。
+
+### 8.4 矩阵与文档计数
+
+- MSVC `tools/msvc/run_matrix.sh`：`CANONICAL_TESTS=82`，选择器改为只跑
+  18 公开模块目录 + 伞头映射目录，排除 composite/numeric/smoke/cross/gcc/
+  diff/negative。
+- 跨系统 `tools/cross_matrix/run_group.py`：`discover_tests` 同步只发现
+  公开模块测试（82 个运行时用例）。
+- README、`tools/msvc/README.md`、`tools/msvc/BASELINE.md`（历史注记）同步。
+
+### 8.5 待复核
+
+P41（allocate_shared 未走 allocator construct/destroy）与 P42（测试未初始化
+告警）在本文写作时**尚未合入**；其回归测试会增加公开模块测试数。本节的
+89/27/116/82 计数需在 P41/P42 合入后复核（预计只增不减，映射结构不变）。

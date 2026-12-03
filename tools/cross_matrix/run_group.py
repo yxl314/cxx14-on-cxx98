@@ -88,6 +88,15 @@ def _dot(v):
 def _shell_join(cmd):
     return " ".join(("\"" + a + "\"") if (" " in a) else a for a in cmd)
 
+# 测试范围（task-27）：只跑 18 个公开模块口径下的测试
+# （tests/unit/<模块>/ 与 tests/integration/<模块>/；伞头映射目录 unit/cxx14）；
+# 不含 integration/composite、unit/numeric、unit/smoke 与跨模块探针。
+PUBLIC_TEST_DIRS = frozenset([
+    "algorithm", "atomic", "bitset", "chrono", "concurrency", "container",
+    "error", "functional", "iterator", "memory", "move", "smart_ptr", "tuple",
+    "typeindex", "type_traits", "utility", "variadic", "cxx14",
+])
+
 
 def discover_tests(repo):
     roots = [os.path.join(repo, "src", "tests", "unit"),
@@ -96,7 +105,13 @@ def discover_tests(repo):
     for root in roots:
         for path in glob.glob(os.path.join(root, "**", "*_test.cpp"),
                               recursive=True):
-            if os.path.isfile(path) and "_cxx14_diff" not in os.path.basename(path):
+            rel = os.path.relpath(path, os.path.join(repo, "src", "tests"))
+            parts = rel.split(os.sep)
+            if len(parts) < 3 or parts[1] not in PUBLIC_TEST_DIRS:
+                continue
+            if "_cxx14_diff" in os.path.basename(path):
+                continue
+            if os.path.isfile(path):
                 tests.append(path)
     return sorted(tests)
 

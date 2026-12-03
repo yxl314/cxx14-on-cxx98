@@ -24,6 +24,14 @@ find_package(Threads REQUIRED)
 option(CXX14_ENABLE_API_GUARD
        "Enable api_guard CTest cases (requires clang-query)" OFF)
 
+# 测试范围（task-27）：CTest 默认只注册 18 个公开模块口径内的测试
+# （unit/integration 的模块目录 + 伞头映射目录 unit/cxx14）。composite/cross
+# 对抗探针、numeric/smoke、negative/gcc 与布局/分层/平台/依赖等脚本门禁属于
+# infra 单列组：默认不注册，显式 -DCXX14_ENABLE_INFRA_TESTS=ON 后注册并全部
+# 打 LABELS=cxx14_infra，不计入公开模块测试矩阵。
+option(CXX14_ENABLE_INFRA_TESTS
+       "Register non-public/infra CTest gates (composite/cross/negative/gcc/guards)" OFF)
+
 add_library(cxx14_smart_ptr STATIC src/libs.cpp)
 add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
 
@@ -62,8 +70,8 @@ set_target_properties(cxx14_gtest_main PROPERTIES
   CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
 
-# 把 tests/unit|integration 下的 *_test.cpp 注册为独立 CTest 用例。
-function(cxx14_add_gtest_test src)
+# 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（单列组）。
+function(cxx14_add_gtest_test src scope)
   file(RELATIVE_PATH rel "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${src}")
   string(REGEX REPLACE "/" "_" name "${rel}")
   string(REGEX REPLACE "\.cpp$" "" name "${name}")
@@ -81,7 +89,23 @@ function(cxx14_add_gtest_test src)
     return()
   endif()
   add_test(NAME ${target} COMMAND ${target})
-  set_tests_properties(${target} PROPERTIES TIMEOUT 300)
+  # 测试范围标签（task-27）：
+  #   cxx14_public                     公开模块矩阵（ctest -L cxx14_public）
+  #   cxx14_module_<模块>              目录映射到的 18 公开模块之一
+  #   cxx14_infra                      非公开模块/infra 门禁（需显式开启）
+  string(REGEX MATCH "^(unit|integration)/([^/]+)/" _scope_match "${rel}")
+  if(_scope_match)
+    set(_module "${CMAKE_MATCH_2}")
+  else()
+    set(_module "infra")
+  endif()
+  if(scope STREQUAL "public")
+    set_tests_properties(${target} PROPERTIES TIMEOUT 300
+      LABELS "cxx14_public;cxx14_module_${_module}")
+  else()
+    set_tests_properties(${target} PROPERTIES TIMEOUT 300
+      LABELS "cxx14_infra")
+  endif()
 endfunction()
 
 # Apple clang 走 libc++/libc++abi：exception_ptr 的 __cxa_* 入口在
@@ -98,17 +122,53 @@ endif()
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   enable_testing()
 
-  # 新版布局：tests/unit/**/*_test.cpp、tests/integration/**/*_test.cpp。
-  # 旧的 tests/ 根目录扁平用例在迁移期间继续支持，迁移完成后删除。
-  file(GLOB_RECURSE CXX14_UNIT_TEST_SOURCES CONFIGURE_DEPENDS
-       "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/*_test.cpp")
-  file(GLOB_RECURSE CXX14_INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
-       "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/*_test.cpp")
-  list(SORT CXX14_UNIT_TEST_SOURCES)
-  list(SORT CXX14_INTEGRATION_TEST_SOURCES)
-  foreach(src ${CXX14_UNIT_TEST_SOURCES} ${CXX14_INTEGRATION_TEST_SOURCES})
-    cxx14_add_gtest_test("${src}")
+  # -------------------------------------------------------------------------
+  # 公开模块测试（task-27）：CTest 默认只注册 18 个公开模块口径内的测试。
+  # 目录即映射：tests/unit/<模块>/、tests/integration/<模块>/；
+  # 伞头 cxx14.hpp 的映射目录为 tests/unit/cxx14/。
+  # 全部公开目标带 LABELS=cxx14_public（+ cxx14_module_<模块>）；detail/模块
+  # detail 测试不再注册（包含粒度由 check_test_includes.py 强制）。
+  # -------------------------------------------------------------------------
+  set(CXX14_PUBLIC_MODULES
+      algorithm atomic bitset chrono concurrency container error functional
+      iterator memory move smart_ptr tuple typeindex type_traits utility variadic)
+  set(CXX14_PUBLIC_TEST_DIRS ${CXX14_PUBLIC_MODULES} cxx14)
+  set(CXX14_PUBLIC_TEST_SOURCES "")
+  foreach(mod ${CXX14_PUBLIC_TEST_DIRS})
+    file(GLOB _unit CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/${mod}/*_test.cpp")
+    file(GLOB _integ CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/${mod}/*_test.cpp")
+    list(APPEND CXX14_PUBLIC_TEST_SOURCES ${_unit} ${_integ})
   endforeach()
+  list(SORT CXX14_PUBLIC_TEST_SOURCES)
+  foreach(src ${CXX14_PUBLIC_TEST_SOURCES})
+    cxx14_add_gtest_test("${src}" public)
+  endforeach()
+  list(LENGTH CXX14_PUBLIC_TEST_SOURCES CXX14_PUBLIC_TEST_COUNT)
+  message(STATUS "公开模块 CTest 测试：${CXX14_PUBLIC_TEST_COUNT} 个（LABELS=cxx14_public）")
+
+  # -------------------------------------------------------------------------
+  # infra 单列组（task-27，默认 OFF）：不属于 18 公开模块矩阵的测试与门禁。
+  # 打开后全部 LABELS=cxx14_infra，不计入公开模块测试数：
+  #   numeric/smoke、integration/composite、composite/cross 对抗探针、
+  #   gcc_tests/negative_tests、布局/分层/平台/依赖/测试范围等脚本门禁。
+  # -------------------------------------------------------------------------
+  if(CXX14_ENABLE_INFRA_TESTS)
+    # 非 18 模块的单元测试（numeric / gtest 框架 smoke）
+    set(_infra_sources "")
+    foreach(mod numeric smoke)
+      file(GLOB _u CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/${mod}/*_test.cpp")
+      list(APPEND _infra_sources ${_u})
+    endforeach()
+    # 跨模块集成（composite/*_test.cpp，不映射到单一公开模块）
+    file(GLOB _c CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/composite/*_test.cpp")
+    list(APPEND _infra_sources ${_c})
+    list(SORT _infra_sources)
+    foreach(src ${_infra_sources})
+      cxx14_add_gtest_test("${src}" infra)
+    endforeach()
+    unset(_infra_sources)
+    unset(_u)
+    unset(_c)
 
   # -------------------------------------------------------------------------
   # 跨模块 adversarial 探针（tests/integration/composite/cross，原 tests/cross/）
@@ -145,14 +205,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       target_link_options(${name} PRIVATE -pthread)
     endif()
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
+    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT}
+      LABELS "cxx14_infra")
   endfunction()
 
   # 编译成功门禁：源文件必须编译通过（退出码 0）。
   function(cxx14_cross_add_compile_ok_test name src)
     add_test(NAME ${name}
              COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_CROSS_COMPILE_ONLY_FLAGS} "${src}")
-    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT})
+    set_tests_properties(${name} PROPERTIES TIMEOUT ${CXX14_CROSS_TIMEOUT}
+      LABELS "cxx14_infra")
   endfunction()
 
   # 编译失败门禁：必须失败，且输出命中 expected_regex（只认预期诊断）。
@@ -161,7 +223,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
              COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_CROSS_COMPILE_ONLY_FLAGS} "${src}")
     set_tests_properties(${name} PROPERTIES
       PASS_REGULAR_EXPRESSION "${expected_regex}"
-      TIMEOUT ${CXX14_CROSS_TIMEOUT})
+      TIMEOUT ${CXX14_CROSS_TIMEOUT}
+      LABELS "cxx14_infra")
   endfunction()
 
   # 1) ODR 多 TU：4 TU 全链接（main + tu1/2/3）与最小 2 TU（main_min + tu1）。
@@ -196,18 +259,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     "${CXX14_CROSS_DIR}/repro_new_delete_elision.cpp")
 
   # 4) 编译失败门禁：repro_void_neg 必须被编译期拒绝（void* 裸指针构造
-  #    shared_ptr<void>）；repro_ext_shim_first 由 configure_file 生成后必须命中
-  #    ext_shim 未成对使用的显式 #error。
+  #    shared_ptr<void>）。原 repro_ext_shim_first（直接 include detail/ext_shim.hpp
+  #    的 detail 例外）已按 task-27 删除：detail 测试不再保留，公开头包含顺序由
+  #    memory_allocator_odr_forward/reverse_test 覆盖。
   cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_void_neg
     "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
     "static_assertion|sp_raw_nonvoid|incomplete type|is_void")
-
-  set(CXX14_CROSS_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/cross-generated")
-  file(MAKE_DIRECTORY "${CXX14_CROSS_GENERATED_DIR}")
-  configure_file("${CXX14_CROSS_DIR}/repro_ext_shim_first.cpp.in"
-                 "${CXX14_CROSS_GENERATED_DIR}/repro_ext_shim_first.cpp" @ONLY)
-  cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_ext_shim_first
-    "${CXX14_CROSS_GENERATED_DIR}/repro_ext_shim_first.cpp" "ext_shim")
 
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
   find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -215,7 +272,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_test(NAME gcc_tests
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_gcc_tests.py
                      --profile cxx98 --jobs 4)
-    set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
+    set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800 LABELS "cxx14_infra")
   endif()
 
   # 公开面布局守卫：两级公开面（伞头 → 模块聚合头 → 细头/detail）机器校验
@@ -223,7 +280,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_test(NAME layout_guard
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_layout.py
                      --repo ${CMAKE_CURRENT_SOURCE_DIR})
-    set_tests_properties(layout_guard PROPERTIES TIMEOUT 120)
+    set_tests_properties(layout_guard PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
   endif()
 
   # 测试包含粒度守卫：测试只能 include 伞头或模块聚合头，禁止细头/detail。
@@ -231,7 +288,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_test(NAME test_include_guard
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_test_includes.py
                      --repo ${CMAKE_CURRENT_SOURCE_DIR})
-    set_tests_properties(test_include_guard PROPERTIES TIMEOUT 120)
+    set_tests_properties(test_include_guard PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
   endif()
 
   # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
@@ -240,7 +297,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/probe/probe_modules.py
                      --repo ${CMAKE_CURRENT_SOURCE_DIR}
                      --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
-    set_tests_properties(module_guard PROPERTIES TIMEOUT 300)
+    set_tests_properties(module_guard PROPERTIES TIMEOUT 300 LABELS "cxx14_infra")
+  endif()
+
+  # 测试范围/模块覆盖守卫（task-27）：公开测试源码 → 18 公开模块映射，
+  # 每模块必须 ≥1 目标；detail/非公开目录不得混入公开注册。
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py")
+    add_test(NAME test_scope_guard
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_scope_matrix.py"
+                     --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+    set_tests_properties(test_scope_guard PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
   endif()
 
   # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。
@@ -250,7 +316,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_negative_tests.py
                      --repo ${CMAKE_CURRENT_SOURCE_DIR}
                      --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
-    set_tests_properties(negative_tests PROPERTIES TIMEOUT 600)
+    set_tests_properties(negative_tests PROPERTIES TIMEOUT 600 LABELS "cxx14_infra")
   endif()
 
   # 平台差异边界守卫（方案 §门禁 platform_guard）：detail/platform/ 之外不得出现
@@ -262,14 +328,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_test(NAME platform_guard
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
                      --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
-    set_tests_properties(platform_guard PROPERTIES TIMEOUT 120)
+    set_tests_properties(platform_guard PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
 
     # 合成违规自检：证明 scanner 对业务头/select 违规判 FAIL，同时不误伤
     # detect.hpp 的原始宏与 compiler/os/arch/abi 后端的系统头/属性/asm。
     add_test(NAME platform_guard_selftest
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/platform_guard.py"
                      --selftest --gate)
-    set_tests_properties(platform_guard_selftest PROPERTIES TIMEOUT 120)
+    set_tests_properties(platform_guard_selftest PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
   endif()
 
   # include 层叠方向守卫（方案 §门禁 layer_guard）：公共模块头不得直接 include
@@ -280,14 +346,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_test(NAME layer_guard
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py"
                      --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
-    set_tests_properties(layer_guard PROPERTIES TIMEOUT 120)
+    set_tests_properties(layer_guard PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
 
     # 合成 include 树自检：公共头 include abi 必 FAIL、include platform.hpp PASS、
     # 薄转发层放行、注释/字符串里的 include 不误报。
     add_test(NAME layer_guard_selftest
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/layer_guard.py"
                      --selftest --gate)
-    set_tests_properties(layer_guard_selftest PROPERTIES TIMEOUT 120)
+    set_tests_properties(layer_guard_selftest PROPERTIES TIMEOUT 120 LABELS "cxx14_infra")
   endif()
 
   # 底层 API 调用层守卫（方案 §门禁 api_guard）：Clang AST/clang-query。
@@ -303,14 +369,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       add_test(NAME api_guard
                COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/api_guard.py"
                        ${CXX14_API_GUARD_TOOL_ARGS})
-      set_tests_properties(api_guard PROPERTIES TIMEOUT 300)
+      set_tests_properties(api_guard PROPERTIES TIMEOUT 300 LABELS "cxx14_infra")
       add_test(NAME api_guard_selftest
                COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/api_guard.py"
                        --selftest)
-      set_tests_properties(api_guard_selftest PROPERTIES TIMEOUT 300)
+      set_tests_properties(api_guard_selftest PROPERTIES TIMEOUT 300 LABELS "cxx14_infra")
     endif()
   endif()
-endif()
+
     # 标准库依赖门禁：仅依赖 C++98 标准库 + 编译器内建（静态扫描 + nm 链接级
     # + 与宿主 libstdc++ 内部头双向共存编译）。
     if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe_std_deps.py")
@@ -318,7 +384,11 @@ endif()
                COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/probe_std_deps.py"
                        --repo "${CMAKE_CURRENT_SOURCE_DIR}" --cxx "${CMAKE_CXX_COMPILER}"
                        --link-check --hostile --gate)
+      set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 300 LABELS "cxx14_infra")
     endif()
+  endif() # CXX14_ENABLE_INFRA_TESTS
+
+endif() # CMAKE_SOURCE_DIR == src 或 CXX14_BUILD_TESTS
 
 
 # ---------------------------------------------------------------------------
