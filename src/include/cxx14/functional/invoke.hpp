@@ -61,22 +61,47 @@ struct __inv_unwrap<reference_wrapper<_Tp> >
   typedef _Tp& type;
 };
 
-// 对象形态归一化：T& / T* / reference_wrapper<T> -> T&（GCC 的 __invoke_impl
-// 用 __invfwd/std::forward 完成同等语义）。
-template <typename _Tp>
-struct __invoke_obj_traits
+// ---------------------------------------------------------------------------
+// 对象形态归一化（GCC 6.4 type_traits 中 __invoke 的 __invoke_memfun_ref /
+// __invoke_memfun_deref / __invoke_memobj_ref / __invoke_memobj_deref 分派，
+// C++98 用 traits 显式化）：
+//   1) 对象是成员指针的类 T 或 T 的派生类（含 cv）      -> (t1.*f)
+//      —— 对应 [func.require]/1 第 1 条；
+//   2) 对象是 T* / reference_wrapper<T>                 -> (*t1).*f / t1.get()
+//   3) 其它“指针型”类对象（shared_ptr/unique_ptr/auto_ptr 等带 element_type
+//      的智能指针）                                    -> ((*t1).*f)
+//      —— C++14 INVOKE 的 deref 回退（BUG-COMPOSITE-002：mem_fn/bind 支持
+//      shared_ptr 对象）。GCC 6.4 靠表达式 SFINAE + decltype 选择 memfun_ref
+//      还是 memfun_deref；C++98 无 decltype，故用 is_same/is_base_of 判定 1)，
+//      其余走 3)（指针型对象必须带 element_type，否则与 std 一样是硬错误）。
+// ---------------------------------------------------------------------------
+template <typename _Tp, typename _C>
+struct _Invoke_obj_direct
+    : public integral_constant<
+          bool, is_same<typename remove_cv<_Tp>::type, _C>::value ||
+                    is_base_of<_C, typename remove_cv<_Tp>::type>::value>
 {
-  static _Tp&
+};
+
+// 解引用档（deref 回退）：指针 / reference_wrapper / 带 element_type 的智能指针。
+template <typename _Tp>
+struct _Invoke_obj_deref
+{
+  typedef typename _Tp::element_type& type;
+
+  static type
   __get(_Tp& __t)
   {
-    return __t;
+    return *__t;
   }
 };
 
 template <typename _Tp>
-struct __invoke_obj_traits<_Tp*>
+struct _Invoke_obj_deref<_Tp*>
 {
-  static _Tp&
+  typedef _Tp& type;
+
+  static type
   __get(_Tp* __t)
   {
     return *__t;
@@ -84,143 +109,288 @@ struct __invoke_obj_traits<_Tp*>
 };
 
 template <typename _Tp>
-struct __invoke_obj_traits<reference_wrapper<_Tp> >
+struct _Invoke_obj_deref<reference_wrapper<_Tp> >
 {
-  static _Tp&
-  __get(reference_wrapper<_Tp> __t);
+  typedef _Tp& type;
+
+  static type
+  __get(reference_wrapper<_Tp> __t)
+  {
+    return __t.get();
+  }
+};
+
+// 对象到“参与 .* / ->* 的左值”的归一：
+//   true  档：对象本身（T/派生类，含 cv）——直接 .*
+//   false 档：按 C++14 INVOKE 回退解引用（*t1）
+template <typename _Tp, typename _C, bool = _Invoke_obj_direct<_Tp, _C>::value>
+struct _Invoke_obj_get
+    : public _Invoke_obj_deref<_Tp>
+{
+  typedef typename _Invoke_obj_deref<_Tp>::type type;
+  using _Invoke_obj_deref<_Tp>::__get;
+};
+
+template <typename _Tp, typename _C>
+struct _Invoke_obj_get<_Tp, _C, true>
+{
+  typedef _Tp& type;
+
+  static type
+  __get(_Tp& __t)
+  {
+    return __t;
+  }
+};
+
+// 成员数据指针：由“对象形态”计算访问结果类型（_R& / const _R&，BUG-006）。
+template <typename _MemObjPtr>
+struct _Memobj_class;
+
+template <typename _R, typename _C>
+struct _Memobj_class<_R _C::*>
+{
+  typedef _C type;
+};
+
+template <typename _MemObjPtr, typename _Obj>
+struct _Memobj_ref;
+
+template <typename _R, typename _C, typename _Obj>
+struct _Memobj_ref<_R _C::*, _Obj>
+{
+  typedef _R& type;
+};
+
+template <typename _R, typename _C, typename _Obj>
+struct _Memobj_ref<_R _C::*, const _Obj>
+{
+  typedef const _R& type;
+};
+
+template <typename _MemObjPtr>
+struct _Memobj_result;
+
+template <typename _R, typename _C>
+struct _Memobj_result<_R _C::*>
+{
+  typedef _R& type;
+};
+
+// 成员数据指针访问结果类型：先按对象形态取到实际对象左值类型，再按 const
+// 性得到 _R& / const _R&（也用于 mem_fn 的成员数据分支返回类型）。
+// 门禁：仅成员**数据**指针提供 type（成员函数指针令本重载 SFINAE 退出，
+// 避免与成员函数重载产生硬错误/歧义）。
+template <typename _MemObjPtr, typename _Obj,
+          bool = is_member_object_pointer<_MemObjPtr>::value>
+struct _Memobj_ref_result
+{
+};
+
+template <typename _MemObjPtr, typename _Obj>
+struct _Memobj_ref_result<_MemObjPtr, _Obj, true>
+{
+  typedef typename _Memobj_class<_MemObjPtr>::type _Class;
+  typedef typename remove_reference<
+      typename _Invoke_obj_get<_Obj, _Class>::type>::type _Objval;
+  typedef typename _Memobj_ref<_MemObjPtr, _Objval>::type type;
+};
+
+// 通用“成员函数指针”分派重载的返回类型门禁：仅当 _MemPtr 是成员函数指针时
+// 提供 type（SFINAE 友好；C++98 无 decltype，用 result_of 弱结果类型取 _Res）。
+template <bool, typename _MemPtr>
+struct _Memfn_result_if
+{
+};
+
+template <typename _MemPtr>
+struct _Memfn_result_if<true, _MemPtr>
+{
+  typedef typename _Weak_result_type_or_void<_MemPtr>::type type;
+};
+
+// reference_wrapper 判定（避免显式定长成员函数重载与“临时 wrapper”通用重载
+// 在具名 wrapper 左值上产生偏序歧义；具名 wrapper 交给通用 _Obj& 重载）。
+template <typename _Tp>
+struct _Invoke_is_refwrap : public false_type
+{
+};
+
+template <typename _Tp>
+struct _Invoke_is_refwrap<reference_wrapper<_Tp> > : public true_type
+{
 };
 
 /// Invoke a callable object.（GCC functional 第 243-253 行 __invoke 的 C++98 形态）
 template <typename _Fn>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f)
 {
   return __f();
 }
 
 template <typename _Fn, typename _A1>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1)
 {
   return __f(__a1);
 }
 
 template <typename _Fn, typename _A1, typename _A2>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2)
 {
   return __f(__a1, __a2);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
 {
   return __f(__a1, __a2, __a3);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
   return __f(__a1, __a2, __a3, __a4);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
   return __f(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _Fn>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f)
 {
   return __f();
 }
 
 template <typename _Fn, typename _A1>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1)
 {
   return __f(__a1);
 }
 
 template <typename _Fn, typename _A1, typename _A2>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2)
 {
   return __f(__a1, __a2);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
 {
   return __f(__a1, __a2, __a3);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
   return __f(__a1, __a2, __a3, __a4);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
   return __f(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-typename _Weak_result_type_or_void<_Fn>::type
+typename enable_if<
+    !is_member_pointer<_Fn>::value,
+    typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
   return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _Obj>
-_R invoke(_R (_C::*__f)(), _Obj& __o)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(), _Obj& __o)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)();
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)();
 }
 
 template <typename _R, typename _C, typename _Obj>
@@ -230,9 +400,12 @@ _R invoke(_R (_C::*__f)(), _Obj* __o)
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1), _Obj& __o, _A1& __a1)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1), _Obj& __o, _A1& __a1)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1);
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
@@ -242,9 +415,12 @@ _R invoke(_R (_C::*__f)(_A1), _Obj* __o, _A1& __a1)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2), _Obj& __o, _A1& __a1, _A2& __a2)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2), _Obj& __o, _A1& __a1, _A2& __a2)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
@@ -254,9 +430,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2), _Obj* __o, _A1& __a1, _A2& __a2)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
@@ -266,9 +445,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3), _Obj* __o, _A1& __a1, _A2& __a2, _A3& __
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
@@ -278,9 +460,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4), _Obj* __o, _A1& __a1, _A2& __a2, _A
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
@@ -290,9 +475,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5), _Obj* __o, _A1& __a1, _A2& __a
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
@@ -302,9 +490,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6), _Obj* __o, _A1& __a1, _A2
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
@@ -314,9 +505,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Obj* __o, _A1& __a1
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
@@ -326,9 +520,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Obj* __o, _A1&
 }
 
 template <typename _R, typename _C, typename _Obj>
-_R invoke(_R (_C::*__f)() const, _Obj& __o)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)() const, _Obj& __o)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)();
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)();
 }
 
 template <typename _R, typename _C, typename _Obj>
@@ -338,9 +535,12 @@ _R invoke(_R (_C::*__f)() const, _Obj* __o)
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1) const, _Obj& __o, _A1& __a1)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1) const, _Obj& __o, _A1& __a1)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1);
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
@@ -350,9 +550,12 @@ _R invoke(_R (_C::*__f)(_A1) const, _Obj* __o, _A1& __a1)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2) const, _Obj& __o, _A1& __a1, _A2& __a2)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2) const, _Obj& __o, _A1& __a1, _A2& __a2)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
@@ -362,9 +565,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2) const, _Obj* __o, _A1& __a1, _A2& __a2)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
@@ -374,9 +580,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3) const, _Obj* __o, _A1& __a1, _A2& __a2, _
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
@@ -386,9 +595,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const, _Obj* __o, _A1& __a1, _A2& __
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
@@ -398,9 +610,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const, _Obj* __o, _A1& __a1, _A
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
@@ -410,9 +625,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const, _Obj* __o, _A1& __a
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
@@ -422,9 +640,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const, _Obj* __o, _A1
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
@@ -434,9 +655,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const, _Obj* __o
 }
 
 template <typename _R, typename _C, typename _Obj>
-_R invoke(_R (_C::*__f)() volatile, _Obj& __o)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)() volatile, _Obj& __o)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)();
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)();
 }
 
 template <typename _R, typename _C, typename _Obj>
@@ -446,9 +670,12 @@ _R invoke(_R (_C::*__f)() volatile, _Obj* __o)
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1) volatile, _Obj& __o, _A1& __a1)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1) volatile, _Obj& __o, _A1& __a1)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1);
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
@@ -458,9 +685,12 @@ _R invoke(_R (_C::*__f)(_A1) volatile, _Obj* __o, _A1& __a1)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2) volatile, _Obj& __o, _A1& __a1, _A2& __a2)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2) volatile, _Obj& __o, _A1& __a1, _A2& __a2)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
@@ -470,9 +700,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2) volatile, _Obj* __o, _A1& __a1, _A2& __a2)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
@@ -482,9 +715,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3) volatile, _Obj* __o, _A1& __a1, _A2& __a2
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
@@ -494,9 +730,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) volatile, _Obj* __o, _A1& __a1, _A2&
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
@@ -506,9 +745,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) volatile, _Obj* __o, _A1& __a1,
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
@@ -518,9 +760,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) volatile, _Obj* __o, _A1& 
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
@@ -530,9 +775,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile, _Obj* __o, 
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
@@ -542,9 +790,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile, _Obj* 
 }
 
 template <typename _R, typename _C, typename _Obj>
-_R invoke(_R (_C::*__f)() const volatile, _Obj& __o)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)() const volatile, _Obj& __o)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)();
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)();
 }
 
 template <typename _R, typename _C, typename _Obj>
@@ -554,9 +805,12 @@ _R invoke(_R (_C::*__f)() const volatile, _Obj* __o)
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1) const volatile, _Obj& __o, _A1& __a1)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1) const volatile, _Obj& __o, _A1& __a1)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1);
 }
 
 template <typename _R, typename _C, typename _A1, typename _Obj>
@@ -566,9 +820,12 @@ _R invoke(_R (_C::*__f)(_A1) const volatile, _Obj* __o, _A1& __a1)
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2) const volatile, _Obj& __o, _A1& __a1, _A2& __a2)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2) const volatile, _Obj& __o, _A1& __a1, _A2& __a2)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _Obj>
@@ -578,9 +835,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2) const volatile, _Obj* __o, _A1& __a1, _A2& __a
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _Obj>
@@ -590,9 +850,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3) const volatile, _Obj* __o, _A1& __a1, _A2
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _Obj>
@@ -602,9 +865,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4) const volatile, _Obj* __o, _A1& __a1
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _Obj>
@@ -614,9 +880,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5) const volatile, _Obj* __o, _A1&
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _Obj>
@@ -626,9 +895,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile, _Obj* __o,
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _Obj>
@@ -638,9 +910,12 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile, _Obj*
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
-_R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+typename enable_if<
+    !_Invoke_is_refwrap<typename remove_cv<_Obj>::type>::value,
+    _R>::type
+invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return (__invoke_obj_traits<_Obj>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  return (_Invoke_obj_get<_Obj, _C>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8, typename _Obj>
@@ -649,25 +924,265 @@ _R invoke(_R (_C::*__f)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile, 
   return ((*__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
+// ---------------------------------------------------------------------------
+// 成员函数指针：通用分派重载（不区分 cv / 变参，按“调用实参个数” 0~8 展开）。
+// 显式 cv 形态重载优先；本组覆盖 GCC 6.4 __invoke 能处理而显式定长形态覆盖
+// 不到的场合（BUG-FUNCTIONAL-007 变参成员函数 R (C::*)(A..., ...)），
+// 以及临时 reference_wrapper 对象（BUG-FUNCTIONAL-005）。
+// 返回类型经 _Memfn_result_if 做 SFINAE 门禁（非成员函数指针 -> 无 type）。
+// ---------------------------------------------------------------------------
+
+template <typename _MemPtr, typename _Obj>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)();
+}
+
+template <typename _MemPtr, typename _Obj>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o)
+{
+  return ((__o->*__f))();
+}
+
+template <typename _MemPtr, typename _Tp>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o)
+{
+  return ((__o.get().*__f))();
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1)
+{
+  return ((__o->*__f))(__a1);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1)
+{
+  return ((__o.get().*__f))(__a1);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2)
+{
+  return ((__o->*__f))(__a1, __a2);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2)
+{
+  return ((__o.get().*__f))(__a1, __a2);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3)
+{
+  return ((__o->*__f))(__a1, __a2, __a3);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3, __a4);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+{
+  return ((__o->*__f))(__a1, __a2, __a3, __a4);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3, __a4);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+{
+  return ((__o->*__f))(__a1, __a2, __a3, __a4, __a5);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3, __a4, __a5);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+{
+  return ((__o->*__f))(__a1, __a2, __a3, __a4, __a5, __a6);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3, __a4, __a5, __a6);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+{
+  return ((__o->*__f))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+{
+  return (_Invoke_obj_get<_Obj,
+          typename _Memobj_class<_MemPtr>::type>::__get(__o).*__f)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+}
+
+template <typename _MemPtr, typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, _Obj* __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+{
+  return ((__o->*__f))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+}
+
+template <typename _MemPtr, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+typename detail::functional::_Memfn_result_if<
+    is_member_function_pointer<_MemPtr>::value, _MemPtr>::type
+invoke(_MemPtr __f, reference_wrapper<_Tp> __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+{
+  return ((__o.get().*__f))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+}
+
+// ---------------------------------------------------------------------------
+// 成员数据指针（INVOKE 的 memobj_ref / memobj_deref）：
+//   * 直接对象 / 指针型对象 -> 结果 _R& / const _R&（对象 const 感知，
+//     BUG-FUNCTIONAL-006：const T* 应返回 const R&）；
+//   * 指针对象按 (*t1).*f；临时 reference_wrapper 走按值重载（BUG-FUNCTIONAL-005）。
+// 指针型智能指针对象（shared_ptr 等）见 _Invoke_obj_get 的 element_type 回退。
+// ---------------------------------------------------------------------------
 template <typename _R, typename _C, typename _Obj>
-_R&
+typename _Memobj_ref_result<_R _C::*, _Obj>::type
 invoke(_R _C::*__f, _Obj& __o)
 {
-  return __invoke_obj_traits<_Obj>::__get(__o).*__f;
+  return _Invoke_obj_get<_Obj, _C>::__get(__o).*__f;
 }
 
 template <typename _R, typename _C, typename _Obj>
-const _R&
-invoke(_R _C::*__f, const _Obj& __o)
-{
-  return __invoke_obj_traits<const _Obj>::__get(__o).*__f;
-}
-
-template <typename _R, typename _C, typename _Obj>
-_R&
+typename _Memobj_ref_result<_R _C::*, _Obj>::type
 invoke(_R _C::*__f, _Obj* __o)
 {
   return (*__o).*__f;
+}
+
+template <typename _R, typename _C, typename _Tp>
+typename _Memobj_ref_result<_R _C::*, reference_wrapper<_Tp> >::type
+invoke(_R _C::*__f, reference_wrapper<_Tp> __o)
+{
+  return __o.get().*__f;
 }
 
 template <typename _Fn>

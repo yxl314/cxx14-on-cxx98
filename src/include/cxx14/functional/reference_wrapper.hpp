@@ -209,20 +209,6 @@ cref(reference_wrapper<_Tp> __t)
 }
 
 
-// 供 invoke.hpp 的 __invoke_obj_traits<reference_wrapper<T>> 使用。
-namespace detail
-{
-namespace functional
-{
-template <typename _Tp>
-_Tp&
-__invoke_obj_traits<reference_wrapper<_Tp> >::__get(reference_wrapper<_Tp> __t)
-{
-  return __t.get();
-}
-} // namespace functional
-} // namespace detail
-
 } // namespace cxx14
 
 #endif // _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP

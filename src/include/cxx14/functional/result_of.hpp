@@ -101,6 +101,189 @@ struct _Weak_result_type_impl<_Res(*)()>
   typedef _Res result_type;
 };
 
+// 变参成员函数指针的弱结果类型（GCC 6.4 functional:141-176 的 ... 形态的补齐）：
+// 供 __invoke 通用分派重载的返回类型，修复 BUG-FUNCTIONAL-007 变参成员函数。
+template <typename _Res, typename _Class>
+struct _Weak_result_type_impl<_Res (_Class::*)(...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class>
+struct _Weak_result_type_impl<_Res (_Class::*)(...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class>
+struct _Weak_result_type_impl<_Res (_Class::*)(...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class>
+struct _Weak_result_type_impl<_Res (_Class::*)(...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, ...)>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, ...) const>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, ...) volatile>
+{
+  typedef _Res result_type;
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Weak_result_type_impl<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, ...) const volatile>
+{
+  typedef _Res result_type;
+};
+
 /// Retrieve result type for a member function pointer.（GCC functional 第 141-176 行）
 template <typename _Res, typename _Class>
 struct _Weak_result_type_impl<_Res (_Class::*)()>
@@ -580,9 +763,12 @@ struct _Weak_result_type
 template <typename _Tp>
 class _Weak_has_helper
 {
+  // remove_reference：弱结果类型可能是引用（如成员数据指针 _Mem_fn 的 R&，
+  // BUG-FUNCTIONAL-009），C++ 不允许“指针指向引用”，先去引用再测。
   template <typename _Up>
   static char
-  __test(typename _Weak_result_type<_Up>::result_type *);
+  __test(typename remove_reference<
+             typename _Weak_result_type<_Up>::result_type>::type *);
 
   template <typename _Up>
   static char (&__test(...))[2];

@@ -151,9 +151,32 @@ __callable_functor(_Functor& __f)
   return __f;
 }
 
+// reference_wrapper 包裹“成员指针”变量时，间接层不是可调用体：
+// 先 mem_fn 适配再调用（GCC 6.4 functional:1525 同款 __callable_functor 重载）。
+template <typename _Member, typename _Class>
+inline detail::functional::_Mem_fn<_Member _Class::*>
+__callable_functor(_Member _Class::*& __p)
+{
+  return ::cxx14::mem_fn(__p);
+}
+
+template <typename _Member, typename _Class>
+inline detail::functional::_Mem_fn<_Member _Class::*>
+__callable_functor(_Member _Class::* const& __p)
+{
+  return ::cxx14::mem_fn(__p);
+}
+
 // C++98 无引用折叠：function 的形参类型 _A1 可能是引用类型（如 int&），
 // 直接声明 _A1& 会形成“引用的引用”。_Fn_arg 负责引用形态归一（等价于
 // GCC 原文转发引用在 C++98 的定长替代）。
+//
+// 语义（BUG-FUNCTIONAL-004 修复，对齐 GCC 6.4 functional:2094 的
+// `_Res operator()(_ArgTypes... __args) const`）：
+//   * 非引用形参 _Tp（按值）      -> 按值 _Tp（接受右值/const 左值，与 std 一致）
+//   * 左值引用形参 _Tp& / const 引用 -> 原引用类型（不复制、保持绑定语义）
+// 早先实现把非引用形参也归成 _Tp&，导致 function<int(int)>::operator()(int&)
+// 无法用字面量调用（std 允许），见 reports/functional.md BUG-FUNCTIONAL-004。
 namespace detail
 {
 namespace functional
@@ -161,7 +184,7 @@ namespace functional
 template <typename _Tp>
 struct _Fn_arg
 {
-  typedef _Tp& type;
+  typedef _Tp type;
 };
 
 template <typename _Tp>
@@ -248,6 +271,14 @@ public:
 
         case __destroy_functor:
           _M_destroy(__dest, _Local_storage());
+          break;
+
+        // BUG-FUNCTIONAL-012（基线 R8）：-fno-rtti 时 __get_type_info 分支被
+        // 条件编译剔除，若 switch 无 default 则 -Wall/-Wextra 报
+        // “enumeration value '__get_type_info' not handled in switch”。
+        // GCC 6.4 该 switch 位于系统头、告警被屏蔽；本库是用户头，故显式
+        // 兜底（同时防御未来新增操作码）。
+        default:
           break;
         }
       return false;
@@ -396,9 +427,16 @@ class function<_Res()>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -568,9 +606,16 @@ class function<_Res(_A1)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -740,9 +785,16 @@ class function<_Res(_A1, _A2)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -912,9 +964,16 @@ class function<_Res(_A1, _A2, _A3)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1084,9 +1143,16 @@ class function<_Res(_A1, _A2, _A3, _A4)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1256,9 +1322,16 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1428,9 +1501,16 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1600,9 +1680,16 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1772,9 +1859,16 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_create(this->_M_functor, __f);
-    this->_M_manager = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_manager;
-    this->_M_invoker = &_Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>::_M_invoke;
+    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
+    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
+    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor> _My_handler;
+    if (_My_handler::_M_not_empty_function(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, __f);
+        this->_M_manager = &_My_handler::_M_manager;
+        _M_invoker = &_My_handler::_M_invoke;
+      }
   }
 
 public:
@@ -1903,6 +1997,957 @@ public:
 private:
   typedef _Res (*_Invoker_type)(const _Any_data&, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8);
   _Invoker_type _M_invoker;
+};
+
+
+// ===========================================================================
+// BUG-FUNCTIONAL-001 / 002：补齐 GCC 6.4 functional:1738-1832 的
+// _Function_handler 专用化（C++98 定长 0~8 元，逐元数显式展开）：
+//   1) void 结果族：返回值可转换为 void 的任意可调用体（返回值丢弃）；
+//   2) reference_wrapper 族：解包后直接调用被包裹对象（GCC 的
+//      __callable_functor 语义），修复“无 result_type 函数对象经 ref 构造
+//      function 硬错”；按 oracle 口径按值存 wrapper（target_type 仍报告
+//      typeid(reference_wrapper<F>)，与 g++11/15 std 一致）。
+//   3) 成员指针族：_Member _Class::* 经 _Simple_type_wrapper 存储 + mem_fn
+//      调用（GCC 6.4 functional:1783-1832）；target_type 报告成员指针类型。
+// 每个 handler 同时提供 _M_create/_M_manager/_M_invoke，供 function 的
+// _M_init_functor 使用；_M_not_empty_function 由各自 manager 基类继承
+// （空函数指针/空成员指针 -> 空 function，见 BUG-FUNCTIONAL-003）。
+// ===========================================================================
+namespace detail
+{
+namespace functional
+{
+
+// 成员指针 handler 的公共存储/管理器（GCC 6.4 functional:1783-1816 的
+// _Simple_type_wrapper 存储 + __get_type_info/__get_functor_ptr 语义）。
+template <typename _MemPtr>
+class _Function_memfun_storage
+    : public _Function_base::_Base_manager<_Simple_type_wrapper<_MemPtr> >
+{
+  typedef _MemPtr _Functor;
+  typedef _Simple_type_wrapper<_Functor> _Wrapper;
+  typedef _Function_base::_Base_manager<_Wrapper> _Base;
+
+public:
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    switch (__op)
+      {
+#if CXX14_COMPILER_HAS_RTTI
+      case __get_type_info:
+        // 与 GCC 原文一致：目标类型报告为成员指针本身（便于 target<MP>()）。
+        __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
+        break;
+#endif
+      case __get_functor_ptr:
+        __dest._M_access<_Functor*>() = _M_get_pmf(__source);
+        break;
+
+      default:
+        _Base::_M_manager(__dest, __source, __op);
+      }
+    return false;
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, _Wrapper(__f));
+  }
+
+  static _Functor*
+  _M_get_pmf(const _Any_data& __functor)
+  {
+    return &_Base::_M_get_pointer(__functor)->__value;
+  }
+
+  static _Functor
+  _M_get_pm(const _Any_data& __functor)
+  {
+    return _Base::_M_get_pointer(__functor)->__value;
+  }
+};
+
+} // namespace functional
+} // namespace detail
+
+// --- void 结果族：丢弃返回值（GCC 6.4 functional:1738-1756）---
+template <typename _Functor>
+class _Function_handler<void(), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor)
+  {
+    (*_Base::_M_get_pointer(__functor))();
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1>
+class _Function_handler<void(_A1), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2>
+class _Function_handler<void(_A1, _A2), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3>
+class _Function_handler<void(_A1, _A2, _A3), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<void(_A1, _A2, _A3, _A4), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>
+    : public _Function_base::_Base_manager<_Functor>
+{
+  typedef _Function_base::_Base_manager<_Functor> _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    (*_Base::_M_get_pointer(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+
+  static bool
+  _M_manager(_Any_data& __dest, const _Any_data& __source,
+             _Manager_operation __op)
+  {
+    return _Base::_M_manager(__dest, __source, __op);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const _Functor& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// --- reference_wrapper 族：解包调用（GCC 6.4 functional:1751-1779 语义）---
+template <typename _Res, typename _Functor>
+class _Function_handler<_Res(), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())();
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor>
+class _Function_handler<void(), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())();
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1>
+class _Function_handler<_Res(_A1), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1>
+class _Function_handler<void(_A1), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2>
+class _Function_handler<_Res(_A1, _A2), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2>
+class _Function_handler<void(_A1, _A2), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3>
+class _Function_handler<_Res(_A1, _A2, _A3), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3>
+class _Function_handler<void(_A1, _A2, _A3), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<void(_A1, _A2, _A3, _A4), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    return __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+template <typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), reference_wrapper<_Functor> >
+    : public _Function_base::_Base_manager<reference_wrapper<_Functor> >
+{
+  typedef _Function_base::_Base_manager<reference_wrapper<_Functor> > _Base;
+
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    __callable_functor(
+        (*_Base::_M_get_pointer(__functor)).get())(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+
+  static void
+  _M_create(_Any_data& __functor, const reference_wrapper<_Functor>& __f)
+  {
+    _Base::_M_init_functor(__functor, __f);
+  }
+};
+
+// --- 成员指针族：_Simple_type_wrapper 存储 + mem_fn 调用（GCC 6.4 functional:1783-1832）---
+template <typename _Member, typename _Class>
+class _Function_handler<void(), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))();
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class>
+class _Function_handler<_Res(), _Member _Class::*>
+    : public _Function_handler<void(), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))();
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1>
+class _Function_handler<void(_A1), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1>
+class _Function_handler<_Res(_A1), _Member _Class::*>
+    : public _Function_handler<void(_A1), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2>
+class _Function_handler<void(_A1, _A2), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2>
+class _Function_handler<_Res(_A1, _A2), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Function_handler<void(_A1, _A2, _A3), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Function_handler<_Res(_A1, _A2, _A3), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<void(_A1, _A2, _A3, _A4), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3, _A4), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+};
+
+template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
+{
+public:
+  static void
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+};
+
+template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
+    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
+{
+public:
+  static _Res
+  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
+  {
+    return ::cxx14::mem_fn(
+        detail::functional::_Function_memfun_storage<
+            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
 };
 
 // GCC functional 第 2191-2234 行：function 的比较与 swap。
