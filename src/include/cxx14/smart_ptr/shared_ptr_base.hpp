@@ -331,7 +331,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
             // Be race-detector-friendly.  For more info see bits/c++config.
             CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
-	    if (::cxx14::detail::atomic_ref_exchange_add(&_M_weak_count,
+	    if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_weak_count,
 							 -1) == 1)
               {
                 CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
