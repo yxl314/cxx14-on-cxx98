@@ -1,0 +1,127 @@
+# tools/cross_matrix —— 跨系统矩阵执行器（串行锁 + 串行测试）
+
+本目录提供最终全设备矩阵（task-26 B 节）使用的两个执行器，以及它们在
+**每台机器同一时间只跑一个组合、组合内测试串行** 方面的实现说明：
+
+| 文件 | 作用 |
+|---|---|
+| `run_group.py` | 目标机上的单组运行器：指定编译器/位数/优化级别 → 编译并串行运行 `src/tests/unit|integration` 的 C++98 gtest 用例，输出逐用例状态、`RESULT` 行与 JSON。 |
+| `drive_matrix.sh` | Linux 侧驱动：打包源码 → 同步到各目标机 → 每台机器加机器锁后逐组串行执行 → 回收 JSON/日志 → 汇总 `summary.tsv`。 |
+| `../msvc/run_matrix.sh` | 独立的 MSVC（cl 19.51 x64/x86）矩阵编排：同样带机器锁、`--dry-run`、串行逐用例 batch。 |
+
+## 1. 组合口径（task-26 B1/B3）
+
+- 维度：`{gcc, clang} × {64 位, 32 位} × {Debug, O1, O2, O3}`，每台机器理论
+  **16** 个组合；7 台设备理论合计 **112** 个组合。
+- 理论组合数、有效组合数、排除项必须同时清楚：驱动 `--dry-run` 会打印
+  `理论 / 组表有效 / P28 排除 / 组表未列` 四个数字。
+- **不存在的组合不伪造 UNSUPPORTED**：组表（`LINUX_GROUPS`/`MAC_GROUPS`/
+  `WIN_GROUPS`/`HONOR_GROUPS`）只列真实存在的工具链；预检（P28）进一步剔除
+  位数/优化级别不可用的组合，以排除清单文件提供：
+  ```text
+  # host|label|opt|reason   （host 可用 * 匹配所有机器）
+  macos|clang64|Debug|macOS 无 32 位运行时（示例）
+  ```
+  由 `drive_matrix.sh --exclude FILE` 读取，被剔除项写入
+  `<results>/exclusions.tsv`，不执行、不伪造结论。
+- 优化级别在 `run_group.py --opt` 显式生效并记录真实 flags：
+  `Debug → -O0 -g`，`O1/O2/O3 → -O1/-O2/-O3`；32 位由 `--extra-flags=-m32`
+  （MinGW 用 32 位工具链本身）传入，完整命令写入日志与失败复现文件。
+
+## 2. 串行保证（task-26 B2，硬性）
+
+1. **每台机器同一时间只跑一个矩阵进程**：`drive_matrix.sh` 为每台机器生成一个
+   执行脚本，脚本启动即对 `/tmp/cxx14-matrix-<host>.lock` 加机器锁：
+   优先 `flock -w <timeout>`，无 `flock` 时退化为 `mkdir` 原子锁；同一台机器
+   两个矩阵进程会串行等待，不同机器可并行。MSVC 编排同理使用
+   `/tmp/cxx14-matrix-win11-msvc.lock`。
+2. **机器内部逐组串行**：生成脚本用 `for` 循环依次执行
+   `组 × 优化级别`，组与组之间没有 `&`/并行 job。
+3. **组合内测试串行**：`run_group.py` 是单进程实现——顺序编译依赖，再逐 TU
+   “编译 → 链接 → 运行”，一次只有一个编译器/测试进程；`--jobs` 仅为兼容旧
+   命令行而接受、**不生效**（也不会传给任何并行设施）。MSVC 的
+   `run_one.bat` 同样在单 cmd 进程内 `call :one_test` 逐用例串行。
+4. **证据（时间戳）**：锁等待/获取/释放、每组开始/结束都打印 UTC 时间戳：
+   ```text
+   [2026-12-03T01:19:54Z] LOCK-WAIT host=ubuntu26 lock=/tmp/cxx14-matrix-ubuntu26.lock ...
+   [2026-12-03T01:19:57Z] LOCK-ACQUIRED host=ubuntu26 ... mode=flock pid=...
+   [..] GROUP-START host=... label=... opt=... cxx=... flags=...
+   [..] GROUP-END host=... label=... opt=... rc=0
+   [..] HOST-DONE host=... combos=N fail=0
+   ```
+   证据文件：`<results>/serial.log`（驱动侧 LAUNCH/DONE）与各
+   `<results>/<host>.log`（锁与每组时间戳）。
+5. 构建阶段也不并发多个组合：驱动按机器串行组循环；honor 设备（只允许 2 核）
+   在生成脚本中导出 `CMAKE_BUILD_PARALLEL_LEVEL=2`、`MAKEFLAGS=-j2`，且本
+   运行器编译本身为单进程（≤2 核，更严格）。
+
+> 说明：本套跨系统运行器**不使用 ctest**（老系统无 CMake）。task-26 B 节要求
+> 的“组合内 ctest 串行 `-j1`”对应本机门禁路径（`ctest --test-dir build -j1`），
+> 由最终矩阵的“本机完整门禁”步骤执行；跨系统运行器的等价保证是上述
+> “一次只有一个编译/测试进程”。
+
+## 3. 用法
+
+```bash
+# 0) 只看计划（不打包/不联网/不跑测试）：打印每台机器组合数与生成脚本
+tools/cross_matrix/drive_matrix.sh --dry-run --results /tmp/matrix-plan
+
+# 1) 全设备矩阵（默认 7 台设备 × 16 组合；P28 预检后传 --exclude）
+tools/cross_matrix/drive_matrix.sh --exclude /tmp/p28-exclusions.tsv \
+    --results /tmp/cxx14-final-matrix
+
+# 2) 只跑部分机器 / 部分优化级别
+tools/cross_matrix/drive_matrix.sh --only ubuntu26,ubuntu16 --opts "Debug O3" ...
+
+# 3) 单组运行器（目标机上也可单独用；--dry-run 只打印命令）
+python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
+    --extra-flags='-m32' --label ubuntu26-gcc32-Debug --dry-run
+```
+
+环境变量：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `CXX14_MATRIX_OPTS` | `Debug O1 O2 O3` | 优化级别列表 |
+| `CXX14_MATRIX_JOBS` | `1` | 兼容参数（`run_group.py` 忽略并串行执行；>1 也不会并发） |
+| `CXX14_MATRIX_LOCK_TIMEOUT` | `21600` | 机器锁等待秒数（超时退出 75） |
+| `CXX14_UBUNTU26_LOCAL` | `1` | 本机即 Ubuntu 26.04（不走 ssh） |
+| `HONOR_SSH` / `HONOR_ROOT` / `HONOR_PY` | `honor` / `/home/wpx/cxx14-p7-matrix` / `python3` | honor 设备连接参数（需 P28 预检确认） |
+| `HONOR_GROUPS` | 同 `LINUX_GROUPS` | honor 工具链组（P28 确认后可覆盖） |
+| `MSVC_SSH` / `MSVC_REMOTE_ROOT` / `MSVC_LOCK_FILE` / `MSVC_LOCK_TIMEOUT` | win11 / 见 `--help` | MSVC 编排参数 |
+
+## 4. 结果目录与退出码
+
+```text
+<results>/
+├── summary.tsv          # host label opt pass fail total warnings elapsed status
+├── serial.log           # 每台机器 LAUNCH/DONE（UTC 时间戳）
+├── exclusions.tsv       # P28 被剔除组合（host label opt reason）
+├── plan/<host>.tsv      # 该机器实际执行的 label/opt 计划
+├── <host>.log           # 机器级日志：LOCK-*/GROUP-START/GROUP-END/HOST-DONE
+├── <host>.console.log   # 驱动侧该机器调度日志
+└── <host>/<host>-<label>-<opt>.json
+    ├── .log             # run_group 完整 stdout（含逐用例状态）
+    └── .fail.log        # 失败用例 + 完整复现命令（固定路径）
+```
+
+退出码（不吞错）：`0` = 所有目标机完成且每个组合 pass/fail 计数存在、无失败；
+`1` = 有机器失败/锁超时/组合结果缺失或任一组合 `fail>0`；`2` = 参数错误
+（如 `--exclude` 文件不存在）。`run_group.py`：`0` 全 PASS、`1` 有失败、
+`2` 环境/参数错误。
+
+## 5. 已知边界（最终矩阵前需确认）
+
+- P28 预检排除清单尚未产出：未提供 `--exclude` 时驱动只按组表执行，`--dry-run`
+  会把“组表未列”的组合数（如 macOS 32 位 ×4、Win 除 clang32 ×4 = 12）单独报出，
+  最终矩阵必须把它们写入 P28 排除清单，避免总表口径不清。
+- honor 设备的真实 ssh 目标/远端路径/工具链版本需 P28 预检后确认（可用
+  `HONOR_SSH`/`HONOR_ROOT`/`HONOR_PY`/`HONOR_GROUPS` 覆盖；未确认前不要把它算入
+  已验收组合）。
+- Windows MSYS2 的 `flock` 可用性未在最终矩阵中验证；脚本已内置 `mkdir` 原子锁
+  退化路径（逻辑审查通过，未在 Windows 真机执行）。
+- `run_group.py` 当前按目录发现全部 `unit|integration` 运行时用例（main `9bef6b5`
+  为 89 个 TU）；task-27 的公开模块测试范围映射落地后，若需收窄到 18 个公开模块，
+  应在最终矩阵前同步更新发现规则/清单，并记录口径。
+- MSVC 编排的 `CANONICAL_TESTS=82` 为旧基线提示值，当前树 TU 数变化时仅打印
+  NOTE，不视为失败；最终矩阵以实际注册结果为准。

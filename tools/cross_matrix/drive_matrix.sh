@@ -1,46 +1,62 @@
 #!/bin/bash
 # ============================================================================
-# drive_matrix.sh —— 跨系统矩阵驱动（Linux 侧编排）
+# drive_matrix.sh —— 跨系统矩阵驱动（Linux 侧编排；串行锁 + 串行测试）
 #
 # 做法：把当前工作树的 src/ + tools/cross_matrix/run_group.py 打包同步到各目标
-# 机，在目标机上用 run_group.py 逐组（编译器 × 64/32）编译并运行 82 个 C++98
-# gtest 运行时用例，收集每组 RESULT 行与 JSON 到本地 results 目录。
+# 机，在目标机上用 run_group.py 逐组（编译器 × 64/32 × Debug/O1/O2/O3）编译并
+# 运行运行时用例，收集每组 RESULT 行与 JSON 到本地 results 目录。
+#
+# 串行保证（task-26 B2 硬性要求）：
+#   * 每台机器一个锁文件（/tmp/cxx14-matrix-<host>.lock），执行整台机器的矩阵
+#     前用 flock 加锁（无 flock 时退化为 mkdir 原子锁），同一台机器同一时间只
+#     允许一个矩阵进程；不同机器可以并行；
+#   * 每台机器内部逐组串行（for 循环，无 & 并发，也无跨组后台进程）；
+#   * run_group.py 自身是单进程编译 + 单进程运行（逐用例串行，无 -jN 测试并发）；
+#   * 锁获取/等待/释放与每组开始/结束都打印 UTC 时间戳，作为串行执行证据
+#     （证据文件：<results>/serial.log 与各 <host>.log）。
+#
+# 优化级别（task-26 B3.2）：--opts 默认 "Debug O1 O2 O3"，每组用 run_group.py
+# --opt 显式传优化级别并把真实 flags 记录进 JSON。
 #
 # 用法：
-#   tools/cross_matrix/drive_matrix.sh [--only HOSTS] [--jobs N]
-#       [--results DIR] [--skip-stage]
+#   tools/cross_matrix/drive_matrix.sh [--only HOSTS] [--opts "Debug O1 O2 O3"]
+#       [--jobs N] [--results DIR] [--exclude FILE] [--skip-stage]
+#       [--lock-timeout SEC] [--dry-run] [--help]
 #
-#   HOSTS ∈ ubuntu26,ubuntu22,ubuntu16,centos6,macos,win11（逗号分隔）
+#   HOSTS ∈ ubuntu26,ubuntu22,ubuntu16,centos6,macos,win11,honor（逗号分隔）
+#   --exclude FILE：P28 预检生成的排除清单（host|label|opt|reason，host 可用 *），
+#      被剔除的组合不执行、单独记录到 <results>/exclusions.tsv，不伪造 UNSUPPORTED。
+#   --dry-run：只打印各目标机将执行的脚本与组合数，不做 tar/scp/ssh、不跑矩阵。
 #
 # MSVC cl 19.51 的 x64/x86 矩阵由 tools/msvc/run_matrix.sh 单独驱动（见 README）。
 # ============================================================================
-set -u
+set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 ONLY=""
-JOBS=2
+OPTS="${CXX14_MATRIX_OPTS:-Debug O1 O2 O3}"
+JOBS="${CXX14_MATRIX_JOBS:-1}"   # 串行运行器：仅作兼容参数，>1 也不会并发
 RESULTS=""
 SKIP_STAGE=0
-STAGE_TAR="/tmp/cxx14-p7-matrix-src.tgz"
+DRY_RUN=0
+EXCLUDE_FILE=""
+LOCK_TIMEOUT="${CXX14_MATRIX_LOCK_TIMEOUT:-21600}"
+STAGE_TAR="/tmp/cxx14-matrix-src.tgz"
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10"
+SCP_OPTS="-q -o BatchMode=yes -o ConnectTimeout=10"
 
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --only) ONLY="$2"; shift 2 ;;
-    --jobs) JOBS="$2"; shift 2 ;;
-    --results) RESULTS="$2"; shift 2 ;;
-    --skip-stage) SKIP_STAGE=1; shift ;;
-    *) echo "unknown arg: $1"; exit 2 ;;
-  esac
-done
-[ -z "$RESULTS" ] && RESULTS="$REPO/tools/cross_matrix/out/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$RESULTS"
+# 目标机配置（P28 预检后按实际工具链调整；未列出的组合不在此处伪造）
+UBUNTU26_ONLY_LOCAL="${CXX14_UBUNTU26_LOCAL:-1}"   # 1 = 本机即 Ubuntu 26.04
+LINUX_ROOT=/home/wpx/cxx14-p7-matrix
+MAC_ROOT=/Users/wpx/cxx14-p7-matrix
+WIN_ROOT_UNIX=/c/Users/wpx/p7-matrix
+WIN_ROOT_WIN='C:/Users/wpx/p7-matrix'
+HONOR_SSH="${HONOR_SSH:-honor}"
+HONOR_ROOT="${HONOR_ROOT:-/home/wpx/cxx14-p7-matrix}"
+HONOR_PY="${HONOR_PY:-python3}"
+HONOR_BUILD_JOBS="${HONOR_BUILD_JOBS:-2}"
 
-want() { [ -z "$ONLY" ] && return 0; case ",$ONLY," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
-
-# ---------------------------------------------------------------------------
-# 组定义：label|cxx|flags（每行一组；Linux/macOS 通用）
-# ---------------------------------------------------------------------------
 LINUX_GROUPS='gcc64|g++|
 clang64|clang++|
 gcc32|g++|-m32
@@ -50,6 +66,313 @@ gnu-gcc14-64|/usr/local/bin/g++-14|'
 WIN_GROUPS='mingw-gcc64|/ucrt64/bin/g++.exe|
 mingw-gcc32|/mingw32/bin/g++.exe|
 mingw-clang64|/ucrt64/bin/clang++.exe|'
+# honor 设备（只允许 2 核）：默认与 Linux 同工具链，可用 HONOR_GROUPS 覆盖
+HONOR_GROUPS="${HONOR_GROUPS:-$LINUX_GROUPS}"
+
+usage() {
+  awk 'NR > 1 { if ($0 ~ /^#/) { sub(/^# ?/, ""); if ($0 !~ /^=+$/) print } else { exit } }' "$0"
+  exit 0
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only)         ONLY="$2"; shift 2 ;;
+    --opts)         OPTS="$2"; shift 2 ;;
+    --jobs)         JOBS="$2"; shift 2 ;;
+    --results)      RESULTS="$2"; shift 2 ;;
+    --exclude)      EXCLUDE_FILE="$2"; shift 2 ;;
+    --skip-stage)   SKIP_STAGE=1; shift ;;
+    --lock-timeout) LOCK_TIMEOUT="$2"; shift 2 ;;
+    --dry-run)      DRY_RUN=1; shift ;;
+    -h|--help)      usage ;;
+    *) echo "unknown arg: $1 (see --help)"; exit 2 ;;
+  esac
+done
+
+case "$JOBS" in ''|*[!0-9]*) echo "[drive_matrix] ERROR: --jobs 必须是正整数" >&2; exit 2 ;; esac
+if [ -n "$EXCLUDE_FILE" ] && [ ! -f "$EXCLUDE_FILE" ]; then
+  echo "[drive_matrix] ERROR: --exclude 文件不存在：$EXCLUDE_FILE" >&2
+  exit 2
+fi
+
+[ -z "$RESULTS" ] && RESULTS="$REPO/tools/cross_matrix/out/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$RESULTS"
+PLAN_DIR="$RESULTS/plan"
+mkdir -p "$PLAN_DIR"
+SERIAL_LOG="$RESULTS/serial.log"
+EXCLUSIONS_TSV="$RESULTS/exclusions.tsv"
+printf 'host\tlabel\topt\treason\n' > "$EXCLUSIONS_TSV"
+
+want() { [ -z "$ONLY" ] && return 0; case ",$ONLY," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+host_groups() {
+  case "$1" in
+    macos) echo "$MAC_GROUPS" ;;
+    win11) echo "$WIN_GROUPS" ;;
+    honor) echo "$HONOR_GROUPS" ;;
+    *)     echo "$LINUX_GROUPS" ;;
+  esac
+}
+host_root() {
+  case "$1" in
+    ubuntu26) echo "$REPO" ;;
+    macos)    echo "$MAC_ROOT" ;;
+    win11)    echo "$WIN_ROOT_UNIX" ;;
+    honor)    echo "$HONOR_ROOT" ;;
+    *)        echo "$LINUX_ROOT" ;;
+  esac
+}
+host_py() {
+  case "$1" in
+    centos6) echo /usr/local/bin/python3.11 ;;
+    win11)   echo /ucrt64/bin/python3 ;;
+    honor)   echo "$HONOR_PY" ;;
+    *)       echo python3 ;;
+  esac
+}
+host_style() {
+  case "$1" in
+    ubuntu26) echo local ;;
+    win11)    echo win ;;
+    *)        echo remote ;;
+  esac
+}
+
+# P28 排除清单：host|label|opt|reason；host=* 匹配所有机器
+is_excluded() {  # $1=host $2=label $3=opt → 命中则输出 reason 并返回 0
+  local host="$1" label="$2" opt="$3"
+  [ -z "$EXCLUDE_FILE" ] && return 1
+  awk -F'|' -v h="$host" -v l="$label" -v o="$opt" '
+    /^[[:space:]]*#/ || NF < 3 { next }
+    ($1 == h || $1 == "*") && $2 == l && $3 == o { print $4; found = 1 }
+    END { exit(found ? 0 : 1) }
+  ' "$EXCLUDE_FILE" | head -n 1
+}
+
+# 组 × 优化级别 → "label|opt" 列表；被 P28 排除的组合写入 exclusions.tsv
+plan_combos() {  # $1=host
+  local host="$1" label cxx flags lflags opt reason
+  host_groups "$host" | while IFS='|' read -r label cxx flags lflags; do
+    [ -z "$label" ] && continue
+    for opt in $OPTS; do
+      if reason=$(is_excluded "$host" "$label" "$opt"); then
+        printf '%s\t%s\t%s\t%s\n' "$host" "$label" "$opt" "$reason" >> "$EXCLUSIONS_TSV"
+      else
+        printf '%s\t%s\n' "$label" "$opt"
+      fi
+    done
+  done
+}
+
+# ---------------------------------------------------------------------------
+# 生成目标机执行脚本（含机器锁、串行循环、UTC 时间戳证据）；$1=host $2=outdir
+# ---------------------------------------------------------------------------
+emit_script() {  # $1=host $2=脚本内结果目录
+  local host="$1" outdir="$2" style root py groups lock build_jobs=""
+  style=$(host_style "$host")
+  root=$(host_root "$host")
+  py=$(host_py "$host")
+  groups=$(host_groups "$host")
+  lock="/tmp/cxx14-matrix-$host.lock"
+  if [ "$host" = "honor" ]; then
+    build_jobs="export CMAKE_BUILD_PARALLEL_LEVEL=$HONOR_BUILD_JOBS; export MAKEFLAGS=-j$HONOR_BUILD_JOBS"
+  fi
+
+  cat <<'EOS'
+#!/bin/bash
+# 由 drive_matrix.sh 生成：机器级串行锁 + 组/优化级别串行循环 + UTC 时间戳。
+set -uo pipefail
+ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+EOS
+  printf 'HOST=%q\n' "$host"
+  printf 'ROOT=%q\n' "$root"
+  printf 'OUT=%q\n' "$outdir"
+  printf 'PY=%q\n' "$py"
+  printf 'STYLE=%q\n' "$style"
+  printf 'LOCK=%q\n' "$lock"
+  printf 'LOCK_TIMEOUT=%q\n' "$LOCK_TIMEOUT"
+  printf 'OPTS=%q\n' "$OPTS"
+  printf 'JOBS=%q\n' "$JOBS"
+  printf '%s\n' "$build_jobs"
+  cat <<'EOS'
+
+# ---- 机器级串行锁：flock 优先，无 flock 时用 mkdir 原子锁退化 ----
+LOCK_MODE=""
+lock_release() {
+  if [ "$LOCK_MODE" = "flock" ]; then
+    echo "[$(ts)] LOCK-RELEASE host=$HOST lock=$LOCK"
+  elif [ "$LOCK_MODE" = "mkdir" ]; then
+    rmdir "$LOCK.d" 2>/dev/null || true
+    echo "[$(ts)] LOCK-RELEASE host=$HOST lock=$LOCK.d"
+  fi
+}
+trap 'rc=$?; lock_release; exit $rc' EXIT INT TERM
+lock_acquire() {
+  echo "[$(ts)] LOCK-WAIT host=$HOST lock=$LOCK timeout=${LOCK_TIMEOUT}s"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LOCK"
+    if ! flock -w "$LOCK_TIMEOUT" 9; then
+      echo "[$(ts)] LOCK-TIMEOUT host=$HOST lock=$LOCK"
+      LOCK_MODE=""
+      exit 75
+    fi
+    LOCK_MODE="flock"
+  else
+    local waited=0
+    while ! mkdir "$LOCK.d" 2>/dev/null; do
+      sleep 5
+      waited=$((waited + 5))
+      if [ "$waited" -ge "$LOCK_TIMEOUT" ]; then
+        echo "[$(ts)] LOCK-TIMEOUT host=$HOST lock=$LOCK.d"
+        LOCK_MODE=""
+        exit 75
+      fi
+    done
+    LOCK_MODE="mkdir"
+  fi
+  echo "[$(ts)] LOCK-ACQUIRED host=$HOST lock=$LOCK mode=$LOCK_MODE pid=$$"
+}
+
+if [ "$STYLE" = "win" ]; then
+  export PATH=/ucrt64/bin:/mingw32/bin:/usr/bin:/bin
+fi
+cd "$ROOT" || { echo "[$(ts)] ERROR cd $ROOT failed"; exit 9; }
+mkdir -p "$OUT" /tmp
+echo "[$(ts)] HOST-START host=$HOST root=$ROOT python=$PY opts=[$OPTS]"
+lock_acquire
+
+FAIL=0
+TOTAL=0
+while IFS='|' read -r label cxx flags lflags; do
+  [ -z "$label" ] && continue
+  for opt in $OPTS; do
+    TOTAL=$((TOTAL + 1))
+    tag="$HOST-$label-$opt"
+    echo "[$(ts)] GROUP-START host=$HOST label=$tag opt=$opt cxx=$cxx flags=$flags link_flags=$lflags"
+    grc=0
+    "$PY" "$ROOT/tools/cross_matrix/run_group.py" --repo "$ROOT" --cxx "$cxx" \
+      --label "$tag" --opt "$opt" --extra-flags="$flags" --link-flags="$lflags" \
+      --jobs "$JOBS" --out "/tmp/cxx14-grp-$tag" \
+      --json "$OUT/$tag.json" --fail-log "$OUT/$tag.fail.log" \
+      2>&1 | tee "$OUT/$tag.log"
+    grc=${PIPESTATUS[0]}
+    echo "[$(ts)] GROUP-END host=$HOST label=$tag opt=$opt rc=$grc"
+    [ "$grc" -eq 0 ] || FAIL=1
+    rm -rf "/tmp/cxx14-grp-$tag"
+  done
+done <<'GEOF'
+EOS
+  printf '%s\n' "$groups"
+  cat <<'EOS'
+GEOF
+
+echo "[$(ts)] HOST-DONE host=$HOST combos=$TOTAL fail=$FAIL"
+lock_release
+LOCK_MODE=""
+exit $FAIL
+EOS
+}
+
+# ---------------------------------------------------------------------------
+# 执行一台机器：$1=host
+# ---------------------------------------------------------------------------
+run_host() {  # $1=host
+  local host="$1" style root script log rc outdir remote_root ssh_host
+  style=$(host_style "$host")
+  root=$(host_root "$host")
+  script="/tmp/cxx14-matrix-$host.sh"
+  log="$RESULTS/$host.log"
+  ssh_host="$host"
+  [ "$host" = "honor" ] && ssh_host="$HONOR_SSH"
+  if [ "$style" != "local" ]; then
+    local probe="true"
+    [ "$style" = "win" ] && probe="cmd /c exit 0"
+    if ! ssh $SSH_OPTS "$ssh_host" "$probe" >/dev/null 2>&1; then
+      echo "== [$host] ERROR: ssh 不可达（$ssh_host），跳过该机器"
+      return 1
+    fi
+  fi
+
+  if [ "$style" = "local" ]; then
+    outdir="$RESULTS/$host"
+    mkdir -p "$outdir"
+    emit_script "$host" "$outdir" > "$script"
+    echo "== [$host] 本机执行（机器锁 + 串行组合）"
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host LAUNCH local script=$script log=$log" | tee -a "$SERIAL_LOG"
+    bash "$script" > "$log" 2>&1
+    rc=$?
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host DONE local rc=$rc" | tee -a "$SERIAL_LOG"
+  elif [ "$style" = "win" ]; then
+    outdir="$root/out"
+    emit_script "$host" "$outdir" > "$script"
+    echo "== [$host] 同步源码 -> win11（msys2 bash）"
+    ssh $SSH_OPTS "$ssh_host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix"' >/dev/null 2>&1
+    scp $SCP_OPTS "$STAGE_TAR" "$ssh_host:C:/Users/wpx/p7-matrix/src.tgz" >/dev/null 2>&1
+    ssh $SSH_OPTS "$ssh_host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz"' >/dev/null 2>&1
+    scp $SCP_OPTS "$script" "$ssh_host:C:/Users/wpx/p7-matrix/run_groups.sh" >/dev/null 2>&1
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host LAUNCH remote log=$log" | tee -a "$SERIAL_LOG"
+    ssh $SSH_OPTS "$ssh_host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "cd /c/Users/wpx/p7-matrix && bash run_groups.sh"' > "$log" 2>&1
+    rc=$?
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host DONE remote rc=$rc" | tee -a "$SERIAL_LOG"
+    mkdir -p "$RESULTS/$host"
+    scp $SCP_OPTS -r "$ssh_host:$WIN_ROOT_WIN/out/." "$RESULTS/$host/" >/dev/null 2>&1 || true
+  else
+    remote_root="$root"
+    outdir="$remote_root/out"
+    emit_script "$host" "$outdir" > "$script"
+    echo "== [$host] 同步源码 -> $host:$remote_root"
+    ssh $SSH_OPTS "$ssh_host" "rm -rf '$remote_root' && mkdir -p '$remote_root'" >/dev/null 2>&1
+    scp $SCP_OPTS "$STAGE_TAR" "$ssh_host:$remote_root/src.tgz" >/dev/null 2>&1
+    ssh $SSH_OPTS "$ssh_host" "cd '$remote_root' && tar xzf src.tgz && rm -f src.tgz" >/dev/null 2>&1
+    scp $SCP_OPTS "$script" "$ssh_host:$remote_root/run_groups.sh" >/dev/null 2>&1
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host LAUNCH remote log=$log" | tee -a "$SERIAL_LOG"
+    ssh $SSH_OPTS "$ssh_host" "cd '$remote_root' && bash run_groups.sh" > "$log" 2>&1
+    rc=$?
+    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] host=$host DONE remote rc=$rc" | tee -a "$SERIAL_LOG"
+    mkdir -p "$RESULTS/$host"
+    scp $SCP_OPTS -r "$ssh_host:$remote_root/out/." "$RESULTS/$host/" >/dev/null 2>&1 || true
+  fi
+  rm -f "$script"
+  return "$rc"
+}
+
+# ---------------------------------------------------------------------------
+# 0. 目标机清单 + 组合计划（P28 排除清单在此一次性应用并记录）
+# ---------------------------------------------------------------------------
+HOSTS=""
+[ "$UBUNTU26_ONLY_LOCAL" = "1" ] && want ubuntu26 && HOSTS="$HOSTS ubuntu26"
+for h in ubuntu22 ubuntu16 centos6 macos win11 honor; do
+  want "$h" && HOSTS="$HOSTS $h"
+done
+HOSTS="${HOSTS# }"
+[ -z "$HOSTS" ] && { echo "[drive_matrix] ERROR: --only 未匹配任何目标机"; exit 2; }
+
+for h in $HOSTS; do
+  plan_combos "$h" > "$PLAN_DIR/$h.tsv"
+done
+total_combos=$(cat "$PLAN_DIR"/*.tsv | wc -l)
+excluded=$(($(wc -l < "$EXCLUSIONS_TSV") - 1))
+opt_count=$(echo $OPTS | wc -w)
+theoretical=$(( $(echo "$HOSTS" | wc -w) * 4 * opt_count ))   # gcc/clang × 64/32 × opts
+unlisted=$((theoretical - total_combos - excluded))
+[ "$unlisted" -lt 0 ] && unlisted=0
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "== dry-run：opts=[$OPTS] hosts=[$HOSTS] jobs=$JOBS lock_timeout=${LOCK_TIMEOUT}s"
+  [ -n "$EXCLUDE_FILE" ] && echo "   exclude=$EXCLUDE_FILE"
+  for h in $HOSTS; do
+    n=$(wc -l < "$PLAN_DIR/$h.tsv")
+    echo "-- [$h] style=$(host_style "$h") root=$(host_root "$h") python=$(host_py "$h") combos=$n"
+    sed 's/^/     combo: /' "$PLAN_DIR/$h.tsv"
+  done
+  echo "== dry-run：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项须写入 P28 排除清单，不在执行器伪造 UNSUPPORTED）"
+  first=$(echo "$HOSTS" | awk '{print $1}')
+  echo "== dry-run：$first 将执行的脚本（不执行）"
+  echo "----- $first -----"
+  emit_script "$first" "$RESULTS/$first"
+  echo "----- end -----"
+  exit 0
+fi
 
 # ---------------------------------------------------------------------------
 # 1. 打包源码（不含 .git / build / third_party/gcc-6.4：矩阵只跑运行时测试）
@@ -61,105 +384,80 @@ if [ "$SKIP_STAGE" -eq 0 ]; then
       src tools/cross_matrix/run_group.py || exit 1
 fi
 
-# 生成远端执行脚本：$1=style(linux/win) $2=groups $3=远端根 $4=python
-emit_script() {
-  local style="$1" groups="$2" root="$3" py="$4"
-  echo '#!/bin/bash'
-  echo 'set -u'
-  if [ "$style" = "win" ]; then
-    echo 'export PATH=/ucrt64/bin:/mingw32/bin:/usr/bin:/bin'
-  fi
-  echo "cd '$root' || exit 9"
-  echo "mkdir -p '$root/out'"
-  while IFS='|' read -r label cxx flags lflags; do
-    [ -z "$label" ] && continue
-    echo "echo '== GROUP $label'"
-    echo "\"$py\" tools/cross_matrix/run_group.py --repo . --cxx '$cxx' --label '$label' --extra-flags='$flags' --link-flags='$lflags' --jobs $JOBS --out /tmp/cxx14-grp-$label --json '$root/out/$label.json' 2>&1 | tee '$root/out/$label.log'"
-  done <<< "$groups"
-}
-
-# 远端同步并执行：$1=ssh host $2=远端根 $3=groups $4=style $5=python $6=结果子目录名
-run_host() {
-  local host="$1" root="$2" groups="$3" style="$4" py="$5" tag="$6"
-  local out="$RESULTS/$tag"
-  mkdir -p "$out"
-  echo "== [$tag] 同步源码 -> $host:$root"
-  if [ "$style" = "win" ]; then
-    ssh "$host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix"' >/dev/null 2>&1
-    scp -q "$STAGE_TAR" "$host:C:/Users/wpx/p7-matrix/src.tgz" >/dev/null 2>&1
-    ssh "$host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz"' >/dev/null 2>&1
-  else
-    ssh "$host" "rm -rf '$root' && mkdir -p '$root'" >/dev/null 2>&1
-    scp -q "$STAGE_TAR" "$host:$root/src.tgz" >/dev/null 2>&1
-    ssh "$host" "cd '$root' && tar xzf src.tgz && rm -f src.tgz" >/dev/null 2>&1
-  fi
-  local script="/tmp/emit-$tag.sh"
-  emit_script "$style" "$groups" "$root" "$py" > "$script"
-  if [ "$style" = "win" ]; then
-    scp -q "$script" "$host:C:/Users/wpx/p7-matrix/run_groups.sh" >/dev/null 2>&1
-    ssh "$host" '"D:\Program Files\msys2\usr\bin\bash.exe" -lc "cd /c/Users/wpx/p7-matrix && bash run_groups.sh"' > "$RESULTS/$tag.log" 2>&1
-    scp -q -r "$host:C:/Users/wpx/p7-matrix/out" "$out" >/dev/null 2>&1 || true
-  else
-    scp -q "$script" "$host:$root/run_groups.sh" >/dev/null 2>&1
-    ssh "$host" "cd '$root' && bash run_groups.sh" > "$RESULTS/$tag.log" 2>&1
-    scp -q -r "$host:$root/out/." "$out/" >/dev/null 2>&1 || true
-  fi
-  rm -f "$script"
-  echo "== [$tag] 完成（日志 $RESULTS/$tag.log）"
-}
-
-# 本机（Ubuntu 26.04）直接跑，不走 ssh
-run_local() {
-  local out="$RESULTS/ubuntu26-local"; mkdir -p "$out"
-  while IFS='|' read -r label cxx flags lflags; do
-    [ -z "$label" ] && continue
-    echo "== GROUP ubuntu26-$label"
-    python3 "$REPO/tools/cross_matrix/run_group.py" --repo "$REPO" \
-      --cxx "$cxx" --label "ubuntu26-$label" --extra-flags="$flags" --link-flags="$lflags" --jobs "$JOBS" \
-      --out "/tmp/cxx14-grp-ubuntu26-$label" --json "$out/ubuntu26-$label.json" \
-      2>&1 | tee "$out/ubuntu26-$label.log"
-    rm -rf "/tmp/cxx14-grp-ubuntu26-$label"
-  done <<< "$LINUX_GROUPS"
-}
-
 # ---------------------------------------------------------------------------
-# 2. 并行启动
+# 2. 每台机器一个后台进程（机器之间可并行；机器内部由脚本内锁 + 串行循环保证）
 # ---------------------------------------------------------------------------
 PIDS=()
 TAGS=()
-
-if want ubuntu26; then ( run_local ) > "$RESULTS/ubuntu26-local.console.log" 2>&1 & PIDS+=($!); TAGS+=("ubuntu26-local"); fi
-if want ubuntu22; then ( run_host ubuntu22 '/home/wpx/cxx14-p7-matrix' "$LINUX_GROUPS" linux python3 ubuntu22 ) & PIDS+=($!); TAGS+=("ubuntu22"); fi
-if want ubuntu16; then ( run_host ubuntu16 '/home/wpx/cxx14-p7-matrix' "$LINUX_GROUPS" linux python3 ubuntu16 ) & PIDS+=($!); TAGS+=("ubuntu16"); fi
-if want centos6; then ( run_host centos6 '/home/wpx/cxx14-p7-matrix' "$LINUX_GROUPS" linux /usr/local/bin/python3.11 centos6 ) & PIDS+=($!); TAGS+=("centos6"); fi
-if want macos; then ( run_host macos '/Users/wpx/cxx14-p7-matrix' "$MAC_GROUPS" linux python3 macos ) & PIDS+=($!); TAGS+=("macos"); fi
-if want win11; then ( run_host win11 '/c/Users/wpx/p7-matrix' "$WIN_GROUPS" win /ucrt64/bin/python3 win11-mingw ) & PIDS+=($!); TAGS+=("win11-mingw"); fi
+for h in $HOSTS; do
+  ( run_host "$h" ) > "$RESULTS/$h.console.log" 2>&1 &
+  PIDS+=($!)
+  TAGS+=("$h")
+done
 
 echo "== 等待 ${#PIDS[@]} 个目标机完成：${TAGS[*]}"
+HOST_FAIL=0
 for i in "${!PIDS[@]}"; do
-  if wait "${PIDS[$i]}"; then echo "  done: ${TAGS[$i]}"; else echo "  FAILED: ${TAGS[$i]}"; fi
+  if wait "${PIDS[$i]}"; then
+    echo "  done: ${TAGS[$i]}"
+  else
+    echo "  FAILED: ${TAGS[$i]}（见 $RESULTS/${TAGS[$i]}.console.log / ${TAGS[$i]}.log）"
+    HOST_FAIL=1
+  fi
 done
 
 # ---------------------------------------------------------------------------
-# 3. 汇总
+# 3. 汇总（固定路径：summary.tsv / serial.log / exclusions.tsv / <host>.log）
 # ---------------------------------------------------------------------------
 SUMMARY="$RESULTS/summary.tsv"
-printf 'host\tlabel\tpass\tfail\ttotal\twarnings\telapsed\n' > "$SUMMARY"
-shopt -s nullglob
-for j in "$RESULTS"/*/*.json; do
-  python3 - "$j" >> "$SUMMARY" <<'PY'
-import json, os, sys
-p = sys.argv[1]
-host = os.path.basename(os.path.dirname(p))
+printf 'host\tlabel\topt\tpass\tfail\ttotal\twarnings\telapsed\tstatus\n' > "$SUMMARY"
+SUMMARY_FAIL=0
+SEEN=0
+for h in $HOSTS; do
+  while IFS='|' read -r label opt; do
+    [ -z "$label" ] && continue
+    SEEN=$((SEEN + 1))
+    json="$RESULTS/$h/$h-$label-$opt.json"
+    if [ ! -f "$json" ]; then
+      printf '%s\t%s\t%s\t-\t-\t-\t-\t-\tMISSING\n' "$h" "$label" "$opt" >> "$SUMMARY"
+      SUMMARY_FAIL=1
+      continue
+    fi
+    python3 - "$json" "$h" "$label" "$opt" >> "$SUMMARY" <<'PY'
+import json, sys
+p, host, label, opt = sys.argv[1:5]
 try:
     d = json.load(open(p))
 except Exception:
-    print("%s\t%s\tPARSE-FAIL\t-\t-\t-\t-" % (host, os.path.basename(p)))
+    print("%s\t%s\t%s\t-\t-\t-\t-\t-\tPARSE-FAIL" % (host, label, opt))
     sys.exit(0)
-print("%s\t%s\t%s\t%s\t%s\t%s\t%s" % (host, d.get("label", "?"),
-      d.get("pass", "?"), d.get("fail", "?"), d.get("total", "?"),
-      d.get("warnings", "?"), d.get("elapsed", "?")))
+print("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s" % (
+    host, label, opt, d.get("pass", "?"), d.get("fail", "?"),
+    d.get("total", "?"), d.get("warnings", "?"), d.get("elapsed", "?"),
+    "PASS" if d.get("fail", 1) == 0 else "FAIL"))
 PY
+    status=$(tail -n 1 "$SUMMARY" | cut -f9)
+    [ "$status" = "PASS" ] || SUMMARY_FAIL=1
+  done < "$PLAN_DIR/$h.tsv"
 done
+[ "$SEEN" -eq "$total_combos" ] || SUMMARY_FAIL=1
+
+# 机器日志必须出现 HOST-DONE（锁获取/释放与组合时间戳证据在 <host>.log）
+for h in $HOSTS; do
+  if ! grep -q "HOST-DONE host=$h" "$RESULTS/$h.log" 2>/dev/null; then
+    echo "  WARN: [$h] 日志缺少 HOST-DONE（可能未启动或锁超时，见 $RESULTS/$h.log）"
+    HOST_FAIL=1
+  fi
+done
+
 echo "== 结果目录：$RESULTS"
+echo "== 组合口径：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted"
+echo "== 排除清单：$EXCLUSIONS_TSV（$excluded 项）"
+echo "== 串行证据：$SERIAL_LOG 与各 <host>.log 内 LOCK-*/GROUP-START/GROUP-END 时间戳"
 cat "$SUMMARY"
+
+if [ "$HOST_FAIL" -ne 0 ] || [ "$SUMMARY_FAIL" -ne 0 ]; then
+  echo "== 矩阵未全部完成：host_fail=$HOST_FAIL summary_fail=$SUMMARY_FAIL" >&2
+  exit 1
+fi
+exit 0

@@ -30,8 +30,16 @@
 #   --selftest         do not run the real suite: run a synthetic 3-test matrix
 #                      (pass / rc!=0 / infinite-loop) against a stub libs.cpp to
 #                      prove compile+link+run+timeout works on both arches
+#   --dry-run          print the planned arches/tests/lock/commands and exit 0
+#                      without staging, ssh, scp or running anything
 #   --keep-remote      do not delete the remote work tree at the end
 #   -h, --help         show this help
+#
+# Serial guarantee (task-26 B2): one MSVC matrix at a time on this host, guarded
+# by a machine lock file (/tmp/cxx14-matrix-<ssh>-msvc.lock) via flock (mkdir
+# fallback); archs run one after another; run_one.bat compiles/links/runs one
+# test at a time (single cmd.exe process, no parallel test jobs). Lock/arch/test
+# timestamps are written to run_matrix.log as serial-execution evidence.
 #
 # Environment: MSVC_SSH, MSVC_REMOTE_ROOT, MSVC_VCVARSALL, MSVC_RUN_TIMEOUT,
 #              MSVC_LABEL (free-form label written to the summary)
@@ -61,6 +69,8 @@ REMOTE_ROOT=${MSVC_REMOTE_ROOT:-'D:\Program Files\msys2\tmp\cxx14-msvc-harness'}
 VCVARSALL=${MSVC_VCVARSALL:-'D:\Program Files\Microsoft Visual Studio\VC\Tools\MSVC\14.51.36231\..\..\..\Auxiliary\Build\vcvarsall.bat'}
 RUN_TIMEOUT=${MSVC_RUN_TIMEOUT:-300}
 LABEL=${MSVC_LABEL:-}
+LOCK_FILE=${MSVC_LOCK_FILE:-/tmp/cxx14-matrix-${SSH_HOST:-win11}-msvc.lock}
+LOCK_TIMEOUT=${MSVC_LOCK_TIMEOUT:-21600}
 CANONICAL_TESTS=82
 
 ARCH_LIST="x64 x86"
@@ -69,13 +79,16 @@ FILTER=""
 STRICT=0
 KEEP_REMOTE=0
 SELFTEST=0
+DRY_RUN=0
 TIMEOUT_SET=0
+LOCK_MODE=""
+LOCKED=0
 
 die() { printf '[run_matrix] ERROR: %s\n' "$*" >&2; exit 1; }
-log() { printf '\n=== %s ===\n' "$*"; }
+log() { printf '\n=== %s | %s ===\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 
 usage() {
-  sed -n '2,60p' "${BASH_SOURCE[0]}" | sed -e 's/^# \{0,1\}//' -e '/^==*$/d'
+  awk 'NR > 1 { if ($0 ~ /^#/) { sub(/^# ?/, ""); if ($0 !~ /^=+$/) print } else { exit } }' "${BASH_SOURCE[0]}"
   exit 0
 }
 
@@ -99,6 +112,7 @@ while [ $# -gt 0 ]; do
     --label=*)     LABEL=${1#*=}; shift ;;
     --strict)      STRICT=1; shift ;;
     --selftest)    SELFTEST=1; shift ;;
+    --dry-run)     DRY_RUN=1; shift ;;
     --keep-remote) KEEP_REMOTE=1; shift ;;
     -h|--help)     usage ;;
     *)             die "unknown option: $1 (see --help)" ;;
@@ -156,15 +170,78 @@ printf 'vcvarsall   : %s\n' "$VCVARSALL"
 printf 'run timeout : %ss per test\n' "$RUN_TIMEOUT"
 printf 'out         : %s\n' "$OUT"
 
+# ---- machine lock: one MSVC matrix run at a time (task-26 B2) ---------------
+LOCK_RELEASE_CMD=""
+acquire_lock() {
+  printf 'LOCK-WAIT file=%s timeout=%ss ts=%s\n' "$LOCK_FILE" "$LOCK_TIMEOUT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LOCK_FILE"
+    if ! flock -w "$LOCK_TIMEOUT" 9; then
+      printf 'LOCK-TIMEOUT file=%s ts=%s\n' "$LOCK_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2
+      exit 75
+    fi
+    LOCK_MODE=flock
+    LOCK_RELEASE_CMD="true"
+  else
+    local waited=0
+    while ! mkdir "$LOCK_FILE.d" 2>/dev/null; do
+      sleep 5
+      waited=$((waited + 5))
+      if [ "$waited" -ge "$LOCK_TIMEOUT" ]; then
+        printf 'LOCK-TIMEOUT file=%s.d ts=%s\n' "$LOCK_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2
+        exit 75
+      fi
+    done
+    LOCK_MODE=mkdir
+    LOCK_RELEASE_CMD="rmdir \"$LOCK_FILE.d\" 2>/dev/null || true"
+  fi
+  LOCKED=1
+  printf 'LOCK-ACQUIRED file=%s mode=%s pid=%s ts=%s\n' "$LOCK_FILE" "$LOCK_MODE" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+release_lock() {
+  if [ "$LOCKED" -eq 1 ]; then
+    printf 'LOCK-RELEASE file=%s ts=%s\n' "$LOCK_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    eval "$LOCK_RELEASE_CMD" || true
+    LOCKED=0
+  fi
+}
+
 # ---- stage the source tree -------------------------------------------------
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/msvc-harness.XXXXXX")
 cleanup() {
+  release_lock
   rm -rf -- "$STAGE"
   if [ "$KEEP_REMOTE" -eq 0 ]; then
     ssh -o BatchMode=yes "$SSH_HOST" "if exist \"$REMOTE_ROOT\" rmdir /s /q \"$REMOTE_ROOT\"" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT INT TERM
+
+# ---- dry-run: validate parameters and print the plan, touch nothing ---------
+if [ "$DRY_RUN" -eq 1 ]; then
+  NUM_DRY=0
+  if [ "$SELFTEST" -eq 0 ] && [ -d "$REPO_ROOT/src/tests/unit" ]; then
+    NUM_DRY=$(find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
+      -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' 2>/dev/null | wc -l)
+  fi
+  log "DRY-RUN (no ssh/scp/tar, nothing executed)"
+  printf 'archs       : %s\n' "$ARCH_STR"
+  printf 'host        : %s\n' "$SSH_HOST"
+  printf 'remote root : %s\n' "$REMOTE_ROOT"
+  printf 'lock file   : %s (timeout %ss)\n' "$LOCK_FILE" "$LOCK_TIMEOUT"
+  printf 'out         : %s\n' "$OUT"
+  printf 'tests       : %s\n' "$NUM_DRY"
+  for arch in "${ARCHES[@]}"; do
+    printf 'planned[%s]: ssh %s "cd /d %s && set VCVARSALL=... && call tools\\msvc\\run_one.bat %s src out %s"\n' \
+      "$arch" "$SSH_HOST" "$REMOTE_ROOT" "$arch" "$RUN_TIMEOUT"
+  done
+  printf 'serial      : machine lock + one arch at a time + run_one.bat per-test loop\n'
+  log "DRY-RUN complete"
+  exit 0
+fi
+
+log "machine lock"
+acquire_lock
 
 log "stage source tree"
 mkdir -p "$STAGE/src/include" "$STAGE/src/src" "$STAGE/src/tests" "$STAGE/tools/msvc"
