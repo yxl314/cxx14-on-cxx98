@@ -10,8 +10,8 @@ rem
 rem %1 = exe path, %2 = run log, %3 = rc file, %4 = running marker
 rem ===========================================================================
 "%~1" > "%~2" 2>&1
-rem NOTE: write via (echo ...)>file so a leading "0" cannot be parsed as a
-rem lhredirect of stdin (the classic "echo 0>file" batch pitfall).
+rem NOTE: write via (echo ...)^>file so a leading "0" cannot be parsed as a
+rem lhredirect of stdin (the classic "echo 0^>file" batch pitfall).
 (echo %ERRORLEVEL%)> "%~3"
 del /q "%~4" >nul 2>&1
 exit /b 0

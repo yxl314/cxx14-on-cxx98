@@ -805,10 +805,10 @@ CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM(_PTp* __p,
       const_cast<_Tp*>(__p), *__expected, __desired);
 }
 
-#define CXX14_DETAIL_FETCH_SHIM(_Name)                                        \
+#define CXX14_DETAIL_FETCH_SHIM(_Name, _RawName)                              \
   template <typename _PTp>                                                    \
   inline typename remove_cv<_PTp>::type                                       \
-  __atomic_##_Name(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order) \
+  _RawName(_PTp* __p, typename remove_cv<_PTp>::type __v, int __order)        \
   {                                                                           \
     typedef typename remove_cv<_PTp>::type _Tp;                               \
     (void)__order;                                                            \
@@ -816,11 +816,16 @@ CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM(_PTp* __p,
         const_cast<_Tp*>(__p), __v);      \
   }
 
-CXX14_DETAIL_FETCH_SHIM(fetch_add)
-CXX14_DETAIL_FETCH_SHIM(fetch_sub)
-CXX14_DETAIL_FETCH_SHIM(fetch_and)
-CXX14_DETAIL_FETCH_SHIM(fetch_or)
-CXX14_DETAIL_FETCH_SHIM(fetch_xor)
+/* 无内建编译器（g++4.4.7 / MSVC intrinsics 后端）的替身名必须与类体里
+ * CXX14_ATOMIC_RAW_* 宏名同集合：本区函数用 using-directive 引入 cxx14，
+ * 因此名字必须完全一致（raw 重构时漏改了这 5 个整型 fetch 族，MSVC 上表现为
+ * “未找到匹配的重载函数”）。指针重载在下方单独提供（第二参数是字节偏移）。 */
+CXX14_DETAIL_FETCH_SHIM(fetch_add, CXX14_ATOMIC_RAW_FETCH_ADD)
+CXX14_DETAIL_FETCH_SHIM(fetch_sub, CXX14_ATOMIC_RAW_FETCH_SUB)
+CXX14_DETAIL_FETCH_SHIM(fetch_and, CXX14_ATOMIC_RAW_FETCH_AND)
+CXX14_DETAIL_FETCH_SHIM(fetch_or, CXX14_ATOMIC_RAW_FETCH_OR)
+CXX14_DETAIL_FETCH_SHIM(fetch_xor, CXX14_ATOMIC_RAW_FETCH_XOR)
+
 
 #undef CXX14_DETAIL_FETCH_SHIM
 

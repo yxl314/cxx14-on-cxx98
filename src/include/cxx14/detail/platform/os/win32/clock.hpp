@@ -7,9 +7,9 @@
 //   struct clock
 //   {
 //     enum { has_monotonic = 1 };
-//     static long long now_realtime_ns();  // 绝对 CLOCK_REALTIME（Unix 纪元 ns）
-//     static long long now_monotonic_ns(); // 仅 has_monotonic=1 有效（QPC）
-//     static long long now_wall_ns();      // chrono system_clock 口径
+//     static LONGLONG now_realtime_ns();  // 绝对 CLOCK_REALTIME（Unix 纪元 ns）
+//     static LONGLONG now_monotonic_ns(); // 仅 has_monotonic=1 有效（QPC）
+//     static LONGLONG now_wall_ns();      // chrono system_clock 口径
 //   };
 //
 // 实现口径：
@@ -23,6 +23,12 @@
 //     remaining_ms / sleep_for_ns）：gthread 的 timed* 接口收绝对 CLOCK_REALTIME
 //     时刻而 Win32 只有相对毫秒超时，换算集中在这里，另一处（os/win32/
 //     wait_address.hpp）复用。这些不是平台契约，P5 不需要。
+//
+// 64 位整型口径：C++98 无 ISO long long 拼写。本后端不直接写 long long/ULL，
+// 统一使用 Win32 SDK 的 LONGLONG/ULONGLONG（与 long long 同 ABI 的显式平台
+// 类型），64 位字面量用可放入 32 位 UL/L 的形式或 static_cast<ULONGLONG>
+// 计算；这样既保持 Win32 接口/ABI 不变，又不触发 -pedantic 的 long-long 扩展
+// 告警（不关闭 -pedantic、不改标准）。
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
 // 业务头/select/ 不得模仿。
@@ -77,13 +83,13 @@ struct clock
   };
 
   /// 绝对 CLOCK_REALTIME（Unix 纪元起的纳秒）。系统时间被调整时会跳变。
-  static long long
+  static LONGLONG
   now_realtime_ns ();
   /// 单调时钟（QPC）：自系统启动起的纳秒；只保证同一进程内单调。
-  static long long
+  static LONGLONG
   now_monotonic_ns ();
   /// chrono system_clock 口径（与 realtime 相同；Win32 无独立墙钟原语）。
-  static long long
+  static LONGLONG
   now_wall_ns ();
 };
 
@@ -99,57 +105,57 @@ struct clock
 // ===========================================================================
 
 /// Unix 纪元（1970-01-01）起的 100ns 计数。
-static inline unsigned long long
+static inline ULONGLONG
 now_100ns (void)
 {
   FILETIME __ft;
   GetSystemTimeAsFileTime (&__ft);
-  const unsigned long long __win_epoch
-    = (static_cast<unsigned long long> (__ft.dwHighDateTime) << 32)
-      | static_cast<unsigned long long> (__ft.dwLowDateTime);
+  const ULONGLONG __win_epoch
+    = (static_cast<ULONGLONG> (__ft.dwHighDateTime) << 32)
+      | static_cast<ULONGLONG> (__ft.dwLowDateTime);
   /* 1601-01-01 → 1970-01-01 的 100ns 数。 */
-  return __win_epoch - 116444736000000000ULL;
+  return __win_epoch - static_cast<ULONGLONG> (116444736UL) * 1000000000UL;
 }
 
 /// 绝对 CLOCK_REALTIME（秒+纳秒）→ Unix 纪元 100ns 计数。
 /// 注意：负数秒（1970 前）按无符号回绕处理，与原 gthread 实现逐字一致；
 /// 调用方传的一定是"当前时刻 + 相对超时"，不会落入该边界。
-static inline unsigned long long
-deadline_100ns (long long __abs_sec, long long __abs_nsec)
+static inline ULONGLONG
+deadline_100ns (LONGLONG __abs_sec, LONGLONG __abs_nsec)
 {
-  return static_cast<unsigned long long> (__abs_sec) * 10000000ULL
-	 + static_cast<unsigned long long> (__abs_nsec) / 100ULL;
+  return static_cast<ULONGLONG> (__abs_sec) * 10000000UL
+	 + static_cast<ULONGLONG> (__abs_nsec) / 100UL;
 }
 
 /// 剩余毫秒（向上取整；至少 1ms；超过 0xFFFFFFFE 的量返回 0xFFFFFFFE，由
 /// 调用方分段睡眠）。返回 0 = deadline 已过/正好到点。
 static inline DWORD
-remaining_ms (unsigned long long __now_100ns,
-	      unsigned long long __deadline_100ns)
+remaining_ms (ULONGLONG __now_100ns,
+	      ULONGLONG __deadline_100ns)
 {
   if (__now_100ns >= __deadline_100ns)
     return 0;
-  unsigned long long __ms
-    = (__deadline_100ns - __now_100ns + 9999ULL) / 10000ULL;
+  ULONGLONG __ms
+    = (__deadline_100ns - __now_100ns + 9999UL) / 10000UL;
   if (__ms == 0)
     __ms = 1;
-  return __ms > 0xFFFFFFFEULL ? 0xFFFFFFFEUL : static_cast<DWORD> (__ms);
+  return __ms > 0xFFFFFFFEUL ? 0xFFFFFFFEUL : static_cast<DWORD> (__ms);
 }
 
 /// 睡眠（纳秒 → 毫秒向上取整；超过 DWORD 上限分段；Sleep(INFINITE) 是
 /// "永久等待"的特殊值，不能直接传）。
 static inline void
-sleep_for_ns (long long __nanoseconds)
+sleep_for_ns (LONGLONG __nanoseconds)
 {
   if (__nanoseconds <= 0)
     return;
-  long long __ms = (__nanoseconds + 999999LL) / 1000000LL;
+  LONGLONG __ms = (__nanoseconds + 999999L) / 1000000L;
   if (__ms <= 0)
     __ms = 1;
-  while (__ms > 0x7FFFFFFFLL)
+  while (__ms > 0x7FFFFFFFL)
     {
       Sleep (0x7FFFFFFFUL);
-      __ms -= 0x7FFFFFFFLL;
+      __ms -= 0x7FFFFFFFL;
     }
   Sleep (static_cast<DWORD> (__ms));
 }
@@ -157,14 +163,14 @@ sleep_for_ns (long long __nanoseconds)
 // ===========================================================================
 // 3. clock 成员实现
 // ===========================================================================
-inline long long
+inline LONGLONG
 clock::now_realtime_ns ()
 {
   // 100ns → ns（×100），约 1.8e18（2026 年），在 int64 范围内。
-  return static_cast<long long> (now_100ns () * 100ULL);
+  return static_cast<LONGLONG> (now_100ns () * 100UL);
 }
 
-inline long long
+inline LONGLONG
 clock::now_monotonic_ns ()
 {
   LARGE_INTEGER __freq;
@@ -174,13 +180,13 @@ clock::now_monotonic_ns ()
   if (__freq.QuadPart <= 0)
     return 0;
   // 先拆成整数秒+余数，避免 count*1e9 在 int64 内溢出。
-  const long long __sec = __count.QuadPart / __freq.QuadPart;
-  const long long __rem = __count.QuadPart % __freq.QuadPart;
-  return __sec * 1000000000LL
-	 + (__rem * 1000000000LL) / __freq.QuadPart;
+  const LONGLONG __sec = __count.QuadPart / __freq.QuadPart;
+  const LONGLONG __rem = __count.QuadPart % __freq.QuadPart;
+  return __sec * 1000000000L
+	 + (__rem * 1000000000L) / __freq.QuadPart;
 }
 
-inline long long
+inline LONGLONG
 clock::now_wall_ns ()
 {
   return clock::now_realtime_ns ();

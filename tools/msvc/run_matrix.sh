@@ -49,11 +49,28 @@
 #   1 = harness/transport problem (missing results, ssh failure, ...)
 #   2 = --strict gate failed (some test did not compile/link/pass)
 #
+# Test layers (nothing is skipped): every selected test is still compiled,
+# linked and run. The layer only records HOW the TU is built and keeps evidence
+# classes apart:
+#   native           no POSIX headers in the test source: the library under test
+#                    runs its own Win32 backend. Only this layer can count as
+#                    MSVC public-module matrix evidence (public_matrix_pass).
+#   win32-emulation  test source includes <pthread.h>/<sys/time.h>/<unistd.h>,
+#                    so the TU is compiled against src/tests/msvc (test-only
+#                    Win32 POSIX shim, NOT an equivalent implementation). Its
+#                    PASS is reported separately and never counts as a POSIX or
+#                    public-matrix pass.
+# The classification is written into tests/manifest.txt as `path|layer` and is
+# derived from the test source itself (not an allowlist, not a skip list).
+#
 # Result files written below --out:
 #   build_results.txt   merged per-test build status, both arches
 #   run_results.txt     merged per-test run status, both arches
-#   summary             per-arch counters + top error codes + consistency data
+#   summary             per-arch counters split by layer (native / win32-emulation),
+#                       top error codes, consistency data, public_matrix_pass
 #   top_errors.txt      top error codes / source files / (file,code) pairs
+#   win32_emulation.txt every win32-emulation row with build+run status; these
+#                       PASSes are NOT POSIX/public-matrix evidence
 #   failed_logs/<arch>/ UTF-8 decoded copies of every failing log
 #   <arch>/             raw fetched per-arch result dir (build/run results,
 #                       summary.txt, logs/, bin/, obj/, tmp/)
@@ -162,6 +179,20 @@ select_public_tests() {
     | LC_ALL=C sort
 }
 
+# 测试层分类（与 src/CMakeLists.txt 的 cxx14_test_uses_win32_emulation、以及
+# run_one.bat 的 manifest 第二列同一口径）：测试源码自身 include 了
+# <pthread.h>/<sys/time.h>/<unistd.h>，MSVC 上就只能靠 src/tests/msvc 的测试
+# 专用 POSIX 兼容层编译。分类只决定证据类别，不跳过任何用例、不是放行名单。
+test_layer() {
+  local f=$1
+  if grep -Eq '^[[:space:]]*#[[:space:]]*include[[:space:]]*<(pthread|sys/time|unistd)\.h>' \
+       "$REPO_ROOT/src/tests/$f"; then
+    printf 'win32-emulation\n'
+  else
+    printf 'native\n'
+  fi
+}
+
 if [ -z "$OUT" ]; then
   OUT="$REPO_ROOT/tools/msvc/out/$(date +%Y%m%d-%H%M%S)"
 fi
@@ -238,14 +269,18 @@ if [ "$DRY_RUN" -eq 1 ]; then
   # 与正式 staging 完全同一发现/过滤规则（含 --filter 的 basename 匹配），
   # 避免 dry-run 计数（旧实现用未过滤 find，93）与 CANONICAL_TESTS=84 漂移。
   NUM_DRY=0
+  NUM_DRY_EMU=0
   if [ "$SELFTEST" -eq 1 ]; then
-    NUM_DRY=3   # 合成自测固定在 staging 里写 3 个 hello_* 用例
+    NUM_DRY=3   # 合成自测固定在 staging 里写 3 个 hello_* 用例（均 native）
   elif [ -d "$REPO_ROOT/src/tests/unit" ]; then
     while IFS= read -r _f; do
       [ -n "$_f" ] || continue
       if [ -z "$FILTER" ] || \
          printf '%s\n' "$(basename "${_f%.cpp}")" | grep -Eq -- "$FILTER"; then
         NUM_DRY=$((NUM_DRY + 1))
+        if [ "$(test_layer "$_f")" = win32-emulation ]; then
+          NUM_DRY_EMU=$((NUM_DRY_EMU + 1))
+        fi
       fi
     done < <(select_public_tests)
   fi
@@ -255,7 +290,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf 'remote root : %s\n' "$REMOTE_ROOT"
   printf 'lock file   : %s (timeout %ss)\n' "$LOCK_FILE" "$LOCK_TIMEOUT"
   printf 'out         : %s\n' "$OUT"
-  printf 'tests       : %s\n' "$NUM_DRY"
+  printf 'tests       : %s (native: %s, win32-emulation: %s)\n' \
+    "$NUM_DRY" "$((NUM_DRY - NUM_DRY_EMU))" "$NUM_DRY_EMU"
   for arch in "${ARCHES[@]}"; do
     printf 'planned[%s]: ssh %s "cd /d %s && set VCVARSALL=... && call tools\\msvc\\run_one.bat %s src out %s"\n' \
       "$arch" "$SSH_HOST" "$REMOTE_ROOT" "$arch" "$RUN_TIMEOUT"
@@ -287,9 +323,10 @@ if [ "$SELFTEST" -eq 1 ]; then
   printf '#include <cstdio>\nint main() { std::printf("hello rc3\\n"); return 3; }\n' \
     > "$STAGE/src/tests/hello_rc3.cpp"
   printf 'int main() { for (;;) {} }\n' > "$STAGE/src/tests/hello_hang.cpp"
-  printf 'hello_pass\nhello_rc3\nhello_hang\n' > "$STAGE/src/tests/manifest.txt"
+  printf 'hello_pass|native\nhello_rc3|native\nhello_hang|native\n' > "$STAGE/src/tests/manifest.txt"
   SELECTED=(hello_pass.cpp hello_rc3.cpp hello_hang.cpp)
   NUM_TESTS=3
+  NUM_EMULATION=0
   printf 'SELFTEST: synthetic matrix (3 tests + stub libs.cpp) to verify build/link/run/timeout\n'
 else
 cp -a "$REPO_ROOT/src/include/." "$STAGE/src/include/"
@@ -319,15 +356,18 @@ done
 mapfile -t SELECTED < <(printf '%s\n' "${SELECTED[@]}" | LC_ALL=C sort)
 
 : > "$STAGE/src/tests/manifest.txt"
+NUM_EMULATION=0
 for f in "${SELECTED[@]}"; do
   mkdir -p "$STAGE/src/tests/$(dirname "$f")"
   cp -a "$REPO_ROOT/src/tests/$f" "$STAGE/src/tests/$f"
-  printf '%s\n' "${f%.cpp}" >> "$STAGE/src/tests/manifest.txt"
+  layer=$(test_layer "$f")
+  if [ "$layer" = win32-emulation ]; then
+    NUM_EMULATION=$((NUM_EMULATION + 1))
+  fi
+  # manifest 第二列是层分类：run_one.bat 据此决定是否启用测试专用 POSIX 兼容层，
+  # 并给 build/run 结果行打 layer 列。不含 | 的旧格式行仍可用（回退到源码自检）。
+  printf '%s|%s\n' "${f%.cpp}" "$layer" >> "$STAGE/src/tests/manifest.txt"
 done
-# MSVC 测试专用 shim（pthread/unistd/sys/time）也同步到远端，并对 tests 生效。
-if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
-  cp -a "$REPO_ROOT/src/tests/msvc" "$STAGE/src/tests/msvc"
-fi
 
 NUM_TESTS=${#SELECTED[@]}
 if [ -z "$FILTER" ] && [ "$NUM_TESTS" -ne "$CANONICAL_TESTS" ]; then
@@ -337,7 +377,13 @@ fi
 fi  # end !SELFTEST staging branch
 printf 'tests staged: %s' "$NUM_TESTS"
 if [ -n "$FILTER" ]; then printf ' (filter: %s)' "$FILTER"; fi
+printf ' (native: %s, win32-emulation: %s)' \
+  "$((NUM_TESTS - NUM_EMULATION))" "$NUM_EMULATION"
 printf '\n'
+if [ "$NUM_EMULATION" -gt 0 ]; then
+  printf '[run_matrix] NOTE: %s 个用例使用 src/tests/msvc 测试专用 POSIX 兼容层（win32-emulation），\n' "$NUM_EMULATION"
+  printf '  它们照常编译/运行，但 PASS 单列在 win32_emulation.txt，不计入 public_matrix_pass\n'
+fi
 
 # ---- mirror to the Windows host -------------------------------------------
 log "mirror to $SSH_HOST:$REMOTE_ROOT"
@@ -386,7 +432,9 @@ done
 
 # ---- normalize + aggregate ------------------------------------------------
 log "analyze results"
-ANALYZE_ARGS=(--out "$OUT" --arches "$ARCH_STR" --expected "$NUM_TESTS" --top 10
+ANALYZE_ARGS=(--out "$OUT" --arches "$ARCH_STR" --expected "$NUM_TESTS"
+              --expected-emulation "$NUM_EMULATION" --canonical "$CANONICAL_TESTS"
+              --top 10
               --commit "$GIT_HEAD" --branch "$GIT_BRANCH" --dirty "$GIT_DIRTY"
               --label "$LABEL")
 ANALYZE_RC=0
@@ -407,9 +455,11 @@ if [ "$SELFTEST" -eq 1 ]; then
     fi
     for expect in \
       "result=complete" "libs_compile_rc=0" "libs_compile_status=OK" \
-      "tests_total=3" "compile_pass=3" "compile_fail=0" \
+      "tests_total=3" "tests_native=3" "tests_win32_emulation=0" \
+      "compile_pass=3" "compile_fail=0" \
       "link_ok=3" "link_fail=0" "link_skip=0" \
-      "run_pass=1" "run_fail=1" "run_timeout=1" "cl_arch=$arch"; do
+      "run_pass=1" "run_fail=1" "run_timeout=1" \
+      "public_matrix_pass=1" "cl_arch=$arch"; do
       if ! tr -d '\r' < "$afile" | grep -qx -- "$expect"; then
         SELFTEST_PROBLEMS+=("$arch: expected '$expect' in summary.txt")
       fi
@@ -440,3 +490,8 @@ if [ "$HARNESS_OK" -ne 1 ]; then
   exit 1
 fi
 printf '\n[run_matrix] done: matrix completed for [%s]; compile failures are results, not passes\n' "$ARCH_STR"
+if [ "$NUM_EMULATION" -gt 0 ]; then
+  printf '[run_matrix] layer split: native=%s win32-emulation=%s; emulation PASS 在 win32_emulation.txt 单列，\n' \
+    "$((NUM_TESTS - NUM_EMULATION))" "$NUM_EMULATION"
+  printf '  不计入 public_matrix_pass，也不得写成 POSIX/公开矩阵通过\n'
+fi

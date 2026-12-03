@@ -1,10 +1,11 @@
 # MSVC 测试兼容层与独立验证用例
 
 > **文档口径（零容忍整改期；历史证据，非当前基线）**：本目录说明 MSVC 测试兼容层与独立验证用例；
-> 文中 **MSVC 实测通过/PASS 均为历史实测记录**，不是当前通过依据。当前 `tools/msvc/run_matrix.sh`
-> 尚未输出 `win32-emulation` 单列标记（已知缺口），因此**不得用 MSVC 矩阵结果宣称任何 POSIX/公开矩阵
-> 用例通过**；当前 main 上 MSVC 结果须按当前基线重跑，门禁在违规清零前应 FAIL。历史快照与可引用范围见
-> [`docs/历史文档索引.md`](../../../docs/历史文档索引.md)。
+> 文中 **MSVC 实测通过/PASS 均为历史实测记录**，不是当前通过依据。兼容层的 `win32-emulation`
+> 单列分类现已接入 CMake/CTest（标签 `cxx14_win32_emulation`）与 `tools/msvc` 矩阵
+> （结果表 `layer` 列、`win32_emulation.txt`、`public_matrix_pass` 只算 native），见 §3.1/§3.2；
+> 但这些只是**证据分列机制**，emulation PASS 仍不得当作 POSIX/公开矩阵通过，当前结果须按当前基线重跑。
+> 历史快照与可引用范围见 [`docs/历史文档索引.md`](../../../docs/历史文档索引.md)。
 
 本目录放 **MSVC（VS2022 / MSVC 19.51，x86 与 x64）** 的两类东西：
 
@@ -29,10 +30,18 @@
 | `sys/time.h` | `struct timeval` + `gettimeofday`（FILETIME 换算 Unix 墙钟），供构造 CLOCK_REALTIME 绝对超时 |
 | ~~`unistd.h`~~ | **已删除**：唯一包含它的用例并未使用 `usleep/sleep`，保留即是无意义的平台模拟；现由测试自身平台分支或标准设施处理。 |
 
-启用方式：**只对测试 TU** 加 `-I "<src>\tests\msvc"`（见
-`tools/msvc/run_one.bat` 的 `TEST_INCLUDES`），且 `tools/msvc/run_matrix.sh`
-会把本目录镜像到 Windows。非 MSVC 编译器（GNU/Linux、MinGW、Clang）走
-`#include_next`，使用真实系统头，POSIX 门禁行为不变。
+启用方式：**只对真正 include 了 POSIX 头的测试 TU** 加
+`-I "<src>\tests\msvc"`；库 TU 与其余测试 TU 不加，避免兼容层泄漏到库本身
+或“原生 Win32 后端”用例：
+
+- CMake/CTest（MSVC）：`src/CMakeLists.txt` 按测试源码的
+  `#include <pthread.h>/<sys/time.h>/<unistd.h>` 自动识别，只给这些目标加 include
+  路径并标 `cxx14_win32_emulation`（见 §3.1）；
+- MSVC 矩阵：`tools/msvc/run_matrix.sh` 把同一分类写进 `tests/manifest.txt`，
+  `tools/msvc/run_one.bat` 据此只对 `win32-emulation` TU 加 `TEST_INCLUDES`
+  （见 §3.2）。
+- 非 MSVC 编译器（GNU/Linux、MinGW、Clang）走 `#include_next`，使用真实系统头，
+  POSIX 门禁行为不变；且这些平台不会加入本目录 include 路径。
 
 ## 2. 兼容层掩盖的平台差异（逐项盘点）
 
@@ -63,11 +72,45 @@
 `integration/composite/shared_atomic_stress_test`、
 `integration/composite/diamond_resource_test`。
 
-**判定口径**：MSVC 全量预检中这些用例的 PASS 必须标记为
-`win32-emulation` 单列，不得计入 POSIX/公开模块矩阵通过数；其失败必须照实
-暴露。当前 `tools/msvc/run_matrix.sh` 尚未输出该单列标记（属 msvc-harness
-后续任务，本任务不修改 `tools/`），因此**现阶段不得用 MSVC 矩阵结果宣称这些
-用例通过**。
+以上 11 个是当前仓库里**唯一**直接 include POSIX 头的测试用例；分类按源码
+include 自动推导，不是 allowlist，新增用例只要 include 这些头就自动进入
+`win32-emulation` 单列。
+
+**判定口径**：MSVC 上这些用例的 PASS 只代表“在该 Win32 模拟层上的行为”，
+必须全部标 `win32-emulation` 单列，不得计入 POSIX/公开模块矩阵通过数；其失败
+必须照实暴露。库 TU（`src/src/libs.cpp`）和 `native` 层用例不加入本目录
+include 路径，库本体只走自身 Win32 concurrency backend。
+
+### 3.1 CMake / CTest（MSVC）
+
+- 分类：`src/CMakeLists.txt` 的 `cxx14_test_uses_win32_emulation()` 用
+  `file(STRINGS <test.cpp> REGEX ...)` 读测试源码 include，命中
+  `pthread.h`/`sys/time.h`/`unistd.h` 才判为 emulation；非 MSVC 一律 native
+  （走真实系统头）。
+- emulation 目标的 CMake include 路径额外加 `tests/msvc`，CTest 标签为
+  `cxx14_win32_emulation`，并且**不带 `cxx14_public`**：
+  `ctest -L cxx14_public` 只覆盖原生 Win32 后端用例，
+  `ctest -L cxx14_win32_emulation` 单列运行模拟层用例。
+- 用例照常 `add_test` 注册、照常真实执行，没有任何 skip/return；configure 时
+  逐条打印 `WIN32 win32-emulation: <target>`，并输出公开矩阵分列计数。
+- MSVC 构建必须显式 `/utf-8`（`src/CMakeLists.txt` 已在 MSVC 编译选项里加）：
+  否则 cl 按本地代码页（936）解码 UTF-8 注释，可能拆坏注释并产生假语法错误。
+
+### 3.2 MSVC 矩阵（`tools/msvc/run_matrix.sh` + `run_one.bat`）
+
+- `run_matrix.sh` 按同一规则把 `path|layer` 写入 `tests/manifest.txt`；
+  `run_one.bat` 只对 `win32-emulation` TU 加兼容层 include 路径，其余按
+  `native` 编译（库 TU 永远 `native`，不加兼容层路径）。
+- 结果表新增 `layer` 列：
+  `build_results.txt` 为 `arch|test|compile_rc|link_rc|status|layer|log`，
+  `run_results.txt` 为 `arch|test|rc|status|layer|log`；
+  `layer` 取值为 `native` / `win32-emulation`。
+- `summary` 同时给出合并计数与两层分列计数，并单独给出
+  `public_matrix_pass`（**只算 native 层**）；`win32_emulation.txt` 把每个
+  emulation 用例的 build/run 状态单列。`analyze.py` 会校验分列计数与
+  `run_one.bat` 自报 summary 一致，不一致视为 harness 问题。
+- 因此 emulation PASS 永远不会进入 `public_matrix_pass`，也不得被引用成
+  POSIX/公开矩阵通过。
 
 ## 4. 独立原子后端验证用例（atomic 组）
 
@@ -118,3 +161,19 @@ error_exception_msvc_standalone_test.exe
   证据（§2/§3）；最终验收必须单列。
 - 完整库在 MSVC 上其它模块（thread/mutex/futex 等）的历史适配状态见
   `tools/msvc/BASELINE.md`，该文件是历史记录，不作为当前通过依据。
+- **当前基线定向实测（非全量矩阵，不得当全量通过）**：Windows 11 + MSVC
+  19.51.36260，工作树分支 `platform/r81`（基线 `d91de27` + 本次 windows 接入改动）：
+  - CMake/Ninja x64：`ctest -L cxx14_public` = 83 个原生用例，
+    `ctest -L cxx14_win32_emulation` = 12 个（10 公开 + 2 infra composite），
+    公开分列为 native 83 / win32-emulation 10；定向构建的 13 个目标
+    （11 emulation + `thread_test`/`future_test` 两个 native）全部 BUILD_OK，
+    ctest 13/13 PASS。
+  - `tools/msvc` 过滤矩阵（12 个相关用例 × x64/x86，**不是全量 84 矩阵**）：
+    每架构 native=2 / win32-emulation=10，24/24 编译+链接+运行 PASS；
+    `public_matrix_pass` 只算 native（每架构 2），emulation PASS 全部单列在
+    `win32_emulation.txt`；`consistency=ok`，`--strict` 退出 0。
+  - 库侧配套：无内建编译器（含 MSVC intrinsics 后端）的 `atomic_builtin_shim`
+    整型 fetch 族替身名与 `CXX14_ATOMIC_RAW_*` 宏名集合对齐，否则 MSVC 下库 TU
+    无法编译（该修复不改 POSIX/公开语义；GCC 侧 atomic/mutex/shared_mutex 定向
+    重跑仍 PASS）。
+  - 以上均为定向验证；全量 MSVC 矩阵与全平台矩阵仍需后续新跑，旧结果不构成豁免。

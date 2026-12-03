@@ -36,7 +36,19 @@ add_library(cxx14_smart_ptr STATIC src/libs.cpp)
 add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
 
 target_include_directories(cxx14_smart_ptr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_compile_options(cxx14_smart_ptr PUBLIC -Wall -Wextra -pedantic)
+# 告警/编码口径：
+#   * cl.exe 会把 -Wextra/-pedantic 当无效选项直接编译失败，MSVC 单独走 /W4；
+#     其他编译器保持 -Wall -Wextra -pedantic。这里只差告警等级，不隐藏也不
+#     放行任何编译/运行失败。
+#   * MSVC 必须显式 /utf-8：头文件注释是 UTF-8，而 cl 默认按本地代码页（936）
+#     解码，会把注释里的多字节字符拆坏（极端情况产生行尾续行符吞掉下一行代码，
+#     表现为 pthread.h/traits 的假语法错误）。/utf-8 只改源/执行字符集，不改变
+#     任何诊断放行。run_one.bat 同样显式传 /utf-8。
+if(MSVC)
+  target_compile_options(cxx14_smart_ptr PUBLIC /W4 /utf-8)
+else()
+  target_compile_options(cxx14_smart_ptr PUBLIC -Wall -Wextra -pedantic)
+endif()
 target_link_libraries(cxx14_smart_ptr PUBLIC Threads::Threads)
 
 # ---------------------------------------------------------------------------
@@ -70,6 +82,38 @@ set_target_properties(cxx14_gtest_main PROPERTIES
   CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
 
+# ---------------------------------------------------------------------------
+# 测试专用 POSIX 兼容层（仅 MSVC）：src/tests/msvc/{pthread.h,sys/time.h}
+#
+# 库本体在 MSVC 上走自身 Win32 concurrency backend（detail/platform/os/win32/），
+# 不经过该兼容层；兼容层只给“测试源码自己用 pthread / sys-time 起线程做握手”
+# 的用例提供最小 cl.exe 可编译实现（11 个受影响用例，逐项语义边界见
+# src/tests/msvc/README.md「掩盖的平台差异」表）。
+#
+# 处理规则（零跳过、零白名单）：
+#   * 只有 MSVC 且测试源码确实 `#include <pthread.h>/<sys/time.h>/<unistd.h>`
+#     时，才把 tests/msvc 加进该测试 TU 的 include 路径；非 MSVC 走真实系统头；
+#   * 这些用例显式标 `win32-emulation`（LABELS=cxx14_win32_emulation），在
+#     MSVC 上不再带 `cxx14_public`：其 PASS 只代表“在 Win32 模拟层上的行为”，
+#     不得计入 POSIX/公开矩阵通过；测试照常注册、照常真实执行，不跳过；
+#   * 分类按源码 include 自动推导（不是放行名单）：新用例只要 include 这些头
+#     就自动进入 emulation 单列；漏标会表现为该用例编译失败（MSVC 无系统头），
+#     不会被静默放过。
+# ---------------------------------------------------------------------------
+set(CXX14_MSVC_TEST_COMPAT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/msvc")
+
+function(cxx14_test_uses_win32_emulation src out_var)
+  set(${out_var} FALSE PARENT_SCOPE)
+  if(NOT MSVC)
+    return()
+  endif()
+  file(STRINGS "${src}" _cxx14_compat_include_lines REGEX
+       "#[ \t]*include[ \t]*[<\"](pthread|sys/time|unistd)\\.h[>\"]")
+  if(_cxx14_compat_include_lines)
+    set(${out_var} TRUE PARENT_SCOPE)
+  endif()
+endfunction()
+
 # 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（单列组）。
 function(cxx14_add_gtest_test src scope)
   file(RELATIVE_PATH rel "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${src}")
@@ -83,11 +127,20 @@ function(cxx14_add_gtest_test src scope)
   if(rel MATCHES "_cxx14_diff")
     set_target_properties(${target} PROPERTIES CXX_STANDARD 14)
   endif()
+  # MSVC 上真正使用测试专用 POSIX 兼容层的用例：单独加该 include 路径并打
+  # win32-emulation 单列标记（详见上面的说明块）。测试仍然 add_test 真实执行。
+  cxx14_test_uses_win32_emulation("${src}" _win32_emulation)
+  if(_win32_emulation)
+    target_include_directories(${target} PRIVATE "${CXX14_MSVC_TEST_COMPAT_DIR}")
+    message(STATUS "WIN32 win32-emulation: ${target}（测试专用 POSIX 兼容层，结果不计入公开矩阵）")
+  endif()
   add_test(NAME ${target} COMMAND ${target})
   # 测试范围标签（task-27）：
   #   cxx14_public                     公开模块矩阵（ctest -L cxx14_public）
   #   cxx14_module_<模块>              目录映射到的 18 公开模块之一
   #   cxx14_infra                      非公开模块/infra 门禁（需显式开启）
+  #   cxx14_win32_emulation            仅 MSVC：使用测试专用 POSIX 兼容层的用例，
+  #                                    PASS 不得计为 POSIX/公开矩阵通过
   string(REGEX MATCH "^(unit|integration)/([^/]+)/" _scope_match "${rel}")
   if(_scope_match)
     set(_module "${CMAKE_MATCH_2}")
@@ -95,11 +148,21 @@ function(cxx14_add_gtest_test src scope)
     set(_module "infra")
   endif()
   if(scope STREQUAL "public")
-    set_tests_properties(${target} PROPERTIES TIMEOUT 300
-      LABELS "cxx14_public;cxx14_module_${_module}")
+    if(_win32_emulation)
+      set_tests_properties(${target} PROPERTIES TIMEOUT 300
+        LABELS "cxx14_win32_emulation;cxx14_module_${_module}")
+    else()
+      set_tests_properties(${target} PROPERTIES TIMEOUT 300
+        LABELS "cxx14_public;cxx14_module_${_module}")
+    endif()
   else()
-    set_tests_properties(${target} PROPERTIES TIMEOUT 300
-      LABELS "cxx14_infra")
+    if(_win32_emulation)
+      set_tests_properties(${target} PROPERTIES TIMEOUT 300
+        LABELS "cxx14_infra;cxx14_win32_emulation")
+    else()
+      set_tests_properties(${target} PROPERTIES TIMEOUT 300
+        LABELS "cxx14_infra")
+    endif()
   endif()
 endfunction()
 
@@ -140,6 +203,23 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   endforeach()
   list(LENGTH CXX14_PUBLIC_TEST_SOURCES CXX14_PUBLIC_TEST_COUNT)
   message(STATUS "公开模块 CTest 测试：${CXX14_PUBLIC_TEST_COUNT} 个（LABELS=cxx14_public）")
+  if(MSVC)
+    # 公开模块里使用测试专用 POSIX 兼容层的用例单列计数：它们已在注册时去掉
+    # cxx14_public、改标 cxx14_win32_emulation，PASS 不计入 POSIX/公开矩阵。
+    set(CXX14_WIN32_EMULATION_PUBLIC_COUNT 0)
+    foreach(src ${CXX14_PUBLIC_TEST_SOURCES})
+      cxx14_test_uses_win32_emulation("${src}" _is_win32_emulation)
+      if(_is_win32_emulation)
+        math(EXPR CXX14_WIN32_EMULATION_PUBLIC_COUNT
+             "${CXX14_WIN32_EMULATION_PUBLIC_COUNT} + 1")
+      endif()
+    endforeach()
+    math(EXPR CXX14_NATIVE_PUBLIC_COUNT
+         "${CXX14_PUBLIC_TEST_COUNT} - ${CXX14_WIN32_EMULATION_PUBLIC_COUNT}")
+    message(STATUS "WIN32 公开模块矩阵分列：原生 Win32 后端 ${CXX14_NATIVE_PUBLIC_COUNT} 个（LABELS=cxx14_public）；win32-emulation ${CXX14_WIN32_EMULATION_PUBLIC_COUNT} 个（LABELS=cxx14_win32_emulation，不计入公开矩阵）")
+    unset(CXX14_WIN32_EMULATION_PUBLIC_COUNT)
+    unset(CXX14_NATIVE_PUBLIC_COUNT)
+  endif()
 
   # -------------------------------------------------------------------------
   # infra 单列组（task-27，默认 OFF）：不属于 18 公开模块矩阵的测试与门禁。

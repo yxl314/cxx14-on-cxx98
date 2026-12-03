@@ -183,22 +183,22 @@ typedef struct timespec __gthread_time_t;
 // 得到 Unix 纪元 100ns 计数）统一换算；这里保留 __gthread_* 名字供后端内部
 // 使用（与 P1 前完全同名同语义，行为逐字不变）。
 // ===========================================================================
-static inline unsigned long long
+static inline ULONGLONG
 __gthread_now_100ns (void)
 {
   return ::cxx14::detail::platform::win32::now_100ns ();
 }
 
-static inline unsigned long long
+static inline ULONGLONG
 __gthread_deadline_100ns (const __gthread_time_t *__abs_timeout)
 {
   return ::cxx14::detail::platform::win32::deadline_100ns (
-      static_cast<long long> (__abs_timeout->tv_sec),
-      static_cast<long long> (__abs_timeout->tv_nsec));
+      static_cast<LONGLONG> (__abs_timeout->tv_sec),
+      static_cast<LONGLONG> (__abs_timeout->tv_nsec));
 }
 
 static inline DWORD
-__gthread_remaining_ms (unsigned long long __now_100ns,
+__gthread_remaining_ms (ULONGLONG __now_100ns,
 			const __gthread_time_t *__abs_timeout)
 {
   return ::cxx14::detail::platform::win32::remaining_ms (
@@ -273,7 +273,7 @@ __gthread_mutex_timedlock (__gthread_mutex_t *__mutex,
     {
       if (TryAcquireSRWLockExclusive (__mutex))
 	return 0;
-      const unsigned long long __now = __gthread_now_100ns ();
+      const ULONGLONG __now = __gthread_now_100ns ();
       const DWORD __ms = __gthread_remaining_ms (__now, __abs_timeout);
       if (__ms == 0)
 	return ETIMEDOUT;
@@ -327,7 +327,7 @@ __gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *__mutex,
     {
       if (TryEnterCriticalSection (__mutex))
 	return 0;
-      const unsigned long long __now = __gthread_now_100ns ();
+      const ULONGLONG __now = __gthread_now_100ns ();
       const DWORD __ms = __gthread_remaining_ms (__now, __abs_timeout);
       if (__ms == 0)
 	return ETIMEDOUT;
@@ -395,7 +395,7 @@ __gthread_cond_timedwait (__gthread_cond_t *__cond,
 			  __gthread_mutex_t *__mutex,
 			  const __gthread_time_t *__abs_timeout)
 {
-  const unsigned long long __now = __gthread_now_100ns ();
+  const ULONGLONG __now = __gthread_now_100ns ();
   const DWORD __ms = __gthread_remaining_ms (__now, __abs_timeout);
   // deadline 已过：立即返回 ETIMEDOUT（pthread 语义：仍重新持有 mutex——
   // 调用点进来时持有，这里直接返回，锁未被释放，语义正确）。
@@ -774,7 +774,7 @@ __gthread_yield (void)
 // 实现在 clock.hpp::sleep_for_ns：Sleep 是毫秒粒度且相对时间（向上取整到
 // 毫秒；超过 DWORD 上限的量分段睡眠，Sleep(INFINITE) 不能直接传）。
 static inline void
-__gthread_sleep_for (long long __nanoseconds)
+__gthread_sleep_for (LONGLONG __nanoseconds)
 {
   ::cxx14::detail::platform::win32::sleep_for_ns (__nanoseconds);
 }

@@ -6,10 +6,14 @@
 以 **x64 / x86** 编译 `libs.cpp + 每个测试`，链接成 exe 并运行，最后把结果拉回
 Linux 汇总。
 
-测试编译命令带 `-I "<src>\tests\msvc"`（`run_one.bat` 的 `TEST_INCLUDES`）：
-MSVC 没有 `<pthread.h>`，该目录提供**测试专用**的 pthread/sys-time 兼容层，让
-`src/tests/*.cpp` 里的 POSIX/pthread 并发自测可以原样在 cl 下构建（POSIX 门禁不
-受影响，见 `src/tests/msvc/README.md`）；库 TU（`libs.cpp`）不加该 include 路径。
+**测试层分列（native / win32-emulation）**：MSVC 没有 `<pthread.h>`，而部分测试
+源码自己 include 了 POSIX 头。`src/tests/msvc/` 提供**测试专用** Win32 兼容层，
+但只有这些用例的 TU 才加入 `-I "<src>\tests\msvc"`（`run_one.bat` 的
+`TEST_INCLUDES`），并标为 `win32-emulation`；其余用例、以及库 TU（`libs.cpp`）
+一律按 `native` 编译（库本体只走自身 Win32 backend）。两层都真实编译/链接/运行，
+但结果必须分开看：**win32-emulation 的 PASS 只代表模拟层行为，不计入
+`public_matrix_pass`，不得写成 POSIX/公开矩阵通过**（逐项差异见
+`src/tests/msvc/README.md`）。
 
 当前基线结果**不要引用** [BASELINE.md](BASELINE.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
 本矩阵当前只跑 **84 个公开模块测试 × x64/x86**，当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
@@ -72,15 +76,21 @@ tools/msvc/run_matrix.sh --selftest              # harness 自检（见下文）
 每次运行在 `--out`（默认 `tools/msvc/out/<时间戳>/`）下产出：
 
 ```text
-build_results.txt     arch|test|compile_rc|link_rc|status|log   （两架构合并）
-run_results.txt       arch|test|rc|status|log                   （两架构合并）
-summary               每架构计数、编译器 banner、一致性检查、top 错误码
+build_results.txt     arch|test|compile_rc|link_rc|status|layer|log   （两架构合并）
+run_results.txt       arch|test|rc|status|layer|log                   （两架构合并）
+summary               每架构计数（合并 + native/win32-emulation 分列）、
+                      编译器 banner、一致性检查、top 错误码、public_matrix_pass
 top_errors.txt        首错阻塞分类、top 错误码、top 文件、top (文件, 错误码)
+win32_emulation.txt   每个 win32-emulation 用例的 build/run 状态单列
 failed_logs/<arch>/   失败日志的 UTF-8 解码副本
 <arch>/              该架构原始结果：build_results.txt、run_results.txt、summary.txt、
                      logs/（每个测试的 compile/link/run 原始日志）、bin/、obj/、tmp/
 <arch>.remote.log    该架构 run_one.bat 的远程 stdout/stderr
 ```
+
+`layer` 取值：`native`（不带测试专用兼容层，库本体走自身 Win32 后端）/
+`win32-emulation`（测试 TU 使用 `src/tests/msvc` 的 POSIX 模拟层，见下节）；
+`__libs__`/`__gtest__` 记账行为 `-`。
 
 `status` 取值与含义（**编译失败是结果，不是通过**）：
 
@@ -94,9 +104,17 @@ failed_logs/<arch>/   失败日志的 UTF-8 解码副本
 | `FAIL`（run） | exe 返回非 0（含 Windows 异常码，如 `-1073741819`） |
 | `TIMEOUT`（run） | 超过超时时间被 taskkill 终止 |
 
+### 测试层语义（native / win32-emulation）
+
+| layer | 怎么来的 | 能不能算通过 |
+| --- | --- | --- |
+| `native` | 测试源码不 include POSIX 头：不加 `tests\msvc` include 路径，库本体只走自身 Win32 backend | 只有 native 层的 run PASS 进入 `public_matrix_pass` |
+| `win32-emulation` | 测试源码 include 了 `<pthread.h>`/`<sys/time.h>`/`<unistd.h>`（`run_matrix.sh` 按源码分类后写入 `tests/manifest.txt`，`run_one.bat` 据此只给该 TU 加兼容层 include 路径） | 照常编译/运行，但结果单列；PASS **不计入** `public_matrix_pass`，不得当 POSIX/公开矩阵通过 |
+
 `summary` 里 `consistency=ok` 表示 `analyze.py` 用 `run_one.bat` 自己写的
-`summary.txt` 与结果表逐项对账一致（测试数、编译/链接/运行计数、运行行数），
-防止“结果表与真实执行不符”。
+`summary.txt` 与结果表逐项对账一致（测试数、编译/链接/运行计数、运行行数、
+native/win32-emulation 分列计数与 `public_matrix_pass`），防止“结果表与真实执行
+不符”或分列统计漂移。
 
 ## 实现要点
 
@@ -112,7 +130,11 @@ failed_logs/<arch>/   失败日志的 UTF-8 解码副本
   不用交互式 `timeout /t`（非交互 ssh 会话里会报错）。
 - **x86 在 x64 Windows 上运行**：x86 exe 走 WOW64 正常执行；`run_one.bat` 的
   `cl_arch` 字段记录实际编译器目标架构，可用 `dumpbin /headers` 复核 exe machine。
-- **只扫 `src/tests/*.cpp`**：与 `src/CMakeLists.txt` 的 `file(GLOB tests/*.cpp)`
+- **测试层分类写进 manifest**：`run_matrix.sh` 按测试源码 include 把
+  `path|layer` 写进 `tests/manifest.txt`（与 `src/CMakeLists.txt` 的
+  `cxx14_test_uses_win32_emulation()` 同一规则，不是 allowlist、不跳过任何用例）；
+  `run_one.bat` 只对 `win32-emulation` TU 加兼容层 include 路径，库 TU 永远不加。
+- **只扫 `src/tests/*.cpp`**：与 `src/CMakeLists.txt` 的 `file(GLOB tests/unit|integration/*_test.cpp)`
   口径一致，84 个测试（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`）。
 - **测试是独立 main**（不依赖 gtest），rc=0 视为通过；负向测试等不属于本矩阵。
 
@@ -128,6 +150,7 @@ tools/msvc/run_matrix.sh --selftest
 
 自检内部断言每个架构必须满足：`libs_compile_rc=0`、3/3 编译通过、3/3 链接成功、
 `run_pass=1`、`run_fail=1`（预期 rc=3）、`run_timeout=1`（5 秒超时被杀）、
+`tests_native=3`、`tests_win32_emulation=0`、`public_matrix_pass=1`、
 `cl_arch=<arch>`、`result=complete`，任一不符即整体失败（exit 1）。
 
 2026-12-02 在本机（Windows 11 + MSVC 19.51.36260 中文版）历史实测通过（历史证据，非当前基线；当前以重跑为准）：
@@ -163,9 +186,10 @@ call tools\msvc\run_one.bat x86 src out 300
 - 日志里是 Windows 路径与中文诊断；`failed_logs/` 已转成 UTF-8，可直接查看。
 - MSVC 默认错误数超过 100 时会 `fatal error C1003` 停止；这类 TU 的真实错误数
   可能被截断，基线统计中已注明。
-- 并发/线程相关测试（`thread_test`、`mutex_test`、`condition_variable_test` 等
-  依赖 pthread 的用例）在历史 78 测试基线下未适配（见 BASELINE 历史记录）；当前 84 测试矩阵
-  已包含这些用例，**结果以新跑矩阵为准**，历史失败不算通过、也不构成豁免。
+- 并发/线程相关测试在历史 78 测试基线下未适配（见 BASELINE 历史记录）；当前
+  84 测试矩阵已包含这些用例（不再有 WIN32 跳过），其中直接 include POSIX 头的
+  用例按 `win32-emulation` 单列，**结果以新跑矩阵为准**，历史失败不算通过、
+  也不构成豁免。
 
 ## API 门禁（Windows 专属规则，零 SKIP）
 

@@ -66,6 +66,16 @@ typedef BOOL (WINAPI *wait_on_address_fn) (volatile void *, void *, SIZE_T,
 					   DWORD);
 typedef void (WINAPI *wake_by_address_fn) (void *);
 
+/* FARPROC 与具体函数指针在 Win32 ABI 都是 8 字节；GetProcAddress 返回
+ * FARPROC，直接函数指针强转会被 -Wextra 的 -Wcast-function-type 判为告警。
+ * 用平台层局部 union 做 ABI 转换（MSVC/GCC 均接受；不关闭任何告警）。 */
+union wait_on_address_proc
+{
+  FARPROC _M_raw;
+  wait_on_address_fn _M_wait;
+  wake_by_address_fn _M_wake;
+};
+
 struct wait_on_address_api
 {
   wait_on_address_fn _M_wait;
@@ -93,12 +103,13 @@ wait_on_address_api_state (void)
 	  const HMODULE __mod = GetModuleHandleW (__mods[__i]);
 	  if (!__mod)
 	    continue;
-	  __api._M_wait = reinterpret_cast<wait_on_address_fn> (
-	      GetProcAddress (__mod, "WaitOnAddress"));
-	  __api._M_wake_one = reinterpret_cast<wake_by_address_fn> (
-	      GetProcAddress (__mod, "WakeByAddressSingle"));
-	  __api._M_wake_all = reinterpret_cast<wake_by_address_fn> (
-	      GetProcAddress (__mod, "WakeByAddressAll"));
+	  union wait_on_address_proc __proc;
+	  __proc._M_raw = GetProcAddress (__mod, "WaitOnAddress");
+	  __api._M_wait = __proc._M_wait;
+	  __proc._M_raw = GetProcAddress (__mod, "WakeByAddressSingle");
+	  __api._M_wake_one = __proc._M_wake;
+	  __proc._M_raw = GetProcAddress (__mod, "WakeByAddressAll");
+	  __api._M_wake_all = __proc._M_wake;
 	}
       __api._M_available = __api._M_wait && __api._M_wake_one
 			   && __api._M_wake_all;
@@ -156,9 +167,9 @@ static inline bool
 fallback_wait (const unsigned *__addr, unsigned __expected, bool __has_timeout,
 	       long __abs_sec, long __abs_nsec)
 {
-  const unsigned long long __deadline
-    = deadline_100ns (static_cast<long long> (__abs_sec),
-		      static_cast<long long> (__abs_nsec));
+  const ULONGLONG __deadline
+    = deadline_100ns (static_cast<LONGLONG> (__abs_sec),
+		      static_cast<LONGLONG> (__abs_nsec));
 
   AcquireSRWLockExclusive (&fallback_lock ());
   // 二次检查（在锁内）：避免「检查后-入链前」丢失 notify 的窗口。
@@ -239,9 +250,9 @@ struct wait_address
     DWORD __ms = INFINITE;
     if (__has_timeout)
       {
-	const unsigned long long __deadline
-	  = deadline_100ns (static_cast<long long> (__abs_sec),
-			    static_cast<long long> (__abs_nsec));
+	const ULONGLONG __deadline
+	  = deadline_100ns (static_cast<LONGLONG> (__abs_sec),
+			    static_cast<LONGLONG> (__abs_nsec));
 	__ms = remaining_ms (now_100ns (), __deadline);
 	if (__ms == 0)
 	  return false;		// deadline 已过：按超时返回

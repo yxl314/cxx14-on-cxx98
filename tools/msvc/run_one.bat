@@ -6,38 +6,60 @@ rem Runs on Windows. Invoked by tools/msvc/run_matrix.sh through ssh, but it
 rem can also be called by hand from a cmd.exe prompt.
 rem
 rem Usage:
-rem   run_one.bat <x64|x86> <src-root> <out-root> [run-timeout-seconds]
+rem   run_one.bat ^<x64^|x86^> ^<src-root^> ^<out-root^> [run-timeout-seconds]
 rem
-rem <src-root> layout (mirrored by run_matrix.sh):
+rem ^<src-root^> layout (mirrored by run_matrix.sh):
 rem   include\cxx14\cxx14.hpp   public headers
 rem   src\libs.cpp              library translation unit
 rem   third_party\googletest\   vendored GoogleTest 1.8.1 (built from source)
 rem   tests\unit\**\*_test.cpp  GoogleTest unit tests
 rem   tests\integration\**\*_test.cpp  integration tests (_cxx14_diff excluded)
-rem   tests\manifest.txt        optional; one test path per line (no .cpp,
-rem                             relative to tests\, e.g. unit\atomic\atomic_test)
-rem   tests\msvc\pthread.h      test-only pthread/sys-time shim for cl.exe
-rem                             (POSIX tests are compiled with
-rem                             /I "<src>\tests\msvc" so <pthread.h> resolves
-rem                             to this shim; non-MSVC builds never see it)
+rem   tests\manifest.txt        optional; ^<test path^>^|^<layer^> per line (no
+rem                             .cpp, relative to tests\, e.g.
+rem                             unit\concurrency\mutex_test^|win32-emulation).
+rem                             layer = native ^| win32-emulation; a bare
+rem                             ^<test path^> line (old style) makes run_one.bat
+rem                             derive the layer from the source includes.
+rem   tests\msvc\pthread.h      test-only pthread/sys-time shim for cl.exe.
+rem                             Only a test TU whose source includes
+rem                             ^<pthread.h^>/^<sys/time.h^>/^<unistd.h^> is compiled
+rem                             with /I "^<src^>\tests\msvc" and reported as
+rem                             layer=win32-emulation; every other test is
+rem                             layer=native and never sees the shim. The
+rem                             library TU (libs.cpp) is always native.
 rem
-rem <out-root>\<arch>\ receives:
-rem   build_results.txt   arch|test|compile_rc|link_rc|status|log
-rem   run_results.txt     arch|test|rc|status|log
-rem   summary.txt         machine-readable counters + compiler banner
+rem ^<out-root^>\^<arch^>\ receives:
+rem   build_results.txt   arch^|test^|compile_rc^|link_rc^|status^|layer^|log
+rem   run_results.txt     arch^|test^|rc^|status^|layer^|log
+rem   summary.txt         machine-readable counters + compiler banner (combined
+rem                       totals AND native / win32-emulation split, see below)
 rem   logs\               per-test compiler/linker/run logs (raw bytes, UTF-8
 rem                       after `chcp 65001` + `/utf-8`; analyze.py still has a
 rem                       GB18030 fallback decoder)
 rem   bin\ obj\ tmp\ run\ work directories
 rem
+rem Test layers (zero tolerance: every test really compiles/links/runs, nothing
+rem is skipped; the layer only records HOW it was compiled):
+rem   native          -^> compiled WITHOUT ^<src^>\tests\msvc on the include path.
+rem                     The library under test runs its own Win32 backend
+rem                     (cxx14/detail/platform/os/win32/).
+rem   win32-emulation -^> test source itself does `#include ^<pthread.h^>` /
+rem                     `^<sys/time.h^>`; MSVC has no such headers, so the TU is
+rem                     compiled with the test-only POSIX shim in
+rem                     src/tests/msvc/ (see its README). A PASS here means only
+rem                     "behaves on the Win32 emulation shim"; it is reported
+rem                     separately and never counts as POSIX / public-matrix pass.
+rem
 rem Result semantics:
-rem   BUILD_OK      -> compiled and linked; a run row must exist
-rem   COMPILE_FAIL  -> compiler returned non-zero  (a result, NOT a pass)
-rem   LINK_FAIL     -> compiler ok, linker returned non-zero
-rem   LINK_SKIP     -> compiler ok, but the library TU (libs.cpp) failed, so
+rem   BUILD_OK      -^> compiled and linked; a run row must exist
+rem   COMPILE_FAIL  -^> compiler returned non-zero  (a result, NOT a pass)
+rem   LINK_FAIL     -^> compiler ok, linker returned non-zero
+rem   LINK_SKIP     -^> compiler ok, but the library TU (libs.cpp) failed, so
 rem                    linking "test + libs" is impossible; not counted as pass
-rem   run PASS      -> exe exists and returned 0; FAIL -> non-zero; TIMEOUT ->
-rem                    killed after <run-timeout-seconds>
+rem   run PASS      -^> exe exists and returned 0; FAIL -^> non-zero; TIMEOUT -^>
+rem                    killed after ^<run-timeout-seconds^>
+rem   layer         -^> "native" or "win32-emulation" (see above); "-" for the
+rem                    __libs__ / __gtest__ bookkeeping rows
 rem
 rem Exit codes (harness health only, test failures never change it):
 rem   0 = matrix completed and result files were written
@@ -107,8 +129,8 @@ set "TMPDIR=%OUT%\tmp"
 set TEST_INCLUDES=/I"%SRC%\tests\msvc"
 set "BUILD_RESULTS=%OUT%\build_results.txt"
 set "RUN_RESULTS=%OUT%\run_results.txt"
-> "%BUILD_RESULTS%" echo arch^|test^|compile_rc^|link_rc^|status^|log
-> "%RUN_RESULTS%" echo arch^|test^|rc^|status^|log
+> "%BUILD_RESULTS%" echo arch^|test^|compile_rc^|link_rc^|status^|layer^|log
+> "%RUN_RESULTS%" echo arch^|test^|rc^|status^|layer^|log
 
 set /a N_TESTS=0
 set /a N_COMPILE_PASS=0
@@ -119,6 +141,28 @@ set /a N_LINK_SKIP=0
 set /a N_RUN_PASS=0
 set /a N_RUN_FAIL=0
 set /a N_RUN_TIMEOUT=0
+rem per-layer counters: layer=native (the library's own Win32 backend) and
+rem layer=win32-emulation (test-only src/tests/msvc POSIX shim). Both layers are
+rem really compiled/linked/run; only the reported evidence class differs, and a
+rem win32-emulation PASS is never counted as a POSIX/public-matrix pass.
+set /a N_NATIVE_TESTS=0
+set /a N_NATIVE_COMPILE_PASS=0
+set /a N_NATIVE_COMPILE_FAIL=0
+set /a N_NATIVE_LINK_OK=0
+set /a N_NATIVE_LINK_FAIL=0
+set /a N_NATIVE_LINK_SKIP=0
+set /a N_NATIVE_RUN_PASS=0
+set /a N_NATIVE_RUN_FAIL=0
+set /a N_NATIVE_RUN_TIMEOUT=0
+set /a N_EMU_TESTS=0
+set /a N_EMU_COMPILE_PASS=0
+set /a N_EMU_COMPILE_FAIL=0
+set /a N_EMU_LINK_OK=0
+set /a N_EMU_LINK_FAIL=0
+set /a N_EMU_LINK_SKIP=0
+set /a N_EMU_RUN_PASS=0
+set /a N_EMU_RUN_FAIL=0
+set /a N_EMU_RUN_TIMEOUT=0
 set /a LIBS_RC=0
 set "LIBS_STATUS=OK"
 
@@ -141,12 +185,15 @@ goto :bad_clarch
 :clarch_ok
 
 rem ---- library TU (compile once) --------------------------------------
+rem The library TU deliberately does NOT get /I tests\msvc: the library itself
+rem must use its own Win32 backend, and the test-only POSIX shim must not leak
+rem into library compilation (a library include of ^<pthread.h^> fails loudly).
 set "LIBS_OBJ=%OBJDIR%\libs.obj"
 set "LIBS_LOG=%LOGDIR%\libs.compile.log"
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\tests\msvc" /I"%SRC%\include" /Fo"%LIBS_OBJ%" "%SRC%\src\libs.cpp" > "%LIBS_LOG%" 2>&1
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /Fo"%LIBS_OBJ%" "%SRC%\src\libs.cpp" > "%LIBS_LOG%" 2>&1
 set "LIBS_RC=%ERRORLEVEL%"
 if not "%LIBS_RC%"=="0" set "LIBS_STATUS=FAIL"
->> "%BUILD_RESULTS%" echo %ARCH%^|__libs__^|%LIBS_RC%^|^-^|LIBS_%LIBS_STATUS%^|%LIBS_LOG%
+>> "%BUILD_RESULTS%" echo %ARCH%^|__libs__^|%LIBS_RC%^|^-^|LIBS_%LIBS_STATUS%^|-^|%LIBS_LOG%
 
 rem ---- GoogleTest 1.8.1 (vendored source, compile once) ----------------
 rem harness --selftest uses standalone main() stubs, no gtest (MSVC_NO_GTEST=1).
@@ -177,26 +224,48 @@ set "GTEST_RC=0"
 set "GTEST_STATUS=SKIP"
 set "GTEST_OBJ_Q="
 :gtest_done
->> "%BUILD_RESULTS%" echo %ARCH%^|__gtest__^|%GTEST_RC%^|^-^|GTEST_%GTEST_STATUS%^|%GTEST_LOG%
+>> "%BUILD_RESULTS%" echo %ARCH%^|__gtest__^|%GTEST_RC%^|^-^|GTEST_%GTEST_STATUS%^|-^|%GTEST_LOG%
 
 rem ---- compile + link one test at a time ------------------------------
 cd /d "%OUT%\run"
 set "MANIFEST=%SRC%\tests\manifest.txt"
 if exist "%MANIFEST%" goto :manifest_ready
+rem Without a manifest (manual invocation) scan the tests tree and emit
+rem tests\-relative paths without a layer column; :one_test then derives the
+rem layer from the source includes. Only this fallback path self-detects.
 set "MANIFEST=%TMPDIR%\manifest.txt"
 del /q "%MANIFEST%" >nul 2>&1
-for /r "%SRC%\tests\unit" %%f in (*_test.cpp) do >> "%MANIFEST%" echo %%f
-for /r "%SRC%\tests\integration" %%f in (*_test.cpp) do >> "%MANIFEST%" echo %%f
+for /r "%SRC%\tests\unit" %%f in (*_test.cpp) do (
+  set "REL=%%f"
+  set "REL=!REL:%SRC%\tests\=!"
+  set "REL=!REL:.cpp=!"
+  >> "%MANIFEST%" echo !REL!
+)
+for /r "%SRC%\tests\integration" %%f in (*_test.cpp) do (
+  set "REL=%%f"
+  set "REL=!REL:%SRC%\tests\=!"
+  set "REL=!REL:.cpp=!"
+  >> "%MANIFEST%" echo !REL!
+)
 :manifest_ready
-for /f "usebackq delims=" %%t in ("%MANIFEST%") do call :one_test "%%t"
+rem manifest line format: ^<test path^>^|^<layer^> (layer written by run_matrix.sh
+rem after classifying the test source). Old bare ^<test path^> lines are accepted
+rem and make :one_test derive the layer from the source includes.
+for /f "usebackq tokens=1,2 delims=|" %%t in ("%MANIFEST%") do call :one_test "%%t" "%%u"
 goto :finish
 
 rem ===========================================================================
 rem :one_test -- compile one test, link it, optionally run it.
+rem The layer comes from manifest.txt (`^<test path^>^|^<layer^>`, classified by
+rem run_matrix.sh from the test source). A manual run without that column falls
+rem back to scanning the source. Only a win32-emulation TU gets the test-only
+rem POSIX shim include path; everything else is native (the library under test
+rem runs its own Win32 backend). Nothing is skipped.
 rem ===========================================================================
 :one_test
 set "T=%~1"
 if "%T%"=="" goto :eof
+set "LAYER=%~2"
 rem manifest entries are paths relative to tests\ (slash style free); result name joins them with _
 set "T=!T:/=\!"
 set "NAME=!T:\=_!"
@@ -206,7 +275,28 @@ set "TBUILD=%LOGDIR%\%NAME%.compile.log"
 set "TBIN=%BINDIR%\%NAME%.exe"
 set "TLINK=%LOGDIR%\%NAME%.link.log"
 
-cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" %TEST_INCLUDES% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
+rem ---- layer (from manifest; derived from source includes when absent) ----
+rem Classification is by the test source itself, not an allowlist, and no test
+rem is skipped; win32-emulation rows are reported separately via the layer column.
+if "%LAYER%"=="" (
+  set "LAYER=native"
+  findstr /R /C:"^[ ]*#[ ]*include[ ]*<pthread.h>" "%SRC%\tests\%T%.cpp" >nul 2>&1 && set "LAYER=win32-emulation"
+  findstr /R /C:"^[ ]*#[ ]*include[ ]*<sys/time.h>" "%SRC%\tests\%T%.cpp" >nul 2>&1 && set "LAYER=win32-emulation"
+  findstr /R /C:"^[ ]*#[ ]*include[ ]*<unistd.h>" "%SRC%\tests\%T%.cpp" >nul 2>&1 && set "LAYER=win32-emulation"
+)
+if not "%LAYER%"=="native" if not "%LAYER%"=="win32-emulation" (
+  echo [run_one] FATAL: unknown test layer "%LAYER%" for %T%
+  exit /b 3
+)
+set "TINC="
+if "%LAYER%"=="win32-emulation" (
+  set "TINC=%TEST_INCLUDES%"
+  set /a N_EMU_TESTS+=1
+) else (
+  set /a N_NATIVE_TESTS+=1
+)
+
+cl %MSVC_CL_FLAGS% /c /I"%SRC%\include" /I"%GTEST_DIR%\include" %TINC% /Fo"%TOBJ%" "%SRC%\tests\%T%.cpp" > "%TBUILD%" 2>&1
 set "CRC=%ERRORLEVEL%"
 if not "%CRC%"=="0" goto :one_compile_fail
 
@@ -215,27 +305,53 @@ if not "%GTEST_RC%"=="0" goto :one_link_skip
 link /nologo /OUT:"%TBIN%" "%TOBJ%" "%LIBS_OBJ%" %GTEST_OBJ_Q% > "%TLINK%" 2>&1
 set "LRC=%ERRORLEVEL%"
 if not "%LRC%"=="0" goto :one_link_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|BUILD_OK^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|BUILD_OK^|%LAYER%^|%TBUILD%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_OK+=1
-call :run_one_test "%NAME%"
+if /i "%LAYER%"=="win32-emulation" (
+  set /a N_EMU_COMPILE_PASS+=1
+  set /a N_EMU_LINK_OK+=1
+) else (
+  set /a N_NATIVE_COMPILE_PASS+=1
+  set /a N_NATIVE_LINK_OK+=1
+)
+call :run_one_test "%NAME%" "%LAYER%"
 goto :eof
 
 :one_compile_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|COMPILE_FAIL^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|COMPILE_FAIL^|%LAYER%^|%TBUILD%
 set /a N_COMPILE_FAIL+=1
+if /i "%LAYER%"=="win32-emulation" (
+  set /a N_EMU_COMPILE_FAIL+=1
+) else (
+  set /a N_NATIVE_COMPILE_FAIL+=1
+)
 goto :eof
 
 :one_link_skip
->> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|LINK_SKIP^|%TBUILD%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|^-^|LINK_SKIP^|%LAYER%^|%TBUILD%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_SKIP+=1
+if /i "%LAYER%"=="win32-emulation" (
+  set /a N_EMU_COMPILE_PASS+=1
+  set /a N_EMU_LINK_SKIP+=1
+) else (
+  set /a N_NATIVE_COMPILE_PASS+=1
+  set /a N_NATIVE_LINK_SKIP+=1
+)
 goto :eof
 
 :one_link_fail
->> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|LINK_FAIL^|%TLINK%
+>> "%BUILD_RESULTS%" echo %ARCH%^|%NAME%^|%CRC%^|%LRC%^|LINK_FAIL^|%LAYER%^|%TLINK%
 set /a N_COMPILE_PASS+=1
 set /a N_LINK_FAIL+=1
+if /i "%LAYER%"=="win32-emulation" (
+  set /a N_EMU_COMPILE_PASS+=1
+  set /a N_EMU_LINK_FAIL+=1
+) else (
+  set /a N_NATIVE_COMPILE_PASS+=1
+  set /a N_NATIVE_LINK_FAIL+=1
+)
 goto :eof
 
 rem ===========================================================================
@@ -247,6 +363,7 @@ rem non-interactive ssh session where `timeout /t` refuses to run).
 rem ===========================================================================
 :run_one_test
 set "RT=%~1"
+set "RL=%~2"
 set "REXE=%BINDIR%\%RT%.exe"
 set "RLOG=%LOGDIR%\%RT%.run.log"
 set "RCFILE=%TMPDIR%\%RT%.rc"
@@ -267,22 +384,42 @@ set "RRC="
 if exist "%RCFILE%" for /f "usebackq tokens=1" %%r in ("%RCFILE%") do set "RRC=%%r"
 if not defined RRC goto :r_norc
 if "%RRC%"=="0" goto :r_pass
->> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|%RRC%^|FAIL^|%RLOG%
+>> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|%RRC%^|FAIL^|%RL%^|%RLOG%
 set /a N_RUN_FAIL+=1
+if /i "%RL%"=="win32-emulation" (
+  set /a N_EMU_RUN_FAIL+=1
+) else (
+  set /a N_NATIVE_RUN_FAIL+=1
+)
 goto :eof
 :r_pass
->> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|0^|PASS^|%RLOG%
+>> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|0^|PASS^|%RL%^|%RLOG%
 set /a N_RUN_PASS+=1
+if /i "%RL%"=="win32-emulation" (
+  set /a N_EMU_RUN_PASS+=1
+) else (
+  set /a N_NATIVE_RUN_PASS+=1
+)
 goto :eof
 :r_timeout
 taskkill /F /IM "%RT%.exe" >nul 2>&1
 del /q "%RMARK%" >nul 2>&1
->> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|TIMEOUT^|TIMEOUT^|%RLOG%
+>> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|TIMEOUT^|TIMEOUT^|%RL%^|%RLOG%
 set /a N_RUN_TIMEOUT+=1
+if /i "%RL%"=="win32-emulation" (
+  set /a N_EMU_RUN_TIMEOUT+=1
+) else (
+  set /a N_NATIVE_RUN_TIMEOUT+=1
+)
 goto :eof
 :r_norc
->> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|?^|NO_RC^|%RLOG%
+>> "%RUN_RESULTS%" echo %ARCH%^|%RT%^|?^|NO_RC^|%RL%^|%RLOG%
 set /a N_RUN_FAIL+=1
+if /i "%RL%"=="win32-emulation" (
+  set /a N_EMU_RUN_FAIL+=1
+) else (
+  set /a N_NATIVE_RUN_FAIL+=1
+)
 goto :eof
 
 rem ===========================================================================
@@ -304,6 +441,8 @@ rem ===========================================================================
 >> "%OUT%\summary.txt" echo gtest_compile_rc=%GTEST_RC%
 >> "%OUT%\summary.txt" echo gtest_compile_status=%GTEST_STATUS%
 >> "%OUT%\summary.txt" echo tests_total=%N_TESTS%
+>> "%OUT%\summary.txt" echo tests_native=%N_NATIVE_TESTS%
+>> "%OUT%\summary.txt" echo tests_win32_emulation=%N_EMU_TESTS%
 >> "%OUT%\summary.txt" echo compile_pass=%N_COMPILE_PASS%
 >> "%OUT%\summary.txt" echo compile_fail=%N_COMPILE_FAIL%
 >> "%OUT%\summary.txt" echo link_ok=%N_LINK_OK%
@@ -312,7 +451,26 @@ rem ===========================================================================
 >> "%OUT%\summary.txt" echo run_pass=%N_RUN_PASS%
 >> "%OUT%\summary.txt" echo run_fail=%N_RUN_FAIL%
 >> "%OUT%\summary.txt" echo run_timeout=%N_RUN_TIMEOUT%
+>> "%OUT%\summary.txt" echo native_compile_pass=%N_NATIVE_COMPILE_PASS%
+>> "%OUT%\summary.txt" echo native_compile_fail=%N_NATIVE_COMPILE_FAIL%
+>> "%OUT%\summary.txt" echo native_link_ok=%N_NATIVE_LINK_OK%
+>> "%OUT%\summary.txt" echo native_link_fail=%N_NATIVE_LINK_FAIL%
+>> "%OUT%\summary.txt" echo native_link_skip=%N_NATIVE_LINK_SKIP%
+>> "%OUT%\summary.txt" echo native_run_pass=%N_NATIVE_RUN_PASS%
+>> "%OUT%\summary.txt" echo native_run_fail=%N_NATIVE_RUN_FAIL%
+>> "%OUT%\summary.txt" echo native_run_timeout=%N_NATIVE_RUN_TIMEOUT%
+>> "%OUT%\summary.txt" echo win32_emulation_compile_pass=%N_EMU_COMPILE_PASS%
+>> "%OUT%\summary.txt" echo win32_emulation_compile_fail=%N_EMU_COMPILE_FAIL%
+>> "%OUT%\summary.txt" echo win32_emulation_link_ok=%N_EMU_LINK_OK%
+>> "%OUT%\summary.txt" echo win32_emulation_link_fail=%N_EMU_LINK_FAIL%
+>> "%OUT%\summary.txt" echo win32_emulation_link_skip=%N_EMU_LINK_SKIP%
+>> "%OUT%\summary.txt" echo win32_emulation_run_pass=%N_EMU_RUN_PASS%
+>> "%OUT%\summary.txt" echo win32_emulation_run_fail=%N_EMU_RUN_FAIL%
+>> "%OUT%\summary.txt" echo win32_emulation_run_timeout=%N_EMU_RUN_TIMEOUT%
+>> "%OUT%\summary.txt" echo public_matrix_pass=%N_NATIVE_RUN_PASS%
+>> "%OUT%\summary.txt" echo public_matrix_scope=native-layer-only; win32-emulation single-listed and excluded
 >> "%OUT%\summary.txt" echo note=compile/link/run failures are recorded as results, never as passes; exit 0 only means this harness completed
+>> "%OUT%\summary.txt" echo note_win32_emulation=win32-emulation uses the test-only src/tests/msvc POSIX shim (not an equivalent); its PASS is not POSIX/public-matrix evidence
 echo [run_one] %ARCH% summary:
 type "%OUT%\summary.txt"
 exit /b 0
