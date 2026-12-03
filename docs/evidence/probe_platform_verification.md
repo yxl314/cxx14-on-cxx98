@@ -26,7 +26,7 @@ CXX14_MINGW_FLAGS="$FLAGS" \
 python3 src/tools/probe_std_deps.py --repo . --link-check --hostile
 ```
 
-实测：`probe_rc=1`（S10 PASS、S11b FAIL；S11 另有既有真实违规 `atomic_futex.hpp`）。
+实测（task-124 修复后）：`probe_rc=1`（S10 PASS、S11 PASS、S11b FAIL：msvc_atomic 未验证 + Win32 头 C++98 `long long` 告警；无 A 类不自足）。
 完整输出见同目录 [`probe_platform_verification.log`](probe_platform_verification.log)。
 
 ## 2. S10 libc++/libc++abi 交叉验证（真实验证）
@@ -62,9 +62,9 @@ S10 libc++/libc++abi 交叉验证（真实结果，未验证=FAIL）   PASS
 S11b 门禁结果：**FAIL**（`msvc_atomic` 未验证=FAIL；3 个 Win32 头编译成功但告警
 未清零）。这里**没有把未验证当 PASS**，也没有用 `-Wno-long-long` 等开关掩盖告警。
 
-## 4. 与 S11 既有的关系
+## 4. 与 S11 的关系（task-124 后）
 
-- S11 宿主编译仍报告 `atomic_futex.hpp` 的真实不自足（A 类，真实违规，非本任务引入）。
+- `atomic_futex.hpp` 独立编译的真实现已修复（`atomic.hpp` 在 include futex 头前前向声明 owner 类型），S11 宿主编译现在 **PASS**，A 类真实 0。
 - S11b 取代 S11 中 4 个 Windows 头的“宿主编译 #error 未验证”证据：现在给出
   mingw-w64 真实编译结果；`msvc_atomic` 的 MSVC 专属路径仍需 MSVC job（未验证=FAIL）。
 

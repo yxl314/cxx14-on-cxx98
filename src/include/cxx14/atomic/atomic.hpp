@@ -2234,7 +2234,24 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 
 /* 跨模块共享的 futex 等待实现（owner=atomic；消费者经本聚合头取得）。
  * 放在文件末尾：本头已完成 atomic_ops/后端定义，futex 头回包含本头时
- * guard 已生效，不会形成递归展开。 */
+ * guard 已生效，不会形成递归展开。
+ *
+ * 自足性（task-124）：atomic_futex.hpp 独立包含本头时，本头末尾的 using-
+ * declaration 需要在 futex 头真正定义前可见；先做 owner 类型的 forward
+ * declaration，打破「atomic.hpp -> futex 头 -> atomic.hpp」的声明顺序死锁。
+ * 仅前向声明，不改变定义/布局/API。 */
+namespace cxx14
+{
+namespace detail
+{
+namespace atomic_futex
+{
+struct CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
+template <unsigned _Waiter_bit> class CXX14_ATOMIC_FUTEX_UNSIGNED;
+} // namespace atomic_futex
+} // namespace detail
+} // namespace cxx14
+
 #include <cxx14/detail/atomic/atomic_futex.hpp>
 
 /* -------------------------------------------------------------------------
