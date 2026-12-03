@@ -53,6 +53,7 @@ OPTS="${CXX14_MATRIX_OPTS:-Debug O1 O2 O3}"
 JOBS="${CXX14_MATRIX_JOBS:-1}"   # 串行运行器：仅作兼容参数，>1 也不会并发
 RESULTS=""
 DRY_RUN=0
+SUMMARIZE_ONLY=0
 EXCLUDE_FILE=""
 LOCK_TIMEOUT="${CXX14_MATRIX_LOCK_TIMEOUT:-21600}"
 # 持久磁盘工作目录（用户禁止系统临时盘）：stage/lock/scripts/results 全部派生于此。
@@ -101,6 +102,7 @@ while [ $# -gt 0 ]; do
     --exclude)      EXCLUDE_FILE="$2"; shift 2 ;;
     --lock-timeout) LOCK_TIMEOUT="$2"; shift 2 ;;
     --dry-run)      DRY_RUN=1; shift ;;
+    --summarize-only) SUMMARIZE_ONLY=1; shift ;;
     -h|--help)      usage ;;
     *) echo "unknown arg: $1 (see --help)"; exit 2 ;;
   esac
@@ -412,6 +414,10 @@ fi
 # ---------------------------------------------------------------------------
 # 1. 打包源码（不含 .git / build / third_party/gcc-6.4：矩阵只跑运行时测试）
 # ---------------------------------------------------------------------------
+if [ "$SUMMARIZE_ONLY" -eq 1 ]; then
+  echo "== summarize-only：只从已有 JSON 重建 summary（不执行测试）"
+  HOST_FAIL=0
+else
 mkdir -p "$MATRIX_WORK"
 echo "== 打包源码 -> $STAGE_TAR"
 tar czf "$STAGE_TAR" -C "$REPO" \
@@ -440,6 +446,8 @@ for i in "${!PIDS[@]}"; do
   fi
 done
 
+fi
+
 # ---------------------------------------------------------------------------
 # 3. 汇总（固定路径：summary.tsv / serial.log / exclusions.tsv / <host>.log）
 # ---------------------------------------------------------------------------
@@ -448,10 +456,13 @@ printf 'host\tlabel\topt\tpass\tfail\ttotal\twarnings\telapsed\tstatus\n' > "$SU
 SUMMARY_FAIL=0
 SEEN=0
 for h in $HOSTS; do
-  while IFS='|' read -r label opt; do
+  while IFS=$'\t' read -r label opt; do
     [ -z "$label" ] && continue
     SEEN=$((SEEN + 1))
-    json="$RESULTS/$h/$h-$label-$opt.json"
+    json="$RESULTS/$h-$label-$opt.json"
+    if [ ! -f "$json" ]; then
+      json="$RESULTS/$h/$h-$label-$opt.json"
+    fi
     if [ ! -f "$json" ]; then
       printf '%s\t%s\t%s\t-\t-\t-\t-\t-\tMISSING\n' "$h" "$label" "$opt" >> "$SUMMARY"
       SUMMARY_FAIL=1
