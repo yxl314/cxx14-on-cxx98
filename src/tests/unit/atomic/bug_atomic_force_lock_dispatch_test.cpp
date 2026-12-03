@@ -31,6 +31,11 @@ TEST(BugAtomicForceLockDispatch, lock_pointer_dispatcher)
   EXPECT_TRUE(p == &arr[6]);
 }
 
+/* MSVC 无 __sync_* 内建：CXX14_ATOMIC_USE_SYNC=0 时库不提供 sync 后端
+   atomic_ops（N2 预验证实测 cl 19.51：直接实例化 sync 分派器是 C2027
+   “使用了未定义类型 atomic_ops<1,P>”）。sync 后端矩阵只在 GCC/Clang 上编译，
+   MSVC 侧跳过该分派器测试；lock 分派器与 flag/强制后端一致性测试全平台保留。 */
+#if CXX14_ATOMIC_USE_SYNC
 TEST(BugAtomicForceLockDispatch, sync_pointer_dispatcher)
 {
   static int arr[16];
@@ -48,6 +53,8 @@ TEST(BugAtomicForceLockDispatch, sync_pointer_dispatcher)
   EXPECT_TRUE(SyncPtrOps::add_fetch(&p, 2, 0) == &arr[8]);
   EXPECT_TRUE(p == &arr[8]);
 }
+
+#endif // CXX14_ATOMIC_USE_SYNC
 
 TEST(BugAtomicForceLockDispatch, flag_api_intact)
 {

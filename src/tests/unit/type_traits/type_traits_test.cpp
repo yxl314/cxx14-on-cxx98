@@ -759,7 +759,13 @@ CXX14_STATIC_ASSERT(
 /* BUG-TT-003：C++98 语言边界（详见 detail::assign_impl 与 README 已知差异）。
    C++14 语义下这两条应为假（same header 以 C++14 编译即如此）；C++98 交付
    口径下表达式合法、故为真——断言按语言模式分派，把该边界固定成可观测行为。 */
-#if defined(__cplusplus) && (__cplusplus >= 201103L)
+/* 语言模式判定：MSVC 默认不定义 __cplusplus（/Zc:__cplusplus 才给出真实值，
+   未开启时恒为 199711L），但 /std:c++14 下编译器实际按 C++14 语义处理
+   （库的 B 类内建在 _MSC_VER 下整体启用精确语义，见 type_traits_probe.hpp）。
+   因此优先看 _MSVC_LANG，保证 MSVC 的 /std:c++14 落到 C++11+ 断言分支
+   （N2 修复：旧判定在 MSVC 上走 C++98 分支 → static_assert 值不匹配）。 */
+#if (defined(_MSVC_LANG) && (_MSVC_LANG >= 201103L)) \
+    || (defined(__cplusplus) && (__cplusplus >= 201103L))
 CXX14_STATIC_ASSERT((!cxx14::is_copy_assignable<tt_const_member>::value),
                     bug003_const_member_cxx11_);
 CXX14_STATIC_ASSERT(

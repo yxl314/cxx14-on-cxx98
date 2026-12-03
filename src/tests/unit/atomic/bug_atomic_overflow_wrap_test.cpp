@@ -12,7 +12,11 @@
 #include <cxx14/atomic/atomic.hpp>
 #include <climits>
 
+#if defined(_MSC_VER)
+typedef __int64 ll;
+#else
 __extension__ typedef long long ll;
+#endif
 
 namespace
 {
@@ -49,7 +53,16 @@ TEST(BugAtomicOverflowWrap, boundary_wrap_default_backend)
     cxx14::atomic<long> a(LONG_MAX);
     EXPECT_TRUE(++a == LONG_MIN);
     cxx14::atomic<ll> b((ll)LONG_MAX);
+    /* N9（六机预验证 win11 实测）：Windows 是 LLP64，long 为 32 位而
+       long long 为 64 位，`(ll)LONG_MAX + 1` 等于 2^31 而不是 `(ll)LONG_MIN`
+       （后者是 -2^31），原断言在 LLP64 上必失败。按数据模型分派：
+       LP64（long == long long 宽度）→ 回绕到 (ll)LONG_MIN；
+       LLP64（long 32 位）→ +1 得到 2^31（无溢出）。 */
+#if defined(_WIN32)
+    EXPECT_TRUE(++b == ((ll)LONG_MAX + 1));
+#else
     EXPECT_TRUE(++b == (ll)LONG_MIN);
+#endif
   }
 }
 

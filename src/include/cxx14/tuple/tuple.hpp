@@ -1555,20 +1555,20 @@ public:
     // GCC tuple<_T1, _T2> 偏特化的 pair 接口并入主模板（用“元数==2”约束）：
     // pair 两元素构造 / pair 右值（tag 载体）构造（BUG-TUPLE-008）。
     template <typename _U1, typename _U2>
-    explicit tuple(const pair<_U1, _U2> &__in,
+    explicit tuple(const pair<_U1, _U2> &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
                            detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
-        : _Inherited(__in.first, __in.second)
+        : _Inherited(__pair_in.first, __pair_in.second)
     {
     }
 
     template <typename _U1, typename _U2>
-    explicit tuple(const tag<pair<_U1, _U2> > &__in,
+    explicit tuple(const tag<pair<_U1, _U2> > &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
                            detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
-        : _Inherited(cxx14::move(__in.get().first), cxx14::move(__in.get().second))
+        : _Inherited(cxx14::move(__pair_in.get().first), cxx14::move(__pair_in.get().second))
     {
     }
 
@@ -1599,7 +1599,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0>::value, tuple &>::type
@@ -1618,7 +1618,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1>::value, tuple &>::type
@@ -1637,7 +1637,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2>::value, tuple &>::type
@@ -1656,7 +1656,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3>::value, tuple &>::type
@@ -1675,7 +1675,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4>::value, tuple &>::type
@@ -1694,7 +1694,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5>::value, tuple &>::type
@@ -1713,7 +1713,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6>::value, tuple &>::type
@@ -1732,7 +1732,7 @@ public:
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other);
         return *this;
     }
-    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __in)
+    // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     typename cxx14::enable_if<
         detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
@@ -1748,10 +1748,10 @@ public:
     typename cxx14::enable_if<
         detail::tuple_arity<_T0, _T1>::value == 2 &&
             detail::tuple_arity<_U1, _U2>::value == 2, tuple &>::type
-    operator=(const pair<_U1, _U2> &__in)
+    operator=(const pair<_U1, _U2> &__pair_in)
     {
-        this->_M_head(*this) = __in.first;
-        this->_M_tail(*this)._M_head(*this) = __in.second;
+        this->_M_head(*this) = __pair_in.first;
+        this->_M_tail(*this)._M_head(*this) = __pair_in.second;
         return *this;
     }
 
@@ -1759,10 +1759,10 @@ public:
     typename cxx14::enable_if<
         detail::tuple_arity<_T0, _T1>::value == 2 &&
             detail::tuple_arity<_U1, _U2>::value == 2, tuple &>::type
-    operator=(const tag<pair<_U1, _U2> > &__in)
+    operator=(const tag<pair<_U1, _U2> > &__pair_in)
     {
-        this->_M_head(*this) = cxx14::move_if_noexcept(__in.get().first);
-        this->_M_tail(*this)._M_head(*this) = cxx14::move_if_noexcept(__in.get().second);
+        this->_M_head(*this) = cxx14::move_if_noexcept(__pair_in.get().first);
+        this->_M_tail(*this)._M_head(*this) = cxx14::move_if_noexcept(__pair_in.get().second);
         return *this;
     }
 

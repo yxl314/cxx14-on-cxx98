@@ -9,7 +9,11 @@
 #include <gtest/gtest.h>
 #include <cxx14/atomic/atomic.hpp>
 
+#if defined(_MSC_VER)
+typedef __int64 ll;
+#else
 __extension__ typedef long long ll;
+#endif
 
 namespace
 {

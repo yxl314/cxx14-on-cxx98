@@ -452,13 +452,20 @@ CXX14_STATIC_ASSERT(
 CXX14_STATIC_ASSERT(
   (cxx14::is_same<cxx14::make_signed<const int>::type, const int>::value),
   make_signed_cv_);
-/* libstdc++ __make_signed(wchar_t) 在 x86_64 / aarch64 上都返回 int（即使
-   wchar_t 自身有符号），__make_unsigned(wchar_t) 返回 unsigned int。 */
+/* wchar_t 按**宽度**映射（BUG-TT-007）：4 字节实现（Linux/macOS LP64，
+   libstdc++ __make_signed(wchar_t) 恒为 int）→ int / unsigned int；
+   2 字节实现（Windows MSVC/MinGW、-fshort-wchar）→ short / unsigned short
+   （对齐 MSVC/MinGW 的 std::make_signed<wchar_t>）。N2 修复：原断言把
+   x86_64 Linux 的 libstdc++ 结果写死，MSVC 上 2 字节 wchar_t 必然不匹配。 */
 CXX14_STATIC_ASSERT(
-  (cxx14::is_same<cxx14::make_signed<wchar_t>::type, int>::value),
+  (cxx14::is_same<cxx14::make_signed<wchar_t>::type,
+                  cxx14::conditional<(sizeof(wchar_t) >= sizeof(int)),
+                                     int, short>::type>::value),
   make_signed_wchar_);
 CXX14_STATIC_ASSERT(
-  (cxx14::is_same<cxx14::make_unsigned<wchar_t>::type, unsigned int>::value),
+  (cxx14::is_same<cxx14::make_unsigned<wchar_t>::type,
+                  cxx14::conditional<(sizeof(wchar_t) >= sizeof(int)),
+                                     unsigned int, unsigned short>::type>::value),
   make_unsigned_wchar_);
 
 CXX14_STATIC_ASSERT(

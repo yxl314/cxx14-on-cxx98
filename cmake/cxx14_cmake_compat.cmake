@@ -109,8 +109,13 @@ endfunction()
 # cxx14_add_test_target(<name> <target>)
 function(cxx14_add_test_target name target)
   if(CXX14_OLD_CMAKE)
-    # 2.8 的 add_test 只接受命令路径；$<TARGET_FILE:...> 由 CMake 生成绝对路径。
-    add_test(${name} "$<TARGET_FILE:${target}>")
+    # 2.8 的 add_test 只接受命令路径，且**不展开生成器表达式**：旧写法
+    # `add_test(${name} "$<TARGET_FILE:${target}>")` 生成字面量
+    # "$<TARGET_FILE:...>"，ctest -N 报 "Could not find executable
+    # $<TARGET_FILE:...>"（六机预验证 N15 / 基线 R15）。改为直接传目标名：
+    # CMake 2.8 的旧 add_test 签名在同一构建目录内把可执行目标名解析成其
+    # 二进制路径（旧签名文档行为）。
+    add_test(${name} ${target})
   else()
     add_test(NAME ${name} COMMAND ${target})
   endif()

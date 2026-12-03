@@ -25,7 +25,11 @@
 
 #include <ctime>
 
-#if defined(CXX14_PLATFORM_POSIX) && CXX14_CHRONO_HAS_STEADY_CLOCK
+/* N2 预验证补充（win11 MSVC）：CXX14_PLATFORM_POSIX 是**始终定义**的 0/1 能力宏
+   （detect.hpp），旧写法 `defined(...)` 恒真 → 非 POSIX 平台（Windows，该钩子
+   本就不参与时钟选择、steady_clock 照常提供）也会命中 #error 而编译失败。
+   改为按值判定。 */
+#if CXX14_PLATFORM_POSIX && CXX14_CHRONO_HAS_STEADY_CLOCK
 # error "FORCE_GETTIMEOFDAY 模式下 steady_clock 不应存在（能力宏未归一化）"
 #endif
 
@@ -48,7 +52,7 @@ has_steady ()
 
 TEST(ChronoForceGettimeofday, capability_consistent)
 {
-#if defined(CXX14_PLATFORM_POSIX)
+#if CXX14_PLATFORM_POSIX
   // POSIX：强制 gettimeofday 模式 → 无单调时钟源 → 不提供 steady_clock
   EXPECT_FALSE(has_steady ());
 #else

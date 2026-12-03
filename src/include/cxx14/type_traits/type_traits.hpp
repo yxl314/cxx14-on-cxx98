@@ -178,10 +178,16 @@ template <typename T>
 struct is_class;
 
 template <typename T>
+struct is_union;
+
+template <typename T>
 struct is_abstract;
 
 template <typename T>
 struct is_enum;
+
+template <typename B, typename D>
+struct is_base_of;
 
 namespace detail
 {
@@ -1273,6 +1279,36 @@ struct rank<T[]> : integral_constant< ::std::size_t, 1 + rank<T>::value>
  * 不依赖任何内建 trait，全部目标编译器走同一条路径。 */
 namespace detail
 {
+#if defined(CXX14_TT_FUNCTION_SIZE_PROBE)
+/* MSVC：函数指针→void* 是编译器隐式扩展（见 type_traits_probe.hpp
+   CXX14_TT_FUNCTION_SIZE_PROBE），指针转 void* 探针在 MSVC 上无法区分
+   对象指针/函数指针（cl 19.51 实测四个 cv void* 重载全部可行 → C2668）。
+   改用 sizeof 探针：sizeof 只对完整对象类型合法；C++98 类型空间里
+   “不可 sizeof 且非 void/引用/数组/类/联合/枚举”的类型只剩函数类型
+   （含 cv 限定/省略号等全部形态，无人为形参个数上限）。实测 cl 19.51 与
+   std::is_function 在 24 个代表类型（对象/函数/引用/数组/不完整类/抽象类/
+   联合/枚举/cv 函数）上完全一致。 */
+template <typename T>
+struct is_function_size_probe
+{
+	template <typename U>
+	static char test(char (*)[sizeof(U)]);
+
+	template <typename U>
+	static char (&test(...))[2];
+
+	static const bool value = sizeof(test<T>(0)) == 1;
+};
+
+template <typename T>
+struct is_function_dispatch
+	: integral_constant<bool,
+	    !is_void<T>::value && !is_reference<T>::value
+	        && !is_array<T>::value && !is_function_size_probe<T>::value
+	        && !__is_class(T) && !__is_union(T) && !__is_enum(T)>
+{
+};
+#else
 /* 形态无关判定：能构成 T* 时看它是否是对象指针（函数指针不能转 void*）；
    不能构成 T* 的类型（C++98 类型空间里只剩 cv/ref 限定函数类型）→ 函数。 */
 template <typename T, bool = is_pointer_formable<T>::value>
@@ -1285,6 +1321,7 @@ template <typename T>
 struct is_function_dispatch<T, false> : true_type
 {
 };
+#endif
 
 /* 先走签名形态匹配（cv 限定函数类型），再落形态无关判定：GCC 4.4.7 的
    `U*` 替换对 cv 限定函数类型会忽略 cv 而成功（无法区分），MSVC 可能是
@@ -1871,6 +1908,70 @@ struct common_type<detail::none, detail::none, detail::none, detail::none,
 
 /* ────────────────────────────── is_convertible ────────────────────────────── */
 
+/* ── 构造/转换/赋值近似的共享部件（六机预验证 N1/N2 修复）──
+ * constructible1_expr_id：__typeof__ 表达式 SFINAE 的载体。
+ * copy_construct_probe：目标类是否可拷贝构造。
+ *   - CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）：__typeof__ 表达式 SFINAE，
+ *     私有拷贝构造/抽象类型均为替换失败（实测 g++ 5.4），精确；
+ *   - 其它编译器（GCC 4.4.7 / 未知）：乐观判真 —— C++98 无法安全判定拷贝
+ *     构造可访问性，保守判假会连带禁掉 pair/容器的元素构造与赋值
+ *     （centos6 实测大量 TU 编译失败），故取假阳性优先；B 类近似已登记。
+ * constructible1_same_source<To, From>：From 退化后是否就是 To 或 To 的
+ *   派生类（即“按值传参/按值转换需要 To 的拷贝构造”的形态）。
+ * constructible_ref_probe<From, To>：From 能否隐式转换到 const To&（用引用
+ *   绑定代替按值形参，避免目标拷贝构造不可访问时的硬错误）。
+ * 说明：这些 helper 前移到 is_convertible 之前，供 is_convertible 的类目标
+ * 分派与后面的 constructible1_approx/assign_impl 近似共用。 */
+template <typename T>
+struct constructible1_expr_id
+{
+	typedef T type;
+};
+
+template <typename T>
+struct copy_construct_probe
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+{
+	template <typename T2>
+	static char test(typename constructible1_expr_id<
+	                     __typeof__(T2(*(const T2 *)0))>::type *);
+
+	template <typename T2>
+	static char (&test(...))[2];
+
+	static const bool value = sizeof(test<T>(0)) == 1;
+};
+#else
+	: true_type
+{
+};
+#endif
+
+template <typename T, typename A1>
+struct constructible1_same_source
+	: integral_constant<bool,
+	    is_same<typename remove_cv<
+	                typename remove_reference<A1>::type>::type,
+	            typename remove_cv<T>::type>::value
+	        || (is_class<typename remove_cv<
+	                 typename remove_reference<A1>::type>::type>::value
+	            && is_class<typename remove_cv<T>::type>::value
+	            && is_base_of<typename remove_cv<T>::type,
+	                          typename remove_cv<
+	                              typename remove_reference<A1>::type>::type>::value)>
+{
+};
+
+template <typename From, typename To>
+struct constructible_ref_probe
+{
+	static char test(const To &);
+
+	static char (&test(...))[2];
+
+	static const bool value = sizeof(test(declval<From>())) == 1;
+};
+
 namespace detail
 {
 /* 尺寸探针：To 形参可接受 declval<From>() 时返回 char（尺寸 1），
@@ -2035,9 +2136,43 @@ struct is_convertible_impl_0 : false_type
 {
 };
 
+/* 类/联合目标的转换探针（N1 修复）：按值形参 `test(To)` 在“From 是 To
+   同型/派生”时需要 To 的拷贝构造，其不可访问在 GCC 4.4.7/5.4 上是硬错误
+   （如 pair 的隐式转换 SFINAE 会实例化 is_convertible<const NonCopy&,NonCopy>）。
+   分派：
+     - 源为同型/派生 → copy_construct_probe（拷贝构造判定，GCC5 精确、
+       老编译器乐观真）；
+     - 源不同型 → 引用绑定探针（转换到 const To&，不触碰 To 的拷贝构造；
+       语义与“隐式转换到 To”等价，排除 explicit 转换构造函数）。
+   非类目标仍走原按值探针（标量/指针/引用转换与访问无关）。 */
+template <typename From, typename To,
+          bool = is_class<To>::value || is_union<To>::value>
+struct is_convertible_class_impl : is_convertible_probe_select<From, To>
+{
+};
+
+template <typename From, typename To,
+          bool = constructible1_same_source<To, From>::value>
+struct is_convertible_class_same_source_impl
+	: constructible_ref_probe<From, typename remove_cv<To>::type>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_class_same_source_impl<From, To, true>
+	: copy_construct_probe<typename remove_cv<To>::type>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_class_impl<From, To, true>
+	: is_convertible_class_same_source_impl<From, To>
+{
+};
+
 template <typename From, typename To>
 struct is_convertible_impl_0<From, To, false>
-	: is_convertible_probe_select<From, To>
+	: is_convertible_class_impl<From, To>
 {
 };
 
@@ -2087,8 +2222,11 @@ using detail::none;
  *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
  *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
  *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
- *   - 访问检查不参与 SFINAE：To 的拷贝构造私有 / 有歧义转换时是**硬错误**，
- *     不是 false；To 必须完整类型（按值传参需要完整类型）；
+ *   - 访问检查不参与 SFINAE：直接实例化“目标为类类型、源为其同型/派生左值”
+ *     的 is_convertible（如 is_convertible<const NonCopy&, NonCopy>）在
+ *     GCC 4.4.7/5.4 上仍是**硬错误**（C++98 语言边界；有 __is_* 内建的
+ *     编译器不受影响）。库内所有构造/赋值近似已改走同型分派，不再命中该
+ *     边界（六机预验证 N1 修复）；To 必须完整类型（按值传参需要完整类型）；
  *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。 */
 template <typename From, typename To>
 struct is_convertible : integral_constant<bool, detail::is_convertible_impl<From, To>::value>
@@ -2464,21 +2602,62 @@ struct default_constructible_approx<T, true> : false_type
 {
 };
 
-/* 可由 1 个实参构造（无 __is_constructible 时）：is_convertible 近似。
+/* 可由 1 个实参构造（无 __is_constructible 时）。
    假阴性：explicit 构造函数（转换不允许而直接初始化允许）。
-   抽象类/void/函数先分派为假（BUG-TT-010）：抽象类不能按值构造，旧实现把
-   抽象类直接交给 is_convertible 的按值探针是硬错误（实测 g++ 5.4/4.4.7
-   的 is_copy_constructible<Abstract>）；void/函数同样不能作按值构造目标。 */
+   抽象类/void/函数/数组先分派为假（BUG-TT-010）：抽象类不能按值构造，
+   旧实现把抽象类直接交给按值探针是硬错误（g++ 5.4/4.4.7 实测）；
+   void/函数/数组同样不能作按值构造目标。
+
+   N1 修复（六机预验证：GCC 4.4.7/5.4 构建硬错误）：C++98 的按值探针
+   `is_convertible<A1, T>::test(T)` 在“源退化后就是 T（或 T 的派生类）”的
+   拷贝/基类按值构造场景需要 T 的拷贝构造；其不可访问在 GCC 4.4.7/5.4 上
+   是**硬错误**而非替换失败（`is_copy_constructible<pair<NonCopy,int>>`
+   实测）。分派规则：
+     - 目标非类/联合：is_convertible（标量/指针/引用转换与访问无关）；
+     - 目标类/联合：
+         * 源不同型 → is_convertible（转换构造函数场景，不触碰目标拷贝构造）；
+         * 源同型/派生 → 拷贝构造判定（copy_construct_probe）：
+             - CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）：__typeof__ 表达式
+               SFINAE 精确判定（私有拷贝构造 = 替换失败，不硬错误）；
+             - 其它无内建编译器（GCC 4.4.7 / Clang / 未知）：乐观判真
+               （C++98 无法判定访问性；保守判假会破坏 pair/容器构造，
+               错误方向改为假阳性，已在报告登记为 B 类近似）。 */
+template <typename T, typename A1,
+          bool = constructible1_same_source<T, A1>::value>
+struct constructible1_class_approx
+	: constructible_ref_probe<A1, typename remove_cv<T>::type>
+{
+};
+
+template <typename T, typename A1>
+struct constructible1_class_approx<T, A1, true>
+	: copy_construct_probe<typename remove_cv<T>::type>
+{
+};
+
+template <typename T, typename A1,
+          bool = is_class<T>::value || is_union<T>::value>
+struct constructible1_target_approx : constructible1_class_approx<T, A1>
+{
+};
+
+/* 非类目标：直接 is_convertible。 */
+template <typename T, typename A1>
+struct constructible1_target_approx<T, A1, false>
+	: integral_constant<bool, is_convertible<A1, T>::value>
+{
+};
+
 template <typename T, typename A1,
           bool = is_void<T>::value || is_function<T>::value
-                 || is_abstract_class<T>::value>
+                 || is_array<T>::value || is_abstract_class<T>::value>
 struct constructible1_approx : false_type
 {
 };
 
 template <typename T, typename A1>
 struct constructible1_approx<T, A1, false>
-	: integral_constant<bool, is_convertible<A1, T>::value>
+	: constructible1_target_approx<T, A1>
 {
 };
 #endif /* !CXX14_TT_CONSTRUCTIBLE */
@@ -2760,6 +2939,112 @@ struct assign_impl : integral_constant<bool, __is_assignable(T, U)>
 {
 };
 #else
+/* 赋值可用性近似（无 __is_assignable 内建时）。
+   原公式 `!is_const<referent> && is_convertible<U, referent>` 有两个问题
+   （六机预验证 N1/N2 修复）：
+     1) `&&` 不短路模板实例化：referent 为 const 时仍会实例化转换探针；
+     2) 同型/派生赋值 → is_convertible 的按值探针需要 referent 的拷贝构造，
+        其不可访问在 GCC 4.4.7/5.4 上是**硬错误**（本修复的直接触发点）。
+   分派（先在 const referent 处分派、再按 referent 类别）：
+     - referent 为 const → 恒假，不实例化转换探针；
+     - referent 为类/联合：
+         * GCC 5.x（CXX14_TT_CONSTRUCT_EXPR_SFINAE）：用赋值表达式
+           `declval<T&>() = declval<U>()` 的 __typeof__ SFINAE 精确判定
+           （私有/被约束禁用的 operator= 是替换失败，g++ 5.4 实测不硬错误）；
+           抽象类无法以对象形态赋值，回退到 is_convertible 分派；
+         * 其它编译器：同型/派生源乐观判真（避免把 pair 等容器判不可赋值
+           造成假阴性；私有赋值的一元查询为假阳性，属 B 类近似）；不同型源
+           保守判假（避免 pair<const K,V>& 这类“转换可构造但赋值被禁”的
+           假阳性）；
+     - referent 非类：is_convertible（标量/指针/引用转换与访问无关）。 */
+/* 赋值表达式的源表达式类型：U 通常写成 `const T&` / `T&`，先剥引用再取
+   带 cv 的对象 lvalue（`*(const T*)0`），不能直接 `*(U*)0`（指向引用的指针
+   非法，会把所有类目标误判为不可赋值——实测 g++ 5.4）。 */
+template <typename U>
+struct assign_probe_source
+{
+	typedef typename remove_reference<U>::type type;
+};
+
+template <typename T, typename U>
+struct assign_probe
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+{
+	template <typename T2, typename U2>
+	static char test(typename constructible1_expr_id<
+	                     __typeof__(*(T2 *)0
+	                                = *(typename assign_probe_source<U2>::type *)0)>::type *);
+
+	template <typename T2, typename U2>
+	static char (&test(...))[2];
+
+	static const bool value = sizeof(test<T, U>(0)) == 1;
+};
+#else
+	: false_type
+{
+};
+#endif
+
+/* 类/联合 referent 的赋值近似：源同型/派生 → 拷贝赋值形态。 */
+template <typename R, typename U,
+          bool = is_class<R>::value || is_union<R>::value,
+          bool = constructible1_same_source<R, U>::value>
+struct assign_class_approx
+	: constructible_ref_probe<U, typename remove_cv<R>::type>
+{
+};
+
+template <typename R, typename U>
+struct assign_class_approx<R, U, false, true>
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+	: assign_probe<R, U>
+#else
+	: true_type /* 乐观判真：见上方说明（B 类近似） */
+#endif
+{
+};
+
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+/* 精确路径：类 referent 一律用赋值表达式探针（非类回退 is_convertible）。 */
+template <typename R, typename U,
+          bool = is_class<R>::value || is_union<R>::value>
+struct assign_referent_approx
+	: integral_constant<bool, is_convertible<U, R>::value>
+{
+};
+
+template <typename R, typename U>
+struct assign_referent_approx<R, U, true>
+	: assign_probe<R, U>
+{
+};
+#else
+/* 非精确路径：见上。 */
+template <typename R, typename U,
+          bool = is_class<R>::value || is_union<R>::value>
+struct assign_referent_approx
+	: integral_constant<bool, is_convertible<U, R>::value>
+{
+};
+
+template <typename R, typename U>
+struct assign_referent_approx<R, U, true>
+	: assign_class_approx<R, U>
+{
+};
+#endif
+
+template <typename R, typename U, bool = is_const<R>::value>
+struct assign_referent_const : false_type
+{
+};
+
+template <typename R, typename U>
+struct assign_referent_const<R, U, false> : assign_referent_approx<R, U>
+{
+};
+
 template <typename T, typename U, bool = is_reference<T>::value>
 struct assign_impl : false_type
 {
@@ -2767,9 +3052,7 @@ struct assign_impl : false_type
 
 template <typename T, typename U>
 struct assign_impl<T, U, true>
-	: integral_constant<bool, 
-		  !is_const<typename remove_reference<T>::type>::value
-		  && is_convertible<U, typename remove_reference<T>::type>::value>
+	: assign_referent_const<typename remove_reference<T>::type, U>
 {
 };
 #endif

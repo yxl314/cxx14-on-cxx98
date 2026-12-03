@@ -141,6 +141,27 @@
 #define CXX14_TT_CLASSIC 1
 #endif
 
+/* ── 形态/表达式探针能力（六机预验证 N1/N2 修复，实现选择宏）──
+ *
+ * CXX14_TT_CONSTRUCT_EXPR_SFINAE：无 __is_constructible 内建时，能否把
+ *   “__typeof__(T(declval<A>())) 直接初始化表达式”嵌进**函数模板形参**做
+ *   表达式 SFINAE（访问错误 = 替换失败）。实测：GCC 5.4 可用（私有拷贝构造
+ *   返回假而非硬错误）；GCC 4.4.7 / Clang 3.4 / Clang 3.8 是硬错误，不启用，
+ *   走保守近似。仅用于 type_traits.hpp 的一元构造近似（N1）。
+ *
+ * CXX14_TT_FUNCTION_SIZE_PROBE：MSVC 把“函数指针 → void*”当隐式扩展
+ *   （实测 cl 19.51：函数指针可隐式转任意 cv void*，四个重载全部可行且
+ *   C2668 二义），指针转 void* 探针无法区分对象指针/函数指针；改用 sizeof
+ *   探针判函数类型（N2）。
+ */
+#if !defined(CXX14_TT_CONSTRUCTIBLE) && defined(__GNUC__) \
+    && !defined(__clang__) && (__GNUC__ >= 5)
+# define CXX14_TT_CONSTRUCT_EXPR_SFINAE 1
+#endif
+#if CXX14_COMPILER_MSVC
+# define CXX14_TT_FUNCTION_SIZE_PROBE 1
+#endif
+
 /* 兼容旧名（测试/历史调用方按 defined(CXX14_HAS_TT_*) 分档）。 */
 # if defined(CXX14_TT_CLASSIC)
 #  define CXX14_HAS_TT_CLASSIC 1
