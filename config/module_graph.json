@@ -1,6 +1,6 @@
 {
   "schema": "cxx14-module-graph/1",
-  "baseline_main": "4115f50e83b0741e0b2857b7239c761dd641057e",
+  "baseline_main": "59c6074cbf8c1991c1706f88b417b95911d2e75e",
   "module_count": 18,
   "doc": "docs/防底层穿透规则与门禁.md",
   "modules": [
@@ -154,6 +154,7 @@
         "error/system_error.hpp"
       ],
       "allowed_dependencies": [
+        "iterator",
         "move",
         "type_traits"
       ],
@@ -170,6 +171,7 @@
         "tuple/tuple.hpp"
       ],
       "allowed_dependencies": [
+        "container",
         "move",
         "type_traits",
         "variadic"
@@ -188,6 +190,7 @@
         "utility/utility.hpp"
       ],
       "allowed_dependencies": [
+        "container",
         "move",
         "type_traits",
         "variadic"
@@ -206,7 +209,9 @@
         "memory/memory.hpp"
       ],
       "allowed_dependencies": [
+        "container",
         "move",
+        "smart_ptr",
         "type_traits",
         "variadic"
       ],
@@ -224,6 +229,7 @@
         "algorithm/numeric.hpp"
       ],
       "allowed_dependencies": [
+        "container",
         "move",
         "type_traits",
         "variadic"
@@ -272,7 +278,10 @@
       "public_headers": [
         "bitset/bitset.hpp"
       ],
-      "allowed_dependencies": [],
+      "allowed_dependencies": [
+        "container",
+        "error"
+      ],
       "platform_facade_consumer": false,
       "description": "位集",
       "platform_direct_consumer": true
@@ -285,7 +294,9 @@
       "public_headers": [
         "typeindex/typeindex.hpp"
       ],
-      "allowed_dependencies": [],
+      "allowed_dependencies": [
+        "container"
+      ],
       "platform_facade_consumer": false,
       "description": "type_index",
       "platform_direct_consumer": false
@@ -306,6 +317,7 @@
       "allowed_dependencies": [
         "atomic",
         "chrono",
+        "container",
         "error",
         "functional",
         "move",
@@ -333,6 +345,8 @@
         "functional/result_of.hpp"
       ],
       "allowed_dependencies": [
+        "container",
+        "iterator",
         "move",
         "type_traits"
       ],
@@ -475,6 +489,12 @@
       "kind": "module_detail"
     },
     {
+      "prefix": "cxx14/detail/iterator/",
+      "owner": "iterator",
+      "kind": "module_detail",
+      "note": "iterator 模块私有实现（P72 addressof 迁移）"
+    },
+    {
       "prefix": "cxx14/detail/memory/",
       "owner": "memory",
       "kind": "module_detail"
@@ -576,11 +596,14 @@
       "cxx14/detail/platform/compiler/stdint.hpp",
       "cxx14/detail/platform/compiler/types.hpp",
       "cxx14/detail/platform/compiler/atomic_backend.hpp",
-      "cxx14/detail/platform/os/backend.hpp"
+      "cxx14/detail/platform/compiler/atomic_raw.hpp",
+      "cxx14/detail/platform/os/backend.hpp",
+      "cxx14/detail/platform/compat/raw_names.hpp"
     ],
     "backend_dirs": [
       "cxx14/detail/platform/abi/",
       "cxx14/detail/platform/arch/",
+      "cxx14/detail/platform/compat/",
       "cxx14/detail/platform/compiler/",
       "cxx14/detail/platform/os/",
       "cxx14/detail/platform/select/",
@@ -604,7 +627,7 @@
       "type_traits"
     ],
     "facade_requires_extensions": [],
-    "note": "facade 已汇总 detect/select/compiler/os 子头；模块头只经 facade 消费，新增平台能力必须扩展 facade，禁止模块直连后端",
+    "note": "facade 已汇总 detect/select/compiler/compat/os 子头；模块头只经 facade 消费，新增平台能力必须扩展 facade，禁止模块直连后端",
     "current_facade_consumers": [
       "algorithm",
       "atomic",
@@ -620,7 +643,7 @@
     "current_facade_include_counts": {
       "algorithm": 1,
       "atomic": 5,
-      "bitset": 2,
+      "bitset": 1,
       "chrono": 7,
       "concurrency": 4,
       "container": 1,
@@ -640,7 +663,7 @@
   ],
   "unowned_detail": [],
   "audit": {
-    "scope": "src/include/cxx14 下 158 个头文件",
+    "scope": "src/include/cxx14 下 161 个头文件",
     "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",

@@ -6,8 +6,8 @@
   1. `config/module_graph.json`：18 个公共模块/模块头/owner 映射/platform facade/
      允许依赖表完整、路径真实存在、owner 覆盖每个头文件、依赖图无环自洽；
   2. `config/violations_inventory.json`：违规清单按路径/类型逐条存在，计数与
-     对 `src/include/cxx14` 的静态 include 审计一致（19 跨模块 detail +
-     48 platform + 0 无主 detail = 48 platform/基础 detail，另 raw 穿透
+     对 `src/include/cxx14` 的静态 include 审计一致（0 跨模块 detail +
+     48 platform + 0 无主 detail = 48 platform/基础 detail，raw 穿透
      逐条与 raw_guard 当前扫描一致）；
   3. 零容忍约束：清单只作为缺陷盘点（门禁不得读取它放行），无 allowlist/豁免
      文件、无通配符路径、无 waiver/skip/expiry 字段。
@@ -226,7 +226,7 @@ class Checker(object):
                     return None
             return best[1]
         headers = self.rel_headers()
-        self.check(len(headers) == 158, "头文件总数 = 158（实际 %d）" % len(headers))
+        self.check(len(headers) == 161, "头文件总数 = 161（实际 %d）" % len(headers))
         disk_owner = {}
         for h in headers:
             o = owner_of(h)
@@ -346,8 +346,8 @@ class Checker(object):
         self.check(blocking.get("platform_basic_detail_total") ==
                    blocking.get("platform_detail", 0) + blocking.get("unowned_detail", 0),
                    "platform/基础 detail 总数 = platform + 无主 detail")
-        self.check(blocking.get("cross_module_detail") == 19,
-                   "跨模块 detail = 19")
+        self.check(blocking.get("cross_module_detail") == 0,
+                   "跨模块 detail = 0")
         self.check(blocking.get("platform_basic_detail_total") == 48,
                    "platform/基础 detail = 48")
         self.check((counts.get("theory") or {}).get("headers_total") == len(headers),
@@ -595,7 +595,7 @@ class Checker(object):
         counts = inv.get("counts") or {}
         blocking = counts.get("blocking") or {}
         own_info = counts.get("informational") or {}
-        print("[config_check] PASS：%d 项检查；18 模块 / 158 头；"
+        print("[config_check] PASS：%d 项检查；18 模块 / 161 头；"
               "跨模块 detail=%d、platform detail=%d、无主 detail=%d"
               "（platform/基础=%d）、own detail=%d、raw 穿透=%d 条/%d 处；"
               "存量测试/兼容债务=%d 条（必修；放行机制已全部拆除）"
