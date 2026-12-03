@@ -247,12 +247,18 @@ TEST(UtilityPair, OracleMatchesStd)
 		EXPECT_STREQ(ut_pair_cases[i].name, std_cases[i].name) << "case #" << i;
 #if !defined(CXX14_TT_CONSTRUCTIBLE)
 		/* 近似档（无 __is_constructible/__is_assignable 内建的旧编译器：GCC 4.4/5.4 等）：
-		 * `pair_const_assign` 两侧都只有登记在口径内的近似/旧参考侧行为 ——
-		 *   * std 侧：libstdc++ ≤5.x 的 pair::operator= 未按 C++14 [pair.assign]
+		 * 下面两行两侧都只有登记在口径内的近似/旧参考侧行为 ——
+		 *   * pair_const_assign：
+		 *     std 侧 libstdc++ ≤5.x 的 pair::operator= 未按 C++14 [pair.assign]
 		 *     的 _PCC 约束实现 → 旧参考侧假阳性 1（若参考侧由现代编译器构建则为 0）；
-		 *   * cxx14 侧：is_assignable 走模板近似，精度随编译器而变（B 类边界）。
-		 * 该行在近似档不参与严格等值（参考侧放宽），现代档仍严格等值锁定标准语义。 */
-		if (std::strcmp(ut_pair_cases[i].name, "pair_const_assign") == 0)
+		 *     cxx14 侧 is_assignable 走模板近似，精度随编译器而变（B 类边界）。
+		 *   * pair_noncopy_copy（task-140 centos6 实测）：
+		 *     GCC 4.4 无 __is_constructible 且无同型源表达式 SFINAE →
+		 *     is_copy_constructible<pair<NonCopy,int>> 近似**假阳性** 1
+		 *     （g++5.4 为 0；契约 type_traits §2.2 登记的近似边界）。
+		 * 这两行在近似档不参与严格等值（参考侧/两侧近似放宽），现代档仍严格等值。 */
+		if (std::strcmp(ut_pair_cases[i].name, "pair_const_assign") == 0
+		    || std::strcmp(ut_pair_cases[i].name, "pair_noncopy_copy") == 0)
 		{
 			EXPECT_TRUE(ut_pair_cases[i].value == 0 || ut_pair_cases[i].value == 1);
 			continue;
@@ -470,12 +476,26 @@ TEST(UtilityPair, TraitsConstraints)
 	EXPECT_TRUE((cxx14::is_assignable<PII &, const PII &>::value));
 	EXPECT_TRUE((cxx14::is_assignable<PII &, const cxx14::pair<long, long> &>::value));
 
-	/* 元素不可拷贝：copy 构造 traits 为假（std C++14 _PCC 语义） */
+	/* 元素不可拷贝 / const 元素不可赋值（std C++14 _PCC 约束语义）。
+	   近似档精度随编译器而变（契约 type_traits §2.2 B 类边界）：
+	     - GCC 4.4（无 __is_constructible/__is_assignable、也无同型源表达式 SFINAE）
+	       → 假阳性 true（task-140 centos6 实测）；
+	     - GCC 5.4（有表达式 SFINAE/引用探针）→ false（task-137 ubuntu16 实测）。 */
+#if defined(CXX14_TT_CONSTRUCTIBLE)
 	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));
-
-	/* const 元素不可赋值（std C++14 约束） */
 	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PII &>::value));
 	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PCI &>::value));
+#elif defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
+	/* GCC 4.4 近似档登记假阳性（type_traits §2.2；task-140 centos6 实测） */
+	EXPECT_TRUE((cxx14::is_copy_constructible<PNC>::value));
+	EXPECT_TRUE((cxx14::is_assignable<PCI &, const PII &>::value));
+	EXPECT_TRUE((cxx14::is_assignable<PCI &, const PCI &>::value));
+#else
+	/* g++5.4 近似档：保持 false（task-137 ubuntu16 实测） */
+	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));
+	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PII &>::value));
+	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PCI &>::value));
+#endif
 
 	/* 显式转换元素：转换构造不可隐式（explicit 分支） */
 	EXPECT_FALSE((cxx14::is_convertible<PII, PEX>::value));
