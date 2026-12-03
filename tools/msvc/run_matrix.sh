@@ -151,6 +151,17 @@ done
 [ -f "$REPO_ROOT/src/src/libs.cpp" ] || die "missing $REPO_ROOT/src/src/libs.cpp"
 [ -d "$REPO_ROOT/src/tests" ] || die "missing $REPO_ROOT/src/tests"
 
+# ---- 公开模块测试发现：dry-run 与正式 staging 共用同一规则，避免计数漂移 ----
+# 只选 18 个公开模块目录（含伞头映射目录 unit/cxx14），排除 C++14 差分用例；
+# 与 PUBLIC_TEST_DIRS / CANONICAL_TESTS 口径一致。
+select_public_tests() {
+  find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
+    -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' 2>/dev/null \
+    | sed "s#^$REPO_ROOT/src/tests/##" \
+    | grep -E "^(unit|integration)/($PUBLIC_TEST_DIRS)/" \
+    | LC_ALL=C sort
+}
+
 if [ -z "$OUT" ]; then
   OUT="$REPO_ROOT/tools/msvc/out/$(date +%Y%m%d-%H%M%S)"
 fi
@@ -224,10 +235,19 @@ trap cleanup EXIT INT TERM
 
 # ---- dry-run: validate parameters and print the plan, touch nothing ---------
 if [ "$DRY_RUN" -eq 1 ]; then
+  # 与正式 staging 完全同一发现/过滤规则（含 --filter 的 basename 匹配），
+  # 避免 dry-run 计数（旧实现用未过滤 find，93）与 CANONICAL_TESTS=84 漂移。
   NUM_DRY=0
-  if [ "$SELFTEST" -eq 0 ] && [ -d "$REPO_ROOT/src/tests/unit" ]; then
-    NUM_DRY=$(find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
-      -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' 2>/dev/null | wc -l)
+  if [ "$SELFTEST" -eq 1 ]; then
+    NUM_DRY=3   # 合成自测固定在 staging 里写 3 个 hello_* 用例
+  elif [ -d "$REPO_ROOT/src/tests/unit" ]; then
+    while IFS= read -r _f; do
+      [ -n "$_f" ] || continue
+      if [ -z "$FILTER" ] || \
+         printf '%s\n' "$(basename "${_f%.cpp}")" | grep -Eq -- "$FILTER"; then
+        NUM_DRY=$((NUM_DRY + 1))
+      fi
+    done < <(select_public_tests)
   fi
   log "DRY-RUN (no ssh/scp/tar, nothing executed)"
   printf 'archs       : %s\n' "$ARCH_STR"
@@ -285,10 +305,7 @@ if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
   mkdir -p "$STAGE/src/tests/msvc"
   cp -a "$REPO_ROOT/src/tests/msvc/." "$STAGE/src/tests/msvc/"
 fi
-mapfile -t ALL_TESTS < <(find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
-  -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' \
-  | sed "s#^$REPO_ROOT/src/tests/##" | LC_ALL=C sort \
-  | grep -E "^(unit|integration)/($PUBLIC_TEST_DIRS)/")
+mapfile -t ALL_TESTS < <(select_public_tests)
 [ "${#ALL_TESTS[@]}" -gt 0 ] || die "no public-module src/tests/unit|integration tests found"
 
 SELECTED=()
