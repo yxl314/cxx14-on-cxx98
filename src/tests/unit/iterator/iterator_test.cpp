@@ -26,6 +26,7 @@
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <valarray>
 #include <vector>
 #include <list>
 #include <iterator>
@@ -557,6 +558,331 @@ TEST(Iterator, range_access)
   EXPECT_TRUE(cxx14::begin(ed) == cxx14::end(ed));
 }
 
+// ---------------------------------------------------------------------------
+// 8. 回归：宿主 std 输入/forward 迭代器的 advance/next
+//    （BUG-ITERATOR-001：__advance 缺 ::std::input_iterator_tag 互操作重载）
+// ---------------------------------------------------------------------------
+namespace
+{
+// 宿主 forward 迭代器的最小实现：iterator_category 为 std::forward_iterator_tag，
+// 覆盖 std::forward_list::iterator 一类宿主迭代器的 tag 归一（derived-to-base
+// 落到 ::std::input_iterator_tag 重载）。C++98 无法包含 <forward_list>。
+struct HostForwardIt
+{
+  typedef std::forward_iterator_tag iterator_category;
+  typedef int                       value_type;
+  typedef std::ptrdiff_t            difference_type;
+  typedef int*                      pointer;
+  typedef int&                      reference;
+
+  int* _M_p;
+  explicit HostForwardIt(int* __p = 0) : _M_p(__p) { }
+  reference operator*() const { return *_M_p; }
+  HostForwardIt& operator++() { ++_M_p; return *this; }
+  HostForwardIt operator++(int) { HostForwardIt __t(*this); ++_M_p; return __t; }
+  bool operator==(const HostForwardIt& __o) const { return _M_p == __o._M_p; }
+  bool operator!=(const HostForwardIt& __o) const { return _M_p != __o._M_p; }
+};
+} // namespace
+
+TEST(Iterator, host_std_input_advance)
+{
+  // iterator_traits 已转发宿主 tag（互操作重载的判据）
+  CHECK_TYPE(cxx14::iterator_traits<std::istream_iterator<int> >::iterator_category,
+             std::input_iterator_tag);
+  CHECK_TYPE(cxx14::iterator_traits<std::istreambuf_iterator<char> >::iterator_category,
+             std::input_iterator_tag);
+  CHECK_TYPE(cxx14::iterator_traits<HostForwardIt>::iterator_category,
+             std::forward_iterator_tag);
+
+  // 宿主 std::istream_iterator（std::input_iterator_tag）
+  std::istringstream iss("1 2 3 4");
+  std::istream_iterator<int> it(iss), iend;
+  cxx14::advance(it, 2);
+  EXPECT_TRUE(*it == 3);
+  cxx14::advance(it, 1);
+  EXPECT_TRUE(*it == 4);
+  EXPECT_TRUE(++it == iend);
+
+  // cxx14::next 转发 advance（宿主 input 迭代器）
+  std::istringstream iss2("5 6 7");
+  std::istream_iterator<int> nx = cxx14::next(std::istream_iterator<int>(iss2), 2);
+  EXPECT_TRUE(*nx == 7);
+  std::istringstream iss3("8 9");
+  std::istream_iterator<int> nx1 = cxx14::next(std::istream_iterator<int>(iss3));
+  EXPECT_TRUE(*nx1 == 9);
+
+  // 宿主 std::istreambuf_iterator（std::input_iterator_tag）
+  std::istringstream iss4("ab");
+  std::istreambuf_iterator<char> b(iss4), bend;
+  cxx14::advance(b, 1);
+  EXPECT_TRUE(*b == 'b');
+  EXPECT_TRUE(++b == bend);
+
+  // 宿主 forward 迭代器：std::forward_iterator_tag → std::input_iterator_tag 重载
+  int arr[4] = {10, 20, 30, 40};
+  HostForwardIt f(arr);
+  cxx14::advance(f, 3);
+  EXPECT_TRUE(*f == 40);
+  cxx14::advance(f, 0);
+  EXPECT_TRUE(*f == 40);
+
+  // 两个方向性用例（与 std::advance 可观察行为一致：input/forward 只支持正向）
+  std::istringstream iss5("1 2 3");
+  std::istream_iterator<int> d1(iss5), d2;
+  EXPECT_TRUE(cxx14::distance(d1, d2) == 3);
+}
+
+// ---------------------------------------------------------------------------
+// 9. 回归：reverse_iterator::operator-> 绕过用户重载 operator&
+//    （BUG-ITERATOR-002：裸 & 返回代理地址 / 0 / const 指针）
+// ---------------------------------------------------------------------------
+namespace
+{
+struct ProxyAddr
+{
+  int v;
+  static ProxyAddr dummy;
+  ProxyAddr() : v(0) { }
+  explicit ProxyAddr(int __x) : v(__x) { }
+  ProxyAddr* operator&() { return cxx14::addressof(dummy); }
+  const ProxyAddr* operator&() const { return cxx14::addressof(dummy); }
+};
+ProxyAddr ProxyAddr::dummy(-1);
+
+struct NullAddr
+{
+  int v;
+  NullAddr() : v(0) { }
+  explicit NullAddr(int __x) : v(__x) { }
+  NullAddr* operator&() { return 0; }
+  const NullAddr* operator&() const { return 0; }
+};
+
+struct ConstOnlyAddr
+{
+  int v;
+  ConstOnlyAddr() : v(0) { }
+  explicit ConstOnlyAddr(int __x) : v(__x) { }
+  const ConstOnlyAddr* operator&() const { return this; }
+};
+} // namespace
+
+TEST(Iterator, reverse_operator_arrow)
+{
+  // 形态 1：operator& 返回代理对象地址 → operator-> 必须返回真实元素地址
+  ProxyAddr pa[3];
+  pa[0].v = 10; pa[1].v = 20; pa[2].v = 30;
+  cxx14::reverse_iterator<ProxyAddr*> rpa(pa + 3);
+  EXPECT_TRUE(rpa->v == 30);
+  EXPECT_TRUE(rpa.operator->() == pa + 2);
+  EXPECT_TRUE((*rpa).v == 30);
+
+  // 形态 2：operator& 返回 0 → 修前空指针段错误（-m32 亦复现）
+  NullAddr na[2];
+  na[0].v = 11; na[1].v = 22;
+  cxx14::reverse_iterator<NullAddr*> rna(na + 2);
+  EXPECT_TRUE(rna.operator->() == na + 1);
+  EXPECT_TRUE(rna->v == 22);
+  EXPECT_TRUE((*rna).v == 22);
+
+  // 形态 3：仅 const 重载 operator& → 修前返回类型转换硬错误
+  ConstOnlyAddr ca[2];
+  ca[0].v = 33; ca[1].v = 44;
+  cxx14::reverse_iterator<ConstOnlyAddr*> rca(ca + 2);
+  EXPECT_TRUE(rca.operator->() == ca + 1);
+  EXPECT_TRUE(rca->v == 44);
+
+  // 普通指针类型（无重载 operator&）不受影响
+  int arr[2] = {1, 2};
+  cxx14::reverse_iterator<int*> ri(arr + 2);
+  EXPECT_TRUE(ri.operator->() == arr + 1);
+  EXPECT_TRUE(*ri.operator->() == 2);
+}
+
+// ---------------------------------------------------------------------------
+// 10. 回归：istream_iterator::operator-> 绕过用户重载 operator&
+//     （BUG-ITERATOR-003）
+// ---------------------------------------------------------------------------
+namespace
+{
+struct AddrOverloadV
+{
+  int v;
+  static AddrOverloadV dummy;
+  AddrOverloadV() : v(0) { }
+  AddrOverloadV* operator&() { return cxx14::addressof(dummy); }
+  const AddrOverloadV* operator&() const { return cxx14::addressof(dummy); }
+};
+AddrOverloadV AddrOverloadV::dummy;
+
+std::istream& operator>>(std::istream& __is, AddrOverloadV& __x)
+{
+  int __t = 0;
+  __is >> __t;
+  __x.v = __t;
+  return __is;
+}
+
+struct NullAddrV
+{
+  int v;
+  NullAddrV() : v(0) { }
+  NullAddrV* operator&() { return 0; }
+  const NullAddrV* operator&() const { return 0; }
+};
+
+std::istream& operator>>(std::istream& __is, NullAddrV& __x)
+{
+  int __t = 0;
+  __is >> __t;
+  __x.v = __t;
+  return __is;
+}
+
+struct ConstOnlyAddrV
+{
+  int v;
+  ConstOnlyAddrV() : v(0) { }
+  const ConstOnlyAddrV* operator&() const { return this; }
+};
+
+std::istream& operator>>(std::istream& __is, ConstOnlyAddrV& __x)
+{
+  int __t = 0;
+  __is >> __t;
+  __x.v = __t;
+  return __is;
+}
+} // namespace
+
+TEST(Iterator, istream_operator_arrow)
+{
+  // 形态 1：代理地址 → 必须指向 _M_value 真实地址
+  std::istringstream is1("42");
+  cxx14::istream_iterator<AddrOverloadV> it1(is1);
+  EXPECT_TRUE(it1.operator->() == cxx14::addressof(*it1));
+  EXPECT_TRUE(it1->v == 42);
+  EXPECT_TRUE((*it1).v == 42);
+
+  // 形态 2：operator& 返回 0 → 修前 it->v 空指针段错误
+  std::istringstream is2("43");
+  cxx14::istream_iterator<NullAddrV> it2(is2);
+  EXPECT_TRUE(it2.operator->() != 0);
+  EXPECT_TRUE(it2->v == 43);
+
+  // 形态 3：仅 const 重载 operator&
+  std::istringstream is3("44");
+  cxx14::istream_iterator<ConstOnlyAddrV> it3(is3);
+  EXPECT_TRUE(it3.operator->() == cxx14::addressof(*it3));
+  EXPECT_TRUE(it3->v == 44);
+}
+
+// ---------------------------------------------------------------------------
+// 11. 回归：move_iterator::reference 按底层迭代器 reference 推导（代理迭代器）
+//     （BUG-ITERATOR-004：vector<bool> 代理引用）
+// ---------------------------------------------------------------------------
+TEST(Iterator, move_iterator_proxy)
+{
+  cxx14::vector<bool> vb;
+  vb.push_back(false);
+  vb.push_back(true);
+  vb.push_back(false);
+
+  typedef cxx14::move_iterator<cxx14::vector<bool>::iterator> MIB;
+  // 底层 reference = _Bit_reference（非引用）→ C++14 原样按值返回代理
+  CHECK_TYPE(MIB::reference, cxx14::_Bit_reference);
+  CHECK_TYPE(MIB::value_type, bool);
+
+  MIB mi(vb.begin());
+  bool b0 = *mi;
+  bool b1 = mi[1];
+  EXPECT_TRUE(b0 == false);
+  EXPECT_TRUE(b1 == true);
+
+  // 写穿透：*mi = true / mi[2] = true（C++14 合法，修前 lvalue required 硬错误）
+  *mi = true;
+  EXPECT_TRUE(vb[0] == true);
+  mi[2] = true;
+  EXPECT_TRUE(vb[2] == true);
+
+  // 代理可拷贝赋值（写回同一 bit）
+  MIB::reference r = mi[0];
+  r = false;
+  EXPECT_TRUE(vb[0] == false);
+
+  // 算术/比较不受影响
+  EXPECT_TRUE((mi + 2) - mi == 2);
+  EXPECT_TRUE(mi.base() == vb.begin());
+  EXPECT_TRUE(*(mi + 1) == true);
+
+  // const 代理迭代器：底层 reference = bool（非引用）→ 按值 bool
+  typedef cxx14::move_iterator<cxx14::vector<bool>::const_iterator> MIBConst;
+  CHECK_TYPE(MIBConst::reference, bool);
+  MIBConst mci(vb.begin());
+  EXPECT_TRUE(*mci == false);
+  EXPECT_TRUE(mci[1] == true);
+
+  // 宿主 std::vector<bool> 的代理迭代器（跨命名空间互操作）：reference 保持
+  // 宿主迭代器的代理引用类型（所有目标标准库的 vector<bool> 均为位代理）。
+  CHECK_TYPE(cxx14::move_iterator<std::vector<bool>::iterator>::reference,
+             std::vector<bool>::iterator::reference);
+  std::vector<bool> svb;
+  svb.push_back(false);
+  svb.push_back(true);
+  cxx14::move_iterator<std::vector<bool>::iterator> smi(svb.begin());
+  EXPECT_TRUE(*smi == false);
+  EXPECT_TRUE(smi[1] == true);
+  *smi = true;
+  EXPECT_TRUE(svb[0] == true);
+
+  // 宿主 std::vector（普通引用迭代器）仍映射到 tag<T>
+  CHECK_TYPE(cxx14::move_iterator<std::vector<Counted>::iterator>::reference,
+             cxx14::tag<Counted>);
+}
+
+// ---------------------------------------------------------------------------
+// 12. 回归：range access 接受宿主 std::valarray
+//     （BUG-ITERATOR-005：GCC 6.4 C++14 分支的 valarray begin/end）
+// ---------------------------------------------------------------------------
+TEST(Iterator, range_access_valarray)
+{
+  std::valarray<int> va(3);
+  va[0] = 1; va[1] = 2; va[2] = 3;
+
+  int* first = cxx14::begin(va);
+  int* last = cxx14::end(va);
+  EXPECT_TRUE(first == &va[0]);
+  EXPECT_TRUE(last == &va[0] + 3);
+  EXPECT_TRUE(*first == 1);
+  EXPECT_TRUE(last - first == 3);
+
+  // 写穿透（真实元素地址）
+  *first = 10;
+  EXPECT_TRUE(va[0] == 10);
+
+  // const 重载：begin/end/cbegin/cend
+  const std::valarray<int>& cva = va;
+  const int* cfirst = cxx14::begin(cva);
+  const int* clast = cxx14::end(cva);
+  const int* cb = cxx14::cbegin(cva);
+  const int* ce = cxx14::cend(cva);
+  EXPECT_TRUE(cfirst == &cva[0]);
+  EXPECT_TRUE(clast - cfirst == 3);
+  EXPECT_TRUE(cb == cfirst);
+  EXPECT_TRUE(ce == clast);
+  EXPECT_TRUE(*cb == 10);
+
+  // 非 const 实参走 cbegin/cend（const 形参）
+  EXPECT_TRUE(cxx14::cbegin(va) == first);
+  EXPECT_TRUE(cxx14::cend(va) == last);
+
+  // 单元素
+  std::valarray<long> one(1);
+  one[0] = 123;
+  EXPECT_TRUE(cxx14::end(one) - cxx14::begin(one) == 1);
+  EXPECT_TRUE(*cxx14::begin(one) == 123);
+}
 
 TEST(Iterator, leak_balance)
 {

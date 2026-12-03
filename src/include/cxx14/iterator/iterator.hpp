@@ -20,8 +20,10 @@
 // C++98 改造约定（与全库一致）
 //   - namespace std → cxx14；constexpr/noexcept/=default/decltype/auto/右值引用按
 //     C++98 词汇替换；移动语义用本库 move 模块（tag/rvalue）。
-//   - move_iterator::operator* / operator[]：GCC C++14 返回 std::move(*current)，
-//     本库返回 cxx14::tag<value_type>（类类型）或 value_type（非类类型）。
+//   - move_iterator::operator* / operator[]：以底层迭代器 reference 为判据
+//     （GCC 6.4: conditional<is_reference<__base_ref>, ...>）：普通迭代器
+//     （reference = T&）返回 cxx14::tag<T>（类类型）或 T（非类类型）；代理
+//     迭代器（reference 非引用，如 vector<bool>::iterator）原样返回代理。
 //   - 插入迭代器的 rvalue operator= → tag<value_type> 载体（由容器的 tag 重载消费）。
 //   - iostream 依赖：流迭代器使用宿主 C++98 标准库 std::basic_istream /
 //     basic_ostream / basic_streambuf（C++98 已存在；本库不重写 iostream）。
@@ -31,8 +33,9 @@
 //     crbegin/crend/make_reverse_iterator/move_iterator/make_move_iterator、
 //     iterator_traits（指针/const 指针两偏特化，GCC 6.4 原文即此两特化）；
 //   B（有边界，头内注明）：
-//     - move_iterator 解引用返回 tag<T>/T（C++14 为 T&&），见 iterator_detail::
-//       __move_iterator_ref 与类内注释；插入迭代器的 tag 移动赋值同理；
+//     - move_iterator 解引用返回 tag<T>/T（C++14 为 T&&）；代理引用的迭代器
+//       （reference 非引用）按 C++14 原样返回代理。见 iterator_detail::
+//       __move_iterator_ref_of 与类内注释；插入迭代器的 tag 移动赋值同理；
 //     - 流迭代器依赖宿主 C++98 iostream（C++98 标准库已提供，本库不重写）；
 //     - iterator_traits 的 C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98
 //       alias-template 表达：采用 GCC C++98 回退分支的转发结构（行为等价，见
@@ -50,6 +53,10 @@
 #include <istream>
 #include <ostream>
 #include <streambuf>
+// range access 的 std::valarray 重载需要完整类型（GCC 6.4 把 valarray 的
+// begin/end 前置声明放在 bits/range_access.h，定义在 <valarray>；本库自足地
+// 在本头直接提供这份互操作重载，见 §4）。
+#include <valarray>
 
 #include <cxx14/detail/iterator/addressof.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -62,6 +69,14 @@ using ::std::size_t;
 using ::std::ptrdiff_t;
 
 // move_iterator 解引用返回类型：类类型 → tag<T>，非类类型 → T（move() 语义）。
+// 判据是**底层迭代器的 reference**（GCC 6.4 原文）：
+//   reference = conditional<is_reference<__base_ref>::value,
+//                           remove_reference<__base_ref>::type&&,
+//                           __base_ref>::type
+// 普通迭代器 base_ref = T& → 映射为移动形态（tag<T> / T）；代理迭代器
+// （如 vector<bool>::iterator 的 base_ref = _Bit_reference，非引用类型）
+// 在 C++14 原样按值返回代理，本移植同样原样返回（否则退化成 value_type，
+// 丢失写穿透与 operator[]，见 BUG-ITERATOR-004）。
 namespace iterator_detail
 {
 template <typename _Tp, bool = is_class<_Tp>::value>
@@ -73,6 +88,23 @@ template <typename _Tp>
 struct __move_iterator_ref<_Tp, true>
 {
 	typedef cxx14::tag<_Tp> type;
+};
+
+// 按底层 reference 选择返回形态（C++98 无法写 remove_reference<...>::type&&，
+// 用偏特化表达 conditional）：
+//   * base_ref 是引用：remove_reference 后按 类 → tag<T> / 非类 → T 映射；
+//   * base_ref 不是引用（代理，如 _Bit_reference）：原样保留代理类型。
+template <typename _BaseRef, bool = is_reference<_BaseRef>::value>
+struct __move_iterator_ref_of
+{
+	typedef typename __move_iterator_ref<
+		typename remove_cv<
+			typename remove_reference<_BaseRef>::type>::type>::type type;
+};
+template <typename _BaseRef>
+struct __move_iterator_ref_of<_BaseRef, false>
+{
+	typedef _BaseRef type;
 };
 
 // GCC 6.4 bits/move.h 的 std::__addressof 等价物：插入迭代器用它避开用户重载
@@ -283,6 +315,17 @@ __addressof(_Tp &__r)
       __i += __n;
     }
 
+  // 宿主 input/forward 迭代器（std::istream_iterator / std::istreambuf_iterator
+  // / std::forward_list::iterator 等）的 tag 是 ::std::input_iterator_tag；
+  // std::forward_iterator_tag 等派生 tag 经 derived-to-base 归一到本重载。
+  // 与上面的 ::std::input_iterator_tag 版 __distance 对称（GCC 同命名空间下
+  // 无需这些重载，本库为跨命名空间 tag 互操作补齐）。
+  template<typename _InputIterator, typename _Distance>
+    inline void
+    __advance(_InputIterator& __i, _Distance __n,
+              ::std::input_iterator_tag __tag)
+    { (void)__tag; cxx14::__advance(__i, __n, input_iterator_tag()); }
+
   template<typename _BidirectionalIterator, typename _Distance>
     inline void
     __advance(_BidirectionalIterator& __i, _Distance __n,
@@ -440,7 +483,10 @@ __addressof(_Tp &__r)
       */
       pointer
       operator->() const
-      { return &(operator*()); }
+      // DR 2188 / LWG 1052：取地址必须绕过用户重载的 operator&
+      // （GCC 7.5 起为 std::__addressof(operator*())；裸 & 会返回代理地址/
+      //  空指针/const 指针，见 BUG-ITERATOR-002）。
+      { return iterator_detail::__addressof(operator*()); }
 
       /**
        *  @return  @c *this
@@ -970,6 +1016,7 @@ __addressof(_Tp &__r)
       _Iterator _M_current;
 
       typedef iterator_traits<_Iterator>		__traits_type;
+      typedef typename __traits_type::reference		__base_ref;
 
     public:
       typedef _Iterator					iterator_type;
@@ -980,10 +1027,12 @@ __addressof(_Tp &__r)
       typedef _Iterator					pointer;
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 2106. move_iterator wrapping iterators returning prvalues
-      // C++98 词汇替换：C++14 的 reference = value_type&&（conditional 处理
-      // 返回 prvalue 的迭代器）；本库移动语义用 tag 载体表达（类类型 →
-      // tag<value_type>；非类类型 → value_type，move() 对其返回副本）。
-      typedef typename iterator_detail::__move_iterator_ref<value_type>::type
+      // C++14 的 reference 以**底层迭代器 reference** 为判据：
+      //   conditional<is_reference<__base_ref>,
+      //               remove_reference<__base_ref>::type&&, __base_ref>
+      // C++98 词汇替换见 iterator_detail::__move_iterator_ref_of（类类型 →
+      // tag<value_type>；非类类型 → value_type；代理引用 → 代理原样）。
+      typedef typename iterator_detail::__move_iterator_ref_of<__base_ref>::type
 							reference;
 
       move_iterator()
@@ -1063,7 +1112,11 @@ __addressof(_Tp &__r)
 
       reference
       operator[](difference_type __n) const
-      { return cxx14::move(_M_current[__n]); }
+      // C++14 为 std::move(_M_current[__n])，但代理迭代器（vector<bool>）的
+      // _M_current[__n] 是代理 prvalue，C++98 的 cxx14::move(T&) 只接左值；
+      // static_cast<reference> 与 operator* 同形：普通迭代器得 tag<T>/T，
+      // 代理迭代器按值返回代理（仍可写穿透，见 BUG-ITERATOR-004）。
+      { return static_cast<reference>(_M_current[__n]); }
     };
 
   // Note: See __normal_iterator operators note from Gaby to understand
@@ -1213,7 +1266,8 @@ __addressof(_Tp &__r)
       }
 
       const _Tp*
-      operator->() const { return &(operator*()); }
+      // DR 2188：同 reverse_iterator::operator->，绕过用户重载的 operator&。
+      operator->() const { return iterator_detail::__addressof(operator*()); }
 
       istream_iterator&
       operator++()
@@ -1554,6 +1608,10 @@ __addressof(_Tp &__r)
   // 4. 范围访问自由函数（GCC: bits/range_access.h 的 C++14 分支）
   //
   // 提供 begin/end/cbegin/cend/rbegin/rend/crbegin/crend（容器 + 内建数组）。
+  // 另按参考实现提供宿主 std::valarray 的 begin/end/cbegin/cend 互操作重载
+  // （GCC 6.4 在 range_access.h 的 C++14 分支前置声明 valarray 的 begin/end，
+  //  定义在 <valarray>：_Tp* / const _Tp*；rbegin/rend 参考实现同样没有
+  //  valarray 重载，故不补）。
   // C 类（不提供，走向负向测试）：
   //   - GCC 6.4 同文件的 C++17 分支 size/empty/data 属 C++17 设施，超出
   //     C++14 目标范围（docs/cxx14兼容说明.md §13 “C++17 及以后一律排除”），
@@ -1650,6 +1708,48 @@ __addressof(_Tp &__r)
     inline const _Tp*
     cend(const _Tp (&__arr)[_Nm])
     { return __arr + _Nm; }
+
+  // ---------------------------------------------------------------------------
+  // 宿主 std::valarray 的 range access（GCC: bits/range_access.h C++14 分支的
+  // valarray begin/end 声明 + <valarray> 中的定义）。
+  //
+  // GCC 侧只有前置声明：C++14 的 cbegin/cend 是 `decltype(begin(__cont))`
+  // trailing-return 泛型，实例化时经 begin/end 取得 valarray 的 _Tp*；本移植的
+  // cbegin/cend 是 `typename _Container::const_iterator` 直接实现（无法在
+  // C++98 表达 trailing-return），对 valarray 会替换失败，因此这里按参考实现
+  // 语义同时给出 begin/end/cbegin/cend 四个重载（rbegin/rend 参考实现没有，
+  // 不补）。取址用 addressof，绕过元素的用户重载 operator&（同 DR 2188 口径）；
+  // 空 valarray 与 libstdc++ 的 begin/end 实现一样不再单独设防（同 UB 面）。
+  // ---------------------------------------------------------------------------
+  template<typename _Tp>
+    inline _Tp*
+    begin(::std::valarray<_Tp>& __va)
+    { return ::cxx14::addressof(__va[0]); }
+
+  template<typename _Tp>
+    inline const _Tp*
+    begin(const ::std::valarray<_Tp>& __va)
+    { return ::cxx14::addressof(__va[0]); }
+
+  template<typename _Tp>
+    inline _Tp*
+    end(::std::valarray<_Tp>& __va)
+    { return ::cxx14::addressof(__va[0]) + __va.size(); }
+
+  template<typename _Tp>
+    inline const _Tp*
+    end(const ::std::valarray<_Tp>& __va)
+    { return ::cxx14::addressof(__va[0]) + __va.size(); }
+
+  template<typename _Tp>
+    inline const _Tp*
+    cbegin(const ::std::valarray<_Tp>& __va)
+    { return cxx14::begin(__va); }
+
+  template<typename _Tp>
+    inline const _Tp*
+    cend(const ::std::valarray<_Tp>& __va)
+    { return cxx14::end(__va); }
 
   /**
    *  @brief  Return a reverse iterator pointing to the last element of

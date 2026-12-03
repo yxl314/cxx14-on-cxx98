@@ -773,6 +773,17 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _Impl _M_impl;
     };
 
+  // The default deleter for shared_ptr<T[]> and shared_ptr<T[N]>.
+  // 数组形态的裸指针必须用 delete[] 释放（BUG-SMARTPTR-001：C++98 移植版把
+  // element_type 改为 remove_extent 后，shared_ptr<T[]> 可从裸数组指针构造，
+  // 但单对象控制块 _Sp_counted_ptr 的 _M_dispose 走 delete，导致 bad-free /
+  // 堆破坏）。与 GCC 6.4 之后的 libstdc++（__sp_array_delete）一致：数组形态
+  // 改走 _Sp_counted_deleter + 本删除器，由 delete[] 释放。
+  struct __sp_array_delete
+  {
+    template<typename _Yp>
+      void operator()(_Yp* __p) const { delete[] __p; }
+  };
 
   template<_Lock_policy _Lp>
     class __shared_count
@@ -785,15 +796,23 @@ CXX14_BEGIN_NAMESPACE_VERSION
         explicit
 	__shared_count(_Ptr __p) : _M_pi(0)
 	{
-	  __try
-	    {
-	      _M_pi = new _Sp_counted_ptr<_Ptr, _Lp>(__p);
-	    }
-	  __catch(...)
-	    {
-	      delete __p;
-	      __throw_exception_again;
-	    }
+	  _M_init_ptr(__p);
+	}
+
+      // 数组形态（shared_ptr<T[]> / shared_ptr<T[N]>）的控制块：改用
+      // _Sp_counted_deleter + __sp_array_delete，保证 delete[] 语义。
+      // C++11 的 libstdc++ 用 true_type/false_type 重载选择控制块形态；
+      // C++98 不能用委托构造函数，故两条重载都显式初始化 _M_pi。
+      template<typename _Ptr>
+	__shared_count(_Ptr __p, true_type) : _M_pi(0)
+	{
+	  _M_init_deleter(__p, __sp_array_delete(), allocator<void>());
+	}
+
+      template<typename _Ptr>
+	__shared_count(_Ptr __p, false_type) : _M_pi(0)
+	{
+	  _M_init_ptr(__p);
 	}
 
       template<typename _Ptr, typename _Deleter>
@@ -987,6 +1006,24 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
     private:
       friend class __weak_count<_Lp>;
+
+      // 无删除器的单指针控制块（GCC 原文 __shared_count(_Ptr) 的 __try 块）。
+      // 数组形态不会走到这里：__shared_ptr 的裸指针构造按 is_array 分派到
+      // _Sp_counted_deleter + __sp_array_delete 的 delete[] 路径。
+      template<typename _Ptr>
+      void
+      _M_init_ptr(_Ptr __p)
+      {
+	__try
+	  {
+	    _M_pi = new _Sp_counted_ptr<_Ptr, _Lp>(__p);
+	  }
+	__catch(...)
+	  {
+	    delete __p;
+	    __throw_exception_again;
+	  }
+      }
 
       // C++98 没有委托构造函数：两参数/三参数删除器构造共用这段初始化。
       template<typename _Ptr, typename _Deleter, typename _Alloc>
@@ -1185,7 +1222,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       template<typename _Tp1>
 	explicit __shared_ptr(_Tp1* __p)
-        : _M_ptr(__p), _M_refcount(__p)
+        : _M_ptr(__p), _M_refcount(__p, typename is_array<_Tp>::type())
 	{
 	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 	  // 恢复 GCC 6.4 的编译期拒绝：不能从 void*（以及不完整类型）构造
@@ -1215,15 +1252,21 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  __enable_shared_from_this_helper(_M_refcount, __p, __p);
 	}
 
+      // C++98 的 nullptr_t 是 _Sp_nullptr_t*（不是 std::nullptr_t），若把 __p
+      // 直接交给控制块，_Ptr 会被推导成 _Sp_nullptr_t*，删除器按错误指针类型
+      // 实例化（BUG-SMARTPTR-003 编译期硬错误）。改以 element_type* 的
+      // 空指针建控制块，可观察语义与 std 一致（get()==0、use_count()==1、
+      // 析构调用 d(element_type*(0))）。
       template<typename _Deleter>
 	__shared_ptr(nullptr_t __p, _Deleter __d)
-	: _M_ptr(0), _M_refcount(__p, __d)
-	{ }
+	: _M_ptr(0), _M_refcount(static_cast<element_type*>(0), __d)
+	{ (void)__p; }
 
       template<typename _Deleter, typename _Alloc>
         __shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
-	: _M_ptr(0), _M_refcount(__p, __d, std::move(__a))
-	{ }
+	: _M_ptr(0), _M_refcount(static_cast<element_type*>(0), __d,
+				 std::move(__a))
+	{ (void)__p; }
 
       template<typename _Tp1>
 	__shared_ptr(const __shared_ptr<_Tp1, _Lp>& __r, _Tp* __p) 

@@ -491,7 +491,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
     operator<(const shared_ptr<_Tp1>& __a,
 	      const shared_ptr<_Tp2>& __b) 
     {
-      typedef typename std::common_type<_Tp1*, _Tp2*>::type _CT;
+      // 注意：不能用 cxx14::std 的 C++98 shim（common_type）——它对任意异型
+      // 指针退化为 const void*，丢失派生→基地址调整，使同一对象在
+      // shared_ptr<D> / shared_ptr<B2> 下既能 == 又 <（破坏严格弱序，
+      // BUG-SMARTPTR-002）。cxx14::common_type 用条件表达式语义，得到标准
+      // 的复合指针类型（GCC 6.4 原文的 std::common_type 行为）。
+      typedef typename cxx14::common_type<_Tp1*, _Tp2*>::type _CT;
       return std::less<_CT>()(__a.get(), __b.get());
     }
 
