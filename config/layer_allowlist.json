@@ -24,14 +24,6 @@
       "max_hits": 1,
       "reason": "异常模块直接 include ABI EH 后端选择头（公开 exception_ptr 实现的分层历史边界）",
       "phase": "底层穿透收敛"
-    },
-    {
-      "file": "cxx14/error/exception.hpp",
-      "target": "cxx14/detail/platform/abi/msvc.hpp",
-      "rule": "L8_public_to_platform_internal",
-      "max_hits": 1,
-      "reason": "MSVC EH 分支的 ABI 后端直连（#if 条件 include，同上分层边界）",
-      "phase": "底层穿透收敛"
     }
   ]
 }

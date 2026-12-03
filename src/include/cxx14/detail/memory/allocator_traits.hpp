@@ -222,6 +222,7 @@ struct allocator_traits;
 // ---------------------------------------------------------------------------
 template<typename _Alloc>
 struct allocator_traits
+: public cxx14::detail::container::__alloc_construct_ops<_Alloc>
 {
   typedef _Alloc                                          allocator_type;
   typedef typename _Alloc::value_type                     value_type;
@@ -266,105 +267,10 @@ struct allocator_traits
   select_on_container_copy_construction(const _Alloc& __rhs)
   { return __select_select<_Alloc>::_S_select(__rhs); }
 
-  // GCC: template<typename _Tp, typename... _Args> construct(...)
-  // C++98: 0~8 元固定重载（统一 placement new，不探测 allocator 旧式钩子）。
-  template<typename _Tp>
-    static void
-    construct(_Alloc&, _Tp* __p)
-    { ::new (const_cast<void*>(static_cast<const void*>(__p))) _Tp(); }
 
-  template<typename _Tp, typename _A1>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1)
-    {
-      typedef cxx14::variadic::construct<_Tp, CXX14_TYPELIST_1(_A1)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2)
-    {
-      typedef cxx14::variadic::construct<_Tp, CXX14_TYPELIST_2(_A1, _A2)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-	   typename _A4>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3, const _A4& __a4)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_4(_A1, _A2, _A3, _A4)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-	   typename _A4, typename _A5>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3, const _A4& __a4, const _A5& __a5)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-	   typename _A4, typename _A5, typename _A6>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3, const _A4& __a4, const _A5& __a5,
-	      const _A6& __a6)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_6(_A1, _A2, _A3, _A4, _A5, _A6)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
-		   __a6);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-	   typename _A4, typename _A5, typename _A6, typename _A7>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3, const _A4& __a4, const _A5& __a5,
-	      const _A6& __a6, const _A7& __a7)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
-		   __a6, __a7);
-    }
-
-  template<typename _Tp, typename _A1, typename _A2, typename _A3,
-	   typename _A4, typename _A5, typename _A6, typename _A7,
-	   typename _A8>
-    static void
-    construct(_Alloc&, _Tp* __p, const _A1& __a1, const _A2& __a2,
-	      const _A3& __a3, const _A4& __a4, const _A5& __a5,
-	      const _A6& __a6, const _A7& __a7, const _A8& __a8)
-    {
-      typedef cxx14::variadic::construct<_Tp,
-		CXX14_TYPELIST_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)> _C;
-      _C::in_place(const_cast<void*>(static_cast<const void*>(__p)), __a1, __a2, __a3, __a4, __a5,
-		   __a6, __a7, __a8);
-    }
-
-  template<typename _Tp>
-    static void
-    destroy(_Alloc&, _Tp* __p)
-    { __p->~_Tp(); }
+  // construct/destroy 的 0~8 元转发家族由共享基类
+  // cxx14::detail::container::__alloc_construct_ops 提供（容器子集 traits 与
+  // 本完整版 traits 共用同一实现；pointer/size/传播探测等差异仍保留在本类）。
 };
 
 // GCC: allocator_traits<A>::rebind_traits<U>（类外定义：依赖 allocator_traits

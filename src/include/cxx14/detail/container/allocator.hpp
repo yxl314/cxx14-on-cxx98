@@ -383,15 +383,136 @@ template<typename _Alloc, typename _Up>
   };
 
 // ---------------------------------------------------------------------------
+// cxx14 适配（CPD 收敛）：0~8 元 construct/destroy 转发家族共享基类。
+//
+// 容器子集 traits（本文件 allocator_traits）与完整版 traits
+// （detail/memory/allocator_traits.hpp）的 pointer/size/传播探测不同，按 P18
+// 契约保持两个实体；但 construct/destroy 只依赖 variadic::construct 定长
+// 展开、与 traits 类型无关，抽到此无状态基类共享，避免两份逐字重复漂移。
+//
+// 放置 new 统一用 const_cast 写法：对非 const 元素等价于原先容器侧的
+// static_cast（同一地址），同时兼容完整版 traits 的用法；destroy 直接调
+// 析构函数（等价于 GCC "..." SFINAE 兜底版本，分配器契约不要求旧式钩子）。
+// ---------------------------------------------------------------------------
+template<typename _Alloc>
+  struct __alloc_construct_ops
+  {
+    template<typename _Up>
+      static void
+      construct(_Alloc&, _Up* __p)
+      { ::new (const_cast<void *>(static_cast<const void *>(__p))) _Up(); }
+
+    template<typename _Up, typename _A1>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1)
+      {
+	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1);
+      }
+
+    template<typename _Up, typename _A1, typename _A2>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2)
+      {
+	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_4(_A1, _A2, _A3,
+							    _A4)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_5(_A1, _A2, _A3,
+							    _A4, _A5)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_6(_A1, _A2, _A3,
+							    _A4, _A5, _A6)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
+		     __a6);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6, typename _A7>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6, const _A7& __a7)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_7(_A1, _A2, _A3,
+							    _A4, _A5, _A6,
+							    _A7)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
+		     __a6, __a7);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3,
+	     typename _A4, typename _A5, typename _A6, typename _A7,
+	     typename _A8>
+      static void
+      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
+		const _A3& __a3, const _A4& __a4, const _A5& __a5,
+		const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      {
+	typedef cxx14::variadic::construct<_Up,
+					   CXX14_TYPELIST_8(_A1, _A2, _A3,
+							    _A4, _A5, _A6,
+							    _A7, _A8)> _C;
+	_C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5,
+		     __a6, __a7, __a8);
+      }
+
+    template<typename _Up>
+      static void
+      destroy(_Alloc&, _Up* __p)
+      { __p->~_Up(); }
+  };
+
+// ---------------------------------------------------------------------------
 // allocator_traits（GCC: bits/alloc_traits.h，C++98 简化契约）
 //
 // 保真：public 接口按 GCC 原文行落地（allocate/deallocate/max_size/
-// select_on_container_copy_construction/destroy 及其 _S_* 辅助函数）；
+// select_on_container_copy_construction；construct/destroy 由共享基类提供）；
 // C++98 无表达式 SFINAE，探测版本统一取 GCC 的 "..." 兜底版本——本库
 // 分配器契约要求五件套 + max_size，故兜底分支即可（非 GCC 原文，逐处标注）。
 // ---------------------------------------------------------------------------
 template<typename _Alloc>
-  struct allocator_traits
+  struct allocator_traits : public __alloc_construct_ops<_Alloc>
   {
     /// The allocator type
     typedef _Alloc allocator_type;
@@ -474,129 +595,10 @@ template<typename _Alloc>
     select_on_container_copy_construction(const _Alloc& __rhs)
     { return _S_select(__rhs, 0); }
 
-    // GCC: template<typename _Tp, typename... _Args> construct(...)
-    // C++98 适配：0~8 元固定重载；转发走 variadic::construct::in_place。
-    template<typename _Up>
-      static void
-      construct(_Alloc&, _Up* __p)
-      {
-	::new (static_cast<void *>(__p)) _Up();
-      }
-
-    template<typename _Up, typename _A1>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1)
-      {
-	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1);
-      }
-
-    template<typename _Up, typename _A1, typename _A2>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2)
-      {
-	typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1, _A2)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_3(_A1, _A2, _A3)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3,
-	     typename _A4>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3, const _A4& __a4)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_4(_A1, _A2, _A3,
-							    _A4)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3, const _A4& __a4, const _A5& __a5)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_5(_A1, _A2, _A3,
-							    _A4, _A5)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		const _A6& __a6)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_6(_A1, _A2, _A3,
-							    _A4, _A5, _A6)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-		     __a6);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6, typename _A7>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		const _A6& __a6, const _A7& __a7)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_7(_A1, _A2, _A3,
-							    _A4, _A5, _A6,
-							    _A7)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-		     __a6, __a7);
-      }
-
-    template<typename _Up, typename _A1, typename _A2, typename _A3,
-	     typename _A4, typename _A5, typename _A6, typename _A7,
-	     typename _A8>
-      static void
-      construct(_Alloc&, _Up* __p, const _A1& __a1, const _A2& __a2,
-		const _A3& __a3, const _A4& __a4, const _A5& __a5,
-		const _A6& __a6, const _A7& __a7, const _A8& __a8)
-      {
-	typedef cxx14::variadic::construct<_Up,
-					   CXX14_TYPELIST_8(_A1, _A2, _A3,
-							    _A4, _A5, _A6,
-							    _A7, _A8)> _C;
-	_C::in_place(static_cast<void *>(__p), __a1, __a2, __a3, __a4, __a5,
-		     __a6, __a7, __a8);
-      }
-
-    /**
-     *  @brief  Destroy an object of type @a _Tp
-     *  @param  __a  An allocator.
-     *  @param  __p  Pointer to the object to destroy
-     *
-     *  Calls @c __a.destroy(__p)
-    */
-    template<typename _Tp>
-      static void destroy(_Alloc& __a, _Tp* __p)
-      { _S_destroy(__a, __p, 0); }
-
-  private:
-    // cxx14 适配：GCC 用表达式 SFINAE 探测 allocator 的 destroy 成员；C++98
-    // 无表达式 SFINAE，统一选用 GCC 的 "..." 兜底版本（直接调析构函数），
-    // 因此本库 assign 器契约不要求 destroy 成员（如测试用 counting_allocator）。
-    template<typename _Alloc2, typename _Tp>
-      static void
-      _S_destroy(_Alloc2&, _Tp* __p, ...)
-      { __p->~_Tp(); }
+    // construct/destroy 的 0~8 元转发家族由 __alloc_construct_ops 共享：
+    // 容器子集 traits（本文件）与完整版 traits
+    // （detail/memory/allocator_traits.hpp）共用同一实现，避免逐字重复
+    // 漂移（CPD 去重；P18 的两个 traits 实体与行为均不变）。
   };
 
 // GCC: __gnu_cxx::__alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
