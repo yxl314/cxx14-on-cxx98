@@ -77,6 +77,12 @@
 # define CXX14_TT_NOTHROW_DESTRUCTIBLE 1
 # define CXX14_TT_TRIVIALLY_DESTRUCTIBLE 1
 # define CXX14_TT_UNDERLYING_TYPE 1
+/* MSVC 没有 __is_convertible 关键字（实测 cl 19.51：`__is_convertible(...)`
+   → C2059），但提供编译器内部内建 **__is_convertible_to(From, To)**（<type_traits>
+   自身用它实现 is_convertible 系列）。实测语义与 std::is_convertible 一致：
+   私有拷贝构造 `__is_convertible_to(NoCopy&, NoCopy)` == 0（task-106 探针矩阵）。 */
+# define CXX14_TT_CONVERTIBLE 1
+# define CXX14_TT_IS_CONVERTIBLE(From, To) __is_convertible_to(From, To)
 #endif
 #if defined(__has_builtin)
 /* ── Clang 3+ / GCC 10+：逐项精确探测 ── */
@@ -100,6 +106,14 @@
 #endif
 #if __has_builtin(__is_trivially_constructible)
 #define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 1
+#endif
+#if __has_builtin(__is_convertible)
+/* GCC 13+/Clang：__is_convertible 内建（访问检查参与判定，语义与
+   std::is_convertible 一致，无 C++98 按值探针的访问硬错误/近似）。
+   注意 GCC 5.4–12 没有该关键字（GCC 11.4 实测：`__has_builtin(__is_convertible)`
+   == 0、直接书写会语法错误），这些编译器继续走 type_traits.hpp 的探针近似。 */
+#define CXX14_TT_CONVERTIBLE 1
+#define CXX14_TT_IS_CONVERTIBLE(From, To) __is_convertible(From, To)
 #endif
 #if __has_builtin(__is_assignable)
 #define CXX14_TT_ASSIGNABLE 1
@@ -149,6 +163,12 @@
  *   返回假而非硬错误）；GCC 4.4.7 / Clang 3.4 / Clang 3.8 是硬错误，不启用，
  *   走保守近似。仅用于 type_traits.hpp 的一元构造近似（N1）。
  *
+ * CXX14_TT_CONVERTIBLE / CXX14_TT_IS_CONVERTIBLE(From, To)：是否有
+ *   “访问检查参与”的 is_convertible 内建（GCC 13+/Clang 的 __is_convertible；
+ *   MSVC 的 __is_convertible_to）。有则 type_traits.hpp 的 is_convertible 直接
+ *   用内建，恢复与 std 一致的精确语义（task-106）；没有（GCC 4.4–12）继续用
+ *   按值/引用探针近似，边界见 type_traits.hpp 的 is_convertible 注释。
+ *
  * CXX14_TT_FUNCTION_SIZE_PROBE：MSVC 把“函数指针 → void*”当隐式扩展
  *   （实测 cl 19.51：函数指针可隐式转任意 cv void*，四个重载全部可行且
  *   C2668 二义），指针转 void* 探针无法区分对象指针/函数指针；改用 sizeof
@@ -174,6 +194,9 @@
 # endif
 # if defined(CXX14_TT_TRIVIALLY_COPYABLE)
 #  define CXX14_HAS_TT_TRIVIALLY_COPYABLE 1
+# endif
+# if defined(CXX14_TT_CONVERTIBLE)
+#  define CXX14_HAS_TT_CONVERTIBLE 1
 # endif
 # if defined(CXX14_TT_CONSTRUCTIBLE)
 #  define CXX14_HAS_TT_CONSTRUCTIBLE 1

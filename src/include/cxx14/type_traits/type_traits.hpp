@@ -2217,19 +2217,66 @@ using detail::none;
  *   - 目标为 const T&（T 非 volatile）时 rvalue 可绑定，仍走左值探针，
  *     结果与 std 一致；const volatile T& 目标不能绑定 rvalue，同样走右值源。
  *
- * 已知局限（C++98 固有，无法用标准手段完全对齐 std::is_convertible）：
+ * 精度分档（task-106 起）：
+ *   - **有 is_convertible 内建**（GCC 13+/Clang：`__is_convertible`；MSVC：
+ *     内部内建 `__is_convertible_to`）→ 直接用内建，**访问检查参与判定**，
+ *     语义与 std::is_convertible 一致（私有拷贝构造等返回假）。这是本头
+ *     首选路径，宏见 detail/platform/compiler/type_traits_probe.hpp 的
+ *     CXX14_TT_IS_CONVERTIBLE；同时 GCC/Clang 在 C++11+ 语言模式下内建结果
+ *     与 std 完全一致。
+ *   - **无内建**（GCC 4.4–12、老 Clang）→ 下方 C++98 探针近似路径。
+ *
+ * 近似路径的已知局限（仅无内建编译器；C++98 固有，无法用标准手段完全对齐）：
  *   - 抽象类源 -> 非 const 左值引用目标的判定仍可能偏宽（见上）；
  *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
  *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
  *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
  *   - 访问检查不参与 SFINAE：直接实例化“目标为类类型、源为其同型/派生左值”
- *     的 is_convertible（如 is_convertible<const NonCopy&, NonCopy>）在
- *     GCC 4.4.7/5.4 上仍是**硬错误**（C++98 语言边界；有 __is_* 内建的
- *     编译器不受影响）。库内所有构造/赋值近似已改走同型分派，不再命中该
- *     边界（六机预验证 N1 修复）；To 必须完整类型（按值传参需要完整类型）；
- *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。 */
+ *     的 is_convertible 在 GCC 4.4.7/5.4 上曾是**硬错误**；N1 修复把库内
+ *     构造/赋值近似改走同型分派后不再命中，仅剩 C++98 探针的保守近似；
+ *     To 必须完整类型（按值传参需要完整类型）；
+ *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。
+ *
+ * 内建路径在 **-std=c++98 语言模式**下仍有一处 C++98 语言边界（无法在库内
+ * 修复，已在 task-106 报告登记）：派生类的隐式拷贝构造因其基类拷贝构造
+ * 不可访问而“使用即 ill-formed”，但 C++98 没有 deleted 函数，GCC/Clang 的
+ * __is_convertible/__is_constructible 内建不做“隐式定义体”的合法性判定，
+ * 故 `is_convertible<Der&, Der>` / `is_copy_constructible<Der>` 在 C++98
+ * 模式返回真（C++11+ 模式内建返回假，与 std 一致）。 */
+/* 内建只用**类/联合目标**（task-106）：
+ *   - 类/联合目标：旧 C++98 按值探针在“源为同型/派生”场景需要目标拷贝构造，
+ *     访问不可见时是硬错误/乐观真；内建（__is_convertible /
+ *     __is_convertible_to）访问检查参与，与 std 一致；
+ *   - 指针/标量/引用/函数/数组目标：旧探针与 std 在 18 项矩阵上已完全一致，
+ *     且“歧义基类指针转换是已文档化硬错误边界”（docs/cxx14差分-01-类型萃取.md
+ *     §5.6，负向用例 tests/negative/neg_traits_convertible_ambiguous.cpp 钉死
+ *     “必须硬错误、不得静默 false”）。若这里也切内建，该负向用例会失效，
+ *     需由测试/docs owner 同步退役——超出本任务“不改测试用例”的铁律，
+ *     故指针等非类目标保持旧路径，边界/用例不变。
+ * 无内建（GCC 4.4–12、老 Clang）时全部目标继续走旧探针近似。 */
+namespace detail
+{
+template <typename From, typename To,
+          bool = is_class<To>::value || is_union<To>::value>
+struct is_convertible_builtin_select
+	/* 必须经 integral_constant 中转：is_convertible_impl 只是 value 载体，
+	   直接继承会让 is_convertible<T,U>::type 消失（C++11 契约要求
+	   integral_constant::type；type_traits 模块测试 unary_test.cpp 当场抓到）。 */
+	: integral_constant<bool, is_convertible_impl<From, To>::value>
+{
+};
+
+#if defined(CXX14_TT_IS_CONVERTIBLE)
 template <typename From, typename To>
-struct is_convertible : integral_constant<bool, detail::is_convertible_impl<From, To>::value>
+struct is_convertible_builtin_select<From, To, true>
+	: integral_constant<bool, CXX14_TT_IS_CONVERTIBLE(From, To)>
+{
+};
+#endif
+} // namespace detail
+
+template <typename From, typename To>
+struct is_convertible : detail::is_convertible_builtin_select<From, To>
 {
 };
 
