@@ -325,7 +325,7 @@ using detail::concurrency::__gthread_time_t;
       {
 	_Bound		_M_bound;
 
-	explicit _State_impl(const _Bound& __bound) : _M_bound(__bound)
+	explicit _State_impl(const _Bound& __bound_obj) : _M_bound(__bound_obj)
 	{ }
 
 	void
@@ -337,8 +337,8 @@ using detail::concurrency::__gthread_time_t;
     // 保留 reference_wrapper），这里只做类型擦除后的堆对象构造。
     template<typename _Bound>
       static _State*
-      _S_make_state_from(const _Bound& __bound)
-      { return new _State_impl<_Bound>(__bound); }
+      _S_make_state_from(const _Bound& __bound_obj)
+      { return new _State_impl<_Bound>(__bound_obj); }
 
     void
     _M_start_thread(_State* __state);

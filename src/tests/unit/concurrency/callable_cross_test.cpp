@@ -45,9 +45,9 @@ struct MulAdd
 
 // 把 MulAdd 结果写进 atomic（thread 路径收结果用）
 void
-run_muladd(cxx14::atomic<int> *__out, int __a, int __b)
+run_muladd(cxx14::atomic<int> *__dst, int __a, int __b)
 {
-  __out->store(__a * 10 + __b);
+  __dst->store(__a * 10 + __b);
 }
 
 // ---- 0~8 元函数（async/bind 路径；thread 路径见各 TEST） ----
@@ -63,12 +63,12 @@ int f8(int a, int b, int c, int d, int e, int f, int g, int h) { return a + b + 
 
 // thread 路径的 0~7 实参接收器（写结果）
 void
-t1(cxx14::atomic<int> *__out, int a) { __out->store(a); }
+t1(cxx14::atomic<int> *__dst, int a) { __dst->store(a); }
 void
-t2(cxx14::atomic<int> *__out, int a, int b) { __out->store(a + b); }
+t2(cxx14::atomic<int> *__dst, int a, int b) { __dst->store(a + b); }
 void
-t6(cxx14::atomic<int> *__out, int a, int b, int c, int d, int e, int f)
-{ __out->store(a + b + c + d + e + f); }
+t6(cxx14::atomic<int> *__dst, int a, int b, int c, int d, int e, int f)
+{ __dst->store(a + b + c + d + e + f); }
 
 // ---- reference_wrapper 语义 ----
 struct Inc
@@ -95,9 +95,9 @@ cstr_len(const char *__s)
 }
 
 void
-cstr_len_store(cxx14::atomic<int> *__out, const char *__s)
+cstr_len_store(cxx14::atomic<int> *__dst, const char *__s)
 {
-  __out->store(cstr_len(__s));
+  __dst->store(cstr_len(__s));
 }
 
 // ---- 成员函数指针 ----
