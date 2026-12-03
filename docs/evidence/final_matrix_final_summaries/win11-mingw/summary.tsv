@@ -1,0 +1,13 @@
+host	label	opt	pass	fail	total	warnings	elapsed	status
+win11	mingw-gcc64	Debug	86	0	86	0	182.8	PASS
+win11	mingw-gcc64	O1	86	0	86	8	146.6	PASS
+win11	mingw-gcc64	O2	86	0	86	0	188.0	PASS
+win11	mingw-gcc64	O3	86	0	86	0	189.4	PASS
+win11	mingw-gcc32	Debug	86	0	86	0	190.5	PASS
+win11	mingw-gcc32	O1	86	0	86	8	146.3	PASS
+win11	mingw-gcc32	O2	86	0	86	0	173.7	PASS
+win11	mingw-gcc32	O3	86	0	86	0	170.0	PASS
+win11	mingw-clang64	Debug	86	0	86	3	134.9	PASS
+win11	mingw-clang64	O1	86	0	86	3	222.0	PASS
+win11	mingw-clang64	O2	86	0	86	3	110.8	PASS
+win11	mingw-clang64	O3	86	0	86	3	108.6	PASS

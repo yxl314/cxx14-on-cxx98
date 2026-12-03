@@ -1,0 +1,733 @@
+[2026-12-03T07:24:38Z] HOST-START host=honor root=/home/honor/cxx14-matrix-work-j4b python=python3 opts=[Debug O1 O2 O3] grp_root=/home/honor/cxx14-matrix-work-j4b/out/.work
+[2026-12-03T07:24:38Z] LOCK-WAIT host=honor lock=/home/honor/cxx14-matrix-work-j4b.honor.lock timeout=21600s
+[2026-12-03T07:24:38Z] LOCK-ACQUIRED host=honor lock=/home/honor/cxx14-matrix-work-j4b.honor.lock mode=flock pid=29108
+[2026-12-03T07:24:38Z] GROUP-START host=honor label=honor-gcc64-Debug opt=Debug cxx=g++ flags= link_flags=
+== GROUP host=localhost label=honor-gcc64-Debug opt=Debug cxx=g++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O0 -g link_flags= TU=86 start=2026-12-03T07:24:39Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_cxx14_compat_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_futex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_gcc_source_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_seq_cst_api_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_std_diff_test         PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_sync_wide_test        PASS         [warn 3] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_alias_macros_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_narrow_overflow_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_ptr_arith_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_refcount_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_seq_cst_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_bitset_bitset_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_chrono_chrono_ratio_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_callable_cross_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_concurrency_gthread_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_condition_variable_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_future_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_mutex_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_shared_mutex_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_thread_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_array_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_deque_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_forward_list_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_overaligned_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_list_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_map_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multimap_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multiset_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_priority_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_set_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_stack_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_support_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_transparent_lookup_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_tree_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_map_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multimap_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multiset_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_set_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_vector_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_vector_insert_paths_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_cxx14_umbrella_test                 PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_error_error_system_error_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_addressof_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_test          PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_iterator_iterator_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_forward_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_reverse_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_include_order_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_align_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_carrier_lifecycle_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_random_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_swap_exchange_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_trivial_matrix_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_exception_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_optim_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_test                      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_utility_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_align_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_tuple_tuple_utility_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_cxx14_compat_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_typeindex_typeindex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_utility_utility_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_cv_queries_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_index_of_contract_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_macro_matrix_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_ref_construct_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_smart_ptr_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_tuple_ref_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+RESULT pass=86 fail=0 total=86 warnings=173 elapsed=128.2s end=2026-12-03T07:26:47Z
+[2026-12-03T07:26:47Z] GROUP-END host=honor label=honor-gcc64-Debug opt=Debug rc=0
+[2026-12-03T07:26:47Z] GROUP-START host=honor label=honor-gcc64-O1 opt=O1 cxx=g++ flags= link_flags=
+== GROUP host=localhost label=honor-gcc64-O1 opt=O1 cxx=g++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O1 link_flags= TU=86 start=2026-12-03T07:26:47Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_cxx14_compat_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_futex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_gcc_source_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_seq_cst_api_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_std_diff_test         PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_sync_wide_test        PASS         [warn 3] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_alias_macros_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_narrow_overflow_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_ptr_arith_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_refcount_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_seq_cst_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_bitset_bitset_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_chrono_chrono_ratio_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_callable_cross_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_concurrency_gthread_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_condition_variable_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_future_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_mutex_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_shared_mutex_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_thread_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_array_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_deque_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_forward_list_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_overaligned_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_list_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_map_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multimap_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multiset_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_priority_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_set_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_stack_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_support_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_transparent_lookup_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_tree_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_map_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multimap_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multiset_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_set_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_vector_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_vector_insert_paths_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_cxx14_umbrella_test                 PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_error_error_system_error_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_addressof_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_test          PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_iterator_iterator_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_forward_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_reverse_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_include_order_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_align_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_carrier_lifecycle_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_random_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_swap_exchange_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_trivial_matrix_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_exception_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_optim_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_test                      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_utility_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_align_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS         [warn 10] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_tuple_tuple_utility_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_cxx14_compat_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_typeindex_typeindex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_utility_utility_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_cv_queries_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_index_of_contract_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_macro_matrix_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_ref_construct_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_smart_ptr_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_tuple_ref_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+RESULT pass=86 fail=0 total=86 warnings=181 elapsed=202.7s end=2026-12-03T07:30:10Z
+[2026-12-03T07:30:10Z] GROUP-END host=honor label=honor-gcc64-O1 opt=O1 rc=0
+[2026-12-03T07:30:10Z] GROUP-START host=honor label=honor-gcc64-O2 opt=O2 cxx=g++ flags= link_flags=
+== GROUP host=localhost label=honor-gcc64-O2 opt=O2 cxx=g++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O2 link_flags= TU=86 start=2026-12-03T07:30:10Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_cxx14_compat_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_futex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_gcc_source_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_seq_cst_api_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_std_diff_test         PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_sync_wide_test        PASS         [warn 3] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_alias_macros_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_narrow_overflow_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_ptr_arith_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_refcount_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_seq_cst_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_bitset_bitset_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_chrono_chrono_ratio_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_callable_cross_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_concurrency_gthread_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_condition_variable_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_future_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_mutex_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_shared_mutex_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_thread_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_array_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_deque_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_forward_list_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_overaligned_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_list_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_map_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multimap_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multiset_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_priority_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_set_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_stack_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_support_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_transparent_lookup_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_tree_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_map_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multimap_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multiset_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_set_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_vector_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_vector_insert_paths_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_cxx14_umbrella_test                 PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_error_error_system_error_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_addressof_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_test          PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_iterator_iterator_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_forward_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_reverse_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_include_order_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_align_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_carrier_lifecycle_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_random_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_swap_exchange_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_trivial_matrix_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_exception_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_optim_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_test                      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_utility_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_align_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_tuple_tuple_utility_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_cxx14_compat_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_typeindex_typeindex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_utility_utility_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_cv_queries_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_index_of_contract_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_macro_matrix_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_ref_construct_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_smart_ptr_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_tuple_ref_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+RESULT pass=86 fail=0 total=86 warnings=173 elapsed=114.5s end=2026-12-03T07:32:04Z
+[2026-12-03T07:32:04Z] GROUP-END host=honor label=honor-gcc64-O2 opt=O2 rc=0
+[2026-12-03T07:32:04Z] GROUP-START host=honor label=honor-gcc64-O3 opt=O3 cxx=g++ flags= link_flags=
+== GROUP host=localhost label=honor-gcc64-O3 opt=O3 cxx=g++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O3 link_flags= TU=86 start=2026-12-03T07:32:05Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_cxx14_compat_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_futex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_gcc_source_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_seq_cst_api_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_std_diff_test         PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_sync_wide_test        PASS         [warn 3] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_atomic_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_alias_macros_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_narrow_overflow_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_bug_atomic_ptr_arith_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_refcount_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_atomic_stress_atomic_seq_cst_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_bitset_bitset_test                  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_chrono_chrono_ratio_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_callable_cross_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_concurrency_gthread_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_condition_variable_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_future_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_mutex_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_shared_mutex_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_concurrency_thread_test             PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_array_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_deque_test      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_forward_list_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_overaligned_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_hashtable_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_list_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_map_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multimap_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_multiset_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_priority_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_set_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_stack_queue_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_support_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_transparent_lookup_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_tree_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_map_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multimap_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_multiset_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_unordered_set_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_container_vector_test     PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_container_vector_insert_paths_test  PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_cxx14_umbrella_test                 PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_error_error_system_error_test       PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_addressof_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_functional_functional_test          PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_iterator_iterator_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_forward_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_odr_reverse_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_allocator_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_memory_memory_include_order_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_align_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_carrier_lifecycle_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_random_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_swap_exchange_test    PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_bug_trivial_matrix_test   PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_exception_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_optim_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_test                      PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_move_move_utility_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_align_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_shared_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_smart_ptr_unique_ptr_test           PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_tuple_tuple_utility_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_cxx14_compat_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_type_traits_type_traits_test        PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_typeindex_typeindex_test            PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_utility_utility_test                PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_cv_queries_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_index_of_contract_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_macro_matrix_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_ref_construct_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_smart_ptr_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_bug_tuple_ref_test PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+  unit_variadic_variadic_test              PASS         [warn 2] x14/detail/platform/compiler/types.hpp:66:28: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+RESULT pass=86 fail=0 total=86 warnings=173 elapsed=108.3s end=2026-12-03T07:33:53Z
+[2026-12-03T07:33:53Z] GROUP-END host=honor label=honor-gcc64-O3 opt=O3 rc=0
+[2026-12-03T07:33:53Z] GROUP-START host=honor label=honor-clang64-Debug opt=Debug cxx=clang++ flags= link_flags=
+== GROUP host=localhost label=honor-clang64-Debug opt=Debug cxx=clang++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O0 -g link_flags= TU=86 start=2026-12-03T07:33:53Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS       
+  unit_atomic_atomic_cxx14_compat_test     PASS       
+  unit_atomic_atomic_futex_test            PASS       
+  unit_atomic_atomic_gcc_source_test       PASS       
+  unit_atomic_atomic_seq_cst_api_test      PASS       
+  unit_atomic_atomic_std_diff_test         PASS       
+  unit_atomic_atomic_sync_wide_test        PASS       
+  unit_atomic_atomic_test                  PASS       
+  unit_atomic_bug_atomic_alias_macros_test PASS       
+  unit_atomic_bug_atomic_narrow_overflow_test PASS       
+  unit_atomic_bug_atomic_ptr_arith_test    PASS       
+  unit_atomic_stress_atomic_refcount_test  PASS       
+  unit_atomic_stress_atomic_seq_cst_test   PASS       
+  unit_bitset_bitset_test                  PASS       
+  unit_chrono_chrono_ratio_test            PASS       
+  unit_concurrency_callable_cross_test     PASS       
+  unit_concurrency_concurrency_gthread_test PASS       
+  unit_concurrency_condition_variable_test PASS       
+  unit_concurrency_future_test             PASS       
+  unit_concurrency_mutex_test              PASS       
+  unit_concurrency_shared_mutex_test       PASS       
+  unit_concurrency_thread_test             PASS       
+  unit_container_container_allocator_construct_destroy_test PASS       
+  unit_container_container_array_test      PASS       
+  unit_container_container_deque_test      PASS       
+  unit_container_container_forward_list_test PASS       
+  unit_container_container_hashtable_overaligned_test PASS       
+  unit_container_container_hashtable_platform_abstraction_test PASS       
+  unit_container_container_hashtable_test  PASS       
+  unit_container_container_list_test       PASS       
+  unit_container_container_map_test        PASS       
+  unit_container_container_multimap_test   PASS       
+  unit_container_container_multiset_test   PASS       
+  unit_container_container_priority_queue_test PASS       
+  unit_container_container_set_test        PASS       
+  unit_container_container_stack_queue_test PASS       
+  unit_container_container_support_test    PASS       
+  unit_container_container_transparent_lookup_test PASS       
+  unit_container_container_tree_test       PASS       
+  unit_container_container_unordered_map_test PASS       
+  unit_container_container_unordered_multimap_test PASS       
+  unit_container_container_unordered_multiset_test PASS       
+  unit_container_container_unordered_set_test PASS       
+  unit_container_container_vector_test     PASS       
+  unit_container_vector_insert_paths_test  PASS       
+  unit_cxx14_umbrella_test                 PASS       
+  unit_error_error_system_error_test       PASS       
+  unit_functional_functional_addressof_test PASS       
+  unit_functional_functional_test          PASS       
+  unit_iterator_iterator_test              PASS       
+  unit_memory_memory_allocator_odr_forward_test PASS       
+  unit_memory_memory_allocator_odr_reverse_test PASS       
+  unit_memory_memory_allocator_test        PASS       
+  unit_memory_memory_include_order_test    PASS       
+  unit_move_move_align_test                PASS       
+  unit_move_move_bug_carrier_lifecycle_test PASS       
+  unit_move_move_bug_random_test           PASS       
+  unit_move_move_bug_swap_exchange_test    PASS       
+  unit_move_move_bug_trivial_matrix_test   PASS       
+  unit_move_move_exception_test            PASS       
+  unit_move_move_optim_test                PASS       
+  unit_move_move_test                      PASS       
+  unit_move_move_utility_test              PASS       
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS       
+  unit_smart_ptr_shared_ptr_bug_align_test PASS       
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS       
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS       
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS       
+  unit_smart_ptr_shared_ptr_test           PASS       
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS       
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS       
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS       
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS       
+  unit_smart_ptr_unique_ptr_test           PASS       
+  unit_tuple_tuple_utility_test            PASS       
+  unit_type_traits_type_traits_cxx14_compat_test PASS       
+  unit_type_traits_type_traits_test        PASS       
+  unit_typeindex_typeindex_test            PASS       
+  unit_utility_utility_test                PASS       
+  unit_variadic_variadic_bug_cv_queries_test PASS       
+  unit_variadic_variadic_bug_index_of_contract_test PASS       
+  unit_variadic_variadic_bug_macro_matrix_test PASS       
+  unit_variadic_variadic_bug_ref_construct_test PASS       
+  unit_variadic_variadic_bug_smart_ptr_test PASS       
+  unit_variadic_variadic_bug_tuple_ref_test PASS       
+  unit_variadic_variadic_test              PASS       
+RESULT pass=86 fail=0 total=86 warnings=0 elapsed=49.3s end=2026-12-03T07:34:42Z
+[2026-12-03T07:34:43Z] GROUP-END host=honor label=honor-clang64-Debug opt=Debug rc=0
+[2026-12-03T07:34:44Z] GROUP-START host=honor label=honor-clang64-O1 opt=O1 cxx=clang++ flags= link_flags=
+== GROUP host=localhost label=honor-clang64-O1 opt=O1 cxx=clang++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O1 link_flags= TU=86 start=2026-12-03T07:34:44Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS       
+  unit_atomic_atomic_cxx14_compat_test     PASS       
+  unit_atomic_atomic_futex_test            PASS       
+  unit_atomic_atomic_gcc_source_test       PASS       
+  unit_atomic_atomic_seq_cst_api_test      PASS       
+  unit_atomic_atomic_std_diff_test         PASS       
+  unit_atomic_atomic_sync_wide_test        PASS       
+  unit_atomic_atomic_test                  PASS       
+  unit_atomic_bug_atomic_alias_macros_test PASS       
+  unit_atomic_bug_atomic_narrow_overflow_test PASS       
+  unit_atomic_bug_atomic_ptr_arith_test    PASS       
+  unit_atomic_stress_atomic_refcount_test  PASS       
+  unit_atomic_stress_atomic_seq_cst_test   PASS       
+  unit_bitset_bitset_test                  PASS       
+  unit_chrono_chrono_ratio_test            PASS       
+  unit_concurrency_callable_cross_test     PASS       
+  unit_concurrency_concurrency_gthread_test PASS       
+  unit_concurrency_condition_variable_test PASS       
+  unit_concurrency_future_test             PASS       
+  unit_concurrency_mutex_test              PASS       
+  unit_concurrency_shared_mutex_test       PASS       
+  unit_concurrency_thread_test             PASS       
+  unit_container_container_allocator_construct_destroy_test PASS       
+  unit_container_container_array_test      PASS       
+  unit_container_container_deque_test      PASS       
+  unit_container_container_forward_list_test PASS       
+  unit_container_container_hashtable_overaligned_test PASS       
+  unit_container_container_hashtable_platform_abstraction_test PASS       
+  unit_container_container_hashtable_test  PASS       
+  unit_container_container_list_test       PASS       
+  unit_container_container_map_test        PASS       
+  unit_container_container_multimap_test   PASS       
+  unit_container_container_multiset_test   PASS       
+  unit_container_container_priority_queue_test PASS       
+  unit_container_container_set_test        PASS       
+  unit_container_container_stack_queue_test PASS       
+  unit_container_container_support_test    PASS       
+  unit_container_container_transparent_lookup_test PASS       
+  unit_container_container_tree_test       PASS       
+  unit_container_container_unordered_map_test PASS       
+  unit_container_container_unordered_multimap_test PASS       
+  unit_container_container_unordered_multiset_test PASS       
+  unit_container_container_unordered_set_test PASS       
+  unit_container_container_vector_test     PASS       
+  unit_container_vector_insert_paths_test  PASS       
+  unit_cxx14_umbrella_test                 PASS       
+  unit_error_error_system_error_test       PASS       
+  unit_functional_functional_addressof_test PASS       
+  unit_functional_functional_test          PASS       
+  unit_iterator_iterator_test              PASS       
+  unit_memory_memory_allocator_odr_forward_test PASS       
+  unit_memory_memory_allocator_odr_reverse_test PASS       
+  unit_memory_memory_allocator_test        PASS       
+  unit_memory_memory_include_order_test    PASS       
+  unit_move_move_align_test                PASS       
+  unit_move_move_bug_carrier_lifecycle_test PASS       
+  unit_move_move_bug_random_test           PASS       
+  unit_move_move_bug_swap_exchange_test    PASS       
+  unit_move_move_bug_trivial_matrix_test   PASS       
+  unit_move_move_exception_test            PASS       
+  unit_move_move_optim_test                PASS       
+  unit_move_move_test                      PASS       
+  unit_move_move_utility_test              PASS       
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS       
+  unit_smart_ptr_shared_ptr_bug_align_test PASS       
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS       
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS       
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS       
+  unit_smart_ptr_shared_ptr_test           PASS       
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS       
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS       
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS       
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS       
+  unit_smart_ptr_unique_ptr_test           PASS       
+  unit_tuple_tuple_utility_test            PASS       
+  unit_type_traits_type_traits_cxx14_compat_test PASS       
+  unit_type_traits_type_traits_test        PASS       
+  unit_typeindex_typeindex_test            PASS       
+  unit_utility_utility_test                PASS       
+  unit_variadic_variadic_bug_cv_queries_test PASS       
+  unit_variadic_variadic_bug_index_of_contract_test PASS       
+  unit_variadic_variadic_bug_macro_matrix_test PASS       
+  unit_variadic_variadic_bug_ref_construct_test PASS       
+  unit_variadic_variadic_bug_smart_ptr_test PASS       
+  unit_variadic_variadic_bug_tuple_ref_test PASS       
+  unit_variadic_variadic_test              PASS       
+RESULT pass=86 fail=0 total=86 warnings=0 elapsed=57.0s end=2026-12-03T07:35:41Z
+[2026-12-03T07:35:41Z] GROUP-END host=honor label=honor-clang64-O1 opt=O1 rc=0
+[2026-12-03T07:35:41Z] GROUP-START host=honor label=honor-clang64-O2 opt=O2 cxx=clang++ flags= link_flags=
+== GROUP host=localhost label=honor-clang64-O2 opt=O2 cxx=clang++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O2 link_flags= TU=86 start=2026-12-03T07:35:41Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS       
+  unit_atomic_atomic_cxx14_compat_test     PASS       
+  unit_atomic_atomic_futex_test            PASS       
+  unit_atomic_atomic_gcc_source_test       PASS       
+  unit_atomic_atomic_seq_cst_api_test      PASS       
+  unit_atomic_atomic_std_diff_test         PASS       
+  unit_atomic_atomic_sync_wide_test        PASS       
+  unit_atomic_atomic_test                  PASS       
+  unit_atomic_bug_atomic_alias_macros_test PASS       
+  unit_atomic_bug_atomic_narrow_overflow_test PASS       
+  unit_atomic_bug_atomic_ptr_arith_test    PASS       
+  unit_atomic_stress_atomic_refcount_test  PASS       
+  unit_atomic_stress_atomic_seq_cst_test   PASS       
+  unit_bitset_bitset_test                  PASS       
+  unit_chrono_chrono_ratio_test            PASS       
+  unit_concurrency_callable_cross_test     PASS       
+  unit_concurrency_concurrency_gthread_test PASS       
+  unit_concurrency_condition_variable_test PASS       
+  unit_concurrency_future_test             PASS       
+  unit_concurrency_mutex_test              PASS       
+  unit_concurrency_shared_mutex_test       PASS       
+  unit_concurrency_thread_test             PASS       
+  unit_container_container_allocator_construct_destroy_test PASS       
+  unit_container_container_array_test      PASS       
+  unit_container_container_deque_test      PASS       
+  unit_container_container_forward_list_test PASS       
+  unit_container_container_hashtable_overaligned_test PASS       
+  unit_container_container_hashtable_platform_abstraction_test PASS       
+  unit_container_container_hashtable_test  PASS       
+  unit_container_container_list_test       PASS       
+  unit_container_container_map_test        PASS       
+  unit_container_container_multimap_test   PASS       
+  unit_container_container_multiset_test   PASS       
+  unit_container_container_priority_queue_test PASS       
+  unit_container_container_set_test        PASS       
+  unit_container_container_stack_queue_test PASS       
+  unit_container_container_support_test    PASS       
+  unit_container_container_transparent_lookup_test PASS       
+  unit_container_container_tree_test       PASS       
+  unit_container_container_unordered_map_test PASS       
+  unit_container_container_unordered_multimap_test PASS       
+  unit_container_container_unordered_multiset_test PASS       
+  unit_container_container_unordered_set_test PASS       
+  unit_container_container_vector_test     PASS       
+  unit_container_vector_insert_paths_test  PASS       
+  unit_cxx14_umbrella_test                 PASS       
+  unit_error_error_system_error_test       PASS       
+  unit_functional_functional_addressof_test PASS       
+  unit_functional_functional_test          PASS       
+  unit_iterator_iterator_test              PASS       
+  unit_memory_memory_allocator_odr_forward_test PASS       
+  unit_memory_memory_allocator_odr_reverse_test PASS       
+  unit_memory_memory_allocator_test        PASS       
+  unit_memory_memory_include_order_test    PASS       
+  unit_move_move_align_test                PASS       
+  unit_move_move_bug_carrier_lifecycle_test PASS       
+  unit_move_move_bug_random_test           PASS       
+  unit_move_move_bug_swap_exchange_test    PASS       
+  unit_move_move_bug_trivial_matrix_test   PASS       
+  unit_move_move_exception_test            PASS       
+  unit_move_move_optim_test                PASS       
+  unit_move_move_test                      PASS       
+  unit_move_move_utility_test              PASS       
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS       
+  unit_smart_ptr_shared_ptr_bug_align_test PASS       
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS       
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS       
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS       
+  unit_smart_ptr_shared_ptr_test           PASS       
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS       
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS       
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS       
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS       
+  unit_smart_ptr_unique_ptr_test           PASS       
+  unit_tuple_tuple_utility_test            PASS       
+  unit_type_traits_type_traits_cxx14_compat_test PASS       
+  unit_type_traits_type_traits_test        PASS       
+  unit_typeindex_typeindex_test            PASS       
+  unit_utility_utility_test                PASS       
+  unit_variadic_variadic_bug_cv_queries_test PASS       
+  unit_variadic_variadic_bug_index_of_contract_test PASS       
+  unit_variadic_variadic_bug_macro_matrix_test PASS       
+  unit_variadic_variadic_bug_ref_construct_test PASS       
+  unit_variadic_variadic_bug_smart_ptr_test PASS       
+  unit_variadic_variadic_bug_tuple_ref_test PASS       
+  unit_variadic_variadic_test              PASS       
+RESULT pass=86 fail=0 total=86 warnings=0 elapsed=125.5s end=2026-12-03T07:37:47Z
+[2026-12-03T07:37:47Z] GROUP-END host=honor label=honor-clang64-O2 opt=O2 rc=0
+[2026-12-03T07:37:47Z] GROUP-START host=honor label=honor-clang64-O3 opt=O3 cxx=clang++ flags= link_flags=
+== GROUP host=localhost label=honor-clang64-O3 opt=O3 cxx=clang++ flags=-std=c++98 -pthread -Wall -Wextra -pedantic -O3 link_flags= TU=86 start=2026-12-03T07:37:47Z
+NOTE: --jobs=4 被忽略：本运行器始终单进程串行（编译与测试均不并发）
+  unit_algorithm_algorithm_test            PASS       
+  unit_atomic_atomic_cxx14_compat_test     PASS       
+  unit_atomic_atomic_futex_test            PASS       
+  unit_atomic_atomic_gcc_source_test       PASS       
+  unit_atomic_atomic_seq_cst_api_test      PASS       
+  unit_atomic_atomic_std_diff_test         PASS       
+  unit_atomic_atomic_sync_wide_test        PASS       
+  unit_atomic_atomic_test                  PASS       
+  unit_atomic_bug_atomic_alias_macros_test PASS       
+  unit_atomic_bug_atomic_narrow_overflow_test PASS       
+  unit_atomic_bug_atomic_ptr_arith_test    PASS       
+  unit_atomic_stress_atomic_refcount_test  PASS       
+  unit_atomic_stress_atomic_seq_cst_test   PASS       
+  unit_bitset_bitset_test                  PASS       
+  unit_chrono_chrono_ratio_test            PASS       
+  unit_concurrency_callable_cross_test     PASS       
+  unit_concurrency_concurrency_gthread_test PASS       
+  unit_concurrency_condition_variable_test PASS       
+  unit_concurrency_future_test             PASS       
+  unit_concurrency_mutex_test              PASS       
+  unit_concurrency_shared_mutex_test       PASS       
+  unit_concurrency_thread_test             PASS       
+  unit_container_container_allocator_construct_destroy_test PASS       
+  unit_container_container_array_test      PASS       
+  unit_container_container_deque_test      PASS       
+  unit_container_container_forward_list_test PASS       
+  unit_container_container_hashtable_overaligned_test PASS       
+  unit_container_container_hashtable_platform_abstraction_test PASS       
+  unit_container_container_hashtable_test  PASS       
+  unit_container_container_list_test       PASS       
+  unit_container_container_map_test        PASS       
+  unit_container_container_multimap_test   PASS       
+  unit_container_container_multiset_test   PASS       
+  unit_container_container_priority_queue_test PASS       
+  unit_container_container_set_test        PASS       
+  unit_container_container_stack_queue_test PASS       
+  unit_container_container_support_test    PASS       
+  unit_container_container_transparent_lookup_test PASS       
+  unit_container_container_tree_test       PASS       
+  unit_container_container_unordered_map_test PASS       
+  unit_container_container_unordered_multimap_test PASS       
+  unit_container_container_unordered_multiset_test PASS       
+  unit_container_container_unordered_set_test PASS       
+  unit_container_container_vector_test     PASS       
+  unit_container_vector_insert_paths_test  PASS       
+  unit_cxx14_umbrella_test                 PASS       
+  unit_error_error_system_error_test       PASS       
+  unit_functional_functional_addressof_test PASS       
+  unit_functional_functional_test          PASS       
+  unit_iterator_iterator_test              PASS       
+  unit_memory_memory_allocator_odr_forward_test PASS       
+  unit_memory_memory_allocator_odr_reverse_test PASS       
+  unit_memory_memory_allocator_test        PASS       
+  unit_memory_memory_include_order_test    PASS       
+  unit_move_move_align_test                PASS       
+  unit_move_move_bug_carrier_lifecycle_test PASS       
+  unit_move_move_bug_random_test           PASS       
+  unit_move_move_bug_swap_exchange_test    PASS       
+  unit_move_move_bug_trivial_matrix_test   PASS       
+  unit_move_move_exception_test            PASS       
+  unit_move_move_optim_test                PASS       
+  unit_move_move_test                      PASS       
+  unit_move_move_utility_test              PASS       
+  unit_smart_ptr_shared_ptr_allocator_construct_destroy_test PASS       
+  unit_smart_ptr_shared_ptr_bug_align_test PASS       
+  unit_smart_ptr_shared_ptr_bug_ref_deleter_test PASS       
+  unit_smart_ptr_shared_ptr_bug_void_raw_test PASS       
+  unit_smart_ptr_shared_ptr_platform_abstraction_test PASS       
+  unit_smart_ptr_shared_ptr_test           PASS       
+  unit_smart_ptr_unique_ptr_bug_exception_safety_test PASS       
+  unit_smart_ptr_unique_ptr_bug_fancy_pointer_test PASS       
+  unit_smart_ptr_unique_ptr_bug_gcc_adapted_test PASS       
+  unit_smart_ptr_unique_ptr_layout_boundary_test PASS       
+  unit_smart_ptr_unique_ptr_test           PASS       
+  unit_tuple_tuple_utility_test            PASS       
+  unit_type_traits_type_traits_cxx14_compat_test PASS       
+  unit_type_traits_type_traits_test        PASS       
+  unit_typeindex_typeindex_test            PASS       
+  unit_utility_utility_test                PASS       
+  unit_variadic_variadic_bug_cv_queries_test PASS       
+  unit_variadic_variadic_bug_index_of_contract_test PASS       
+  unit_variadic_variadic_bug_macro_matrix_test PASS       
+  unit_variadic_variadic_bug_ref_construct_test PASS       
+  unit_variadic_variadic_bug_smart_ptr_test PASS       
+  unit_variadic_variadic_bug_tuple_ref_test PASS       
+  unit_variadic_variadic_test              PASS       
+RESULT pass=86 fail=0 total=86 warnings=0 elapsed=348.2s end=2026-12-03T07:43:35Z
+[2026-12-03T07:43:35Z] GROUP-END host=honor label=honor-clang64-O3 opt=O3 rc=0
+[2026-12-03T07:43:35Z] HOST-DONE host=honor combos=8 fail=0
+[2026-12-03T07:43:35Z] LOCK-RELEASE host=honor lock=/home/honor/cxx14-matrix-work-j4b.honor.lock

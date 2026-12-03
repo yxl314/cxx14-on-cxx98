@@ -1,0 +1,9 @@
+host	label	opt	pass	fail	total	warnings	elapsed	status
+honor	gcc64	Debug	86	0	86	173	128.2	PASS
+honor	gcc64	O1	86	0	86	181	202.7	PASS
+honor	gcc64	O2	86	0	86	173	114.5	PASS
+honor	gcc64	O3	86	0	86	173	108.3	PASS
+honor	clang64	Debug	86	0	86	0	49.3	PASS
+honor	clang64	O1	86	0	86	0	57.0	PASS
+honor	clang64	O2	86	0	86	0	125.5	PASS
+honor	clang64	O3	86	0	86	0	348.2	PASS

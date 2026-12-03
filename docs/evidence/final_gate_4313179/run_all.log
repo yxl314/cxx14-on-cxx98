@@ -1,0 +1,166 @@
+========================================================================
+零容忍门禁统一运行器（run_all.py）
+  模式：gate（真实扫描）
+  仓库根：/home/wpx/桌面/tmp/platform-team/r106
+  src：/home/wpx/桌面/tmp/platform-team/r106/src
+  解释器：/usr/bin/python3
+  门禁：9 项（固定 9 + 自动纳入 0）
+  自动纳入门禁：无
+  说明：固定门禁 9 项（缺失即 FAIL）+ 自动纳入 0 项；本运行器不接受任何放行参数，也不把未自检门禁当 PASS
+
+------------------------------------------------------------------------
+[1/9] platform_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/platform_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106/src --gate
+  状态：PASS  （违规 0）  rc=0  耗时 0.19s
+  --- 门禁真实输出 ---
+  == platform_guard：/home/wpx/桌面/tmp/platform-team/r106/src/include（零白名单）
+     扫描 163 个头文件（cxx14/**/*.hpp）
+     违规合计 0 处
+  R1 原始平台宏                                             PASS
+  R2 平台系统头                                             PASS
+  R3 裸属性                                               PASS
+  R4 内联汇编                                              PASS
+  R5 CXX14_PLATFORM_*/CXX14_HAS_* 能力分支                 PASS
+  平台层分层约束（detect/select/platform.hpp 不得越界）             PASS
+  
+  小结：6 项，FAIL 0 项（A 真实违规 0 项、C 客观未验证 0 项、B 已按 owner 规则收口 0 项）
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[2/9] layer_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/layer_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106/src --gate
+  状态：PASS  （违规 0，悬空 0）  rc=0  耗时 0.07s
+  --- 门禁真实输出 ---
+  == layer_guard：include 层叠方向（零白名单）
+     规则：/home/wpx/桌面/tmp/platform-team/r106/config/layer_rules.json
+     扫描头文件：163，include 边：573，违规命中：0，悬空 include：0
+     owner 路径内部委派（规则允许，非白名单）：7
+  
+  小结：PASS（头文件 163，违规 0，悬空 0）
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[3/9] api_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/api_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106/src --gate
+  状态：FAIL  （违规 0，未覆盖平台 1）  rc=1  耗时 4.81s
+  原因：门禁失败 rc=1；未覆盖平台规则 1（必须 FAIL）
+  --- 门禁真实输出 ---
+  == api_guard：底层 API 调用层（Clang AST/clang-query，零白名单）
+     规则：/home/wpx/桌面/tmp/platform-team/r106/config/api_rules.json
+     门禁平台：posix（规则 platforms 未覆盖即 FAIL）
+     probe TU 模式：umbrella
+     规则数：8，命中总数：88，路径所有权内：88，违规：0，未覆盖平台规则：1
+  
+     规则明细：
+       os_clock_direct          命中 3   违规 0   owner=cxx14/detail/platform/os/  gettimeofday / clock_gettime / nanosleep
+       abi_cxa_direct           命中 1   违规 0   owner=cxx14/detail/platform/abi/  __cxa_* / __cxxabiv1::*
+       backend_clock_direct     命中 5   违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/concurrency_backend.hpp,cxx14/detail/atomic/atomic_futex.hpp,cxx14/chrono/chrono.hpp  now_wall_ns / now_monotonic_ns / now_realtime_ns
+       std_addressof_direct     命中 0   违规 0   owner=cxx14/detail/ext_shim.hpp,cxx14/detail/container/memory.hpp  std::__addressof / std::__allocate_guarded
+       pthread_direct           命中 32  违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/concurrency_backend.hpp,cxx14/detail/concurrency/gthread.hpp  pthread_*
+       gthread_direct           命中 45  违规 0   owner=cxx14/detail/platform/os/,cxx14/detail/concurrency/gthread.hpp  __gthread_*
+       raw_builtin_abort        命中 2   违规 0   owner=cxx14/detail/platform/compiler/builtins.hpp  __builtin_abort
+       win32_time_api           命中 0   违规 0   owner=cxx14/detail/platform/os/win32/  Sleep / QueryPerformanceCounter / GetSystemTimeAsFileTime
+  
+     未覆盖平台规则（当前平台 AST 看不到，必须由对应平台 job 覆盖，本平台判 FAIL）：
+       win32_time_api（platforms=['windows']）
+  
+  小结：FAIL（违规 0，未覆盖平台规则 1）
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[4/9] cpd_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/cpd_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106/src --gate
+  状态：PASS  （actionable 0，克隆组 783）  rc=0  耗时 1.19s
+  --- 门禁真实输出 ---
+  == cpd_guard：CPD 重复实现审计（零白名单）
+     CPD 口径：min-tokens=100 ignore_identifiers=True ignore_literals=True
+     克隆组总数：783
+  
+     结构性排除（代码内分类，不是可配置白名单）：
+       container_wrapper  100   C++98 标准容器包装族（map/multimap、set/multiset、unordered_*、queue/stack 等）：标准库要求的必要重复，不合并公共类型
+       same_file_arity    682   同一文件内的模板/arity 展开（function/bind/tuple/future/mutex 等）：非跨文件重复，合并会破坏 arity 展开的可读性
+       arity_family       1     arity 展开族文件之间的重复（function/tuple/future/mutex/thread/variadic 等），属于同一套展开框架
+       小计：排除 783 组，actionable 0 组
+  
+     actionable 克隆（跨文件、非容器/非 arity；存在即 FAIL）：
+       （无）
+  
+  小结：PASS（克隆组 783，actionable 0）
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[5/9] module_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/guards/module_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106 --gate
+  状态：PASS  （违规 0）  rc=0  耗时 0.06s
+  --- 门禁真实输出 ---
+  MODULE-GUARD repo=/home/wpx/桌面/tmp/platform-team/r106 headers=163 includes=376
+  SUMMARY violations=0 cross_module_detail=0 platform_detail=0 cross_module_public_fine=0 unowned_detail=0 unregistered_include=0 unowned_detail_owner=0 unregistered_header=0 missing_module_aggregate=0 module_cycle=0
+  SUMMARY facade_allowed=26 own_includes=216 other_main_includes=134
+  GATE PASS: 0 violation(s)
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[6/9] raw_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/guards/raw_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106 --gate
+  状态：PASS  （违规 0）  rc=0  耗时 0.31s
+  --- 门禁真实输出 ---
+  RAW-GUARD repo=/home/wpx/桌面/tmp/platform-team/r106 headers=163 lines=69208
+  SUMMARY violations=0 atomic_builtin=0 abi_symbol=0 platform_macro=0 attribute=0 inline_asm=0 os_header=0 os_api=0 backend_glue=0 reserved_name=0
+  GATE PASS: 0 raw violation(s)
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[7/9] module_api_guard
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/guards/module_api_guard.py --repo /home/wpx/桌面/tmp/platform-team/r106 --gate
+  状态：PASS  （违规 0）  rc=0  耗时 1.25s
+  --- 门禁真实输出 ---
+  MODULE-API-GUARD repo=/home/wpx/桌面/tmp/platform-team/r106 headers=58 ast=clang-query
+  AST-NOTE: clang-query rc=0
+  AST-NOTE: clang-query rc=0
+  AST-NOTE: AST using=True signatures=True
+  SUMMARY violations=0 foreign_module_detail_ref=0 platform_detail_ref=0 unowned_detail_ref=0 using_namespace_leak=0 using_detail_leak=0 public_signature_foreign_detail=0
+  SUMMARY headers=58 own_detail_refs=977 support_refs=91 platform_internal_refs=11 using_detail_refs=88 using_namespace_refs=1
+  GATE PASS: 0 violation(s)
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[8/9] config_check
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/guards/config_check.py --repo /home/wpx/桌面/tmp/platform-team/r106 --gate
+  状态：PASS  （不一致 0，检查项 1663）  rc=0  耗时 0.37s
+  --- 门禁真实输出 ---
+  [config_check] PASS：1663 项检查；18 模块 / 163 头；跨模块 detail=0、platform detail=48、无主 detail=0（platform/基础=48）、own detail=116、raw 穿透=0 条/0 处；存量测试/兼容债务=5 条（必修；放行机制已全部拆除）
+  --- 输出结束 ---
+
+------------------------------------------------------------------------
+[9/9] check_layout
+  命令：python3 /home/wpx/桌面/tmp/platform-team/r106/src/tools/check_layout.py --repo /home/wpx/桌面/tmp/platform-team/r106/src
+  状态：PASS  （违规 0）  rc=0  耗时 0.21s
+  --- 门禁真实输出 ---
+  布局守卫：/home/wpx/桌面/tmp/platform-team/r106/src/include/cxx14
+  
+    L1  2 个顶层文件 / 18 个目录
+    L2  17 个模块聚合头
+    L3  18 个聚合入口
+    L4  63 个细头
+    L5  81 个 detail 实现头
+    L6  354 个消费者文件
+    L7  163 个头文件
+  
+  布局合规：伞头 → 模块聚合头 → 细头/detail 的两级公开面保持完整。
+  --- 输出结束 ---
+
+========================================================================
+门禁汇总（零容忍；任一 FAIL/未覆盖/缺工具 => 总 rc=1）
+  门禁                     状态    违规统计                   原因
+  platform_guard         PASS  违规 0                   
+  layer_guard            PASS  违规 0，悬空 0              
+  api_guard              FAIL  违规 0，未覆盖平台 1           门禁失败 rc=1；未覆盖平台规则 1（必须 FAIL）
+  cpd_guard              PASS  actionable 0，克隆组 783   
+  module_guard           PASS  违规 0                   
+  raw_guard              PASS  违规 0                   
+  module_api_guard       PASS  违规 0                   
+  config_check           PASS  不一致 0，检查项 1663         
+  check_layout           PASS  违规 0                   
+  说明：固定门禁 9 项（缺失即 FAIL）+ 自动纳入 0 项；本运行器不接受任何放行参数，也不把未自检门禁当 PASS
+  合计：PASS 8 / FAIL 1；已解析违规合计 0；未覆盖平台规则合计 1
+  结论：FAIL

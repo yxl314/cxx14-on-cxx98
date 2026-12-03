@@ -257,3 +257,11 @@ CXX14_LIBCXX_ROOT=/home/wpx/桌面/tmp/r113-deps/libcxx CXX14_MINGW_GXX=/home/wp
   （逐设备 summary/EXIT/JSON/串行证据路径、真实 pass 数字、进行中/待补项；未完成不写 PASS）；
 - 对应闭环报告草稿：`docs/底层穿透与重复造轮子收敛报告.md`（最终矩阵版·收尾中）。
 >>>>>>> bc06352 (文档：更新最终收敛报告与矩阵进度快照)
+
+## 最终 main 门禁复跑与矩阵最终摘要（task-26 收尾）
+
+- [`final_gate_4313179.md`](final_gate_4313179.md)：最终 main `4313179` 的 `run_all.py` +
+  `--selftest` + Windows `api_guard` wrapper 真实复跑结果（rc/日志/零容忍口径）。
+- [`final_gate_4313179/`](final_gate_4313179/)：上述门禁原始 stdout/stderr/JSON 日志。
+- [`final_matrix_final_summaries/`](final_matrix_final_summaries/)：全设备最终矩阵
+  summary.tsv/EXIT/serial.log（honor 含 honor.log）的仓库内副本，供任务产出目录清理后复核。
