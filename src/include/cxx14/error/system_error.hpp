@@ -544,15 +544,21 @@ class _System_error_category : public error_category
   virtual bool
   equivalent(int __i, const error_condition &__cond) const throw()
   {
-    return default_error_condition(__i) == __cond
-      || error_category::equivalent(__i, __cond);
+    /* [syserr.errcat.virtuals]/8：system_category 把 errno 值先经
+     * default_error_condition 转成 generic 条件再比较；不再 OR 基类默认
+     * 实现（基类默认会把 system 条件的 error_condition 也判等，与 std 不符）。 */
+    return default_error_condition(__i) == __cond;
   }
 
   virtual bool
   equivalent(const error_code &__code, int __i) const throw()
   {
-    return default_error_condition(__i) == __code
-      || error_category::equivalent(__code, __i);
+    /* [syserr.errcat.virtuals]/7 默认行为：类别必须相同且值相等。
+     * 修复 BUG-ERROR-009：原实现多了 `default_error_condition(__i) == __code`
+     * 操作数，导致 system_category().equivalent(error_code(ENOENT, generic),
+     * ENOENT) 返回 true（std C++14 为 false）—— 这是把 code↔condition 的
+     * 等价方向搞混了。 */
+    return *this == __code.category() && __code.value() == __i;
   }
 };
 
