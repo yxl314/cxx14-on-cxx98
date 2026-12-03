@@ -387,6 +387,111 @@ using std::size_t;
   // <cxx14/detail/memory/default_delete.hpp>（唯一实现源），
   // 本头只沿用其 cxx14 顶层 using 实体，保证与 <memory> 任意顺序。
 
+  namespace unique_ptr_detail
+  {
+  // D11 收敛：主模板/数组特化共用的存储操作 helper。
+  //
+  // 只对 __tuple_type（pointer + deleter）做读写，本身不含任何数据成员，
+  // 两个特化的 _M_t 成员类型/顺序/大小均不变（布局、sizeof、对齐与收敛前
+  // 逐字一致）；成员函数体收敛为对 helper 的一次调用。
+  template<typename _Pointer, typename _Dp>
+    struct _Unique_ptr_ops
+    {
+      typedef _Pointer pointer;
+      typedef typename _Tuple_equiv<pointer, _Dp>::type __tuple_type;
+      typedef typename add_lvalue_reference<_Dp>::type deleter_ref;
+      typedef typename _Const_deleter_ref<_Dp>::type const_deleter_ref;
+
+      static pointer
+      get(const __tuple_type& __t)
+      { return cxx14::get<0>(__t); }
+
+      static deleter_ref
+      get_deleter(__tuple_type& __t)
+      { return cxx14::get<1>(__t); }
+
+      static const_deleter_ref
+      get_deleter(const __tuple_type& __t)
+      { return cxx14::get<1>(__t); }
+
+      static pointer
+      release(__tuple_type& __t)
+      {
+	pointer __p = cxx14::get<0>(__t);
+	cxx14::get<0>(__t) = pointer();
+	return __p;
+      }
+
+      // 析构：非空则调用删除器，随后置空。空值判定用 pointer()：pointer 可以
+      // 是类类型（花式指针），C++98 侧 nullptr 替身（_Nullptr_obj）无法转换到
+      // 类类型，只能与 pointer() 比较。
+      static void
+      destroy(__tuple_type& __t)
+      {
+	pointer& __ptr = cxx14::get<0>(__t);
+	if (__ptr != pointer())
+	  cxx14::get<1>(__t)(__ptr);
+	__ptr = pointer();
+      }
+
+      // reset(pointer)：先交换再删除；删除器抛出时新指针已在对象里（与 GCC
+      // 原文同序，调用方 reset 的异常语义不变）。
+      static void
+      reset(__tuple_type& __t, pointer __p)
+      {
+	using std::swap;
+	swap(cxx14::get<0>(__t), __p);
+	if (__p != pointer())
+	  cxx14::get<1>(__t)(__p);
+      }
+
+      static void
+      swap_storage(__tuple_type& __a, __tuple_type& __b)
+      {
+	using std::swap;
+	swap(__a, __b);
+      }
+
+      // 同类型移动构造：删除器已由调用方拷贝构造，这里只搬运指针并置空源。
+      static void
+      move_from(__tuple_type& __t, __tuple_type& __u)
+      {
+	cxx14::get<0>(__t) = cxx14::get<0>(__u);
+	cxx14::get<0>(__u) = pointer();
+      }
+
+      // 异类型（转换）构造：接管 __src 的指针并置空源。
+      template<typename _Other>
+	static void
+	adopt(__tuple_type& __t, _Other& __src)
+	{
+	  cxx14::get<0>(__t) = __src.get();
+	  __src.release();
+	}
+
+      // 异类型（转换）赋值：reset(release(src)) + 删除器转换/赋值。
+      template<typename _Other>
+	static void
+	adopt_from(__tuple_type& __t, _Other& __src)
+	{
+	  reset(__t, __src.release());
+	  cxx14::get<1>(__t) = __src.get_deleter();
+	}
+
+      // 同类型移动赋值：reset(release(src)) + 删除器赋值。
+      static void
+      assign_from(__tuple_type& __t, __tuple_type& __u)
+      {
+	reset(__t, release(__u));
+	cxx14::get<1>(__t) = cxx14::get<1>(__u);
+      }
+
+      static bool
+      is_nonnull(const __tuple_type& __t)
+      { return cxx14::get<0>(__t) == pointer() ? false : true; }
+    };
+  } // namespace unique_ptr_detail
+
   /// 20.7.1.2 unique_ptr for single objects.
   template <typename _Tp, typename _Dp = default_delete<_Tp> >
     class unique_ptr
@@ -408,6 +513,8 @@ using std::size_t;
 
       typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
+      // D11 收敛：主/数组特化共用的存储操作 helper（无数据成员）。
+      typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
     public:
       typedef typename _Pointer::type   pointer;
@@ -491,8 +598,7 @@ using std::size_t;
       unique_ptr(const cxx14::tag<unique_ptr>& __u)
       : _M_t(pointer(), __u.get().get_deleter())
       {
-	cxx14::get<0>(_M_t) = __u.get().get();
-	cxx14::get<0>(__u.get()._M_t) = pointer();
+	_Ops::move_from(_M_t, __u.get()._M_t);
       }
 
       /** @brief Converting constructor from another type
@@ -513,20 +619,14 @@ using std::size_t;
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  // 同移动构造：删除器（转换/拷贝）先于取指针求值，抛出时源对象未动。
-	  cxx14::get<0>(_M_t) = __u.get().get();
-	  __u.get().release();
+	  _Ops::adopt(_M_t, __u.get());
 	}
 
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
-	pointer& __ptr = cxx14::get<0>(_M_t);
-	// 空值判定用 pointer()：pointer 可以是类类型（花式指针），C++98 侧
-	// nullptr 替身（_Nullptr_obj）无法转换到类类型，只能与 pointer() 比较。
-	if (__ptr != pointer())
-	  get_deleter()(__ptr);
-	__ptr = pointer();
+	_Ops::destroy(_M_t);
       }
 
       // Assignment.
@@ -540,8 +640,7 @@ using std::size_t;
       unique_ptr&
       operator=(const cxx14::tag<unique_ptr>& __u)
       {
-	reset(__u.get().release());
-	get_deleter() = __u.get().get_deleter();
+	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
       }
 
@@ -560,8 +659,7 @@ using std::size_t;
           unique_ptr&>::type
 	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
 	{
-	reset(__u.get().release());
-	get_deleter() = __u.get().get_deleter();
+	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
@@ -594,17 +692,17 @@ using std::size_t;
       /// Return the stored pointer.
       pointer
       get() const
-      { return cxx14::get<0>(_M_t); }
+      { return _Ops::get(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename add_lvalue_reference<deleter_type>::type
       get_deleter()
-      { return cxx14::get<1>(_M_t); }
+      { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
-      { return cxx14::get<1>(_M_t); }
+      { return _Ops::get_deleter(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：改用安全布尔惯用法（成员函数指针）。
@@ -618,11 +716,7 @@ using std::size_t;
       /// Release ownership of any stored pointer.
       pointer
       release()
-      {
-	pointer __p = get();
-	cxx14::get<0>(_M_t) = pointer();
-	return __p;
-      }
+      { return _Ops::release(_M_t); }
 
       /** @brief Replace the stored pointer.
        *
@@ -632,26 +726,18 @@ using std::size_t;
        */
       void
       reset(pointer __p = pointer())
-      {
-	using std::swap;
-	swap(cxx14::get<0>(_M_t), __p);
-	if (__p != pointer())
-	  get_deleter()(__p);
-      }
+      { _Ops::reset(_M_t, __p); }
 
       /// Exchange the pointer and deleter with another object.
       void
       swap(unique_ptr& __u)
-      {
-	using std::swap;
-	swap(_M_t, __u._M_t);
-      }
+      { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
       /// 安全布尔用：保留 GCC 原 operator bool 的判定表达式（逐字）。
       bool
       _M_bool() const
-      { return get() == pointer() ? false : true; }
+      { return _Ops::is_nonnull(_M_t); }
 
       void
       _M_bool_dummy() const { }
@@ -685,6 +771,8 @@ using std::size_t;
 
       typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
+      // D11 收敛：主/数组特化共用的存储操作 helper（无数据成员）。
+      typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
       template<typename _Up>
 	struct __rm_cv
@@ -823,8 +911,7 @@ using std::size_t;
       unique_ptr(const cxx14::tag<unique_ptr>& __u)
       : _M_t(pointer(), __u.get().get_deleter())
       {
-	cxx14::get<0>(_M_t) = __u.get().get();
-	cxx14::get<0>(__u.get()._M_t) = pointer();
+	_Ops::move_from(_M_t, __u.get()._M_t);
       }
 
       /// Creates a unique_ptr that owns nothing.
@@ -839,19 +926,13 @@ using std::size_t;
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  // 同主模板：删除器转换/拷贝抛出时源对象未被改动。
-	  cxx14::get<0>(_M_t) = __u.get().get();
-	  __u.get().release();
+	  _Ops::adopt(_M_t, __u.get());
 	}
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
       ~unique_ptr()
       {
-	pointer& __ptr = cxx14::get<0>(_M_t);
-	// 空值判定用 pointer()：pointer 可以是类类型（花式指针），C++98 侧
-	// nullptr 替身（_Nullptr_obj）无法转换到类类型，只能与 pointer() 比较。
-	if (__ptr != pointer())
-	  get_deleter()(__ptr);
-	__ptr = pointer();
+	_Ops::destroy(_M_t);
       }
 
       // Assignment.
@@ -865,8 +946,7 @@ using std::size_t;
       unique_ptr&
       operator=(const cxx14::tag<unique_ptr>& __u)
       {
-	reset(__u.get().release());
-	get_deleter() = __u.get().get_deleter();
+	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
       }
 
@@ -885,8 +965,7 @@ using std::size_t;
                   unique_ptr&>::type
 	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
 	{
-	  reset(__u.get().release());
-	  get_deleter() = __u.get().get_deleter();
+	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
@@ -911,17 +990,17 @@ using std::size_t;
       /// Return the stored pointer.
       pointer
       get() const
-      { return cxx14::get<0>(_M_t); }
+      { return _Ops::get(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename add_lvalue_reference<deleter_type>::type
       get_deleter()
-      { return cxx14::get<1>(_M_t); }
+      { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
-      { return cxx14::get<1>(_M_t); }
+      { return _Ops::get_deleter(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：安全布尔惯用法（同主模板）。
@@ -934,11 +1013,7 @@ using std::size_t;
       /// Release ownership of any stored pointer.
       pointer
       release()
-      {
-	pointer __p = get();
-	cxx14::get<0>(_M_t) = pointer();
-	return __p;
-      }
+      { return _Ops::release(_M_t); }
 
       /** @brief Replace the stored pointer.
        *
@@ -967,13 +1042,7 @@ using std::size_t;
       template <typename _Up>
       void
       reset(_Up __p, typename _Reset_enable<_Up>::type* = 0)
-      {
-	pointer __ptr = __p;
-	using std::swap;
-	swap(cxx14::get<0>(_M_t), __ptr);
-	if (__ptr != pointer())
-	  get_deleter()(__ptr);
-      }
+      { _Ops::reset(_M_t, pointer(__p)); }
 
       void reset(nullptr_t = nullptr)
       {
@@ -983,16 +1052,13 @@ using std::size_t;
       /// Exchange the pointer and deleter with another object.
       void
       swap(unique_ptr& __u)
-      {
-	using std::swap;
-	swap(_M_t, __u._M_t);
-      }
+      { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
       /// 安全布尔用：保留 GCC 原 operator bool 的判定表达式（逐字）。
       bool
       _M_bool() const
-      { return get() == pointer() ? false : true; }
+      { return _Ops::is_nonnull(_M_t); }
 
       void
       _M_bool_dummy() const { }

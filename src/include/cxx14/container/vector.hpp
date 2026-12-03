@@ -1673,6 +1673,18 @@ __vector_shrink_to_fit(_Vector &__v)
       void
       _M_insert_aux(iterator __position, const value_type& __x);
 
+      // D10 收敛：两个插入入口（_M_insert_aux / _M_insert_aux_arg）共用
+      // 扩容-搬移-回滚与原地腾位 helper；差异只保留“构造/赋值新元素”。
+      template<typename _Arg>
+      void
+      _M_realloc_insert(iterator __position, const _Arg& __arg);
+
+      void
+      _M_insert_aux_grow_one();
+
+      void
+      _M_insert_aux_shift_right(iterator __position);
+
       // Called by the latter.
       size_type
       _M_check_len(size_type __n, const char* __s) const
@@ -3039,6 +3051,101 @@ template<typename _Alloc>
 	  }
       }
 
+  // -------------------------------------------------------------------------
+  // cxx14 适配（D10 收敛）：_M_insert_aux / _M_insert_aux_arg 共用的
+  // 扩容-搬移-回滚 helper。
+  //
+  // 两个入口的差异只有“如何构造/赋值新元素”：
+  //   _M_insert_aux      构造/赋值 const value_type&（拷贝语义）
+  //   _M_insert_aux_arg  构造/__assign_arg 定长实参（C++98 无变参模板的
+  //                      emplace/tag 入口）
+  // 其余（_M_check_len、分配、搬移前后段、catch 回滚、替换存储）逐字共用，
+  // 保持与收敛前完全相同的求值顺序与异常语义。
+  // -------------------------------------------------------------------------
+
+  template<typename _Tp, typename _Alloc>
+    template<typename _Arg>
+      void
+      vector<_Tp, _Alloc>::
+      _M_realloc_insert(iterator __position, const _Arg& __arg)
+      {
+	const size_type __len =
+	  _M_check_len(size_type(1), "vector::_M_insert_aux");
+	const size_type __elems_before = __position - begin();
+	pointer __new_start(this->_M_allocate(__len));
+	pointer __new_finish(__new_start);
+	try
+	  {
+	    // The order of the three operations is dictated by the C++0x
+	    // case, where the moves could alter a new element belonging
+	    // to the existing vector.  This is an issue only for callers
+	    // taking the element by const lvalue ref (see 23.1/13).
+	    _Alloc_traits::construct(this->_M_impl,
+				     __new_start + __elems_before,
+				     __arg);
+	    __new_finish = pointer();
+
+	    __new_finish
+	      = detail::container::__uninitialized_move_if_noexcept_a
+	      (this->_M_impl._M_start, __position.base(),
+	       __new_start, _M_get_Tp_allocator());
+
+	    ++__new_finish;
+
+	    __new_finish
+	      = detail::container::__uninitialized_move_if_noexcept_a
+	      (__position.base(), this->_M_impl._M_finish,
+	       __new_finish, _M_get_Tp_allocator());
+	  }
+	catch(...)
+	  {
+	    if (!__new_finish)
+	      _Alloc_traits::destroy(this->_M_impl,
+				     __new_start + __elems_before);
+	    else
+	      detail::container::__vector_destroy(__new_start, __new_finish, _M_get_Tp_allocator());
+	    _M_deallocate(__new_start, __len);
+	    throw;
+	  }
+	detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
+					    _M_get_Tp_allocator());
+	_M_deallocate(this->_M_impl._M_start,
+		      this->_M_impl._M_end_of_storage
+		      - this->_M_impl._M_start);
+	this->_M_impl._M_start = __new_start;
+	this->_M_impl._M_finish = __new_finish;
+	this->_M_impl._M_end_of_storage = __new_start + __len;
+      }
+
+  // 原地插入第一步：把最后一个元素搬到 finish（为新元素腾位）。
+  // 单独成函数是为了让 _M_insert_aux 保持“先搬末尾、再拷贝实参”的顺序：
+  // 实参可能引用本容器元素（insert(p, v[i])），拷贝必须发生在右移之前。
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_insert_aux_grow_one()
+    {
+      // GCC 原文此处是 _GLIBCXX_MOVE(*(_M_finish-1))（C++11 std::move）。
+      // C++98 适配：类型有 tag 移动构造时 move_if_noexcept 返回 tag<T>
+      // （走 tag 构造），否则返回 const T&（退化为拷贝）——与库内其它
+      // 搬运路径（__uninitialized_move_if_noexcept_a 等）同一语义。
+      _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+			       cxx14::move_if_noexcept(
+				 *(this->_M_impl._M_finish - 1)));
+      ++this->_M_impl._M_finish;
+    }
+
+  // 原地插入第二步：把 [position, finish-2] 右移到 [position+1, finish-1]。
+  template<typename _Tp, typename _Alloc>
+    void
+    vector<_Tp, _Alloc>::
+    _M_insert_aux_shift_right(iterator __position)
+    {
+      cxx14::copy_backward(__position.base(),
+			   this->_M_impl._M_finish - 2,
+			   this->_M_impl._M_finish - 1);
+    }
+
   template<typename _Tp, typename _Alloc>
     void
     vector<_Tp, _Alloc>::
@@ -3046,69 +3153,13 @@ template<typename _Alloc>
     {
       if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
 	{
-	  // GCC 原文此处是 _GLIBCXX_MOVE(*(_M_finish-1))（C++11 std::move）。
-	  // C++98 适配：类型有 tag 移动构造时 move_if_noexcept 返回 tag<T>
-	  // （走 tag 构造），否则返回 const T&（退化为拷贝）——与库内其它
-	  // 搬运路径（__uninitialized_move_if_noexcept_a 等）同一语义。
-	  _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-			           cxx14::move_if_noexcept(
-				     *(this->_M_impl._M_finish - 1)));
-	  ++this->_M_impl._M_finish;
+	  _M_insert_aux_grow_one();
 	  _Tp __x_copy = __x;
-	  cxx14::copy_backward(__position.base(),
-				  this->_M_impl._M_finish - 2,
-				  this->_M_impl._M_finish - 1);
+	  _M_insert_aux_shift_right(__position);
 	  *__position = __x_copy;
 	}
       else
-	{
-	  const size_type __len =
-	    _M_check_len(size_type(1), "vector::_M_insert_aux");
-	  const size_type __elems_before = __position - begin();
-	  pointer __new_start(this->_M_allocate(__len));
-	  pointer __new_finish(__new_start);
-	  try
-	    {
-	      // The order of the three operations is dictated by the C++0x
-	      // case, where the moves could alter a new element belonging
-	      // to the existing vector.  This is an issue only for callers
-	      // taking the element by const lvalue ref (see 23.1/13).
-	      _Alloc_traits::construct(this->_M_impl,
-		                       __new_start + __elems_before,
-	                               __x);
-	      __new_finish = pointer();
-
-	      __new_finish
-		= detail::container::__uninitialized_move_if_noexcept_a
-		(this->_M_impl._M_start, __position.base(),
-		 __new_start, _M_get_Tp_allocator());
-
-	      ++__new_finish;
-
-	      __new_finish
-		= detail::container::__uninitialized_move_if_noexcept_a
-		(__position.base(), this->_M_impl._M_finish,
-		 __new_finish, _M_get_Tp_allocator());
-	    }
-          catch(...)
-	    {
-	      if (!__new_finish)
-		_Alloc_traits::destroy(this->_M_impl,
-		                       __new_start + __elems_before);
-	      else
-		detail::container::__vector_destroy(__new_start, __new_finish, _M_get_Tp_allocator());
-	      _M_deallocate(__new_start, __len);
-	      throw;
-	    }
-	  detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
-			_M_get_Tp_allocator());
-	  _M_deallocate(this->_M_impl._M_start,
-			this->_M_impl._M_end_of_storage
-			- this->_M_impl._M_start);
-	  this->_M_impl._M_start = __new_start;
-	  this->_M_impl._M_finish = __new_finish;
-	  this->_M_impl._M_end_of_storage = __new_start + __len;
-	}
+	_M_realloc_insert(__position, __x);
     }
 
   template<typename _Tp, typename _Alloc>
@@ -3510,59 +3561,12 @@ template<typename _Alloc>
       {
 	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
 	  {
-	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
-				     cxx14::move_if_noexcept(*(this->_M_impl._M_finish - 1)));
-	    ++this->_M_impl._M_finish;
-	    cxx14::copy_backward(__position.base(), this->_M_impl._M_finish - 2,
-				 this->_M_impl._M_finish - 1);
+	    _M_insert_aux_grow_one();
+	    _M_insert_aux_shift_right(__position);
 	    detail::container::__assign_arg(*__position, __arg);
 	  }
 	else
-	  {
-	    const size_type __len =
-	      _M_check_len(size_type(1), "vector::_M_insert_aux");
-	    const size_type __elems_before = __position - begin();
-	    pointer __new_start(this->_M_allocate(__len));
-	    pointer __new_finish(__new_start);
-	    try
-	      {
-		_Alloc_traits::construct(this->_M_impl,
-					 __new_start + __elems_before, __arg);
-		__new_finish = pointer();
-
-		__new_finish
-		  = detail::container::__uninitialized_move_if_noexcept_a
-		  (this->_M_impl._M_start, __position.base(),
-		   __new_start, _M_get_Tp_allocator());
-
-		++__new_finish;
-
-		__new_finish
-		  = detail::container::__uninitialized_move_if_noexcept_a
-		  (__position.base(), this->_M_impl._M_finish,
-		   __new_finish, _M_get_Tp_allocator());
-	      }
-	    catch (...)
-	      {
-		if (!__new_finish)
-		  _Alloc_traits::destroy(this->_M_impl,
-					 __new_start + __elems_before);
-		else
-		  detail::container::__vector_destroy(__new_start, __new_finish,
-					      _M_get_Tp_allocator());
-		_M_deallocate(__new_start, __len);
-		throw;
-	      }
-	    detail::container::__vector_destroy(this->_M_impl._M_start,
-					this->_M_impl._M_finish,
-					_M_get_Tp_allocator());
-	    _M_deallocate(this->_M_impl._M_start,
-			  this->_M_impl._M_end_of_storage
-			  - this->_M_impl._M_start);
-	    this->_M_impl._M_start = __new_start;
-	    this->_M_impl._M_finish = __new_finish;
-	    this->_M_impl._M_end_of_storage = __new_start + __len;
-	  }
+	  _M_realloc_insert(__position, __arg);
       }
 
   template<typename _Tp, typename _Alloc>
