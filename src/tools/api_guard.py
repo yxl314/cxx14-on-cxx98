@@ -18,6 +18,9 @@ std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 
   * platform 限定的规则（如 Win32 符号）必须由对应平台 job 覆盖；当前平台 AST
     看不到时判 **未覆盖 = FAIL**，绝不 PASS。
   * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
+  * `--selftest` 内置 win32_time_api 正向 fixture：公共模块直接 Sleep/
+    QueryPerformanceCounter/GetSystemTimeAsFileTime 必须违规，detail/platform/
+    os/win32/ owner 内必须 allowed；另一个平台/缺工具必须 FAIL。
 
 平台契约（零 SKIP）：
   * `--platform auto|posix|windows`（默认 auto=宿主平台）。规则可声明
@@ -551,6 +554,82 @@ def selftest(clang_query, verbose=False):
          "--platform", "windows"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     win_text = win_proc.stdout.decode("utf-8", "replace")
+
+    # ------------------------------------------------------------------
+    # win32_time_api 正向覆盖 fixture（独立合成树，规则与 config 同形）：
+    #   公共模块直接调 Sleep/QPC/GetSystemTimeAsFileTime -> 必须违规；
+    #   detail/platform/os/win32/ owner 内调用 -> 必须 owned、不误报。
+    # 合成 fixture 不依赖 Windows 主机/headers；可复用 Windows target AST。
+    # ------------------------------------------------------------------
+    win_inc = os.path.join(tmp, "win_include")
+    win_owner_dir = os.path.join(
+        win_inc, "cxx14/detail/platform/os/win32")
+    win_public_dir = os.path.join(win_inc, "cxx14/concurrency")
+    win_decl = (
+        "extern \"C\" void Sleep(unsigned long);\n"
+        "extern \"C\" int QueryPerformanceCounter(long long *);\n"
+        "extern \"C\" void GetSystemTimeAsFileTime(void *);\n")
+    _write(os.path.join(win_inc, "cxx14/cxx14.hpp"),
+           "#include <cxx14/detail/platform/os/win32/fake_win32.hpp>\n"
+           "#include <cxx14/concurrency/bad_win32.hpp>\n"
+           "int cxx14_selftest_win32_anchor();\n")
+    _write(os.path.join(win_owner_dir, "fake_win32.hpp"),
+           "#ifndef CXX14_SELFTEST_FAKE_WIN32_HPP\n"
+           "#define CXX14_SELFTEST_FAKE_WIN32_HPP 1\n" + win_decl +
+           "inline void owner_win32_ok()\n"
+           "{\n"
+           "  ::Sleep(0);\n"
+           "  long long __q = 0; (void)::QueryPerformanceCounter(&__q);\n"
+           "  int __ft = 0; (void)::GetSystemTimeAsFileTime(&__ft);\n"
+           "}\n"
+           "#endif\n")
+    _write(os.path.join(win_public_dir, "bad_win32.hpp"),
+           "#ifndef CXX14_SELFTEST_BAD_WIN32_HPP\n"
+           "#define CXX14_SELFTEST_BAD_WIN32_HPP 1\n" + win_decl +
+           "inline void public_bad_sleep() { ::Sleep(0); }\n"
+           "inline void public_bad_qpc()\n"
+           "{ long long __q = 0; (void)::QueryPerformanceCounter(&__q); }\n"
+           "inline void public_bad_ft()\n"
+           "{ int __ft = 0; (void)::GetSystemTimeAsFileTime(&__ft); }\n"
+           "#endif\n")
+    win_probe = os.path.join(tmp, "probe_win32_positive.cpp")
+    _write(win_probe,
+           "#include <cxx14/cxx14.hpp>\n"
+           "int main() { return 0; }\n")
+    win_rules = {
+        "version": 1,
+        "rules": [
+            {"id": "win32_time_api", "symbol": "Sleep/QPC/GetSystemTimeAsFileTime",
+             "reason": "selftest-win32-positive", "platforms": ["windows"],
+             "owner_paths": ["cxx14/detail/platform/os/win32/"],
+             "queries": [
+                 {"label": "Sleep",
+                  "matcher": "callExpr(callee(functionDecl(hasName(\"Sleep\"))))"},
+                 {"label": "QueryPerformanceCounter",
+                  "matcher": "callExpr(callee(functionDecl(hasName(\"QueryPerformanceCounter\"))))"},
+                 {"label": "GetSystemTimeAsFileTime",
+                  "matcher": "callExpr(callee(functionDecl(hasName(\"GetSystemTimeAsFileTime\"))))"},
+             ]},
+        ],
+        "compile": {"std": "c++98", "extra_args": []},
+    }
+    win_hits = scan(tmp, win_inc, clang_query,
+                    [("win32-positive", win_probe)], win_rules)
+    win_owned, win_violations = classify_hits(win_hits)
+    win_ok = [h for h in win_owned
+              if h["file"].endswith("detail/platform/os/win32/fake_win32.hpp")]
+    win_bad = [h for h in win_violations
+               if h["file"].endswith("concurrency/bad_win32.hpp")]
+    win_uncovered_posix = uncovered_rules(win_rules, "posix")
+    win_uncovered_windows = uncovered_rules(win_rules, "windows")
+    # 缺 clang-query：环境失败 rc=2，不是 PASS。
+    missing_tool = subprocess.run(
+        [sys.executable, os.path.abspath(__file__), "--repo", tmp,
+         "--platform", "windows",
+         "--clang-query", os.path.join(tmp, "no-such-clang-query")],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    missing_text = missing_tool.stdout.decode("utf-8", "replace")
+
     macro_owned = [h for h in hits
                    if h["owned"] and h.get("expansions")]
     probe_macro = [h for h in hits
@@ -574,6 +653,18 @@ def selftest(clang_query, verbose=False):
         ("Windows 模式非 Windows 宿主：未验证=FAIL rc2",
          win_proc.returncode == 2 and "未验证=FAIL" in win_text),
         ("不存在白名单参数（传入即报错）", _rejects_unknown_allowlist()),
+        ("Win32 正向 fixture：公共模块 3 个 raw 调用全部违规",
+         len(win_bad) == 3),
+        ("Win32 正向 fixture：platform/win32 owner 3 个调用不误报",
+         len(win_ok) == 3),
+        ("Win32 规则：Linux 未覆盖必须 FAIL",
+         len(win_uncovered_posix) == 1 and
+         win_uncovered_posix[0]["id"] == "win32_time_api"),
+        ("Win32 规则：Windows 平台覆盖完整",
+         win_uncovered_windows == []),
+        ("缺 clang-query：环境失败 rc2（不是 PASS）",
+         missing_tool.returncode == 2 and
+         "未找到 clang-query" in missing_text),
     ]
     # 违规 → FAIL
     _ = print_report(hits, owned, violations, uncovered, rules,
@@ -582,9 +673,9 @@ def selftest(clang_query, verbose=False):
     for name, ok in cases:
         print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
     print("\n[api_guard selftest] 命中 %d 处，违规 %d，Linux 未覆盖 %d，"
-          "Windows 未覆盖 %d；PASS %d/%d"
+          "Windows 未覆盖 %d；Win32 fixture owner/违规 %d/%d；PASS %d/%d"
           % (len(hits), len(violations), len(uncovered), len(win_uncovered),
-             len(cases) - len(bad), len(cases)))
+             len(win_ok), len(win_bad), len(cases) - len(bad), len(cases)))
     shutil.rmtree(tmp, ignore_errors=True)
     return 0 if not bad else 1
 

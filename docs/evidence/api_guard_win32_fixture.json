@@ -1,0 +1,126 @@
+{
+ "version": 1,
+ "generated_by": "api_guard",
+ "rules": "config/api_rules.json",
+ "platform": "windows",
+ "compile_db": "/tmp/p105-fixture-cdb.json",
+ "tu_mode": "umbrella",
+ "rules_total": 8,
+ "hits": 6,
+ "owned": 3,
+ "violations": 3,
+ "uncovered_platform_rules": [],
+ "details": [
+  {
+   "rule": "win32_time_api",
+   "query": "Sleep",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/win32/fake_win32.hpp",
+   "line": 9,
+   "col": 2,
+   "owned": true,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "Sleep",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 9,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "QueryPerformanceCounter",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/win32/fake_win32.hpp",
+   "line": 11,
+   "col": 2,
+   "owned": true,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "QueryPerformanceCounter",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 15,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "GetSystemTimeAsFileTime",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/detail/platform/os/win32/fake_win32.hpp",
+   "line": 13,
+   "col": 2,
+   "owned": true,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "GetSystemTimeAsFileTime",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 21,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  }
+ ],
+ "violation_details": [
+  {
+   "rule": "win32_time_api",
+   "query": "Sleep",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 9,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "QueryPerformanceCounter",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 15,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  },
+  {
+   "rule": "win32_time_api",
+   "query": "GetSystemTimeAsFileTime",
+   "probe": "umbrella",
+   "kind": "include",
+   "file": "cxx14/concurrency/bad_win32.hpp",
+   "line": 21,
+   "col": 2,
+   "owned": false,
+   "expansions": [],
+   "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则"
+  }
+ ],
+ "status": "FAIL"
+}

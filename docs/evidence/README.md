@@ -1,0 +1,51 @@
+# 门禁正向覆盖证据（Win32 / api_guard）
+
+本目录是 task-104 的**证据**，不是放行/豁免入口；它证明 `api_guard`
+`win32_time_api` 规则不是空转，并保留未覆盖/缺工具时 FAIL 的输出。
+
+| 文件 | 内容 |
+|---|---|
+| `api_guard_selftest_win32_positive.log` | `python3 src/tools/api_guard.py --repo src --selftest` 完整输出；含 Win32 正向 fixture：公共模块 3 条 raw 调用违规、platform/win32 owner 3 条不误报、Linux 未覆盖与缺 clang-query 均 FAIL；15/15 PASS |
+| `api_guard_win32_fixture.log` | 独立 mingw-w64 头 + Windows target AST fixture 输出：`win32_time_api` 命中 6 / 违规 3 / owner 内 3 条 allowed |
+| `api_guard_win32_fixture.json` | 同一 fixture 的完整 JSON（`platform=windows`、`violations=3`、owner/violation 明细） |
+
+## 复现
+
+### 1. 纯合成 selftest（无需 Windows 主机/头）
+
+```bash
+python3 src/tools/api_guard.py --repo src --selftest
+# 期望 rc=0；输出含 Win32 正向 fixture PASS、Win32 fixture owner/违规 3/3、
+# Linux 未覆盖 FAIL、缺 clang-query rc2 等用例。
+```
+
+### 2. 真实 mingw Win32 target AST fixture
+
+fixture：`tools/msvc/fixtures/api_guard_win32/`（非库代码，不参与构建）。
+
+```bash
+WIN_INC=/path/to/x86_64-w64-mingw32/include
+cat > /tmp/api_guard_win32_cdb.json <<JSON
+[
+  {
+    "directory": "/tmp",
+    "file": "/tmp/api_guard_win32_probe.cpp",
+    "command": "clang++ --target=x86_64-w64-mingw32 -std=c++98 -I $(pwd)/tools/msvc/fixtures/api_guard_win32/src/include -isystem $WIN_INC -fsyntax-only /tmp/api_guard_win32_probe.cpp"
+  }
+]
+JSON
+python3 src/tools/api_guard.py \
+  --repo tools/msvc/fixtures/api_guard_win32/src \
+  --rules config/api_rules.json --platform windows \
+  --compile-db /tmp/api_guard_win32_cdb.json \
+  --json /tmp/api_guard_win32_fixture.json
+# 期望 rc=1（fixture 故意含公共模块违规）：win32_time_api 命中 6、违规 3；
+# owner 内 3 条 owned=true，公共 bad_win32.hpp 3 条在 violation_details。
+```
+
+## 边界
+
+- fixture 是**规则自检**，不是库代码/测试，不参与 CMake/CTest；
+- Linux 原生平台仍须因 `win32_time_api` 未覆盖而 FAIL；Windows 主机 job 仍按
+  task-100 的权威入口单独执行，本目录不替代 Windows 主机验收；
+- 无 allowlist/baseline/skip；合成 fixture 的违规是预期的规则捕获，不是库缺陷。
