@@ -1,6 +1,6 @@
 {
   "schema": "cxx14-module-graph/1",
-  "baseline_main": "b56a03baf30b61adf093a6b2968fe9655e2e51ff",
+  "baseline_main": "3985674",
   "module_count": 18,
   "doc": "docs/防底层穿透规则与门禁.md",
   "modules": [
@@ -363,6 +363,12 @@
       "note": "聚合头+public 细头+functional/detail"
     },
     {
+      "path": "cxx14/detail/type_traits/traits_minimal_include.hpp",
+      "owner": "type_traits",
+      "kind": "module_detail",
+      "note": "P98/P73：type_traits 的 detail 转发头（唯一最小 traits 实现入口）"
+    },
+    {
       "prefix": "cxx14/move/",
       "owner": "move",
       "kind": "module_public",
@@ -603,13 +609,11 @@
       "cxx14/detail/platform/compiler/types.hpp",
       "cxx14/detail/platform/compiler/atomic_backend.hpp",
       "cxx14/detail/platform/compiler/atomic_raw.hpp",
-      "cxx14/detail/platform/os/backend.hpp",
-      "cxx14/detail/platform/compat/raw_names.hpp"
+      "cxx14/detail/platform/os/backend.hpp"
     ],
     "backend_dirs": [
       "cxx14/detail/platform/abi/",
       "cxx14/detail/platform/arch/",
-      "cxx14/detail/platform/compat/",
       "cxx14/detail/platform/compiler/",
       "cxx14/detail/platform/os/",
       "cxx14/detail/platform/select/",

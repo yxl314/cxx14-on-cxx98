@@ -3,12 +3,12 @@
 """防底层穿透配置校验器（task-67 基线，不实现完整门禁）。
 
 只校验三件事（不构建、不跑库测试）：
-  1. `config/module_graph.json`：18 个公共模块/模块头/owner 映射/platform facade/
+  1. `config/module_graph.json`：公共模块/模块头/owner 映射/platform facade/
      允许依赖表完整、路径真实存在、owner 覆盖每个头文件、依赖图无环自洽；
   2. `config/violations_inventory.json`：违规清单按路径/类型逐条存在，计数与
-     对 `src/include/cxx14` 的静态 include 审计一致（0 跨模块 detail +
-     49 platform + 0 无主 detail = 49 platform/基础 detail，raw 穿透
-     逐条与 raw_guard 当前扫描一致）；
+     对 `src/include/cxx14` 的静态 include 审计一致（头文件总数/模块数/
+     owner/违规计数全部从文件系统与 module_graph 动态推导，不硬编码；
+     raw 穿透逐条与 raw_guard 当前扫描一致）；
   3. 零容忍约束：清单只作为缺陷盘点（门禁不得读取它放行），无 allowlist/豁免
      文件、无通配符路径、无 waiver/skip/expiry 字段。
 
@@ -124,9 +124,11 @@ class Checker(object):
                    "module_graph.doc 指向的规则文档存在：%s" % doc)
         mods = graph.get("modules") or []
         names = [m.get("name") for m in mods]
-        self.check(len(names) == 18 and len(set(names)) == 18,
-                   "module_graph 有 18 个唯一模块（实际 %d/%d）" %
+        self.check(bool(names) and len(set(names)) == len(names),
+                   "module_graph 模块名唯一（实际 %d/%d）" %
                    (len(names), len(set(names))))
+        self.check(graph.get("module_count") == len(names),
+                   "module_graph.module_count = 模块数 %d（动态）" % len(names))
         if names:
             self.check(names[0] == "cxx14", "伞头模块 cxx14 排在模块表首位")
         # 模块名/聚合头必须与真实目录一致
@@ -205,8 +207,9 @@ class Checker(object):
         # owner_map 覆盖 + 唯一
         owners = set(names) | {"platform", "unowned"}
         owner_map = graph.get("owner_map") or []
-        self.check(len(owner_map) >= 18 + 5 + 1,
-                   "owner_map 条目数合理（实际 %d）" % len(owner_map))
+        self.check(len(owner_map) >= len(names) + 1,
+                   "owner_map 条目数覆盖模块+平台/无主分类（实际 %d）" %
+                   len(owner_map))
         def owner_of(rel):
             hits = []
             for e in owner_map:
@@ -226,7 +229,9 @@ class Checker(object):
                     return None
             return best[1]
         headers = self.rel_headers()
-        self.check(len(headers) == 163, "头文件总数 = 163（实际 %d）" % len(headers))
+        # 唯一事实源：磁盘头文件树。计数在 check_inventory 中与清单动态核对，
+        # 不在此硬编码，避免新增/迁移头文件时假 FAIL。
+        self.check(bool(headers), "头文件树非空（实际 %d）" % len(headers))
         disk_owner = {}
         for h in headers:
             o = owner_of(h)
@@ -348,10 +353,19 @@ class Checker(object):
                    "platform/基础 detail 总数 = platform + 无主 detail")
         self.check(blocking.get("cross_module_detail") == 0,
                    "跨模块 detail = 0")
-        self.check(blocking.get("platform_basic_detail_total") == 49,
-                   "platform/基础 detail = 49")
+        self.check(blocking.get("platform_basic_detail_total") ==
+                   len(aud["platform_detail"]) + len(aud["unowned_detail"]),
+                   "platform/基础 detail = %d（动态）" %
+                   (len(aud["platform_detail"]) + len(aud["unowned_detail"])))
         self.check((counts.get("theory") or {}).get("headers_total") == len(headers),
                    "清单头文件总数与磁盘一致：%d" % len(headers))
+        facade_n = sum(1 for _f, inc in aud["platform_detail"]
+                       if inc == "cxx14/detail/platform/platform.hpp")
+        internal_n = len(aud["platform_detail"]) - facade_n
+        self.check(blocking.get("platform_detail_facade") == facade_n,
+                   "platform detail facade 计数动态一致：%d" % facade_n)
+        self.check(blocking.get("platform_detail_internal") == internal_n,
+                   "platform detail internal 计数动态一致：%d" % internal_n)
         self.check(blocking.get("platform_detail_internal", 0) +
                    blocking.get("platform_detail_facade", 0) ==
                    blocking.get("platform_detail", 0),
@@ -595,11 +609,11 @@ class Checker(object):
         counts = inv.get("counts") or {}
         blocking = counts.get("blocking") or {}
         own_info = counts.get("informational") or {}
-        print("[config_check] PASS：%d 项检查；18 模块 / 163 头；"
+        print("[config_check] PASS：%d 项检查；%d 模块 / %d 头；"
               "跨模块 detail=%d、platform detail=%d、无主 detail=%d"
               "（platform/基础=%d）、own detail=%d、raw 穿透=%d 条/%d 处；"
               "存量测试/兼容债务=%d 条（必修；放行机制已全部拆除）"
-              % (self.checks,
+              % (self.checks, len(info["modules"]), len(info["headers"]),
                  blocking.get("cross_module_detail", 0),
                  blocking.get("platform_detail", 0),
                  blocking.get("unowned_detail", 0),

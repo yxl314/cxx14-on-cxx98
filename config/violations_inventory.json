@@ -1,6 +1,6 @@
 {
  "schema": "cxx14-penetration-violations/1",
- "baseline_main": "b56a03baf30b61adf093a6b2968fe9655e2e51ff",
+ "baseline_main": "3985674",
  "doc": "docs/防底层穿透规则与门禁.md",
  "purpose": "当前违规与存量测试/兼容层债务清单（唯一用途：盘点与整改跟踪，全部 open 必修）。门禁只读规则与当前代码，禁止读取本文件放行/降级；本文件不是 allowlist，不含 skip/expiry/waiver 语义。所有 allowlist/baseline/gate=false/platform_limited/design-boundary 放行机制已全部拆除，由 config_check 的删除不变量防止回潮；debt_inventory 仅保留测试/兼容层的真实必修缺陷。",
  "counts": {
@@ -10,18 +10,18 @@
   },
   "blocking": {
    "cross_module_detail": 0,
-   "platform_detail": 49,
+   "platform_detail": 48,
    "unowned_detail": 0,
-   "platform_basic_detail_total": 49,
-   "platform_detail_internal": 23,
+   "platform_basic_detail_total": 48,
+   "platform_detail_internal": 22,
    "platform_detail_facade": 26,
    "raw_penetration_entries": 0,
    "raw_penetration_occurrences": 0,
-   "total_blocking_entries": 49,
+   "total_blocking_entries": 48,
    "note": "当前树已无 cross_module_detail/unowned_detail/raw 穿透；platform_detail 逐条与 config_check 静态审计一致"
   },
   "informational": {
-   "own_detail_includes": 116,
+   "own_detail_includes": 117,
    "by_module": {
     "atomic": 1,
     "concurrency": 1,
@@ -29,7 +29,8 @@
     "error": 3,
     "iterator": 1,
     "memory": 4,
-    "smart_ptr": 2
+    "smart_ptr": 2,
+    "type_traits": 1
    },
    "note": "own detail 属于模块自己的实现层，不构成越界；仅统计口径"
   },
@@ -53,10 +54,10 @@
    "note": "剩余债务均为测试/兼容层必修缺陷（非豁免入口）；放行机制已全部拆除，不得新增。"
   },
   "totals": {
-   "include_violations": 49,
+   "include_violations": 48,
    "raw_entries": 0,
    "debt_entries": 5,
-   "total_must_fix_entries": 54
+   "total_must_fix_entries": 53
   }
  },
  "audit": {
@@ -732,20 +733,6 @@
   },
   {
    "id": "V-PLAT-048",
-   "type": "platform_detail",
-   "status": "open",
-   "must_fix": true,
-   "batch": 3,
-   "file": "type_traits/type_traits.hpp",
-   "include": "cxx14/detail/platform/support/traits_minimal.hpp",
-   "line": 119,
-   "owner": "type_traits",
-   "target_owner": "platform",
-   "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
-   "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
-  },
-  {
-   "id": "V-PLAT-049",
    "type": "platform_detail",
    "status": "open",
    "must_fix": true,
