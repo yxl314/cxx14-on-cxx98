@@ -1,5 +1,12 @@
 # tools/cross_matrix —— 跨系统矩阵执行器（串行锁 + 串行测试）
 
+> **历史计划/工具说明（非当前基线，不得作为矩阵通过依据）**：本目录记录 P28/P37 时点的矩阵执行器口径与计划；
+> **92+2 组矩阵（92 组 `run_group.py` + MSVC 2 组）尚未按当前基线重跑**，文中历史预检/计数/工具链数据仅作历史证据。
+> 排除的 20 组是**客观不存在的组合**（由预检证明，不是放行、不是通过）；有效组 ≠ 已执行 ≠ 已通过。
+> 当前 main 处于零容忍整改期，白名单/allowlist/跳过/已知差异口径全部拆除，**门禁在违规清零前应 FAIL**；
+> 历史 PASS/矩阵结论一律不得作为当前验收依据，执行前必须按当前基线重新预检并重跑门禁与矩阵。
+> 统一历史口径见 [`docs/历史文档索引.md`](../../docs/历史文档索引.md)。
+
 本目录提供最终全设备矩阵（task-26 B 节）使用的两个执行器，以及它们在
 **每台机器同一时间只跑一个组合、组合内测试串行** 方面的实现说明：
 
@@ -111,12 +118,12 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 退出码（不吞错）：`0` = 所有目标机完成且每个组合 pass/fail 计数存在、无失败；
 `1` = 有机器失败/锁超时/组合结果缺失或任一组合 `fail>0`；`2` = 参数错误
 （如 `--exclude` 文件不存在）。`run_group.py`：`0` 全 PASS、`1` 有失败、
-`2` 环境/参数错误。
+`2` 环境/参数错误。注意：退出码含义**不代表矩阵已执行或已通过**；92+2 组矩阵尚未重跑。
 
 ## 5. 清单与执行器一致性（matrix_plan）
 
 `tools/cross_matrix/matrix_plan.json` / `matrix_plan.md` 是 92 组有效矩阵的
-执行清单，已按当前执行器（P37 起：`drive_matrix.sh` 在目标机统一用
+执行清单，已按当时执行器（P37 起：`drive_matrix.sh` 在目标机统一用
 `run_group.py` 逐组单进程编译+运行；**不使用 CMake/ctest**；MSVC 2 组由
 `tools/msvc/run_matrix.sh` 单列）对齐：
 
@@ -132,7 +139,7 @@ python3 tools/cross_matrix/run_group.py --repo . --cxx g++ --opt Debug \
 python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命令模板与执行器参数一致性
 ```
 
-## 6. 已知边界（最终矩阵前需确认）
+## 6. 历史已知边界（非当前基线；执行前必须按当前基线重新确认）
 
 - P28 排除清单已固化：`tools/cross_matrix/matrix_plan.json` 的 `excluded` 共 **20 组**
   （Win11 clang32×4、macOS clang32/gcc32×8、honor gcc32/clang32×8）。这 20 组是**组表未声明
@@ -140,16 +147,15 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
   假结果、不伪造 UNSUPPORTED；最终矩阵以 `matrix_plan.json` 的 `excluded` 为排除口径权威清单。
   `--exclude host|label|opt|reason` 只作用于**组表内**组合（用于“工具链存在但预检失败”的组合），
   对结构性不存在的 20 组不适用。
-- honor 设备（P28/P53 已确认）：ssh 目标 `honor@192.168.5.30`（**密码登录**，
-  执行前需配置免密 key 或等价封装；默认 `BatchMode=yes` 直连会 `Permission denied`）；
+- honor 设备（P28/P53/P55 历史记录）：ssh 目标 `honor@192.168.5.30`（当时曾为密码登录，后续已配置
+  免密 key；**当前连通性以真实探测为准**，不得据历史记录当作已就绪/已通过）；
   远端根 `/tmp/cxx14-p7-matrix`（仅 /tmp，不写仓库）；`python3` 3.12.3、`cmake` 3.28.3、
   `ninja` 1.11.1、aarch64 `g++` 13.3.0 / `clang++` 18.1.3；`flock` 可用。
   `--only honor --opts "" --dry-run` 应列出 **8 组**（gcc64/clang64 × Debug/O1/O2/O3）；
   报出的“组表未列 8”即 aarch64 32 位（P28 排除口径，不伪造 UNSUPPORTED）。
 - Windows MSYS2 的 `flock` 可用性未在最终矩阵中验证；脚本已内置 `mkdir` 原子锁
   退化路径（逻辑审查通过，未在 Windows 真机执行）。
-- `run_group.py` 当前按目录发现 18 个公开模块的 `unit|integration` 运行时用例
-  （当前 main 为 84 个 TU）；P27 的公开模块测试范围映射已落地，选择器与 CMake
-  注册口径一致（91 个公开 CTest − 7 个 C++14 差分 = 84）。
-- MSVC 编排的 `CANONICAL_TESTS=84` 与当前公开模块运行时用例数一致；树变化时
-  仅打印 NOTE，不视为失败，最终矩阵以实际注册结果为准。
+- `run_group.py` 按目录发现 18 个公开模块的 `unit|integration` 运行时用例（**历史口径 84 个 TU**）；
+  当前以运行器实际发现/CMake 实际注册为准（91 个公开 CTest − 7 个 C++14 差分 = 84 为历史计数）。
+- MSVC 编排的历史口径 `CANONICAL_TESTS=84` 与当时公开模块运行时用例数一致；树变化时仅打印 NOTE，
+  不视为失败；最终矩阵以实际注册结果为准，历史计数不得当当前通过依据。

@@ -4,6 +4,12 @@
 构建与运行只需要一个支持 C++98 的编译器，不需要 C++11 及以上标准，也不依赖
 libstdc++ 内部头文件。
 
+> **文档口径（零容忍整改期；历史证据，非当前基线）**：本文“GCC 6.4 原生测试集/验证”等节的
+> PASS、FAIL-LIB、SKIP、ctest 计数均为**历史实测记录**，不是当前通过依据。仓库当前处于零容忍
+> 整改期：白名单/allowlist/跳过/已知差异/FAIL-LIB 放行口径已全部废止或列入 must_fix；当前 main 上
+> 测试与门禁尚未按当前基线重跑，**门禁在违规清零前应 FAIL**；92+2 组跨系统矩阵尚未重跑。
+> 历史 PASS 一律不得引用为“已通过/可放行”依据。历史快照统一口径见 [`docs/历史文档索引.md`](../docs/历史文档索引.md)（其中 src/config/cross_matrix 文档本次也已按同一口径清理）。
+
 ## 结构
 
 ```
@@ -192,11 +198,14 @@ python3 src/tools/run_gcc_tests.py --no-auto-skip
 | `SKIP-TESTCXX11` | 测试源码依赖 C++11 语法/标准设施，无法机械适配（`&&`、`constexpr`、`decltype`、可变参数模板、`= delete`、`auto`、`std::hash`、`nullptr_t` 比较、`std::ref` 等） |
 | `SKIP-HARD` | 与移植无关：DejaGnu 负向测试（22）、`std::auto_ptr`（5）、libstdc++ 私有设施（6）、本移植明确不提供的 `operator<<`（1） |
 
+> 四态是 `run_gcc_tests.py` 的运行分类口径：`FAIL-LIB > 0` 即门禁失败；`SKIP-*` 是测试源码/移植
+> 边界分类，**不是通过、不是放行依据**。历史 PASS/FAIL 数字仅作追溯，当前必须按零容忍口径重跑。
+
 **历史基线（旧记录，已过期，不作为当前验收/放行依据）**：下述数字是一次
 旧版本运行快照（`g++ 13.3.0 / aarch64-linux-gnu`）。其中的 8 个 FAIL-LIB 最小
-复现均已在当前代码修复并通过回归（见
-`tests/gcc/fail_lib_repros/README.md` 的实测状态与 CTest 注册）；FAIL-LIB 不再
-有"已知失败清单"口径，门禁只看当次真实运行结果。
+复现在历史时点已修复并回归通过（见 `tests/gcc/fail_lib_repros/README.md` 的历史实测
+记录与 CTest 注册；**当前状态以重跑为准，历史修复记录不得当当前通过依据**）；
+FAIL-LIB 不再有"已知失败清单"口径，门禁只看当次真实运行结果，`FAIL-LIB > 0` 即失败。
 
 ```
 历史快照：总计 137： PASS 60  FAIL-LIB 8  SKIP-TESTCXX11 35  SKIP-HARD 34
@@ -212,8 +221,8 @@ python3 src/tools/run_gcc_tests.py --no-auto-skip
 | default_delete | 3 | 0 | 0 | 1 | 2 |
 
 **FAIL-LIB = 0 才是"纯 C++98 可表达的测试全部通过"**。下表是上述历史快照中
-8 个 FAIL-LIB（7 个根因）的**历史记录（已过期）**，仅用于追溯；当前状态以
-`tests/gcc/fail_lib_repros/README.md` 的实测为准，不得据此豁免任何失败：
+8 个 FAIL-LIB（7 个根因）的**历史记录（已过期）**，仅用于追溯；当前状态以当前 main 重跑为准，
+不得据此豁免任何失败：
 
 | 测试 | 根因 | 最小复现 |
 | --- | --- | --- |
@@ -237,28 +246,29 @@ cmake --build build --target gcc_tests          # 跑完整 GCC 6.4 测试集（
 
 说明：运行器是独立 Python 脚本，不依赖 CMake 的编译参数，推荐直接
 `python3 src/tools/run_gcc_tests.py`（方便 `--filter/--jobs/--json/--tap`）。
-`gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；当前 ctest
-默认只注册 18 个公开模块的 **91** 个用例（`ctest -L cxx14_public`）；infra 单列组
-27 项（composite/cross 探针、`gcc_tests`/`negative_tests`、布局/分层/平台/依赖
-等门禁）需 `-DCXX14_ENABLE_INFRA_TESTS=ON`，合计 **118** 项。
+`gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；ctest
+默认只注册 18 个公开模块用例（`ctest -L cxx14_public`），infra 单列组
+（composite/cross 探针、`gcc_tests`/`negative_tests`、布局/分层/平台/依赖等门禁）
+需 `-DCXX14_ENABLE_INFRA_TESTS=ON`。**历史计数口径为 91/27/118，当前以 CMake/`ctest -N`
+实际注册为准**（测试范围仍在按零容忍口径调整，不得把历史计数当当前结论）。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。
 
-## 验证
+## 历史验证记录（非当前基线，不得作为当前通过依据）
 
-本机（Ubuntu，g++15.2 / clang++21）当前实测：
+> 以下为旧布局/零容忍整改前轮次的历史实测记录；当前 main 已进入零容忍整改期（白名单/allowlist/
+> 跳过/已知差异口径全部拆除），测试与门禁尚未按当前基线重跑，**当前门禁在违规清零前应 FAIL**；
+> 92+2 组矩阵尚未重跑。历史数字仅作追溯，不得引用为“已通过/可放行”。
 
-- `ctest --test-dir build --output-on-failure`：默认公开模块集 **91** 个用例
-  （unit 84 + integration 7；P41 新增 2 项后的计数，最近一次公开集全绿为 P27
-  收口时 89/89，最终矩阵前复跑为准）；infra 单列组 27 项需显式开启
-- `cxx-ci`（最新 cxx_tools）：clean/configure/build/test 全通过
-- `cxx-audit asan-test` / `ubsan-test`：通过（ASan 使用静态 libasan，避开本机
-  `/opt/.trld` 抢在动态 runtime 前的问题；LeakSanitizer 检测因该注入库关闭）
-- 负向测试：`run_negative_tests.py` 216/216；GCC 6.4 原生套件：137 项，
-  PASS 71 / FAIL-LIB 0
+- 历史 ctest：公开模块集历史口径 **91** 个用例（unit 84 + integration 7），infra 单列组历史口径 27 项；
+  当前计数以 CMake/`ctest -N` 实际注册为准，历史“公开集全绿”记录仅作历史证据
+- 历史 cxx-ci：clean/configure/build/test 曾在旧布局/旧门禁下全部通过（历史记录，非当前）
+- 历史 cxx-audit asan/ubsan：曾在旧门禁下通过（历史记录，非当前）
+- 历史负向测试：216/216；历史 GCC 6.4 原生套件：137 项，PASS 71 / FAIL-LIB 0（当次运行结果，非当前）
 
-el6（CentOS 6.10，无 CMake）仍可用 `src/tools/el6_ci.py` 做等价门禁；测试发现
+el6（CentOS 6.10，无 CMake）历史上可用 `src/tools/el6_ci.py` 做等价门禁；测试发现
 已同步到 `src/tests/unit|integration` 并链接 vendored gtest 1.8.1（C++14 差分
-`_cxx14_diff` 在 el6 C++98 口径下跳过），el6 实机结果以运行器输出为准。
+`_cxx14_diff` 在 el6 C++98 口径下跳过），el6 实机历史结果以运行器输出为准；
+当前 el6 结论必须按当前基线重跑后才能成立。
 

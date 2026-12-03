@@ -10,6 +10,13 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 （clang-format / clang-tidy 排版与命名风格，最新版另有 `--rename` 命名规范化模式）、
 `cxx-pkg`（打包，本项目暂不使用）。
 
+> **文档口径（零容忍整改期；历史证据，非当前基线）**：`config/*_allowlist.json` 与 allowlist/baseline/
+> “只减不增”/豁免机制已全部删除（历史拆除记录见 `docs/zero_whitelist_gates.md`，仅作历史证据）。配置与
+> 门禁当前按零容忍执行：**任何违规/未覆盖平台/缺工具都必须 FAIL，不 SKIP、不放行**。本文“历史实测”与
+> 旧基线数字仅为历史证据，不得引用为“已通过/可放过”；当前 main 上测试与门禁尚未按当前基线重跑，
+> **门禁在违规清零前应 FAIL**，92+2 组矩阵尚未重跑。
+> 统一历史口径见 [`docs/历史文档索引.md`](../docs/历史文档索引.md)。
+
 ## 文件
 
 | 文件 | 作用 |
@@ -22,6 +29,8 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 | `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `src/tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
 | `layer_rules.json` | `layer_guard`（include 层叠方向）：层与 deny 规则（零白名单/零豁免） |
 | `api_rules.json` | `api_guard`（Clang AST 调用层）：底层 API 规则 + 路径所有权（零白名单/零豁免） |
+| `module_graph.json` | 模块/模块头/owner/platform facade/允许依赖规则表（`module_guard` 路径 owner 规则数据源；不是豁免/放行基线） |
+| `violations_inventory.json` | 全量违规**缺陷清单**（must_fix 待修项，**不是豁免/白名单**；门禁禁止读取它放行） |
 
 ## 测试布局与测试框架口径（重要）
 
@@ -55,12 +64,15 @@ src/tests/
   `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、
   `platform_guard`/`platform_guard_selftest`、`layer_guard`/`layer_guard_selftest`
   以及 `cxx14_cross_*`（cross 探针的运行/编译门禁）。
-- **api_guard 默认不启用**：需要现代 `clang-query`，CI 单独 job 用
-  `cmake -S . -B build -DCXX14_ENABLE_API_GUARD=ON` 显式开启（缺失 clang-query 时
-  脚本明确 SKIP，不静默通过）。
+- **api_guard**：需要现代 `clang-query` + `compile_commands.json`，CI 单独 job 用
+  `cmake -S . -B build -DCXX14_ENABLE_API_GUARD=ON` 显式开启；**缺 clang-query、
+  平台未覆盖一律判 FAIL（退出 1），不 SKIP、不静默通过**；Windows 专属规则必须由
+  Windows job 覆盖。历史“缺工具 SKIP”口径已废止。
 - **cpd_guard 不进 ctest**：作为 audit 必做项用
-  `python3 src/tools/cpd_guard.py --repo src --gate` 执行（缺 pmd 时明确 SKIP）；
-  当前基线口径：776 组克隆、排除 761、actionable 15、新增基线 0。
+  `python3 src/tools/cpd_guard.py --repo src --gate` 执行；已删除 allowlist/baseline/
+  “只减不增”机制，**任何 actionable 克隆存在即 FAIL（缺 pmd/未覆盖同样 FAIL，不 SKIP）**。
+  历史旧口径“776 组克隆、排除 761、actionable 15、新增基线 0”已作废，仅作历史证据；
+  actionable 克隆全部 must_fix，当前门禁应 FAIL 直到真实归零。
 
 ## 用法（在仓库根执行）
 
@@ -94,16 +106,18 @@ cxx_ci    -c config/ci-el6.toml --check-config
 #      CXX=/usr/local/bin/g++-9 python3.11 -m cxx_tools.ci -c config/ci-el6.toml
 ```
 
-## 依赖与三端能力（历史实测，旧布局基线）
+## 依赖与三端能力（历史实测，非当前基线；当前门禁应 FAIL）
 
 | 环境 | ci | audit（ASan/UBSan） | standardize | 说明 |
 |---|---|---|---|---|
-| 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | ✅ ctest 全绿 | ✅ 8 项全执行（asan/ubsan/debug BUILT，asan-test PASS，ubsan-test PASS；compat/cpd 为全仓历史基线） | ✅ 全局排版已落地 | 工具主环境 |
-| Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | ✅ CMake Release 构建 + ctest（并发运行时 5 用例按已知边界仅编译） | ⚠️ 可跑 `--check-config`；asan/ubsan 按平台 SKIPPED | ✅ clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
+| 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | 历史：ctest 全绿（非当前） | 历史：8 项全执行（asan/ubsan/debug BUILT，asan-test/ubsan-test PASS；compat/cpd 数值为历史基线记录，基线机制已删除） | 历史：全局排版已落地 | 工具主环境 |
+| Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | 历史：CMake Release 构建 + ctest；**Windows 并发测试已取消跳过并真实接入（win32-emulation/兼容层 PASS 单列，不计入公开矩阵通过）** | 历史：可跑 `--check-config`；asan/ubsan 在 Windows 无等价工具，不得当 PASS | 历史：clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
 | el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake3 3.6.1） | ❌ 原生 CMake 路径不可用（cmake 3.6 无 `-S/-B` 且低于 3.16）；✅ 用 `config/ci-el6.toml` 驱动 `el6_ci.py` | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
 
-> 上表能力矩阵沿用旧布局实测；测试布局迁移后，CTest 用例数由 `unit`/`integration`
-> 目录下的文件自动决定，以实际运行为准。
+> 上表能力矩阵是旧布局/零容忍整改前的**历史实测记录，非当前基线**；“ctest 全绿/asan-test PASS”
+> 等只代表当时结果，**不得引用为当前通过依据**。当前 main 处于零容忍整改期，白名单/allowlist/
+> 跳过/已知差异机制已拆除，**门禁在违规清零前应 FAIL**；测试与 92+2 组矩阵尚未按当前基线重跑，
+> CTest 计数与结果以实际重跑为准。统一历史口径见 [`docs/历史文档索引.md`](../docs/历史文档索引.md)。
 
 ## 集成顺序（重要）
 
