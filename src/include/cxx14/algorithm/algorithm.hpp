@@ -24,8 +24,11 @@
 //     定义处注释；
 //   - GCC __introsort_loop/__unguarded_partition/__insertion_sort/
 //     __final_insertion_sort/__move_median_to_first/__lg、__adjust_heap/
-//     __is_heap 等内部函数保留原名与结构；__move_merge(_adaptive) 改名为
-//     __copy_merge（C++98 无 move 语义），结构不变；
+//     __is_heap 等内部函数保留原名与结构；排序/归并（__move_merge/
+//     __merge_adaptive/__merge_without_buffer）与 remove/remove_if/unique/
+//     stable_partition 经 __move_assign 的 tag 移动入口支持 move-only 元素
+//     （纯拷贝类型回退拷贝；R4 A-R4-ALGO-001/002/003），公开 merge 仍用
+//     __copy_merge 拷贝语义；
 //   - D 类 random_shuffle（C++14 弃用/C++17 移除）**不提供**（P6 红线），
 //     负向测试 neg_algorithm_random_shuffle.cpp 覆盖；随机重排请用 shuffle；
 //   - shuffle：GCC 6.4 用 uniform_int_distribution；C++98 适配为接受任何
@@ -1006,6 +1009,11 @@ generate_n(_OutputIterator __first, _Size __n, _Generator __gen)
   return __first;
 }
 
+// GCC 6.4: __remove_if（bits/stl_algo.h:857；C++14 用 _GLIBCXX_MOVE 搬移）。
+// 搬移方向恒为 __result < __first（被删元素先被 __find_if 跳过，__result
+// 由 __first 之前起步且只在保留元素时前进），不存在身份搬移；经
+// __move_assign 统一走 tag 移动入口：move-only 元素可搬移，纯拷贝类型回退
+// 拷贝赋值（A-R4-ALGO-003）。
 template<typename _ForwardIterator, typename _Tp>
 _ForwardIterator
 remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __value)
@@ -1016,7 +1024,10 @@ remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __value)
   ++__first;
   for (; __first != __last; ++__first)
     if (!(*__first == __value))
-      { *__result = *__first; ++__result; }
+      {
+	cxx14::__move_assign(*__result, *__first);
+	++__result;
+      }
   return __result;
 }
 
@@ -1031,7 +1042,10 @@ remove_if(_ForwardIterator __first, _ForwardIterator __last,
   ++__first;
   for (; __first != __last; ++__first)
     if (!__pred(*__first))
-      { *__result = *__first; ++__result; }
+      {
+	cxx14::__move_assign(*__result, *__first);
+	++__result;
+      }
   return __result;
 }
 
@@ -1208,17 +1222,28 @@ shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
     cxx14::iter_swap(__i, __first + __g((__i - __first) + 1));
 }
 
+// GCC 6.4: __unique（bits/stl_algo.h:959；C++14 经 _GLIBCXX_MOVE 搬移）。
+// 先跳过“前导已唯一段”，再从首个相邻等价组之后开始搬移：__dest 恒严格
+// 落后于 __first（起点是首个等价组的首元素，且该组至少两个元素），因此
+// 不存在“先搬空自己再写回”的身份搬移。旧移植的逐对搬移写法在第一对
+// 不相等时会出现 __result+1 == __first，move-only 元素会被自移动搬空
+// （A-R4-ALGO-003）。搬移经 __move_assign：move-only 可搬移，纯拷贝类型
+// 回退拷贝赋值。
 template<typename _ForwardIterator>
 _ForwardIterator
 unique(_ForwardIterator __first, _ForwardIterator __last)
 {
+  __first = cxx14::adjacent_find(__first, __last);
   if (__first == __last) return __last;
-  _ForwardIterator __result = __first;
+  _ForwardIterator __dest = __first;
+  ++__first;
   while (++__first != __last)
-    if (!(*__result == *__first))
-      { ++__result; *__result = *__first; }
-  ++__result;
-  return __result;
+    if (!(*__dest == *__first))
+      {
+	++__dest;
+	cxx14::__move_assign(*__dest, *__first);
+      }
+  return ++__dest;
 }
 
 template<typename _ForwardIterator, typename _BinaryPredicate>
@@ -1226,13 +1251,17 @@ _ForwardIterator
 unique(_ForwardIterator __first, _ForwardIterator __last,
        _BinaryPredicate __binary_pred)
 {
+  __first = cxx14::adjacent_find(__first, __last, __binary_pred);
   if (__first == __last) return __last;
-  _ForwardIterator __result = __first;
+  _ForwardIterator __dest = __first;
+  ++__first;
   while (++__first != __last)
-    if (!__binary_pred(*__result, *__first))
-      { ++__result; *__result = *__first; }
-  ++__result;
-  return __result;
+    if (!__binary_pred(*__dest, *__first))
+      {
+	++__dest;
+	cxx14::__move_assign(*__dest, *__first);
+      }
+  return ++__dest;
 }
 
 template<typename _InputIterator, typename _OutputIterator>
@@ -1338,7 +1367,9 @@ partition_copy(_InputIterator __first, _InputIterator __last,
   return pair<_OutputIterator1, _OutputIterator2>(__out_true, __out_false);
 }
 
-// GCC: __stable_partition_adaptive（C++98 版用拷贝替代 _GLIBCXX_MOVE）
+// GCC: __stable_partition_adaptive（GCC 6.4 原文用 _GLIBCXX_MOVE 搬移；
+// 本移植经 __move_assign 的 tag 移动入口：move-only 元素可搬移，纯拷贝
+// 类型回退拷贝赋值/构造 —— A-R4-ALGO-003）。
 //
 // 原文前置条件（见 GCC 6.4 stl_algo.h:1540 注释）：
 //   __first != __last、!__pred(__first)、__len == distance(__first,__last)。
@@ -1362,23 +1393,25 @@ __stable_partition_adaptive(_ForwardIterator __first, _ForwardIterator __last,
       _Pointer __result2 = __buffer;
 
       // 前置条件保证 !__pred(*__first)：先把它搬到缓冲区，保证每个元素
-      // 只调用一次谓词（与 GCC 6.4 原文一致）。
-      *__result2 = *__first;
+      // 只调用一次谓词（与 GCC 6.4 原文一致）。此后 __result1 严格落后于
+      // __first（首元素已进缓冲区），不会出现身份搬移。
+      cxx14::__move_assign(*__result2, *__first);
       ++__result2;
       ++__first;
       for (; __first != __last; ++__first)
 	if (__pred(*__first))
 	  {
-	    *__result1 = *__first;
+	    cxx14::__move_assign(*__result1, *__first);
 	    ++__result1;
 	  }
 	else
 	  {
-	    *__result2 = *__first;
+	    cxx14::__move_assign(*__result2, *__first);
 	    ++__result2;
 	  }
 
-      cxx14::copy(__buffer, __result2, __result1);
+      // 缓冲区（与区间不重叠）里的 false 段搬回 true 段之后（GCC: _GLIBCXX_MOVE3）。
+      cxx14::__move(__buffer, __result2, __result1);
       return __result1;
     }
 

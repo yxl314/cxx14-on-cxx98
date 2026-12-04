@@ -123,7 +123,7 @@
 | B27 | `is_standard_layout<T>::value` | B | [meta.unary.prop] | 平凡/标准布局判定 | 依赖编译器内建；无内建时模板近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TrivialAndStandardLayout | `[x]` |
 | B28 | `is_polymorphic<T>::value` | B | [meta.unary.prop] | 多态类判定 | 依赖 `__is_polymorphic` 内建；无内建时近似 | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ispolymorphic | `[x]` |
 | B29 | `is_abstract<T>::value` | B | [meta.unary.prop] | 抽象类判定 | 基于 `__is_abstract` 内建或 `is_polymorphic` 派生 | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isabstract | `[x]` |
-| B30 | `is_convertible<From,To>::value` | B | [meta.rel] | 可转换性判定 | 内建 `__is_convertible` 优先；无内建时表达式 SFINAE 假阳性优先（契约 §2.2） | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isconvertible | `[x]` |
+| B30 | `is_convertible<From,To>::value` | B | [meta.rel] | 可转换性判定 | 有 `__is_convertible`（GCC 13+/Clang）/`__is_convertible_to`（MSVC）内建时**所有目标形态**（类值、类引用、类指针、cv 限定）走内建、与 std 逐值一致；无内建时表达式 SFINAE 假阳性优先且**绝不硬错误**（私有/保护/歧义基类 → 基类引用/指针/类值判真，契约 §2.2 #3/#4） | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isconvertible、is_convertible_access_test.cpp:ReferenceTargetsWithInaccessibleBase | `[x]` |
 | B31 | `aligned_storage<Len,Align>::type` | B | [meta.trans.other] | 对齐存储块 | `__alignof__` + `aligned` 属性；跨编译器对齐属性口径不一致；超桶负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedStorageSatisfiesSizeAndAlignmentContract | `[x]` |
 | B32 | `aligned_union<Len,Types...>::type` | B | [meta.trans.other] | 对齐联合块 | C++98 无变参模板：0~8 元固定重载；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedUnionSizeAndAlignmentContract | `[x]` |
 | B33 | `alignment_of<T>::value` | B | [meta.unary.prop] | 类型对齐要求 | `__alignof__`；`void` 等非法类型负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignmentOf | `[x]` |
@@ -193,12 +193,17 @@
 
 | # | 契约点 | C++14 std 期望 | C++98 cxx14 期望 | 原因 | 验证方式 |
 |---|---|---|---|---|---|
-| 1 | `is_convertible<NoCopy&, NoCopy>`（私有拷贝构造类） | `0` | `1`（假阳性优先） | C++98 表达式 SFINAE 无法同时精确判定「私有拷贝构造 = 不可转换」；N1 修复前该形态在 GCC15 上**硬错误**，修复后为可判定的 B 类近似 | 本机 g++15/clang++22 实测 =1；契约 §7 #10；不放入跨平台 oracle 等值表（不同编译器精度不同） |
-| 2 | `is_copy_constructible<Der>`（Der 继承私有拷贝基类） | `0` | `1`（假阳性优先） | 同上：C++98 无法检测隐式拷贝构造因基类私有而 deleted；修复前 GCC15 硬错误 | 本机 g++15/clang++22 实测 =1；契约 §7 #10 |
+| 1 | `is_convertible<NoCopy&, NoCopy>`（私有拷贝构造类） | `0` | 有内建（GCC 13+/Clang/MSVC）`0`（与 std 同值）；无内建（GCC 4.4–12）`1`（假阳性优先） | C++98 表达式 SFINAE 无法同时精确判定「私有拷贝构造 = 不可转换」；N1 修复前该形态在 GCC15 上**硬错误**，修复后为可判定的 B 类近似 | g++4.4.7/5.4 实测 =1；g++15.2/clang++22 内建档 =0；契约 §7 #10；不放入跨平台 oracle 等值表（不同编译器精度不同） |
+| 2 | `is_copy_constructible<Der>`（Der 继承私有拷贝基类） | `0` | 有 `__is_constructible` 内建（GCC 13+/Clang/MSVC）`0`；无内建（GCC 4.4–12）`1`（假阳性优先） | 同上：C++98 无法检测隐式拷贝构造因基类私有而 deleted；修复前 GCC15 硬错误 | g++4.4.7/5.4 实测 =1；g++15.2/clang++22 内建档 =0；契约 §7 #10 |
+| 3 | `is_convertible<Priv, const Base&>` / `<Priv&, Base&>` / `<Priv*, const Base*>`（**私有基类 → 基类引用/指针**，A-R4-TRAITS-001） | `0` | 有内建 `0`（与 std 逐值一致）；无内建 `1`（假阳性优先，**绝不硬错误**；第四轮修复前为**硬编译错误**） | C++98 访问/歧义检查不参与 SFINAE，无内建探针无法区分「可访问性」；改用访问无关的 `__is_base_of` 做风险预分类后宽判真 | 15 项探针矩阵：g++15.2/clang++22 内建档与 std 全等；g++4.4.7/5.4/9.5 无内建档 58 个假阳性、0 假阴性、0 硬错误；`is_convertible_access_test.cpp:ReferenceTargetsWithInaccessibleBase` |
+| 4 | 同矩阵的**保护基/歧义基**形态（`Prot`/`Amb`；目标含 `T&`、`const T&`、`volatile T&`、`const volatile T&`、`T*`、`const T*`、`volatile T*`、`T* const&`） | `0` | 有内建 `0`；无内建 `1`（假阳性优先） | 同上（歧义基类的多路径转换同样硬错误） | `is_convertible_access_test.cpp:PointerTargetsWithInaccessibleBase`、`fallback_contract_matrix.hpp` 的 `tt_fb_conv_access_*` 编译期断言 |
 
-> 这两条是 N1/N2 修复的**已知代价**（修复前是硬编译错误，更糟）；baseline-matrix 正用
-> `__is_convertible`/`__is_constructible` 内建做后续精度提升。测试侧不把它们当缺陷，
-> 也不在 oracle 等值表里断言跨编译器一致性（老编译器/新编译器的近似精度不同）。
+> 这 4 条是 N1/N2 修复与第四轮 A-R4-TRAITS-001 修复的**已知代价**（修复前是硬编译
+> 错误，更糟）；有内建时（GCC 13+/Clang/MSVC）走 `__is_convertible`/
+> `__is_constructible` 内建精确路径、与 std 同值，老编译器（GCC 4.4–12）维持假阳性
+> 优先的保守近似。测试侧不把它们当缺陷，也不在 oracle 等值表里断言跨编译器一致性
+> （老编译器/新编译器的近似精度不同），按 `CXX14_TT_IS_CONVERTIBLE`/
+> `CXX14_TT_CONSTRUCTIBLE` 能力宏分档断言。
 
 ### 2.3 非 oracle 登记的标准 UB 域边界（第三轮审计 F2）
 
@@ -287,13 +292,13 @@
 | 1 | C++98 无 alias template / 变量模板 → `_t`/`_v`/`bool_constant` 不提供 | C 类行 | 负向用例（§3 #1–27） | C++98 语法 |
 | 2 | C++98 无右值引用 → `add_rvalue_reference` 与 `add_lvalue_reference` 同值；`is_rvalue_reference` 对可拼写类型恒 false | `add_rvalue_reference`、`is_rvalue_reference` | 单元断言 + oracle 已知差异 #1 | 契约 §2.1 |
 | 3 | C++98 无 deleted 函数/表达式 SFINAE → 含 const/引用成员类的 `is_copy_assignable`/`is_assignable` 在 GCC/Clang 上判真（C++14 std 判假） | `is_copy_assignable`、`is_assignable`、`*_move_assignable` | 单元断言（按 `CXX14_COMPILER_MSVC` 分档）+ oracle 已知差异 #2–#4 双向登记 | BUG-TT-003 文档化 |
-| 4 | C++98 访问检查不参与 SFINAE → 私有拷贝构造/私有基类探测曾为硬错误；N1/N2 修复后改为**假阳性优先**的可判定近似（不再硬错误） | `is_constructible` 族、`is_copy_constructible`、`is_convertible` | §2.2 #1/#2 登记；测试不硬编码老编译器的近似值（能力宏分档）；六机实测均不再硬错误 | N1/N2 预验证（`6105c43`） |
+| 4 | C++98 访问检查不参与 SFINAE → 私有拷贝构造/私有基类探测曾为硬错误；N1/N2 修复后改为**假阳性优先**的可判定近似（不再硬错误）；第四轮 A-R4-TRAITS-001 把 `is_convertible` 的**所有目标形态**（值/引用/指针）纳入同一策略：有内建（GCC 13+/Clang/MSVC）精确，无内建（GCC 4.4–12）风险形态宽判真、**绝不硬错误** | `is_constructible` 族、`is_copy_constructible`、`is_convertible` | §2.2 #1–#4 登记；测试不硬编码老编译器的近似值（能力宏分档）；六机实测均不再硬错误 | N1/N2 预验证（`6105c43`）+ 第四轮 A-R4-TRAITS-001 |
 | 5 | GCC 无 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族保守近似（非平凡公共析构类假阴性）；Clang 精确 | `is_destructible`、`is_nothrow_destructible` | `#if defined(CXX14_TT_DESTRUCTIBLE/NOTHROW_DESTRUCTIBLE)` 分档断言两种合法结果 | 头注释「析构族近似」 |
 | 6 | C++98 隐式成员无 `throw()` 规格 → nothrow 族在 `-std=c++98` 模式可能假阴性（现代内建按 C++98 异常规格判定） | nothrow 族 | 仅断言稳定值（int/noncopy），边界值按能力宏分档 | 头注释「nothrow 族语义边界」 |
 | 7 | 无 `__underlying_type` 的老编译器（GCC 4.4）→ `underlying_type` 诚实不提供 `type`；`make_signed/unsigned<枚举>` 相应不可用 | `underlying_type`、`make_signed`、`make_unsigned` | `#if defined(CXX14_TT_UNDERLYING_TYPE)` 分档；无内建分支只断言枚举判定（§8 #2） | 头注释「诚实失败」 |
 | 8 | `common_type` 无公共类型/超 8 元、`aligned_storage` 非法对齐/超桶、`alignment_of<void>`、`make_*<bool>` 为编译期硬错误（std 部分场景 SFINAE 友好） | 对应 B 类行 | 负向用例（§3 #34–43） | 契约 §1 边界列 |
 | 9 | 数组版 `swap` 不在本模块公开头（由 move 模块提供） | 非本模块接口 | 单列说明，不计入本模块契约行 | `cxx14兼容说明.md` §5 |
-| 10 | N1/N2 修复后「假阳性优先」：`is_convertible<私有拷贝类&, 类>`、`is_copy_constructible<继承私有拷贝基类>` 在 GCC15/Clang22 返回 1（std=0） | `is_convertible`、`is_constructible` 族 | 登记为 B 类近似（§2.2），**不判缺陷**、不放入 oracle 等值表；六机实测老编译器亦不再硬错误 | 六机预验证 N1/N2 + 本机/远端实测 |
+| 10 | 「假阳性优先」近似：`is_convertible<私有拷贝类&, 类>`、`is_copy_constructible<继承私有拷贝基类>`、`is_convertible<私有/保护/歧义基类, 基类引用/指针>` 在**无内建老编译器**（GCC 4.4–12）返回 1（std=0）；有 `__is_convertible`/`__is_constructible` 内建（GCC 13+/Clang/MSVC）时与 std 同值 0 | `is_convertible`、`is_constructible` 族 | 登记为 B 类近似（§2.2 #1–#4），**不判缺陷**、不放入 oracle 等值表；六机实测老编译器亦不再硬错误（第四轮 A-R4-TRAITS-001 修复后） | 六机预验证 N1/N2 + 本机 g++15.2/clang++22/g++4.4.7/5.4/9.5 实测 |
 | 11 | MSVC 19.51 的 `std::aligned_storage<L, A>` 对扩展对齐（`A > alignof(max_align_t)`，如 16/32）触发标准库自身 static_assert | `aligned_storage`（oracle 参考侧） | oracle 等值差分只覆盖基础对齐桶 1/4/8；cxx14 的 16/32/64/128/256 桶由 `core_test` 独立验证（平台边界，非本库缺陷） | MSVC 19.51 实测 |
 | 12 | MSVC 允许「函数指针→`void*`」隐式转换扩展：MSVC 的 `__is_convertible` 判真，而 `std::is_convertible` 按标准规则判假；GCC/Clang 判假 | `is_convertible`（函数指针→void* 形态） | 该形态**不放入**跨平台等值差分/单元矩阵（主机语言扩展语义不一致）；A 类标准语义在 GCC/Clang 上由其他转换矩阵覆盖 | MSVC 19.51 实测 |
 | 13 | MSVC 始终启用 C++11 语义（无真正 C++98 语言模式）：`deleted` 隐式赋值可被内建精确判定 → §2.1 #2–#4 在 MSVC 上与 std 同值 | `is_assignable`/`is_copy_assignable` 等 | 测试按归一化平台宏 `CXX14_COMPILER_MSVC` 分档锁定两种登记结果（§2.1 说明）；不判缺陷 | MSVC 19.51 实测 |

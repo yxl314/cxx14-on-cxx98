@@ -90,11 +90,26 @@ struct __less_hetero
 // （move_traits<T>::nothrow_move）时返回 tag<T> 真搬移，否则返回 const T&
 // 拷贝回退（纯拷贝类型行为与旧实现一致）。下面的 __move_assign/__move/
 // __move_backward/__construct_move 即这些调用点的 C++98 词汇。
+//
+// 自赋值守卫（R4 A-R4-ALGO-001/002）：归并的“尾部搬移”在结果区间与源区间
+// 重合时会出现身份搬移（__result == __first，例如 __move_merge 尾部
+// __move(first1,last1,result) 且两者逐元素对齐）。C++14 std::move 算法对
+// MoveAssignable 元素做身份搬移依赖 T 的自移动赋值不破坏自身状态；标准只
+// 要求 MoveAssignable，不保证自移动安全（本库探针类型搬空源即丢元素）。
+// GCC 6.4 的归并路径用 __move_merge_adaptive（尾部带 if (__first1 != __last1)
+// 守卫或只在缓冲区→区间方向搬移）避免了身份搬移；本移植沿用统一
+// __move_merge 结构，故在搬移原语处统一加守卫：同对象搬移为 no-op。
+// 该守卫也使 __move/__move_backward 对“完全重合区间”退化为无操作，
+// 与 make_move_iterator 下 GCC 对自移动安全类型的行为一致（对自移动不安全
+// 类型是行为修正，不是语义放宽：元素不被搬空）。
 // ---------------------------------------------------------------------------
 template <typename _Tp>
 inline void
 __move_assign(_Tp &__dst, _Tp &__src)
-{ __dst = cxx14::move_if_noexcept(__src); }
+{
+	if (::cxx14::addressof(__dst) != ::cxx14::addressof(__src))
+		__dst = cxx14::move_if_noexcept(__src);
+}
 
 template <typename _Tp>
 inline void

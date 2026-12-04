@@ -21,7 +21,16 @@
 //   - default_delete<T>/default_delete<T[]> 公开化：smart_ptr 已有同名实体，
 //     见 smart_ptr/detail/default_delete.hpp 的转发/独立路径说明；
 //   - make_unique：smart_ptr/unique_ptr.hpp 已有 → using 复用（依赖包含顺序，
-//     见文档）。
+//     见文档）；
+//   - [util.dynamic.safety]（C++14 指针安全/最小 GC 钩子，GCC 6.4 <memory>
+//     L120-147）：pointer_safety / get_pointer_safety / declare_reachable /
+//     undeclare_reachable / declare_no_pointers / undeclare_no_pointers。
+//     实体在 detail/memory/pointer_safety.hpp（本模块公开头只做 using 转发、
+//     实体在 detail/** 的组织契约，同 align/pointer_traits）；GCC 6.4 权限内
+//     为空操作（只支持 relaxed pointer safety）。C++98 用库内 enum-class 模拟
+//     惯例承载 `pointer_safety::relaxed` 拼写（同 error/errc、concurrency/
+//     cv_status）。C++23 起该组被弃用，本库按“移植 GCC 6.4 C++14 语义”定位
+//     提供。
 //
 // 明确不做（C++17 废弃/移除）：get_temporary_buffer/return_temporary_buffer/
 // raw_storage_iterator/auto_ptr/allocator<T>::address/construct/destroy 成员
@@ -46,6 +55,7 @@
 #include <cxx14/detail/memory/pointer_traits.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>   // default_delete/make_unique 唯一实体 owner=smart_ptr
 #include <cxx14/detail/memory/align.hpp>
+#include <cxx14/detail/memory/pointer_safety.hpp>
 
 #include <cxx14/memory/allocator.hpp>
 
@@ -70,6 +80,30 @@ using detail::memory::default_delete;
 #if defined(_CXX14_UNIQUE_PTR_H)
 using ::cxx14::make_unique;
 #endif
+
+// ---------------------------------------------------------------------------
+// [util.dynamic.safety]（C++14 20.6.4 [pointer.safety]；GCC 6.4 <memory>
+// L120-147）：最小 GC / 指针安全钩子，公开 6 个名字——
+//   pointer_safety（relaxed/preferred/strict）
+//   get_pointer_safety()                    // 恒 relaxed
+//   declare_reachable(void*)
+//   undeclare_reachable(T*)                 // 返回原指针
+//   declare_no_pointers(char*, size_t)
+//   undeclare_no_pointers(char*, size_t)
+// 实体在 detail/memory/pointer_safety.hpp（本模块组织契约：公开头只做
+// using 转发，实体在 detail/**，与 align/pointer_traits 同模式）；C++98
+// 用库内 enum-class 模拟惯例承载 `pointer_safety::relaxed` 拼写（同
+// error/errc、concurrency/cv_status）。语义与 GCC 6.4 参考实现逐行一致：
+// 只支持 relaxed pointer safety，4 个钩子均为空操作；载体差异（非真正
+// scoped enum、可默认构造、C++98 无 noexcept）见 memory.md #45 与
+// detail 头注释。
+// ---------------------------------------------------------------------------
+using detail::memory::pointer_safety;
+using detail::memory::get_pointer_safety;
+using detail::memory::declare_reachable;
+using detail::memory::undeclare_reachable;
+using detail::memory::declare_no_pointers;
+using detail::memory::undeclare_no_pointers;
 
 } // namespace cxx14
 

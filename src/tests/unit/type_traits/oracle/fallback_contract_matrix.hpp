@@ -34,6 +34,26 @@ struct conv_to_priv_base_lref2
 /* 转换运算符返回抽象类左值引用：复用 static_contract_matrix.hpp 的
  * conv_to_abstract_lref（同一 using 作用域内不得重复定义，否则未限定名二义）。 */
 
+/* A-R4-TRAITS-001 回归：私有继承 + 歧义继承（两条公有路径）派生类。
+   无 __is_convertible 内建的 C++98 探针在“派生→基类的引用/指针/类值”
+   转换上会触发访问/歧义硬错误，修复后按假阳性优先判定（见下方断言）。 */
+struct priv_base2
+{
+	int m;
+};
+struct priv_derived2 : private priv_base2
+{
+};
+struct amb_left2 : priv_base2
+{
+};
+struct amb_right2 : priv_base2
+{
+};
+struct amb_derived2 : amb_left2, amb_right2
+{
+};
+
 } // namespace tt_fallback_matrix
 
 using namespace tt_fallback_matrix;
@@ -96,5 +116,67 @@ CXX14_STATIC_ASSERT(
 	                       tt_static_matrix::base &>::value),
 	tt_fb_conv_10);
 #endif /* !CXX14_TT_IS_CONVERTIBLE */
+
+#if !defined(CXX14_TT_IS_CONVERTIBLE) && defined(CXX14_TT_CLASSIC)
+/* A-R4-TRAITS-001 回归（无 __is_convertible 内建 + 有经典集内建档）：
+   私有/歧义基类到基类的**引用/指针/类值**转换在修复前是硬编译错误
+   （C++98 的访问/歧义检查不参与 SFINAE）；修复后按契约 §2.2/§7 #10
+   「假阳性优先、绝不硬错误」判定为真。非风险形态（值→非 const 左值引用、
+   指针→类值等）保持精确假，公有/虚基控制组判真。 */
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::priv_derived2,
+	                        const tt_fallback_matrix::priv_base2 &>::value),
+	tt_fb_conv_access_1);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::priv_derived2 &,
+	                        tt_fallback_matrix::priv_base2 &>::value),
+	tt_fb_conv_access_2);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::priv_derived2 *,
+	                        const tt_fallback_matrix::priv_base2 *>::value),
+	tt_fb_conv_access_3);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::priv_derived2,
+	                        tt_fallback_matrix::priv_base2>::value),
+	tt_fb_conv_access_4);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::amb_derived2,
+	                        const tt_fallback_matrix::priv_base2 &>::value),
+	tt_fb_conv_access_5);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_fallback_matrix::amb_derived2 *,
+	                        tt_fallback_matrix::priv_base2 *>::value),
+	tt_fb_conv_access_6);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_constructible<tt_fallback_matrix::priv_base2,
+	                         tt_fallback_matrix::priv_derived2>::value),
+	tt_fb_ctor_access_1);
+/* 非风险形态保持精确假（防止“保守判真”扩大化）。 */
+CXX14_STATIC_ASSERT(
+	(!cxx14::is_convertible<tt_fallback_matrix::priv_derived2,
+	                         tt_fallback_matrix::priv_base2 &>::value),
+	tt_fb_conv_access_7);
+CXX14_STATIC_ASSERT(
+	(!cxx14::is_convertible<tt_fallback_matrix::priv_derived2 *,
+	                         tt_fallback_matrix::priv_base2>::value),
+	tt_fb_conv_access_8);
+CXX14_STATIC_ASSERT(
+	(!cxx14::is_convertible<tt_fallback_matrix::priv_derived2 *,
+	                         tt_fallback_matrix::priv_base2 *&>::value),
+	tt_fb_conv_access_9);
+/* 公有/虚基控制组：合法转换必须判真（否则库内 SFINAE 大面积失效）。 */
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_static_matrix::derived,
+	                        const tt_static_matrix::base &>::value),
+	tt_fb_conv_access_10);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_static_matrix::derived *,
+	                        const tt_static_matrix::base *>::value),
+	tt_fb_conv_access_11);
+CXX14_STATIC_ASSERT(
+	(cxx14::is_convertible<tt_static_matrix::derived,
+	                        tt_static_matrix::base>::value),
+	tt_fb_conv_access_12);
+#endif /* !CXX14_TT_IS_CONVERTIBLE && CXX14_TT_CLASSIC */
 
 #endif /* CXX14_TESTS_TT_FALLBACK_CONTRACT_MATRIX_HPP */

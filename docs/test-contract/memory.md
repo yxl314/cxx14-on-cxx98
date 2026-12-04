@@ -11,12 +11,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `memory`（聚合头 `#include <cxx14/memory/memory.hpp>`） |
-| 公开头文件 | `src/include/cxx14/memory/` 共 **2** 个：`memory.hpp`（76 行）、`allocator.hpp`（80 行）；**均为纯 include/注释/using 转发（0 可执行语句）**，实现实体在 `detail/memory/**` 与 `detail/container/{allocator,memory}.hpp`（按 §5 口径排除出公开分母，实现层覆盖数字见 §4） |
+| 公开头文件 | `src/include/cxx14/memory/` 共 **2** 个：`memory.hpp`（110 行，v7.7.1 后新增 [util.dynamic.safety] 的 using 转发段）、`allocator.hpp`（80 行）；**均为纯 include/注释/using 转发（0 可执行语句）**，实现实体在 `detail/memory/**`（含第四轮新增 `detail/memory/pointer_safety.hpp`）与 `detail/container/{allocator,memory}.hpp`（按 §5 口径排除出公开分母，实现层覆盖数字见 §4） |
 | 标准依据 | `[allocator.requirements]` 17.6.3.5（Table 28 + Note A）；`[allocator.traits]` 20.6.8（types/members）；`[default.allocator]` 20.6.9；`[pointer.traits]` 20.6.3；`[specialized.addressof]` 20.6.5；`[ptr.align]` 20.6.6；`[allocator.uses]` 20.6.7（trait/tag）；`[uninitialized.copy]/.fill` 20.6.12/20.6.13；`[expr.new]`（new_allocator 分配失败 bad_alloc） |
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `src/third_party/gcc-6.4/`） |
-| 测试目录 | `src/tests/unit/memory/`（**10** 个 gtest TU / **66** 个 gtest 用例 + **2** 组 oracle 共 **79** 条差分用例）、`src/tests/negative/memory/`（**13** 条） |
+| 测试目录 | `src/tests/unit/memory/`（**11** 个 gtest TU / **71** 个 gtest 用例 + **2** 组 oracle 共 **79** 条差分用例；第四轮新增 `pointer_safety_test.cpp` 5 用例）、`src/tests/negative/memory/`（**13** 条） |
 | 负责任务 | task-52 / 分支 `feat/test-memory`（独立副本 worktree；沙箱只读，交付 patch 由 lead 落盘） |
-| 完成状态 | **已完成（2026-12-03）**：`ctest -L cxx14_module_memory` 10/10 PASS；负向 13/13 PASS；purity/scope/include 门禁 PASS；覆盖率门禁 PASS（公开口径：聚合头 0 可执行行真空 100%，工具 v1.2 已登记）；mutation 证据见 §5 |
+| 完成状态 | **已完成（2026-12-03；2026-12-04 第四轮增量修复）**：`ctest -L cxx14_module_memory` 11/11 PASS；负向 13/13 PASS；purity/scope/include 门禁 PASS；覆盖率门禁 PASS（公开口径：聚合头 0 可执行行真空 100%，工具 v1.2 已登记；v7.7.1 后新增 `pointer_safety.hpp` 仍按“实现实体在 detail/**”口径排除出公开分母）；mutation 证据见 §5。**第四轮 A 类修复**：A-R4-MEMORY-001（P2，[util.dynamic.safety] 6 个公开名字缺失）已补齐——契约表新增 #45、新增证据 TU `pointer_safety_test.cpp`（5 用例）、红→绿探针与门禁证据见 `reports/r4-fix-memory.md` |
 
 构建/验证命令（本模块局部优先，不跑全量）：
 
@@ -83,8 +83,9 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module memory --gat
 | 42 | 聚合头 `memory.hpp` 自足性（2 细头 + 依赖模块） | A | —（模块组织） | 只包含聚合头即可使用全部公开面；与 smart_ptr 任一 include 顺序下名字唯一 | 聚合头本身不计覆盖率分母（0 可执行行） | — | — | `memory_smoke_test.cpp: AggregationHeaderWorks` | `[x]` |
 | 43 | C++17 `destroy_at` / `uninitialized_move` / `uninitialized_default_construct` / `launder` / `align_val_t`、C++20 `to_address` / `uses_allocator_construction_args`、C++23 `allocator_traits::allocate_bytes` 等 | **D** | 各后续标准条款（C++17/20/23） | 显式不提供（memory.hpp 头注释：“C++17 新接口不做”） | — | — | — | 负向 `neg_destroy_at_not_provided.cpp`、`neg_uninitialized_move_not_provided.cpp`、`neg_uninitialized_default_construct_not_provided.cpp`、`neg_launder_not_provided.cpp`、`neg_align_val_t_not_provided.cpp`、`neg_to_address_not_provided.cpp`、`neg_uses_allocator_construction_args_not_provided.cpp`、`neg_allocator_traits_allocate_bytes_not_provided.cpp` | `[x]` |
 | 44 | 被禁止/无效用法：`allocator<void>::allocate`、无 `value_type` 的 allocator_traits、无 rebind 的 pointer_traits、Note A 非类型参无默认 | A（约束） | 20.6.8 / 20.6.3 / Note A | 必须编译失败且原因正确 | — | — | — | 负向 #10、#11、#12、#13 | `[x]` |
+| 45 | `cxx14::pointer_safety`（`pointer_safety::relaxed/preferred/strict`）、`pointer_safety get_pointer_safety()`、`void declare_reachable(void*)`、`template<class T> T* undeclare_reachable(T*)`、`void declare_no_pointers(char*, size_t)`、`void undeclare_no_pointers(char*, size_t)` | A | `[util.dynamic.safety]` 20.6.4（C++11 引入、C++23 弃用；GCC 6.4 `<memory>` L120-147） | 6 个公开名字可用；只支持 relaxed pointer safety：`get_pointer_safety()` 恒返回 `relaxed`；4 个 declare/undeclare 为空操作（无 GC 要求）；`undeclare_reachable` 返回原指针 | **A 类载体说明**：C++98 无 scoped enum/noexcept → 库内 enum-class 模拟惯例 `struct pointer_safety { enum _enum { relaxed, preferred, strict }; }` + 内层 enum 隐式转换 + 默认构造（枚举值 0/1/2 与 GCC 6.4 一致）；载体差异：非真正 scoped enum（可隐式转 `_enum`，与 int 的比较比 C++14 宽松）、可默认构造（=relaxed）、不声明 noexcept（C++98 无语法；空函数不抛）。语义与 GCC 6.4 参考实现等价 | 不抛（空操作） | O(1) | `pointer_safety_test.cpp:EnumConstantsAndComparison/GetPointerSafetyIsRelaxed/UndeclareReachableReturnsOriginalPointer/DeclareReachableIsNoOp/NoPointersHooksAreNoOps` | `[x]` |
 
-**A/B/C/D 总数**：A 类 28 行、B 类 10 行、C 类 1 行、D 类 5 行（共 44 行）。
+**A/B/C/D 总数**：A 类 29 行、B 类 10 行、C 类 1 行、D 类 5 行（共 45 行）。
 
 ## 2. oracle 双标准差分清单
 
@@ -127,15 +128,17 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module memory --gat
 
 ### 4.1 公开接口口径（门禁口径）
 
-memory 公开头 `memory/memory.hpp`（76 行）+ `memory/allocator.hpp`（80 行）共 156 行，
-**全部为 include/注释/using 转发，0 条可执行语句**：实现实体在 `detail/memory/**` 与
+memory 公开头 `memory/memory.hpp`（110 行，v7.7.1 后含 [util.dynamic.safety]
+的 6 条 using 转发）+ `memory/allocator.hpp`（80 行）共 190 行，
+**全部为 include/注释/using 转发，0 条可执行语句**：实现实体在 `detail/memory/**`
+（第四轮新增 `detail/memory/pointer_safety.hpp`）与
 `detail/container/{allocator,memory}.hpp`（按 §5 口径排除出公开分母）。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 说明 |
 |---|---|---|---|
-| `cxx14/memory/memory.hpp` | 0 可执行行（纯 include/using 聚合头） | — | 聚合头契约由 `memory_smoke_test.cpp` 覆盖 |
+| `cxx14/memory/memory.hpp` | 0 可执行行（纯 include/using 聚合头；[util.dynamic.safety] 实体在 `detail/memory/pointer_safety.hpp`） | — | 聚合头契约由 `memory_smoke_test.cpp` 覆盖 |
 | `cxx14/memory/allocator.hpp` | 0 可执行行（纯 using 转发） | — | 同上 |
-| **合计** | **0/0（真空 100%，已登记）** | **0/0** | `memory.coverage-exceptions` 的 `module-zero-executable-lines` 模块级登记（v1.2 工具口径）；`tests/unit/memory/*_test.cpp` 10 个 TU 已交付 |
+| **合计** | **0/0（真空 100%，已登记）** | **0/0** | `memory.coverage-exceptions` 的 `module-zero-executable-lines` 模块级登记（v1.2 工具口径）；`tests/unit/memory/*_test.cpp` 11 个 TU 已交付（第四轮新增 `pointer_safety_test.cpp`） |
 
 实际输出（工具 v1.2，`module-zero-executable-lines` 路径 bug 修复后）：
 
@@ -148,14 +151,18 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module memory --g
 
 > 注：`例外登记 0 条` 指**行级**登记为 0；模块级登记为 1 条
 > （`module-zero-executable-lines`），在门禁判定中生效并输出“聚合头模块”标注。
+> 第四轮（A-R4-MEMORY-001）新增的 `detail/memory/pointer_safety.hpp` 是
+> 实现实体（按 §5 口径排除出公开分母），公开头仍保持 0 可执行行，上述
+> 模块级口径不变；新增实现文件的行/分支覆盖未重跑 gcov（本轮不要求覆盖率
+> 门禁，6 个公开名字均由 `pointer_safety_test.cpp` 执行触达）。
 
 ### 4.2 实现层证据（不进公开门禁分母；lead 要求的第二套数字）
 
-用 memory 模块 10 个测试 TU 的 gcov 数据单独统计：
+用 memory 模块 10 个测试 TU 的 gcov 数据单独统计（v7.7.1 基线口径；第四轮新增 `pointer_safety_test.cpp` 后为 11 个 TU，新增文件未重跑 gcov）：
 
 | 实现文件 | line 覆盖 | branch 覆盖 | 未覆盖项与原因 |
 |---|---|---|---|
-| `detail/memory/**`（allocator_traits/pointer_traits/traits_probe/uses_allocator/align） | **43/43 = 100%** | **10/10 = 100%** | 无 |
+| `detail/memory/**`（allocator_traits/pointer_traits/traits_probe/uses_allocator/align；**不含**第四轮新增 `pointer_safety.hpp`） | **43/43 = 100%** | **10/10 = 100%** | 无 |
 | `detail/container/allocator.hpp`（allocator 唯一实体，共享层） | 103/104 = 99.0% | 29/44 = 65.9% | 1 行：`__aligned_alloc` 的 `if (__raw == 0) __throw_bad_alloc()`（malloc 失败路径，只在真实 OOM 触发，不可确定性构造）；15 条 branch：EH cleanup landing-pad / 异常表边（`-O0 --coverage` 对带构造/分配调用的函数自动生成，只有构造/分配抛异常才走的清理边），已由 ASan/UBSan 与异常注入测试覆盖语义、但不计入普通分支 |
 | `detail/container/memory.hpp`（uninitialized_*/destroy 实体，共享层） | **51/51 = 100%** | 54/64 = 84.4% | 10 条 branch：5 个 `uninitialized_*` 的 catch 清理 loop 的 landing-pad 异常边（`destroy` 调用本身可能抛 → 清理中再抛的边），属结构性不可达；对应正常路径（异常时已构造元素被析构）已由计数类型用例断言（2/2、1/1 配平） |
 | `detail/iterator/addressof.hpp`（addressof 唯一实现） | **2/2 = 100%** | 0/0（无运行时分枝） | — |
@@ -214,10 +221,25 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build --module m
 > 已改为显式 `__declspec(align(1024))`/`__attribute__((aligned(1024)))` 的
 > `MemAlignBuffer`（共享 cases 头），保证输入地址模对齐值可复现；修后 x86-64 与
 > `-m32` 双字长均 10/10 PASS。该修正也说明 `-m32` 矩阵是有效的（能抓出测试自身缺陷）。
+>
+> **第四轮增量（A-R4-MEMORY-001，2026-12-04）**：本工作树（`r4-fix/memory`，
+> 基线 `594b0d6`）在 x86-64（g++ 15.2，C++98，Release+INFRA 构建）复跑
+> `ctest --test-dir .tmp/build -R "memory" -j2` → **12/12 PASS**（11 个 memory
+> 模块 TU / **71** gtest 用例 + `cxx14_selfsuff_memory_test`）；新增
+> `pointer_safety_test.cpp` 5 用例全绿；`-m32` 未在本轮重跑。证据见
+> `reports/r4-fix-memory.md`。
 
 ## 7. 已知差异、未解决项与备注
 
 - **已知差异 K1/K2/K3** 见 §2（双向锁定，非缺陷）。
+- **[util.dynamic.safety] 的 C++98 载体差异（#45，非缺陷）**：C++14 为 scoped
+  enum `enum class pointer_safety` + `noexcept`；C++98 无 scoped enum/noexcept
+  → 库内 enum-class 模拟惯例（`struct` + 内层 `enum _enum` + 内层 enum 隐式
+  转换 + 默认构造，同 `error/errc`、`concurrency/cv_status`）。语义等价
+  （枚举值 0/1/2、`get_pointer_safety()` 恒 relaxed、4 个钩子空操作、
+  `undeclare_reachable` 返回原指针）；载体差异限定为“非真正 scoped enum、
+  可默认构造、不声明 noexcept”，已由 #45 与 `pointer_safety_test.cpp` 锁定。
+  该组在 C++23 起被弃用，但本库定位“移植 GCC 6.4 C++14 语义”，故提供。
 - **`allocator_traits<A>::rebind_alloc<U>` 为 C 类**：C++14 alias template，C++98 不可诚实模拟；
   按 lead 裁决不登记为缺陷、不留红色用例；P0 回归改由 `rebind_traits<U>` / `cxx14::__alloc_rebind<A,U>::type`
   两条正路径 + Note A 无默认负向用例验证（见 #17、#18、#24）。
@@ -232,12 +254,13 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build --module m
 
 ## 8. 完成核对清单
 
-- [x] 公开头文件逐个列尽（2 个公开头、44 行契约覆盖全部公开名字；`cxx14::memory::` 别名集与顶层差异已登记）
+- [x] 公开头文件逐个列尽（2 个公开头、45 行契约覆盖全部公开名字；`cxx14::memory::` 别名集与顶层差异已登记；第四轮新增 [util.dynamic.safety] #45）
 - [x] A 类全部等价验证；B 类边界与已知差异已登记并测试（over-aligned max_size、new_allocator、is_always_equal、模板指针 element_type、非 2 幂 align、uninitialized_default_n、destroy 扩展、__alloc_rebind/__alloc_traits 扩展名、default_delete 可达性）；C/D 类有负向用例
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；`test_purity`/`check_test_includes` PASS）
 - [x] oracle 双标准差分 2 组（42 + 36 用例），已知差异 K1/K2/K3 双向核对
 - [x] `tests/negative/memory/` 13 条，NEG-EXPECT 措辞无关，13/13 PASS
 - [x] `coverage_report.py --module memory --gate` PASS（聚合头真空 100%，已登记；实现层两套数字见 §4.2）
 - [x] mutation 证据：工具 2 条 KILLED-BY-BUILD + 手工 7 条（断言级，含 P0/P1 回归簇）
-- [x] `ctest -L cxx14_module_memory` 全绿（10/10）；`test_scope_matrix --gate`/`test_purity`/`check_test_includes` 全绿
+- [x] `ctest -L cxx14_module_memory` 全绿（10/10 基线；第四轮 `ctest -R "memory"` 12/12，含新增 `pointer_safety_test.cpp`）；`test_scope_matrix --gate`/`test_purity`/`check_test_includes` 全绿
 - [x] 报告 `reports/test-rewrite-memory.md` 说明已覆盖、未覆盖（含理由）、边界、验证证据、已知差异与未解决项；无新增缺陷（`allocator_traits::rebind_alloc` 按 lead 裁决为 C 类语言边界；`-m32` 一致性见报告）
+- [x] **第四轮 A 类修复 A-R4-MEMORY-001**（P2，[util.dynamic.safety] 6 个公开名字）：新增 `detail/memory/pointer_safety.hpp` 实体 + `memory.hpp` using 公开面 + `pointer_safety_test.cpp`（5 用例）+ 红→绿探针（`probe/round4/memory_atomic/A_R4_MEMORY_001_pointer_safety{,_std}.cpp`，两侧 stdout 逐字节一致）+ g++ 4.4.7 C++98 语法验证 PASS；证据见 `reports/r4-fix-memory.md`

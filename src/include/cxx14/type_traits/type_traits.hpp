@@ -1951,6 +1951,41 @@ struct copy_construct_probe
 };
 #endif
 
+/* 访问无关的“基类关系”判定（A-R4-TRAITS-001 修复）。
+ *
+ * 为什么不能直接用库内 is_base_of：其实现是 C++98 指针转换探针
+ * （`static_cast<D *>(0)` → `B *` 形参），而**访问/歧义检查不参与 SFINAE**，
+ * 私有/保护/歧义基类在 GCC 4.4–12 上是**硬编译错误**（见 is_base_of 注释
+ * 的“已知局限”）。而 constructible1_same_source 需要的只是“是否同型/派生
+ * 的**关系**”（决定走拷贝构造探针还是引用探针），与可访问性无关；这里改用
+ * 编译器经典集内建 `__is_base_of`（GCC 4.4+/Clang/MSVC 均提供，访问无关，
+ * 对私有/保护/歧义基类一律判真），把 is_convertible/is_constructible 的
+ * 类目标路径从“硬错误”降级为“假阳性优先”的可判定近似（契约 §2.2/§7 #10）。
+ * 无经典集内建的未知编译器回退库内 is_base_of 探针（残余硬错误边界，
+ * 文档登记）。 */
+#if defined(CXX14_TT_CLASSIC)
+template <typename B, typename D,
+          bool = is_class<B>::value && is_class<D>::value>
+struct is_base_of_access_agnostic : false_type
+{
+};
+
+template <typename B, typename D>
+struct is_base_of_access_agnostic<B, D, true>
+	: integral_constant<bool,
+	    __is_base_of(typename remove_cv<B>::type,
+	                 typename remove_cv<D>::type)>
+{
+};
+#else
+template <typename B, typename D>
+struct is_base_of_access_agnostic
+	: is_base_of<typename remove_cv<B>::type,
+	             typename remove_cv<D>::type>
+{
+};
+#endif
+
 template <typename T, typename A1>
 struct constructible1_same_source
 	: integral_constant<bool,
@@ -1960,9 +1995,10 @@ struct constructible1_same_source
 	        || (is_class<typename remove_cv<
 	                 typename remove_reference<A1>::type>::type>::value
 	            && is_class<typename remove_cv<T>::type>::value
-	            && is_base_of<typename remove_cv<T>::type,
-	                          typename remove_cv<
-	                              typename remove_reference<A1>::type>::type>::value)>
+	            && is_base_of_access_agnostic<
+	                   typename remove_cv<T>::type,
+	                   typename remove_cv<
+	                       typename remove_reference<A1>::type>::type>::value)>
 {
 };
 
@@ -2248,33 +2284,136 @@ using detail::none;
  * __is_convertible/__is_constructible 内建不做“隐式定义体”的合法性判定，
  * 故 `is_convertible<Der&, Der>` / `is_copy_constructible<Der>` 在 C++98
  * 模式返回真（C++11+ 模式内建返回假，与 std 一致）。 */
-/* 内建只用**类/联合目标**（task-106）：
- *   - 类/联合目标：旧 C++98 按值探针在“源为同型/派生”场景需要目标拷贝构造，
- *     访问不可见时是硬错误/乐观真；内建（__is_convertible /
- *     __is_convertible_to）访问检查参与，与 std 一致；
- *   - 指针/标量/引用/函数/数组目标：旧探针与 std 在 18 项矩阵上已完全一致，
- *     且“歧义基类指针转换是已文档化硬错误边界”（docs/cxx14差分-01-类型萃取.md
- *     §5.6，负向用例 tests/negative/neg_traits_convertible_ambiguous.cpp 钉死
- *     “必须硬错误、不得静默 false”）。若这里也切内建，该负向用例会失效，
- *     需由测试/docs owner 同步退役——超出本任务“不改测试用例”的铁律，
- *     故指针等非类目标保持旧路径，边界/用例不变。
- * 无内建（GCC 4.4–12、老 Clang）时全部目标继续走旧探针近似。 */
+/* 目标形态分档（A-R4-TRAITS-001 修复）：
+ *   - **有 `__is_convertible` 内建**（GCC 13+/Clang 的 `__is_convertible`；
+ *     MSVC 的 `__is_convertible_to`，宏 CXX14_TT_IS_CONVERTIBLE）→ **所有**
+ *     目标形态（类值、类引用、类指针、cv 限定与引用包装）一律走内建：访问/
+ *     歧义检查参与判定，语义与 std::is_convertible 逐值一致（本机
+ *     g++15.2/clang++22 的 15 项私有/歧义/保护/虚基矩阵 + 边界形态全对拍）。
+ *   - **无内建**（GCC 4.4–12、老 Clang）→ C++98 尺寸探针近似，但先做
+ *     “访问风险”预分类：私有/保护/歧义基类到基类的**引用/指针**转换在
+ *     C++98 探针里是**硬编译错误**（访问/歧义检查不参与 SFINAE，g++ 4.4/
+ *     4.8/5/7/9 实测），风险形态**不实例化**探针，直接假阳性优先判真
+ *     （契约 §2.2/§7 #10 的保守近似：std 判 false 的私有/歧义/保护基类
+ *     转换在旧编译器上判 true，但**绝不硬错误**）。
+ *
+ * 近似路径的已知局限（仅无内建编译器；C++98 固有，无法用标准手段完全对齐）：
+ *   - 抽象类源 -> 非 const 左值引用目标的判定仍可能偏宽（见上）；
+ *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
+ *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
+ *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
+ *   - 访问检查不参与 SFINAE：私有**转换构造/转换运算符**（非基类关系）仍可能
+ *     硬错误，C++98 无法探测（残余边界，文档登记）；
+ *     To 必须完整类型（按值传参需要完整类型）；
+ *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。
+ *
+ * 内建路径在 **-std=c++98 语言模式**下仍有一处 C++98 语言边界（无法在库内
+ * 修复，已在 task-106 报告登记）：派生类的隐式拷贝构造因其基类拷贝构造
+ * 不可访问而“使用即 ill-formed”，但 C++98 没有 deleted 函数，GCC/Clang 的
+ * __is_convertible/__is_constructible 内建不做“隐式定义体”的合法性判定，
+ * 故 `is_convertible<Der&, Der>` / `is_copy_constructible<Der>` 在 C++98
+ * 模式返回真（C++11+ 模式内建返回假，与 std 一致）。 */
 namespace detail
 {
-template <typename From, typename To,
-          bool = is_class<To>::value || is_union<To>::value>
+#if defined(CXX14_TT_IS_CONVERTIBLE)
+/* 有内建：所有目标形态（值/引用/指针、cv 限定、引用包装）一律走内建。 */
+template <typename From, typename To>
 struct is_convertible_builtin_select
 	/* 必须经 integral_constant 中转：is_convertible_impl 只是 value 载体，
 	   直接继承会让 is_convertible<T,U>::type 消失（C++11 契约要求
 	   integral_constant::type；type_traits 模块测试 unary_test.cpp 当场抓到）。 */
+	: integral_constant<bool, CXX14_TT_IS_CONVERTIBLE(From, To)>
+{
+};
+#else
+/* 无内建：访问风险预分类（细节见公共 is_convertible 注释）。
+   形态编号：0 = 无风险；1 = 类引用目标；2 = 类指针目标。 */
+template <typename From, typename To>
+struct is_convertible_access_risk_shape
+{
+	typedef typename remove_cv<
+	    typename remove_reference<From>::type>::type from_object;
+	typedef typename remove_cv<
+	    typename remove_reference<To>::type>::type to_object;
+	typedef typename remove_cv<
+	    typename remove_pointer<from_object>::type>::type from_core;
+	typedef typename remove_cv<
+	    typename remove_pointer<to_object>::type>::type to_core;
+
+	enum
+	{
+		/* 目标为“类引用”（T& / const T& / volatile T& / const volatile T&）
+		   且源对象为类类型：派生→基类的引用绑定可能触发访问硬错误。 */
+		ref_class = is_reference<To>::value && is_class<to_object>::value
+		            && is_class<from_object>::value,
+		/* 目标为“指向类的指针”（T* / const T* / T* const / T* const& 等，
+		   含顶层 cv 与引用包装）且源为“类指针”：派生类指针→基类指针。 */
+		ptr_class = is_pointer<to_object>::value && is_class<to_core>::value
+		            && is_pointer<from_object>::value
+		            && is_class<from_core>::value,
+		value = ref_class ? 1 : (ptr_class ? 2 : 0)
+	};
+};
+
+#if defined(CXX14_TT_CLASSIC)
+template <typename From, typename To,
+          int = is_convertible_access_risk_shape<From, To>::value>
+struct is_convertible_access_risk : false_type
+{
+};
+
+/* 类引用目标：源（去引用/cv 后）为类且与被引用类存在基类关系 → 风险。
+   __is_base_of 访问无关：公开单继承时判真正确，私有/保护/歧义基类时为
+   假阳性（契约 §2.2/§7 #10 登记的保守近似）。非 const 左值引用目标由
+   “右值源”探针安全处理（is_convertible_needs_rvalue_probe），保持原精确
+   路径，避免把已正确的值改成假阳性。 */
+template <typename From, typename To>
+struct is_convertible_access_risk<From, To, 1>
+	: integral_constant<bool,
+	    !is_convertible_needs_rvalue_probe<From, To>::value
+	    && __is_base_of(
+	           typename remove_cv<
+	               typename remove_reference<To>::type>::type,
+	           typename remove_cv<
+	               typename remove_reference<From>::type>::type)>
+{
+};
+
+/* 类指针目标：源/目标被指类存在基类关系 → 风险（同上，假阳性优先）。 */
+template <typename From, typename To>
+struct is_convertible_access_risk<From, To, 2>
+	: integral_constant<bool,
+	    !is_convertible_needs_rvalue_probe<From, To>::value
+	    && __is_base_of(
+	           typename remove_cv<
+	               typename remove_pointer<
+	                   typename remove_cv<
+	                       typename remove_reference<To>::type>::type>::type>::type,
+	           typename remove_cv<
+	               typename remove_pointer<
+	                   typename remove_cv<
+	                       typename remove_reference<From>::type>::type>::type>::type)>
+{
+};
+#else
+/* 无经典集内建（未知编译器）：无法做访问无关的基类关系预判，保留旧探针
+   （残余硬错误边界，文档登记）。 */
+template <typename From, typename To>
+struct is_convertible_access_risk : false_type
+{
+};
+#endif
+
+template <typename From, typename To,
+          bool = is_convertible_access_risk<From, To>::value>
+struct is_convertible_builtin_select
 	: integral_constant<bool, is_convertible_impl<From, To>::value>
 {
 };
 
-#if defined(CXX14_TT_IS_CONVERTIBLE)
+/* 访问风险形态：宽判真（假阳性优先），不实例化转换探针 → 绝不硬错误。 */
 template <typename From, typename To>
-struct is_convertible_builtin_select<From, To, true>
-	: integral_constant<bool, CXX14_TT_IS_CONVERTIBLE(From, To)>
+struct is_convertible_builtin_select<From, To, true> : true_type
 {
 };
 #endif

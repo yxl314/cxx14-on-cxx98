@@ -139,7 +139,7 @@
 | `array` | `std::array<int,3> a = {1,2,3};` | `cxx14::array<int,3> a = {{1,2,3}};` | B |
 | `bitset` | `bs.to_ullong()` | 同；`to_string()`；溢出 `overflow_error` | A |
 | 迭代器辅助 | `std::begin(v)` / `std::next(it)` | `cxx14::begin(v)` / `cxx14::next(it)` | A |
-| 算法 | `std::sort(v.begin(), v.end())` | `cxx14::sort(v.begin(), v.end())`（算法名同名；排序/堆族内部经 `cxx14::move` 搬移 —— `sort`/`stable_sort`/`partial_sort`/`nth_element`/`reverse`/`rotate`/`make_heap` 支持 move-only 元素（如 `cxx14::unique_ptr<T>`），与 C++14 `[alg.sorting]` 的 MoveConstructible+MoveAssignable 要求一致） | A |
+| 算法 | `std::sort(v.begin(), v.end())` | `cxx14::sort(v.begin(), v.end())`（算法名同名；排序/堆族内部经 `cxx14::move` 搬移 —— `sort`/`stable_sort`/`partial_sort`/`nth_element`/`reverse`/`rotate`/`make_heap` 支持 move-only 元素（如 `cxx14::unique_ptr<T>`），与 C++14 `[alg.sorting]` 的 MoveConstructible+MoveAssignable 要求一致；`remove`/`remove_if`/`unique`/`stable_partition` 同样经 tag 移动入口搬移、支持 move-only 元素（R4 A-R4-ALGO-003），搬移原语带自赋值守卫（A-R4-ALGO-001/002）） | A |
 | `random_shuffle` | `std::random_shuffle(f, l)` | `cxx14::shuffle(f, l, engine)`（`random_shuffle` D 类不提供） | D |
 | 移动迭代器 | `std::make_move_iterator(it)` | `cxx14::make_move_iterator(it)`（解引用 `tag<T>`） | B |
 | `function` | `std::function<int(int)> f = ...;` | `cxx14::function<int(int)> f = ...;`（B：无 SBO、可调用体堆分配、值语义；无 `operator==(nullptr_t)`，用 `!f`） | B |

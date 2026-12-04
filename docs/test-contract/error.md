@@ -189,7 +189,7 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --modu
 
 ### 其它已文档化边界（非本模块缺陷）
 
-1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 type_traits 对「私有/歧义基类」是**已文档化硬错误边界**（`reports/type_traits.md` §已核实文档化边界；负向 `neg_traits_base_of_private.cpp` 等）。本模块继承该边界，不重复登记。
+1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 `is_base_of` 对「私有/歧义基类」是**已文档化硬错误边界**（实现注释见 `src/include/cxx14/type_traits/type_traits.hpp` 的 `is_base_of`「已知局限」；契约边界见 `type_traits.md` §7 #4）。`is_convertible` 自第四轮 A-R4-TRAITS-001 起对同一形态改为**假阳性优先、绝不硬错误**（有内建精确、无内建判真；契约 `type_traits.md` §2.2 #3/#4）。本模块继承该边界，不重复登记。
 2. **`errc` 的 scoped-enum 模拟**：见 #17，负向 #12 锁定。
 3. **安全 bool**：见 #7/#22，`bool b = ec;` 可编译属 B 类边界（C++98 无 explicit operator bool）。
 4. **`message()` 文本**：宿主 `strerror` 实现定义（Linux glibc / MSVC `strerror_s` 的文本表不同），oracle 只做非空/自洽断言。

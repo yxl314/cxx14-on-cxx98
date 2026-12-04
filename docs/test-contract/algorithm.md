@@ -54,8 +54,8 @@
 | 31 | `fill_n(first,n,value)` | A | [alg.fill] | 前 n 个赋 value，返回 first+n | n=0；n=1 | 同上 | O(n) | copy_move_fill_test | `[x]` |
 | 32 | `generate(first,last,gen)` | A | [alg.generate] | 以 gen() 填充 | 空/单元素；gen 调用次数 | gen 异常透传 | O(n) | copy_move_fill_test | `[x]` |
 | 33 | `generate_n(first,n,gen)` | A | [alg.generate] | 以 gen() 填 n 个，返回 first+n | n=0 | 同上 | O(n) | copy_move_fill_test | `[x]` |
-| 34 | `remove(first,last,value)` | A | [alg.remove] | 稳定删除等于 value 的元素，返回新尾（物理压缩） | 全等/全不等/空；返回尾验证前缀 | ==/赋值异常透传 | O(n) | modify_test | `[x]` |
-| 35 | `remove_if(first,last,pred)` | A | [alg.remove] | 稳定删除满足 pred 的元素 | 全真/全假/交替 | 谓词异常透传 | O(n) | modify_test、exception_paths_test | `[x]` |
+| 34 | `remove(first,last,value)` | A | [alg.remove] | 稳定删除等于 value 的元素，返回新尾（物理压缩） | 全等/全不等/空；返回尾验证前缀；move-only 元素（tag 移动） | ==/赋值异常透传 | O(n) | modify_test、moveonly_stable_modify_test | `[x]` |
+| 35 | `remove_if(first,last,pred)` | A | [alg.remove] | 稳定删除满足 pred 的元素 | 全真/全假/交替；move-only 元素 | 谓词异常透传 | O(n) | modify_test、exception_paths_test、moveonly_stable_modify_test | `[x]` |
 | 36 | `remove_copy(first,last,result,value)` | A | [alg.remove] | 稳定复制非 value 元素 | 空/全等 | 同上 | O(n) | modify_test | `[x]` |
 | 37 | `remove_copy_if(first,last,result,pred)` | A | [alg.remove] | 稳定复制不满足 pred 的元素 | 空/全真 | 同上 | O(n) | modify_test | `[x]` |
 | 38 | `replace(first,last,old,new)` | A | [alg.replace] | 等值替换 | 空/无匹配/全匹配 | 同上 | O(n) | modify_test | `[x]` |
@@ -68,15 +68,15 @@
 | 45 | `rotate_copy(first,middle,last,result)` | A | [alg.rotate] | 旋转复制，返回 result+(last-first) | 空/middle 端点 | 同上 | O(n) | modify_test | `[x]` |
 | 46 | `shuffle(first,last,gen)` | B | [alg.random.shuffle] | 用引擎 gen 对区间洗牌；每元素都用引擎 | **B 边界**：引擎接口 = `gen(n)` 返回 [0,n)（C++14 URBG 的 C++98 载体），非 URBG；确定性引擎可复现置换 | gen 异常透传 | O(n) 次 gen 调用 | modify_test、oracle_diff_test | `[x]` |
 | 47 | `shuffle(first,last)` | C | [alg.random.shuffle] | 无引擎版本（旧 random_shuffle 语义）不提供（rand 依赖全局状态，C++11 弃用/C++17 移除） | 显式不提供：负向 `neg_random_shuffle_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 48 | `unique(first,last[,pred])` | A | [alg.unique] | 稳定去重，返回新尾 | 空/单元素/全同/交替/严格递增；无效等价谓词不承诺 | 谓词异常透传 | O(n) | modify_test、edge_cases_test | `[x]` |
+| 48 | `unique(first,last[,pred])` | A | [alg.unique] | 稳定去重，返回新尾 | 空/单元素/全同/交替/严格递增；无效等价谓词不承诺；move-only 元素（全不重复/前导重复组/谓词版） | 谓词异常透传 | O(n) | modify_test、edge_cases_test、moveonly_stable_modify_test | `[x]` |
 | 49 | `unique_copy(first,last,result[,pred])` | A | [alg.unique] | 复制时去重，返回新尾 | 空/全同/交替 | 同上 | O(n) | modify_test | `[x]` |
 | 50 | `partition(first,last,pred)` | A | [alg.partition] | 不稳定划分，返回划分点 | 全真/全假/交替/无匹配；返回点即 is_partitioned 边界 | 谓词异常透传 | O(n) 交换 | modify_test、edge_cases_test、complexity_test | `[x]` |
-| 51 | `stable_partition(first,last,pred)` | A | [alg.stable_partition] | 稳定划分，返回划分点；缓冲分配失败时回退原地分治 | 全真/全假/交替/前段/后段满足；OOM 回退；单元素 pred=true 返回 end（BUG-ALGO-004 回归） | 谓词/拷贝构造异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | modify_test、edge_cases_test、exception_paths_test | `[x]` |
+| 51 | `stable_partition(first,last,pred)` | A | [alg.stable_partition] | 稳定划分，返回划分点；缓冲分配失败时回退原地分治 | 全真/全假/交替/前段/后段满足；OOM 回退；单元素 pred=true 返回 end（BUG-ALGO-004 回归）；move-only 元素（稳定划分） | 谓词/拷贝构造异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | modify_test、edge_cases_test、exception_paths_test、moveonly_stable_modify_test | `[x]` |
 | 52 | `partition_copy(first,last,out_true,out_false,pred)` | A | [alg.partition] | 按谓词分别复制，返回两新尾对 | 空/全真/全假 | 同上 | O(n) | modify_test | `[x]` |
 | 53 | `is_partitioned(first,last,pred)` | A | [alg.is_partitioned] | 是否已按谓词划分（前缀全真、后缀全假） | 空/单元素/全真/全假/交替 | 同上 | O(n) | modify_test | `[x]` |
 | 54 | `partition_point(first,last,pred)` | A | [alg.partition_point] | 已划分区间中首个不满足 pred 的位置（二分） | 空/全真→last/全假→first | 同上 | O(log n) 谓词调用 | modify_test、edge_cases_test、exception_paths_test | `[x]` |
 | 55 | `sort(first,last[,comp])` | A | [alg.sort] | 升序/按 comp 排序，不稳定 | n=0..40 全尺寸；有序/逆序/全等/随机/有机/谓词；**复杂度契约**：比较次数与 std 同阶（O(n log n)，历史 O(n²) 逃逸已锁定） | comp 异常透传 | O(n log n) 比较（introsort + 插入排序阈值 16） | sort_heap_test、complexity_test、edge_cases_test、exception_paths_test | `[x]` |
-| 56 | `stable_sort(first,last[,comp])` | A | [alg.stable_sort] | 稳定排序；分配失败回退就地归并 | 稳定性（等价元素保持原序）；n 大/小；OOM 回退；部分缓冲 adaptive 路径；元素拷贝抛异常清理 | comp/拷贝异常透传 | O(n log n) 比较；O(n) 空间（可失败回退为 O(n log² n) 原地） | sort_heap_test、complexity_test、edge_cases_test、exception_paths_test | `[x]` |
+| 56 | `stable_sort(first,last[,comp])` | A | [alg.stable_sort] | 稳定排序；分配失败回退就地归并 | 稳定性（等价元素保持原序）；n 大/小；OOM 回退；部分缓冲 adaptive 路径；元素拷贝抛异常清理；move-only 元素（2 元素最小用例/重复/逆序） | comp/拷贝异常透传 | O(n log n) 比较；O(n) 空间（可失败回退为 O(n log² n) 原地） | sort_heap_test、complexity_test、edge_cases_test、exception_paths_test、moveonly_stable_modify_test | `[x]` |
 | 57 | `partial_sort(first,middle,last[,comp])` | A | [alg.partial.sort] | 前 middle-first 个为最小并有序 | middle==first 不排序；middle==last 全排序；n=0..12 全 k | comp 异常透传 | O(n log k) 比较 | sort_heap_test、edge_cases_test、exception_paths_test | `[x]` |
 | 58 | `partial_sort_copy(first,last,rfirst,rlast[,comp])` | A | [alg.partial.sort] | 复制后部分排序；输出区间满/不满 | 输出空→立即返回；输出大于输入；谓词版 | 同上 | O(n log k) | sort_heap_test、complexity_test | `[x]` |
 | 59 | `nth_element(first,nth,last[,comp])` | A | [alg.nth] | nth 位置为第 nth 小，左侧不大于、右侧不小于 | nth==last 提前返回；nth 全位置；**复杂度契约**：平均 O(n) 比较（历史实现全排序已锁定） | comp 异常透传 | 平均 O(n) 比较（introselect，堆兜底 O(n log n)） | sort_heap_test、complexity_test、edge_cases_test、exception_paths_test | `[x]` |
@@ -87,7 +87,7 @@
 | 64 | `equal_range(first,last,value[,comp])` | A | [alg.equal.range] | 返回 (lower_bound, upper_bound) | 无匹配时两迭代器相等 | 同上 | O(log n) | sort_heap_test | `[x]` |
 | 65 | `binary_search(first,last,value[,comp])` | A | [alg.binary.search] | 是否存在等价元素 | 空=false；首尾命中 | 同上 | O(log n) | sort_heap_test、complexity_test | `[x]` |
 | 66 | `merge(first1,last1,first2,last2,result[,comp])` | A | [alg.merge] | 稳定归并两有序区间 | 两区间空/一空/长度 0..3 矩阵；相等元素左侧优先 | comp/赋值异常透传 | O(n+m) | merge_minmax_permutation_test、edge_cases_test、complexity_test | `[x]` |
-| 67 | `inplace_merge(first,middle,last[,comp])` | A | [alg.merge] | 原地稳定归并两有序区间；缓冲失败回退 __merge_without_buffer | 空半区提前返回；len1>len2/len2>len1 两分支；已排序；OOM 回退；1+1 元素界限 | comp/拷贝/赋值异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | merge_minmax_permutation_test、edge_cases_test、complexity_test | `[x]` |
+| 67 | `inplace_merge(first,middle,last[,comp])` | A | [alg.merge] | 原地稳定归并两有序区间；缓冲失败回退 __merge_without_buffer | 空半区提前返回；len1>len2/len2>len1 两分支；已排序；OOM 回退；1+1 元素界限；move-only 元素（1+1/2+2 最小用例） | comp/拷贝/赋值异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | merge_minmax_permutation_test、edge_cases_test、complexity_test、moveonly_stable_modify_test | `[x]` |
 | 68 | `set_union(first1,last1,first2,last2,result[,comp])` | A | [alg.set.operations] | 并集（多重集取最大重数） | 空区间；重复元素；长度 0..3 矩阵 | comp/赋值异常透传 | O(n+m) | merge_minmax_permutation_test、edge_cases_test、complexity_test | `[x]` |
 | 69 | `set_intersection(...)` | A | [alg.set.operations] | 交集（取最小重数） | 无交集→空输出 | 同上 | O(n+m) | merge_minmax_permutation_test、edge_cases_test | `[x]` |
 | 70 | `set_difference(...)` | A | [alg.set.operations] | 差集（多重集重数差） | 空/全包含 | 同上 | O(n+m) | merge_minmax_permutation_test、edge_cases_test | `[x]` |
