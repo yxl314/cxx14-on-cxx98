@@ -794,14 +794,42 @@ __vector_shrink_to_fit(_Vector &__v)
 
       /** @brief 分配器扩展移动构造（C++14
        *  vector(vector&&, const allocator_type&) 的 tag 形态）。
-       *  GCC 6.4 C++11 分支按“分配器相等则窃取存储，否则逐个移动并清空源”
-       *  实现；本移植的 C++98 分配器契约下分配器恒相等
-       *  （propagate_on_container_* 恒 false、is_always_equal 近似恒真），
-       *  故等价于直接窃取存储，源变空。 */
+       *
+       *  C++14 [vector.cons] 语义：allocator 相等 → O(1) 窃取源存储（源变
+       *  空）；allocator 不等 → 用**传入的** `__a` 分配新存储并把源元素
+       *  逐个 move_if_noexcept 过去，随后清空源（各自正确释放，禁止跨
+       *  allocator deallocate 的 UB）。判据是运行期 allocator 相等性，
+       *  不是编译期 is_always_equal 近似。A-R4-CONTAINER-001 修复。 */
       vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
       : _Base(__a)
       {
-	this->_M_impl._M_swap_data(__x.get()._M_impl);
+	if (this->_M_get_Tp_allocator()
+	    == __x.get()._M_get_Tp_allocator())
+	  this->_M_impl._M_swap_data(__x.get()._M_impl);
+	else
+	  {
+	    const size_type __n = __x.get().size();
+	    pointer __tmp = this->_M_allocate(__n);
+	    pointer __tmp_finish;
+	    try
+	      {
+		__tmp_finish
+		  = detail::container::__uninitialized_move_if_noexcept_a(
+		      __x.get().begin(), __x.get().end(), __tmp,
+		      this->_M_get_Tp_allocator());
+	      }
+	    catch (...)
+	      {
+		// 新存储里的元素已由 helper 销毁，这里只释放存储；本对象的
+		// `_M_impl` 尚未写入，_Vector_base 的析构不会二次释放。
+		this->_M_deallocate(__tmp, __n);
+		throw;
+	      }
+	    this->_M_impl._M_start = __tmp;
+	    this->_M_impl._M_finish = __tmp_finish;
+	    this->_M_impl._M_end_of_storage = __tmp + __n;
+	    __x.get().clear();
+	  }
       }
 
       /** @brief 移动赋值（C++14 operator=(vector&&) 的 tag 形态）。
@@ -2770,18 +2798,31 @@ template<typename _Alloc>
       }
 
       // 分配器扩展移动构造（C++14 vector(vector&&, const allocator_type&)
-      // 的 tag 形态）。GCC 6.4 按“分配器相等则窃取存储，否则逐个拷贝并
-      // 清空源”实现；本移植 C++98 分配器契约下分配器恒相等，等价于直接
-      // 窃取存储。
+      // 的 tag 形态）。C++14 [vector.cons]：allocator 相等 → O(1) 窃取位图；
+      // 不等 → 用传入的 __a 分配位图并复制位（vector<bool> 无元素级 move
+      // 语义），随后清空源。判据=运行期 allocator 相等性。
+      // A-R4-CONTAINER-001 修复。
       vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
       : _Base(__a)
       {
-	this->_M_impl._M_start = __x.get()._M_impl._M_start;
-	this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
-	this->_M_impl._M_end_of_storage = __x.get()._M_impl._M_end_of_storage;
-	__x.get()._M_impl._M_start = iterator();
-	__x.get()._M_impl._M_finish = iterator();
-	__x.get()._M_impl._M_end_of_storage = 0;
+	if (this->_M_get_Bit_allocator()
+	    == __x.get()._M_get_Bit_allocator())
+	  {
+	    this->_M_impl._M_start = __x.get()._M_impl._M_start;
+	    this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
+	    this->_M_impl._M_end_of_storage
+	      = __x.get()._M_impl._M_end_of_storage;
+	    __x.get()._M_impl._M_start = iterator();
+	    __x.get()._M_impl._M_finish = iterator();
+	    __x.get()._M_impl._M_end_of_storage = 0;
+	  }
+	else
+	  {
+	    _M_initialize(__x.get().size());
+	    _M_copy_aligned(__x.get().begin(), __x.get().end(),
+			    this->_M_impl._M_start);
+	    __x.get().clear();
+	  }
       }
 
       vector&

@@ -14,8 +14,18 @@
 //   * 转发引用/decltype 结果类型 -> _Weak_result_type_or_void（C++98 边界：
 //     函数对象须提供 result_type，否则按 void 处理，文档化）；
 //   * _Mu 的变参 operator() -> 按调用元数 0~8 的 _bind_mu 自由函数重载。
-//   * 移动：bind() 提供 const _Func& 与 cxx14::tag<_Func> 形参；绑定实参
-//     按值存储（C++98 无完美转发，无右值实参移动；文档化）。
+//   * 移动（A-R4-COMPOSITE-001 修复）：bind() 提供 0~8 元各一个
+//     `const tag<_Func>&` 形参重载（std::bind(std::move(f), ...) 的 C++98
+//     等价入口），move-only / 可移动可调用体经 `_Bind(const tag<_Functor>&)`
+//     就地移动存储；该族返回 `cxx14::rvalue<_Bind<...>>` 载体（C++98 无移动
+//     构造，move-only 返回值必须用载体，与 make_unique 的既有约定一致），
+//     调用点用 direct-init 消费：
+//         cxx14::_Bind<F(_Placeholder<1>)> b(cxx14::bind(cxx14::move(f), _1));
+//     纯拷贝可调用体无 tag 移动构造时由 _Bind_tag_init 退化为拷贝（与
+//     thread/future 的 tag 存储同口径）。
+//   * **绑定实参**没有 tag 形参入口（C++98 无完美转发；`bind(f, move(x))`
+//     仍按值拷贝 x，源对象不变）——文档化 B 边界，见
+//     docs/test-contract/functional.md §2 差异 #11 与 §8 #9。
 
 // D1（P1）统一：reference_wrapper 解包原语复用 detail/callable_store.hpp 的
 // callable::_Unwrap_arg；bind 的占位符/子表达式/_Bind 公开 API 语义独立保留。
@@ -656,8 +666,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f)))
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f))
   {
   }
 
@@ -841,8 +862,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0)
   {
   }
 
@@ -1027,8 +1059,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1)
   {
   }
 
@@ -1214,8 +1257,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
   }
 
@@ -1402,8 +1456,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
   }
 
@@ -1591,8 +1656,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
   }
 
@@ -1781,8 +1857,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
   }
 
@@ -1972,8 +2059,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5), _M_b6(__o.get()._M_b6)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5), _M_b6(__o.get()._M_b6)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
   }
 
@@ -2164,8 +2262,19 @@ public:
   {
   }
 
+  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
+  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
-      : _M_f(__o.get()._M_f), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5), _M_b6(__o.get()._M_b6), _M_b7(__o.get()._M_b7)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
+          cxx14::tag<_Functor>(__o.get()._M_f))), _M_b0(__o.get()._M_b0), _M_b1(__o.get()._M_b1), _M_b2(__o.get()._M_b2), _M_b3(__o.get()._M_b3), _M_b4(__o.get()._M_b4), _M_b5(__o.get()._M_b5), _M_b6(__o.get()._M_b6), _M_b7(__o.get()._M_b7)
+  {
+  }
+
+  // A-R4-COMPOSITE-001：可调用体的 tag 形参入口（std::bind 的
+  // bind(std::move(f), ...) 形态）。纯拷贝可调用体无 tag 移动构造时
+  // 由 _Bind_tag_init 退化为拷贝（与 thread/future 的 tag 存储同口径）。
+  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
+      : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {
   }
 
@@ -3552,6 +3661,133 @@ bind(const _Func& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const 
 {
   return _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type, typename decay<const _B6&>::type, typename decay<const _B7&>::type)>(
       _Maybe_wrap_member_pointer<_Func>::__do_wrap(__f), __b0, __b1, __b2, __b3, __b4, __b5, __b6, __b7);
+}
+
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type()> >
+bind(const cxx14::tag<_Func>& __f)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type()> __bind_type;
+  __bind_type __bind(__f);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2, typename _B3>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2, __b3);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2, __b3, __b4);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2, __b3, __b4, __b5);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type, typename decay<const _B6&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type, typename decay<const _B6&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2, __b3, __b4, __b5, __b6);
+  return cxx14::rvalue<__bind_type>(__bind);
+}
+
+// A-R4-COMPOSITE-001（P2）：tag<_Func> 形参族——std::bind(std::move(f), ...)
+// 的 C++98 等价入口（move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>>
+// 载体（C++98 无移动构造，见头注释）；调用点 direct-init 消费。绑定**实参**
+// 仍按值存储、无 tag 入口（C++98 无完美转发，文档化 B 边界，见
+// docs/test-contract/functional.md）。
+template <typename _Func, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
+cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type, typename decay<const _B6&>::type, typename decay<const _B7&>::type)> >
+bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
+{
+  typedef _Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type(typename decay<const _B0&>::type, typename decay<const _B1&>::type, typename decay<const _B2&>::type, typename decay<const _B3&>::type, typename decay<const _B4&>::type, typename decay<const _B5&>::type, typename decay<const _B6&>::type, typename decay<const _B7&>::type)> __bind_type;
+  __bind_type __bind(__f, __b0, __b1, __b2, __b3, __b4, __b5, __b6, __b7);
+  return cxx14::rvalue<__bind_type>(__bind);
 }
 
 

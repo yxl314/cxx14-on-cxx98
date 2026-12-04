@@ -58,6 +58,13 @@
 //   - `std::__forced_unwind`/`__cxxabiv1` -> 省略；`std::allocator` 扩展构造
 //     （allocator_arg_t/promise 分配器重载/uses_allocator）跳过；
 //   - `initializer_list`/C++17 扩展不实现。
+//   - move-only 可调用体（C++14 的 F MoveConstructible；A-R4-COMPOSITE-002/003）：
+//     packaged_task 增加 tag<_Fn> 构造（0~8 元），async 增加 tag<_Fn> 载体
+//     重载（0~8 元，显式策略与默认策略各一族）。tag 就地移动进共享状态携带的
+//     _Bind_simple（tag 构造），不拷贝；packaged_task::reset() 也以
+//     cxx14::move 重建共享状态（与 GCC 6.4 C++14 的 std::move(_M_impl._M_fn)
+//     同口径）。**类函数对象仍要求 result_type**（C++98 result_of 弱结果类型
+//     B 边界，文档见 test-contract/concurrency.md #18/#19）。
 //
 // 共享状态：shared_ptr<_State_baseV2> + CXX14_ATOMIC_FUTEX_UNSIGNED + atomic_flag
 // + once_flag（GCC 源结构）；condition_variable 仅作为 CXX14_ATOMIC_FUTEX_UNSIGNED
@@ -317,12 +324,27 @@ namespace detail
 // C++98：以 typelist 编码参数包，0~8 元特化。
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 /* GCC 4.4 对“带默认 bool 的偏特化基类 + 嵌套 typelist”会误实例化
-   __async_result_of<_Fn, int>；旧编译器没有 clang 那个误配候选问题，
-   直接给 type（无效类型会硬错误，但不会被误实例化）。 */
+   __async_result_of<_Fn, int>；这里用「显式 bool 实参的辅助模板」条件给出
+   type（A-R4-COMPOSITE-003）：弱结果类型缺省时 __async_result_base 没有
+   type，async 重载决议里的 tag 候选可被干净 SFINAE 丢弃，旧编译器不再在
+   返回类型替换阶段硬错。有效类型走 true 特化，语义与 GCC>=5 分支一致。 */
+template <bool _Has, typename _Fn, typename _Signature>
+struct __async_result_base_impl
+{
+};
+
 template <typename _Fn, typename _Signature>
-struct __async_result_base
+struct __async_result_base_impl<true, _Fn, _Signature>
 {
   typedef typename ::cxx14::functional_contract::result_of<_Signature>::type type;
+};
+
+template <typename _Fn, typename _Signature>
+struct __async_result_base
+    : __async_result_base_impl<
+          ::cxx14::detail::functional::_Weak_has<typename decay<_Fn>::type>::value,
+          _Fn, _Signature>
+{
 };
 #else
 template <typename _Fn, typename _Signature,
@@ -447,12 +469,27 @@ struct __async_result_or_void<_Fn, _TL, true>
 };
 
 /* GCC 4.4 在函数模板返回类型里解析“嵌套 typelist 的 > >::type”有缺陷
-   （会把 _TL 误算成 int）；抽成类模板后签名只出现一层模板实参。 */
+   （会把 _TL 误算成 int）；抽成类模板后签名只出现一层模板实参。
+   A-R4-COMPOSITE-003：该类模板也必须对“无弱结果类型”的实参保持 SFINAE
+   友好（async 重载决议中作为候选被实例化的 tag 载体即属此类），故用 bool
+   分发的辅助基类条件给出 type，避免在类体内硬错误。 */
+template <typename _Fn, typename _A0,
+          bool = ::cxx14::detail::functional::_Weak_has<
+              typename decay<_Fn>::type>::value>
+struct __async_res_2_impl
+{
+};
+
 template <typename _Fn, typename _A0>
-struct __async_res_2
+struct __async_res_2_impl<_Fn, _A0, true>
 {
   typedef typename __async_result_or_void<
       _Fn, typelist<_A0, null_type > >::type type;
+};
+
+template <typename _Fn, typename _A0>
+struct __async_res_2 : __async_res_2_impl<_Fn, _A0>
+{
 };
 
 
@@ -908,6 +945,10 @@ struct _Bind_simple<_Fn, null_type>
   typedef cxx14::detail::callable::_Bound_call<_Fn, null_type> _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, null_type>::result_type result_type;
 
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t)
+      : _Base(__t) { }
+
   explicit _Bind_simple(const _Fn &__fn) : _Base(__fn) { }
 
   result_type operator()()
@@ -922,6 +963,10 @@ struct _Bind_simple<_Fn, typelist<_A0, null_type> >
 {
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, null_type> > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, null_type> >::result_type result_type;
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0)
+      : _Base(__t, __a0) { }
 
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0)
       : _Base(__fn, __a0) { }
@@ -939,6 +984,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, null_type> > >
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, null_type> > >::result_type result_type;
 
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1)
+      : _Base(__t, __a0, __a1) { }
+
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1)
       : _Base(__fn, __a0, __a1) { }
 
@@ -954,6 +1003,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > 
 {
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >::result_type result_type;
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2)
+      : _Base(__t, __a0, __a1, __a2) { }
 
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2)
       : _Base(__fn, __a0, __a1, __a2) { }
@@ -971,6 +1024,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >::result_type result_type;
 
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3)
+      : _Base(__t, __a0, __a1, __a2, __a3) { }
+
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3)
       : _Base(__fn, __a0, __a1, __a2, __a3) { }
 
@@ -986,6 +1043,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
 {
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >::result_type result_type;
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4)
+      : _Base(__t, __a0, __a1, __a2, __a3, __a4) { }
 
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4)
       : _Base(__fn, __a0, __a1, __a2, __a3, __a4) { }
@@ -1003,6 +1064,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >::result_type result_type;
 
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5)
+      : _Base(__t, __a0, __a1, __a2, __a3, __a4, __a5) { }
+
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5)
       : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5) { }
 
@@ -1019,6 +1084,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >::result_type result_type;
 
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6)
+      : _Base(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6) { }
+
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6)
       : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6) { }
 
@@ -1034,6 +1103,10 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
 {
   typedef cxx14::detail::callable::_Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > > _Base;
   typedef typename cxx14::detail::callable::_Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >::result_type result_type;
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动 callable（move-only 任务体）
+  explicit _Bind_simple(const cxx14::tag<_Fn> &__t, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6, typename cxx14::detail::callable::_Bind_store<_A7>::param __a7)
+      : _Base(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7) { }
 
   _Bind_simple(const _Fn &__fn, typename cxx14::detail::callable::_Bind_store<_A0>::param __a0, typename cxx14::detail::callable::_Bind_store<_A1>::param __a1, typename cxx14::detail::callable::_Bind_store<_A2>::param __a2, typename cxx14::detail::callable::_Bind_store<_A3>::param __a3, typename cxx14::detail::callable::_Bind_store<_A4>::param __a4, typename cxx14::detail::callable::_Bind_store<_A5>::param __a5, typename cxx14::detail::callable::_Bind_store<_A6>::param __a6, typename cxx14::detail::callable::_Bind_store<_A7>::param __a7)
       : _Base(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7) { }
@@ -1084,6 +1157,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run()
   {
@@ -1098,7 +1176,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res()>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res()>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1132,6 +1210,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0)
   {
@@ -1146,7 +1229,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1180,6 +1263,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1)
   {
@@ -1194,7 +1282,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1228,6 +1316,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
   {
@@ -1242,7 +1335,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1276,6 +1369,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
   {
@@ -1290,7 +1388,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1324,6 +1422,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
   {
@@ -1338,7 +1441,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1372,6 +1475,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
   {
@@ -1386,7 +1494,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1420,6 +1528,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
   {
@@ -1434,7 +1547,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1468,6 +1581,11 @@ public:
   template <typename _Fn2>
   explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
 
+  // A-R4-COMPOSITE-002：tag 载体（reset() 以移动方式重建状态）；
+  // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
+  explicit _Task_state(const cxx14::tag<_Fn> &__t)
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
   {
@@ -1482,7 +1600,7 @@ private:
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset()
   {
     return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(_M_fn));
+        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(cxx14::move(_M_fn)));
   }
 
   _Fn _M_fn;
@@ -1514,6 +1632,69 @@ class __future_base::_Deferred_state : public __future_base::_State_base
 public:
   explicit _Deferred_state(const _BoundFn &__fn)
       : _M_result(new _Result<_Res>()), _M_fn(__fn)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t)
+      : _M_result(new _Result<_Res>()), _M_fn(__t)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6)
+  {
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  explicit _Deferred_state(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
   {
   }
 
@@ -1582,6 +1763,105 @@ public:
     __r._M_p = this;
     thread __t(__r);
     _M_thread = cxx14::move(__t);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t)
+      : _M_result(new _Result<_Res>()), _M_fn(__t)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
+  }
+
+  // A-R4-COMPOSITE-003：tag 载体就地移动任务体（move-only 可调用体不拷贝）
+  template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  explicit _Async_state_impl(const cxx14::tag<_Fn> &__t, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+      : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+  {
+    _Runner __r;
+    __r._M_p = this;
+    thread __thr(__r);
+    _M_thread = cxx14::move(__thr);
   }
 
   // Must not destroy _M_result and _M_fn until the thread finishes.
@@ -2243,6 +2523,15 @@ public:
   {
   }
 
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res()>(__fn))
+  {
+  }
+
   // GCC: packaged_task(packaged_task&&) noexcept
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
@@ -2289,6 +2578,15 @@ public:
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0)>(__fn))
+  {
+  }
+
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
       : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
                           _Res(_A0)>(__fn))
   {
@@ -2345,6 +2643,15 @@ public:
   {
   }
 
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1)>(__fn))
+  {
+  }
+
   // GCC: packaged_task(packaged_task&&) noexcept
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
@@ -2391,6 +2698,15 @@ public:
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2)>(__fn))
+  {
+  }
+
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
       : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
                           _Res(_A0, _A1, _A2)>(__fn))
   {
@@ -2447,6 +2763,15 @@ public:
   {
   }
 
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2, _A3)>(__fn))
+  {
+  }
+
   // GCC: packaged_task(packaged_task&&) noexcept
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
@@ -2493,6 +2818,15 @@ public:
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2, _A3, _A4)>(__fn))
+  {
+  }
+
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
       : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
                           _Res(_A0, _A1, _A2, _A3, _A4)>(__fn))
   {
@@ -2549,6 +2883,15 @@ public:
   {
   }
 
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(__fn))
+  {
+  }
+
   // GCC: packaged_task(packaged_task&&) noexcept
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
@@ -2600,6 +2943,15 @@ public:
   {
   }
 
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(__fn))
+  {
+  }
+
   // GCC: packaged_task(packaged_task&&) noexcept
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
@@ -2646,6 +2998,15 @@ public:
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
+      : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+                          _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(__fn))
+  {
+  }
+
+  // A-R4-COMPOSITE-002：tag 载体（move-only 可调用体）就地移动进共享状态，
+  // 对齐 C++14 packaged_task 对 F MoveConstructible 的要求（std::move(f)）。
+  template <typename _Fn>
+  explicit packaged_task(const cxx14::tag<_Fn> &__fn)
       : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
                           _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(__fn))
   {
@@ -3108,6 +3469,480 @@ async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const 
   return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
+
+
+// ===========================================================================
+// A-R4-COMPOSITE-003：async 的 tag<_Fn> 载体重载（0~8 元，move-only 任务体）
+//
+// C++14 std::async 对 F 的要求是 MoveConstructible；C++98 用 cxx14 移动协议
+// （F(const cxx14::tag<F>&)）表达移动。原 async 全族只有 const _Fn& 入口，
+// cxx14::move(move_only_f)（tag 载体）无匹配重载。本块补齐：
+//   * async(launch, tag<_Fn>, args...)          0~8 元
+//   * async(tag<_Fn>, args...)                  0~8 元（默认策略）
+// tag 就地移动进共享状态携带的绑定对象（_Bind_simple 的 tag 构造），不拷贝。
+//
+// 实现复用：策略判定 + 「先 async、线程创建失败按策略回退 deferred」只有一份
+// （detail::__async_run）；detail::_Async_tag_maker 按元数持有 tag 与实参引用，
+// 每次创建状态就地移动构造任务体（与 GCC 6.4 async 为两个分支各构造一次绑定
+// 对象同口径，不影响 move-only 可调用体）。
+// ===========================================================================
+namespace detail
+{
+
+// 策略判定 + 状态创建（tag 版本的唯一实现；_Maker 提供两个状态工厂）。
+template <typename _Res, typename _Maker>
+future<_Res>
+__async_run(launch __policy, const _Maker &__maker)
+{
+  shared_ptr<__future_base::_State_base> __state;
+  if ((static_cast<int>(__policy._M_e) & static_cast<int>(launch::async)) == static_cast<int>(launch::async))
+    {
+      try
+	{
+	  __state = __maker._M_make_async();
+	}
+      catch (const system_error &__e)
+	{
+	  if (__e.code() != errc::resource_unavailable_try_again
+	      || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+	    throw;
+	}
+    }
+  if (!__state)
+    __state = __maker._M_make_deferred();
+  return future<_Res>(__state);
+}
+
+// 0~8 元 tag 载体工厂：就地构造 _Bound_call（tag 移动 callable），再交给
+// _Async_state_impl / _Deferred_state 的 tag 构造，不经过绑定对象的拷贝。
+template <typename _Fn, typename _Term = null_type>
+struct _Async_tag_maker;
+
+// 调用元数 = 0
+template <typename _Fn>
+struct _Async_tag_maker<_Fn, null_type >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn)
+      : _M_fn(__fn) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, null_type> __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, null_type> __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn));
+  }
+};
+
+// 调用元数 = 1
+template <typename _Fn, typename _A0>
+struct _Async_tag_maker<_Fn, typelist<_A0, null_type > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0)
+      : _M_fn(__fn), _M_a0(__a0) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, null_type > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, null_type > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0));
+  }
+};
+
+// 调用元数 = 2
+template <typename _Fn, typename _A0, typename _A1>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, null_type > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, null_type > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, null_type > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1));
+  }
+};
+
+// 调用元数 = 3
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2));
+  }
+};
+
+// 调用元数 = 4
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+  const _A3 &_M_a3;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3));
+  }
+};
+
+// 调用元数 = 5
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+  const _A3 &_M_a3;
+  const _A4 &_M_a4;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4));
+  }
+};
+
+// 调用元数 = 6
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+  const _A3 &_M_a3;
+  const _A4 &_M_a4;
+  const _A5 &_M_a5;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5));
+  }
+};
+
+// 调用元数 = 7
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+  const _A3 &_M_a3;
+  const _A4 &_M_a4;
+  const _A5 &_M_a5;
+  const _A6 &_M_a6;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6));
+  }
+};
+
+// 调用元数 = 8
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >
+{
+  const cxx14::tag<_Fn> &_M_fn;
+  const _A0 &_M_a0;
+  const _A1 &_M_a1;
+  const _A2 &_M_a2;
+  const _A3 &_M_a3;
+  const _A4 &_M_a4;
+  const _A5 &_M_a5;
+  const _A6 &_M_a6;
+  const _A7 &_M_a7;
+
+  explicit _Async_tag_maker(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+      : _M_fn(__fn), _M_a0(__a0), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
+
+  shared_ptr<__future_base::_State_base> _M_make_async() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7));
+  }
+
+  shared_ptr<__future_base::_State_base> _M_make_deferred() const
+  {
+    typedef _Bind_simple<typename decay<_Fn>::type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __bound_type;
+    typedef typename __bound_type::result_type __res_type;
+    return shared_ptr<__future_base::_State_base>(
+        new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7));
+  }
+};
+
+} // namespace detail
+// async(launch, tag<_Fn>, args...)：显式策略的 move-only 任务体
+template <typename _Fn>
+future<typename __async_result_of<_Fn, null_type >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, null_type >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, null_type >(__fn));
+}
+
+template <typename _Fn, typename _A0>
+future<typename __async_result_of<_Fn, typelist<_A0, null_type > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, null_type > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, null_type > >(__fn, __a0));
+}
+
+template <typename _Fn, typename _A0, typename _A1>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, null_type > > >(__fn, __a0, __a1));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >(__fn, __a0, __a1, __a2));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >(__fn, __a0, __a1, __a2, __a3));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >(__fn, __a0, __a1, __a2, __a3, __a4));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >(__fn, __a0, __a1, __a2, __a3, __a4, __a5));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6));
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+future<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
+async(launch __policy, const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
+{
+  return detail::__async_run<typename __async_result_of<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>(
+      __policy, detail::_Async_tag_maker<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+}
+
+// async(tag<_Fn>, args...)：默认策略的 move-only 任务体
+template <typename _Fn>
+future<typename __async_result_or_void<_Fn, null_type >::type>
+async(const cxx14::tag<_Fn> &__fn,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn);
+}
+
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+// 旧 GCC 在返回类型的嵌套 typelist 上沿用非 tag 版本同款写法
+// （enable_if 返回类型）；现代分支与非 tag arity>=2 一致。
+template <typename _Fn, typename _A0>
+typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
+    future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0)
+#else
+template <typename _Fn, typename _A0>
+future<typename __async_res_2<_Fn, _A0>::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+#endif
+{
+  return async<_Fn, _A0>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0);
+}
+
+template <typename _Fn, typename _A0, typename _A1>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, null_type > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2, _A3>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+}
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
+async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
+      typename __async_enable_policy_less<_Fn>::type * = 0)
+{
+  return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+}
 
 // ===========================================================================
 // 辅助：future_error 抛出（GCC bits/functexcept.h __throw_future_error）

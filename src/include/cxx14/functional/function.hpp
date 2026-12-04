@@ -2619,7 +2619,10 @@ class function<_Res()>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -2805,7 +2808,10 @@ class function<_Res(_A1)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -2991,7 +2997,10 @@ class function<_Res(_A1, _A2)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -3177,7 +3186,10 @@ class function<_Res(_A1, _A2, _A3)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -3363,7 +3375,10 @@ class function<_Res(_A1, _A2, _A3, _A4)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -3549,7 +3564,10 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -3735,7 +3753,10 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -3921,7 +3942,10 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
@@ -4107,7 +4131,10 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
     // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
     // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
     // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor> _My_handler;
+    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
+    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    typedef typename decay<_Functor>::type _StoredFunctor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);

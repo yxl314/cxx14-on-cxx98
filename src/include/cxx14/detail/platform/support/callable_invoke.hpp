@@ -9,8 +9,8 @@
 //       _TL 是「实参类型表」（typelist<_A0, typelist<_A1, ...> >，0~8 元）；
 //       成员按 _Bind_store<_A_i> 规则存储 callable 与实参，构造后提供：
 //         void _M_invoke()                 丢弃结果的 INVOKE 调用（thread 复用，
-//                                          cxx14::invoke 分派：函数指针/函数对象/
-//                                          bind/ref/PMF/PMD 全形态；异常不捕获）
+//                                          普通可调用体直接调用、成员指针走
+//                                          _Invoke_discard→cxx14::invoke；异常不捕获）
 //         template<_Result> _Result _M_invoke_result()
 //                                          cxx14::invoke 分派并按 _Result 返回
 //                                          （future 复用；_Result = void 时自然
@@ -54,6 +54,126 @@ struct _Bound_call;
 
 template <typename _Fn, typename _TL>
 struct _Bound_result;
+// ---------------------------------------------------------------------------
+// _Invoke_discard：thread 路径的“调用并丢弃结果”原语（A-R4-CONCURRENCY-001）
+//
+// cxx14::invoke 的返回类型由 _Weak_result_type_or_void 决定：没有 result_type
+// 的非 void 类函数对象按 void 处理，于是 invoke 函数体里的 `return __f(...)`
+// 在 void 返回函数中硬错（future/async 依赖弱结果类型，该边界保留）。
+// thread 的语义只是 INVOKE 后丢弃结果，根本不需要结果类型：
+//   * 普通可调用体（函数对象/函数指针/bind 结果/reference_wrapper）直接调用，
+//     表达式语句自然丢弃返回值（与 mutex.hpp 的 _Invoke_helper 同先例）；
+//   * 成员函数/成员数据指针（含智能指针/ref 对象形态）不能直接调用，走
+//     cxx14::invoke 的 INVOKE 分派（其结果在语句上下文中同样被丢弃）。
+// 分派只按 is_member_pointer 的偏特化完成（无表达式 SFINAE，老平台可编译）。
+// 0~8 元与 _Bound_call 的调用元数一一对应。
+// ---------------------------------------------------------------------------
+template <typename _Fn, bool = is_member_pointer<_Fn>::value>
+struct _Invoke_discard
+{
+  template <typename _F>
+  static void
+  _M_call (_F &__f) { __f (); }
+
+  template <typename _F, typename _A0>
+  static void
+  _M_call (_F &__f, _A0 &__a0) { __f (__a0); }
+
+  template <typename _F, typename _A0, typename _A1>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1) { __f (__a0, __a1); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2)
+  { __f (__a0, __a1, __a2); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3)
+  { __f (__a0, __a1, __a2, __a3); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
+  { __f (__a0, __a1, __a2, __a3, __a4); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5)
+  { __f (__a0, __a1, __a2, __a3, __a4, __a5); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6)
+  { __f (__a0, __a1, __a2, __a3, __a4, __a5, __a6); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6, typename _A7>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6, _A7 &__a7)
+  { __f (__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+};
+
+template <typename _Fn>
+struct _Invoke_discard<_Fn, true>
+{
+  template <typename _F>
+  static void
+  _M_call (_F &__f) { cxx14::invoke (__f); }
+
+  template <typename _F, typename _A0>
+  static void
+  _M_call (_F &__f, _A0 &__a0) { cxx14::invoke (__f, __a0); }
+
+  template <typename _F, typename _A0, typename _A1>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1) { cxx14::invoke (__f, __a0, __a1); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2)
+  { cxx14::invoke (__f, __a0, __a1, __a2); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4, __a5); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6); }
+
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6, typename _A7>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6, _A7 &__a7)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+};
+
 // 调用元数 = 0
 template <typename _Fn>
 struct _Bound_call<_Fn, null_type>
@@ -68,11 +188,12 @@ struct _Bound_call<_Fn, null_type>
   explicit
   _Bound_call (const _Fn &__f) : _M_fn (__f) { }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）。
+  // thread 路径：_Invoke_discard 调用并丢弃结果（普通可调用体直接调用、
+  // 成员指针走 cxx14::invoke 分派）。
   // 与 future 路径 _M_invoke_result 同一分派语义：函数指针/函数对象/bind/ref/
   // 成员函数指针(PMF)/成员数据指针(PMD) 全部形态可用（A-THREAD-W2-001 能力缺陷修复）。
   void
-  _M_invoke () { cxx14::invoke (_M_fn); }
+  _M_invoke () { _Invoke_discard<_Fn>::_M_call (_M_fn); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -97,10 +218,10 @@ struct _Bound_call<_Fn, typelist<_A0, null_type> >
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -126,10 +247,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -156,10 +277,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > >
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -187,10 +308,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -219,10 +340,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -252,10 +373,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -286,10 +407,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>
@@ -321,10 +442,10 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   {
   }
 
-  // thread 路径：INVOKE 分派（cxx14::invoke；丢弃返回值）——PMF/PMD 等全形态
+  // thread 路径：_Invoke_discard 调用并丢弃结果——PMF/PMD 等全形态
   void
   _M_invoke ()
-  { cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
+  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
 
   // future 路径：cxx14::invoke 分派并返回 _Result（_Result = void 时丢弃）
   template <typename _Result>

@@ -52,7 +52,7 @@
 | 17 | `vector(size_type n)` / `+alloc` / `vector(n, v)` / `+alloc` | A | [vector.cons] 23.3.6.2 | n 个值初始化/拷贝元素 | 超 `max_size` 时实现由 allocator 先失败（bad_alloc，同 libstdc++） | 强（失败无泄漏） | O(n) | `sequence_vector_test.cpp`、`sequence_vector_extra_test.cpp:length_error_paths` | `[x]` |
 | 18 | `vector(InputIt first, InputIt last)` / `+alloc` | A | [vector.cons] 23.3.6.2 | 区间构造；整数实参按 `(n,v)` 分派 | 区间为 input 迭代器/forward 迭代器两路 | 强 | O(n) | `sequence_vector_test.cpp:constructors`、`sequence_coverage_fill_test.cpp:vector_paths` | `[x]` |
 | 19 | `vector(const vector&)` / `+alloc` | A | [vector.cons] 23.3.6.2 | 深拷贝 | — | 强 | O(n) | `sequence_vector_test.cpp` | `[x]` |
-| 20 | `vector(const cxx14::tag<vector>&)` / `+alloc` | B | [vector.cons]（C++11 移动构造的 C++98 载体） | 接管源存储，源变空 | 调用点须写 `cxx14::move(x)`；不是语言级 move | 不抛 | O(1) | `sequence_vector_test.cpp:constructors`、`sequence_coverage_fill_test.cpp:vector_paths` | `[x]` |
+| 20 | `vector(const cxx14::tag<vector>&)` / `+alloc` | B | [vector.cons]（C++11 移动构造的 C++98 载体） | 无 alloc 形态：接管源存储，源变空；`+alloc` 形态：**运行期 allocator 相等性分派**——相等 → O(1) 接管存储（源变空）；不等 → 用传入 allocator 分配新存储、逐元素 `move_if_noexcept` 过去后清空源（`vector<bool>` 无元素级 move→复制位图后清空） | 调用点须写 `cxx14::move(x)`；不是语言级 move；`+alloc` 不等分支不是 O(1) 且可能随元素移动/复制抛出（A-R4-CONTAINER-001 修复前无条件窃取→跨 allocator 释放 UB） | 无 alloc：不抛；`+alloc`：等价路径不抛、不等路径随元素 | 无 alloc O(1)；`+alloc` O(1)/O(n) | `sequence_vector_test.cpp:constructors`、`sequence_coverage_fill_test.cpp:vector_paths`、`container_alloc_ctor_stateful_test.cpp:Vector/VectorBool` | `[x]` |
 | 21 | `~vector()` | A | — | 析构全部元素并释放存储 | — | 不抛 | O(n) | 全部 TU + 计数类型断言 | `[x]` |
 | 22 | `operator=(const vector&)` | A | [vector] 23.3.6.1 | 拷贝赋值；自赋值安全 | 目标容量三路径（分配/缩小/就地扩） | 基本~强混合（同 libstdc++） | O(n) | `sequence_vector_test.cpp:assignment`、`sequence_coverage_fill_test.cpp` | `[x]` |
 | 23 | `operator=(const cxx14::tag<vector>&)` | B | [vector]（C++11 移动赋值的 C++98 载体） | allocator 相等 → O(1) 接管源存储；不等 → 逐元素 `move_if_noexcept` 到**自身 allocator** 存储后清空源（A-011） | 自移动守卫（`this != &x`）；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较；`vector<bool>` 无 move 语义→逐元素拷贝后清空 | 不抛 | O(1)/O(n) | `sequence_coverage_fill_test.cpp:vector_paths`、`container_allocator_move_stateful_test.cpp`（12 容器矩阵） | `[x]` |
@@ -314,6 +314,19 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build \
 
 三条注入全部 **KILLED**（先全绿基线 → 注入 → 测试必须失败 → 自动还原并校验成功）；
 完整输出见 `reports/test-rewrite-container-sequences.md` §5。
+
+### 5.1 第四轮 A 类修复：分配器扩展 tag 移动构造（A-R4-CONTAINER-001）
+
+- 原缺陷：`vector` / `vector<bool>` 的 `(const cxx14::tag<X>&, const allocator_type&)` 无条件窃取源存储——
+  目标容器用**传入 allocator** 构造，却接管**源 allocator** 分配的存储，析构时跨 allocator deallocate（UB；
+  `probe/round4/container/a1_vec_tagctor_alloc.cpp` / `a4_vbool_tagctor_alloc.cpp` 的 BADFREE=1，std=0）。
+  旧注释“C++98 分配器契约下分配器恒相等”是错误近似：本库允许有状态 allocator（`is_always_equal=false`）。
+- 修复：按**运行期 allocator 相等性**分派——相等 → 原样 O(1) 窃取（源变空）；不等 → 用自身 allocator 经
+  `__uninitialized_move_if_noexcept_a` 重建存储（`vector<bool>` 无元素级 move→`_M_copy_aligned` 复制位图）
+  后清空源；异常路径释放新存储且不二次释放（`vector.hpp` 两处构造 + 注释同步）。
+- 验证：两探针 cxx14 输出与 `-DORACLE_STD -std=c++14` 逐字节一致（`b.size=6/20 b.alloc=2 a.size=0`，
+  `badfree=0`）；`container_alloc_ctor_stateful_test.cpp:Vector/VectorBool` 锁定（相等/不等 allocator、
+  copy+alloc、`get_allocator()` 归属、全局错配释放计数=0）。
 
 ## 6. 完成核对清单
 

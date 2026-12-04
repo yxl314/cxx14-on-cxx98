@@ -13,7 +13,7 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | 11 个：`map.hpp`(202 行)、`multimap.hpp`(175)、`set.hpp`(140)、`multiset.hpp`(129)、`unordered_map.hpp`(176)、`unordered_multimap.hpp`(164)、`unordered_set.hpp`(148)、`unordered_multiset.hpp`(145)、`queue.hpp`(82)、`priority_queue.hpp`(84)、`stack.hpp`(78)；**排除** `detail/` 与序列半区头 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `src/tests/unit/container/`（**23 TU，121 gtest 用例** + 3 组 oracle；v7.7.0 集成树 HEAD 实测）、`src/tests/negative/container/`（8 条负向） |
+| 测试目录 | `src/tests/unit/container/`（**24 TU，129 gtest 用例** + 3 组 oracle；r4 新增 `container_alloc_ctor_stateful_test.cpp` 8 用例，见 §6 A-R4-CONTAINER-001..004）、`src/tests/negative/container/`（8 条负向） |
 | 负责任务 | task-49 / 分支 `feat/test-container-assoc`（基线 `feat/test-rewrite` `4b3c492`） |
 | 完成状态 | **已完成（2026-12-03）**：本半区覆盖率 line 100% / branch 100%（§4 两套数字）；purity/scope 门禁 PASS；负向 8/8 PASS（g++ 15.2）；mutation 3 条 KILLED；新缺陷 1 条已修复（BUG-TESTREWRITE-CONTAINER-001 → task-108，红测转绿、12 行缺陷例外已删，见 §6） |
 | A/B/C/D | A 类 62 行；B 类 31 行（边界均写并测）；C 类 6 行、D 类 4 行（负向证明不提供） |
@@ -30,7 +30,7 @@
 | # | 接口族 | A/B/C/D | 标准条款 | 语义要求 | 边界/近似 | 测试用例 |
 |---|---|---|---|---|---|---|
 | 1 | `map`/`multimap`/`set`/`multiset` 类型别名（`key_type`/`mapped_type`/`value_type`/`key_compare`/`value_compare`/`allocator_type`/`iterator`/`const_iterator`/`reverse_iterator`/`size_type`/`difference_type`/`reference`/`const_reference`） | A | [associative] 23.4.4.1/23.4.6.1 | 类型与标准一致；`value_type = pair<const Key,T>` | — | `assoc_map_test`/`assoc_set_test`/`assoc_multimap_test`/`assoc_multiset_test`：type_aliases |
-| 2 | 构造族：默认、比较器、比较器+分配器、单参分配器（CONTAINER-002）、范围、范围+比较器、范围+比较器+分配器、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [associative] 23.4.4.2 | 逐项构造/复制/移动；分配器扩展版本语义 | B：C++11 右值引用构造用 `cxx14::tag<X>` 载体；**tag 移动构造按 C++14 传播源 allocator**（有状态分配器安全，A-CONTAINER-W2-004 已修；分配器不相等场景不适用于移动构造） | `assoc_map_test.cpp:constructors` + `assoc_contract_test.cpp:AllocatorOnlyConstructor` + `assoc_contract_test.cpp:AllocatorExtendedTagMove` |
+| 2 | 构造族：默认、比较器、比较器+分配器、单参分配器（CONTAINER-002）、范围、范围+比较器、范围+比较器+分配器、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [associative] 23.4.4.2 | 逐项构造/复制/移动；分配器扩展版本语义 | B：C++11 右值引用构造用 `cxx14::tag<X>` 载体；**无 alloc 的 tag 移动构造**传播源 allocator（O(1) 接管）；**`(const tag<X>&, const allocator_type&)` 与 `(const X&, const allocator_type&)` 的 allocator 语义**：`copy+alloc` 用传入 allocator 逐元素复制；`tag move+alloc` 按**运行期 allocator 相等性**分派——相等 → O(1) 接管（源变空），不等 → 目标 allocator 逐元素重建节点后清空源（禁止跨 allocator deallocate 的 UB）。有状态 allocator 安全；`map`/`multimap` 的这两个形态原缺失、round 4 补齐（A-R4-CONTAINER-002/003/004 已修） | `assoc_map_test.cpp:constructors` + `assoc_contract_test.cpp:AllocatorOnlyConstructor` + `assoc_contract_test.cpp:AllocatorExtendedTagMove` + `container_alloc_ctor_stateful_test.cpp:Map/MultiMap/UnorderedMap/UnorderedMultiMap/UnorderedSet/UnorderedMultiSet` |
 | 3 | 赋值：`operator=(const X&)`、`operator=(tag<X>)`（含自赋值/自 tag 赋值） | A | [associative] 23.4.4.2 | copy assign 不传播 allocator；**tag move assign 按 POCMA 分派**（true/相等 → O(1) 接管；false 且不相等 → 目标 allocator 重建节点、源节点由源 allocator 释放）；自赋值安全 | tag 自赋值分支已测；A-CONTAINER-W2-004 修复 | `assoc_map_test.cpp:assignment` + `assoc_contract_test.cpp:SelfTagAssignment` |
 | 4 | 迭代器：`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`（含 const 形态） | A | [associative] 23.4.4.3 | 按 key 升序；反向对称；iterator→const_iterator 可转换 | — | `assoc_map_test.cpp:iterators` + `assoc_contract_test.cpp:OracleCasesMatchStd`（含 `map_first_key/map_last_key/map_reverse_sum` 场景） |
 | 5 | 容量：`empty/size/max_size` | A | [associative] 23.4.4.3 | — | — | 各 TU + oracle |
@@ -46,7 +46,7 @@
 | # | 接口族 | A/B/C/D | 标准条款 | 语义要求 | 边界/近似 | 测试用例 |
 |---|---|---|---|---|---|---|
 | 12 | 类型别名（`key_type`/`mapped_type`/`value_type`/`hasher`/`key_equal`/`allocator_type`/`iterator`/`const_iterator`/`local_iterator`/`const_local_iterator`/`size_type` 等） | A | [unord] 23.5.4.1 | 与标准一致 | — | `unordered_contract_test.cpp:TypeAliases` |
-| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6 | `unordered_contract_test.cpp:AllocatorOnlyConstructor` + `unordered_contract_test.cpp:Constructors` |
+| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6；`copy+alloc` 用传入 allocator 复制、`tag move+alloc` 按运行期 allocator 相等性分派（相等 O(1) 接管/不等目标 allocator 重建后清源）——`unordered_map`/`unordered_multimap` 的这两个形态 round 4 前分别忽略 `__a`/跨 allocator 窃取，A-R4-CONTAINER-002/003 已修 | `unordered_contract_test.cpp:AllocatorOnlyConstructor` + `unordered_contract_test.cpp:Constructors` + `container_alloc_ctor_stateful_test.cpp:UnorderedMap/UnorderedMultiMap` |
 | 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | tag 移动赋值按 allocator 相等性分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator、源清空；A-011） | 自 tag 赋值分支已测；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较 | `unordered_contract_test.cpp:SelfTagAssignment` + `unordered_contract_test.cpp:Constructors` + `container_allocator_move_stateful_test.cpp`（12 容器矩阵） |
 | 15 | 迭代器：`begin/end/cbegin/cend`（无反向迭代器，标准如此） | A | [unord] 23.5.4.3 | 遍历集合一次；迭代器失效边界见 #22 | — | `unordered_contract_test.cpp:BucketInterface` + `unordered_contract_test.cpp:IteratorValidity` |
 | 16 | 容量：`empty/size/max_size` | A | [unord] 23.5.4.3 | — | — | 各 TU + oracle |
@@ -169,12 +169,41 @@ python3 src/tools/coverage_report.py --build-dir build --module container --back
   `X(const tag<X>&, const allocator_type&)` 把分配器比较对象写成刚用 `__a` 构造的空容器
   （恒真）→ 分配器不相等时也走 swap，C++14 要求的逐元素 O(n) 移动分支为死代码。
 - 修复：改为比较**源容器**分配器（`set/multiset`：`allocator_type(__x.get()._M_t.get_allocator()) == __a`；
-  `unordered_*`：`allocator_type(__x.get()._M_h.get_allocator()) == __a`）。`map`/`multimap`/
-  `unordered_map`/`unordered_multimap` 无此构造，无需改动。
+  `unordered_*`：`allocator_type(__x.get()._M_h.get_allocator()) == __a`）。当时记录“`map`/`multimap`/
+  `unordered_map`/`unordered_multimap` 无此构造，无需改动”——**该结论已被 round 4 推翻**：`map`/`multimap`
+  不是“无此构造”而是**契约要求却缺失**，`unordered_map`/`unordered_multimap` 的 `+alloc` 构造存在但忽略
+  传入 allocator/跨 allocator 窃取；见下方 A-R4-CONTAINER-002/003/004 条目。
 - 验证：修复回归锁定 `assoc_allocator_tag_move_regression_test.cpp` 3/3 PASS；不等分配器节点分配数与 std 同阶
   （set/multiset 16 vs std 16；unordered_set 18 vs std 17，差 1 为目标容器初始 bucket 数组）；
   相等分配器路径修复前后分配数不变；`ctest -L cxx14_module_container` 37/37 TU 全部通过。
 - 覆盖率影响：12 行“缺陷致死分支”例外已从本文件删除（§4 修复后数字）。
+
+**A-R4-CONTAINER-002（已修复，round 4）**
+- 原缺陷：`unordered_map` / `unordered_multimap` 的 `(const cxx14::tag<X>&, const allocator_type&)` 用
+  `(void)__a; _M_h.swap(...)`——忽略传入 allocator，目标以默认 allocator 释放源 allocator 分配的全部节点
+  （跨 allocator deallocate，UB；`a2_umap_alloc_ctors.cpp` badfree=7+7，std=0，且 `get_allocator()` 与 std 不符）。
+- 修复：参照同库 `unordered_set`/`unordered_multiset`——相等 → `_M_h.swap`（O(1) 接管）；不等 →
+  `_M_h.insert(源区间)` 用传入 allocator 重建节点后 `源.clear()`（各 allocator 释放各自节点）。
+- 验证：探针 cxx14 输出 == std（`b.alloc=2 a.size=0`、`badfree_after_dtor=0`、`total_badfree=0`）；
+  `container_alloc_ctor_stateful_test.cpp:UnorderedMap/UnorderedMultiMap/UnorderedSet/UnorderedMultiSet` 锁定。
+
+**A-R4-CONTAINER-003（已修复，round 4）**
+- 原缺陷：`unordered_map` / `unordered_multimap` 的 `(const X&, const allocator_type&)` 写成
+  `(void)__a; _M_h(__x._M_h)`——拷贝构造保留源 allocator，忽略传入 `__a`（`get_allocator()==1` 而非 3，
+  与 [unord.map.cons]/[unord.multimap.cons] 不符）。
+- 修复：`_M_h(0, 源 hash_function(), 源 key_eq(), __a)` + `_M_h.insert(源区间)`（同 `unordered_set` 拷贝+alloc 实现）。
+- 验证：探针 `umap_copy_ctor: b.alloc=3 a.alloc=1` / `ummap_copy_ctor: c.alloc=3` 与 std 一致；
+  上述回归 TU 的 copy+alloc 分支锁定。
+
+**A-R4-CONTAINER-004（已修复，round 4）**
+- 原缺陷：`map` / `multimap` 缺 `map(const map&, const Allocator&)` 与 `map(map&&, const Allocator&)` 的
+  C++98 载体形态——C++14 [map.cons]/[multimap.cons] 要求、本文件 §1.1 #2 宣告 A 类提供，但探针
+  `a3_map_alloc_ctors.cpp` / `a3b_multimap_alloc_ctors.cpp` 在 cxx14 侧硬编译失败（std 侧通过）。
+- 修复：参照 `set.hpp` 的 allocator-extended 构造——copy+alloc 用 `__x.key_comp()` + `_Pair_alloc_type(__a)`
+  逐元素 `_M_insert_unique/_M_insert_equal`；tag move+alloc 按运行期 `get_allocator()==__a` 分派
+  （相等 → `_M_t.swap` O(1)；不等 → 目标 allocator 重建节点后 `源.clear()`）。
+- 验证：两探针 cxx14 编译通过且输出与 std 一致（`b.alloc=2 c.alloc=3 c.size=1`）；
+  `container_alloc_ctor_stateful_test.cpp:Map/MultiMap` 锁定。
 
 **A-011（已修复，task-226；A-006 同族闭环）**
 - 原缺陷：`vector`/`deque`/`forward_list` 与 `unordered_*` 四容器的 `operator=(const tag<X>&)` 直接窃取存储，未检查 allocator 相等性 → 有状态 allocator（POCMA=false、不相等）下目标 allocator 释放源 allocator 分配的内存（UB；CAP 探针 `probe/round3/cap/container/x_cap_allocmove.cpp` TOTAL mismatch=28，std=0）；`forward_list` move_assign 后源状态也与 std 不一致。

@@ -127,18 +127,20 @@ struct _Refwrap_pmd_cv<_Res, _Obj, true, false>
 {
   typedef typename add_const<_Res>::type type;
 };
-// B 类边界（C++98 invoke 的 PMD volatile 对象路径不传播 volatile）：volatile
-// 对象实参的返回引用近似为非 volatile _Res&（调用方仍可绑定到 volatile _Res&，
-// 访问语义正确；std 的精确类型为 volatile _Res&，文档登记）。
+// A-R4-FUNCTIONAL-002（P3）：volatile / const volatile 对象实参的返回引用
+// 传播 volatile（C++14 [func.require]/1；与 invoke.hpp 的 _Memobj_ref
+// volatile/const volatile 特化一致）。旧实现把 volatile 对象近似为
+// 非 volatile _Res&，导致 `ref(pmd)(volatile C&)` 的返回类型无法接收
+// invoke 的 volatile _R& 而硬错（源码注释自称 B 类边界但实际不可达）。
 template <typename _Res, typename _Obj>
 struct _Refwrap_pmd_cv<_Res, _Obj, false, true>
 {
-  typedef _Res type;
+  typedef typename add_volatile<_Res>::type type;
 };
 template <typename _Res, typename _Obj>
 struct _Refwrap_pmd_cv<_Res, _Obj, true, true>
 {
-  typedef typename add_const<_Res>::type type;
+  typedef typename add_cv<_Res>::type type;
 };
 
 template <typename _Res, typename _Arg>

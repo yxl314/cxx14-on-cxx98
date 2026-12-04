@@ -152,7 +152,8 @@ struct _Invoke_obj_get<_Tp, _C, true>
   }
 };
 
-// 成员数据指针：由“对象形态”计算访问结果类型（_R& / const _R&，BUG-006）。
+// 成员数据指针：由“对象形态”计算访问结果类型（_R& / const _R& /
+// volatile _R& / const volatile _R&，BUG-006 + A-R4-FUNCTIONAL-002）。
 template <typename _MemObjPtr>
 struct _Memobj_class;
 
@@ -175,6 +176,23 @@ template <typename _R, typename _C, typename _Obj>
 struct _Memobj_ref<_R _C::*, const _Obj>
 {
   typedef const _R& type;
+};
+
+// A-R4-FUNCTIONAL-002（P3）：C++14 [func.require]/1 中 INVOKE(PMD, obj) 的
+// 结果类型是“成员类型 cv + 对象 cv”限定的 _Res 左值引用——volatile 对象与
+// const volatile 对象分别得 volatile _R& / const volatile _R&。旧实现只有
+// const 分支，volatile 对象落到本主模板（无 type）→ invoke/mem_fn/ref 硬错。
+// `const volatile _Obj` 比 `const _Obj` / `volatile _Obj` 都更特化，偏序唯一。
+template <typename _R, typename _C, typename _Obj>
+struct _Memobj_ref<_R _C::*, volatile _Obj>
+{
+  typedef volatile _R& type;
+};
+
+template <typename _R, typename _C, typename _Obj>
+struct _Memobj_ref<_R _C::*, const volatile _Obj>
+{
+  typedef const volatile _R& type;
 };
 
 template <typename _MemObjPtr>

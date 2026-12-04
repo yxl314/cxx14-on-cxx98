@@ -168,6 +168,38 @@ template<typename _Key, typename _Tp,
     : _M_t(cxx14::move(__x.get()._M_t)) { }
 
     /**
+     *  @brief Allocator-extended copy constructor（C++14
+     *  `multimap(const multimap&, const Allocator&)`）。
+     *
+     *  用传入的 `__a` 逐元素复制到新节点（O(n)），比较器从源复制；
+     *  `get_allocator() == __a`。C++14 [multimap.cons] 要求；
+     *  A-R4-CONTAINER-004。
+     */
+    multimap(const multimap& __x, const allocator_type& __a)
+    : _M_t(__x.key_comp(), _Pair_alloc_type(__a))
+    { _M_t._M_insert_equal(__x.begin(), __x.end()); }
+
+    /**
+     *  @brief C++14 `multimap(multimap&&, const Allocator&)` 的 C++98 载体形态。
+     *
+     *  allocator 相等 → O(1) 接管源红黑树（源变空）；不等 → 用传入的
+     *  `__a` 逐元素复制重建节点后清空源——源节点由源 allocator 释放，
+     *  禁止跨 allocator deallocate 的 UB。判据=运行期 allocator 相等性。
+     *  A-R4-CONTAINER-004 修复。
+     */
+    multimap(const cxx14::tag<multimap>& __x, const allocator_type& __a)
+    : _M_t(__x.get().key_comp(), _Pair_alloc_type(__a))
+    {
+      if (allocator_type(__x.get()._M_t.get_allocator()) == __a)
+	_M_t.swap(__x.get()._M_t);
+      else
+	{
+	  _M_t._M_insert_equal(__x.get().begin(), __x.get().end());
+	  __x.get().clear();
+	}
+    }
+
+    /**
      *  @brief  Builds a %multimap from a range.
      *  @param  __first  An input iterator.
      *  @param  __last  An input iterator.

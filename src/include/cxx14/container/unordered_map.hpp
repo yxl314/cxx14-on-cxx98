@@ -202,17 +202,29 @@ template<typename _Key, typename _Tp,
     { }
 
     /// Copy constructor with allocator argument.
+    /// C++14 [unord.map.cons]：用传入的 `__a` 分配桶/节点并逐元素复制
+    /// （不允许忽略 `__a` 用源 allocator 的副本）。A-R4-CONTAINER-003 修复。
     unordered_map(const unordered_map& __x, const allocator_type& __a)
-    : _M_h(__x._M_h)
-    { (void)__a; }
+    : _M_h(0, __x._M_h.hash_function(), __x._M_h.key_eq(), __a)
+    { _M_h.insert(__x.begin(), __x.end()); }
 
     /// C++14 move constructor with allocator argument 的 C++98 载体形态。
+    ///
+    /// C++14 [unord.map.cons]：allocator 相等 → O(1) 接管源桶/节点（源变
+    /// 空）；不等 → 用传入的 `__a` 分配新桶/节点、逐元素移动后清空源
+    /// （源节点由源 allocator 释放，禁止跨 allocator deallocate 的 UB）。
+    /// 判据=运行期 allocator 相等性。A-R4-CONTAINER-002 修复。
     unordered_map(const cxx14::tag<unordered_map>& __x,
 		  const allocator_type& __a)
-    : _M_h()
+    : _M_h(0, __x.get()._M_h.hash_function(), __x.get()._M_h.key_eq(), __a)
     {
-      (void)__a;
-      _M_h.swap(__x.get()._M_h);
+      if (allocator_type(__x.get()._M_h.get_allocator()) == __a)
+	_M_h.swap(__x.get()._M_h);
+      else
+	{
+	  _M_h.insert(__x.get().begin(), __x.get().end());
+	  __x.get().clear();
+	}
     }
 
     /// Range constructor with allocator argument.

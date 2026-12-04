@@ -13,9 +13,9 @@
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
 | 公开头文件 | `src/include/cxx14/functional/functional.hpp`（46 行聚合头，无执行行）+ 7 个实现头：`function_objects.hpp`、`result_of.hpp`、`invoke.hpp`、`reference_wrapper.hpp`、`mem_fn.hpp`、`bind.hpp`、`function.hpp`（排除 `detail/`） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `src/tests/unit/functional/`（**15** 个 `*_test.cpp`（100 TEST；v7.7.0 实测） + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（12 个编译失败用例） |
+| 测试目录 | `src/tests/unit/functional/`（**18** 个 `*_test.cpp`（118 TEST；v7.7.2 第四轮 A 类修复后实测） + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（13 个编译失败用例） |
 | 负责任务 | task-47（分支 `feat/test-functional`，基线 `feat/test-rewrite@0a7aa52` + `43b30aa` 的 `mem_fn.hpp` R2 修复同步） |
-| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**15 个测试 TU / 100 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
+| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**18 个测试 TU / 118 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
 
 ## 1. 接口契约表
 
@@ -32,7 +32,7 @@
 | 6 | `cxx14::invoke(f, a1..a8)` 普通可调用体 0~8 元 | A | [func.invoke]/[func.require] | `f(args...)`；0~8 元定长重载 | 实参按左值引用转发（B 边界 §7-4） | 传播被调异常 | O(1) | `functional_invoke_test.cpp:TEST(FunctionalInvoke, CallableObjectsAndFunctionPointers)` | `[x]` |
 | 7 | `invoke(pmf, obj/obj*, a1..a8)` 成员函数指针 | A | [func.invoke] p1(1) | `(obj.*pmf)(args...)` / `((*ptr).*pmf)(args...)` | 0~8 元 × 对象/指针，含 const 对象 | 传播 | O(1) | `TEST(FunctionalInvoke, MemberFunctionObjectForms)`；oracle 组 3 | `[x]` |
 | 8 | `invoke(pmf_cv, obj, ...)` cv/volatile/const volatile 成员函数 | A | [func.invoke] | 4 种 cv 形态分派 | 0/1 元定长 + 通用 `_MemPtr` 分派 | 传播 | O(1) | `TEST(FunctionalInvoke, CvMemberFunctions)` | `[x]` |
-| 9 | `invoke(pmd, obj/obj*)` 成员数据指针 | A | [func.invoke] p1(2) | `obj.*pmd` 返回 `R&`；const 对象返回 `const R&` | 数组数据成员返回数组引用 | 不抛 | O(1) | `TEST(FunctionalInvoke, MemberDataPointer)` | `[x]` |
+| 9 | `invoke(pmd, obj/obj*)` 成员数据指针 | A | [func.invoke] p1(2) | `obj.*pmd` 返回对象 cv 合并后的 `R&`：非 const `R&`、const 对象 `const R&`、volatile 对象 `volatile R&`、const volatile 对象 `const volatile R&`（A-R4-FUNCTIONAL-002 修复） | 数组数据成员返回数组引用 | 不抛 | O(1) | `TEST(FunctionalInvoke, MemberDataPointer)` | `[x]` |
 | 10 | `invoke(pm, reference_wrapper<T>)` | A | [func.invoke] p1(3) | `pm.get()` 解引用后 INVOKE；含临时 wrapper 对象 | BUG-FUNCTIONAL-005 | 传播 | O(1) | `TEST(FunctionalInvoke, MemberFunctionObjectForms)`（临时 ref 行） | `[x]` |
 | 11 | `invoke(pm, shared_ptr/unique_ptr)` | B | [func.invoke] p1(3)（智能指针按解引用回退） | 对智能指针对象按解引用 INVOKE | COMPOSITE-002；B 类：C++98 无 `unique_ptr` 标准语义，用本库 smart_ptr 等价类型 | 传播 | O(1) | `TEST(FunctionalInvoke, SmartPointerObjects)`；`functional_bugfix_regression_test.cpp:TEST(...SmartPointerInvoke)` | `[x]` |
 | 12 | `invoke(pmf_vararg, obj, args...)` 变参成员函数 | A | [func.invoke] + 变参成员函数类型 | `(obj.*pmf)(args...)` 变参转发 | BUG-FUNCTIONAL-007；0~8 元定长转发 | 传播 | O(1) | `TEST(FunctionalInvoke, VarargAndArity8MemberFunctions)` | `[x]` |
@@ -40,18 +40,18 @@
 | 14 | `cxx14::detail::functional::__invoke`（公开别名） | C | [func.invoke]（GCC 内部 `__invoke`） | 本移植不对外暴露 `cxx14::__invoke`（仅 `detail::functional::__invoke` 内部实现） | C 类：GCC 6.4 的 `std::__invoke` 是**私有内部名**，公开面只提供 `invoke`；负向用例证明公开名不存在 | — | — | `tests/negative/functional/neg_functional_invoke_public_alias_absent.cpp` | `[x]` |
 | 15 | `cxx14::reference_wrapper<T>` 构造/拷贝/赋值/`get()`/`operator T&`/`type` | A | [refwrap] | 引用语义：包装后操作即原对象操作；`get()` 返回 `T&` | 构造要求左值；重载 `operator&` 类型由 addressof 保护 | 不抛 | O(1) | `functional_reference_wrapper_test.cpp:TEST(FunctionalReferenceWrapper, ReferenceSemantics)` | `[x]` |
 | 16 | `cxx14::ref` / `cxx14::cref` | A | [refwrap] p3-4 / [depr.function.objects] | `ref(t)` → `reference_wrapper<T>`；`cref(t)` → `reference_wrapper<const T>`；wrapper 实参去重 | `ref(42)` 拒绝右值（负向用例） | 不抛 | O(1) | `TEST(FunctionalReferenceWrapper, RefCref)`；neg `neg_functional_ref_rvalue.cpp` | `[x]` |
-| 17 | `reference_wrapper<T>::operator()(a1..a8)` | A | [refwrap] p2 / [func.require] | 可调用 wrapper 按 INVOKE 调用 0~8 元 | 实参须左值（§7-4）；无 `result_type` 目标返回 void（弱结果边界）；**PMD 目标返回 `_Res&`**（A-010 修复） | 传播 | O(1) | `TEST(FunctionalReferenceWrapper, CallableWrappers)` + coverage 档位 | `[x]` |
+| 17 | `reference_wrapper<T>::operator()(a1..a8)` | A | [refwrap] p2 / [func.require] | 可调用 wrapper 按 INVOKE 调用 0~8 元 | 实参须左值（§7-4）；无 `result_type` 目标返回 void（弱结果边界）；**PMD 目标返回对象 cv 合并后的 `_Res&`，含 volatile/const volatile 对象、volatile 指针、指向 const 成员形态**（A-010 修复 + A-R4-FUNCTIONAL-002 补 volatile） | 传播 | O(1) | `TEST(FunctionalReferenceWrapper, CallableWrappers)` + coverage 档位 | `[x]` |
 | 18 | `reference_wrapper` 的 addressof 语义 | A | [refwrap] | 以真实地址构造，绕过重载 `operator&` | — | 不抛 | O(1) | `TEST(FunctionalReferenceWrapper, AddressOfWithOverloadedOperator)` | `[x]` |
 | 19 | `reference_wrapper` 与 function/容器互操作 | A | [refwrap]/[func.wrap.func] | function 从 refwrap 构造（target_type 报告 wrapper）；容器元素引用语义 | — | 传播 | O(1) | `TEST(FunctionalReferenceWrapper, FunctionAndContainerInterop)` | `[x]` |
 | 20 | `cxx14::mem_fn(pmf)` 成员函数 0~8 元 | A | [func.memfn] | 返回可调用对象，`operator()(obj, args...)` 按 INVOKE | 对象形态：左值/指针/const/refwrap/智能指针/派生/临时（R2） | 传播 | O(1) | `functional_mem_fn_test.cpp:TEST(FunctionalMemFn, MemberFunctionBasic)` + `RvalueArgumentsAndTemporaryObject` | `[x]` |
-| 21 | `cxx14::mem_fn(pmd)` 成员数据 | A | [func.memfn]/[func.require] p1(2) | 返回 `R&`；const 对象/const 指针返回 `const R&` | BUG-FUNCTIONAL-006；R2 临时对象返回按值（`std::mem_fn(&C::m)(C())` 语义） | 不抛 | O(1) | `TEST(FunctionalMemFn, MemberData)` | `[x]` |
+| 21 | `cxx14::mem_fn(pmd)` 成员数据 | A | [func.memfn]/[func.require] p1(2) | 返回对象 cv 合并后的 `R&`；const/volatile/const volatile 对象与指针、refwrap 对象均按 INVOKE 传播 cv（A-R4-FUNCTIONAL-002 修复） | BUG-FUNCTIONAL-006；R2 临时对象返回按值（`std::mem_fn(&C::m)(C())` 语义） | 不抛 | O(1) | `TEST(FunctionalMemFn, MemberData)` | `[x]` |
 | 22 | `mem_fn` cv 成员函数 / 变参成员函数 / 7 元成员函数档位 | A | [func.memfn] | 4 种 cv 分派；变参转发；对象+7 实参=8 元上限 | 8 参成员函数需 9 元 dump → B 类上限（§7-6，负向用例） | 传播 | O(1) | `TEST(FunctionalMemFn, CvVarargAndArity8)` | `[x]` |
 | 23 | `_Mem_fn` 的 `result_type` 弱结果类型 | B | [func.memfn] + TR1 弱结果类型 | 成员函数 `_Mem_fn` 暴露 `result_type=R`；成员数据分支暴露 `result_type=R&`（BUG-FUNCTIONAL-009） | B 类：C++14 `std::mem_fn` 结果对象本身已移除 `result_type`（本库成员函数族保留以支撑弱结果类型）；成员数据族无 `result_type`（与 std 一致） | — | — | `TEST(FunctionalMemFn, ResultTypeTraits)` | `[x]` |
 | 24 | `cxx14::placeholders::_1` … `_29` | B | [func.bind.place] | 占位符常量；`is_placeholder<_Placeholder<N>>::value == N` | B 类：定义 `_1.._29`，但 C++98 定长 `bind` 最多 8 个绑定实参 → `_9.._29` 仅 trait 可判（std 上限实现定义，libstdc++ 20 个；本库负向用例证明 9 个绑定实参被拒绝） | 不抛 | O(1) | `functional_bind_test.cpp:TEST(FunctionalBind, PlaceholdersAndArity)`；neg `neg_functional_bind_nine_args.cpp` | `[x]` |
 | 25 | `cxx14::is_placeholder<T>` | A | [func.bind.isplace] | `T` 为 `_Placeholder<N>`/其 cv 时值 N，否则 0 | — | — | 编译期 | `TEST(FunctionalBind, PlaceholdersAndArity)` | `[x]` |
 | 26 | `cxx14::is_bind_expression<T>` | A | [func.bind.isbind] | `T` 为 `bind`/`bind<R>` 结果为非 0，否则 0 | — | — | 编译期 | `TEST(FunctionalBind, PlaceholdersAndArity)`；oracle 组 2（dispatch 1） | `[x]` |
 | 27 | `cxx14::is_reference_wrapper<T>` | A | [func.bind.isrefwrap] | `T` 为 `reference_wrapper<U>` 为 true | — | — | 编译期 | `TEST(FunctionalBind, BoundArgumentDecay)` | `[x]` |
-| 28 | `cxx14::bind(f, b0..b7)` 0~8 个绑定实参 | A | [func.bind] p1-3 | 返回未指定类型 binder；`operator()(a...)` 按 INVOKE 绑定实参：占位符取调用实参、嵌套 binder 求值、refwrap 保持引用、其余按值保存 | 调用实参须左值（§7-4）；绑定实参 decay（BUG-FUNCTIONAL-008） | 传播；绑定实参拷贝异常在构造/调用时传播 | O(1) 调用 + 绑定实参存储 | `functional_bind_test.cpp`（BasicForms/NestedBind/BoundArgumentDecay/BindArities） | `[x]` |
+| 28 | `cxx14::bind(f, b0..b7)` 0~8 个绑定实参；`bind(const tag<_Func>&, b0..b7)` tag 形参族 | A | [func.bind] p1-3 | 返回未指定类型 binder；`operator()(a...)` 按 INVOKE 绑定实参：占位符取调用实参、嵌套 binder 求值、refwrap 保持引用、其余按值保存；tag 形参族支持 move-only / 可移动可调用体（A-R4-COMPOSITE-001 修复，返回 `rvalue<_Bind>` 载体，调用点 direct-init 消费） | 调用实参须左值（§7-4）；绑定实参 decay（BUG-FUNCTIONAL-008）；**绑定实参无 tag 形参入口**（§2 差异 #11 / §8 #9）；tag 形参族返回载体（§2 差异 #12） | 传播；绑定实参拷贝异常在构造/调用时传播 | O(1) 调用 + 绑定实参存储 | `functional_bind_test.cpp`（BasicForms/NestedBind/BoundArgumentDecay/BindArities） | `[x]` |
 | 29 | `cxx14::bind<R>(f, b0..b7)` 显式结果类型 0~8 元 | B | C++14 libstdc++ 保留的 TR1 `bind<R>` 扩展（标准 `[func.bind]` 未含） | 返回 `_Bind_result<R, Sig>`，调用结果按 `R` 存储 | B 类：TR1 扩展，GCC 6.4 libstdc++ 保留（本库等价提供）；`bind<R>` 的 const `operator()` 同基类 | 传播 | O(1) | `TEST(FunctionalBind, ExplicitResultType)`；mutation 证据 §6-8 | `[x]` |
 | 30 | `_Bind` / `_Bind_result` 的 const `operator()`（0~8 元） | A | [func.bind] p1-3 | 绑定对象可 const 调用（BUG-FUNCTIONAL-010，81 个转发重载 × 9 档） | — | 传播 | O(1) | `TEST(FunctionalBind, ConstCallOperator)` + coverage 档位 | `[x]` |
 | 31 | 成员指针自动包装 `_Maybe_wrap_member_pointer` | A | [func.bind] p3 | `bind(&C::f, ...)`/`bind(&C::m, ...)` 按 INVOKE 调用 | 成员数据返回 `R&`（BUG-FUNCTIONAL-009） | 传播 | O(1) | `TEST(FunctionalBind, MemberDataReturnsReference)` | `[x]` |
@@ -60,7 +60,7 @@
 | 34 | `function()` 默认构造 | A | [func.wrap.func.con] p1 | 空 function：`!f`、`target_type()==typeid(void)`、调用抛 `bad_function_call` | — | — | 不抛 | 同上 `TEST(...EmptyState)` | `[x]` |
 | 35 | `function(const function&)` 拷贝构造 / `operator=(const function&)` 拷贝赋值 | A | [func.wrap.func.con] p4-6/[mod] | 深拷贝目标；空拷贝空；赋值强异常安全（swap 临时） | 拷贝目标抛异常时源不变（强保证） | 拷贝目标异常传播 | O(sizeof target) | `TEST(...CopySemantics)`/`Assignment`/`AssignmentStrongGuarantee` | `[x]` |
 | 36 | `function(const tag<function>&)` 移动构造（C++98 载体） | B | C++14 移动构造（[func.wrap.func.con] p3）的 C++98 替代 | `cxx14::move(f)` 转移存储；移动后源为空 | B 类：C++14 标准只要求 moved-from 有效但未指定；本库契约明确**源变空**（tag 载体语义，测试断言源空） | 不抛 | O(sizeof target) | `TEST(...TagMoveSemantics)` | `[x]` |
-| 37 | `function(const _Functor&)` 模板构造 | B | [func.wrap.func.con] p2 | 保存可调用体副本；空函数指针/空成员指针 → 空 function（BUG-FUNCTIONAL-003） | B 类：Lvalue-Callable 约束已用 `__is_lvalue_callable` SFINAE 表达（TB-FUNCTIONAL-01 已修 `a0b226c`，`is_constructible` 非成员矩阵与 std 一致）；空指针判空门禁已实现；成员指针无对象形态残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（残余 cv/实参类型近似 P3 见 `reports/r3-verify-a004-a005-a007.md`） | 拷贝可调用体异常传播 | O(sizeof target) | `TEST(...ConstructFromFunctorAndCall)`/`NullFunctionPointerGivesEmpty`；`TEST(...ConstructorSfinaeConstraint)`（绿） | `[x]` |
+| 37 | `function(const _Functor&)` 模板构造 | B | [func.wrap.func.con] p2 | 保存可调用体副本；空函数指针/空成员指针 → 空 function（BUG-FUNCTIONAL-003）；**函数左值按 std 语义 decay 为函数指针**（A-R4-FUNCTIONAL-001 修复，支持 int→void 丢弃/int→long 转换） | B 类：Lvalue-Callable 约束已用 `__is_lvalue_callable` SFINAE 表达（TB-FUNCTIONAL-01 已修 `a0b226c`，`is_constructible` 非成员矩阵与 std 一致）；空指针判空门禁已实现；成员指针无对象形态残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（残余 cv/实参类型近似 P3 见 `reports/r3-verify-a004-a005-a007.md`） | 拷贝可调用体异常传播 | O(sizeof target) | `TEST(...ConstructFromFunctorAndCall)`/`NullFunctionPointerGivesEmpty`；`TEST(...ConstructorSfinaeConstraint)`（绿） | `[x]` |
 | 38 | `function(_Res (*)())` 函数指针构造（0 元专用）及通用函数指针/成员指针构造 | A | [func.wrap.func.con] p2 | 空指针 → 空 function；非空按 INVOKE 调用；`target_type()` 报告函数指针/成员指针类型 | BUG-FUNCTIONAL-002；成员函数/成员数据指针经 handler 族支持 | 传播 | O(1) | `TEST(...ConstructFromFunctionPointer)`/`ConstructFromMemberPointers` | `[x]` |
 | 39 | `function(reference_wrapper<F>)` 构造 | A | [func.wrap.func.con] p2 / GCC 6.4 handler | 引用语义调用；`target_type()==typeid(reference_wrapper<F>)` | BUG-FUNCTIONAL-002；known B1 semantic（GCC 6.4 行为，oracle 对拍 SAME） | 传播 | O(1) | `TEST(...ConstructFromReferenceWrapper)`/`TargetAndTargetType` | `[x]` |
 | 40 | `function& operator=(const _Functor&)` 模板赋值 | B | [func.wrap.func.mod] | 临时构造 + swap，强异常安全 | 与 #37 同 SFINAE 约束（TB-FUNCTIONAL-01 已修 `a0b226c`；残缺陷交叉引用见 #37） | 拷贝异常传播且原值不变 | O(sizeof target) | `TEST(...Assignment)`/`AssignmentStrongGuarantee` | `[x]` |
@@ -125,8 +125,10 @@
 | 8 | `invoke` 无公开 std 对照 | `cxx14::invoke` 是 C++14 内部 `__invoke` 的公开等价物 | **C++14 std 没有公开 `std::invoke`**（C++17 才公开） | 无法双标准对拍 → 只做 cxx14 侧黑盒 + oracle 组 3 覆盖 mem_fn 等价行为 | `functional_invoke_test.cpp`（7 TEST）+ 覆盖矩阵 |
 | 9 | `mem_fn`/`invoke` 的 8 元上限 | 对象 + 7 实参 = 8 元；8 参成员函数（9 元）超出定长分派上限，编译失败 | 无上限（变参实现） | C++98 定长分派（`CXX14_FUNCTIONAL_MAX_ARGS=8`）；B 类边界，负向用例证明越界拒绝 | `neg_functional_mem_fn_arity.cpp`；oracle 组 3 用例均 ≤7 实参 |
 | 10 | `bind<R>` 是 TR1 扩展 | 提供 `bind<R>` 0~8 元（libstdc++ C++14 亦保留） | 标准 `[func.bind]` 无 `bind<R>`；libstdc++ 作为扩展提供 | B 类：扩展口径一致，不进对拍表（两侧都可调用，但非标准语义） | `functional_bind_test.cpp:TEST(...ExplicitResultType)` |
+| 11 | `bind` **绑定实参**无 `tag`/移动形参入口 | `bind(f, x)` 对绑定实参按值 decay 拷贝；`bind(f, cxx14::move(x))` 把 `tag<X>` 按值存储（`_bind_mu` 无 tag 入口 → 调用期编译失败），**不移动 x**；源 x 不变 | `std::bind(f, std::move(x))` 以移动构造保存 decay-copy（源 x 有效但未指定） | C++98 无转发引用：`bind` 的 9 个定长重载末参为 `const _B&`，无法表达“移动绑定实参”的入口（若加 tag 形参会与 `_B0=tag<X>` 的按值存储语义冲突；需要独立形参矩阵）。**文档化 B 边界，不实现**（lead 裁决） | `functional_bind_test.cpp`（全部具名左值绑定实参）；`tests/negative/functional/neg_functional_bind_moveonly_copy.cpp`（move-only binder 不可拷贝） |
+| 12 | `bind(const tag<_Func>&, ...)` 返回 `rvalue<_Bind>` 载体 | 返回 `cxx14::rvalue<_Bind<...>>`；调用点 **direct-init** 消费：`_Bind b(cxx14::bind(cxx14::move(f), _1));`（copy-init `_Bind b = ...` 因 C++98 拷贝省略仍要求拷贝构造而不可用） | `std::bind(std::move(f), ...)` 返回 `_Bind` 右值，`auto b = std::bind(...)`（或 `_Bind b = ...`）均可 | C++98 无移动构造：move-only 返回值的既有载体约定（与 `make_unique` 返回 `rvalue<unique_ptr>` 一致，见 `unique_ptr.hpp` make_unique 注释）；纯拷贝可调用体的 tag 形参退化为拷贝（源不变，可观察差异） | `bind_moveonly_test.cpp`（`ZeroArityFunctor`/`OneArityFunctorWithPlaceholder`/`TwoArityFunctorPlaceholderReorder`/`CopyableFunctorTagFallsBackToCopy`） |
 
-## 3. 负向测试清单（12 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（13 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -142,8 +144,9 @@
 | 10 | `cxx14::__invoke` 公开别名不存在（#14） | `neg_functional_invoke_public_alias_absent.cpp` | `__invoke.*(not a member|no member|not declared)` | 编译失败 |
 | 11 | `cxx14::result_of` 公开名不存在（#53） | `neg_functional_result_of_public_absent.cpp` | `result_of.*(not a member|no member|not declared)` | 编译失败 |
 | 12 | `function` allocator 构造不存在（#50） | `neg_functional_function_allocator_absent.cpp` | `(allocator_arg|allocator_type|no match|no matching function|not a member|no member)` | 编译失败 |
+| 13 | move-only binder 不可拷贝（#28；A-R4-COMPOSITE-001 语义面） | `neg_functional_bind_moveonly_copy.cpp` | `(is private|private within this context|no matching function|no match for|deleted|implicitly deleted)` | 编译失败 |
 
-运行器证据：`python3 src/tools/run_negative_tests.py --repo src --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 12 项 … 总计 12 项：PASS 12`（全部编译失败且失败原因命中措辞无关正则）。
+运行器证据：`python3 src/tools/run_negative_tests.py --repo src --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 13 项 … 总计 13 项：PASS 13`（全部编译失败且失败原因命中措辞无关正则）。
 
 ## 4. 覆盖率记录（公开接口口径：`src/include/cxx14/functional/**`，排除 `detail/` 与伞头）
 
@@ -227,13 +230,13 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti
 ## 7. 完成核对清单
 
 - [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（含 C/D 类 7 行），无遗漏公开接口
-- [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 10 条 + §7 边界 8 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（**14 个 TU / 98 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 10 条）；C/D 类有负向用例
+- [x] 每契约簇有 gtest 断言（**18 个 TU / 118 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
-- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（12 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 12/12 PASS）
+- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（13 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 13/13 PASS）
 - [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
-- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**14 个 TU / 98 TEST 全绿**（v7 集成树实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
+- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**18 个 TU / 118 TEST 全绿**（v7.7.2 第四轮 A 类修复后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
 - [x] `test_purity.py --module functional --gate` PASS；`test_scope_matrix.py --gate` 中 functional 行合规（其余模块未交付的 FAIL 不属本任务）
 - [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`reports/test-rewrite-functional.md`
 
@@ -258,3 +261,15 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti
    `neg_functional_mem_fn_arity.cpp`/`neg_functional_bind_nine_args.cpp` 证明"拒绝而非静默截断"）。
 8. **`mem_fn` 混合值类别 + 非 const 左值引用形参**：`mem_fn` 的 2^k 展开在"临时对象 + 非 const
    左值引用形参"等组合上不保证（R2 已覆盖临时对象 + const 引用族；其余按定长矩阵取舍）。
+9. **`bind` 绑定实参无 tag/移动入口**（§2 差异 #11，lead 裁决文档化 B 边界，不实现）：C++98 无
+   完美转发，9 个定长 `bind` 重载的绑定实参形参是 `const _B&`，只能按值 decay 拷贝保存；
+   `cxx14::bind(f, cxx14::move(x))` 不会移动 x（`tag<X>` 被按值存储，若在调用期当实参使用会
+   编译失败而不是静默转移）。需要“移动进入 binder”的场景请改用可拷贝实参，或先落 `rvalue<X>`
+   载体再显式消费。可调用体本身已有 tag 入口（`bind(const tag<_Func>&, ...)`，A-R4-COMPOSITE-001）。
+10. **move-only binder 的 `is_copy_constructible` 假阳性**：C++98 下 `_Bind` 的拷贝构造是编译器
+   隐式生成的“成员逐个拷贝”，当可调用体不可拷贝时该隐式定义才报错；`is_copy_constructible`
+   在 C++98 模式既不能检测“继承私有拷贝基类/成员私有拷贝构造导致的隐式拷贝 deleted”
+   （type_traits.md §7 #10 既有 B 类近似，g++15/clang++22 亦返回 1），故
+   `is_copy_constructible<_Bind<move_only_functor(...)>>` 为 1（std 为 0）。**语义面仍与 std
+   一致：实际拷贝 binder 必然编译失败**，由负向用例
+   `neg_functional_bind_moveonly_copy.cpp` 固化；不判缺陷。

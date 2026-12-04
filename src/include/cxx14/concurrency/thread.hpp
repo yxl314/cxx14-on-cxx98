@@ -76,6 +76,9 @@
 //     thread 对象自身上/下移仍用 `cxx14::tag<thread>` 载体）；
 //   * 线程函数抛出的未捕获异常 → `std::terminate`（与 GCC 一致；不重抛
 //     `__forced_unwind`，pthread_cancel 场景差异见文档）；
+//   * thread 丢弃可调用体返回值，因此**不要求**类函数对象提供 `result_type`
+//     （A-R4-CONCURRENCY-001：非 void 返回的普通函数对象 0~7 元直接调用并丢弃
+//     结果；PMF/PMD 仍走 INVOKE 分派）；
 //   * `operator<<(basic_ostream&, thread::id)` 不提供（需 <ostream>；文档记录）；
 //   * `thread_local`/C++17 接口不做。
 //
