@@ -14,6 +14,12 @@
 #ifndef CXX14_TESTS_ATOMIC_DIFF_CASES_HPP
 #define CXX14_TESTS_ATOMIC_DIFF_CASES_HPP 1
 
+/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+ * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
+ * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
+ * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
+ * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+
 #if __cplusplus >= 201103L
 #include <atomic>
 #include <climits>
@@ -54,13 +60,13 @@ struct ATOMIC_DIFF_CASE
 };
 
 /* 有符号 long long 的极值（不写 long long 字面量，跨标准/编译器可移植）。 */
-inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_max()
+static inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_max()
 {
 	typedef ATOMIC_DIFF_LLTYPE T;
 	return static_cast<T>(~static_cast<T>(0) >> 1);
 }
 
-inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_min()
+static inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_min()
 {
 	typedef ATOMIC_DIFF_LLTYPE T;
 	return static_cast<T>(~atomic_diff_ll_max());
@@ -90,13 +96,13 @@ inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_min()
 	X(seq_cst_single_thread_order, 3L, 1223L)
 
 #define ATOMIC_DIFF_DEFINE(__nm, __rtn, __aux)                               \
-	inline long atomic_diff_##__nm(long *aux);
+	static inline long atomic_diff_##__nm(long *aux);
 
 ATOMIC_DIFF_CASE_LIST(ATOMIC_DIFF_DEFINE)
 #undef ATOMIC_DIFF_DEFINE
 
 /* 用例体：放入共享 .hpp 末尾（两侧各自 include 一次）。 */
-inline long atomic_diff_int_store_load(long *aux)
+static inline long atomic_diff_int_store_load(long *aux)
 {
 	ATOMIC_DIFF_INT a(5);
 	a.store(7);
@@ -104,7 +110,7 @@ inline long atomic_diff_int_store_load(long *aux)
 	return a.load();
 }
 
-inline long atomic_diff_int_exchange(long *aux)
+static inline long atomic_diff_int_exchange(long *aux)
 {
 	ATOMIC_DIFF_INT a(5);
 	const int old = a.exchange(9);
@@ -112,7 +118,7 @@ inline long atomic_diff_int_exchange(long *aux)
 	return a.load();
 }
 
-inline long atomic_diff_int_assign_and_conversion(long *aux)
+static inline long atomic_diff_int_assign_and_conversion(long *aux)
 {
 	ATOMIC_DIFF_INT a(1);
 	const int assigned = (a = 4);
@@ -121,7 +127,7 @@ inline long atomic_diff_int_assign_and_conversion(long *aux)
 	return assigned;
 }
 
-inline long atomic_diff_int_fetch_ops(long *aux)
+static inline long atomic_diff_int_fetch_ops(long *aux)
 {
 	ATOMIC_DIFF_INT a(10);
 	const int r1 = a.fetch_add(5);
@@ -133,7 +139,7 @@ inline long atomic_diff_int_fetch_ops(long *aux)
 	return a.load();
 }
 
-inline long atomic_diff_int_prefix_postfix_wrap(long *aux)
+static inline long atomic_diff_int_prefix_postfix_wrap(long *aux)
 {
 	ATOMIC_DIFF_INT a(INT_MAX);
 	const int r1 = ++a;
@@ -145,7 +151,7 @@ inline long atomic_diff_int_prefix_postfix_wrap(long *aux)
 	return b.load();
 }
 
-inline long atomic_diff_int_compound_assign_wrap(long *aux)
+static inline long atomic_diff_int_compound_assign_wrap(long *aux)
 {
 	ATOMIC_DIFF_INT a(INT_MAX - 2);
 	const int r1 = (a += 10);
@@ -155,7 +161,7 @@ inline long atomic_diff_int_compound_assign_wrap(long *aux)
 	return a.load() + b.load();
 }
 
-inline long atomic_diff_int_cas_success(long *aux)
+static inline long atomic_diff_int_cas_success(long *aux)
 {
 	ATOMIC_DIFF_INT a(5);
 	int expected = 5;
@@ -164,7 +170,7 @@ inline long atomic_diff_int_cas_success(long *aux)
 	return ((ok ? 1 : 0) * 1000000) + a.load();
 }
 
-inline long atomic_diff_int_cas_failure(long *aux)
+static inline long atomic_diff_int_cas_failure(long *aux)
 {
 	ATOMIC_DIFF_INT a(5);
 	int expected = 4;
@@ -173,7 +179,7 @@ inline long atomic_diff_int_cas_failure(long *aux)
 	return ((ok ? 1 : 0) * 1000000) + a.load();
 }
 
-inline long atomic_diff_int_cas_free_functions(long *aux)
+static inline long atomic_diff_int_cas_free_functions(long *aux)
 {
 	ATOMIC_DIFF_INT a(5);
 	int expected = 5;
@@ -184,7 +190,7 @@ inline long atomic_diff_int_cas_free_functions(long *aux)
 	return ((ok1 ? 1 : 0) * 1000000) + ((ok2 ? 1 : 0) * 10000) + a.load();
 }
 
-inline long atomic_diff_int_free_load_store_exchange(long *aux)
+static inline long atomic_diff_int_free_load_store_exchange(long *aux)
 {
 	ATOMIC_DIFF_INT a(1);
 	ATOMIC_NS::atomic_store(&a, 8);
@@ -194,7 +200,7 @@ inline long atomic_diff_int_free_load_store_exchange(long *aux)
 	return old * 1000 + a.load();
 }
 
-inline long atomic_diff_bool_ops(long *aux)
+static inline long atomic_diff_bool_ops(long *aux)
 {
 	ATOMIC_DIFF_BOOL a(false);
 	a.store(true);
@@ -206,7 +212,7 @@ inline long atomic_diff_bool_ops(long *aux)
 	return a.load() ? 1 : 0;
 }
 
-inline long atomic_diff_pointer_fetch_add_sub(long *aux)
+static inline long atomic_diff_pointer_fetch_add_sub(long *aux)
 {
 	int arr[4];
 	ATOMIC_DIFF_PTR p(&arr[0]);
@@ -216,7 +222,7 @@ inline long atomic_diff_pointer_fetch_add_sub(long *aux)
 	return (p.load() == &arr[1]) ? 1 : 0;
 }
 
-inline long atomic_diff_pointer_incdec_compound(long *aux)
+static inline long atomic_diff_pointer_incdec_compound(long *aux)
 {
 	int arr[8];
 	ATOMIC_DIFF_PTR p(&arr[0]);
@@ -235,7 +241,7 @@ inline long atomic_diff_pointer_incdec_compound(long *aux)
 	return (p.load() == &arr[3]) ? 1 : 0;
 }
 
-inline long atomic_diff_pointer_cas(long *aux)
+static inline long atomic_diff_pointer_cas(long *aux)
 {
 	int x = 1;
 	int y = 2;
@@ -246,7 +252,7 @@ inline long atomic_diff_pointer_cas(long *aux)
 	return ok && (p.load() == &y) ? 1 : 0;
 }
 
-inline long atomic_diff_flag_ops(long *aux)
+static inline long atomic_diff_flag_ops(long *aux)
 {
 	ATOMIC_DIFF_FLAG f;
 	f.clear();
@@ -259,7 +265,7 @@ inline long atomic_diff_flag_ops(long *aux)
 	return (r1 || !r2 || r3) ? 1 : 0;
 }
 
-inline long atomic_diff_wide_ll_fetch_and_wrap(long *aux)
+static inline long atomic_diff_wide_ll_fetch_and_wrap(long *aux)
 {
 	const ATOMIC_DIFF_LLTYPE half = static_cast<ATOMIC_DIFF_LLTYPE>(1) << 40;
 	ATOMIC_DIFF_LL a(0);
@@ -273,7 +279,7 @@ inline long atomic_diff_wide_ll_fetch_and_wrap(long *aux)
 	return (old == 0) && (loaded == half) ? 1 : 0;
 }
 
-inline long atomic_diff_is_lock_free(long *aux)
+static inline long atomic_diff_is_lock_free(long *aux)
 {
 	ATOMIC_DIFF_INT a(0);
 	ATOMIC_DIFF_PTR p(0);
@@ -284,7 +290,7 @@ inline long atomic_diff_is_lock_free(long *aux)
 	return (lf_int == lf_int_fn) ? 1 : 0;
 }
 
-inline long atomic_diff_seq_cst_single_thread_order(long *aux)
+static inline long atomic_diff_seq_cst_single_thread_order(long *aux)
 {
 	/* 单线程可见性/顺序：store 后 load 必须看到；exchange 顺序断言。 */
 	ATOMIC_DIFF_INT a(0);

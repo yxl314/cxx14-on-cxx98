@@ -9,6 +9,12 @@
 #ifndef CXX14_TESTS_SMART_PTR_SHARED_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_SHARED_PTR_ORACLE_CASES_HPP 1
 
+/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+ * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
+ * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
+ * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
+ * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+
 /* ---------------------------------------------------------------------------
  * 数组删除用例（array_delete）的可移植性（task-140）：
  *   本用例只需 C++11 的 `shared_ptr<T>(T*, D)` 形态（deleter 里 `delete[]`），
@@ -114,13 +120,13 @@ struct SH_ORACLE_MULTI
   : sum(a + b + c + d + e + f + g + h) {}
 };
 
-inline int sh_case_default()
+static inline int sh_case_default()
 {
   ct::shared_ptr<int> __p;
   return ((__p.get() == 0) && (__p.use_count() == 0)) ? 1 : 0;
 }
 
-inline int sh_case_raw_value()
+static inline int sh_case_raw_value()
 {
   ct::shared_ptr<int> __p(new int(7));
   if (__p.get() == 0 || *__p != 7)
@@ -128,7 +134,7 @@ inline int sh_case_raw_value()
   return (int)__p.use_count();
 }
 
-inline int sh_case_copy_count()
+static inline int sh_case_copy_count()
 {
   ct::shared_ptr<int> __a(new int(1));
   ct::shared_ptr<int> __b(__a);
@@ -138,7 +144,7 @@ inline int sh_case_copy_count()
   return 1;
 }
 
-inline int sh_case_reset_dtor()
+static inline int sh_case_reset_dtor()
 {
   sh_oracle_reset();
   {
@@ -150,7 +156,7 @@ inline int sh_case_reset_dtor()
   return sh_oracle_dtor();
 }
 
-inline int sh_case_make_shared()
+static inline int sh_case_make_shared()
 {
   ct::shared_ptr<SH_ORACLE_TRACKED> __p
       = ct::make_shared<SH_ORACLE_TRACKED>(31);
@@ -159,14 +165,14 @@ inline int sh_case_make_shared()
   return (int)__p.use_count();
 }
 
-inline int sh_case_make_shared_arity8()
+static inline int sh_case_make_shared_arity8()
 {
   ct::shared_ptr<SH_ORACLE_MULTI> __p
       = ct::make_shared<SH_ORACLE_MULTI>(1, 2, 3, 4, 5, 6, 7, 8);
   return __p->sum;
 }
 
-inline int sh_case_allocate_shared()
+static inline int sh_case_allocate_shared()
 {
   ct::shared_ptr<SH_ORACLE_MULTI> __p
       = ct::allocate_shared<SH_ORACLE_MULTI>(std::allocator<SH_ORACLE_MULTI>(),
@@ -174,7 +180,7 @@ inline int sh_case_allocate_shared()
   return __p->sum;
 }
 
-inline int sh_case_array_delete()
+static inline int sh_case_array_delete()
 {
   sh_oracle_reset();
   {
@@ -186,7 +192,7 @@ inline int sh_case_array_delete()
   return sh_oracle_dtor();
 }
 
-inline int sh_case_casts()
+static inline int sh_case_casts()
 {
   ct::shared_ptr<SH_ORACLE_DERIVED> __d(new SH_ORACLE_DERIVED());
   ct::shared_ptr<SH_ORACLE_BASE> __b
@@ -210,7 +216,7 @@ inline int sh_case_casts()
   return 1;
 }
 
-inline int sh_case_compare()
+static inline int sh_case_compare()
 {
   ct::shared_ptr<int> __a(new int(1));
   ct::shared_ptr<int> __b(__a);
@@ -232,7 +238,7 @@ inline int sh_case_compare()
   return __v;
 }
 
-inline int sh_case_get_deleter()
+static inline int sh_case_get_deleter()
 {
   sh_oracle_reset();
   {
@@ -248,7 +254,7 @@ inline int sh_case_get_deleter()
   return sh_oracle_del_calls();
 }
 
-inline int sh_case_null_pointer_with_deleter()
+static inline int sh_case_null_pointer_with_deleter()
 {
   sh_oracle_reset();
   {
@@ -261,7 +267,7 @@ inline int sh_case_null_pointer_with_deleter()
   return sh_oracle_del_calls();
 }
 
-inline int sh_case_alias()
+static inline int sh_case_alias()
 {
   ct::shared_ptr<SH_ORACLE_DERIVED> __d(new SH_ORACLE_DERIVED());
   ct::shared_ptr<int> __alias(__d, &__d->d);
@@ -272,7 +278,7 @@ inline int sh_case_alias()
   return *__alias;
 }
 
-inline int sh_case_from_unique()
+static inline int sh_case_from_unique()
 {
   ct::unique_ptr<int> __u(new int(17));
   ct::shared_ptr<int> __p(ct::move(__u));
@@ -281,7 +287,7 @@ inline int sh_case_from_unique()
   return (int)__p.use_count();
 }
 
-inline int sh_case_esft()
+static inline int sh_case_esft()
 {
   ct::shared_ptr<SH_ORACLE_ESFT> __p = ct::make_shared<SH_ORACLE_ESFT>();
   ct::shared_ptr<SH_ORACLE_ESFT> __self = __p->shared_from_this();
@@ -290,7 +296,7 @@ inline int sh_case_esft()
   return (int)__p.use_count();
 }
 
-inline int sh_case_swap()
+static inline int sh_case_swap()
 {
   ct::shared_ptr<int> __a(new int(1));
   ct::shared_ptr<int> __b(new int(2));
@@ -298,7 +304,7 @@ inline int sh_case_swap()
   return (*__a == 2 && *__b == 1) ? 1 : 0;
 }
 
-inline int sh_case_owner_less()
+static inline int sh_case_owner_less()
 {
   ct::shared_ptr<int> __a(new int(1));
   ct::shared_ptr<int> __b(__a);

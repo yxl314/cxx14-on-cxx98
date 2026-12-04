@@ -10,6 +10,12 @@
 #ifndef CXX14_TESTS_SMART_PTR_UNIQUE_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_UNIQUE_PTR_ORACLE_CASES_HPP 1
 
+/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+ * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
+ * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
+ * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
+ * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+
 struct SP_UNIQUE_ORACLE_CASE
 {
   const char *name;
@@ -68,19 +74,19 @@ struct UP_ORACLE_DERIVED : UP_ORACLE_BASE
 };
 
 /* ---- 用例实现：返回 int，两侧逐项比对 ---- */
-inline int up_case_default()
+static inline int up_case_default()
 {
   ct::unique_ptr<int> __p;
   return (__p.get() == 0 && !__p) ? 1 : 0;
 }
 
-inline int up_case_raw_value()
+static inline int up_case_raw_value()
 {
   ct::unique_ptr<int> __p(new int(7));
   return *__p;
 }
 
-inline int up_case_ptr_observers()
+static inline int up_case_ptr_observers()
 {
   int __v = 0;
   {
@@ -95,7 +101,7 @@ inline int up_case_ptr_observers()
   return __v;
 }
 
-inline int up_case_custom_deleter()
+static inline int up_case_custom_deleter()
 {
   up_oracle_reset();
   {
@@ -106,7 +112,7 @@ inline int up_case_custom_deleter()
   return up_oracle_del_calls();
 }
 
-inline int up_case_release()
+static inline int up_case_release()
 {
   ct::unique_ptr<int> __p(new int(7));
   int *__raw = __p.release();
@@ -119,7 +125,7 @@ inline int up_case_release()
   return __v;
 }
 
-inline int up_case_reset()
+static inline int up_case_reset()
 {
   up_oracle_reset();
   {
@@ -131,7 +137,7 @@ inline int up_case_reset()
   return 0;
 }
 
-inline int up_case_move()
+static inline int up_case_move()
 {
   ct::unique_ptr<int> __a(new int(42));
   ct::unique_ptr<int> __b(ct::move(__a));
@@ -144,7 +150,7 @@ inline int up_case_move()
   return (__b.get() == 0 && __c.get() != 0 && *__c == 42) ? 1 : 0;
 }
 
-inline int up_case_swap()
+static inline int up_case_swap()
 {
   ct::unique_ptr<int> __a(new int(1));
   ct::unique_ptr<int> __b(new int(2));
@@ -152,7 +158,7 @@ inline int up_case_swap()
   return (*__a == 2 && *__b == 1) ? 1 : 0;
 }
 
-inline int up_case_compare()
+static inline int up_case_compare()
 {
   ct::unique_ptr<int> __a(new int(1));
   ct::unique_ptr<int> __b(new int(1));
@@ -171,7 +177,7 @@ inline int up_case_compare()
   return __v;
 }
 
-inline int up_case_convert_move()
+static inline int up_case_convert_move()
 {
   ct::unique_ptr<UP_ORACLE_DERIVED> __d(new UP_ORACLE_DERIVED());
   ct::unique_ptr<UP_ORACLE_BASE> __b(ct::move(__d));
@@ -180,7 +186,7 @@ inline int up_case_convert_move()
   return __b->b + static_cast<UP_ORACLE_BASE *>(__b.get())->b;
 }
 
-inline int up_case_array_value()
+static inline int up_case_array_value()
 {
   ct::unique_ptr<int[]> __a(new int[3]);
   __a[0] = 5;
@@ -189,7 +195,7 @@ inline int up_case_array_value()
   return __a[0] + __a[1] + __a[2];
 }
 
-inline int up_case_array_dtor()
+static inline int up_case_array_dtor()
 {
   up_oracle_reset();
   {
@@ -200,7 +206,7 @@ inline int up_case_array_dtor()
   return up_oracle_dtor();
 }
 
-inline int up_case_array_move()
+static inline int up_case_array_move()
 {
   ct::unique_ptr<int[]> __a(new int[2]);
   __a[0] = 8;
@@ -211,20 +217,20 @@ inline int up_case_array_move()
   return __b[0] + __b[1];
 }
 
-inline int up_case_make_unique()
+static inline int up_case_make_unique()
 {
   ct::unique_ptr<int> __p(ct::make_unique<int>(21));
   return *__p;
 }
 
-inline int up_case_make_unique_array()
+static inline int up_case_make_unique_array()
 {
   ct::unique_ptr<int[]> __a(ct::make_unique<int[]>(4));
   __a[3] = 12;
   return __a[3] + __a[0];
 }
 
-inline int up_case_get_deleter()
+static inline int up_case_get_deleter()
 {
   up_oracle_reset();
   {

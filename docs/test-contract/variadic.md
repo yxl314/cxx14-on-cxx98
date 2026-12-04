@@ -56,7 +56,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 | 29 | `CXX14_TYPELIST(...)` 统一入口（1~8 元） | B | 本库 scoped 承诺（便利层） | 按实参个数分派到固定元数宏 | 依赖 `__VA_ARGS__` 扩展（仅 g++/clang++ 等支持；严格标准路径用 #28）；0 元不提供（空表写 `null_type`）；嵌套展开出裸逗号会计数错（§6） | — | — | `variadic_macro_test.cpp:UnifiedEntry/MacroAsTypeArgument` + oracle 全部用例 | `[x]` |
 | 30 | 9~16 元诊断：`CXX14_TYPELIST_9..16` 命中显式错误宏 | B | 本库 scoped 承诺 | 超过 8 元必编译失败，诊断稳定含 `CXX14_TYPELIST_ARITY`（不静默截断） | >16 个实参超出计数哨兵，不承诺诊断文本 | — | — | 负向 `neg_variadic_macro_nine_args.cpp` | `[x]` |
 | 31 | `CXX14_PP_NARG(...)` 计数 1~16 | B | 本库预处理设施（公开便利层） | 数出实参个数（哨兵表上限 16） | 9~16 只用于诊断分派，不是接口上限 | — | — | `variadic_macro_test.cpp:NargCount` | `[x]` |
-| 32 | 含裸模板逗号的类型实参：必须 typedef 中转 | C | 预处理固有限制（VARIADIC-001 固化） | `CXX14_TYPELIST(std::pair<int,int>)` / `CXX14_TYPELIST((std::pair<int,int>))` 均**编译失败**；正确写法是先 `typedef pair_ii` 再传 | 头注释旧版"整体加括号后手动展开"的承诺在语言层不成立（括号不是合法 type-id 的一部分）；负向固化 | — | — | 负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp` | `[x]` |
+| 32 | 含裸模板逗号的类型实参：必须 typedef 中转 | C | 预处理固有限制（VARIADIC-001 固化） | `CXX14_TYPELIST(std::pair<int,int>)` / `CXX14_TYPELIST((std::pair<int,int>))` 均**编译失败**；正确写法是先 `typedef pair_ii` 再传 | 头注释旧版"整体加括号后手动展开"的承诺在语言层不成立（括号不是合法 type-id 的一部分）；负向固化 | — | — | 负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp`；正向 `variadic_macro_test.cpp:CommaTypeViaTypedef`（typedef 中转成功） | `[x]` |
 | 33 | 可变参数模板语法 / 参数包展开 / 引用折叠 / 完美转发 | C | [temp.variadic] 14.5.3 | **不提供**（C++98 语言不可表达）；本模块用显式类型表 + 固定元数特化替代 | 不支持 `template<class...> `、`Args&&...`、包展开 | — | — | 契约声明 + 头注释 §4；负向见 #16/#30 | `[x]` |
 | 34 | `detail::reverse`（文档承诺的 `reverse` 变换） | B | 本库 scoped 承诺的**文档-实现偏差** | 头注释 @brief 曾列 `reverse` 为变换；task-45 集成后实现移入 `cxx14::detail::reverse`（与 `<algorithm>` 公开面 `cxx14::reverse` 函数同名冲突） | 公开契约**不含** `reverse`；本契约按实现事实登记，测试不把 detail 当公开面（黑盒不测） | — | — | 契约 §6 说明（无正向测试） | `[x]` |
 
@@ -64,7 +64,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 
 | 历史缺陷 | 契约行 | 测试/负向证据 | 结论 |
 |---|---|---|---|
-| **VARIADIC-001**（P2/B1）：`variadic.hpp:462` 注释承诺"宏实参含裸逗号（如 `std::pair<int,int>`）可整体加一层括号后手动展开"——**语言层不成立**：`CXX14_TYPELIST((T))` 展开成 `typelist<(T), null_type>`，括号不是合法 type-id 部分，g++/clang++ 均报错；括号只影响预处理计数 | #32 | 负向 `neg_variadic_paren_workaround.cpp`（括号 workaround 必须失败）；`neg_variadic_bare_template_comma.cpp`（裸逗号必须失败）；正向 `variadic_macro_test.cpp` 用 typedef 中转后成功 | 契约明确：**含逗号模板实参必须 typedef 中转**；该缺陷属文档承诺与实现不一致（无运行期行为偏差），**不修库**，按 lead 口径登记为 C 类边界 + 负向固化；修复建议仅删注释措辞（供 bugfix 任务） |
+| **VARIADIC-001**（P2/B1）：`variadic.hpp:462` 注释承诺"宏实参含裸逗号（如 `std::pair<int,int>`）可整体加一层括号后手动展开"——**语言层不成立**：`CXX14_TYPELIST((T))` 展开成 `typelist<(T), null_type>`，括号不是合法 type-id 部分，g++/clang++ 均报错；括号只影响预处理计数 | #32 | 负向 `neg_variadic_paren_workaround.cpp`（括号 workaround 必须失败）；`neg_variadic_bare_template_comma.cpp`（裸逗号必须失败）；正向 `variadic_macro_test.cpp` 用 typedef 中转后成功 | 契约明确：**含逗号模板实参必须 typedef 中转**；该缺陷属文档承诺与实现不一致（无运行期行为偏差），**不修库**，按 lead 口径登记为 C 类边界 + 负向固化。**修复状态：已修复。** `9dfdad6`（task-111）删除头注释旧承诺并改为正确结论、兼容说明 §4 同步；task-164 补正向用例 `variadic_macro_test.cpp:CommaTypeViaTypedef` 并更新本行状态 |
 | 文档-实现偏差 2：`typelist.hpp` @brief 把 `reverse` 列为公开变换，实际在 `cxx14::detail::reverse`（task-45 集成决定） | #34 | 无正向测试（黑盒不测 detail）；契约 §6 记录偏差事实 | 公开契约按实现事实登记，不承诺 `cxx14::reverse` 类型工具 |
 
 ## 2. oracle 双标准差分
@@ -149,8 +149,9 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module v
    `typelist<(T), null_type>`，`(T)` 不是合法 type-id → g++/clang++ 均编译失败。
    本契约按实现事实规定：**含逗号模板实参必须 typedef 中转**；
    负向 `neg_variadic_paren_workaround.cpp` / `neg_variadic_bare_template_comma.cpp`
-   固化该契约。库侧修复建议（供 bugfix 任务）仅删除头注释中"整体加一层括号"
-   的措辞，不新增语言层能力。
+   固化该契约。**修复状态：已修复**（`9dfdad6`, task-111 删除旧注释承诺并把
+   兼容说明 §4 改为正确结论；task-164 复核并补正向用例
+   `variadic_macro_test.cpp:CommaTypeViaTypedef`），不新增语言层能力。
 2. **`reverse` 不在公开面**：`typelist.hpp` @brief 把它列为变换，但 task-45 集成
    决定移入 `cxx14::detail::reverse`（与 `<algorithm>` 的公开 `cxx14::reverse`
    函数同名冲突）。契约按实现事实登记（#34），黑盒不测 detail 名。

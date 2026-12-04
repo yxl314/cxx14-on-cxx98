@@ -1,6 +1,12 @@
 #ifndef CXX14_TESTS_TUPLE_MISC_CASES_HPP
 #define CXX14_TESTS_TUPLE_MISC_CASES_HPP 1
 
+/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+ * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
+ * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
+ * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
+ * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+
 /* 语言侧判定（task-154）：不用 `__cplusplus` —— MSVC 在 `/std:c++14` 下仍为
  * 199711L（除非 /Zc:__cplusplus），会让参考侧走 C++98 分支并引用 cxx14::tag。
  * 由参考侧 TU 定义 TUPLE_MISC_ORACLE_USE_STD 标识 C++14 侧。 */
@@ -308,7 +314,7 @@ inline void tuple_misc_matrix_fill(int *out)
 extern "C" int tuple_misc_matrix_count(void);
 
 /* ---- 用例实现 ---- */
-inline int tuple_misc_adl_swap()
+static inline int tuple_misc_adl_swap()
 {
   TupleAdlSwap s1(1), s2(2);
   TUP::tuple<TupleAdlSwap, TupleAdlSwap> a(s1, s2);
@@ -319,7 +325,7 @@ inline int tuple_misc_adl_swap()
   return tuple_misc_adl_swap_calls();
 }
 
-inline int tuple_misc_move_only_swap()
+static inline int tuple_misc_move_only_swap()
 {
   TupleMoveOnly m1(11), m2(22);
   TUP::tuple<TupleMoveOnly> a(TUP::move(m1));
@@ -328,7 +334,7 @@ inline int tuple_misc_move_only_swap()
   return TUP::get<0>(a).value * 100 + TUP::get<0>(b).value;
 }
 
-inline int tuple_misc_ref_move_identity()
+static inline int tuple_misc_ref_move_identity()
 {
   int x = 1;
   TUP::tuple<int &> a(x);
@@ -336,7 +342,7 @@ inline int tuple_misc_ref_move_identity()
   return &TUP::get<0>(b) == &x;
 }
 
-inline int tuple_misc_ref_pair_move_identity()
+static inline int tuple_misc_ref_pair_move_identity()
 {
   int x = 1, y = 2;
   TUP::tuple<int &, int &> a(x, y);
@@ -344,7 +350,7 @@ inline int tuple_misc_ref_pair_move_identity()
   return (&TUP::get<0>(b) == &x) + (&TUP::get<1>(b) == &y) * 2;
 }
 
-inline int tuple_misc_convert_move_ctor()
+static inline int tuple_misc_convert_move_ctor()
 {
   TUP::tuple<int, int> a(3, 4);
   TUP::tuple<long, long> b(TUP::move(a));
@@ -352,7 +358,7 @@ inline int tuple_misc_convert_move_ctor()
          static_cast<int>(TUP::get<1>(b));
 }
 
-inline int tuple_misc_convert_move_assign()
+static inline int tuple_misc_convert_move_assign()
 {
   TUP::tuple<int, int, int> a(1, 2, 3);
   TUP::tuple<long, long, long> b(0, 0, 0);
@@ -360,14 +366,14 @@ inline int tuple_misc_convert_move_assign()
   return static_cast<int>(TUP::get<2>(b));
 }
 
-inline int tuple_misc_tracked_move_clears_source()
+static inline int tuple_misc_tracked_move_clears_source()
 {
   TupleTracked m(5);
   TUP::tuple<TupleTracked> a(TUP::move(m));
   return TUP::get<0>(a).value * 100 + (m.value == -1 ? 1 : 0);
 }
 
-inline int tuple_misc_tracked_lvalue_copy_count()
+static inline int tuple_misc_tracked_lvalue_copy_count()
 {
   TupleTracked::reset();
   TupleTracked m(5);
@@ -375,7 +381,7 @@ inline int tuple_misc_tracked_lvalue_copy_count()
   return TupleTracked::copies();
 }
 
-inline int tuple_misc_tracked_rvalue_move_count()
+static inline int tuple_misc_tracked_rvalue_move_count()
 {
   TupleTracked::reset();
   TupleTracked tmp(5);
@@ -383,7 +389,7 @@ inline int tuple_misc_tracked_rvalue_move_count()
   return TupleTracked::moves() * 10 + (tmp.value == -1 ? 1 : 0);
 }
 
-inline int tuple_misc_exception_constructed()
+static inline int tuple_misc_exception_constructed()
 {
   TupleTracked::reset();
   TupleTracked a(1);
@@ -405,18 +411,18 @@ inline int tuple_misc_exception_destroyed()
   return TupleTracked::destroyed();
 }
 
-inline int tuple_misc_ebo_same_type_distinct()
+static inline int tuple_misc_ebo_same_type_distinct()
 {
   TUP::tuple<TupleMiscEmpty, TupleMiscEmpty> t;
   return &TUP::get<0>(t) != &TUP::get<1>(t);
 }
 
-inline int tuple_misc_empty_size()
+static inline int tuple_misc_empty_size()
 {
   return static_cast<int>(sizeof(TUP::tuple<>));
 }
 
-inline int tuple_misc_compare_short_circuit()
+static inline int tuple_misc_compare_short_circuit()
 {
   TupleCompareCounter::less_calls() = 0;
   TupleCompareCounter::eq_calls() = 0;
@@ -428,7 +434,7 @@ inline int tuple_misc_compare_short_circuit()
   return lt && TupleCompareCounter::less_calls() == 1;
 }
 
-inline int tuple_misc_compare_second_element()
+static inline int tuple_misc_compare_second_element()
 {
   TupleCompareCounter::less_calls() = 0;
   TupleCompareCounter::eq_calls() = 0;
@@ -440,7 +446,7 @@ inline int tuple_misc_compare_second_element()
   return lt && TupleCompareCounter::less_calls() >= 2;
 }
 
-inline int tuple_misc_cat_ref_write()
+static inline int tuple_misc_cat_ref_write()
 {
   int x = 1;
   TUP::tuple<int &> t(x);
@@ -449,7 +455,7 @@ inline int tuple_misc_cat_ref_write()
   return x;
 }
 
-inline int tuple_misc_cat_const_keep()
+static inline int tuple_misc_cat_const_keep()
 {
   TUP::tuple<const int> t(3);
   TUP::tuple<const int> r = TUP::tuple_cat(t);
@@ -458,7 +464,7 @@ inline int tuple_misc_cat_const_keep()
          TUP::get<0>(r) == 3;
 }
 
-inline int tuple_misc_swap_values()
+static inline int tuple_misc_swap_values()
 {
   TUP::tuple<int, int> a(1, 2), b(3, 4);
   TUP::swap(a, b);

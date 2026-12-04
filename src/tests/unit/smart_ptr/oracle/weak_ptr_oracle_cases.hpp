@@ -10,6 +10,12 @@
 #ifndef CXX14_TESTS_SMART_PTR_WEAK_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_WEAK_PTR_ORACLE_CASES_HPP 1
 
+/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+ * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
+ * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
+ * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
+ * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+
 struct SP_WEAK_ORACLE_CASE
 {
   const char *name;
@@ -35,7 +41,7 @@ struct WK_ORACLE_ESFT : ct::enable_shared_from_this<WK_ORACLE_ESFT>
   WK_ORACLE_ESFT() : v(8) {}
 };
 
-inline int wk_case_default()
+static inline int wk_case_default()
 {
   ct::weak_ptr<int> __w;
   int __v = 0;
@@ -48,7 +54,7 @@ inline int wk_case_default()
   return __v;
 }
 
-inline int wk_case_from_shared()
+static inline int wk_case_from_shared()
 {
   ct::shared_ptr<WK_ORACLE_TRACKED> __sp(new WK_ORACLE_TRACKED(3));
   ct::weak_ptr<WK_ORACLE_TRACKED> __w(__sp);
@@ -65,7 +71,7 @@ inline int wk_case_from_shared()
   return __v;
 }
 
-inline int wk_case_expire()
+static inline int wk_case_expire()
 {
   wk_oracle_reset();
   ct::weak_ptr<WK_ORACLE_TRACKED> __w;
@@ -87,7 +93,7 @@ inline int wk_case_expire()
   return __v;
 }
 
-inline int wk_case_copy_and_assign()
+static inline int wk_case_copy_and_assign()
 {
   ct::shared_ptr<int> __sp(new int(5));
   ct::weak_ptr<int> __w1(__sp);
@@ -108,7 +114,7 @@ inline int wk_case_copy_and_assign()
   return __v;
 }
 
-inline int wk_case_reset_and_swap()
+static inline int wk_case_reset_and_swap()
 {
   ct::shared_ptr<int> __sp(new int(6));
   ct::weak_ptr<int> __w(__sp);
@@ -125,7 +131,7 @@ inline int wk_case_reset_and_swap()
   return __v;
 }
 
-inline int wk_case_bad_weak()
+static inline int wk_case_bad_weak()
 {
   ct::weak_ptr<int> __w;
   bool __threw = false;
@@ -140,7 +146,7 @@ inline int wk_case_bad_weak()
   return __threw ? 1 : 0;
 }
 
-inline int wk_case_shared_from_weak()
+static inline int wk_case_shared_from_weak()
 {
   ct::shared_ptr<WK_ORACLE_ESFT> __sp = ct::make_shared<WK_ORACLE_ESFT>();
   ct::weak_ptr<WK_ORACLE_ESFT> __w(__sp);
@@ -150,7 +156,7 @@ inline int wk_case_shared_from_weak()
   return (int)__sp.use_count();
 }
 
-inline int wk_case_enable_shared_from_this()
+static inline int wk_case_enable_shared_from_this()
 {
   ct::shared_ptr<WK_ORACLE_ESFT> __sp = ct::make_shared<WK_ORACLE_ESFT>();
   ct::shared_ptr<WK_ORACLE_ESFT> __self = __sp->shared_from_this();
@@ -166,7 +172,7 @@ inline int wk_case_enable_shared_from_this()
   return __v;
 }
 
-inline int wk_case_owner_before()
+static inline int wk_case_owner_before()
 {
   ct::shared_ptr<int> __a(new int(1));
   ct::shared_ptr<int> __b(__a);
@@ -185,7 +191,7 @@ inline int wk_case_owner_before()
   return __v;
 }
 
-inline int wk_case_atomic_ops()
+static inline int wk_case_atomic_ops()
 {
   ct::shared_ptr<int> __p(new int(1));
   ct::shared_ptr<int> __loaded = ct::atomic_load(&__p);

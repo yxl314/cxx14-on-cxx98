@@ -38,6 +38,16 @@ typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) expect
 typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
                          bool) expected8;
 
+// 含裸模板逗号的类型：宏实参不能直接写 `two<int, char>`，必须先 typedef 中转
+// （VARIADIC-001 契约 #32；负向见 neg_variadic_paren_workaround.cpp /
+// neg_variadic_bare_template_comma.cpp）。
+template <class A, class B>
+struct two_types
+{
+  typedef A first;
+  typedef B second;
+};
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -157,4 +167,34 @@ TEST(VariadicMacro, MacroAsTypeArgument)
     typedef CXX14_TYPELIST(int, char) list_type;
   };
   EXPECT_TRUE(::cxx14::tuple_size<wrapper::list_type>::value == 2u);
+}
+
+// ---------------------------------------------------------------------------
+// 含裸模板逗号的类型实参：必须 typedef 中转（VARIADIC-001 契约 #32 正向侧）
+// ---------------------------------------------------------------------------
+TEST(VariadicMacro, CommaTypeViaTypedef)
+{
+  // 预处理阶段 `two_types<int, char>` 的逗号会被当成宏实参分隔符 → 元数错算/
+  // 模板实参语法错误；先 typedef 中转后即可正常作为 1 个类型实参传递。
+  typedef two_types<int, char> int_char;
+  typedef CXX14_TYPELIST(int_char) via_typedef;
+  EXPECT_TRUE(::cxx14::tuple_size<via_typedef>::value == 1u);
+  EXPECT_TRUE(
+      (vtest::same< ::cxx14::tuple_element<0, via_typedef>::type, int_char>::value));
+
+  // 与普通类型混用：typedef 中转类型作为首/中/尾实参
+  typedef CXX14_TYPELIST(int, int_char, char) mixed3;
+  EXPECT_TRUE(::cxx14::tuple_size<mixed3>::value == 3u);
+  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, mixed3>::type, int_char>::value));
+  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, mixed3>::type, char>::value));
+
+  // 固定元数宏遵守同一契约（固定宏的宏实参同样不能被裸逗号分隔）
+  typedef CXX14_TYPELIST_2(int_char, long) fixed2;
+  EXPECT_TRUE((vtest::same<fixed2,
+                           ::cxx14::typelist<int_char,
+                                             ::cxx14::typelist<long> > >::value));
+
+  // 枚举式类型表编码：typedef 中转后的含逗号类型可作为 construct 类型表元素
+  typedef ::cxx14::typelist<int_char, ::cxx14::null_type> ctor_args;
+  EXPECT_TRUE(::cxx14::tuple_size<ctor_args>::value == 1u);
 }
