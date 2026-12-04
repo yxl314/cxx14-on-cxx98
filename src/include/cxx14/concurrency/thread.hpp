@@ -435,6 +435,56 @@ using detail::concurrency::native_time_t;
 	    : _M_bound(__t, __a0, __a1)
 	{ }
 
+	// A-012 残缺陷（A-013）：3..8 元 tag 构造此前只声明了 thread 侧重载，
+	// _State_impl 缺对应构造 → 带 3..8 个实参的 move-only 调用体实例化期硬错。
+	// 补齐 3..8 元 tag 构造（与 0..2 元同口径：就地移动进 _M_bound）。
+	template<typename _Callable, typename _A0, typename _A1, typename _A2>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2)
+	    : _M_bound(__t, __a0, __a1, __a2)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1, typename _A2,
+		 typename _A3>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2, const _A3& __a3)
+	    : _M_bound(__t, __a0, __a1, __a2, __a3)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1, typename _A2,
+		 typename _A3, typename _A4>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			     const _A4& __a4)
+	    : _M_bound(__t, __a0, __a1, __a2, __a3, __a4)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1, typename _A2,
+		 typename _A3, typename _A4, typename _A5>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			     const _A4& __a4, const _A5& __a5)
+	    : _M_bound(__t, __a0, __a1, __a2, __a3, __a4, __a5)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1, typename _A2,
+		 typename _A3, typename _A4, typename _A5, typename _A6>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			     const _A4& __a4, const _A5& __a5, const _A6& __a6)
+	    : _M_bound(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1, typename _A2,
+		 typename _A3, typename _A4, typename _A5, typename _A6,
+		 typename _A7>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1, const _A2& __a2, const _A3& __a3,
+			     const _A4& __a4, const _A5& __a5, const _A6& __a6,
+			     const _A7& __a7)
+	    : _M_bound(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+	{ }
+
 	void
 	_M_run() { _M_bound._M_invoke(); }
       };

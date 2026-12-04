@@ -46,3 +46,89 @@ TEST(ConcurrencyThreadMoveOnly, MoveOnlyCallableRuns)
 	t.join();
 	EXPECT_EQ(7, sink);
 }
+
+/* A-012 tag 构造 1..8 元重载：带实参的 move-only 可调用体同样以 tag 载体
+ * 就地移入线程存储，实参按值保存并转发给可调用体（覆盖新增构造重载面）。 */
+struct MoveOnlySum
+{
+	int *sink;
+
+	explicit MoveOnlySum(int *s) : sink(s) {}
+	MoveOnlySum(const cxx14::tag<MoveOnlySum> &t) : sink(t.get().sink) {}
+	typedef void result_type;
+
+	void operator()(int a) { *sink = a; }
+	void operator()(int a, int b) { *sink = a + b; }
+	void operator()(int a, int b, int c) { *sink = a + b + c; }
+	void operator()(int a, int b, int c, int d) { *sink = a + b + c + d; }
+	void operator()(int a, int b, int c, int d, int e) { *sink = a + b + c + d + e; }
+	void operator()(int a, int b, int c, int d, int e, int f)
+	{
+		*sink = a + b + c + d + e + f;
+	}
+	void operator()(int a, int b, int c, int d, int e, int f, int g)
+	{
+		*sink = a + b + c + d + e + f + g;
+	}
+	void operator()(int a, int b, int c, int d, int e, int f, int g, int h)
+	{
+		*sink = a + b + c + d + e + f + g + h;
+	}
+
+private:
+	MoveOnlySum(const MoveOnlySum &);
+	MoveOnlySum &operator=(const MoveOnlySum &);
+};
+
+TEST(ConcurrencyThreadMoveOnly, TagCtorWithArgsRuns)
+{
+	int sink = 0;
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1);
+		t.join();
+		EXPECT_EQ(1, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2);
+		t.join();
+		EXPECT_EQ(3, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3);
+		t.join();
+		EXPECT_EQ(6, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3, 4);
+		t.join();
+		EXPECT_EQ(10, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3, 4, 5);
+		t.join();
+		EXPECT_EQ(15, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3, 4, 5, 6);
+		t.join();
+		EXPECT_EQ(21, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3, 4, 5, 6, 7);
+		t.join();
+		EXPECT_EQ(28, sink);
+	}
+	{
+		MoveOnlySum fn(&sink);
+		cxx14::thread t(cxx14::move(fn), 1, 2, 3, 4, 5, 6, 7, 8);
+		t.join();
+		EXPECT_EQ(36, sink);
+	}
+}
