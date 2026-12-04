@@ -7,7 +7,14 @@
 
 namespace ct = std;
 
+/* task-184（ODR 卫生）：声明本 TU 为 std 参考侧，共享用例头据此把与
+ * ct::enable_shared_from_this 相关的同名类型改为 *_STD，避免两侧同名
+ * 类型不同基类定义的 ODR 违规（-flto -Wodr）。*/
+#define SH_ORACLE_USE_STD 1
+
 #include "shared_ptr_oracle_cases.hpp"
+
+#undef SH_ORACLE_USE_STD
 
 #define SP_ORACLE_CASE(name, expr) { #name, (int)(expr) },
 static const SP_SHARED_ORACLE_CASE sp_shared_oracle_cases[] =

@@ -159,10 +159,13 @@ template<typename _Key, typename _Tp,
     multimap(const multimap& __x)
     : _M_t(__x._M_t) { }
 
-    /** C++14 multimap(multimap&&) 的 C++98 载体形态（O(1) 接管源树）。 */
+    /**
+     *  @brief C++14 multimap(multimap&&) 的 C++98 载体形态。
+     *
+     *  O(1) 接管源树；allocator 由源移动构造（A-CONTAINER-W2-004）。
+     */
     multimap(const cxx14::tag<multimap>& __x)
-    : _M_t()
-    { _M_t.swap(__x.get()._M_t); }
+    : _M_t(cxx14::move(__x.get()._M_t)) { }
 
     /**
      *  @brief  Builds a %multimap from a range.
@@ -207,15 +210,17 @@ template<typename _Key, typename _Tp,
       return *this;
     }
 
-    /** C++14 operator=(multimap&&) 的 C++98 载体形态。 */
+    /**
+     *  @brief C++14 operator=(multimap&&) 的 C++98 载体形态。
+     *
+     *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派（A-CONTAINER-W2-004）；
+     *  allocator 不相等时不传播、用目标 allocator 重建节点。
+     */
     multimap&
     operator=(const cxx14::tag<multimap>& __x)
     {
       if (&__x.get() != this)
-	{
-	  clear();
-	  _M_t.swap(__x.get()._M_t);
-	}
+	_M_t = cxx14::move(__x.get()._M_t);
       return *this;
     }
 

@@ -107,11 +107,26 @@ struct SH_ORACLE_DERIVED : SH_ORACLE_BASE
   SH_ORACLE_DERIVED() : d(4) {}
 };
 
-struct SH_ORACLE_ESFT : ct::enable_shared_from_this<SH_ORACLE_ESFT>
+/* task-184（ODR 卫生）：本头被两侧 TU include，ct 分别别名 cxx14/std。
+ * 若 struct 同名同基类名，则两侧是"同名类型不同定义"（基类不同）→ ODR 违规
+ * （-flto -Wodr 实证）。按侧改名隔离：stdref TU 定义 SH_ORACLE_USE_STD 后看到
+ * *_STD，cxx14 侧看到 *_CXX14；两侧仅通过 TU 内 typedef 别名 SH_ORACLE_ESFT
+ * 引用（typedef 无链接属性，不构成 ODR 实体）。*/
+#ifdef SH_ORACLE_USE_STD
+struct SH_ORACLE_ESFT_STD : ct::enable_shared_from_this<SH_ORACLE_ESFT_STD>
 {
   int v;
-  SH_ORACLE_ESFT() : v(9) {}
+  SH_ORACLE_ESFT_STD() : v(9) {}
 };
+typedef SH_ORACLE_ESFT_STD SH_ORACLE_ESFT;
+#else
+struct SH_ORACLE_ESFT_CXX14 : ct::enable_shared_from_this<SH_ORACLE_ESFT_CXX14>
+{
+  int v;
+  SH_ORACLE_ESFT_CXX14() : v(9) {}
+};
+typedef SH_ORACLE_ESFT_CXX14 SH_ORACLE_ESFT;
+#endif
 
 struct SH_ORACLE_MULTI
 {

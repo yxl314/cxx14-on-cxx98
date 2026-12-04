@@ -35,11 +35,24 @@ struct WK_ORACLE_TRACKED
   ~WK_ORACLE_TRACKED() { ++wk_oracle_dtor(); }
 };
 
-struct WK_ORACLE_ESFT : ct::enable_shared_from_this<WK_ORACLE_ESFT>
+/* task-184（ODR 卫生）：同 shared_ptr_oracle_cases.hpp —— 两侧 ct 别名不同，
+ * 同名 struct 不同基类定义违反 ODR。按 WK_ORACLE_USE_STD 按侧改名隔离，
+ * 两侧只用 TU 内 typedef 别名 WK_ORACLE_ESFT 引用。*/
+#ifdef WK_ORACLE_USE_STD
+struct WK_ORACLE_ESFT_STD : ct::enable_shared_from_this<WK_ORACLE_ESFT_STD>
 {
   int v;
-  WK_ORACLE_ESFT() : v(8) {}
+  WK_ORACLE_ESFT_STD() : v(8) {}
 };
+typedef WK_ORACLE_ESFT_STD WK_ORACLE_ESFT;
+#else
+struct WK_ORACLE_ESFT_CXX14 : ct::enable_shared_from_this<WK_ORACLE_ESFT_CXX14>
+{
+  int v;
+  WK_ORACLE_ESFT_CXX14() : v(8) {}
+};
+typedef WK_ORACLE_ESFT_CXX14 WK_ORACLE_ESFT;
+#endif
 
 static inline int wk_case_default()
 {

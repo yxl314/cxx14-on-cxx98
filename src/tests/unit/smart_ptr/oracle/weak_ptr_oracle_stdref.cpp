@@ -7,7 +7,13 @@
 
 namespace ct = std;
 
+/* task-184（ODR 卫生）：同 shared_ptr_oracle_stdref.cpp，按侧改名隔离
+ * WK_ORACLE_ESFT（-flto -Wodr 实证的 ODR 违规）。*/
+#define WK_ORACLE_USE_STD 1
+
 #include "weak_ptr_oracle_cases.hpp"
+
+#undef WK_ORACLE_USE_STD
 
 #define SP_ORACLE_CASE(name, expr) { #name, (int)(expr) },
 static const SP_WEAK_ORACLE_CASE sp_weak_oracle_cases[] =

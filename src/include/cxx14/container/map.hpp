@@ -188,10 +188,15 @@ template<typename _Key, typename _Tp,
     map(const map& __x)
     : _M_t(__x._M_t) { }
 
-    /** C++14 map(map&&) 的 C++98 载体形态：O(1) 接管源树，源变为空。 */
+    /**
+     *  @brief C++14 map(map&&) 的 C++98 载体形态。
+     *
+     *  O(1) 接管源树；allocator 按 C++14 [container.requirements] 由源
+     *  **移动构造**（有状态分配器必须传播，A-CONTAINER-W2-004）。
+     *  实现委托 _Rb_tree 的 tag 移动构造（移动 key_comp + Node_allocator）。
+     */
     map(const cxx14::tag<map>& __x)
-    : _M_t()
-    { _M_t.swap(__x.get()._M_t); }
+    : _M_t(cxx14::move(__x.get()._M_t)) { }
 
     /**
      *  @brief  Builds a %map from a range.
@@ -236,15 +241,20 @@ template<typename _Key, typename _Tp,
       return *this;
     }
 
-    /** C++14 operator=(map&&) 的 C++98 载体形态。 */
+    /**
+     *  @brief C++14 operator=(map&&) 的 C++98 载体形态。
+     *
+     *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派（A-CONTAINER-W2-004）：
+     *  - propagate_on_container_move_assignment=true 或 allocator 相等 → O(1) 接管；
+     *  - false 且不相等 → 用**目标 allocator** 重建节点后释放源节点
+     *    （源节点由源 allocator 释放，有状态分配器不串用）。
+     *  自 tag 赋值按 C++14 未指定行为，本库落为安全 no-op。
+     */
     map&
     operator=(const cxx14::tag<map>& __x)
     {
       if (&__x.get() != this)
-	{
-	  clear();
-	  _M_t.swap(__x.get()._M_t);
-	}
+	_M_t = cxx14::move(__x.get()._M_t);
       return *this;
     }
 

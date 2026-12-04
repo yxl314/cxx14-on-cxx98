@@ -14,9 +14,9 @@
 | 公开头文件 | `src/include/cxx14/tuple/tuple.hpp`（**2752 行**，唯一公开头；实现为 0~8 元定长特化 + EBO 递归继承 + 45 个 `tuple_cat` 重载 + 比较/交换/移动家族） |
 | 标准依据 | C++14 **[tuple]** 20.4：`[tuple]`/`[tuple.tuple]` 20.4.2.1（构造/赋值）、`[tuple.elem]` 20.4.2.6（`get`）、`[tuple.helper]` 20.4.2.5（`tuple_size`/`tuple_element`）、`[tuple.creation]` 20.4.2.4（`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`）、`[tuple.rel]` 20.4.2.7（比较六件套）、`[tuple.swap]` 20.4.2.8；`[func.require]`（INVOKE 无关）；`[tuple.apply]` 20.4.2.9 为 **C++17**（D 类）；`[tuple.cnstr]` 的 allocator-extended 构造为 C++11 uses_allocator（C 类）；`[variant]`/structured bindings 不涉及 |
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
-| 测试目录 | `src/tests/unit/tuple/`（**9** 个 gtest TU / **39** 个 gtest 用例 + **2** 组 oracle：组 1 核心 **50** 例、组 2 交换/移动/异常安全 **18** 例 + `tuple_cat` **54 组合矩阵**）；`src/tests/negative/tuple/`（**19** 条） |
+| 测试目录 | `src/tests/unit/tuple/`（**10** 个 gtest TU / **47** 个 gtest 用例 + **2** 组 oracle：组 1 核心 **50** 例、组 2 交换/移动/异常安全 **18** 例 + `tuple_cat` **54 组合矩阵**）；`src/tests/negative/tuple/`（**19** 条） |
 | 负责任务 | task-59（分支 `feat/test-tuple`；沙箱只读 → 交付 patch 由 lead 落盘） |
-| 完成状态 | **已完成（2026-12-03）**：`ctest -L cxx14_module_tuple` 9/9 PASS（x86-64 与 `-m32`）；负向 18/19 PASS + **1 条按新缺陷保持红色（TB-TUPLE-01）**；覆盖率门禁 PASS（line/branch 100%，3 条 call-site EH 例外登记）；mutation 7 条证据；**新发现缺陷 1 条**（`get<T>` 唯一性未校验，见 §7） |
+| 完成状态 | **已完成（2026-12-03；v6 基线 2026-12-04 复核同步）**：`ctest -L cxx14_module_tuple` **10/10 PASS**（x86-64；`-m32` 见平台矩阵）；负向 **19/19 PASS**（`neg_get_type_ambiguous.cpp` 随 TB-TUPLE-01 修复 `6dfe26a` 转绿）；覆盖率门禁 PASS（line **641/641**、branch **216/216**，**4** 条 call-site EH 例外登记）；mutation 7 条证据；**TB-TUPLE-01 已修复**（`__tuple_occurrences` 唯一性 enable_if）；比较家族 A-005/A-007 修复见 `r3/fix-tuple` `ec92d78` |
 
 构建/验证命令：
 
@@ -49,7 +49,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 8 | 转换移动构造 / 转换移动赋值（2~8 元；1 元平凡） | A | 20.4.2.1/16-19 | 元素类型可转换时按移动语义构造/赋值（源被搬空） | BUG-TUPLE-005（7 处 `_M_tail` 取错类）、BUG-TUPLE-006（缺转换移动赋值） | 同 #7 | O(n) | `ConvertingMoveConstructors`、`MoveAssignments`、oracle 组 2 `convert_move_*` | `[x]` |
 | 9 | `tuple<T1,T2>` 的 pair 互操作（`tuple(const pair<U1,U2>&)`、`tuple(const tag<pair<U1,U2>>&)`、`operator=(const pair<U1,U2>&)`、`operator=(const tag<pair<...>>&)`） | A | `[tuple.cnstr]` 20.4.2.1/20-27（GCC 6.4 2 元偏特化接口） | pair → tuple 构造/赋值；元素可转换；pair 右值经 tag 载体 | BUG-TUPLE-008（修复前整族缺失）；`tie(...) = make_pair(...)` 可用 | 元素构造/赋值异常传播 | O(1) | `PairInterop`、oracle 组 1 `pair_*` | `[x]` |
 | 10 | `get<I>(tuple&)` / `get<I>(const tuple&)` / `get<I>(const tag<tuple>&)`（I = 0..7） | A | `[tuple.elem]` 20.4.2.6/1-3 | 返回 `tuple_element<I>::type&` / `const&` / 左值（右值形态以 tag 载体返回元素左值，调用点再 move） | I 越界硬错（`neg_get_index_out_of_bounds.cpp`、`neg_get_empty_tuple.cpp`）；引用元素返回引用身份 | `throw()` | O(1) | `tuple_get_traits_test.cpp`（GetByIndex*/GetRvalueTagForm/ReferenceElementIdentity）、oracle 组 1 `get_*` | `[x]` |
-| 11 | `get<T>(tuple&)` / `get<T>(const tuple&)`（按类型取元素） | A | `[tuple.elem]` 20.4.2.6/4-5 | 返回唯一该类型元素的引用 | **A 类偏差（新缺陷 TB-TUPLE-01）**：本实现用 `index_of` 取**第一个**匹配，未校验“恰出现一次”，`get<int>(tuple<int,int>)` 静默通过（GCC 6.4 `__find_exactly_one_t` 为编译期错误）；缺失类型仍硬错（`neg_get_type_missing.cpp`）；重复类型负向用例保持红色 | `throw()` | O(1) | `GetByType`、oracle 组 1 `get_type_*`、负向 `neg_get_type_missing.cpp`、**红测** `neg_get_type_ambiguous.cpp` | `[x]`（含红测） |
+| 11 | `get<T>(tuple&)` / `get<T>(const tuple&)`（按类型取元素） | A | `[tuple.elem]` 20.4.2.6/4-5 | 返回唯一该类型元素的引用 | **已修复（TB-TUPLE-01，`6dfe26a`）**：`__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 要求“恰出现一次”；重复类型 `get<int>(tuple<int,int>)` 编译期拒绝（std 同），缺失类型仍硬错（`neg_get_type_missing.cpp`）；负向 `neg_get_type_ambiguous.cpp` 绿 | `throw()` | O(1) | `GetByType`、oracle 组 1 `get_type_*`、负向 `neg_get_type_missing.cpp` / `neg_get_type_ambiguous.cpp`（绿） | `[x]` |
 | 12 | `cxx14::tuple_size<tuple<...>>`（含 cv 特化，经 variadic 模块） | A | `[tuple.helper]` 20.4.2.5/1-2 | 元数 = 0..8；cv 形式同值 | — | 编译期 | 编译期 | `TupleSizeAndElementTraits`、oracle 组 1 `size_*`/`cv_tuple_size` | `[x]` |
 | 13 | `cxx14::tuple_element<I, tuple<...>>`（含 cv/引用保留） | A | `[tuple.helper]` 20.4.2.5/3-4 | 第 I 个元素类型；引用元素保留引用；cv 形式加 cv | I 越界硬错（负向 `neg_tuple_element_out_of_bounds.cpp`） | 编译期 | 编译期 | `TupleSizeAndElementTraits`、oracle 组 1 `elem_*`、负向 | `[x]` |
 | 14 | `cxx14::make_tuple(a0..a7)` 0~8 元 | A | `[tuple.creation]` 20.4.2.4/1-3 | 结果元素 `decay`：引用→值、数组/字符串字面量→`T*`/`const T*`（**保留数组元素 const**）、`tag<X>`→`X`（移动） | BUG-TUPLE-002（`const _M0&` 形参丢数组 const → 编译失败/错类型）；>8 元硬错（负向 `neg_make_tuple_arity9.cpp`） | 元素构造异常传播 | O(n) | `tuple_make_tie_test.cpp`（MakeTupleArities/MakeTupleDecayArraysAndLiterals/TagMoveCarrier）、oracle 组 1 `make_*` | `[x]` |
@@ -59,7 +59,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 18 | `cxx14::tuple_cat(t0[,t1])`（0~8 元单源、双源和 ≤ 8；**54 组合矩阵**） | A | `[tuple.creation]` 20.4.2.4/8-10 | 结果元素类型 = 源 tuple 的 `tuple_element`（**不 decay**：引用/顶层 const 保留，写结果即写源）；空源合法 | BUG-TUPLE-001（decay 丢失引用/const）、BUG-TUPLE-007（空源 10 重载缺失）；3 源/总元数 9 硬错（负向 `neg_tuple_cat_three_sources.cpp`、`neg_tuple_cat_total_arity9.cpp`）；右值源 C++98 不可表达（负向 `neg_tuple_cat_rvalue_source.cpp`，已知差异 K2） | 元素构造异常传播 | O(n) | `tuple_cat_test.cpp`（Matrix54Combinations 54 组合 + KeepsReferenceAndConstElementTypes + EmptySources + MixedValueTypes）、oracle 组 2 `TupleCatMatrix54` | `[x]` |
 | 19 | 成员 `swap(tuple&)`（0~8 元） | A | `[tuple.swap]` 20.4.2.8 | 逐元素交换；引用元素交换被引用对象值；自交换安全 | BUG-TUPLE-003（ADL 定制 swap 必须被调用；move-only 元素可 swap） | 元素 swap 异常传播 | O(n) | `tuple_swap_compare_test.cpp`（MemberSwapArities/AdlCustomSwap/ReferenceElementSwap）、oracle 组 2 `adl_swap`/`move_only_swap` | `[x]` |
 | 20 | 自由 `swap(tuple&, tuple&)` | A | `[tuple.swap]` 20.4.2.8/2 | 调成员 swap；可被 ADL 找到 | 0~8 元 | 同 #19 | O(n) | `FreeSwapArities`、oracle 组 2 `swap_values` | `[x]` |
-| 21 | 比较六件套 `== != < <= > >=`（tuple × tuple，0~8 元） | A | `[tuple.rel]` 20.4.2.7 | 逐元素字典序；短路（第 k 个元素决定后不再比较后续） | 嵌套自定义类型（`operator<`/`operator==`）；元素比较抛异常正确透传 | 元素比较异常传播 | O(n) | `ComparisonOperators`、oracle 组 1 `cmp_*`/`nested_compare`、oracle 组 2 `compare_*` | `[x]` |
+| 21 | 比较六件套 `== != < <= > >=`（tuple × tuple，0~8 元） | A | `[tuple.rel]` 20.4.2.7 | 逐元素字典序；短路（第 k 个元素决定后不再比较后续） | 嵌套自定义类型（`operator<`/`operator==`）；元素比较抛异常正确透传 | 元素比较异常传播 | O(n) | `ComparisonOperators`、`HeterogeneousSameArityComparison`（A-007 回归）、oracle 组 1 `cmp_*`/`nested_compare`、oracle 组 2 `compare_*`、负向 `neg_compare_arity_mismatch.cpp`（A-005，第 20 条负向；`r3/fix-tuple` `ec92d78`） | `[x]` |
 | 22 | 布局 / EBO（空元素、同类型空元素地址互异、嵌套 tuple） | A | `[tuple]` 20.4.2（可观察布局） | 空 tuple 尺寸 1；空元素 EBO（`tuple<Empty,int>` == sizeof(int)）；同类型空元素地址互异（GCC 2 字节）；`sizeof(tuple<tuple<>,int>) == sizeof(int)` | BUG-TUPLE-009（空 tuple 元素 EBO）；MSVC 传统布局对同类型空基址合并（1 字节，平台已知差异 K4） | — | — | `tuple_layout_test.cpp`、`EmptyAndElementwiseArities`、oracle 组 2 `ebo_same_type_distinct`/`empty_size` | `[x]` |
 | 23 | 引用元素 `tuple<T&...>` | A | `[tuple]` 20.4.2.1 | `get` 返回引用身份；拷贝/移动构造绑定原 referent；赋值写穿 | BUG-TUPLE-004（引用元素移动构造） | 不抛 | O(n) | `ReferenceElementIdentity`、`TagMoveConstructors`、oracle 组 1 `ref_*` | `[x]` |
 | 24 | `const` 元素 `tuple<const T...>` | A | `[tuple]` 20.4.2.1 | 元素只读；`get` 返回 `const T&`；`tuple_element` 保留 const | — | 不抛 | O(1) | `ReferenceConstAndEmptyElements`、`tuple_cat_test.cpp:KeepsReferenceAndConstElementTypes`、oracle 组 1 `const_element`/`cat_const` | `[x]` |
@@ -79,7 +79,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 38 | `tuple<void>` / 元素为 `void` | **A**（约束） | [tuple] 元素须可存储 | 必须硬错 | — | — | — | 负向 `neg_void_element.cpp` | `[x]` |
 | 39 | `tuple<int&>` 从右值构造 | **A**（约束） | 引用绑定规则 | 非 const 左值引用不能绑定临时量 → 硬错 | — | — | — | 负向 `neg_reference_element_from_rvalue.cpp` | `[x]` |
 | 40 | 隐式构造元数不匹配（`tuple<int,int> t = 1;`） | **A**（约束） | [tuple.cnstr] | 硬错 | 1 元隐式构造合法（#4 正向） | — | — | 负向 `neg_elementwise_ctor_not_implicit.cpp` | `[x]` |
-| 41 | `get<T>` 唯一性（恰出现一次） | **A**（当前偏差 → 缺陷） | [tuple.elem] 20.4.2.6/4 | T 必须恰出现一次，否则编译期错误 | **新缺陷 TB-TUPLE-01**：重复类型静默取第一个（GCC 6.4 为 static_assert 错误）；红测保持 | — | — | **红测** `neg_get_type_ambiguous.cpp` | `[x]`（红） |
+| 41 | `get<T>` 唯一性（恰出现一次） | **A（已修复）** | [tuple.elem] 20.4.2.6/4 | T 必须恰出现一次，否则编译期错误 | **TB-TUPLE-01 已修（`6dfe26a`）**：`__tuple_occurrences` 计数 + 返回类型 enable_if，重复类型编译期拒绝（std 同为编译期错误） | — | — | `neg_get_type_ambiguous.cpp`（绿）、`GetByType` | `[x]` |
 | 42 | 比较短路语义（第 k 元素决定后不再比较） | A | [tuple.rel] 20.4.2.7 | 计数元素验证只比较必要次数 | — | — | O(n) | `ComparisonOperators`、oracle 组 2 `compare_short_circuit`/`compare_second_element` | `[x]` |
 
 **A/B/C/D 总数**：A 类 27 行、B 类 11 行、C 类 1 行、D 类 3 行（共 42 行）。
@@ -103,9 +103,9 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 实际输出：组 1 50/50、组 2 18/18 逐项一致；`tuple_cat` 矩阵 54/54 一致。
 
-## 3. 负向测试清单（19 条；18 PASS + 1 红测）
+## 3. 负向测试清单（19 条；19 PASS）
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module tuple` → `总计 19 项：PASS 18, COMPILED 1`（红测 = 新缺陷 TB-TUPLE-01）。
+运行：`python3 src/tools/run_negative_tests.py --repo src --module tuple` → `总计 19 项：PASS 19`。
 
 | # | 契约点 | 用例文件（`src/tests/negative/tuple/`） | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 2 | `tuple_element` I 越界 | `neg_tuple_element_out_of_bounds.cpp` | `no type named|static assertion|...` | 编译失败 |
 | 3 | 空 tuple `get<0>` | `neg_get_empty_tuple.cpp` | `no matching function|static assertion|...` | 编译失败 |
 | 4 | `get<T>` 类型缺失 | `neg_get_type_missing.cpp` | `no matching function|no type named|...` | 编译失败 |
-| 5 | **`get<T>` 类型重复（歧义）** | `neg_get_type_ambiguous.cpp` | `no matching function|static assertion|ambiguous|...` | **应编译失败（实际 COMPILED → TB-TUPLE-01）** |
+| 5 | **`get<T>` 类型重复（歧义）** | `neg_get_type_ambiguous.cpp` | `no matching function|static assertion|ambiguous|...` | 编译失败（TB-TUPLE-01 已修，用例 PASS） |
 | 6 | 元数 9 | `neg_arity9_tuple.cpp` | `wrong number of template arguments|...` | 编译失败 |
 | 7 | `make_tuple` 9 实参 | `neg_make_tuple_arity9.cpp` | `no matching function|...` | 编译失败 |
 | 8 | `tuple_cat` 3 源 | `neg_tuple_cat_three_sources.cpp` | `no matching function|...` | 编译失败 |
@@ -135,23 +135,24 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖说明 |
 |---|---|---|---|
-| `cxx14/tuple/tuple.hpp` | **624/624 = 100%** | **216/216 = 100%** | 3 条行级登记（4 条 call-site EH 臂）见下 |
+| `cxx14/tuple/tuple.hpp` | **641/641 = 100%** | **216/216 = 100%** | 4 条行级登记（4 条 call-site EH 臂/跨实例化残臂）见下 |
 
-**例外登记分布（`tuple.coverage-exceptions`，共 3 行 / 4 条臂）**：
+**例外登记分布（`tuple.coverage-exceptions`，共 4 行 / 4 条臂）**：
 
 | 类型 | 条数 | 出处 |
 |---|---|---|
-| call-site EH 边（元素构造调用可抛异常） | 1 行 / 1 臂 | `tuple.hpp:530`（逐元素 2 元构造 `_Inherited/_Base`） |
-| call-site EH 边（`__tuple_compare::__eq` 的 get/operator== 调用） | 1 行 / 1 臂 | `tuple.hpp:1806` |
-| call-site EH 边（`__tuple_compare::__less` 的 get/operator< 调用 + `&&` 短路块） | 1 行 / 2 臂 | `tuple.hpp:1813` |
-| **合计** | **3 行 / 4 臂** | 结构性不可达（仅元素构造/比较抛异常才走；普通条件分支已 100% 测到；元素比较抛异常行为由 `ThrowingCompare` 用例断言） |
+| call-site EH 边（逐元素 2 元构造 `_Inherited/_Base` 调用可抛异常） | 1 行 / 1 臂 | `tuple.hpp:587` |
+| 跨实例化正常边残臂（2 元转发构造 `_Inherited` 初始化调用；抛异常实例化 TU 中正常边 0） | 1 行 / 1 臂 | `tuple.hpp:1396` |
+| call-site EH 边（`__tuple_compare::__eq` 的 get/operator== 调用） | 1 行 / 1 臂 | `tuple.hpp:1869` |
+| call-site EH 边（`__tuple_compare::__less` 的 get/operator< 调用 + `&&` 短路块） | 1 行 / 1 臂 | `tuple.hpp:1876` |
+| **合计** | **4 行 / 4 臂** | 结构性不可达（仅元素构造/比较抛异常才走；普通条件分支已 100% 测到；元素比较抛异常行为由 `ThrowingCompare` 用例断言） |
 
 实际输出（gate）：
 
 ```text
 $ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
-  例外登记：.../docs/test-contract/tuple.coverage-exceptions（3 条，已从分母剔除）
-  tuple          100.0%    624/624     100.0%    216/216
+  例外登记：.../docs/test-contract/tuple.coverage-exceptions（4 条，已从分母剔除）
+  tuple          100.0%    641/641     100.0%    216/216
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 ```
 
@@ -167,18 +168,20 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --ga
 | M-D | EBO（BUG-TUPLE-009） | 手工注入 `__empty_not_final` 定义 | `__is_empty_non_tuple<_Tp>::value` 取反 | **KILLED-BY-BUILD**（大量 `_Head_base` EBO 特化编译失败；EBO 回归簇被编译期锁定） |
 | M-E | 自由 `swap`（#20） | 手工注入 `tuple.hpp:2131` 自由 swap | 函数体改为 `(void)__x; (void)__y;` | **KILLED-BY-ASSERT**（`FreeSwapArities`/`AdlCustomSwap` 失败） |
 
-> 手工注入后自动还原并校验 `git diff` 干净（脚本 `/tmp/manual_mut_tuple.py`）；工具基线 9/9 绿。
+> 手工注入后自动还原并校验 `git diff` 干净（脚本 `/tmp/manual_mut_tuple.py`）；工具基线 v6 复核 10/10 绿（历史 9/9）。
 
 ## 6. 平台 / 字长证据
 
 | 平台 | 命令 | 结果 |
 |---|---|---|
-| x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **9/9 PASS** |
-| `-m32`（g++ 15.2，i386） | `cmake -S src -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（含 EBO 布局、引用元素、tuple_cat 矩阵、oracle 双标准差分） |
+| x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **10/10 PASS**（v6 复核；历史 9/9） |
+| `-m32`（g++ 15.2，i386） | `cmake -S src -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
 
 ## 7. 已知差异、新发现缺陷与未解决项
 
-### 7.1 新发现缺陷（**TB-TUPLE-01**，P2，B6 编译期 / A 类一致性）
+### 7.1 已修复缺陷（**TB-TUPLE-01**，P2，B6 编译期 / A 类一致性；v6 `6dfe26a` 已修）
+
+> 以下为修复前缺陷记录（保留作历史）；当前状态见本节末条与 §0/§1 row 11/41。
 
 - **位置**：`src/include/cxx14/tuple/tuple.hpp:2109-2116`（`get<T>(tuple&)`）、`:2120-2127`（`get<T>(const tuple&)`）。
 - **缺陷**：`get<T>` 用 `cxx14::index_of<_M_Types,_Tp>::value` 取**第一个**匹配元素，**未校验 T 在元素类型中恰出现一次**。标准 `[tuple.elem]` 20.4.2.6/4 要求“T 恰出现一次”，否则程序 ill-formed；GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 硬错。
@@ -187,7 +190,7 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --ga
 - **根因**：移植时用 `index_of` 近似 `__find_exactly_one_t`，只实现“找到第一个”未实现“唯一性检查”。
 - **修复建议（未改实现，按铁律只登记）**：`get<T>` 增加 `static_assert`/`enable_if` 唯一性检查（可复用 `variadic` 模块的计数设施）；或将 `index_of` 换成“恰好一个”的实现；同时补 `tuple_element` 唯一性无关注释。
 - **置信度**：高（GCC 6.4 参考实现 + 本地实测）。
-- **测试状态**：负向用例保持**红色**（`COMPILED`），待 lead 登记 `reports/test-found-bugs.md`（沙箱对 reports 只读）。
+- **修复状态（v6 复核同步）**：`get<T>` 已用 `__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 实现“恰出现一次”；负向 `neg_get_type_ambiguous.cpp` **转 PASS**（`run_negative_tests.py --module tuple` 19/19）。修复提交 `6dfe26a`，历史见 `reports/fix-tb-tuple-01.md`。
 
 ### 7.2 已知差异（B 类边界，非缺陷）
 
@@ -195,21 +198,21 @@ K1 `forward_as_tuple` 右值 / K2 `tuple_cat` 右值源 / K3 `get<T>(右值 tupl
 
 ### 7.3 未解决项 / 风险
 
-1. **TB-TUPLE-01 红测**：需 lead 登记 `reports/test-found-bugs.md` 并转绿（修复实现后负向用例自动转 PASS）。
+1. **TB-TUPLE-01**：已修（`6dfe26a`），负向转 PASS；若后续回归需保持 `neg_get_type_ambiguous.cpp` 绿。
 2. **MSVC / macOS / ARM** 六机验收：本机仅 g++15.2 x86-64/-m32；MSVC 的 `tuple<Empty,Empty>` 布局按 K4 平台守卫；oracle 参考侧在无 C++14 编译器时由 CMake 自动 SKIP。
 3. **实现辅助名公开**（§1 #29）：`cxx14::tuple_param/...` 等 GCC 内部名位于公开命名空间，属 B 类「不承诺稳定」；若后续要求迁入 `detail`，会改变公开面（不在本任务范围）。
-4. **覆盖率例外**（§4）：3 条 call-site EH 边为结构性不可达（lcov 2.0 `--filter exception` 对 call-site 边未全剔除，基建待办 task-95）；普通条件分支已 100%。
+4. **覆盖率例外**（§4）：4 条 call-site EH 边为结构性不可达（lcov 2.0 `--filter exception` 对 call-site 边未全剔除，基建待办 task-95）；普通条件分支已 100%。
 5. **pair piecewise 构造**属 utility 模块边界（§1 #28），tuple 侧只保证类型可见。
 
 ## 8. 完成核对清单
 
 - [x] 公开头文件逐个列尽（1 个公开头、42 行契约覆盖全部公开名字；实现辅助名与 0~8 元上限已登记）
-- [x] A 类全部等价验证；B 类边界与已知差异 K1~K5 已登记并测试；C/D 类有负向用例（18 项 PASS）
+- [x] A 类全部等价验证；B 类边界与已知差异 K1~K5 已登记并测试；C/D 类有负向用例（19 项 PASS）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
 - [x] oracle 双标准差分 2 组（50 + 18 用例） + `tuple_cat` **54 组合矩阵**（单源 9 + 双源 45），逐项一致
 - [x] 引用写穿证据（`tuple_cat(tuple<int&>)` 写结果即写源，x=42）与 const 保留证据
-- [x] 负向 19 条（18 PASS + 1 红测 = 新缺陷 TB-TUPLE-01，已登记待 lead 落盘）
-- [x] `coverage_report.py --module tuple --gate` PASS（line 624/624、branch 216/216；3 条 call-site EH 例外）
+- [x] 负向 19 条（**19 PASS**；TB-TUPLE-01 已修 `6dfe26a`）
+- [x] `coverage_report.py --module tuple --gate` PASS（line **641/641**、branch **216/216**；**4** 条 call-site EH 例外）
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
-- [x] `ctest -L cxx14_module_tuple` x86-64 9/9、`-m32` 9/9；purity/scope/includes 全绿
+- [x] `ctest -L cxx14_module_tuple` x86-64 **10/10**（v6 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
 - [x] 报告 `reports/test-rewrite-tuple.md`：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项

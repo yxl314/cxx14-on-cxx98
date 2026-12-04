@@ -64,6 +64,9 @@ TEST(FunctionalFunctionObjects, TransparentComparisons)
 {
   EXPECT_TRUE(cxx14::greater<void>()(2.5, 1));
   EXPECT_FALSE(cxx14::greater<void>()(1, 2.5));
+  // 等值边界（D11 存活变异 `>`→`>=` 的抓取点；B-D-06 补测）
+  EXPECT_FALSE(cxx14::greater<void>()(2, 2));
+  EXPECT_FALSE(cxx14::greater<void>()(2.5, 2.5));
   EXPECT_TRUE((has_is_transparent<cxx14::greater<void> >::value != 0));
 
   EXPECT_TRUE(cxx14::equal_to<void>()(1, 1.0));
@@ -124,6 +127,7 @@ TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
   EXPECT_TRUE(cxx14::equal_to<int>()(3, 3));
   EXPECT_TRUE(cxx14::not_equal_to<int>()(3, 4));
   EXPECT_TRUE(cxx14::greater<int>()(4, 3));
+  EXPECT_FALSE(cxx14::greater<int>()(3, 3)); // 等值边界（B-D-06）
   EXPECT_TRUE(cxx14::less<int>()(3, 4));
   EXPECT_TRUE(cxx14::greater_equal<int>()(3, 3));
   EXPECT_TRUE(cxx14::less_equal<int>()(3, 3));

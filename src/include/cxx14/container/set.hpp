@@ -252,8 +252,7 @@ namespace cxx14
        *  不拷贝任何元素（元素类型不必可拷贝）。
        */
       set(const cxx14::tag<set>& __x)
-      : _M_t(__x.get().key_comp(), __x.get()._M_t.get_allocator())
-      { _M_t.swap(__x.get()._M_t); }
+      : _M_t(cxx14::move(__x.get()._M_t)) { }
 
       /// Allocator-extended default constructor.
       explicit
@@ -299,15 +298,18 @@ namespace cxx14
 	return *this;
       }
 
-      /// Move assignment operator（C++14 `operator=(set&&)` 的 C++98 载体形态）。
+      /**
+       *  @brief C++14 `operator=(set&&)` 的 C++98 载体形态。
+       *
+       *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派（A-CONTAINER-W2-004）：
+       *  POCMA=true 或 allocator 相等 → O(1) 接管；false 且不相等 → 目标
+       *  allocator 重建节点、源节点由源 allocator 释放（不串用）。
+       */
       set&
       operator=(const cxx14::tag<set>& __x)
       {
 	if (&__x.get() != this)
-	  {
-	    clear();
-	    _M_t.swap(__x.get()._M_t);
-	  }
+	  _M_t = cxx14::move(__x.get()._M_t);
 	return *this;
       }
 
