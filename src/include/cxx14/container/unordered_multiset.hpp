@@ -312,8 +312,21 @@ namespace cxx14
       {
 	if (&__x.get() != this)
 	  {
-	    clear();
-	    _M_h.swap(__x.get()._M_h);
+	    if (get_allocator() == __x.get().get_allocator())
+	      {
+	        clear();
+	        _M_h.swap(__x.get()._M_h);
+	      }
+	    else
+	      {
+	        // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的
+	        // 节点后清空源（A-011 同族修复：避免跨 allocator 释放）。
+	        clear();
+	        for (iterator __i = __x.get().begin();
+	             __i != __x.get().end(); ++__i)
+	          insert(cxx14::move_if_noexcept(*__i));
+	        __x.get().clear();
+	      }
 	  }
 	return *this;
       }

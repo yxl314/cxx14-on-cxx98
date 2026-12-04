@@ -804,20 +804,39 @@ __vector_shrink_to_fit(_Vector &__v)
 	this->_M_impl._M_swap_data(__x.get()._M_impl);
       }
 
-      /** @brief 移动赋值（C++14 operator=(vector&&) 的 tag 形态）。 */
+      /** @brief 移动赋值（C++14 operator=(vector&&) 的 tag 形态）。
+       *  C++14 语义：`__move_storage = POCMA || is_always_equal`。
+       *  本库分配器简化契约下 POCMA/is_always_equal 为不传播/不恒等近似
+       *  （恒 false / is_empty），故按运行期 allocator 相等性分派：
+       *  相等 → O(1) 窃取存储；不等 → 逐元素 move_if_noexcept 到**自身
+       *  allocator** 的新存储并清空源（各自正确释放，避免跨 allocator
+       *  deallocate 的 UB；A-011 同族修复）。 */
       vector&
       operator=(const cxx14::tag<vector>& __x)
       {
 	if (this != &__x.get())
 	  {
-	    _M_erase_at_end(this->_M_impl._M_start);
-	    _M_deallocate(this->_M_impl._M_start,
-			  this->_M_impl._M_end_of_storage
-			  - this->_M_impl._M_start);
-	    this->_M_impl._M_start = 0;
-	    this->_M_impl._M_finish = 0;
-	    this->_M_impl._M_end_of_storage = 0;
-	    this->_M_impl._M_swap_data(__x.get()._M_impl);
+	    if (this->_M_get_Tp_allocator()
+		== __x.get()._M_get_Tp_allocator())
+	      {
+		_M_erase_at_end(this->_M_impl._M_start);
+		_M_deallocate(this->_M_impl._M_start,
+			      this->_M_impl._M_end_of_storage
+			      - this->_M_impl._M_start);
+		this->_M_impl._M_start = 0;
+		this->_M_impl._M_finish = 0;
+		this->_M_impl._M_end_of_storage = 0;
+		this->_M_impl._M_swap_data(__x.get()._M_impl);
+	      }
+	    else
+	      {
+		_M_erase_at_end(this->_M_impl._M_start);
+		this->reserve(__x.get().size());
+		for (iterator __i = __x.get().begin();
+		     __i != __x.get().end(); ++__i)
+		  this->push_back(cxx14::move_if_noexcept(*__i));
+		__x.get().clear();
+	      }
 	  }
 	return *this;
       }
@@ -2770,14 +2789,25 @@ template<typename _Alloc>
       {
 	if (this != &__x.get())
 	  {
-	    _M_deallocate();
-	    this->_M_impl._M_start = __x.get()._M_impl._M_start;
-	    this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
-	    this->_M_impl._M_end_of_storage
-	      = __x.get()._M_impl._M_end_of_storage;
-	    __x.get()._M_impl._M_start = iterator();
-	    __x.get()._M_impl._M_finish = iterator();
-	    __x.get()._M_impl._M_end_of_storage = 0;
+	    if (this->_M_get_Bit_allocator()
+		== __x.get()._M_get_Bit_allocator())
+	      {
+		_M_deallocate();
+		this->_M_impl._M_start = __x.get()._M_impl._M_start;
+		this->_M_impl._M_finish = __x.get()._M_impl._M_finish;
+		this->_M_impl._M_end_of_storage
+		  = __x.get()._M_impl._M_end_of_storage;
+		__x.get()._M_impl._M_start = iterator();
+		__x.get()._M_impl._M_finish = iterator();
+		__x.get()._M_impl._M_end_of_storage = 0;
+	      }
+	    else
+	      {
+		// vector<bool> 元素为 bit 代理，无 move 语义：逐元素拷贝到
+		// 自身 allocator 存储后清空源（A-011 同族修复）。
+		this->assign(__x.get().begin(), __x.get().end());
+		__x.get().clear();
+	      }
 	  }
 	return *this;
       }

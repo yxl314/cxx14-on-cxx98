@@ -1023,9 +1023,25 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       {
         if (this != &__list.get())
           {
-            clear();
-            this->_M_impl._M_head._M_next = __list.get()._M_impl._M_head._M_next;
-            __list.get()._M_impl._M_head._M_next = 0;
+            if (this->_M_get_Node_allocator()
+                == __list.get()._M_get_Node_allocator())
+              {
+                clear();
+                this->_M_impl._M_head._M_next
+                  = __list.get()._M_impl._M_head._M_next;
+                __list.get()._M_impl._M_head._M_next = 0;
+              }
+            else
+              {
+                // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的节点；
+                // 源保持有效（元素被移出，节点不释放）——与 std 可观察语义一致。
+                clear();
+                iterator __prev = before_begin();
+                for (iterator __i = __list.get().begin();
+                     __i != __list.get().end(); ++__i)
+                  __prev = insert_after(__prev,
+                                        cxx14::move_if_noexcept(*__i));
+              }
           }
 	return *this;
       }

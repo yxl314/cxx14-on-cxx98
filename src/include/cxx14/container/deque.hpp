@@ -1841,14 +1841,28 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       : _Base(__x.get()._M_get_Tp_allocator(), 0)
       { this->_M_impl._M_swap_data(__x.get()._M_impl); }
 
-      /** C++14 operator=(deque&&) 的 C++98 载体形态。 */
+      /** C++14 operator=(deque&&) 的 C++98 载体形态。
+       *  分配器相等 → O(1) 窃取；不相等 → 逐元素 move_if_noexcept 到自身
+       *  allocator（A-011 同族修复：避免跨 allocator deallocate 的 UB）。 */
       deque&
       operator=(const cxx14::tag<deque>& __x)
       {
 	if (&__x.get() != this)
 	  {
-	    clear();
-	    this->swap(__x.get());
+	    if (this->_M_get_Tp_allocator()
+		== __x.get()._M_get_Tp_allocator())
+	      {
+		clear();
+		this->swap(__x.get());
+	      }
+	    else
+	      {
+		clear();
+		for (iterator __i = __x.get().begin();
+		     __i != __x.get().end(); ++__i)
+		  this->push_back(cxx14::move_if_noexcept(*__i));
+		__x.get().clear();
+	      }
 	  }
 	return *this;
       }
