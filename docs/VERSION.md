@@ -6,7 +6,7 @@
 ## 1. 编号规则
 
 - 采用 `vMAJOR.MINOR.PATCH`：
-  - **MAJOR**：既有交付轮次。当前轮次为 **7**（第三轮全量审计 + 能力缺陷专项收尾）。
+  - **MAJOR**：既有交付轮次。当前轮次为 **8**（第四轮 Bug 狩猎修复；v7 系列已完成并于 2026-12-04 六机验收 6/6）。
   - **MINOR**：**阶段性任务版本**。每完成一个可验证的阶段任务（一组修复/一组审计结论/一次验收），
     MINOR +1，打 annotated tag 并合并 honor main。
   - **PATCH**：阶段内的文档/版本策略等小步收尾（不改变库/测试语义）。
@@ -29,6 +29,15 @@
 | **v7.7.0**（待） | 待定 | 第三轮正式验收：六机 v7 全量验收 6/6、覆盖率 17/17 终跑、FINAL-REPORT v1.2 定稿 | 六机验收目录 + FINAL 报告 |
 
 > 版本边界原则：每个版本对应"完成并验证过的一个阶段"；未验证的中间提交不单独发版本。
+
+### 2.1 第八轮（Round-4 修复）阶段
+
+| 版本 | 提交 | 阶段内容 | 验证依据 |
+|---|---|---|---|
+| **v8.0.0** | 本文档提交（见 tag） | **第四轮 Bug 狩猎 15 条 A 类修复**：容器 allocator 扩展构造 4 条（2×P0 跨 allocator deallocate UB + P1 copy+alloc 忽略 __a + P2 map/multimap 缺构造）、算法 move-only 丢元素/搬移 3 条（stable_sort/inplace_merge 数据丢失 P1×2 + 四算法 move-only）、functional 3 条（function 函数左值 decay / volatile PMD INVOKE / bind tag 可调用体）、concurrency 3 条（packaged_task/async tag 调用体 + thread 丢弃结果路径）、memory [util.dynamic.safety] 6 名字、type_traits is_convertible 访问检查硬错误；含契约/文档同步与新增回归测试 | 本地 Release 全量 ctest **308/308 PASS**（public 260 + infra/integration 48）；6 分支红→绿 lead 独立复核 CONFIRMED；门禁全绿（platform/layout/contract/purity/scope/workspace）；58 公开头 × g++15.2/g++4.4.7/clang++22 全 PASS；覆盖率权威口径 17/17 模块 line/branch **100%**（例外 707 条）；g++4.4 `-fsyntax-only` 与 clang++ 语法抽验 PASS |
+
+> v8.0.0 为**本地完整验证版**；六机全量验收与 v8 FINAL 报告待用户安排（v7 六机验收结论仍有效：v7.7.0 @ `8eb4b7d` 6/6）。
+
 
 ## 3. 合并纪律（honor main）
 
@@ -60,6 +69,11 @@
   （`neg_thread_moveonly` NEG-ALLOW-LINE 声明处行号；`neg_compare_arity_mismatch`
   诊断正则补 "invalid operands"；umbrella oracle hash 数值差分改为跨标准库语义差分）
   + 本 VERSION.md 最终记录。
+- **v8.0.0（第四轮修复版，2026-12-04）**：Round-4 15 条 A 类修复集成（6 个修复分支），
+  本地 Release ctest 308/308 PASS、覆盖率 17/17（line/branch 100%，例外 707 条）、
+  门禁全绿、58 头 × 三编译器 PASS；修复复核记录见 `reports/r4-fix-verification.md`，
+  总报告见 `reports/round4-report.md`。
+
 - **honor 仓库 receive-pack 异常说明**：该仓库位于 f2fs（lz4 压缩）上，任何包含新对象的
   `git push` 会被远端 `unpack-objects` 拒绝（"bad pack"）；v7.0.0~v7.4.2 改用
   「scp 传输 pack + idx 到 `.git/objects/pack/` + honor 端 `git update-ref` 逐版本 fast-forward」

@@ -3,24 +3,24 @@
 # 共 17 条。
 
 ## container/map.hpp
-cxx14/container/map.hpp:433  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）（_M_subscript_tag 的 key_comp 短路臂：多实例化臂并集残余）
+cxx14/container/map.hpp:464  [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）（_M_subscript_tag 的 key_comp 短路臂：多实例化臂并集残余）
 
 ## container/unordered_map.hpp
-cxx14/container/unordered_map.hpp:669  [cleanup landing-pad：单行转调无源码条件（gcov 调用/析构边）]
+cxx14/container/unordered_map.hpp:681  [cleanup landing-pad：单行转调无源码条件（gcov 调用/析构边）]
 cxx14/container/unordered_map.hpp:673  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:677  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:681  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:686  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:689  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:693  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_map.hpp:698  [cleanup landing-pad：单行转调无源码条件]
 cxx14/container/unordered_map.hpp:691  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_map.hpp:839  [多实例 gcov 分支编号合并伪影（== 失败路径已覆盖）]
+cxx14/container/unordered_map.hpp:851  [多实例 gcov 分支编号合并伪影（== 失败路径已覆盖）]
 
 ## container/unordered_multimap.hpp
-cxx14/container/unordered_multimap.hpp:666  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:670  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:674  [cleanup landing-pad：单行转调无源码条件]
 cxx14/container/unordered_multimap.hpp:678  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:683  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:670  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:686  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:690  [cleanup landing-pad：单行转调无源码条件]
+cxx14/container/unordered_multimap.hpp:695  [cleanup landing-pad：单行转调无源码条件]
 cxx14/container/unordered_multimap.hpp:688  [cleanup landing-pad：单行转调无源码条件]
-cxx14/container/unordered_multimap.hpp:769  [多实例 gcov 分支编号合并伪影（== 多重性路径已覆盖）]
-cxx14/container/unordered_multimap.hpp:776  [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]
+cxx14/container/unordered_multimap.hpp:781  [多实例 gcov 分支编号合并伪影（== 多重性路径已覆盖）]
+cxx14/container/unordered_multimap.hpp:788  [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]
 cxx14/container/unordered_multimap.hpp:778  [多实例 gcov 分支编号合并伪影（== 第二值计数路径已覆盖）]

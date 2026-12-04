@@ -85,30 +85,30 @@ cxx14/container/list.hpp:2925  gcov 臂号口径残余（单实例化独有；BR
 cxx14/container/vector.hpp:575  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
 cxx14/container/vector.hpp:576  dead defensive branch (caller guard prevents)
 cxx14/container/vector.hpp:663  declaration-only line (no executable statement): `~_Vector_base() throw()`
-cxx14/container/vector.hpp:1205  declaration-only line (no executable statement): `}`
-cxx14/container/vector.hpp:1217  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:1402  declaration-only line (no executable statement): `~vector() throw()`
-cxx14/container/vector.hpp:1591  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:1614  declaration-only line (no executable statement): `empty() const throw()`
-cxx14/container/vector.hpp:1735  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:1743  declaration-only line (no executable statement): `back() const throw()`
-cxx14/container/vector.hpp:1795  declaration-only line (no executable statement): `pop_back() throw()`
-cxx14/container/vector.hpp:2136  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:2144  declaration-only line (no executable statement): `_M_erase_at_end(pointer __pos) throw()`
-cxx14/container/vector.hpp:2338  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['3'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:2738  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:2742  declaration-only line (no executable statement): `vector(const cxx14::tag<vector>& __x) throw()`
-cxx14/container/vector.hpp:2819  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:2824  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:2825  continuation of vector.hpp:2806 (covered); gcov attribution artifact
-cxx14/container/vector.hpp:2826  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:1233  declaration-only line (no executable statement): `}`
+cxx14/container/vector.hpp:1245  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:1430  declaration-only line (no executable statement): `~vector() throw()`
+cxx14/container/vector.hpp:1619  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:1642  declaration-only line (no executable statement): `empty() const throw()`
+cxx14/container/vector.hpp:1763  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:1771  declaration-only line (no executable statement): `back() const throw()`
+cxx14/container/vector.hpp:1823  declaration-only line (no executable statement): `pop_back() throw()`
+cxx14/container/vector.hpp:2164  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:2172  declaration-only line (no executable statement): `_M_erase_at_end(pointer __pos) throw()`
+cxx14/container/vector.hpp:2366  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['3'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:2766  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:2770  declaration-only line (no executable statement): `vector(const cxx14::tag<vector>& __x) throw()`
+cxx14/container/vector.hpp:2860  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:2865  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:2866  continuation of vector.hpp:2806 (covered); gcov attribution artifact
+cxx14/container/vector.hpp:2867  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
 cxx14/container/vector.hpp:2913  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['0'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:3299  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:3361  [D] gcov 臂号口径残余（单实例化独有）：同一模板行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（源语言条件方向已被其它实例化覆盖；§5.3 臂并集口径）
-cxx14/container/vector.hpp:3663  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:3665  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:3679  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:3738  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:3845  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
-cxx14/container/vector.hpp:4009  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
-cxx14/container/vector.hpp:4057  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:3340  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1', '2'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:3402  [D] gcov 臂号口径残余（单实例化独有）：同一模板行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（源语言条件方向已被其它实例化覆盖；§5.3 臂并集口径）
+cxx14/container/vector.hpp:3704  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3706  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3720  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:3779  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:3886  cleanup landing-pad（-O0 --coverage 结构性清理边，源行无条件语法）
+cxx14/container/vector.hpp:4050  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
+cxx14/container/vector.hpp:4098  gcov 臂号口径残余（单实例化独有；BRDA 见上方，归一化后残余位置 ['1'] 无法与真实分支方向对齐）
