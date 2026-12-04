@@ -271,10 +271,9 @@ struct _Lvalue_call_form<_F, true>
 //       is_constructible 为宽松近似，B 类编译期边界，构造错误仍在库内/用户代码层）
 // 其余编译器 → 精确表达式探针。
 #ifndef CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
-#if defined(_MSC_VER)
+#if CXX14_COMPILER_MSVC
 #define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
-#elif defined(__GNUC__) && !defined(__clang__) && \
-    ((__GNUC__ * 100 + __GNUC_MINOR__) < 500)
+#elif CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
 #define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
 #else
 #define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 0
