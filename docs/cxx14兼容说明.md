@@ -209,7 +209,7 @@
 
 | 场景 | 原本写法（C++11/14） | 兼容写法（纯 C++98） | 判定 |
 |---|---|---|---|
-| 线程 | `std::thread t(f, a, b);` | `cxx14::thread t(f, a, b);`（实参 0~8） | B |
+| 线程 | `std::thread t(f, a, b);` | `cxx14::thread t(f, a, b);`（实参 0~8；调用形态按 **INVOKE** 语义：函数指针/函数对象/bind 结果/reference_wrapper/成员函数指针 PMF/成员数据指针 PMD 全支持） | B |
 | 线程控制 | `t.join()` / `t.detach()` / `t.joinable()` | 同名（析构未 join → `terminate`，与 std 一致） | A |
 | 睡眠 | `std::this_thread::sleep_for(1s)` | `cxx14::this_thread::sleep_for(cxx14::chrono::seconds(1))` | B |
 | mutex 四族 | `std::mutex` / `recursive_mutex` / `timed_mutex` / `recursive_timed_mutex` | `cxx14::` 同名（pthread 后端；单线程退化下 timed 族不提供） | B |

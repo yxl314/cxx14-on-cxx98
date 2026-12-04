@@ -24,7 +24,7 @@
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求/边界 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|
-| 1 | `thread`：默认/可调用+0..7 元构造、`tag<thread>` 移动构造/赋值、`swap`、`join`、`detach`、`joinable`、`get_id`、`native_handle`、`hardware_concurrency` | A | [thread.thread.class] 30.3.1 | joinable 后析构/移动赋值 → terminate（death test）；join/detach 后 joinable=false | `thread_test.cpp`（13 用例）、`arity_matrix_test.cpp`、`concurrency_thread_id_test.cpp` | [x] |
+| 1 | `thread`：默认/可调用+0..7 元构造、`tag<thread>` 移动构造/赋值、`swap`、`join`、`detach`、`joinable`、`get_id`、`native_handle`、`hardware_concurrency` | A | [thread.thread.class] 30.3.1 | joinable 后析构/移动赋值 → terminate（death test）；join/detach 后 joinable=false | `thread_test.cpp`（13 用例）、`arity_matrix_test.cpp`、`thread_invoke_callable_test.cpp`（INVOKE 全形态：函数指针/函数对象/bind 结果/reference_wrapper/PMF/PMD + async 回归，A 类修复）、`concurrency_thread_id_test.cpp` | [x] |
 | 2 | `thread::id` + 六个比较 + `hash<thread::id>` | A | [thread.thread.id]/[thread.hash] | 默认 id 可比较；跨线程 id 不等且全序；hash 一致 | `thread_test.cpp`、`concurrency_thread_id_test.cpp`（oracle 组 2） | [x] |
 | 3 | `this_thread::{get_id,yield,sleep_for,sleep_until}` | B | [thread.thread.this] | 睡眠/让出依赖平台时钟；`-std=c++98` 下用 chrono API | `thread_test.cpp` | [x] |
 | 4 | `operator<<(ostream&, thread::id)` | **C** | — | 头注释文档化不提供（避免引入 iostream 依赖） | `neg_thread_id_ostream.cpp` | [x] |

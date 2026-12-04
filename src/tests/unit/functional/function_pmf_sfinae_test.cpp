@@ -9,6 +9,11 @@
  * 修复：探针改为真实 INVOKE 形态 `invoke(成员指针, 形参类型...)` + 对象类别门控。
  *
  * 黑盒：只 include 伞头 <cxx14/cxx14.hpp>。
+ *
+ * 编译器门控（task-214）：MSVC 与真老 GCC（<5，如 4.4.7）无法可靠地对“成员指针
+ * 未求值调用表达式”做 SFINAE，function.hpp 回退 v6 等价保守探针（is_constructible
+ * 为宽松近似，B 类编译期边界）。此时严格拒绝矩阵在本 TU 中不做断言（只验证
+ * 可编译 + 正确侧/既有行为），现代编译器（GCC>=5 / clang）走精确探针做全部断言。
  * =========================================================================== */
 
 #include <cxx14/cxx14.hpp>
@@ -44,7 +49,9 @@ struct NotCallable
 
 } // namespace
 
-/* 未绑定对象的 PMF：两种容器形态都必须 false（修复前误报 true）。 */
+/* 未绑定对象的 PMF：两种容器形态都必须 false（修复前误报 true）。
+ * 老编译器（MSVC / GCC<5）为 v6 等价宽松近似，此处不做断言。 */
+#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 TEST(FunctionPmfSfinae, UnboundPmfRejected)
 {
 	EXPECT_FALSE(
@@ -66,6 +73,7 @@ TEST(FunctionPmfSfinae, UnboundPmfRejected)
 	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C&, int)>,
 										 int C::*>::value));
 }
+#endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 
 /* 正确侧：对象作为 function 的第一个形参（引用/指针）必须保持 true。 */
 TEST(FunctionPmfSfinae, BoundPmfAccepted)
@@ -175,7 +183,8 @@ struct CV
 
 } // namespace
 
-/* 4 类残例：必须与 std C++14 一致地 false。 */
+/* 4 类残例：必须与 std C++14 一致地 false（老编译器保守近似，跳过）。 */
+#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 TEST(FunctionPmfSfinae, ResidualApproximationsRejected)
 {
 	/* 实参类型不可转换（std::string -> int）。 */
@@ -198,6 +207,7 @@ TEST(FunctionPmfSfinae, ResidualApproximationsRejected)
 	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C*, int)>,
 										 int C::*>::value));
 }
+#endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 
 /* 残例同族的正确侧：必须保持 true。 */
 TEST(FunctionPmfSfinae, ResidualCorrectSidesAccepted)
@@ -216,7 +226,9 @@ TEST(FunctionPmfSfinae, ResidualCorrectSidesAccepted)
 				 false)); /* 缺 string 实参 → 拒绝 */
 }
 
-/* cv 兼容矩阵 × 对象形态（对象 / 指针 / refwrap）。 */
+/* cv 兼容矩阵 × 对象形态（对象 / 指针 / refwrap）。
+ * 老编译器（MSVC / GCC<5）门控保守探针不校验 cv（宽松近似），跳过。 */
+#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 TEST(FunctionPmfSfinae, CvCompatibilityMatrix)
 {
 	/* 非 const 成员函数：const 对象/指向 const 的指针/refwrap<const> → false。 */
@@ -263,7 +275,11 @@ TEST(FunctionPmfSfinae, CvCompatibilityMatrix)
 		(cxx14::is_constructible<cxx14::function<int(const CV*, int)>, RwPmfC>::value));
 }
 
-/* 残例实际构造：干净拒绝（is_constructible=false；诊断在约束层）。 */
+#endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+
+/* 残例实际构造：干净拒绝（is_constructible=false；诊断在约束层）。
+ * 老编译器保守近似，跳过。 */
+#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 TEST(FunctionPmfSfinae, ResidualCleanRejection)
 {
 	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const C&)>,
@@ -271,3 +287,4 @@ TEST(FunctionPmfSfinae, ResidualCleanRejection)
 	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C&, std::string)>,
 										 int (C::*)(int)>::value));
 }
+#endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
