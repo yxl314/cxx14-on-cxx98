@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
+
 namespace
 {
 
@@ -142,4 +144,130 @@ TEST(FunctionPmfSfinae, BoundPmfRuntime)
 	cxx14::function<int(const C&)> cf(&C::cf);
 	const C &cc = c;
 	EXPECT_EQ(2, cf(cc));
+}
+
+/* ---------------------------------------------------------------------------
+ * A-FUNCTIONAL-W2-002 残缺陷回归（functional-hunter 独立复核的 4 类误报）
+ *
+ * 根因：旧探针取 `cxx14::invoke(PMF, 形参...)`，但 invoke 的 C++98 通用成员
+ * 函数指针前转重载对**任意实参个数**均声明良构，且对象门控 remove_cv 丢 cv、
+ * 参数类型未校验 → 4 类残例仍误报 true 且实际构造在库内深处硬错。
+ * 修复：form 1/3 的 n 元探针改为**直接成员访问调用表达式**
+ *   PMF: (对象表达式 .* declval<PMF&>())(declval<其余形参>()...)
+ *   PMD: (对象表达式 .* declval<PMD&>())
+ * 对象 cv、成员指针 cv 与实参可转换性全部由表达式本身判定。
+ * ------------------------------------------------------------------------- */
+
+namespace
+{
+
+struct CV
+{
+	int m;
+
+	CV() : m(0) {}
+
+	int f() { return 1; }
+	int cf() const { return 2; }
+	int vf() volatile { return 3; }
+	int cvf() const volatile { return 4; }
+};
+
+} // namespace
+
+/* 4 类残例：必须与 std C++14 一致地 false。 */
+TEST(FunctionPmfSfinae, ResidualApproximationsRejected)
+{
+	/* 实参类型不可转换（std::string -> int）。 */
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C&, std::string)>,
+										 int (C::*)(int)>::value));
+	/* const 对象 + 非 const 成员函数。 */
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const C&)>,
+										 int (C::*)()>::value));
+	/* const 指针指向物 + 非 const 成员函数。 */
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const C*, int)>,
+										 int (C::*)(int)>::value));
+	/* 指针对象 + 不可转换实参。 */
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C*, std::string)>,
+										 int (C::*)(int)>::value));
+	/* 无对象 / 非对象类别（同族兜底）。 */
+	EXPECT_FALSE(
+		(cxx14::is_constructible<cxx14::function<int(std::string)>, int (C::*)(int)>::value));
+	EXPECT_FALSE(
+		(cxx14::is_constructible<cxx14::function<int(int)>, int C::*>::value));
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C*, int)>,
+										 int C::*>::value));
+}
+
+/* 残例同族的正确侧：必须保持 true。 */
+TEST(FunctionPmfSfinae, ResidualCorrectSidesAccepted)
+{
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(C&, int)>,
+										int (C::*)(int)>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(C*, int)>,
+										int (C::*)(int)>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(C&)>,
+										int C::*>::value));
+	/* 可转换实参（std::string 形参 ← 同类型实参）。 */
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(C&, std::string)>,
+										int (C::*)(std::string)>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(C&)>,
+										int (C::*)(std::string)>::value ==
+				 false)); /* 缺 string 实参 → 拒绝 */
+}
+
+/* cv 兼容矩阵 × 对象形态（对象 / 指针 / refwrap）。 */
+TEST(FunctionPmfSfinae, CvCompatibilityMatrix)
+{
+	/* 非 const 成员函数：const 对象/指向 const 的指针/refwrap<const> → false。 */
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const CV&)>,
+										 int (CV::*)()>::value));
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const CV*)>,
+										 int (CV::*)()>::value));
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const CV&)>,
+										 int (CV::*)() volatile>::value));
+	/* const 成员函数：非 const 对象 / 指针 / refwrap 均可。 */
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(CV&)>,
+										int (CV::*)() const>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(const CV&)>,
+										int (CV::*)() const>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(CV*)>,
+										int (CV::*)() const>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(const CV*)>,
+										int (CV::*)() const>::value));
+	/* volatile：volatile 对象 + volatile 成员 ✓；非 volatile 对象 + volatile 成员 ✓；
+	 * volatile 对象 + 非 volatile 成员 ✗。 */
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(volatile CV&)>,
+										int (CV::*)() volatile>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(CV&)>,
+										int (CV::*)() volatile>::value));
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(volatile CV&)>,
+										 int (CV::*)()>::value));
+	/* const volatile 成员函数：四种对象形态均可调用。 */
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(CV&)>,
+										int (CV::*)() const volatile>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(const CV&)>,
+										int (CV::*)() const volatile>::value));
+	EXPECT_TRUE((cxx14::is_constructible<cxx14::function<int(volatile CV&)>,
+										int (CV::*)() const volatile>::value));
+	/* reference_wrapper 对象形态（form 3）。 */
+	typedef cxx14::reference_wrapper<int (CV::*)()> RwPmf;
+	typedef cxx14::reference_wrapper<int (CV::*)() const> RwPmfC;
+	EXPECT_TRUE(
+		(cxx14::is_constructible<cxx14::function<int(CV&)>, RwPmf>::value));
+	EXPECT_TRUE(
+		(cxx14::is_constructible<cxx14::function<int(const CV&)>, RwPmfC>::value));
+	EXPECT_FALSE(
+		(cxx14::is_constructible<cxx14::function<int(const CV&)>, RwPmf>::value));
+	EXPECT_FALSE(
+		(cxx14::is_constructible<cxx14::function<int(const CV*, int)>, RwPmfC>::value));
+}
+
+/* 残例实际构造：干净拒绝（is_constructible=false；诊断在约束层）。 */
+TEST(FunctionPmfSfinae, ResidualCleanRejection)
+{
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(const C&)>,
+										 int (C::*)()>::value));
+	EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(C&, std::string)>,
+										 int (C::*)(int)>::value));
 }

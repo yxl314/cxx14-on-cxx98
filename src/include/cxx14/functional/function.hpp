@@ -257,31 +257,67 @@ struct _Lvalue_call_form<_F, true>
   };
 };
 
-// —— 成员指针 INVOKE 探针（A-FUNCTIONAL-W2-001 修复）——
+// —— 成员指针 INVOKE 探针（A-FUNCTIONAL-W2-001 / W2-002 修复）——
 //
 // 旧探针 `mem_fn(declval<_U&>())(args...)` 的 _Mem_fn::operator() 在 C++98 下
 // 无 SFINAE 约束（错误只在函数体实例化时出现），故“未绑定对象的 PMF”也恒良构
-// → 约束误报 true。这里改为真实 INVOKE 形态 + 对象类别前置门控：
-//   1) 对象类别（与 _Invoke_obj_get 分派一致）：类/派生类、指针、reference_wrapper、
-//      带 element_type 的智能指针；其它（如 int）→ false，且**不实例化** INVOKE
-//      表达式（避免 pmd 在返回类型里硬错）；
-//   2) 表达式 = cxx14::invoke(成员指针, 函数形参探测类型...)：实参个数/成员指针
-//      形态由重载决议检查（无对象实参 → 无匹配重载 → 干净 SFINAE）。
-// 结果落点与旧探针一致（sizeof 未求值上下文，失败=干净 SFINAE）。
+// → 约束误报 true（A-FUNCTIONAL-W2-001）。
+// 改用 `cxx14::invoke(成员指针, 形参...)` 仍不能判定：invoke 的 C++98 通用成员
+// 函数指针前转重载对**任意实参个数**均声明良构（A-FUNCTIONAL-W2-002 残缺陷根因）。
+// 故 form 1/3 的 n 元探针改用**直接成员访问调用表达式**（与 _Mem_fn 实际执行体
+// 一致，C++98 可表达，未求值上下文）：
+//     PMF: (对象表达式 .* declval<PMF&>())(declval<其余形参探测类型>()...)
+//     PMD: (对象表达式 .* declval<PMD&>())            // 仅对象 1 个实参
+// 对象表达式按对象类别归一：类/派生对象 → 探测引用本身；指针/智能指针 → 解引用；
+// reference_wrapper → get()。对象 cv、成员指针 cv 与实参可转换性全部交给表达式
+// 本身判定（不再 remove_cv 丢 cv、不再受通用前转重载干扰）。
 
-template <int _Form>
-struct _Lvalue_invoke_tag
+// 成员指针实参的“对象表达式”探测类型：按值形参用非 const 左值近似 C++14 的右值
+// declval<Arg>()（非 const 成员函数可作用于右值；const 引用形参原样保留）。
+template <typename _Tp>
+struct _Lvalue_mem_arg_probe
+{
+  typedef _Tp &type;
+};
+
+template <typename _Tp>
+struct _Lvalue_mem_arg_probe<_Tp &>
+{
+  typedef _Tp &type;
+};
+
+template <typename _Tp>
+struct _Lvalue_mem_arg_probe<const _Tp &>
+{
+  typedef const _Tp &type;
+};
+
+// 对象类别标签（与 _Lvalue_obj_ok 的合法类别同构）。
+template <int _Kind>
+struct _Lvalue_obj_expr_tag
 {
 };
 
-// 只声明不定义：仅在未求值上下文中取“INVOKE 目标”的引用。
+// 成员指针形态标签（true=PMF 调用表达式；false=PMD 仅对象访问）。
+template <bool _IsMemFun>
+struct _Lvalue_mem_tag
+{
+};
+
+// INVOKE 目标提取：form 1 = 成员指针左值本身；form 3 = reference_wrapper::get()。
+// 只声明不定义（仅未求值上下文）。
+template <int _Form>
+struct _Lvalue_mem_target_tag
+{
+};
+
 template <typename _U>
 _U &
-_Lvalue_invoke_target(_Lvalue_invoke_tag<1>, _U &__u);
+_Lvalue_mem_target(_Lvalue_mem_target_tag<1>, _U &__u);
 
 template <typename _U>
 typename _U::type &
-_Lvalue_invoke_target(_Lvalue_invoke_tag<3>, _U &__u);
+_Lvalue_mem_target(_Lvalue_mem_target_tag<3>, _U &__u);
 
 // 成员指针类型（form 1 本身；form 3 为 reference_wrapper 的底层类型）。
 template <int _Form, typename _F>
@@ -385,6 +421,100 @@ struct _Lvalue_arity_ok<_MemPtr, _M, true>
 {
 };
 
+// 对象表达式返回类型（cv 保持：const 对象/指向 const 的指针 → 相应 const 引用）。
+template <typename _ProbeArg, int _Kind>
+struct _Lvalue_obj_ref_type;
+
+template <typename _ProbeArg>
+struct _Lvalue_obj_ref_type<_ProbeArg, 0>
+{
+  typedef _ProbeArg &type; // 类/派生对象：引用本身（cv 保持）
+};
+
+template <typename _ProbeArg>
+struct _Lvalue_obj_ref_type<_ProbeArg, 1>
+{
+  typedef typename remove_pointer<_ProbeArg>::type &type; // *p（pointee cv 保持）
+};
+
+template <typename _ProbeArg>
+struct _Lvalue_obj_ref_type<_ProbeArg, 2>
+{
+  typedef typename _ProbeArg::type &type; // .get()
+};
+
+template <typename _ProbeArg>
+struct _Lvalue_obj_ref_type<_ProbeArg, 3>
+{
+  typedef typename _ProbeArg::element_type &type; // *p（智能指针）
+};
+
+// 只声明不定义：仅在未求值上下文中取对象引用。形参用 `_ProbeArg&` 推导以
+// 保留 cv（按值推导会丢 const/volatile，导致 cv 兼容性误判）。
+template <int _Kind, typename _ProbeArg>
+typename _Lvalue_obj_ref_type<_ProbeArg, _Kind>::type
+_Lvalue_obj_ref(_Lvalue_obj_expr_tag<_Kind>, _ProbeArg &__o);
+
+// 对象类别判定（与 _Lvalue_obj_ok 的“类别 + 类匹配”门控配合；门控 false 时
+// 不实例化表达式）：0=类/派生、1=指针、2=reference_wrapper、
+// 3=带 element_type 的智能指针（B 类扩展）、-1=其它。
+template <typename _Class, typename _Tp,
+          bool = _Lvalue_has_element_type<_Tp>::value>
+struct _Lvalue_obj_cat_class
+{
+  enum
+  {
+    value = _Lvalue_obj_same_or_derived<_Class, _Tp>::value ? 0 : -1
+  };
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_cat_class<_Class, _Tp, true>
+{
+  enum
+  {
+    value = 3
+  };
+};
+
+template <typename _Class, typename _Tp,
+          bool _IsPtr = is_pointer<_Tp>::value,
+          bool _IsRefWrap = _Invoke_is_refwrap<_Tp>::value>
+struct _Lvalue_obj_cat_impl
+    : public _Lvalue_obj_cat_class<_Class, _Tp>
+{
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_cat_impl<_Class, _Tp, true, false>
+{
+  enum
+  {
+    value = 1
+  };
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_cat_impl<_Class, _Tp, false, true>
+{
+  enum
+  {
+    value = 2
+  };
+};
+
+template <typename _MemPtr, typename _ProbeArg>
+struct _Lvalue_obj_cat
+{
+  typedef typename remove_cv<
+      typename remove_reference<_ProbeArg>::type>::type _Tp;
+  typedef typename _Memobj_class<_MemPtr>::type _Class;
+  enum
+  {
+    value = _Lvalue_obj_cat_impl<_Class, _Tp>::value
+  };
+};
+
 // —— 0 元 ——
 template <int _Form, typename _F, typename _R>
 struct _Lvalue_call_probe_0;
@@ -478,308 +608,621 @@ struct __is_lvalue_callable_0
 };
 
 
+
 // —— 1 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_call_invoke_1
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_call_invoke_1<true, _Form, _F, _R, _A1>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_invoke_1
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_invoke_1<true, _Form, _F, _R, _A1>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 2 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_invoke_2
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_invoke_2<true, _Form, _F, _R, _A1, _A2>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_invoke_2
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_invoke_2<true, _Form, _F, _R, _A1, _A2>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 3 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_invoke_3
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_invoke_3
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 4 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_invoke_4
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_invoke_4
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 5 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_invoke_5
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_invoke_5
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 6 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_invoke_6
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_invoke_6
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 7 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_invoke_7
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_invoke_7
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 8 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_invoke_8
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
-  _S_test(char (*)[sizeof((::cxx14::invoke(
-      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>(), declval<typename _Lvalue_mem_arg_probe<_A8>::type>()), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：仅对象访问（元数门控保证 _M == 1）
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_invoke_8
 {
-  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+  static const bool value = false; // 对象类别/元数无效：不实例化成员访问表达式
 };
 
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
+  typedef typename _Lvalue_probe_memptr<_Form, _F>::type _MemPtr;
+  enum
+  {
+    _IsMemFun = is_member_function_pointer<_MemPtr>::value,
+    _ObjCat = _Lvalue_obj_cat<_MemPtr,
+                              typename _Lvalue_mem_arg_probe<_A1>::type>::value
+  };
+
+  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-      ::cxx14::invoke(
-          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
+      (_Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>(), declval<typename _Lvalue_mem_arg_probe<_A8>::type>())), 0))],
+          _Lvalue_mem_tag<true>);
+  // PMD：对象访问结果须可隐式转换到 R
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      _Lvalue_obj_ref(
+          _Lvalue_obj_expr_tag<_ObjCat>(),
+          declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>())), 0))],
+          _Lvalue_mem_tag<false>);
   template <typename _U>
   static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value =
+      sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
 // —— 1 元 ——
