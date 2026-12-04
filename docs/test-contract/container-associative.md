@@ -13,7 +13,7 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | 11 个：`map.hpp`(202 行)、`multimap.hpp`(175)、`set.hpp`(140)、`multiset.hpp`(129)、`unordered_map.hpp`(176)、`unordered_multimap.hpp`(164)、`unordered_set.hpp`(148)、`unordered_multiset.hpp`(145)、`queue.hpp`(82)、`priority_queue.hpp`(84)、`stack.hpp`(78)；**排除** `detail/` 与序列半区头 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `src/tests/unit/container/`（**24 TU，129 gtest 用例** + 3 组 oracle；r4 新增 `container_alloc_ctor_stateful_test.cpp` 8 用例，见 §6 A-R4-CONTAINER-001..004）、`src/tests/negative/container/`（8 条负向） |
+| 测试目录 | `src/tests/unit/container/`（**24 TU，131 gtest 用例** + 3 组 oracle；r4 新增 `container_alloc_ctor_stateful_test.cpp` 8 用例，见 §6 A-R4-CONTAINER-001..004）、`src/tests/negative/container/`（8 条负向） |
 | 负责任务 | task-49 / 分支 `feat/test-container-assoc`（基线 `feat/test-rewrite` `4b3c492`） |
 | 完成状态 | **已完成（2026-12-03）**：本半区覆盖率 line 100% / branch 100%（§4 两套数字）；purity/scope 门禁 PASS；负向 8/8 PASS（g++ 15.2）；mutation 3 条 KILLED；新缺陷 1 条已修复（BUG-TESTREWRITE-CONTAINER-001 → task-108，红测转绿、12 行缺陷例外已删，见 §6） |
 | A/B/C/D | A 类 62 行；B 类 31 行（边界均写并测）；C 类 6 行、D 类 4 行（负向证明不提供） |

@@ -24,11 +24,15 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <new>
 
 namespace
 {
 
 int g_mismatch = 0;
+
+// 分配失败注入：>0 时按序递减，减到 0 的那次 allocate 抛 std::bad_alloc。
+int g_fail_alloc_after = 0;
 
 // 指针 -> 分配实例 id 的全局登记表（单 TU 单线程测试足够）。
 struct Registry
@@ -82,6 +86,12 @@ struct IdAlloc
 
   pointer allocate(size_type __n, const void* = 0)
   {
+    if (g_fail_alloc_after > 0)
+      {
+	--g_fail_alloc_after;
+	if (g_fail_alloc_after == 0)
+	  throw std::bad_alloc();
+      }
     pointer __q = static_cast<pointer>(::operator new(__n * sizeof(_Tp)));
     g_reg.add(__q, id);
     return __q;
@@ -333,6 +343,112 @@ void check_unordered_set_alloc_ctors()
     EXPECT_EQ(1u, (unsigned)__d.count(2));
     EXPECT_EQ(1u, (unsigned)__s.count(2));
   }
+  EXPECT_EQ(0, g_mismatch);
+}
+
+// ---------------------------------------------------------------------------
+// 异常注入：不等 allocator 的 (tag<vector>, alloc) 构造清理路径
+// （A-R4-CONTAINER-001 新增 catch(...) / _M_deallocate / throw; 行）
+//
+// ThrowingCopy 无 tag 移动构造 -> cxx14::move_if_noexcept 回退 const T&，
+// 逐元素构造走拷贝，可在第 k 次拷贝时确定性抛异常。
+// ---------------------------------------------------------------------------
+struct ThrowingCopy
+{
+  int v;
+  static int live;       // 活动实例数（构造 ++ / 析构 --）
+  static int throw_arm;  // >0：递减，减到 0 的那次拷贝构造抛 int
+  explicit ThrowingCopy(int __x) : v(__x) { ++live; }
+  ThrowingCopy(const ThrowingCopy& __o) : v(__o.v)
+  {
+    if (throw_arm > 0)
+      {
+	--throw_arm;
+	if (throw_arm == 0)
+	  throw 42;
+      }
+    ++live;
+  }
+  ~ThrowingCopy() { --live; }
+  ThrowingCopy& operator=(const ThrowingCopy& __o) { v = __o.v; return *this; }
+};
+int ThrowingCopy::live = 0;
+int ThrowingCopy::throw_arm = 0;
+
+typedef IdAlloc<ThrowingCopy> AThrow;
+
+// 不等 allocator：第 2 个元素拷贝时抛 -> helper 销毁已构造的新元素、catch 用
+// 目标 allocator 释放新存储、异常传播；源容器保持原状（clear 未执行）。
+TEST(ContainerAllocCtorStateful, VectorTagMoveAllocElementThrowCleanup)
+{
+  typedef cxx14::vector<ThrowingCopy, AThrow> V;
+  typedef V::allocator_type A;
+  {
+    V __s(A(1));
+    for (int i = 0; i < 4; ++i)
+      __s.push_back(ThrowingCopy(i));
+    const int __live0 = ThrowingCopy::live;
+    const int __m0 = g_mismatch;
+    int __threw = 0;
+    ThrowingCopy::throw_arm = 2; // 第 2 次拷贝构造抛 int
+    try
+      {
+	V __d(cxx14::move(__s), A(2));
+      }
+    catch (int)
+      { __threw = 1; }
+    ThrowingCopy::throw_arm = 0;
+    EXPECT_EQ(1, __threw);
+    // 新存储上已构造的元素已被 helper 销毁：无元素泄漏。
+    EXPECT_EQ(__live0, ThrowingCopy::live);
+    // catch 中 _M_deallocate 用的是自身 allocator（id=2），无跨 allocator 释放。
+    EXPECT_EQ(0, g_mismatch - __m0);
+    // 源容器未被清空（clear 在成功路径末尾），内容仍合法。
+    EXPECT_EQ(4u, (unsigned)__s.size());
+    EXPECT_EQ(0, __s[0].v);
+    EXPECT_EQ(3, __s[3].v);
+  }
+  EXPECT_EQ(0, g_mismatch);
+
+  // 异常后再次构造（不残留下一次可用的损坏状态）：成功路径仍正确。
+  {
+    V __s(A(1));
+    for (int i = 0; i < 3; ++i)
+      __s.push_back(ThrowingCopy(i));
+    V __d(cxx14::move(__s), A(2));
+    EXPECT_EQ(3u, (unsigned)__d.size());
+    EXPECT_EQ(2, __d[2].v);
+    EXPECT_TRUE(__s.empty());
+  }
+  EXPECT_EQ(0, g_mismatch);
+}
+
+// vector<bool>：位代理无元素级拷贝抛异常路径，改为注入目标 allocator 分配失败
+// （_M_initialize 抛 bad_alloc），验证异常传播、无泄漏、无错配释放、源不变。
+TEST(ContainerAllocCtorStateful, VectorBoolTagMoveAllocAllocThrowCleanup)
+{
+  typedef cxx14::vector<bool, ABool> B;
+  typedef B::allocator_type A;
+  B __s(A(1));
+  for (int i = 0; i < 9; ++i)
+    __s.push_back(i % 2 == 0);
+  const int __m0 = g_mismatch;
+  int __threw = 0;
+  g_fail_alloc_after = 1; // 目标位图分配的第一次 allocate 抛 bad_alloc
+  try
+    {
+      B __d(cxx14::move(__s), A(2));
+    }
+  catch (std::bad_alloc&)
+    { __threw = 1; }
+  g_fail_alloc_after = 0;
+  EXPECT_EQ(1, __threw);
+  EXPECT_EQ(0, g_mismatch - __m0);
+  EXPECT_EQ(9u, (unsigned)__s.size());
+  // 复原后可正常构造。
+  B __d(cxx14::move(__s), A(2));
+  EXPECT_EQ(9u, (unsigned)__d.size());
+  EXPECT_TRUE(__s.empty());
   EXPECT_EQ(0, g_mismatch);
 }
 

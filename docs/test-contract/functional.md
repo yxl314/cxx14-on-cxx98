@@ -13,9 +13,9 @@
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
 | 公开头文件 | `src/include/cxx14/functional/functional.hpp`（46 行聚合头，无执行行）+ 7 个实现头：`function_objects.hpp`、`result_of.hpp`、`invoke.hpp`、`reference_wrapper.hpp`、`mem_fn.hpp`、`bind.hpp`、`function.hpp`（排除 `detail/`） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `src/tests/unit/functional/`（**18** 个 `*_test.cpp`（118 TEST；v7.7.2 第四轮 A 类修复后实测） + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（13 个编译失败用例） |
+| 测试目录 | `src/tests/unit/functional/`（**19** 个 `*_test.cpp`（122 TEST；v8 第四轮 A 类修复 + 覆盖率补测后实测） + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（13 个编译失败用例） |
 | 负责任务 | task-47（分支 `feat/test-functional`，基线 `feat/test-rewrite@0a7aa52` + `43b30aa` 的 `mem_fn.hpp` R2 修复同步） |
-| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**18 个测试 TU / 118 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
+| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**19 个测试 TU / 122 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118；覆盖率补测 TU `bind_tag_arity_test.cpp`(4) 使 TU 18→19、TEST 118→122）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
 
 ## 1. 接口契约表
 
@@ -231,12 +231,12 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti
 
 - [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（含 C/D 类 7 行），无遗漏公开接口
 - [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 10 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（**18 个 TU / 118 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] 每契约簇有 gtest 断言（**19 个 TU / 122 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST，覆盖率补测 +1 TU/+4 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
 - [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（13 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 13/13 PASS）
 - [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
-- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**18 个 TU / 118 TEST 全绿**（v7.7.2 第四轮 A 类修复后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
+- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**19 个 TU / 122 TEST 全绿**（v8 第四轮 A 类修复 + 覆盖率补测后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
 - [x] `test_purity.py --module functional --gate` PASS；`test_scope_matrix.py --gate` 中 functional 行合规（其余模块未交付的 FAIL 不属本任务）
 - [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`reports/test-rewrite-functional.md`
 
