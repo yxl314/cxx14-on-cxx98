@@ -725,7 +725,7 @@ TEST(CoverageFill, TryLockFailureIndexMatrix)
 struct ReadyWhileWaitingSetter
 {
   cxx14::promise<int> *p;
-  int *go;
+  volatile int *go;
   void operator()() const
   {
     while (*go == 0) { }
@@ -741,7 +741,7 @@ TEST(CoverageFill, WaitReadyWhileWaiting)
     {
       cxx14::promise<int> p;
       cxx14::future<int> f = p.get_future();
-      int go = 0;
+      volatile int go = 0;
       ReadyWhileWaitingSetter setter = { &p, &go };
       cxx14::thread t(setter);
       go = 1;
@@ -759,7 +759,7 @@ TEST(CoverageFill, WaitReadyWhileWaiting)
     {
       cxx14::promise<int> p;
       cxx14::future<int> f = p.get_future();
-      int go = 0;
+      volatile int go = 0;
       ReadyWhileWaitingSetter setter = { &p, &go };
       cxx14::thread t(setter);
       go = 1;

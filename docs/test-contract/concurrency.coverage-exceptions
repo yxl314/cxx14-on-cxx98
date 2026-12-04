@@ -207,17 +207,26 @@ cxx14/concurrency/shared_mutex.hpp:330  [D] 多实例化/多形态合成分支�
 cxx14/concurrency/shared_mutex.hpp:331  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
 
 ## concurrency/thread.hpp
-cxx14/concurrency/thread.hpp:288  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
-cxx14/concurrency/thread.hpp:289  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
-cxx14/concurrency/thread.hpp:294  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
-cxx14/concurrency/thread.hpp:295  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
-cxx14/concurrency/thread.hpp:351  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
-cxx14/concurrency/thread.hpp:384  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
-cxx14/concurrency/thread.hpp:473  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
-cxx14/concurrency/thread.hpp:477  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
-cxx14/concurrency/thread.hpp:478  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
-cxx14/concurrency/thread.hpp:479  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
-cxx14/concurrency/thread.hpp:480  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
-cxx14/concurrency/thread.hpp:493  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
-cxx14/concurrency/thread.hpp:495  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
-cxx14/concurrency/thread.hpp:496  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/thread.hpp:369  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:370  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:375  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:376  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:498  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:531  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:620  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/thread.hpp:624  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:625  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
+cxx14/concurrency/thread.hpp:626  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/thread.hpp:627  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:640  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
+cxx14/concurrency/thread.hpp:642  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/thread.hpp:643  [A] 平台原语错误分支：native/POSIX 调用返回非 0 才进入 __throw_system_error（本机 pthread 正常路径永不失败，不可注入）
+cxx14/concurrency/thread.hpp:232  [D] A-012/A-013 tag 构造 0 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:241  [D] A-012/A-013 tag 构造 1 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:250  [D] A-012/A-013 tag 构造 2 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:259  [D] A-012/A-013 tag 构造 3 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:268  [D] A-012/A-013 tag 构造 4 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:277  [D] A-012/A-013 tag 构造 5 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:286  [D] A-012/A-013 tag 构造 6 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:295  [D] A-012/A-013 tag 构造 7 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径
+cxx14/concurrency/thread.hpp:304  [D] A-012/A-013 tag 构造 8 元的 new _State_impl 表达式多实例化/EH 合成臂：同一源码行 block0 的 0/4、0/6、0/7 臂为 gcov 跨 TU/实例化臂号拼接伪影（正常路径臂已由 1..8 元用例覆盖，line 100%）；与既有 498/531/640 同口径

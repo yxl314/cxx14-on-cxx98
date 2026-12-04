@@ -6,13 +6,13 @@
 cxx14/functional/bind.hpp:3507  [C] cleanup landing-pad：-O0 --coverage 对“返回非平凡对象/异常清理”生成的合成边，仅异常展开时经过（正常返回路径已覆盖）（bind 返回 _Bind 对象的闭括号清理行）
 
 ## functional/function.hpp
-cxx14/functional/function.hpp:2069  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走；clone 抛异常已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 236）
-cxx14/functional/function.hpp:2070  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走）（-O0 重基线行号重映射，原登记行 237）
-cxx14/functional/function.hpp:2082  delete 的 EH edge（析构抛异常才走；实际析构不抛）（-O0 重基线行号重映射，原登记行 249）
-cxx14/functional/function.hpp:2090  防御性 switch default（只用 4 个内部操作码，default 不可达）（-O0 重基线行号重映射，原登记行 257）
-cxx14/functional/function.hpp:2114  防御性 switch default（-fno-rtti 时 __get_type_info 被条件编译剔除，default 兜底不可达）（-O0 重基线行号重映射，原登记行 281）
-cxx14/functional/function.hpp:2115  防御性 switch default（_Manager_operation 枚举全列举，default 仅为编译屏障；break 行不可达）
-cxx14/functional/function.hpp:2164  堆存储 _M_init_functor 的 EH edge（new 拷贝构造抛异常才走；已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 331）
+cxx14/functional/function.hpp:2425  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走；clone 抛异常已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 236）
+cxx14/functional/function.hpp:2426  堆存储 manager 的 EH edge（new 拷贝构造抛异常才走）（-O0 重基线行号重映射，原登记行 237）
+cxx14/functional/function.hpp:2438  delete 的 EH edge（析构抛异常才走；实际析构不抛）（-O0 重基线行号重映射，原登记行 249）
+cxx14/functional/function.hpp:2446  防御性 switch default（只用 4 个内部操作码，default 不可达）（-O0 重基线行号重映射，原登记行 257）
+cxx14/functional/function.hpp:2470  防御性 switch default（-fno-rtti 时 __get_type_info 被条件编译剔除，default 兜底不可达）（-O0 重基线行号重映射，原登记行 281）
+cxx14/functional/function.hpp:2471  防御性 switch default（_Manager_operation 枚举全列举，default 仅为编译屏障；break 行不可达）
+cxx14/functional/function.hpp:2520  堆存储 _M_init_functor 的 EH edge（new 拷贝构造抛异常才走；已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 331）
 
 ## functional/invoke.hpp
 cxx14/functional/invoke.hpp:241  [C] cleanup landing-pad/行号归属残臂：-O0 --coverage 对“返回非平凡对象/异常清理”的表达式生成合成边，仅异常展开时经过（正常返回路径已覆盖）（invoke 重载闭括号）
