@@ -286,11 +286,34 @@ endfunction()
 include(CheckCXXSourceCompiles)
 unset(CXX14_ORACLE_STDREF_SUPPORTED CACHE)
 if(MSVC)
-  set(_cxx14_oracle_flag "/std:c++14")
+  # task-168：MSVC 在 /std:c++14 下 __cplusplus 仍是 199711L（除非 /Zc:__cplusplus）。
+  # 共享 oracle 用例头用 `#if __cplusplus >= 201103L` 切换 cxx14/C++98 与 std/C++14
+  # 两侧；缺 /Zc:__cplusplus 时参考侧（stdref TU）误走 C++98 分支 → 引用
+  # <cxx14/...>（参考侧无 repo include → C1083）或两侧都跑 cxx14 实现（oracle 语义
+  # 失效）。/Zc:__cplusplus 让参考侧真正走 C++14 `std::` 分支。
+  # 注意：必须是 **CMake 列表**（分号分隔），否则 target_compile_options 会把
+  # 整串当一个选项 → flags.make 里写成 "/std:c++14 /Zc:__cplusplus" 单参数，
+  # cl 不认、/Zc:__cplusplus 不生效（win11 实测 C1083 依旧）。
+  set(_cxx14_oracle_flags /std:c++14 /Zc:__cplusplus)
+  # task-167：MSVC 的 cl 默认按本地代码页（936/GBK）解码源文件；oracle 用例表/
+  # 资产含中文注释。CMAKE_REQUIRED_FLAGS 不继承 CMAKE_CXX_FLAGS（全局 /utf-8
+  # 只在正式目标上），探测命令必须与正式构建同口径显式带 /utf-8，否则 GBK
+  # 解码中文产生 C4819/C2143 → 探测误判失败 → oracle 测试被静默 SKIP
+  # （win11 v4 实测：public 注册数 219→217，unique_ptr/weak_ptr 两个 oracle 测试消失）。
 else()
-  set(_cxx14_oracle_flag "-std=c++14")
+  set(_cxx14_oracle_flags -std=c++14)
 endif()
-set(CMAKE_REQUIRED_FLAGS "${_cxx14_oracle_flag}")
+# 供 CMAKE_REQUIRED_FLAGS / 资产探测 / 日志用的字符串形式（空格分隔）；
+# CXX14_ORACLE_STDREF_FLAG 保持列表形式供 target_compile_options 逐项传给 cl。
+string(REPLACE ";" " " _cxx14_oracle_flag "${_cxx14_oracle_flags}")
+if(MSVC)
+  set(_cxx14_oracle_required_flags "${_cxx14_oracle_flag} /utf-8")
+else()
+  set(_cxx14_oracle_required_flags "${_cxx14_oracle_flag}")
+endif()
+# 保存/恢复原 CMAKE_REQUIRED_FLAGS（不污染后续 check_* / try_compile 探测）。
+set(_cxx14_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+set(CMAKE_REQUIRED_FLAGS "${_cxx14_oracle_required_flags}")
 # 泛型 lambda 是 C++14 语言特性：能编过即说明编译器真实进入 C++14 模式
 # （也顺带验证标准旗标被接受；g++4.4.7 的 `-std=c++14` 会直接报错）。
 check_cxx_source_compiles("
@@ -299,9 +322,10 @@ int main()
   auto __f = [](auto __x) { return __x; };
   return __f(0);
 }" CXX14_ORACLE_STDREF_SUPPORTED)
-unset(CMAKE_REQUIRED_FLAGS)
+set(CMAKE_REQUIRED_FLAGS "${_cxx14_saved_required_flags}")
+unset(_cxx14_saved_required_flags)
 if(CXX14_ORACLE_STDREF_SUPPORTED)
-  set(CXX14_ORACLE_STDREF_FLAG "${_cxx14_oracle_flag}")
+  set(CXX14_ORACLE_STDREF_FLAG "${_cxx14_oracle_flags}")
   message(STATUS "oracle stdref：C++14 参考侧启用（${_cxx14_oracle_flag}，不依赖 CMake 版本）")
 else()
   set(CXX14_ORACLE_STDREF_FLAG "")
@@ -387,8 +411,11 @@ function(cxx14_add_gtest_test src scope)
         set(_oracle_probe_obj
             "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/oracle_probe_${name}.obj")
         execute_process(
-          COMMAND ${CMAKE_CXX_COMPILER} /nologo /std:c++14 /c
-                  /I "${_oracle_dir}" /I "${CMAKE_CURRENT_SOURCE_DIR}/include"
+          # task-167：/utf-8 必须与正式构建同口径（资产含中文注释；cl 默认
+          # GBK 解码会 C4819/C2143 → 资产探测误判失败 → oracle 测试被 SKIP）。
+          # 注意 execute_process 同样不继承 CMAKE_CXX_FLAGS，必须显式给。
+          COMMAND ${CMAKE_CXX_COMPILER} /nologo /std:c++14 /Zc:__cplusplus /utf-8 /c
+                  /I "${_oracle_dir}"
                   /Fo${_oracle_probe_obj} "${_oracle_stdref}"
           RESULT_VARIABLE _oracle_probe_rc
           OUTPUT_VARIABLE _oracle_probe_out
@@ -397,7 +424,7 @@ function(cxx14_add_gtest_test src scope)
       else()
         execute_process(
           COMMAND ${CMAKE_CXX_COMPILER} ${CXX14_ORACLE_STDREF_FLAG} -fsyntax-only
-                  -I "${_oracle_dir}" -I "${CMAKE_CURRENT_SOURCE_DIR}/include"
+                  -I "${_oracle_dir}"
                   "${_oracle_stdref}"
           RESULT_VARIABLE _oracle_probe_rc
           OUTPUT_VARIABLE _oracle_probe_out

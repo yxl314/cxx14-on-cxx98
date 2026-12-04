@@ -12,6 +12,24 @@
 //   - 64 位观察量拆成 hi/lo 两个 unsigned long 用例分别比较；
 //   - 异常类用例返回"是否按预期抛出"的 0/1（两侧必须同为 1）。
 // 纯 C++98 语法，保证被测侧（-std=c++98）可编译。
+//
+// 【测试资产 ODR/假差分修复（task-166）】
+//   本文件被 test（C++98 + cxx14::bitset）与 stdref（C++14 + std::bitset）两个
+//   TU 各自 include；用例函数若声明为全局 `inline`，两侧会产生**同名不同体**的
+//   弱符号定义（`ct::` 分别是 cxx14/std）→ ODR 违规，链接器只保留其中一份
+//   （实测默认保留 cxx14 侧）→ oracle 长期处于“假差分”状态（std 侧根本没执行
+//   自己的 body）。因此所有用例函数必须是 **`static inline`**（每 TU 内部链接、
+//   各用本体）。详见 reports/bitset-oracle-widestream-triage.md。
+//
+// 【已知环境缺陷对用例的影响（stream_in_wide）】
+//   libstdc++ 的 `std::bitset<N>::operator>>` 对宽字符流使用
+//   `__builtin_alloca(_Nb)` 分配缓冲区——分配的是 _Nb **字节** 而不是
+//   _Nb * sizeof(_CharT) 字节；wchar_t（4 字节）下 `_Nb <= 256` 时必然
+//   栈缓冲区溢出（UB）。g++ 上碰巧不崩溃（ASan 仍报 stack-buffer-overflow），
+//   clang 上栈布局不同 → 常以 std::invalid_argument("bitset::_M_copy_from_ptr")
+//   失败。因此宽流抽取用例改用 `_Nb = 300`（>256，libstdc++ 走正确的
+//   `new _CharT[_Nb]` 分支），保持“宽字符流抽取”契约差分；cxx14 侧实现无此
+//   缺陷（不经过该 libstdc++ 分支）。该 libstdc++ 缺陷已登记（PR 候选，见报告）。
 // ===========================================================================
 #ifndef CXX14_TESTS_BITSET_ORACLE_CASES_HPP
 #define CXX14_TESTS_BITSET_ORACLE_CASES_HPP 1
@@ -35,7 +53,7 @@ unsigned long pack(const _Bitset& __b)
 }
 
 // ---- 构造 / 查询 ----
-inline unsigned long default_queries()
+static inline unsigned long default_queries()
 {
   ct::bitset<8> __b;
   unsigned long __r = __b.size() * 1000 + __b.count() * 100;
@@ -44,7 +62,7 @@ inline unsigned long default_queries()
   return __r;
 }
 
-inline unsigned long all_query()
+static inline unsigned long all_query()
 {
   ct::bitset<0> __z;
   ct::bitset<8> __b;
@@ -53,39 +71,39 @@ inline unsigned long all_query()
          (__b.any() ? 1UL : 0UL);
 }
 
-inline unsigned long from_ulong()
+static inline unsigned long from_ulong()
 {
   return ct::bitset<16>(0xABCDUL).to_ulong();
 }
 
-inline unsigned long from_string()
+static inline unsigned long from_string()
 {
   return pack(ct::bitset<8>("10110"));
 }
 
-inline unsigned long from_string_sub()
+static inline unsigned long from_string_sub()
 {
   return pack(ct::bitset<8>(std::string("10110"), 1, 2));
 }
 
-inline unsigned long from_string_custom_chars()
+static inline unsigned long from_string_custom_chars()
 {
   return pack(ct::bitset<8>(std::string("xyxyxxyy"), 0,
                             std::string::npos, 'x', 'y'));
 }
 
-inline unsigned long from_char_ptr()
+static inline unsigned long from_char_ptr()
 {
   return pack(ct::bitset<8>("101101", 4, '0', '1'));
 }
 
-inline unsigned long from_wstring()
+static inline unsigned long from_wstring()
 {
   return pack(ct::bitset<8>(std::wstring(L"1010")));
 }
 
 // ---- 位操作 ----
-inline unsigned long set_reset_flip()
+static inline unsigned long set_reset_flip()
 {
   ct::bitset<16> __b;
   __b.set();
@@ -97,7 +115,7 @@ inline unsigned long set_reset_flip()
   return ((__r * 3UL) & 0xFFFFFFFFUL) + pack(__b);
 }
 
-inline unsigned long reference_proxy()
+static inline unsigned long reference_proxy()
 {
   ct::bitset<8> __b;
   __b[0] = true;
@@ -109,7 +127,7 @@ inline unsigned long reference_proxy()
   return pack(__b) * 10 + (__n1 ? 1UL : 0UL);
 }
 
-inline unsigned long test_and_index()
+static inline unsigned long test_and_index()
 {
   ct::bitset<16> __b;
   __b.set(15);
@@ -121,7 +139,7 @@ inline unsigned long test_and_index()
 }
 
 // ---- 位运算 / 比较 ----
-inline unsigned long bitwise_ops()
+static inline unsigned long bitwise_ops()
 {
   ct::bitset<16> __a(0xF0F0UL), __b(0x0FF0UL);
   unsigned long __r = pack(__a & __b) | (pack(__a | __b) << 16);
@@ -135,7 +153,7 @@ inline unsigned long bitwise_ops()
   return __r & 0xFFFFFFFFUL;
 }
 
-inline unsigned long compare_ops()
+static inline unsigned long compare_ops()
 {
   ct::bitset<8> __a(0xA5UL), __b(0xA5UL), __c(0x5AUL);
   return (__a == __b ? 1UL : 0UL) + (__a != __b ? 2UL : 0UL) +
@@ -143,7 +161,7 @@ inline unsigned long compare_ops()
 }
 
 // ---- 移位 ----
-inline unsigned long shifts_basic()
+static inline unsigned long shifts_basic()
 {
   ct::bitset<16> __b(0x0011UL);
   unsigned long __r = pack(__b << 1);
@@ -154,7 +172,7 @@ inline unsigned long shifts_basic()
   return __r;
 }
 
-inline unsigned long shifts_cross_word()
+static inline unsigned long shifts_cross_word()
 {
   // N=65：bit32 跨 32 位字边界（ILP32 的 _WordT；LP64 也在同一路径）
   ct::bitset<65> __b;
@@ -172,12 +190,12 @@ inline unsigned long shifts_cross_word()
 }
 
 // ---- 转换 ----
-inline unsigned long to_ulong_small()
+static inline unsigned long to_ulong_small()
 {
   return ct::bitset<8>(0xA5UL).to_ulong() * 1000UL + ct::bitset<0>().to_ulong();
 }
 
-inline unsigned long to_ulong_boundary()
+static inline unsigned long to_ulong_boundary()
 {
   // unsigned long 位宽恰好可表示的最高位
   ct::bitset<sizeof(unsigned long) * CHAR_BIT> __b;
@@ -187,7 +205,7 @@ inline unsigned long to_ulong_boundary()
              : 0UL;
 }
 
-inline unsigned long to_ulong_overflow()
+static inline unsigned long to_ulong_overflow()
 {
   ct::bitset<sizeof(unsigned long) * CHAR_BIT + 1> __b;
   __b.set(sizeof(unsigned long) * CHAR_BIT);
@@ -206,7 +224,7 @@ inline unsigned long to_ulong_overflow()
   return 0;
 }
 
-inline unsigned long to_ullong_hi()
+static inline unsigned long to_ullong_hi()
 {
   ct::bitset<64> __b;
   __b.set(0);
@@ -215,7 +233,7 @@ inline unsigned long to_ullong_hi()
   return (unsigned long)(__b.to_ullong() >> 32);
 }
 
-inline unsigned long to_ullong_lo()
+static inline unsigned long to_ullong_lo()
 {
   ct::bitset<64> __b;
   __b.set(0);
@@ -224,7 +242,7 @@ inline unsigned long to_ullong_lo()
   return (unsigned long)(__b.to_ullong());
 }
 
-inline unsigned long to_ullong_overflow()
+static inline unsigned long to_ullong_overflow()
 {
   ct::bitset<65> __b;
   __b.set(64);
@@ -243,32 +261,32 @@ inline unsigned long to_ullong_overflow()
   return 0;
 }
 
-inline unsigned long to_string_default()
+static inline unsigned long to_string_default()
 {
   return ct::bitset<8>(0xA5UL).to_string() == "10100101" ? 1UL : 0UL;
 }
 
-inline unsigned long to_string_custom()
+static inline unsigned long to_string_custom()
 {
   ct::bitset<8>(0xA5UL).to_string('a', 'b');
   return ct::bitset<8>(0xA5UL).to_string('a', 'b') == "babaabab" ? 1UL : 0UL;
 }
 
-inline unsigned long to_string_empty()
+static inline unsigned long to_string_empty()
 {
   ct::bitset<0> __b;
   return __b.to_string().empty() ? 1UL : 0UL;
 }
 
 // ---- 流 I/O ----
-inline unsigned long stream_out()
+static inline unsigned long stream_out()
 {
   std::ostringstream __os;
   __os << ct::bitset<8>(0x5AUL);
   return __os.str() == ct::bitset<8>(0x5AUL).to_string() ? 1UL : 0UL;
 }
 
-inline unsigned long stream_in_normal()
+static inline unsigned long stream_in_normal()
 {
   std::istringstream __is("1101");
   ct::bitset<8> __b;
@@ -277,7 +295,7 @@ inline unsigned long stream_in_normal()
          (__is.eof() ? 1UL : 0UL);
 }
 
-inline unsigned long stream_in_stop_char()
+static inline unsigned long stream_in_stop_char()
 {
   // BUG-BITSET-002：非 0/1 字符终止、不置 failbit、字符保留
   std::istringstream __is("1102");
@@ -289,7 +307,7 @@ inline unsigned long stream_in_stop_char()
          (unsigned long)__next * 10 + (__is.bad() ? 1UL : 0UL);
 }
 
-inline unsigned long stream_in_empty()
+static inline unsigned long stream_in_empty()
 {
   std::istringstream __is("");
   ct::bitset<4> __b;
@@ -298,7 +316,7 @@ inline unsigned long stream_in_empty()
          (__b.count() == 0 ? 4UL : 0UL);
 }
 
-inline unsigned long stream_in_bad_first()
+static inline unsigned long stream_in_bad_first()
 {
   std::istringstream __is("x101");
   ct::bitset<4> __b;
@@ -306,7 +324,7 @@ inline unsigned long stream_in_bad_first()
   return (__is.fail() ? 1UL : 0UL) + (__b.count() == 0 ? 2UL : 0UL);
 }
 
-inline unsigned long stream_in_partial_eof()
+static inline unsigned long stream_in_partial_eof()
 {
   std::istringstream __is("101");
   ct::bitset<8> __b;
@@ -315,7 +333,7 @@ inline unsigned long stream_in_partial_eof()
          (__is.eof() ? 1UL : 0UL);
 }
 
-inline unsigned long stream_in_no_chars_zero_n()
+static inline unsigned long stream_in_no_chars_zero_n()
 {
   std::istringstream __is("101");
   ct::bitset<0> __b;
@@ -323,16 +341,18 @@ inline unsigned long stream_in_no_chars_zero_n()
   return pack(__b) + (__is.fail() ? 0UL : 1UL);
 }
 
-inline unsigned long stream_in_wide()
+// 宽字符流抽取（见文件头【已知环境缺陷】：N 必须 > 256，避开 libstdc++
+// operator>> 的 alloca 尺寸缺陷；语义与 std 侧逐项差分）。
+static inline unsigned long stream_in_wide()
 {
   std::wistringstream __wis(L"1010");
-  ct::bitset<8> __b;
+  ct::bitset<300> __b;
   __wis >> __b;
-  return pack(__b);
+  return __b.to_ulong();
 }
 
 // ---- 越界异常 ----
-inline unsigned long out_of_range_set()
+static inline unsigned long out_of_range_set()
 {
   ct::bitset<8> __b;
   try
@@ -346,7 +366,7 @@ inline unsigned long out_of_range_set()
   return 0;
 }
 
-inline unsigned long out_of_range_test()
+static inline unsigned long out_of_range_test()
 {
   ct::bitset<0> __b;
   try
@@ -360,7 +380,7 @@ inline unsigned long out_of_range_test()
   return 0;
 }
 
-inline unsigned long invalid_string_char()
+static inline unsigned long invalid_string_char()
 {
   try
     {
