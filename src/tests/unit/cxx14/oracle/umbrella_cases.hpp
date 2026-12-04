@@ -108,6 +108,12 @@ static inline int umb_functional_hash_stable()
 	return (int)(UMB::hash<int>()(42) == UMB::hash<int>()(42));
 }
 
+/* functional：hash 数值差分（A 类实现口径：整型 trivial hash = 直接转型）。
+ * 两侧同值 → 同时验证「跨实现数值一致」，而非自我比较。 */
+static inline int umb_functional_hash_long_7() { return (int)UMB::hash<long>()(7L); }
+static inline int umb_functional_hash_int_42() { return (int)UMB::hash<int>()(42); }
+static inline int umb_functional_hash_long_0() { return (int)UMB::hash<long>()(0L); }
+
 /* ---- container + algorithm + iterator ---- */
 static inline int umb_container_vector_size()
 {

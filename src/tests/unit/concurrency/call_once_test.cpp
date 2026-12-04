@@ -15,8 +15,6 @@ int g_calls = 0;
 int g_attempts = 0;
 bool g_first_should_throw = false;
 
-void count_call() { ++g_calls; }
-
 void throw_then_count()
 {
   ++g_attempts;

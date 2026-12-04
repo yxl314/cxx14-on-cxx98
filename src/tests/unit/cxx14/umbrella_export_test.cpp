@@ -181,3 +181,50 @@ TEST(UmbrellaExport, VersionTuReferenced)
 	ASSERT_TRUE(v != 0);
 	EXPECT_STREQ("cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)", v);
 }
+
+/* ---- 第三轮 Wave-3 回收：cxx14-r004 锁池 key 值域契约 ----
+ * 经伞头可达的实现符号（不 include detail，保持黑盒 include 纪律）：
+ * _Sp_impl::_Sp_lock_pool_t::_S_key(p) 必须落在 [0, _S_count)，否则
+ * atomic shared_ptr 的 _Sp_locker 会越界访问 _S_locks[]。 */
+TEST(UmbrellaExport, LockPoolKeyWithinPoolBounds)
+{
+	typedef cxx14::_Sp_impl::_Sp_lock_pool_t pool_type;
+	int objects[4096];
+	for (int i = 0; i < 4096; ++i)
+	{
+		unsigned char key = pool_type::_S_key(&objects[i]);
+		ASSERT_LT(static_cast<unsigned>(key),
+		          static_cast<unsigned>(pool_type::_S_count))
+		    << "object #" << i;
+		EXPECT_EQ(&pool_type::_S_lock(key), &pool_type::_S_locks[key]);
+	}
+	/* 空指针 / 静态对象边界 */
+	EXPECT_LT(static_cast<unsigned>(pool_type::_S_key(static_cast<void *>(0))),
+	          static_cast<unsigned>(pool_type::_S_count));
+	static int static_object;
+	EXPECT_LT(static_cast<unsigned>(pool_type::_S_key(&static_object)),
+	          static_cast<unsigned>(pool_type::_S_count));
+}
+
+/* ---- 第三轮 Wave-3 回收：cxx14-r025 C++98 nullptr 替身对象转换契约 ----
+ * C++98 模式：cxx14::null_ptr 可隐式转换到任意指针类型（转换结果必为空）；
+ * C++11+ 模式走语言关键字 nullptr。注入 return 0→1 变异时本用例编译失败。 */
+TEST(UmbrellaExport, NullptrShimConvertsToPointerTypes)
+{
+#if defined(_MSC_VER) || (defined(__cplusplus) && (__cplusplus >= 201103L))
+	/* C++11+：nullptr 是语言关键字，null_ptr 替身不参与 */
+	int *p = nullptr;
+	const int *cp = nullptr;
+	void *vp = nullptr;
+	int (*fp)(int) = nullptr;
+#else
+	int *p = cxx14::null_ptr;
+	const int *cp = cxx14::null_ptr;
+	void *vp = cxx14::null_ptr;
+	int (*fp)(int) = cxx14::null_ptr;
+#endif
+	EXPECT_EQ(static_cast<int *>(0), p);
+	EXPECT_EQ(static_cast<const int *>(0), cp);
+	EXPECT_EQ(static_cast<void *>(0), vp);
+	EXPECT_TRUE(fp == 0);
+}

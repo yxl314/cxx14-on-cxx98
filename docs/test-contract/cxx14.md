@@ -14,7 +14,7 @@
 | 公开头文件 | `src/include/cxx14/cxx14.hpp`（59 行，纯聚合：18 个 `#include` + F7 宏纪律注释 + F8 ext_shim 双重包含 `#error` 防护）、`src/include/cxx14/version.hpp`（17 行，仅版本函数声明）；合共 2 个 |
 | 聚合的模块 | 17 个模块聚合头：`algorithm atomic bitset chrono concurrency container error functional iterator memory move smart_ptr tuple typeindex type_traits utility variadic`（README「两层公开面」：伞头 = 17 模块聚合头的超集，且每模块聚合头单独自足） |
 | 标准依据 | 无单个标准条款（伞头本身不引入语义）；契约来源 = README「公开面契约」（单头自足/任意顺序/两层公开面）+ 伞头 F7 宏纪律注释 + `docs/cxx14兼容说明.md`（header-only 形态与版本 TU） |
-| 测试目录 | `src/tests/unit/cxx14/`（**26** 个 gtest TU / Linux 口径 **60** 个 gtest 用例 + 1 组 oracle 差分 38 例；MSVC 平台分支互斥，56 用例）；`src/tests/negative/cxx14/`（**6** 条负向） |
+| 测试目录 | `src/tests/unit/cxx14/`（**26** 个 gtest TU / Linux 口径 **62** 个 gtest 用例 + 1 组 oracle 差分 **41** 例；MSVC 平台分支互斥，**58** 用例）；`src/tests/negative/cxx14/`（**6** 条负向） |
 | 负责任务 | task-63（分支 `feat/test-cxx14`） |
 | 完成状态 | **已完成（2026-12-03）**：`ctest -L cxx14_module_cxx14` 26/26 PASS（本机 g++/clang++、ubuntu16 g++5.4、ubuntu22 g++11、win11 MSVC x64+x86）；纯度/包含粒度门禁 PASS；新发现 2 条（FD-CXX14-01/02，见 §7，均为平台/残留宏边界，登记不计红） |
 
@@ -37,7 +37,7 @@ python3 src/tools/run_negative_tests.py --repo src --module cxx14
 
 | # | 接口签名 | A/B/C/D | 契约来源 | 语义要求 | 边界 / 近似说明 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|
-| 1 | `#include <cxx14/cxx14.hpp>` 聚合导出 17 模块代表性公开名 | A | README 公开面契约 | 只 include 伞头即可使用 17 个模块的代表性公开接口（类型/函数/宏/命名空间） | 伞头不重新导出 detail 名、不导出 C++17 名 | `tests/unit/cxx14/umbrella_export_test.cpp`（18 用例）、oracle 组 1（38 例） | `[x]` |
+| 1 | `#include <cxx14/cxx14.hpp>` 聚合导出 17 模块代表性公开名 | A | README 公开面契约 | 只 include 伞头即可使用 17 个模块的代表性公开接口（类型/函数/宏/命名空间） | 伞头不重新导出 detail 名、不导出 C++17 名 | `tests/unit/cxx14/umbrella_export_test.cpp`（20 用例）、oracle 组 1（41 例） | `[x]` |
 | 2 | 17 个模块聚合头**单头自足** | A | README 公开面契约 | 每个 `<cxx14/<m>/<m>.hpp>` 单独 include（不含伞头/其它模块头）即可使用本模块公开面 | 各模块已知边界见各自契约文件 | `tests/unit/cxx14/selfsuff_<m>_test.cpp` × 17 | `[x]` |
 | 3 | 任意 **include 顺序**（含重复包含、伞头在中间、memory↔smart_ptr 互含） | A | README 公开面契约 | 18 个入口两两有序、全序正反、重复 include 均编译且跨模块不变量一致 | 契约外模式（C++11/17 宿主）有既有告警，不在承诺面 | `umbrella_order_canonical_test.cpp` / `umbrella_order_reverse_test.cpp` / `umbrella_order_umbrella_test.cpp` + 探针 `order_matrix.py`（306 有序对 + 3 全序 × 2 编译器 = 309/309） | `[x]` |
 | 4 | 用户预定义关键字宏在伞头 include 后**原样保留** | A（GNU/Clang） / D（MSVC） | 伞头 F7 宏纪律 + **BUG-CXX14-002 回归** | 用户先 `#define noexcept/constexpr/alignas/alignof/static_assert/nullptr/final`，include 伞头后必须仍是用户定义（push_macro/pop_macro 窗口恢复） | MSVC：`<xkeycheck.h>` 禁止宏化关键字（D 类平台边界，退化为「伞头可编译」） | `umbrella_macro_sentinel_test.cpp`；探针 `macro_snapshot.py` M1（18 入口 × 7 宏 × 2 编译器 = 252 哨兵检查） | `[x]` |
@@ -65,7 +65,7 @@ python3 src/tools/run_negative_tests.py --repo src --module cxx14
 | 用户关键字宏哨兵矩阵（18 入口 × 7 宏 × 2 编译器） | 252 哨兵检查 | **252/252 PASS** | 探针 `macro_snapshot.py` M1 |
 | 宿主宏 `-dM` 快照（5 配置：c++98/c++14 × default/assertions/debug） | 5 配置 | **CHANGED=0 / REMOVED=0 / 新增宿主前缀宏=0**（以「全宿主头」为最大基线；残差仅为库宏类别：`CXX14_DETAIL_*` 48 / `_CXX14_*` 128 / 公开能力宏 246，REVIEW=0） | 探针 `macro_snapshot.py` M2/M3（out/macro_residual.txt） |
 | `__glibcxx_assert` 语义（BUG-CXX14-001 回归） | 控制组 vs 伞头组 | 两组子进程均非 0（断言生效，未静默关闭） | 探针 `macro_snapshot.py` M4 |
-| 伞头聚合导出（17 模块） | 18 用例 + 38 oracle 例 | PASS | `umbrella_export_test.cpp`、`umbrella_oracle_test.cpp` |
+| 伞头聚合导出（17 模块） | 20 用例 + 41 oracle 例 | PASS | `umbrella_export_test.cpp`、`umbrella_oracle_test.cpp` |
 | 多 TU 一致性 | 3 TU + 主程序 × 2 编译配置 | **OK / 0 warning / `-flto -Wodr` 0 告警** | 探针 `multitu/`（tu_fwd/tu_rev/tu_umb/main） |
 | 全库公开测试（本模块） | 26 目标 / 60 用例（Linux） | **26/26 目标 PASS**（本机 g++ Debug；clang++ 26/26） | `ctest -L cxx14_module_cxx14` |
 
@@ -73,7 +73,7 @@ python3 src/tools/run_negative_tests.py --repo src --module cxx14
 
 | 组 | 被测契约 | 用例表 | 参考侧 | 被测侧 TU | 已知差异 |
 |---|---|---|---|---|---|
-| 1 | 伞头聚合导出的跨模块语义（type_traits/pair/tuple/exchange/functional/容器/algorithm/iterator/bitset/typeindex/error/chrono/ratio/atomic/smart_ptr/memory，38 例） | `tests/unit/cxx14/oracle/umbrella_cases.hpp` | `oracle/umbrella_oracle_stdref.cpp`（`-std=c++14`，逐模块 include 标准头，`namespace UMB = std`） | `umbrella_oracle_test.cpp`（`-std=c++98`，只 include 伞头，`namespace UMB = cxx14`） | 无（38/38 逐项 {name,value} 一致）；表规模哨兵 `ASSERT_GT(std_count, 35)` 防止静默截断 |
+| 1 | 伞头聚合导出的跨模块语义（type_traits/pair/tuple/exchange/functional/容器/algorithm/iterator/bitset/typeindex/error/chrono/ratio/atomic/smart_ptr/memory，41 例） | `tests/unit/cxx14/oracle/umbrella_cases.hpp` | `oracle/umbrella_oracle_stdref.cpp`（`-std=c++14`，逐模块 include 标准头，`namespace UMB = std`） | `umbrella_oracle_test.cpp`（`-std=c++98`，只 include 伞头，`namespace UMB = cxx14`） | 无（41/41 逐项 {name,value} 一致）；表规模哨兵 `ASSERT_GT(std_count, 35)` 防止静默截断 |
 
 ## 4. 负向测试清单（6 条，全部 PASS）
 
@@ -127,7 +127,7 @@ python3 src/tools/run_negative_tests.py --repo src --module cxx14
 - [x] 单头自足矩阵：17 公开聚合头 34/34 PASS；全库 163 头 × 4 编译器 652 项中 16 FAIL 全部为 4 个 Windows 平台头 `#error` 守卫（C 类，与 `reports/cxx14.md` 一致）
 - [x] 包含顺序矩阵：18 入口两两有序 306 + 3 全序 = 309/309 PASS（g++/clang++）
 - [x] 宏哨兵矩阵：用户宏 252/252 PASS；宿主 `-dM` 5 配置 CHANGED/REMOVED=0；`__glibcxx_assert` 语义双组非 0；残留宏分类 REVIEW=0（`__glibcxx_requires_*` 经复核为非缺陷，见 §7 B-3）
-- [x] oracle 双标准差分 1 组 38 例逐项一致（表规模哨兵防截断）
+- [x] oracle 双标准差分 1 组 41 例逐项一致（表规模哨兵防截断）
 - [x] 负向 6/6 PASS（detail 名/C++17/initializer_list/apply/GNU allocator/越界聚合）
 - [x] 多 TU：3 TU 不同 include 顺序 + 主程序链接运行一致，`-flto -Wodr` 0 告警（in-tree 限制说明见 §1 #16）
 - [x] 本机 g++/clang++ 26/26；ubuntu22 g++11 26/26；ubuntu16 g++5.4 26/26；win11 MSVC x64+x86 26/26（native）

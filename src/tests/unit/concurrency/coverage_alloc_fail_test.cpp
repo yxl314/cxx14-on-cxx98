@@ -57,6 +57,13 @@ static long g_fail_at = -1;
  * C++98：全局 operator new/new[] 隐含 throw(std::bad_alloc)，替换函数的异常
  * 规范必须一致（g++4.4.7 严格检查，报 "throws different exceptions"；
  * 新 g++ 宽松不报）。delete 对应 throw()。 */
+// 测试刻意覆写全局 operator new/delete 注入分配失败；内部 malloc/free 配对是
+// 测试基建约定（非库代码）——抑制该配对告警（g++ 专用；clang 不报）。
+#if defined(__GNUC__) && !defined(__clang__)
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
+
 void *operator new(std::size_t n) throw(std::bad_alloc)
 {
   long seq = CXX14_TEST_ATOMIC_ADD_FETCH(&g_allocs, 1);
@@ -66,11 +73,6 @@ void *operator new(std::size_t n) throw(std::bad_alloc)
   if (!p)
     throw std::bad_alloc();
   return p;
-}
-
-void operator delete(void *p) throw()
-{
-  std::free(p);
 }
 
 void *operator new[](std::size_t n) throw(std::bad_alloc)
@@ -88,6 +90,9 @@ void operator delete[](void *p) throw()
 {
   std::free(p);
 }
+#if defined(__GNUC__) && !defined(__clang__)
+# pragma GCC diagnostic pop
+#endif
 
 namespace
 {

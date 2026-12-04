@@ -635,21 +635,51 @@ def main():
             die("无法采集覆盖率数据")
 
     # ---- 覆盖率例外登记 ----
-    exc_path = args.exceptions
-    if not exc_path and args.module:
-        cand = os.path.join(os.path.dirname(repo), "docs", "test-contract",
-                            "%s.coverage-exceptions" % args.module)
-        if os.path.isfile(cand):
-            exc_path = cand
+    # [F5 修复] 全库门禁（无 --module）此前完全不加载任何 .coverage-exceptions，
+    # 导致「已登记例外仍计入分母」→ 13+ 模块假 FAIL。full 模式按 17 个公开模块
+    # 合并加载全部例外文件与 module-zero-executable-lines 指令；--module 保持
+    # 单模块自动加载；--exceptions 显式指定优先。
     exceptions, bad_exc, directives = {}, [], {}
-    if exc_path:
-        exceptions, bad_exc, directives = load_coverage_exceptions(exc_path)
+    if args.exceptions:
+        exceptions, bad_exc, directives = load_coverage_exceptions(args.exceptions)
         if bad_exc:
             die("--exceptions 有 %d 行无法解析：%s" %
                 (len(bad_exc), "；".join(bad_exc[:3])))
         if args.verbose:
             total = sum(len(v) for v in exceptions.values())
-            print("[coverage] 例外登记：%s（%d 条）" % (exc_path, total))
+            print("[coverage] 例外登记：%s（%d 条）" % (args.exceptions, total))
+    elif args.module:
+        cand = os.path.join(os.path.dirname(repo), "docs", "test-contract",
+                            "%s.coverage-exceptions" % args.module)
+        if os.path.isfile(cand):
+            exceptions, bad_exc, directives = load_coverage_exceptions(cand)
+            if bad_exc:
+                die("--exceptions 有 %d 行无法解析：%s" %
+                    (len(bad_exc), "；".join(bad_exc[:3])))
+            if args.verbose:
+                total = sum(len(v) for v in exceptions.values())
+                print("[coverage] 例外登记：%s（%d 条）" % (cand, total))
+    else:
+        exc_dir = os.path.join(os.path.dirname(repo), "docs", "test-contract")
+        merged = {}
+        directive_modules = set()
+        for mod in PUBLIC_MODULES:
+            cand = os.path.join(exc_dir, "%s.coverage-exceptions" % mod)
+            if not os.path.isfile(cand):
+                continue
+            exc, bad, d = load_coverage_exceptions(cand)
+            if bad:
+                die("--exceptions 有 %d 行无法解析：%s（%s）" %
+                    (len(bad), "；".join(bad[:3]), cand))
+            merged.update(exc)
+            if d.get("module-zero-executable-lines"):
+                directive_modules.add(mod)
+            directives.update(d)
+            if args.verbose:
+                print("[coverage] 例外登记：%s（%d 条）" %
+                      (cand, sum(len(v) for v in exc.values())))
+        exceptions = merged
+        directives["_directive_modules"] = directive_modules
 
     # 模块级指令：公开头全部为聚合头（仅 include/using，0 可执行行）时，
     # 覆盖率分母天然为 0。这类模块按「真空 100%」判定，但必须同时满足：
@@ -657,10 +687,14 @@ def main():
     #   ② 该模块确实交付了测试（tests/unit/<模块>/*_test.cpp ≥1）
     # 否则视为"测试未交付"，仍然 FAIL。
     vacuum_modules = set()
-    if directives.get("module-zero-executable-lines"):
-        for mod in ([args.module] if args.module else list(PUBLIC_MODULES)):
-            if check_module_zero_executable(repo, mod):
-                vacuum_modules.add(mod)
+    if args.module:
+        _vac_mods = [args.module] if directives.get("module-zero-executable-lines") else []
+    else:
+        _vac_mods = sorted(directives.get("_directive_modules", ())) \
+            if isinstance(directives.get("_directive_modules"), (set, list)) else []
+    for mod in _vac_mods:
+        if check_module_zero_executable(repo, mod):
+            vacuum_modules.add(mod)
 
     per_module = aggregate(files, repo, args.module or None)
     summary = summarize(per_module, repo, platform, exceptions)
@@ -698,9 +732,9 @@ def main():
         print("   build: %s" % build_dir)
         print("   口径：src/include/cxx14/<模块>/**（排除 detail/ 与伞头；"
               "gcov 只统计本平台编译过的行/分支；异常边/文档化不可达已剔除）")
-        if exc_path:
+        if exceptions:
             total = sum(len(v) for v in exceptions.values())
-            print("   例外登记：%s（%d 条，已从分母剔除）" % (exc_path, total))
+            print("   例外登记：%d 条（已从分母剔除）" % total)
         print("")
         header = "  %-12s %8s %10s %10s %10s" % (
             "模块", "line%", "lines", "branch%", "branches")

@@ -30,29 +30,37 @@
 > 每行「测试用例」列均可解析到现存测试（等值/oracle/负向），校验工具见
 > `src/tools/check_contract_refs.py`。type_traits 为纯编译期模块：
 > 异常保证=无、复杂度=O(1)（表内统一口径）。
+>
+> **¹ 语言范围（第三轮审计 F1，重要）**：A/B 行语义等价/近似的前提是「类型可由
+> C++98 语法拼写」。C++11 独有类型/语法（`char16_t`/`char32_t`/`nullptr_t`、
+> 右值引用 `T&&`、变参模板相关类型等）不在 C++98 语言模型内；在 C++14 模式
+> （C++11 关键字可用）下实例化本库 trait 时与 `std::` 的差异属**语言范围**
+> （C 类，见 `docs/cxx14兼容说明.md` §5），不属实现缺陷。受影响 A 行：
+> A02/A07/A12/A17/A18/A20（行内标 ¹）。差分证据：第三轮 C 组
+> `probe/round3/type_traits/diff_fuzz.cpp`（char16_t/char32_t/`int&&` 族）。
 
 | # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
 | A01 | `is_void<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isvoid | `[x]` |
-| A02 | `is_integral<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isintegral | `[x]` |
+| A02 | `is_integral<T>::value`¹ | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isintegral | `[x]` |
 | A03 | `is_floating_point<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfloatingpoint | `[x]` |
 | A04 | `is_array<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarray | `[x]` |
 | A05 | `is_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ispointer | `[x]` |
 | A06 | `is_lvalue_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Islvaluereference | `[x]` |
-| A07 | `is_rvalue_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isrvaluereference | `[x]` |
+| A07 | `is_rvalue_reference<T>::value`¹ | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isrvaluereference | `[x]` |
 | A08 | `is_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isreference | `[x]` |
 | A09 | `is_enum<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isenum | `[x]` |
 | A10 | `is_union<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isunion | `[x]` |
 | A11 | `is_class<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isclass | `[x]` |
-| A12 | `is_function<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfunction | `[x]` |
+| A12 | `is_function<T>::value`¹ | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfunction | `[x]` |
 | A13 | `is_member_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberpointer | `[x]` |
 | A14 | `is_member_object_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberobjectpointer | `[x]` |
 | A15 | `is_member_function_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ismemberfunctionpointer | `[x]` |
 | A16 | `is_fundamental<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isfundamental | `[x]` |
-| A17 | `is_arithmetic<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarithmetic | `[x]` |
-| A18 | `is_scalar<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isscalar | `[x]` |
+| A17 | `is_arithmetic<T>::value`¹ | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarithmetic | `[x]` |
+| A18 | `is_scalar<T>::value`¹ | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isscalar | `[x]` |
 | A19 | `is_object<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isobject | `[x]` |
-| A20 | `is_compound<T>::value` | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Iscompound | `[x]` |
+| A20 | `is_compound<T>::value`¹ | A | [meta.unary.comp] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Iscompound | `[x]` |
 | A21 | `is_const<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isconst | `[x]` |
 | A22 | `is_volatile<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isvolatile | `[x]` |
 | A23 | `is_empty<T>::value` | A | [meta.unary.prop] | 类型属性判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isempty | `[x]` |
@@ -107,7 +115,7 @@
 | B19 | `is_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsAssignable | `[x]` |
 | B20 | `is_trivially_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
 | B21 | `is_nothrow_move_assignable<T, U>::value` | B | [meta.unary.prop] | 可赋值性判定 | C++98 表达式 SFINAE/内建混合探测；`const` 成员/引用成员隐式删除为已知差异（oracle §2.1 #2~#4） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
-| B22 | `is_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsDestructible | `[x]` |
+| B22 | `is_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似；无界数组（`int[]`/`int[][4]`）为不完整类型，trait 使用属标准 UB 域（本库判 `true`、std 判 `false`，不保证一致，登记见 §2.3） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsDestructible | `[x]` |
 | B23 | `is_trivially_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
 | B24 | `is_nothrow_destructible<T>::value` | B | [meta.unary.prop] | 可析构性判定 | 私有/删除析构形态按编译器内建能力近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
 | B25 | `is_trivial<T>::value` | B | [meta.unary.prop] | 平凡/标准布局判定 | 依赖编译器内建；无内建时模板近似 | 无（编译期） | O(1) 编译期 | construct_test.cpp:TrivialAndStandardLayout | `[x]` |
@@ -191,6 +199,12 @@
 > 这两条是 N1/N2 修复的**已知代价**（修复前是硬编译错误，更糟）；baseline-matrix 正用
 > `__is_convertible`/`__is_constructible` 内建做后续精度提升。测试侧不把它们当缺陷，
 > 也不在 oracle 等值表里断言跨编译器一致性（老编译器/新编译器的近似精度不同）。
+
+### 2.3 非 oracle 登记的标准 UB 域边界（第三轮审计 F2）
+
+| # | 契约点 | C++14 std 行为 | C++98 cxx14 行为 | 原因 |
+|---|---|---|---|---|
+| 5 | `is_trivially_destructible<int[]>` / `<int[][4]>` | `0`（但标准要求 trait 实参 T 为完整类型，此处用法本身是 UB） | `1` | 无界数组是不完整类型；`[meta.unary.prop]` 要求 T 为完整类型 → 属标准 UB 域，无双方保证值，**不纳入 oracle 自动对拍**；B23 边界说明 + 本登记。完整数组 `int[3]`/`int[3][4]` 两侧一致（=1）。差分证据：第三轮 C 组 `probe/round3/type_traits/diff_fuzz.cpp`（A3/AU/AU4 对照） |
 
 ## 3. 负向测试清单（43 条；C/D 类与 B 类禁止用法）
 

@@ -39,9 +39,6 @@ void set_latch(cxx14_test::Latch *latch) { latch->set(); }
 
 void throwing_fn() { throw 42; }
 
-int g_counter = 0;
-cxx14::mutex g_counter_mutex;
-
 struct Callable
 {
   int *out;

@@ -146,7 +146,7 @@ TEST(CallOnceInvoke, member_data_pointer_forms)
   cxx14::once_flag f3;
   cxx14::call_once(f3, &DataHolder::d, cxx14::ref(c));
 
-  int v = cxx14::invoke(&DataHolder::d, static_cast<DataHolder *const>(&c));
+  int v = cxx14::invoke(&DataHolder::d, static_cast<DataHolder *>(&c));
   EXPECT_EQ(0, v);
 
   // once-only：第二次同一 callable 不再执行

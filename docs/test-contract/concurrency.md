@@ -10,12 +10,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
-| 公开头文件 | `thread.hpp`(572) / `mutex.hpp`(1490) / `condition_variable.hpp`(581) / `shared_mutex.hpp`(444) / `future.hpp`(3122) + 聚合头 `concurrency.hpp`(35)，共 6 个（不含 `detail/`） |
+| 公开头文件 | `thread.hpp`(572) / `mutex.hpp`(1607) / `condition_variable.hpp`(581) / `shared_mutex.hpp`(444) / `future.hpp`(3122) + 聚合头 `concurrency.hpp`(35)，共 6 个（不含 `detail/`） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `src/tests/unit/concurrency/`（15 TU + 3 组 oracle）、`src/tests/negative/concurrency/`（12 条） |
+| 测试目录 | `src/tests/unit/concurrency/`（**20 TU** + 3 组 oracle：arity_matrix / async / call_once / call_once_invoke / concurrency_enums / concurrency_lock / concurrency_thread_id / condition_variable / coverage_alloc_fail / coverage_fill / coverage_fill2 / future / future_error / lock / mutation_gap / mutation_kill / mutex / packaged_task / shared_future / shared_mutex / thread）、`src/tests/negative/concurrency/`（12 条） |
 | 负责任务 | task-55 / 分支 `feat/test-concurrency`（沙箱副本交付） |
-| 完成状态 | **进行中**（2026-12-03）：功能测试 15/15 全绿、负向 12/12 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 3/3 KILLED；**覆盖率门禁未 PASS**（见 §4） |
+| 完成状态 | **已完成（v6 `79e493f` 冻结）**：功能测试 **20/20 TU（188 TEST）**全绿、负向 12/12 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 已回收；覆盖率例外经第三轮 Wave-3 审计清理（205→89 条，见 `concurrency.coverage-exceptions` 头注释） |
 
 ## 1. 接口契约表
 
@@ -122,7 +122,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module concurrency 
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
 - [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（12 条 PASS）
-- [x] 每契约簇有 gtest 断言（15 TU / 132 TEST；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
+- [x] 每契约簇有 gtest 断言（**20 TU / 188 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
 - [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）

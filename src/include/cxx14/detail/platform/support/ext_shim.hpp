@@ -574,6 +574,12 @@ using ::cxx14::detail::platform::compiler::__atomic_compare_exchange_n;
 
 // GCC: <bits/gthr.h> 的 CXX14_PLATFORM_THREAD_ACTIVE_P。本移植的原子访问用自旋锁串行化，
 // 视为“线程已启用”。
+// 兼容函数（第三轮 Wave-3 / task-185 复核更正）：本定义在 `namespace cxx14` 内，
+// 与 detail/platform/os/{posix,win32,single}/gthread.hpp 的 `detail::concurrency`
+// 同名静态函数是两套符号。**本定义有调用点、不可删除**：
+// smart_ptr/shared_ptr_atomic.hpp 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS`
+// 分支）以非限定名调用它 → 返回 1 表示「本实现用自旋锁串行化、非 lock-free」。
+// 注意：真正供 gthread 原语使用的是 detail::concurrency 版；本函数仅服务上述公开 API。
 inline int
 CXX14_PLATFORM_THREAD_ACTIVE_P()
 { return 1; }

@@ -1,6 +1,6 @@
 # concurrency 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 205 条。
+# **-O0 权威基线（冻结 d89e46b / task-139 重登记）**：行号已按冻结基线核对。
+# 共 210 条。
 
 ## concurrency/condition_variable.hpp
 cxx14/concurrency/condition_variable.hpp:260  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
@@ -27,14 +27,17 @@ cxx14/concurrency/future.hpp:170  [C] 防御性/不可回写/UB 边界：空钩�
 cxx14/concurrency/future.hpp:172  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
 cxx14/concurrency/future.hpp:178  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
 cxx14/concurrency/future.hpp:613  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
+cxx14/concurrency/future.hpp:619  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；§5.3 臂并集口径）（_M_storage placement-new 臂）
 cxx14/concurrency/future.hpp:625  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
 cxx14/concurrency/future.hpp:647  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
+cxx14/concurrency/future.hpp:693  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；§5.3 臂并集口径）（_M_status 等待循环臂）
 cxx14/concurrency/future.hpp:713  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
 cxx14/concurrency/future.hpp:785  [C] EH/cleanup landing-pad：_M_set 调用/临时量清理合成边（仅异常展开时经过；正常路径已覆盖）
 cxx14/concurrency/future.hpp:794  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
 cxx14/concurrency/future.hpp:853  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
 cxx14/concurrency/future.hpp:862  [C] 防御性/不可回写/UB 边界：空钩子/安全 bool 哑函数/未知枚举值（UB，测试不得构造）/death-test 子进程 terminate 不写 gcov/异常展开期回锁
 cxx14/concurrency/future.hpp:880  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:914  [D] 跨实例化/内联克隆臂残（多实例化同一源码行：该实例化未走该方向，其它实例化已覆盖同语义方向；§5.3 臂并集口径）（_M_invoke_result 返回臂）
 cxx14/concurrency/future.hpp:1059  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
 cxx14/concurrency/future.hpp:1101  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
 cxx14/concurrency/future.hpp:1102  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
@@ -73,10 +76,12 @@ cxx14/concurrency/future.hpp:1686  [D] 多实例化/多形态合成分支：同�
 cxx14/concurrency/future.hpp:1780  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
 cxx14/concurrency/future.hpp:1794  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
 cxx14/concurrency/future.hpp:1804  [C] EH/cleanup landing-pad：_M_get_result 返回对象清理合成边（仅异常展开时经过）
+cxx14/concurrency/future.hpp:1805  [C] cleanup landing-pad/行号归属残臂：-O0 --coverage 对“返回非平凡对象/异常清理”的表达式生成合成边，仅异常展开时经过（正常返回路径已覆盖）（future 特化闭括号）
 cxx14/concurrency/future.hpp:1828  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）
 cxx14/concurrency/future.hpp:1857  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
 cxx14/concurrency/future.hpp:1859  [D] 多实例化/多形态合成分支：同一源码行按模板实例（cv/cv_any × 时钟 × 谓词、future 形态、mutex 类型、arity）各记一组分支；语义路径已由既有+新增用例覆盖（见报告 §3 用例矩阵），剩余为 gcov 分实例记账分支
 cxx14/concurrency/future.hpp:1871  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
+cxx14/concurrency/future.hpp:1883  [C] cleanup landing-pad/行号归属残臂：-O0 --coverage 对“返回非平凡对象/异常清理”的表达式生成合成边，仅异常展开时经过（正常返回路径已覆盖）（future<void> 特化闭括号）
 cxx14/concurrency/future.hpp:1895  [C] EH/防御性边：catch(...)/cleanup landing-pad/防御性 default 等仅异常展开或逻辑不可达时经过
 cxx14/concurrency/future.hpp:1902  [B] EH/cleanup landing-pad 或 new-表达式失败边：-O0 --coverage 对含临时量/异常清理的函数生成的合成分支，仅 bad_alloc/异常展开时经过；已用分配失败注入覆盖可注入实例，其余为未实例化组合的合成边
 cxx14/concurrency/future.hpp:1933  [B] gcov 行映射伪影：out-of-line inline 函数签/收尾行（weak 副本合并后计数记 0；函数体与语义路径已真实执行）

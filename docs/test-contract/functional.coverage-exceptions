@@ -1,6 +1,6 @@
 # functional 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 38 条。
+# **-O0 权威基线（冻结 d89e46b / task-139 重登记）**：行号已按冻结基线核对。
+# 共 39 条。
 
 ## functional/bind.hpp
 cxx14/functional/bind.hpp:3507  [C] cleanup landing-pad：-O0 --coverage 对“返回非平凡对象/异常清理”生成的合成边，仅异常展开时经过（正常返回路径已覆盖）（bind 返回 _Bind 对象的闭括号清理行）
@@ -15,6 +15,7 @@ cxx14/functional/function.hpp:1373  防御性 switch default（_Manager_operatio
 cxx14/functional/function.hpp:1422  堆存储 _M_init_functor 的 EH edge（new 拷贝构造抛异常才走；已由 big_throwing_copy 用例验证）（-O0 重基线行号重映射，原登记行 331）
 
 ## functional/invoke.hpp
+cxx14/functional/invoke.hpp:241  [C] cleanup landing-pad/行号归属残臂：-O0 --coverage 对“返回非平凡对象/异常清理”的表达式生成合成边，仅异常展开时经过（正常返回路径已覆盖）（invoke 重载闭括号）
 cxx14/functional/invoke.hpp:402  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 393）
 cxx14/functional/invoke.hpp:408  call-site EH 边（成员指针调用表达式异常边；throwing_target 用例验证异常穿透）
 cxx14/functional/invoke.hpp:417  成员指针调用表达式的 EH edge：函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒为 0（抛异常传播已由 throwing_target 用例验证）（-O0 重基线行号重映射，原登记行 408）

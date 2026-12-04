@@ -357,3 +357,10 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 CMake/编译器下注册；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册。
 C++14 差分用例位于 `src/tests/integration/<模块>/*_cxx14_diff_test.cpp`，旧 CMake/编译器直接跳过。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖。
+
+## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）
+
+| 符号 | 位置 | 状态 | 说明 |
+|---|---|---|---|
+| `CXX14_PLATFORM_THREAD_ACTIVE_P`（`namespace cxx14` 版） | `src/include/cxx14/detail/platform/support/ext_shim.hpp` | **保留（有调用点，不可删）** | 第三轮 Wave-3 复核更正：本定义**被** `smart_ptr/shared_ptr_atomic.hpp` 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS` 分支，非限定名查找绑定本定义）调用 → 返回 1 表示「本实现用自旋锁串行化、非 lock-free」；删除会破坏公开 API。与之并存的 `detail/platform/os/{posix,win32,single}/gthread.hpp`（`namespace cxx14::detail::concurrency`）同名静态函数才供 gthread 原语使用。仅加注释标注，不删除、不改变行为；登记见 `reports/r3-fix-c.md` §legacy 更正 |
+
