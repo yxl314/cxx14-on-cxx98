@@ -135,34 +135,66 @@ struct HoldRecursiveTimed
   }
 };
 
-/* lock(...) 重试路径：线程先 set entered，再 lock 全部；main 释放最后一个。 */
-#define CXX14_DEF_LOCK_CALLER(N)                                              \
-  struct LockCaller##N                                                        \
-  {                                                                           \
-    cxx14::mutex *ms[N];                                                      \
-    Latch *entered;                                                           \
-    void operator()() const                                                   \
-    {                                                                         \
-      entered->set();                                                         \
-      cxx14::lock(*ms[0], *ms[1]                                           \
-                  CXX14_LOCK_ARGS_##N);                                       \
-      for (int i = 0; i < N; ++i) ms[i]->unlock();                            \
-    }                                                                         \
-  };
-#define CXX14_LOCK_ARGS_2
-#define CXX14_LOCK_ARGS_3 , *ms[2]
-#define CXX14_LOCK_ARGS_4 , *ms[2], *ms[3]
-#define CXX14_LOCK_ARGS_5 , *ms[2], *ms[3], *ms[4]
-#define CXX14_LOCK_ARGS_6 , *ms[2], *ms[3], *ms[4], *ms[5]
-#define CXX14_LOCK_ARGS_7 , *ms[2], *ms[3], *ms[4], *ms[5], *ms[6]
-#define CXX14_LOCK_ARGS_8 , *ms[2], *ms[3], *ms[4], *ms[5], *ms[6], *ms[7]
-CXX14_DEF_LOCK_CALLER(2)
-CXX14_DEF_LOCK_CALLER(3)
-CXX14_DEF_LOCK_CALLER(4)
-CXX14_DEF_LOCK_CALLER(5)
-CXX14_DEF_LOCK_CALLER(6)
-CXX14_DEF_LOCK_CALLER(7)
-CXX14_DEF_LOCK_CALLER(8)
+/* lock(...) 重试路径（确定性版，第三轮 Wave-3 覆盖确定化 task-213）：
+ *
+ * 原实现用「线程先 set entered 再 lock 全部；main 等 latch 后解锁最后一个」制造
+ * 竞争，靠调度时序触发 retry 循环 —— v7 更快/负载不同时常首次 try_lock 即成功，
+ * mutex.hpp:945-1049 的 retry 臂（while 回边 + 回滚 unlock 链）不被覆盖
+ * （branch 593/607 flaky）。
+ *
+ * 确定性方案：自定义 Lockable 探针，try_lock() 首次必返回 false 并记录，第二次起
+ * 返回 true。cxx14::lock(probe...) 的实现是
+ *   while (true) { unique_lock first(l1); idx = try_lock(l2..ln);
+ *                  if (idx == -1) { first.release(); return; } }
+ * 因此只要让某个探针首次失败，就必然走一次「回滚 + while 重试」；对 2..8 元每个
+ * 失败位置各跑一次，即可确定性覆盖全部 retry 臂（无 sleep/race）。保留原测试语义：
+ * 验证 lock() 对「暂时不可锁定」对象的重试行为。 */
+struct RetryProbe
+{
+  int _M_attempts;     /* try_lock 调用次数 */
+  int _M_fail_next;    /* 非 0：下一次 try_lock 返回 false（模拟暂时被占用） */
+  int _M_held;         /* 当前持有次数（lock/成功 try_lock 置位，unlock 清位） */
+  int _M_lock_calls;
+  int _M_unlock_calls;
+
+  RetryProbe()
+    : _M_attempts(0), _M_fail_next(0), _M_held(0),
+      _M_lock_calls(0), _M_unlock_calls(0)
+  { }
+
+  void lock()
+  {
+    ++_M_lock_calls;
+    ++_M_held;
+  }
+
+  void unlock()
+  {
+    ++_M_unlock_calls;
+    --_M_held;
+  }
+
+  bool try_lock()
+  {
+    ++_M_attempts;
+    if (_M_fail_next != 0)
+      {
+        _M_fail_next = 0;
+        return false;
+      }
+    ++_M_held;
+    return true;
+  }
+};
+
+/* lock() 实参展开（2..8 元；与 cxx14::lock 的定长重载一一对应） */
+#define CXX14_LOCK_RETRY_ARGS_2 , __ps[1]
+#define CXX14_LOCK_RETRY_ARGS_3 , __ps[1], __ps[2]
+#define CXX14_LOCK_RETRY_ARGS_4 , __ps[1], __ps[2], __ps[3]
+#define CXX14_LOCK_RETRY_ARGS_5 , __ps[1], __ps[2], __ps[3], __ps[4]
+#define CXX14_LOCK_RETRY_ARGS_6 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5]
+#define CXX14_LOCK_RETRY_ARGS_7 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6]
+#define CXX14_LOCK_RETRY_ARGS_8 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6], __ps[7]
 #undef CXX14_LOCK_ARGS_2
 #undef CXX14_LOCK_ARGS_3
 #undef CXX14_LOCK_ARGS_4
@@ -656,19 +688,89 @@ TEST(CoverageFill, TryLockFailureIndexMatrix)
 }
 #undef CXX14_TRY_FAIL_CASE
 
+/* 每个失败位置跑一次（覆盖该位置的回滚链 + while 回边），再跑一次「首轮全部
+ * 失败」的多级回滚链。断言：lock() 返回时每个探针恰好持有一次、lock/unlock 对称。 */
 #define CXX14_LOCK_RETRY_CASE(N)                                              \
   {                                                                           \
-    cxx14::mutex ms[N];                                                       \
-    Latch entered;                                                            \
-    LockCaller##N caller;                                                     \
-    for (int i = 0; i < N; ++i) caller.ms[i] = &ms[i];                        \
-    caller.entered = &entered;                                                \
-    ms[N - 1].lock(); /* 先占最后一个，迫使 lock() 首次重试 */               \
-    cxx14::thread t(caller);                                                  \
-    entered.wait();                                                           \
-    ms[N - 1].unlock();                                                       \
-    t.join();                                                                 \
+    for (int __pos = 1; __pos < (N); ++__pos)                                 \
+      {                                                                       \
+        RetryProbe __ps[(N)];                                                 \
+        __ps[__pos]._M_fail_next = 1;                                         \
+        cxx14::lock(__ps[0] CXX14_LOCK_RETRY_ARGS_##N);                       \
+        EXPECT_EQ(1, __ps[0]._M_held);                                        \
+        EXPECT_GE(__ps[0]._M_lock_calls, 1);                                  \
+        EXPECT_EQ(__ps[0]._M_lock_calls - 1, __ps[0]._M_unlock_calls)         \
+            << "首参由 unique_lock 持有并在成功后 release";                   \
+        for (int __i = 1; __i < (N); ++__i)                                  \
+          EXPECT_EQ(1, __ps[__i]._M_held);                                    \
+        EXPECT_GE(__ps[__pos]._M_attempts, 2)                                 \
+            << "失败位置的探针必须重试";                                      \
+        EXPECT_EQ(0, __ps[__pos]._M_fail_next);                               \
+      }                                                                       \
+    {                                                                         \
+      RetryProbe __ps[(N)];                                                   \
+      for (int __i = 1; __i < (N); ++__i) __ps[__i]._M_fail_next = 1;        \
+      cxx14::lock(__ps[0] CXX14_LOCK_RETRY_ARGS_##N);                         \
+      EXPECT_EQ(1, __ps[0]._M_held);                                          \
+      EXPECT_GE(__ps[0]._M_lock_calls, 1);                                    \
+      EXPECT_EQ(__ps[0]._M_lock_calls - 1, __ps[0]._M_unlock_calls);         \
+      for (int __i = 1; __i < (N); ++__i)                                     \
+        EXPECT_EQ(1, __ps[__i]._M_held);                                      \
+    }                                                                         \
   }
+
+/* future.hpp:697/698（`_M_complete_async(); return ready;`）只在「wait 期间由
+ * 其它线程置 ready」时经过：value 必须先于 wait 进入 futex 等待。这里用有界
+ * 自旋（非 sleep）放宽竞态窗口，循环多次确保确定性覆盖该就绪路径。 */
+struct ReadyWhileWaitingSetter
+{
+  cxx14::promise<int> *p;
+  int *go;
+  void operator()() const
+  {
+    while (*go == 0) { }
+    for (volatile int i = 0; i < 20000; ++i) { }
+    p->set_value(7);
+  }
+};
+
+TEST(CoverageFill, WaitReadyWhileWaiting)
+{
+  int ready = 0;
+  for (int iter = 0; iter < 300; ++iter)
+    {
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      int go = 0;
+      ReadyWhileWaitingSetter setter = { &p, &go };
+      cxx14::thread t(setter);
+      go = 1;
+      cxx14::future_status st = f.wait_for(cxx14::chrono::seconds(30));
+      if (st == cxx14::future_status::ready)
+        {
+          ++ready;
+          EXPECT_EQ(7, f.get());
+        }
+      t.join();
+    }
+  EXPECT_GT(ready, 0);
+  // wait_until 走独立的 _M_wait_until_impl 就绪分支（future.hpp:697/698 同源）
+  for (int iter = 0; iter < 100; ++iter)
+    {
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      int go = 0;
+      ReadyWhileWaitingSetter setter = { &p, &go };
+      cxx14::thread t(setter);
+      go = 1;
+      cxx14::future_status st =
+          f.wait_until(cxx14::chrono::steady_clock::now()
+                       + cxx14::chrono::seconds(30));
+      if (st == cxx14::future_status::ready)
+        EXPECT_EQ(7, f.get());
+      t.join();
+    }
+}
 
 TEST(CoverageFill, LockFreeFunctionRetryPaths)
 {

@@ -6,7 +6,7 @@
  *   store():    load -> while (!compare_exchange(...))  // 682 重试臂
  *   exchange(): load -> while (!compare_exchange(...))  // 692 重试臂
  * 单线程下 CAS 首次即成功，重试体永不执行 → 2 个分支臂恒 0（atomic branch
- * 121/123 = 98.37%）。本 TU 用双线程 pthread barrier 同时进入 RMW 循环，
+ * 121/123 = 98.37%）。本 TU 用双线程 barrier 同时进入 RMW 循环，
  * 使 CAS 竞争失败并重试，从而覆盖 682/692；同时用恒定操作次数保证确定性：
  *   * 2 线程 × kIters 次 store/exchange/fetch_add；
  *   * 正确性断言：两线程均按 0..kIters-1 顺序写同一原子对象 → 最终值必为
@@ -14,7 +14,9 @@
  * 平台门控：MSVC 无 __sync_* 内建（atomic_backend.hpp 文档化 #error），整个
  * TU 编译为空；CMake 侧 cxx14_add_gtest_test 对含 CXX14_FORCE_SYNC_BACKEND
  * 的 TU 在 MSVC 上跳过注册（task-143 口径），GCC/Clang 正常执行。
- * 该 TU 由 GLOB 自动注册，无需改 CMakeLists。 */
+ * barrier 用 mutex+cond 自行实现（Darwin/macOS 未提供 pthread_barrier_t，
+ * R1 阻断修复；语义等价、多阶段可复用），POSIX 平台（Linux/macOS/elf 系）
+ * 均可编译运行。该 TU 由 GLOB 自动注册，无需改 CMakeLists。 */
 #if defined(__GNUC__) || defined(__clang__)
 #define CXX14_FORCE_SYNC_BACKEND 1
 
@@ -38,11 +40,51 @@ struct shared_state
 };
 
 shared_state g_state;
-pthread_barrier_t g_barrier;
+
+/* POSIX 可移植 barrier（R1）：Darwin 未实现 pthread_barrier_t，用 mutex+cond
+ * 实现等价"两线程会合"语义；generation 计数支持同一 barrier 在多个阶段复用
+ * （每次两方都到达后计数归零、generation 递增并广播）。 */
+struct posix_barrier
+{
+	pthread_mutex_t __mutex;
+	pthread_cond_t __cond;
+	int __waiters;
+	unsigned long __generation;
+
+	posix_barrier() : __waiters(0), __generation(0)
+	{
+		pthread_mutex_init(&__mutex, 0);
+		pthread_cond_init(&__cond, 0);
+	}
+	~posix_barrier()
+	{
+		pthread_mutex_destroy(&__mutex);
+		pthread_cond_destroy(&__cond);
+	}
+	void wait()
+	{
+		pthread_mutex_lock(&__mutex);
+		const unsigned long __gen = __generation;
+		if (++__waiters == 2)
+		{
+			__waiters = 0;
+			++__generation;
+			pthread_cond_broadcast(&__cond);
+		}
+		else
+		{
+			while (__gen == __generation)
+				pthread_cond_wait(&__cond, &__mutex);
+		}
+		pthread_mutex_unlock(&__mutex);
+	}
+};
+
+posix_barrier g_barrier;
 
 void *store_worker(void *)
 {
-	pthread_barrier_wait(&g_barrier);
+	g_barrier.wait();
 	for (int __i = 0; __i < kIters; ++__i)
 		g_state.store.store(__i);
 	return 0;
@@ -53,7 +95,7 @@ int g_exchange_ret[kIters * 2]; /* 两个线程的 exchange 返回值（线程 0
 void *exchange_worker(void *__arg)
 {
 	const int __base = static_cast<int>(reinterpret_cast<long>(__arg)) * kIters;
-	pthread_barrier_wait(&g_barrier);
+	g_barrier.wait();
 	for (int __i = 0; __i < kIters; ++__i)
 		g_exchange_ret[__base + __i] = g_state.exchange.exchange(__i);
 	return 0;
@@ -61,7 +103,7 @@ void *exchange_worker(void *__arg)
 
 void *fetch_worker(void *)
 {
-	pthread_barrier_wait(&g_barrier);
+	g_barrier.wait();
 	for (int __i = 0; __i < kIters; ++__i)
 		(void)g_state.fetch.fetch_add(1);
 	return 0;
@@ -70,13 +112,11 @@ void *fetch_worker(void *)
 /// 两线程经 barrier 同时进入同一 RMW 阶段（CAS 竞争必然产生失败重试）。
 void run_phase(void *(*__fn)(void *), int __arg0 = 0, int __arg1 = 0)
 {
-	pthread_barrier_init(&g_barrier, 0, 2);
 	pthread_t __t1, __t2;
 	ASSERT_EQ(0, pthread_create(&__t1, 0, __fn, reinterpret_cast<void *>(static_cast<long>(__arg0))));
 	ASSERT_EQ(0, pthread_create(&__t2, 0, __fn, reinterpret_cast<void *>(static_cast<long>(__arg1))));
 	pthread_join(__t1, 0);
 	pthread_join(__t2, 0);
-	pthread_barrier_destroy(&g_barrier);
 }
 
 } // namespace
