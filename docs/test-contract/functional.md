@@ -13,9 +13,9 @@
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
 | 公开头文件 | `src/include/cxx14/functional/functional.hpp`（46 行聚合头，无执行行）+ 7 个实现头：`function_objects.hpp`、`result_of.hpp`、`invoke.hpp`、`reference_wrapper.hpp`、`mem_fn.hpp`、`bind.hpp`、`function.hpp`（排除 `detail/`） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `src/tests/unit/functional/`（13 个 `*_test.cpp` + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（12 个编译失败用例） |
+| 测试目录 | `src/tests/unit/functional/`（**14** 个 `*_test.cpp` + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（12 个编译失败用例） |
 | 负责任务 | task-47（分支 `feat/test-functional`，基线 `feat/test-rewrite@0a7aa52` + `43b30aa` 的 `mem_fn.hpp` R2 修复同步） |
-| 完成状态 | **已完成测试交付（2026-12-03；v6 基线 2026-12-04 复核同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **38** 条，见 §4）；**13 个测试 TU 全绿**（此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿）；成员指针无对象形态残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（残余 cv/实参类型近似 P3 见 `reports/r3-verify-a004-a005-a007.md`） |
+| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**14 个测试 TU / 98 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
 
 ## 1. 接口契约表
 
@@ -79,7 +79,7 @@
 | 53 | `cxx14::result_of<...>` 公开名 | C | C++14 无公开 `std::result_of` 之外命名空间差异 | 本库不把 `result_of` 提升为 `cxx14::result_of` 公开名；只经 `functional_contract` 内部契约暴露 | C 类：公开面按兼容说明只暴露 `functional_contract`；负向用例证明 `cxx14::result_of` 不存在 | — | — | neg `neg_functional_result_of_public_absent.cpp` | `[x]` |
 | 54 | `cxx14::not_fn` / `cxx14::default_searcher` 等 C++17 设施 | D | [func.not_fn]/[func.search]（C++17） | C++17 才有的接口，C++14 标准不含 | D 类：不提供（C++14 口径正确）；负向用例证明不存在 | — | — | neg `neg_functional_not_fn_absent.cpp`、`neg_functional_searcher_absent.cpp` | `[x]` |
 | 55 | `function` 的空 function 指针/空成员指针判空门禁 `_M_not_empty_function` | A | [func.wrap.func.con] p2 + GCC 6.4 | 空指针构造得到空 function，调用抛 `bad_function_call` 而非 SEGV（BUG-FUNCTIONAL-003） | 0~8 元 9 个 `_M_init_functor` 均门禁；覆盖矩阵含空指针 9 档 | — | O(1) | `TEST(...NullFunctionPointerGivesEmpty)`；bugfix 回归 `TEST(...EmptyFunctionThrowsBadFunctionCall)` | `[x]` |
-| 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残余 cv/实参类型近似（P3，A-FUNCTIONAL-W2-002/task-200）见 `reports/r3-verify-a004-a005-a007.md` | — | 编译期 | `TEST(FunctionalFunction, ConstructorSfinaeConstraint)`（绿）+ `function_pmf_sfinae_test.cpp`（fix 分支 6 用例） | `[x]` |
+| 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残缺陷（cv/实参类型，A-FUNCTIONAL-W2-002/task-200）由 `r3/fix-functional` `05f428a` 修复，独立复核 PASS（`reports/r3-verify-a004-residual.md`） | — | 编译期 | `TEST(FunctionalFunction, ConstructorSfinaeConstraint)`（绿）+ `function_pmf_sfinae_test.cpp`（**10 TEST**） | `[x]` |
 
 ### 1.1 历史逃逸缺陷覆盖矩阵（`reports/functional.md` 12 条 + 复合 1 条）
 
@@ -150,21 +150,21 @@
 **口径**：`coverage_report.py --build-dir build-cov --module functional --gate`；
 GCC 15 + gcov（lcov 2.0 geninfo 采集，`--filter exception` 自动剔除可识别的异常边），
 `-DCXX14_ENABLE_COVERAGE=ON`（`-O0 -g --coverage`）。结构性不可达按
-`docs/test-contract/functional.coverage-exceptions` 登记（**38 条**，逐行原因）。
+`docs/test-contract/functional.coverage-exceptions` 登记（**39 条**，逐行原因；v7 集成树 infra 重登记版）。
 
 | 头文件 | line（剔除例外前） | line（剔除例外后） | branch（剔除前） | branch（剔除后） | 未覆盖说明 |
 |---|---|---|---|---|---|
 | `cxx14/functional/bind.hpp` | 233/234 | **233/233 = 100%** | 13/15 | **13/13 = 100%** | 例外 1 条：3507 函数收尾行（返回临时量的 EH landing-pad 行映射） |
 | `cxx14/functional/function.hpp` | 945/947 | **940/940 = 100%** | 381/391 | **366/366 = 100%** | 例外 7 条：1327/1328/1340/1422 堆存储 manager 的 EH edge（拷贝/析构抛异常才走，已用 `big_throwing_copy` 用例验证传播）；1348/1372/1373 防御性 switch default（RTTI 编译开关/未来操作码） |
 | `cxx14/functional/function_objects.hpp` | 20/20 | **20/20 = 100%** | 8/8 | **8/8 = 100%** | — |
-| `cxx14/functional/invoke.hpp` | 76/76 | **55/55 = 100%** | 21/42 | **0/0（全数为例外登记）** | 例外 23 条：成员指针调用表达式的 EH edge（函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒 0；已用 `throwing_target` 逐条验证异常穿透） |
+| `cxx14/functional/invoke.hpp` | 76/76 | **55/55 = 100%** | 21/42 | **0/0（全数为例外登记）** | 例外 24 条：成员指针调用表达式的 EH edge（函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 记帐恒 0；已用 `throwing_target` 逐条验证异常穿透；v7 重登记补 `invoke.hpp:241` 1 条） |
 | `cxx14/functional/mem_fn.hpp` | 41/41 | **34/34 = 100%** | 13/20 | **4/4 = 100%** | 例外 7 条：同 `invoke.hpp` 的成员指针 EH edge（含 R2 新增 const 引用族） |
 | `cxx14/functional/reference_wrapper.hpp` | 34/34 | **34/34 = 100%** | 0/0 | **0/0** | — |
 | `cxx14/functional/result_of.hpp` | 0 执行行 | — | 0 执行行 | — | 纯 trait 特化头：全部为 class template 特化声明，无函数体/执行行（结构性 0 数据，不计分母） |
 | `cxx14/functional/functional.hpp` | 0 执行行 | — | 0 执行行 | — | 伞头：仅 `#include` + using-declaration（结构性 0 数据，按口径排除） |
-| **模块汇总** | **99.78%（1349/1352）** | **100.0%（1316/1316）** | **91.60%（436/476）** | **100.0%（391/391）** | 例外 38 条 = 异常/cleanup EH edge 35 + 防御性 `switch default` 3；分布见下 |
+| **模块汇总** | **99.78%（1349/1352）** | **100.0%（1316/1316）** | **91.60%（436/476）** | **100.0%（391/391）** | 例外 **39** 条 = 异常/cleanup EH edge **36** + 防御性 `switch default` 3；分布见下。line/branch 为 v6 `-O0` 采集口径；v7 集成树 A-004 修复后以 `reports/r3-coverage-gate-verdict.md` 为准（重登记 39 条后 gate 100%/100%） |
 
-**例外登记分布**：异常边/cleanup landing-pad **35** 条（invoke 23 + mem_fn 7 + function 4 + bind 1）、
+**例外登记分布**：异常边/cleanup landing-pad **36** 条（invoke 24 + mem_fn 7 + function 4 + bind 1）、
 防御性 `switch default` **3** 条（function）。逐条原因见
 `docs/test-contract/functional.coverage-exceptions`（lead 抽查 ≥20 条）。
 
@@ -174,7 +174,7 @@ cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_functional -j2
 python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module functional --gate
 # 结果：覆盖率门禁 PASS：1 个模块 line/branch 均 100%
-#       （例外登记 38 条，已从分母剔除；剔除前 99.78% / 91.60%）
+#       （例外登记 39 条，已从分母剔除；剔除前 99.78% / 91.60%）
 ```
 
 ## 5. 先红后绿（mutation）证据（8 条，全部 KILLED；命令模板见 `_TEMPLATE.md` §5）
@@ -228,12 +228,12 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti
 
 - [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（含 C/D 类 7 行），无遗漏公开接口
 - [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 10 条 + §7 边界 8 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（13 个 TU / 88 个 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] 每契约簇有 gtest 断言（**14 个 TU / 98 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
 - [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（12 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 12/12 PASS）
-- [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 38 条逐条登记，剔除前/后两套数字见 §4）
+- [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
-- [x] `ctest -L cxx14_module_functional` 结果：**13 个 TU 全绿**（含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
+- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**14 个 TU / 98 TEST 全绿**（v7 集成树实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
 - [x] `test_purity.py --module functional --gate` PASS；`test_scope_matrix.py --gate` 中 functional 行合规（其余模块未交付的 FAIL 不属本任务）
 - [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`reports/test-rewrite-functional.md`
 
