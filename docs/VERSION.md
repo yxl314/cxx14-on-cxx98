@@ -43,12 +43,23 @@
 ## 4. 当前状态（记录点）
 
 - honor main 起点：`4e1a564`（2026-12-03 最后提交）。
-- **已提交（2026-12-04）**：v7.0.0 → v7.1.0 → v7.2.0 → v7.3.0 → v7.4.0 → v7.4.1 → v7.4.2 → v7.5.0 → **v7.6.0**
-  已逐版本合并 honor main；honor main = `6a11571`（v7.6.0），9 个版本 tag 已同步。
-  逐版本合并日志见 honor 仓库 `git reflog refs/heads/main`（每条含版本号与阶段摘要）。
-- **待提交**：v7.6.1（A-010 const 对象 4 形态返工，独立复验发现的补丁）→ **v7.7.0**
-  （正式验收版：平台五机全绿 + 覆盖率 17/17 + 六机 6/6 + FINAL v1.2 定稿 + 验收目录）。
-- 已合入待发版本：`ec77476` 文档同步（A-011 契约登记 + 各契约 TU/TEST/例外计数冻结）。
+- **已逐版本合并 honor main（12 个版本 tag，2026-12-04）**：
+  v7.0.0 → v7.1.0 → v7.2.0 → v7.3.0 → v7.4.0 → v7.4.1 → v7.4.2 → v7.5.0 → v7.6.0
+  → v7.6.1 → v7.6.2 → **v7.7.0（正式验收）** → **v7.7.1（测试资产补丁）**
+  - 代码 sha：v7.6.1 = `bbc0832`；**v7.6.2 = v7.7.0 = `8eb4b7d`（六机实测 sha）**；
+    v7.7.1 = 最终 main（仅测试资产/文档补丁，不改库代码）
+  - 逐版本合并日志见 honor 仓库 `git reflog refs/heads/main`（每条含版本号与阶段摘要）
+- **v7.7.0 正式验收结论（2026-12-04 @ `8eb4b7d`）**：
+  - **六机 6/6 PASS**：ubuntu26（g++15.2）/ ubuntu22（g++11.4）/ ubuntu16（g++5.4）/
+    centos6（g++4.4.7，el6_ci 269/269）/ macOS（clang17）/ win11（MSVC19.51 x64+x86）；
+    A 类探针 12/12（win11 10/10）与 std C++14 语义一致，无库 A 类失败
+  - **覆盖率 17/17**：全库 line 100.00%（12774/12774）/ branch 100.00%（4729/4729），
+    例外 16 文件/602 行；本地 Release 全量 ctest **299/299 PASS**
+  - 验收包 `reports/acceptance-8eb4b7d/`（224 文件）；`reports/FINAL-REPORT-v1.2.md` 定稿
+- **v7.7.1 补丁（测试资产/文档，不改库）**：六机 B 类 3 条修正
+  （`neg_thread_moveonly` NEG-ALLOW-LINE 声明处行号；`neg_compare_arity_mismatch`
+  诊断正则补 "invalid operands"；umbrella oracle hash 数值差分改为跨标准库语义差分）
+  + 本 VERSION.md 最终记录。
 - **honor 仓库 receive-pack 异常说明**：该仓库位于 f2fs（lz4 压缩）上，任何包含新对象的
   `git push` 会被远端 `unpack-objects` 拒绝（"bad pack"）；v7.0.0~v7.4.2 改用
   「scp 传输 pack + idx 到 `.git/objects/pack/` + honor 端 `git update-ref` 逐版本 fast-forward」

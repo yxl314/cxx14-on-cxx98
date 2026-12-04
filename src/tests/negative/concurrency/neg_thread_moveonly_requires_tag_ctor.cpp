@@ -23,4 +23,6 @@ int main()
   t.join();
   return 0;
 }
+// g++ 5.4 等把主 error 报在私有拷贝构造声明行（第 12 行）而非 NEG-LINE：
+// NEG-ALLOW-LINE: 12
 // NEG-EXPECT: private|cannot be copied|deleted|no matching|no type

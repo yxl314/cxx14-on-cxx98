@@ -108,11 +108,22 @@ static inline int umb_functional_hash_stable()
 	return (int)(UMB::hash<int>()(42) == UMB::hash<int>()(42));
 }
 
-/* functional：hash 数值差分（A 类实现口径：整型 trivial hash = 直接转型）。
- * 两侧同值 → 同时验证「跨实现数值一致」，而非自我比较。 */
-static inline int umb_functional_hash_long_7() { return (int)UMB::hash<long>()(7L); }
-static inline int umb_functional_hash_int_42() { return (int)UMB::hash<int>()(42); }
-static inline int umb_functional_hash_long_0() { return (int)UMB::hash<long>()(0L); }
+/* functional：hash 稳定性差分（跨标准库语义）
+ * C++ 标准不规定整型 hash 的**具体数值**（libstdc++ identity、MSVC 另行扰动），
+ * 故双标准差分只能比较「std 与 cxx14 都应满足的语义」：同一值两次 hash 相等、
+ * 等值输入 hash 相等；不能比较跨实现的数值本身（否则 MSVC oracle 必红）。 */
+static inline int umb_functional_hash_long_7()
+{
+	return (int)(UMB::hash<long>()(7L) == UMB::hash<long>()(7L));
+}
+static inline int umb_functional_hash_int_42()
+{
+	return (int)(UMB::hash<int>()(42) == UMB::hash<int>()(42));
+}
+static inline int umb_functional_hash_long_0()
+{
+	return (int)(UMB::hash<long>()(0L) == UMB::hash<long>()(0L));
+}
 
 /* ---- container + algorithm + iterator ---- */
 static inline int umb_container_vector_size()

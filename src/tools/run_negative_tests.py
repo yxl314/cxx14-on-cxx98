@@ -59,9 +59,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.normpath(os.path.join(HERE, ".."))
 
 # 用例里声明的「期望诊断」行。一条用例只允许声明一条（加固版：多条报 MISCONFIG）。
+# 例外：某些编译器（如 g++ 5.4 访问控制）把主 error 报在**私有声明处**而非
+# NEG-LINE 语句行，允许用例追加一行 // NEG-ALLOW-LINE: 12[,22]（≤4 行）声明
+# 这些「声明处」行号也视为与 NEG-LINE 相关的同源诊断，避免按编译器行号脆断。
 EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 # 出错语句行标记；加固版要求每条用例恰有一条。
 NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
+ALLOWLINE_RE = re.compile(
+    r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*([0-9][0-9, \t]*?)[ \t]*$",
+    re.MULTILINE)
 # 英文诊断行：GCC / Clang 都是 "file:line[:col]: error: msg"；
 # 另外识别 "fatal error:"（缺头等前置错误通常不是 fatal，但也可能）。
 DIAG_RE = re.compile(
@@ -162,6 +168,7 @@ def collect(repo, module_filter=None):
             marker = NEGLINE_RE.search(text)
             negline = text[:marker.start()].count("\n") + 1 if marker else None
             problem = None
+            allow = []
             if not matches:
                 problem = "缺少 // NEG-EXPECT: <正则> 声明"
             elif len(matches) > 1:
@@ -182,13 +189,27 @@ def collect(repo, module_filter=None):
                     re.compile(expect)
                 except re.error as e:
                     problem = "NEG-EXPECT 不是合法正则：%s" % e
-            cases.append((path, expect, negline, problem))
+            allow_matches = ALLOWLINE_RE.findall(text)
+            if len(allow_matches) > 1:
+                problem = problem or "声明了多条 // NEG-ALLOW-LINE（只允许一条）"
+            elif allow_matches:
+                try:
+                    allow = [int(x.strip()) for x in allow_matches[0].split(",")
+                             if x.strip()]
+                except ValueError:
+                    problem = problem or "NEG-ALLOW-LINE 不是合法行号列表"
+                total_lines = text.count("\n") + 1
+                if allow and (len(allow) > 4 or
+                              any(a < 1 or a > total_lines for a in allow)):
+                    problem = problem or (
+                        "NEG-ALLOW-LINE 行号越界或超过 4 条（%r）" % allow)
+            cases.append((path, expect, negline, allow, problem))
     cases.sort(key=lambda c: c[0])
     return cases
 
 
 def run_one(case, ctx):
-    path, expect, negline, problem = case
+    path, expect, negline, allow, problem = case
     name = os.path.relpath(path, ctx["neg_dir"]).replace(os.sep, "/")
     if problem is not None:
         return name, "MISCONFIG", problem
@@ -290,6 +311,9 @@ def run_one(case, ctx):
             # 同用例文件内的命中错误：NEG-LINE 窗口内有 error，或有把该错误
             # 实例化到 NEG-LINE 的上下文帧（老 GCC 访问控制诊断形态）。
             good.append(m)
+        elif f == case_abs and allow and int(m.group("line")) in allow:
+            # NEG-ALLOW-LINE：声明处诊断（如同源私有构造函数声明行）。
+            good.append(m)
     if not good:
         first = matched[0]
         return name, "WRONG-REASON", (
@@ -320,7 +344,7 @@ def main():
         print("负向用例: 0 项（tests/negative/ 当前为空；Phase 0 骨架通过）")
         return 0
     if args.list:
-        for path, expect, negline, problem in cases:
+        for path, expect, negline, allow, problem in cases:
             print("%-46s NEG-LINE=%-5s %s%s" % (
                 os.path.basename(path), negline or "?",
                 expect or "<缺少 NEG-EXPECT>",
