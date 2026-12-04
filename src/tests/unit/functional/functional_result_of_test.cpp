@@ -162,8 +162,13 @@ TEST(FunctionalResultOf, NoResultTypeMeansNoType)
   EXPECT_TRUE((fc::_Weak_has<fntest::fun1>::value));
   EXPECT_FALSE((fc::_Weak_has<fntest::noresult1>::value));
   EXPECT_TRUE((fc::_Weak_has<int (*)(int)>::value));
-  // 成员数据指针无弱结果类型（TR1 口径；同 GCC 6.4 functional）
-  EXPECT_FALSE((fc::_Weak_has<int fntest::widget::*>::value));
+  // 成员数据指针（PMD）的弱结果类型：C++14 [func.require] INVOKE 语义为 _Res&
+  // （A-009/A-010 修复；std::result_of<PMD(Obj*)> 同为 int&）。
+  EXPECT_TRUE((fc::_Weak_has<int fntest::widget::*>::value));
+  // 注：结果类型是引用 int&，has_type 探针（`typename U::type *`）对引用类型
+  // 天然不可用，故直接断言类型恒等。
+  typedef fc::result_of<int fntest::widget::*(fntest::widget *)> pmd_result;
+  EXPECT_TRUE((cxx14::is_same<pmd_result::type, int &>::value));
 }
 
 // ---------------------------------------------------------------------------

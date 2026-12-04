@@ -129,6 +129,58 @@ struct _Bind_store<_Tp &>
   }
 };
 
+// ---------------------------------------------------------------------------
+// A-012（task-227）：move-only 可调用体的 tag 载体。
+// cxx14::move(x) 产生 tag<T>（或 rvalue<T> 载体）。有 T(const tag<T>&) 移动
+// 构造函数时（cxx14 移动协议）由该构造就地移动；否则回退到 T 的拷贝构造
+//（仅拷贝对象 → 拷贝，符合 std::thread 的 MoveConstructible 要求）。
+// ---------------------------------------------------------------------------
+template <typename _Tp, bool = is_constructible<_Tp, const tag<_Tp> &>::value>
+struct _Bind_tag_init
+{
+  static const tag<_Tp> &
+  _M_get (const tag<_Tp> &__t)
+  {
+    return __t;
+  }
+};
+
+template <typename _Tp>
+struct _Bind_tag_init<_Tp, false>
+{
+  static const _Tp &
+  _M_get (const tag<_Tp> &__t)
+  {
+    return __t.get ();
+  }
+};
+
+template <typename _Tp>
+struct _Bind_store<tag<_Tp> >
+{
+  typedef _Tp type;
+  typedef const tag<_Tp> &param;
+
+  static type
+  _M_make (const tag<_Tp> &__t)
+  {
+    return type (_Bind_tag_init<_Tp>::_M_get (__t));
+  }
+};
+
+template <typename _Tp>
+struct _Bind_store<rvalue<_Tp> >
+{
+  typedef _Tp type;
+  typedef const rvalue<_Tp> &param;
+
+  static type
+  _M_make (const rvalue<_Tp> &__t)
+  {
+    return type (_Bind_tag_init<_Tp>::_M_get (static_cast<const tag<_Tp> &> (__t)));
+  }
+};
+
 } // namespace callable
 } // namespace detail
 } // namespace cxx14

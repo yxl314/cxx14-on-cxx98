@@ -12,10 +12,10 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
 | 本文件范围 | 序列容器公开头 5 个：`array.hpp`、`vector.hpp`（含 `vector<bool>`）、`deque.hpp`、`list.hpp`、`forward_list.hpp` |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `src/tests/unit/container/sequence_*.cpp`（14 个 TU）、`src/tests/unit/container/oracle/`（双标准差分）、`src/tests/negative/container/neg_sequence_*.cpp`（10 个负向用例） |
+| 测试目录 | `src/tests/unit/container/sequence_*.cpp`（19 个 TU / 150 TEST）、`src/tests/unit/container/oracle/`（双标准差分）、`src/tests/negative/container/neg_sequence_*.cpp`（10 个负向用例） |
 | 分差依据 | `docs/cxx14差分-02-STL.md` §2；`docs/cxx14模拟-02-STL.md` §2/§5/§6；`docs/cxx14兼容说明.md` §3/§6 |
 | 负责任务 | task-93 / 分支 `feat/test-container-seq` |
-| 完成状态 | 进行中：接口契约表/负向/oracle/复杂度/mutation 已交付；覆盖率见 §4（未达 100%，剩余行/分支已逐条列明原因与后续计划） |
+| 完成状态 | 进行中：接口契约表/负向/oracle/复杂度/mutation 已交付；覆盖率见 §4（未达 100%，剩余行/分支已逐条列明原因与后续计划）。**v7.7.0 计数冻结：序列 TU 19 / TEST 150（集成树 HEAD 实测）；A-011 已修（序列容器 tag 移动赋值 allocator 分派，见 §1 #23 与 §6）** |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
 ## 1. 接口契约表
@@ -55,7 +55,7 @@
 | 20 | `vector(const cxx14::tag<vector>&)` / `+alloc` | B | [vector.cons]（C++11 移动构造的 C++98 载体） | 接管源存储，源变空 | 调用点须写 `cxx14::move(x)`；不是语言级 move | 不抛 | O(1) | `sequence_vector_test.cpp:constructors`、`sequence_coverage_fill_test.cpp:vector_paths` | `[x]` |
 | 21 | `~vector()` | A | — | 析构全部元素并释放存储 | — | 不抛 | O(n) | 全部 TU + 计数类型断言 | `[x]` |
 | 22 | `operator=(const vector&)` | A | [vector] 23.3.6.1 | 拷贝赋值；自赋值安全 | 目标容量三路径（分配/缩小/就地扩） | 基本~强混合（同 libstdc++） | O(n) | `sequence_vector_test.cpp:assignment`、`sequence_coverage_fill_test.cpp` | `[x]` |
-| 23 | `operator=(const cxx14::tag<vector>&)` | B | [vector]（C++11 移动赋值的 C++98 载体） | O(1) 接管或清空重分配 | 自移动守卫（`this != &x`） | 不抛 | O(1) | `sequence_coverage_fill_test.cpp:vector_paths` | `[x]` |
+| 23 | `operator=(const cxx14::tag<vector>&)` | B | [vector]（C++11 移动赋值的 C++98 载体） | allocator 相等 → O(1) 接管源存储；不等 → 逐元素 `move_if_noexcept` 到**自身 allocator** 存储后清空源（A-011） | 自移动守卫（`this != &x`）；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较；`vector<bool>` 无 move 语义→逐元素拷贝后清空 | 不抛 | O(1)/O(n) | `sequence_coverage_fill_test.cpp:vector_paths`、`container_allocator_move_stateful_test.cpp`（12 容器矩阵） | `[x]` |
 | 24 | `assign(size_type n, const T& v)` | A | [vector.modifiers] 23.3.6.5 | 替换为 n 个 v | n 三区间：>capacity / >size / <=size | 基本（失败容器有效） | O(n) | `sequence_vector_test.cpp:assignment`、`sequence_vector_extra_test.cpp:assign_fill_and_range` | `[x]` |
 | 25 | `assign(InputIt first, InputIt last)` | A | [vector.modifiers] 23.3.6.5 | 区间替换 | input/forward 分派两路 | 基本 | O(n) | `sequence_vector_extra_test.cpp`、`sequence_coverage_fill_test.cpp` | `[x]` |
 | 26 | `get_allocator() const` | A | [vector] 23.3.6.1 | 返回分配器 | — | 不抛 | O(1) | `sequence_vector_test.cpp:allocator_aware` | `[x]` |
@@ -244,6 +244,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module container --
 - **最终门禁 PASS**：`container 100.0% 3822/3822 100.0% 1560/1560`，无未覆盖项。
 - line 分母 3851→3822 是因 D 类按行登记（29 行）连带从行分母剔除；**例外前
   原始 line 覆盖为 3851/3851 = 100%**，无任何未覆盖行。
+- **v7.7.0 计数冻结**：本半区明细文件 `container-sequences.coverage-exceptions` 实测 **103 条**；gate 使用合并的 `container.coverage-exceptions`（**123 条**，属 16 个例外文件 / 593 条 gate 口径）。下文 88 条为 v1.4 历史登记口径，保留可追溯。
 - 例外构成 **88 条**：A/B/C 类 59 条（cleanup landing-pad 分支 38 + 行号归属伪影
   12 + 死代码/数学不可达/防御性 abort 9）+ **D 类 29 条**（gcov 臂号口径残余，
   对应并集残余 31 臂）。

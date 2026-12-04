@@ -18,6 +18,12 @@
 
 namespace cxx14
 {
+
+// 前向声明：result_of 的 reference_wrapper 弱结果类型特化需要（定义见
+// functional/reference_wrapper.hpp；仅以依赖类型出现，避免循环包含）。
+template <typename _Tp>
+class reference_wrapper;
+
 namespace detail
 {
 namespace functional
@@ -99,6 +105,28 @@ template <typename _Res>
 struct _Weak_result_type_impl<_Res(*)()>
 {
   typedef _Res result_type;
+};
+
+// ---------------------------------------------------------------------------
+// 成员数据指针（PMD）与 reference_wrapper 的弱结果类型（A-009 / A-010 修复）
+//
+// C++14 [func.require]/1 的 INVOKE 语义：INVOKE(PMD, obj) 结果为 _Res&；
+// reference_wrapper<T> 的弱结果类型委托到底层 T（GCC 6.4 functional 同款
+// `_Weak_result_type_impl<reference_wrapper<_Tp>> : _Weak_result_type_impl<_Tp>`）。
+// 缺失前：result_of<reference_wrapper<PMD>(C*)> 无 type、reference_wrapper<PMD>
+// 的 operator() 返回 void 而函数体 return int& → packaged_task/async/refwrap
+// 对 PMD 全部硬错（A-009/A-010）。
+// ---------------------------------------------------------------------------
+template <typename _Res, typename _Class>
+struct _Weak_result_type_impl<_Res _Class::*>
+{
+  typedef _Res &result_type;
+};
+
+template <typename _Tp>
+struct _Weak_result_type_impl<reference_wrapper<_Tp> >
+    : public _Weak_result_type_impl<_Tp>
+{
 };
 
 // 变参成员函数指针的弱结果类型（GCC 6.4 functional:141-176 的 ... 形态的补齐）：

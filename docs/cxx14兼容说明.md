@@ -135,6 +135,7 @@
 | 透明比较器查找 | `m.find("abc")`（比较器 `is_transparent`） | 同写法；**仅有序容器** `map/set/multimap/multiset`（unordered 异构查找是 C++20，不提供） | B |
 | `unordered_multimap/multiset` | 有 | 提供（含 bucket/hash policy/`emplace` 0~8） | A |
 | `forward_list` | `fl.insert_after(it, x)` | 同（+ `emplace_after`/`splice_after`/`merge`/`sort`） | A |
+| 有状态 allocator 下的容器移动赋值 | `v = std::move(x)`（POCMA/不等分配器由标准自动分派） | `v = cxx14::move(x)`：tag 移动赋值按**运行期 allocator 相等性**分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator；序列/无序容器清空源，`forward_list` 保留源节点）；本库 POCMA/is_always_equal 为“不传播近似”（A-011 已修，与 std 逐字节对齐） | B |
 | `array` | `std::array<int,3> a = {1,2,3};` | `cxx14::array<int,3> a = {{1,2,3}};` | B |
 | `bitset` | `bs.to_ullong()` | 同；`to_string()`；溢出 `overflow_error` | A |
 | 迭代器辅助 | `std::begin(v)` / `std::next(it)` | `cxx14::begin(v)` / `cxx14::next(it)` | A |

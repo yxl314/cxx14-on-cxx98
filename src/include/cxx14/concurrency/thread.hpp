@@ -223,6 +223,87 @@ using detail::concurrency::native_time_t;
   public:
     thread() noexcept : _M_id() { }
 
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）0 元
+    template<typename _Callable>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, null_type > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）1 元
+    template<typename _Callable, typename _A0>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, null_type > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）2 元
+    template<typename _Callable, typename _A0, typename _A1>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）3 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）4 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type > > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）5 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type > > > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）6 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type > > > > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）7 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type > > > > > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6));
+      }
+
+    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）8 元
+    template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      explicit
+      thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+      {
+	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type > > > > > > > > > _Bound;
+	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+      }
+
     thread(const cxx14::tag<thread>& __t) noexcept
     { swap(__t.get()); }
 
@@ -336,6 +417,22 @@ using detail::concurrency::native_time_t;
 	_Bound		_M_bound;
 
 	explicit _State_impl(const _Bound& __bound_obj) : _M_bound(__bound_obj)
+	{ }
+	// A-012：move-only 可调用体的 tag 载体——就地移动构造 _M_bound，
+	// 不经过 _Bound 的拷贝构造（MoveOnly 私有拷贝）。
+	template<typename _Callable>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t) : _M_bound(__t)
+	{ }
+
+	template<typename _Callable, typename _A0>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0)
+	    : _M_bound(__t, __a0)
+	{ }
+
+	template<typename _Callable, typename _A0, typename _A1>
+	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
+			     const _A1& __a1)
+	    : _M_bound(__t, __a0, __a1)
 	{ }
 
 	void

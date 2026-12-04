@@ -13,7 +13,7 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | 11 个：`map.hpp`(202 行)、`multimap.hpp`(175)、`set.hpp`(140)、`multiset.hpp`(129)、`unordered_map.hpp`(176)、`unordered_multimap.hpp`(164)、`unordered_set.hpp`(148)、`unordered_multiset.hpp`(145)、`queue.hpp`(82)、`priority_queue.hpp`(84)、`stack.hpp`(78)；**排除** `detail/` 与序列半区头 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `src/tests/unit/container/`（17 TU，71 gtest 用例 + 3 组 oracle）、`src/tests/negative/container/`（8 条负向） |
+| 测试目录 | `src/tests/unit/container/`（**23 TU，121 gtest 用例** + 3 组 oracle；v7.7.0 集成树 HEAD 实测）、`src/tests/negative/container/`（8 条负向） |
 | 负责任务 | task-49 / 分支 `feat/test-container-assoc`（基线 `feat/test-rewrite` `4b3c492`） |
 | 完成状态 | **已完成（2026-12-03）**：本半区覆盖率 line 100% / branch 100%（§4 两套数字）；purity/scope 门禁 PASS；负向 8/8 PASS（g++ 15.2）；mutation 3 条 KILLED；新缺陷 1 条已修复（BUG-TESTREWRITE-CONTAINER-001 → task-108，红测转绿、12 行缺陷例外已删，见 §6） |
 | A/B/C/D | A 类 62 行；B 类 31 行（边界均写并测）；C 类 6 行、D 类 4 行（负向证明不提供） |
@@ -47,7 +47,7 @@
 |---|---|---|---|---|---|---|
 | 12 | 类型别名（`key_type`/`mapped_type`/`value_type`/`hasher`/`key_equal`/`allocator_type`/`iterator`/`const_iterator`/`local_iterator`/`const_local_iterator`/`size_type` 等） | A | [unord] 23.5.4.1 | 与标准一致 | — | `unordered_contract_test.cpp:TypeAliases` |
 | 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6 | `unordered_contract_test.cpp:AllocatorOnlyConstructor` + `unordered_contract_test.cpp:Constructors` |
-| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | — | 自 tag 赋值分支已测 | `unordered_contract_test.cpp:SelfTagAssignment` + `unordered_contract_test.cpp:Constructors` |
+| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | tag 移动赋值按 allocator 相等性分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator、源清空；A-011） | 自 tag 赋值分支已测；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较 | `unordered_contract_test.cpp:SelfTagAssignment` + `unordered_contract_test.cpp:Constructors` + `container_allocator_move_stateful_test.cpp`（12 容器矩阵） |
 | 15 | 迭代器：`begin/end/cbegin/cend`（无反向迭代器，标准如此） | A | [unord] 23.5.4.3 | 遍历集合一次；迭代器失效边界见 #22 | — | `unordered_contract_test.cpp:BucketInterface` + `unordered_contract_test.cpp:IteratorValidity` |
 | 16 | 容量：`empty/size/max_size` | A | [unord] 23.5.4.3 | — | — | 各 TU + oracle |
 | 17 | 修改器：`clear`、`insert`（value/tag/hint/range）、`emplace`(0~8)、`emplace_hint`、`erase(pos/range/key)`、`swap` | A（B：tag/hint） | [unord] 23.5.4.4 | 唯一/等键语义；均摊 O(1) | B：1 元 `emplace`/`insert(tag)` 对 **move-only value_type**（`unique_ptr` 键）不可用（局部 `value_type` 拷贝限制，见 §6）；2 元 `emplace(move(k),v)` 可用（COMPOSITE-003） | `unordered_contract_test.cpp:Modifiers` + `assoc_moveonly_test.cpp:UnorderedMapKeyEmplace` |
@@ -57,7 +57,7 @@
 | 21 | 哈希策略：`load_factor/max_load_factor/rehash/reserve` | A | [unord] 23.5.4.6/表 103 | `load_factor ≤ max_load_factor`；`rehash(n)`/`reserve(n)` 桶数下界；rehash 摊还 O(n) | 复杂度用哈希计数器断言（§5） | `unordered_contract_test:HashPolicy` + oracle `u_load_factor_ok/u_reserve_invariant` + `assoc_complexity_test:UnorderedAmortizedConstant` |
 | 22 | 迭代器失效：rehash 后迭代器失效但**引用/指针保持有效**；reserve 后未 rehash 时迭代器保持有效 | A | [unord] 23.5.4.6/表 103 | 引用稳定性 | — | `unordered_contract_test:IteratorValidity` |
 | 23 | 观察器：`hash_function/key_eq`（含带状态 hash/eq） | A | [unord] 23.5.4.5 | 返回构造时副本，可观察状态 | — | `unordered_contract_test:Observers` |
-| 24 | 分配器感知：`get_allocator`、分配配平 | A | [unord] 23.5.4.1 | 同有序容器 | 不相等分配器 tag 移动缺陷见 §6 | `unordered_contract_test.cpp:AllocatorBalance` |
+| 24 | 分配器感知：`get_allocator`、分配配平 | A | [unord] 23.5.4.1 | 同有序容器 | **A-011 已修**：tag 移动赋值按 allocator 相等性分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator，源清空；CAP 探针 mismatch 28→0，与 std 逐字节 SAME） | `unordered_contract_test.cpp:AllocatorBalance`、`container_allocator_move_stateful_test.cpp` |
 | 25 | 非成员比较：`==/!=`（无序容器无 `<`） | A | [unord] 23.5.7 | 大小相同且逐键等价；多重容器按 (key, 第二值) 多重集比较 | 四类失败路径（大小/键缺失/映射值/多重性）均测 | `unordered_contract_test:Comparisons` + oracle `u_cmp_*` |
 | 26 | `type_index` 键作无序容器键（swap ADL） | B | [unord] + [type.index] | 键在单 TU 内判等；成员/自由 swap、容器自身 swap 正确 | B：内部链接类型跨 TU 判等由宿主 ABI 决定（typeindex 模块文档边界，非本模块缺陷） | `unordered_contract_test:TypeIndexKeySwapAdl` |
 
@@ -175,6 +175,11 @@ python3 src/tools/coverage_report.py --build-dir build --module container --back
   （set/multiset 16 vs std 16；unordered_set 18 vs std 17，差 1 为目标容器初始 bucket 数组）；
   相等分配器路径修复前后分配数不变；`ctest -L cxx14_module_container` 37/37 TU 全部通过。
 - 覆盖率影响：12 行“缺陷致死分支”例外已从本文件删除（§4 修复后数字）。
+
+**A-011（已修复，task-226；A-006 同族闭环）**
+- 原缺陷：`vector`/`deque`/`forward_list` 与 `unordered_*` 四容器的 `operator=(const tag<X>&)` 直接窃取存储，未检查 allocator 相等性 → 有状态 allocator（POCMA=false、不相等）下目标 allocator 释放源 allocator 分配的内存（UB；CAP 探针 `probe/round3/cap/container/x_cap_allocmove.cpp` TOTAL mismatch=28，std=0）；`forward_list` move_assign 后源状态也与 std 不一致。
+- 修复：tag 移动赋值按**运行期 allocator 相等性**分派（本库 POCMA/is_always_equal 为“不传播近似”）：相等 → O(1) 窃取（原路径）；不等 → 逐元素 `move_if_noexcept` 到自身 allocator 存储——`vector`/`deque`/`unordered_*` 随后清空源，`forward_list` 保留源节点（元素被移出、源非空，与 std 对齐）；`vector<bool>` 无 move 语义→逐元素拷贝后清空。
+- 验证：CAP 探针 mismatch **28→0**、与 std C++14 输出逐字节 SAME；`container_allocator_move_stateful_test.cpp` 12 容器 × 12 TEST 全 PASS（全局 allocator 归属计数，错配释放=0）；容器 42/42 TU PASS、ASan 干净。
 
 **已知边界（契约内声明，不当缺陷）**
 1. `priority_queue<move-only>::push`：受 `detail/container/algorithm.hpp` 的 `push_heap` 拷贝限制

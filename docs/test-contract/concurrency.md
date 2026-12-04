@@ -2,7 +2,7 @@
 
 > 任务：task-55（Phase 1 测试重写，concurrency 模块）；分支 `feat/test-concurrency`。
 > 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)。
-> 覆盖率例外：[`concurrency.coverage-exceptions`](concurrency.coverage-exceptions)（205 条 A/B/C 结构性）。
+> 覆盖率例外：[`concurrency.coverage-exceptions`](concurrency.coverage-exceptions)（**210 条** A/B/C 结构性，v7.7.0 集成树实测；属 16 个例外文件 / 593 条 gate 口径）。
 > **沙箱副本：测试代码与本文由 lead 落盘迁入 `/home/wpx/桌面/tmp/cxx14/wt-test-concurrency`。**
 
 ## 0. 模块概览
@@ -13,9 +13,9 @@
 | 公开头文件 | `thread.hpp`(572) / `mutex.hpp`(1607) / `condition_variable.hpp`(581) / `shared_mutex.hpp`(444) / `future.hpp`(3122) + 聚合头 `concurrency.hpp`(35)，共 6 个（不含 `detail/`） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `src/tests/unit/concurrency/`（**20 TU** + 3 组 oracle：arity_matrix / async / call_once / call_once_invoke / concurrency_enums / concurrency_lock / concurrency_thread_id / condition_variable / coverage_alloc_fail / coverage_fill / coverage_fill2 / future / future_error / lock / mutation_gap / mutation_kill / mutex / packaged_task / shared_future / shared_mutex / thread）、`src/tests/negative/concurrency/`（12 条） |
+| 测试目录 | `src/tests/unit/concurrency/`（**24 TU / 207 TEST**（v7.7.0 实测）+ 3 组 oracle：arity_matrix / async / call_once / call_once_invoke / concurrency_enums / concurrency_lock / concurrency_thread_id / condition_variable / coverage_alloc_fail / coverage_fill / coverage_fill2 / future / future_error / lock / mutation_gap / mutation_kill / mutex / packaged_task / shared_future / shared_mutex / thread、**future_pmd / thread_moveonly / thread_invoke_callable**（A-009/A-010/A-005 回归））、`src/tests/negative/concurrency/`（14 条） |
 | 负责任务 | task-55 / 分支 `feat/test-concurrency`（沙箱副本交付） |
-| 完成状态 | **已完成（v6 `79e493f` 冻结）**：功能测试 **20/20 TU（188 TEST）**全绿、负向 12/12 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 已回收；覆盖率例外经第三轮 Wave-3 审计清理（205→89 条，见 `concurrency.coverage-exceptions` 头注释） |
+| 完成状态 | **已完成（v7.7.0 集成树 `6a11571` 计数冻结）**：功能测试 **24/24 TU（207 TEST）**全绿、负向 14/14 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 已回收；A-005（thread INVOKE）/A-009/A-010（PMD result 族）回归 TU 已入库；覆盖率例外 210 条（v7.7.0 实测，第三轮 Wave-3 清理历史见 `concurrency.coverage-exceptions` 头注释） |
 
 ## 1. 接口契约表
 
@@ -24,7 +24,7 @@
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求/边界 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|
-| 1 | `thread`：默认/可调用+0..7 元构造、`tag<thread>` 移动构造/赋值、`swap`、`join`、`detach`、`joinable`、`get_id`、`native_handle`、`hardware_concurrency` | A | [thread.thread.class] 30.3.1 | joinable 后析构/移动赋值 → terminate（death test）；join/detach 后 joinable=false | `thread_test.cpp`（13 用例）、`arity_matrix_test.cpp`、`thread_invoke_callable_test.cpp`（INVOKE 全形态：函数指针/函数对象/bind 结果/reference_wrapper/PMF/PMD + async 回归，A 类修复）、`concurrency_thread_id_test.cpp` | [x] |
+| 1 | `thread`：默认/可调用+0..7 元构造、`tag<thread>` 移动构造/赋值、`swap`、`join`、`detach`、`joinable`、`get_id`、`native_handle`、`hardware_concurrency` | A | [thread.thread.class] 30.3.1 | joinable 后析构/移动赋值 → terminate（death test）；join/detach 后 joinable=false | `thread_test.cpp`（13 用例）、`arity_matrix_test.cpp`、`thread_invoke_callable_test.cpp`（INVOKE 全形态：函数指针/函数对象/bind 结果/reference_wrapper/PMF/PMD + async 回归，A 类修复）、**move-only 可调用体（`thread(cxx14::move(m))`，A-012 修复；`tag<Callable>` 0~8 元构造就地移动）**、`concurrency_thread_id_test.cpp` | [x] |
 | 2 | `thread::id` + 六个比较 + `hash<thread::id>` | A | [thread.thread.id]/[thread.hash] | 默认 id 可比较；跨线程 id 不等且全序；hash 一致 | `thread_test.cpp`、`concurrency_thread_id_test.cpp`（oracle 组 2） | [x] |
 | 3 | `this_thread::{get_id,yield,sleep_for,sleep_until}` | B | [thread.thread.this] | 睡眠/让出依赖平台时钟；`-std=c++98` 下用 chrono API | `thread_test.cpp` | [x] |
 | 4 | `operator<<(ostream&, thread::id)` | **C** | — | 头注释文档化不提供（避免引入 iostream 依赖） | `neg_thread_id_ostream.cpp` | [x] |
@@ -33,7 +33,7 @@
 | 7 | `unique_lock`：默认/mutex/defer/try_to_lock/adopt/timed 构造、`tag` 移动构造/赋值、lock/try_lock/try_lock_for/try_lock_until/unlock/release/owns_lock/swap/mutex()/安全 bool | A | [thread.lock.unique] 30.4.3 | 误用（重复 lock、未持有 unlock）抛 system_error（code 与 errc 等价比较）；B：安全 bool 替代 explicit operator bool | `lock_test.cpp`（13 用例）、`concurrency_lock_test.cpp`（oracle 组 3） | [x] |
 | 8 | 锁标签 `defer_lock`/`try_to_lock`/`adopt_lock` | A | [thread.lock] | 普通类型对象 | `lock_test.cpp` | [x] |
 | 9 | `lock(...)`/`try_lock(...)` 2..8 元 | A | [thread.lock.algorithm] 30.4.4 | 死锁避免（逆序两线程）；try_lock 返回失败下标且释放已得锁 | `lock_test.cpp`（14 用例） | [x] |
-| 10 | `once_flag` + `call_once` 0..8 元（左值/右值实参重载） | B | [thread.once] 30.4.5 | **回归 BUG-CONCURRENCY-002**：右值实参（字面量）合法；异常回滚可重试；并发只执行一次。**B 边界：call_once 的 INVOKE 语义不完整——成员函数指针调用（`call_once(f, &T::m, &t)`）编译失败（std 合法），见报告 BUG-TW-CONCURRENCY-002；once_flag 拷贝构造/赋值声明为 public 未定义（std deleted），见 BUG-TW-CONCURRENCY-001** | `call_once_test.cpp`（5 用例）、`arity_matrix_test.cpp` | [x] |
+| 10 | `once_flag` + `call_once` 0..8 元（左值/右值实参重载） | B | [thread.once] 30.4.5 | **回归 BUG-CONCURRENCY-002**：右值实参（字面量）合法；异常回滚可重试；并发只执行一次。**B 边界（已复核收窄）：call_once 的 INVOKE 语义经实测 PMF/PMD 调用已 PASS（`call_once(f, &T::m, &t)` 合法；A-008/call_once 复核更正 stale 描述）；once_flag 拷贝构造/赋值声明为 public 未定义（std deleted），见 BUG-TW-CONCURRENCY-001** | `call_once_test.cpp`（5 用例）、`arity_matrix_test.cpp` | [x] |
 | 11 | `condition_variable`：notify_one/notify_all/wait/wait(pred)/wait_for/wait_until(+pred)/native_handle | A | [thread.condition.condvar] 30.5.1 | 超时返回 `cv_status::timeout`；谓词版无虚假唤醒；wait 期间锁释放/重获 | `condition_variable_test.cpp`（14 用例） | [x] |
 | 12 | `condition_variable_any` 同接口 + 任意 BasicLockable | B | [thread.condition.condvarany] 30.5.2 | 自定义 BasicLockable 模板可实例化；内部 `_Unlock` 异常展开回锁为防御路径 | `condition_variable_test.cpp` | [x] |
 | 13 | `cv_status`（`no_timeout`/`timeout`） | B | [thread.condition] | struct+enum 模拟 scoped enum，可隐式转 int（文档化差异） | `condition_variable_test.cpp`、oracle 组 1 | [x] |
@@ -87,6 +87,7 @@
 | 原始（无例外，全部已编译行/分支） | **94.5%**（1594/1687） | **70.0%**（1955/2791） | task-112 补测后基线（task-55 时为 84.0%/55.9%） |
 | 仅 task-55 的 205 条结构性例外 | 98.4%（1459/1482） | 78.3%（1890/2413） | 补测后、未加新增登记 |
 | 最终（353 条例外，含 task-112 新增 148 条登记） | **100.0%**（1334/1334） | **100.0%**（1116/1116） | **`--gate` PASS** |
+| **v7.7.0 文档冻结口径** | — | — | **例外文件实测 210 条**（16 例外文件 / 593 条 gate 口径的组成部分；上表 353/89 行为历史记录） |
 
 task-112 新增登记 148 条分类：A 平台错误分支 22 / B EH·cleanup/分配失败边 44 / C 防御性·UB·death-child 不回写 12 / D 多实例化合成分支 26 / E gcov 行映射尾行与模板实例化记账 44。原则不变：**能测的真实语义路径全部补测**（见 §4.1），仅对不可注入/不可回写的结构性分支登记；登记项数与理由逐条见 `concurrency.coverage-exceptions`。
 

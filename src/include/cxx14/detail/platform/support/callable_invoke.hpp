@@ -58,6 +58,11 @@ struct _Bound_result;
 template <typename _Fn>
 struct _Bound_call<_Fn, null_type>
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)) { }
+
   _Fn _M_fn;
 
   explicit
@@ -79,6 +84,11 @@ struct _Bound_call<_Fn, null_type>
 template <typename _Fn, typename _A0>
 struct _Bound_call<_Fn, typelist<_A0, null_type> >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
 
@@ -102,6 +112,11 @@ struct _Bound_call<_Fn, typelist<_A0, null_type> >
 template <typename _Fn, typename _A0, typename _A1>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -126,6 +141,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -151,6 +171,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > >
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type> > > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -177,6 +202,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type> > > > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -204,6 +234,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type> > > > > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -232,6 +267,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5)), _M_a6 (_Bind_store<_A6>::_M_make (__a6)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
@@ -261,6 +301,11 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > > >
 {
+  // A-012：tag<T> 移动载体（move-only 可调用体），就地移动构造
+  explicit
+  _Bound_call (const cxx14::tag<_Fn> &__t, typename _Bind_store<_A0>::param __a0, typename _Bind_store<_A1>::param __a1, typename _Bind_store<_A2>::param __a2, typename _Bind_store<_A3>::param __a3, typename _Bind_store<_A4>::param __a4, typename _Bind_store<_A5>::param __a5, typename _Bind_store<_A6>::param __a6, typename _Bind_store<_A7>::param __a7)
+      : _M_fn (_Bind_tag_init<_Fn>::_M_get (__t)), _M_a0 (_Bind_store<_A0>::_M_make (__a0)), _M_a1 (_Bind_store<_A1>::_M_make (__a1)), _M_a2 (_Bind_store<_A2>::_M_make (__a2)), _M_a3 (_Bind_store<_A3>::_M_make (__a3)), _M_a4 (_Bind_store<_A4>::_M_make (__a4)), _M_a5 (_Bind_store<_A5>::_M_make (__a5)), _M_a6 (_Bind_store<_A6>::_M_make (__a6)), _M_a7 (_Bind_store<_A7>::_M_make (__a7)) { }
+
   _Fn _M_fn;
   typename _Bind_store<_A0>::type _M_a0;
   typename _Bind_store<_A1>::type _M_a1;
