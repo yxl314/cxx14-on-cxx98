@@ -24,8 +24,9 @@
 | **v7.3.0** | `9c9bc65` | 覆盖率与并发覆盖收口：functional 例外行号重映射、R1 macOS 可移植 barrier、concurrency lock retry 覆盖确定化（branch 607/607） | 逐模块 coverage gate、macOS 真机 barrier 4/4 |
 | **v7.4.0** | `c494d48` | 能力缺陷修复（第一批）：A-008 thread INVOKE 全形态 + function.hpp 编译器门控可移植（g++4.4.7/MSVC） | A-008 独立复验 10/10、本地 g++4.4 minrepro、功能回归 |
 | **v7.4.1** | 本文档提交 | 版本策略文档（本文件）；不含库/测试语义变更 | 文档变更 |
-| **v7.5.0**（待） | 待定 | 能力缺陷专项收口：A-009 packaged_task/async PMD、A-010 reference_wrapper<PMD>、A-011 容器 tag-move allocator（P1）、A-012 thread move-only 可调用对象；CAP 能力审计 6 组报告 + 全局台账 | 各修复红→绿 + 独立复验 + 功能回归 |
-| **v7.6.0**（待） | 待定 | 第三轮正式验收：六机 v7 全量验收 6/6、覆盖率 17/17 终跑、FINAL-REPORT v1.2 定稿 | 六机验收目录 + FINAL 报告 |
+| **v7.5.0** | 待定 | A-011：序列/无序容器 tag 移动 allocator 分派修复（P1，CAP-CONT 发现）+ 版本合并日志文档 | mismatch=0 与 std 逐字节 SAME；容器 42/42 TU、ASan 干净 |
+| **v7.6.0**（待） | 待定 | 能力缺陷收口：A-009 packaged_task/async PMD、A-010 reference_wrapper<PMD>、A-012 thread move-only；CAP 能力审计 6 组报告 + 全局台账 | 各修复红→绿 + 独立复验 + 功能回归 |
+| **v7.7.0**（待） | 待定 | 第三轮正式验收：六机 v7 全量验收 6/6、覆盖率 17/17 终跑、FINAL-REPORT v1.2 定稿 | 六机验收目录 + FINAL 报告 |
 
 > 版本边界原则：每个版本对应"完成并验证过的一个阶段"；未验证的中间提交不单独发版本。
 
@@ -41,5 +42,14 @@
 
 ## 4. 当前状态（记录点）
 
-- honor main 起点：`4e1a564`（2026-12-03 最后提交）；v7.0.0~v7.4.1 将按上表逐版本合并。
-- 进行中：A-009/A-010/A-011/A-012 修复（→ v7.5.0）、CAP 能力专项报告汇总、五平台预检、覆盖率终跑、六机验收（→ v7.6.0）。
+- honor main 起点：`4e1a564`（2026-12-03 最后提交）。
+- **已提交（2026-12-04）**：v7.0.0 → v7.1.0 → v7.2.0 → v7.3.0 → v7.4.0 → v7.4.1 → v7.4.2
+  已逐版本合并 honor main；honor main = `68617fe`，7 个版本 tag 已同步。
+  逐版本合并日志见 honor 仓库 `git reflog refs/heads/main`（每条含版本号与阶段摘要）。
+- 进行中：A-009/A-010/A-011/A-012 修复（→ v7.5.0；A-011 已合入）、CAP 能力专项报告汇总、
+  五平台预检、覆盖率终跑、六机验收（→ v7.6.0）。
+- **honor 仓库 receive-pack 异常说明**：该仓库位于 f2fs（lz4 压缩）上，任何包含新对象的
+  `git push` 会被远端 `unpack-objects` 拒绝（"bad pack"）；v7.0.0~v7.4.2 改用
+  「scp 传输 pack + idx 到 `.git/objects/pack/` + honor 端 `git update-ref` 逐版本 fast-forward」
+  完成合并（等价于逐版本合并，未改写历史、未 force）。后续版本沿用同一流程，直至远端 git
+  环境修复（已记录为环境缺陷，非本库问题）。
