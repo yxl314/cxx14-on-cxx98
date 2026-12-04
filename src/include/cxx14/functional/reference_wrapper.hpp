@@ -41,10 +41,134 @@ struct _Reference_wrapper_base : public _Weak_result_type<_Tp>
 
 // operator() 返回类型：对函数模板参数 _Arg 依赖，避免类实例化时急切求值
 // （C++98 无 decltype/auto 返回类型，这是 std::result_of 的等价定长形态）。
-template <typename _Functor, typename _Arg>
-struct _Refwrap_result
+
+// ---------------------------------------------------------------------------
+// A-010 返工（v7.6.1）：reference_wrapper<PMD> 的 operator() 返回类型必须随
+// **对象实参 cv** 变化（C++14 [func.require]/1：INVOKE(PMD, obj) 的结果类型是
+// “成员类型 cv + 对象 cv”限定的 _Res 左值引用）：
+//   ref(pmd)(C&)       -> _Res&          ref(pmd)(const C&)    -> const _Res&
+//   ref(pmd)(C*)       -> _Res&          ref(pmd)(const C*)    -> const _Res&
+//   ref(pmd)(ref(C))   -> _Res&          ref(pmd)(ref(const C))-> const _Res&
+//   volatile 对象同理附加 volatile；PMD 指向 const 成员（_Res 为 const）时结果
+//   恒含 const。
+// _Weak_result_type_impl<_Res _Class::*> 只有可调用体类型、看不到实参 cv，故
+// 在带 _Arg 的 _Refwrap_result 层分派（纯 traits，无表达式 SFINAE，老平台可编译）。
+// ---------------------------------------------------------------------------
+template <typename _Functor>
+struct _Refwrap_pmd_member;
+
+template <typename _Res, typename _Class>
+struct _Refwrap_pmd_member<_Res _Class::*>
+{
+  typedef _Res type;
+};
+
+// 归一“对象类型”：类/派生对象保持 cv；指针取指向物 cv（顶层 const 属指针本身）；
+// reference_wrapper 取底层类型 cv。统一去引用。
+template <typename _Arg>
+struct _Refwrap_pmd_obj
+{
+  typedef _Arg type;
+};
+
+template <typename _Tp>
+struct _Refwrap_pmd_obj<_Tp *>
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<_Tp *const>
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<_Tp *volatile>
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<_Tp *const volatile>
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<reference_wrapper<_Tp> >
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<const reference_wrapper<_Tp> >
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<volatile reference_wrapper<_Tp> >
+{
+  typedef _Tp type;
+};
+template <typename _Tp>
+struct _Refwrap_pmd_obj<const volatile reference_wrapper<_Tp> >
+{
+  typedef _Tp type;
+};
+
+// 把对象 cv 合并到 _Res 上（4 种组合全特化，避免 conditional 的引用病态）。
+template <typename _Res, typename _Obj, bool _C = is_const<_Obj>::value,
+          bool _V = is_volatile<_Obj>::value>
+struct _Refwrap_pmd_cv;
+
+template <typename _Res, typename _Obj>
+struct _Refwrap_pmd_cv<_Res, _Obj, false, false>
+{
+  typedef _Res type;
+};
+template <typename _Res, typename _Obj>
+struct _Refwrap_pmd_cv<_Res, _Obj, true, false>
+{
+  typedef typename add_const<_Res>::type type;
+};
+// B 类边界（C++98 invoke 的 PMD volatile 对象路径不传播 volatile）：volatile
+// 对象实参的返回引用近似为非 volatile _Res&（调用方仍可绑定到 volatile _Res&，
+// 访问语义正确；std 的精确类型为 volatile _Res&，文档登记）。
+template <typename _Res, typename _Obj>
+struct _Refwrap_pmd_cv<_Res, _Obj, false, true>
+{
+  typedef _Res type;
+};
+template <typename _Res, typename _Obj>
+struct _Refwrap_pmd_cv<_Res, _Obj, true, true>
+{
+  typedef typename add_const<_Res>::type type;
+};
+
+template <typename _Res, typename _Arg>
+struct _Refwrap_pmd_result
+{
+  typedef typename remove_reference<_Arg>::type _Arg0;
+  typedef typename _Refwrap_pmd_obj<_Arg0>::type _Obj;
+  typedef typename _Refwrap_pmd_cv<_Res, _Obj>::type _ResCv;
+  typedef _ResCv &type;
+};
+
+// 选择器：仅“成员数据指针”走 PMD 分派，其余保持弱结果类型（PMF 等不受影响）。
+template <typename _Functor, typename _Arg,
+          bool = is_member_object_pointer<_Functor>::value>
+struct _Refwrap_result_select
 {
   typedef typename _Weak_result_type_or_void<_Functor>::type type;
+};
+
+template <typename _Functor, typename _Arg>
+struct _Refwrap_result_select<_Functor, _Arg, true>
+    : public _Refwrap_pmd_result<
+          typename _Refwrap_pmd_member<_Functor>::type, _Arg>
+{
+};
+
+
+template <typename _Functor, typename _Arg>
+struct _Refwrap_result : public _Refwrap_result_select<_Functor, _Arg>
+{
 };
 
 // reference_wrapper 构造用 addressof：
