@@ -1,19 +1,17 @@
 /* ===========================================================================
- * 关联容器：分配器扩展 tag 移动构造的**缺陷锁定**测试（红色，待库修复）。
+ * 关联容器：分配器扩展 tag 移动构造的**修复回归锁定**测试（绿色）。
  *
- * 缺陷：BUG-TESTREWRITE-CONTAINER-001
+ * 缺陷（历史）：BUG-TESTREWRITE-CONTAINER-001
  *   `set/multiset/unordered_set/unordered_multiset` 的
  *   `X(const tag<X>&, const allocator_type&)` 用
  *   `allocator_type(_M_t.get_allocator()) == __a` 判断分配器相等，但 `_M_t`
  *   刚用 `__a` 构造，比较恒为真 → 分配器**不相等**时也走 swap 路径，
  *   C++14 要求的逐元素 O(n) 移动路径是死代码（`_M_insert_*` + `clear`）。
  *
- * 期望（[container.adaptors] 无关；[associative] 23.4.4.2 / [unord] 23.5.4.2）：
- *   `X(X&&, const allocator_type&)`：分配器不相等时逐元素移动构造（分配新节点）。
- * 实际：不分配新节点、直接交换（源容器分配器被换成目标分配器）。
+ * 修复：task-108 改为比较**源容器**分配器 → 分配器不相等时逐元素移动构造
+ * （分配新节点，O(n)），相等时仍 O(1) 接管；本文件断言修复后行为（绿色）。
  *
- * 本用例在模块 ctest 中**保持红色**，直到库修复（按 reports/test-found-bugs.md
- * 的团队纪律）。黑盒：只 include <cxx14/container/container.hpp>。
+ * 黑盒：只 include <cxx14/container/container.hpp>。
  * =========================================================================== */
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>

@@ -67,6 +67,7 @@ struct ThrowAlloc
   {
     typedef ThrowAlloc<U> other;
   };
+  static long outstanding;  // B-001：当前未释放的分配块数（每轮扫描须归零）
   static void reset() { g_alloc_throw_at = -1; }
   static void arm(long n) { g_alloc_throw_at = n; }
   static void maybe_throw()
@@ -80,9 +81,10 @@ struct ThrowAlloc
   pointer allocate(size_type n, const void* = 0)
   {
     maybe_throw();
+    ++outstanding;
     return static_cast<pointer>(::operator new(n * sizeof(T)));
   }
-  void deallocate(pointer p, size_type) { ::operator delete(p); }
+  void deallocate(pointer p, size_type) { --outstanding; ::operator delete(p); }
   size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
   template <typename U>
   void construct(U* p) { ::new (static_cast<void*>(p)) U(); }
@@ -112,6 +114,9 @@ struct ThrowAlloc
   void destroy(U* p) { p->~U(); }
 };
 template <typename T>
+long ThrowAlloc<T>::outstanding = 0;
+
+template <typename T>
 bool operator==(const ThrowAlloc<T>&, const ThrowAlloc<T>&) { return true; }
 template <typename T>
 bool operator!=(const ThrowAlloc<T>&, const ThrowAlloc<T>&) { return false; }
@@ -138,11 +143,16 @@ const long BLOCK = 512L / (long)sizeof(Counted);
 const long SWEEP_MAX = 3 * BLOCK + 8;
 
 // 构造计数抛出的「操作」包装（C++98 无 lambda）
+// B-001 扩展（Wave-2 D2）：逐轮校验异常注入后的强保证不变量。
+// 旧实现 helper 内 0 断言，仅靠 TEST 末尾一次 live==0，无法定位抛出行、也
+// 无法发现“跨轮次累积/抵消”的构造-析构失衡。每轮记录进入时 live 基线，fn
+// 内局部容器在成功/异常展开后都必须完全析构 → live 必须回到基线。
 template <typename _Fn>
 void run_ctor_sweep(_Fn __fn, long __max_arm)
 {
   for (long __n = 0; __n < __max_arm; ++__n)
     {
+      const int __live_before = Counted::live;
       Counted::reset();
       try
         {
@@ -152,15 +162,21 @@ void run_ctor_sweep(_Fn __fn, long __max_arm)
         {
         }
       Counted::reset();
+      EXPECT_EQ(__live_before, Counted::live)
+          << "ctor-throw arm n=" << __n << "（异常回滚后元素未配对析构/泄漏）";
     }
 }
 
+// B-001 扩展（Wave-2 D2）：分配失败注入轮逐轮校验“分配合计=释放合计”。
+// 旧实现 helper 内 0 断言：异常回滚漏 deallocate 只能依赖最终内存检查；
+// 这里用 outstanding 计数器在每一轮后立即断言归零（强保证的分配器侧不变量）。
 template <typename _Fn>
 void run_alloc_sweep(_Fn __fn, long __max_arm)
 {
   for (long __n = 0; __n < __max_arm; ++__n)
     {
       g_alloc_throw_at = -1;
+      ThrowAlloc<int>::outstanding = 0;
       ThrowAlloc<int>::arm(__n);
       try
         {
@@ -170,6 +186,8 @@ void run_alloc_sweep(_Fn __fn, long __max_arm)
         {
         }
       g_alloc_throw_at = -1;
+      EXPECT_EQ(0L, ThrowAlloc<int>::outstanding)
+          << "alloc-throw arm n=" << __n << "（异常回滚后分配块未全部释放）";
     }
 }
 
@@ -182,7 +200,11 @@ struct OpPushBackAux
     Counted::arm(n);
     cxx14::deque<Counted> d;
     for (long i = 0; i < SWEEP_MAX; ++i)
-      d.push_back(Counted((int)i));
+      {
+        d.push_back(Counted((int)i));
+        ASSERT_EQ((std::size_t)(i + 1), d.size());
+        ASSERT_EQ((int)i, d.back().v);
+      }
   }
 };
 struct OpPushFrontAux
@@ -193,7 +215,11 @@ struct OpPushFrontAux
     Counted::arm(n);
     cxx14::deque<Counted> d;
     for (long i = 0; i < SWEEP_MAX; ++i)
-      d.push_front(Counted((int)i));
+      {
+        d.push_front(Counted((int)i));
+        ASSERT_EQ((std::size_t)(i + 1), d.size());
+        ASSERT_EQ((int)i, d.front().v);
+      }
   }
 };
 struct OpEmplaceBackAux
@@ -318,6 +344,8 @@ struct OpPushTagAux
       {
         Counted t((int)i);
         d.push_back(cxx14::move(t));
+        ASSERT_EQ((std::size_t)(i + 1), d.size());
+        ASSERT_EQ((int)i, d.back().v);
       }
   }
 };
@@ -332,6 +360,8 @@ struct OpPushFrontTagAux
       {
         Counted t((int)i);
         d.push_front(cxx14::move(t));
+        ASSERT_EQ((std::size_t)(i + 1), d.size());
+        ASSERT_EQ((int)i, d.front().v);
       }
   }
 };

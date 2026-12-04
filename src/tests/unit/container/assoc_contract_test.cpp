@@ -982,3 +982,47 @@ TEST(AssocContract, OracleCasesMatchStd)
         << tt_local_cases[i].name;
   }
 }
+
+// ---------------------------------------------------------------------------
+// B-CONTAINER-R3-004（Wave-3）：观察器契约具体化用例（原证据列通配符）。
+// ---------------------------------------------------------------------------
+namespace
+{
+// 有状态比较器：key_comp() 返回构造时副本，value_comp() 按 key 比较。
+struct reverse_less
+{
+  bool operator()(int a, int b) const { return a > b; }
+};
+} // namespace
+
+TEST(AssocContract, Observers)
+{
+  typedef cxx14::map<int, int, reverse_less> M;
+  M m;
+  m.insert(M::value_type(1, 10));
+  m.insert(M::value_type(3, 30));
+  m.insert(M::value_type(2, 20));
+
+  M::key_compare kc = m.key_comp();
+  EXPECT_TRUE(kc(3, 1));          // reverse_less：3 排在 1 前
+  EXPECT_FALSE(kc(1, 3));
+
+  M::value_compare vc = m.value_comp();
+  EXPECT_TRUE(vc(M::value_type(3, 0), M::value_type(1, 0)));
+  EXPECT_FALSE(vc(M::value_type(1, 99), M::value_type(3, 0)));
+
+  // 迭代序与比较器一致（降序）
+  EXPECT_EQ(3, m.begin()->first);
+  EXPECT_EQ(1, m.rbegin()->first);
+
+  // set 的 key_comp/value_comp 同源
+  typedef cxx14::set<int, reverse_less> S;
+  S s;
+  s.insert(2);
+  s.insert(5);
+  S::key_compare skc = s.key_comp();
+  S::value_compare svc = s.value_comp();
+  EXPECT_TRUE(skc(5, 2));
+  EXPECT_TRUE(svc(5, 2));
+  EXPECT_EQ(5, *s.begin());
+}

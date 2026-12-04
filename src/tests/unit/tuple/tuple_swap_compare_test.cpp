@@ -292,3 +292,64 @@ TEST(TupleSwapCompare, ComparisonOperators)
   EXPECT_THROW((void)(td1 == td2), int);
   EXPECT_THROW((void)(td2 < td1), int);
 }
+
+// A-005 回归：异元数 tuple 不可比较（SFINAE 拒绝）——正向侧只能锁“同元数仍可用”；
+// 编译期拒绝由负向用例 neg_compare_arity_mismatch.cpp 锁定。
+TEST(TupleSwapCompare, HeterogeneousSameArityComparison)
+{
+  // 异构元素类型、同元数：6 算子全部可用且语义按元素比较（A-007 回归，
+  // 修复前 > / <= 因 __tuple_compare 实参-模板实参反向而硬错）
+  cxx14::tuple<int> a1(1), b1(2);
+  cxx14::tuple<long> c1(1L), d1(2L);
+  EXPECT_TRUE(a1 == c1);
+  EXPECT_FALSE(a1 != c1);
+  EXPECT_TRUE(a1 < d1);
+  EXPECT_TRUE(d1 > a1);
+  EXPECT_TRUE(a1 <= c1);
+  EXPECT_TRUE(a1 <= d1);
+  EXPECT_TRUE(c1 >= a1);
+  EXPECT_FALSE(a1 > d1);
+  EXPECT_FALSE(d1 <= a1);
+  EXPECT_TRUE(b1 == d1);
+  EXPECT_TRUE(c1 < b1);
+  EXPECT_TRUE(b1 > c1);
+
+  // 多元素混合元素类型（int/char vs long/char），字典序 + 6 算子
+  cxx14::tuple<int, char> m1(1, 'a');
+  cxx14::tuple<long, char> m2(1L, 'b');
+  cxx14::tuple<long, char> m3(2L, 'a');
+  EXPECT_FALSE(m1 == m2);
+  EXPECT_TRUE(m1 != m2);
+  EXPECT_TRUE(m1 < m2);
+  EXPECT_TRUE(m2 > m1);
+  EXPECT_TRUE(m1 <= m2);
+  EXPECT_TRUE(m2 >= m1);
+  EXPECT_TRUE(m1 < m3);
+  EXPECT_TRUE(m3 > m1);
+  EXPECT_FALSE(m1 >= m3);
+  EXPECT_TRUE(m1 <= m3);
+
+  // const 异构元素
+  const cxx14::tuple<int> ca(1);
+  const cxx14::tuple<long> cl(2L);
+  EXPECT_TRUE(ca < cl);
+  EXPECT_TRUE(cl > ca);
+  EXPECT_TRUE(ca <= cl);
+  EXPECT_TRUE(cl >= ca);
+  EXPECT_FALSE(ca == cl);
+  EXPECT_TRUE(ca != cl);
+
+  // 引用成员 vs 值成员（同元数、异构元素）
+  int x = 5;
+  cxx14::tuple<int &> rx(x);
+  cxx14::tuple<long> lv(5L);
+  EXPECT_TRUE(rx == lv);
+  EXPECT_TRUE(rx <= lv);
+  EXPECT_TRUE(rx >= lv);
+  EXPECT_FALSE(rx < lv);
+  EXPECT_FALSE(rx > lv);
+  x = 6;
+  EXPECT_TRUE(rx > lv);
+  EXPECT_TRUE(rx >= lv);
+  EXPECT_TRUE(lv < rx);
+}

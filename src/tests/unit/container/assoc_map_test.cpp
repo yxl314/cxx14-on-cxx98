@@ -796,3 +796,124 @@ TEST(ContainerMap, main_cases)
 
 }
 
+
+// ---------------------------------------------------------------------------
+// B-CONTAINER-R3-004（Wave-3）：契约证据具体化的命名单用例。
+// 原 main_cases 为巨型单用例，契约表按接口族引用时只能写通配符；这里把
+// 构造/赋值/迭代器/查找四个族的**可机器解析**证据拆成独立 TEST 名。
+// ---------------------------------------------------------------------------
+TEST(ContainerMap, constructors)
+{
+  typedef cxx14::map<int, int> M;
+  M m;
+  EXPECT_TRUE(m.empty());
+  EXPECT_EQ(std::size_t(0), m.size());
+
+  M::value_type src[3]
+    = { M::value_type(1, 11), M::value_type(2, 22), M::value_type(1, 111) };
+  M mr(src, src + 3);                       // range 构造（重复键取首个）
+  EXPECT_EQ(std::size_t(2), mr.size());
+  EXPECT_EQ(11, mr.at(1));
+  EXPECT_EQ(22, mr.at(2));
+
+  M mc(mr);                                 // 拷贝构造
+  EXPECT_EQ(std::size_t(2), mc.size());
+  cxx14::tag<M> t(mc);
+  M mm(t);                                  // tag 移动构造（源被接管）
+  EXPECT_EQ(std::size_t(2), mm.size());
+  EXPECT_TRUE(mc.empty());
+
+  M ma((M::allocator_type()));              // CONTAINER-002 单参分配器构造
+  EXPECT_TRUE(ma.empty());
+  EXPECT_TRUE((ma.get_allocator() == M::allocator_type()));
+}
+
+TEST(ContainerMap, assignment)
+{
+  typedef cxx14::map<int, int> M;
+  M m1;
+  for (int i = 0; i < 4; ++i)
+    m1.insert(M::value_type(i, i * 10));
+
+  M m2;
+  m2 = m1;                                  // 拷贝赋值
+  EXPECT_EQ(std::size_t(4), m2.size());
+  EXPECT_EQ(30, m2.at(3));
+
+  M m3;
+  cxx14::tag<M> t(m2);
+  m3 = t;                                   // tag 移动赋值
+  EXPECT_EQ(std::size_t(4), m3.size());
+  EXPECT_TRUE(m2.empty());
+  EXPECT_EQ(0, m3.at(0));
+
+  cxx14::tag<M> self(m3);
+  m3 = self;                                // 自 tag 赋值安全
+  EXPECT_EQ(std::size_t(4), m3.size());
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
+  m3 = m3;                                  // 自拷贝赋值安全
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+  EXPECT_EQ(std::size_t(4), m3.size());
+  EXPECT_EQ(30, m3.at(3));
+}
+
+TEST(ContainerMap, iterators)
+{
+  typedef cxx14::map<int, int> M;
+  M m;
+  m.insert(M::value_type(2, 20));
+  m.insert(M::value_type(0, 0));
+  m.insert(M::value_type(1, 10));
+
+  std::size_t walked = 0;
+  for (M::iterator it = m.begin(); it != m.end(); ++it)
+    ++walked;
+  EXPECT_EQ(std::size_t(3), walked);
+  int keys[3];
+  int idx = 0;
+  for (M::iterator it = m.begin(); it != m.end(); ++it)
+    keys[idx++] = it->first;
+  EXPECT_EQ(0, keys[0]);
+  EXPECT_EQ(1, keys[1]);
+  EXPECT_EQ(2, keys[2]);
+
+  M::const_iterator cit = m.begin();          // iterator -> const_iterator
+  EXPECT_EQ(0, cit->first);
+  EXPECT_EQ(2, (--m.end())->first);
+  EXPECT_EQ(2, m.crbegin()->first);
+  EXPECT_EQ(0, (--m.crend())->first);
+  EXPECT_TRUE(m.cbegin() == m.begin());
+}
+
+TEST(ContainerMap, lookup)
+{
+  typedef cxx14::map<int, int> M;
+  M m;
+  for (int i = 0; i < 5; ++i)
+    m.insert(M::value_type(i * 2, i));        // keys 0,2,4,6,8
+
+  EXPECT_EQ(std::size_t(1), m.count(4));
+  EXPECT_EQ(std::size_t(0), m.count(5));
+  EXPECT_TRUE(m.find(6) != m.end());
+  EXPECT_EQ(3, m.find(6)->second);
+  EXPECT_TRUE(m.find(7) == m.end());
+  EXPECT_EQ(4, m.lower_bound(3)->first);      // 第一个 >=3
+  EXPECT_EQ(4, m.upper_bound(2)->first);      // 第一个 >2 = 4
+  M::iterator lo = m.lower_bound(4);
+  M::iterator hi = m.upper_bound(4);
+  std::size_t between = 0;
+  for (M::iterator it = lo; it != hi; ++it)
+    ++between;
+  EXPECT_EQ(std::size_t(1), between);
+  EXPECT_EQ(4, lo->first);
+
+  const M &cm = m;
+  EXPECT_EQ(std::size_t(1), cm.count(8));
+  EXPECT_TRUE(cm.find(0) != cm.end());
+  EXPECT_EQ(8, cm.rbegin()->first);
+}

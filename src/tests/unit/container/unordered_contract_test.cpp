@@ -842,3 +842,208 @@ TEST(UnorderedContract, OracleCasesMatchStd)
         << tt_local_cases[i].name;
   }
 }
+
+// ---------------------------------------------------------------------------
+// B-CONTAINER-R3-004（Wave-3）：契约证据具体化的命名单用例。
+// 原证据列多为 `unordered_*_test` 通配符，这里补类型别名/构造族/修改器/
+// 查找/分配器配平五个可机器解析的命名单用例。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+struct ua_state
+{
+  static long allocs;
+  static long frees;
+};
+long ua_state::allocs = 0;
+long ua_state::frees = 0;
+
+// 计数分配器：验证 unordered 容器构造/拷贝/插入/clear/析构的分配配平。
+template <typename T>
+struct ua_alloc
+{
+  typedef T value_type;
+  typedef T *pointer;
+  typedef const T *const_pointer;
+  typedef T &reference;
+  typedef const T &const_reference;
+  typedef std::size_t size_type;
+  typedef std::ptrdiff_t difference_type;
+  template <typename U>
+  struct rebind
+  {
+    typedef ua_alloc<U> other;
+  };
+  ua_alloc() { }
+  template <typename U>
+  ua_alloc(const ua_alloc<U> &) { }
+  pointer allocate(size_type n, const void * = 0)
+  {
+    ++ua_state::allocs;
+    return static_cast<pointer>(::operator new(n * sizeof(T)));
+  }
+  void deallocate(pointer p, size_type)
+  {
+    ++ua_state::frees;
+    ::operator delete(p);
+  }
+  size_type max_size() const { return size_type(-1) / sizeof(T); }
+  template <typename U>
+  void construct(U *p) { ::new (static_cast<void *>(p)) U(); }
+  template <typename U, typename A1>
+  void construct(U *p, const A1 &a1) { ::new (static_cast<void *>(p)) U(a1); }
+  template <typename U>
+  void destroy(U *p) { p->~U(); }
+};
+
+template <typename T>
+bool operator==(const ua_alloc<T> &, const ua_alloc<T> &) { return true; }
+template <typename T>
+bool operator!=(const ua_alloc<T> &, const ua_alloc<T> &) { return false; }
+
+} // namespace
+
+TEST(UnorderedContract, TypeAliases)
+{
+  typedef cxx14::unordered_map<int, int> UM;
+  EXPECT_TRUE((UM::key_type(1) == 1));
+  UM::mapped_type mv = 2;
+  EXPECT_TRUE(mv == 2);
+  UM::value_type p(3, 4);
+  EXPECT_TRUE(p.first == 3 && p.second == 4);
+  EXPECT_EQ(std::size_t(0), UM::size_type(0));
+  EXPECT_TRUE(sizeof(UM::difference_type) > 0);
+  EXPECT_TRUE(sizeof(UM::hasher) > 0);
+  EXPECT_TRUE(sizeof(UM::key_equal) > 0);
+  EXPECT_TRUE(sizeof(UM::iterator) > 0);
+  EXPECT_TRUE(sizeof(UM::const_iterator) > 0);
+  EXPECT_TRUE(sizeof(UM::local_iterator) > 0);
+  EXPECT_TRUE(sizeof(UM::const_local_iterator) > 0);
+
+  typedef cxx14::unordered_set<int> US;
+  EXPECT_TRUE(sizeof(US::key_type) > 0);
+  EXPECT_TRUE(sizeof(US::value_type) > 0);
+}
+
+TEST(UnorderedContract, Constructors)
+{
+  typedef cxx14::unordered_map<int, int> UM;
+  UM m1;
+  EXPECT_TRUE(m1.empty());
+  EXPECT_TRUE(m1.bucket_count() > 0);
+
+  UM m2(16);                                  // 桶数构造
+  EXPECT_TRUE(m2.empty());
+
+  UM::value_type src[3]
+    = { UM::value_type(1, 11), UM::value_type(2, 22), UM::value_type(1, 111) };
+  UM m3(src, src + 3);                        // range 构造（重复键取首个）
+  EXPECT_EQ(std::size_t(2), m3.size());
+  EXPECT_EQ(11, m3.find(1)->second);
+
+  UM m4(m3);                                  // 拷贝构造
+  EXPECT_EQ(std::size_t(2), m4.size());
+  cxx14::tag<UM> t(m4);
+  UM m5(t);                                   // tag 移动构造
+  EXPECT_EQ(std::size_t(2), m5.size());
+  EXPECT_TRUE(m4.empty());
+
+  UM m6((UM::allocator_type()));              // CONTAINER-002 单参分配器构造
+  EXPECT_TRUE(m6.empty());
+  EXPECT_TRUE((m6.get_allocator() == UM::allocator_type()));
+}
+
+TEST(UnorderedContract, Modifiers)
+{
+  typedef cxx14::unordered_map<int, int> UM;
+  UM m;
+  for (int i = 0; i < 6; ++i)
+    EXPECT_TRUE(m.insert(UM::value_type(i, i * 10)).second);
+  EXPECT_FALSE(m.insert(UM::value_type(0, 999)).second); // 重复键
+  EXPECT_EQ(std::size_t(6), m.size());
+
+  // hint 插入 / emplace / emplace_hint
+  m.insert(m.begin(), UM::value_type(6, 60));
+  m.emplace(7, 70);
+  m.emplace_hint(m.begin(), 8, 80);
+  EXPECT_EQ(std::size_t(9), m.size());
+
+  // range 插入
+  UM::value_type extra[2] = { UM::value_type(9, 90), UM::value_type(10, 100) };
+  m.insert(extra, extra + 2);
+  EXPECT_EQ(std::size_t(11), m.size());
+
+  // erase(pos) / erase(range) / erase(key)
+  UM::iterator pos = m.find(0);
+  EXPECT_TRUE(pos != m.end());
+  m.erase(pos);
+  EXPECT_TRUE(m.find(0) == m.end());
+  UM::iterator first = m.find(1);
+  UM::iterator last = m.find(3);
+  m.erase(first, last);
+  EXPECT_EQ(std::size_t(8), m.size());
+  EXPECT_EQ(std::size_t(1), m.erase(10));
+  EXPECT_EQ(std::size_t(0), m.erase(12345));
+
+  UM other;
+  other.insert(UM::value_type(100, 1000));
+  m.swap(other);
+  EXPECT_TRUE(m.find(100) != m.end());
+  EXPECT_TRUE(other.find(1) == other.end());
+  m.clear();
+  EXPECT_TRUE(m.empty());
+}
+
+TEST(UnorderedContract, Lookup)
+{
+  typedef cxx14::unordered_map<int, int> UM;
+  UM m;
+  for (int i = 0; i < 5; ++i)
+    m.insert(UM::value_type(i * 2, i));        // keys 0,2,4,6,8
+
+  EXPECT_EQ(std::size_t(1), m.count(4));
+  EXPECT_EQ(std::size_t(0), m.count(5));
+  EXPECT_TRUE(m.find(6) != m.end());
+  EXPECT_EQ(3, m.find(6)->second);
+  EXPECT_TRUE(m.find(7) == m.end());
+
+  // equal_range：命中组相邻（标准 [unord] 要求等价键元素相邻）
+  cxx14::pair<UM::iterator, UM::iterator> er = m.equal_range(4);
+  std::size_t eq_count = 0;
+  for (UM::iterator it = er.first; it != er.second; ++it)
+    ++eq_count;
+  EXPECT_EQ(std::size_t(1), eq_count);
+  EXPECT_EQ(4, er.first->first);
+
+  const UM &cm = m;
+  EXPECT_EQ(std::size_t(1), cm.count(8));
+  EXPECT_TRUE(cm.find(0) != cm.end());
+  cxx14::pair<UM::const_iterator, UM::const_iterator> cer = cm.equal_range(2);
+  EXPECT_EQ(2, cer.first->first);
+}
+
+TEST(UnorderedContract, AllocatorBalance)
+{
+  typedef cxx14::pair<const int, int> value_pair;
+  typedef cxx14::unordered_map<int, int, cxx14::hash<int>, cxx14::equal_to<int>,
+                               ua_alloc<value_pair> > UM;
+  ua_state::allocs = 0;
+  ua_state::frees = 0;
+  {
+    UM m;
+    for (int i = 0; i < 20; ++i)
+      m.insert(UM::value_type(i, i));
+    EXPECT_EQ(std::size_t(20), m.size());
+    UM m2(m);
+    EXPECT_EQ(std::size_t(20), m2.size());
+    UM m3;
+    cxx14::tag<UM> t(m2);
+    m3 = t;
+    EXPECT_EQ(std::size_t(20), m3.size());
+    m.clear();
+    EXPECT_TRUE(m.empty());
+  }
+  EXPECT_TRUE(ua_state::allocs > 0);
+  EXPECT_EQ(ua_state::allocs, ua_state::frees);
+}

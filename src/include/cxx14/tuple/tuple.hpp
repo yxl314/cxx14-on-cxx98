@@ -2203,12 +2203,41 @@ inline void swap(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__x,
     __x.swap(__y);
 }
 
+namespace detail
+{
+
+/* A-TUPLE-W2-001 / C++14 [tuple.rel]：两个 tuple 的元素个数必须相同。
+   GCC libstdc++ 用 static_assert("tuple objects can only be compared if they
+   have equal sizes") 拒绝；C++98 无 static_assert，这里用 SFINAE 落在比较算子
+   的返回类型上：元数不等 -> 该算子从重载集移除，调用点报「no matching function」
+   （与 get<T> 唯一性、构造等元数约束的干净拒绝口径一致，非函数体延迟硬错）。 */
+template <typename _T0, typename _T1, typename _T2, typename _T3,
+          typename _T4, typename _T5, typename _T6, typename _T7,
+          typename _U0, typename _U1, typename _U2, typename _U3,
+          typename _U4, typename _U5, typename _U6, typename _U7>
+struct __tuple_compare_arity
+    : ::cxx14::integral_constant<
+          bool,
+          ::cxx14::detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                       _T7>::value ==
+              ::cxx14::detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6,
+                                           _U7>::value>
+{
+};
+
+} // namespace detail
+
 // GCC L1310-1390：operator==/!=/</>/<=/>=（__tuple_compare 逐元素）
 template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator==(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator==(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;
@@ -2220,7 +2249,12 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator!=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator!=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;
@@ -2232,7 +2266,12 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator<(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator<(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;
@@ -2244,31 +2283,46 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator>(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator>(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;
     typedef tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> _Up;
-    return __tuple_compare<_Tp, _Up, 0, detail::tuple_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7>::value>::__less(__y, __x);
+    return __tuple_compare<_Up, _Tp, 0, detail::tuple_arity<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value>::__less(__y, __x);
 }
 
 template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator<=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator<=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;
     typedef tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> _Up;
-    return !__tuple_compare<_Tp, _Up, 0, detail::tuple_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7>::value>::__less(__y, __x);
+    return !__tuple_compare<_Up, _Tp, 0, detail::tuple_arity<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value>::__less(__y, __x);
 }
 
 template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline bool operator>=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
+inline typename cxx14::enable_if<
+    detail::__tuple_compare_arity<
+        _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
+        _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
+    bool>::type
+operator>=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
                const tuple<_Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7> &__y)
 {
     typedef tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> _Tp;

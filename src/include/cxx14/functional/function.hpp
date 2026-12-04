@@ -257,6 +257,134 @@ struct _Lvalue_call_form<_F, true>
   };
 };
 
+// —— 成员指针 INVOKE 探针（A-FUNCTIONAL-W2-001 修复）——
+//
+// 旧探针 `mem_fn(declval<_U&>())(args...)` 的 _Mem_fn::operator() 在 C++98 下
+// 无 SFINAE 约束（错误只在函数体实例化时出现），故“未绑定对象的 PMF”也恒良构
+// → 约束误报 true。这里改为真实 INVOKE 形态 + 对象类别前置门控：
+//   1) 对象类别（与 _Invoke_obj_get 分派一致）：类/派生类、指针、reference_wrapper、
+//      带 element_type 的智能指针；其它（如 int）→ false，且**不实例化** INVOKE
+//      表达式（避免 pmd 在返回类型里硬错）；
+//   2) 表达式 = cxx14::invoke(成员指针, 函数形参探测类型...)：实参个数/成员指针
+//      形态由重载决议检查（无对象实参 → 无匹配重载 → 干净 SFINAE）。
+// 结果落点与旧探针一致（sizeof 未求值上下文，失败=干净 SFINAE）。
+
+template <int _Form>
+struct _Lvalue_invoke_tag
+{
+};
+
+// 只声明不定义：仅在未求值上下文中取“INVOKE 目标”的引用。
+template <typename _U>
+_U &
+_Lvalue_invoke_target(_Lvalue_invoke_tag<1>, _U &__u);
+
+template <typename _U>
+typename _U::type &
+_Lvalue_invoke_target(_Lvalue_invoke_tag<3>, _U &__u);
+
+// 成员指针类型（form 1 本身；form 3 为 reference_wrapper 的底层类型）。
+template <int _Form, typename _F>
+struct _Lvalue_probe_memptr;
+
+template <typename _F>
+struct _Lvalue_probe_memptr<1, _F>
+{
+  typedef _F type;
+};
+
+template <typename _F>
+struct _Lvalue_probe_memptr<3, _F>
+{
+  typedef typename _F::type type;
+};
+
+template <typename _Tp>
+struct _Lvalue_has_element_type
+{
+  template <typename _U>
+  static char _S_test(char (*)[sizeof(typename _U::element_type *)]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_Tp>(0)) == 1;
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_same_or_derived
+    : public integral_constant<
+          bool, is_same<typename remove_cv<_Tp>::type, _Class>::value ||
+                    is_base_of<_Class, typename remove_cv<_Tp>::type>::value>
+{
+};
+
+// 智能指针（带 element_type）档：element_type 须为目标类/派生类。
+template <typename _Class, typename _Tp,
+          bool = _Lvalue_has_element_type<_Tp>::value>
+struct _Lvalue_obj_elem
+{
+  static const bool value = false;
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_elem<_Class, _Tp, true>
+    : public _Lvalue_obj_same_or_derived<_Class, typename _Tp::element_type>
+{
+};
+
+template <typename _Class, typename _Tp,
+          bool _IsPtr = is_pointer<_Tp>::value,
+          bool _IsRefWrap = _Invoke_is_refwrap<_Tp>::value>
+struct _Lvalue_obj_kind
+    : public _Lvalue_obj_same_or_derived<_Class, _Tp>
+{
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_kind<_Class, _Tp, true, false>
+    : public _Lvalue_obj_same_or_derived<
+          _Class, typename remove_pointer<_Tp>::type>
+{
+};
+
+template <typename _Class, typename _Tp>
+struct _Lvalue_obj_kind<_Class, _Tp, false, true>
+    : public _Lvalue_obj_same_or_derived<_Class, typename _Tp::type>
+{
+};
+
+// _ProbeArg 为 function 形参的探测类型（非引用形参 -> const Arg&，引用形参 -> Arg&）。
+template <typename _MemPtr, typename _ProbeArg>
+struct _Lvalue_obj_ok
+{
+  typedef typename remove_reference<_ProbeArg>::type _Obj0;
+  typedef typename remove_cv<_Obj0>::type _Obj;
+  typedef typename _Memobj_class<_MemPtr>::type _Class;
+  static const bool value =
+      _Lvalue_obj_kind<_Class, _Obj>::value ||
+      _Lvalue_obj_elem<_Class, _Obj>::value;
+};
+
+// 函数实参数（_M）与成员指针元数是否匹配：PMF 需“对象 + 自身形参”个数吻合
+// （变参成员函数按 <= 近似）；成员数据指针只接受对象一个实参。
+// 元数直接取 _Mem_fn_traits<PMF> 的 __arity/__vararg（避免再用未约束表达式）。
+template <typename _MemPtr, int _M,
+          bool _IsMemFun = is_member_function_pointer<_MemPtr>::value>
+struct _Lvalue_arity_ok
+{
+  static const bool value = (_M == 1); // 成员数据指针：仅对象实参
+};
+
+template <typename _MemPtr, int _M>
+struct _Lvalue_arity_ok<_MemPtr, _M, true>
+    : public integral_constant<
+          bool, _Mem_fn_traits<_MemPtr>::__vararg::value
+                    ? (static_cast<int>(
+                           _Mem_fn_traits<_MemPtr>::__arity::value) <= _M - 1)
+                    : (static_cast<int>(
+                           _Mem_fn_traits<_MemPtr>::__arity::value) == _M - 1)>
+{
+};
+
 // —— 0 元 ——
 template <int _Form, typename _F, typename _R>
 struct _Lvalue_call_probe_0;
@@ -275,12 +403,7 @@ struct _Lvalue_call_probe_0<0, _F, _R>
 template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<1, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value = false; // 无调用实参 → 成员指针无对象可 INVOKE
 };
 
 template <typename _F, typename _R>
@@ -297,12 +420,7 @@ struct _Lvalue_call_probe_0<2, _F, _R>
 template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<3, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value = false; // 无调用实参 → 成员指针无对象可 INVOKE
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R>
@@ -326,13 +444,7 @@ struct _Lvalue_conv_probe_0<false, 0, _F, _R>
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 1, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value = false; // 无调用实参 → 成员指针无对象可 INVOKE
 };
 
 template <typename _F, typename _R>
@@ -350,13 +462,7 @@ struct _Lvalue_conv_probe_0<false, 2, _F, _R>
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 3, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  static const bool value = false; // 无调用实参 → 成员指针无对象可 INVOKE
 };
 
 template <typename _F, typename _R>
@@ -369,6 +475,311 @@ struct __is_lvalue_callable_0
                                      _Lvalue_call_form<_F>::value, _F,
                                      _R>::value>
 {
+};
+
+
+// —— 1 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_call_invoke_1
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_call_invoke_1<true, _Form, _F, _R, _A1>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_conv_invoke_1
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_conv_invoke_1<true, _Form, _F, _R, _A1>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 2 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_call_invoke_2
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_call_invoke_2<true, _Form, _F, _R, _A1, _A2>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_conv_invoke_2
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_conv_invoke_2<true, _Form, _F, _R, _A1, _A2>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 3 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_call_invoke_3
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_call_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_conv_invoke_3
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_conv_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 4 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_call_invoke_4
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_call_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_conv_invoke_4
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_conv_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 5 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_call_invoke_5
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_call_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_conv_invoke_5
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_conv_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 6 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_call_invoke_6
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_call_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_conv_invoke_6
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_conv_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 7 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_call_invoke_7
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_call_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_conv_invoke_7
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_conv_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+// —— 8 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_call_invoke_8
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_call_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((::cxx14::invoke(
+      _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_conv_invoke_8
+{
+  static const bool value = false; // 对象类别无效：不实例化 INVOKE 表达式（避免硬错）
+};
+
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_conv_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      ::cxx14::invoke(
+          _Lvalue_invoke_target(_Lvalue_invoke_tag<_Form>(), declval<_U &>()), declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 // —— 1 元 ——
@@ -388,13 +799,10 @@ struct _Lvalue_call_probe_1<0, _F, _R, _A1>
 
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<1, _F, _R, _A1>
+    : public _Lvalue_call_invoke_1<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 1>::value),
+          1, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1>
@@ -410,13 +818,10 @@ struct _Lvalue_call_probe_1<2, _F, _R, _A1>
 
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<3, _F, _R, _A1>
+    : public _Lvalue_call_invoke_1<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 1>::value),
+          3, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1>
@@ -439,14 +844,10 @@ struct _Lvalue_conv_probe_1<false, 0, _F, _R, _A1>
 
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 1, _F, _R, _A1>
+    : public _Lvalue_conv_invoke_1<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 1>::value),
+          1, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1>
@@ -463,14 +864,10 @@ struct _Lvalue_conv_probe_1<false, 2, _F, _R, _A1>
 
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 3, _F, _R, _A1>
+    : public _Lvalue_conv_invoke_1<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 1>::value),
+          3, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1>
@@ -502,13 +899,10 @@ struct _Lvalue_call_probe_2<0, _F, _R, _A1, _A2>
 
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<1, _F, _R, _A1, _A2>
+    : public _Lvalue_call_invoke_2<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 2>::value),
+          1, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2>
@@ -524,13 +918,10 @@ struct _Lvalue_call_probe_2<2, _F, _R, _A1, _A2>
 
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<3, _F, _R, _A1, _A2>
+    : public _Lvalue_call_invoke_2<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 2>::value),
+          3, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2>
@@ -553,14 +944,10 @@ struct _Lvalue_conv_probe_2<false, 0, _F, _R, _A1, _A2>
 
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 1, _F, _R, _A1, _A2>
+    : public _Lvalue_conv_invoke_2<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 2>::value),
+          1, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2>
@@ -577,14 +964,10 @@ struct _Lvalue_conv_probe_2<false, 2, _F, _R, _A1, _A2>
 
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 3, _F, _R, _A1, _A2>
+    : public _Lvalue_conv_invoke_2<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 2>::value),
+          3, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2>
@@ -616,13 +999,10 @@ struct _Lvalue_call_probe_3<0, _F, _R, _A1, _A2, _A3>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<1, _F, _R, _A1, _A2, _A3>
+    : public _Lvalue_call_invoke_3<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 3>::value),
+          1, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
@@ -638,13 +1018,10 @@ struct _Lvalue_call_probe_3<2, _F, _R, _A1, _A2, _A3>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<3, _F, _R, _A1, _A2, _A3>
+    : public _Lvalue_call_invoke_3<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 3>::value),
+          3, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
@@ -667,14 +1044,10 @@ struct _Lvalue_conv_probe_3<false, 0, _F, _R, _A1, _A2, _A3>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 1, _F, _R, _A1, _A2, _A3>
+    : public _Lvalue_conv_invoke_3<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 3>::value),
+          1, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
@@ -691,14 +1064,10 @@ struct _Lvalue_conv_probe_3<false, 2, _F, _R, _A1, _A2, _A3>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 3, _F, _R, _A1, _A2, _A3>
+    : public _Lvalue_conv_invoke_3<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 3>::value),
+          3, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
@@ -730,13 +1099,10 @@ struct _Lvalue_call_probe_4<0, _F, _R, _A1, _A2, _A3, _A4>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_probe_4<1, _F, _R, _A1, _A2, _A3, _A4>
+    : public _Lvalue_call_invoke_4<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 4>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -752,13 +1118,10 @@ struct _Lvalue_call_probe_4<2, _F, _R, _A1, _A2, _A3, _A4>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_probe_4<3, _F, _R, _A1, _A2, _A3, _A4>
+    : public _Lvalue_call_invoke_4<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 4>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -781,14 +1144,10 @@ struct _Lvalue_conv_probe_4<false, 0, _F, _R, _A1, _A2, _A3, _A4>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 1, _F, _R, _A1, _A2, _A3, _A4>
+    : public _Lvalue_conv_invoke_4<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 4>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -805,14 +1164,10 @@ struct _Lvalue_conv_probe_4<false, 2, _F, _R, _A1, _A2, _A3, _A4>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 3, _F, _R, _A1, _A2, _A3, _A4>
+    : public _Lvalue_conv_invoke_4<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 4>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -844,13 +1199,10 @@ struct _Lvalue_call_probe_5<0, _F, _R, _A1, _A2, _A3, _A4, _A5>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_probe_5<1, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : public _Lvalue_call_invoke_5<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 5>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -866,13 +1218,10 @@ struct _Lvalue_call_probe_5<2, _F, _R, _A1, _A2, _A3, _A4, _A5>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_probe_5<3, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : public _Lvalue_call_invoke_5<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 5>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -895,14 +1244,10 @@ struct _Lvalue_conv_probe_5<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : public _Lvalue_conv_invoke_5<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 5>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -919,14 +1264,10 @@ struct _Lvalue_conv_probe_5<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : public _Lvalue_conv_invoke_5<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 5>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -958,13 +1299,10 @@ struct _Lvalue_call_probe_6<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_probe_6<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : public _Lvalue_call_invoke_6<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 6>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -980,13 +1318,10 @@ struct _Lvalue_call_probe_6<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_probe_6<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : public _Lvalue_call_invoke_6<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 6>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -1009,14 +1344,10 @@ struct _Lvalue_conv_probe_6<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : public _Lvalue_conv_invoke_6<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 6>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -1033,14 +1364,10 @@ struct _Lvalue_conv_probe_6<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : public _Lvalue_conv_invoke_6<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 6>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -1072,13 +1399,10 @@ struct _Lvalue_call_probe_7<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_probe_7<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : public _Lvalue_call_invoke_7<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 7>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -1094,13 +1418,10 @@ struct _Lvalue_call_probe_7<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_probe_7<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : public _Lvalue_call_invoke_7<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 7>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -1123,14 +1444,10 @@ struct _Lvalue_conv_probe_7<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : public _Lvalue_conv_invoke_7<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 7>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -1147,14 +1464,10 @@ struct _Lvalue_conv_probe_7<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : public _Lvalue_conv_invoke_7<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 7>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -1186,13 +1499,10 @@ struct _Lvalue_call_probe_8<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_probe_8<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : public _Lvalue_call_invoke_8<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 8>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -1208,13 +1518,10 @@ struct _Lvalue_call_probe_8<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_probe_8<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : public _Lvalue_call_invoke_8<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 8>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <bool _IsVoid, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -1237,14 +1544,10 @@ struct _Lvalue_conv_probe_8<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : public _Lvalue_conv_invoke_8<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<1, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<1, _F>::type, 8>::value),
+          1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -1261,14 +1564,10 @@ struct _Lvalue_conv_probe_8<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : public _Lvalue_conv_invoke_8<
+          (_Lvalue_obj_ok<typename _Lvalue_probe_memptr<3, _F>::type, typename _Lvalue_arg_probe<_A1>::type>::value && _Lvalue_arity_ok<typename _Lvalue_probe_memptr<3, _F>::type, 8>::value),
+          3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              ::cxx14::mem_fn(declval<_U &>().get())(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>

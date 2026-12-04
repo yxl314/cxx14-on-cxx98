@@ -30,34 +30,34 @@
 | # | 接口族 | A/B/C/D | 标准条款 | 语义要求 | 边界/近似 | 测试用例 |
 |---|---|---|---|---|---|---|
 | 1 | `map`/`multimap`/`set`/`multiset` 类型别名（`key_type`/`mapped_type`/`value_type`/`key_compare`/`value_compare`/`allocator_type`/`iterator`/`const_iterator`/`reverse_iterator`/`size_type`/`difference_type`/`reference`/`const_reference`） | A | [associative] 23.4.4.1/23.4.6.1 | 类型与标准一致；`value_type = pair<const Key,T>` | — | `assoc_map_test`/`assoc_set_test`/`assoc_multimap_test`/`assoc_multiset_test`：type_aliases |
-| 2 | 构造族：默认、比较器、比较器+分配器、单参分配器（CONTAINER-002）、范围、范围+比较器、范围+比较器+分配器、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [associative] 23.4.4.2 | 逐项构造/复制/移动；分配器扩展版本语义 | B：C++11 右值引用构造用 `cxx14::tag<X>` 载体；**分配器不相等时的 tag 移动构造缺陷见 §6（红）** | `assoc_*_test`：ctors + `assoc_contract_test:AllocatorOnlyConstructor/AllocatorExtendedTagMove` |
-| 3 | 赋值：`operator=(const X&)`、`operator=(tag<X>)`（含自赋值/自 tag 赋值） | A | [associative] 23.4.4.2 | 元素赋值、分配器不传播；自赋值安全 | tag 自赋值分支已测 | `assoc_*_test`：assignment + `assoc_contract_test:SelfTagAssignment` |
-| 4 | 迭代器：`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`（含 const 形态） | A | [associative] 23.4.4.3 | 按 key 升序；反向对称；iterator→const_iterator 可转换 | — | `assoc_*_test`：iterators + oracle `map_first_key/map_last_key/map_reverse_sum` |
+| 2 | 构造族：默认、比较器、比较器+分配器、单参分配器（CONTAINER-002）、范围、范围+比较器、范围+比较器+分配器、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [associative] 23.4.4.2 | 逐项构造/复制/移动；分配器扩展版本语义 | B：C++11 右值引用构造用 `cxx14::tag<X>` 载体；**分配器不相等时的 tag 移动构造缺陷见 §6（红）** | `assoc_map_test.cpp:constructors` + `assoc_contract_test.cpp:AllocatorOnlyConstructor` + `assoc_contract_test.cpp:AllocatorExtendedTagMove` |
+| 3 | 赋值：`operator=(const X&)`、`operator=(tag<X>)`（含自赋值/自 tag 赋值） | A | [associative] 23.4.4.2 | 元素赋值、分配器不传播；自赋值安全 | tag 自赋值分支已测 | `assoc_map_test.cpp:assignment` + `assoc_contract_test.cpp:SelfTagAssignment` |
+| 4 | 迭代器：`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`（含 const 形态） | A | [associative] 23.4.4.3 | 按 key 升序；反向对称；iterator→const_iterator 可转换 | — | `assoc_map_test.cpp:iterators` + `assoc_contract_test.cpp:OracleCasesMatchStd`（含 `map_first_key/map_last_key/map_reverse_sum` 场景） |
 | 5 | 容量：`empty/size/max_size` | A | [associative] 23.4.4.3 | — | — | 各 TU + oracle |
-| 6 | 修改器：`clear`、`insert(value)`、`insert(tag<value>)`、`insert(hint,value)`、`insert(hint,tag)`、`insert(pair<U1,U2>)` 互操作入口、`insert(first,last)`、`emplace`(0~8 元)、`emplace_hint`、`erase(pos)`/`erase(const_iterator)`/`erase(first,last)`/`erase(key)`、`swap` | A（B：tag/hint/互操作） | [associative] 23.4.4.4 | 唯一/等键语义；返回 `pair<iterator,bool>`/iterator/无；`erase(cbegin())` 可用（CONTAINER-003） | B：右值载体用 tag；`insert(hint, std::make_pair(move(k),v))` 无转发入口（见 §6 边界）；hint 正确时摊还 O(1) | `assoc_*_test`：insert/erase/hint + `assoc_contract_test:EraseCbegin/HintInsert` + `assoc_moveonly_test` |
-| 7 | 查找：`count/find/lower_bound/upper_bound/equal_range`（const/非 const） | A（B：透明重载） | [associative] 23.4.4.5 | 对数复杂度；等价键区间连续 | B：透明比较器（`is_transparent`）成员模板按 C++14 语义启用 | `assoc_*_test`：lookup + `assoc_transparent_test` + `assoc_contract_test:TransparentComparatorLookup` |
-| 8 | 观察器：`key_comp/value_comp` | A | [associative] 23.4.4.5 | 返回比较器副本；`value_comp` 按 key 比较 | 有状态比较器已验证 | `assoc_*_test`：observers |
+| 6 | 修改器：`clear`、`insert(value)`、`insert(tag<value>)`、`insert(hint,value)`、`insert(hint,tag)`、`insert(pair<U1,U2>)` 互操作入口、`insert(first,last)`、`emplace`(0~8 元)、`emplace_hint`、`erase(pos)`/`erase(const_iterator)`/`erase(first,last)`/`erase(key)`、`swap` | A（B：tag/hint/互操作） | [associative] 23.4.4.4 | 唯一/等键语义；返回 `pair<iterator,bool>`/iterator/无；`erase(cbegin())` 可用（CONTAINER-003） | B：右值载体用 tag；`insert(hint, std::make_pair(move(k),v))` 无转发入口（见 §6 边界）；hint 正确时摊还 O(1) | `assoc_contract_test.cpp:EraseCbegin` + `assoc_contract_test.cpp:HintInsert` + `assoc_moveonly_test.cpp:MapKeyEmplace` |
+| 7 | 查找：`count/find/lower_bound/upper_bound/equal_range`（const/非 const） | A（B：透明重载） | [associative] 23.4.4.5 | 对数复杂度；等价键区间连续 | B：透明比较器（`is_transparent`）成员模板按 C++14 语义启用 | `assoc_map_test.cpp:lookup` + `assoc_transparent_test` + `assoc_contract_test.cpp:TransparentComparatorLookup` |
+| 8 | 观察器：`key_comp/value_comp` | A | [associative] 23.4.4.5 | 返回比较器副本；`value_comp` 按 key 比较 | 有状态比较器已验证 | `assoc_contract_test.cpp:Observers` |
 | 9 | `map` 专属：`at`（const/非 const，越界抛 `std::out_of_range`）、`operator[](const key_type&)`、`operator[](tag<key_type>)`（C++14 `operator[](key_type&&)` 载体）、`operator[](tag)` 对 move-only 键 | A（B：tag 载体） | [associative] 23.4.4.3/表 102 | `at` 越界抛出；`operator[]` 插入默认值；tag 形态不拷贝 key | B：`operator[]` 对 **move-only mapped_type** 不可用（C++14 piecewise 语义，见 §6）；已存在键的 tag 形态不消耗实参 | `assoc_map_test:at` + `assoc_contract_test:MapAt` + `assoc_moveonly_test:MapKey*` |
-| 10 | 分配器感知：`get_allocator`；分配/释放配平（构造/插入/拷贝/赋值/swap/clear） | A | [associative] 23.4.4.1 + [allocator.requirements] | `get_allocator()` 返回构造用分配器；无泄漏 | 分配器相等/不相等路径均测（不相等路径见 §6 红） | `assoc_*_test`：allocator + `assoc_contract_test:AllocatorBalance` |
+| 10 | 分配器感知：`get_allocator`；分配/释放配平（构造/插入/拷贝/赋值/swap/clear） | A | [associative] 23.4.4.1 + [allocator.requirements] | `get_allocator()` 返回构造用分配器；无泄漏 | 分配器相等/不相等路径均测（不相等路径见 §6 红） | `assoc_contract_test.cpp:AllocatorBalance` |
 | 11 | 非成员比较：`==/!=/</<=/>/>=`（同类型） | A | [associative] 23.4.7 | 按字典序；大小不同/同大小不同值 | 六个运算两向均测 | `assoc_contract_test:*Comparisons` + oracle `map_cmp_*` |
 
 ### 1.2 无序关联容器（`unordered_map` 等 4 类，[unord] 23.5）
 
 | # | 接口族 | A/B/C/D | 标准条款 | 语义要求 | 边界/近似 | 测试用例 |
 |---|---|---|---|---|---|---|
-| 12 | 类型别名（`key_type`/`mapped_type`/`value_type`/`hasher`/`key_equal`/`allocator_type`/`iterator`/`const_iterator`/`local_iterator`/`const_local_iterator`/`size_type` 等） | A | [unord] 23.5.4.1 | 与标准一致 | — | `unordered_*_test`：type_aliases |
-| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6 | `unordered_*_test`：ctors + `unordered_contract_test:AllocatorOnlyConstructor` |
-| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | — | 自 tag 赋值分支已测 | `unordered_*_test` + `unordered_contract_test:SelfTagAssignment` |
-| 15 | 迭代器：`begin/end/cbegin/cend`（无反向迭代器，标准如此） | A | [unord] 23.5.4.3 | 遍历集合一次；迭代器失效边界见 #22 | — | `unordered_*_test` + `unordered_contract_test:BucketInterface` |
+| 12 | 类型别名（`key_type`/`mapped_type`/`value_type`/`hasher`/`key_equal`/`allocator_type`/`iterator`/`const_iterator`/`local_iterator`/`const_local_iterator`/`size_type` 等） | A | [unord] 23.5.4.1 | 与标准一致 | — | `unordered_contract_test.cpp:TypeAliases` |
+| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6 | `unordered_contract_test.cpp:AllocatorOnlyConstructor` + `unordered_contract_test.cpp:Constructors` |
+| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | — | 自 tag 赋值分支已测 | `unordered_contract_test.cpp:SelfTagAssignment` + `unordered_contract_test.cpp:Constructors` |
+| 15 | 迭代器：`begin/end/cbegin/cend`（无反向迭代器，标准如此） | A | [unord] 23.5.4.3 | 遍历集合一次；迭代器失效边界见 #22 | — | `unordered_contract_test.cpp:BucketInterface` + `unordered_contract_test.cpp:IteratorValidity` |
 | 16 | 容量：`empty/size/max_size` | A | [unord] 23.5.4.3 | — | — | 各 TU + oracle |
-| 17 | 修改器：`clear`、`insert`（value/tag/hint/range）、`emplace`(0~8)、`emplace_hint`、`erase(pos/range/key)`、`swap` | A（B：tag/hint） | [unord] 23.5.4.4 | 唯一/等键语义；均摊 O(1) | B：1 元 `emplace`/`insert(tag)` 对 **move-only value_type**（`unique_ptr` 键）不可用（局部 `value_type` 拷贝限制，见 §6）；2 元 `emplace(move(k),v)` 可用（COMPOSITE-003） | `unordered_*_test` + `unordered_contract_test` + `assoc_moveonly_test:Unordered*` |
-| 18 | 查找：`count/find/equal_range`（const/非 const） | A | [unord] 23.5.4.5 | 均摊 O(1)；等键组连续相邻（标准要求） | — | `unordered_*_test` + oracle `u_find_hit_value/u_count_miss/u_equal_range_len` |
+| 17 | 修改器：`clear`、`insert`（value/tag/hint/range）、`emplace`(0~8)、`emplace_hint`、`erase(pos/range/key)`、`swap` | A（B：tag/hint） | [unord] 23.5.4.4 | 唯一/等键语义；均摊 O(1) | B：1 元 `emplace`/`insert(tag)` 对 **move-only value_type**（`unique_ptr` 键）不可用（局部 `value_type` 拷贝限制，见 §6）；2 元 `emplace(move(k),v)` 可用（COMPOSITE-003） | `unordered_contract_test.cpp:Modifiers` + `assoc_moveonly_test.cpp:UnorderedMapKeyEmplace` |
+| 18 | 查找：`count/find/equal_range`（const/非 const） | A | [unord] 23.5.4.5 | 均摊 O(1)；等键组连续相邻（标准要求） | — | `unordered_contract_test.cpp:Lookup` + oracle `u_find_hit_value/u_count_miss/u_equal_range_len`（场景名见 `OracleCasesMatchStd`） |
 | 19 | 桶接口：`bucket_count/max_bucket_count/bucket_size/bucket(key)` | A | [unord] 23.5.4.6 | `Σ bucket_size == size`；`bucket(k)` 有效 | — | `unordered_contract_test:BucketInterface` + oracle `u_bucket_sizes_sum` |
 | 20 | 局部迭代器：`begin(n)/end(n)/cbegin(n)/cend(n)`（const/非 const） | A | [unord] 23.5.4.6 | 单桶遍历元素数 == `bucket_size(n)`；合计 == size | 单行转调（cleanup landing-pad 分支登记见 §4） | `unordered_contract_test:LocalIterators` + oracle `u_local_iter_sum` |
 | 21 | 哈希策略：`load_factor/max_load_factor/rehash/reserve` | A | [unord] 23.5.4.6/表 103 | `load_factor ≤ max_load_factor`；`rehash(n)`/`reserve(n)` 桶数下界；rehash 摊还 O(n) | 复杂度用哈希计数器断言（§5） | `unordered_contract_test:HashPolicy` + oracle `u_load_factor_ok/u_reserve_invariant` + `assoc_complexity_test:UnorderedAmortizedConstant` |
 | 22 | 迭代器失效：rehash 后迭代器失效但**引用/指针保持有效**；reserve 后未 rehash 时迭代器保持有效 | A | [unord] 23.5.4.6/表 103 | 引用稳定性 | — | `unordered_contract_test:IteratorValidity` |
 | 23 | 观察器：`hash_function/key_eq`（含带状态 hash/eq） | A | [unord] 23.5.4.5 | 返回构造时副本，可观察状态 | — | `unordered_contract_test:Observers` |
-| 24 | 分配器感知：`get_allocator`、分配配平 | A | [unord] 23.5.4.1 | 同有序容器 | 不相等分配器 tag 移动缺陷见 §6 | `unordered_*_test`：allocator |
+| 24 | 分配器感知：`get_allocator`、分配配平 | A | [unord] 23.5.4.1 | 同有序容器 | 不相等分配器 tag 移动缺陷见 §6 | `unordered_contract_test.cpp:AllocatorBalance` |
 | 25 | 非成员比较：`==/!=`（无序容器无 `<`） | A | [unord] 23.5.7 | 大小相同且逐键等价；多重容器按 (key, 第二值) 多重集比较 | 四类失败路径（大小/键缺失/映射值/多重性）均测 | `unordered_contract_test:Comparisons` + oracle `u_cmp_*` |
 | 26 | `type_index` 键作无序容器键（swap ADL） | B | [unord] + [type.index] | 键在单 TU 内判等；成员/自由 swap、容器自身 swap 正确 | B：内部链接类型跨 TU 判等由宿主 ABI 决定（typeindex 模块文档边界，非本模块缺陷） | `unordered_contract_test:TypeIndexKeySwapAdl` |
 
@@ -171,7 +171,7 @@ python3 src/tools/coverage_report.py --build-dir build --module container --back
 - 修复：改为比较**源容器**分配器（`set/multiset`：`allocator_type(__x.get()._M_t.get_allocator()) == __a`；
   `unordered_*`：`allocator_type(__x.get()._M_h.get_allocator()) == __a`）。`map`/`multimap`/
   `unordered_map`/`unordered_multimap` 无此构造，无需改动。
-- 验证：红测 `assoc_allocator_known_bug_test.cpp` 3/3 转绿；不等分配器节点分配数与 std 同阶
+- 验证：修复回归锁定 `assoc_allocator_tag_move_regression_test.cpp` 3/3 PASS；不等分配器节点分配数与 std 同阶
   （set/multiset 16 vs std 16；unordered_set 18 vs std 17，差 1 为目标容器初始 bucket 数组）；
   相等分配器路径修复前后分配数不变；`ctest -L cxx14_module_container` 37/37 TU 全部通过。
 - 覆盖率影响：12 行“缺陷致死分支”例外已从本文件删除（§4 修复后数字）。

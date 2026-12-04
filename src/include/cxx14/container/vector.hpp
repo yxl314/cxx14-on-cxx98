@@ -212,14 +212,32 @@ __swap_val(_Tp &__a, _Tp &__b)
 template <typename _Tp>
 struct __vector_has_tag_assign
 {
+	// A-CONTAINER-W2-002：旧实现比较 `sizeof(test<_Tp>(0)) == sizeof(true_type)`，
+	// 而 cxx14::true_type / false_type 的 sizeof 恒为 1 → value 恒真、false 分支
+	// 成为死代码；explicit tag 构造且无 tag 赋值的类型中段 insert 因此硬失败。
+	// C++98 无 decltype：用返回类型 sizeof 区分（yes=char[2] / no=char）。
+	struct __tag_assign_yes { char _M_pad[2]; };
+	struct __tag_assign_no { char _M_pad; };
+
+#if CXX14_COMPILER_MSVC
+	/* MSVC 对形参类型里的依赖表达式 SFINAE 会误判（同 move.hpp has_tag_ctor
+	   的注释）：改用 trailing return type + decltype，语义等价。 */
 	template <typename _Up>
-	static cxx14::true_type
+	static auto test(int)
+	  -> decltype(*(_Up *)0 = *(const cxx14::tag<_Up> *)0, __tag_assign_yes());
+
+	template <typename _Up>
+	static __tag_assign_no test(...);
+#else
+	template <typename _Up>
+	static __tag_assign_yes
 	test(char (*)[sizeof(*(_Up *)0 = *(const cxx14::tag<_Up> *)0)]);
 
 	template <typename _Up>
-	static cxx14::false_type test(...);
+	static __tag_assign_no test(...);
+#endif
 
-	enum { value = sizeof(test<_Tp>(0)) == sizeof(cxx14::true_type) };
+	enum { value = sizeof(test<_Tp>(0)) == sizeof(__tag_assign_yes) };
 };
 
 template <typename _Alloc, typename _Tp>
@@ -3300,17 +3318,35 @@ template<typename _Alloc>
 	detail::container::__throw_length_error(("vector::reserve"));
       if (this->capacity() < __n)
 	{
-	  const size_type __old_size = size();
-	  pointer __tmp = _M_allocate_and_copy(__n,
-	    (this->_M_impl._M_start),
-	    (this->_M_impl._M_finish));
+	  // A-CONTAINER-W2-001：扩容搬移必须 move-aware。旧实现用
+	  // _M_allocate_and_copy（__uninitialized_copy_a 拷贝构造），对
+	  // move-only 元素（如 unique_ptr）直接硬编译失败；C++14 标准
+	  // [vector.capacity]/reserve 要求元素按 MoveInsertable 搬移。
+	  // 与 _M_realloc_insert 同一语义：move_if_noexcept（有 tag 移动构造
+	  // -> 真移动；否则退化为拷贝，copy-only 类型语义不变）。
+	  pointer __tmp = _M_allocate(__n);
+	  pointer __tmp_finish;
+	  try
+	    {
+	      __tmp_finish
+		= detail::container::__uninitialized_move_if_noexcept_a
+		(this->_M_impl._M_start, this->_M_impl._M_finish,
+		 __tmp, _M_get_Tp_allocator());
+	    }
+	  catch(...)
+	    {
+	      // __uninitialized_move_if_noexcept_a 已销毁其成功构造的新元素，
+	      // 这里只需释放新存储；旧存储与旧元素保持原样（强异常保证）。
+	      _M_deallocate(__tmp, __n);
+	      throw;
+	    }
 	  detail::container::__vector_destroy(this->_M_impl._M_start, this->_M_impl._M_finish,
 			_M_get_Tp_allocator());
 	  _M_deallocate(this->_M_impl._M_start,
 			this->_M_impl._M_end_of_storage
 			- this->_M_impl._M_start);
 	  this->_M_impl._M_start = __tmp;
-	  this->_M_impl._M_finish = __tmp + __old_size;
+	  this->_M_impl._M_finish = __tmp_finish;
 	  this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __n;
 	}
     }
