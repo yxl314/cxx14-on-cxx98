@@ -294,31 +294,50 @@ using ::cxx14::detail::aligned_buffer;
 
 // ---------------------------------------------------------------------------
 // “T 是否能由 tag<T> 直接初始化”检测（即 T 是否实现了 tag 移动构造）。
-// 探测放在函数形参类型里：`sizeof(T(*(tag<T>*)0))` 是直接初始化表达式，
-// 无效时触发替换失败（SFINAE），于是落到省略号重载。
+//
+// 判定分两档（实现选择宏见平台层 type_traits_probe.hpp）：
+//   1) 有 __is_constructible 内建（CXX14_TT_CONSTRUCTIBLE）时用它：探测形态
+//      取库契约要求的 T(const tag<T>&)，与 steal_dispatch 实际调用同形。
+//      内建的访问检查按语言规则完成 —— 私有/受保护 tag 构造判 0，**不产生
+//      硬错误**；这是 clang 专有缺陷（A-R5-MOVE-001）的修复点：表达式探针把
+//      “访问检查”放在 SFINAE 直接上下文之外，clang 严格按标准报硬错误，
+//      使“私有 tag 构造 + 公有拷贝构造”的本可拷贝类型整段编不过（g++ 只是
+//      把同一次访问错误折叠成替换失败，才碰巧通过）。
+//   2) 无内建的老编译器（GCC 4.4–9 等）：保留表达式探针 —— 把
+//      `sizeof(T(*(tag<T>*)0))` 放进函数形参类型做直接初始化表达式 SFINAE，
+//      无效时落到省略号重载。这些 GCC 实测把访问错误折叠为替换失败，与旧
+//      行为一致（clang 3.x 若无该内建，探针仍有硬错误风险，属 B 类边界）。
+//   注意：档 1 对“引用类型 T 的 tag<T&> 探针假阳性”这类旧探针副产物给出的是
+//   语义准确的 0；has_tag_ctor 是模块私有 detail，公开面用的是 move_traits。
 // ---------------------------------------------------------------------------
 template<typename T>
 struct has_tag_ctor
 {
-#if CXX14_COMPILER_MSVC
-	/* MSVC 19.51 的 SFINAE 在**形参类型**里对依赖类型构造表达式做 sizeof 探测
-	   会误判为不可构造（同表达式放进 decltype/尾置返回类型则正确；GCC/Clang
-	   两种写法等价）。MSVC 侧改用 trailing return type + decltype，语义相同：
-	   表达式合法 -> 匹配 int 重载返回 yes_type；不合法 -> 替换失败落省略号。 */
+#if defined(CXX14_TT_CONSTRUCTIBLE)
+	enum { value = __is_constructible(T, const tag<T>&) ? 1 : 0 };
+#elif CXX14_COMPILER_MSVC
+	/* MSVC 无 CXX14_TT_CONSTRUCTIBLE 的退化分支（实测 19.x 恒有内建，本分支
+	   仅作能力缺失兜底）。MSVC 19.51 的 SFINAE 在**形参类型**里对依赖类型
+	   构造表达式做 sizeof 探测会误判为不可构造（同表达式放进 decltype/尾置
+	   返回类型则正确；GCC/Clang 两种写法等价）。MSVC 侧改用 trailing return
+	   type + decltype，语义相同：表达式合法 -> 匹配 int 重载返回 yes_type；
+	   不合法 -> 替换失败落省略号。 */
 	template<typename U>
 	static auto test(int) -> decltype(U(*(tag<U>*)0), yes_type());
 
 	template<typename U>
 	static no_type test(...);
+
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
 #else
 	template<typename U>
 	static yes_type test(char (*)[sizeof(U(*(tag<U>*)0))]);
 
 	template<typename U>
 	static no_type test(...);
-#endif
 
 	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+#endif
 };
 
 // 窃取分派：有 tag 移动构造 -> 移动构造（源被搬空）；否则退化为拷贝构造。
