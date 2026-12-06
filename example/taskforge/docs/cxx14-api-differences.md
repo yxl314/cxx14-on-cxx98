@@ -80,11 +80,14 @@ cxx14::make_shared<S>(metrics); // 不能绑定 Metrics&
 cxx14::shared_ptr<S>(new S(metrics));
 ```
 
-### 5. 缺少 `cxx14::string` / `to_string` / `stoll`
+### 5. 字符串相关（`string` / `to_string` / `stoll`）：库不纳入范围，taskforge 侧自补
 
-cxx14_on_cxx98 不提供 string 模块（C++98 已有 `std::string`），也没有
-C++11 的 `to_string` / `stoll`。taskforge 在 `compat.hpp` 补
-`cxx14::string` 别名，并提供项目内 `taskforge::to_string` / `stoll`。
+**不是缺口，是既定边界**：字符串与字符串处理（含数值↔字符串转换）不属于
+cxx14_on_cxx98 的范围——C++98 的 `<string>` / `<sstream>` / `strtol` 族已足够，
+库不再单独提供 string 模块（上游 `未来改进清单.md` §3「明确不做」已登记）。
+
+taskforge 侧自行补齐：`compat.hpp` 补 `cxx14::string` 别名，并提供项目内
+`taskforge::to_string` / `stoll`。这是消费方约定，不向上游提需求。
 
 ### 6. 缺少 stdexcept 家族别名
 
@@ -142,7 +145,10 @@ GCC 9.1.1  + 默认 C++14：   5/5 通过
 1. `function` / `packaged_task` 支持无 `result_type` 的可调用体（C++14 lambda）；
 2. `vector` 增加标准 move-aware `push_back`/`emplace_back` 语义；
 3. `make_shared` 正确转发左值/右值引用；
-4. 公开 `result_of`、`string`、`to_string`、`stoll` 或明确文档化缺口；
+4. 公开 `result_of` 或明确文档化缺口；
 5. 明确 `atomic` 仅 seq_cst 的 API 契约。
+
+> 字符串与字符串处理（`string` / `to_string` / `stoll`）**不在此列**：库已明确
+> 不纳入范围，由 taskforge 侧自补（见 §5），不再作为上游建议。
 
 taskforge 侧当前通过兼容层保持可移植，不修改 cxx14 库。

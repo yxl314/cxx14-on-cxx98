@@ -213,7 +213,7 @@
 | 线程 | `std::thread t(f, a, b);` | `cxx14::thread t(f, a, b);`（实参 0~8；调用形态按 **INVOKE** 语义：函数指针/函数对象/bind 结果/reference_wrapper/成员函数指针 PMF/成员数据指针 PMD 全支持） | B |
 | 线程控制 | `t.join()` / `t.detach()` / `t.joinable()` | 同名（析构未 join → `terminate`，与 std 一致） | A |
 | 睡眠 | `std::this_thread::sleep_for(1s)` | `cxx14::this_thread::sleep_for(cxx14::chrono::seconds(1))` | B |
-| mutex 四族 | `std::mutex` / `recursive_mutex` / `timed_mutex` / `recursive_timed_mutex` | `cxx14::` 同名（pthread 后端；单线程退化下 timed 族不提供） | B |
+| mutex 四族 | `std::mutex` / `recursive_mutex` / `timed_mutex` / `recursive_timed_mutex` | `cxx14::` 同名（pthread 后端；**单线程退化下 timed 族仍提供**——无竞争，加锁/超时加锁即刻成功，不伪造超时；"无 timed 类型"的旧边界已取消） | B |
 | 锁卫兵 | `std::lock_guard<M>` / `std::unique_lock<M>` | 同名；`unique_lock` 支持 `defer_lock`/`try_to_lock`/`adopt_lock` | A |
 | 多锁 | `std::lock(m1, m2)` / `std::try_lock(m1, m2)` | `cxx14::lock` / `cxx14::try_lock` | A |
 | 一次性初始化 | `std::call_once(flag, f)` | `cxx14::call_once(flag, f)` | A |
@@ -271,7 +271,7 @@ exception_ptr（P17 收敛）：公共面只有 `cxx14::exception_ptr`/`nested_e
 |---|---|---|---|
 | POSIX（Linux） | pthread | `gettimeofday` + `clock_gettime(CLOCK_MONOTONIC)`（Linux 走 `syscall` 免 `-lrt`） | 完整能力 |
 | Windows（MSYS2/UCRT64） | winpthreads | `GetSystemTimeAsFileTime` + QPC | Windows 并发测试已真实接入；兼容层结果按 `win32-emulation` 单列，不计入公开矩阵通过；MSVC 最终矩阵 172/172 |
-| 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族不提供 |
+| 单线程退化 | 无系统线程 | `time()` 秒级 / `gettimeofday` | 并发类型可编译；timed mutex 族仍提供（无竞争 → 加锁/超时加锁即刻成功，不伪造超时；见 `concurrency/mutex.hpp` 头注释） |
 | 无 POSIX 且无 Win32 | 单线程 | `time()` 秒级 | `steady_clock` 不提供 |
 | 旧 libstdc++ 运行库（GCC 4.x ABI，如 el6 系统 4.4.7 的 `libstdc++.so.6.0.13`，即使使用 g++-9 编译也仍链接它） | pthread | 完整 | **完整能力**：Itanium ABI 原语层默认托管模式绑定运行库导出的 C++11 ABI 入口（CXXABI_1.3.3），不依赖内部布局；el6 最终矩阵已通过 future 异常传播（含 provider 析构后重抛）与 valgrind 0 错误（历史细节仅作追溯）。旧「自管布局」原语实现仅作 `-DCXX14_ABI_GNU_HOST_EP=0` 回退保留 |
 | macOS / Apple clang（libc++abi，动态库在 dyld 共享缓存） | pthread | 完整 | `exception_ptr` 族调用 libc++abi 原语（`__cxa_rethrow_primary_exception`/`__cxa_current_primary_exception`/引用计数），**必须显式链接 `-lc++abi`**：macOS 的 `libc++.dylib` 未再导出这些符号（Linux 上 `clang++ -stdlib=libc++` 会自动带 `-lc++abi`，macOS 不会）。CMake 构建对 APPLE 的 target 已自动 `find_library(c++abi)` 并 PUBLIC 链接；手工编译请自行追加 `-lc++abi`（BUG-error-002） |
@@ -327,8 +327,9 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 
 - 全设备有效矩阵 **96/96 PASS**（每组 86/86），Win11 MSVC 独立 2 组 **172/172**；
 - CMake 最低版本 **2.8.12**；旧 CMake 使用 `mkdir build && cd build && cmake ..`；
-- 公开 CTest 测试源 **115** 个（unit 108 + integration 7；18 个公开模块），其中 C++14 差分 7 个，C++98 矩阵用例 **108**；
-  CTest 实际注册数随工具链能力略有差异（本机 CMake 4.2.3：公开 **115** 个、`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra **35** 个、合计 **150**），以本机 configure 输出为准；
+- 公开 CTest 测试源 **262** 个（`LABELS=cxx14_public`，覆盖 17 个模块 + 伞头），Phase 2 集成测试 **11** 个
+  （`LABELS=cxx14_integration`），默认合计 **273** 个；`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra 单列 **37** 个、
+  legacy 语料 **22** 个，合计 **310** 个（g++ 15.2 / CMake 3.28 实测；其它工具链以本机 configure / `ctest -N` 输出为准）；
 - `test_scope_matrix`、`check_test_includes`、`check_layout` 等静态门禁 PASS；
 - POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 Windows 专属 `api_guard` 规则在 POSIX
   上“未覆盖”；Windows 真机同一规则集 PASS、违规 0、未覆盖 0。
@@ -338,12 +339,12 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 | 项目 | 命令 | 结果/口径 |
 |---|---|---|
 | 全量构建 | `mkdir build && cd build && cmake .. && cmake --build . -j` | 0 error；CMake 2.8.12+ 可用 |
-| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 本机 115 个公开测试（含 7 个 C++14 差分）；实际以 configure 输出为准 |
-| infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 34 个 infra 用例（默认不注册） |
-| 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 216/216 必须编译失败 |
+| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 262 个公开测试（实际以 configure / `ctest -N` 输出为准） |
+| infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 37 个 infra 用例（默认不注册） |
+| 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 238/238 必须编译失败 |
 | 布局 | `python3 src/tools/check_layout.py --repo src` | 0 违规 |
-| 测试 include | `python3 src/tools/check_test_includes.py --repo src` | 411 条 include，0 条 detail/细头 |
-| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 115 个公开源→18 模块，PASS |
+| 测试 include | `python3 src/tools/check_test_includes.py --repo src` | 671 条 include，0 条 detail/细头 |
+| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 262 个公开源→17 模块，PASS |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | A 类真实违规 0；S10/S11b 环境未验证按 FAIL 记录，属于诊断项，不纳入静态 PASS 判定 |
 | 模块面 | `python3 src/tools/probe/probe_modules.py --repo src` | 17 个模块聚合头单头可用 |
 | el6 兼容门禁 | `python3 src/tools/el6_ci.py --repo . --cxx g++` | 门禁脚本入口；历史结果仅作追溯（最终矩阵 CentOS6 16/16 PASS，见最终矩阵报告） |
@@ -354,9 +355,8 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 `src/tests/integration/<模块>/*_test.cpp` 为集成测试（`composite/` 复合场景、
 `composite/cross/` 为多 TU/编译门禁对抗探针）；`src/tests/negative/` 为「必须编译失败」
 负向用例；`src/tests/gcc/fail_lib_repros/`、`src/tests/win32/`、`src/tests/msvc/` 为单独资产。
-默认 CTest 只注册公开模块测试（115 个），C++14 差分 7 个仅在支持 `cxx_std_14` 的现代
-CMake/编译器下注册；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册。
-C++14 差分用例位于 `src/tests/integration/<模块>/*_cxx14_diff_test.cpp`，旧 CMake/编译器直接跳过。
+默认 CTest 注册公开模块测试 **262** 个（`cxx14_public`）+ Phase 2 集成测试 **11** 个（`cxx14_integration`），
+合计 **273** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **37** 个、legacy 语料 **22** 个，合计 **310**）。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖。
 
 ## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）

@@ -72,7 +72,7 @@ python3 src/tools/run_negative_tests.py --repo src --cxx g++
 
 | 标签 | 含义 |
 |---|---|
-| `cxx14_public` | 18 个公开模块矩阵（ctest -L cxx14_public） |
+| `cxx14_public` | 17 个模块 + 伞头（18 个公开映射）矩阵（ctest -L cxx14_public） |
 | `cxx14_module_<模块>` | 单模块测试（ctest -L cxx14_module_error） |
 | `cxx14_legacy_corpus` | 旧语料（composite/cross/gcc；Phase 2 重写/外部语料，不计覆盖率与契约） |
 | `cxx14_infra` | 非公开模块/infra 门禁（需 `-DCXX14_ENABLE_INFRA_TESTS=ON`） |
