@@ -2772,26 +2772,44 @@ namespace cxx14
         list * __fill = __tmp;
         list * __counter;
 
-        do
+	// A-R5-EXC-001：排序中途元素被 splice 到 __carry/__tmp 之后，若
+	// operator< 抛异常，栈展开会销毁这些临时表（连带销毁其中元素）→ 元素丢失。
+	// 对齐上游 libstdc++（GCC 15 bits/list.tcc）的 catch-后-回接修复：
+	// 失败时把临时表内全部节点 splice 回 *this（splice 只改指针、不分配、
+	// 不比较、不抛），再原样重抛，保证基本异常保证（不丢元素、不泄漏）。
+	__try
 	  {
-	    __carry.splice(__carry.begin(), *this, begin());
-
-	    for(__counter = __tmp;
-		__counter != __fill && !__counter->empty();
-		++__counter)
+	    do
 	      {
-		__counter->merge(__carry);
-		__carry.swap(*__counter);
-	      }
-	    __carry.swap(*__counter);
-	    if (__counter == __fill)
-	      ++__fill;
-	  }
-	while ( !empty() );
+		__carry.splice(__carry.begin(), *this, begin());
 
-        for (__counter = __tmp + 1; __counter != __fill; ++__counter)
-          __counter->merge(*(__counter - 1));
-        swap( *(__fill - 1) );
+		for(__counter = __tmp;
+		    __counter != __fill && !__counter->empty();
+		    ++__counter)
+		  {
+		    __counter->merge(__carry);
+		    __carry.swap(*__counter);
+		  }
+		__carry.swap(*__counter);
+		if (__counter == __fill)
+		  ++__fill;
+	      }
+	    while ( !empty() );
+
+	    for (__counter = __tmp + 1; __counter != __fill; ++__counter)
+	      __counter->merge(*(__counter - 1));
+	    swap( *(__fill - 1) );
+	  }
+	__catch(...)
+	  {
+	    // 64 个槽全部扫一遍（异常点不同，非空槽集合不同；空表 splice 为 no-op）。
+	    for (__counter = __tmp;
+		 __counter != __tmp + sizeof(__tmp) / sizeof(__tmp[0]);
+		 ++__counter)
+	      this->splice(this->end(), *__counter);
+	    this->splice(this->end(), __carry);
+	    __throw_exception_again;
+	  }
       }
     }
 
@@ -2849,26 +2867,44 @@ namespace cxx14
 	    list * __fill = __tmp;
 	    list * __counter;
 
-	    do
+	    // A-R5-EXC-001：比较器抛异常时，已 splice 到 __carry/__tmp 的既有元素
+	    // 会随临时表的析构被销毁（数据丢失）。对齐上游 libstdc++（GCC 15
+	    // bits/list.tcc）的 catch-后-回接修复：失败时把临时表内全部节点
+	    // splice 回 *this（只改指针、不分配、不比较、不抛），再原样重抛，
+	    // 恢复基本异常保证（不丢元素、不泄漏）。
+	    __try
 	      {
-		__carry.splice(__carry.begin(), *this, begin());
-
-		for(__counter = __tmp;
-		    __counter != __fill && !__counter->empty();
-		    ++__counter)
+		do
 		  {
-		    __counter->merge(__carry, __comp);
-		    __carry.swap(*__counter);
-		  }
-		__carry.swap(*__counter);
-		if (__counter == __fill)
-		  ++__fill;
-	      }
-	    while ( !empty() );
+		    __carry.splice(__carry.begin(), *this, begin());
 
-	    for (__counter = __tmp + 1; __counter != __fill; ++__counter)
-	      __counter->merge(*(__counter - 1), __comp);
-	    swap(*(__fill - 1));
+		    for(__counter = __tmp;
+			__counter != __fill && !__counter->empty();
+			++__counter)
+		      {
+			__counter->merge(__carry, __comp);
+			__carry.swap(*__counter);
+		      }
+		    __carry.swap(*__counter);
+		    if (__counter == __fill)
+		      ++__fill;
+		  }
+		while ( !empty() );
+
+		for (__counter = __tmp + 1; __counter != __fill; ++__counter)
+		  __counter->merge(*(__counter - 1), __comp);
+		swap(*(__fill - 1));
+	      }
+	    __catch(...)
+	      {
+		// 64 个槽全部扫一遍（异常点不同，非空槽集合不同；空表 splice 为 no-op）。
+		for (__counter = __tmp;
+		     __counter != __tmp + sizeof(__tmp) / sizeof(__tmp[0]);
+		     ++__counter)
+		  this->splice(this->end(), *__counter);
+		this->splice(this->end(), __carry);
+		__throw_exception_again;
+	      }
 	  }
       }
 
