@@ -139,6 +139,23 @@
 #if __has_builtin(__underlying_type)
 #define CXX14_TT_UNDERLYING_TYPE 1
 #endif
+#if defined(__GNUC__) && !defined(__clang__)
+/* A-R5-TT-003：GCC 10+ 的 0 元 `__is_trivially_constructible` 虽不再硬错误，
+ * 但 `-std=c++98` 档值口径仍偏松（GCC 10.5/11.4/12.5 实测对引用/const 非类
+ * 成员类判真，std=0；14.3+ 才判假）。统一启用安全分派，使 GCC 各版本值一致，
+ * 见下方同名宏的完整说明。 */
+#define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE 1
+/* A-R5-TT-010：GCC 的 `__is_constructible(T)` 在 `-std=c++98` 档按「值初始化」
+ * 口径判定 —— 对 `struct A { const int a; };` 判真，而 std C++14 的
+ * is_default_constructible 语义（默认初始化 `A x;` 良构）为假，C++98 语言
+ * 本身也拒绝该定义（uninitialized const member）。g++ 15.2 与 g++ 16.2 实测
+ * 内建与 std 在该形态上不一致，故 GCC 档改用「`new X` 默认初始化 + 析构可达」
+ * 探针（业务头实现），并与该内建**取交**（内建偏松、探针对「基类/成员不可
+ * 默认构造」偏松，两者交集不再引入新的假阳性）。Clang 的 C++98 档对私有构造
+ * 在替换期做访问检查会硬错误（探针不可用），保持内建；MSVC 恒为 C++14 语义，
+ * 内建正确，保持内建。 */
+#define CXX14_TT_DEFAULT_CONSTRUCT_PROBE 1
+#endif
 #elif defined(__GNUC__) && __GNUC__ >= 5
 /* ── GCC 5–9：无 __has_builtin，按版本假定现代集（GCC 4.8 起逐个引入） ── */
 #define CXX14_TT_CLASSIC 1
@@ -150,9 +167,32 @@
 #define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 1
 #define CXX14_TT_TRIVIALLY_ASSIGNABLE 1
 #define CXX14_TT_UNDERLYING_TYPE 1
+/* A-R5-TT-003：GCC 的 0 元 `__is_trivially_constructible(T)` 在 `-std=c++98`
+ * 档要实例化 T 的**隐式默认构造函数**来判断平凡性；若该构造在 C++98 语义下
+ * 非法（引用成员 / const 非类成员 / 不可默认构造的基类或成员 / 私有默认
+ * 构造），实例化结果是**硬编译错误**而不是判假（GCC 5.4/6.5 对前四类、
+ * GCC 8.5/9.5 对私有构造实测；std C++14 真值均为 0）。GCC 10+ 不再硬错误，
+ * 但 C++98 档的值口径仍偏松：GCC 10.5 / 11.4 / 12.5 实测对引用/const 非类
+ * 成员的类判真（std=0；GCC 14.3+ / 15.2 / 16.2 实测已判假，但版本边界不可
+ * 依赖）。此宏表示该编译器档位的 0 元内建「C++98 语义不可靠」，业务头对
+ * **类/联合**改走 __is_trivial 的安全保守判定（非类目标仍用内建，对非类安全）。 */
+#define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE 1
+/* A-R5-TT-010：GCC 5–9 的 is_default_constructible 走「默认初始化探针」（不依赖
+ * __is_constructible：GCC 5.4 没有该内建，该档业务头本来走近似；探针把 const
+ * 成员/引用成员类从旧近似的假阳性修正为与 std C++14 一致的假）。 */
+#define CXX14_TT_DEFAULT_CONSTRUCT_PROBE 1
 #elif defined(__GNUC__) && __GNUC__ >= 4
 /* ── GCC 4.4–4.9：只有经典集（更早的 GCC 同样走“无内建”分支） ── */
 #define CXX14_TT_CLASSIC 1
+/* A-R5-TT-010：无 __is_constructible 内建的 GCC 档，is_default_constructible
+   走「默认初始化探针」（旧近似 __is_pod/__has_trivial_constructor 对 C++98
+   POD 口径偏松：const 成员类被误判真）。
+   分版本：GCC 4.4.7 的「访问检查」不参与替换失败 —— 探针对私有默认构造/
+   私有析构会硬错误（实机实测），不启用，保留旧近似；GCC 4.8.5 / 4.9.4 实机
+   / docker 实测访问错误可被替换失败捕获，启用。 */
+#if (__GNUC__ > 4) || (defined(__GNUC_MINOR__) && (__GNUC_MINOR__ >= 8))
+#define CXX14_TT_DEFAULT_CONSTRUCT_PROBE 1
+#endif
 #endif
 
 /* ── 形态/表达式探针能力（六机预验证 N1/N2 修复，实现选择宏）──

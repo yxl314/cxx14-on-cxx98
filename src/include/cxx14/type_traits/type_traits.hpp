@@ -89,9 +89,11 @@
  * 展开；B 类内建按 _MSC_VER 整体启用（实测经典集与现代集齐备）。
  *
  * C++98 固有边界（各 trait 处另有说明）：
- *   - 访问检查不参与 SFINAE：is_base_of/is_convertible 探测私有/歧义基类、
- *     私有拷贝构造会变成硬错误（已由负向测试固化）；
- *   - is_base_of 要求 D 为完整类型；is_empty/is_polymorphic 等要求 T 完整；
+ *   - is_base_of 已改为**访问无关**（纯 C++98 重载消歧，A-R5-TT-001）：私有/
+ *     保护/歧义/虚基均判真且不再硬错误；is_convertible 对私有/歧义基类的
+ *     假阳性近似属 B 类边界（见 is_convertible 注释）；
+ *   - is_base_of 对不完整 Derived 返回假（标准要求 D 完整，属前置条件）；
+ *     is_empty/is_polymorphic 等要求 T 完整；
  *   - is_convertible 的目标类型 To 必须完整或为 void；
  *   - is_function/is_object 等对函数类型**不设形参个数上限**（形态无关判定：
  *     函数指针不是对象指针）；cv/ref 限定函数类型（abominable）用 0~16 元
@@ -101,6 +103,18 @@
  *     C++11 的 deleted 函数概念：C++98 语言模式下含 const/引用成员的类判真
  *     （C++98 语义合法），与 C++14 std 的假值存在**语言范围差异**
  *     （BUG-TT-003，由差分测试"已知差异"清单与 README 固化）。
+ *   - GCC 档的 `-std=c++98` 下 0 元 `__is_trivially_constructible` 不可靠
+ *     （A-R5-TT-003）：GCC 5–9 会实例化隐式默认构造、对不可默认构造的类**硬
+ *     错误**；GCC 10–13 不再硬错误但把 const/引用成员类判真（std=0）。GCC 档
+ *     统一改走 `__is_trivial` 的安全保守判定（平台层 CXX14_TT_TRIVIALLY_
+ *     CONSTRUCTIBLE_0ARG_UNSAFE），代价是「隐式平凡默认构造 + 用户自定义拷贝
+ *     赋值」类会假阴性（B 类近似，登记于该 trait 注释）。
+ *   - is_default_constructible 在 GCC 4.8+ 档改用「`new X` 默认初始化 +
+ *     析构可达」探针（A-R5-TT-010，平台层 CXX14_TT_DEFAULT_CONSTRUCT_PROBE；
+ *     GCC 10+ 再与 `__is_constructible` 取交）：GCC 的该内建在 `-std=c++98`
+ *     档按值初始化口径判真（`struct A { const int a; };`），与 std C++14 语义
+ *     不符。探针档实测与 std 一致（B 边界见该 trait 注释）；GCC 4.4–4.7 与
+ *     Clang 档保留旧近似（4.4.7 的访问检查不参与替换失败，探针会硬错误）。
  *
  * 头文件自足：只依赖 <cstddef>，namespace cxx14。
  * 历史说明：旧注释提到的 docs/cxx14差分-01-类型萃取.md 已随文档体系重构删除，
@@ -2535,47 +2549,94 @@ struct is_compound
 
 namespace detail
 {
-/* 尺寸探针：`test(B *)` 接受 `(D *)0` 说明 D* 能隐式转换为 B*，即 B 是 D 的
-   基类（含 B == D 的退化情形）。否则落到省略号版本。
-   先用 is_class 把非类类型挡掉：否则 is_base_of<int, int> 会因为
-   `(int *)0` 精确匹配 `test(int *)` 而误判为真。 */
+/* 访问无关的「是基类」判定（A-R5-TT-001 修复）。
+ *
+ * 旧实现是 C++98 指针转换尺寸探针（`test(B *)` 接收 `static_cast<D *>(0)`）：
+ * D* → B* 的派生到基类指针转换在**私有/保护基类**上触发访问检查、在**歧义
+ * 基类**上触发歧义检查，而访问/歧义诊断不参与模板替换失败 —— GCC 4.4–15
+ * 实测均为硬编译错误（`error: 'Base' is an inaccessible base of 'DPriv'` /
+ * `ambiguous base`），但 [meta.rel] 要求 is_base_of 对这些形态返回 true。
+ *
+ * 现改用「双重转换函数 + 重载消歧」的可移植判定（Rani Sharoni 1993 的
+ * is_base_and_derived 思路，**不依赖任何编译器内建**）：
+ *   - Host 同时声明 operator B const volatile *() const 与
+ *     operator D const volatile *()（只声明、不定义）；
+ *   - `test(Host(), 0)` 有两个候选：
+ *       (1) 模板 `test(D const volatile *, T)`：首实参只需一次用户定义转换
+ *           Host→D cv*（operator D cv*()），第二实参 0 精确匹配；
+ *       (2) 非模板 `test(B const volatile *, int)`：B 是 D 的基类时，首实参
+ *           可经 operator D cv*() 再走 D*→B* 标准转换（或 operator B cv*()
+ *           直接转换），第二实参 int 也精确匹配。
+ *   - B 是 D 的基类时，两候选的首实参用户定义转换序列按 [over.ics.rank] 的
+ *     「最短子序列」规则比较：候选 (1) 的转换是候选 (2) 的真子序列（少一次
+ *     派生到基类标准转换）→ 候选 (1) 胜出，判真；B 不是 D 的基类时，候选 (2)
+ *     首实参不可转换、非模板候选无模板实参 → 只剩模板候选与省略号兜底，
+ *     落到省略号 → 判假。
+ *   - 关键性质：候选比较只用到 Host 的转换函数与 D*（不真正完成 D*→B* 的
+ *     基类转换），因此**访问/歧义检查不参与诊断**；私有/保护/歧义/虚基一律
+ *     判真且零硬错误。该技巧对不完整 D 也返回假（原实现同样返回假，无回归）。
+ * 实测档位：GCC 4.9.4 / 5.4 / 6.5 / 8.5 / 9.5 / 15.2 与 Clang 22 的
+ * `-std=c++98`，7 种基类形态 + cv/同型/非类/指针/联合全格与 std C++14 一致。 */
+template <typename B, typename D>
+struct is_base_relation_probe
+{
+	struct Host
+	{
+		operator B const volatile *() const;
+		operator D const volatile *();
+	};
+
+	template <typename T>
+	static char test(D const volatile *, T);
+
+	static char (&test(B const volatile *, int))[2];
+
+	enum
+	{
+		value = ((sizeof(test(Host(), 0)) == 1) ? 1 : 0)
+	};
+};
+
+/* 先用 is_class 把非类类型挡掉：Host 的双转换函数对非类 B/D 不可声明
+   （`operator int const volatile *` 非法），必须分派为假；
+   同型（含 cv 差异）由 is_same 单独判真（[meta.rel]：同一非联合类为真，
+   且对不完整同型也成立）。B/D 已在下层剥 cv。 */
 template <typename B, typename D,
           bool = is_class<B>::value && is_class<D>::value>
-struct is_base_of_probe : false_type
+struct is_base_of_impl : false_type
 {
 };
 
 template <typename B, typename D>
-struct is_base_of_probe<B, D, true>
+struct is_base_of_impl<B, D, true>
+	: integral_constant<bool,
+	    is_base_relation_probe<B, D>::value || is_same<B, D>::value>
 {
-	static char test(B *);
-	static char (&test(...))[2];
-
-	static const bool value = sizeof(test(static_cast<D *>(0))) == 1;
 };
 
 /* 标准 is_base_of 忽略 cv：`is_base_of<const B, const D>` 与 <B, D> 同值。
-   先剥 cv 再进探针，否则 `const D *` 无法转换为 `B *` 会误判为假。 */
+   先剥 cv 再进判定，否则 cv 限定会拼出非法转换函数形态。 */
 template <typename B, typename D>
-struct is_base_of_impl
-	: is_base_of_probe<typename remove_cv<B>::type,
-	                   typename remove_cv<D>::type>
+struct is_base_of_cv : is_base_of_impl<typename remove_cv<B>::type,
+                                       typename remove_cv<D>::type>
 {
 };
 } // namespace detail
 
 /* is_base_of<B, D>：B 是否为 D 的基类（B == D 时为真，cv 限定忽略）。
  *
- * 强制要求 D 是**完整类型**：`D *` 到 `B *` 的基类转换必须在 D 完整时才能
- * 完成，因此对不完整 D 使用本 trait 是硬错误。
+ * 访问无关：私有/保护/歧义基类以及虚基均判真（[meta.rel] 要求），不再硬错误
+ * （A-R5-TT-001 修复；实现为纯 C++98 重载消歧，不用编译器内建）。
  *
- * 已知局限（标准 C++98 手段无法规避）：
- *   - 私有/保护/歧义基类：访问与歧义检查不参与 SFINAE，直接硬错误；
- *   - 不完整类型：B 可以是不完整指针目标，D 必须完整；
- *   - 非类类型一律判假（用 is_class 前置过滤，避免退化情形误真）；
- *   - B == D 且两者为非类类型时按标准判假（如 is_base_of<int, int>）。 */
+ * 已知局限（如实登记）：
+ *   - 对不完整 D：无法完成基类关系判定，返回**假**（标准要求 D 完整，属前置
+ *     条件；旧实现同样返回假，无回归）；
+ *   - B == D 且两者为非类类型时按标准判假（如 is_base_of<int, int>）；
+ *   - B 或 D 非类类型（含引用/数组/void/联合）一律判假（is_class 前置过滤），
+ *     与 std 一致。 */
 template <typename B, typename D>
-struct is_base_of : integral_constant<bool, detail::is_base_of_impl<B, D>::value>
+struct is_base_of
+	: integral_constant<bool, detail::is_base_of_cv<B, D>::value>
 {
 };
 
@@ -2853,10 +2914,55 @@ struct constructible1_approx<T, A1, false>
 };
 #endif /* !CXX14_TT_CONSTRUCTIBLE */
 
-/* 平凡默认构造（trivial default ctor）。 */
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+/* 平凡默认构造（trivial default ctor）。
+ *
+ * 精度分档：
+ *   - 有 __is_trivially_constructible 且 0 元内建安全（CXX14_TT_TRIVIALLY_
+ *     CONSTRUCTIBLE 且非 _0ARG_UNSAFE 档，即 Clang / MSVC）：内建精确判定；
+ *   - 有内建但 0 元内建**不可靠**（CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_
+ *     UNSAFE 档，即 GCC 5+ 的 -std=c++98；见平台层宏注释）：
+ *     该内建判断 0 元时会实例化 T 的隐式默认构造函数 —— GCC 5–9 遇到引用
+ *     成员 / const 非类成员 / 不可默认构造的基类或成员 / 私有默认构造等
+ *     C++98 语义非法的隐式构造时是**硬编译错误**而非判假；GCC 10–13 不再
+ *     硬错误但把 const/引用成员类判真（std C++14 真值均为 0）（A-R5-TT-003）。
+ *     GCC 档对类/联合改用 __is_trivial 的安全保守判定（实测与内建在成功
+ *     路径上的取值一致，且对不可默认构造的类安全返回假）；非类类型（标量/
+ *     枚举/指针/引用/void/函数/数组）仍走内建（对非类安全）。
+ *     已知保守代价（B 类近似，如实登记）：「隐式平凡默认构造 + 用户自定义
+ *     拷贝赋值」的类会假阴性（__is_trivial 为假）；GCC 14+ 的内建对引用/
+ *     const 成员原本已判假，安全分派在其上只改变该假阴性一项。
+ *   - 经典集（GCC 4.4–4.9）：__has_trivial_constructor（假阳性优先，不会硬错误）。
+ *   另一条**既有** B 类近似偏差（非本修复引入，不硬错误）：Clang 的
+ *   `-std=c++98` 档 0 元内建对「含 const 非类成员」的类返回真（C++98 值初始化
+ *   口径），而 std C++14 为假；Clang 档无安全探针可用（访问检查会在替换期
+ *   硬错误），保持内建值并在此登记。 */
+#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
+	&& !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
 template <typename T>
 struct trivial_default_ctor_impl : integral_constant<bool, __is_trivially_constructible(T)>
+{
+};
+#elif defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+/* 0 元内建不安全的档位：类/联合用 __is_trivial 安全判定；非类仍用内建。 */
+template <typename T,
+          bool = is_class<T>::value || is_union<T>::value>
+struct trivial_default_ctor_unsafe_impl
+	: integral_constant<bool, __is_trivially_constructible(T)>
+{
+};
+
+template <typename T>
+struct trivial_default_ctor_unsafe_impl<T, true>
+#if defined(CXX14_TT_TRIVIAL)
+	: integral_constant<bool, __is_trivial(T)>
+#else
+	: false_type
+#endif
+{
+};
+
+template <typename T>
+struct trivial_default_ctor_impl : trivial_default_ctor_unsafe_impl<T>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
@@ -3336,13 +3442,138 @@ struct standard_layout_impl : false_type
 
 /* ── 0~8 元定长分派原语 ── */
 
+/* A-R5-TT-010：is_default_constructible 的 C++98「默认初始化」探针。
+ *
+ * 背景：GCC 的 `__is_constructible(T)` 内建在 `-std=c++98` 档按**值初始化**
+ * 口径判定 —— `struct A { const int a; };` 判真；而 std C++14 的
+ * is_default_constructible 语义是「变量定义 `T t;`（默认初始化）良构」→ 假，
+ * C++98 语言本身也拒绝 `A x;`（uninitialized const member）。g++ 15.2 与
+ * g++ 5.4 实测内建与 std 在该形态上不一致，故 GCC 档改用本探针
+ * （平台层能力宏 CXX14_TT_DEFAULT_CONSTRUCT_PROBE）；Clang/MSVC 保持内建
+ * （Clang 的 C++98 档对私有构造在替换期做访问检查会硬错误，探针不可用；
+ * MSVC 恒为 C++14 语义，内建正确）。
+ *
+ * 探针组成（全部只在 sizeof 的不求值上下文使用，无运行期开销）：
+ *   - construct_probe：`new X` 表示**默认初始化**（`new X()` 是值初始化、
+ *     口径偏松，不可用）；良构时数组边界合法 → 返回 char（1 字节）；
+ *   - dtor_probe：变量定义还要求析构可达（私有析构类判假）；
+ *     `static_cast<X *>(0)->~X()` 对标量/类类型都合法（标量走伪析构调用）；
+ *   - **两个探针的兜底重载都必须是模板**：调用形式是显式模板实参
+ *     `construct_probe<X>(0)`，非模板重载不参与该调用，替换失败后若没有
+ *     可行候选就退化为硬错误（g++ 15.2 实测）。
+ *   - 先剥顶层 cv（`new const int` 非良构，而 std::is_default_constructible
+ *     <const int> 为真）；数组按元素递归（int[3] 真、int[] 假、多维递归）；
+ *     void/函数/引用类型由探针自然判假。
+ *
+ * 启用档位（平台层 CXX14_TT_DEFAULT_CONSTRUCT_PROBE）：
+ *   - GCC 4.8+：访问检查参与替换失败（4.8.5 / 4.9.4 / 5.4 / 9.1.1 / 16.2
+ *     `-std=c++98` 实测），启用探针；GCC 10+ 再与 __is_constructible 取交
+ *     （见下方 construct_impl_0_dispatch）；
+ *   - GCC 4.4.7：探针对私有默认构造/私有析构在替换期是**硬错误**（实机
+ *     实测），不启用，保留旧近似；
+ *   - Clang（3.4/3.8/22/23 实测）：私有构造同样会在替换期硬错误，不启用，
+ *     保持内建/旧近似；MSVC 恒 C++14 语义，保持内建。
+ *
+ * 已知 B 边界（如实登记，不硬修）：
+ *   - 隐式默认构造因**基类/成员不可默认构造**而非法时（如派生自仅带参构造
+ *     基类的类、含私有构造成员的类），`sizeof(new X)` 在**不求值**上下文不
+ *     报诊断 → 假阳性（GCC 4.8.5 / 5.4 / 16.2 实测）；
+ *   - Clang 的 C++98 档保持内建：const 非类成员类的 C++98 值初始化口径假阳性
+ *     仍在（clang 23 实测 1，std 0），属既有 B 类近似；
+ *   - GCC 4.4–4.7 档保留旧近似：const/引用成员类假阳性仍在（B 类）。
+ * 实测回归格见 tests/unit/type_traits/default_construct_test.cpp；GCC 探针档
+ * 与 std C++14 逐格一致（除上述 B 边界）。 */
+
+/* 定界数组探针：`sizeof(T)` 对不定界数组（int[]）非法 → 替换失败 → 假。 */
 template <typename T>
-struct construct_impl_0
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+struct is_bounded_array_probe
+{
+	template <typename U>
+	static char test(char (*)[sizeof(U)]);
+
+	template <typename U>
+	static char (&test(...))[2];
+
+	enum
+	{
+		value = ((sizeof(test<T>(0)) == 1) ? 1 : 0)
+	};
+};
+
+template <typename T, bool = is_array<T>::value>
+struct default_construct_probe_dispatch;
+
+/* 主体：默认初始化 + 析构可达双探针。 */
+template <typename T>
+struct default_construct_probe
+{
+	typedef typename remove_cv<T>::type subject;
+
+	template <typename U>
+	static char construct_probe(int (*)[sizeof(new U)]);
+
+	template <typename U>
+	static char (&construct_probe(...))[2];
+
+	template <typename U>
+	static char dtor_probe(int (*)[sizeof((static_cast<U *>(0)->~U(), 0))]);
+
+	template <typename U>
+	static char (&dtor_probe(...))[2];
+
+	enum
+	{
+		construct_ok = ((sizeof(construct_probe<subject>(0)) == 1) ? 1 : 0),
+		dtor_ok = ((sizeof(dtor_probe<subject>(0)) == 1) ? 1 : 0),
+		value = ((construct_ok && dtor_ok) ? 1 : 0)
+	};
+};
+
+template <typename T>
+struct default_construct_probe_dispatch<T, false> : default_construct_probe<T>
+{
+};
+
+/* 数组：仅定界数组按元素递归；不定界数组恒假（std 口径）。 */
+template <typename T, bool = is_bounded_array_probe<T>::value>
+struct default_construct_array_dispatch : false_type
+{
+};
+
+template <typename T>
+struct default_construct_array_dispatch<T, true>
+	: default_construct_probe_dispatch<typename remove_extent<T>::type>
+{
+};
+
+template <typename T>
+struct default_construct_probe_dispatch<T, true>
+	: default_construct_array_dispatch<T>
+{
+};
+
+template <typename T>
+struct construct_impl_0_dispatch
+#if defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE) \
+	&& defined(CXX14_TT_CONSTRUCTIBLE)
+	/* 同时有内建的档（GCC 10+）：内建在 C++98 档按值初始化口径**偏松**，
+	   探针在「基类/成员不可默认构造」形态**偏松**（见 probe 注释的 B 边界）；
+	   两者取交：任一判假即假，既修掉 const/引用成员的假阳性，又不把
+	   「成员/基类不可默认构造」类重新判真。 */
+	: integral_constant<bool,
+	    __is_constructible(T) && default_construct_probe_dispatch<T>::value>
+#elif defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
+	: integral_constant<bool, default_construct_probe_dispatch<T>::value>
+#elif defined(CXX14_TT_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T)>
 #else
 	: default_constructible_approx<T>
 #endif
+{
+};
+
+template <typename T>
+struct construct_impl_0 : construct_impl_0_dispatch<T>
 {
 };
 
@@ -3428,7 +3659,8 @@ struct construct_impl_8
 
 template <typename T>
 struct trivial_construct_impl_0
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
+	&& !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
 	: integral_constant<bool, __is_trivially_constructible(T)>
 #else
 	: trivial_default_ctor_impl<T>
@@ -3450,9 +3682,32 @@ struct trivial_construct_impl_1_nonclass : false_type
 {
 };
 
+/* A-R5-TT-002：非类目标的「可构造 ⇒ 平凡」只有转换序列是**标准转换**时才
+   成立。实参退化（去引用/去 cv）后是类/联合类型 ⇒ 构造标量目标必须经用户
+   定义转换函数（如 `operator int()`），调用的是非平凡操作 ——
+   std::is_trivially_constructible<int, HasOp> 为假，旧实现漏判该形态返回 1
+   （假阳性）。union 源在无经典集内建的编译器上 is_union 恒假近似，但此时
+   is_class 回退探针把 union 也判为类 → 仍被 is_class 拦住，不会漏判。 */
+template <typename A1>
+struct trivial_construct_1_standard_source
+{
+	typedef typename remove_cv<
+	    typename remove_reference<A1>::type>::type source_type;
+
+	enum
+	{
+		value = ((!is_class<source_type>::value
+		          && !is_union<source_type>::value)
+		             ? 1
+		             : 0)
+	};
+};
+
 template <typename T, typename A1>
 struct trivial_construct_impl_1_nonclass<T, A1, false>
-	: construct_impl_1<T, A1>
+	: integral_constant<bool,
+	    construct_impl_1<T, A1>::value
+	        && trivial_construct_1_standard_source<A1>::value>
 {
 };
 
