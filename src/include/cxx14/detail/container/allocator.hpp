@@ -422,6 +422,57 @@ template<typename _Tp>
     };
 
 // ---------------------------------------------------------------------------
+// propagate_on_container_* 探测（GCC 6.4: bits/alloc_traits.h 的
+// __allocator_traits_base::__pocca/__pocs + __detected_or_t<false_type>）
+//
+// C++98 适配：GCC 用表达式 SFINAE（__void_t）探测分配器嵌套类型，缺失时回退
+// false_type；本库用 sizeof 重载探测 + bool 特化等价实现（与
+// detail/memory/traits_probe.hpp 同构；容器模块是 memory 的下层模块，不反向
+// include，故此处保留一份最小探测，非 GCC 原文）。
+// 只探测容器实际分派用到的两个判据：
+//   * POC-CA：unordered 容器拷贝赋值的分配器传播分派（A-R5-ALLOC-001）；
+//   * POC-SW：容器成员/自由 swap 的分配器交换分派（A-R5-ALLOC-002）。
+// POC-MA 不探测：本库移动赋值按运行期 allocator 相等性分派（各容器 tag 移动
+// 赋值已实现等价语义；POC-MA=true 的分配器传播不在本库承诺内，见各容器头
+// 注释的 B 类边界）。
+// ---------------------------------------------------------------------------
+template<typename _Alloc>
+  struct __has_pocca
+  {
+    template<typename _A>
+      static char _S_test(typename _A::propagate_on_container_copy_assignment*);
+    template<typename _A>
+      static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
+  };
+
+template<typename _Alloc, bool = __has_pocca<_Alloc>::value>
+  struct __pocca_select
+  { typedef cxx14::false_type type; };
+
+template<typename _Alloc>
+  struct __pocca_select<_Alloc, true>
+  { typedef typename _Alloc::propagate_on_container_copy_assignment type; };
+
+template<typename _Alloc>
+  struct __has_pocs
+  {
+    template<typename _A>
+      static char _S_test(typename _A::propagate_on_container_swap*);
+    template<typename _A>
+      static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
+  };
+
+template<typename _Alloc, bool = __has_pocs<_Alloc>::value>
+  struct __pocs_select
+  { typedef cxx14::false_type type; };
+
+template<typename _Alloc>
+  struct __pocs_select<_Alloc, true>
+  { typedef typename _Alloc::propagate_on_container_swap type; };
+
+// ---------------------------------------------------------------------------
 // __alloc_rebind（GCC 6.4: bits/alloc_traits.h 的
 // __allocator_traits_base::__rebind / __alloc_rebind<A,U>）
 //
@@ -1053,11 +1104,21 @@ template<typename _Alloc>
     typedef typename _Alloc::size_type size_type;
 
     /// How the allocator is propagated on copy assignment
-    typedef cxx14::false_type propagate_on_container_copy_assignment;
+    // cxx14 适配：GCC 6.4 探测分配器嵌套类型、缺失回退 false_type；本库按同
+    // 语义探测（见上方 __pocca_select；A-R5-ALLOC-001 起 unordered 容器拷贝
+    // 赋值据此分派分配器传播）。
+    typedef typename __pocca_select<_Alloc>::type
+      propagate_on_container_copy_assignment;
     /// How the allocator is propagated on move assignment
+    // cxx14 适配：本库移动赋值按运行期 allocator 相等性分派（各容器 tag 移动
+    // 赋值），POC-MA 固定 false_type（不探测分配器嵌套类型）。
     typedef cxx14::false_type propagate_on_container_move_assignment;
     /// How the allocator is propagated on swap
-    typedef cxx14::false_type propagate_on_container_swap;
+    // cxx14 适配：按 GCC 6.4 同款探测（见上方 __pocs_select）；容器成员/自由
+    // swap 经 __alloc_on_swap 分派：POC-SW=true 时交换分配器实例，false 时
+    // 不动分配器（[container.requirements.general]；A-R5-ALLOC-002）。
+    typedef typename __pocs_select<_Alloc>::type
+      propagate_on_container_swap;
     /// Whether all instances of the allocator type compare equal.
     typedef cxx14::integral_constant<bool, cxx14::is_empty<_Alloc>::value>
       is_always_equal;
@@ -1122,11 +1183,50 @@ template<typename _Alloc>
     // 漂移（CPD 去重；P18 的两个 traits 实体与行为均不变）。
   };
 
+// ---------------------------------------------------------------------------
+// __alloc_on_swap（GCC 6.4: bits/alloc_traits.h 的 std::__alloc_on_swap /
+// __do_alloc_on_swap）
+//
+// 语义：POC-SW = true 时交换两个分配器实例；false 时不动分配器
+// （[container.requirements.general]：此时标准要求两个容器的分配器相等）。
+// 修复 A-R5-ALLOC-002：原实现（各容器 _S_on_swap/__alloc_on_swap 全为 no-op）
+// 在用户分配器声明 propagate_on_container_swap=true 且实例不等时，swap 后
+// 存储易主但分配器实例不换 -> 析构时用错误实例释放（跨 allocator
+// deallocate，UB）。std 语义是交换分配器（id 1<->2）。
+//
+// cxx14 适配：GCC 的 `using std::swap; swap(...)`（保留自定义 swap 的 ADL）
+// → 直接 ::std::swap；C++98 容器契约要求分配器满足 CopyAssignable/
+// CopyConstructible（[allocator.requirements]），::std::swap 即等价三交换。
+// ---------------------------------------------------------------------------
+template<typename _Alloc>
+  void
+  __do_alloc_on_swap(_Alloc& __one, _Alloc& __two, cxx14::true_type)
+  { ::std::swap(__one, __two); }
+
+template<typename _Alloc>
+  void
+  __do_alloc_on_swap(_Alloc&, _Alloc&, cxx14::false_type)
+  { }
+
+template<typename _Alloc>
+  void
+  __alloc_on_swap(_Alloc& __one, _Alloc& __two)
+  {
+    typedef typename allocator_traits<_Alloc>::propagate_on_container_swap
+      __pocs;
+    __do_alloc_on_swap(__one, __two, __pocs());
+  }
+
 // GCC: __gnu_cxx::__alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
-// 本库的 C++98 简化契约下它就是 allocator_traits，保留别名便于源码对照。
+// 本库的 C++98 简化契约下它就是 allocator_traits，保留别名便于源码对照；
+// _S_on_swap 为 GCC __gnu_cxx::__alloc_traits 的分配器交换钩子（GCC 原文的
+// `_Alloc_traits::_S_on_swap` 调用点逐字保留）。
 template<typename _Alloc>
   struct __alloc_traits : public allocator_traits<_Alloc>
   {
+    static void
+    _S_on_swap(_Alloc& __one, _Alloc& __two)
+    { __alloc_on_swap(__one, __two); }
   };
 
 // GCC: allocator_traits<A>::rebind_traits<U>（shared_ptr 里用到；容器亦可能用）。

@@ -35,7 +35,7 @@
 // GCC 一致）。
 //
 // 与 unordered_map 的唯一区别（标准规定）：
-//   - 哈希表 traits 的 unique_keys 置 false（`_Hashtable_traits<false,false,false>`），
+//   - 哈希表 traits 的 unique_keys 置 false（`_Hashtable_traits<true,false,false>`），
 //     insert/emplace 走 `_Hashtable::insert_equal`（等价键可重复，插入必成功）；
 //   - insert/emplace/emplace_hint 返回 iterator（没有 pair<iterator,bool>）；
 //   - 没有 operator[] / at（multimap 允许等价键，无法定义唯一取值语义）。
@@ -49,6 +49,11 @@
 //   - C++17 try_emplace/insert_or_assign/merge/extract/node handle、C++20
 //     contains/erase_if 不实现；C++14 透明查找（is_transparent）不实现
 //     （unordered 容器在 C++14 标准中也没有透明查找重载，此项仅有序关联容器有）。
+//   - GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取
+//     “缓存 hash code”（_Hashtable_traits<true,false,false>）——语义不变，只是
+//     节点多存一份 hash code，文档化差异；与 unordered_set/multiset 及 GCC 6.4
+//     基线（非 fast hash 时 __cache_default 为 true）一致。建表时每元素只算
+//     一次用户 hash，rehash 只搬运节点、不重算 hash（D-001）。
 //
 // B 类边界（必须按此使用，否则不可移植）：
 //   1) emplace 族最多 8 个实参（0~8），第 9 个实参必须编译失败（负向用例固化）；
@@ -117,7 +122,7 @@ template<typename _Key, typename _Tp,
       detail::container::_Select1st<pair<const _Key, _Tp> >,
       _Pred, _Hash,
       detail::container::_Prime_rehash_policy,
-      detail::container::_Hashtable_traits<false, false, false> > _Hashtable;
+      detail::container::_Hashtable_traits<true, false, false> > _Hashtable;
 
     _Hashtable _M_h;
 

@@ -102,12 +102,17 @@ struct __list_alloc_traits
 		return _Base::select_on_container_copy_construction(__a);
 	}
 
-	// GCC: propagate_on_container_swap 恒 false —— 交换时不触碰分配器。
-	static void _S_on_swap(_Alloc &, _Alloc &) { }
+	// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
+	// 实例（[container.requirements.general]；A-R5-ALLOC-002）。
+	static void _S_on_swap(_Alloc &__one, _Alloc &__two)
+	{
+		::cxx14::detail::container::__alloc_on_swap(__one, __two);
+	}
 
-	// GCC 6.4 alloc_traits 的 C++11 判据访问面。本库分配器简化契约：
-	// propagate_on_container_{copy,move}_assign 恒 false（见
-	// detail/container/allocator.hpp），is_always_equal 用 is_empty 近似。
+	// GCC 6.4 alloc_traits 的 C++11 判据访问面。本库分配器契约：
+	// POC-CA/POC-SW 按分配器嵌套类型探测（未声明回退 false，见
+	// detail/container/allocator.hpp）；POC-MA 恒 false（移动赋值按运行期
+	// allocator 相等性分派），is_always_equal 用 is_empty 近似。
 	static bool _S_propagate_on_copy_assign()
 	{
 		return _Base::propagate_on_container_copy_assignment::value;

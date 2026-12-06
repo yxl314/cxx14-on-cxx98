@@ -92,7 +92,12 @@ struct __fwd_list_alloc_traits
 		return _Base::select_on_container_copy_construction(__a);
 	}
 
-	static void _S_on_swap(_Alloc &, _Alloc &) { }
+	// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
+	// 实例（[container.requirements.general]；A-R5-ALLOC-002）。
+	static void _S_on_swap(_Alloc &__one, _Alloc &__two)
+	{
+		::cxx14::detail::container::__alloc_on_swap(__one, __two);
+	}
 };
 
 template <typename _Tp>

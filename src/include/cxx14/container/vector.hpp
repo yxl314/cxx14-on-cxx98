@@ -78,8 +78,11 @@
 //   - _RequireInputIter 的 SFINAE 形参约束不实现（C++98 无函数模板默认实参），
 //     改取 GCC #else 分支的 __is_integer 整型分派；对合法实参行为等价，
 //     非法实参由“无候选”变为硬错误。
-//   - 分配器简化契约（复用支撑层）：propagate_on_container_* 恒 false、
-//     is_always_equal 近似，故无“分配器不等时搬存储”的复杂分支。
+//   - 分配器契约（复用支撑层）：POC-MA 恒 false（移动赋值按运行期 allocator
+//     相等性分派，见 tag 移动构造/赋值）；POC-CA/POC-SW 按分配器嵌套类型探测
+//     （未声明回退 false）；is_always_equal 用 is_empty 近似。C++14 语义下
+//     swap 在 POC-SW=true 时交换分配器实例（std::vector::swap 的
+//     _Alloc_traits::_S_on_swap 钩子，A-R5-ALLOC-002）。
 //   - vector<bool> 的 data() 按 GCC 6.4 原文返回 void（C++17 起该重载删除）。
 // ===========================================================================
 
@@ -1954,6 +1957,10 @@ __vector_shrink_to_fit(_Vector &__v)
       swap(vector& __x) throw()
       {
 	this->_M_impl._M_swap_data(__x._M_impl);
+	// C++14 _Alloc_traits::_S_on_swap：POC-SW=true 时交换分配器实例
+	// （A-R5-ALLOC-002；分配器交换按标准不抛，故本函数维持 throw()）。
+	detail::container::__alloc_on_swap(this->_M_get_Tp_allocator(),
+					   __x._M_get_Tp_allocator());
       }
 
       /**
@@ -3073,6 +3080,9 @@ template<typename _Alloc>
       detail::container::__swap_val(this->_M_impl._M_finish, __x._M_impl._M_finish);
       detail::container::__swap_val(this->_M_impl._M_end_of_storage,
 		__x._M_impl._M_end_of_storage);
+      // C++14 _Bit_alloc_traits::_S_on_swap（A-R5-ALLOC-002）。
+      detail::container::__alloc_on_swap(this->_M_get_Bit_allocator(),
+					 __x._M_get_Bit_allocator());
     }
 
     // [23.2.5]/1, third-to-last entry in synopsis listing

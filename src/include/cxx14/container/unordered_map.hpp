@@ -42,6 +42,11 @@
 //   - initializer_list 构造/插入不实现；
 //   - C++17 try_emplace/insert_or_assign/merge/extract/node handle、C++20
 //     contains/erase_if 不实现；C++14 透明查找（is_transparent）不实现。
+//   - GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取
+//     “缓存 hash code”（_Hashtable_traits<true,false,true>）——语义不变，只是
+//     节点多存一份 hash code，文档化差异；与 unordered_set/multiset 及 GCC 6.4
+//     基线（非 fast hash 时 __cache_default 为 true）一致。建表时每元素只算
+//     一次用户 hash，rehash 只搬运节点、不重算 hash（D-001）。
 //
 // 默认哈希/相等：cxx14::hash<_Key> / cxx14::equal_to<_Key>（支撑层提供）；
 // 默认分配器：detail::container::allocator<pair<const _Key, _Tp> >。
@@ -115,7 +120,7 @@ template<typename _Key, typename _Tp,
       detail::container::_Select1st<pair<const _Key, _Tp> >,
       _Pred, _Hash,
       detail::container::_Prime_rehash_policy,
-      detail::container::_Hashtable_traits<false, false, true> > _Hashtable;
+      detail::container::_Hashtable_traits<true, false, true> > _Hashtable;
 
     _Hashtable _M_h;
 

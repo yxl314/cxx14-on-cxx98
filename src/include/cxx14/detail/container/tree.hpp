@@ -2588,7 +2588,10 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       // No need to swap header's color as it does not change.
       _Rb_tree_swap(this->_M_impl._M_key_compare, __t._M_impl._M_key_compare);
 
-      /* C++98: 无状态分配器，swap 无需 allocator 传播 */
+      // C++14 _Alloc_traits::_S_on_swap：POC-SW=true 时交换分配器实例
+      // （A-R5-ALLOC-002；GCC 6.4 stl_tree.h 原文同位置）。
+      _Alloc_traits::_S_on_swap(_M_get_Node_allocator(),
+				__t._M_get_Node_allocator());
     }
 
   template<typename _Key, typename _Val, typename _KeyOfValue,

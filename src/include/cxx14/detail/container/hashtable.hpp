@@ -296,6 +296,80 @@ namespace container
 	_M_element_count = 0;
       }
 
+      // A-R5-ALLOC-001 辅助：按本对象**当前**分配器实例销毁全部节点/桶，
+      // 回到 _M_reset() 的单桶空表不变量（可析构、可再次赋值）。
+      void
+      _M_release_storage()
+      {
+	clear();
+	_M_deallocate_buckets();
+	_M_reset();
+      }
+
+      // A-R5-ALLOC-001 辅助：用本对象**当前**分配器实例从 __ht 逐节点重建
+      // 内容（前置：本对象为空表、_M_bucket_count/_M_rehash_policy 尚未对齐；
+      // 异常时回到单桶空表并重抛，基本保证）。存储分配/节点构造全部走本对象
+      // 分配器，__ht 的节点只读，不跨 allocator 释放。
+      void
+      _M_copy_assign_rebuild(const _Hashtable& __ht)
+      {
+	// 先拷贝哈希器/判等器（可能抛）；此阶段仍是可析构的单桶空表状态。
+	__hashtable_base::operator=(__ht);
+	_M_rehash_policy = __ht._M_rehash_policy;
+	// 交出桶存储给 _M_assign 内部按本对象分配器分配（GCC 原文形态：
+	// _M_buckets = nullptr 后由 _M_assign 分配并在异常时释放）。
+	_M_bucket_count = __ht._M_bucket_count;
+	_M_buckets = 0;
+	try
+	  {
+	    _M_assign(__ht, __alloc_node_gen(*this));
+	  }
+	catch (...)
+	  {
+	    // _M_assign 已清掉已构造节点；重置回可析构单桶空表后重抛。
+	    _M_reset();
+	    throw;
+	  }
+	_M_element_count = __ht._M_element_count;
+      }
+
+      // POC-CA = true：分配器实例随拷贝赋值传播（[allocator.requirements]）。
+      void
+      _M_copy_assign(const _Hashtable& __ht, cxx14::true_type)
+      {
+	if (this->_M_node_allocator() == __ht._M_node_allocator())
+	  {
+	    // 实例相等：传播与不传播可观察等价，copy-and-swap 强保证。
+	    _Hashtable __tmp(__ht);
+	    this->swap(__tmp);
+	    return;
+	  }
+
+	// 实例不等：旧存储只能由旧实例释放，先释放再复制实例，最后用新实例
+	// 重建（等价 GCC 6.4 operator= 的 POC-CA 分支）。
+	_M_release_storage();
+	this->_M_node_allocator() = __ht._M_node_allocator();
+	_M_copy_assign_rebuild(__ht);
+      }
+
+      // POC-CA = false：分配器实例保持本对象原值。
+      void
+      _M_copy_assign(const _Hashtable& __ht, cxx14::false_type)
+      {
+	if (this->_M_node_allocator() == __ht._M_node_allocator())
+	  {
+	    // 实例相等：copy-and-swap 不跨实例释放，强保证。
+	    _Hashtable __tmp(__ht);
+	    this->swap(__tmp);
+	    return;
+	  }
+
+	// 实例不等：copy-and-swap 会让临时对象用 __ht 的实例释放本对象旧存储
+	// （A-R5-ALLOC-001 根因）。改为本对象实例销毁旧存储后逐节点重建。
+	_M_release_storage();
+	_M_copy_assign_rebuild(__ht);
+      }
+
       void
       _M_initialize_buckets(size_type __bucket_hint)
       {
@@ -443,17 +517,32 @@ namespace container
 	  _M_insert_range(__f, __l, __unique_keys());
 	}
 
+      // A-R5-ALLOC-001：拷贝赋值的分配器分派（GCC 6.4 operator= 的 C++98
+      // 等价实现；GCC 原文见 third_party .../bits/hashtable.h）。
+      //
+      // 缺陷（v8.0.0）：无条件 copy-and-swap —— copy ctor 用 __ht 的分配器
+      // 实例分配副本，swap 只换存储不换分配器实例，临时对象析构时用 __ht 的
+      // 实例释放本对象的旧存储（跨 allocator deallocate，UB）。std C++14
+      // 语义：按 propagate_on_container_copy_assignment 分派，任何路径都只用
+      // 「分配该存储的分配器实例」释放它。
+      //
+      // 修复后：
+      //   * POC-CA = true：传播分配器实例。实例不等时先按旧实例释放旧存储，
+      //     复制实例后用新实例逐节点重建（等价 GCC 原文 POC-CA 分支）；
+      //   * POC-CA = false：分配器实例保持不变。实例相等时 copy-and-swap
+      //     （强保证、O(1) 存储接管）；实例不等时按本对象实例释放旧存储，
+      //     再用本对象实例逐节点重建。
+      // 两条路径的复杂度同为 O(n)（GCC 的节点池复用未移植；C++98 无 node
+      // generator 池，直接释放后重建，可观察语义一致）。
       _Hashtable&
       operator=(const _Hashtable& __ht)
       {
 	if (&__ht == this)
 	  return *this;
 
-	// cxx14 适配：GCC 的 operator= 依赖 C++11 分配器传播/移动/node
-	// generator；本库 allocator_traits 为“不传播”简化契约，采用
-	// copy-and-swap 等价实现（非 GCC 原文，语义等价）。
-	_Hashtable __tmp(__ht);
-	this->swap(__tmp);
+	typedef typename __node_alloc_traits::propagate_on_container_copy_assignment
+	  __pocca;
+	_M_copy_assign(__ht, __pocca());
 	return *this;
       }
 
@@ -470,6 +559,11 @@ namespace container
 	// We define _Hash_code_base::_M_swap because different
 	// specializations have different members.
 	this->_M_swap(__x);
+
+	// C++14 std::__alloc_on_swap：POC-SW=true 时交换节点分配器实例
+	// （A-R5-ALLOC-002；GCC 6.4 hashtable.h 原文紧随 _M_swap 同位置）。
+	__node_alloc_traits::_S_on_swap(this->_M_node_allocator(),
+					__x._M_node_allocator());
 
 	cxx14::swap(_M_rehash_policy, __x._M_rehash_policy);
 

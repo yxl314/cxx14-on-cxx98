@@ -728,11 +728,13 @@ __out_of_range_check(const char*, ::std::size_t, ::std::size_t)
       "deque::_M_range_check: index out of range");
 }
 
-// C++98 简化分配器契约下不传播/不交换分配器（GCC: _Alloc_traits::_S_on_swap）。
+// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
+// 实例，false 时不动（[container.requirements.general]；A-R5-ALLOC-002）。
 template <typename _Alloc>
 void
-__alloc_on_swap(_Alloc&, _Alloc&)
+__alloc_on_swap(_Alloc& __one, _Alloc& __two)
 {
+  ::cxx14::detail::container::__alloc_on_swap(__one, __two);
 }
 
 } // namespace __deque_detail
@@ -1840,6 +1842,53 @@ __alloc_on_swap(_Alloc&, _Alloc&)
       deque(const cxx14::tag<deque>& __x)
       : _Base(__x.get()._M_get_Tp_allocator(), 0)
       { this->_M_impl._M_swap_data(__x.get()._M_impl); }
+
+      /** C++14 `deque(deque&&, const Allocator&)` 的 C++98 载体形态
+       *  （契约 #54；A-R5-ALLOC-003 修复）。
+       *
+       *  C++14 [deque.cons] 语义：allocator 相等 → O(1) 接管源 map（源变
+       *  空，元素构造 0 次）；不等 → 用传入的 `__a` 分配存储、逐元素
+       *  move_if_noexcept 搬运后清空源（源节点由源 allocator 释放，禁止跨
+       *  allocator deallocate 的 UB；move-only 元素经 tag 移动入口可用）。
+       *  判据是运行期 allocator 相等性，不是编译期 is_always_equal 近似。
+       *
+       *  修复前：本构造函数缺失，`deque(cxx14::move(x), a)` 会经
+       *  `deque(const deque&, const allocator_type&)` 的隐式转换（tag 先
+       *  RVO 成临时 deque）落地 —— 等 allocator 下也逐元素拷贝、move-only
+       *  元素不可用。 */
+      deque(const cxx14::tag<deque>& __x, const allocator_type& __a)
+      : _Base(__a, 0)
+      {
+	if (this->_M_get_Tp_allocator() == __x.get()._M_get_Tp_allocator())
+	  {
+	    // O(1)：只交换 map/start/finish（分配器实例相等，存储可安全易主）；
+	    // 源拿到本对象刚分配的 map，恢复为空容器。
+	    if (__x.get()._M_impl._M_map)
+	      this->_M_impl._M_swap_data(__x.get()._M_impl);
+	  }
+	else
+	  {
+	    // 用**传入的** __a 分配存储，逐元素 move_if_noexcept 搬运。
+	    // 注意用非 const iterator（tag::get() 返回 deque&，__x 是 const
+	    // 载体但被标记对象可搬空）：const 左值会让 move_if_noexcept 降级
+	    // 为拷贝，move-only 元素因此不可用。
+	    try
+	      {
+		for (iterator __i = __x.get().begin();
+		     __i != __x.get().end(); ++__i)
+		  this->push_back(cxx14::move_if_noexcept(*__i));
+	      }
+	    catch (...)
+	      {
+		// 本对象（构造中）不会跑 ~deque()；先销毁已构造元素，节点/桶
+		// 由 _Deque_base 析构回收，避免元素资源泄漏。
+		this->_M_destroy_data(this->begin(), this->end(),
+				      this->_M_get_Tp_allocator());
+		throw;
+	      }
+	    __x.get().clear();
+	  }
+      }
 
       /** C++14 operator=(deque&&) 的 C++98 载体形态。
        *  分配器相等 → O(1) 窃取；不相等 → 逐元素 move_if_noexcept 到自身
