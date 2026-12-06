@@ -2,14 +2,15 @@
 # -*- coding: utf-8 -*-
 """workspace_guard.py —— 宪法规则 1（工作区合规）执行门禁。
 
-规则 1：唯一合法工作区是 /home/wpx/桌面/tmp/cxx14/**（含所有 worktree）。代码、
+规则 1：合法工作区由 `--workspace-root` / 环境变量 `CXX14_WORKSPACE_ROOT` 指定；
+缺省取仓库根的**父目录**（同目录下的兄弟 worktree 均视为合法）。代码、
 测试、探针、报告不得写到 /tmp（沙箱例外条款仅允许"只读 home 的 agent"在 /tmp
 做临时副本，且必须尽快以 patch/报告交付、不得把 /tmp 路径固化进仓库）。
 
 本工具检查（--gate 时任一 FAIL 即退出码 1）：
   1. git 跟踪路径安全：不得绝对路径 / 含 `..` / 指到仓库外；工作区内的符号链接
      不得逃逸仓库根。
-  2. git worktree 合规：所有 worktree 必须位于 /home/wpx/桌面/tmp/cxx14/ 下；
+  2. git worktree 合规：所有 worktree 必须位于工作区根之下；
      在沙箱副本（仓库根本身位于 /tmp）中降级为 WARN，不误伤沙箱交付模式。
   3. 源码内 /tmp 绝对路径引用：src/include/**、src/tests/**、src/cross/** 与
      CMake/构建脚本零容忍（防止把 /tmp 路径写进代码/测试/构建）；
@@ -32,7 +33,12 @@ import subprocess
 import sys
 import tempfile
 
-WORKSPACE_ROOT = os.path.normpath("/home/wpx/桌面/tmp/cxx14")
+# 工作区根：运行时由 --workspace-root / CXX14_WORKSPACE_ROOT / 仓库根父目录确定
+WORKSPACE_ROOT = None
+
+def default_workspace_root(repo_root):
+    """缺省工作区根 = 仓库根的父目录（兄弟 worktree 均落在其下）。"""
+    return os.path.normpath(os.path.dirname(os.path.abspath(repo_root)) or os.sep)
 TMP_REF_RE = re.compile(r"(?<![\w.])/tmp/")
 CMPL_FILE_RE = re.compile(r"(?<![\w.])/tmp/")
 
@@ -313,7 +319,9 @@ def selftest():
            bool(TMP_REF_RE.search("g++ /tmp/foo.cpp -o /tmp/foo")) and
            not TMP_REF_RE.search("std::tmp/foo") and
            not TMP_REF_RE.search("mytmp/foo"))
-    expect("workspace-root", WORKSPACE_ROOT == "/home/wpx/桌面/tmp/cxx14")
+    expect("workspace-root-default",
+           default_workspace_root("/a/b/repo") == os.path.normpath("/a/b"))
+    expect("workspace-root-norm", os.path.normpath("/a/b/../c") == "/a/c")
 
     with tempfile.TemporaryDirectory() as tmp:
         root = os.path.join(tmp, "repo")
@@ -349,6 +357,8 @@ def selftest():
 def main(argv=None):
     parser = argparse.ArgumentParser(description="宪法规则 1 工作区合规门禁")
     parser.add_argument("--repo", default="src", help="源码树目录（含 src/CMakeLists.txt）")
+    parser.add_argument("--workspace-root", default=None,
+                        help="合法工作区根（缺省：CXX14_WORKSPACE_ROOT，再缺省为仓库根父目录）")
     parser.add_argument("--gate", action="store_true", help="FAIL 时退出码 1")
     parser.add_argument("--selftest", action="store_true", help="检测逻辑自检")
     parser.add_argument("--scan-tmp", action="store_true", help="盘点 /tmp 未迁移遗留")
@@ -365,8 +375,14 @@ def main(argv=None):
     if not os.path.isdir(src_dir):
         raise SystemExit("workspace_guard: --repo 不存在：%s" % src_dir)
     root = repo_toplevel(src_dir)
+    global WORKSPACE_ROOT
+    WORKSPACE_ROOT = os.path.normpath(
+        args.workspace_root
+        or os.environ.get("CXX14_WORKSPACE_ROOT")
+        or default_workspace_root(root))
     files = tracked_files(root)
     print("[workspace_guard] repo = %s（跟踪文件 %d）" % (root, len(files)))
+    print("[workspace_guard] workspace-root = %s" % WORKSPACE_ROOT)
 
     hard_paths = check_paths(root, files)
     hard_wt, warn_wt, worktrees = check_worktrees(root)

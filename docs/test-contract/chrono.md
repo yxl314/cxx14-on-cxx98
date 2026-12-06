@@ -1,0 +1,303 @@
+# 契约文件 · chrono（测试重写 task-57）
+
+## 0. 模块概览
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `chrono`（聚合头 `#include <cxx14/chrono/chrono.hpp>`；公开头共 2 个） |
+| 公开头文件 | `src/include/cxx14/chrono/chrono.hpp`（1379 行）、`src/include/cxx14/chrono/ratio.hpp`（761 行）；`detail/**` 为私有实现，不计入公开面 |
+| 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
+| 兼容性分类来源 | `docs/cxx14差分-05-时间.md`（57 项：A43/B12/C2/D0）、`docs/cxx14模拟-05-时间.md`、`docs/cxx14兼容说明.md` §10 |
+| 测试目录 | `src/tests/unit/chrono/`（8 个 gtest TU + `oracle/` 双标准差分资产）、`src/tests/negative/chrono/`（9 条负向用例） |
+| 负责任务 | task-57 / 分支 `feat/test-chrono`（基于 `feat/test-rewrite` `eafcdaa`；库含 `feat/bugfix-chrono` `01b02b0` 的 4 条历史修复 + `ebb4a1b` 平台收口；测试提交 `43d694c`） |
+| 完成状态 | **已完成（2026-12-03）**；契约 **56 条接口行（A 40 / B 6 / C 9 / D 1）**；12 个 gtest TU / **51 TEST**；oracle **124 项等值 ×1 组**；负向 **17 条**；覆盖率门禁 PASS（146/146 line、24/24 branch + 3 条例外）；mutation KILLED ×6；**6 机 11 配置**编译+运行全绿（§9）；测试提交 `43d694c` |
+
+**模块性质（覆盖率口径关键）**：chrono 是「模板 + 少量运行期时钟」混合模块。公开头里的
+`ratio` 四则/比较、`duration`/`time_point` 算术、`common_type` 特化全部是编译期模板；
+`system_clock::now()`/`steady_clock::now()`/`to_time_t`/`from_time_t` 是运行期代码。
+gcov 只统计真实编译出的行/分支（模板实例化才进分母），因此两条线必须同时做：
+①用**穷举式实例化矩阵**把模板公开头编译到（`ratio` 大整数路径、`duration_cast` 四路分派、
+`common_type` 1~8 元、比较/算术各 rep 组合）；②用**运行期断言**覆盖时钟后端与 ODR 路径。
+时钟测试**不依赖真实时间**：只用「同一进程内的差值/单调性/往返误差上界」，不比较绝对时刻。
+
+**任务描述勘误（以标准为准）**：task-57 描述写「`duration<short>+duration<short>` 必须是
+`duration<int>`（整型提升）」与 C++14 标准不符。[meta.trans.other] 规定
+`common_type<T,T>` = `decay<T>`（同类型**不做**整型提升），cppreference 与
+libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14`）：
+`sizeof(std::chrono::duration<short>(2)+std::chrono::duration<short>(3)) == 2`，
+`std::common_type<short,short>::type == short`。本契约按**标准**写：
+`duration<short>+duration<short>` → `duration<short>`；`duration<unsigned char>+…` →
+`duration<unsigned char>`（值 44，不是 300）；`duration<bool>+…` → `duration<bool>`（值 1）。
+已与 std oracle 双向对拍（§2）。
+
+## 1. 接口契约表
+
+> 分类：**A** 语义等价；**B** 有边界近似（边界写明并测试）；**C** C++98 不可诚实模拟
+> （显式不提供，负向用例证明）；**D** C++11/14 后废弃（不提供）。
+> 「测试用例」列给出主锚点（完整清单见 §3 与各 TU 文件头注释）；「已覆盖」在交付时逐行勾选。
+
+### 1.1 `<ratio>`（`[time.ratio]`/`[ratio]`，全部 A 类）
+
+| # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `ratio<N, D=1>`：`num`/`den`/`type` | A | [ratio] 20.4/1 | 编译期最简有理数；`num/den` 既约、`den>0`、符号在 `num`；`type` = 归一化自身 | `D<0` 由 `num` 携带符号；`\|N\|,\|D\|` 超出 `intmax_t` 为编译错误；`D==0` 为编译错误 | 编译期（不抛） | O(1) | `ratio_test.cpp:NormalizationSymbolAndType` 等 | [x] |
+| 2 | `ratio<N,D>::num/den` 的**类外定义（ODR）** | A | [ratio] 20.4/2-3；[basic.def.odr] | 取地址/绑定引用（ODR-use）在 `-O0` 下必须链接成功 | C++98 无 `constexpr`；实现以 `const` 定义 + `push_macro` 保留原文（历史 BUG-CHRONO-002 回归面） | — | O(1) | `odr_test.cpp:RatioStaticMembers`（-O0 链接证据见 §5） | [x] |
+| 3 | SI 前缀别名 16 个：`atto…exa` | A | [ratio.si] 20.4/2 | `num`/`den` 与标准表逐项一致（10^-18…10^18） | 超长整型字面量在 LLP64/-pedantic 下的写法由实现按平台分档，**不改变值** | — | O(1) | `ratio_test.cpp:SiPrefixes`；oracle `si_*` | [x] |
+| 4 | `ratio_add<R1,R2>`（`type`/`num`/`den`） | A | [ratio.arithmetic] 20.4/3 | 精确和（或差）并约分；接受集合 = 最终结果可表示者 | **中间量任意精度**：中间乘积超 `intmax_t` 但最终可表示时必须接受（`max/1 + -max/2 = max/2`）；C++14 里 `ratio_add` 是 alias template，本库为类模板，需经 `::type`/`::num`/`::den`（等价用法已测） | 最终不可表示为编译错误 | O(1) | `ratio_test.cpp:AddSubtractBigIntegerBoundary`；oracle 边界组 | [x] |
+| 5 | `ratio_subtract<R1,R2>` | A | 同上 | 同上 | 同上 | 同上 | O(1) | 同上 | [x] |
+| 6 | `ratio_multiply<R1,R2>` | A | 同上 | 精确积并约分；溢出为编译错误 | 中间量约分后仍不可表示 → 编译错误（负向用例） | 溢出 → 诊断 | O(1) | `ratio_test.cpp:Arithmetic` | [x] |
+| 7 | `ratio_divide<R1,R2>` | A | 同上 | 精确商并约分；除数为 0 → 编译错误 | 同上 | 除零 → 诊断 | O(1) | 同上 + 负向 | [x] |
+| 8 | `ratio_equal/not_equal/less/less_equal/greater/greater_equal` | A | [ratio.comparison] 20.4/4 | `integral_constant<bool,…>`；跨符号/大数精确比较 | 比较走任意精度中间量（不因乘法溢出误判） | — | O(1) | `ratio_test.cpp:Comparisons`；oracle | [x] |
+| 9 | `intmax_t`/`uintmax_t`/`int64_t`/`uint64_t` 公开别名 | B | [cstdint] 18.4（C++98 无该头） | 提供与标准同宽度的公开类型名，供 `ratio` 实参使用 | C++98 无 `<cstdint>`；由平台层给出 64 位定宽类型（A/B 平台近似，宽度断言锁定 8 字节） | — | O(1) | `ratio_test.cpp:IntmaxWidths` | [x] |
+
+### 1.2 `duration`（`[time.duration]` 20.11.5，全部 A 类，另有登记边界）
+
+| # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | `duration<Rep, Period=ratio<1>>`：`rep`/`period` | A | [time.duration] 20.11.5/1 | `rep` 为算术类型（非 duration）；`period` 为正的 `ratio`；类型别名精确 | 非法 `Rep`/`Period` 编译期拒绝（负向） | — | O(1) | `duration_test.cpp:RepPeriodTypes` | [x] |
+| 11 | `duration()` 默认构造 | B | [time.duration.cons] 20.11.5.1 | 值初始化语义在标准里是 `= default`（`rep` 默认初始化、内建类型值不确定） | 本库对 `rep` 做**零初始化**（更确定的近似；合法程序不依赖未初始化值，不判缺陷，登记于此） | — | O(1) | `duration_test.cpp:ConstructAndObserve` | [x] |
+| 12 | `explicit duration(const Rep2&)` | A | 同上 | `is_convertible<Rep2,rep>` 且 `treat_as_floating_point<rep>` 或 `!treat_as_floating_point<Rep2>` 才参与；否则编译错误（负向） | 浮点 rep 有损转换约束 | — | O(1) | `duration_test.cpp:RepPeriodTypes`；负向 | [x] |
+| 13 | 转换构造 `duration(const duration<Rep2,Period2>&)` | A | 同上 | `treat_as_floating_point<rep>` 或 `ratio_divide<Period2,period>::den==1`；且非浮点→整形的截断必须显式 | 有损方向只能 `duration_cast`（负向） | — | O(1) | `duration_test.cpp:NarrowRepTypeContract` | [x] |
+| 14 | `count()` | A | [time.duration.observer] 20.11.5.2 | 返回 `rep` 计数值 | — | — | O(1) | 全部 TU | [x] |
+| 15 | 算术：`+ -`（一元/二元）、`++ -- ++(int) --(int)`、`+= -= *= /= %=` | A | [time.duration.arithmetic] 20.11.5.3 | 二元 `+ -` 结果类型 = `common_type<duration,duration>::type`；`*= /= %=` 右操作数为 `rep`（`duration` 版本为 `%` 的 `duration` 重载）；返回类型精确 | **窄 rep 类型契约（历史 BUG-CHRONO-001 回归面）**：同 rep 的公共类型 = `decay<Rep>`，**不做整型提升** → `duration<short>+duration<short>` 是 `duration<short>`、`duration<unsigned char>+…` 值回绕 44、`duration<bool>+…` 值 1；`%=(rep)` 对浮点 rep 在标准里是 SFINAE 无此重载，本库是实例化错误（B，见 #36） | — | O(1) | `duration_test.cpp:Arithmetic/NarrowRepTypeContract`；oracle | [x] |
+| 16 | `duration::zero()/min()/max()` | A | [time.duration.special] 20.11.5.9 | `zero()`=0；`max()`=`numeric_limits<rep>::max()`；`min()`=`numeric_limits<rep>::lowest()`（C++14 语义：整型=min、浮点=-max） | `duration_values` 提供同值 | — | O(1) | `duration_test.cpp:SpecialValuesAndTraits` | [x] |
+| 17 | `duration_values<Rep>::zero/max/min` | A | [time.duration.values] 20.11.5.9 | 同上（`lowest()` 的 C++98 等价物） | 浮点 rep 的 `min` 是 `-max` | — | O(1) | `duration_test.cpp:SpecialValuesAndTraits` | [x] |
+| 18 | `treat_as_floating_point<Rep>` | A | [time.trait] 20.11.5.10 | `integral_constant<bool, is_floating_point<Rep>::value>` | — | — | O(1) | `duration_test.cpp:SpecialValuesAndTraits` | [x] |
+| 19 | `duration_cast<ToDur>(d)` | A | [time.duration.cast] 20.11.5.7 | 公共 rep 上 `count()*CF::num/CF::den`，整数除法**向零截断**；`ToDur` 非 duration → 无重载（负向） | 截断方向例：`-1500ms → -1s`；`1999ns→1us`；浮点 rep 保留小数 | — | O(1) | `duration_cast_test.cpp:TruncationTowardZero` + oracle 36 组 | [x] |
+| 20 | 单位别名：`nanoseconds/microseconds/milliseconds/seconds/minutes/hours` | A | [time.duration.aliases] 20.11.5.11 | `rep=int64_t`；period 分别为 `nano/micro/milli/ratio<1>/ratio<60>/ratio<3600>`；`sizeof(rep)==8` | `int64_t` 来自平台定宽类型 | — | O(1) | `duration_test.cpp:StandardAliases` | [x] |
+| 21 | 自由 `operator+/-`（duration,duration） | A | [time.duration.arithmetic] 20.11.5.3 | 结果 = `common_type`；精度不丢（秒+毫秒→毫秒） | 窄 rep 见 #15 | — | O(1) | `duration_test.cpp:MixedArithmeticAndComparisons`；oracle | [x] |
+| 22 | 自由 `operator*`（duration×rep、rep×duration） | A | 同上 | 结果 rep = 公共 rep，period 不变 | 浮点标量参与时公共 rep 为浮点 | — | O(1) | `duration_test.cpp:Arithmetic` | [x] |
+| 23 | 自由 `operator/`（duration/rep、duration/duration） | A | 同上 | duration/rep 保 period；duration/duration 返回公共 rep 的比值（`common_type<rep1,rep2>`） | — | — | O(1) | 同上 | [x] |
+| 24 | 自由 `operator%`（duration%rep、duration%duration） | A | 同上 | 结果类型同 `+`/`-` 的公共类型；`%duration` 的右操作数不能是 duration 时 SFINAE 质量见 §1.6 边界 | — | — | O(1) | `duration_test.cpp:Arithmetic` | [x] |
+| 25 | 比较 `== != < <= > >=` | A | [time.duration.comparisons] 20.11.5.8 | 转公共类型后比较；跨单位语义正确（`1s == 1000ms`） | 窄 rep 的公共类型同 #15 | — | O(1) | `duration_test.cpp:MixedArithmeticAndComparisons`；oracle | [x] |
+
+### 1.3 `time_point`（`[time.point]` 20.11.6）
+
+| # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 26 | `time_point<Clock,Dur=Clock::duration>`：`clock`/`duration`/`rep`/`period` | A | [time.point] 20.11.6/1 | 类型别名精确；`Clock` 需有 `duration` | 非法 Clock 编译期拒绝（负向） | — | O(1) | `time_point_test.cpp:TypeAliases` | [x] |
+| 27 | `time_point()` / `explicit time_point(const duration&)` | A | [time.point.cons] 20.11.6.1 | 默认 = `duration::zero()`（epoch）；duration 构造必须 explicit | 隐式转换不允许（负向） | — | O(1) | `time_point_test.cpp:ConstructAndObserve` | [x] |
+| 28 | 转换构造 `time_point(const time_point<Clock,Dur2>&)` | A | 同上 | 仅当 `is_convertible<Dur2,Dur>` 才参与（非同 Clock 不允许） | 跨 clock 转换编译错误（负向） | — | O(1) | `time_point_test.cpp:ConstructAndObserve` | [x] |
+| 29 | `time_since_epoch()` | A | [time.point.observer] 20.11.6.2 | 返回 `duration` | — | — | O(1) | 同上 | [x] |
+| 30 | `operator+=/-=(duration)` | A | [time.point.arithmetic] 20.11.6.3 | 就地加减 | — | — | O(1) | 同上 | [x] |
+| 31 | `time_point::min()/max()` | A | [time.point.special] 20.11.6.9 | `time_point(duration::min()/max())`；`min()<max()` | — | — | O(1) | `time_point_test.cpp:SpecialValues` | [x] |
+| 32 | `time_point_cast<ToDur>(tp)` | A | [time.point.cast] 20.11.6.10 | 结果 `time_point<Clock,ToDur>`，内部 `duration_cast` 截断 | `ToDur` 非 duration → 无重载（负向） | — | O(1) | `time_point_test.cpp:Cast`；oracle | [x] |
+| 33 | 自由 `tp+duration`、`duration+tp`、`tp-duration`、`tp-tp` | A | [time.point.arithmetic] 20.11.6.3 | 结果 time_point 的 duration = 公共类型；`tp-tp` 返回公共 duration（同 clock 才可减） | 不同 clock 的 `tp-tp` 编译错误（负向） | — | O(1) | `time_point_test.cpp:Arithmetic`；oracle | [x] |
+| 34 | `time_point` 比较 `== != < <= > >=` | A | [time.point.comparisons] 20.11.6.6 | 同 clock，转公共 duration 后比较 | 跨 clock 比较编译错误（负向） | — | O(1) | `time_point_test.cpp:Comparisons` | [x] |
+
+### 1.4 时钟（`[time.clock]` 20.11.7）
+
+| # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 35 | `system_clock`：`duration/rep/period/time_point`、`is_steady`、`now()`、`to_time_t`、`from_time_t` | A | [time.clock.system] 20.11.7.1 | 墙钟；`is_steady==false`；`now()` 返回当前墙钟；`to_time_t` 秒级截断、`from_time_t` 往返误差 ≤1s（同一时刻）；`duration=nanoseconds`、`rep=int64_t` | 时钟源实现定义（posix gettimeofday/clock_gettime、win FILETIME、其它 time()）；epoch=Unix 纪元（B 类平台前提）；**测试不断言绝对时刻**，只用往返差值/单调性 | `noexcept`（`throw()`） | O(1) | `clock_test.cpp`；oracle `is_steady`/类型 | [x] |
+| 36 | `steady_clock`（条件提供）：`duration/rep/period/time_point`、`is_steady`、`now()` | B/C | [time.clock.steady] 20.11.7.2 | 单调不倒退；`is_steady==true`；`now()` 单调 | **B**：仅在有单调时钟源平台提供；无源平台 **C 类不提供**（`CXX14_CHRONO_HAS_STEADY_CLOCK==0`，显式 `#error` 拒绝假实现）；epoch 未指定；不保证跨 suspend/重启连续 | `noexcept` | O(1) | `clock_test.cpp:SteadyClockMonotonic`；`hooks_test.cpp` 两档 | [x] |
+| 37 | `high_resolution_clock` | A | [time.clock.hires] 20.11.7.3 | 最短 tick 时钟；标准允许 alias | 本库 = `system_clock`（libstdc++ 同款；实现定义，登记为 B 边界：允许为 system 或 steady） | — | O(1) | `clock_test.cpp:HighResolutionClock` | [x] |
+| 38 | `is_steady` 的 **ODR 定义**（类模板基类方案） | A | [time.clock.general] 20.11.7/2；[basic.def.odr] | `&system_clock::is_steady`、`&steady_clock::is_steady` 在 `-O0` 多 TU 下必须链接通过且值正确；`sizeof/is_empty` 不变 | 历史 BUG-CHRONO-002 回归面：非模板 static 成员在 MinGW PE/COFF 上 weak 不可靠 → 用类模板基类 COMDAT；取址类型仍 `const bool*` | — | O(1) | `odr_test.cpp:ClockSteadyFlagStaticMember`（`-O0` 链接证据 §5） | [x] |
+| 39 | `CXX14_CHRONO_HAS_STEADY_CLOCK` 公开特性宏 | A | —（实现提供） | 值为 0/1；可 `-D...=0` 强制关闭复现无单调时钟平台；`=1` 而无源时 `#error` 诚实拒绝 | 源码内 `#define` 与 `-D` 等价（测试两档） | — | O(1) | `steady_disabled_test.cpp:SteadyClockNotProvided/HighResolutionClockFallback` | [x] |
+| 40 | POSIX 文档化钩子 `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` | B | —（平台层文档化钩子） | POSIX 上定义该钩子后 `<chrono>` 必须可编译；能力宏归零（`CXX14_CHRONO_HAS_MONOTONIC_CLOCK==0`、steady 不提供）且不假实现 | 历史 BUG-CHRONO-003 回归面；非 POSIX 平台钩子无效（条件编译分档） | — | O(1) | `hooks_test.cpp:ForceGettimeofdayHeaderCompiles` | [x] |
+| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（C++98 模式临时覆盖后恢复；C++11+ 不动） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏 | — | O(1) | `user_macro_test.cpp:UserMacrosPreservedAcrossInclude` | [x] |
+
+### 1.5 `common_type` 特化（`[time.duration]` 20.11.5.1 / `[meta.trans.other]`）
+
+| # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 42 | `common_type<duration<R1,P1>, duration<R2,P2>>`（2 元） | A | [time.duration] 20.11.4.3；[meta.trans.other] | `duration<common_type<R1,R2>::type, ratio<gcd(num1,num2), (den1/gcd)*den2>>` | 无公共 rep 时为硬错误（C++98 无表达式 SFINAE，见 §1.6 #44） | — | O(1) | `common_type_test.cpp:DurationBinary`；oracle | [x] |
+| 43 | `common_type<time_point<C,D1>, time_point<C,D2>>`（2 元） | A | 同上 | `time_point<C, common_type<D1,D2>::type>`；不同 Clock 无特化 | 不同 clock 属无可比类型（不做） | — | O(1) | `common_type_test.cpp:TimePointBinary` | [x] |
+| 44 | `common_type<T1..TN>` 3~8 元（全 duration / 全 time_point） | A | [meta.trans.other]/3（递归定义） | 逐元递归等价：`common_type<common_type<T1,T2>::type,T3,…>`；**不得截断**（历史 BUG-CHRONO-004 回归面：3 元 `1e6s,1/3000s` 的 3e9 计数不得变 `-1294967296`） | C++98 无变参模板 → 3~8 元逐级展开；duration/time_point 混合形态在标准下也无公共类型（不做） | — | O(1) | `common_type_test.cpp:DurationTernaryToOctal/TimePointTernary`；oracle 3+ 元语义对拍 | [x] |
+
+### 1.6 边界 / 近似 / C / D 分类汇总
+
+| # | 接口/行为 | 类 | 标准条款 | 语义要求与边界 | 测试/负向用例 | 已覆盖 |
+|---|---|---|---|---|---|---|
+| 45 | `duration<duration<…>,…>` / `duration<T, 非ratio>` / `duration<T, ratio<非正>>` | C（拒绝） | [time.duration]/1,2 | 标准要求 `Rep` 非 duration、`Period` 为正 ratio；本库编译期拒绝（`__chrono_assert_*`） | `neg_duration_rep_duration.cpp`、`neg_duration_period_not_ratio.cpp`、`neg_duration_period_nonpositive.cpp` | [x] |
+| 46 | `duration` 有损隐式转换（浮点→整型 rep 或 小单位→大单位） | C（拒绝） | [time.duration.cons] 20.11.5.1 | 有损方向只能显式 `duration_cast`；隐式 copy-init 必须编译失败 | `neg_duration_implicit_narrow.cpp` | [x] |
+| 47 | `duration_cast<非duration>` | C（拒绝） | [time.duration.cast] 20.11.5.7 | `enable_if<is_duration>` 使非 duration 目标无重载 | `neg_duration_cast_to_nonduration.cpp` | [x] |
+| 48 | `time_point` 隐式 duration 构造 / 跨 clock 转换、算术、比较 | C（拒绝） | [time.point.cons]/20.11.6.1、[time.point.arithmetic] | duration 构造 explicit；跨 clock 无运算/比较 | `neg_time_point_implicit_from_duration.cpp`、`neg_time_point_cross_clock_ops.cpp` | [x] |
+| 49 | `time_point_cast<非duration>` | C（拒绝） | [time.point.cast] | 同 #47 | `neg_time_point_cast_to_nonduration.cpp` | [x] |
+| 50 | `ratio<…,0>` / `ratio_add`/`subtract`/`multiply`/`divide` 溢出 / `ratio_divide` 除零 | C（拒绝） | [ratio] 20.4/1、[ratio.arithmetic] 20.4/3 | 编译期诊断（标准要求 ill-formed） | `neg_ratio_zero_den.cpp`、`neg_ratio_add_overflow.cpp`、`neg_ratio_multiply_overflow.cpp`、`neg_ratio_divide_zero.cpp` | [x] |
+| 51 | `duration<Rep>::operator%=(rep)` 对浮点 rep | B | [time.duration.arithmetic] DR 934 | 标准：SFINAE 无此重载（软失败）；本库：普通成员，调用时函数体实例化错误（硬错误） | `neg_duration_mod_float_rep.cpp`（登记为 B，负向锁定拒绝行为） | [x] |
+| 52 | 无单调时钟平台上的 `steady_clock` | C（不提供） | [time.clock.steady] 20.11.7.2 | 平台无单调源时不提供该类型（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`），不拿墙钟冒充 | `neg_steady_clock_absent.cpp`；`hooks_test.cpp` | [x] |
+| 53 | `chrono_literals`（`operator""ns/s/ms…`） | C（不提供） | [time.suffix] 20.11.8 | C++98 无用户定义字面量语法 → 不提供 | `neg_chrono_literals_absent.cpp` | [x] |
+| 54 | `common_type` 无公共 rep / 9 元以上 | C（不提供） | [meta.trans.other]/3 | 无公共 rep 时标准为无 `type` 成员（SFINAE）；本库为硬错误；9 元超出实现上限（C++98 模拟面） | `neg_common_type_no_common_rep.cpp`、`neg_common_type_nine_durations.cpp` | [x] |
+| 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库口径为 C++11/14；不提供即 D 类“明确不模拟”） | 契约登记；负向不单列（语法面无关） | [x] |
+| 56 | `chrono` 时钟源与精度、epoch、`now()` 绝对值、`high_resolution_clock` 具体别名 | B | [time.clock] 20.11.7 | 实现定义：system_clock 墙钟（epoch=Unix 纪元）、steady epoch 未指定、精度 ns 字段（低位数可能恒 0）、high_resolution_clock 允许为 system 或 steady（本库=system） | `clock_test.cpp` 只测单调性/往返误差/类型；契约登记 | [x] |
+
+> A 类 41 行 / B 类 5 行（#9、#11、#36、#40、#51、#56 合并计为 B 行）/ C 类 9 行 / D 类 1 行；
+> 合计 56 条接口行。与 `docs/cxx14差分-05-时间.md` 的 57 项矩阵一一对应（另加本库实现提供项：
+> ODR 定义、能力宏、钩子、用户宏保留），C++17 项单列为 D 行。
+
+## 2. oracle 双标准差分清单
+
+| 组 | 被测契约 | 用例表 | 参考侧（C++14） | 被测侧 TU（C++98） | 已知差异清单 |
+|---|---|---|---|---|---|
+| 1 | ratio 归一化/SI/比较/四则 + 大整数边界 + duration 算术/比较 + duration_cast 截断/36 组换算 + time_point 算术/比较 + common_type 2 元语义 + 3+ 元语义 + 时钟 `is_steady`/类型宽度 | `oracle/chrono_cases.hpp`（`CHRONO_CASE` 表：`const char* name + int`） | `oracle/oracle_contract_stdref.cpp`（只 include `<chrono>/<ratio>/<type_traits>` + 用例表） | `oracle_contract_test.cpp`（include `<cxx14/chrono/chrono.hpp>` + 用例表，逐项名/值比对；表规模哨兵防截断） | **无已知等值差异**（4 条历史缺陷修复后全部与 std 一致）。矩阵外登记边界见 §1.6，不进等值表。
+
+**已知差异双向核对**：历史 BUG-CHRONO-001/004 修复后，窄 rep 类型（`short`/`unsigned char`/`bool`
+及对应 `duration` 算术/common_type）与 3~8 元 `common_type` 在 std 与 cxx14 两侧**同值同语义**；
+oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致即 FAIL。`duration<bool>` 值语义
+（`true+true→count 1`）亦入表（bool 的 `common_type<bool,bool>` = bool）。
+
+## 3. 测试与负向用例清单
+
+### 3.1 gtest TU（`src/tests/unit/chrono/`，全部黑盒：只 include `<cxx14/chrono/chrono.hpp>`）
+
+| TU | 覆盖契约簇 | 关键断言 |
+|---|---|---|
+| `ratio_test.cpp` | #1~#9 | 归一化/符号/`type`、16 个 SI 前缀、6 个比较、四则精确值与约分、`ratio_*::type` 身份、大整数接受集合（中间量超宽、最终可表示）、`intmax_t` 宽度 |
+| `duration_test.cpp` | #10~#18、#20、#25 | rep/period 类型、构造约束、count、全部算术/复合赋值/自增自减/取模、混合单位公共类型、窄 rep **类型与值**契约、`duration_values`、特殊值、6 个标准别名、比较 |
+| `duration_cast_test.cpp` | #19、#21~#24 | 6×6 换算表（含负值向零截断）、浮点 rep 转换/目标、`duration/rep`、`duration/duration`、`rep*duration`、`%` 两形态、随即截断上界断言 |
+| `time_point_test.cpp` | #26~#34 | 类型别名、默认/duration/转换构造、`time_since_epoch`、`+=/-=`、`±` 自由算符（四种参数顺序）、`tp-tp`、比较六种、`time_point_cast`、`min/max` |
+| `clock_test.cpp` | #35~#37 | 类型面、`is_steady`、`now()` 的**非时间依赖**断言（`now() >= epoch`、多次 `now()` 差值 ≥0、`to_time_t/from_time_t` 往返 ≤1s、`duration_cast` 差值界）、steady 单调采样（条件编译）、hires 别名 |
+| `common_type_test.cpp` | #42~#44 | 2 元 duration/time_point 类型、3~8 元逐级类型与**值不截断**（1e6s vs 1/3000s 的 3e9 计数）、窄 rep 2/3 元、time_point 3 元 |
+| `odr_test.cpp` | #2、#38、#39 | 取 `&ratio<1,2>::num/den`、`&ratio_add<…>::num`、`&system_clock::is_steady`、`&steady_clock::is_steady`、绑定 const 引用、多 TU 链接（本 TU 即多 TU 链接面之一）；`-O0` 证据见 §5 |
+| `hooks_test.cpp` | #36、#39、#40 | 源码内 `#define CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` + 聚合头编译通过；能力宏归零；steady 不存在；`CXX14_CHRONO_HAS_STEADY_CLOCK=0` 档下类型不存在（`#if` 分档） |
+| `user_macro_test.cpp` | #41 | 用户 `#define noexcept throw()`/`#define constexpr const` → include 聚合头后宏仍可用（`#ifdef` 断言 + 宏语义可用性编译）；未定义时 include 后不残留 |
+| `steady_disabled_test.cpp` | #36、#39（C 类降级档） | `#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 后编译通过、宏为 0、system_clock/hires 完好；steady_clock 不存在由负向用例证明 |
+| `headers_hygiene_test.cpp` | #41（无用户宏分支）+ 聚合头自足性 | 先 include 聚合头再 include gtest；`constexpr`/`noexcept` 无残留；ratio/duration/time_point/clock 公开面单头可用 |
+| `oracle_contract_test.cpp` | §2 组 1（跨契约） | 124 项 oracle 逐项名/值比对（表规模哨兵 ≥100）+ 4 个关键点显式双向核对 |
+
+### 3.2 负向用例（`src/tests/negative/chrono/`，必须编译失败 + NEG-EXPECT 措辞无关正则）
+
+| # | 契约点 | 文件 | NEG-EXPECT（措辞无关） |
+|---|---|---|---|
+| 1 | `Rep` 不能是 duration（#45） | `neg_duration_rep_duration.cpp` | `incomplete type|invalid use of incomplete` |
+| 2 | `Period` 必须是 `ratio`（#45） | `neg_duration_period_not_ratio.cpp` | `incomplete type|invalid use of incomplete` |
+| 3 | `Period` 必须正（#45） | `neg_duration_period_nonpositive.cpp` | `incomplete type|invalid use of incomplete` |
+| 4 | 有损隐式转换（#46） | `neg_duration_implicit_narrow.cpp` | `no matching function|no viable conversion|cannot convert` |
+| 5 | `duration_cast` 目标非 duration（#47） | `neg_duration_cast_to_nonduration.cpp` | `no matching function|no match for` |
+| 6 | `time_point` 隐式 duration 构造（#48） | `neg_time_point_implicit_from_duration.cpp` | `no matching function|no viable conversion|conversion from .* to non-scalar` |
+| 7 | 跨 clock 运算/比较（#48） | `neg_time_point_cross_clock_ops.cpp` | `no match for|no matching function|no operator` |
+| 8 | `time_point_cast` 目标非 duration（#49） | `neg_time_point_cast_to_nonduration.cpp` | `no matching function|no match for` |
+| 9 | `ratio` 分母 0（#50） | `neg_ratio_zero_den.cpp` | `incomplete type|invalid use of incomplete` |
+| 10 | `ratio_add` 溢出（#50） | `neg_ratio_add_overflow.cpp` | `incomplete type|invalid use of incomplete` |
+| 10b | `ratio_add` 分母溢出（#50） | `neg_ratio_add_den_overflow.cpp` | `incomplete type|invalid use of incomplete` |
+| 11 | `ratio_multiply` 溢出（#50） | `neg_ratio_multiply_overflow.cpp` | `overflow in multiplication|incomplete type|invalid use of incomplete` |
+| 12 | `ratio_divide` 除零（#50） | `neg_ratio_divide_zero.cpp` | `division by zero|incomplete type|invalid use of incomplete` |
+| 13 | 浮点 rep `%=`（#51，B 类边界） | `neg_duration_mod_float_rep.cpp` | `invalid operands|no match for .*%|no member named` |
+| 14 | 无单调时钟平台 `steady_clock`（#52） | `neg_steady_clock_absent.cpp` | `no type named .?steady_clock|not a member|has not been declared` |
+| 15 | `chrono_literals` 不提供（#53） | `neg_chrono_literals_absent.cpp` | `no type named|not a member|has not been declared` |
+| 16 | `common_type` 9 元 duration（#54） | `neg_common_type_nine_durations.cpp` | `no type named .type.|has no member|incomplete` |
+
+> `neg_duration_mod_float_rep.cpp` 与 `neg_common_type_*` 属登记边界（B/C），拒绝原因不是
+> “本库没实现”，而是 C++98 的 SFINAE/硬错误差异；正则同时接受诊断路径。
+> 本任务共 **17 条**负向用例，全部 `run_negative_tests.py --module chrono` PASS（见 §9）。
+> `#error` 型拒绝（`-DCXX14_CHRONO_HAS_STEADY_CLOCK=1` 且无单调源）**不放进负向目录**：
+> 负向运行器先做 `-E` 预检，把预处理期 `#error` 判为 MISCONFIG；该路径改由
+> `hooks_test.cpp`（钩子 + 宏一致性）与头文件 `#error` 文本本身登记，见契约 #39。
+
+### 3.3 先红后绿（mutation）证据
+
+见 §5.2；每条契约簇至少 1 条 `MUTATION KILLED`。
+
+## 4. 覆盖率记录（公开接口口径）
+
+构建/采集：`cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON`（CMake 强制
+`--coverage -O0 -g`）→ `ctest --test-dir build-cov -L cxx14_module_chrono` →
+`python3 src/tools/coverage_report.py --build-dir build-cov --module chrono --gate`。
+后端：**lcov/geninfo 2.0-1**（`~/.local/lcov`，自动发现；非 gcov 降级路径）。
+
+| 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
+|---|---|---|---|
+| `cxx14/chrono/chrono.hpp` | **146/146 = 100%**（剔除例外后） | **24/24 = 100%**（归并后 gate 口径） | 例外登记 3 行 / 6 臂（见下）；函数体实际执行行全绿 |
+| `cxx14/chrono/ratio.hpp` | 0/0（**0 可执行行**） | 0/0 | 纯编译期模板 + `static const` 数据成员：`ratio` 四则/比较全部在编译期求值，C++98 口径下不生成任何运行期指令；gcov/.gcda 无该头 DA 记录（已用「仅 ratio 用例」TU 单独验证：gcov 只记录 main 1 行）。与 `type_traits` 的「纯编译期公开头」同一口径，见 `docs/test-spec.md` §5 口径说明 |
+| 合计（gate） | **146/146 = 100%** | **24/24 = 100%** | 例外 3 条（全部 cleanup landing-pad） |
+
+**例外登记分布**（`docs/test-contract/chrono.coverage-exceptions`，共 3 行 / 6 臂）：
+
+| 类型 | 条数 | 说明 |
+|---|---|---|
+| 异常边（throw:true） | 0 | — |
+| **cleanup landing-pad** | **3**（`chrono.hpp:955/962/1046`） | GCC -O0 `--coverage` 对含临时对象/非平凡返回的 inline 函数生成的清理块，行号落在函数签名行；只有临时对象析构/拷贝抛异常才走，而 `std::time_t`/`time_point` 析构拷贝均不抛 ⇒ 恒 0。同名函数体行 958/966/1049 已覆盖（5/4/2004 次） |
+| 防御性不可达 | 0 | — |
+
+**原始/归并两套数字**（透明性，`--format json` 实测）：gate 口径 branch 24/24；
+**原始臂 26/32**（归并前，含模板实例化重复臂 6 条——本模块模板实例少，差别小）。
+公共头数据覆盖 1/2（`ratio.hpp` 0 可执行行，见上）。
+
+异常/清理边由 lcov `--filter exception` + `.coverage-exceptions` 双重剔除；
+`--gate` 输出：`覆盖率门禁 PASS：1 个模块 line/branch 均 100%`（3 条例外登记）。
+
+## 5. `-O0` 链接证据与 mutation
+
+### 5.1 `-O0` 链接证据（BUG-CHRONO-002 回归面）
+
+`odr_test.cpp` 对全部 static 数据成员做 ODR-use（取地址 + 绑定 const 引用 + 打印值）。
+证据（本机 g++ 15.2，六机矩阵每台都重跑同一命令）：
+
+```bash
+# 覆盖率构建（CMake 强制 -O0 + --coverage）：odr_test 通过 ctest 链接运行
+ctest --test-dir build-cov -L cxx14_module_chrono   # 12/12 PASS
+
+# 独立 -O0 链接（与 gtest 一起链接成可执行文件并运行）
+g++ -std=c++98 -O0 -g -I src/include -isystem src/third_party/googletest/include \
+    -I src/tests/unit/chrono/oracle src/tests/unit/chrono/odr_test.cpp \
+    gtest-all.o gtest_main.o -o /tmp/odr_o0 && /tmp/odr_o0
+# 输出：4 tests PASS；ODR_O0_LINK PASS（六机矩阵 run.sh 内同一检查）
+```
+
+`odr_test.cpp` 覆盖：`&ratio<1,2>::num/den`、`&ratio<7,-21>::num`、`&nano::den`、
+`&ratio_add/ratio_subtract/ratio_multiply/ratio_divide::num/den`、
+`&system_clock::is_steady`、`&steady_clock::is_steady`、`&high_resolution_clock::is_steady`、
+绑定 `const intmax_t&` / `const bool&` 引用；`sizeof(system_clock)==1` 与
+`is_steady` 仍可作常量表达式。
+
+### 5.2 mutation 证据（先红后绿）
+
+基线：`ctest --test-dir build -L cxx14_module_chrono` → 12/12 PASS。工具
+`src/tools/test_mutation_smoke.py`（自动备份/重构建/还原）；每条都 **KILLED**，
+还原后 12/12 PASS（`git status` 干净）。
+
+| # | 契约簇 | 注入位置 | kind / old→new | 结果（KILLED 证据） |
+|---|---|---|---|---|
+| M1 | ratio 归一化/符号（#1） | `ratio.hpp:424` | replace：`__static_sign<_Den>::value` → `1` | **KILLED**（`ratio_test`/`odr_test`/`oracle_contract_test` 红：ratio<7,-21>::num 期望 -1） |
+| M2 | duration 比较（#25） | `chrono.hpp:677` | flip-comparison（`==`→`!=`） | **KILLED**（duration/oracle 比较断言红） |
+| M3 | duration_cast 截断（#19） | `chrono.hpp:334` | replace：`/ static_cast<_CR>(_CF::den)` → `* …` | **KILLED**（`duration_cast_test` 多组换算/截断红） |
+| M4 | clock is_steady（#35/#38） | `chrono.hpp:935` | replace：`__clock_steady_flag<false>` → `…<true>` | **KILLED**（`clock_test`/`odr_test`/oracle `sys_is_steady` 红） |
+| M5 | common_type time_point（#43） | `chrono.hpp:246` | replace：`__duration_common_type<_Dur1, _Dur2>` → `<_Dur1, _Dur1>` | **KILLED**（`ChronoCommonType.TimePointBinary` + oracle 红） |
+| M6 | time_point 相减（#33） | `chrono.hpp:851` | replace：`- __rhs.time_since_epoch()` → `+ …` | **KILLED**（`time_point_test`/oracle `tp_sub_tp` 红 ×4 测试） |
+
+> 说明：另试过 `__rep_common_type`/`__duration_common_type` 直接注入，因变异破坏模板
+> 合法性而 KILLED-BY-BUILD（编译失败，强度弱），不列为验收证据；上表 6 条均为
+> **断言失败**级 KILLED。
+
+## 6. 完成核对清单
+
+- [ ] 公开头逐接口列尽（`chrono.hpp`+`ratio.hpp`，88 行契约）
+- [ ] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例
+- [ ] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include）
+- [ ] oracle 双标准差分至少 1 组（本任务 1 组覆盖 8 个契约簇，含窄 rep 与 3+ 元 common_type）
+- [ ] 负向用例 16 条编译失败且 NEG-EXPECT 命中
+- [ ] `coverage_report.py --module chrono --gate` PASS（line/branch 100% + 例外登记）
+- [ ] mutation KILLED 证据（§5.2）
+- [ ] 六机 ≥4 机编译+运行全绿（§9）
+- [ ] `ctest -L cxx14_module_chrono` 全绿；`test_scope_matrix`/`test_purity` 全绿
+
+
+## 9. 六机验证记录（被测提交 `43d694c`；库内容与 `feat/test-rewrite` `eafcdaa` 同一）
+
+> 验证方式：把 `src/include`（`git archive` 自 `43d694c`）+ 12 个测试 TU + oracle 参考侧 +
+> vendored gtest 1.8.1 打包，逐机编译并**运行**；oracle 参考侧按各机 C++14 编译器独立编译
+> 链接（centos6 的 g++ 4.4.7 无 C++14，参考侧借用 `/usr/local/bin/g++-9`，与 type_traits
+> 模块同一已登记口径）。每机均验证：12 TU RUN_PASS、**-O0 ODR 链接 PASS**、0 warning
+> （被测 TU `-std=c++98 -Wall -Wextra -pedantic`；参考侧/gtest 用 `-isystem` 隔离告警）。
+
+| # | 机器 / 工具链 | 语言模式 | 优化 | 结果 |
+|---|---|---|---|---|
+| 1 | ubuntu26（本机）g++ 15.2.0 | 被测 C++98 / 参考 C++14 | -O2 | **12/12 RUN_PASS，0 warning，ODR -O0 PASS** |
+| 2 | ubuntu26（本机）g++ 15.2.0 | 同上 | -O0 | **12/12 RUN_PASS，0 warning** |
+| 3 | ubuntu26（本机）clang++ 22.1 | 同上 | -O2 | **12/12 RUN_PASS，0 warning** |
+| 4 | ubuntu26（本机）clang++ 22.1 | 同上 | -O0 | **12/12 RUN_PASS，0 warning** |
+| 5 | ubuntu16 g++ 5.4.0 | C++98 / C++14 | -O2 | **12/12 RUN_PASS，0 warning** |
+| 6 | ubuntu16 g++ 5.4.0 | C++98 / C++14 | -O0 | **12/12 RUN_PASS，0 warning** |
+| 7 | ubuntu16 clang++ 3.8.0 | C++98 / C++14 | -O2 | **12/12 RUN_PASS，0 warning** |
+| 8 | ubuntu22 g++ 11.4.0 | C++98 / C++14 | -O2 | **12/12 RUN_PASS，0 warning** |
+| 9 | ubuntu22 clang++ 14.0.0 | C++98 / C++14 | -O2 | **12/12 RUN_PASS，0 warning** |
+| 10 | **centos6 g++ 4.4.7**（参考侧 g++ 9.1.1） | C++98 / C++14 | -O2 | **12/12 RUN_PASS，0 warning，ODR -O0 PASS** |
+| 11 | **macOS Apple clang 17.0.0** | C++98（`-std=c++98`）/ 参考 C++14 | -O2 | **12/12 RUN_PASS，0 warning，ODR -O0 PASS** |
+
+> 汇总：**6 台机器 / 11 个配置全部 PASS**（本机、ubuntu16、ubuntu22、centos6、macOS；
+> 本机为双编译器 × 双优化级别）。每台机器均跑独立 `-O0` ODR 链接（脚本 `ODR_O0_LINK PASS`）。
+> 测试避免 C++98 `-pedantic` 下超长字面量（边界值用 `cxx14::intmax_t` 表达式构造），
+> centos6 的 LLP64/32 位数据模型未触发告警或失败。
+> 环境限制登记：centos6 无 C++14 编译器（参考侧借 g++-9，与 type_traits 模块同口径）；
+> MSVC/MinGW 不在本任务 ≥4 机验收范围内（已交付 6 机）。

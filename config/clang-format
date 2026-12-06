@@ -1,0 +1,52 @@
+---
+# =============================================================================
+# cxx14_on_cxx98 排版规范 —— C++ 标准库（GCC / libstdc++）风格
+#
+# 由 cxx-standardize 调用（config/standardize.toml 的 clang_format_config 指向本文件）。
+# 基准：clang-format 内置 GNU 风格（GCC/libstdc++ 源码所用风格），按本项目习惯微调：
+#   * 2 空格缩进、不用 tab（UseTab: Never；TabWidth 8 仅用于折算旧 tab）
+#   * 函数/类/结构体/命名空间大括号起新行（libstdc++ 原文风格），控制语句同行
+#   * 返回类型单独起行（GNU/libstdc++ 的成员函数声明风格）
+#   * 行宽 80（与 third_party 中 GCC 6.4 参考源一致，便于逐行对照）
+#   * 指针/引用符号右贴类型（const value_type &__x）
+#   * 不重排、不合并 include（include 顺序在本项目有语义）
+#   * 函数调用/定义括号前不加空格（SpaceBeforeParens: ControlStatements）
+#   * 二元运算符换行置于行首（GNU 风格）
+# =============================================================================
+Language: Cpp
+Standard: c++03
+BasedOnStyle: GNU
+
+IndentWidth: 2
+TabWidth: 8
+UseTab: Never
+ColumnLimit: 80
+SpaceBeforeParens: ControlStatements
+SpaceAfterCStyleCast: false
+PointerAlignment: Right
+ReferenceAlignment: Right
+DerivePointerAlignment: false
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BreakTemplateDeclarations: Yes
+BreakBeforeBinaryOperators: All
+BreakConstructorInitializers: BeforeColon
+BinPackArguments: false
+BinPackParameters: false
+SortIncludes: Never
+IncludeBlocks: Preserve
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AccessModifierOffset: -2
+ContinuationIndentWidth: 2
+ConstructorInitializerIndentWidth: 2
+MaxEmptyLinesToKeep: 1
+InsertNewlineAtEOF: true
+KeepEmptyLinesAtEOF: false
+ReflowComments: true
+FixNamespaceComments: false
+IndentCaseLabels: false
+NamespaceIndentation: None
+RemoveParentheses: Leave
+SeparateDefinitionBlocks: Leave

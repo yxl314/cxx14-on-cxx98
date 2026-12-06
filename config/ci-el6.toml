@@ -1,0 +1,39 @@
+# =============================================================================
+# cxx-ci 的 el6 适配配置（可选，本机/Windows 不需要）
+#
+# 背景：el6（CentOS 6.10）只有 cmake 3.6.1（cmake3），既不认识 `-S/-B`
+# （CMake 3.13+ 才有），也低于本项目 `cmake_minimum_required(VERSION 3.16)`，
+# 因此不能用 CMake 构建系统。el6 现在有 /usr/local/bin/python3.11，可以跑
+# cxx_tools（1.0.0，honor 上游 63f07f4；本地 clone /home/wpx/cxx_tools-latest）；
+# 这里用 cxx-ci 的 `[build] mode = "command"` 把项目自带的
+# `src/tools/el6_ci.py`（等价 ctest 全量门禁：自测 + negative/layout/port_audit
+# + std_deps + GCC 原生测试集）接进统一入口，得到 PASS/FAIL 与耗时。
+#
+# 测试布局：测试已迁到 src/tests/unit、src/tests/integration（含 composite）与
+# src/tests/negative；el6 自测的发现口径由 src/tools/el6_ci.py 决定，迁移后需与
+# 该脚本的测试发现同步（el6 无 CMake，不经过 CMake/CTest 的自动发现）。
+#
+# 用法（在 el6 的仓库根执行，CXX 选择编译器）：
+#   export PYTHONPATH=/tmp/cxx14-toolsmith/cxx_tools/src   # el6 上 cxx_tools 的部署路径，按实际调整
+#   CXX=g++                    python3.11 -m cxx_tools.ci -c config/ci-el6.toml
+#   CXX=/usr/local/bin/g++-9   python3.11 -m cxx_tools.ci -c config/ci-el6.toml
+# =============================================================================
+name = "cxx14_on_cxx98-el6"
+jobs = 4
+build_dir = "build/ci-el6"
+
+[project]
+# 配置文件位于 config/，项目根为其上一级。
+root = ".."
+
+[build]
+mode = "command"
+# 字符串命令交给 shell 执行；CXX 从环境读取（默认系统 g++ 4.4.7）。
+command = "python3.11 src/tools/el6_ci.py --repo . --cxx ${CXX:-g++} --jobs 4"
+
+[output]
+dir = "ci-logs"
+
+[test]
+# 测试由 el6_ci.py 在自定义构建命令里完成（等价 ctest 门禁），不重复配置测试阶段。
+framework = "none"

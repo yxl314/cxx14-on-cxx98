@@ -1,0 +1,213 @@
+# error 模块测试契约（`<cxx14/error/error.hpp>`）
+
+> 任务：task-50（Phase 0 测试重写，error 模块）；分支 `feat/test-error`。
+> 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)。
+> 覆盖率例外登记：[`error.coverage-exceptions`](error.coverage-exceptions)（14 条）。
+
+## 0. 模块概览
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `error`（聚合头 `#include <cxx14/error/error.hpp>`） |
+| 公开头文件 | `src/include/cxx14/error/` 共 3 个：`error.hpp`（聚合，无实现代码）、`exception.hpp`、`system_error.hpp`（不含 `detail/` 私有实现） |
+| 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[depr.exception]`（C++11/17 废弃项） |
+| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `src/third_party/gcc-6.4/`） |
+| 测试目录 | `src/tests/unit/error/`（4 个 TU + 2 组 oracle）、`src/tests/negative/error/`（12 条） |
+| 负责任务 | task-50 / 分支 `feat/test-error`（独立 worktree `wt-test-error`） |
+| 完成状态 | 已完成（2026-12-03）：覆盖率门禁 PASS；`test_purity`/`test_scope_matrix` PASS；负向 12/12 PASS；mutation 3/3 KILLED；**1 条已登记新缺陷的红色回归用例**（BUG-ERROR-009，见 §7） |
+
+构建/验证命令（均在本 worktree 内，独立构建目录 `build-cov`）：
+
+```bash
+cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-cov -j2
+ctest --test-dir build-cov -L cxx14_module_error
+python3 src/tools/coverage_report.py --build-dir build-cov --module error --gate
+python3 src/tools/run_negative_tests.py --repo src
+python3 src/tools/test_purity.py --repo src
+python3 src/tools/test_scope_matrix.py --repo src --gate
+```
+
+## 1. 接口契约表
+
+> A = 语义等价；B = 有边界近似（边界已测）；C = C++98 不可诚实模拟（显式不提供，负向证明）；D = 标准已废弃/移除（不提供，负向证明）。
+> 「测试用例」列的文件均在 `src/tests/unit/error/`；负向文件在 `src/tests/negative/error/`。
+
+| # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `cxx14::exception`（using `::std::exception`） | A | `[exception]` | 标准异常基类，`what()` | 直接 using 宿主类型，不重复定义 | `what() noexcept` | O(1) | `error_exception_ptr_test.cpp: RethrowPreservesDynamicType`（catch `std::exception` 派生） | `[x]` |
+| 2 | `cxx14::bad_exception`（using） | A | `[bad.exception]` 18.8.2 | 标准 `bad_exception` 类型 | 直接 using | `what() noexcept` | O(1) | 聚合头可用性：`error_smoke_test.cpp: AggregationHeaderWorks`；oracle 差分覆盖异常类型传播 | `[x]` |
+| 3 | `cxx14::terminate_handler` / `cxx14::set_terminate` / `cxx14::terminate`（using） | A | `[exception]` 18.8.1 | 设置/取得 terminate 处理器；调用处理器 | 直接 using 宿主 `::std::`；无 `get_terminate`（C 类，见 #23） | — | O(1) | `error_nested_test.cpp: RethrowNestedWithoutNestedTerminates`、`RethrowIfNestedEmptyBaseTerminates`（set_terminate + exit code 死测试） | `[x]` |
+| 4 | `cxx14::exception_ptr`（类整体：ABI 委托壳） | B | `[exception_ptr]` 18.8.5 | 持有/传递/重抛任意异常的不透明指针；空值语义 | **B 边界**：所有操作经 `detail/platform` 分派到宿主 ABI（Itanium：宿主 libstdc++ CXXABI_1.3.3 入口；MSVC：vcruntime `__ExceptionPtr*`）；不支持 ABI 的后端（`CXX14_ABI_ITANIUM_EH_AVAILABLE==0 && CXX14_ABI_MSVC_EH_AVAILABLE==0`）整族不提供 | 所有成员 `throw()` | O(1) | `error_exception_ptr_test.cpp`（12 用例）+ oracle 组 1 | `[x]` |
+| 5 | `exception_ptr::exception_ptr()` / 拷贝构造 / 拷贝赋值 / 析构 | A | 18.8.5 | 默认=空；拷贝=同一异常对象；析构释放引用 | ABI 引用计数在 detail 层 | `throw()` | O(1) | `DefaultIsNullAndSafeBool`、`CopySemantics`、`MultipleOwnersSurvive` | `[x]` |
+| 6 | `exception_ptr(const cxx14::tag<exception_ptr>&)` / `operator=(const tag&)` | B | —（扩展） | C++14 `exception_ptr(exception_ptr&&)` 语义的 C++98 载体：把源搬空 | **B 边界**：std API 无此重载；C++98 用 `cxx14::move(p)` 调用（`tag<T>` 载体） | `throw()` | O(1) | `TagMoveEmptiesSource`（源变空、目标保留值） | `[x]` |
+| 7 | `exception_ptr(__safe_bool)` / `operator __safe_bool` / `operator!` | B | 18.8.5（`operator bool`） | C++11 `explicit operator bool` → C++98 安全 bool；空=假 | **B 边界**：`bool b = p;`/`p == 0` 可编译（安全 bool 允许隐式转 bool），与 C++14 explicit 语义有差异；`__safe_bool` 为公开 typedef | `throw()` | O(1) | `DefaultIsNullAndSafeBool`、`ConstructFromZeroIsNull`、`SafeBoolDummyCallableThroughPointer` | `[x]` |
+| 8 | `exception_ptr::swap` / `cxx14::__exception_ptr::swap`（ADL 自由函数） | A | 18.8.5 | 交换两个指针（含非空↔非空） | 自由 swap 在 `cxx14::__exception_ptr`，经 ADL 可见 | `throw()` | O(1) | `SwapKeepsIdentity`（空/非空、非空/非空身份保持） | `[x]` |
+| 9 | `operator==` / `operator!=`（exception_ptr） | A | 18.8.5 | 比较是否指向**同一异常对象** | — | `throw()` | O(1) | oracle 组 1：`ep_make_copy_equal`/`ep_distinct_ne`；`CopySemantics` | `[x]` |
+| 10 | `exception_ptr::CXX14_EXCEPTION_TYPE_CXA()` | B | —（扩展；对应 libstdc++ 私有 `__cxa_exception_type`） | 返回动态类型 `const std::type_info*`；空指针→null | **B 边界**：std C++14 无公开等价物；GNU 宿主委托 `_ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv`；MSVC 研究回退返回 null（`detail/platform/abi/msvc.hpp` 文档化） | `throw()` | O(1) | `MakeExceptionPtrAndType`（类型名==`typeid(int).name()`；空→null） | `[x]` |
+| 11 | `cxx14::current_exception()` | A | 18.8.5 | catch 内捕获当前异常；无/foreign→空 | 宿主 ABI 委托（B 类整体见 #4）；重抛后 catch 外必须为空（BUG-error-006 回归） | `throw()` | O(1) | oracle 组 1：`ep_current_outside_null`/`ep_caught_current_equal`/`ep_current_after_rethrow_nonnull`；`CurrentExceptionInsideCatch` | `[x]` |
+| 12 | `cxx14::rethrow_exception(exception_ptr)` | A | 18.8.5 | 重抛所指异常，保留动态类型；空指针→terminate | 末尾防御性 abort 不可达（见 §4 例外登记） | `[[noreturn]]` | O(1) | oracle 组 1：`ep_rethrow_value`/`ep_rethrow_custom_value`；`RethrowPreservesDynamicType` | `[x]` |
+| 13 | `cxx14::make_exception_ptr<_Ex>(_Ex)` | A | 18.8.5 | 以副本构造 exception_ptr（不抛） | 实参/内部拷贝抛异常时由内部 catch 包装（非强保证细节由 ABI 处理）；空实参类型必须可拷贝 | `throw()` | O(1) | oracle 组 1：`ep_make_nonnull`；`MakeExceptionPtrAndType`、`MakeExceptionPtrSwallowsThrowCopyIntoPtr` | `[x]` |
+| 14 | `cxx14::nested_exception`（类：默认构造捕获 `current_exception`；拷贝/赋值；`virtual ~nested_exception() throw()`；`rethrow_nested()`；`nested_ptr()`） | A | `[except.nested]` 18.8.6 | 默认构造（catch 内）捕获当前异常；`rethrow_nested` 重抛内层，无内层→terminate；`nested_ptr` 返回指针 | BUG-error-003 修复点：`_Nested_exception` 显式 `~_Nested_exception() throw()` | ctor/assign `throw()`；`rethrow_nested` 不返回 | O(1) | `error_nested_test.cpp`（15 用例）+ oracle 组 1 的嵌套用例 | `[x]` |
+| 15 | `cxx14::throw_with_nested<_Tp>(const _Tp&)` | A | 18.8.6/8 | 类类型（非 nested 派生）→抛「同时派生自 T 与 nested_exception」的对象；非类类型 / 已派生 nested → 原样 `throw` | BUG-error-004：非类类型不得实例化 `public int`；BUG-error-003：用户声明析构（无 throw 规范）的类型可包装；**B 边界（继承 type_traits 文档化边界）**：私有派生自 `nested_exception` 的类型会触发 `is_base_of` 私有基类硬错误（type_traits 已文档化边界，非本模块新增） | `[[noreturn]]` | O(1) | `ThrowWithNestedNonClassThrowsValue`、`ThrowWithNestedWrapsClassType`、`ThrowWithNestedUserDeclaredDestructor`、`ThrowWithNestedDerivedThrowsAsIs`；oracle 组 1 `ep_nested_capture_nonnull` | `[x]` |
+| 16 | `cxx14::rethrow_if_nested(const _Ex&)` | A | 18.8.6/9 | 若动态类型派生 `nested_exception` 且可转换→`rethrow_nested()`；否则无效果 | BUG-error-005：非多态/非类类型走 `const void*` 空实现（SFINAE 守卫）；私有派生类型同 #15 的 type_traits 边界 | — | O(1) | `RethrowIfNestedNonPolymorphicHasNoEffect`、`RethrowIfNestedNonClassHasNoEffect`、`RethrowIfNestedPolymorphicNonNestedHasNoEffect`、`RethrowIfNestedRethrowsCaptured`、`RethrowIfNestedThroughBaseReference`、`RethrowIfNestedEmptyBaseTerminates` | `[x]` |
+| 17 | `cxx14::errc`（`struct errc { enum _enum {...}; }` + 78 个 errno 常量） | B | `[syserr.errc]` 19.5.2 | `errc::xxx` 与对应 `errno` 常量同值（条件编译项保留） | **B 边界**：C++98 无 scoped enum，`errc` 是 struct；`errc::xxx` 拼写与 std 一致，但 `errc` 类型自身不可构造/不可作枚举用（负向 `neg_error_errc_scoped_type.cpp`） | — | — | oracle 组 2 的 78 条 `errc_*`（逐项对 errno 宏）+ `TraitsAndCustomEnumConversion`；负向 1 条 | `[x]` |
+| 18 | `cxx14::is_error_code_enum<T>` / `is_error_condition_enum<T>`（含 `is_error_condition_enum<errc::_enum>` 特化） | A | `[syserr.errcat]` / `[syserr.syserr]` | 默认 false；用户可特化；errc 仅 condition 侧为 true | C++14 的 `std::is_error_*_enum` 是 `true_type/false_type` 派生，本库等价实现 | — | — | `TraitsAndCustomEnumConversion`（int/errc/自定义枚举四组合） | `[x]` |
+| 19 | `cxx14::error_category`（类：默认 `throw()` 构造、`virtual ~error_category() throw()`、纯虚 `name()`/`message(int)`、虚 `default_error_condition`/`equivalent(int,cond)`/`equivalent(code,int)`、`operator` `</==/!=`、私有拷贝） | A | `[syserr.errcat]` 19.5.3 | 错误类别抽象基类；默认实现：`default_error_condition(i)=error_condition(i,*this)`；`equivalent(i,c)=default_error_condition(i)==c`；`equivalent(code,i)=*this==code.category() && code.value()==i`；比较按对象地址 | 拷贝构造/赋值私有（`= delete` 的 C++98 等价）；`operator<` 用指针序（标准 unspecified，与宿主实现一致） | 虚函数按条款：`default_error_condition`/`equivalent` `noexcept`；`name()` `noexcept`；`message()` 可抛 | O(1) | `CategoryIdentityAndComparison`、`CategoryBaseVirtualDefaults`、`CategoryOverridesDispatched`；负向 2 条（拷贝/抽象） | `[x]` |
+| 20 | `cxx14::generic_category()` / `system_category()` | A | `[syserr.errcat.objects]` 19.5.3.5 | 返回静态单例引用：`"generic"`（errno 文本）；`"system"`（系统错误）；system 的 `default_error_condition` 映射到 generic（`errno`→`errc`） | **B 边界**：`message()` 文本由宿主 `strerror`（MSG 文本跨平台/版本实现定义；MSVC 用 `strerror_s`，BUG-error-008）；oracle 对 message 只做非空/自洽断言，不跨侧比对文本 | `throw()`（message 除外的虚函数） | O(1) | oracle 组 2：`cat_*`/`code_message_*`/`system_default_condition_generic`；`MessageTextAndStreamOperator` | `[x]` |
+| 21 | `cxx14::make_error_code(errc::_enum)` / `cxx14::make_error_condition(errc::_enum)` | A | `[syserr.errcode.nonmembers]` / `[syserr.errcondition.nonmembers]` | `errc` 枚举 → generic category 的 code/condition（值=枚举值） | — | `throw()` | O(1) | oracle 组 2：`make_code_errc_*`/`make_cond_errc_*`；`TraitsAndCustomEnumConversion` | `[x]` |
+| 22 | `cxx14::error_code`（类：默认=0/system；`(int,const error_category&)`；模板枚举构造（`enable_if<is_error_code_enum>`）；`assign`/`clear`/`operator=(enum)`；`value`/`category`/`default_error_condition`/`message`；安全 bool） | A | `[syserr.errcode]` 19.5.5 | 错误码 = 值 + 类别；`clear()` 归零并置 system；`message()` 委托类别；安全 bool（`value!=0`） | 模板枚举转换只接受 `is_error_code_enum` 为 true 的枚举（负向 `neg_error_code_from_errc.cpp`）；`errc`/`error_condition`→`error_code` 无转换（负向 2 条）；安全 bool B 边界见 #7 同款 | `throw()` 除 `message()` | O(1) 除 message（类别定义） | oracle 组 2：`code_default_*`/`code_clear`/`code_assign`/`code_message_*`/`code_eq_code_*`；`SafeBoolBoundaries`、`ComparisonBranchCoverage` | `[x]` |
+| 23 | `cxx14::error_condition`（类：默认=0/generic；`(int,const error_category&)`；模板枚举构造（`enable_if<is_error_condition_enum>`）；`assign`/`clear`/`operator=(enum)`；`value`/`category`/`message`；安全 bool） | A | `[syserr.errcondition]` 19.5.6 | 可移植错误条件 = 值 + 类别；默认 generic；`clear()` 归零并置 generic | 同 #22 的约束方向；`errc` 直接 `error_condition ec = errc::x` 合法（`is_error_condition_enum` 特化） | 同 #22 | O(1) 除 message | oracle 组 2：`cond_default_*`/`cond_clear`/`cond_assign`/`cond_eq_cond_*`；`SafeBoolBoundaries`、`ComparisonBranchCoverage` | `[x]` |
+| 24 | 非成员比较 `operator==/!=/`：code↔code、code↔condition、condition↔code、condition↔condition | A | `[syserr.comparison]` 19.5.7 | code↔condition 等价：两侧类别的 `equivalent` 任一为真；同类别比较 = 类别相同且值相同；`operator<` 先类别后值 | **已知偏差见 §7 BUG-ERROR-009**（`system_category().equivalent(code,int)` 多一个操作数 → generic code 被误判与 system condition 等价；该偏差已用红色回归用例锁定，未混入 oracle 差分） | `throw()` | O(1) | oracle 组 2：`code_eq_cond_*`/`cond_eq_code_*`/`code_order_*`/`cond_lt_*`；`ComparisonBranchCoverage`、`KnownBugSystemCategoryEquivalentCode`（红） | `[x]` |
+| 25 | `operator<<(std::basic_ostream&, const error_code&)` | A | `[syserr.errcode.nonmembers]` | 输出 `category().name() + ':' + value` | — | 可抛（ostream 状态） | O(1) | oracle 组 2：`code_stream_matches`；`MessageTextAndStreamOperator` | `[x]` |
+| 26 | `cxx14::system_error`（类：`system_error(error_code=error_code())`；`(error_code,const string&)`；`(error_code,const char*)`；`(int,const error_category&,const string&)`；`(int,const error_category&,const char*)`；`(int,const error_category&)`；`virtual ~system_error() throw()`；`code()`；`what()`） | A | `[syserr.syserr]` 19.5.8 | 异常携带 `error_code`；`what()` = 类别 message，带 what 参数时为 `what + ": " + message`；可被 `std::runtime_error` 捕获 | BUG-error-007 修复：`-fno-exceptions` 下 `__throw_system_error` 退化为 abort（B 类，见 §8）；what 文本依赖 message（B 边界见 #20） | 构造可抛（string 分配）；`what()` `noexcept` | O(1) 除 message | oracle 组 2：`system_error_what_*`/`system_error_int_ctor_what`/`system_error_code_accessor`/`system_error_caught_as_runtime_error`；`SystemErrorConstructors`（6 构造 + 基类删除） | `[x]` |
+| 27 | `cxx14::__throw_system_error(int)` + `using detail::error::__throw_runtime_error/__throw_invalid_argument/__throw_out_of_range/__throw_logic_error` | A | `[except.throw]` / `[syserr]` 附属 | 抛出对应标准异常（`system_error`/`runtime_error`/`invalid_argument`/`out_of_range`/`logic_error`），`-fno-exceptions` 时退化 abort | B 类平台/编译开关边界见 §8；`__throw_*` 是跨模块共享助手（owner=error，经聚合头导出） | `[[noreturn]]` | O(1) | `ThrowHelpers`（逐类型 catch 验证） | `[x]` |
+| 28 | `cxx14::uncaught_exception()` | D | `[depr.exception]`（C++17 废弃/C++20 移除） | 不提供、不转发（库内部直接调 `::std::uncaught_exception`） | — | — | — | 负向 `neg_exception_uncaught_exception.cpp`（NEG-EXPECT `is not a member of|has not been declared`） | `[x]` |
+| 29 | `cxx14::unexpected` / `unexpected_handler` / `set_unexpected` | D | `[depr.exception]`（C++11 废弃/C++17 移除） | 不提供 | — | — | — | 负向 `neg_exception_unexpected.cpp`、`neg_exception_set_unexpected.cpp` | `[x]` |
+| 30 | `cxx14::copy_exception` | D | `[depr.exception]`（由 `make_exception_ptr` 取代） | 不提供 | — | — | — | 负向 `neg_exception_copy_exception.cpp` | `[x]` |
+| 31 | `cxx14::get_terminate()` | C | `[exception]` 18.8.1（C++11 新增） | 不提供：C++98 的 `set_terminate` 返回值即可实现常规用例，`get_terminate` 无 C++98 宿主等价物（GCC 6.4 的 C++14 分支 `using` 名单同样没有它） | — | — | — | 负向 `neg_exception_get_terminate.cpp` | `[x]` |
+| 32 | `hash<error_code>` 特化 | C | `[unord.hash]`/`[syserr]`（C++11 新增，System_error 模块内承诺） | 不提供：C++11 `std::hash<error_code>` 特化跳过（`system_error.hpp` 头注释口径）；`cxx14::hash` 对 error_code 无特化，实例化会因无可用转换而编译失败 | — | — | — | 负向 `neg_hash_error_code.cpp`（`invalid .*static_cast|static_cast.*size_t`） | `[x]` |
+| 33 | 聚合头 `error.hpp` 自足性（两个细头 + `detail/error/throw_helpers.hpp`） | A | —（模块组织） | 只包含聚合头即可使用全部公开面；无宏/ODR 哨兵 | 聚合头本身不计覆盖率分母 | — | — | `error_smoke_test.cpp: AggregationHeaderWorks` | `[x]` |
+
+## 2. oracle 双标准差分清单
+
+| 组 | 被测契约 | 用例表（`oracle/*.hpp`） | 参考侧（`oracle/*_stdref.cpp`，C++14 `std::`） | 被测侧 TU（C++98 `cxx14::`） | 已知差异清单 |
+|---|---|---|---|---|---|
+| 1 | `exception_ptr`/`current_exception`/`rethrow_exception`/`make_exception_ptr`/`nested_exception` 关键语义 | `oracle/error_exception_ptr_cases.hpp`（`ERR_EP_CASE`） | `oracle/error_exception_ptr_stdref.cpp`（13 用例） | `error_exception_ptr_test.cpp: MatchesStdOracle` | 无（13/13 逐项一致；异常对象身份、空值、类型保留、嵌套捕获均由两侧独立求值） |
+| 2 | `errc` 78 项映射 + `error_category`/`error_code`/`error_condition`/`system_error` 语义 | `oracle/error_system_error_cases.hpp`（`ERR_SE_CASE`） | `oracle/error_system_error_stdref.cpp`（134 用例：78 errc + 56 其它） | `error_system_error_test.cpp: MatchesStdOracle` | 无（134/134 逐项一致）。**注意**：`system_category().equivalent(generic code, i)` 的已知偏差（BUG-ERROR-009）**不在** oracle 表内，由独立红色回归用例 `KnownBugSystemCategoryEquivalentCode` 锁定（见 §7） |
+
+## 3. 负向测试清单（C/D 类与被禁止用法）
+
+| # | 契约点 | 用例文件（`src/tests/negative/error/`） | NEG-EXPECT（措辞无关正则） | 期望 |
+|---|---|---|---|---|
+| 1 | `uncaught_exception` 不提供（D） | `neg_exception_uncaught_exception.cpp` | `is not a member of|has not been declared` | 编译失败 |
+| 2 | `unexpected_handler` 不提供（D） | `neg_exception_unexpected.cpp` | 同上 | 编译失败 |
+| 3 | `set_unexpected` 不提供（D） | `neg_exception_set_unexpected.cpp` | 同上 | 编译失败 |
+| 4 | `copy_exception` 不提供（D） | `neg_exception_copy_exception.cpp` | 同上 | 编译失败 |
+| 5 | `get_terminate` 不提供（C） | `neg_exception_get_terminate.cpp` | 同上 | 编译失败 |
+| 6 | `hash<error_code>` 特化不提供（C） | `neg_hash_error_code.cpp` | `invalid .*static_cast|static_cast.*size_t|no matching` | 编译失败 |
+| 7 | condition→code 无隐式转换（A 约束） | `neg_error_condition_to_code.cpp` | `conversion from|no matching constructor|cannot convert` | 编译失败 |
+| 8 | code→condition 无隐式转换（A 约束） | `neg_error_code_to_condition.cpp` | 同上 | 编译失败 |
+| 9 | `errc` 枚举不能构造 `error_code`（A 约束） | `neg_error_code_from_errc.cpp` | 同上 | 编译失败 |
+| 10 | `error_category` 不可拷贝（A 约束） | `neg_error_category_copy.cpp` | `is private|within this context|cannot be copied` | 编译失败 |
+| 11 | `error_category` 抽象不可实例化（A 约束） | `neg_error_category_abstract.cpp` | `abstract type|cannot declare variable` | 编译失败 |
+| 12 | `errc` 是 struct 模拟、非枚举类型（B 边界） | `neg_error_errc_scoped_type.cpp` | `conversion from|non-scalar type|cannot convert` | 编译失败 |
+
+运行结果：`python3 src/tools/run_negative_tests.py --repo src` → `总计 12 项：PASS 12`。
+
+## 4. 覆盖率记录（公开接口口径）
+
+口径：`src/include/cxx14/error/**`（排除 `detail/` 与伞头）；lcov 2.x 后端，工具自动过滤 `throw:true` 异常边并对 `docs/test-contract/error.coverage-exceptions` 登记的 14 条结构性不可达行做 line/branch 分母剔除。
+
+| 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
+|---|---|---|---|
+| `cxx14/error/error.hpp` | 0 可执行行（纯 include 聚合头；不从分母产生数据） | — | 聚合头契约由 `error_smoke_test.cpp` 覆盖 |
+| `cxx14/error/exception.hpp` | 剔除后 100% | 剔除后 100% | 例外登记 4 条：防御性 abort/terminate 2 行 + cleanup landing-pad 2 行 |
+| `cxx14/error/system_error.hpp` | 剔除后 100% | 剔除后 100% | 例外登记 10 条：cleanup landing-pad 9 行 + 静态单例 guard 异常路径 1 行 |
+| **合计** | **218/218 = 100%** | **76/76 = 100%** | 例外登记 14 条（逐条见 `error.coverage-exceptions`） |
+
+两套数字（按 lead 要求：剔除前 / 剔除后）：
+
+| 口径 | line | branch | 说明 |
+|---|---|---|---|
+| 剔除前（仅工具自动过滤异常边） | 228/232 = **98.3%** | 96/114 = **84.2%** | 未覆盖 4 行 + 18 分支全部属于结构性不可达（见分布） |
+| 剔除后（含 14 条例外登记） | **218/218 = 100%** | **76/76 = 100%** | 例外登记：line 分母 -14，branch 分母 -38（含同行真实分支的登记说明见下） |
+
+结构性不可达分布（原始 lcov BRDA 150 条口径）：
+
+| 类别 | 数量 | 处理 |
+|---|---|---|
+| 异常边（`throw:true`，lcov `e*` block） | **40 条**（占原始 150 条 BRDA 的 26.7%） | 工具自动过滤，不计入分母（不写 exception 文件） |
+| gcov cleanup landing-pad 分支 | **11 行**（其中 4 行同时有真实分支被测试覆盖，因工具是行级粒度一并剔除，真实分支已在 gtest 中断言） | `error.coverage-exceptions` 登记 |
+| 防御性不可达代码 | **2 行**（`rethrow_exception` 末尾 abort、`throw_with_nested` 末尾 terminate） | `error.coverage-exceptions` 登记 |
+| 静态单例初始化 guard 异常路径 | **1 行**（`system_category()` 的 static guard；ctor `throw()` 不可能抛） | `error.coverage-exceptions` 登记 |
+
+> 说明：`error.hpp` 在「头文件有数据 2/3」的提示里显示“无覆盖率数据”，因为它是纯 include 聚合头、本身没有可执行行——不是未覆盖。
+
+实际输出：
+
+```text
+$ python3 src/tools/coverage_report.py --build-dir build-cov --module error --gate
+  例外登记：.../docs/test-contract/error.coverage-exceptions（14 条，已从分母剔除）
+  error          100.0%    218/218     100.0%      76/76
+覆盖率门禁 PASS：1 个模块 line/branch 均 100%
+```
+
+## 5. 先红后绿（mutation）证据
+
+工具：`src/tools/test_mutation_smoke.py`（基线构建+全绿检查 → 注入 → 重建+运行，期望测试 FAIL → 自动还原）。
+因本模块已登记新缺陷 BUG-ERROR-009 的红色回归用例，变异证据运行时用环境变量 `GTEST_FILTER="-ErrorSystemError.KnownBugSystemCategoryEquivalentCode"` 把该用例排除，保证 baseline 全绿与“变异是否被杀”信号干净（不修改提交的测试文件、不使用 DISABLED_/SKIP）。
+
+| # | 契约点 | 注入位置（头文件:行） | 注入内容（kind/old→new） | 结果 | 备注 |
+|---|---|---|---|---|---|
+| 1 | 78 项 `errc` 映射 | `src/include/cxx14/error/system_error.hpp:107` | `replace: EINVAL → EDOM`（`invalid_argument` 映射） | **MUTATION KILLED**：`ErrorSystemError.ComparisonBranchCoverage`、`ErrorSystemError.MatchesStdOracle` FAIL | 还原 OK（git status 干净） |
+| 2 | `error_code` 相等语义 | `system_error.hpp:409` | `flip-comparison: == → !=`（`__lhs.value() == __rhs.value()`） | **MUTATION KILLED**：`ComparisonBranchCoverage`、`MatchesStdOracle` FAIL | 还原 OK |
+| 3 | `exception_ptr` 不等语义 | `exception.hpp:279` | `flip-comparison: == → !=`（`return !(__lhs == __rhs);`） | **MUTATION KILLED**：oracle 组 1/oracle 组 2 相关 TU FAIL（2/4 目标失败） | 还原 OK |
+
+命令模板（实际执行时附 `GTEST_FILTER=...`）：
+
+```bash
+python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module error \
+  --file include/cxx14/error/system_error.hpp --line 107 --kind replace --old EINVAL --new EDOM
+# -> MUTATION KILLED（测试失败，证明断言有效）；restore: OK
+```
+
+## 6. 完成核对清单
+
+- [x] 公开头文件逐个列尽（exception.hpp 24 行 / system_error.hpp 10 行 / error.hpp 聚合行，共 33 行无遗漏 A/B/C/D）
+- [x] A 类全部等价验证；B 类边界与已知差异已登记并测试；C/D 类有负向用例（5 条 D/C + 7 条 A/B 约束）
+- [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；`test_purity.py` PASS）
+- [x] oracle 双标准差分 2 组（13 + 134 用例），已知差异双向核对（BUG-ERROR-009 独立红色回归，不混入 oracle）
+- [x] `tests/negative/error/` 12 条，NEG-EXPECT 措辞无关（`run_negative_tests.py` 12/12 PASS）
+- [x] `coverage_report.py --module error --gate` PASS（line 218/218、branch 76/76，100%）
+- [x] 3 条 mutation KILLED 证据（§5），头文件均还原（`git status` 无残留）
+- [x] `ctest -L cxx14_module_error`：4 个目标，3 绿 + 1 红（**故意**：BUG-ERROR-009 回归用例，见 §7）；`test_scope_matrix --gate` PASS
+- [x] 报告：`reports/test-rewrite-error.md`；新缺陷登记：`reports/test-found-bugs.md`（BUG-ERROR-009）
+
+## 7. 已知缺陷与边界（本模块测试暴露）
+
+### BUG-ERROR-009（新发现，已登记 `reports/test-found-bugs.md`，红色回归用例）
+
+- **位置**：`src/include/cxx14/error/system_error.hpp:551-556`，`_System_error_category::equivalent(const error_code&, int)`：
+  ```cpp
+  return default_error_condition(__i) == __code
+    || error_category::equivalent(__code, __i);
+  ```
+- **标准/参考语义**：C++14 `[syserr.errcat.virtuals]/8` 的默认实现为
+  `*this == code.category() && code.value() == condition`；GCC 6.4 参考源
+  `src/third_party/gcc-6.4/src/system_error.cc` 中 `system_error_category`
+  **不重写** `equivalent`。因此
+  `system_category().equivalent(error_code(ENOENT, generic_category()), ENOENT)`
+  必须为 **false**。
+- **实际**：cxx14 返回 **true**（多出的 `default_error_condition` 操作数把
+  generic-category 的 code 误判为 system 等价），导致
+  `error_code(ENOENT, generic_category()) == error_condition(ENOENT, system_category())`
+  为 true（std C++14 为 false）。
+- **复现**：`error_system_error_test.cpp: ErrorSystemError.KnownBugSystemCategoryEquivalentCode`（红）。
+- **影响**：低（system-category condition 在业务代码中罕见）；但文档承诺 syserr A 类语义等价，应修正（删除多余操作数或与基类一致）。
+- **处理**：按团队规范测试保持红色；修复后该用例应转绿。
+
+### 其它已文档化边界（非本模块缺陷）
+
+1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 `is_base_of` 对「私有/歧义基类」是**已文档化硬错误边界**（实现注释见 `src/include/cxx14/type_traits/type_traits.hpp` 的 `is_base_of`「已知局限」；契约边界见 `type_traits.md` §7 #4）。`is_convertible` 自第四轮 A-R4-TRAITS-001 起对同一形态改为**假阳性优先、绝不硬错误**（有内建精确、无内建判真；契约 `type_traits.md` §2.2 #3/#4）。本模块继承该边界，不重复登记。
+2. **`errc` 的 scoped-enum 模拟**：见 #17，负向 #12 锁定。
+3. **安全 bool**：见 #7/#22，`bool b = ec;` 可编译属 B 类边界（C++98 无 explicit operator bool）。
+4. **`message()` 文本**：宿主 `strerror` 实现定义（Linux glibc / MSVC `strerror_s` 的文本表不同），oracle 只做非空/自洽断言。
+5. **`exception_ptr` 扩展**：`tag` 移动、`CXX14_EXCEPTION_TYPE_CXA`、`__safe_bool` 构造均为 B 类扩展（#6/#7/#10）。
+
+## 8. `-fno-exceptions` 降级证据（B 类编译开关边界）
+
+`docs/cxx14兼容说明.md:50` 承诺：`-fno-exceptions` 下 `<cxx14/error/error.hpp>` 可编译，`error_code`/`error_condition`/`system_error` 等不抛路径可用；`__throw_*` 助手退化为 `abort()`（BUG-ERROR-007 修复）；`exception_ptr`/`nested_exception` 族不提供。
+
+实测（Linux x86_64, GCC 15.2, `-std=c++98 -fno-exceptions`）：
+
+```text
+$ g++ -std=c++98 -fno-exceptions -I src/include -Wall -Wextra /tmp/noexc_err.cpp -o /tmp/noexc_err
+# 编译 rc=0（零告警）
+$ /tmp/noexc_err
+# 运行 rc=0（error_code/error_condition/system_error 构造 + value/code/what 全可用）
+$ g++ -std=c++98 -fno-exceptions -I src/include -fsyntax-only /tmp/noexc_ep.cpp
+# error: 'exception_ptr' is not a member of 'cxx14'   ← 承诺的“不提供”边界
+```
+
+> 本证据是手工编译取证（临时 TU 在 `/tmp`，不是交付物）；Phase 0 的 CTest 骨架没有 `-fno-exceptions` 变体目标，故未提交为 ctest 用例（见 `docs/test-spec.md` §5「平台/编译开关用条件编译 + 注释说明」纪律）。

@@ -1,0 +1,9 @@
+# tuple 模块覆盖率例外登记（docs/test-spec.md §5.1 / §5.3）
+# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# 共 4 条，全部是 call-site EH 边/跨实例化正常边残臂。
+
+## tuple/tuple.hpp
+cxx14/tuple/tuple.hpp:587  call-site EH 边（逐元素 2 元构造：_Inherited/_Base 构造调用可抛异常）（-O0 重基线行号重映射，原登记行 530）
+cxx14/tuple/tuple.hpp:1396  call-site EH 边/跨实例化正常边残臂（2 元转发构造 _Inherited 初始化调用；抛异常实例化 TU 中正常边 0，§5.3 臂并集口径）
+cxx14/tuple/tuple.hpp:1869  call-site EH 边（__tuple_compare::__eq 的 get/operator== 调用可抛异常）（-O0 重基线行号重映射，原登记行 1806）
+cxx14/tuple/tuple.hpp:1876  call-site EH 边（__tuple_compare::__less 的 get/operator< 调用可抛异常；&& 短路块）（-O0 重基线行号重映射，原登记行 1813）
