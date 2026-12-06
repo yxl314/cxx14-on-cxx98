@@ -44,8 +44,14 @@ struct has_nested_type
   template <typename _Up>
   static char (&_S_test(...))[2];
 
+  // 类内 static const bool 在 gtest 断言里会被 odr-use，必须补类外定义
+  // （-O0 下缺定义会链接失败）；也不能换成 enum：g++ 4.4.7 下
+  // gtest 的 explicit AssertionResult(bool) 不接受匿名枚举隐式转换。
   static const bool value = sizeof(_S_test<_Tp>(0)) == 1;
 };
+
+template <typename _Tp>
+const bool has_nested_type<_Tp>::value;
 
 struct SampleClass
 {
