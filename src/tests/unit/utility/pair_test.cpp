@@ -464,13 +464,20 @@ TEST(UtilityPair, TraitsConstraints)
 
 	/* 可拷贝/可赋值：正常 pair 为真 */
 	EXPECT_TRUE((cxx14::is_copy_constructible<PII>::value));
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+	/* is_default_constructible 的精度分档（A-R5-TT-010 修复后实测更新）：
+	 *   - 精确档（__is_constructible 内建，CXX14_TT_CONSTRUCTIBLE：GCC10+/Clang/MSVC）；
+	 *   - GCC 5+ 表达式 SFINAE 近似档（CXX14_TT_CONSTRUCT_EXPR_SFINAE）；
+	 *   - GCC 4.8/4.9 的「new X 默认初始化」探针档
+	 *     （CXX14_TT_DEFAULT_CONSTRUCT_PROBE，A-R5-TT-010 新增）；
+	 *   以上三档实测 pair<int,int> 均判 1（与 std C++14 一致）。
+	 *   - 旧近似档（g++4.4.7 / clang3.4 / clang3.8，无任何探针）：仍是文档化
+	 *     假阴性 0（type_traits.hpp 近似原语注释 / 契约 type_traits §2.2 B 类边界；
+	 *     task-140/task-161 centos6 实测）。 */
+#if defined(CXX14_TT_CONSTRUCTIBLE) \
+	|| defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) \
+	|| defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
 	EXPECT_TRUE((cxx14::is_default_constructible<PII>::value));
 #else
-	/* 无 __is_constructible 内建的近似档（GCC 4.4/5.4 等，task-137 ubuntu16 实测）：
-	 * default_constructible_approx 对“用户提供非平凡默认构造的非 POD 类”是文档化
-	 * 假阴性（type_traits.hpp 近似原语注释 / 契约 type_traits §2.2 B 类边界）；
-	 * pair<int,int> 正是该形态 → 近似判 0。近似档按登记口径断言，现代档仍判 1。 */
 	EXPECT_FALSE((cxx14::is_default_constructible<PII>::value));
 #endif
 	/* static_cast<bool>：is_assignable 部分特化继承的探针值是匿名 enum（b56fa35），
@@ -482,25 +489,22 @@ TEST(UtilityPair, TraitsConstraints)
 
 	/* 元素不可拷贝 / const 元素不可赋值（std C++14 _PCC 约束语义）。
 	   近似档精度随编译器而变（契约 type_traits §2.2 B 类边界）：
-	     - GCC 4.4（无 __is_constructible/__is_assignable、也无同型源表达式 SFINAE）
-	       → 假阳性 true（task-140 centos6 实测）；
-	     - GCC 5.4（有表达式 SFINAE/引用探针）→ false（task-137 ubuntu16 实测）。 */
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+	     - 有 __is_constructible 内建（精确档）或 GCC 5+ 的表达式 SFINAE 近似档
+	       → false（g++5.4 / GCC10+ / Clang 实测）；
+	     - 无内建也无表达式 SFINAE 的旧近似档（g++4.4.7、g++4.8.5、clang3.4/3.8）
+	       → 假阳性 true（矩阵实测；原分档只写了 GCC<5，clang3.4/3.8 与 g++4.8
+	       同样落入该档，本轮按能力宏统一）。 */
+#if defined(CXX14_TT_CONSTRUCTIBLE) || defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
 	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));
 	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PII &>::value));
 	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PCI &>::value));
-#elif defined(__GNUC__) && !defined(__clang__) && (__GNUC__ < 5)
-	/* GCC 4.4 近似档登记假阳性（type_traits §2.2；task-140 centos6 实测） */
+#else
+	/* 旧近似档登记假阳性（type_traits §2.2；centos6/centos7/ubuntu16 矩阵实测） */
 	EXPECT_TRUE((cxx14::is_copy_constructible<PNC>::value));
 	EXPECT_TRUE(static_cast<bool>(
 	    (cxx14::is_assignable<PCI &, const PII &>::value)));
 	EXPECT_TRUE(static_cast<bool>(
 	    (cxx14::is_assignable<PCI &, const PCI &>::value)));
-#else
-	/* g++5.4 近似档：保持 false（task-137 ubuntu16 实测） */
-	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));
-	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PII &>::value));
-	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PCI &>::value));
 #endif
 
 	/* 显式转换元素：转换构造不可隐式（explicit 分支） */
@@ -521,8 +525,18 @@ TEST(UtilityPair, TraitsConstraints)
 	{
 		const int std_no_def_ctor = ut_pair_std_no_def_default_ctor();
 		EXPECT_TRUE(std_no_def_ctor == 0 || std_no_def_ctor == 1);
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) \
+	|| defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
+		/* GCC 4.8+ 近似档（本轮 A-R5-TT-010 探针生效）：pair<NoDef,int> 判 1，
+		   与契约登记的「cxx14 侧 = 1、std 侧 0/1（随参考侧 libstdc++ LWG2510
+		   前后）」一致（g++4.8.5 / g++5.4 矩阵实测）。 */
+		EXPECT_EQ(1, (int)(cxx14::is_default_constructible<cxx14::pair<NoDef, int> >::value))
+		    << "GCC 4.8+ 近似档：cxx14 侧为契约登记差异值 1";
+#else
+		/* 旧近似档（g++4.4.7 / clang3.4 / clang3.8）：登记假阴性 0（与修复前一致）。 */
 		EXPECT_EQ(0, (int)(cxx14::is_default_constructible<cxx14::pair<NoDef, int> >::value))
-		    << "近似档 cxx14 侧为登记假阴性（type_traits §2.2）";
+		    << "旧近似档 cxx14 侧为登记假阴性（type_traits §2.2）";
+#endif
 	}
 #endif
 }

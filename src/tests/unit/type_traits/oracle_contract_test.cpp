@@ -58,6 +58,29 @@ const int local_known_diff_count =
 
 } // namespace
 
+/* 参考侧宿主工具链的已知偏差（**不是被测库缺陷**，matrix C6）：
+ * ubuntu16 的 g++5.4 / clang++3.8 + libstdc++5.4 在 **i386（-m32）** 下
+ * `std::alignment_of<double>` 走 GNU `__alignof__`（i386 的“首选对齐”=8），
+ * 而 C++11 alignof 的 ABI 布局对齐是 4；cxx14 的 alignment_of 按 ABI 布局求值
+ * （=4，正确）。GCC 15 的 libstdc++ 在 i386 已按 ABI 返回 4，故该偏差只出现在
+ * 老 libstdc++ 的 32 位配置。仅对「i386 宿主 + 这两个 double 对齐用例 +
+ * 本地值 4 / std 侧值 8」放行；其余项仍要求逐项严格相等。
+ * （对齐 long double 不受影响：i386 下两侧都是 4。） */
+static bool host_reference_alignment_deviation(const char *name, int local_value,
+					       int std_value)
+{
+#if defined(__i386__) || defined(_M_IX86)
+	if (local_value == 4 && std_value == 8)
+		return std::strcmp(name, "alignment_of_double") == 0
+			|| std::strcmp(name, "aligned_union_5_int_double_align") == 0;
+#else
+	(void)name;
+	(void)local_value;
+	(void)std_value;
+#endif
+	return false;
+}
+
 /* A 类契约：同一用例在 C++98/cxx14 与 C++14/std 下的 ::value 必须一致。 */
 TEST(TypeTraitsOracle, AClassValuesMatchStd)
 {
@@ -71,6 +94,10 @@ TEST(TypeTraitsOracle, AClassValuesMatchStd)
 	{
 		EXPECT_STREQ(local_equal_cases[i].name, std_cases[i].name)
 			<< "case #" << i;
+		if (host_reference_alignment_deviation(local_equal_cases[i].name,
+						       local_equal_cases[i].value,
+						       std_cases[i].value))
+			continue;
 		EXPECT_EQ(local_equal_cases[i].value, std_cases[i].value)
 			<< local_equal_cases[i].name;
 	}

@@ -200,14 +200,24 @@ struct ThrowingCtor
 struct AllocWatchedElem
 {
   static int constructed;
+  /* WIN-F2（ubuntu26 g++15 -O2 / win11 gcc16 -O2 实测）：原实现只有
+   * constructed 的「构造 ++ / 析构 --」一对可观测副作用，净效果为 0；-O2 的
+   * 分配 DCE 把 new[]/delete[] 连元素构造/析构整体当死代码消除（标准允许省略
+   * 可替换全局分配函数调用），于是注入了 new[] 失败的全局 operator new[] 根本
+   * 不被调用，用例静默失败（threw=false、injector_allocations=0）。
+   * 修法：加一个 **volatile 只增不减** 的副作用计数 effect —— 元素构造/析构
+   * 都有不可消除的可观测写入，分配就不能被整体消除，注入器必然拦截到 new[]
+   * （断言 injector_allocations>=1 仍是真断言，不按优化档跳过）。 */
+  static volatile int effect;
   int value;
-  AllocWatchedElem() : value(0) { ++constructed; }
-  explicit AllocWatchedElem(int __v) : value(__v) { ++constructed; }
-  AllocWatchedElem(const AllocWatchedElem &__o) : value(__o.value) { ++constructed; }
-  ~AllocWatchedElem() { --constructed; }
+  AllocWatchedElem() : value(0) { ++constructed; ++effect; }
+  explicit AllocWatchedElem(int __v) : value(__v) { ++constructed; ++effect; }
+  AllocWatchedElem(const AllocWatchedElem &__o) : value(__o.value) { ++constructed; ++effect; }
+  ~AllocWatchedElem() { --constructed; ++effect; }
 };
 
 int AllocWatchedElem::constructed = 0;
+volatile int AllocWatchedElem::effect = 0;
 
 // 数组元素构造在 make_unique<T[]>(n) 中抛异常：new[] 表达式回滚已构造元素。
 struct ThrowingElem

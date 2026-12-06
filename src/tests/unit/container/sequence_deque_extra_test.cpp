@@ -299,9 +299,27 @@ TEST(SequenceDequeExtra, resize_assign_errors)
   // 契约文件登记该"标准文字 vs 参考实现"差异。
   cxx14::deque<int> e;
   const std::size_t maxn = e.max_size();
+#if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
+  /* matrix C4（ILP32 / -m32，四机 32 位组实测）：maxn ≈ 2^30 元素 → 真实请求
+     约 4GiB，Linux overcommit 下测试进程被 OOM kill（不是产品缺陷：std::deque
+     同调用同样现象）。32 位下改为请求 maxn + 4096：该值必然越过剩余容量，在
+     任何内存分配之前由 _M_new_elements_at_* 的 max_size 检查抛 length_error
+     （C++14 标准文字要求的异常，std::deque 同口径）——语义仍是“超 max_size
+     抛异常、容器保持原状”，只是不再真吃 4GiB。
+     说明：resize 超 max_size 的 bad_alloc 路径依赖真实 4GiB 分配（libstdc++ 与
+     本库都没有前置 max_size 检查，契约 #66 登记为 bad_alloc），该路径只在
+     64 位组真跑；32 位下用同族的 fill-insert 边界覆盖同一“超 max_size”语义。 */
+  const std::size_t over = maxn + 4096;
+  EXPECT_THROW(e.insert(e.begin(), over, 1), std::length_error);
+  EXPECT_TRUE(e.empty());
+  e.push_back(1);
+  EXPECT_THROW(e.insert(e.end(), over, 1), std::length_error);
+  EXPECT_EQ(1u, e.size());
+#else
   EXPECT_THROW(e.resize(maxn + 1), std::bad_alloc);
   e.push_back(1);
   EXPECT_THROW(e.insert(e.end(), maxn, 1), std::bad_alloc);
+#endif
 }
 
 // ---------------------------------------------------------------------------

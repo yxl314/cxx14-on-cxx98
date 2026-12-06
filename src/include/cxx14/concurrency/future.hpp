@@ -2041,9 +2041,22 @@ class future : public __basic_future<_Res>
   friend class promise<_Res>;
   template <typename _Signature>
   friend class packaged_task;
-  template <typename _Fn, typename _TL>
-  friend future<typename __async_result_of<_Fn, _TL>::type> async(
-      launch, const _Fn &);
+  /* 这里曾有 libstdc++ 式 friend 声明
+       template <typename _Fn, typename _TL>
+       friend future<typename __async_result_of<_Fn, _TL>::type> async(
+           launch, const _Fn &);
+     它把 async 声明成**两个模板形参**（_Fn/_TL），而真正的
+     async(launch, const _Fn&) 只有一个模板形参。C++98 没有可变参数模板，
+     照抄 C++14 的 `template<typename _Fn, typename... _Args>` friend 只能退化成
+     这个多余 _TL 的形态；两个形参的模板一旦遇到调用方写显式模板实参
+     `async<_Fn, _A0>(...)`（本头 GCC<5 分支的默认策略转发），旧 GCC
+     （4.4.7/4.8.5 实测）会把 _A0 当作 _TL 代入 friend 声明的返回类型
+     `__async_result_of<_Fn,_TL>`，实例化出不存在的
+     `__async_result_of_impl<_Fn, int>` → 硬编译错误（task-34 C1；矩阵
+     centos6/centos7 gcc 共 16 组 BUILD-FAIL 实测）。
+     本移植的 future 状态构造 `future(const __state_type&)` 是 public（见下），
+     async 实现只需该公开构造，不需要友元，故删掉此声明（友元关系不是可观测
+     行为）。 */
 
   typedef __basic_future<_Res> _Base_type;
   typedef typename _Base_type::__state_type __state_type;

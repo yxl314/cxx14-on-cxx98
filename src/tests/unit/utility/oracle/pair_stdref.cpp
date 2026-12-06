@@ -235,5 +235,17 @@ extern "C" int ut_pair_std_count(void)
 
 extern "C" int ut_pair_std_no_def_default_ctor(void)
 {
+#if defined(__clang__) && (__clang_major__ < 4)
+	/* 参考侧宿主工具链限制（不是被测库行为）：Clang 3.x 搭配 libstdc++ 5.x 时，
+	   libstdc++ 的 std::is_default_constructible 用 `decltype(_Tp())` 表达式探针
+	   实现，会实例化 std::pair 的**未约束**默认构造函数 → 在 stl_pair.h 的
+	   `first()` 处硬错误（GCC 同版本不报）。ubuntu16 的 clang3.8 + libstdc++5.4
+	   实测如此；不处理会让 pair_test 在该组 LINK-FAIL。
+	   该版本 libstdc++ 尚未应用 LWG2510（pair 默认构造未 SFINAE 约束），std 侧
+	   语义值就是 1，故按文档值返回；被测侧在近似档只做 0/1 宽容断言
+	   （严格断言只在精确档 CXX14_TT_CONSTRUCTIBLE，见 pair_test.cpp）。 */
+	return 1;
+#else
 	return std::is_default_constructible<std::pair<NoDef, int> >::value ? 1 : 0;
+#endif
 }

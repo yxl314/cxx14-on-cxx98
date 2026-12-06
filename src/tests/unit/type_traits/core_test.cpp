@@ -112,10 +112,20 @@ TEST(TypeTraitsCore, RankAndExtent)
  * ------------------------------------------------------------------------- */
 TEST(TypeTraitsCore, AlignmentOf)
 {
-	/* 测试机均为 x86/x86_64（int=4/double=8/指针=sizeof(void*)）。 */
+	/* alignment_of 的口径是 **ABI 布局对齐**（C++11 alignof 语义，实现为
+	   detail/platform/compiler/attributes.hpp 的 alignof_abi 探针结构体），
+	   不是 i386 上 GNU `__alignof__` 的“首选对齐”（i386 上 __alignof__(double)=8、
+	   ABI 布局对齐=4）。故 double 的期望值按平台分档：
+	     - i386 SysV（Linux -m32，四机 32 位组 32 组实测）：4；
+	     - x86-64 / AArch64 等 64 位宿主与 Windows x86（MSVC/MinGW，MS ABI）：8。 */
+#if defined(_WIN32) || !(defined(__i386__) || defined(_M_IX86))
+	const std::size_t double_align_expected = 8;
+#else
+	const std::size_t double_align_expected = 4;
+#endif
 	EXPECT_TRUE((cxx14::alignment_of<int>::value) == 4);
 	EXPECT_TRUE((cxx14::alignment_of<char>::value) == 1);
-	EXPECT_TRUE((cxx14::alignment_of<double>::value) == 8);
+	EXPECT_TRUE((cxx14::alignment_of<double>::value) == double_align_expected);
 	EXPECT_TRUE((cxx14::alignment_of<core_poly>::value) == (int)sizeof(void *));
 	/* ::type 身份：alignment_of<T>::type 应为 integral_constant<size_t, N>。 */
 	EXPECT_TRUE((cxx14::is_same<cxx14::alignment_of<int>::type,

@@ -1,6 +1,31 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""run_group.py —— 跨系统矩阵单组运行器（Linux/macOS/MinGW 通用，不依赖 CMake）。
+"""run_group.py —— 含「双标准 oracle 差分 + 链接 flags」补丁的矩阵运行器。
+
+【入树说明】本文件由 `run_group_matrix.py` 合入（保留原文件名与 CLI 兼容）。
+
+【补丁来源（必需说明）】
+    `tools/cross_matrix/run_group.py`（commit 04707b3，2026-12-03 14:18）早于
+    task-123（commit 12f4925，2026-12-03 22:31，`src/tools/el6_ci.py`）的
+    「oracle 双标准差分」测试布局定稿。当前测试树里：
+      * 94/268 个测试 TU 通过 `#include "xxx_cases.hpp"` 引用同模块
+        `oracle/` 目录下的共享资产 → 编译必须加 `-I <module>/oracle`；
+      * 36 个 `<name>_test.cpp` 与 `oracle/<name>_stdref.cpp` 配对，参考侧须用
+        C++14 编译并链接进被测 TU（CMake `cxx14_add_gtest_test` 口径）。
+    官方 run_group.py 缺这两步 → 不是产品缺陷，而是运行器口径过期。
+    本文件只补三件事（其余与官方逐行一致，CLI/JSON 向后兼容）：
+      ① 若有 `<module>/oracle/`，被测 TU 编译加 `-I <module>/oracle`；
+      ② 若有 `oracle/<name>_stdref.cpp`，用自动探测的 C++14 编译器编译参考侧
+         （`--stdref-cxx` 可显式指定；探测 g++-9/g++-11/.../g++/clang++，
+          先 -std=c++14 再 -std=c++1y；跨编译器链接加 -static-libstdc++，
+          与 el6_ci.py 的 task-123 口径一致）；
+      ③ 无可用 C++14 参考侧编译器时，配对用例记 `SKIP-ENV`（逐条留原因，
+         **不计 PASS**；与 CMake「无 C++14 模式则 oracle 用例不注册」等价）。
+    产品源码零改动；补丁与 sha256 见 MATRIX-LINUX-TOOLS/README.md。
+
+run_group.py 原说明
+------------------
+run_group.py —— 跨系统矩阵单组运行器（Linux/macOS/MinGW 通用，不依赖 CMake）。
 
 用途
     在目标机上用指定编译器/架构/优化级别编译并运行 src/tests/unit|integration
@@ -66,6 +91,36 @@ OPT_FLAGS = {
 TIMEOUT_CC = 300
 TIMEOUT_RUN = 180
 
+# [MATRIX-ORACLE-PATCH] C++14 参考侧编译器候选：(命令, 标准旗标)。
+STDREF_CANDIDATES = [
+    ("g++-9", "-std=c++14"),
+    ("/usr/local/bin/g++-9", "-std=c++14"),
+    ("g++-11", "-std=c++14"),
+    ("g++-12", "-std=c++14"),
+    ("g++-14", "-std=c++14"),
+    ("g++-15", "-std=c++14"),
+    ("g++", "-std=c++14"),
+    ("clang++", "-std=c++14"),
+    ("g++", "-std=c++1y"),
+    ("clang++", "-std=c++1y"),
+]
+# [MATRIX-ORACLE-PATCH] 探测：C++14 语言特性（泛型 lambda）+ 常用库设施，
+# 必须能按本组链接模式（同编译器 / 跨编译器 + -static-libstdc++）链接并运行。
+PROBE_SRC = """#include <tuple>
+#include <vector>
+#include <memory>
+#include <algorithm>
+int main()
+{
+    auto f = [](auto x) { return x + 1; };
+    std::tuple<int> t(f(0));
+    std::vector<int> v(2, std::get<0>(t));
+    std::unique_ptr<int> p(new int(v[0]));
+    std::sort(v.begin(), v.end());
+    return *p == 1 ? 0 : 1;
+}
+"""
+
 
 def _ts():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -126,8 +181,99 @@ def _paths(repo):
     return inc, gtest_dir, gtest_inc
 
 
-def build_plan(repo, outdir, cxx, flags, link_extra):
+# ---- [MATRIX-ORACLE-PATCH] oracle 双标准差分支持（task-123 口径） ----
+def _oracle_dir_for(test_path):
+    """测试同模块 oracle/ 资产目录（存在则须加入被测 TU include 路径）。"""
+    d = os.path.join(os.path.dirname(test_path), "oracle")
+    return d if os.path.isdir(d) else None
+
+
+def _stdref_for(test_path):
+    """oracle/<name>_stdref.cpp 配对（与 CMake cxx14_add_gtest_test 约定一致）。"""
+    tdir = os.path.dirname(test_path)
+    base = os.path.basename(test_path)[:-len("_test.cpp")]
+    cand = os.path.join(tdir, "oracle", base + "_stdref.cpp")
+    return cand if os.path.isfile(cand) else None
+
+
+def _same_cc(a, b):
+    """判断两个编译器命令是否实际指向同一可执行文件（真实路径比较）。
+
+    只按字符串比较会把 g++ 与 g++-15（同一 15.2 编译器）误判为不同编译器，
+    从而多插 -static-libstdc++；本函数用 which+realpath 消歧。
+    """
+    if a == b:
+        return True
+    pa = a if os.path.isabs(a) else shutil.which(a)
+    pb = b if os.path.isabs(b) else shutil.which(b)
+    if not pa or not pb:
+        return False
+    try:
+        return os.path.realpath(pa) == os.path.realpath(pb)
+    except OSError:
+        return False
+
+
+def detect_stdref(cxx, extra, explicit, outdir):
+    """探测可用 C++14 参考侧编译器；返回 (cmd, flag) 或 (None, None)。
+
+    除 C++14 语言/库能力外，还实测本组链接模式：参考侧编译器与主编译器相同
+    时不加旗标；不同时加 -static-libstdc++（el6_ci.py 同法，保证 centos6 老
+    libstdc++ 与新参考侧 ABI 不混用）。探测失败即视为本组无参考侧能力。
+    """
+    candidates = []
+    if explicit:
+        candidates.append((explicit, "-std=c++14"))
+        candidates.append((explicit, "-std=c++1y"))
+    # 优先用本组主编译器自己的 C++14 模式（同编译器链接最稳），再退回工具链集合
+    candidates.append((cxx, "-std=c++14"))
+    candidates.append((cxx, "-std=c++1y"))
+    candidates.extend(STDREF_CANDIDATES)
+    seen = set()
+    uniq = []
+    for cand, flag in candidates:
+        if (cand, flag) not in seen:
+            seen.add((cand, flag))
+            uniq.append((cand, flag))
+    candidates = uniq
+    probe_dir = os.path.join(outdir, "_probe")
+    if not os.path.isdir(probe_dir):
+        os.makedirs(probe_dir)
+    src = os.path.join(probe_dir, "cxx14_probe.cpp")
+    with open(src, "w") as fp:
+        fp.write(PROBE_SRC)
+    tried = []
+    for cand, flag in candidates:
+        static = [] if _same_cc(cand, cxx) else ["-static-libstdc++"]
+        binp = os.path.join(probe_dir, "probe.bin")
+        cmd = [cand, flag] + extra + [src, "-o", binp] + static
+        rc, out = _run(cmd, probe_dir, TIMEOUT_CC)
+        if rc != 0:
+            last = out.strip().splitlines()[-1][:140] if out.strip() else ""
+            tried.append("%s %s（compile/link rc=%d：%s）"
+                         % (cand, flag, rc, last))
+            continue
+        rc, out = _run([binp], probe_dir, TIMEOUT_RUN)
+        if rc != 0:
+            tried.append("%s %s（probe run rc=%d）" % (cand, flag, rc))
+            continue
+        print("STDREF: 选用 %s %s（主编译器 %s，static=%s）"
+              % (cand, flag, cxx, bool(static)))
+        for t in tried:
+            print("STDREF: 跳过候选 %s" % t)
+        return cand, flag
+    print("STDREF: 本组无可用 C++14 参考侧编译器（主编译器 %s）；"
+          "oracle 配对用例将记 SKIP-ENV 并在 JSON 留原因" % cxx)
+    for t in tried:
+        print("STDREF: 候选不可用 %s" % t)
+    return None, None
+# ---- [MATRIX-ORACLE-PATCH] 结束 ----
+
+
+def build_plan(repo, outdir, cxx, flags, link_extra, stdref_cxx=None,
+               stdref_flag=None, extra=None):
     """返回 (deps, tests)：每项含完整命令，供执行与 --dry-run/失败复现共用。"""
+    extra = extra or []
     inc, gtest_dir, gtest_inc = _paths(repo)
     deps = [
         ([cxx] + flags + ["-I", inc, "-c",
@@ -148,16 +294,45 @@ def build_plan(repo, outdir, cxx, flags, link_extra):
         name = rel.replace(os.sep, "_")[:-4]
         obj = os.path.join(outdir, name + ".o")
         exe = os.path.join(outdir, name + (".exe" if os.name == "nt" else ""))
-        cc_cmd = ([cxx] + flags + ["-I", inc, "-isystem", gtest_inc,
-                                   "-c", path, "-o", obj])
-        link_cmd = ([cxx] + flags + link_extra + ["-pthread", obj,
-                    os.path.join(outdir, "libs.o"),
-                    os.path.join(outdir, "gtest-all.o"),
-                    os.path.join(outdir, "gtest_main.o"),
-                    "-o", exe])
+        # [MATRIX-ORACLE-PATCH] ① oracle/ 共享资产加入被测 TU include 路径
+        oracle_dir = _oracle_dir_for(path)
+        tinc = ["-I", oracle_dir] if oracle_dir else []
+        cc_cmd = ([cxx] + flags + ["-I", inc] + tinc +
+                  ["-isystem", gtest_inc, "-c", path, "-o", obj])
+        # [MATRIX-ORACLE-PATCH] ② 配对 oracle 参考侧：C++14 编译 + 混合链接
+        stdref = _stdref_for(path)
+        stdref_obj = None
+        stdref_cmd = None
+        skip_reason = None
+        if stdref is not None:
+            if stdref_cxx:
+                stdref_obj = os.path.join(outdir, name + "_stdref.o")
+                # 参考侧须与本组同一位宽（-m32 等），故用 extra
+                stdref_cmd = ([stdref_cxx, stdref_flag, "-O2", "-Wall",
+                               "-Wextra", "-pedantic"] + extra +
+                              ["-I", os.path.dirname(stdref), "-c", stdref,
+                               "-o", stdref_obj])
+            else:
+                skip_reason = ("本组无可用 C++14 参考侧编译器，oracle 配对用例"
+                               "未执行（stdref=%s）" % os.path.basename(stdref))
+        link_cxx = stdref_cxx if stdref_obj else cxx
+        # 注意：链接命令必须带上本组 flags（含 -m32 等位宽旗标），否则 32 位组会
+        # 把 32 位目标文件交给默认 64 位链接器 → "File in wrong format"
+        # （官方 run_group.py 的 [cxx] + flags + link_extra 即此口径）。
+        link_cmd = [link_cxx] + flags
+        if not _same_cc(link_cxx, cxx):
+            link_cmd.append("-static-libstdc++")
+        link_cmd += link_extra + ["-pthread", obj]
+        if stdref_obj:
+            link_cmd.append(stdref_obj)
+        link_cmd += [os.path.join(outdir, "libs.o"),
+                     os.path.join(outdir, "gtest-all.o"),
+                     os.path.join(outdir, "gtest_main.o"),
+                     "-o", exe]
         tests.append({"path": path, "name": name, "obj": obj, "exe": exe,
-                      "cc": cc_cmd, "link": link_cmd,
-                      "run": [exe]})
+                      "cc": cc_cmd, "link": link_cmd, "run": [exe],
+                      "stdref": stdref, "stdref_obj": stdref_obj,
+                      "stdref_cmd": stdref_cmd, "skip_reason": skip_reason})
     return deps, tests
 
 
@@ -202,6 +377,13 @@ def main():
     ap.add_argument("--json", default="", help="可选：写 JSON 结果")
     ap.add_argument("--fail-log", default="",
                     help="可选：失败用例与复现命令写入该固定路径")
+    # [MATRIX-ORACLE-PATCH] oracle 参考侧口径（新增可选参数，默认自动探测；
+    # 不传时行为与官方 run_group.py 完全向后兼容）
+    ap.add_argument("--stdref-cxx", default="",
+                    help="oracle C++14 参考侧编译器（默认自动探测 g++-9/"
+                         "g++-11/g++-14/g++-15/g++/clang++）")
+    ap.add_argument("--no-stdref", action="store_true",
+                    help="禁用 oracle 参考侧（配对用例记 SKIP-ENV）")
     ap.add_argument("--dry-run", action="store_true",
                     help="只打印将执行的编译/链接/运行命令（不调用编译器），"
                          "用于验证脚本自身与矩阵配置")
@@ -234,7 +416,21 @@ def main():
     else:
         print("DRY-RUN: 不创建/不清理构建目录，不调用编译器")
 
-    deps, tests = build_plan(repo, outdir, cxx, flags, link_extra)
+    # [MATRIX-ORACLE-PATCH] 探测本组可用的 C++14 参考侧编译器（dry-run 不实测）
+    stdref_cxx = None
+    stdref_flag = None
+    if not args.no_stdref:
+        if args.dry_run:
+            stdref_cxx = args.stdref_cxx or "g++-9"
+            stdref_flag = "-std=c++14"
+            print("DRY-RUN: stdref 编译器假定为 %s %s（不实测）"
+                  % (stdref_cxx, stdref_flag))
+        else:
+            stdref_cxx, stdref_flag = detect_stdref(cxx, extra,
+                                                    args.stdref_cxx, outdir)
+
+    deps, tests = build_plan(repo, outdir, cxx, flags, link_extra,
+                             stdref_cxx, stdref_flag, extra)
     if args.dry_run:
         print("DRY-RUN: deps=%d tests=%d outdir=%s" %
               (len(deps), len(tests), outdir))
@@ -242,11 +438,16 @@ def main():
             print("  [dep] %s :: %s" % (dl, _shell_join(cmd)))
         for t in tests:
             print("  [cc]  %s :: %s" % (t["name"], _shell_join(t["cc"])))
+            if t["stdref_cmd"]:
+                print("  [stdref] %s :: %s"
+                      % (t["name"], _shell_join(t["stdref_cmd"])))
             print("  [link] %s :: %s" % (t["name"], _shell_join(t["link"])))
             print("  [run] %s :: %s" % (t["name"], " ".join(t["run"])))
         res = {"label": label, "host": host, "opt": args.opt, "cxx": cxx,
                "flags": flags, "link_flags": link_extra, "dry_run": True,
-               "tests": len(tests), "started_at": started, "serial": True}
+               "tests": len(tests), "started_at": started, "serial": True,
+               "stdref_cxx": stdref_cxx, "stdref_flag": stdref_flag,
+               "oracle_pairs": len([t for t in tests if t["stdref"]])}
         if args.json:
             with open(args.json, "w") as fp:
                 json.dump(res, fp, indent=1)
@@ -288,43 +489,84 @@ def main():
             compile_results = list(pool.map(
                 lambda tt: _run(tt["cc"], repo, TIMEOUT_CC), tests))
     results = []
+    skip_reasons = {}
     for idx, t in enumerate(tests):
-        if compile_results is not None:
-            rc, out = compile_results[idx]
-        else:
-            rc, out = _run(t["cc"], repo, TIMEOUT_CC)
-        warn_lines = [ln for ln in out.splitlines()
-                      if "warning:" in ln or "error:" in ln]
-        warn_sample = [ln.strip() for ln in warn_lines if "warning:" in ln][:2]
-        if rc != 0:
-            status, detail = "BUILD-FAIL", out[:1500]
-            failures.append({"name": t["name"], "status": status,
-                             "repro": _shell_join(t["cc"]), "detail": detail})
-        else:
-            link_cmd = list(t["link"])
-            rc, out = _run(link_cmd, repo, TIMEOUT_CC)
-            if rc != 0 and ("__atomic" in out or "libatomic" in out):
-                # 老 clang（如 3.8/3.4）对 __atomic_* 内建需要显式 -latomic
-                link_cmd = link_cmd + ["-latomic"]
-                rc, out2 = _run(link_cmd, repo, TIMEOUT_CC)
-                out = out + "\n[retry with -latomic]\n" + out2
-            if rc != 0:
-                status, detail = "LINK-FAIL", out[:1500]
+        status = None
+        detail = ""
+        out = ""
+        warn_lines = []
+        # [MATRIX-ORACLE-PATCH] ② 先编译 C++14 参考侧；本组无参考侧编译器则 SKIP-ENV
+        if t["stdref"] is not None:
+            if t["stdref_cmd"] is None:
+                status = "SKIP-ENV"
+                detail = t["skip_reason"]
+                skip_reasons[t["name"]] = t["skip_reason"]
                 failures.append({"name": t["name"], "status": status,
-                                 "repro": _shell_join(link_cmd),
                                  "detail": detail})
             else:
-                rc, out = _run(t["run"], repo, TIMEOUT_RUN)
-                status = "PASS" if rc == 0 else "RUN-FAIL"
-                detail = "" if rc == 0 else out[-1500:]
+                rc, out = _run(t["stdref_cmd"], repo, TIMEOUT_CC)
+                warn_lines = [ln for ln in out.splitlines()
+                              if "warning:" in ln or "error:" in ln]
                 if rc != 0:
+                    # [MATRIX-ORACLE-PATCH] 参考侧编不过 = 本机 C++14 编译器/标准库
+                    # 与测试资产不兼容（非产品缺陷）→ SKIP-ENV 并附首条错误，
+                    # 不计 PASS。由 lead 裁决口径（ubuntu16 g++5.4 的 2 例即此类）。
+                    first_err = ""
+                    for ln in out.splitlines():
+                        if "error:" in ln:
+                            first_err = ln.strip()[:200]
+                            break
+                    status = "SKIP-ENV"
+                    detail = ("stdref 参考侧编译失败（测试资产/标准库兼容性，"
+                              "非产品缺陷；参考侧编译器 %s %s）：%s"
+                              % (stdref_cxx, stdref_flag, first_err or out[:200]))
+                    skip_reasons[t["name"]] = detail
                     failures.append({"name": t["name"], "status": status,
-                                     "repro": " ".join(t["run"]),
+                                     "repro": _shell_join(t["stdref_cmd"]),
                                      "detail": detail})
+        if status is None:
+            if compile_results is not None:
+                rc, out = compile_results[idx]
+            else:
+                rc, out = _run(t["cc"], repo, TIMEOUT_CC)
+            warn_lines = warn_lines + [ln for ln in out.splitlines()
+                                       if "warning:" in ln or "error:" in ln]
+            warn_sample = [ln.strip() for ln in warn_lines
+                           if "warning:" in ln][:2]
+            if rc != 0:
+                status, detail = "BUILD-FAIL", out[:1500]
+                failures.append({"name": t["name"], "status": status,
+                                 "repro": _shell_join(t["cc"]),
+                                 "detail": detail})
+            else:
+                link_cmd = list(t["link"])
+                rc, out = _run(link_cmd, repo, TIMEOUT_CC)
+                if rc != 0 and ("__atomic" in out or "libatomic" in out):
+                    # 老 clang（如 3.8/3.4）对 __atomic_* 内建需要显式 -latomic
+                    link_cmd = link_cmd + ["-latomic"]
+                    rc, out2 = _run(link_cmd, repo, TIMEOUT_CC)
+                    out = out + "\n[retry with -latomic]\n" + out2
+                if rc != 0:
+                    status, detail = "LINK-FAIL", out[:1500]
+                    failures.append({"name": t["name"], "status": status,
+                                     "repro": _shell_join(link_cmd),
+                                     "detail": detail})
+                else:
+                    rc, out = _run(t["run"], repo, TIMEOUT_RUN)
+                    status = "PASS" if rc == 0 else "RUN-FAIL"
+                    detail = "" if rc == 0 else out[-1500:]
+                    if rc != 0:
+                        failures.append({"name": t["name"], "status": status,
+                                         "repro": " ".join(t["run"]),
+                                         "detail": detail})
+        else:
+            warn_sample = [ln.strip() for ln in warn_lines
+                           if "warning:" in ln][:2]
         warnings.extend(warn_lines)
         results.append({"name": t["name"], "status": status,
                         "warnings": len(warn_lines),
                         "warn_sample": warn_sample,
+                        "oracle": t["stdref"] is not None,
                         "detail": detail})
         print("  %-40s %-11s%s" % (t["name"], status,
                                    "" if not warn_lines else "  [warn %d] %s"
@@ -334,23 +576,35 @@ def main():
             print("     " + detail.replace("\n", "\n     ")[:3000])
 
     elapsed = time.time() - t0
-    passed = len(tests) - len(failures)
+    # [MATRIX-ORACLE-PATCH] SKIP-ENV 单列：不计 PASS，也不混入 fail
+    skipped = len([r for r in results if r["status"] == "SKIP-ENV"])
+    real_failures = [f for f in failures if f["status"] != "SKIP-ENV"]
+    passed = len(tests) - len(real_failures) - skipped
     finished = _ts()
     print("RESULT pass=%d fail=%d total=%d warnings=%d elapsed=%.1fs end=%s"
-          % (passed, len(failures), len(tests), len(warnings), elapsed, finished))
+          % (passed, len(real_failures), len(tests), len(warnings), elapsed,
+             finished))
+    if skipped:
+        print("SKIP-ENV count=%d reasons=%s（未执行≠通过；不计入 PASS）"
+              % (skipped, "；".join("%s: %s" % (k, v)
+                                    for k, v in sorted(skip_reasons.items()))))
     res = {"label": label, "host": host, "opt": args.opt, "cxx": cxx,
            "flags": flags, "link_flags": link_extra, "serial": True,
            "compile_jobs": jobs,
-           "pass": passed, "fail": len(failures), "total": len(tests),
+           "stdref_cxx": stdref_cxx, "stdref_flag": stdref_flag,
+           "oracle_pairs": len([t for t in tests if t["stdref"]]),
+           "pass": passed, "fail": len(real_failures), "skip": skipped,
+           "total": len(tests),
            "warnings": len(warnings), "elapsed": round(elapsed, 1),
            "started_at": started, "finished_at": finished,
-           "failures": [f["name"] for f in failures],
+           "failures": [f["name"] for f in real_failures],
+           "skip_reasons": skip_reasons,
            "results": results}
     write_fail_log(args.fail_log, label, headers, failures)
     if args.json:
         with open(args.json, "w") as fp:
             json.dump(res, fp, indent=1)
-    return 0 if not failures else 1
+    return 0 if not real_failures else 1
 
 
 if __name__ == "__main__":

@@ -94,7 +94,10 @@ int g_exchange_ret[kIters * 2]; /* 两个线程的 exchange 返回值（线程 0
 
 void *exchange_worker(void *__arg)
 {
-	const int __base = static_cast<int>(reinterpret_cast<long>(__arg)) * kIters;
+	/* Win64 是 LLP64（long=32 位），reinterpret_cast<long>(void*) 会丢精度
+	 * （win11 MSVC/gcc/clang 64 位组实测编译错误）；用与指针同宽的
+	 * cxx14::intptr_t（<cxx14/atomic/atomic.hpp> 公开的定宽整型）承载线程参数。 */
+	const int __base = static_cast<int>(reinterpret_cast<cxx14::intptr_t>(__arg)) * kIters;
 	g_barrier.wait();
 	for (int __i = 0; __i < kIters; ++__i)
 		g_exchange_ret[__base + __i] = g_state.exchange.exchange(__i);
@@ -113,8 +116,9 @@ void *fetch_worker(void *)
 void run_phase(void *(*__fn)(void *), int __arg0 = 0, int __arg1 = 0)
 {
 	pthread_t __t1, __t2;
-	ASSERT_EQ(0, pthread_create(&__t1, 0, __fn, reinterpret_cast<void *>(static_cast<long>(__arg0))));
-	ASSERT_EQ(0, pthread_create(&__t2, 0, __fn, reinterpret_cast<void *>(static_cast<long>(__arg1))));
+	/* 见 exchange_worker：long 在 Win64 只有 32 位，必须用指针宽度的 intptr_t。 */
+	ASSERT_EQ(0, pthread_create(&__t1, 0, __fn, reinterpret_cast<void *>(static_cast<cxx14::intptr_t>(__arg0))));
+	ASSERT_EQ(0, pthread_create(&__t2, 0, __fn, reinterpret_cast<void *>(static_cast<cxx14::intptr_t>(__arg1))));
 	pthread_join(__t1, 0);
 	pthread_join(__t2, 0);
 }

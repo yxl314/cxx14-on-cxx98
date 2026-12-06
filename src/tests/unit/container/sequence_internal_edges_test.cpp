@@ -430,10 +430,20 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
   // 超出 max_size：reserve_map_at_back/front 抛 length_error
   {
     cxx14::deque<int> d(2, 1);
+#if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
+    /* matrix C4（ILP32 / -m32）：d.max_size() ≈ 2^30 元素 → 真实请求约 4GiB，
+       Linux overcommit 下测试进程被 OOM kill（不是产品缺陷，std::deque 同调用
+       同现象）。32 位下用 max_size()+4096：请求必然越过 max_size 剩余容量，
+       在分配前抛 length_error（std::deque 同口径），“抛异常 + 容器保持”语义
+       不变。 */
+    const std::size_t huge = d.max_size() + 4096;
+#else
+    const std::size_t huge = d.max_size();
+#endif
     bool threw = false;
     try
       {
-        d.insert(d.begin(), d.max_size(), 1);
+        d.insert(d.begin(), huge, 1);
       }
     catch (const std::exception&) // 超 max_size：libstdc++ 抛 bad_alloc
       {
@@ -444,7 +454,7 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
     threw = false;
     try
       {
-        d.insert(d.end(), d.max_size(), 1);
+        d.insert(d.end(), huge, 1);
       }
     catch (const std::exception&)
       {

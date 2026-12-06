@@ -99,15 +99,18 @@ TEST(FunctionalBindMoveOnly, OneArityFunctorWithPlaceholder)
 TEST(FunctionalBindMoveOnly, OneArityFunctorWithBoundValue)
 {
   // 绑定实参按值存储（本轮不新增实参 tag 入口；文档化 B 边界）
-  int __bound = 5;
+  /* 变量名不得用 __bound：双下划线标识符是实现保留标识符，MSVC 19.52
+   * 前端把 __bound 当上下文关键字解析，直接报 C2513/C2059（win11 MSVC
+   * 全档 8 组实测），与 _Bind 模板解析无关。 */
+  int boundv = 5;
   heap_move_only_functor __f(3);
   cxx14::_Bind<heap_move_only_functor(int)> __b(
-      cxx14::bind(cxx14::move(__f), __bound));
-  EXPECT_EQ(8, __b(__bound));
+      cxx14::bind(cxx14::move(__f), boundv));
+  EXPECT_EQ(8, __b(boundv));
 
   // const 调用（const operator() 族不回归）
   const cxx14::_Bind<heap_move_only_functor(int)> &__cb = __b;
-  EXPECT_EQ(8, __cb(__bound));
+  EXPECT_EQ(8, __cb(boundv));
 }
 
 // ---------------------------------------------------------------------------
