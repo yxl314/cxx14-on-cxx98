@@ -1,0 +1,52 @@
+# 许可与来源（Licensing and Provenance）
+
+本仓库（`cxx14_on_cxx98`）是 **GCC 6.4 libstdc++ 的 C++98 移植**：把 GCC 6.4
+（`libstdc++-v3`，`-std=c++14` 口径）的智能指针与容器源码逐条改造为纯 C++98，
+另外配套四个自研基础模块（`type_traits` / `move` / `variadic` / `atomic`）。
+
+## 1. 派生文件（GCC 6.4 libstdc++ 衍生作品）
+
+以下文件改造自 GCC 6.4 libstdc++ 原文件，**版权归 Free Software Foundation, Inc.**
+所有，按 **GNU GPL v3（或更新版本）+ GCC Runtime Library Exception v3.1** 授权：
+
+| 本仓库文件 | 改造自 GCC 6.4 |
+|---|---|
+| `src/include/cxx14/smart_ptr/unique_ptr.hpp` | `bits/unique_ptr.h` |
+| `src/include/cxx14/smart_ptr/shared_ptr_base.hpp` | `bits/shared_ptr_base.h` |
+| `src/include/cxx14/smart_ptr/shared_ptr.hpp` | `bits/shared_ptr.h` |
+| `src/include/cxx14/smart_ptr/shared_ptr_atomic.hpp` | `bits/shared_ptr_atomic.h` |
+| `src/include/cxx14/container/{vector,array}.hpp` | `bits/stl_vector.h`、`bits/vector.tcc`、`bits/stl_bvector.h`、`array` |
+| `src/include/cxx14/container/{list,forward_list}.hpp` | `bits/stl_list.h`、`bits/list.tcc`、`bits/forward_list.h`、`bits/forward_list.tcc` |
+| `src/include/cxx14/container/deque.hpp` | `bits/stl_deque.h`、`bits/deque.tcc` |
+| `src/include/cxx14/container/{map,multimap}.hpp` | `bits/stl_map.h`、`bits/stl_multimap.h` |
+| `src/include/cxx14/container/{set,multiset}.hpp` | `bits/stl_set.h`、`bits/stl_multiset.h` |
+| `src/include/cxx14/container/{unordered_map,unordered_set}.hpp` | `bits/unordered_map.h`、`bits/unordered_set.h` |
+| `src/include/cxx14/container/{stack,queue,priority_queue}.hpp` | `bits/stl_stack.h`、`bits/stl_queue.h` |
+| `src/include/cxx14/detail/container/*.hpp` | `bits/{allocator,alloc_traits,stl_construct,stl_uninitialized,stl_algobase,stl_heap,stl_iterator*,stl_pair,stl_function,functional_hash,stl_tree,hashtable,hashtable_policy}.h`、`ext/new_allocator.h` 等 |
+
+每个派生文件头部均保留原文件的版权行与 GPLv3 + Runtime Library Exception 声明。
+原文件参考树随仓库分发于 `src/third_party/gcc-6.4/`（只读，含 `include/`、
+`src/`、`reference/`、`testsuite/`），另有 `src/third_party/gcc-6.4/README.md`
+说明各文件的来源、目录、只读约定与许可。
+
+## 2. 自研模块（本仓库原创）
+
+`src/include/cxx14/type_traits/`、`move/`、`variadic/`、`atomic/`，
+以及 `src/tools/`、`src/tests/`、`docs/`、`config/`、`scripts/` 下的内容为
+本仓库原创实现（其中 `type_traits` 明确不使用编译器内建 trait，`atomic` 使用
+GCC/Clang 内建后端 + 锁退化），按与派生部分相同的 GPLv3 条款发布，以便整个
+库作为单一许可单元使用。
+
+## 3. 许可全文
+
+- `COPYING3` —— GNU General Public License, Version 3, 29 June 2007（逐字副本，
+  MD5 `d32239bcb673463ab874e80d47fae504`）。
+- `COPYING.RUNTIME` —— GCC Runtime Library Exception, Version 3.1, 31 March 2009
+  （逐字副本）。
+
+## 4. 说明
+
+- 本仓库不包含 GCC 的构建系统或运行时库本体，仅分发其源码文本作为**改造基底**
+  与**审阅对照**（`src/third_party/`），以及改造后的派生头文件。
+- 若仅需要 GPLv3 之外的许可（例如商业分发），请依据 GCC Runtime Library
+  Exception v3.1 的条款使用；其它情形请联系版权方（FSF）或替换派生实现。
