@@ -400,6 +400,9 @@ TEST(MemoryAllocatorTraits, StdAllocatorFullTable)
   // rebind 链（逐级别名，避免 C++98 解析歧义）
   typedef cxx14::allocator_traits<cxx14::allocator<int> >::rebind_traits<char>
       TR1;
+  /* TR1 是 rebind 链的中间产物（下一条注释说明注入类名限制），显式使用防
+     -Wunused-local-typedefs。 */
+  EXPECT_TRUE(sizeof(TR1) > 0);
   // rebind_traits 是嵌套类模板：经由其基类 allocator_traits<allocator<char>>
   // 再取一次 rebind_traits（TR1 自身名是注入类名，不能直接当模板名）。
   typedef cxx14::allocator_traits<cxx14::allocator<char> >::rebind_traits<long>

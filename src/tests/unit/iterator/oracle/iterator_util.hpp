@@ -223,7 +223,13 @@ struct ConstAddr
 	explicit ConstAddr(int __v) : v(__v) {}
 };
 
-const ConstAddr *operator&(const ConstAddr &__x) { return &__x; }
+/* 模拟「重载 operator& 但返回对象自身地址」的类型；实现必须绕开本重载
+   （直接写 &__x 会再次选中本函数 → -Winfinite-recursion / 运行时递归）。 */
+const ConstAddr *operator&(const ConstAddr &__x)
+{
+	return reinterpret_cast<const ConstAddr *>(
+	    &reinterpret_cast<const char &>(__x));
+}
 
 /* 流迭代器需要的 operator>>（ADL：与元素类型同处全局命名空间）。 */
 inline std::istream &operator>>(std::istream &__is, AddrProxy &__v)

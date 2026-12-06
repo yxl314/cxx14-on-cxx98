@@ -82,8 +82,8 @@ int brute_mismatch(const int *a, int n, const int *b, int m)
 
 TEST(AlgorithmExhaustive, SearchAndFindEndAllSmallPatterns)
 {
-	int h[6];
-	int ne[4];
+	int h[6] = {0, 0, 0, 0, 0, 0};
+	int ne[4] = {0, 0, 0, 0};
 	for (int hn = 0; hn <= 5; ++hn)
 	{
 		const unsigned int hm = 1u << hn;

@@ -1,0 +1,65 @@
+@PACKAGE_INIT@
+
+# =============================================================================
+# cxx14-config.cmake —— find_package(cxx14) 的包配置文件（v8.1 吸收项：
+# 参考项目 CXX14 的 CMake install/export 包）
+#
+# 由 src/CMakeLists.txt 在 configure 期用 configure_package_config_file()
+# 从 cmake/cxx14-config.cmake.in 生成；安装到
+#   <prefix>/<libdir>/cmake/cxx14/cxx14-config.cmake
+#
+# 导入目标（CMake >= 3.1）：
+#   cxx14::cxx14        实际静态库目标（唯一实现 TU；header-only 主体 + libs.cpp）
+#   cxx14::smart_ptr    向后兼容别名（= cxx14::cxx14）
+#   cxx14::<module>     17 个公开模块（algorithm atomic bitset chrono concurrency
+#                       container error functional iterator memory move
+#                       smart_ptr tuple typeindex type_traits utility variadic）
+#                       —— 每个模块都是接口目标，链接 cxx14::cxx14（单库多模块头，
+#                       不拆分二进制；模块目标只表达「该模块的公开头可用」）
+#
+# 下游用法：
+#   find_package(cxx14 8.1 CONFIG REQUIRED)
+#   target_link_libraries(app PRIVATE cxx14::cxx14)          # 或 cxx14::<module>
+#   #include <cxx14/cxx14.hpp>
+#   #if CXX14_VERSION_ATLEAST(8, 1, 0) ... #endif
+#
+# 版本兼容：SameMajorVersion（8.x 内 ABI/API 兼容承诺见 docs/VERSION.md）。
+# 老 CMake（< 3.1）：不提供 imported targets（INTERFACE 库/生成器表达式依赖
+# CMake 3.x）；请改用 add_subdirectory(src) 集成（本文件明确报错，不静默降级）。
+# =============================================================================
+
+if(CMAKE_VERSION VERSION_LESS "3.1")
+  message(FATAL_ERROR
+    "cxx14 imported targets 需要 CMake >= 3.1（当前 ${CMAKE_VERSION}）。"
+    "老 CMake 请用 add_subdirectory(<repo>/src) 集成，不要用 find_package(cxx14)。")
+endif()
+
+# 导出目标 cxx14::cxx14 的 INTERFACE_LINK_LIBRARIES 含 Threads::Threads
+# （库本体在 Linux 上 PUBLIC 依赖 pthread）；消费方必须先解析该依赖。
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/cxx14Targets.cmake")
+
+# 向后兼容别名：旧集成写作 cxx14::smart_ptr（库目标历史名）。
+if(NOT TARGET cxx14::smart_ptr)
+  add_library(cxx14::smart_ptr INTERFACE IMPORTED)
+  set_target_properties(cxx14::smart_ptr PROPERTIES
+    INTERFACE_LINK_LIBRARIES cxx14::cxx14)
+endif()
+
+# 模块接口目标随 cxx14Targets.cmake 一起导出（cxx14::<module>）；这里做一次
+# 存在性断言，防止导出清单被裁剪后消费方在链接期才看到难懂的错误。
+set(_cxx14_expected_modules
+    algorithm atomic bitset chrono concurrency container error functional
+    iterator memory move smart_ptr tuple typeindex type_traits utility variadic)
+foreach(_cxx14_mod ${_cxx14_expected_modules})
+  if(NOT TARGET cxx14::${_cxx14_mod})
+    message(FATAL_ERROR
+      "cxx14 包缺失模块目标 cxx14::${_cxx14_mod}（安装包不完整）")
+  endif()
+endforeach()
+unset(_cxx14_mod)
+unset(_cxx14_expected_modules)
+
+check_required_components(cxx14)

@@ -6,6 +6,48 @@ endif()
 project(cxx14_smart_ptr C CXX)
 
 # ---------------------------------------------------------------------------
+# v8.1 吸收项（参考项目 CXX14「CMake install/export」）：版本号单一事实源。
+# 版本三元组只写在 include/cxx14/version.hpp（编译期宏），CMake 在这里抽取，
+# 用于生成 cxx14-config-version.cmake / 安装包版本 —— 两处口径永不漂移。
+# ---------------------------------------------------------------------------
+include(GNUInstallDirs)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/cxx14/version.hpp"
+     _CXX14_VERSION_LINES
+     REGEX "^#define CXX14_VERSION_(MAJOR|MINOR|PATCH|STRING) ")
+set(CXX14_VERSION_MAJOR "")
+set(CXX14_VERSION_MINOR "")
+set(CXX14_VERSION_PATCH "")
+foreach(_cxx14_line ${_CXX14_VERSION_LINES})
+  # 用独立的 if（不用 elseif 链）：CMake 的 elseif 条件在部分版本上对
+  # 变量展开/CMAKE_MATCH_n 的作用域行为不一致，独立 if 在 2.8/3.x/4.x 上
+  # 行为一致（实测 elseif 链在 CMake 4.2 下只命中第一支）。
+  if(_cxx14_line MATCHES "CXX14_VERSION_MAJOR ([0-9]+)")
+    set(CXX14_VERSION_MAJOR "${CMAKE_MATCH_1}")
+  endif()
+  if(_cxx14_line MATCHES "CXX14_VERSION_MINOR ([0-9]+)")
+    set(CXX14_VERSION_MINOR "${CMAKE_MATCH_1}")
+  endif()
+  if(_cxx14_line MATCHES "CXX14_VERSION_PATCH ([0-9]+)")
+    set(CXX14_VERSION_PATCH "${CMAKE_MATCH_1}")
+  endif()
+endforeach()
+# 注意：PATCH 合法值是 0（CMake 的 if() 把 "0" 判假），因此不能用
+# `if(NOT var)` 判空，必须按字符串空值比较。
+if("${CXX14_VERSION_MAJOR}" STREQUAL ""
+   OR "${CXX14_VERSION_MINOR}" STREQUAL ""
+   OR "${CXX14_VERSION_PATCH}" STREQUAL "")
+  message(FATAL_ERROR
+    "无法从 include/cxx14/version.hpp 抽取 CXX14_VERSION_MAJOR/MINOR/PATCH")
+endif()
+set(CXX14_VERSION
+    "${CXX14_VERSION_MAJOR}.${CXX14_VERSION_MINOR}.${CXX14_VERSION_PATCH}")
+message(STATUS "cxx14 版本（源码事实源 version.hpp）：${CXX14_VERSION}")
+
+# install/export 包开关（默认 ON：可交付库形态；老 CMake 自动跳过并打印原因）。
+option(CXX14_ENABLE_INSTALL
+       "生成 install/export 规则（下游 find_package(cxx14)）" ON)
+
+# ---------------------------------------------------------------------------
 # CMake 2.8.12/C++98 兼容：CMake 3.12 才有 FindPython3；2.8/3.5 用
 # FindPythonInterp 兜底，CMake 4 又删除了 FindPythonInterp，因此按版本分支。
 # 对外统一保留 Python3_Interpreter_FOUND / Python3_EXECUTABLE 变量。
@@ -105,13 +147,22 @@ if(CXX14_ENABLE_COVERAGE)
   endif()
 endif()
 
+# 17 个公开模块（伞头之外的模块聚合头目录）。install/export 用它生成
+# cxx14::<module> 接口目标；测试注册用它做 tests/unit/<模块>/ 目录映射。
+set(CXX14_PUBLIC_MODULES
+    algorithm atomic bitset chrono concurrency container error functional
+    iterator memory move smart_ptr tuple typeindex type_traits utility variadic)
+
 add_library(cxx14_smart_ptr STATIC src/libs.cpp)
 if(NOT CXX14_OLD_CMAKE)
   add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
+  add_library(cxx14::cxx14 ALIAS cxx14_smart_ptr)
 endif()
 cxx14_set_cxx_standard(cxx14_smart_ptr 98)
 
-target_include_directories(cxx14_smart_ptr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(cxx14_smart_ptr PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 # 告警/编码口径：
 #   * cl.exe 会把 -Wextra/-pedantic 当无效选项直接编译失败，MSVC 单独走 /W4；
 #     其他编译器保持 -Wall -Wextra -pedantic。这里只差告警等级，不隐藏也不
@@ -458,6 +509,13 @@ function(cxx14_add_gtest_test src scope)
 
   add_executable(${target} "${src}")
   cxx14_set_cxx_standard(${target} 98)
+  # 全量 warning 矩阵（v8.1 未来改进清单 #9 / 参考项目吸收）：测试 TU 不再
+  # 豁免 -Wall -Wextra -pedantic —— 「全量构建 0 warning」覆盖公开测试、
+  # oracle 参考侧、infra 语料，而不是只覆盖库本体。MSVC 口径不变（/W4 只给
+  # 库目标；cl 的告警面与本项要求无关）。
+  if(NOT MSVC)
+    cxx14_target_compile_options(${target} -Wall -Wextra -pedantic)
+  endif()
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
   if(_oracle_lib)
     target_link_libraries(${target} PRIVATE ${_oracle_lib})
@@ -534,9 +592,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
   # tools/test_scope_matrix.py --require-tests（CMake 选项
   # CXX14_REQUIRE_MODULE_TESTS=ON）在模块任务陆续交付后开启。
   # -------------------------------------------------------------------------
-  set(CXX14_PUBLIC_MODULES
-      algorithm atomic bitset chrono concurrency container error functional
-      iterator memory move smart_ptr tuple typeindex type_traits utility variadic)
   set(CXX14_PUBLIC_TEST_DIRS ${CXX14_PUBLIC_MODULES} cxx14)
   set(CXX14_PUBLIC_TEST_SOURCES "")
   foreach(mod ${CXX14_PUBLIC_TEST_DIRS})
@@ -622,6 +677,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       add_executable(${_repro_target} "${src}")
       cxx14_set_cxx_standard(${_repro_target} 98)
       target_link_libraries(${_repro_target} PRIVATE cxx14_smart_ptr)
+      if(NOT MSVC)
+        cxx14_target_compile_options(${_repro_target} -Wall -Wextra -pedantic)
+      endif()
       if(MSVC)
         cxx14_target_compile_options(${_repro_target} /GR-)
       else()
@@ -663,6 +721,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
     add_executable(${name} ${ARGN})
     cxx14_set_cxx_standard(${name} 98)
     target_link_libraries(${name} PRIVATE cxx14_smart_ptr)
+    if(NOT MSVC)
+      cxx14_target_compile_options(${name} -Wall -Wextra -pedantic)
+    endif()
     cxx14_link_threads(${name})
     if(NOT MSVC)
       # 与原探针命令口径一致：显式 -pthread（编译 + 链接两段）。
@@ -892,6 +953,52 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR CXX14_BUILD_TESTS)
       set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 300)
   cxx14_set_test_labels(std_deps_guard "cxx14_infra")
     endif()
+
+    # ---------------------------------------------------------------------
+    # v8.1 吸收项门禁组（参考项目 CXX14 评估 §3 排期吸收）
+    #   license_guard        许可合规：分发文件不得丢失 GPLv3 + GCC RLE 声明
+    #   fake_green_guard     反假绿：ctest 登记数/测试源数/CTestTestfile 三检查
+    #   doc_block_guard      docs/*.md 代码块可编译（含 must-fail/fragment 标记）
+    #   install_export_guard install/export 包 + 下游 find_package(cxx14) 消费者真编译/运行
+    # 全部零白名单、带 --selftest 合成自检（证明门禁能真实判 FAIL）。
+    # ---------------------------------------------------------------------
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/license_guard.py")
+      cxx14_add_test_command(license_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/license_guard.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --gate)
+      set_tests_properties(license_guard PROPERTIES TIMEOUT 120)
+      cxx14_set_test_labels(license_guard "cxx14_infra")
+      cxx14_add_test_command(license_guard_selftest ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/license_guard.py" --selftest)
+      set_tests_properties(license_guard_selftest PROPERTIES TIMEOUT 120)
+      cxx14_set_test_labels(license_guard_selftest "cxx14_infra")
+    endif()
+
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/fake_green_guard.py")
+      cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/fake_green_guard.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --build-dir "${CMAKE_BINARY_DIR}" --gate)
+      set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 300)
+      cxx14_set_test_labels(fake_green_guard "cxx14_infra")
+      cxx14_add_test_command(fake_green_guard_selftest ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/fake_green_guard.py" --selftest)
+      set_tests_properties(fake_green_guard_selftest PROPERTIES TIMEOUT 120)
+      cxx14_set_test_labels(fake_green_guard_selftest "cxx14_infra")
+    endif()
+
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/doc_block_guard.py")
+      cxx14_add_test_command(doc_block_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/doc_block_guard.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
+      set_tests_properties(doc_block_guard PROPERTIES TIMEOUT 300)
+      cxx14_set_test_labels(doc_block_guard "cxx14_infra")
+      cxx14_add_test_command(doc_block_guard_selftest ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/doc_block_guard.py" --selftest)
+      set_tests_properties(doc_block_guard_selftest PROPERTIES TIMEOUT 120)
+      cxx14_set_test_labels(doc_block_guard_selftest "cxx14_infra")
+    endif()
+
+    # install/export 需要 CMake >= 3.1（INTERFACE 导入目标）；老 CMake 明确
+    # 不注册该用例（打印 SKIP 原因，不静默当通过）。
+    if(NOT CXX14_OLD_CMAKE AND Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/install_export_guard.py")
+      cxx14_add_test_command(install_export_guard ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/install_export_guard.py" --repo "${CMAKE_CURRENT_SOURCE_DIR}" --build-dir "${CMAKE_BINARY_DIR}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
+      set_tests_properties(install_export_guard PROPERTIES TIMEOUT 600)
+      cxx14_set_test_labels(install_export_guard "cxx14_infra")
+      cxx14_add_test_command(install_export_guard_selftest ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/install_export_guard.py" --selftest)
+      set_tests_properties(install_export_guard_selftest PROPERTIES TIMEOUT 120)
+      cxx14_set_test_labels(install_export_guard_selftest "cxx14_infra")
+    endif()
   endif() # CXX14_ENABLE_INFRA_TESTS
 
   # -------------------------------------------------------------------------
@@ -927,4 +1034,94 @@ if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_g
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "运行 GCC 6.4 智能指针测试集（profile=cxx98）")
 
+endif()
+
+
+# ===========================================================================
+# v8.1 吸收项（参考项目 CXX14 评估 §3「CMake install/export 包」）
+#
+# 目标：本仓库从「能编译的测试仓库」变成「可交付库」——
+#   * make install 安装头文件树 + 静态库 + 许可文件；
+#   * 下游 find_package(cxx14 CONFIG) 得到 cxx14::cxx14（真实库）与
+#     cxx14::<module>（17 个模块接口目标，链接同一静态库）；
+#   * 许可文件 COPYING3/COPYING.RUNTIME/LICENSE 随包分发（license_guard 校验
+#     本安装清单；缺文件直接 configure 失败，不静默产出非法分发包）。
+#
+# 老 CMake（< 3.1）没有 INTERFACE 库/生成器表达式导入目标：跳过并打印原因，
+# 老环境继续用 add_subdirectory(<repo>/src) 集成（不静默产出一个"看似可用"
+# 但 import 目标缺失的包）。
+# ===========================================================================
+if(CXX14_ENABLE_INSTALL)
+  if(CXX14_OLD_CMAKE)
+    message(STATUS
+      "cxx14 install/export：CMake < 3.1 不支持 INTERFACE 导入目标，已跳过"
+      "（老环境用 add_subdirectory(<repo>/src) 集成）")
+  else()
+    include(CMakePackageConfigHelpers)
+    set(CXX14_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/cxx14")
+
+    # ---- 模块接口目标（cxx14::<module>） ----
+    set(CXX14_INSTALL_MODULE_TARGETS "")
+    foreach(_cxx14_mod ${CXX14_PUBLIC_MODULES})
+      set(_cxx14_mod_target "cxx14_${_cxx14_mod}_headers")
+      add_library(${_cxx14_mod_target} INTERFACE)
+      target_include_directories(${_cxx14_mod_target} INTERFACE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+      target_link_libraries(${_cxx14_mod_target} INTERFACE cxx14_smart_ptr)
+      set_target_properties(${_cxx14_mod_target} PROPERTIES
+        EXPORT_NAME ${_cxx14_mod})
+      list(APPEND CXX14_INSTALL_MODULE_TARGETS ${_cxx14_mod_target})
+    endforeach()
+    unset(_cxx14_mod_target)
+
+    # ---- 目标导出：真实库目标导出名为 cxx14::cxx14 ----
+    set_target_properties(cxx14_smart_ptr PROPERTIES EXPORT_NAME cxx14)
+    install(TARGETS cxx14_smart_ptr EXPORT cxx14Targets
+      ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+      LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+      RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(TARGETS ${CXX14_INSTALL_MODULE_TARGETS} EXPORT cxx14Targets)
+
+    # ---- 头文件树 ----
+    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/cxx14"
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+
+    # ---- 许可文件（缺任一 → configure 失败；license_guard 校验本清单） ----
+    set(CXX14_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    foreach(_cxx14_license COPYING3 COPYING.RUNTIME LICENSE)
+      if(NOT EXISTS "${CXX14_REPO_ROOT}/${_cxx14_license}")
+        message(FATAL_ERROR
+          "缺少许可文件 ${_cxx14_license}：再分发会丢失 GPLv3 + GCC RLE 声明，"
+          "拒绝生成安装规则")
+      endif()
+    endforeach()
+    unset(_cxx14_license)
+    install(FILES
+      "${CXX14_REPO_ROOT}/COPYING3"
+      "${CXX14_REPO_ROOT}/COPYING.RUNTIME"
+      "${CXX14_REPO_ROOT}/LICENSE"
+      DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/cxx14")
+
+    # ---- CMake 包配置（find_package(cxx14)） ----
+    install(EXPORT cxx14Targets
+      FILE cxx14Targets.cmake
+      NAMESPACE cxx14::
+      DESTINATION "${CXX14_INSTALL_CMAKEDIR}")
+    configure_package_config_file(
+      "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/cxx14-config.cmake.in"
+      "${CMAKE_CURRENT_BINARY_DIR}/cxx14-config.cmake"
+      INSTALL_DESTINATION "${CXX14_INSTALL_CMAKEDIR}")
+    write_basic_package_version_file(
+      "${CMAKE_CURRENT_BINARY_DIR}/cxx14-config-version.cmake"
+      VERSION "${CXX14_VERSION}"
+      COMPATIBILITY SameMajorVersion)
+    install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/cxx14-config.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/cxx14-config-version.cmake"
+      DESTINATION "${CXX14_INSTALL_CMAKEDIR}")
+    message(STATUS
+      "cxx14 install/export：find_package(cxx14 ${CXX14_VERSION}) + "
+      "cxx14::cxx14 / cxx14::<module> 已启用（安装前缀 ${CMAKE_INSTALL_PREFIX}）")
+  endif()
 endif()

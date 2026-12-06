@@ -80,6 +80,8 @@ int char_len(const char *__s) { return (int)std::strlen(__s); }
 // ---------------------------------------------------------------------------
 TEST(FunctionalBind, BasicForms)
 {
+  /* add3 为 3 元 bind 用例保留；显式断言一次避免 unused 告警。 */
+  EXPECT_EQ(6, add3(1, 2, 3));
   // 0 元
   fntest::fun0 __f0;
   EXPECT_EQ(100, cxx14::bind(__f0)());

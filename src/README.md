@@ -77,7 +77,7 @@ src/
 
 ## 智能指针
 
-```cpp
+```cpp statement
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 cxx14::unique_ptr<int> p(new int(1));
@@ -88,6 +88,47 @@ cxx14::unique_ptr<int[]> a(new int[3]);                         // 数组形制
 cxx14::shared_ptr<int> s(cxx14::make_shared<int>(3));
 cxx14::weak_ptr<int>   w = s;
 cxx14::shared_ptr<int> l = w.lock();
+```
+
+v8.1 吸收/改进项（文档代码块由 `tools/doc_block_guard.py` 真实编译）：
+
+```cpp
+#include <cxx14/cxx14.hpp>
+
+struct TakesMutableRef
+{
+  explicit TakesMutableRef(int &__v) : _M_seen(&__v) { }
+  int *_M_seen;
+};
+
+struct WithResultType
+{
+  typedef long result_type;
+  long operator()(int) const { return 0; }
+};
+
+int main()
+{
+  int __v = 0;
+
+  // 工厂 reference_wrapper 解包：ref(x) 解包为 T&，可绑定 ctor(T&)
+  cxx14::shared_ptr<TakesMutableRef> __p(
+      cxx14::make_shared<TakesMutableRef>(cxx14::ref(__v)));
+  cxx14::unique_ptr<TakesMutableRef> __q(
+      cxx14::make_unique<TakesMutableRef>(cxx14::ref(__v)));
+
+  // 公开 result_of（TR1 弱结果类型口径）
+  typedef cxx14::result_of<WithResultType(int)>::type __res;
+  (void)static_cast<__res *>(0);
+
+  // 编译期版本宏（#if 条件编译可用）
+#if CXX14_VERSION_ATLEAST(8, 1, 0)
+  const int __at_least_8_1 = 1;
+#else
+  const int __at_least_8_1 = 0;
+#endif
+  return __v + __at_least_8_1;
+}
 ```
 
 由 GCC 6.4 源码改造保留的核心设计：
@@ -125,8 +166,32 @@ ctest --output-on-failure
 CMake 最低版本为 **2.8.12**（CentOS6 的 cmake 2.8.12.2、Ubuntu16 的 3.5.1 与现代 CMake 均已验证）；
 老 CMake 不支持 `cmake -S/-B`，请使用上面的 `mkdir build && cd build && cmake ../src` 写法。
 
+### 作为可交付库使用（install / find_package，v8.1 新增）
+
+`src/CMakeLists.txt` 提供 install/export 包（CMake >= 3.1；老 CMake 继续用
+`add_subdirectory`）：
+
 ```bash
+# 构建并安装到自定义前缀
+cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/cxx14
+cmake --build build -j
+cmake --install build          # 或：cmake -DCMAKE_INSTALL_PREFIX=/opt/cxx14 -P build/cmake_install.cmake
 ```
+
+下游工程：
+
+```cmake
+find_package(cxx14 8.1 CONFIG REQUIRED)
+target_link_libraries(app PRIVATE cxx14::cxx14)      # 或按模块：cxx14::smart_ptr
+```
+
+安装树包含：`include/cxx14/**`（头文件树）、`lib/libcxx14_smart_ptr.a`、
+`lib/cmake/cxx14/{cxx14-config,cxx14-config-version,cxx14Targets}.cmake`、
+`share/cxx14/{COPYING3,COPYING.RUNTIME,LICENSE}`（许可文件随包分发，缺失时
+configure 直接失败）。导出目标：`cxx14::cxx14`（真实库）、`cxx14::<module>`
+（17 个模块接口目标，指向同一静态库）、向后兼容 `cxx14::smart_ptr`。
+端到端验证由 `tools/install_export_guard.py`（ctest: `install_export_guard`）
+执行：真装、真 `find_package`、真编译并运行下游程序。
 
 编译选项 `-std=c++98 -Wall -Wextra -pedantic` 由库的 INTERFACE 属性带出，
 使用者只需 `target_link_libraries(app cxx14::smart_ptr)`。

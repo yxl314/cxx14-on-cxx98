@@ -1115,6 +1115,264 @@ struct _Bind_simple<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3,
   { return this->_Base::template _M_invoke_result<result_type>(); }
 };
 
+
+// ---------------------------------------------------------------------------
+// _Task_call_holder：packaged_task 任务体的「可调用体形态归一」（v8.1 P1）
+//
+// _Task_functor 走「直接调用」路径（不依赖可调用体的 result_type），但成员
+// 函数指针（PMF）/成员数据指针（PMD）的调用点不是 `f(args...)` 而是 C++14
+// INVOKE 语义；这类形态在 C++98 统一经 cxx14::mem_fn 适配为普通函数对象
+// （_Mem_fn 带 result_type），再交给 _Task_functor 直接调用。
+// 其余可调用体（类函数对象、函数指针、reference_wrapper）原样引用透传，
+// 不拷贝 —— move-only 任务体（tag 载体路径）零额外拷贝。
+// ---------------------------------------------------------------------------
+template <typename _Fn, bool = is_member_pointer<_Fn>::value>
+struct _Task_call_holder
+{
+  typedef _Fn type;
+
+  explicit _Task_call_holder(_Fn &__f) : _M_ref(__f) { }
+
+  type &_M_get() { return _M_ref; }
+
+private:
+  _Fn &_M_ref;
+};
+
+template <typename _Fn>
+struct _Task_call_holder<_Fn, true>
+{
+  typedef _Mem_fn<_Fn> type;
+
+  explicit _Task_call_holder(_Fn &__f) : _M_fn(cxx14::mem_fn(__f)) { }
+
+  type &_M_get() { return _M_fn; }
+
+private:
+  type _M_fn;
+};
+
+// ---------------------------------------------------------------------------
+// _Task_functor：packaged_task 的「已知结果类型 R」直接调用适配器（v8.1 P1）
+//
+// 背景（CXX14 参考项目吸收 + 未来改进清单 #1「去 result_type 依赖」）：
+//   旧 _Task_state::_M_run 用 _Bind_simple<reference_wrapper<_Fn>, TL> 适配，
+//   其 result_type 经 _Bound_result（TR1 弱结果类型）推导 —— 类函数对象没有
+//   result_type 时（C++14 已移除该要求）packaged_task<R(Args...)> 无法构造，
+//   即使 R 已由签名给出、调用结果无需推导。
+//
+// 修复：把存储的任务包成 _Task_functor<_Res, _Fn, TL>：
+//   * 对外提供 result_type = _Res（**签名已知**，不再探测可调用体）；
+//   * operator() 直接调用被包装的 _Fn（result = void 时丢弃返回值，对齐
+//     INVOKE<R> 的 void 口径），用模板形参承接 _Bind_store 归一后的实参形态；
+//   * 仍复用 _Bind_call 的 0~8 元存储/解包/调用框架与 _Task_setter 的异常捕获。
+// 因此 packaged_task 不再要求可调用体提供 result_type；async 的返回类型在
+// C++98 无 decltype 下仍必须由弱结果类型推导（B 边界，见文件头注释）。
+// ---------------------------------------------------------------------------
+template <typename _Res, typename _Fn, typename _TL = null_type>
+struct _Task_functor;
+
+template <typename _Res, typename _Fn>
+struct _Task_functor<_Res, _Fn, null_type>
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  _Res operator()() const
+  { return _M_call(typename is_void<_Res>::type()); }
+
+private:
+  _Res _M_call(cxx14::false_type) const { return (*_M_fn)(); }
+  void _M_call(cxx14::true_type) const { (*_M_fn)(); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1>
+struct _Task_functor<_Res, _Fn, typelist<_A1, null_type > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1>
+  _Res operator()(_T1 &__a1) const
+  { return _M_call(typename is_void<_Res>::type(), __a1); }
+
+private:
+  template <typename _T1>
+  _Res _M_call(cxx14::false_type, _T1 &__a1) const
+  { return (*_M_fn)(__a1); }
+
+  template <typename _T1>
+  void _M_call(cxx14::true_type, _T1 &__a1) const
+  { (*_M_fn)(__a1); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, null_type > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2>
+  _Res operator()(_T1 &__a1, _T2 &__a2) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2); }
+
+private:
+  template <typename _T1, typename _T2>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2) const
+  { return (*_M_fn)(__a1, __a2); }
+
+  template <typename _T1, typename _T2>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2) const
+  { (*_M_fn)(__a1, __a2); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3) const
+  { return (*_M_fn)(__a1, __a2, __a3); }
+
+  template <typename _T1, typename _T2, typename _T3>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3) const
+  { (*_M_fn)(__a1, __a2, __a3); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3, __a4); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3, typename _T4>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) const
+  { return (*_M_fn)(__a1, __a2, __a3, __a4); }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) const
+  { (*_M_fn)(__a1, __a2, __a3, __a4); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3, __a4, __a5); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) const
+  { return (*_M_fn)(__a1, __a2, __a3, __a4, __a5); }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) const
+  { (*_M_fn)(__a1, __a2, __a3, __a4, __a5); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3, __a4, __a5, __a6); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) const
+  { return (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) const
+  { (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) const
+  { return (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) const
+  { (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+  _Fn *_M_fn;
+};
+
+template <typename _Res, typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Task_functor<_Res, _Fn, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >
+{
+  typedef _Res result_type;
+
+  explicit _Task_functor(_Fn &__f) : _M_fn(&__f) { }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7, typename _T8>
+  _Res operator()(_T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7, _T8 &__a8) const
+  { return _M_call(typename is_void<_Res>::type(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+private:
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7, typename _T8>
+  _Res _M_call(cxx14::false_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7, _T8 &__a8) const
+  { return (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+  template <typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7, typename _T8>
+  void _M_call(cxx14::true_type, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7, _T8 &__a8) const
+  { (*_M_fn)(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+  _Fn *_M_fn;
+};
+
 } // namespace detail
 
 // ===========================================================================
@@ -1165,9 +1423,13 @@ public:
 private:
   virtual void _M_run()
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, null_type > __boundfn(cxx14::ref(_M_fn));
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, null_type > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, null_type> __boundfn((_Direct_fn(__call._M_get())));
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, null_type >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, null_type>, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1218,9 +1480,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, null_type > > __boundfn(cxx14::ref(_M_fn), __a0);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, null_type > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, null_type > > __boundfn((_Direct_fn(__call._M_get())), __a0);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, null_type > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, null_type > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1271,9 +1537,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, null_type > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, null_type > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, null_type > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, null_type > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, null_type > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1324,9 +1594,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1377,9 +1651,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2, __a3);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1430,9 +1708,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2, __a3, __a4);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1483,9 +1765,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2, __a3, __a4, __a5);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1536,9 +1822,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5, __a6);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2, __a3, __a4, __a5, __a6);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);
@@ -1589,9 +1879,13 @@ public:
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
   {
-    detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __boundfn(cxx14::ref(_M_fn), __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+    typedef detail::_Task_call_holder<_Fn> _Call_holder;
+    typedef typename _Call_holder::type _Task_call_type;
+    _Call_holder __call(_M_fn);
+    typedef detail::_Task_functor<_Res, _Task_call_type, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > _Direct_fn;
+    detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > > __boundfn((_Direct_fn(__call._M_get())), __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
     __future_base::_Task_setter<shared_ptr<_Result<_Res> >, 
-        detail::_Bind_simple<reference_wrapper<_Fn>, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >, _Res> __set;
+        detail::_Bind_simple<_Direct_fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >, _Res> __set;
     __set._M_result = &this->_M_result;
     __set._M_fn = &__boundfn;
     this->_M_set_result(__set);

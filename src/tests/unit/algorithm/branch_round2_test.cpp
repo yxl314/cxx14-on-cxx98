@@ -54,6 +54,8 @@ struct SameAbsPred
 /* ------------------------------------------------------------------------- */
 TEST(AlgorithmBranch, FindIfUnrolledSwitchTruePaths)
 {
+  /* always() 为二分上界探针保留；显式取地址避免 unused 告警。 */
+  (void)&always;
 	for (int n = 1; n <= 12; ++n)
 	{
 		int buf[12];

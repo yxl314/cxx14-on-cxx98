@@ -71,6 +71,7 @@
 # define CXX14_EXT_SHIM_OWNS_SHARED 1
 #endif
 #include "shared_ptr_base.hpp"
+#include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
 /* ===========================================================================
@@ -84,6 +85,25 @@
    符号名（port_audit.py 的结构覆盖按单文件字符串包含判定，不能用
    make_##name 拼接）；元数表来自 <cxx14/detail/platform/support/variadic_pp.hpp>；宏用后 #undef。
    =========================================================================== */
+
+/* allocate_shared 5~8 元的实参解包（reference_wrapper -> 工厂侧承载格值）。
+   机制与边界见 <cxx14/detail/smart_ptr/unwrap_ref.hpp>；非 wrapper 实参经
+   _Unwrap_ref<A>::apply 原样按 const& 返回，模板推导类型不变。 */
+#define CXX14_SMART_PTR_UNWRAP_ARG_NAMES_5 \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1), \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A2>::apply(__a2), \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A3>::apply(__a3), \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A4>::apply(__a4), \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A5>::apply(__a5)
+#define CXX14_SMART_PTR_UNWRAP_ARG_NAMES_6 \
+  CXX14_SMART_PTR_UNWRAP_ARG_NAMES_5, \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A6>::apply(__a6)
+#define CXX14_SMART_PTR_UNWRAP_ARG_NAMES_7 \
+  CXX14_SMART_PTR_UNWRAP_ARG_NAMES_6, \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A7>::apply(__a7)
+#define CXX14_SMART_PTR_UNWRAP_ARG_NAMES_8 \
+  CXX14_SMART_PTR_UNWRAP_ARG_NAMES_7, \
+  cxx14::detail::smart_ptr::_Unwrap_ref<_A8>::apply(__a8)
 
 /* shared_ptr 的 private _Sp_make_shared_tag 构造（5~8 元）。 */
 #define CXX14_GEN_SHARED_PTR_TAG_CTOR(n)                                       \
@@ -112,7 +132,7 @@
     {                                                                          \
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a                       \
                              CXX14_DETAIL_PP_COMMA_IF_##n                           \
-                             CXX14_DETAIL_PP_ARG_NAMES_##n);                        \
+                             CXX14_SMART_PTR_UNWRAP_ARG_NAMES_##n);                 \
     }
 
 /* make_shared 自由函数（5~8 元）。 */
@@ -760,7 +780,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     allocate_shared(const _Alloc& __a, const _A1& __a1)
     {
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
-			     __a1);
+			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1));
     }
 
   template<typename _Tp, typename _Alloc, typename _A1, typename _A2>
@@ -768,7 +788,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2)
     {
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
-			     __a1, __a2);
+			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1), cxx14::detail::smart_ptr::_Unwrap_ref<_A2>::apply(__a2));
     }
 
   template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3>
@@ -776,7 +796,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3)
     {
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
-			     __a1, __a2, __a3);
+			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1), cxx14::detail::smart_ptr::_Unwrap_ref<_A2>::apply(__a2), cxx14::detail::smart_ptr::_Unwrap_ref<_A3>::apply(__a3));
     }
 
   template<typename _Tp, typename _Alloc, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -784,7 +804,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
     {
       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
-			     __a1, __a2, __a3, __a4);
+			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1), cxx14::detail::smart_ptr::_Unwrap_ref<_A2>::apply(__a2), cxx14::detail::smart_ptr::_Unwrap_ref<_A3>::apply(__a3), cxx14::detail::smart_ptr::_Unwrap_ref<_A4>::apply(__a4));
     }
 
   /* 5~8 元（本库新增档，宏生成；0~4 元保持逐字改造不变） */
@@ -895,6 +915,10 @@ template<typename _Tp1, typename = _Convertible<_Tp1*>>
 #undef CXX14_GEN_SHARED_PTR_ALLOC_SHARED_FRIEND
 #undef CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED
 #undef CXX14_GEN_SHARED_PTR_MAKE_SHARED
+#undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_5
+#undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_6
+#undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_7
+#undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_8
 
 #endif // _CXX14_SHARED_PTR_H
 

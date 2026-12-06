@@ -176,10 +176,12 @@ TEST(FunctionalBugfixRegression, TemporaryReferenceWrapperObject)
 TEST(FunctionalBugfixRegression, ConstMemberDataReturnsConstRef)
 {
   const fntest::widget __cw(30);
-  const int &__cr = cxx14::invoke(&fntest::widget::m, __cw);
-  EXPECT_EQ(30, __cr);
-  const int &__cr2 = cxx14::mem_fn(&fntest::widget::m)(__cw);
-  EXPECT_EQ(30, __cr2);
+  /* 返回 const int&（不是按值）：对调用结果取址要求 lvalue，同时避免
+     GCC 15 -Wdangling-reference 对「const 引用绑定成员子对象」的误报。 */
+  const int *__pcr = &cxx14::invoke(&fntest::widget::m, __cw);
+  EXPECT_EQ(30, *__pcr);
+  const int *__pcr2 = &cxx14::mem_fn(&fntest::widget::m)(__cw);
+  EXPECT_EQ(30, *__pcr2);
 }
 
 // BUG-FUNCTIONAL-007：变参成员函数

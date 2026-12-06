@@ -194,14 +194,22 @@ inline void lock_free_semantics()
 	/* 默认后端：宏与 is_lock_free 同源（宏 2 ⇒ true，宏 0 ⇒ false）。 */
 	cxx14::atomic<int> a(0);
 	if (lf_snapshot::int_ == 2)
-		EXPECT_TRUE(a.is_lock_free());
+		{
+			EXPECT_TRUE(a.is_lock_free());
+		}
 	else if (lf_snapshot::int_ == 0)
-		EXPECT_FALSE(a.is_lock_free());
+		{
+			EXPECT_FALSE(a.is_lock_free());
+		}
 	cxx14::atomic_llong ll(0);
 	if (lf_snapshot::llong_ == 2)
-		EXPECT_TRUE(ll.is_lock_free());
+		{
+			EXPECT_TRUE(ll.is_lock_free());
+		}
 	else if (lf_snapshot::llong_ == 0)
-		EXPECT_FALSE(ll.is_lock_free());
+		{
+			EXPECT_FALSE(ll.is_lock_free());
+		}
 #endif
 }
 

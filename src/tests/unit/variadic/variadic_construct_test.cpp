@@ -15,6 +15,21 @@
 
 #include <gtest/gtest.h>
 
+/* 本 TU 刻意用 C++11 的匿名 variadic 宏实现 0~8 元矩阵（C++98 无变参模板，
+   这是测试设施不是库 API）；-pedantic 下 GCC 报匿名变参宏/C++20 扩展告警，
+   定点豁免并注明理由（同仓库其它测试的既有做法）。 */
+#if defined(__GNUC__) && !defined(__clang__)
+# pragma GCC diagnostic ignored "-Wvariadic-macros"
+# if __GNUC__ >= 11
+#  pragma GCC diagnostic ignored "-Wc++20-extensions"
+# endif
+#elif defined(__clang__)
+# pragma clang diagnostic ignored "-Wvariadic-macros"
+# if defined(__clang_major__) && __clang_major__ >= 10
+#  pragma clang diagnostic ignored "-Wc++20-extensions"
+# endif
+#endif
+
 #include <cstddef>
 #include <new>
 

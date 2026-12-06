@@ -146,7 +146,9 @@ TEST(TypeIndex, StrictWeakOrderingAxioms)
 			for (int k = 0; k < ti_test_type_count; ++k)
 			{
 				if ((idx[i] < idx[j]) && (idx[j] < idx[k]))
-					EXPECT_TRUE(idx[i] < idx[k]);
+					{
+						EXPECT_TRUE(idx[i] < idx[k]);
+					}
 			}
 		}
 	}

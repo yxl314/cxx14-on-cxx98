@@ -31,6 +31,11 @@
 // ===========================================================================
 
 #include <gtest/gtest.h>
+
+/* v8.1 warning 矩阵：该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
+#if defined(__clang__)
+# pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
+#endif
 #include <cstddef>
 #include <cstdio>
 

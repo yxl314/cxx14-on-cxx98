@@ -107,7 +107,9 @@ TEST(AssocMoveOnly, MapKeySubscriptBranches)
   for (M::iterator it = m.begin(); it != m.end(); ++it)
   {
     if (it->first.get() == raw5)
-      EXPECT_EQ(it->second, 999); // operator[] 返回旧元素可写引用，赋值覆盖
+      {
+        EXPECT_EQ(it->second, 999); // operator[] 返回旧元素可写引用，赋值覆盖
+      }
   }
   (void)probe.release(); // 查重命中未转移所有权，避免析构误删容器键
 }

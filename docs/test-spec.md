@@ -9,7 +9,7 @@
 
 测试 TU **只允许**：
 
-```cpp
+```cpp fragment
 #include <cxx14/cxx14.hpp>                 // 伞头（推荐做模块导出自足性验证时用）
 #include <cxx14/<模块>/<模块>.hpp>          // 模块聚合头（契约测试默认入口）
 #include "本模块 oracle 目录内的 .hpp/.inc"  // oracle 差分共享用例表（自动登记）
@@ -112,7 +112,7 @@ STATIC 库并链接。
   `src/tools/run_negative_tests.py` 驱动；`--module` 可单模块跑）。
 - 每个 TU 必须编译失败，且自带**恰一条**：
 
-```cpp
+```cpp fragment
 // NEG-EXPECT: <措辞无关正则>
 ... 触发诊断的语句;  // NEG-LINE: 说明
 ```
@@ -123,7 +123,7 @@ STATIC 库并链接。
 
   反例（会假红）：`// NEG-EXPECT: gcc says no matching function`
   正例（跨 GCC/Clang 稳定）：
-  ```cpp
+  ```cpp fragment
   // NEG-EXPECT: no matching (function|member)|no match for
   // NEG-EXPECT: is (private|protected)|within this context
   // NEG-EXPECT: (deleted|use of deleted)|no viable conversion

@@ -27,13 +27,33 @@
 #include <cxx14/functional/function.hpp>
 
 // ---------------------------------------------------------------------------
+// 公开面（v8.1 P0：CXX14 参考项目吸收 + 未来改进清单 #2）
+//
+// `cxx14::result_of<F(Args...)>` 是 C++14 的公开标准名（[meta.trans.other]），
+// 不再是内部契约。本库按 TR1 弱结果类型口径实现（C++98 无 decltype）：
+//   * 函数对象：取 F 的 `result_type`；
+//   * 函数/函数指针/成员函数指针：由类型本身推导；
+//   * 成员数据指针（PMD）：C++14 INVOKE 语义给 `_Res&`；
+//   * reference_wrapper<T>：委托底层 T 的弱结果类型；
+//   * 无 result_type 的对象：**没有** `::type`（SFINAE 干净失败，可探测）。
+// 与 std 的差异（B 类边界，见 docs/test-contract/functional.md #53）：
+//   * 实参类型不参与推导（C++14 由表达式推导）；
+//   * C++98 无 alias template，故不提供 C++14 的 `result_of_t` 别名
+//     （等价写法 `typename cxx14::result_of<...>::type`）；
+//   * 纯 C++98：`result_of<F(int)>` 的签名按「函数类型」写成 `F(int)`，
+//     引用/const 可调用体经 remove_reference 处理。
+// ---------------------------------------------------------------------------
+namespace cxx14
+{
+
+using detail::functional::result_of;
+
+// ---------------------------------------------------------------------------
 // owner 内部契约（非 std 公共 API；跨模块只允许经本聚合头使用）
 // future/async 需要 C++98 版 result_of 与 weak-result 检测；它们定义在
 // detail/functional（不属于标准公开面），这里显式公开为内部契约，
 // 避免消费方直接引用 detail::functional::*。using-declaration 绑定同一实体。
 // ---------------------------------------------------------------------------
-namespace cxx14
-{
 namespace functional_contract
 {
 

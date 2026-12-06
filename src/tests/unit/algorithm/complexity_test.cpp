@@ -139,7 +139,9 @@ TEST(AlgorithmComplexity, CountsAreSameOrderAsStd)
 
 		/* 语义确定处：结果与 std 逐位相同（大规模正确性） */
 		if (std_check != 0)
-			EXPECT_EQ(cxx_ck, std_ck) << std_name << " checksum";
+			{
+				EXPECT_EQ(cxx_ck, std_ck) << std_name << " checksum";
+			}
 
 		std::printf("%-26s %10ld %10ld %7.2f %10ld %10ld\n", std_name,
 		            std_primary, cxx_primary, ratio_of(cxx_primary, std_primary),
@@ -159,7 +161,6 @@ TEST(AlgorithmComplexity, ScenarioCoverageIsSubstantial)
 	{
 		const char *__n = tt_local_table[i].name;
 		const char *__it = __n;
-		bool __is_sort = true;
 		const char *__want = "sort_random";
 		while (*__want && *__it == *__want)
 		{
@@ -169,7 +170,6 @@ TEST(AlgorithmComplexity, ScenarioCoverageIsSubstantial)
 		has_sort = has_sort || (*__want == 0 && *__it == 0);
 		__it = __n;
 		__want = "stable_sort_random";
-		__is_sort = true;
 		while (*__want && *__it == *__want)
 		{
 			++__it;

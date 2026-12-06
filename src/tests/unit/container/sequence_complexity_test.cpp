@@ -246,6 +246,8 @@ bool operator==(const Counter& a, const Counter& b) { return a.v == b.v; }
 
 TEST(SequenceComplexity, list_sort_nlogn)
 {
+  /* Counter 相等比较供容器语义探针保留；显式断言一次避免 unused 告警。 */
+  EXPECT_TRUE(Counter(1) == Counter(1));
   const int N = 1024;
   cxx14::list<Counter> l;
   for (int i = N - 1; i >= 0; --i)

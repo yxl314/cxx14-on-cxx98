@@ -39,6 +39,8 @@ bool same_sign(int a, int b) { return (a < 0) == (b < 0); }
 /* ------------------------------------------------------------------------- */
 TEST(AlgorithmSearch, AllOf)
 {
+  /* less_than_3 为二分下界探针保留；显式取地址避免 unused 告警。 */
+  (void)&less_than_3;
 	const int empty[1] = {0};
 	EXPECT_TRUE(cxx14::all_of(empty, empty, IsEven()));
 

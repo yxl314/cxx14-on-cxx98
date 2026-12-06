@@ -5,6 +5,7 @@ struct A
   void *
   operator new(size_t n)
   {
+    (void)n;
     return new char[sizeof(A)];
   }
   void

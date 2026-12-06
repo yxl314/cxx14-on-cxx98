@@ -49,6 +49,15 @@ CXX14 是**同一批作者**在 2026-09 做的 4 模块、23k 行前序工程（
 | **P2** | **编译期版本宏** `CXX14_VERSION_MAJOR/MINOR/PATCH` + `CXX14_VERSION_STRING` + `CXX14_VERSION_ATLEAST` | 现在只有运行时函数，下游无法 `#if` 条件编译；可加编译期合同测试（编码==三元组展开） | ~0.5 人日 |
 | **P2** | **文档代码块可编译门** | 抽取 ```cpp 块用 `-fsyntax-only` 校验，支持 must-fail/fragment 标记；防文档示例漂移（本仓已出现多起计数/路径漂移） | ~1 人日 |
 
+**v8.1 落地状态（2026-12-06，分支 `fix/p0-absorb`）**：§3 六项全部落地 ——
+`find_package(cxx14)` install/export 包（`cxx14::cxx14` + 17 个 `cxx14::<module>`，
+`tools/install_export_guard.py` 端到端验证）；`license_guard`（许可文件/派生清单/
+分发头 GPLv3+RLE 声明/安装清单，并借此修复 8 个派生头缺失或不全的许可声明）；
+反假绿门禁 `fake_green_guard`（ctest 登记数/测试源数对账/CTestTestfile + 负向规格 +
+oracle C++14 参考侧真编译）；编译期版本宏 `CXX14_VERSION_MAJOR/MINOR/PATCH/STRING/
+ATLEAST`（契约测试 + CMake 从 `version.hpp` 抽取单一事实源）；文档代码块可编译门
+`doc_block_guard`（支持 `statement`/`must-fail`/`fragment`/`cxx14` 标记）。
+
 > 完整的树内自包含 CI（替代对外部 `cxx_tools` 私有克隆的依赖）留作 v8.3 候选：
 > 收益明确但成本 ~1.5 人日，且当前 20 个门禁脚本已能独立运行。
 

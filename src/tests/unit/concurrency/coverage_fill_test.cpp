@@ -767,7 +767,9 @@ TEST(CoverageFill, WaitReadyWhileWaiting)
           f.wait_until(cxx14::chrono::steady_clock::now()
                        + cxx14::chrono::seconds(30));
       if (st == cxx14::future_status::ready)
-        EXPECT_EQ(7, f.get());
+        {
+          EXPECT_EQ(7, f.get());
+        }
       t.join();
     }
 }

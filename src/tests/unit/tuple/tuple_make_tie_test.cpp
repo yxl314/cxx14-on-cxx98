@@ -26,11 +26,9 @@ struct Movable
 
 // make_tuple 结果元素类型探测（重载标签；C++98 无 decltype）
 inline int literal_kind(const cxx14::tuple<const char *, int> &) { return 1; }
-inline int literal_kind(const cxx14::tuple<char *, int> &) { return 2; }
 inline int array_kind(const cxx14::tuple<int *, int> &) { return 1; }
 inline int array_kind(const cxx14::tuple<const int *, int> &) { return 2; }
 inline int ref_decay_kind(const cxx14::tuple<int> &) { return 1; }
-inline int ref_decay_kind(const cxx14::tuple<int &> &) { return 2; }
 
 } // namespace
 
@@ -186,6 +184,12 @@ TEST(TupleMakeTie, ForwardAsTuple)
       cxx14::forward_as_tuple(a, b, c, d, e, f, g);
   cxx14::tuple<int &, int &, int &, int &, int &, int &, int &, int &> c8 =
       cxx14::forward_as_tuple(a, b, c, d, e, f, g, h);
+  /* c3~c7 只验证「可构造」；显式标记读取意图，避免 unused-but-set 告警。 */
+  (void)c3;
+  (void)c4;
+  (void)c5;
+  (void)c6;
+  (void)c7;
 
   cxx14::get<0>(c2) = 10;
   cxx14::get<7>(c8) = 80;

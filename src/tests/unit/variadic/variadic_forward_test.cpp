@@ -53,6 +53,8 @@ int free8(int a, int b, int c, int d, int e, int f, int g, int h)
 // ---------------------------------------------------------------------------
 TEST(VariadicForward, ValueConstRef)
 {
+  /* 元数矩阵不覆盖 2 元的 forward 用例；显式取地址避免 unused 告警。 */
+  (void)&free2;
   vtest::counted __c(5);
   vtest::counted::copies = 0;
   typedef CXX14_TYPELIST(vtest::counted) tl;

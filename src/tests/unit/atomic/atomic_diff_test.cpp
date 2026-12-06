@@ -58,8 +58,10 @@ TEST(AtomicDiff, Cxx14MatchesStdValues)
 		EXPECT_EQ(atomic_local_table[i].check, local_val)
 		    << atomic_local_table[i].name << " local value";
 		if (atomic_local_table[i].aux_check != ATOMIC_DIFF_AUX_DYNAMIC)
-			EXPECT_EQ(atomic_local_table[i].aux_check, local_aux)
-			    << atomic_local_table[i].name << " local aux";
+			{
+				EXPECT_EQ(atomic_local_table[i].aux_check, local_aux)
+				    << atomic_local_table[i].name << " local aux";
+			}
 
 		EXPECT_EQ(std_val, local_val) << atomic_local_table[i].name;
 		EXPECT_EQ(std_aux, local_aux) << atomic_local_table[i].name << " aux";

@@ -8,6 +8,11 @@
 
 #include <gtest/gtest.h>
 
+/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
+#if defined(__clang__)
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
+
 #include <stdexcept>
 
 namespace
@@ -47,11 +52,15 @@ bool try_rethrow_if_nested_flag_set(const cxx14::exception_ptr &p)
 	return false;
 }
 
+
 } // namespace
 
 /* nested_exception 默认构造在 catch 外：nested_ptr 为空。 */
 TEST(ErrorNested, DefaultNestedPtrNullOutsideCatch)
 {
+	/* 嵌套重抛辅助函数在 DefaultNestedPtrNullOutsideCatch 顶部显式使用，
+	   保证「catch 外无嵌套」路径的判定函数被覆盖（避免 unused 告警）。 */
+	EXPECT_FALSE(try_rethrow_if_nested_flag_set(cxx14::exception_ptr()));
 	cxx14::nested_exception ne;
 	EXPECT_FALSE(ne.nested_ptr());
 	EXPECT_TRUE(ne.nested_ptr() == cxx14::exception_ptr());

@@ -102,6 +102,22 @@ static const char *umb_normalize(const char *in, char *buf, std::size_t cap)
 
 TEST(UmbrellaMacroHostPreserve, HostVersionMacrosUnchanged)
 {
+	/* 词法宏快照变量在后续哨兵用例中按需取用；这里显式引用一次，
+	   避免 clang -Wunused-const-variable（g++ 无该告警）。 */
+	(void)umb_before_vocab_throw_again;
+	(void)umb_before_vocab_class_requires;
+	(void)umb_before_vocab_function_requires;
+	(void)umb_before_vocab_valid_range;
+	(void)umb_before_vocab_nonempty;
+	(void)umb_before_vocab_try;
+	(void)umb_before_vocab_catch;
+	(void)umb_after_vocab_throw_again;
+	(void)umb_after_vocab_class_requires;
+	(void)umb_after_vocab_function_requires;
+	(void)umb_after_vocab_valid_range;
+	(void)umb_after_vocab_nonempty;
+	(void)umb_after_vocab_try;
+	(void)umb_after_vocab_catch;
 	EXPECT_STREQ(umb_before_glibcxx, umb_after_glibcxx);
 	EXPECT_STREQ(umb_before_abi, umb_after_abi);
 	/* 防真空：libstdc++ 下 __GLIBCXX__ 必须真实展开为日期数字，而不是 token */

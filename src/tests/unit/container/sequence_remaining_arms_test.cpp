@@ -12,6 +12,11 @@
 // 契约文件：docs/test-contract/container-sequences.md
 // ===========================================================================
 #include <gtest/gtest.h>
+
+/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
+#if defined(__clang__)
+# pragma clang diagnostic ignored "-Wself-assign-overloaded"
+#endif
 #include <cxx14/container/container.hpp>
 
 #include <cstddef>

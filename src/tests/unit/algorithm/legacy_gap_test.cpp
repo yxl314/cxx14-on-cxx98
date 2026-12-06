@@ -70,7 +70,9 @@ TEST(LegacyGap, NonDefaultStableSort)
   /* 稳定性：相等键保持原 seq 升序（3,3 与 2,2 与 1,1 三组） */
   for (int __i = 1; __i < 6; ++__i)
     if (__a[__i - 1].key == __a[__i].key)
-      EXPECT_LT(__a[__i - 1].seq, __a[__i].seq) << "稳定性被破坏 @" << __i;
+      {
+        EXPECT_LT(__a[__i - 1].seq, __a[__i].seq) << "稳定性被破坏 @" << __i;
+      }
 
   /* partial_sort：前 3 个为最小 3 个且有序（无默认构造元素同样可用） */
   NoDefault __b[6] = {
@@ -101,7 +103,9 @@ TEST(LegacyGap, NonDefaultStablePartition)
   /* 每段内部保持原相对顺序（seq 升序） */
   for (int __i = 1; __i < 6; ++__i)
     if (__i != 3)
-      EXPECT_LT(__a[__i - 1].seq, __a[__i].seq) << "段内顺序 @" << __i;
+      {
+        EXPECT_LT(__a[__i - 1].seq, __a[__i].seq) << "段内顺序 @" << __i;
+      }
 }
 
 /* ---------------------------------------------------------------------------

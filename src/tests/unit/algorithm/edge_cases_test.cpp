@@ -47,8 +47,18 @@ void *operator new[](std::size_t __n) throw(std::bad_alloc)
 	return ::operator new(__n);
 }
 
+/* 本 TU 用 malloc 实现全局 new/delete 的分配失败注入；GCC 11+ 的
+   -Wmismatched-new-delete 会对「new[] 内联到 free」误报（两者是同一替换族），
+   定点豁免（仅本 TU、仅该告警）。 */
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
 void operator delete(void *__p) throw() { std::free(__p); }
 void operator delete[](void *__p) throw() { std::free(__p); }
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+# pragma GCC diagnostic pop
+#endif
 
 namespace
 {
@@ -222,7 +232,9 @@ TEST(AlgorithmEdge, HeapSizesAndSequences)
 			cxx14::pop_heap(a, a + n - i);
 			const int popped = a[n - i - 1];
 			if (!first)
-				EXPECT_TRUE(popped <= prev) << "n=" << n << " i=" << i;
+				{
+					EXPECT_TRUE(popped <= prev) << "n=" << n << " i=" << i;
+				}
 			prev = popped;
 			first = false;
 		}
@@ -430,6 +442,8 @@ bool always_false(int) { return false; }
 
 TEST(AlgorithmEdge, SearchFamilyBoundaryMatrix)
 {
+  /* always_true 供谓词图案矩阵复用；显式取地址避免 unused 告警。 */
+  (void)&always_true;
 	for (int hn = 0; hn <= 6; ++hn)
 	{
 		for (int nn = 0; nn <= 3; ++nn)

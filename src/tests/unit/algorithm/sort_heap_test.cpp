@@ -126,7 +126,9 @@ TEST(AlgorithmSort, StableSort)
 	/* 稳定性：同 key 内 seq 递增 */
 	for (int i = 0; i + 1 < n; ++i)
 		if (a[i].key == a[i + 1].key)
-			EXPECT_TRUE(a[i].seq < a[i + 1].seq) << "i=" << i;
+			{
+				EXPECT_TRUE(a[i].seq < a[i + 1].seq) << "i=" << i;
+			}
 
 	/* 空/单元素/全相同 */
 	StableItem b[1] = {{5, 0}};

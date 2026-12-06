@@ -107,6 +107,7 @@
 // functional/container 等单模块聚合头时 hash<T*> 不可用。
 #include <cxx14/detail/container/functional_hash.hpp>
 #include <cxx14/detail/smart_ptr/compare_ops.hpp>
+#include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
 #include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
@@ -1219,9 +1220,11 @@ using std::size_t;
     make_unique(const _A1& __a1)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef CXX14_TYPELIST_1(_A1) __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef typename _Unwrap1::type _U1;
+      typedef CXX14_TYPELIST_1(_U1) __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1230,9 +1233,13 @@ using std::size_t;
     make_unique(const _A1& __a1, const _A2& __a2)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef CXX14_TYPELIST_2(_A1, _A2) __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef CXX14_TYPELIST_2(_U1, _U2) __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1241,9 +1248,15 @@ using std::size_t;
     make_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef CXX14_TYPELIST_3(_A1, _A2, _A3) __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef CXX14_TYPELIST_3(_U1, _U2, _U3) __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1254,9 +1267,17 @@ using std::size_t;
 		const _A4& __a4)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef CXX14_TYPELIST_4(_A1, _A2, _A3, _A4) __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A4> _Unwrap4;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef typename _Unwrap4::type _U4;
+      typedef CXX14_TYPELIST_4(_U1, _U2, _U3, _U4) __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3), _Unwrap4::apply(__a4)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1267,10 +1288,19 @@ using std::size_t;
 		const _A4& __a4, const _A5& __a5)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5) __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A4> _Unwrap4;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A5> _Unwrap5;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef typename _Unwrap4::type _U4;
+      typedef typename _Unwrap5::type _U5;
+      typedef CXX14_TYPELIST_5(_U1, _U2, _U3, _U4, _U5) __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3), _Unwrap4::apply(__a4), _Unwrap5::apply(__a5)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1281,11 +1311,22 @@ using std::size_t;
 		const _A4& __a4, const _A5& __a5, const _A6& __a6)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
-			      CXX14_TYPELIST_1(_A6) >::type __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A4> _Unwrap4;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A5> _Unwrap5;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A6> _Unwrap6;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef typename _Unwrap4::type _U4;
+      typedef typename _Unwrap5::type _U5;
+      typedef typename _Unwrap6::type _U6;
+      typedef typename concat<CXX14_TYPELIST_5(_U1, _U2, _U3, _U4, _U5),
+			      CXX14_TYPELIST_1(_U6) >::type __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3), _Unwrap4::apply(__a4), _Unwrap5::apply(__a5), _Unwrap6::apply(__a6)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1297,11 +1338,24 @@ using std::size_t;
 		const _A7& __a7)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
-			      CXX14_TYPELIST_2(_A6, _A7) >::type __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A4> _Unwrap4;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A5> _Unwrap5;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A6> _Unwrap6;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A7> _Unwrap7;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef typename _Unwrap4::type _U4;
+      typedef typename _Unwrap5::type _U5;
+      typedef typename _Unwrap6::type _U6;
+      typedef typename _Unwrap7::type _U7;
+      typedef typename concat<CXX14_TYPELIST_5(_U1, _U2, _U3, _U4, _U5),
+			      CXX14_TYPELIST_2(_U6, _U7) >::type __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6, __a7));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3), _Unwrap4::apply(__a4), _Unwrap5::apply(__a5), _Unwrap6::apply(__a6), _Unwrap7::apply(__a7)));
       return cxx14::rvalue<__obj>(__p);
     }
 
@@ -1314,11 +1368,26 @@ using std::size_t;
 		const _A7& __a7, const _A8& __a8)
     {
       typedef typename _MakeUniq<_Tp>::__single_object __obj;
-      typedef typename concat<CXX14_TYPELIST_5(_A1, _A2, _A3, _A4, _A5),
-			      CXX14_TYPELIST_3(_A6, _A7, _A8) >::type __args;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A1> _Unwrap1;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A2> _Unwrap2;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A3> _Unwrap3;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A4> _Unwrap4;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A5> _Unwrap5;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A6> _Unwrap6;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A7> _Unwrap7;
+      typedef cxx14::detail::smart_ptr::_Unwrap_ref<_A8> _Unwrap8;
+      typedef typename _Unwrap1::type _U1;
+      typedef typename _Unwrap2::type _U2;
+      typedef typename _Unwrap3::type _U3;
+      typedef typename _Unwrap4::type _U4;
+      typedef typename _Unwrap5::type _U5;
+      typedef typename _Unwrap6::type _U6;
+      typedef typename _Unwrap7::type _U7;
+      typedef typename _Unwrap8::type _U8;
+      typedef typename concat<CXX14_TYPELIST_5(_U1, _U2, _U3, _U4, _U5),
+			      CXX14_TYPELIST_3(_U6, _U7, _U8) >::type __args;
       __obj __p(
-	variadic::construct<_Tp, __args>::apply(__a1, __a2, __a3, __a4,
-						__a5, __a6, __a7, __a8));
+	variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1), _Unwrap2::apply(__a2), _Unwrap3::apply(__a3), _Unwrap4::apply(__a4), _Unwrap5::apply(__a5), _Unwrap6::apply(__a6), _Unwrap7::apply(__a7), _Unwrap8::apply(__a8)));
       return cxx14::rvalue<__obj>(__p);
     }
 
