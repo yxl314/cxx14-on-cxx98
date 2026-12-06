@@ -132,8 +132,14 @@ TEST(ConditionVariable, WaitForTimesOutWithoutNotify)
   cxx14::mutex m;
   cxx14::condition_variable cv;
   cxx14::unique_lock<cxx14::mutex> lk(m);
-  EXPECT_EQ(cxx14::cv_status::timeout,
-            cv.wait_for(lk, cxx14::chrono::milliseconds(1)));
+  /* 无通知者时必须最终返回 timeout。注意：非谓词 wait_for 允许**虚假唤醒**
+   * （C++ 标准允许，Win32 SRW 条件变量与 pthread 都可能发生），因此单次调用
+   * 合法地可能返回 no_timeout；这里允许有限次虚假唤醒，但 64 次都到不了
+   * timeout 就是实现缺陷（而非测试抖动）。 */
+  cxx14::cv_status st = cxx14::cv_status::no_timeout;
+  for (int i = 0; i != 64 && st == cxx14::cv_status::no_timeout; ++i)
+    st = cv.wait_for(lk, cxx14::chrono::milliseconds(1));
+  EXPECT_EQ(cxx14::cv_status::timeout, st);
   EXPECT_TRUE(lk.owns_lock());
   EXPECT_EQ(cxx14::cv_status::timeout,
             cv.wait_until(lk, cxx14::chrono::steady_clock::now()));

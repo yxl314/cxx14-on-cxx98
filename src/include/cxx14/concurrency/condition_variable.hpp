@@ -230,11 +230,17 @@ private:
       // P1：唯一时间换算入口在胶水（to_backend_abs_ns）；本头只传 chrono 时间点，
       // 不把纳秒/绝对时间暴露给公开实现。超时判定用**该 Clock 自己的 now()**与
       // atime 比较（按传入 Clock 计算，跨时钟语义正确）。
-      detail::concurrency::native_backend::cond_timedwait_until(
-	&_M_cond, __lock.mutex()->native_handle(), __atime);
+      const bool __timed_out =
+	detail::concurrency::native_backend::cond_timedwait_until(
+	    &_M_cond, __lock.mutex()->native_handle(), __atime);
 
-      return (_Clock::now() < __atime
-	      ? cv_status::no_timeout : cv_status::timeout);
+      /* 后端确认超时 → 必须报 timeout。旧实现丢弃该返回值、仅用事后时钟比较，
+       * 在 Win32 的毫秒取整/时钟粒度下会把"真超时"误判成 no_timeout
+       * （五机矩阵 msvc64-O3 实测）。时钟比较保留为边界兜底（例如被唤醒时
+       * 恰好已过截止点）。 */
+      if (__timed_out || !(_Clock::now() < __atime))
+	return cv_status::timeout;
+      return cv_status::no_timeout;
     }
 };
 

@@ -184,6 +184,15 @@
 # define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 1
 #endif
 
+/* MSVC 的 <atomic> 会**无条件**定义 ATOMIC_*_LOCK_FREE；若本头先定义，宿主
+   <atomic> 之后再被包含（gtest/用户代码）就会 C4005 宏重定义，并且实质是
+   "伞头污染宿主宏环境"（BUG-CXX14-001 同类）。MSVC 恒为 C++14 模式，直接先
+   包含宿主 <atomic> 让宿主拥有这些宏；下列 #ifndef 保护随即自动跳过。
+   GCC/Clang 侧 <atomic> 的定义与本头取值一致（同为 __GCC_ATOMIC_*），无冲突。 */
+#if defined(_MSC_VER)
+# include <atomic>
+#endif
+
 #ifndef ATOMIC_BOOL_LOCK_FREE
 # if CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS && defined(__GCC_ATOMIC_BOOL_LOCK_FREE)
 #  define ATOMIC_BOOL_LOCK_FREE __GCC_ATOMIC_BOOL_LOCK_FREE

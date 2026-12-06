@@ -213,15 +213,17 @@ struct concurrency_ops : public concurrency_native_types
 #endif
   }
 
+  /// 返回值：true = 后端确认超时；false = 被唤醒（含虚假唤醒）。
   template<typename _Clock, typename _Duration>
-  static void
+  static bool
   cond_timedwait_until (native_cond_type *__c, native_mutex_type *__m,
       const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
 #if defined(CXX14_GTHREAD_PTHREAD) || defined(CXX14_GTHREAD_WIN32)
     native_time_type __ts;
     make_abs_time (&__ts, to_backend_abs_ns (__atime));
-    ::cxx14::detail::concurrency::__gthread_cond_timedwait (__c, __m, &__ts);
+    return ::cxx14::detail::concurrency::__gthread_cond_timedwait (
+	__c, __m, &__ts) == ETIMEDOUT;
 #else
     /* 单线程：没有其它线程能 notify，唯一诚实的结果是“等到截止时间后按超时
      * 返回”。忙等退化（SINGLE clock 为秒级墙钟，P2b 契约口径）；公开头随后用
@@ -232,6 +234,7 @@ struct concurrency_ops : public concurrency_native_types
     const ::cxx14::chrono::nanoseconds __abs = to_backend_abs_ns (__atime);
     while (_M_now_realtime_ns () < __abs)
       ::cxx14::detail::concurrency::__gthread_yield ();
+    return true;
 #endif
   }
 

@@ -109,15 +109,21 @@ TEST(UmbrellaMacroHostPreserve, HostVersionMacrosUnchanged)
 	(void)umb_before_vocab_function_requires;
 	(void)umb_before_vocab_valid_range;
 	(void)umb_before_vocab_nonempty;
+#if !defined(_MSC_VER)
+	/* MSVC 无 __try/__catch 词法宏快照（声明处已排除，这里同步排除使用处；
+	   否则 MSVC 报 C2065 未声明标识符）。 */
 	(void)umb_before_vocab_try;
 	(void)umb_before_vocab_catch;
+#endif
 	(void)umb_after_vocab_throw_again;
 	(void)umb_after_vocab_class_requires;
 	(void)umb_after_vocab_function_requires;
 	(void)umb_after_vocab_valid_range;
 	(void)umb_after_vocab_nonempty;
+#if !defined(_MSC_VER)
 	(void)umb_after_vocab_try;
 	(void)umb_after_vocab_catch;
+#endif
 	EXPECT_STREQ(umb_before_glibcxx, umb_after_glibcxx);
 	EXPECT_STREQ(umb_before_abi, umb_after_abi);
 	/* 防真空：libstdc++ 下 __GLIBCXX__ 必须真实展开为日期数字，而不是 token */
