@@ -15,6 +15,114 @@
 namespace
 {
 
+/* ---------------------------------------------------------------------------
+ * C++17 allocator_traits::is_always_equal 的等价回退（参考侧旧库兼容）
+ *
+ * is_always_equal 是 C++17 设施：libstdc++ >= 7 提供；GCC 5.4（libstdc++
+ * 20160609，ubuntu16 的 gcc/clang 组都用它）的 allocator_traits 没有该成员
+ * 类型 → 参考侧 C++14 编译直接报 “has not been declared”。
+ *
+ * 回退实现严格按 C++17 [allocator.traits.types] 的规定（不降语义）：
+ *   - 分配器自身有 Alloc::is_always_equal → 用它；
+ *   - 否则 is_empty<Alloc>（C++17 规定的回退）。
+ * 对 std::allocator<T>：为空类型 → true，与 C++17 的 true_type 一致；
+ * 对 MemMinimalAlloc（空）→ true；对 MemNonEmptyAlloc（非空）→ false，
+ * 与 GCC 7+/libstdc++ 9/15 的真实 traits 逐项同值。
+ * 新库（libstdc++ >= 20170101）仍走真实 allocator_traits，参考侧语义不变。
+ * --------------------------------------------------------------------------- */
+#if defined(__GLIBCXX__) && (__GLIBCXX__ < 20170101)
+template <typename __Alloc>
+struct StdHasIsAlwaysEqualMember
+{
+  template <typename __U>
+  static char __test(typename __U::is_always_equal *);
+  template <typename __U>
+  static long __test(...);
+  static const bool value = (sizeof(__test<__Alloc>(0)) == sizeof(char));
+};
+
+template <typename __Alloc, bool __Has = StdHasIsAlwaysEqualMember<__Alloc>::value>
+struct StdIsAlwaysEqual : std::is_empty<__Alloc>
+{
+};
+
+template <typename __Alloc>
+struct StdIsAlwaysEqual<__Alloc, true> : __Alloc::is_always_equal
+{
+};
+
+template <typename __Alloc>
+struct StdIsAlwaysEqualOrFallback
+{
+  static const bool value = StdIsAlwaysEqual<__Alloc>::value;
+};
+
+/* 旧 libstdc++（实测 GCC 5.4 / libstdc++ 20160609）的
+ * allocator_traits::max_size 回退实现与 C++14 标准不一致：
+ * 分配器没有 max_size() 成员时它返回 numeric_limits<size_type>::max()，
+ * 没有按 [allocator.traits.members] 除以 sizeof(value_type)。
+ * 参考侧按标准公式回退，保证与产品侧（标准语义）逐项同值。
+ * 新库（libstdc++ >= 20170101）仍走真实 allocator_traits::max_size。 */
+template <typename __Alloc>
+struct StdHasMaxSizeMember
+{
+  template <typename __U>
+  static char __test(decltype(&__U::max_size));
+  template <typename __U>
+  static long __test(...);
+  static const bool value = (sizeof(__test<__Alloc>(0)) == sizeof(char));
+};
+
+template <typename __Alloc, bool __Has = StdHasMaxSizeMember<__Alloc>::value>
+struct StdMaxSizeImpl
+{
+  static typename std::allocator_traits<__Alloc>::size_type
+  get(const __Alloc &__a)
+  {
+    return __a.max_size();
+  }
+};
+
+template <typename __Alloc>
+struct StdMaxSizeImpl<__Alloc, false>
+{
+  static typename std::allocator_traits<__Alloc>::size_type
+  get(const __Alloc &)
+  {
+    return (std::numeric_limits<
+                typename std::allocator_traits<__Alloc>::size_type>::max)() /
+           sizeof(typename __Alloc::value_type);
+  }
+};
+
+template <typename __Alloc>
+struct StdMaxSizeOrFallback
+{
+  static typename std::allocator_traits<__Alloc>::size_type
+  get(const __Alloc &__a)
+  {
+    return StdMaxSizeImpl<__Alloc>::get(__a);
+  }
+};
+#else
+template <typename __Alloc>
+struct StdIsAlwaysEqualOrFallback
+{
+  static const bool value =
+      std::allocator_traits<__Alloc>::is_always_equal::value;
+};
+
+template <typename __Alloc>
+struct StdMaxSizeOrFallback
+{
+  static typename std::allocator_traits<__Alloc>::size_type
+  get(const __Alloc &__a)
+  {
+    return std::allocator_traits<__Alloc>::max_size(__a);
+  }
+};
+#endif
+
 /* std C++14 的花式指针 rebind 约定是 **alias template**
  * （[pointer.traits.types]：rebind<U> = typename Ptr::template rebind<U>），
  * 与 C++98 载体的 rebind<U>::other 不同；两侧各自定义等价指针类型，
@@ -85,10 +193,10 @@ static const MEM_ORACLE_CASE kCases[] = {
     MEM_CASE(alloc_pocs_value,
              (std::allocator_traits<std::allocator<int> >::propagate_on_container_swap::value))
     MEM_CASE(alloc_is_always_equal,
-             (std::allocator_traits<std::allocator<int> >::is_always_equal::value))
+             (StdIsAlwaysEqualOrFallback<std::allocator<int> >::value))
     MEM_CASE(alloc_member_pocma,
              (std::allocator<int>::propagate_on_container_move_assignment::value))
-    MEM_CASE(alloc_member_is_always_equal, (std::allocator<int>::is_always_equal::value))
+    MEM_CASE(alloc_member_is_always_equal, (StdIsAlwaysEqualOrFallback<std::allocator<int> >::value))
     MEM_CASE(alloc_void_value_type,
              (std::is_same<std::allocator_traits<std::allocator<void> >::value_type, void>::value))
     MEM_CASE(alloc_void_pointer_type,
@@ -118,16 +226,16 @@ static const MEM_ORACLE_CASE kCases[] = {
     MEM_CASE(minimal_pocs,
              (std::allocator_traits<MemMinimalAlloc<int> >::propagate_on_container_swap::value))
     MEM_CASE(minimal_is_always_equal,
-             (std::allocator_traits<MemMinimalAlloc<int> >::is_always_equal::value))
+             (StdIsAlwaysEqualOrFallback<MemMinimalAlloc<int> >::value))
     MEM_CASE(minimal_max_size_fallback,
-             (std::allocator_traits<MemMinimalAlloc<int> >::max_size(MemMinimalAlloc<int>())
+             (StdMaxSizeOrFallback<MemMinimalAlloc<int> >::get(MemMinimalAlloc<int>())
               == (std::numeric_limits<std::size_t>::max)() / sizeof(int)))
     MEM_CASE(diffonly_size_type,
              (std::is_same<std::allocator_traits<MemDiffOnlyAlloc<int> >::size_type, unsigned short>::value))
     MEM_CASE(nonempty_is_always_equal,
-             (std::allocator_traits<MemNonEmptyAlloc>::is_always_equal::value))
+             (StdIsAlwaysEqualOrFallback<MemNonEmptyAlloc>::value))
     MEM_CASE(nomax_max_size_fallback,
-             (std::allocator_traits<MemNoMaxAlloc>::max_size(MemNoMaxAlloc())
+             (StdMaxSizeOrFallback<MemNoMaxAlloc>::get(MemNoMaxAlloc())
               == (std::numeric_limits<std::size_t>::max)() / sizeof(int)))
     MEM_CASE(note_a_single_template,
              (std::is_same<std::allocator_traits<MemMinimalAlloc<int> >::rebind_alloc<char>,

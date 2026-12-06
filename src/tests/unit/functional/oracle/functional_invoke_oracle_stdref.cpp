@@ -8,6 +8,15 @@
 #include <utility>
 #include <cstring>
 
+/* 参考侧旧库兼容：GCC 5.4（libstdc++ 20160609）的 _Mem_fn 对 reference_wrapper
+ * 存在已知重载二义（详见 shared cases hpp 中 memfn_refwrap 用例的注释）。
+ * clang 3.8 虽然也用 libstdc++ 5.4 头，但其重载解析不受影响，故排除 __clang__；
+ * g++-9/g++-15 的 __GLIBCXX__ 已远新于阈值，不触发。 */
+#if defined(__GLIBCXX__) && defined(__GNUC__) && !defined(__clang__) && \
+    (__GLIBCXX__ < 20170101)
+#  define CXX14_ORACLE_STDREF_MEMFN_REFWRAP_VIA_GET 1
+#endif
+
 namespace ct = std;
 
 #include "functional_invoke_oracle_cases.hpp"

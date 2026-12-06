@@ -174,3 +174,25 @@ python3 tools/cross_matrix/validate_matrix_plan.py   # dry-run：92/20/2 + 命�
 - MSVC 编排当前 staged **86** 个公开 C++98 运行时用例 = **native 76 + win32-emulation 10**；
   该 86 是 MSVC harness 口径（`CANONICAL_TESTS=86`），不是跨系统驱动用例数；win32-emulation
   仅 MSVC/test-only POSIX shim，单列且不计入 `public_matrix_pass`。树变化时以实际注册结果为准。
+
+## 附：32 位 C++14 参考侧环境与第二轮矩阵驱动（Round-2 新增）
+
+### 为什么需要
+老机器（centos6/7）的 `devtoolset-9` 只装 x86_64，其 `.../gcc/x86_64-redhat-linux/9/32/`
+下的 `libstdc++.a`、`libstdc++fs.a`、`libstdc++_nonshared.a` 是指向不存在的
+`i686-redhat-linux/9/` 的**断链** → `g++-9 -m32 -std=c++14` 只能编译、不能链接，
+导致 oracle 差分测试的 std C++14 参考侧在 32 位组无法编译（矩阵 SKIP-ENV）。
+
+### 工具
+| 文件 | 作用 |
+|---|---|
+| `build_gcc9_m32.sh` | 在 EL6/EL7 本机构建 GCC 9.3.0 的 32 位 libgcc+libstdc++（`--without-isl`，in-tree gmp/mpfr/mpc，用 devtoolset g++ 作 host） |
+| `install_gcc9_m32_into_devtoolset.sh` | 把 32 位产物补进 devtoolset `9/32/`（替换断链 + `libstdc++.so` 直连 `.so.6`），含自检 |
+| `probe_stdref36.sh` | 统计 36 个 `oracle/*_stdref.cpp` 在指定编译器/位数下能否编译通过 |
+| `run_matrix_r3.sh` | 第二轮四机矩阵驱动（32 位组的 stdref 编译器走 `--stdref-cxx=/usr/local/bin/g++-9`） |
+
+### 关键事实（实测）
+- multilib 安装产物：**32 位在 `<prefix>/lib/`，64 位在 `<prefix>/lib64/`**；target triple 是 `x86_64-pc-linux-gnu`
+- 必须在**目标机本机构建**：centos7 上构建的 32 位 libstdc++ 依赖 `aligned_alloc@GLIBC_2.16` / `clock_gettime@GLIBC_2.17`，拷到 centos6（glibc 2.12）会链接失败
+- 快捷替代方案（用系统旧 libstdc++ 链接）**不可行**：实测 36 个 stdref 只有 24 个能链上（缺 sized delete、`__throw_out_of_range_fmt`、`_V2::system_category`、`__cxx11` 等新符号）
+- 完成后 `g++-9 -m32 -std=c++14` 静态链接（`-static-libstdc++`）即可编译+运行，36 个 stdref 全部通过，32 位组 SKIP-ENV 归零

@@ -80,7 +80,20 @@ static int fn_invoke_case_memfn_refwrap()
 {
   FN_INVOKE_WIDGET __w(7);
   int __d = 2;
+#ifdef CXX14_ORACLE_STDREF_MEMFN_REFWRAP_VIA_GET
+  /* 参考侧旧库兼容（GCC 5.4 / libstdc++ 20160609）：
+   * libstdc++ 5.4 的 _Mem_fn 对 member function + reference_wrapper 存在
+   * **已知重载二义**（“Handle reference wrappers” 与 “Handle smart pointers”
+   * 两个 operator() 模板的约束在默认模板实参里，GCC 5.4 无法排序；GCC 6 的
+   * __invoke 重构后修复，g++-9/15 与 clang 均已实测可编）。
+   * 该旧库上没有等价的 refwrap 直传写法（显式指定 operator() 模板实参也会
+   * 落到 `*refwrap` 路径而失败），故 std 参考侧改经 reference_wrapper::get()
+   * 传入同一左值对象，可观察值（7+2=9）与产品侧 refwrap 路径完全一致。
+   * 仅 stdref 在老 GCC 下定义该宏；产品侧、clang、新库仍走 refwrap 原路径。 */
+  return ct::mem_fn(&FN_INVOKE_WIDGET::add)(ct::ref(__w).get(), __d);
+#else
   return ct::mem_fn(&FN_INVOKE_WIDGET::add)(ct::ref(__w), __d);
+#endif
 }
 
 static int fn_invoke_case_memfn_shared_ptr()
