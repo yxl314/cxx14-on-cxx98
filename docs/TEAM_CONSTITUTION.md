@@ -45,6 +45,26 @@ ubuntu26（本机）/ ubuntu22 / ubuntu16 / centos6 / macos / win11 全部通过
 - 校验：本机不应出现 `build*/`、`*.o`、`CMakeCache.txt` 等构建产物；发现即视为违反
 - 违反者：停止该 agent 的相关工作，结论作废重跑
 
+---
+## 规则 7 · 多机矩阵验收（编译与测试）
+所有修复/交付在合并前，必须在下列 **5 台矩阵目标机**上通过
+**`{gcc, clang} × {32 位, 64 位} × {Debug, O1, O2, O3}`**（win11 另加 **MSVC**）：
+
+| 机器 | 已确认工具链 | 角色 |
+|---|---|---|
+| `ssh centos6` | gcc/g++ 4.4.7、clang/clang++ 3.4.2、cmake3 3.6.1、python3.4 | 矩阵目标 |
+| `ssh centos7` | gcc/g++ 4.8.5、clang/clang++ 3.4.2、cmake3 3.17.5、python3.6 | 矩阵目标 |
+| `ssh ubuntu16` | gcc/g++ 5.4.0、clang/clang++ 3.8.0、cmake 3.5.1、python3.5 | 矩阵目标 |
+| `ssh ubuntu26` | gcc/g++ 15.2.0、clang/clang++ 21.1、cmake 3.28（=构建机 `ubuntu`，192.168.3.21 / 192.168.220.128） | 矩阵目标 |
+| `ssh win11` | MSVC 14.52（VS18，vcvars32/64）、MSYS2 `mingw32`(i686)/`ucrt64`(x64) 的 gcc+clang | 矩阵目标（含 MSVC） |
+| `pad` | 本人工作站（hostname `localhost`，PRoot） | **控制端，禁止编译/运行** |
+
+- 32/64 位、四档优化级别**逐格真实执行**；**未执行/被排除 ≠ 通过**（排除项须逐条登记理由）
+- 缺工具链**自行安装**（除 win11 外，所有设备口令为 `123`）
+- 每格须留证据：实际编译命令与 flags、逐用例结果、汇总 JSON
+- 同一台机器同一时间只允许一个矩阵进程（串行纪律），不同机器可并行
+- 违反：该修复不得合并
+
 ## 配套：资源与协作
 - 每 agent 只用自己 worktree 与 build 目录；不跨 worktree 写
 - 长命令 `timeout 300`；测试 `timeout 120`；变异/循环 `timeout 30`
@@ -59,4 +79,5 @@ ubuntu26（本机）/ ubuntu22 / ubuntu16 / centos6 / macos / win11 全部通过
 
 ## 版本
 v1.0（2026-12-03）首版，含用户追加的 5 条规定。
+v1.3（2026-12-06）新增/扩写规则 7：5 台矩阵目标机（centos6/centos7/ubuntu16/ubuntu26/win11）× gcc/clang × 32/64 × Debug/O1/O2/O3（win11 另加 MSVC）；pad 为本机控制端，禁止编译运行。
 v1.1（2026-12-06）新增规则 6：编译/运行只在远端，本机禁编禁跑（用户要求）。变更需版本号与原因。
