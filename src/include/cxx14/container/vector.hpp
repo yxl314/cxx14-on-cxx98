@@ -2186,7 +2186,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	if (max_size() - size() < __n)
 	  detail::container::__throw_length_error((__s));
 
-	const size_type __len = size() + cxx14::max(size(), __n);
+	const size_type __len = size() + (cxx14::max)(size(), __n);
 	return (__len < size() || __len > max_size()) ? max_size() : __len;
       }
 
@@ -3376,7 +3376,7 @@ template<typename _Alloc>
       if (max_size() - size() < __n)
 	detail::container::__throw_length_error((__s));
 
-      const size_type __len = size() + cxx14::max(size(), __n);
+      const size_type __len = size() + (cxx14::max)(size(), __n);
       return (__len < size() || __len > max_size()) ? max_size() : __len;
     }
 

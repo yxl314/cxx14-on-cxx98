@@ -387,7 +387,7 @@ namespace chrono
       {
 	static _Rep
 	get()
-	{ return numeric_limits<_Rep>::min(); }
+	{ return (numeric_limits<_Rep>::min)(); }
       };
 
     template<typename _Rep>
@@ -395,7 +395,7 @@ namespace chrono
       {
 	static _Rep
 	get()
-	{ return -numeric_limits<_Rep>::max(); }
+	{ return -(numeric_limits<_Rep>::max)(); }
       };
 
     /// duration_values
@@ -407,11 +407,11 @@ namespace chrono
 	{ return _Rep(0); }
 
 	static constexpr _Rep
-	max()
-	{ return numeric_limits<_Rep>::max(); }
+	(max)()
+	{ return (numeric_limits<_Rep>::max)(); }
 
 	static constexpr _Rep
-	min()
+	(min)()
 	{ return __rep_lowest<_Rep>::get(); }
       };
 
@@ -553,12 +553,12 @@ namespace chrono
 	{ return duration(duration_values<rep>::zero()); }
 
 	static constexpr duration
-	min()
-	{ return duration(duration_values<rep>::min()); }
+	(min)()
+	{ return duration((duration_values<rep>::min)()); }
 
 	static constexpr duration
-	max()
-	{ return duration(duration_values<rep>::max()); }
+	(max)()
+	{ return duration((duration_values<rep>::max)()); }
 
       private:
 	rep __r;
@@ -781,12 +781,12 @@ namespace chrono
 
 	// special values
 	static constexpr time_point
-	min()
-	{ return time_point(duration::min()); }
+	(min)()
+	{ return time_point((duration::min)()); }
 
 	static constexpr time_point
-	max()
-	{ return time_point(duration::max()); }
+	(max)()
+	{ return time_point((duration::max)()); }
 
       private:
 	duration __d;

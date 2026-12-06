@@ -282,28 +282,28 @@ lexicographical_compare(_II1 __first1, _II1 __last1, _II2 __first2,
 
 template <typename _Tp>
 inline const _Tp &
-max(const _Tp &__a, const _Tp &__b)
+(max)(const _Tp &__a, const _Tp &__b)
 {
 	return __a < __b ? __b : __a;
 }
 
 template <typename _Tp>
 inline const _Tp &
-min(const _Tp &__a, const _Tp &__b)
+(min)(const _Tp &__a, const _Tp &__b)
 {
 	return __b < __a ? __b : __a;
 }
 
 template <typename _Tp, typename _Compare>
 inline const _Tp &
-max(const _Tp &__a, const _Tp &__b, _Compare __comp)
+(max)(const _Tp &__a, const _Tp &__b, _Compare __comp)
 {
 	return __comp(__a, __b) ? __b : __a;
 }
 
 template <typename _Tp, typename _Compare>
 inline const _Tp &
-min(const _Tp &__a, const _Tp &__b, _Compare __comp)
+(min)(const _Tp &__a, const _Tp &__b, _Compare __comp)
 {
 	return __comp(__b, __a) ? __b : __a;
 }

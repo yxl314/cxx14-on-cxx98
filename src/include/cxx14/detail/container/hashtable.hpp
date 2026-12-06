@@ -430,7 +430,7 @@ namespace container
 	  size_type __nb_elems = __distance_fw(__first, __last);
 	  size_type __bkt_count =
 	    _M_rehash_policy._M_next_bkt(
-	      cxx14::max(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
+	      (cxx14::max)(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
 			 __bucket_hint));
 
 	  if (__bkt_count > _M_bucket_count)
@@ -505,7 +505,7 @@ namespace container
 	  size_type __nb_elems = __distance_fw(__f, __l);
 	  size_type __bkt_count =
 	    _M_rehash_policy._M_next_bkt(
-	      cxx14::max(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
+	      (cxx14::max)(_M_rehash_policy._M_bkt_for_elements(__nb_elems),
 			 __n));
 
 	  if (__bkt_count > _M_bucket_count)
@@ -1553,7 +1553,7 @@ namespace container
       {
 	const __rehash_state& __saved_state = _M_rehash_policy._M_state();
 	::std::size_t __buckets
-	  = cxx14::max(_M_rehash_policy._M_bkt_for_elements(_M_element_count + 1),
+	  = (cxx14::max)(_M_rehash_policy._M_bkt_for_elements(_M_element_count + 1),
 		       __n);
 	__buckets = _M_rehash_policy._M_next_bkt(__buckets);
 

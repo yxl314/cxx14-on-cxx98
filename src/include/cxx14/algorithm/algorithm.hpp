@@ -1999,7 +1999,7 @@ __merge_sort_loop(_RandomAccessIterator1 __first,
 				     __result, __comp);
       __first += __two_step;
     }
-  __step_size = cxx14::min(_Distance(__last - __first), __step_size);
+  __step_size = (cxx14::min)(_Distance(__last - __first), __step_size);
 
   cxx14::__move_merge(__first, __first + __step_size,
 		      __first + __step_size, __last, __result, __comp);

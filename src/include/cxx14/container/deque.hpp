@@ -1248,7 +1248,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       const size_t __num_nodes = (__num_elements/ __deque_buf_size(sizeof(_Tp))
 				  + 1);
 
-      this->_M_impl._M_map_size = cxx14::max((size_t) _S_initial_map_size,
+      this->_M_impl._M_map_size = (cxx14::max)((size_t) _S_initial_map_size,
 					   size_t(__num_nodes + 2));
       this->_M_impl._M_map = _M_allocate_map(this->_M_impl._M_map_size);
 
@@ -3937,7 +3937,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       else
 	{
 	  size_type __new_map_size = this->_M_impl._M_map_size
-	                             + cxx14::max(this->_M_impl._M_map_size,
+	                             + (cxx14::max)(this->_M_impl._M_map_size,
 						__nodes_to_add) + 2;
 
 	  _Map_pointer __new_map = this->_M_allocate_map(__new_map_size);
@@ -3991,7 +3991,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       while (__len > 0)
 	{
 	  const difference_type __clen
-	    = cxx14::min(__len, cxx14::min(__first._M_last - __first._M_cur,
+	    = (cxx14::min)(__len, (cxx14::min)(__first._M_last - __first._M_cur,
 				       __result._M_last - __result._M_cur));
 	  cxx14::copy(__first._M_cur, __first._M_cur + __clen, __result._M_cur);
 	  __first += __clen;
@@ -4030,8 +4030,8 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	      __rend = *(__result._M_node - 1) + __rlen;
 	    }
 
-	  const difference_type __clen = cxx14::min(__len,
-						  cxx14::min(__llen, __rlen));
+	  const difference_type __clen = (cxx14::min)(__len,
+						  (cxx14::min)(__llen, __rlen));
 	  cxx14::copy_backward(__lend - __clen, __lend, __rend);
 	  __last -= __clen;
 	  __result -= __clen;
