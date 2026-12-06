@@ -3,7 +3,7 @@
 适配对象：
 
 ```text
-/home/honor/桌面/code/cxx14_on_cxx98
+/home/honor/桌面/code/cxx14-on-cxx98
 branch: main
 HEAD:   594b0d694 (v7.7.1)
 ```
@@ -118,7 +118,7 @@ ctest --test-dir build-default --output-on-failure
 cmake -S . -B build-cxx14 \
   -DCMAKE_BUILD_TYPE=Release \
   -DTASKFORGE_USE_CXX14_LIB=ON \
-  -DTASKFORGE_CXX14_ROOT=/home/honor/桌面/code/cxx14_on_cxx98
+  -DTASKFORGE_CXX14_ROOT=/home/honor/桌面/code/cxx14-on-cxx98
 cmake --build build-cxx14 -j
 ctest --test-dir build-cxx14 --output-on-failure
 ```

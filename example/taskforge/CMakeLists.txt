@@ -2,8 +2,10 @@ cmake_minimum_required(VERSION 2.8.12...3.5)
 project(taskforge C CXX)
 
 option(TASKFORGE_USE_CXX14_LIB "Use cxx14_on_cxx98 instead of std aliases" OFF)
-set(TASKFORGE_CXX14_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../cxx14_on_cxx98"
-    CACHE PATH "Path to cxx14_on_cxx98 checkout")
+# 本仓已把 taskforge 并入主仓库（example/taskforge/），库根 = 仓库根（上两级）；
+# 历史上 taskforge 是独立仓库、与 cxx14_on_cxx98 平级，故旧默认值是 "../cxx14_on_cxx98"。
+set(TASKFORGE_CXX14_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.."
+    CACHE PATH "Path to cxx14_on_cxx98 checkout (repo root)")
 
 if(CMAKE_VERSION VERSION_LESS 3.1)
   if(TASKFORGE_USE_CXX14_LIB)
