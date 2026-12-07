@@ -286,7 +286,7 @@ COMPILE_CXX11_PATTERNS = (
     (re.compile(r"variadic templates"), "可变参数模板"),
     (re.compile(r"extended initializer lists only available"), "initializer_list"),
     (re.compile(r"before .{1,4}\[\.{1,4} token"), "lambda"),
-    (re.compile(r"ISO C++ forbids declaration of .* with no type"), "auto/隐式类型"),
+    (re.compile(r"ISO C\+\+ forbids declaration of .* with no type"), "auto/隐式类型"),
     (re.compile(r"nullptr.{0,30}was not declared"), "nullptr"),
     (re.compile(r"before .{1,4}using.{1,4}"), "using 别名"),
     (re.compile(r"noexcept"), "noexcept"),

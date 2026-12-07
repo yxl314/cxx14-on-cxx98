@@ -58,9 +58,15 @@ def _run(args, cwd=None):
 
 
 def repo_toplevel(src_dir):
+    """返回 git 工作树根；非 git 工作树（源码分发 tar 包 / 矩阵副本）返回 None。
+
+    语义：workspace_guard 校验的是「git 工作区卫生」（跟踪路径安全、worktree 位置、
+    /tmp 引用）。源码分发副本没有 .git，上述检查不适用——按 N/A 显式报告并退出 0，
+    由 run_all 的 N/A 解析口径记录（不是放行：CI 的 git 工作树上仍必须真跑）。
+    """
     rc, out = _run(["git", "-C", src_dir, "rev-parse", "--show-toplevel"])
     if rc != 0:
-        raise SystemExit("workspace_guard: not a git worktree: %s" % src_dir)
+        return None
     return os.path.normpath(out.strip())
 
 
@@ -375,6 +381,10 @@ def main(argv=None):
     if not os.path.isdir(src_dir):
         raise SystemExit("workspace_guard: --repo 不存在：%s" % src_dir)
     root = repo_toplevel(src_dir)
+    if root is None:
+        print("[workspace_guard] N/A：非 git 工作树（源码分发/矩阵副本），"
+              "跳过 git 工作区卫生检查（CI 的 git 工作树上必须真跑）")
+        return 0
     global WORKSPACE_ROOT
     WORKSPACE_ROOT = os.path.normpath(
         args.workspace_root

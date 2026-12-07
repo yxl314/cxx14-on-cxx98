@@ -39,3 +39,7 @@ Testing/
 *.gcov
 coverage/
 *.log
+# 跨平台矩阵产物（脚本入库，结果/日志不入库）
+_matrix/results/
+_matrix/logs/
+_matrix/snapshot/

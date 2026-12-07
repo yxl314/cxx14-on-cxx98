@@ -238,7 +238,10 @@ function(cxx14_add_gtest_test src scope)
       # `*_oracle_std_cases()` 引用会成为悬空 extern（旧行为的 36 个链接失败）。
       # 按「明确 SKIP」处理：该 oracle 用例整测试不注册，打印可审计 SKIP 行；
       # 只有“该 TU 确实引用 std 用例”时才跳过（没引用则照常注册）。
-      file(STRINGS "${src}" _oracle_std_calls REGEX "_std_cases[ \t]*\\(")
+      # 兼容两种 oracle 参考侧引用：共享用例表 `*_std_cases(` 与
+      # C-API 形式 `tt_<name>_std_(count|run|name|check)(`（complexity 等）。
+      file(STRINGS "${src}" _oracle_std_calls
+           REGEX "_std_cases[ \t]*\\(|_[A-Za-z0-9_]+_std_(count|run|name|check|aux_check)[ \t]*\\(")
       if(_oracle_std_calls)
         math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
         set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)

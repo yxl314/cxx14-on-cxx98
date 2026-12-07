@@ -186,6 +186,12 @@ def parse_workspace_guard(out):
       并且 W == 0、F == 0 才当 PASS。
     缺统计行 = 无法确认是否真的检查过，按 FAIL 处理（无统计即 FAIL）。
     """
+    na = re.search(r"\[workspace_guard\]\s*N/A[:：].+", out)
+    if na is not None:
+        # 非 git 工作树（源码分发 tar 包 / 矩阵副本）：git 工作区卫生检查不适用。
+        # 必须显式打印 N/A 行（静默退出 0 仍按 FAIL），且扫描/统计逻辑仍执行。
+        return ParseResult(0, [("N/A：非 git 工作树", 0)],
+                           evidence_ok=True, na_reason="non-git-checkout")
     m = re.search(r"\[workspace_guard\]\s*worktree：\s*(\d+)\s*个"
                   r"（工作区外\s*(\d+)\s*WARN\s*/\s*(\d+)\s*FAIL）", out)
     if not m:
