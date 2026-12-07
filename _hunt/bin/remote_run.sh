@@ -14,7 +14,7 @@ if ! cmake -S . -B build-hunt -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_CXX_FLAGS="$FLAGS" -DCXX14_ENABLE_INFRA_TESTS=ON "$@" > ../cfg.log 2>&1 ) \
     || { echo "RESULT $LABEL rc=2 cfg-FAIL"; tail -5 cfg.log; exit 2; }
 fi
-targets=$(cd build-hunt && cmake --build . --target help 2>/dev/null | sed -n 's/^\.\.\. \([^ ]*\).*/\1/p' | grep -i functional | tr '\n' ' ')
+targets=$(cd build-hunt && cmake --build . --target help 2>/dev/null | sed -n 's/^\.\.\. \([^ ]*\).*/\1/p' | grep -i "${TARGET_PATTERN:-functional}" | tr '\n' ' ')
 [ -n "$targets" ] || { echo "RESULT $LABEL rc=2 no-functional-targets"; exit 2; }
 build_ok=0
 # 旧 CMake（<3.12）不支持 `cmake --build -j`；且 <3.15 的 --target 只收一个目标。
@@ -35,7 +35,7 @@ fi
 warns=$(grep -c 'warning:' build.log || true)
 # 统一用「进入构建目录」写法：ctest 各版本（2.8~3.28）均可用；
 # 新版 --test-dir 在旧 ctest 上会被误当未知参数且返回 0，故不使用。
-( cd build-hunt && ctest -R functional -j"$J" --output-on-failure > ../ctest.log 2>&1 )
+( cd build-hunt && ctest -R "${TARGET_PATTERN:-functional}" -j"$J" --output-on-failure > ../ctest.log 2>&1 )
 rc=$?
 summary=$(grep -E 'tests passed|tests failed' ctest.log | tail -1)
 echo "RESULT $LABEL rc=$rc warns=$warns $summary"

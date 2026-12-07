@@ -1,0 +1,51 @@
+In file included from include/cxx14/container/container.hpp:37,
+                 from include/cxx14/tuple/tuple.hpp:66,
+                 from include/cxx14/detail/platform/support/tuple.hpp:14,
+                 from include/cxx14/smart_ptr/detail/tuple_include.hpp:5,
+                 from include/cxx14/smart_ptr/unique_ptr.hpp:129,
+                 from include/cxx14/smart_ptr/smart_ptr.hpp:61,
+                 from _hunt/smart_ptr-bughunt/neg_ref_plain.cpp:2:
+include/cxx14/detail/container/allocator.hpp: In instantiation of ‘void cxx14::detail::container::__gnu_cxx::new_allocator<_Tp>::construct(_Up*, const _A1&) [with _Up = S; _A1 = int; _Tp = S]’:
+include/cxx14/detail/container/allocator.hpp:836:20:   required from ‘static void cxx14::detail::container::__alloc_construct_dispatch1<_Alloc, _Up, _A1, <anonymous> >::_S_do(_Alloc&, _Up*, const _A1&) [with _Alloc = cxx14::detail::container::allocator<S>; _Up = S; _A1 = int; bool <anonymous> = true]’
+  836 |     { __a.construct(__p, __a1); }
+      |       ~~~~~~~~~~~~~^~~~~~~~~~~
+include/cxx14/detail/container/allocator.hpp:1010:61:   required from ‘static void cxx14::detail::container::__alloc_construct_ops<_Alloc>::construct(_Alloc&, _Up*, const _A1&) [with _Up = S; _A1 = int; _Alloc = cxx14::detail::container::allocator<S>]’
+ 1010 |       { __alloc_construct_dispatch1<_Alloc, _Up, _A1>::_S_do(__a, __p, __a1); }
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~
+include/cxx14/smart_ptr/shared_ptr_base.hpp:699:39:   required from ‘cxx14::_Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp>::_Sp_counted_ptr_inplace(_Alloc, const _A1&) [with _A1 = int; _Tp = S; _Alloc = cxx14::detail::container::allocator<S>; cxx14::__gnu_cxx::_Lock_policy _Lp = cxx14::__gnu_cxx::_S_atomic]’
+  699 |           allocator_traits<_Alloc>::construct(__a, _M_ptr(),
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+  700 |               __a1); // might throw
+      |               ~~~~~                           
+include/cxx14/smart_ptr/shared_ptr_base.hpp:855:4:   required from ‘cxx14::__shared_count<_Lp>::__shared_count(cxx14::_Sp_make_shared_tag, _Tp*, const _Alloc&, const _A1&) [with _Tp = S; _Alloc = cxx14::detail::container::allocator<S>; _A1 = int; cxx14::__gnu_cxx::_Lock_policy _Lp = cxx14::__gnu_cxx::_S_atomic]’
+  855 |           ::new (__mem) _Sp_cp_type(__a,
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  856 |                                     __arg1);
+      |                                     ~~~~~~~
+include/cxx14/smart_ptr/shared_ptr_base.hpp:1455:14:   required from ‘cxx14::__shared_ptr<_Tp, _Lp>::__shared_ptr(cxx14::_Sp_make_shared_tag, const _Alloc&, const _A1&) [with _Alloc = cxx14::detail::container::allocator<S>; _A1 = int; _Tp = S; cxx14::__gnu_cxx::_Lock_policy _Lp = cxx14::__gnu_cxx::_S_atomic]’
+ 1455 |         : _M_ptr(), _M_refcount(__tag, (_Tp*)0, __a,
+      |                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1456 |                                 __a1)
+      |                                 ~~~~~
+include/cxx14/smart_ptr/shared_ptr.hpp:416:38:   required from ‘cxx14::shared_ptr<_Tp>::shared_ptr(cxx14::_Sp_make_shared_tag, const _Alloc&, const _A1&) [with _Alloc = cxx14::detail::container::allocator<S>; _A1 = int; _Tp = S]’
+  416 |         : __shared_ptr<_Tp>(__tag, __a, __a1)
+      |                                             ^
+include/cxx14/smart_ptr/shared_ptr.hpp:782:14:   required from ‘cxx14::shared_ptr<_Tp1> cxx14::allocate_shared(const _Alloc&, const _A1&) [with _Tp = S; _Alloc = detail::container::allocator<S>; _A1 = int]’
+  782 |       return shared_ptr<_Tp>(_Sp_make_shared_tag(), __a,
+      |              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  783 |                              cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1));
+      |                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+include/cxx14/smart_ptr/shared_ptr.hpp:837:41:   required from ‘cxx14::shared_ptr<_Tp1> cxx14::make_shared(const _A1&) [with _Tp = S; _A1 = int]’
+  837 |       return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~
+  838 |                                        __a1);
+      |                                        ~~~~~
+_hunt/smart_ptr-bughunt/neg_ref_plain.cpp:4:71:   required from here
+    4 | int main() { int x = 0; cxx14::shared_ptr<S> p = cxx14::make_shared<S>(x); return 0; }
+      |                                                  ~~~~~~~~~~~~~~~~~~~~~^~~
+include/cxx14/detail/container/allocator.hpp:267:11: error: binding reference of type ‘int&’ to ‘const int’ discards qualifiers
+  267 |         { ::new((void *)__p) _Up(__a1); }
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+_hunt/smart_ptr-bughunt/neg_ref_plain.cpp:3:23: note: initializing argument 1 of ‘S::S(int&)’
+    3 | struct S { explicit S(int&) { } };
+      |                       ^~~~

@@ -1,0 +1,15 @@
+In file included from include/cxx14/smart_ptr/smart_ptr.hpp:58,
+                 from _hunt/smart_ptr-bughunt/neg_unique_ref_plain.cpp:2:
+include/cxx14/variadic/variadic.hpp: In instantiation of ‘static T* cxx14::variadic::construct<T, cxx14::typelist<A1, cxx14::null_type> >::apply(param1) [with T = S; A1 = int; param1 = const int&]’:
+include/cxx14/smart_ptr/unique_ptr.hpp:1233:41:   required from ‘cxx14::rvalue<typename cxx14::_MakeUniq<_Tp>::__single_object> cxx14::make_unique(const _A1&) [with _Tp = S; _A1 = int; typename _MakeUniq<_Tp>::__single_object = unique_ptr<S>]’
+ 1233 |         variadic::construct<_Tp, __args>::apply(_Unwrap1::apply(__a1)));
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+_hunt/smart_ptr-bughunt/neg_unique_ref_plain.cpp:4:69:   required from here
+    4 | int main() { int x = 0; cxx14::unique_ptr<S> p(cxx14::make_unique<S>(x)); return 0; }
+      |                                                ~~~~~~~~~~~~~~~~~~~~~^~~
+include/cxx14/variadic/variadic.hpp:212:24: error: binding reference of type ‘int&’ to ‘const int’ discards qualifiers
+  212 |                 return new T(a1);
+      |                        ^~~~~~~~~
+_hunt/smart_ptr-bughunt/neg_unique_ref_plain.cpp:3:23: note: initializing argument 1 of ‘S::S(int&)’
+    3 | struct S { explicit S(int&) { } };
+      |                       ^~~~

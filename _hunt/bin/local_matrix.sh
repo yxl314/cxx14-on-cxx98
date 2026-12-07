@@ -13,10 +13,10 @@ rm -rf "$BLD"
     -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
     -DCMAKE_CXX_FLAGS="$FLAGS" -DCXX14_ENABLE_INFRA_TESTS=ON "$@" > "$LOG.cfg.log" 2>&1 || { echo "RESULT $LABEL rc=2 cfg-FAIL"; exit 2; }
   # 只构建 functional 相关 target（含 oracle 参考侧 / selfsuff），大幅缩短矩阵时间
-  targets=$(cd "$BLD" && cmake --build . --target help 2>/dev/null | sed -n 's/^\.\.\. \([^ ]*\).*/\1/p' | grep -i functional | tr '\n' ' ')
+  targets=$(cd "$BLD" && cmake --build . --target help 2>/dev/null | sed -n 's/^\.\.\. \([^ ]*\).*/\1/p' | grep -i "${TARGET_PATTERN:-functional}" | tr '\n' ' ')
   (cd "$BLD" && cmake --build . -j"$(nproc)" --target $targets > "$LOG.build.log" 2>&1) || { echo "RESULT $LABEL rc=3 build-FAIL"; tail -5 "$LOG.build.log"; exit 3; }
   warns=$(grep -c 'warning:' "$LOG.build.log" || true)
-  (cd "$BLD" && ctest -R functional -j"$(nproc)" --output-on-failure > "$LOG.ctest.log" 2>&1)
+  (cd "$BLD" && ctest -R "${TARGET_PATTERN:-functional}" -j"$(nproc)" --output-on-failure > "$LOG.ctest.log" 2>&1)
   rc=$?
   summary=$(grep -E 'tests passed|tests failed' "$LOG.ctest.log" | tail -1)
   echo "RESULT $LABEL rc=$rc warns=$warns $summary"

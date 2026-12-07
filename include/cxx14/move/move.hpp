@@ -233,22 +233,12 @@ struct is_class_or_union
 // `const T` 对函数类型仍等于 T（cv 被忽略），故 is_const<const T> 为假；
 // 数组要排除——C++98 中数组的 cv 修饰落在元素类型上，const 数组不满足
 // “const T 是 const 限定类型”，会被误判为函数。
-#if CXX14_COMPILER_MSVC
-/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
- * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
- * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
-# pragma warning(push)
-# pragma warning(disable: 4180)
-#endif
 template<typename T>
 struct is_function
 {
 	enum { value = (!is_array<T>::value && !is_const<const T>::value) ? 1 : 0 };
 };
 
-#if CXX14_COMPILER_MSVC
-# pragma warning(pop)
-#endif
 // 平凡移动判据（参考《移动语义》S13 白名单的保守子集，改为“补集”写法）：
 //   * 平凡 = 非类/联合、非数组、非函数 —— 即算术类型、指针、枚举、成员指针、
 //     以及编译器扩展算术（long long 等）都按“move 即拷贝”处理，与 C++14
@@ -346,6 +336,47 @@ struct has_tag_ctor
 #else
 	template<typename U>
 	static yes_type test(char (*)[sizeof(U(*(tag<U>*)0))]);
+
+	template<typename U>
+	static no_type test(...);
+
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+#endif
+};
+
+// “T 是否能由 const tag<T>& 赋值”（即 T 是否实现了 tag 移动赋值）。
+// FIND-MOVE-001/002 修复：swap/exchange 的三交换/新值赋值需要 tag 赋值入口；
+// 只探测 tag 构造会把「explicit tag 构造 + 仅拷贝赋值」的合法类型误送入
+// tag 三交换，导致 `a = cxx14::move(b)` 无匹配硬错（std::swap 对等价类型
+// 可用）。有 __is_assignable 内建时用内建（访问检查按语言规则完成，私有
+// 拷贝赋值不产生硬错误）；老编译器（GCC 4.4–9）保留表达式探针（这些 GCC
+// 实测把访问错误折叠为替换失败，属 B 类边界，与 has_tag_ctor 同口径）。
+template<typename T>
+struct has_tag_assign
+{
+#if defined(CXX14_TT_ASSIGNABLE)
+	enum { value = __is_assignable(T&, const tag<T>&) ? 1 : 0 };
+#else
+	template<typename U>
+	static yes_type test(char (*)[sizeof(*(U *)0 = *(const tag<U> *)0)]);
+
+	template<typename U>
+	static no_type test(...);
+
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+#endif
+};
+
+// “T 是否可拷贝赋值”（`T& = const T&`）：exchange tag 入口在无 tag 赋值时
+// 回退到拷贝赋值（FIND-MOVE-002 混合路径）。
+template<typename T>
+struct has_copy_assign
+{
+#if defined(CXX14_TT_ASSIGNABLE)
+	enum { value = __is_assignable(T&, const T&) ? 1 : 0 };
+#else
+	template<typename U>
+	static yes_type test(char (*)[sizeof(*(U *)0 = *(const U *)0)]);
 
 	template<typename U>
 	static no_type test(...);
@@ -465,12 +496,13 @@ protected:
 	mutable _M_value_type* _M_ptr;
 };
 
-// P0 FIND-FUNCTIONAL-001（functional 模块狩猎缺陷）：void 惰性特化。
-// bind() 的 tag<_Func> 重载族在显式 bind<void>(...) 时会被推导出 _Func=void，
-// 从而实例化形参类型 tag<void>；主模板会为 void 形成 void& 硬错误
-// （move_detail::tag_value<void>，非立即上下文、无法在 functional 侧 SFINAE）。
-// void 没有可标记对象，本特化只提供“类型良构但不可构造”的占位：该候选在
-// 重载决议中因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误。
+// P0 FIND-FUNCTIONAL-001（functional 模块狩猎缺陷，move 侧载体修复）：
+// void 惰性特化。bind() 的 tag<_Func> 重载族在显式 bind<void>(...) 时会被
+// 推导出 _Func=void，从而实例化形参类型 tag<void>；主模板会为 void 形成
+// void& 硬错误（move_detail::tag_value<void>，非立即上下文、无法在
+// functional 侧 SFINAE 淘汰）。void 没有可标记对象，本特化只提供“类型良构
+// 但不可构造”的占位：该候选在重载决议中因“无法把可调用体转成 tag<void>”
+// 被正常淘汰，而不是硬编译错误。
 template<>
 class tag<void>
 {
@@ -937,11 +969,18 @@ inline const P& forward(const P& p)
 namespace move_detail
 {
 
-template<bool _HasTagCtor>
+// 三档分派（FIND-MOVE-001 修复）：
+//   1) 有 tag 移动构造 + tag 移动赋值 -> 三次 tag 移动（零拷贝）；
+//   2) 只有 tag 移动构造、无 tag 赋值 -> 混合：标签构造临时量 + 拷贝赋值
+//      （`T tmp(move(a)); a = b; b = T(move(tmp));`）——覆盖「explicit tag
+//      构造 + 仅拷贝赋值」的合法类型（std::swap 对等价真实移动构造类型可用）；
+//   3) 无 tag 构造 -> 三次拷贝（C++98 拷贝三交换）。
+// 三者都不可赋值时在实例化处硬错（与 std::swap 要求 MoveAssignable 一致）。
+template<bool _HasTagCtor, bool _HasTagAssign>
 struct swap_dispatch;
 
 template<>
-struct swap_dispatch<true>
+struct swap_dispatch<true, true>
 {
 	template<typename T>
 	static void apply(T& a, T& b)
@@ -953,7 +992,20 @@ struct swap_dispatch<true>
 };
 
 template<>
-struct swap_dispatch<false>
+struct swap_dispatch<true, false>
+{
+	template<typename T>
+	static void apply(T& a, T& b)
+	{
+		// 无 tag 赋值：临时量用标签构造（搬空 a），两次赋值走拷贝赋值。
+		T tmp(cxx14::move(a));
+		a = b;
+		b = T(cxx14::move(tmp));
+	}
+};
+
+template<bool _HasTagAssign>
+struct swap_dispatch<false, _HasTagAssign>
 {
 	template<typename T>
 	static void apply(T& a, T& b)
@@ -972,7 +1024,8 @@ inline void swap_one(T& a, T& b)
 {
 	if (::cxx14::addressof(a) != ::cxx14::addressof(b))
 	{
-		swap_dispatch<has_tag_ctor<T>::value>::apply(a, b);
+		swap_dispatch<has_tag_ctor<T>::value,
+		              has_tag_assign<T>::value>::apply(a, b);
 	}
 }
 
@@ -1004,28 +1057,34 @@ struct has_member_swap
 
 template<typename T, typename Fallback,
 	 bool Move = has_tag_ctor<T>::value,
-	 bool MemberSwap = has_member_swap<T>::value>
+	 bool MemberSwap = has_member_swap<T>::value,
+	 bool TagAssign = has_tag_assign<T>::value>
 struct element_swap_dispatch
 {
 	static void apply(T& a, T& b) { Fallback::apply(a, b); }
 };
 
-template<typename T, typename Fallback>
-struct element_swap_dispatch<T, Fallback, true, false>
+template<typename T, typename Fallback, bool TagAssign>
+struct element_swap_dispatch<T, Fallback, true, false, TagAssign>
 {
-	static void apply(T& a, T& b) { swap_one(a, b); }
+	/* 有 tag 构造、无成员 swap：走 swap_dispatch 三档（tag 赋值可用时三次
+	   tag 移动；仅 tag 构造时混合路径；FIND-MOVE-001）。 */
+	static void apply(T& a, T& b)
+	{
+		swap_dispatch<true, TagAssign>::apply(a, b);
+	}
 };
 
 // 有成员 swap 的可移动类型（本库 pair/tuple / unique_ptr 等）：成员 swap 是
 // std 逐元素语义的等价入口，优先于 tag 三交换（R2-TUPLE-001 丢值修复）。
-template<typename T, typename Fallback>
-struct element_swap_dispatch<T, Fallback, true, true>
+template<typename T, typename Fallback, bool TagAssign>
+struct element_swap_dispatch<T, Fallback, true, true, TagAssign>
 {
 	static void apply(T& a, T& b) { a.swap(b); }
 };
 
-template<typename T, typename Fallback>
-struct element_swap_dispatch<T, Fallback, false, true>
+template<typename T, typename Fallback, bool TagAssign>
+struct element_swap_dispatch<T, Fallback, false, true, TagAssign>
 {
 	static void apply(T& a, T& b) { a.swap(b); }
 };
@@ -1105,13 +1164,94 @@ inline T exchange(T& obj, const T& new_value)
 //    obj。语义与 std::exchange 等价，旧值的交付形式改为载体（C++98 无法按值
 //    返回 move-only 类型：返回语句要求可访问拷贝构造）。
 //    自交换（new_value 即 obj 自身）时只把旧值搬进载体、不再赋值。
+// 新值赋值分派（FIND-MOVE-002 修复）：
+//   1) 有 tag 移动赋值 -> `obj = move(new_value)`（源被搬空）；
+//   2) 无 tag 赋值、可拷贝赋值 -> `obj = new_value.get()`（拷贝赋值；
+//      **B 边界**：源对象保持原值而非 moved-from，与 std::exchange 的
+//      moved-from 源状态不同，但目标值语义一致）；
+//   3) 都不可赋值 -> 保持 tag 赋值表达式（实例化处硬错，与 std::exchange
+//      要求 MoveAssignable 的失败面一致）。
+namespace move_detail
+{
+
+/* 惰性两档（先判 tag 赋值，再在 false 分支内判拷贝赋值）：避免为
+   “私有拷贝赋值 + 公有 tag 赋值”的 move-only 类型实例化 copy 探针
+   （GCC 4.4 的表达式探针会硬报私有访问错误；GCC 11+/Clang 走内建不受影响）。 */
+template<bool _HasTagAssign>
+struct exchange_tag_apply;
+
+template<>
+struct exchange_tag_apply<true>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{ obj = cxx14::move(new_value); }
+};
+
+template<bool _CopyAssignable>
+struct exchange_tag_copy_apply;
+
+template<>
+struct exchange_tag_copy_apply<true>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{ obj = new_value.get(); }
+};
+
+template<>
+struct exchange_tag_copy_apply<false>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{ obj = cxx14::move(new_value); }
+};
+
+/* 无 tag 赋值时的惰性分派：仅“有 tag 移动构造”的类型允许拷贝赋值回退
+   （FIND-MOVE-002 的合法目标形态）；无 tag 构造的纯拷贝类型保持 tag 入口
+   不可用（负向 neg_exchange_purecopy_tag_entry 固化），move-only 且无 tag
+   赋值则与 std 要求 MoveAssignable 的失败面一致（硬错）。 */
+template<bool _HasTagCtor>
+struct exchange_tag_ctor_apply;
+
+template<>
+struct exchange_tag_ctor_apply<true>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{
+		exchange_tag_copy_apply<has_copy_assign<T>::value>::apply(obj, new_value);
+	}
+};
+
+template<>
+struct exchange_tag_ctor_apply<false>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{ obj = cxx14::move(new_value); }
+};
+
+template<>
+struct exchange_tag_apply<false>
+{
+	template<typename T>
+	static void apply(T& obj, const tag<T>& new_value)
+	{
+		exchange_tag_ctor_apply<has_tag_ctor<T>::value>::apply(obj, new_value);
+	}
+};
+
+} // namespace move_detail
+
 template<typename T>
 inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 {
 	rvalue<T> old(cxx14::move(obj));
 	if (::cxx14::addressof(obj) != ::cxx14::addressof(new_value.get()))
 	{
-		obj = cxx14::move(new_value);
+		move_detail::exchange_tag_apply<
+			move_detail::has_tag_assign<T>::value>::apply(obj, new_value);
 	}
 	return old;
 }

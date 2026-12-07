@@ -242,3 +242,82 @@ TEST(MoveForward, TemporaryCarrierConsumedInSameExpression)
 	EXPECT_EQ(16, y2.v);
 	EXPECT_EQ(-1, x2.v);
 }
+
+// ===========================================================================
+// FIND-MOVE-002 回归：exchange tag 入口的新值赋值分派
+//   (a) 有 tag 赋值（move-only）→ `obj = move(new_value)`，源 moved-from；
+//   (b) 无 tag 赋值、可拷贝赋值 → 拷贝赋值回退（目标值语义一致；B 边界：
+//       源保持原值而非 moved-from）；
+//   (c) 自交换（new_value 即 obj）→ 只搬旧值、不做自赋值。
+// ===========================================================================
+namespace
+{
+
+struct ExTagCtorCopyAssign
+{
+	int v;
+	explicit ExTagCtorCopyAssign(int __x) : v(__x) {}
+	ExTagCtorCopyAssign(const ExTagCtorCopyAssign &__o) : v(__o.v) {}
+	ExTagCtorCopyAssign &operator=(const ExTagCtorCopyAssign &__o)
+	{
+		v = __o.v;
+		return *this;
+	}
+	explicit ExTagCtorCopyAssign(const cxx14::tag<ExTagCtorCopyAssign> &__o)
+		: v(__o.get().v)
+	{
+		__o.get().v = -1;
+	}
+};
+
+struct ExTagCtorTagAssign
+{
+	int v;
+	explicit ExTagCtorTagAssign(int __x) : v(__x) {}
+	ExTagCtorTagAssign(const cxx14::tag<ExTagCtorTagAssign> &__o)
+		: v(__o.get().v)
+	{
+		__o.get().v = -1;
+	}
+	ExTagCtorTagAssign &operator=(const cxx14::tag<ExTagCtorTagAssign> &__o)
+	{
+		v = __o.get().v;
+		__o.get().v = -1;
+		return *this;
+	}
+private:
+	ExTagCtorTagAssign(const ExTagCtorTagAssign &);
+	ExTagCtorTagAssign &operator=(const ExTagCtorTagAssign &);
+};
+
+} // namespace
+
+TEST(MoveExchange, TagEntryTagAssignMovesSource)
+{
+	ExTagCtorTagAssign a(10);
+	ExTagCtorTagAssign b(20);
+	cxx14::rvalue<ExTagCtorTagAssign> old = cxx14::exchange(a, cxx14::move(b));
+	EXPECT_EQ(10, old.get().v);
+	EXPECT_EQ(20, a.v);
+	EXPECT_EQ(-1, b.v); /* 源 moved-from */
+}
+
+TEST(MoveExchange, TagEntryCopyAssignFallbackKeepsSource)
+{
+	ExTagCtorCopyAssign a(11);
+	ExTagCtorCopyAssign b(21);
+	cxx14::rvalue<ExTagCtorCopyAssign> old = cxx14::exchange(a, cxx14::move(b));
+	EXPECT_EQ(11, old.get().v);
+	EXPECT_EQ(21, a.v);
+	/* B 边界：无 tag 赋值时回退拷贝赋值，源对象保持原值（std::exchange 为
+	   moved-from；目标值语义一致，源状态差异已登记契约 §8）。 */
+	EXPECT_EQ(21, b.v);
+}
+
+TEST(MoveExchange, TagEntrySelfExchangeOnlyMovesOldValue)
+{
+	ExTagCtorTagAssign x(12);
+	cxx14::rvalue<ExTagCtorTagAssign> old = cxx14::exchange(x, cxx14::move(x));
+	EXPECT_EQ(12, old.get().v);
+	EXPECT_EQ(-1, x.v); /* 只搬旧值，不再赋值 */
+}

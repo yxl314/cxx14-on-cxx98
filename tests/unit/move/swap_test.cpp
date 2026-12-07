@@ -252,3 +252,88 @@ TEST(MoveSwap, AddressOfBypassKeepsSelfSwapGuardCorrect)
 	cxx14::swap(a, ref);
 	EXPECT_EQ(32, a.v);
 }
+
+// ===========================================================================
+// FIND-MOVE-001 回归：swap 三档分派
+//   (a) explicit tag 移动构造 + 仅拷贝赋值（无 tag 赋值）→ 混合路径
+//       `T tmp(move(a)); a = b; b = T(move(tmp));`（std::swap 对等价真实
+//       移动构造类型可用；旧实现直接 `a = move(b)` 无匹配硬错）；
+//   (b) tag 构造 + tag 赋值（move-only）→ 三次 tag 移动；
+//   (c) 数组元素递归到 (a)/(b)。
+// ===========================================================================
+namespace
+{
+
+struct SwapTagCtorCopyAssign
+{
+	int v;
+	explicit SwapTagCtorCopyAssign(int __x) : v(__x) {}
+	SwapTagCtorCopyAssign(const SwapTagCtorCopyAssign &__o) : v(__o.v) {}
+	SwapTagCtorCopyAssign &operator=(const SwapTagCtorCopyAssign &__o)
+	{
+		v = __o.v;
+		return *this;
+	}
+	explicit SwapTagCtorCopyAssign(const cxx14::tag<SwapTagCtorCopyAssign> &__o)
+		: v(__o.get().v)
+	{
+		__o.get().v = -1;
+	}
+};
+
+struct SwapTagCtorTagAssign
+{
+	int v;
+	explicit SwapTagCtorTagAssign(int __x) : v(__x) {}
+	SwapTagCtorTagAssign(const cxx14::tag<SwapTagCtorTagAssign> &__o)
+		: v(__o.get().v)
+	{
+		__o.get().v = -1;
+	}
+	SwapTagCtorTagAssign &operator=(const cxx14::tag<SwapTagCtorTagAssign> &__o)
+	{
+		v = __o.get().v;
+		__o.get().v = -1;
+		return *this;
+	}
+private:
+	SwapTagCtorTagAssign(const SwapTagCtorTagAssign &);
+	SwapTagCtorTagAssign &operator=(const SwapTagCtorTagAssign &);
+};
+
+} // namespace
+
+TEST(MoveSwap, TagCtorCopyAssignUsesCopyAssignFallback)
+{
+	SwapTagCtorCopyAssign a(1);
+	SwapTagCtorCopyAssign b(2);
+	cxx14::swap(a, b);
+	EXPECT_EQ(2, a.v);
+	EXPECT_EQ(1, b.v);
+
+	/* 自交换 no-op（addressof 判等） */
+	cxx14::swap(a, a);
+	EXPECT_EQ(2, a.v);
+}
+
+TEST(MoveSwap, TagCtorTagAssignMoveOnlySwaps)
+{
+	SwapTagCtorTagAssign a(3);
+	SwapTagCtorTagAssign b(4);
+	cxx14::swap(a, b);
+	EXPECT_EQ(4, a.v);
+	EXPECT_EQ(3, b.v);
+}
+
+TEST(MoveSwap, ArrayOfTagCtorCopyAssignSwaps)
+{
+	SwapTagCtorCopyAssign a[2] = {SwapTagCtorCopyAssign(1), SwapTagCtorCopyAssign(2)};
+	SwapTagCtorCopyAssign b[2] = {SwapTagCtorCopyAssign(3), SwapTagCtorCopyAssign(4)};
+	cxx14::swap(a, b);
+	EXPECT_EQ(3, a[0].v);
+	EXPECT_EQ(4, a[1].v);
+	EXPECT_EQ(1, b[0].v);
+	EXPECT_EQ(2, b[1].v);
+}
+
+

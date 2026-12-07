@@ -1,0 +1,1 @@
+RESULT move-c6-gcc447-O2-32 rc=0 warns=2 100% tests passed, 0 tests failed out of 25

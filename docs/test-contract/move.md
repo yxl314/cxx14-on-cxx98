@@ -7,7 +7,7 @@
 | 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,022 行） |
 | 公开头文件 | `include/cxx14/move/move.hpp`（`include/cxx14/move/detail/` 仅两个 `#include` 转发垫片，属 detail/ 不计覆盖率） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/cxx14模拟-02-STL.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（**10 个 gtest TU / 68 用例 + 1 组 oracle 18 用例**）、`tests/negative/move/`（**11 个负向用例**） |
+| 测试目录 | `tests/unit/move/`（**11 个 gtest TU / 85 用例 + 1 组 oracle 18 用例**）、`tests/negative/move/`（**11 个负向用例**） |
 | 负责任务 | task-56 / 分支 `feat/test-move`（基于 `feat/test-rewrite` c280bc1，含覆盖率口径 v1.5/`-O0` 强制） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS（line 100% / branch 100%，11 条结构性例外登记）；ASan+UBSan 0 error / valgrind 0 leak；purity/scope PASS；负向 11/11 PASS；mutation 4/4 KILLED；oracle 18/18 与 std 一致；**0 条新发现缺陷**（4 条历史缺陷全部有回归覆盖） |
 
@@ -48,10 +48,10 @@
 | 17 | `move(T&)` ⑧ 函数左值 -> 函数引用 | B | C++14 `std::move(fn)` 返回 `Fn&&` | no-op：函数没有可搬走的状态；避免 tag<Fn> 在函数实参上二义（历史 bug） | **边界**：返回 `Fn&`（std 返回 `Fn&&`）；函数指针是平凡类型走 ① | 不抛 | O(1) | `move_entries_test:FunctionLvalueIsNoOp` | `[x]` |
 | 18 | `move_if_noexcept(T&)` | B | `[utility.move]`（C++14 `std::move_if_noexcept`） | `move_traits<T>::nothrow_move` 为真 -> `tag<T>`（移动分支）；为假 -> `const T&`（拷贝回退分支） | **边界**：C++98 无 `noexcept` 运算符/可拷贝性探测，只能人工申报（公开定制点）；默认值对“违反不抛契约的 tag 移动构造”会乐观；不探测可拷贝性（C++98 无法可靠探测私有拷贝构造）。C++14 侧以 `is_nothrow_move_constructible` 对照（oracle `class_copy_fallback_move_if_noexcept`/`class_tag_move_if_noexcept_count`） | 不抛 | O(1) | `move_if_noexcept_test` 全部 9 例；oracle 2 例；负向 #11 | `[x]` |
 | 19 | `fwd(tag/rvalue/裸左值) / forward(同)` | B | `[forward]`（C++14 `std::forward<T>`） | 单跳保类别转发：tag->tag（幂等）、rvalue->tag（延迟转移）、其它左值->const P&（不标记不窃取）；`forward` 是 `fwd` 的同义入口 | **边界**：无引用折叠/完美转发；不能保持实参 cv/引用组合；`forward<T>(...)` 的显式模板实参形态只提供 tag/rvalue 两个受限入口；只用于“工厂/参数->单次构造”单跳 | tag/rvalue 形参转发不抛；外层构造可抛 | O(1) | `exchange_forward_test:TagAndRvalueFormsReturnTag`、`:PlainLvalueForwardsAsConstReference`、`:SingleHopFactoryFromMove`、`:TemporaryCarrierConsumedInSameExpression` | `[x]` |
-| 20 | `swap(T& a, T& b)` 类/联合类型 | A（BUG-MOVE-002 回归） | `[utility.swap]`/`[swappable.requirements]` | move 感知三交换：有 tag 移动入口 -> 三次 tag 移动；否则三次拷贝交换；两者都没有 -> 实例化处编译失败（负向 #7）；**union 是 class type，必须可 swap**；自交换保护（addressof 比较，绕过重载 operator&） | 泛型重载只对类/联合且非 const/volatile 启用（标量/指针用 std::swap，负向 #6；避免与 std::swap 二义）；自交换不做任何移动/拷贝 | 元素移动/拷贝异常透传 | O(1) | `swap_test` 7 例；oracle `swap_class_values`/`swap_class_op_count`/`swap_copyonly_op_count`/`swap_union_values` | `[x]` |
+| 20 | `swap(T& a, T& b)` 类/联合类型 | A（BUG-MOVE-002 / FIND-MOVE-001 回归） | `[utility.swap]`/`[swappable.requirements]` | move 感知**三档**交换：①有 tag 移动构造 + tag 移动赋值 -> 三次 tag 移动（零拷贝）；②只有 tag 构造、无 tag 赋值 -> 混合 `T tmp(move(a)); a = b; b = T(move(tmp));`（拷贝赋值回退，覆盖「explicit tag 构造 + 仅拷贝赋值」的合法类型）；③无 tag 构造 -> 三次拷贝交换；三者都不可赋值 -> 实例化处编译失败（负向 #7）；**union 是 class type，必须可 swap**；自交换保护（addressof 比较，绕过重载 operator&） | 泛型重载只对类/联合且非 const/volatile 启用（标量/指针用 std::swap，负向 #6；避免与 std::swap 二义）；自交换不做任何移动/拷贝；数组逐元素递归三档（含二维数组） | 元素移动/拷贝异常透传 | O(1) | `swap_test` 10 例（含 `TagCtorCopyAssignUsesCopyAssignFallback`/`TagCtorTagAssignMoveOnlySwaps`/`ArrayOfTagCtorCopyAssignSwaps`）；oracle `swap_class_values`/`swap_class_op_count`/`swap_copyonly_op_count`/`swap_union_values` | `[x]` |
 | 21 | `swap(T(&)[N] a, T(&)[N] b)` 数组 | A | `[utility.swap]`（C++11 数组重载语义） | 逐层递归到最内层元素（多维数组）；const/volatile 元素数组不参与（负向） | 数组元素走类移动/拷贝三交换或标量拷贝交换；`swap(a, a)` 自交换 no-op | 元素交换异常透传 | O(N) | `swap_test:PredefinedArrayOverloadSwapsElementwise`、`:SelfArraySwapIsNoOp`；oracle `swap_scalar_array` | `[x]` |
 | 22 | `exchange(T&, const T&)` | A（B：要求可拷贝） | `[utility.exchange]`（C++14 `std::exchange`） | 旧值以移动（nothrow_move 为假时拷贝）取出返回，再拷贝赋值新值；自交换保护（new_value 即 obj 时不自赋值） | **边界**：按值返回要求可访问拷贝构造（C++98 语言）；move-only 类型用 #23；纯拷贝类型不能配 tag 新值（负向 #9） | 旧值构造/赋值异常透传 | O(1) | `exchange_forward_test:CopyEntryReturnsOldValueAndAssignsNew`、`:CopyEntrySelfExchangeSkipsSelfAssign`；oracle `exchange_int_values`/`exchange_class_values`/`exchange_self_values` | `[x]` |
-| 23 | `exchange(T&, const tag<T>&)` | A（B：旧值交付形态=载体） | `[utility.exchange]` | 旧值就地搬进 `rvalue<T>` 载体（零拷贝，支持 move-only），新值经移动赋值进 obj；自交换（new_value 即 obj）只搬旧值不再赋值 | **边界**：旧值交付形式改为 `rvalue<T>`（C++98 无法按值返回 move-only 类型——返回语句要求可访问拷贝构造）；语义与 std::exchange 等价（oracle `exchange_moveonly_values`） | 载体构造/赋值异常透传 | O(1) | `exchange_forward_test:TagEntryMovesOldIntoCarrier`、`:TagEntrySelfExchangeOnlyExtractsOld`、`:CopyEntryWithMoveOnlyValueUsesCarrier`；`exception_safety_test:StealThrowDuringExchangeTagEntryKeepsObject`；oracle `exchange_moveonly_values` | `[x]` |
+| 23 | `exchange(T&, const tag<T>&)` | A（B：旧值交付形态=载体 / 新值赋值回退） | `[utility.exchange]` | 旧值就地搬进 `rvalue<T>` 载体（零拷贝，支持 move-only）；新值赋值**两档分派**（FIND-MOVE-002）：①有 tag 移动赋值 -> `obj = move(new_value)`（源 moved-from）；②无 tag 赋值、可拷贝赋值 -> `obj = new_value.get()`（**B 边界**：目标值语义一致，源保持原值而非 moved-from）；两者都不可赋值 -> 实例化处硬错（与 std::exchange 要求 MoveAssignable 的失败面一致）；自交换（new_value 即 obj）只搬旧值不再赋值 | **边界**：旧值交付形式改为 `rvalue<T>`（C++98 无法按值返回 move-only 类型——返回语句要求可访问拷贝构造）；无 tag 赋值类型的源状态差异（见 §6.9）；语义与 std::exchange 等价（oracle `exchange_moveonly_values`） | 载体构造/赋值异常透传 | O(1) | `exchange_forward_test:TagEntryMovesOldIntoCarrier`、`:TagEntrySelfExchangeOnlyExtractsOld`、`:CopyEntryWithMoveOnlyValueUsesCarrier`、`TagEntryTagAssignMovesSource`、`TagEntryCopyAssignFallbackKeepsSource`、`TagEntrySelfExchangeOnlyMovesOldValue`；`exception_safety_test:StealThrowDuringExchangeTagEntryKeepsObject`；oracle `exchange_moveonly_values` | `[x]` |
 | 24 | `rvalue<T&>`（引用载体） | C | 本库载体契约（C++14 无此形态） | **显式不提供**：持有式载体要求对象类型（T& 无法就地对齐存储）；引用用 `tag<T&>` 表达（#3） | 负向证明实例化即编译失败（负向 #3） | — | — | `tests/negative/move/neg_rvalue_reference_not_provided.cpp` | `[x]` |
 | 25 | `move(裸临时量/字面量)` | C | `[utility.arg.requirements]`/C++98 语言边界 | **显式不提供**：C++98 的 `T&` 无法绑定右值，无 `T&&` 入口；需要搬临时对象时用载体 `rvalue<T>` 或直接构造 | C++14 `std::move(42)` 合法而本库拒绝；负向 #1/#2 | — | — | `tests/negative/move/neg_move_literal_rejected.cpp`、`neg_move_temp_object_rejected.cpp` | `[x]` |
 | 26 | `forward<T>` 任意类型完美转发 | C | `[forward]`（C++14 `std::forward<T>` 完整形态） | **显式不提供**：无引用折叠，无法表达任意 cv/引用组合的显式模板实参转发；只提供 #19 的单跳受限入口 | 负向面：#19 文档化边界；本行不单列负向文件（语法形态无法用 C++98 书写，属“不可表达”与 initializer_list 同类登记） | — | — | 契约登记（语法不可表达，负向文件不适用） | `[x]` |
@@ -135,6 +135,23 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
 6. **BUG-MOVE-001/002/003/005 回归**：见 §0 表；均为修后转绿的正向回归，无新逃逸。
 7. **新发现缺陷：0 条**（本轮测试未发现与文档承诺不一致的行为；`test-found-bugs.md`（git 历史归档）未新增条目）。
 8. **MSVC/win32 未在本机验证**：本分支基于 `feat/test-rewrite`，Windows 侧由六机验收复跑（`CXX14_COMPILER_MSVC` 分支在 `has_tag_ctor` 用 trailing return type，语义等价）。
+9. **FIND-MOVE-001/002 修复（task-35）**：新增模块私有探针
+   `has_tag_assign<T>`（`T& = const tag<T>&`）与 `has_copy_assign<T>`
+   （`T& = const T&`，均有 `__is_assignable` 时用内建、老编译器用表达式探针），
+   swap 按「tag 构造 + tag 赋值 / 仅 tag 构造（拷贝赋值回退）/ 无 tag 构造
+   （拷贝三交换）」三档分派，`exchange` tag 入口按「tag 赋值 / 拷贝赋值回退 /
+   均不可赋值（硬错）」惰性分派（先判 tag 赋值再在 false 分支判拷贝赋值，
+   避免为私有拷贝赋值的 move-only 类型实例化探针——GCC 4.4 表达式探针会
+   硬报私有访问错误）。**B 边界**：拷贝赋值回退路径的源对象保持原值
+   （std::exchange 为 moved-from）；均不可赋值类型的 exchange 是硬错
+   （与 std 要求 MoveAssignable 的失败面一致）。pair/tuple 成员 swap 与
+   move 侧实现复用（utility 侧 FIND-UTILITY-001/002 交叉验证见
+   `_hunt/move/pair_cross_probe.cpp`）。
+10. **FIND-MOVE-003（tag<void>）**：`tag<void>` 惰性全特化（不可构造占位）
+    由 functional 修复 commit `0de3ff6` 在 move 侧引入，本分支 cherry-pick
+    该特化（保持 move 写范围），使 `bind<void>` 的 `tag<_Func>` 重载族在
+    重载决议中因无法转换到 `tag<void>` 被正常淘汰，而非 move_detail
+    `tag_value<void>` 的 `void&` 硬错误；move 契约登记该边界。
 
 ## 7. 验收核对清单
 
@@ -146,7 +163,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
 - [x] 覆盖率 gate PASS：line 100%（144/144）/ branch 100%（41/41），11 条结构性例外登记（剔除前 99.35%/78.21%）
 - [x] mutation 4/4 KILLED（4 个契约簇）
 - [x] ASan+UBSan（g++/clang++）0 error、valgrind 0 leak（含 15 个 throwing 注入用例）
-- [x] `ctest -L cxx14_module_move` 10/10 PASS；`test_scope_matrix.py --gate` PASS
+- [x] `ctest -L cxx14_module_move` 11/11 PASS；`test_scope_matrix.py --gate` PASS；FIND-MOVE-001/002/003 回归用例全绿
 - [x] 未修改库实现；只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记
 
 ---

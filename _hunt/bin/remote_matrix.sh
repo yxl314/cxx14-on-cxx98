@@ -16,4 +16,4 @@ if ! /usr/bin/rsync -e "$BIN/ssh" -a --delete \
       "$REPO/" "$HOST:$DST/" > "$LOG.rsync.log" 2>&1; then
   echo "RESULT $LABEL rc=2 rsync-FAIL"; exit 2
 fi
-"$BIN/ssh" "$HOST" "cd $DST && bash _hunt/bin/remote_run.sh '$LABEL' '$CC' '$CXX' '$FLAGS' $*" 2>&1 | tail -6 | tee "$OUT/$LABEL.txt"
+"$BIN/ssh" "$HOST" "cd $DST && TARGET_PATTERN='${TARGET_PATTERN:-functional}' bash _hunt/bin/remote_run.sh '$LABEL' '$CC' '$CXX' '$FLAGS' $*" 2>&1 | tail -6 | tee "$OUT/$LABEL.txt"
