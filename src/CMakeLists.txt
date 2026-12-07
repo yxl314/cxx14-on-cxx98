@@ -113,12 +113,25 @@ if(NOT MSVC)
   unset(CXX14_ATOMIC_LOCK_FREE_LINKS CACHE)
   unset(CXX14_HAVE_LIBATOMIC CACHE)
   set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
-  set(CMAKE_REQUIRED_FLAGS "-std=c++98")
+  # 必须继承构建旗标（-m32 等）：否则 32 位构建下探针按 64 位内联通过，
+  # 漏掉 libatomic 依赖（clang22 -m32 实测 __atomic_compare_exchange 未定义）。
+  set(CMAKE_REQUIRED_FLAGS "-std=c++98 ${CMAKE_CXX_FLAGS}")
   # 老 glibc（<2.34）上 pthread 符号不在 libc，探针需与库目标同口径。
   set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_THREAD_LIBS_INIT}")
   check_cxx_source_compiles("
 #include <cxx14/atomic/atomic.hpp>
-int main() { cxx14::atomic<int> __a(0); return __a.is_lock_free() ? 0 : 1; }"
+int main() {
+  cxx14::atomic<int> __a(0);
+  // 8 字节原子在 32 位目标上可能降级为 libatomic 调用（__atomic_compare_exchange
+  // / __sync_val_compare_and_swap 等）；探针必须覆盖 CAS/fetch_add/自增，
+  // 否则 is_lock_free 内联会掩盖链接依赖（clang22 -m32 实测）。
+  cxx14::atomic<long long> __ll(0);
+  int __e = 0;
+  __ll.compare_exchange_strong(__e, 1);
+  __ll.fetch_add(1);
+  ++__ll;
+  return __a.is_lock_free() ? 0 : 1;
+}"
     CXX14_ATOMIC_LOCK_FREE_LINKS)
   unset(CMAKE_REQUIRED_INCLUDES)
   unset(CMAKE_REQUIRED_FLAGS)

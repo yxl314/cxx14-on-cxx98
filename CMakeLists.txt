@@ -280,6 +280,66 @@ int main() {
 endif()
 
 # ---------------------------------------------------------------------------
+# C++14 std::atomic 参考侧：libatomic 链接探测（task-50，扩展 L-14）
+#
+# 双标准 oracle 的 **std 参考侧**（tests/unit/<模块>/oracle/<name>_stdref.cpp）
+# 用 `-std=c++14` 编译 `std::atomic`。部分编译器（实测 ubuntu16 clang 3.8）没有
+# `__atomic_is_lock_free` 内建，libstdc++ 的 <atomic> 头把它当外部函数引用 →
+# 链接期需要 libatomic（gcc 4.4~15 的 64/32 位均能内联，无需额外链接）。
+#
+# 探测按“与 oracle 参考侧相同的调用形态”（is_lock_free + fetch_add +
+# compare_exchange）做**编译+链接**，不按编译器名/版本硬编码：
+#   * 能内联 → 不加任何库（避免 gcc 64/32 多余链接）；
+#   * 不能内联 → find_library(atomic) 存在时记录，仅给 **oracle/std 参考侧
+#     测试目标** 链接（见 tests/CMakeLists.txt 的 `if(_oracle_lib)` 分支）。
+# 老编译器（gcc4.4 等）无 C++14 模式 → 先探测 C++14 可用性，不可用则跳过；
+# MSVC 无 libatomic 概念，跳过。
+set(CXX14_STD_ATOMIC_LIBRARY "")
+if(NOT MSVC)
+  include(CheckCXXSourceCompiles)
+  set(_cxx14_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+  check_cxx_source_compiles("int main() { return 0; }" CXX14_HAS_CXX14_MODE)
+  if(CXX14_HAS_CXX14_MODE)
+    set(_cxx14_std_atomic_probe "
+#include <atomic>
+int main() {
+  std::atomic<int> a(0);
+  int expected = 0;
+  a.fetch_add(1);
+  a.compare_exchange_strong(expected, 2);
+  return a.is_lock_free() ? 0 : 1;
+}
+")
+    check_cxx_source_compiles("${_cxx14_std_atomic_probe}"
+                              CXX14_STD_ATOMIC_LINKABLE)
+    if(NOT CXX14_STD_ATOMIC_LINKABLE)
+      find_library(CXX14_STD_LIBATOMIC NAMES atomic)
+      set(_cxx14_std_atomic_lib "${CXX14_STD_LIBATOMIC}")
+      if(NOT _cxx14_std_atomic_lib)
+        # 与 L-14 同口径：find_library 可能看不到编译器驱动的隐式路径
+        # （如 clang -m32 的 gcc 32 位库目录）；退回裸名，由链接探测裁决。
+        set(_cxx14_std_atomic_lib "atomic")
+      endif()
+      set(CMAKE_REQUIRED_LIBRARIES "${_cxx14_std_atomic_lib}")
+      check_cxx_source_compiles("${_cxx14_std_atomic_probe}"
+                                CXX14_STD_ATOMIC_LINKABLE_WITH_LIBATOMIC)
+      unset(CMAKE_REQUIRED_LIBRARIES)
+      if(CXX14_STD_ATOMIC_LINKABLE_WITH_LIBATOMIC)
+        set(CXX14_STD_ATOMIC_LIBRARY "${_cxx14_std_atomic_lib}")
+        message(STATUS
+          "C++14 std::atomic 参考侧不可内联：oracle 参考侧测试目标链接 libatomic（${_cxx14_std_atomic_lib}）")
+      else()
+        message(STATUS
+          "WARN: C++14 std::atomic 参考侧不可内联且未找到 libatomic；含 std::atomic 的 oracle 用例将链接失败")
+      endif()
+    endif()
+  endif()
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_saved_required_flags}")
+endif()
+
+# ---------------------------------------------------------------------------
 # 子目录（顺序即依赖）：
 #   src/      真实库目标 cxx14_smart_ptr（模块接口目标依赖它，必须先行）
 #   include/  17 个公开模块 + detail 内部层（每个模块目录自带 CMakeLists.txt）

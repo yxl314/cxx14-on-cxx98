@@ -15,6 +15,8 @@
 #   * 远端 CMake 版本自适配：< 3.13 用「源码目录 + make」老写法（2.8.12/3.5 可用），
 #     >= 3.13 用 `cmake -S/-B` + `cmake --build` + `ctest --test-dir`
 #   * 非 git 工作树的 workspace_guard 显式 N/A（源码分发语义）
+#   * ssh：CXX14_SSH_CONFIG 可指定 `-F` 配置（如 /dev/null，绕开受限
+#     ssh_config 权限问题）；CXX14_SSH_OPTS 追加其它选项（默认 BatchMode+10s 超时）
 #
 # 结果落盘：_matrix/results/<label>.txt（单行：RESULT label rc=... warns=... 汇总）
 # 日志：远端 <DST>/{cfg,build,ctest}.log
@@ -31,7 +33,15 @@ mkdir -p "$OUT"
 
 REMOTE_BASE="${CXX14_REMOTE_BASE:-~/cxx14-matrix}"
 DST="$REMOTE_BASE/$LABEL"
-SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
+# ssh 调用：沙箱/受限环境可通过 CXX14_SSH_CONFIG 指定 `-F` 配置（如 /dev/null
+# 绕过系统 ssh_config 权限问题），CXX14_SSH_OPTS 可追加其它 ssh 选项。
+SSH_CONFIG="${CXX14_SSH_CONFIG:-}"
+SSH_OPTS="${CXX14_SSH_OPTS:--o BatchMode=yes -o ConnectTimeout=10}"
+if [ -n "$SSH_CONFIG" ]; then
+  SSH="ssh -F ${SSH_CONFIG} ${SSH_OPTS}"
+else
+  SSH="ssh ${SSH_OPTS}"
+fi
 
 # ---- 优化等级 / 架构 ----
 case "$OPT" in

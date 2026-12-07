@@ -467,6 +467,12 @@ function(cxx14_add_gtest_test src scope)
   endif()
   if(_oracle_lib)
     target_link_libraries(${target} PRIVATE ${_oracle_lib})
+    # task-50：C++14 std::atomic 参考侧在无 __atomic_is_lock_free 内建的
+    # 编译器（实测 clang 3.8）上需要 libatomic；根 CMakeLists 的
+    # CXX14_STD_ATOMIC_LIBRARY 探测为“无需”时为空，避免多余链接。
+    if(CXX14_STD_ATOMIC_LIBRARY)
+      target_link_libraries(${target} PRIVATE ${CXX14_STD_ATOMIC_LIBRARY})
+    endif()
   endif()
   if(IS_DIRECTORY "${_oracle_dir}")
     target_include_directories(${target} PRIVATE "${_oracle_dir}")
