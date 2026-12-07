@@ -10,6 +10,90 @@
 - 条目只写可由 git 历史/验证证据核实的事实；无日期的「待发布」条目统一放在
   `Unreleased` 段。
 
+## [8.2.0] - 2026-12-07
+
+> **17 模块 bug 狩猎 + 修复轮**。基于 `4c8587f`（main，含各 `hunt/*`、`fix/*` 合并）。
+> 验证依据：`ctest` **343/343 PASS**（287 单元 TU + 11 集成 + 45 infra；含新增
+> `tuple_converting_ctor_test` 等回归）、`run_all.py` **14/14 门禁 PASS**、本机构建
+> **0 warning**；平台矩阵见 [`docs/平台能力矩阵.md`](docs/平台能力矩阵.md) 与 `_matrix/`
+> 报告（本机 19 配置：16 PASS + 3 环境 BLOCKED；centos6 16/16、ubuntu16 16/16、win11 334/334、macOS 335 项 0 failed）。
+> 各模块狩猎方法/证据/边界登记见 `_hunt/*-findings.md`（随仓库交付）。
+
+### Fixed
+
+- **P0 `functional`：`bind<R>(...)` 在 `R = void` 时不可用**（`FIND-FUNCTIONAL-001`，
+  `a213bed`）。`tag<void>` 可实例化 + `_Bind_result` 对 void 结果特化，补正向用例；
+  `bind` 显式结果类型族恢复可用。
+- **P0 `bitset`：无 C++14 参考侧时 oracle SKIP 探测漏识别 `bso_std_*` 宏拼接引用**
+  （`5514ab9`）。centos6/gcc4.4.7 默认全量构建不再因 35 个 undefined reference 在
+  27% 失败；同根因的 `variadic_oracle`（`vstd_*`）一并修复。
+- **P1 `algorithm`：`inplace_merge` 对双向迭代器（`std::list` 等）编译失败**
+  （`BUG-ALGO-001`，`9e5e767`）。按双向迭代器语义补 `__merge_without_buffer` 路径
+  与回归用例；差分/UB/32 位/多编译器矩阵 110 配置全 PASS。
+- **P1 `error`：macOS（AppleClang/libc++abi）使用 `rethrow_exception` 链接失败**
+  （`__cxa_rethrow_primary_exception` 不在默认链接集，`84b7800`）。Apple 平台改为
+  可用的 `__cxa_rethrow` 路径并补回归；Linux/GNU 与 Windows 行为不变。
+- **P1 `type_traits`：GCC 5.4 `-std=c++98 -pedantic` 下 11 条 `-Wlong-long`**
+  （ubuntu16 告警主源，`f7296d5`）。按 C++98 合法化 64 位常量（`__extension__`/
+  平台宏收口），ubuntu16 构建告警 17 → 0。
+- **P1 `concurrency`：旧编译器 oracle SKIP 探测缺口导致 3 个 TU 链接失败**
+  （`1b1a0ab`）；同时修 1 条测试资产 TSan 数据竞争、1 条 ASan alloc-dealloc-mismatch、
+  1 条旧 GCC 告警（均为测试资产缺陷，非库语义）。
+- **P1 `atomic`：oracle SKIP 正则漏匹配 `atomic_diff_std_*` → el6 链接失败**
+  （main `d67d7f1` 已修，`ff85ff5` 合入）；**32 位 i386 的 SYNC 后端在无 cmpxchg
+  目标上需要 libatomic**：CMake 用真实编译/链接探测决定是否链接，clang -m32 8 字节
+  原子用例恢复 PASS（L-14/task-55）。clang<4 无 `__is_trivially_destructible` 时
+  明确 SKIP 编译期断言并打印原因（`b9db8c4`，centos6 clang3.4 8/8 配置转绿）。
+- **P2 `container`：`vector::insert(pos, n, v)` / `insert(pos, first, last)`
+  返回 `void` 而非 C++14 要求的 `iterator`**（`F-01`，`5f4d456`）。补返回值断言
+  （`n == 0`、空区间、扩容路径）；`deque`/`list`/`vector<bool>` 同口径核对。
+- **P2 `move`/`utility`：`swap`/`exchange` 三档分派不完整**（`FIND-MOVE-001/002`，
+  `b4889f8`、`f4b7684`）。新增 `has_tag_assign` 探针：tag 移动构造+赋值 → 三交换；
+  仅 tag 移动构造 → 临时对象 + 拷贝赋值；否则拷贝三交换。`exchange(T&, tag<T>)`
+  对纯拷贝类型/pair 恢复可用（pair 元素逐元素 tag 赋值转发）。
+- **P2 `memory`：`allocator_traits<A>::construct` 不保留非 const 左值引用**
+  （目标构造形参 `T(int&)`/`T(volatile int&)` 编译失败，`209f5be`）。0~8 元
+  `construct` 与 `make_shared`/`allocate_shared` 恢复引用绑定语义。
+- **P2 `tuple`：转换构造恒 explicit + `make_tuple` 未解包 `reference_wrapper`**
+  （`T-01/T-02/T-03`，`8430b42`）。tuple→tuple 1~8 元与 pair→tuple 转换构造去
+  explicit（C++98 近似 C++14 条件 explicit）；`__decay_and_strip` 增
+  `reference_wrapper<X> → X&` 特化，`tuple<int&> t = make_tuple(ref(x));` 恢复；
+  T-04（仅显式可转换元素）登记 B 类边界并有负向用例。
+- **P2 `bitset`：gcc 4.4.7 下 `bitset<0>` 移位/流实例化触发 3 条
+  `-Wtype-limits`**（`5514ab9`）。条件/循环改按 `_Nb != 0` 收口，旧 GCC `-Werror`
+  探针矩阵转绿。
+- **P3 `variadic`：测试 TU 在 GCC ≤11 的 `-Wvariadic-macros`/`-Wpragmas`/
+  空宏实参 `-Wpedantic` 告警**（gcc5.4 5 条、gcc4.4.7 5 条、gcc11 6 条）。
+  测试宏改固定元数族并版本门控 suppression（不移除告警门禁）；`vtest::storage<T>`
+  对超对齐类型的对齐缺口一并修正（`55f71a9`/`ee7b90e`）。
+- **P3 `iterator`：`reverse_iterator` 测试越界 UB 与 `BitRef` 拷贝告警**
+  （`2a9692a`）；代理 `operator->` 边界登记。`tuple`/`typeindex`/`smart_ptr`/`chrono`
+  其余 P3 项按契约与 `_hunt/*-findings.md` 登记，无库语义缺陷。
+
+### Changed
+
+- **平台矩阵交付**：本机（ubuntu26）19 配置（16 PASS + 3 环境 BLOCKED：gcc11 32 位缺 multilib）、centos6 16/16（gcc4.4.7 0 warning /
+  clang3.4 门禁转绿）、ubuntu16 16/16（gcc5.4 0 warning）、win11 MSVC 334/334
+  （`warning C` = 0）、macOS AppleClang 17 全量 335 项 0 failed；矩阵执行器适配
+  CMake 2.8/3.5 旧入口、win11 每配置隔离目录、AppleClang `gcc_tests` 可审计 SKIP、
+  慢机门禁超时按实测放宽（`_matrix/*-report.md`）。
+- **6 平台门禁收口（task-55）**：win11 10 项 infra 失败与 16 条 `/W4` 告警归零；
+  macOS 3 项门禁（`gcc_tests` SKIP、`contract_refs`/`std_deps_guard` 实测超时放宽）；
+  ubuntu16 17 条、centos6 22 条告警收敛到 0（均为定点、可审计修法，无 allowlist）。
+- **测试资产口径**：`-Wself-assign-overloaded` 按 clang 版本门控（clang3.4 11 条
+  告警 → 0）；MSVC 无 `__typeof__` 的测试改用 `decltype` 包装宏；旧编译器
+  oracle SKIP 探测统一覆盖 `*_std_*` 宏拼接引用。
+
+### Added
+
+- 新增/补强回归用例：`tuple_converting_ctor_test`（9 用例）、`bind<void>`、
+  `inplace_merge` 双向迭代器、`vector::insert` 返回值、`allocator_traits` 引用绑定、
+  `swap`/`exchange` 三档分派、macOS `rethrow_exception` 链接、`bitset<0>` 旧 GCC
+  告警探针等；负向用例总数 **234**（17 模块，`tests/negative/**`）。
+- 文档：各模块契约 A/B/C/D 计数与证据随狩猎/修复更新（`docs/test-contract/`，
+  19 份契约）；`docs/平台能力矩阵.md` 同步本轮六机实测与 SKIP/INFRA-N/A 口径；
+  README 平台支持表与版本徽章更新。
+
 ## [8.1.0] - 2026-12-07
 
 > 基于 `a717231`（标准模块化布局）+ 本轮修复提交；已按 `docs/VERSIONING.md`

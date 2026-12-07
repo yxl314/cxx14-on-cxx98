@@ -1,5 +1,10 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集（标准模块化布局）
 
+[![Version](https://img.shields.io/badge/version-8.2.0-blue.svg)](CHANGELOG.md)
+[![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
+[![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)](docs/平台能力矩阵.md)
+[![Gates](https://img.shields.io/badge/gates-14%2F14%20PASS-brightgreen.svg)](tools/guards/run_all.py)
+
 把 GCC 6.4 libstdc++ 的 C++14 设施**逐条改造**成纯 C++98，并配套自研基础模块：
 构建与运行只需要一个支持 **C++98** 的编译器，不需要 C++11 及以上标准，也不依赖
 libstdc++ 内部头文件（不使用 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*`）。
@@ -125,10 +130,39 @@ cmake ../src && make -j2 && ctest
 | 3.5.2 | PASS | PASS | PASS（`make install`） | PASS（编译 + 运行） |
 | 3.12.4 | PASS | PASS | PASS | PASS |
 | 3.13.5 | PASS | PASS | PASS | PASS |
-| 4.2.3（本机） | PASS | PASS（335/335 ctest） | PASS | PASS |
+| 4.2.3（本机） | PASS | PASS（298/298 ctest；`CXX14_ENABLE_INFRA_TESTS=ON` 343/343） | PASS | PASS |
 
 `cmake --install <build> --prefix <p>` 需要 CMake ≥ 3.15；更老的版本用
 `make install`（或 `cmake -DCMAKE_INSTALL_PREFIX=<p> -P cmake_install.cmake`）。
+
+### 平台支持（v8.2.0 真机实测）
+
+六机（本机 ubuntu26 / ubuntu22 / ubuntu16 / centos6 / win11 / macOS）实测汇总；
+完整配置、逐项结果与 SKIP 审计见 [docs/平台能力矩阵.md](docs/平台能力矩阵.md) 与
+`_matrix/*-report.md`。**未测 = 未确认**，不把冒烟/推导当实测。
+
+| 平台 | 工具链（实测） | 优化 × 位宽 | 实测结果 | 证据 |
+|---|---|---|---|---|
+| 本机 ubuntu26 | g++ 15.2 / clang++ 22.1 | Debug/O1/O2/O3 × 64/32 | **19 配置：16 PASS + 3 BLOCKED**（gcc11 × 32 位缺 multilib，环境阻塞、非产品失败；clang22 -m32 8 字节原子经 libatomic 探测后 PASS）；`343/343` ctest（infra ON）、0 warning | `_matrix/local-report.md`、`_matrix/results/local-*` |
+| ubuntu22 | g++ 11.4 / clang++ 14.0 | O2 × 64（历史） | **INFRA-N/A**：发布复核时 22 端口不可达（环境问题，不是产品失败）；历史冒烟 335/335 已记录 | `_matrix/lead-findings.md` |
+| ubuntu16 | g++ 5.4 / clang++ 3.8 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`318/318`（0 warning）、clang 8×`318/318`（1–2 条既有 pragma 告警） | `_matrix/ubuntu16-report.md`、`_matrix/results/ubuntu16-*` |
+| centos6 | g++ 4.4.7 / clang++ 3.4.2 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`281/281`（0 warning）、clang 8×`282/282`（11 条测试 pragma 告警，已版本门控） | `_matrix/centos6-report.md`、`_matrix/results/centos6-*` |
+| win11 | MSVC 19.51（x64/x86） | Debug/O1/O2/O3 × x64/Win32（8 配置通道；MSVC 无 `/O3`，O3 映射 `/O2`） | **334/334 PASS**（`warning C` = 0；`gcc_tests`/`negative_tests`/`std_deps_guard` 等按平台明确 SKIP 占位、可审计） | `_matrix/platform-guard-report.md` §6 |
+| macOS | AppleClang 17.0 | O2 × 64 | **335 项 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `_matrix/platform-guard-report.md` §6、`_matrix/win11.md` 同源门禁报告 |
+
+> 验收口径：`ctest` 全量 = 287 单元 TU + 11 集成 + 45 infra = **343**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
+> 「0 warning」指项目自身构建（含测试目标）在 gcc/clang/MSVC 下无告警。
+> `INFRA-N/A` 只表示该机当次不可达/不可执行，**不计 PASS 也不计 FAIL**，恢复后按实测补跑。
+
+### 已知边界（B 类摘要）
+
+| 边界 | 摘要 | 详见 |
+|---|---|---|
+| 变参模拟 | 0~8 元定长特化；无变参模板/完美转发；`const A&` 转发（拷贝次数与 std 不同） | [docs/test-contract/variadic.md](docs/test-contract/variadic.md)、[_hunt/variadic-findings.md](_hunt/variadic-findings.md) |
+| 移动语义 | `tag<T>` 载体替代右值引用；跨 std/ABI 不承诺；`move(x)` 对平凡类型为 no-op | [docs/test-contract/move.md](docs/test-contract/move.md) |
+| tuple 转换构造 | C++98 用「恒非 explicit」近似 C++14 条件 explicit；仅显式可转换元素（T-04）不可用（负向固化） | [docs/test-contract/tuple.md](docs/test-contract/tuple.md) §7.2 |
+| 平台后端 | win11/MinGW 走 winpthreads；MSVC 局部类 `type_index` 为 B；macOS `exception_ptr` 需 `-lc++abi`；32 位 i386 的 8 字节原子经 libatomic 探测 | [docs/平台能力矩阵.md](docs/平台能力矩阵.md) |
+| 定长上限 | `tuple`/`make_tuple`/`function`/`bind` 等 0~8 元（C++98 定长特化）；超限编译失败（负向固化） | 各模块契约 §1 |
 
 ### 平台时钟口径（真机实测，chrono 狩猎 + 修复）
 
@@ -163,7 +197,8 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 
 | 写法 | 用例数 | 说明 |
 |---|---|---|
-| 默认（顶层） | 335 | `BUILD_TESTING=ON` |
+| 默认（顶层） | 298 | `BUILD_TESTING=ON`（287 单元 TU + 11 集成） |
+| `-DCXX14_ENABLE_INFRA_TESTS=ON` | 343 | +45 infra 门禁/脚本（发布验收口径） |
 | `-DBUILD_TESTING=OFF` | 0 | 只构建库，不注册任何测试 |
 | `-DCXX14_BUILD_TESTS=OFF` | 0 | 历史选项兼容：显式设置时覆盖 `BUILD_TESTING`（打印 STATUS 提示） |
 | `add_subdirectory(<repo>)` | 0 | 作为子工程集成时默认不注册测试（父工程显式 `-DBUILD_TESTING=ON` / `-DCXX14_BUILD_TESTS=ON` 才注册） |
@@ -244,7 +279,7 @@ cmake --install build --prefix /your/prefix
 ```
 
 ```cmake
-find_package(cxx14 8.1 CONFIG REQUIRED)
+find_package(cxx14 8.2 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE cxx14::cxx14)              # 整库
 # 或按模块：target_link_libraries(app PRIVATE cxx14::container)
 ```

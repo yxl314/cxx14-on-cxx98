@@ -3,6 +3,40 @@
 本目录为 **19 份模块契约**（17 个公开模块 + `container` 两半区 + 伞头 `cxx14`）的**契约交付物**：每份一个
 `<模块>.md`，从 [`_TEMPLATE.md`](_TEMPLATE.md) 复制填写。
 
+v8.2.0 契约与测试规模（2026-12-07，代码冻结 `4c8587f`）
+--------------------------------------------------------
+
+本轮 17 模块 bug 狩猎/修复后，各模块契约与测试资产如下（TU/用例/负向按
+`tests/unit/<模块>/*.cpp`、`grep -c '^TEST('`、`tests/negative/<模块>/*.cpp` 实点；
+契约文件行数以 `tools/check_contract_refs.py --repo .` 的计数为准）。
+
+| 模块 | 契约文件 | 单元 TU | gtest 用例 | 负向用例 |
+|---|---|---|---|---|
+| algorithm | `algorithm.md` | 19 | 155 | 9 |
+| atomic | `atomic.md` | 16 | 60 | 14 |
+| bitset | `bitset.md` | 8 | 34 | 3 |
+| chrono | `chrono.md` | 13 | 57 | 17 |
+| concurrency | `concurrency.md` | 27 | 280 | 14 |
+| container（两半区） | `container-sequences.md` + `container-associative.md` | 50 | 341 | 18 |
+| error | `error.md` | 4 | 42 | 12 |
+| functional | `functional.md` | 20 | 129 | 13 |
+| iterator | `iterator.md` | 11 | 55 | 4 |
+| memory | `memory.md` | 12 | 82 | 13 |
+| move | `move.md` | 11 | 85 | 11 |
+| smart_ptr | `smart_ptr.md` | 23 | 118 | 20 |
+| tuple | `tuple.md` | 12 | 62 | 21 |
+| type_traits | `type_traits.md` | 11 | 78 | 43 |
+| typeindex | `typeindex.md` | 5 | 31 | 4 |
+| utility | `utility.md` | 8 | 47 | 11 |
+| variadic | `variadic.md` | 6 | 30 | 7 |
+| **17 模块合计** | 18 份（container 两半区） | **256** | **1,686** | **234** |
+| 伞头 `cxx14` | `cxx14.md` | 31 | 90 | 6 |
+| **全仓合计** | **19 份契约** | **287** | **1,776** | **240** |
+
+> 验收口径：`ctest` 全量 **343/343**（287 单元 TU + 11 集成 + 45 infra，
+> `CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **14/14** PASS。
+> 各模块狩猎/修复的缺陷与边界证据见 `_hunt/<模块>-findings.md`。
+
 为什么需要契约文件
 ------------------
 
