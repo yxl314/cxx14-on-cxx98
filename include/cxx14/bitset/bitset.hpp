@@ -114,6 +114,23 @@ struct __check_position<0>
   }
 };
 
+/* 移位越界判定：`_Nb == 0` 时 `__position < _Nb` 恒假；GCC 4.4 的
+   -Wtype-limits（-Wextra）对无符号<0 的比较告警（GCC 头是 system header
+   故不告警）。用 tag 分派保持语义（_Nb==0 走 reset 分支）且 0 告警
+   （与 __check_position 同手法；C++98 词汇替换，语义不变）。 */
+template<size_t _Nb>
+struct __shift_position
+{
+  static bool _S_in_range(size_t __position)
+  { return __position < _Nb; }
+};
+
+template<>
+struct __shift_position<0>
+{
+  static bool _S_in_range(size_t) { return false; }
+};
+
 } // namespace bitset
 } // namespace detail
 
@@ -1033,7 +1050,11 @@ struct __check_position<0>
       bitset<_Nb>&
       operator<<=(size_t __position) 
       {
-	if (CXX14_BUILTIN_EXPECT(__position < _Nb, 1))
+	/* _Nb == 0 时 `__position < _Nb` 恒假；GCC 4.4 的 -Wtype-limits
+	   （-Wextra）会报"无符号表达式永远不小于 0"（GCC 头是 system header
+	   故不告警）。显式短路保持语义（_Nb==0 走 reset）且 0 告警。 */
+	if (CXX14_BUILTIN_EXPECT(
+		detail::bitset::__shift_position<_Nb>::_S_in_range(__position), 1))
 	  {
 	    this->_M_do_left_shift(__position);
 	    this->_M_do_sanitize();
@@ -1046,7 +1067,8 @@ struct __check_position<0>
       bitset<_Nb>&
       operator>>=(size_t __position) 
       {
-	if (CXX14_BUILTIN_EXPECT(__position < _Nb, 1))
+	if (CXX14_BUILTIN_EXPECT(
+		detail::bitset::__shift_position<_Nb>::_S_in_range(__position), 1))
 	  {
 	    this->_M_do_right_shift(__position);
 	    this->_M_do_sanitize();
@@ -1516,7 +1538,10 @@ struct __check_position<0>
 	{
 	  __try
 	    {
-	      for (__size_type __i = 0; __i < _Nb; ++__i)
+	      /* `__i < _Nb` 在 _Nb == 0 时恒假（GCC 4.4 -Wtype-limits）。
+		 `__i != _Nb` 语义等价（__i 从 0 递增到 _Nb，无回绕风险：
+		 __i 只在 != _Nb 前递增，_Nb 为编译期常量）。 */
+	      for (__size_type __i = 0; __i != _Nb; ++__i)
 		{
 		  __int_type __c1 = __is.rdbuf()->sgetc();
 		  if (_Traits::eq_int_type(__c1, _Traits::eof()))

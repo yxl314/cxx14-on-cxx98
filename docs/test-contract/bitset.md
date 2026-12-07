@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `bitset`（聚合头 `#include <cxx14/bitset/bitset.hpp>`；伞头亦转出） |
-| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1,601 行；`detail/cxx98_vocab_include.hpp` 在 detail/ 不进覆盖率分母） |
+| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1,609 行；`detail/cxx98_vocab_include.hpp` 在 detail/ 不进覆盖率分母） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
-| 测试目录 | `tests/unit/bitset/`（8 个 gtest TU / 26 TEST；oracle 1 组 35 用例）、`tests/negative/bitset/`（3 个负向 TU） |
+| 测试目录 | `tests/unit/bitset/`（8 个 gtest TU / 34 TEST；oracle 1 组 35 用例）、`tests/negative/bitset/`（3 个负向 TU） |
 | 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
 | 完成状态 | **已完成（2026-12-03）**：LP64 与 `-m32` 双平台测试全绿；覆盖率门禁 PASS（LP64 100%/100%，`-m32` 100%/100%）；purity/scope 门禁 PASS；负向 3/3 PASS；mutation **6 条全 KILLED**（5 断言级 + 1 编译级）|
@@ -223,12 +223,22 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
    `out_of_range`）。
 8. **N=0**：`bitset<0>` 合法；`all()` 为 true（vacuous）、`to_string()` 空串、
    `_Find_first()` 为 0；任何位置访问都是 UB。
+9. **libstdc++ 宽流提取的 alloca 尺寸缺陷（宿主环境，非本库）**：
+   `std::bitset<N>::operator>>(std::wistream&)` 在 libstdc++ 中用
+   `__builtin_alloca(N)` 但按字节分配（应为 `N*sizeof(wchar_t)`），
+   `N <= 256` 时栈缓冲区溢出（ASan 可复现；clang 上常以
+   `std::invalid_argument` 失败）。因此 oracle 的 `stream_in_wide` 必须用
+   `N = 300` 避开 std 侧缺陷；cxx14 实现不依赖 alloca，宽流小 N
+   （0/1/64/65）由 `bitset_io_test.cpp:WideStreamSmallN` 独立覆盖。
+   **`bitset<0>` 的移位/流实例化在 GCC 4.4 的 `-Wtype-limits` 下曾告警**
+   （bitset.hpp 越界比较/流循环），已改为 tag 分派与 `!=` 循环（语义不变，
+   gcc4.4/5.4/11/15、clang17~22 `-Werror` 0 告警）。
 
 ## 8. 验收清单
 
 - [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A50/B5/C0/D0）
 - [x] `bitset.md`（git 历史归档）的 3 条历史缺陷 + R12 逐条映射（§1.1）
-- [x] 8 个 gtest TU / 26 TEST，LP64 与 `-m32` 均全绿（`ctest -L cxx14_module_bitset`）
+- [x] 8 个 gtest TU / 34 TEST，LP64 与 `-m32` 均全绿（`ctest -L cxx14_module_bitset`）
 - [x] oracle 双标准差分 1 组 35 用例全 SAME（§2）
 - [x] 负向 3 个 TU，`run_negative_tests.py --module bitset` PASS 3/3（§3）
 - [x] 覆盖率 line/branch 双 100%（LP64 gate PASS：460/460、146/146；`-m32`：464/464、145/145），例外 20 条逐行原因（§4）

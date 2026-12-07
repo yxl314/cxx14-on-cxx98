@@ -17,6 +17,28 @@
 #include <climits>
 #include <cstddef>
 
+/* P2-2（task-17 修复回归）：C++14 [atomics.types.generic] 要求
+ * `atomic<T>`（含 atomic_flag）是 trivially destructible。实现已删除全部
+ * 用户定义空析构（改隐式析构）→ 本 TU 以编译器内建做编译期断言：
+ *   * 断言失败 = 头文件里重新引入了用户定义析构（数组负长度编译错误）；
+ *   * GCC/Clang 的 C++98 模式均支持这两个内建（MSVC 走 _Interlocked* 后端，
+ *     由 win11 矩阵的 std::is_trivially_destructible 用例覆盖）。 */
+#if defined(__clang__)
+typedef char atomic_require_trivially_destructible
+    [__is_trivially_destructible(cxx14::atomic_int)
+             && __is_trivially_destructible(cxx14::atomic_flag)
+             && __is_trivially_destructible(cxx14::atomic<void *>)
+         ? 1
+         : -1];
+#elif defined(__GNUC__)
+typedef char atomic_require_trivially_destructible
+    [__has_trivial_destructor(cxx14::atomic_int)
+             && __has_trivial_destructor(cxx14::atomic_flag)
+             && __has_trivial_destructor(cxx14::atomic<void *>)
+         ? 1
+         : -1];
+#endif
+
 namespace
 {
 

@@ -57,13 +57,21 @@ TEST(AtomicDiff, Cxx14MatchesStdValues)
 		/* 写死期望（防双侧同时漂移）；平台相关 aux 只做双侧对拍。 */
 		EXPECT_EQ(atomic_local_table[i].check, local_val)
 		    << atomic_local_table[i].name << " local value";
-		if (atomic_local_table[i].aux_check != ATOMIC_DIFF_AUX_DYNAMIC)
+		if (atomic_local_table[i].aux_check != ATOMIC_DIFF_AUX_DYNAMIC
+		    && atomic_local_table[i].aux_check
+		           != ATOMIC_DIFF_AUX_BACKEND_DEPENDENT)
 			{
 				EXPECT_EQ(atomic_local_table[i].aux_check, local_aux)
 				    << atomic_local_table[i].name << " local aux";
 			}
 
 		EXPECT_EQ(std_val, local_val) << atomic_local_table[i].name;
-		EXPECT_EQ(std_aux, local_aux) << atomic_local_table[i].name << " aux";
+		/* 后端相关量（is_lock_free 的位图）允许 std 与 cxx14 不同：
+		 * 判定已由 A9 的宏/运行期一致性用例覆盖（B3/B4），此处不跨实现比较。 */
+		if (atomic_local_table[i].aux_check != ATOMIC_DIFF_AUX_BACKEND_DEPENDENT)
+			{
+				EXPECT_EQ(std_aux, local_aux)
+				    << atomic_local_table[i].name << " aux";
+			}
 	}
 }

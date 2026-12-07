@@ -50,6 +50,9 @@ typedef cxx14::atomic_flag ATOMIC_DIFF_FLAG;
  * check / aux_check 为写死的期望（防两侧同时漂移）；平台相关量的 aux_check
  * 用 dynamic 哨兵标记（只做双侧对拍，不写死数值，见契约 §2 口径说明）。 */
 #define ATOMIC_DIFF_AUX_DYNAMIC 0x7FFFFFFFL
+/* 后端相关量（is_lock_free 等）：std 与 cxx14 允许不同（B3/B4 后端边界），
+ * 只做本地一致性断言，不跨实现比较 aux。 */
+#define ATOMIC_DIFF_AUX_BACKEND_DEPENDENT (-1L)
 
 struct ATOMIC_DIFF_CASE
 {
@@ -92,7 +95,7 @@ static inline ATOMIC_DIFF_LLTYPE atomic_diff_ll_min()
 	X(pointer_cas, 1L, 1L)                                                   \
 	X(flag_ops, 0L, 10L)                                                     \
 	X(wide_ll_fetch_and_wrap, 1L, 1L)                                        \
-	X(is_lock_free, 1L, ATOMIC_DIFF_AUX_DYNAMIC)                             \
+	X(is_lock_free, 1L, ATOMIC_DIFF_AUX_BACKEND_DEPENDENT)                             \
 	X(seq_cst_single_thread_order, 3L, 1223L)
 
 #define ATOMIC_DIFF_DEFINE(__nm, __rtn, __aux)                               \

@@ -17,7 +17,10 @@
  * barrier 用 mutex+cond 自行实现（Darwin/macOS 未提供 pthread_barrier_t，
  * R1 阻断修复；语义等价、多阶段可复用），POSIX 平台（Linux/macOS/elf 系）
  * 均可编译运行。该 TU 由 GLOB 自动注册，无需改 CMakeLists。 */
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) \
+    && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
+    && !defined(CXX14_FORCE_LOCK_BACKEND) \
+    && !defined(CXX14_FORCE_ATOMIC_BACKEND)
 #define CXX14_FORCE_SYNC_BACKEND 1
 
 #include <cxx14/atomic/atomic.hpp>

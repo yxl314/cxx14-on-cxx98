@@ -10,7 +10,7 @@
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/cxx14差分-04-并发套件.md`（§0/§6 单序政策与后端矩阵）、`docs/cxx14模拟-04-并发套件.md` |
 | 测试目录 | `tests/unit/atomic/`（14 个 gtest TU + `oracle/` 资产：1 组双标准差分 18 用例、三后端矩阵、竞争矩阵）、`tests/negative/atomic/`（14 条负向） |
 | 负责任务 | task-53 / 基线 `feat/test-rewrite` `444c0f3`（move 合并后 tip） |
-| 完成状态 | **已完成**（2026-12-03）：契约 50 行（A 28 / B 8 / C 9 / D 5；A 含 5 项非标准兼容设施，别名 36 个分 5 组列于 §1.5）；gtest **73 TEST / 550 断言**（宏展开后）全绿；oracle 双标准 **18/18 用例等值**；负向 **14/14 PASS**；覆盖率 **line 406/406 = 100%、branch（v1.3 arm 并集）127/127 = 100%、raw branch 146/352**，**例外登记 27 条**（全部 `CXX14_ALWAYS_INLINE` 声明行 gcov 伪影，逐条登记）；mutation **KILLED ×4**（断言级）；三后端矩阵 **8×3 TEST 全绿**、UBSan **0 UB**、TSan **0 race**、ASan **0 error/leak**；`test_purity`/`test_scope_matrix` PASS |
+| 完成状态 | **已完成**（2026-12-03）：契约 52 行（A 29 / B 9 / C 9 / D 5；A 含 5 项非标准兼容设施，别名 36 个分 5 组列于 §1.5）；gtest **73 TEST / 550 断言**（宏展开后）全绿；oracle 双标准 **18/18 用例等值**；负向 **14/14 PASS**；覆盖率 **line 406/406 = 100%、branch（v1.3 arm 并集）127/127 = 100%、raw branch 146/352**，**例外登记 27 条**（全部 `CXX14_ALWAYS_INLINE` 声明行 gcov 伪影，逐条登记）；mutation **KILLED ×4**（断言级）；三后端矩阵 **8×3 TEST 全绿**、UBSan **0 UB**、TSan **0 race**、ASan **0 error/leak**；`test_purity`/`test_scope_matrix` PASS |
 | 背景（为什么重写） | 旧测试 line 95.9% / branch 100.0% 仍逃逸 5 条缺陷（2×P1）：有符号 `++/--/+=/-=` 回绕 UB、`-m32` `ATOMIC_LLONG_LOCK_FREE` 与 `is_lock_free()` 矛盾、`__glibcxx_assert` 泄漏、sync 后端非原子 load/store、FORCE_LOCK 不接管指针/flag。**分支覆盖 ≠ 行为正确**：本重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
 
 ---
@@ -92,10 +92,12 @@
 |---|---|---|---|---|
 | B1 | 默认构造值初始化（整型 0/bool false/指针空） | B | C++14 的 `atomic<T>` 默认构造不初始化；本库给确定值（更安全、但非标准语义）。见 A11 | `types_test:DefaultConstructionGivesDeterministicValue` |
 | B2 | `atomic_flag` 默认构造即 clear | B | C++14 依赖 `ATOMIC_FLAG_INIT`；本库删除该宏（D3）后必须给出确定状态。见 A16 | `flag_test:TestAndSetStateMachine`、三后端 `AtomicFlagOps` |
-| B3 | `is_lock_free()`/宏取值随**后端**变化 | B | LOCK 后端：全部宏=0、`is_lock_free()==false`（自旋锁池实现，如实反映）；默认 `__atomic_*` 后端：取编译器权威宏 + `__atomic_always_lock_free` 编译期判据（两者同源，A9 断言一致）；SYNC 后端：不宽于指针宽度恒 true（`__sync` RMW 无锁） | 三后端 `LockFreeSemantics`、`-m32` 构建 |
+| B3 | `is_lock_free()`/宏取值随**后端**变化 | B | LOCK 后端：全部宏=0、`is_lock_free()==false`（自旋锁池实现，如实反映）；默认 `__atomic_*` 后端：取编译器权威宏 + `__atomic_always_lock_free` 编译期判据（两者同源，A9 断言一致）；SYNC 后端：不宽于指针宽度恒 true（`__sync` RMW 无锁）；**SYNC 后端仅当目标支持 4 字节原子 RMW（`__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4`，486+）时可用**，否则整体降级 LOCK（见 B7） | 三后端 `LockFreeSemantics`、`-m32`/`-march=i386` 构建 |
 | B4 | SYNC 后端宽于指针类型（`-m32` 的 8 字节整型）降级锁池 | B | `-m32` 上 `__sync_*` 对 8 字节类型不做原子 load/store（读会分两次 32 位），故降级锁池：`is_lock_free()==false`。**宏仍取编译器 `__GCC_ATOMIC_*_LOCK_FREE` 权威值（`-m32` 为 2）**，二者在"宏=2 但非 `__atomic` 代码路径"这一后端组合下不一致——**已知边界（task-53 新发现，登记 `test-found-bugs.md`（git 历史归档））**：仅 `-DCXX14_FORCE_SYNC_BACKEND` + `-m32` + 8 字节类型组合；默认后端（生产路径）无此矛盾（BUG-atomic-002 已修） | 报告 §6.4 `-m32` 矩阵证据；默认构建矩阵测试只按 B3 断言 |
 | B5 | 公开头内非标准内部/兼容设施（§1.8） | B | 非 C++14 公开面（头注释明确），但被 `smart_ptr` 等下游依赖；行为级回归，不承诺标准语义 | `compat_facilities_test` |
 | B6 | MSVC 后端（`_Interlocked*`）在 x86/x64 的 1/2/4/8 字节恒无锁 | B | 非 `__atomic_*` 编译器的替代后端；六机矩阵 MSVC 覆盖（本机 linux 不执行该分支，由平台门禁/Windows 机验收） | `std_deps_guard`/六机验收口径（本机不可执行分支，登记） |
+| B7 | 无 486+ RMW 目标（`-march=i386` 等）的 SYNC 后端**降级锁池** | B | task-17（狩猎 P1-2 修复）：`__sync_*` 在无 `cmpxchg` 的 i386 上只能生成 libatomic 调用，而本库 header-only 不链接 libatomic → 链接失败。现由 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4` 判据把 **SYNC 后端整体降级 LOCK**：宏全 0、`is_lock_free()==false`、语义仍 seq_cst、**不产生任何 libatomic 引用**。有 486+ RMW 目标（el6 i686/x86_64/ARMv7+）行为不变；`CXX14_ATOMIC_SYNC_ACTIVE` 公开宏供消费方门控 | `default_backend:SyncDowngradesToLockWithoutLibatomic`（仅 i386 编译）、`-march=i386` 矩阵构建/链接通过 |
+| B8 | `atomic<T>`/`atomic_flag` 的 **trivially destructible**（C++14 [atomics.types.generic] 要求） | A（修复项） | task-17（狩猎 P2-2 修复）：删除全部用户定义空析构（改隐式析构）→ 标准/非标准模式均 trivial；`std::is_trivially_destructible` 断言由 C++14 消费者与 `types_test` 的编译器内建编译期断言双覆盖。默认构造仍值初始化（B1，非平凡默认构造是 B1 的实现代价） | `types_test` 编译期断言（GCC/Clang 内建）、win11 `std::is_trivially_destructible` 矩阵 |
 
 ### 1.8 非标准内部/兼容设施（公开头内，非 C++14 面；行为级验证）
 
@@ -225,7 +227,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module atomic 
 | 后端 | 编译方式 | 矩阵 TEST | 结果 |
 |---|---|---|---|
 | 默认 `__atomic_*` | 不强制宏 | `AtomicDefaultBackend.*`（8） | PASS |
-| `__sync_*` | `#define CXX14_FORCE_SYNC_BACKEND` | `AtomicSyncBackend.*`（8） | PASS |
+| `__sync_*` | `#define CXX14_FORCE_SYNC_BACKEND`（**仅 486+ RMW 目标**；无 cmpxchg 的 i386 上该 TU 按 B7 门控为空，不注册断言） | `AtomicSyncBackend.*`（8） | PASS |
 | 自旋锁池 | `#define CXX14_FORCE_LOCK_BACKEND` | `AtomicLockBackend.*`（8） | PASS |
 
 三 TU 期望值逐字相同（A3–A22 的基础操作/回绕/CAS/指针/flag/is_lock_free 语义），并额外拷问历史 BUG-atomic-005（FORCE_LOCK 不接管 `atomic<T*>`/`atomic_flag`）：**指针/flag 在强制后端的操作路径由独立 `LockFreeSemantics` 与指针/flag 用例锁定**。竞争 TU（`*_contention_test`，pthread 握手）覆盖 sync/lock 后端的 CAS 重试回边与自旋锁忙等路径。
@@ -248,6 +250,12 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module atomic 
 
 - 默认后端：`is_lock_free` 与 `ATOMIC_LLONG_LOCK_FREE` 一致性（历史 BUG-atomic-002 的 -m32 场景）通过（`types:IsLockFreeConsistentWithMacros` 在 -m32 构建重跑）。
 - 三后端矩阵在 `-m32` 下重跑：默认/sync/lock 均 PASS（sync 宽类型降级按 B4 登记）。
+- **task-17 修复**：`-m32 -march=i386`（无 cmpxchg8b/486 RMW）此前 SYNC 后端链接失败
+  （`__sync_fetch_and_add_4`/`__sync_val_compare_and_swap_4` 未定义）。现按 B7 降级锁池：
+  `-march=i386` 构建/链接通过，`default_backend:SyncDowngradesToLockWithoutLibatomic`
+  断言宏=0/is_lock_free()==false/无 libatomic 引用；`_matrix/local_baseline.sh` 已补
+  `local-gcc15-o2-32-i386`、`local-gcc15-sync-64`、`local-gcc15-lock-64`、
+  `local-gcc15-o2-32-sync` 四列。
 
 ---
 

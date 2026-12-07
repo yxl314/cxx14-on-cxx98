@@ -133,7 +133,14 @@ TEST(AtomicBasicOps, BoolSpecialization)
 {
 	cxx14::atomic<bool> a(false);
 	EXPECT_FALSE(a.load());
+	/* B3：is_lock_free() 随后端；宏=2 ⇒ true、宏=0 ⇒ false、宏=1 不写死。
+	 * （FORCE_LOCK / 无 486 RMW 的 i386 降级锁池时宏=0、运行期 false。） */
+	EXPECT_EQ(a.is_lock_free(), cxx14::atomic_is_lock_free(&a));
+#if ATOMIC_BOOL_LOCK_FREE == 2
 	EXPECT_TRUE(cxx14::atomic_is_lock_free(&a));
+#elif ATOMIC_BOOL_LOCK_FREE == 0
+	EXPECT_FALSE(cxx14::atomic_is_lock_free(&a));
+#endif
 
 	a.store(true);
 	EXPECT_TRUE(a.load());

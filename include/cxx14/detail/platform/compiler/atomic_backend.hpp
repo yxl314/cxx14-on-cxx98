@@ -14,6 +14,9 @@
 //       业务头归一化消费名（= 上面的能力事实；业务头只用这些）
 //   CXX14_ATOMIC_BACKEND(_LOCK/_SYNC/_ATOMIC/_MSVC) / CXX14_ATOMIC_SEQ_CST_ONLY
 //       后端选择结果与公开特性宏（语义不变）
+//   CXX14_ATOMIC_SYNC_ACTIVE     1 = 最终选中的是「__sync_* 内联可用」的 SYNC 后端；
+//       0 = 非 SYNC 或 SYNC 在无 486+ RMW 的目标上已降级锁池（task-17 新增，
+//       供测试/消费方按后端门控，见 §后端降级）
 //   CXX14_DETAIL_CPU_RELAX()   自旋等待提示（x86 pause / ARM yield / MSVC _mm_pause）
 //   ATOMIC_*_LOCK_FREE           C++14 无锁属性宏（取值口径不变）
 //
@@ -143,6 +146,45 @@
 #endif
 #if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC) && !CXX14_HAS_MSVC_ATOMIC
 # error "CXX14_ATOMIC_BACKEND_MSVC: 目标编译器没有 MSVC intrinsics 后端（非 MSVC）。"
+#endif
+
+/* ---- SYNC 后端内联可用性 → 无 486+ RMW 目标降级锁池（task-17 / 狩猎 P1-2）----
+ *
+ * 背景：`__sync_*` 内建只在目标支持对应原子 RMW 指令时内联展开；在没有
+ * `cmpxchg` 的 i386 等目标上 GCC 会生成对 **libatomic** 的调用
+ * （`__sync_val_compare_and_swap_4` / `__sync_fetch_and_add_4` …），而本库是
+ * header-only、**不链接 libatomic**（BUG-atomic-002 的设计目标）。此时 SYNC
+ * 后端会链接失败。
+ *
+ * 判据：GCC/Clang 在目标支持 4 字节原子 RMW（486+；含 i686/x86_64/ARMv7+）
+ * 时定义 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4`；未定义即「__sync_* 只能走
+ * libatomic」。该判据与编译器实际代码生成一致（GCC 4.4.7/-march=i386 实测：
+ * 未定义 → 生成 libatomic 调用；i686/x86_64 已定义 → 内联 lock 序列）。
+ *
+ * 处理：SYNC 后端（默认或 `-DCXX14_FORCE_SYNC_BACKEND`）在判据不满足时
+ * **整体降级为锁池**（与「8 字节类型在 32 位上的降级」同一策略）：
+ *   * 不产生任何 libatomic 引用 → 链接成功；
+ *   * 语义仍为 seq_cst（自旋锁临界区）；
+ *   * `is_lock_free()` 为 false、`ATOMIC_*_LOCK_FREE` 全 0（B3/B4 口径，
+ *     与 LOCK 后端一致，宏与运行期不矛盾）。
+ * 该降级是**平台边界**（无 486 RMW 的 i386），登记
+ * docs/test-contract/atomic.md B5；有 486+ RMW 的目标（el6 i686、x86_64、
+ * ARMv7+）行为不变。
+ *
+ * 注：MSVC 走 _Interlocked* 后端、与 __sync_* 无关；非 SYNC 后端不受影响。 */
+#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC) \
+    && !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
+# define CXX14_ATOMIC_SYNC_DOWNGRADED 1
+# undef CXX14_ATOMIC_BACKEND
+# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_LOCK
+#endif
+
+/* 供测试/消费方门控：最终是否真的运行在 __sync_* 内联可用的 SYNC 后端。
+ * （FORCE_LOCK/FORCE_ATOMIC 或 i386 降级后为 0。） */
+#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC)
+# define CXX14_ATOMIC_SYNC_ACTIVE 1
+#else
+# define CXX14_ATOMIC_SYNC_ACTIVE 0
 #endif
 
 /* ---- 自旋等待提示：x86 用 pause，ARM 用 yield，其他架构空转 ---- */

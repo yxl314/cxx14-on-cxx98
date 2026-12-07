@@ -207,3 +207,63 @@ TEST(BitsetIo, Input)
     EXPECT_TRUE(__threw || __is.bad());
   }
 }
+
+// ---------------------------------------------------------------------------
+// 宽字符流小 N（0/1/64/65）：cxx14 侧定向用例。
+//
+// 背景（契约 §已知边界）：libstdc++ 的 std::bitset::operator>>(wistream)
+// 用 `__builtin_alloca(_Nb)` 但按字节分配（应为 _Nb*sizeof(wchar_t)），
+// _Nb<=256 时栈溢出（ASan 可复现，非 cxx14 库缺陷）。因此 oracle 的
+// stream_in_wide 必须用 N=300 避开 std 侧缺陷；cxx14 实现不依赖 alloca，
+// 小 N 宽流路径由本用例独立覆盖（不与 std 参考侧同 TU，避免踩宿主缺陷）。
+// ---------------------------------------------------------------------------
+TEST(BitsetIo, WideStreamSmallN)
+{
+  {
+    // N=0：不提取字符、不置 failbit
+    std::wistringstream __wis(L"101");
+    ::cxx14::bitset<0> __b;
+    __wis >> __b;
+    EXPECT_EQ(0u, __b.count());
+    EXPECT_FALSE(__wis.fail());
+  }
+  {
+    // N=1：只提取 1 位
+    std::wistringstream __wis(L"1011");
+    ::cxx14::bitset<1> __b;
+    __wis >> __b;
+    EXPECT_EQ(1u, __b.to_ulong());
+    EXPECT_FALSE(__wis.fail());
+    EXPECT_EQ(L'0', __wis.peek()); // 第二个字符仍在流中
+  }
+  {
+    // N=64：正常提取（低 32 位 + 高 32 位字长）
+    std::wistringstream __wis(
+        L"1010101010101010101010101010101010101010101010101010101010101010");
+    ::cxx14::bitset<64> __b;
+    __wis >> __b;
+    EXPECT_EQ(bstest::mk64(0xAAAAAAAAu, 0xAAAAAAAAu), __b.to_ullong());
+    EXPECT_FALSE(__wis.fail());
+  }
+  {
+    // N=65：提取 65 位（跨 64 位字最大位）
+    std::wistringstream __wis(
+        L"10101010101010101010101010101010101010101010101010101010101010101");
+    ::cxx14::bitset<65> __b;
+    __wis >> __b;
+    // N=65 超出 to_ullong 的 64 位值域（会抛 overflow_error）：用位/字符串断言。
+    EXPECT_TRUE(__b.test(64));
+    EXPECT_FALSE(__b.test(63));
+    EXPECT_TRUE(__b.test(62));
+    EXPECT_EQ(std::string(
+                  "10101010101010101010101010101010101010101010101010101010101010101"),
+              __b.to_string());
+    EXPECT_FALSE(__wis.fail());
+  }
+  {
+    // 宽字符输出小 N
+    std::wostringstream __wos;
+    __wos << ::cxx14::bitset<1>(1);
+    EXPECT_EQ(L"1", __wos.str());
+  }
+}

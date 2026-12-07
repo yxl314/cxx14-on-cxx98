@@ -1440,7 +1440,6 @@ using namespace detail::atomic_builtin_shim;
   struct atomic_flag : public CXX14_ATOMIC_FLAG_BASE
   {
     atomic_flag() noexcept : CXX14_ATOMIC_FLAG_BASE() { }
-    ~atomic_flag() noexcept { }
 
     CXX14_ALWAYS_INLINE bool
     test_and_set() noexcept
@@ -1511,7 +1510,6 @@ using namespace detail::atomic_builtin_shim;
       // `= delete` 的拷贝封印下移到 atomic<> 特化（C++98 的 using-declaration
       // 不能取私有基类成员，故基类不封印）。
       CXX14_ATOMIC_BASE() noexcept : _M_i() { }
-      ~CXX14_ATOMIC_BASE() noexcept { }
 
       // Requires __int_type convertible to _M_i.
       constexpr CXX14_ATOMIC_BASE(__int_type __i) noexcept : _M_i (__i) { }
@@ -1706,7 +1704,6 @@ using namespace detail::atomic_builtin_shim;
     public:
       // cxx14 适配：同整型基类——`= default` 改显式值初始化、拷贝封印下移。
       CXX14_ATOMIC_BASE() noexcept : _M_p() { }
-      ~CXX14_ATOMIC_BASE() noexcept { }
 
       // Requires __pointer_type convertible to _M_p.
       constexpr CXX14_ATOMIC_BASE(__pointer_type __p) noexcept : _M_p (__p) { }
@@ -1812,7 +1809,6 @@ using namespace detail::atomic_builtin_shim;
   public:
     // cxx14 适配：= default → 显式值初始化（本库默认零初始化）；
     atomic() noexcept : _M_base() { }
-    ~atomic() noexcept { }
 
     constexpr atomic(bool __i) noexcept : _M_base(__i) { }
 
@@ -1891,7 +1887,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : _M_b() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__pointer_type __p) noexcept : _M_b(__p) { }
 
@@ -1996,7 +1991,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2017,7 +2011,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2038,7 +2031,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2059,7 +2051,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2080,7 +2071,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2101,7 +2091,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2122,7 +2111,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2143,7 +2131,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2164,7 +2151,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2187,7 +2173,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2209,7 +2194,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 
@@ -2230,7 +2214,6 @@ using namespace detail::atomic_builtin_shim;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() noexcept : __base_type() { }
-      ~atomic() noexcept { }
 
       constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
 

@@ -155,7 +155,7 @@ inline void flag_ops()
 /* 后端相关的 is_lock_free/宏一致性（[atomics.lockfree] + 本库 B 边界）。 */
 inline void lock_free_semantics()
 {
-#if defined(CXX14_FORCE_LOCK_BACKEND)
+#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK)
 	/* 锁后端：全部原子由自旋锁池实现 ⇒ 宏全 0、is_lock_free 全 false。 */
 	EXPECT_EQ(0, (int)lf_snapshot::bool_);
 	EXPECT_EQ(0, (int)lf_snapshot::char_);
@@ -173,7 +173,7 @@ inline void lock_free_semantics()
 	EXPECT_FALSE(ll.is_lock_free());
 	EXPECT_FALSE(p.is_lock_free());
 	EXPECT_FALSE(cxx14::atomic_is_lock_free(&a));
-#elif defined(CXX14_FORCE_SYNC_BACKEND)
+#elif (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC)
 	/* __sync 后端：不宽于指针的整型/指针恒无锁（本库把宽于指针的降级锁池，
 	 * 属文档化 B 边界——只断言语义，不强行要求宽类型的宏方向）。 */
 	cxx14::atomic<char> c(0);

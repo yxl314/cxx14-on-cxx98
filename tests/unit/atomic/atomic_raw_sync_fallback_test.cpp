@@ -19,7 +19,10 @@
  *     的 POSIX 专属门控）；MSVC 的 _Interlocked* 后端等价覆盖见
  *     atomic_backend_default_test.cpp 的 MsvcInterlockedBackendContract。
  * 这样 tools/msvc/run_one.bat 单 TU 编译也不再被 #error 打断。 */
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) \
+    && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
+    && !defined(CXX14_FORCE_LOCK_BACKEND) \
+    && !defined(CXX14_FORCE_ATOMIC_BACKEND)
 #define CXX14_HAS_ATOMIC_BUILTINS 0
 #define CXX14_HAS_SYNC_BUILTINS 1
 #define CXX14_FORCE_SYNC_BACKEND 1
