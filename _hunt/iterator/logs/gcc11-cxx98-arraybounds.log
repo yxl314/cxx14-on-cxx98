@@ -1,0 +1,171 @@
+In file included from third_party/googletest/include/gtest/gtest.h:63,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+third_party/googletest/include/gtest/gtest-param-test.h:1413:69: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+ 1413 | # define INSTANTIATE_TEST_CASE_P(prefix, test_case_name, generator, ...) \
+      |                                                                     ^~~
+In file included from third_party/googletest/include/gtest/gtest.h:67,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+third_party/googletest/include/gtest/gtest-typed-test.h:194:43: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+  194 | # define TYPED_TEST_CASE(CaseName, Types, ...)                             \
+      |                                           ^~~
+third_party/googletest/include/gtest/gtest-typed-test.h:278:47: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+  278 | # define REGISTER_TYPED_TEST_CASE_P(CaseName, ...) \
+      |                                               ^~~
+third_party/googletest/include/gtest/gtest-typed-test.h:290:65: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+  290 | # define INSTANTIATE_TYPED_TEST_CASE_P(Prefix, CaseName, Types, ...)      \
+      |                                                                 ^~~
+In file included from third_party/googletest/include/gtest/internal/gtest-internal.h:40,
+                 from third_party/googletest/include/gtest/gtest.h:59,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+third_party/googletest/include/gtest/internal/gtest-port.h:2388:14: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+ 2388 | typedef long long BiggestInt;  // NOLINT
+      |              ^~~~
+third_party/googletest/include/gtest/internal/gtest-port.h:2635:16: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+ 2635 |   typedef long long Int;  // NOLINT
+      |                ^~~~
+third_party/googletest/include/gtest/internal/gtest-port.h:2636:25: warning: ISO C++ 1998 does not support ‘long long’ [-Wlong-long]
+ 2636 |   typedef unsigned long long UInt;  // NOLINT
+      |                         ^~~~
+In file included from third_party/googletest/include/gtest/internal/gtest-param-util.h:48,
+                 from third_party/googletest/include/gtest/gtest-param-test.h:188,
+                 from third_party/googletest/include/gtest/gtest.h:63,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+third_party/googletest/include/gtest/gtest-printers.h:409:14: warning: comma at end of enumerator list [-Wpedantic]
+  409 |   kPrintOther,
+      |              ^
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+tests/unit/iterator/reverse_iterator_test.cpp: In member function ‘virtual void IteratorReverse_DereferenceAndArithmetic_Test::TestBody()’:
+tests/unit/iterator/reverse_iterator_test.cpp:59:37: warning: array subscript 7 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+   59 |         EXPECT_EQ((r - 2).base(), a + 7); /* r-2 向尾部退（底层 +2，标准语义） */
+      |                                   ~~^~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:76:52: note: in definition of macro ‘GTEST_ASSERT_’
+   76 |   if (const ::testing::AssertionResult gtest_ar = (expression)) \
+      |                                                    ^~~~~~~~~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:161:3: note: in expansion of macro ‘GTEST_PRED_FORMAT2_’
+  161 |   GTEST_PRED_FORMAT2_(pred_format, v1, v2, GTEST_NONFATAL_FAILURE_)
+      |   ^~~~~~~~~~~~~~~~~~~
+third_party/googletest/include/gtest/gtest.h:1967:3: note: in expansion of macro ‘EXPECT_PRED_FORMAT2’
+ 1967 |   EXPECT_PRED_FORMAT2(::testing::internal:: \
+      |   ^~~~~~~~~~~~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:59:9: note: in expansion of macro ‘EXPECT_EQ’
+   59 |         EXPECT_EQ((r - 2).base(), a + 7); /* r-2 向尾部退（底层 +2，标准语义） */
+      |         ^~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from tests/unit/iterator/reverse_iterator_test.cpp:11:
+include/cxx14/iterator/iterator.hpp:608:46: warning: array subscript 7 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+  608 |       { return reverse_iterator(current + __n); }
+      |                                              ^
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+tests/unit/iterator/reverse_iterator_test.cpp:92:38: warning: array subscript -2 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+   92 |         EXPECT_EQ((cr + 2).base(), a - 2);
+      |                                    ~~^~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:76:52: note: in definition of macro ‘GTEST_ASSERT_’
+   76 |   if (const ::testing::AssertionResult gtest_ar = (expression)) \
+      |                                                    ^~~~~~~~~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:161:3: note: in expansion of macro ‘GTEST_PRED_FORMAT2_’
+  161 |   GTEST_PRED_FORMAT2_(pred_format, v1, v2, GTEST_NONFATAL_FAILURE_)
+      |   ^~~~~~~~~~~~~~~~~~~
+third_party/googletest/include/gtest/gtest.h:1967:3: note: in expansion of macro ‘EXPECT_PRED_FORMAT2’
+ 1967 |   EXPECT_PRED_FORMAT2(::testing::internal:: \
+      |   ^~~~~~~~~~~~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:92:9: note: in expansion of macro ‘EXPECT_EQ’
+   92 |         EXPECT_EQ((cr + 2).base(), a - 2);
+      |         ^~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from tests/unit/iterator/reverse_iterator_test.cpp:11:
+include/cxx14/iterator/iterator.hpp:586:46: warning: array subscript -2 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+  586 |       { return reverse_iterator(current - __n); }
+      |                                              ^
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+tests/unit/iterator/reverse_iterator_test.cpp:93:41: warning: array subscript -2 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+   93 |         EXPECT_EQ((2 + begin).base(), a - 2);
+      |                                       ~~^~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:76:52: note: in definition of macro ‘GTEST_ASSERT_’
+   76 |   if (const ::testing::AssertionResult gtest_ar = (expression)) \
+      |                                                    ^~~~~~~~~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:161:3: note: in expansion of macro ‘GTEST_PRED_FORMAT2_’
+  161 |   GTEST_PRED_FORMAT2_(pred_format, v1, v2, GTEST_NONFATAL_FAILURE_)
+      |   ^~~~~~~~~~~~~~~~~~~
+third_party/googletest/include/gtest/gtest.h:1967:3: note: in expansion of macro ‘EXPECT_PRED_FORMAT2’
+ 1967 |   EXPECT_PRED_FORMAT2(::testing::internal:: \
+      |   ^~~~~~~~~~~~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:93:9: note: in expansion of macro ‘EXPECT_EQ’
+   93 |         EXPECT_EQ((2 + begin).base(), a - 2);
+      |         ^~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from tests/unit/iterator/reverse_iterator_test.cpp:11:
+include/cxx14/iterator/iterator.hpp:689:58: warning: array subscript -2 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+  689 |     { return reverse_iterator<_Iterator>(__x.base() - __n); }
+      |                                                          ^
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+tests/unit/iterator/reverse_iterator_test.cpp:94:37: warning: array subscript 8 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+   94 |         EXPECT_EQ((r - 3).base(), a + 8);
+      |                                   ~~^~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:76:52: note: in definition of macro ‘GTEST_ASSERT_’
+   76 |   if (const ::testing::AssertionResult gtest_ar = (expression)) \
+      |                                                    ^~~~~~~~~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:161:3: note: in expansion of macro ‘GTEST_PRED_FORMAT2_’
+  161 |   GTEST_PRED_FORMAT2_(pred_format, v1, v2, GTEST_NONFATAL_FAILURE_)
+      |   ^~~~~~~~~~~~~~~~~~~
+third_party/googletest/include/gtest/gtest.h:1967:3: note: in expansion of macro ‘EXPECT_PRED_FORMAT2’
+ 1967 |   EXPECT_PRED_FORMAT2(::testing::internal:: \
+      |   ^~~~~~~~~~~~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:94:9: note: in expansion of macro ‘EXPECT_EQ’
+   94 |         EXPECT_EQ((r - 3).base(), a + 8);
+      |         ^~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from tests/unit/iterator/reverse_iterator_test.cpp:11:
+include/cxx14/iterator/iterator.hpp:608:46: warning: array subscript 8 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+  608 |       { return reverse_iterator(current + __n); }
+      |                                              ^
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/iterator/reverse_iterator_test.cpp:13:
+tests/unit/iterator/reverse_iterator_test.cpp:95:41: warning: array subscript -4 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+   95 |         EXPECT_EQ((begin + 4).base(), a - 4);
+      |                                       ~~^~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:76:52: note: in definition of macro ‘GTEST_ASSERT_’
+   76 |   if (const ::testing::AssertionResult gtest_ar = (expression)) \
+      |                                                    ^~~~~~~~~~
+third_party/googletest/include/gtest/gtest_pred_impl.h:161:3: note: in expansion of macro ‘GTEST_PRED_FORMAT2_’
+  161 |   GTEST_PRED_FORMAT2_(pred_format, v1, v2, GTEST_NONFATAL_FAILURE_)
+      |   ^~~~~~~~~~~~~~~~~~~
+third_party/googletest/include/gtest/gtest.h:1967:3: note: in expansion of macro ‘EXPECT_PRED_FORMAT2’
+ 1967 |   EXPECT_PRED_FORMAT2(::testing::internal:: \
+      |   ^~~~~~~~~~~~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:95:9: note: in expansion of macro ‘EXPECT_EQ’
+   95 |         EXPECT_EQ((begin + 4).base(), a - 4);
+      |         ^~~~~~~~~
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^
+In file included from tests/unit/iterator/reverse_iterator_test.cpp:11:
+include/cxx14/iterator/iterator.hpp:586:46: warning: array subscript -4 is outside array bounds of ‘int [5]’ [-Warray-bounds]
+  586 |       { return reverse_iterator(current - __n); }
+      |                                              ^
+tests/unit/iterator/reverse_iterator_test.cpp:51:13: note: while referencing ‘a’
+   51 |         int a[5] = {10, 20, 30, 40, 50};
+      |             ^

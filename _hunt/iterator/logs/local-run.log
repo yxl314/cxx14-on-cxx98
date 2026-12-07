@@ -1,0 +1,49 @@
+=== 本机矩阵：gcc15/gcc11/clang22 × C++11/14/17/20 × O0/O2/O3 × 64/32 ===
+PASS local-g++-c++11-O2-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-g++-c++11-O0-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-g++-c++11-O3-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-g++-c++14-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-g++-c++17-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-g++-c++20-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-g++-11-c++11-O2-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-g++-11-c++11-O3-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-clang++-c++11-O2-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-clang++-c++11-O0-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-clang++-c++11-O3-64
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-clang++-c++14-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-clang++-c++17-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-clang++-c++20-O2-64
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS local-gcc15-cxx11-O2-32
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-gcc15-cxx11-O3-32
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS local-clang22-cxx11-O2-32
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+
+=== C++98 核心模式（无 C++11 API 的 std 对照） ===
+PASS cxx98-g++
+    [hunt_iterator] part1 checks=192 fail=0 host_dev=0
+PASS cxx98-clang++
+    [hunt_iterator] part1 checks=192 fail=0 host_dev=0
+
+=== ASan/UBSan（O1+g，cxx14+std 差分） ===
+PASS san-g++
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS san-clang++
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+
+=== 汇总：PASS 21 / FAIL 0 ===

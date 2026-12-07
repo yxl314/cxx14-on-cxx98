@@ -37,6 +37,7 @@ BRANCHES=(
   hunt/typeindex
   hunt/utility
   hunt/variadic
+  hunt/iterator
   # 各模块修复分支（独立于狩猎分支）
   fix/typeindex
   hunt/memory-fix

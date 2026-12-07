@@ -1,0 +1,2 @@
+HOST-DEV 旧 libstdc++ istream_iterator::operator-> 裸 & 被用户 operator& 劫持
+[hunt_iterator] part1 checks=191 fail=0 host_dev=1

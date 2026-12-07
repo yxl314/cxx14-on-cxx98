@@ -1,0 +1,29 @@
+=== M-iterator 平台矩阵 ===
+PASS [ubuntu16-gcc54-cxx11-O2/g++/c++11/O2/64]
+    [hunt_iterator] part1 checks=231 fail=0 host_dev=1
+PASS [ubuntu16-gcc54-cxx11-O3/g++/c++11/O3/64]
+    [hunt_iterator] part1 checks=231 fail=0 host_dev=1
+PASS [ubuntu16-clang38-cxx11-O2/clang++/c++11/O2/64]
+    [hunt_iterator] part1 checks=231 fail=0 host_dev=1
+PASS [ubuntu16-gcc54-cxx11-O2-32/g++/c++11/O2/32]
+    [hunt_iterator] part1 checks=231 fail=0 host_dev=1
+PASS [centos6-gcc447-cxx98-O2/g++/c++98/O2/64]
+    [hunt_iterator] part1 checks=191 fail=0 host_dev=1
+PASS [centos6-gcc447-cxx0x-O2/g++/c++0x/O2/64]
+    [hunt_iterator] part1 checks=191 fail=0 host_dev=1
+PASS [centos6-clang34-cxx98-O2/clang++/c++98/O2/64]
+    [hunt_iterator] part1 checks=191 fail=0 host_dev=1
+PASS [macos-clang-cxx11-O2/clang++/c++11/O2/64]
+    [hunt_iterator] part1 checks=232 fail=0 host_dev=0
+PASS [macos-clang-cxx14-O2/clang++/c++14/O2/64]
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS [macos-clang-cxx98-O2/clang++/c++98/O2/64]
+    [hunt_iterator] part1 checks=192 fail=0 host_dev=0
+PASS [win11-msvc-x64-cxx14/cl//std:c++14 /O2 /x64]
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+PASS [win11-msvc-x64-cxx17/cl//std:c++17 /O2 /x64]
+    [hunt_iterator] part1 checks=237 fail=0 host_dev=0
+INFRA-SKIP [ubuntu22] ssh banner 超时/不可达（团队并发矩阵占用）
+
+=== 汇总：PASS 12 / FAIL 0 / INFRA-SKIP 1 ===
+INFRA: ubuntu22: ssh banner 超时/不可达（团队并发矩阵占用）
