@@ -657,12 +657,12 @@ TEST(ErrorSystemError, ComparisonBranchCoverage)
 	             == cxx14::error_code(6, cxx14::generic_category()));
 }
 
-/* 新缺陷回归（git 历史归档（test-found-bugs.md） BUG-ERROR-009，故意保持红）：
+/* BUG-ERROR-009 回归（2026-12-07 已修复转绿）：历史上
  * _System_error_category::equivalent(const error_code&, int) 多了一个
  * `default_error_condition(i) == code` 操作数，使 generic_category 的 code
  * 被 system_category 误判等价；C++14 std 语义 = *this == code.category()
  * && code.value() == i（GCC 6.4 参考源 system_error.cc 也只有基类实现）。
- * 修复该缺陷后本测试应转绿。 */
+ * 本用例保留为回归保护：任何人重新引入该操作数会立即失败。 */
 TEST(ErrorSystemError, KnownBugSystemCategoryEquivalentCode)
 {
 	const cxx14::error_code generic_enoent(ENOENT, cxx14::generic_category());
@@ -675,6 +675,26 @@ TEST(ErrorSystemError, KnownBugSystemCategoryEquivalentCode)
 	            == cxx14::make_error_condition(cxx14::errc::no_such_file_or_directory))
 		<< "对照：generic code 与 generic condition 等价应为 true";
 }
+
+#if defined(_MSC_VER)
+/* MSVC 平台实现定义边界（契约 §7.6/§7.4，Windows 显式断言）：
+ * cxx14 的 message() 固定委托宿主 strerror（≠ std::system_category().message()
+ * 的 FormatMessage Win32 文本）；default_error_condition 固定按 GCC 6.4 语义
+ * 返回同值 generic 条件（MSVC std 会把 errno 重映射成 errc 值，如 EPERM→40）。
+ * 本库承诺的是稳定语义，不是“与宿主 std 逐值一致”。 */
+TEST(ErrorSystemError, MSVCPlatformDefinedBoundaries)
+{
+	EXPECT_EQ(cxx14::string(::strerror(ENOENT)),
+	          cxx14::system_category().message(ENOENT));
+	EXPECT_EQ(cxx14::string("generic"),
+	          cxx14::system_category().default_error_condition(ENOENT)
+	              .category().name());
+	EXPECT_EQ(ENOENT,
+	          cxx14::system_category().default_error_condition(ENOENT).value());
+	EXPECT_TRUE(cxx14::system_category().equivalent(
+	    cxx14::error_code(ENOENT, cxx14::system_category()), ENOENT));
+}
+#endif
 
 /* 双标准差分：<system_error> 契约（C++98 cxx14 vs C++14 std）逐项一致。 */
 TEST(ErrorSystemError, MatchesStdOracle)

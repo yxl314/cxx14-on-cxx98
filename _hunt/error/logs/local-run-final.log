@@ -1,0 +1,45 @@
+=== 本机矩阵：gcc15/gcc11/clang22 × O0/O2/O3 × 64/32 ===
+PASS gcc15-cxx11-O3-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx11-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx11-O0-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx14-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx17-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx20-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx11-O3-32 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc15-cxx11-O2-32 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS gcc11-cxx11-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+FAIL gcc11-cxx11-O2-32 (exception_ptr build)
+PASS clang22-cxx11-O3-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS clang22-cxx11-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS clang22-cxx11-O2-32 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS clang22-cxx20-O2-64 | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+
+=== C++98 核心模式（无 std oracle；cxx14 自身语义） ===
+PASS cxx98-g++ | [hunt_exception_ptr] checks=358 fail=0 std_oracle=off
+PASS cxx98-clang++ | [hunt_exception_ptr] checks=358 fail=0 std_oracle=off
+
+=== -fno-exceptions 编译（error.hpp 降级契约） ===
+PASS noexc-g++-c++98
+PASS noexc-g++-c++11
+PASS noexc-clang++-c++98
+PASS noexc-clang++-c++11
+
+=== ASan/UBSan（cxx14 语义 + std 差分） ===
+PASS san-g++ exception_ptr | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on
+PASS san-g++ error_code | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+PASS san-clang++ exception_ptr | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on
+PASS san-clang++ error_code | [hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1
+
+=== TSan（exception_ptr 跨线程迁移/并发拷贝） ===
+PASS tsan | [hunt_exception_ptr] checks=718 fail=0 std_oracle=on
+
+=== 未定义行为/空重抛终止语义（子进程退出码） ===
+_hunt/error/run_local.sh: 第 146 行：   352 段错误                  （核心已转储） "$BIN/gcc15-cxx11-O2-64-ep" --rethrow-null > /dev/null 2>&1
+rethrow_exception(null)   rc=139（前置条件违反=UB；glibc/libstdc++ 同段错误）
+_hunt/error/run_local.sh: 第 148 行：   353 已中止                  （核心已转储） "$BIN/gcc15-cxx11-O2-64-ep" --rethrow-nested-null > /dev/null 2>&1
+PASS nested rethrow(null) => terminate (SIGABRT)
+_hunt/error/run_local.sh: 第 150 行：   354 段错误                  （核心已转储） "$BIN/gcc15-cxx11-O2-64-ep" --std-rethrow-null > /dev/null 2>&1
+std::rethrow_exception(null) rc=139（对照：与 cxx14 同为段错误）
+
+=== 汇总：PASS 25 / FAIL 1 ===
+FAILED: gcc11-cxx11-O2-32-build

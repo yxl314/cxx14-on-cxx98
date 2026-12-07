@@ -1,0 +1,17 @@
+Test project C:/Users/wpx/cxx14-matrix/win11-fix2/build
+    Start 158: cxx14_test_unit_error_error_exception_ptr_test
+1/4 Test #158: cxx14_test_unit_error_error_exception_ptr_test ...   Passed    0.11 sec
+    Start 159: cxx14_test_unit_error_error_nested_test
+2/4 Test #159: cxx14_test_unit_error_error_nested_test ..........   Passed    0.34 sec
+    Start 160: cxx14_test_unit_error_error_smoke_test
+3/4 Test #160: cxx14_test_unit_error_error_smoke_test ...........   Passed    0.10 sec
+    Start 161: cxx14_test_unit_error_error_system_error_test
+4/4 Test #161: cxx14_test_unit_error_error_system_error_test ....   Passed    0.12 sec
+
+100% tests passed out of 4
+
+Label Time Summary:
+cxx14_module_error    =   0.66 sec*proc (4 tests)
+cxx14_public          =   0.66 sec*proc (4 tests)
+
+Total Test time (real) =   0.79 sec

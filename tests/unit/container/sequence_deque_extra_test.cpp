@@ -299,7 +299,12 @@ TEST(SequenceDequeExtra, resize_assign_errors)
   // 契约文件登记该"标准文字 vs 参考实现"差异。
   cxx14::deque<int> e;
   const std::size_t maxn = e.max_size();
-#if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
+#if defined(__SANITIZE_ADDRESS__)
+  /* ASan 对 >max_size 的真实巨量分配直接 abort（requested size 超上限），无法
+     观察 bad_alloc/length_error；此形态在 ASan 构建中跳过（baseline 同现象）。
+     常规构建与 32 位组仍覆盖该异常路径。 */
+  (void)maxn;
+#elif defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
   /* matrix C4（ILP32 / -m32，四机 32 位组实测）：maxn ≈ 2^30 元素 → 真实请求
      约 4GiB，Linux overcommit 下测试进程被 OOM kill（不是产品缺陷：std::deque
      同调用同样现象）。32 位下改为请求 maxn + 4096：该值必然越过剩余容量，在

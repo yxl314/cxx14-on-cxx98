@@ -508,7 +508,10 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
     EXPECT_EQ((std::size_t)(8 * BLOCK + 2), d.size());
     Counted::reset();
   }
-  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error
+  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error。
+  // ASan 下 n==max_size 会先真实请求 ~2^58 字节，ASan 对超大分配直接 abort
+  // （无法观察 length_error），此形态在 ASan 构建中跳过（baseline 同现象）。
+#if !defined(__SANITIZE_ADDRESS__)
   {
     cxx14::deque<int> d(4, 1);
 #if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
@@ -549,6 +552,7 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
       }
     EXPECT_TRUE(threw_back);
   }
+#endif  // !__SANITIZE_ADDRESS__
   EXPECT_EQ(0, Counted::live);
 }
 

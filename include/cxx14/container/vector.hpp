@@ -1367,15 +1367,19 @@ __vector_shrink_to_fit(_Vector &__v)
       iterator
       insert(const_iterator __position, const cxx14::tag<value_type>& __x);
 
-      void
+      /** C++14 insert(const_iterator, size_type, const value_type&)：
+          返回指向首个插入元素的迭代器（C++11 起语义；F-01/task-25 修复）。 */
+      iterator
       insert(const_iterator __position, size_type __n, const value_type& __x)
-      { _M_fill_insert(__position._M_const_cast(), __n, __x); }
+      { return insert(__position._M_const_cast(), __n, __x); }
 
+      /** C++14 insert(const_iterator, first, last)：返回指向首个插入元素的
+          迭代器（F-01/task-25 修复）。 */
       template <typename _InputIterator>
-      void
+      iterator
       insert(const_iterator __position, _InputIterator __first,
 	     _InputIterator __last)
-      { insert(__position._M_const_cast(), __first, __last); }
+      { return insert(__position._M_const_cast(), __first, __last); }
 
       iterator
       erase(const_iterator __position)
@@ -1875,9 +1879,14 @@ __vector_shrink_to_fit(_Vector &__v)
        *  %vector and if it is frequently used the user should
        *  consider using std::list.
        */
-      void
+      iterator
       insert(iterator __position, size_type __n, const value_type& __x)
-      { _M_fill_insert(__position, __n, __x); }
+      {
+	// C++11 起：insert(p,n,x) 返回指向首个插入元素的迭代器（F-01/task-25）。
+	size_type __offset = __position - begin();
+	_M_fill_insert(__position, __n, __x);
+	return begin() + __offset;
+      }
 
       /**
        *  @brief  Inserts a range into the %vector.
@@ -1894,13 +1903,17 @@ __vector_shrink_to_fit(_Vector &__v)
        *  consider using std::list.
        */
       template<typename _InputIterator>
-        void
+        iterator
         insert(iterator __position, _InputIterator __first,
 	       _InputIterator __last)
         {
+	  // C++11 起：insert(p,first,last) 返回指向首个插入元素的迭代器
+	  // （F-01/task-25）。
+	  size_type __offset = __position - begin();
 	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
 	  _M_insert_dispatch(__position, __first, __last, _Integral());
+	  return begin() + __offset;
 	}
 
       /**

@@ -235,7 +235,7 @@
     `error_code` 与 `errc` 等价判定可能静默变 false；契约声明 A 类单例身份、未声明该 B 边界。
   - `-fno-exceptions`：error 模块可编译，`__throw_*` 退化为 `abort()`；
     `exception_ptr`/`nested_exception`/`future` 不提供（B/C 边界）。
-  - **DOC-002**：契约 §7 BUG-ERROR-009 描述过期（源码已修），待文档批次更新。
+  - **DOC-002 已关闭（2026-12-07）**：BUG-ERROR-009 源码已修且复核转绿，契约 §7 与回归用例注释已同步（本表不再有悬空描述）。
 
 ### 2.9 functional
 

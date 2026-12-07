@@ -1,0 +1,90 @@
+MSG-DEV errc::argument_list_too_long(7): cxx14="Arg list too long" std="argument list too long"
+MSG-DEV errc::argument_out_of_domain(33): cxx14="Domain error" std="argument out of domain"
+MSG-DEV errc::bad_address(14): cxx14="Bad address" std="bad address"
+MSG-DEV errc::bad_file_descriptor(9): cxx14="Bad file descriptor" std="bad file descriptor"
+MSG-DEV errc::broken_pipe(32): cxx14="Broken pipe" std="broken pipe"
+MSG-DEV errc::cross_device_link(18): cxx14="Improper link" std="cross device link"
+MSG-DEV errc::device_or_resource_busy(16): cxx14="Resource device" std="device or resource busy"
+MSG-DEV errc::directory_not_empty(41): cxx14="Directory not empty" std="directory not empty"
+MSG-DEV errc::executable_format_error(8): cxx14="Exec format error" std="executable format error"
+MSG-DEV errc::file_exists(17): cxx14="File exists" std="file exists"
+MSG-DEV errc::file_too_large(27): cxx14="File too large" std="file too large"
+MSG-DEV errc::filename_too_long(38): cxx14="Filename too long" std="filename too long"
+MSG-DEV errc::function_not_supported(40): cxx14="Function not implemented" std="function not supported"
+MSG-DEV errc::illegal_byte_sequence(42): cxx14="Illegal byte sequence" std="illegal byte sequence"
+MSG-DEV errc::inappropriate_io_control_operation(25): cxx14="Inappropriate I/O control operation" std="inappropriate io control operation"
+MSG-DEV errc::interrupted(4): cxx14="Interrupted function call" std="interrupted"
+MSG-DEV errc::invalid_argument(22): cxx14="Invalid argument" std="invalid argument"
+MSG-DEV errc::invalid_seek(29): cxx14="Invalid seek" std="invalid seek"
+MSG-DEV errc::io_error(5): cxx14="Input/output error" std="io error"
+MSG-DEV errc::is_a_directory(21): cxx14="Is a directory" std="is a directory"
+MSG-DEV errc::no_child_process(10): cxx14="No child processes" std="no child process"
+MSG-DEV errc::no_lock_available(39): cxx14="No locks available" std="no lock available"
+MSG-DEV errc::no_space_on_device(28): cxx14="No space left on device" std="no space on device"
+MSG-DEV errc::no_such_device_or_address(6): cxx14="No such device or address" std="no such device or address"
+MSG-DEV errc::no_such_device(19): cxx14="No such device" std="no such device"
+MSG-DEV errc::no_such_file_or_directory(2): cxx14="No such file or directory" std="no such file or directory"
+MSG-DEV errc::no_such_process(3): cxx14="No such process" std="no such process"
+MSG-DEV errc::not_a_directory(20): cxx14="Not a directory" std="not a directory"
+MSG-DEV errc::not_enough_memory(12): cxx14="Not enough space" std="not enough memory"
+MSG-DEV errc::operation_not_permitted(1): cxx14="Operation not permitted" std="operation not permitted"
+MSG-DEV errc::permission_denied(13): cxx14="Permission denied" std="permission denied"
+MSG-DEV errc::read_only_file_system(30): cxx14="Read-only file system" std="read only file system"
+MSG-DEV errc::resource_deadlock_would_occur(36): cxx14="Resource deadlock avoided" std="resource deadlock would occur"
+MSG-DEV errc::resource_unavailable_try_again(11): cxx14="Resource temporarily unavailable" std="resource unavailable try again"
+MSG-DEV errc::result_out_of_range(34): cxx14="Result too large" std="result out of range"
+MSG-DEV errc::too_many_files_open_in_system(23): cxx14="Too many open files in system" std="too many files open in system"
+MSG-DEV errc::too_many_files_open(24): cxx14="Too many open files" std="too many files open"
+MSG-DEV errc::too_many_links(31): cxx14="Too many links" std="too many links"
+MSG-DEV generic(0): cxx14="No error" std="success"
+MSG-DEV system(0): cxx14="No error" std="The operation completed successfully."
+MSG-DEV generic(1): cxx14="Operation not permitted" std="operation not permitted"
+MSG-DEV system(1): cxx14="Operation not permitted" std="Incorrect function."
+MSG-DEV generic(2): cxx14="No such file or directory" std="no such file or directory"
+MSG-DEV system(2): cxx14="No such file or directory" std="The system cannot find the file specified."
+MSG-DEV generic(2): cxx14="No such file or directory" std="no such file or directory"
+MSG-DEV system(2): cxx14="No such file or directory" std="The system cannot find the file specified."
+MSG-DEV generic(22): cxx14="Invalid argument" std="invalid argument"
+MSG-DEV system(22): cxx14="Invalid argument" std="The device does not recognize the command."
+MSG-DEV generic(13): cxx14="Permission denied" std="permission denied"
+MSG-DEV system(13): cxx14="Permission denied" std="The data is invalid."
+MSG-DEV generic(11): cxx14="Resource temporarily unavailable" std="resource unavailable try again"
+MSG-DEV system(11): cxx14="Resource temporarily unavailable" std="An attempt was made to load a program with an incorrect format."
+MSG-DEV system(140): cxx14="operation would block" std="The system tried to join a drive to a directory on a substituted drive."
+MSG-DEV generic(12): cxx14="Not enough space" std="not enough memory"
+MSG-DEV system(12): cxx14="Not enough space" std="The access code is invalid."
+MSG-DEV system(132): cxx14="value too large" std="The file pointer cannot be set on the specified device or file."
+MSG-DEV generic(1000): cxx14="Unknown error" std="unknown error"
+MSG-DEV system(1000): cxx14="Unknown error" std="unknown error"
+MSG-DEV generic(-1): cxx14="Unknown error" std="unknown error"
+MSG-DEV system(-1): cxx14="Unknown error" std="unknown error"
+FAIL _hunt\error\hunt_error_code.cpp:361: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:363: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:361: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:363: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:361: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:363: (int)_c == (int)_s (1 != 0)
+HOST-DEV code(system)==condition(generic) 依赖域映射
+HOST-DEV condition(generic)==code(system) 依赖域映射
+FAIL _hunt\error\hunt_error_code.cpp:361: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:363: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:361: (int)_c == (int)_s (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:363: (int)_c == (int)_s (1 != 0)
+HOST-DEV code(system)==condition(generic) 依赖域映射
+HOST-DEV condition(generic)==code(system) 依赖域映射
+HOST-DEV code(system)==condition(generic) 依赖域映射
+HOST-DEV condition(generic)==code(system) 依赖域映射
+FAIL _hunt\error\hunt_error_code.cpp:405: (bool)cxx14::system_category().equivalent(v, dg) == (bool)std::system_category().equivalent(v, tg) (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:407: (bool)cxx14::system_category().equivalent(v, ds) == (bool)std::system_category().equivalent(v, ts) (0 != 1)
+FAIL _hunt\error\hunt_error_code.cpp:427: std::strcmp( cxx14::system_category().default_error_condition(v).category().name(), std::system_category().default_error_condition(v).category().name()) == 0
+FAIL _hunt\error\hunt_error_code.cpp:405: (bool)cxx14::system_category().equivalent(v, dg) == (bool)std::system_category().equivalent(v, tg) (1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:418: cxx14::system_category().default_error_condition(v).value() == std::system_category().default_error_condition(v).value() (5 != 13)
+HOST-DEV system_category().equivalent(int, condition) 域映射
+HOST-DEV system_category().default_error_condition 的 category 名
+HOST-DEV system_category().equivalent(int, condition) 域映射
+HOST-DEV system_category().default_error_condition 的 category 名
+FAIL _hunt\error\hunt_error_code.cpp:563: std::strcmp(e.what(), se.what()) == 0 (-1 != 0)
+FAIL _hunt\error\hunt_error_code.cpp:570: std::strcmp(e.what(), se.what()) == 0 (-1 != 0)
+API-DEV error_condition 的 ostream<< 走 safe-bool 打印 0/1（std 无该重载=编译错误）
+FAIL _hunt\error\hunt_error_code.cpp:759: std::strcmp(e.what(), se.what()) == 0 (-1 != 0)
+[hunt_error_code] checks=1719 fail=18 msg_dev=60 host_dev=10 api_dev=1

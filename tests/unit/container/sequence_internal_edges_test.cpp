@@ -427,7 +427,10 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
     EXPECT_EQ(4999, d.back());
     EXPECT_EQ(0, d[5000]);
   }
-  // 超出 max_size：reserve_map_at_back/front 抛 length_error
+  // 超出 max_size：reserve_map_at_back/front 抛 length_error。
+  // ASan 下 n==max_size 会先真实请求 ~2^58 字节，ASan 对超大分配直接 abort
+  // （无法观察 length_error），此形态在 ASan 构建中跳过（baseline 同现象）。
+#if !defined(__SANITIZE_ADDRESS__)
   {
     cxx14::deque<int> d(2, 1);
 #if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
@@ -462,6 +465,7 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
       }
     EXPECT_TRUE(threw);
   }
+#endif  // !__SANITIZE_ADDRESS__
 }
 
 // ---------------------------------------------------------------------------

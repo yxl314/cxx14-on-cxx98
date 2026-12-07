@@ -1,0 +1,699 @@
+Test project /home/wpx/桌面/tmp/main-project/_wt/fix-gates-error/_hunt/error/build-fix
+        Start 327: std_deps_guard
+        Start 320: negative_tests
+  1/335 Test #320: negative_tests ...........................................................   Passed   16.05 sec
+        Start 313: gcc_tests
+  2/335 Test #313: gcc_tests ................................................................   Passed   10.58 sec
+        Start 330: fake_green_guard
+  3/335 Test #327: std_deps_guard ...........................................................   Passed   31.82 sec
+        Start 318: module_guard
+  4/335 Test #330: fake_green_guard .........................................................   Passed    5.43 sec
+        Start 334: install_export_guard
+  5/335 Test #318: module_guard .............................................................   Passed    3.67 sec
+        Start 309: cxx14_cross_compile_probe_false_skip_dr1401
+  6/335 Test #309: cxx14_cross_compile_probe_false_skip_dr1401 ..............................   Passed    0.82 sec
+        Start 311: cxx14_cross_compile_fail_repro_void_neg
+  7/335 Test #311: cxx14_cross_compile_fail_repro_void_neg ..................................   Passed    1.22 sec
+        Start 332: doc_block_guard
+  8/335 Test #332: doc_block_guard ..........................................................   Passed    0.75 sec
+        Start 325: workspace_guard
+  9/335 Test #334: install_export_guard .....................................................   Passed    6.73 sec
+        Start 316: test_purity_guard
+ 10/335 Test #325: workspace_guard ..........................................................   Passed    0.78 sec
+        Start 314: layout_guard
+ 11/335 Test #316: test_purity_guard ........................................................   Passed    0.56 sec
+        Start  81: cxx14_test_unit_concurrency_thread_test
+ 12/335 Test  #81: cxx14_test_unit_concurrency_thread_test ..................................   Passed    0.32 sec
+        Start 312: platform_warn_error_guard
+ 13/335 Test #314: layout_guard .............................................................   Passed    0.84 sec
+        Start  21: cxx14_test_unit_atomic_atomic_backend_lock_contention_test
+ 14/335 Test  #21: cxx14_test_unit_atomic_atomic_backend_lock_contention_test ...............   Passed    0.16 sec
+        Start 317: contract_refs
+ 15/335 Test #312: platform_warn_error_guard ................................................   Passed    0.47 sec
+        Start 319: test_scope_guard
+ 16/335 Test #317: contract_refs ............................................................   Passed    0.19 sec
+        Start 321: platform_guard
+ 17/335 Test #319: test_scope_guard .........................................................   Passed    0.15 sec
+        Start 333: doc_block_guard_selftest
+ 18/335 Test #333: doc_block_guard_selftest .................................................   Passed    0.20 sec
+        Start 315: test_include_guard
+ 19/335 Test #321: platform_guard ...........................................................   Passed    0.27 sec
+        Start 328: license_guard
+ 20/335 Test #315: test_include_guard .......................................................   Passed    0.11 sec
+        Start 329: license_guard_selftest
+ 21/335 Test #328: license_guard ............................................................   Passed    0.14 sec
+        Start 153: cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test
+ 22/335 Test #329: license_guard_selftest ...................................................   Passed    0.08 sec
+        Start 326: workspace_guard_selftest
+ 23/335 Test #326: workspace_guard_selftest .................................................   Passed    0.09 sec
+        Start 335: install_export_guard_selftest
+ 24/335 Test #153: cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test ..................   Passed    0.16 sec
+        Start  65: cxx14_test_unit_concurrency_coverage_fill_test
+ 25/335 Test #335: install_export_guard_selftest ............................................   Passed    0.09 sec
+        Start 323: layer_guard
+ 26/335 Test #323: layer_guard ..............................................................   Passed    0.10 sec
+        Start 331: fake_green_guard_selftest
+ 27/335 Test #331: fake_green_guard_selftest ................................................   Passed    0.10 sec
+        Start  23: cxx14_test_unit_atomic_atomic_backend_sync_contention_test
+ 28/335 Test  #23: cxx14_test_unit_atomic_atomic_backend_sync_contention_test ...............   Passed    0.06 sec
+        Start 294: cxx14_test_integration_composite_shared_atomic_stress_test
+ 29/335 Test #294: cxx14_test_integration_composite_shared_atomic_stress_test ...............   Passed    0.07 sec
+        Start  64: cxx14_test_unit_concurrency_coverage_fill2_test
+ 30/335 Test  #65: cxx14_test_unit_concurrency_coverage_fill_test ...........................   Passed    0.50 sec
+        Start 324: layer_guard_selftest
+ 31/335 Test #324: layer_guard_selftest .....................................................   Passed    0.12 sec
+        Start 322: platform_guard_selftest
+ 32/335 Test #322: platform_guard_selftest ..................................................   Passed    0.08 sec
+        Start 310: cxx14_cross_compile_repro_new_delete_elision
+ 33/335 Test #310: cxx14_cross_compile_repro_new_delete_elision .............................   Passed    0.07 sec
+        Start  27: cxx14_test_unit_atomic_atomic_concurrency_test
+ 34/335 Test  #64: cxx14_test_unit_concurrency_coverage_fill2_test ..........................   Passed    0.39 sec
+        Start  25: cxx14_test_unit_atomic_atomic_basic_ops_test
+ 35/335 Test  #25: cxx14_test_unit_atomic_atomic_basic_ops_test .............................   Passed    0.02 sec
+        Start 102: cxx14_test_unit_container_sequence_boundary_sweep_test
+ 36/335 Test  #27: cxx14_test_unit_atomic_atomic_concurrency_test ...........................   Passed    0.03 sec
+        Start  28: cxx14_test_unit_atomic_atomic_diff_test
+ 37/335 Test  #28: cxx14_test_unit_atomic_atomic_diff_test ..................................   Passed    0.01 sec
+        Start  26: cxx14_test_unit_atomic_atomic_compat_facilities_test
+ 38/335 Test  #26: cxx14_test_unit_atomic_atomic_compat_facilities_test .....................   Passed    0.02 sec
+        Start  24: cxx14_test_unit_atomic_atomic_backend_sync_test
+ 39/335 Test #102: cxx14_test_unit_container_sequence_boundary_sweep_test ...................   Passed    0.05 sec
+        Start  32: cxx14_test_unit_atomic_atomic_sync_cas_contention_test
+ 40/335 Test  #24: cxx14_test_unit_atomic_atomic_backend_sync_test ..........................   Passed    0.01 sec
+        Start  97: cxx14_test_unit_container_container_allocator_move_stateful_test
+ 41/335 Test  #97: cxx14_test_unit_container_container_allocator_move_stateful_test .........   Passed    0.01 sec
+        Start 292: cxx14_test_integration_composite_diamond_resource_test
+ 42/335 Test  #32: cxx14_test_unit_atomic_atomic_sync_cas_contention_test ...................   Passed    0.03 sec
+        Start  78: cxx14_test_unit_concurrency_thread_discard_result_test
+ 43/335 Test #292: cxx14_test_integration_composite_diamond_resource_test ...................   Passed    0.02 sec
+        Start  56: cxx14_test_unit_concurrency_async_test
+ 44/335 Test  #78: cxx14_test_unit_concurrency_thread_discard_result_test ...................   Passed    0.04 sec
+        Start  62: cxx14_test_unit_concurrency_condition_variable_test
+ 45/335 Test  #56: cxx14_test_unit_concurrency_async_test ...................................   Passed    0.03 sec
+        Start  63: cxx14_test_unit_concurrency_coverage_alloc_fail_test
+ 46/335 Test  #62: cxx14_test_unit_concurrency_condition_variable_test ......................   Passed    0.04 sec
+        Start  79: cxx14_test_unit_concurrency_thread_invoke_callable_test
+ 47/335 Test  #63: cxx14_test_unit_concurrency_coverage_alloc_fail_test .....................   Passed    0.05 sec
+        Start 104: cxx14_test_unit_container_sequence_coverage_fill_test
+ 48/335 Test #104: cxx14_test_unit_container_sequence_coverage_fill_test ....................   Passed    0.01 sec
+        Start  74: cxx14_test_unit_concurrency_mutex_test
+ 49/335 Test  #79: cxx14_test_unit_concurrency_thread_invoke_callable_test ..................   Passed    0.03 sec
+        Start  55: cxx14_test_unit_concurrency_arity_matrix_test
+ 50/335 Test  #74: cxx14_test_unit_concurrency_mutex_test ...................................   Passed    0.02 sec
+        Start  83: cxx14_test_unit_container_adapter_priority_queue_test
+ 51/335 Test  #83: cxx14_test_unit_container_adapter_priority_queue_test ....................   Passed    0.02 sec
+        Start  22: cxx14_test_unit_atomic_atomic_backend_lock_test
+ 52/335 Test  #55: cxx14_test_unit_concurrency_arity_matrix_test ............................   Passed    0.04 sec
+        Start  15: cxx14_test_unit_algorithm_oracle_diff_test
+ 53/335 Test  #22: cxx14_test_unit_atomic_atomic_backend_lock_test ..........................   Passed    0.01 sec
+        Start  14: cxx14_test_unit_algorithm_numeric_test
+ 54/335 Test  #15: cxx14_test_unit_algorithm_oracle_diff_test ...............................   Passed    0.03 sec
+        Start  98: cxx14_test_unit_container_container_deque_std_element_adl_test
+ 55/335 Test  #14: cxx14_test_unit_algorithm_numeric_test ...................................   Passed    0.03 sec
+        Start   2: cxx14_test_unit_algorithm_complexity_test
+ 56/335 Test  #98: cxx14_test_unit_container_container_deque_std_element_adl_test ...........   Passed    0.01 sec
+        Start  77: cxx14_test_unit_concurrency_shared_mutex_test
+ 57/335 Test   #2: cxx14_test_unit_algorithm_complexity_test ................................   Passed    0.01 sec
+        Start  88: cxx14_test_unit_container_assoc_complexity_test
+ 58/335 Test  #88: cxx14_test_unit_container_assoc_complexity_test ..........................   Passed    0.01 sec
+        Start  94: cxx14_test_unit_container_assoc_set_test
+ 59/335 Test  #77: cxx14_test_unit_concurrency_shared_mutex_test ............................   Passed    0.02 sec
+        Start  96: cxx14_test_unit_container_container_alloc_ctor_stateful_test
+ 60/335 Test  #94: cxx14_test_unit_container_assoc_set_test .................................   Passed    0.01 sec
+        Start  75: cxx14_test_unit_concurrency_packaged_task_test
+ 61/335 Test  #96: cxx14_test_unit_container_container_alloc_ctor_stateful_test .............   Passed    0.01 sec
+        Start  85: cxx14_test_unit_container_allocator_propagation_swap_test
+ 62/335 Test  #75: cxx14_test_unit_concurrency_packaged_task_test ...........................   Passed    0.01 sec
+        Start  90: cxx14_test_unit_container_assoc_map_test
+ 63/335 Test  #85: cxx14_test_unit_container_allocator_propagation_swap_test ................   Passed    0.01 sec
+        Start  69: cxx14_test_unit_concurrency_future_tag_arity_test
+ 64/335 Test  #90: cxx14_test_unit_container_assoc_map_test .................................   Passed    0.02 sec
+        Start 108: cxx14_test_unit_container_sequence_edge_branches_test
+ 65/335 Test #108: cxx14_test_unit_container_sequence_edge_branches_test ....................   Passed    0.01 sec
+        Start  70: cxx14_test_unit_concurrency_future_test
+ 66/335 Test  #69: cxx14_test_unit_concurrency_future_tag_arity_test ........................   Passed    0.03 sec
+        Start  29: cxx14_test_unit_atomic_atomic_flag_test
+ 67/335 Test  #29: cxx14_test_unit_atomic_atomic_flag_test ..................................   Passed    0.02 sec
+        Start 114: cxx14_test_unit_container_sequence_list_sort_exception_test
+ 68/335 Test  #70: cxx14_test_unit_concurrency_future_test ..................................   Passed    0.04 sec
+        Start  68: cxx14_test_unit_concurrency_future_pmd_test
+ 69/335 Test #114: cxx14_test_unit_container_sequence_list_sort_exception_test ..............   Passed    0.02 sec
+        Start  43: cxx14_test_unit_chrono_clock_test
+ 70/335 Test  #68: cxx14_test_unit_concurrency_future_pmd_test ..............................   Passed    0.02 sec
+        Start  73: cxx14_test_unit_concurrency_mutation_kill_test
+ 71/335 Test  #43: cxx14_test_unit_chrono_clock_test ........................................   Passed    0.02 sec
+        Start 298: cxx14_repro_allocate_shared_private_dtor
+ 72/335 Test  #73: cxx14_test_unit_concurrency_mutation_kill_test ...........................   Passed    0.01 sec
+        Start 109: cxx14_test_unit_container_sequence_exception_sweep_test
+ 73/335 Test #298: cxx14_repro_allocate_shared_private_dtor .................................   Passed    0.01 sec
+        Start  95: cxx14_test_unit_container_assoc_transparent_test
+ 74/335 Test #109: cxx14_test_unit_container_sequence_exception_sweep_test ..................   Passed    0.01 sec
+        Start  89: cxx14_test_unit_container_assoc_contract_test
+ 75/335 Test  #95: cxx14_test_unit_container_assoc_transparent_test .........................   Passed    0.02 sec
+        Start 110: cxx14_test_unit_container_sequence_forward_list_extra_test
+ 76/335 Test  #89: cxx14_test_unit_container_assoc_contract_test ............................   Passed    0.02 sec
+        Start 107: cxx14_test_unit_container_sequence_deque_test
+ 77/335 Test #110: cxx14_test_unit_container_sequence_forward_list_extra_test ...............   Passed    0.01 sec
+        Start 129: cxx14_test_unit_container_vector_deque_tag_assign_trait_test
+ 78/335 Test #107: cxx14_test_unit_container_sequence_deque_test ............................   Passed    0.01 sec
+        Start  87: cxx14_test_unit_container_assoc_allocator_tag_move_regression_test
+ 79/335 Test #129: cxx14_test_unit_container_vector_deque_tag_assign_trait_test .............   Passed    0.01 sec
+        Start  13: cxx14_test_unit_algorithm_moveonly_stable_modify_test
+ 80/335 Test  #87: cxx14_test_unit_container_assoc_allocator_tag_move_regression_test .......   Passed    0.02 sec
+ 81/335 Test  #13: cxx14_test_unit_algorithm_moveonly_stable_modify_test ....................   Passed    0.01 sec
+        Start  16: cxx14_test_unit_algorithm_search_test
+        Start  93: cxx14_test_unit_container_assoc_multiset_test
+ 82/335 Test  #16: cxx14_test_unit_algorithm_search_test ....................................   Passed    0.02 sec
+        Start  92: cxx14_test_unit_container_assoc_multimap_test
+ 83/335 Test  #93: cxx14_test_unit_container_assoc_multiset_test ............................   Passed    0.02 sec
+        Start 100: cxx14_test_unit_container_interop_host_std_container_test
+ 84/335 Test  #92: cxx14_test_unit_container_assoc_multimap_test ............................   Passed    0.02 sec
+        Start  19: cxx14_test_unit_atomic_atomic_arithmetic_test
+ 85/335 Test #100: cxx14_test_unit_container_interop_host_std_container_test ................   Passed    0.03 sec
+        Start  66: cxx14_test_unit_concurrency_future_error_test
+ 86/335 Test  #19: cxx14_test_unit_atomic_atomic_arithmetic_test ............................   Passed    0.04 sec
+        Start  91: cxx14_test_unit_container_assoc_moveonly_test
+ 87/335 Test  #91: cxx14_test_unit_container_assoc_moveonly_test ............................   Passed    0.01 sec
+        Start  31: cxx14_test_unit_atomic_atomic_raw_sync_fallback_test
+ 88/335 Test  #66: cxx14_test_unit_concurrency_future_error_test ............................   Passed    0.05 sec
+        Start  59: cxx14_test_unit_concurrency_concurrency_enums_test
+ 89/335 Test  #31: cxx14_test_unit_atomic_atomic_raw_sync_fallback_test .....................   Passed    0.03 sec
+        Start 130: cxx14_test_unit_container_vector_moveonly_reserve_test
+ 90/335 Test  #59: cxx14_test_unit_concurrency_concurrency_enums_test .......................   Passed    0.01 sec
+        Start 128: cxx14_test_unit_container_unordered_set_test
+ 91/335 Test #130: cxx14_test_unit_container_vector_moveonly_reserve_test ...................   Passed    0.08 sec
+        Start  37: cxx14_test_unit_bitset_bitset_convert_test
+ 92/335 Test #128: cxx14_test_unit_container_unordered_set_test .............................   Passed    0.15 sec
+ 93/335 Test  #37: cxx14_test_unit_bitset_bitset_convert_test ...............................   Passed    0.08 sec
+        Start   3: cxx14_test_unit_algorithm_copy_move_fill_test
+        Start 105: cxx14_test_unit_container_sequence_deque_extra_test
+ 94/335 Test   #3: cxx14_test_unit_algorithm_copy_move_fill_test ............................   Passed    0.01 sec
+        Start  71: cxx14_test_unit_concurrency_lock_test
+ 95/335 Test #105: cxx14_test_unit_container_sequence_deque_extra_test ......................   Passed    0.02 sec
+        Start 123: cxx14_test_unit_container_unordered_contract_test
+ 96/335 Test  #71: cxx14_test_unit_concurrency_lock_test ....................................   Passed    0.02 sec
+        Start  40: cxx14_test_unit_bitset_bitset_members_test
+ 97/335 Test  #40: cxx14_test_unit_bitset_bitset_members_test ...............................   Passed    0.02 sec
+        Start  42: cxx14_test_unit_bitset_bitset_oracle_test
+ 98/335 Test #123: cxx14_test_unit_container_unordered_contract_test ........................   Passed    0.03 sec
+        Start 116: cxx14_test_unit_container_sequence_oracle_test
+ 99/335 Test  #42: cxx14_test_unit_bitset_bitset_oracle_test ................................   Passed    0.02 sec
+        Start  80: cxx14_test_unit_concurrency_thread_moveonly_test
+100/335 Test #116: cxx14_test_unit_container_sequence_oracle_test ...........................   Passed    0.02 sec
+        Start 101: cxx14_test_unit_container_sequence_array_test
+101/335 Test #101: cxx14_test_unit_container_sequence_array_test ............................   Passed    0.03 sec
+        Start   1: cxx14_test_unit_algorithm_branch_round2_test
+102/335 Test  #80: cxx14_test_unit_concurrency_thread_moveonly_test .........................   Passed    0.04 sec
+        Start  20: cxx14_test_unit_atomic_atomic_backend_default_test
+103/335 Test  #20: cxx14_test_unit_atomic_atomic_backend_default_test .......................   Passed    0.02 sec
+        Start  12: cxx14_test_unit_algorithm_moveonly_sort_test
+104/335 Test  #12: cxx14_test_unit_algorithm_moveonly_sort_test .............................   Passed    0.02 sec
+        Start   6: cxx14_test_unit_algorithm_exception_paths_test
+105/335 Test   #1: cxx14_test_unit_algorithm_branch_round2_test .............................   Passed    0.05 sec
+        Start  41: cxx14_test_unit_bitset_bitset_ops_test
+106/335 Test   #6: cxx14_test_unit_algorithm_exception_paths_test ...........................   Passed    0.01 sec
+        Start  86: cxx14_test_unit_container_assoc_allocator_move_stateful_test
+107/335 Test  #86: cxx14_test_unit_container_assoc_allocator_move_stateful_test .............   Passed    0.01 sec
+        Start 117: cxx14_test_unit_container_sequence_remaining_arms_test
+108/335 Test  #41: cxx14_test_unit_bitset_bitset_ops_test ...................................   Passed    0.03 sec
+        Start   8: cxx14_test_unit_algorithm_interop_host_std_algorithm_test
+109/335 Test #117: cxx14_test_unit_container_sequence_remaining_arms_test ...................   Passed    0.02 sec
+        Start 111: cxx14_test_unit_container_sequence_forward_list_test
+110/335 Test   #8: cxx14_test_unit_algorithm_interop_host_std_algorithm_test ................   Passed    0.02 sec
+        Start 122: cxx14_test_unit_container_unordered_allocator_copy_assign_test
+111/335 Test #111: cxx14_test_unit_container_sequence_forward_list_test .....................   Passed    0.02 sec
+        Start  11: cxx14_test_unit_algorithm_modify_test
+112/335 Test #122: cxx14_test_unit_container_unordered_allocator_copy_assign_test ...........   Passed    0.02 sec
+        Start 115: cxx14_test_unit_container_sequence_list_test
+113/335 Test #115: cxx14_test_unit_container_sequence_list_test .............................   Passed    0.05 sec
+        Start 124: cxx14_test_unit_container_unordered_hash_cache_test
+114/335 Test  #11: cxx14_test_unit_algorithm_modify_test ....................................   Passed    0.08 sec
+        Start  60: cxx14_test_unit_concurrency_concurrency_lock_test
+115/335 Test #124: cxx14_test_unit_container_unordered_hash_cache_test ......................   Passed    0.04 sec
+        Start  44: cxx14_test_unit_chrono_common_type_test
+116/335 Test  #60: cxx14_test_unit_concurrency_concurrency_lock_test ........................   Passed    0.03 sec
+        Start 133: cxx14_test_unit_cxx14_oracle_smoke_test
+117/335 Test  #44: cxx14_test_unit_chrono_common_type_test ..................................   Passed    0.02 sec
+        Start  61: cxx14_test_unit_concurrency_concurrency_thread_id_test
+118/335 Test #133: cxx14_test_unit_cxx14_oracle_smoke_test ..................................   Passed    0.01 sec
+        Start  82: cxx14_test_unit_container_adapter_contract_test
+119/335 Test  #61: cxx14_test_unit_concurrency_concurrency_thread_id_test ...................   Passed    0.01 sec
+        Start  36: cxx14_test_unit_bitset_bitset_construct_test
+120/335 Test  #82: cxx14_test_unit_container_adapter_contract_test ..........................   Passed    0.01 sec
+        Start 125: cxx14_test_unit_container_unordered_map_test
+121/335 Test  #36: cxx14_test_unit_bitset_bitset_construct_test .............................   Passed    0.02 sec
+        Start 120: cxx14_test_unit_container_sequence_vector_insert_test
+122/335 Test #125: cxx14_test_unit_container_unordered_map_test .............................   Passed    0.02 sec
+        Start 127: cxx14_test_unit_container_unordered_multiset_test
+123/335 Test #120: cxx14_test_unit_container_sequence_vector_insert_test ....................   Passed    0.02 sec
+        Start 138: cxx14_test_unit_cxx14_selfsuff_chrono_test
+124/335 Test #127: cxx14_test_unit_container_unordered_multiset_test ........................   Passed    0.02 sec
+        Start 132: cxx14_test_unit_cxx14_no_result_type_dependency_test
+125/335 Test #138: cxx14_test_unit_cxx14_selfsuff_chrono_test ...............................   Passed    0.01 sec
+        Start  46: cxx14_test_unit_chrono_duration_test
+126/335 Test #132: cxx14_test_unit_cxx14_no_result_type_dependency_test .....................   Passed    0.02 sec
+        Start 121: cxx14_test_unit_container_sequence_vector_test
+127/335 Test  #46: cxx14_test_unit_chrono_duration_test .....................................   Passed    0.02 sec
+        Start 113: cxx14_test_unit_container_sequence_list_extra_test
+128/335 Test #121: cxx14_test_unit_container_sequence_vector_test ...........................   Passed    0.02 sec
+        Start  18: cxx14_test_unit_algorithm_sort_heap_test
+129/335 Test #113: cxx14_test_unit_container_sequence_list_extra_test .......................   Passed    0.02 sec
+        Start  72: cxx14_test_unit_concurrency_mutation_gap_test
+130/335 Test  #18: cxx14_test_unit_algorithm_sort_heap_test .................................   Passed    0.01 sec
+        Start  58: cxx14_test_unit_concurrency_call_once_test
+131/335 Test  #72: cxx14_test_unit_concurrency_mutation_gap_test ............................   Passed    0.01 sec
+        Start   9: cxx14_test_unit_algorithm_legacy_gap_test
+132/335 Test  #58: cxx14_test_unit_concurrency_call_once_test ...............................   Passed    0.01 sec
+        Start 119: cxx14_test_unit_container_sequence_vector_extra_test
+133/335 Test   #9: cxx14_test_unit_algorithm_legacy_gap_test ................................   Passed    0.02 sec
+        Start  45: cxx14_test_unit_chrono_duration_cast_test
+134/335 Test #119: cxx14_test_unit_container_sequence_vector_extra_test .....................   Passed    0.02 sec
+        Start  10: cxx14_test_unit_algorithm_merge_minmax_permutation_test
+135/335 Test  #45: cxx14_test_unit_chrono_duration_cast_test ................................   Passed    0.02 sec
+        Start 134: cxx14_test_unit_cxx14_result_of_public_test
+136/335 Test  #10: cxx14_test_unit_algorithm_merge_minmax_permutation_test ..................   Passed    0.01 sec
+        Start  38: cxx14_test_unit_bitset_bitset_hash_macro_test
+137/335 Test  #38: cxx14_test_unit_bitset_bitset_hash_macro_test ............................   Passed    0.01 sec
+        Start 136: cxx14_test_unit_cxx14_selfsuff_atomic_test
+138/335 Test #136: cxx14_test_unit_cxx14_selfsuff_atomic_test ...............................   Passed    0.01 sec
+        Start 135: cxx14_test_unit_cxx14_selfsuff_algorithm_test
+139/335 Test #134: cxx14_test_unit_cxx14_result_of_public_test ..............................   Passed    0.03 sec
+        Start 126: cxx14_test_unit_container_unordered_multimap_test
+140/335 Test #135: cxx14_test_unit_cxx14_selfsuff_algorithm_test ............................   Passed    0.01 sec
+        Start 106: cxx14_test_unit_container_sequence_deque_tag_alloc_test
+141/335 Test #126: cxx14_test_unit_container_unordered_multimap_test ........................   Passed    0.01 sec
+        Start 103: cxx14_test_unit_container_sequence_complexity_test
+142/335 Test #103: cxx14_test_unit_container_sequence_complexity_test .......................   Passed    0.01 sec
+        Start  84: cxx14_test_unit_container_adapter_stack_queue_test
+143/335 Test #106: cxx14_test_unit_container_sequence_deque_tag_alloc_test ..................   Passed    0.03 sec
+        Start   5: cxx14_test_unit_algorithm_edge_cases_test
+144/335 Test  #84: cxx14_test_unit_container_adapter_stack_queue_test .......................   Passed    0.02 sec
+        Start  17: cxx14_test_unit_algorithm_smoke_test
+145/335 Test   #5: cxx14_test_unit_algorithm_edge_cases_test ................................   Passed    0.04 sec
+        Start  47: cxx14_test_unit_chrono_headers_hygiene_test
+146/335 Test  #17: cxx14_test_unit_algorithm_smoke_test .....................................   Passed    0.03 sec
+        Start 306: cxx14_cross_odr_2tu
+147/335 Test  #47: cxx14_test_unit_chrono_headers_hygiene_test ..............................   Passed    0.03 sec
+        Start  39: cxx14_test_unit_bitset_bitset_io_test
+148/335 Test #306: cxx14_cross_odr_2tu ......................................................   Passed    0.02 sec
+        Start  67: cxx14_test_unit_concurrency_future_moveonly_test
+149/335 Test  #39: cxx14_test_unit_bitset_bitset_io_test ....................................   Passed    0.01 sec
+        Start  35: cxx14_test_unit_bitset_bitset_64bit_test
+150/335 Test  #35: cxx14_test_unit_bitset_bitset_64bit_test .................................   Passed    0.04 sec
+        Start 131: cxx14_test_unit_cxx14_factory_ref_unwrap_test
+151/335 Test #131: cxx14_test_unit_cxx14_factory_ref_unwrap_test ............................   Passed    0.02 sec
+        Start 137: cxx14_test_unit_cxx14_selfsuff_bitset_test
+152/335 Test #137: cxx14_test_unit_cxx14_selfsuff_bitset_test ...............................   Passed    0.01 sec
+        Start 118: cxx14_test_unit_container_sequence_rollback_arms_test
+153/335 Test #118: cxx14_test_unit_container_sequence_rollback_arms_test ....................   Passed    0.02 sec
+        Start  53: cxx14_test_unit_chrono_time_point_test
+154/335 Test  #53: cxx14_test_unit_chrono_time_point_test ...................................   Passed    0.02 sec
+        Start 278: cxx14_test_unit_variadic_variadic_tag_test
+155/335 Test  #67: cxx14_test_unit_concurrency_future_moveonly_test .........................   Passed    0.13 sec
+        Start  99: cxx14_test_unit_container_deque_insert_fill_exception_test
+156/335 Test #278: cxx14_test_unit_variadic_variadic_tag_test ...............................   Passed    0.01 sec
+        Start 112: cxx14_test_unit_container_sequence_internal_edges_test
+157/335 Test  #99: cxx14_test_unit_container_deque_insert_fill_exception_test ...............   Passed    0.01 sec
+        Start  52: cxx14_test_unit_chrono_steady_disabled_test
+158/335 Test #112: cxx14_test_unit_container_sequence_internal_edges_test ...................   Passed    0.02 sec
+        Start 165: cxx14_test_unit_error_error_system_error_test
+159/335 Test  #52: cxx14_test_unit_chrono_steady_disabled_test ..............................   Passed    0.01 sec
+        Start 297: cxx14_test_integration_composite_std_interop_test
+160/335 Test #165: cxx14_test_unit_error_error_system_error_test ............................   Passed    0.01 sec
+        Start 295: cxx14_test_integration_composite_smoke_test
+161/335 Test #295: cxx14_test_integration_composite_smoke_test ..............................   Passed    0.01 sec
+        Start   7: cxx14_test_unit_algorithm_exhaustive_small_test
+162/335 Test   #7: cxx14_test_unit_algorithm_exhaustive_small_test ..........................   Passed    0.02 sec
+        Start 305: cxx14_cross_odr_4tu
+163/335 Test #297: cxx14_test_integration_composite_std_interop_test ........................   Passed    0.03 sec
+        Start  48: cxx14_test_unit_chrono_hooks_test
+164/335 Test  #48: cxx14_test_unit_chrono_hooks_test ........................................   Passed    0.01 sec
+        Start 301: cxx14_repro_make_shared_no_rtti
+165/335 Test #301: cxx14_repro_make_shared_no_rtti ..........................................   Passed    0.01 sec
+        Start 279: cxx14_test_unit_variadic_variadic_typelist_test
+166/335 Test #305: cxx14_cross_odr_4tu ......................................................   Passed    0.04 sec
+        Start 303: cxx14_repro_shared_from_unique_ref_deleter
+167/335 Test #279: cxx14_test_unit_variadic_variadic_typelist_test ..........................   Passed    0.08 sec
+        Start 260: cxx14_test_unit_type_traits_round5_traits_test
+168/335 Test #303: cxx14_repro_shared_from_unique_ref_deleter ...............................   Passed    0.07 sec
+        Start   4: cxx14_test_unit_algorithm_copy_n_input_iterator_test
+169/335 Test #260: cxx14_test_unit_type_traits_round5_traits_test ...........................   Passed    0.01 sec
+        Start  57: cxx14_test_unit_concurrency_call_once_invoke_test
+170/335 Test   #4: cxx14_test_unit_algorithm_copy_n_input_iterator_test .....................   Passed    0.02 sec
+        Start 163: cxx14_test_unit_error_error_nested_test
+171/335 Test  #57: cxx14_test_unit_concurrency_call_once_invoke_test ........................   Passed    0.01 sec
+        Start  33: cxx14_test_unit_atomic_atomic_types_test
+172/335 Test #163: cxx14_test_unit_error_error_nested_test ..................................   Passed    0.02 sec
+        Start 296: cxx14_test_integration_composite_std_interop_after_test
+173/335 Test  #33: cxx14_test_unit_atomic_atomic_types_test .................................   Passed    0.02 sec
+        Start 304: cxx14_repro_unique_ptr_array_null_constant
+174/335 Test #296: cxx14_test_integration_composite_std_interop_after_test ..................   Passed    0.01 sec
+        Start  34: cxx14_test_unit_atomic_smoke_test
+175/335 Test #304: cxx14_repro_unique_ptr_array_null_constant ...............................   Passed    0.01 sec
+        Start 280: cxx14_test_integration_phase2_bitset_algo_test
+176/335 Test  #34: cxx14_test_unit_atomic_smoke_test ........................................   Passed    0.01 sec
+        Start  49: cxx14_test_unit_chrono_odr_test
+177/335 Test #280: cxx14_test_integration_phase2_bitset_algo_test ...........................   Passed    0.01 sec
+        Start 282: cxx14_test_integration_phase2_concurrency_atomic_test
+178/335 Test  #49: cxx14_test_unit_chrono_odr_test ..........................................   Passed    0.01 sec
+        Start  50: cxx14_test_unit_chrono_oracle_contract_test
+179/335 Test  #50: cxx14_test_unit_chrono_oracle_contract_test ..............................   Passed    0.01 sec
+        Start  51: cxx14_test_unit_chrono_ratio_test
+180/335 Test #282: cxx14_test_integration_phase2_concurrency_atomic_test ....................   Passed    0.02 sec
+        Start  76: cxx14_test_unit_concurrency_shared_future_test
+181/335 Test  #51: cxx14_test_unit_chrono_ratio_test ........................................   Passed    0.02 sec
+        Start 281: cxx14_test_integration_phase2_chrono_algo_test
+182/335 Test #281: cxx14_test_integration_phase2_chrono_algo_test ...........................   Passed    0.01 sec
+        Start 302: cxx14_repro_shared_from_unique_array
+183/335 Test  #76: cxx14_test_unit_concurrency_shared_future_test ...........................   Passed    0.03 sec
+        Start 248: cxx14_test_unit_tuple_tuple_misc_oracle_test
+184/335 Test #302: cxx14_repro_shared_from_unique_array .....................................   Passed    0.01 sec
+        Start 241: cxx14_test_unit_tuple_tuple_bug_nested_ref_swap_test
+185/335 Test #248: cxx14_test_unit_tuple_tuple_misc_oracle_test .............................   Passed    0.01 sec
+        Start 139: cxx14_test_unit_cxx14_selfsuff_concurrency_test
+186/335 Test #139: cxx14_test_unit_cxx14_selfsuff_concurrency_test ..........................   Passed    0.01 sec
+        Start  30: cxx14_test_unit_atomic_atomic_pointer_test
+187/335 Test #241: cxx14_test_unit_tuple_tuple_bug_nested_ref_swap_test .....................   Passed    0.02 sec
+        Start 307: cxx14_cross_odr_exception_ptr
+188/335 Test  #30: cxx14_test_unit_atomic_atomic_pointer_test ...............................   Passed    0.01 sec
+        Start 261: cxx14_test_unit_type_traits_transform_test
+189/335 Test #307: cxx14_cross_odr_exception_ptr ............................................   Passed    0.01 sec
+        Start 242: cxx14_test_unit_tuple_tuple_cat_test
+190/335 Test #261: cxx14_test_unit_type_traits_transform_test ...............................   Passed    0.01 sec
+        Start 259: cxx14_test_unit_type_traits_oracle_contract_test
+191/335 Test #242: cxx14_test_unit_tuple_tuple_cat_test .....................................   Passed    0.01 sec
+        Start 141: cxx14_test_unit_cxx14_selfsuff_error_test
+192/335 Test #259: cxx14_test_unit_type_traits_oracle_contract_test .........................   Passed    0.01 sec
+        Start 239: cxx14_test_unit_smart_ptr_variadic_bug_smart_ptr_test
+193/335 Test #141: cxx14_test_unit_cxx14_selfsuff_error_test ................................   Passed    0.01 sec
+        Start 271: cxx14_test_unit_utility_pair_tag_test
+194/335 Test #239: cxx14_test_unit_smart_ptr_variadic_bug_smart_ptr_test ....................   Passed    0.14 sec
+        Start  54: cxx14_test_unit_chrono_user_macro_test
+195/335 Test #271: cxx14_test_unit_utility_pair_tag_test ....................................   Passed    0.14 sec
+        Start 300: cxx14_repro_make_shared_class_operator_new
+196/335 Test  #54: cxx14_test_unit_chrono_user_macro_test ...................................   Passed    0.01 sec
+        Start 277: cxx14_test_unit_variadic_variadic_oracle_test
+197/335 Test #300: cxx14_repro_make_shared_class_operator_new ...............................   Passed    0.01 sec
+        Start 274: cxx14_test_unit_variadic_variadic_construct_test
+198/335 Test #277: cxx14_test_unit_variadic_variadic_oracle_test ............................   Passed    0.02 sec
+        Start 287: cxx14_test_integration_phase2_move_semantics_chain_test
+199/335 Test #274: cxx14_test_unit_variadic_variadic_construct_test .........................   Passed    0.02 sec
+        Start 299: cxx14_repro_less_std_less
+200/335 Test #287: cxx14_test_integration_phase2_move_semantics_chain_test ..................   Passed    0.01 sec
+        Start 273: cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test
+201/335 Test #299: cxx14_repro_less_std_less ................................................   Passed    0.01 sec
+        Start 230: cxx14_test_unit_smart_ptr_smart_ptr_concurrent_paths_test
+202/335 Test #273: cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test ............   Passed    0.02 sec
+        Start 265: cxx14_test_unit_typeindex_typeindex_test
+203/335 Test #230: cxx14_test_unit_smart_ptr_smart_ptr_concurrent_paths_test ................   Passed    0.03 sec
+204/335 Test #265: cxx14_test_unit_typeindex_typeindex_test .................................   Passed    0.02 sec
+        Start 140: cxx14_test_unit_cxx14_selfsuff_container_test
+        Start 146: cxx14_test_unit_cxx14_selfsuff_smart_ptr_test
+205/335 Test #140: cxx14_test_unit_cxx14_selfsuff_container_test ............................   Passed    0.01 sec
+        Start 247: cxx14_test_unit_tuple_tuple_make_tie_test
+206/335 Test #146: cxx14_test_unit_cxx14_selfsuff_smart_ptr_test ............................   Passed    0.01 sec
+        Start 262: cxx14_test_unit_type_traits_unary_test
+207/335 Test #247: cxx14_test_unit_tuple_tuple_make_tie_test ................................   Passed    0.02 sec
+        Start 293: cxx14_test_integration_composite_platform_test
+208/335 Test #262: cxx14_test_unit_type_traits_unary_test ...................................   Passed    0.02 sec
+        Start 142: cxx14_test_unit_cxx14_selfsuff_functional_test
+209/335 Test #293: cxx14_test_integration_composite_platform_test ...........................   Passed    0.01 sec
+        Start 286: cxx14_test_integration_phase2_integration_smoke_test
+210/335 Test #142: cxx14_test_unit_cxx14_selfsuff_functional_test ...........................   Passed    0.01 sec
+        Start 236: cxx14_test_unit_smart_ptr_unique_ptr_layout_boundary_test
+211/335 Test #286: cxx14_test_integration_phase2_integration_smoke_test .....................   Passed    0.01 sec
+        Start 272: cxx14_test_unit_utility_pair_test
+212/335 Test #236: cxx14_test_unit_smart_ptr_unique_ptr_layout_boundary_test ................   Passed    0.02 sec
+        Start 264: cxx14_test_unit_typeindex_typeindex_oracle_test
+213/335 Test #272: cxx14_test_unit_utility_pair_test ........................................   Passed    0.02 sec
+        Start 267: cxx14_test_unit_utility_get_test
+214/335 Test #264: cxx14_test_unit_typeindex_typeindex_oracle_test ..........................   Passed    0.01 sec
+        Start 308: cxx14_cross_probe_macro_scope
+215/335 Test #267: cxx14_test_unit_utility_get_test .........................................   Passed    0.01 sec
+        Start 253: cxx14_test_unit_type_traits_construct_test
+216/335 Test #308: cxx14_cross_probe_macro_scope ............................................   Passed    0.01 sec
+        Start 249: cxx14_test_unit_tuple_tuple_move_semantics_test
+217/335 Test #253: cxx14_test_unit_type_traits_construct_test ...............................   Passed    0.01 sec
+        Start 145: cxx14_test_unit_cxx14_selfsuff_move_test
+218/335 Test #249: cxx14_test_unit_tuple_tuple_move_semantics_test ..........................   Passed    0.01 sec
+        Start 275: cxx14_test_unit_variadic_variadic_forward_test
+219/335 Test #145: cxx14_test_unit_cxx14_selfsuff_move_test .................................   Passed    0.02 sec
+        Start 250: cxx14_test_unit_tuple_tuple_smoke_test
+220/335 Test #275: cxx14_test_unit_variadic_variadic_forward_test ...........................   Passed    0.02 sec
+        Start 258: cxx14_test_unit_type_traits_is_convertible_access_test
+221/335 Test #250: cxx14_test_unit_tuple_tuple_smoke_test ...................................   Passed    0.02 sec
+        Start 144: cxx14_test_unit_cxx14_selfsuff_memory_test
+222/335 Test #258: cxx14_test_unit_type_traits_is_convertible_access_test ...................   Passed    0.02 sec
+        Start 147: cxx14_test_unit_cxx14_selfsuff_tuple_test
+223/335 Test #144: cxx14_test_unit_cxx14_selfsuff_memory_test ...............................   Passed    0.02 sec
+        Start 246: cxx14_test_unit_tuple_tuple_layout_test
+224/335 Test #147: cxx14_test_unit_cxx14_selfsuff_tuple_test ................................   Passed    0.01 sec
+        Start 233: cxx14_test_unit_smart_ptr_unique_ptr_bug_exception_safety_test
+225/335 Test #246: cxx14_test_unit_tuple_tuple_layout_test ..................................   Passed    0.01 sec
+        Start 251: cxx14_test_unit_tuple_tuple_swap_compare_test
+226/335 Test #233: cxx14_test_unit_smart_ptr_unique_ptr_bug_exception_safety_test ...........   Passed    0.02 sec
+        Start 143: cxx14_test_unit_cxx14_selfsuff_iterator_test
+227/335 Test #251: cxx14_test_unit_tuple_tuple_swap_compare_test ............................   Passed    0.02 sec
+        Start 240: cxx14_test_unit_smart_ptr_weak_ptr_oracle_test
+228/335 Test #143: cxx14_test_unit_cxx14_selfsuff_iterator_test .............................   Passed    0.01 sec
+        Start 257: cxx14_test_unit_type_traits_function_size_probe_test
+229/335 Test #240: cxx14_test_unit_smart_ptr_weak_ptr_oracle_test ...........................   Passed    0.01 sec
+        Start 166: cxx14_test_unit_functional_bind_const_object_test
+230/335 Test #257: cxx14_test_unit_type_traits_function_size_probe_test .....................   Passed    0.01 sec
+        Start 288: cxx14_test_integration_phase2_traits_utility_infra_test
+231/335 Test #166: cxx14_test_unit_functional_bind_const_object_test ........................   Passed    0.01 sec
+        Start 238: cxx14_test_unit_smart_ptr_unique_ptr_test
+232/335 Test #288: cxx14_test_integration_phase2_traits_utility_infra_test ..................   Passed    0.02 sec
+        Start 237: cxx14_test_unit_smart_ptr_unique_ptr_oracle_test
+233/335 Test #238: cxx14_test_unit_smart_ptr_unique_ptr_test ................................   Passed    0.02 sec
+        Start 289: cxx14_test_integration_phase2_tuple_container_algo_test
+234/335 Test #237: cxx14_test_unit_smart_ptr_unique_ptr_oracle_test .........................   Passed    0.02 sec
+        Start 263: cxx14_test_unit_typeindex_typeindex_cross_tu_test
+235/335 Test #289: cxx14_test_integration_phase2_tuple_container_algo_test ..................   Passed    0.01 sec
+        Start 268: cxx14_test_unit_utility_index_sequence_large_test
+236/335 Test #263: cxx14_test_unit_typeindex_typeindex_cross_tu_test ........................   Passed    0.02 sec
+        Start 266: cxx14_test_unit_utility_exchange_test
+237/335 Test #268: cxx14_test_unit_utility_index_sequence_large_test ........................   Passed    0.02 sec
+        Start 284: cxx14_test_integration_phase2_error_exception_flow_test
+238/335 Test #266: cxx14_test_unit_utility_exchange_test ....................................   Passed    0.01 sec
+        Start 162: cxx14_test_unit_error_error_exception_ptr_test
+239/335 Test #284: cxx14_test_integration_phase2_error_exception_flow_test ..................   Passed    0.01 sec
+        Start 252: cxx14_test_unit_type_traits_classic_config_test
+240/335 Test #162: cxx14_test_unit_error_error_exception_ptr_test ...........................   Passed    0.01 sec
+        Start 161: cxx14_test_unit_cxx14_version_macros_test
+241/335 Test #252: cxx14_test_unit_type_traits_classic_config_test ..........................   Passed    0.01 sec
+        Start 160: cxx14_test_unit_cxx14_umbrella_version_test
+242/335 Test #161: cxx14_test_unit_cxx14_version_macros_test ................................   Passed    0.04 sec
+243/335 Test #160: cxx14_test_unit_cxx14_umbrella_version_test ..............................   Passed    0.04 sec
+        Start 269: cxx14_test_unit_utility_index_sequence_test
+        Start 232: cxx14_test_unit_smart_ptr_smart_ptr_exception_paths_test
+244/335 Test #269: cxx14_test_unit_utility_index_sequence_test ..............................   Passed    0.04 sec
+        Start 256: cxx14_test_unit_type_traits_fallback_backend_test
+245/335 Test #232: cxx14_test_unit_smart_ptr_smart_ptr_exception_paths_test .................   Passed    0.02 sec
+        Start 150: cxx14_test_unit_cxx14_selfsuff_utility_test
+246/335 Test #256: cxx14_test_unit_type_traits_fallback_backend_test ........................   Passed    0.02 sec
+        Start 157: cxx14_test_unit_cxx14_umbrella_order_canonical_test
+247/335 Test #150: cxx14_test_unit_cxx14_selfsuff_utility_test ..............................   Passed    0.02 sec
+        Start 151: cxx14_test_unit_cxx14_selfsuff_variadic_test
+248/335 Test #157: cxx14_test_unit_cxx14_umbrella_order_canonical_test ......................   Passed    0.01 sec
+        Start 235: cxx14_test_unit_smart_ptr_unique_ptr_bug_gcc_adapted_test
+249/335 Test #151: cxx14_test_unit_cxx14_selfsuff_variadic_test .............................   Passed    0.02 sec
+        Start 291: cxx14_test_integration_composite_core_headers_smoke_test
+250/335 Test #235: cxx14_test_unit_smart_ptr_unique_ptr_bug_gcc_adapted_test ................   Passed    0.02 sec
+        Start 290: cxx14_test_integration_phase2_typeindex_registry_test
+251/335 Test #291: cxx14_test_integration_composite_core_headers_smoke_test .................   Passed    0.02 sec
+        Start 149: cxx14_test_unit_cxx14_selfsuff_typeindex_test
+252/335 Test #290: cxx14_test_integration_phase2_typeindex_registry_test ....................   Passed    0.02 sec
+        Start 148: cxx14_test_unit_cxx14_selfsuff_type_traits_test
+253/335 Test #149: cxx14_test_unit_cxx14_selfsuff_typeindex_test ............................   Passed    0.02 sec
+        Start 254: cxx14_test_unit_type_traits_core_test
+254/335 Test #148: cxx14_test_unit_cxx14_selfsuff_type_traits_test ..........................   Passed    0.02 sec
+        Start 169: cxx14_test_unit_functional_function_construct_decay_test
+255/335 Test #254: cxx14_test_unit_type_traits_core_test ....................................   Passed    0.02 sec
+        Start 283: cxx14_test_integration_phase2_containers_smart_ptr_test
+256/335 Test #169: cxx14_test_unit_functional_function_construct_decay_test .................   Passed    0.02 sec
+        Start 152: cxx14_test_unit_cxx14_umbrella_export_test
+257/335 Test #283: cxx14_test_integration_phase2_containers_smart_ptr_test ..................   Passed    0.02 sec
+        Start 180: cxx14_test_unit_functional_functional_mem_fn_test
+258/335 Test #152: cxx14_test_unit_cxx14_umbrella_export_test ...............................   Passed    0.03 sec
+        Start 255: cxx14_test_unit_type_traits_default_construct_test
+259/335 Test #255: cxx14_test_unit_type_traits_default_construct_test .......................   Passed    0.02 sec
+        Start 167: cxx14_test_unit_functional_bind_moveonly_test
+260/335 Test #180: cxx14_test_unit_functional_functional_mem_fn_test ........................   Passed    0.05 sec
+        Start 270: cxx14_test_unit_utility_make_pair_test
+261/335 Test #167: cxx14_test_unit_functional_bind_moveonly_test ............................   Passed    0.01 sec
+        Start 158: cxx14_test_unit_cxx14_umbrella_order_reverse_test
+262/335 Test #158: cxx14_test_unit_cxx14_umbrella_order_reverse_test ........................   Passed    0.01 sec
+        Start 243: cxx14_test_unit_tuple_tuple_construct_test
+263/335 Test #243: cxx14_test_unit_tuple_tuple_construct_test ...............................   Passed    0.01 sec
+        Start 285: cxx14_test_integration_phase2_functional_algo_pipeline_test
+264/335 Test #285: cxx14_test_integration_phase2_functional_algo_pipeline_test ..............   Passed    0.01 sec
+        Start 159: cxx14_test_unit_cxx14_umbrella_order_umbrella_test
+265/335 Test #270: cxx14_test_unit_utility_make_pair_test ...................................   Passed    0.04 sec
+        Start 164: cxx14_test_unit_error_error_smoke_test
+266/335 Test #159: cxx14_test_unit_cxx14_umbrella_order_umbrella_test .......................   Passed    0.03 sec
+        Start 179: cxx14_test_unit_functional_functional_invoke_test
+267/335 Test #164: cxx14_test_unit_error_error_smoke_test ...................................   Passed    0.03 sec
+        Start 176: cxx14_test_unit_functional_functional_function_oracle_test
+268/335 Test #179: cxx14_test_unit_functional_functional_invoke_test ........................   Passed    0.04 sec
+        Start 175: cxx14_test_unit_functional_functional_function_objects_test
+269/335 Test #176: cxx14_test_unit_functional_functional_function_oracle_test ...............   Passed    0.05 sec
+        Start 178: cxx14_test_unit_functional_functional_invoke_oracle_test
+270/335 Test #175: cxx14_test_unit_functional_functional_function_objects_test ..............   Passed    0.03 sec
+        Start 156: cxx14_test_unit_cxx14_umbrella_oracle_test
+271/335 Test #156: cxx14_test_unit_cxx14_umbrella_oracle_test ...............................   Passed    0.01 sec
+        Start 168: cxx14_test_unit_functional_bind_tag_arity_test
+272/335 Test #178: cxx14_test_unit_functional_functional_invoke_oracle_test .................   Passed    0.03 sec
+        Start 244: cxx14_test_unit_tuple_tuple_core_oracle_test
+273/335 Test #168: cxx14_test_unit_functional_bind_tag_arity_test ...........................   Passed    0.02 sec
+        Start 170: cxx14_test_unit_functional_function_pmf_sfinae_test
+274/335 Test #244: cxx14_test_unit_tuple_tuple_core_oracle_test .............................   Passed    0.03 sec
+        Start 155: cxx14_test_unit_cxx14_umbrella_minmax_macro_test
+275/335 Test #170: cxx14_test_unit_functional_function_pmf_sfinae_test ......................   Passed    0.02 sec
+        Start 174: cxx14_test_unit_functional_functional_coverage_instantiations_test
+276/335 Test #155: cxx14_test_unit_cxx14_umbrella_minmax_macro_test .........................   Passed    0.02 sec
+        Start 245: cxx14_test_unit_tuple_tuple_get_traits_test
+277/335 Test #245: cxx14_test_unit_tuple_tuple_get_traits_test ..............................   Passed    0.01 sec
+        Start 154: cxx14_test_unit_cxx14_umbrella_macro_sentinel_test
+278/335 Test #174: cxx14_test_unit_functional_functional_coverage_instantiations_test .......   Passed    0.03 sec
+        Start 229: cxx14_test_unit_smart_ptr_shared_ptr_test
+279/335 Test #229: cxx14_test_unit_smart_ptr_shared_ptr_test ................................   Passed    0.01 sec
+        Start 276: cxx14_test_unit_variadic_variadic_macro_test
+280/335 Test #154: cxx14_test_unit_cxx14_umbrella_macro_sentinel_test .......................   Passed    0.02 sec
+        Start 177: cxx14_test_unit_functional_functional_function_test
+281/335 Test #177: cxx14_test_unit_functional_functional_function_test ......................   Passed    0.01 sec
+        Start 231: cxx14_test_unit_smart_ptr_smart_ptr_coverage_instantiations_test
+282/335 Test #231: cxx14_test_unit_smart_ptr_smart_ptr_coverage_instantiations_test .........   Passed    0.01 sec
+        Start 173: cxx14_test_unit_functional_functional_bugfix_regression_test
+283/335 Test #276: cxx14_test_unit_variadic_variadic_macro_test .............................   Passed    0.03 sec
+        Start 234: cxx14_test_unit_smart_ptr_unique_ptr_bug_fancy_pointer_test
+284/335 Test #173: cxx14_test_unit_functional_functional_bugfix_regression_test .............   Passed    0.01 sec
+        Start 181: cxx14_test_unit_functional_functional_reference_wrapper_test
+285/335 Test #181: cxx14_test_unit_functional_functional_reference_wrapper_test .............   Passed    0.02 sec
+        Start 171: cxx14_test_unit_functional_functional_bind_oracle_test
+286/335 Test #234: cxx14_test_unit_smart_ptr_unique_ptr_bug_fancy_pointer_test ..............   Passed    0.04 sec
+        Start 172: cxx14_test_unit_functional_functional_bind_test
+287/335 Test #171: cxx14_test_unit_functional_functional_bind_oracle_test ...................   Passed    0.02 sec
+        Start 219: cxx14_test_unit_smart_ptr_shared_ptr_atomic_lockfree_test
+288/335 Test #219: cxx14_test_unit_smart_ptr_shared_ptr_atomic_lockfree_test ................   Passed    0.01 sec
+        Start 218: cxx14_test_unit_smart_ptr_shared_ptr_allocator_construct_destroy_test
+289/335 Test #172: cxx14_test_unit_functional_functional_bind_test ..........................   Passed    0.03 sec
+        Start 201: cxx14_test_unit_memory_memory_misc_oracle_test
+290/335 Test #218: cxx14_test_unit_smart_ptr_shared_ptr_allocator_construct_destroy_test ....   Passed    0.03 sec
+        Start 223: cxx14_test_unit_smart_ptr_shared_ptr_bug_mi_compare_test
+291/335 Test #201: cxx14_test_unit_memory_memory_misc_oracle_test ...........................   Passed    0.04 sec
+        Start 224: cxx14_test_unit_smart_ptr_shared_ptr_bug_nullptr_deleter_test
+292/335 Test #223: cxx14_test_unit_smart_ptr_shared_ptr_bug_mi_compare_test .................   Passed    0.04 sec
+        Start 183: cxx14_test_unit_functional_invoke_volatile_pmd_test
+293/335 Test #183: cxx14_test_unit_functional_invoke_volatile_pmd_test ......................   Passed    0.01 sec
+        Start 197: cxx14_test_unit_memory_memory_align_test
+294/335 Test #197: cxx14_test_unit_memory_memory_align_test .................................   Passed    0.01 sec
+        Start 191: cxx14_test_unit_iterator_range_access_test
+295/335 Test #224: cxx14_test_unit_smart_ptr_shared_ptr_bug_nullptr_deleter_test ............   Passed    0.04 sec
+        Start 202: cxx14_test_unit_memory_memory_pointer_traits_test
+296/335 Test #191: cxx14_test_unit_iterator_range_access_test ...............................   Passed    0.02 sec
+        Start 184: cxx14_test_unit_functional_result_of_pmd_test
+297/335 Test #184: cxx14_test_unit_functional_result_of_pmd_test ............................   Passed    0.01 sec
+        Start 185: cxx14_test_unit_iterator_distance_advance_test
+298/335 Test #185: cxx14_test_unit_iterator_distance_advance_test ...........................   Passed    0.02 sec
+        Start 182: cxx14_test_unit_functional_functional_result_of_test
+299/335 Test #202: cxx14_test_unit_memory_memory_pointer_traits_test ........................   Passed    0.05 sec
+        Start 203: cxx14_test_unit_memory_memory_smoke_test
+300/335 Test #182: cxx14_test_unit_functional_functional_result_of_test .....................   Passed    0.02 sec
+        Start 186: cxx14_test_unit_iterator_insert_iterators_test
+301/335 Test #203: cxx14_test_unit_memory_memory_smoke_test .................................   Passed    0.02 sec
+        Start 208: cxx14_test_unit_move_exception_safety_test
+302/335 Test #186: cxx14_test_unit_iterator_insert_iterators_test ...........................   Passed    0.01 sec
+        Start 214: cxx14_test_unit_move_smoke_test
+303/335 Test #208: cxx14_test_unit_move_exception_safety_test ...............................   Passed    0.01 sec
+        Start 204: cxx14_test_unit_memory_memory_uninitialized_test
+304/335 Test #214: cxx14_test_unit_move_smoke_test ..........................................   Passed    0.01 sec
+        Start 222: cxx14_test_unit_smart_ptr_shared_ptr_bug_makeshared_implicit_conv_test
+305/335 Test #222: cxx14_test_unit_smart_ptr_shared_ptr_bug_makeshared_implicit_conv_test ...   Passed    0.01 sec
+        Start 225: cxx14_test_unit_smart_ptr_shared_ptr_bug_ref_deleter_test
+306/335 Test #204: cxx14_test_unit_memory_memory_uninitialized_test .........................   Passed    0.03 sec
+        Start 220: cxx14_test_unit_smart_ptr_shared_ptr_bug_align_test
+307/335 Test #225: cxx14_test_unit_smart_ptr_shared_ptr_bug_ref_deleter_test ................   Passed    0.02 sec
+        Start 213: cxx14_test_unit_move_rvalue_test
+308/335 Test #220: cxx14_test_unit_smart_ptr_shared_ptr_bug_align_test ......................   Passed    0.02 sec
+        Start 210: cxx14_test_unit_move_move_diff_test
+309/335 Test #213: cxx14_test_unit_move_rvalue_test .........................................   Passed    0.03 sec
+        Start 206: cxx14_test_unit_memory_pointer_safety_test
+310/335 Test #210: cxx14_test_unit_move_move_diff_test ......................................   Passed    0.03 sec
+        Start 226: cxx14_test_unit_smart_ptr_shared_ptr_bug_void_raw_test
+311/335 Test #226: cxx14_test_unit_smart_ptr_shared_ptr_bug_void_raw_test ...................   Passed    0.01 sec
+        Start 196: cxx14_test_unit_memory_memory_addressof_test
+312/335 Test #206: cxx14_test_unit_memory_pointer_safety_test ...............................   Passed    0.03 sec
+        Start 205: cxx14_test_unit_memory_memory_uses_allocator_test
+313/335 Test #196: cxx14_test_unit_memory_memory_addressof_test .............................   Passed    0.02 sec
+        Start 207: cxx14_test_unit_move_exception_default_protocol_test
+314/335 Test #207: cxx14_test_unit_move_exception_default_protocol_test .....................   Passed    0.01 sec
+        Start 221: cxx14_test_unit_smart_ptr_shared_ptr_bug_array_delete_test
+315/335 Test #205: cxx14_test_unit_memory_memory_uses_allocator_test ........................   Passed    0.03 sec
+        Start 195: cxx14_test_unit_iterator_traits_test
+316/335 Test #221: cxx14_test_unit_smart_ptr_shared_ptr_bug_array_delete_test ...............   Passed    0.02 sec
+        Start 211: cxx14_test_unit_move_move_entries_test
+317/335 Test #195: cxx14_test_unit_iterator_traits_test .....................................   Passed    0.02 sec
+        Start 192: cxx14_test_unit_iterator_reverse_iterator_test
+318/335 Test #211: cxx14_test_unit_move_move_entries_test ...................................   Passed    0.02 sec
+        Start 217: cxx14_test_unit_move_tag_test
+319/335 Test #192: cxx14_test_unit_iterator_reverse_iterator_test ...........................   Passed    0.02 sec
+        Start 216: cxx14_test_unit_move_tag_ctor_probe_test
+320/335 Test #217: cxx14_test_unit_move_tag_test ............................................   Passed    0.01 sec
+        Start 209: cxx14_test_unit_move_exchange_forward_test
+321/335 Test #216: cxx14_test_unit_move_tag_ctor_probe_test .................................   Passed    0.01 sec
+        Start 194: cxx14_test_unit_iterator_stream_iterators_test
+322/335 Test #194: cxx14_test_unit_iterator_stream_iterators_test ...........................   Passed    0.01 sec
+        Start 189: cxx14_test_unit_iterator_move_iterator_test
+323/335 Test #189: cxx14_test_unit_iterator_move_iterator_test ..............................   Passed    0.02 sec
+        Start 212: cxx14_test_unit_move_move_if_noexcept_test
+324/335 Test #212: cxx14_test_unit_move_move_if_noexcept_test ...............................   Passed    0.01 sec
+        Start 228: cxx14_test_unit_smart_ptr_shared_ptr_platform_abstraction_test
+325/335 Test #228: cxx14_test_unit_smart_ptr_shared_ptr_platform_abstraction_test ...........   Passed    0.08 sec
+        Start 187: cxx14_test_unit_iterator_interop_test
+326/335 Test #187: cxx14_test_unit_iterator_interop_test ....................................   Passed    0.01 sec
+        Start 199: cxx14_test_unit_memory_memory_allocator_test
+327/335 Test #199: cxx14_test_unit_memory_memory_allocator_test .............................   Passed    0.02 sec
+        Start 215: cxx14_test_unit_move_swap_test
+328/335 Test #215: cxx14_test_unit_move_swap_test ...........................................   Passed    0.01 sec
+        Start 193: cxx14_test_unit_iterator_smoke_test
+329/335 Test #209: cxx14_test_unit_move_exchange_forward_test ...............................   Passed    0.20 sec
+        Start 198: cxx14_test_unit_memory_memory_alloc_traits_oracle_test
+330/335 Test #193: cxx14_test_unit_iterator_smoke_test ......................................   Passed    0.04 sec
+        Start 227: cxx14_test_unit_smart_ptr_shared_ptr_oracle_test
+331/335 Test #198: cxx14_test_unit_memory_memory_alloc_traits_oracle_test ...................   Passed    0.03 sec
+        Start 188: cxx14_test_unit_iterator_iterator_diff_test
+332/335 Test #227: cxx14_test_unit_smart_ptr_shared_ptr_oracle_test .........................   Passed    0.02 sec
+        Start 190: cxx14_test_unit_iterator_ostreambuf_iterator_copy_bulk_test
+333/335 Test #188: cxx14_test_unit_iterator_iterator_diff_test ..............................   Passed    0.01 sec
+        Start 200: cxx14_test_unit_memory_memory_allocator_traits_test
+334/335 Test #190: cxx14_test_unit_iterator_ostreambuf_iterator_copy_bulk_test ..............   Passed    0.02 sec
+335/335 Test #200: cxx14_test_unit_memory_memory_allocator_traits_test ......................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 335
+
+Label Time Summary:
+cxx14_infra                 =  81.91 sec*proc (45 tests)
+cxx14_integration           =   0.16 sec*proc (11 tests)
+cxx14_legacy_corpus         =  13.08 sec*proc (22 tests)
+cxx14_module_algorithm      =   0.45 sec*proc (18 tests)
+cxx14_module_atomic         =   0.51 sec*proc (16 tests)
+cxx14_module_bitset         =   0.22 sec*proc (8 tests)
+cxx14_module_chrono         =   0.19 sec*proc (12 tests)
+cxx14_module_concurrency    =   1.97 sec*proc (27 tests)
+cxx14_module_container      =   1.12 sec*proc (49 tests)
+cxx14_module_cxx14          =   0.70 sec*proc (31 tests)
+cxx14_module_error          =   0.08 sec*proc (4 tests)
+cxx14_module_functional     =   0.45 sec*proc (19 tests)
+cxx14_module_iterator       =   0.22 sec*proc (11 tests)
+cxx14_module_memory         =   0.30 sec*proc (11 tests)
+cxx14_module_move           =   0.36 sec*proc (11 tests)
+cxx14_module_smart_ptr      =   0.66 sec*proc (23 tests)
+cxx14_module_tuple          =   0.17 sec*proc (11 tests)
+cxx14_module_type_traits    =   0.16 sec*proc (11 tests)
+cxx14_module_typeindex      =   0.05 sec*proc (3 tests)
+cxx14_module_utility        =   0.30 sec*proc (8 tests)
+cxx14_module_variadic       =   0.19 sec*proc (6 tests)
+cxx14_public                =   8.10 sec*proc (279 tests)
+
+Total Test time (real) =  45.24 sec

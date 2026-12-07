@@ -148,6 +148,43 @@
 # endif
 #endif
 
+// ---------------------------------------------------------------------------
+// libc++/libc++abi：std::rethrow_exception 的 ABI 代次选择（P1 macOS 修复）
+//
+// libc++ 有两代 exception_ptr mangling：
+//   * 旧 ABI（< LLVM 19）：std::__exception_ptr::exception_ptr，
+//       std::rethrow_exception(std::__exception_ptr::exception_ptr) →
+//       _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE
+//   * 新 ABI（LLVM 19+，如 AppleClang 17 / libc++ 19）：class 直接在 std，
+//       std::rethrow_exception(std::exception_ptr) →
+//       _ZSt17rethrow_exceptionSt13exception_ptr
+//
+// 检测方式（按优先级）：
+//   1) 用户显式覆盖：-DCXX14_ABI_LIBCXX_EP_ABI=0（旧）/1（新）；
+//   2) libc++ 19 起头文件布局为 <__exception/exception_ptr.h>（旧版为
+//      <__exception_ptr/exception_ptr.h>）——与该 ABI 断代一致，用
+//      __has_include 精确探测；
+//   3) 回退：_LIBCPP_VERSION >= 190000 判新 ABI，否则旧 ABI。
+// 注意：两代 mangled 名不同、彼此不兼容，必须编译期二选一（不能用弱导入：
+// Mach-O 的 weak_import 对“没有 dylib 提供”的符号仍会链接报错）。
+// ---------------------------------------------------------------------------
+#ifndef CXX14_ABI_LIBCXX_EP_ABI
+# if defined(__has_include)
+#  if __has_include(<__exception/exception_ptr.h>)
+#   define CXX14_ABI_LIBCXX_EP_ABI 1
+#  elif __has_include(<__exception_ptr/exception_ptr.h>)
+#   define CXX14_ABI_LIBCXX_EP_ABI 0
+#  endif
+# endif
+#endif
+#ifndef CXX14_ABI_LIBCXX_EP_ABI
+# if defined(_LIBCPP_VERSION) && (_LIBCPP_VERSION >= 190000)
+#  define CXX14_ABI_LIBCXX_EP_ABI 1
+# else
+#  define CXX14_ABI_LIBCXX_EP_ABI 0
+# endif
+#endif
+
 // ===========================================================================
 // 一、运行库原型（Itanium C++ ABI，C linkage 全局符号）
 //
@@ -187,7 +224,8 @@ extern "C"
   void __cxa_increment_exception_refcount(void *) throw();
   void __cxa_decrement_exception_refcount(void *) throw();
   // 按 Itanium ABI 语义重抛 primary 异常对象（引用计数 +1、构造 dependent
-  // 异常、清理由运行库负责）。
+  // 异常、清理由运行库负责）。P1：Apple 默认链接不导出该符号，故 rethrow
+  // 改走宿主 std::rethrow_exception（见上文 CXX14_ABI_LIBCXX_EP_ABI）。
   void __cxa_rethrow_primary_exception(void *);
   // BUG-ERROR-001：libc++abi 导出稳定入口，返回当前 primary 异常对象
   // （对 dependent exception 也返回其 primary 对象）并**自行 addref**；
@@ -458,6 +496,32 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
       || c == __clang_primary_exception_class;
 }
 
+#if CXX14_ABI_LIBCXXABI
+// ---------------------------------------------------------------------------
+// libc++/libc++abi：宿主 std::rethrow_exception 的稳定 ABI 入口
+//
+// P1（macOS 链接缺陷修复）：libc++abi 的 `__cxa_rethrow_primary_exception`
+// 只存在于 `libc++abi.tbd` 桩、**不在 Apple clang++ 默认链接集**
+// （libc++.tbd 的 re-export 表不含它），macOS 消费者使用 rethrow_exception
+// 会链接失败（2026-12-07 实测 AppleClang 17 / macOS 15.7.7：undefined symbol
+// `___cxa_rethrow_primary_exception`；显式 -lc++abi 才可链接）。
+// 改走宿主 `std::rethrow_exception` 的 C++ ABI 入口：按值传递 non-trivial
+// 形参的调用约定为“实参按地址传”（与本库 GNU_HOST_EP 托管方式相同），
+// storage 内单指针即 libc++ exception_ptr 的 `__ptr_`（native exception
+// pointer），语义完全兼容。ABI 代次选择见上文 CXX14_ABI_LIBCXX_EP_ABI。
+// ---------------------------------------------------------------------------
+extern "C" {
+# if CXX14_ABI_LIBCXX_EP_ABI
+// 新 libc++ ABI（LLVM 19+）：std::rethrow_exception(std::exception_ptr)
+void _ZSt17rethrow_exceptionSt13exception_ptr(void *);
+# else
+// 旧 libc++ ABI：std::rethrow_exception(std::__exception_ptr::exception_ptr)
+void _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE(void *);
+# endif
+}
+
+#endif
+
 #if !CXX14_ABI_LIBCXXABI
 // ---------------------------------------------------------------------------
 // 宿主 libstdc++ 的 exception_ptr 标准 ABI 入口（GNU 运行库；托管模式使用，
@@ -659,11 +723,20 @@ inline void
 exception_ptr_abi_rethrow(const void *__storage)
 {
 #if CXX14_ABI_LIBCXXABI
-  // libc++abi 提供 __cxa_rethrow_primary_exception：按 Itanium ABI 语义增加
-  // 引用计数并重抛（内部构造 dependent 异常、catch 结束时清理由运行库负责）。
-  ::__cxxabiv1::__cxa_rethrow_primary_exception(
-    *static_cast<void *const *>(__storage));
-  ::abort(); // 不会到达（原语不返回）
+  // P1（macOS 修复）：调用宿主 std::rethrow_exception 的稳定 ABI 入口
+  // （按 CXX14_ABI_LIBCXX_EP_ABI 选新/旧 mangled 名；见上文声明处注释），
+  // 由宿主运行库完成“引用计数 +1、构造 dependent 异常、展开时清理”的
+  // Itanium 语义。按值传递 non-trivial 形参的调用约定要求传对象地址
+  // （与 GNU_HOST_EP 的 __host_rethrow_exception 完全相同）。
+# if CXX14_ABI_LIBCXX_EP_ABI
+  ::cxx14::detail::exception::_ZSt17rethrow_exceptionSt13exception_ptr(
+    const_cast<void *>(__storage));
+# else
+  ::cxx14::detail::exception::
+    _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE(
+      const_cast<void *>(__storage));
+# endif
+  ::abort(); // 不会到达（宿主原语不返回）
 #else
   // GNU 运行库：托管模式与 BUG-ERROR-006 之后的研究回退模式都调用宿主导出的
   // std::rethrow_exception（GCC 4.4.7 起即有 CXXABI_1.3.3 入口）。按 Itanium

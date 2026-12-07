@@ -1,0 +1,3 @@
+[hunt_exception_ptr] checks=718 fail=1 host_dev=0 std_oracle=on
+c++98:
+[hunt_exception_ptr] checks=358 fail=0 host_dev=0 std_oracle=off

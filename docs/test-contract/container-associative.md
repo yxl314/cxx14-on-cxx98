@@ -228,6 +228,13 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
    （C++14 标准未定义）——负向用例 #8 锁定。
 5. 透明比较器仅有序容器（B 类）：无序容器异构查找是 C++20，不提供。
 6. `type_index` 键：内部链接类型跨 TU 判等受宿主 ABI 限制（typeindex 模块文档边界，非容器缺陷）。
+7. **极端 `rehash`/`reserve` 入参不抛 `length_error`（B-02，继承 GCC 6.4 基线，不修）**：
+   `_Prime_rehash_policy::_M_next_bkt(n)` 的二分条件用 `n + 1`，当 `n == SIZE_MAX` 时回绕为 0
+   → 返回最小素数而非上界报错；实测 `unordered_map::rehash((size_t)-1)` **不抛**且 `bucket_count`
+   回落 17（std GCC 15 抛 `bad_alloc`）；`reserve((size_t)-1)` 两侧均不抛（上游同源）。标准
+   [unord.req] 要求 `n > max_size()` 时抛 `length_error`，但仅荒谬入参可触发，且 GCC 6.4 基线同源，
+   **本库不修**（修复需偏离改造基底）。探针：`_hunt/container/probe/probe_extremes.cpp`
+   （证据见 `_hunt/container-findings.md` §2 B-02）；不写真实巨量分配的回归用例。
 
 ## 7. 先红后绿（mutation）证据
 

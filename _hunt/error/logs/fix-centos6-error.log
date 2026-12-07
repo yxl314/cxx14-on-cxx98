@@ -1,0 +1,8 @@
+=== centos6 targets ===
+... cxx14_test_unit_error_error_nested_test
+... cxx14_test_unit_error_error_smoke_test
+=== centos6 build error targets ===
+build rc=2
+make: *** No rule to make target `cxx14_test_unit_error_error_exception_ptr_test'.  Stop.
+ctest rc=0
+0

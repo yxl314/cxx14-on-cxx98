@@ -1,0 +1,533 @@
+[  1%] Built target cxx14_smart_ptr
+[  2%] Built target cxx14_gtest
+[  2%] Built target cxx14_oracle_unit_algorithm_complexity_test_std
+[  3%] Built target cxx14_oracle_unit_algorithm_oracle_diff_test_std
+[  3%] Built target cxx14_oracle_unit_atomic_atomic_diff_test_std
+[  3%] Built target cxx14_oracle_unit_bitset_bitset_oracle_test_std
+[  3%] Built target cxx14_oracle_unit_chrono_oracle_contract_test_std
+[  4%] Built target cxx14_oracle_unit_concurrency_concurrency_enums_test_std
+[  4%] Built target cxx14_oracle_unit_concurrency_concurrency_lock_test_std
+[  4%] Built target cxx14_oracle_unit_concurrency_concurrency_thread_id_test_std
+[  5%] Built target cxx14_oracle_unit_container_adapter_contract_test_std
+[  5%] Built target cxx14_oracle_unit_container_assoc_contract_test_std
+[  5%] Built target cxx14_oracle_unit_container_sequence_oracle_test_std
+[  6%] Built target cxx14_oracle_unit_cxx14_oracle_smoke_test_std
+[  6%] Built target cxx14_oracle_unit_container_unordered_contract_test_std
+[  6%] Built target cxx14_oracle_unit_cxx14_umbrella_oracle_test_std
+[  6%] Built target cxx14_oracle_unit_error_error_exception_ptr_test_std
+[  6%] Built target cxx14_oracle_unit_functional_functional_bind_oracle_test_std
+[  7%] Built target cxx14_oracle_unit_error_error_system_error_test_std
+[  7%] Built target cxx14_oracle_unit_functional_functional_invoke_oracle_test_std
+[  7%] Built target cxx14_oracle_unit_functional_functional_function_oracle_test_std
+[  8%] Built target cxx14_oracle_unit_iterator_iterator_diff_test_std
+[  8%] Built target cxx14_oracle_unit_memory_memory_alloc_traits_oracle_test_std
+[  8%] Built target cxx14_oracle_unit_memory_memory_misc_oracle_test_std
+[  9%] Built target cxx14_oracle_unit_move_move_diff_test_std
+[  9%] Built target cxx14_oracle_unit_smart_ptr_shared_ptr_oracle_test_std
+[  9%] Built target cxx14_oracle_unit_smart_ptr_unique_ptr_oracle_test_std
+[  9%] Built target cxx14_oracle_unit_smart_ptr_weak_ptr_oracle_test_std
+[ 10%] Built target cxx14_oracle_unit_tuple_tuple_core_oracle_test_std
+[ 10%] Built target cxx14_oracle_unit_tuple_tuple_misc_oracle_test_std
+[ 10%] Built target cxx14_oracle_unit_type_traits_oracle_contract_test_std
+[ 11%] Built target cxx14_oracle_unit_typeindex_typeindex_cross_tu_test_std
+[ 11%] Built target cxx14_oracle_unit_typeindex_typeindex_oracle_test_std
+[ 11%] Built target cxx14_oracle_unit_utility_exchange_test_std
+[ 11%] Built target cxx14_oracle_unit_utility_index_sequence_test_std
+[ 11%] Built target cxx14_oracle_unit_utility_pair_test_std
+[ 12%] Built target cxx14_oracle_unit_utility_make_pair_test_std
+[ 12%] Built target cxx14_oracle_unit_variadic_variadic_oracle_test_std
+[ 13%] Built target cxx14_repro_allocate_shared_private_dtor
+[ 13%] Built target cxx14_repro_less_std_less
+[ 13%] Built target cxx14_repro_make_shared_class_operator_new
+[ 13%] Built target cxx14_repro_make_shared_no_rtti
+[ 14%] Built target cxx14_repro_shared_from_unique_array
+[ 14%] Built target cxx14_repro_shared_from_unique_ref_deleter
+[ 14%] Built target cxx14_repro_unique_ptr_array_null_constant
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_4tu.dir/integration/composite/cross/odr_main.cpp.o
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_2tu.dir/integration/composite/cross/odr_main_min.cpp.o
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_2tu.dir/integration/composite/cross/odr_tu1.cpp.o
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_4tu.dir/integration/composite/cross/odr_tu1.cpp.o
+[ 14%] Linking CXX executable cxx14_cross_odr_2tu
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_4tu.dir/integration/composite/cross/odr_tu2.cpp.o
+[ 14%] Built target cxx14_cross_odr_2tu
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_exception_ptr.dir/integration/composite/cross/odr_exception_ptr_main.cpp.o
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_4tu.dir/integration/composite/cross/odr_tu3.cpp.o
+[ 14%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_exception_ptr.dir/integration/composite/cross/odr_exception_ptr_tu1.cpp.o
+[ 15%] Linking CXX executable cxx14_cross_odr_4tu
+[ 15%] Built target cxx14_cross_odr_4tu
+[ 15%] Building CXX object tests/CMakeFiles/cxx14_cross_probe_macro_scope.dir/integration/composite/cross/probe_macro_scope.cpp.o
+[ 15%] Building CXX object tests/CMakeFiles/cxx14_cross_odr_exception_ptr.dir/integration/composite/cross/odr_exception_ptr_tu2.cpp.o
+[ 15%] Linking CXX executable cxx14_cross_odr_exception_ptr
+[ 15%] Linking CXX executable cxx14_cross_probe_macro_scope
+[ 15%] Built target cxx14_cross_odr_exception_ptr
+[ 15%] Built target cxx14_cross_probe_macro_scope
+[ 15%] Built target cxx14_gtest_main
+[ 15%] Built target cxx14_test_unit_algorithm_branch_round2_test
+[ 15%] Built target cxx14_test_unit_algorithm_complexity_test
+[ 16%] Built target cxx14_test_unit_algorithm_copy_move_fill_test
+[ 16%] Built target cxx14_test_unit_algorithm_copy_n_input_iterator_test
+[ 16%] Built target cxx14_test_unit_algorithm_edge_cases_test
+[ 16%] Built target cxx14_test_unit_algorithm_exception_paths_test
+[ 17%] Built target cxx14_test_unit_algorithm_exhaustive_small_test
+[ 17%] Built target cxx14_test_unit_algorithm_interop_host_std_algorithm_test
+[ 17%] Built target cxx14_test_unit_algorithm_legacy_gap_test
+[ 18%] Built target cxx14_test_unit_algorithm_merge_minmax_permutation_test
+[ 18%] Built target cxx14_test_unit_algorithm_modify_test
+[ 18%] Built target cxx14_test_unit_algorithm_moveonly_sort_test
+[ 18%] Built target cxx14_test_unit_algorithm_moveonly_stable_modify_test
+[ 19%] Built target cxx14_test_unit_algorithm_numeric_test
+[ 19%] Built target cxx14_test_unit_algorithm_oracle_diff_test
+[ 20%] Built target cxx14_test_unit_algorithm_smoke_test
+[ 20%] Built target cxx14_test_unit_algorithm_search_test
+[ 20%] Built target cxx14_test_unit_algorithm_sort_heap_test
+[ 20%] Built target cxx14_test_unit_atomic_atomic_arithmetic_test
+[ 20%] Built target cxx14_test_unit_atomic_atomic_backend_default_test
+[ 21%] Built target cxx14_test_unit_atomic_atomic_backend_lock_contention_test
+[ 21%] Built target cxx14_test_unit_atomic_atomic_backend_lock_test
+[ 21%] Built target cxx14_test_unit_atomic_atomic_backend_sync_contention_test
+[ 22%] Built target cxx14_test_unit_atomic_atomic_backend_sync_test
+[ 22%] Built target cxx14_test_unit_atomic_atomic_basic_ops_test
+[ 22%] Built target cxx14_test_unit_atomic_atomic_compat_facilities_test
+[ 22%] Built target cxx14_test_unit_atomic_atomic_concurrency_test
+[ 23%] Built target cxx14_test_unit_atomic_atomic_diff_test
+[ 23%] Built target cxx14_test_unit_atomic_atomic_flag_test
+[ 24%] Built target cxx14_test_unit_atomic_atomic_raw_sync_fallback_test
+[ 24%] Built target cxx14_test_unit_atomic_atomic_pointer_test
+[ 24%] Built target cxx14_test_unit_atomic_atomic_sync_cas_contention_test
+[ 24%] Built target cxx14_test_unit_atomic_atomic_types_test
+[ 24%] Built target cxx14_test_unit_atomic_smoke_test
+[ 25%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_64bit_test.dir/unit/bitset/bitset_64bit_test.cpp.o
+[ 25%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_construct_test.dir/unit/bitset/bitset_construct_test.cpp.o
+[ 25%] Linking CXX executable cxx14_test_unit_bitset_bitset_64bit_test
+[ 25%] Built target cxx14_test_unit_bitset_bitset_64bit_test
+[ 25%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_convert_test.dir/unit/bitset/bitset_convert_test.cpp.o
+[ 25%] Linking CXX executable cxx14_test_unit_bitset_bitset_construct_test
+[ 25%] Built target cxx14_test_unit_bitset_bitset_construct_test
+[ 25%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_hash_macro_test.dir/unit/bitset/bitset_hash_macro_test.cpp.o
+[ 25%] Linking CXX executable cxx14_test_unit_bitset_bitset_convert_test
+[ 26%] Linking CXX executable cxx14_test_unit_bitset_bitset_hash_macro_test
+[ 26%] Built target cxx14_test_unit_bitset_bitset_convert_test
+[ 26%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_io_test.dir/unit/bitset/bitset_io_test.cpp.o
+[ 26%] Built target cxx14_test_unit_bitset_bitset_hash_macro_test
+[ 26%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_members_test.dir/unit/bitset/bitset_members_test.cpp.o
+[ 26%] Linking CXX executable cxx14_test_unit_bitset_bitset_members_test
+[ 26%] Built target cxx14_test_unit_bitset_bitset_members_test
+[ 26%] Linking CXX executable cxx14_test_unit_bitset_bitset_io_test
+[ 26%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_ops_test.dir/unit/bitset/bitset_ops_test.cpp.o
+[ 26%] Built target cxx14_test_unit_bitset_bitset_io_test
+[ 27%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_oracle_test.dir/unit/bitset/bitset_oracle_test.cpp.o
+[ 27%] Linking CXX executable cxx14_test_unit_bitset_bitset_ops_test
+[ 27%] Built target cxx14_test_unit_bitset_bitset_ops_test
+[ 27%] Built target cxx14_test_unit_chrono_clock_test
+[ 27%] Linking CXX executable cxx14_test_unit_bitset_bitset_oracle_test
+[ 27%] Built target cxx14_test_unit_chrono_common_type_test
+[ 28%] Built target cxx14_test_unit_chrono_duration_cast_test
+[ 28%] Built target cxx14_test_unit_bitset_bitset_oracle_test
+[ 28%] Built target cxx14_test_unit_chrono_duration_test
+[ 28%] Built target cxx14_test_unit_chrono_headers_hygiene_test
+[ 28%] Built target cxx14_test_unit_chrono_hooks_test
+[ 29%] Built target cxx14_test_unit_chrono_odr_test
+[ 29%] Built target cxx14_test_unit_chrono_oracle_contract_test
+[ 29%] Built target cxx14_test_unit_chrono_ratio_test
+[ 30%] Built target cxx14_test_unit_chrono_steady_disabled_test
+[ 30%] Built target cxx14_test_unit_chrono_time_point_test
+[ 30%] Built target cxx14_test_unit_chrono_user_macro_test
+[ 30%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_arity_matrix_test.dir/unit/concurrency/arity_matrix_test.cpp.o
+[ 31%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_async_test.dir/unit/concurrency/async_test.cpp.o
+[ 31%] Linking CXX executable cxx14_test_unit_concurrency_async_test
+[ 31%] Built target cxx14_test_unit_concurrency_async_test
+[ 31%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_call_once_invoke_test.dir/unit/concurrency/call_once_invoke_test.cpp.o
+[ 31%] Linking CXX executable cxx14_test_unit_concurrency_arity_matrix_test
+[ 31%] Built target cxx14_test_unit_concurrency_arity_matrix_test
+[ 31%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_call_once_test.dir/unit/concurrency/call_once_test.cpp.o
+[ 31%] Linking CXX executable cxx14_test_unit_concurrency_call_once_invoke_test
+[ 31%] Built target cxx14_test_unit_concurrency_call_once_invoke_test
+[ 31%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_concurrency_enums_test.dir/unit/concurrency/concurrency_enums_test.cpp.o
+[ 31%] Linking CXX executable cxx14_test_unit_concurrency_call_once_test
+[ 31%] Built target cxx14_test_unit_concurrency_call_once_test
+[ 31%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_concurrency_lock_test.dir/unit/concurrency/concurrency_lock_test.cpp.o
+[ 32%] Linking CXX executable cxx14_test_unit_concurrency_concurrency_enums_test
+[ 32%] Built target cxx14_test_unit_concurrency_concurrency_enums_test
+[ 32%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_concurrency_thread_id_test.dir/unit/concurrency/concurrency_thread_id_test.cpp.o
+[ 32%] Linking CXX executable cxx14_test_unit_concurrency_concurrency_lock_test
+[ 32%] Built target cxx14_test_unit_concurrency_concurrency_lock_test
+[ 32%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_condition_variable_test.dir/unit/concurrency/condition_variable_test.cpp.o
+[ 32%] Linking CXX executable cxx14_test_unit_concurrency_concurrency_thread_id_test
+[ 32%] Built target cxx14_test_unit_concurrency_concurrency_thread_id_test
+[ 33%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_coverage_alloc_fail_test.dir/unit/concurrency/coverage_alloc_fail_test.cpp.o
+[ 33%] Linking CXX executable cxx14_test_unit_concurrency_condition_variable_test
+[ 33%] Built target cxx14_test_unit_concurrency_condition_variable_test
+[ 33%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_coverage_fill2_test.dir/unit/concurrency/coverage_fill2_test.cpp.o
+[ 33%] Linking CXX executable cxx14_test_unit_concurrency_coverage_alloc_fail_test
+[ 33%] Built target cxx14_test_unit_concurrency_coverage_alloc_fail_test
+[ 33%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_coverage_fill_test.dir/unit/concurrency/coverage_fill_test.cpp.o
+[ 33%] Linking CXX executable cxx14_test_unit_concurrency_coverage_fill2_test
+[ 33%] Built target cxx14_test_unit_concurrency_coverage_fill2_test
+[ 33%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_future_error_test.dir/unit/concurrency/future_error_test.cpp.o
+[ 34%] Linking CXX executable cxx14_test_unit_concurrency_future_error_test
+[ 34%] Built target cxx14_test_unit_concurrency_future_error_test
+[ 34%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_future_moveonly_test.dir/unit/concurrency/future_moveonly_test.cpp.o
+[ 34%] Linking CXX executable cxx14_test_unit_concurrency_future_moveonly_test
+[ 34%] Built target cxx14_test_unit_concurrency_future_moveonly_test
+[ 34%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_future_pmd_test.dir/unit/concurrency/future_pmd_test.cpp.o
+[ 34%] Linking CXX executable cxx14_test_unit_concurrency_future_pmd_test
+[ 34%] Built target cxx14_test_unit_concurrency_future_pmd_test
+[ 34%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_future_tag_arity_test.dir/unit/concurrency/future_tag_arity_test.cpp.o
+[ 34%] Linking CXX executable cxx14_test_unit_concurrency_coverage_fill_test
+[ 34%] Built target cxx14_test_unit_concurrency_coverage_fill_test
+[ 35%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_future_test.dir/unit/concurrency/future_test.cpp.o
+[ 35%] Linking CXX executable cxx14_test_unit_concurrency_future_test
+[ 35%] Built target cxx14_test_unit_concurrency_future_test
+[ 35%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_lock_test.dir/unit/concurrency/lock_test.cpp.o
+[ 35%] Linking CXX executable cxx14_test_unit_concurrency_future_tag_arity_test
+[ 35%] Built target cxx14_test_unit_concurrency_future_tag_arity_test
+[ 35%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_mutation_gap_test.dir/unit/concurrency/mutation_gap_test.cpp.o
+[ 35%] Linking CXX executable cxx14_test_unit_concurrency_lock_test
+[ 35%] Built target cxx14_test_unit_concurrency_lock_test
+[ 35%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_mutation_kill_test.dir/unit/concurrency/mutation_kill_test.cpp.o
+[ 35%] Linking CXX executable cxx14_test_unit_concurrency_mutation_gap_test
+[ 35%] Built target cxx14_test_unit_concurrency_mutation_gap_test
+[ 35%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_mutex_test.dir/unit/concurrency/mutex_test.cpp.o
+[ 36%] Linking CXX executable cxx14_test_unit_concurrency_mutation_kill_test
+[ 36%] Built target cxx14_test_unit_concurrency_mutation_kill_test
+[ 36%] Linking CXX executable cxx14_test_unit_concurrency_mutex_test
+[ 36%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_packaged_task_test.dir/unit/concurrency/packaged_task_test.cpp.o
+[ 36%] Built target cxx14_test_unit_concurrency_mutex_test
+[ 36%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_shared_future_test.dir/unit/concurrency/shared_future_test.cpp.o
+[ 36%] Linking CXX executable cxx14_test_unit_concurrency_shared_future_test
+[ 36%] Built target cxx14_test_unit_concurrency_shared_future_test
+[ 37%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_shared_mutex_test.dir/unit/concurrency/shared_mutex_test.cpp.o
+[ 37%] Linking CXX executable cxx14_test_unit_concurrency_packaged_task_test
+[ 37%] Built target cxx14_test_unit_concurrency_packaged_task_test
+[ 37%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_thread_discard_result_test.dir/unit/concurrency/thread_discard_result_test.cpp.o
+[ 37%] Linking CXX executable cxx14_test_unit_concurrency_shared_mutex_test
+[ 37%] Linking CXX executable cxx14_test_unit_concurrency_thread_discard_result_test
+[ 37%] Built target cxx14_test_unit_concurrency_shared_mutex_test
+[ 37%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_thread_invoke_callable_test.dir/unit/concurrency/thread_invoke_callable_test.cpp.o
+[ 37%] Built target cxx14_test_unit_concurrency_thread_discard_result_test
+[ 37%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_thread_moveonly_test.dir/unit/concurrency/thread_moveonly_test.cpp.o
+[ 38%] Linking CXX executable cxx14_test_unit_concurrency_thread_moveonly_test
+[ 38%] Built target cxx14_test_unit_concurrency_thread_moveonly_test
+[ 38%] Linking CXX executable cxx14_test_unit_concurrency_thread_invoke_callable_test
+[ 38%] Building CXX object tests/CMakeFiles/cxx14_test_unit_concurrency_thread_test.dir/unit/concurrency/thread_test.cpp.o
+[ 38%] Built target cxx14_test_unit_concurrency_thread_invoke_callable_test
+[ 38%] Built target cxx14_test_unit_container_adapter_contract_test
+[ 38%] Built target cxx14_test_unit_container_adapter_priority_queue_test
+[ 39%] Built target cxx14_test_unit_container_adapter_stack_queue_test
+[ 39%] Built target cxx14_test_unit_container_allocator_propagation_swap_test
+[ 39%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_assoc_allocator_move_stateful_test.dir/unit/container/assoc_allocator_move_stateful_test.cpp.o
+[ 39%] Linking CXX executable cxx14_test_unit_concurrency_thread_test
+[ 39%] Built target cxx14_test_unit_concurrency_thread_test
+[ 40%] Built target cxx14_test_unit_container_assoc_allocator_tag_move_regression_test
+[ 40%] Built target cxx14_test_unit_container_assoc_complexity_test
+[ 40%] Built target cxx14_test_unit_container_assoc_contract_test
+[ 40%] Built target cxx14_test_unit_container_assoc_map_test
+[ 41%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_assoc_moveonly_test.dir/unit/container/assoc_moveonly_test.cpp.o
+[ 41%] Linking CXX executable cxx14_test_unit_container_assoc_allocator_move_stateful_test
+[ 41%] Built target cxx14_test_unit_container_assoc_allocator_move_stateful_test
+[ 41%] Built target cxx14_test_unit_container_assoc_multimap_test
+[ 41%] Built target cxx14_test_unit_container_assoc_multiset_test
+[ 42%] Built target cxx14_test_unit_container_assoc_set_test
+[ 42%] Built target cxx14_test_unit_container_assoc_transparent_test
+[ 42%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_container_alloc_ctor_stateful_test.dir/unit/container/container_alloc_ctor_stateful_test.cpp.o
+[ 42%] Linking CXX executable cxx14_test_unit_container_assoc_moveonly_test
+[ 42%] Built target cxx14_test_unit_container_assoc_moveonly_test
+[ 42%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_container_allocator_move_stateful_test.dir/unit/container/container_allocator_move_stateful_test.cpp.o
+[ 42%] Linking CXX executable cxx14_test_unit_container_container_alloc_ctor_stateful_test
+[ 42%] Built target cxx14_test_unit_container_container_alloc_ctor_stateful_test
+[ 43%] Built target cxx14_test_unit_container_container_deque_std_element_adl_test
+[ 43%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_deque_insert_fill_exception_test.dir/unit/container/deque_insert_fill_exception_test.cpp.o
+[ 43%] Linking CXX executable cxx14_test_unit_container_container_allocator_move_stateful_test
+[ 43%] Built target cxx14_test_unit_container_container_allocator_move_stateful_test
+[ 43%] Built target cxx14_test_unit_container_interop_host_std_container_test
+[ 44%] Built target cxx14_test_unit_container_sequence_array_test
+[ 44%] Built target cxx14_test_unit_container_sequence_boundary_sweep_test
+[ 44%] Built target cxx14_test_unit_container_sequence_complexity_test
+[ 44%] Built target cxx14_test_unit_container_sequence_coverage_fill_test
+[ 45%] Built target cxx14_test_unit_container_sequence_deque_extra_test
+[ 45%] Built target cxx14_test_unit_container_sequence_deque_tag_alloc_test
+[ 45%] Built target cxx14_test_unit_container_sequence_deque_test
+[ 46%] Built target cxx14_test_unit_container_sequence_edge_branches_test
+[ 46%] Built target cxx14_test_unit_container_sequence_exception_sweep_test
+[ 46%] Built target cxx14_test_unit_container_sequence_forward_list_extra_test
+[ 46%] Built target cxx14_test_unit_container_sequence_forward_list_test
+[ 46%] Linking CXX executable cxx14_test_unit_container_deque_insert_fill_exception_test
+[ 47%] Built target cxx14_test_unit_container_sequence_internal_edges_test
+[ 47%] Built target cxx14_test_unit_container_sequence_list_extra_test
+[ 47%] Built target cxx14_test_unit_container_deque_insert_fill_exception_test
+[ 47%] Built target cxx14_test_unit_container_sequence_list_sort_exception_test
+[ 48%] Built target cxx14_test_unit_container_sequence_list_test
+[ 48%] Built target cxx14_test_unit_container_sequence_oracle_test
+[ 48%] Built target cxx14_test_unit_container_sequence_remaining_arms_test
+[ 48%] Built target cxx14_test_unit_container_sequence_rollback_arms_test
+[ 49%] Built target cxx14_test_unit_container_sequence_vector_extra_test
+[ 49%] Built target cxx14_test_unit_container_sequence_vector_insert_test
+[ 49%] Built target cxx14_test_unit_container_sequence_vector_test
+[ 50%] Built target cxx14_test_unit_container_unordered_allocator_copy_assign_test
+[ 50%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_unordered_contract_test.dir/unit/container/unordered_contract_test.cpp.o
+[ 50%] Built target cxx14_test_unit_container_unordered_hash_cache_test
+[ 50%] Built target cxx14_test_unit_container_unordered_map_test
+[ 51%] Built target cxx14_test_unit_container_unordered_multimap_test
+[ 51%] Built target cxx14_test_unit_container_unordered_multiset_test
+[ 51%] Built target cxx14_test_unit_container_unordered_set_test
+[ 51%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_vector_deque_tag_assign_trait_test.dir/unit/container/vector_deque_tag_assign_trait_test.cpp.o
+[ 52%] Linking CXX executable cxx14_test_unit_container_vector_deque_tag_assign_trait_test
+[ 52%] Built target cxx14_test_unit_container_vector_deque_tag_assign_trait_test
+[ 52%] Building CXX object tests/CMakeFiles/cxx14_test_unit_container_vector_moveonly_reserve_test.dir/unit/container/vector_moveonly_reserve_test.cpp.o
+[ 52%] Linking CXX executable cxx14_test_unit_container_unordered_contract_test
+[ 52%] Linking CXX executable cxx14_test_unit_container_vector_moveonly_reserve_test
+[ 52%] Built target cxx14_test_unit_container_unordered_contract_test
+[ 52%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_factory_ref_unwrap_test.dir/unit/cxx14/factory_ref_unwrap_test.cpp.o
+[ 52%] Built target cxx14_test_unit_container_vector_moveonly_reserve_test
+[ 52%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_no_result_type_dependency_test.dir/unit/cxx14/no_result_type_dependency_test.cpp.o
+[ 52%] Linking CXX executable cxx14_test_unit_cxx14_factory_ref_unwrap_test
+[ 52%] Built target cxx14_test_unit_cxx14_factory_ref_unwrap_test
+[ 52%] Linking CXX executable cxx14_test_unit_cxx14_no_result_type_dependency_test
+[ 53%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_oracle_smoke_test.dir/unit/cxx14/oracle_smoke_test.cpp.o
+[ 53%] Built target cxx14_test_unit_cxx14_no_result_type_dependency_test
+[ 53%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_result_of_public_test.dir/unit/cxx14/result_of_public_test.cpp.o
+[ 53%] Linking CXX executable cxx14_test_unit_cxx14_oracle_smoke_test
+[ 53%] Built target cxx14_test_unit_cxx14_oracle_smoke_test
+[ 53%] Linking CXX executable cxx14_test_unit_cxx14_result_of_public_test
+[ 53%] Built target cxx14_test_unit_cxx14_selfsuff_algorithm_test
+[ 54%] Built target cxx14_test_unit_cxx14_selfsuff_atomic_test
+[ 54%] Built target cxx14_test_unit_cxx14_result_of_public_test
+[ 54%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_selfsuff_bitset_test.dir/unit/cxx14/selfsuff_bitset_test.cpp.o
+[ 54%] Built target cxx14_test_unit_cxx14_selfsuff_chrono_test
+[ 54%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_selfsuff_concurrency_test.dir/unit/cxx14/selfsuff_concurrency_test.cpp.o
+[ 54%] Linking CXX executable cxx14_test_unit_cxx14_selfsuff_bitset_test
+[ 54%] Built target cxx14_test_unit_cxx14_selfsuff_bitset_test
+[ 55%] Built target cxx14_test_unit_cxx14_selfsuff_container_test
+[ 55%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_selfsuff_error_test.dir/unit/cxx14/selfsuff_error_test.cpp.o
+[ 55%] Linking CXX executable cxx14_test_unit_cxx14_selfsuff_concurrency_test
+[ 55%] Built target cxx14_test_unit_cxx14_selfsuff_concurrency_test
+[ 55%] Built target cxx14_test_unit_cxx14_selfsuff_functional_test
+[ 56%] Built target cxx14_test_unit_cxx14_selfsuff_iterator_test
+[ 56%] Built target cxx14_test_unit_cxx14_selfsuff_memory_test
+[ 56%] Built target cxx14_test_unit_cxx14_selfsuff_move_test
+[ 56%] Linking CXX executable cxx14_test_unit_cxx14_selfsuff_error_test
+[ 56%] Built target cxx14_test_unit_cxx14_selfsuff_smart_ptr_test
+[ 57%] Built target cxx14_test_unit_cxx14_selfsuff_tuple_test
+[ 57%] Built target cxx14_test_unit_cxx14_selfsuff_error_test
+[ 57%] Built target cxx14_test_unit_cxx14_selfsuff_type_traits_test
+[ 57%] Built target cxx14_test_unit_cxx14_selfsuff_typeindex_test
+[ 58%] Built target cxx14_test_unit_cxx14_selfsuff_utility_test
+[ 58%] Built target cxx14_test_unit_cxx14_selfsuff_variadic_test
+[ 58%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_export_test.dir/unit/cxx14/umbrella_export_test.cpp.o
+[ 58%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test.dir/unit/cxx14/umbrella_macro_host_preserve_test.cpp.o
+[ 58%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test
+[ 58%] Built target cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test
+[ 59%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_macro_sentinel_test.dir/unit/cxx14/umbrella_macro_sentinel_test.cpp.o
+[ 59%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_export_test
+[ 59%] Built target cxx14_test_unit_cxx14_umbrella_export_test
+[ 59%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_minmax_macro_test.dir/unit/cxx14/umbrella_minmax_macro_test.cpp.o
+[ 59%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_macro_sentinel_test
+[ 59%] Built target cxx14_test_unit_cxx14_umbrella_macro_sentinel_test
+[ 59%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_oracle_test.dir/unit/cxx14/umbrella_oracle_test.cpp.o
+[ 59%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_minmax_macro_test
+[ 59%] Built target cxx14_test_unit_cxx14_umbrella_minmax_macro_test
+[ 59%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_order_canonical_test.dir/unit/cxx14/umbrella_order_canonical_test.cpp.o
+[ 59%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_oracle_test
+[ 59%] Built target cxx14_test_unit_cxx14_umbrella_oracle_test
+[ 59%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_order_reverse_test.dir/unit/cxx14/umbrella_order_reverse_test.cpp.o
+[ 60%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_order_canonical_test
+[ 60%] Built target cxx14_test_unit_cxx14_umbrella_order_canonical_test
+[ 60%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_order_umbrella_test.dir/unit/cxx14/umbrella_order_umbrella_test.cpp.o
+[ 60%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_order_reverse_test
+[ 60%] Built target cxx14_test_unit_cxx14_umbrella_order_reverse_test
+[ 60%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_umbrella_version_test.dir/unit/cxx14/umbrella_version_test.cpp.o
+[ 60%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_order_umbrella_test
+[ 60%] Linking CXX executable cxx14_test_unit_cxx14_umbrella_version_test
+[ 60%] Built target cxx14_test_unit_cxx14_umbrella_order_umbrella_test
+[ 61%] Building CXX object tests/CMakeFiles/cxx14_test_unit_cxx14_version_macros_test.dir/unit/cxx14/version_macros_test.cpp.o
+[ 61%] Built target cxx14_test_unit_cxx14_umbrella_version_test
+[ 61%] Building CXX object tests/CMakeFiles/cxx14_test_unit_error_error_exception_ptr_test.dir/unit/error/error_exception_ptr_test.cpp.o
+[ 61%] Linking CXX executable cxx14_test_unit_cxx14_version_macros_test
+[ 61%] Built target cxx14_test_unit_cxx14_version_macros_test
+[ 61%] Building CXX object tests/CMakeFiles/cxx14_test_unit_error_error_nested_test.dir/unit/error/error_nested_test.cpp.o
+[ 61%] Linking CXX executable cxx14_test_unit_error_error_exception_ptr_test
+[ 61%] Built target cxx14_test_unit_error_error_exception_ptr_test
+[ 61%] Building CXX object tests/CMakeFiles/cxx14_test_unit_error_error_smoke_test.dir/unit/error/error_smoke_test.cpp.o
+[ 62%] Linking CXX executable cxx14_test_unit_error_error_smoke_test
+[ 62%] Linking CXX executable cxx14_test_unit_error_error_nested_test
+[ 62%] Built target cxx14_test_unit_error_error_smoke_test
+[ 62%] Building CXX object tests/CMakeFiles/cxx14_test_unit_error_error_system_error_test.dir/unit/error/error_system_error_test.cpp.o
+[ 62%] Built target cxx14_test_unit_error_error_nested_test
+[ 62%] Building CXX object tests/CMakeFiles/cxx14_test_unit_functional_bind_const_object_test.dir/unit/functional/bind_const_object_test.cpp.o
+[ 62%] Linking CXX executable cxx14_test_unit_functional_bind_const_object_test
+[ 62%] Built target cxx14_test_unit_functional_bind_const_object_test
+[ 62%] Built target cxx14_test_unit_functional_bind_moveonly_test
+[ 62%] Linking CXX executable cxx14_test_unit_error_error_system_error_test
+[ 63%] Built target cxx14_test_unit_functional_bind_tag_arity_test
+[ 63%] Built target cxx14_test_unit_functional_function_construct_decay_test
+[ 63%] Built target cxx14_test_unit_error_error_system_error_test
+[ 63%] Building CXX object tests/CMakeFiles/cxx14_test_unit_functional_function_pmf_sfinae_test.dir/unit/functional/function_pmf_sfinae_test.cpp.o
+[ 64%] Built target cxx14_test_unit_functional_functional_bind_oracle_test
+[ 64%] Built target cxx14_test_unit_functional_functional_bind_test
+[ 64%] Built target cxx14_test_unit_functional_functional_bugfix_regression_test
+[ 64%] Built target cxx14_test_unit_functional_functional_coverage_instantiations_test
+[ 65%] Built target cxx14_test_unit_functional_functional_function_objects_test
+[ 65%] Built target cxx14_test_unit_functional_functional_function_oracle_test
+[ 65%] Built target cxx14_test_unit_functional_functional_function_test
+[ 66%] Built target cxx14_test_unit_functional_functional_invoke_oracle_test
+[ 66%] Built target cxx14_test_unit_functional_functional_invoke_test
+[ 66%] Built target cxx14_test_unit_functional_functional_mem_fn_test
+[ 66%] Built target cxx14_test_unit_functional_functional_reference_wrapper_test
+[ 67%] Built target cxx14_test_unit_functional_functional_result_of_test
+[ 67%] Built target cxx14_test_unit_functional_invoke_volatile_pmd_test
+[ 67%] Linking CXX executable cxx14_test_unit_functional_function_pmf_sfinae_test
+[ 67%] Building CXX object tests/CMakeFiles/cxx14_test_unit_functional_result_of_pmd_test.dir/unit/functional/result_of_pmd_test.cpp.o
+[ 67%] Built target cxx14_test_unit_functional_function_pmf_sfinae_test
+[ 68%] Built target cxx14_test_unit_iterator_distance_advance_test
+[ 68%] Built target cxx14_test_unit_iterator_insert_iterators_test
+[ 68%] Built target cxx14_test_unit_iterator_interop_test
+[ 68%] Built target cxx14_test_unit_iterator_iterator_diff_test
+[ 69%] Built target cxx14_test_unit_iterator_move_iterator_test
+[ 69%] Built target cxx14_test_unit_iterator_ostreambuf_iterator_copy_bulk_test
+[ 69%] Built target cxx14_test_unit_iterator_range_access_test
+[ 70%] Built target cxx14_test_unit_iterator_reverse_iterator_test
+[ 70%] Built target cxx14_test_unit_iterator_smoke_test
+[ 70%] Linking CXX executable cxx14_test_unit_functional_result_of_pmd_test
+[ 70%] Built target cxx14_test_unit_iterator_stream_iterators_test
+[ 70%] Built target cxx14_test_unit_iterator_traits_test
+[ 70%] Built target cxx14_test_unit_functional_result_of_pmd_test
+[ 71%] Built target cxx14_test_unit_memory_memory_addressof_test
+[ 71%] Built target cxx14_test_unit_memory_memory_align_test
+[ 71%] Built target cxx14_test_unit_memory_memory_alloc_traits_oracle_test
+[ 72%] Built target cxx14_test_unit_memory_memory_allocator_test
+[ 72%] Built target cxx14_test_unit_memory_memory_allocator_traits_test
+[ 72%] Built target cxx14_test_unit_memory_memory_misc_oracle_test
+[ 72%] Built target cxx14_test_unit_memory_memory_pointer_traits_test
+[ 73%] Built target cxx14_test_unit_memory_memory_smoke_test
+[ 73%] Built target cxx14_test_unit_memory_memory_uninitialized_test
+[ 73%] Built target cxx14_test_unit_memory_memory_uses_allocator_test
+[ 74%] Built target cxx14_test_unit_memory_pointer_safety_test
+[ 74%] Built target cxx14_test_unit_move_exception_default_protocol_test
+[ 74%] Built target cxx14_test_unit_move_exception_safety_test
+[ 74%] Built target cxx14_test_unit_move_exchange_forward_test
+[ 75%] Built target cxx14_test_unit_move_move_diff_test
+[ 75%] Built target cxx14_test_unit_move_move_entries_test
+[ 75%] Built target cxx14_test_unit_move_move_if_noexcept_test
+[ 76%] Built target cxx14_test_unit_move_rvalue_test
+[ 76%] Built target cxx14_test_unit_move_smoke_test
+[ 76%] Built target cxx14_test_unit_move_swap_test
+[ 76%] Built target cxx14_test_unit_move_tag_ctor_probe_test
+[ 77%] Built target cxx14_test_unit_move_tag_test
+[ 77%] Built target cxx14_test_unit_smart_ptr_shared_ptr_allocator_construct_destroy_test
+[ 77%] Built target cxx14_test_unit_smart_ptr_shared_ptr_atomic_lockfree_test
+[ 78%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_align_test
+[ 78%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_array_delete_test
+[ 78%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_makeshared_implicit_conv_test
+[ 78%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_mi_compare_test
+[ 79%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_nullptr_deleter_test
+[ 79%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_ref_deleter_test
+[ 79%] Built target cxx14_test_unit_smart_ptr_shared_ptr_bug_void_raw_test
+[ 80%] Built target cxx14_test_unit_smart_ptr_shared_ptr_oracle_test
+[ 80%] Built target cxx14_test_unit_smart_ptr_shared_ptr_platform_abstraction_test
+[ 80%] Built target cxx14_test_unit_smart_ptr_shared_ptr_test
+[ 80%] Built target cxx14_test_unit_smart_ptr_smart_ptr_concurrent_paths_test
+[ 81%] Built target cxx14_test_unit_smart_ptr_smart_ptr_coverage_instantiations_test
+[ 81%] Built target cxx14_test_unit_smart_ptr_smart_ptr_exception_paths_test
+[ 81%] Built target cxx14_test_unit_smart_ptr_unique_ptr_bug_exception_safety_test
+[ 82%] Built target cxx14_test_unit_smart_ptr_unique_ptr_bug_fancy_pointer_test
+[ 82%] Built target cxx14_test_unit_smart_ptr_unique_ptr_bug_gcc_adapted_test
+[ 82%] Built target cxx14_test_unit_smart_ptr_unique_ptr_layout_boundary_test
+[ 82%] Built target cxx14_test_unit_smart_ptr_unique_ptr_oracle_test
+[ 83%] Built target cxx14_test_unit_smart_ptr_unique_ptr_test
+[ 83%] Building CXX object tests/CMakeFiles/cxx14_test_unit_smart_ptr_variadic_bug_smart_ptr_test.dir/unit/smart_ptr/variadic_bug_smart_ptr_test.cpp.o
+[ 83%] Built target cxx14_test_unit_smart_ptr_weak_ptr_oracle_test
+[ 84%] Built target cxx14_test_unit_tuple_tuple_bug_nested_ref_swap_test
+[ 84%] Built target cxx14_test_unit_tuple_tuple_cat_test
+[ 84%] Built target cxx14_test_unit_tuple_tuple_construct_test
+[ 84%] Built target cxx14_test_unit_tuple_tuple_core_oracle_test
+[ 85%] Built target cxx14_test_unit_tuple_tuple_get_traits_test
+[ 85%] Built target cxx14_test_unit_tuple_tuple_layout_test
+[ 85%] Built target cxx14_test_unit_tuple_tuple_make_tie_test
+[ 86%] Built target cxx14_test_unit_tuple_tuple_misc_oracle_test
+[ 86%] Built target cxx14_test_unit_tuple_tuple_move_semantics_test
+[ 86%] Built target cxx14_test_unit_tuple_tuple_smoke_test
+[ 86%] Built target cxx14_test_unit_tuple_tuple_swap_compare_test
+[ 87%] Built target cxx14_test_unit_type_traits_classic_config_test
+[ 87%] Linking CXX executable cxx14_test_unit_smart_ptr_variadic_bug_smart_ptr_test
+[ 87%] Built target cxx14_test_unit_type_traits_construct_test
+[ 87%] Built target cxx14_test_unit_type_traits_core_test
+[ 87%] Built target cxx14_test_unit_smart_ptr_variadic_bug_smart_ptr_test
+[ 88%] Built target cxx14_test_unit_type_traits_default_construct_test
+[ 88%] Built target cxx14_test_unit_type_traits_fallback_backend_test
+[ 88%] Built target cxx14_test_unit_type_traits_function_size_probe_test
+[ 89%] Built target cxx14_test_unit_type_traits_oracle_contract_test
+[ 89%] Built target cxx14_test_unit_type_traits_is_convertible_access_test
+[ 89%] Built target cxx14_test_unit_type_traits_round5_traits_test
+[ 89%] Built target cxx14_test_unit_type_traits_transform_test
+[ 90%] Built target cxx14_test_unit_type_traits_unary_test
+[ 90%] Built target cxx14_test_unit_typeindex_typeindex_cross_tu_test
+[ 90%] Built target cxx14_test_unit_typeindex_typeindex_test
+[ 90%] Built target cxx14_test_unit_typeindex_typeindex_oracle_test
+[ 91%] Built target cxx14_test_unit_utility_exchange_test
+[ 91%] Built target cxx14_test_unit_utility_get_test
+[ 91%] Built target cxx14_test_unit_utility_index_sequence_large_test
+[ 92%] Built target cxx14_test_unit_utility_index_sequence_test
+[ 92%] Built target cxx14_test_unit_utility_make_pair_test
+[ 92%] Built target cxx14_test_unit_utility_pair_tag_test
+[ 92%] Built target cxx14_test_unit_utility_pair_test
+[ 93%] Built target cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test
+[ 93%] Built target cxx14_test_unit_variadic_variadic_construct_test
+[ 93%] Built target cxx14_test_unit_variadic_variadic_forward_test
+[ 94%] Built target cxx14_test_unit_variadic_variadic_macro_test
+[ 94%] Built target cxx14_test_unit_variadic_variadic_oracle_test
+[ 94%] Built target cxx14_test_unit_variadic_variadic_typelist_test
+[ 94%] Building CXX object tests/CMakeFiles/cxx14_test_unit_variadic_variadic_tag_test.dir/unit/variadic/variadic_tag_test.cpp.o
+[ 94%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_bitset_algo_test.dir/integration/phase2/bitset_algo_test.cpp.o
+[ 94%] Linking CXX executable cxx14_test_unit_variadic_variadic_tag_test
+[ 94%] Built target cxx14_test_unit_variadic_variadic_tag_test
+[ 94%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_chrono_algo_test.dir/integration/phase2/chrono_algo_test.cpp.o
+[ 94%] Linking CXX executable cxx14_test_integration_phase2_bitset_algo_test
+[ 94%] Built target cxx14_test_integration_phase2_bitset_algo_test
+[ 94%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_concurrency_atomic_test.dir/integration/phase2/concurrency_atomic_test.cpp.o
+[ 94%] Linking CXX executable cxx14_test_integration_phase2_chrono_algo_test
+[ 94%] Built target cxx14_test_integration_phase2_chrono_algo_test
+[ 95%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_containers_smart_ptr_test.dir/integration/phase2/containers_smart_ptr_test.cpp.o
+[ 95%] Linking CXX executable cxx14_test_integration_phase2_concurrency_atomic_test
+[ 95%] Built target cxx14_test_integration_phase2_concurrency_atomic_test
+[ 95%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_error_exception_flow_test.dir/integration/phase2/error_exception_flow_test.cpp.o
+[ 95%] Linking CXX executable cxx14_test_integration_phase2_containers_smart_ptr_test
+[ 95%] Linking CXX executable cxx14_test_integration_phase2_error_exception_flow_test
+[ 95%] Built target cxx14_test_integration_phase2_containers_smart_ptr_test
+[ 95%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_functional_algo_pipeline_test.dir/integration/phase2/functional_algo_pipeline_test.cpp.o
+[ 95%] Built target cxx14_test_integration_phase2_error_exception_flow_test
+[ 95%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_integration_smoke_test.dir/integration/phase2/integration_smoke_test.cpp.o
+[ 96%] Linking CXX executable cxx14_test_integration_phase2_integration_smoke_test
+[ 96%] Built target cxx14_test_integration_phase2_integration_smoke_test
+[ 96%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_move_semantics_chain_test.dir/integration/phase2/move_semantics_chain_test.cpp.o
+[ 96%] Linking CXX executable cxx14_test_integration_phase2_functional_algo_pipeline_test
+[ 96%] Built target cxx14_test_integration_phase2_functional_algo_pipeline_test
+[ 96%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_traits_utility_infra_test.dir/integration/phase2/traits_utility_infra_test.cpp.o
+[ 96%] Linking CXX executable cxx14_test_integration_phase2_move_semantics_chain_test
+[ 96%] Built target cxx14_test_integration_phase2_move_semantics_chain_test
+[ 96%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_tuple_container_algo_test.dir/integration/phase2/tuple_container_algo_test.cpp.o
+[ 96%] Linking CXX executable cxx14_test_integration_phase2_traits_utility_infra_test
+[ 96%] Built target cxx14_test_integration_phase2_traits_utility_infra_test
+[ 97%] Building CXX object tests/CMakeFiles/cxx14_test_integration_phase2_typeindex_registry_test.dir/integration/phase2/typeindex_registry_test.cpp.o
+[ 97%] Linking CXX executable cxx14_test_integration_phase2_tuple_container_algo_test
+[ 97%] Built target cxx14_test_integration_phase2_tuple_container_algo_test
+[ 97%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_core_headers_smoke_test.dir/integration/composite/core_headers_smoke_test.cpp.o
+[ 97%] Linking CXX executable cxx14_test_integration_phase2_typeindex_registry_test
+[ 97%] Built target cxx14_test_integration_phase2_typeindex_registry_test
+[ 97%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_diamond_resource_test.dir/integration/composite/diamond_resource_test.cpp.o
+[ 97%] Linking CXX executable cxx14_test_integration_composite_core_headers_smoke_test
+[ 97%] Built target cxx14_test_integration_composite_core_headers_smoke_test
+[ 97%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_platform_test.dir/integration/composite/platform_test.cpp.o
+[ 97%] Linking CXX executable cxx14_test_integration_composite_platform_test
+[ 97%] Built target cxx14_test_integration_composite_platform_test
+[ 98%] Built target cxx14_test_integration_composite_shared_atomic_stress_test
+[ 98%] Linking CXX executable cxx14_test_integration_composite_diamond_resource_test
+[ 98%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_smoke_test.dir/integration/composite/smoke_test.cpp.o
+[ 98%] Built target cxx14_test_integration_composite_diamond_resource_test
+[ 98%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_std_interop_after_test.dir/integration/composite/std_interop_after_test.cpp.o
+[ 98%] Linking CXX executable cxx14_test_integration_composite_std_interop_after_test
+[ 98%] Linking CXX executable cxx14_test_integration_composite_smoke_test
+[ 98%] Built target cxx14_test_integration_composite_std_interop_after_test
+[ 98%] Building CXX object tests/CMakeFiles/cxx14_test_integration_composite_std_interop_test.dir/integration/composite/std_interop_test.cpp.o
+[ 98%] Built target cxx14_test_integration_composite_smoke_test
+[100%] Linking CXX executable cxx14_test_integration_composite_std_interop_test
+[100%] Built target cxx14_test_integration_composite_std_interop_test

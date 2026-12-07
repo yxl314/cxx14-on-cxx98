@@ -70,8 +70,8 @@
 | 35 | `clear()` | A | [vector.modifiers] 23.3.6.5 | 析构全部，容量不变 | — | 不抛 | O(n) | `sequence_vector_test.cpp:modifiers` | `[x]` |
 | 36 | `insert(const_iterator pos, const T&)` | A | [vector.modifiers] 23.3.6.5 | 插入拷贝 | pos 末尾/中间/扩容三路 | 强（单元素） | 均摊 O(1)（末尾）/O(n)（中间） | `sequence_vector_test.cpp`、`sequence_vector_insert_test.cpp` | `[x]` |
 | 37 | `insert(const_iterator pos, cxx14::tag<T>)` | B | [vector.modifiers]（C++11 右值重载的 C++98 载体） | 用 tag 移动构造插入 | 与 `insert(pos, const T&)` / `insert(pos, n, v)` 不二义（历史 CONTAINER-001） | 强 | 同上 | `sequence_vector_extra_test.cpp:insert_tag_disambiguation`、`sequence_coverage_fill_test.cpp` | `[x]` |
-| 38 | `insert(const_iterator pos, size_type n, const T&)` | A | [vector.modifiers] 23.3.6.5 | 插入 n 个副本；`n==0` no-op | elems_after>n / <=n 两侧；扩容路径 | 强（n>1 时基本~强） | O(n+距离) | `sequence_vector_extra_test.cpp:insert_fill_and_range`、`sequence_coverage_fill_test.cpp` | `[x]` |
-| 39 | `insert(const_iterator pos, InputIt first, InputIt last)` | A | [vector.modifiers] 23.3.6.5 | 区间插入；空区间 no-op | input/forward 分派 | 强 | O(n+区间长) | 同上 | `[x]` |
+| 38 | `insert(const_iterator pos, size_type n, const T&)` | A | [vector.modifiers] 23.3.6.5 | 插入 n 个副本；`n==0` no-op；**返回指向首个插入元素的 iterator**（C++11 起语义；F-01/task-25 修复前返回 void） | elems_after>n / <=n 两侧；扩容路径；`n==0` 返回原 pos | 强（n>1 时基本~强） | O(n+距离) | `sequence_vector_extra_test.cpp:insert_fill_and_range`、`sequence_coverage_fill_test.cpp`、`sequence_vector_insert_return_test.cpp:FillMiddle`、`:FillReallocationPath`、`:RangeWithBidirectionalIterator` | `[x]` |
+| 39 | `insert(const_iterator pos, InputIt first, InputIt last)` | A | [vector.modifiers] 23.3.6.5 | 区间插入；空区间 no-op；**返回指向首个插入元素的 iterator（空区间返回 pos）**（C++11 起语义；F-01/task-25 修复前返回 void） | input/forward 分派 | 强 | O(n+区间长) | `sequence_vector_extra_test.cpp:insert_fill_and_range`、`sequence_vector_insert_return_test.cpp:RangeWithPointers`、`:RangeEmptyReturnsPosition` | `[x]` |
 | 40 | `emplace(const_iterator pos, Args&&...)` 0~8 元 | B | [vector.modifiers]（C++11 变参 → 0~8 元定长） | 原位构造，返回新元素迭代器 | **上限 8 实参**（兼容说明 §3/§4）；9 元编译失败（负向） | 强 | 同上 | `sequence_vector_extra_test.cpp:emplace_arity_matrix`、`sequence_coverage_fill_test.cpp`、负向 `neg_sequence_vector_emplace_back_9_args.cpp` | `[x]` |
 | 41 | `erase(const_iterator pos)` / `erase(first, last)` | A | [vector.modifiers] 23.3.6.5 | 单点/区间删除 | 移动赋值搬移（move-only 中间位置可用，历史 CONTAINER-004） | 基本 | O(n) | `sequence_vector_test.cpp:modifiers`、`sequence_vector_extra_test.cpp:insert_erase_middle_move_only` | `[x]` |
 | 42 | `push_back(const T&)` / `push_back(cxx14::tag<T>)` | A/B | [vector.modifiers] | 尾部追加（拷贝 / tag 移动） | tag 版为 C++11 右值 push_back 的 C++98 载体 | 强（单元素） | 均摊 O(1) | `sequence_vector_test.cpp`、`sequence_vector_extra_test.cpp:push_back_amortized_constant` | `[x]` |
@@ -188,6 +188,7 @@
 | 123 | `forward_list::splice_after(pos, other, before_first, before_last)`，且 `before_first == before_last == other.before_begin()`（"空区间"的最左形态） | B（继承边界） | `_M_splice_after` 的终止条件 `while (__end && __end->_M_next != __last._M_node)` 在 `__last==before_begin` 时永远无法命中（`__end` 只会向 0 走），退化为 `_M_transfer_after(__b, 0)`：把 **other 整条链表**挂到 pos 后，并让原链表节点不可达（**ASan/LSan 32B、valgrind 32B definitely lost**）；C++14 [forwardlist.ops] 语义上该区间为空 → 应 no-op。 | **与 `std::forward_list`（GCC 15）实测逐字节相同**：同一复现 `x=2 y=0` 且同样 32B 泄漏（`fl_splice_std.cpp`，git 历史归档）→ 上游继承边界，**本库不修**（非本库引入；修复需改实现并偏离上游行为）。 | `sequence_edge_branches_test.cpp:forward_list_boundary_paths` 只覆盖**合法空区间** `(before_begin, begin)`（两侧均 no-op，强断言 x/y 长度都不变）；继承边界形态以本表 + 报告记录，不写入会泄漏的回归用例。 |
 | 124 | `deque::shrink_to_fit()`（move-only 元素） | B（文档化降级） | 实现用「临时 vector 逐元素 move_if_noexcept + swap」复刻 GCC 的 `__shrink_to_fit_aux`；元素搬运走**拷贝**语义（`deque.hpp` 文件头约定），因此 move-only 元素调用 `shrink_to_fit()` 硬编译失败；std C++14 该场景合法（MoveInsertable）。 | 与 `std::deque` 对照：`std` 可编译；本库为文档化 B 边界（非缺陷，`x_mo_matrix_compile.cpp -DMO2_DEQ_SHRINK` 锁定）。 | `sequence_deque_extra_test.cpp:misc_standard_surface`（拷贝语义版本）；B 边界以矩阵探针 `probe/round3/container/x_mo_matrix_compile.cpp` 记录，不写 move-only 回归用例。 |
 
+| 125 | `max_size()`（全部容器；底层 `new_allocator::max_size`） | B（继承基线口径） | 本库 `allocator::max_size()` 返回 `size_t(-1)/sizeof(_Tp)`（**与 GCC 6.4 `ext/new_allocator.h` 原文一致**，移植保真）；现行 libstdc++ 在容器层按 `PTRDIFF_MAX` 收窄。实测：64 位 `cxx14::vector<int>::max_size()=4611686018427387903` vs `std::vector<int>=2305843009213693951`；32 位 `1073741823` vs `536870911`（前者超过 `difference_type` 可表示上限）；`unordered_map` 口径同为 `SIZE_MAX/sizeof`（4× std）。 | 与 GCC 6.4 基线一致、与 GCC 15 不同；属「忠实移植基线」的继承口径，**本库不修**（改回 `PTRDIFF_MAX` 会偏离改造基底）。风险仅在「`reserve(max_size())` 级真实分配」时可致 iterator 差值溢出（实际触发需先成功分配 >2GB/32 位 >8GB，概率极低）。 | 探针 `_hunt/container/probe/probe_extremes.cpp`（输出存档于 `_hunt/container-findings.md` §2 B-01）；不写会真实分配巨量内存的回归用例，按边界登记。 |
 ## 2. oracle 双标准差分清单
 
 | 组 | 被测契约 | 用例表 | 参考侧 | 被测侧 TU | 已知差异清单 |
@@ -331,7 +332,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build \
 ## 6. 完成核对清单
 
 - [x] 公开头文件逐个列尽（5 个序列头；`container.hpp` 聚合头由 cxx14 模块契约负责）
-- [x] A 类等价验证；B 类边界（tag 移动 / emplace≤8 元 / 跨 std 边界 / 数组聚合初始化）已登记并测试；C/D 类负向用例
+- [x] A 类等价验证；B 类边界（tag 移动 / emplace≤8 元 / 跨 std 边界 / 数组聚合初始化 / max_size 基线口径 #125）已登记并测试；C/D 类负向用例
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include，purity gate PASS）
 - [x] oracle 双标准差分 1 组（36 用例，无已知差异）
 - [x] `tests/negative/container/` 覆盖 C/D 类与禁止用法（10 例，NEG-EXPECT 措辞无关，10/10 PASS）

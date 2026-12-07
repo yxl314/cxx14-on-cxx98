@@ -1,0 +1,16 @@
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\bitset\oracle\bitset_oracle_cases.hpp(59): warning C4267: “初始化”: 从“size_t”转换到“unsigned long”，可能丢失数据
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\bitset\oracle\bitset_oracle_cases.hpp(271): warning C4834: 放弃具有 [[nodiscard]] 属性的函数的返回值
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\bitset\oracle\bitset_oracle_cases.hpp(380) : warning C4702: 无法访问的代码
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\error\oracle\error_exception_ptr_stdref.cpp(86) : warning C4702: 无法访问的代码
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\error\oracle\error_exception_ptr_stdref.cpp(29) : warning C4702: 无法访问的代码
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\error\oracle\error_exception_ptr_stdref.cpp(42) : warning C4702: 无法访问的代码
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\memory\oracle\memory_misc_cases.hpp(48): warning C4324: “MemAlignBuffer”: 由于对齐说明符，结构被填充
+D:\Program Files\Microsoft Visual Studio\VC\Tools\MSVC\14.51.36231\include\utility(277): warning C4244: “初始化”: 从“_Ty”转换到“_Ty2”，可能丢失数据
+D:\Program Files\Microsoft Visual Studio\VC\Tools\MSVC\14.51.36231\include\utility(277): warning C4244: “初始化”: 从“_Ty”转换到“_Ty1”，可能丢失数据
+C:\Users\wpx\cxx14-matrix\win11-fix2\tests\unit\functional\functional_bugfix_regression_test.cpp(280): warning C4551: 缺少参数列表的函数调用
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/move/move.hpp(239): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/detail/smart_ptr/unwrap_ref.hpp(86): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/detail/smart_ptr/unwrap_ref.hpp(87): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/detail/container/allocator.hpp(938): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/functional/bind.hpp(148): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略
+C:\Users\wpx\cxx14-matrix\win11-fix2\include\cxx14/functional/bind.hpp(149): warning C4180: 应用到函数类型的限定符没有意义；已将其忽略

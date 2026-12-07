@@ -43,16 +43,24 @@ struct IdAlloc
   explicit IdAlloc(int __i) : id(__i) { }
   template <typename _U> IdAlloc(const IdAlloc<_U, POCMA>& __o) : id(__o.id) { }
 
+  // 头部不仅存 id，还负责把返回指针抬到最大对齐（原实现 +sizeof(int)=4 偏移
+  // 对 int*/pair 等 8 字节对齐类型是未对齐指针，UBSan 报 misaligned store；
+  // 这是测试分配器自身缺陷，非容器库问题）。
+  union _Header
+  {
+    int id;
+    long double align;
+  };
   _Tp* allocate(std::size_t __n)
   {
-    char* __p = static_cast<char*>(::operator new(__n * sizeof(_Tp) + sizeof(int)));
-    *reinterpret_cast<int*>(__p) = id;
-    return reinterpret_cast<_Tp*>(__p + sizeof(int));
+    char* __p = static_cast<char*>(::operator new(__n * sizeof(_Tp) + sizeof(_Header)));
+    reinterpret_cast<_Header*>(__p)->id = id;
+    return reinterpret_cast<_Tp*>(__p + sizeof(_Header));
   }
   void deallocate(_Tp* __p, std::size_t)
   {
-    char* __b = reinterpret_cast<char*>(__p) - sizeof(int);
-    if (*reinterpret_cast<int*>(__b) != id) ++g_mismatch;
+    char* __b = reinterpret_cast<char*>(__p) - sizeof(_Header);
+    if (reinterpret_cast<_Header*>(__b)->id != id) ++g_mismatch;
     ::operator delete(__b);
   }
   std::size_t max_size() const { return (std::size_t)-1 / sizeof(_Tp); }

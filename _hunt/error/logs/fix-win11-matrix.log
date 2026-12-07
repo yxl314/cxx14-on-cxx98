@@ -1,0 +1,2 @@
+[matrix-win] win11-fix2: config=Release arch=x64 dst=C:\Users\wpx\cxx14-matrix\win11-fix2
+RESULT win11-fix2 rc=1 config=Release arch=x64 warns=16 97% tests passed, 9 tests failed out of 330

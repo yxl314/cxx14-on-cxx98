@@ -1,0 +1,10 @@
+=== ubuntu16 ===
+SNAP_OK
+ubuntu16 rc=0
+100% tests passed, 0 tests failed out of 4
+0
+=== centos6 ===
+SNAP_OK
+centos6 rc=2
+grep: ctest.log: No such file or directory
+0

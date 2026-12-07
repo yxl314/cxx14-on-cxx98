@@ -1,0 +1,43 @@
+=== 快速重跑 centos6 / macos / win11 ===
+PASS [centos6-gcc447-cxx98-O2-64/g++/c++98/O2/64/errc98]
+    [hunt_exception_ptr] checks=358 fail=0 std_oracle=off
+    [hunt_error_code_cxx98] checks=58 fail=0 (no-std-oracle)
+PASS [centos6-gcc447-cxx98-O2-32/g++/c++98/O2/32/errc98]
+    [hunt_exception_ptr] checks=358 fail=0 std_oracle=off
+    [hunt_error_code_cxx98] checks=58 fail=0 (no-std-oracle)
+PASS [centos6-clang34-cxx98-O2-64/clang++/c++98/O2/64/errc98]
+    [hunt_exception_ptr] checks=358 fail=0 std_oracle=off
+    [hunt_error_code_cxx98] checks=58 fail=0 (no-std-oracle)
+FAIL [macos-appleclang-O2-64/clang++/c++11/O2/64/errdiff] rc=1
+    Undefined symbols for architecture x86_64:
+      "___cxa_rethrow_primary_exception", referenced from:
+          cxx14::detail::platform::exception_ptr_ops_abi_forward::rethrow(void const*) in hunt_exception_ptr-6362f8.o
+    ld: symbol(s) not found for architecture x86_64
+    clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+FAIL [macos-appleclang-O2-32/clang++/c++11/O2/32/errdiff] rc=1
+      "_strlen", referenced from:
+          std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>::basic_string[abi:ne190102]<0>(char const*) in hunt_exception_ptr-8e12ec.o
+          bool std::__1::operator==[abi:ne190102]<char, std::__1::char_traits<char>, std::__1::allocator<char>>(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>> const&, char const*) in hunt_exception_ptr-8e12ec.o
+    ld: symbol(s) not found for architecture i386
+    clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+FAIL [win11-msvc-x64-cxx14/cl//utf-8 /std:c++14 /O2] rc=1
+    hunt_exception_ptr.cpp
+    _hunt\\error\\hunt_exception_ptr.cpp(599): fatal error C1083: 无法打开包括文件: “pthread.h”: No such file or directory
+FAIL [win11-msvc-x64-cxx14-run/cl/run] rc=1
+FAIL [win11-msvc-x64-cxx17/cl//utf-8 /std:c++17 /O2] rc=1
+    hunt_exception_ptr.cpp
+    _hunt\\error\\hunt_exception_ptr.cpp(599): fatal error C1083: 无法打开包括文件: “pthread.h”: No such file or directory
+FAIL [win11-msvc-x64-cxx17-run/cl/run] rc=1
+PASS [win11-msvc-x64-cxx14-ec/cl//utf-8 /std:c++14 /O2]
+FAIL [win11-msvc-x64-cxx14-ec-run/cl/run] rc=1
+PASS [win11-msvc-x64-cxx14-en/cl//utf-8 /std:c++14 /O2]
+PASS [win11-msvc-x64-cxx14-en-run/cl/run]
+    ERRC too_many_symbolic_link_levels value=114
+    ERRC wrong_protocol_type value=136
+FAIL [win11-msvc-Win32-cxx14/cl//utf-8 /std:c++14 /O2] rc=1
+    hunt_exception_ptr.cpp
+    _hunt\\error\\hunt_exception_ptr.cpp(599): fatal error C1083: 无法打开包括文件: “pthread.h”: No such file or directory
+FAIL [win11-msvc-Win32-cxx14-run/cl/run] rc=1
+
+=== 汇总：PASS 6 / FAIL 9 / INFRA 0 ===
+FAILED: macos-appleclang-O2-64/clang++/c++11/O2/64/errdiff rc=1 macos-appleclang-O2-32/clang++/c++11/O2/32/errdiff rc=1 win11-msvc-x64-cxx14/cl//utf-8 /std:c++14 /O2 rc=1 win11-msvc-x64-cxx14-run/cl/run rc=1 win11-msvc-x64-cxx17/cl//utf-8 /std:c++17 /O2 rc=1 win11-msvc-x64-cxx17-run/cl/run rc=1 win11-msvc-x64-cxx14-ec-run/cl/run rc=1 win11-msvc-Win32-cxx14/cl//utf-8 /std:c++14 /O2 rc=1 win11-msvc-Win32-cxx14-run/cl/run rc=1
