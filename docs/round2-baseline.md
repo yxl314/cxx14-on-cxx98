@@ -43,11 +43,15 @@
 
 | 机器 | 组数 | 用例格 | FAIL | SKIP-ENV | 状态 |
 |---|---|---|---|---|---|
-| centos6 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认（证据：`M32-CENTOS6-EVIDENCE/matrix-centos6/`） |
-| centos7 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认（agent 汇报，JSON 在远端） |
-| ubuntu16 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认（agent 汇报） |
-| ubuntu26 | 16/16 | 4,400 | 1（假失败） | 0 | ⚠️ 唯一失败 `ubuntu26-gcc32-O2` 为 **/tmp tmpfs 配额**（编译期写临时文件失败），已清理并重跑，**结果未确认（网络中断）** |
-| win11 | 未收尾 | — | 0（已出组） | 32（平台排除） | ⚠️ round-3 中途网络中断，**未确认** |
+| centos6 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认 |
+| centos7 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认 |
+| ubuntu16 | 16/16 | 4,400 | **0** | **0** | ✅ 已确认 |
+| ubuntu26 | 15/16 全绿 + 1 环境失败 | 4,399 + 1 | **0（语义）** | 0 | ⚠️ `ubuntu26-gcc32-O2` 为 **/tmp tmpfs 配额**（编译期写临时文件失败，fail.log 原文 `error writing to /tmp/cc*.s: 超出磁盘配额`），**非语义失败**；清理后重跑因网络中断未取回 → **未确认** |
+| win11 | 6/24 已确认全绿 + 4 组结果未取回 + 14 组未跑 | 1,650（已确认部分） | **0（已确认部分）** | 32（平台排除，R2 确认口径） | ⚠️ round-3 中途两次网络中断：已确认 `gcc64×4 + gcc32-Debug/O1` 共 6 组 275/0/0；`gcc32-O2/O3`、`clang64-Debug/O1` 远端 JSON 存在但未取回；其余 14 组无结果证据；phase2 0/24。**未确认** |
+
+**Linux 四机汇总（R3）**：64 组中 **63 组实测 275/275 PASS、FAIL=0、SKIP=0**；1 组（`ubuntu26-gcc32-O2`）为环境性 BUILD-FAIL，待重跑。
+**win11 汇总（R3）**：已确认 6 组 **1,650/1,650 PASS、FAIL=0、SKIP=0**；4 组远端 JSON 未取回；14 组未跑；phase2 未执行——均标「未确认（网络中断）」，恢复命令见 `MATRIX-WIN11-REPORT.md` §9（`--tasks` 断点续跑 + `--phase2` + 汇总脚本，约 45–60 分钟可补齐）。
+**证据**：本地镜像 `/home/honor/桌面/code/MATRIX-LINUX-RESULTS-R3/`（64 个 JSON + `_summary/r3_group_matrix.tsv` + `r3_skip_env.tsv` 仅表头 + `r2_r3_skip_disposition.tsv` 600 行）；报告 `MATRIX-LINUX-REPORT.md` PART C。
 
 **32 位 std C++14 参考侧 SKIP-ENV 已全部消除**（原 600 条）：
 - centos6/7：本机构建 GCC 9.3.0 32 位 `libgcc`+`libstdc++` 并补入 devtoolset-9 `9/32`（`tools/cross_matrix/build_gcc9_m32.sh`）
@@ -74,6 +78,7 @@
 
 ## 7. 待补验清单（网络恢复后）
 
-1. `ubuntu26-gcc32-O2` 重跑确认 275/0/0
-2. win11 round-3：24 组 + phase2 11×24
+1. `ubuntu26-gcc32-O2` 重跑确认 275/0/0（清理 /tmp 或 `TMPDIR=$HOME/tmp`）
+2. win11 round-3：取回 4 组已完成 JSON + 补跑 14 组 + phase2 11×24（复用已同步的 `C:\cxx14-matrix\runs\round3-286` 树与工具，约 45–60 分钟）
 3. 五机矩阵汇总表补齐后，把本文档 §4 的「未确认」改为实测结论
+4. 19 个狩猎任务（task-14..32）：基线已冻结，可派发
