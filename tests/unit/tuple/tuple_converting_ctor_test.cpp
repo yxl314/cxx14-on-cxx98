@@ -20,6 +20,15 @@
 
 #include <cstddef>
 
+// MSVC 无 GNU `__typeof__`；本测试在 MSVC 上按 /std:c++14 编译（顶层
+// CMakeLists 统一追加），用 `decltype` 等价表达；GCC/Clang 的 C++98 构建
+// 保持 `__typeof__`（其余平台口径不变，零回归面）。
+#if defined(_MSC_VER)
+# define CXX14_TEST_TYPEOF(x) decltype(x)
+#else
+# define CXX14_TEST_TYPEOF(x) __typeof__(x)
+#endif
+
 namespace
 {
 
@@ -136,7 +145,7 @@ TEST(TupleMakeDecay, ReferenceWrapperUnwrapped)
   (void)sizeof(Raw);
 
   // 类型：make_tuple(ref(x)) 的元素类型必须是 int&（而非 reference_wrapper<int>）
-  EXPECT_EQ(1, (same<__typeof__(cxx14::make_tuple(cxx14::ref(x))),
+  EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple(cxx14::ref(x))),
                     cxx14::tuple<int &> >::value));
 
   cxx14::tuple<int &> t = cxx14::make_tuple(cxx14::ref(x));
@@ -148,7 +157,7 @@ TEST(TupleMakeDecay, ReferenceWrapperUnwrapped)
 TEST(TupleMakeDecay, ConstReferenceWrapperUnwrapped)
 {
   const int cx = 4;
-  EXPECT_EQ(1, (same<__typeof__(cxx14::make_tuple(cxx14::cref(cx))),
+  EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple(cxx14::cref(cx))),
                     cxx14::tuple<const int &> >::value));
   cxx14::tuple<const int &> t = cxx14::make_tuple(cxx14::cref(cx));
   EXPECT_EQ(4, cxx14::get<0>(t));
@@ -159,10 +168,10 @@ TEST(TupleMakeDecay, ValueDecayUnaffected)
 {
   // 其余 decay 规则不受 T-03 修复影响
   int x = 5;
-  EXPECT_EQ(1, (same<__typeof__(cxx14::make_tuple(x)),
+  EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple(x)),
                           cxx14::tuple<int> >::value));
-  EXPECT_EQ(1, (same<__typeof__(cxx14::make_tuple(cxx14::move(x))),
+  EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple(cxx14::move(x))),
                           cxx14::tuple<int> >::value));
-  EXPECT_EQ(1, (same<__typeof__(cxx14::make_tuple("abc")),
+  EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple("abc")),
                           cxx14::tuple<const char *> >::value));
 }

@@ -56,7 +56,8 @@ case "$REQ_CONFIG" in
 esac
 
 RESULT_TXT="$OUT/win11-$REQ_CONFIG-$ARCH.txt"
-SNAP_HEAD=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo "?")
+SNAP_REF="${CXX14_WIN_SNAP_REF:-HEAD}"
+SNAP_HEAD=$(git -C "$REPO" rev-parse --short "$SNAP_REF" 2>/dev/null || echo "?")
 echo "[matrix-win] $LABEL: config=$REQ_CONFIG arch=$ARCH dst=$DST"
 
 $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
@@ -66,7 +67,7 @@ $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
 # 用工作树 tar 会出现 partial/竞争）。远端目录清理是 best-effort：只清
 # build/（可能被其他构建短暂占用），tar 覆盖源码树；失败不阻断。
 $SSH "if exist \"$DST\" mkdir \"$DST\" >nul 2>&1 & if exist \"$DST\\build\" rd /s /q \"$DST\\build\" >nul 2>&1" >/dev/null 2>&1 || true
-if ! git -C "$REPO" archive --format=tar HEAD \
+if ! git -C "$REPO" archive --format=tar "$SNAP_REF" \
      | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
   echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 snapshot=FAIL" | tee "$RESULT_TXT"; exit 1
 fi

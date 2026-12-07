@@ -34,10 +34,21 @@
 | 22:04:28–22:08:35 | 6 次 `timeout 60 ssh 'echo OK'` | 全部 banner timeout |
 | 22:00 | `_matrix/run_matrix.sh ubuntu22 ubuntu22-gcc-O2-64 …` | 快照传输阶段 banner timeout → 该配置未能开始 |
 
+| 22:29–22:36 | `_matrix/ubuntu22_all.sh` 有界门（20 次探测） | **22:36:16 GATE=OK**（短暂窗口） |
+| 22:36–22:47 | 矩阵快照传输（gcc-Debug-64 / gcc-O2-64） | 22:47 快照传输成功（远端 `~/cxx14-matrix/ubuntu22-gcc-O2-64` 建立） |
+| 22:47–23:15 | 构建/ctest 结果汇总 + 单配置重试（900s） | 全部 banner timeout / rc=124，结果取不回 |
+| 23:15 | 最终单配置尝试（`timeout 900`） | 停在传输/构建阶段，超时 |
+
 **判定**：网络层与 sshd 认证层均正常；失败点是**主机资源耗尽时 sshd 会话/命令分叉被饿死**
 （`load avg 36 / 4 cores`，300%+ 超载）。属 **INFRA 环境不可达/极不稳定，非代码失败**；
 非 ubuntu22 平台缺陷证据（其早前 smoke 轮 `smoke-ubuntu22-v2` 为 **335/335 PASS**，见
 `_matrix/results/smoke-ubuntu22-v2.txt`；而同一时段的矩阵负载由 8 个并行队友矩阵贡献）。
+
+### 2.1 负载来源（可审计）
+
+同期该机 `~/cxx14-matrix/` 下有 11 个并行队友矩阵工作目录（`fix-u22-gcc11-O0-64`、
+`hunt-*`、`atomic-fix-*`、`util-ut-*` 等），叠加 8 个并行队友任务，4 vCPU 主机被
+占满；不是 ubuntu22 的 sshd/OS 缺陷。
 
 ## 3. 可复跑入口
 
@@ -55,8 +66,10 @@ bash _matrix/run_matrix.sh ubuntu22 ubuntu22-clang-O3-32 clang clang++ O3 32
 bash _matrix/ubuntu22_all.sh                   # 日志: _matrix/logs/ubuntu22-all.log
 ```
 
-> `_matrix/ubuntu22_all.sh` 对每个配置整体最多重试 6 次（每次先探测 ssh，失败退避 30s），
-> 避免把「sshd 被饿死」误记成配置失败；结果文件 `_matrix/results/ubuntu22-*.txt`。
+> `_matrix/ubuntu22_all.sh` 先做有界可达性门（20 次探测 ≈15 分钟；不可达则打印
+> `GATE=UNREACHABLE` 并退出 2，**INFRA-N/A 而非代码失败**），可达后按优先级顺序
+> （O2→O3→O1→Debug × gcc/clang × 64/32）逐配置执行，每个配置最多 3 次尝试；
+> 结果文件 `_matrix/results/ubuntu22-*.txt`。
 
 ## 4. 与 lead 基线的对照
 
