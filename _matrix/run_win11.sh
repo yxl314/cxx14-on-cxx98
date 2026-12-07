@@ -27,6 +27,8 @@ OUT="$REPO/_matrix/results"; LOG="$REPO/_matrix/logs"
 mkdir -p "$OUT" "$LOG"
 
 SSH="ssh -F $HOME/.ssh/config -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=20 win11"
+# 并发度：win11 实测 20 logical processors；默认 -j2 保守，可用 CXX14_WIN_JOBS 提高
+JOBS="${CXX14_WIN_JOBS:-2}"
 WIN_HOME=$($SSH "echo %USERPROFILE%" 2>/dev/null | tr -d '\r' | tail -1)
 WIN_BASE="${CXX14_WIN_BASE:-$WIN_HOME\\cxx14-matrix}"
 DST="$WIN_BASE\\$LABEL"
@@ -69,7 +71,7 @@ if [ $CFG_RC -ne 0 ]; then
 fi
 
 # ---- 3) build（-j 2 控负载）----
-$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && cmake --build build -j 2 > build.log 2>&1" > "$LOG/$LABEL.build.ssh.log" 2>&1
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && cmake --build build -j $JOBS > build.log 2>&1" > "$LOG/$LABEL.build.ssh.log" 2>&1
 BUILD_RC=$?
 $SSH "cd /d \"$DST\" && type build.log" > "$LOG/$LABEL.build.log" 2>/dev/null
 WARNS=$(grep -c "warning C" "$LOG/$LABEL.build.log" 2>/dev/null || true)
@@ -79,7 +81,7 @@ if [ $BUILD_RC -ne 0 ]; then
 fi
 
 # ---- 4) ctest 全量 ----
-$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && ctest --test-dir build -j 2 --output-on-failure --timeout 600 > ctest.log 2>&1" > "$LOG/$LABEL.ctest.ssh.log" 2>&1
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && ctest --test-dir build -j $JOBS --output-on-failure --timeout 600 > ctest.log 2>&1" > "$LOG/$LABEL.ctest.ssh.log" 2>&1
 CTEST_RC=$?
 $SSH "cd /d \"$DST\" && type ctest.log" > "$LOG/$LABEL.ctest.log" 2>/dev/null
 
