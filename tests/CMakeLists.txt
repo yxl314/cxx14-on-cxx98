@@ -240,8 +240,22 @@ function(cxx14_add_gtest_test src scope)
       # 只有“该 TU 确实引用 std 用例”时才跳过（没引用则照常注册）。
       # 兼容两种 oracle 参考侧引用：共享用例表 `*_std_cases(` 与
       # C-API 形式 `tt_<name>_std_(count|run|name|check)(`（complexity 等）。
-      file(STRINGS "${src}" _oracle_std_calls
-           REGEX "_std_cases[ \t]*\\(|_[A-Za-z0-9_]+_std_(count|run|name|check|aux_check)[ \t]*\\(")
+      # 扫描范围：被测 TU + 其 oracle 目录下的共享用例头（C-API 声明常放在
+      # `oracle/<name>_cases.hpp` 里，只扫 TU 会漏 → 悬空 extern 链接失败）。
+      set(_oracle_scan_files "${src}")
+      file(GLOB _oracle_hdrs "${_oracle_dir}/*.hpp" "${_oracle_dir}/*.h")
+      if(_oracle_hdrs)
+        list(APPEND _oracle_scan_files ${_oracle_hdrs})
+      endif()
+      set(_oracle_std_calls "")
+      foreach(_oracle_scan_file ${_oracle_scan_files})
+        file(STRINGS "${_oracle_scan_file}" _oracle_calls
+             REGEX "_std_cases[ \t]*\\(|_std_[A-Za-z0-9_]+[ \t]*\\(")
+        if(_oracle_calls)
+          set(_oracle_std_calls "${_oracle_calls}")
+          break()
+        endif()
+      endforeach()
       if(_oracle_std_calls)
         math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
         set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)

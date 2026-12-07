@@ -37,8 +37,26 @@ import tempfile
 WORKSPACE_ROOT = None
 
 def default_workspace_root(repo_root):
-    """缺省工作区根 = 仓库根的父目录（兄弟 worktree 均落在其下）。"""
-    return os.path.normpath(os.path.dirname(os.path.abspath(repo_root)) or os.sep)
+    """缺省工作区根 = 所有 git worktree 的公共父目录（回退：仓库根父目录）。
+
+    多 worktree 协作时（如 main-project/cxx14-on-cxx98 + main-project/_wt/*），
+    以「所有 worktree 路径的公共祖先」为工作区根，避免把兄弟 worktree 误判为
+    「逃出工作区」。单 worktree 时等价于仓库根父目录（历史行为）。
+    """
+    abs_repo = os.path.abspath(repo_root)
+    rc, out = _run(["git", "-C", abs_repo, "worktree", "list", "--porcelain"])
+    paths = []
+    if rc == 0:
+        for line in out.splitlines():
+            if line.startswith("worktree "):
+                paths.append(os.path.abspath(line[len("worktree "):].strip()))
+    if paths:
+        common = os.path.commonpath(paths)
+        # 公共路径若是某个 worktree 本身（单 worktree），退化为其父目录
+        if any(p == common for p in paths):
+            common = os.path.dirname(common)
+        return os.path.normpath(common or os.sep)
+    return os.path.normpath(os.path.dirname(abs_repo) or os.sep)
 TMP_REF_RE = re.compile(r"(?<![\w.])/tmp/")
 CMPL_FILE_RE = re.compile(r"(?<![\w.])/tmp/")
 
