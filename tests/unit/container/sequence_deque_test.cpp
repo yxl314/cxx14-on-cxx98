@@ -365,12 +365,12 @@ TEST(SequenceDeque, construction_and_assign)
   y = z;
   EXPECT_TRUE(y.size() == 2 && y[0] == 3);
   // 有意覆盖自赋值路径；clang 对它报 -Wself-assign-overloaded，局部抑制。
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
   y = y;
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic pop
 #endif
   EXPECT_TRUE(y.size() == 2 && y[0] == 3);

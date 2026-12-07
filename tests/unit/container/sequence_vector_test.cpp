@@ -508,12 +508,12 @@ TEST(SequenceVector, assignment)
 
   // 自赋值：有意测试（语义必须安全），clang++ 的 -Wself-assign-overloaded
   // 会在 -Werror 口径下拦下，这里局部抑制并注明理由。
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
   b = b;
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic pop
 #endif
   EXPECT_TRUE(b.size() == 2);

@@ -363,12 +363,12 @@ TEST(ContainerMap, main_cases)
     // 自拷贝赋值：有意验证 operator= 的自我赋值安全。clang 的
     // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
     // 这里局部抑制、保留测试意图；GCC 无此告警，故 pragma 只在 clang 下生效。
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
     m5 = m5; // 自拷贝赋值
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic pop
 #endif
     EXPECT_TRUE(m5.size() == 5);
@@ -850,12 +850,12 @@ TEST(ContainerMap, assignment)
   cxx14::tag<M> self(m3);
   m3 = self;                                // 自 tag 赋值安全
   EXPECT_EQ(std::size_t(4), m3.size());
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wself-assign-overloaded"
 #endif
   m3 = m3;                                  // 自拷贝赋值安全
-#if defined(__clang__)
+#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
 #pragma clang diagnostic pop
 #endif
   EXPECT_EQ(std::size_t(4), m3.size());
