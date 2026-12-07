@@ -45,7 +45,22 @@
 > 本任务用等价补丁副本 `_hunt/chrono/run_matrix_local.sh` / `run_win11_local.sh`（仅改 SSH 变量），
 > 建议 lead 把 `-F` 作为可选环境变量合并进正式脚本。
 
-## 4. 结论
+## 4. 与 main 集成后的复验（lead 已把 f897cb6 合入 main：merge `8348968`）
+
+本地 `git merge main`（main `80b8b25`，包含 fix/chrono 合并）后在合并头上复验：
+
+| 项 | 结果 |
+|---|---|
+| 增量构建 warning | **0** |
+| 全量 `ctest` | **343/343 PASS**（main 新增用例后计数增加） |
+| `run_all.py` | **PASS 14 / FAIL 0** |
+| 头文件矩阵（gcc/clang × 98/14/20 + `-m32`，`-Werror`） | 全 PASS |
+| 本分支相对 main 差异 | 仅 `_hunt/` 证据与矩阵补丁副本（修复本体已在 main） |
+
+> 本分支（`fix/chrono` @ `fb6cdeb`）保留 task-21 验证证据；修复本体 `f897cb6` 已由 lead
+> 合入 main（`8348968`）。按 lead 指示未 push。
+
+## 5. 结论
 
 - F-1/F-2/F-3/F-4 全部闭环；无新增 P0/P1。
 - 0 warning（本机全量 + macOS chrono 专项）；既有平台基线告警均不属 chrono。

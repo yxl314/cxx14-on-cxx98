@@ -31,7 +31,11 @@ SSH="ssh -F $HOME/.ssh/config -o BatchMode=yes -o ConnectTimeout=10 -o ServerAli
 JOBS="${CXX14_WIN_JOBS:-2}"
 WIN_HOME=$($SSH "echo %USERPROFILE%" 2>/dev/null | tr -d '\r' | tail -1)
 WIN_BASE="${CXX14_WIN_BASE:-$WIN_HOME\\cxx14-matrix}"
-DST="$WIN_BASE\\$LABEL"
+# 唯一 DST：被杀掉的旧 ssh 会话可能在远端残留 cmake/ninja，复用同名目录会
+# 出现 cfg.log/build 被占用（"file is being used by another process"）。
+# 每次调用用唯一后缀，彻底隔离残留进程。
+RUN_TAG="${CXX14_WIN_RUN_TAG:-$$}"
+DST="$WIN_BASE\\$LABEL-$RUN_TAG"
 VCVARS="D:\\Program Files\\Microsoft Visual Studio\\VC\\Auxiliary\\Build"
 
 case "$ARCH" in
