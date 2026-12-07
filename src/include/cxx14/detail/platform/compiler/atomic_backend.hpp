@@ -191,6 +191,26 @@
    GCC/Clang 侧 <atomic> 的定义与本头取值一致（同为 __GCC_ATOMIC_*），无冲突。 */
 #if defined(_MSC_VER)
 # include <atomic>
+/* cxx14 适配（R2-WIN-001，非 GCC 原文）：FORCE_LOCK 后端覆盖与宿主宏的冲突。
+   MSVC 的 <atomic> 会无条件定义 ATOMIC_*_LOCK_FREE；41d72db 为避免宏重定义改为
+   "先包含宿主 <atomic>"，但这样在 `-DCXX14_FORCE_LOCK_BACKEND` 下随后的
+   #ifndef 保护会全部跳过，宏仍报宿主值（MSVC x86/x64 恒 2），与强制锁后端
+   is_lock_free()==false 矛盾 → unit_atomic_atomic_backend_lock_test 在 MSVC
+   8 组稳定 FAIL（270/1/4）。这里在强制锁后端下 undef 宿主宏，让下面的
+   #ifndef 用 CXX14_ATOMIC_FALLBACK_LOCK_FREE（锁后端=0）重建；宿主 <atomic>
+   已包含过，include guard 保证不会再次定义，不会产生 C4005。 */
+# if defined(CXX14_FORCE_LOCK_BACKEND)
+#  undef ATOMIC_BOOL_LOCK_FREE
+#  undef ATOMIC_CHAR_LOCK_FREE
+#  undef ATOMIC_CHAR16_T_LOCK_FREE
+#  undef ATOMIC_CHAR32_T_LOCK_FREE
+#  undef ATOMIC_WCHAR_T_LOCK_FREE
+#  undef ATOMIC_SHORT_LOCK_FREE
+#  undef ATOMIC_INT_LOCK_FREE
+#  undef ATOMIC_LONG_LOCK_FREE
+#  undef ATOMIC_LLONG_LOCK_FREE
+#  undef ATOMIC_POINTER_LOCK_FREE
+# endif
 #endif
 
 #ifndef ATOMIC_BOOL_LOCK_FREE
