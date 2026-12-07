@@ -2459,6 +2459,11 @@ public:
 
 };
 
+// P0 FIND-FUNCTIONAL-001（bind<void> 硬编译错误修复）：显式 bind<R> 的结果转换
+// 统一写 `static_cast<_Result>(...)`——R=void 时即 `static_cast<void>(expr)`，
+// 合法丢弃返回值（对齐 libstdc++ `_Bind_result` 的 `__invoke_r<void>` 语义）；
+// 修复前 81 个 operator() 均为 `return this->_M_f(...)`，R=void 时触发
+// "return-statement with a value, in function returning 'void'" 硬错误。
 template <typename _Result, typename _Functor>
 struct _Bind_result<_Result, _Functor()>
 {
@@ -2480,7 +2485,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1>
@@ -2488,7 +2493,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2>
@@ -2497,7 +2502,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -2507,7 +2512,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -2518,7 +2523,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -2530,7 +2535,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -2543,7 +2548,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -2557,7 +2562,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -2572,7 +2577,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f();
+    return static_cast<_Result>(this->_M_f());
   }
 
 };
@@ -2599,7 +2604,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0)));
   }
 
   template <typename _A1>
@@ -2607,7 +2612,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -2616,7 +2621,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -2626,7 +2631,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -2637,7 +2642,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -2649,7 +2654,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -2662,7 +2667,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -2676,7 +2681,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -2691,7 +2696,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -2719,7 +2724,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1)));
   }
 
   template <typename _A1>
@@ -2727,7 +2732,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -2736,7 +2741,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -2746,7 +2751,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -2757,7 +2762,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -2769,7 +2774,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -2782,7 +2787,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -2796,7 +2801,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -2811,7 +2816,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -2840,7 +2845,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2)));
   }
 
   template <typename _A1>
@@ -2848,7 +2853,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -2857,7 +2862,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -2867,7 +2872,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -2878,7 +2883,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -2890,7 +2895,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -2903,7 +2908,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -2917,7 +2922,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -2932,7 +2937,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -2962,7 +2967,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3)));
   }
 
   template <typename _A1>
@@ -2970,7 +2975,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -2979,7 +2984,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -2989,7 +2994,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3000,7 +3005,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3012,7 +3017,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3025,7 +3030,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3039,7 +3044,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -3054,7 +3059,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -3085,7 +3090,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4)));
   }
 
   template <typename _A1>
@@ -3093,7 +3098,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -3102,7 +3107,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -3112,7 +3117,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3123,7 +3128,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3135,7 +3140,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3148,7 +3153,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3162,7 +3167,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -3177,7 +3182,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -3209,7 +3214,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5)));
   }
 
   template <typename _A1>
@@ -3217,7 +3222,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -3226,7 +3231,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -3236,7 +3241,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3247,7 +3252,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3259,7 +3264,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3272,7 +3277,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3286,7 +3291,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -3301,7 +3306,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -3334,7 +3339,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6)));
   }
 
   template <typename _A1>
@@ -3342,7 +3347,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -3351,7 +3356,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -3361,7 +3366,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3372,7 +3377,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3384,7 +3389,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3397,7 +3402,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3411,7 +3416,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -3426,7 +3431,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };
@@ -3460,7 +3465,7 @@ public:
   _Result
   operator()()
   {
-    return this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6), _bind_mu(_M_b7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0), _bind_mu(_M_b1), _bind_mu(_M_b2), _bind_mu(_M_b3), _bind_mu(_M_b4), _bind_mu(_M_b5), _bind_mu(_M_b6), _bind_mu(_M_b7)));
   }
 
   template <typename _A1>
@@ -3468,7 +3473,7 @@ public:
   operator()(_A1& __a1)
   {
     (void)__a1;
-    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1)));
   }
 
   template <typename _A1, typename _A2>
@@ -3477,7 +3482,7 @@ public:
   {
     (void)__a1;
     (void)__a2;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2)));
   }
 
   template <typename _A1, typename _A2, typename _A3>
@@ -3487,7 +3492,7 @@ public:
     (void)__a1;
     (void)__a2;
     (void)__a3;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4>
@@ -3498,7 +3503,7 @@ public:
     (void)__a2;
     (void)__a3;
     (void)__a4;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -3510,7 +3515,7 @@ public:
     (void)__a3;
     (void)__a4;
     (void)__a5;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -3523,7 +3528,7 @@ public:
     (void)__a4;
     (void)__a5;
     (void)__a6;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -3537,7 +3542,7 @@ public:
     (void)__a5;
     (void)__a6;
     (void)__a7;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
   }
 
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -3552,7 +3557,7 @@ public:
     (void)__a6;
     (void)__a7;
     (void)__a8;
-    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
 };

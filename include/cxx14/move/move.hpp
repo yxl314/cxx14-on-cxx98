@@ -465,6 +465,19 @@ protected:
 	mutable _M_value_type* _M_ptr;
 };
 
+// P0 FIND-FUNCTIONAL-001（functional 模块狩猎缺陷）：void 惰性特化。
+// bind() 的 tag<_Func> 重载族在显式 bind<void>(...) 时会被推导出 _Func=void，
+// 从而实例化形参类型 tag<void>；主模板会为 void 形成 void& 硬错误
+// （move_detail::tag_value<void>，非立即上下文、无法在 functional 侧 SFINAE）。
+// void 没有可标记对象，本特化只提供“类型良构但不可构造”的占位：该候选在
+// 重载决议中因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误。
+template<>
+class tag<void>
+{
+private:
+	tag();
+};
+
 // ---------------------------------------------------------------------------
 // rvalue<T>：持有式载体（工厂返回值形态），T 就地存放在载体内部
 // ---------------------------------------------------------------------------

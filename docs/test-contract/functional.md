@@ -52,7 +52,7 @@
 | 26 | `cxx14::is_bind_expression<T>` | A | [func.bind.isbind] | `T` 为 `bind`/`bind<R>` 结果为非 0，否则 0 | — | — | 编译期 | `TEST(FunctionalBind, PlaceholdersAndArity)`；oracle 组 2（dispatch 1） | `[x]` |
 | 27 | `cxx14::is_reference_wrapper<T>` | A | [func.bind.isrefwrap] | `T` 为 `reference_wrapper<U>` 为 true | — | — | 编译期 | `TEST(FunctionalBind, BoundArgumentDecay)` | `[x]` |
 | 28 | `cxx14::bind(f, b0..b7)` 0~8 个绑定实参；`bind(const tag<_Func>&, b0..b7)` tag 形参族 | A | [func.bind] p1-3 | 返回未指定类型 binder；`operator()(a...)` 按 INVOKE 绑定实参：占位符取调用实参、嵌套 binder 求值、refwrap 保持引用、其余按值保存；tag 形参族支持 move-only / 可移动可调用体（A-R4-COMPOSITE-001 修复，返回 `rvalue<_Bind>` 载体，调用点 direct-init 消费） | 调用实参须左值（§7-4）；绑定实参 decay（BUG-FUNCTIONAL-008）；**绑定实参无 tag 形参入口**（§2 差异 #11 / §8 #9）；tag 形参族返回载体（§2 差异 #12） | 传播；绑定实参拷贝异常在构造/调用时传播 | O(1) 调用 + 绑定实参存储 | `functional_bind_test.cpp`（BasicForms/NestedBind/BoundArgumentDecay/BindArities） | `[x]` |
-| 29 | `cxx14::bind<R>(f, b0..b7)` 显式结果类型 0~8 元 | B | C++14 libstdc++ 保留的 TR1 `bind<R>` 扩展（标准 `[func.bind]` 未含） | 返回 `_Bind_result<R, Sig>`，调用结果按 `R` 存储 | B 类：TR1 扩展，GCC 6.4 libstdc++ 保留（本库等价提供）；`bind<R>` 的 const `operator()` 同基类 | 传播 | O(1) | `TEST(FunctionalBind, ExplicitResultType)`；mutation 证据 §6-8 | `[x]` |
+| 29 | `cxx14::bind<R>(f, b0..b7)` 显式结果类型 0~8 元 | B | C++14 libstdc++ 保留的 TR1 `bind<R>` 扩展（标准 `[func.bind]` 未含） | 返回 `_Bind_result<R, Sig>`，调用结果按 `R` 存储；`R = void` 时调用表达式合法、返回值丢弃（对齐 libstdc++ `__invoke_r<void>`） | B 类：TR1 扩展，GCC 6.4 libstdc++ 保留（本库等价提供）；`bind<R>` 的 const `operator()` 同基类；`R = void` 的 `tag<void>` 重载集候选由 `tag<void>` 惰性特化淘汰（P0 FIND-FUNCTIONAL-001 修复） | 传播 | O(1) | `TEST(FunctionalBind, ExplicitResultType)`；`bind_void_result_test.cpp`（0~8 元 void 全档）；mutation 证据 §6-8 | `[x]` |
 | 30 | `_Bind` / `_Bind_result` 的 const `operator()`（0~8 元） | A | [func.bind] p1-3 | 绑定对象可 const 调用（BUG-FUNCTIONAL-010，81 个转发重载 × 9 档） | — | 传播 | O(1) | `TEST(FunctionalBind, ConstCallOperator)` + coverage 档位 | `[x]` |
 | 31 | 成员指针自动包装 `_Maybe_wrap_member_pointer` | A | [func.bind] p3 | `bind(&C::f, ...)`/`bind(&C::m, ...)` 按 INVOKE 调用 | 成员数据返回 `R&`（BUG-FUNCTIONAL-009） | 传播 | O(1) | `TEST(FunctionalBind, MemberDataReturnsReference)` | `[x]` |
 | 32 | `cxx14::bad_function_call` | A | [func.wrap.func] p1 | 派生 `std::exception`；`what()` 可读文案（标准未规定文案）；可被 `const bad_function_call&`/`const std::exception&` 捕获 | 文案不承诺等于 `"bad_function_call"`（实现为可读字符串，非契约） | — | O(1) | `functional_function_test.cpp:TEST(FunctionalFunction, EmptyCallThrowsBadFunctionCall)` | `[x]` |
@@ -72,7 +72,7 @@
 | 46 | `const std::type_info& target_type() const` | A | [func.wrap.func.targ] | 空 → `typeid(void)`；非空 → 目标类型（含 refwrap/成员指针报告语义） | RTTI 依赖：`-fno-rtti` 构建下条件编译剔除（B 类配置边界，BUG-FUNCTIONAL-012 已修 switch 告警） | 不抛（RTTI 开启） | O(1) | `TEST(...TargetAndTargetType)` | `[x]` |
 | 47 | `template<T> T* target()` / `const T* target() const` | A | [func.wrap.func.targ] | 类型匹配返回目标指针；空/不匹配返回 0 | RTTI 依赖同 #46；const 版本返回 `const T*` | 不抛 | O(1) | `TEST(...TargetAndTargetType)` + 9 档覆盖矩阵 | `[x]` |
 | 48 | `typedef _Res result_type` | A | [func.wrap.func] | 弱结果类型别名 | — | — | — | `TEST(...ConstructFromFunctorAndCall)` | `[x]` |
-| 49 | `function(nullptr_t)` 构造 | C | [func.wrap.func.con] p2 / [func.wrap.func.nullptr] | 标准行为：`nullptr` → 空 function | C 类：C++98 无 `nullptr_t` 类型（`nullptr` 宏映射 0，`function(0)` 会按模板 `int` 拒绝）；空 function 等价的 C++98 写法是空函数指针/空成员指针（已测） | — | — | `TEST(...NullFunctionPointerGivesEmpty)`（等价路径） | `[x]` |
+| 49 | `function(nullptr_t)` 构造 | C | [func.wrap.func.con] p2 / [func.wrap.func.nullptr] | 标准行为：`nullptr` → 空 function | C 类：C++98 无 `nullptr_t` 类型（`nullptr` 宏映射 0；实测 `function(0)` 经“0→空函数指针”转换得到空 function，与 `(int(*)())0` 等价）；空 function 等价的 C++98 写法是空函数指针/空成员指针（已测） | — | — | `TEST(...NullFunctionPointerGivesEmpty)`（等价路径） | `[x]` |
 | 50 | `function` allocator 扩展（`allocator_arg_t`/`uses_allocator` 构造） | D | C++14 [depr.function.objects]（C++17 移除） | C++14 中已废弃的 allocator 接口 | D 类：C++14 已弃用、C++17 删除，按「不提供」处理（README 的 D 类口径） | — | — | 负向用例 `neg_functional_function_allocator_absent.cpp` | `[x]` |
 | 51 | `functional_contract::result_of<F(Args...)>`（内部契约公开化） | B | [meta.trans.other] `result_of` + TR1 弱结果类型口径 | 弱结果类型：函数对象取 `result_type`；函数/成员函数指针由类型推导；**成员数据指针（PMD）弱结果类型为 `_Res&`**（C++14 [func.require] INVOKE 语义；A-009/A-010 修复，`result_of<PMD(Obj*)>::type == _Res&`）；`reference_wrapper<T>` 委托底层 `T` 的弱结果类型；无 `result_type` 对象无 `::type`（SFINAE 干净失败） | B 类：C++98 无 `decltype`，实参类型不参与推导（签名实参被忽略；`result_of<F&(int)>` 等引用/const 可调用体经 remove_reference 处理）；成员数据指针（PMD）已按 C++14 INVOKE 供给 `_Res&` 弱结果类型（A-009/A-010 修复；packaged_task/async/`reference_wrapper<PMD>` 由此支持）；`reference_wrapper<T>` 的弱结果类型委托底层 `T`；negative `neg_functional_result_of_no_type.cpp` | — | 编译期 | `functional_result_of_test.cpp`（4 个 TEST）、`result_of_pmd_test.cpp`（2 TEST：PMD 弱结果类型/`result_of<PMD(Obj*)>::type == _Res&`，A-009/A-010） | `[x]` |
 | 52 | `functional_contract::_Weak_has<T>` | B | TR1 `_Weak_result_type` 检测 | 弱结果类型存在性探测 | 与 #51 同一实现；内部契约（非 std 名） | — | 编译期 | `functional_result_of_test.cpp:TEST(...NoResultTypeMeansNoType)` | `[x]` |
@@ -124,7 +124,7 @@
 | 7 | `_Mem_fn` 结果对象暴露 `result_type` | 成员函数族有 `result_type`；成员数据族无 | `std::mem_fn` 结果对象无 `result_type` | 弱结果类型需要（BUG-009）；B 类近似 | `functional_mem_fn_test.cpp:TEST(...ResultTypeTraits)` |
 | 8 | `invoke` 无公开 std 对照 | `cxx14::invoke` 是 C++14 内部 `__invoke` 的公开等价物 | **C++14 std 没有公开 `std::invoke`**（C++17 才公开） | 无法双标准对拍 → 只做 cxx14 侧黑盒 + oracle 组 3 覆盖 mem_fn 等价行为 | `functional_invoke_test.cpp`（7 TEST）+ 覆盖矩阵 |
 | 9 | `mem_fn`/`invoke` 的 8 元上限 | 对象 + 7 实参 = 8 元；8 参成员函数（9 元）超出定长分派上限，编译失败 | 无上限（变参实现） | C++98 定长分派（`CXX14_FUNCTIONAL_MAX_ARGS=8`）；B 类边界，负向用例证明越界拒绝 | `neg_functional_mem_fn_arity.cpp`；oracle 组 3 用例均 ≤7 实参 |
-| 10 | `bind<R>` 是 TR1 扩展 | 提供 `bind<R>` 0~8 元（libstdc++ C++14 亦保留） | 标准 `[func.bind]` 无 `bind<R>`；libstdc++ 作为扩展提供 | B 类：扩展口径一致，不进对拍表（两侧都可调用，但非标准语义） | `functional_bind_test.cpp:TEST(...ExplicitResultType)` |
+| 10 | `bind<R>` 是 TR1 扩展 | 提供 `bind<R>` 0~8 元，`R` 含 `void`（返回值丢弃；libstdc++ C++14 亦保留） | 标准 `[func.bind]` 无 `bind<R>`；libstdc++ 作为扩展提供 | B 类：扩展口径一致，不进对拍表（两侧都可调用，但非标准语义） | `functional_bind_test.cpp:TEST(...ExplicitResultType)` + `bind_void_result_test.cpp` |
 | 11 | `bind` **绑定实参**无 `tag`/移动形参入口 | `bind(f, x)` 对绑定实参按值 decay 拷贝；`bind(f, cxx14::move(x))` 把 `tag<X>` 按值存储（`_bind_mu` 无 tag 入口 → 调用期编译失败），**不移动 x**；源 x 不变 | `std::bind(f, std::move(x))` 以移动构造保存 decay-copy（源 x 有效但未指定） | C++98 无转发引用：`bind` 的 9 个定长重载末参为 `const _B&`，无法表达“移动绑定实参”的入口（若加 tag 形参会与 `_B0=tag<X>` 的按值存储语义冲突；需要独立形参矩阵）。**文档化 B 边界，不实现**（lead 裁决） | `functional_bind_test.cpp`（全部具名左值绑定实参）；`tests/negative/functional/neg_functional_bind_moveonly_copy.cpp`（move-only binder 不可拷贝） |
 | 12 | `bind(const tag<_Func>&, ...)` 返回 `rvalue<_Bind>` 载体 | 返回 `cxx14::rvalue<_Bind<...>>`；调用点 **direct-init** 消费：`_Bind b(cxx14::bind(cxx14::move(f), _1));`（copy-init `_Bind b = ...` 因 C++98 拷贝省略仍要求拷贝构造而不可用） | `std::bind(std::move(f), ...)` 返回 `_Bind` 右值，`auto b = std::bind(...)`（或 `_Bind b = ...`）均可 | C++98 无移动构造：move-only 返回值的既有载体约定（与 `make_unique` 返回 `rvalue<unique_ptr>` 一致，见 `unique_ptr.hpp` make_unique 注释）；纯拷贝可调用体的 tag 形参退化为拷贝（源不变，可观察差异） | `bind_moveonly_test.cpp`（`ZeroArityFunctor`/`OneArityFunctorWithPlaceholder`/`TwoArityFunctorPlaceholderReorder`/`CopyableFunctorTagFallsBackToCopy`） |
 
@@ -191,7 +191,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module functio
 | 5 | #7 invoke 成员函数实参转发 | `invoke.hpp:423` | `replace: (...)(__a1, __a2) → (...)(__a1, __a1)` | **MUTATION KILLED** | `FunctionalInvoke.MemberFunctionObjectForms` FAIL |
 | 6 | #20/#21 mem_fn 成员函数实参 | `mem_fn.hpp:559` | `replace: ...*_M_pmf)(__a1) → ...*_M_pmf)(__a1 + 1)` | **MUTATION KILLED** | `FunctionalMemFn.MemberFunctionBasic` 等 FAIL |
 | 7 | #24/#28 占位符映射 | `bind.hpp:229` | `replace: _Placeholder<2> → _Placeholder<3>`（占位符 2 映射被移除） | **MUTATION KILLED-BY-BUILD**（能暴露缺陷，但以编译失败呈现；等价于拒绝错误绑定） | 引用 `ph::_2` 的 bind 用例编译失败 → 测试构建红 |
-| 8 | #29 `bind<R>` 显式结果类型 | `bind.hpp:2207` | `replace: return this->_M_f(); → return _Result();`（0 元 `_Bind_result`） | **MUTATION KILLED** | `FunctionalBind.ExplicitResultType` + `FunctionalBugfixRegression.BindExplicitResultType` FAIL |
+| 8 | #29 `bind<R>` 显式结果类型 | `bind.hpp`（0 元 `_Bind_result::operator()`） | `replace: return static_cast<_Result>(this->_M_f()); → return _Result();`（0 元 `_Bind_result`） | **MUTATION KILLED** | `FunctionalBind.ExplicitResultType` + `FunctionalBugfixRegression.BindExplicitResultType` FAIL |
 
 命令示例（其余条同理替换 `--file/--line/--kind/--old/--new`）：
 
@@ -231,12 +231,12 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 
 - [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（含 C/D 类 7 行），无遗漏公开接口
 - [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 10 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（**19 个 TU / 122 个 TEST**；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST，覆盖率补测 +1 TU/+4 TEST；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] 每契约簇有 gtest 断言（**20 个 TU / 129 个 TEST**（P0 修复前 19 TU / 123 TEST；+1 TU/+6 TEST）；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST，覆盖率补测 +1 TU/+4 TEST；P0 FIND-FUNCTIONAL-001 修复 +1 TU/+6 TEST（`bind_void_result_test.cpp`）；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
 - [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（13 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 13/13 PASS）
 - [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
-- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**19 个 TU / 122 TEST 全绿**（v8 第四轮 A 类修复 + 覆盖率补测后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
+- [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**20 个 TU / 129 TEST 全绿**（v8 第四轮 A 类修复 + 覆盖率补测 + P0 FIND-FUNCTIONAL-001 `bind<void>` 修复后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
 - [x] `test_purity.py --module functional --gate` PASS；`test_scope_matrix.py --gate` 中 functional 行合规（其余模块未交付的 FAIL 不属本任务）
 - [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`test-rewrite-functional.md`（git 历史归档）
 
@@ -244,8 +244,10 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 
 1. **无 SBO / 堆分配 + 无 `operator==(nullptr_t)`**（`function`，兼容说明 B 类）：`function` 的
    目标存堆；判空用 `!f`，不支持与 `nullptr`/0 比较（负向用例证明）。
-2. **`nullptr` 写法**：C++98 无 `nullptr_t`；`function f(nullptr)`（兼容宏展开为 `f(0)`）会被模板
-   构造按 `int` 拒绝；空 function 的等价写法是 `function f((int(*)())0)` / 空成员指针。
+2. **`nullptr` 写法**：C++98 无 `nullptr_t`（`nullptr` 宏映射 0）；`function f(nullptr)` 展开为
+   `function f(0)`，实测经“0→空函数指针”转换得到**空** function（调用抛 `bad_function_call`），
+   与 `function f((int(*)())0)` 等价；空成员指针同理。即“0/null 常量构造为空”与 std 一致，
+   只是 C++98 没有 `nullptr` 关键字本身。
 3. **allocator 扩展**（`function(allocator_arg_t, Alloc, ...)`）：C++14 已废弃、C++17 移除，
    按 D 类不提供（负向用例证明）。
 4. **调用实参值类别**：`bind`/`invoke`/`reference_wrapper::operator()` 的调用实参按左值引用接收
@@ -266,6 +268,12 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
    `cxx14::bind(f, cxx14::move(x))` 不会移动 x（`tag<X>` 被按值存储，若在调用期当实参使用会
    编译失败而不是静默转移）。需要“移动进入 binder”的场景请改用可拷贝实参，或先落 `rvalue<X>`
    载体再显式消费。可调用体本身已有 tag 入口（`bind(const tag<_Func>&, ...)`，A-R4-COMPOSITE-001）。
+11. **tag 移动的 bind 结果（`rvalue<_Bind<...>>` 载体）不能直接初始化 `function`**：C++98
+    无移动构造，tag 形参族返回 `rvalue<_Bind<...>>` 载体，调用点须 direct-init 到具体
+    `_Bind` 类型（如 `cxx14::_Bind<F(int)> b(cxx14::bind(cxx14::move(f), ph::_1));`）后再使用；
+    std 中 `std::function<int(int)> f = std::bind(std::move(fn), _1);` 可直接构造。
+    属 carrier 设计边界（`bind.hpp` 头注释已说明），非缺陷。
+
 10. **move-only binder 的 `is_copy_constructible` 假阳性**：C++98 下 `_Bind` 的拷贝构造是编译器
    隐式生成的“成员逐个拷贝”，当可调用体不可拷贝时该隐式定义才报错；`is_copy_constructible`
    在 C++98 模式既不能检测“继承私有拷贝基类/成员私有拷贝构造导致的隐式拷贝 deleted”
