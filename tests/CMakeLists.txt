@@ -85,6 +85,13 @@ if(MSVC)
 else()
   cxx14_target_compile_options(cxx14_gtest -w)
 endif()
+# task-43：-fno-rtti 消费 TU 与带 RTTI 的 gtest 库混链时，UBSan vptr 检查会在
+# gtest 工厂对象上误报 invalid vptr（vtable 无 RTTI 元数据）；仅第三方 gtest
+# 关闭 vptr 粒度检查，ASan/UBSan 其余检查与被测库/测试代码保持开启。
+if(NOT MSVC AND CMAKE_CXX_FLAGS MATCHES "sanitize"
+   AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  cxx14_target_compile_options(cxx14_gtest -fno-sanitize=vptr)
+endif()
 
 add_library(cxx14_gtest_main STATIC "${CXX14_GTEST_DIR}/src/gtest_main.cc")
 cxx14_set_cxx_standard(cxx14_gtest_main 98)
@@ -341,6 +348,70 @@ function(cxx14_add_gtest_test src scope)
     endif()
   endif()
 
+  # ---- task-43：跨 TU 编译档回归（只按文件名后缀生效，其他模块零影响） ----
+  #   <base>_no_rtti_test.cpp + 同目录 <base>_rtti_tu*.cpp
+  #       主 TU 用 -fno-rtti（MSVC /GR-）编译；伴生 TU 按默认（RTTI 开）编成
+  #       静态库后链接 → 真实覆盖“RTTI TU 产 type_info、-fno-rtti TU 消费”。
+  #   <base>_mixed_std_test.cpp + 同目录 <base>_std_tu*.cpp
+  #       主 TU 保持 C++98；伴生 TU 用 CXX14_ORACLE_STDREF_FLAG（C++14）编译
+  #       后链接 → TYPEINDEX-002 混合标准 ODR 回归入口（编译器无 C++14 模式
+  #       时整用例明确 SKIP，与 oracle 参考侧同口径）。
+  set(_cxx14_xtu_libs "")
+  if(_src_stem MATCHES "^(.+)_fno_rtti_test$")
+    # 伴生 TU 以 .inc 资产存放于 oracle/（test_scope_matrix 白名单：oracle/ 内
+    # .cpp 只允许 <name>_stdref.cpp），configure_file 复制到构建目录后编库，
+    # 不往公开模块顶层新增未登记资产。
+    set(_cxx14_xtu_gen "")
+    file(GLOB _cxx14_xtu_tpls "${_src_dir}/oracle/${_oracle_base}_rtti_tu*.inc")
+    foreach(_cxx14_tpl ${_cxx14_xtu_tpls})
+      get_filename_component(_cxx14_tpl_name "${_cxx14_tpl}" NAME_WE)
+      set(_cxx14_gen_cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/cxx14_xtu_${name}_${_cxx14_tpl_name}.cpp")
+      configure_file("${_cxx14_tpl}" "${_cxx14_gen_cpp}" COPYONLY)
+      list(APPEND _cxx14_xtu_gen "${_cxx14_gen_cpp}")
+    endforeach()
+    if(_cxx14_xtu_gen)
+      set(_cxx14_xtu_lib "cxx14_xtu_${name}_rtti")
+      add_library(${_cxx14_xtu_lib} STATIC ${_cxx14_xtu_gen})
+      cxx14_set_cxx_standard(${_cxx14_xtu_lib} 98)
+      target_include_directories(${_cxx14_xtu_lib} PRIVATE
+        "${_src_dir}/oracle" "${CXX14_INCLUDE_DIR}")
+      if(NOT MSVC)
+        cxx14_target_compile_options(${_cxx14_xtu_lib} -Wall -Wextra -pedantic)
+      endif()
+      list(APPEND _cxx14_xtu_libs ${_cxx14_xtu_lib})
+    endif()
+  elseif(_src_stem MATCHES "^(.+)_mixed_std_test$")
+    if(NOT CXX14_ORACLE_STDREF_SUPPORTED)
+      math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
+      set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
+      message(STATUS "SKIP 混合标准链接用例（编译器无 C++14 模式）：${target}")
+      return()
+    endif()
+    set(_cxx14_xtu_gen "")
+    file(GLOB _cxx14_xtu_tpls "${_src_dir}/oracle/${_oracle_base}_std_tu*.inc")
+    foreach(_cxx14_tpl ${_cxx14_xtu_tpls})
+      get_filename_component(_cxx14_tpl_name "${_cxx14_tpl}" NAME_WE)
+      set(_cxx14_gen_cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/cxx14_xtu_${name}_${_cxx14_tpl_name}.cpp")
+      configure_file("${_cxx14_tpl}" "${_cxx14_gen_cpp}" COPYONLY)
+      list(APPEND _cxx14_xtu_gen "${_cxx14_gen_cpp}")
+    endforeach()
+    if(_cxx14_xtu_gen)
+      set(_cxx14_xtu_lib "cxx14_xtu_${name}_std")
+      add_library(${_cxx14_xtu_lib} STATIC ${_cxx14_xtu_gen})
+      cxx14_target_compile_options(${_cxx14_xtu_lib} ${CXX14_ORACLE_STDREF_FLAG})
+      target_include_directories(${_cxx14_xtu_lib} PRIVATE
+        "${_src_dir}/oracle" "${CXX14_INCLUDE_DIR}")
+      if(MSVC)
+        cxx14_target_compile_options(${_cxx14_xtu_lib} /utf-8)
+      else()
+        cxx14_target_compile_options(${_cxx14_xtu_lib} -Wall -Wextra -pedantic)
+      endif()
+      list(APPEND _cxx14_xtu_libs ${_cxx14_xtu_lib})
+    endif()
+  endif()
+
   add_executable(${target} "${src}")
   cxx14_set_cxx_standard(${target} 98)
   # 全量 warning 矩阵（v8.1 未来改进清单 #9 / 参考项目吸收）：测试 TU 不再
@@ -350,7 +421,24 @@ function(cxx14_add_gtest_test src scope)
   if(NOT MSVC)
     cxx14_target_compile_options(${target} -Wall -Wextra -pedantic)
   endif()
+  if(_src_stem MATCHES "_fno_rtti_test$")
+    # task-43：主 TU 必须真正关闭 RTTI（测试源码内 #error 二次固化）。
+    if(MSVC)
+      cxx14_target_compile_options(${target} /GR-)
+    else()
+      cxx14_target_compile_options(${target} -fno-rtti)
+      # UBSan vptr 检查依赖 RTTI 元数据；-fno-rtti 的 TU 内 gtest 工厂
+      # （gtest 库带 RTTI）会触发已知误报 invalid vptr。仅该目标关闭 vptr，
+      # ASan/UBSan 其余检查保持开启（sanitizer 构建才加，普通构建不引入旗标）。
+      if(CMAKE_CXX_FLAGS MATCHES "sanitize")
+        cxx14_target_compile_options(${target} -fno-sanitize=vptr)
+      endif()
+    endif()
+  endif()
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
+  if(_cxx14_xtu_libs)
+    target_link_libraries(${target} PRIVATE ${_cxx14_xtu_libs})
+  endif()
   if(_oracle_lib)
     target_link_libraries(${target} PRIVATE ${_oracle_lib})
   endif()

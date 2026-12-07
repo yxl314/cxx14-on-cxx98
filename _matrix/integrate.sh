@@ -37,6 +37,16 @@ BRANCHES=(
   hunt/typeindex
   hunt/utility
   hunt/variadic
+  # 各模块修复分支（独立于狩猎分支）
+  fix/typeindex
+  hunt/memory-fix
+  hunt/type_traits-fix
+  hunt/variadic-fix
+  hunt/iterator-fix
+  hunt/tuple-fix
+  hunt/utility-fix
+  hunt/chrono-fix
+  hunt/smart_ptr-fix
 )
 
 echo "[integrate] 仓库：$REPO"

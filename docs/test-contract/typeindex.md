@@ -8,9 +8,9 @@
 | 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（1 个，119 行；无 `detail/` 子目录；不计伞头） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/cxx14差分-02-STL.md` |
-| 测试目录 | `tests/unit/typeindex/`（3 个 gtest TU + `oracle/` 双标准/跨 TU 资产：28 项 oracle 用例、2 个参考侧 TU）、`tests/negative/typeindex/`（4 条负向用例） |
+| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU：原 3 个 + task-43 新增 `typeindex_fno_rtti_test` / `typeindex_mixed_std_test` 两个跨 TU 回归；`oracle/` 双标准/跨 TU 资产：28 项 oracle 用例、2 个参考侧 TU）、`tests/negative/typeindex/`（4 条负向用例） |
 | 负责任务 | task-61 / 分支 `feat/test-typeindex`（worktree `wt-test-typeindex`，基线 `feat/test-rewrite`） |
-| 完成状态 | **已完成**（2026-12-03）：契约 23 行（A 16 / B 3 / C 2 / D 2）；gtest **25 TEST / 126 断言**；oracle **28 用例等值**；跨 TU **6 TEST**；负向 **4/4 PASS**；覆盖率 **line 24/24 = 100%，branch 2/2 = 100%**（v1.3 arm 并集，0 例外）；mutation **KILLED ×3**；门禁 `test_purity` / `test_scope_matrix`（结构）PASS |
+| 完成状态 | **已完成**（2026-12-03，task-43 补充）：契约 23 行（A 16 / B 3 / C 2 / D 2）；gtest **31 TEST / 140 断言**；oracle **28 用例等值**；跨 TU **6 TEST**；**task-43 新增**：`TypeIndexNoRtti`（真实 `-fno-rtti` 跨 TU 行为）**3 TEST**、`TypeIndexMixedStandard`（C++98+C++14 混合标准链接回归，TYPEINDEX-002）**3 TEST**；负向 **4/4 PASS**；覆盖率 **line 24/24 = 100%，branch 2/2 = 100%**（v1.3 arm 并集，0 例外）；mutation **KILLED ×3**；门禁 `test_purity` / `test_scope_matrix`（结构）PASS |
 
 **模块性质**：`typeindex` 是薄封装——`type_index` 只持有 `const std::type_info*`，相等/序委托宿主 `type_info`，`hash_code()` 统一为 `name()` 的 FNV-1a 字节哈希（与 `__cplusplus` 无关的单一实现，BUG-TYPEINDEX-002 修复）。因此本模块的契约面 = **标准成员语义 + 与宿主 type_info 的委托一致性 + 容器键可用性 + 跨 TU 一致性**。
 
@@ -56,7 +56,7 @@
 |---|---|---|---|---|---|
 | B1 | 内部链接类型（匿名命名空间）/函数局部类的**跨 TU type_index 身份** | B | [type.info] | 类型身份信息由宿主 ABI 抹掉：GCC/Itanium ≥4.5 会区分（`*` 前缀），Clang+libstdc++ 判等，MSVC 对函数局部类判等，el6 GCC4.4.7 判等——**cxx14 行为与宿主 `std::type_info` 完全一致，库无法修复**（`docs/cxx14兼容说明.md` §6 B 类边界表） | `typeindex_cross_tu_test.cpp:TEST(TypeIndexCrossTU, InternalLinkageBoundaryMatchesHostABI)` + `FunctionLocalClassBoundaryMatchesHostABI`：**动态对拍**宿主 `type_info::operator==` 结果，不硬编码平台期望；单 TU 内可用性另测 |
 | B2 | `hash_code()` 的**具体数值** | B | [type.index.hash] | 标准只要求"相等 type_index 值相同"，数值跨实现不承诺；cxx14 统一为 `name()` FNV-1a 字节哈希（BUG-TYPEINDEX-002 修复：与 `__cplusplus` 无关的单一 inline 定义，避免混合标准 TU 的 ODR/两套 hash）。宿主 std 数值不同；测试只对拍关系不变量（相等/稳定/与 `hash<type_index>` 一致），**不比较数值** | oracle 用例表只含关系用例；契约 §2 明确口径；`typeindex_test.cpp:TEST(TypeIndex, HashCodeStableForSameType)` 只断关系 |
-| B3 | `-fno-rtti` 下构造 `type_index` | B | [type.index] | 构造需要 `typeid`；`-fno-rtti` TU 内使用会在编译层明确报错（宿主语言限制，不是静默坏语义）；跨 TU 接收 RTTI TU 产生的 `type_index` 值、比较/hash/容器键均正常（docs §6） | 本框架每 TU 固定 `-std=c++98` 编译，无法单文件切 `-fno-rtti` → 登记为边界（由 `std_deps_guard` S9 的 `-fno-rtti` 口径与 docs 覆盖，见 §6 完成清单说明） |
+| B3 | `-fno-rtti` 下构造 `type_index` | B | [type.index] | 构造需要 `typeid`，行为按宿主分档：**GCC/Clang `-fno-rtti` 对静态/动态 `typeid` 均编译报错**（`cannot use 'typeid' with '-fno-rtti'`）；**MSVC `/GR-` 允许静态 `typeid(T)`**（`typeid(int).name()` 正常，可构造 `type_index`），动态类型 `typeid(*p)` 仍不可用。跨 TU 接收 RTTI TU 产生的 `type_info*` / `type_index` 值、比较/hash/容器键在两类编译器下均正常（`typeindex_fno_rtti_test.cpp` 已固化为真实回归，不再只是登记） | 主 TU 以 `-fno-rtti`（MSVC `/GR-`）编译，RTTI 伴生 TU（`typeindex_fno_rtti_rtti_tu{,2}.cpp`）默认 RTTI 编译后链接；源码内 `#error` 二次固化编译档；`std_deps_guard` S9 仅作头包含 syntax-only 补充，不再作为该边界的主证据 |
 
 ### 1.5 C/D 类（标准未提供的扩展/非公开接口；负向用例证明「真的没有」）
 
@@ -143,18 +143,20 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-mut --module typ
 | X2 | `hash`/`hash_code` 跨 TU 一致（同类型必须同 hash） | 同上；`hash<type_index>` 对两个 TU 的 type_info 结果相等；跨 TU `unordered_map`/`unordered_set`/`set` 键查找 | 同上 |
 | X3 | 内部链接/函数局部类跨 TU 身份（宿主 ABI 决定） | 第二 TU 导出匿名命名空间/函数局部类的 `type_info*`；被测 TU 用**宿主 `type_info::operator==` 结论**动态对拍 cxx14 判等，不硬编码平台 | 同上（InternalLinkage/FunctionLocalClass 两个 TEST） |
 | X4 | 与 `exception_ptr` 的依赖面（docs：exception_ptr 依赖 type_index） | 本模块 TU 用宿主异常体系验证"捕获基类后 typeid(对象) 给动态类型"（异常对象真实类型）；`exception_ptr` 的跨模块验证归 `error`/`composite` 模块测试（本模块黑盒面不含 error 模块接口） | `typeindex_test.cpp:TEST(TypeIndex, ExceptionDynamicTypeMatching)` |
+| X5 | `-fno-rtti` 消费 TU 的跨 TU 行为（task-43） | 主 TU `-fno-rtti`（MSVC `/GR-`）只消费 `type_info*`：构造/相等/序/hash/name/容器键；同一外部链接类型由**两个不同 RTTI TU** 产出，跨 TU 身份一致，并与宿主 `type_info::operator==` 动态对拍 | `typeindex_fno_rtti_test.cpp`：3 TEST（构造/跨 TU 身份/容器键） |
+| X6 | 混合标准 TU 链接（C++98 主 TU + C++14 伴生 TU，TYPEINDEX-002 回归） | 主 TU C++98，伴生 TU（`typeindex_mixed_std_std_tu.cpp`）用 C++14 编译后链接；同类型 hash/相等/name/长 name hash/容器键跨标准一致；伴生 TU 导出版本号证明两侧标准不同（GCC/Clang） | `typeindex_mixed_std_test.cpp`：3 TEST（双标准链接证据/身份 hash/容器键） |
 
-> **TYPEINDEX-002（混合标准 ODR）说明**：修复后 `hash_code()` 是与 `__cplusplus` 无关的单一 inline 定义（name 字节哈希），混合标准 TU 链接不再产生 ODR 违规/两套 hash 值。本测试框架每个 TU 单标准编译（被测 TU 固定 C++98、参考侧固定 C++14 且不得 include cxx14），**黑盒无法在同一程序中构造混合标准 TU** → 该项由 `fix_typeindex.md`（git 历史归档）的混合标准探针证据 + 单一定义设计保证，并在 X2（跨 TU 同类型同 hash）上做行为级近邻验证；登记为测试框架边界，非缺陷。
+> **TYPEINDEX-002（混合标准 ODR）说明（task-43 更新）**：修复后 `hash_code()` 是与 `__cplusplus` 无关的单一 inline 定义（name 字节哈希）。旧口径"黑盒无法在同一程序中构造混合标准 TU"已不再成立：`tests/unit/typeindex/typeindex_mixed_std_test.cpp` + `typeindex_mixed_std_std_tu.cpp` 用 **C++98 主 TU + C++14 伴生 TU 真实链接**（CMake 自动识别 `<base>_mixed_std_test.cpp` + `<base>_std_tu*.cpp` 约定，编译器无 C++14 模式时明确 SKIP），逐项验证跨标准同类型 hash/相等/name/容器键一致，使该 ODR 回归在仓库内可执行、可门禁。
 
 ## 7. 完成核对清单
 
 - [x] 公开头每个公开名字在契约表有行（`type_index` 成员 A1–A11；`hash<type_index>` A12；容器键 A13–A15；`type_info` 委托 A16；B1–B3 边界；C1/C2/D1/D2 负向）→ **无遗漏/无凑数**
-- [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 文档化）
+- [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 真实 `-fno-rtti` 跨 TU 回归）
 - [x] C/D 类负向用例 4/4 编译失败且原因正确（`run_negative_tests.py` PASS）
 - [x] 所有契约簇有 mutation KILLED 证据（相等性/序/hash 各 1，共 3 条断言级 KILLED）
 - [x] 无 detail include / 恒真断言 / 自带 main / 运行时跳过 / 相对 include（`test_purity.py --module typeindex --gate` PASS）
 - [x] `coverage_report.py --module typeindex --gate` **PASS**（line 24/24 = 100%，branch 2/2 = 100%，0 例外）
-- [x] `ctest -L cxx14_module_typeindex` 3/3 PASS（无 SKIP/DISABLED）
-- [x] oracle 双标准差分 28/28 用例两侧一致；跨 TU 6/6 TEST PASS
+- [x] `ctest -L cxx14_module_typeindex` 5/5 PASS（无 SKIP/DISABLED；task-43 新增 -fno-rtti/混合标准两个跨 TU 回归）
+- [x] oracle 双标准差分 28/28 用例两侧一致；跨 TU 6/6 TEST PASS；task-43：`TypeIndexNoRtti` 3/3 + `TypeIndexMixedStandard` 3/3 PASS
 - [x] 构建 0 告警（g++ 15.2，`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 黑盒：测试只 include 模块聚合头 + 公开容器聚合头（容器键契约需要）+ oracle/ 本地资产
