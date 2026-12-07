@@ -87,7 +87,7 @@
 | 64 | `equal_range(first,last,value[,comp])` | A | [alg.equal.range] | 返回 (lower_bound, upper_bound) | 无匹配时两迭代器相等 | 同上 | O(log n) | sort_heap_test | `[x]` |
 | 65 | `binary_search(first,last,value[,comp])` | A | [alg.binary.search] | 是否存在等价元素 | 空=false；首尾命中 | 同上 | O(log n) | sort_heap_test、complexity_test | `[x]` |
 | 66 | `merge(first1,last1,first2,last2,result[,comp])` | A | [alg.merge] | 稳定归并两有序区间 | 两区间空/一空/长度 0..3 矩阵；相等元素左侧优先 | comp/赋值异常透传 | O(n+m) | merge_minmax_permutation_test、edge_cases_test、complexity_test | `[x]` |
-| 67 | `inplace_merge(first,middle,last[,comp])` | A | [alg.merge] | 原地稳定归并两有序区间；缓冲失败回退 __merge_without_buffer | 空半区提前返回；len1>len2/len2>len1 两分支；已排序；OOM 回退；1+1 元素界限；move-only 元素（1+1/2+2 最小用例） | comp/拷贝/赋值异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | merge_minmax_permutation_test、edge_cases_test、complexity_test、moveonly_stable_modify_test | `[x]` |
+| 67 | `inplace_merge(first,middle,last[,comp])` | A | [alg.merge] | 原地稳定归并两有序区间；缓冲失败回退 __merge_without_buffer | 空半区提前返回；**双向迭代器（std::list / cxx14::list）编译+运行（BUG-ALGO-001 回归）**；len1>len2/len2>len1 两分支；已排序；OOM 回退；1+1 元素界限；move-only 元素（1+1/2+2 最小用例） | comp/拷贝/赋值异常透传 | O(n log n) 比较、O(n) 空间（可失败回退） | merge_minmax_permutation_test、inplace_merge_bidir_test、edge_cases_test、complexity_test、moveonly_stable_modify_test | `[x]` |
 | 68 | `set_union(first1,last1,first2,last2,result[,comp])` | A | [alg.set.operations] | 并集（多重集取最大重数） | 空区间；重复元素；长度 0..3 矩阵 | comp/赋值异常透传 | O(n+m) | merge_minmax_permutation_test、edge_cases_test、complexity_test | `[x]` |
 | 69 | `set_intersection(...)` | A | [alg.set.operations] | 交集（取最小重数） | 无交集→空输出 | 同上 | O(n+m) | merge_minmax_permutation_test、edge_cases_test | `[x]` |
 | 70 | `set_difference(...)` | A | [alg.set.operations] | 差集（多重集重数差） | 空/全包含 | 同上 | O(n+m) | merge_minmax_permutation_test、edge_cases_test | `[x]` |
@@ -169,7 +169,7 @@
 |---|---|---|---|
 | A) gcov 异常边 / EH cleanup landing-pad | 16 | 347, 639, 709, 729, 735, 742, 1288, 1344, 1368, 1472, 1494, 1587, 1588, 1780, 1781, 2572 | 调用点可能抛异常（谓词/比较器/拷贝构造）；GCC -O0 --coverage 为每个 call 生成恒 0 EH 分支块。异常传播语义已由 `exception_paths_test.cpp` 的 20+ 抛出点覆盖（谓词/比较器/拷贝构造抛异常均正确传播），但 EH 清理块在正常返回路径**永不执行**，属结构性不可达 |
 | B) introsort/introselect 深度上限 → 堆选择兜底 | 4 | 1680, 1682, 1684, 1685 | 需 median-of-3 killer 对抗语料；边界矩阵（有序/逆序/全等/随机/bit-reversal/伪 killer，n=512..4096）均未触发；构造真实对抗语料属 Phase 2 外部语料任务。兜底语义（`__heap_select`）已由 nth_element/partial_sort/堆族测试独立覆盖 |
-| C) 防御性不可达分支 | 1 | 2167 | `__merge_backward` 的「左区间为空」防御：唯一调用点 `__merge_adaptive` 在 len1<=len2 分支且 `__inplace_merge` 前置已排除 len1==0，公开 API 不可达 |
+| C) 防御性不可达分支 | 1 | 1910 | `__move_merge_backward` 的空半区提前返回（GCC 6.4 `__move_merge_adaptive_backward` 同结构，BUG-ALGO-001 修复时随参考实现引入）：唯一调用点 `__merge_adaptive` 的前置条件已排除空半区，公开 API 不可达；覆盖率基线行号需随本次修复重登记（`algorithm.coverage-exceptions` 为历史基线） |
 
 ## 5. 先红后绿（mutation）证据
 

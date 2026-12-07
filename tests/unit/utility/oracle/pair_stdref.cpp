@@ -54,14 +54,14 @@ int case_copy_first()
 
 int case_convert_first()
 {
-	std::pair<int, short> src(5, 6);
+	std::pair<int, short> src(5, static_cast<short>(6));
 	std::pair<long, double> dst(src);
 	return (int)dst.first;
 }
 
 int case_convert_second()
 {
-	std::pair<int, short> src(5, 6);
+	std::pair<int, short> src(5, static_cast<short>(6));
 	std::pair<long, double> dst(src);
 	return (int)dst.second;
 }
@@ -103,7 +103,7 @@ int case_assign_second()
 int case_conv_assign_second()
 {
 	std::pair<int, int> dst(1, 2);
-	dst = std::pair<short, short>(15, 16);
+	dst = std::pair<short, short>(static_cast<short>(15), static_cast<short>(16));
 	return dst.second;
 }
 

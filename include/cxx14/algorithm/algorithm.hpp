@@ -62,6 +62,12 @@
 
 
 
+/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
+ * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
+ * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：introsort 的 __partial_sort/递归调用在 gcc4.4 -O2 的 -Wuninitialized 假阳性 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC diagnostic ignored "-Wuninitialized"
+#endif
 namespace cxx14
 {
 
@@ -1219,7 +1225,11 @@ shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
 {
   if (__first == __last) return;
   for (_RandomAccessIterator __i = __first + 1; __i != __last; ++__i)
-    cxx14::iter_swap(__i, __first + __g((__i - __first) + 1));
+    /* 引擎接口 operator()(n) 的 n 取 unsigned long；difference_type 在 LLP64
+     * (Windows 64) 为 __int64 → 显式转换避免 MSVC /W4 C4244（区间长度受
+     * 随机访问容器大小限制，转换语义等价）。 */
+    cxx14::iter_swap(__i, __first +
+                     __g(static_cast<unsigned long>((__i - __first) + 1)));
 }
 
 // GCC 6.4: __unique（bits/stl_algo.h:959；C++14 经 _GLIBCXX_MOVE 搬移）。
@@ -1898,34 +1908,34 @@ __move_merge(_InputIterator1 __first1, _InputIterator1 __last1,
 		       cxx14::__move(__first1, __last1, __result));
 }
 
-// GCC: __move_merge_backward（bits/stl_algo.h:2672）
+// GCC: __move_merge_adaptive_backward（bits/stl_algo.h:2323）：双向迭代器安全——
+// 预减 --__last（非 -1）+ 空半区提前返回；[alg.merge] 公开 inplace_merge 须接受 std::list（BUG-ALGO-001）。
 template<typename _BidirectionalIterator1, typename _BidirectionalIterator2,
 	 typename _BidirectionalIterator3, typename _Compare>
 _BidirectionalIterator3
-__move_merge_backward(_BidirectionalIterator1 __first1,
-		      _BidirectionalIterator1 __last1,
-		      _BidirectionalIterator2 __first2,
-		      _BidirectionalIterator2 __last2,
+__move_merge_backward(_BidirectionalIterator1 __first1, _BidirectionalIterator1 __last1,
+		      _BidirectionalIterator2 __first2, _BidirectionalIterator2 __last2,
 		      _BidirectionalIterator3 __result, _Compare __comp)
 {
-  while (__first1 != __last1 && __first2 != __last2)
+  if (__first1 == __last1) return cxx14::__move_backward(__first2, __last2, __result);
+  if (__first2 == __last2) return __result;
+  --__last1; --__last2;
+  while (true)
     {
-      if (__comp(*(__last2 - 1), *(__last1 - 1)))
+      if (__comp(*__last2, *__last1))
 	{
-	  --__result;
-	  cxx14::__move_assign(*__result, *(__last1 - 1));
+	  --__result; cxx14::__move_assign(*__result, *__last1);
+	  if (__first1 == __last1)
+	    return cxx14::__move_backward(__first2, ++__last2, __result);
 	  --__last1;
 	}
       else
 	{
-	  --__result;
-	  cxx14::__move_assign(*__result, *(__last2 - 1));
+	  --__result; cxx14::__move_assign(*__result, *__last2);
+	  if (__first2 == __last2) return __result;
 	  --__last2;
 	}
     }
-  return cxx14::__move_backward(__first2, __last2,
-				cxx14::__move_backward(__first1, __last1,
-						       __result));
 }
 
 template<typename _BidirectionalIterator, typename _Distance,

@@ -177,6 +177,32 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 - `/W4` 只挂在库目标自身（cl 不认 `-Wall -Wextra -pedantic`，MSVC 走 `/W4`），
   不向消费者传播告警等级。
 
+### 32 位 / i386 目标与 libatomic（L-14）
+
+`cxx14::atomic` 对 8 字节类型（`long long` / `unsigned long long` / 8 字节 POD）
+使用 GCC/clang 的 `__atomic_*` 内建。是否**内联**取决于目标架构：
+
+- x86_64、i686+（有 `cmpxchg8b`）等有原生 RMW 的目标：内联，**无需**额外库；
+- i386 等「无 486 RMW」目标（典型：`clang++ -m32` 默认 target）：8 字节
+  `__atomic_compare_exchange_n` 会降级为 libatomic 的
+  `__atomic_compare_exchange` 调用，**链接时必须加 `-latomic`**，否则报
+  `undefined reference to '__atomic_compare_exchange'`（矩阵实测 clang22 -m32）。
+
+本库自身测试的 CMake 会做**编译+链接探测**（`check_cxx_source_compiles` 跑真实
+8 字节 CAS，继承 `-m32`/`-march` 等架构旗标）：不能内联时自动给测试目标链接
+`libatomic`；能内联则完全不引入该依赖（不按编译器名/架构名硬编码）。configure
+日志会打印 `8 字节 __atomic_* 不可内联（32 位目标）：测试目标链接 libatomic`。
+
+**消费者**（`find_package(cxx14)` / `add_subdirectory`）在 32 位 i386 目标上需自行
+给使用 8 字节原子的 target 加 `-latomic`：
+
+```cmake
+target_link_libraries(app PRIVATE cxx14::cxx14 atomic)
+# 或：target_link_options(app PRIVATE -latomic)
+```
+
+文档/打包说明见 `docs/source-distribution.md` §3。
+
 常用开关：
 
 | 选项 | 默认 | 说明 |

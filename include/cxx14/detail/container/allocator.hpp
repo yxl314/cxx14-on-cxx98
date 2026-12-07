@@ -812,6 +812,13 @@ template<typename _Alloc, typename _Tp>
   };
 
 
+#if CXX14_COMPILER_MSVC
+/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
+ * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
+ * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
+# pragma warning(push)
+# pragma warning(disable: 4180)
+#endif
 template<typename _Alloc, typename _Up, bool = __alloc_has_construct0<_Alloc, _Up>::value>
   struct __alloc_construct_dispatch0
   {
@@ -980,6 +987,9 @@ template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3
     }
   };
 
+#if CXX14_COMPILER_MSVC
+# pragma warning(pop)
+#endif
 template<typename _Alloc, typename _Up, bool = __alloc_has_destroy<_Alloc, _Up>::value>
   struct __alloc_destroy_dispatch
   {

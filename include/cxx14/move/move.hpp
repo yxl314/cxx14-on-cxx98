@@ -233,12 +233,22 @@ struct is_class_or_union
 // `const T` 对函数类型仍等于 T（cv 被忽略），故 is_const<const T> 为假；
 // 数组要排除——C++98 中数组的 cv 修饰落在元素类型上，const 数组不满足
 // “const T 是 const 限定类型”，会被误判为函数。
+#if CXX14_COMPILER_MSVC
+/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
+ * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
+ * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
+# pragma warning(push)
+# pragma warning(disable: 4180)
+#endif
 template<typename T>
 struct is_function
 {
 	enum { value = (!is_array<T>::value && !is_const<const T>::value) ? 1 : 0 };
 };
 
+#if CXX14_COMPILER_MSVC
+# pragma warning(pop)
+#endif
 // 平凡移动判据（参考《移动语义》S13 白名单的保守子集，改为“补集”写法）：
 //   * 平凡 = 非类/联合、非数组、非函数 —— 即算术类型、指针、枚举、成员指针、
 //     以及编译器扩展算术（long long 等）都按“move 即拷贝”处理，与 C++14

@@ -46,6 +46,24 @@ typedef ::cxx14::null_type null_type;
 
 // 逐档 apply：一条宏 = 一个元数，调用点只写本档实参（避免模板 switch 把
 // 所有档位都实例化到每个元数上）。
+/* 0 元档单独一条无变参宏：C++98 -pedantic 对"空可变实参"给
+ * "empty macro arguments / ISO C99 requires rest arguments"（gcc4.4 无法用
+ * -Wno-* 关闭），改为不触发该语法（语义与 CHECK_APPLY(0,0) 相同）。 */
+#define CHECK_APPLY0(EXPECTED)                                                 \
+  do                                                                           \
+    {                                                                          \
+      typedef ::cxx14::variadic::construct<vtest::variadic_target,             \
+                                           ::cxx14::null_type> ctor;           \
+      const int __before = vtest::variadic_target::ctor_calls;                 \
+      vtest::variadic_target *__p = ctor::apply();                             \
+      ASSERT_TRUE(__p != 0);                                                   \
+      EXPECT_EQ(0, __p->arity);                                                \
+      EXPECT_EQ(EXPECTED, __p->sum);                                           \
+      EXPECT_EQ(__before + 1, vtest::variadic_target::ctor_calls);             \
+      delete __p;                                                              \
+    }                                                                          \
+  while (0)
+
 #define CHECK_APPLY(N, EXPECTED, ...)                                          \
   do                                                                           \
     {                                                                          \
@@ -98,7 +116,7 @@ typedef ::cxx14::null_type null_type;
 // ---------------------------------------------------------------------------
 TEST(VariadicConstruct, ArityMatrixApply)
 {
-  CHECK_APPLY(0, 0);
+  CHECK_APPLY0(0);
   CHECK_APPLY(1, 1, 1);
   CHECK_APPLY(2, 3, 1, 2);
   CHECK_APPLY(3, 6, 1, 2, 3);

@@ -43,6 +43,10 @@
   收 `%{_includedir}/cxx14/**/*.hpp`、`%{_libdir}/libcxx14_smart_ptr.a`、
   `%{_libdir}/cmake/cxx14/`、`%{_datadir}/cxx14/COPYING*`。
 - **单头/amalgamation**：暂未提供 `single_include/` 产物（结构评审 P2-7，v9 规划）。
+- **32 位 i386 / 无 486 RMW 目标**：8 字节 `__atomic_*` 会降级为 libatomic 调用，
+  消费者需给使用 8 字节原子的 target 链接 `-latomic`（详见 README「32 位 / i386
+  目标与 libatomic」；本库测试的 CMake 用真实编译+链接探测自动处理，不按编译器
+  名/架构名硬编码）。
 
 ## 4. 相关文档与门禁
 

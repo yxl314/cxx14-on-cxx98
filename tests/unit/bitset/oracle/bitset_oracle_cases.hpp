@@ -56,7 +56,10 @@ unsigned long pack(const _Bitset& __b)
 static inline unsigned long default_queries()
 {
   ct::bitset<8> __b;
-  unsigned long __r = __b.size() * 1000 + __b.count() * 100;
+  /* C4267：size()/count() 返回 size_t（Windows 64 位为 64-bit），显式收窄到
+     本用例 checksum 的 unsigned long（值域远小于 2^32，语义无损）。 */
+  unsigned long __r = static_cast<unsigned long>(__b.size()) * 1000UL
+                    + static_cast<unsigned long>(__b.count()) * 100UL;
   __r += __b.none() ? 10 : 0;
   __r += __b.any() ? 1 : 0;
   return __r;
@@ -268,7 +271,8 @@ static inline unsigned long to_string_default()
 
 static inline unsigned long to_string_custom()
 {
-  ct::bitset<8>(0xA5UL).to_string('a', 'b');
+  /* C4834：to_string 返回的字符串此处刻意丢弃（同时验证不抛/不崩），显式 void。 */
+  (void)ct::bitset<8>(0xA5UL).to_string('a', 'b');
   return ct::bitset<8>(0xA5UL).to_string('a', 'b') == "babaabab" ? 1UL : 0UL;
 }
 
@@ -355,29 +359,31 @@ static inline unsigned long stream_in_wide()
 static inline unsigned long out_of_range_set()
 {
   ct::bitset<8> __b;
+  unsigned long __r = 0;
   try
     {
       __b.set(8);
     }
   catch (const std::out_of_range&)
     {
-      return 1;
+      __r = 1;
     }
-  return 0;
+  return __r;   /* 不以 catch 内 return 收口：MSVC /O2 判后续 return 不可达(C4702) */
 }
 
 static inline unsigned long out_of_range_test()
 {
   ct::bitset<0> __b;
+  unsigned long __r = 0;
   try
     {
       (void)__b.test(0);
     }
   catch (const std::out_of_range&)
     {
-      return 1;
+      __r = 1;
     }
-  return 0;
+  return __r;   /* 同上：避免 MSVC C4702 */
 }
 
 static inline unsigned long invalid_string_char()

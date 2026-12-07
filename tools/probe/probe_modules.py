@@ -21,8 +21,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from common import (ProbeResult, add_common_args, compilers, main_guard,
-                    parallel_map, repo_paths, run)
+from common import (ProbeResult, add_common_args, compilers, compile_file,
+                    is_msvc, main_guard, parallel_map, repo_paths, run,
+                    warning_count)
 
 # 每个模块：只 include 本模块聚合头 + 代表性 API 调用（C++98 语法）。
 # 断言失败用 CHECK；main 返回非 0 表示运行失败。
@@ -275,13 +276,15 @@ def main() -> int:
 
         def job(item):
             m, src_path = item
-            exe = os.path.join(outdir, m)
-            rc, out = run([cxx, "-std=c++98", "-O2", "-pthread",
-                           "-Wall", "-Wextra", "-pedantic",
-                           "-I", str(include), src_path, "-o", exe], timeout=300)
+            # 跨编译器命令形态（GCC: -std=c++98 -Wall -Wextra -pedantic；
+            # MSVC: /std:c++14 /W4 /utf-8 + /Fe）：收口在 common.compile_file。
+            exe = os.path.join(outdir, m + (".exe" if os.name == "nt" else ""))
+            opt = ["/O2"] if is_msvc(cxx) else ["-O2"]
+            rc, out = compile_file(cxx, src_path, exe, include,
+                                   extra_flags=opt, timeout=300)
             if rc != 0:
                 return m, False, "编译失败：\n" + out[:1200], 0
-            warns = sum(1 for ln in out.splitlines() if "warning:" in ln)
+            warns = warning_count(out)
             rc2, out2 = run([exe], timeout=120)
             return m, (rc2 == 0 and warns == 0), out2[:800], warns
 

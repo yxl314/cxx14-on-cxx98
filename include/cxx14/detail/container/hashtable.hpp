@@ -1570,7 +1570,8 @@ namespace container
       reserve(::std::size_t __n)
       {
 	_Hashtable* __this = static_cast<_Hashtable*>(this);
-	__this->rehash(CXX14_BUILTIN_CEIL(__n / max_load_factor()));
+	__this->rehash(static_cast< ::std::size_t>(
+	    CXX14_BUILTIN_CEIL(__n / max_load_factor())));   /* 桶数：显式收窄 */
       }
 
     private:

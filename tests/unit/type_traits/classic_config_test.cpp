@@ -29,6 +29,9 @@
 #if defined(__GNUC__) && !defined(__clang__) && !defined(_MSC_VER) \
 	&& (__GNUC__ >= 5)
 #define CXX14_TT_SIM_CLASSIC_ONLY 1
+/* 在伪造 __GNUC__=4.4 之前记录"真实 GCC>=5"：后面的 -Wlong-long 定点抑制
+ * 必须按真实版本判定（伪造后 __GNUC__ 恒为 4，条件永远不成立）。 */
+#define CXX14_TT_SIM_REAL_GNUC_GE5 1
 /* 关掉宿主精确探测，并伪造 GCC 4.x 版本，让平台层选择经典集 + 保守近似。
  * task-148：`#undef __has_builtin` 的告警下沉到 no_has_builtin.hpp（system_header）。 */
 #include "oracle/no_has_builtin.hpp"
@@ -46,10 +49,22 @@
 # pragma clang diagnostic push
 # pragma clang diagnostic ignored "-Wdeprecated-builtins"
 #endif
+/* L-4（task-55）：本 TU 伪造 __GNUC__=4.4，平台层据此走 GCC4.4 回退档
+ * （无 #pragma GCC diagnostic push/pop，只有 __extension__），但真实编译器是
+ * GCC5+/11，其 -pedantic 对 long long 仍报 -Wlong-long。平台层被"降级模拟"时
+ * 无法同时识别真实版本 → 测试侧对真实现代 GCC 定点抑制该告警（仅本 TU，
+ * 不涉及库头；其余 TU 的平台层告警抑制照常生效）。 */
+#if defined(CXX14_TT_SIM_REAL_GNUC_GE5)
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wlong-long"
+#endif
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include "static_contract_matrix.hpp"
 #include "legacy_config_matrix.hpp"
+#if defined(CXX14_TT_SIM_REAL_GNUC_GE5)
+# pragma GCC diagnostic pop
+#endif
 #if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)
 # pragma clang diagnostic pop
 #endif

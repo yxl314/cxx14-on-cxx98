@@ -44,6 +44,12 @@
 #include <cxx14/functional/detail/arity_macros.hpp>
 #include <cxx14/functional/detail/callable_store_include.hpp>
 
+/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
+ * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
+ * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：_Bind 构造函数内联 fntest::widget 数组的 -Wuninitialized 假阳性 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC diagnostic ignored "-Wuninitialized"
+#endif
 namespace cxx14
 {
 
@@ -140,6 +146,13 @@ struct is_reference_wrapper<reference_wrapper<_Tp> > : public true_type
 };
 
 // GCC functional 第 879-888 行：_Maybe_wrap_member_pointer。
+#if CXX14_COMPILER_MSVC
+/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
+ * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
+ * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
+# pragma warning(push)
+# pragma warning(disable: 4180)
+#endif
 template <typename _Tp>
 struct _Maybe_wrap_member_pointer
 {
@@ -152,6 +165,9 @@ struct _Maybe_wrap_member_pointer
   }
 };
 
+#if CXX14_COMPILER_MSVC
+# pragma warning(pop)
+#endif
 template <typename _Tp, typename _Class>
 struct _Maybe_wrap_member_pointer<_Tp _Class::*>
 {

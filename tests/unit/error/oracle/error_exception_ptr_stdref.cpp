@@ -18,28 +18,30 @@ struct StdCustomEx
 
 int std_rethrow_value()
 {
+	int __r = -1;
 	try
 	{
 		std::rethrow_exception(std::make_exception_ptr(42));
 	}
 	catch (int x)
 	{
-		return x;
+		__r = x;
 	}
-	return -1;
+	return __r;   /* catch 内收口会让 MSVC /O2 判尾部 return 不可达(C4702) */
 }
 
 int std_rethrow_custom_value()
 {
+	int __r = -1;
 	try
 	{
 		std::rethrow_exception(std::make_exception_ptr(StdCustomEx(17)));
 	}
 	catch (const StdCustomEx &e)
 	{
-		return e.v;
+		__r = e.v;
 	}
-	return -1;
+	return __r;   /* 同上（C4702） */
 }
 
 int std_caught_current_equal()
@@ -76,14 +78,15 @@ int std_nested_capture_nonnull()
 
 int std_nested_rethrow_value()
 {
+	int __r = -1;
 	try { throw 5; }
 	catch (...)
 	{
 		try { std::throw_with_nested(5); }    /* 非类类型：std 原样抛出 int */
-		catch (int v) { return v; }
-		catch (...) { return -2; }
+		catch (int v) { __r = v; }
+		catch (...) { __r = -2; }
 	}
-	return -1;
+	return __r;   /* 同上（C4702） */
 }
 
 } // namespace

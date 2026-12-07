@@ -277,7 +277,7 @@ TEST(FunctionalBugfixRegression, SmartPointerInvoke)
   int __ten = 10;
   cxx14::invoke(&fntest::widget::set, __up, __ten);
   EXPECT_EQ(10, __up->m);
-  (void)assign_through;
+  (void)&assign_through;  /* C4551：函数名不能直接转 void，取地址保持引用 */
 }
 
 // R2（task-101）：mem_fn 右值/临时量实参与临时对象

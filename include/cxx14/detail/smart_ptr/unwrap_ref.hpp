@@ -1,6 +1,8 @@
 #ifndef CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP
 #define CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP 1
 
+#include <cxx14/detail/platform/compiler/version.hpp>  /* CXX14_COMPILER_MSVC（本头无其它 include，不可依赖包含顺序） */
+
 // ===========================================================================
 // cxx14/detail/smart_ptr/unwrap_ref.hpp —— 智能指针工厂的 reference_wrapper 解包
 //
@@ -78,6 +80,13 @@ private:
 //   * 其它 A（含 tag<T>、普通 const 左值）→ type = A，apply 原样按 const& 透传。
 // `apply` 的返回类型在不同特化下不同（引用 / 格值），调用点按模板推导工作。
 // ---------------------------------------------------------------------------
+#if CXX14_COMPILER_MSVC
+/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
+ * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
+ * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
+# pragma warning(push)
+# pragma warning(disable: 4180)
+#endif
 template <typename _A>
 struct _Unwrap_ref
 {
@@ -90,6 +99,9 @@ struct _Unwrap_ref
   }
 };
 
+#if CXX14_COMPILER_MSVC
+# pragma warning(pop)
+#endif
 template <typename _Tp>
 struct _Unwrap_ref<reference_wrapper<_Tp> >
 {

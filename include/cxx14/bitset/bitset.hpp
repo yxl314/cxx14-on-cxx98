@@ -61,6 +61,12 @@
    ((__n) % CXX14_BITSET_BITS_PER_WORD == 0 ? 0 : 1))
 #define CXX14_BITSET_BITS_PER_ULL (CHAR_BIT * sizeof(cxx14::detail::uint64_t))
 
+/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
+ * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
+ * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：bitset<0> 实例化的无符号<0 比较在 gcc4.4 的 -Wtype-limits 假阳性 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# pragma GCC diagnostic ignored "-Wtype-limits"
+#endif
 namespace cxx14
 {
 
@@ -442,7 +448,7 @@ struct __check_position<0>
       { }
 
       _Base_bitset(detail::uint64_t __val)
-      : _M_w(__val)
+      : _M_w(static_cast<_WordT>(__val))   /* 截断到字宽：_WordT 即本特化字型 */
       { }
 
       static  size_t

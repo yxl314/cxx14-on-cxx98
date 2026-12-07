@@ -129,6 +129,11 @@ class Guard(object):
                              % self.repo)
         self.include = os.path.join(self.src, "include")
         self.cxx = cxx
+        # MSVC 适配（task-55）：cl 不接受 -std=c++XX / -fsyntax-only / -o；
+        # 文档/头为 UTF-8，必须 /utf-8（否则 cp936 解码 C2001/C4819 假红）。
+        _cxx_name = os.path.basename(str(cxx)).lower()
+        self.is_msvc = _cxx_name in ("cl.exe", "cl") or \
+            _cxx_name.startswith("clang-cl")
         self.do_compile = do_compile
         self.violations = []
         self.checks = 0
@@ -182,7 +187,14 @@ class Guard(object):
                     + "\nreturn 0;\n}\n")
         with open(path, "w", encoding="utf-8") as fp:
             fp.write(body)
-        cmd = [self.cxx, lang_std, "-I", self.include, "-fsyntax-only", path]
+        if self.is_msvc:
+            # 真实编译到 .obj：/Zs（仅语法）不实例化模板，会漏语义错误；
+            # 文档块是语句级片段，/c 足够且比链接快。
+            obj = os.path.join(self._tmp, name[:-4] + ".obj")
+            cmd = [self.cxx, "/nologo", "/EHsc", "/utf-8", "/Zc:__cplusplus",
+                   "/std:c++14", "/I", self.include, "/c", path, "/Fo" + obj]
+        else:
+            cmd = [self.cxx, lang_std, "-I", self.include, "-fsyntax-only", path]
         try:
             proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, timeout=180)
@@ -197,6 +209,9 @@ class Guard(object):
         return proc.returncode, out, diag
 
     def compiler_supports_cxx14(self):
+        if self.is_msvc:
+            # cl 无 -std 选项（/std:c++14 是最低可用档），MSVC C++14 支持恒真。
+            return True
         path = os.path.join(self._tmp, "cxx14_probe.cpp")
         with open(path, "w", encoding="utf-8") as fp:
             fp.write("int main() { auto __f = [](auto x) { return x; }; "

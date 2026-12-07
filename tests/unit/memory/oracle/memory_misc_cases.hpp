@@ -41,10 +41,19 @@ struct MemPlain
 #else
 # define MEM_MISC_ALIGNAS(n) __attribute__((aligned(n)))
 #endif
+/* 对齐探针缓冲：显式 1024 对齐必然产生尾部填充（C4324 信息性告警）；
+ * 该填充是类型语义的一部分（用例要保证地址模对齐值），定点抑制。 */
+#if defined(_MSC_VER)
+# pragma warning(push)
+# pragma warning(disable: 4324)
+#endif
 struct MEM_MISC_ALIGNAS(1024) MemAlignBuffer
 {
   double force_align;
   char bytes[4096];
 };
+#if defined(_MSC_VER)
+# pragma warning(pop)
+#endif
 
 #endif /* CXX14_TESTS_MEMORY_MISC_CASES_HPP */

@@ -953,8 +953,12 @@ TEST(CoverageFill, NotifyAllAtThreadExitSecondInstance)
  * （误用矩阵故意在空 device 上调用成员；运行时由 system_error 兜底）。测试侧
  * 抑制该诊断，保证合并基线 0 告警；clang 不产生该告警，不加 pragma。 */
 #if defined(__GNUC__) && !defined(__clang__)
+/* GCC < 4.6 无 diagnostic push/pop（centos6 gcc4.4.7 报 -Wpragmas）→ 版本门控。 */
+#if defined(__GNUC__) && !defined(__clang__) && \
+    (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnonnull"
+#endif
 #endif
 
 /* 默认构造（不拥有任何 mutex）的 shared_lock 误用路径：故意进入
@@ -1005,7 +1009,10 @@ TEST(CoverageFill, SharedLockMisuseMatrix)
   ExerciseNonOwningSharedLock();
 }
 #if defined(__GNUC__) && !defined(__clang__)
+#if defined(__GNUC__) && !defined(__clang__) && \
+    (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
 #pragma GCC diagnostic pop
+#endif
 #endif
 
 struct HoldSharedExclusive

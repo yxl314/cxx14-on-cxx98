@@ -146,6 +146,11 @@ class Guard(object):
             raise SystemExit("无法定位仓库：%s（需要 include/cxx14）"
                              % self.repo)
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
+        # task-55（32 位矩阵）：下游消费者必须继承构建架构，否则 32 位安装包
+        # 的 version 文件按 CMAKE_SIZEOF_VOID_P 正确拒绝 64 位消费者（合理语义，
+        # 不应放行）；这里把构建缓存里的 C/CXX 旗标（含 -m32）继承给下游，
+        # 只让"架构匹配"成立，不改变任何版本/架构不兼容判定。
+        self.inherited_flags = self._read_build_cache_flags()
         self.cxx = cxx
         self.do_build = do_build
         self.violations = []
@@ -173,6 +178,37 @@ class Guard(object):
                 raise SystemExit("version.hpp 缺 CXX14_VERSION_%s" % key)
             vals[key] = m.group(1)
         return "%s.%s.%s" % (vals["MAJOR"], vals["MINOR"], vals["PATCH"])
+
+    # -- 构建缓存继承（32/64 位矩阵） -------------------------------------
+    def _read_build_cache_flags(self):
+        """从 --build-dir 的 CMakeCache.txt 读 C/CXX 编译旗标（含 -m32）。
+
+        返回可直接追加到下游 cmake 的 -D 参数列表；缓存缺失/无旗标时为空，
+        保持旧行为（单架构 CI 不变）。
+        """
+        if not self.build_dir:
+            return []
+        cache = os.path.join(self.build_dir, "CMakeCache.txt")
+        if not os.path.isfile(cache):
+            return []
+        flags = {}
+        try:
+            with open(cache, "r", encoding="utf-8", errors="replace") as fp:
+                for line in fp:
+                    m = re.match(r"^(CMAKE_(?:C|CXX)_FLAGS(?::[A-Z]+)?)=(.*)$",
+                                 line.strip())
+                    if m:
+                        flags[m.group(1).split(":")[0]] = m.group(2).strip()
+        except OSError:
+            return []
+        args = []
+        cxx_flags = flags.get("CMAKE_CXX_FLAGS", "")
+        c_flags = flags.get("CMAKE_C_FLAGS", "")
+        if cxx_flags:
+            args.append("-DCMAKE_CXX_FLAGS=" + cxx_flags)
+        if c_flags:
+            args.append("-DCMAKE_C_FLAGS=" + c_flags)
+        return args
 
     # -- cmake helpers ---------------------------------------------------
     def cmake(self):
@@ -354,15 +390,16 @@ class Guard(object):
         build = os.path.join(con_dir, "build")
         os.makedirs(build)
         modern = self.cmake_version() >= (3, 13)
+        arch_args = list(self.inherited_flags)
         if modern:
             cmd = [cmake, "-S", con_dir, "-B", build,
                    "-DCMAKE_PREFIX_PATH=" + prefix,
                    "-DCMAKE_CXX_COMPILER=" + self.cxx,
-                   "-DCMAKE_BUILD_TYPE=Release"]
+                   "-DCMAKE_BUILD_TYPE=Release"] + arch_args
         else:
             cmd = [cmake, con_dir, "-DCMAKE_PREFIX_PATH=" + prefix,
                    "-DCMAKE_CXX_COMPILER=" + self.cxx,
-                   "-DCMAKE_BUILD_TYPE=Release"]
+                   "-DCMAKE_BUILD_TYPE=Release"] + arch_args
         rc, out = self.run_cmd(cmd, cwd=None if modern else build)
         if not self.check(rc == 0, "下游 find_package(cxx14 %s) 失败（rc=%d）：%s"
                           % (self.version, rc, out[-700:])):
@@ -371,7 +408,15 @@ class Guard(object):
         if not self.check(rc == 0, "下游链接/编译失败（rc=%d）：%s"
                           % (rc, out[-700:])):
             return
-        exe = os.path.join(build, "cxx14_consumer")
+        # Windows/MSVC 适配（task-55）：产物名带 .exe；多配置生成器（VS/Ninja
+        # Multi-Config）把产物放在 <build>/<Config>/ 下（win11 实测 ctest 假红：
+        # 找不到无后缀的 cxx14_consumer）。按优先级探测候选路径。
+        _base = os.path.join(build, "cxx14_consumer")
+        _cands = [_base + ".exe", _base]
+        for _cfg in ("Debug", "Release", "RelWithDebInfo", "MinSizeRel"):
+            _cands.append(os.path.join(build, _cfg, "cxx14_consumer.exe"))
+            _cands.append(os.path.join(build, _cfg, "cxx14_consumer"))
+        exe = next((c for c in _cands if os.path.isfile(c)), _cands[0])
         self.check(os.path.isfile(exe), "下游可执行文件未生成：%s" % exe)
         if not os.path.isfile(exe):
             return
@@ -393,11 +438,12 @@ class Guard(object):
         build = os.path.join(con_dir, "build")
         os.makedirs(build)
         modern = self.cmake_version() >= (3, 13)
+        arch_args = list(self.inherited_flags)
         if modern:
             cmd = [cmake, "-S", con_dir, "-B", build,
-                   "-DCMAKE_PREFIX_PATH=" + prefix]
+                   "-DCMAKE_PREFIX_PATH=" + prefix] + arch_args
         else:
-            cmd = [cmake, con_dir, "-DCMAKE_PREFIX_PATH=" + prefix]
+            cmd = [cmake, con_dir, "-DCMAKE_PREFIX_PATH=" + prefix] + arch_args
         rc, out = self.run_cmd(cmd, cwd=None if modern else build)
         self.check(rc != 0,
                    "find_package(cxx14 999.0) 竟然成功（版本兼容文件说谎）")

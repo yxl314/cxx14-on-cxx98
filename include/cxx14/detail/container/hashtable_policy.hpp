@@ -537,7 +537,8 @@ using ::std::ptrdiff_t;
     // Return a bucket count appropriate for n elements
     ::std::size_t
     _M_bkt_for_elements(::std::size_t __n) const
-    { return CXX14_BUILTIN_CEIL(__n / (long double)_M_max_load_factor); }
+    { return static_cast< ::std::size_t>(
+	CXX14_BUILTIN_CEIL(__n / (long double)_M_max_load_factor)); }
 
     // __n_bkt is current bucket count, __n_elt is current element count,
     // and __n_ins is number of elements to be inserted.  Do we need to

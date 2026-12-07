@@ -343,9 +343,15 @@ def selftest():
            bool(TMP_REF_RE.search("g++ /tmp/foo.cpp -o /tmp/foo")) and
            not TMP_REF_RE.search("std::tmp/foo") and
            not TMP_REF_RE.search("mytmp/foo"))
+    # Windows 适配（task-55）：ntpath 对 "/a/b" 这类无盘符路径的 normpath/
+    # isabs 与 POSIX 不同 → 断言必须用与实现相同的规范化口径，不能拿字面量比。
+    _probe_repo = os.path.join(os.sep, "a", "b", "repo")
     expect("workspace-root-default",
-           default_workspace_root("/a/b/repo") == os.path.normpath("/a/b"))
-    expect("workspace-root-norm", os.path.normpath("/a/b/../c") == "/a/c")
+           default_workspace_root(_probe_repo) ==
+           os.path.normpath(os.path.dirname(os.path.abspath(_probe_repo))))
+    expect("workspace-root-norm",
+           os.path.normpath(os.path.join(os.sep, "a", "b", "..", "c")) ==
+           os.path.normpath(os.path.join(os.sep, "a", "c")))
 
     with tempfile.TemporaryDirectory() as tmp:
         root = os.path.join(tmp, "repo")
@@ -366,8 +372,11 @@ def selftest():
         expect("hard-ref", hard == ["tests/code_bad.cpp:1"])
         expect("comment-ref-warn", "tests/bad_test.cpp:1" in warn)
         expect("docs-warn", docs == ["docs/note.md:1"])
+        # "/tmp/abs.cpp" 在 Windows 的 ntpath 下不是绝对路径（无盘符）；
+        # 用平台绝对路径构造保证「绝对路径必须判 FAIL」在两端都成立。
+        _abs_bad = os.path.join(os.path.abspath(os.sep), "abs.cpp")
         bad = check_paths(root, ["tests/bad_test.cpp", "../escape.cpp",
-                                 "/tmp/abs.cpp"])
+                                 _abs_bad])
         res = dict()
         for kind, _detail in bad:
             res[kind] = res.get(kind, 0) + 1

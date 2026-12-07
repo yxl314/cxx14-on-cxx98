@@ -211,6 +211,75 @@ endif()
 find_package(Threads REQUIRED)
 
 # ---------------------------------------------------------------------------
+# 32 位目标（i386 / 无 486 RMW）的 8 字节原子：libatomic 探测（task-55 L-14）
+#
+# x86_64 与 i686+（有 cmpxchg8b）的 8 字节 __atomic_compare_exchange_n 可内联；
+# 但 i386（clang -m32 默认 target）会调用 libatomic 的 __atomic_compare_exchange，
+# 链接时缺 -latomic 即失败（实测 clang22 -m32：atomic_arithmetic_test 的
+# undefined reference to `__atomic_compare_exchange`）。
+#
+# 这里用真实的「编译+链接」探测（check_cxx_source_compiles 走 try_compile，
+# 继承当前目录 CMAKE_CXX_FLAGS，含 -m32/-march 等架构旗标），不按编译器名或
+# 架构名硬编码：能内联 → 不链接任何额外库；不能内联 → 找 libatomic 并给测试
+# 目标链接它。库本体 header-only，消费者用 8 字节原子时同样要 -latomic
+# （README「32 位 / i386 目标」与 docs/source-distribution.md 已写明）。
+# gcc < 4.7 无 __atomic_* 内建（走 __sync_* 回退），跳过该探测避免误报。
+set(CXX14_ATOMIC_LIBRARY "")
+if(NOT MSVC
+   AND NOT (CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+            AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 4.7))
+  include(CheckCXXSourceCompiles)
+  # 探测必须用「与测试 TB 相同的调用形态」：局部 cxx14::atomic<long long> 的
+  # ++/CAS/fetch_add。裸 static long long 的 __atomic_compare_exchange_n 在
+  # clang -m32 上可内联（cmpxchg8b），但本地栈上 8 字节对象的通用 CAS 会降级
+  # libatomic（实测只有后者报 undefined reference）。
+  set(_cxx14_atomic_probe "
+#include <cxx14/atomic/atomic.hpp>
+int main() {
+  cxx14::atomic<long long> a(1);
+  long long expected = 0;
+  ++a;
+  a.compare_exchange_strong(expected, 5LL);
+  a.fetch_add(1);
+  return (int)a.load();
+}
+")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
+  check_cxx_source_compiles("${_cxx14_atomic_probe}" CXX14_ATOMIC_LINKABLE)
+  unset(CMAKE_REQUIRED_INCLUDES)
+  if(NOT CXX14_ATOMIC_LINKABLE)
+    find_library(CXX14_LIBATOMIC NAMES atomic)
+    if(CXX14_LIBATOMIC)
+      set(_cxx14_atomic_lib "${CXX14_LIBATOMIC}")
+    else()
+      # find_library 在 clang -m32 下可能看不到 gcc 的 32 位库目录（隐式库路径
+      # 由编译器驱动决定）；退回裸名 "atomic" 让链接器按 -latomic 解析，是否
+      # 真的可用仍由下面的 try_compile 链接探测裁决（探测才是事实源）。
+      set(_cxx14_atomic_lib "atomic")
+    endif()
+    if(_cxx14_atomic_lib)
+      set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
+      set(CMAKE_REQUIRED_LIBRARIES "${_cxx14_atomic_lib}")
+      check_cxx_source_compiles("${_cxx14_atomic_probe}" CXX14_ATOMIC_LINKABLE_WITH_LIBATOMIC)
+      unset(CMAKE_REQUIRED_LIBRARIES)
+      unset(CMAKE_REQUIRED_INCLUDES)
+      if(CXX14_ATOMIC_LINKABLE_WITH_LIBATOMIC)
+        set(CXX14_ATOMIC_LIBRARY "${_cxx14_atomic_lib}")
+        message(STATUS
+          "8 字节 __atomic_* 不可内联（32 位目标）：测试目标链接 libatomic（${_cxx14_atomic_lib}）；"
+          "消费者使用 8 字节原子运算时同样需 -latomic（见 README）")
+      endif()
+    endif()
+    if(NOT CXX14_ATOMIC_LIBRARY)
+      message(STATUS
+        "WARN: 8 字节 __atomic_* 不可内联且未找到 libatomic；使用 8 字节原子运算的测试将链接失败"
+        "（安装 libatomic，或改用 -march=i686+ / 64 位目标）")
+    endif()
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # 子目录（顺序即依赖）：
 #   src/      真实库目标 cxx14_smart_ptr（模块接口目标依赖它，必须先行）
 #   include/  17 个公开模块 + detail 内部层（每个模块目录自带 CMakeLists.txt）

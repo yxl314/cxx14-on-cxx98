@@ -159,13 +159,43 @@ def compile_text(text: str, cxx: str, include: Path, extra_flags=None,
     tmp = Path(tempfile.mkdtemp(prefix="cxx14probe-"))
     src = tmp / ("test" + suffix)
     src.write_text(text, encoding="utf-8")
-    binary = tmp / "a.out"
-    cmd = [cxx, *CXX98_FLAGS, *list(extra_flags or []), "-I", str(include),
+    binary = tmp / ("a.exe" if is_msvc(cxx) else "a.out")
+    cmd, binary = build_command(cxx, src, binary, include, extra_flags)
+    rc, out = run(cmd, cwd=tmp, timeout=timeout)
+    return rc, out, binary
+
+# ---------------------------------------------------------------------------
+# MSVC 适配（task-55 跨平台门禁）：cl.exe 不接受 -std=/-pedantic/-fsyntax-only
+# /-o；源码与头注释为 UTF-8，必须 /utf-8（cl 默认系统代码页 cp936 会把中文
+# 注释解码成非法字节 → C2001/C4819）；模板语义检查需要真实 /c（/Zs 不实例化）。
+# ---------------------------------------------------------------------------
+def is_msvc(cxx) -> bool:
+    name = Path(str(cxx)).name.lower()
+    return name in ("cl.exe", "cl") or name.startswith("clang-cl")
+
+
+def msvc_flags() -> list[str]:
+    return ["/nologo", "/EHsc", "/utf-8", "/Zc:__cplusplus", "/std:c++14"]
+
+
+def build_command(cxx, src, binary, include, extra_flags=None):
+    """返回 (cmd, binary)：GCC/Clang 用 -std=c++98 -o，MSVC 用 /std:c++14 /Fe。"""
+    extra = list(extra_flags or [])
+    if is_msvc(cxx):
+        cmd = [str(cxx)] + msvc_flags() + ["/I", str(include)] + extra + [
+            str(src), "/Fe" + str(binary)]
+        return cmd, binary
+    cmd = [str(cxx), *CXX98_FLAGS, *extra, "-I", str(include),
            str(src), "-o", str(binary)]
     if "-pthread" not in cmd:
         cmd.append("-pthread")
-    rc, out = run(cmd, cwd=tmp, timeout=timeout)
-    return rc, out, binary
+    return cmd, binary
+
+
+def compile_file(cxx, src, binary, include, extra_flags=None, timeout=300):
+    """编译（链接）单个源文件；跨编译器命令形态差异收口在此。"""
+    cmd, _ = build_command(cxx, src, binary, include, extra_flags)
+    return run(cmd, timeout=timeout)
 
 
 def compile_only(text: str, cxx: str, include: Path, extra_flags=None,
@@ -174,6 +204,11 @@ def compile_only(text: str, cxx: str, include: Path, extra_flags=None,
     tmp = Path(tempfile.mkdtemp(prefix="cxx14probe-"))
     src = tmp / ("test" + suffix)
     src.write_text(text, encoding="utf-8")
+    if is_msvc(cxx):
+        obj = tmp / "test.obj"
+        cmd = ([cxx] + msvc_flags() + list(extra_flags or [])
+               + ["/I", str(include), "/c", str(src), "/Fo" + str(obj)])
+        return run(cmd, cwd=tmp, timeout=timeout)
     flags = list(extra_flags or []) + cxx98_compat_flags(cxx)
     cmd = [cxx, *CXX98_FLAGS, *flags,
            "-I", str(include), "-fsyntax-only", str(src)]
@@ -181,7 +216,8 @@ def compile_only(text: str, cxx: str, include: Path, extra_flags=None,
 
 
 def warning_count(output: str) -> int:
-    return output.count("warning:")
+    import re as _re
+    return output.count("warning:") + len(_re.findall(r"warning C\d+", output))
 
 
 def parallel_map(fn, items, jobs: int | None = None):

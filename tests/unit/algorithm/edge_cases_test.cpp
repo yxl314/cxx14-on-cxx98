@@ -448,8 +448,10 @@ TEST(AlgorithmEdge, SearchFamilyBoundaryMatrix)
 	{
 		for (int nn = 0; nn <= 3; ++nn)
 		{
-			int hay[8];
-			int nee[4];
+			// 显式全初始化：后续只写 [0,hn)/[0,nn)，gcc -O2 的
+			// -Wmaybe-uninitialized 无法证明其余元素不被读（静态分析假阳性）。
+			int hay[8] = {0};
+			int nee[4] = {0};
 			for (int i = 0; i < hn; ++i)
 				hay[i] = i % 2;
 			for (int i = 0; i < nn; ++i)

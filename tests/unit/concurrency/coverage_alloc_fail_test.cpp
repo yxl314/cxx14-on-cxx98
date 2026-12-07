@@ -59,7 +59,9 @@ static long g_fail_at = -1;
  * 新 g++ 宽松不报）。delete 对应 throw()。 */
 // 测试刻意覆写全局 operator new/delete 注入分配失败；内部 malloc/free 配对是
 // 测试基建约定（非库代码）——抑制该配对告警（g++ 专用；clang 不报）。
-#if defined(__GNUC__) && !defined(__clang__)
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
+/* -Wmismatched-new-delete 自 GCC 11 引入；老 GCC（5.4 等）对未知诊断名报
+ * -Wpragmas → 按诊断引入版本门控（本 TU 单独目标，定点生效）。 */
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wmismatched-new-delete"
 #endif
@@ -90,7 +92,7 @@ void operator delete[](void *p) throw()
 {
   std::free(p);
 }
-#if defined(__GNUC__) && !defined(__clang__)
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
 # pragma GCC diagnostic pop
 #endif
 
