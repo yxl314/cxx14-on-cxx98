@@ -89,8 +89,8 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-| 35 | `system_clock`：`duration/rep/period/time_point`、`is_steady`、`now()`、`to_time_t`、`from_time_t` | A | [time.clock.system] 20.11.7.1 | 墙钟；`is_steady==false`；`now()` 返回当前墙钟；`to_time_t` 秒级截断、`from_time_t` 往返误差 ≤1s（同一时刻）；`duration=nanoseconds`、`rep=int64_t` | 时钟源实现定义（posix gettimeofday/clock_gettime、win FILETIME、其它 time()）；epoch=Unix 纪元（B 类平台前提）；**测试不断言绝对时刻**，只用往返差值/单调性 | `noexcept`（`throw()`） | O(1) | `clock_test.cpp`；oracle `is_steady`/类型 | [x] |
-| 36 | `steady_clock`（条件提供）：`duration/rep/period/time_point`、`is_steady`、`now()` | B/C | [time.clock.steady] 20.11.7.2 | 单调不倒退；`is_steady==true`；`now()` 单调 | **B**：仅在有单调时钟源平台提供；无源平台 **C 类不提供**（`CXX14_CHRONO_HAS_STEADY_CLOCK==0`，显式 `#error` 拒绝假实现）；epoch 未指定；不保证跨 suspend/重启连续 | `noexcept` | O(1) | `clock_test.cpp:SteadyClockMonotonic`；`hooks_test.cpp` 两档 | [x] |
+| 35 | `system_clock`：`duration/rep/period/time_point`、`is_steady`、`now()`、`to_time_t`、`from_time_t` | A | [time.clock.system] 20.11.7.1 | 墙钟；`is_steady==false`；`now()` 返回当前墙钟；`to_time_t` 秒级截断、`from_time_t` 往返误差 ≤1s（同一时刻）；`duration=nanoseconds`、`rep=int64_t` | 时钟源实现定义（posix gettimeofday/clock_gettime、win FILETIME、其它 time()）；**POSIX 实际用 `gettimeofday` → 微秒粒度（纳秒字段低 3 位十进制恒 0，狩猎实测最小 tick ≈1026ns；libstdc++ Linux 的 std::chrono 为 ns）**；win32 为 FILETIME（100ns 源）；single 后端为 `time()`（秒）；epoch=Unix 纪元（B 类平台前提）；**测试不断言绝对时刻**，只用往返差值/单调性 | `noexcept`（`throw()`） | O(1) | `clock_test.cpp`；oracle `is_steady`/类型 | [x] |
+| 36 | `steady_clock`（条件提供）：`duration/rep/period/time_point`、`is_steady`、`now()` | B/C | [time.clock.steady] 20.11.7.2 | 单调不倒退；`is_steady==true`；`now()` 单调 | **B**：仅在有单调时钟源平台提供；无源平台 **C 类不提供**（`CXX14_CHRONO_HAS_STEADY_CLOCK==0`，显式 `#error` 拒绝假实现）；epoch 未指定；不保证跨 suspend/重启连续；**单调源取时失败时 fail-fast（POSIX `abort()`、win32 QPC 频率异常同样 abort），不静默返回 0/不倒退**（BUG-CHRONO-005） | `noexcept` | O(1) | `clock_test.cpp:SteadyClockMonotonic`；`hooks_test.cpp` 两档；`clock_fail_test.cpp` 故障注入 | [x] |
 | 37 | `high_resolution_clock` | A | [time.clock.hires] 20.11.7.3 | 最短 tick 时钟；标准允许 alias | 本库 = `system_clock`（libstdc++ 同款；实现定义，登记为 B 边界：允许为 system 或 steady） | — | O(1) | `clock_test.cpp:HighResolutionClock` | [x] |
 | 38 | `is_steady` 的 **ODR 定义**（类模板基类方案） | A | [time.clock.general] 20.11.7/2；[basic.def.odr] | `&system_clock::is_steady`、`&steady_clock::is_steady` 在 `-O0` 多 TU 下必须链接通过且值正确；`sizeof/is_empty` 不变 | 历史 BUG-CHRONO-002 回归面：非模板 static 成员在 MinGW PE/COFF 上 weak 不可靠 → 用类模板基类 COMDAT；取址类型仍 `const bool*` | — | O(1) | `odr_test.cpp:ClockSteadyFlagStaticMember`（`-O0` 链接证据 §5） | [x] |
 | 39 | `CXX14_CHRONO_HAS_STEADY_CLOCK` 公开特性宏 | A | —（实现提供） | 值为 0/1；可 `-D...=0` 强制关闭复现无单调时钟平台；`=1` 而无源时 `#error` 诚实拒绝 | 源码内 `#define` 与 `-D` 等价（测试两档） | — | O(1) | `steady_disabled_test.cpp:SteadyClockNotProvided/HighResolutionClockFallback` | [x] |
@@ -120,7 +120,20 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 53 | `chrono_literals`（`operator""ns/s/ms…`） | C（不提供） | [time.suffix] 20.11.8 | C++98 无用户定义字面量语法 → 不提供 | `neg_chrono_literals_absent.cpp` | [x] |
 | 54 | `common_type` 无公共 rep / 9 元以上 | C（不提供） | [meta.trans.other]/3 | 无公共 rep 时标准为无 `type` 成员（SFINAE）；本库为硬错误；9 元超出实现上限（C++98 模拟面） | `neg_common_type_no_common_rep.cpp`、`neg_common_type_nine_durations.cpp` | [x] |
 | 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库口径为 C++11/14；不提供即 D 类“明确不模拟”） | 契约登记；负向不单列（语法面无关） | [x] |
-| 56 | `chrono` 时钟源与精度、epoch、`now()` 绝对值、`high_resolution_clock` 具体别名 | B | [time.clock] 20.11.7 | 实现定义：system_clock 墙钟（epoch=Unix 纪元）、steady epoch 未指定、精度 ns 字段（低位数可能恒 0）、high_resolution_clock 允许为 system 或 steady（本库=system） | `clock_test.cpp` 只测单调性/往返误差/类型；契约登记 | [x] |
+| 56 | `chrono` 时钟源与精度、epoch、`now()` 绝对值、`high_resolution_clock` 具体别名 | B | [time.clock] 20.11.7 | 实现定义：system_clock 墙钟（epoch=Unix 纪元）、steady epoch 未指定、精度 ns 字段（低位数可能恒 0）、high_resolution_clock 允许为 system 或 steady（本库=system） | **精度实测口径**：Linux/macOS POSIX `system_clock`=`gettimeofday` µs（std 为 ns，B 类差异，计时请用 `steady_clock`）；win32=`GetSystemTimeAsFileTime` 100ns；single=`time()` 秒；`clock_test.cpp` 只测单调性/往返误差/类型；契约登记 | [x] |
+
+**task-21（chrono 狩猎修复，2026-12-07）补充登记**（不改标准语义，仅显式化/防御）：
+- **#35/#56 精度口径显式化（B 类实现定义，不改实现）**：POSIX `system_clock::now()`
+  固定走 `gettimeofday`（µs 粒度，低 3 位十进制恒 0；与本库并发层既有墙钟口径一致，
+  避免接线时改变可观察精度），而 Linux libstdc++ 的 `std::chrono::system_clock` 为
+  `clock_gettime(CLOCK_REALTIME)`（ns）；标准未规定精度，**需要 ns 计时请用
+  `steady_clock`**。win32 为 FILETIME（100ns 源）、single 后端为 `time()`（秒）。
+- **#36 fail-fast（BUG-CHRONO-005）**：POSIX `now_monotonic_ns()` 在
+  `CLOCK_MONOTONIC` 取时失败时改为 `abort()`（原先静默 `return 0` 会让
+  `steady_clock` 倒退到 epoch、违反 `is_steady==true` 承诺）；win32 QPC 频率
+  `<=0` 或 `>9.22GHz`（余数乘 1e9 的 int64 溢出上界）同样 fail-fast / long double
+  防御换算。故障注入钩子 `CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL`（仅测试），
+  回归用例 `clock_fail_test.cpp:MonotonicFailureAborts`（EXPECT_DEATH）。
 
 > A 类 41 行 / B 类 5 行（#9、#11、#36、#40、#51、#56 合并计为 B 行）/ C 类 9 行 / D 类 1 行；
 > 合计 56 条接口行。与 `docs/cxx14差分-05-时间.md` 的 57 项矩阵一一对应（另加本库实现提供项：

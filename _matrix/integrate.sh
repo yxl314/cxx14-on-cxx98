@@ -47,6 +47,9 @@ BRANCHES=(
   hunt/utility-fix
   hunt/chrono-fix
   hunt/smart_ptr-fix
+  fix/chrono
+  fix/iterator
+  fix/smart_ptr
 )
 
 echo "[integrate] 仓库：$REPO"

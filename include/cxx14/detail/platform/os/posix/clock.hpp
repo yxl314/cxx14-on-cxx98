@@ -37,6 +37,7 @@
 
 #include <time.h>
 #include <sys/time.h>
+#include <cstdlib>
 
 #if CXX14_PLATFORM_HAS_SYSCALL
 # include <sys/syscall.h>
@@ -48,7 +49,11 @@
  *   2 = libc clock_gettime；
  *   0 = 只有 gettimeofday（无单调时钟源）。
  * 测试钩子：-DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 强制 0 路径，用于在
- * 现代 Linux 上真实验证 gettimeofday 兼容分支（生产构建不要定义）。 */
+ * 现代 Linux 上真实验证 gettimeofday 兼容分支（生产构建不要定义）。
+ * 故障注入钩子：-DCXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL 让
+ * posix_clock_monotonic() 恒失败（has_monotonic 仍为 1），用于验证
+ * now_monotonic_ns() 的 fail-fast 语义（steady_clock 不会静默返回 0）。
+ * 仅测试用，生产构建不要定义。 */
 #if defined(CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY)
 # define CXX14_DETAIL_POSIX_CLOCK_MODE 0
 #elif CXX14_PLATFORM_HAS_SYSCALL && defined(__NR_clock_gettime)
@@ -110,9 +115,16 @@ struct clock
 		struct timespec __ts;
 		if (posix_clock_monotonic(&__ts))
 			return to_ns(__ts);
-		/* CLOCK_MONOTONIC 是 POSIX 强制要求的时钟，正常不会失败；若内核/运行
-		 * 环境异常则不拿墙钟冒充单调时钟，返回 0 让上层看到退化（文档化）。 */
-		return 0;
+		/* CLOCK_MONOTONIC 是 POSIX 强制要求的时钟，正常不会失败。若内核/运行
+		 * 环境异常（seccomp 拒绝、ENOSYS、EINVAL 等），**返回 0 会让
+		 * steady_clock 倒退到 epoch，违反 is_steady==true 的承诺**（BUG-CHRONO-005
+		 * 修复：原先静默 return 0）。这里选择 fail-fast：把「单调时钟不可用」
+		 * 暴露成显式进程终止，而不是静默的错误时间；墙钟回退由
+		 * CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 分支在编译期处理（不拿
+		 * 墙钟冒充单调时钟）。契约：docs/test-contract/chrono.md #36。
+		 * 故障注入测试：CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL。 */
+		std::abort();
+		return clock_rep(0); /* 不可达；仅为满足 -Wreturn-type。 */
 	}
 #endif
 
@@ -149,7 +161,11 @@ private:
 	/// 绝对 CLOCK_MONOTONIC 到 timespec；成功返回 true。
 	static bool posix_clock_monotonic(struct timespec* __ts)
 	{
-#if CXX14_DETAIL_POSIX_CLOCK_MODE == 1
+#if defined(CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL)
+		/* 故障注入：模拟内核拒绝 CLOCK_MONOTONIC（seccomp/ENOSYS 等）。 */
+		(void)__ts;
+		return false;
+#elif CXX14_DETAIL_POSIX_CLOCK_MODE == 1
 		return ::syscall(__NR_clock_gettime, CLOCK_MONOTONIC, __ts) == 0;
 #else
 		return ::clock_gettime(CLOCK_MONOTONIC, __ts) == 0;

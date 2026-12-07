@@ -130,6 +130,25 @@ cmake ../src && make -j2 && ctest
 `cmake --install <build> --prefix <p>` 需要 CMake ≥ 3.15；更老的版本用
 `make install`（或 `cmake -DCMAKE_INSTALL_PREFIX=<p> -P cmake_install.cmake`）。
 
+### 平台时钟口径（真机实测，chrono 狩猎 + 修复）
+
+`system_clock` / `steady_clock` 的具体时钟源属 C++ 标准规定的实现定义项
+（契约 [docs/test-contract/chrono.md](docs/test-contract/chrono.md) #35/#36/#56），
+本库各平台实测口径如下：
+
+| 平台 | `system_clock::now()` 源 / 粒度 | `steady_clock::now()` 源 | `is_steady` | 备注 |
+|---|---|---|---|---|
+| Linux（glibc；本机/ubuntu16/ubuntu22/centos6） | `gettimeofday`，**µs**（ns 字段低 3 位十进制恒 0） | `syscall(clock_gettime, CLOCK_MONOTONIC)`，ns | false / true | libstdc++ 的 `std::chrono::system_clock` 为 ns，属 B 类实现定义差异 |
+| macOS | `gettimeofday`，µs | libc `clock_gettime(CLOCK_MONOTONIC)`（底层 mach_absolute_time），ns | false / true | |
+| Windows（MSVC） | `GetSystemTimeAsFileTime`，100ns | `QueryPerformanceCounter/Frequency`，ns | false / true | 实测最小 tick 100ns |
+| 无单调源的 POSIX（`-DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY`） | `gettimeofday`，µs | **不提供**（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`） | false / — | 不拿墙钟冒充单调时钟 |
+| 单线程后端（`-DCXX14_GTHREAD_SINGLE`） | `time()`，秒 | **不提供** | false / — | |
+
+- **毫秒以下计时请用 `steady_clock`**（`system_clock` 在 POSIX 上只有 µs 精度）；
+- 单调时钟源取时失败（`CLOCK_MONOTONIC` 被 seccomp 拒绝等）时**fail-fast**
+  （`abort()`），不会静默返回 0/倒退；QPC 频率异常同样 fail-fast（见契约 #36）。
+
+
 ### 源码分发与安装包
 
 源码树 `include/` 内有 19 个 `CMakeLists.txt` 与 2 个 `README.md`（源码分发元数据，

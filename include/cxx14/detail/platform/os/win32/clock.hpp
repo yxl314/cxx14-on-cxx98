@@ -53,6 +53,7 @@
 # define CXX14_WIN32_CLOCK_UNDEF_NOMINMAX 1
 #endif
 #include <windows.h>
+#include <cstdlib>
 #ifdef CXX14_WIN32_CLOCK_UNDEF_NOMINMAX
 # undef NOMINMAX
 # undef CXX14_WIN32_CLOCK_UNDEF_NOMINMAX
@@ -74,6 +75,16 @@ namespace win32
 // ===========================================================================
 // 1. 平台契约：clock（INTERFACE.md §3）
 // ===========================================================================
+
+/// QPC 频率的安全上界（Hz）：now_monotonic_ns() 的余数换算为
+/// `(__rem * 1000000000) / __freq`，需要 `__rem * 1e9` 落在 int64 内；由于
+/// `0 <= __rem < __freq`，即要求 `__freq - 1 <= INT64_MAX / 1e9` → 9223372036。
+/// 现实 QPC 频率为 10MHz（QueryPerformanceFrequency 经典值）或 TSC ≈2~4GHz
+/// （win11 实测 100ns 粒度），远低于上界；该常量仅用于防御「未来/虚拟化异常
+/// 频率」，正常路径永不触发（见 F-3，契约 docs/test-contract/chrono.md #36）。
+static const LONGLONG qpc_max_safe_frequency_hz
+  = static_cast<LONGLONG>(9223) * 1000000L + 372036L;
+
 struct clock
 {
   // QPC 在 Win32 上总是可用且单调（Windows 2000+），故声明 has_monotonic=1。
@@ -178,8 +189,22 @@ clock::now_monotonic_ns ()
   QueryPerformanceFrequency (&__freq);
   QueryPerformanceCounter (&__count);
   if (__freq.QuadPart <= 0)
-    return 0;
-  // 先拆成整数秒+余数，避免 count*1e9 在 int64 内溢出。
+    /* QPC 在 Windows 2000+ 恒可用；若频率异常则 fail-fast（与 POSIX 单调源
+     * 失败一致），不静默返回 0 破坏 is_steady 承诺。 */
+    std::abort();
+  if (__freq.QuadPart > qpc_max_safe_frequency_hz)
+  {
+    /* 防御分支：>9.22GHz 的异常 QPC 频率下，余数乘法会 int64 溢出（UB）。
+     * 退回 long double（MSVC long double==double，53 位尾数；此处相对误差
+     * ~2^-53，换算误差 < 1µs）取整——只保证单调、不再保证纳秒级精度。
+     * 现实频率不会走到这里，故正常路径零开销。 */
+    const long double __ns = static_cast<long double>(__count.QuadPart)
+			     * 1000000000.0L
+			     / static_cast<long double>(__freq.QuadPart);
+    return static_cast<LONGLONG>(__ns);
+  }
+  // 先拆成整数秒+余数，避免 count*1e9 在 int64 内溢出（__sec*1e9 也安全：
+  // __sec = count/freq，按 64 位 uptime 上限 ≈2.9e11 秒 < INT64_MAX/1e9）。
   const LONGLONG __sec = __count.QuadPart / __freq.QuadPart;
   const LONGLONG __rem = __count.QuadPart % __freq.QuadPart;
   return __sec * 1000000000L
