@@ -323,6 +323,65 @@ __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
     return __v.get();
 }
 
+/* ---------------------------------------------------------------------------
+ * pair 元素交换分派（R2-UTILITY-001，P1）
+ *
+ * GCC/std::pair::swap 是 `swap(first, other.first); swap(second, other.second)`。
+ * 旧实现用"去引用类型的三拷贝"：对 `_T1 = pair<int&,int&>`（元素本身不是引用，
+ * 但内部含引用）时，`_V1 __tmp1 = first` 拷贝构造出的临时量**绑定同一组引用**
+ * 而不是独立值 —— 第二次赋值会把另一侧的 referent 写成已改写的值，静默丢值
+ * （`pair<pair<int&,int&>,int>::swap` 实测 cxx14 得 c=3 d=4，std 得 c=1 d=2）。
+ *
+ * 分派顺序（与 tuple 模块 R2-TUPLE-001 修复同口径）：
+ *   1) 元素有成员 swap（本库 pair 自身、unique_ptr 等）-> a.swap(b)，
+ *      嵌套 pair 由此递归到最终标量，语义与 std 逐元素 swap 一致；
+ *   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换）；
+ *   3) 其余 -> ::std::swap（C++98 拷贝三交换，平凡/内建/仅拷贝类型）。
+ * 步骤 1/2 同时修复"pair::swap 不感知 tag 移动"（move-only / 拷贝抛异常元素）。
+ * --------------------------------------------------------------------------- */
+template <typename _Tp>
+struct __pair_has_member_swap
+{
+    template <typename _U>
+    static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
+    template <typename _U>
+    static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
+};
+
+template <typename _Tp,
+          bool _Move = cxx14::move_detail::has_tag_ctor<_Tp>::value,
+          bool _MemberSwap = __pair_has_member_swap<_Tp>::value>
+struct __pair_swap_impl
+{
+    static void apply(_Tp &__a, _Tp &__b) { ::std::swap(__a, __b); }
+};
+
+template <typename _Tp, bool _MemberSwap>
+struct __pair_swap_impl<_Tp, true, _MemberSwap>
+{
+    static void apply(_Tp &__a, _Tp &__b) { cxx14::move_detail::swap_one(__a, __b); }
+};
+
+template <typename _Tp>
+struct __pair_swap_impl<_Tp, true, true>
+{
+    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
+};
+
+template <typename _Tp>
+struct __pair_swap_impl<_Tp, false, true>
+{
+    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
+};
+
+template <typename _Tp>
+inline void
+__pair_swap_one(_Tp &__a, _Tp &__b)
+{
+    __pair_swap_impl<_Tp>::apply(__a, __b);
+}
+
 } // namespace detail
 
 template <typename _T1, typename _T2>
@@ -468,18 +527,13 @@ struct pair
     void
     swap(pair &__p)
     {
-        /* 修复 BUG-UTILITY-003：元素临时量必须是“去引用”的值类型 —— _T1 为
-           引用时 `_T1 __tmp = first` 声明的是别名而不是独立临时量，三拷贝会
-           退化成别名自赋值（std 的 pair::swap 走 std::swap，对引用元素即交换
-           所指对象的值）。 */
-        typedef typename remove_reference<_T1>::type _V1;
-        typedef typename remove_reference<_T2>::type _V2;
-        _V1 __tmp1 = first;
-        first = __p.first;
-        __p.first = __tmp1;
-        _V2 __tmp2 = second;
-        second = __p.second;
-        __p.second = __tmp2;
+        /* R2-UTILITY-001（P1）：改为逐元素可感知 swap 分派，修复嵌套含引用
+           成员 pair 的静默丢值；同时让 tag 可移动/move-only 元素可 swap
+           （细节见 detail::__pair_swap_impl 注释）。
+           引用元素（_T1 = T&）经 __pair_swap_one 的 `_Tp&` 形参推导为 T&，
+           交换 referent 值，与 std::pair::swap 一致。 */
+        detail::__pair_swap_one(this->first, __p.first);
+        detail::__pair_swap_one(this->second, __p.second);
     }
 };
 
