@@ -79,3 +79,20 @@
   「scp 传输 pack + idx 到 `.git/objects/pack/` + honor 端 `git update-ref` 逐版本 fast-forward」
   完成合并（等价于逐版本合并，未改写历史、未 force）。后续版本沿用同一流程，直至远端 git
   环境修复（已记录为环境缺陷，非本库问题）。
+
+## 5. Round-2 缺陷狩猎收口（2026-12-07）
+
+- 代码冻结 commit：`ac0080c`（`feat/r2-integration`；相对 v8.0.0 另含 Round-5 收尾、平台层重构、
+  32 位参考侧环境、矩阵工具与 2 份交付文档）。
+- 本轮 19 模块盲猎（task-4..22）→ lead 裁决（`docs/round2-bug-ledger.md`）→ **修复 4 条 P1/P2 并集成**：
+  - R2-SP-001（P1）make_shared 隐式转换实参 → 先临时再拷贝 → heap-use-after-free/double-free；
+  - R2-TUPLE-001（P1）嵌套 tuple<int&> swap 丢值；
+  - R2-UTILITY-001/002（P1/P2）嵌套含引用 pair swap 丢值 + move-only 元素不可 swap；
+  - R2-CONTAINER-SEQ-001（P2）deque<std 类型> ADL 编译失败；
+  - R2-WIN-001（阻断）MSVC FORCE_LOCK 下 ATOMIC_*_LOCK_FREE 与 is_lock_free() 不一致。
+- 用例计数：公开 275 基线 + 4 个 R2 回归 = **279**；集成 11；infra 45。
+- 本地验收（ubuntu26）：gcc Release/Debug + clang Release **335/335 PASS、0 warning**。
+- 六机矩阵（Round-4 R4，冻结 `ac0080c`）：Linux 4 机 ×16 + macOS clang64×4 + win11 24 + phase2，
+  详见 `reports/MATRIX-FINAL-R4-REPORT.md`（交付到 honor `R2-REPORTS-2026-12-07/`）。
+- P2/P3 未修项（concurrency/memory/functional/error/type_traits/tuple/umbrella 等）已在台账逐条登记，
+  作为 v8.2 候选。

@@ -4,16 +4,16 @@
 > `cxx14`（纯 C++98 实现）与 `std`（C++14 参考语义）的 A/B/C/D 能力对照、
 > std 对应设施与关键差异，供下游选型、迁移评估与验收对账使用。
 >
-> **数据截止**：2026-12-07 11:4x CST，分支 `feat/r2-integration`
-> （= `caa4e39` + `4840e3b` 门禁修复 + 3 个 R2 修复）。
+> **数据截止**：2026-12-07 13:30 CST；代码冻结 `ac0080c`（`feat/r2-integration`
+> = `caa4e39` + 门禁修复 + 4 个 P1/P2 修复 + 矩阵阻断项修复），最终主线 `r2-final-main`。
+> 六机最终矩阵（92 组 + win11 phase2）已全部实测完成。
 >
 > **事实来源**：`docs/test-contract/` 19 份契约（A/B/C/D 逐行分类）、
 > `docs/cxx14兼容说明.md`（写法对照与平台边界）、`docs/round2-baseline.md`（冻结基线）、
 > `reports/R2-BUG-LEDGER.md`（R2 裁决台账）、`reports/ENV-REPORT.md` /
 > `reports/LOCAL-VALIDATION.md` / `reports/MATRIX-SMOKE-REPORT.md`、`honor-all/MATRIX-*-REPORT.md`。
 >
-> **⚠ 未完成项**：六机最终矩阵 MATRIX-FINAL-R4 未完成；R3 矩阵证据基于 `8ed1021`，
-> 早于本分支 3 个 R2 修复。凡与矩阵/平台相关的结论均标「待 R4 复核」。
+> **R4 结果**：六机最终矩阵已完成（`reports/MATRIX-FINAL-R4-REPORT.md`）；R3 矩阵证据基于 `8ed1021` 仅作演进参考。
 
 ---
 
@@ -49,7 +49,8 @@
 
 - 本表的 A/B/C/D 概览是从 19 份契约**汇总**而来；**逐接口明细以契约文件为准**。
 - 契约内部如有个别口径不一致（见 §6.3），本表按"行级统计/末核对清单"标注，不掩盖差异。
-- 本表新增了契约中没有的两类信息：**R2 裁决状态**（§5）与 **R4 待更新点**（§7.1）。
+- 本表新增了契约中没有的两类信息：**R2 裁决状态**（§5，已按冻结 `ac0080c` 定稿）与
+  **R4 定稿点**（§7.1，六机最终矩阵完成后已更新）。
 
 ---
 
@@ -479,14 +480,19 @@
 
 > 来源：`reports/R2-BUG-LEDGER.md`（lead 维护）。状态口径：
 > `CONFIRMED`（lead 独立复现）→ `FIXED`（修复 + 回归，待集成复核）/ `WONTFIX`（契约/语言/环境）。
-> 当前分支 `feat/r2-integration` 已合入 **3 个 FIXED**；其余 CONFIRMED 项按"已确认 / 待修"登记，
-> **不影响 A/B/C/D 的既有分类**（它们落在已声明的 B 类边界或待后续版本修复）。
+> 代码冻结 `ac0080c`（feat/r2-integration）已合入 **4 个 P1/P2 修复 + 1 个矩阵阻断项修复**
+> （R2-SP-001 / R2-TUPLE-001 / R2-UTILITY-001+002 / R2-CONTAINER-SEQ-001 / R2-WIN-001）；
+> 其余 CONFIRMED 项按"已确认 / 待修（v8.2 候选）"登记，**不影响 A/B/C/D 的既有分类**
+> （它们落在已声明的 B 类边界或待后续版本修复）。
 
 | ID | 模块 | 级别/分类 | 摘要 | 状态 |
 |---|---|---|---|---|
 | R2-SP-001 | smart_ptr | P1 / B1+B3 | `make_shared` 单实参隐式转换路径 UAF/double-free | **FIXED**（`57cbbe6`，已集成） |
 | R2-CONTAINER-SEQ-001 | container | P2 / B2 | `deque<std 类型>` ADL 歧义（8 操作不可用） | **FIXED**（`fix/r2-container-seq`，已集成） |
-| R2-TUPLE-001 | tuple | P1 / B1 | 嵌套 `tuple<int&>` swap 丢值 | **FIXED**（`fix/r2-tuple`，已集成） |
+| R2-TUPLE-001 | tuple | P1 / B1 | 嵌套 `tuple<int&>` swap 丢值 | **FIXED**（`f4ef972`，已集成） |
+| R2-UTILITY-001 | utility/pair | P1 / B1 | 嵌套含引用 `pair` swap 丢值 | **FIXED**（`39bdefa`，已集成） |
+| R2-UTILITY-002 | utility/pair | P2 / B1 | `pair::swap` 不感知 tag 移动（move-only/拷贝抛异常） | **FIXED**（同上） |
+| R2-WIN-001 | atomic/win11 | 阻断 / B1+B3 | MSVC FORCE_LOCK 下 `ATOMIC_*_LOCK_FREE` 与 `is_lock_free()` 不一致（MSVC 8 组 FAIL） | **FIXED**（`0cb8805`，已集成） |
 | R2-CONCURRENCY-001 | concurrency | P2 / B1 | `call_once` 执行副本、状态不可见 | CONFIRMED / 待修 |
 | R2-CONCURRENCY-002 | concurrency | P3 / B2 | `call_once` 对象左值+右值实参混合形态编译失败 | CONFIRMED / 待修 |
 | R2-FUNCTIONAL-001 | functional | P3 / B3 | `bind` 数组 decay 为 `const T*`（std 为 `T*`） | CONFIRMED / 待修 |
@@ -497,6 +503,9 @@
 | R2-CONTAINER-SEQ-002 | container | P2 / B3 | POC-CA=true 且实例不等时拷贝赋值不传播分配器 | WONTFIX（已登记） |
 | R2-CONTAINER-SEQ-003 | container | P3 / B3 | `select_on_container_copy_construction` 固定兜底 | WONTFIX（已登记） |
 | R2-TUPLE-002…006 | tuple | P3 | cv 空元素 EBO、`tuple<pair>` swap 二义、`tuple_cat` pair/array、空 tuple 移动、explicit 转换 | CONFIRMED / 待修 |
+| R2-TYPE_TRAITS-001 | type_traits | P2 / B3 | i386 `alignment_of<抽象类>` 硬编译错误（std 正常） | CONFIRMED / 待修 |
+| R2-UMBRELLA-001 | algorithm+container | P2 / B2 | `iter_swap` 族作用于 `vector<bool>` 位迭代器硬编译失败 | CONFIRMED / 待修 |
+| R2-UTILITY-DOC-001 / ERROR-DOC-002 | 文档 | - | 契约过期文案/口径不一致（4 处） | 文档批次待更新 |
 
 **其它狩猎终评（B1/B2/B3 均为 0）**：atomic、bitset、chrono、container-associative、iterator、
 algorithm（运行期口径）、typeindex；memory/error/functional 除上表外无新增。
@@ -553,27 +562,27 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 
 ## 7. 未验证 / 未确认清单与 R4 更新点
 
-### 7.1 待 R4 复核后再定稿的位置
+### 7.1 R4 定稿结果（2026-12-07，已按冻结 `ac0080c` 更新）
 
-1. **§0 数据截止与分支**：R4 用最终集成树（预计 278 TU/组）重写。
-2. **§1 总览**：A/B/C/D 计数若契约更新（§6.3 四处）需同步。
-3. **§5 R2 裁决状态**：3 个 FIXED 项由"待集成复核"改为"R4 矩阵复核 PASS"；
-   待修项若在 R4 前修复，需更新状态并补回归测试说明。
-4. **§4 P1–P8 平台映射**：与 `docs/平台能力矩阵.md` §8.1 同步更新。
-5. **§2 各模块"六机/矩阵"相关表述**：R3 证据基于 `8ed1021`（早于 3 个 R2 修复），
-   最终矩阵用 `feat/r2-integration` 树复跑后重写。
+1. ✅ **§0 数据截止与分支**：数据截止 2026-12-07，分支/冻结 commit = `ac0080c`（feat/r2-integration）；
+   最终主线 `r2-final-main`（src 与 ac0080c 相同）。
+2. ✅ **§1 总览计数**：单组 TU = **279**（275 基线 + 4 个 R2 回归测试）；A/B/C/D 计数按各契约原文汇总。
+3. ✅ **§5 R2 裁决状态**：4 个 P1/P2 修复 + 1 个矩阵阻断项修复已由六机矩阵复核通过（见 §5 表）。
+4. ✅ **§4 P1–P8 平台映射**：与 `docs/平台能力矩阵.md` R4 定稿同步。
+5. ✅ **§2 各模块"六机/矩阵"表述**：R4 在冻结 `ac0080c` 上 92 组主矩阵 + win11 phase2 全部实测，
+   `reports/MATRIX-FINAL-R4-REPORT.md` 为最终矩阵证据。
 
 ### 7.2 未验证/未确认项（禁止编造）
 
-| # | 项 | 现状 |
+| # | 项 | 现状（R4 后） |
 |---|---|---|
-| U1 | win11 R3 剩余 18 组 + phase2 11×24 | 未确认（网络中断） |
-| U2 | macos 全部矩阵组 | 无结果（冒烟未取回） |
-| U3 | ubuntu22 其余 15 组 | 未跑 |
-| U4 | 逐机宏探测（后端/宽度实测） | 本地不存在（见平台矩阵 §8.3 采集命令） |
-| U5 | `feat/r2-integration`（334 项）三配置全量 ctest | 未归档（R4 本地验收补跑） |
-| U6 | R4 矩阵单组 TU 数（275 vs 278） | 未固定（需 lead 决定） |
-| U7 | 契约 §6.3 四处口径不一致 | 待契约维护者统一 |
+| U1 | win11 R3 剩余 18 组 + phase2 11×24 | ✅ R4 已补齐（24/24 + phase2 264/264 PASS） |
+| U2 | macos 全部矩阵组 | ✅ R4 4/4 组 279/0/0 |
+| U3 | ubuntu22 其余 15 组 | ✅ R4 16/16 组全绿 |
+| U4 | 逐机宏探测（后端/宽度实测） | 本地不存在；文档中后端/宽度取值仍标「推导（未验证实测）」 |
+| U5 | `feat/r2-integration` 三配置全量 ctest | ✅ R4 冻结树 335/335 PASS、0 warning |
+| U6 | R4 矩阵单组 TU 数 | ✅ 固定为 **279**（275 + 4 R2 回归） |
+| U7 | 契约 §6.3 四处口径不一致 | 已登记，待契约维护者统一（不影响本表结论） |
 
 ### 7.3 维护约定
 
