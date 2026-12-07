@@ -340,6 +340,33 @@ int main() {
 endif()
 
 # ---------------------------------------------------------------------------
+# 测试源 `#pragma clang diagnostic ignored "-Wself-assign-overloaded"` 的
+# 编译器能力探测（task-50）
+#
+# v8.1 warning 矩阵的若干测试 TU 用 `__has_warning("-Wself-assign-overloaded")`
+# 门控该 pragma。但老 clang（实测 ubuntu16 clang 3.8）对未知 warning 组的
+# `__has_warning` **误报为真**，随后 pragma 触发 `-Wunknown-pragmas`（每配置
+# 12–13 条，污染「0 warning」口径）。这里做**真实 capability 探测**（带
+# -Werror -Wunknown-pragmas 编译含该 pragma 的 TU）：支持 → 保持原样；
+# 不支持 → 仅给测试 TU 加 `-Wno-unknown-pragmas`（库头不受影响，不放宽真实
+# 代码告警；生产 clang≥13/gcc 行为不变）。
+if(NOT MSVC)
+  include(CheckCXXSourceCompiles)
+  set(_cxx14_saved_required_flags2 "${CMAKE_REQUIRED_FLAGS}")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  set(CMAKE_REQUIRED_FLAGS "-Werror -Wunknown-pragmas")
+  check_cxx_source_compiles("
+#pragma clang diagnostic ignored \"-Wself-assign-overloaded\"
+int main() { return 0; }
+" CXX14_PRAGMA_SELF_ASSIGN_SUPPORTED)
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_saved_required_flags2}")
+endif()
+# MSVC/未探测环境：按“支持”处理，不做任何额外抑制（不改变既有行为）。
+if(NOT DEFINED CXX14_PRAGMA_SELF_ASSIGN_SUPPORTED)
+  set(CXX14_PRAGMA_SELF_ASSIGN_SUPPORTED 1)
+endif()
+
+# ---------------------------------------------------------------------------
 # 子目录（顺序即依赖）：
 #   src/      真实库目标 cxx14_smart_ptr（模块接口目标依赖它，必须先行）
 #   include/  17 个公开模块 + detail 内部层（每个模块目录自带 CMakeLists.txt）

@@ -42,4 +42,6 @@ _matrix/run_win11.sh win11-<config>-<arch> <config> <arch>
 
 ## 4. 8 配置矩阵结果
 
-（待矩阵跑完后填入：见 `_matrix/win11-report.md`。）
+冻结快照 `a4fd69b`，MSVC × {Debug,O1,O2,O3} × {x64,Win32} **8/8 全 PASS**：
+全配置 build 0 warning C、`ctest 342/342 PASS`；明细表/失败归因/复跑见
+[`win11-report.md`](win11-report.md)，逐配置结果 `_matrix/results/win11-*.txt`。

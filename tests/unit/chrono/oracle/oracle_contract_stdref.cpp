@@ -38,7 +38,12 @@ typedef std::chrono::time_point<StdTestClock, seconds> tp_s;
 typedef std::chrono::time_point<StdTestClock, microseconds> tp_us;
 
 const std::intmax_t k_intmax = std::intmax_t((~std::uintmax_t(0)) >> 1);
+#if defined(__SIZEOF_INT128__)
+/* 仅「宽中间量」参考侧路径（CHRONO_ORACLE_STD_WIDE_RATIO）使用；
+ * 无 __int128 的目标（如 clang3.8 -m32）该路径编译为 golden 常量，
+ * 不定义会触发 -Wunused-const-variable（task-50 ubuntu16 clang -m32 警告）。 */
 const std::intmax_t k_near_max = k_intmax - 1;
+#endif
 
 } // namespace
 

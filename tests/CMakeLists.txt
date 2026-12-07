@@ -420,6 +420,13 @@ function(cxx14_add_gtest_test src scope)
   # 库目标；cl 的告警面与本项要求无关）。
   if(NOT MSVC)
     cxx14_target_compile_options(${target} -Wall -Wextra -pedantic)
+    # task-50：老 clang（实测 3.8）`__has_warning` 对未知组误报为真 → 测试内
+    # pragma 触发 -Wunknown-pragmas。根 CMakeLists 的真实 pragma 能力探测为
+    # 不支持时，仅测试 TU 关闭该诊断（库头与真实代码告警不受影响）。
+    if(NOT CXX14_PRAGMA_SELF_ASSIGN_SUPPORTED
+       AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      cxx14_target_compile_options(${target} -Wno-unknown-pragmas)
+    endif()
   endif()
   if(_src_stem MATCHES "_fno_rtti_test$")
     # task-43：主 TU 必须真正关闭 RTTI（测试源码内 #error 二次固化）。
