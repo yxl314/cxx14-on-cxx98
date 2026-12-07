@@ -19,7 +19,8 @@
       实现的专有符号**（如 __gnu_cxx::__exchange_and_add、std::__throw_*）
 
 检查项
-  S1 头文件 include 分类（标准库/C89/自库/平台 owner 目录/编译器 ABI）
+  S1 头文件 include 分类（标准库/C89/自库/平台 owner 目录/编译器 ABI；
+     已登记的 MSVC 专属 C++11 标准头按 B 类登记，仅限确切的 (文件, 头) 对）
   S2 头文件 token 分类（禁止 libstdc++ 专有宏/名字；内建宏单列）
   S3 宏污染：本库 public 头里 #define 的宏必须全部以 CXX14_ 前缀
   S4 （--link-check）编译一个只含伞头的 TU，`nm -u` 不得出现 libstdc++ 专有符号
@@ -62,6 +63,17 @@ stdarg.h stddef.h stdio.h stdlib.h string.h time.h wchar.h wctype.h iso646.h
 """.split())
 # C99 扩展头：C++98 标准没有，只允许在**回退分支**出现（platform/compiler/stdint.hpp）
 C99_EXT = {"stdint.h", "inttypes.h", "stdbool.h"}
+# 「已登记的 MSVC 专属 C++11 标准头」例外（B 类登记；不放宽其它文件/其它头）。
+# 背景：commit 41d72db 在 MSVC 分支里 `#include <atomic>`（让 MSVC 宿主先拥有
+# ATOMIC_*_LOCK_FREE，避免伞头改变宿主宏环境）。S1 是纯文本扫描，看不到
+# `#if defined(_MSC_VER)` 条件；<atomic> 是 C++11 标准头、不在 C++98 集合内，
+# 纯文本口径会判 UNKNOWN。这里只登记**确切的 (文件, 头) 二元组**：
+#   * 仅 atomic_backend.hpp 的 <atomic>；
+#   * 其它文件里的 <atomic>/其它 C++11 头仍判 UNKNOWN/FAIL；
+#   * 仅作 B 类登记输出，不改退出码语义（有真实违规仍 FAIL）。
+MSVC_ONLY_STD_HEADERS = {
+    ("cxx14/detail/platform/compiler/atomic_backend.hpp", "atomic"),
+}
 # 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/cxx14兼容说明.md）
 FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
 # 平台层：只允许出现在平台 owner 目录里（目录所有权规则，不是 per-file 白名单）。
@@ -287,6 +299,9 @@ def classify_header(rel, name):
         # 只允许在定宽类型头的 owner 目录（回退实现）
         ok = rel.startswith(C99_OWNER_PREFIXES)
         return "C99", ok, "C99 扩展头只允许定宽类型头 owner 目录（platform/compiler、bitset）"
+    if (rel, name) in MSVC_ONLY_STD_HEADERS:
+        # 已登记的 MSVC 专属 C++11 标准头：B 类（owner 边界），仅此文件此头。
+        return "MSVC_STD", True, ""
     if name in FORBIDDEN_HEADERS:
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
     if OS_HEADER_RE.match(name) or name in ("pthread.h", "sched.h",
@@ -313,7 +328,7 @@ def scan(repo_root, results):
                 headers.append(os.path.join(dp, fn))
     bad_inc, bad_tok, bad_mac, platform_files = [], [], [], set()
     platform_mac, restored_mac, guarded_mac = [], [], []
-    c99_hits, compile_files = [], []
+    c99_hits, compile_files, registered_inc = [], [], []
     for p in headers:
         rel = os.path.relpath(p, base).replace(os.sep, "/")
         raw = open(p, encoding="utf-8", errors="replace").read()
@@ -325,6 +340,8 @@ def scan(repo_root, results):
             kind, ok, hint = classify_header(rel, name)
             if kind == "C99" and ok:
                 c99_hits.append((rel, name))
+            if kind == "MSVC_STD":
+                registered_inc.append((rel, name))
             if not ok:
                 bad_inc.append((rel, name, hint))
             if kind == "PLATFORM":
@@ -368,10 +385,18 @@ def scan(repo_root, results):
         if builtins or abi:
             compile_files.append((rel, builtins, abi))
 
+    s1_detail = "%d 个头文件；违规 %d 处" % (len(headers), len(bad_inc))
+    if registered_inc:
+        s1_detail += ("；B 类登记（MSVC 专属 C++11 标准头，仅限登记对）%d 处：%s"
+                      % (len(registered_inc),
+                         "；".join("%s -> <%s>" % x for x in registered_inc)))
     results.add("S1 include 分类（UNKNOWN/平台/ABI 头违规）",
-                "%d 个头文件；违规 %d 处" % (len(headers), len(bad_inc)),
-                not bad_inc,
-                "；".join("%s -> <%s>（%s）" % x for x in bad_inc[:6]))
+                s1_detail, not bad_inc,
+                "；".join("%s -> <%s>（%s）" % x for x in bad_inc[:6]),
+                klass=("A" if bad_inc else ("B" if registered_inc else None)))
+    if registered_inc:
+        print("  [B] 已登记 MSVC 专属 C++11 标准头（仅登记对，不放宽其它文件）：%s"
+              % "；".join("%s -> <%s>" % x for x in registered_inc))
     results.add("S2 libstdc++ 专有宏/名字（应为 0）",
                 "命中 %d 处" % len(bad_tok), not bad_tok,
                 "；".join("%s:%d %s" % x for x in bad_tok[:6]))
@@ -1073,6 +1098,16 @@ def selftest():
         with open(os.path.join(inc, "detail", "platform", "compiler", "ok.hpp"),
                   "w", encoding="utf-8") as fh:
             fh.write("#include <pthread.h>\nstatic int x;\n")
+        # 已登记 MSVC 专属头例外（B 类）正/反例：仅放行确切的
+        # (atomic_backend.hpp, <atomic>) 登记对；其它文件的同名 <atomic>
+        # 必须仍是 UNKNOWN/FAIL（证明例外不放宽）。
+        with open(os.path.join(inc, "detail", "platform", "compiler",
+                               "atomic_backend.hpp"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("#include <atomic>\nstatic int ab_marker;\n")
+        with open(os.path.join(inc, "demo", "atomic_leak.hpp"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("#include <atomic>\n")
         # owner 路径规则正例：compat 隔离层允许旧名兼容别名；ext_shim 隔离层
         # 允许出现 GNU 风格兼容名。二者都不应计违规。
         os.makedirs(os.path.join(inc, "detail", "platform", "compat"))
@@ -1112,6 +1147,11 @@ def selftest():
              rows["S3 public 头 #define 一律 CXX14_ 前缀"]["ok"] is False),
             ("owner 目录平台头不误报",
              "cxx14/detail/platform/compiler/ok.hpp" not in
+             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
+            ("已登记 MSVC 专属头仅放行确切登记对、不放宽其它文件",
+             "atomic_backend.hpp" not in
+             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]
+             and "atomic_leak.hpp" in
              rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
             ("S3 compat owner 兼容别名不误报",
              "__compat_alias" not in
