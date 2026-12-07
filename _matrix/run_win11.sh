@@ -57,10 +57,11 @@ echo "[matrix-win] $LABEL: config=$REQ_CONFIG arch=$ARCH dst=$DST"
 $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
 
 # ---- 1) 传输快照 ----
-# 快照 = 工作树（含未提交的平台修复；排除 .git/_hunt/_matrix/build*），
-# 以便矩阵验证当前工作树口径而不是落后的 HEAD。
-if ! tar -C "$REPO" --exclude=.git --exclude=_hunt --exclude=_matrix \
-       --exclude=_wt --exclude='build*' --exclude='*.o' -cf - . \
+# 快照 = HEAD（已提交的矩阵修复都已在 main；其它 agent 并发改工作树，
+# 用工作树 tar 会出现 partial/竞争）。远端目录清理是 best-effort：只清
+# build/（可能被其他构建短暂占用），tar 覆盖源码树；失败不阻断。
+$SSH "if exist \"$DST\" mkdir \"$DST\" >nul 2>&1 & if exist \"$DST\\build\" rd /s /q \"$DST\\build\" >nul 2>&1" >/dev/null 2>&1 || true
+if ! git -C "$REPO" archive --format=tar HEAD \
      | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
   echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 snapshot=FAIL" | tee "$RESULT_TXT"; exit 1
 fi
