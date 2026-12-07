@@ -8,7 +8,7 @@
       1. 逐个编译并运行 tests/unit|integration 下的 *_test.cpp（gtest 1.8.1
          由 vendored 源码编译并链接；C++14 差分 _cxx14_diff 用例不在 el6 C++98
          口径内，跳过）；编译参数与库的 INTERFACE 属性一致：
-         -std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I src/include，
+         -std=c++98 -O2 -pthread -Wall -Wextra -pedantic -I include，
          并统计警告（要求 0 警告）；
       2. negative_tests：必须编译失败的负向用例门禁（python 运行器）；
       3. layout_guard：公开面布局守卫；

@@ -1,5 +1,5 @@
-#ifndef _CXX14_VERSION_HPP
-#define _CXX14_VERSION_HPP 1
+#ifndef CXX14_VERSION_HPP
+#define CXX14_VERSION_HPP 1
 
 // cxx14 版本标识。
 //
@@ -56,4 +56,4 @@ const char *smart_ptr_module_version();
 
 } // namespace cxx14
 
-#endif // _CXX14_VERSION_HPP
+#endif // CXX14_VERSION_HPP

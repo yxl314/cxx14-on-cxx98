@@ -226,7 +226,7 @@ CXX14_STATIC_ASSERT(
  * 因此本断言按平台分档（GCC/Clang 保持标准严格值；MSVC 断言与 MSVC
  * std::is_convertible 同值——既登记平台偏差，又能在未来 MSVC 修复该内建
  * 时自动跟随，不写死非标准值）。取证与定性见
- * reports/fix-msvc-type-trait-matrix.md。 */
+ * git 历史归档（fix-msvc-type-trait-matrix.md）。 */
 #if defined(_MSC_VER)
 #include <type_traits>
 CXX14_STATIC_ASSERT(

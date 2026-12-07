@@ -1,5 +1,5 @@
-#ifndef _CXX14_TUPLE_TUPLE_HPP
-#define _CXX14_TUPLE_TUPLE_HPP 1
+#ifndef CXX14_TUPLE_TUPLE_HPP
+#define CXX14_TUPLE_TUPLE_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <tuple>（third_party 只读参考），
@@ -80,6 +80,15 @@ inline void adl_swap(_Tp &__a, _Tp &__b)
 {
     swap(__a, __b);
 }
+
+/* 元素交换兜底策略：供 move_detail::element_swap_dispatch 调用（v8.1 / T5
+   去重）。apply 的 unqualified swap 查找环境仍在本命名空间内，ADL 定制 swap
+   与宿主 std::swap 的语义与原 adl_swap 完全一致。 */
+struct tuple_swap_fallback
+{
+    template <typename _Tp>
+    static void apply(_Tp &__a, _Tp &__b) { adl_swap(__a, __b); }
+};
 } // namespace cxx14_tuple_swap_detail
 
 namespace cxx14
@@ -87,8 +96,8 @@ namespace cxx14
 
 // GCC 6.4 <tuple>/<utility> 的 piecewise_construct_t / piecewise_construct
 // （GCC 定义在 bits/stl_pair.h；本库 tuple/utility 两模块都可见，宏守卫防重复）
-#ifndef _CXX14_PIECEWISE_CONSTRUCT_DEFINED
-#define _CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
+#ifndef CXX14_PIECEWISE_CONSTRUCT_DEFINED
+#define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 /// piecewise_construct_t
 struct piecewise_construct_t
 {
@@ -380,55 +389,20 @@ struct tuple_move_marker
      * 有成员 swap（如本库 tuple 自身：嵌套 tuple 必须走逐元素 member swap，
        否则 tag 三交换会把引用元素写穿导致丢值）-> a.swap(b)；
      * 有 tag 移动构造且无成员 swap（本库可移动类型，含 unique_ptr）-> move_detail::swap_one
-       （tag 移动三交换 + 自交换保护；不可拷贝元素也可 swap）；
+       （tag 移动三交换 + 自交换保护）；不可拷贝元素也可 swap；
      * 其余（平凡/内建/仅拷贝类型）-> ADL + std::swap，保留用户或宿主库对
        元素类型的定制 swap（与 GCC/std::tuple 一致）。
    修复前是硬编码拷贝三交换：既丢 ADL 定制 swap，也让 move-only 元素无法 swap。
-   R2-TUPLE-001（2026-12-07 Round-2 狩猎）：tag 三交换优先时，嵌套
-   tuple<int&> 的 tag 赋值写穿引用 → swap 后两个 referent 都变成同一值（丢值），
-   与 GCC/std::tuple 的逐元素 swap 语义不符；改为"有成员 swap 优先"。 */
-template <typename _Tp>
-struct tuple_has_member_swap
-{
-    template <typename _U>
-    static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
-    template <typename _U>
-    static char (&_S_test(...))[2];
-    enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
-};
-
-template <typename _Tp,
-          bool _Move = cxx14::move_detail::has_tag_ctor<_Tp>::value,
-          bool _MemberSwap = tuple_has_member_swap<_Tp>::value>
-struct tuple_swap_impl
-{
-    static void apply(_Tp &__a, _Tp &__b) { ::cxx14_tuple_swap_detail::adl_swap(__a, __b); }
-};
-
-template <typename _Tp, bool _MemberSwap>
-struct tuple_swap_impl<_Tp, true, _MemberSwap>
-{
-    static void apply(_Tp &__a, _Tp &__b) { cxx14::move_detail::swap_one(__a, __b); }
-};
-
-// 有成员 swap 的可移动类型（本库 tuple / unique_ptr 等）：成员 swap 是
-// std::tuple 逐元素语义的等价入口，优先于 tag 三交换（R2-TUPLE-001）。
-template <typename _Tp>
-struct tuple_swap_impl<_Tp, true, true>
-{
-    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
-};
-
-template <typename _Tp>
-struct tuple_swap_impl<_Tp, false, true>
-{
-    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
-};
-
+   R2-TUPLE-001：tag 三交换优先时，嵌套 tuple<int&> 的 tag 赋值写穿引用 →
+   swap 后两个 referent 都变成同一值（丢值），改为"有成员 swap 优先"。
+   v8.1（T5 门禁收口）：检测器与 3 个偏特化分派已收口到 move 模块的
+   move_detail::element_swap_dispatch（唯一实现，见 move/move.hpp）；本处只
+   提供 tuple 专属兜底策略（ADL swap）并保持 tuple_swap_one 入口/语义不变。 */
 template <typename _Tp>
 inline void tuple_swap_one(_Tp &__a, _Tp &__b)
 {
-    tuple_swap_impl<_Tp>::apply(__a, __b);
+    cxx14::move_detail::element_swap_dispatch<
+        _Tp, ::cxx14_tuple_swap_detail::tuple_swap_fallback>::apply(__a, __b);
 }
 
 } // namespace detail
@@ -2903,4 +2877,4 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0, const tuple
 
 } // namespace cxx14
 
-#endif // _CXX14_TUPLE_TUPLE_HPP
+#endif // CXX14_TUPLE_TUPLE_HPP

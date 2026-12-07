@@ -1,5 +1,5 @@
-#ifndef _CXX14_CHRONO_RATIO_HPP
-#define _CXX14_CHRONO_RATIO_HPP 1
+#ifndef CXX14_CHRONO_RATIO_HPP
+#define CXX14_CHRONO_RATIO_HPP 1
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
@@ -758,4 +758,4 @@ struct __ratio_assert_in_range<true>
 # endif
 #endif
 
-#endif // _CXX14_CHRONO_RATIO_HPP
+#endif // CXX14_CHRONO_RATIO_HPP

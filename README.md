@@ -20,6 +20,10 @@ libstdc++ 内部头文件（不使用 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*`
 ```text
 cxx14-on-cxx98/
 ├── CMakeLists.txt                 顶层入口：版本/选项/子目录/install-export
+├── .gitattributes / .editorconfig 行尾与编辑器统一配置
+├── .github/workflows/ci.yml       CI 矩阵（gcc/clang × ctest × 安装消费者 × 示例）
+├── CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md   协作与安全入口
+├── CHANGELOG.md                   变更日志（Keep a Changelog）
 ├── cmake/                         构建助手（compat / module / install / 包配置模板）
 ├── include/
 │   ├── CMakeLists.txt             公开头树聚合（add_subdirectory 各模块）
@@ -42,7 +46,10 @@ cxx14-on-cxx98/
 ├── tools/                         门禁/探针/矩阵脚本（Python，无编译依赖）
 ├── config/                        cxx_tools 配置（ci / audit / standardize）
 ├── example/taskforge/             完整业务示例（同一份源码支持 C++14 std 与 C++98 cxx14 双构建）
+│   └── demo/ src/ include/ tests/ docs/   示例工程自身分层
 ├── docs/                          API 差分/模拟分析、兼容说明、测试规范、契约文档
+│   ├── VERSIONING.md              版本策略 / tag 纪律 / 兼容承诺边界
+│   └── source-distribution.md     源码分发 vs 安装包契约（打包器指引）
 ├── COPYING3 / COPYING.RUNTIME / LICENSE   再分发许可（GPLv3 + GCC RLE）
 ```
 
@@ -106,11 +113,76 @@ mkdir -p build && cd build
 cmake ../src && make -j2 && ctest
 ```
 
+### 构建矩阵（真机实测）
+
+`install(TARGETS)` 已归位到目标定义目录（`src/CMakeLists.txt` 装库目标、
+各 `include/cxx14/<module>/CMakeLists.txt` 装接口目标），因此 **CMake 3.1–3.12
+也能 configure**（CMake < 3.13 的 `install(TARGETS)` 不允许跨目录安装目标）：
+
+| CMake 版本 | configure | build | install | `find_package(cxx14)` 消费者 |
+|---|---|---|---|---|
+| 2.8.12.2（i386 二进制） | PASS | PASS | 按 `CXX14_OLD_CMAKE` 跳过（无 INTERFACE 导入目标；用 `add_subdirectory` 集成） | `add_subdirectory(<repo>)` PASS |
+| 3.5.2 | PASS | PASS | PASS（`make install`） | PASS（编译 + 运行） |
+| 3.12.4 | PASS | PASS | PASS | PASS |
+| 3.13.5 | PASS | PASS | PASS | PASS |
+| 4.2.3（本机） | PASS | PASS（335/335 ctest） | PASS | PASS |
+
+`cmake --install <build> --prefix <p>` 需要 CMake ≥ 3.15；更老的版本用
+`make install`（或 `cmake -DCMAKE_INSTALL_PREFIX=<p> -P cmake_install.cmake`）。
+
+### 源码分发与安装包
+
+源码树 `include/` 内有 19 个 `CMakeLists.txt` 与 2 个 `README.md`（源码分发元数据，
+CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**——`cmake --install`
+已显式排除，且由 `install_export_guard` 逐文件断言（出现非头文件即 FAIL）。
+打包器（vcpkg/Conan/RPM/DEB）请只搬运 install 产物，勿直接复制 `include/`。
+契约与指引见 [docs/source-distribution.md](docs/source-distribution.md)。
+
+### 测试开关（CTest 惯例）
+
+顶层 `include(CTest)`，测试由标准变量 **`BUILD_TESTING`** 控制：
+
+| 写法 | 用例数 | 说明 |
+|---|---|---|
+| 默认（顶层） | 335 | `BUILD_TESTING=ON` |
+| `-DBUILD_TESTING=OFF` | 0 | 只构建库，不注册任何测试 |
+| `-DCXX14_BUILD_TESTS=OFF` | 0 | 历史选项兼容：显式设置时覆盖 `BUILD_TESTING`（打印 STATUS 提示） |
+| `add_subdirectory(<repo>)` | 0 | 作为子工程集成时默认不注册测试（父工程显式 `-DBUILD_TESTING=ON` / `-DCXX14_BUILD_TESTS=ON` 才注册） |
+
+`CXX14_BUILD_TESTS` 的 `-D` 值会进 CMake cache；要从「历史显式值」切回
+`BUILD_TESTING` 惯例，用 `-UCXX14_BUILD_TESTS` 复位。
+
+### 宿主语言标准（C++11 ~ C++20）
+
+库本身以 **C++98** 编译（`CXX_STANDARD 98` + `CXX_EXTENSIONS OFF`），公开头同时
+保证在更高语言标准下**零告警**可用（`g++ 15.2` / `clang++ 22` ×
+`{98,11,14,17,20}` × `-Wall -Wextra -pedantic -Werror` 全部 PASS）：
+
+- C++17 及以后宿主不再有 `std::uncaught_exception()`（C++17 起弃用、C++20 起
+  移除），库内部按 `__cplusplus` / `_MSVC_LANG` 版本守卫改用
+  `std::uncaught_exceptions()`（C++98/11/14 仍走旧入口），语义不变；
+- C++11 档不再依赖「C++14 放宽的 constexpr 函数体」扩展（`atomic` 指针特化
+  的编译期断言改为普通成员函数内的 `static_check`，诊断面不变）。
+
+### MSVC 注意事项
+
+- **`/utf-8` 由库目标以 INTERFACE 编译选项传播**（`cxx14Targets.cmake` 的
+  `INTERFACE_COMPILE_OPTIONS` 含 `$<$<CXX_COMPILER_ID:MSVC>:/utf-8>`）：公开头
+  注释是多字节 UTF-8，cl 默认按本地代码页（936）解码会拆坏注释（C4819 / 假
+  语法错误），消费方链接 `cxx14::cxx14`（或任一 `cxx14::<module>`）即自动继承；
+- **`/EHsc`、`/std:c++14` 由调用方工程负责**（不强行传播，避免覆盖使用者的异常/
+  标准口径）：本库的并发/异常设施需要异常展开（`_CPPUNWIND`），而 cl 对
+  `CXX_STANDARD 98` 不产生标准旗标 —— 请在自己的 target 上显式加
+  `/EHsc /std:c++14`（`tools/msvc/run_one.bat` 是同一口径的参考写法）；
+- `/W4` 只挂在库目标自身（cl 不认 `-Wall -Wextra -pedantic`，MSVC 走 `/W4`），
+  不向消费者传播告警等级。
+
 常用开关：
 
 | 选项 | 默认 | 说明 |
 |---|---|---|
-| `CXX14_BUILD_TESTS` | 顶层 ON / 子工程 OFF | 构建并注册测试与门禁 |
+| `BUILD_TESTING` | 顶层 ON / 子工程 OFF | CTest 惯例：构建并注册测试与门禁 |
+| `CXX14_BUILD_TESTS` | 跟随 `BUILD_TESTING` | 历史选项（显式设置时覆盖 `BUILD_TESTING`） |
 | `CXX14_ENABLE_INFRA_TESTS` | OFF | 注册 infra 单列组（负向/对抗探针/脚本门禁/GCC 原生套件） |
 | `CXX14_ENABLE_COVERAGE` | OFF | `--coverage -O0` 构建 + `coverage_gate`（公开接口 line/branch 100%） |
 | `CXX14_ENABLE_INSTALL` | ON | 生成 install/export 包（`find_package(cxx14)`） |
@@ -160,6 +232,10 @@ target_link_libraries(app PRIVATE cxx14::cxx14)              # 整库
 | [docs/test-spec.md](docs/test-spec.md) | 测试契约式规范（黑盒铁律/oracle 双标准差分/负向/覆盖率/先红后绿） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约（A/B/C/D 分类、边界、测试证据） |
 | [docs/平台能力矩阵.md](docs/平台能力矩阵.md)、[docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 平台/能力矩阵 |
+| [docs/VERSIONING.md](docs/VERSIONING.md) | 版本策略、tag 纪律、兼容承诺边界、发布检查清单 |
+| [docs/source-distribution.md](docs/source-distribution.md) | 源码分发 vs 安装包契约（打包器指引） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本变更日志（Keep a Changelog / SemVer） |
+| [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 贡献指南、安全策略、行为准则 |
 | [example/taskforge/](example/taskforge/) | 30+ 文件业务示例（线程池/DAG/背压/告警/配置中心），C++14 std 与 C++98 cxx14 双构建 |
 
 ## 溯源与许可

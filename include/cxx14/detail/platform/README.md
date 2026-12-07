@@ -91,10 +91,10 @@ cd build && TMPDIR=<独立 tmp 目录> ctest -L cxx14_infra -j1    # infra 27 �
 平台/特性退化编译（`std_deps_guard` S8/S9 自动覆盖，也可手工复现）：
 
 ```bash
-g++ -std=c++98 -Wall -Wextra -pedantic -I src/include -fsyntax-only \
+g++ -std=c++98 -Wall -Wextra -pedantic -I include -fsyntax-only \
     -DCXX14_GTHREAD_SINGLE -DCXX14_PLATFORM_NO_POSIX tests/integration/composite/platform_test.cpp
-g++ -std=c++98 -Wall -Wextra -pedantic -I src/include -fsyntax-only -fno-rtti ...
-g++ -std=c++98 -Wall -Wextra -pedantic -I src/include -fsyntax-only -DCXX14_HAS_ITANIUM_EH=0 ...
+g++ -std=c++98 -Wall -Wextra -pedantic -I include -fsyntax-only -fno-rtti ...
+g++ -std=c++98 -Wall -Wextra -pedantic -I include -fsyntax-only -DCXX14_HAS_ITANIUM_EH=0 ...
 ```
 
 `-DCXX14_GTHREAD_SINGLE` / `-DCXX14_PLATFORM_NO_POSIX` 下无任何平台系统头被

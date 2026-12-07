@@ -251,4 +251,4 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
 - [x] 复杂度实测（对数/均摊/摊还）与异常保证（insert 强保证、erase 不抛）有计数器/抛异常断言
 - [x] mutation 3 条 KILLED（红→绿闭环）
 - [x] `test_scope_matrix --gate` PASS；`test_purity --gate` PASS；`git status` 仅本任务域文件
-- [x] 报告 `reports/test-rewrite-container-associative.md` 说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
+- [x] 报告 `test-rewrite-container-associative.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字

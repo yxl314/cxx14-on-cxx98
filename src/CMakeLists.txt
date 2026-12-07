@@ -18,7 +18,11 @@ endif()
 # =============================================================================
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CXX14_ROOT_BOOTSTRAPPED)
   set(CXX14_ROOT_BOOTSTRAPPED ON)
-  set(CXX14_BUILD_TESTS ON)   # 旧入口的 src 独立配置默认构建测试（与旧口径一致）
+  # 旧入口的 src 独立配置默认构建测试（与旧顶层口径一致）。置 BUILD_TESTING
+  # 而不是 CXX14_BUILD_TESTS：顶层入口会把它当作「显式覆盖」而打印兼容提示。
+  set(BUILD_TESTING ON)
+  # 旧入口的 ctest 在 build 根目录执行：生成根 CTestTestfile.cmake（子目录
+  # 由 add_subdirectory 汇总；与仓库根作为子工程时的 enable_testing 不冲突）。
   enable_testing()
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_BINARY_DIR}/cxx14-root")
   return()
@@ -51,11 +55,41 @@ target_include_directories(cxx14_smart_ptr PUBLIC
 #     表现为 pthread.h/traits 的假语法错误）。/utf-8 只改源/执行字符集，不改变
 #     任何诊断放行。run_one.bat 同样显式传 /utf-8。
 if(MSVC)
-  cxx14_target_compile_options(cxx14_smart_ptr /W4 /utf-8)
+  cxx14_target_compile_options(cxx14_smart_ptr /W4)
 else()
   cxx14_target_compile_options(cxx14_smart_ptr -Wall -Wextra -pedantic)
 endif()
+# 消费者口径（MSVC）：/utf-8 必须以 INTERFACE 编译选项传播给下游 TU ——
+# 公开头里是多字节 UTF-8 注释，消费者不加 /utf-8 会按本地代码页（936）解码
+# 并可能在 MSVC 上产生 C4819/假语法错误。用生成器表达式限定「仅 MSVC 生效」，
+# 这样非 MSVC 构建（以及导出的 cxx14Targets.cmake 在 gcc/clang 上）不引入
+# 任何额外旗标；/EHsc、/std:c++14 属调用方工程责任，只在 README 的 MSVC
+# 章节说明，不强行传播（不覆盖使用者的异常/标准口径）。
+# CMake < 3.1 不生成 INTERFACE 导入目标（CXX14_OLD_CMAKE），跳过。
+if(NOT CXX14_OLD_CMAKE)
+  target_compile_options(cxx14_smart_ptr INTERFACE
+    "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+endif()
 cxx14_link_threads(cxx14_smart_ptr)
+
+# ---------------------------------------------------------------------------
+# install/export（P0 修复）：install(TARGETS) 必须在**目标定义目录**执行 ——
+# CMake < 3.13 的 install(TARGETS) 只认识本目录定义的目标，旧实现把它集中放在
+# 顶层 cmake/cxx14_install.cmake 里，导致 CMake 3.1–3.12 报
+#   install TARGETS given target "cxx14_smart_ptr" which does not exist
+#   in this directory.
+# 修复后：库目标在 src/ 安装、17 个模块接口目标在各自 include/cxx14/<module>/
+# 安装（见 cmake/cxx14_module.cmake），install(EXPORT)/包配置仍在顶层；导出
+# 集合 cxx14Targets 由所有目录共同填充，最终在顶层一次性导出。
+# CMake 2.8.12 没有 INTERFACE 导入目标，install/export 整体跳过（构建/测试
+# 口径不变，老环境用 add_subdirectory(<repo>) 集成）。
+# ---------------------------------------------------------------------------
+if(CXX14_ENABLE_INSTALL AND NOT CXX14_OLD_CMAKE)
+  install(TARGETS cxx14_smart_ptr EXPORT cxx14Targets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
 
 # ---------------------------------------------------------------------------
 # AUD-001：clang ≤18 的 atomic<T>::is_lock_free() 需要 libatomic

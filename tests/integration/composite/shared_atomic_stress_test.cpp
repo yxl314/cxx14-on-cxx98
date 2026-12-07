@@ -14,7 +14,7 @@
 // 说明：本文件不依赖 TSAN，纯 ctest 可跑；TSAN 版见缺陷报告里的复现命令。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/shared_atomic_stress_test.cpp -o /tmp/t
+//           -I include tests/shared_atomic_stress_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

@@ -103,8 +103,8 @@
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
 // 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
 // ===========================================================================
-#ifndef _CXX14_CONTAINER_DEQUE_HPP
-#define _CXX14_CONTAINER_DEQUE_HPP 1
+#ifndef CXX14_CONTAINER_DEQUE_HPP
+#define CXX14_CONTAINER_DEQUE_HPP 1
 
 #include <cstddef>
 #include <new>
@@ -4045,4 +4045,4 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_DEQUE_HPP
+#endif // CXX14_CONTAINER_DEQUE_HPP

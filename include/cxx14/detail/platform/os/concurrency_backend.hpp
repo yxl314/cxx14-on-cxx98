@@ -44,8 +44,8 @@
 // clock/wait_address typedef；P3 不改该文件以免与 P5 冲突）。本头不出现原始平台
 // 宏/系统头（只消费归一化宏与 gthread 后端；平台差异仍在 detail/platform/os/）。
 
-#ifndef _CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP
-#define _CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP 1
+#ifndef CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP
+#define CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP 1
 
 #include <cstddef>
 #include <ctime>
@@ -375,4 +375,4 @@ typedef concurrency_capabilities<CXX14_PLATFORM_ID>
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP
+#endif // CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP

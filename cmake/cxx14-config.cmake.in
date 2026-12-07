@@ -23,7 +23,8 @@
 #   #include <cxx14/cxx14.hpp>
 #   #if CXX14_VERSION_ATLEAST(8, 1, 0) ... #endif
 #
-# 版本兼容：SameMajorVersion（8.x 内 ABI/API 兼容承诺见 docs/VERSION.md）。
+# 版本兼容：SameMajorVersion（8.x 内 API/源码兼容承诺与豁免面见
+# docs/VERSIONING.md §4；ABI 跨编译器不承诺）。
 # 老 CMake（< 3.1）：不提供 imported targets（INTERFACE 库/生成器表达式依赖
 # CMake 3.x）；请改用 add_subdirectory(src) 集成（本文件明确报错，不静默降级）。
 # =============================================================================

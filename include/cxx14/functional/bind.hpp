@@ -30,8 +30,8 @@
 // D1（P1）统一：reference_wrapper 解包原语复用 detail/callable_store.hpp 的
 // callable::_Unwrap_arg；bind 的占位符/子表达式/_Bind 公开 API 语义独立保留。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_BIND_HPP
-#define _CXX14_FUNCTIONAL_BIND_HPP 1
+#ifndef CXX14_FUNCTIONAL_BIND_HPP
+#define CXX14_FUNCTIONAL_BIND_HPP 1
 
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -3896,4 +3896,4 @@ bind(const _Func& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const 
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_BIND_HPP
+#endif // CXX14_FUNCTIONAL_BIND_HPP

@@ -34,7 +34,14 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+# 布局适配（允许的路径修复，不改变判定语义）：
+#   标准模块化布局 —— <repo>/tools/guards/config_check.py，仓库根在上两级；
+#   旧布局         —— <repo>/tools/guards/config_check.py，仓库根在上三级。
+# 旧口径固定上溯三级，迁移到新布局后会把父目录（main-project）误当仓库根。
+_UP2 = os.path.normpath(os.path.join(HERE, "..", ".."))
+_UP3 = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+DEFAULT_REPO = _UP2 if os.path.isdir(os.path.join(_UP2, "include", "cxx14")) \
+    else _UP3
 sys.path.insert(0, HERE)
 try:
     import raw_guard

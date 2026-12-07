@@ -158,7 +158,7 @@ class Checker(object):
             raw = m.group(1)
             # 派生清单行：新布局写 include/cxx14/...，旧布局写 include/cxx14/...
             # 两种都接受（本仓库正在从旧布局迁移到标准模块化布局）。
-            if raw.startswith("src/include/cxx14/"):
+            if raw.startswith("src/include/cxx14/"):  # 兼容旧布局前缀（历史许可证文本）
                 raw = raw[len("src/"):]
             if not raw.startswith("include/cxx14/"):
                 continue

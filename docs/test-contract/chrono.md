@@ -229,7 +229,7 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 ctest --test-dir build-cov -L cxx14_module_chrono   # 12/12 PASS
 
 # 独立 -O0 链接（与 gtest 一起链接成可执行文件并运行）
-g++ -std=c++98 -O0 -g -I src/include -isystem third_party/googletest/include \
+g++ -std=c++98 -O0 -g -I include -isystem third_party/googletest/include \
     -I tests/unit/chrono/oracle tests/unit/chrono/odr_test.cpp \
     gtest-all.o gtest_main.o -o /tmp/odr_o0 && /tmp/odr_o0
 # 输出：4 tests PASS；ODR_O0_LINK PASS（六机矩阵 run.sh 内同一检查）
@@ -275,7 +275,7 @@ g++ -std=c++98 -O0 -g -I src/include -isystem third_party/googletest/include \
 
 ## 9. 六机验证记录（被测提交 `43d694c`；库内容与 `feat/test-rewrite` `eafcdaa` 同一）
 
-> 验证方式：把 `src/include`（`git archive` 自 `43d694c`）+ 12 个测试 TU + oracle 参考侧 +
+> 验证方式：把重构前的头文件目录（`git archive` 自 `43d694c`）+ 12 个测试 TU + oracle 参考侧 +
 > vendored gtest 1.8.1 打包，逐机编译并**运行**；oracle 参考侧按各机 C++14 编译器独立编译
 > 链接（centos6 的 g++ 4.4.7 无 C++14，参考侧借用 `/usr/local/bin/g++-9`，与 type_traits
 > 模块同一已登记口径）。每机均验证：12 TU RUN_PASS、**-O0 ODR 链接 PASS**、0 warning

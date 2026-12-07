@@ -20,7 +20,7 @@
 // d(element_type*(0))）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_bug_nullptr_deleter_test.cpp
+//           -I include tests/unit/smart_ptr/shared_ptr_bug_nullptr_deleter_test.cpp
 // ===========================================================================
 
 #include <gtest/gtest.h>

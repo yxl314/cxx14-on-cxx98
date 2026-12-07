@@ -28,8 +28,8 @@
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头与内建；业务头/select/ 不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP
+#define CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP 1
 
 #include <cxx14/detail/platform/os/single/clock.hpp>
 
@@ -87,4 +87,4 @@ struct wait_address
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_SINGLE_WAIT_ADDRESS_HPP

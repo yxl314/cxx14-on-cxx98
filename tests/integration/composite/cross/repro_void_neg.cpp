@@ -5,7 +5,7 @@
 // （CXX14_STATIC_ASSERT_DEPENDENT: !is_void<_Tp1> / _Sp_complete_size>0），
 // 因此本探针现在**必须编译失败**；早期版本曾静默接受，记录为负向约束缺口。
 //
-//   g++ -std=c++98 -I src/include -fsyntax-only \
+//   g++ -std=c++98 -I include -fsyntax-only \
 //       tests/integration/composite/cross/repro_void_neg.cpp
 //   预期：编译错误（invalid use of incomplete type
 //         'cxx14::detail::static_assertion<false>'）；GCC libstdc++ 同为 dg-error。

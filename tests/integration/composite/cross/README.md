@@ -17,9 +17,9 @@ CTest 门禁（见下表），同时仍被 `tools/probe/probe_odr.py` 直接编�
 
 ## 手工复跑
 
-多 TU ODR（头文件自足，需 `-I src/include`）：
+多 TU ODR（头文件自足，需 `-I include`）：
 
-    g++ -std=c++98 -Wall -Wextra -pedantic -I src/include \
+    g++ -std=c++98 -Wall -Wextra -pedantic -I include \
         tests/integration/composite/cross/odr_main.cpp \
         tests/integration/composite/cross/odr_tu1.cpp \
         tests/integration/composite/cross/odr_tu2.cpp \
@@ -27,7 +27,7 @@ CTest 门禁（见下表），同时仍被 `tools/probe/probe_odr.py` 直接编�
 
 exception_ptr 单类型 / 跨 TU ODR（两 TU include 顺序不同）：
 
-    g++ -std=c++98 -Wall -Wextra -pedantic -I src/include -pthread \
+    g++ -std=c++98 -Wall -Wextra -pedantic -I include -pthread \
         tests/integration/composite/cross/odr_exception_ptr_main.cpp \
         tests/integration/composite/cross/odr_exception_ptr_tu1.cpp \
         tests/integration/composite/cross/odr_exception_ptr_tu2.cpp

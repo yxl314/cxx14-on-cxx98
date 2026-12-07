@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONCURRENCY_THREAD_HPP
-#define _CXX14_CONCURRENCY_THREAD_HPP 1
+#ifndef CXX14_CONCURRENCY_THREAD_HPP
+#define CXX14_CONCURRENCY_THREAD_HPP 1
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
@@ -231,7 +231,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, null_type > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type0<_Callable>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t));
       }
 
@@ -240,7 +240,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, null_type > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type1<_Callable, _A0>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0));
       }
 
@@ -249,7 +249,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type2<_Callable, _A0, _A1>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1));
       }
 
@@ -258,7 +258,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type3<_Callable, _A0, _A1, _A2>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2));
       }
 
@@ -267,7 +267,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type > > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type4<_Callable, _A0, _A1, _A2, _A3>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3));
       }
 
@@ -276,7 +276,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type > > > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type5<_Callable, _A0, _A1, _A2, _A3, _A4>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4));
       }
 
@@ -285,7 +285,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type > > > > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type6<_Callable, _A0, _A1, _A2, _A3, _A4, _A5>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5));
       }
 
@@ -294,7 +294,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type > > > > > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type7<_Callable, _A0, _A1, _A2, _A3, _A4, _A5, _A6>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6));
       }
 
@@ -303,7 +303,7 @@ using detail::concurrency::native_time_t;
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
       {
-	typedef cxx14::detail::callable::_Bound_call<_Callable, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type > > > > > > > > > _Bound;
+	typedef typename cxx14::detail::callable::_Bound_type8<_Callable, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::type _Bound;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
       }
 
@@ -719,4 +719,4 @@ using detail::concurrency::native_time_t;
 # endif
 #endif
 
-#endif // _CXX14_CONCURRENCY_THREAD_HPP
+#endif // CXX14_CONCURRENCY_THREAD_HPP

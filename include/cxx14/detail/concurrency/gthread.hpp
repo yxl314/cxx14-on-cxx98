@@ -29,8 +29,8 @@
 // 该头是 detail 内部实现，不承诺兼容；后续 mutex/condition_variable/thread
 // 任务只读使用，应逐行对照各 OS 后端的 `__gthread_*` 命名。
 
-#ifndef _CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP
-#define _CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP 1
+#ifndef CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP
+#define CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP 1
 
 #include <cxx14/detail/platform/platform.hpp>
 
@@ -42,4 +42,4 @@
 # include <cxx14/detail/platform/os/single/gthread.hpp>
 #endif
 
-#endif /* _CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP */
+#endif /* CXX14_DETAIL_CONCURRENCY_GTHREAD_HPP */

@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP
-#define _CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP
+#define CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/abi/select.hpp —— 异常 ABI 选择与兼容宏
@@ -71,4 +71,4 @@
 #define CXX14_ABI_ITANIUM_EH_AVAILABLE CXX14_HAS_ITANIUM_EH
 #define CXX14_ABI_MSVC_EH_AVAILABLE    CXX14_HAS_MSVC_EH
 
-#endif // _CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP
+#endif // CXX14_DETAIL_PLATFORM_ABI_SELECT_HPP

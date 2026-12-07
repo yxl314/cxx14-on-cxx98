@@ -93,7 +93,7 @@
 | B1 | 默认构造值初始化（整型 0/bool false/指针空） | B | C++14 的 `atomic<T>` 默认构造不初始化；本库给确定值（更安全、但非标准语义）。见 A11 | `types_test:DefaultConstructionGivesDeterministicValue` |
 | B2 | `atomic_flag` 默认构造即 clear | B | C++14 依赖 `ATOMIC_FLAG_INIT`；本库删除该宏（D3）后必须给出确定状态。见 A16 | `flag_test:TestAndSetStateMachine`、三后端 `AtomicFlagOps` |
 | B3 | `is_lock_free()`/宏取值随**后端**变化 | B | LOCK 后端：全部宏=0、`is_lock_free()==false`（自旋锁池实现，如实反映）；默认 `__atomic_*` 后端：取编译器权威宏 + `__atomic_always_lock_free` 编译期判据（两者同源，A9 断言一致）；SYNC 后端：不宽于指针宽度恒 true（`__sync` RMW 无锁） | 三后端 `LockFreeSemantics`、`-m32` 构建 |
-| B4 | SYNC 后端宽于指针类型（`-m32` 的 8 字节整型）降级锁池 | B | `-m32` 上 `__sync_*` 对 8 字节类型不做原子 load/store（读会分两次 32 位），故降级锁池：`is_lock_free()==false`。**宏仍取编译器 `__GCC_ATOMIC_*_LOCK_FREE` 权威值（`-m32` 为 2）**，二者在"宏=2 但非 `__atomic` 代码路径"这一后端组合下不一致——**已知边界（task-53 新发现，登记 `reports/test-found-bugs.md`）**：仅 `-DCXX14_FORCE_SYNC_BACKEND` + `-m32` + 8 字节类型组合；默认后端（生产路径）无此矛盾（BUG-atomic-002 已修） | 报告 §6.4 `-m32` 矩阵证据；默认构建矩阵测试只按 B3 断言 |
+| B4 | SYNC 后端宽于指针类型（`-m32` 的 8 字节整型）降级锁池 | B | `-m32` 上 `__sync_*` 对 8 字节类型不做原子 load/store（读会分两次 32 位），故降级锁池：`is_lock_free()==false`。**宏仍取编译器 `__GCC_ATOMIC_*_LOCK_FREE` 权威值（`-m32` 为 2）**，二者在"宏=2 但非 `__atomic` 代码路径"这一后端组合下不一致——**已知边界（task-53 新发现，登记 `test-found-bugs.md`（git 历史归档））**：仅 `-DCXX14_FORCE_SYNC_BACKEND` + `-m32` + 8 字节类型组合；默认后端（生产路径）无此矛盾（BUG-atomic-002 已修） | 报告 §6.4 `-m32` 矩阵证据；默认构建矩阵测试只按 B3 断言 |
 | B5 | 公开头内非标准内部/兼容设施（§1.8） | B | 非 C++14 公开面（头注释明确），但被 `smart_ptr` 等下游依赖；行为级回归，不承诺标准语义 | `compat_facilities_test` |
 | B6 | MSVC 后端（`_Interlocked*`）在 x86/x64 的 1/2/4/8 字节恒无锁 | B | 非 `__atomic_*` 编译器的替代后端；六机矩阵 MSVC 覆盖（本机 linux 不执行该分支，由平台门禁/Windows 机验收） | `std_deps_guard`/六机验收口径（本机不可执行分支，登记） |
 
@@ -261,4 +261,4 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module atomic 
 - [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
 - [x] `ctest -L cxx14_module_atomic` 14/14 PASS；`test_purity`/`test_scope_matrix` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
-- [x] 未解决项/新发现缺陷登记：`reports/test-rewrite-atomic.md` §6 + `reports/test-found-bugs.md`（B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）
+- [x] 未解决项/新发现缺陷登记：`test-rewrite-atomic.md`（git 历史归档）§6 + `test-found-bugs.md`（git 历史归档；B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）

@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP
-#define _CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP
+#define CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/arch/cache_line.hpp —— 架构轴（cache line / 对齐 /
@@ -164,4 +164,4 @@ struct cache_line
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP
+#endif // CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP

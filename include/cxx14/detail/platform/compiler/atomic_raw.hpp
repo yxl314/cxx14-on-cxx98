@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/atomic_raw.hpp

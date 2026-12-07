@@ -26,8 +26,8 @@
 //   * `-fno-exceptions`（CXX14_COMPILER_HAS_EXCEPTIONS==0）下 `__throw_system_error`
 //     退化为 abort()，使 error 聚合头仍可编译（BUG-ERROR-007）。
 
-#ifndef _CXX14_ERROR_SYSTEM_ERROR_HPP
-#define _CXX14_ERROR_SYSTEM_ERROR_HPP 1
+#ifndef CXX14_ERROR_SYSTEM_ERROR_HPP
+#define CXX14_ERROR_SYSTEM_ERROR_HPP 1
 
 #include <cerrno>
 #include <cstring>
@@ -629,4 +629,4 @@ using detail::error::__throw_logic_error;
 
 } // namespace cxx14
 
-#endif // _CXX14_ERROR_SYSTEM_ERROR_HPP
+#endif // CXX14_ERROR_SYSTEM_ERROR_HPP

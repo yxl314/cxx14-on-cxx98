@@ -17,8 +17,8 @@
 //   * auto/decltype 返回类型 -> _Mem_fn_traits::__result_type；
 //   * std::__invoke -> cxx14::invoke；noexcept/constexpr 删除。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_MEM_FN_HPP
-#define _CXX14_FUNCTIONAL_MEM_FN_HPP 1
+#ifndef CXX14_FUNCTIONAL_MEM_FN_HPP
+#define CXX14_FUNCTIONAL_MEM_FN_HPP 1
 
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -946,4 +946,4 @@ mem_fn(_Tp _Class::*__pm)
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_MEM_FN_HPP
+#endif // CXX14_FUNCTIONAL_MEM_FN_HPP

@@ -84,8 +84,8 @@
 //   - 迭代器/引用稳定性与 GCC 6.4 一致（rehash 使迭代器失效、引用保持；
 //     插入可能触发 rehash）。
 // ===========================================================================
-#ifndef _CXX14_CONTAINER_UNORDERED_MULTISET_HPP
-#define _CXX14_CONTAINER_UNORDERED_MULTISET_HPP 1
+#ifndef CXX14_CONTAINER_UNORDERED_MULTISET_HPP
+#define CXX14_CONTAINER_UNORDERED_MULTISET_HPP 1
 
 #include <cstddef>
 #include <new>
@@ -966,4 +966,4 @@ namespace cxx14
     { return !(__x == __y); }
 
 } // namespace cxx14
-#endif /* _CXX14_CONTAINER_UNORDERED_MULTISET_HPP */
+#endif /* CXX14_CONTAINER_UNORDERED_MULTISET_HPP */

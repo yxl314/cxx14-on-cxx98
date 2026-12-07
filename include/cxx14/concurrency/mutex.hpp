@@ -52,8 +52,8 @@
 // 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
 // 全限定名 `detail::concurrency::native_xxx`；语义/控制流与 GCC 原文一致。
 
-#ifndef _CXX14_CONCURRENCY_MUTEX_HPP
-#define _CXX14_CONCURRENCY_MUTEX_HPP 1
+#ifndef CXX14_CONCURRENCY_MUTEX_HPP
+#define CXX14_CONCURRENCY_MUTEX_HPP 1
 
 #include <cstddef>
 #include <ctime>
@@ -62,6 +62,10 @@
 /* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
  * 差异操作 + 能力常量），本头不再包含系统头、不再写平台能力分支。 */
 #include <cxx14/concurrency/detail/native_ops_include.hpp>
+// T5 去重：call_once 的 INVOKE 语义分发复用平台 support 层的
+// detail::callable::_Invoke_discard（与 thread/future 同一 0~8 元调用框架），
+// 模块不再自带第二份 arity 展开（cpd_guard mutex<->callable_invoke 克隆）。
+#include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/chrono/chrono.hpp>
@@ -1124,113 +1128,14 @@ struct once_flag
 namespace __once_detail
 {
 
-// ---------------------------------------------------------------------------
-// INVOKE 语义分发（BUG-TW-CONCURRENCY-002）
-//
-// C++14 的 call_once 以 INVOKE(f, args...) 调用可调用对象，因此
-//   call_once(flag, &T::method, t / &t)   // 成员函数指针
-//   call_once(flag, &T::data, t / &t)     // 成员数据指针（结果丢弃）
-// 合法。C++98 直接 `_M_f(args...)` 无法调用成员指针（"must use .* or ->*"），
-// 这里对**成员指针**改用 cxx14::invoke 的 INVOKE 分派（支持对象 / 对象指针 /
-// reference_wrapper 等形态；非 void 返回值在语句上下文中丢弃）。
-//
-// 普通函数指针 / 仿函数 / 绑定对象仍走直接调用：C++98 的 cxx14::invoke 以
-// _Weak_result_type 声明返回类型，未提供 result_type 的“非 void 仿函数”无法
-// 实例化（文档化的 C++98 弱结果类型边界），直接调用保持其原有可用性
-// （call_once 丢弃返回值，不观察结果类型）。
-// ---------------------------------------------------------------------------
-template <typename _Callable, bool = is_member_pointer<_Callable>::value>
-struct _Invoke_helper
-{
-  template <typename _Fn> static void _M_call(_Fn &__f) { __f(); }
-
-  template <typename _Fn, typename _A1>
-  static void _M_call(_Fn &__f, _A1 &__a1) { __f(__a1); }
-
-  template <typename _Fn, typename _A1, typename _A2>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2) { __f(__a1, __a2); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
-  { __f(__a1, __a2, __a3); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
-  { __f(__a1, __a2, __a3, __a4); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5)
-  { __f(__a1, __a2, __a3, __a4, __a5); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6)
-  { __f(__a1, __a2, __a3, __a4, __a5, __a6); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6, typename _A7>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6, _A7 &__a7)
-  { __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6, typename _A7,
-	    typename _A8>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
-  { __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
-};
-
-template <typename _Callable>
-struct _Invoke_helper<_Callable, true>
-{
-  template <typename _Fn> static void _M_call(_Fn &__f) { cxx14::invoke(__f); }
-
-  template <typename _Fn, typename _A1>
-  static void _M_call(_Fn &__f, _A1 &__a1) { cxx14::invoke(__f, __a1); }
-
-  template <typename _Fn, typename _A1, typename _A2>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2)
-  { cxx14::invoke(__f, __a1, __a2); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
-  { cxx14::invoke(__f, __a1, __a2, __a3); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
-  { cxx14::invoke(__f, __a1, __a2, __a3, __a4); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5)
-  { cxx14::invoke(__f, __a1, __a2, __a3, __a4, __a5); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6)
-  { cxx14::invoke(__f, __a1, __a2, __a3, __a4, __a5, __a6); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6, typename _A7>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6, _A7 &__a7)
-  { cxx14::invoke(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
-
-  template <typename _Fn, typename _A1, typename _A2, typename _A3,
-	    typename _A4, typename _A5, typename _A6, typename _A7,
-	    typename _A8>
-  static void _M_call(_Fn &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
-		      _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
-  { cxx14::invoke(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
-};
+// INVOKE 语义分发（BUG-TW-CONCURRENCY-002）：
+// call_once 的 0~8 元「调用并丢弃结果」分派统一复用平台 support 层的
+// detail::callable::_Invoke_discard（普通可调用体直接调用；成员函数/成员
+// 数据指针走 cxx14::invoke 的 INVOKE 分派，支持对象/对象指针/reference_
+// wrapper 等形态；非 void 返回值在语句上下文中丢弃）。原 mutex.hpp 自带
+// 的 _Invoke_helper 与 support/callable_invoke.hpp 的 _Invoke_discard 是
+// 同一 arity 框架的两份拷贝（cpd_guard actionable 克隆 1043 tokens / 92 行），
+// v8.1（T5 门禁收口）收敛为唯一实现，语义/重载决议不变。
 
 struct _Callable_base
 {
@@ -1279,7 +1184,7 @@ struct _Call0 : _Callable_base
 {
   _Callable _M_f;
   explicit _Call0(const _Callable &__f) : _M_f(__f) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
 };
 
 template <typename _Callable, typename _A1>
@@ -1288,7 +1193,7 @@ struct _Call1 : _Callable_base
   _Callable _M_f;
   _A1 &_M_a1;
   _Call1(const _Callable &__f, _A1 &__a1) : _M_f(__f), _M_a1(__a1) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
 };
 
 template <typename _Callable, typename _A1, typename _A2>
@@ -1299,7 +1204,7 @@ struct _Call2 : _Callable_base
   _A2 &_M_a2;
   _Call2(const _Callable &__f, _A1 &__a1, _A2 &__a2)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3>
@@ -1311,7 +1216,7 @@ struct _Call3 : _Callable_base
   _A3 &_M_a3;
   _Call3(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1325,7 +1230,7 @@ struct _Call4 : _Callable_base
   _A4 &_M_a4;
   _Call4(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1342,7 +1247,7 @@ struct _Call5 : _Callable_base
 	 _A5 &__a5)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5) { }
-  virtual void _M_run() { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1361,7 +1266,7 @@ struct _Call6 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6) { }
   virtual void _M_run()
-  { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
+  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1381,7 +1286,7 @@ struct _Call7 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
   virtual void _M_run()
-  { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
+  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1403,7 +1308,7 @@ struct _Call8 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
   virtual void _M_run()
-  { _Invoke_helper<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
+  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
 };
 
 } // namespace __once_detail
@@ -1604,4 +1509,4 @@ call_once(once_flag &__once, _Callable __f, const _A1 &__a1, const _A2 &__a2,
 
 } // namespace cxx14
 
-#endif // _CXX14_CONCURRENCY_MUTEX_HPP
+#endif // CXX14_CONCURRENCY_MUTEX_HPP

@@ -3,8 +3,8 @@
 > 任务：task-63（Phase 1 测试重写，伞头聚合模块）；分支 `feat/test-cxx14`（基线
 > `feat/test-rewrite` tip `c968517`，含 BUG-CXX14-001/002/003 修复）。
 > 规范：[`../test-spec.md`](../test-spec.md) §5（伞头不进覆盖率分母）；模板
-> [`_TEMPLATE.md`](_TEMPLATE.md)；报告：`reports/test-rewrite-cxx14.md`。
-> 前序 bug 猎取报告（缺陷面）：`reports/cxx14.md`（task-18）。
+> [`_TEMPLATE.md`](_TEMPLATE.md)；报告：`test-rewrite-cxx14.md`（git 历史归档）。
+> 前序 bug 猎取报告（缺陷面）：`cxx14.md`（git 历史归档；task-18）。
 
 ## 0. 模块概览
 
@@ -51,7 +51,7 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | 12 | `initializer_list` 不提供 | C | `docs/cxx14兼容说明.md` C 类 | C++98 无 initializer_list 语义，伞头不得导出 `cxx14::initializer_list` | — | 负向 `neg_initializer_list_not_provided.cpp` | `[x]` |
 | 13 | GNU 专有 `__gnu_cxx::new_allocator` 名字不导出 | D | README 零 GNU 专有扩展依赖 | 公开分配器是 `cxx14::allocator`（C++11 形态），不得导出 `__gnu_cxx::new_allocator` | — | 负向 `neg_gnu_namespace_not_exported.cpp` | `[x]` |
 | 14 | 模块聚合头**不越界聚合**其它模块 | A | README 两层公开面 | 只 include 一个模块聚合头时，其它模块的代表类型不可用（否则「单头」退化） | — | 负向 `neg_module_head_cross_export.cpp` | `[x]` |
-| 15 | F8 ext_shim 双重包含防护 | D | `cxx14.hpp:20-24` | 非成对包含 ext_shim 后接公开头 → 明确 `#error`（防止宏窗口泄漏） | 负向只能经 detail 头触发，黑盒测试不允许 include detail → 由前序探针 `r5_f8_guard.cpp`/`r5_f8_ok.cpp` 证据登记，不进 in-tree | 探针证据（`reports/cxx14.md` §F8） | `[x]` |
+| 15 | F8 ext_shim 双重包含防护 | D | `cxx14.hpp:20-24` | 非成对包含 ext_shim 后接公开头 → 明确 `#error`（防止宏窗口泄漏） | 负向只能经 detail 头触发，黑盒测试不允许 include detail → 由前序探针 `r5_f8_guard.cpp`/`r5_f8_ok.cpp` 证据登记，不进 in-tree | 探针证据（`cxx14.md`（git 历史归档）§F8） | `[x]` |
 | 16 | 多 TU 一致性（不同 include 顺序） | A | README / test-spec §4 | 不同 TU 各自不同 include 顺序链接后：`sizeof`/`typeid` 身份/hash/version/算法结果一致；`-flto -Wodr` 0 告警 | in-tree 构建只支持每测试一个 C++98 TU（oracle 侧是 C++14）→ 真实多 TU 链接证据在探针 `multitu/`（3 TU + 主程序，见报告 §5.3）；跨 TU ODR 由仓库 `probe_odr.py` 门禁覆盖 | 探针 `multitu/`；in-tree 3 个 order TU 各自独立验证同一套不变量 | `[x]` |
 | 17 | MSVC 平台边界 | D | `<xkeycheck.h>` | MSVC 上关键字宏哨兵不可建立、ext_shim 无 push/pop 恢复路径；只承诺「伞头可编译 + 聚合导出可用 + 无运行差异」 | 见 §7 FD-CXX14-02 与 `C4005 ATOMIC_*` 基线已知告警 | `umbrella_macro_sentinel_test.cpp` / `umbrella_macro_host_preserve_test.cpp` 的 `_MSC_VER` 分支 | `[x]` |
 
@@ -60,7 +60,7 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | 矩阵 | 规模 | 结果（本机） | 证据命令/文件 |
 |---|---|---|---|
 | 单头自足矩阵（公开 17 聚合头 × 单独 include × g++/clang++） | 34 项 | **34/34 PASS**，0 warning | 17 个 `selfsuff_*_test.cpp`；探针 `run_probes.py gen_selfsuff` |
-| 全库单头自足矩阵（**163 头** × 单独 include × 4 编译器） | 652 项 | **636 PASS / 16 FAIL**；16 FAIL = 4 个 Windows 专属平台头（`msvc_atomic.hpp` + `win32/{clock,gthread,wait_address}.hpp`）×4 编译器，均为 `#error` 平台守卫（C 类预期，Linux 上结构性不可用）；公开可移植头 159/159 PASS | `python3 tools/probe/probe_headers.py --repo . --jobs 2`（652 项，日志见探针 out/probe_headers.log） |
+| 全库单头自足矩阵（**181 头** × 单独 include × 4 编译器） | 724 项 | **708 PASS / 16 FAIL**；16 FAIL = 4 个 Windows 专属平台头（`msvc_atomic.hpp` + `win32/{clock,gthread,wait_address}.hpp`）×4 编译器，均为 `#error` 平台守卫（C 类预期，Linux 上结构性不可用）；公开可移植头 177/177 PASS | `python3 tools/probe/probe_headers.py --repo . --jobs 2`（724 项，日志见探针 out/probe_headers.log） |
 | 包含顺序矩阵（18 入口两两有序 + 3 全序） | 309 TU × 2 编译器 | **309/309 PASS** | 探针 `order_matrix.py`（日志 out/order_matrix.log） |
 | 用户关键字宏哨兵矩阵（18 入口 × 7 宏 × 2 编译器） | 252 哨兵检查 | **252/252 PASS** | 探针 `macro_snapshot.py` M1 |
 | 宿主宏 `-dM` 快照（5 配置：c++98/c++14 × default/assertions/debug） | 5 配置 | **CHANGED=0 / REMOVED=0 / 新增宿主前缀宏=0**（以「全宿主头」为最大基线；残差仅为库宏类别：`CXX14_DETAIL_*` 48 / `_CXX14_*` 128 / 公开能力宏 246，REVIEW=0） | 探针 `macro_snapshot.py` M2/M3（out/macro_residual.txt） |
@@ -109,29 +109,29 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | win11 | MSVC 19.51 x64 + x86 | 26/26 ×2 arch | **26/26 ×2 arch PASS**（native 层；0 win32-emulation） | 宏哨兵按 D 类平台边界退化；`C4005 ATOMIC_*` 重定义为基线已知（report 附） |
 | centos6 / macos | g++ 4.4.7 / clang | 由 lead 六机验收复跑（本任务未实跑；命令见报告 §6） | — | 环境限制登记 |
 
-## 7. 已知边界与已登记残留（不计入功能性缺陷；缺陷编号见 `reports/test-found-bugs.md`）
+## 7. 已知边界与已登记残留（不计入功能性缺陷；缺陷编号见 `test-found-bugs.md`（git 历史归档））
 
 | # | 边界/残留 | 类别 | 证据 | 处理 |
 |---|---|---|---|---|
 | B-1 | MSVC 上关键字宏哨兵不可建立（`<xkeycheck.h>` 禁止宏化关键字），测试退化为「伞头可编译 + 导出可用」 | D 类平台限制 | MSVC x64/x86 26/26 编译通过；`umbrella_macro_sentinel_test.cpp` `_MSC_VER` 分支 | 契约 §1 #17 |
-| B-2 | **FD-CXX14-02（新发现，P2/B7）**：MSVC 下 ext_shim 无 `push_macro/pop_macro` 恢复路径（`ext_shim.hpp:90`/`ext_shim_end.hpp:22` 仅 `CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG`），伞头 include 后 **14 个 shim 宏全部残留**（`final`/`nullptr`/`__glibcxx_assert`/`__try`/`__catch`/`__throw_exception_again`/`CXX14_*` 12 个）；`final` 变空宏、`nullptr`→0，用户 C++11 关键字语义被静默削弱 | P2 / B7（MSVC 平台宏卫生；`<xkeycheck.h>` 只限制「用户宏化关键字」，库自身未尝试恢复） | MSVC 真机探针 `pollute.cpp`：`residual_count=14`、`user_keyword_uses_compiled=1 p=null`、cl_rc=0/run_rc=0；另 MSVC **支持** `#pragma push_macro/pop_macro`（探针 cl_rc=0/run_rc=0）→ 可修 | 登记 `reports/test-found-bugs.md`；建议库侧把 ext_shim push/pop 保护扩到 `_MSC_VER`（修复后 `__try/__catch` 等 SEH 关键字宏污染一并消除） |
+| B-2 | **FD-CXX14-02（新发现，P2/B7）**：MSVC 下 ext_shim 无 `push_macro/pop_macro` 恢复路径（`ext_shim.hpp:90`/`ext_shim_end.hpp:22` 仅 `CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG`），伞头 include 后 **14 个 shim 宏全部残留**（`final`/`nullptr`/`__glibcxx_assert`/`__try`/`__catch`/`__throw_exception_again`/`CXX14_*` 12 个）；`final` 变空宏、`nullptr`→0，用户 C++11 关键字语义被静默削弱 | P2 / B7（MSVC 平台宏卫生；`<xkeycheck.h>` 只限制「用户宏化关键字」，库自身未尝试恢复） | MSVC 真机探针 `pollute.cpp`：`residual_count=14`、`user_keyword_uses_compiled=1 p=null`、cl_rc=0/run_rc=0；另 MSVC **支持** `#pragma push_macro/pop_macro`（探针 cl_rc=0/run_rc=0）→ 可修 | 登记 `test-found-bugs.md`（git 历史归档）；建议库侧把 ext_shim push/pop 保护扩到 `_MSC_VER`（修复后 `__try/__catch` 等 SEH 关键字宏污染一并消除） |
 | B-3 | **口径观察（非缺陷）**：`cxx98_vocab.hpp:102-166` 以 `#ifndef` 预定义 19 个宿主保留前缀 `__glibcxx_requires_*` 空宏（不恢复） | ⚪ 非缺陷（经复核撤销 FD 候选） | ① 宿主 `<vector>` 基线（c++98/c++14，默认模式）自身已定义 **24** 个同名系宏；② 伞头前后 CHANGED/REMOVED=0；③ `-D_GLIBCXX_DEBUG` 下「伞头在前/宿主头在前」两种顺序 debug 断言均正常中止（rc=134，0 warning），无静默语义破坏 | 契约登记为已知实现细节；不建红测，不列入缺陷 |
 | B-4 | GCC 源命名空间内部名与 libstdc++ 同形保留在 `cxx14::` 顶层：`_Bit_reference`（vector<bool>）、`_Tuple_impl`（tuple）、`__shared_ptr`/`__weak_ptr`（smart_ptr）、`_Mutex_base`（concurrency）、`_Vector_base`、`__alloc_traits`（memory 顶层转发，注释明示）、`__gnu_cxx::_Lock_policy` | B 类（忠实移植，非承诺 API） | 本任务临时探针（`probe/test-cxx14/`，逐个 `cxx14::<name>` 编译探测）；名单见本行 | 契约登记；不视为泄漏（与 GCC 6.4 公开面同形） |
 | B-5 | 老 libstdc++（<GCC 6.1）没有 `_GLIBCXX_ASSERTIONS` 机制：`__glibcxx_assert` 即使 `-D_GLIBCXX_ASSERTIONS` 也为 no-op | 环境边界 | ubuntu16 实测（control/umbrella 均不中止） | 测试自动退化为「宏形态前后一致」 |
 | B-6 | `CXX14_PP_NARG*` 宏残留：variadic 模块的**公开便利宏**（`CXX14_TYPELIST(...)` 依赖），非内部泄漏；伞头 F7 注释未列举属文档口径差异 | B 类（文档口径） | `variadic_macro_test.cpp` 契约簇；`-dM` 残差分类 | 契约登记为公开依赖宏；建议 lead 统一 F7 注释口径 |
-| B-7 | 契约外模式（C++11/C++17 宿主）伞头有既有告警（`atomic.hpp` C++11 扩展、`condition_variable.hpp` C++17 deprecated） | 契约外 | `reports/cxx14.md` §门禁口径 5 | 不承诺，登记 |
+| B-7 | 契约外模式（C++11/C++17 宿主）伞头有既有告警（`atomic.hpp` C++11 扩展、`condition_variable.hpp` C++17 deprecated） | 契约外 | `cxx14.md`（git 历史归档）§门禁口径 5 | 不承诺，登记 |
 
 ## 8. 完成核对清单
 
 - [x] 公开面列尽：伞头 59 行（18 include + F7 宏纪律 + F8 防护）、version.hpp 17 行、17 个聚合头；契约 17 行
-- [x] 单头自足矩阵：17 公开聚合头 34/34 PASS；全库 163 头 × 4 编译器 652 项中 16 FAIL 全部为 4 个 Windows 平台头 `#error` 守卫（C 类，与 `reports/cxx14.md` 一致）
+- [x] 单头自足矩阵：17 公开聚合头 34/34 PASS；全库 181 头 × 4 编译器 724 项中 16 FAIL 全部为 4 个 Windows 平台头 `#error` 守卫（C 类，与 `cxx14.md`（git 历史归档）一致）
 - [x] 包含顺序矩阵：18 入口两两有序 306 + 3 全序 = 309/309 PASS（g++/clang++）
 - [x] 宏哨兵矩阵：用户宏 252/252 PASS；宿主 `-dM` 5 配置 CHANGED/REMOVED=0；`__glibcxx_assert` 语义双组非 0；残留宏分类 REVIEW=0（`__glibcxx_requires_*` 经复核为非缺陷，见 §7 B-3）
 - [x] oracle 双标准差分 1 组 41 例逐项一致（表规模哨兵防截断）
 - [x] 负向 6/6 PASS（detail 名/C++17/initializer_list/apply/GNU allocator/越界聚合）
 - [x] 多 TU：3 TU 不同 include 顺序 + 主程序链接运行一致，`-flto -Wodr` 0 告警（in-tree 限制说明见 §1 #16）
 - [x] 本机 g++/clang++ 26/26；ubuntu22 g++11 26/26；ubuntu16 g++5.4 26/26；win11 MSVC x64+x86 26/26（native）
-- [x] 门禁：`test_purity.py --gate` PASS、`check_test_includes.py` PASS、`run_negative_tests --module cxx14` 6/6 PASS、`probe_headers.py` 652 项（16 C 类预期）、`probe_modules.py` 17/17
+- [x] 门禁：`test_purity.py --gate` PASS、`check_test_includes.py` PASS、`run_negative_tests --module cxx14` 6/6 PASS、`probe_headers.py` 724 项（16 C 类预期）、`probe_modules.py` 17/17
 - [x] 覆盖率口径：伞头/version 按 test-spec §5 排除于分母；`--module cxx14` 被工具显式拒绝（证据入报告），契约以 §2 矩阵承担等价验收
-- [x] 新发现缺陷 1 条（FD-CXX14-02，P2/B7，MSVC 平台宏卫生，可修）+ 1 条口径观察（`__glibcxx_requires_*`，复核非缺陷）登记 `reports/test-found-bugs.md`；测试对 MSVC 按 D 类平台边界退化（不红），库侧修复后该分支可升级为严格断言
-- [x] 报告 `reports/test-rewrite-cxx14.md`：契约数/测试数/矩阵结果/六机/新发现/未解决项
+- [x] 新发现缺陷 1 条（FD-CXX14-02，P2/B7，MSVC 平台宏卫生，可修）+ 1 条口径观察（`__glibcxx_requires_*`，复核非缺陷）登记 `test-found-bugs.md`（git 历史归档）；测试对 MSVC 按 D 类平台边界退化（不红），库侧修复后该分支可升级为严格断言
+- [x] 报告 `test-rewrite-cxx14.md`（git 历史归档）：契约数/测试数/矩阵结果/六机/新发现/未解决项

@@ -162,11 +162,11 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module err
 - [x] `coverage_report.py --module error --gate` PASS（line 218/218、branch 76/76，100%）
 - [x] 3 条 mutation KILLED 证据（§5），头文件均还原（`git status` 无残留）
 - [x] `ctest -L cxx14_module_error`：4 个目标，3 绿 + 1 红（**故意**：BUG-ERROR-009 回归用例，见 §7）；`test_scope_matrix --gate` PASS
-- [x] 报告：`reports/test-rewrite-error.md`；新缺陷登记：`reports/test-found-bugs.md`（BUG-ERROR-009）
+- [x] 报告：`test-rewrite-error.md`（git 历史归档）；新缺陷登记：`test-found-bugs.md`（git 历史归档；BUG-ERROR-009）
 
 ## 7. 已知缺陷与边界（本模块测试暴露）
 
-### BUG-ERROR-009（新发现，已登记 `reports/test-found-bugs.md`，红色回归用例）
+### BUG-ERROR-009（新发现，已登记 `test-found-bugs.md`（git 历史归档），红色回归用例）
 
 - **位置**：`include/cxx14/error/system_error.hpp:551-556`，`_System_error_category::equivalent(const error_code&, int)`：
   ```cpp fragment
@@ -202,11 +202,11 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module err
 实测（Linux x86_64, GCC 15.2, `-std=c++98 -fno-exceptions`）：
 
 ```text
-$ g++ -std=c++98 -fno-exceptions -I src/include -Wall -Wextra /tmp/noexc_err.cpp -o /tmp/noexc_err
+$ g++ -std=c++98 -fno-exceptions -I include -Wall -Wextra /tmp/noexc_err.cpp -o /tmp/noexc_err
 # 编译 rc=0（零告警）
 $ /tmp/noexc_err
 # 运行 rc=0（error_code/error_condition/system_error 构造 + value/code/what 全可用）
-$ g++ -std=c++98 -fno-exceptions -I src/include -fsyntax-only /tmp/noexc_ep.cpp
+$ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 # error: 'exception_ptr' is not a member of 'cxx14'   ← 承诺的“不提供”边界
 ```
 

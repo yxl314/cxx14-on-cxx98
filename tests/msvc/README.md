@@ -5,7 +5,7 @@
 > 单列分类现已接入 CMake/CTest（标签 `cxx14_win32_emulation`）与 `tools/msvc` 矩阵
 > （结果表 `layer` 列、`win32_emulation.txt`、`public_matrix_pass` 只算 native），见 §3.1/§3.2；
 > 但这些只是**证据分列机制**，emulation PASS 仍不得当作 POSIX/公开矩阵通过，当前结果须按当前基线重跑。
-> 历史快照与可引用范围见 [`docs/历史文档索引.md`](../../../docs/历史文档索引.md)。
+> 历史快照与可引用范围见 `docs/历史文档索引.md`（已归档删除，`git log -- docs/历史文档索引.md` 可追溯）。
 
 本目录放 **MSVC（VS2022 / MSVC 19.51，x86 与 x64）** 的两类东西：
 
@@ -136,7 +136,7 @@ ODR 探针互补）。
 
 ## 6. 构建与运行
 
-`vcvarsall.bat x64` / `x86` 之后（`-I src/include` 指向库头）：
+`vcvarsall.bat x64` / `x86` 之后（`-I include` 指向库头）：
 
 ```bat
 cl /nologo /std:c++14 /EHsc /utf-8 /O2 /W4 /WX atomic_msvc_standalone_test.cpp

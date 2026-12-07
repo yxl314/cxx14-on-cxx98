@@ -176,10 +176,13 @@ TEST(UmbrellaExport, Algorithm)
 
 TEST(UmbrellaExport, VersionTuReferenced)
 {
-	/* 伞头包含 <cxx14/version.hpp>：版本标识函数在伞头下可达（链接 libs.cpp）。 */
+	/* 伞头包含 <cxx14/version.hpp>：版本标识函数在伞头下可达（链接 libs.cpp）；
+	 * 运行期串由 CXX14_VERSION_STRING 拼接（单一事实源，断言与宏联动）。 */
 	const char *v = cxx14::smart_ptr_module_version();
 	ASSERT_TRUE(v != 0);
-	EXPECT_STREQ("cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)", v);
+	EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+	             " (pure C++98, ported from GCC 6.4 libstdc++)",
+	             v);
 }
 
 /* ---- 第三轮 Wave-3 回收：cxx14-r004 锁池 key 值域契约 ----

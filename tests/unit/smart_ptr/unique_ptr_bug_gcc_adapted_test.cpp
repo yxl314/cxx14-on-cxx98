@@ -18,7 +18,7 @@
 // = default、静态断言形式），不含 C++11 语义本身，故可在 cxx14 上等价表达。
 //
 // 编译（C++98，三端 0 警告）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I src/include <本文件>
+//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I include <本文件>
 // ===========================================================================
 
 #include <gtest/gtest.h>

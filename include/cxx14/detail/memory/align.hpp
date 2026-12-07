@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_ALIGN_HPP
-#define _CXX14_DETAIL_MEMORY_ALIGN_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_ALIGN_HPP
+#define CXX14_DETAIL_MEMORY_ALIGN_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/align.hpp —— std::align（C++11，GCC 6.4 <memory>）
@@ -54,4 +54,4 @@ using detail::memory::align;
 
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_ALIGN_HPP
+#endif // CXX14_DETAIL_MEMORY_ALIGN_HPP

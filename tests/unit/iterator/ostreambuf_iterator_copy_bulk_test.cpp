@@ -17,7 +17,7 @@
  *
  * 不包含私有成员访问、不 include detail、不定义访问说明符宏。
  * C 类差异（libstdc++ 的 bulk sputn 优化未移植）见
- * reports/r3-fix-f-d11-gaps.md §"C 类实现差异登记"，不在测试中硬断言实现细节。
+ * git 历史归档（r3-fix-f-d11-gaps.md） §"C 类实现差异登记"，不在测试中硬断言实现细节。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>

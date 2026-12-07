@@ -6,46 +6,44 @@
   "counts": {
     "theory": {
       "modules": 18,
-      "headers_total": 163
+      "headers_total": 181
     },
     "blocking": {
       "cross_module_detail": 0,
-      "platform_detail": 48,
+      "platform_detail": 59,
       "unowned_detail": 0,
-      "platform_basic_detail_total": 48,
-      "platform_detail_internal": 22,
+      "platform_basic_detail_total": 59,
+      "platform_detail_internal": 33,
       "platform_detail_facade": 26,
       "raw_penetration_entries": 0,
       "raw_penetration_occurrences": 0,
-      "total_blocking_entries": 48,
+      "total_blocking_entries": 59,
       "note": "当前树已无 cross_module_detail/unowned_detail/raw 穿透；platform_detail 逐条与 config_check 静态审计一致"
     },
     "informational": {
-      "own_detail_includes": 116,
+      "own_detail_includes": 120,
       "by_module": {
         "atomic": 1,
         "concurrency": 1,
         "container": 104,
         "error": 3,
         "iterator": 1,
-        "memory": 4,
-        "smart_ptr": 2
+        "memory": 5,
+        "smart_ptr": 5
       },
       "note": "own detail 属于模块自己的实现层，不构成越界；仅统计口径"
     },
     "debt": {
-      "entries_total": 5,
+      "entries_total": 4,
       "by_kind": {
-        "test_not_registered": 1,
+        "compat_shim": 1,
         "runtime_skip": 1,
-        "known_diff_filter": 1,
         "stale_evidence_doc": 1,
-        "compat_shim": 1
+        "test_not_registered": 1
       },
       "impacts": {
         "win32_skipped_concurrency_tests": 5,
         "runtime_skips": 1,
-        "known_diff_entries": 48,
         "gcc_readme_rows": 7,
         "gcc_readme_unverified": 6,
         "msvc_compat_shim_files": 2
@@ -53,15 +51,15 @@
       "note": "剩余债务均为测试/兼容层必修缺陷（非豁免入口）；放行机制已全部拆除，不得新增。"
     },
     "totals": {
-      "include_violations": 48,
+      "include_violations": 59,
       "raw_entries": 0,
-      "debt_entries": 5,
-      "total_must_fix_entries": 53
+      "debt_entries": 4,
+      "total_must_fix_entries": 63
     }
   },
   "audit": {
-    "scope": "include/cxx14 下 163 个头文件",
-    "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
+    "scope": "include/cxx14 下 181 个头文件",
+    "module_headers": "18 个公共模块聚合头（含伞头）+ 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",
       "platform_detail": "公共模块头 include detail/platform/ 下任何路径（绕过 facade）",
@@ -80,7 +78,7 @@
       "batch": 3,
       "file": "algorithm/algorithm.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 52,
+      "line": 56,
       "owner": "algorithm",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -94,7 +92,7 @@
       "batch": 3,
       "file": "atomic/atomic.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 33,
+      "line": 38,
       "owner": "atomic",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -108,7 +106,7 @@
       "batch": 3,
       "file": "atomic/atomic.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 35,
+      "line": 40,
       "owner": "atomic",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -122,7 +120,7 @@
       "batch": 3,
       "file": "atomic/atomic.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 121,
+      "line": 126,
       "owner": "atomic",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -136,7 +134,7 @@
       "batch": 3,
       "file": "atomic/atomic.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 122,
+      "line": 127,
       "owner": "atomic",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -150,7 +148,7 @@
       "batch": 3,
       "file": "atomic/atomic.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 134,
+      "line": 139,
       "owner": "atomic",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
@@ -158,6 +156,34 @@
     },
     {
       "id": "V-PLAT-007",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "atomic/detail/cxx98_vocab_begin_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+      "line": 4,
+      "owner": "atomic",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-008",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "atomic/detail/cxx98_vocab_end_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+      "line": 4,
+      "owner": "atomic",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-009",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -171,7 +197,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-008",
+      "id": "V-PLAT-010",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -185,7 +211,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-009",
+      "id": "V-PLAT-011",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -199,21 +225,49 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-010",
+      "id": "V-PLAT-012",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "bitset/bitset.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 42,
+      "line": 47,
       "owner": "bitset",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-011",
+      "id": "V-PLAT-013",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "bitset/detail/cxx98_vocab_begin_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+      "line": 4,
+      "owner": "bitset",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-014",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "bitset/detail/cxx98_vocab_end_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+      "line": 4,
+      "owner": "bitset",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-015",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -227,7 +281,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-012",
+      "id": "V-PLAT-016",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -241,35 +295,35 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-013",
+      "id": "V-PLAT-017",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "chrono/chrono.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 81,
+      "line": 82,
       "owner": "chrono",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-014",
+      "id": "V-PLAT-018",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "chrono/chrono.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 91,
+      "line": 92,
       "owner": "chrono",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-015",
+      "id": "V-PLAT-019",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -283,7 +337,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-016",
+      "id": "V-PLAT-020",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -297,7 +351,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-017",
+      "id": "V-PLAT-021",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -311,7 +365,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-018",
+      "id": "V-PLAT-022",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -325,7 +379,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-019",
+      "id": "V-PLAT-023",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -339,7 +393,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-020",
+      "id": "V-PLAT-024",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -353,7 +407,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-021",
+      "id": "V-PLAT-025",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -367,7 +421,35 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-022",
+      "id": "V-PLAT-026",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "concurrency/detail/cxx98_vocab_begin_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+      "line": 4,
+      "owner": "concurrency",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-027",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "concurrency/detail/cxx98_vocab_end_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+      "line": 4,
+      "owner": "concurrency",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-028",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -381,7 +463,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-023",
+      "id": "V-PLAT-029",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -395,49 +477,77 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-024",
+      "id": "V-PLAT-030",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "concurrency/future.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 98,
+      "line": 105,
       "owner": "concurrency",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-025",
+      "id": "V-PLAT-031",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "concurrency/mutex.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 65,
+      "line": 69,
       "owner": "concurrency",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-026",
+      "id": "V-PLAT-032",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "concurrency/thread.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 108,
+      "line": 111,
       "owner": "concurrency",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-027",
+      "id": "V-PLAT-033",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "container/detail/cxx98_vocab_begin_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+      "line": 4,
+      "owner": "container",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-034",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "container/detail/cxx98_vocab_end_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+      "line": 4,
+      "owner": "container",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-035",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -451,7 +561,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-028",
+      "id": "V-PLAT-036",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -465,7 +575,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-029",
+      "id": "V-PLAT-037",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -479,21 +589,21 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-030",
+      "id": "V-PLAT-038",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "error/system_error.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 38,
+      "line": 42,
       "owner": "error",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-031",
+      "id": "V-PLAT-039",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -507,7 +617,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-032",
+      "id": "V-PLAT-040",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -521,7 +631,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-033",
+      "id": "V-PLAT-041",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -535,7 +645,21 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-034",
+      "id": "V-PLAT-042",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "move/detail/addressof_include.hpp",
+      "include": "cxx14/detail/platform/support/addressof.hpp",
+      "line": 7,
+      "owner": "move",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-043",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -549,7 +673,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-035",
+      "id": "V-PLAT-044",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -563,21 +687,49 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-036",
+      "id": "V-PLAT-045",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "move/move.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 158,
+      "line": 165,
       "owner": "move",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-037",
+      "id": "V-PLAT-046",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "smart_ptr/detail/cxx98_vocab_begin_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
+      "line": 4,
+      "owner": "smart_ptr",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-047",
+      "type": "platform_detail",
+      "status": "open",
+      "must_fix": true,
+      "batch": 3,
+      "file": "smart_ptr/detail/cxx98_vocab_end_include.hpp",
+      "include": "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
+      "line": 4,
+      "owner": "smart_ptr",
+      "target_owner": "platform",
+      "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
+      "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
+    },
+    {
+      "id": "V-PLAT-048",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -591,7 +743,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-038",
+      "id": "V-PLAT-049",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -605,7 +757,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-039",
+      "id": "V-PLAT-050",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -619,7 +771,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-040",
+      "id": "V-PLAT-051",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -633,7 +785,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-041",
+      "id": "V-PLAT-052",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -647,7 +799,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-042",
+      "id": "V-PLAT-053",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -661,7 +813,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-043",
+      "id": "V-PLAT-054",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -675,7 +827,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-044",
+      "id": "V-PLAT-055",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -689,7 +841,7 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-045",
+      "id": "V-PLAT-056",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -703,35 +855,35 @@
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-046",
+      "id": "V-PLAT-057",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "type_traits/type_traits.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 108,
+      "line": 128,
       "owner": "type_traits",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-047",
+      "id": "V-PLAT-058",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
       "batch": 3,
       "file": "type_traits/type_traits.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 113,
+      "line": 133,
       "owner": "type_traits",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",
       "required_fix": "改为只 include <cxx14/detail/platform/platform.hpp>；所需能力由 facade 暴露"
     },
     {
-      "id": "V-PLAT-048",
+      "id": "V-PLAT-059",
       "type": "platform_detail",
       "status": "open",
       "must_fix": true,
@@ -783,21 +935,6 @@
       "required_fix": "修复旧布局实现 UAF 或删除旧 ABI 回退路径后移除 SKIP；不得以运行时跳过年掩盖缺陷",
       "evidence": "tests/unit/concurrency/future_test.cpp:504",
       "test": "Future.provider_destroyed_before_get"
-    },
-    {
-      "id": "V-DEBT-017",
-      "type": "stock_debt",
-      "kind": "known_diff_filter",
-      "status": "open",
-      "must_fix": true,
-      "batch": 6,
-      "source": "tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
-      "count": 48,
-      "owner": "type_traits",
-      "reason": "差分测试 k_known[] 登记 48 条已知差异并跳过比对（is_class<union>、char16_t/32_t、nullptr_t、ref 限定、is_empty 近似等）",
-      "required_fix": "逐条复核：修库或把近似行为写进正式契约并在差分测试中显式断言；不得以 48 条过滤表长期豁免",
-      "evidence": "tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
-      "filter": "k_known"
     },
     {
       "id": "V-DEBT-018",

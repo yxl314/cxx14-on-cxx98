@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP
-#define _CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP 1
+#ifndef CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP
+#define CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/hashtable_policy.h>（third_party 只读参考），
@@ -1638,4 +1638,4 @@ namespace __detail
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP
+#endif // CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP

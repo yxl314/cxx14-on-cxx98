@@ -16,7 +16,7 @@
 // 元素类型覆盖 std::string、std::pair<int,int>、std::vector<int>。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//           -I src/include tests/unit/container/container_deque_std_element_adl_test.cpp -o /tmp/t
+//           -I include tests/unit/container/container_deque_std_element_adl_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

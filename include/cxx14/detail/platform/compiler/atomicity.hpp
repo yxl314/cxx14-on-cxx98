@@ -27,8 +27,8 @@
 // <cxx14/atomic/atomic.hpp>（该头在平台层无反向依赖，不会成环）。
 // ===========================================================================
 
-#ifndef _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP
-#define _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP 1
+#ifndef CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP
+#define CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP 1
 
 #include <cxx14/atomic/atomic.hpp>
 
@@ -165,4 +165,4 @@ __atomic_add_dispatch(_Atomic_word *__mem, int __val)
 	::cxx14::detail::platform::compiler::__atomic_add_dispatch(__mem, __val);
 }
 
-#endif // _CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP
+#endif // CXX14_DETAIL_CONCURRENCY_ATOMICITY_HPP

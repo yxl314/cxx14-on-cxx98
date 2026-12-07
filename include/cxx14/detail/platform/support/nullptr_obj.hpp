@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_NULLPTR_OBJ_HPP
-#define _CXX14_DETAIL_NULLPTR_OBJ_HPP 1
+#ifndef CXX14_DETAIL_NULLPTR_OBJ_HPP
+#define CXX14_DETAIL_NULLPTR_OBJ_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/nullptr_obj.hpp —— C++98 侧 nullptr 替身对象（内部实现头）
@@ -58,4 +58,4 @@ const _Nullptr_obj null_ptr = _Nullptr_obj();
 
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_NULLPTR_OBJ_HPP
+#endif // CXX14_DETAIL_NULLPTR_OBJ_HPP

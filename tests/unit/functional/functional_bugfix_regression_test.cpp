@@ -1,7 +1,7 @@
 // ===========================================================================
 // tests/unit/functional/functional_bugfix_regression_test.cpp
 //
-// 历史逃逸缺陷回归矩阵（reports/functional.md 13 条 + 复合复跑 R2），
+// 历史逃逸缺陷回归矩阵（git 历史归档（functional.md） 13 条 + 复合复跑 R2），
 // 每条一个 TEST，作为 docs/test-contract/functional.md 的"已知逃逸点"证据：
 //   BUG-FUNCTIONAL-001 P1 function<void(...)> 返回值丢弃
 //   BUG-FUNCTIONAL-002 P1 成员指针 / reference_wrapper handler
@@ -247,7 +247,7 @@ TEST(FunctionalBugfixRegression, BindExplicitResultType)
 }
 
 // BUG-FUNCTIONAL-012：-fno-rtti 下 _M_manager switch 全覆盖（编译侧证据见
-// reports/test-rewrite-functional.md；运行时验证 RTTI 开启路径的 target_type）
+// git 历史归档（test-rewrite-functional.md）；运行时验证 RTTI 开启路径的 target_type）
 TEST(FunctionalBugfixRegression, RttiTargetTypePath)
 {
   fntest::fun1 __obj;

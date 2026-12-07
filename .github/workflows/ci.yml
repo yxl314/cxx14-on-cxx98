@@ -1,0 +1,107 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    name: build-test (${{ matrix.compiler }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build
+      - name: 配置（公开 + infra 测试集）
+        run: |
+          if [ "${{ matrix.compiler }}" = "clang" ]; then
+            export CC=clang CXX=clang++
+          else
+            export CC=gcc CXX=g++
+          fi
+          cmake -S . -B build -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCXX14_ENABLE_INFRA_TESTS=ON
+      - name: 构建（-Wall -Wextra -pedantic 0 warning）
+        run: cmake --build build -j2
+      - name: 全量 CTest（335 项）
+        run: ctest --test-dir build --output-on-failure -j2
+      - name: 门禁（run_all，零放行）
+        run: python3 tools/guards/run_all.py --repo .
+
+  install-consumer:
+    name: install-consumer (C++17 -Werror)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++
+      - name: 安装到临时前缀
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j2
+          cmake --install build --prefix "$PWD/_prefix"
+      - name: 安装树断言（只有头文件）
+        run: |
+          test "$(find _prefix/include -name '*.hpp' | wc -l)" -eq 181
+          test "$(find _prefix/include -name 'CMakeLists.txt' | wc -l)" -eq 0
+          test "$(find _prefix/include -name 'README.md' | wc -l)" -eq 0
+      - name: find_package 消费者（C++17 -Werror）
+        run: |
+          mkdir -p consumer && cd consumer
+          cat > CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.5)
+          project(consumer CXX)
+          set(CMAKE_CXX_STANDARD 17)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          find_package(cxx14 8.1 CONFIG REQUIRED)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE cxx14::cxx14 cxx14::container cxx14::smart_ptr)
+          EOF
+          cat > main.cpp <<'EOF'
+          #include <cxx14/cxx14.hpp>
+          #if !defined(CXX14_VERSION_ATLEAST) || !CXX14_VERSION_ATLEAST(8, 1, 0)
+          #error "cxx14 version macros missing"
+          #endif
+          int main() {
+            cxx14::shared_ptr<int> p(new int(7));
+            cxx14::vector<int> v;
+            v.push_back(*p);
+            return v[0] == 7 ? 0 : 1;
+          }
+          EOF
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$PWD/../_prefix" -DCMAKE_CXX_FLAGS="-Wall -Wextra -pedantic -Werror"
+          cmake --build build -j2
+          ./build/consumer
+
+  examples:
+    name: examples (taskforge 双模式)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build
+      - name: 随主构建（CXX14_BUILD_EXAMPLES=ON）
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCXX14_BUILD_EXAMPLES=ON
+          cmake --build build -j2
+          ctest --test-dir build -L cxx14_examples --output-on-failure
+      - name: 独立构建双模式（C++14 std / C++98 cxx14）
+        run: |
+          cmake -S example/taskforge -B tf-std -G Ninja
+          cmake --build tf-std -j2
+          ctest --test-dir tf-std --output-on-failure
+          cmake -S example/taskforge -B tf-lib -G Ninja -DTASKFORGE_USE_CXX14_LIB=ON
+          cmake --build tf-lib -j2
+          ctest --test-dir tf-lib --output-on-failure

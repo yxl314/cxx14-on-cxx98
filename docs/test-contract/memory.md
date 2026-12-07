@@ -4,7 +4,7 @@
 > `feat/test-rewrite` 最新 tip，含 19cebd8 memory 回归修复与覆盖率工具 v1.2）。
 > 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)。
 > 覆盖率例外登记：[`memory.coverage-exceptions`](memory.coverage-exceptions)。
-> 报告：`reports/test-rewrite-memory.md`。
+> 报告：`test-rewrite-memory.md`（git 历史归档）。
 
 ## 0. 模块概览
 
@@ -16,7 +16,7 @@
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `third_party/gcc-6.4/`） |
 | 测试目录 | `tests/unit/memory/`（**11** 个 gtest TU / **71** 个 gtest 用例 + **2** 组 oracle 共 **79** 条差分用例；第四轮新增 `pointer_safety_test.cpp` 5 用例）、`tests/negative/memory/`（**13** 条） |
 | 负责任务 | task-52 / 分支 `feat/test-memory`（独立副本 worktree；沙箱只读，交付 patch 由 lead 落盘） |
-| 完成状态 | **已完成（2026-12-03；2026-12-04 第四轮增量修复）**：`ctest -L cxx14_module_memory` 11/11 PASS；负向 13/13 PASS；purity/scope/include 门禁 PASS；覆盖率门禁 PASS（公开口径：聚合头 0 可执行行真空 100%，工具 v1.2 已登记；v7.7.1 后新增 `pointer_safety.hpp` 仍按“实现实体在 detail/**”口径排除出公开分母）；mutation 证据见 §5。**第四轮 A 类修复**：A-R4-MEMORY-001（P2，[util.dynamic.safety] 6 个公开名字缺失）已补齐——契约表新增 #45、新增证据 TU `pointer_safety_test.cpp`（5 用例）、红→绿探针与门禁证据见 `reports/r4-fix-memory.md` |
+| 完成状态 | **已完成（2026-12-03；2026-12-04 第四轮增量修复）**：`ctest -L cxx14_module_memory` 11/11 PASS；负向 13/13 PASS；purity/scope/include 门禁 PASS；覆盖率门禁 PASS（公开口径：聚合头 0 可执行行真空 100%，工具 v1.2 已登记；v7.7.1 后新增 `pointer_safety.hpp` 仍按“实现实体在 detail/**”口径排除出公开分母）；mutation 证据见 §5。**第四轮 A 类修复**：A-R4-MEMORY-001（P2，[util.dynamic.safety] 6 个公开名字缺失）已补齐——契约表新增 #45、新增证据 TU `pointer_safety_test.cpp`（5 用例）、红→绿探针与门禁证据见 `r4-fix-memory.md`（git 历史归档）|
 
 构建/验证命令（本模块局部优先，不跑全量）：
 
@@ -227,7 +227,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory 
 > `ctest --test-dir .tmp/build -R "memory" -j2` → **12/12 PASS**（11 个 memory
 > 模块 TU / **71** gtest 用例 + `cxx14_selfsuff_memory_test`）；新增
 > `pointer_safety_test.cpp` 5 用例全绿；`-m32` 未在本轮重跑。证据见
-> `reports/r4-fix-memory.md`。
+> `r4-fix-memory.md`（git 历史归档）。
 
 ## 7. 已知差异、未解决项与备注
 
@@ -246,7 +246,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory 
 - **`cxx14::memory::pointer_traits` 不在命名空间别名集**（顶层 `cxx14::pointer_traits` 可用）：
   按当前公开面文档化；若后续要求 `memory::` 全别名化属公开面扩展，需另立任务。
 - **新增缺陷**：无（本轮 13 条负向 + 7 历史缺陷回归 + oracle 差分未发现新的 A/B 类缺陷；
-  `reports/test-found-bugs.md` 无需追加）。
+  `test-found-bugs.md`（git 历史归档）无需追加）。
 - **覆盖率工具**：v1.2 `module-zero-executable-lines` 的 `check_module_zero_executable` 路径
   bug 由本任务发现并报 lead，已由 infra 修复（`6c9171c`/`266e2fc`）；本报告数字基于修复后工具。
 - 未实测平台：MSVC 19.51 / macOS / ARM32 / centos6（g++4.4）留给六机验收；oracle 参考侧在
@@ -262,5 +262,5 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory 
 - [x] `coverage_report.py --module memory --gate` PASS（聚合头真空 100%，已登记；实现层两套数字见 §4.2）
 - [x] mutation 证据：工具 2 条 KILLED-BY-BUILD + 手工 7 条（断言级，含 P0/P1 回归簇）
 - [x] `ctest -L cxx14_module_memory` 全绿（10/10 基线；第四轮 `ctest -R "memory"` 12/12，含新增 `pointer_safety_test.cpp`）；`test_scope_matrix --gate`/`test_purity`/`check_test_includes` 全绿
-- [x] 报告 `reports/test-rewrite-memory.md` 说明已覆盖、未覆盖（含理由）、边界、验证证据、已知差异与未解决项；无新增缺陷（`allocator_traits::rebind_alloc` 按 lead 裁决为 C 类语言边界；`-m32` 一致性见报告）
-- [x] **第四轮 A 类修复 A-R4-MEMORY-001**（P2，[util.dynamic.safety] 6 个公开名字）：新增 `detail/memory/pointer_safety.hpp` 实体 + `memory.hpp` using 公开面 + `pointer_safety_test.cpp`（5 用例）+ 红→绿探针（`probe/round4/memory_atomic/A_R4_MEMORY_001_pointer_safety{,_std}.cpp`，两侧 stdout 逐字节一致）+ g++ 4.4.7 C++98 语法验证 PASS；证据见 `reports/r4-fix-memory.md`
+- [x] 报告 `test-rewrite-memory.md`（git 历史归档）说明已覆盖、未覆盖（含理由）、边界、验证证据、已知差异与未解决项；无新增缺陷（`allocator_traits::rebind_alloc` 按 lead 裁决为 C 类语言边界；`-m32` 一致性见报告）
+- [x] **第四轮 A 类修复 A-R4-MEMORY-001**（P2，[util.dynamic.safety] 6 个公开名字）：新增 `detail/memory/pointer_safety.hpp` 实体 + `memory.hpp` using 公开面 + `pointer_safety_test.cpp`（5 用例）+ 红→绿探针（`probe/round4/memory_atomic/A_R4_MEMORY_001_pointer_safety{,_std}.cpp`，两侧 stdout 逐字节一致）+ g++ 4.4.7 C++98 语法验证 PASS；证据见 `r4-fix-memory.md`（git 历史归档）

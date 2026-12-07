@@ -15,8 +15,8 @@
 // 异常安全：本头只定义纯类型映射与两个 trivial 取值函数，不抛异常；构造/拷贝
 // 的异常安全由使用方按成员顺序构造（标准 RAII）保证。
 
-#ifndef _CXX14_DETAIL_CALLABLE_STORE_HPP
-#define _CXX14_DETAIL_CALLABLE_STORE_HPP 1
+#ifndef CXX14_DETAIL_CALLABLE_STORE_HPP
+#define CXX14_DETAIL_CALLABLE_STORE_HPP 1
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
@@ -185,4 +185,4 @@ struct _Bind_store<rvalue<_Tp> >
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_CALLABLE_STORE_HPP
+#endif // CXX14_DETAIL_CALLABLE_STORE_HPP

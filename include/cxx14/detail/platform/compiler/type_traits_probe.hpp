@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/type_traits_probe.hpp —— 类型萃取内建探测
@@ -288,4 +288,4 @@
 #  define CXX14_HAS_TT_UNDERLYING_TYPE 1
 # endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP

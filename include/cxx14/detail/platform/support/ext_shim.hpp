@@ -58,8 +58,8 @@
 // 只允许 include C++98 标准头；不依赖 libstdc++ 内部头（<bits/...>）。
 // ===========================================================================
 
-#ifndef _CXX14_EXT_SHIM_BOOTSTRAP
-#define _CXX14_EXT_SHIM_BOOTSTRAP 1
+#ifndef CXX14_EXT_SHIM_BOOTSTRAP
+#define CXX14_EXT_SHIM_BOOTSTRAP 1
 #include <cstddef>
 #include <cstdlib>
 #include <new>
@@ -81,7 +81,7 @@
 #include <cxx14/detail/memory/allocator_traits.hpp>
 #include <cxx14/detail/platform/support/function_base.hpp>
 #include <cxx14/detail/platform/compiler/compiler.hpp>
-#endif // _CXX14_EXT_SHIM_BOOTSTRAP
+#endif // CXX14_EXT_SHIM_BOOTSTRAP
 
 // ===========================================================================
 // 0. 宏 shim（每次「拥有者」包含本头时执行一次；由 ext_shim_end.hpp 恢复）
@@ -200,8 +200,8 @@
 // ===========================================================================
 // 1. shim 正文（同一 TU 内只定义一次）
 // ===========================================================================
-#ifndef _CXX14_EXT_SHIM_HPP
-#define _CXX14_EXT_SHIM_HPP 1
+#ifndef CXX14_EXT_SHIM_HPP
+#define CXX14_EXT_SHIM_HPP 1
 
 namespace cxx14
 {
@@ -587,4 +587,4 @@ CXX14_PLATFORM_THREAD_ACTIVE_P()
 } // namespace cxx14
 
 
-#endif // _CXX14_EXT_SHIM_HPP
+#endif // CXX14_EXT_SHIM_HPP

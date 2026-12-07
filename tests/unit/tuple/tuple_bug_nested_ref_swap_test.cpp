@@ -20,7 +20,7 @@
 // ADL swap 在本库类型上语义等价）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//           -I src/include tests/unit/tuple/tuple_bug_nested_ref_swap_test.cpp -o /tmp/t
+//           -I include tests/unit/tuple/tuple_bug_nested_ref_swap_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

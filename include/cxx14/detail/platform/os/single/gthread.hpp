@@ -17,8 +17,8 @@
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头与内建；业务头/select/ 不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP
+#define CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP 1
 
 #include <cstddef>
 
@@ -307,4 +307,4 @@ __gthread_rwlock_unlock (__gthread_rwlock_t *__rwlock CXX14_UNUSED)
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_SINGLE_GTHREAD_HPP

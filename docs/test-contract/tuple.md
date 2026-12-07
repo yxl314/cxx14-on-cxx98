@@ -4,7 +4,7 @@
 > `feat/test-rewrite` 最新 tip `181906d`，含 466d933 的 9 条 tuple 缺陷修复）。
 > 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)；
 > 覆盖率例外登记：[`tuple.coverage-exceptions`](tuple.coverage-exceptions)。
-> 报告：`reports/test-rewrite-tuple.md`。
+> 报告：`test-rewrite-tuple.md`（git 历史归档）。
 
 ## 0. 模块概览
 
@@ -190,7 +190,7 @@ $ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 - **根因**：移植时用 `index_of` 近似 `__find_exactly_one_t`，只实现“找到第一个”未实现“唯一性检查”。
 - **修复建议（未改实现，按铁律只登记）**：`get<T>` 增加 `static_assert`/`enable_if` 唯一性检查（可复用 `variadic` 模块的计数设施）；或将 `index_of` 换成“恰好一个”的实现；同时补 `tuple_element` 唯一性无关注释。
 - **置信度**：高（GCC 6.4 参考实现 + 本地实测）。
-- **修复状态（v6 复核同步）**：`get<T>` 已用 `__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 实现“恰出现一次”；负向 `neg_get_type_ambiguous.cpp` **转 PASS**（`run_negative_tests.py --module tuple` 19/19）。修复提交 `6dfe26a`，历史见 `reports/fix-tb-tuple-01.md`。
+- **修复状态（v6 复核同步）**：`get<T>` 已用 `__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 实现“恰出现一次”；负向 `neg_get_type_ambiguous.cpp` **转 PASS**（`run_negative_tests.py --module tuple` 19/19）。修复提交 `6dfe26a`，历史见 `fix-tb-tuple-01.md`（git 历史归档）。
 
 ### 7.2 已知差异（B 类边界，非缺陷）
 
@@ -215,4 +215,4 @@ K1 `forward_as_tuple` 右值 / K2 `tuple_cat` 右值源 / K3 `get<T>(右值 tupl
 - [x] `coverage_report.py --module tuple --gate` PASS（line **641/641**、branch **216/216**；**4** 条 call-site EH 例外）
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
 - [x] `ctest -L cxx14_module_tuple` x86-64 **10/10**（v6 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
-- [x] 报告 `reports/test-rewrite-tuple.md`：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项
+- [x] 报告 `test-rewrite-tuple.md`（git 历史归档）：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项

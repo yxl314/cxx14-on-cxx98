@@ -25,7 +25,15 @@ else()
   include(CMakePackageConfigHelpers)
   set(CXX14_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/cxx14")
 
-  # ---- 模块接口目标（cxx14::<module>） ----
+  # ---- 目标导出清单校验 ----
+  # 注意（P0 修复）：install(TARGETS ...) 不在本文件执行。CMake < 3.13 的
+  # install(TARGETS) 只能安装「当前目录定义」的目标，跨目录调用会报
+  #   install TARGETS given target "..." which does not exist in this directory.
+  # 因此库目标由 src/CMakeLists.txt 安装、17 个模块接口目标由各
+  # include/cxx14/<module>/CMakeLists.txt（经 cxx14_add_header_module()）安装；
+  # 本文件只负责「所有目标都必须已定义」的校验 + install(EXPORT)/包配置。
+  # 导出集合 cxx14Targets 由各目录的 install(TARGETS ... EXPORT cxx14Targets)
+  # 共同填充，最终在这里一次性导出成 cxx14Targets.cmake。
   set(CXX14_INSTALL_MODULE_TARGETS "")
   foreach(_cxx14_mod ${CXX14_PUBLIC_MODULES})
     set(_cxx14_mod_target "cxx14_${_cxx14_mod}_headers")
@@ -38,17 +46,22 @@ else()
   endforeach()
   unset(_cxx14_mod_target)
 
-  # ---- 目标导出：真实库目标导出名为 cxx14::cxx14 ----
-  install(TARGETS cxx14_smart_ptr EXPORT cxx14Targets
-    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-  install(TARGETS ${CXX14_INSTALL_MODULE_TARGETS} EXPORT cxx14Targets)
+  if(NOT TARGET cxx14_smart_ptr)
+    message(FATAL_ERROR
+      "库目标缺失：cxx14_smart_ptr（应由 src/CMakeLists.txt 定义）")
+  endif()
 
-  # ---- 头文件树（模块目录里的 CMakeLists.txt 不随包分发） ----
+  # ---- 头文件树（构建元数据不随包分发） ----
+  # 源码树 include/ 下有 19 个 CMakeLists.txt（include/ 根 1 个 + 18 个模块/
+  # detail 目录各 1 个）与 2 个 README.md（detail/platform/ 及其 os/posix/）：
+  # 它们是**源码分发**形态（CMake < 3.13 的 install(TARGETS) 必须与目标定义同
+  # 目录、模块自洽），不是公开头文件。安装树只允许头文件（.hpp，兼容 .h），
+  # 故这里显式排除；契约与打包器指引见 docs/source-distribution.md，机器断言
+  # 见 tools/install_export_guard.py（安装树 include/ 出现非头文件即 FAIL）。
   install(DIRECTORY "${CXX14_INCLUDE_DIR}/cxx14"
           DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-          PATTERN "CMakeLists.txt" EXCLUDE)
+          PATTERN "CMakeLists.txt" EXCLUDE
+          PATTERN "README.md" EXCLUDE)
 
   # ---- 许可文件（缺任一 → configure 失败；license_guard 校验本清单） ----
   foreach(_cxx14_license COPYING3 COPYING.RUNTIME LICENSE)

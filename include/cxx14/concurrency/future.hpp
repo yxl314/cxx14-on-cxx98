@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONCURRENCY_FUTURE_HPP
-#define _CXX14_CONCURRENCY_FUTURE_HPP 1
+#ifndef CXX14_CONCURRENCY_FUTURE_HPP
+#define CXX14_CONCURRENCY_FUTURE_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <future>（third_party 只读参考），
@@ -342,7 +342,7 @@ struct __async_result_base_impl<true, _Fn, _Signature>
 template <typename _Fn, typename _Signature>
 struct __async_result_base
     : __async_result_base_impl<
-          ::cxx14::detail::functional::_Weak_has<typename decay<_Fn>::type>::value,
+          ::cxx14::functional_contract::_Weak_has<typename decay<_Fn>::type>::value,
           _Fn, _Signature>
 {
 };
@@ -474,7 +474,7 @@ struct __async_result_or_void<_Fn, _TL, true>
    友好（async 重载决议中作为候选被实例化的 tag 载体即属此类），故用 bool
    分发的辅助基类条件给出 type，避免在类体内硬错误。 */
 template <typename _Fn, typename _A0,
-          bool = ::cxx14::detail::functional::_Weak_has<
+          bool = ::cxx14::functional_contract::_Weak_has<
               typename decay<_Fn>::type>::value>
 struct __async_res_2_impl
 {
@@ -4261,4 +4261,4 @@ inline void __throw_future_error(int __err)
 
 } // namespace cxx14
 
-#endif // _CXX14_CONCURRENCY_FUTURE_HPP
+#endif // CXX14_CONCURRENCY_FUTURE_HPP

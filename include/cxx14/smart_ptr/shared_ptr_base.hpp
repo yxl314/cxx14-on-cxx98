@@ -91,8 +91,8 @@
  *  Do not attempt to use it directly. @headername{memory}
  */
 
-#ifndef _CXX14_SHARED_PTR_BASE_H
-#define _CXX14_SHARED_PTR_BASE_H 1
+#ifndef CXX14_SHARED_PTR_BASE_H
+#define CXX14_SHARED_PTR_BASE_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
@@ -2240,5 +2240,5 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 #undef CXX14_GEN_SP_ALLOCATE_SHARED
 #undef CXX14_GEN_SP_MAKE_SHARED
 
-#endif // _CXX14_SHARED_PTR_BASE_H
+#endif // CXX14_SHARED_PTR_BASE_H
 

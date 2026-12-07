@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/traits.hpp —— 编译器能力宏（P4a）
@@ -84,4 +84,4 @@
 # define CXX14_COMPILER_HAS_EXCEPTIONS 0
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_TRAITS_HPP

@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_ERROR_THROW_HELPERS_HPP
-#define _CXX14_DETAIL_ERROR_THROW_HELPERS_HPP 1
+#ifndef CXX14_DETAIL_ERROR_THROW_HELPERS_HPP
+#define CXX14_DETAIL_ERROR_THROW_HELPERS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/error/throw_helpers.hpp —— __throw_* 异常助手唯一实现（P22 / D4）
@@ -7,7 +7,7 @@
 // GCC 6.4 的 bits/functexcept.h 提供一组 __throw_* 助手（libstdc++ 内部；
 // 调用点不依赖 <stdexcept> 的类定义顺序，只在此处集中抛出）。本移植原先有
 // 四组重复实现：
-//   * container/vector.hpp 与 container/array.hpp（用 _CXX14_CONTAINER_THROW_HELPERS
+//   * container/vector.hpp 与 container/array.hpp（用 CXX14_CONTAINER_THROW_HELPERS
 //     宏互相规避重复定义）；
 //   * bitset/bitset.hpp（含 __throw_out_of_range_fmt / __throw_overflow_error）；
 //   * error/system_error.hpp（runtime/invalid_argument/out_of_range/logic_error）；
@@ -95,4 +95,4 @@ __throw_out_of_range_fmt(const char *__fmt, ...)
 
 #undef CXX14_DETAIL_ERROR_THROW
 
-#endif // _CXX14_DETAIL_ERROR_THROW_HELPERS_HPP
+#endif // CXX14_DETAIL_ERROR_THROW_HELPERS_HPP

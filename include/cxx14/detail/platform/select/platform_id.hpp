@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP
-#define _CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP
+#define CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/select/platform_id.hpp —— 平台 ID 枚举（TMP 分发地基）
@@ -65,4 +65,4 @@ enum abi_id
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP
+#endif // CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP

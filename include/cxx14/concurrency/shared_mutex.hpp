@@ -51,8 +51,8 @@
 //   4) 公平性：读写优先级由平台 rwlock 决定（pthread 默认实现可能读者饿死写者），
 //      标准不要求公平性。
 // ===========================================================================
-#ifndef _CXX14_CONCURRENCY_SHARED_MUTEX_HPP
-#define _CXX14_CONCURRENCY_SHARED_MUTEX_HPP 1
+#ifndef CXX14_CONCURRENCY_SHARED_MUTEX_HPP
+#define CXX14_CONCURRENCY_SHARED_MUTEX_HPP 1
 
 #include <cstddef>
 #include <ctime>
@@ -441,4 +441,4 @@ swap(shared_lock<_Mutex> &__x, shared_lock<_Mutex> &__y) throw()
 
 } // namespace cxx14
 
-#endif // _CXX14_CONCURRENCY_SHARED_MUTEX_HPP
+#endif // CXX14_CONCURRENCY_SHARED_MUTEX_HPP

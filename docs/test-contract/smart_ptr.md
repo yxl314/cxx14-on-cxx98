@@ -35,7 +35,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 - **D（已删除/不提供，负向固化）**：`auto_ptr`、`get_temporary_buffer`/`return_temporary_buffer`、
   `raw_storage_iterator`、`shared_ptr::unique()`。
 
-已知环境边界（**只登记不修**，见 `reports/test-rewrite-smart_ptr.md` §未解决项）：
+已知环境边界（**只登记不修**，见 `test-rewrite-smart_ptr.md`（git 历史归档）§未解决项）：
 
 - `shared_ptr<void>` 的 `-m32` / GCC 5.4 行为差异（R4 已登记）；
 - fancy pointer（自定义 `pointer` 类型）支持有界：仅 `pointer_traits` 不支持的形态；

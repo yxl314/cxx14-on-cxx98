@@ -9,7 +9,7 @@
 //      要么（owner 释放后）抛 bad_weak_ptr，绝不崩溃；
 //   3. _S_mutex 控制块同样验证（互斥锁后端）。
 //
-// 并发测试在 TSan 构建下同时作为数据竞争证据（见 reports/test-rewrite-smart_ptr.md）。
+// 并发测试在 TSan 构建下同时作为数据竞争证据（见 git 历史归档（test-rewrite-smart_ptr.md））。
 // ===========================================================================
 
 #include <gtest/gtest.h>

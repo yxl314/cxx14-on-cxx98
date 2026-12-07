@@ -101,8 +101,8 @@
 //   - 迭代器/引用稳定性与 GCC 6.4 一致（插入不失效、删除仅失效被删元素）。
 // ===========================================================================
 
-#ifndef _CXX14_CONTAINER_MULTISET_HPP
-#define _CXX14_CONTAINER_MULTISET_HPP 1
+#ifndef CXX14_CONTAINER_MULTISET_HPP
+#define CXX14_CONTAINER_MULTISET_HPP 1
 
 #include <cstddef>
 #include <new>
@@ -1003,4 +1003,4 @@ namespace cxx14
     { __x.swap(__y); }
 
 } // namespace cxx14
-#endif /* _CXX14_CONTAINER_MULTISET_HPP */
+#endif /* CXX14_CONTAINER_MULTISET_HPP */

@@ -18,7 +18,7 @@
 // 控制块由唯一 allocator 实体的扩展对齐分支分配；本用例继续固化行为。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_bug_align_test.cpp -o /tmp/t
+//           -I include tests/unit/smart_ptr/shared_ptr_bug_align_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

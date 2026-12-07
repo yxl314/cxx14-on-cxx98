@@ -1,5 +1,5 @@
-#ifndef _CXX14_VARIADIC_PP_HPP
-#define _CXX14_VARIADIC_PP_HPP 1
+#ifndef CXX14_VARIADIC_PP_HPP
+#define CXX14_VARIADIC_PP_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
@@ -175,4 +175,4 @@ CXX14_SYSTEM_HEADER
 		CXX14_DETAIL_PP_DISPATCH(CXX14_TYPELIST_,                       \
 					 CXX14_PP_NARG(__VA_ARGS__))(__VA_ARGS__))
 
-#endif // _CXX14_VARIADIC_PP_HPP
+#endif // CXX14_VARIADIC_PP_HPP

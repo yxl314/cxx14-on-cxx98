@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_ABI_EH_HPP
-#define _CXX14_DETAIL_PLATFORM_ABI_EH_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ABI_EH_HPP
+#define CXX14_DETAIL_PLATFORM_ABI_EH_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/abi/eh.hpp —— 异常 ABI 总选择器（P1 占位 → P4b 实现）
@@ -41,4 +41,4 @@
 
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_ABI_EH_HPP
+#endif // CXX14_DETAIL_PLATFORM_ABI_EH_HPP

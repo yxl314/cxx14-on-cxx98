@@ -162,7 +162,11 @@ def scan(repo):
             for fn in files:
                 if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
                     consumer_files.append(os.path.join(root, fn))
-    public_ok = {"cxx14/" + AGGREGATE.format(m=m) for m in MODULES} | {"cxx14/" + UMBRELLA}
+    # 公开包含面 = 伞头 + 17 个模块聚合头 + version.hpp（公开版本入口，
+    # README 列为公开头：消费者/库实现需要版本宏时直接包含它，与伞头同级，
+    # 不属于 detail/ 细头，不破坏“消费者只允许包含公开头”的严格性）。
+    public_ok = ({"cxx14/" + AGGREGATE.format(m=m) for m in MODULES}
+                 | {"cxx14/" + UMBRELLA, "cxx14/version.hpp"})
     c_checked = 0
     for path in consumer_files:
         rel = os.path.relpath(path, repo).replace(os.sep, "/")

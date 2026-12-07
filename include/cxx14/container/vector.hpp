@@ -7,8 +7,8 @@
 //      右值推导）；
 //   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
 //      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
-#ifndef _CXX14_CONTAINER_VECTOR_HPP
-#define _CXX14_CONTAINER_VECTOR_HPP 1
+#ifndef CXX14_CONTAINER_VECTOR_HPP
+#define CXX14_CONTAINER_VECTOR_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_vector.h>（third_party 只读参考），
@@ -119,7 +119,7 @@ namespace container
 // 适配层 1：异常设施（GCC: bits/functexcept.h 的 __throw_*）
 // P22（D4）：唯一实现见 <detail/error/throw_helpers.hpp>，GCC 内部名
 // detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一
-// using 转发（旧 _CXX14_CONTAINER_THROW_HELPERS 宏保护已删除）。
+// using 转发（旧 CXX14_CONTAINER_THROW_HELPERS 宏保护已删除）。
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -4244,4 +4244,4 @@ template<typename _Alloc>
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_VECTOR_HPP
+#endif // CXX14_CONTAINER_VECTOR_HPP

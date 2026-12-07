@@ -116,7 +116,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module utility --gate
 ## 5. 先红后绿（mutation）证据
 
 > 工具：`tools/test_mutation_smoke.py --repo . --build-dir build-cov --module utility`。
-> 全部变异自动备份/还原；`git status --porcelain src/include` 在每次后为 0 行（手工注入项同样还原）。
+> 全部变异自动备份/还原；`git status --porcelain include` 在每次后为 0 行（手工注入项同样还原）。
 > 结果汇总：**7 条 KILLED-by-assertion（断言失败）+ 2 条 KILLED-by-build**；另有 1 条首轮 **SURVIVED**（M6），据此补测后杀死 —— 该过程本身是“测试有效性”的直接证据。
 
 | # | 契约点 | 注入位置 | 注入内容 | 结果 | 备注 |
@@ -170,4 +170,4 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module uti
 - [x] `coverage_report.py --module utility --gate` PASS（line 22/22=100%，branch 0/0；无数据头与结构性不可达已登记 §4/§6）
 - [x] mutation 证据 9 条（7 断言级 KILLED + 2 构建级 KILLED；含 1 条 SURVIVED→补测→KILLED 闭环）
 - [x] `ctest -L cxx14_module_utility` 7/7 PASS；`test_scope_matrix --gate` PASS；`test_purity --gate` PASS
-- [x] 报告 `reports/test-rewrite-utility.md` 说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
+- [x] 报告 `test-rewrite-utility.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字

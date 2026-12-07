@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/types.hpp —— C++98 扩展类型设施（P6b 新增）
@@ -87,4 +87,4 @@ CXX14_LONG_LONG_DIAG_POP
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP

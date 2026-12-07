@@ -2,6 +2,11 @@
 
 一个不依赖外部框架的 C++14 / C++98 双构建复合项目，用来作为 `cxx14_on_cxx98` 的完整业务示例。
 
+本目录有**两种构建方式**：作为 `cxx14_on_cxx98` 顶层构建的可选子工程
+（`-DCXX14_BUILD_EXAMPLES=ON`，推荐，示例直接消费本库的 `cxx14_smart_ptr` 目标），
+或独立工程（自带 `project()`，默认 C++14 + std 别名）。详见
+[构建方式](#构建方式) 一节。
+
 当前阶段已完成 **V2 架构**，覆盖：
 
 - 多线程任务提交与执行；
@@ -79,34 +84,56 @@ cxx14::shared_timed_mutex
 - `chrono`、`error_code`、`function`、`type_index`。
 
 
-## cxx14_on_cxx98 适配
+## 构建方式
 
-项目已做 C++98 语言级移植，同一套源码支持两种构建：
+### 方式一：作为 cxx14_on_cxx98 顶层构建的可选示例（推荐）
+
+在 `cxx14_on_cxx98` 仓库根执行（`CXX14_BUILD_EXAMPLES` 默认 OFF，示例不污染
+默认构建/测试口径）：
 
 ```bash
-# 默认：C++14 + std 别名
-cmake -S . -B build-default -DCMAKE_BUILD_TYPE=Release
-cmake --build build-default -j
-ctest --test-dir build-default --output-on-failure
-
-# C++98 + 最新 cxx14_on_cxx98
-cmake -S . -B build-cxx14 \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DTASKFORGE_USE_CXX14_LIB=ON \
-  -DTASKFORGE_CXX14_ROOT=/home/honor/桌面/code/cxx14-on-cxx98
-cmake --build build-cxx14 -j
-ctest --test-dir build-cxx14 --output-on-failure
+cmake -S . -B build-ex -DCXX14_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-ex -j2
+ctest --test-dir build-ex -N                 # 340 项 = 335 主测试 + 5 示例测试
+ctest --test-dir build-ex -L cxx14_examples  # 只跑 taskforge 示例测试（5 项）
 ```
 
-两套构建均为 5/5 通过。cxx14 库的 API 差异、绕过方式和上游建议见
-[`docs/cxx14-api-differences.md`](docs/cxx14-api-differences.md)。
+此模式下本目录是 `add_subdirectory(example/taskforge)` 子工程：不重复声明
+`project()`/`cmake_minimum_required()`，`TASKFORGE_USE_CXX14_LIB` 默认 ON
+（C++98），taskforge 直接链接父工程的 `cxx14_smart_ptr` 目标消费本库，
+示例测试统一打标签 `cxx14_examples`（与主测试集 `cxx14_public` 分离）。
 
-## 构建与测试
+### 方式二：独立构建（示例工程自带 project()）
 
 ```bash
-cd /home/wpx/桌面/tmp/taskforge
+# 默认：C++14 + std 别名（行为基线）
+cmake -S example/taskforge -B build-default -DCMAKE_BUILD_TYPE=Release
+cmake --build build-default -j2
+ctest --test-dir build-default --output-on-failure    # 5/5
+
+# C++98 + cxx14_on_cxx98（库根默认自动取 example/taskforge/../..，
+# 若把本目录拷到仓库外，用 -DTASKFORGE_CXX14_ROOT 覆盖）
+cmake -S example/taskforge -B build-cxx14 \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DTASKFORGE_USE_CXX14_LIB=ON \
+  -DTASKFORGE_CXX14_ROOT=/path/to/cxx14-on-cxx98
+cmake --build build-cxx14 -j2
+ctest --test-dir build-cxx14 --output-on-failure      # 5/5
+```
+
+独立模式的 `TASKFORGE_USE_CXX14_LIB=ON` 会探测库布局：
+现行布局 `<root>/include` + `<root>/src/libs.cpp`，兼容重构前旧布局
+`<root>/src/include` + `<root>/src/src/libs.cpp`。
+
+两种方式构建均 0 warning，测试 5/5 通过。cxx14 库的 API 差异、绕过方式和上游建议见
+[`docs/cxx14-api-differences.md`](docs/cxx14-api-differences.md)。
+
+## 构建与测试（独立模式）
+
+```bash
+cd example/taskforge
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
+cmake --build build -j2
 ctest --test-dir build --output-on-failure
 ./build/taskforge_demo
 ```
@@ -121,7 +148,7 @@ ctest --output-on-failure
 ./taskforge_demo
 ```
 
-当前 5 个测试目标：
+当前 5 个测试目标（标签 `cxx14_examples`）：
 
 | 测试 | 覆盖 |
 |---|---|
@@ -188,7 +215,7 @@ TSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-tsan --output-on-failure
 
 ## 示例业务
 
-`example/risk_pipeline.cpp` 是一个简化的电商交易风控流水线：
+`demo/risk_pipeline.cpp` 是一个简化的电商交易风控流水线：
 
 ```text
 订单输入
@@ -253,6 +280,7 @@ include/taskforge/
   registry.hpp               插件注册表
   pipeline.hpp               业务流水线
 src/                         实现
-example/                     电商风控业务示例
+demo/                        电商风控业务示例入口（risk_pipeline.cpp）
 tests/                       综合/压力测试
+CMakeLists.txt               双模式构建描述（独立 project() / 顶层 add_subdirectory）
 ```

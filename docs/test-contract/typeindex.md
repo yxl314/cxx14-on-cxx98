@@ -144,7 +144,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-mut --module typ
 | X3 | 内部链接/函数局部类跨 TU 身份（宿主 ABI 决定） | 第二 TU 导出匿名命名空间/函数局部类的 `type_info*`；被测 TU 用**宿主 `type_info::operator==` 结论**动态对拍 cxx14 判等，不硬编码平台 | 同上（InternalLinkage/FunctionLocalClass 两个 TEST） |
 | X4 | 与 `exception_ptr` 的依赖面（docs：exception_ptr 依赖 type_index） | 本模块 TU 用宿主异常体系验证"捕获基类后 typeid(对象) 给动态类型"（异常对象真实类型）；`exception_ptr` 的跨模块验证归 `error`/`composite` 模块测试（本模块黑盒面不含 error 模块接口） | `typeindex_test.cpp:TEST(TypeIndex, ExceptionDynamicTypeMatching)` |
 
-> **TYPEINDEX-002（混合标准 ODR）说明**：修复后 `hash_code()` 是与 `__cplusplus` 无关的单一 inline 定义（name 字节哈希），混合标准 TU 链接不再产生 ODR 违规/两套 hash 值。本测试框架每个 TU 单标准编译（被测 TU 固定 C++98、参考侧固定 C++14 且不得 include cxx14），**黑盒无法在同一程序中构造混合标准 TU** → 该项由 `reports/fix_typeindex.md` 的混合标准探针证据 + 单一定义设计保证，并在 X2（跨 TU 同类型同 hash）上做行为级近邻验证；登记为测试框架边界，非缺陷。
+> **TYPEINDEX-002（混合标准 ODR）说明**：修复后 `hash_code()` 是与 `__cplusplus` 无关的单一 inline 定义（name 字节哈希），混合标准 TU 链接不再产生 ODR 违规/两套 hash 值。本测试框架每个 TU 单标准编译（被测 TU 固定 C++98、参考侧固定 C++14 且不得 include cxx14），**黑盒无法在同一程序中构造混合标准 TU** → 该项由 `fix_typeindex.md`（git 历史归档）的混合标准探针证据 + 单一定义设计保证，并在 X2（跨 TU 同类型同 hash）上做行为级近邻验证；登记为测试框架边界，非缺陷。
 
 ## 7. 完成核对清单
 

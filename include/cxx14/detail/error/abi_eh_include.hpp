@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP
-#define _CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP 1
+#ifndef CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP
+#define CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP 1
 
 // 无主 detail 收口（first batch）：error 模块私有转发头。
 // error/exception.hpp 需要 ABI 异常操作（exception_ptr_abi_storage/ops），

@@ -53,8 +53,8 @@
 //     "线程退出时通知"（B 类，非立即通知）；SINGLE 无"线程退出"概念，退化为
 //     立即解锁并通知（按胶水的能力常量二选一，无 #if）。
 // ===========================================================================
-#ifndef _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
-#define _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
+#ifndef CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
+#define CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
 
 #include <cstddef>
 #include <ctime>
@@ -429,7 +429,20 @@ class condition_variable_any
 	// 与 __catch(...)；C++98 没有可移植的“强制展开”异常类型（ABI 内部），
 	// 统一用 catch(...) 保护，失败时吞掉异常，避免析构期 terminate
 	// （与 GCC 的 __catch(...) 分支语义一致；文档化差异）。
+	//
+	// C++17 兼容（消费者修复）：std::uncaught_exception() 在 C++17 起
+	// [[deprecated]]（-Werror 下编译失败）、C++20 起被移除；C++17 宿主提供
+	// std::uncaught_exceptions()（返回展开中的异常个数）。按语言版本选择入口：
+	//   * C++17 及以后（含 MSVC 的 /std:c++17+，其 __cplusplus 默认滞后，
+	//     平台层已归一化为 CXX14_LANG_VERSION，内部优先读 _MSVC_LANG）
+	//     → std::uncaught_exceptions() > 0；
+	//   * C++98/11/14 宿主没有 uncaught_exceptions() → 保持 GCC 6.4 原文入口。
+	// 本库自身仍以 C++98 编译（该分支在 C++98 下就是原文），不改变语义。
+#if CXX14_LANG_VERSION >= 201703L
+	if (::std::uncaught_exceptions() > 0)
+#else
 	if (::std::uncaught_exception())
+#endif
 	  {
 	    try
 	    { _M_lock.lock(); }
@@ -584,4 +597,4 @@ notify_all_at_thread_exit(condition_variable& __cond,
 
 } // namespace cxx14
 
-#endif // _CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
+#endif // CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP

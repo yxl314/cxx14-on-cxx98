@@ -5,8 +5,10 @@
     "底层 API 调用层规则：所有规则一律门禁硬失败，无 gate=false、无白名单、无豁免。",
     "owner_paths：该底层 API 唯一允许出现的路径子树（所有权路径规则，不是 per-file 例外）；",
     "  命中不在 owner_paths 即违规。",
-    "platforms：规则只在列出的平台可被 AST 覆盖（posix/windows）；当前平台未覆盖时判 FAIL，",
-    "  不得因“AST 看不到”而 PASS——Windows-only 规则必须由 Windows job 实际执行同一规则集。",
+    "platforms：规则的**适用平台**声明（posix/windows）——该底层 API 只在这些平台存在/可被 AST 覆盖；",
+    "  缺省 = 全平台适用。非适用平台记 N/A（platforms 是规则数据事实，可证明；不计未覆盖、不判 FAIL，也不是 skip）；",
+    "  适用平台必须由该平台 job 实际执行并证明覆盖；不可证明覆盖（缺目标预检/缺工具/跨目标执行）判未覆盖 = FAIL，绝不 PASS；",
+    "  Windows-only 规则必须由 Windows job 实际执行同一规则集，Windows 上未覆盖/违规同样 FAIL（语义不弱化）。",
     "queries 是 clang-query matcher；每个 matcher 对每个 probe TU 各跑一次。",
     "宏展开归因：clang AST 的 expanded-from 位置落在 owner_paths 时按 owner 命中计（合法平台收口宏，如 CXX14_BUILTIN_ABORT()）；直接在非 owner 位置写 raw 调用/非 owner 宏展开仍违规，这是语义归因而非文件白名单。"
   ],
@@ -106,7 +108,7 @@
     {
       "id": "win32_time_api",
       "symbol": "Sleep / QueryPerformanceCounter / GetSystemTimeAsFileTime",
-      "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则",
+      "reason": "Win32 时间原语只允许 detail/platform/os/win32/**；Windows job 必须实际执行本规则（POSIX 上记 N/A，不计未覆盖；Windows 上未覆盖仍 FAIL）",
       "platforms": ["windows"],
       "owner_paths": [
         "cxx14/detail/platform/os/win32/"

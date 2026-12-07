@@ -1,5 +1,5 @@
-#ifndef _CXX14_ALGORITHM_ALGORITHM_HPP
-#define _CXX14_ALGORITHM_ALGORITHM_HPP 1
+#ifndef CXX14_ALGORITHM_ALGORITHM_HPP
+#define CXX14_ALGORITHM_ALGORITHM_HPP 1
 
 // ===========================================================================
 // cxx14/algorithm/algorithm.hpp —— <algorithm> 公开面（GCC 6.4 C++14 源改造）
@@ -2724,4 +2724,4 @@ prev_permutation(_BidirectionalIterator __first,
 
 #include <cxx14/algorithm/numeric.hpp>
 
-#endif // _CXX14_ALGORITHM_ALGORITHM_HPP
+#endif // CXX14_ALGORITHM_ALGORITHM_HPP

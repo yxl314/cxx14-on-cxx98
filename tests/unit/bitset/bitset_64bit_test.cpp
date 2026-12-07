@@ -15,8 +15,8 @@
 //      to_ulong 超 32 位必须抛 overflow_error（同一 TU 在两种平台都真断言）。
 //
 // 变体运行方式（本仓库 CMake 无 -m32 目标，由报告记录手工变体命令）：
-//   g++ -m32 -std=c++98 -I src/include ... 编译本 TU（gtest 源码同 -m32）
-// 本机 LP64 与 -m32 两份运行结果见 reports/test-rewrite-bitset.md。
+//   g++ -m32 -std=c++98 -I include ... 编译本 TU（gtest 源码同 -m32）
+// 本机 LP64 与 -m32 两份运行结果见 git 历史归档（test-rewrite-bitset.md）。
 // ===========================================================================
 
 #include <cxx14/bitset/bitset.hpp>

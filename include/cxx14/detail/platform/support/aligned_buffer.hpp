@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_ALIGNED_BUFFER_HPP
-#define _CXX14_DETAIL_ALIGNED_BUFFER_HPP 1
+#ifndef CXX14_DETAIL_ALIGNED_BUFFER_HPP
+#define CXX14_DETAIL_ALIGNED_BUFFER_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/aligned_buffer.hpp —— 统一对齐存储缓冲区
@@ -73,4 +73,4 @@ struct aligned_buffer
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_ALIGNED_BUFFER_HPP
+#endif // CXX14_DETAIL_ALIGNED_BUFFER_HPP

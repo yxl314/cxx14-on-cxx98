@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/version.hpp —— 编译器族/版本号（P4a）
@@ -54,4 +54,15 @@
 # define CXX14_COMPILER_VERSION 0
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP
+/* 宿主 C++ 语言标准版本（199711L / 201103L / 201402L / 201703L / 202002L...）。
+ * 消费者兼容分支（如 C++17 起 std::uncaught_exception 弃用、C++20 移除）按
+ * 本宏判断，业务头不直接出现 __cplusplus / _MSVC_LANG：MSVC 的 __cplusplus
+ * 默认滞后（需 /Zc:__cplusplus 才准确），有 _MSVC_LANG 时必须优先读它；
+ * 原始语言版本宏按平台层纪律收口在 compiler 轴（R1 owner zone = backend）。 */
+#if defined(_MSVC_LANG)
+# define CXX14_LANG_VERSION _MSVC_LANG
+#else
+# define CXX14_LANG_VERSION __cplusplus
+#endif
+
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP

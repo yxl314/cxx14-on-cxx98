@@ -1,5 +1,5 @@
-#ifndef _CXX14_CXX14_HPP
-#define _CXX14_CXX14_HPP 1
+#ifndef CXX14_CXX14_HPP
+#define CXX14_CXX14_HPP 1
 
 // F8 防护：detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。
 // 若用户直接把 ext_shim.hpp 当独立头包含，宏 nullptr→0 / final 会处于激活状态，
@@ -56,4 +56,4 @@
 #include <cxx14/memory/memory.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 
-#endif // _CXX14_CXX14_HPP
+#endif // CXX14_CXX14_HPP

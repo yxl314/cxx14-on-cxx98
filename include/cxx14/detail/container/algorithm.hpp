@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_ALGORITHM_HPP
-#define _CXX14_CONTAINER_ALGORITHM_HPP 1
+#ifndef CXX14_CONTAINER_ALGORITHM_HPP
+#define CXX14_CONTAINER_ALGORITHM_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_algobase.h>（third_party 只读参考），
@@ -661,4 +661,4 @@ sort_heap(_RandomAccessIterator __first, _RandomAccessIterator __last)
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_ALGORITHM_HPP
+#endif // CXX14_CONTAINER_ALGORITHM_HPP

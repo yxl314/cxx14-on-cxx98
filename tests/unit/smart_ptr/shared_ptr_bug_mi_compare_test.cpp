@@ -22,7 +22,7 @@
 // ext_shim.hpp（platform 写作用域），在 shared_ptr 侧规避。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_bug_mi_compare_test.cpp
+//           -I include tests/unit/smart_ptr/shared_ptr_bug_mi_compare_test.cpp
 // ===========================================================================
 
 #include <gtest/gtest.h>

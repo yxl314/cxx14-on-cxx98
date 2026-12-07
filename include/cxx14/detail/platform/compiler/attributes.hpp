@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/attributes.hpp —— 声明/类型属性与语法扩展（P4a）
@@ -165,4 +165,4 @@ struct alignof_abi
 # define CXX14_SYSTEM_HEADER _Pragma("GCC system_header")
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP

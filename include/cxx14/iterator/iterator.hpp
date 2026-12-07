@@ -45,8 +45,8 @@
 //   D（不提供）：`iterator` 基类（C++17 废弃/C++20 移除，P6 红线）—— 本头不定义
 //     `cxx14::iterator`，GCC 源里继承它的自研迭代器改为直接声明五件套 typedef。
 // ===========================================================================
-#ifndef _CXX14_ITERATOR_ITERATOR_HPP
-#define _CXX14_ITERATOR_ITERATOR_HPP 1
+#ifndef CXX14_ITERATOR_ITERATOR_HPP
+#define CXX14_ITERATOR_ITERATOR_HPP 1
 
 #include <cstddef>
 #include <iterator>
@@ -1869,4 +1869,4 @@ __addressof(_Tp &__r)
 
 } // namespace cxx14
 
-#endif // _CXX14_ITERATOR_ITERATOR_HPP
+#endif // CXX14_ITERATOR_ITERATOR_HPP

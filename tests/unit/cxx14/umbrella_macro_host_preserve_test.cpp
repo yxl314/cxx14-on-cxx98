@@ -155,7 +155,7 @@ TEST(UmbrellaMacroHostPreserve, HostAssertMacroNotClobbered)
 	 * __glibcxx_assert 宿主宏；cxx14 的 C++98 兼容层为让 GCC 源码原样保留，
 	 * 会在非 GCC 宿主提供 GCC 词汇宏（__glibcxx_assert 等），属移植层设计而非
 	 * “改写/删除宿主宏”→ 本测试的宿主宏不变式只对真正有 libstdc++ 宏的宿主
-	 * 成立。登记见 reports/test-found-bugs.md BUG-CXX14-003。 */
+	 * 成立。登记见 git 历史归档（test-found-bugs.md） BUG-CXX14-003。 */
 	EXPECT_TRUE(std::strlen(umb_before_assert) > 0);
 	EXPECT_TRUE(std::strlen(umb_after_assert) > 0);
 #endif

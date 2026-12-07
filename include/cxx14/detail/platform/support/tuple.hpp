@@ -1,5 +1,5 @@
-#ifndef _CXX14_TUPLE_HPP
-#define _CXX14_TUPLE_HPP 1
+#ifndef CXX14_TUPLE_HPP
+#define CXX14_TUPLE_HPP 1
 
 // cxx14/detail/platform/support/tuple.hpp —— 兼容垫片（W1 起由 <cxx14/tuple/tuple.hpp> 提供实现）
 //
@@ -13,4 +13,4 @@
 
 #include <cxx14/tuple/tuple.hpp>
 
-#endif // _CXX14_TUPLE_HPP
+#endif // CXX14_TUPLE_HPP

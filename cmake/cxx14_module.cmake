@@ -66,6 +66,18 @@ function(cxx14_add_header_module module)
   # 里记录构建树绝对路径会污染安装包；头文件清单只供 configure 期统计/自检。
   set_target_properties(${_cxx14_target} PROPERTIES EXPORT_NAME ${module})
 
+  # install/export（P0 修复）：install(TARGETS) 必须由**目标定义目录**发起
+  # （CMake < 3.13 只认识本目录的目标），因此每个模块在自己的目录安装自己的
+  # 接口目标（本函数即在该目录的 CMakeLists.txt 里被调用）。导出集合
+  # cxx14Targets 由所有公开模块目录 + src/ 共同填充，顶层 install(EXPORT)
+  # 一次性生成 cxx14Targets.cmake。
+  # INTERNAL（detail/ 内部实现层）不导出、不安装（随 include/cxx14 整树随包
+  # 分发），保持重构前「只导出 17 个公开模块 + 库目标」的口径。
+  # CMake 2.8.12 没有 INTERFACE 导入目标 → 跳过。
+  if(CXX14_ENABLE_INSTALL AND NOT CXX14_OLD_CMAKE AND NOT _cxx14_internal)
+    install(TARGETS ${_cxx14_target} EXPORT cxx14Targets)
+  endif()
+
   # 构建树内也提供 cxx14::<module> 别名（与安装包 find_package 后的目标名一致，
   # add_subdirectory 集成的消费方可以按模块链接）。
   if(NOT TARGET cxx14::${module})

@@ -155,8 +155,8 @@ STATIC 库并链接。
 > **覆盖构建口径（v1.5，2026-12-03）**：`-DCXX14_ENABLE_COVERAGE=ON` 时
 > CMake **强制** `-O0 -g --coverage`（`c7a7d59`；`Release` 构建类型会被压平），
 > 历史 **-O3 覆盖率数字全部作废**；本仓库权威 -O0 基线见
-> [`reports/coverage-rebaseline-o0.md`](../../reports/coverage-rebaseline-o0.md)
-> （19 模块 13 PASS / 4 个真实缺口 + 562 条结构性例外登记，697→562 修剪口径）。
+> `coverage-rebaseline-o0.md`（git 历史归档）
+> （17 模块 13 PASS / 4 个真实缺口 + 562 条结构性例外登记，697→562 修剪口径）。
 > 当前 236 TU 的最终重基线以 task-138 验收报告为准（本文件只固定口径，不复制数字）。
 
 命令（Phase 0 骨架已接入 CMake）：
@@ -167,7 +167,7 @@ STATIC 库并链接。
 #    类型的优化旗标压平为 -O0（c7a7d59）。历史上曾因 Release 旗标（-O3）覆盖 -O0，
 #    导致 cleanup landing-pad/EH 边膨胀、行/分支归属偏移（container 序列半区
 #    branch 62.7% vs 纯 -O0 91.0%）；**历史 -O3 数字与据此登记的例外全部作废**，
-#    以 `reports/coverage-rebaseline-unified.md` 的 -O0 权威数字为准。
+#    以 `coverage-rebaseline-unified.md`（git 历史归档）的 -O0 权威数字为准。
 cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j
 # 2) 跑测试产 .gcda（先公开矩阵，模块任务可只跑自己模块）

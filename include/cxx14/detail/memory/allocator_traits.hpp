@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP
-#define _CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP
+#define CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/allocator_traits.hpp —— allocator_traits 完整版
@@ -343,4 +343,4 @@ using detail::memory::allocator_traits;
 
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP
+#endif // CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP

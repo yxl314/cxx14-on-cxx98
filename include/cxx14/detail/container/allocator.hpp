@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_ALLOCATOR_HPP
-#define _CXX14_CONTAINER_ALLOCATOR_HPP 1
+#ifndef CXX14_CONTAINER_ALLOCATOR_HPP
+#define CXX14_CONTAINER_ALLOCATOR_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/allocator.h>（third_party 只读参考），
@@ -1256,4 +1256,4 @@ template<typename _Alloc, typename _Up>
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_ALLOCATOR_HPP
+#endif // CXX14_CONTAINER_ALLOCATOR_HPP

@@ -29,7 +29,7 @@ if /i "%ARCH%"=="x86" set VCVARS_ARCH=x86
 
 cd /d "%~dp0"
 rem include/ may be a copied header tree next to this script, or fall back
-rem to the repository src/include (when running inside the worktree).
+rem to the repository include (when running inside the worktree).
 if exist "%~dp0include\cxx14\cxx14.hpp" (
   set "INC=%~dp0include"
 ) else (

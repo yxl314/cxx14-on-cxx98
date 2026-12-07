@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP
-#define _CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP
+#define CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/abi/symbols.hpp —— 外部 ABI 符号名/调用约定归一化
@@ -82,4 +82,4 @@
 # endif
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP
+#endif // CXX14_DETAIL_PLATFORM_ABI_SYMBOLS_HPP

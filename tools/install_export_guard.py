@@ -14,7 +14,10 @@
          + 链接 cxx14::cxx14 与 cxx14::<module>，**真实编译并运行**；
       4. 版本兼容负向用例：find_package(cxx14 999.0) 必须失败（SameMajorVersion
          版本文件说谎 = 红）；
-      5. 安装后的派生头文件仍带 GPLv3 + RLE 声明（防 install 规则漏文件/裁剪头）。
+      5. 安装后的派生头文件仍带 GPLv3 + RLE 声明（防 install 规则漏文件/裁剪头）；
+      6. 安装树 `include/` 下**只允许头文件**（`.hpp`，兼容 `.h`）：源码树里的
+         `CMakeLists.txt` / `README.md` 属于源码分发元数据，必须被 install 规则
+         排除；出现任何非头文件即 FAIL 并列出路径（防 P1-3 类回归）。
     没有构建目录时（run_all 自动发现场景）自动临时 configure + 只构建库目标。
 
 用法
@@ -100,6 +103,12 @@ DERIVED_PROBE_FILES = [
     "include/cxx14/container/vector.hpp",
     "include/cxx14/detail/container/tree.hpp",
 ]
+
+# 安装树 include/ 下允许的文件扩展名（小写比较；.h 兼容旧式头）。
+# 源码树 include/ 里有 19 个 CMakeLists.txt 与 2 个 README.md，属源码分发
+# 元数据（见 docs/source-distribution.md），install(DIRECTORY ...) 必须排除；
+# 一旦漏排除，这个断言会 FAIL 并给出路径（P1-3 防回归）。
+ALLOWED_INSTALL_HEADER_EXTS = (".hpp", ".h")
 
 
 def _write(path, text):
@@ -240,6 +249,8 @@ class Guard(object):
     def verify_install_tree(self, prefix):
         inc = os.path.join(prefix, "include", "cxx14", "cxx14.hpp")
         self.check(os.path.isfile(inc), "安装树缺 include/cxx14/cxx14.hpp")
+        # 安装树 include/ 下只允许头文件（源码分发元数据不得进安装树）。
+        self.verify_include_headers_only(prefix)
         lib = (self.find_one(prefix, "**/libcxx14_smart_ptr.a") or
                self.find_one(prefix, "**/cxx14_smart_ptr.lib") or
                self.find_one(prefix, "**/*cxx14_smart_ptr*.lib"))
@@ -294,6 +305,43 @@ class Guard(object):
                     self.check(mark in text,
                                "安装后的派生头文件丢失许可声明（%s）：%s"
                                % (mark, rel))
+
+    # -- 3b) 安装树 include/ 只允许头文件（P1-3 防回归） -----------------
+    def verify_include_headers_only(self, prefix):
+        """安装树 include/ 下只允许 .hpp（兼容 .h）；任何其它文件 → FAIL。
+
+        源码树 include/ 内嵌 19 个 CMakeLists.txt 与 2 个 README.md 是**有意的
+        源码分发形态**（CMake < 3.13 的 install(TARGETS) 必须与目标定义同目录），
+        它们必须被 cmake/cxx14_install.cmake 的 PATTERN ... EXCLUDE 排除，不能
+        污染安装树/打包器资产。README.md / CMakeLists.txt / 其它扩展名都按违规
+        列出路径；同时要求至少有一个头文件，避免"空安装树也 PASS"。
+        """
+        inc_root = os.path.join(prefix, "include")
+        if not self.check(os.path.isdir(inc_root),
+                          "安装树缺 include/ 目录：%s" % inc_root):
+            return
+        headers = 0
+        bad = []
+        for dirpath, dirnames, filenames in os.walk(inc_root):
+            dirnames.sort()
+            for name in sorted(filenames):
+                path = os.path.join(dirpath, name)
+                rel = os.path.relpath(path, prefix).replace(os.sep, "/")
+                if name.lower().endswith(ALLOWED_INSTALL_HEADER_EXTS):
+                    headers += 1
+                else:
+                    bad.append(rel)
+        self.check(headers > 0,
+                   "安装树 include/ 下没有任何头文件（install 规则漏装？）")
+        if bad:
+            shown = "，".join(bad[:20])
+            if len(bad) > 20:
+                shown += "（仅列前 20 个）"
+            self.check(False,
+                       "安装树 include/ 含 %d 个非头文件（只允许 .hpp/.h）：%s"
+                       "——install(DIRECTORY ... PATTERN \"CMakeLists.txt\"/"
+                       "\"README.md\" EXCLUDE) 漏排除；契约见 "
+                       "docs/source-distribution.md" % (len(bad), shown))
 
     # -- 4) 下游消费者：find_package + 编译 + 运行 ----------------------
     def run_consumer(self, prefix):
@@ -417,7 +465,8 @@ DERIVED_TEXT = ("// Copyright (C) 2007-2016 Free Software Foundation, Inc.\n"
 
 
 def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
-                strip_derived=False, drop_version_file=False):
+                strip_derived=False, drop_version_file=False,
+                stray_non_header=False):
     prefix = os.path.join(base, name)
     _write(os.path.join(prefix, "include", "cxx14", "cxx14.hpp"), "// x\n")
     _write(os.path.join(prefix, "include", "cxx14", "smart_ptr",
@@ -425,6 +474,12 @@ def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
            DERIVED_TEXT if not strip_derived else "// stripped\n")
     for rel in DERIVED_PROBE_FILES[1:]:
         _write(os.path.join(prefix, rel), DERIVED_TEXT)
+    if stray_non_header:
+        # 模拟 install 规则漏排除：源码分发元数据混入安装树 include/。
+        _write(os.path.join(prefix, "include", "cxx14", "README.md"),
+               "# 源码分发元数据，不应进安装树\n")
+        _write(os.path.join(prefix, "include", "cxx14", "detail", "platform",
+                            "CMakeLists.txt"), "# 不应进安装树\n")
     _write(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"), "")
     cfg = os.path.join(prefix, "lib", "cmake", "cxx14")
     targets = GOOD_TARGETS
@@ -477,6 +532,9 @@ def run_selftest():
                "安装后派生头丢许可声明")
         expect(make_prefix(prefix_base, "no_version", drop_version_file=True), True,
                "缺版本兼容文件")
+        expect(make_prefix(prefix_base, "stray_non_header",
+                           stray_non_header=True), True,
+               "include/ 混入 README.md/CMakeLists.txt 等非头文件")
     finally:
         shutil.rmtree(base, ignore_errors=True)
 
@@ -485,8 +543,8 @@ def run_selftest():
         for item in failures:
             print("  - %s" % item)
         return 1
-    print("SELFTEST PASS（5/5：完整树 PASS；缺模块目标/缺许可/头文件剥声明/"
-          "缺版本文件 均真实 FAIL）")
+    print("SELFTEST PASS（6/6：完整树 PASS；缺模块目标/缺许可/头文件剥声明/"
+          "缺版本文件/include 混入非头文件 均真实 FAIL）")
     return 0
 
 

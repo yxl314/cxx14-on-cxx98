@@ -15,19 +15,29 @@ std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 
     时，该命中按 owner 命中计（合法平台收口宏，例如 CXX14_BUILTIN_ABORT()）；
     直接在非 owner 位置写 raw 调用/非 owner 宏展开仍违规。这是语义归因，不是
     文件白名单/豁免。
-  * platform 限定的规则（如 Win32 符号）必须由对应平台 job 覆盖；当前平台 AST
-    看不到时判 **未覆盖 = FAIL**，绝不 PASS。
+  * platform 限定的规则（如 Win32 符号）按 platforms 声明判定**平台适用性**：
+    非适用平台记 N/A（不计未覆盖，不判 FAIL）；适用平台必须由对应平台 job
+    实际执行并覆盖，无法证明覆盖时判 **未覆盖 = FAIL**，绝不 PASS。
   * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
   * `--selftest` 内置 win32_time_api 正向 fixture：公共模块直接 Sleep/
     QueryPerformanceCounter/GetSystemTimeAsFileTime 必须违规，detail/platform/
-    os/win32/ owner 内必须 allowed；另一个平台/缺工具必须 FAIL。
+    os/win32/ owner 内必须 allowed；非适用平台记 N/A（不计未覆盖），适用平台
+    无法证明覆盖/缺工具必须 FAIL。
 
-平台契约（零 SKIP）：
-  * `--platform auto|posix|windows`（默认 auto=宿主平台）。规则可声明
-    `platforms`；当前门禁平台不在规则声明内 → **未覆盖 = FAIL（退出 1）**。
+平台契约（零 SKIP，平台适用性语义）：
+  * `--platform auto|posix|windows`（默认 auto=宿主平台）。
+  * 规则可用 `platforms` 声明**适用平台**（该底层 API 只在这些平台存在/可被
+    AST 覆盖）。规则缺省 platforms = 全平台适用。
+  * 判定分三类，互不混用：
+      - 适用且本次运行已证明覆盖：正常执行，命中不在 owner_paths 即违规；
+      - 非适用平台：记 **N/A（platform=...）**，不计入未覆盖、不判 FAIL；
+        N/A 必须由规则声明的 platforms 事实可证明（不是“看不到就跳过”）；
+      - 适用平台但本次运行**无法证明覆盖**（如 Windows 规则在非 Windows 目标
+        上执行、缺工具、预检失败）：判 **未覆盖 = FAIL（退出 1/2）**，绝不 PASS。
   * `--platform windows` 必须在 Windows 目标上执行（`_WIN32` 预定义 +
-    Windows clang-query）。当前宿主无法验证时退出 2 并打印“未验证=FAIL”，
-    绝不把未覆盖当 PASS；Linux 上 `win32_time_api` 仍按未覆盖 FAIL。
+    Windows clang-query）；预检失败 = 未验证 = FAIL（退出 2）。Linux 上
+    Windows 专属规则是 N/A，不计未覆盖；但 Windows job 必须实际执行该规则，
+    其在 Windows 上未覆盖仍然 FAIL。
   * `--compile-db <compile_commands.json>`：从 Windows TU 的编译命令提取
     `-D/-U/-I/-isystem/-target/--target/-fms-*` 等标志，作为 probe 编译参数；
     仍须通过 `_WIN32` 预检，否则未验证=FAIL。
@@ -409,37 +419,65 @@ def classify_hits(hits):
     return owned, violations
 
 
-def uncovered_rules(rules, platform=None):
-    """platform 限定规则若当前门禁平台不在覆盖列表内，返回未覆盖规则列表。"""
-    cur = platform or host_platform()
+def is_applicable(rule, platform):
+    """规则是否适用于 platform：platforms 缺省 = 全平台适用。
+
+    platforms 是**适用性事实声明**（该底层 API 只在所列平台存在/可被 AST
+    覆盖），不是覆盖结果、也不是放行开关：适用性只由规则数据决定，可证明。
+    """
+    plats = [p.lower() for p in rule.get("platforms") or []]
+    return not plats or platform.lower() in plats
+
+
+def partition_rules(rules, platform):
+    """把规则分为 (适用规则, N/A 规则)；N/A = 当前平台非适用平台。"""
+    applicable, na = [], []
+    for rule in rules["rules"]:
+        (applicable if is_applicable(rule, platform) else na).append(rule)
+    return applicable, na
+
+
+def uncovered_rules(rules, platform, covered_platforms=None):
+    """适用平台规则若本次运行未证明覆盖当前平台，返回未覆盖规则（必须 FAIL）。
+
+    covered_platforms = 本次运行实际验证过的平台集合：
+      * 宿主平台 == 门禁平台（AST 用宿主头/目标语义真实解析）；
+      * `--platform windows` 通过 `_WIN32` 预检后（目标语义已被证明）。
+    适用规则在其平台上必须被执行；无法证明覆盖时绝不 PASS。
+    """
+    covered = {p.lower() for p in (covered_platforms or [])}
     out = []
     for rule in rules["rules"]:
-        plats = rule.get("platforms")
-        if plats and cur not in [p.lower() for p in plats]:
+        if not is_applicable(rule, platform):
+            continue
+        if platform.lower() not in covered:
             out.append(rule)
     return out
 
 
-def print_report(hits, owned, violations, uncovered, rules, rules_path,
+def print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path,
                  tu_mode, verbose=False, platform=None):
     by_rule = {}
     for hit in hits:
         by_rule.setdefault(hit["rule"], []).append(hit)
     print("== api_guard：底层 API 调用层（Clang AST/clang-query，零白名单）")
     print("   规则：%s" % rules_path)
-    print("   门禁平台：%s（规则 platforms 未覆盖即 FAIL）"
-          % (platform or host_platform()))
+    print("   门禁平台：%s（规则 platforms 声明适用性；非适用平台 N/A，"
+          "适用平台未覆盖即 FAIL）" % (platform or host_platform()))
     print("   probe TU 模式：%s" % tu_mode)
-    print("   规则数：%d，命中总数：%d，路径所有权内：%d，违规：%d，未覆盖平台规则：%d"
+    print("   规则数：%d，命中总数：%d，路径所有权内：%d，违规：%d，"
+          "未覆盖平台规则：%d，N/A 平台规则：%d"
           % (len(rules["rules"]), len(hits), len(owned), len(violations),
-             len(uncovered)))
+             len(uncovered), len(na_rules)))
     print("\n   规则明细：")
     for rule in rules["rules"]:
         rhits = by_rule.get(rule["id"], [])
         bad = [h for h in rhits if not h["owned"]]
         owner = ",".join(rule.get("owner_paths", [])) or "-"
-        print("     %-24s 命中 %-3d 违规 %-3d owner=%s  %s"
-              % (rule["id"], len(rhits), len(bad), owner,
+        na_mark = " N/A" if not is_applicable(rule, platform or
+                                              host_platform()) else ""
+        print("     %-24s 命中 %-3d 违规 %-3d owner=%s%s  %s"
+              % (rule["id"], len(rhits), len(bad), owner, na_mark,
                  rule.get("symbol", "")))
     if verbose:
         print("\n   全部命中：")
@@ -454,20 +492,28 @@ def print_report(hits, owned, violations, uncovered, rules, rules_path,
             print("     %s:%d:%d [%s] %s"
                   % (hit["file"], hit["line"], hit["col"], hit["rule"],
                      hit["reason"]))
+    if na_rules:
+        print("\n   非适用平台规则（N/A；不计未覆盖，但必须由对应平台 job 覆盖，"
+              "不是跳过）：")
+        for rule in na_rules:
+            print("     N/A %s（platforms=%s；本平台 %s）"
+                  % (rule["id"], rule.get("platforms"),
+                     platform or host_platform()))
     if uncovered:
-        print("\n   未覆盖平台规则（当前平台 AST 看不到，必须由对应平台 job 覆盖，"
-              "本平台判 FAIL）：")
+        print("\n   未覆盖平台规则（适用平台但本次运行无法证明覆盖，"
+              "必须判 FAIL）：")
         for rule in uncovered:
-            print("     %s（platforms=%s）"
-                  % (rule["id"], rule.get("platforms")))
+            print("     %s（platforms=%s；本次覆盖平台=%s）"
+                  % (rule["id"], rule.get("platforms"),
+                     platform or host_platform()))
     fail = bool(violations or uncovered)
     print("\n小结：%s（违规 %d，未覆盖平台规则 %d）"
           % ("FAIL" if fail else "PASS", len(violations), len(uncovered)))
     return 1 if fail else 0
 
 
-def result_json(hits, owned, violations, uncovered, rules, rules_path, tu_mode,
-                platform=None, compile_db=""):
+def result_json(hits, owned, violations, uncovered, na_rules, rules, rules_path,
+                tu_mode, platform=None, compile_db=""):
     return {
         "version": 1,
         "generated_by": "api_guard",
@@ -476,6 +522,9 @@ def result_json(hits, owned, violations, uncovered, rules, rules_path, tu_mode,
         "compile_db": compile_db or "",
         "tu_mode": tu_mode,
         "rules_total": len(rules["rules"]),
+        "rules_applicable": [r["id"] for r in rules["rules"]
+                             if is_applicable(r, platform or host_platform())],
+        "rules_na_platform": [r["id"] for r in na_rules],
         "hits": len(hits),
         "owned": len(owned),
         "violations": len(violations),
@@ -538,7 +587,11 @@ def selftest(clang_query, verbose=False):
     probes = [("selftest", probe)]
     hits = scan(tmp, inc, clang_query, probes, rules)
     owned, violations = classify_hits(hits)
-    uncovered = uncovered_rules(rules, "posix")
+    # 正常 POSIX 运行：本次运行证明覆盖 posix；win32 规则 N/A（不计未覆盖）。
+    uncovered = uncovered_rules(rules, "posix", {"posix"})
+    na_posix = partition_rules(rules, "posix")[1]
+    # 适用平台但无法证明覆盖（例如缺目标预检/跨目标执行）必须 FAIL。
+    uncovered_missing = uncovered_rules(rules, "posix", set())
     # compile_commands 输入契约（Windows 目标标志）
     cdb = os.path.join(tmp, "compile_commands.json")
     _write(cdb, json.dumps([{
@@ -547,7 +600,7 @@ def selftest(clang_query, verbose=False):
         "command": "clang-cl /std:c++98 /D_WIN32 /D_WIN64 /I inc /Fms-compatibility",
     }]))
     cdb_flags, cdb_file = parse_compile_db(cdb)
-    win_uncovered = uncovered_rules(rules, "windows")
+    win_uncovered = uncovered_rules(rules, "windows", {"windows"})
     # Windows 模式在非 Windows 宿主必须“未验证=FAIL（退出 2）”，不能 PASS。
     win_proc = subprocess.run(
         [sys.executable, os.path.abspath(__file__), "--repo", tmp,
@@ -620,8 +673,10 @@ def selftest(clang_query, verbose=False):
               if h["file"].endswith("detail/platform/os/win32/fake_win32.hpp")]
     win_bad = [h for h in win_violations
                if h["file"].endswith("concurrency/bad_win32.hpp")]
-    win_uncovered_posix = uncovered_rules(win_rules, "posix")
-    win_uncovered_windows = uncovered_rules(win_rules, "windows")
+    win_uncovered_posix = uncovered_rules(win_rules, "posix", {"posix"})
+    win_na_posix = partition_rules(win_rules, "posix")[1]
+    win_uncovered_windows = uncovered_rules(win_rules, "windows", {"windows"})
+    win_uncovered_missing = uncovered_rules(win_rules, "windows", set())
     # 缺 clang-query：环境失败 rc=2，不是 PASS。
     missing_tool = subprocess.run(
         [sys.executable, os.path.abspath(__file__), "--repo", tmp,
@@ -644,9 +699,13 @@ def selftest(clang_query, verbose=False):
          all(e["owned"] for e in probe_macro[0]["expansions"])),
         ("owner_paths 内直接命中不算违规", len(owned) >= 2),
         ("违规必须 FAIL（门禁）", bool(violations)),
-        ("Linux 未覆盖 win32 规则必须 FAIL（不静默 PASS）",
-         len(uncovered) == 1 and uncovered[0]["id"] == "win32_only_rule"),
-        ("Windows 模式覆盖全部规则（含 win32）", win_uncovered == []),
+        ("Linux 非适用 win32 规则记 N/A（不计未覆盖）",
+         [r["id"] for r in na_posix] == ["win32_only_rule"]
+         and uncovered == []),
+        ("适用平台未证明覆盖必须 FAIL（未覆盖）",
+         len(uncovered_missing) == 1
+         and uncovered_missing[0]["id"] == "os_clock_direct"),
+        ("Windows 模式覆盖全部适用规则（含 win32）", win_uncovered == []),
         ("compile_commands 提取 Windows 标志",
          "-D_WIN32" in cdb_flags and "-I" in cdb_flags and
          cdb_file == probe),
@@ -657,25 +716,29 @@ def selftest(clang_query, verbose=False):
          len(win_bad) == 3),
         ("Win32 正向 fixture：platform/win32 owner 3 个调用不误报",
          len(win_ok) == 3),
-        ("Win32 规则：Linux 未覆盖必须 FAIL",
-         len(win_uncovered_posix) == 1 and
-         win_uncovered_posix[0]["id"] == "win32_time_api"),
+        ("Win32 规则：Linux 记 N/A（不计未覆盖）",
+         len(win_na_posix) == 1 and win_na_posix[0]["id"] == "win32_time_api"
+         and win_uncovered_posix == []),
         ("Win32 规则：Windows 平台覆盖完整",
          win_uncovered_windows == []),
+        ("Win32 规则：Windows 适用但未证明覆盖必须 FAIL",
+         len(win_uncovered_missing) == 1
+         and win_uncovered_missing[0]["id"] == "win32_time_api"),
         ("缺 clang-query：环境失败 rc2（不是 PASS）",
          missing_tool.returncode == 2 and
          "未找到 clang-query" in missing_text),
     ]
     # 违规 → FAIL
-    _ = print_report(hits, owned, violations, uncovered, rules,
+    _ = print_report(hits, owned, violations, uncovered, na_posix, rules,
                      "<selftest>", "selftest", verbose=False)
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
         print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
-    print("\n[api_guard selftest] 命中 %d 处，违规 %d，Linux 未覆盖 %d，"
+    print("\n[api_guard selftest] 命中 %d 处，违规 %d，Linux N/A %d/未覆盖 %d，"
           "Windows 未覆盖 %d；Win32 fixture owner/违规 %d/%d；PASS %d/%d"
-          % (len(hits), len(violations), len(uncovered), len(win_uncovered),
-             len(win_ok), len(win_bad), len(cases) - len(bad), len(cases)))
+          % (len(hits), len(violations), len(na_posix), len(uncovered),
+             len(win_uncovered), len(win_ok), len(win_bad),
+             len(cases) - len(bad), len(cases)))
     shutil.rmtree(tmp, ignore_errors=True)
     return 0 if not bad else 1
 
@@ -756,13 +819,21 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
 
     owned, violations = classify_hits(hits)
-    uncovered = uncovered_rules(rules, platform)
-    print_report(hits, owned, violations, uncovered, rules, rules_path,
+    # 本次运行的覆盖平台：宿主平台（AST 以宿主头/目标语义真实解析）；
+    # --platform windows 已在 _WIN32 预检通过后才走到这里，目标语义已被证明。
+    covered_platforms = set()
+    if platform == host_platform():
+        covered_platforms.add(platform)
+    if platform == "windows":
+        covered_platforms.add("windows")
+    uncovered = uncovered_rules(rules, platform, covered_platforms)
+    na_rules = partition_rules(rules, platform)[1]
+    print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path,
                  args.tu, args.verbose, platform=platform)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump(result_json(hits, owned, violations, uncovered, rules,
-                                  rules_path, args.tu, platform=platform,
+            json.dump(result_json(hits, owned, violations, uncovered, na_rules,
+                                  rules, rules_path, args.tu, platform=platform,
                                   compile_db=args.compile_db or ""), fh,
                       ensure_ascii=False, indent=1)
         print("   JSON：%s" % args.json)

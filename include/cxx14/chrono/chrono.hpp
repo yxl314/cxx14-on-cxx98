@@ -1,5 +1,5 @@
-#ifndef _CXX14_CHRONO_HPP
-#define _CXX14_CHRONO_HPP 1
+#ifndef CXX14_CHRONO_HPP
+#define CXX14_CHRONO_HPP 1
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
@@ -1098,7 +1098,7 @@ namespace chrono
   //      （type_traits 文档化边界），依赖 SFINAE 的代码不适用。
   //    * （BUG-CHRONO-001/004 修复说明）常见的窄整型 rep（short/char/bool）
   //      与 3 元以上 common_type 已按标准修正；早期版本分别因整型提升与
-  //      3~8 元形态绕过特化而偏离，见 reports/fix_chrono.md。
+  //      3~8 元形态绕过特化而偏离，见 git 历史归档（fix_chrono.md）。
   // 4) C 类不提供：chrono_literals（operator""ns 等）——C++98 无 UDL 语法。
   // 5) D 类（废弃/移除）：时间库为 C++11 全新引入，C++14 无废弃项；C++17 及以后
   //    的 floor/ceil/round、calendar、tzdb 等**不实现**（不在本库口径内）。
@@ -1376,4 +1376,4 @@ namespace chrono
 # endif
 #endif
 
-#endif // _CXX14_CHRONO_HPP
+#endif // CXX14_CHRONO_HPP

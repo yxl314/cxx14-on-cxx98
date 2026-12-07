@@ -1,5 +1,5 @@
-#ifndef _CXX14_MEMORY_ALLOCATOR_HPP
-#define _CXX14_MEMORY_ALLOCATOR_HPP 1
+#ifndef CXX14_MEMORY_ALLOCATOR_HPP
+#define CXX14_MEMORY_ALLOCATOR_HPP 1
 
 // ===========================================================================
 // cxx14/memory/allocator.hpp —— <memory>/<allocator> 公开面：allocator 族
@@ -62,7 +62,7 @@ using detail::memory::uses_allocator;
 //
 // P18：唯一实体在 detail/container 与 detail/memory；smart_ptr 兼容层
 // detail/ext_shim.hpp 也使用同一实体（顶层 using），因此这里**无条件**
-// 暴露顶层名字，不再按 _CXX14_EXT_SHIM_HPP 条件转发（历史含序歧义已删除）。
+// 暴露顶层名字，不再按 CXX14_EXT_SHIM_HPP 条件转发（历史含序歧义已删除）。
 // 两种 include 顺序下 cxx14::allocator / allocator_traits 都是同一类型。
 // ---------------------------------------------------------------------------
 using ::cxx14::container::allocator;
@@ -77,4 +77,4 @@ using detail::memory::uses_allocator;
 
 } // namespace cxx14
 
-#endif // _CXX14_MEMORY_ALLOCATOR_HPP
+#endif // CXX14_MEMORY_ALLOCATOR_HPP

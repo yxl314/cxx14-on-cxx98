@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_ALLOCATED_PTR_HPP
-#define _CXX14_CONTAINER_ALLOCATED_PTR_HPP 1
+#ifndef CXX14_CONTAINER_ALLOCATED_PTR_HPP
+#define CXX14_CONTAINER_ALLOCATED_PTR_HPP 1
 
 // -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
@@ -145,4 +145,4 @@ __allocate_guarded(_Alloc &__a)
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_ALLOCATED_PTR_HPP
+#endif // CXX14_CONTAINER_ALLOCATED_PTR_HPP

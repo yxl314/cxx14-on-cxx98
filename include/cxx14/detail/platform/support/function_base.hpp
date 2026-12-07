@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_FUNCTION_BASE_HPP
-#define _CXX14_DETAIL_FUNCTION_BASE_HPP 1
+#ifndef CXX14_DETAIL_FUNCTION_BASE_HPP
+#define CXX14_DETAIL_FUNCTION_BASE_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/function_base.hpp —— 函数对象基座（less / reference_wrapper）
@@ -18,4 +18,4 @@
 
 #include <cxx14/functional/functional.hpp>
 
-#endif // _CXX14_DETAIL_FUNCTION_BASE_HPP
+#endif // CXX14_DETAIL_FUNCTION_BASE_HPP

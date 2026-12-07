@@ -27,7 +27,7 @@ import os
 import re
 import sys
 
-# 复用 src/tools 现有 guard 框架：Result 的统一 PASS/FAIL 输出与 summary、
+# 复用 tools 现有 guard 框架：Result 的统一 PASS/FAIL 输出与 summary、
 # strip_code 的去注释/字符串（与 probe_std_deps.py 同一实现，避免两套口径）。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:

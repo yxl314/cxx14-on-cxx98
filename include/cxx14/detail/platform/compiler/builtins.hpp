@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/builtins.hpp —— 内建函数/分支提示适配（P4a）
@@ -182,4 +182,4 @@ popcount32(unsigned int __x)
 # define CXX14_COMPILER_MEMORY_BARRIER() __asm__ __volatile__("" ::: "memory")
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP

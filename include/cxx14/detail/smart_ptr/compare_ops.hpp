@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP
-#define _CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP 1
+#ifndef CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP
+#define CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/smart_ptr/compare_ops.hpp —— 智能指针比较运算的单一实现
@@ -233,4 +233,4 @@ ge_null_ptr_rev(const _P& __p, const _N& __n)
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP
+#endif // CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP

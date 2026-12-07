@@ -16,8 +16,8 @@
 //   * noexcept 删除。
 // 分派标签 __invoke_memfun_ref 等与 GCC 6.4 functional/type_traits 同名保留。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_INVOKE_HPP
-#define _CXX14_FUNCTIONAL_INVOKE_HPP 1
+#ifndef CXX14_FUNCTIONAL_INVOKE_HPP
+#define CXX14_FUNCTIONAL_INVOKE_HPP 1
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/functional/result_of.hpp>
@@ -1284,4 +1284,4 @@ using detail::functional::invoke;
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_INVOKE_HPP
+#endif // CXX14_FUNCTIONAL_INVOKE_HPP

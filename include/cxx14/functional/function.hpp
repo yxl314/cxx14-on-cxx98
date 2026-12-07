@@ -23,8 +23,8 @@
 //   与 C++14 的差异仅限性能/内存（语义：调用、拷贝、tag 移动、空态、
 //   bad_function_call 一致）。移动构造/赋值走 tag<function> 的 O(1) 接管。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_FUNCTION_HPP
-#define _CXX14_FUNCTIONAL_FUNCTION_HPP 1
+#ifndef CXX14_FUNCTIONAL_FUNCTION_HPP
+#define CXX14_FUNCTIONAL_FUNCTION_HPP 1
 
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 _Any_data/_Nocopy_types 的**类型双关**
 // （GCC 6.4 源码即如此，libstdc++ 头作为系统头会把该告警屏蔽）会误报；本移植头
@@ -176,7 +176,7 @@ __callable_functor(_Member _Class::* const& __p)
 //   * 非引用形参 _Tp（按值）      -> 按值 _Tp（接受右值/const 左值，与 std 一致）
 //   * 左值引用形参 _Tp& / const 引用 -> 原引用类型（不复制、保持绑定语义）
 // 早先实现把非引用形参也归成 _Tp&，导致 function<int(int)>::operator()(int&)
-// 无法用字面量调用（std 允许），见 reports/functional.md BUG-FUNCTIONAL-004。
+// 无法用字面量调用（std 允许），见 git 历史归档（functional.md） BUG-FUNCTIONAL-004。
 namespace detail
 {
 namespace functional
@@ -201,14 +201,14 @@ struct _Fn_arg<_Tp&>
 //        && 「R 为 void，或调用结果可**隐式转换**到 R」。
 // 调用形态按 function 的 handler 分派保持一致：
 //   * 普通可调用体：直接调用表达式（不要求 result_type —— 无 result_type 的
-//     函数对象仍可构造，见 reports/functional.md 文档化边界）；
+//     函数对象仍可构造，见 git 历史归档（functional.md） 文档化边界）；
 //   * 成员指针（函数/数据）：经 cxx14::mem_fn 做 INVOKE 探测（与成员指针 handler
 //     的 mem_fn 调用形态一致；数据成员指针返回 R&/const R&）；
 //   * reference_wrapper<G>：handler 会解引用后直接调用 G（即使 G 无 result_type），
 //     故按「解引用后 G 可调用 / G 为成员指针时经 mem_fn」探测。
 // C++98 边界：非引用形参的实参探测用 `const Arg&` 近似 C++14 的右值
 // declval<Arg>()；引用形参保持原引用类型。故“非 const 左值引用形参 + 按值实参”
-// 的调用与 std 一样被拒绝（见 reports/fix-tb-functional-01.md）。
+// 的调用与 std 一样被拒绝（见 git 历史归档（fix-tb-functional-01.md））。
 // 探针全部在 sizeof 未求值上下文，仅在模板形参替换时求值 → 失败是干净 SFINAE。
 // ---------------------------------------------------------------------------
 
@@ -5239,4 +5239,4 @@ swap(function<_Signature>& __x, function<_Signature>& __y)
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_FUNCTION_HPP
+#endif // CXX14_FUNCTIONAL_FUNCTION_HPP

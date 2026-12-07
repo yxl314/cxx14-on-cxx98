@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP
+#define CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/os/posix/wait_address.hpp —— POSIX 地址等待原语（P2a）
@@ -271,4 +271,4 @@ struct wait_address
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP

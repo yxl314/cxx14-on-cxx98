@@ -13,7 +13,7 @@
  *     ① 两侧计数**同阶**（cxx14 ≤ 10×std + 松弛 且 std ≤ 10×cxx14 + 松弛）——
  *        O(n²) 冒充 O(n log n) 会以数十倍差距被当场抓住；
  *     ② 语义确定的结果 checksum 与 std 逐位相同（顺带覆盖大规模正确性）；
- *     ③ 打印实测表（reports/test-rewrite-algorithm.md 的复杂度表数据源）。
+ *     ③ 打印实测表（git 历史归档（test-rewrite-algorithm.md） 的复杂度表数据源）。
  *
  * 36 组以上场景用 Tracked 计次元素 + 指针计数器谓词，测量不依赖墙钟时间，
  * 因此在六机（含慢速 centos6）上稳定可复现。

@@ -695,9 +695,9 @@ endfunction()
 
   # 工作区合规守卫（宪法规则 1）：唯一合法工作区 /home/wpx/桌面/tmp/cxx14/**。
   # 硬规则：git 跟踪路径不得绝对化/越界、符号链接不得逃出仓库、worktree 不得
-  # 逃出工作区、src/include|tests|cross 与 CMake 不得出现 /tmp 绝对路径引用。
+  # 逃出工作区、include|tests|cross 与 CMake 不得出现 /tmp 绝对路径引用。
   # src/tools 的 CLI 默认输出目录（R17 基线项）与 docs/reports 历史 /tmp 引用
-  # 记为 WARN（迁移清单见 reports/workspace-guard.md；--strict-docs 可升级 FAIL）。
+  # 记为 WARN（迁移清单见 git 历史归档（workspace-guard.md）；--strict-docs 可升级 FAIL）。
   # 沙箱副本（仓库根本身位于 /tmp，规则 1 例外条款）worktree 检查降级 WARN。
   if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/workspace_guard.py")
     cxx14_add_test_command(workspace_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/workspace_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)

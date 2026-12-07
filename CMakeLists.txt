@@ -6,6 +6,7 @@
 #                             接口目标 cxx14::<module>）+ detail/ 内部实现层
 #   src/                      库实现（header-only 主体之外的唯一 TU：libs.cpp）
 #   tests/                    全部测试与门禁（唯一 tests/CMakeLists.txt）
+#   example/                  可选示例工程（-DCXX14_BUILD_EXAMPLES=ON 时参与构建）
 #   third_party/              vendored 资产（googletest 1.8.1 / GCC 6.4 基线）
 #   tools/                    门禁 / 探针 / 矩阵脚本（全 Python，无编译依赖）
 #
@@ -88,6 +89,13 @@ message(STATUS "cxx14 版本（源码事实源 include/cxx14/version.hpp）：${
 option(CXX14_ENABLE_INSTALL
        "生成 install/export 规则（下游 find_package(cxx14)）" ON)
 
+# 示例工程开关（默认 OFF）：example/ 是「消费方集成示例」，不属于库本体测试集。
+# 打开后 add_subdirectory(example) 把 taskforge 示例纳入同一构建/CTest（其测试
+# 单独打标签 cxx14_examples，见 example/taskforge/CMakeLists.txt）。默认 OFF 保证
+# 默认 ctest 口径不变（335 项）。CMake 2.8.12 可用（option + if 级别语法）。
+option(CXX14_BUILD_EXAMPLES
+       "构建 example/ 下的示例工程（随主构建一起构建，测试标签 cxx14_examples）" OFF)
+
 # 调用层守卫 api_guard（Clang AST/clang-query）默认 OFF：需要现代 clang-query，
 # 老编译器/无 LLVM 环境不应被阻塞；CI 单独 job 用
 #   mkdir build && cd build && cmake .. -DCXX14_ENABLE_API_GUARD=ON
@@ -114,17 +122,35 @@ option(CXX14_REQUIRE_MODULE_TESTS
        "Require >=1 public *_test.cpp per module in test_scope_matrix gate" OFF)
 
 # ---------------------------------------------------------------------------
-# 构建开关：顶层配置默认构建测试（与旧顶层入口的 FORCE ON 口径一致）；
-# 作为子工程 add_subdirectory(<repo>) 集成时默认 OFF（调用方显式打开）。
-# src/CMakeLists.txt 独立配置（旧入口 cmake ../src）时由它自举根目录并置 ON。
+# 测试开关：CMake/CTest 惯例 —— include(CTest) 定义 BUILD_TESTING（默认 ON）
+# 并在开启时调用 enable_testing()。
+#
+#   * 顶层（cmake -S . -B build）：BUILD_TESTING 默认 ON，注册全部测试/门禁；
+#   * 子工程（add_subdirectory(<repo>)）：默认 OFF，不向父工程注册任何测试
+#     （父工程显式 -DBUILD_TESTING=ON 或 -DCXX14_BUILD_TESTS=ON 时按惯例
+#     打开）；CTest 的 option() 不会覆盖已存在的 cache 值，因此在 include
+#     之前先把 cache 落成 OFF；
+#   * CXX14_BUILD_TESTS 是历史选项，保留兼容：显式设置（命令行 -D）时覆盖
+#     BUILD_TESTING 并打印 STATUS 提示；未设置时跟随 BUILD_TESTING。
+#     注意 CMake 的 -D 会进 cache，改动口径请用 -UCXX14_BUILD_TESTS 复位。
+# src/CMakeLists.txt 独立配置（旧入口 cmake ../src）时由它自举根目录并置
+# BUILD_TESTING=ON（与旧顶层口径一致）。
 # ---------------------------------------------------------------------------
-if(NOT DEFINED CXX14_BUILD_TESTS)
-  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    set(CXX14_BUILD_TESTS ON CACHE BOOL "构建自测/门禁（顶层入口默认 ON）" FORCE)
-  else()
-    option(CXX14_BUILD_TESTS "构建自测/门禁（子工程集成默认 OFF）" OFF)
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  if(NOT DEFINED BUILD_TESTING AND NOT DEFINED CXX14_BUILD_TESTS)
+    set(BUILD_TESTING OFF CACHE BOOL "Build the testing tree." FORCE)
   endif()
 endif()
+include(CTest)
+if(NOT "${CXX14_BUILD_TESTS}" STREQUAL "")
+  # 显式给出 CXX14_BUILD_TESTS：覆盖 BUILD_TESTING（兼容旧选项）。
+  set(BUILD_TESTING "${CXX14_BUILD_TESTS}")
+  message(STATUS
+    "CXX14_BUILD_TESTS 兼容选项：显式设置 ${CXX14_BUILD_TESTS}，覆盖 BUILD_TESTING")
+endif()
+# 下游（tests/ 与门禁脚本）统一读 CXX14_BUILD_TESTS；不写 cache，避免默认值
+# 反过来压过用户显式 -DBUILD_TESTING=OFF（见上面的 -U 说明）。
+set(CXX14_BUILD_TESTS "${BUILD_TESTING}")
 
 # ---------------------------------------------------------------------------
 # P0-2（task-121）：MSVC 测试体系统一编译口径
@@ -188,15 +214,27 @@ find_package(Threads REQUIRED)
 # 子目录（顺序即依赖）：
 #   src/      真实库目标 cxx14_smart_ptr（模块接口目标依赖它，必须先行）
 #   include/  17 个公开模块 + detail 内部层（每个模块目录自带 CMakeLists.txt）
-#   tests/    全部测试与门禁（唯一测试描述；仅 CXX14_BUILD_TESTS 时进入）
+#   tests/    全部测试与门禁（唯一测试描述；仅 BUILD_TESTING 时进入）
+#   example/  可选示例工程（仅 CXX14_BUILD_EXAMPLES=ON 时进入；消费本库目标）
 #   cmake/    install/export 包（在模块目标与库目标都定义后展开）
+#
+# install(TARGETS) 不在这里展开：CMake < 3.13 只允许在目标定义目录安装目标，
+# 因此库目标由 src/CMakeLists.txt 安装、模块接口目标由各模块目录的
+# cxx14_add_header_module() 安装；本文件只保留 install(EXPORT)/包配置。
 # ---------------------------------------------------------------------------
 add_subdirectory(src)
 add_subdirectory(include)
 
-if(CXX14_BUILD_TESTS)
-  enable_testing()
+if(BUILD_TESTING)
+  # enable_testing() 已由 include(CTest) 完成（BUILD_TESTING=ON 时）。
   add_subdirectory(tests)
+endif()
+
+if(CXX14_BUILD_EXAMPLES)
+  # 示例聚合层（example/CMakeLists.txt）：每个示例一个子目录。示例以
+  # add_subdirectory 方式消费 cxx14_smart_ptr 目标（见各示例 CMakeLists 的
+  # 双模式守卫），测试标签 cxx14_examples，与主测试集分离。
+  add_subdirectory(example)
 endif()
 
 if(CXX14_ENABLE_INSTALL)

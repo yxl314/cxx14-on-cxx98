@@ -1,5 +1,5 @@
-#ifndef _CXX14_TYPEINDEX_TYPEINDEX_HPP
-#define _CXX14_TYPEINDEX_TYPEINDEX_HPP 1
+#ifndef CXX14_TYPEINDEX_TYPEINDEX_HPP
+#define CXX14_TYPEINDEX_TYPEINDEX_HPP 1
 
 // ===========================================================================
 // cxx14/typeindex/typeindex.hpp —— <typeindex> 的 C++98 改造版
@@ -116,4 +116,4 @@ namespace cxx14
 
 } // namespace cxx14
 
-#endif // _CXX14_TYPEINDEX_TYPEINDEX_HPP
+#endif // CXX14_TYPEINDEX_TYPEINDEX_HPP

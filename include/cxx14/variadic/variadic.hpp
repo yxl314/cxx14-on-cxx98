@@ -1,5 +1,5 @@
-#ifndef _CXX14_VARIADIC_HPP
-#define _CXX14_VARIADIC_HPP 1
+#ifndef CXX14_VARIADIC_HPP
+#define CXX14_VARIADIC_HPP 1
 
 /** @file cxx14/variadic/variadic.hpp
     @brief 可变参数模块聚合头：类型表 + 固定元数构造分派 + 元数宏。

@@ -185,7 +185,7 @@
 
 | # | 接口/用法 | 类 | 边界内容 | 与 std 对照（GCC 15 libstdc++） | 测试锁定 |
 |---|---|---|---|---|---|
-| 123 | `forward_list::splice_after(pos, other, before_first, before_last)`，且 `before_first == before_last == other.before_begin()`（"空区间"的最左形态） | B（继承边界） | `_M_splice_after` 的终止条件 `while (__end && __end->_M_next != __last._M_node)` 在 `__last==before_begin` 时永远无法命中（`__end` 只会向 0 走），退化为 `_M_transfer_after(__b, 0)`：把 **other 整条链表**挂到 pos 后，并让原链表节点不可达（**ASan/LSan 32B、valgrind 32B definitely lost**）；C++14 [forwardlist.ops] 语义上该区间为空 → 应 no-op。 | **与 `std::forward_list`（GCC 15）实测逐字节相同**：同一复现 `x=2 y=0` 且同样 32B 泄漏（`reports/sanitizer/repro/fl_splice_std.cpp`）→ 上游继承边界，**本库不修**（非本库引入；修复需改实现并偏离上游行为）。 | `sequence_edge_branches_test.cpp:forward_list_boundary_paths` 只覆盖**合法空区间** `(before_begin, begin)`（两侧均 no-op，强断言 x/y 长度都不变）；继承边界形态以本表 + 报告记录，不写入会泄漏的回归用例。 |
+| 123 | `forward_list::splice_after(pos, other, before_first, before_last)`，且 `before_first == before_last == other.before_begin()`（"空区间"的最左形态） | B（继承边界） | `_M_splice_after` 的终止条件 `while (__end && __end->_M_next != __last._M_node)` 在 `__last==before_begin` 时永远无法命中（`__end` 只会向 0 走），退化为 `_M_transfer_after(__b, 0)`：把 **other 整条链表**挂到 pos 后，并让原链表节点不可达（**ASan/LSan 32B、valgrind 32B definitely lost**）；C++14 [forwardlist.ops] 语义上该区间为空 → 应 no-op。 | **与 `std::forward_list`（GCC 15）实测逐字节相同**：同一复现 `x=2 y=0` 且同样 32B 泄漏（`fl_splice_std.cpp`，git 历史归档）→ 上游继承边界，**本库不修**（非本库引入；修复需改实现并偏离上游行为）。 | `sequence_edge_branches_test.cpp:forward_list_boundary_paths` 只覆盖**合法空区间** `(before_begin, begin)`（两侧均 no-op，强断言 x/y 长度都不变）；继承边界形态以本表 + 报告记录，不写入会泄漏的回归用例。 |
 | 124 | `deque::shrink_to_fit()`（move-only 元素） | B（文档化降级） | 实现用「临时 vector 逐元素 move_if_noexcept + swap」复刻 GCC 的 `__shrink_to_fit_aux`；元素搬运走**拷贝**语义（`deque.hpp` 文件头约定），因此 move-only 元素调用 `shrink_to_fit()` 硬编译失败；std C++14 该场景合法（MoveInsertable）。 | 与 `std::deque` 对照：`std` 可编译；本库为文档化 B 边界（非缺陷，`x_mo_matrix_compile.cpp -DMO2_DEQ_SHRINK` 锁定）。 | `sequence_deque_extra_test.cpp:misc_standard_surface`（拷贝语义版本）；B 边界以矩阵探针 `probe/round3/container/x_mo_matrix_compile.cpp` 记录，不写 move-only 回归用例。 |
 
 ## 2. oracle 双标准差分清单
@@ -313,7 +313,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build \
 | 3 | `list::merge` 归并循环条件 | `include/cxx14/container/list.hpp:2219` | `flip-comparison: && → ||` | **MUTATION KILLED**（`SequenceList`/`SequenceListExtra` 失败） | baseline 14/14 绿；restore OK |
 
 三条注入全部 **KILLED**（先全绿基线 → 注入 → 测试必须失败 → 自动还原并校验成功）；
-完整输出见 `reports/test-rewrite-container-sequences.md` §5。
+完整输出见 `test-rewrite-container-sequences.md`（git 历史归档）§5。
 
 ### 5.1 第四轮 A 类修复：分配器扩展 tag 移动构造（A-R4-CONTAINER-001）
 

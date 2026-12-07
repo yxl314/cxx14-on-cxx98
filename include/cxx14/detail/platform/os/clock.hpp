@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP
+#define CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/os/clock.hpp —— platform::clock 接口（P1 占位）
@@ -19,4 +19,4 @@
 // chrono 模块组合）。
 // ===========================================================================
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_CLOCK_HPP

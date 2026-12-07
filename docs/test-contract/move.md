@@ -133,7 +133,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
 4. **已知逃逸边界（历史报告“存疑”项的负向/正向锁定）**：`rvalue(T*)` 构造中 `delete __p` 在 try/catch 之外（`move.hpp:470` 登记的 EH 臂）；若 T 析构违反契约抛异常，异常逸出构造函数且已窃取对象泄漏（触发条件是析构违约，属契约外，仍由 `move.coverage-exceptions` 登记该 EH 臂，未伪装成测试覆盖）。空载体的 `move()/fwd()` 后消费是契约外用法（#30 登记）。
 5. **对齐/over-aligned**：载体就地存储复用 `detail/aligned_storage`（1..256 对齐桶）；C++98 全局 `new` 只保证 max_align_t，over-aligned T 的 `release()/make_rvalue` 堆对象对齐是 C++17 前的环境级限制（非本模块缺陷），载体栈内使用不受影响（本模块用 0 额外堆分配 + 对齐断言覆盖）。
 6. **BUG-MOVE-001/002/003/005 回归**：见 §0 表；均为修后转绿的正向回归，无新逃逸。
-7. **新发现缺陷：0 条**（本轮测试未发现与文档承诺不一致的行为；`reports/test-found-bugs.md` 未新增条目）。
+7. **新发现缺陷：0 条**（本轮测试未发现与文档承诺不一致的行为；`test-found-bugs.md`（git 历史归档）未新增条目）。
 8. **MSVC/win32 未在本机验证**：本分支基于 `feat/test-rewrite`，Windows 侧由六机验收复跑（`CXX14_COMPILER_MSVC` 分支在 `has_tag_ctor` 用 trailing return type，语义等价）。
 
 ## 7. 验收核对清单

@@ -657,7 +657,7 @@ TEST(ErrorSystemError, ComparisonBranchCoverage)
 	             == cxx14::error_code(6, cxx14::generic_category()));
 }
 
-/* 新缺陷回归（reports/test-found-bugs.md BUG-ERROR-009，故意保持红）：
+/* 新缺陷回归（git 历史归档（test-found-bugs.md） BUG-ERROR-009，故意保持红）：
  * _System_error_category::equivalent(const error_code&, int) 多了一个
  * `default_error_condition(i) == code` 操作数，使 generic_category 的 code
  * 被 system_category 误判等价；C++14 std 语义 = *this == code.category()

@@ -34,8 +34,8 @@
 //
 // 该头是模块聚合头的一部分；消费者包含 <cxx14/error/error.hpp> 或伞头。
 
-#ifndef _CXX14_ERROR_EXCEPTION_HPP
-#define _CXX14_ERROR_EXCEPTION_HPP 1
+#ifndef CXX14_ERROR_EXCEPTION_HPP
+#define CXX14_ERROR_EXCEPTION_HPP 1
 
 #include <cstddef>
 #include <cstdlib>
@@ -65,7 +65,12 @@ namespace cxx14
 // 移除）一律不实现、不转发、不 using —— 负向测试
 // neg_exception_uncaught_exception.cpp / neg_exception_unexpected.cpp 覆盖。
 // 库内部（如 concurrency/condition_variable.hpp 的 GCC 原文）需要判断栈展开时
-// 直接调用宿主标准库的 `::std::uncaught_exception()`，不经由 cxx14 公共面。
+// 直接调用宿主标准库入口、不经由 cxx14 公共面；且按语言版本选择：
+//   * C++17 及以后宿主已移除 `std::uncaught_exception()`（C++17 起弃用），
+//     改调 `std::uncaught_exceptions()`（返回展开中的异常个数）；
+//   * C++98/11/14 宿主没有 `uncaught_exceptions()`，保持旧入口。
+// 版本判定统一走平台层归一化宏 `CXX14_LANG_VERSION`（MSVC 的 __cplusplus 默认
+// 滞后，内部优先读 _MSVC_LANG），不在业务头直写编译器宏（platform_guard R1）。
 using ::std::exception;
 using ::std::bad_exception;
 using ::std::terminate;
@@ -472,4 +477,4 @@ rethrow_if_nested(const _Ex &__ex)
 
 } // namespace cxx14
 
-#endif // _CXX14_ERROR_EXCEPTION_HPP
+#endif // CXX14_ERROR_EXCEPTION_HPP

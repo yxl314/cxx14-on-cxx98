@@ -283,7 +283,7 @@
 - [x] `coverage_report.py --module type_traits --gate` PASS（line 4/4=100%，branch 0/0；见 §4）
 - [x] 3 条 mutation KILLED 证据（§5）
 - [x] `ctest -L cxx14_module_type_traits` 全绿（本机 g++15.2 + clang++22 两套构建均 5/5）；六机八配置全部通过（§9）；`test_scope_matrix.py --gate` PASS
-- [x] 报告：`reports/test-rewrite-type_traits.md`（契约条目/测试数/覆盖率/新发现缺陷/未覆盖项）
+- [x] 报告：`test-rewrite-type_traits.md`（git 历史归档；契约条目/测试数/覆盖率/新发现缺陷/未覆盖项）
 
 ## 7. C++98 语言/实现边界（B 类近似与边界汇总）
 
@@ -316,7 +316,7 @@
 
 ## 9. 六机验证记录（`6105c43` 库基线 + 本任务测试）
 
-> 验证方式：把 `src/include` + 本任务 5 个测试 TU + gtest 源码拷贝到目标机，按各平台工具链
+> 验证方式：把 `include` + 本任务 5 个测试 TU + gtest 源码拷贝到目标机，按各平台工具链
 > 编译并**运行**（oracle 参考侧 `-std=c++14` 独立编译链接）；MSVC 用 `/std:c++14 /W4`。
 > 全部编译 0 error；5/5 TU 全部 RUN_PASS。
 
@@ -340,7 +340,7 @@
 
 | # | 缺陷 | 状态 | 登记位置 |
 |---|---|---|---|
-| 1 | BUG-TT-015（MSVC）`is_function<函数类型>` 在 MSVC 19.51 硬错误 C2668（`pointer_converts_to_voidp<T*>::test` 四重载歧义） | **已由 `feat/test-rewrite` N2 修复**（`6105c43`），MSVC 19.51 真机复验 5/5 通过 | `reports/test-found-bugs.md` BUG-TT-015 |
+| 1 | BUG-TT-015（MSVC）`is_function<函数类型>` 在 MSVC 19.51 硬错误 C2668（`pointer_converts_to_voidp<T*>::test` 四重载歧义） | **已由 `feat/test-rewrite` N2 修复**（`6105c43`），MSVC 19.51 真机复验 5/5 通过 | `test-found-bugs.md`（git 历史归档）BUG-TT-015 |
 | 2 | 无新增库缺陷（Linux/GCC 侧 3 个边角专项 `make_signed<char>`、`make_unsigned<signed char>`、非 int 底层枚举 `underlying_type` 全部按 C++14 通过） | — | — |
 
 ### 测试侧平台归一化说明

@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_FUNCTIONAL_HASH_HPP
-#define _CXX14_CONTAINER_FUNCTIONAL_HASH_HPP 1
+#ifndef CXX14_CONTAINER_FUNCTIONAL_HASH_HPP
+#define CXX14_CONTAINER_FUNCTIONAL_HASH_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/functional_hash.h>（third_party 只读参考），
@@ -223,4 +223,4 @@ struct hash<long double>
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_FUNCTIONAL_HASH_HPP
+#endif // CXX14_CONTAINER_FUNCTIONAL_HASH_HPP

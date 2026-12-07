@@ -18,7 +18,7 @@
 // 与 std::pair::swap 的逐元素 swap 语义一致，同时让 move-only 元素可 swap。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//           -I src/include tests/unit/utility/utility_bug_pair_nested_ref_swap_test.cpp -o /tmp/t
+//           -I include tests/unit/utility/utility_bug_pair_nested_ref_swap_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

@@ -348,7 +348,8 @@
         "container",
         "iterator",
         "move",
-        "type_traits"
+        "type_traits",
+        "variadic"
       ],
       "platform_facade_consumer": false,
       "description": "函数对象/bind/function/reference_wrapper",
@@ -673,8 +674,8 @@
   ],
   "unowned_detail": [],
   "audit": {
-    "scope": "include/cxx14 下 163 个头文件",
-    "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
+    "scope": "include/cxx14 下 181 个头文件",
+    "module_headers": "18 个公共模块聚合头（含伞头）+ 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",
       "platform_detail": "公共模块头 include detail/platform/ 下任何路径（绕过 facade）",

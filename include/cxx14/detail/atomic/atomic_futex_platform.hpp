@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_ATOMIC_FUTEX_PLATFORM_HPP
-#define _CXX14_DETAIL_ATOMIC_FUTEX_PLATFORM_HPP 1
+#ifndef CXX14_DETAIL_ATOMIC_FUTEX_PLATFORM_HPP
+#define CXX14_DETAIL_ATOMIC_FUTEX_PLATFORM_HPP 1
 
 // ===========================================================================
 // cxx14/detail/atomic/atomic_futex_platform.hpp —— atomic 模块私有平台胶水

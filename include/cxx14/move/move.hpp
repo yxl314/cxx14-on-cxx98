@@ -1,5 +1,5 @@
-#ifndef _CXX14_MOVE_H
-#define _CXX14_MOVE_H 1
+#ifndef CXX14_MOVE_H
+#define CXX14_MOVE_H 1
 
 // ===========================================================================
 // cxx14/move/move.hpp —— 纯 C++98 的“移动语义”三件套（tag / rvalue / move）
@@ -171,8 +171,12 @@
    取到代理对象地址甚至空指针，导致显式 move、swap/exchange 自交换保护、以及
    vector 扩容 / move_iterator 内部构造 tag 的路径搬错对象或空指针崩溃
    （BUG-MOVE-001 / COMPOSITE-004）。复用库内唯一实现 cxx14::addressof
-   （P22/D3 收口，零依赖叶子头，避免重复实现漂移）。 */
-#include <cxx14/detail/iterator/addressof.hpp>
+   （P22/D3 收口，零依赖叶子头，避免重复实现漂移）。
+   v8.1（T5 门禁收口）：唯一实现已迁到共享 support 层
+   <cxx14/detail/platform/support/addressof.hpp>（owner = platform，多模块
+   共享，不属于 iterator 单模块）；本模块只经私有 detail 适配头引入，避免
+   公共头跨模块 include detail（module_guard cross_module_detail）。 */
+#include <cxx14/move/detail/addressof_include.hpp>
 
 namespace cxx14
 {
@@ -949,6 +953,60 @@ inline void swap_one(T& a, T& b)
 	}
 }
 
+// ---------------------------------------------------------------------------
+// 元素交换分派：pair / tuple 成员 swap 的公共唯一实现（v8.1 / T5 门禁收口）
+//
+// 复合类型（pair、tuple）的元素 swap 按元素能力分派，规则与 std 容器逐元素
+// swap 同口径：
+//   1) 元素有成员 swap（本库 pair/tuple 自身、unique_ptr 等）-> a.swap(b)，
+//      嵌套复合类型由此递归到最终标量；
+//   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换，
+//      move-only / 拷贝抛异常元素可用）；
+//   3) 其余 -> 调用方提供的兜底策略（pair 用 std::swap，tuple 用 ADL swap）。
+//
+// pair.hpp 的 __pair_has_member_swap/__pair_swap_impl 与 tuple.hpp 的
+// tuple_has_member_swap/tuple_swap_impl 原是同一 46 行分派框架的两份拷贝
+// （cpd_guard actionable 克隆 298 tokens / pair.hpp <-> tuple.hpp）。本类是
+// 唯一实现：两个模块只传各自兜底策略，分派顺序/语义逐字不变。
+// ---------------------------------------------------------------------------
+template<typename T>
+struct has_member_swap
+{
+	template<typename _U>
+	static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
+	template<typename _U>
+	static char (&_S_test(...))[2];
+	enum { value = sizeof(_S_test<T>(0)) == 1 };
+};
+
+template<typename T, typename Fallback,
+	 bool Move = has_tag_ctor<T>::value,
+	 bool MemberSwap = has_member_swap<T>::value>
+struct element_swap_dispatch
+{
+	static void apply(T& a, T& b) { Fallback::apply(a, b); }
+};
+
+template<typename T, typename Fallback>
+struct element_swap_dispatch<T, Fallback, true, false>
+{
+	static void apply(T& a, T& b) { swap_one(a, b); }
+};
+
+// 有成员 swap 的可移动类型（本库 pair/tuple / unique_ptr 等）：成员 swap 是
+// std 逐元素语义的等价入口，优先于 tag 三交换（R2-TUPLE-001 丢值修复）。
+template<typename T, typename Fallback>
+struct element_swap_dispatch<T, Fallback, true, true>
+{
+	static void apply(T& a, T& b) { a.swap(b); }
+};
+
+template<typename T, typename Fallback>
+struct element_swap_dispatch<T, Fallback, false, true>
+{
+	static void apply(T& a, T& b) { a.swap(b); }
+};
+
 // 数组元素分派：元素仍是数组时继续递归（多维数组），否则按单个元素交换。
 // C++14 std::swap 的数组重载正是逐层递归到最内层元素；修复前多维数组
 // cxx14::swap 会把“元素类型 = 数组”送进三交换，数组不能拷贝初始化 → 编译错误。
@@ -1038,4 +1096,4 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 } // namespace cxx14
 
 
-#endif // _CXX14_MOVE_H
+#endif // CXX14_MOVE_H

@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP
-#define _CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP
+#define CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/pointer_traits.hpp —— pointer_traits（公共 <memory> 面）
@@ -127,4 +127,4 @@ using detail::memory::__ptr_rebind;
 
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP
+#endif // CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP

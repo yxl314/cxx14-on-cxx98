@@ -33,8 +33,8 @@
 // 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
 // 业务头/select/ 不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP
+#define CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP 1
 
 // 本头只允许在 Windows（非 Cygwin）上编译；其它平台请走 os/posix 或 os/single。
 #if !defined(_WIN32) || defined(__CYGWIN__)
@@ -197,4 +197,4 @@ clock::now_wall_ns ()
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP

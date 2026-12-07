@@ -10,7 +10,7 @@
 //   * 没有成员钩子的普通分配器仍可工作（回退 placement new / 析构函数）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_allocator_construct_destroy_test.cpp
+//           -I include tests/unit/smart_ptr/shared_ptr_allocator_construct_destroy_test.cpp
 // ===========================================================================
 
 #include <gtest/gtest.h>

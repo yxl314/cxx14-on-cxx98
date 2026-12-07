@@ -15,7 +15,7 @@ cat > /tmp/api_guard_win32_cdb.json <<EOF2
   {
     "directory": "/tmp",
     "file": "/tmp/api_guard_win32_probe.cpp",
-    "command": "clang++ --target=x86_64-w64-mingw32 -std=c++98 -I $(pwd)/src/include -isystem $WIN_INC -fsyntax-only /tmp/api_guard_win32_probe.cpp"
+    "command": "clang++ --target=x86_64-w64-mingw32 -std=c++98 -I $(pwd)/include -isystem $WIN_INC -fsyntax-only /tmp/api_guard_win32_probe.cpp"
   }
 ]
 EOF2

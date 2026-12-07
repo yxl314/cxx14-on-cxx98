@@ -8,7 +8,7 @@
 | 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1,601 行；`detail/cxx98_vocab_include.hpp` 在 detail/ 不进覆盖率分母） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
 | 测试目录 | `tests/unit/bitset/`（8 个 gtest TU / 26 TEST；oracle 1 组 35 用例）、`tests/negative/bitset/`（3 个负向 TU） |
-| 历史缺陷 | `reports/bitset.md` 的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
+| 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
 | 完成状态 | **已完成（2026-12-03）**：LP64 与 `-m32` 双平台测试全绿；覆盖率门禁 PASS（LP64 100%/100%，`-m32` 100%/100%）；purity/scope 门禁 PASS；负向 3/3 PASS；mutation **6 条全 KILLED**（5 断言级 + 1 编译级）|
 
@@ -159,7 +159,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset 
 ## 5. 先红后绿（mutation）证据
 
 > 工具：`tools/test_mutation_smoke.py --repo . --build-dir build --module bitset`；
-> 全部变异自动备份/还原，`git status --porcelain src/include` 每次后为 0 行。
+> 全部变异自动备份/还原，`git status --porcelain include` 每次后为 0 行。
 > 基线：`8 个测试全绿`。结果：**6 条全 KILLED**（5 条断言失败 + 1 条编译失败）。
 
 | # | 契约簇 | 注入（bitset.hpp 行） | 结果 |
@@ -182,7 +182,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset 
 |---|---|---|---|---|
 | 本机 Linux LP64（`x86_64`，g++ 15.2） | 8 | `bitset_64bit_test` 4/4 PASS；`to_ulong` 64 位可表示分支真断言 | line 100% / branch 100%（gate） | 高半字写入分支为平台死代码，已登记（§4） |
 | 本机 Linux ILP32（`g++ -m32`，同源同头） | 4 | **8 个 TU 全部实跑 PASS**（含 `bitset_64bit_test` 逐位/计数断言）；`to_ulong` 溢出分支真断言；先红后绿见 §5 | line 100% / branch 100%（gate，独立 build-cov32） | `:148` 高半字写入在 ILP32 实测执行 |
-| Windows LLP64（win11 MinGW g++16.2 / MSVC 19.51 x64） | 4 | 交叉编译：`x86_64-w64-mingw32-g++ -std=c++98 -Wall -Wextra -pedantic` 编译本测试的 64 位构造静态断言探针（`sizeof(unsigned long)==4` 编译期断言）**0 告警通过**；运行期与 std 一致证据引用 `reports/fix_bitset.md` BUG-BITSET-001（修前丢高位/修后 SAME，MinGW+MSVC 实机） | 环境不可用（本容器无 Windows/wine） | 六机验收时由旁路跑 `bitset_64bit_test` 复验（测试已按宽度无关写死断言，无需改代码） |
+| Windows LLP64（win11 MinGW g++16.2 / MSVC 19.51 x64） | 4 | 交叉编译：`x86_64-w64-mingw32-g++ -std=c++98 -Wall -Wextra -pedantic` 编译本测试的 64 位构造静态断言探针（`sizeof(unsigned long)==4` 编译期断言）**0 告警通过**；运行期与 std 一致证据引用 `fix_bitset.md`（git 历史归档）BUG-BITSET-001（修前丢高位/修后 SAME，MinGW+MSVC 实机） | 环境不可用（本容器无 Windows/wine） | 六机验收时由旁路跑 `bitset_64bit_test` 复验（测试已按宽度无关写死断言，无需改代码） |
 
 `-m32` 变体运行方式（本仓库 CMake 未内置 32 位 CTest 目标，CMakeLists 属基建 owner
 task-95，模块任务不改）——与报告一起给出的手工命令：
@@ -190,7 +190,7 @@ task-95，模块任务不改）——与报告一起给出的手工命令：
 ```bash
 # gtest 源码与全部 bitset 测试 TU 同 -m32 编译并运行（工作副本 build-m32/）
 g++ -m32 -std=c++98 -O1 -isystem third_party/googletest/include \
-    -I src/include -I tests/unit/bitset/oracle \
+    -I include -I tests/unit/bitset/oracle \
     -c tests/unit/bitset/bitset_64bit_test.cpp -o build-m32/obj/bitset_64bit_test.o
 g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
     build-m32/obj/gtest_main.o -lpthread -o build-m32/bitset_64bit_test.bin
@@ -227,7 +227,7 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 ## 8. 验收清单
 
 - [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A50/B5/C0/D0）
-- [x] `reports/bitset.md` 的 3 条历史缺陷 + R12 逐条映射（§1.1）
+- [x] `bitset.md`（git 历史归档）的 3 条历史缺陷 + R12 逐条映射（§1.1）
 - [x] 8 个 gtest TU / 26 TEST，LP64 与 `-m32` 均全绿（`ctest -L cxx14_module_bitset`）
 - [x] oracle 双标准差分 1 组 35 用例全 SAME（§2）
 - [x] 负向 3 个 TU，`run_negative_tests.py --module bitset` PASS 3/3（§3）

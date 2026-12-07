@@ -1,5 +1,5 @@
-#ifndef _CXX14_TYPE_TRAITS_HPP
-#define _CXX14_TYPE_TRAITS_HPP 1
+#ifndef CXX14_TYPE_TRAITS_HPP
+#define CXX14_TYPE_TRAITS_HPP 1
 
 /**
  * @file type_traits.hpp
@@ -4557,4 +4557,4 @@ struct static_assertion<true>
 #undef CXX14_DETAIL_LONG_LONG_PUSH
 #undef CXX14_DETAIL_LONG_LONG_POP
 
-#endif // _CXX14_TYPE_TRAITS_HPP
+#endif // CXX14_TYPE_TRAITS_HPP

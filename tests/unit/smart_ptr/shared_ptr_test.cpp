@@ -19,7 +19,7 @@
 //   * 4 线程并发拷贝/析构，计数不漂移、析构恰好一次。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_test.cpp -o /tmp/spt &&
+//           -I include tests/unit/smart_ptr/shared_ptr_test.cpp -o /tmp/spt &&
 //           /tmp/spt
 // ===========================================================================
 

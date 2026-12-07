@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_CONTAINER_TREE_HPP
-#define _CXX14_DETAIL_CONTAINER_TREE_HPP 1
+#ifndef CXX14_DETAIL_CONTAINER_TREE_HPP
+#define CXX14_DETAIL_CONTAINER_TREE_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_tree.h>（third_party 只读参考），
@@ -3008,4 +3008,4 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_CONTAINER_TREE_HPP
+#endif // CXX14_DETAIL_CONTAINER_TREE_HPP

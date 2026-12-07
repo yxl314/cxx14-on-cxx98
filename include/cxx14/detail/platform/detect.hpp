@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_DETECT_HPP
-#define _CXX14_DETAIL_PLATFORM_DETECT_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_DETECT_HPP
+#define CXX14_DETAIL_PLATFORM_DETECT_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/detect.hpp —— 平台探测与能力宏（唯一原始宏边界）
@@ -279,4 +279,4 @@
 # define CXX14_ABI_ID ::cxx14::detail::platform::abi_unknown
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_DETECT_HPP
+#endif // CXX14_DETAIL_PLATFORM_DETECT_HPP

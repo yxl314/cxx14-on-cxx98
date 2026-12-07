@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_PLATFORM_HPP
-#define _CXX14_DETAIL_PLATFORM_PLATFORM_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_PLATFORM_HPP
+#define CXX14_DETAIL_PLATFORM_PLATFORM_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/platform.hpp —— 平台层总伞头（P1）
@@ -86,4 +86,4 @@ typedef platform_os_tag<CXX14_PLATFORM_ID>::type current_os_tag;
 
 /* 旧的 raw 源码兼容别名已全部删除：库/测试统一使用 CXX14_* 平台安全名。 */
 
-#endif // _CXX14_DETAIL_PLATFORM_PLATFORM_HPP
+#endif // CXX14_DETAIL_PLATFORM_PLATFORM_HPP

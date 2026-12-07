@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_MEMORY_HPP
-#define _CXX14_CONTAINER_MEMORY_HPP 1
+#ifndef CXX14_CONTAINER_MEMORY_HPP
+#define CXX14_CONTAINER_MEMORY_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_construct.h>（third_party 只读参考），
@@ -321,4 +321,4 @@ __uninitialized_fill_n_a(_ForwardIterator __first, _Size __n, const _Tp &__x,
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_MEMORY_HPP
+#endif // CXX14_CONTAINER_MEMORY_HPP

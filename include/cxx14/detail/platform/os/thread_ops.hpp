@@ -35,8 +35,8 @@
 //
 // 本目录是 OS 后端轴：允许系统头/归一化宏；业务头不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP
+#define CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP 1
 
 #include <cstddef>
 
@@ -171,4 +171,4 @@ struct thread_ops
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP

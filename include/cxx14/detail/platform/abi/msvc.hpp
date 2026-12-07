@@ -50,8 +50,8 @@
 // 该头是 detail 内部实现，不承诺兼容；只允许库头包含（check_layout L5）。
 // ===========================================================================
 
-#ifndef _CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP
-#define _CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP
+#define CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP 1
 
 // 平台守卫：先做「直接包含」时的明确诊断（公共路径不会在这种情况下选本头），
 // 再决定是否展开实现。
@@ -417,4 +417,4 @@ exception_ptr_abi_type(const void *__storage) throw()
 
 #endif // CXX14_HAS_MSVC_EH
 
-#endif // _CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP
+#endif // CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP

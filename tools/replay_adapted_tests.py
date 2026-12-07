@@ -21,7 +21,7 @@
         --cxx g++ --out /tmp/replay-out [--jobs 4] [--only PASS,FAIL-LIB]
 
 选项
-    --repo     仓库根目录（需要 src/include、src/libs.cpp、
+    --repo     仓库根目录（需要 include/、src/libs.cpp、
                third_party/gcc-6.4/testsuite/util）
     --adapted  运行器产物目录（包含 <profile>/report.json 与 <profile>/tests/）
     --profile  profile 名，默认 cxx98

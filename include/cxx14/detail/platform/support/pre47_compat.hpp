@@ -1,5 +1,5 @@
-#ifndef _CXX14_PRE47_COMPAT_HPP
-#define _CXX14_PRE47_COMPAT_HPP 1
+#ifndef CXX14_PRE47_COMPAT_HPP
+#define CXX14_PRE47_COMPAT_HPP 1
 
 // GCC < 4.7 兼容垫片（例：CentOS 6 自带 GCC 4.4.7）。
 //
@@ -44,4 +44,4 @@
 #include <cxx14/detail/platform/compiler/diagnostics.hpp>
 
 
-#endif // _CXX14_PRE47_COMPAT_HPP
+#endif // CXX14_PRE47_COMPAT_HPP

@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_THROW_HELPERS_HPP
-#define _CXX14_CONTAINER_THROW_HELPERS_HPP 1
+#ifndef CXX14_CONTAINER_THROW_HELPERS_HPP
+#define CXX14_CONTAINER_THROW_HELPERS_HPP 1
 
 // -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
@@ -43,7 +43,7 @@
 // cxx14::detail::container 后需要同名可见。本头把统一实现一次 using 到该
 // 命名空间，容器细头（vector/array/deque/map/unordered_map/allocator…）只
 // include 本头即可，避免每个头各写一份 using / 宏保护（旧
-// _CXX14_CONTAINER_THROW_HELPERS 宏已删除）。
+// CXX14_CONTAINER_THROW_HELPERS 宏已删除）。
 // ===========================================================================
 
 #include <cxx14/detail/error/throw_helpers.hpp>
@@ -68,4 +68,4 @@ using ::cxx14::detail::error::__throw_bad_alloc;
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_THROW_HELPERS_HPP
+#endif // CXX14_CONTAINER_THROW_HELPERS_HPP

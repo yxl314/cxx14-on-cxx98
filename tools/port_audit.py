@@ -69,7 +69,7 @@ SOFT_LIMIT = {
     # 22 = 20 基线 + 2 行检测口径补全后的净残留（task-141 逐行核对）。
     # 其余 12 行原属 C++11/宿主专属设施，已由 CXX11/HOST_SPECIFIC 归入
     # "必须改"（不算可保留）；22 行逐行依据见
-    # reports/fix-infra-gates-acceptance.md §1：
+    # `fix-infra-gates-acceptance.md`（git 历史归档）§1：
     #   default_delete 单源搬移 4 行（71/77/85/111，实现移到
     #     detail/default_delete.hpp）、D11 收敛 helper 6 行（get_deleter 3 +
     #     reset/swap 3）、C++11 引用折叠展开 4 行（deleter_type&/const 返回类型）、
@@ -78,7 +78,7 @@ SOFT_LIMIT = {
     "unique_ptr.h": 22,
     # 15 = 旧 40 基线失准后的实测校准（task-141；task-113 增 2 行：2eea2f0
     # 数组 shared_ptr delete 错配修复引入的成员改名/初始化列表重排）。
-    # 逐行依据（reports/fix-infra-gates-acceptance.md §1）：
+    # 逐行依据（`fix-infra-gates-acceptance.md`（git 历史归档）§1）：
     #   成员改名 _M_pi→_M_ptr 5 行（782/933/934/941/942）、初始化列表重排
     #   3 行（880/908/960）、typedef 重排 2 行（872/1331）、模板形参拆分 1 行
     #   （957）、_M_ptr 声明空白 2 行（1159/1464）、C++11 RTTI/聚合初始化改写

@@ -14,8 +14,8 @@
 // 本目录是 OS 后端轴：允许原始平台宏（__APPLE__ 等）、系统头与内建 —— 与
 // detect.hpp 的探测边界不同，这里做的是实现映射；业务头/select/ 不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP
+#define CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP 1
 
 #include <cstddef>
 
@@ -491,4 +491,4 @@ __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 
 #undef CXX14_GTHRW_
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP

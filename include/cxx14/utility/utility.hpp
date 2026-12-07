@@ -1,5 +1,5 @@
-#ifndef _CXX14_UTILITY_UTILITY_HPP
-#define _CXX14_UTILITY_UTILITY_HPP 1
+#ifndef CXX14_UTILITY_UTILITY_HPP
+#define CXX14_UTILITY_UTILITY_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <utility> 的 C++14 分支，
@@ -63,8 +63,8 @@ namespace cxx14
 
 // GCC 6.4 <tuple>/<utility> 的 piecewise_construct_t / piecewise_construct
 // （GCC 定义在 bits/stl_pair.h；本库 tuple/utility 两模块都可见，宏守卫防重复）
-#ifndef _CXX14_PIECEWISE_CONSTRUCT_DEFINED
-#define _CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
+#ifndef CXX14_PIECEWISE_CONSTRUCT_DEFINED
+#define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 /// piecewise_construct_t
 struct piecewise_construct_t
 {
@@ -193,4 +193,4 @@ inline void swap(pair<_T1, _T2> &__x, pair<_T1, _T2> &__y)
 
 } // namespace cxx14
 
-#endif // _CXX14_UTILITY_UTILITY_HPP
+#endif // CXX14_UTILITY_UTILITY_HPP

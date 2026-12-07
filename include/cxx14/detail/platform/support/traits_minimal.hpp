@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_TRAITS_MINIMAL_HPP
-#define _CXX14_DETAIL_TRAITS_MINIMAL_HPP 1
+#ifndef CXX14_DETAIL_TRAITS_MINIMAL_HPP
+#define CXX14_DETAIL_TRAITS_MINIMAL_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/support/traits_minimal.hpp —— 低层模块共用的最小 type traits
@@ -149,4 +149,4 @@ struct remove_cv
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_TRAITS_MINIMAL_HPP
+#endif // CXX14_DETAIL_TRAITS_MINIMAL_HPP

@@ -6,7 +6,7 @@
 // 覆盖：std::vector / std::list / std::deque 迭代器 → cxx14::find_end /
 //       reverse / rotate / copy / distance / advance；
 // 反向（宿主 std 算法拒绝 cxx14 迭代器）是 C++98 语言级 B 类边界，不在此测、
-// 也不修（见 reports/fix-host-std-iterator-interop.md）。
+// 也不修（见 git 历史归档（fix-host-std-iterator-interop.md））。
 // ===========================================================================
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/iterator/iterator.hpp>

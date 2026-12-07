@@ -91,8 +91,8 @@
  *  Do not attempt to use it directly. @headername{memory}
  */
 
-#ifndef _CXX14_UNIQUE_PTR_H
-#define _CXX14_UNIQUE_PTR_H 1
+#ifndef CXX14_UNIQUE_PTR_H
+#define CXX14_UNIQUE_PTR_H 1
 
 // F8 防护：detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。
 // 若用户直接把 ext_shim.hpp 当独立头包含，宏 nullptr→0 / final 会处于激活状态，
@@ -105,7 +105,10 @@
 // cxx14::hash 唯一实体（主模板 + 全部特化，含 hash<_Tp*> 指针偏特化）：
 // 见 BUG-CXX14-003 修复——旧实现在本头自带最小替身，导致只包含
 // functional/container 等单模块聚合头时 hash<T*> 不可用。
-#include <cxx14/detail/container/functional_hash.hpp>
+// v8.1（T5 门禁收口）：跨模块依赖经本模块私有顶层 detail adapter 引入
+// （detail/smart_ptr/hash_include.hpp），公共头不再直接 include 容器模块
+// detail（module_guard cross_module_detail）；adapter 自足、可单头编译。
+#include <cxx14/detail/smart_ptr/hash_include.hpp>
 #include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
 #include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
@@ -183,9 +186,10 @@ namespace cxx14
   // 包含，见 smart_ptr.hpp）。这样全库只有一个 common_type 定义。
 
   // std::hash：不需要本头再给最小替身。cxx14::hash 的唯一实体（主模板 +
-  // 全部特化，含 hash<_Tp*> 指针偏特化与 hash<unique_ptr<...>>）在容器支撑层
-  // <cxx14/detail/container/functional_hash.hpp>，本头文件顶部已 include；
-  // 下方 hash<unique_ptr<...>> 显式特化因此有完整主模板可用（BUG-CXX14-003）。
+  // 全部特化，含 hash<_Tp*> 指针偏特化）在容器支撑层
+  // <cxx14/detail/container/functional_hash.hpp>（BUG-CXX14-003）；
+  // hash<unique_ptr<...>> 显式特化在本模块私有 detail
+  // <cxx14/detail/smart_ptr/hash_include.hpp>（本头顶部 include）。
 } // namespace cxx14
 
 namespace cxx14
@@ -1172,6 +1176,8 @@ using std::size_t;
     { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), nullptr); }
 
   /// std::hash specialization for unique_ptr.
+  // v8.1（T5 门禁收口）：特化留在本头（公共头自足，S11 单头编译通过）；
+  // 其依赖的 cxx14::hash 主模板经本模块私有顶层 detail adapter 引入。
   template<typename _Tp, typename _Dp>
     struct hash<unique_ptr<_Tp, _Dp> >
       // 注：GCC 原版本行在此处继承 __hash_base<size_t, unique_ptr<...>>；
@@ -1427,6 +1433,7 @@ using std::size_t;
 
 } // namespace
 
-#endif /* _CXX14_UNIQUE_PTR_H */
+
+#endif /* CXX14_UNIQUE_PTR_H */
 
 #undef CXX14_UNIQUE_PTR_STATIC_ASSERT

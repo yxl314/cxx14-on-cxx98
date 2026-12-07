@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_PAIR_HPP
-#define _CXX14_CONTAINER_PAIR_HPP 1
+#ifndef CXX14_CONTAINER_PAIR_HPP
+#define CXX14_CONTAINER_PAIR_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_pair.h>（third_party 只读参考），
@@ -78,6 +78,10 @@
 
 #include <cxx14/move/move.hpp>   // cxx14::tag（tag 转发构造的载体类型）
 #include <cxx14/detail/container/memory.hpp>
+// 共享引用折叠 traits（__pair_param / __pair_lref，owner = platform/support）：
+// 同时被 container 支撑层与 utility 公开 get() 签名使用，按无单模块 owner 的
+// 基础设施收口（v8.1 / T5 门禁收口，module_api_guard foreign detail 收口）。
+#include <cxx14/detail/platform/support/pair_traits.hpp>
 
 namespace cxx14
 {
@@ -91,20 +95,11 @@ class reference_wrapper;
 namespace detail
 {
 
-/* pair 二参构造的形参类型（GCC `const _T1&` 的 C++98 等价）：
-   普通元素 -> const A&；引用元素 -> A&（C++98 对 _T1 = A& 写 const _T1& 会
-   形成“引用的引用”硬错，必须折叠掉）。 */
-template <typename _Tp>
-struct __pair_param
-{
-    typedef const _Tp &type;
-};
-
-template <typename _Tp>
-struct __pair_param<_Tp &>
-{
-    typedef _Tp &type;
-};
+/* pair 二参构造的形参类型 / pair 元素可写引用类型（__pair_param / __pair_lref）
+   已迁到平台共享 support 层 <cxx14/detail/platform/support/pair_traits.hpp>
+   （v8.1 / T5 门禁收口：utility 公开 get() 签名也引用它们，属无单模块 owner
+   的共享基础设施）；本头顶部 include 该头，实体仍在 cxx14::detail 根命名空间，
+   下列引用保持不变。 */
 
 /* 占位形参类型：元素不可构造时二参构造退化为该类型，重载不可行（SFINAE）。 */
 class __pair_unusable
@@ -231,7 +226,7 @@ struct __pair_is_tag<cxx14::tag<_U> > : true_type
    tag<T> → T 属隐式可转换；能走到本分支时 __pair_constructible_from 已为
    真，直接 true_type。
    代改说明：本节由 container 任务（task-100 R3）代打，utility owner 已知会
-   （lead 裁决），详见 reports/fix-composite-residual-container.md。 */
+   （lead 裁决），详见 git 历史归档（fix-composite-residual-container.md）。 */
 template <typename _To, typename _From,
           bool _IsTag = __pair_is_tag<_From>::value>
 struct __pair_conv_probe
@@ -250,18 +245,8 @@ struct __pair_implicitly_convertible_from<_To, _From, true>
 {
 };
 
-/* pair 元素的可写引用类型：对应 C++11 的 `_Tp1&`（引用元素折叠为自身）。 */
-template <typename _Tp>
-struct __pair_lref
-{
-    typedef _Tp &type;
-};
-
-template <typename _Tp>
-struct __pair_lref<_Tp &>
-{
-    typedef _Tp &type;
-};
+/* pair 元素的可写引用类型 __pair_lref（对应 C++11 的 `_Tp1&`，引用元素折叠
+   为自身）已迁到平台共享 support 层 pair_traits.hpp（同 __pair_param）。 */
 
 /* _To 可由 tag<_From> 载体就地移动构造（C++14 pair 转发构造的 C++98 约束）。
    map 的 value_type 是 pair<const K, V>：_To = const K 时同样成立
@@ -338,48 +323,23 @@ __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
  *   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换）；
  *   3) 其余 -> ::std::swap（C++98 拷贝三交换，平凡/内建/仅拷贝类型）。
  * 步骤 1/2 同时修复"pair::swap 不感知 tag 移动"（move-only / 拷贝抛异常元素）。
+ *
+ * v8.1（T5 门禁收口）：检测器与 3 个偏特化分派已收口到 move 模块的
+ * move_detail::element_swap_dispatch（唯一实现，见 move/move.hpp）；本处只
+ * 提供 pair 专属兜底策略（std::swap）并保持 __pair_swap_one 入口/语义不变。
  * --------------------------------------------------------------------------- */
-template <typename _Tp>
-struct __pair_has_member_swap
+struct __pair_swap_fallback
 {
-    template <typename _U>
-    static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
-    template <typename _U>
-    static char (&_S_test(...))[2];
-    enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
-};
-
-template <typename _Tp,
-          bool _Move = cxx14::move_detail::has_tag_ctor<_Tp>::value,
-          bool _MemberSwap = __pair_has_member_swap<_Tp>::value>
-struct __pair_swap_impl
-{
+    template <typename _Tp>
     static void apply(_Tp &__a, _Tp &__b) { ::std::swap(__a, __b); }
-};
-
-template <typename _Tp, bool _MemberSwap>
-struct __pair_swap_impl<_Tp, true, _MemberSwap>
-{
-    static void apply(_Tp &__a, _Tp &__b) { cxx14::move_detail::swap_one(__a, __b); }
-};
-
-template <typename _Tp>
-struct __pair_swap_impl<_Tp, true, true>
-{
-    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
-};
-
-template <typename _Tp>
-struct __pair_swap_impl<_Tp, false, true>
-{
-    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
 };
 
 template <typename _Tp>
 inline void
 __pair_swap_one(_Tp &__a, _Tp &__b)
 {
-    __pair_swap_impl<_Tp>::apply(__a, __b);
+    cxx14::move_detail::element_swap_dispatch<
+        _Tp, __pair_swap_fallback>::apply(__a, __b);
 }
 
 } // namespace detail
@@ -597,4 +557,4 @@ operator>=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_PAIR_HPP
+#endif // CXX14_CONTAINER_PAIR_HPP

@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_STRING_HASH_HPP
-#define _CXX14_CONTAINER_STRING_HASH_HPP 1
+#ifndef CXX14_CONTAINER_STRING_HASH_HPP
+#define CXX14_CONTAINER_STRING_HASH_HPP 1
 
 // -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
@@ -116,4 +116,4 @@ struct hash< ::std::basic_string<wchar_t, ::std::char_traits<wchar_t>, _Alloc> >
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_STRING_HASH_HPP
+#endif // CXX14_CONTAINER_STRING_HASH_HPP

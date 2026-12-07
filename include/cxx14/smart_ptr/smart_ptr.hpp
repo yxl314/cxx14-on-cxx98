@@ -1,5 +1,5 @@
-#ifndef _CXX14_SMART_PTR_SMART_PTR_HPP
-#define _CXX14_SMART_PTR_SMART_PTR_HPP 1
+#ifndef CXX14_SMART_PTR_SMART_PTR_HPP
+#define CXX14_SMART_PTR_SMART_PTR_HPP 1
 
 /* BUG-CXX14-003 修复（task-127）：libstdc++ 词汇宏窗口。聚合头 include 前
  * 诸宏状态由本头 push，末尾经对称 end 头 pop 恢复（libc++/MSVC 宿主不再
@@ -65,4 +65,4 @@
 
 /* BUG-CXX14-003：恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
 #include <cxx14/smart_ptr/detail/cxx98_vocab_end_include.hpp>
-#endif // _CXX14_SMART_PTR_SMART_PTR_HPP
+#endif // CXX14_SMART_PTR_SMART_PTR_HPP

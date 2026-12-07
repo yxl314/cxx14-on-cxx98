@@ -166,7 +166,7 @@ def scan_refs(root, files):
 
     判定：
       - 注释/文档里的 /tmp 引用不算"写代码到 /tmp"，记 WARN（迁移待办）；
-      - 代码/CMake 的**非注释**行出现 /tmp → 视位置：src/include|tests|cross 与
+      - 代码/CMake 的**非注释**行出现 /tmp → 视位置：include|tests|cross 与
         CMake 为 FAIL；src/tools 及其它顶层工具/配置为 WARN（基线项 R17）。
       - third_party/（vendored 上游）整体跳过。
     """
@@ -408,7 +408,7 @@ def main(argv=None):
             print("  WARN /tmp 引用（注释/工具/配置，迁移待办）：%s" % item)
         shown += 1
     if shown > 12:
-        print("  WARN …… 另 %d 个文件（完整清单见 reports/workspace-guard.md）"
+        print("  WARN …… 另 %d 个文件（完整清单见 git 历史归档（workspace-guard.md））"
               % (shown - 12))
     print("[workspace_guard] docs/reports /tmp 引用：%d 处（迁移待办，--strict-docs 可升级 FAIL）"
           % len(docs_refs))

@@ -14,8 +14,8 @@
 //   bind.hpp              bind / _Bind / _Bind_result / placeholders
 //   function.hpp          function / bad_function_call
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_FUNCTIONAL_HPP
-#define _CXX14_FUNCTIONAL_FUNCTIONAL_HPP 1
+#ifndef CXX14_FUNCTIONAL_FUNCTIONAL_HPP
+#define CXX14_FUNCTIONAL_FUNCTIONAL_HPP 1
 
 
 #include <cxx14/functional/function_objects.hpp>
@@ -63,4 +63,4 @@ using detail::functional::_Weak_has;
 } // namespace functional_contract
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_FUNCTIONAL_HPP
+#endif // CXX14_FUNCTIONAL_FUNCTIONAL_HPP

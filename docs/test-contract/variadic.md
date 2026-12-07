@@ -8,7 +8,7 @@
 | 公开头文件 | `include/cxx14/variadic/variadic.hpp`（531 行）、`include/cxx14/variadic/typelist.hpp`（394 行）；`detail/` 进覆盖率排除分母 |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
 | 测试目录 | `tests/unit/variadic/`（6 个 gtest TU / **27 TEST** + 1 组 oracle 13 用例）、`tests/negative/variadic/`（7 个负向 TU） |
-| 历史缺陷 | `reports/variadic.md` 的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
+| 历史缺陷 | `variadic.md`（git 历史归档）的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
 | 完成状态 | **已完成（2026-12-03）**：6 TU/27 TEST 全绿；oracle 13 条全 SAME；负向 7/7 PASS；覆盖率 gate PASS（line 100%；branch 口径见 §4 说明）；purity/scope PASS；mutation 5 条全 KILLED（4 断言 + 1 编译级）|
 
 **A/B/C/D 总数**：A 类 11 行、B 类 20 行、C 类 3 行、D 类 0 行（共 **34** 行）。
@@ -131,7 +131,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadi
 ## 5. 先红后绿（mutation）证据
 
 > 工具：`tools/test_mutation_smoke.py --repo . --build-dir build --module variadic`；
-> 自动备份/还原，`git status --porcelain src/include` 每条后 0 行；基线 6 个测试全绿。
+> 自动备份/还原，`git status --porcelain include` 每条后 0 行；基线 6 个测试全绿。
 > 结果：**5 条全 KILLED**（4 条断言失败 + 1 条编译失败）。
 
 | # | 契约簇 | 注入（头:行） | 结果 |
@@ -180,7 +180,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadi
 ## 8. 验收清单
 
 - [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
-- [x] `reports/variadic.md` 的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
+- [x] `variadic.md`（git 历史归档）的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
 - [x] 6 个 gtest TU / **27 TEST** 全绿（`ctest -L cxx14_module_variadic`）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
 - [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）

@@ -343,7 +343,7 @@ int ThrowingCopyOnce::copies = 0;
  * 同一测试全 g++-9 编译 12/12 PASS（task-123 证据）、g++5.4+ 正常 → 属旧编译器
  * EH 运行时能力缺失，不是库/测试缺陷。窄化为 GCC<5 且非 Clang（g++5.4 不能一起关）；
  * 其余 exception_ptr 断言（默认空/current/rethrow/多持有者/嵌套异常）在现代与
- * 旧宿主均保留。详见 reports/fix-centos6-acceptance-deltas.md §3。
+ * 旧宿主均保留。详见 git 历史归档（fix-centos6-acceptance-deltas.md） §3。
  */
 #if !defined(__GNUC__) || defined(__clang__) || (__GNUC__ >= 5)
 TEST(ErrorExceptionPtr, MakeExceptionPtrSwallowsThrowCopyIntoPtr)

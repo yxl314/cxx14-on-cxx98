@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP
+#define CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/os/posix/clock.hpp —— POSIX 时钟原语后端（P2a）
@@ -165,4 +165,4 @@ private:
 
 #undef CXX14_DETAIL_POSIX_CLOCK_MODE
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP

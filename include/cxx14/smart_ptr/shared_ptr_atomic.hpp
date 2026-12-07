@@ -55,8 +55,8 @@
  *  Do not attempt to use it directly. @headername{memory}
  */
 
-#ifndef _CXX14_SHARED_PTR_ATOMIC_H
-#define _CXX14_SHARED_PTR_ATOMIC_H 1
+#ifndef CXX14_SHARED_PTR_ATOMIC_H
+#define CXX14_SHARED_PTR_ATOMIC_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
 # define CXX14_EXT_SHIM_OWNS_ATOMIC 1
@@ -328,5 +328,5 @@ owner_less<shared_ptr<_Tp>> __less;
 #include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
 #endif
 
-#endif // _CXX14_SHARED_PTR_ATOMIC_H
+#endif // CXX14_SHARED_PTR_ATOMIC_H
 

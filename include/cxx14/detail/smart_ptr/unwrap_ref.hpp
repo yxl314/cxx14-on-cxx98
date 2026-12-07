@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP
-#define _CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP 1
+#ifndef CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP
+#define CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP 1
 
 // ===========================================================================
 // cxx14/detail/smart_ptr/unwrap_ref.hpp —— 智能指针工厂的 reference_wrapper 解包
@@ -106,4 +106,4 @@ struct _Unwrap_ref<reference_wrapper<_Tp> >
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP
+#endif // CXX14_DETAIL_SMART_PTR_UNWRAP_REF_HPP

@@ -1,5 +1,5 @@
-#ifndef _CXX14_ALGORITHM_NUMERIC_HPP
-#define _CXX14_ALGORITHM_NUMERIC_HPP 1
+#ifndef CXX14_ALGORITHM_NUMERIC_HPP
+#define CXX14_ALGORITHM_NUMERIC_HPP 1
 
 // ===========================================================================
 // cxx14/algorithm/numeric.hpp —— <numeric> 公开面（GCC 6.4 bits/stl_numeric.h 改造）
@@ -155,4 +155,4 @@ iota(_ForwardIterator __first, _ForwardIterator __last, _Tp __value)
 
 } // namespace cxx14
 
-#endif // _CXX14_ALGORITHM_NUMERIC_HPP
+#endif // CXX14_ALGORITHM_NUMERIC_HPP

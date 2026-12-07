@@ -19,7 +19,7 @@
 //   弱符号定义（`ct::` 分别是 cxx14/std）→ ODR 违规，链接器只保留其中一份
 //   （实测默认保留 cxx14 侧）→ oracle 长期处于“假差分”状态（std 侧根本没执行
 //   自己的 body）。因此所有用例函数必须是 **`static inline`**（每 TU 内部链接、
-//   各用本体）。详见 reports/bitset-oracle-widestream-triage.md。
+//   各用本体）。详见 git 历史归档（bitset-oracle-widestream-triage.md）。
 //
 // 【已知环境缺陷对用例的影响（stream_in_wide）】
 //   libstdc++ 的 `std::bitset<N>::operator>>` 对宽字符流使用

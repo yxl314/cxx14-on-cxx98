@@ -13,7 +13,7 @@
 //   * 空 shared_ptr<void>、reset、swap 合法。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_bug_void_raw_test.cpp -o /tmp/t
+//           -I include tests/unit/smart_ptr/shared_ptr_bug_void_raw_test.cpp -o /tmp/t
 // ===========================================================================
 
 #include <gtest/gtest.h>

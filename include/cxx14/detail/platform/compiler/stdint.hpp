@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_BITSET_STDINT_HPP
-#define _CXX14_DETAIL_BITSET_STDINT_HPP 1
+#ifndef CXX14_DETAIL_BITSET_STDINT_HPP
+#define CXX14_DETAIL_BITSET_STDINT_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail，不新增公开头）
@@ -150,4 +150,4 @@ typedef ::uintmax_t uintmax_t;
 
 #endif // 编译器内建定宽类型宏
 
-#endif // _CXX14_DETAIL_BITSET_STDINT_HPP
+#endif // CXX14_DETAIL_BITSET_STDINT_HPP

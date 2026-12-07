@@ -24,7 +24,7 @@
 //   * make_unique 元素构造抛出 → new 表达式回收内存、已构造元素被析构。
 //
 // 编译（C++98，三端 0 警告）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I src/include <本文件>
+//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I include <本文件>
 // ===========================================================================
 
 #include <gtest/gtest.h>

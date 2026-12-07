@@ -24,8 +24,8 @@
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头与内建；业务头/select/ 不得模仿。
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP
+#define CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP 1
 
 #include <time.h>		// ::time（C 标准头；不引入 POSIX/Windows 头）
 
@@ -99,4 +99,4 @@ clock::now_wall_ns ()
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_SINGLE_CLOCK_HPP

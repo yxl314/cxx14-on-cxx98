@@ -19,8 +19,8 @@
 // C++17 移除项（negators / pointer_to_* / mem_fun* / binders / unary_function /
 // binary_function）不实现（任务口径：C++14 分支保留的才移植）。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP
-#define _CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP 1
+#ifndef CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP
+#define CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP 1
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/container/container.hpp>
@@ -178,4 +178,4 @@ struct less<void>
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP
+#endif // CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP

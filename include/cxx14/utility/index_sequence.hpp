@@ -1,5 +1,5 @@
-#ifndef _CXX14_UTILITY_INDEX_SEQUENCE_HPP
-#define _CXX14_UTILITY_INDEX_SEQUENCE_HPP 1
+#ifndef CXX14_UTILITY_INDEX_SEQUENCE_HPP
+#define CXX14_UTILITY_INDEX_SEQUENCE_HPP 1
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <utility> 的 C++14 分支
@@ -58,7 +58,7 @@
 //     _Seq_check 的未定义特化等价于 GCC 的 static_assert(_Num >= 0)。
 //   - `static constexpr size_t size()` -> `static const std::size_t size`；
 //   - index_sequence_for 的变参类型包 -> 单类型表形参（C++98 无变参模板）。
-// 修复（reports/utility.md）：
+// 修复（git 历史归档（utility.md））：
 //   - BUG-UTILITY-005：make_integer_sequence/make_index_sequence 大 N 模板深度
 //     硬错（clang-18 N=1024 ICE）—— 改惰性区间编码，N=16384 默认深度可用。
 //   - BUG-UTILITY-008：_Num 形参类型从 size_t 恢复为 _Tp，拒绝 std 拒绝的
@@ -215,4 +215,4 @@ const typename seq_at<_TL, _I>::value_type seq_at<_TL, _I>::value;
 
 } // namespace cxx14
 
-#endif // _CXX14_UTILITY_INDEX_SEQUENCE_HPP
+#endif // CXX14_UTILITY_INDEX_SEQUENCE_HPP

@@ -1,7 +1,7 @@
 # MSVC 19.51（VS2022）编译 + 运行矩阵
 
 本目录是后端构建/测试组的 MSVC 矩阵工具：在 Linux 侧一条命令，把当前工作树的
-`src/include`、`src/libs.cpp`、`tests/*.cpp`（以及测试专用的
+`include/`、`src/libs.cpp`、`tests/*.cpp`（以及测试专用的
 `tests/msvc/` 兼容层）同步到 Windows 11 主机，用 VS2022 的 MSVC 19.51 分别
 以 **x64 / x86** 编译 `libs.cpp + 每个测试`，链接成 exe 并运行，最后把结果拉回
 Linux 汇总。
@@ -15,7 +15,7 @@ Linux 汇总。
 `public_matrix_pass`，不得写成 POSIX/公开矩阵通过**（逐项差异见
 `tests/msvc/README.md`）。
 
-当前基线结果**不要引用** [history.md](../../docs/evidence/msvc_historical_snapshots/history.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
+当前基线结果**不要引用** `history.md`（历史快照，已归档删除，`git log` 可追溯）的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
 本矩阵当前 staged **86 个公开 C++98 运行时用例 × x64/x86**（native 76 + win32-emulation 10；7 个
 `*_cxx14_diff` 差分用例不进本矩阵），当前结果以 `tools/msvc/run_matrix.sh --strict` 新跑为准；
 `CANONICAL_TESTS=86` 与当前 staged 数一致（emulation 的 PASS 单列、不计入 `public_matrix_pass`）。

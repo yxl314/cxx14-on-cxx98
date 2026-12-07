@@ -13,7 +13,7 @@
 // 左值实参按非 const 左值传递（右值/const 仍走 const _A& 重载）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I src/include tests/unit/smart_ptr/shared_ptr_bug_ref_deleter_test.cpp -o
+//           -I include tests/unit/smart_ptr/shared_ptr_bug_ref_deleter_test.cpp -o
 //           /tmp/t
 // ===========================================================================
 

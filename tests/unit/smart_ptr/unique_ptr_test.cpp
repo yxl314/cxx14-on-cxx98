@@ -27,7 +27,7 @@
 //
 // 编译运行（零告警、退出码 0 为通过）：
 //   g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//       -I src/include tests/unit/smart_ptr/unique_ptr_test.cpp -o /tmp/upt && /tmp/upt
+//       -I include tests/unit/smart_ptr/unique_ptr_test.cpp -o /tmp/upt && /tmp/upt
 // ===========================================================================
 
 #include <gtest/gtest.h>

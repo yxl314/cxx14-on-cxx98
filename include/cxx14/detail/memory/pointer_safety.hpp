@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP
-#define _CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP
+#define CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/pointer_safety.hpp —— [util.dynamic.safety]（公共
@@ -101,4 +101,4 @@ get_pointer_safety()
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP
+#endif // CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP

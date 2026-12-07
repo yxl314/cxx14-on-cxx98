@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP
-#define _CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP
+#define CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/select/exception_ops.hpp —— exception_ptr_ops<id>
@@ -143,4 +143,4 @@ struct exception_ptr_ops<id_single> : exception_ptr_ops_abi_forward
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP
+#endif // CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP

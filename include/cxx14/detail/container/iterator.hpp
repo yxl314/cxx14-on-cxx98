@@ -1,5 +1,5 @@
-#ifndef _CXX14_CONTAINER_ITERATOR_HPP
-#define _CXX14_CONTAINER_ITERATOR_HPP 1
+#ifndef CXX14_CONTAINER_ITERATOR_HPP
+#define CXX14_CONTAINER_ITERATOR_HPP 1
 
 // -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
@@ -45,4 +45,4 @@
 // ===========================================================================
 #include <cxx14/iterator/iterator.hpp>
 
-#endif // _CXX14_CONTAINER_ITERATOR_HPP
+#endif // CXX14_CONTAINER_ITERATOR_HPP

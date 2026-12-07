@@ -91,8 +91,8 @@
 // 业务头/select/ 不得模仿。
 // ===========================================================================
 
-#ifndef _CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP
+#define CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP 1
 
 // 本头只允许在 Windows（非 Cygwin）上编译：Cygwin 有 pthread，走 pthread 后端；
 // 其它平台没有 Win32 API 可调。由 gthread.hpp 的分派保证不误包含。
@@ -957,4 +957,4 @@ __gthread_rwlock_timedwrlock (__gthread_rwlock_t *__rwlock,
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP

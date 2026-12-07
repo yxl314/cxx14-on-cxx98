@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/diagnostics.hpp —— 诊断 pragma 封装（P6b 新增）
@@ -34,4 +34,4 @@
 # define CXX14_DETAIL_DIAG_IGNORE_VARIADIC
 #endif
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP

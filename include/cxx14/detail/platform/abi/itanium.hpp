@@ -54,8 +54,8 @@
 // 该头是 detail 内部实现，不承诺兼容；只允许库头包含（check_layout L5）。
 // ===========================================================================
 
-#ifndef _CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP
-#define _CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP
+#define CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP 1
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在 ABI 布局
 // 声明（位宽 typedef、__extension__ long long）上的诊断噪音。
@@ -702,4 +702,4 @@ exception_ptr_abi_type(const void *__storage) throw()
 
 #endif // CXX14_HAS_ITANIUM_EH
 
-#endif // _CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP
+#endif // CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP

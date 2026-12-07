@@ -39,8 +39,8 @@
 // initializer_list 与 C++17 node handle/merge 等跳过），见
 // docs/cxx14差分-02-STL.md。multimap 没有 operator[]/at（标准规定）。
 // ===========================================================================
-#ifndef _CXX14_CONTAINER_MULTIMAP_HPP
-#define _CXX14_CONTAINER_MULTIMAP_HPP 1
+#ifndef CXX14_CONTAINER_MULTIMAP_HPP
+#define CXX14_CONTAINER_MULTIMAP_HPP 1
 
 #include <cstddef>
 
@@ -810,4 +810,4 @@ template<typename _Key, typename _Tp,
 
 } // namespace cxx14
 
-#endif // _CXX14_CONTAINER_MULTIMAP_HPP
+#endif // CXX14_CONTAINER_MULTIMAP_HPP

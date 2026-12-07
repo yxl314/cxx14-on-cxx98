@@ -1,6 +1,10 @@
 // cxx14::smart_ptr 版本标识。库本体是 header-only，这个 TU 只提供一个常量，
 // 让下游可以确认链接到的实现版本。
-#include <cxx14/cxx14.hpp>
+//
+// 版本串的唯一事实源是 include/cxx14/version.hpp 的 CXX14_VERSION_STRING；
+// 这里只做字面量拼接（编译期完成，无运行期分配、不引入 C++98 之外特性），
+// 保证「包版本 / 编译期版本宏 / 运行期函数」三者永不漂移。
+#include <cxx14/version.hpp>
 
 namespace cxx14
 {
@@ -8,7 +12,8 @@ namespace cxx14
 const char *
 smart_ptr_module_version()
 {
-  return "cxx14::smart_ptr 1.0.0 (pure C++98, ported from GCC 6.4 libstdc++)";
+  return "cxx14::smart_ptr " CXX14_VERSION_STRING
+         " (pure C++98, ported from GCC 6.4 libstdc++)";
 }
 
 } // namespace cxx14

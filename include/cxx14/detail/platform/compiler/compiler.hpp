@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP
-#define _CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/compiler/compiler.hpp —— 编译器设施统一封装（P4a 总入口）
@@ -53,4 +53,4 @@
 #include <cxx14/detail/platform/compiler/attributes.hpp>
 #include <cxx14/detail/platform/compiler/builtins.hpp>
 
-#endif // _CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_COMPILER_HPP

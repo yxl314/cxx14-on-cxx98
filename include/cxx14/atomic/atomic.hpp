@@ -1683,7 +1683,13 @@ using namespace detail::atomic_builtin_shim;
       // Factored out to facilitate explicit specialization.
       // cxx14 适配：静态断言"指针算术需要完整对象类型"（std 同样 ill-formed；
       // C++98 无 static_assert，用含 static_check 的编译期断言，负向用例依赖）。
-      constexpr ptrdiff_t
+      // C++11 兼容（消费者修复）：C++11 的 constexpr 函数体只允许单条 return
+      // 语句，函数体内的 enum 声明是 C++14 才放宽的扩展（clang++ -std=c++11
+      // -pedantic -Werror 报 "type definition in a constexpr function is a
+      // C++14 extension"）。本函数只在运行期上下文被调用（fetch_add/sub 实参），
+      // 不参与常量表达式，去掉 constexpr 后语义/布局/诊断面不变；C++98 档原本
+      // 就把 constexpr 宏化成 inline（类内定义仍隐式 inline）。
+      ptrdiff_t
       _M_type_size(ptrdiff_t __d) const
       {
 	enum

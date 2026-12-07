@@ -15,5 +15,5 @@
 #     而非漏测；测试 TU 已实际 include 聚合头并实例化全部公开接口。
 # 实现层证据（不进本门禁分母，报告 §4 另给两套数字）：
 #   detail/memory/** 与 detail/container/{allocator,memory}.hpp 的实测
-#   line/branch 数字、未覆盖项与原因见 reports/test-rewrite-memory.md。
+#   line/branch 数字、未覆盖项与原因见 `test-rewrite-memory.md`（git 历史归档）。
 module-zero-executable-lines: 公开头仅 include/using 转发，实现实体在 detail/（0 可执行行）

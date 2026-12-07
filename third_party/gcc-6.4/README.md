@@ -6,8 +6,10 @@
 - 来源：GCC 6.4.0 发行版（release 6.4.0，2017-07-04），取自
   `aarch64-linux-gnu` 交叉工具链的 libstdc++ 安装树（`include/c++/6.4.0`）
   及 libstdc++-v3 的源码与测试集。
-- 状态：**只读 vendor 快照**。除 `testsuite/compat/`（本项目的测试设施垫片，
-  见 `docs/移植说明.md`「third_party 兼容垫片」一节）外不得修改；库的编译与
+- 状态：**只读 vendor 快照**。除 `testsuite/compat/`（本项目的测试设施垫片：
+  `bits/functexcept.h`、`ext/alloc_traits.h`，仅在 `tools/run_gcc_tests.py` 的
+  `-I` 路径注入）外不得修改；历史说明（移植说明/兼容垫片登记）已随文档精简
+  归档删除，可用 `git log -- docs/移植说明.md` 追溯。库的编译与
   公开 include 路径（`include/cxx14/`）不包含、不依赖本目录，本目录只被
   移植对照与测试工具读取。
 
@@ -39,6 +41,7 @@
 
 ## 维护约定
 
-- 本树只读；升级 vendored 版本需另开任务，并同步更新本 README、`LICENSE` 与
-  `docs/移植说明.md` 中的版本引用。
+- 本树只读；升级 vendored 版本需另开任务，并同步更新本 README、`LICENSE`
+  与 `third_party/README.md` 资产清单中的版本引用（历史移植说明已归档删除，
+  `git log -- docs/移植说明.md` 可追溯）。
 - 不要在本目录下新增构建脚本，也不要把 `include/` 加入编译 include 路径。

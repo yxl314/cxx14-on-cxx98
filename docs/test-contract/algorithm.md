@@ -240,7 +240,7 @@
 
 ## 7. 已知差异 / 新发现缺陷
 
-1. **BUG-ALGORITHM-001（本任务新发现，未修复，未加入红色编译用例）**：cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族；期望 C++14 契约接受任意概念满足的迭代器。登记：`reports/test-found-bugs.md`，探针 `probe/algorithm/t01_host_std_iterator_interop.cpp`。本模块测试用自有 `tagged_iterator` 夹具（`oracle/algorithm_util.hpp`）避开该缺陷，避免把缺陷当契约。
+1. **BUG-ALGORITHM-001（本任务新发现，未修复，未加入红色编译用例）**：cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族；期望 C++14 契约接受任意概念满足的迭代器。登记：`test-found-bugs.md`（git 历史归档），探针 `probe/algorithm/t01_host_std_iterator_interop.cpp`。本模块测试用自有 `tagged_iterator` 夹具（`oracle/algorithm_util.hpp`）避开该缺陷，避免把缺陷当契约。
 2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`minmax(2 值)` 按值返回 `pair<T,T>`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。
 3. **BUG-ALGO-001..009**（历史缺陷）已由基线修复提交 `51093c6` 修复；本模块回归覆盖见 `sort_heap_test.cpp`（复杂度/等价性）、`modify_test.cpp`（stable_partition 单元素）、`search_test.cpp`（find_end 谓词版）。
 

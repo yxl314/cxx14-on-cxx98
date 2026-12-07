@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP
-#define _CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP
+#define CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/select/backend.hpp —— platform_backend<id> 后端类型选择
@@ -135,4 +135,4 @@ struct platform_os_tag
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP
+#endif // CXX14_DETAIL_PLATFORM_SELECT_BACKEND_HPP

@@ -327,9 +327,9 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 
 - 全设备有效矩阵 **96/96 PASS**（每组 86/86），Win11 MSVC 独立 2 组 **172/172**；
 - CMake 最低版本 **2.8.12**；旧 CMake 使用 `mkdir build && cd build && cmake ..`；
-- 公开 CTest 测试源 **275** 个（`LABELS=cxx14_public`，覆盖 17 个模块 + 伞头），Phase 2 集成测试 **11** 个
-  （`LABELS=cxx14_integration`），默认合计 **286** 个；`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra 单列 **45** 个、
-  legacy 语料 **22** 个，合计 **310** 个（g++ 15.2 / CMake 3.28 实测；其它工具链以本机 configure / `ctest -N` 输出为准）；
+- 公开 CTest 测试源 **279** 个（`LABELS=cxx14_public`，覆盖 17 个模块 + 伞头），Phase 2 集成测试 **11** 个
+  （`LABELS=cxx14_integration`），默认合计 **290** 个；`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra 单列 **45** 个、
+  legacy 语料 **22** 个，合计 **357** 个（g++ 15.2 / CMake 3.28 实测；其它工具链以本机 configure / `ctest -N` 输出为准）；
 - `test_scope_matrix`、`check_test_includes`、`check_layout` 等静态门禁 PASS；
 - POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 Windows 专属 `api_guard` 规则在 POSIX
   上“未覆盖”；Windows 真机同一规则集 PASS、违规 0、未覆盖 0。
@@ -339,12 +339,12 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 | 项目 | 命令 | 结果/口径 |
 |---|---|---|
 | 全量构建 | `mkdir build && cd build && cmake .. && cmake --build . -j` | 0 error；CMake 2.8.12+ 可用 |
-| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 275 个公开测试（实际以 configure / `ctest -N` 输出为准） |
-| infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 37 个 infra 用例（默认不注册） |
+| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 279 个公开测试（实际以 configure / `ctest -N` 输出为准） |
+| infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 45 个 infra 用例（默认不注册） |
 | 负向测试 | `python3 tools/run_negative_tests.py --repo . --cxx g++` | 238/238 必须编译失败 |
 | 布局 | `python3 tools/check_layout.py --repo .` | 0 违规 |
 | 测试 include | `python3 tools/check_test_includes.py --repo .` | 671 条 include，0 条 detail/细头 |
-| 测试范围 | `python3 tools/test_scope_matrix.py --repo . --gate` | 275 个公开源→17 模块，PASS |
+| 测试范围 | `python3 tools/test_scope_matrix.py --repo . --gate` | 279 个公开源→17 模块，PASS |
 | 标准库依赖 | `python3 tools/probe_std_deps.py --repo . --cxx g++ --link-check --hostile --gate` | A 类真实违规 0；S10/S11b 环境未验证按 FAIL 记录，属于诊断项，不纳入静态 PASS 判定 |
 | 模块面 | `python3 tools/probe/probe_modules.py --repo .` | 17 个模块聚合头单头可用 |
 | el6 兼容门禁 | `python3 tools/el6_ci.py --repo . --cxx g++` | 门禁脚本入口；历史结果仅作追溯（最终矩阵 CentOS6 16/16 PASS，见最终矩阵报告） |
@@ -355,13 +355,13 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 `tests/integration/<模块>/*_test.cpp` 为集成测试（`composite/` 复合场景、
 `composite/cross/` 为多 TU/编译门禁对抗探针）；`tests/negative/` 为「必须编译失败」
 负向用例；`tests/gcc/fail_lib_repros/`、`tests/win32/`、`tests/msvc/` 为单独资产。
-默认 CTest 注册公开模块测试 **275** 个（`cxx14_public`）+ Phase 2 集成测试 **11** 个（`cxx14_integration`），
-合计 **286** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **45** 个、legacy 语料 **22** 个，合计 **353**）。
+默认 CTest 注册公开模块测试 **279** 个（`cxx14_public`）+ Phase 2 集成测试 **11** 个（`cxx14_integration`），
+合计 **290** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **45** 个、legacy 语料 **22** 个，合计 **357**）。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party/googletest`，无外部依赖。
 
 ## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）
 
 | 符号 | 位置 | 状态 | 说明 |
 |---|---|---|---|
-| `CXX14_PLATFORM_THREAD_ACTIVE_P`（`namespace cxx14` 版） | `include/cxx14/detail/platform/support/ext_shim.hpp` | **保留（有调用点，不可删）** | 第三轮 Wave-3 复核更正：本定义**被** `smart_ptr/shared_ptr_atomic.hpp` 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS` 分支，非限定名查找绑定本定义）调用 → 返回 1 表示「本实现用自旋锁串行化、非 lock-free」；删除会破坏公开 API。与之并存的 `detail/platform/os/{posix,win32,single}/gthread.hpp`（`namespace cxx14::detail::concurrency`）同名静态函数才供 gthread 原语使用。仅加注释标注，不删除、不改变行为；登记见 `reports/r3-fix-c.md` §legacy 更正 |
+| `CXX14_PLATFORM_THREAD_ACTIVE_P`（`namespace cxx14` 版） | `include/cxx14/detail/platform/support/ext_shim.hpp` | **保留（有调用点，不可删）** | 第三轮 Wave-3 复核更正：本定义**被** `smart_ptr/shared_ptr_atomic.hpp` 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS` 分支，非限定名查找绑定本定义）调用 → 返回 1 表示「本实现用自旋锁串行化、非 lock-free」；删除会破坏公开 API。与之并存的 `detail/platform/os/{posix,win32,single}/gthread.hpp`（`namespace cxx14::detail::concurrency`）同名静态函数才供 gthread 原语使用。仅加注释标注，不删除、不改变行为；登记见 `r3-fix-c.md`（git 历史归档）§legacy 更正 |
 

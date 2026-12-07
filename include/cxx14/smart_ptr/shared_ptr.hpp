@@ -64,8 +64,8 @@
  *  Do not attempt to use it directly. @headername{memory}
  */
 
-#ifndef _CXX14_SHARED_PTR_H
-#define _CXX14_SHARED_PTR_H 1
+#ifndef CXX14_SHARED_PTR_H
+#define CXX14_SHARED_PTR_H 1
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
 # define CXX14_EXT_SHIM_OWNS_SHARED 1
@@ -920,5 +920,5 @@ template<typename _Tp1, typename = _Convertible<_Tp1*>>
 #undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_7
 #undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_8
 
-#endif // _CXX14_SHARED_PTR_H
+#endif // CXX14_SHARED_PTR_H
 

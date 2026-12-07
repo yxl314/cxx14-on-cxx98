@@ -10,8 +10,8 @@
 //   * std::result_of 的 C++11 实现（decltype）-> TR1 口径的 weak result type
 //     （函数对象需提供 result_type 成员；函数/成员函数指针由类型本身推导）。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_RESULT_OF_HPP
-#define _CXX14_FUNCTIONAL_RESULT_OF_HPP 1
+#ifndef CXX14_FUNCTIONAL_RESULT_OF_HPP
+#define CXX14_FUNCTIONAL_RESULT_OF_HPP 1
 
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -923,4 +923,4 @@ struct result_of<_F(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_RESULT_OF_HPP
+#endif // CXX14_FUNCTIONAL_RESULT_OF_HPP

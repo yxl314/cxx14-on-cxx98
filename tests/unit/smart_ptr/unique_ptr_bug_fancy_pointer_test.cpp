@@ -24,7 +24,7 @@
 //     pointer_type[_array].cc 适配）：typedef 与默认可析构性。
 //
 // 编译（C++98，三端 0 警告）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I src/include <本文件>
+//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I include <本文件>
 // ===========================================================================
 
 #include <gtest/gtest.h>

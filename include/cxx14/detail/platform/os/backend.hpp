@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP
-#define _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP
+#define CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/os/backend.hpp —— 当前 OS 后端的统一 glue（P5）
@@ -128,4 +128,4 @@ enum
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP
+#endif // CXX14_DETAIL_PLATFORM_OS_BACKEND_HPP

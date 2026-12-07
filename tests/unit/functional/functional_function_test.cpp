@@ -7,7 +7,7 @@
 //           [func.wrap.func.nullptr]；C++14 兼容说明的 functional 分类。
 // 黑盒：只 include 模块聚合头；辅助类型在 oracle/functional_test_util.hpp。
 //
-// 覆盖的已知逃逸点（reports/functional.md 13 条中与 function 相关的）：
+// 覆盖的已知逃逸点（git 历史归档（functional.md） 13 条中与 function 相关的）：
 //   * BUG-FUNCTIONAL-001：function<void(...)> 接受返回非 void 的可调用体；
 //   * BUG-FUNCTIONAL-002：成员指针 / reference_wrapper 构造 function；
 //   * BUG-FUNCTIONAL-003：空 function 调用抛 bad_function_call（不 SEGV）；
@@ -317,7 +317,7 @@ TEST(FunctionalFunction, ConstructorSfinaeConstraint)
   EXPECT_TRUE(static_cast<bool>((
       cxx14::is_constructible<cxx14::function<int(int)>, int (*)(int)>::value)));
 
-  // 已知缺陷（reports/test-found-bugs.md TB-FUNCTIONAL-01）：不可调用体与
+  // 已知缺陷（git 历史归档（test-found-bugs.md） TB-FUNCTIONAL-01）：不可调用体与
   // 返回类型不兼容的函数指针当前被接受（应 false）——两条断言保持红色，
   // 待库补 Lvalue-Callable SFINAE 约束后转绿。
   EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(int)>,
@@ -325,7 +325,7 @@ TEST(FunctionalFunction, ConstructorSfinaeConstraint)
   /* 老 GCC（4.4.7）缺陷：is_constructible 链路对 void 返回的可调用体做
    * SFINAE 时会把 `_Lvalue_conv_probe` 的探测体实例化并报 "invalid use of void
    * expression"（编译器 bug，非库语义问题；GCC 5+/clang 正常）。该断言在
-   * g++4.4 上退化为环境限制，登记于 reports/fix-old-gcc-tests.md。 */
+   * g++4.4 上退化为环境限制，登记于 git 历史归档（fix-old-gcc-tests.md）。 */
 #if !defined(__GNUC__) || defined(__clang__) || (__GNUC__ >= 5)
   EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(int)>,
                                         void (*)(int)>::value));

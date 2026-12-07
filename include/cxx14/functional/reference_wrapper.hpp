@@ -15,8 +15,8 @@
 // construct 后为 const 引用），额外提供 const _Tp& 构造（内部 const_cast，
 // 与合并前 ext_shim 版语义一致）。
 // ===========================================================================
-#ifndef _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
-#define _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
+#ifndef CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
+#define CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
 
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -341,4 +341,4 @@ cref(reference_wrapper<_Tp> __t)
 
 } // namespace cxx14
 
-#endif // _CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
+#endif // CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP

@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP
-#define _CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP
+#define CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/uses_allocator.hpp —— uses_allocator / allocator_arg
@@ -142,4 +142,4 @@ using detail::memory::uses_allocator;
 
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP
+#endif // CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP

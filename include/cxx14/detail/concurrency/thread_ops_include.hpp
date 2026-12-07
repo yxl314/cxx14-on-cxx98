@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_CONCURRENCY_THREAD_OPS_INCLUDE_HPP
-#define _CXX14_DETAIL_CONCURRENCY_THREAD_OPS_INCLUDE_HPP 1
+#ifndef CXX14_DETAIL_CONCURRENCY_THREAD_OPS_INCLUDE_HPP
+#define CXX14_DETAIL_CONCURRENCY_THREAD_OPS_INCLUDE_HPP 1
 
 // 无主 detail 收口（first batch）：concurrency 模块私有转发头。
 // thread.hpp 需要 platform::thread_ops 的原生线程操作；thread_ops.hpp 依赖

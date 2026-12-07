@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP
-#define _CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP 1
+#ifndef CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP
+#define CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP 1
 
 // ===========================================================================
 // cxx14/detail/memory/traits_probe.hpp —— memory traits 的 C++98 探测原语
@@ -131,4 +131,4 @@ struct __has_is_always_equal
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP
+#endif // CXX14_DETAIL_MEMORY_TRAITS_PROBE_HPP

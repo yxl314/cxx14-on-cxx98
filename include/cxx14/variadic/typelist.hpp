@@ -1,5 +1,5 @@
-#ifndef _CXX14_VARIADIC_TYPELIST_HPP
-#define _CXX14_VARIADIC_TYPELIST_HPP 1
+#ifndef CXX14_VARIADIC_TYPELIST_HPP
+#define CXX14_VARIADIC_TYPELIST_HPP 1
 
 /** @file cxx14/variadic/typelist.hpp
     @brief 类型表（typelist）：C++98 版的“类型序列”容器与算法。
@@ -393,4 +393,4 @@ struct reverse
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_VARIADIC_TYPELIST_HPP
+#endif // CXX14_VARIADIC_TYPELIST_HPP

@@ -15,7 +15,7 @@
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
 | 测试目录 | `tests/unit/functional/`（**19** 个 `*_test.cpp`（122 TEST；v8 第四轮 A 类修复 + 覆盖率补测后实测） + `oracle/` 用例表/参考侧/共享辅助）、`tests/negative/functional/`（13 个编译失败用例） |
 | 负责任务 | task-47（分支 `feat/test-functional`，基线 `feat/test-rewrite@0a7aa52` + `43b30aa` 的 `mem_fn.hpp` R2 修复同步） |
-| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**19 个测试 TU / 122 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118；覆盖率补测 TU `bind_tag_arity_test.cpp`(4) 使 TU 18→19、TEST 118→122）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
+| 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**19 个测试 TU / 122 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118；覆盖率补测 TU `bind_tag_arity_test.cpp`(4) 使 TU 18→19、TEST 118→122）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`r3-verify-a004-residual.md`（git 历史归档）） |
 
 ## 1. 接口契约表
 
@@ -36,7 +36,7 @@
 | 10 | `invoke(pm, reference_wrapper<T>)` | A | [func.invoke] p1(3) | `pm.get()` 解引用后 INVOKE；含临时 wrapper 对象 | BUG-FUNCTIONAL-005 | 传播 | O(1) | `TEST(FunctionalInvoke, MemberFunctionObjectForms)`（临时 ref 行） | `[x]` |
 | 11 | `invoke(pm, shared_ptr/unique_ptr)` | B | [func.invoke] p1(3)（智能指针按解引用回退） | 对智能指针对象按解引用 INVOKE | COMPOSITE-002；B 类：C++98 无 `unique_ptr` 标准语义，用本库 smart_ptr 等价类型 | 传播 | O(1) | `TEST(FunctionalInvoke, SmartPointerObjects)`；`functional_bugfix_regression_test.cpp:TEST(...SmartPointerInvoke)` | `[x]` |
 | 12 | `invoke(pmf_vararg, obj, args...)` 变参成员函数 | A | [func.invoke] + 变参成员函数类型 | `(obj.*pmf)(args...)` 变参转发 | BUG-FUNCTIONAL-007；0~8 元定长转发 | 传播 | O(1) | `TEST(FunctionalInvoke, VarargAndArity8MemberFunctions)` | `[x]` |
-| 13 | `invoke(临时/const 可调用体, ...)` | B | [func.invoke] | 临时可调用体经 `const _Fn&` 重载族可调用（R2 修复） | 调用实参仍须左值（§7-4）；无 `result_type` 的**类函数对象**不能作为 `cxx14::invoke` 目标（弱结果类型仅覆盖函数/成员函数指针，见 `invoke.hpp` 头注释与 `reports/r3-d-functional-tuple-variadic-move.md` B-D-04） | 传播 | O(1) | `functional_coverage_instantiations_test.cpp`（R2/EH 用例） | `[x]` |
+| 13 | `invoke(临时/const 可调用体, ...)` | B | [func.invoke] | 临时可调用体经 `const _Fn&` 重载族可调用（R2 修复） | 调用实参仍须左值（§7-4）；无 `result_type` 的**类函数对象**不能作为 `cxx14::invoke` 目标（弱结果类型仅覆盖函数/成员函数指针，见 `invoke.hpp` 头注释与 `r3-d-functional-tuple-variadic-move.md`（git 历史归档）B-D-04） | 传播 | O(1) | `functional_coverage_instantiations_test.cpp`（R2/EH 用例） | `[x]` |
 | 14 | `cxx14::detail::functional::__invoke`（公开别名） | C | [func.invoke]（GCC 内部 `__invoke`） | 本移植不对外暴露 `cxx14::__invoke`（仅 `detail::functional::__invoke` 内部实现） | C 类：GCC 6.4 的 `std::__invoke` 是**私有内部名**，公开面只提供 `invoke`；负向用例证明公开名不存在 | — | — | `tests/negative/functional/neg_functional_invoke_public_alias_absent.cpp` | `[x]` |
 | 15 | `cxx14::reference_wrapper<T>` 构造/拷贝/赋值/`get()`/`operator T&`/`type` | A | [refwrap] | 引用语义：包装后操作即原对象操作；`get()` 返回 `T&` | 构造要求左值；重载 `operator&` 类型由 addressof 保护 | 不抛 | O(1) | `functional_reference_wrapper_test.cpp:TEST(FunctionalReferenceWrapper, ReferenceSemantics)` | `[x]` |
 | 16 | `cxx14::ref` / `cxx14::cref` | A | [refwrap] p3-4 / [depr.function.objects] | `ref(t)` → `reference_wrapper<T>`；`cref(t)` → `reference_wrapper<const T>`；wrapper 实参去重 | `ref(42)` 拒绝右值（负向用例） | 不抛 | O(1) | `TEST(FunctionalReferenceWrapper, RefCref)`；neg `neg_functional_ref_rvalue.cpp` | `[x]` |
@@ -60,7 +60,7 @@
 | 34 | `function()` 默认构造 | A | [func.wrap.func.con] p1 | 空 function：`!f`、`target_type()==typeid(void)`、调用抛 `bad_function_call` | — | — | 不抛 | 同上 `TEST(...EmptyState)` | `[x]` |
 | 35 | `function(const function&)` 拷贝构造 / `operator=(const function&)` 拷贝赋值 | A | [func.wrap.func.con] p4-6/[mod] | 深拷贝目标；空拷贝空；赋值强异常安全（swap 临时） | 拷贝目标抛异常时源不变（强保证） | 拷贝目标异常传播 | O(sizeof target) | `TEST(...CopySemantics)`/`Assignment`/`AssignmentStrongGuarantee` | `[x]` |
 | 36 | `function(const tag<function>&)` 移动构造（C++98 载体） | B | C++14 移动构造（[func.wrap.func.con] p3）的 C++98 替代 | `cxx14::move(f)` 转移存储；移动后源为空 | B 类：C++14 标准只要求 moved-from 有效但未指定；本库契约明确**源变空**（tag 载体语义，测试断言源空） | 不抛 | O(sizeof target) | `TEST(...TagMoveSemantics)` | `[x]` |
-| 37 | `function(const _Functor&)` 模板构造 | B | [func.wrap.func.con] p2 | 保存可调用体副本；空函数指针/空成员指针 → 空 function（BUG-FUNCTIONAL-003）；**函数左值按 std 语义 decay 为函数指针**（A-R4-FUNCTIONAL-001 修复，支持 int→void 丢弃/int→long 转换） | B 类：Lvalue-Callable 约束已用 `__is_lvalue_callable` SFINAE 表达（TB-FUNCTIONAL-01 已修 `a0b226c`，`is_constructible` 非成员矩阵与 std 一致）；空指针判空门禁已实现；成员指针无对象形态残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（残余 cv/实参类型近似 P3 见 `reports/r3-verify-a004-a005-a007.md`） | 拷贝可调用体异常传播 | O(sizeof target) | `TEST(...ConstructFromFunctorAndCall)`/`NullFunctionPointerGivesEmpty`；`TEST(...ConstructorSfinaeConstraint)`（绿） | `[x]` |
+| 37 | `function(const _Functor&)` 模板构造 | B | [func.wrap.func.con] p2 | 保存可调用体副本；空函数指针/空成员指针 → 空 function（BUG-FUNCTIONAL-003）；**函数左值按 std 语义 decay 为函数指针**（A-R4-FUNCTIONAL-001 修复，支持 int→void 丢弃/int→long 转换） | B 类：Lvalue-Callable 约束已用 `__is_lvalue_callable` SFINAE 表达（TB-FUNCTIONAL-01 已修 `a0b226c`，`is_constructible` 非成员矩阵与 std 一致）；空指针判空门禁已实现；成员指针无对象形态残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（残余 cv/实参类型近似 P3 见 `r3-verify-a004-a005-a007.md`（git 历史归档）） | 拷贝可调用体异常传播 | O(sizeof target) | `TEST(...ConstructFromFunctorAndCall)`/`NullFunctionPointerGivesEmpty`；`TEST(...ConstructorSfinaeConstraint)`（绿） | `[x]` |
 | 38 | `function(_Res (*)())` 函数指针构造（0 元专用）及通用函数指针/成员指针构造 | A | [func.wrap.func.con] p2 | 空指针 → 空 function；非空按 INVOKE 调用；`target_type()` 报告函数指针/成员指针类型 | BUG-FUNCTIONAL-002；成员函数/成员数据指针经 handler 族支持 | 传播 | O(1) | `TEST(...ConstructFromFunctionPointer)`/`ConstructFromMemberPointers` | `[x]` |
 | 39 | `function(reference_wrapper<F>)` 构造 | A | [func.wrap.func.con] p2 / GCC 6.4 handler | 引用语义调用；`target_type()==typeid(reference_wrapper<F>)` | BUG-FUNCTIONAL-002；known B1 semantic（GCC 6.4 行为，oracle 对拍 SAME） | 传播 | O(1) | `TEST(...ConstructFromReferenceWrapper)`/`TargetAndTargetType` | `[x]` |
 | 40 | `function& operator=(const _Functor&)` 模板赋值 | B | [func.wrap.func.mod] | 临时构造 + swap，强异常安全 | 与 #37 同 SFINAE 约束（TB-FUNCTIONAL-01 已修 `a0b226c`；残缺陷交叉引用见 #37） | 拷贝异常传播且原值不变 | O(sizeof target) | `TEST(...Assignment)`/`AssignmentStrongGuarantee` | `[x]` |
@@ -79,9 +79,9 @@
 | 53 | `cxx14::result_of<...>` 公开名（v8.1 起为公开 API） | B | [meta.trans.other] `result_of`（TR1 弱结果类型口径） | **公开 `using detail::functional::result_of` 提升**：`cxx14::result_of<F(Args...)>::type`，与 `functional_contract::result_of` 同一实体；函数/函数指针/成员函数指针由类型推导，PMD 给 `_Res&`，`reference_wrapper<T>` 委托底层 T，无 `result_type` 对象无 `::type`（SFINAE 干净失败） | **B 类边界**：C++98 无 `decltype`（实参类型不参与推导）；**无 `result_of_t` 别名**（C 类：C++98 无 alias template，负向用例固化）；内部契约 `functional_contract::result_of` 保留以兼容既有内部消费方 | — | 编译期 | `result_of_public_test.cpp`（5 TEST：弱结果类型/函数与成员指针/PMD 引用/reference_wrapper/无 result_type 无嵌套 type/与内部契约同型）、neg `neg_functional_result_of_t_absent.cpp` | `[x]` |
 | 54 | `cxx14::not_fn` / `cxx14::default_searcher` 等 C++17 设施 | D | [func.not_fn]/[func.search]（C++17） | C++17 才有的接口，C++14 标准不含 | D 类：不提供（C++14 口径正确）；负向用例证明不存在 | — | — | neg `neg_functional_not_fn_absent.cpp`、`neg_functional_searcher_absent.cpp` | `[x]` |
 | 55 | `function` 的空 function 指针/空成员指针判空门禁 `_M_not_empty_function` | A | [func.wrap.func.con] p2 + GCC 6.4 | 空指针构造得到空 function，调用抛 `bad_function_call` 而非 SEGV（BUG-FUNCTIONAL-003） | 0~8 元 9 个 `_M_init_functor` 均门禁；覆盖矩阵含空指针 9 档 | — | O(1) | `TEST(...NullFunctionPointerGivesEmpty)`；bugfix 回归 `TEST(...EmptyFunctionThrowsBadFunctionCall)` | `[x]` |
-| 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残缺陷（cv/实参类型，A-FUNCTIONAL-W2-002/task-200）由 `r3/fix-functional` `05f428a` 修复，独立复核 PASS（`reports/r3-verify-a004-residual.md`） | — | 编译期 | `TEST(FunctionalFunction, ConstructorSfinaeConstraint)`（绿）+ `function_pmf_sfinae_test.cpp`（**10 TEST**） | `[x]` |
+| 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残缺陷（cv/实参类型，A-FUNCTIONAL-W2-002/task-200）由 `r3/fix-functional` `05f428a` 修复，独立复核 PASS（`r3-verify-a004-residual.md`（git 历史归档）） | — | 编译期 | `TEST(FunctionalFunction, ConstructorSfinaeConstraint)`（绿）+ `function_pmf_sfinae_test.cpp`（**10 TEST**） | `[x]` |
 
-### 1.1 历史逃逸缺陷覆盖矩阵（`reports/functional.md` 12 条 + 复合 1 条）
+### 1.1 历史逃逸缺陷覆盖矩阵（`functional.md`（git 历史归档）12 条 + 复合 1 条）
 
 | 历史缺陷 | 契约行 | 回归测试（显式 TEST） |
 |---|---|---|
@@ -165,7 +165,7 @@ GCC 15 + gcov（lcov 2.0 geninfo 采集，`--filter exception` 自动剔除可�
 | `cxx14/functional/reference_wrapper.hpp` | 34/34 | **34/34 = 100%** | 0/0 | **0/0** | — |
 | `cxx14/functional/result_of.hpp` | 0 执行行 | — | 0 执行行 | — | 纯 trait 特化头：全部为 class template 特化声明，无函数体/执行行（结构性 0 数据，不计分母） |
 | `cxx14/functional/functional.hpp` | 0 执行行 | — | 0 执行行 | — | 伞头：仅 `#include` + using-declaration（结构性 0 数据，按口径排除） |
-| **模块汇总** | **99.78%（1349/1352）** | **100.0%（1316/1316）** | **91.60%（436/476）** | **100.0%（391/391）** | 例外 **39** 条 = 异常/cleanup EH edge **36** + 防御性 `switch default` 3；分布见下。line/branch 为 v6 `-O0` 采集口径；v7 集成树 A-004 修复后以 `reports/r3-coverage-gate-verdict.md` 为准（重登记 39 条后 gate 100%/100%） |
+| **模块汇总** | **99.78%（1349/1352）** | **100.0%（1316/1316）** | **91.60%（436/476）** | **100.0%（391/391）** | 例外 **39** 条 = 异常/cleanup EH edge **36** + 防御性 `switch default` 3；分布见下。line/branch 为 v6 `-O0` 采集口径；v7 集成树 A-004 修复后以 `r3-coverage-gate-verdict.md`（git 历史归档）为准（重登记 39 条后 gate 100%/100%） |
 
 **例外登记分布**：异常边/cleanup landing-pad **36** 条（invoke 24 + mem_fn 7 + function 4 + bind 1）、
 防御性 `switch default` **3** 条（function）。逐条原因见
@@ -221,7 +221,7 @@ int main()
   return r + (F()(1) == 2 ? 0 : 1);
 }
 EOF
-g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti.cpp -o /tmp/f12.o
+g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp -o /tmp/f12.o
 # 结果：rc=0，0 warning/0 error —— _M_manager switch 的 default 兜底在
 # __get_type_info 被条件编译剔除后仍全枚举覆盖（无 -Wswitch），target_type/target
 # 按 CXX14_COMPILER_HAS_RTTI 正确剔除。覆盖 9 档 function 的 clone/destroy/invoke。
@@ -238,7 +238,7 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I src/include -c /tmp/f12_nortti
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
 - [x] `ctest -L cxx14_module_functional` / `ctest -R unit_functional` 结果：**19 个 TU / 122 TEST 全绿**（v8 第四轮 A 类修复 + 覆盖率补测后本机实测；含此前红测 `ConstructorSfinaeConstraint`；TB-FUNCTIONAL-01 已修 `a0b226c`）
 - [x] `test_purity.py --module functional --gate` PASS；`test_scope_matrix.py --gate` 中 functional 行合规（其余模块未交付的 FAIL 不属本任务）
-- [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`reports/test-rewrite-functional.md`
+- [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`test-rewrite-functional.md`（git 历史归档）
 
 ## 8. 已知边界（C++98 载体不可诚实模拟 / 定长分派近似，均非缺陷）
 

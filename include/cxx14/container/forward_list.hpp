@@ -31,8 +31,8 @@
 //      右值推导）；
 //   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
 //      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
-#ifndef _CXX14_CONTAINER_FORWARD_LIST_HPP
-#define _CXX14_CONTAINER_FORWARD_LIST_HPP 1
+#ifndef CXX14_CONTAINER_FORWARD_LIST_HPP
+#define CXX14_CONTAINER_FORWARD_LIST_HPP 1
 
 #include <cstddef>
 #include <new>
@@ -2476,4 +2476,4 @@ namespace cxx14
 
 
 
-#endif // _CXX14_CONTAINER_FORWARD_LIST_HPP
+#endif // CXX14_CONTAINER_FORWARD_LIST_HPP

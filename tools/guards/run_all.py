@@ -20,6 +20,8 @@
     tools/check_layout.py              --repo <repo>/src
     另外：tools/**/*_guard.py 中尚未列入固定清单的门禁脚本会被自动发现并
     纳入；纳入后同样零容忍，必须有明确 PASS 摘要，否则判 FAIL（不静默当 PASS）。
+    `workspace_guard` 用专门口径：必须同时输出「PASS：工作区合规」摘要与
+    worktree 统计行（工作区外 0 WARN / 0 FAIL），缺统计行即 FAIL（无统计即 FAIL）。
     固定门禁脚本缺失必须 FAIL，不允许被“自动发现未命中”静默跳过。
 
 零容忍口径（无 allow/baseline/skip 参数，本文件也不读取任何豁免文件）
@@ -175,6 +177,26 @@ def parse_config_check(out):
     return ParseResult()
 
 
+def parse_workspace_guard(out):
+    """workspace_guard：PASS 摘要 + worktree 统计行（工作区外 W WARN / F FAIL）。
+
+    零容忍口径：必须同时出现
+      * `[workspace_guard] PASS：工作区合规`（门禁自身结论），且
+      * `[workspace_guard] worktree：N 个（工作区外 W WARN / F FAIL）`（统计行），
+      并且 W == 0、F == 0 才当 PASS。
+    缺统计行 = 无法确认是否真的检查过，按 FAIL 处理（无统计即 FAIL）。
+    """
+    m = re.search(r"\[workspace_guard\]\s*worktree：\s*(\d+)\s*个"
+                  r"（工作区外\s*(\d+)\s*WARN\s*/\s*(\d+)\s*FAIL）", out)
+    if not m:
+        return ParseResult()
+    warn, hard = int(m.group(2)), int(m.group(3))
+    pass_ok = re.search(r"\[workspace_guard\]\s*PASS：工作区合规", out) is not None
+    parts = [("工作区外 WARN", warn), ("工作区外 FAIL", hard)]
+    return ParseResult(warn + hard, parts,
+                       evidence_ok=(pass_ok and warn == 0 and hard == 0))
+
+
 def parse_discovered_guard(out):
     """自动纳入口径：SUMMARY violations=N / GATE PASS / 小结：PASS。
 
@@ -258,13 +280,17 @@ def discover_extra_gates(src_root):
                 continue
             known.add(path)
             name = os.path.splitext(os.path.basename(path))[0]
+            # workspace_guard 有专门的 PASS/统计行口径（PASS 摘要 + worktree
+            # 统计行 0 WARN/0 FAIL）；缺统计行仍按 FAIL（无统计即 FAIL）。
+            parser = parse_workspace_guard if name == "workspace_guard" \
+                else parse_discovered_guard
             extras.append({
                 "name": name,
                 "script": os.path.relpath(path, src_root),
                 "repo_kind": repo_kind,
                 "gate_args": ["--gate"],
                 "selftest_args": ["--selftest"],
-                "parser": parse_discovered_guard,
+                "parser": parser,
                 "required": False,
                 "auto": True,
             })
@@ -572,6 +598,49 @@ def run_runner_selftests(src_root, repo_root):
             "config_check PASS 输出必须识别为 PASS",
             res["status"] == "PASS",
             "status=%s reason=%s" % (res["status"], res["reason"])))
+
+        # F2) workspace_guard 解析口径：PASS 摘要 + worktree 统计行 0/0 才 PASS；
+        #     缺统计行或 worktree 有 WARN/FAIL 一律 FAIL（无统计即 FAIL）。
+        ws_ok = os.path.join(tmp, "workspace_ok_guard.py")
+        _write_text(ws_ok,
+                    "print('[workspace_guard] worktree：1 个（工作区外 0 WARN / 0 FAIL）')\n"
+                    "print('[workspace_guard] PASS：工作区合规（规则 1）')\n"
+                    "raise SystemExit(0)\n")
+        ws_spec = {
+            "name": "workspace_guard(PASS注入)",
+            "script": ws_ok, "repo_kind": "root", "gate_args": [],
+            "selftest_args": None, "parser": parse_workspace_guard,
+            "required": False, "auto": True,
+        }
+        res = evaluate_gate(ws_spec, tmp, tmp)
+        checks.append((
+            "workspace_guard 统计 0/0 + PASS 摘要必须识别为 PASS",
+            res["status"] == "PASS",
+            "status=%s reason=%s" % (res["status"], res["reason"])))
+        ws_nostats = os.path.join(tmp, "workspace_nostats_guard.py")
+        _write_text(ws_nostats,
+                    "print('[workspace_guard] PASS：工作区合规（规则 1）')\n"
+                    "raise SystemExit(0)\n")
+        ws_spec_ns = dict(ws_spec, name="workspace_guard(无统计注入)",
+                          script=ws_nostats)
+        res = evaluate_gate(ws_spec_ns, tmp, tmp)
+        checks.append((
+            "workspace_guard 缺统计行即使 PASS 摘要也必须 FAIL",
+            res["status"] == "FAIL" and res["violations"] is None,
+            "status=%s reason=%s" % (res["status"], res["reason"])))
+        ws_warn = os.path.join(tmp, "workspace_warn_guard.py")
+        _write_text(ws_warn,
+                    "print('[workspace_guard] worktree：2 个（工作区外 1 WARN / 0 FAIL）')\n"
+                    "print('[workspace_guard] PASS：工作区合规（规则 1）')\n"
+                    "raise SystemExit(0)\n")
+        ws_spec_w = dict(ws_spec, name="workspace_guard(WARN注入)",
+                         script=ws_warn)
+        res = evaluate_gate(ws_spec_w, tmp, tmp)
+        checks.append((
+            "workspace_guard worktree WARN>0 必须 FAIL",
+            res["status"] == "FAIL" and res["violations"] == 1,
+            "status=%s violations=%s reason=%s"
+            % (res["status"], res["violations"], res["reason"])))
 
         # G) 无放行参数：--allow/--baseline/--skip/--waiver/--exempt 必须被拒绝
         checks.append((

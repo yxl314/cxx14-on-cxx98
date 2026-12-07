@@ -9,11 +9,11 @@
 > 六机最终矩阵（92 组 + win11 phase2）已全部实测完成。
 >
 > **事实来源**：`docs/test-contract/` 19 份契约（A/B/C/D 逐行分类）、
-> `docs/cxx14兼容说明.md`（写法对照与平台边界）、`docs/round2-baseline.md`（冻结基线）、
-> `reports/R2-BUG-LEDGER.md`（R2 裁决台账）、`reports/ENV-REPORT.md` /
-> `reports/LOCAL-VALIDATION.md` / `reports/MATRIX-SMOKE-REPORT.md`、`honor-all/MATRIX-*-REPORT.md`。
+> `docs/cxx14兼容说明.md`（写法对照与平台边界）、`docs/round2-baseline.md`（冻结基线，已归档删除，`git log` 可追溯）、
+> `R2-BUG-LEDGER.md`（git 历史归档；R2 裁决台账）、`ENV-REPORT.md`（git 历史归档）/
+> `LOCAL-VALIDATION.md`（git 历史归档）/ `MATRIX-SMOKE-REPORT.md`（git 历史归档）、`honor-all/MATRIX-*-REPORT.md`。
 >
-> **R4 结果**：六机最终矩阵已完成（`reports/MATRIX-FINAL-R4-REPORT.md`）；R3 矩阵证据基于 `8ed1021` 仅作演进参考。
+> **R4 结果**：六机最终矩阵已完成（`MATRIX-FINAL-R4-REPORT.md`（git 历史归档））；R3 矩阵证据基于 `8ed1021` 仅作演进参考。
 
 ---
 
@@ -478,7 +478,7 @@
 
 ## 5. R2 裁决与修复状态（与模块对照的关系）
 
-> 来源：`reports/R2-BUG-LEDGER.md`（lead 维护）。状态口径：
+> 来源：`R2-BUG-LEDGER.md`（git 历史归档；lead 维护）。状态口径：
 > `CONFIRMED`（lead 独立复现）→ `FIXED`（修复 + 回归，待集成复核）/ `WONTFIX`（契约/语言/环境）。
 > 代码冻结 `ac0080c`（feat/r2-integration）已合入 **4 个 P1/P2 修复 + 1 个矩阵阻断项修复**
 > （R2-SP-001 / R2-TUPLE-001 / R2-UTILITY-001+002 / R2-CONTAINER-SEQ-001 / R2-WIN-001）；
@@ -509,7 +509,7 @@
 
 **其它狩猎终评（B1/B2/B3 均为 0）**：atomic、bitset、chrono、container-associative、iterator、
 algorithm（运行期口径）、typeindex；memory/error/functional 除上表外无新增。
-证据：`reports/R2-BUG-LEDGER.md` §5–§17。
+证据：`R2-BUG-LEDGER.md`（git 历史归档）§5–§17。
 
 ---
 
@@ -570,7 +570,7 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 3. ✅ **§5 R2 裁决状态**：4 个 P1/P2 修复 + 1 个矩阵阻断项修复已由六机矩阵复核通过（见 §5 表）。
 4. ✅ **§4 P1–P8 平台映射**：与 `docs/平台能力矩阵.md` R4 定稿同步。
 5. ✅ **§2 各模块"六机/矩阵"表述**：R4 在冻结 `ac0080c` 上 92 组主矩阵 + win11 phase2 全部实测，
-   `reports/MATRIX-FINAL-R4-REPORT.md` 为最终矩阵证据。
+   `MATRIX-FINAL-R4-REPORT.md`（git 历史归档）为最终矩阵证据。
 
 ### 7.2 未验证/未确认项（禁止编造）
 
@@ -598,12 +598,12 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 |---|---|
 | 19 份模块契约（A/B/C/D 逐行） | `on_cxx98/docs/test-contract/` |
 | 兼容性写法对照与 C/D 总表 | `on_cxx98/docs/cxx14兼容说明.md` §1–§11 |
-| Round-2 冻结基线（计数/矩阵口径） | `on_cxx98/docs/round2-baseline.md` |
+| Round-2 冻结基线（计数/矩阵口径） | `on_cxx98/docs/round2-baseline.md`（已归档删除） |
 | 测试规范（oracle/负向/覆盖率/门禁） | `on_cxx98/docs/test-spec.md` |
-| R2 裁决台账 | `reports/R2-BUG-LEDGER.md` |
-| 六机环境核验 | `reports/ENV-REPORT.md` |
-| 本地三配置全量验收 | `reports/LOCAL-VALIDATION.md` |
-| 四机冒烟实测 | `reports/MATRIX-SMOKE-REPORT.md` |
+| R2 裁决台账 | `R2-BUG-LEDGER.md`（git 历史归档）|
+| 六机环境核验 | `ENV-REPORT.md`（git 历史归档）|
+| 本地三配置全量验收 | `LOCAL-VALIDATION.md`（git 历史归档）|
+| 四机冒烟实测 | `MATRIX-SMOKE-REPORT.md`（git 历史归档）|
 | Linux R3 矩阵（PART C） | `honor-all/MATRIX-LINUX-REPORT.md` |
 | win11 矩阵（R1/R2 完整 + R3 部分） | `honor-all/MATRIX-WIN11-REPORT.md` |
 | 平台矩阵与 P1–P8 落表 | `on_cxx98/docs/平台能力矩阵.md` |

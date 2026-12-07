@@ -1,5 +1,5 @@
-#ifndef _CXX14_MEMORY_MEMORY_HPP
-#define _CXX14_MEMORY_MEMORY_HPP 1
+#ifndef CXX14_MEMORY_MEMORY_HPP
+#define CXX14_MEMORY_MEMORY_HPP 1
 
 // ===========================================================================
 // cxx14/memory/memory.hpp —— <memory> 公开模块聚合头
@@ -77,7 +77,7 @@ using detail::memory::default_delete;
 // make_unique 是 smart_ptr/unique_ptr.hpp 的实体；仅在该头已包含时提升到
 // cxx14 顶层（unique_ptr.hpp 末尾同时把它转发进 cxx14::memory，故两个模块
 // 任意顺序包含后 cxx14::make_unique / cxx14::memory::make_unique 都可用）。
-#if defined(_CXX14_UNIQUE_PTR_H)
+#if defined(CXX14_UNIQUE_PTR_H)
 using ::cxx14::make_unique;
 #endif
 
@@ -107,4 +107,4 @@ using detail::memory::undeclare_no_pointers;
 
 } // namespace cxx14
 
-#endif // _CXX14_MEMORY_MEMORY_HPP
+#endif // CXX14_MEMORY_MEMORY_HPP

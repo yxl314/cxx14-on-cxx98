@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP
-#define _CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP 1
+#ifndef CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP
+#define CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/concurrency/native_ops.hpp —— concurrency 模块原生操作私有收口

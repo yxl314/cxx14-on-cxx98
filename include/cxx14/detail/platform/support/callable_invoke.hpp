@@ -35,8 +35,8 @@
 //
 // 归属：detail/ 内部实现，只允许库头包含（check_layout L5）。
 
-#ifndef _CXX14_DETAIL_CALLABLE_INVOKE_HPP
-#define _CXX14_DETAIL_CALLABLE_INVOKE_HPP 1
+#ifndef CXX14_DETAIL_CALLABLE_INVOKE_HPP
+#define CXX14_DETAIL_CALLABLE_INVOKE_HPP 1
 
 #include <cxx14/detail/platform/support/callable_store.hpp>
 #include <cxx14/functional/functional.hpp>
@@ -54,6 +54,72 @@ struct _Bound_call;
 
 template <typename _Fn, typename _TL>
 struct _Bound_result;
+
+// ---------------------------------------------------------------------------
+// _Bound_type：0~8 元 _Bound_call 类型计算（**唯一拼写**）
+//
+// thread 的 tag 构造（就地移动 move-only 可调用体）需要 _Bound_call<_Fn,
+// typelist<decay<const _Ax &>::type ...> > 这个类型，_Make_bound 工厂也需要
+// 同一类型。此前两处各自手写嵌套 typelist，cpd_guard 判为跨文件 actionable
+// 克隆（thread.hpp <-> support/callable_invoke.hpp，109/110 tokens）。这里把
+// 拼写收口成唯一实现：thread 侧只写 `_Bound_typeN<...>::type`，_Make_bound
+// 侧复用同一元函数；类型/decay 语义逐字不变（_Fn 不 decay：tag 路径沿用调用
+// 点已 decay 的可调用体类型）。
+// ---------------------------------------------------------------------------
+
+template <typename _Fn>
+struct _Bound_type0
+{
+  typedef _Bound_call<_Fn, null_type> type;
+};
+
+template <typename _Fn, typename _A0>
+struct _Bound_type1
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, null_type > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1>
+struct _Bound_type2
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2>
+struct _Bound_type3
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type > > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
+struct _Bound_type4
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type > > > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Bound_type5
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type > > > > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Bound_type6
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type > > > > > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Bound_type7
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type > > > > > > > > type;
+};
+
+template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Bound_type8
+{
+  typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type > > > > > > > > > type;
+};
 // ---------------------------------------------------------------------------
 // _Invoke_discard：thread 路径的“调用并丢弃结果”原语（A-R4-CONCURRENCY-001）
 //
@@ -119,6 +185,15 @@ struct _Invoke_discard
   _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
            _A5 &__a5, _A6 &__a6, _A7 &__a7)
   { __f (__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+  // 8 元：call_once 的 8 实参上限（与 _Call8 对应；T5 去重后 mutex 复用本框架）。
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6, typename _A7,
+            typename _A8>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
+  { __f (__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
 };
 
 template <typename _Fn>
@@ -172,6 +247,16 @@ struct _Invoke_discard<_Fn, true>
   _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
            _A5 &__a5, _A6 &__a6, _A7 &__a7)
   { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+  // 8 元：同主模板。
+  template <typename _F, typename _A0, typename _A1, typename _A2, typename _A3,
+            typename _A4, typename _A5, typename _A6, typename _A7,
+            typename _A8>
+  static void
+  _M_call (_F &__f, _A0 &__a0, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4,
+           _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
+  { cxx14::invoke (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7,
+                   __a8); }
 };
 
 // 调用元数 = 0
@@ -526,74 +611,74 @@ struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3
 // ---------------------------------------------------------------------------
 // 调用元数 = 0
 template <typename _Fn>
-_Bound_call<typename decay<_Fn>::type, null_type>
+typename _Bound_type0<typename decay<_Fn>::type>::type
 _Make_bound (const _Fn &__f)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, null_type> _Tp;
+  typedef typename _Bound_type0<typename decay<_Fn>::type>::type _Tp;
   return _Tp (__f);
 }
 // 调用元数 = 1
 template <typename _Fn, typename _A0>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, null_type> >
+typename _Bound_type1< typename decay<_Fn>::type, _A0 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, null_type> > _Tp;
+  typedef typename _Bound_type1< typename decay<_Fn>::type, _A0 >::type _Tp;
   return _Tp (__f, __a0);
 }
 // 调用元数 = 2
 template <typename _Fn, typename _A0, typename _A1>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type> > >
+typename _Bound_type2< typename decay<_Fn>::type, _A0, _A1 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, null_type> > > _Tp;
+  typedef typename _Bound_type2< typename decay<_Fn>::type, _A0, _A1 >::type _Tp;
   return _Tp (__f, __a0, __a1);
 }
 // 调用元数 = 3
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type> > > >
+typename _Bound_type3< typename decay<_Fn>::type, _A0, _A1, _A2 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, null_type> > > > _Tp;
+  typedef typename _Bound_type3< typename decay<_Fn>::type, _A0, _A1, _A2 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2);
 }
 // 调用元数 = 4
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type> > > > >
+typename _Bound_type4< typename decay<_Fn>::type, _A0, _A1, _A2, _A3 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, null_type> > > > > _Tp;
+  typedef typename _Bound_type4< typename decay<_Fn>::type, _A0, _A1, _A2, _A3 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2, __a3);
 }
 // 调用元数 = 5
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type> > > > > >
+typename _Bound_type5< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, null_type> > > > > > _Tp;
+  typedef typename _Bound_type5< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2, __a3, __a4);
 }
 // 调用元数 = 6
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type> > > > > > >
+typename _Bound_type6< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, null_type> > > > > > > _Tp;
+  typedef typename _Bound_type6< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5);
 }
 // 调用元数 = 7
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type> > > > > > > >
+typename _Bound_type7< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5, _A6 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, null_type> > > > > > > > _Tp;
+  typedef typename _Bound_type7< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5, _A6 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 // 调用元数 = 8
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-_Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type> > > > > > > > >
+typename _Bound_type8< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7 >::type
 _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7)
 {
-  typedef _Bound_call<typename decay<_Fn>::type, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type> > > > > > > > > _Tp;
+  typedef typename _Bound_type8< typename decay<_Fn>::type, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7 >::type _Tp;
   return _Tp (__f, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
@@ -601,4 +686,4 @@ _Make_bound (const _Fn &__f, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, 
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_CALLABLE_INVOKE_HPP
+#endif // CXX14_DETAIL_CALLABLE_INVOKE_HPP

@@ -1,7 +1,7 @@
 /* ===========================================================================
  * legacy_gap_test.cpp —— 合并回归映射补齐的 5 条覆盖缺口（task-125）
  *
- * 来源：reports/merge-regression-mapping.md 的 5 条 🔴 缺口（旧回归测试
+ * 来源：git 历史归档（merge-regression-mapping.md） 的 5 条 🔴 缺口（旧回归测试
  * `algorithm_fix_regression_test.cpp` 的 nodefault_* / hetero_* 语义在合并时
  * 随旧套件删除，新契约套件无等价断言）。本 TU 按 C++14 标准语义补齐：
  *   1) stable_sort / partial_sort 作用于**无默认构造**元素；
@@ -13,7 +13,7 @@
  *      set_symmetric_difference / includes（int 区间 + double 区间）。
  *
  * 判据：g++ -std=c++14 下 std:: 同名算法均可编译且结果如断言（见
- * reports/coverage-gaps-merge.md），本库 C++98 移植结果与之逐位一致。
+ * git 历史归档（coverage-gaps-merge.md）），本库 C++98 移植结果与之逐位一致。
  * =========================================================================== */
 #include <cxx14/algorithm/algorithm.hpp>
 

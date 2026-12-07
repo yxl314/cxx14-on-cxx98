@@ -1,5 +1,5 @@
-#ifndef _CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP
-#define _CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP
+#define CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP 1
 
 // ===========================================================================
 // cxx14/detail/platform/select/traits.hpp —— platform_traits<id> 能力查询
@@ -85,4 +85,4 @@ struct platform_traits<id_single>
 } // namespace detail
 } // namespace cxx14
 
-#endif // _CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP
+#endif // CXX14_DETAIL_PLATFORM_SELECT_TRAITS_HPP
