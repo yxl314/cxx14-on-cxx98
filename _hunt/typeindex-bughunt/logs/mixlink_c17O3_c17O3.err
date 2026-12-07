@@ -1,0 +1,55 @@
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_alpha':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:17: multiple definition of `c17O3_ti_alpha'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:17: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_beta':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:18: multiple definition of `c17O3_ti_beta'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:18: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_box3':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:19: multiple definition of `c17O3_ti_box3'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:19: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_box6':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:20: multiple definition of `c17O3_ti_box6'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:20: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_color':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:21: multiple definition of `c17O3_ti_color'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:21: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_number':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:22: multiple definition of `c17O3_ti_number'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:22: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_inner':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:23: multiple definition of `c17O3_ti_inner'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:23: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_longname':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:24: multiple definition of `c17O3_ti_longname'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:24: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_ti_hidden':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:25: multiple definition of `c17O3_ti_hidden'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:25: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_hash_alpha':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:27: multiple definition of `c17O3_hash_alpha'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:27: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_hash_box6':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:28: multiple definition of `c17O3_hash_box6'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:28: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_hash_longname':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:29: multiple definition of `c17O3_hash_longname'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:29: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_name_alpha':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:30: multiple definition of `c17O3_name_alpha'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:30: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: _hunt/typeindex-bughunt/mix_c17O3.o: in function `c17O3_host_eq':
+/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:32: multiple definition of `c17O3_host_eq'; _hunt/typeindex-bughunt/mix_c17O3.o:/home/wpx/桌面/tmp/main-project/_wt/rev-consumer-typeindex/_hunt/typeindex-bughunt/tu_export.cpp:32: first defined here
+/usr/bin/x86_64-linux-gnu-ld.bfd: /tmp/ccW6OBzZ.o: in function `main':
+hunt_cross_tu.cpp:(.text+0x91): undefined reference to `tu98_ti_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x9e): undefined reference to `tu14_ti_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x176): undefined reference to `tu14_name_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x17e): undefined reference to `tu98_name_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x1e5): undefined reference to `tu98_ti_beta'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x2f0): undefined reference to `tu98_hash_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x31c): undefined reference to `tu14_hash_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x348): undefined reference to `tu98_hash_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x350): undefined reference to `tu14_hash_alpha'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x371): undefined reference to `tu98_hash_box6'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x3a2): undefined reference to `tu14_hash_box6'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x3ce): undefined reference to `tu98_hash_box6'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x3d6): undefined reference to `tu14_hash_box6'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x3f7): undefined reference to `tu98_hash_longname'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x428): undefined reference to `tu14_hash_longname'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x454): undefined reference to `tu98_hash_longname'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x45c): undefined reference to `tu14_hash_longname'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x57a): undefined reference to `tu98_ti_beta'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x861): undefined reference to `tu98_ti_hidden'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x869): undefined reference to `tu14_ti_hidden'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x87e): undefined reference to `tu98_host_eq'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x88c): undefined reference to `tu14_host_eq'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x89a): undefined reference to `tu98_host_eq'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x994): undefined reference to `tu98_ti_beta'
+/usr/bin/x86_64-linux-gnu-ld.bfd: hunt_cross_tu.cpp:(.text+0x999): undefined reference to `tu98_ti_alpha'
+collect2: error: ld returned 1 exit status

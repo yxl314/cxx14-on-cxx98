@@ -1,0 +1,7 @@
+_hunt/typeindex-bughunt/probes/probe_static.cpp:2:36: error: use of typeid requires -frtti
+    2 | const std::type_info& f() { return typeid(int); }
+      |                                    ^
+_hunt/typeindex-bughunt/probes/probe_static.cpp:3:28: error: use of typeid requires -frtti
+    3 | int main() { return f() == typeid(double) ? 1 : 0; }
+      |                            ^
+2 errors generated.

@@ -1,0 +1,26 @@
+PASS TYPELIST_1 depth=1
+PASS TYPELIST(1 args) depth=1
+PASS TYPELIST_2 depth=2
+PASS TYPELIST(2 args) depth=2
+PASS TYPELIST_3 depth=3
+PASS TYPELIST(3 args) depth=3
+PASS TYPELIST_4 depth=4
+PASS TYPELIST(4 args) depth=4
+PASS TYPELIST_5 depth=5
+PASS TYPELIST(5 args) depth=5
+PASS TYPELIST_6 depth=6
+PASS TYPELIST(6 args) depth=6
+PASS TYPELIST_7 depth=7
+PASS TYPELIST(7 args) depth=7
+PASS TYPELIST_8 depth=8
+PASS TYPELIST(8 args) depth=8
+PASS TYPELIST(9 args) -> ARITY error token
+PASS TYPELIST(10 args) -> ARITY error token
+PASS TYPELIST(16 args) -> ARITY error token
+PASS TYPELIST_0 未定义（保持标识符）
+PASS TYPELIST() 语言层报错（不静默）
+PASS 裸逗号被预处理器计数（3 层，需 typedef 中转）
+PASS 重复包含无
+PASS 宏卫生：实现头宏全部 CXX14_ 前缀
+PASS 宏无重复定义
+SUMMARY done

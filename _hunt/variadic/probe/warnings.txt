@@ -1,0 +1,26 @@
+LOCAL  g++: warnings=0
+LOCAL  g++-11: warnings=6
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:49:34: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:79:37: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: invoking macro CHECK_APPLY argument 3: empty macro arguments are undefined in ISO C++98 [-Wpedantic]
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:183:30: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+       ../../../tests/unit/variadic/variadic_construct_test.cpp:24:34: warning: unknown option after ‘#pragma GCC diagnostic’ kind [-Wpragmas]
+LOCAL  clang++: warnings=0
+REMOTE ubuntu16 (c++ (Ubuntu 5.4.0-6ubuntu1~16.04.12) 5.4.0 20160609): warnings=5
+       tests/unit/variadic/variadic_construct_test.cpp:49:34: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+       tests/unit/variadic/variadic_construct_test.cpp:79:37: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+       tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+       tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: invoking macro CHECK_APPLY argument 3: empty macro arguments are undefined in ISO C++98 [-Wpedantic]
+       tests/unit/variadic/variadic_construct_test.cpp:183:30: warning: anonymous variadic macros were introduced in C++11 [-Wvariadic-macros]
+REMOTE centos6 (c++ (GCC) 4.4.7 20120313 (Red Hat 4.4.7-23)): warnings=5
+       tests/unit/variadic/variadic_construct_test.cpp:49:34: warning: anonymous variadic macros were introduced in C99
+       tests/unit/variadic/variadic_construct_test.cpp:79:37: warning: anonymous variadic macros were introduced in C99
+       tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: ISO C99 requires rest arguments to be used
+       tests/unit/variadic/variadic_construct_test.cpp:101:19: warning: invoking macro CHECK_APPLY argument 3: empty macro arguments are undefined in ISO C90 and ISO C++98
+       tests/unit/variadic/variadic_construct_test.cpp:183:30: warning: anonymous variadic macros were introduced in C99
+PRAGMA g++: -Wvariadic-macros 告警=0（0=pragma 生效）
+PRAGMA g++-11: -Wvariadic-macros 告警=1（0=pragma 生效）
+PRAGMA ubuntu16: -Wvariadic-macros 告警=2（0=pragma 生效）
+PRAGMA centos6: -Wvariadic-macros 告警=1（0=pragma 生效）
+SUMMARY done

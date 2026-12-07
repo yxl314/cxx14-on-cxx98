@@ -1,0 +1,8 @@
+_hunt/typeindex-bughunt/probes/probe_static.cpp: In function ‘const std::type_info& f()’:
+_hunt/typeindex-bughunt/probes/probe_static.cpp:2:46: error: cannot use ‘typeid’ with ‘-fno-rtti’
+    2 | const std::type_info& f() { return typeid(int); }
+      |                                              ^
+_hunt/typeindex-bughunt/probes/probe_static.cpp: In function ‘int main()’:
+_hunt/typeindex-bughunt/probes/probe_static.cpp:3:41: error: cannot use ‘typeid’ with ‘-fno-rtti’
+    3 | int main() { return f() == typeid(double) ? 1 : 0; }
+      |                                         ^

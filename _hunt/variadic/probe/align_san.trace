@@ -1,0 +1,3 @@
+storage<long double>: addr%16=0 (expect 0)
+storage<double>: addr%8=0
+SUMMARY fail=0
