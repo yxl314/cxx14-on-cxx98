@@ -64,16 +64,17 @@ int std_current_after_rethrow()
 
 int std_nested_capture_nonnull()
 {
+	int __r = -1;
 	try { throw std::runtime_error("inner"); }
 	catch (...)
 	{
 		try { std::throw_with_nested(std::runtime_error("outer")); }
 		catch (const std::nested_exception &ne)
 		{
-			return (ne.nested_ptr() != std::exception_ptr()) ? 1 : 0;
+			__r = (ne.nested_ptr() != std::exception_ptr()) ? 1 : 0;
 		}
 	}
-	return -1;
+	return __r;   /* catch 内 return → 结果变量（MSVC /W4 C4702 不可达代码） */
 }
 
 int std_nested_rethrow_value()
