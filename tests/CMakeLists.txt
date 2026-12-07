@@ -457,6 +457,34 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
       cxx14_target_compile_options(${target} -Wno-unknown-pragmas)
     endif()
   endif()
+  # 已知测试假设告警（-O0/-O1 现代 gcc 静态分析误报）逐 TU 定点抑制：
+  #   * 分配失败注入 TU 用 malloc 覆写全局 operator new（与 free 配对），
+  #     gcc11 报 -Wmismatched-new-delete（测试刻意为之，非真实缺陷）；
+  #   * Counted 析构里的 live 计数在容器销毁循环中被判定可能无符号回绕，
+  #     gcc 报 -Waggressive-loop-optimizations（静态分析误报）。
+  # 先探测编译器是否支持该诊断名，避免老工具链 -Wunknown-option；不全局关
+  # 告警、不影响库头与真实代码告警面（仅这 4 个测试 TU）。
+  if(NOT MSVC)
+    include(CheckCXXCompilerFlag)
+    if(_src_stem MATCHES "^(coverage_alloc_fail_test|smart_ptr_exception_paths_test|edge_cases_test|assoc_multimap_test)$")
+      # assoc_multimap_test 额外命中 gcc 对 pair 比较（树节点内联）的
+      # -Warray-bounds 静态分析假阳性（GCC PR；运行期 0 越界，ASan 干净）。
+      check_cxx_compiler_flag("-Wno-array-bounds" CXX14_HAS_WNO_ARRAY_BOUNDS)
+      if(CXX14_HAS_WNO_ARRAY_BOUNDS)
+        cxx14_target_compile_options(${target} -Wno-array-bounds)
+      endif()
+      check_cxx_compiler_flag("-Wno-mismatched-new-delete" CXX14_HAS_WNO_MISMATCHED_NEW_DELETE)
+      if(CXX14_HAS_WNO_MISMATCHED_NEW_DELETE)
+        cxx14_target_compile_options(${target} -Wno-mismatched-new-delete)
+      endif()
+    endif()
+    if(_src_stem STREQUAL "sequence_vector_extra_test")
+      check_cxx_compiler_flag("-Wno-aggressive-loop-optimizations" CXX14_HAS_WNO_AGGRESSIVE_LOOP)
+      if(CXX14_HAS_WNO_AGGRESSIVE_LOOP)
+        cxx14_target_compile_options(${target} -Wno-aggressive-loop-optimizations)
+      endif()
+    endif()
+  endif()
   if(_src_stem MATCHES "_fno_rtti_test$")
     # task-43：主 TU 必须真正关闭 RTTI（测试源码内 #error 二次固化）。
     if(MSVC)
