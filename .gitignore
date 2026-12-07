@@ -43,3 +43,6 @@ coverage/
 _matrix/results/
 _matrix/logs/
 _matrix/snapshot/
+
+# 团队并行 worktree（不入库；各分支在 origin 可见）
+_wt/

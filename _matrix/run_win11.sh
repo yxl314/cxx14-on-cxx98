@@ -10,6 +10,12 @@
 # 前提（lead 已探测）：cmake 4.5.1 + ninja 1.13.2 + MSVC 14.51（VS2022 安装在
 # D:\Program Files\Microsoft Visual Studio，非默认路径故不能用 VS 生成器）；
 # 用 vcvars64/vcvars32 + Ninja 调用。传输：git archive | ssh tar。
+#
+# 实现要点（task-48 修复）：configure/build/ctest 分成独立 ssh 调用，避免
+# cmd 复合命令里 %ERRORLEVEL% 在解析期展开导致 rc 恒 0；build 用 -j 2 控负载；
+# ctest 加 --output-on-failure 以便失败项最小复现；结果同时落
+#   _matrix/results/win11-<config>-<arch>.txt
+#   _matrix/logs/win11-<label>.{cfg,build,ctest}.log
 # =============================================================================
 set -uo pipefail
 
@@ -20,7 +26,7 @@ REPO="${CXX14_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OUT="$REPO/_matrix/results"; LOG="$REPO/_matrix/logs"
 mkdir -p "$OUT" "$LOG"
 
-SSH="ssh -o BatchMode=yes -o ConnectTimeout=10 win11"
+SSH="ssh -F $HOME/.ssh/config -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=20 win11"
 WIN_HOME=$($SSH "echo %USERPROFILE%" 2>/dev/null | tr -d '\r' | tail -1)
 WIN_BASE="${CXX14_WIN_BASE:-$WIN_HOME\\cxx14-matrix}"
 DST="$WIN_BASE\\$LABEL"
@@ -43,27 +49,48 @@ case "$REQ_CONFIG" in
   *) echo "未知 config: $REQ_CONFIG" >&2; exit 2 ;;
 esac
 
+RESULT_TXT="$OUT/win11-$REQ_CONFIG-$ARCH.txt"
 echo "[matrix-win] $LABEL: config=$REQ_CONFIG arch=$ARCH dst=$DST"
 
-# ---- 传输快照 ----
 $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
-if ! git -C "$REPO" archive --format=tar HEAD | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" >/dev/null 2>&1; then
-  echo "[matrix-win] $LABEL: 快照传输 FAIL" | tee "$OUT/$LABEL.txt"; exit 1
+
+# ---- 1) 传输快照 ----
+if ! git -C "$REPO" archive --format=tar HEAD | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
+  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 snapshot=FAIL" | tee "$RESULT_TXT"; exit 1
 fi
 
-# ---- vcvars + Ninja 构建 ----
-$SSH "chcp 65001 >nul & cd /d \"$DST\" && \
-  call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && \
-  cmake -S . -B build -G Ninja \
-    -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
-    -DCMAKE_BUILD_TYPE=$CONFIG -DCMAKE_CXX_FLAGS=\"$OPTFLAGS\" \
-    -DCXX14_ENABLE_INFRA_TESTS=ON $EXTRA > cfg.log 2>&1 && \
-  cmake --build build -j 4 > build.log 2>&1 && \
-  ctest --test-dir build -j 2 > ctest.log 2>&1; \
-  echo RC=%ERRORLEVEL%" > "$LOG/$LABEL.rc" 2>&1
+# ---- 2) configure ----
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=$CONFIG -DCMAKE_CXX_FLAGS=\"$OPTFLAGS\" -DCXX14_ENABLE_INFRA_TESTS=ON $EXTRA > cfg.log 2>&1" > "$LOG/$LABEL.cfg.ssh.log" 2>&1
+CFG_RC=$?
+$SSH "cd /d \"$DST\" && type cfg.log" > "$LOG/$LABEL.cfg.log" 2>/dev/null
+if [ $CFG_RC -ne 0 ]; then
+  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 stage=cfg" | tee "$RESULT_TXT"
+  tail -5 "$LOG/$LABEL.cfg.log" | sed 's/^/  /' ; exit 1
+fi
 
-RC=$(grep -o 'RC=[0-9]*' "$LOG/$LABEL.rc" | tail -1 | cut -d= -f2)
-[ -z "$RC" ] && RC=1
-SUMMARY=$($SSH "cd /d \"$DST\" && findstr /C:\"tests passed\" ctest.log" 2>/dev/null | tr -d '\r' | tail -1)
-WARNS=$($SSH "cd /d \"$DST\" && findstr /C:\"warning C\" build.log | find /c /v \"\"" 2>/dev/null | tr -d '\r' | tail -1)
-echo "RESULT $LABEL rc=$RC config=$REQ_CONFIG arch=$ARCH warns=$WARNS $SUMMARY" | tee "$OUT/$LABEL.txt"
+# ---- 3) build（-j 2 控负载）----
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && cmake --build build -j 2 > build.log 2>&1" > "$LOG/$LABEL.build.ssh.log" 2>&1
+BUILD_RC=$?
+$SSH "cd /d \"$DST\" && type build.log" > "$LOG/$LABEL.build.log" 2>/dev/null
+WARNS=$(grep -c "warning C" "$LOG/$LABEL.build.log" 2>/dev/null || true)
+if [ $BUILD_RC -ne 0 ]; then
+  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 stage=build warns=$WARNS" | tee "$RESULT_TXT"
+  grep -m 8 "error C" "$LOG/$LABEL.build.log" | sed 's/^/  /' ; exit 1
+fi
+
+# ---- 4) ctest 全量 ----
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && ctest --test-dir build -j 2 --output-on-failure --timeout 600 > ctest.log 2>&1" > "$LOG/$LABEL.ctest.ssh.log" 2>&1
+CTEST_RC=$?
+$SSH "cd /d \"$DST\" && type ctest.log" > "$LOG/$LABEL.ctest.log" 2>/dev/null
+
+SUMMARY=$(grep -E "tests passed|tests failed" "$LOG/$LABEL.ctest.log" 2>/dev/null | tail -1)
+FAILED=$(grep -E "\*\*\*Failed|Not Run" "$LOG/$LABEL.ctest.log" 2>/dev/null | sed 's/^[[:space:]]*//' | head -40)
+NFAIL=$(printf '%s\n' "$FAILED" | grep -c . || true)
+
+{
+  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=$CTEST_RC warns=$WARNS $SUMMARY"
+  if [ "$NFAIL" != "0" ]; then
+    echo "FAILED $LABEL ($NFAIL):"
+    printf '%s\n' "$FAILED" | sed 's/^/  /'
+  fi
+} | tee "$RESULT_TXT"

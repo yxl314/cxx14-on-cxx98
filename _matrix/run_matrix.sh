@@ -84,7 +84,8 @@ else
 fi
 
 $SSH "$HOST" "$REMOTE_CMD; \
-  summary=\$(grep -E 'tests passed|tests failed' ctest.log 2>/dev/null | tail -1); \
-  warns=\$(grep -c 'warning:' build.log 2>/dev/null || true); \
-  cfgerr=\$(grep -cE 'CMake Error|error:' cfg.log 2>/dev/null || true); \
-  echo \"RESULT $LABEL rc=\$rc cmake=$CM_VER old=$OLD_CMAKE warns=\$warns cfgerr=\$cfgerr \$summary\"" 2>&1 | tail -2 | tee "$OUT/$LABEL.txt"
+  summary=\$(grep -E 'tests passed|tests failed' $DST/ctest.log 2>/dev/null | tail -1); \
+  failed=\$(grep -cE '^[[:space:]]*[0-9]+ - ' $DST/ctest.log 2>/dev/null || true); \
+  warns=\$(grep -c 'warning:' $DST/build.log 2>/dev/null || true); \
+  cfgerr=\$(grep -cE 'CMake Error|error:' $DST/cfg.log 2>/dev/null || true); \
+  echo \"RESULT $LABEL rc=\$rc cmake=$CM_VER old=$OLD_CMAKE failed=\$failed warns=\$warns cfgerr=\$cfgerr \$summary\"" 2>&1 | tail -2 | tee "$OUT/$LABEL.txt"

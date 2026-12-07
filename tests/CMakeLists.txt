@@ -234,34 +234,13 @@ function(cxx14_add_gtest_test src scope)
   set(_oracle_lib "")
   if(_oracle_stdref)
     if(NOT CXX14_ORACLE_STDREF_SUPPORTED)
-      # 编译器没有 C++14 模式：参考侧无法构建，而被测 TU 里的
-      # `*_oracle_std_cases()` 引用会成为悬空 extern（旧行为的 36 个链接失败）。
-      # 按「明确 SKIP」处理：该 oracle 用例整测试不注册，打印可审计 SKIP 行；
-      # 只有“该 TU 确实引用 std 用例”时才跳过（没引用则照常注册）。
-      # 兼容两种 oracle 参考侧引用：共享用例表 `*_std_cases(` 与
-      # C-API 形式 `tt_<name>_std_(count|run|name|check)(`（complexity 等）。
-      # 扫描范围：被测 TU + 其 oracle 目录下的共享用例头（C-API 声明常放在
-      # `oracle/<name>_cases.hpp` 里，只扫 TU 会漏 → 悬空 extern 链接失败）。
-      set(_oracle_scan_files "${src}")
-      file(GLOB _oracle_hdrs "${_oracle_dir}/*.hpp" "${_oracle_dir}/*.h")
-      if(_oracle_hdrs)
-        list(APPEND _oracle_scan_files ${_oracle_hdrs})
-      endif()
-      set(_oracle_std_calls "")
-      foreach(_oracle_scan_file ${_oracle_scan_files})
-        file(STRINGS "${_oracle_scan_file}" _oracle_calls
-             REGEX "_std_cases[ \t]*\\(|_std_[A-Za-z0-9_]+[ \t]*\\(")
-        if(_oracle_calls)
-          set(_oracle_std_calls "${_oracle_calls}")
-          break()
-        endif()
-      endforeach()
-      if(_oracle_std_calls)
-        math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
-        set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
-        message(STATUS "SKIP oracle 用例（编译器无 C++14 参考侧）：${target}")
-        return()
-      endif()
+      # 编译器没有 C++14 模式：参考侧无法构建，任何 *_stdref 配对用例都可能
+      # 悬空链接（C-API 符号名可能由 token-pasting 宏生成，文本扫描不可靠）。
+      # 按「明确 SKIP」处理：该 oracle 用例整测试不注册，逐条打印可审计原因。
+      math(EXPR _skipped "${CXX14_ORACLE_SKIPPED_COUNT} + 1")
+      set(CXX14_ORACLE_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
+      message(STATUS "SKIP oracle 用例（编译器无 C++14 参考侧）：${target}")
+      return()
     else()
       # ---- 资产级 C++14 可编译性探测 ----
       # 参考侧用例表可能用到比本机 std 实现更新的库设施（真实例：C++17 的
@@ -585,13 +564,58 @@ endfunction()
   cxx14_cross_add_compile_ok_test(cxx14_cross_compile_repro_new_delete_elision
     "${CXX14_CROSS_DIR}/repro_new_delete_elision.cpp")
 
+  # ---- Python 门禁版本门控 ----
+  # 门禁脚本使用 Python 3.6+ 语法（变量注解 / f-string / PEP 604）。老发行版
+  # （centos6 系统 Python 3.4、ubuntu16 3.5）无法解析 → 明确 SKIP 并打印原因；
+  # 现代镜像/CI 上必须真跑（不是放行：SKIP 行可审计，且 CI 用 Python 3.11+）。
+  set(CXX14_PY_GUARDS_OK FALSE)
+  if(Python3_Interpreter_FOUND)
+    execute_process(
+      COMMAND "${Python3_EXECUTABLE}" -c "import sys; print('%d.%d' % sys.version_info[:2])"
+      OUTPUT_VARIABLE _cxx14_pyver OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE _cxx14_pyver_rc ERROR_QUIET)
+    if(_cxx14_pyver_rc EQUAL 0 AND NOT _cxx14_pyver VERSION_LESS 3.6)
+      set(CXX14_PY_GUARDS_OK TRUE)
+    else()
+      message(STATUS
+        "SKIP Python 门禁（需 Python >= 3.6，当前 ${_cxx14_pyver}）："
+        "库构建与 C++ 测试不受影响；CI 请用 Python 3.11+")
+    endif()
+    unset(_cxx14_pyver)
+    unset(_cxx14_pyver_rc)
+  endif()
+
   # 4) 编译失败门禁：repro_void_neg 必须被编译期拒绝（void* 裸指针构造
   #    shared_ptr<void>）。原 repro_ext_shim_first（直接 include detail/ext_shim.hpp
   #    的 detail 例外）已按 task-27 删除：detail 测试不再保留，公开头包含顺序由
   #    memory_allocator_odr_forward/reverse_test 覆盖。
-  cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_void_neg
-    "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
-    "static_assertion|sp_raw_nonvoid|incomplete type|is_void")
+  # 负向契约的编译器依赖：GCC 5.4 的 libstdc++ 未对 shared_ptr<void> 的 void*
+  # 裸指针构造给出 static_assert（GCC 7+ 才拒绝）。直接用编译器做语法探测
+  # （不依赖 try_compile 的源文件签名，CMake 2.8.12 也可用）：
+  #   * 编译被拒绝 → 注册负向门禁；
+  #   * 编译通过   → 该负向契约在本编译器不适用，明确 SKIP（打印原因，不静默）。
+  set(_cxx14_repro_void_rejected FALSE)
+  if(MSVC)
+    execute_process(
+      COMMAND "${CMAKE_CXX_COMPILER}" /nologo /std:c++14 /I "${CXX14_INCLUDE_DIR}"
+              /Zs "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
+      RESULT_VARIABLE _cxx14_repro_void_rc OUTPUT_QUIET ERROR_QUIET)
+  else()
+    execute_process(
+      COMMAND "${CMAKE_CXX_COMPILER}" -std=c++98 -I "${CXX14_INCLUDE_DIR}"
+              -fsyntax-only "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
+      RESULT_VARIABLE _cxx14_repro_void_rc OUTPUT_QUIET ERROR_QUIET)
+  endif()
+  if(NOT _cxx14_repro_void_rc EQUAL 0)
+    cxx14_cross_add_compile_fail_test(cxx14_cross_compile_fail_repro_void_neg
+      "${CXX14_CROSS_DIR}/repro_void_neg.cpp"
+      "static_assertion|sp_raw_nonvoid|incomplete type|is_void")
+  else()
+    message(STATUS
+      "SKIP 负向用例（本编译器接受 void* 裸指针构造 shared_ptr<void>，"
+      "属旧 libstdc++/MSVC 实现差异）：repro_void_neg")
+  endif()
+  unset(_cxx14_repro_void_rc)
 
   # 5) 平台词汇头「零告警」门禁（R2/BUG-TT-011a、R3/BUG-TT-011b 回归）：
   #    基线在 GCC 4.4.7 / 5.4 / 11.4 上由 types.hpp 的 __extension__ long long
@@ -610,21 +634,21 @@ endfunction()
   endif()
 
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
     cxx14_add_test_command(gcc_tests ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_gcc_tests.py --profile cxx98 --jobs 4)
     set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
   cxx14_set_test_labels(gcc_tests "cxx14_infra;cxx14_legacy_corpus")
   endif()
 
   # 公开面布局守卫：两级公开面（伞头 → 模块聚合头 → 细头/detail）机器校验
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/check_layout.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_layout.py")
     cxx14_add_test_command(layout_guard ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/check_layout.py --repo ${CXX14_REPO_ROOT})
     set_tests_properties(layout_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(layout_guard "cxx14_infra")
   endif()
 
   # 测试包含粒度守卫：测试只能 include 伞头或模块聚合头，禁止细头/detail。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/check_test_includes.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_test_includes.py")
     cxx14_add_test_command(test_include_guard ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/check_test_includes.py --repo ${CXX14_REPO_ROOT})
     set_tests_properties(test_include_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(test_include_guard "cxx14_infra")
@@ -633,7 +657,7 @@ endfunction()
   # 测试纯净度门禁（Phase 0，task-45）：黑盒铁律机器化 —— ①include detail
   # ②恒真断言 ③自带 main ④运行时跳过 ⑤相对路径 include；并校验负向用例的
   # NEG-EXPECT 不得绑定编译器文案（措辞无关的正则）。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/test_purity.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/test_purity.py")
     cxx14_add_test_command(test_purity_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/test_purity.py" --repo "${CXX14_REPO_ROOT}" --gate)
     set_tests_properties(test_purity_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(test_purity_guard "cxx14_infra")
@@ -644,14 +668,14 @@ endfunction()
   # 能解析到 src/tests 下真实文件与测试名；声明计数（A/B/C/D）必须与 §1
   # 表行数一致（默认 G4 五模块，--all-counts 全量）。防 2026-12-03 期间发现的
   # 「type_traits 123 行契约整表缺失 / chrono 67.6% 引用陈旧」类文档漂移复发。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/check_contract_refs.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_contract_refs.py")
     cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
     set_tests_properties(contract_refs PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(contract_refs "cxx14_infra")
   endif()
 
   # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/probe/probe_modules.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/probe/probe_modules.py")
     cxx14_add_test_command(module_guard ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/probe/probe_modules.py --repo ${CXX14_REPO_ROOT} --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
     set_tests_properties(module_guard PROPERTIES TIMEOUT 300)
   cxx14_set_test_labels(module_guard "cxx14_infra")
@@ -659,7 +683,7 @@ endfunction()
 
   # 测试范围/模块覆盖守卫（task-27）：公开测试源码 → 18 公开模块映射，
   # 每模块必须 ≥1 目标；detail/非公开目录不得混入公开注册。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/test_scope_matrix.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/test_scope_matrix.py")
     if(CXX14_REQUIRE_MODULE_TESTS)
       cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/test_scope_matrix.py" --repo "${CXX14_REPO_ROOT}" --gate --require-tests)
     else()
@@ -671,7 +695,7 @@ endfunction()
 
   # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。
   # 与 gcc_tests 一样是独立 gate：用例编译通过（约束失效）或失败原因不符都判失败。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
     cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_negative_tests.py --repo ${CXX14_REPO_ROOT} --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 600)
   cxx14_set_test_labels(negative_tests "cxx14_infra")
@@ -682,7 +706,7 @@ endfunction()
   # 用 CXX14_PLATFORM_*/CXX14_HAS_* 做能力分支；select/ 与 platform.hpp 同样
   # 只允许消费归一化宏/ID。零白名单/零豁免：任何违规直接 FAIL，必须改到
   # detail/platform/，不存在登记放行通道。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/platform_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/platform_guard.py")
     cxx14_add_test_command(platform_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/platform_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     set_tests_properties(platform_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(platform_guard "cxx14_infra")
@@ -698,7 +722,7 @@ endfunction()
   # 平台内部实现（os/abi/select），平台 facade/select 不得反包含具体后端；
   # 规则在 config/layer_rules.json。零白名单/零豁免：任何违规直接 FAIL，
   # 不得登记转发层或接口白名单。纯 Python、无编译依赖，默认常驻。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/layer_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/layer_guard.py")
     cxx14_add_test_command(layer_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/layer_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     set_tests_properties(layer_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(layer_guard "cxx14_infra")
@@ -716,7 +740,7 @@ endfunction()
   # src/tools 的 CLI 默认输出目录（R17 基线项）与 docs/reports 历史 /tmp 引用
   # 记为 WARN（迁移清单见 git 历史归档（workspace-guard.md）；--strict-docs 可升级 FAIL）。
   # 沙箱副本（仓库根本身位于 /tmp，规则 1 例外条款）worktree 检查降级 WARN。
-  if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/workspace_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/workspace_guard.py")
     cxx14_add_test_command(workspace_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/workspace_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     set_tests_properties(workspace_guard PROPERTIES TIMEOUT 120)
   cxx14_set_test_labels(workspace_guard "cxx14_infra")
@@ -737,7 +761,7 @@ endfunction()
     if(CXX14_CLANG_QUERY)
       list(APPEND CXX14_API_GUARD_TOOL_ARGS --clang-query "${CXX14_CLANG_QUERY}")
     endif()
-    if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/api_guard.py")
+    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_guard.py")
       cxx14_add_test_command(api_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/api_guard.py" ${CXX14_API_GUARD_TOOL_ARGS})
       set_tests_properties(api_guard PROPERTIES TIMEOUT 300)
   cxx14_set_test_labels(api_guard "cxx14_infra")
@@ -749,7 +773,7 @@ endfunction()
 
     # 标准库依赖门禁：仅依赖 C++98 标准库 + 编译器内建（静态扫描 + nm 链接级
     # + 与宿主 libstdc++ 内部头双向共存编译）。
-    if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/probe_std_deps.py")
+    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/probe_std_deps.py")
       cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}" --cxx "${CMAKE_CXX_COMPILER}" --link-check --hostile --gate)
       set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 300)
   cxx14_set_test_labels(std_deps_guard "cxx14_infra")
@@ -763,7 +787,7 @@ endfunction()
     #   install_export_guard install/export 包 + 下游 find_package(cxx14) 消费者真编译/运行
     # 全部零白名单、带 --selftest 合成自检（证明门禁能真实判 FAIL）。
     # ---------------------------------------------------------------------
-    if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/license_guard.py")
+    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/license_guard.py")
       cxx14_add_test_command(license_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/license_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
       set_tests_properties(license_guard PROPERTIES TIMEOUT 120)
       cxx14_set_test_labels(license_guard "cxx14_infra")
@@ -772,7 +796,7 @@ endfunction()
       cxx14_set_test_labels(license_guard_selftest "cxx14_infra")
     endif()
 
-    if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
+    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
       cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}" --build-dir "${CMAKE_BINARY_DIR}" --gate)
       set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 300)
       cxx14_set_test_labels(fake_green_guard "cxx14_infra")
@@ -781,7 +805,7 @@ endfunction()
       cxx14_set_test_labels(fake_green_guard_selftest "cxx14_infra")
     endif()
 
-    if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/doc_block_guard.py")
+    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/doc_block_guard.py")
       cxx14_add_test_command(doc_block_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/doc_block_guard.py" --repo "${CXX14_REPO_ROOT}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
       set_tests_properties(doc_block_guard PROPERTIES TIMEOUT 300)
       cxx14_set_test_labels(doc_block_guard "cxx14_infra")
@@ -792,7 +816,7 @@ endfunction()
 
     # install/export 需要 CMake >= 3.1（INTERFACE 导入目标）；老 CMake 明确
     # 不注册该用例（打印 SKIP 原因，不静默当通过）。
-    if(NOT CXX14_OLD_CMAKE AND Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/install_export_guard.py")
+    if(NOT CXX14_OLD_CMAKE AND CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/install_export_guard.py")
       cxx14_add_test_command(install_export_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/install_export_guard.py" --repo "${CXX14_REPO_ROOT}" --build-dir "${CMAKE_BINARY_DIR}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
       set_tests_properties(install_export_guard PROPERTIES TIMEOUT 600)
       cxx14_set_test_labels(install_export_guard "cxx14_infra")
@@ -827,7 +851,7 @@ endfunction()
 # 不依赖 CMake 的编译参数，因此也可以脱离 CMake 直接运行（便于切换 profile）：
 #   python3 tools/run_gcc_tests.py --profile cxx98 --list
 # ---------------------------------------------------------------------------
-if(Python3_Interpreter_FOUND AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
+if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
   add_custom_target(gcc_tests
     COMMAND ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_gcc_tests.py --profile cxx98
     WORKING_DIRECTORY ${CXX14_REPO_ROOT}

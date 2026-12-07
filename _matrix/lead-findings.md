@@ -34,3 +34,25 @@
 |---|---|---|---|---|
 | L-10 | centos6 (gcc 4.4.7, C++98) | `complexity_test` 链接失败：`undefined reference to tt_complexity_std_{count,run,name,check}` | 无 C++14 参考侧时 oracle 用例本应 SKIP，但跳过探测只匹配 `_std_cases(`，漏了 C-API 形式引用 | **lead 已修**（tests/CMakeLists.txt 探测扩展） |
 | L-11 | centos6/ubuntu16 | 矩阵脚本用 `cmake -S/-B`（需 ≥3.13）→ 老 CMake 失败 | 矩阵脚本未适配旧 CMake | **lead 已修**（版本自适应 configure/make/ctest） |
+
+## 矩阵新发现（18:57+ 本机 32 位）
+
+| # | 配置 | 现象 | 根因 | 归属 |
+|---|---|---|---|---|
+| L-12 | local gcc15 O3-32 | `install_export_guard` 失败：下游 `find_package(cxx14 8.1.0)` 不接受（版本文件 `CMAKE_SIZEOF_VOID_P` 4 vs 消费者 8） | guard 的消费者探测未继承构建的 `-m32` 旗标（32 位包对 64 位消费者本应拒绝，guard 应继承架构） | task-55（rev-build） |
+| L-13 | local gcc15 O3-32 | `tests/unit/chrono/ratio_test.cpp:100,113` `-Wlong-long`（integer constant too large for long） | 测试里 64 位常量在 32 位 `long` 下无 LL 后缀 | chrono 修复任务 task-21 |
+
+## 矩阵新发现（19:41+ 本机 32 位/clang）
+
+| # | 配置 | 现象 | 根因 | 归属 |
+|---|---|---|---|---|
+| L-14 | local clang22 O2-32 | atomic 测试链接失败 `undefined reference to __atomic_compare_exchange`（13 告警） | clang -m32 目标 i386 下 8 字节原子降级为 libatomic 调用；CMake 未探测/链接 `atomic` | task-55（rev-build）：CMake 探测 `__atomic_*` 可内联性，需要时测试链接 `libatomic`；README/消费者文档写明 i386 需 `-latomic` |
+| L-15 | local gcc11 O2-64 | 48 条告警：type_traits 11、iterator 5+5、smart_ptr 14、algorithm 6、container 1 | 各模块修复任务的已知告警（type_traits 已在 hunt/type_traits 0040f5f 修） | 各模块修复任务 |
+
+## macOS 全量矩阵（20:39+ 完成）
+
+| 项 | 结果 |
+|---|---|
+| macOS AppleClang 17 / CMake 4.5 / O2-64 | 335 项：332 PASS / 3 FAIL |
+| 失败 | ①`gcc_tests`（macOS 无 GNU gcc，应像 MSVC 一样 SKIP_RETURN_CODE 77 可审计）②`contract_refs` Timeout ③`std_deps_guard` Timeout（macOS 慢，脚本超时过紧） |
+| 告警 | 3 条（build.log） |
