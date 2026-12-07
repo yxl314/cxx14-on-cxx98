@@ -7,7 +7,7 @@
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
 | 公开头文件 | `include/cxx14/iterator/iterator.hpp`（1,834 行，1 个公开头；无 `detail/` 子目录） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（**10 个 gtest TU / 49 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（3 个负向用例） |
+| 测试目录 | `tests/unit/iterator/`（**10 个 gtest TU / 49 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（4 个负向用例） |
 | 负责任务 | task-54 / 分支 `feat/test-iterator`（基于 `feat/test-rewrite` `692147d`，含 v1.3 覆盖率口径） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS（line 100% / branch 100%，**0 条例外**）；purity/scope PASS；负向 3/3 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
 
@@ -33,7 +33,7 @@
 | 11 | `next(x,n=1) / prev(x,n=1)` | A | [iterator.operations]/10-11 | 返回前进/后退 n 的副本，不修改实参 | 默认 n=1；负 n（prev 内部 advance(-n)）；宿主 std 迭代器可用 | 迭代器操作异常透传 | O(1)/O(|n|) | distance_advance_test:NextPrevDefaultsAndExpressions、iterator_diff_test:itd_next_prev | `[x]` |
 | 12 | `reverse_iterator<Iterator> 类型/构造/base()` | A | [reverse.iterator]/1-2 | 适配器反向遍历；base() 返回底层迭代器；默认/显式/拷贝/跨类型转换构造 | 默认构造值为 0 指针；跨 const 转换可用；五件套 = 底层 traits 映射 | 不抛 | O(1) | reverse_iterator_test:TypedefsAndConstruction | `[x]` |
 | 13 | `reverse_iterator::operator*` | A | [reverse.iterator]/3 | *r == *(base()-1)；要求 base 可递减 | 不缓存（GCC 语义 PR51823）；[n] 等价 *(r+n) | 解引用异常透传 | O(1) | reverse_iterator_test:DereferenceAndArithmetic | `[x]` |
-| 14 | `reverse_iterator::operator->` | A | [reverse.iterator]（DR 2188/LWG 1052） | 返回元素真实地址，必须绕过用户重载 operator& | BUG-ITERATOR-002 回归三形态：proxy 地址/返回 0/仅 const operator& 均取真实地址 | 不抛 | O(1) | reverse_iterator_test:OperatorArrowUsesAddressof | `[x]` |
+| 14 | `reverse_iterator::operator->` | A | [reverse.iterator]（DR 2188/LWG 1052） | 返回元素真实地址，必须绕过用户重载 operator& | BUG-ITERATOR-002 回归三形态：proxy 地址/返回 0/仅 const operator& 均取真实地址；**代理引用边界（B/P3）**：`operator*` 返回代理值类型且自定义 `operator->` 的迭代器，C++14 `&(operator*())` 语义无法取临时地址（实例化硬错误；现代 libstdc++ `_S_to_pointer` 才支持）→ 负向 #4 锁定 | 不抛 | O(1) | reverse_iterator_test:OperatorArrowUsesAddressof | `[x]` |
 | 15 | `reverse_iterator ++/--/+/+=/-/-=/[]` | A | [reverse.iterator]/3 | 方向相反的算术；r+n 底层 -n；r[n]=*(r+n) | n 任意正负；r-2 底层 +2 | 不抛 | O(1) | reverse_iterator_test:DereferenceAndArithmetic | `[x]` |
 | 16 | `reverse_iterator 比较/差（含跨 const）` | A | [reverse.iterator]/3 | 迭代器方向反转：base 越大迭代器越小；==/!=/</>/<=/>= 与 x-y 语义按 [reverse.iterator] 表 | 跨 const 比较/差；混合类型 operator+ 左侧消费 | 不抛 | O(1) | reverse_iterator_test:DereferenceAndArithmetic | `[x]` |
 | 17 | `make_reverse_iterator(i)（C++14）` | A | [reverse.iterator]/DR2285 | 返回 reverse_iterator<Iterator>(i) | — | 不抛 | O(1) | reverse_iterator_test:DereferenceAndArithmetic、iterator_diff_test:itd_make_reverse_iterator | `[x]` |
@@ -67,15 +67,16 @@
 
 **合计：1 组 / 20 条差分用例**；两侧用例清单写死在同一 `IT_DIFF_LIST(X)` 宏（同一源码两套编译），任一侧漏项/顺序漂移/值偏离即 FAIL。
 
-## 3. 负向测试清单（3 条，全部 PASS）
+## 3. 负向测试清单（4 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
 | 1 | D 类：`cxx14::iterator` 基类不提供（C++17 废弃） | `neg_iterator_base_not_provided.cpp` | `expected template-name|no template named|is not a member of|no member named` | 编译失败 |
 | 2 | C 类：非成员 `size/empty/data`（C++17）不提供 | `neg_range_access_size_not_provided.cpp` | `is not a member of|no member named|has not been declared` | 编译失败 |
 | 3 | P4 边界：`iterator_traits` 缺成员时的硬错误（C++14 DR2408 为 SFINAE 静默） | `neg_iterator_traits_missing_typedef.cpp` | `no type named|is not a member of|has no member` | 编译失败 |
+| 4 | B 边界：`reverse_iterator::operator->` 对“代理引用 + 自定义 operator->”迭代器为 C++14 `&(operator*())` 硬错误（现代 `_S_to_pointer` 才支持） | `neg_reverse_iterator_proxy_arrow.cpp` | `cannot bind non-const lvalue reference|no matching function|no matching constructor|no viable|cannot convert` | 编译失败 |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 3/3 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 4/4 PASS。
 
 ## 4. 覆盖率记录（v1.1/v1.3 口径）
 
@@ -108,6 +109,9 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 4. **`iterator_traits` SFINAE 差异（B/P4）**：C++14 DR2408 SFINAE-friendly 版无法用 C++98 alias-template 表达，按 GCC C++98 回退结构转发；缺成员迭代器硬错误（负向 #3 锁定）。
 5. **stream 迭代器依赖宿主 C++98 iostream（B）**：本库不重写 iostream；读/写/宽字符/自定义 streambuf 行为按宿主 C++98 语义验证。
 6. **BUG-ITERATOR-002/003/004/005 回归覆盖**：`reverse_iterator_test:OperatorArrowUsesAddressof`、`stream_iterators_test:IstreamIteratorOperatorArrowAddressof`、`move_iterator_test:ProxyReferencePreserved`、`range_access_test:ValarrayInterop`（均为 5 条历史缺陷修后转绿的正向回归）。
+7. **`reverse_iterator::operator->` 代理引用边界（B/P3，2026-12-07 hunt/iterator 发现）**：C++14 语义为 `&(operator*())`（项目按 DR 2188 用 `addressof` 绕过用户重载 `operator&`）。当迭代器的 `operator*` 返回代理**值类型**且自定义 `operator->` 时，取临时对象地址无法绑定 → 实例化硬错误；现代 libstdc++（GCC 7.5+/C++20 `_S_to_pointer`）可编译并返回真实指针。C++14 目标下本库行为符合标准（代理引用本来 ill-formed），属文档化 B 边界；负向 #4 `neg_reverse_iterator_proxy_arrow.cpp` 锁定，探针 `_hunt/iterator/probe_proxy_arrow_cxx14.cpp`（预期失败）/`probe_proxy_arrow_std.cpp`（打印 `std arrow=33`）。
+8. **旧 libstdc++ `istream_iterator::operator->` 版本差（B，非缺陷）**：libstdc++ < GCC 7 用裸 `&_M_value`，会被用户重载 `operator&` 劫持成空指针；cxx14 按 DR 2188 用 `addressof`（BUG-ITERATOR-003 修复面）。旧宿主（ubuntu16 gcc5.4/centos6 gcc4.4.7）上宿主 `std::istream_iterator` 侧表现为 0、cxx14 非 0 —— 属宿主版本差，harness 记 `host_dev` 而非失败。
+9. **`tag<T>` 移动载体与宿主 std 容器互操作边界（B）**：`move_iterator`/`back_insert_iterator`/`front_insert_iterator` 的类类型移动载体是 `cxx14::tag<T>`（C++98 无法表达 `T&&`），只能被理解 cxx14 移动协议的容器（`push_back(tag<T>)`/`push_front(tag<T>)`）消费；宿主 `std::vector/std::list` 的 `push_back(T&&)` 不接受 `tag<T>`（编译失败）。已在 `insert_iterators_test:TagMoveAssignment`、`move_iterator_test` 类型层锁定，hunt/iterator harness 以自定义 tag-aware 容器正测 + 宿主容器负向探针确认。
 
 ## 7. 验收核对清单
 
@@ -115,10 +119,12 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
 - [x] 10 个 unit TU / 49 个 gtest 用例全绿（`ctest -L cxx14_module_iterator` 10/10 PASS）
 - [x] oracle 双标准 20/20 两侧逐名同值
-- [x] 负向 3/3 PASS（措辞无关正则）
+- [x] 负向 4/4 PASS（措辞无关正则）
 - [x] 覆盖率 gate PASS：line 100%（337/337）/ branch 100%（52/52），0 例外；gcov 原始臂 102/125（重复实例化臂/EH 边）已在 §4 说明
 - [x] `test_purity.py --module iterator --gate` PASS；`test_scope_matrix.py --gate` PASS
 - [x] mutation 2 条 KILLED
+- [x] P3-1：`reverse_iterator_test` 越界指针算术（[expr.add] UB）修复；gcc11/gcc15 `-std=c++98 -O2/-O3 -Werror=array-bounds` **0 告警**（未关告警）
+- [x] P3-3：`oracle/iterator_util.hpp` `BitRef` 补显式拷贝构造，clang `-Wextra -Werror` 0 告警
 - [x] 未修改库实现；只改 `tests/{unit,negative}/iterator/**` + 本契约 + 报告
 
 ---

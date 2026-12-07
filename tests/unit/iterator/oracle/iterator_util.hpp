@@ -249,6 +249,10 @@ struct BitRef
 	unsigned char *byte;
 	int bit;
 	BitRef() : byte(0), bit(0) {}
+	// 显式拷贝构造：`BitRef` 有用户自定义拷贝赋值，clang -Wextra 会对隐式
+	// 拷贝构造报 -Wdeprecated-copy-with-user-provided-copy；C++98 无法用
+	// `= default`，手写等价的成员逐一拷贝（hunt/iterator P3-3）。
+	BitRef(const BitRef &__o) : byte(__o.byte), bit(__o.bit) {}
 	BitRef(unsigned char *__b, int __i) : byte(__b), bit(__i) {}
 	operator bool() const { return ((*byte) >> bit) & 1u; }
 	BitRef &operator=(bool __v)

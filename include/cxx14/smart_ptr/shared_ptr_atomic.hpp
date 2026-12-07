@@ -20,10 +20,15 @@
 //     * `volatile shared_ptr<T>*` 重载（C++20 废弃形态）。
 //
 //   语义：单一 seq_cst——实现用 _Sp_locker 在对象地址上取锁池自旋锁
-//   （双对象按锁地址定序，避免死锁），临界区内 swap 复制；atomic_is_lock_free
-//   的返回值与 GCC 一致（无活动线程时 true，否则 false：本实现以锁串行化，
-//   非 lock-free）。原子计数本身在 <cxx14/atomic/atomic.hpp> 的单一 seq_cst
-//   后端上实现。
+//   （双对象按锁地址定序，避免死锁），临界区内 swap 复制。
+//
+//   atomic_is_lock_free 的口径与 GCC 一致：本实现以锁串行化、恒非 lock-free，
+//   返回值只反映 GCC `__gthread_active_p()` 的同一语义——未链接 pthread 时
+//   `THREAD_ACTIVE_P()==0` → true；一旦链接 pthread（典型程序/测试矩阵），
+//   `__gthread_active_p()` 恒真 → **恒 false**。契约 A1 的「恒 false」即指此
+//   运行形态（本机 idle/busy 实测均 false，cxx14 与 std 一致）；旧注释
+//   「无活动线程时 true」容易被误读为运行期动态判定，已按实测口径修正。
+//   原子计数本身在 <cxx14/atomic/atomic.hpp> 的单一 seq_cst 后端上实现。
 // ---------------------------------------------------------------------------
 
 // shared_ptr atomic access -*- C++ -*-

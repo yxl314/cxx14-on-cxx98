@@ -15,11 +15,15 @@
 
 | 头文件 | 行数 | 内容 | 契约覆盖 |
 |---|---|---|---|
-| `smart_ptr.hpp` | 60 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
-| `unique_ptr.hpp` | 1363 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
+| `smart_ptr.hpp` | 68 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
+| `unique_ptr.hpp` | 1439 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
 | `shared_ptr_base.hpp` | 2244 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 | 本文 §1 S/B 组 |
-| `shared_ptr.hpp` | 900 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
+| `shared_ptr.hpp` | 965 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
 | `shared_ptr_atomic.hpp` | 332 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
+
+> 行数为本分支实测（`wc -l`）。`shared_ptr.hpp` 含 task-32 memory 修复
+> `a98f746` 的工厂 1 元引用转发改动（900 → 965 行；其中 924 行为该修复前的
+> main 基线，合并后以本表 965 为准）；`unique_ptr.hpp` 1439、`smart_ptr.hpp` 68。
 
 A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
@@ -48,7 +52,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
 列说明：`#` 编号；`签名` 精简签名；`类` A/B/C/D；`条款` C++14 标准段；
 `语义` 期望可观察行为；`边界/差异` 已知差异；`测试` 用例（`TEST(TU名, 用例名)` 简写）。
-全部行为均已由黑盒 gtest TU 覆盖（21 个 TU / 110 条 TEST）。
+全部行为均已由黑盒 gtest TU 覆盖（23 个 TU / 118 条 TEST；`ctest -L cxx14_module_smart_ptr` 23 项，`ctest -R smart_ptr` 25 项含 selfsuff 与 phase2 集成）。
 
 ### U 组：`unique_ptr` / `default_delete` / `make_unique`（[unique.ptr]）
 
@@ -71,7 +75,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 | U15 | `default_delete<T>` / `default_delete<T[]>` | B | [unique.ptr.dltr] | 单对象 `delete`；数组 `delete[]`；可转换构造 | 函数指针删除器静态断言（负向） | `UniquePtr.default_delete_conversion` |
 | U16 | `make_unique<T>(args...)` 0~8 元 | B | [unique.ptr.create] | 构造 `unique_ptr<T>`；0 元值初始化；抛出时 new 表达式回滚；**v8.1：`cxx14::ref(x)`/`cref(x)` 实参解包**（支持 `ctor(T&)`），0~8 元均生效 | 9 元起不提供（负向 NEG-10）；非 wrapper 实参仍按 `const&` 转发；tag<T> 载体原样透传 | `UniquePtr.make_unique`、`SmartPtrExceptionPaths.MakeUniqueArrayCtorThrow`、`SmartPtrExceptionPaths.MakeUniqueArrayAllocFailure`、`FactoryRefUnwrap.MakeUniqueUnpacksRefToMutableLvalue` |
 | U17 | `make_unique<T[]>(n)` | B | /2 | `new T[n]()` 值初始化数组 | 已知边界数组 `T[N]` 禁用（负向） | `SmartPtrCoverageInstantiations.MakeUniqueArities` |
-| U18 | `get_deleter<T>(const unique_ptr<...>&)` | B | [unique.ptr.single.observers]/5 | 删除器类型匹配返回删除器地址 | — | `UniquePtr.get_deleter` |
+| U18 | 成员 `unique_ptr<T,D>::get_deleter()`（成员函数，非自由函数） | B | [unique.ptr.single.observers]/5 | 删除器类型匹配时返回成员删除器地址（`D` 为引用/函数指针删除器见 §1 边界）；C++14 `std::get_deleter` 亦只对 `shared_ptr` 提供自由函数，`std::unique_ptr` 无同名自由函数 | — | `UniquePtr.get_deleter` |
 
 ### S 组：`shared_ptr` / `weak_ptr` / `enable_shared_from_this` / 创建（[util.smartptr]）
 
@@ -219,12 +223,17 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 
 还原校验：3 次 `restore: OK`；`git status` 无库头改动。
 
+> 注：M1–M3 的「21 中 N FAIL」为 task-36 当轮变异基线（当时 21 个模块 TU 的
+> 测试集）；本轮契约口径已更新为 23 个模块 TU / `ctest -R smart_ptr` 25 个，
+> 变异未重跑（任务范围仅契约与 TSan/ASan 入口，引擎/注入点未变）。如需按
+> 23 TU 复核，运行 `tools/test_mutation_smoke.py`（同上机制）。
+
 ---
 
 ## §6 完成检查清单
 
 - [x] 契约文件（本文件）：§0–§6 完整；A/B/C/D 分类与标准条款逐条对应
-- [x] 黑盒测试：`tests/unit/smart_ptr/` 21 个 TU / 110 条 TEST；只 include
+- [x] 黑盒测试：`tests/unit/smart_ptr/` 23 个 TU / 118 条 TEST；只 include
       `<cxx14/smart_ptr/smart_ptr.hpp>`（或伞头），无 detail 依赖
 - [x] 历史缺陷回归：SMARTPTR-001（`shared_ptr<T[]>` delete[] 析构计数 3）、
       SMARTPTR-002（MI 异型比较严格弱序，`common_type<_Tp1*,_Tp2*>`）、
@@ -235,11 +244,11 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 - [x] 覆盖率：`coverage_report.py --module smart_ptr --gate` → **line 100% / branch 100%**
       （原 1013/1029 行、509/644 臂 + 87 条例外登记）
 - [x] 变异：3 处注入全部 KILLED（先红后绿）
-- [x] ASan/LSan：smart_ptr 全部 21 个测试可执行文件 0 error / 0 leak（见报告）
-- [x] TSan：并发路径测试 0 data race（见报告）
-- [x] purity（147 TU 全库扫描）PASS；scope matrix（smart_ptr 21 TU 注册）PASS
-- [x] `ctest -L cxx14_module_smart_ptr`：21/21 全绿
-- [x] 未改动库代码（`include/**` 冻结，仅测试/契约/报告修改）
+- [x] ASan/LSan：smart_ptr 全部 23 个模块测试可执行文件（`ctest -R smart_ptr` 25 个）0 error / 0 leak（见报告）
+- [x] TSan：`_hunt/smart_ptr-tsan/run_sanitizers.sh`（承接 task-36 harness，scale=1/3）0 data race；仓库并发路径 `smart_ptr_concurrent_paths_test` 在 TSan 构建下 0 race（见报告）
+- [x] purity（147 TU 全库扫描）PASS；scope matrix（smart_ptr 23 TU 注册）PASS
+- [x] `ctest -L cxx14_module_smart_ptr`：23/23 全绿（`ctest -R smart_ptr` 25/25）
+- [x] 库代码仅 P3-4 注释修正（`shared_ptr_atomic.hpp` 的 atomic_is_lock_free 语义注释按实测/契约 A1 改成「链接 pthread 后恒 false」），无实现/接口/语义变更
 
 ---
 

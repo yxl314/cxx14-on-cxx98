@@ -48,7 +48,11 @@ TEST(IteratorReverse, TypedefsAndConstruction)
 
 TEST(IteratorReverse, DereferenceAndArithmetic)
 {
-	int a[5] = {10, 20, 30, 40, 50};
+	/* [expr.add]：指针算术只允许落在 [a, a + sizeof(a)/sizeof(a[0])]（one-past
+	 * 合法）。原写法 int a[5] 时 (r - 2).base() == a + 7 越过 one-past，是 UB，
+	 * gcc -Warray-bounds 会在内联的 operator- 处报错；把数组扩到 8 个元素，
+	 * 使 a + 7 成为合法的 one-past（hunt/iterator 发现 P3-1）。 */
+	int a[8] = {10, 20, 30, 40, 50, 60, 70, 80};
 	cxx14::reverse_iterator<int *> r(a + 5);
 	EXPECT_EQ(*r, 50);
 	EXPECT_EQ(r[0], 50);
@@ -89,10 +93,18 @@ TEST(IteratorReverse, DereferenceAndArithmetic)
 	EXPECT_TRUE(r < cr);
 	EXPECT_EQ(r - cr, -5);
 	EXPECT_EQ(cr - r, 5);
-	EXPECT_EQ((cr + 2).base(), a - 2);
-	EXPECT_EQ((2 + begin).base(), a - 2);
-	EXPECT_EQ((r - 3).base(), a + 8);
-	EXPECT_EQ((begin + 4).base(), a - 4);
+	/* 偏移映射断言改用更大的缓冲区，保证所有中间指针都落在
+	 * [big, big + 16] 内（原写法 a - 2 / a - 4 越过数组头，是 UB）。 */
+	{
+		int big[16] = {0};
+		cxx14::reverse_iterator<const int *> cr2(big + 4);
+		cxx14::reverse_iterator<int *> b2(big + 4);
+		cxx14::reverse_iterator<int *> r2(big + 6);
+		EXPECT_EQ((cr2 + 2).base(), big + 2);
+		EXPECT_EQ((2 + b2).base(), big + 2);
+		EXPECT_EQ((r2 - 3).base(), big + 9);
+		EXPECT_EQ((b2 + 4).base(), big + 0);
+	}
 
 	/* make_reverse_iterator（C++14） */
 	cxx14::reverse_iterator<int *> made = cxx14::make_reverse_iterator(a + 4);

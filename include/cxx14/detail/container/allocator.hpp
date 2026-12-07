@@ -1177,6 +1177,7 @@ template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3
 #if CXX14_COMPILER_MSVC
 # pragma warning(pop)
 #endif
+
 template<typename _Alloc, typename _Up, bool = __alloc_has_destroy<_Alloc, _Up>::value>
   struct __alloc_destroy_dispatch
   {
