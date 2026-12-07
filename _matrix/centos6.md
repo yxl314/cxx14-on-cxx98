@@ -1,10 +1,11 @@
 # centos6 平台矩阵 · 工具链与环境探测（task-49）
 
 > 主机：`ssh centos6`（192.168.253.130，el6 x86_64，4 vCPU / 3 GiB RAM / /home 可用约 16 GiB）
-> 采集时间：2026-12-07（task-49）。本文件记录环境事实与可复跑入口；**16 配置矩阵结果、
-> 失败归因（clang 门禁失败/告警）见 `centos6-report.md`**。所有构建均由
-> `_matrix/run_matrix.sh` 在**冻结源码快照**（`git archive d86bb70`，worktree
-> `_wt/c6-frozen`）上执行，不依赖远端工作树，也不受 main HEAD 滚动影响。
+> 采集时间：2026-12-07（task-49；本版为 task-56A/57 修复后复跑）。本文件记录环境事实与
+> 可复跑入口；**16 配置矩阵结果（16/16 PASS，含 clang 门禁转绿与告警口径）见
+> `centos6-report.md`**。所有构建均由 `_matrix/run_matrix.sh` 在**冻结源码快照**
+> （`git archive 234c5fa` + 本分支 `b9db8c4`，worktree `_wt/c6-frozen`）上执行，
+> 不依赖远端工作树，也不受 main HEAD 滚动影响。
 
 ## 1. 工具链事实
 
@@ -58,6 +59,6 @@ done; done; done
 - `tests/CMakeLists.txt` 用 `CXX14_PY_GUARDS_OK` 版本门控：Python <3.6 时把 23 项 Python
   门禁/自检注册为**明确的 SKIP**（cfg.log 打印 `SKIP Python 门禁（需 Python >= 3.6，当前 3.4）`，
   不是静默跳过）。`run_all` / `test_scope_matrix` / `negative_tests` 等不出现为 ctest 测试项。
-- 本任务**不降低门禁严格性**：未修改任何门禁脚本；现代平台（Python 3.11+）仍按 335 全量口径执行。
-  centos6 以 275/276 项（335 基线 − 36 oracle SKIP − 24 infra SKIP）作为可审计口径，
-  明细见 `centos6-report.md` §4。
+- 本任务**不降低门禁严格性**：未修改任何门禁脚本；现代平台（Python 3.11+）按全量口径执行。
+  centos6 以 **281/282 项**（342 全量 − 37 oracle SKIP − 23 Python 门禁 SKIP；gcc 另 −1
+  `repro_void_neg`）作为可审计口径，明细见 `centos6-report.md` §3。

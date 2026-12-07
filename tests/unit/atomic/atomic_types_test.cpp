@@ -21,16 +21,22 @@
  * `atomic<T>`（含 atomic_flag）是 trivially destructible。实现已删除全部
  * 用户定义空析构（改隐式析构）→ 本 TU 以编译器内建做编译期断言：
  *   * 断言失败 = 头文件里重新引入了用户定义析构（数组负长度编译错误）；
- *   * GCC/Clang 的 C++98 模式均支持这两个内建（MSVC 走 _Interlocked* 后端，
- *     由 win11 矩阵的 std::is_trivially_destructible 用例覆盖）。 */
-#if defined(__clang__)
+ *   * GCC 与 Clang>=4 的 C++98 模式均支持对应内建（MSVC 走 _Interlocked* 后端，
+ *     由 win11 矩阵的 std::is_trivially_destructible 用例覆盖）。
+ *
+ * centos6 矩阵（task-49/56/57）：clang 3.4.2 **没有** `__is_trivially_destructible`
+ * 内建（实测 `clang++ -std=c++98` 报 "expected '(' for function-style cast or
+ * type construction"），该编译器下**明确 SKIP 本编译期断言**（不是放行语义：
+ * 原子实现本身仍由 gcc4.4.7/clang>=4/MSVC 矩阵的同一断言语义锁定）；
+ * 仅在 clang<4 无该内建时跳过，其余编译器保持断言。 */
+#if defined(__clang__) && __clang_major__ >= 4
 typedef char atomic_require_trivially_destructible
     [__is_trivially_destructible(cxx14::atomic_int)
              && __is_trivially_destructible(cxx14::atomic_flag)
              && __is_trivially_destructible(cxx14::atomic<void *>)
          ? 1
          : -1];
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) && !defined(__clang__)
 typedef char atomic_require_trivially_destructible
     [__has_trivial_destructor(cxx14::atomic_int)
              && __has_trivial_destructor(cxx14::atomic_flag)

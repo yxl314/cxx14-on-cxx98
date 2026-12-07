@@ -1,0 +1,1 @@
+RESULT centos6-clang-O1-32 rc=0 cmake=2.8 old=1 failed=0 warns=11 cfgerr=0 100% tests passed, 0 tests failed out of 282
