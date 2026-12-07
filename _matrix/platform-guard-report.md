@@ -55,6 +55,7 @@
 | MSVC | `negative_tests` | cl 诊断本地化，NEG-EXPECT 英文措辞不可移植（负向契约由 cross repro + 其它编译器覆盖） |
 | MSVC | `std_deps_guard` | S5-S12 依赖 nm/-fsyntax-only/-pedantic/-fno-rtti/<bits/*>，MSVC 不可运行（由 /W4 构建 + oracle 差分覆盖） |
 | MSVC | `atomic_backend_sync_test`、`atomic_backend_sync_contention_test`、`atomic_raw_sync_fallback_test`、`atomic_sync_cas_contention_test` | 验证 GCC/clang 的 `__sync_*`/`__atomic_*` 内建后端；MSVC 走 Interlocked 后端，按平台设计不注册 |
+| macOS | `gcc_tests` | macOS 默认工具链是 AppleClang（`g++` 为 clang++ 别名，无 GNU libstdc++/collect2），GCC testsuite 不可运行；由 Linux/GNU 平台照常真跑 |
 
 > 机制：以上 SKIP 均以**同名 CTest 用例**注册（`tools/gate_skip.py` + `SKIP_RETURN_CODE 77`），ctest 记为 **Skipped**（既不是 Passed 也不是 Failed；原因在 `-V`/LastTest.log 可见）。这不是 allowlist 文件或静默放行：真实门禁在适用平台照常注册并真跑。
 
@@ -71,6 +72,8 @@
 | centos6 gcc4.4.7 | `run_matrix.sh centos6 ... O2 64`（最新提交） | **275/275 PASS，0 failed，warns=0**（22→0：旧 GCC 头内假阳性定点抑制、变参空实参改无变参宏、gtest 头假阳性按旧 GCC 目标关闭） |
 | win11 MSVC 19.51 | 手动 vcvars64+Ninja（`fix3-win11-release-x64`，Release x64），两轮 | 首轮门禁修复后 **326/327 PASS**（唯一失败 fake_green_guard：反假绿对账把"MSVC 不注册的 4 个 atomic sync 用例 + 跳过的 negative_tests"计为静默丢弃）。加 CTest `SKIP_RETURN_CODE=77` 同名占位后：**334 项 100% 通过、0 failed、CTEST rc=0**；**最终提交 c1e5365 再增量核验：`warning C` 计数 0、`100% tests passed out of 334`、ctest rc=0** |
 | win11 告警 | 同一 build.log | unique 15 条（C4244×4 库头、C4996×4、C4290×6、C4702×1）逐条修后：**`warning C` 计数 = 0**（`findstr /c:"warning C" build.log \| find /c` 输出 0） |
+| **macOS AppleClang 17 O2 64（补充）** | `_matrix/run_matrix.sh macos ... O2 64` + 3 项原失败门禁实机复核 | **全量矩阵 335 项、0 failed**；原 3 FAIL 已收口：`gcc_tests` **Skipped**（AppleClang 无 GNU g++/collect2 → CTest SKIP 占位）、`contract_refs` **Passed**（135s，TIMEOUT 120→600）、`std_deps_guard` **Passed**（TIMEOUT 1800→3600，hostile 实测 582s）；macOS 告警与既有基线一致（无新增） |
+| macOS 门禁三项实机复核 | `ctest -R "gcc_tests|contract_refs|std_deps_guard"` | **100% tests passed out of 3**（gcc_tests Skipped、contract_refs 135.01s Passed、std_deps_guard Passed；total 686.83s，rc=0） |
 | **clang22 O2 32 位（矩阵列）** | `_matrix/run_matrix.sh localhost l14-clang22-O2-32 clang-22 clang++-22 O2 32` | **rc=0，335/335 PASS，0 failed**；warns=3（既有 chrono `-Wc++11-long-long`×2 + chrono oracle unused const×1，属 task-21 口径） |
 | macOS / 本机 gcc 32 位全量 | 时间预算内未重跑（改动不涉及 Darwin 特有逻辑；gcc -m32 的 libatomic 探测判定「不需要」已验证；install guard 32 位已单独验证） | — |
 

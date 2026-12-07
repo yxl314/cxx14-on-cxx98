@@ -6,6 +6,11 @@
 > 结论：**P0 = 0，P1 = 0**。差分/消毒器/32 位/6 平台时钟全部一致；仅登记 3 条 P2/P3
 > 平台边界观测（均为**文档已声明**的实现定义/平台限制，非新缺陷）与若干「已复核无缺陷」证据。
 
+> **修复状态（task-21，2026-12-07）**：F-1 已文档化（契约 #35/#36/#56 + README 平台时钟表）；
+> F-2 已修复（fail-fast + 故障注入测试 `clock_fail_test.cpp`，BUG-CHRONO-005）；
+> F-3 已加固（QPC 频率上界 + long double 防御分支）；F-4 已修复（32 位字面量）。
+> 回归证据见 `_hunt/chrono/task21-verification.md`。
+
 ## 0. 结论摘要（先看这里）
 
 | 严重度 | 数量 | 说明 |
@@ -72,7 +77,7 @@ _hunt/chrono/run_win11_chrono.sh <label> <Release|O1|O2> <x64|Win32>
 
 ## 3. 逐条发现
 
-### F-1（P2）POSIX `system_clock::now()` 只有微秒精度，与 `std::chrono` 的纳秒精度不同
+### F-1（P2，已文档化）POSIX `system_clock::now()` 只有微秒精度，与 `std::chrono` 的纳秒精度不同
 
 - 事实：`include/cxx14/detail/platform/os/posix/clock.hpp` 的 `now_wall_ns()` 固定用
   `gettimeofday`（µs），而 `std::chrono::system_clock::now()` 在 Linux 用
@@ -84,10 +89,12 @@ _hunt/chrono/run_win11_chrono.sh <label> <Release|O1|O2> <x64|Win32>
   避免 P3/P6 接线时改变 chrono 的可观察精度/边界」——是**有意**的实现定义选择（B 类）。
 - 影响：`system_clock` 只用于墙钟/`time_t` 换算时无影响；对「µs 以下计时」用户，
   应改 `steady_clock`（ns）。标准未规定 `system_clock` 精度，故不构成语义偏差。
-- 建议（可选）：在 README「平台能力矩阵」显式写「POSIX system_clock = gettimeofday（µs）」；
-  若要 ns 精度需改 `clock_gettime(CLOCK_REALTIME)`（会改变可观察精度，应单独评审）。
+- 处置（task-21，文档化，不改实现）：契约 `docs/test-contract/chrono.md` #35/#36/#56 与
+  README「平台时钟口径（真机实测）」表已显式登记「POSIX system_clock = gettimeofday（µs）、
+  计时请用 steady_clock」；若要 ns 精度需改 `clock_gettime(CLOCK_REALTIME)`（会改变可观察
+  精度，应单独评审）。
 
-### F-2（P3）POSIX 单调时钟源失败时 `now_monotonic_ns()` 静默返回 0
+### F-2（P3，已修复 BUG-CHRONO-005）POSIX 单调时钟源失败时 `now_monotonic_ns()` 静默返回 0
 
 - 事实：`posix/clock.hpp` 的 `now_monotonic_ns()` 在 `clock_gettime(CLOCK_MONOTONIC)`
   失败（理论上 EINVAL/ENOSYS，如极端 seccomp 环境）时 `return 0;`，注释写明「不拿墙钟
@@ -96,11 +103,12 @@ _hunt/chrono/run_win11_chrono.sh <label> <Release|O1|O2> <x64|Win32>
   `steady_clock::now()` 会**倒退到 epoch**（单调性破坏）而**无任何诊断**。
 - 根因：失败分支选择了「返回 0」而非「保持上次值 / abort / 返回 duration::max()」。
 - 影响：极低（需要内核/容器拒绝 CLOCK_MONOTONIC）；但违反 `is_steady == true` 的承诺。
-- 建议：失败时 `std::abort()`（或返回上次采样值并置错误标志）比静默 0 更诚实；
-  若保持现状，应在契约 `docs/test-contract/chrono.md #35/#36` 明确「退化返回 0 属未定义
-  单调行为」。（本任务只读，未改代码。）
+- 修正（task-21）：`posix/clock.hpp` 改为 `std::abort()`（fail-fast），并新增故障注入钩子
+  `CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL`（仅测试）+ 回归用例
+  `tests/unit/chrono/clock_fail_test.cpp`（EXPECT_DEATH，POSIX 生效、其它平台 N/A 断言）；
+  契约 `docs/test-contract/chrono.md` #36 登记 fail-fast 语义。
 
-### F-4（P2，已修）32 位 `ratio_test.cpp` 大整型字面量触发 `-Wlong-long`
+### F-4（P2，已修复）32 位 `ratio_test.cpp` 大整型字面量触发 `-Wlong-long`
 
 - 事实：`tests/unit/chrono/ratio_test.cpp:100` 与 `:113` 用 `cxx14::intmax_t(1000000000000)`
   比较 SI 前缀；32 位目标上 `long` 只有 32 位，1e12 十进制字面量退化为 `long long` 扩展，
@@ -116,7 +124,7 @@ _hunt/chrono/run_win11_chrono.sh <label> <Release|O1|O2> <x64|Win32>
 - 影响：仅测试侧 32 位编译门；`include/cxx14/chrono/ratio.hpp` 的同值字面量在模板实参中
   （`intmax_t` 形参，且经 `CXX14_SYSTEM_HEADER` 抑制告警），不需要改。
 
-### F-3（P3）Windows QPC 纳秒换算的理论溢出边界（QPC 频率 > 9.22 GHz）
+### F-3（P3，已加固）Windows QPC 纳秒换算的理论溢出边界（QPC 频率 > 9.22 GHz）
 
 - 事实：`include/cxx14/detail/platform/os/win32/clock.hpp` 的
   `clock::now_monotonic_ns()`：已把 `count/freq` 拆成整数秒 + 余数，但余数项
@@ -124,8 +132,9 @@ _hunt/chrono/run_win11_chrono.sh <label> <Release|O1|O2> <x64|Win32>
 - 预期 vs 实际：现实 QPC 频率为 10 MHz 或 TSC ≈ 2~4 GHz（win11 实测 100ns 粒度），
   未触发；`__rem < freq` 且 `freq * 1e9 < 2^63` 时安全。
 - 影响：仅理论边界（未来 >9.22GHz 计数器或 Hyper-V 合成频率异常时）。
-- 建议：按 `__sec` 已拆分的方式再拆余数（先 `__rem / freq` 与 `%`），或用
-  `__int128`/`unsigned long long` 计算后饱和；属 P3 防御性改进。
+- 加固（task-21）：新增 `qpc_max_safe_frequency_hz = 9223372036`（`rem*1e9` 的 int64
+  上界）；`freq > 上界` 时退回 `long double` 防御换算（误差 < 1µs，仅保证单调），
+  `freq <= 0` 时与 POSIX 一致 fail-fast（abort）。正常路径零开销。
 
 > 说明：F-1/F-2/F-3 均**不是**与 C++14 标准库的语义偏差（标准未规定 system_clock 精度、
 > 单调源失败行为、QPC 频率上限），故不升 P1；F-2 建议在契约文档登记「失败返回 0」的
