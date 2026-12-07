@@ -16,7 +16,7 @@
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
 | 测试目录 | `tests/unit/tuple/`（**10** 个 gtest TU / **47** 个 gtest 用例 + **2** 组 oracle：组 1 核心 **50** 例、组 2 交换/移动/异常安全 **18** 例 + `tuple_cat` **54 组合矩阵**）；`tests/negative/tuple/`（**19** 条） |
 | 负责任务 | task-59（分支 `feat/test-tuple`；沙箱只读 → 交付 patch 由 lead 落盘） |
-| 完成状态 | **已完成（2026-12-03；v6 基线 2026-12-04 复核同步）**：`ctest -L cxx14_module_tuple` **10/10 PASS**（x86-64；`-m32` 见平台矩阵）；负向 **19/19 PASS**（`neg_get_type_ambiguous.cpp` 随 TB-TUPLE-01 修复 `6dfe26a` 转绿）；覆盖率门禁 PASS（line **641/641**、branch **216/216**，**4** 条 call-site EH 例外登记）；mutation 7 条证据；**TB-TUPLE-01 已修复**（`__tuple_occurrences` 唯一性 enable_if）；比较家族 A-005/A-007 修复见 `r3/fix-tuple` `ec92d78` |
+| 完成状态 | **已完成（2026-12-03；v6 基线 2026-12-04 复核同步）**：`ctest -L cxx14_module_tuple` **11/11 PASS**（x86-64；`-m32` 见平台矩阵）；负向 **21/21 PASS**（`neg_get_type_ambiguous.cpp` 随 TB-TUPLE-01 修复 `6dfe26a` 转绿）；覆盖率门禁 PASS（line **641/641**、branch **216/216**，**4** 条 call-site EH 例外登记）；mutation 7 条证据；**TB-TUPLE-01 已修复**（`__tuple_occurrences` 唯一性 enable_if）；比较家族 A-005/A-007 修复见 `r3/fix-tuple` `ec92d78`；**task-39 修复转换构造 explicit 性（T-01/T-02）与 make_tuple 解包 reference_wrapper（T-03）**，T-04 登记为 B 类边界（负向 `neg_tuple_explicit_element_ctor_not_provided.cpp`） |
 
 构建/验证命令：
 
@@ -44,15 +44,15 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 3 | `explicit tuple(const Types&...)` 逐元素构造 1~8 元 | A | `[tuple.cnstr]` 20.4.2.1/2 | 逐元素拷贝构造；`explicit` | 引用元素按引用绑定（`tuple<int&>`）；`tuple<T&>` 不能从右值绑定（负向） | 元素构造异常时已构造元素析构（基础保证） | O(n) | `DefaultAndElementwiseArities`、`ReferenceConstAndEmptyElements`、`ExceptionSafetyDestroysConstructed`、负向 `neg_reference_element_from_rvalue.cpp` | `[x]` |
 | 4 | 转发构造 `template<A0..A7> tuple(A0..A7)`（1~8 元；C++14 `_UElements&&...` 的 C++98 入口） | B | `[tuple.cnstr]` 20.4.2.1/3-5 | 实参经 `detail::tuple_forward` 归一：值/const 引用原样、`tag<X>` 载体保留移动入口；可隐式转换（1 元 `tuple<int> t = 1;` 合法） | B 类：形参为**按值**定长形参（C++98 无 forwarding reference），拷贝次数与 std 差异见 §2 已知差异 K5；元数不匹配必须硬错（负向 `neg_elementwise_ctor_not_implicit.cpp`） | 元素构造异常传播 | O(n) | `CopyAndConvertingCopy`、`TagMoveConstructors`、`MoveOnlyElements`、oracle 组 1 | `[x]` |
 | 5 | 拷贝构造 / 拷贝赋值 | A | 20.4.2.1/6-7 | 逐元素拷贝；自赋值安全 | 引用元素拷贝后仍绑定同一对象 | 元素拷贝/赋值异常传播 | O(n) | `CopyAndConvertingCopy`、`ReferenceConstAndEmptyElements` | `[x]` |
-| 6 | 转换拷贝构造 / 转换拷贝赋值（同元数 1~8 元，元素可转换） | A | 20.4.2.1/8-11 | 逐元素隐式转换构造/赋值；元数不匹配硬错 | 引用元素 + 不同值类型（`tuple<int&>` ← `tuple<int>` 等） | 转换/赋值异常传播 | O(n) | `CopyAndConvertingCopy`、oracle 组 1 `convert_*` | `[x]` |
+| 6 | 转换拷贝构造 / 转换拷贝赋值（同元数 1~8 元，元素可转换） | A | 20.4.2.1/8-11 | 逐元素隐式转换构造/赋值；元数不匹配硬错 | **C++14 条件 explicit 在 C++98 用「恒非 explicit」近似**（T-01/T-02，task-39 去 explicit）：`is_convertible` 为真的形态与 std 等价（`tuple<long> t = make_tuple(1);` 合法）；**仅显式可转换的元素形态不可用**（T-04，B 类边界见 §7.2 K6）；引用元素 + 不同值类型（`tuple<int&>` ← `tuple<int>` 等） | 转换/赋值异常传播 | O(n) | `CopyAndConvertingCopy`、oracle 组 1 `convert_*`、`tuple_converting_ctor_test.cpp:CopyInitializationArities/TagMoveCopyInitialization/ConvertingAssignmentUnaffected` | `[x]` |
 | 7 | `tuple(const tag<tuple>&)` / `operator=(const tag<tuple>&)`（C++14 移动构造/赋值的 C++98 载体） | B | 20.4.2.1/12-15 | `cxx14::move(t)` 转移元素；moved-from 源元素被搬空（本库契约明确源变 -1/空） | B 类：C++98 无右值引用，用 `tag<tuple>` 载体表达（与 `move` 模块同约定）；引用元素移动构造必须绑定原 referent（BUG-TUPLE-004） | 元素移动入口异常传播 | O(n) | `TagMoveConstructors`、`MoveAssignments`、`ReferenceConstAndEmptyElements`、oracle 组 2 `ref_*_move_identity` | `[x]` |
 | 8 | 转换移动构造 / 转换移动赋值（2~8 元；1 元平凡） | A | 20.4.2.1/16-19 | 元素类型可转换时按移动语义构造/赋值（源被搬空） | BUG-TUPLE-005（7 处 `_M_tail` 取错类）、BUG-TUPLE-006（缺转换移动赋值） | 同 #7 | O(n) | `ConvertingMoveConstructors`、`MoveAssignments`、oracle 组 2 `convert_move_*` | `[x]` |
-| 9 | `tuple<T1,T2>` 的 pair 互操作（`tuple(const pair<U1,U2>&)`、`tuple(const tag<pair<U1,U2>>&)`、`operator=(const pair<U1,U2>&)`、`operator=(const tag<pair<...>>&)`） | A | `[tuple.cnstr]` 20.4.2.1/20-27（GCC 6.4 2 元偏特化接口） | pair → tuple 构造/赋值；元素可转换；pair 右值经 tag 载体 | BUG-TUPLE-008（修复前整族缺失）；`tie(...) = make_pair(...)` 可用 | 元素构造/赋值异常传播 | O(1) | `PairInterop`、oracle 组 1 `pair_*` | `[x]` |
+| 9 | `tuple<T1,T2>` 的 pair 互操作（`tuple(const pair<U1,U2>&)`、`tuple(const tag<pair<U1,U2>>&)`、`operator=(const pair<U1,U2>&)`、`operator=(const tag<pair<...>>&)`） | A | `[tuple.cnstr]` 20.4.2.1/20-27（GCC 6.4 2 元偏特化接口） | pair → tuple 构造/赋值；元素可转换；pair 右值经 tag 载体；**拷贝初始化**（`tuple<int,double> t = make_pair(1,2.5);`） | BUG-TUPLE-008（修复前整族缺失）；**T-02（task-39）去 explicit：pair→tuple 拷贝初始化恢复 C++14 语义**；`tie(...) = make_pair(...)` 可用 | 元素构造/赋值异常传播 | O(1) | `PairInterop`、oracle 组 1 `pair_*`、`tuple_converting_ctor_test.cpp:PairCopyInitialization/PairTagMoveCopyInitialization` | `[x]` |
 | 10 | `get<I>(tuple&)` / `get<I>(const tuple&)` / `get<I>(const tag<tuple>&)`（I = 0..7） | A | `[tuple.elem]` 20.4.2.6/1-3 | 返回 `tuple_element<I>::type&` / `const&` / 左值（右值形态以 tag 载体返回元素左值，调用点再 move） | I 越界硬错（`neg_get_index_out_of_bounds.cpp`、`neg_get_empty_tuple.cpp`）；引用元素返回引用身份 | `throw()` | O(1) | `tuple_get_traits_test.cpp`（GetByIndex*/GetRvalueTagForm/ReferenceElementIdentity）、oracle 组 1 `get_*` | `[x]` |
 | 11 | `get<T>(tuple&)` / `get<T>(const tuple&)`（按类型取元素） | A | `[tuple.elem]` 20.4.2.6/4-5 | 返回唯一该类型元素的引用 | **已修复（TB-TUPLE-01，`6dfe26a`）**：`__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 要求“恰出现一次”；重复类型 `get<int>(tuple<int,int>)` 编译期拒绝（std 同），缺失类型仍硬错（`neg_get_type_missing.cpp`）；负向 `neg_get_type_ambiguous.cpp` 绿 | `throw()` | O(1) | `GetByType`、oracle 组 1 `get_type_*`、负向 `neg_get_type_missing.cpp` / `neg_get_type_ambiguous.cpp`（绿） | `[x]` |
 | 12 | `cxx14::tuple_size<tuple<...>>`（含 cv 特化，经 variadic 模块） | A | `[tuple.helper]` 20.4.2.5/1-2 | 元数 = 0..8；cv 形式同值 | — | 编译期 | 编译期 | `TupleSizeAndElementTraits`、oracle 组 1 `size_*`/`cv_tuple_size` | `[x]` |
 | 13 | `cxx14::tuple_element<I, tuple<...>>`（含 cv/引用保留） | A | `[tuple.helper]` 20.4.2.5/3-4 | 第 I 个元素类型；引用元素保留引用；cv 形式加 cv | I 越界硬错（负向 `neg_tuple_element_out_of_bounds.cpp`） | 编译期 | 编译期 | `TupleSizeAndElementTraits`、oracle 组 1 `elem_*`、负向 | `[x]` |
-| 14 | `cxx14::make_tuple(a0..a7)` 0~8 元 | A | `[tuple.creation]` 20.4.2.4/1-3 | 结果元素 `decay`：引用→值、数组/字符串字面量→`T*`/`const T*`（**保留数组元素 const**）、`tag<X>`→`X`（移动） | BUG-TUPLE-002（`const _M0&` 形参丢数组 const → 编译失败/错类型）；>8 元硬错（负向 `neg_make_tuple_arity9.cpp`） | 元素构造异常传播 | O(n) | `tuple_make_tie_test.cpp`（MakeTupleArities/MakeTupleDecayArraysAndLiterals/TagMoveCarrier）、oracle 组 1 `make_*` | `[x]` |
+| 14 | `cxx14::make_tuple(a0..a7)` 0~8 元 | A | `[tuple.creation]` 20.4.2.4/1-3 | 结果元素 `decay`：引用→值、数组/字符串字面量→`T*`/`const T*`（**保留数组元素 const**）、`tag<X>`→`X`（移动）、**`reference_wrapper<X>`→`X&`**（T-03，task-39 补 `__decay_and_strip` 特化） | BUG-TUPLE-002（`const _M0&` 形参丢数组 const → 编译失败/错类型）；>8 元硬错（负向 `neg_make_tuple_arity9.cpp`）；**T-03 修复前 `make_tuple(ref(x))` 误得 `tuple<reference_wrapper<int>>`** | 元素构造异常传播 | O(n) | `tuple_make_tie_test.cpp`（MakeTupleArities/MakeTupleDecayArraysAndLiterals/TagMoveCarrier）、oracle 组 1 `make_*`、`tuple_converting_ctor_test.cpp:ReferenceWrapperUnwrapped/ConstReferenceWrapperUnwrapped/ValueDecayUnaffected` | `[x]` |
 | 15 | `cxx14::tie(a0..a7)` 0~8 元 | A | `[tuple.creation]` 20.4.2.4/4 | 返回 `tuple<T0&..T7&>`；赋值写穿实参；支持 `ignore` 占位与跨值类型赋值 | 0 元 `tie()` 返回 `tuple<>` | 赋值异常传播 | O(n) | `TieAritiesAndAssignment`、oracle 组 1 `tie_*` | `[x]` |
 | 16 | `cxx14::ignore`（`_Swallow_assign` 常量） | A | `[tuple.creation]` 20.4.2.4/5-6 | 任意右值可赋给 ignore 且无副作用；可作 tie 占位 | — | 不抛 | O(1) | `TieAritiesAndAssignment`、oracle 组 1 `tie_ignore` | `[x]` |
 | 17 | `cxx14::forward_as_tuple(a0..a7)` 0~8 元 | B | `[tuple.creation]` 20.4.2.4/7 | 返回 `tuple<T&...>` 转发引用 | **B 类**：C++14 std 为 `tuple<T&&...>`（值类别保留），C++98 无右值引用 → 实参必须左值；右值实参硬错（负向 `neg_forward_as_tuple_rvalue.cpp`，已知差异 K1） | 不抛 | O(n) | `ForwardAsTuple`、oracle 组 1 `forward_tuple_value`、负向 | `[x]` |
@@ -103,9 +103,9 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 实际输出：组 1 50/50、组 2 18/18 逐项一致；`tuple_cat` 矩阵 54/54 一致。
 
-## 3. 负向测试清单（19 条；19 PASS）
+## 3. 负向测试清单（21 条；21 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module tuple` → `总计 19 项：PASS 19`。
+运行：`python3 tools/run_negative_tests.py --repo . --module tuple` → `总计 21 项：PASS 21`。
 
 | # | 契约点 | 用例文件（`tests/negative/tuple/`） | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -128,6 +128,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 17 | initializer_list 构造（D） | `neg_initializer_list_ctor_not_provided.cpp` | `must be initialized by constructor|...` | 编译失败 |
 | 18 | pair piecewise 构造（B/D） | `neg_piecewise_pair_ctor_not_provided.cpp` | `no matching function|no viable` | 编译失败 |
 | 19 | `get<T>(tag<tuple>)`（K3） | `neg_get_type_on_tag_tuple_not_provided.cpp` | `no matching function|no type named` | 编译失败 |
+| 20 | 仅显式可转换元素的转换构造（T-04/K6，B 类边界） | `neg_tuple_explicit_element_ctor_not_provided.cpp` | `no matching function|no known conversion|not a function` | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -174,7 +175,7 @@ $ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 | 平台 | 命令 | 结果 |
 |---|---|---|
-| x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **10/10 PASS**（v6 复核；历史 9/9） |
+| x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **11/11 PASS**（task-39 新增转换构造回归 TU；历史 10/10） |
 | `-m32`（g++ 15.2，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
 
 ## 7. 已知差异、新发现缺陷与未解决项
@@ -196,6 +197,8 @@ $ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 K1 `forward_as_tuple` 右值 / K2 `tuple_cat` 右值源 / K3 `get<T>(右值 tuple)`：C++98 无右值引用，均为文档化 API 边界（§2，负向证明）；K4 MSVC 空基址布局；K5 定长按值形参（语义等价）。
 
+K6 **仅显式可转换元素的转换构造**（T-04，task-39 登记，P3）：`tuple<E> t(make_tuple(1))`（`E::E(int)` 为 explicit）在 C++14 std 合法（`is_constructible` 语义 + 直接初始化），本库转换构造经基类 `_Head_base(const int&)` 逐元素初始化，要求隐式转换 → 硬错。C++98 无法诚实表达条件 explicit/is_constructible，登记为 B 类边界；负向 `neg_tuple_explicit_element_ctor_not_provided.cpp` 锁定"不可用"，不写正向回归。
+
 ### 7.3 未解决项 / 风险
 
 1. **TB-TUPLE-01**：已修（`6dfe26a`），负向转 PASS；若后续回归需保持 `neg_get_type_ambiguous.cpp` 绿。
@@ -207,12 +210,12 @@ K1 `forward_as_tuple` 右值 / K2 `tuple_cat` 右值源 / K3 `get<T>(右值 tupl
 ## 8. 完成核对清单
 
 - [x] 公开头文件逐个列尽（1 个公开头、42 行契约覆盖全部公开名字；实现辅助名与 0~8 元上限已登记）
-- [x] A 类全部等价验证；B 类边界与已知差异 K1~K5 已登记并测试；C/D 类有负向用例（19 项 PASS）
+- [x] A 类全部等价验证；B 类边界与已知差异 K1~K6 已登记并测试；C/D 类有负向用例（21 项 PASS）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
 - [x] oracle 双标准差分 2 组（50 + 18 用例） + `tuple_cat` **54 组合矩阵**（单源 9 + 双源 45），逐项一致
 - [x] 引用写穿证据（`tuple_cat(tuple<int&>)` 写结果即写源，x=42）与 const 保留证据
-- [x] 负向 19 条（**19 PASS**；TB-TUPLE-01 已修 `6dfe26a`）
+- [x] 负向 21 条（**21 PASS**；TB-TUPLE-01 已修 `6dfe26a`；task-39 新增 T-04 边界负向）
 - [x] `coverage_report.py --module tuple --gate` PASS（line **641/641**、branch **216/216**；**4** 条 call-site EH 例外）
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
-- [x] `ctest -L cxx14_module_tuple` x86-64 **10/10**（v6 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
+- [x] `ctest -L cxx14_module_tuple` x86-64 **11/11**（task-39 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
 - [x] 报告 `test-rewrite-tuple.md`（git 历史归档）：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项

@@ -122,6 +122,12 @@ template <typename _T0 = null_type, typename _T1 = null_type,
           typename _T6 = null_type, typename _T7 = null_type>
 class tuple;
 
+/* T-03（task-39）：make_tuple 需按 C++14 [tuple.creation]/1 解包
+   reference_wrapper（__decay_and_strip 特化）；该类型由 functional 模块定义，
+   本头只做前向声明（与 tag 同一手法，不引入模块依赖）。 */
+template <typename _Tp>
+class reference_wrapper;
+
 namespace detail
 {
 
@@ -1446,7 +1452,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（1 元转换构造）
     template <typename _U0>
-    explicit tuple(const tuple<_U0> &__other,
+    tuple(const tuple<_U0> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
@@ -1457,7 +1463,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（1 元转换移动；tag 载体）
     template <typename _U0>
-    explicit tuple(const tag<tuple<_U0> > &__other,
+    tuple(const tag<tuple<_U0> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
@@ -1468,7 +1474,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（2 元转换构造）
     template <typename _U0, typename _U1>
-    explicit tuple(const tuple<_U0, _U1> &__other,
+    tuple(const tuple<_U0, _U1> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
@@ -1479,7 +1485,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（2 元转换移动；tag 载体）
     template <typename _U0, typename _U1>
-    explicit tuple(const tag<tuple<_U0, _U1> > &__other,
+    tuple(const tag<tuple<_U0, _U1> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
@@ -1490,7 +1496,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（3 元转换构造）
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tuple<_U0, _U1, _U2> &__other,
+    tuple(const tuple<_U0, _U1, _U2> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
@@ -1501,7 +1507,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（3 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
@@ -1512,7 +1518,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（4 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
+    tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
@@ -1523,7 +1529,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（4 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
@@ -1534,7 +1540,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（5 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
+    tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
@@ -1545,7 +1551,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（5 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
@@ -1556,7 +1562,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（6 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
+    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
@@ -1567,7 +1573,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（6 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
@@ -1578,7 +1584,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（7 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
+    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
@@ -1589,7 +1595,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（7 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
@@ -1600,7 +1606,7 @@ public:
 
     // GCC: tuple(const tuple<_UElements...>& __other)（8 元转换构造）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
+    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
@@ -1611,7 +1617,7 @@ public:
 
     // GCC: tuple(tuple<_UElements...>&& __other)（8 元转换移动；tag 载体）
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
+    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                           detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
@@ -1623,7 +1629,7 @@ public:
     // GCC tuple<_T1, _T2> 偏特化的 pair 接口并入主模板（用“元数==2”约束）：
     // pair 两元素构造 / pair 右值（tag 载体）构造（BUG-TUPLE-008）。
     template <typename _U1, typename _U2>
-    explicit tuple(const pair<_U1, _U2> &__pair_in,
+    tuple(const pair<_U1, _U2> &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
                            detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
@@ -1632,7 +1638,7 @@ public:
     }
 
     template <typename _U1, typename _U2>
-    explicit tuple(const tag<pair<_U1, _U2> > &__pair_in,
+    tuple(const tag<pair<_U1, _U2> > &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
                            detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
@@ -1911,6 +1917,16 @@ template <typename _Tp>
 struct __decay_and_strip<const tag<_Tp> >
 {
     typedef _Tp __type;
+};
+
+/* T-03（task-39）：C++14 [tuple.creation]/1 规定 make_tuple 的结果元素类型为
+   __decay_and_strip<Ti>，其中 reference_wrapper<X> 解包为 X&（GCC 6.4
+   __strip_reference_wrapper 同款）。此前缺失该特化 → make_tuple(ref(x)) 的
+   结果类型是 tuple<reference_wrapper<X>> 而非 tuple<X&>（狩猎报告 T-03）。 */
+template <typename _Tp>
+struct __decay_and_strip<reference_wrapper<_Tp> >
+{
+    typedef _Tp &__type;
 };
 
 // GCC: __get_helper(__Tuple_impl<__i, _Head, _Tail...>&)

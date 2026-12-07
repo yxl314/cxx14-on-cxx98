@@ -1055,17 +1055,35 @@ struct is_integral_impl<unsigned long> : true_type
 {
 };
 
-CXX14_DETAIL_LONG_LONG_PUSH
-CXX14_EXTENSION template <>
-struct is_integral_impl<long long> : true_type
+/* BUG-TT-012 修复：long long 拼写不再直接出现在本头。
+ *
+ * 根因：GCC 5.x 的 `-Wlong-long`（-pedantic 下的 C++98 扩展告警）**不受
+ * `#pragma GCC diagnostic ignored "-Wlong-long"` 抑制**（GCC 5.4 实测：pragma
+ * 被静默忽略；GCC 11+/Clang 正常），而本头原先用
+ * `CXX14_DETAIL_LONG_LONG_PUSH CXX14_EXTENSION template <> struct
+ * is_integral_impl<long long>` 的写法：`__extension__` 只作用于 `template`
+ * 声明而**不覆盖模板实参里的 long long 记号**，故 GCC 5.4 上每个 long long
+ * 拼写各报 1 条告警（共 11 条，见 task-40 报告）。
+ *
+ * 修法：统一下沉平台层已归一化的 64 位整型别名
+ * `platform::compiler::long_long` / `unsigned_long_long`（其自身 typedef
+ * 处在 platform/compiler/types.hpp 的 `__extension__` + 版本分档 pragma 抑制
+ * 区段内，GCC 4.4.7/5.4/11/15、Clang、MSVC 实测零告警）。类型同一性不变
+ * （别名即 long long），特化选择/`is_same` 语义与直接拼写完全一致；同时不再
+ * 需要本头的 pragma push/pop 区段（平台层已收口）。
+ *
+ * 不采用「全局 -Wno-long-long / 关闭 -pedantic」：那会掩盖业务代码里的真实
+ * 扩展用法，违背零容忍门禁；也不采用 `#pragma GCC system_header`（GCC 4.4
+ * 回退档已有，但会把整个模块降级为系统头而失去告警）。 */
+template <>
+struct is_integral_impl<platform::compiler::long_long> : true_type
 {
 };
 
-CXX14_EXTENSION template <>
-struct is_integral_impl<unsigned long long> : true_type
+template <>
+struct is_integral_impl<platform::compiler::unsigned_long_long> : true_type
 {
 };
-CXX14_DETAIL_LONG_LONG_POP
 } // namespace detail
 
 template <typename T>
@@ -1152,12 +1170,10 @@ struct is_signed_impl<long> : true_type
 {
 };
 
-CXX14_DETAIL_LONG_LONG_PUSH
-CXX14_EXTENSION template <>
-struct is_signed_impl<long long> : true_type
+template <>
+struct is_signed_impl<platform::compiler::long_long> : true_type
 {
 };
-CXX14_DETAIL_LONG_LONG_POP
 
 template <>
 struct is_signed_impl<char> : integral_constant<bool, ((char)-1 < 0)>
@@ -1540,19 +1556,17 @@ struct make_signed_impl<unsigned long>
 	typedef long type;
 };
 
-CXX14_DETAIL_LONG_LONG_PUSH
-CXX14_EXTENSION template <>
-struct make_signed_impl<long long>
+template <>
+struct make_signed_impl<platform::compiler::long_long>
 {
-	typedef long long type;
+	typedef platform::compiler::long_long type;
 };
 
-CXX14_EXTENSION template <>
-struct make_signed_impl<unsigned long long>
+template <>
+struct make_signed_impl<platform::compiler::unsigned_long_long>
 {
-	typedef long long type;
+	typedef platform::compiler::long_long type;
 };
-CXX14_DETAIL_LONG_LONG_POP
 
 /* wchar_t 按**宽度**映射到同宽带符号类型（BUG-TT-007）：4 字节实现
    （Linux/macOS 等 LP64 平台）→ int；2 字节实现（Windows/MSVC/MinGW、
@@ -1626,19 +1640,17 @@ struct make_unsigned_impl<unsigned long>
 	typedef unsigned long type;
 };
 
-CXX14_DETAIL_LONG_LONG_PUSH
-CXX14_EXTENSION template <>
-struct make_unsigned_impl<long long>
+template <>
+struct make_unsigned_impl<platform::compiler::long_long>
 {
-	typedef unsigned long long type;
+	typedef platform::compiler::unsigned_long_long type;
 };
 
-CXX14_EXTENSION template <>
-struct make_unsigned_impl<unsigned long long>
+template <>
+struct make_unsigned_impl<platform::compiler::unsigned_long_long>
 {
-	typedef unsigned long long type;
+	typedef platform::compiler::unsigned_long_long type;
 };
-CXX14_DETAIL_LONG_LONG_POP
 
 template <>
 struct make_unsigned_impl<wchar_t>
@@ -4554,7 +4566,7 @@ struct static_assertion<true>
 // 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。
 // ---------------------------------------------------------------------------
 #undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
-#undef CXX14_DETAIL_LONG_LONG_PUSH
-#undef CXX14_DETAIL_LONG_LONG_POP
+/* 本头已不再需要 CXX14_DETAIL_LONG_LONG_PUSH/POP（long long 拼写全部下沉到
+ * platform::compiler 别名，BUG-TT-012）；平台层的宏仍保留给其它业务头。 */
 
 #endif // CXX14_TYPE_TRAITS_HPP

@@ -1,0 +1,124 @@
+get0_lvalue_type                           ref=OK   cc=OK  
+    same: 0
+get1_lvalue_type                           ref=OK   cc=OK  
+    same: 0
+get0_const_type                            ref=OK   cc=OK  
+    same: 0
+get0_rvalue_type                           ref=OK   cc=FAIL
+    cc : /tmp/tmp.4K7a9KF68R/t.cpp:25:71: error: parse error in template argument list
+get_ref_element                            ref=OK   cc=OK  
+    same: 0
+get_by_type                                ref=OK   cc=OK  
+    same: 0
+get_by_type_const                          ref=OK   cc=OK  
+    same: 0
+get_index7                                 ref=OK   cc=OK  
+    same: 8
+get_index7_type                            ref=OK   cc=OK  
+    same: 0
+elem0_type                                 ref=OK   cc=OK  
+    same: 1
+elem2_type                                 ref=OK   cc=OK  
+    same: 1
+elem_ref_type                              ref=OK   cc=OK  
+    same: 1
+elem_const_type                            ref=OK   cc=OK  
+    same: 1
+size_empty                                 ref=OK   cc=OK  
+    same: 0 0
+size_three                                 ref=OK   cc=OK  
+    same: 3 3
+size_pair                                  ref=OK   cc=OK  
+    same: 2
+elem_pair                                  ref=OK   cc=OK  
+    same: 1
+make_types                                 ref=OK   cc=OK  
+    same: 1
+make_literal_decay                         ref=OK   cc=OK  
+    same: 1
+make_array_decay                           ref=OK   cc=OK  
+    same: 1
+make_ref_decay                             ref=OK   cc=OK  
+    same: 1
+make_move_value                            ref=OK   cc=OK  
+    same: 1
+make_empty                                 ref=OK   cc=OK  
+    same: 1
+make_arity8                                ref=OK   cc=OK  
+    same: ok
+make_values                                ref=OK   cc=OK  
+    same: 1 2.5
+tie_types                                  ref=OK   cc=OK  
+    same: 1
+tie_assign                                 ref=OK   cc=OK  
+    same: 3 4.5
+tie_ignore                                 ref=OK   cc=OK  
+    same: 5
+ignore_assign                              ref=OK   cc=OK  
+    same: ok
+fwd_tuple_types                            ref=OK   cc=OK  
+    same: 1
+cat_two                                    ref=OK   cc=OK  
+    same: 1
+cat_ref                                    ref=OK   cc=OK  
+    same: 1
+cat_const_ref                              ref=OK   cc=OK  
+    same: 1
+cat_empty                                  ref=OK   cc=OK  
+    same: 4
+cat_zero                                   ref=OK   cc=OK  
+    same: 1
+cat_values                                 ref=OK   cc=OK  
+    same: 1 x 2.5
+cmp_returns                                ref=OK   cc=OK  
+    same: 0 1 1 1 0 0
+cmp_custom                                 ref=OK   cc=OK  
+    same: 1 0
+swap_member                                ref=OK   cc=OK  
+    same: 3 2.0
+swap_free                                  ref=OK   cc=OK  
+    same: 3 2.0
+swap_empty                                 ref=OK   cc=OK  
+    same: ok
+pair_to_tuple                              ref=OK   cc=OK  
+    same: 1 2.0
+pair_assign_tuple                          ref=OK   cc=OK  
+    same: 1 2.0
+pair_get                                   ref=OK   cc=OK  
+    same: 7
+pair_swap                                  ref=OK   cc=OK  
+    same: 3 2.0
+pair_piecewise                             ref=OK   cc=FAIL
+    cc : /tmp/tmp.4K7a9KF68R/t.cpp:25:118: error: no matching function for call to ‘cxx14::pair<cxx14::tuple<int, int>, double>::pair(const cxx14::piecewise_construct_t&, cxx14::tuple<int, int>, cxx14::tuple<double, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type>)’
+piecewise_visible                          ref=OK   cc=OK  
+    same: ok
+ref_element_identity                       ref=OK   cc=OK  
+    same: 9 9
+ref_element_copy                           ref=OK   cc=OK  
+    same: 6
+const_element                              ref=OK   cc=OK  
+    same: 3
+ebo_type                                   ref=OK   cc=OK  
+    same: 1 1
+empty_tuple_size                           ref=OK   cc=OK  
+    same: 1
+nested_tuple                               ref=OK   cc=OK  
+    same: 1 x 2.0
+convert_implicit_ok                        ref=OK   cc=OK  
+    same: ok
+convert_explicit_reject                    ref=FAIL cc=FAIL
+    ref: /tmp/tmp.4K7a9KF68R/t.cpp:25:55: error: conversion from ‘tuple<int>’ to non-scalar type ‘tuple<ExplicitOnly>’ requested
+    cc : ../../../include/cxx14/tuple/tuple.hpp:526:80: error: no matching function for call to ‘cxx14::_Head_base<0, ExplicitOnly, false>::_Head_base(const int&)’
+convert_explicit_direct                    ref=OK   cc=FAIL
+    cc : ../../../include/cxx14/tuple/tuple.hpp:526:80: error: no matching function for call to ‘cxx14::_Head_base<0, ExplicitOnly, false>::_Head_base(const int&)’
+elementwise_implicit1                      ref=OK   cc=OK  
+    same: ok
+copy_ctor_implicit                         ref=OK   cc=OK  
+    same: ok
+convert_narrowing                          ref=OK   cc=OK  
+    same: 44
+convert_diff_arity                         ref=FAIL cc=FAIL
+    ref: /tmp/tmp.4K7a9KF68R/t.cpp:25:59: error: no matching function for call to ‘std::tuple<int, int>::tuple(std::tuple<int>&, std::tuple<int>&)’
+    cc : ../../../include/cxx14/tuple/tuple.hpp:607:105: error: ‘cxx14::_Head_base<0, int, false>’ is an inaccessible base of ‘cxx14::tuple<int>’
+constexpr_tuple                            ref=OK   cc=FAIL
+    cc : /tmp/tmp.4K7a9KF68R/t.cpp:25:13: error: ‘constexpr’ was not declared in this scope

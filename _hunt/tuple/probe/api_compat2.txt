@@ -1,0 +1,52 @@
+convert_copy_init_1                        ref=OK   cc=FAIL
+    cc : ../../../include/cxx14/tuple/tuple.hpp:507:54: error: no matching function for call to ‘cxx14::_Head_base<0, long int, false>::_Head_base(const cxx14::tuple<int, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type>&)’
+convert_copy_init_2                        ref=OK   cc=OK  
+    same: ok
+convert_assign_1                           ref=OK   cc=OK  
+    same: 1
+convert_assign_2                           ref=OK   cc=OK  
+    same: 1
+pair_copy_init                             ref=OK   cc=FAIL
+    cc : ../../../include/cxx14/tuple/tuple.hpp:1394:59: error: no matching function for call to ‘cxx14::_Tuple_impl<0, cxx14::typelist<int, cxx14::typelist<double, cxx14::null_type> > >::_Tuple_impl(const cxx14::pair<int, double>&)’
+pair_copy_init_init                        ref=OK   cc=OK  
+    same: ok
+pair_assign                                ref=OK   cc=OK  
+    same: ok
+cmp_diff_types                             ref=OK   cc=OK  
+    same: 1
+cmp_ref_elements                           ref=OK   cc=OK  
+    same: 1 0
+cmp_const_elements                         ref=OK   cc=OK  
+    same: 1
+cmp_nested                                 ref=OK   cc=OK  
+    same: 1
+tuple_size_volatile                        ref=OK   cc=OK  
+    same: 2
+tuple_element_volatile                     ref=OK   cc=OK  
+    same: 1
+tuple_element_pair_volatile                ref=OK   cc=OK  
+    same: 1
+empty_tag_move                             ref=OK   cc=FAIL
+    cc : /tmp/tmp.iHTILQ2jGE/t.cpp:18:49: error: no matching function for call to ‘cxx14::tuple<>::tuple(cxx14::detail::minimal::enable_if<true, cxx14::tag<cxx14::tuple<> > >::type)’
+empty_swap                                 ref=OK   cc=OK  
+    same: ok
+get_const_tag                              ref=OK   cc=OK  
+    same: 1
+get_tag_lvalue                             ref=OK   cc=OK  
+    same: 1
+get8                                       ref=OK   cc=OK  
+    same: 122
+cat_nested                                 ref=OK   cc=OK  
+    same: 1 x
+cat_lvalue_twice                           ref=OK   cc=OK  
+    same: 1 1
+arity8_construct                           ref=OK   cc=OK  
+    same: ok
+arity8_compare                             ref=OK   cc=OK  
+    same: 1
+arity8_swap                                ref=OK   cc=OK  
+    same: 2
+make_const_ref                             ref=OK   cc=FAIL
+    cc : ../../../include/cxx14/tuple/tuple.hpp:507:54: error: no matching function for call to ‘cxx14::_Head_base<0, const int&, false>::_Head_base(const cxx14::tuple<cxx14::reference_wrapper<const int>, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type, cxx14::null_type>&)’
+make_pair_like                             ref=OK   cc=OK  
+    same: ok

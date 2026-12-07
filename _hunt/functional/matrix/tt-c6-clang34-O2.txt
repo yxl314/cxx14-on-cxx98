@@ -1,0 +1,1 @@
+RESULT tt-c6-clang34-O2 rc=0 warns=666 100% tests passed, 0 tests failed out of 11
