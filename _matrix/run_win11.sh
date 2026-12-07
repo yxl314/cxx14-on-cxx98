@@ -57,7 +57,11 @@ echo "[matrix-win] $LABEL: config=$REQ_CONFIG arch=$ARCH dst=$DST"
 $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
 
 # ---- 1) 传输快照 ----
-if ! git -C "$REPO" archive --format=tar HEAD | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
+# 快照 = 工作树（含未提交的平台修复；排除 .git/_hunt/_matrix/build*），
+# 以便矩阵验证当前工作树口径而不是落后的 HEAD。
+if ! tar -C "$REPO" --exclude=.git --exclude=_hunt --exclude=_matrix \
+       --exclude=_wt --exclude='build*' --exclude='*.o' -cf - . \
+     | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
   echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 snapshot=FAIL" | tee "$RESULT_TXT"; exit 1
 fi
 
