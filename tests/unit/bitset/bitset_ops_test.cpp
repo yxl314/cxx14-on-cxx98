@@ -15,6 +15,15 @@
 
 #include "bitset_test_util.hpp"
 
+/* v8.2 warning 矩阵：位运算用例刻意验证 `b ^= b` 自赋值语义（结果必须清零），
+ * clang≥13 对显式自赋值报 -Wself-assign-overloaded；旧 clang 无该诊断，
+ * 写 pragma 反而 -Wunknown-pragmas → 按 __has_warning 门控定点抑制。 */
+#if defined(__clang__)
+# if __has_warning("-Wself-assign-overloaded")
+#  pragma clang diagnostic ignored "-Wself-assign-overloaded"
+# endif
+#endif
+
 namespace
 {
 
