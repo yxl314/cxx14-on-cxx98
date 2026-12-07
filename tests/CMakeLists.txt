@@ -798,12 +798,21 @@ endfunction()
 
   # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
-    if(MSVC)
-      # GCC testsuite 的 .exp 驱动依赖 g++/libstdc++/collect2，MSVC 无对应
-      # 运行环境（win11 实测 920s 超时且 20 个假 FAIL-LIB）。注册同名 CTest
-      # SKIP 占位：ctest 记 Skipped（不伪造 Passed，也不是 Failed），原因可审计。
-      cxx14_add_skip_test(gcc_tests
-        "GCC testsuite 需要 g++/libstdc++/collect2 运行环境，MSVC 不可运行；本平台改由 C++ gtest + 其它门禁覆盖")
+    if(MSVC OR APPLE)
+      # GCC testsuite 的 .exp 驱动依赖真正的 GNU g++/libstdc++/collect2：
+      #   * MSVC：无对应运行环境（win11 实测 920s 超时且 20 个假 FAIL-LIB）；
+      #   * macOS：默认工具链是 AppleClang（`g++` 是 clang++ 的别名，无
+      #     libstdc++/collect2），Darwin 实测该用例必失败（macOS 335 矩阵 3 FAIL
+      #     之一）。注册同名 CTest SKIP 占位：ctest 记 Skipped（不伪造 Passed，
+      #     也不是 Failed），原因可审计；真实 GCC 套件在 GNU/Linux 平台照常真跑。
+      if(MSVC)
+        set(_cxx14_gcc_skip_reason
+          "GCC testsuite 需要 g++/libstdc++/collect2 运行环境，MSVC 不可运行；本平台改由 C++ gtest + 其它门禁覆盖")
+      else()
+        set(_cxx14_gcc_skip_reason
+          "macOS 默认工具链为 AppleClang（g++ 是 clang++ 别名，无 GNU libstdc++/collect2），GCC testsuite 不可运行；由 Linux/GNU 平台照常真跑")
+      endif()
+      cxx14_add_skip_test(gcc_tests "${_cxx14_gcc_skip_reason}")
       cxx14_set_test_labels(gcc_tests "cxx14_infra;cxx14_legacy_corpus")
     else()
       cxx14_add_test_command(gcc_tests ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_gcc_tests.py --profile cxx98 --jobs 4)
@@ -842,7 +851,10 @@ endfunction()
   # 「type_traits 123 行契约整表缺失 / chrono 67.6% 引用陈旧」类文档漂移复发。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_contract_refs.py")
     cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
-    set_tests_properties(contract_refs PROPERTIES TIMEOUT 120)
+    # macOS 冷启动/并发负载下实测 ~20s（AppleClang 17/CMake 4.5）；原 120s 在
+    # 共享宿主全量 ctest 并发时不够稳定 → 放宽到 600s（仍远小于"卡死"量级，
+    # 真卡死会明确 Timeout 而不是静默跳过）。
+    set_tests_properties(contract_refs PROPERTIES TIMEOUT 600)
   cxx14_set_test_labels(contract_refs "cxx14_infra")
   endif()
 
@@ -992,8 +1004,11 @@ endfunction()
           "GCC/libstdc++ 口径依赖 nm/-fsyntax-only/-pedantic/-fno-rtti/<bits/*> 宿主头，MSVC 不可运行；由 /W4 构建与 oracle 差分覆盖")
         cxx14_set_test_labels(std_deps_guard "cxx14_infra")
       else()
+        # hostile 模式要真实编译/链接 S1-S12 探针，macOS（AppleClang 17）实测
+        # real 582s（含 S10/S11b/S11c 三个"未验证"项的 FAIL 证据输出）；并行
+        # 全量 ctest 下留 6x 余量 → 3600s。不放行：超时仍是明确 FAIL。
         cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}" --cxx "${CMAKE_CXX_COMPILER}" --link-check --hostile --gate)
-        set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 1800)
+        set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600)
         cxx14_set_test_labels(std_deps_guard "cxx14_infra")
       endif()
     endif()
