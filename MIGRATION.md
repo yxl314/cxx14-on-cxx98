@@ -12,7 +12,7 @@
 | **git bundle** | honor `~/桌面/code/cxx14-r2-final.bundle` | 完整历史（含全部 R2 修复与文档），`main` 可检出 |
 | **干净仓库副本** | honor `~/桌面/code/cxx14-r2-final` | 从 bundle 克隆，HEAD = 最终 main；工作区干净 |
 | **权威仓库** | honor `~/桌面/code/cxx14-on-cxx98` | main 已快进到最终 main（原 85ef02b 的文档提交已合并为祖先） |
-| R2 报告归档 | honor `~/桌面/code/R2-REPORTS-2026-12-07/` | 19 份 `R2-HUNT-*.md` + `R2-BUG-LEDGER.md` + 环境/矩阵报告 |
+| R2 报告归档 | 仓库 `docs/round2-hunt/`（29 份，含 19 份 `R2-HUNT-*.md`、台账、六机矩阵/环境/本地验收/冒烟/centos6-32 参考环境/win11 报告） | 随仓库入库；honor `R2-REPORTS-2026-12-07/` 另有副本 |
 | 缺陷台账 | 仓库 `docs/round2-bug-ledger.md`（副本 `R2-BUG-LEDGER.md`） | 19 模块裁决、4 条修复、P2/P3 登记 |
 | 交付文档 | 仓库 `docs/平台能力矩阵.md`、`docs/cxx14与std的能力对照表.md` | task-39 |
 | 矩阵报告 | honor R2-REPORTS 目录 + 本地 `reports/MATRIX-FINAL-R4-*.md` | 六机 92 组 + win11 phase2 |
