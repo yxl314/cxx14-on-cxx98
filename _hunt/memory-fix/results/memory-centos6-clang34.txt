@@ -1,0 +1,2 @@
+cmake=2.8.12.2 old_style=1
+RESULT memory-centos6-clang34 rc=0 warns=198 fails=0 100% tests passed, 0 tests failed out of 33

@@ -1,0 +1,2 @@
+cmake=2.8.12.2 old_style=1
+RESULT memory-centos6-gcc447 rc=0 warns=0 fails=0 100% tests passed, 0 tests failed out of 33

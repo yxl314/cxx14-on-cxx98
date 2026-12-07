@@ -151,6 +151,16 @@ namespace cxx14
 {
 CXX14_BEGIN_NAMESPACE_VERSION
 
+  // HUNT-MEMORY-REF-001（task-33）：make_shared/allocate_shared 的 1 元裸非 const
+  // 左值引用转发用 trait。reference_wrapper<T> 左值仍走既有 _Unwrap_ref 解包
+  // 路径（下方重载用 enable_if 排除），避免把 wrapper 当普通左值二次承载。
+  namespace detail { namespace smart_ptr {
+  template<typename _A> struct _Hunt_is_ref_wrapper : cxx14::false_type { };
+  template<typename _Tp>
+    struct _Hunt_is_ref_wrapper<cxx14::reference_wrapper<_Tp> >
+    : cxx14::true_type { };
+  } }
+
   /**
    * @addtogroup pointer_abstractions
    * @{
@@ -783,6 +793,22 @@ CXX14_BEGIN_NAMESPACE_VERSION
 			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1));
     }
 
+  // HUNT-MEMORY-REF-001（task-33）：1 元裸非 const 左值实参的引用转发。
+  // C++14 工厂按完美转发可把 `x`（int&）交给 `T(int&)` 构造函数；C++98 固定
+  // `const _A1&` 会剥引用。这里经既有 _Ref_arg 承载格值（与 ref/cref 同一
+  // 解包机制）把左值引用透传到最终构造点，不改 5 层 inplace 控制块链路。
+  // 2~8 元不做（C++98 载体边界，见 docs/test-contract/memory.md #21）。
+  template<typename _Tp, typename _Alloc, typename _A1>
+    inline typename cxx14::enable_if<
+	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
+	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value,
+	shared_ptr<_Tp> >::type
+    allocate_shared(const _Alloc& __a, _A1& __a1)
+    {
+      return cxx14::allocate_shared<_Tp>(
+	  __a, cxx14::detail::smart_ptr::_Ref_arg<_A1>(__a1));
+    }
+
   template<typename _Tp, typename _Alloc, typename _A1, typename _A2>
     inline shared_ptr<_Tp>
     allocate_shared(const _Alloc& __a, const _A1& __a1, const _A2& __a2)
@@ -836,6 +862,21 @@ CXX14_BEGIN_NAMESPACE_VERSION
       typedef typename std::remove_const<_Tp>::type _Tp_nc;
       return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
 				       __a1);
+    }
+
+  // HUNT-MEMORY-REF-001（task-33）：1 元裸非 const 左值实参的引用转发
+  // （机制与 allocate_shared 同名重载一致；`make_shared<T>(x)` 支持 `T(int&)`）。
+  template<typename _Tp, typename _A1>
+    inline typename cxx14::enable_if<
+	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
+	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value,
+	shared_ptr<_Tp> >::type
+    make_shared(_A1& __a1)
+    {
+      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(
+	  std::allocator<_Tp_nc>(),
+	  cxx14::detail::smart_ptr::_Ref_arg<_A1>(__a1));
     }
 
   template<typename _Tp, typename _A1, typename _A2>

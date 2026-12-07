@@ -59,3 +59,58 @@
 - **P0：无**；**P1：1 条（FIND-TT-001 `-Wlong-long`，已修复并验证 0 告警）**；无新增 P2 语义缺陷。
 - 修复面：`include/cxx14/type_traits/type_traits.hpp`（11 处 long long 拼写下沉平台别名 + 删除本头 pragma 区段 + 根因注释）；不改变公开类型/特化/语义，不关闭任何告警。
 - 建议后续：若接受该修法，可把 `types.hpp` 别名写进 type_traits 契约 §2 的「扩展整型」条目；clang3.4 存量 666 条平台/测试告警属独立平台清理任务（本次未触碰）。
+
+## 四、修复闭环（task-41）
+
+### 4.1 FIND-TT-001（P1，GCC 5.4 `-Wlong-long` 11 条）修复落地
+
+- 分支 `hunt/type_traits-fix`（worktree `_wt/fix-code-ttype`，基于最新 main
+  `d86bb70`）已从 `0040f5f` 取回修复后的 `include/cxx14/type_traits/type_traits.hpp`
+  （main 不含该修复）：11 处 `long long`/`unsigned long long` 拼写下沉
+  `platform::compiler::long_long`/`unsigned_long_long`，删除本头 4 处
+  `CXX14_DETAIL_LONG_LONG_PUSH/POP`；类型同一性/特化语义不变。
+- **验证**：本地 g++ 15.2 / 11 / 4.4.7、clang 18/22 全部 11 个测试 TU +
+  头文件在 `-std=c++98 -Wall -Wextra -pedantic -Werror` 下 **0 告警**；
+  type_traits 模块构建 0 warning、11/11 ctest PASS。
+
+### 4.2 新增「头文件 0 告警」构建期门禁
+
+- `tests/CMakeLists.txt`：对 `unit/type_traits/` 全部测试 TU 追加 `-Werror`
+  （仅 POSIX 编译器；不全局关告警、不放宽其它模块；MSVC /W4 口径不并入）。
+  矩阵每平台构建即复核 `-Wall -Wextra -pedantic` 0 告警；clang3.4 等老平台
+  若牵出非本模块库头既有告警时按「库头告警由库/矩阵 owner 收口」处理（本轮
+  实跑无此情况：type_traits 模块 0 告警）。
+
+### 4.3 契约同步
+
+- `docs/test-contract/type_traits.md`：新增 §2.4「B 类假阴性/近似边界登记」
+  （is_destructible/nothrow-destructible 假阴性、is_nothrow_*constructible
+  多态假阴性、add_rvalue_reference、老编译器 underlying_type 无 type 四项 +
+  锁定方式 + 0 告警门禁说明）；§10 新增 FIND-TT-001 修复记录；§6 核对清单
+  新增 0 告警门禁项。负向 43 条计数沿用并复核（43/43 PASS），D 类 6 项
+  （is_pod/is_literal_type/result_of/has_trivial_*）负向在列。
+
+### 4.4 回归/矩阵（本轮回填）
+
+| 配置 | 结果 |
+|---|---|
+| localhost g++ 15.2 O2 模块构建/ctest | **0 warning，11/11 PASS** |
+| localhost g++ 11 / g++ 4.4.7 / clang 18 / clang 22 `-Werror` 全 TU | **0 告警** |
+| 负向 type_traits | **43/43 PASS** |
+| centos6 gcc4.4.7 O2 64 | **11/11 PASS，warns=0** |
+| centos6 gcc4.4.7 O2 `-m32` | **11/11 PASS，warns=0** |
+| ubuntu16 gcc5.4 O2 64 | **12/12 PASS，warns=0**（修复前 11 条 `-Wlong-long`） |
+| ubuntu16 clang3.8 O2 64 | **12/12 PASS，warns=0** |
+| centos6 clang3.4 O2 64 | **11/11 PASS**，type_traits 告警 **0**（warns=658 全部为存量平台头 `cache_line.hpp` 等，非本模块） |
+| 全量 ctest / gates | 见 4.5 |
+
+### 4.5 全量回归回填
+
+- 本地全量 build **0 warning**；ctest **335/335 PASS**；`run_all.py` **14/14 PASS**
+  （violations 0）；负向 43/43 PASS。
+- 改动面：`include/cxx14/type_traits/type_traits.hpp`（从 `0040f5f` 取回
+  FIND-TT-001 修复：11 处 long long 拼写下沉平台别名 + 删除 4 处
+  `CXX14_DETAIL_LONG_LONG_PUSH/POP`）、`tests/CMakeLists.txt`（type_traits
+  测试 TU 逐 TU `-Werror` 头文件 0 告警门禁）、`docs/test-contract/type_traits.md`
+  （§2.4 B 类假阴性登记 / §10 FIND-TT-001 / §6 门禁）、本 findings + 矩阵结果。
+  **语义不变**：只改拼写与告警抑制结构，不关闭任何告警、不触公开类型/特化。

@@ -266,6 +266,15 @@ namespace __gnu_cxx
 	construct(_Up* __p, const _A1& __a1)
 	{ ::new((void *)__p) _Up(__a1); }
 
+      // 保引用重载（HUNT-MEMORY-REF-001）：目标构造函数形参为非 const 左值
+      // 引用（T(int&)/T(volatile int&)）时，上面的 const _A1& 会剥掉引用；
+      // 本模板按 _A1& 原样绑定并透传。const 左值/右值仍由上面的重载处理
+      // （非 const 左值实参下模板与 const 重载都可行，模板偏序优先选本重载）。
+      template<typename _Up, typename _A1>
+	void
+	construct(_Up* __p, _A1& __a1)
+	{ ::new((void *)__p) _Up(__a1); }
+
       void
       destroy(pointer __p) { __p->~_Tp(); }
     };
@@ -790,6 +799,13 @@ template <typename _Tp>
   {
   };
 
+// 保引用分派用：const tag<T> 左值在 _A1& 形参下会推导出 const tag<T>，
+// 需要剥离 cv 后仍识别为 move tag，避免把 tag 交给复制型 construct 成员。
+template <typename _Tp>
+  struct __alloc_is_move_tag<const _Tp> : public __alloc_is_move_tag<_Tp>
+  {
+  };
+
 template<typename _Alloc, typename _Tp>
   struct __alloc_has_destroy
   {
@@ -987,6 +1003,177 @@ template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3
     }
   };
 
+// ---------------------------------------------------------------------------
+// 保引用分派（HUNT-MEMORY-REF-001，非 GCC 原文）：allocator_traits::construct
+// 在 C++14 是完美转发；C++98 载体用固定元数重载，原实参 `const _A1&` 会把
+// 非 const 左值引用剥掉，导致目标构造函数为 `T(int&)` / `T(volatile int&)`
+// 时编译失败（std::allocator_traits 正常）。下面每元数增加一套 `_A1&` 分派：
+//  * 有 construct 成员时原样按非 const 左值引用转发；
+//  * 无 construct 成员时交给 variadic::construct，typelist 元素带引用
+//    （construct_param<A&> 已有特化，引用原样进目标构造函数）。
+// 实参含 cxx14::tag<T> 时不上本路径（保持 move 载体经 const tag& 透传的
+// 既有语义），由 __alloc_construct_ops 重载的 enable_if 排除。
+// ---------------------------------------------------------------------------
+template<typename _Alloc, typename _Up, typename _A1,
+	 bool = __alloc_has_construct1<_Alloc, _Up, _A1>::value>
+  struct __alloc_construct_refdispatch1
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1)
+    { __a.construct(__p, __a1); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1>
+  struct __alloc_construct_refdispatch1<_Alloc, _Up, _A1, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_1(_A1&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2,
+	 bool = __alloc_has_construct2<_Alloc, _Up, _A1, _A2>::value>
+  struct __alloc_construct_refdispatch2
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2)
+    { __a.construct(__p, __a1, __a2); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2>
+  struct __alloc_construct_refdispatch2<_Alloc, _Up, _A1, _A2, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_2(_A1&, _A2&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3,
+	 bool = __alloc_has_construct3<_Alloc, _Up, _A1, _A2, _A3>::value>
+  struct __alloc_construct_refdispatch3
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3)
+    { __a.construct(__p, __a1, __a2, __a3); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3>
+  struct __alloc_construct_refdispatch3<_Alloc, _Up, _A1, _A2, _A3, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_3(_A1&, _A2&, _A3&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4,
+	 bool = __alloc_has_construct4<_Alloc, _Up, _A1, _A2, _A3, _A4>::value>
+  struct __alloc_construct_refdispatch4
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+    { __a.construct(__p, __a1, __a2, __a3, __a4); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4>
+  struct __alloc_construct_refdispatch4<_Alloc, _Up, _A1, _A2, _A3, _A4, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_4(_A1&, _A2&, _A3&, _A4&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,
+	 bool = __alloc_has_construct5<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5>::value>
+  struct __alloc_construct_refdispatch5
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  struct __alloc_construct_refdispatch5<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_5(_A1&, _A2&, _A3&, _A4&, _A5&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6,
+	 bool = __alloc_has_construct6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6>::value>
+  struct __alloc_construct_refdispatch6
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  struct __alloc_construct_refdispatch6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_6(_A1&, _A2&, _A3&, _A4&, _A5&, _A6&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7,
+	 bool = __alloc_has_construct7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value>
+  struct __alloc_construct_refdispatch7
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  struct __alloc_construct_refdispatch7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_7(_A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8,
+	 bool = __alloc_has_construct8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::value>
+  struct __alloc_construct_refdispatch8
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+    { __a.construct(__p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+  };
+
+template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  struct __alloc_construct_refdispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8, false>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+    {
+      typedef cxx14::variadic::construct<_Up, CXX14_TYPELIST_8(_A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&)> _C;
+      _C::in_place(const_cast<void *>(static_cast<const void *>(__p)), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+    }
+  };
+
 #if CXX14_COMPILER_MSVC
 # pragma warning(pop)
 #endif
@@ -1092,6 +1279,82 @@ template<typename _Alloc>
       {
 	__alloc_construct_dispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5,
 				    _A6, _A7, _A8>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+      }
+
+    // 保引用重载（HUNT-MEMORY-REF-001）：非 const 左值实参按 `_A1&...` 绑定，
+    // 引用原样透传到目标构造函数（C++14 [allocator.traits.members]/5 完美转发
+    // 的 C++98 载体等价）；const 左值/右值仍走上面的 const& 重载。含 move 载体
+    // tag 的实参由 enable_if 排除，保持既有 tag 语义。
+    template<typename _Up, typename _A1>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1)
+      {
+	__alloc_construct_refdispatch1<_Alloc, _Up, _A1>::_S_do(
+	    __a, __p, __a1);
+      }
+
+    template<typename _Up, typename _A1, typename _A2>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2)
+      {
+	__alloc_construct_refdispatch2<_Alloc, _Up, _A1, _A2>::_S_do(
+	    __a, __p, __a1, __a2);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3)
+      {
+	__alloc_construct_refdispatch3<_Alloc, _Up, _A1, _A2, _A3>::_S_do(
+	    __a, __p, __a1, __a2, __a3);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3, typename _A4>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+	__alloc_construct_refdispatch4<_Alloc, _Up, _A1, _A2, _A3, _A4>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+	__alloc_construct_refdispatch5<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4, __a5);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+	__alloc_construct_refdispatch6<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value && !__alloc_is_move_tag<_A7>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+	__alloc_construct_refdispatch7<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::_S_do(
+	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+      }
+
+    template<typename _Up, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      static typename cxx14::enable_if<
+	  !__alloc_is_move_tag<_A1>::value && !__alloc_is_move_tag<_A2>::value && !__alloc_is_move_tag<_A3>::value && !__alloc_is_move_tag<_A4>::value && !__alloc_is_move_tag<_A5>::value && !__alloc_is_move_tag<_A6>::value && !__alloc_is_move_tag<_A7>::value && !__alloc_is_move_tag<_A8>::value, void>::type
+      construct(_Alloc& __a, _Up* __p, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+      {
+	__alloc_construct_refdispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::_S_do(
 	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
 

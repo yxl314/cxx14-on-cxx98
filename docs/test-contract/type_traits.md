@@ -211,6 +211,25 @@
 |---|---|---|---|---|
 | 5 | `is_trivially_destructible<int[]>` / `<int[][4]>` | `0`（但标准要求 trait 实参 T 为完整类型，此处用法本身是 UB） | `1` | 无界数组是不完整类型；`[meta.unary.prop]` 要求 T 为完整类型 → 属标准 UB 域，无双方保证值，**不纳入 oracle 自动对拍**；B23 边界说明 + 本登记。完整数组 `int[3]`/`int[3][4]` 两侧一致（=1）。差分证据：第三轮 C 组 `probe/round3/type_traits/diff_fuzz.cpp`（A3/AU/AU4 对照） |
 
+### 2.4 B 类假阴性/近似边界登记（oracle 双向差异的可解释项）
+
+> 来源：task-40 双标准差分（`_hunt/tt/probe_traits.cpp`，44 类型 × 判定/变换矩阵，
+> gcc 15.2 C++98 vs std C++17）中 15 个「std=1 / cxx14=0」类差异全部落在此表；
+> 均为 C++98 模式能力近似，**非缺陷**（负向/分档断言锁定合法结果，不伪装等价）。
+
+| # | trait | std（C++14/17） | cxx14（C++98 模式） | 原因与锁定方式 |
+|---|---|---|---|---|
+| 1 | `is_destructible` / `is_nothrow_destructible` 对非平凡/虚析构类 | `1` | `0`（**假阴性**） | GCC 无 `__is_destructible`/`__is_nothrow_destructible` 内建时按可析构表达式保守近似；`construct_test.cpp:IsDestructible` 用 `CXX14_TT_DESTRUCTIBLE/NOTHROW_DESTRUCTIBLE` 分档断言两种合法结果 |
+| 2 | `is_nothrow_constructible` / `is_nothrow_{default,copy,move}_constructible` 对**多态类**（用户提供析构函数） | `1` | `0`（**假阴性**） | 老编译器内建在 `-std=c++98` 模式下按 C++98 异常规格（`throw()`）判定，不跟踪 C++11 的隐式 `noexcept`；`construct_test.cpp:NothrowFamily` 分档断言 |
+| 3 | `add_rvalue_reference<T>::type` | `T&&` | `T&`（与 `add_lvalue_reference` 同值） | C++98 无右值引用语法（§2.1 #1 / §7 #2；负向 `neg_alias_add_rvalue_reference_not_provided.cpp` 锁 `_t` 不提供） |
+| 4 | `underlying_type<T>::type`（老编译器 gcc 4.4.7 / clang 3.4，无 `__underlying_type`） | 有 `type` | **无 `type`（诚实失败）** | `transform_test.cpp:UnderlyingType` 用 `CXX14_TT_UNDERLYING_TYPE` 分档：有内建做正向等值，无内建只断言枚举判定 + 负向 `neg_underlying_type_non_enum_rejected.cpp`；`make_signed/unsigned<枚举>` 相应不可用（§7 #7 / §8 #2） |
+
+**0 告警门禁（FIND-TT-001 收口）**：所有 `unit/type_traits/` 测试 TU 在
+`-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU 追加 `-Werror`，仅 POSIX
+编译器；不全局关告警），即包含本模块公开头的 TU 必须 0 告警。GCC 5.4 的
+11 条 `-Wlong-long` 已由「long long 拼写下沉平台别名」修复（§10 #3）；
+矩阵每个平台（gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22）构建时自动复核。
+
 ## 3. 负向测试清单（43 条；C/D 类与 B 类禁止用法）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
@@ -280,6 +299,7 @@
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include、无自带 main；`test_purity.py --module type_traits --gate` PASS）
 - [x] oracle 双标准差分 2 组（396 等值 + 4 已知差异双向核对）；`oracle/*_stdref.cpp` 不 include `<cxx14/...>`
 - [x] `tests/negative/type_traits/` 43 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 43/43 PASS
+- [x] 「头文件 0 告警」硬门禁：`unit/type_traits/` 全部测试 TU 在 `-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU `-Werror`，不全局关告警）；gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 矩阵复核 0 告警
 - [x] `coverage_report.py --module type_traits --gate` PASS（line 4/4=100%，branch 0/0；见 §4）
 - [x] 3 条 mutation KILLED 证据（§5）
 - [x] `ctest -L cxx14_module_type_traits` 全绿（本机 g++15.2 + clang++22 两套构建均 5/5）；六机八配置全部通过（§9）；`test_scope_matrix.py --gate` PASS
@@ -342,6 +362,7 @@
 |---|---|---|---|
 | 1 | BUG-TT-015（MSVC）`is_function<函数类型>` 在 MSVC 19.51 硬错误 C2668（`pointer_converts_to_voidp<T*>::test` 四重载歧义） | **已由 `feat/test-rewrite` N2 修复**（`6105c43`），MSVC 19.51 真机复验 5/5 通过 | `test-found-bugs.md`（git 历史归档）BUG-TT-015 |
 | 2 | 无新增库缺陷（Linux/GCC 侧 3 个边角专项 `make_signed<char>`、`make_unsigned<signed char>`、非 int 底层枚举 `underlying_type` 全部按 C++14 通过） | — | — |
+| 3 | FIND-TT-001（task-40 狩猎 P1）：GCC 5.4 上 `type_traits.hpp` 的 11 处 `long long` 拼写产生 `-Wlong-long`（`#pragma GCC diagnostic ignored` 对 `__extension__ template<>` 形态静默无效、`__extension__` 不覆盖模板实参/typedef） | **已修复（task-41）**：11 处拼写下沉 `platform::compiler::long_long/unsigned_long_long` 别名（平台层已归一的 64 位整型，自身在 pragma 抑制区段），删除本头 4 处 `CXX14_DETAIL_LONG_LONG_PUSH/POP`；类型同一性/特化语义不变；gcc 5.4 11→**0**、gcc 4.4.7 22→**0**、gcc11/15/clang18/22 保持 0；新增逐 TU `-Werror` 门禁 | 本契约 §2.4 + `_hunt/type_traits-findings.md` P1 |
 
 ### 测试侧平台归一化说明
 

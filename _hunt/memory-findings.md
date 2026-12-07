@@ -163,3 +163,27 @@ bash _hunt/memory-bughunt/run_remote_memory.sh centos6 '~/cxx14-matrix/<label>' 
 - **memory 模块库本体：无 P0/P1 运行时缺陷**，建议在 **P2 登记/修复完成** 后放行（64/32 位、C++98/11/14、ASan/UBSan+leak、O3、新老编译器、libstdc++/libc++/MSVC 覆盖范围内未发现越界、对齐、异常安全、字长或语义偏差）。
 - **P2 不得放行**：`allocator_traits::construct` 引用实参（及 make_shared 同路径）A 类承诺 vs C++98 载体不一致，必须修复或显式降级 B 并加负向用例；本报告未使用 allowlist/静默跳过。
 - 附：`std::pointer_safety` 在 libc++ 缺失属环境实现差异，已在 harness 守卫，不影响结论。
+
+---
+
+## 修复记录（task-33，分支 `hunt/memory-fix`）
+
+| 发现 | 修复 | 验证 |
+|---|---|---|
+| P2 `allocator_traits::construct` 丢非 const 左值引用（T(int&)/T(volatile int&) 编译失败） | `detail/container/allocator.hpp`：1~8 元增加 `_A1&...` 保引用分派（有 construct 钩子按非 const 左值转发；无钩子经 `variadic::construct` + 带引用 typelist 透传），`new_allocator::construct` 同步 1 元 `_A1&` 重载；`__alloc_is_move_tag<const T>` 识别剥 cv 后的 tag 载体 | 新增 `tests/unit/memory/memory_construct_ref_test.cpp`（1/2 元、volatile、混合 const、const& 回归）+ `_hunt/fix-memory/probe_traits.cpp`（4/4 PASS，g++/clang++ C++98 `-Werror`） |
+| P2 同根因：`make_shared<T>(x)` / `allocate_shared<T>(a,x)` 对 `T(int&)` 编译失败 | 1 元真修：`smart_ptr/shared_ptr.hpp` 增 1 元裸非 const 左值重载，经既有 `_Ref_arg` 解包机制把 `T&` 透传到目标构造（不改 5 层 inplace 链路；`reference_wrapper`/数组/函数左值经 enable_if 排除仍走原路径） | `probe_factory_ref.cpp`（make_shared/allocate_shared × int&/volatile int&、ref/cref 回归、字符串/值/const/右值回归全 PASS）+ 新单测 |
+| 2~8 元工厂非 wrapper 裸左值 | **B 类边界登记**（C++98 载体无转发引用；`cxx14::ref(x)` 是 std 的惯用替代）；契约同步 `docs/test-contract/memory.md` #21、`docs/test-contract/smart_ptr.md` S14/S15 | 文档登记，不做 40 处扩写（跨模块风险） |
+
+### 修复后验证（task-33）
+
+| 项 | 结果 |
+|---|---|
+| 本地全量 | 构建 354 TU **0 warning**；ctest **336/336 PASS**；run_all **14/14 PASS（违规 0）** |
+| 本地 ASan+UBSan（memory/smart_ptr） | 38/38 PASS，0 sanitizer 报告 |
+| 本地 O3 `-Werror`（memory/smart_ptr） | 38/38 PASS，0 warning |
+| ubuntu16 g++5.4 / clang3.8 | 38/38 PASS，warns=0 |
+| centos6 g++4.4.7 | 33/33 PASS，warns=0（无 C++14 参考侧 oracle 用例正确 SKIP） |
+| centos6 clang3.4 | 33/33 PASS，warns=198 —— 全为 `arch/cache_line.hpp` 已知 F-8（`-Wconstant-logical-operand`），已在 `hunt/concurrency` `a20207a` 修复、待 lead 合并；非 memory 模块、非本修复引入 |
+| win11 MSVC 14.51 x64 | 38/38 PASS（BUILD_RC=0 / CTEST_RC=0） |
+| macos Apple clang17 | 38/38 PASS，warns=0 |
+| ubuntu22 g++11/clang14 | host 全程不可达（banner 超时），本窗口未跑通（不记 PASS，由全局矩阵补） |

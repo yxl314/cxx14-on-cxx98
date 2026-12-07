@@ -435,6 +435,18 @@ function(cxx14_add_gtest_test src scope)
       endif()
     endif()
   endif()
+  # type_traits 测试 TU 的「头文件 0 告警」硬门禁（task-41 FIND-TT-001 收口）：
+  # GCC 5.4 上本头的 11 处 long long 拼写曾产生 -Wlong-long（pragma 无效、
+  # __extension__ 不覆盖模板实参/typedef），修复为平台别名后，所有包含本头的
+  # 测试 TU 在 gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 下都必须
+  # -Wall -Wextra -pedantic 0 告警。这里用 -Werror 固化为构建期门禁（矩阵每
+  # 平台自动复核），不全局关告警、不放宽其它模块；MSVC /W4 口径不同不并入。
+  if(NOT MSVC)
+    string(FIND "${rel}" "unit/type_traits/" _cxx14_tt_pos)
+    if(_cxx14_tt_pos GREATER -1)
+      cxx14_target_compile_options(${target} -Werror)
+    endif()
+  endif()
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
   if(_cxx14_xtu_libs)
     target_link_libraries(${target} PRIVATE ${_cxx14_xtu_libs})
