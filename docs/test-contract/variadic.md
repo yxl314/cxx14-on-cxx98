@@ -7,7 +7,7 @@
 | 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
 | 公开头文件 | `include/cxx14/variadic/variadic.hpp`（531 行）、`include/cxx14/variadic/typelist.hpp`（394 行）；`detail/` 进覆盖率排除分母 |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
-| 测试目录 | `tests/unit/variadic/`（6 个 gtest TU / **27 TEST** + 1 组 oracle 13 用例）、`tests/negative/variadic/`（7 个负向 TU） |
+| 测试目录 | `tests/unit/variadic/`（6 个 gtest TU / **30 TEST** + 1 组 oracle 13 用例）、`tests/negative/variadic/`（7 个负向 TU） |
 | 历史缺陷 | `variadic.md`（git 历史归档）的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
 | 完成状态 | **已完成（2026-12-03）**：6 TU/27 TEST 全绿；oracle 13 条全 SAME；负向 7/7 PASS；覆盖率 gate PASS（line 100%；branch 口径见 §4 说明）；purity/scope PASS；mutation 5 条全 KILLED（4 断言 + 1 编译级）|
 
@@ -176,12 +176,27 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadi
 6. **cv 限定只支持查询**：tuple_size/tuple_element/contains/index_of 支持 cv 表；
    `construct` 与变换算法要求表本身无限定；函数类型元素不能加 cv（C++98 限制）。
 7. **宏实参含裸逗号**：必须 typedef 中转（VARIADIC-001 固化的 C 类边界）。
+8. **V-01 测试设施告警（已修）**：`variadic_construct_test.cpp` 的 0~8 元矩阵曾用
+   匿名变参宏 + 空 `__VA_ARGS__` 调用，GCC ≤11 的 `#pragma GCC diagnostic` 对
+   `-Wvariadic-macros` 无效、`-Wc++20-extensions` 门控错误、空实参触发
+   `-Wpedantic`（GCC 4.4.7 用 C99 措辞）。修复：全部改**固定元数宏族**
+   `CHECK_APPLY_0..8` / `CHECK_IN_PLACE_0..8` / `CHECK_THROW_1..8` /
+   `CHECK_THROW_9`（9 元拒绝的 SFINAE 断言），不再定义变参宏、不写任何
+   suppression；CMake 对 `unit/variadic/` 测试 TU 追加 `-Werror`，把
+   `-Wall -Wextra -pedantic` 0 告警固化为构建期门禁（gcc 4.4.7/5.4/11/15、
+   clang 3.4/3.8/22 五档由矩阵自动复核；MSVC /W4 口径不适用）。
+9. **V-02 测试设施潜伏 UB（已修）**：`vtest::storage<T>` 曾为
+   `union { char bytes[sizeof(T)]; void*; long; double; bool; }`（对齐 8），
+   对 `alignof(T)=16` 的 `long double` 做 placement new 会未对齐（UB）。
+   修复：union 增加 `long double` 成员（对齐 ≥16），并新增
+   `InPlaceLongDoubleAlignment` 断言（地址 % alignof(long double) == 0、
+   storage 的 sizeof/alignof ≥ T）；16 以上超对齐类型仍属 C++17 前环境边界。
 
 ## 8. 验收清单
 
 - [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
 - [x] `variadic.md`（git 历史归档）的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
-- [x] 6 个 gtest TU / **27 TEST** 全绿（`ctest -L cxx14_module_variadic`）
+- [x] 6 个 gtest TU / **30 TEST** 全绿（`ctest -L cxx14_module_variadic`）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
 - [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）
 - [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）

@@ -447,6 +447,20 @@ function(cxx14_add_gtest_test src scope)
       cxx14_target_compile_options(${target} -Werror)
     endif()
   endif()
+  # variadic 测试宏 TU 的「0 告警」硬门禁（task-47 V-01 收口）：
+  # variadic_construct_test.cpp 的 0~8 元矩阵曾用匿名变参宏 + 空 __VA_ARGS__，
+  # GCC ≤11 产生 -Wvariadic-macros/-Wpedantic（GCC 4.4.7 用 C99 措辞）；
+  # 改固定元数宏族后本 TU 在 gcc 4.4.7/5.4/11/15、clang 3.4/3.8/22 下
+  # -Wall -Wextra -pedantic 必须 0 告警，这里用 -Werror 固化进构建（矩阵每
+  # 平台自动复核），不全局关告警、不放宽其它模块/TU。
+  # 仅约束本 TU：variadic 其它 TU（tag/forward）会牵出库头在 clang 3.4 上的
+  # 既有告警（detail/platform/arch/cache_line.hpp 的 -Wconstant-logical-operand，
+  # 非本次变参宏面），按仓库既有「库头告警由库/矩阵 owner 收口」口径不并入本门禁。
+  if(NOT MSVC)
+    if(_src_stem STREQUAL "variadic_construct_test")
+      cxx14_target_compile_options(${target} -Werror)
+    endif()
+  endif()
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)
   if(_cxx14_xtu_libs)
     target_link_libraries(${target} PRIVATE ${_cxx14_xtu_libs})

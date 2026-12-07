@@ -342,6 +342,190 @@ __pair_swap_one(_Tp &__a, _Tp &__b)
         _Tp, __pair_swap_fallback>::apply(__a, __b);
 }
 
+/* ---------------------------------------------------------------------------
+ * tag 转发赋值（C++14 `pair& operator=(pair&&)` 的 C++98 载体）
+ *
+ * 背景（狩猎 FIND-UTILITY-002）：`exchange(T&, const tag<T>&)` 的赋值步写作
+ * `obj = cxx14::move(new_value)`，要求 `T` 提供 `operator=(const tag<T>&)`
+ * 入口；pair 原先只有拷贝/转换赋值，`tag<pair>` 不匹配 → exchange 对 pair
+ * 完全不可用（含 move-only 元素 pair 两条入口都失败）。
+ *
+ * 本补丁给 pair 增加逐元素 tag 赋值入口（C++14 移动赋值的 C++98 等价）：
+ *   * 元素有 tag 移动赋值（`has_tag_assign`）→ 真移动（move-only 元素可用）；
+ *   * 否则退回拷贝赋值 —— C++14 中 `pair` 的移动赋值对无移动赋值的元素
+ *     按右值绑定 `const E&` 走拷贝赋值，语义等价；
+ *   * 两者都不可赋值 → 与 C++14 一样编译失败（该 pair 本就不可移动赋值）。
+ * 引用元素（`_T1 = T&`）经函数形参推导为 `T&`，赋值写穿 referent，与 std
+ * 的 `pair<T&,U&>` 赋值语义一致。
+ *
+ * 探测不用 `is_assignable` 单档：C++98 无内建的老编译器（GCC 4.4 等）的
+ * is_assignable 近似对“不同型源”保守判假，会把实现了 tag 赋值的元素误判进
+ * 拷贝分支（move-only 元素因此硬错）。这里沿用 move.hpp `has_tag_ctor` 的
+ * 两档策略：有 CXX14_TT_ASSIGNABLE 用内建，否则用赋值表达式 SFINAE 探针。
+ * ------------------------------------------------------------------------- */
+template <typename _Tp>
+struct __pair_has_tag_assign
+#if defined(CXX14_TT_ASSIGNABLE)
+    : is_assignable<_Tp &, const tag<_Tp> &>
+{
+};
+#else
+{
+    template <typename _U>
+    static move_detail::yes_type test(char (*)[sizeof(static_cast<_U &>(*(_U *)0)
+                                                  = *(const tag<_U> *)0)]);
+
+    template <typename _U>
+    static move_detail::no_type test(...);
+
+    enum
+    {
+        value = sizeof(test<_Tp>(0)) == sizeof(move_detail::yes_type)
+    };
+    typedef integral_constant<bool, value> type;
+};
+#endif
+
+/* 元素走 tag 赋值（适用于实现了 tag 移动赋值的元素）。 */
+template <typename _Tp>
+inline void
+__pair_tag_assign_tag(_Tp &__a, const tag<_Tp> &__b, true_type)
+{
+    __a = __b;
+}
+
+/* 元素退回拷贝赋值（对应 C++14 右值绑定 const E& 的拷贝赋值）。 */
+template <typename _Tp>
+inline void
+__pair_tag_assign_tag(_Tp &__a, const tag<_Tp> &__b, false_type)
+{
+    __a = __b.get();
+}
+
+/* 元素分派：只有实现了 tag 移动构造的元素，`cxx14::move(element)` 才返回
+ * tag<E>；否则（标量/无 tag 构造的类）直接拷贝赋值。 */
+template <typename _Tp,
+          bool _HasTagCtor = move_detail::has_tag_ctor<_Tp>::value>
+struct __pair_tag_assign_dispatch;
+
+template <typename _Tp>
+struct __pair_tag_assign_dispatch<_Tp, true>
+{
+    static void apply(_Tp &__a, _Tp &__b)
+    {
+        __pair_tag_assign_tag(__a, cxx14::move(__b),
+                              typename __pair_has_tag_assign<_Tp>::type());
+    }
+};
+
+template <typename _Tp>
+struct __pair_tag_assign_dispatch<_Tp, false>
+{
+    static void apply(_Tp &__a, _Tp &__b) { __a = __b; }
+};
+
+/* 元素级 tag 赋值（形参推导，避免 _T1 = T& 时的“引用的引用”硬错）。 */
+template <typename _Tp>
+inline void
+__pair_tag_assign_element(_Tp &__a, _Tp &__b)
+{
+    __pair_tag_assign_dispatch<_Tp>::apply(__a, __b);
+}
+
+/* pair 的 tag 赋值可行性（元素 tag 赋值或拷贝赋值任一可用即可）。 */
+template <typename _Tp>
+struct __pair_tag_assign_ok
+    : integral_constant<
+          bool,
+          __pair_assignable<_Tp>::value
+              || __pair_has_tag_assign<
+                     typename remove_reference<_Tp>::type>::value>
+{
+};
+
+/* ---------------------------------------------------------------------------
+ * tag 移动构造（C++14 `pair(pair&&)` 的 C++98 载体）
+ *
+ * exchange(T&, const tag<T>&) 的旧值交付走 `rvalue<T>` 载体，而 rvalue 的
+ * 拷贝/窃取需要 T 有 tag 移动构造（move_traits 判据）；pair 原先没有
+ * `pair(const tag<pair>&)`，导致 move-only 元素 pair 的 exchange 仍失败
+ * （FIND-UTILITY-002 的深层依赖）。这里补逐元素 tag 构造：
+ *   * 元素有 tag 移动构造 → 真移动；否则退回拷贝构造；
+ *   * 引用元素（_T1 = E&）按 C++14 语义绑定同一 referent（不移动 referent）；
+ *   * 元素既无 tag 构造也不可拷贝构造时本构造经 enable_if 退出（pair 不可
+ *     移动/拷贝构造，与 std 一致）。
+ * 形参推导用辅助 arg 包装，返回 `tag<E>` 或 `const E&`/`E&`，避免按值中转
+ * 造成 move-only 元素被拷贝。
+ * ------------------------------------------------------------------------- */
+template <typename _Tp, bool _Move>
+struct __pair_tag_ctor_arg;
+
+template <typename _Tp>
+struct __pair_tag_ctor_arg<_Tp, true>
+{
+    static tag<_Tp> apply(_Tp &__e) { return cxx14::move(__e); }
+};
+
+template <typename _Tp>
+struct __pair_tag_ctor_arg<_Tp, false>
+{
+    static const _Tp &apply(_Tp &__e) { return __e; }
+};
+
+/* 引用元素：绑定同一 referent（C++14 pair<E&,F&> 移动构造 = 默认构造，复制引用）。 */
+template <typename _Tp>
+struct __pair_tag_ctor_arg<_Tp &, true>
+{
+    static _Tp &apply(_Tp &__e) { return __e; }
+};
+
+template <typename _Tp>
+struct __pair_tag_ctor_arg<_Tp &, false>
+{
+    static _Tp &apply(_Tp &__e) { return __e; }
+};
+
+/* 元素可由 tag 移动构造：引用元素恒可（绑定），否则 has_tag_ctor<elem>。
+   const 元素显式走拷贝回退：不实例化 has_tag_ctor<const T>（GCC 4.4-9 的
+   表达式探针在 T 带 const 时会因“const 对象无法由 tag 构造”而硬错误，
+   且 const 元素本就不能移动）。 */
+template <typename _Tp, bool _IsRef = is_reference<_Tp>::value>
+struct __pair_tag_ctor_elem
+    : move_detail::has_tag_ctor<typename remove_reference<_Tp>::type>
+{
+};
+
+template <typename _Tp>
+struct __pair_tag_ctor_elem<_Tp, true> : true_type
+{
+};
+
+template <typename _Tp>
+struct __pair_tag_ctor_elem<const _Tp, false> : false_type
+{
+};
+
+/* pair tag 构造整体可行性：元素各自可 tag 构造或可拷贝构造。 */
+template <typename _Tp, bool _IsRef = is_reference<_Tp>::value>
+struct __pair_tag_ctor_ok
+    : integral_constant<
+          bool,
+          __pair_tag_ctor_elem<_Tp>::value || __pair_constructible<_Tp>::value>
+{
+};
+
+template <typename _Tp>
+struct __pair_tag_ctor_ok<_Tp, true> : true_type
+{
+};
+
+/* const 元素：拷贝构造路径（不实例化 __pair_constructible<const T>，避免
+   老编译器对 const 目标的 constructible 探针硬错误）。 */
+template <typename _Tp>
+struct __pair_tag_ctor_ok<const _Tp, false> : true_type
+{
+};
+
 } // namespace detail
 
 template <typename _T1, typename _T2>
@@ -411,6 +595,27 @@ struct pair
     {
     }
 
+    /* tag 移动构造（C++14 `pair(pair&&)` 的 C++98 载体）：
+       逐元素 tag 移动/拷贝回退；引用元素绑定同一 referent。
+       move-only 元素 pair 的 exchange/rvalue 载体依赖本构造（FIND-UTILITY-002）。 */
+    /* 显式：C++14 `pair(pair&&)` 语义上是“显式移动”，本库 tag 载体也遵循
+       “移动必须显式”（move.hpp 约定 1）；且隐式转换会让容器 `insert(pos,
+       tag<value_type>)` 与 `insert(pos, const value_type&)` 争抢同一实参
+       （map/vector 的 tag 重载是显式入口，实测 assoc_map_test 二义）。 */
+    explicit pair(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value
+                                           && detail::__pair_tag_ctor_ok<
+                                                  _T2>::value,
+                                       const tag< pair<_T1, _T2> > &,
+                                       detail::__pair_unusable &>::type __p)
+        : first(detail::__pair_tag_ctor_arg<
+                    _T1, detail::__pair_tag_ctor_elem<_T1>::value>::apply(
+                    __p.get().first)),
+          second(detail::__pair_tag_ctor_arg<
+                     _T2, detail::__pair_tag_ctor_elem<_T2>::value>::apply(
+                     __p.get().second))
+    {
+    }
+
     /* 转换构造（隐式）：GCC _PCCFP + _ConstructiblePair + _ImplicitlyConvertiblePair。 */
     template <typename _U1, typename _U2>
     pair(const pair<_U1, _U2> &__p,
@@ -464,6 +669,21 @@ struct pair
     {
         first = __p.first;
         second = __p.second;
+        return *this;
+    }
+
+    /* tag 转发赋值（C++14 `pair& operator=(pair&&)` 的 C++98 载体）：
+       逐元素 tag 赋值/拷贝回退；供 exchange(pair&, const tag<pair>&) 使用
+       （FIND-UTILITY-002 修复），move-only 元素要求元素实现 tag 移动赋值。
+       元素均不可赋值时本重载经 enable_if 退出（pair 本就不移动赋值）。 */
+    pair &operator=(typename conditional<detail::__pair_tag_assign_ok<_T1>::value
+                                                && detail::__pair_tag_assign_ok<
+                                                       _T2>::value,
+                                            const tag< pair<_T1, _T2> > &,
+                                            detail::__pair_unusable &>::type __p)
+    {
+        detail::__pair_tag_assign_element(this->first, __p.get().first);
+        detail::__pair_tag_assign_element(this->second, __p.get().second);
         return *this;
     }
 

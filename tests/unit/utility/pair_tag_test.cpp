@@ -203,3 +203,54 @@ TEST(UtilityPairTag, ElementTagAssignment)
 	EXPECT_EQ(9, p.first.value);
 	EXPECT_TRUE(c.moved_from);
 }
+
+/* ------------------------------------------------------------------------- */
+/* pair 的 tag 移动构造/赋值（C++14 pair 移动构造/移动赋值的 C++98 载体）    */
+/* 狩猎 FIND-UTILITY-002 修复回归：pair 原先无 tag 构造/赋值入口，exchange  */
+/* 与 rvalue<pair> 载体链路对 move-only 元素 pair 不可用。                    */
+/* ------------------------------------------------------------------------- */
+TEST(UtilityPairTag, TagMoveCtorAndAssign)
+{
+	/* tag 移动构造 + 逐元素 tag 赋值（move-only 元素） */
+	MoveOnly a;
+	a.value = 1;
+	MoveOnly b;
+	b.value = 2;
+	cxx14::pair<MoveOnly, int> p(cxx14::move(a), 10);
+	cxx14::pair<MoveOnly, int> q(cxx14::move(p));
+	EXPECT_EQ(1, q.first.value);
+	EXPECT_EQ(10, q.second);
+	EXPECT_TRUE(p.first.moved_from);
+
+	MoveOnly c;
+	c.value = 7;
+	q.first = cxx14::move(c);
+	EXPECT_EQ(7, q.first.value);
+	EXPECT_TRUE(c.moved_from);
+
+	/* 引用元素：tag 构造绑定同一 referent（C++14 引用成员移动构造语义） */
+	int x = 3;
+	int y = 4;
+	cxx14::pair<int &, int &> r(x, y);
+	cxx14::pair<int &, int &> s(cxx14::move(r));
+	s.first = 30;
+	s.second = 40;
+	EXPECT_EQ(30, x);
+	EXPECT_EQ(40, y);
+
+	/* 引用元素 tag 赋值写穿 referent */
+	int u = 5;
+	int v = 6;
+	int u2 = 50;
+	int v2 = 60;
+	cxx14::pair<int &, int &> t1(u, v);
+	cxx14::pair<int &, int &> t2(u2, v2);
+	t1 = cxx14::move(t2);
+	EXPECT_EQ(50, u);
+	EXPECT_EQ(60, v);
+
+	/* move-only 元素 pair 的 tag 移动构造（第二轮：源已是 moved-from） */
+	cxx14::pair<MoveOnly, int> z(cxx14::move(q));
+	EXPECT_EQ(7, z.first.value);
+	EXPECT_TRUE(q.first.moved_from);
+}

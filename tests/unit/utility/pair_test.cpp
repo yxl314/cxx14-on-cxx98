@@ -189,6 +189,31 @@ int case_std_interop_second()
 	return (int)dst.second;
 }
 
+/* 狩猎 FIND-UTILITY-001 原型：explicit tag 移动构造 + 仅拷贝赋值
+   （std 对等价真实移动构造 + 拷贝赋值的类型可 swap；本库修复前不可用）。 */
+struct ExplicitTagCopyAssign
+{
+	int value;
+	bool moved_from;
+
+	explicit ExplicitTagCopyAssign(int v) : value(v), moved_from(false) {}
+	ExplicitTagCopyAssign(const ExplicitTagCopyAssign &o)
+	    : value(o.value), moved_from(false)
+	{
+	}
+	ExplicitTagCopyAssign &operator=(const ExplicitTagCopyAssign &o)
+	{
+		value = o.value;
+		moved_from = false;
+		return *this;
+	}
+	explicit ExplicitTagCopyAssign(const cxx14::tag<ExplicitTagCopyAssign> &t)
+	    : value(t.get().value), moved_from(false)
+	{
+		t.get().moved_from = true;
+	}
+};
+
 } // namespace
 
 /* cxx14 侧同一张用例名表（名字/顺序与 oracle/pair_stdref.cpp 一致）。 */
@@ -423,6 +448,29 @@ TEST(UtilityPair, Swap)
 /* ------------------------------------------------------------------------- */
 /* 6. 比较六件套：等值/大小/并列（第二元素）分支                             */
 /* ------------------------------------------------------------------------- */
+/* FIND-UTILITY-001 交叉回归（依赖 move 模块 has_tag_assign 三档分派）：
+   “explicit tag 移动构造 + 仅拷贝赋值”元素 pair 的成员/自由 swap 可用，
+   与 std 对等价真实移动类型（移动构造 + 拷贝赋值）的可用性一致。 */
+TEST(UtilityPair, SwapExplicitTagCopyAssign)
+{
+	cxx14::pair<ExplicitTagCopyAssign, int> a(
+	    ExplicitTagCopyAssign(1), 10);
+	cxx14::pair<ExplicitTagCopyAssign, int> b(
+	    ExplicitTagCopyAssign(2), 20);
+
+	a.swap(b);
+	EXPECT_EQ(2, a.first.value);
+	EXPECT_EQ(20, a.second);
+	EXPECT_EQ(1, b.first.value);
+	EXPECT_EQ(10, b.second);
+
+	cxx14::swap(a, b);
+	EXPECT_EQ(1, a.first.value);
+	EXPECT_EQ(10, a.second);
+	EXPECT_EQ(2, b.first.value);
+	EXPECT_EQ(20, b.second);
+}
+
 TEST(UtilityPair, Comparisons)
 {
 	typedef cxx14::pair<int, int> P;

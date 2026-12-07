@@ -123,3 +123,64 @@ alignof(long double)                 = 16      // x86-64
 2. **V-02（P3，测试设施）**：`vtest::storage` 对齐修复（union 加 `long double` 成员），
    补超对齐类型的 `in_place` 对齐断言。
 3. 其余无运行时缺陷，**不要**为本报告未见问题做无依据改动；回归直接复用 `probe/` 差分探针与 `macros.sh`。
+
+## 7. 修复闭环（task-47）
+
+### 7.1 V-01（P3，测试 TU 告警）已修
+
+- **修法（首选方案，零 suppression）**：`tests/unit/variadic/variadic_construct_test.cpp`
+  删除全部 pragma 豁免，0~8 元矩阵改**固定元数宏族**：
+  `CHECK_APPLY_0..8` / `CHECK_IN_PLACE_0..8` / `CHECK_THROW_1..8` /
+  `CHECK_THROW_9`（9 元拒绝的 SFINAE 断言）。宏公共体通过 `CALL` 参数接收
+  已展开调用表达式，宏定义本身全部固定元数——不再有匿名变参宏定义、
+  不再有空 `__VA_ARGS__` 调用、不再依赖 `-Wc++20-extensions` 版本门控，
+  GCC 4.4.7 的 C99 措辞差异也自然消失。
+- **五档 0 告警硬门禁**：`tests/CMakeLists.txt` 的 `cxx14_add_gtest_test`
+  对 `unit/variadic/` 测试 TU 追加 `-Werror`（仅 POSIX 编译器；不全局关告警、
+  不放宽其它模块）。矩阵每平台构建即复核；本机直接编译复核
+  g++ 15.2 / g++ 11 / g++ 4.4.7 / clang 18 / clang 22 全部
+  `-std=c++98 -Wall -Wextra -pedantic -Werror` **0 告警**（6 个 TU 全档）。
+- **GCC 4.4 文本版本化**：因改固定元数宏后不再做任何告警文本匹配/抑制，
+  无需版本化诊断文本；矩阵 `warns` 计数只统计真实告警（本轮 variadic 0 条）。
+
+### 7.2 V-02（P3，`vtest::storage<T>` 对齐 UB）已修
+
+- `tests/unit/variadic/oracle/variadic_oracle_targets.hpp` 的 `union storage`
+  增加 `long double ld;` 成员（C++98 可移植写法），对齐 8 → 16（x86-64），
+  覆盖 `alignof(long double)=16` 的 `in_place` placement new。
+- 新增 `VariadicConstruct.InPlaceLongDoubleAlignment`：`long double` 经
+  `construct<long double, CXX14_TYPELIST(long double)>::in_place` 的返回地址
+  `% alignof(long double) == 0`，并断言 `sizeof/alignof(storage<long double>)`
+  不小于 `long double`；ASan+UBSan 跑通 0 报告。
+- 16 以上超对齐类型仍属 C++17 前环境边界（与库本体 aligned_storage 桶说明
+  同口径），按 findings §2 修法要求以 `long double` 覆盖 16 对齐档。
+
+### 7.3 回归矩阵（本轮）
+
+| 配置 | 结果 |
+|---|---|
+| localhost g++ 15.2 O2 全量 build/ctest | **0 warning / ctest 335/335 PASS**（105.91s） |
+| variadic 模块 ctest（LP64，g++15） | **6/6 PASS**（含 +2 新 TEST） |
+| g++ 15.2 / 11 / 4.4.7、clang 18/22 `-Wall -Wextra -pedantic -Werror` 全 TU | **0 告警**（6 TU 全档直编） |
+| g++-11 / clang++-18 模块 ctest | 各 **6/6 PASS，0 告警** |
+| ASan+UBSan variadic 模块 | **6/6 PASS，0 sanitizer 报告** |
+| centos6 gcc4.4.7 O2 64 | **7/7 PASS，warns=0**（修复前 variadic 5 条） |
+| centos6 gcc4.4.7 O2 `-m32` | **7/7 PASS**，variadic 告警 **0**（总 warns=19 均为 gtest/functional 既有） |
+| ubuntu16 gcc5.4 O2 64 | **8/8 PASS，warns=0**（修复前 variadic 5 条） |
+| ubuntu16 clang3.8 O2 64 | **8/8 PASS，warns=0** |
+| centos6 clang3.4 O2 64 | **7/7 PASS**，variadic 告警 **0**（warns=655 全部为库头 `cache_line.hpp` 的 `-Wconstant-logical-operand`，clang3.4 既有项，非本任务面） |
+
+### 7.4 全量回归回填
+
+- 本地全量 build **0 warning**；ctest **335/335 PASS**；`run_all.py` **14/14 PASS**
+  （violations 0）。负向 7/7 PASS（variadic 负向未受宏改写影响）。
+- 门禁范围说明：`-Werror` 只加在 `variadic_construct_test.cpp`（V-01 源 TU）。
+  首轮曾对全部 `unit/variadic/` TU 加 `-Werror`，在 **clang 3.4** 上被库头
+  `detail/platform/arch/cache_line.hpp` 的既有 `-Wconstant-logical-operand`
+  打断（非变参宏面、非本任务写范围），故按「库头告警由库/矩阵 owner 收口」
+  收缩到本 TU；clang3.4 复跑 7/7 PASS 且 variadic 告警 0。
+- 改动面：`tests/unit/variadic/variadic_construct_test.cpp`（固定元数宏族 +
+  2 个新 TEST）、`tests/unit/variadic/oracle/variadic_oracle_targets.hpp`
+  （storage 加 long double 成员）、`tests/CMakeLists.txt`（V-01 0 告警门禁）、
+  `docs/test-contract/variadic.md`（计数/§7/§8）、`_hunt/variadic-findings.md`
+  + `_hunt/functional/matrix/var-*.txt`。**不触库公开头**。

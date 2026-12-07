@@ -15,21 +15,6 @@
 
 #include <gtest/gtest.h>
 
-/* 本 TU 刻意用 C++11 的匿名 variadic 宏实现 0~8 元矩阵（C++98 无变参模板，
-   这是测试设施不是库 API）；-pedantic 下 GCC 报匿名变参宏/C++20 扩展告警，
-   定点豁免并注明理由（同仓库其它测试的既有做法）。 */
-#if defined(__GNUC__) && !defined(__clang__)
-# pragma GCC diagnostic ignored "-Wvariadic-macros"
-# if __GNUC__ >= 11
-#  pragma GCC diagnostic ignored "-Wc++20-extensions"
-# endif
-#elif defined(__clang__)
-# pragma clang diagnostic ignored "-Wvariadic-macros"
-# if defined(__clang_major__) && __clang_major__ >= 10
-#  pragma clang diagnostic ignored "-Wc++20-extensions"
-# endif
-#endif
-
 #include <cstddef>
 #include <new>
 
@@ -46,31 +31,17 @@ typedef ::cxx14::null_type null_type;
 
 // 逐档 apply：一条宏 = 一个元数，调用点只写本档实参（避免模板 switch 把
 // 所有档位都实例化到每个元数上）。
-/* 0 元档单独一条无变参宏：C++98 -pedantic 对"空可变实参"给
- * "empty macro arguments / ISO C99 requires rest arguments"（gcc4.4 无法用
- * -Wno-* 关闭），改为不触发该语法（语义与 CHECK_APPLY(0,0) 相同）。 */
-#define CHECK_APPLY0(EXPECTED)                                                 \
+/* 固定元数宏族（V-01 修复）：不再定义任何匿名变参宏，也不使用空 __VA_ARGS__。
+   宏的公共体通过 CALL 参数接收“已展开的调用表达式”，因此宏本身全部是固定元数
+   定义；-std=c++98 -Wall -Wextra -pedantic 下 GCC 4.4~15 / clang 全档 0 告警，
+   不再需要任何 -Wvariadic-macros/-Wpedantic pragma 豁免。 */
+#define CHECK_APPLY_IMPL(N, EXPECTED, CALL)                                    \
   do                                                                           \
     {                                                                          \
-      typedef ::cxx14::variadic::construct<vtest::variadic_target,             \
-                                           ::cxx14::null_type> ctor;           \
-      const int __before = vtest::variadic_target::ctor_calls;                 \
-      vtest::variadic_target *__p = ctor::apply();                             \
-      ASSERT_TRUE(__p != 0);                                                   \
-      EXPECT_EQ(0, __p->arity);                                                \
-      EXPECT_EQ(EXPECTED, __p->sum);                                           \
-      EXPECT_EQ(__before + 1, vtest::variadic_target::ctor_calls);             \
-      delete __p;                                                              \
-    }                                                                          \
-  while (0)
-
-#define CHECK_APPLY(N, EXPECTED, ...)                                          \
-  do                                                                           \
-    {                                                                          \
-      typedef vtest::all_ints<N>::type tl;                            \
+      typedef vtest::all_ints<N>::type tl;                                     \
       typedef ::cxx14::variadic::construct<vtest::variadic_target, tl> ctor;   \
       const int __before = vtest::variadic_target::ctor_calls;                 \
-      vtest::variadic_target *__p = ctor::apply(__VA_ARGS__);                  \
+      vtest::variadic_target *__p = CALL;                                      \
       ASSERT_TRUE(__p != 0);                                                   \
       EXPECT_EQ(N, __p->arity);                                                \
       EXPECT_EQ(EXPECTED, __p->sum);                                           \
@@ -79,28 +50,23 @@ typedef ::cxx14::null_type null_type;
     }                                                                          \
   while (0)
 
-#define CHECK_IN_PLACE0()                                                     \
-  do                                                                           \
-    {                                                                          \
-      typedef ::cxx14::variadic::construct<vtest::variadic_target,             \
-                                           ::cxx14::null_type> ctor;           \
-      vtest::storage<vtest::variadic_target> __store;                          \
-      vtest::variadic_target *__p = ctor::in_place(&__store);                  \
-      ASSERT_TRUE(__p != 0);                                                   \
-      EXPECT_EQ(static_cast<void *>(&__store), static_cast<void *>(__p));      \
-      EXPECT_EQ(0, __p->arity);                                                \
-      EXPECT_EQ(0, __p->sum);                                                  \
-      __p->~variadic_target();                                                 \
-    }                                                                          \
-  while (0)
+#define CHECK_APPLY_0() CHECK_APPLY_IMPL(0, 0, ctor::apply())
+#define CHECK_APPLY_1(a1) CHECK_APPLY_IMPL(1, a1, ctor::apply(a1))
+#define CHECK_APPLY_2(a1, a2) CHECK_APPLY_IMPL(2, ((a1) + (a2)), ctor::apply(a1, a2))
+#define CHECK_APPLY_3(a1, a2, a3) CHECK_APPLY_IMPL(3, ((a1) + (a2) + (a3)), ctor::apply(a1, a2, a3))
+#define CHECK_APPLY_4(a1, a2, a3, a4) CHECK_APPLY_IMPL(4, ((a1) + (a2) + (a3) + (a4)), ctor::apply(a1, a2, a3, a4))
+#define CHECK_APPLY_5(a1, a2, a3, a4, a5) CHECK_APPLY_IMPL(5, ((a1) + (a2) + (a3) + (a4) + (a5)), ctor::apply(a1, a2, a3, a4, a5))
+#define CHECK_APPLY_6(a1, a2, a3, a4, a5, a6) CHECK_APPLY_IMPL(6, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6)), ctor::apply(a1, a2, a3, a4, a5, a6))
+#define CHECK_APPLY_7(a1, a2, a3, a4, a5, a6, a7) CHECK_APPLY_IMPL(7, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6) + (a7)), ctor::apply(a1, a2, a3, a4, a5, a6, a7))
+#define CHECK_APPLY_8(a1, a2, a3, a4, a5, a6, a7, a8) CHECK_APPLY_IMPL(8, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6) + (a7) + (a8)), ctor::apply(a1, a2, a3, a4, a5, a6, a7, a8))
 
-#define CHECK_IN_PLACE(N, EXPECTED, ...)                                       \
+#define CHECK_IN_PLACE_IMPL(N, EXPECTED, CALL)                                 \
   do                                                                           \
     {                                                                          \
-      typedef vtest::all_ints<N>::type tl;                            \
+      typedef vtest::all_ints<N>::type tl;                                     \
       typedef ::cxx14::variadic::construct<vtest::variadic_target, tl> ctor;   \
       vtest::storage<vtest::variadic_target> __store;                          \
-      vtest::variadic_target *__p = ctor::in_place(&__store, __VA_ARGS__);     \
+      vtest::variadic_target *__p = CALL;                                      \
       ASSERT_TRUE(__p != 0);                                                   \
       EXPECT_EQ(static_cast<void *>(&__store), static_cast<void *>(__p));      \
       EXPECT_EQ(N, __p->arity);                                                \
@@ -108,6 +74,16 @@ typedef ::cxx14::null_type null_type;
       __p->~variadic_target();                                                 \
     }                                                                          \
   while (0)
+
+#define CHECK_IN_PLACE_0() CHECK_IN_PLACE_IMPL(0, 0, ctor::in_place(&__store))
+#define CHECK_IN_PLACE_1(a1) CHECK_IN_PLACE_IMPL(1, a1, ctor::in_place(&__store, a1))
+#define CHECK_IN_PLACE_2(a1, a2) CHECK_IN_PLACE_IMPL(2, ((a1) + (a2)), ctor::in_place(&__store, a1, a2))
+#define CHECK_IN_PLACE_3(a1, a2, a3) CHECK_IN_PLACE_IMPL(3, ((a1) + (a2) + (a3)), ctor::in_place(&__store, a1, a2, a3))
+#define CHECK_IN_PLACE_4(a1, a2, a3, a4) CHECK_IN_PLACE_IMPL(4, ((a1) + (a2) + (a3) + (a4)), ctor::in_place(&__store, a1, a2, a3, a4))
+#define CHECK_IN_PLACE_5(a1, a2, a3, a4, a5) CHECK_IN_PLACE_IMPL(5, ((a1) + (a2) + (a3) + (a4) + (a5)), ctor::in_place(&__store, a1, a2, a3, a4, a5))
+#define CHECK_IN_PLACE_6(a1, a2, a3, a4, a5, a6) CHECK_IN_PLACE_IMPL(6, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6)), ctor::in_place(&__store, a1, a2, a3, a4, a5, a6))
+#define CHECK_IN_PLACE_7(a1, a2, a3, a4, a5, a6, a7) CHECK_IN_PLACE_IMPL(7, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6) + (a7)), ctor::in_place(&__store, a1, a2, a3, a4, a5, a6, a7))
+#define CHECK_IN_PLACE_8(a1, a2, a3, a4, a5, a6, a7, a8) CHECK_IN_PLACE_IMPL(8, ((a1) + (a2) + (a3) + (a4) + (a5) + (a6) + (a7) + (a8)), ctor::in_place(&__store, a1, a2, a3, a4, a5, a6, a7, a8))
 
 } // namespace
 
@@ -116,28 +92,28 @@ typedef ::cxx14::null_type null_type;
 // ---------------------------------------------------------------------------
 TEST(VariadicConstruct, ArityMatrixApply)
 {
-  CHECK_APPLY0(0);
-  CHECK_APPLY(1, 1, 1);
-  CHECK_APPLY(2, 3, 1, 2);
-  CHECK_APPLY(3, 6, 1, 2, 3);
-  CHECK_APPLY(4, 10, 1, 2, 3, 4);
-  CHECK_APPLY(5, 15, 1, 2, 3, 4, 5);
-  CHECK_APPLY(6, 21, 1, 2, 3, 4, 5, 6);
-  CHECK_APPLY(7, 28, 1, 2, 3, 4, 5, 6, 7);
-  CHECK_APPLY(8, 36, 1, 2, 3, 4, 5, 6, 7, 8);
+  CHECK_APPLY_0();
+  CHECK_APPLY_1(1);
+  CHECK_APPLY_2(1, 2);
+  CHECK_APPLY_3(1, 2, 3);
+  CHECK_APPLY_4(1, 2, 3, 4);
+  CHECK_APPLY_5(1, 2, 3, 4, 5);
+  CHECK_APPLY_6(1, 2, 3, 4, 5, 6);
+  CHECK_APPLY_7(1, 2, 3, 4, 5, 6, 7);
+  CHECK_APPLY_8(1, 2, 3, 4, 5, 6, 7, 8);
 }
 
 TEST(VariadicConstruct, ArityMatrixInPlace)
 {
-  CHECK_IN_PLACE0();
-  CHECK_IN_PLACE(1, 1, 1);
-  CHECK_IN_PLACE(2, 3, 1, 2);
-  CHECK_IN_PLACE(3, 6, 1, 2, 3);
-  CHECK_IN_PLACE(4, 10, 1, 2, 3, 4);
-  CHECK_IN_PLACE(5, 15, 1, 2, 3, 4, 5);
-  CHECK_IN_PLACE(6, 21, 1, 2, 3, 4, 5, 6);
-  CHECK_IN_PLACE(7, 28, 1, 2, 3, 4, 5, 6, 7);
-  CHECK_IN_PLACE(8, 36, 1, 2, 3, 4, 5, 6, 7, 8);
+  CHECK_IN_PLACE_0();
+  CHECK_IN_PLACE_1(1);
+  CHECK_IN_PLACE_2(1, 2);
+  CHECK_IN_PLACE_3(1, 2, 3);
+  CHECK_IN_PLACE_4(1, 2, 3, 4);
+  CHECK_IN_PLACE_5(1, 2, 3, 4, 5);
+  CHECK_IN_PLACE_6(1, 2, 3, 4, 5, 6);
+  CHECK_IN_PLACE_7(1, 2, 3, 4, 5, 6, 7);
+  CHECK_IN_PLACE_8(1, 2, 3, 4, 5, 6, 7, 8);
 }
 
 // ---------------------------------------------------------------------------
@@ -198,36 +174,68 @@ TEST(VariadicConstruct, MixedAndZero)
 // ---------------------------------------------------------------------------
 // 堆分配失败/异常：operator new 抛异常时 construct::apply 透传
 // ---------------------------------------------------------------------------
-#define CHECK_THROW_ARITY(N, ...)                                            \
-  do                                                                          \
-    {                                                                         \
-      typedef vtest::all_ints<N>::type tl;                           \
-      typedef ::cxx14::variadic::construct<vtest::throwing_by_arity, tl> ctor;\
-      vtest::throwing_by_arity::should_throw = true;                          \
-      bool __caught = false;                                                  \
-      try                                                                     \
-        {                                                                     \
-          (void)ctor::apply(__VA_ARGS__);                                     \
-        }                                                                     \
-      catch (int __e)                                                         \
-        {                                                                     \
-          __caught = (__e == 7);                                              \
-        }                                                                     \
-      vtest::throwing_by_arity::should_throw = false;                         \
-      EXPECT_TRUE(__caught);                                                  \
-    }                                                                         \
+/* 固定元数异常透传宏（V-01）：arity 1..8 每档一条，无变参宏/空实参。 */
+#define CHECK_THROW_IMPL(N, CALL)                                              \
+  do                                                                           \
+    {                                                                          \
+      typedef vtest::all_ints<N>::type tl;                                     \
+      typedef ::cxx14::variadic::construct<vtest::throwing_by_arity, tl> ctor; \
+      vtest::throwing_by_arity::should_throw = true;                           \
+      bool __caught = false;                                                   \
+      try                                                                      \
+        {                                                                      \
+          (void)CALL;                                                          \
+        }                                                                      \
+      catch (int __e)                                                          \
+        {                                                                      \
+          __caught = (__e == 7);                                               \
+        }                                                                      \
+      vtest::throwing_by_arity::should_throw = false;                          \
+      EXPECT_TRUE(__caught);                                                   \
+    }                                                                          \
+  while (0)
+
+#define CHECK_THROW_1(a1) CHECK_THROW_IMPL(1, ctor::apply(a1))
+#define CHECK_THROW_2(a1, a2) CHECK_THROW_IMPL(2, ctor::apply(a1, a2))
+#define CHECK_THROW_3(a1, a2, a3) CHECK_THROW_IMPL(3, ctor::apply(a1, a2, a3))
+#define CHECK_THROW_4(a1, a2, a3, a4) CHECK_THROW_IMPL(4, ctor::apply(a1, a2, a3, a4))
+#define CHECK_THROW_5(a1, a2, a3, a4, a5) CHECK_THROW_IMPL(5, ctor::apply(a1, a2, a3, a4, a5))
+#define CHECK_THROW_6(a1, a2, a3, a4, a5, a6) CHECK_THROW_IMPL(6, ctor::apply(a1, a2, a3, a4, a5, a6))
+#define CHECK_THROW_7(a1, a2, a3, a4, a5, a6, a7) CHECK_THROW_IMPL(7, ctor::apply(a1, a2, a3, a4, a5, a6, a7))
+#define CHECK_THROW_8(a1, a2, a3, a4, a5, a6, a7, a8) CHECK_THROW_IMPL(8, ctor::apply(a1, a2, a3, a4, a5, a6, a7, a8))
+
+/* 9 元实参必须被拒绝（元数上限 8 的诚实不可用边界）：用 SFINAE 探测
+   construct<..., 8 元表>::apply 是否存在 9 元重载，断言不存在。 */
+template<typename _Ctor>
+struct has_nine_arg_apply
+{
+  template<typename _U>
+  static char test(char (*)[sizeof(_U::apply(1, 1, 1, 1, 1, 1, 1, 1, 1))]);
+  template<typename _U>
+  static char (&test(...))[2];
+  enum { value = sizeof(test<_Ctor>(0)) == 1 };
+};
+
+#define CHECK_THROW_9(a1, a2, a3, a4, a5, a6, a7, a8, a9)                     \
+  do                                                                           \
+    {                                                                          \
+      (void)0; /* 参数仅为与调用点写法对齐，避免变参宏 */                      \
+      typedef vtest::all_ints<8>::type tl;                                     \
+      typedef ::cxx14::variadic::construct<vtest::throwing_by_arity, tl> ctor; \
+      EXPECT_EQ(0, static_cast<int>(has_nine_arg_apply<ctor>::value));  \
+    }                                                                          \
   while (0)
 
 TEST(VariadicConstruct, ArityExceptionPropagates)
 {
-  CHECK_THROW_ARITY(1, 1);
-  CHECK_THROW_ARITY(2, 1, 2);
-  CHECK_THROW_ARITY(3, 1, 2, 3);
-  CHECK_THROW_ARITY(4, 1, 2, 3, 4);
-  CHECK_THROW_ARITY(5, 1, 2, 3, 4, 5);
-  CHECK_THROW_ARITY(6, 1, 2, 3, 4, 5, 6);
-  CHECK_THROW_ARITY(7, 1, 2, 3, 4, 5, 6, 7);
-  CHECK_THROW_ARITY(8, 1, 2, 3, 4, 5, 6, 7, 8);
+  CHECK_THROW_1(1);
+  CHECK_THROW_2(1, 2);
+  CHECK_THROW_3(1, 2, 3);
+  CHECK_THROW_4(1, 2, 3, 4);
+  CHECK_THROW_5(1, 2, 3, 4, 5);
+  CHECK_THROW_6(1, 2, 3, 4, 5, 6);
+  CHECK_THROW_7(1, 2, 3, 4, 5, 6, 7);
+  CHECK_THROW_8(1, 2, 3, 4, 5, 6, 7, 8);
 }
 
 TEST(VariadicConstruct, CtorExceptionPropagates)
@@ -244,4 +252,39 @@ TEST(VariadicConstruct, CtorExceptionPropagates)
     }
   vtest::throwing_ctor::should_throw = false;
   EXPECT_TRUE(__caught);
+}
+
+// ---------------------------------------------------------------------------
+// V-02 回归：in_place 存储的超对齐（long double，x86-64 alignof=16；
+// 修复前 vtest::storage<T> union 最大对齐 8 → placement new 未对齐 UB）。
+// ---------------------------------------------------------------------------
+#if defined(_MSC_VER)
+# define VTEST_ALIGNOF(T) __alignof(T)
+#else
+# define VTEST_ALIGNOF(T) __alignof__(T)
+#endif
+
+TEST(VariadicConstruct, InPlaceLongDoubleAlignment)
+{
+  typedef CXX14_TYPELIST(long double) tl_ld;
+  typedef ::cxx14::variadic::construct<long double, tl_ld> ctor_ld;
+
+  vtest::storage<long double> *__st =
+      new vtest::storage<long double>();
+  long double *__p = ctor_ld::in_place(__st, 2.5L);
+  ASSERT_TRUE(__p != 0);
+  EXPECT_EQ(2.5L, *__p);
+  EXPECT_EQ(0u, static_cast<unsigned long>(
+                    reinterpret_cast<std::size_t>(__p)
+                    % static_cast<std::size_t>(VTEST_ALIGNOF(long double))));
+  EXPECT_TRUE(sizeof(vtest::storage<long double>) >= sizeof(long double));
+  EXPECT_TRUE(VTEST_ALIGNOF(vtest::storage<long double>)
+              >= VTEST_ALIGNOF(long double));
+  /* long double 为标量，placement new 后无需显式析构。 */
+  delete __st;
+}
+
+TEST(VariadicConstruct, NineArgumentsRejected)
+{
+  CHECK_THROW_9(1, 2, 3, 4, 5, 6, 7, 8, 9);
 }

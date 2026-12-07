@@ -33,7 +33,7 @@
 | 10 | `pair(const tag<U1>&, param(T2))` tag+值 构造 | B | 同上 | 首元素移动、次元素按值构造 | 同上；`emplace(move(k), v)` 形态 | — | O(1) | `pair_tag_test.cpp:TagValueCtor` | `[x]` |
 | 11 | `pair(param(T1), const tag<U2>&)` 值+tag 构造 | B | 同上 | 次元素移动、首元素按值构造 | 同上；`emplace(k, move(v))` 形态 | — | O(1) | `pair_tag_test.cpp:TagValueCtor` | `[x]` |
 | 12 | `pair(const std::pair<U1,U2>&)` std::pair 互操作构造 | B | 容器互操作扩展（C++14 中 std::pair 与 pair 同型，C++98 不是） | C++98 `std::make_pair` 结果可转成本库 pair（含 tag 载体的 move-only 键） | 元素可由源元素构造即可；implicit/explicit 细分无法忠实表达（统一隐式） | 元素构造异常 | O(1) | `pair_tag_test.cpp:StdPairInteropCtor` + oracle `pair_std_interop_*` | `[x]` |
-| 13 | `void pair::swap(pair&)` | A（B：引用元素实现） | [pair] 20.3.2 / [pair.spec] | 交换两元素；引用元素时交换**所指对象的值** | 三拷贝实现必须用去引用临时量（BUG-UTILITY-003 回归：引用别名自赋值） | 元素交换异常 | O(1) | `pair_test.cpp:Swap` + oracle `pair_swap_*/pair_ref_swap_*` | `[x]` |
+| 13 | `void pair::swap(pair&)` | A（B：引用元素实现） | [pair] 20.3.2 / [pair.spec] | 交换两元素；引用元素时交换**所指对象的值** | 三拷贝实现必须用去引用临时量（BUG-UTILITY-003 回归：引用别名自赋值）；**元素移动能力分档**（FIND-UTILITY-001 修复，由 move 模块 `move_detail::swap_dispatch` 三档分派提供）：tag 构造+tag 赋值 → 三次 tag 移动；仅 tag 构造（explicit，如“显式 tag 构造 + 仅拷贝赋值”元素）→ `T tmp(move(a)); a=b; b=T(move(tmp));` 混合；否则拷贝三交换 —— 与 std 对等价真实移动类型的可用性一致 | 元素交换异常（基本保证，见 #15） | O(1) | `pair_test.cpp:Swap` + oracle `pair_swap_*/pair_ref_swap_*` + `pair_test.cpp:SwapExplicitTagCopyAssign`（move 修复合并后交叉回归） | `[x]` |
 | 14 | `cxx14::swap(pair<T1,T2>&, pair<T1,T2>&)` 非成员 | A | [pair] 20.3.2 / [utility.swap] | 转发成员 swap | — | 同 #13 | O(1) | `pair_test.cpp:Swap` + oracle `pair_free_swap_second` | `[x]` |
 | 15 | `tuple_size<pair<T1,T2>>::value == 2` | A | [pair.astuple] / [tuple.helper] | 常量 2 | — | 不抛 | O(1) | `pair_test.cpp:TypesAndTupleInterface` + oracle `pair_tuple_size` | `[x]` |
 | 16 | `tuple_element<0/1, pair<T1,T2>>::type` | A | [pair.astuple] / [tuple.helper] | 分别 `T1`/`T2` | 引用元素折叠由 pair 的元素类型直接给出 | 不抛 | O(1) | `pair_test.cpp:TypesAndTupleInterface` + oracle `pair_element_type_second` | `[x]` |
@@ -45,7 +45,7 @@
 | 22 | `piecewise_construct_t` / `piecewise_construct` | B | [pair] 20.3.2 / [pairs] 20.3 | 类型与常量对象可构造、可 ODK 使用 | 仅类型可用；pair 分段构造入口 **C 类不提供**（#23） | — | O(1) | `pair_test.cpp`（间接：piecewise 静态对象初始化执行）+ 负向 #23 | `[x]` |
 | 23 | `pair` piecewise 构造 `pair(piecewise_construct_t, tuple<..>, tuple<..>)` | **C** | [pair] 20.3.2 / [pairs] 20.3 | C++98 无变参模板与 tuple 解包，不能诚实模拟 | 显式不提供 | — | — | `negative/utility/pair_piecewise_ctor_not_provided.cpp`（NEG-EXPECT 命中） | `[x]` |
 | 24 | `cxx14::exchange(T&, const T&)` | A（B：C++98 近似） | [utility.exchange] | 返回旧值、把新值赋给对象；自交换保护 | 移动/拷贝分派走 `move_traits`；C++14 `exchange(T&,U&&)` 的转发面用 #25 载体承载 | 拷贝/移动/赋值异常按 `move_traits` 契约 | O(1) | `exchange_test.cpp:OracleMatchesStd/ValueSemantics` | `[x]` |
-| 25 | `cxx14::exchange(T&, const tag<T>&)` | B | [utility.exchange]（C++14 转发形态的 C++98 载体） | 旧值经 `rvalue<T>` 载体交付（move-only 可用），新值 tag 移动赋值 | 自交换（new_value 即 obj）只搬旧值不再赋值 | 元素 tag 移动异常透传 | O(1) | `exchange_test.cpp:TagCarrierMoveOnly` | `[x]` |
+| 25 | `cxx14::exchange(T&, const tag<T>&)` | B | [utility.exchange]（C++14 转发形态的 C++98 载体） | 旧值经 `rvalue<T>` 载体交付（move-only 可用），新值 tag 移动赋值 | 自交换（new_value 即 obj）只搬旧值不再赋值；**pair 支持**（FIND-UTILITY-002 修复）：pair 新增 `pair(const tag<pair>&)` tag 移动构造（逐元素 tag 移动/拷贝回退、引用元素绑定同一 referent）与 `pair& operator=(const tag<pair>&)` tag 移动赋值（元素 tag 赋值优先、否则拷贝赋值）→ move-only 元素 pair 与“explicit tag 构造 + 仅拷贝赋值”元素 pair 均可 exchange；元素既不可 tag 赋值也不可拷贝赋值时与 std 一样编译失败 | 元素 tag 移动异常透传 | O(1) | `exchange_test.cpp:TagCarrierMoveOnly`、`exchange_test.cpp:PairTagCarrier`、`pair_tag_test.cpp:TagMoveCtorAndAssign` | `[x]` |
 | 26 | `cxx14::move(T&)` 族 | B | [utility.move] | 平凡类型返回值副本（源不变）；类/联合返回 `tag<T>`；const/数组/函数降级为引用 | C++14 返回 `T&&` 的 C++98 等价（tag/rvalue 载体）；不提供 `noexcept` 申报 | 不抛 | O(1) | `exchange_test.cpp:ReachabilityAndForms` | `[x]` |
 | 27 | `cxx14::move_if_noexcept(T&)` | B | [utility.move] | 可移动且不抛 → tag；否则 const T&（拷贝回退） | `nothrow_move` 公开定制点代替 noexcept 运算符 | 不抛 | O(1) | `exchange_test.cpp`（经 exchange 分派）+ `pair_tag_test.cpp` 间接 | `[x]` |
 | 28 | `cxx14::forward<T>(...)` | B | [utility.forward] | tag/rvalue 透传为 tag；const 左值透传为 const& | C++98 无引用折叠与转发引用，用 tag 载体表达 | 不抛 | O(1) | `exchange_test.cpp:ReachabilityAndForms` | `[x]` |
@@ -74,6 +74,11 @@
 | 4 | integer_sequence 族可观察量：`size()`/`value_type`/元素值/0 长/64/255/`index_sequence_for` | `oracle/index_sequence_cases.hpp` | `oracle/index_sequence_stdref.cpp` | `index_sequence_test.cpp` | 无：20 项一致。标准**没有** `tuple_size<integer_sequence>` 特化 → 元素值经包展开 `nth_value` 取；本库 `tuple_size/seq_at` 读取接口（#38）属 B 类扩展，单元测试另行断言。 |
 
 **合计：4 组 / 68 条差分用例**（pair 35、make_pair 8、exchange 5、index_sequence 20），全部两侧逐名逐值一致（K1 为表外双向核对的已知差异）。
+
+**FIND-UTILITY-001/002 修复记录（task-45）**：两条 P2 可用性缺陷同根于 move 模块的 tag 分派探测，utility 侧修复为 pair 的 tag 转发入口：
+1) `pair(const tag<pair>&)`（C++14 `pair(pair&&)` 载体）：逐元素 tag 移动构造、无 tag 构造时拷贝回退、引用元素绑定同一 referent；使 `exchange` 的旧值 `rvalue<pair>` 载体对 move-only 元素 pair 可用；
+2) `pair& operator=(const tag<pair>&)`（C++14 `pair& operator=(pair&&)` 载体）：逐元素 tag 赋值优先、否则拷贝赋值；
+3) #13 的 swap 分档由 move 模块修复提供（`has_tag_assign` 三档分派），pair 的 `__pair_swap_one` 自动受益；交叉回归 `pair_test.cpp:SwapExplicitTagCopyAssign`（move 修复合并后启用）。
 
 **差分实现纪律**：参考侧只 include 标准库头 + oracle 目录资产（`test_purity.py` 检查通过）；用例表为纯 C++98 声明；名字/顺序/数量在两侧写死，`ASSERT_EQ(std_count, local_count)` + 逐项 `EXPECT_STREQ(name)` + `EXPECT_EQ(value)`，任一侧漏项/顺序漂移都会 FAIL。
 

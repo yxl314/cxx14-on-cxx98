@@ -263,7 +263,11 @@ struct throwing_ctor
   }
 };
 
-// in_place 对齐存储
+// in_place 对齐存储（V-02 修复）：union 对齐必须 >= alignof(T)。
+// C++98 无 alignas/dependent alignof 属性，用成员类型覆盖常见对齐档：
+// long double 在 x86-64 上 alignof=16（修复前最大成员 double=8 → 对
+// long double 做 placement new 未对齐 UB）；16 以上超对齐类型属 C++17
+// 前环境边界（与库本体 aligned_storage 桶说明同口径）。
 template <typename T>
 union storage
 {
@@ -271,6 +275,7 @@ union storage
   void *p;
   long l;
   double d;
+  long double ld;
   bool b;
 };
 

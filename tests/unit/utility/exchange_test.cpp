@@ -56,6 +56,26 @@ struct Mo
 	Mo &operator=(const Mo &);
 };
 
+/* 仅拷贝赋值 + explicit tag 移动构造的元素（狩猎 FIND-UTILITY-002 的
+   “explicit tag 构造 + 常见拷贝赋值”原型；std 等价类型可移动赋值）。 */
+struct EtCopyAssign
+{
+	int value;
+
+	explicit EtCopyAssign(int v) : value(v) {}
+	EtCopyAssign(const EtCopyAssign &o) : value(o.value) {}
+	EtCopyAssign &operator=(const EtCopyAssign &o)
+	{
+		value = o.value;
+		return *this;
+	}
+	explicit EtCopyAssign(const cxx14::tag<EtCopyAssign> &t)
+	    : value(t.get().value)
+	{
+		t.get().value = -1;
+	}
+};
+
 /* ---- oracle 求值函数（与 oracle/exchange_stdref.cpp 同名同义） ------------- */
 
 int case_old_value()
@@ -239,4 +259,62 @@ TEST(UtilitySwap, Reachability)
 	cxx14::swap(ia, ib);
 	EXPECT_EQ(3, ia[0]);
 	EXPECT_EQ(1, ib[0]);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 6. pair 的 tag 载体 exchange（狩猎 FIND-UTILITY-002 回归）                 */
+/* ------------------------------------------------------------------------- */
+TEST(UtilityExchange, PairTagCarrier)
+{
+	/* 6.1 平凡元素 pair：旧值经 rvalue<pair> 载体交付、新值 tag 移动赋值 */
+	cxx14::pair<int, double> a(1, 2.0);
+	cxx14::pair<int, double> b(3, 4.0);
+	cxx14::rvalue<cxx14::pair<int, double> > aold
+	    = cxx14::exchange(a, cxx14::move(b));
+	EXPECT_FALSE(aold.empty());
+	EXPECT_EQ(1, aold.get().first);
+	EXPECT_EQ(2.0, aold.get().second);
+	EXPECT_EQ(3, a.first);
+	EXPECT_EQ(4.0, a.second);
+
+	/* 6.2 explicit tag 构造 + 仅拷贝赋值元素：pair 经 tag 赋值/构造的
+	   拷贝回退路径可用（本用例在修复前编译失败） */
+	cxx14::pair<EtCopyAssign, int> e1(EtCopyAssign(5), 6);
+	cxx14::pair<EtCopyAssign, int> e2(EtCopyAssign(7), 8);
+	cxx14::rvalue<cxx14::pair<EtCopyAssign, int> > eold
+	    = cxx14::exchange(e1, cxx14::move(e2));
+	EXPECT_FALSE(eold.empty());
+	EXPECT_EQ(5, eold.get().first.value);
+	EXPECT_EQ(6, eold.get().second);
+	EXPECT_EQ(7, e1.first.value);
+	EXPECT_EQ(8, e1.second);
+
+	/* 6.3 move-only 元素 pair：tag 构造 + tag 赋值 + rvalue 载体全链路
+	   （修复前 exchange 两条入口都不可用） */
+	Mo m1(9);
+	Mo m2(11);
+	cxx14::pair<Mo, int> p1(cxx14::move(m1), 10);
+	cxx14::pair<Mo, int> p2(cxx14::move(m2), 12);
+	cxx14::rvalue<cxx14::pair<Mo, int> > mold
+	    = cxx14::exchange(p1, cxx14::move(p2));
+	EXPECT_FALSE(mold.empty());
+	EXPECT_EQ(9, mold.get().first.value);
+	EXPECT_EQ(10, mold.get().second);
+	EXPECT_EQ(11, p1.first.value);
+	EXPECT_EQ(12, p1.second);
+	EXPECT_TRUE(m2.moved_from);
+
+	/* 6.4 引用元素 pair：tag 构造/赋值按 C++14 语义绑定同一 referent
+	   （exchange 的旧值载体别名 referent，赋值写穿） */
+	int x = 1;
+	int y = 2;
+	cxx14::pair<int &, int &> r1(x, y);
+	cxx14::pair<int &, int &> r2(y, x);
+	cxx14::rvalue<cxx14::pair<int &, int &> > rold
+	    = cxx14::exchange(r1, cxx14::move(r2));
+	EXPECT_FALSE(rold.empty());
+	EXPECT_EQ(2, x);
+	EXPECT_EQ(2, y);
+	EXPECT_EQ(x, rold.get().first);
+	EXPECT_EQ(y, rold.get().second);
 }
