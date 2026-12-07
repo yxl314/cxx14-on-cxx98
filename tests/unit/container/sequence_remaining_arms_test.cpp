@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <new>
+#include <stdexcept>
 
 namespace
 {
@@ -116,6 +117,12 @@ int Counted::live = 0;
 long Counted::throw_at = -1;
 long Counted::assign_at = -1;
 
+/* P1-C：超大分配注入（>reject_above 元素即抛 bad_alloc）。用注入式 allocator
+   在 sanitizer（ASan/TSan）下真实覆盖「超 max_size 由 allocator 先失败」路径，
+   替代不可实现的真实巨分配；删除原 `#if !defined(__SANITIZE_ADDRESS__)` 跳过。 */
+bool g_state_alloc_reject_big = false;
+enum { g_state_alloc_reject_above = 1 << 16 };
+
 template <typename T>
 struct StateAlloc
 {
@@ -136,7 +143,11 @@ struct StateAlloc
   template <typename U>
   StateAlloc(const StateAlloc<U>& __o) throw() : id(__o.id) { }
   pointer allocate(size_type n, const void* = 0)
-  { return static_cast<pointer>(::operator new(n * sizeof(T))); }
+  {
+    if (g_state_alloc_reject_big && n > size_type(g_state_alloc_reject_above))
+      throw std::bad_alloc();
+    return static_cast<pointer>(::operator new(n * sizeof(T)));
+  }
   void deallocate(pointer p, size_type) { ::operator delete(p); }
   size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
   template <typename U>
@@ -510,22 +521,14 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
     EXPECT_EQ((std::size_t)(8 * BLOCK + 2), d.size());
     Counted::reset();
   }
-  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error。
-  // ASan 下 n==max_size 会先真实请求 ~2^58 字节，ASan 对超大分配直接 abort
-  // （无法观察 length_error），此形态在 ASan 构建中跳过（baseline 同现象）。
-#if !defined(__SANITIZE_ADDRESS__)
+  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error（或
+  // allocator 先失败抛 bad_alloc）。P1-C：注入式 allocator 后 sanitizer/64/32
+  // 位全平台同路径覆盖，不再跳过。
   {
-    cxx14::deque<int> d(4, 1);
-#if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
-    /* matrix C4（ILP32 / -m32）：max_size() ≈ 2^30 元素 → 真实请求约 4GiB，Linux
-       overcommit 下测试进程被 OOM kill（不是产品缺陷，std::deque 同调用同现象）。
-       32 位下用 max_size()+4096：必然越过 max_size 剩余容量 → 分配前抛
-       length_error（前端/后端都命中 _M_new_elements_at_* 的 max_size 检查）,
-       “抛异常 + 容器保持”的断言语义不变。 */
-    const std::size_t huge = d.max_size() + 4096;
-#else
+    typedef cxx14::deque<int, StateAlloc<int> > huge_deque;
+    huge_deque d(4, 1);
+    g_state_alloc_reject_big = true;
     const std::size_t huge = d.max_size();
-#endif
     bool threw_front = false;
     try
       {
@@ -553,8 +556,8 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
         threw_back = true; // 超 max_size：libstdc++ 抛 bad_alloc（实现差异）
       }
     EXPECT_TRUE(threw_back);
+    g_state_alloc_reject_big = false;
   }
-#endif  // !__SANITIZE_ADDRESS__
   EXPECT_EQ(0, Counted::live);
 }
 

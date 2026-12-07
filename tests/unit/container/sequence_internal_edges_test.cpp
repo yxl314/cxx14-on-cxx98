@@ -63,6 +63,10 @@ long Counted::throw_at = -1;
 // 注意：deque 的 map 分配用 rebind 后的指针分配器、节点分配用 rebind 后的
 // 节点分配器，静态成员会分属不同类型；故计数放全局变量。
 long g_alloc_throw_at = -1;
+/* P1-C：超大分配注入（>reject_above 元素即抛 bad_alloc），用于在 sanitizer 下
+   覆盖「超 max_size 由 allocator 先失败」路径，替代不可实现的真实巨分配。 */
+bool g_alloc_reject_big = false;
+enum { g_alloc_reject_above = 1 << 16 };
 
 template <typename T>
 struct ThrowAlloc
@@ -79,8 +83,9 @@ struct ThrowAlloc
   {
     typedef ThrowAlloc<U> other;
   };
-  static void reset() { g_alloc_throw_at = -1; }
+  static void reset() { g_alloc_throw_at = -1; g_alloc_reject_big = false; }
   static void arm(long n) { g_alloc_throw_at = n; }
+  static void arm_big(bool __b) { g_alloc_reject_big = __b; }
   static void maybe_throw()
   {
     if (g_alloc_throw_at >= 0 && g_alloc_throw_at-- == 0)
@@ -91,6 +96,8 @@ struct ThrowAlloc
   ThrowAlloc(const ThrowAlloc<U>&) throw() { }
   pointer allocate(size_type n, const void* = 0)
   {
+    if (g_alloc_reject_big && n > size_type(g_alloc_reject_above))
+      throw std::bad_alloc();
     maybe_throw();
     return static_cast<pointer>(::operator new(n * sizeof(T)));
   }
@@ -427,22 +434,15 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
     EXPECT_EQ(4999, d.back());
     EXPECT_EQ(0, d[5000]);
   }
-  // 超出 max_size：reserve_map_at_back/front 抛 length_error。
-  // ASan 下 n==max_size 会先真实请求 ~2^58 字节，ASan 对超大分配直接 abort
-  // （无法观察 length_error），此形态在 ASan 构建中跳过（baseline 同现象）。
-#if !defined(__SANITIZE_ADDRESS__)
+  // 超出 max_size：reserve_map_at_back/front 抛 length_error（或 allocator 先
+  // 失败抛 bad_alloc）。P1-C：用「超阈值抛 bad_alloc」的注入式 allocator 覆盖
+  // 该路径；删除原 `#if !defined(__SANITIZE_ADDRESS__)` 跳过，sanitizer/64/32
+  // 位全平台同一条真实路径（不再发起不可实现真实巨分配）。
   {
-    cxx14::deque<int> d(2, 1);
-#if defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
-    /* matrix C4（ILP32 / -m32）：d.max_size() ≈ 2^30 元素 → 真实请求约 4GiB，
-       Linux overcommit 下测试进程被 OOM kill（不是产品缺陷，std::deque 同调用
-       同现象）。32 位下用 max_size()+4096：请求必然越过 max_size 剩余容量，
-       在分配前抛 length_error（std::deque 同口径），“抛异常 + 容器保持”语义
-       不变。 */
-    const std::size_t huge = d.max_size() + 4096;
-#else
+    typedef cxx14::deque<int, ThrowAlloc<int> > huge_deque;
+    huge_deque d(2, 1);
+    ThrowAlloc<int>::arm_big(true);
     const std::size_t huge = d.max_size();
-#endif
     bool threw = false;
     try
       {
@@ -464,8 +464,8 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
         threw = true;
       }
     EXPECT_TRUE(threw);
+    ThrowAlloc<int>::arm_big(false);
   }
-#endif  // !__SANITIZE_ADDRESS__
 }
 
 // ---------------------------------------------------------------------------

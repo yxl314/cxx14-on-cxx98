@@ -46,3 +46,6 @@ _matrix/snapshot/
 
 # 团队并行 worktree（不入库；各分支在 origin 可见）
 _wt/
+
+# task-54 发布面验收（安装/消费者/示例构建产物）
+_rel/

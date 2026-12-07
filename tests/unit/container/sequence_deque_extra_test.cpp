@@ -23,6 +23,35 @@
 namespace
 {
 
+/* 注入式 allocator（P1-C）：当请求元素数超过阈值时抛 std::bad_alloc。
+   用途：在 sanitizer（ASan/TSan）下也能真实覆盖「超 max_size 由 allocator
+   先失败抛 bad_alloc」的契约路径，而不必发起不可实现的真实巨分配（ASan 会在
+   C++ 抛异常前 abort）。彻底移除原实现的 `#if defined(__SANITIZE_ADDRESS__)`
+   整段跳过——不得 skip。 */
+template <typename T>
+struct HugeThrowAlloc
+{
+  typedef T value_type;
+  typedef T* pointer;
+  typedef const T* const_pointer;
+  typedef T& reference;
+  typedef const T& const_reference;
+  typedef std::size_t size_type;
+  typedef std::ptrdiff_t difference_type;
+  template <typename U> struct rebind { typedef HugeThrowAlloc<U> other; };
+  enum { reject_above = 1 << 16 };
+  HugeThrowAlloc() throw() { }
+  template <typename U> HugeThrowAlloc(const HugeThrowAlloc<U>&) throw() { }
+  pointer allocate(size_type __n, const void* = 0)
+  {
+    if (__n > size_type(reject_above))
+      throw std::bad_alloc();
+    return static_cast<pointer>(::operator new(__n * sizeof(T)));
+  }
+  void deallocate(pointer __p, size_type) { ::operator delete(__p); }
+  size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
+};
+
 // 0~8 元构造，用于 emplace 定长重载矩阵。
 struct Arg8
 {
@@ -297,34 +326,17 @@ TEST(SequenceDequeExtra, resize_assign_errors)
   // 超过 max_size：C++14 标准文字要求 length_error，但 libstdc++（参考实现）
   // 由 allocator 先失败抛 bad_alloc；本库与参考实现一致（oracle 差分核对），
   // 契约文件登记该"标准文字 vs 参考实现"差异。
-  cxx14::deque<int> e;
+  /* 超 max_size：实现与 libstdc++ 一致由 allocator 先失败抛 bad_alloc
+     （契约 #66）。改用「超阈值即抛 bad_alloc」的注入式 allocator（P1-C）后，
+     ASan/TSan/64 位/32 位走同一条真实代码路径，不再按 __SANITIZE_ADDRESS__
+     或 __SIZEOF_SIZE_T__ 跳过；容器状态断言不变。 */
+  typedef cxx14::deque<int, HugeThrowAlloc<int> > huge_deque;
+  huge_deque e;
   const std::size_t maxn = e.max_size();
-#if defined(__SANITIZE_ADDRESS__)
-  /* ASan 对 >max_size 的真实巨量分配直接 abort（requested size 超上限），无法
-     观察 bad_alloc/length_error；此形态在 ASan 构建中跳过（baseline 同现象）。
-     常规构建与 32 位组仍覆盖该异常路径。 */
-  (void)maxn;
-#elif defined(__SIZEOF_SIZE_T__) && __SIZEOF_SIZE_T__ <= 4
-  /* matrix C4（ILP32 / -m32，四机 32 位组实测）：maxn ≈ 2^30 元素 → 真实请求
-     约 4GiB，Linux overcommit 下测试进程被 OOM kill（不是产品缺陷：std::deque
-     同调用同样现象）。32 位下改为请求 maxn + 4096：该值必然越过剩余容量，在
-     任何内存分配之前由 _M_new_elements_at_* 的 max_size 检查抛 length_error
-     （C++14 标准文字要求的异常，std::deque 同口径）——语义仍是“超 max_size
-     抛异常、容器保持原状”，只是不再真吃 4GiB。
-     说明：resize 超 max_size 的 bad_alloc 路径依赖真实 4GiB 分配（libstdc++ 与
-     本库都没有前置 max_size 检查，契约 #66 登记为 bad_alloc），该路径只在
-     64 位组真跑；32 位下用同族的 fill-insert 边界覆盖同一“超 max_size”语义。 */
-  const std::size_t over = maxn + 4096;
-  EXPECT_THROW(e.insert(e.begin(), over, 1), std::length_error);
-  EXPECT_TRUE(e.empty());
-  e.push_back(1);
-  EXPECT_THROW(e.insert(e.end(), over, 1), std::length_error);
-  EXPECT_EQ(1u, e.size());
-#else
   EXPECT_THROW(e.resize(maxn + 1), std::bad_alloc);
   e.push_back(1);
   EXPECT_THROW(e.insert(e.end(), maxn, 1), std::bad_alloc);
-#endif
+  EXPECT_EQ(1u, e.size());
 }
 
 // ---------------------------------------------------------------------------

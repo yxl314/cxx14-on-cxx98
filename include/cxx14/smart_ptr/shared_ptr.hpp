@@ -801,7 +801,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, typename _Alloc, typename _A1>
     inline typename cxx14::enable_if<
 	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
-	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value,
+	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value
+	/* 只有"必须非 const 左值引用"的目标构造函数才走 _Ref_arg 承载：
+	 * 若目标同时可由 const _A1& 构造（如 packaged_task 的 template ctor 会把
+	 * _Ref_arg 当 functor 存下并调用 → hard error，taskforge 示例即此路径），
+	 * 保持原有 const& 语义。 */
+	&& !cxx14::is_constructible<_Tp, const _A1&>::value,
 	shared_ptr<_Tp> >::type
     allocate_shared(const _Alloc& __a, _A1& __a1)
     {
@@ -869,7 +874,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, typename _A1>
     inline typename cxx14::enable_if<
 	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
-	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value,
+	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value
+	/* 只有"必须非 const 左值引用"的目标构造函数才走 _Ref_arg 承载：
+	 * 若目标同时可由 const _A1& 构造（如 packaged_task 的 template ctor 会把
+	 * _Ref_arg 当 functor 存下并调用 → hard error，taskforge 示例即此路径），
+	 * 保持原有 const& 语义。 */
+	&& !cxx14::is_constructible<_Tp, const _A1&>::value,
 	shared_ptr<_Tp> >::type
     make_shared(_A1& __a1)
     {

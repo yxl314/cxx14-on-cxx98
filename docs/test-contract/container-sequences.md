@@ -104,6 +104,16 @@
 | 64 | `insert(pos, v)` / `insert(pos, n, v)` / `insert(pos, first, last)` / `insert(pos, tag)` | A/B | [deque.modifiers] | 中间/首/尾插入；tag 为右值载体 | 距首/尾较近一侧搬移；分块边界 | 强（单元素） | O(n) | `sequence_deque_test.cpp:insert_erase`、`sequence_deque_extra_test.cpp`、`sequence_coverage_fill_test.cpp` | `[x]` |
 | 65 | `erase(pos)` / `erase(first, last)` | A | [deque.modifiers] | 单点/区间删除；**move-only 元素中间位置可用**（历史 R1） | 同标准失效规则 | 基本 | O(n) | `sequence_deque_test.cpp`、`sequence_deque_extra_test.cpp` | `[x]` |
 | 66 | `resize(n)` / `resize(n, v)` | A | [deque.capacity] | 增删到 n | 超 max_size：实现与 libstdc++ 一致抛 bad_alloc | 强 | O(n) | `sequence_deque_test.cpp:resize_shrink_swap_compare`、`sequence_deque_extra_test.cpp` | `[x]` |
+
+> **sanitizer 覆盖口径（task-58 P1-C，2026-12）**：deque 超 `max_size` 的异常路径原依赖
+> 「`max_size()+1` 真实巨分配」，ASan/TSan 会在 C++ 抛异常前按 `allocation-size-too-big`
+> abort，历史测试因此按 `__SANITIZE_ADDRESS__` 整段跳过（=skip，违反零放行门禁）。
+> 现已改为**注入式 allocator**（`reject_above` 阈值即抛 `std::bad_alloc`）：
+> `sequence_deque_extra_test.cpp:resize_assign_errors`、
+> `sequence_internal_edges_test.cpp`「reserve_map_at_back/front」、
+> `sequence_remaining_arms_test.cpp`「超 max_size fill insert」三处全部移除条件跳过，
+> 64/32 位与 ASan/TSan 走同一条真实代码路径；断言语义（抛 bad_alloc/length_error、
+> 容器保持原状）不变。
 | 67 | `clear()` / `swap(deque&)` / 自由 swap | A | [deque.modifiers] | 清空/常数交换 | — | 不抛 | O(n)/O(1) | `sequence_deque_test.cpp` | `[x]` |
 | 68 | 比较运算 `== != < <= > >=` | A | [deque] 23.3.3.1 | 字典序 | — | 随元素比较 | O(min(n,m)) | `sequence_deque_test.cpp` | `[x]` |
 
