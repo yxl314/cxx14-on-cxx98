@@ -27,7 +27,9 @@
 static const char *const umb_before_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_before_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_before_assert = CXX14_UMB_STR(__glibcxx_assert(false));
+#if defined(__GLIBCXX__)
 static const char *const umb_before_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+#endif
 /* BUG-CXX14-003 回归快照（task-127）：cxx98_vocab 自备的 libstdc++ 词汇宏
  * （GNU 宿主由 libstdc++ 提供；libc++/MSVC 宿主原本不存在，伞头 include 后
  * 必须恢复原状，不得泄漏本库定义）。 */
@@ -60,7 +62,9 @@ static const char *const umb_before_keyword_final = CXX14_UMB_STR(final);
 static const char *const umb_after_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_after_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_after_assert = CXX14_UMB_STR(__glibcxx_assert(false));
+#if defined(__GLIBCXX__)
 static const char *const umb_after_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
+#endif
 static const char *const umb_after_vocab_throw_again =
     CXX14_UMB_STR(__throw_exception_again);
 static const char *const umb_after_vocab_class_requires =
@@ -89,6 +93,7 @@ static const char *const umb_after_keyword_final = CXX14_UMB_STR(final);
 
 /* 宿主断言宏展开串含 __LINE__（同一用例两处展开行号不同）；归一化数字后比较，
    既能发现「宏被改写/删除」，又不会因展开行号不同而误报。 */
+#if defined(__GLIBCXX__)
 static const char *umb_normalize(const char *in, char *buf, std::size_t cap)
 {
 	std::size_t n = 0;
@@ -99,6 +104,7 @@ static const char *umb_normalize(const char *in, char *buf, std::size_t cap)
 	buf[n] = '\0';
 	return buf;
 }
+#endif /* __GLIBCXX__：libc++/MSVC 宿主无此断言宏快照，避免 unused 告警 */
 
 TEST(UmbrellaMacroHostPreserve, HostVersionMacrosUnchanged)
 {

@@ -57,6 +57,7 @@ BRANCHES=(
   fix/release
   fix/sanitizer
   docs/release-v8.2.0
+  test/macos-matrix
 )
 
 echo "[integrate] 仓库：$REPO"
