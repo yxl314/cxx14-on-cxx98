@@ -50,6 +50,7 @@ BRANCHES=(
   fix/chrono
   fix/iterator
   fix/smart_ptr
+  test/centos6-matrix
 )
 
 echo "[integrate] 仓库：$REPO"
