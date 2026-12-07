@@ -150,8 +150,8 @@ class Guard(object):
         # 的 version 文件按 CMAKE_SIZEOF_VOID_P 正确拒绝 64 位消费者（合理语义，
         # 不应放行）；这里把构建缓存里的 C/CXX 旗标（含 -m32）继承给下游，
         # 只让"架构匹配"成立，不改变任何版本/架构不兼容判定。
-        self.inherited_flags = self._read_build_cache_flags()
         self.cxx = cxx
+        self.inherited_flags = self._read_build_cache_flags()
         self.do_build = do_build
         self.violations = []
         self.checks = 0
