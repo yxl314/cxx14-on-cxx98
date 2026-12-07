@@ -147,5 +147,5 @@ cxx14::tuple<E> t(cxx14::make_tuple(1));   // std 通过；cxx14 编译失败
 | `run_all --repo .` | **14/14 PASS**，违规 0 |
 | 构建告警 | **0**（全量构建日志） |
 | ASan+UBSan+LSan | tuple 12 个 TU 全 PASS，0 报告（含新 TU） |
-| 平台矩阵 | localhost gcc15 O2-64 **336/336**；localhost O3-32 **335/336**（唯一 `install_export_guard` infra 既有失败，tuple 12/12）；ubuntu16 gcc5.4 **312/312**；centos6 gcc4.4.7 **276/276**；ubuntu22 主机连接超时（环境问题，未跑）；macos AppleClang 见下 |
+| 平台矩阵 | localhost gcc15 O2-64 **336/336**（warns=0）；localhost O3-32 **335/336**（唯一 `install_export_guard` infra 既有失败，tuple 12/12）；ubuntu16 gcc5.4 **312/312**；centos6 gcc4.4.7 **276/276**（两边新 TU 均 0 本地告警）；**ubuntu22 主机 22 端口连接超时（环境问题，未跑，非改动引入）**；**macos AppleClang 17**：构建 0 tuple 告警、tuple 12/12 PASS、`contract_refs` 手工 PASS、`run_negative_tests --module tuple` **21/21 PASS**；整机 ctest 326/336，10 项失败全为 infra（`gcc_tests` 遗留语料未装 + 慢机 `-j2` 下守卫超时；串行重跑 6/10 转绿，剩余 4 项仍为守卫超时/遗留语料，与 tuple 无关，属 macos 环境既有项） |
 | 探针 | 修复后重跑 `api_compat.sh`（基线 `probe/api_compat.after.txt`）：T-01/T-02/T-03 相关项 ref=cc，T-04 两侧均失败（诊断文本不同属正常） |

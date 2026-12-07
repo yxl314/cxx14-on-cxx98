@@ -507,14 +507,18 @@ TEST(SequenceVector, assignment)
   EXPECT_TRUE(b.size() == 2 && b[0] == 1 && b[1] == 2);
 
   // 自赋值：有意测试（语义必须安全），clang++ 的 -Wself-assign-overloaded
-  // 会在 -Werror 口径下拦下，这里局部抑制并注明理由。
-#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
+  // （clang≥13 才有）会在 -Werror 口径下拦下，这里按 __has_warning 门控抑制并注明理由。
+#if defined(__clang__)
+# if __has_warning("-Wself-assign-overloaded")
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wself-assign-overloaded"
+# endif
 #endif
   b = b;
-#if defined(__clang__) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 5))
+#if defined(__clang__)
+# if __has_warning("-Wself-assign-overloaded")
 #pragma clang diagnostic pop
+# endif
 #endif
   EXPECT_TRUE(b.size() == 2);
 

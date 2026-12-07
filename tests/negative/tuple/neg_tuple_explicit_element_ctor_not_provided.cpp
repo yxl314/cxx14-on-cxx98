@@ -4,7 +4,7 @@
 // 本库 C++98 无条件 explicit，转换构造经基类 `_Head_base(const int&)` 逐元素
 // 初始化，要求隐式转换 → 该形态硬错（与 std 的已知差异，登记为 B 类边界，
 // 修复需 C++98 不可表达的 is_constructible 语义）。
-// NEG-EXPECT: no matching function|no known conversion|not a function
+// NEG-EXPECT: no matching (function|constructor)|no known conversion|not a function
 #include <cxx14/tuple/tuple.hpp>
 
 struct ExplicitOnly
