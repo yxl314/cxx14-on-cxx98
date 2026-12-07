@@ -427,8 +427,11 @@ class condition_variable_any
       {
 	// GCC: __try/__catch(__cxxabiv1::__forced_unwind&)/__throw_exception_again
 	// 与 __catch(...)；C++98 没有可移植的“强制展开”异常类型（ABI 内部），
-	// 统一用 catch(...) 保护，失败时吞掉异常，避免析构期 terminate
-	// （与 GCC 的 __catch(...) 分支语义一致；文档化差异）。
+	// 故按「是否正在展开」区分：
+	//   * 正在展开（uncaught_exception 为真）→ catch(...) 吞掉 lock() 失败，
+	//     避免析构期 terminate（对应 GCC 的 __catch(...) 分支）；
+	//   * 正常返回路径 → 不吞：lock() 失败向外传播（标准 [thread.condition.
+	//     condvarany] 要求传播，GCC 实现为统一 catch 吞掉，属文档化 B 差异）。
 	//
 	// C++17 兼容（消费者修复）：std::uncaught_exception() 在 C++17 起
 	// [[deprecated]]（-Werror 下编译失败）、C++20 起被移除；C++17 宿主提供

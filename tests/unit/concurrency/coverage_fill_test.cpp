@@ -720,16 +720,21 @@ TEST(CoverageFill, TryLockFailureIndexMatrix)
   }
 
 /* future.hpp:697/698（`_M_complete_async(); return ready;`）只在「wait 期间由
- * 其它线程置 ready」时经过：value 必须先于 wait 进入 futex 等待。这里用有界
- * 自旋（非 sleep）放宽竞态窗口，循环多次确保确定性覆盖该就绪路径。 */
+ * 其它线程置 ready」时经过：value 必须先于 wait 进入 futex 等待。这里用
+ * Latch（mutex+condition_variable，本文件既有握手设施，见文件头约定）放行
+ * 工作线程，再用有界本地自旋（不共享任何变量）放宽竞态窗口，循环多次确保
+ * 覆盖该就绪路径。
+ * 修复（HUNT-CONCURRENCY-001）：原实现用 `volatile int *go` 跨线程自旋闩锁，
+ * volatile 不是 C++ 内存模型同步原语，TSan 报 data race；改为 Latch 后无共享
+ * 非原子读写。 */
 struct ReadyWhileWaitingSetter
 {
   cxx14::promise<int> *p;
-  volatile int *go;
+  Latch *go;
   void operator()() const
   {
-    while (*go == 0) { }
-    for (volatile int i = 0; i < 20000; ++i) { }
+    go->wait();
+    for (volatile int i = 0; i < 20000; ++i) { } /* 本地延时，无跨线程共享 */
     p->set_value(7);
   }
 };
@@ -741,10 +746,10 @@ TEST(CoverageFill, WaitReadyWhileWaiting)
     {
       cxx14::promise<int> p;
       cxx14::future<int> f = p.get_future();
-      volatile int go = 0;
+      Latch go;
       ReadyWhileWaitingSetter setter = { &p, &go };
       cxx14::thread t(setter);
-      go = 1;
+      go.set();
       cxx14::future_status st = f.wait_for(cxx14::chrono::seconds(30));
       if (st == cxx14::future_status::ready)
         {
@@ -759,10 +764,10 @@ TEST(CoverageFill, WaitReadyWhileWaiting)
     {
       cxx14::promise<int> p;
       cxx14::future<int> f = p.get_future();
-      volatile int go = 0;
+      Latch go;
       ReadyWhileWaitingSetter setter = { &p, &go };
       cxx14::thread t(setter);
-      go = 1;
+      go.set();
       cxx14::future_status st =
           f.wait_until(cxx14::chrono::steady_clock::now()
                        + cxx14::chrono::seconds(30));
@@ -952,13 +957,12 @@ TEST(CoverageFill, NotifyAllAtThreadExitSecondInstance)
 /* GCC 15 对 shared_lock 析构内联出的 pthread_rwlock_unlock 报 -Wnonnull 假阳性
  * （误用矩阵故意在空 device 上调用成员；运行时由 system_error 兜底）。测试侧
  * 抑制该诊断，保证合并基线 0 告警；clang 不产生该告警，不加 pragma。 */
-#if defined(__GNUC__) && !defined(__clang__)
-/* GCC < 4.6 无 diagnostic push/pop（centos6 gcc4.4.7 报 -Wpragmas）→ 版本门控。 */
-#if defined(__GNUC__) && !defined(__clang__) && \
-    (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+/* GCC >= 11 的 -Wnonnull 假阳性才需要抑制；更老 GCC 不支持该 diagnostic
+ * pragma 选项（g++4.4.7 报 -Wpragmas；g++5.4 不产生该告警），故按版本门控
+ * （HUNT-CONCURRENCY-003）。 */
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnonnull"
-#endif
 #endif
 
 /* 默认构造（不拥有任何 mutex）的 shared_lock 误用路径：故意进入
@@ -1008,11 +1012,8 @@ TEST(CoverageFill, SharedLockMisuseMatrix)
   }
   ExerciseNonOwningSharedLock();
 }
-#if defined(__GNUC__) && !defined(__clang__)
-#if defined(__GNUC__) && !defined(__clang__) && \
-    (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
 #pragma GCC diagnostic pop
-#endif
 #endif
 
 struct HoldSharedExclusive

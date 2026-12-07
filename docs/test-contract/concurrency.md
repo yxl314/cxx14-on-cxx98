@@ -131,3 +131,22 @@ python3 tools/coverage_report.py --build-dir build-cov --module concurrency \
 - [ ] `coverage_report.py --module concurrency --gate` PASS —— **未完成**（95.7%/65.8%，见 §4）
 - [ ] `test_purity`/`test_scope_matrix` 门禁 —— 待 lead 落盘后在主 worktree 跑（沙箱副本无完整工具链路径）
 - [ ] 六机验收 —— lead 全局收口
+
+## 7. 平台差异与矩阵补记（v8.2 M-concurrency 狩猎/修复）
+
+> 本节登记并发原语/测试资产在非 Linux-x86_64 平台上的**已确认差异与边界**；
+> 结论来自 `_hunt/concurrency-findings.md` 的 TSan/ASan/32 位/O3 +
+> ubuntu16/centos6/macos/win11 矩阵实测（task-22/23）。
+
+| 差异点 | 平台 | 口径（已文档化，不伪装等价） | 验证 |
+|---|---|---|---|
+| 条件变量/互斥/读写锁原生实现 | POSIX（Linux/macOS） | `pthread_cond_*`/`pthread_mutex_*`/`pthread_rwlock_*`；macOS 无 `pthread_mutex_timedlock`/`pthread_rwlock_timed*`，按绝对 deadline 轮询 trylock（1ms 粒度，B 边界） | macOS clang17 + ubuntu16/centos6 矩阵 |
+| 读写锁原生实现 | Windows（MSVC） | 无 `pthread_rwlock_*`；`CRITICAL_SECTION + CONDITION_VARIABLE + 计数`自实现，写者优先（等待写者存在时新读者阻塞）；**`trywrlock` 不参与写者优先计数**（标准不要求 try 公平性；后到 try 可插队已等待 writer，属可接受平台差异）；Init 失败为 SEH 异常而非返回 ENOMEM | win11 MSVC 14.51 x64 矩阵 30/30 PASS；静态复核见 findings F-6 |
+| `notify_all_at_thread_exit` 实现 | POSIX / Windows | 线程专有数据（pthread key / FLS）析构器：通知发生在**线程退出阶段**而非调用点；单线程退化后端立即通知 | `p5_platform` 探针 + win11 矩阵 |
+| 32 位对齐/8 字节原子 | `-m32`（x86） | `pthread_mutex_t/cond_t/rwlock_t` offsetof 对齐正常；`atomic<int64>` 1e6 计数无撕裂 | `-m32` 全 30 用例 + p5 探针 |
+| 旧编译器（无 C++14 参考侧） | gcc 4.4.7 / clang 3.4 / gcc5.4 | oracle 双标准参考侧明确 SKIP（整测试不注册，打印原因）；测试资产 `#pragma GCC diagnostic` 按 GCC 版本门控，避免旧 GCC `-Wpragmas`；`arch/cache_line.hpp` 常量组合改用按位或，消除 clang3.4 `-Wconstant-logical-operand` | centos6 gcc4.4.7/clang3.4、ubuntu16 g++5.4 矩阵 0 warning |
+
+测试资产修复（HUNT 编号同 findings）：`coverage_fill_test.cpp` 的跨线程闩锁
+`volatile` → `Latch`（mutex+condition_variable，消除 TSan data race）；
+`coverage_alloc_fail_test.cpp` 补齐与自定义 `operator new`（malloc）配对的全局
+`operator delete`（消除 ASan alloc-dealloc-mismatch）。

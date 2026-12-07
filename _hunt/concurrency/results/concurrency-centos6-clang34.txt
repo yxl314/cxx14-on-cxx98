@@ -1,0 +1,3 @@
+cmake=2.8.12.2 old_style=1
+oracle-unsupported: excluded 3 concurrency oracle test TUs
+RESULT concurrency-centos6-clang34 rc=8 warns=18 fails=6 90% tests passed, 3 tests failed out of 30

@@ -59,9 +59,10 @@ static long g_fail_at = -1;
  * 新 g++ 宽松不报）。delete 对应 throw()。 */
 // 测试刻意覆写全局 operator new/delete 注入分配失败；内部 malloc/free 配对是
 // 测试基建约定（非库代码）——抑制该配对告警（g++ 专用；clang 不报）。
+/* -Wmismatched-new-delete 是 GCC 11+ 诊断项；更老 GCC（g++4.4.7/5.4）既不
+ * 需要该抑制，也不支持该 diagnostic pragma 选项（-Wpragmas 告警），故按版本
+ * 门控（HUNT-CONCURRENCY-003）。 */
 #if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
-/* -Wmismatched-new-delete 自 GCC 11 引入；老 GCC（5.4 等）对未知诊断名报
- * -Wpragmas → 按诊断引入版本门控（本 TU 单独目标，定点生效）。 */
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wmismatched-new-delete"
 #endif
@@ -89,6 +90,14 @@ void *operator new[](std::size_t n) throw(std::bad_alloc)
 }
 
 void operator delete[](void *p) throw()
+{
+  std::free(p);
+}
+
+/* HUNT-CONCURRENCY-002：与自定义 operator new/operator new[]（内部 std::malloc）
+ * 配对的全局 operator delete；缺失时 new 出来的对象由默认 operator delete 释放，
+ * 跨分配器释放属未定义/不可移植行为，ASan 报 alloc-dealloc-mismatch。 */
+void operator delete(void *p) throw()
 {
   std::free(p);
 }

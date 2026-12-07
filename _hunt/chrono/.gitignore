@@ -1,0 +1,6 @@
+# 狩猎产物：构建目录与二进制不入库
+bin/
+build-ubsan/
+build/
+results/
+*.o

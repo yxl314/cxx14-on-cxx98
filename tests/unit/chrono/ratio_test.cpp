@@ -97,7 +97,11 @@ TEST(ChronoRatio, SiPrefixes)
 	EXPECT_TRUE((bool)(cxx14::atto::den == big_1e18()));
 	EXPECT_TRUE((bool)(cxx14::femto::den == cxx14::intmax_t(1000000000)
 			   * cxx14::intmax_t(1000000)));
-	EXPECT_TRUE((cxx14::pico::den == cxx14::intmax_t(1000000000000)));
+	/* 1e12 不能写成整型字面量：32 位 long 下 1000000000000 会退化为 long long
+	 * 扩展（-std=c++98 -pedantic 报 -Wlong-long，-Werror 下编译失败）→ 拆成
+	 * intmax_t 乘法（C++98 可移植写法，与上面 femto/peta 的写法一致）。 */
+	EXPECT_TRUE((cxx14::pico::den
+		     == cxx14::intmax_t(1000000) * cxx14::intmax_t(1000000)));
 	EXPECT_TRUE((cxx14::nano::den == 1000000000));
 	EXPECT_TRUE((cxx14::micro::den == 1000000));
 	EXPECT_TRUE((cxx14::milli::den == 1000));
@@ -110,7 +114,8 @@ TEST(ChronoRatio, SiPrefixes)
 	EXPECT_TRUE((cxx14::kilo::num == 1000));
 	EXPECT_TRUE((cxx14::mega::num == 1000000));
 	EXPECT_TRUE((cxx14::giga::num == 1000000000));
-	EXPECT_TRUE((bool)(cxx14::tera::num == cxx14::intmax_t(1000000000000)));
+	EXPECT_TRUE((bool)(cxx14::tera::num
+			   == cxx14::intmax_t(1000000) * cxx14::intmax_t(1000000)));
 	EXPECT_TRUE((bool)(cxx14::peta::num == cxx14::intmax_t(1000000)
 			   * cxx14::intmax_t(1000000000)));
 	EXPECT_TRUE((cxx14::exa::num == big_1e18()));

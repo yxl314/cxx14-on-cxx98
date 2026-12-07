@@ -55,35 +55,39 @@ namespace arch
 
 /* ---------------------------------------------------------------------------
  * 1. 架构归一化常量（C++98 enum 常量；全部来自 detect.hpp 的归一化宏）
+ *
+ * 注意：这些宏是 0/1 整型常量，组合用**按位或**而非逻辑或——clang 3.4 的
+ * -Wconstant-logical-operand 会对「常量 || 常量」告警（HUNT-CONCURRENCY-004），
+ * 按位或在整型常量上语义等价且无告警。
  * ------------------------------------------------------------------------- */
 enum
 {
 	/// 是否 32 位目标（x86 / arm 视为 32 位；x86_64/arm64 为 64 位）。
-	is_32bit = (CXX14_ARCH_X86 || CXX14_ARCH_ARM) ? 1 : 0,
+	is_32bit = (CXX14_ARCH_X86 | CXX14_ARCH_ARM) ? 1 : 0,
 
 	/// 指针宽度（位；generic 保守取 32）。
 	pointer_bits = is_32bit ? 32 : 64,
 
 	/// cache line 字节数（伪共享隔离建议值；不参与正确性）。
-	cache_line_size = (CXX14_ARCH_X86 || CXX14_ARCH_X86_64
-	                   || CXX14_ARCH_ARM64)
+	cache_line_size = (CXX14_ARCH_X86 | CXX14_ARCH_X86_64
+	                   | CXX14_ARCH_ARM64)
 	                      ? 64
 	                      : (CXX14_ARCH_ARM ? 32 : 64),
 
 	/// 无撕裂原生 load/store 的最大宽度（字节；见文件头口径）。
-	max_native_atomic_size = (CXX14_ARCH_X86_64 || CXX14_ARCH_ARM64)
+	max_native_atomic_size = (CXX14_ARCH_X86_64 | CXX14_ARCH_ARM64)
 	                             ? 8
-	                             : (CXX14_ARCH_X86 || CXX14_ARCH_ARM ? 4 : 4),
+	                             : (CXX14_ARCH_X86 | CXX14_ARCH_ARM ? 4 : 4),
 
 	/// 硬件原子 RMW 可达的最大宽度（字节；见文件头口径）。
-	max_native_rmw_size = (CXX14_ARCH_X86 || CXX14_ARCH_X86_64
-	                       || CXX14_ARCH_ARM64)
+	max_native_rmw_size = (CXX14_ARCH_X86 | CXX14_ARCH_X86_64
+	                       | CXX14_ARCH_ARM64)
 	                          ? 8
 	                          : 4,
 
 	/// 是否有单指令 64 位 CAS（x86: cmpxchg8b；x86_64/arm64: 原生）。
-	has_64bit_cmpxchg = (CXX14_ARCH_X86 || CXX14_ARCH_X86_64
-	                     || CXX14_ARCH_ARM64)
+	has_64bit_cmpxchg = (CXX14_ARCH_X86 | CXX14_ARCH_X86_64
+	                     | CXX14_ARCH_ARM64)
 	                        ? 1
 	                        : 0,
 
