@@ -86,7 +86,7 @@ if [ $BUILD_RC -ne 0 ]; then
 fi
 
 # ---- 4) ctest 全量 ----
-$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && ctest --test-dir build -j $JOBS --output-on-failure --timeout 600 > ctest.log 2>&1" > "$LOG/$LABEL.ctest.ssh.log" 2>&1
+$SSH "chcp 65001 >nul & cd /d \"$DST\" && call \"$VCVARS\\$VCVARS_BAT\" >nul 2>&1 && ctest --test-dir build -j $JOBS --output-on-failure --timeout 180 > ctest.log 2>&1" > "$LOG/$LABEL.ctest.ssh.log" 2>&1
 CTEST_RC=$?
 $SSH "cd /d \"$DST\" && type ctest.log" > "$LOG/$LABEL.ctest.log" 2>/dev/null
 
