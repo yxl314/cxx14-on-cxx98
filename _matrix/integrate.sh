@@ -56,6 +56,7 @@ BRANCHES=(
   test/pragma-gate
   fix/release
   fix/sanitizer
+  docs/release-v8.2.0
 )
 
 echo "[integrate] 仓库：$REPO"

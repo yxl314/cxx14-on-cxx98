@@ -44,14 +44,13 @@ fi
 log "GATE=OK"
 rm -f "$REPO/_matrix/results/ubuntu22-GATE.txt"
 
-CONFIGS=()
-for cc in gcc clang; do
-  for opt in Debug O1 O2 O3; do
-    for arch in 64 32; do
-      CONFIGS+=("$cc $opt $arch")
-    done
-  done
-done
+# 优先级顺序：O2×双编译器×双架构 → O3 → O1 → Debug（sshd 不稳定时先拿到最有代表性配置）
+CONFIGS=(
+  "gcc O2 64"   "gcc O2 32"   "clang O2 64" "clang O2 32"
+  "gcc O3 64"   "gcc O3 32"   "clang O3 64" "clang O3 32"
+  "gcc O1 64"   "gcc O1 32"   "clang O1 64" "clang O1 32"
+  "gcc Debug 64" "gcc Debug 32" "clang Debug 64" "clang Debug 32"
+)
 
 FAILED=()
 for cfg in "${CONFIGS[@]}"; do
