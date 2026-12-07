@@ -19,7 +19,7 @@ cat > /tmp/api_guard_win32_cdb.json <<EOF2
   }
 ]
 EOF2
-python3 ../../../../src/tools/api_guard.py \
+python3 ../../../../tools/api_guard.py \
   --repo "$(pwd)/src" --rules ../../../../config/api_rules.json \
   --platform windows --compile-db /tmp/api_guard_win32_cdb.json \
   --json /tmp/api_guard_win32.json

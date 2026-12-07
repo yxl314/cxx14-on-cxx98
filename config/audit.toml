@@ -7,11 +7,11 @@
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml all
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml --check-config
 #
-# 测试布局（与 src/CMakeLists.txt 的自动发现一致）：
-#   src/tests/unit/         单元测试（每个 *_test.cpp 一个 gtest 用例文件，C++98）
-#   src/tests/integration/  集成/复合测试（composite/ 复合场景、composite/cross/ 探针、
+# 测试布局（与 tests/CMakeLists.txt 的自动发现一致）：
+#   tests/unit/             单元测试（每个 *_test.cpp 一个 gtest 用例文件，C++98）
+#   tests/integration/      集成/复合测试（composite/ 复合场景、composite/cross/ 探针、
 #                           *_cxx14_diff* 开发机 C++14 差分用例）
-#   src/tests/negative/     「必须编译失败」负向用例
+#   tests/negative/         「必须编译失败」负向用例
 # asan-test / ubsan-test 通过 [test].framework = "ctest" 运行整套 CTest：gtest 1.8.1
 # 由 CMake 编译、CTest 逐用例驱动，不直接调用 gtest 可执行文件。
 #
@@ -24,15 +24,15 @@ name = "cxx14_on_cxx98"
 # 配置文件位于 config/，项目根为其上一级。
 root = ".."
 sources = ["src"]
-excludes = ["build", "ci-logs", "reports", ".git", "src/third_party", "src/build"]
+excludes = ["build", "ci-logs", "reports", ".git", "third_party", "src/build"]
 build_system = "cmake"
-# 项目根入口：顶层 CMakeLists.txt 以子工程方式引入 src/ 并打开测试开关，
+# 项目根入口：顶层 CMakeLists.txt 聚合 src/（库）、include/（模块）与 tests/，
 # asan/ubsan/debug 与 asan-test/ubsan-test 都在项目根配置构建。
 project_file = "CMakeLists.txt"
 build_dir = "build/audit"
 # asan/ubsan/debug 只构建「一个可执行产物」（audit 按 project.target 构建并回找
 # 同名可执行文件）。本库本体是静态库，因此取测试布局里始终存在的最小 gtest
-# 可执行目标（源文件 src/tests/unit/smoke/gtest_smoke_test.cpp）：
+# 可执行目标（源文件 tests/unit/smoke/gtest_smoke_test.cpp）：
 #   target = cxx14_test_ + "unit_smoke_gtest_smoke_test"
 # 旧布局的根目录 smoke 可执行目标已随测试迁移删除，不能再用 target = "smoke"。
 target = "cxx14_test_unit_smoke_gtest_smoke_test"
@@ -59,13 +59,13 @@ modernize = true
 style = true
 
 [cpd]
-# CPD 审计由 src/tools/cpd_guard.py 负责（零白名单/零基线）：
+# CPD 审计由 tools/cpd_guard.py 负责（零白名单/零基线）：
 # actionable 克隆存在即 FAIL；结构性排除仅由工具内代码分类，不存在可配置放行表。
 # 口径与分析文档《底层穿透与重复造轮子分析.md》§1.2 对齐：
 #   min-tokens=100 + 忽略标识符/字面量；当前 actionable 克隆必须为 0 才通过。
-# 覆盖手写代码：库头 + 库实现 + 测试（unit/integration/negative 都在 src/tests 下）。
-dirs = ["src/include", "src/src", "src/tests"]
-excludes = ["src/third_party"]
+# 覆盖手写代码：库头（include/cxx14）+ 库实现 + 测试（tests/ 下）。
+dirs = ["include/cxx14", "src", "tests"]
+excludes = ["third_party"]
 min_tokens = 100
 ignore_identifiers = true
 ignore_literals = true

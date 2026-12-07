@@ -219,7 +219,7 @@ grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/ubuntu22-gcc64-Debug.log \
 ### 4.3 源码同步（drive 统一 stage；每机一次）
 
 ```bash
-tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='src/third_party/gcc-6.4' \
+tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' \
   src tools/cross_matrix/run_group.py
 # 远端（以 ubuntu22 为例；macOS/honor/win11 同构；win11 经 msys2 bash.exe）
 ssh ubuntu22 "rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'"

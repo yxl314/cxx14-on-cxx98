@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,022 行） |
-| 公开头文件 | `src/include/cxx14/move/move.hpp`（`src/include/cxx14/move/detail/` 仅两个 `#include` 转发垫片，属 detail/ 不计覆盖率） |
+| 公开头文件 | `include/cxx14/move/move.hpp`（`include/cxx14/move/detail/` 仅两个 `#include` 转发垫片，属 detail/ 不计覆盖率） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/cxx14模拟-02-STL.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `src/tests/unit/move/`（**10 个 gtest TU / 68 用例 + 1 组 oracle 18 用例**）、`src/tests/negative/move/`（**11 个负向用例**） |
+| 测试目录 | `tests/unit/move/`（**10 个 gtest TU / 68 用例 + 1 组 oracle 18 用例**）、`tests/negative/move/`（**11 个负向用例**） |
 | 负责任务 | task-56 / 分支 `feat/test-move`（基于 `feat/test-rewrite` c280bc1，含覆盖率口径 v1.5/`-O0` 强制） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS（line 100% / branch 100%，11 条结构性例外登记）；ASan+UBSan 0 error / valgrind 0 leak；purity/scope PASS；负向 11/11 PASS；mutation 4/4 KILLED；oracle 18/18 与 std 一致；**0 条新发现缺陷**（4 条历史缺陷全部有回归覆盖） |
 
@@ -75,7 +75,7 @@
 
 ## 3. 负向测试清单（11 条，全部 PASS）
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module move` → 11/11 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module move` → 11/11 PASS。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -106,10 +106,10 @@
 ```bash
 export PATH=$HOME/.local/lcov/usr/bin:$PATH
 export PERL5LIB=$HOME/.local/lcov/usr/share/perl5:$HOME/.local/lcov/usr/lib/lcov:$HOME/.local/lcov/usr/lib/x86_64-linux-gnu/perl5/5.40
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_move      # 10/10 PASS
-python3 src/tools/coverage_report.py --build-dir build-cov --module move --backend lcov --gate
+python3 tools/coverage_report.py --build-dir build-cov --module move --backend lcov --gate
 #   move  line 100.0% 144/144  branch 100.0% 41/41
 #   覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 ```
@@ -147,7 +147,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module move --backe
 - [x] mutation 4/4 KILLED（4 个契约簇）
 - [x] ASan+UBSan（g++/clang++）0 error、valgrind 0 leak（含 15 个 throwing 注入用例）
 - [x] `ctest -L cxx14_module_move` 10/10 PASS；`test_scope_matrix.py --gate` PASS
-- [x] 未修改库实现；只改 `src/tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记
+- [x] 未修改库实现；只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记
 
 ---
 

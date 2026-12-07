@@ -11,9 +11,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
-| 公开头文件 | `src/include/cxx14/functional/functional.hpp`（46 行聚合头，无执行行）+ 7 个实现头：`function_objects.hpp`、`result_of.hpp`、`invoke.hpp`、`reference_wrapper.hpp`、`mem_fn.hpp`、`bind.hpp`、`function.hpp`（排除 `detail/`） |
+| 公开头文件 | `include/cxx14/functional/functional.hpp`（46 行聚合头，无执行行）+ 7 个实现头：`function_objects.hpp`、`result_of.hpp`、`invoke.hpp`、`reference_wrapper.hpp`、`mem_fn.hpp`、`bind.hpp`、`function.hpp`（排除 `detail/`） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `src/tests/unit/functional/`（**19** 个 `*_test.cpp`（122 TEST；v8 第四轮 A 类修复 + 覆盖率补测后实测） + `oracle/` 用例表/参考侧/共享辅助）、`src/tests/negative/functional/`（13 个编译失败用例） |
+| 测试目录 | `tests/unit/functional/`（**19** 个 `*_test.cpp`（122 TEST；v8 第四轮 A 类修复 + 覆盖率补测后实测） + `oracle/` 用例表/参考侧/共享辅助）、`tests/negative/functional/`（13 个编译失败用例） |
 | 负责任务 | task-47（分支 `feat/test-functional`，基线 `feat/test-rewrite@0a7aa52` + `43b30aa` 的 `mem_fn.hpp` R2 修复同步） |
 | 完成状态 | **已完成测试交付（2026-12-03；v7 集成树 2026-12-04 收口同步）**；覆盖率 line/branch 双 100%（line **1316/1316**、branch **391/391**；例外登记 **39** 条，见 §4）；**19 个测试 TU / 122 个 TEST 全绿**（A-004 回归 TU `function_pmf_sfinae_test.cpp` 使 TU 13→14、TEST 88→98；A-009/A-010 PMD 回归 TU `result_of_pmd_test.cpp` +2 TEST 使 TU 14→15、TEST 98→100；第四轮 A 类修复新增 `function_construct_decay_test.cpp`(6)/`invoke_volatile_pmd_test.cpp`(5)/`bind_moveonly_test.cpp`(7) 使 TU 15→18、TEST 100→118；覆盖率补测 TU `bind_tag_arity_test.cpp`(4) 使 TU 18→19、TEST 118→122）；此前红测 `ConstructorSfinaeConstraint` 随 TB-FUNCTIONAL-01 修复 `a0b226c` 转绿；**A-004 主缺陷**（未绑定成员指针，`4f1eb2c`）与**残缺陷**（cv/实参类型，`05f428a`）均已修复，独立复核 PASS、可声明闭环（`reports/r3-verify-a004-residual.md`） |
 
@@ -146,9 +146,9 @@
 | 12 | `function` allocator 构造不存在（#50） | `neg_functional_function_allocator_absent.cpp` | `(allocator_arg|allocator_type|no match|no matching function|not a member|no member)` | 编译失败 |
 | 13 | move-only binder 不可拷贝（#28；A-R4-COMPOSITE-001 语义面） | `neg_functional_bind_moveonly_copy.cpp` | `(is private|private within this context|no matching function|no match for|deleted|implicitly deleted)` | 编译失败 |
 
-运行器证据：`python3 src/tools/run_negative_tests.py --repo src --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 13 项 … 总计 13 项：PASS 13`（全部编译失败且失败原因命中措辞无关正则）。
+运行器证据：`python3 tools/run_negative_tests.py --repo . --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 13 项 … 总计 13 项：PASS 13`（全部编译失败且失败原因命中措辞无关正则）。
 
-## 4. 覆盖率记录（公开接口口径：`src/include/cxx14/functional/**`，排除 `detail/` 与伞头）
+## 4. 覆盖率记录（公开接口口径：`include/cxx14/functional/**`，排除 `detail/` 与伞头）
 
 **口径**：`coverage_report.py --build-dir build-cov --module functional --gate`；
 GCC 15 + gcov（lcov 2.0 geninfo 采集，`--filter exception` 自动剔除可识别的异常边），
@@ -172,10 +172,10 @@ GCC 15 + gcov（lcov 2.0 geninfo 采集，`--filter exception` 自动剔除可�
 `docs/test-contract/functional.coverage-exceptions`（lead 抽查 ≥20 条）。
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_functional -j2
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module functional --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module functional --gate
 # 结果：覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 #       （例外登记 39 条，已从分母剔除；剔除前 99.78% / 91.60%）
 ```
@@ -196,7 +196,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module f
 命令示例（其余条同理替换 `--file/--line/--kind/--old/--new`）：
 
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build --module functional \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build --module functional \
   --file include/cxx14/functional/function.hpp --line 527 --kind replace \
   --old "throw bad_function_call();" --new "throw 1;"
 # baseline: PASS（12 个测试全绿）

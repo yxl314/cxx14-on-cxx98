@@ -5,10 +5,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `typeindex`（聚合头 `#include <cxx14/typeindex/typeindex.hpp>`） |
-| 公开头文件 | `src/include/cxx14/typeindex/typeindex.hpp`（1 个，119 行；无 `detail/` 子目录；不计伞头） |
+| 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（1 个，119 行；无 `detail/` 子目录；不计伞头） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/cxx14差分-02-STL.md` |
-| 测试目录 | `src/tests/unit/typeindex/`（3 个 gtest TU + `oracle/` 双标准/跨 TU 资产：28 项 oracle 用例、2 个参考侧 TU）、`src/tests/negative/typeindex/`（4 条负向用例） |
+| 测试目录 | `tests/unit/typeindex/`（3 个 gtest TU + `oracle/` 双标准/跨 TU 资产：28 项 oracle 用例、2 个参考侧 TU）、`tests/negative/typeindex/`（4 条负向用例） |
 | 负责任务 | task-61 / 分支 `feat/test-typeindex`（worktree `wt-test-typeindex`，基线 `feat/test-rewrite`） |
 | 完成状态 | **已完成**（2026-12-03）：契约 23 行（A 16 / B 3 / C 2 / D 2）；gtest **25 TEST / 126 断言**；oracle **28 用例等值**；跨 TU **6 TEST**；负向 **4/4 PASS**；覆盖率 **line 24/24 = 100%，branch 2/2 = 100%**（v1.3 arm 并集，0 例外）；mutation **KILLED ×3**；门禁 `test_purity` / `test_scope_matrix`（结构）PASS |
 
@@ -78,7 +78,7 @@
 
 ## 3. 负向测试清单（4 条）
 
-> 运行：`python3 src/tools/run_negative_tests.py --repo src --module typeindex --cxx g++`
+> 运行：`python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++`
 > 结果：**4/4 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；无 detail include、无编译器文案绑定）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则摘要） | 期望 |
@@ -97,37 +97,37 @@
 命令与结果（实际输出摘要；backend=lcov 2.0-1，`~/.local/lcov` 本地解包）：
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
 cmake --build build-cov -j2 --target cxx14_test_unit_typeindex_typeindex_test \
   cxx14_test_unit_typeindex_typeindex_oracle_test \
   cxx14_test_unit_typeindex_typeindex_cross_tu_test
 ctest --test-dir build-cov -R "typeindex"        # 3/3 PASS
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module typeindex --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module typeindex --gate
 # 结果：
 # typeindex      100.0%      24/24     100.0%        2/2
 # 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 # JSON：excepted_lines=0, excepted_branches=0, raw_branch_covered=2, raw_branch_total=2
 ```
 
-- 覆盖率构建强制 `-O0 -g --coverage`（`src/CMakeLists.txt` 的 `CXX14_ENABLE_COVERAGE=ON`）；**v1.3 模板臂并集口径**对本模块无影响（无模板实例化分支）。
+- 覆盖率构建强制 `-O0 -g --coverage`（`CMakeLists.txt` 的 `CXX14_ENABLE_COVERAGE=ON`）；**v1.3 模板臂并集口径**对本模块无影响（无模板实例化分支）。
 - 分支 2 条来自 `hash_code()` 的 `while (__n[__len] != '\0')` 循环条件（进入/退出两方向，由非空 `name()` 的字节哈希覆盖）。
 - 三个 TU 全部参与 .gcda：主 TU（17 TEST）+ oracle 被测 TU（2 TEST）+ 跨 TU（6 TEST）。
 
 ## 5. 先红后绿（mutation）证据
 
-> 机制：`src/tools/test_mutation_smoke.py`（自动备份/还原；基线必须全绿；`MUTATION KILLED` = 测试断言失败）。
+> 机制：`tools/test_mutation_smoke.py`（自动备份/还原；基线必须全绿；`MUTATION KILLED` = 测试断言失败）。
 > 构建目录：`build-mut`（Debug，`-Wall -Wextra -pedantic`）。**3 条全部为断言级 KILLED**（非 build-fail）。
 
 | # | 契约簇 | 注入位置 | 注入内容 | 结果 | 被哪些测试杀死 |
 |---|---|---|---|---|---|
-| 1 | A4/A5 相等性 | `src/include/cxx14/typeindex/typeindex.hpp:48` | `replace: == *__rhs._M_target → != *__rhs._M_target`（operator== 变不等式） | **MUTATION KILLED**（10 个测试 FAIL） | EqualityMatchesHostTypeInfo / StrictWeakOrderingAxioms / 容器键 / 跨 TU 等 |
+| 1 | A4/A5 相等性 | `include/cxx14/typeindex/typeindex.hpp:48` | `replace: == *__rhs._M_target → != *__rhs._M_target`（operator== 变不等式） | **MUTATION KILLED**（10 个测试 FAIL） | EqualityMatchesHostTypeInfo / StrictWeakOrderingAxioms / 容器键 / 跨 TU 等 |
 | 2 | A6–A9 序 | 同文件 `:56` | `replace: return _M_target->before(*__rhs._M_target); → return false;` | **MUTATION KILLED**（4 个测试 FAIL） | StrictWeakOrderingAxioms / OrderingDelegatesToHostBefore / UsableAsOrderedContainerKey / swap 回归 |
 | 3 | A10/A12 hash | 同文件 `:92` | `replace: return ::cxx14::container::_Hash_impl::hash(__n, __len); → return ::std::size_t(0);` | **MUTATION KILLED**（跨 TU + 主 TU FAIL） | HashDistributesForDistinctTypes / HashConsistentAcrossTUs |
 
 命令模板（实际执行）：
 
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-mut --module typeindex \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build-mut --module typeindex \
   --file include/cxx14/typeindex/typeindex.hpp --line 48 --kind replace \
   --old "== *__rhs._M_target" --new "!= *__rhs._M_target"
 # baseline: PASS（3 个测试全绿）→ MUTATION KILLED → restore: OK

@@ -1,11 +1,22 @@
 # =============================================================================
-# cxx14_on_cxx98 —— 顶层 CMake 入口（供 cxx_tools / cxx-audit 等按“项目根”构建）
+# cxx14_on_cxx98 —— 顶层 CMake 入口（标准化模块化布局）
 #
-# 真正的工程描述在 src/CMakeLists.txt；本文件只是把 src/ 作为子工程引入，
-# 并打开 src/CMakeLists.txt 里的测试/门禁开关（CXX14_BUILD_TESTS），使
-# `mkdir build && cd build && cmake ..` + `ctest` 与 `cmake ../src` 等价。
-# 兼容 CMake 2.8.12（CentOS 6 / Ubuntu 14 老 C++98 环境）；`cmake -S/-B`
-# 需要 3.13+，不作为最低要求。
+# 布局（标准模块化：目录即模块，模块目录自带 CMakeLists.txt）：
+#   include/cxx14/<module>/   17 个公开模块（每目录一个 CMakeLists.txt →
+#                             接口目标 cxx14::<module>）+ detail/ 内部实现层
+#   src/                      库实现（header-only 主体之外的唯一 TU：libs.cpp）
+#   tests/                    全部测试与门禁（唯一 tests/CMakeLists.txt）
+#   third_party/              vendored 资产（googletest 1.8.1 / GCC 6.4 基线）
+#   tools/                    门禁 / 探针 / 矩阵脚本（全 Python，无编译依赖）
+#
+# 入口（三种写法等价，均可用）：
+#   cmake -S . -B build && cmake --build build && ctest --test-dir build
+#   mkdir build && cd build && cmake ..          # 老 CMake（2.8.12）写法
+#   mkdir build && cd build && cmake ../src      # 旧入口：src 独立配置时自举根目录
+#
+# 老 CMake 兼容：CMake 最低 2.8.12（CentOS6 / Ubuntu14 自带版本）；2.8.12 没有
+# INTERFACE 库/生成器表达式导入目标，模块接口目标与 install/export 自动跳过并
+# 打印原因（构建/测试口径不变）。
 # =============================================================================
 if(CMAKE_VERSION VERSION_LESS "3.12")
   cmake_minimum_required(VERSION 2.8.12)
@@ -14,8 +25,186 @@ else()
 endif()
 project(cxx14_on_cxx98 C CXX)
 
-set(CXX14_BUILD_TESTS ON CACHE BOOL "构建自测/门禁（顶层入口用）" FORCE)
-# 顶层也要 enable_testing()：ctest 在构建根目录运行时需要根的 CTestTestfile.cmake
-# 才能发现 src/ 子目录里的测试（cxx-audit 的 asan-test/ubsan-test 在构建根跑 ctest）。
-enable_testing()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/cxx14_cmake_compat.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/cxx14_module.cmake")
+include(GNUInstallDirs)
+
+# ---------------------------------------------------------------------------
+# 路径事实源：所有子目录（src/ include/ tests/）只消费这些变量，不各自拼路径。
+# ---------------------------------------------------------------------------
+set(CXX14_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
+set(CXX14_INCLUDE_DIR "${CXX14_REPO_ROOT}/include")
+set(CXX14_SRC_DIR "${CXX14_REPO_ROOT}/src")
+set(CXX14_TESTS_DIR "${CXX14_REPO_ROOT}/tests")
+set(CXX14_TOOLS_DIR "${CXX14_REPO_ROOT}/tools")
+set(CXX14_THIRD_PARTY_DIR "${CXX14_REPO_ROOT}/third_party")
+
+# 17 个公开模块（与 include/cxx14/<module>/ 一一对应；tests/unit/<module>/ 同名
+# 映射），后果由 include/ 的模块聚合、tests/ 的 GLOB 注册、install/export 共用。
+set(CXX14_PUBLIC_MODULES
+    algorithm atomic bitset chrono concurrency container error functional
+    iterator memory move smart_ptr tuple typeindex type_traits utility variadic)
+# 伞头 cxx14.hpp 的测试映射目录（tests/unit/cxx14/）。
+set(CXX14_UMBRELLA_MODULE cxx14)
+
+# ---------------------------------------------------------------------------
+# 版本号单一事实源：版本三元组只写在 include/cxx14/version.hpp（编译期宏），
+# CMake 在这里抽取，用于生成 cxx14-config-version.cmake / 安装包版本 ——
+# 两处口径永不漂移。
+# ---------------------------------------------------------------------------
+file(STRINGS "${CXX14_INCLUDE_DIR}/cxx14/version.hpp"
+     _CXX14_VERSION_LINES
+     REGEX "^#define CXX14_VERSION_(MAJOR|MINOR|PATCH|STRING) ")
+set(CXX14_VERSION_MAJOR "")
+set(CXX14_VERSION_MINOR "")
+set(CXX14_VERSION_PATCH "")
+foreach(_cxx14_line ${_CXX14_VERSION_LINES})
+  # 用独立的 if（不用 elseif 链）：CMake 的 elseif 条件在部分版本上对
+  # 变量展开/CMAKE_MATCH_n 的作用域行为不一致，独立 if 在 2.8/3.x/4.x 上
+  # 行为一致（实测 elseif 链在 CMake 4.2 下只命中第一支）。
+  if(_cxx14_line MATCHES "CXX14_VERSION_MAJOR ([0-9]+)")
+    set(CXX14_VERSION_MAJOR "${CMAKE_MATCH_1}")
+  endif()
+  if(_cxx14_line MATCHES "CXX14_VERSION_MINOR ([0-9]+)")
+    set(CXX14_VERSION_MINOR "${CMAKE_MATCH_1}")
+  endif()
+  if(_cxx14_line MATCHES "CXX14_VERSION_PATCH ([0-9]+)")
+    set(CXX14_VERSION_PATCH "${CMAKE_MATCH_1}")
+  endif()
+endforeach()
+# 注意：PATCH 合法值是 0（CMake 的 if() 把 "0" 判假），因此不能用
+# `if(NOT var)` 判空，必须按字符串空值比较。
+if("${CXX14_VERSION_MAJOR}" STREQUAL ""
+   OR "${CXX14_VERSION_MINOR}" STREQUAL ""
+   OR "${CXX14_VERSION_PATCH}" STREQUAL "")
+  message(FATAL_ERROR
+    "无法从 include/cxx14/version.hpp 抽取 CXX14_VERSION_MAJOR/MINOR/PATCH")
+endif()
+set(CXX14_VERSION
+    "${CXX14_VERSION_MAJOR}.${CXX14_VERSION_MINOR}.${CXX14_VERSION_PATCH}")
+message(STATUS "cxx14 版本（源码事实源 include/cxx14/version.hpp）：${CXX14_VERSION}")
+
+# install/export 包开关（默认 ON：可交付库形态；老 CMake 自动跳过并打印原因）。
+option(CXX14_ENABLE_INSTALL
+       "生成 install/export 规则（下游 find_package(cxx14)）" ON)
+
+# 调用层守卫 api_guard（Clang AST/clang-query）默认 OFF：需要现代 clang-query，
+# 老编译器/无 LLVM 环境不应被阻塞；CI 单独 job 用
+#   mkdir build && cd build && cmake .. -DCXX14_ENABLE_API_GUARD=ON
+# 显式开启（开启后仍允许 clang-query 缺失时由脚本明确 SKIP，见 tools/api_guard.py）。
+option(CXX14_ENABLE_API_GUARD
+       "Enable api_guard CTest cases (requires clang-query)" OFF)
+
+# 测试范围（task-27）：CTest 默认只注册公开模块口径内的测试（unit/integration
+# 的模块目录 + 伞头映射目录 unit/cxx14）。composite/cross 对抗探针、
+# negative/gcc 与布局/分层/平台/依赖等脚本门禁属于 infra 单列组：默认不注册，
+# 显式 -DCXX14_ENABLE_INFRA_TESTS=ON 后注册并全部打 LABELS=cxx14_infra。
+option(CXX14_ENABLE_INFRA_TESTS
+       "Register non-public/infra CTest gates (composite/cross/negative/gcc/guards)" OFF)
+
+# Phase 0 测试重写（task-45）：
+#   CXX14_ENABLE_COVERAGE=ON
+#       测试目标用 --coverage -O0 -g 构建，并注册 ctest -L cxx14_coverage 门禁
+#       （tools/coverage_report.py --gate；先跑 ctest -L cxx14_public 产 .gcda）。
+#   CXX14_REQUIRE_MODULE_TESTS=ON
+#       严格模式：test_scope_matrix.py 要求 18 个公开模块各 >=1 个 *_test.cpp。
+option(CXX14_ENABLE_COVERAGE
+       "Build tests with --coverage and register the coverage gate" OFF)
+option(CXX14_REQUIRE_MODULE_TESTS
+       "Require >=1 public *_test.cpp per module in test_scope_matrix gate" OFF)
+
+# ---------------------------------------------------------------------------
+# 构建开关：顶层配置默认构建测试（与旧顶层入口的 FORCE ON 口径一致）；
+# 作为子工程 add_subdirectory(<repo>) 集成时默认 OFF（调用方显式打开）。
+# src/CMakeLists.txt 独立配置（旧入口 cmake ../src）时由它自举根目录并置 ON。
+# ---------------------------------------------------------------------------
+if(NOT DEFINED CXX14_BUILD_TESTS)
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(CXX14_BUILD_TESTS ON CACHE BOOL "构建自测/门禁（顶层入口默认 ON）" FORCE)
+  else()
+    option(CXX14_BUILD_TESTS "构建自测/门禁（子工程集成默认 OFF）" OFF)
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# P0-2（task-121）：MSVC 测试体系统一编译口径
+#
+# 旧配置只给库目标加 /W4 /utf-8，测试 TU、oracle 参考侧、vendored gtest 都没有
+# 这些旗标 → win11 MSVC 全量构建在第一个测试 TU 即失败：
+#   * UTF-8 头（注释里是多字节字符）按本地代码页 936 解码 → C4819×20；
+#   * 未开启 C++ 异常展开（无 _CPPUNWIND）→ concurrency/future.hpp 触发
+#     “无可用异常 ABI” #error 与 C4530；
+#   * 无显式标准旗标（CMake 的 CXX_STANDARD 98 在 cl 上不产生标准旗标）→
+#     detail/platform/compiler/msvc_atomic.hpp 走错分支（C7525/C2061 75 errors）。
+# 统一加在 CMAKE_CXX_FLAGS（对库/测试/oracle 参考侧/第三方 gtest 与 try_compile
+# 全部生效），与已验收的 tools/msvc/run_one.bat（`/utf-8 /EHsc /std:c++14`）
+# 口径一致；只影响 MSVC。
+# ---------------------------------------------------------------------------
+if(MSVC)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /utf-8 /EHsc /std:c++14")
+endif()
+
+if(CXX14_ENABLE_COVERAGE)
+  if(MSVC OR CXX14_OLD_CMAKE)
+    message(WARNING "CXX14_ENABLE_COVERAGE 仅支持非 MSVC 的现代 CMake 环境，已忽略")
+    set(CXX14_ENABLE_COVERAGE OFF)
+  else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g --coverage")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --coverage")
+    # 构建类型旗标（-O2/-O3）在编译行上排在 CMAKE_CXX_FLAGS 之后，会把 -O0
+    # 覆盖掉——覆盖率构建一旦带优化，内联会让 cleanup landing-pad 分支膨胀、
+    # 行/分支归属偏移（container 序列半区实测：Release 下 branch 62.7%，改纯
+    # -O0 后 91.0%）。这里把所有构建类型的优化旗标压平为 -O0。
+    set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g --coverage")
+    set(CMAKE_CXX_FLAGS_RELEASE "-O0 -DNDEBUG --coverage")
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O0 -g -DNDEBUG --coverage")
+    set(CMAKE_CXX_FLAGS_MINSIZEREL "-O0 -DNDEBUG --coverage")
+  endif()
+endif()
+
+# CMake 2.8.12/C++98 兼容：CMake 3.12 才有 FindPython3；2.8/3.5 用
+# FindPythonInterp 兜底，CMake 4 又删除了 FindPythonInterp，因此按版本分支。
+# 对外统一保留 Python3_Interpreter_FOUND / Python3_EXECUTABLE 变量。
+if(CMAKE_VERSION VERSION_LESS "3.12")
+  find_package(PythonInterp 3 QUIET)
+  if(PythonInterp_FOUND)
+    set(Python3_Interpreter_FOUND TRUE)
+    set(Python3_EXECUTABLE "${PYTHON_EXECUTABLE}")
+  else()
+    find_program(Python3_EXECUTABLE NAMES python3)
+    if(Python3_EXECUTABLE)
+      set(Python3_Interpreter_FOUND TRUE)
+    else()
+      set(Python3_Interpreter_FOUND FALSE)
+    endif()
+  endif()
+else()
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+endif()
+
+find_package(Threads REQUIRED)
+
+# ---------------------------------------------------------------------------
+# 子目录（顺序即依赖）：
+#   src/      真实库目标 cxx14_smart_ptr（模块接口目标依赖它，必须先行）
+#   include/  17 个公开模块 + detail 内部层（每个模块目录自带 CMakeLists.txt）
+#   tests/    全部测试与门禁（唯一测试描述；仅 CXX14_BUILD_TESTS 时进入）
+#   cmake/    install/export 包（在模块目标与库目标都定义后展开）
+# ---------------------------------------------------------------------------
 add_subdirectory(src)
+add_subdirectory(include)
+
+if(CXX14_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+if(CXX14_ENABLE_INSTALL)
+  include("${CXX14_REPO_ROOT}/cmake/cxx14_install.cmake")
+endif()
+
+list(LENGTH CXX14_PUBLIC_MODULES _cxx14_module_count)
+message(STATUS
+  "cxx14 布局：include/cxx14/<module>/ × ${_cxx14_module_count}（模块目录自带 CMakeLists.txt）"
+  " + src/ + tests/（唯一 tests/CMakeLists.txt）")
+unset(_cxx14_module_count)

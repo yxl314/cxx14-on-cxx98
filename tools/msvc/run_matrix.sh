@@ -2,8 +2,8 @@
 # =============================================================================
 # run_matrix.sh -- Linux-side orchestrator for the MSVC 19.51 x64/x86 matrix.
 #
-# Mirrors the current working tree (src/include, src/src/libs.cpp, vendored
-# GoogleTest 1.8.1, and the src/tests/unit|integration gtest suite) plus
+# Mirrors the current working tree (src/include, src/libs.cpp, vendored
+# GoogleTest 1.8.1, and the tests/unit|integration gtest suite) plus
 # tools/msvc/*.bat to the Windows host over ssh, runs run_one.bat once per
 # requested architecture, fetches the raw result files back, then
 # normalizes/aggregates everything with analyze.py.
@@ -56,7 +56,7 @@
 #                    runs its own Win32 backend. Only this layer can count as
 #                    MSVC public-module matrix evidence (public_matrix_pass).
 #   win32-emulation  test source includes <pthread.h>/<sys/time.h>/<unistd.h>,
-#                    so the TU is compiled against src/tests/msvc (test-only
+#                    so the TU is compiled against tests/msvc (test-only
 #                    Win32 POSIX shim, NOT an equivalent implementation). Its
 #                    PASS is reported separately and never counts as a POSIX or
 #                    public-matrix pass.
@@ -170,24 +170,24 @@ fi
 for tool in ssh tar python3 git; do
   command -v "$tool" >/dev/null 2>&1 || die "required tool not found: $tool"
 done
-[ -f "$REPO_ROOT/src/include/cxx14/cxx14.hpp" ] || die "not a cxx14_on_cxx98 tree: $REPO_ROOT"
-[ -f "$REPO_ROOT/src/src/libs.cpp" ] || die "missing $REPO_ROOT/src/src/libs.cpp"
+[ -f "$REPO_ROOT/include/cxx14/cxx14.hpp" ] || die "not a cxx14_on_cxx98 tree: $REPO_ROOT"
+[ -f "$REPO_ROOT/src/libs.cpp" ] || die "missing $REPO_ROOT/src/libs.cpp"
 [ -d "$REPO_ROOT/src/tests" ] || die "missing $REPO_ROOT/src/tests"
 
 # ---- 公开模块测试发现：dry-run 与正式 staging 共用同一规则，避免计数漂移 ----
 # 只选 18 个公开模块目录（含伞头映射目录 unit/cxx14），排除 C++14 差分用例；
 # 与 PUBLIC_TEST_DIRS / CANONICAL_TESTS 口径一致。
 select_public_tests() {
-  find "$REPO_ROOT/src/tests/unit" "$REPO_ROOT/src/tests/integration" \
+  find "$REPO_ROOT/tests/unit" "$REPO_ROOT/tests/integration" \
     -type f -name '*_test.cpp' ! -name '*_cxx14_diff_test.cpp' 2>/dev/null \
-    | sed "s#^$REPO_ROOT/src/tests/##" \
+    | sed "s#^$REPO_ROOT/tests/##" \
     | grep -E "^(unit|integration)/($PUBLIC_TEST_DIRS)/" \
     | LC_ALL=C sort
 }
 
-# 测试层分类（与 src/CMakeLists.txt 的 cxx14_test_uses_win32_emulation、以及
+# 测试层分类（与 CMakeLists.txt 的 cxx14_test_uses_win32_emulation、以及
 # run_one.bat 的 manifest 第二列同一口径）：测试源码自身 include 了
-# <pthread.h>/<sys/time.h>/<unistd.h>，MSVC 上就只能靠 src/tests/msvc 的测试
+# <pthread.h>/<sys/time.h>/<unistd.h>，MSVC 上就只能靠 tests/msvc 的测试
 # 专用 POSIX 兼容层编译。分类只决定证据类别，不跳过任何用例、不是放行名单。
 test_layer() {
   local f=$1
@@ -195,26 +195,26 @@ test_layer() {
   dir=$(dirname "$f")
   local posix_re='^[[:space:]]*#[[:space:]]*include[[:space:]]*<(pthread|sys/time|unistd)\.h>'
   # 1) 测试源码自身 include POSIX 头（历史口径）
-  if grep -Eq "$posix_re" "$REPO_ROOT/src/tests/$f"; then
+  if grep -Eq "$posix_re" "$REPO_ROOT/tests/$f"; then
     printf 'win32-emulation\n'
     return
   fi
   # 2) task-131：测试直接引用的支持资产（oracle/** 与同目录 *.hpp/*.inc，均由 staging
   #    镜像）也参与层判定——helper 头 include <pthread.h> 时，该测试同样需要
-  #    src/tests/msvc 测试专用 POSIX 兼容层，否则会出现 C1083: pthread.h。
+  #    tests/msvc 测试专用 POSIX 兼容层，否则会出现 C1083: pthread.h。
   #    注意按「测试实际引用的文件」判定（oracle 目录是模块级共享的，不能一键全模块判）。
   local _h _base
   while IFS= read -r -d '' _h; do
     _base=$(basename "$_h")
-    if ! grep -Fq "\"$_base\"" "$REPO_ROOT/src/tests/$f" && \
-       ! grep -Fq "<$_base>" "$REPO_ROOT/src/tests/$f"; then
+    if ! grep -Fq "\"$_base\"" "$REPO_ROOT/tests/$f" && \
+       ! grep -Fq "<$_base>" "$REPO_ROOT/tests/$f"; then
       continue
     fi
     if grep -Eq "$posix_re" "$_h"; then
       printf 'win32-emulation\n'
       return
     fi
-  done < <(find "$REPO_ROOT/src/tests/$dir" -maxdepth 2 -type f \
+  done < <(find "$REPO_ROOT/tests/$dir" -maxdepth 2 -type f \
              \( -name '*.hpp' -o -name '*.inc' \) -print0 2>/dev/null)
   printf 'native\n'
 }
@@ -298,7 +298,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   NUM_DRY_EMU=0
   if [ "$SELFTEST" -eq 1 ]; then
     NUM_DRY=3   # 合成自测固定在 staging 里写 3 个 hello_* 用例（均 native）
-  elif [ -d "$REPO_ROOT/src/tests/unit" ]; then
+  elif [ -d "$REPO_ROOT/tests/unit" ]; then
     while IFS= read -r _f; do
       [ -n "$_f" ] || continue
       if [ -z "$FILTER" ] || \
@@ -340,36 +340,36 @@ if [ "$SELFTEST" -eq 1 ]; then
   # Synthetic tree: the real headers do not compile on MSVC yet, so the harness
   # itself is proven with a stub library TU and three tiny standalone tests:
   #   hello_pass -> exit 0, hello_rc3 -> exit 3, hello_hang -> infinite loop.
-  mkdir -p "$STAGE/src/include/cxx14"
+  mkdir -p "$STAGE/include/cxx14"
   printf '/* harness self-test stub umbrella (real portability work is separate) */\n' \
-    > "$STAGE/src/include/cxx14/cxx14.hpp"
-  printf 'namespace harness_selftest { int lib_stub = 1; }\n' > "$STAGE/src/src/libs.cpp"
+    > "$STAGE/include/cxx14/cxx14.hpp"
+  printf 'namespace harness_selftest { int lib_stub = 1; }\n' > "$STAGE/src/libs.cpp"
   printf '#include <cstdio>\nint main() { std::printf("hello pass\\n"); return 0; }\n' \
-    > "$STAGE/src/tests/hello_pass.cpp"
+    > "$STAGE/tests/hello_pass.cpp"
   printf '#include <cstdio>\nint main() { std::printf("hello rc3\\n"); return 3; }\n' \
-    > "$STAGE/src/tests/hello_rc3.cpp"
-  printf 'int main() { for (;;) {} }\n' > "$STAGE/src/tests/hello_hang.cpp"
-  printf 'hello_pass|native\nhello_rc3|native\nhello_hang|native\n' > "$STAGE/src/tests/manifest.txt"
+    > "$STAGE/tests/hello_rc3.cpp"
+  printf 'int main() { for (;;) {} }\n' > "$STAGE/tests/hello_hang.cpp"
+  printf 'hello_pass|native\nhello_rc3|native\nhello_hang|native\n' > "$STAGE/tests/manifest.txt"
   SELECTED=(hello_pass.cpp hello_rc3.cpp hello_hang.cpp)
   NUM_TESTS=3
   NUM_EMULATION=0
   printf 'SELFTEST: synthetic matrix (3 tests + stub libs.cpp) to verify build/link/run/timeout\n'
 else
-cp -a "$REPO_ROOT/src/include/." "$STAGE/src/include/"
-cp -a "$REPO_ROOT/src/src/libs.cpp" "$STAGE/src/src/libs.cpp"
+cp -a "$REPO_ROOT/include/." "$STAGE/include/"
+cp -a "$REPO_ROOT/src/libs.cpp" "$STAGE/src/libs.cpp"
 # vendored GoogleTest 1.8.1（run_one.bat 编译 gtest-all.cc/gtest_main.cc）
-if [ -d "$REPO_ROOT/src/third_party/googletest" ]; then
+if [ -d "$REPO_ROOT/third_party/googletest" ]; then
   mkdir -p "$STAGE/src/third_party"
-  cp -a "$REPO_ROOT/src/third_party/googletest" "$STAGE/src/third_party/googletest"
+  cp -a "$REPO_ROOT/third_party/googletest" "$STAGE/third_party/googletest"
 fi
 # 测试专用兼容层（MSVC 下的 <pthread.h> / <sys/time.h> shim）。run_one.bat 对
 # 测试编译加 /I "<src>\tests\msvc"，因此必须随测试一起镜像到 Windows。
-if [ -d "$REPO_ROOT/src/tests/msvc" ]; then
-  mkdir -p "$STAGE/src/tests/msvc"
-  cp -a "$REPO_ROOT/src/tests/msvc/." "$STAGE/src/tests/msvc/"
+if [ -d "$REPO_ROOT/tests/msvc" ]; then
+  mkdir -p "$STAGE/tests/msvc"
+  cp -a "$REPO_ROOT/tests/msvc/." "$STAGE/tests/msvc/"
 fi
 mapfile -t ALL_TESTS < <(select_public_tests)
-[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no public-module src/tests/unit|integration tests found"
+[ "${#ALL_TESTS[@]}" -gt 0 ] || die "no public-module tests/unit|integration tests found"
 
 SELECTED=()
 for f in "${ALL_TESTS[@]}"; do
@@ -381,18 +381,18 @@ done
 [ "${#SELECTED[@]}" -gt 0 ] || die "test filter '$FILTER' matched no test"
 mapfile -t SELECTED < <(printf '%s\n' "${SELECTED[@]}" | LC_ALL=C sort)
 
-: > "$STAGE/src/tests/manifest.txt"
+: > "$STAGE/tests/manifest.txt"
 NUM_EMULATION=0
 for f in "${SELECTED[@]}"; do
-  mkdir -p "$STAGE/src/tests/$(dirname "$f")"
-  cp -a "$REPO_ROOT/src/tests/$f" "$STAGE/src/tests/$f"
+  mkdir -p "$STAGE/tests/$(dirname "$f")"
+  cp -a "$REPO_ROOT/tests/$f" "$STAGE/tests/$f"
   layer=$(test_layer "$f")
   if [ "$layer" = win32-emulation ]; then
     NUM_EMULATION=$((NUM_EMULATION + 1))
   fi
   # manifest 第二列是层分类：run_one.bat 据此决定是否启用测试专用 POSIX 兼容层，
   # 并给 build/run 结果行打 layer 列。不含 | 的旧格式行仍可用（回退到源码自检）。
-  printf '%s|%s\n' "${f%.cpp}" "$layer" >> "$STAGE/src/tests/manifest.txt"
+  printf '%s|%s\n' "${f%.cpp}" "$layer" >> "$STAGE/tests/manifest.txt"
 done
 
 # ---- task-131: 测试支持资产 staging（oracle/** 与同目录辅助头）---------
@@ -406,19 +406,19 @@ for _f in "${SELECTED[@]}"; do
   _d=$(dirname "$_f")
   if [ -n "${_staged_asset_dirs[$_d]:-}" ]; then continue; fi
   _staged_asset_dirs[$_d]=1
-  [ -d "$REPO_ROOT/src/tests/$_d" ] || continue
-  if [ -d "$REPO_ROOT/src/tests/$_d/oracle" ]; then
-    mkdir -p "$STAGE/src/tests/$_d/oracle"
+  [ -d "$REPO_ROOT/tests/$_d" ] || continue
+  if [ -d "$REPO_ROOT/tests/$_d/oracle" ]; then
+    mkdir -p "$STAGE/tests/$_d/oracle"
     while IFS= read -r -d '' _rel; do
       _rel=${_rel#./}
-      mkdir -p "$STAGE/src/tests/$_d/oracle/$(dirname "$_rel")"
-      cp -a "$REPO_ROOT/src/tests/$_d/oracle/$_rel" \
-            "$STAGE/src/tests/$_d/oracle/$_rel"
-    done < <(cd "$REPO_ROOT/src/tests/$_d/oracle" && find . -type f -print0)
+      mkdir -p "$STAGE/tests/$_d/oracle/$(dirname "$_rel")"
+      cp -a "$REPO_ROOT/tests/$_d/oracle/$_rel" \
+            "$STAGE/tests/$_d/oracle/$_rel"
+    done < <(cd "$REPO_ROOT/tests/$_d/oracle" && find . -type f -print0)
   fi
   while IFS= read -r -d '' _asset; do
-    cp -a "$_asset" "$STAGE/src/tests/$_d/$(basename "$_asset")"
-  done < <(find "$REPO_ROOT/src/tests/$_d" -maxdepth 1 -type f ! -name '*_test.cpp' -print0)
+    cp -a "$_asset" "$STAGE/tests/$_d/$(basename "$_asset")"
+  done < <(find "$REPO_ROOT/tests/$_d" -maxdepth 1 -type f ! -name '*_test.cpp' -print0)
 done
 
 NUM_TESTS=${#SELECTED[@]}
@@ -433,7 +433,7 @@ printf ' (native: %s, win32-emulation: %s)' \
   "$((NUM_TESTS - NUM_EMULATION))" "$NUM_EMULATION"
 printf '\n'
 if [ "$NUM_EMULATION" -gt 0 ]; then
-  printf '[run_matrix] NOTE: %s 个用例使用 src/tests/msvc 测试专用 POSIX 兼容层（win32-emulation），\n' "$NUM_EMULATION"
+  printf '[run_matrix] NOTE: %s 个用例使用 tests/msvc 测试专用 POSIX 兼容层（win32-emulation），\n' "$NUM_EMULATION"
   printf '  它们照常编译/运行，但 PASS 单列在 win32_emulation.txt，不计入 public_matrix_pass\n'
 fi
 

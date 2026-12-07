@@ -5,10 +5,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
-| 公开头文件 | `src/include/cxx14/atomic/atomic.hpp`（1 个，2,641 行；无 `detail/` 公开子目录；不计伞头）。文件内含**非标准内部/兼容设施**（`spinlock`/`CXX14_ATOMIC_LOCK_GUARD`/`atomic_contract`/`detail::refcount_ops`），单独登记在 §1.8，不冒充 C++14 公开面 |
+| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（1 个，2,641 行；无 `detail/` 公开子目录；不计伞头）。文件内含**非标准内部/兼容设施**（`spinlock`/`CXX14_ATOMIC_LOCK_GUARD`/`atomic_contract`/`detail::refcount_ops`），单独登记在 §1.8，不冒充 C++14 公开面 |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/cxx14差分-04-并发套件.md`（§0/§6 单序政策与后端矩阵）、`docs/cxx14模拟-04-并发套件.md` |
-| 测试目录 | `src/tests/unit/atomic/`（14 个 gtest TU + `oracle/` 资产：1 组双标准差分 18 用例、三后端矩阵、竞争矩阵）、`src/tests/negative/atomic/`（14 条负向） |
+| 测试目录 | `tests/unit/atomic/`（14 个 gtest TU + `oracle/` 资产：1 组双标准差分 18 用例、三后端矩阵、竞争矩阵）、`tests/negative/atomic/`（14 条负向） |
 | 负责任务 | task-53 / 基线 `feat/test-rewrite` `444c0f3`（move 合并后 tip） |
 | 完成状态 | **已完成**（2026-12-03）：契约 50 行（A 28 / B 8 / C 9 / D 5；A 含 5 项非标准兼容设施，别名 36 个分 5 组列于 §1.5）；gtest **73 TEST / 550 断言**（宏展开后）全绿；oracle 双标准 **18/18 用例等值**；负向 **14/14 PASS**；覆盖率 **line 406/406 = 100%、branch（v1.3 arm 并集）127/127 = 100%、raw branch 146/352**，**例外登记 27 条**（全部 `CXX14_ALWAYS_INLINE` 声明行 gcov 伪影，逐条登记）；mutation **KILLED ×4**（断言级）；三后端矩阵 **8×3 TEST 全绿**、UBSan **0 UB**、TSan **0 race**、ASan **0 error/leak**；`test_purity`/`test_scope_matrix` PASS |
 | 背景（为什么重写） | 旧测试 line 95.9% / branch 100.0% 仍逃逸 5 条缺陷（2×P1）：有符号 `++/--/+=/-=` 回绕 UB、`-m32` `ATOMIC_LLONG_LOCK_FREE` 与 `is_lock_free()` 矛盾、`__glibcxx_assert` 泄漏、sync 后端非原子 load/store、FORCE_LOCK 不接管指针/flag。**分支覆盖 ≠ 行为正确**：本重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
@@ -145,7 +145,7 @@
 
 ## 3. 负向测试清单（14 条，全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
 
-> 运行：`python3 src/tools/run_negative_tests.py --repo src --module atomic --cxx g++`
+> 运行：`python3 tools/run_negative_tests.py --repo . --module atomic --cxx g++`
 > 结果：**14/14 PASS**（全部编译失败且诊断命中措辞无关正则；无 detail include、无编译器文案绑定）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
@@ -181,10 +181,10 @@
 ```bash
 export PATH=$HOME/.local/lcov/usr/bin:$PATH
 export PERL5LIB=$HOME/.local/lcov/usr/share/perl5:$HOME/.local/lcov/usr/lib/lcov:$HOME/.local/lcov/usr/lib/x86_64-linux-gnu/perl5/5.40
-cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j2   # 14 个 atomic TU + oracle 参考侧
 for t in build-cov/cxx14_test_unit_atomic_*; do "$t"; done
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module atomic --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module atomic --gate
 # 结果：
 #   atomic         100.0%    406/406     100.0%    127/127
 #   例外登记：docs/test-contract/atomic.coverage-exceptions（27 条，已从分母剔除）
@@ -204,7 +204,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module a
 
 ## 5. 先红后绿（mutation）证据
 
-> 机制：`src/tools/test_mutation_smoke.py`（自动备份/还原；基线必须全绿；`MUTATION KILLED` = 测试断言失败）。
+> 机制：`tools/test_mutation_smoke.py`（自动备份/还原；基线必须全绿；`MUTATION KILLED` = 测试断言失败）。
 > 构建目录 `build`（Debug，GLOB 14 TU）；每条注入后重编译 + `ctest -L cxx14_module_atomic`。
 
 | # | 契约簇 | 注入位置 | 注入内容 | 结果 | 被哪些测试杀死 |

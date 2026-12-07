@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `bitset`（聚合头 `#include <cxx14/bitset/bitset.hpp>`；伞头亦转出） |
-| 公开头文件 | `src/include/cxx14/bitset/bitset.hpp`（1,601 行；`detail/cxx98_vocab_include.hpp` 在 detail/ 不进覆盖率分母） |
+| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1,601 行；`detail/cxx98_vocab_include.hpp` 在 detail/ 不进覆盖率分母） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
-| 测试目录 | `src/tests/unit/bitset/`（8 个 gtest TU / 26 TEST；oracle 1 组 35 用例）、`src/tests/negative/bitset/`（3 个负向 TU） |
+| 测试目录 | `tests/unit/bitset/`（8 个 gtest TU / 26 TEST；oracle 1 组 35 用例）、`tests/negative/bitset/`（3 个负向 TU） |
 | 历史缺陷 | `reports/bitset.md` 的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
 | 完成状态 | **已完成（2026-12-03）**：LP64 与 `-m32` 双平台测试全绿；覆盖率门禁 PASS（LP64 100%/100%，`-m32` 100%/100%）；purity/scope 门禁 PASS；负向 3/3 PASS；mutation **6 条全 KILLED**（5 断言级 + 1 编译级）|
@@ -91,7 +91,7 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 
 ## 2. oracle 双标准差分
 
-- 目录：`src/tests/unit/bitset/oracle/`
+- 目录：`tests/unit/bitset/oracle/`
   - `bitset_oracle_cases.hpp`：**共享用例表 35 条**（纯 C++98 语法，包含方定义 `ct::` 别名）
   - `bitset_oracle_stdref.cpp`：`-std=c++14` 参考侧（`ct = std`）
   - 被测侧 `bitset_oracle_test.cpp`：`-std=c++98`（`ct = cxx14`）
@@ -120,17 +120,17 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 2 | 默认构造 `bitset<N>::reference`（代理只能由 operator[] 产生） | `neg_bitset_reference_default_ctor.cpp` | `(is private\|private within\|no matching\|no default\|deleted\|not declared\|protect)` | 编译失败 |
 | 3 | `bitset = "10101010"`（无 operator=(const CharT*)，explicit 构造阻断隐式转换） | `neg_bitset_assign_charptr.cpp` | `(no match\|no matching\|no operator\|converted\|invalid conversion\|ambiguous)` | 编译失败 |
 
-运行器证据：`python3 src/tools/run_negative_tests.py --repo src --module bitset --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 3 项：PASS 3`。
+运行器证据：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 3 项：PASS 3`。
 
 ## 4. 覆盖率记录（剔除前 / 剔除后两套数字）
 
 命令：
 
 ```bash
-cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=ON
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=ON
 cmake --build build-cov -j2 --target <8 个 bitset 测试目标>
 ctest --test-dir build-cov -L cxx14_module_bitset -j2
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module bitset --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset --gate
 ```
 
 | 口径 | line | branch | 说明 |
@@ -158,7 +158,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module b
 
 ## 5. 先红后绿（mutation）证据
 
-> 工具：`src/tools/test_mutation_smoke.py --repo src --build-dir build --module bitset`；
+> 工具：`tools/test_mutation_smoke.py --repo . --build-dir build --module bitset`；
 > 全部变异自动备份/还原，`git status --porcelain src/include` 每次后为 0 行。
 > 基线：`8 个测试全绿`。结果：**6 条全 KILLED**（5 条断言失败 + 1 条编译失败）。
 
@@ -189,9 +189,9 @@ task-95，模块任务不改）——与报告一起给出的手工命令：
 
 ```bash
 # gtest 源码与全部 bitset 测试 TU 同 -m32 编译并运行（工作副本 build-m32/）
-g++ -m32 -std=c++98 -O1 -isystem src/third_party/googletest/include \
-    -I src/include -I src/tests/unit/bitset/oracle \
-    -c src/tests/unit/bitset/bitset_64bit_test.cpp -o build-m32/obj/bitset_64bit_test.o
+g++ -m32 -std=c++98 -O1 -isystem third_party/googletest/include \
+    -I src/include -I tests/unit/bitset/oracle \
+    -c tests/unit/bitset/bitset_64bit_test.cpp -o build-m32/obj/bitset_64bit_test.o
 g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
     build-m32/obj/gtest_main.o -lpthread -o build-m32/bitset_64bit_test.bin
 ./build-m32/bitset_64bit_test.bin    # [ PASSED ] 4 tests
@@ -234,6 +234,6 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 - [x] 覆盖率 line/branch 双 100%（LP64 gate PASS：460/460、146/146；`-m32`：464/464、145/145），例外 20 条逐行原因（§4）
 - [x] mutation 6 条全 KILLED（5 断言 + 1 编译级）；BUG-001 `-m32` 先红后绿补证（§5）
 - [x] 三平台 64 位构造表：LP64 实跑 / `-m32` 实跑 / LLP64 交叉编译 + 修复任务实机证据（§6）
-- [x] `test_purity.py --repo src --module bitset --gate` PASS
-- [x] `test_scope_matrix.py --repo src --gate` 结构合规（模块目录/负向措辞/无 detail include）
+- [x] `test_purity.py --repo . --module bitset --gate` PASS
+- [x] `test_scope_matrix.py --repo . --gate` 结构合规（模块目录/负向措辞/无 detail include）
 - [x] 未改库实现；未 push、未动 main（分支 `feat/test-bitset`，基线 `feat/test-rewrite@1f937a2`）

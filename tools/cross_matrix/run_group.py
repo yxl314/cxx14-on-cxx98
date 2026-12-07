@@ -6,7 +6,7 @@
 
 【补丁来源（必需说明）】
     `tools/cross_matrix/run_group.py`（commit 04707b3，2026-12-03 14:18）早于
-    task-123（commit 12f4925，2026-12-03 22:31，`src/tools/el6_ci.py`）的
+    task-123（commit 12f4925，2026-12-03 22:31，`tools/el6_ci.py`）的
     「oracle 双标准差分」测试布局定稿。当前测试树里：
       * 94/268 个测试 TU 通过 `#include "xxx_cases.hpp"` 引用同模块
         `oracle/` 目录下的共享资产 → 编译必须加 `-I <module>/oracle`；
@@ -28,7 +28,7 @@ run_group.py 原说明
 run_group.py —— 跨系统矩阵单组运行器（Linux/macOS/MinGW 通用，不依赖 CMake）。
 
 用途
-    在目标机上用指定编译器/架构/优化级别编译并运行 src/tests/unit|integration
+    在目标机上用指定编译器/架构/优化级别编译并运行 tests/unit|integration
     下的 gtest 运行时用例，输出逐用例结果与汇总行，供 tools/cross_matrix 驱动
     脚本收集。只覆盖“运行时测试”这一层；完整门禁（negative/layout/module/
     std_deps/platform_guard 等）由本机 ctest 承担。
@@ -46,7 +46,7 @@ run_group.py —— 跨系统矩阵单组运行器（Linux/macOS/MinGW 通用，
 
 为什么不用 CMake
     矩阵里有 cmake 3.5（Ubuntu 16.04）与无 cmake（CentOS 6.10）的目标，且
-    32 位需要统一 -m32；本脚本复用 src/tools/el6_ci.py 的编译口径
+    32 位需要统一 -m32；本脚本复用 tools/el6_ci.py 的编译口径
     （-std=c++98 -pthread -Wall -Wextra -pedantic + vendored gtest 1.8.1），
     保证各系统数字可直接横向比较。
 

@@ -12,7 +12,7 @@
 
 | 文件 | 作用 |
 |---|---|
-| `run_group.py` | 目标机上的单组运行器：指定编译器/位数/优化级别 → 编译并串行运行 `src/tests/unit|integration` 的 C++98 gtest 用例，输出逐用例状态、`RESULT` 行与 JSON。 |
+| `run_group.py` | 目标机上的单组运行器：指定编译器/位数/优化级别 → 编译并串行运行 `tests/unit|integration` 的 C++98 gtest 用例，输出逐用例状态、`RESULT` 行与 JSON。 |
 | `drive_matrix.sh` | Linux 侧驱动：打包源码 → 同步到各目标机 → 每台机器加机器锁后逐组串行执行 → 回收 JSON/日志 → 汇总 `summary.tsv`。 |
 | `../msvc/run_matrix.sh` | 独立的 MSVC（cl 19.51 x64/x86）矩阵编排：同样带机器锁、`--dry-run`、串行逐用例 batch。 |
 

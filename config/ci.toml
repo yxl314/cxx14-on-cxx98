@@ -5,14 +5,14 @@
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml --check-config
 #
-# 测试布局（与 src/CMakeLists.txt 的自动发现一致）：
-#   src/tests/unit/         单元测试；每个 *_test.cpp 是一个独立 gtest 用例文件（C++98）
-#   src/tests/integration/  集成/复合测试；composite/ 为复合场景，composite/cross/
+# 测试布局（与 CMakeLists.txt 的自动发现一致）：
+#   tests/unit/             单元测试；每个 *_test.cpp 是一个独立 gtest 用例文件（C++98）
+#   tests/integration/      集成/复合测试；composite/ 为复合场景，composite/cross/
 #                           是多 TU / 编译门禁对抗探针；*_cxx14_diff* 是 C++14 差分用例
-#   src/tests/negative/     「必须编译失败」的负向用例（由 negative_tests gate 驱动）
+#   tests/negative/         「必须编译失败」的负向用例（由 negative_tests gate 驱动）
 #
 # 框架口径：gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在
-# src/third_party/googletest，由 CMake 编译成 cxx14_gtest/cxx14_gtest_main，并把
+# third_party/googletest，由 CMake 编译成 cxx14_gtest/cxx14_gtest_main，并把
 # unit/integration 下每个 *_test.cpp 注册为独立 CTest 用例；因此 [test].framework
 # 仍然是 ctest（不是 gtest）——cxx-ci 只负责 clean/configure/build/test，不直接
 # 调用 gtest。C++14 差分用例需要 C++14 编译器（CMake 对路径含 _cxx14_diff 的目标
@@ -20,11 +20,12 @@
 # =============================================================================
 name = "cxx14_on_cxx98"
 jobs = 4
-source_dir = "src"
+source_dir = "."
 build_system = "cmake"
-# 构建入口（cxx-ci 按入口所在目录执行 cmake -S src -B build/ci）。
-# 顶层 CMakeLists.txt 会以子工程方式引入 src/ 并打开测试开关，两条入口等价。
-project_file = "src/CMakeLists.txt"
+# 构建入口（cxx-ci 按入口所在目录执行 cmake -S . -B build/ci）。
+# 标准模块化布局：顶层 CMakeLists.txt 聚合 src/（库）、include/cxx14/<module>/（模块）、
+# tests/（唯一测试描述）；旧入口 cmake -S src 仍可用（src 独立配置时自举仓库根）。
+project_file = "CMakeLists.txt"
 build_dir = "build/ci"
 # 导出编译数据库，供 cxx-standardize 复用（build/ci/compile_commands.json）。
 configure_args = ["-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]

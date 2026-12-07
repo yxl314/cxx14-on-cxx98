@@ -9,29 +9,29 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `error`（聚合头 `#include <cxx14/error/error.hpp>`） |
-| 公开头文件 | `src/include/cxx14/error/` 共 3 个：`error.hpp`（聚合，无实现代码）、`exception.hpp`、`system_error.hpp`（不含 `detail/` 私有实现） |
+| 公开头文件 | `include/cxx14/error/` 共 3 个：`error.hpp`（聚合，无实现代码）、`exception.hpp`、`system_error.hpp`（不含 `detail/` 私有实现） |
 | 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[depr.exception]`（C++11/17 废弃项） |
-| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `src/third_party/gcc-6.4/`） |
-| 测试目录 | `src/tests/unit/error/`（4 个 TU + 2 组 oracle）、`src/tests/negative/error/`（12 条） |
+| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`） |
+| 测试目录 | `tests/unit/error/`（4 个 TU + 2 组 oracle）、`tests/negative/error/`（12 条） |
 | 负责任务 | task-50 / 分支 `feat/test-error`（独立 worktree `wt-test-error`） |
 | 完成状态 | 已完成（2026-12-03）：覆盖率门禁 PASS；`test_purity`/`test_scope_matrix` PASS；负向 12/12 PASS；mutation 3/3 KILLED；**1 条已登记新缺陷的红色回归用例**（BUG-ERROR-009，见 §7） |
 
 构建/验证命令（均在本 worktree 内，独立构建目录 `build-cov`）：
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_error
-python3 src/tools/coverage_report.py --build-dir build-cov --module error --gate
-python3 src/tools/run_negative_tests.py --repo src
-python3 src/tools/test_purity.py --repo src
-python3 src/tools/test_scope_matrix.py --repo src --gate
+python3 tools/coverage_report.py --build-dir build-cov --module error --gate
+python3 tools/run_negative_tests.py --repo .
+python3 tools/test_purity.py --repo .
+python3 tools/test_scope_matrix.py --repo . --gate
 ```
 
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界已测）；C = C++98 不可诚实模拟（显式不提供，负向证明）；D = 标准已废弃/移除（不提供，负向证明）。
-> 「测试用例」列的文件均在 `src/tests/unit/error/`；负向文件在 `src/tests/negative/error/`。
+> 「测试用例」列的文件均在 `tests/unit/error/`；负向文件在 `tests/negative/error/`。
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -78,7 +78,7 @@ python3 src/tools/test_scope_matrix.py --repo src --gate
 
 ## 3. 负向测试清单（C/D 类与被禁止用法）
 
-| # | 契约点 | 用例文件（`src/tests/negative/error/`） | NEG-EXPECT（措辞无关正则） | 期望 |
+| # | 契约点 | 用例文件（`tests/negative/error/`） | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
 | 1 | `uncaught_exception` 不提供（D） | `neg_exception_uncaught_exception.cpp` | `is not a member of|has not been declared` | 编译失败 |
 | 2 | `unexpected_handler` 不提供（D） | `neg_exception_unexpected.cpp` | 同上 | 编译失败 |
@@ -93,11 +93,11 @@ python3 src/tools/test_scope_matrix.py --repo src --gate
 | 11 | `error_category` 抽象不可实例化（A 约束） | `neg_error_category_abstract.cpp` | `abstract type|cannot declare variable` | 编译失败 |
 | 12 | `errc` 是 struct 模拟、非枚举类型（B 边界） | `neg_error_errc_scoped_type.cpp` | `conversion from|non-scalar type|cannot convert` | 编译失败 |
 
-运行结果：`python3 src/tools/run_negative_tests.py --repo src` → `总计 12 项：PASS 12`。
+运行结果：`python3 tools/run_negative_tests.py --repo .` → `总计 12 项：PASS 12`。
 
 ## 4. 覆盖率记录（公开接口口径）
 
-口径：`src/include/cxx14/error/**`（排除 `detail/` 与伞头）；lcov 2.x 后端，工具自动过滤 `throw:true` 异常边并对 `docs/test-contract/error.coverage-exceptions` 登记的 14 条结构性不可达行做 line/branch 分母剔除。
+口径：`include/cxx14/error/**`（排除 `detail/` 与伞头）；lcov 2.x 后端，工具自动过滤 `throw:true` 异常边并对 `docs/test-contract/error.coverage-exceptions` 登记的 14 条结构性不可达行做 line/branch 分母剔除。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
 |---|---|---|---|
@@ -127,7 +127,7 @@ python3 src/tools/test_scope_matrix.py --repo src --gate
 实际输出：
 
 ```text
-$ python3 src/tools/coverage_report.py --build-dir build-cov --module error --gate
+$ python3 tools/coverage_report.py --build-dir build-cov --module error --gate
   例外登记：.../docs/test-contract/error.coverage-exceptions（14 条，已从分母剔除）
   error          100.0%    218/218     100.0%      76/76
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
@@ -135,19 +135,19 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module error --ga
 
 ## 5. 先红后绿（mutation）证据
 
-工具：`src/tools/test_mutation_smoke.py`（基线构建+全绿检查 → 注入 → 重建+运行，期望测试 FAIL → 自动还原）。
+工具：`tools/test_mutation_smoke.py`（基线构建+全绿检查 → 注入 → 重建+运行，期望测试 FAIL → 自动还原）。
 因本模块已登记新缺陷 BUG-ERROR-009 的红色回归用例，变异证据运行时用环境变量 `GTEST_FILTER="-ErrorSystemError.KnownBugSystemCategoryEquivalentCode"` 把该用例排除，保证 baseline 全绿与“变异是否被杀”信号干净（不修改提交的测试文件、不使用 DISABLED_/SKIP）。
 
 | # | 契约点 | 注入位置（头文件:行） | 注入内容（kind/old→new） | 结果 | 备注 |
 |---|---|---|---|---|---|
-| 1 | 78 项 `errc` 映射 | `src/include/cxx14/error/system_error.hpp:107` | `replace: EINVAL → EDOM`（`invalid_argument` 映射） | **MUTATION KILLED**：`ErrorSystemError.ComparisonBranchCoverage`、`ErrorSystemError.MatchesStdOracle` FAIL | 还原 OK（git status 干净） |
+| 1 | 78 项 `errc` 映射 | `include/cxx14/error/system_error.hpp:107` | `replace: EINVAL → EDOM`（`invalid_argument` 映射） | **MUTATION KILLED**：`ErrorSystemError.ComparisonBranchCoverage`、`ErrorSystemError.MatchesStdOracle` FAIL | 还原 OK（git status 干净） |
 | 2 | `error_code` 相等语义 | `system_error.hpp:409` | `flip-comparison: == → !=`（`__lhs.value() == __rhs.value()`） | **MUTATION KILLED**：`ComparisonBranchCoverage`、`MatchesStdOracle` FAIL | 还原 OK |
 | 3 | `exception_ptr` 不等语义 | `exception.hpp:279` | `flip-comparison: == → !=`（`return !(__lhs == __rhs);`） | **MUTATION KILLED**：oracle 组 1/oracle 组 2 相关 TU FAIL（2/4 目标失败） | 还原 OK |
 
 命令模板（实际执行时附 `GTEST_FILTER=...`）：
 
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module error \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module error \
   --file include/cxx14/error/system_error.hpp --line 107 --kind replace --old EINVAL --new EDOM
 # -> MUTATION KILLED（测试失败，证明断言有效）；restore: OK
 ```
@@ -168,14 +168,14 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --modu
 
 ### BUG-ERROR-009（新发现，已登记 `reports/test-found-bugs.md`，红色回归用例）
 
-- **位置**：`src/include/cxx14/error/system_error.hpp:551-556`，`_System_error_category::equivalent(const error_code&, int)`：
-  ```cpp
+- **位置**：`include/cxx14/error/system_error.hpp:551-556`，`_System_error_category::equivalent(const error_code&, int)`：
+  ```cpp fragment
   return default_error_condition(__i) == __code
     || error_category::equivalent(__code, __i);
   ```
 - **标准/参考语义**：C++14 `[syserr.errcat.virtuals]/8` 的默认实现为
   `*this == code.category() && code.value() == condition`；GCC 6.4 参考源
-  `src/third_party/gcc-6.4/src/system_error.cc` 中 `system_error_category`
+  `third_party/gcc-6.4/src/system_error.cc` 中 `system_error_category`
   **不重写** `equivalent`。因此
   `system_category().equivalent(error_code(ENOENT, generic_category()), ENOENT)`
   必须为 **false**。
@@ -189,7 +189,7 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --modu
 
 ### 其它已文档化边界（非本模块缺陷）
 
-1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 `is_base_of` 对「私有/歧义基类」是**已文档化硬错误边界**（实现注释见 `src/include/cxx14/type_traits/type_traits.hpp` 的 `is_base_of`「已知局限」；契约边界见 `type_traits.md` §7 #4）。`is_convertible` 自第四轮 A-R4-TRAITS-001 起对同一形态改为**假阳性优先、绝不硬错误**（有内建精确、无内建判真；契约 `type_traits.md` §2.2 #3/#4）。本模块继承该边界，不重复登记。
+1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 `is_base_of` 对「私有/歧义基类」是**已文档化硬错误边界**（实现注释见 `include/cxx14/type_traits/type_traits.hpp` 的 `is_base_of`「已知局限」；契约边界见 `type_traits.md` §7 #4）。`is_convertible` 自第四轮 A-R4-TRAITS-001 起对同一形态改为**假阳性优先、绝不硬错误**（有内建精确、无内建判真；契约 `type_traits.md` §2.2 #3/#4）。本模块继承该边界，不重复登记。
 2. **`errc` 的 scoped-enum 模拟**：见 #17，负向 #12 锁定。
 3. **安全 bool**：见 #7/#22，`bool b = ec;` 可编译属 B 类边界（C++98 无 explicit operator bool）。
 4. **`message()` 文本**：宿主 `strerror` 实现定义（Linux glibc / MSVC `strerror_s` 的文本表不同），oracle 只做非空/自洽断言。

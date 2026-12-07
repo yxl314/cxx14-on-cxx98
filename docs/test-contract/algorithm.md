@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
-| 公开头文件 | `src/include/cxx14/algorithm/algorithm.hpp`（2605 行）+ `src/include/cxx14/algorithm/numeric.hpp`（158 行），共 **2** 个公开头（无 `detail/`；`copy/equal/fill/...` 等公共名实现在容器支撑层 `detail/container/algorithm.hpp`，但公开入口是 algorithm 聚合头，测试只经公开入口；`lower_bound/upper_bound/equal_range/binary_search/make_heap/...` 由该 detail 头提供定义、由 algorithm.hpp 转出为公开接口，计入本模块契约） |
+| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2605 行）+ `include/cxx14/algorithm/numeric.hpp`（158 行），共 **2** 个公开头（无 `detail/`；`copy/equal/fill/...` 等公共名实现在容器支撑层 `detail/container/algorithm.hpp`，但公开入口是 algorithm 聚合头，测试只经公开入口；`lower_bound/upper_bound/equal_range/binary_search/make_heap/...` 由该 detail 头提供定义、由 algorithm.hpp 转出为公开接口，计入本模块契约） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `src/tests/unit/algorithm/`（13 个 gtest TU + 2 组 oracle 资产）、`src/tests/negative/algorithm/`（9 个负向用例） |
+| 测试目录 | `tests/unit/algorithm/`（13 个 gtest TU + 2 组 oracle 资产）、`tests/negative/algorithm/`（9 个负向用例） |
 | 负责任务 | task-48 / 分支 `feat/test-algorithm`（基于 `feat/test-rewrite` 基线 `01cf718` + tools `7ef9522`） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS；purity/scope 门禁 PASS；负向 9/9 PASS（g++ 15.2）；mutation 证据 2 条（均 KILLED，其中 1 条仅由复杂度契约断言杀死） |
 
@@ -151,11 +151,11 @@
 | 8 | move（B 类边界：无 tag 的类类型被拒绝） | `tests/negative/algorithm/neg_algorithm_move_requires_tag.cpp` | `no matching function|no match for .operator=|no viable overloaded` | 编译失败（`NEG-LINE` 定位） |
 | 9 | sort 要求随机访问迭代器（forward 被拒绝） | `tests/negative/algorithm/neg_sort_forward_iterator.cpp` | `no matching function|no match for .operator-|invalid operands` | 编译失败（`NEG-LINE` 定位） |
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module algorithm --jobs 2` → 9/9 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 9/9 PASS。
 
 ## 4. 覆盖率记录（公开接口口径，v1.1）
 
-命令：`cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_algorithm`；`python3 src/tools/coverage_report.py --build-dir build-cov --module algorithm --backend lcov --gate`。
+命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_algorithm`；`python3 tools/coverage_report.py --build-dir build-cov --module algorithm --backend lcov --gate`。
 
 | 指标 | 例外登记前 | 例外登记后 | 说明 |
 |---|---|---|---|
@@ -178,7 +178,7 @@
 | 1 | `partial_sort_copy` 空输出边界（`[alg.partial.sort]`） | `algorithm.hpp:1628` `if (__result_first == __result_last)` | `flip-comparison: == → !=` | **MUTATION KILLED** | `sort_heap_test:PartialSortCopy`、`oracle_diff_test:Cxx14MatchesStdValues`、`complexity_test:CountsAreSameOrderAsStd`（3/13 FAIL） |
 | 2 | **sort 复杂度契约**（历史逃逸点：O(n²)） | `algorithm.hpp:1512` `enum { _S_threshold = 16 }` | `replace: _S_threshold = 16 → 100000`（整段退化为插入排序 O(n²)） | **MUTATION KILLED**（仅由复杂度断言杀死） | `complexity_test:CountsAreSameOrderAsStd`（1/13 FAIL，其余 12 个测试全绿） |
 
-命令：`python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module algorithm --file include/cxx14/algorithm/algorithm.hpp --line <N> --kind <kind>`；两次均 `restore: OK`。证据 2 证明：普通值语义测试与**复杂度契约断言**两层都能抓住退化，尤其 #2 只有复杂度断言能抓。
+命令：`python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module algorithm --file include/cxx14/algorithm/algorithm.hpp --line <N> --kind <kind>`；两次均 `restore: OK`。证据 2 证明：普通值语义测试与**复杂度契约断言**两层都能抓住退化，尤其 #2 只有复杂度断言能抓。
 
 ## 6. 复杂度契约断言（模块重点）
 
@@ -255,7 +255,7 @@
 - [x] `test_purity.py --module algorithm --gate` PASS；`test_scope_matrix.py --gate` PASS
 - [x] mutation 2 条 KILLED（含仅由复杂度断言杀死 1 条）
 - [x] 复杂度断言：42 场景同阶 + checksum；排序族比较次数与 std 逐字节相同
-- [x] 未修改库代码；仅 `src/tests/{unit,negative}/algorithm/**` + `docs/test-contract/algorithm.md` + 覆盖率例外文件
+- [x] 未修改库代码；仅 `tests/{unit,negative}/algorithm/**` + `docs/test-contract/algorithm.md` + 覆盖率例外文件
 
 ---
 

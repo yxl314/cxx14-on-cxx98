@@ -1,19 +1,19 @@
 # MSVC 19.51（VS2022）编译 + 运行矩阵
 
 本目录是后端构建/测试组的 MSVC 矩阵工具：在 Linux 侧一条命令，把当前工作树的
-`src/include`、`src/src/libs.cpp`、`src/tests/*.cpp`（以及测试专用的
-`src/tests/msvc/` 兼容层）同步到 Windows 11 主机，用 VS2022 的 MSVC 19.51 分别
+`src/include`、`src/libs.cpp`、`tests/*.cpp`（以及测试专用的
+`tests/msvc/` 兼容层）同步到 Windows 11 主机，用 VS2022 的 MSVC 19.51 分别
 以 **x64 / x86** 编译 `libs.cpp + 每个测试`，链接成 exe 并运行，最后把结果拉回
 Linux 汇总。
 
 **测试层分列（native / win32-emulation）**：MSVC 没有 `<pthread.h>`，而部分测试
-源码自己 include 了 POSIX 头。`src/tests/msvc/` 提供**测试专用** Win32 兼容层，
+源码自己 include 了 POSIX 头。`tests/msvc/` 提供**测试专用** Win32 兼容层，
 但只有这些用例的 TU 才加入 `-I "<src>\tests\msvc"`（`run_one.bat` 的
 `TEST_INCLUDES`），并标为 `win32-emulation`；其余用例、以及库 TU（`libs.cpp`）
 一律按 `native` 编译（库本体只走自身 Win32 backend）。两层都真实编译/链接/运行，
 但结果必须分开看：**win32-emulation 的 PASS 只代表模拟层行为，不计入
 `public_matrix_pass`，不得写成 POSIX/公开矩阵通过**（逐项差异见
-`src/tests/msvc/README.md`）。
+`tests/msvc/README.md`）。
 
 当前基线结果**不要引用** [history.md](../../docs/evidence/msvc_historical_snapshots/history.md) 的旧数字：该文件是历史 78/80 测试快照证据，**非当前基线、不提供豁免**。
 本矩阵当前 staged **86 个公开 C++98 运行时用例 × x64/x86**（native 76 + win32-emulation 10；7 个
@@ -65,7 +65,7 @@ C++14 差分用例），与矩阵 staged 数不是同一口径，勿互相引用
 - 同目录非测试辅助头（`*_test_helpers.hpp` 等；**不含**其它 `*_test.cpp`，manifest 仍只决定
   编译哪些 TU）。
 
-`run_one.bat` 复刻 `src/CMakeLists.txt` 的 `cxx14_add_gtest_test()` oracle 语义：
+`run_one.bat` 复刻 `CMakeLists.txt` 的 `cxx14_add_gtest_test()` oracle 语义：
 
 - `<test-dir>/oracle` 存在 → 加入被测 TU 的 `/I` include 路径（测试以 `#include "xxx_cases.hpp"`
   引用 oracle 目录下的头）；
@@ -117,7 +117,7 @@ failed_logs/<arch>/   失败日志的 UTF-8 解码副本
 ```
 
 `layer` 取值：`native`（不带测试专用兼容层，库本体走自身 Win32 后端）/
-`win32-emulation`（测试 TU 使用 `src/tests/msvc` 的 POSIX 模拟层，见下节）；
+`win32-emulation`（测试 TU 使用 `tests/msvc` 的 POSIX 模拟层，见下节）；
 `__libs__`/`__gtest__` 记账行为 `-`。
 
 `status` 取值与含义（**编译失败是结果，不是通过**）：
@@ -159,10 +159,10 @@ native/win32-emulation 分列计数与 `public_matrix_pass`），防止“结果
 - **x86 在 x64 Windows 上运行**：x86 exe 走 WOW64 正常执行；`run_one.bat` 的
   `cl_arch` 字段记录实际编译器目标架构，可用 `dumpbin /headers` 复核 exe machine。
 - **测试层分类写进 manifest**：`run_matrix.sh` 按测试源码 include 把
-  `path|layer` 写进 `tests/manifest.txt`（与 `src/CMakeLists.txt` 的
+  `path|layer` 写进 `tests/manifest.txt`（与 `CMakeLists.txt` 的
   `cxx14_test_uses_win32_emulation()` 同一规则，不是 allowlist、不跳过任何用例）；
   `run_one.bat` 只对 `win32-emulation` TU 加兼容层 include 路径，库 TU 永远不加。
-- **只扫 `src/tests/*.cpp`**：与 `src/CMakeLists.txt` 的 `file(GLOB tests/unit|integration/*_test.cpp)`
+- **只扫 `tests/*.cpp`**：与 `CMakeLists.txt` 的 `file(GLOB tests/unit|integration/*_test.cpp)`
   口径一致，86 个公开 C++98 运行时用例（18 个公开模块：`tests/unit/<模块>/`、`tests/integration/<模块>/` 与伞头映射目录 `unit/cxx14/`；排除 `integration/composite`、`unit/numeric`、`unit/smoke`、`cross`、`gcc`、`diff`、`negative`；native 76 + win32-emulation 10）。
 - **测试是独立 main**（不依赖 gtest），rc=0 视为通过；负向测试等不属于本矩阵。
 
@@ -221,7 +221,7 @@ call tools\msvc\run_one.bat x86 src out 300
 
 ## API 门禁（Windows 专属规则，零 SKIP）
 
-`src/tools/api_guard.py` 的 `win32_time_api` 规则只在 Windows 目标 AST 上可见。
+`tools/api_guard.py` 的 `win32_time_api` 规则只在 Windows 目标 AST 上可见。
 Linux 上未覆盖该规则会 **FAIL（退出 1）**，绝不当作 PASS；Windows job 必须实际
 执行同一规则集：
 
@@ -237,5 +237,5 @@ powershell -ExecutionPolicy Bypass -File tools/msvc/run_api_guard_windows.ps1 `
 - 必须有 Windows clang-query.exe 与 clang/clang-cl 驱动；`_WIN32` 预检失败退出 2。
 - 无 allowlist/baseline/skip/waiver；`Sleep`/`QueryPerformanceCounter`/
   `GetSystemTimeAsFileTime` 等真实命中即违规，退出码非 0 即 FAIL。
-- Linux 侧复现：`python3 src/tools/api_guard.py --repo src` 会报告
+- Linux 侧复现：`python3 tools/api_guard.py --repo .` 会报告
   `win32_time_api（platforms=['windows']）` 未覆盖并 FAIL。

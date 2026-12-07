@@ -21,12 +21,12 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 
 | 文件 | 作用 |
 |---|---|
-| `ci.toml` | cxx-ci 流水线：CMake（`src/CMakeLists.txt`）+ CTest，`clean → configure → build → test` |
+| `ci.toml` | cxx-ci 流水线：CMake（`CMakeLists.txt`）+ CTest，`clean → configure → build → test` |
 | `audit.toml` | cxx-audit 全量检查：compat 全规则、tidy 全 11 组、PMD CPD、ASan/UBSan/Debug 构建 + sanitizer 测试（CTest） |
 | `standardize.toml` | cxx-standardize：排版（clang-format）+ 命名/静态检查（clang-tidy），`tidy_apply = false`（只报告不自动改名） |
 | `clang-format` | 排版规范：C++ 标准库（GCC / libstdc++）风格，2 空格、大括号起新行、80 列、include 不排序 |
 | `clang-tidy` | 命名规范：libstdc++ 命名约定（lower_case 公开名、`_M_` 成员、`_Tp` 模板参数等）+ bugprone/performance 检查 |
-| `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `src/tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
+| `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
 | `layer_rules.json` | `layer_guard`（include 层叠方向）：层与 deny 规则（零白名单/零豁免） |
 | `api_rules.json` | `api_guard`（Clang AST 调用层）：底层 API 规则 + 路径所有权（零白名单/零豁免） |
 | `module_graph.json` | 模块/模块头/owner/platform facade/允许依赖规则表（`module_guard` 路径 owner 规则数据源；不是豁免/放行基线） |
@@ -34,11 +34,11 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 
 ## 测试布局与测试框架口径（重要）
 
-测试已从 `src/tests/` 根目录扁平布局迁到按类型分层的 gtest/CTest 布局（与
-`src/CMakeLists.txt` 的自动发现一致）：
+测试已从 `tests/` 根目录扁平布局迁到按类型分层的 gtest/CTest 布局（与
+`CMakeLists.txt` 的自动发现一致）：
 
 ```text
-src/tests/
+tests/
 ├── unit/<模块>/*_test.cpp                单元测试（C++98）
 ├── integration/<模块>/*_test.cpp         集成测试（C++98）
 ├── integration/composite/                复合场景集成测试（C++98 gtest）
@@ -50,7 +50,7 @@ src/tests/
 ```
 
 - **gtest 1.8.1**（最后一个支持 C++98 的版本）以源码 vendored 在
-  `src/third_party/googletest`，由 CMake 编译为 `cxx14_gtest` / `cxx14_gtest_main`；
+  `third_party/googletest`，由 CMake 编译为 `cxx14_gtest` / `cxx14_gtest_main`；
   `unit` 与 `integration` 下每个 `*_test.cpp` 注册为一个独立的 **CTest 用例**，
   无外部 gtest 依赖。
 - `ci.toml` 与 `audit.toml` 的 `[test].framework` **继续用 `ctest`**（不是 `gtest`）：
@@ -58,7 +58,7 @@ src/tests/
   逐用例驱动 gtest；`audit.toml` 的 `target` 是一个 gtest 可执行目标（见下）。
 - **C++14 差分测试只在开发机 C++14 构建**：CMake 对路径含 `_cxx14_diff` 的目标自动
   设置 `CXX_STANDARD 14`；它们需要 C++14 编译器（本机 g++15.2 / clang++21 等），
-  **不进入 el6 的 C++98 门禁**（el6 无 CMake，走 `src/tools/el6_ci.py` 的 `-std=c++98`
+  **不进入 el6 的 C++98 门禁**（el6 无 CMake，走 `tools/el6_ci.py` 的 `-std=c++98`
   等价测试）。
 - `negative/` 用例由 `negative_tests` 门禁驱动；其余 CTest 门禁：`gcc_tests`、
   `layout_guard`、`test_include_guard`、`std_deps_guard`、`module_guard`、
@@ -69,7 +69,7 @@ src/tests/
   平台未覆盖一律判 FAIL（退出 1），不 SKIP、不静默通过**；Windows 专属规则必须由
   Windows job 覆盖。历史“缺工具 SKIP”口径已废止。
 - **cpd_guard 不进 ctest**：作为 audit 必做项用
-  `python3 src/tools/cpd_guard.py --repo src --gate` 执行；已删除 allowlist/baseline/
+  `python3 tools/cpd_guard.py --repo . --gate` 执行；已删除 allowlist/baseline/
   “只减不增”机制，**任何 actionable 克隆存在即 FAIL（缺 pmd/未覆盖同样 FAIL，不 SKIP）**。
   历史旧口径“776 组克隆、排除 761、actionable 15、新增基线 0”已作废，仅作历史证据；
   actionable 克隆全部 must_fix，当前门禁应 FAIL 直到真实归零。
@@ -112,7 +112,7 @@ cxx_ci    -c config/ci-el6.toml --check-config
 |---|---|---|---|---|
 | 本机（Ubuntu, g++15.2 / clang-format+tidy 21/22, python3.11, pmd） | 历史：ctest 全绿（非当前） | 历史：8 项全执行（asan/ubsan/debug BUILT，asan-test/ubsan-test PASS；compat/cpd 数值为历史基线记录，基线机制已删除） | 历史：全局排版已落地 | 工具主环境 |
 | Windows（MSYS2 UCRT64, g++16.2, cmake4.5, python3.14, clang-format/tidy 23.1.5） | 历史：CMake Release 构建 + ctest；**Windows 并发测试已取消跳过并真实接入（win32-emulation/兼容层 PASS 单列，不计入公开矩阵通过）** | 历史：可跑 `--check-config`；asan/ubsan 在 Windows 无等价工具，不得当 PASS | 历史：clang-format/tidy 可用 | 在 MSYS2 UCRT64 bash 中执行 |
-| el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake 2.8.12.2 / cmake3 3.6.1） | ✅ CMake 2.8.12/3.6.1 可 configure/build 工程与测试（最低要求 2.8.12；无 `-S/-B`，用 `mkdir build && cmake ..`）；`config/ci-el6.toml` 仍作为统一门禁入口 | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `src/tools/el6_ci.py`（测试发现需与新布局同步） |
+| el6（CentOS 6.10, g++4.4.7 + g++-9, python3.11, cmake 2.8.12.2 / cmake3 3.6.1） | ✅ CMake 2.8.12/3.6.1 可 configure/build 工程与测试（最低要求 2.8.12；无 `-S/-B`，用 `mkdir build && cmake ..`）；`config/ci-el6.toml` 仍作为统一门禁入口 | ❌ 无 clang-tidy；g++-9 缺 libasan/lubsan | ❌ 无 clang-tidy；clang-format 3.4 过旧 | el6 门禁入口 = `tools/el6_ci.py`（测试发现需与新布局同步） |
 
 > 上表能力矩阵是旧布局/历史轮次的**历史实测记录**；“ctest 全绿/asan-test PASS”等只代表当时结果，
 > 不得引用为当前通过依据。当前 main 的最终矩阵与门禁结论见 README 与 `run_all.py` 实跑结果；
@@ -123,19 +123,19 @@ cxx_ci    -c config/ci-el6.toml --check-config
 1. 先跑 `cxx_ci`：它会生成 `build/ci/compile_commands.json`，供 `cxx_standardize` 的 clang-tidy 复用。
 2. 再跑 `cxx_standardize --check/--apply`。
 3. 全量收尾再跑 `cxx_audit all`（会额外构建/运行 sanitizer 变体，耗时最长）。
-4. el6 门禁用 `config/ci-el6.toml`（等价 ctest 的 `src/tools/el6_ci.py`）。
+4. el6 门禁用 `config/ci-el6.toml`（等价 ctest 的 `tools/el6_ci.py`）。
 
 ## 约定
 
 - 格式化的**唯一事实源**是本目录的 `clang-format` / `clang-tidy`；不要在各处另写 `.clang-format`。
-- **standardize 的排版范围只覆盖手写代码**（`src/src`、`src/tests`、`example`）：
-  - `src/include/cxx14/**` 是 GCC 6.4 源码逐行镜像，保持原文排版（其本身即
-    C++ 标准库风格）；重排会使 `src/tools/port_audit.py` 的「逐字保留率 /
-    可保留改动」硬门禁失败，并破坏与 `src/third_party/` 参考源的逐行对照；
-  - `src/tests/negative/**` 的 `NEG-LINE` 注解依赖行号，不参与重排；
-  - `src/tests/integration/composite/cross/**` 是故意不可编译 / 编译门禁探针，
+- **standardize 的排版范围只覆盖手写代码**（`src`、`tests`、`example`）：
+  - `include/cxx14/**` 是 GCC 6.4 源码逐行镜像，保持原文排版（其本身即
+    C++ 标准库风格）；重排会使 `tools/port_audit.py` 的「逐字保留率 /
+    可保留改动」硬门禁失败，并破坏与 `third_party/` 参考源的逐行对照；
+  - `tests/negative/**` 的 `NEG-LINE` 注解依赖行号，不参与重排；
+  - `tests/integration/composite/cross/**` 是故意不可编译 / 编译门禁探针，
     `*_cxx14_diff*` 是开发机 C++14 差分用例，均不参与排版/命名检查；
-  - `src/third_party/**`（GCC 6.4 参考源 + vendored gtest 1.8.1）不参与排版、审计、CPD。
+  - `third_party/**`（GCC 6.4 参考源 + vendored gtest 1.8.1）不参与排版、审计、CPD。
 - `standardize.toml` 固定 `tidy_apply = false`、`header_steps = false`：命名建议只报告、
   头文件成员区不重排（避免改动 ABI / 误改移植代码语义）。
 - `audit.toml` 的 `target` 必须是一个**实际存在的可执行目标**：本库本体是静态库，

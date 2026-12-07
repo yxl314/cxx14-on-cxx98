@@ -60,7 +60,7 @@
     }
   },
   "audit": {
-    "scope": "src/include/cxx14 下 163 个头文件",
+    "scope": "include/cxx14 下 163 个头文件",
     "module_headers": "18 个公共模块聚合头 + 39 个模块目录内的公开细头（不含 detail/）",
     "classification": {
       "cross_module_detail": "公共模块头 include 另一模块 detail/<module>/ 下实现",
@@ -69,7 +69,7 @@
       "own_detail": "公共模块头 include 本模块 detail/<module>/ 实现（允许，仅统计）"
     },
     "method": "逐头文件解析 #include <cxx14/...>，按 include 目标路径归属分层；计数单位为 include 边（每个 includer→target 一条）",
-    "reproduce": "python3 src/tools/guards/config_check.py --print-audit"
+    "reproduce": "python3 tools/guards/config_check.py --print-audit"
   },
   "violations": [
     {
@@ -755,12 +755,12 @@
       "status": "open",
       "must_fix": true,
       "batch": 6,
-      "source": "src/CMakeLists.txt:86-90",
+      "source": "CMakeLists.txt:86-90",
       "count": 5,
       "owner": "concurrency",
       "reason": "WIN32 下 5 个并发运行时测试只编译不注册 CTest：concurrency_gthread,mutex,condition_variable,thread,future；Windows 并发行为长期无测试覆盖",
       "required_fix": "修复 Windows/winpthreads 并发边界后恢复 CTest 注册；不得以 return() 静默跳过",
-      "evidence": "src/CMakeLists.txt:86-90",
+      "evidence": "CMakeLists.txt:86-90",
       "tests": [
         "concurrency_gthread_test",
         "mutex_test",
@@ -776,12 +776,12 @@
       "status": "open",
       "must_fix": true,
       "batch": 6,
-      "source": "src/tests/unit/concurrency/future_test.cpp:504",
+      "source": "tests/unit/concurrency/future_test.cpp:504",
       "count": 1,
       "owner": "concurrency",
       "reason": "CXX14_OLD_CPP_ABI 下 provider_destroyed_before_get 直接 printf SKIP 返回，掩盖旧 ABI 异常传播 UAF",
       "required_fix": "修复旧布局实现 UAF 或删除旧 ABI 回退路径后移除 SKIP；不得以运行时跳过年掩盖缺陷",
-      "evidence": "src/tests/unit/concurrency/future_test.cpp:504",
+      "evidence": "tests/unit/concurrency/future_test.cpp:504",
       "test": "Future.provider_destroyed_before_get"
     },
     {
@@ -791,12 +791,12 @@
       "status": "open",
       "must_fix": true,
       "batch": 6,
-      "source": "src/tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
+      "source": "tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
       "count": 48,
       "owner": "type_traits",
       "reason": "差分测试 k_known[] 登记 48 条已知差异并跳过比对（is_class<union>、char16_t/32_t、nullptr_t、ref 限定、is_empty 近似等）",
       "required_fix": "逐条复核：修库或把近似行为写进正式契约并在差分测试中显式断言；不得以 48 条过滤表长期豁免",
-      "evidence": "src/tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
+      "evidence": "tests/integration/type_traits/type_traits_cxx14_diff_test.cpp:344",
       "filter": "k_known"
     },
     {
@@ -806,12 +806,12 @@
       "status": "open",
       "must_fix": true,
       "batch": 6,
-      "source": "src/tests/gcc/fail_lib_repros/README.md",
+      "source": "tests/gcc/fail_lib_repros/README.md",
       "count": 7,
       "owner": "smart_ptr + gcc",
       "reason": "README 仍写“8 个测试失败”并列出 7 个根因文件（仅 allocate_shared_private_dtor 标已修复，6 个未复核）；与当前 gcc_tests FAIL-LIB=0 矛盾",
       "required_fix": "复核 6 个“未修”根因：修复、或确认已修复并更新 README/删除复现文件；统一“测试失败数/根因数”表述",
-      "evidence": "src/tests/gcc/fail_lib_repros/README.md",
+      "evidence": "tests/gcc/fail_lib_repros/README.md",
       "rows": 7,
       "unverified": 6
     },
@@ -822,14 +822,14 @@
       "status": "open",
       "must_fix": true,
       "batch": 3,
-      "source": "src/tests/msvc/",
+      "source": "tests/msvc/",
       "count": 2,
       "owner": "msvc tests",
-      "reason": "src/tests/msvc/ 保留 pthread.h / sys/time.h 兼容头与 5 个 MSVC 独立自测，属于平台差异测试支撑机制（unistd.h 已移除）",
+      "reason": "tests/msvc/ 保留 pthread.h / sys/time.h 兼容头与 5 个 MSVC 独立自测，属于平台差异测试支撑机制（unistd.h 已移除）",
       "required_fix": "评审兼容头是否仍需保留；若保留需登记为正式测试设施（有 README/规则/维护 owner），否则删除统一测试口径",
       "paths": [
-        "src/tests/msvc/pthread.h",
-        "src/tests/msvc/sys/time.h"
+        "tests/msvc/pthread.h",
+        "tests/msvc/sys/time.h"
       ]
     }
   ]

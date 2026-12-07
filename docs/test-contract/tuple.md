@@ -11,31 +11,31 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `tuple`（聚合头 `#include <cxx14/tuple/tuple.hpp>`） |
-| 公开头文件 | `src/include/cxx14/tuple/tuple.hpp`（**2752 行**，唯一公开头；实现为 0~8 元定长特化 + EBO 递归继承 + 45 个 `tuple_cat` 重载 + 比较/交换/移动家族） |
+| 公开头文件 | `include/cxx14/tuple/tuple.hpp`（**2752 行**，唯一公开头；实现为 0~8 元定长特化 + EBO 递归继承 + 45 个 `tuple_cat` 重载 + 比较/交换/移动家族） |
 | 标准依据 | C++14 **[tuple]** 20.4：`[tuple]`/`[tuple.tuple]` 20.4.2.1（构造/赋值）、`[tuple.elem]` 20.4.2.6（`get`）、`[tuple.helper]` 20.4.2.5（`tuple_size`/`tuple_element`）、`[tuple.creation]` 20.4.2.4（`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`）、`[tuple.rel]` 20.4.2.7（比较六件套）、`[tuple.swap]` 20.4.2.8；`[func.require]`（INVOKE 无关）；`[tuple.apply]` 20.4.2.9 为 **C++17**（D 类）；`[tuple.cnstr]` 的 allocator-extended 构造为 C++11 uses_allocator（C 类）；`[variant]`/structured bindings 不涉及 |
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
-| 测试目录 | `src/tests/unit/tuple/`（**10** 个 gtest TU / **47** 个 gtest 用例 + **2** 组 oracle：组 1 核心 **50** 例、组 2 交换/移动/异常安全 **18** 例 + `tuple_cat` **54 组合矩阵**）；`src/tests/negative/tuple/`（**19** 条） |
+| 测试目录 | `tests/unit/tuple/`（**10** 个 gtest TU / **47** 个 gtest 用例 + **2** 组 oracle：组 1 核心 **50** 例、组 2 交换/移动/异常安全 **18** 例 + `tuple_cat` **54 组合矩阵**）；`tests/negative/tuple/`（**19** 条） |
 | 负责任务 | task-59（分支 `feat/test-tuple`；沙箱只读 → 交付 patch 由 lead 落盘） |
 | 完成状态 | **已完成（2026-12-03；v6 基线 2026-12-04 复核同步）**：`ctest -L cxx14_module_tuple` **10/10 PASS**（x86-64；`-m32` 见平台矩阵）；负向 **19/19 PASS**（`neg_get_type_ambiguous.cpp` 随 TB-TUPLE-01 修复 `6dfe26a` 转绿）；覆盖率门禁 PASS（line **641/641**、branch **216/216**，**4** 条 call-site EH 例外登记）；mutation 7 条证据；**TB-TUPLE-01 已修复**（`__tuple_occurrences` 唯一性 enable_if）；比较家族 A-005/A-007 修复见 `r3/fix-tuple` `ec92d78` |
 
 构建/验证命令：
 
 ```bash
-cmake -S src -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j2
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j2
 ctest --test-dir build -L cxx14_module_tuple
-python3 src/tools/test_purity.py --repo src
-python3 src/tools/test_scope_matrix.py --repo src --gate
-python3 src/tools/check_test_includes.py --repo src
-python3 src/tools/run_negative_tests.py --repo src --module tuple
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+python3 tools/test_purity.py --repo .
+python3 tools/test_scope_matrix.py --repo . --gate
+python3 tools/check_test_includes.py --repo .
+python3 tools/run_negative_tests.py --repo . --module tuple
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2 && ctest --test-dir build-cov -L cxx14_module_tuple
-python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
+python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 ```
 
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界已写并测）；C = C++98 不可诚实模拟（显式不提供）；D = 标准已废弃/更晚版本接口（不提供，负向证明）。
-> 「测试用例」列文件均在 `src/tests/unit/tuple/`（负向在 `src/tests/negative/tuple/`）。
+> 「测试用例」列文件均在 `tests/unit/tuple/`（负向在 `tests/negative/tuple/`）。
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -105,9 +105,9 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 ## 3. 负向测试清单（19 条；19 PASS）
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module tuple` → `总计 19 项：PASS 19`。
+运行：`python3 tools/run_negative_tests.py --repo . --module tuple` → `总计 19 项：PASS 19`。
 
-| # | 契约点 | 用例文件（`src/tests/negative/tuple/`） | NEG-EXPECT（措辞无关） | 期望 |
+| # | 契约点 | 用例文件（`tests/negative/tuple/`） | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
 | 1 | `get<I>` I 越界 | `neg_get_index_out_of_bounds.cpp` | `no matching function|static assertion|...` | 编译失败 |
 | 2 | `tuple_element` I 越界 | `neg_tuple_element_out_of_bounds.cpp` | `no type named|static assertion|...` | 编译失败 |
@@ -150,7 +150,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
 实际输出（gate）：
 
 ```text
-$ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --gate
+$ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
   例外登记：.../docs/test-contract/tuple.coverage-exceptions（4 条，已从分母剔除）
   tuple          100.0%    641/641     100.0%    216/216
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
@@ -175,7 +175,7 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --ga
 | 平台 | 命令 | 结果 |
 |---|---|---|
 | x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **10/10 PASS**（v6 复核；历史 9/9） |
-| `-m32`（g++ 15.2，i386） | `cmake -S src -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
+| `-m32`（g++ 15.2，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
 
 ## 7. 已知差异、新发现缺陷与未解决项
 
@@ -183,9 +183,9 @@ $ python3 src/tools/coverage_report.py --build-dir build-cov --module tuple --ga
 
 > 以下为修复前缺陷记录（保留作历史）；当前状态见本节末条与 §0/§1 row 11/41。
 
-- **位置**：`src/include/cxx14/tuple/tuple.hpp:2109-2116`（`get<T>(tuple&)`）、`:2120-2127`（`get<T>(const tuple&)`）。
+- **位置**：`include/cxx14/tuple/tuple.hpp:2109-2116`（`get<T>(tuple&)`）、`:2120-2127`（`get<T>(const tuple&)`）。
 - **缺陷**：`get<T>` 用 `cxx14::index_of<_M_Types,_Tp>::value` 取**第一个**匹配元素，**未校验 T 在元素类型中恰出现一次**。标准 `[tuple.elem]` 20.4.2.6/4 要求“T 恰出现一次”，否则程序 ill-formed；GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 硬错。
-- **复现**：`src/tests/negative/tuple/neg_get_type_ambiguous.cpp`：`cxx14::tuple<int,int> t(1,2); cxx14::get<int>(t);` → **编译通过**（std 侧 `static_assert` 失败）；`run_negative_tests.py --module tuple` 报 `COMPILED`。
+- **复现**：`tests/negative/tuple/neg_get_type_ambiguous.cpp`：`cxx14::tuple<int,int> t(1,2); cxx14::get<int>(t);` → **编译通过**（std 侧 `static_assert` 失败）；`run_negative_tests.py --module tuple` 报 `COMPILED`。
 - **期望 vs 实际**：期望编译期错误（歧义拒绝）；实际静默返回第 0 个元素（`int&`）。
 - **根因**：移植时用 `index_of` 近似 `__find_exactly_one_t`，只实现“找到第一个”未实现“唯一性检查”。
 - **修复建议（未改实现，按铁律只登记）**：`get<T>` 增加 `static_assert`/`enable_if` 唯一性检查（可复用 `variadic` 模块的计数设施）；或将 `index_of` 换成“恰好一个”的实现；同时补 `tuple_element` 唯一性无关注释。

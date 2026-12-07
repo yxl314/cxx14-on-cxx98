@@ -48,15 +48,29 @@ set(TASKFORGE_SOURCES
 )
 
 if(TASKFORGE_USE_CXX14_LIB)
-  if(NOT EXISTS "${TASKFORGE_CXX14_ROOT}/src/include/cxx14/cxx14.hpp")
+  # cxx14_on_cxx98 标准模块化布局：公开头在 <root>/include，实现在 <root>/src/libs.cpp；
+  # 同时兼容旧布局 <root>/src/include（重构前），两种都探测，二选一。
+  set(TASKFORGE_CXX14_INCLUDE_DIR "")
+  set(TASKFORGE_CXX14_LIBS_CPP "")
+  if(EXISTS "${TASKFORGE_CXX14_ROOT}/include/cxx14/cxx14.hpp")
+    set(TASKFORGE_CXX14_INCLUDE_DIR "${TASKFORGE_CXX14_ROOT}/include")
+  elseif(EXISTS "${TASKFORGE_CXX14_ROOT}/include/cxx14/cxx14.hpp")
+    set(TASKFORGE_CXX14_INCLUDE_DIR "${TASKFORGE_CXX14_ROOT}/src/include")
+  else()
     message(FATAL_ERROR
       "TASKFORGE_USE_CXX14_LIB=ON but cxx14/cxx14.hpp was not found under "
-      "${TASKFORGE_CXX14_ROOT}/src/include; set TASKFORGE_CXX14_ROOT.")
+      "${TASKFORGE_CXX14_ROOT}/include or ${TASKFORGE_CXX14_ROOT}/src/include; "
+      "set TASKFORGE_CXX14_ROOT.")
   endif()
-  include_directories(SYSTEM "${TASKFORGE_CXX14_ROOT}/src/include")
+  if(EXISTS "${TASKFORGE_CXX14_ROOT}/src/libs.cpp")
+    set(TASKFORGE_CXX14_LIBS_CPP "${TASKFORGE_CXX14_ROOT}/src/libs.cpp")
+  elseif(EXISTS "${TASKFORGE_CXX14_ROOT}/src/libs.cpp")
+    set(TASKFORGE_CXX14_LIBS_CPP "${TASKFORGE_CXX14_ROOT}/src/libs.cpp")
+  endif()
+  include_directories(SYSTEM "${TASKFORGE_CXX14_INCLUDE_DIR}")
   add_definitions(-DTASKFORGE_USE_CXX14_LIB)
-  if(EXISTS "${TASKFORGE_CXX14_ROOT}/src/src/libs.cpp")
-    list(APPEND TASKFORGE_SOURCES "${TASKFORGE_CXX14_ROOT}/src/src/libs.cpp")
+  if(TASKFORGE_CXX14_LIBS_CPP)
+    list(APPEND TASKFORGE_SOURCES "${TASKFORGE_CXX14_LIBS_CPP}")
   endif()
 endif()
 

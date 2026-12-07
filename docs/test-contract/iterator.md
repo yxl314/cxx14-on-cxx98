@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `src/include/cxx14/iterator/iterator.hpp`（1,834 行，1 个公开头；无 `detail/` 子目录） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（1,834 行，1 个公开头；无 `detail/` 子目录） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `src/tests/unit/iterator/`（**10 个 gtest TU / 49 用例 + 1 组 oracle 20 用例**）、`src/tests/negative/iterator/`（3 个负向用例） |
+| 测试目录 | `tests/unit/iterator/`（**10 个 gtest TU / 49 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（3 个负向用例） |
 | 负责任务 | task-54 / 分支 `feat/test-iterator`（基于 `feat/test-rewrite` `692147d`，含 v1.3 覆盖率口径） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS（line 100% / branch 100%，**0 条例外**）；purity/scope PASS；负向 3/3 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
 
@@ -75,7 +75,7 @@
 | 2 | C 类：非成员 `size/empty/data`（C++17）不提供 | `neg_range_access_size_not_provided.cpp` | `is not a member of|no member named|has not been declared` | 编译失败 |
 | 3 | P4 边界：`iterator_traits` 缺成员时的硬错误（C++14 DR2408 为 SFINAE 静默） | `neg_iterator_traits_missing_typedef.cpp` | `no type named|is not a member of|has no member` | 编译失败 |
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module iterator` → 3/3 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 3/3 PASS。
 
 ## 4. 覆盖率记录（v1.1/v1.3 口径）
 
@@ -89,7 +89,7 @@
 
 gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 TU 重复实例化产生的重复臂 + EH/throw 边（§5.1 工具已按 arm 编号归并与异常边过滤）；line 两后端均 100%。
 
-命令：`cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_iterator`；干净 gcda 后跑 10 个测试二进制；`coverage_report.py --build-dir build-cov --module iterator --backend lcov --gate`。
+命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_iterator`；干净 gcda 后跑 10 个测试二进制；`coverage_report.py --build-dir build-cov --module iterator --backend lcov --gate`。
 
 ## 5. 先红后绿（mutation）证据
 
@@ -119,7 +119,7 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 - [x] 覆盖率 gate PASS：line 100%（337/337）/ branch 100%（52/52），0 例外；gcov 原始臂 102/125（重复实例化臂/EH 边）已在 §4 说明
 - [x] `test_purity.py --module iterator --gate` PASS；`test_scope_matrix.py --gate` PASS
 - [x] mutation 2 条 KILLED
-- [x] 未修改库实现；只改 `src/tests/{unit,negative}/iterator/**` + 本契约 + 报告
+- [x] 未修改库实现；只改 `tests/{unit,negative}/iterator/**` + 本契约 + 报告
 
 ---
 

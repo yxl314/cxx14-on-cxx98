@@ -13,14 +13,14 @@
 | 公开头文件 | `thread.hpp`(722) / `mutex.hpp`(1607) / `condition_variable.hpp`(581) / `shared_mutex.hpp`(444) / `future.hpp`(3957) + 聚合头 `concurrency.hpp`(35)，共 6 个（不含 `detail/`） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `src/tests/unit/concurrency/`（**27 TU / 280 TEST**（v7.7.1 + A-R4 回归/覆盖率补充实测）+ 3 组 oracle：arity_matrix / async / call_once / call_once_invoke / concurrency_enums / concurrency_lock / concurrency_thread_id / condition_variable / coverage_alloc_fail / coverage_fill / coverage_fill2 / future / future_error / lock / mutation_gap / mutation_kill / mutex / packaged_task / shared_future / shared_mutex / thread、**future_pmd / thread_moveonly / thread_invoke_callable**（A-009/A-010/A-005 回归）、**future_tag_arity**（A-R4-COMPOSITE-002/003 覆盖率补充：packaged_task/async tag 构造 0..8 元逐元数实例化执行））、`src/tests/negative/concurrency/`（14 条） |
+| 测试目录 | `tests/unit/concurrency/`（**27 TU / 280 TEST**（v7.7.1 + A-R4 回归/覆盖率补充实测）+ 3 组 oracle：arity_matrix / async / call_once / call_once_invoke / concurrency_enums / concurrency_lock / concurrency_thread_id / condition_variable / coverage_alloc_fail / coverage_fill / coverage_fill2 / future / future_error / lock / mutation_gap / mutation_kill / mutex / packaged_task / shared_future / shared_mutex / thread、**future_pmd / thread_moveonly / thread_invoke_callable**（A-009/A-010/A-005 回归）、**future_tag_arity**（A-R4-COMPOSITE-002/003 覆盖率补充：packaged_task/async tag 构造 0..8 元逐元数实例化执行））、`tests/negative/concurrency/`（14 条） |
 | 负责任务 | task-55 / 分支 `feat/test-concurrency`（沙箱副本交付） |
 | 完成状态 | **已完成（v7.7.0 集成树 `6a11571` 计数冻结）**：功能测试 **24/24 TU（207 TEST）**全绿、负向 14/14 PASS、TSan 0 race、ASan/UBSan 0 错误、mutation 已回收；A-005（thread INVOKE）/A-009/A-010（PMD result 族）回归 TU 已入库；覆盖率例外 210 条（v7.7.0 实测，第三轮 Wave-3 清理历史见 `concurrency.coverage-exceptions` 头注释） |
 
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界已测）；C = C++98 不可诚实模拟；D = 标准已废弃/不提供。
-> 用例文件均在 `src/tests/unit/concurrency/`；负向在 `src/tests/negative/concurrency/`。
+> 用例文件均在 `tests/unit/concurrency/`；负向在 `tests/negative/concurrency/`。
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求/边界 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|
@@ -100,10 +100,10 @@ task-112 新增登记 148 条分类：A 平台错误分支 22 / B EH·cleanup/�
 | `coverage_alloc_fail_test.cpp`（5 TEST） | 全局 `operator new` 计数 + 定点抛 bad_alloc：promise(值/引用/void)、packaged_task 0..7 元 ctor/reset、async deferred/async 0..7 元、thread 创建、async wait-后-析构 的 new-表达式 EH 清理边；结果对象拷贝抛异常的 setter catch 路径（packaged_task/async/deferred）；正常路径回归 |
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2 --target <18 个 concurrency 测试目标>
 ctest --test-dir build-cov -L cxx14_module_concurrency      # 18/18 PASS
-python3 src/tools/coverage_report.py --build-dir build-cov --module concurrency \
+python3 tools/coverage_report.py --build-dir build-cov --module concurrency \
         --backend gcov --gate                              # PASS 100%/100%
 # 三套数字证据：evidence/coverage_raw.log / coverage_old_exc.log / coverage_gate_final.log
 ```
@@ -116,7 +116,7 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module concurrency 
 | 2 | call_once 异常回滚（重试语义） | `mutex.hpp:1148` | replace `__once._M_state = 0;` → `= 2;` | **MUTATION KILLED**（CallOnce.ExceptionRollsBackAndAllowsRetry FAIL） |
 | 3 | thread::joinable 语义 | `thread.hpp:306` | replace `return !(_M_id == id());` → `return (_M_id == id());` | **MUTATION KILLED**（ThreadDeathTest.DestructorTerminatesWhenJoinable FAIL） |
 
-命令模板：`python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module concurrency --file include/cxx14/concurrency/<hpp> --line N --kind replace --old '<old>' --new '<new>'`
+命令模板：`python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module concurrency --file include/cxx14/concurrency/<hpp> --line N --kind replace --old '<old>' --new '<new>'`
 （证据：`evidence/mutation_a.log` / `mutation_b.log` / `mutation_c.log`；注入后头文件均已还原，`git status` 无库改动。）
 
 ## 6. 完成核对清单

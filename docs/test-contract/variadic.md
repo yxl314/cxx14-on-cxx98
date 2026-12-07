@@ -5,9 +5,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
-| 公开头文件 | `src/include/cxx14/variadic/variadic.hpp`（531 行）、`src/include/cxx14/variadic/typelist.hpp`（394 行）；`detail/` 进覆盖率排除分母 |
+| 公开头文件 | `include/cxx14/variadic/variadic.hpp`（531 行）、`include/cxx14/variadic/typelist.hpp`（394 行）；`detail/` 进覆盖率排除分母 |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
-| 测试目录 | `src/tests/unit/variadic/`（6 个 gtest TU / **27 TEST** + 1 组 oracle 13 用例）、`src/tests/negative/variadic/`（7 个负向 TU） |
+| 测试目录 | `tests/unit/variadic/`（6 个 gtest TU / **27 TEST** + 1 组 oracle 13 用例）、`tests/negative/variadic/`（7 个负向 TU） |
 | 历史缺陷 | `reports/variadic.md` 的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
 | 完成状态 | **已完成（2026-12-03）**：6 TU/27 TEST 全绿；oracle 13 条全 SAME；负向 7/7 PASS；覆盖率 gate PASS（line 100%；branch 口径见 §4 说明）；purity/scope PASS；mutation 5 条全 KILLED（4 断言 + 1 编译级）|
 
@@ -69,7 +69,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 
 ## 2. oracle 双标准差分
 
-- 目录 `src/tests/unit/variadic/oracle/`：
+- 目录 `tests/unit/variadic/oracle/`：
   - `variadic_oracle_targets.hpp`：两侧共享目标类型（纯 C++98，C++14 TU 可原样 include）；
   - `variadic_oracle_stdref.cpp`：**-std=c++14 参考侧**，用真可变参数模板
     `template<class T, class... A> T* direct_new(A&... a) { return new T(a...); }`
@@ -95,15 +95,15 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 | 6 | `tuple_element` 下标越界 | `neg_variadic_tuple_element_oob.cpp` | `(incomplete\|no type named\|invalid use\|implicit instantiation)` | 编译失败 |
 | 7 | 类型表元数与 `apply` 实参数不一致 | `neg_variadic_construct_arity_mismatch.cpp` | `(no matching\|no member\|invalid\|too few\|candidate)` | 编译失败 |
 
-运行器：`python3 src/tools/run_negative_tests.py --repo src --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 7 项：PASS 7`。
+运行器：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 7 项：PASS 7`。
 
 ## 4. 覆盖率记录（剔除前 / 剔除后两套数字 + 解释）
 
 ```bash
-cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=ON
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=ON
 cmake --build build-cov -j2 --target <6 个 variadic 测试目标>
 ctest --test-dir build-cov -L cxx14_module_variadic -j2
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module variadic --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadic --gate
 ```
 
 | 口径 | line | branch | 备注 |
@@ -130,7 +130,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module v
 
 ## 5. 先红后绿（mutation）证据
 
-> 工具：`src/tools/test_mutation_smoke.py --repo src --build-dir build --module variadic`；
+> 工具：`tools/test_mutation_smoke.py --repo . --build-dir build --module variadic`；
 > 自动备份/还原，`git status --porcelain src/include` 每条后 0 行；基线 6 个测试全绿。
 > 结果：**5 条全 KILLED**（4 条断言失败 + 1 条编译失败）。
 
@@ -186,6 +186,6 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module v
 - [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）
 - [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）
 - [x] mutation **5 条全 KILLED**（4 断言 + 1 编译级）
-- [x] `test_purity.py --repo src --module variadic --gate` PASS
-- [x] `test_scope_matrix.py --repo src --gate` 结构合规
+- [x] `test_purity.py --repo . --module variadic --gate` PASS
+- [x] `test_scope_matrix.py --repo . --gate` 结构合规
 - [x] 未改库实现；未 push/未动 main（分支 `feat/test-variadic`，基线 `feat/test-rewrite@702d1c4`）

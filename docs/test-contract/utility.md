@@ -5,10 +5,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `utility`（聚合头 `#include <cxx14/utility/utility.hpp>`） |
-| 公开头文件 | `src/include/cxx14/utility/utility.hpp`（196 行）、`src/include/cxx14/utility/index_sequence.hpp`（218 行），共 **2** 个公开头（无 `detail/` 子目录） |
+| 公开头文件 | `include/cxx14/utility/utility.hpp`（196 行）、`include/cxx14/utility/index_sequence.hpp`（218 行），共 **2** 个公开头（无 `detail/` 子目录） |
 | 实现归属说明 | `pair`/`make_pair`/比较运算的**定义**在容器支撑层 `detail/container/pair.hpp`（detail，不进覆盖率分母），但**公开入口**是 `<cxx14/utility/utility.hpp>`（本模块把 pair 提升为公开 `<utility>` 面）——测试只经公开入口，未见“pair 只能从 detail 拿”的缺陷。`move/forward/declval/swap/exchange` 的实现在 move/type_traits 模块，由本模块聚合头转出；utility 侧契约验证其可达性与可观察语义。 |
 | 标准依据 | [utility] 20.2（[utility.swap] / [utility.exchange] / [utility.forward] / [utility.move] / [utility.declval]）；[pairs] 20.3（[pair] / [pair.spec] / [pair.astuple]）；[intseq] 20.5；[tuple.helper]；[function.objects] rel_ops |
-| 测试目录 | `src/tests/unit/utility/`（7 个 gtest TU + 4 组 oracle）、`src/tests/negative/utility/`（11 个负向用例） |
+| 测试目录 | `tests/unit/utility/`（7 个 gtest TU + 4 组 oracle）、`tests/negative/utility/`（11 个负向用例） |
 | 负责任务 | task-51 / 分支 `feat/test-utility-2`（基于 `feat/test-rewrite` 基线 `01cf718`+tools `7ef9522`） |
 | 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS；purity/scope 门禁 PASS；负向 11/11 PASS（g++ 15.2 与 clang++ 22.1 双编译器）；mutation 证据 9 条（7 KILLED-by-assert + 2 KILLED-by-build） |
 
@@ -93,7 +93,7 @@
 | 10 | `rel_ops` D 类不提供 | `rel_ops_not_provided.cpp` | `has not been declared\|is not a member\|no member named` | 编译失败 |
 | 11 | 标量 swap 不在本库重载（登记 B 边界 K3） | `swap_scalar_boundary.cpp` | `no matching function\|no match for` | 编译失败 |
 
-命令：`python3 src/tools/run_negative_tests.py --repo src --cxx g++ --module utility`（11/11 PASS），`--cxx clang++`（11/11 PASS，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
+命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`（11/11 PASS），`--cxx clang++`（11/11 PASS，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
 
 ## 4. 覆盖率记录（公开接口口径，v1.1 结构化例外口径）
 
@@ -107,33 +107,33 @@
 **例外登记文件**：`docs/test-contract/utility.coverage-exceptions`（0 条有效行，注释说明本模块无结构性不可达行；工具输出「例外登记 0 条，已从分母剔除」）。
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov -j2
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_utility          # 7/7 PASSED
-python3 src/tools/coverage_report.py --build-dir build-cov --module utility --gate
+python3 tools/coverage_report.py --build-dir build-cov --module utility --gate
 # 结果：utility line 22/22 = 100%，branch 0/0；覆盖率门禁 PASS
 ```
 
 ## 5. 先红后绿（mutation）证据
 
-> 工具：`src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module utility`。
+> 工具：`tools/test_mutation_smoke.py --repo . --build-dir build-cov --module utility`。
 > 全部变异自动备份/还原；`git status --porcelain src/include` 在每次后为 0 行（手工注入项同样还原）。
 > 结果汇总：**7 条 KILLED-by-assertion（断言失败）+ 2 条 KILLED-by-build**；另有 1 条首轮 **SURVIVED**（M6），据此补测后杀死 —— 该过程本身是“测试有效性”的直接证据。
 
 | # | 契约点 | 注入位置 | 注入内容 | 结果 | 备注 |
 |---|---|---|---|---|---|
-| M1 | pair get<0>/get<1>（#17/#19） | `src/include/cxx14/utility/utility.hpp:115` | `replace: __pair.first → __pair.second`（`__pair_get<0>::__get` 体） | `MUTATION KILLED-BY-BUILD` | 混合元素类型实例化导致返回类型不匹配（弱于断言，已由 M2/M8 覆盖断言面） |
-| M2 | pair 非成员 swap（#14） | `src/include/cxx14/utility/utility.hpp:191` | `replace: __x.swap(__y) → __x.swap(__x)` | `MUTATION KILLED`（`UtilityPair.Swap` 等 2 个测试 FAIL） | 断言级 |
-| M3 | integer_sequence 长度（#32/#38） | `src/include/cxx14/utility/index_sequence.hpp:143` | `replace: ::std::size_t, _Num → ::std::size_t, 0`（tuple_size 基类） | `MUTATION KILLED`（3 个 large 测试 FAIL） | 断言级 |
-| M4 | seq_at 元素值（#37） | `src/include/cxx14/utility/index_sequence.hpp:210` | `replace: integral_constant_type::value → 0` | `MUTATION KILLED`（3 个测试 FAIL） | 断言级 |
-| M5 | integer_sequence::size 成员（#32，audit 存活点） | `src/include/cxx14/utility/index_sequence.hpp:162` | `replace: tuple_size<_TL>::value → 0` | `MUTATION KILLED`（`WrappedSequence16384` 等 FAIL） | 断言级 |
-| M6 | index_sequence_for 的 `__type`（#36，audit 存活点） | `src/include/cxx14/utility/index_sequence.hpp:200` | `replace: tuple_size<_TL>::value → 0`（仅 `__type` 行） | **首轮 SURVIVED → 补 `BothAliasNames` 用例后 KILLED-BY-BUILD** | 记录“存活→补测→杀死”闭环；`type` 行 M6' 同类 |
-| M7 | exchange 自交换保护（#24） | `src/include/cxx14/move/move.hpp:996` | `flip-comparison: != → ==` | `MUTATION KILLED`（`OracleMatchesStd`/`ValueSemantics` FAIL） | 实现属 move 模块，临时注入后还原；跨模块契约证据 |
-| M8 | pair 字典序比较（#20） | `src/include/cxx14/detail/container/pair.hpp:438` | `replace: __x.second < __y.second → __y.second < __x.second`（手工注入，工具禁 detail） | `MUTATION KILLED`（`OracleMatchesStd`/`Comparisons` FAIL） | 手工注入+`git checkout` 还原，`git status` 确认无残留 |
-| M9 | make_pair reference_wrapper 解包（#21，BUG-006） | `src/include/cxx14/detail/container/pair.hpp:216-219` | `replace: typedef _Tp &__type → typedef reference_wrapper<_Tp> __type`（手工注入） | `MUTATION KILLED`（`OracleMatchesStd` 类型探测断言 FAIL） | 手工注入+还原；证明类型契约测试有效（同类变异会被旧测试漏掉） |
+| M1 | pair get<0>/get<1>（#17/#19） | `include/cxx14/utility/utility.hpp:115` | `replace: __pair.first → __pair.second`（`__pair_get<0>::__get` 体） | `MUTATION KILLED-BY-BUILD` | 混合元素类型实例化导致返回类型不匹配（弱于断言，已由 M2/M8 覆盖断言面） |
+| M2 | pair 非成员 swap（#14） | `include/cxx14/utility/utility.hpp:191` | `replace: __x.swap(__y) → __x.swap(__x)` | `MUTATION KILLED`（`UtilityPair.Swap` 等 2 个测试 FAIL） | 断言级 |
+| M3 | integer_sequence 长度（#32/#38） | `include/cxx14/utility/index_sequence.hpp:143` | `replace: ::std::size_t, _Num → ::std::size_t, 0`（tuple_size 基类） | `MUTATION KILLED`（3 个 large 测试 FAIL） | 断言级 |
+| M4 | seq_at 元素值（#37） | `include/cxx14/utility/index_sequence.hpp:210` | `replace: integral_constant_type::value → 0` | `MUTATION KILLED`（3 个测试 FAIL） | 断言级 |
+| M5 | integer_sequence::size 成员（#32，audit 存活点） | `include/cxx14/utility/index_sequence.hpp:162` | `replace: tuple_size<_TL>::value → 0` | `MUTATION KILLED`（`WrappedSequence16384` 等 FAIL） | 断言级 |
+| M6 | index_sequence_for 的 `__type`（#36，audit 存活点） | `include/cxx14/utility/index_sequence.hpp:200` | `replace: tuple_size<_TL>::value → 0`（仅 `__type` 行） | **首轮 SURVIVED → 补 `BothAliasNames` 用例后 KILLED-BY-BUILD** | 记录“存活→补测→杀死”闭环；`type` 行 M6' 同类 |
+| M7 | exchange 自交换保护（#24） | `include/cxx14/move/move.hpp:996` | `flip-comparison: != → ==` | `MUTATION KILLED`（`OracleMatchesStd`/`ValueSemantics` FAIL） | 实现属 move 模块，临时注入后还原；跨模块契约证据 |
+| M8 | pair 字典序比较（#20） | `include/cxx14/detail/container/pair.hpp:438` | `replace: __x.second < __y.second → __y.second < __x.second`（手工注入，工具禁 detail） | `MUTATION KILLED`（`OracleMatchesStd`/`Comparisons` FAIL） | 手工注入+`git checkout` 还原，`git status` 确认无残留 |
+| M9 | make_pair reference_wrapper 解包（#21，BUG-006） | `include/cxx14/detail/container/pair.hpp:216-219` | `replace: typedef _Tp &__type → typedef reference_wrapper<_Tp> __type`（手工注入） | `MUTATION KILLED`（`OracleMatchesStd` 类型探测断言 FAIL） | 手工注入+还原；证明类型契约测试有效（同类变异会被旧测试漏掉） |
 
 命令行（节选，完整输出见 `probe/utility-test/mutation_evidence.txt`）：
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build-cov --module utility \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module utility \
   --file include/cxx14/utility/index_sequence.hpp --line 143 \
   --kind replace --old "::std::size_t, _Num" --new "::std::size_t, 0"
 # baseline PASS → MUTATION KILLED → restore OK

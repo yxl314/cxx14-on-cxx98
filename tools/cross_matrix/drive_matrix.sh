@@ -421,7 +421,7 @@ else
 mkdir -p "$MATRIX_WORK"
 echo "== 打包源码 -> $STAGE_TAR"
 tar czf "$STAGE_TAR" -C "$REPO" \
-    --exclude='src/third_party/gcc-6.4' \
+    --exclude='third_party/gcc-6.4' \
     src tools/cross_matrix/run_group.py || exit 1
 
 # ---------------------------------------------------------------------------

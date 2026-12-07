@@ -11,7 +11,7 @@
 
 ## §0 模块概述
 
-公开头（`src/include/cxx14/smart_ptr/`）：
+公开头（`include/cxx14/smart_ptr/`）：
 
 | 头文件 | 行数 | 内容 | 契约覆盖 |
 |---|---|---|---|
@@ -140,7 +140,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
 ---
 
-## §3 负向测试清单（`src/tests/negative/smart_ptr/`，20 例）
+## §3 负向测试清单（`tests/negative/smart_ptr/`，20 例）
 
 | # | 用例 | 拒绝的语义 | NEG-EXPECT（措辞无关） |
 |---|---|---|---|
@@ -174,10 +174,10 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 命令：
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2
 ctest --test-dir build-cov -L cxx14_module_smart_ptr
-python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module smart_ptr --gate
+python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_ptr --gate
 ```
 
 | 口径 | line | branch | 备注 |
@@ -208,7 +208,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module s
 
 ## §5 变异（先红后绿）证据（[test-spec §5.4]）
 
-机制：`src/tools/test_mutation_smoke.py`（基线全绿 → 注入语义改动 → 期望模块测试 FAIL →
+机制：`tools/test_mutation_smoke.py`（基线全绿 → 注入语义改动 → 期望模块测试 FAIL →
 自动还原并校验）。本轮 3 个注入点全部 **KILLED**：
 
 | # | 头文件:行 | 变异 | 结果 | 杀死测试（摘录） |
@@ -224,7 +224,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module s
 ## §6 完成检查清单
 
 - [x] 契约文件（本文件）：§0–§6 完整；A/B/C/D 分类与标准条款逐条对应
-- [x] 黑盒测试：`src/tests/unit/smart_ptr/` 21 个 TU / 110 条 TEST；只 include
+- [x] 黑盒测试：`tests/unit/smart_ptr/` 21 个 TU / 110 条 TEST；只 include
       `<cxx14/smart_ptr/smart_ptr.hpp>`（或伞头），无 detail 依赖
 - [x] 历史缺陷回归：SMARTPTR-001（`shared_ptr<T[]>` delete[] 析构计数 3）、
       SMARTPTR-002（MI 异型比较严格弱序，`common_type<_Tp1*,_Tp2*>`）、
@@ -239,7 +239,7 @@ python3 src/tools/coverage_report.py --repo src --build-dir build-cov --module s
 - [x] TSan：并发路径测试 0 data race（见报告）
 - [x] purity（147 TU 全库扫描）PASS；scope matrix（smart_ptr 21 TU 注册）PASS
 - [x] `ctest -L cxx14_module_smart_ptr`：21/21 全绿
-- [x] 未改动库代码（`src/include/**` 冻结，仅测试/契约/报告修改）
+- [x] 未改动库代码（`include/**` 冻结，仅测试/契约/报告修改）
 
 ---
 

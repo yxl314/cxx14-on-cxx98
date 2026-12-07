@@ -5,10 +5,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `chrono`（聚合头 `#include <cxx14/chrono/chrono.hpp>`；公开头共 2 个） |
-| 公开头文件 | `src/include/cxx14/chrono/chrono.hpp`（1379 行）、`src/include/cxx14/chrono/ratio.hpp`（761 行）；`detail/**` 为私有实现，不计入公开面 |
+| 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1379 行）、`include/cxx14/chrono/ratio.hpp`（761 行）；`detail/**` 为私有实现，不计入公开面 |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14差分-05-时间.md`（57 项：A43/B12/C2/D0）、`docs/cxx14模拟-05-时间.md`、`docs/cxx14兼容说明.md` §10 |
-| 测试目录 | `src/tests/unit/chrono/`（8 个 gtest TU + `oracle/` 双标准差分资产）、`src/tests/negative/chrono/`（9 条负向用例） |
+| 测试目录 | `tests/unit/chrono/`（8 个 gtest TU + `oracle/` 双标准差分资产）、`tests/negative/chrono/`（9 条负向用例） |
 | 负责任务 | task-57 / 分支 `feat/test-chrono`（基于 `feat/test-rewrite` `eafcdaa`；库含 `feat/bugfix-chrono` `01b02b0` 的 4 条历史修复 + `ebb4a1b` 平台收口；测试提交 `43d694c`） |
 | 完成状态 | **已完成（2026-12-03）**；契约 **56 条接口行（A 40 / B 6 / C 9 / D 1）**；12 个 gtest TU / **51 TEST**；oracle **124 项等值 ×1 组**；负向 **17 条**；覆盖率门禁 PASS（146/146 line、24/24 branch + 3 条例外）；mutation KILLED ×6；**6 机 11 配置**编译+运行全绿（§9）；测试提交 `43d694c` |
 
@@ -139,7 +139,7 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 
 ## 3. 测试与负向用例清单
 
-### 3.1 gtest TU（`src/tests/unit/chrono/`，全部黑盒：只 include `<cxx14/chrono/chrono.hpp>`）
+### 3.1 gtest TU（`tests/unit/chrono/`，全部黑盒：只 include `<cxx14/chrono/chrono.hpp>`）
 
 | TU | 覆盖契约簇 | 关键断言 |
 |---|---|---|
@@ -156,7 +156,7 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 | `headers_hygiene_test.cpp` | #41（无用户宏分支）+ 聚合头自足性 | 先 include 聚合头再 include gtest；`constexpr`/`noexcept` 无残留；ratio/duration/time_point/clock 公开面单头可用 |
 | `oracle_contract_test.cpp` | §2 组 1（跨契约） | 124 项 oracle 逐项名/值比对（表规模哨兵 ≥100）+ 4 个关键点显式双向核对 |
 
-### 3.2 负向用例（`src/tests/negative/chrono/`，必须编译失败 + NEG-EXPECT 措辞无关正则）
+### 3.2 负向用例（`tests/negative/chrono/`，必须编译失败 + NEG-EXPECT 措辞无关正则）
 
 | # | 契约点 | 文件 | NEG-EXPECT（措辞无关） |
 |---|---|---|---|
@@ -191,9 +191,9 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 
 ## 4. 覆盖率记录（公开接口口径）
 
-构建/采集：`cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON`（CMake 强制
+构建/采集：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`（CMake 强制
 `--coverage -O0 -g`）→ `ctest --test-dir build-cov -L cxx14_module_chrono` →
-`python3 src/tools/coverage_report.py --build-dir build-cov --module chrono --gate`。
+`python3 tools/coverage_report.py --build-dir build-cov --module chrono --gate`。
 后端：**lcov/geninfo 2.0-1**（`~/.local/lcov`，自动发现；非 gcov 降级路径）。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
@@ -229,8 +229,8 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 ctest --test-dir build-cov -L cxx14_module_chrono   # 12/12 PASS
 
 # 独立 -O0 链接（与 gtest 一起链接成可执行文件并运行）
-g++ -std=c++98 -O0 -g -I src/include -isystem src/third_party/googletest/include \
-    -I src/tests/unit/chrono/oracle src/tests/unit/chrono/odr_test.cpp \
+g++ -std=c++98 -O0 -g -I src/include -isystem third_party/googletest/include \
+    -I tests/unit/chrono/oracle tests/unit/chrono/odr_test.cpp \
     gtest-all.o gtest_main.o -o /tmp/odr_o0 && /tmp/odr_o0
 # 输出：4 tests PASS；ODR_O0_LINK PASS（六机矩阵 run.sh 内同一检查）
 ```
@@ -244,7 +244,7 @@ g++ -std=c++98 -O0 -g -I src/include -isystem src/third_party/googletest/include
 ### 5.2 mutation 证据（先红后绿）
 
 基线：`ctest --test-dir build -L cxx14_module_chrono` → 12/12 PASS。工具
-`src/tools/test_mutation_smoke.py`（自动备份/重构建/还原）；每条都 **KILLED**，
+`tools/test_mutation_smoke.py`（自动备份/重构建/还原）；每条都 **KILLED**，
 还原后 12/12 PASS（`git status` 干净）。
 
 | # | 契约簇 | 注入位置 | kind / old→new | 结果（KILLED 证据） |

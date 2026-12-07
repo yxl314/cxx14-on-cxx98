@@ -14,9 +14,9 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `<模块>`（聚合头 `#include <cxx14/<模块>/<模块>.hpp>`） |
-| 公开头文件 | `src/include/cxx14/<模块>/**`（排除 `detail/`；本模块公开头共 N 个） |
+| 公开头文件 | `include/cxx14/<模块>/**`（排除 `detail/`；本模块公开头共 N 个） |
 | 标准依据 | C++14 条款列表，如 `[meta.unary]`、`[utilities]`；cppreference 对应页面 |
-| 测试目录 | `src/tests/unit/<模块>/`、`src/tests/negative/<模块>/` |
+| 测试目录 | `tests/unit/<模块>/`、`tests/negative/<模块>/` |
 | 负责任务 | task-XX / 分支 `feat/test-<模块>` |
 | 完成状态 | `进行中 / 已完成（日期）`；覆盖率记录、门禁结果 |
 
@@ -59,9 +59,9 @@
 命令与结果（贴实际输出摘要）：
 
 ```bash
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov -j
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov -j
 ctest --test-dir build-cov -L cxx14_module_<模块>
-python3 src/tools/coverage_report.py --build-dir build-cov --module <模块> --gate
+python3 tools/coverage_report.py --build-dir build-cov --module <模块> --gate
 # 结果：覆盖率门禁 PASS（<模块> line 100% / branch 100%）
 ```
 
@@ -69,12 +69,12 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module <模块> --g
 
 | # | 契约点 | 注入位置（头文件:行） | 注入内容（kind/old→new） | 结果 | 备注 |
 |---|---|---|---|---|---|
-| 1 | `foo` 边界 | `src/include/cxx14/<模块>/...hpp:NNN` | `flip-comparison: >= → <` | `MUTATION KILLED`（哪个测试 FAIL） | 还原 OK |
+| 1 | `foo` 边界 | `include/cxx14/<模块>/...hpp:NNN` | `flip-comparison: >= → <` | `MUTATION KILLED`（哪个测试 FAIL） | 还原 OK |
 
 命令模板：
 
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build \
   --module <模块> --file include/cxx14/<模块>/...hpp --line NNN --kind flip-comparison
 ```
 

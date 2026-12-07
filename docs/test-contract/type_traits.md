@@ -5,10 +5,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `type_traits`（聚合头 `#include <cxx14/type_traits/type_traits.hpp>`） |
-| 公开头文件 | `src/include/cxx14/type_traits/type_traits.hpp`（1 个；`type_traits/detail/**`、`detail/platform/**` 为私有实现，不计入公开面） |
+| 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（1 个；`type_traits/detail/**`、`detail/platform/**` 为私有实现，不计入公开面） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14差分-01-类型萃取.md`（120 项矩阵）、`docs/cxx14模拟-01-类型萃取.md`（A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `src/tests/unit/type_traits/`（5 个 gtest TU + `oracle/` 双标准差分资产）、`src/tests/negative/type_traits/`（43 条负向用例） |
+| 测试目录 | `tests/unit/type_traits/`（5 个 gtest TU + `oracle/` 双标准差分资产）、`tests/negative/type_traits/`（43 条负向用例） |
 | 负责任务 | task-46 / 分支 `feat/test-type-traits`（库基线 `01cf718`，已同步 `feat/test-rewrite` 合并 `6105c43`：N1/N2 构建修复 + 工具 v1.2/v1.3） |
 | 完成状态 | 已完成（2026-12-03）；契约 123 行（A 53 / B 36 / C 28 / D 6）；gtest 5 TU / **396** 项 oracle 等值 + **4** 项已知差异 / **43** 负向；覆盖率门禁 PASS（§4）；mutation KILLED ×3（§5）；六机八配置全部编译+运行通过（g++15.2 / clang++22 / g++4.4.7 / g++9.1 / g++5.4 / Apple clang17 / MSVC19.51 / MinGW g++16.2），见 §9 |
 
@@ -28,7 +28,7 @@
 
 > 行号前缀 `A01..A53` / `B01..B36` / `C01..C28` / `D01..D06` 与类判定一一对应；
 > 每行「测试用例」列均可解析到现存测试（等值/oracle/负向），校验工具见
-> `src/tools/check_contract_refs.py`。type_traits 为纯编译期模块：
+> `tools/check_contract_refs.py`。type_traits 为纯编译期模块：
 > 异常保证=无、复杂度=O(1)（表内统一口径）。
 >
 > **¹ 语言范围（第三轮审计 F1，重要）**：A/B 行语义等价/近似的前提是「类型可由
@@ -213,9 +213,9 @@
 
 ## 3. 负向测试清单（43 条；C/D 类与 B 类禁止用法）
 
-> 运行：`python3 src/tools/run_negative_tests.py --repo src --module type_traits`
+> 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
 > 结果：**43/43 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则）。
-> 每类证据路径：`src/tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
+> 每类证据路径：`tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
 > 不含编译器标识/诊断排版 token（test_purity 检查）。
 
 | # | 契约点 | 用例文件（`tests/negative/type_traits/`） | NEG-EXPECT（措辞无关正则摘要） | 期望 |
@@ -240,8 +240,8 @@
 
 ## 4. 覆盖率记录（公开接口口径）
 
-**采集方式**：`cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON`；`ctest -L cxx14_module_type_traits`；
-`python3 src/tools/coverage_report.py --build-dir build-cov --module type_traits --gate`。
+**采集方式**：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`；`ctest -L cxx14_module_type_traits`；
+`python3 tools/coverage_report.py --build-dir build-cov --module type_traits --gate`。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
 |---|---|---|---|
@@ -262,10 +262,10 @@
 
 ## 5. 先红后绿（mutation）证据
 
-工具：`src/tools/test_mutation_smoke.py`（基线必须全绿 → 注入 → 必须测试 FAIL → 自动还原）。
+工具：`tools/test_mutation_smoke.py`（基线必须全绿 → 注入 → 必须测试 FAIL → 自动还原）。
 命令模板（`build` = `-DCMAKE_BUILD_TYPE=Debug` 构建目录）：
 
-| # | 契约点 | 注入位置（`src/include/cxx14/type_traits/type_traits.hpp:行`） | 注入内容 | 结果（KILLED） |
+| # | 契约点 | 注入位置（`include/cxx14/type_traits/type_traits.hpp:行`） | 注入内容 | 结果（KILLED） |
 |---|---|---|---|---|
 | 1 | `make_signed/make_unsigned<wchar_t>` 16/32 位宽度（BUG-TT-007 边界） | `:1550` | `flip-comparison`：`sizeof(wchar_t) >= sizeof(int)` → `<` | **KILLED**：`TypeTraitsTransform.MakeSignedUnsignedWchar` + `TypeTraitsOracle.AClassValuesMatchStd`（oracle `make_signed_wchar_width`）FAIL |
 | 2 | `is_signed` 语义（A 类判定） | `:1130` | `replace`：`struct is_signed_impl<int> : true_type` → `false_type` | **KILLED**：`unary_test`（IsSigned 矩阵）+ `transform_test` + orche FAIL（3 TU） |

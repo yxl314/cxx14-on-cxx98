@@ -46,7 +46,7 @@ rem                     (cxx14/detail/platform/os/win32/).
 rem   win32-emulation -^> test source itself does `#include ^<pthread.h^>` /
 rem                     `^<sys/time.h^>`; MSVC has no such headers, so the TU is
 rem                     compiled with the test-only POSIX shim in
-rem                     src/tests/msvc/ (see its README). A PASS here means only
+rem                     tests/msvc/ (see its README). A PASS here means only
 rem                     "behaves on the Win32 emulation shim"; it is reported
 rem                     separately and never counts as POSIX / public-matrix pass.
 rem
@@ -142,7 +142,7 @@ set /a N_RUN_PASS=0
 set /a N_RUN_FAIL=0
 set /a N_RUN_TIMEOUT=0
 rem per-layer counters: layer=native (the library's own Win32 backend) and
-rem layer=win32-emulation (test-only src/tests/msvc POSIX shim). Both layers are
+rem layer=win32-emulation (test-only tests/msvc POSIX shim). Both layers are
 rem really compiled/linked/run; only the reported evidence class differs, and a
 rem win32-emulation PASS is never counted as a POSIX/public-matrix pass.
 set /a N_NATIVE_TESTS=0
@@ -501,7 +501,7 @@ rem ===========================================================================
 >> "%OUT%\summary.txt" echo public_matrix_pass=%N_NATIVE_RUN_PASS%
 >> "%OUT%\summary.txt" echo public_matrix_scope=native-layer-only; win32-emulation single-listed and excluded
 >> "%OUT%\summary.txt" echo note=compile/link/run failures are recorded as results, never as passes; exit 0 only means this harness completed
->> "%OUT%\summary.txt" echo note_win32_emulation=win32-emulation uses the test-only src/tests/msvc POSIX shim (not an equivalent); its PASS is not POSIX/public-matrix evidence
+>> "%OUT%\summary.txt" echo note_win32_emulation=win32-emulation uses the test-only tests/msvc POSIX shim (not an equivalent); its PASS is not POSIX/public-matrix evidence
 echo [run_one] %ARCH% summary:
 type "%OUT%\summary.txt"
 exit /b 0

@@ -54,7 +54,7 @@ Windows MSVC 另测：`cl /std:c++14 /EHsc /Od|/O1|/O2|/O3`，x64/x86 全部编�
 | ubuntu26 | ✅ 实测：cmake 4.2.3 + Ninja + `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` 生成 `compile_commands.json` | ✅ 22.1.2 |
 | ubuntu22 | ✅ 实测 OK（cmake 3.22.1 + Ninja） | ❌ |
 | ubuntu16 | ❌ **repo 要求 CMake ≥3.16**；系统 cmake 3.5.1 实测报错 `CMake 3.16 or higher is required. You are running version 3.5.1`；无 alt/pip cmake | 有 clang-query 但无 compile_commands |
-| centos6 | ❌ 无 cmake（P7 口径用 `src/tools/el6_ci.py` / run_group.py 直编） | ❌ |
+| centos6 | ❌ 无 cmake（P7 口径用 `tools/el6_ci.py` / run_group.py 直编） | ❌ |
 | win11 | ✅ 预期可用：cmake 4.5.1 + ninja 1.13.2（需 `PATH=/ucrt64/bin:…`；预检的 configure 探测因 PATH 未加而未完成，按版本判定可用，task-26 需实测） | ❌ |
 | macos | ✅ 实测 OK（cmake 4.5.1 + Unix Makefiles；需 `/usr/local/bin/cmake`） | ❌ |
 | honor | ✅ 实测 OK（cmake 3.28.3 + Ninja） | ❌ |

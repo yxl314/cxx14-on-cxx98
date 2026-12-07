@@ -12,7 +12,7 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
 | 本文件范围 | 序列容器公开头 5 个：`array.hpp`、`vector.hpp`（含 `vector<bool>`）、`deque.hpp`、`list.hpp`、`forward_list.hpp` |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `src/tests/unit/container/sequence_*.cpp`（19 个 TU / 150 TEST）、`src/tests/unit/container/oracle/`（双标准差分）、`src/tests/negative/container/neg_sequence_*.cpp`（10 个负向用例） |
+| 测试目录 | `tests/unit/container/sequence_*.cpp`（19 个 TU / 150 TEST）、`tests/unit/container/oracle/`（双标准差分）、`tests/negative/container/neg_sequence_*.cpp`（10 个负向用例） |
 | 分差依据 | `docs/cxx14差分-02-STL.md` §2；`docs/cxx14模拟-02-STL.md` §2/§5/§6；`docs/cxx14兼容说明.md` §3/§6 |
 | 负责任务 | task-93 / 分支 `feat/test-container-seq` |
 | 完成状态 | 进行中：接口契约表/负向/oracle/复杂度/mutation 已交付；覆盖率见 §4（未达 100%，剩余行/分支已逐条列明原因与后续计划）。**v7.7.0 计数冻结：序列 TU 19 / TEST 150（集成树 HEAD 实测）；A-011 已修（序列容器 tag 移动赋值 allocator 分派，见 §1 #23 与 §6）** |
@@ -212,13 +212,13 @@
 | 9 | forward_list 无 push_back | `neg_sequence_forward_list_push_back.cpp` | `has no member named .push_back.|no member named .push_back.|no matching function` | 编译失败 |
 | 10 | const_iterator 不能反向退化为 iterator | `neg_sequence_cbegin_const_iterator.cpp` | `cannot convert|no viable conversion|no matching (function|constructor)|conversion from` | 编译失败 |
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module container`
+运行：`python3 tools/run_negative_tests.py --repo . --module container`
 实际结果：**10/10 PASS（全部编译失败且命中措辞无关正则）**。
 
 ## 4. 覆盖率记录（公开接口口径）
 
-> **覆盖率构建口径（-O0 强制）**：`cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release
-> -DCXX14_ENABLE_COVERAGE=ON`；`src/CMakeLists.txt`（c7a7d59）把所有构建类型旗标
+> **覆盖率构建口径（-O0 强制）**：`cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Release
+> -DCXX14_ENABLE_COVERAGE=ON`；`CMakeLists.txt`（c7a7d59）把所有构建类型旗标
 > 压平为 `-O0`，编译行实测 `-O0 -g --coverage -O0 -DNDEBUG --coverage -std=c++98`。
 > 覆盖率构建一旦带优化，内联会让 cleanup landing-pad 分支膨胀、行/分支归属偏移，
 > 产生大量假缺口（container 序列半区实测：Release -O3 下 branch 62.7%，纯 -O0 后
@@ -226,10 +226,10 @@
 > 按序号并集」归并，再剔除例外登记。
 
 ```bash
-rm -rf build-cov && cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+rm -rf build-cov && cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j2
 ctest --test-dir build-cov -R "sequence_|oracle_smoke"
-python3 src/tools/coverage_report.py --build-dir build-cov --module container --gate \
+python3 tools/coverage_report.py --build-dir build-cov --module container --gate \
   --exceptions docs/test-contract/container-sequences.coverage-exceptions
 ```
 
@@ -302,15 +302,15 @@ vector.hpp:3973 {0:T,1:F}→[1]       vector.hpp:4021 {0,2..6:T,1:F}→[1]
 命令模板（在 Debug 构建上，先全绿基线，再注入、重跑、强制还原）：
 
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build \
   --module container --file include/cxx14/container/<头>.hpp --line N --kind ...
 ```
 
 | # | 契约点 | 注入位置 | 注入内容 | 结果 | 备注 |
 |---|---|---|---|---|---|
-| 1 | `vector::push_back/emplace_back` 容量分支（快路径 vs 扩容） | `src/include/cxx14/container/vector.hpp:995` | `flip-comparison: != → ==` | **MUTATION KILLED**（`SequenceEdgeBranches.vector_empty_paths` 失败） | baseline 14/14 绿；restore OK |
-| 2 | `deque::push_back` 分块边界快路径 | `src/include/cxx14/container/deque.hpp:798` | `flip-comparison: == → !=` | **MUTATION KILLED**（5/14 测试失败） | baseline 14/14 绿；restore OK |
-| 3 | `list::merge` 归并循环条件 | `src/include/cxx14/container/list.hpp:2219` | `flip-comparison: && → ||` | **MUTATION KILLED**（`SequenceList`/`SequenceListExtra` 失败） | baseline 14/14 绿；restore OK |
+| 1 | `vector::push_back/emplace_back` 容量分支（快路径 vs 扩容） | `include/cxx14/container/vector.hpp:995` | `flip-comparison: != → ==` | **MUTATION KILLED**（`SequenceEdgeBranches.vector_empty_paths` 失败） | baseline 14/14 绿；restore OK |
+| 2 | `deque::push_back` 分块边界快路径 | `include/cxx14/container/deque.hpp:798` | `flip-comparison: == → !=` | **MUTATION KILLED**（5/14 测试失败） | baseline 14/14 绿；restore OK |
+| 3 | `list::merge` 归并循环条件 | `include/cxx14/container/list.hpp:2219` | `flip-comparison: && → ||` | **MUTATION KILLED**（`SequenceList`/`SequenceListExtra` 失败） | baseline 14/14 绿；restore OK |
 
 三条注入全部 **KILLED**（先全绿基线 → 注入 → 测试必须失败 → 自动还原并校验成功）；
 完整输出见 `reports/test-rewrite-container-sequences.md` §5。

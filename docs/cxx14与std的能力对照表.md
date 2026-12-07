@@ -607,4 +607,4 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 | Linux R3 矩阵（PART C） | `honor-all/MATRIX-LINUX-REPORT.md` |
 | win11 矩阵（R1/R2 完整 + R3 部分） | `honor-all/MATRIX-WIN11-REPORT.md` |
 | 平台矩阵与 P1–P8 落表 | `on_cxx98/docs/平台能力矩阵.md` |
-| 产品/测试源码（模块实现） | `on_cxx98/src/include/cxx14/<模块>/`、`on_cxx98/src/tests/` |
+| 产品/测试源码（模块实现） | `on_cxx98/include/cxx14/<模块>/`、`on_cxx98/tests/` |

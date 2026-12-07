@@ -1,7 +1,7 @@
 #!/bin/bash
 # ===========================================================================
 # probe_stdref36.sh —— 逐条编译 36 个 oracle 参考侧资产（*.cpp 在
-#   src/tests/unit/<模块>/oracle/ 下），用于验证某编译器/某位宽是否具备
+#   tests/unit/<模块>/oracle/ 下），用于验证某编译器/某位宽是否具备
 #   「C++14 参考侧」能力；可选再做「链接 + 真运行」抽样。
 #
 # 用法:
@@ -24,7 +24,7 @@ shift 3
 OUT="${OUT:-/tmp/probe_stdref36}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 ok=0; fail=0
-for f in "$TREE"/src/tests/unit/*/oracle/*_stdref.cpp; do
+for f in "$TREE"/tests/unit/*/oracle/*_stdref.cpp; do
   [ -f "$f" ] || continue
   mod=$(basename "$(dirname "$(dirname "$f")")")
   rel="${mod}_$(basename "$f" .cpp)"

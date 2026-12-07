@@ -15,7 +15,7 @@ was compiled and keeps the evidence classes apart):
                      test runs its own Win32 backend. This is the only layer that
                      can count toward the MSVC public-module matrix numbers.
     win32-emulation  test source includes <pthread.h>/<sys/time.h>/<unistd.h>, so
-                     MSVC compiles it against src/tests/msvc/ (a deliberately
+                     MSVC compiles it against tests/msvc/ (a deliberately
                      minimal Win32 emulation, NOT a POSIX equivalent). A PASS here
                      is NOT POSIX/public-matrix evidence and is reported in its own
                      counters/file; it is never folded into public_matrix_pass.
@@ -326,7 +326,7 @@ def main() -> int:
     run_by_key: dict[tuple, dict] = {(r["arch"], r["test"]): r for r in merged_run}
     emu_lines: list[str] = []
     emu_lines.append("# win32-emulation: MSVC tests compiled against the test-only POSIX shim")
-    emu_lines.append("# (src/tests/msvc). NOT POSIX/public-matrix evidence. A PASS here is")
+    emu_lines.append("# (tests/msvc). NOT POSIX/public-matrix evidence. A PASS here is")
     emu_lines.append("# reported separately and never folded into public_matrix_pass.")
     emu_lines.append("# layer=" + EMULATION)
     emu_lines.append("arch|test|build_status|compile_rc|run_status|run_rc")
@@ -546,7 +546,7 @@ def main() -> int:
         f"(native layer only; win32-emulation excluded and never counted as POSIX/public pass)"
     )
     summary.append(
-        "evidence_scope=win32-emulation 是 src/tests/msvc 测试专用 POSIX 兼容层上的行为，"
+        "evidence_scope=win32-emulation 是 tests/msvc 测试专用 POSIX 兼容层上的行为，"
         "非 POSIX 等价实现；不得作为 POSIX/公开矩阵通过证据"
     )
     summary.append(f"error_lines={len(error_lines)} fatal_errors={fatal_count} warnings={warning_count}")

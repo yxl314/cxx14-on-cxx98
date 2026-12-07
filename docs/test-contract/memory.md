@@ -11,31 +11,31 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `memory`（聚合头 `#include <cxx14/memory/memory.hpp>`） |
-| 公开头文件 | `src/include/cxx14/memory/` 共 **2** 个：`memory.hpp`（110 行，v7.7.1 后新增 [util.dynamic.safety] 的 using 转发段）、`allocator.hpp`（80 行）；**均为纯 include/注释/using 转发（0 可执行语句）**，实现实体在 `detail/memory/**`（含第四轮新增 `detail/memory/pointer_safety.hpp`）与 `detail/container/{allocator,memory}.hpp`（按 §5 口径排除出公开分母，实现层覆盖数字见 §4） |
+| 公开头文件 | `include/cxx14/memory/` 共 **2** 个：`memory.hpp`（110 行，v7.7.1 后新增 [util.dynamic.safety] 的 using 转发段）、`allocator.hpp`（80 行）；**均为纯 include/注释/using 转发（0 可执行语句）**，实现实体在 `detail/memory/**`（含第四轮新增 `detail/memory/pointer_safety.hpp`）与 `detail/container/{allocator,memory}.hpp`（按 §5 口径排除出公开分母，实现层覆盖数字见 §4） |
 | 标准依据 | `[allocator.requirements]` 17.6.3.5（Table 28 + Note A）；`[allocator.traits]` 20.6.8（types/members）；`[default.allocator]` 20.6.9；`[pointer.traits]` 20.6.3；`[specialized.addressof]` 20.6.5；`[ptr.align]` 20.6.6；`[allocator.uses]` 20.6.7（trait/tag）；`[uninitialized.copy]/.fill` 20.6.12/20.6.13；`[expr.new]`（new_allocator 分配失败 bad_alloc） |
-| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `src/third_party/gcc-6.4/`） |
-| 测试目录 | `src/tests/unit/memory/`（**11** 个 gtest TU / **71** 个 gtest 用例 + **2** 组 oracle 共 **79** 条差分用例；第四轮新增 `pointer_safety_test.cpp` 5 用例）、`src/tests/negative/memory/`（**13** 条） |
+| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `third_party/gcc-6.4/`） |
+| 测试目录 | `tests/unit/memory/`（**11** 个 gtest TU / **71** 个 gtest 用例 + **2** 组 oracle 共 **79** 条差分用例；第四轮新增 `pointer_safety_test.cpp` 5 用例）、`tests/negative/memory/`（**13** 条） |
 | 负责任务 | task-52 / 分支 `feat/test-memory`（独立副本 worktree；沙箱只读，交付 patch 由 lead 落盘） |
 | 完成状态 | **已完成（2026-12-03；2026-12-04 第四轮增量修复）**：`ctest -L cxx14_module_memory` 11/11 PASS；负向 13/13 PASS；purity/scope/include 门禁 PASS；覆盖率门禁 PASS（公开口径：聚合头 0 可执行行真空 100%，工具 v1.2 已登记；v7.7.1 后新增 `pointer_safety.hpp` 仍按“实现实体在 detail/**”口径排除出公开分母）；mutation 证据见 §5。**第四轮 A 类修复**：A-R4-MEMORY-001（P2，[util.dynamic.safety] 6 个公开名字缺失）已补齐——契约表新增 #45、新增证据 TU `pointer_safety_test.cpp`（5 用例）、红→绿探针与门禁证据见 `reports/r4-fix-memory.md` |
 
 构建/验证命令（本模块局部优先，不跑全量）：
 
 ```bash
-cmake -S src -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j2
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j2
 ctest --test-dir build -L cxx14_module_memory
-python3 src/tools/test_purity.py --repo src
-python3 src/tools/test_scope_matrix.py --repo src --gate
-python3 src/tools/check_test_includes.py --repo src
-python3 src/tools/run_negative_tests.py --repo src --module memory
-cmake -S src -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+python3 tools/test_purity.py --repo .
+python3 tools/test_scope_matrix.py --repo . --gate
+python3 tools/check_test_includes.py --repo .
+python3 tools/run_negative_tests.py --repo . --module memory
+cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov -j2 && ctest --test-dir build-cov -L cxx14_module_memory
-python3 src/tools/coverage_report.py --build-dir build-cov --module memory --gate
+python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 ```
 
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界已写并测）；C = C++98 不可诚实模拟（显式不提供，负向证明）；D = 标准已废弃/移除或更晚版本接口（不提供，负向证明）。
-> 「测试用例」列文件均在 `src/tests/unit/memory/`（负向在 `src/tests/negative/memory/`）。
+> 「测试用例」列文件均在 `tests/unit/memory/`（负向在 `tests/negative/memory/`）。
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -106,9 +106,9 @@ python3 src/tools/coverage_report.py --build-dir build-cov --module memory --gat
 
 ## 3. 负向测试清单（13 条）
 
-运行：`python3 src/tools/run_negative_tests.py --repo src --module memory` → `总计 13 项：PASS 13`。
+运行：`python3 tools/run_negative_tests.py --repo . --module memory` → `总计 13 项：PASS 13`。
 
-| # | 契约点 | 用例文件（`src/tests/negative/memory/`） | NEG-EXPECT（措辞无关正则） | 期望 |
+| # | 契约点 | 用例文件（`tests/negative/memory/`） | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
 | 1 | `allocator_traits::rebind_alloc` 不提供（C） | `neg_allocator_traits_rebind_alloc_not_provided.cpp` | `does not name a (template )?type|is not a member|...` | 编译失败 |
 | 2 | C++17 `destroy_at` 不提供（D） | `neg_destroy_at_not_provided.cpp` | `is not a member|has not been declared|no member named|no matching` | 编译失败 |
@@ -143,7 +143,7 @@ memory 公开头 `memory/memory.hpp`（110 行，v7.7.1 后含 [util.dynamic.saf
 实际输出（工具 v1.2，`module-zero-executable-lines` 路径 bug 修复后）：
 
 ```text
-$ python3 src/tools/coverage_report.py --build-dir build-cov --module memory --gate
+$ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
   例外登记：.../docs/test-contract/memory.coverage-exceptions（0 条，已从分母剔除）
   memory           0.0%        0/0       0.0%        0/0  <- 聚合头（0 可执行行，已登记；测试已交付）
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%；聚合头模块（0 可执行行，已登记）：memory
@@ -177,12 +177,12 @@ memory 公开头只有 using 转发、无行为代码，因此工具注入点只
 
 | # | 契约点 | 注入位置 | 注入内容（kind/old→new） | 结果 | 备注 |
 |---|---|---|---|---|---|
-| M-T1 | `cxx14::memory::allocator_traits` 命名空间别名可达 | `src/include/cxx14/memory/allocator.hpp:53` | replace `using detail::memory::allocator_traits;` → `using ::cxx14::container::allocator_traits;` | `MUTATION KILLED-BY-BUILD`（多个测试 TU 编译失败：子集 traits 缺回退成员） | 证明测试确实经该公开别名使用完整 traits |
-| M-T2 | `cxx14::memory::uses_allocator` 命名空间别名可达 | `src/include/cxx14/memory/allocator.hpp:56` | replace `using detail::memory::uses_allocator;` → `using detail::memory::allocator_arg;` | `MUTATION KILLED-BY-BUILD` | 证明 `MemoryNamespaceAliases` 等多条用例依赖该公开别名 |
+| M-T1 | `cxx14::memory::allocator_traits` 命名空间别名可达 | `include/cxx14/memory/allocator.hpp:53` | replace `using detail::memory::allocator_traits;` → `using ::cxx14::container::allocator_traits;` | `MUTATION KILLED-BY-BUILD`（多个测试 TU 编译失败：子集 traits 缺回退成员） | 证明测试确实经该公开别名使用完整 traits |
+| M-T2 | `cxx14::memory::uses_allocator` 命名空间别名可达 | `include/cxx14/memory/allocator.hpp:56` | replace `using detail::memory::uses_allocator;` → `using detail::memory::allocator_arg;` | `MUTATION KILLED-BY-BUILD` | 证明 `MemoryNamespaceAliases` 等多条用例依赖该公开别名 |
 
 命令模板：
 ```bash
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build --module memory \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory \
   --file include/cxx14/memory/allocator.hpp --line 53 \
   --kind replace --old 'using detail::memory::allocator_traits;' \
   --new 'using ::cxx14::container::allocator_traits;'
@@ -212,8 +212,8 @@ python3 src/tools/test_mutation_smoke.py --repo src --build-dir build --module m
 
 | 平台 | 命令 | 结果 |
 |---|---|---|
-| x86-64（g++ 15.2，C++98） | `cmake -S src -B build && cmake --build build -j2 && ctest --test-dir build -L cxx14_module_memory` | **10/10 PASS**（66 gtest 用例） |
-| `-m32`（g++ 15.2，C++98，i386） | `cmake -S src -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <memory 目标> && ctest --test-dir build-32 -L cxx14_module_memory` | **10/10 PASS**（含 over-aligned 分配、allocator_traits 回退、oracle 双标准差分） |
+| x86-64（g++ 15.2，C++98） | `cmake -S . -B build && cmake --build build -j2 && ctest --test-dir build -L cxx14_module_memory` | **10/10 PASS**（66 gtest 用例） |
+| `-m32`（g++ 15.2，C++98，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <memory 目标> && ctest --test-dir build-32 -L cxx14_module_memory` | **10/10 PASS**（含 over-aligned 分配、allocator_traits 回退、oracle 双标准差分） |
 | oracle 参考侧（C++14 std） | 两组 stdref 由 CMake 自动以 C++14 编译成 STATIC 库 | 两组均逐项一致 |
 
 > `-m32` 首轮暴露过 oracle 用例的**地址依赖缺陷**（align 探针缓冲用 `union {double;char[]}`

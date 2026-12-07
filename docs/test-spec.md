@@ -28,7 +28,7 @@
 
 **判据来源**：C++14 标准条款（`[meta]`、`[utilities]`、`[containers]`、`[thread]` …）
 + cppreference 的 C++14 页面 + GCC 6.4 libstdc++ 的**公开头**。**不看实现代码**
-（`src/include/cxx14/` 的实现细节只用于定位缺陷，不用于推测试期望）。
+（`include/cxx14/` 的实现细节只用于定位缺陷，不用于推测试期望）。
 
 **禁止**照抄实现逻辑写测试（同义反复）、`static_cast` 绕开类型缺陷、
 测试私有成员/私有布局、依赖未文档化的实现巧合。
@@ -36,7 +36,7 @@
 ## 2. 目录与命名约定（GLOB 自动注册，模块任务永不改 CMakeLists）
 
 ```
-src/tests/unit/<模块>/                     # 17 个模块 + 伞头目录 cxx14（18 个公开映射）
+tests/unit/<模块>/                     # 17 个模块 + 伞头目录 cxx14（18 个公开映射）
 ├── <name>_test.cpp                        # gtest TU，-std=c++98 编译，自动注册为
 │                                          #   cxx14_test_unit_<模块>_<name>_test
 │                                          #   LABELS: cxx14_public;cxx14_module_<模块>
@@ -45,12 +45,12 @@ src/tests/unit/<模块>/                     # 17 个模块 + 伞头目录 cxx14
     │                                      #   （<name> 必须与 <name>_test.cpp 配对）
     ├── *.hpp / *.inc                      # 共享用例表/声明（纯 C++98 语法）
     └── README.md                          # 可选说明
-src/tests/negative/<模块>/*.cpp            # 必须编译失败的负向用例（NEG-EXPECT/NEG-LINE）
-src/tests/negative/<模块>/*.txt            # 期望文件/说明（不参与编译）
+tests/negative/<模块>/*.cpp            # 必须编译失败的负向用例（NEG-EXPECT/NEG-LINE）
+tests/negative/<模块>/*.txt            # 期望文件/说明（不参与编译）
 ```
 
 - CMake 用 `file(GLOB tests/unit/<模块>/*_test.cpp)` 自动注册：往目录丢文件后
-  重新 `cmake` 即可，**不需要也不允许**改 `src/CMakeLists.txt`（18 路并行零冲突）。
+  重新 `cmake` 即可，**不需要也不允许**改 `CMakeLists.txt`（18 路并行零冲突）。
 - 顶层只允许 `*_test.cpp` 与 `oracle/`；其它文件视为「未登记资产」→
   `test_scope_matrix.py --gate` FAIL。辅助资产一律放 `oracle/`（路径白名单，
   自动登记，不需要清单）。
@@ -86,9 +86,9 @@ ctest --test-dir build -L cxx14_coverage          # 覆盖率门禁（需 CXX14_
 ```
 
 **最小可复制示例**（Phase 0 骨架自带、可运行）：
-`src/tests/unit/cxx14/oracle_smoke_test.cpp` +
-`src/tests/unit/cxx14/oracle/oracle_smoke_stdref.cpp` +
-`src/tests/unit/cxx14/oracle/oracle_smoke_cases.hpp`。
+`tests/unit/cxx14/oracle_smoke_test.cpp` +
+`tests/unit/cxx14/oracle/oracle_smoke_stdref.cpp` +
+`tests/unit/cxx14/oracle/oracle_smoke_cases.hpp`。
 直接复制到 `tests/unit/<模块>/`、改前缀/用例即可；CMake 自动识别
 `<name>_test.cpp ↔ oracle/<name>_stdref.cpp` 配对，把参考侧用 C++14 编成
 STATIC 库并链接。
@@ -108,8 +108,8 @@ STATIC 库并链接。
 
 ## 4. 负向测试规范（C/D 类接口的“显式不提供”证明）
 
-- 位置：`src/tests/negative/<模块>/*.cpp`（recursive glob，由
-  `src/tools/run_negative_tests.py` 驱动；`--module` 可单模块跑）。
+- 位置：`tests/negative/<模块>/*.cpp`（recursive glob，由
+  `tools/run_negative_tests.py` 驱动；`--module` 可单模块跑）。
 - 每个 TU 必须编译失败，且自带**恰一条**：
 
 ```cpp fragment
@@ -138,7 +138,7 @@ STATIC 库并链接。
 
 ## 5. 覆盖率验收（公开接口 line 100% + branch 100%）
 
-「公开接口」= `src/include/cxx14/<模块>/**.hpp`，**排除路径中任意 `detail/`**
+「公开接口」= `include/cxx14/<模块>/**.hpp`，**排除路径中任意 `detail/`**
 （私有实现）；伞头 `cxx14/cxx14.hpp` 与 `version.hpp` 不计入任何模块分母
 （伞头契约由 `cxx14` 模块用导出自足/宏哨兵测试负责）。
 
@@ -168,14 +168,14 @@ STATIC 库并链接。
 #    导致 cleanup landing-pad/EH 边膨胀、行/分支归属偏移（container 序列半区
 #    branch 62.7% vs 纯 -O0 91.0%）；**历史 -O3 数字与据此登记的例外全部作废**，
 #    以 `reports/coverage-rebaseline-unified.md` 的 -O0 权威数字为准。
-cmake -S src -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_COVERAGE=ON
 cmake --build build-cov -j
 # 2) 跑测试产 .gcda（先公开矩阵，模块任务可只跑自己模块）
 ctest --test-dir build-cov -L cxx14_public
 # 3) 全库门禁 / 单模块自查（模块任务日常用后者，不必跑全库）
 ctest --test-dir build-cov -L cxx14_coverage        # = coverage_report.py --gate
-python3 src/tools/coverage_report.py --build-dir build-cov --module error --gate
-python3 src/tools/coverage_report.py --build-dir build-cov --format json
+python3 tools/coverage_report.py --build-dir build-cov --module error --gate
+python3 tools/coverage_report.py --build-dir build-cov --format json
 ```
 
 输出示例（`--module concurrency --gate`，失败时）：
@@ -215,7 +215,7 @@ branch 100% 在 GCC + gcov 下有**三类结构性不可达**，它们不是"测
 
   ```
   # 语法：<相对 include 根的路径>:<行号>   [原因]
-  # '#' 开头为注释；路径可写 src/include/ 前缀，会自动归一
+  # '#' 开头为注释；路径可写 include/ 前缀，会自动归一
   cxx14/error/system_error.hpp:478   gcov cleanup landing-pad（返回 string 的清理分支）
   cxx14/error/exception.hpp:210      防御性 abort（impl 必抛）
   ```
@@ -311,16 +311,16 @@ block1={0,2,4,5}，剩余 41 条此类）。v1.4 改为：
    补契约测试。
 5. 还原头文件（`git status` 确认无残留改动），重跑确认恢复全绿。
 
-**可自动化机制** `src/tools/test_mutation_smoke.py`（Phase 0 交付的 1 个可跑示例）：
+**可自动化机制** `tools/test_mutation_smoke.py`（Phase 0 交付的 1 个可跑示例）：
 
 ```bash
-cmake -S src -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j
 # 示例：把 make_signed<wchar_t> 的宽度比较翻掉，oracle 差分应立刻红
-python3 src/tools/test_mutation_smoke.py --repo src --build-dir build \
+python3 tools/test_mutation_smoke.py --repo . --build-dir build \
     --module cxx14 \
     --file include/cxx14/type_traits/type_traits.hpp \
     --line "$(grep -n 'sizeof(wchar_t) >= sizeof(int)' \
-              src/include/cxx14/type_traits/type_traits.hpp | head -1 | cut -d: -f1)" \
+              include/cxx14/type_traits/type_traits.hpp | head -1 | cut -d: -f1)" \
     --kind flip-comparison
 # 期望：baseline PASS → MUTATION KILLED（测试失败）→ restore OK
 ```
@@ -364,9 +364,9 @@ CMake 开关：`-DCXX14_ENABLE_COVERAGE=ON`（覆盖率构建+门禁）、
 
 ## 9. 模块任务开工清单（18 个，按此顺序做）
 
-1. `git switch` 到模块工作分支（基于最新集成）；**不要改 `src/include/cxx14/**`**
+1. `git switch` 到模块工作分支（基于最新集成）；**不要改 `include/cxx14/**`**
    （只写测试；发现实现缺陷按流程报缺陷任务）。
-2. 建 `src/tests/unit/<模块>/`；先写 1 个最小 `*_test.cpp`（include 模块聚合头 +
+2. 建 `tests/unit/<模块>/`；先写 1 个最小 `*_test.cpp`（include 模块聚合头 +
    1 条 `EXPECT_*`，先验证 GLOB 自动注册/构建/ctest 跑通）。
 3. 从 `docs/test-contract/_TEMPLATE.md` 复制出 `docs/test-contract/<模块>.md`，
    按公开头逐个接口列契约（A/B/C/D 分类 + 边界 + 异常保证 + 复杂度）。
