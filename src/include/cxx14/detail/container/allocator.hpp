@@ -250,6 +250,22 @@ namespace __gnu_cxx
       construct(pointer __p, const _Tp& __val)
       { ::new((void *)__p) _Tp(__val); }
 
+      // cxx14 适配（C++14 std::allocator 语义；BUG-R2-SP-001，非 GCC 原文）：
+      // GCC 6.4 的 C++98 分支只有上面的 1 元 `construct(pointer, const _Tp&)`。
+      // allocator_traits 的 1 元钩子探测会认为它可用，于是
+      // `make_shared<T>(x)`（x 可隐式转 T）走 "先物化临时 T 再拷贝"：
+      // 对持有裸资源且隐式浅拷贝的类型，临时对象析构释放资源后控制块内
+      // 副本悬空 → heap-use-after-free / double-free（C++14 std::allocator
+      // 的 construct 是就地构造，0 次拷贝）。这里补一个 1 元模板重载，
+      // 实参按自身类型直接构造 _Up —— 重载决议下它比"int→T 再绑定
+      // const T&"更优，扩展实参不再生成临时对象；传 T/const T& 时仍由
+      // 上面的非模板重载胜出（保持逐字语义）。2 元及以上不走本钩子
+      // （探测失败后由 variadic::construct 就地构造），无需另加重载。
+      template<typename _Up, typename _A1>
+	void
+	construct(_Up* __p, const _A1& __a1)
+	{ ::new((void *)__p) _Up(__a1); }
+
       void
       destroy(pointer __p) { __p->~_Tp(); }
     };

@@ -490,7 +490,7 @@ __uninitialized_move_a(_InputIterator __first, _InputIterator __last,
     }
   catch (...)
     {
-      _Destroy(__result, __cur, __alloc);
+      __deque_detail::_Destroy(__result, __cur, __alloc);
       throw;
     }
 }
@@ -509,7 +509,7 @@ __uninitialized_fill_a(_ForwardIterator __first, _ForwardIterator __last,
     }
   catch (...)
     {
-      _Destroy(__first, __cur, __alloc);
+      __deque_detail::_Destroy(__first, __cur, __alloc);
       throw;
     }
 }
@@ -532,7 +532,7 @@ __uninitialized_default_a(_ForwardIterator __first, _ForwardIterator __last,
     }
   catch (...)
     {
-      _Destroy(__first, __cur, __alloc);
+      __deque_detail::_Destroy(__first, __cur, __alloc);
       throw;
     }
 }
@@ -563,15 +563,15 @@ __uninitialized_move_fill(_InputIterator __first1, _InputIterator __last1,
   // 先移动构造 [first1,last1) -> [first2,...)，再填充 [cur,last2)；填充抛出时
   // 必须销毁本 helper 已构造的元素。A-CONTAINER-W2-003：移植时丢失该清理，
   // deque::insert(pos,count,value) 异常回滚泄漏已构造元素（P1）。
-  _ForwardIterator __cur = __uninitialized_move_a(__first1, __last1,
+  _ForwardIterator __cur = __deque_detail::__uninitialized_move_a(__first1, __last1,
                                                   __first2, __alloc);
   try
     {
-      __uninitialized_fill_a(__cur, __last2, __x, __alloc);
+      __deque_detail::__uninitialized_fill_a(__cur, __last2, __x, __alloc);
     }
   catch (...)
     {
-      _Destroy(__first2, __cur, __alloc);
+      __deque_detail::_Destroy(__first2, __cur, __alloc);
       throw;
     }
 }
@@ -586,14 +586,14 @@ __uninitialized_fill_move(_ForwardIterator __first, _ForwardIterator __last,
   // GCC 6.4 bits/stl_uninitialized.h:437（__uninitialized_fill_move）：
   // 先填充 [first,last)，再移动构造 [first2,last2) -> [last,...)；移动抛出时
   // 销毁已填充元素（A-CONTAINER-W2-003 同批补齐）。
-  __uninitialized_fill_a(__first, __last, __x, __alloc);
+  __deque_detail::__uninitialized_fill_a(__first, __last, __x, __alloc);
   try
     {
-      __uninitialized_move_a(__first2, __last2, __last, __alloc);
+      __deque_detail::__uninitialized_move_a(__first2, __last2, __last, __alloc);
     }
   catch (...)
     {
-      _Destroy(__first, __last, __alloc);
+      __deque_detail::_Destroy(__first, __last, __alloc);
       throw;
     }
 }
@@ -605,7 +605,7 @@ __uninitialized_move_copy(_InputIterator1 __first1, _InputIterator1 __last1,
                           _InputIterator2 __first2, _InputIterator2 __last2,
                           _ForwardIterator __result, _Alloc& __alloc)
 {
-  _ForwardIterator __cur = __uninitialized_move_a(__first1, __last1,
+  _ForwardIterator __cur = __deque_detail::__uninitialized_move_a(__first1, __last1,
                                                   __result, __alloc);
   try
     {
@@ -614,7 +614,7 @@ __uninitialized_move_copy(_InputIterator1 __first1, _InputIterator1 __last1,
     }
   catch (...)
     {
-      _Destroy(__result, __cur, __alloc);
+      __deque_detail::_Destroy(__result, __cur, __alloc);
       throw;
     }
 }
@@ -631,11 +631,11 @@ __uninitialized_copy_move(_InputIterator1 __first1, _InputIterator1 __last1,
     {
       __cur = cxx14::detail::container::__uninitialized_copy_a(__first1, __last1,
                                                                __cur, __alloc);
-      return __uninitialized_move_a(__first2, __last2, __cur, __alloc);
+      return __deque_detail::__uninitialized_move_a(__first2, __last2, __cur, __alloc);
     }
   catch (...)
     {
-      _Destroy(__result, __cur, __alloc);
+      __deque_detail::_Destroy(__result, __cur, __alloc);
       throw;
     }
 }
