@@ -377,21 +377,52 @@ struct tuple_move_marker
 /* 单元素交换：GCC _M_swap 用 `using std::swap; swap(...)`。C++98 的 std::swap
    只有拷贝三交换、不支持不可拷贝元素，而本库对“有 tag 移动入口”的类型提供了
    等价于 C++11 move 的 tag 三交换。故按元素能力分派：
-     * 有 tag 移动构造（本库可移动类型，含 unique_ptr）-> move_detail::swap_one
+     * 有成员 swap（如本库 tuple 自身：嵌套 tuple 必须走逐元素 member swap，
+       否则 tag 三交换会把引用元素写穿导致丢值）-> a.swap(b)；
+     * 有 tag 移动构造且无成员 swap（本库可移动类型，含 unique_ptr）-> move_detail::swap_one
        （tag 移动三交换 + 自交换保护；不可拷贝元素也可 swap）；
      * 其余（平凡/内建/仅拷贝类型）-> ADL + std::swap，保留用户或宿主库对
        元素类型的定制 swap（与 GCC/std::tuple 一致）。
-   修复前是硬编码拷贝三交换：既丢 ADL 定制 swap，也让 move-only 元素无法 swap。 */
-template <typename _Tp, bool = cxx14::move_detail::has_tag_ctor<_Tp>::value>
+   修复前是硬编码拷贝三交换：既丢 ADL 定制 swap，也让 move-only 元素无法 swap。
+   R2-TUPLE-001（2026-12-07 Round-2 狩猎）：tag 三交换优先时，嵌套
+   tuple<int&> 的 tag 赋值写穿引用 → swap 后两个 referent 都变成同一值（丢值），
+   与 GCC/std::tuple 的逐元素 swap 语义不符；改为"有成员 swap 优先"。 */
+template <typename _Tp>
+struct tuple_has_member_swap
+{
+    template <typename _U>
+    static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
+    template <typename _U>
+    static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Tp>(0)) == 1 };
+};
+
+template <typename _Tp,
+          bool _Move = cxx14::move_detail::has_tag_ctor<_Tp>::value,
+          bool _MemberSwap = tuple_has_member_swap<_Tp>::value>
 struct tuple_swap_impl
 {
     static void apply(_Tp &__a, _Tp &__b) { ::cxx14_tuple_swap_detail::adl_swap(__a, __b); }
 };
 
-template <typename _Tp>
-struct tuple_swap_impl<_Tp, true>
+template <typename _Tp, bool _MemberSwap>
+struct tuple_swap_impl<_Tp, true, _MemberSwap>
 {
     static void apply(_Tp &__a, _Tp &__b) { cxx14::move_detail::swap_one(__a, __b); }
+};
+
+// 有成员 swap 的可移动类型（本库 tuple / unique_ptr 等）：成员 swap 是
+// std::tuple 逐元素语义的等价入口，优先于 tag 三交换（R2-TUPLE-001）。
+template <typename _Tp>
+struct tuple_swap_impl<_Tp, true, true>
+{
+    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
+};
+
+template <typename _Tp>
+struct tuple_swap_impl<_Tp, false, true>
+{
+    static void apply(_Tp &__a, _Tp &__b) { __a.swap(__b); }
 };
 
 template <typename _Tp>
