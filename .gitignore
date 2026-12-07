@@ -52,3 +52,7 @@ _rel/
 
 # 最终验收构建目录
 _finalbuild/
+
+# 临时验证构建目录
+_wchk/
+_dbgchk/
