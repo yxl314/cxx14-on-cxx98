@@ -204,6 +204,16 @@ class Guard(object):
         args = []
         cxx_flags = flags.get("CMAKE_CXX_FLAGS", "")
         c_flags = flags.get("CMAKE_C_FLAGS", "")
+        # Windows/MSVC 适配（task-48）：外层矩阵用 -DCMAKE_CXX_FLAGS=/O1//O2
+        # 显式覆盖了 CMake 默认的 /DWIN32 /W3 /GR /EHsc，本守卫把该值继承给
+        # 消费者项目时同样覆盖默认值 → 消费者失去 /EHsc（future.hpp 的
+        #   “无可用异常 ABI” #error）与 /utf-8（中文注释头的 C4819 风险）。
+        # 这里在继承值上补齐 MSVC 必需旗标（幂等；非 MSVC 不受影响）。
+        if self.cxx and "cl.exe" in self.cxx.lower():
+            low = cxx_flags.lower()
+            for _req in ("/EHsc", "/utf-8"):
+                if _req.lower() not in low:
+                    cxx_flags = (cxx_flags + " " + _req).strip()
         if cxx_flags:
             args.append("-DCMAKE_CXX_FLAGS=" + cxx_flags)
         if c_flags:

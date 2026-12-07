@@ -56,6 +56,7 @@ case "$REQ_CONFIG" in
 esac
 
 RESULT_TXT="$OUT/win11-$REQ_CONFIG-$ARCH.txt"
+SNAP_HEAD=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo "?")
 echo "[matrix-win] $LABEL: config=$REQ_CONFIG arch=$ARCH dst=$DST"
 
 $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
@@ -99,7 +100,7 @@ FAILED=$(grep -E "\*\*\*Failed|Not Run" "$LOG/$LABEL.ctest.log" 2>/dev/null | se
 NFAIL=$(printf '%s\n' "$FAILED" | grep -c . || true)
 
 {
-  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=$CTEST_RC warns=$WARNS $SUMMARY"
+  echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=$CTEST_RC warns=$WARNS head=$SNAP_HEAD $SUMMARY"
   if [ "$NFAIL" != "0" ]; then
     echo "FAILED $LABEL ($NFAIL):"
     printf '%s\n' "$FAILED" | sed 's/^/  /'
