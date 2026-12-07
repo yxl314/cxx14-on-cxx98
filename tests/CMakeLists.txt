@@ -278,6 +278,32 @@ function(cxx14_add_gtest_test src scope)
       set(_oracle_stdref "${_oracle_candidate}")
     endif()
   endif()
+  # clang + libstdc++ 的 std::atomic::is_lock_free() 在 C++14 参考侧会降级为
+  # libatomic 调用（__atomic_is_lock_free）——32 位目标与部分 -O 配置必然触发，
+  # 表现为 oracle stdref 静态库链接时 undefined reference（task-51 实测：
+  # clang14/18 -O2 x86_64 阻断全部 clang 64 位配置）。用真实编译+链接探测
+  # 判定当前工具链是否自足（gcc/g++ 内联 → 不加多余依赖），不自足时给
+  # oracle 参考侧测试目标链接 libatomic。不按编译器名/架构硬编码。
+  set(CXX14_ORACLE_ATOMIC_LIBS "")
+  if(NOT MSVC)
+    include(CheckCXXSourceCompiles)
+    unset(CXX14_ORACLE_ATOMIC_LINKS CACHE)
+    set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+    check_cxx_source_compiles("#include <atomic>
+int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }"
+      CXX14_ORACLE_ATOMIC_LINKS)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(NOT CXX14_ORACLE_ATOMIC_LINKS)
+      find_library(CXX14_ORACLE_ATOMIC_LIB atomic)
+      if(CXX14_ORACLE_ATOMIC_LIB)
+        set(CXX14_ORACLE_ATOMIC_LIBS "${CXX14_ORACLE_ATOMIC_LIB}")
+        message(STATUS "oracle stdref：std::atomic 需 libatomic（${CXX14_ORACLE_ATOMIC_LIB}），已为参考侧测试目标链接")
+      else()
+        message(WARNING "oracle stdref：std::atomic 链接不自足且未找到 libatomic（clang + libstdc++ 需 -latomic）")
+      endif()
+    endif()
+  endif()
+
   set(_oracle_lib "")
   if(_oracle_stdref)
     if(NOT CXX14_ORACLE_STDREF_SUPPORTED)
@@ -335,6 +361,9 @@ function(cxx14_add_gtest_test src scope)
       endif()
       set(_oracle_lib "cxx14_oracle_${name}_std")
       add_library(${_oracle_lib} STATIC "${_oracle_stdref}")
+      if(CXX14_ORACLE_ATOMIC_LIBS)
+        target_link_libraries(${_oracle_lib} PUBLIC ${CXX14_ORACLE_ATOMIC_LIBS})
+      endif()
       # 标准旗标用上面探测得到的那一个：CMake 2.8 没有 CXX_STANDARD 支持，
       # CMake 3.5 的 cxx_std_14 元特性检测不可用；统一用编译器旗标保证
       # 2.8/3.5/3.22/4.x 行为一致（GNU/Clang `-std=c++14`，MSVC `/std:c++14`）。
