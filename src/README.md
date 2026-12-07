@@ -321,7 +321,7 @@ cmake --build . --target gcc_tests              # 跑完整 GCC 6.4 测试集（
 `gcc_tests` 已注册为 CTest 用例（FAIL-LIB 会使其失败，属有意门禁）；ctest
 默认注册 **262 个公开测试**（覆盖 17 个模块 + 伞头；`ctest -L cxx14_public`），infra 单列组
 （composite/cross 探针、`gcc_tests`/`negative_tests`、布局/分层/平台/依赖等门禁）
-需 `-DCXX14_ENABLE_INFRA_TESTS=ON`。**当前计数：公开 262 + Phase 2 集成 11 = 273；打开 infra 开关后 infra 37、合计 310**（g++ 15.2 / CMake 3.28 实测；其它 CMake/编译器版本以 `ctest -N` 为准）。
+需 `-DCXX14_ENABLE_INFRA_TESTS=ON`。**当前计数：公开 275 + Phase 2 集成 11 = 286；打开 infra 开关后 infra 45、合计 353**（g++ 15.2 / CMake 3.28 实测；其它 CMake/编译器版本以 `ctest -N` 为准）。
 
 > `make_unique` 的载体用法矩阵见 [`docs/cxx14兼容说明.md`](../docs/cxx14兼容说明.md)：
 > 直接初始化与赋值可用；`=` 拷贝初始化、按值传参/返回不可用（C++98 拷贝初始化需拷贝构造）。

@@ -327,8 +327,8 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 
 - 全设备有效矩阵 **96/96 PASS**（每组 86/86），Win11 MSVC 独立 2 组 **172/172**；
 - CMake 最低版本 **2.8.12**；旧 CMake 使用 `mkdir build && cd build && cmake ..`；
-- 公开 CTest 测试源 **262** 个（`LABELS=cxx14_public`，覆盖 17 个模块 + 伞头），Phase 2 集成测试 **11** 个
-  （`LABELS=cxx14_integration`），默认合计 **273** 个；`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra 单列 **37** 个、
+- 公开 CTest 测试源 **275** 个（`LABELS=cxx14_public`，覆盖 17 个模块 + 伞头），Phase 2 集成测试 **11** 个
+  （`LABELS=cxx14_integration`），默认合计 **286** 个；`-DCXX14_ENABLE_INFRA_TESTS=ON` 后 infra 单列 **45** 个、
   legacy 语料 **22** 个，合计 **310** 个（g++ 15.2 / CMake 3.28 实测；其它工具链以本机 configure / `ctest -N` 输出为准）；
 - `test_scope_matrix`、`check_test_includes`、`check_layout` 等静态门禁 PASS；
 - POSIX `run_all.py` 为 **PASS 8 / FAIL 1**，唯一 FAIL 是 Windows 专属 `api_guard` 规则在 POSIX
@@ -339,12 +339,12 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 | 项目 | 命令 | 结果/口径 |
 |---|---|---|
 | 全量构建 | `mkdir build && cd build && cmake .. && cmake --build . -j` | 0 error；CMake 2.8.12+ 可用 |
-| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 262 个公开测试（实际以 configure / `ctest -N` 输出为准） |
+| 公开 CTest | `ctest -L cxx14_public --output-on-failure` | 275 个公开测试（实际以 configure / `ctest -N` 输出为准） |
 | infra 单列 | `cmake .. -DCXX14_ENABLE_INFRA_TESTS=ON && ctest -L cxx14_infra` | 37 个 infra 用例（默认不注册） |
 | 负向测试 | `python3 src/tools/run_negative_tests.py --repo src --cxx g++` | 238/238 必须编译失败 |
 | 布局 | `python3 src/tools/check_layout.py --repo src` | 0 违规 |
 | 测试 include | `python3 src/tools/check_test_includes.py --repo src` | 671 条 include，0 条 detail/细头 |
-| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 262 个公开源→17 模块，PASS |
+| 测试范围 | `python3 src/tools/test_scope_matrix.py --repo src --gate` | 275 个公开源→17 模块，PASS |
 | 标准库依赖 | `python3 src/tools/probe_std_deps.py --repo src --cxx g++ --link-check --hostile --gate` | A 类真实违规 0；S10/S11b 环境未验证按 FAIL 记录，属于诊断项，不纳入静态 PASS 判定 |
 | 模块面 | `python3 src/tools/probe/probe_modules.py --repo src` | 17 个模块聚合头单头可用 |
 | el6 兼容门禁 | `python3 src/tools/el6_ci.py --repo . --cxx g++` | 门禁脚本入口；历史结果仅作追溯（最终矩阵 CentOS6 16/16 PASS，见最终矩阵报告） |
@@ -355,8 +355,8 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 `src/tests/integration/<模块>/*_test.cpp` 为集成测试（`composite/` 复合场景、
 `composite/cross/` 为多 TU/编译门禁对抗探针）；`src/tests/negative/` 为「必须编译失败」
 负向用例；`src/tests/gcc/fail_lib_repros/`、`src/tests/win32/`、`src/tests/msvc/` 为单独资产。
-默认 CTest 注册公开模块测试 **262** 个（`cxx14_public`）+ Phase 2 集成测试 **11** 个（`cxx14_integration`），
-合计 **273** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **37** 个、legacy 语料 **22** 个，合计 **310**）。
+默认 CTest 注册公开模块测试 **275** 个（`cxx14_public`）+ Phase 2 集成测试 **11** 个（`cxx14_integration`），
+合计 **286** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **45** 个、legacy 语料 **22** 个，合计 **353**）。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `src/third_party/googletest`，无外部依赖。
 
 ## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）
