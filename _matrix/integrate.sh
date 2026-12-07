@@ -54,6 +54,8 @@ BRANCHES=(
   fix/smart_ptr
   test/centos6-matrix
   test/pragma-gate
+  fix/release
+  fix/sanitizer
 )
 
 echo "[integrate] 仓库：$REPO"
