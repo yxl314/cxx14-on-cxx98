@@ -7,6 +7,7 @@
 
 int main()
 {
-	cxx14::initializer_list<int> init; /* NEG-LINE: C++98 无 initializer_list 类型 */
+	// NEG-LINE: C++98 无 initializer_list 类型
+	cxx14::initializer_list<int> init;
 	return (int)cxx14::begin(init);
 }

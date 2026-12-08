@@ -1,0 +1,64 @@
+=== 先红后绿证据（故意改坏契约签名：vector::insert(const_iterator,n,v) 返回 iterator -> void）===
+--- 注入后编译探针 ---
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/api_probe/conformance.hpp:77:54: error: no matches converting function ‘insert’ to type ‘cxx14_probe_sig_t’ {aka ‘class cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> > (class cxx14::vector<int>::*)(class cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >, long unsigned int, const int&)’}
+   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:584:28: error: conversion from ‘void’ to non-scalar type ‘cxx14::vector<int>::iterator’ {aka ‘cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >’} requested
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1374:22: error: return-statement with a value, in function returning ‘void’ [-fpermissive]
+--- 还原后重编 ---
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/unit/container/api_conformance_sequences_test.cpp.o
+In file included from /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:23:
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp: In member function ‘virtual void ApiConfSeq_Row38_VectorInsertFill_Test::TestBody()’:
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/api_probe/conformance.hpp:77:54: error: no matches converting function ‘insert’ to type ‘cxx14_probe_sig_t’ {aka ‘class cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> > (class cxx14::vector<int>::*)(class cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >, long unsigned int, const int&)’}
+   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
+      |                                                      ^
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:578:3: note: in expansion of macro ‘CXX14_CONFORMANCE_MEMBER’
+  578 |   CXX14_CONFORMANCE_MEMBER(V, V::iterator, insert,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/container.hpp:48,
+                 from /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:16:
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1907:9: note: candidates are: ‘template<class _InputIterator> cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(iterator, _InputIterator, _InputIterator) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>]’
+ 1907 |         insert(iterator __position, _InputIterator __first,
+      |         ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1883:7: note:                 ‘cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(iterator, size_type, const value_type&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; iterator = cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >; size_type = long unsigned int; value_type = int]’
+ 1883 |       insert(iterator __position, size_type __n, const value_type& __x)
+      |       ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:3450:5: note:                 ‘cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(iterator, const value_type&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; iterator = cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >; value_type = int]’
+ 3450 |     vector<_Tp, _Alloc>::
+      |     ^~~~~~~~~~~~~~~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1380:7: note:                 ‘template<class _InputIterator> cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(const_iterator, _InputIterator, _InputIterator) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>]’
+ 1380 |       insert(const_iterator __position, _InputIterator __first,
+      |       ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1373:7: note:                 ‘void cxx14::vector<_Tp, _Alloc>::insert(const_iterator, size_type, const value_type&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; const_iterator = cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >; size_type = long unsigned int; value_type = int]’
+ 1373 |       insert(const_iterator __position, size_type __n, const value_type& __x)
+      |       ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:4146:5: note:                 ‘cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(const_iterator, const cxx14::tag<_Tp>&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; iterator = cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >; const_iterator = cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >]’
+ 4146 |     vector<_Tp, _Alloc>::
+      |     ^~~~~~~~~~~~~~~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1364:7: note:                 ‘cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(const_iterator, const value_type&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; iterator = cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >; const_iterator = cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >; value_type = int]’
+ 1364 |       insert(const_iterator __position, const value_type& __x)
+      |       ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1358:7: note:                 ‘cxx14::vector<_Tp, _Alloc>::iterator cxx14::vector<_Tp, _Alloc>::insert(iterator, const cxx14::tag<_Tp>&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; iterator = cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >]’
+ 1358 |       insert(iterator __position, const cxx14::tag<value_type>& __x)
+      |       ^~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:584:28: error: conversion from ‘void’ to non-scalar type ‘cxx14::vector<int>::iterator’ {aka ‘cxx14::detail::container::__normal_iterator<int*, cxx14::vector<int> >’} requested
+  584 |   V::iterator r0 = v.insert(v.cend(), (V::size_type)0, 4);
+      |                    ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp: In instantiation of ‘void cxx14::vector<_Tp, _Alloc>::insert(const_iterator, size_type, const value_type&) [with _Tp = int; _Alloc = cxx14::detail::container::allocator<int>; const_iterator = cxx14::detail::container::__normal_iterator<const int*, cxx14::vector<int> >; size_type = long unsigned int; value_type = int]’:
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/tests/unit/container/api_conformance_sequences_test.cpp:584:28:   required from here
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/rev-consumer-probe/include/cxx14/container/vector.hpp:1374:22: error: return-statement with a value, in function returning ‘void’ [-fpermissive]
+ 1374 |       { return insert(__position._M_const_cast(), __n, __x); }
+      |                ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gmake[3]: *** [tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/build.make:79：tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/unit/container/api_conformance_sequences_test.cpp.o] 错误 1
+gmake[2]: *** [CMakeFiles/Makefile2:5893：tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/all] 错误 2
+gmake[1]: *** [CMakeFiles/Makefile2:5900：tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/rule] 错误 2
+gmake: *** [Makefile:1843：cxx14_test_unit_container_api_conformance_sequences_test] 错误 2
+--- 还原后重编 ---
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_container_api_conformance_sequences_test.dir/unit/container/api_conformance_sequences_test.cpp.o
+Linking CXX executable cxx14_test_unit_container_api_conformance_sequences_test
+Built target cxx14_test_unit_container_api_conformance_sequences_test

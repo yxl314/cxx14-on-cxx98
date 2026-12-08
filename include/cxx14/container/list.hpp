@@ -215,7 +215,46 @@ CXX14_DETAIL_LIST_INTEGRAL(unsigned long)
 
 namespace cxx14
 {
+  namespace detail
+  {
+  namespace container
+  {
+
+  // tag<T> 移动载体的就地构造分派（C++14 T&& 入口的 C++98 载体）：
+  //   * T 提供 tag<T> 移动构造 -> 直接以 tag 构造（真正转移）；
+  //   * 否则（如 int 等标量/无 tag 构造类型）-> 以 tag 持有的对象拷贝构造，
+  //     等价 C++14 的 T(std::move(x)) 对可拷贝类型退化为拷贝。
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __list_construct_tag_impl(_Alloc &__a, _Tp *__p,
+			    const cxx14::tag<_Tp> &__x, cxx14::true_type)
+  {
+	allocator_traits<_Alloc>::construct(__a, __p, __x);
+  }
+
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __list_construct_tag_impl(_Alloc &__a, _Tp *__p,
+			    const cxx14::tag<_Tp> &__x, cxx14::false_type)
+  {
+	allocator_traits<_Alloc>::construct(__a, __p, __x.get());
+  }
+
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __list_construct_tag(_Alloc &__a, _Tp *__p, const cxx14::tag<_Tp> &__x)
+  {
+	__list_construct_tag_impl(
+		__a, __p, __x,
+		cxx14::integral_constant<bool,
+			cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+  }
+
+  } // namespace container
+  } // namespace detail
+
   namespace __detail
+
   {
 
 
@@ -712,7 +751,8 @@ namespace cxx14
 	__try
 	  {
 	    _Tp_alloc_type __alloc(this->_M_get_Node_allocator());
-	    _Tp_alloc_traits::construct(__alloc, __p->_M_valptr(), __x);
+	    ::cxx14::detail::container::__list_construct_tag(
+		__alloc, __p->_M_valptr(), __x);
 	  }
 	__catch(...)
 	  {
