@@ -1,0 +1,18 @@
+// ===========================================================================
+// neg_cpp17_chrono_absent.cpp —— C++17 及以后 <chrono> 扩展不提供（chrono.md #55 D 类）
+//
+// 本库口径为 C++11/14：C++17 的 floor/ceil/round、calendar（year_month_day 等）、
+// tzdb、duration::rep 转换函数、time_of_day 等**不实现**；C++98 语法面也无法
+// 表达部分形态。任何使用都必须是编译错误，不得静默提供近似物。
+// ===========================================================================
+#include <cxx14/chrono/chrono.hpp>
+
+// NEG-EXPECT: is not a member|has not been declared|no member named|not declared
+int main()
+{
+	// NEG-LINE: C++17 chrono::floor 不存在
+	cxx14::chrono::seconds s = cxx14::chrono::floor<cxx14::chrono::seconds>(
+	    cxx14::chrono::milliseconds(1500));
+	(void)s;
+	return 0;
+}

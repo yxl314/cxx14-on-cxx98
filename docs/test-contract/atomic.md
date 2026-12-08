@@ -36,7 +36,7 @@
 | A9 | `bool is_lock_free() const` + 10 个 `ATOMIC_*_LOCK_FREE` 宏 | A | [atomics.lockfree] 29.4 | **宏=2 ⇒ is_lock_free()==true；宏=0 ⇒ false**（BUG-atomic-002 回归）；`atomic_is_lock_free(ptr)` 与成员一致；`-m32` 下 `atomic<long long>` 必须一致 | 后端相关取值见 B3/B4；宏值依平台（x86-64 全 2） | `types_test:LockFreeMacrosAreDefinedAndLegal/IsLockFreeConsistentWithMacros`、三后端 `LockFreeSemantics`、oracle `is_lock_free`、`-m32` 构建全矩阵 | `[x]` |
 | A10 | 兼容成员 `value_type` / `difference_type` | A | 非 GCC 6.4 原文（C++17 才标准化，旧自研版已公开，下游依赖） | 整型特化：`value_type=difference_type=底座整型`；指针特化：`value_type=T*`、`difference_type=ptrdiff_t`；`atomic<bool>::value_type=bool` | 旧公开面兼容成员（头注释标注） | `types_test:ValueTypeAndDifferenceType` | `[x]` |
 | A11 | 默认构造 `atomic()`（零初始化） | **B** | 29.6.1（C++14 默认构造不初始化，需 `atomic_init`/`ATOMIC_VAR_INIT`） | 本库默认构造**值初始化**：整型 0 / bool false / 指针空 / flag clear | **文档化差异**：比 C++14 更确定（不是缺陷）；D1/D2 因此不需要 | `types_test:DefaultConstructionGivesDeterministicValue` | `[x]` |
-| A12 | `template<typename T> struct atomic;`（**泛型主模板**） | **C** | 29.5（标准对 trivially-copyable 任意 T 提供） | C++98 无法判定 trivially-copyable，泛化实现会破坏原子性保证 → 主模板**只声明不定义**；`atomic<X>` 对未特化 X 是不完整类型 | 可用类型仅 bool/整型/指针（A1/A2/A13） | 负向 `neg_generic_type_not_provided`、`neg_generic_long_double_not_provided` | `[x]` |
+| A12 | `template<typename T> struct atomic;`（**泛型主模板**） | **C** | 29.5（标准对 trivially-copyable 任意 T 提供） | C++98 无法判定 trivially-copyable，泛化实现会破坏原子性保证 → 主模板**只声明不定义**；`atomic<X>` 对未特化 X 是不完整类型 | 可用类型仅 bool/整型/指针（A1/A2/A13） | 负向 `tests/negative/atomic/neg_generic_type_not_provided.cpp`、`tests/negative/atomic/neg_generic_long_double_not_provided.cpp` | `[x]` |
 
 ### 1.2 指针特化 `atomic<T*>`（[atomics.types.generic]）
 
@@ -113,19 +113,19 @@
 
 | # | 接口 | 类 | 判定依据 | 负向用例（NEG-EXPECT 摘要） |
 |---|---|---|---|---|
-| C1 | `memory_order` 枚举与 `memory_order_relaxed/consume/acquire/release/acq_rel/seq_cst` 常量 | C | 单序政策：C++98 无 `memory_order`；本库 `CXX14_ATOMIC_SEQ_CST_ONLY=1`，不模拟弱序 | `neg_memory_order_not_provided`（`not declared/is not a member/...`） |
-| C2 | 全部 `*_explicit` 家族（`atomic_load_explicit` 等 10+ 个）与带 order 形参的成员 | C | 单序政策下无 order 形参 | `neg_load_explicit_not_provided`、`neg_store_order_parameter_not_provided` |
-| C3 | `atomic_thread_fence` | C | [atomics.fences] 29.8；无 order 模型 → 无独立栅栏公开接口（RMW 自身全栅栏） | `neg_thread_fence_not_provided` |
-| C4 | `atomic_signal_fence` | C | 同上（signal fence 只对 signal handler 有意义） | `neg_signal_fence_not_provided` |
-| C5 | `kill_dependency` | C | 只配合 `memory_order_consume`；consume 不提供 | `neg_kill_dependency_not_provided` |
-| C6 | 泛型 `atomic<T>`（任意 trivially-copyable / long double / 用户类型） | C | C++98 无 trivially-copyable 判定；泛化会破坏原子性 | `neg_generic_type_not_provided`、`neg_generic_long_double_not_provided` |
-| C7 | `atomic_char16_t` / `atomic_char32_t` 别名 | C | C++98 无 `char16_t/char32_t` 底座类型 | `neg_atomic_char16_alias_not_provided` |
-| C8 | `atomic<T*>::fetch_add` 对 void/函数/不完整类型指针 | C（标准即非法） | 指针算术要求完整对象类型 | `neg_void_pointer_arithmetic_rejected` |
-| D1 | `atomic_init` | D | C++20 移除；本库默认构造给出确定值 | `neg_atomic_init_not_provided` |
-| D2 | `ATOMIC_VAR_INIT` | D | C++20 移除（头注释标注） | 与 D1 同族；`neg_atomic_init_not_provided` 覆盖（同一删除批次的初始化族） |
-| D3 | `ATOMIC_FLAG_INIT` | D | C++20 移除；本库 flag 默认 clear（B2） | `neg_atomic_flag_init_not_provided` |
-| D4 | `volatile` 原子操作（`volatile atomic<T>` 的成员调用） | D | C++20 弃用/移除 volatile 原子访问 | `neg_volatile_atomic_store_not_provided` |
-| D5 | 拷贝构造 / 拷贝赋值 | D（标准要求不可拷贝） | [atomics.types.operations]：atomic 不可拷贝 | `neg_copy_constructor_private` |
+| C1 | `memory_order` 枚举与 `memory_order_relaxed/consume/acquire/release/acq_rel/seq_cst` 常量 | C | 单序政策：C++98 无 `memory_order`；本库 `CXX14_ATOMIC_SEQ_CST_ONLY=1`，不模拟弱序 | `tests/negative/atomic/neg_memory_order_not_provided.cpp`（`not declared/is not a member/...`） |
+| C2 | 全部 `*_explicit` 家族（`atomic_load_explicit` 等 10+ 个）与带 order 形参的成员 | C | 单序政策下无 order 形参 | `tests/negative/atomic/neg_load_explicit_not_provided.cpp`、`tests/negative/atomic/neg_store_order_parameter_not_provided.cpp` |
+| C3 | `atomic_thread_fence` | C | [atomics.fences] 29.8；无 order 模型 → 无独立栅栏公开接口（RMW 自身全栅栏） | `tests/negative/atomic/neg_thread_fence_not_provided.cpp` |
+| C4 | `atomic_signal_fence` | C | 同上（signal fence 只对 signal handler 有意义） | `tests/negative/atomic/neg_signal_fence_not_provided.cpp` |
+| C5 | `kill_dependency` | C | 只配合 `memory_order_consume`；consume 不提供 | `tests/negative/atomic/neg_kill_dependency_not_provided.cpp` |
+| C6 | 泛型 `atomic<T>`（任意 trivially-copyable / long double / 用户类型） | C | C++98 无 trivially-copyable 判定；泛化会破坏原子性 | `tests/negative/atomic/neg_generic_type_not_provided.cpp`、`tests/negative/atomic/neg_generic_long_double_not_provided.cpp` |
+| C7 | `atomic_char16_t` / `atomic_char32_t` 别名 | C | C++98 无 `char16_t/char32_t` 底座类型 | `tests/negative/atomic/neg_atomic_char16_alias_not_provided.cpp` |
+| C8 | `atomic<T*>::fetch_add` 对 void/函数/不完整类型指针 | C（标准即非法） | 指针算术要求完整对象类型 | `tests/negative/atomic/neg_void_pointer_arithmetic_rejected.cpp` |
+| D1 | `atomic_init` | D | C++20 移除；本库默认构造给出确定值 | `tests/negative/atomic/neg_atomic_init_not_provided.cpp` |
+| D2 | `ATOMIC_VAR_INIT` | D | C++20 移除（头注释标注） | 与 D1 同族：`tests/negative/atomic/neg_atomic_init_not_provided.cpp` 覆盖（同一删除批次的初始化族） |
+| D3 | `ATOMIC_FLAG_INIT` | D | C++20 移除；本库 flag 默认 clear（B2） | `tests/negative/atomic/neg_atomic_flag_init_not_provided.cpp` |
+| D4 | `volatile` 原子操作（`volatile atomic<T>` 的成员调用） | D | C++20 弃用/移除 volatile 原子访问 | `tests/negative/atomic/neg_volatile_atomic_store_not_provided.cpp` |
+| D5 | 拷贝构造 / 拷贝赋值 | D（标准要求不可拷贝） | [atomics.types.operations]：atomic 不可拷贝 | `tests/negative/atomic/neg_copy_constructor_private.cpp` |
 
 ---
 
@@ -203,6 +203,51 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module atomic 
 **无普通条件分支、无 EH/cleanup 被登记**。逐条原因见 `atomic.coverage-exceptions`。
 
 ---
+
+### 4.2 签名级接口探针与覆盖率复测（task-64，v8.3 接口级防逃逸）
+
+`tests/unit/atomic/api_conformance_test.cpp`（GLOB 自动注册）覆盖 §1 全部 A 类接口行
+A1–A11、A13–A31（A12 泛型主模板为 C 类，由负向用例 `neg_generic_type_not_provided.cpp` 锁定）：
+
+- **30 个探针标记**（`// CONFORMANCE-ROW: atomic:<行号>`）；30 个 TEST；
+  每块至少一个 `CXX14_CONFORMANCE_*` 宏；探针文件无条件编译、只测公开面（不测 `__sync`/`__atomic` 内建）。
+- 覆盖要点：`atomic<bool>` 全成员 + 12 个整型特化逐个 `sizeof` 实例化（另 36 别名映射）；
+  store/load/exchange、CAS weak/strong、fetch_*、++/--/复合赋值、`operator=`/`operator T`、
+  is_lock_free + 10 个 `ATOMIC_*_LOCK_FREE` 宏、`value_type`/`difference_type`；
+  `atomic<T*>` 成员与指针算术（含完整类型要求）；`atomic_flag` 与自由 flag 函数；
+  自由 `atomic_is_lock_free/store/load/exchange/compare_exchange_*`；
+  `CXX14_ATOMIC_BASE<T>*` 上的 fetch_*（本库文档化形态）、指针自由 fetch_*；
+  `CXX14_ATOMIC_SEQ_CST_ONLY`；兼容设施 `spinlock`/`CXX14_ATOMIC_LOCK_GUARD`/
+  `atomic_contract::*`/`detail::refcount_ops<T>`/`detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED`。
+- **签名级反证**：用 C++98 SFINAE 成员检测锁定 `atomic<bool>` **没有** `fetch_add`
+  而整型基类有（A25 标准面），不是靠注释声明。
+- 门禁：`python3 tools/conformance_guard.py --repo . --module atomic --gate`
+  → `PASS：契约行=44 探针标记=30`。
+
+**覆盖率复测（当前头文件行号，task-64）**：同 §4 构建口径，模块目标 17/17 PASS，
+并按契约「atomic 公开头被 smart_ptr 并发用例跨模块实例化」一并构建运行 smart_ptr 23/23 PASS
+（`refcount_ops::add_ref_lock` 的 CAS 失败重试臂只在并发下可达，探针 A30b 用 pthread
+双线程竞争确定性覆盖；`_review/atomic-probes.md` 有回归命令）：
+
+```bash
+cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake --build _cov -j4 --target <atomic 目标 + smart_ptr 目标>
+ctest --test-dir _cov -L cxx14_module_atomic      # 17/17 PASS
+ctest --test-dir _cov -L cxx14_module_smart_ptr   # 23/23 PASS
+find _cov -name '*.gcda' -delete                  # 采集前清旧计数（本任务实际先清后跑）
+python3 tools/coverage_report.py --build-dir _cov --module atomic         --exceptions docs/test-contract/atomic.coverage-exceptions-gaps --gate
+# → line 418/418 = 100%、branch 127/127 = 100%（例外 29 条按当前行号迁移后）
+```
+
+**行号漂移与缺口登记**：当前 `atomic.hpp` 比基线 `577216a` 增长约 26 行，旧例外行号整体漂移
+（-2/-1/+3 分段）；本任务实测当前未覆盖清单仅 27 条 gcov「签名行/内联克隆分支臂」伪影，
+逐条当前行号与理由登记在 `_review/atomic-coverage-gaps.md`（供 lead 统一迁移锚点；
+未改 `atomic.coverage-exceptions`）。原始未迁移口径：line 428/444、branch 126/127，
+迁移后 418/418、127/127 门禁 PASS。
+
+**签名级先红后绿**：把整型基类 `fetch_add` 改名为 `fetch_add_x` 后，探针 TU 编译失败
+（A5/A21/A22 成员与自由函数签名均锁定），还原后编译恢复通过；证据见
+`_review/redgreen-atomic-signature.log` 与 `_review/atomic-probes.md`。
 
 ## 5. 先红后绿（mutation）证据
 
