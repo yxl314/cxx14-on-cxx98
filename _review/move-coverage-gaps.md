@@ -12,18 +12,8 @@
 ## 锚点（机器可解析：`<相对路径>:<行号> [分类] 理由`）
 
 ```text
-cxx14/move/move.hpp:403 [EH] steal_dispatch<false> 放置构造 ::new 的 EH 清理臂（正常路径不执行）
-cxx14/move/move.hpp:411 [EH] steal_dispatch<true> 放置构造 T(tag<T>) 的 EH 清理臂
-cxx14/move/move.hpp:419 [EH] heap_dispatch<false> new T(__src) 的分配失败 EH 清理臂
-cxx14/move/move.hpp:426 [EH] heap_dispatch<true> new T(tag<T>(__src)) 的分配失败 EH 清理臂
-cxx14/move/move.hpp:551 [EH] rvalue(T*) 窃取失败 catch 内 delete __p 的 EH 臂（析构违约再抛路径）
-cxx14/move/move.hpp:557 [EH] rvalue(T*) 正常路径 delete __p 的 EH 臂（析构不抛是契约前提）
-cxx14/move/move.hpp:675 [EH] release 的 catch 内 delete __p 的 EH 臂（析构违约再抛路径）
 cxx14/move/move.hpp:730 [EH] make_rvalue 返回 rvalue<T> 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:736 [EH] make_rvalue_copy 中 new T(v) 的分配/构造失败 EH 清理臂
-cxx14/move/move.hpp:737 [EH] make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 cxx14/move/move.hpp:1169 [EH] exchange(T&, const T&) 返回 T 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:1266 [EH] exchange(T&, const tag<T>&) 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 ```
 
 ## 可达性自查

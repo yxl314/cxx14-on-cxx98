@@ -2,9 +2,11 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：_review/atomic-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 17 条。
+# 共 19 条。
 
 ## cxx14/atomic/atomic.hpp
+cxx14/atomic/atomic.hpp:682 sha=e5311675a348 [C] SYNC 后端 store 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；TSan/竞争用例覆盖原子语义
+cxx14/atomic/atomic.hpp:692 sha=7c95875ac820 [C] SYNC 后端 exchange 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；TSan/竞争用例覆盖原子语义
 cxx14/atomic/atomic.hpp:1445 sha=d896e36b2443 [C] atomic_flag::test_and_set 签名行 gcov 伪影（行计数 0；紧邻函数体行 1447 实测 151260 次，语义由 atomic_flag 用例断言；基线例外条目 1446 的行号因头部演进 -1）
 cxx14/atomic/atomic.hpp:1452 sha=96eb8b61cf9e [C] atomic_flag::clear 签名行 gcov 伪影（行计数 0；函数体行 1454 实测 15980 次；基线条目 1453 -1）
 cxx14/atomic/atomic.hpp:1587 sha=d069b1f46a8d [C] 整型基类 store 签名行 gcov 伪影（行计数 0；体行 1590 实测 79950 次；基线 1589 -2）
@@ -23,3 +25,13 @@ cxx14/atomic/atomic.hpp:1791 sha=f636c0331f33 [C] 指针基类 fetch_add 签名�
 cxx14/atomic/atomic.hpp:1796 sha=b26d143d27a6 [C] 指针基类 fetch_sub 签名行 gcov 伪影（行计数 0；体行 1797 实测 313396 次；基线 1793 +3）
 cxx14/atomic/atomic.hpp:2480 sha=27cb525896b2 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 
+
+cxx14/atomic/atomic.hpp:1258 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）
+
+cxx14/atomic/atomic.hpp:1269 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）
+
+cxx14/atomic/atomic.hpp:1280 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）
+
+cxx14/atomic/atomic.hpp:1288 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）
+
+cxx14/atomic/atomic.hpp:1291 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）

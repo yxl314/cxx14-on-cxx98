@@ -15,4 +15,3 @@ cxx14/functional/function.hpp:2471 sha=db2eeaf2f910 [C] 同上的 default break;
 ## cxx14/functional/invoke.hpp
 cxx14/functional/invoke.hpp:259 sha=c2b7df6201fd [C] gcov 签名行/内联克隆伪影（体行已执行；}）
 
-

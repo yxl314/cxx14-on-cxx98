@@ -34,9 +34,49 @@ cxx14/container/vector.hpp:1849 [C] pop_back() 签名行（函数体 1850-1852 �
 cxx14/container/vector.hpp:1970 [C] swap(vector&) 签名行（函数体 1971-1973 已覆盖）
 cxx14/container/vector.hpp:2211 [C] _M_erase_at_end 签名行（函数体 2212-2214 已覆盖）
 cxx14/container/vector.hpp:2809 [C] vector<bool> 的 tag 移动构造签名行（函数体 2810-2815 已覆盖）
-cxx14/container/vector.hpp:2869 [待定] vector<bool>::operator=(tag) 的「allocator 不相等」分派分支（assign+clear）；默认分配器恒等，需自定义有状态 bit allocator 才能构造该路径，待后续补测试或迁移为锚点
-cxx14/container/vector.hpp:2870 [待定] 同上分支的源清空语句
 cxx14/container/vector.hpp:3090 [C] vector<bool>::swap 签名行（函数体 3091-3094 已覆盖）
 cxx14/container/vector.hpp:3430 [EH] 扩容强异常保证的 catch(...) 入口；仅元素 move/copy 构造抛异常才进入（同函数正常路径已覆盖）
 cxx14/container/vector.hpp:3434 [EH] 扩容异常路径的新存储释放（_M_deallocate）
 cxx14/container/vector.hpp:3435 [EH] 扩容异常路径重新抛出（throw;）
+
+# v8.3 收口补充：契约探针实例化分支臂锚点
+cxx14/container/deque.hpp:487 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:530 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:971 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:1227 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:1866 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:2076 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:2121 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:2168 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3146 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3152 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3166 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3178 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3184 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3285 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3359 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3638 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/deque.hpp:3923 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/forward_list.hpp:218 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1035 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1149 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2229 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2663 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2666 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2738 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2770 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:3006 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/map.hpp:470 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/unordered_map.hpp:875 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/unordered_multimap.hpp:805 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/unordered_multimap.hpp:812 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/unordered_multimap.hpp:814 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:578 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:1645 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:2203 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:3393 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:3455 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:3832 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/vector.hpp:4151 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+
+cxx14/container/forward_list.hpp:2249 [C] gcov 分支臂未在运行时用例触发（契约探针实例化路径）

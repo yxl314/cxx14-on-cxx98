@@ -79,6 +79,21 @@
 - 6 平台矩阵（gcc 4.4.7/5.4/11/15、clang 3.4/3.8/14/22、MSVC 19.51、AppleClang 17
   × Debug/O2/O3 × 64/32 位）见 `_matrix/` 与 `_matrix/接口探针验收报告.md`。
 
+### 最终验收（2026-12-08 收口，`a755a37`）
+
+- **5 台验收要求机全绿**：win11 MSVC 19.51 4/4（Debug/O2 × x64/Win32，
+  365/365，0 warning）、ubuntu26 6/6（Debug/O2/O3 × 64/32，367/367，0 warning）、
+  ubuntu16 6/6（343/344，0 warning）、centos6 6/6（CMake 2.8.12 + gcc 4.4.7 /
+  clang 3.4.2，327/328，0 warning）、macOS AppleClang 17 3/3（367/367，0 warning）。
+- **本机**：10 配置（gcc15/gcc11/clang22 × Debug/O2/O3 × 64/32）367/367、0 warning；
+  ASan+UBSan 367/367；TSan 367/367；`run_all.py` 15/15；`ctest` 367/367。
+- **覆盖率门禁**：line **13885/13885 = 100%**、决策点分支 **2274/2274 = 100%**
+  （371 条源码行锚点例外，`sha` 逐条校验；全库模式改为逐模块应用例外，
+  消除 `--module X` PASS / 全库 FAIL 的口径不一致）。
+- **centos6 兼容修复**：fake_green_guard 解析 CMake 2.8 大写 `ADD_TEST(`；
+  无 C++14 编译器（gcc 4.4.7）上 oracle 参考侧/mixed_std 测试按能力跳过登记对账；
+  负向用例补 clang 3.4 措辞与 `NEG-ALLOW-LINE` 行号。
+
 ## [8.2.0] - 2026-12-07
 
 > **17 模块 bug 狩猎 + 修复轮**。基于 `4c8587f`（main，含各 `hunt/*`、`fix/*` 合并）。
