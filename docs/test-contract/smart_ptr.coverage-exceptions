@@ -1,68 +1,25 @@
 # smart_ptr 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 由 tools/add_coverage_exceptions.py 追加（仅结构性不可达：可达行请补测试）。
-# 共 55 条。
+# 来源：_review/smart_ptr-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 共 11 条。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
-cxx14/smart_ptr/shared_ptr.hpp:251 sha=a6fb38fac5f5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:491 sha=583ce8b509b0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:507 sha=ddbf1ac3cde4 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:530 sha=2a928b19a5d2 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:605 sha=5a37034aa7e6 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:610 sha=6c6db08fb409 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr.hpp:616 sha=f78840dab943 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr.hpp:619 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
-cxx14/smart_ptr/shared_ptr.hpp:693 sha=f285740042ef [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:739 sha=015d89a5e986 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:743 sha=d2a421f0cdff [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr.hpp:766 sha=05a93b5ca6f0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:786 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr.hpp:815 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
-cxx14/smart_ptr/shared_ptr.hpp:823 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:831 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:839 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:842 sha=e2045b2b9f29 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:843 sha=187776a0c09d [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:844 sha=3b22be6a28bb [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:845 sha=fd96fb8ceb06 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:861 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:870 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr.hpp:890 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
-cxx14/smart_ptr/shared_ptr.hpp:899 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:908 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:917 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:920 sha=f026be665450 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:921 sha=d48b48df11d2 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:922 sha=3dca7aacf121 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr.hpp:923 sha=92daa45ea3ca [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
 ## cxx14/smart_ptr/shared_ptr_atomic.hpp
-cxx14/smart_ptr/shared_ptr_atomic.hpp:190 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:198 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:238 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:247 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr_atomic.hpp:267 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr_atomic.hpp:295 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
 ## cxx14/smart_ptr/shared_ptr_base.hpp
-cxx14/smart_ptr/shared_ptr_base.hpp:418 sha=02532c49d803 [C] _M_add_ref_lock_nothrow 的 CAS 重试臂：仅并发争用（计数被其他线程改写）时执行；单线程路径与计数归零抛 bad_weak_ptr 路径均有用例覆盖
+cxx14/smart_ptr/shared_ptr_base.hpp:418 sha=02532c49d803 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；while (!::cxx14::atomic_contract::atomic）
 
 ## cxx14/smart_ptr/unique_ptr.hpp
 cxx14/smart_ptr/unique_ptr.hpp:490 sha=caa16094e4d5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:618 sha=7d11d229aabb [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:679 sha=f35a6337655a [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/unique_ptr.hpp:742 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
-cxx14/smart_ptr/unique_ptr.hpp:985 sha=f35a6337655a [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/unique_ptr.hpp:1063 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
-cxx14/smart_ptr/unique_ptr.hpp:1221 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1235 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1250 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1267 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1288 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1311 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1337 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1366 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1398 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1407 sha=f0ce464b9d06 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-cxx14/smart_ptr/unique_ptr.hpp:1409 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+

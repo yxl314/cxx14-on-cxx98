@@ -245,6 +245,11 @@ class Guard(object):
     def cxx14_capable(self):
         """编译器是否支持 -std=c++14（centos6 gcc 4.4.7 不支持：oracle 真编译
         检查必须按环境跳过，否则会把「编译器无 C++14」误判成假绿）。"""
+        if getattr(self, "_assume_cxx14", False):
+            # selftest 的合成树与编译器能力无关：显式假定支持 C++14，
+            # 否则老编译器（centos6 gcc 4.4.7）上 selftest 会因 oracle 配对
+            # 测试被「能力跳过」而与合成构建目录的登记对账自相矛盾。
+            return True
         if getattr(self, "_cxx14_ok", None) is not None:
             return self._cxx14_ok
         fd, path = tempfile.mkstemp(suffix=".cpp", prefix="cxx14_probe_")
@@ -481,6 +486,7 @@ def run_selftest():
     def expect(root, want_fail, label):
         g = Guard(os.path.join(root, "src"), os.path.join(root, "build"),
                   do_compile=False)
+        g._assume_cxx14 = True
         g.run()
         v = g.violations
         if want_fail and not v:

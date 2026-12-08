@@ -2,21 +2,14 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：_review/error-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 12 条。
+# 共 5 条。
 
 ## cxx14/error/exception.hpp
 cxx14/error/exception.hpp:305 sha=3c52d87f9c35 [C] rethrow_exception 尾部 CXX14_BUILTIN_ABORT() 防御行（重抛原语不返回；标准要求不可达）
 cxx14/error/exception.hpp:311 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
 cxx14/error/exception.hpp:407 sha=c08e21e30604 [C] throw_with_nested 尾部 terminate() 防御行（函数为 CXX14_NORETURN，正常路径不可达）
-cxx14/error/exception.hpp:437 sha=90025ed3ee5d [EH] __rethrow_if_nested_impl 的 dynamic_cast 空指针分支：非空路径由 rethrow_if_nested 正例覆盖；空路径需「多态且派生自 nested_exception 但 nested_ptr 为空」的异常，调用即 terminate()（标准语义），不可测
 
 ## cxx14/error/system_error.hpp
-cxx14/error/system_error.hpp:302 sha=b69d377a45db [EH] error_code::message() 返回 string 的 EH cleanup edge（函数已覆盖，返回临时量构造的异常边恒 0）
-cxx14/error/system_error.hpp:378 sha=b69d377a45db [EH] error_condition::message() 返回 string 的 EH cleanup edge（同上）
 cxx14/error/system_error.hpp:422 sha=657a98ffbe2e [EH] operator==(condition,code) 短路表达式的 EH edge（两类别 equivalent 调用均覆盖，异常边恒 0）
 cxx14/error/system_error.hpp:511 sha=c2b7df6201fd [EH] __errno_message 函数收尾行（返回 string 的 EH landing-pad；函数体已覆盖）
-cxx14/error/system_error.hpp:522 sha=1d694c0ec8c1 [EH] _Generic_error_category::message 返回 __errno_message 的 EH edge
-cxx14/error/system_error.hpp:538 sha=1d694c0ec8c1 [EH] _System_error_category::message 返回 __errno_message 的 EH edge
-cxx14/error/system_error.hpp:568 sha=80de8e69658b [EH] generic_category() 静态单例初始化 guard 的异常路径（ctor throw() 不可能抛；仅 unwind 登记）
-cxx14/error/system_error.hpp:575 sha=e9cdb27b79e0 [EH] system_category() 静态单例初始化 guard 的异常路径（同上）
 

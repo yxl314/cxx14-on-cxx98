@@ -858,8 +858,29 @@ def main():
         if check_module_zero_executable(repo, mod):
             vacuum_modules.add(mod)
 
-    per_module = aggregate(files, repo, args.module or None)
-    summary = summarize(per_module, repo, platform, exceptions)
+    # v8.3 收口：全库模式此前把 17 个模块的例外合并成一个 dict 后一次性
+    # summarize，导致「某模块的例外被另一模块的文件覆盖/统计口径漂移」，
+    # 出现同一份 gcov 数据在 --module X 下 PASS、全库模式 FAIL 的不一致。
+    # 改为全库模式逐模块 aggregate + 逐模块例外（与 --module 完全同路径），
+    # 再汇总 totals——保证两种入口判定一致。
+    if args.module:
+        per_module = aggregate(files, repo, args.module)
+        summary = summarize(per_module, repo, platform, exceptions)
+    else:
+        per_module = aggregate(files, repo, None)
+        summary = {}
+        exc_dir2 = os.path.join(repo, "docs", "test-contract")
+        for mod in PUBLIC_MODULES:
+            pm = aggregate(files, repo, mod)
+            exc = {}
+            cand2 = os.path.join(exc_dir2, "%s.coverage-exceptions" % mod)
+            if not args.no_exceptions and os.path.isfile(cand2):
+                exc, bad2, _d2 = load_coverage_exceptions(cand2, repo)
+                if bad2:
+                    die("--exceptions 有 %d 行无法解析：%s（%s）" %
+                        (len(bad2), "；".join(bad2[:3]), cand2))
+            _res = summarize(pm, repo, platform, exc)
+            summary[mod] = _res[mod]
     modules = [args.module] if args.module else list(PUBLIC_MODULES)
 
     # ---- 输出：JSON ----

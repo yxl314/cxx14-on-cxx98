@@ -2,19 +2,9 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：_review/move-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 12 条。
+# 共 2 条。
 
 ## cxx14/move/move.hpp
-cxx14/move/move.hpp:403 sha=957f0eb106a5 [EH] steal_dispatch<false> 放置构造 ::new 的 EH 清理臂（正常路径不执行）
-cxx14/move/move.hpp:411 sha=e6eca2d70d75 [EH] steal_dispatch<true> 放置构造 T(tag<T>) 的 EH 清理臂
-cxx14/move/move.hpp:419 sha=d06f78ac4da9 [EH] heap_dispatch<false> new T(__src) 的分配失败 EH 清理臂
-cxx14/move/move.hpp:426 sha=c2232fe4238a [EH] heap_dispatch<true> new T(tag<T>(__src)) 的分配失败 EH 清理臂
-cxx14/move/move.hpp:551 sha=80428e5d65f3 [EH] rvalue(T*) 窃取失败 catch 内 delete __p 的 EH 臂（析构违约再抛路径）
-cxx14/move/move.hpp:557 sha=80428e5d65f3 [EH] rvalue(T*) 正常路径 delete __p 的 EH 臂（析构不抛是契约前提）
-cxx14/move/move.hpp:675 sha=80428e5d65f3 [EH] release 的 catch 内 delete __p 的 EH 臂（析构违约再抛路径）
 cxx14/move/move.hpp:730 sha=c2b7df6201fd [EH] make_rvalue 返回 rvalue<T> 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:736 sha=80d26b52538a [EH] make_rvalue_copy 中 new T(v) 的分配/构造失败 EH 清理臂
-cxx14/move/move.hpp:737 sha=c2b7df6201fd [EH] make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 cxx14/move/move.hpp:1169 sha=c2b7df6201fd [EH] exchange(T&, const T&) 返回 T 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:1266 sha=c2b7df6201fd [EH] exchange(T&, const tag<T>&) 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 
