@@ -592,6 +592,7 @@ TEST(ApiConfSeq, Row38_VectorInsertFill)
   CXX14_CONFORMANCE_MEMBER(V, V::iterator, insert,
                             (V::const_iterator, V::size_type, const int&));
   V v(2, 1);
+  v.reserve(8);                  // 预留容量：GCC 11 -O3 会把 fill 目标误判为原 2 元素分配
   V::iterator r = v.insert(v.cbegin(), 3, 7);
   EXPECT_EQ(7, *r);
   EXPECT_EQ(5u, v.size());
