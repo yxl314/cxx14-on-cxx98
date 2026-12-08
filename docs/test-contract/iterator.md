@@ -53,7 +53,7 @@
 | 31 | `crbegin/crend` | A | [iterator.range] | 返回 const_reverse_iterator | 数组 crbegin 返回 reverse_iterator<const T*> | 不抛 | O(1) | range_access_test:ReverseAccess | `[x]` |
 | 32 | `begin/end/cbegin/cend(std::valarray)` | B | [iterator.range]（宿主 valarray 互操作，BUG-ITERATOR-005 回归） | 参考实现（GCC 6.4 + <valarray>）对 valarray 提供 begin/end/cbegin/cend，语义=首元素指针/size；取址用 addressof（DR2188 同源） | C++98 无法表达 trailing-return decltype，显式补 6 个重载；const/非 const、写穿透、单元素、元素重载 operator& | 不抛 | O(1) | range_access_test:ValarrayInterop | `[x]` |
 | 33 | `非成员 size/empty/data` | C | [iterator.range]（C++17 新增） | 超出 C++14 目标范围 → 显式不提供 | 负向证明 cxx14::size 不存在 | — | — | negative/iterator/neg_range_access_size_not_provided.cpp | `[x]` |
-| 34 | `initializer_list 的 range access 重载` | C | [iterator.range]（C++11） | initializer_list 需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 语法不可表达（同算法模块 min/max initializer_list 结论） | — | — | 契约登记（无负向文件：语法不可表达） | `[x]` |
+| 34 | `initializer_list 的 range access 重载` | C | [iterator.range]（C++11） | initializer_list 需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 语法不可表达（同算法模块 min/max initializer_list 结论） | — | — | negative/iterator/neg_initializer_list_range_not_provided.cpp | `[x]` |
 | 35 | `宿主 std 迭代器 → cxx14 distance/advance/next/prev（tag 归一）` | A | [iterator.operations] 互操作（BUG-ITERATOR-001 P1 修复面） | 宿主 std tag 经 6 个归一重载转发：::std::input/forward(派生)/bidirectional/random_access | std::vector/list/deque/istream_iterator/istreambuf_iterator/自定义 std tag 迭代器；计次仍最优 | 迭代器操作异常透传 | O(1)/O(n) 同上 | distance_advance_test:HostStdInputIteratorInterop、interop_test 全部、iterator_diff_test:itd_host_input_advance | `[x]` |
 | 36 | `cxx14::iterator_traits<宿主迭代器> 转发` | A | [iterator.traits]/1 | 转发宿主五件套（category 为宿主 std tag） | std::vector/list/istream_iterator 五件套逐项 | 不抛 | O(1) | traits_test:HostStdIteratorForwarding | `[x]` |
 | 37 | `cxx14 适配器迭代器的 traits/五件套` | A | [iterator.traits] | reverse_iterator/move_iterator/插入迭代器/流迭代器五件套 | value_type=void（输出迭代器）、流迭代器 pointer/reference 形态 | 不抛 | O(1) | traits_test:AdapterIteratorTraits、StreamIteratorTraits | `[x]` |
@@ -92,6 +92,24 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 
 命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_iterator`；干净 gcda 后跑 10 个测试二进制；`coverage_report.py --build-dir build-cov --module iterator --backend lcov --gate`。
 
+### 4.4 task-67 签名探针增量复核（2026-12-08，分支 `probe/rev-build`）
+
+命令（worktree `_wt/rev-build-probe`）：`cmake -B _cov -DCXX14_ENABLE_COVERAGE=ON
+-DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_INFRA_TESTS=OFF` → 构建 49 个模块目标（-j4）
+→ `ctest --test-dir _cov -L cxx14_module_iterator` = **12/12 PASS**（含新增探针 TU
+`tests/unit/iterator/api_conformance_test.cpp`，35 个 A/B 行 / 35 个 TEST）→
+`python3 tools/coverage_report.py --build-dir _cov --module iterator --gate`。
+
+实测（探针加入后重跑，单头 `iterator/iterator.hpp`）：
+
+```text
+iterator       100.0%    337/337     100.0%      50/50
+覆盖率门禁 PASS：1 个模块 line/branch 均 100%
+```
+
+0 条例外；`_review/iterator-coverage-gaps.md` 记录“无缺口”。探针 TU 未引入新的
+不可达行（35 行探针全部真实调用，含 5 个适配器/range access 族）。
+
 ## 5. 先红后绿（mutation）证据
 
 | # | 契约点 | 注入（iterator.hpp:line） | 注入内容 | 结果 | 杀死测试 |
@@ -100,6 +118,21 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 | 2 | `istream_iterator` 相等语义（[istream.iterator]） | `:1291` `(_M_ok == __x._M_ok) && (...) ` | `flip-comparison: == → !=` | **MUTATION KILLED** | `stream_iterators_test` 的 4 个用例（2/10 测试目标红） |
 
 两次均 `restore: OK`。
+
+### 5.1 签名级探针门禁（task-67 先红后绿，2026-12-08）
+
+| 阶段 | 命令 | 结果 |
+|---|---|---|
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module iterator` | FAIL：35 条 A/B 行“缺少签名级探针”+ #34 C 类行负向证据不可解析，日志 `_review/iterator-probe-red.log` |
+| 绿（新增 35 个签名探针 + #34 负向用例 + 证据列修正） | 同上 `--gate` | PASS，日志 `_review/iterator-probe-green.log` |
+
+- C 类行 #34（initializer_list 的 range access 重载，C++98 语法不可表达）补真实负向
+  用例 `tests/negative/iterator/neg_initializer_list_range_not_provided.cpp`
+  （`NEG-EXPECT` + `NEG-LINE`，证明 `cxx14::initializer_list` 类型不存在），
+  契约 #34 证据列同步引用该文件（原为“契约登记（无负向文件）”无法被门禁解析）。
+- 探针编译期差异均为**探针期望错误**，未修改 `include/cxx14/iterator/`（0 个签名级
+  实现缺陷）：`advance` 的迭代器形参是**引用**（`void(*)(int*&, ptrdiff_t)`）；
+  `reverse_iterator` 比较以 base 反向序（`a<b` 为 false、`b-a` 为负值）。
 
 ## 6. 已知差异 / 边界 / 新发现
 

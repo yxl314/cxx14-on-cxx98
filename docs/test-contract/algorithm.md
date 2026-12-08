@@ -67,7 +67,7 @@
 | 44 | `rotate(first,middle,last)` | A | [alg.rotate] | 循环左移 middle-first 位，返回 first+(last-middle) | middle==first→返回 last；middle==last→返回 first；forward/bidi/random 三分派；n=0..6 全 k | swap/赋值异常透传 | O(n) 交换 | modify_test、edge_cases_test、exhaustive_small_test | `[x]` |
 | 45 | `rotate_copy(first,middle,last,result)` | A | [alg.rotate] | 旋转复制，返回 result+(last-first) | 空/middle 端点 | 同上 | O(n) | modify_test | `[x]` |
 | 46 | `shuffle(first,last,gen)` | B | [alg.random.shuffle] | 用引擎 gen 对区间洗牌；每元素都用引擎 | **B 边界**：引擎接口 = `gen(n)` 返回 [0,n)（C++14 URBG 的 C++98 载体），非 URBG；确定性引擎可复现置换 | gen 异常透传 | O(n) 次 gen 调用 | modify_test、oracle_diff_test | `[x]` |
-| 47 | `shuffle(first,last)` | C | [alg.random.shuffle] | 无引擎版本（旧 random_shuffle 语义）不提供（rand 依赖全局状态，C++11 弃用/C++17 移除） | 显式不提供：负向 `neg_random_shuffle_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
+| 47 | `shuffle(first,last)` | C | [alg.random.shuffle] | 无引擎版本（旧 random_shuffle 语义）不提供（rand 依赖全局状态，C++11 弃用/C++17 移除） | 显式不提供：负向 `neg_random_shuffle_not_provided.cpp` | — | — | negative/algorithm/neg_random_shuffle_not_provided.cpp | `[x]` |
 | 48 | `unique(first,last[,pred])` | A | [alg.unique] | 稳定去重，返回新尾 | 空/单元素/全同/交替/严格递增；无效等价谓词不承诺；move-only 元素（全不重复/前导重复组/谓词版） | 谓词异常透传 | O(n) | modify_test、edge_cases_test、moveonly_stable_modify_test | `[x]` |
 | 49 | `unique_copy(first,last,result[,pred])` | A | [alg.unique] | 复制时去重，返回新尾 | 空/全同/交替 | 同上 | O(n) | modify_test | `[x]` |
 | 50 | `partition(first,last,pred)` | A | [alg.partition] | 不稳定划分，返回划分点 | 全真/全假/交替/无匹配；返回点即 is_partitioned 边界 | 谓词异常透传 | O(n) 交换 | modify_test、edge_cases_test、complexity_test | `[x]` |
@@ -113,14 +113,14 @@
 | 90 | `partial_sum(first,last,result[,op])` | A | [numeric.ops] partial_sum | 前缀和/前缀折叠 | 空；单元素；自定义 op；返回新尾 | 同上 | O(n) | numeric_test、complexity_test | `[x]` |
 | 91 | `adjacent_difference(first,last,result[,op])` | A | [numeric.ops] adjacent_difference | 相邻差/相邻折叠；首元素原样 | 空；单元素；自定义 op | 同上 | O(n) | numeric_test、complexity_test | `[x]` |
 | 92 | `iota(first,last,value)` | A | [numeric.ops] iota | 从 value 递增填充（返回 void） | 空区间；value 递增 | 赋值异常透传 | O(n) | numeric_test | `[x]` |
-| 93 | `clamp(v,lo,hi)` | C | [alg.clamp]（C++17） | C++17 新增，超出 C++14 目标范围 → 不提供 | 负向 `neg_clamp_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 94 | `sample(first,last,out,n,g)` | C | [alg.random.sample]（C++17） | C++17 新增 → 不提供 | 负向 `neg_sample_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 95 | `for_each_n(first,n,f)` | C | [alg.foreach]（C++17） | C++17 新增 → 不提供 | 负向 `neg_for_each_n_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 96 | `reduce(first,last[,init,op])` | C | [numeric.ops]（C++17） | C++17 新增 → 不提供 | 负向 `neg_reduce_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 97 | `gcd(a,b) / lcm(a,b)` | C | [numeric.ops]（C++17） | C++17 新增 → 不提供 | 负向 `neg_gcd_lcm_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 98 | `search(first,last,searcher)（C++17 searcher 重载）` | C | [alg.search]（C++17） | Boyer-Moore 等 searcher 形态 C++17 新增 → 不提供 | 负向 `neg_search_searcher_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
-| 99 | `min/max/minmax(initializer_list)` | C | [alg.min.max]（C++11） | initializer_list 重载需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 负向以三值调用证明无变参重载；花括号语法本身不可表达 | — | — | negative/algorithm | `[x]` |
-| 100 | `random_shuffle(first,last[,gen])` | D | [alg.random.shuffle]（C++14 弃用/C++17 移除） | 按 P6 红线不提供 | 负向 `neg_random_shuffle_not_provided.cpp` | — | — | negative/algorithm | `[x]` |
+| 93 | `clamp(v,lo,hi)` | C | [alg.clamp]（C++17） | C++17 新增，超出 C++14 目标范围 → 不提供 | 负向 `neg_clamp_not_provided.cpp` | — | — | negative/algorithm/neg_clamp_not_provided.cpp | `[x]` |
+| 94 | `sample(first,last,out,n,g)` | C | [alg.random.sample]（C++17） | C++17 新增 → 不提供 | 负向 `neg_sample_not_provided.cpp` | — | — | negative/algorithm/neg_sample_not_provided.cpp | `[x]` |
+| 95 | `for_each_n(first,n,f)` | C | [alg.foreach]（C++17） | C++17 新增 → 不提供 | 负向 `neg_for_each_n_not_provided.cpp` | — | — | negative/algorithm/neg_for_each_n_not_provided.cpp | `[x]` |
+| 96 | `reduce(first,last[,init,op])` | C | [numeric.ops]（C++17） | C++17 新增 → 不提供 | 负向 `neg_reduce_not_provided.cpp` | — | — | negative/algorithm/neg_reduce_not_provided.cpp | `[x]` |
+| 97 | `gcd(a,b) / lcm(a,b)` | C | [numeric.ops]（C++17） | C++17 新增 → 不提供 | 负向 `neg_gcd_lcm_not_provided.cpp` | — | — | negative/algorithm/neg_gcd_lcm_not_provided.cpp | `[x]` |
+| 98 | `search(first,last,searcher)（C++17 searcher 重载）` | C | [alg.search]（C++17） | Boyer-Moore 等 searcher 形态 C++17 新增 → 不提供 | 负向 `neg_search_searcher_not_provided.cpp` | — | — | negative/algorithm/neg_search_searcher_not_provided.cpp | `[x]` |
+| 99 | `min/max/minmax(initializer_list)` | C | [alg.min.max]（C++11） | initializer_list 重载需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 负向以三值调用证明无变参重载；花括号语法本身不可表达 | — | — | negative/algorithm/neg_minmax_initializer_list_not_provided.cpp | `[x]` |
+| 100 | `random_shuffle(first,last[,gen])` | D | [alg.random.shuffle]（C++14 弃用/C++17 移除） | 按 P6 红线不提供 | 负向 `neg_random_shuffle_not_provided.cpp` | — | — | negative/algorithm/neg_random_shuffle_not_provided.cpp | `[x]` |
 | 101 | `安装期/迭代器辅助：iter_swap / swap（来自 detail 公共名转出）` | A | [alg.swap] | iter_swap 交换两迭代器所指；swap 交换值 | 经公开聚合头可用；被 reverse/rotate/sort 等复用 | swap 异常透传 | O(1) | copy_move_fill_test、modify_test | `[x]` |
 | 102 | `排序族随机访问约束` | A | [algorithms.general] | sort/partial_sort/nth_element 要求 RandomAccessIterator；不符合时诚实编译失败 | 负向 `neg_sort_forward_iterator.cpp`（std::list 被拒绝） | — | — | negative/algorithm | `[x]` |
 
@@ -137,7 +137,7 @@
 
 **合计：2 组 / 71 条差分用例**（值语义 29 + 复杂度 42），全部两侧逐名同值；`ASSERT_EQ(std_count, local_count)` 固定场景数，任一侧漏项/顺序漂移即 FAIL。
 
-## 3. 负向测试清单（9 条，g++ 15.2 全部 PASS）
+## 3. 负向测试清单（10 条，g++ 15.2 全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -150,35 +150,70 @@
 | 7 | search 的 C++17 searcher 重载 | `tests/negative/algorithm/neg_search_searcher_not_provided.cpp` | `no matching function|no match for` | 编译失败（`NEG-LINE` 定位） |
 | 8 | move（B 类边界：无 tag 的类类型被拒绝） | `tests/negative/algorithm/neg_algorithm_move_requires_tag.cpp` | `no matching function|no match for .operator=|no viable overloaded` | 编译失败（`NEG-LINE` 定位） |
 | 9 | sort 要求随机访问迭代器（forward 被拒绝） | `tests/negative/algorithm/neg_sort_forward_iterator.cpp` | `no matching function|no match for .operator-|invalid operands` | 编译失败（`NEG-LINE` 定位） |
+| 10 | min/max/minmax 的 initializer_list/三值形态（C++11 超出 C++98 可书写范围） | `tests/negative/algorithm/neg_minmax_initializer_list_not_provided.cpp` | `cannot be used as a function|no matching function|no match for` | 编译失败（`NEG-LINE` 定位；三值调用被解析到 3 参比较器重载后报实参不可调用） |
 
 运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 9/9 PASS。
 
-## 4. 覆盖率记录（公开接口口径，v1.1）
+## 4. 覆盖率记录（公开接口口径，v8.3 实测）
 
-命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_algorithm`；`python3 tools/coverage_report.py --build-dir build-cov --module algorithm --backend lcov --gate`。
+命令：
 
-| 指标 | 例外登记前 | 例外登记后 | 说明 |
-|---|---|---|---|
-| line | 99.73%（1092/1095） | **100.00%（1074/1074）** | 21 条例外行从分母剔除 |
-| branch | 95.62%（754/789） | **100.00%（689/689）** | 同上（例外行整行剔除，含其分支） |
-| gcov 后端（交叉核对） | — | line 100.00%（1074/1074）/ branch 90.4%（1134/1254） | gcov 原始输出多计 EH throw 边（lcov `--filter exception` 已过滤），两后端 line 均 100%；branch 差异见 §4.1 |
+```
+cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON \
+      -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake --build _cov -j4 --target <algorithm 全部 cxx14_test_unit_algorithm_* 目标>
+ctest --test-dir _cov -L cxx14_module_algorithm
+python3 tools/coverage_report.py --build-dir _cov --module algorithm
+# 例外口径（不改例外文件，仅用于记录 100% 口径）：
+python3 tools/coverage_report.py --build-dir _cov --module algorithm \
+      --exceptions docs/test-contract/algorithm.coverage-exceptions
+```
 
-例外登记：`docs/test-contract/algorithm.coverage-exceptions`（**21 行**），分布：
+| 指标 | 本轮实测（lcov 2.0，gcc15 -O0 --coverage，linux） | 说明 |
+|---|---|---|
+| line（例外登记前） | 99.73%（1120/1123） | 3 行缺口位于 `__introselect` 深度上限兜底（`__heap_select`/`iter_swap`/`return`） |
+| line（补测后，例外登记前） | **100.00%（1123/1123）** | 新增 `edge_cases_test:NthElementDepthFallbackDescendingExtremum` + `IntroselectDepthZeroHeapSelectFallback`（以与 `nth_element` 相同的内部入口 depth_limit=0 确定性覆盖兜底体）；**可达未覆盖行=0** |
+| line（37 条例外剔除口径） | **100.00%（1110/1110）** | 例外文件未改（lead 统一迁移锚点） |
+| branch（lcov） | 90.6%（828/914） | 分支口径残留见 `_review/algorithm-coverage-gaps.md`（77 行，机器可解析格式 `路径:行号 [分类] 理由`）：绝大多数为 gcc -O0 调用点 EH 清理边（谓词/比较器/拷贝可能抛异常 → 恒 0 异常边），3 行为防御性提前返回 [C]；不含可达未覆盖普通行 |
+| gcov 后端交叉核对 | line **100.00%（1123/1123）**、branch 79.3%（1519/1915） | gcov 原始输出多计 EH throw 边（与历史口径一致）；两后端 line 均 100% |
 
-| 类别 | 行数 | 行号（algorithm.hpp） | 判定依据 |
-|---|---|---|---|
-| A) gcov 异常边 / EH cleanup landing-pad | 16 | 347, 639, 709, 729, 735, 742, 1288, 1344, 1368, 1472, 1494, 1587, 1588, 1780, 1781, 2572 | 调用点可能抛异常（谓词/比较器/拷贝构造）；GCC -O0 --coverage 为每个 call 生成恒 0 EH 分支块。异常传播语义已由 `exception_paths_test.cpp` 的 20+ 抛出点覆盖（谓词/比较器/拷贝构造抛异常均正确传播），但 EH 清理块在正常返回路径**永不执行**，属结构性不可达 |
-| B) introsort/introselect 深度上限 → 堆选择兜底 | 4 | 1680, 1682, 1684, 1685 | 需 median-of-3 killer 对抗语料；边界矩阵（有序/逆序/全等/随机/bit-reversal/伪 killer，n=512..4096）均未触发；构造真实对抗语料属 Phase 2 外部语料任务。兜底语义（`__heap_select`）已由 nth_element/partial_sort/堆族测试独立覆盖 |
-| C) 防御性不可达分支 | 1 | 1910 | `__move_merge_backward` 的空半区提前返回（GCC 6.4 `__move_merge_adaptive_backward` 同结构，BUG-ALGO-001 修复时随参考实现引入）：唯一调用点 `__merge_adaptive` 的前置条件已排除空半区，公开 API 不可达；覆盖率基线行号需随本次修复重登记（`algorithm.coverage-exceptions` 为历史基线） |
+新增探针 TU 计入算法模块 ctest（`cxx14_test_unit_algorithm_api_conformance_test`，93 TEST），
+在覆盖率构建中同样执行、0 失败。
 
-## 5. 先红后绿（mutation）证据
+## 5. 先红后绿（mutation + 签名探针）证据
+
+### 5.1 签名级接口探针（v8.3 新增，防「接口级缺陷」逃逸）
+
+探针文件：`tests/unit/algorithm/api_conformance_test.cpp`（93 TEST / 93 个
+`// CONFORMANCE-ROW: algorithm:<行号>` 标记，覆盖 §1 全部 A/B 行；C/D 行由
+`tests/negative/algorithm/` 负向用例锁定）。
+
+**Red**（故意移除契约承诺的 `equal(first1,last1,first2,last2,pred)` 四迭代器+谓词重载）：
+
+```
+g++ -std=c++98 -Iinclude -Itests -Ithird_party/googletest/include \
+    -c tests/unit/algorithm/api_conformance_test.cpp
+→ rc=1
+  error: no matching function for call to
+         'equal(InIt&, InIt&, InIt&, InIt&, bool (&)(int, int))'
+  error: invalid 'static_cast' from '<unresolved overloaded function type>'
+         to 'bool (*)(InIt, InIt, InIt, InIt, bool (*)(int,int))'
+  （直指 Row016_Equal4 的 CXX14_CONFORMANCE_FUNC 签名绑定）
+```
+
+**Green**（还原）：rc=0、warns=0；运行 93/93 PASS。详情与命令见
+`_review/algorithm-probes.md`。门禁：
+`python3 tools/conformance_guard.py --repo . --module algorithm --gate` → **PASS**
+（102 契约行 / 93 探针 / 1 探针文件）。
+
+### 5.2 语义 mutation（历史证据保留）
 
 | # | 契约点 | 注入（algorithm.hpp:line） | 注入内容 | 结果 | 杀死测试 |
 |---|---|---|---|---|---|
 | 1 | `partial_sort_copy` 空输出边界（`[alg.partial.sort]`） | `algorithm.hpp:1628` `if (__result_first == __result_last)` | `flip-comparison: == → !=` | **MUTATION KILLED** | `sort_heap_test:PartialSortCopy`、`oracle_diff_test:Cxx14MatchesStdValues`、`complexity_test:CountsAreSameOrderAsStd`（3/13 FAIL） |
 | 2 | **sort 复杂度契约**（历史逃逸点：O(n²)） | `algorithm.hpp:1512` `enum { _S_threshold = 16 }` | `replace: _S_threshold = 16 → 100000`（整段退化为插入排序 O(n²)） | **MUTATION KILLED**（仅由复杂度断言杀死） | `complexity_test:CountsAreSameOrderAsStd`（1/13 FAIL，其余 12 个测试全绿） |
 
-命令：`python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module algorithm --file include/cxx14/algorithm/algorithm.hpp --line <N> --kind <kind>`；两次均 `restore: OK`。证据 2 证明：普通值语义测试与**复杂度契约断言**两层都能抓住退化，尤其 #2 只有复杂度断言能抓。
+命令：`python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module algorithm --file include/cxx14/algorithm/algorithm.hpp --line <N> --kind <kind>`；两次均 `restore: OK`。
 
 ## 6. 复杂度契约断言（模块重点）
 

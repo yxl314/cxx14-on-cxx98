@@ -56,7 +56,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 | 15 | `allocator_traits<A>::propagate_on_container_copy_assignment/move_assignment/swap` | A（BUG-MEMORY-005 回归：pocma/LWG2103） | 20.6.8.1/8-10 | 有成员用成员，缺失回退 `false_type` | `allocator<T>` 的 pocma=true（修前 false）；自定义成员覆写透传 | — | — | `PropagateOverrides`、`PropagateAndAlwaysEqualMembers`、oracle `*_poc*` | `[x]` |
 | 16 | `allocator_traits<A>::is_always_equal` | B（C++17 新增；GCC 6.4 C++14 分支已提供；本库按 GCC 6.4 提供） | `[allocator.traits.types]`（C++17 N4659）；GCC 6.4 `bits/alloc_traits.h:199-202` | 有成员用成员，缺失回退 `is_empty<A>::type` | 空最小分配器=true、非空=false 实测；C++14 严格口径下该名字属扩展（不影响 C++14 契约） | — | — | `IsAlwaysEqualFallback`、oracle `minimal_is_always_equal`/`nonempty_is_always_equal` | `[x]` |
 | 17 | `allocator_traits<A>::rebind_traits<U>` | A（C++98 载体：嵌套类继承，成员等价可用；类型身份与 std alias 不同，见 §7） | 20.6.8.1/12-13 | 等于 `allocator_traits<rebind_alloc<U>>` 的成员集合 | P0 回归：嵌套 `rebind` 优先（tracker 风格第二参为类型 / 第二参为**非类型**），无嵌套时 Note A 兜底（单参模板、双类型参模板）；非类型参且无嵌套 rebind → 按标准 no default 硬错（负向用例） | — | — | `RebindNoteAFallback`、`RebindPrefersNestedMemberTemplate`、`ReboundAllocatorUsable`、oracle `rebind_*`/`note_a_*`、负向 `neg_rebind_nontype_template_no_default.cpp` | `[x]` |
-| 18 | `allocator_traits<A>::rebind_alloc<U>` | **C**（C++14 alias template，C++98 不可诚实模拟 → 不提供；替换公开设施 `rebind_traits<U>` / `cxx14::__alloc_rebind<A,U>::type`） | 20.6.8.1/11（N4140） | C++14 为 alias template；C++98 无 alias template | 负向 `neg_allocator_traits_rebind_alloc_not_provided.cpp` 证明 std 形态不可用（诚实失败，不静默给错类型） | — | — | 负向用例 | `[x]` |
+| 18 | `allocator_traits<A>::rebind_alloc<U>` | **C**（C++14 alias template，C++98 不可诚实模拟 → 不提供；替换公开设施 `rebind_traits<U>` / `cxx14::__alloc_rebind<A,U>::type`） | 20.6.8.1/11（N4140） | C++14 为 alias template；C++98 无 alias template | 负向 `neg_allocator_traits_rebind_alloc_not_provided.cpp` 证明 std 形态不可用（诚实失败，不静默给错类型） | — | — | `neg_allocator_traits_rebind_alloc_not_provided.cpp` | `[x]` |
 | 19 | `allocator_traits<A>::allocate(a,n)` / `deallocate(a,p,n)` | A | `[allocator.traits.members]` 20.6.8.2/1-3 | 透传 `a.allocate(n)` / `a.deallocate(p,n)` | — | 同分配器 | O(1) | `AllocateDeallocateForwarding`、oracle `minimal_max_size_fallback`（经分配） | `[x]` |
 | 20 | `allocator_traits<A>::allocate(a,n,hint)` | A（BUG-MEMORY-003 回归） | 20.6.8.2/2 | 若 `a.allocate(n,hint)` 良构必须转发 hint，否则回退 `a.allocate(n)` | 计数分配器实测：两参重载被调用且 hint 原样转发；无两参重载时回退单参 | 同分配器 | O(1) | `AllocateForwardsHintWhenSupported`、`AllocateFallsBackWhenNoHintOverload` | `[x]` |
 | 21 | `allocator_traits<A>::construct(a,p,args...)` / `destroy(a,p)` | A（LWG2070；C++98 载体：0~8 元固定重载） | 20.6.8.2/4-5；LWG2070 | 优先调用分配器成员 `construct/destroy` 钩子；缺失回退 placement new/显式析构 | 钩子计数实测 0/1/2/3 元与 destroy 钩子优先；无钩子回退；1~8 元保非 const 左值引用（HUNT-MEMORY-REF-001：`T(int&)`/`T(volatile int&)` 可构造，std 对照等价）；2~8 元工厂（make_shared/allocate_shared）非 wrapper 裸左值仍按 const& 转发（C++98 载体边界，B 类，见 smart_ptr 契约 S14/S15）；`tag<T>` 移动载体路径 | 构造/析构异常透传 | O(1) | `ConstructDestroyWithoutHooks`、`ConstructDestroyHooksPreferred`、`ConstructWithMoveTagCarrier` | `[x]` |
@@ -169,6 +169,38 @@ $ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 
 **结构性不可达分布（实现层口径）**：异常边/cleanup landing-pad **25 条 branch**（allocator.hpp 15 + memory.hpp 10）；不可确定性触发路径 **1 行**（malloc 失败）；无数据头 0 个（公开头为聚合头，已模块级登记）。
 
+### 4.3 task-67 签名探针增量复核（2026-12-08，分支 `probe/rev-build`）
+
+命令（worktree `_wt/rev-build-probe`）：
+
+```bash
+cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+find _cov -name '*.gcda' -delete
+cmake --build _cov -j4 --target cxx14_test_unit_memory_*（49 个模块目标）
+ctest --test-dir _cov -L cxx14_module_memory        # 13/13 PASS
+python3 tools/coverage_report.py --build-dir _cov --module memory \
+  --exceptions docs/test-contract/memory.coverage-exceptions --gate
+```
+
+实测输出：
+
+```text
+（不载入例外文件）memory 0.0% 0/0 0.0% 0/0 <- 无覆盖率数据
+（载入 memory.coverage-exceptions）memory 0.0% 0/0 ... <- 聚合头（0 可执行行，已登记；测试已交付）
+覆盖率门禁 PASS：1 个模块 line/branch 均 100%；聚合头模块（0 可执行行，已登记）：memory
+```
+
+**「无覆盖率数据」根因（task 要求查明）**：`memory/memory.hpp`（110 行）与
+`memory/allocator.hpp`（80 行）是纯 include/注释/using 转发聚合头，**0 可执行行**；
+gcov 只记录被编译进目标文件的实体代码，公开头没有可实例化行 → 公开分母天然为
+0/0，属 `docs/test-spec.md §5.2` 聚合头真空口径，**不是 gcda 缺失**（`_cov` 下
+memory 模块 13 个测试目标均生成 .gcda，实体在 `detail/**` 已按 §5 口径排除出公开
+分母）。第四轮新增 `detail/memory/pointer_safety.hpp` 仍是实现实体，公开头 0 可
+执行行口径不变。
+
+本模块本次新增签名探针 TU `tests/unit/memory/api_conformance_test.cpp`
+（43 个 A/B 契约行 / 43 个 TEST，全部真实调用），不改变公开头 0 可执行行口径。
+
 ## 5. 先红后绿（mutation）证据
 
 ### 5.1 自动化工具（`test_mutation_smoke.py --module memory`，公开头注入）
@@ -207,6 +239,23 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory 
 
 > 说明：M-E 的“KILLED-BY-ASSERT”判定为 catch 清理被删除后计数类型用例失败；M-G 若
 > 触发编译失败则记为 KILLED-BY-BUILD（工具/脚本按实际结果记录，见报告）。
+
+### 5.3 签名级探针门禁（task-67 先红后绿，2026-12-08）
+
+| 阶段 | 命令 | 结果 |
+|---|---|---|
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module memory` | FAIL：43 条 A/B 行全部“缺少签名级探针”（探针标记 0/43），日志 `_review/memory-probe-red.log` |
+| 绿（新增 43 个签名探针 + 修契约证据列漂移） | 同上 `--gate` | PASS（43/43 行有探针；C/D 行证据可解析），日志 `_review/memory-probe-green.log` |
+
+契约证据列漂移修正：memory #18（C 类）证据列原为“负向用例”无法解析，改为
+`neg_allocator_traits_rebind_alloc_not_provided.cpp`（与 §3 清单一致）。
+
+探针编译期发现 2 处“期望 vs 实现”差异，经核对标准均为**探针期望错误、实现正确**，
+未修改 `include/cxx14/memory/`（即本模块 0 个签名级实现缺陷）：
+① `pointer_traits<const int*>::rebind<long>::other` 标准语义为 `long*`（rebind 剥 cv），
+   契约行 #27 未列该细节，探针按标准修正期望；
+② `uses_allocator<T,A>` 实现为派生 `integral_constant` 的类而非 `true_type` 别名
+   （`::value == true`，语义相符），契约行 #38 以 `value_type` 类型 + 运行期值断言锁定。
 
 ## 6. 平台 / 字长证据
 
