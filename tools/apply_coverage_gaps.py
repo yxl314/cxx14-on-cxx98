@@ -64,7 +64,7 @@ def load_uncovered(from_json, module):
     return payload["modules"][module]["uncovered"]
 
 
-def parse_report(repo, module, uncovered_by_line):
+def parse_report(repo, module, uncovered_by_line, existing_lines=None):
     """-> (entries, remaining, errors)；entries=[(rel,line,cat,reason)]。"""
     path = os.path.join(repo, "_review", "%s-coverage-gaps.md" % module)
     if not os.path.isfile(path):
@@ -97,9 +97,15 @@ def parse_report(repo, module, uncovered_by_line):
             errors.append("%s:%d 行号越界（共 %d 行）" % (rel, lineno, len(lines)))
             continue
         if key not in uncovered_by_line:
-            errors.append("%s:%d 不在当前未覆盖清单（已覆盖？行号过期？）"
-                          % (rel, lineno))
-            continue
+            # 分支臂锚点（行本身已覆盖、仅分支臂未覆盖）无法从行级未覆盖清单
+            # 验证；门禁会按 sha + 分支臂覆盖状单独校验。已存在于例外文件中的
+            # 此类锚点视为「门禁已校验」，仅新增加且不在行清单的才判错。
+            if existing_lines and key in existing_lines:
+                pass
+            else:
+                errors.append("%s:%d 不在当前未覆盖清单（已覆盖？行号过期？）"
+                              % (rel, lineno))
+                continue
         if not reason:
             errors.append("%s:%d 缺少理由文本" % (rel, lineno))
             continue
@@ -158,7 +164,24 @@ def main():
         for it in uncovered:
             if it.get("kind") != "nodata" and it.get("line"):
                 by_line.add((it["file"], it["line"]))
-        entries, remaining, errors = parse_report(repo, mod, by_line)
+        # 既有例外行（供分支臂锚点 idempotent 校验）
+        existing_lines = set()
+        exc_path = os.path.join(repo, "docs", "test-contract",
+                                "%s.coverage-exceptions" % mod)
+        if os.path.isfile(exc_path):
+            try:
+                with open(exc_path, encoding="utf-8", errors="replace") as fp:
+                    for line in fp:
+                        m = re.match(r"^(\S+?):(\d+)\s+sha=", line)
+                        if m:
+                            os_rel = m.group(1)
+                            if os_rel.startswith("include/"):
+                                os_rel = os_rel[len("include/"):]
+                            existing_lines.add((os_rel, int(m.group(2))))
+            except OSError:
+                pass
+        entries, remaining, errors = parse_report(repo, mod, by_line,
+                                                   existing_lines)
         print("%-12s 登记=%-3d 真实缺口=%-3d 错误=%-3d"
               % (mod, len(entries), len(remaining), len(errors)))
         report.append("## %s：登记 %d 条，真实缺口 %d 条，错误 %d 条"

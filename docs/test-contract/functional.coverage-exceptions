@@ -1,59 +1,18 @@
 # functional 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 由 tools/add_coverage_exceptions.py 追加（仅结构性不可达：可达行请补测试）。
-# 共 46 条。
+# 来源：_review/functional-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 共 5 条。
 
 ## cxx14/functional/bind.hpp
 cxx14/functional/bind.hpp:3637 sha=c2b7df6201fd [EH] bind(f,b0,b1) 定长重载函数收尾行：返回临时 _Bind 的 EH landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖）
-cxx14/functional/bind.hpp:3700 sha=c2b7df6201fd [EH] bind(tag<_Func>) 0 元 tag 形参重载收尾行（同上，返回载体临时量的 EH landing-pad）
-cxx14/functional/bind.hpp:3714 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0) 收尾行（同上）
-cxx14/functional/bind.hpp:3728 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0, b1) 收尾行（同上）
-cxx14/functional/bind.hpp:3742 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0, b1, b2) 收尾行（同上）
-cxx14/functional/bind.hpp:3756 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0..b3) 收尾行（同上）
-cxx14/functional/bind.hpp:3770 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0..b4) 收尾行（同上）
-cxx14/functional/bind.hpp:3784 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0..b5) 收尾行（同上）
-cxx14/functional/bind.hpp:3798 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0..b6) 收尾行（同上）
-cxx14/functional/bind.hpp:3812 sha=c2b7df6201fd [EH] bind(tag<_Func>, b0..b7) 收尾行（同上）
 
 ## cxx14/functional/function.hpp
-cxx14/functional/function.hpp:2425 sha=3ec0b01c6eb7 [EH] _Functor_manager<_Functor>::_M_clone 的 placement-new 拷贝分支：拷贝构造抛异常时 unwinding 才经过的 landing-pad 边（已用 big_throwing_copy 用例验证异常传播，见 §4 例外 7 条）
-cxx14/functional/function.hpp:2426 sha=367a1b67c33e [EH] 同上：new _Functor(*source) 的 cleanup 边（分配/拷贝抛异常才走）
-cxx14/functional/function.hpp:2438 sha=5a153cd183ea [EH] _M_destroy 的 delete 分支 cleanup 边（析构抛异常才走；throw() 如有析构抛异常即 terminate，非普通路径）
 cxx14/functional/function.hpp:2446 sha=7a310e4dbca8 [EH] _M_manager 的 switch 入口 EH 记账行（case 分支已覆盖，函数入口 landing-pad 记在 switch 行）
 cxx14/functional/function.hpp:2470 sha=71b822126e9f [C] 防御性 switch default（BUG-FUNCTIONAL-012：-Wall 要求枚举全覆盖；正常操作码不可达）
 cxx14/functional/function.hpp:2471 sha=db2eeaf2f910 [C] 同上的 default break;（防御未来新增操作码）
-cxx14/functional/function.hpp:2520 sha=e022299e058d [EH] _M_init_functor 的 new _Functor(__f) cleanup 边（构造抛异常才走）
 
 ## cxx14/functional/invoke.hpp
-cxx14/functional/invoke.hpp:259 sha=c2b7df6201fd [EH] invoke(_Fn&) 0 元重载的函数收尾 `}` 行：geninfo 合成的 DA:259,0 记录；该函数无局部清理对象，编译不出 EH landing-pad，任何调用（含 throw 穿透，已由 tests/unit/functional/invoke_throw_unwind_test.cpp 验证）都不会在该行产生执行计数——gcov 行映射结构性伪缺口（与 bind.hpp:3637/function.hpp 收尾行同族）
-cxx14/functional/invoke.hpp:420 sha=a53b3080c778 [EH] 成员函数指针调用表达式 INVOKE(pmf,obj) 的 EH edge（函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 恒 0；throwing_target 用例已逐条验证异常穿透）
-cxx14/functional/invoke.hpp:435 sha=dc9e480fc79e [EH] 同上：INVOKE(pmf,obj,a1) 的 EH edge
-cxx14/functional/invoke.hpp:441 sha=b18b03ce6033 [EH] 同上：INVOKE(pmf,obj*,a1) 的 EH edge
-cxx14/functional/invoke.hpp:450 sha=e960b540522b [EH] 同上：INVOKE(pmf,obj,a1,a2) 的 EH edge
-cxx14/functional/invoke.hpp:456 sha=c58bf560d731 [EH] 同上：INVOKE(pmf,obj*,a1,a2) 的 EH edge
-cxx14/functional/invoke.hpp:465 sha=bbaa16ea48a1 [EH] 同上：INVOKE(pmf,obj,a1..a3) 的 EH edge
-cxx14/functional/invoke.hpp:480 sha=dec7281263fc [EH] 同上：INVOKE(pmf,obj,a1..a4) 的 EH edge
-cxx14/functional/invoke.hpp:495 sha=399ada664e14 [EH] 同上：INVOKE(pmf,obj,a1..a5) 的 EH edge
-cxx14/functional/invoke.hpp:510 sha=271d4b988d73 [EH] 同上：INVOKE(pmf,obj,a1..a6) 的 EH edge
-cxx14/functional/invoke.hpp:525 sha=092e97a3fa07 [EH] 同上：INVOKE(pmf,obj,a1..a7) 的 EH edge
-cxx14/functional/invoke.hpp:555 sha=a53b3080c778 [EH] 同上：INVOKE(pmf,refwrap) 的 EH edge（R2 const 引用族）
-cxx14/functional/invoke.hpp:561 sha=686428bde367 [EH] 同上：INVOKE(pmf,refwrap*) 的 EH edge
-cxx14/functional/invoke.hpp:570 sha=dc9e480fc79e [EH] 同上：INVOKE(pmf,refwrap,a1) 的 EH edge
-cxx14/functional/invoke.hpp:576 sha=b18b03ce6033 [EH] 同上：INVOKE(pmf,refwrap*,a1) 的 EH edge
-cxx14/functional/invoke.hpp:585 sha=e960b540522b [EH] 同上：INVOKE(pmf,refwrap,a1,a2) 的 EH edge
-cxx14/functional/invoke.hpp:690 sha=a53b3080c778 [EH] 同上：INVOKE(pmf,obj) 的 const 分派 EH edge
-cxx14/functional/invoke.hpp:825 sha=a53b3080c778 [EH] 同上：INVOKE(pmf,obj) 的 volatile 分派 EH edge
-cxx14/functional/invoke.hpp:984 sha=70b9d5a6276f [EH] 同上：INVOKE(pmd,refwrap) 的成员数据 EH edge
-cxx14/functional/invoke.hpp:993 sha=223eea9afebb [EH] 同上：INVOKE(pmd,obj,a1) 的 EH edge
-cxx14/functional/invoke.hpp:1009 sha=d3826e0d2c95 [EH] 同上：INVOKE(pmd,refwrap,a1) 的 EH edge
-cxx14/functional/invoke.hpp:1068 sha=a8cc3db16a7f [EH] 同上：INVOKE(pmd,obj,a1..a4) 的 EH edge
+cxx14/functional/invoke.hpp:259 sha=c2b7df6201fd [C] gcov 签名行/内联克隆伪影（体行已执行；}）
 
-## cxx14/functional/mem_fn.hpp
-cxx14/functional/mem_fn.hpp:559 sha=20ed81abcf83 [EH] _Mem_fn 成员函数 1 元调用表达式的 EH edge（同上；R2 const 族）
-cxx14/functional/mem_fn.hpp:567 sha=cba657a2abdc [EH] _Mem_fn 成员函数（obj*）1 元 EH edge
-cxx14/functional/mem_fn.hpp:575 sha=aa3fe0623b1b [EH] _Mem_fn 成员函数（reference_wrapper）1 元 EH edge
-cxx14/functional/mem_fn.hpp:584 sha=4c55a67b102d [EH] _Mem_fn 成员函数（const obj）1 元 EH edge
-cxx14/functional/mem_fn.hpp:593 sha=4c55a67b102d [EH] _Mem_fn 成员函数（const obj*）1 元 EH edge
-cxx14/functional/mem_fn.hpp:643 sha=2e0cece13e09 [EH] _Mem_fn 成员函数 3 元 EH edge
-cxx14/functional/mem_fn.hpp:854 sha=d08e1e3db5c1 [EH] _Mem_fn 成员函数 0 元（const obj）EH edge
+
