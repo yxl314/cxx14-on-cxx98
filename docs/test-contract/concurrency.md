@@ -89,6 +89,8 @@
 | 最终（353 条例外，含 task-112 新增 148 条登记） | **100.0%**（1334/1334） | **100.0%**（1116/1116） | **`--gate` PASS** |
 | **v7.7.0 文档冻结口径** | — | — | **例外文件实测 210 条**（16 例外文件 / 593 条 gate 口径的组成部分；上表 353/89 行为历史记录） |
 
+**v8.3 签名级探针后重测（task-69，2026-12-08）**：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF` → `cmake --build _cov -j4` → `ctest --test-dir _cov -L cxx14_module_concurrency -j4`（**28/28 PASS**，含签名级探针 TU `tests/unit/concurrency/api_conformance_test.cpp`，27 TEST）→ `python3 tools/coverage_report.py --build-dir _cov --module concurrency --gate`：line **2034/2175 = 93.5%**、branch **1181/1750 = 67.5%**。探测前基线（lead 提供）为 line 93.8% / branch 68.0%，探针使大量此前**未实例化模板面**（packaged_task 0~7 元、async 0~7 元、future/promise 三形态、shared_timed_mutex/shared_lock、condition_variable_any 等）进入 gcov 分母；未覆盖 141 行逐行登记于 `_review/concurrency-coverage-gaps.md`（机器可解析格式，分类 `[EH]`/`[platform]`/`[C]`），无「可达且可注入」未测接口。锚点迁移由 lead 统一执行（本任务不改 `.coverage-exceptions`），迁移后 gate 方可 100%/100%。
+
 task-112 新增登记 148 条分类：A 平台错误分支 22 / B EH·cleanup/分配失败边 44 / C 防御性·UB·death-child 不回写 12 / D 多实例化合成分支 26 / E gcov 行映射尾行与模板实例化记账 44。原则不变：**能测的真实语义路径全部补测**（见 §4.1），仅对不可注入/不可回写的结构性分支登记；登记项数与理由逐条见 `concurrency.coverage-exceptions`。
 
 ### 4.1 task-112 新增 TU（3 个，36 TEST；总 18 TU / 168 TEST）
@@ -115,6 +117,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module concurrency \
 | 1 | future_error::what 前缀 `std::future_error: ` | `future.hpp:201` | replace `"std::future_error: "` → `"future_error: "` | **MUTATION KILLED**（FutureError.WhatHasStdPrefix/ThrownAndCaughtAsLogicError FAIL） |
 | 2 | call_once 异常回滚（重试语义） | `mutex.hpp:1148` | replace `__once._M_state = 0;` → `= 2;` | **MUTATION KILLED**（CallOnce.ExceptionRollsBackAndAllowsRetry FAIL） |
 | 3 | thread::joinable 语义 | `thread.hpp:306` | replace `return !(_M_id == id());` → `return (_M_id == id());` | **MUTATION KILLED**（ThreadDeathTest.DestructorTerminatesWhenJoinable FAIL） |
+| 4 | #8 锁标签 `defer_lock_t` 默认构造 | `mutex.hpp:425` | replace `explicit defer_lock_t() { }` → `explicit defer_lock_t(int) { }` | **SIGNATURE-MUTATION KILLED-BY-BUILD**：签名级探针 `api_conformance_test.cpp` 的 `CXX14_CONFORMANCE_CTOR(cxx14::defer_lock_t, ())` 编译失败（`no matching function for call to defer_lock_t::defer_lock_t()`）；还原后编译通过（GREEN_RC=0） |
 
 命令模板：`python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module concurrency --file include/cxx14/concurrency/<hpp> --line N --kind replace --old '<old>' --new '<new>'`
 （证据：`evidence/mutation_a.log` / `mutation_b.log` / `mutation_c.log`；注入后头文件均已还原，`git status` 无库改动。）

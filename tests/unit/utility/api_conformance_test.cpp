@@ -173,15 +173,17 @@ TEST(ApiConformanceUtility, PairCopyAssign)
 TEST(ApiConformanceUtility, PairConvertAssign)
 {
   // CONFORMANCE-ROW: utility:8
-  typedef PairIS& (PairIS::*cxx14_probe_assign_t)(const PairLL&);
-  cxx14_probe_assign_t f =
-      static_cast<cxx14_probe_assign_t>(&PairIS::operator=<long, long>);
-  (void)f;
-  CXX14_CONFORMANCE_TYPE(PairIS);
-  PairIS p(0, std::string(""));
-  PairLL src(9L, 10L);
-  p = static_cast<PairLL>(src);
+  // 旧编译器（gcc4.4/clang3.4）无法对受 enable_if 约束的成员函数模板取址；
+  // 用「显式模板实参的 operator= 调用」锁定模板存在性 + 返回类型 + 实参形态
+  // （gcc4.4/clang3.4 均支持该调用写法，实测通过）。
+  typedef cxx14::pair<long, long> PairLL;
+  CXX14_CONFORMANCE_TYPE(PairLL);
+  PairLL p(0, 0);
+  cxx14::pair<int, int> src(9, 10);
+  PairLL& r = p.operator=<int, int>(src);
+  EXPECT_EQ(&r, &p);
   EXPECT_EQ(9, p.first);
+  EXPECT_EQ(10, p.second);
 }
 
 // #9 pair(const tag<U1>&, const tag<U2>&) tag 转发构造
