@@ -33,8 +33,11 @@ v8.2.0 契约与测试规模（2026-12-07，代码冻结 `4c8587f`）
 | 伞头 `cxx14` | `cxx14.md` | 31 | 90 | 6 |
 | **全仓合计** | **19 份契约** | **287** | **1,776** | **240** |
 
-> 验收口径：`ctest` 全量 **343/343**（287 单元 TU + 11 集成 + 45 infra，
-> `CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **14/14** PASS。
+> 验收口径（v8.3 起）：`ctest` 全量 **343/343**（287 单元 TU + 11 集成 + 45
+> infra，`CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **15/15** PASS（新增
+> `conformance_guard`）；**每个 A/B 契约行都有 `CONFORMANCE-ROW` 签名级探针**
+> （`tools/conformance_guard.py --gate` PASS，规范见 `../test-spec.md` §5.6）；
+> 覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式），锚点失效门禁 FAIL。
 > 各模块狩猎/修复的缺陷与边界证据见 `_hunt/<模块>-findings.md`。
 
 为什么需要契约文件
@@ -56,7 +59,12 @@ C++98 口径缺陷、负向测试绑定编译器文案。
 3. **负向测试清单**：C/D 类与禁止用法；NEG-EXPECT 必须措辞无关
    （禁止 gcc/clang/msvc/note: 等 token）。
 4. **覆盖率记录**：贴 `coverage_report.py --module <模块> --gate` 的实际结果；
-   line/branch 必须 100%（公开接口口径，排除 detail/ 与伞头）。
+   line/branch 必须 100%（公开接口口径，排除 detail/ 与伞头）；例外登记必须是
+   v8.3 锚点格式（`sha=`），锚点失效即 FAIL。
+4.1 **签名级探针记录**：§1 每个 A/B 行都在
+   `tests/unit/<模块>/api_conformance_test.cpp` 有 `CONFORMANCE-ROW` 标记 +
+   `CXX14_CONFORMANCE_*` 宏；`tools/conformance_guard.py --module <模块> --gate`
+   PASS；并记录一条先红后绿证据（改坏签名→探针编译失败→还原）。
 5. **先红后绿证据**：至少 1 条 `test_mutation_smoke.py` KILLED 记录。
 6. **完成核对清单**：全部勾选才算模块任务完成。
 

@@ -40,6 +40,7 @@ from __future__ import print_function
 import argparse
 import glob
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -334,11 +335,49 @@ def check_module_zero_executable(repo, module):
     return False
 
 
-def load_coverage_exceptions(path):
-    """-> ({relpath: {lineno: reason}}, 非法行列表, 模块级指令 dict)"""
+def line_anchor(text):
+    """源码行锚点：规范化空白后取 sha1 前 12 位。
+
+    v8.3 起例外登记不再以「行号」为唯一身份（头文件上方插行会让行号漂移，
+    导致例外静默失效或误剔除真实未覆盖行）。登记项写成
+    `<file>:<line> sha=<anchor> [分类] 理由`，门禁逐条核对当前源码该行的
+    锚点：不一致 = 锚点失效 = FAIL（必须人工复核后重新登记），绝不允许
+    「登记了但早就不能对上」的静默失败。
+    """
+    norm = re.sub(r"\s+", " ", (text or "").strip())
+    return hashlib.sha1(norm.encode("utf-8", "replace")).hexdigest()[:12]
+
+
+EXC_ENTRY_RE = re.compile(
+    r"^(\S+?):(\d+)\s+sha=([0-9a-f]{12})(?:\s+\[([^\]]*)\])?(?:\s+(.*))?$")
+
+
+def load_coverage_exceptions(path, repo=None):
+    """-> ({relpath: {lineno: reason}}, 非法/失效行列表, 模块级指令 dict)
+
+    格式（每行一条）：
+        cxx14/bitset/bitset.hpp:176 sha=0123456789ab [平台] 理由
+    '#' 开头注释；'module-zero-executable-lines: <原因>' 为模块级指令。
+    锚点必须与 repo 当前源码对应行匹配，否则记入 bad（门禁 FAIL）。
+    """
     out, bad, directives = {}, [], {}
     if not path or not os.path.isfile(path):
         return out, bad, directives
+    src_cache = {}
+
+    def source_lines(rel):
+        if rel not in src_cache:
+            if not repo:
+                src_cache[rel] = None
+            else:
+                cand = os.path.join(repo, "include", rel)
+                if not os.path.isfile(cand):
+                    src_cache[rel] = None
+                else:
+                    src_cache[rel] = open(cand, encoding="utf-8",
+                                          errors="replace").read().splitlines()
+        return src_cache[rel]
+
     for raw in open(path, encoding="utf-8", errors="replace"):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -347,16 +386,39 @@ def load_coverage_exceptions(path):
         if dm:
             directives["module-zero-executable-lines"] = dm.group(1).strip()
             continue
-        m = re.match(r"^(\S+?):(\d+)(?:\s+(.*))?$", line)
+        m = EXC_ENTRY_RE.match(line)
         if not m:
-            bad.append(line)
+            bad.append("格式错误（应为 `<file>:<line> sha=<12hex> [分类] 理由`）："
+                       + line)
             continue
         rel = m.group(1).replace("\\", "/")
         for prefix in ("include/", "include/"):
             if rel.startswith(prefix):
                 rel = rel[len(prefix):]
                 break
-        out.setdefault(rel, {})[int(m.group(2))] = (m.group(3) or "")
+        lineno = int(m.group(2))
+        want = m.group(3)
+        if not repo:
+            bad.append("无 --repo，无法校验锚点：%s" % line)
+            continue
+        lines = source_lines(rel)
+        if lines is None:
+            bad.append("例外文件引用的头文件不存在：%s" % rel)
+            continue
+        if lineno < 1 or lineno > len(lines):
+            bad.append("例外行号越界：%s:%d（文件共 %d 行）"
+                       % (rel, lineno, len(lines)))
+            continue
+        got = line_anchor(lines[lineno - 1])
+        if got != want:
+            bad.append("锚点失效：%s:%d 期望 sha=%s 实际 sha=%s（该行源码已变，"
+                       "须人工复核后重新登记）源码：%r"
+                       % (rel, lineno, want, got,
+                          lines[lineno - 1].strip()[:120]))
+            continue
+        cls = m.group(4) or ""
+        reason = m.group(5) or ""
+        out.setdefault(rel, {})[lineno] = ("[%s] %s" % (cls, reason)).strip()
     return out, bad, directives
 
 
@@ -571,6 +633,36 @@ def uncovered_items(per_module, summary, repo, module, max_items, exceptions=Non
     return items
 
 
+
+def uncovered_structured(per_module, summary, repo, module, exceptions=None):
+    """结构化未覆盖清单（JSON 用；例外锚点迁移脚本消费）。
+
+    -> [{"file","line","kind","snippet"}]；kind=line/uncovered-branch/nodata。
+    """
+    out = []
+    cov_mod = per_module.get(module, {})
+    for row in sorted(summary[module]["files"], key=lambda r: r["file"]):
+        rel = row["file"]
+        if not row["has_data"]:
+            out.append({"file": rel, "line": 0, "kind": "nodata", "snippet": ""})
+            continue
+        cov = cov_mod.get(rel)
+        if cov is None:
+            continue
+        lines = read_source(repo, rel)
+        for lineno in sorted(cov["lines"]):
+            if cov["lines"][lineno] <= 0 and \
+                    not is_excepted(exceptions, rel, lineno):
+                out.append({"file": rel, "line": lineno, "kind": "line",
+                            "snippet": snippet(lines, lineno)})
+        for (lineno, block, branch), taken in sorted(cov["branches"].items()):
+            if taken <= 0 and not is_excepted(exceptions, rel, lineno):
+                out.append({"file": rel, "line": lineno,
+                            "kind": "branch %s/%s" % (block, branch),
+                            "snippet": snippet(lines, lineno)})
+    return out
+
+
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
@@ -595,8 +687,10 @@ def main():
                     help="未覆盖清单最多打印条数（0=不限；默认 200）")
     ap.add_argument("--exceptions", default="",
                     help="覆盖率例外登记文件（文档化不可达分支；默认在 --module "
-                         "模式下自动读 <repo>/../docs/test-contract/"
+                         "模式下自动读 <repo>/docs/test-contract/"
                          "<module>.coverage-exceptions）")
+    ap.add_argument("--no-exceptions", action="store_true",
+                    help="不加载任何例外登记（迁移/审计用：拿原始未覆盖清单）")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -640,8 +734,10 @@ def main():
     # 合并加载全部例外文件与 module-zero-executable-lines 指令；--module 保持
     # 单模块自动加载；--exceptions 显式指定优先。
     exceptions, bad_exc, directives = {}, [], {}
-    if args.exceptions:
-        exceptions, bad_exc, directives = load_coverage_exceptions(args.exceptions)
+    if args.no_exceptions:
+        pass
+    elif args.exceptions:
+        exceptions, bad_exc, directives = load_coverage_exceptions(args.exceptions, repo)
         if bad_exc:
             die("--exceptions 有 %d 行无法解析：%s" %
                 (len(bad_exc), "；".join(bad_exc[:3])))
@@ -649,10 +745,10 @@ def main():
             total = sum(len(v) for v in exceptions.values())
             print("[coverage] 例外登记：%s（%d 条）" % (args.exceptions, total))
     elif args.module:
-        cand = os.path.join(os.path.dirname(repo), "docs", "test-contract",
+        cand = os.path.join(repo, "docs", "test-contract",
                             "%s.coverage-exceptions" % args.module)
         if os.path.isfile(cand):
-            exceptions, bad_exc, directives = load_coverage_exceptions(cand)
+            exceptions, bad_exc, directives = load_coverage_exceptions(cand, repo)
             if bad_exc:
                 die("--exceptions 有 %d 行无法解析：%s" %
                     (len(bad_exc), "；".join(bad_exc[:3])))
@@ -660,14 +756,14 @@ def main():
                 total = sum(len(v) for v in exceptions.values())
                 print("[coverage] 例外登记：%s（%d 条）" % (cand, total))
     else:
-        exc_dir = os.path.join(os.path.dirname(repo), "docs", "test-contract")
+        exc_dir = os.path.join(repo, "docs", "test-contract")
         merged = {}
         directive_modules = set()
         for mod in PUBLIC_MODULES:
             cand = os.path.join(exc_dir, "%s.coverage-exceptions" % mod)
             if not os.path.isfile(cand):
                 continue
-            exc, bad, d = load_coverage_exceptions(cand)
+            exc, bad, d = load_coverage_exceptions(cand, repo)
             if bad:
                 die("--exceptions 有 %d 行无法解析：%s（%s）" %
                     (len(bad), "；".join(bad[:3]), cand))
@@ -723,6 +819,8 @@ def main():
                 "raw_branch_covered": s["raw_branch_covered"],
                 "raw_branch_total": s["raw_branch_total"],
                 "files": s["files"],
+                "uncovered": uncovered_structured(per_module, summary, repo,
+                                                  mod, exceptions),
             }
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
@@ -806,7 +904,8 @@ def main():
         print("覆盖率门禁 PASS：%d 个模块 line/branch 均 100%%%s" %
               (len(modules), extra))
     elif failed:
-        print("（未加 --gate；以上 %d 个模块未达 100%%，仅报表）" % len(failed))
+        if args.format != "json":
+            print("（未加 --gate；以上 %d 个模块未达 100%%，仅报表）" % len(failed))
     return 0
 
 

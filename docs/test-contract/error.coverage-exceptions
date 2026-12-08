@@ -1,19 +1,22 @@
-# error 模块覆盖率例外登记（docs/test-spec.md §5.1）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 12 条（静态单例 guard 异常边 2 + cleanup landing-pad 10）。
+# error 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
+# 共 13 条。
 
-## error/exception.hpp
-cxx14/error/exception.hpp:300  防御性 CXX14_BUILTIN_ABORT()：rethrow_exception 调用的 ABI 重抛原语不返回
-cxx14/error/exception.hpp:306  cleanup landing-pad：make_exception_ptr 签名行的异常清理分支对（int/自定义类型/带抛拷贝类型 4 种实例化实测恒 0；函数体在 310-314 行且已覆盖）
-cxx14/error/exception.hpp:402  防御性 terminate()：throw_with_nested 的 __throw_with_nested_impl 两个重载都必抛
-cxx14/error/exception.hpp:432  cleanup landing-pad：rethrow_if_nested 里指针 dynamic_cast 的异常清理分支；dynamic_cast 成功/失败两路径均已覆盖
+## cxx14/error/exception.hpp
+cxx14/error/exception.hpp:305 sha=3c52d87f9c35 [结构性不可达] 防御性 CXX14_BUILTIN_ABORT()：rethrow_exception 调用的 ABI 重抛原语不返回
+cxx14/error/exception.hpp:311 sha=f9db5dc9bac1 [结构性不可达] cleanup landing-pad：make_exception_ptr 签名行的异常清理分支对（int/自定义类型/带抛拷贝类型 4 种实例化实测恒 0；函数体在 310-314 行且已覆盖）
+cxx14/error/exception.hpp:407 sha=c08e21e30604 [结构性不可达] 防御性 terminate()：throw_with_nested 的 __throw_with_nested_impl 两个重载都必抛
+cxx14/error/exception.hpp:437 sha=90025ed3ee5d [结构性不可达] cleanup landing-pad：rethrow_if_nested 里指针 dynamic_cast 的异常清理分支；dynamic_cast 成功/失败两路径均已覆盖
 
-## error/system_error.hpp
-cxx14/error/system_error.hpp:302  cleanup landing-pad：error_code::message() 返回 string 的清理分支；同行正常调用分支已覆盖（24 次）
-cxx14/error/system_error.hpp:378  cleanup landing-pad：error_condition::message() 返回 string 的清理分支；同行正常调用分支已覆盖
-cxx14/error/system_error.hpp:422  cleanup landing-pad：operator==(error_condition,error_code) 第二操作数 equivalent() 调用的清理分支；同行真实 || 分支已覆盖（2/7 次）
-cxx14/error/system_error.hpp:511  cleanup landing-pad：__errno_message() 返回 string 的闭括号清理分支；同行 return strerror 已覆盖（50 次）
-cxx14/error/system_error.hpp:522  cleanup landing-pad：_Generic_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（20 次）
-cxx14/error/system_error.hpp:538  cleanup landing-pad：_System_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（5 次）
-cxx14/error/system_error.hpp:568  cleanup landing-pad：generic_category() 静态对象的 guard 初始化异常路径；同行 guard 已初始化/首初始化两路径已覆盖（1/134 次）（-O0 重基线行号重映射，原登记行 562）
-cxx14/error/system_error.hpp:575  cleanup landing-pad：system_category() 静态对象的 guard 初始化异常路径（ctor 为 throw()，不可能抛）；同行 guard 两路径已覆盖（1/53 次）（-O0 重基线行号重映射，原登记行 569）
+## cxx14/error/system_error.hpp
+cxx14/error/system_error.hpp:302 sha=b69d377a45db [结构性不可达] cleanup landing-pad：error_code::message() 返回 string 的清理分支；同行正常调用分支已覆盖（24 次）
+cxx14/error/system_error.hpp:378 sha=b69d377a45db [结构性不可达] cleanup landing-pad：error_condition::message() 返回 string 的清理分支；同行正常调用分支已覆盖
+cxx14/error/system_error.hpp:422 sha=657a98ffbe2e [结构性不可达] cleanup landing-pad：operator==(error_condition,error_code) 第二操作数 equivalent() 调用的清理分支；同行真实 || 分支已覆盖（2/7 次）
+cxx14/error/system_error.hpp:511 sha=c2b7df6201fd [结构性不可达] cleanup landing-pad：__errno_message() 返回 string 的闭括号清理分支；同行 return strerror 已覆盖（50 次）
+cxx14/error/system_error.hpp:522 sha=1d694c0ec8c1 [结构性不可达] cleanup landing-pad：_Generic_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（20 次）
+cxx14/error/system_error.hpp:538 sha=1d694c0ec8c1 [结构性不可达] cleanup landing-pad：_System_error_category::message() 返回 string 的清理分支；同行正常调用分支已覆盖（5 次）
+cxx14/error/system_error.hpp:568 sha=80de8e69658b [结构性不可达] cleanup landing-pad：generic_category() 静态对象的 guard 初始化异常路径；同行 guard 已初始化/首初始化两路径已覆盖（1/134 次）（-O0 重基线行号重映射，原登记行 562）
+cxx14/error/system_error.hpp:575 sha=e9cdb27b79e0 [结构性不可达] cleanup landing-pad：system_category() 静态对象的 guard 初始化异常路径（ctor 为 throw()，不可能抛）；同行 guard 两路径已覆盖（1/53 次）（-O0 重基线行号重映射，原登记行 569）
+

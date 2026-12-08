@@ -138,6 +138,12 @@ STATIC 库并链接。
 
 ## 5. 覆盖率验收（公开接口 line 100% + branch 100%）
 
+**覆盖率的适用边界（v8.3 重要）**：gcov 只度量「执行过的行」，
+**不度量「承诺的接口是否存在、签名是否正确、模板是否可实例化」**——未实例化
+的模板接口根本不在分母里，返回类型错误但测试丢弃返回值的接口 100% 行覆盖也
+抓不到。因此公开接口验收 = 本节的 line/branch 100% **+ §5.6 的签名级探针
+门禁**（两者缺一不可）。
+
 「公开接口」= `include/cxx14/<模块>/**.hpp`，**排除路径中任意 `detail/`**
 （私有实现）；伞头 `cxx14/cxx14.hpp` 与 `version.hpp` 不计入任何模块分母
 （伞头契约由 `cxx14` 模块用导出自足/宏哨兵测试负责）。
@@ -211,19 +217,32 @@ branch 100% 在 GCC + gcov 下有**三类结构性不可达**，它们不是"测
 - `coverage_report.py` 的 lcov 后端自动加 `--filter exception`；解析 BRDA 时
   再兜底跳过 `e*` block/branch；gcov 后端跳过 `throw: true` 分支。
 - 每个模块可写 **`docs/test-contract/<模块>.coverage-exceptions`** 登记结构性
-  不可达行（登记项从 line/branch 分母剔除；输出里显示"例外登记 N 条"）：
+  不可达行（登记项从 line/branch 分母剔除；输出里显示"例外登记 N 条"）。
+  **v8.3 起登记项必须带「源码行锚点」**（`sha=<12hex>`，规范化空白后的
+  sha1 前 12 位）：v8.2.0 之前用「文件:行号」登记，头文件上方插行后行号整体
+  漂移，实测 17 份例外文件在最终 main 上全部错位（bitset 例外 `:152` 实际对应
+  `:176`），gate 要么误删真实未覆盖行（假绿）要么把例外算进分母（假红）。
 
   ```
-  # 语法：<相对 include 根的路径>:<行号>   [原因]
-  # '#' 开头为注释；路径可写 include/ 前缀，会自动归一
-  cxx14/error/system_error.hpp:478   gcov cleanup landing-pad（返回 string 的清理分支）
-  cxx14/error/exception.hpp:210      防御性 abort（impl 必抛）
+  # 语法：<相对 include 根的路径>:<行号> sha=<12hex> [分类] 原因
+  # '#' 开头为注释；路径可写 include/ 前缀，会自动归一；
+  # 'module-zero-executable-lines: <原因>' 为模块级指令（§5.2）
+  cxx14/error/system_error.hpp:478 sha=8c1f0a9e2d34 [EH] gcov cleanup landing-pad（返回 string 的清理分支）
+  cxx14/error/exception.hpp:210     sha=2b7d4e1f9a05 [C] 防御性 abort（impl 必抛）
   ```
 
-- `--module <m>` 时自动发现该文件；也可显式 `--exceptions <path>`。
-- **登记纪律**：①每行必须写原因 ②必须能对上源码（无效行号不会被静默忽略，
-  但建议自查）③lead 抽查 ≥20 条 ④不得登记"懒得写测试"的分支——gcov 分支
-  覆盖到的普通条件分支必须真的测到。
+  门禁逐条校验锚点：行号越界 / 源码行内容变化 → **FAIL**（`锚点失效：...须人工
+  复核后重新登记`），绝不允许确认不到源码的例外继续生效。行被登记时该行的
+  全部 branch 一并从分支分母剔除（历史行为保持不变）。
+- `--module <m>` 时自动发现该文件；也可显式 `--exceptions <path>`；
+  `--no-exceptions` 拿原始（未剔除）未覆盖清单，供迁移/审计脚本使用。
+- 迁移工具：`tools/migrate_coverage_exceptions.py --repo . --build-dir build-cov
+  [--module <m>] [--write]`：按旧登记的理由文本匹配当前源码行、补锚点，输出
+  「迁移 / 待人工分类 / 已覆盖移除」三类清单；`[待复核]` 项必须人工判定
+  （补测试或写清结构性理由）。
+- **登记纪律**：①每行必须写原因 + 分类（`[platform]`/`[UB]`/`[EH]`/`[C]`）
+  ②锚点必须对得上当前源码 ③lead 抽查 ≥20 条 ④不得登记"懒得写测试"的行——
+  可达的普通条件分支必须真的测到 ⑤不得提交未迁移的旧行号格式登记。
 - 模块报告必须同时给**剔除前/剔除后两套数字**，并给出结构性不可达条数的分布
   （异常边 / cleanup / 防御代码各多少）。
 

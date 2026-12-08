@@ -8,7 +8,7 @@
     违规、未覆盖平台、缺工具、缺门禁脚本、超时、输出无法确认通过，总退出码一律
     为 1。当前 main 仍有存量违规，本命令必须真实 FAIL（不得退出 0）。
 
-聚合的门禁（固定清单）
+聚合的门禁（固定清单 + tools/conformance_guard.py）
     tools/platform_guard.py            --gate
     tools/layer_guard.py               --gate
     tools/api_guard.py                 --gate
@@ -223,8 +223,22 @@ def parse_discovered_guard(out):
                        uncovered=uncovered)
 
 
+
+def parse_conformance_guard(out):
+    """conformance_guard：PASS 行 / FAIL（N 项）。"""
+    if "PASS：每个 A/B 接口契约行都有签名级编译期探针" in out:
+        rows = _search_int(r"(\d+) 条接口契约行", out)
+        parts = [("接口契约行", rows)] if rows is not None else []
+        return ParseResult(0, parts, evidence_ok=True)
+    m = re.search(r"FAIL（(\d+) 项）", out)
+    if m:
+        return ParseResult(int(m.group(1)), [("缺口", int(m.group(1)))],
+                           evidence_ok=False)
+    return ParseResult()
+
+
 # ---------------------------------------------------------------------------
-# 门禁清单：固定 9 项 + 自动发现其它 *_guard.py
+# 门禁清单：固定 10 项 + 自动发现其它 *_guard.py
 # ---------------------------------------------------------------------------
 def _gate(name, script_rel, repo_kind, parser, gate_args=None,
           selftest_args=None):
@@ -259,6 +273,11 @@ REQUIRED_GATES = [
     # 固定必跑；不一致即 FAIL；提供真实合成树 --selftest。
     _gate("config_check", "tools/guards/config_check.py", "root",
           parse_config_check, ["--gate"], ["--selftest"]),
+    # conformance_guard：契约表 A/B 行 ↔ 签名级探针零容忍（v8.3）。
+    # 必须传仓库根（要读 docs/test-contract 与 tests/），不能走 tools/ 的
+    # 默认 `--repo <repo>/src` 口径。
+    _gate("conformance_guard", "tools/conformance_guard.py", "root",
+          parse_conformance_guard, ["--gate"], ["--selftest"]),
     # check_layout 没有 --gate（默认即门禁），但提供 --selftest。
     _gate("check_layout", "tools/check_layout.py", "src",
           parse_check_layout, [], ["--selftest"]),

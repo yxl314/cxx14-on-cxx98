@@ -1,23 +1,26 @@
-# variadic 模块覆盖率例外登记（docs/test-spec.md §5.1）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 18 条。
+# variadic 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
+# 共 19 条。
 
-## variadic/variadic.hpp
-cxx14/variadic/variadic.hpp:186  [EH] apply() 的 new T() call-site EH edge（分配/构造抛异常才走；ArityExceptionPropagates 已验传播）
-cxx14/variadic/variadic.hpp:193  [EH] in_place() 的 placement-new EH edge（同上）
-cxx14/variadic/variadic.hpp:212  [EH] apply(a1) 的 new T(a1) EH edge
-cxx14/variadic/variadic.hpp:217  [EH] in_place(storage,a1) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:237  [EH] apply(a1,a2) 的 new T(a1,a2) EH edge
-cxx14/variadic/variadic.hpp:242  [EH] in_place(storage,a1,a2) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:264  [EH] apply(a1..a3) 的 new T(a1..a3) EH edge
-cxx14/variadic/variadic.hpp:269  [EH] in_place(a1..a3) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:293  [EH] apply(a1..a4) 的 new T(a1..a4) EH edge
-cxx14/variadic/variadic.hpp:299  [EH] in_place(a1..a4) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:327  [EH] apply(a1..a5) 的 new T(a1..a5) EH edge
-cxx14/variadic/variadic.hpp:333  [EH] in_place(a1..a5) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:362  [EH] apply(a1..a6) 的 new T(a1..a6) EH edge
-cxx14/variadic/variadic.hpp:368  [EH] in_place(a1..a6) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:399  [EH] apply(a1..a7) 的 new T(a1..a7) EH edge
-cxx14/variadic/variadic.hpp:405  [EH] in_place(a1..a7) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:438  [EH] apply(a1..a8) 的 new T(a1..a8) EH edge
-cxx14/variadic/variadic.hpp:445  [EH] in_place(a1..a8) 的 placement-new EH edge
+## cxx14/variadic/variadic.hpp
+cxx14/variadic/variadic.hpp:186 sha=1537de65e247 [EH] apply() 的 new T() call-site EH edge（分配/构造抛异常才走；ArityExceptionPropagates 已验传播）
+cxx14/variadic/variadic.hpp:193 sha=7506b8b474f5 [EH] in_place() 的 placement-new EH edge（同上）
+cxx14/variadic/variadic.hpp:212 sha=f7e4d3d63818 [EH] apply(a1) 的 new T(a1) EH edge
+cxx14/variadic/variadic.hpp:217 sha=8f0e098c4647 [EH] in_place(storage,a1) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:237 sha=3cdca356d3da [EH] apply(a1,a2) 的 new T(a1,a2) EH edge
+cxx14/variadic/variadic.hpp:242 sha=9a9ea349dcab [EH] in_place(storage,a1,a2) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:264 sha=60465f2c8685 [EH] apply(a1..a3) 的 new T(a1..a3) EH edge
+cxx14/variadic/variadic.hpp:269 sha=2a9f3f2eab40 [EH] in_place(a1..a3) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:293 sha=90150da084ff [EH] apply(a1..a4) 的 new T(a1..a4) EH edge
+cxx14/variadic/variadic.hpp:299 sha=d2c55937e678 [EH] in_place(a1..a4) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:327 sha=223573914053 [EH] apply(a1..a5) 的 new T(a1..a5) EH edge
+cxx14/variadic/variadic.hpp:333 sha=db2f9e097c1e [EH] in_place(a1..a5) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:362 sha=bd2221cfb40e [EH] apply(a1..a6) 的 new T(a1..a6) EH edge
+cxx14/variadic/variadic.hpp:368 sha=a5e7382a095f [EH] in_place(a1..a6) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:399 sha=593fce655501 [EH] apply(a1..a7) 的 new T(a1..a7) EH edge
+cxx14/variadic/variadic.hpp:405 sha=4eb3ebb79274 [EH] in_place(a1..a7) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:438 sha=f669a080e79b [EH] apply(a1..a8) 的 new T(a1..a8) EH edge
+cxx14/variadic/variadic.hpp:445 sha=4d6a12521191 [EH] in_place(a1..a8) 的 placement-new EH edge
+

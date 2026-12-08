@@ -1,16 +1,6 @@
-# move 模块覆盖率例外登记（docs/test-spec.md §5.1）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
+# move 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
 # 共 11 条。
 
-## move/move.hpp
-cxx14/move/move.hpp:330  steal_dispatch<false> 放置构造 ::new 的 EH 清理臂（构造抛异常传播已由 ThrowOnCopy 用例覆盖；正常路径不执行）
-cxx14/move/move.hpp:338  steal_dispatch<true> 放置构造 T(tag<T>) 的 EH 清理臂（tag 构造抛异常传播已由 ThrowOnTagCtor 用例覆盖）
-cxx14/move/move.hpp:346  heap_dispatch<false> `new T(__src)` 的分配失败 EH 清理臂（operator new 抛异常传播已由 ThrowOnNew 用例覆盖）
-cxx14/move/move.hpp:353  heap_dispatch<true> `new T(tag<T>(__src))` 的分配失败 EH 清理臂（同上，ThrowOnNewTag）
-cxx14/move/move.hpp:464  rvalue(T*) 窃取失败 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
-cxx14/move/move.hpp:470  rvalue(T*) 正常路径 `delete __p` 的 EH 臂（T 析构违约场景；析构不抛是契约前提）
-cxx14/move/move.hpp:588  release 的 catch 内 `delete __p` 的 EH 臂（析构违约再抛路径，C++98 会 terminate，不可执行）
-cxx14/move/move.hpp:643  make_rvalue 返回 rvalue<T>（非平凡）的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:649  make_rvalue_copy 中 `new T(v)` 的分配/构造失败 EH 清理臂（MakeRvalueCopyAllocationOrCopyThrow 已覆盖异常传播）
-cxx14/move/move.hpp:650  make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:1017  exchange(T&, const tag<T>&) 返回 rvalue<T> 的函数收尾 cleanup landing-pad
