@@ -1,0 +1,27 @@
+Test project /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/fix-gates-probe/_cov
+    Start 278: cxx14_test_unit_utility_api_conformance_test
+    Start 282: cxx14_test_unit_utility_index_sequence_test
+    Start 281: cxx14_test_unit_utility_index_sequence_large_test
+    Start 286: cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test
+1/9 Test #278: cxx14_test_unit_utility_api_conformance_test ....................   Passed    0.04 sec
+2/9 Test #282: cxx14_test_unit_utility_index_sequence_test .....................   Passed    0.04 sec
+3/9 Test #281: cxx14_test_unit_utility_index_sequence_large_test ...............   Passed    0.03 sec
+    Start 280: cxx14_test_unit_utility_get_test
+    Start 283: cxx14_test_unit_utility_make_pair_test
+    Start 279: cxx14_test_unit_utility_exchange_test
+4/9 Test #286: cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test ...   Passed    0.04 sec
+5/9 Test #280: cxx14_test_unit_utility_get_test ................................   Passed    0.03 sec
+    Start 285: cxx14_test_unit_utility_pair_test
+    Start 284: cxx14_test_unit_utility_pair_tag_test
+6/9 Test #283: cxx14_test_unit_utility_make_pair_test ..........................   Passed    0.03 sec
+7/9 Test #279: cxx14_test_unit_utility_exchange_test ...........................   Passed    0.02 sec
+8/9 Test #285: cxx14_test_unit_utility_pair_test ...............................   Passed    0.03 sec
+9/9 Test #284: cxx14_test_unit_utility_pair_tag_test ...........................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Label Time Summary:
+cxx14_module_utility    =   0.28 sec*proc (9 tests)
+cxx14_public            =   0.28 sec*proc (9 tests)
+
+Total Test time (real) =   0.13 sec

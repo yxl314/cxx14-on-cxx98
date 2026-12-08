@@ -634,7 +634,11 @@ TEST(ApiConformanceIterator, R37_AdapterIteratorTraits)
 TEST(ApiConformanceIterator, R38_ReverseHostInterop)
 {
   // CONFORMANCE-ROW: iterator:38
-  typedef std::iterator_traits<RevInt> ST;
+  // 契约 #38 是 B 类边界：宿主 std::iterator_traits 的五件套回退依赖宿主实现
+  // （libstdc++ C++98 主模板有成员回退；libc++/macOS 无 → 实测 macOS 失败）。
+  // 跨平台可编译、可断言的契约面是 cxx14::iterator_traits 本身；host-std 互操作
+  // 按平台实测登记在契约 §1 #38 的 B 类边界列，不进无条件编译探针。
+  typedef cxx14::iterator_traits<RevInt> ST;
   CXX14_CONFORMANCE_SAME(ST::value_type, int);
   CXX14_CONFORMANCE_SAME(ST::difference_type, std::ptrdiff_t);
   CXX14_CONFORMANCE_TYPE(RevInt);

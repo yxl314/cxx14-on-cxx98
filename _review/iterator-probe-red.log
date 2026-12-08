@@ -1,0 +1,39 @@
+公开接口签名级探针门禁：1 个模块 / 38 条接口契约行
+  iterator       契约行= 38  探针标记=  0  探针文件=0
+
+FAIL（35 项）：
+  - iterator iterator#1 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:1`）
+  - iterator iterator#2 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:2`）
+  - iterator iterator#3 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:3`）
+  - iterator iterator#4 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:4`）
+  - iterator iterator#6 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:6`）
+  - iterator iterator#7 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:7`）
+  - iterator iterator#8 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:8`）
+  - iterator iterator#9 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:9`）
+  - iterator iterator#10 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:10`）
+  - iterator iterator#11 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:11`）
+  - iterator iterator#12 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:12`）
+  - iterator iterator#13 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:13`）
+  - iterator iterator#14 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:14`）
+  - iterator iterator#15 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:15`）
+  - iterator iterator#16 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:16`）
+  - iterator iterator#17 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:17`）
+  - iterator iterator#18 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:18`）
+  - iterator iterator#19 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:19`）
+  - iterator iterator#20 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:20`）
+  - iterator iterator#21 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:21`）
+  - iterator iterator#22 [B]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:22`）
+  - iterator iterator#23 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:23`）
+  - iterator iterator#24 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:24`）
+  - iterator iterator#25 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:25`）
+  - iterator iterator#26 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:26`）
+  - iterator iterator#27 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:27`）
+  - iterator iterator#28 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:28`）
+  - iterator iterator#29 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:29`）
+  - iterator iterator#30 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:30`）
+  - iterator iterator#31 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:31`）
+  - iterator iterator#32 [B]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:32`）
+  - iterator iterator#35 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:35`）
+  - iterator iterator#36 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:36`）
+  - iterator iterator#37 [A]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:37`）
+  - iterator iterator#38 [B]：缺少签名级探针（标记 `// CONFORMANCE-ROW: iterator:38`）

@@ -57,7 +57,7 @@
 | 35 | `宿主 std 迭代器 → cxx14 distance/advance/next/prev（tag 归一）` | A | [iterator.operations] 互操作（BUG-ITERATOR-001 P1 修复面） | 宿主 std tag 经 6 个归一重载转发：::std::input/forward(派生)/bidirectional/random_access | std::vector/list/deque/istream_iterator/istreambuf_iterator/自定义 std tag 迭代器；计次仍最优 | 迭代器操作异常透传 | O(1)/O(n) 同上 | distance_advance_test:HostStdInputIteratorInterop、interop_test 全部、iterator_diff_test:itd_host_input_advance | `[x]` |
 | 36 | `cxx14::iterator_traits<宿主迭代器> 转发` | A | [iterator.traits]/1 | 转发宿主五件套（category 为宿主 std tag） | std::vector/list/istream_iterator 五件套逐项 | 不抛 | O(1) | traits_test:HostStdIteratorForwarding | `[x]` |
 | 37 | `cxx14 适配器迭代器的 traits/五件套` | A | [iterator.traits] | reverse_iterator/move_iterator/插入迭代器/流迭代器五件套 | value_type=void（输出迭代器）、流迭代器 pointer/reference 形态 | 不抛 | O(1) | traits_test:AdapterIteratorTraits、StreamIteratorTraits | `[x]` |
-| 38 | `反向互操作：宿主 std 设施（std::distance 等）作用于 cxx14 迭代器` | B | [iterator.requirements]（文档化边界） | cxx14 迭代器 category 是 cxx14 tag；host std 设施按 std tag 分派会拒绝 | C++98 无法让同一 typedef 同时是两套 tag；改 cxx14 tag 会破坏 cxx14 自身算法分派 → 不可在 cxx14 侧修复；std::iterator_traits 读五件套可用（类型层互操作） | — | — | traits_test:StdFacilitiesOverCxx14Adapters；探针 probe/iterator/t54_reverse_host_interop.cpp（预期编译失败） | `[x]` |
+| 38 | `反向互操作：宿主 std 设施（std::distance 等）作用于 cxx14 迭代器` | B | [iterator.requirements]（文档化边界） | cxx14 迭代器 category 是 cxx14 tag；host std 设施按 std tag 分派会拒绝 | C++98 无法让同一 typedef 同时是两套 tag；改 cxx14 tag 会破坏 cxx14 自身算法分派 → 不可在 cxx14 侧修复；std::iterator_traits 读五件套可用（libstdc++ C++98 主模板有成员回退；**libc++/macOS C++98 无回退，未覆盖实测失败**）→ 跨平台契约断言用 cxx14::iterator_traits；host-std 互操作按平台实测登记 | — | — | traits_test:StdFacilitiesOverCxx14Adapters；探针 probe/iterator/t54_reverse_host_interop.cpp（预期编译失败） | `[x]` |
 
 ## 2. oracle 双标准差分清单
 

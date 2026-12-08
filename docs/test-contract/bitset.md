@@ -71,8 +71,8 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 45 | `bitset operator&(const bitset&, const bitset&)`（自由函数） | A | [bitset.operators] | 按位与返回新值 | N=0/65 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Bitwise` + oracle `bitwise_ops` | `[x]` |
 | 46 | `bitset operator\|(const bitset&, const bitset&)` | A | [bitset.operators] | 按位或 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 47 | `bitset operator^(const bitset&, const bitset&)` | A | [bitset.operators] | 按位异或 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
-| 48 | `bitset operator<<(const bitset&, size_t)` | A | [bitset.operators] | 左移返回新值（不改原对象） | 0/跨字/超界 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Shift` + oracle `shifts_basic` | `[x]` |
-| 49 | `bitset operator>>(const bitset&, size_t)` | A | [bitset.operators] | 右移返回新值 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
+| 48 | `bitset operator<<(size_t pos) const`（成员；**无自由移位运算符**——更正：std::bitset 的移位只有成员形态，[bitset.operators] 仅含 &/\|/^ 与流 I/O） | A | [bitset.members] | 左移返回新值（不改原对象） | 0/跨字/超界 | 不抛 | O(N/字宽) | `bitset_ops_test.cpp:Shift` + oracle `shifts_basic` | `[x]` |
+| 49 | `bitset operator>>(size_t pos) const`（成员；**无自由移位运算符**，同上更正） | A | [bitset.members] | 右移返回新值 | 同上 | 不抛 | O(N/字宽) | 同上 | `[x]` |
 | 50 | `basic_istream& operator>>(basic_istream&, bitset&)` | A | [bitset.operators] | 取 N 个 0/1 字符：**遇非 0/1 只终止、不置 failbit、字符保留**（BUG-BITSET-002）；一个都没取到才置 failbit；不足 N 遇 EOF 置 eofbit 不置 failbit；内部流异常 → catch(...) → badbit | char/wchar_t 流；N=0 不取字符不置 fail；坏 streambuf 异常路径 | 不抛（内部异常转 badbit） | O(N) | `bitset_io_test.cpp:Input` + oracle `stream_in_*`（7 条） | `[x]` |
 | 51 | `basic_ostream& operator<<(basic_ostream&, const bitset&)` | A | [bitset.operators] | 输出与 to_string 一致的 0/1 串；char/wchar_t 流 | N=0/65；流状态正常 | 流异常按 iostream 惯例 | O(N) | `bitset_io_test.cpp:Output` + oracle `stream_out` | `[x]` |
 | 52 | `hash<bitset<N>>`（C++11 容器哈希设施） | **B** | [unord.hash] 20.5.3 | 相等对象 hash 相同；`hash<bitset<0>>` 恒 0；返回 size_t | 标准不规定具体值：只测"相等→相同"不测数值；实现经容器支撑层 FNV-1a | 不抛 | O(N/字宽) | `bitset_hash_macro_test.cpp:Hash` | `[x]` |
@@ -156,6 +156,35 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset 
 > 归并后 146/146 = 100%）。gcov 后端在本模块同为 line 100%，仅作交叉参考
 > （其 branch 分母含模板实例重复臂，不作主口径）。
 
+### 4.1 v8.3 签名级接口探针（接口级防逃逸，非 gcov 覆盖面）
+
+- 文件：`tests/unit/bitset/api_conformance_test.cpp`（717 行 / 55 TEST / 55 条
+  `// CONFORMANCE-ROW: bitset:<行号>`），对 §1 的 **55/55** 条 A/B 行逐条锁定
+  「接口存在性 + 精确签名 + 重载 + 模板实例化」并真实调用（gcov 不度量未实例化模板，
+  v8.2.0 的 `vector::insert`/`bind<void>`/`inplace_merge` 即此类逃逸）。
+  - 实例化矩阵：`N=0/1/33/63/64/65/100/128`；构造族（默认/uint64/string 三形态/CharT*）、
+    成员/运算符/`to_string` 六形态（模板 1/2/3 参数 × zero/one 与非模板）、流 I/O、`hash`、`_Find_first/_Find_next`。
+- 门禁（`--gate`）：
+  ```text
+  $ python3 tools/conformance_guard.py --repo . --module bitset --gate
+  公开接口签名级探针门禁：1 个模块 / 55 条接口契约行
+    bitset         契约行= 55  探针标记= 55  探针文件=1
+  PASS：每个 A/B 接口契约行都有签名级编译期探针；每个 C/D 行都有负向用例
+  ```
+- 探针轮覆盖率（`_cov`，lcov，-O0）：
+  ```text
+  $ python3 tools/coverage_report.py --build-dir _cov --module bitset --gate
+  # 原始：bitset line 96.23%（485/504） branch 89.4%（161/180）
+  # 登记 _review/bitset-coverage-gaps.md 的 23 条结构性锚点后：
+  #   bitset line 100.0%（481/481） branch 100.0%（157/157） → PASS
+  ```
+  全部为 LP64 平台宽度分支 / `bitset<0>` UB 路径 / 返回 `basic_string` 的 EH cleanup 边
+  （锚点清单与理由见 `_review/bitset-coverage-gaps.md`；旧行号例外由 lead 统一迁移）。
+- 运行证据：`_b` Release 与 `_cov` 均 `[  PASSED  ] 55 tests.`。
+- **新发现缺陷（文档级，已修）**：§1 原 #48/#49 写“自由 `operator<<(const bitset&, size_t)`”，
+  但 `std::bitset`（[bitset.operators]）与实现均**不提供自由移位运算符**，移位只有成员
+  `operator<<(size_t) const`；已更正签名/条款为 [bitset.members]，探针按成员形态通过。
+
 ## 5. 先红后绿（mutation）证据
 
 > 工具：`tools/test_mutation_smoke.py --repo . --build-dir build --module bitset`；
@@ -175,6 +204,26 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset 
 `if (__dw)` 改为 `if (false)`（模拟修前只写低字）→ `-m32` 编译运行
 `bitset_64bit_test`：**4/4 测试 FAILED（263 条断言失败）**；换回修复头 → **4/4 PASSED**。
 证明该测试在缺陷平台（ILP32/LLP64）上确实能抓住 BUG-001，而不是 LP64 恒真。
+
+### 5.1 v8.3 签名变异红绿证据（探针有效性）
+
+把 `include/cxx14/bitset/bitset.hpp` 的 `size()` 返回类型 `size_t` 临时改为 `int`
+（签名级变异，不改语义分支）：
+
+```text
+$ g++ -std=c++98 -I include -I tests -isystem third_party/googletest/include \
+      -fsyntax-only tests/unit/bitset/api_conformance_test.cpp
+tests/unit/bitset/api_conformance_test.cpp: In member function ‘...Size_Test::TestBody()’:
+tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type
+  ‘int (cxx14::bitset<8>::*)() const’ to type ‘cxx14_probe_sig_t’
+  {aka ‘long unsigned int (cxx14::bitset<8>::*)() const’}
+→ 红（rc=1）
+$ git checkout -- include/cxx14/bitset/bitset.hpp && g++ ... -fsyntax-only ...
+→ 绿（rc=0）
+```
+
+日志：`_review/gen/red-green-bitset.log`。结论：探针能抓住「签名改变但行为测试可能照过」
+的一类回归（与 §5 行为 mutation 互补，不是同一层证据）。
 
 ## 6. 三平台 / 字节宽度矩阵（64 位构造专项）
 

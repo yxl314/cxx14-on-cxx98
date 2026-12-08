@@ -394,8 +394,8 @@ TEST(ApiConformanceMemory, R22_TraitsRebindUsable)
   // CONFORMANCE-ROW: memory:22
   typedef TraitsInt::rebind_traits<long> Rebound;
   CXX14_CONFORMANCE_SAME(Rebound::value_type, long);
-  typename Rebound::allocator_type ra;
-  typename Rebound::pointer p = Rebound::allocate(ra, 1);
+  Rebound::allocator_type ra;            // 非依上下文：C++98 不得用 typename
+  Rebound::pointer p = Rebound::allocate(ra, 1);
   Rebound::deallocate(ra, p, 1);
   CXX14_CONFORMANCE_TYPE(Rebound);
 }

@@ -60,7 +60,7 @@
 | 37 | `seq_at<TL, I>::value` | B | [intseq] 20.5（C++14 无对应具名接口，展开/结构化访问的 C++98 载体） | 第 I 个元素值（越界无匹配 = 硬错） | 越界负向 `index_sequence_out_of_range.cpp`；元素 `value_type` 可读 | 不抛 | O(1) | `index_sequence_test.cpp:SeqAtValues` + `large` | `[x]` |
 | 38 | `tuple_size`/`tuple_element` for 序列编码 | B | [intseq] 20.5 / [tuple.helper] | 标准未给 integer_sequence 提供 tuple_size 特化；本库为自有编码提供 `tuple_size/_Index_range` 读取（长度/第 I 元素类型） | C++98 适配层扩展（B 类） | 不抛 | O(1) | `index_sequence_test.cpp` + oracle `size_*/seq_at_*` | `[x]` |
 | 39 | `make_index_sequence<N>` 大 N 可编译性 | B（P1 回归） | [intseq] 20.5 复杂度 | 默认 `-ftemplate-depth` 下 N=16384 可用（std 同规模） | BUG-UTILITY-005 回归：旧实现 O(N) 深度（GCC≥897 硬错 / clang-18 N=1024 ICE）；现惰性区间 O(1)。实测 N=65536 仍 0.18s/109MB | 不抛 | O(1) 实例化深度 | `index_sequence_large_test.cpp`（3 用例） | `[x]` |
-| 40 | `cxx14::rel_ops` | **D** | [function.objects] rel_ops（C++20 移除） | 显式不提供（命名空间不存在） | 负向 `rel_ops_not_provided.cpp` 固定 | — | — | 负向用例 | `[x]` |
+| 40 | `cxx14::rel_ops` | **D** | [function.objects] rel_ops（C++20 移除） | 显式不提供（命名空间不存在） | 负向 `rel_ops_not_provided.cpp` 固定 | — | — | `tests/negative/utility/rel_ops_not_provided.cpp`（NEG-EXPECT 命中） | `[x]` |
 
 > 说明：`tag<T>`/`rvalue<T>`/`move_traits<T>`/`is_trivial_for_move` 是 move 模块公开的 C++98 载体设施（非标准 [utility] 接口），其契约归 move 模块；本模块只在 #9–#12/#19/#25/#26/#28 的 B 行中作为“载体语义”引用并做可观察断言。
 
@@ -118,6 +118,27 @@ python3 tools/coverage_report.py --build-dir build-cov --module utility --gate
 # 结果：utility line 22/22 = 100%，branch 0/0；覆盖率门禁 PASS
 ```
 
+### 4.1 v8.3 签名级接口探针（接口级防逃逸）
+
+- 文件：`tests/unit/utility/api_conformance_test.cpp`（560 行 / 38 TEST / 38 条标记），
+  锁定 §1 的 **38/38** 条 A/B 行：pair 构造族（默认/二参/拷贝/隐式/显式/tag×3/std::pair 互操作）、
+  赋值（拷贝/转换）、`tuple_size/tuple_element/get` 三形态、比较六件套、`make_pair`、
+  `piecewise_construct_t`、成员/非成员 `swap`、`exchange` 两入口（含 pair move-only）、
+  `move/move_if_noexcept/forward`、`declval`、`integer_sequence` 全族（含 N=16384）、
+  `seq_at`、序列 tuple 接口。
+- 门禁：
+  ```text
+  $ python3 tools/conformance_guard.py --repo . --module utility --gate
+    utility        契约行= 40  探针标记= 38  探针文件=1
+  PASS
+  ```
+- 覆盖率（`_cov`）：`utility` line **100.0%（22/22）** branch 0/0 → gate PASS；
+  探针补测未新增未覆盖行（`_review/utility-coverage-gaps.md` 无锚点）。
+- 运行证据：`_b`/`_cov` 均 `[  PASSED  ] 38 tests.`。
+- **新发现缺陷（文档级，已修）**：#40（`rel_ops`，D 类）证据列原仅写“负向用例”，
+  无可解析路径 → 门禁 FAIL；改为显式引用
+  `tests/negative/utility/rel_ops_not_provided.cpp`（NEG-EXPECT 命中）。
+
 ## 5. 先红后绿（mutation）证据
 
 > 工具：`tools/test_mutation_smoke.py --repo . --build-dir build-cov --module utility`。
@@ -143,6 +164,22 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-cov --module uti
   --kind replace --old "::std::size_t, _Num" --new "::std::size_t, 0"
 # baseline PASS → MUTATION KILLED → restore OK
 ```
+
+### 5.1 v8.3 签名变异红绿证据（探针有效性）
+
+把 `pair::swap` 返回类型 `void` 临时改为 `int`：
+
+```text
+$ g++ -std=c++98 -I include -I tests -isystem third_party/googletest/include \
+      -fsyntax-only tests/unit/utility/api_conformance_test.cpp
+tests/unit/utility/api_conformance_test.cpp: In member function ‘...PairMemberSwap_Test...’:
+tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type
+  ‘int (cxx14::pair<int,std::string>::*)(pair&)’ to type ‘void (...)(pair&)’
+→ 红（rc=1）
+$ git checkout -- include/cxx14/detail/container/pair.hpp && g++ ... → 绿（rc=0）
+```
+
+日志：`_review/gen/red-green-utility.log`。
 
 ## 6. 结构性不可达 / 无数据头登记（v1.1）
 

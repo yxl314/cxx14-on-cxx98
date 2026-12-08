@@ -54,7 +54,7 @@
 | 23 | `exchange(T&, const tag<T>&)` | A（B：旧值交付形态=载体 / 新值赋值回退） | `[utility.exchange]` | 旧值就地搬进 `rvalue<T>` 载体（零拷贝，支持 move-only）；新值赋值**两档分派**（FIND-MOVE-002）：①有 tag 移动赋值 -> `obj = move(new_value)`（源 moved-from）；②无 tag 赋值、可拷贝赋值 -> `obj = new_value.get()`（**B 边界**：目标值语义一致，源保持原值而非 moved-from）；两者都不可赋值 -> 实例化处硬错（与 std::exchange 要求 MoveAssignable 的失败面一致）；自交换（new_value 即 obj）只搬旧值不再赋值 | **边界**：旧值交付形式改为 `rvalue<T>`（C++98 无法按值返回 move-only 类型——返回语句要求可访问拷贝构造）；无 tag 赋值类型的源状态差异（见 §6.9）；语义与 std::exchange 等价（oracle `exchange_moveonly_values`） | 载体构造/赋值异常透传 | O(1) | `exchange_forward_test:TagEntryMovesOldIntoCarrier`、`:TagEntrySelfExchangeOnlyExtractsOld`、`:CopyEntryWithMoveOnlyValueUsesCarrier`、`TagEntryTagAssignMovesSource`、`TagEntryCopyAssignFallbackKeepsSource`、`TagEntrySelfExchangeOnlyMovesOldValue`；`exception_safety_test:StealThrowDuringExchangeTagEntryKeepsObject`；oracle `exchange_moveonly_values` | `[x]` |
 | 24 | `rvalue<T&>`（引用载体） | C | 本库载体契约（C++14 无此形态） | **显式不提供**：持有式载体要求对象类型（T& 无法就地对齐存储）；引用用 `tag<T&>` 表达（#3） | 负向证明实例化即编译失败（负向 #3） | — | — | `tests/negative/move/neg_rvalue_reference_not_provided.cpp` | `[x]` |
 | 25 | `move(裸临时量/字面量)` | C | `[utility.arg.requirements]`/C++98 语言边界 | **显式不提供**：C++98 的 `T&` 无法绑定右值，无 `T&&` 入口；需要搬临时对象时用载体 `rvalue<T>` 或直接构造 | C++14 `std::move(42)` 合法而本库拒绝；负向 #1/#2 | — | — | `tests/negative/move/neg_move_literal_rejected.cpp`、`neg_move_temp_object_rejected.cpp` | `[x]` |
-| 26 | `forward<T>` 任意类型完美转发 | C | `[forward]`（C++14 `std::forward<T>` 完整形态） | **显式不提供**：无引用折叠，无法表达任意 cv/引用组合的显式模板实参转发；只提供 #19 的单跳受限入口 | 负向面：#19 文档化边界；本行不单列负向文件（语法形态无法用 C++98 书写，属“不可表达”与 initializer_list 同类登记） | — | — | 契约登记（语法不可表达，负向文件不适用） | `[x]` |
+| 26 | `forward<T>` 任意类型完美转发 | C | `[forward]`（C++14 `std::forward<T>` 完整形态） | **显式不提供**：无引用折叠，无法表达任意 cv/引用组合的显式模板实参转发；只提供 #19 的单跳受限入口 | 负向面：#19 文档化边界；`forward<int&>(x)` 需要引用折叠 → C++98 语言不可表达（forming reference to reference） | — | — | `tests/negative/move/neg_forward_perfect_forwarding_not_provided.cpp`（NEG-EXPECT 命中）+ 契约登记 | `[x]` |
 | 27 | `swap` 标量/指针 | C | 本库“已知局限”（避免与 std::swap 二义） | **显式不提供**：泛型重载只覆盖类/联合类型；标量/指针请用 `std::swap`（智能指针内部 `using std::swap; swap(指针,指针)` 依赖此边界） | 负向 #6 | — | — | `tests/negative/move/neg_swap_scalar_rejected.cpp` | `[x]` |
 | 28 | `tag<T>` 隐式转换（普通左值 -> tag） | A（约束） | 本库“移动必须显式”契约 | **禁止**：tag 构造 explicit，普通左值不会隐式变成 tag（不会“顺手”触发移动） | 负向 #4 | — | — | `tests/negative/move/neg_tag_implicit_conversion.cpp` | `[x]` |
 | 29 | `swap` const/volatile 对象 | C（标准约束） | `[swappable.requirements]` | **不参与重载**：const/volatile 对象不可交换（与 std::swap 一致地“无匹配”） | 负向 #5 | — | — | `tests/negative/move/neg_swap_const_rejected.cpp` | `[x]` |
@@ -114,6 +114,28 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
 #   覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 ```
 
+### 4.1 v8.3 签名级接口探针（接口级防逃逸）
+
+- 文件：`tests/unit/move/api_conformance_test.cpp`（558 行 / 30 TEST / 30 条标记），
+  锁定 §1 的 **30/30** 条 A/B 行：`tag<T>/tag<T&>/tag<const T&>`、`rvalue<T>` 全入口、
+  `move_traits/move_traits_base` 协议、`is_tag/is_rvalue`、`move` 八形态（平凡/资源/tag/rvalue/
+  四 cv 数组/函数/const/volatile 降级）、`move_if_noexcept` 两分支、`fwd/forward`、
+  `swap` 类/数组、`exchange` 两入口、自定义 `nothrow_move` 定制点、载体对齐/析构回收。
+- 门禁：
+  ```text
+  $ python3 tools/conformance_guard.py --repo . --module move --gate
+    move           契约行= 35  探针标记= 30  探针文件=1
+  PASS
+  ```
+- 覆盖率（`_cov`）：原始 line 98.87%（175/177）/ branch 79.1%（68/86）；登记
+  `_review/move-coverage-gaps.md` 的 16 条 EH 锚点后 line 100%（161/161）/ branch 100%（41/41）→ PASS。
+- 运行证据：`_b`/`_cov` 均 `[  PASSED  ] 30 tests.`。
+- **新发现缺陷（文档级，已修）**：#26（`forward<T>` 任意类型完美转发，C 类）原先只有
+  “契约登记（语法不可表达，负向文件不适用）”，门禁因无可解析负向用例 FAIL；已补
+  `tests/negative/move/neg_forward_perfect_forwarding_not_provided.cpp`
+  （`forward<int&>(x)` 需引用折叠 → C++98 “forming reference to reference”），
+  负向运行器 PASS，契约证据列同步更新。
+
 ## 5. 先红后绿（mutation）证据
 
 | # | 契约点 | 注入位置（move.hpp:行） | 注入内容 | 结果 | 杀死测试 |
@@ -124,6 +146,22 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
 | 4 | #34 `rvalue` 析构回收存储对象 | `:615` `move_traits<T>::destroy(__p);`（`rvalue<T>::_M_reset`） | `replace: move_traits<T>::destroy(__p); → ;` | **MUTATION KILLED（断言失败）** | `rvalue_test`（5 例 destroy 计数/双删）、`exception_safety_test`、`exception_default_protocol_test`、`move_if_noexcept_test` 共 4 个目标 10 例失败 |
 
 另有 2 次**弱证据（MUTATION KILLED-BY-BUILD，编译失败不算理想证据）**记录：`:420` `addressof(v) → &v`（const-only `operator&` 测试类型使编译失败）、`:827`/`:379` nothrow_move 判据翻转（返回类型与分派不一致使编译失败）——均 `restore: OK`。4 条断言级 KILLED 覆盖 tag/载体异常安全/exchange/载体析构四个契约簇，满足“每契约簇至少一次”要求。
+
+### 5.1 v8.3 签名变异红绿证据（探针有效性）
+
+把 `tag<T>::get()` 返回类型从 `_M_reference` 临时改为 `_M_value_type`（引用→值）：
+
+```text
+$ g++ -std=c++98 -I include -I tests -isystem third_party/googletest/include \
+      -fsyntax-only tests/unit/move/api_conformance_test.cpp
+tests/unit/move/api_conformance_test.cpp:36:13: error: using rvalue as lvalue [-fpermissive]
+   36 |     t.get().v = -1;
+→ 红（rc=1）
+$ git checkout -- include/cxx14/move/move.hpp && g++ ... -fsyntax-only ...
+→ 绿（rc=0）
+```
+
+日志：`_review/gen/red-green-move.log`。
 
 ## 6. 已知差异 / 边界 / 新发现
 
