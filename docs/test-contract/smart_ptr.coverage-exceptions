@@ -1,58 +1,66 @@
 # smart_ptr 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
-# 共 91 条。
+# 来源：_review/smart_ptr-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 共 54 条。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
-cxx14/smart_ptr/shared_ptr.hpp:619 sha=c2b7df6201fd [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr.hpp:766 sha=05a93b5ca6f0 [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr.hpp:251 sha=a6fb38fac5f5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:491 sha=583ce8b509b0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:507 sha=ddbf1ac3cde4 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:530 sha=2a928b19a5d2 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:605 sha=5a37034aa7e6 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:610 sha=6c6db08fb409 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:616 sha=f78840dab943 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:619 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
+cxx14/smart_ptr/shared_ptr.hpp:693 sha=f285740042ef [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:739 sha=015d89a5e986 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:743 sha=d2a421f0cdff [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:766 sha=05a93b5ca6f0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:786 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:815 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
+cxx14/smart_ptr/shared_ptr.hpp:823 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:831 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:839 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:842 sha=e2045b2b9f29 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:843 sha=187776a0c09d [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:844 sha=3b22be6a28bb [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:845 sha=fd96fb8ceb06 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:861 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:870 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:890 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行=1+，该行仅异常清理边；docs/test-spec.md §5.1 第 2 类）
+cxx14/smart_ptr/shared_ptr.hpp:899 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:908 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:917 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:920 sha=f026be665450 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:921 sha=d48b48df11d2 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:922 sha=3dca7aacf121 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr.hpp:923 sha=92daa45ea3ca [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
 ## cxx14/smart_ptr/shared_ptr_atomic.hpp
-cxx14/smart_ptr/shared_ptr_atomic.hpp:190 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:198 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:238 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:247 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:267 sha=0ddfb2b113a0 [结构性不可达] call-site EH 边（atomic_compare_exchange_strong 的成员调用 landing-pad 边；正常路径已覆盖；同块另有 bad_alloc throw 边）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:295 sha=0ddfb2b113a0 [结构性不可达] call-site EH 边（atomic_compare_exchange_strong<void> 的 landing-pad 边；正常路径已覆盖）
-
-## cxx14/smart_ptr/shared_ptr_base.hpp
-cxx14/smart_ptr/shared_ptr_base.hpp:298 sha=9023a3f2460d [结构性不可达] 防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:299 sha=dccd905cf1bf [结构性不可达] delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:400 sha=8ccf0c8965d3 [结构性不可达] noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
-cxx14/smart_ptr/shared_ptr_base.hpp:414 sha=8ccf0c8965d3 [结构性不可达] noreturn 抛错调用的 EH 边（前置条件失败必然抛出，防御性收尾）
-cxx14/smart_ptr/shared_ptr_base.hpp:418 sha=02532c49d803 [D] gcov 臂号口径残余（单实例化独有）：同一行跨 TU 合并时不同实例化的臂编号拼接产生幽灵臂（§5.3 臂并集口径）（_M_add_ref_lock 的 CAS 重试回边：内联克隆实例化臂恒 0）
-cxx14/smart_ptr/shared_ptr_base.hpp:540 sha=7a8f47bdf786 [结构性不可达] delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:544 sha=dccd905cf1bf [结构性不可达] delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:785 sha=c31311ed332f [结构性不可达] delete/delete[] 表达式内元素析构抛异常的清理边（标准要求删除器不抛，防御性）
-cxx14/smart_ptr/shared_ptr_base.hpp:828 sha=2f8aae1275fe [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:840 sha=a74e52b23430 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:855 sha=22e6e5ffa613 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:871 sha=22e6e5ffa613 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:887 sha=22e6e5ffa613 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:903 sha=22e6e5ffa613 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:910 sha=804fc0e0f50f [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:911 sha=007b7e216bad [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:912 sha=6ca7f843167c [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:913 sha=19573b5d0da5 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1019 sha=e778a13edb4e [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1023 sha=80428e5d65f3 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1040 sha=e65e8c157e21 [结构性不可达] 控制块/new[] 构造的异常清理边（bad_alloc 或元素构造抛异常时的回滚；注入 fail-new 用例已覆盖 catch 路径，残余为 GCC EH 清理块）
-cxx14/smart_ptr/shared_ptr_base.hpp:1239 sha=c58f90c95992 [结构性不可达] 跨实例化正常边残臂（同上：__shared_ptr 构造初始化器在抛异常实例化中正常边 0）
-cxx14/smart_ptr/shared_ptr_base.hpp:1285 sha=9856fac3a422 [结构性不可达] call-site EH 边（同上：__shared_ptr 拷贝构造初始化器 landing-pad 边）
-cxx14/smart_ptr/shared_ptr_base.hpp:1407 sha=5f89312477ca [结构性不可达] 防御性不可达（该函数体永不执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:1957 sha=f70f358d2aac [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2096 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2104 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2113 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2123 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2133 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2147 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2156 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2165 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2175 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
-cxx14/smart_ptr/shared_ptr_base.hpp:2186 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:190 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:198 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:238 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:247 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:267 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:295 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
 ## cxx14/smart_ptr/unique_ptr.hpp
-cxx14/smart_ptr/unique_ptr.hpp:1221 sha=c2b7df6201fd [结构性不可达] gcov cleanup landing-pad（函数返回非平凡对象/正常返回后的清理落地垫分支，仅拷贝抛异常才走；原函数正常路径已执行）
+cxx14/smart_ptr/unique_ptr.hpp:490 sha=caa16094e4d5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:618 sha=7d11d229aabb [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:679 sha=f35a6337655a [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:742 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
+cxx14/smart_ptr/unique_ptr.hpp:985 sha=f35a6337655a [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1063 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
+cxx14/smart_ptr/unique_ptr.hpp:1221 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1235 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1250 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1267 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1288 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1311 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1337 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1366 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1398 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1407 sha=f0ce464b9d06 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
+cxx14/smart_ptr/unique_ptr.hpp:1409 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 

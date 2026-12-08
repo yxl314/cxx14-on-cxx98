@@ -67,8 +67,19 @@ $SSH "if not exist \"$DST\" mkdir \"$DST\"" >/dev/null 2>&1 || true
 # 用工作树 tar 会出现 partial/竞争）。远端目录清理是 best-effort：只清
 # build/（可能被其他构建短暂占用），tar 覆盖源码树；失败不阻断。
 $SSH "if exist \"$DST\" mkdir \"$DST\" >nul 2>&1 & if exist \"$DST\\build\" rd /s /q \"$DST\\build\" >nul 2>&1" >/dev/null 2>&1 || true
-if ! git -C "$REPO" archive --format=tar "$SNAP_REF" \
-     | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" > "$LOG/$LABEL.snapshot.log" 2>&1; then
+# Windows bsdtar 对非 ASCII 路径（UTF-8 中文文件名）报 "Invalid empty pathname"
+# 导致快照解包失败（实测 win11；这些文件只含文档，构建/测试/门禁不读取）。
+# 导出时用 pathspec exclude 排除非 ASCII 路径，保证快照可用。
+SNAP_EXCLUDES=()
+while IFS= read -r -d '' _f; do
+  if printf '%s' "$_f" | LC_ALL=C grep -qP '[\x80-\xff]'; then
+    SNAP_EXCLUDES+=(":(exclude)$_f")
+  fi
+done < <(git -C "$REPO" ls-tree -r -z --name-only "$SNAP_REF")
+echo "[matrix-win] 排除非 ASCII 路径 ${#SNAP_EXCLUDES[@]} 个（Windows tar 限制）" >> "$LOG/$LABEL.snapshot.log"
+
+if ! git -C "$REPO" archive --format=tar "$SNAP_REF" -- . "${SNAP_EXCLUDES[@]}" \
+     | $SSH "cd /d \"$DST\" && tar -xf - && echo TAR_OK" >> "$LOG/$LABEL.snapshot.log" 2>&1; then
   echo "RESULT $LABEL config=$REQ_CONFIG arch=$ARCH rc=1 snapshot=FAIL" | tee "$RESULT_TXT"; exit 1
 fi
 

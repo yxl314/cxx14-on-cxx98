@@ -1,6 +1,6 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集（标准模块化布局）
 
-[![Version](https://img.shields.io/badge/version-8.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-8.3.0-blue.svg)](CHANGELOG.md)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 [![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)](docs/平台能力矩阵.md)
 [![Gates](https://img.shields.io/badge/gates-14%2F14%20PASS-brightgreen.svg)](tools/guards/run_all.py)
@@ -135,7 +135,7 @@ cmake ../src && make -j2 && ctest
 `cmake --install <build> --prefix <p>` 需要 CMake ≥ 3.15；更老的版本用
 `make install`（或 `cmake -DCMAKE_INSTALL_PREFIX=<p> -P cmake_install.cmake`）。
 
-### 平台支持（v8.2.0 真机实测）
+### 平台支持（v8.3.0 真机实测）
 
 六机（本机 ubuntu26 / ubuntu22 / ubuntu16 / centos6 / win11 / macOS）实测汇总；
 完整配置、逐项结果与 SKIP 审计见 [docs/平台能力矩阵.md](docs/平台能力矩阵.md) 与

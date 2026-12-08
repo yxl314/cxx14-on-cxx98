@@ -1,26 +1,26 @@
 # variadic 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
-# 共 19 条。
+# 来源：_review/variadic-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 共 18 条。
 
 ## cxx14/variadic/variadic.hpp
-cxx14/variadic/variadic.hpp:186 sha=1537de65e247 [EH] apply() 的 new T() call-site EH edge（分配/构造抛异常才走；ArityExceptionPropagates 已验传播）
-cxx14/variadic/variadic.hpp:193 sha=7506b8b474f5 [EH] in_place() 的 placement-new EH edge（同上）
-cxx14/variadic/variadic.hpp:212 sha=f7e4d3d63818 [EH] apply(a1) 的 new T(a1) EH edge
-cxx14/variadic/variadic.hpp:217 sha=8f0e098c4647 [EH] in_place(storage,a1) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:237 sha=3cdca356d3da [EH] apply(a1,a2) 的 new T(a1,a2) EH edge
-cxx14/variadic/variadic.hpp:242 sha=9a9ea349dcab [EH] in_place(storage,a1,a2) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:264 sha=60465f2c8685 [EH] apply(a1..a3) 的 new T(a1..a3) EH edge
-cxx14/variadic/variadic.hpp:269 sha=2a9f3f2eab40 [EH] in_place(a1..a3) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:293 sha=90150da084ff [EH] apply(a1..a4) 的 new T(a1..a4) EH edge
-cxx14/variadic/variadic.hpp:299 sha=d2c55937e678 [EH] in_place(a1..a4) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:327 sha=223573914053 [EH] apply(a1..a5) 的 new T(a1..a5) EH edge
-cxx14/variadic/variadic.hpp:333 sha=db2f9e097c1e [EH] in_place(a1..a5) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:362 sha=bd2221cfb40e [EH] apply(a1..a6) 的 new T(a1..a6) EH edge
-cxx14/variadic/variadic.hpp:368 sha=a5e7382a095f [EH] in_place(a1..a6) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:399 sha=593fce655501 [EH] apply(a1..a7) 的 new T(a1..a7) EH edge
-cxx14/variadic/variadic.hpp:405 sha=4eb3ebb79274 [EH] in_place(a1..a7) 的 placement-new EH edge
-cxx14/variadic/variadic.hpp:438 sha=f669a080e79b [EH] apply(a1..a8) 的 new T(a1..a8) EH edge
-cxx14/variadic/variadic.hpp:445 sha=4d6a12521191 [EH] in_place(a1..a8) 的 placement-new EH edge
+cxx14/variadic/variadic.hpp:186 sha=1537de65e247 [EH] construct 0 元 apply 的 new 表达式异常清理边（T 构造/分配抛异常时执行；Row35 已覆盖，gcov EH 边无独立可执行行）
+cxx14/variadic/variadic.hpp:193 sha=7506b8b474f5 [EH] construct 0 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:212 sha=f7e4d3d63818 [EH] construct 1 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:217 sha=8f0e098c4647 [EH] construct 1 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:237 sha=3cdca356d3da [EH] construct 2 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:242 sha=9a9ea349dcab [EH] construct 2 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:264 sha=60465f2c8685 [EH] construct 3 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:269 sha=2a9f3f2eab40 [EH] construct 3 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:293 sha=90150da084ff [EH] construct 4 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:299 sha=d2c55937e678 [EH] construct 4 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:327 sha=223573914053 [EH] construct 5 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:333 sha=db2f9e097c1e [EH] construct 5 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:362 sha=bd2221cfb40e [EH] construct 6 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:368 sha=a5e7382a095f [EH] construct 6 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:399 sha=593fce655501 [EH] construct 7 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:405 sha=4eb3ebb79274 [EH] construct 7 元 in_place 的 placement new 异常清理边（同上）
+cxx14/variadic/variadic.hpp:438 sha=f669a080e79b [EH] construct 8 元 apply 的 new 表达式异常清理边（同上）
+cxx14/variadic/variadic.hpp:445 sha=4d6a12521191 [EH] construct 8 元 in_place 的 placement new 异常清理边（同上）
 

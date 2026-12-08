@@ -422,10 +422,9 @@ TEST(ApiConformanceBitset, ToStringCustom3)
 TEST(ApiConformanceBitset, ToStringAll2)
 {
   // CONFORMANCE-ROW: bitset:32
-  typedef SChar (B8::*cxx14_probe_to_string_t)() const;
-  cxx14_probe_to_string_t f = static_cast<cxx14_probe_to_string_t>(
-      &B8::to_string<char, std::char_traits<char> >);
-  (void)f;
+  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
+  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
+  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char, std::char_traits<char> >();
@@ -436,10 +435,9 @@ TEST(ApiConformanceBitset, ToStringAll2)
 TEST(ApiConformanceBitset, ToStringCustom2)
 {
   // CONFORMANCE-ROW: bitset:33
-  typedef SChar (B8::*cxx14_probe_to_string_t)(char, char) const;
-  cxx14_probe_to_string_t f = static_cast<cxx14_probe_to_string_t>(
-      &B8::to_string<char, std::char_traits<char> >);
-  (void)f;
+  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
+  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
+  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char, std::char_traits<char> >('x', 'y');
@@ -450,10 +448,9 @@ TEST(ApiConformanceBitset, ToStringCustom2)
 TEST(ApiConformanceBitset, ToStringAll1)
 {
   // CONFORMANCE-ROW: bitset:34
-  typedef SChar (B8::*cxx14_probe_to_string_t)() const;
-  cxx14_probe_to_string_t f = static_cast<cxx14_probe_to_string_t>(
-      &B8::to_string<char>);
-  (void)f;
+  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
+  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
+  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char>();
@@ -464,10 +461,9 @@ TEST(ApiConformanceBitset, ToStringAll1)
 TEST(ApiConformanceBitset, ToStringCustom1)
 {
   // CONFORMANCE-ROW: bitset:35
-  typedef SChar (B8::*cxx14_probe_to_string_t)(char, char) const;
-  cxx14_probe_to_string_t f = static_cast<cxx14_probe_to_string_t>(
-      &B8::to_string<char>);
-  (void)f;
+  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
+  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
+  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char>('x', 'y');

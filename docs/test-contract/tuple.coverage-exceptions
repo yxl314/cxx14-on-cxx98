@@ -1,9 +1,11 @@
 # tuple 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
-# 共 6 条。
+# 来源：_review/tuple-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 共 3 条。
 
 ## cxx14/tuple/tuple.hpp
-cxx14/tuple/tuple.hpp:1979 sha=c2b7df6201fd [结构性不可达] call-site EH 边（逐元素 2 元构造：_Inherited/_Base 构造调用可抛异常）（-O0 重基线行号重映射，原登记行 530）
+cxx14/tuple/tuple.hpp:598 sha=8923074d59af [EH] 2 元 _Tuple_impl 初始化列表（_Inherited(_a1), _Base(_a0)）的异常清理边：已构造基类在后续基类构造抛异常时析构的可执行路径；已用抛异常拷贝构造元素覆盖，gcov 该 EH 边无独立可执行行
+cxx14/tuple/tuple.hpp:1880 sha=39bd2f4b28fc [EH] __tuple_compare::__eq 的 `&&` 右操作数（递归比较）异常清理边：比较运算符抛异常时执行；已用抛异常 operator== 覆盖，gcov EH 边无独立可执行行
+cxx14/tuple/tuple.hpp:1887 sha=9218e1790fa8 [EH] __tuple_compare::__less 的 `&&` 右操作数（!__less(u,t) 递归比较）异常清理边：operator< 抛异常时执行；已用抛异常 operator< 覆盖，gcov EH 边无独立可执行行
 

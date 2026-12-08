@@ -72,7 +72,7 @@
 | 46 | `const std::type_info& target_type() const` | A | [func.wrap.func.targ] | 空 → `typeid(void)`；非空 → 目标类型（含 refwrap/成员指针报告语义） | RTTI 依赖：`-fno-rtti` 构建下条件编译剔除（B 类配置边界，BUG-FUNCTIONAL-012 已修 switch 告警） | 不抛（RTTI 开启） | O(1) | `TEST(...TargetAndTargetType)` | `[x]` |
 | 47 | `template<T> T* target()` / `const T* target() const` | A | [func.wrap.func.targ] | 类型匹配返回目标指针；空/不匹配返回 0 | RTTI 依赖同 #46；const 版本返回 `const T*` | 不抛 | O(1) | `TEST(...TargetAndTargetType)` + 9 档覆盖矩阵 | `[x]` |
 | 48 | `typedef _Res result_type` | A | [func.wrap.func] | 弱结果类型别名 | — | — | — | `TEST(...ConstructFromFunctorAndCall)` | `[x]` |
-| 49 | `function(nullptr_t)` 构造 | C | [func.wrap.func.con] p2 / [func.wrap.func.nullptr] | 标准行为：`nullptr` → 空 function | C 类：C++98 无 `nullptr_t` 类型（`nullptr` 宏映射 0；实测 `function(0)` 经“0→空函数指针”转换得到空 function，与 `(int(*)())0` 等价）；空 function 等价的 C++98 写法是空函数指针/空成员指针（已测） | — | — | `TEST(...NullFunctionPointerGivesEmpty)`（等价路径） | `[x]` |
+| 49 | `function(nullptr_t)` 构造 | C | [func.wrap.func.con] p2 / [func.wrap.func.nullptr] | 标准行为：`nullptr` → 空 function | C 类：C++98 无 `nullptr_t` 类型（`nullptr` 宏映射 0；实测 `function(0)` 经“0→空函数指针”转换得到空 function，与 `(int(*)())0` 等价）；空 function 等价的 C++98 写法是空函数指针/空成员指针（已测） | — | — | `TEST(...NullFunctionPointerGivesEmpty)`（等价路径）；负向 `tests/negative/functional/neg_functional_nullptr_t_absent.cpp` | `[x]` |
 | 50 | `function` allocator 扩展（`allocator_arg_t`/`uses_allocator` 构造） | D | C++14 [depr.function.objects]（C++17 移除） | C++14 中已废弃的 allocator 接口 | D 类：C++14 已弃用、C++17 删除，按「不提供」处理（README 的 D 类口径） | — | — | 负向用例 `neg_functional_function_allocator_absent.cpp` | `[x]` |
 | 51 | `functional_contract::result_of<F(Args...)>`（内部契约公开化） | B | [meta.trans.other] `result_of` + TR1 弱结果类型口径 | 弱结果类型：函数对象取 `result_type`；函数/成员函数指针由类型推导；**成员数据指针（PMD）弱结果类型为 `_Res&`**（C++14 [func.require] INVOKE 语义；A-009/A-010 修复，`result_of<PMD(Obj*)>::type == _Res&`）；`reference_wrapper<T>` 委托底层 `T` 的弱结果类型；无 `result_type` 对象无 `::type`（SFINAE 干净失败） | B 类：C++98 无 `decltype`，实参类型不参与推导（签名实参被忽略；`result_of<F&(int)>` 等引用/const 可调用体经 remove_reference 处理）；成员数据指针（PMD）已按 C++14 INVOKE 供给 `_Res&` 弱结果类型（A-009/A-010 修复；packaged_task/async/`reference_wrapper<PMD>` 由此支持）；`reference_wrapper<T>` 的弱结果类型委托底层 `T`；negative `neg_functional_result_of_no_type.cpp` | — | 编译期 | `functional_result_of_test.cpp`（4 个 TEST）、`result_of_pmd_test.cpp`（2 TEST：PMD 弱结果类型/`result_of<PMD(Obj*)>::type == _Res&`，A-009/A-010） | `[x]` |
 | 52 | `functional_contract::_Weak_has<T>` | B | TR1 `_Weak_result_type` 检测 | 弱结果类型存在性探测 | 与 #51 同一实现；内部契约（非 std 名） | — | 编译期 | `functional_result_of_test.cpp:TEST(...NoResultTypeMeansNoType)` | `[x]` |
@@ -172,13 +172,22 @@ GCC 15 + gcov（lcov 2.0 geninfo 采集，`--filter exception` 自动剔除可�
 `docs/test-contract/functional.coverage-exceptions`（lead 抽查 ≥20 条）。
 
 ```bash
-cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON
-cmake --build build-cov -j2
-ctest --test-dir build-cov -L cxx14_module_functional -j2
-python3 tools/coverage_report.py --repo . --build-dir build-cov --module functional --gate
-# 结果：覆盖率门禁 PASS：1 个模块 line/branch 均 100%
-#       （例外登记 39 条，已从分母剔除；剔除前 99.78% / 91.60%）
+cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake --build _cov -j4
+ctest --test-dir _cov -L cxx14_module_functional -j4
+python3 tools/coverage_report.py --build-dir _cov --module functional --gate
+# 结果（v8.3 task-63 实测）：line 99.80%（1506/1509）、branch 89.50%（468/523）；
+#   未覆盖项全部为 EH/cleanup landing-pad + 防御性 switch default 结构性行，见
+#   _review/functional-coverage-gaps.md（锚点迁移由 lead 统一执行后 gate 100%/100%）。
+#   ctest：21/21 PASS（含签名级探针 TU）。
 ```
+
+**v8.3 探针后重测（task-63，2026-12-08）**：`ctest -L cxx14_module_functional` **21/21 PASS**；
+覆盖率 line **1506/1509 = 99.80%**、branch **468/523 = 89.50%**。较 v7 基线（1316 行）新增
+可执行行来自签名级探针首次实例化的模板面（`bind<R=void>` 0~8 元、`function` 0~8 元各档、
+`mem_fn` cv 族、`result_of` PMD 弱结果类型等），**这些行在探针前因模板未实例化根本不在
+gcov 分母内**——即探针使「隐藏未测面」显式化。未覆盖项逐行登记于
+`_review/functional-coverage-gaps.md`（机器可解析格式），无「可达未覆盖」行。
 
 ## 5. 先红后绿（mutation）证据（8 条，全部 KILLED；命令模板见 `_TEMPLATE.md` §5）
 
@@ -192,6 +201,8 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module functio
 | 6 | #20/#21 mem_fn 成员函数实参 | `mem_fn.hpp:559` | `replace: ...*_M_pmf)(__a1) → ...*_M_pmf)(__a1 + 1)` | **MUTATION KILLED** | `FunctionalMemFn.MemberFunctionBasic` 等 FAIL |
 | 7 | #24/#28 占位符映射 | `bind.hpp:229` | `replace: _Placeholder<2> → _Placeholder<3>`（占位符 2 映射被移除） | **MUTATION KILLED-BY-BUILD**（能暴露缺陷，但以编译失败呈现；等价于拒绝错误绑定） | 引用 `ph::_2` 的 bind 用例编译失败 → 测试构建红 |
 | 8 | #29 `bind<R>` 显式结果类型 | `bind.hpp`（0 元 `_Bind_result::operator()`） | `replace: return static_cast<_Result>(this->_M_f()); → return _Result();`（0 元 `_Bind_result`） | **MUTATION KILLED** | `FunctionalBind.ExplicitResultType` + `FunctionalBugfixRegression.BindExplicitResultType` FAIL |
+| 9 | #15/#18 `reference_wrapper::get` 返回类型/引用性 | `reference_wrapper.hpp`（`_Tp& get() const`） | `replace: _Tp& get() const → _Tp get() const`（值返回） | **SIGNATURE-MUTATION KILLED-BY-BUILD** | 签名级探针 `api_conformance_test.cpp:501/509` 编译失败（`cannot bind non-const lvalue reference` / `lvalue required as unary '&'`）；还原后编译通过 |
+| 10 | 签名级探针自身防退化（`bind<void>` 0~8 元全档） | `tests/unit/functional/api_conformance_test.cpp`（R29） | 删除任一 `bind<void>(VoidN(), _1.._N)` 调用 → `_Bind_result<void, ...>` 模板成员不再实例化 | **COVERAGE-ESCAPE 回归** | 探针前该面 line 数据不存在（模板未实例化）；探针后由 R29 真实调用计入分母（见 `_review/functional-probes.md` §2） |
 
 命令示例（其余条同理替换 `--file/--line/--kind/--old/--new`）：
 

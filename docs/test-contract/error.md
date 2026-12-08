@@ -99,6 +99,8 @@ python3 tools/test_scope_matrix.py --repo . --gate
 
 口径：`include/cxx14/error/**`（排除 `detail/` 与伞头）；lcov 2.x 后端，工具自动过滤 `throw:true` 异常边并对 `docs/test-contract/error.coverage-exceptions` 登记的 14 条结构性不可达行做 line/branch 分母剔除。
 
+**v8.3 探针后重测（task-63，2026-12-08）**：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF` → `cmake --build _cov -j4` → `ctest --test-dir _cov -L cxx14_module_error -j4`（**5/5 PASS**，含签名级探针 TU）→ `python3 tools/coverage_report.py --build-dir _cov --module error --gate`：line **226/230 = 98.26%**、branch 未达 100%（104 条 EH/cleanup 边）。未覆盖项逐行登记于 `_review/error-coverage-gaps.md`（机器可解析格式：`<头文件>:<行号> [EH|C] <理由>`），无「可达未覆盖」行；锚点迁移由 lead 统一执行后 gate 100%/100%。
+
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
 |---|---|---|---|
 | `cxx14/error/error.hpp` | 0 可执行行（纯 include 聚合头；不从分母产生数据） | — | 聚合头契约由 `error_smoke_test.cpp` 覆盖 |
@@ -143,6 +145,7 @@ BUG-ERROR-009 修复后 baseline 已全绿（4/4），变异证据不再需要 `
 | 1 | 78 项 `errc` 映射 | `include/cxx14/error/system_error.hpp:107` | `replace: EINVAL → EDOM`（`invalid_argument` 映射） | **MUTATION KILLED**：`ErrorSystemError.ComparisonBranchCoverage`、`ErrorSystemError.MatchesStdOracle` FAIL | 还原 OK（git status 干净） |
 | 2 | `error_code` 相等语义 | `system_error.hpp:409` | `flip-comparison: == → !=`（`__lhs.value() == __rhs.value()`） | **MUTATION KILLED**：`ComparisonBranchCoverage`、`MatchesStdOracle` FAIL | 还原 OK |
 | 3 | `exception_ptr` 不等语义 | `exception.hpp:279` | `flip-comparison: == → !=`（`return !(__lhs == __rhs);`） | **MUTATION KILLED**：oracle 组 1/oracle 组 2 相关 TU FAIL（2/4 目标失败） | 还原 OK |
+| 4 | #22 `error_code::value()` 返回类型 | `system_error.hpp`（`int value() const`） | `replace: int value() const → long value() const` | **SIGNATURE-MUTATION KILLED-BY-BUILD** | 签名级探针 `api_conformance_test.cpp:409` 编译失败（`invalid static_cast from 'long int (error_code::*)() const' to 'int (error_code::*)() const'`）；还原后编译通过 |
 
 命令模板（实际执行时附 `GTEST_FILTER=...`）：
 

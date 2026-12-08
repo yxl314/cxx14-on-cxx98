@@ -188,7 +188,7 @@ TEST(ApiConformanceCxx14, MacroResidualSurface)
     cxx14_probe_version_encoded = CXX14_VERSION,
     cxx14_probe_version_atleast = CXX14_VERSION_ATLEAST(8, 0, 0)
   };
-  EXPECT_EQ(80200, (int)cxx14_probe_version_encoded);
+  EXPECT_EQ(80300, (int)cxx14_probe_version_encoded);  // v8.3.0 轮次版本
   EXPECT_EQ(1, (int)cxx14_probe_version_atleast);
 }
 
@@ -200,7 +200,7 @@ TEST(ApiConformanceCxx14, VersionHeader)
   const char* s = cxx14::smart_ptr_module_version();
   EXPECT_TRUE(s != 0);
   EXPECT_EQ(8, (int)CXX14_VERSION_MAJOR);
-  EXPECT_EQ(2, (int)CXX14_VERSION_MINOR);
+  EXPECT_EQ(3, (int)CXX14_VERSION_MINOR);
   EXPECT_EQ(0, (int)CXX14_VERSION_PATCH);
 }
 

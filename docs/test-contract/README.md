@@ -3,41 +3,45 @@
 本目录为 **19 份模块契约**（17 个公开模块 + `container` 两半区 + 伞头 `cxx14`）的**契约交付物**：每份一个
 `<模块>.md`，从 [`_TEMPLATE.md`](_TEMPLATE.md) 复制填写。
 
-v8.2.0 契约与测试规模（2026-12-07，代码冻结 `4c8587f`）
+v8.3.0 契约与测试规模（2026-12-08，接口一致性探针轮）
 --------------------------------------------------------
 
-本轮 17 模块 bug 狩猎/修复后，各模块契约与测试资产如下（TU/用例/负向按
+本轮 v8.3 接口一致性探针后，各模块契约与测试资产如下（TU/用例/负向按
 `tests/unit/<模块>/*.cpp`、`grep -c '^TEST('`、`tests/negative/<模块>/*.cpp` 实点；
-契约文件行数以 `tools/check_contract_refs.py --repo .` 的计数为准）。
+契约文件行数以 `tools/check_contract_refs.py --repo .` 的计数为准）。每个模块新增
+`tests/unit/<模块>/api_conformance*_test.cpp`（契约表每个 A/B 行一个
+`CONFORMANCE-ROW` 签名级探针；container 按两半区拆 2 个 TU）。
 
 | 模块 | 契约文件 | 单元 TU | gtest 用例 | 负向用例 |
 |---|---|---|---|---|
-| algorithm | `algorithm.md` | 19 | 155 | 9 |
-| atomic | `atomic.md` | 16 | 60 | 14 |
-| bitset | `bitset.md` | 8 | 34 | 3 |
-| chrono | `chrono.md` | 13 | 57 | 17 |
-| concurrency | `concurrency.md` | 27 | 280 | 14 |
-| container（两半区） | `container-sequences.md` + `container-associative.md` | 50 | 341 | 18 |
-| error | `error.md` | 4 | 42 | 12 |
-| functional | `functional.md` | 20 | 129 | 13 |
-| iterator | `iterator.md` | 11 | 55 | 4 |
-| memory | `memory.md` | 12 | 82 | 13 |
-| move | `move.md` | 11 | 85 | 11 |
-| smart_ptr | `smart_ptr.md` | 23 | 118 | 20 |
-| tuple | `tuple.md` | 12 | 62 | 21 |
-| type_traits | `type_traits.md` | 11 | 78 | 43 |
-| typeindex | `typeindex.md` | 5 | 31 | 4 |
-| utility | `utility.md` | 8 | 47 | 11 |
-| variadic | `variadic.md` | 6 | 30 | 7 |
-| **17 模块合计** | 18 份（container 两半区） | **256** | **1,686** | **234** |
-| 伞头 `cxx14` | `cxx14.md` | 31 | 90 | 6 |
-| **全仓合计** | **19 份契约** | **287** | **1,776** | **240** |
+| algorithm | `algorithm.md` | 20 | 250 | 10 |
+| atomic | `atomic.md` | 17 | 91 | 14 |
+| bitset | `bitset.md` | 9 | 89 | 3 |
+| chrono | `chrono.md` | 14 | 103 | 18 |
+| concurrency | `concurrency.md` | 28 | 307 | 14 |
+| container（两半区） | `container-sequences.md` + `container-associative.md` | 52 | 496 | 18 |
+| error | `error.md` | 5 | 70 | 12 |
+| functional | `functional.md` | 21 | 181 | 14 |
+| iterator | `iterator.md` | 12 | 90 | 5 |
+| memory | `memory.md` | 13 | 125 | 13 |
+| move | `move.md` | 12 | 115 | 12 |
+| smart_ptr | `smart_ptr.md` | 24 | 165 | 20 |
+| tuple | `tuple.md` | 13 | 102 | 21 |
+| type_traits | `type_traits.md` | 12 | 167 | 44 |
+| typeindex | `typeindex.md` | 6 | 47 | 4 |
+| utility | `utility.md` | 9 | 85 | 11 |
+| variadic | `variadic.md` | 7 | 64 | 7 |
+| **17 模块合计** | 18 份（container 两半区） | **274** | **2,547** | **240** |
+| 伞头 `cxx14` | `cxx14.md` | 32 | 104 | 6 |
+| **全仓合计** | **19 份契约** | **306** | **2,651** | **246** |
 
-> 验收口径（v8.3 起）：`ctest` 全量 **343/343**（287 单元 TU + 11 集成 + 45
+> 验收口径（v8.3 起）：`ctest` 全量 **362/362**（306 单元 TU + 11 集成 + 45
 > infra，`CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **15/15** PASS（新增
 > `conformance_guard`）；**每个 A/B 契约行都有 `CONFORMANCE-ROW` 签名级探针**
-> （`tools/conformance_guard.py --gate` PASS，规范见 `../test-spec.md` §5.6）；
-> 覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式），锚点失效门禁 FAIL。
+> （973 条契约行、`tools/conformance_guard.py --gate` PASS，规范见
+> `../test-spec.md` §5.6）；覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式），
+> 锚点失效门禁 FAIL。探针使 v8.2.0 的接口级逃逸缺陷（返回类型/模板未实例化/
+> 隐式转换）成为编译期可捕获错误。
 > 各模块狩猎/修复的缺陷与边界证据见 `_hunt/<模块>-findings.md`。
 
 为什么需要契约文件
