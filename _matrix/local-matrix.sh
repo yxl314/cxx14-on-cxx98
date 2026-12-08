@@ -59,9 +59,12 @@ run_cfg clang22-debug-64 clang clang++ Debug   ""
 run_cfg clang22-o2-64    clang clang++ Release ""
 run_cfg clang22-o3-64    clang clang++ Release "-O3"
 run_cfg clang22-o2-32    clang clang++ Release "-m32"
-# ---- ASan + UBSan（不算 0-warning 口径，记录失败项）----
+# ---- ASan + UBSan（-static-libasan 避免 “ASan runtime does not come first”）----
 run_cfg gcc15-asan-ubsan gcc g++ Debug \
-  "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+  "-fsanitize=address,undefined -static-libasan -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+# ---- TSan（并发数据竞争口径；按需运行，失败项单独归因）----
+run_cfg gcc15-tsan gcc g++ Debug \
+  "-fsanitize=thread -static-libtsan -fno-omit-frame-pointer"
 
 echo
 echo "===== 汇总（本机矩阵）====="
