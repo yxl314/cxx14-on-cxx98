@@ -79,6 +79,20 @@ typedef cxx14::map<int, int, TLess> MT;
 // ===========================================================================
 
 // CONFORMANCE-ROW: container-associative:1
+// 比较运算符探针辅助（MSVC 兼容）：`&cxx14::operator==<int>` 会匹配到
+// move_iterator/reverse_iterator 的自由比较模板（1 个类型模板参数），MSVC 对其
+// 参数类型 move_iterator<int> 急切实例化类体（iterator_traits<int>）而报错。
+// 改为「具体容器类型的 helper 模板」锁定：表达式 a==b 可编译且结果为 bool。
+namespace
+{
+template <class _C> bool conf_eq(const _C& __a, const _C& __b) { return __a == __b; }
+template <class _C> bool conf_ne(const _C& __a, const _C& __b) { return __a != __b; }
+template <class _C> bool conf_lt(const _C& __a, const _C& __b) { return __a < __b; }
+template <class _C> bool conf_le(const _C& __a, const _C& __b) { return __a <= __b; }
+template <class _C> bool conf_gt(const _C& __a, const _C& __b) { return __a > __b; }
+template <class _C> bool conf_ge(const _C& __a, const _C& __b) { return __a >= __b; }
+} // namespace
+
 TEST(ApiConfAssoc, Row01_Aliases)
 {
   CXX14_CONFORMANCE_TYPE(M);
@@ -337,12 +351,12 @@ TEST(ApiConfAssoc, Row10_AllocatorAwareness)
 // CONFORMANCE-ROW: container-associative:11
 TEST(ApiConfAssoc, Row11_Comparisons)
 {
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator==, <int>, (const M&, const M&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator!=, <int>, (const M&, const M&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<, <int>, (const M&, const M&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<=, <int>, (const M&, const M&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>, <int>, (const M&, const M&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>=, <int>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_eq, <M>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ne, <M>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_lt, <M>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_le, <M>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_gt, <M>, (const M&, const M&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ge, <M>, (const M&, const M&));
   M a, b, c;
   a.insert(M::value_type(1, 1));
   b.insert(M::value_type(1, 1));
@@ -635,10 +649,10 @@ TEST(ApiConfAssoc, Row24_UnorderedAllocatorAwareness)
 // CONFORMANCE-ROW: container-associative:25
 TEST(ApiConfAssoc, Row25_UnorderedComparisons)
 {
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator==, <int>, (const UM&, const UM&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator!=, <int>, (const UM&, const UM&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator==, <int>, (const US&, const US&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator!=, <int>, (const US&, const US&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_eq, <UM>, (const UM&, const UM&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ne, <UM>, (const UM&, const UM&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_eq, <US>, (const US&, const US&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ne, <US>, (const US&, const US&));
   UM a, b, c;
   a.insert(UM::value_type(1, 1));
   b.insert(UM::value_type(1, 1));
@@ -804,18 +818,18 @@ TEST(ApiConfAssoc, Row29_PriorityQueue)
 // CONFORMANCE-ROW: container-associative:30
 TEST(ApiConfAssoc, Row30_AdapterComparisons)
 {
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator==, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator!=, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<=, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>=, <int>, (const Q&, const Q&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator==, <int>, (const St&, const St&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator!=, <int>, (const St&, const St&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<, <int>, (const St&, const St&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator<=, <int>, (const St&, const St&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>, <int>, (const St&, const St&));
-  CXX14_CONFORMANCE_FUNC_T(bool, cxx14::operator>=, <int>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_eq, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ne, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_lt, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_le, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_gt, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ge, <Q>, (const Q&, const Q&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_eq, <St>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ne, <St>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_lt, <St>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_le, <St>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_gt, <St>, (const St&, const St&));
+  CXX14_CONFORMANCE_FUNC_T(bool, conf_ge, <St>, (const St&, const St&));
   // queue/stack 提供六个比较运算（A 类）；priority_queue 不提供任何比较
   // （C 类，负向 neg_adapter_priority_queue_compare.cpp 证明）。
   Q q1, q2;

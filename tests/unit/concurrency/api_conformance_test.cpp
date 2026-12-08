@@ -383,9 +383,10 @@ TEST(ApiConformanceConcurrency, R6_LockGuard)
   }
   m.lock();
   {
+    // adopt_lock：guard 接管已在外部锁定的 mutex，析构时解锁；
+    // 不能再手工 m.unlock()（否则对未持有锁 unlock 是 UB，TSan 实测报错）。
     cxx14::lock_guard<cxx14::mutex> g(m, cxx14::adopt_lock);
   }
-  m.unlock();
   SUCCEED();
 }
 

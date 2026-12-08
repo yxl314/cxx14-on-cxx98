@@ -60,6 +60,23 @@ NEG_LINE_RE = re.compile(r'//[ \t]*NEG-LINE\b')
 CACHE_INFRA_RE = re.compile(r'CXX14_ENABLE_INFRA_TESTS:BOOL=(\w+)')
 
 
+# ---------------------------------------------------------------------------
+# 平台条件注册豁免（显式、带理由，供 B 项「源文件必须登记 CTest」对账使用）
+#
+# 有些测试源只在部分平台注册（如 POSIX pthread 专属用例在 MSVC 上整 TU 为空、
+# CMake 按能力 #define 跳过注册）。这类「平台条件注册」必须在下面显式登记，
+# 否则 B 项会把它当成「被静默丢弃」判红。键 = 相对 tests/ 的路径，
+# 值 = (sys.platform 元组, 理由)；理由会随违规/审计信息一起出现。
+# ---------------------------------------------------------------------------
+PLATFORM_CONDITIONAL_SKIPS = {
+    "unit/atomic/atomic_spinlock_contention_test.cpp": (
+        ("win32",),
+        "POSIX pthread/__sync_* 平台门控：MSVC 无 pthread 与 sync builtins，"
+        "TU 整空且 tests/CMakeLists.txt 按 CXX14_SKIP_... 不注册（Linux/macOS 注册运行）",
+    ),
+}
+
+
 class Guard(object):
     def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True):
         self.repo = os.path.abspath(repo)
@@ -84,6 +101,7 @@ class Guard(object):
         self.violations = []
         self.checks = 0
         self.expected = set()
+        self.platform_skips = []
         self.registered = set()
         self.infra = False
         self._tmp_build = None
@@ -100,6 +118,13 @@ class Guard(object):
 
     def rel(self, path):
         return os.path.relpath(path, self.repo_root).replace(os.sep, "/")
+
+    def platform_skipped(self, rel_from_tests):
+        """该测试源在当前平台是否属于「显式登记的平台条件注册豁免」。"""
+        rule = PLATFORM_CONDITIONAL_SKIPS.get(rel_from_tests)
+        if not rule:
+            return False
+        return sys.platform in rule[0]
 
     # -- A/B helpers：源文件 → 目标名（与 CMake cxx14_add_gtest_test 同算法） --
     @staticmethod
@@ -281,6 +306,11 @@ class Guard(object):
 
         # 期望登记集合（与 CMake 注册算法一致）
         for rel in self.test_sources_for(pub + integ):
+            if self.platform_skipped(rel):
+                self.platform_skips.append(
+                    "%s（%s）" % (self.target_name(rel),
+                                  PLATFORM_CONDITIONAL_SKIPS[rel][1]))
+                continue
             self.expected.add(self.target_name(rel))
         if self.infra:
             for rel in self.test_sources_for(self.infra_sources()):
