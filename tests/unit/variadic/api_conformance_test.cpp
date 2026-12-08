@@ -154,8 +154,10 @@ typedef cxx14::typelist<int S::*> TLM;
 
 struct MemCtor
 {
-  explicit MemCtor(const int S::*const &__p) : p(__p) { }
-  const int S::*const &p;
+  // 成员指针按值保存：按引用保存会把 variadic::construct 转发时的临时实参
+  // 绑成悬垂引用（clang 3.4 实测 SEGFAULT；契约只要求成员指针元素可转发）。
+  explicit MemCtor(int S::*__p) : p(__p) { }
+  int S::*p;
 };
 
 struct TagCtor
