@@ -69,3 +69,7 @@ _cov_container/
 _cov_sp/
 _instcheck/
 _lm/
+# 真实项目移植验证的第三方基线（由 example/port/README.md 记录 pin 的 tag/commit）
+example/cpp-sort/
+example/concurrentqueue/
+example/taskforge/_v83build/
