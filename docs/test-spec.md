@@ -299,6 +299,90 @@ block1={0,2,4,5}，剩余 41 条此类）。v1.4 改为：
 
 
 
+
+### 5.6 签名级接口一致性探针（v8.3，接口级缺陷的根因修复）
+
+**为什么覆盖率 100% 仍然漏掉了接口级缺陷。** v8.2.0 bug 狩猎的逃逸缺陷里，
+大多数是接口级（契约承诺的签名与实现不一致 / 模板接口从未被实例化）：
+
+| 逃逸缺陷 | 行为测试为何绿 | 行覆盖率为何仍 100% |
+|---|---|---|
+| `vector::insert(pos,n,v)` 承诺返回 `iterator`，实现返回 `void` | 测试调用 `v.insert(pos,n,v);` 丢弃返回值（C++ 允许丢弃 void 与非 void），断言只查容器内容 | 函数体每一行都被执行 |
+| `bind<void>`（TR1 结果类型 `R=void`）硬编译错误 | 没有任何测试写过 `bind<void>`，模板成员从未实例化 | **未实例化的模板根本不进 gcov 分母** |
+| `inplace_merge` 双向迭代器形态编译失败 | oracle/行为用例只用随机访问迭代器 | 实例化过的路径 100% |
+| 转换构造应非 explicit 被写成 explicit | 测试只写显式构造 `tuple<int>(...)`，从不写拷贝初始化 | 已实例化路径 100% |
+
+结论：**覆盖率度量「执行过哪些行」，不度量「承诺的接口是否存在、签名是否正确、
+模板是否可实例化」**；这两类检查必须分开做，缺一不可。因此新增「签名级探针」
+（编译期）作为覆盖率之外的第二类验收，并把「契约表每一行都有探针」做成门禁。
+
+**探针文件与标记**
+
+- 每个模块新增 `tests/unit/<模块>/api_conformance*_test.cpp`（GLOB 自动注册，
+  不需要改 CMakeLists）；容器模块按两半区契约可写多个文件。
+- 契约表（`docs/test-contract/<模块>.md` §1）的每个 **A/B 类接口行**必须在探针
+  文件中有标记：
+
+  ```cpp
+  // CONFORMANCE-ROW: <契约文件名去 .md>:<行编号>
+  ```
+
+  例如 `// CONFORMANCE-ROW: container-sequences:38`、`// CONFORMANCE-ROW: typeindex:A4`。
+- 标记之后到下一个标记/文件末尾的代码块**必须至少含一个
+  `CXX14_CONFORMANCE_*` 宏调用**（空标记 = 假绿，门禁直接 FAIL）。
+- C/D 类行不需要探针，但必须有真实负向用例（`tests/negative/<模块>/` 下
+  带 `NEG-EXPECT` + `NEG-LINE` 的文件，契约表测试证据列必须引用它）。
+- **探针文件禁止条件编译**（`#if/#ifdef/#ifndef/#elif/#else`）——不允许用
+  预处理把探针静默跳过；平台差异必须由头文件内部处理，探针面平台一致。
+
+**宏（`tests/api_probe/conformance.hpp`，全部 C++98 语法）**
+
+| 宏 | 用途 |
+|---|---|
+| `CXX14_CONFORMANCE_MEMBER(Class, Ret, Member, Args)` | 成员函数精确签名：`Ret (Class::*)(Args)` 必须可取到 |
+| `CXX14_CONFORMANCE_MEMBER_T(Class, Ret, Member, TArgs, Args)` | 成员函数模板 + 显式模板实参 |
+| `CXX14_CONFORMANCE_FUNC(Ret, Fn, Args)` | 自由函数精确签名 `Ret (*)(Args)` |
+| `CXX14_CONFORMANCE_FUNC_T(Ret, Fn, TArgs, Args)` | 自由函数模板 + 显式模板实参 |
+| `CXX14_CONFORMANCE_CTOR(Class, (args))` | 构造函数（无法取成员指针，用真实直接初始化） |
+| `CXX14_CONFORMANCE_IMPLICIT(Class, value)` | 隐式转换/非 explicit 契约（拷贝初始化） |
+| `CXX14_CONFORMANCE_TYPE(Type)` | 类型/类模板实例化（`sizeof` 强制完整类型） |
+| `CXX14_CONFORMANCE_SAME(A, B)` | 别名等价（`result_type`/`value_type`/`iterator` 等） |
+
+约定：
+
+- 含逗号的模板实参类型先 `typedef`（宏实参里的逗号会拆分参数），
+  例如 `typedef cxx14::map<cxx14::type_index, int> M; CXX14_CONFORMANCE_TYPE(M);`。
+- 重载必须逐个锁定（`insert(pos,v)` / `insert(pos,n,v)` / `insert(pos,first,last)`
+  / `insert(pos,tag)` 是四条独立签名），并用 `const_iterator` 形态的实参
+  锁定 C++14 签名对应的重载（历史 F-01 缺陷就藏在 const_iterator 形态里）。
+- 模板接口必须用代表性实参**真实实例化**：迭代器类别（input/forward/bidi/
+  random-access）、`void`/引用/`const` 值类型、0~8 元函数、`tag<T>` 载体等，
+  按契约表的边界列逐一实例化。
+- 探针所在 TEST **必须真实调用接口一次**（不能只取地址不调用）：只取地址会让
+  函数体进入覆盖率分母却 0 次执行 → 覆盖率门禁 FAIL。这样「编译期签名锁定」
+  与「运行期执行覆盖」互相约束。
+- 探针从**契约表**（标准承诺）推导期望签名，不得照抄头文件当前写法；
+  发现头文件与契约不一致 = 找到 bug，先红后绿修复并记录证据。
+
+**门禁**
+
+```bash
+python3 tools/conformance_guard.py --repo . --gate            # 全 18 份契约
+python3 tools/conformance_guard.py --repo . --module container --gate
+python3 tools/conformance_guard.py --repo . --selftest        # 合成 fixture 自检
+```
+
+门禁硬性检查：每个 A/B 行有标记、标记块非空（含宏）、标记不悬空、C/D 行有
+负向用例、探针文件无条件编译。零白名单 / 零 allow / 零 skip 参数。
+
+**验收组合（缺一不可）**
+
+1. `tools/conformance_guard.py --gate` PASS（每个承诺的公开接口都有签名级探针）；
+2. `coverage_report.py --gate` PASS（探针执行后的 line/branch 100%，结构性不可达
+   逐条锚点登记，见 §5.1）；
+3. 模块内至少一条**先红后绿**证据：把契约签名故意改坏（改返回类型/删重载/
+   加 explicit）→ 探针编译失败 → 还原后 PASS，记入契约文件 §5。
+
 ## 6. 先红后绿（每条契约簇必须证明测试有效）
 
 **手工步骤**（最小版，Phase 0 可操作）：
@@ -357,6 +441,7 @@ mutation score）留 Phase 1 按需扩展。
 | `check_test_includes.py`（ctest `test_include_guard`） | include 粒度（公开头/伞头） | PASS |
 | `coverage_report.py --gate` / ctest `coverage_gate` | 公开接口 line/branch 100% | **FAIL（预期 0%）** |
 | `test_mutation_smoke.py` | 破坏性验证（模块任务自查/证据收集） | 手工/按需 |
+| `tools/conformance_guard.py` | 契约表 A/B 行 ↔ 签名级探针零容忍门禁（v8.3） | 缺口 FAIL（初始 972 行待补） |
 
 CMake 开关：`-DCXX14_ENABLE_COVERAGE=ON`（覆盖率构建+门禁）、
 `-DCXX14_REQUIRE_MODULE_TESTS=ON`（严格范围模式）、

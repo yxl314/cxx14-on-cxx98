@@ -442,6 +442,10 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
   endif()
 
   add_executable(${target} "${src}")
+  # 签名级接口一致性探针（tests/api_probe/conformance.hpp，v8.3）：
+  # 公开测试 TU 统一把 tests/ 加入 include 路径，探针文件用
+  # `#include "api_probe/conformance.hpp"`；不影响被测库头路径。
+  target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   cxx14_set_cxx_standard(${target} 98)
   # 全量 warning 矩阵（v8.1 未来改进清单 #9 / 参考项目吸收）：测试 TU 不再
   # 豁免 -Wall -Wextra -pedantic —— 「全量构建 0 warning」覆盖公开测试、
