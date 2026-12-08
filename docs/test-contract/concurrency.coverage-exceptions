@@ -2,7 +2,7 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：_review/concurrency-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 164 条。
+# 共 165 条。
 
 ## cxx14/concurrency/condition_variable.hpp
 cxx14/concurrency/condition_variable.hpp:266 sha=5522989d8b10 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
@@ -146,6 +146,7 @@ cxx14/concurrency/mutex.hpp:289 sha=c1c7360598c0 [platform] 平台错误路径�
 cxx14/concurrency/mutex.hpp:356 sha=0eeb101b81b7 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (__e)）
 cxx14/concurrency/mutex.hpp:357 sha=c1c7360598c0 [platform] 平台错误路径（POSIX/Win32 后端调用失败时抛出 system_error / 线程创建失败重试判断），需注入 OS 资源耗尽，正常路径不可达
 cxx14/concurrency/mutex.hpp:534 sha=d22ca48ba4d6 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
+cxx14/concurrency/mutex.hpp:614 sha=ff1c05c27530 [platform] _M_device 分支：POSIX/Linux 下互斥量非 device 路径（MSVC/设备互斥量平台路径），本平台不执行
 cxx14/concurrency/mutex.hpp:647 sha=15abc53e09ae [C] 安全 bool 钩子空函数体（仅取成员地址做 bool 转换，无调用点）
 
 ## cxx14/concurrency/shared_mutex.hpp

@@ -25,11 +25,8 @@ cxx14/bitset/bitset.hpp:658 [UB] _Base_bitset<0>::_M_do_left_shift 声明行：N
 cxx14/bitset/bitset.hpp:659 [UB] 同上：空实现行
 cxx14/bitset/bitset.hpp:662 [UB] _Base_bitset<0>::_M_do_right_shift 声明行：同上
 cxx14/bitset/bitset.hpp:663 [UB] 同上：空实现行
-cxx14/bitset/bitset.hpp:1219 [EH] operator[] 返回 reference 代理的构造 cleanup 边（reference ctor 非 noexcept；合法调用不抛）
 cxx14/bitset/bitset.hpp:1255 [EH] to_string<CharT,Traits,Alloc>() 返回 basic_string 的 cleanup landing-pad（闭括号）
 cxx14/bitset/bitset.hpp:1266 [EH] to_string<CharT,Traits,Alloc>(zero,one) 返回 basic_string 的 cleanup landing-pad
-cxx14/bitset/bitset.hpp:1273 [EH] to_string<CharT,Traits>() 委托重载的 return 行 EH 边
-cxx14/bitset/bitset.hpp:1281 [EH] to_string<CharT,Traits>(zero,one) 委托重载的 return 行 EH 边
 cxx14/bitset/bitset.hpp:1290 [EH] to_string<CharT>() 委托重载的 return 行 EH 边
 cxx14/bitset/bitset.hpp:1299 [EH] to_string<CharT>(zero,one) 委托重载的 return 行 EH 边
 cxx14/bitset/bitset.hpp:1306 [EH] to_string()（char 非模板）委托重载的 return 行 EH 边
