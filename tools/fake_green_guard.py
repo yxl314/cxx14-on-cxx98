@@ -348,6 +348,10 @@ class Guard(object):
         for rel in self.test_sources_for(pub + integ):
             if not cxx14_ok and rel in oracle_test_rels:
                 continue
+            # 双标准 mixed_std 测试的第二 TU 需要 C++14（centos6 gcc 4.4.7 无
+            # C++14 → CMake 不构建/不登记）；按能力跳过，不判「被静默丢弃」。
+            if not cxx14_ok and "mixed_std" in rel:
+                continue
             if self.platform_skipped(rel):
                 self.platform_skips.append(
                     "%s（%s）" % (self.target_name(rel),
