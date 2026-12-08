@@ -3,7 +3,7 @@
  * `forward<int&>(x)` 需要引用折叠（const P& 且 P=int&）→ C++98 语言不可表达
  * （forming reference to reference）。本负向用例锁定“任意类型完美转发确实不提供”。 */
 #include <cxx14/move/move.hpp>
-// NEG-EXPECT: forming reference|form a reference|reference to reference|no matching function|no match|invalid
+// NEG-EXPECT: forming reference|form a reference|reference to reference|pointer to a reference|no matching function|no match|invalid
 
 int main()
 {

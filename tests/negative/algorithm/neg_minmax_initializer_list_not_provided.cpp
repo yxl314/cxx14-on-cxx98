@@ -3,7 +3,7 @@
  * 证明三值/initializer_list 形态的名字不存在（不是"提供但语义错误"）。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
-// NEG-EXPECT: cannot be used as a function|no matching function|no match for
+// NEG-EXPECT: cannot be used as a function|no matching function|no match for|called object type.*is not a function|is not a function or function pointer
 
 int main()
 {

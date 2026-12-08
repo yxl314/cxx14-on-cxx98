@@ -8,10 +8,11 @@
 
 ```text
 tests/
-├── CMakeLists.txt             唯一的测试描述：gtest 1.8.1 + 279 单元/集成 + 门禁
+├── CMakeLists.txt             唯一的测试描述：gtest 1.8.1 + 311 单元/集成 TU + 门禁
 ├── api_probe/conformance.hpp   签名级接口一致性探针宏（v8.3；CXX14_CONFORMANCE_*）
 ├── unit/<module>/             公开模块单元测试（-std=c++98；一个 *_test.cpp 一个 CTest 用例）
 │   └── oracle/                双标准 oracle 差分资产（<name>_stdref.cpp 用 -std=c++14 编参考侧）
+│                             每个模块另有 api_conformance*_test.cpp（契约行签名级探针，v8.3）
 ├── unit/cxx14/                伞头模块映射目录（cxx14.hpp / version.hpp 的契约测试）
 ├── integration/phase2/        Phase 2 集成测试（LABELS=cxx14_integration）
 ├── integration/composite/     复合场景 + cross/ 多 TU / 编译门禁对抗探针（infra 单列）
@@ -69,7 +70,8 @@ python3 tools/conformance_guard.py --repo . --gate     # 每个 A/B 契约行必
 常用命令：
 
 ```bash
-ctest -L cxx14_public --output-on-failure        # 公开矩阵
+ctest -L cxx14_public --output-on-failure        # 公开矩阵（311 项）
+python3 tools/conformance_guard.py --repo . --gate  # 契约行签名级探针门禁
 ctest -L cxx14_module_container                  # 单模块
 ctest -L cxx14_infra --output-on-failure         # infra 门禁（需先 configure 开关）
 python3 tools/run_negative_tests.py --repo .   # 负向用例

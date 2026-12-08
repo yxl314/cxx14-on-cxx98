@@ -2104,7 +2104,8 @@ TEST(ApiConfSeq, Extra_ForcedOverloadsAndBranches)
   EXPECT_EQ(2u, cxx14::distance(fl.begin(), fl.end()));
   // vector<bool> 自拷贝赋值守卫（operator=(const vector&) 的 this==&__x 分支）
   VB vb(2, true);
-  vb = vb;
+  VB &vbself = vb;  // 经引用做自赋值（避免 -Wself-assign-overloaded）
+  vb = vbself;
   EXPECT_EQ(2u, vb.size());
   // deque map 重分配：清空后保留大 map，再推到边界触发 _M_reallocate_map 的
   // “map 有富余 -> 原地平移 copy/copy_backward”分支。

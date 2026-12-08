@@ -96,7 +96,7 @@ jobs:
         run: python3 tools/conformance_guard.py --repo . --selftest
 
   coverage:
-    name: coverage (公开接口 line/branch 100%)
+    name: coverage (公开接口 line 100% + 决策点分支 100%)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +111,11 @@ jobs:
           cmake --build build-cov -j2
       - name: 跑公开矩阵（-L cxx14_public）
         run: ctest --test-dir build-cov -L cxx14_public --output-on-failure -j2
-      - name: 覆盖率门禁（例外锚点逐条校验）
+      # v1.5 分支口径：分母只含控制流决策点（if/for/while/switch/case/catch/
+      # ?:/&&/||）；普通语句上的调用点 EH 记账臂不计入分母（test-spec §5.1.2，
+      # JSON 以 eh_bookkeeping_branches 单列），行/决策点臂不可达仍走
+      # .coverage-exceptions 源码行锚点并逐条校验。
+      - name: 覆盖率门禁（决策点分支口径 + 例外锚点逐条校验）
         run: python3 tools/coverage_report.py --repo . --build-dir build-cov --gate
 
   examples:

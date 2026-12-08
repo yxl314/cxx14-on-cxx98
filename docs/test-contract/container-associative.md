@@ -163,6 +163,18 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
   line **5755/5786 = 99.5%**，branch **2330/2436 = 95.6%**；剩余 31 条未覆盖项见
   `_review/container-coverage-gaps.md`（`[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2）。
 
+
+### 4.2 task-70 决策点分支收口（v1.5 分支口径实测）
+
+- 同序列半区：新增 `tests/unit/container/coverage_gap_fill_test.cpp`（22 TEST），其中
+  `CoverageGapAssoc.*` 覆盖本半区被内联实例化带出的决策点：move-only 键
+  `map::operator[](tag)` 的 `__i == end()`/`key_comp` 三条值臂；
+  `unordered_map::operator==` 的缺失键/映射值不等值臂；
+  `unordered_multimap` 比较的计数不等/多重值相等/不等值臂。
+- 实测（`_cov_container`，同 §4 序列半区命令）：line **5757/5757 = 100.0%**，
+  branch **1055/1080 = 97.7%**；残余 39 行/59 臂逐行分类见
+  `_review/container-task70-gaps.md`（`[C]` 37 / `[UB]` 2；旧锚点未迁移口径）。
+
 ## 5. 复杂度与异常保证证据
 
 | 契约点 | 断言方式（计数器） | 实测上界 | 用例 |

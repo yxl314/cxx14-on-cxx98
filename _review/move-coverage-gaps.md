@@ -22,10 +22,6 @@ cxx14/move/move.hpp:675 [EH] release 的 catch 内 delete __p 的 EH 臂（析�
 cxx14/move/move.hpp:730 [EH] make_rvalue 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 cxx14/move/move.hpp:736 [EH] make_rvalue_copy 中 new T(v) 的分配/构造失败 EH 清理臂
 cxx14/move/move.hpp:737 [EH] make_rvalue_copy 返回 rvalue<T> 的函数收尾 cleanup landing-pad
-cxx14/move/move.hpp:997 [EH] swap_dispatch<true,true> 三交换的临时量 EH 清理边
-cxx14/move/move.hpp:998 [EH] 同上（第二次 move 赋值的 EH 清理边）
-cxx14/move/move.hpp:999 [EH] 同上（第三次 move 赋值的 EH 清理边）
-cxx14/move/move.hpp:1000 [EH] 同上（函数收尾 cleanup landing-pad）
 cxx14/move/move.hpp:1169 [EH] exchange(T&, const T&) 返回 T 的函数收尾 cleanup landing-pad
 cxx14/move/move.hpp:1266 [EH] exchange(T&, const tag<T>&) 返回 rvalue<T> 的函数收尾 cleanup landing-pad
 ```

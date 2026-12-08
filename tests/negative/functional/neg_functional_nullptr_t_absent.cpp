@@ -2,7 +2,7 @@
  * 契约：docs/test-contract/functional.md #49（function(nullptr_t) 构造，C 类）。
  * 期望：编译失败（nullptr_t 未声明）。
  */
-// NEG-EXPECT: (nullptr_t.*(not a member|has not been declared)|not declared|nullptr_t.*not)
+// NEG-EXPECT: (nullptr_t.*(not a member|has not been declared)|not declared|nullptr_t.*not|no type named .nullptr_t.)
 #include <cxx14/functional/functional.hpp>
 
 int main()

@@ -10,6 +10,75 @@
 - 条目只写可由 git 历史/验证证据核实的事实；无日期的「待发布」条目统一放在
   `Unreleased` 段。
 
+## [8.3.0] - 2026-12-08
+
+> **接口一致性探针轮（测试体系结构性修复）**。回答 v8.2.0 复盘问题：「为什么
+> 大多数缺陷是接口级，测试却没发现？」根因是**覆盖率只度量执行过的行，不度量
+> 承诺的接口是否存在、签名是否正确、模板是否可实例化**；且覆盖率门禁从未接入
+> CI（历史数字为自报快照、17 份例外文件行号已全部错位）。本轮为 17 个公开模块
+> 的 **973 条接口契约行**建立签名级编译期探针，并把「契约行覆盖」与「覆盖率」
+> 双门禁真正接入 `run_all.py` 与 CI。
+
+### Added
+
+- **签名级接口一致性探针体系**（`tests/api_probe/conformance.hpp`）：`CXX14_CONFORMANCE_MEMBER/_MEMBER_T/_FUNC/_FUNC_T/_CTOR/_IMPLICIT/_TYPE/_SAME`
+  宏用函数/成员指针精确类型绑定锁定返回类型、参数类型/引用性/常量性与重载存在性；
+  类模板用 `sizeof` 强制实例化；每个探针必须真实调用接口一次（与覆盖率互相约束）。
+- **`tools/conformance_guard.py` 零容忍门禁**：契约表每个 A/B 行必须有
+  `// CONFORMANCE-ROW: <契约>:<行号>` 标记且块内有探针宏（空标记/悬空标记/
+  条件编译/C-D 行缺负向证据全部 FAIL）；已进入 `run_all.py` 固定清单（15 项）。
+- **18 个模块的 `api_conformance*_test.cpp`**（19 个 TU / 859 个 TEST）：
+  typeindex 16、type_traits 89、tuple 39、variadic 32、chrono 46、atomic 30、
+  memory 43、smart_ptr 47、iterator 35、algorithm 93、bitset 55、move 30、
+  utility 38、cxx14 伞头 14、container 145、functional 52、error 28、concurrency 27
+  条 A/B 契约行探针（含历史逃逸面：`bind<void>`、`vector::insert` const_iterator
+  返回类型、`inplace_merge` 双向迭代器、tuple 隐式转换构造、`atomic` 12 特化等）。
+- **`tools/migrate_coverage_exceptions.py` / `tools/apply_coverage_gaps.py`**：
+  覆盖率例外登记迁移到**源码行锚点**格式（`file:line sha=<12hex> [分类] 理由`），
+  门禁逐条校验锚点，源码行变化即 FAIL；缺口报告（[EH]/[platform]/[UB]/[C]）
+  必须锚定在真实未覆盖行上。
+- **CI 新增 `conformance` 与 `coverage` 两个 job**（覆盖率 job 真实跑 `-O0 --coverage`
+  + 公开矩阵 + `coverage_report.py --gate`）。
+
+### Changed
+
+- `tools/coverage_report.py`：例外格式锚点化（`--no-exceptions`、JSON 结构化
+  未覆盖清单）；修复 `--repo` 自动查找例外文件的路径 bug（`dirname(repo)` →
+  repo，历史按文档命令运行时例外根本没被加载）。
+- `docs/test-spec.md` §5.1/§5.6、`docs/test-contract/README.md`、`tests/README.md`：
+  明确「覆盖率适用边界 = 可达行 100% + 签名级探针」，例外只能登记结构性不可达
+  并带锚点；探针规范（标记、宏、先红后绿、老编译器约束）。
+- 契约表修正（探针反向核对发现的文档漂移）：bitset #48/#49 自由移位运算符改为
+  成员形态（std 无自由移位）；cxx14 伞头 #15/#17 D→B；iterator #38 宿主
+  `std::iterator_traits` 五件套回退标注为宿主实现 B 边界（libc++ C++98 无回退）；
+  memory #18 / utility #40 / move #26 / functional #49 证据列与负向用例补齐。
+
+### Fixed
+
+- **P1 `container`：`list`/`forward_list` 的 `tag<T>` 移动入口在 scalar 元素下
+  无法构造**（`BUG-CONTAINER-TAG-001/002`，`2be2fa1`）——`_M_create_node(tag)`
+  直接 `construct(tag<T>)` 无分派；补 `has_tag_ctor` 分派（真→tag 转移、假→
+  `tag.get()` 拷贝），公开签名不变；由签名级探针首次抓出并红→绿修复。
+- 测试资产/探针老编译器兼容：matrix 暴露的 `const cxx14::tuple<>` 默认初始化
+  （clang3.4/3.8）、`bool`/枚举到 gtest 断言宏的隐式转换、受 `enable_if` 约束的
+  成员函数模板取址、`typename` 非依上下文、`variadic::construct` 转发成员指针的
+  悬垂引用（clang3.4 SEGFAULT）等逐项修复，6 平台编译器实编通过。
+
+### Validation
+
+- `python3 tools/conformance_guard.py --repo . --gate`：**PASS**（18 模块 / 973 条
+  契约行 = 探针标记 + C/D 负向证据，0 缺口）。
+- `ctest` 全量 **367/367 PASS**（311 单元 TU + 11 集成 + 45 infra，
+  `CXX14_ENABLE_INFRA_TESTS=ON`）；本机构建 **0 warning**。
+- `run_all.py` **15/15 门禁 PASS**（新增 `conformance_guard`）。
+- 覆盖率：`coverage_report.py --gate` → **17 模块 line 100%（13742/13742）、
+  决策点 branch 100%（2284/2284）PASS**；结构性不可达（编译器 EH 记账行/UB
+  防御/平台 errno/备选锁策略等）**逐条源码行锚点登记**（17 份
+  `.coverage-exceptions` 共 **514 条**，门禁逐条校验锚点，无白名单/无静默跳过）；
+  调用点 EH 落板臂不计入分支分母（`eh_bookkeeping_branches` 单列，§5.1.2）。
+- 6 平台矩阵（gcc 4.4.7/5.4/11/15、clang 3.4/3.8/14/22、MSVC 19.51、AppleClang 17
+  × Debug/O2/O3 × 64/32 位）见 `_matrix/` 与 `_matrix/接口探针验收报告.md`。
+
 ## [8.2.0] - 2026-12-07
 
 > **17 模块 bug 狩猎 + 修复轮**。基于 `4c8587f`（main，含各 `hunt/*`、`fix/*` 合并）。

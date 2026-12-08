@@ -1,8 +1,8 @@
 # functional 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：_review/functional-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 45 条。
+# 由 tools/add_coverage_exceptions.py 追加（仅结构性不可达：可达行请补测试）。
+# 共 46 条。
 
 ## cxx14/functional/bind.hpp
 cxx14/functional/bind.hpp:3637 sha=c2b7df6201fd [EH] bind(f,b0,b1) 定长重载函数收尾行：返回临时 _Bind 的 EH landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖）
@@ -26,6 +26,7 @@ cxx14/functional/function.hpp:2471 sha=db2eeaf2f910 [C] 同上的 default break;
 cxx14/functional/function.hpp:2520 sha=e022299e058d [EH] _M_init_functor 的 new _Functor(__f) cleanup 边（构造抛异常才走）
 
 ## cxx14/functional/invoke.hpp
+cxx14/functional/invoke.hpp:259 sha=c2b7df6201fd [EH] invoke(_Fn&) 0 元重载的函数收尾 `}` 行：geninfo 合成的 DA:259,0 记录；该函数无局部清理对象，编译不出 EH landing-pad，任何调用（含 throw 穿透，已由 tests/unit/functional/invoke_throw_unwind_test.cpp 验证）都不会在该行产生执行计数——gcov 行映射结构性伪缺口（与 bind.hpp:3637/function.hpp 收尾行同族）
 cxx14/functional/invoke.hpp:420 sha=a53b3080c778 [EH] 成员函数指针调用表达式 INVOKE(pmf,obj) 的 EH edge（函数内无局部清理对象，抛异常时 unwinding 不经过本函数 landing-pad，gcov 恒 0；throwing_target 用例已逐条验证异常穿透）
 cxx14/functional/invoke.hpp:435 sha=dc9e480fc79e [EH] 同上：INVOKE(pmf,obj,a1) 的 EH edge
 cxx14/functional/invoke.hpp:441 sha=b18b03ce6033 [EH] 同上：INVOKE(pmf,obj*,a1) 的 EH edge
@@ -56,4 +57,3 @@ cxx14/functional/mem_fn.hpp:584 sha=4c55a67b102d [EH] _Mem_fn 成员函数（con
 cxx14/functional/mem_fn.hpp:593 sha=4c55a67b102d [EH] _Mem_fn 成员函数（const obj*）1 元 EH edge
 cxx14/functional/mem_fn.hpp:643 sha=2e0cece13e09 [EH] _Mem_fn 成员函数 3 元 EH edge
 cxx14/functional/mem_fn.hpp:854 sha=d08e1e3db5c1 [EH] _Mem_fn 成员函数 0 元（const obj）EH edge
-

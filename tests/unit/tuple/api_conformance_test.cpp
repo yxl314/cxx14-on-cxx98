@@ -96,7 +96,8 @@ TEST(ApiConformanceTuple, Row03_ElementwiseCtor)
   // CONFORMANCE-ROW: tuple:3
   CXX14_CONFORMANCE_CTOR(T1, (5));
   CXX14_CONFORMANCE_CTOR(T3, (1, 2, 3));
-  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (*(int *)0));
+  int cxx14_probe_ref_src = 0;  // 引用元素绑定真实对象（避免解引用空指针 UB）
+  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (cxx14_probe_ref_src));
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int>);
   CXX14_CONFORMANCE_TYPE(TD);
   TD t2(1, 2.5); // 2 元逐元素构造（_Tuple_impl 定长形参初始化路径）
@@ -354,7 +355,8 @@ TEST(ApiConformanceTuple, Row23_ReferenceElements)
 {
   // CONFORMANCE-ROW: tuple:23
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int &>);
-  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (*(int *)0));
+  int cxx14_probe_ref_src = 0;  // 引用元素绑定真实对象（避免解引用空指针 UB）
+  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (cxx14_probe_ref_src));
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int>);
   int x = 1;
   cxx14::tuple<int &> t(x);
@@ -512,7 +514,8 @@ TEST(ApiConformanceTuple, Row38_VoidElementRejected)
 TEST(ApiConformanceTuple, Row39_ReferenceFromLvalue)
 {
   // CONFORMANCE-ROW: tuple:39
-  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (*(int *)0));
+  int cxx14_probe_ref_src = 0;  // 引用元素绑定真实对象（避免解引用空指针 UB）
+  CXX14_CONFORMANCE_CTOR(cxx14::tuple<int &>, (cxx14_probe_ref_src));
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int>);
   int x = 6;
   cxx14::tuple<int &> t(x);
