@@ -105,13 +105,64 @@ TEST(ConcurrencyCoverageDecisions, TimedMutexNonPositiveDuration)
 }
 
 /* shared_timed_mutex::try_lock_shared 的 EBUSY 臂（shared_mutex.hpp:149）：
- * 写者持锁时共享 try_lock 必须返回 false。 */
+ * 写者持锁时共享 try_lock 必须返回 false。
+ *
+ * 注意：必须由**另一个线程**持写锁。同一线程先 m.lock() 再 try_lock_shared()
+ * 在部分平台（macOS libpthread rwlock）会返回 true，POSIX 对「同线程递归读锁」
+ * 行为未定义；用线程 + 条件变量握手保证跨平台确定性。 */
+namespace
+{
+struct WriterLockHolder
+{
+  cxx14::shared_timed_mutex &m;
+  cxx14::mutex &gate;
+  cxx14::condition_variable &cv;
+  bool &locked;
+  bool &release;
+  WriterLockHolder(cxx14::shared_timed_mutex &__m, cxx14::mutex &__g,
+                   cxx14::condition_variable &__c, bool &__l, bool &__r)
+      : m(__m), gate(__g), cv(__c), locked(__l), release(__r)
+  {
+  }
+  void operator()()
+  {
+    m.lock();
+    {
+      cxx14::lock_guard<cxx14::mutex> g(gate);
+      locked = true;
+    }
+    cv.notify_one();
+    {
+      cxx14::unique_lock<cxx14::mutex> lk(gate);
+      while (!release)
+        cv.wait(lk);
+    }
+    m.unlock();
+  }
+};
+} // namespace
+
 TEST(ConcurrencyCoverageDecisions, SharedMutexTryLockSharedBusy)
 {
   cxx14::shared_timed_mutex m;
-  m.lock();
+  cxx14::mutex gate;
+  cxx14::condition_variable cv;
+  bool writer_locked = false;
+  bool release_writer = false;
+  cxx14::thread writer(WriterLockHolder(m, gate, cv, writer_locked,
+                                        release_writer));
+  {
+    cxx14::unique_lock<cxx14::mutex> lk(gate);
+    while (!writer_locked)
+      cv.wait(lk);
+  }
   EXPECT_FALSE(m.try_lock_shared());
-  m.unlock();
+  {
+    cxx14::lock_guard<cxx14::mutex> g(gate);
+    release_writer = true;
+  }
+  cv.notify_one();
+  writer.join();
   EXPECT_TRUE(m.try_lock_shared());
   m.unlock_shared();
 }

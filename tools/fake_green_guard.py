@@ -54,7 +54,7 @@ PUBLIC_MODULES = [
 UMBRELLA_TEST_DIR = "cxx14"
 PUBLIC_TEST_DIRS = PUBLIC_MODULES + [UMBRELLA_TEST_DIR]
 
-ADD_TEST_RE = re.compile(r'add_test\(\s*(?:NAME\s+)?([^\s()"]+)')
+ADD_TEST_RE = re.compile(r'add_test\(\s*(?:NAME\s+)?([^\s()"]+)', re.IGNORECASE)
 NEG_EXPECT_RE = re.compile(r'//[ \t]*NEG-EXPECT:[ \t]*\S')
 NEG_LINE_RE = re.compile(r'//[ \t]*NEG-LINE\b')
 CACHE_INFRA_RE = re.compile(r'CXX14_ENABLE_INFRA_TESTS:BOOL=(\w+)')
@@ -242,6 +242,29 @@ class Guard(object):
         finally:
             pass
 
+    def cxx14_capable(self):
+        """编译器是否支持 -std=c++14（centos6 gcc 4.4.7 不支持：oracle 真编译
+        检查必须按环境跳过，否则会把「编译器无 C++14」误判成假绿）。"""
+        if getattr(self, "_cxx14_ok", None) is not None:
+            return self._cxx14_ok
+        fd, path = tempfile.mkstemp(suffix=".cpp", prefix="cxx14_probe_")
+        os.close(fd)
+        try:
+            with open(path, "w") as fp:
+                fp.write("int main() { return 0; }\n")
+            proc = subprocess.run([self.cxx, "-std=c++14", "-fsyntax-only", path],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  timeout=120)
+            self._cxx14_ok = (proc.returncode == 0)
+        except (OSError, subprocess.TimeoutExpired):
+            self._cxx14_ok = False
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        return self._cxx14_ok
+
     # -- 检查主体 --------------------------------------------------------
     def run(self):
         # ---- 1) 源清单 ----
@@ -269,6 +292,12 @@ class Guard(object):
                        % self.rel(path))
 
         # ---- 3) oracle 参考侧配对 + 真编译 ----
+        # 编译器不支持 C++14（如 centos6 gcc 4.4.7）时，oracle 参考侧按平台
+        # 能力不构建、不登记；真编译检查显式跳过（不算违规，但打印环境说明）。
+        cxx14_ok = self.cxx14_capable() if self.do_compile else False
+        if self.do_compile and not cxx14_ok:
+            print("fake_green_guard：环境跳过 oracle 真编译检查（%s 不支持 -std=c++14）"
+                  % self.cxx)
         stdrefs = self.oracle_stdrefs()
         self.check(len(stdrefs) > 0,
                    "oracle C++14 参考侧为 0（双标准差分不存在 → 只剩自我比较）")
@@ -282,7 +311,7 @@ class Guard(object):
                        % self.rel(path))
             if os.path.isfile(test_cpp):
                 oracle_pairs.append((path, test_cpp))
-            if self.do_compile:
+            if self.do_compile and cxx14_ok:
                 rc, diag = self.compile_stdref(path, oracle_dir)
                 self.check(rc == 0,
                            "oracle 参考侧无法用 C++14 真编译（差分退化为跳过/"
@@ -329,13 +358,15 @@ class Guard(object):
                    "CTest 登记了不存在的测试目标（幽灵/陈旧登记）%d 个：%s"
                    % (len(phantom), ", ".join(phantom[:10])))
 
-        # oracle 侧：参考侧真编译通过 → 对应测试必须登记
-        for path, test_cpp in oracle_pairs:
-            rel = self.test_sources_for([test_cpp])[0]
-            target = self.target_name(rel)
-            self.check(target in names,
-                       "oracle 参考侧可编译但对应测试未登记（静默跳过）：%s"
-                       % target)
+        # oracle 侧：参考侧在**本平台可编译**时，对应测试必须登记；
+        # 编译器无 C++14 时 oracle 测试本就不构建（按能力跳过，不算假绿）。
+        if self.do_compile and cxx14_ok:
+            for path, test_cpp in oracle_pairs:
+                rel = self.test_sources_for([test_cpp])[0]
+                target = self.target_name(rel)
+                self.check(target in names,
+                           "oracle 参考侧可编译但对应测试未登记（静默跳过）：%s"
+                           % target)
 
         # 反假绿设施本身必须真实登记（否则纯净度/负向检查被静默摘除）
         if self.infra:
