@@ -149,6 +149,20 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
 # 本半区子集：剔除前 line 99.48%/branch 89.26% → 剔除后 line 100%/branch 100%
 ```
 
+
+### 4.1 task-61 签名级探针 + 模块覆盖率实测（v8.3 口径）
+
+- **探针**：`tests/unit/container/api_conformance_associative_test.cpp` 覆盖本文件 §1 的
+  **30 个 A/B 行**（`// CONFORMANCE-ROW: container-associative:<N>`，行号 1-30；C 行由 §3 负向用例证明）。
+  与序列半区文件合计 **145 行**，门禁 PASS：`container 契约行=160 探针标记=145 探针文件=2`。
+- 探针锁定类型别名、构造族（含 allocator 扩展/tag 载体）、赋值、迭代器、容量、修改器
+  （insert/emplace 0~8/emplace_hint/erase/swap）、查找（含透明比较器 B 类）、观察器、
+  map 专属 at/operator[]、无序桶接口/局部迭代器/哈希策略/失效语义、type_index 键、
+  queue/stack/priority_queue 全族与比较口径；每个 TEST 真实调用接口。
+- **覆盖率命令与实测**（同 §4 序列半区命令；模块级两半区合计，旧锚点未迁移口径）：
+  line **5755/5786 = 99.5%**，branch **2330/2436 = 95.6%**；剩余 31 条未覆盖项见
+  `_review/container-coverage-gaps.md`（`[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2）。
+
 ## 5. 复杂度与异常保证证据
 
 | 契约点 | 断言方式（计数器） | 实测上界 | 用例 |
@@ -246,6 +260,16 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
 
 脚本：`probe/_t49_mutation.py`（工作区 `/home/wpx/桌面/tmp/cxx14/probe/`）；每次变异-构建-运行-还原，
 且还原后重新构建确认绿色；`git status` 确认公开头零污染。
+
+
+### 7.1 task-61 签名级探针先红后绿（跨半区证据）
+
+- 探针先红后绿证据由序列半区文件共用：把 `vector::insert(const_iterator,size_type,const value_type&)`
+  返回类型故意改成 `void` → `api_conformance_sequences_test.cpp` 编译失败（红）→ 还原后 PASS（绿），
+  完整输出见 `_review/probe-redgreen.txt`。
+- 关联半区探针（map/unordered/adapters）在同一门禁/覆盖率口径下运行；本任务真实接口缺陷
+  （list/forward_list tag 移动入口不可实例化）虽属序列头，但由同一成员指针探针机制发现，
+  红→修→绿证据见 `_review/container-probes.md` §2 与 `_review/tag-red.txt`。
 
 ## 8. 完成核对清单
 

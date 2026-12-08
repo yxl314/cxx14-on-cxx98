@@ -308,6 +308,30 @@ vector.hpp:3973 {0:T,1:F}→[1]       vector.hpp:4021 {0,2..6:T,1:F}→[1]
 `coverage_report.py --module container --gate --exceptions container-sequences.coverage-exceptions`
 → **覆盖率门禁 PASS：container line 100% / branch 100%**。
 
+
+### 4.2 task-61 签名级探针 + 模块覆盖率实测（v8.3 口径）
+
+- **探针**：`tests/unit/container/api_conformance_sequences_test.cpp` 覆盖本文件 §1 的
+  **115 个 A/B 行**（`// CONFORMANCE-ROW: container-sequences:<N>`，行号 1-66/69-90/92-114/121-124；
+  C/D 行由 §3 负向用例证明）；与关联半区文件合计 **145 行**。门禁 PASS：
+  `container 契约行=160 探针标记=145 探针文件=2`（无空标记/无悬空标记/探针文件无条件编译）。
+- 每个 TEST 真实调用接口（不只取地址）；重载逐个锁定（insert/emplace/erase 的 const_iterator
+  形态、tag 载体、fill/range、0~8 元 emplace、`vector<bool>` 全族）；另以 `Extra_*` 用例覆盖
+  const 反向迭代、deque map 重增长与跨节点 fill、vector 中间位置 emplace、`vector<bool>` tag 入口
+  等契约语义路径，使签名探针同时成为执行覆盖。
+- **覆盖率命令与实测**（linux x86_64 / gcc 15.2 / Debug，本机）：
+  ```
+  cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+  cmake --build _cov -j4 --target $(cmake --build _cov --target help | grep -oE 'cxx14_test_unit_container_[a-z0-9_]+')
+  find _cov -name '*.gcda' -delete
+  ctest --test-dir _cov -L cxx14_module_container          # 52/52 PASS
+  python3 tools/coverage_report.py --build-dir _cov --module container --gate --max-items 0
+  ```
+- 模块级（两半区合计，旧锚点未迁移口径）：line **5755/5786 = 99.5%**，
+  branch **2330/2436 = 95.6%**；剩余 31 条未覆盖项逐条登记于
+  `_review/container-coverage-gaps.md`（机器可解析 `[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2，
+  每条含 `头文件:行号 + 当前源码 + 分类 + 理由`）。lead 迁移锚点后预计 line 100%。
+
 ## 5. 先红后绿（mutation）证据
 
 命令模板（在 Debug 构建上，先全绿基线，再注入、重跑、强制还原）：
@@ -338,6 +362,23 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build \
 - 验证：两探针 cxx14 输出与 `-DORACLE_STD -std=c++14` 逐字节一致（`b.size=6/20 b.alloc=2 a.size=0`，
   `badfree=0`）；`container_alloc_ctor_stateful_test.cpp:Vector/VectorBool` 锁定（相等/不等 allocator、
   copy+alloc、`get_allocator()` 归属、全局错配释放计数=0）。
+
+
+### 5.1 task-61 签名级探针先红后绿（契约签名故意改坏）
+
+- 注入：`include/cxx14/container/vector.hpp:1372-1373`，把
+  `iterator insert(const_iterator, size_type, const value_type&)` 的返回类型改为 `void`。
+- 探针编译失败（红，`_review/probe-redgreen.txt`）：
+  ```
+  tests/api_probe/conformance.hpp:77:54: error: no matches converting function 'insert' to type
+    'iterator (vector<int>::*)(const_iterator, long unsigned int, const int&)'
+  tests/unit/container/api_conformance_sequences_test.cpp:584:28: error: conversion from 'void' to
+    non-scalar type 'cxx14::vector<int>::iterator' requested
+  ```
+- 还原头文件后同一探针目标重建 PASS（绿）；`git status` 确认公开头零残留改动。
+- 本任务另有**真实先红后绿**两例：list/forward_list 的 tag 移动入口对 scalar 不可实例化
+  （成员指针探针红 → 修 `include/cxx14/container/{list,forward_list}.hpp` 的 tag 构造分派 → 绿），
+  证据见 `_review/container-probes.md` 与 `_review/tag-red.txt`。
 
 ## 6. 完成核对清单
 

@@ -64,6 +64,43 @@
 
 namespace cxx14
 {
+  namespace detail
+  {
+  namespace container
+  {
+
+  // tag<T> 移动载体的就地构造分派（forward_list 版；与 list.hpp 同规则）：
+  //   * T 提供 tag<T> 移动构造 -> 直接以 tag 构造（真正转移）；
+  //   * 否则 -> 以 tag 持有的对象拷贝构造（C++14 T(std::move(x)) 的退化形态）。
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __fwd_list_construct_tag_impl(_Alloc &__a, _Tp *__p,
+				const cxx14::tag<_Tp> &__x, cxx14::true_type)
+  {
+	allocator_traits<_Alloc>::construct(__a, __p, __x);
+  }
+
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __fwd_list_construct_tag_impl(_Alloc &__a, _Tp *__p,
+				const cxx14::tag<_Tp> &__x, cxx14::false_type)
+  {
+	allocator_traits<_Alloc>::construct(__a, __p, __x.get());
+  }
+
+  template <typename _Alloc, typename _Tp>
+  inline void
+  __fwd_list_construct_tag(_Alloc &__a, _Tp *__p, const cxx14::tag<_Tp> &__x)
+  {
+	__fwd_list_construct_tag_impl(
+		__a, __p, __x,
+		cxx14::integral_constant<bool,
+			cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
+  }
+
+  } // namespace container
+  } // namespace detail
+
 namespace __detail
 {
 
@@ -658,7 +695,8 @@ CXX14_FWD_NODE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 		{
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());
 			::new (static_cast<void *>(__node)) _Node;
-			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __x);
+			::cxx14::detail::container::__fwd_list_construct_tag(
+				__a, __node->_M_valptr(), __x);
 		}
 		__catch(...)
 		{

@@ -788,7 +788,8 @@ TEST(ApiConformanceSmartPtr, B3_ArrayDeleteHelper)
   // CONFORMANCE-ROW: smart_ptr:B3
   CXX14_CONFORMANCE_TYPE(cxx14::__sp_array_delete);
   cxx14::__sp_array_delete del;
-  int* p = new int[2];
-  del(p);
-  EXPECT_TRUE(true);
+  int __destroyed = Counted::destroyed;
+  Counted* __p = new Counted[2];
+  del(__p);                       // 数组删除器必须走 delete[]（2 个元素全析构）
+  EXPECT_EQ(__destroyed + 2, Counted::destroyed);
 }
