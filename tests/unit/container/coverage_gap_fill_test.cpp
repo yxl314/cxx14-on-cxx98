@@ -608,6 +608,10 @@ TEST(CoverageGapVector, TinyAllocBoundaryArms)
   typedef TinyAlloc<bool> TB;
   typedef cxx14::vector<bool, TB> VBT;
   VBT vb;
-  vb.reserve(512);               // bit 容器 max_size=512：len<=max 假臂
-  EXPECT_EQ(512u, vb.max_size());
+  // vector<bool> max_size = alloc_max * _S_word_bit（word=unsigned long）：
+  // LP64 8*64=512、ILP32 8*32=256，按平台字宽计算。
+  const VBT::size_type vb_bits =
+      (VBT::size_type)8u * (VBT::size_type)(CHAR_BIT * sizeof(unsigned long));
+  vb.reserve(vb_bits);           // bit 容器 len==max_size：三元假臂
+  EXPECT_EQ(vb_bits, vb.max_size());
 }
