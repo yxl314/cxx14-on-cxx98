@@ -62,9 +62,10 @@ run_cfg clang22-o2-32    clang clang++ Release "-m32"
 # ---- ASan + UBSan（-static-libasan 避免 “ASan runtime does not come first”）----
 run_cfg gcc15-asan-ubsan gcc g++ Debug \
   "-fsanitize=address,undefined -static-libasan -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
-# ---- TSan（并发数据竞争口径；按需运行，失败项单独归因）----
+# ---- TSan（并发数据竞争口径；动态 libtsan：静态库与测试自带的全局
+#      operator new/delete 替换冲突（edge_cases_test 会 multiple definition）----
 run_cfg gcc15-tsan gcc g++ Debug \
-  "-fsanitize=thread -static-libtsan -fno-omit-frame-pointer"
+  "-fsanitize=thread -fno-omit-frame-pointer"
 
 echo
 echo "===== 汇总（本机矩阵）====="
