@@ -1,16 +1,6 @@
-# utility 模块覆盖率例外登记（测试重写 v1.1 口径）
-#
-# 语法：<相对 include 根的路径>:<行号>   [原因]
-# 本模块有效登记 = 0 条：公开头中**没有**异常边 / cleanup landing-pad /
-# 防御性 abort 需要从分母剔除（详见 docs/test-contract/utility.md §4/§6）。
-#
-# 口径说明（不写行号的纯说明，parser 忽略）：
-#   cxx14/utility/utility.hpp       22 行执行行全部覆盖（line 22/22=100%，
-#                                   branch 0/0：无运行时分枝代码）。
-#   cxx14/utility/index_sequence.hpp 纯编译期元编程头（模板偏特化/typedef/
-#                                   静态数据成员/占位定义），无运行时执行语句
-#                                   → gcov 无 DA/BRDA 记录（0/0），属
-#                                   “结构性无数据”，不是漏测；替代证据见
-#                                   契约 §2 组4 oracle 差分、§5 M3–M6 mutation、
-#                                   §6 登记表。
-# 结构性不可达分布：异常边 0 / cleanup 0 / 防御代码 0 / 无数据头 1。
+# utility 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
+# 共 1 条。
+

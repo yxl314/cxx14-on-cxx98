@@ -31,7 +31,7 @@ jobs:
                 -DCXX14_ENABLE_INFRA_TESTS=ON
       - name: 构建（-Wall -Wextra -pedantic 0 warning）
         run: cmake --build build -j2
-      - name: 全量 CTest（335 项）
+      - name: 全量 CTest（343 项）
         run: ctest --test-dir build --output-on-failure -j2
       - name: 门禁（run_all，零放行）
         run: python3 tools/guards/run_all.py --repo .
@@ -82,6 +82,37 @@ jobs:
           cmake -S . -B build -DCMAKE_PREFIX_PATH="$PWD/../_prefix" -DCMAKE_CXX_FLAGS="-Wall -Wextra -pedantic -Werror"
           cmake --build build -j2
           ./build/consumer
+
+  conformance:
+    name: conformance (签名级接口探针门禁)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3
+      - name: 契约表 ↔ 签名级探针门禁（零容忍）
+        run: python3 tools/conformance_guard.py --repo . --gate
+      - name: 门禁自检（合成 fixture）
+        run: python3 tools/conformance_guard.py --repo . --selftest
+
+  coverage:
+    name: coverage (公开接口 line/branch 100%)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build lcov g++
+      - name: 覆盖率构建（-O0 -g --coverage）
+        run: |
+          cmake -S . -B build-cov -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+                -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
+          cmake --build build-cov -j2
+      - name: 跑公开矩阵（-L cxx14_public）
+        run: ctest --test-dir build-cov -L cxx14_public --output-on-failure -j2
+      - name: 覆盖率门禁（例外锚点逐条校验）
+        run: python3 tools/coverage_report.py --repo . --build-dir build-cov --gate
 
   examples:
     name: examples (taskforge 双模式)

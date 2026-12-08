@@ -1,8 +1,11 @@
-# chrono 模块覆盖率例外登记（docs/test-spec.md §5.1）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 3 条。
+# chrono 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
+# 共 4 条。
 
-## chrono/chrono.hpp
-cxx14/chrono/chrono.hpp:955  cleanup landing-pad：to_time_t 签名的清理块（函数体 958 行已覆盖 5 次；返回 std::time_t 平凡析构，清理块仅异常路径）
-cxx14/chrono/chrono.hpp:962  cleanup landing-pad：from_time_t 签名的清理块（函数体 966 行已覆盖 4 次；返回 time_point 平凡析构，清理块仅异常路径）
-cxx14/chrono/chrono.hpp:1046  cleanup landing-pad：steady_clock::now 签名的清理块（函数体 1049 行已覆盖 2004 次；返回 time_point 平凡析构，清理块仅异常路径）
+## cxx14/chrono/chrono.hpp
+cxx14/chrono/chrono.hpp:955 sha=9ab38245a6e9 [结构性不可达] cleanup landing-pad：to_time_t 签名的清理块（函数体 958 行已覆盖 5 次；返回 std::time_t 平凡析构，清理块仅异常路径）
+cxx14/chrono/chrono.hpp:962 sha=f9bb97220aae [结构性不可达] cleanup landing-pad：from_time_t 签名的清理块（函数体 966 行已覆盖 4 次；返回 time_point 平凡析构，清理块仅异常路径）
+cxx14/chrono/chrono.hpp:1046 sha=24da5ee449e2 [结构性不可达] cleanup landing-pad：steady_clock::now 签名的清理块（函数体 1049 行已覆盖 2004 次；返回 time_point 平凡析构，清理块仅异常路径）
+

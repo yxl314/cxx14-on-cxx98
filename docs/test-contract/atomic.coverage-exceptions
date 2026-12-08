@@ -1,34 +1,37 @@
-# atomic 模块覆盖率例外登记（docs/test-spec.md §5.1）
-# **-O0 权威基线（统一基线 577216a / task-139）**：历史 -O3 数字作废。
-# 共 27 条。
-cxx14/atomic/atomic.hpp:347  [C] 平台专属：spinlock::lock 的 __sync_* 分支仅「无 __atomic_* 内建」的编译器（GCC 4.1~4.6，如 centos6 g++4.4.7）编译；g++>=4.7/clang/MSVC 走 builtins/MSVC 分支，该行在本机为预处理器剔除的空行（gcov 记 0），D9 centos6 六机执行
-cxx14/atomic/atomic.hpp:348  [C] 平台专属：同上，__sync_* 分支的 CPU_RELAX 循环体行（el6 专属；本机不可达）
+# atomic 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 迁移基线：commit a7172316ab17（旧行号 → 旧源码文本匹配到当前行）
+# 共 29 条。
 
-## atomic/atomic.hpp
-cxx14/atomic/atomic.hpp:1446  [A] atomic_flag::test_and_set 签名行 gcov 伪影；函数体 1431 行实测执行 158910 次，返回值语义由 atomic_flag_test 用例断言
-cxx14/atomic/atomic.hpp:1453  [A] atomic_flag::clear 签名行 gcov 伪影；函数体 1438 行实测执行 8044 次，状态迁移由 atomic_flag_test 用例断言
-cxx14/atomic/atomic.hpp:1545  [B] operator++ 签名行内联克隆分支臂恒 0；行计数 13，体行 1529 计数 15，回绕语义由算术用例断言
-cxx14/atomic/atomic.hpp:1550  [B] operator-- 签名行内联克隆分支臂恒 0；行计数 11，体行 1534 计数 13
-cxx14/atomic/atomic.hpp:1555  [B] operator+= 签名行内联克隆分支臂恒 0；行计数 9，体行 1539 计数 11
-cxx14/atomic/atomic.hpp:1560  [B] operator-= 签名行内联克隆分支臂恒 0；行计数 9，体行 1544 计数 11
-cxx14/atomic/atomic.hpp:1565  [B] operator&= 签名行内联克隆分支臂恒 0；行计数 3，体行 1549 计数 4
-cxx14/atomic/atomic.hpp:1570  [B] operator|= 签名行内联克隆分支臂恒 0；行计数 3，体行 1554 计数 4
-cxx14/atomic/atomic.hpp:1575  [B] operator^= 签名行内联克隆分支臂恒 0；行计数 3，体行 1559 计数 4
-cxx14/atomic/atomic.hpp:1589  [A] 整型基类 store 签名行 gcov 伪影；体行 1575 实测 39940 次（basic_ops/算术/后端矩阵断言）
-cxx14/atomic/atomic.hpp:1597  [A] 整型基类 load 签名行 gcov 伪影；体行 1583 实测 82322 次
-cxx14/atomic/atomic.hpp:1605  [A] 整型基类 exchange 签名行 gcov 伪影；体行 1590 实测 39894 次
-cxx14/atomic/atomic.hpp:1613  [A] 整型基类 compare_exchange_weak 签名行 gcov 伪影；体行 1599 实测 66388 次
-cxx14/atomic/atomic.hpp:1623  [A] 整型基类 compare_exchange_strong 签名行 gcov 伪影；体行 1609 实测 38 次
-cxx14/atomic/atomic.hpp:1633  [A] 整型基类 fetch_add 签名行 gcov 伪影；体行 1617 实测 69970 次
-cxx14/atomic/atomic.hpp:1638  [A] 整型基类 fetch_sub 签名行 gcov 伪影；体行 1622 实测 12 次
-cxx14/atomic/atomic.hpp:1643  [A] 整型基类 fetch_and 签名行 gcov 伪影；体行 1627 实测 8 次
-cxx14/atomic/atomic.hpp:1648  [A] 整型基类 fetch_or 签名行 gcov 伪影；体行 1632 实测 8 次
-cxx14/atomic/atomic.hpp:1653  [A] 整型基类 fetch_xor 签名行 gcov 伪影；体行 1637 实测 8 次
-cxx14/atomic/atomic.hpp:1731  [B] 指针 operator++ 签名行内联克隆分支臂恒 0；体行 1715 计数 316221，元素步进语义由 pointer 契约 TU 断言
-cxx14/atomic/atomic.hpp:1736  [B] 指针 operator-- 签名行内联克隆分支臂恒 0；体行 1720 计数 315709
-cxx14/atomic/atomic.hpp:1741  [B] 指针 operator+= 签名行内联克隆分支臂恒 0；体行 1725 计数 316067
-cxx14/atomic/atomic.hpp:1746  [B] 指针 operator-= 签名行内联克隆分支臂恒 0；体行 1730 计数 315592
-cxx14/atomic/atomic.hpp:1766  [A] 指针基类 load 签名行 gcov 伪影；体行 1751 实测 74 次（指针契约 TU 断言）
-cxx14/atomic/atomic.hpp:1781  [A] 指针基类 compare_exchange_strong 签名行 gcov 伪影；体行 1766 实测 13 次
-cxx14/atomic/atomic.hpp:1788  [A] 指针基类 fetch_add 签名行 gcov 伪影；体行 1772 实测 314509 次
-cxx14/atomic/atomic.hpp:1793  [A] 指针基类 fetch_sub 签名行 gcov 伪影；体行 1777 实测 315204 次
+## cxx14/atomic/atomic.hpp
+cxx14/atomic/atomic.hpp:347 sha=caa23c400aa3 [C] 平台专属：spinlock::lock 的 __sync_* 分支仅「无 __atomic_* 内建」的编译器（GCC 4.1~4.6，如 centos6 g++4.4.7）编译；g++>=4.7/clang/MSVC 走 builtins/MSVC 分支，该行在本机为预处理器剔除的空行（gcov 记 0），D9 centos6 六机执行
+cxx14/atomic/atomic.hpp:348 sha=cdec0c196944 [C] 平台专属：同上，__sync_* 分支的 CPU_RELAX 循环体行（el6 专属；本机不可达）
+cxx14/atomic/atomic.hpp:1445 sha=d896e36b2443 [A] atomic_flag::test_and_set 签名行 gcov 伪影；函数体 1431 行实测执行 158910 次，返回值语义由 atomic_flag_test 用例断言
+cxx14/atomic/atomic.hpp:1452 sha=96eb8b61cf9e [A] atomic_flag::clear 签名行 gcov 伪影；函数体 1438 行实测执行 8044 次，状态迁移由 atomic_flag_test 用例断言
+cxx14/atomic/atomic.hpp:1543 sha=e7ee06e65b30 [B] operator++ 签名行内联克隆分支臂恒 0；行计数 13，体行 1529 计数 15，回绕语义由算术用例断言
+cxx14/atomic/atomic.hpp:1548 sha=a178425ec108 [B] operator-- 签名行内联克隆分支臂恒 0；行计数 11，体行 1534 计数 13
+cxx14/atomic/atomic.hpp:1553 sha=a0e71ac3e583 [B] operator+= 签名行内联克隆分支臂恒 0；行计数 9，体行 1539 计数 11
+cxx14/atomic/atomic.hpp:1558 sha=8ab44ffe02c2 [B] operator-= 签名行内联克隆分支臂恒 0；行计数 9，体行 1544 计数 11
+cxx14/atomic/atomic.hpp:1563 sha=b6ad26491910 [B] operator&= 签名行内联克隆分支臂恒 0；行计数 3，体行 1549 计数 4
+cxx14/atomic/atomic.hpp:1568 sha=e70d9b1a9b6e [B] operator|= 签名行内联克隆分支臂恒 0；行计数 3，体行 1554 计数 4
+cxx14/atomic/atomic.hpp:1573 sha=66453aea89a0 [B] operator^= 签名行内联克隆分支臂恒 0；行计数 3，体行 1559 计数 4
+cxx14/atomic/atomic.hpp:1587 sha=d069b1f46a8d [A] 整型基类 store 签名行 gcov 伪影；体行 1575 实测 39940 次（basic_ops/算术/后端矩阵断言）
+cxx14/atomic/atomic.hpp:1595 sha=294c9387878e [A] 整型基类 load 签名行 gcov 伪影；体行 1583 实测 82322 次
+cxx14/atomic/atomic.hpp:1603 sha=4cb95ccf6462 [A] 整型基类 exchange 签名行 gcov 伪影；体行 1590 实测 39894 次
+cxx14/atomic/atomic.hpp:1611 sha=866819e46f43 [A] 整型基类 compare_exchange_weak 签名行 gcov 伪影；体行 1599 实测 66388 次
+cxx14/atomic/atomic.hpp:1621 sha=c14005679368 [A] 整型基类 compare_exchange_strong 签名行 gcov 伪影；体行 1609 实测 38 次
+cxx14/atomic/atomic.hpp:1631 sha=47145f319ea2 [A] 整型基类 fetch_add 签名行 gcov 伪影；体行 1617 实测 69970 次
+cxx14/atomic/atomic.hpp:1636 sha=c105c1133f6a [A] 整型基类 fetch_sub 签名行 gcov 伪影；体行 1622 实测 12 次
+cxx14/atomic/atomic.hpp:1641 sha=bdc92658c343 [A] 整型基类 fetch_and 签名行 gcov 伪影；体行 1627 实测 8 次
+cxx14/atomic/atomic.hpp:1646 sha=a0f5e750407c [A] 整型基类 fetch_or 签名行 gcov 伪影；体行 1632 实测 8 次
+cxx14/atomic/atomic.hpp:1651 sha=4ec05ca78dc9 [A] 整型基类 fetch_xor 签名行 gcov 伪影；体行 1637 实测 8 次
+cxx14/atomic/atomic.hpp:1734 sha=e7ee06e65b30 [B] 指针 operator++ 签名行内联克隆分支臂恒 0；体行 1715 计数 316221，元素步进语义由 pointer 契约 TU 断言
+cxx14/atomic/atomic.hpp:1739 sha=a178425ec108 [B] 指针 operator-- 签名行内联克隆分支臂恒 0；体行 1720 计数 315709
+cxx14/atomic/atomic.hpp:1744 sha=00e8538a1f6e [B] 指针 operator+= 签名行内联克隆分支臂恒 0；体行 1725 计数 316067
+cxx14/atomic/atomic.hpp:1749 sha=266d85b18dad [B] 指针 operator-= 签名行内联克隆分支臂恒 0；体行 1730 计数 315592
+cxx14/atomic/atomic.hpp:1769 sha=294c9387878e [A] 指针基类 load 签名行 gcov 伪影；体行 1751 实测 74 次（指针契约 TU 断言）
+cxx14/atomic/atomic.hpp:1784 sha=6d37f7f10840 [A] 指针基类 compare_exchange_strong 签名行 gcov 伪影；体行 1766 实测 13 次
+cxx14/atomic/atomic.hpp:1791 sha=f636c0331f33 [A] 指针基类 fetch_add 签名行 gcov 伪影；体行 1772 实测 314509 次
+cxx14/atomic/atomic.hpp:1796 sha=b26d143d27a6 [A] 指针基类 fetch_sub 签名行 gcov 伪影；体行 1777 实测 315204 次
+
