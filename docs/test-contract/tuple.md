@@ -157,6 +157,14 @@ $ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 ```
 
+### v8.3（task-65）签名级探针 + 覆盖率复核
+
+- 新增探针 TU：`tests/unit/tuple/api_conformance_test.cpp`（契约 A/B 39 行 × 42 TEST，`// CONFORMANCE-ROW: tuple:<行号>`）。
+- 实测（linux/gcc 15.2，gcov，`_cov` 构建）：**line 100.0%（667/667）**、branch 98.71%（230/233）；3 条未覆盖分支均为 EH 清理边，登记见 `_review/tuple-coverage-gaps.md`。
+- 复跑命令：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF && cmake --build _cov -j4 --target <tuple targets> && ctest --test-dir _cov -L cxx14_module_tuple && python3 tools/coverage_report.py --build-dir _cov --module tuple --gate`。
+- 门禁：`python3 tools/conformance_guard.py --repo . --module tuple --gate` **PASS**（契约行 42 / 探针标记 39）；`ctest -L cxx14_module_tuple` **13/13 PASS**。
+- 红绿：探针首轮即绿（无新增接口缺陷）；历史 T-01/T-02/T-03 与 TB-TUPLE-01 已由 `CXX14_CONFORMANCE_IMPLICIT`/`get<T>` 等签名锁定，行为测试漏抓路径不再可逃逸（详见 `_review/tuple-probes.md`）。
+
 ## 5. 先红后绿（mutation）证据（7 条）
 
 | # | 契约簇 | 注入位置 | 注入内容 | 结果 |

@@ -1,0 +1,14 @@
+In file included from tests/unit/type_traits/api_conformance_test.cpp:31:
+tests/unit/type_traits/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceTypeTraits_A39_Test::TestBody()’:
+tests/api_probe/conformance.hpp:134:61: error: invalid use of incomplete type ‘struct cxx14::tests::api_probe::static_require<false>’
+  134 |         ::cxx14::tests::api_probe::same_type<A, B>::value>::type cxx14_probe_same_t; \
+      |                                                             ^~~~
+tests/unit/type_traits/api_conformance_test.cpp:619:3: note: in expansion of macro ‘CXX14_CONFORMANCE_SAME’
+  619 |   CXX14_CONFORMANCE_SAME(cxx14::add_lvalue_reference<int>::type, int &);
+      |   ^~~~~~~~~~~~~~~~~~~~~~
+tests/api_probe/conformance.hpp:54:8: note: declaration of ‘struct cxx14::tests::api_probe::static_require<false>’
+   54 | struct static_require;
+      |        ^~~~~~~~~~~~~~
+tests/api_probe/conformance.hpp:135:18: error: ‘cxx14_probe_same_t’ was not declared in this scope
+  135 |     (void)sizeof(cxx14_probe_same_t); \
+      |                  ^~~~~~~~~~~~~~~~~~

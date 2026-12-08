@@ -57,7 +57,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价（oracle 差分证
 | 30 | 9~16 元诊断：`CXX14_TYPELIST_9..16` 命中显式错误宏 | B | 本库 scoped 承诺 | 超过 8 元必编译失败，诊断稳定含 `CXX14_TYPELIST_ARITY`（不静默截断） | >16 个实参超出计数哨兵，不承诺诊断文本 | — | — | 负向 `neg_variadic_macro_nine_args.cpp` | `[x]` |
 | 31 | `CXX14_PP_NARG(...)` 计数 1~16 | B | 本库预处理设施（公开便利层） | 数出实参个数（哨兵表上限 16） | 9~16 只用于诊断分派，不是接口上限 | — | — | `variadic_macro_test.cpp:NargCount` | `[x]` |
 | 32 | 含裸模板逗号的类型实参：必须 typedef 中转 | C | 预处理固有限制（VARIADIC-001 固化） | `CXX14_TYPELIST(std::pair<int,int>)` / `CXX14_TYPELIST((std::pair<int,int>))` 均**编译失败**；正确写法是先 `typedef pair_ii` 再传 | 头注释旧版"整体加括号后手动展开"的承诺在语言层不成立（括号不是合法 type-id 的一部分）；负向固化 | — | — | 负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp`；正向 `variadic_macro_test.cpp:CommaTypeViaTypedef`（typedef 中转成功） | `[x]` |
-| 33 | 可变参数模板语法 / 参数包展开 / 引用折叠 / 完美转发 | C | [temp.variadic] 14.5.3 | **不提供**（C++98 语言不可表达）；本模块用显式类型表 + 固定元数特化替代 | 不支持 `template<class...> `、`Args&&...`、包展开 | — | — | 契约声明 + 头注释 §4；负向见 #16/#30 | `[x]` |
+| 33 | 可变参数模板语法 / 参数包展开 / 引用折叠 / 完美转发 | C | [temp.variadic] 14.5.3 | **不提供**（C++98 语言不可表达）；本模块用显式类型表 + 固定元数特化替代 | 不支持 `template<class...> `、`Args&&...`、包展开 | — | — | 契约声明 + 头注释 §4；负向 `neg_variadic_bare_template_comma.cpp`、`neg_variadic_paren_workaround.cpp`（并见 #16/#30） | `[x]` |
 | 34 | `detail::reverse`（文档承诺的 `reverse` 变换） | B | 本库 scoped 承诺的**文档-实现偏差** | 头注释 @brief 曾列 `reverse` 为变换；task-45 集成后实现移入 `cxx14::detail::reverse`（与 `<algorithm>` 公开面 `cxx14::reverse` 函数同名冲突） | 公开契约**不含** `reverse`；本契约按实现事实登记，测试不把 detail 当公开面（黑盒不测） | — | — | 契约 §6 说明（无正向测试） | `[x]` |
 
 ### 1.1 历史逃逸缺陷逐条映射
@@ -127,6 +127,14 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadi
 
 `docs/test-contract/variadic.coverage-exceptions` 逐行原因（18 条，全部为
 "new/placement-new 的 EH 边"，附异常传播用例名）。
+
+### v8.3（task-65）签名级探针 + 覆盖率复核
+
+- 新增探针 TU：`tests/unit/variadic/api_conformance_test.cpp`（契约 A/B 32 行 × 34 TEST，`// CONFORMANCE-ROW: variadic:<行号>`）。
+- 实测（linux/gcc 15.2，gcov，`_cov` 构建）：**line 100.0%（36/36）**、branch 38.10%（32/84）；未覆盖分支均为 `new` 表达式 EH 清理边（0~8 元 `apply`/`in_place` 已全部真实实例化），登记见 `_review/variadic-coverage-gaps.md`。
+- 复跑命令：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF && cmake --build _cov -j4 --target <variadic targets> && ctest --test-dir _cov -L cxx14_module_variadic && python3 tools/coverage_report.py --build-dir _cov --module variadic --gate`。
+- 门禁：`python3 tools/conformance_guard.py --repo . --module variadic --gate` **PASS**（契约行 34 / 探针标记 32）；`ctest -L cxx14_module_variadic` **7/7 PASS**。
+- 红绿：探针首轮即绿；契约 #34 的 `detail::reverse` 文档-实现偏差按 B 类登记（公开面不含 reverse），详见 `_review/variadic-probes.md`。
 
 ## 5. 先红后绿（mutation）证据
 

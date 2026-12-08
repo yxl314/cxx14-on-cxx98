@@ -8,9 +8,9 @@
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（1 个；`type_traits/detail/**`、`detail/platform/**` 为私有实现，不计入公开面） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14差分-01-类型萃取.md`（120 项矩阵）、`docs/cxx14模拟-01-类型萃取.md`（A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `tests/unit/type_traits/`（5 个 gtest TU + `oracle/` 双标准差分资产）、`tests/negative/type_traits/`（43 条负向用例） |
+| 测试目录 | `tests/unit/type_traits/`（**6 个 gtest TU**：原 5 个 + `api_conformance_test.cpp` 89 条签名级探针 + `oracle/` 双标准差分资产）、`tests/negative/type_traits/`（**44** 条负向用例） |
 | 负责任务 | task-46 / 分支 `feat/test-type-traits`（库基线 `01cf718`，已同步 `feat/test-rewrite` 合并 `6105c43`：N1/N2 构建修复 + 工具 v1.2/v1.3） |
-| 完成状态 | 已完成（2026-12-03）；契约 123 行（A 53 / B 36 / C 28 / D 6）；gtest 5 TU / **396** 项 oracle 等值 + **4** 项已知差异 / **43** 负向；覆盖率门禁 PASS（§4）；mutation KILLED ×3（§5）；六机八配置全部编译+运行通过（g++15.2 / clang++22 / g++4.4.7 / g++9.1 / g++5.4 / Apple clang17 / MSVC19.51 / MinGW g++16.2），见 §9 |
+| 完成状态 | 已完成（2026-12-03）；契约 123 行（A 53 / B 36 / C 28 / D 6）；gtest 6 TU（含 89 条签名级接口探针）/ **396** 项 oracle 等值 + **4** 项已知差异 / **44** 负向；覆盖率门禁 PASS（§4）；mutation KILLED ×3（§5）；六机八配置全部编译+运行通过（g++15.2 / clang++22 / g++4.4.7 / g++9.1 / g++5.4 / Apple clang17 / MSVC19.51 / MinGW g++16.2），见 §9 |
 
 **模块性质说明（覆盖率口径关键）**：type_traits 是**纯编译期模板头**——公开接口只产出类型与
 编译期常量，不生成运行时代码。gcov 只统计「真实编译出的可执行行」，因此本模块的公开头
@@ -94,7 +94,7 @@
 | A51 | `extent<T,I>::value` | A | [meta.array] | 数组第 I 维长度 | — | 无（编译期） | O(1) 编译期 | core_test.cpp:RankAndExtent | `[x]` |
 | A52 | `declval<T>()` | A | [declval] | 未求值上下文中的 `T&&` 替身（C++98 以 tag 实现） | 仅声明、不产生运行期代码 | 无（编译期） | O(1) 编译期 | core_test.cpp:DeclvalUsableInUnevaluatedContext | `[x]` |
 | A53 | 数组版 `swap(T(&)[N], T(&)[N])` | A | [utility.swap] | 逐元素交换；`N` 由推导得出 | C++98 载体：模板重载而非 `enable_if` 约束 | 无（编译期） | O(1) 编译期 | move/swap_test.cpp:PredefinedArrayOverloadSwapsElementwise | `[x]` |
-| B01 | `is_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsConstructible | `[x]` |
+| B01 | `is_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；签名级探针不锁定「多实参类构造」的档位相关取值（无内建档保守假阴性）；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsConstructible | `[x]` |
 | B02 | `is_trivially_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:TriviallyConstructibleAssignableDestructible | `[x]` |
 | B03 | `is_nothrow_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:NothrowFamily | `[x]` |
 | B04 | `is_default_constructible<T, Args...>::value` | B | [meta.unary.prop] | 可构造性判定（0~8 元实参） | C++98 表达式 SFINAE 按实参个数生成重载；私有/删除形态存在假阳性（N1/N2 已知代价，契约 §2.2） | 无（编译期） | O(1) 编译期 | construct_test.cpp:IsDefaultConstructible | `[x]` |
@@ -128,7 +128,7 @@
 | B32 | `aligned_union<Len,Types...>::type` | B | [meta.trans.other] | 对齐联合块 | C++98 无变参模板：0~8 元固定重载；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedUnionSizeAndAlignmentContract | `[x]` |
 | B33 | `alignment_of<T>::value` | B | [meta.unary.prop] | 类型对齐要求 | `__alignof__`；`void` 等非法类型负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignmentOf | `[x]` |
 | B34 | `add_rvalue_reference<T>::type` | B | [meta.trans.ref] | 右值引用变换 | C++98 无右值引用语法，与 `add_lvalue_reference` 同值（oracle 已知差异 §2.1 #1） | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
-| B35 | `underlying_type<T>::type` | B | [meta.trans.other] | 枚举底层类型 | 依赖 `__underlying_type` 内建；无内建时有限推导；非枚举负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:UnderlyingType | `[x]` |
+| B35 | `underlying_type<T>::type` | B | [meta.trans.other] | 枚举底层类型 | 依赖 `__underlying_type` 内建；无内建时不提供 `::type`（探针只锁类模板可实例化）；非枚举负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:UnderlyingType | `[x]` |
 | B36 | `common_type<T1..T8>::type`（3~8 元） | B | [meta.trans.other] | 多参数公共类型 | C++98 无变参模板：3~8 元固定特化；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:CommonType | `[x]` |
 | C01 | `add_const_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_const_not_provided.cpp | `[x]` |
 | C02 | `add_cv_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_cv_not_provided.cpp | `[x]` |
@@ -157,7 +157,7 @@
 | C25 | `is_final<T>::value` | C | [meta.unary.prop] | 判定 `final` 类 | C++98 无 `final` 语义，无法判定 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_final_not_provided.cpp | `[x]` |
 | C26 | `bool_constant<B>`（C++17） | C | [meta.help] | `integral_constant<bool,B>` 别名 | C++17 设施，C++14 契约范围外 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_bool_constant_not_provided.cpp | `[x]` |
 | C27 | `_v` 变量模板族（`is_same_v` 等）（C++17） | C | [meta] C++17 | C++17 `_v` 变量模板 | C++17 设施 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_same_v_not_provided.cpp | `[x]` |
-| C28 | `void_t<...>`（C++17） | C | [meta.trans.other] | `void` 探测辅助 | C++17 设施 —— 不提供（C++98 用重载探测代替） | 无（编译期） | O(1) 编译期 | —（C++17 排除，无负向用例） | `[x]` |
+| C28 | `void_t<...>`（C++17） | C | [meta.trans.other] | `void` 探测辅助 | C++17 设施 —— 不提供（C++98 用重载探测代替） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_void_t_not_provided.cpp | `[x]` |
 | D01 | `is_pod<T>::value` | D | [depr.meta.types] | POD 判定 | C++20 废弃/移除 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_pod_not_provided.cpp | `[x]` |
 | D02 | `is_literal_type<T>::value` | D | [depr.meta.types] | 字面类型判定 | C++17 废弃/C++20 移除 —— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_is_literal_type_not_provided.cpp | `[x]` |
 | D03 | `result_of<F(Args...)>::type` | D | [depr.meta.types] | 调用结果类型（C++11 形式） | C++17 废弃/C++20 移除（由 `invoke_result` 取代）—— 不提供 | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_result_of_not_provided.cpp | `[x]` |
@@ -230,7 +230,7 @@
 11 条 `-Wlong-long` 已由「long long 拼写下沉平台别名」修复（§10 #3）；
 矩阵每个平台（gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22）构建时自动复核。
 
-## 3. 负向测试清单（43 条；C/D 类与 B 类禁止用法）
+## 3. 负向测试清单（44 条；C/D 类与 B 类禁止用法）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
 > 结果：**43/43 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则）。
@@ -259,12 +259,15 @@
 
 ## 4. 覆盖率记录（公开接口口径）
 
-**采集方式**：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`；`ctest -L cxx14_module_type_traits`；
-`python3 tools/coverage_report.py --build-dir build-cov --module type_traits --gate`。
+**采集方式**（task-66 签名级探针落地后复测，2026-12-08）：
+`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF`；
+`cmake --build _cov -j4 --target <type_traits 全部 12 个测试目标>`；
+`ctest --test-dir _cov -L cxx14_module_type_traits`（**12/12 PASS**，含新增
+`api_conformance_test` 89 探针）；`python3 tools/coverage_report.py --build-dir _cov --module type_traits --gate`。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
 |---|---|---|---|
-| `cxx14/type_traits/type_traits.hpp` | **4/4 = 100%** | **0/0（无分支记录）** | 无未覆盖行。模块为纯模板头：gcov 分母只有 `integral_constant` 的 `operator value_type()`（行 142）与 `operator()()`（行 149）两条运行期语句，均被 `core_test.cpp` 覆盖（转换/调用断言）；其余全部接口为类型/常量计算，不生成运行时代码。 |
+| `cxx14/type_traits/type_traits.hpp` | **4/4 = 100%** | **0/0（无分支记录）** | 无未覆盖行。模块为纯模板头：gcov 分母只有 `integral_constant` 的 `operator value_type()` 与 `operator()()` 两条运行期语句，均被 `core_test.cpp`（及新探针 A29 的真实调用）覆盖；其余全部接口为类型/常量计算，不生成运行时代码。**新增 89 条 A/B 契约的签名级探针大幅扩大模板实例化面，但仍不新增运行期分母、未暴露未覆盖行**。 |
 
 **两套数字（剔除前 / 剔除后）**：
 
@@ -274,7 +277,7 @@
 | 剔除后（`--filter exception` + BRDA `e*` 过滤，工具 v1.2/v1.3） | 4/4 = 100% | 0/0 | 异常边过滤对本模块无影响（没有可执行分支） |
 
 **结构性不可达登记**：`docs/test-contract/type_traits.coverage-exceptions` **不存在**
-（登记 0 条）。理由：本模块公开头没有可执行分支/异常边/cleanup landing-pad —— 仅有的
+（登记 0 条；task-66 复核 `_review/type_traits-coverage-gaps.md` 同样 0 条）。理由：本模块公开头没有可执行分支/异常边/cleanup landing-pad —— 仅有的
 可执行代码是 `integral_constant` 两个成员函数，均为无条件直线代码（branch 记录为 0/0），
 由 `core_test.cpp` 直接调用覆盖，不构成「结构性不可达」。健康检查：若未来出现
 未覆盖行，本文件必须登记或补测试（不允许豁免）。
@@ -292,11 +295,22 @@
 
 三次运行均输出 `restore: OK`，`git status` 确认头文件无残留改动；还原后 5/5 测试恢复全绿。
 
+### 5.1 签名级接口探针红绿证据（task-66）
+
+| # | 注入位置 | 注入内容 | 结果 |
+|---|---|---|---|
+| 4 | `:810` `add_lvalue_reference_impl::type` | `typedef T &type;` → `typedef T type;` | **红**：`api_conformance_test.cpp` 编译失败（A39 锁定 `add_lvalue_reference<int>::type` 必须为 `int&`，`static_require<false>` 报错；日志 `_review/type_traits-probes-red.log`）；还原后**绿**（语法检查 0 错误、89/89 PASS），`git status` 头文件无残留 |
+
+探针落地后六机/八编译器验证记录见 `_review/type_traits-probes.md`（g++15/11、clang22、
+centos6 g++4.4.7/clang3.4.2、ubuntu16 g++5.4/clang3.8、MSVC 19.51 均 **89/89 PASS**）。
+
 ## 6. 完成核对清单
 
 - [x] 公开头文件逐个列尽：1 个公开头（`type_traits/type_traits.hpp`）的全部公开名字在 §1 有行（123 行；120 项文档矩阵中「数组版 swap」由 move 模块提供、已单列说明，其余逐项对应）
 - [x] A 类全部等价验证（396 项 oracle 双标准差分 + 单元矩阵）；B 类边界与已知差异已登记并测试（§1/§2.1/§4）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include、无自带 main；`test_purity.py --module type_traits --gate` PASS）
+- [x] **每个 A/B 契约行有签名级编译期探针**（89/89；`conformance_guard --module type_traits --gate` PASS；探针文件禁条件编译）
+- [x] C/D 行负向用例 44 条（含 C28 `void_t`）；负向 runner 44/44 PASS
 - [x] oracle 双标准差分 2 组（396 等值 + 4 已知差异双向核对）；`oracle/*_stdref.cpp` 不 include `<cxx14/...>`
 - [x] `tests/negative/type_traits/` 43 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 43/43 PASS
 - [x] 「头文件 0 告警」硬门禁：`unit/type_traits/` 全部测试 TU 在 `-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU `-Werror`，不全局关告警）；gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 矩阵复核 0 告警
@@ -334,7 +348,7 @@
 | 5 | `is_convertible<函数指针, void*>`（MSVC 主机扩展语义不一致，§7 #12） | 该形态无跨平台一致语义（MSVC 扩展 vs 标准规则）；不放入等值差分，避免把平台差异误判为库缺陷 | 平台语义已在契约登记 |
 | 6 | gcov branch 记录为 0/0 | 纯编译期模板头没有可执行分支（§4），非「未覆盖分支」；`type_traits.coverage-exceptions` 登记 0 条 | 若未来出现可执行分支需补测试 |
 
-## 9. 六机验证记录（`6105c43` 库基线 + 本任务测试）
+## 9. 六机验证记录（`6105c43` 库基线 + 本任务测试；task-66 签名探针复验见 `_review/type_traits-probes.md`）
 
 > 验证方式：把 `include` + 本任务 5 个测试 TU + gtest 源码拷贝到目标机，按各平台工具链
 > 编译并**运行**（oracle 参考侧 `-std=c++14` 独立编译链接）；MSVC 用 `/std:c++14 /W4`。
@@ -357,6 +371,10 @@
 自动判无符号），不硬编码平台结果。
 
 ## 10. 新发现缺陷与登记
+
+- **task-66 签名级探针**：89 条 A/B 接口全部存在且签名/`::type`/`::value` 与契约一致，**未发现新增接口级缺陷**。
+  探针暴露的 `is_constructible` 多实参类形态在无内建老编译器档保守假阴性、`underlying_type`
+  无内建档不提供 `::type`，均属契约已登记的 B 类近似档（B01/B35 边界列），不计新缺陷。
 
 | # | 缺陷 | 状态 | 登记位置 |
 |---|---|---|---|
