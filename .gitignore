@@ -67,3 +67,5 @@ _clangbuild/
 _cov_cf/
 _cov_container/
 _cov_sp/
+_instcheck/
+_lm/

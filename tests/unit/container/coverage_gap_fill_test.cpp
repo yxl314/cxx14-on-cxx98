@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <climits>
 #include <cstddef>
 #include <iterator>
 #include <sstream>
@@ -456,7 +457,10 @@ TEST(CoverageGapVector, BoolMaxSizeAndIteratorCompare)
   VB::size_type ms = VB().max_size();      // vector<bool>::max_size 三元臂
   EXPECT_GT(ms, (VB::size_type)0);
   VB::size_type ms_tiny = cxx14::vector<bool, TinyAlloc<bool> >().max_size();
-  EXPECT_EQ(512u, ms_tiny);                // 8 word * 64 bit/word（小 allocator 下三元另一臂）
+  // vector<bool>::max_size = alloc_max * _S_word_bit；word 位宽随平台
+  // （LP64: 8*64=512，ILP32: 8*32=256），不能写死 512。
+  EXPECT_EQ((VB::size_type)8u * (VB::size_type)(CHAR_BIT * sizeof(unsigned long)),
+            ms_tiny);                     // 小 allocator 下三元另一臂
   VB::iterator a = vb.begin();
   VB::iterator b = a + 3;                  // 同字内：偏移比较臂
   EXPECT_TRUE(a < b);
