@@ -1,0 +1,9 @@
+== 公开接口覆盖率（platform=linux, backend=lcov）
+   build: /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/fix-gates-probe/_cov
+   口径：include/cxx14/<模块>/**（排除 detail/ 与伞头；gcov 只统计本平台编译过的行/分支；异常边/文档化不可达已剔除）
+
+  模块              line%      lines    branch%   branches
+  ------------------------------------------------------
+  bitset          96.2%    485/504      89.4%    161/180
+
+（未加 --gate；以上 1 个模块未达 100%，仅报表）

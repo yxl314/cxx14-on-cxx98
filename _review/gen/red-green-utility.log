@@ -1,0 +1,8 @@
+In file included from tests/unit/utility/api_conformance_test.cpp:23:
+tests/unit/utility/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceUtility_PairMemberSwap_Test::TestBody()’:
+tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type ‘int (cxx14::pair<int, std::__cxx11::basic_string<char> >::*)(cxx14::pair<int, std::__cxx11::basic_string<char> >&)’ to type ‘cxx14_probe_sig_t’ {aka ‘void (cxx14::pair<int, std::__cxx11::basic_string<char> >::*)(cxx14::pair<int, std::__cxx11::basic_string<char> >&)’}
+   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/unit/utility/api_conformance_test.cpp:242:3: note: in expansion of macro ‘CXX14_CONFORMANCE_MEMBER’
+  242 |   CXX14_CONFORMANCE_MEMBER(PairIS, void, swap, (PairIS&));
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~

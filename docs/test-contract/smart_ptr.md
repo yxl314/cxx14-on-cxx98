@@ -210,6 +210,37 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 
 ---
 
+### §4.1 task-67 签名探针增量复核（2026-12-08，分支 `probe/rev-build`）
+
+命令（worktree `_wt/rev-build-probe`）：同 §4 命令，`cmake -B _cov -DCXX14_ENABLE_COVERAGE=ON
+-DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_INFRA_TESTS=OFF`，构建 49 个模块目标（-j4）后
+`ctest --test-dir _cov -L cxx14_module_smart_ptr` = **24/24 PASS**（含新增探针 TU
+`tests/unit/smart_ptr/api_conformance_test.cpp`，47 个 A/B 行 / 47 个 TEST）。
+
+实测覆盖率（-O0 + --coverage，gcov union）：
+
+| 口径 | line | branch | 说明 |
+|---|---|---|---|
+| 原始 union（无例外） | 1033/1051 = **98.3%** | 517/654 = **79.1%** | 探针 TU 新增实例化，分母较 task-139 基线 +62 行 / +171 分支 |
+| 现有 86 条例外剔除后 | 999/1004 = **99.5%** | 451/527 = **85.6%** | 未达 100%（`--gate` FAIL） |
+| task-139 基线（探针前） | 942/942 = 100% | 356/356 = 100% | 见上表 |
+
+分母上升原因：签名探针按契约实例化了此前未实例化的路径（`make_unique`/`make_shared`/
+`allocate_shared` 5~8 元、`unique_ptr` 数组 5~8 档、atomic 全族、cast 组合、
+`owner_less`/`hash`/`less` 等）。
+
+残差（`--gate --max-items` 全量输出）：**5 行**（`shared_ptr.hpp:619/815/890` 为
+gcov cleanup landing-pad；`unique_ptr.hpp:742/1063` 为 `_M_bool_dummy` 防御性不可达）
++ 49 行分支残臂（EH/跨实例化臂并集）。已按 lead 要求的机器可解析格式登记到
+`_review/smart_ptr-coverage-gaps.md`（54 行：`[EH]` 52 条 + `[C]` 2 条），
+**未修改 `.coverage-exceptions`**，待 lead 统一迁移锚点例外文件后 `--gate` 恢复 100%。
+
+聚合头 `smart_ptr.hpp` 仍 0 可执行行（4/5 头有数据）。4 个实体头原始 line 覆盖：
+`shared_ptr_base.hpp` 522/535（例外文件已登记其 13 行 → 100%）、
+`shared_ptr.hpp` 188/191（3 行 EH cleanup brace 未登记）、
+`unique_ptr.hpp` 241/243（2 行 `_M_bool_dummy` 未登记）、
+`shared_ptr_atomic.hpp` 82/82 = 100%。
+
 ## §5 变异（先红后绿）证据（[test-spec §5.4]）
 
 机制：`tools/test_mutation_smoke.py`（基线全绿 → 注入语义改动 → 期望模块测试 FAIL →
@@ -229,6 +260,27 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 > 23 TU 复核，运行 `tools/test_mutation_smoke.py`（同上机制）。
 
 ---
+
+### §5.1 签名级探针门禁（task-67 先红后绿，2026-12-08）
+
+| 阶段 | 命令 | 结果 |
+|---|---|---|
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module smart_ptr` | FAIL：47 条 A/B 行全部“缺少签名级探针”（标记 0/47），日志 `_review/smart_ptr-probe-red.log` |
+| 绿（新增 47 个签名探针） | 同上 `--gate` | PASS（47/47 行有探针；C/D 行证据可解析），日志 `_review/smart_ptr-probe-green.log` |
+
+探针编译期发现的差异均为**探针期望/用例错误**，未修改 `include/cxx14/smart_ptr/`
+（本模块 0 个签名级实现缺陷），逐条修正证据如下：
+① `unique_ptr::get_deleter()` 返回**引用**（`deleter_type&` / `const` 形态
+   `_Const_deleter_ref`），不是指针——修正探针签名并改为引用断言；
+② `make_unique` 返回 `cxx14::rvalue<unique_ptr>` 载体，调用点必须**直接初始化**
+   （`unique_ptr<T> p(make_unique<T>(...))`），拷贝初始化会被私有拷贝构造拒绝
+   （与模块头注释一致）；
+③ `__shared_ptr`/`__weak_ptr` 的 `swap`/`owner_before` 等成员定义在**基类**，
+   `shared_ptr`/`weak_ptr` 为继承，无法取 `&shared_ptr::swap` 的精确成员指针：
+   改用公开成员调用表达式 + traits 类型断言锁定；
+④ `allocate_shared` 的分配器计数探针初版统计 `CountingAlloc<T>` 静态量，而实现按
+   `_Sp_alloc_rebind` 的 rebind 类型实例化分配器 → 计数恒 0（探针 bug）；改为跨
+   rebind 共享的 `AllocStats` 后证明 0~8 元各档 `allocate` 均被调用（契约 S15）。
 
 ## §6 完成检查清单
 

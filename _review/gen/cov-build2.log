@@ -1,0 +1,294 @@
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_api_conformance_test.dir/unit/bitset/api_conformance_test.cpp.o
+Linking CXX executable cxx14_test_unit_bitset_api_conformance_test
+Built target cxx14_test_unit_bitset_api_conformance_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_64bit_test.dir/unit/bitset/bitset_64bit_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_bitset_bitset_64bit_test
+[100%] Built target cxx14_test_unit_bitset_bitset_64bit_test
+Built target cxx14_gtest
+Built target cxx14_smart_ptr
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_construct_test.dir/unit/bitset/bitset_construct_test.cpp.o
+Linking CXX executable cxx14_test_unit_bitset_bitset_construct_test
+Built target cxx14_test_unit_bitset_bitset_construct_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_convert_test.dir/unit/bitset/bitset_convert_test.cpp.o
+Linking CXX executable cxx14_test_unit_bitset_bitset_convert_test
+Built target cxx14_test_unit_bitset_bitset_convert_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[  0%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_hash_macro_test.dir/unit/bitset/bitset_hash_macro_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_bitset_bitset_hash_macro_test
+[100%] Built target cxx14_test_unit_bitset_bitset_hash_macro_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_bitset_io_test.dir/unit/bitset/bitset_io_test.cpp.o
+Linking CXX executable cxx14_test_unit_bitset_bitset_io_test
+Built target cxx14_test_unit_bitset_bitset_io_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_bitset_bitset_members_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_bitset_bitset_ops_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_oracle_unit_bitset_bitset_oracle_test_std
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_bitset_bitset_oracle_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_api_conformance_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_factory_ref_unwrap_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_no_result_type_dependency_test
+Built target cxx14_smart_ptr
+Built target cxx14_oracle_unit_cxx14_oracle_smoke_test_std
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_oracle_smoke_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_result_of_public_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_selfsuff_algorithm_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_atomic_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_bitset_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_selfsuff_chrono_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_concurrency_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_container_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_error_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_selfsuff_functional_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_iterator_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_memory_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_selfsuff_move_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_smart_ptr_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_tuple_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_selfsuff_typeindex_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_type_traits_test
+Built target cxx14_gtest
+Built target cxx14_smart_ptr
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_utility_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_selfsuff_variadic_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_umbrella_export_test
+Built target cxx14_gtest
+Built target cxx14_smart_ptr
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_macro_host_preserve_test
+Built target cxx14_gtest
+Built target cxx14_smart_ptr
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_macro_sentinel_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_minmax_macro_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_oracle_unit_cxx14_umbrella_oracle_test_std
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_umbrella_oracle_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_order_canonical_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_order_reverse_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_cxx14_umbrella_order_umbrella_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_umbrella_version_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_version_macros_test
+Built target cxx14_gtest
+Built target cxx14_smart_ptr
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_api_conformance_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_exception_default_protocol_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_move_exception_safety_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_exchange_forward_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[100%] Built target cxx14_oracle_unit_move_move_diff_test_std
+[100%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_move_move_diff_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_move_move_entries_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_move_if_noexcept_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_rvalue_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_smoke_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Built target cxx14_test_unit_move_swap_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_tag_ctor_probe_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_move_tag_test
+Built target cxx14_smart_ptr
+Building CXX object tests/CMakeFiles/cxx14_oracle_unit_utility_exchange_test_std.dir/unit/utility/oracle/exchange_stdref.cpp.o
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Linking CXX static library libcxx14_oracle_unit_utility_exchange_test_std.a
+Built target cxx14_oracle_unit_utility_exchange_test_std
+Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_exchange_test.dir/unit/utility/exchange_test.cpp.o
+Linking CXX executable cxx14_test_unit_utility_exchange_test
+Built target cxx14_test_unit_utility_exchange_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_get_test.dir/unit/utility/get_test.cpp.o
+Linking CXX executable cxx14_test_unit_utility_get_test
+Built target cxx14_test_unit_utility_get_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest_main
+[  0%] Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_index_sequence_large_test.dir/unit/utility/index_sequence_large_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_utility_index_sequence_large_test
+[100%] Built target cxx14_test_unit_utility_index_sequence_large_test
+[  0%] Built target cxx14_smart_ptr
+[100%] Building CXX object tests/CMakeFiles/cxx14_oracle_unit_utility_index_sequence_test_std.dir/unit/utility/oracle/index_sequence_stdref.cpp.o
+[100%] Built target cxx14_gtest
+[100%] Built target cxx14_gtest_main
+[100%] Linking CXX static library libcxx14_oracle_unit_utility_index_sequence_test_std.a
+[100%] Built target cxx14_oracle_unit_utility_index_sequence_test_std
+[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_index_sequence_test.dir/unit/utility/index_sequence_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_utility_index_sequence_test
+[100%] Built target cxx14_test_unit_utility_index_sequence_test
+Building CXX object tests/CMakeFiles/cxx14_oracle_unit_utility_make_pair_test_std.dir/unit/utility/oracle/make_pair_stdref.cpp.o
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Linking CXX static library libcxx14_oracle_unit_utility_make_pair_test_std.a
+Built target cxx14_oracle_unit_utility_make_pair_test_std
+Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_make_pair_test.dir/unit/utility/make_pair_test.cpp.o
+Linking CXX executable cxx14_test_unit_utility_make_pair_test
+Built target cxx14_test_unit_utility_make_pair_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_pair_tag_test.dir/unit/utility/pair_tag_test.cpp.o
+Linking CXX executable cxx14_test_unit_utility_pair_tag_test
+Built target cxx14_test_unit_utility_pair_tag_test
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_smart_ptr
+[  0%] Building CXX object tests/CMakeFiles/cxx14_oracle_unit_utility_pair_test_std.dir/unit/utility/oracle/pair_stdref.cpp.o
+[  0%] Built target cxx14_gtest_main
+[  0%] Linking CXX static library libcxx14_oracle_unit_utility_pair_test_std.a
+[  0%] Built target cxx14_oracle_unit_utility_pair_test_std
+[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_pair_test.dir/unit/utility/pair_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_utility_pair_test
+[100%] Built target cxx14_test_unit_utility_pair_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test.dir/unit/utility/utility_bug_pair_nested_ref_swap_test.cpp.o
+Linking CXX executable cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test
+Built target cxx14_test_unit_utility_utility_bug_pair_nested_ref_swap_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_api_conformance_test.dir/unit/utility/api_conformance_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_utility_api_conformance_test
+[100%] Built target cxx14_test_unit_utility_api_conformance_test

@@ -1,0 +1,144 @@
+tests/unit/move/api_conformance_test.cpp: In constructor ‘{anonymous}::Counted::Counted(const cxx14::tag<{anonymous}::Counted>&)’:
+tests/unit/move/api_conformance_test.cpp:36:13: error: using rvalue as lvalue [-fpermissive]
+   36 |     t.get().v = -1;
+      |     ~~~~~~~~^
+tests/unit/move/api_conformance_test.cpp: In member function ‘{anonymous}::Counted& {anonymous}::Counted::operator=(const cxx14::tag<{anonymous}::Counted>&)’:
+tests/unit/move/api_conformance_test.cpp:48:13: error: using rvalue as lvalue [-fpermissive]
+   48 |     t.get().v = -1;
+      |     ~~~~~~~~^
+tests/unit/move/api_conformance_test.cpp: In constructor ‘{anonymous}::ThrowingMove::ThrowingMove(const cxx14::tag<{anonymous}::ThrowingMove>&)’:
+tests/unit/move/api_conformance_test.cpp:77:76: error: using rvalue as lvalue [-fpermissive]
+   77 |   ThrowingMove(const cxx14::tag<ThrowingMove>& t) : v(t.get().v) { t.get().v = -1; }
+      |                                                                    ~~~~~~~~^
+tests/unit/move/api_conformance_test.cpp: In member function ‘{anonymous}::ThrowingMove& {anonymous}::ThrowingMove::operator=(const cxx14::tag<{anonymous}::ThrowingMove>&)’:
+tests/unit/move/api_conformance_test.cpp:86:13: error: using rvalue as lvalue [-fpermissive]
+   86 |     t.get().v = -1;
+      |     ~~~~~~~~^
+In file included from tests/unit/move/api_conformance_test.cpp:20:
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_TagClass_Test::TestBody()’:
+tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type ‘cxx14::tag<int>::_M_value_type (cxx14::tag<int>::*)() const’ {aka ‘int (cxx14::tag<int>::*)() const’} to type ‘cxx14_probe_sig_t’ {aka ‘int& (cxx14::tag<int>::*)() const’}
+   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/unit/move/api_conformance_test.cpp:135:3: note: in expansion of macro ‘CXX14_CONFORMANCE_MEMBER’
+  135 |   CXX14_CONFORMANCE_MEMBER(TagInt, int&, get, () const);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~
+tests/unit/move/api_conformance_test.cpp:136:17: error: cannot bind non-const lvalue reference of type ‘int&’ to an rvalue of type ‘cxx14::tag<int>::_M_value_type’ {aka ‘int’}
+  136 |   int& r = t.get();
+      |            ~~~~~^~
+tests/unit/move/api_conformance_test.cpp:138:8: error: lvalue required as left operand of assignment
+  138 |   t.get() = 42;
+      |   ~~~~~^~
+In file included from third_party/googletest/include/gtest/gtest.h:382,
+                 from tests/unit/move/api_conformance_test.cpp:16:
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_TagAddressOfBypass_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:149:62: error: cannot bind non-const lvalue reference of type ‘{anonymous}::TrickyAddr&’ to an rvalue of type ‘cxx14::tag<{anonymous}::TrickyAddr>::_M_value_type’ {aka ‘{anonymous}::TrickyAddr’}
+  149 |   EXPECT_EQ(::cxx14::addressof(obj), ::cxx14::addressof(t.get()));
+      |                                                         ~~~~~^~
+In file included from include/cxx14/move/detail/addressof_include.hpp:7,
+                 from include/cxx14/move/move.hpp:179,
+                 from tests/unit/move/api_conformance_test.cpp:14:
+include/cxx14/detail/platform/support/addressof.hpp:39:16: note: initializing argument 1 of ‘_Tp* cxx14::addressof(_Tp&) [with _Tp = {anonymous}::TrickyAddr]’
+   39 | addressof(_Tp &__r) throw()
+      |           ~~~~~^~~
+tests/unit/move/api_conformance_test.cpp:150:11: error: using rvalue as lvalue [-fpermissive]
+  150 |   t.get().v = 6;
+      |   ~~~~~~~~^
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_TagReferenceNormalization_Test::TestBody()’:
+tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type ‘cxx14::tag<int&>::_M_value_type (cxx14::tag<int&>::*)() const’ {aka ‘int (cxx14::tag<int&>::*)() const’} to type ‘cxx14_probe_sig_t’ {aka ‘int& (cxx14::tag<int&>::*)() const’}
+   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/unit/move/api_conformance_test.cpp:163:3: note: in expansion of macro ‘CXX14_CONFORMANCE_MEMBER’
+  163 |   CXX14_CONFORMANCE_MEMBER(TagIntRef, int&, get, () const);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~
+tests/unit/move/api_conformance_test.cpp:164:9: error: lvalue required as left operand of assignment
+  164 |   tr.get() = 4;
+      |   ~~~~~~^~
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_MoveNonTrivialReturnsTag_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:292:23: error: taking address of rvalue [-fpermissive]
+  292 |   EXPECT_EQ(&c, &t.get());
+      |                  ~~~~~^~
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_MoveTagIdempotent_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:304:24: error: lvalue required as unary ‘&’ operand
+  304 |   EXPECT_EQ(&v, &t2.get());
+      |                  ~~~~~~^~
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_FwdForwardSingleHop_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:399:24: error: lvalue required as unary ‘&’ operand
+  399 |   EXPECT_EQ(&v, &t2.get());
+      |                  ~~~~~~^~
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_TagExplicitCtor_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:475:23: error: lvalue required as unary ‘&’ operand
+  475 |   EXPECT_EQ(&v, &t.get());
+      |                  ~~~~~^~
+tests/unit/move/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceMove_RvalueAlignedStorage_Test::TestBody()’:
+tests/unit/move/api_conformance_test.cpp:526:43: error: taking address of rvalue [-fpermissive]
+  526 |       reinterpret_cast<std::size_t>(&r.get());
+      |                                      ~~~~~^~
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::rvalue<T>::rvalue(const cxx14::tag<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:179:3:   required from here
+  179 |   CXX14_CONFORMANCE_IMPLICIT(RvCounted, cxx14::move(src0));
+include/cxx14/move/move.hpp:573:65: error: cannot bind non-const lvalue reference of type ‘{anonymous}::Counted&’ to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+  573 |                 move_traits<T>::steal_from(_M_storage(), __o.get());
+      |                                                          ~~~~~~~^~
+include/cxx14/move/move.hpp:454:45: note: initializing argument 2 of ‘static void cxx14::move_traits_base<T>::steal_from(T*, T&) [with T = {anonymous}::Counted]’
+  454 |         static void steal_from(T* __dst, T& __src)
+      |                                          ~~~^~~~~
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::rvalue<T>::rvalue(const cxx14::rvalue<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:179:3:   required from here
+  122 |   do { Class cxx14_probe_impl_v = (Value); (void)cxx14_probe_impl_v; } while (0)
+      |                                         ^
+include/cxx14/move/move.hpp:587:73: error: cannot bind non-const lvalue reference of type ‘{anonymous}::Counted&’ to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+  587 |                         move_traits<T>::steal_from(_M_storage(), __o.get());
+      |                                                                  ~~~~~~~^~
+include/cxx14/move/move.hpp:454:45: note: initializing argument 2 of ‘static void cxx14::move_traits_base<T>::steal_from(T*, T&) [with T = {anonymous}::Counted]’
+  454 |         static void steal_from(T* __dst, T& __src)
+      |                                          ~~~^~~~~
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::rvalue<T>& cxx14::rvalue<T>::operator=(const cxx14::rvalue<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:204:21:   required from here
+  204 |   ra = cxx14::move(b); // 赋值即转移（自赋值/异常路径见 exception_safety_test）
+      |                     ^
+include/cxx14/move/move.hpp:614:81: error: cannot bind non-const lvalue reference of type ‘{anonymous}::Counted&’ to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+  614 |                                 move_traits<T>::steal_from(_M_storage(), __o.get());
+      |                                                                          ~~~~~~~^~
+include/cxx14/move/move.hpp:454:45: note: initializing argument 2 of ‘static void cxx14::move_traits_base<T>::steal_from(T*, T&) [with T = {anonymous}::Counted]’
+  454 |         static void steal_from(T* __dst, T& __src)
+      |                                          ~~~^~~~~
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::tag<T> cxx14::move(const rvalue<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:311:3:   required from here
+  108 |         static_cast<cxx14_probe_fn_t>(&Fn TArgs); \
+      |                                                ^
+include/cxx14/move/move.hpp:801:28: error: cannot bind non-const lvalue reference of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type&’ {aka ‘{anonymous}::Counted&’} to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+  801 |         return tag<T>(r.get());
+      |                       ~~~~~^~
+include/cxx14/move/move.hpp:493:37: note: initializing argument 1 of ‘cxx14::tag<T>::tag(_M_value_type&) [with T = {anonymous}::Counted; _M_value_type = {anonymous}::Counted]’
+  493 |         explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
+      |                      ~~~~~~~~~~~~~~~^
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::tag<T> cxx14::fwd(const tag<T>&) [with T = int]’:
+tests/unit/move/api_conformance_test.cpp:390:3:   required from here
+  108 |         static_cast<cxx14_probe_fn_t>(&Fn TArgs); \
+      |                                                ^
+include/cxx14/move/move.hpp:933:28: error: cannot bind non-const lvalue reference of type ‘cxx14::tag<int>::_M_value_type&’ {aka ‘int&’} to an rvalue of type ‘cxx14::tag<int>::_M_value_type’ {aka ‘int’}
+  933 |         return tag<T>(t.get());
+      |                       ~~~~~^~
+include/cxx14/move/move.hpp:493:37: note: initializing argument 1 of ‘cxx14::tag<T>::tag(_M_value_type&) [with T = int; _M_value_type = int]’
+  493 |         explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
+      |                      ~~~~~~~~~~~~~~~^
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::tag<T> cxx14::fwd(const rvalue<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:392:3:   required from here
+  108 |         static_cast<cxx14_probe_fn_t>(&Fn TArgs); \
+      |                                                ^
+include/cxx14/move/move.hpp:939:28: error: cannot bind non-const lvalue reference of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type&’ {aka ‘{anonymous}::Counted&’} to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+  939 |         return tag<T>(r.get());
+      |                       ~~~~~^~
+include/cxx14/move/move.hpp:493:37: note: initializing argument 1 of ‘cxx14::tag<T>::tag(_M_value_type&) [with T = {anonymous}::Counted; _M_value_type = {anonymous}::Counted]’
+  493 |         explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
+      |                      ~~~~~~~~~~~~~~~^
+include/cxx14/move/move.hpp: In instantiation of ‘cxx14::rvalue<T> cxx14::exchange(T&, const tag<T>&) [with T = {anonymous}::Counted]’:
+tests/unit/move/api_conformance_test.cpp:450:3:   required from here
+  108 |         static_cast<cxx14_probe_fn_t>(&Fn TArgs); \
+      |                                                ^
+include/cxx14/move/move.hpp:1260:72: error: cannot bind non-const lvalue reference of type ‘{anonymous}::Counted&’ to an rvalue of type ‘cxx14::tag<{anonymous}::Counted>::_M_value_type’ {aka ‘{anonymous}::Counted’}
+ 1260 |         if (::cxx14::addressof(obj) != ::cxx14::addressof(new_value.get()))
+      |                                                           ~~~~~~~~~~~~~^~
+include/cxx14/detail/platform/support/addressof.hpp:39:16: note: initializing argument 1 of ‘_Tp* cxx14::addressof(_Tp&) [with _Tp = {anonymous}::Counted]’
+   39 | addressof(_Tp &__r) throw()
+      |           ~~~~~^~~

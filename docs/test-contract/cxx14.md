@@ -51,9 +51,9 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | 12 | `initializer_list` 不提供 | C | `docs/cxx14兼容说明.md` C 类 | C++98 无 initializer_list 语义，伞头不得导出 `cxx14::initializer_list` | — | 负向 `neg_initializer_list_not_provided.cpp` | `[x]` |
 | 13 | GNU 专有 `__gnu_cxx::new_allocator` 名字不导出 | D | README 零 GNU 专有扩展依赖 | 公开分配器是 `cxx14::allocator`（C++11 形态），不得导出 `__gnu_cxx::new_allocator` | — | 负向 `neg_gnu_namespace_not_exported.cpp` | `[x]` |
 | 14 | 模块聚合头**不越界聚合**其它模块 | A | README 两层公开面 | 只 include 一个模块聚合头时，其它模块的代表类型不可用（否则「单头」退化） | — | 负向 `neg_module_head_cross_export.cpp` | `[x]` |
-| 15 | F8 ext_shim 双重包含防护 | D | `cxx14.hpp:20-24` | 非成对包含 ext_shim 后接公开头 → 明确 `#error`（防止宏窗口泄漏） | 负向只能经 detail 头触发，黑盒测试不允许 include detail → 由前序探针 `r5_f8_guard.cpp`/`r5_f8_ok.cpp` 证据登记，不进 in-tree | 探针证据（`cxx14.md`（git 历史归档）§F8） | `[x]` |
+| 15 | F8 ext_shim 双重包含防护 | **B**（防护窗口的边界，非可探针接口） | `cxx14.hpp:20-24` | 非成对包含 ext_shim 后接公开头 → 明确 `#error`（防止宏窗口泄漏） | 负向只能经 detail 头触发，黑盒测试不允许 include detail；且该诊断在**预处理期**（负向运行器把预处理失败判 MISCONFIG）→ 由前序探针 `r5_f8_guard.cpp`/`r5_f8_ok.cpp` 证据登记，不进 in-tree 负向；in-tree 锁「伞头正常路径可编译」 | `api_conformance_test.cpp` 的 F8GuardNormalPath 用例 + 前序探针 `r5_f8_guard.cpp`/`r5_f8_ok.cpp` | `[x]` |
 | 16 | 多 TU 一致性（不同 include 顺序） | A | README / test-spec §4 | 不同 TU 各自不同 include 顺序链接后：`sizeof`/`typeid` 身份/hash/version/算法结果一致；`-flto -Wodr` 0 告警 | in-tree 构建只支持每测试一个 C++98 TU（oracle 侧是 C++14）→ 真实多 TU 链接证据在探针 `multitu/`（3 TU + 主程序，见报告 §5.3）；跨 TU ODR 由仓库 `probe_odr.py` 门禁覆盖 | 探针 `multitu/`；in-tree 3 个 order TU 各自独立验证同一套不变量 | `[x]` |
-| 17 | MSVC 平台边界 | D | `<xkeycheck.h>` | MSVC 上关键字宏哨兵不可建立、ext_shim 无 push/pop 恢复路径；只承诺「伞头可编译 + 聚合导出可用 + 无运行差异」 | 见 §7 FD-CXX14-02 与 `C4005 ATOMIC_*` 基线已知告警 | `umbrella_macro_sentinel_test.cpp` / `umbrella_macro_host_preserve_test.cpp` 的 `_MSC_VER` 分支 | `[x]` |
+| 17 | MSVC 平台边界 | **B**（GNU/Clang 为 A；MSVC 为平台边界） | `<xkeycheck.h>` | MSVC 上关键字宏哨兵不可建立、ext_shim 无 push/pop 恢复路径；只承诺「伞头可编译 + 聚合导出可用 + 无运行差异」 | 见 §7 FD-CXX14-02 与 `C4005 ATOMIC_*` 基线已知告警；签名级探针锁「伞头在 MSVC 可编译 + 聚合导出可用」 | `api_conformance_test.cpp` 的 MsvcPlatformBoundary 用例 + `umbrella_macro_sentinel_test.cpp` / `umbrella_macro_host_preserve_test.cpp` 的 `_MSC_VER` 分支 | `[x]` |
 
 ## 2. 契约矩阵（本模块专属验收面）
 
@@ -86,6 +86,28 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | 5 | GNU 专有 `__gnu_cxx::new_allocator` 不导出 | `neg_gnu_namespace_not_exported.cpp` | `is not a member|no member named|has not been declared|no type named` | 编译失败 |
 | 6 | 模块聚合头不越界聚合其它模块 | `neg_module_head_cross_export.cpp` | `no member named|is not a member|has not been declared|does not name a type` | 编译失败 |
 
+
+### 4.1 v8.3 签名级接口探针（接口级防逃逸）
+
+- 文件：`tests/unit/cxx14/api_conformance_test.cpp`（279 行 / 14 TEST / 14 条标记），
+  锁定 §1 的 **14/14** 条 A/B 行。本 TU **只包含伞头**（不逐个 include 模块聚合头），
+  因此伞头遗漏任何模块导出都会在此编译失败；锁定 17 模块代表名、版本宏/函数、
+  重复包含幂等、公开面纯净、无 GCC 内部名 alias、跨模块不越界、多 TU 类型身份。
+- 门禁：
+  ```text
+  $ python3 tools/conformance_guard.py --repo . --module cxx14 --gate
+    cxx14          契约行= 17  探针标记= 14  探针文件=1
+  PASS
+  ```
+- 运行证据：`_b`/`_cov` 均 `[  PASSED  ] 14 tests.`。
+- **新发现缺陷（文档级，已修，2 条）**：
+  1. #15（F8 ext_shim 防护，D）要求可解析负向文件，但该诊断发生在**预处理期**
+     （负向运行器把预处理失败判 MISCONFIG），且黑盒测试禁止 include detail →
+     重分类为 **B**，探针锁「伞头正常路径可编译」，外部证据保留 r5_f8_guard/r5_f8_ok。
+  2. #17（MSVC 平台边界，D）跨平台无法产出同一条负向用例 → 重分类为 **B**
+     （GNU/Clang 为 A），探针锁「MSVC 可编译 + 聚合导出可用」，哨兵分支仍由
+     umbrella_macro_sentinel/host_preserve 的 `_MSC_VER` 分支承担。
+
 ## 5. 覆盖率口径（本模块不进分母，属 test-spec §5 明文排除）
 
 - `CMakeLists.txt` 的 `UMBRELLA_EXCLUDED = {"cxx14.hpp", "version.hpp"}`：伞头与版本头
@@ -98,6 +120,24 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 - 若后续需要把伞头纳入真空 100% 门禁，属基建 owner（task-95）口径变更：需在
   `coverage_report.py` 的模块清单加入 `cxx14` 并识别 `module-zero-executable-lines` 指令
   （本契约不预建无效例外文件，避免与工具口径冲突）。
+
+
+### 5.1 v8.3 签名变异红绿证据（探针有效性）
+
+从 `include/cxx14/cxx14.hpp` 临时删除 `#include <cxx14/bitset/bitset.hpp>`：
+
+```text
+$ g++ -std=c++98 -I include -I tests -isystem third_party/googletest/include \
+      -fsyntax-only tests/unit/cxx14/api_conformance_test.cpp
+tests/unit/cxx14/api_conformance_test.cpp:35:16: error:
+  ‘bitset’ in namespace ‘cxx14’ does not name a template type
+   35 | typedef cxx14::bitset<8> Bs8;
+→ 红（rc=1）
+$ git checkout -- include/cxx14/cxx14.hpp && g++ ... → 绿（rc=0）
+```
+
+日志：`_review/gen/red-green-cxx14.log`。该红绿证明「只含伞头」的探针确实能抓住
+聚合导出遗漏（而不是被探针自身的逐头 include 掩盖）。
 
 ## 6. 六机矩阵（本模块实测）
 

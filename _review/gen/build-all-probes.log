@@ -1,0 +1,22 @@
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_api_conformance_test.dir/unit/bitset/api_conformance_test.cpp.o
+Linking CXX executable cxx14_test_unit_bitset_api_conformance_test
+Built target cxx14_test_unit_bitset_api_conformance_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Building CXX object tests/CMakeFiles/cxx14_test_unit_move_api_conformance_test.dir/unit/move/api_conformance_test.cpp.o
+Linking CXX executable cxx14_test_unit_move_api_conformance_test
+Built target cxx14_test_unit_move_api_conformance_test
+[  0%] Built target cxx14_smart_ptr
+[  0%] Built target cxx14_gtest
+[  0%] Built target cxx14_gtest_main
+[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_utility_api_conformance_test.dir/unit/utility/api_conformance_test.cpp.o
+[100%] Linking CXX executable cxx14_test_unit_utility_api_conformance_test
+[100%] Built target cxx14_test_unit_utility_api_conformance_test
+Built target cxx14_smart_ptr
+Built target cxx14_gtest
+Built target cxx14_gtest_main
+Built target cxx14_test_unit_cxx14_api_conformance_test

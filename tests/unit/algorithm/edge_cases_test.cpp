@@ -434,6 +434,45 @@ TEST(AlgorithmEdge, SortAdversarialDepthFallback)
 	}
 }
 
+bool probe_less_int(int a, int b) { return a < b; }
+
+/* 直接以 depth_limit=0 驱动 __introselect 的堆选择兜底（algorithm.hpp
+ * 1754-1757）：公开入口 nth_element 传入 2*__lg(n) 深度，纯公共随机输入
+ * 难以在可接受规模内稳定耗尽深度；本用例按与 nth_element 相同的内部契约
+ * 入口（算法实现在公开聚合头内）确定性覆盖兜底体，并断言选择语义：
+ * 兜底后 *nth 为第 nth-smallest，左半区元素全部 ≤ 右半区。 */
+TEST(AlgorithmEdge, IntroselectDepthZeroHeapSelectFallback)
+{
+	int a[9] = {9, 1, 8, 2, 7, 3, 6, 4, 5};
+	cxx14::__introselect(a, a + 4, a + 9, 0, probe_less_int);
+	EXPECT_EQ(5, a[4]);
+	for (int i = 0; i < 4; ++i)
+		for (int j = 5; j < 9; ++j)
+			EXPECT_TRUE(a[i] <= a[j]) << "i=" << i << " j=" << j;
+}
+
+/* ------------------------------------------------------------------------- */
+/* nth_element 的 __introselect 深度上限回退（__heap_select）可达性补测      */
+/* ------------------------------------------------------------------------- */
+/* 构造：严格降序 + nth 指向 last-1（求最大值）。median-of-3 对降序取
+ * first/last 中的最小者作 pivot，划分后 nth 始终落在大小为 n-1 的右半区，
+ * 每次循环只缩小 1 个元素 → 深度上限 2*floor(log2(n)) 必被耗尽，触发
+ * __introselect 的堆选择兜底分支（algorithm.hpp:1754-1757 原 0 次执行）。
+ * 断言：nth 位置为最大值、左侧全部不大于它（选择语义）。 */
+TEST(AlgorithmEdge, NthElementDepthFallbackDescendingExtremum)
+{
+	static int a[4096];
+	for (int n = 256; n <= 4096; n *= 2)
+	{
+		for (int i = 0; i < n; ++i)
+			a[i] = n - i;
+		cxx14::nth_element(a, a + n - 1, a + n);
+		EXPECT_EQ(n, a[n - 1]) << "n=" << n;
+		for (int i = 0; i + 1 < n; ++i)
+			EXPECT_TRUE(a[i] <= a[n - 1]) << "n=" << n;
+	}
+}
+
 /* ------------------------------------------------------------------------- */
 /* 查找族边界组合（forward/bidi/random 三路径 + 谓词真/假图案）              */
 /* ------------------------------------------------------------------------- */

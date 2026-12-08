@@ -1,0 +1,42 @@
+== 公开接口覆盖率（platform=linux, backend=lcov）
+   build: /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/fix-gates-probe/_cov
+   口径：include/cxx14/<模块>/**（排除 detail/ 与伞头；gcov 只统计本平台编译过的行/分支；异常边/文档化不可达已剔除）
+
+  模块              line%      lines    branch%   branches
+  ------------------------------------------------------
+  move            98.9%    175/177      79.1%      68/86
+
+== 未覆盖清单 ==
+
+-- move：line 98.87% < 100%（175/177）
+  cxx14/move/move.hpp:730                                      [line] }
+  cxx14/move/move.hpp:1169                                     [line] }
+  cxx14/move/move.hpp:403                                      [branch 0/0] { ::new (static_cast<void*>(__dst)) T(__src); }
+  cxx14/move/move.hpp:403                                      [branch 1/2] { ::new (static_cast<void*>(__dst)) T(__src); }
+  cxx14/move/move.hpp:403                                      [branch 1/5] { ::new (static_cast<void*>(__dst)) T(__src); }
+  cxx14/move/move.hpp:411                                      [branch 0/2] { ::new (static_cast<void*>(__dst)) T(tag<T>(__src)); }
+  cxx14/move/move.hpp:411                                      [branch 0/5] { ::new (static_cast<void*>(__dst)) T(tag<T>(__src)); }
+  cxx14/move/move.hpp:419                                      [branch 0/0] static T* apply(T& __src) { return new T(__src); }
+  cxx14/move/move.hpp:426                                      [branch 0/2] static T* apply(T& __src) { return new T(tag<T>(__src)); }
+  cxx14/move/move.hpp:426                                      [branch 0/4] static T* apply(T& __src) { return new T(tag<T>(__src)); }
+  cxx14/move/move.hpp:426                                      [branch 0/5] static T* apply(T& __src) { return new T(tag<T>(__src)); }
+  cxx14/move/move.hpp:551                                      [branch 0/1] delete __p;
+  cxx14/move/move.hpp:557                                      [branch 0/1] delete __p;
+  cxx14/move/move.hpp:675                                      [branch 0/1] delete __p;
+  cxx14/move/move.hpp:730                                      [branch 0/0] }
+  cxx14/move/move.hpp:730                                      [branch 0/1] }
+  cxx14/move/move.hpp:736                                      [branch 0/6] return rvalue<T>(new T(v));
+  cxx14/move/move.hpp:736                                      [branch 0/9] return rvalue<T>(new T(v));
+  cxx14/move/move.hpp:736                                      [branch 1/4] return rvalue<T>(new T(v));
+  cxx14/move/move.hpp:736                                      [branch 1/6] return rvalue<T>(new T(v));
+  cxx14/move/move.hpp:736                                      [branch 1/7] return rvalue<T>(new T(v));
+  cxx14/move/move.hpp:737                                      [branch 0/0] }
+  cxx14/move/move.hpp:997                                      [branch 1/0] T tmp(cxx14::move(a));
+  cxx14/move/move.hpp:998                                      [branch 1/0] a = cxx14::move(b);
+  cxx14/move/move.hpp:999                                      [branch 1/0] b = cxx14::move(tmp);
+  cxx14/move/move.hpp:1000                                     [branch 0/0] }
+  cxx14/move/move.hpp:1169                                     [branch 0/0] }
+  cxx14/move/move.hpp:1169                                     [branch 0/1] }
+  cxx14/move/move.hpp:1266                                     [branch 0/0] }
+
+覆盖率门禁 FAIL：1 个模块未达 100%（move(line 98.87% < 100%（175/177）)）
