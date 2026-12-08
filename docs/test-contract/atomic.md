@@ -240,14 +240,67 @@ python3 tools/coverage_report.py --build-dir _cov --module atomic         --exce
 ```
 
 **行号漂移与缺口登记**：当前 `atomic.hpp` 比基线 `577216a` 增长约 26 行，旧例外行号整体漂移
-（-2/-1/+3 分段）；本任务实测当前未覆盖清单仅 27 条 gcov「签名行/内联克隆分支臂」伪影，
-逐条当前行号与理由登记在 `_review/atomic-coverage-gaps.md`（供 lead 统一迁移锚点；
-未改 `atomic.coverage-exceptions`）。原始未迁移口径：line 428/444、branch 126/127，
-迁移后 418/418、127/127 门禁 PASS。
+（-2/-1/+3 分段）；本任务实测未覆盖清单仅 gcov「签名行/内联克隆分支臂」伪影，逐条当前行号与
+理由登记在 `_review/atomic-coverage-gaps.md`。lead 已在 `12ba7b8` 把 27 条例外迁移到源码行锚点
+（迁移后例外文件不再包含 spinlock 平台行）。迁移后基线门禁为 line 419/420、branch 27/28，
+残余恰为 spinlock 自旋等待行 347/348 与分支臂 0/0（见 §4.3，task-74 收口后 420/420、28/28）。
+
+当前权威复核命令（lead 全量覆盖率构建，数据现成、无需重建）：
+
+```bash
+python3 tools/coverage_report.py --info _covfull/coverage.info --module atomic --gate --max-items 0
+# → atomic 100.0% 420/420  100.0% 28/28
+#   覆盖率门禁 PASS：1 个模块 line/branch 均 100%
+```
 
 **签名级先红后绿**：把整型基类 `fetch_add` 改名为 `fetch_add_x` 后，探针 TU 编译失败
 （A5/A21/A22 成员与自由函数签名均锁定），还原后编译恢复通过；证据见
 `_review/redgreen-atomic-signature.log` 与 `_review/atomic-probes.md`。
+
+### 4.3 spinlock 自旋等待残余（347/348 + 分支臂 0/0）判定与收口（task-74）
+
+**判定**：`atomic.hpp:347/348` 是 `spinlock::lock()` 的 `#else`（`__sync_*`）分支：
+
+```text
+#if CXX14_ATOMIC_USE_BUILTINS
+    while (CXX14_ATOMIC_RAW_TEST_AND_SET(&_M_lock, __ATOMIC_ACQUIRE))   // 341
+        CXX14_DETAIL_CPU_RELAX();                                       // 342
+#elif CXX14_ATOMIC_USE_MSVC
+    ...
+#else
+    while (CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(&_M_lock, 1))        // 347
+        CXX14_DETAIL_CPU_RELAX();                                       // 348
+#endif
+```
+
+- 该分支**只在构建方显式覆盖能力宏**（`CXX14_HAS_ATOMIC_BUILTINS=0`、`CXX14_HAS_SYNC_BUILTINS=1`，
+  即无 `__atomic_*` 的旧编译器路径，如 centos6 g++4.4/clang3.4）时参与编译；
+  默认 gcc/clang（有 builtins）编译的是 341/342。
+- 347 的 while **体**（348）只在「锁已被另一线程占用」时执行：单线程 `lock/try_lock`
+  只让条件判断一次（旧 `atomic_raw_sync_fallback_test` 对 347 有 3 次条件执行、348 为 0）。
+  因此这是**真实争用可达**分支，不是结构性不可达，必须补争用测试而不是登记例外。
+
+**收口**：新增 `tests/unit/atomic/atomic_spinlock_contention_test.cpp`（POSIX/`__sync_*` 平台门控，
+与 `atomic_raw_sync_fallback_test` 同口径；MSVC 整 TU 为空且 CMake 按同名 `#define` 跳过注册）：
+
+1. `SpinWaitTailExecutesUnderContention`：pthread 互斥量+条件变量做**无数据竞争的确定性握手**
+   —— holder 线程先 `lock()` 并发布 `held`；main 等到 `held` 后发布 `main_locking` 再调用
+   `lock()`（此刻 holder 仍持锁）；holder 观察到标志后忙等宽窗口（2,000,000 次循环）才 `unlock()`。
+   main 因此**必然**至少自旋一次 → 348 与 347 的「继续自旋」臂执行。
+2. `ContendedCounterMutualExclusion`：4 线程 × 20,000 次 `lock/unlock` 共享计数，
+   断言 `counter == 80,000`（互斥正确性 + 自旋尾部多次执行）。
+
+**证据**（`_covfull/coverage.info`，任务前 → 任务后）：
+
+| 位置 | 前 | 后 |
+|---|---|---|
+| `DA:347`（while 条件） | 3 | **445,710** |
+| `DA:348`（CPU_RELAX 自旋体） | 0 | **365,705** |
+| `BRDA:347,0,0`（继续自旋臂） | 0 | **365,705** |
+| gate | line 419/420、branch 27/28 FAIL | **line 420/420、branch 28/28 PASS** |
+
+> 未改 `include/`：该残余是覆盖率采集对「真争用分支」的覆盖缺口，测试侧可确定性构造；
+> 也无需平台例外登记（137/348 均真实执行）。
 
 ## 5. 先红后绿（mutation）证据
 

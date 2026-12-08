@@ -61,3 +61,9 @@ _dbgchk/
 _cov/
 _cov_*/
 _review/
+_covfull/
+_fullbuild/
+_clangbuild/
+_cov_cf/
+_cov_container/
+_cov_sp/

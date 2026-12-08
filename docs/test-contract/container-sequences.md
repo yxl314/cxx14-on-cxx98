@@ -332,6 +332,36 @@ vector.hpp:3973 {0:T,1:F}→[1]       vector.hpp:4021 {0,2..6:T,1:F}→[1]
   `_review/container-coverage-gaps.md`（机器可解析 `[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2，
   每条含 `头文件:行号 + 当前源码 + 分类 + 理由`）。lead 迁移锚点后预计 line 100%。
 
+
+### 4.3 task-70 决策点分支收口（v1.5 分支口径实测）
+
+- 新增 `tests/unit/container/coverage_gap_fill_test.cpp`（22 个 TEST，公开接口真实调用，
+  无 include/ 改动、无条件编译）：定向覆盖 deque/list/forward_list 决策点，
+  以及同模块被内联实例化带出的 map/unordered/vector 决策点：
+  - deque：空/零填充 initialize、单参 allocator 构造、tag+alloc 移动（含源 map 空形态）、
+    迭代器同节点/跨节点比较、emplace 的 begin/end/middle（0/1/2 元）、erase 首/中/尾/
+    整区间/前端/后端/空区间、resize 增长/收缩/等长、istream 输入迭代器区间构造、tag 插入。
+  - list：空源 tag 移动构造、move-only 与 POCMA true/false 有状态 allocator 移动赋值、
+    assign 短/长/等长、merge 比较两臂、自 merge、空/非空与双方空 swap、splice 空区间/
+    自 splice（pos==i 与 pos==j）、整表 splice。
+  - forward_list：splice_after 的 pos==i / pos==j no-op、空区间/整表 splice 循环两臂。
+  - map/unordered：move-only 键 operator[](tag) 的 end/key_comp 三条值臂、unordered_map
+    与 unordered_multimap 比较的缺失键/映射值/计数/多重值各臂。
+  - vector/vector<bool>：resize 增长/收缩/等长、末尾 insert 快/慢路径、fill n==0、
+    空区间 erase、tag insert 末尾/非末尾、TinyAlloc 的 max_size 上界/正常值臂、
+    vector<bool> max_size 两臂与位迭代器同字/跨字比较、bit allocator 相等/不等 tag 赋值。
+- 实测（`_cov_container`，Debug + `-DCXX14_ENABLE_COVERAGE=ON`，gcc 15.2，v1.5 决策点口径）：
+  - `cmake -S . -B _cov_container -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF`
+  - 构建全部 container 测试目标，`ctest -L cxx14_module_container` → **53/53 PASS**
+    （含新增 TU；`python3 tools/test_purity.py --repo .` PASS）。
+  - `python3 tools/coverage_report.py --repo . --build-dir _cov_container --module container --gate --max-items 0`
+    → line **5757/5757 = 100.0%**，branch **1055/1080 = 97.7%**；残余 **39 行 / 59 臂**
+    逐行登记于 `_review/container-task70-gaps.md`（分类 `[C]` 37 行 / `[UB]` 2 行；
+    其中 [C] 为决策点语句内调用点 EH 落板臂、for 增量/&& 记账臂、结构性不可达
+    （deque map 恒非空、_M_default_append(0)、shrink helper 重复防御、map 压缩分支数学不可达）；
+    [UB] 为 forward_list splice_after before_first==end() 与 list::swap 有状态 allocator 不等前置条件违反）。
+- 旧锚点例外文件未改（由 lead 统一迁移）；迁移后按同一命令复核。
+
 ## 5. 先红后绿（mutation）证据
 
 命令模板（在 Debug 构建上，先全绿基线，再注入、重跑、强制还原）：

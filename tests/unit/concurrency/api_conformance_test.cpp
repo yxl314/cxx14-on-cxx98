@@ -171,6 +171,12 @@ int task7(int a, int b, int c, int d, int e, int f, int g)
   return a + b + c + d + e + f + g + 7;
 }
 
+/* 用于消除 -Wunused-function：4/5/6 元任务函数在下方异步/打包任务用例中
+   作为「多参数可调用体」真实调用（签名级探针之外的行为面）。 */
+int task4_use() { return task4(1, 2, 3, 4); }
+int task5_use() { return task5(1, 2, 3, 4, 5); }
+int task6_use() { return task6(1, 2, 3, 4, 5, 6); }
+
 /* 线程退出通知探针（notify_all_at_thread_exit）。 */
 struct NotifyAtExit
 {
@@ -217,6 +223,9 @@ typedef cxx14::thread::id ThreadId;
 // #1 thread：0~7 元构造、tag 移动、swap/join/detach/joinable/get_id/native_handle/hardware_concurrency
 TEST(ApiConformanceConcurrency, R1_Thread)
 {
+  EXPECT_EQ(17, task4_use());
+  EXPECT_EQ(22, task5_use());
+  EXPECT_EQ(28, task6_use());
   // CONFORMANCE-ROW: concurrency:1
   CXX14_CONFORMANCE_TYPE(cxx14::thread);
   CXX14_CONFORMANCE_TYPE(ThreadId);

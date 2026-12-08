@@ -189,6 +189,8 @@ python3 tools/coverage_report.py --build-dir _cov --module functional --gate
 gcov 分母内**——即探针使「隐藏未测面」显式化。未覆盖项逐行登记于
 `_review/functional-coverage-gaps.md`（机器可解析格式），无「可达未覆盖」行。
 
+**v8.3 决策点收口（task-71，2026-12-08）**：新增 `tests/unit/functional/invoke_throw_unwind_test.cpp`（2 TEST：0 元可调用体/成员函数异常穿透 invoke）。验证命令同上（`_cov_cf`）→ `python3 tools/coverage_report.py --repo . --build-dir _cov_cf --module functional --gate --max-items 0`：line **1468/1469 = 99.93%**、branch **247/247 = 100%**。残余唯一行 `cxx14/functional/invoke.hpp:259` 为 gcov 行映射结构性伪缺口（函数收尾 `}` 无 EH landing-pad，异常穿透测试亦不产生计数），分类 `[EH]` 见 `_review/resid-functional-classification.md`，待 lead 统一登记后 gate 100%。
+
 ## 5. 先红后绿（mutation）证据（8 条，全部 KILLED；命令模板见 `_TEMPLATE.md` §5）
 
 | # | 契约行 | 注入位置（头文件:行） | 注入内容（kind/old→new） | 结果 | 证据（被抓的断言） |

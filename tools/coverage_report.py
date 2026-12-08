@@ -492,7 +492,7 @@ def summarize(per_module, repo, platform, exceptions=None):
         files = per_module.get(mod, {})
         line_cov = line_tot = br_cov = br_tot = 0
         raw_br_cov = raw_br_tot = 0
-        line_exc = br_exc = 0
+        line_exc = br_exc = eh_bookkeep = 0
         file_rows = []
         nodata = []
         for rel in headers:
@@ -530,9 +530,14 @@ def summarize(per_module, repo, platform, exceptions=None):
                 except (TypeError, ValueError):
                     return (1, str(a))
 
+            src_lines = read_source(repo, rel)
             per_line_blocks = {}
             for k, t in cov["branches"].items():
                 if k in exc_keys:
+                    continue
+                if not is_decision_point(src_lines, k[0]):
+                    # 普通语句上的编译器 EH 记账边（调用点 landing pad）：不进分母
+                    eh_bookkeep += 1
                     continue
                 ln, blk, arm = k
                 per_line_blocks.setdefault(ln, {}).setdefault(blk, {})[arm] = t
@@ -569,6 +574,7 @@ def summarize(per_module, repo, platform, exceptions=None):
             "disk_headers": len(headers), "data_headers": len(headers) - len(nodata),
             "excepted_lines": line_exc, "excepted_branches": br_exc,
             "raw_branch_covered": raw_br_cov, "raw_branch_total": raw_br_tot,
+            "eh_bookkeeping_branches": eh_bookkeep,
         }
     return out
 
@@ -598,6 +604,64 @@ def snippet(lines, lineno):
     return text
 
 
+# ---------------------------------------------------------------------------
+# 分支口径：只统计「控制流决策点」上的分支（v1.5）
+# ---------------------------------------------------------------------------
+# 背景：gcov 在含调用/构造/析构的普通语句（`new T(...)`、`f(...)`、赋值右侧
+# 调用等）上也会生成分支臂：正常落板臂 + 异常落板（landing pad）臂。异常臂在
+# -O0 下永远 taken=0（除非真的抛异常），而 `geninfo --filter exception` 只剔除
+# gcov 标记 `throw:true` 的臂——调用点 EH 臂不带该标记，于是残留在分支分母里，
+# 造成「行为测试全绿但分支覆盖率永远 <100%」。这不是测试缺口（只有
+# std::bad_alloc 之类异常才可达），因此口径明确为：
+#   分支分母 = 控制流决策点（if/for/while/switch/case/catch/?:/&&/||）上的臂；
+#   普通语句上的分支臂 = 编译器 EH 记账，不计入分母，数量在报表/JSON 单列。
+# 该口径同时适用于 lcov 与 gcov 两个后端（两者都从同一份 gcov 计数而来）。
+_DECISION_RE = re.compile(
+    r"\b(if|for|while|switch|catch)\s*\("
+    r"|\bcase\b|\bdefault\s*:"
+    r"|(?<!\?)\?[^:;]*:(?!:)|&&|\|\|")
+
+_STMT_TEXT_CACHE = {}
+
+
+def _statement_text(lines, lineno):
+    """把 lineno 所在语句拼成一行：向前回溯到上一条 `;`/`{`/`}`，向后到语句终止。"""
+    key = (id(lines), lineno)
+    cached = _STMT_TEXT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    start = lineno - 1
+    i = start
+    while i > 0:
+        prev = lines[i - 1].strip()
+        if prev.endswith((";", "{", "}")):
+            break
+        i -= 1
+        start = i
+    parts = []
+    j = max(start, lineno - 1)
+    while j < len(lines):
+        line = lines[j].strip()
+        parts.append(line)
+        if line.endswith((";", "{", "}")):
+            break
+        j += 1
+    text = " ".join(parts)
+    _STMT_TEXT_CACHE[key] = text
+    return text
+
+
+def is_decision_point(lines, lineno):
+    """该行所在语句是否为控制流决策点（决定其分支臂是否计入分母）。"""
+    if lines is None or lineno < 1 or lineno > len(lines):
+        return False
+    text = _statement_text(lines, lineno).lstrip()
+    if text.startswith("#"):
+        return False
+    code = text.split("//")[0]
+    return bool(_DECISION_RE.search(code))
+
+
 def uncovered_items(per_module, summary, repo, module, max_items, exceptions=None):
     """返回 [(file:line, kind, snippet)]；kind=line/uncovered-branch。"""
     items = []
@@ -621,7 +685,8 @@ def uncovered_items(per_module, summary, repo, module, max_items, exceptions=Non
                 items.append(("%s:%d" % (rel, lineno), "line",
                               snippet(lines, lineno)))
         for (lineno, block, branch), taken in sorted(cov["branches"].items()):
-            if taken <= 0 and not is_excepted(exceptions, rel, lineno):
+            if taken <= 0 and not is_excepted(exceptions, rel, lineno) and \
+                    is_decision_point(lines, lineno):
                 items.append(("%s:%d" % (rel, lineno),
                               "branch %s/%s" % (block, branch),
                               snippet(lines, lineno)))
@@ -656,7 +721,8 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
                 out.append({"file": rel, "line": lineno, "kind": "line",
                             "snippet": snippet(lines, lineno)})
         for (lineno, block, branch), taken in sorted(cov["branches"].items()):
-            if taken <= 0 and not is_excepted(exceptions, rel, lineno):
+            if taken <= 0 and not is_excepted(exceptions, rel, lineno) and \
+                    is_decision_point(lines, lineno):
                 out.append({"file": rel, "line": lineno,
                             "kind": "branch %s/%s" % (block, branch),
                             "snippet": snippet(lines, lineno)})
@@ -818,6 +884,7 @@ def main():
                 "excepted_branches": s["excepted_branches"],
                 "raw_branch_covered": s["raw_branch_covered"],
                 "raw_branch_total": s["raw_branch_total"],
+                "eh_bookkeeping_branches": s["eh_bookkeeping_branches"],
                 "files": s["files"],
                 "uncovered": uncovered_structured(per_module, summary, repo,
                                                   mod, exceptions),

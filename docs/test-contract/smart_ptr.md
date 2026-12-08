@@ -241,6 +241,42 @@ gcov cleanup landing-pad；`unique_ptr.hpp:742/1063` 为 `_M_bool_dummy` 防御�
 `unique_ptr.hpp` 241/243（2 行 `_M_bool_dummy` 未登记）、
 `shared_ptr_atomic.hpp` 82/82 = 100%。
 
+### §4.2 task-72 决策点/收尾行覆盖率收口（2026-12-08）
+
+输入：`_review/resid-smart_ptr.txt`（13 行 line 残差 + 聚合头无数据）。命令
+（本机主仓，仅构建模块目标；`smart_ptr` 为 header-only 模块，库本体为
+`src/libs.cpp` 版本常量 TU，模板实例化随测试 TU 采集）：
+
+```bash
+cmake -S . -B _cov_sp -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON \
+      -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake --build _cov_sp -j4 --target <cxx14_test_unit_smart_ptr_* 全部目标>
+ctest --test-dir _cov_sp -L cxx14_module_smart_ptr        # 25/25 PASS
+python3 tools/coverage_report.py --build-dir _cov_sp --module smart_ptr --gate
+```
+
+实测（lcov 2.0，gcc15 -O0 --coverage，linux；例外文件 54 条未改动）：
+
+| 口径 | line | branch | 备注 |
+|---|---|---|---|
+| 收口前 | 979/992 = **98.69%** | 80/80 = 100% | 13 行残差（298/299、1407、2096~2186） |
+| 收口后 | **992/992 = 100.00%** | **80/80 = 100.00%** | `--gate` **PASS**，无残余 line 缺口 |
+
+13 行逐条处置（新增 `tests/unit/smart_ptr/smart_ptr_coverage_closure_test.cpp`，
+6 TEST / 全部 PASS / 0 warning；**未改 include/、未改例外文件**）：
+
+| 行 | 原状态 | 处置 |
+|---|---|---|
+| `shared_ptr_base.hpp:298-299` | `_Sp_counted_base::_M_destroy(){delete this;}` 默认体（全部公开控制块均覆写） | 测试内部子类不覆写 `_M_destroy`，经基类指针虚派发执行默认体（语义：自删除），锁定防御性默认实现 |
+| `shared_ptr_base.hpp:1407` | `_M_bool_dummy`（C++98 安全布尔桩，公开 typedef/成员指针目标） | 经 `__shared_ptr::_UnspecifiedBoolType_` 成员指针调用空桩函数体 + 空/非空转换断言（B 类边界） |
+| `shared_ptr_base.hpp:2096,2104,2113,2123,2133,2147,2156,2165,2175,2186` | `__allocate_shared`/`__make_shared` 0~4 元重载的 `}`（gcov 记为返回临时量的 EH cleanup landing pad，正常返回不执行、lcov exception 过滤后 DA=0） | 以「构造必抛类型 + 内部自由函数入口」驱动异常展开穿过各档（0~4 元 × `_S_single/_S_mutex/_S_atomic` 抽样），使清理 landing pad 真实执行；这些是**可达 EH 路径**，不是 [C] 例外 |
+| `smart_ptr.hpp`（聚合头） | 无覆盖率数据 | 聚合头仅 include/注释、0 独占可执行行；新增测试直接包含聚合头做自足性冒烟，但 gcov 无 DA 行 → 按既有 §4 口径不计分母（4/5 实体头有数据），非缺口 |
+
+结论：task-72 后 smart_ptr 模块 line/branch 均 100%、`--gate` PASS；无新增残余项。
+本轮未修改 `smart_ptr.coverage-exceptions`（54 条为 task-67 既有基线，未动）。
+
+---
+
 ## §5 变异（先红后绿）证据（[test-spec §5.4]）
 
 机制：`tools/test_mutation_smoke.py`（基线全绿 → 注入语义改动 → 期望模块测试 FAIL →

@@ -213,6 +213,11 @@ branch 100% 在 GCC + gcov 下有**三类结构性不可达**，它们不是"测
 | **cleanup landing-pad 分支** | GCC `-O0 --coverage` 对「返回非平凡对象」的函数自动生成；只有返回对象拷贝抛异常才走 | `std::string f(){ return std::string(...); }` 在返回行的 2 个恒 0 分支 |
 | **防御性不可达代码** | `CXX14_BUILTIN_ABORT()` / `terminate()` 收尾（前置逻辑必抛） | `rethrow_exception` 末尾 abort、`throw_with_nested` 末尾 terminate |
 
+> **v1.5 起**：上表「cleanup landing-pad」中落在**普通语句**（调用/`new`/赋值右侧/
+> 返回非平凡对象）上的分支臂，由 §5.1.2 的「决策点分支」口径自动剔除、不再需要
+> 逐行登记；落在**控制流决策点**上的臂与所有**行**（cleanup 行/平台宽度行/UB
+> 防御行）仍按本节登记带 `sha=` 源码行锚点的例外。
+
 **工具已内建处理（v1.1 起）**：
 - `coverage_report.py` 的 lcov 后端自动加 `--filter exception`；解析 BRDA 时
   再兜底跳过 `e*` block/branch；gcov 后端跳过 `throw: true` 分支。
@@ -257,8 +262,61 @@ branch 100% 在 GCC + gcov 下有**三类结构性不可达**，它们不是"测
 - gcov 后端**只作 line 口径交叉验证与参考**（两后端 line 数字实测完全一致，line 口径稳健）
 - branch gate 一律用 lcov + `.coverage-exceptions` 登记
 - 若某模块在 gcov 下 branch 明显低于 lcov，先怀疑模板实例重复计数，不要据此补测试
-- 待办（`task-95` 基建维护）：① lcov call-site EH edge 兜底剔除；② gcov 后端分支
-  按 `(line, block)` 合并粒度修正，避免模板实例重复计数
+- **已交付（v1.5，2026-12-08）**：lcov call-site EH edge 兜底剔除 → 统一由
+  「分支分母 = 控制流决策点」口径实现（见 §5.1.2），lcov 与 gcov 后端共用同一判定；
+- 待办（`task-95` 基建维护）：gcov 后端分支按 `(line, block)` 合并粒度修正，
+  避免模板实例重复计数（不影响 branch 主口径，主口径用 lcov）
+
+### 5.1.2 分支分母 = 控制流决策点（v1.5，2026-12-08）
+
+**口径**：`branch` 门禁的分母只统计**控制流决策点**上的分支臂——`if` / `for` /
+`while` / `switch` / `case` / `default:` / `catch` / 三目 `?:` / `&&` / `||`。
+普通语句（函数调用、`new`/构造/析构、赋值右侧、返回非平凡对象等）上的分支臂是
+**编译器 EH 记账边（landing pad）**，不属于「代码里有几个分支方向」的语义，
+**不计入分母**；工具把它们单独计数，JSON 输出 `eh_bookkeeping_branches`（text
+报表仍打印原始臂/例外条数，便于与历史数字对账）。
+
+**为什么 `lcov --filter exception` 不够**：`geninfo --filter exception` 只剔除
+gcov 标记 `throw: true` 的异常边（`BRDA:...,e0,...`）。**调用点 EH 落板臂不带该
+标记**（gcov 把它当普通分支），因此 `--filter exception` 之后仍残留在分母里；
+而 `-O0 --coverage` 下这些臂的 `taken` 恒为 0（只有 `std::bad_alloc` 之类异常
+才可达），导致「行为测试全绿、分支覆盖率却永远 < 100%」。这不是测试缺口，无法
+用测试补到，只能按语句类型剔除。
+
+**可审计性论证**（为什么这不是「放宽门禁」）：
+
+1. **规则可复算**：判定函数是 `tools/coverage_report.py` 的
+   `is_decision_point(lines, lineno)`——把该行所在**语句**拼成一行（回溯到上一条
+   `;`/`{`/`}`，向后到语句终止），去掉 `//` 注释后匹配上述决策点词法；任何评审者
+   可用 `--format json` 的 `eh_bookkeeping_branches` 逐模块复算。
+2. **只动分支、不动行**：line 覆盖率仍要求 100%；行不可达（cleanup 行/平台宽度
+   行/UB 防御行）**仍须**走 §5.1 的带锚点例外登记并逐条校验。
+3. **决策点臂一律计入**：`if/for/while/...` 上的臂一个都不剔除；若该臂不可达
+   （平台专属/UB 防御），**仍须**登记 `.coverage-exceptions` 锚点。
+4. **两后端同源**：lcov 与 gcov 后端都从同一份 gcov 计数解析，决策点判定在聚合层
+   做一次，不会出现后端口径漂移。
+5. **原始分母保留**：JSON 同时输出 `raw_branch_covered/raw_branch_total`
+   （未剔除的原始臂数），任何数字都可还原、可对账。
+6. **不放行真实缺口**：`--no-exceptions` 仍可拿原始未覆盖清单（迁移/审计用）；
+   被剔除的臂在源码里找不到决策点语句，可人工抽查。
+
+**反例（若把普通语句分支计入，分支 100% 数学不可达）**：`-O0 --coverage` 下
+`std::string f() { return std::string(); }` 的调用点 EH 臂恒 `taken=0`，只有
+`std::bad_alloc` 才可达，任何测试都无法取到。实测（v8.3 全量 `_covfull`）：
+`bitset` 原始臂 180、例外锚点 23、`eh_bookkeeping_branches=40`，gate 分母
+180−23−40=117，报 `branch 117/117 = 100%`；若把这 40 条 EH 记账边计入，bitset
+分支永远停在 ~65%，与「双 100%」验收目标矛盾。
+
+**与 §5.1 例外登记的关系（两者正交）**：
+
+| 对象 | 处理 |
+|---|---|
+| 决策点上的分支臂（异常/平台专属/UB 防御） | 仍走 `.coverage-exceptions` 锚点（§5.1） |
+| 普通语句上的 EH 记账臂 | 由本口径自动剔除，**不需要也不得**登记锚点 |
+| 行（cleanup 行/平台宽度行/UB 防御行） | 仍走例外锚点（行口径不因本口径放宽） |
+
+**已知近似**：`?:` 用正则近似（跨行复合条件按语句拼接判定）；`&&`/`||` 短路块
+按 §5.3 的并集归并处理。两者只影响「哪些臂计入」，不会把真实决策点的臂排除。
 
 ### 5.2 聚合头模块（0 可执行行）的「真空 100%」口径（v1.2）
 

@@ -173,8 +173,9 @@ TEST(ApiConfAssoc, Row03_Assignment)
   c.insert(cxx14::make_pair(3, 3));
   b = cxx14::move(c);
   EXPECT_EQ(1u, b.size());
-  b = b;                 // 自拷贝赋值
-  b = cxx14::move(b);    // 自 tag 赋值
+  M &bself = b;              // 经引用做自赋值（避免 -Wself-assign-overloaded）
+  b = bself;                 // 自拷贝赋值
+  b = cxx14::move(bself);    // 自 tag 赋值
   EXPECT_EQ(1u, b.size());
 }
 
@@ -429,8 +430,9 @@ TEST(ApiConfAssoc, Row14_UnorderedAssignment)
   c.insert(UM::value_type(3, 3));
   b = cxx14::move(c);
   EXPECT_EQ(1u, b.size());
-  b = b;
-  b = cxx14::move(b);
+  UM &bself = b;
+  b = bself;
+  b = cxx14::move(bself);
   EXPECT_EQ(1u, b.size());
 }
 

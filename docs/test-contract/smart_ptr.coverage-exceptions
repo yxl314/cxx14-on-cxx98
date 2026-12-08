@@ -1,8 +1,8 @@
 # smart_ptr 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：_review/smart_ptr-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
-# 共 54 条。
+# 由 tools/add_coverage_exceptions.py 追加（仅结构性不可达：可达行请补测试）。
+# 共 55 条。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
 cxx14/smart_ptr/shared_ptr.hpp:251 sha=a6fb38fac5f5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
@@ -45,6 +45,9 @@ cxx14/smart_ptr/shared_ptr_atomic.hpp:247 sha=c2b7df6201fd [EH] 分支残臂（�
 cxx14/smart_ptr/shared_ptr_atomic.hpp:267 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/shared_ptr_atomic.hpp:295 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
+## cxx14/smart_ptr/shared_ptr_base.hpp
+cxx14/smart_ptr/shared_ptr_base.hpp:418 sha=02532c49d803 [C] _M_add_ref_lock_nothrow 的 CAS 重试臂：仅并发争用（计数被其他线程改写）时执行；单线程路径与计数归零抛 bad_weak_ptr 路径均有用例覆盖
+
 ## cxx14/smart_ptr/unique_ptr.hpp
 cxx14/smart_ptr/unique_ptr.hpp:490 sha=caa16094e4d5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/unique_ptr.hpp:618 sha=7d11d229aabb [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
@@ -63,4 +66,3 @@ cxx14/smart_ptr/unique_ptr.hpp:1366 sha=c2b7df6201fd [EH] 分支残臂（正常�
 cxx14/smart_ptr/unique_ptr.hpp:1398 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/unique_ptr.hpp:1407 sha=f0ce464b9d06 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 cxx14/smart_ptr/unique_ptr.hpp:1409 sha=c2b7df6201fd [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
-

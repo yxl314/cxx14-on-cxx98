@@ -15,32 +15,32 @@ v8.3.0 契约与测试规模（2026-12-08，接口一致性探针轮）
 | 模块 | 契约文件 | 单元 TU | gtest 用例 | 负向用例 |
 |---|---|---|---|---|
 | algorithm | `algorithm.md` | 20 | 250 | 10 |
-| atomic | `atomic.md` | 17 | 91 | 14 |
+| atomic | `atomic.md` | 18 | 93 | 14 |
 | bitset | `bitset.md` | 9 | 89 | 3 |
 | chrono | `chrono.md` | 14 | 103 | 18 |
-| concurrency | `concurrency.md` | 28 | 307 | 14 |
-| container（两半区） | `container-sequences.md` + `container-associative.md` | 52 | 496 | 18 |
+| concurrency | `concurrency.md` | 29 | 313 | 14 |
+| container（两半区） | `container-sequences.md` + `container-associative.md` | 53 | 518 | 18 |
 | error | `error.md` | 5 | 70 | 12 |
-| functional | `functional.md` | 21 | 181 | 14 |
+| functional | `functional.md` | 22 | 183 | 14 |
 | iterator | `iterator.md` | 12 | 90 | 5 |
 | memory | `memory.md` | 13 | 125 | 13 |
 | move | `move.md` | 12 | 115 | 12 |
-| smart_ptr | `smart_ptr.md` | 24 | 165 | 20 |
+| smart_ptr | `smart_ptr.md` | 25 | 172 | 20 |
 | tuple | `tuple.md` | 13 | 102 | 21 |
 | type_traits | `type_traits.md` | 12 | 167 | 44 |
 | typeindex | `typeindex.md` | 6 | 47 | 4 |
 | utility | `utility.md` | 9 | 85 | 11 |
 | variadic | `variadic.md` | 7 | 64 | 7 |
-| **17 模块合计** | 18 份（container 两半区） | **274** | **2,547** | **240** |
+| **17 模块合计** | 18 份（container 两半区） | **279** | **2,586** | **240** |
 | 伞头 `cxx14` | `cxx14.md` | 32 | 104 | 6 |
-| **全仓合计** | **19 份契约** | **306** | **2,651** | **246** |
+| **全仓合计** | **19 份契约** | **311** | **2,690** | **246** |
 
-> 验收口径（v8.3 起）：`ctest` 全量 **362/362**（306 单元 TU + 11 集成 + 45
+> 验收口径（v8.3 起）：`ctest` 全量 **367/367**（311 单元 TU + 11 集成 + 45
 > infra，`CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **15/15** PASS（新增
 > `conformance_guard`）；**每个 A/B 契约行都有 `CONFORMANCE-ROW` 签名级探针**
 > （973 条契约行、`tools/conformance_guard.py --gate` PASS，规范见
-> `../test-spec.md` §5.6）；覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式），
-> 锚点失效门禁 FAIL。探针使 v8.2.0 的接口级逃逸缺陷（返回类型/模板未实例化/
+> `../test-spec.md` §5.6）；覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式，
+> 17 份共 514 条，锚点失效门禁 FAIL）；分支分母 = 控制流决策点（§5.1.2）。探针使 v8.2.0 的接口级逃逸缺陷（返回类型/模板未实例化/
 > 隐式转换）成为编译期可捕获错误。
 > 各模块狩猎/修复的缺陷与边界证据见 `_hunt/<模块>-findings.md`。
 
@@ -64,7 +64,10 @@ C++98 口径缺陷、负向测试绑定编译器文案。
    （禁止 gcc/clang/msvc/note: 等 token）。
 4. **覆盖率记录**：贴 `coverage_report.py --module <模块> --gate` 的实际结果；
    line/branch 必须 100%（公开接口口径，排除 detail/ 与伞头）；例外登记必须是
-   v8.3 锚点格式（`sha=`），锚点失效即 FAIL。
+   v8.3 锚点格式（`sha=`），锚点失效即 FAIL。branch 口径 = **控制流决策点**
+   （v1.5，`../test-spec.md` §5.1.2）：普通语句上的调用点 EH 落板臂是编译器
+   记账边、不计入分母（JSON 的 `eh_bookkeeping_branches` 单列），**不得**
+   把它当测试缺口补测试，也不得为它登记例外锚点。
 4.1 **签名级探针记录**：§1 每个 A/B 行都在
    `tests/unit/<模块>/api_conformance_test.cpp` 有 `CONFORMANCE-ROW` 标记 +
    `CXX14_CONFORMANCE_*` 宏；`tools/conformance_guard.py --module <模块> --gate`
