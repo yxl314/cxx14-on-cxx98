@@ -9,6 +9,7 @@
 ```text
 tests/
 ├── CMakeLists.txt             唯一的测试描述：gtest 1.8.1 + 279 单元/集成 + 门禁
+├── api_probe/conformance.hpp   签名级接口一致性探针宏（v8.3；CXX14_CONFORMANCE_*）
 ├── unit/<module>/             公开模块单元测试（-std=c++98；一个 *_test.cpp 一个 CTest 用例）
 │   └── oracle/                双标准 oracle 差分资产（<name>_stdref.cpp 用 -std=c++14 编参考侧）
 ├── unit/cxx14/                伞头模块映射目录（cxx14.hpp / version.hpp 的契约测试）
@@ -44,6 +45,20 @@ tests/
 | `cxx14_legacy_corpus` | 旧语料（不计覆盖率分母/契约完成度） |
 | `cxx14_coverage` | 覆盖率门禁（`-DCXX14_ENABLE_COVERAGE=ON`） |
 | `cxx14_win32_emulation` | MSVC 测试专用 POSIX 兼容层用例（不计入公开矩阵） |
+
+## 接口签名级探针（v8.3，门禁 `tools/conformance_guard.py`）
+
+行为测试抓不到「承诺的接口不存在/签名不符/模板未实例化」类缺陷（历史：
+`vector::insert` 返回 void、`bind<void>` 编译失败、`inplace_merge` 双向迭代器
+编译失败都在行为测试 + 100% 行覆盖下逃逸）。因此每个公开模块新增
+`tests/unit/<module>/api_conformance*_test.cpp`：对契约表每个 A/B 行用
+`CXX14_CONFORMANCE_*` 宏做**编译期精确签名锁定 + 真实调用**，
+并用 `// CONFORMANCE-ROW: <契约名>:<行号>` 标记与契约表对账。规范见
+[`../docs/test-spec.md`](../docs/test-spec.md) §5.6。
+
+```bash
+python3 tools/conformance_guard.py --repo . --gate     # 每个 A/B 契约行必须有探针
+```
 
 ## 测试规范（必读）
 

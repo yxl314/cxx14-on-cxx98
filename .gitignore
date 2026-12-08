@@ -56,3 +56,8 @@ _finalbuild/
 # 临时验证构建目录
 _wchk/
 _dbgchk/
+
+# v8.3 签名级探针 / 覆盖率构建与报告产物
+_cov/
+_cov_*/
+_review/
