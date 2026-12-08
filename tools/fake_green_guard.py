@@ -294,7 +294,7 @@ class Guard(object):
         # ---- 3) oracle 参考侧配对 + 真编译 ----
         # 编译器不支持 C++14（如 centos6 gcc 4.4.7）时，oracle 参考侧按平台
         # 能力不构建、不登记；真编译检查显式跳过（不算违规，但打印环境说明）。
-        cxx14_ok = self.cxx14_capable() if self.do_compile else False
+        cxx14_ok = self.cxx14_capable()
         if self.do_compile and not cxx14_ok:
             print("fake_green_guard：环境跳过 oracle 真编译检查（%s 不支持 -std=c++14）"
                   % self.cxx)
@@ -334,7 +334,15 @@ class Guard(object):
         self.check(len(names) > 0, "CTest 登记用例数为 0（全绿是假绿）")
 
         # 期望登记集合（与 CMake 注册算法一致）
+        # 编译器无 C++14 时 oracle 配对测试 TU 按平台能力不构建/不登记（如
+        # centos6 gcc 4.4.7），不能按「被静默丢弃」判红。
+        oracle_test_rels = set()
+        if not cxx14_ok:
+            for _path, _test_cpp in oracle_pairs:
+                oracle_test_rels.add(self.test_sources_for([_test_cpp])[0])
         for rel in self.test_sources_for(pub + integ):
+            if not cxx14_ok and rel in oracle_test_rels:
+                continue
             if self.platform_skipped(rel):
                 self.platform_skips.append(
                     "%s（%s）" % (self.target_name(rel),
