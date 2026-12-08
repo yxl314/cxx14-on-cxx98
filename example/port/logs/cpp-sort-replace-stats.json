@@ -1,0 +1,705 @@
+{
+ "per_facility": {
+  "type_traits": 189,
+  "declval": 31,
+  "iterator_funcs": 234,
+  "exchange": 15,
+  "addressof": 5
+ },
+ "per_file": {
+  "include/cpp-sort/adapters/container_aware_adapter.h": {
+   "type_traits": 1,
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/drop_merge_adapter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/hybrid_adapter.h": {
+   "type_traits": 1,
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/indirect_adapter.h": {
+   "iterator_funcs": 2,
+   "exchange": 2,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/out_of_place_adapter.h": {
+   "type_traits": 1,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/schwartz_adapter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/self_sort_adapter.h": {
+   "type_traits": 1,
+   "declval": 4,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/small_array_adapter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/split_adapter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/stable_adapter.h": {
+   "type_traits": 1,
+   "iterator_funcs": 1,
+   "declval": 2,
+   "include": 1
+  },
+  "include/cpp-sort/adapters/verge_adapter.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/case_insensitive_less.h": {
+   "declval": 3,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/natural_less.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/partial_greater.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/partial_less.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/total_greater.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/total_less.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/weak_greater.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/comparators/weak_less.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/detail/binary_tree.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/bitops.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/boost_common/range.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/boost_common/util/merge.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/bubble_sort.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/container_aware/insertion_sort.h": {
+   "type_traits": 1,
+   "iterator_funcs": 5,
+   "include": 1
+  },
+  "include/cpp-sort/detail/container_aware/mel_sort.h": {
+   "type_traits": 1,
+   "iterator_funcs": 10,
+   "include": 1
+  },
+  "include/cpp-sort/detail/container_aware/merge_sort.h": {
+   "type_traits": 1,
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/container_aware/selection_sort.h": {
+   "type_traits": 1,
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/counting_sort.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/d_ary_heapsort.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/drop_merge_sort.h": {
+   "type_traits": 2,
+   "iterator_funcs": 8,
+   "include": 1
+  },
+  "include/cpp-sort/detail/equal_range.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/fake_category_iterator.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/fixed_size_list.h": {
+   "exchange": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/grail_sort.h": {
+   "iterator_funcs": 12,
+   "include": 1
+  },
+  "include/cpp-sort/detail/heapsort.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/immovable_vector.h": {
+   "exchange": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/indiesort.h": {
+   "exchange": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/inplace_merge.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/insertion_sort.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/introselect.h": {
+   "iterator_funcs": 15,
+   "include": 1
+  },
+  "include/cpp-sort/detail/is_p_sorted.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/iterator_traits.h": {
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/longest_non_descending_subsequence.h": {
+   "type_traits": 1,
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/lower_bound.h": {
+   "iterator_funcs": 3,
+   "include": 1
+  },
+  "include/cpp-sort/detail/melsort.h": {
+   "iterator_funcs": 6,
+   "include": 1
+  },
+  "include/cpp-sort/detail/memcpy_cast.h": {
+   "type_traits": 2,
+   "addressof": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/memory.h": {
+   "type_traits": 2,
+   "addressof": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/merge_insertion_sort.h": {
+   "iterator_funcs": 8,
+   "include": 1
+  },
+  "include/cpp-sort/detail/merge_sort.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/minmax_element.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/minmax_element_and_is_sorted.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/move.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/pdqsort.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/poplar_sort.h": {
+   "iterator_funcs": 3,
+   "include": 1
+  },
+  "include/cpp-sort/detail/quick_merge_sort.h": {
+   "type_traits": 1,
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/quicksort.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/recmerge_bidirectional.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/detail/recmerge_forward.h": {
+   "iterator_funcs": 5,
+   "include": 1
+  },
+  "include/cpp-sort/detail/rotate.h": {
+   "type_traits": 3,
+   "iterator_funcs": 7,
+   "include": 1
+  },
+  "include/cpp-sort/detail/schwartz_small_array.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/scope_exit.h": {
+   "type_traits": 8,
+   "include": 1
+  },
+  "include/cpp-sort/detail/sized_range.h": {
+   "type_traits": 1,
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/ska_sort.h": {
+   "type_traits": 5,
+   "declval": 9,
+   "include": 1
+  },
+  "include/cpp-sort/detail/slabsort.h": {
+   "iterator_funcs": 8,
+   "include": 1
+  },
+  "include/cpp-sort/detail/spinsort.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/splaysort.h": {
+   "exchange": 5,
+   "include": 1
+  },
+  "include/cpp-sort/detail/split_sort.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/string_sort.h": {
+   "iterator_funcs": 1,
+   "addressof": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/stable_adapter_self_sort_adapter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/stable_partition.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/swap_if.h": {
+   "type_traits": 16,
+   "include": 1
+  },
+  "include/cpp-sort/detail/swap_ranges.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/three_way_compare.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/detail/timsort.h": {
+   "iterator_funcs": 5,
+   "include": 1
+  },
+  "include/cpp-sort/detail/type_traits.h": {
+   "type_traits": 7,
+   "revert_is_integral_char_types": 3,
+   "include": 1
+  },
+  "include/cpp-sort/detail/upper_bound.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/detail/vergesort.h": {
+   "iterator_funcs": 8,
+   "include": 1
+  },
+  "include/cpp-sort/detail/wiki_sort.h": {
+   "iterator_funcs": 27,
+   "include": 1
+  },
+  "include/cpp-sort/metrics/moves.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/metrics/running_time.h": {
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/probes/block.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/probes/dis.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/probes/enc.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/probes/exc.h": {
+   "iterator_funcs": 4,
+   "exchange": 2,
+   "include": 1
+  },
+  "include/cpp-sort/probes/ham.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/probes/inv.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/probes/max.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/probes/mono.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/probes/osc.h": {
+   "iterator_funcs": 4,
+   "include": 1
+  },
+  "include/cpp-sort/probes/runs.h": {
+   "iterator_funcs": 2,
+   "include": 1
+  },
+  "include/cpp-sort/probes/spear.h": {
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/refined.h": {
+   "declval": 2,
+   "include": 1
+  },
+  "include/cpp-sort/sorter_facade.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/sorter_traits.h": {
+   "type_traits": 2,
+   "declval": 4,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/adaptive_shivers_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/block_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/cartesian_tree_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/counting_sorter.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/d_ary_heap_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/grail_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/heap_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/insertion_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/mel_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/merge_insertion_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/merge_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/pdq_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/poplar_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/quick_merge_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/quick_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/selection_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/ska_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/slab_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/smooth_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/spin_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/splay_sorter.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/float_spread_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/integer_spread_sorter.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h": {
+   "type_traits": 12,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/std_sorter.h": {
+   "type_traits": 2,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/tim_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/sorters/wiki_sorter.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/utility/adapter_storage.h": {
+   "type_traits": 5,
+   "include": 1
+  },
+  "include/cpp-sort/utility/as_function.h": {
+   "type_traits": 3,
+   "include": 1
+  },
+  "include/cpp-sort/utility/branchless_traits.h": {
+   "type_traits": 21,
+   "include": 1
+  },
+  "include/cpp-sort/utility/functional.h": {
+   "type_traits": 6,
+   "include": 1
+  },
+  "include/cpp-sort/utility/iter_move.h": {
+   "type_traits": 1,
+   "iterator_funcs": 3,
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/utility/metrics_tools.h": {
+   "type_traits": 6,
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/utility/size.h": {
+   "iterator_funcs": 4,
+   "declval": 1,
+   "include": 1
+  },
+  "include/cpp-sort/utility/sorted_indices.h": {
+   "type_traits": 1,
+   "include": 1
+  },
+  "include/cpp-sort/utility/sorted_iterators.h": {
+   "type_traits": 2,
+   "iterator_funcs": 1,
+   "include": 1
+  }
+ },
+ "changed": [
+  "include/cpp-sort/adapters/container_aware_adapter.h",
+  "include/cpp-sort/adapters/drop_merge_adapter.h",
+  "include/cpp-sort/adapters/hybrid_adapter.h",
+  "include/cpp-sort/adapters/indirect_adapter.h",
+  "include/cpp-sort/adapters/out_of_place_adapter.h",
+  "include/cpp-sort/adapters/schwartz_adapter.h",
+  "include/cpp-sort/adapters/self_sort_adapter.h",
+  "include/cpp-sort/adapters/small_array_adapter.h",
+  "include/cpp-sort/adapters/split_adapter.h",
+  "include/cpp-sort/adapters/stable_adapter.h",
+  "include/cpp-sort/adapters/verge_adapter.h",
+  "include/cpp-sort/comparators/case_insensitive_less.h",
+  "include/cpp-sort/comparators/natural_less.h",
+  "include/cpp-sort/comparators/partial_greater.h",
+  "include/cpp-sort/comparators/partial_less.h",
+  "include/cpp-sort/comparators/total_greater.h",
+  "include/cpp-sort/comparators/total_less.h",
+  "include/cpp-sort/comparators/weak_greater.h",
+  "include/cpp-sort/comparators/weak_less.h",
+  "include/cpp-sort/detail/binary_tree.h",
+  "include/cpp-sort/detail/bitops.h",
+  "include/cpp-sort/detail/boost_common/range.h",
+  "include/cpp-sort/detail/boost_common/util/merge.h",
+  "include/cpp-sort/detail/bubble_sort.h",
+  "include/cpp-sort/detail/container_aware/insertion_sort.h",
+  "include/cpp-sort/detail/container_aware/mel_sort.h",
+  "include/cpp-sort/detail/container_aware/merge_sort.h",
+  "include/cpp-sort/detail/container_aware/selection_sort.h",
+  "include/cpp-sort/detail/counting_sort.h",
+  "include/cpp-sort/detail/d_ary_heapsort.h",
+  "include/cpp-sort/detail/drop_merge_sort.h",
+  "include/cpp-sort/detail/equal_range.h",
+  "include/cpp-sort/detail/fake_category_iterator.h",
+  "include/cpp-sort/detail/fixed_size_list.h",
+  "include/cpp-sort/detail/grail_sort.h",
+  "include/cpp-sort/detail/heapsort.h",
+  "include/cpp-sort/detail/immovable_vector.h",
+  "include/cpp-sort/detail/indiesort.h",
+  "include/cpp-sort/detail/inplace_merge.h",
+  "include/cpp-sort/detail/insertion_sort.h",
+  "include/cpp-sort/detail/introselect.h",
+  "include/cpp-sort/detail/is_p_sorted.h",
+  "include/cpp-sort/detail/iterator_traits.h",
+  "include/cpp-sort/detail/longest_non_descending_subsequence.h",
+  "include/cpp-sort/detail/lower_bound.h",
+  "include/cpp-sort/detail/melsort.h",
+  "include/cpp-sort/detail/memcpy_cast.h",
+  "include/cpp-sort/detail/memory.h",
+  "include/cpp-sort/detail/merge_insertion_sort.h",
+  "include/cpp-sort/detail/merge_sort.h",
+  "include/cpp-sort/detail/minmax_element.h",
+  "include/cpp-sort/detail/minmax_element_and_is_sorted.h",
+  "include/cpp-sort/detail/move.h",
+  "include/cpp-sort/detail/pdqsort.h",
+  "include/cpp-sort/detail/poplar_sort.h",
+  "include/cpp-sort/detail/quick_merge_sort.h",
+  "include/cpp-sort/detail/quicksort.h",
+  "include/cpp-sort/detail/recmerge_bidirectional.h",
+  "include/cpp-sort/detail/recmerge_forward.h",
+  "include/cpp-sort/detail/rotate.h",
+  "include/cpp-sort/detail/schwartz_small_array.h",
+  "include/cpp-sort/detail/scope_exit.h",
+  "include/cpp-sort/detail/sized_range.h",
+  "include/cpp-sort/detail/ska_sort.h",
+  "include/cpp-sort/detail/slabsort.h",
+  "include/cpp-sort/detail/spinsort.h",
+  "include/cpp-sort/detail/splaysort.h",
+  "include/cpp-sort/detail/split_sort.h",
+  "include/cpp-sort/detail/spreadsort/detail/string_sort.h",
+  "include/cpp-sort/detail/stable_adapter_self_sort_adapter.h",
+  "include/cpp-sort/detail/stable_partition.h",
+  "include/cpp-sort/detail/swap_if.h",
+  "include/cpp-sort/detail/swap_ranges.h",
+  "include/cpp-sort/detail/three_way_compare.h",
+  "include/cpp-sort/detail/timsort.h",
+  "include/cpp-sort/detail/type_traits.h",
+  "include/cpp-sort/detail/upper_bound.h",
+  "include/cpp-sort/detail/vergesort.h",
+  "include/cpp-sort/detail/wiki_sort.h",
+  "include/cpp-sort/metrics/moves.h",
+  "include/cpp-sort/metrics/running_time.h",
+  "include/cpp-sort/probes/block.h",
+  "include/cpp-sort/probes/dis.h",
+  "include/cpp-sort/probes/enc.h",
+  "include/cpp-sort/probes/exc.h",
+  "include/cpp-sort/probes/ham.h",
+  "include/cpp-sort/probes/inv.h",
+  "include/cpp-sort/probes/max.h",
+  "include/cpp-sort/probes/mono.h",
+  "include/cpp-sort/probes/osc.h",
+  "include/cpp-sort/probes/runs.h",
+  "include/cpp-sort/probes/spear.h",
+  "include/cpp-sort/refined.h",
+  "include/cpp-sort/sorter_facade.h",
+  "include/cpp-sort/sorter_traits.h",
+  "include/cpp-sort/sorters/adaptive_shivers_sorter.h",
+  "include/cpp-sort/sorters/block_sorter.h",
+  "include/cpp-sort/sorters/cartesian_tree_sorter.h",
+  "include/cpp-sort/sorters/counting_sorter.h",
+  "include/cpp-sort/sorters/d_ary_heap_sorter.h",
+  "include/cpp-sort/sorters/grail_sorter.h",
+  "include/cpp-sort/sorters/heap_sorter.h",
+  "include/cpp-sort/sorters/insertion_sorter.h",
+  "include/cpp-sort/sorters/mel_sorter.h",
+  "include/cpp-sort/sorters/merge_insertion_sorter.h",
+  "include/cpp-sort/sorters/merge_sorter.h",
+  "include/cpp-sort/sorters/pdq_sorter.h",
+  "include/cpp-sort/sorters/poplar_sorter.h",
+  "include/cpp-sort/sorters/quick_merge_sorter.h",
+  "include/cpp-sort/sorters/quick_sorter.h",
+  "include/cpp-sort/sorters/selection_sorter.h",
+  "include/cpp-sort/sorters/ska_sorter.h",
+  "include/cpp-sort/sorters/slab_sorter.h",
+  "include/cpp-sort/sorters/smooth_sorter.h",
+  "include/cpp-sort/sorters/spin_sorter.h",
+  "include/cpp-sort/sorters/splay_sorter.h",
+  "include/cpp-sort/sorters/spread_sorter/float_spread_sorter.h",
+  "include/cpp-sort/sorters/spread_sorter/integer_spread_sorter.h",
+  "include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h",
+  "include/cpp-sort/sorters/std_sorter.h",
+  "include/cpp-sort/sorters/tim_sorter.h",
+  "include/cpp-sort/sorters/wiki_sorter.h",
+  "include/cpp-sort/utility/adapter_storage.h",
+  "include/cpp-sort/utility/as_function.h",
+  "include/cpp-sort/utility/branchless_traits.h",
+  "include/cpp-sort/utility/functional.h",
+  "include/cpp-sort/utility/iter_move.h",
+  "include/cpp-sort/utility/metrics_tools.h",
+  "include/cpp-sort/utility/size.h",
+  "include/cpp-sort/utility/sorted_indices.h",
+  "include/cpp-sort/utility/sorted_iterators.h"
+ ],
+ "total_files": 289
+}

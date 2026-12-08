@@ -1,0 +1,55 @@
+ConcurrentQueue port build — 2026-12-08 14:18:04
+  cxx14 include : /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/include
+  source        : /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/example-port/example/concurrentqueue
+  baseline      : /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/example/concurrentqueue
+  build root    : /tmp/cq-port-build
+  logs          : /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/example-port/example/port/logs/concurrentqueue
+
+== 宿主头传递包含检查（移植后三个公开头 + 适配头）==
+  no host <atomic> in transitive closure
+  no host <thread> in transitive closure
+  no host <mutex> in transitive closure
+  no host <condition_variable> in transitive closure
+  no host <chrono> in transitive closure
+  no host <memory> in transitive closure
+  kept host <cstddef> (documented boundary)
+  kept host <cstdint> (documented boundary)
+  kept host <cstdlib> (documented boundary)
+  kept host <limits> (documented boundary)
+  kept host <array> (documented boundary)
+  kept host <utility> (documented boundary)
+  kept host <new> (documented boundary)
+  kept host <cassert> (documented boundary)
+  kept host <climits> (documented boundary)
+  kept host <cerrno> (documented boundary)
+  kept host <ctime> (documented boundary)
+== baseline（未移植 v1.0.5，宿主 std）: /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/example/concurrentqueue ==
+BASELINE OK warnings=2 :: All tests passed.
+== matrix: {g++, g++-11, clang++-22} x {c++11, c++14} ==
+BUILD OK g__c_11 warnings=2
+RUN OK g__c_11 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+BUILD OK g__c_14 warnings=2
+RUN OK g__c_14 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+BUILD OK g_11_c_11 warnings=0
+RUN OK g_11_c_11 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+BUILD OK g_11_c_14 warnings=0
+RUN OK g_11_c_14 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+BUILD OK clang_22_c_11 warnings=60
+RUN OK clang_22_c_11 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+BUILD OK clang_22_c_14 warnings=60
+RUN OK clang_22_c_14 iterations=1 rc=0 tsan_reports=0 :: All tests passed.
+== TSan: clang++-22 -std=c++11 -fsanitize=thread ==
+BUILD OK clang_22_c_11_tsan warnings=60
+RUN OK clang_22_c_11_tsan iterations=1 rc=66 tsan_reports=3 :: All tests passed.
+
+==== summary ====
+  CLOSURE|host-dep=0|log=/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/example-port/example/port/logs/concurrentqueue/closure.txt
+  BASELINE_OK|warnings=2
+  RUN_OK|g__c_11|iterations=1|warnings=2|tsan_reports=0
+  RUN_OK|g__c_14|iterations=1|warnings=2|tsan_reports=0
+  RUN_OK|g_11_c_11|iterations=1|warnings=0|tsan_reports=0
+  RUN_OK|g_11_c_14|iterations=1|warnings=0|tsan_reports=0
+  RUN_OK|clang_22_c_11|iterations=1|warnings=60|tsan_reports=0
+  RUN_OK|clang_22_c_14|iterations=1|warnings=60|tsan_reports=0
+  RUN_OK|clang_22_c_11_tsan|iterations=1|warnings=60|tsan_reports=3
+RESULT: PASS (failures=0)

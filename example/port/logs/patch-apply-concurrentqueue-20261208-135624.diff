@@ -1,0 +1,9 @@
+.d..t...... ./
+>f..t...... blockingconcurrentqueue.h
+>f..t...... concurrentqueue.h
+>f..t...... lightweightsemaphore.h
+.d..t...... internal/
+>f..t...... internal/concurrentqueue_internal_debug.h
+>f..tp..... internal/cxx14_compat.hpp
+.d..t...... tests/unittests/
+>f..t...... tests/unittests/unittests.cpp
