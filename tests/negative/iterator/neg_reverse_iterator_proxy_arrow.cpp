@@ -42,7 +42,7 @@ struct ProxyIt
 	bool operator<(const ProxyIt &__o) const { return p < __o.p; }
 };
 
-// NEG-EXPECT: cannot bind non-const lvalue reference|no matching function|no matching constructor|no viable|cannot convert
+// NEG-EXPECT: cannot bind non-const lvalue reference|invalid initialization of non-const reference|from a temporary|no matching function|no matching constructor|no viable|cannot convert
 
 int main()
 {
