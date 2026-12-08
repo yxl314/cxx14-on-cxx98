@@ -119,7 +119,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 52 | 无单调时钟平台上的 `steady_clock` | C（不提供） | [time.clock.steady] 20.11.7.2 | 平台无单调源时不提供该类型（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`），不拿墙钟冒充 | `neg_steady_clock_absent.cpp`；`hooks_test.cpp` | [x] |
 | 53 | `chrono_literals`（`operator""ns/s/ms…`） | C（不提供） | [time.suffix] 20.11.8 | C++98 无用户定义字面量语法 → 不提供 | `neg_chrono_literals_absent.cpp` | [x] |
 | 54 | `common_type` 无公共 rep / 9 元以上 | C（不提供） | [meta.trans.other]/3 | 无公共 rep 时标准为无 `type` 成员（SFINAE）；本库为硬错误；9 元超出实现上限（C++98 模拟面） | `neg_common_type_no_common_rep.cpp`、`neg_common_type_nine_durations.cpp` | [x] |
-| 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库口径为 C++11/14；不提供即 D 类“明确不模拟”） | 契约登记；负向不单列（语法面无关） | [x] |
+| 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库口径为 C++11/14；不提供即 D 类“明确不模拟”） | `tests/negative/chrono/neg_cpp17_chrono_absent.cpp`（NEG-EXPECT：floor/calendar/tzdb 等未声明） | [x] |
 | 56 | `chrono` 时钟源与精度、epoch、`now()` 绝对值、`high_resolution_clock` 具体别名 | B | [time.clock] 20.11.7 | 实现定义：system_clock 墙钟（epoch=Unix 纪元）、steady epoch 未指定、精度 ns 字段（低位数可能恒 0）、high_resolution_clock 允许为 system 或 steady（本库=system） | **精度实测口径**：Linux/macOS POSIX `system_clock`=`gettimeofday` µs（std 为 ns，B 类差异，计时请用 `steady_clock`）；win32=`GetSystemTimeAsFileTime` 100ns；single=`time()` 秒；`clock_test.cpp` 只测单调性/往返误差/类型；契约登记 | [x] |
 
 **task-21（chrono 狩猎修复，2026-12-07）补充登记**（不改标准语义，仅显式化/防御）：
@@ -229,6 +229,32 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 
 异常/清理边由 lcov `--filter exception` + `.coverage-exceptions` 双重剔除；
 `--gate` 输出：`覆盖率门禁 PASS：1 个模块 line/branch 均 100%`（3 条例外登记）。
+
+### 4.1 签名级接口探针与复测（task-64，v8.3 接口级防逃逸）
+
+`tests/unit/chrono/api_conformance_test.cpp`（GLOB 自动注册，无 CMakeLists 改动）
+把 §1 每个 A/B 契约行变成「精确成员/自由函数签名锁定 + 真实调用」：
+
+- **46 个探针标记**（§1 全部 46 条 A/B 行：1–44、51、56；`// CONFORMANCE-ROW: chrono:<行号>`）；
+  46 个 TEST，每块至少一个 `CXX14_CONFORMANCE_*` 宏；探针文件无条件编译。
+- 覆盖要点：ratio 归一化/ODR 取址/SI 16 别名/四则/6 比较；duration 全部成员算术、
+  `zero/min/max`、`duration_values`、`treat_as_floating_point`、`duration_cast`、6 单位别名、
+  自由算术/比较、窄 rep；time_point 别名/构造/转换/成员/自由算术/比较/`time_point_cast`；
+  system/steady/high_resolution 时钟 + `is_steady` ODR + 特性宏 + 用户宏保留；
+  common_type 2 元/3~8 元（含混合 period/rep 递归）；浮点 rep `operator%=`（B 类）。
+- 门禁：`python3 tools/conformance_guard.py --repo . --module chrono --gate`
+  → `PASS：契约行=56 探针标记=46`。
+- 复测覆盖率（同一 `_cov` 构建，探针参与执行）：
+  `cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF`
+  → `cmake --build _cov -j4 --target <chrono 目标>` → `ctest --test-dir _cov -L cxx14_module_chrono`
+  （14/14 PASS）→ `python3 tools/coverage_report.py --build-dir _cov --module chrono
+  --exceptions docs/test-contract/chrono.coverage-exceptions --gate`
+  → **line 146/146 = 100%、branch 24/24 = 100%**（例外 3 条不变）。
+
+**签名级先红后绿（编译失败即契约破坏信号）**：把 `time_point::time_since_epoch()`
+返回类型由 `duration` 改为 `rep` 后，探针 TU 编译失败（Row29 成员签名锁定 +
+`system_clock` 体行），`git checkout` 还原后编译恢复通过；证据见
+`_review/redgreen-chrono-signature.log` 与 `_review/chrono-probes.md`。
 
 ## 5. `-O0` 链接证据与 mutation
 

@@ -289,7 +289,7 @@ TEST(ApiConformanceTuple, Row18_TupleCat)
   // CONFORMANCE-ROW: tuple:18
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int>);
   const cxx14::tuple<int> a(1);
-  const cxx14::tuple<> e;
+  cxx14::tuple<> e;  // 老 clang 禁止 const 默认初始化无用户构造的空 tuple
   cxx14::tuple<int> c = cxx14::tuple_cat(a, e);
   EXPECT_EQ(1, cxx14::get<0>(c));
 }
@@ -485,7 +485,7 @@ TEST(ApiConformanceTuple, Row36_TupleCatLvalueSource)
   // CONFORMANCE-ROW: tuple:36
   CXX14_CONFORMANCE_TYPE(cxx14::tuple<int>);
   const cxx14::tuple<int> a(1);
-  const cxx14::tuple<> e;
+  cxx14::tuple<> e;  // 老 clang 禁止 const 默认初始化无用户构造的空 tuple
   EXPECT_EQ(1, cxx14::get<0>(cxx14::tuple_cat(a, e)));
 }
 

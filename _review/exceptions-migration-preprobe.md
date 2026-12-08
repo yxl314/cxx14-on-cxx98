@@ -1,0 +1,411 @@
+# 覆盖率例外登记迁移报告（v8.3 锚点）
+
+## algorithm：迁移 32 / 待分类 5 / 已覆盖移除 5
+  - 待分类 cxx14/algorithm/algorithm.hpp:1656 if (__comp(*__i, *__first))
+  - 待分类 cxx14/algorithm/algorithm.hpp:1806 if (__first == __last) return __last;
+  - 待分类 cxx14/algorithm/algorithm.hpp:1864 __second_cut = cxx14::lower_bound(__middle, __last, *__first_cut, __comp);
+  - 待分类 cxx14/algorithm/algorithm.hpp:1871 __first_cut = cxx14::upper_bound(__first, __middle, *__second_cut, __comp);
+  - 待分类 cxx14/algorithm/algorithm.hpp:1920 if (__first1 == __last1) return cxx14::__move_backward(__first2, __last2, __result);
+## atomic：迁移 29 / 待分类 0 / 已覆盖移除 0
+## bitset：迁移 19 / 待分类 4 / 已覆盖移除 1
+  - 待分类 cxx14/bitset/bitset.hpp:658 _M_do_left_shift(size_t)
+  - 待分类 cxx14/bitset/bitset.hpp:659 { }
+  - 待分类 cxx14/bitset/bitset.hpp:662 _M_do_right_shift(size_t)
+  - 待分类 cxx14/bitset/bitset.hpp:663 { }
+## chrono：迁移 3 / 待分类 0 / 已覆盖移除 0
+## concurrency：迁移 96 / 待分类 213 / 已覆盖移除 220
+  - 待分类 cxx14/concurrency/condition_variable.hpp:266 condition_variable::notify_one() throw()
+  - 待分类 cxx14/concurrency/condition_variable.hpp:270 __throw_system_error(__e);
+  - 待分类 cxx14/concurrency/condition_variable.hpp:274 condition_variable::notify_all() throw()
+  - 待分类 cxx14/concurrency/condition_variable.hpp:278 __throw_system_error(__e);
+  - 待分类 cxx14/concurrency/condition_variable.hpp:282 condition_variable::wait(unique_lock<mutex>& __lock) throw()
+  - 待分类 cxx14/concurrency/condition_variable.hpp:287 __throw_system_error(__e);
+  - 待分类 cxx14/concurrency/condition_variable.hpp:451 { _M_lock.lock(); }
+  - 待分类 cxx14/concurrency/condition_variable.hpp:452 catch (...)
+  - 待分类 cxx14/concurrency/condition_variable.hpp:478 notify_all() throw()
+  - 待分类 cxx14/concurrency/condition_variable.hpp:269 if (__e)
+  - 待分类 cxx14/concurrency/condition_variable.hpp:277 if (__e)
+  - 待分类 cxx14/concurrency/condition_variable.hpp:286 if (__e)
+  - 待分类 cxx14/concurrency/condition_variable.hpp:331 delete __a->_M_lock;
+  - 待分类 cxx14/concurrency/condition_variable.hpp:343 delete static_cast<__cv_at_exit_arg*>(__head);
+  - 待分类 cxx14/concurrency/condition_variable.hpp:447 if (::std::uncaught_exception())
+  - 待分类 cxx14/concurrency/condition_variable.hpp:591 __arg->_M_lock = new unique_lock<mutex>(cxx14::move(__lock));
+  - 待分类 cxx14/concurrency/future.hpp:2234 void _M_swap(__basic_future &__that) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2367 future &operator=(const tag<future> &__uf) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2381 future &operator=(const future &__uf) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2415 shared_future &operator=(const tag<shared_future> &__sf) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2520 void _M_break_promise() throw()
+  - 待分类 cxx14/concurrency/future.hpp:2528 _Derived &operator=(const tag<_Derived> &__rhs) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2535 void swap(_Derived &__rhs) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2768 void _M_break_promise() throw()
+  - 待分类 cxx14/concurrency/future.hpp:2776 _Derived &operator=(const tag<_Derived> &__t) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2783 void swap(_Derived &__t) throw()
+  - 待分类 cxx14/concurrency/future.hpp:2903 packaged_task(const tag<packaged_task> &__t) throw()
+  - 待分类 cxx14/concurrency/future.hpp:3361 __basic_future<_Res>::__basic_future(const tag<shared_future<_Res> > &__sf) throw()
+  - 待分类 cxx14/concurrency/future.hpp:3367 __basic_future<_Res>::__basic_future(const tag<future<_Res> > &__uf) throw()
+  - 待分类 cxx14/concurrency/future.hpp:3497 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3543 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3544 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3545 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3579 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3580 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3581 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3615 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3616 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3617 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3651 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3652 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3653 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3687 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3688 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3689 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3723 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3724 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3725 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3813 if (__e.code() != errc::resource_unavailable_try_again
+  - 待分类 cxx14/concurrency/future.hpp:3814 || (static_cast<int>(__policy._M_e) & static_cast<int>(launch::deferred)) != static_cast<int>(launch::deferred))
+  - 待分类 cxx14/concurrency/future.hpp:3815 throw;
+  - 待分类 cxx14/concurrency/future.hpp:3843 }
+  - 待分类 cxx14/concurrency/future.hpp:3851 }
+  - 待分类 cxx14/concurrency/future.hpp:3870 }
+  - 待分类 cxx14/concurrency/future.hpp:3878 }
+  - 待分类 cxx14/concurrency/future.hpp:3898 }
+  - 待分类 cxx14/concurrency/future.hpp:3906 }
+  - 待分类 cxx14/concurrency/future.hpp:3927 }
+  - 待分类 cxx14/concurrency/future.hpp:3935 }
+  - 待分类 cxx14/concurrency/future.hpp:3957 }
+  - 待分类 cxx14/concurrency/future.hpp:3965 }
+  - 待分类 cxx14/concurrency/future.hpp:3988 }
+  - 待分类 cxx14/concurrency/future.hpp:3996 }
+  - 待分类 cxx14/concurrency/future.hpp:4020 }
+  - 待分类 cxx14/concurrency/future.hpp:4028 }
+  - 待分类 cxx14/concurrency/future.hpp:4053 }
+  - 待分类 cxx14/concurrency/future.hpp:4061 }
+  - 待分类 cxx14/concurrency/future.hpp:4087 }
+  - 待分类 cxx14/concurrency/future.hpp:4095 }
+  - 待分类 cxx14/concurrency/future.hpp:4106 }
+  - 待分类 cxx14/concurrency/future.hpp:4114 }
+  - 待分类 cxx14/concurrency/future.hpp:4122 }
+  - 待分类 cxx14/concurrency/future.hpp:4130 }
+  - 待分类 cxx14/concurrency/future.hpp:4138 }
+  - 待分类 cxx14/concurrency/future.hpp:4146 }
+  - 待分类 cxx14/concurrency/future.hpp:4154 }
+  - 待分类 cxx14/concurrency/future.hpp:4162 }
+  - 待分类 cxx14/concurrency/future.hpp:4170 }
+  - 待分类 cxx14/concurrency/future.hpp:4179 }
+  - 待分类 cxx14/concurrency/future.hpp:4196 }
+  - 待分类 cxx14/concurrency/future.hpp:4204 }
+  - 待分类 cxx14/concurrency/future.hpp:4212 }
+  - 待分类 cxx14/concurrency/future.hpp:4220 }
+  - 待分类 cxx14/concurrency/future.hpp:4228 }
+  - 待分类 cxx14/concurrency/future.hpp:4236 }
+  - 待分类 cxx14/concurrency/future.hpp:4244 }
+  - 待分类 cxx14/concurrency/future.hpp:4252 }
+  - 待分类 cxx14/concurrency/future.hpp:1441 new _Task_state<_Fn, _Alloc, _Res()>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1442 }
+  - 待分类 cxx14/concurrency/future.hpp:1455 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1499 }
+  - 待分类 cxx14/concurrency/future.hpp:1512 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1555 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1556 }
+  - 待分类 cxx14/concurrency/future.hpp:1569 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1612 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1613 }
+  - 待分类 cxx14/concurrency/future.hpp:1626 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1670 }
+  - 待分类 cxx14/concurrency/future.hpp:1683 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1726 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1727 }
+  - 待分类 cxx14/concurrency/future.hpp:1740 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1783 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1784 }
+  - 待分类 cxx14/concurrency/future.hpp:1797 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1840 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1841 }
+  - 待分类 cxx14/concurrency/future.hpp:1854 explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
+  - 待分类 cxx14/concurrency/future.hpp:1897 new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(cxx14::move(_M_fn)));
+  - 待分类 cxx14/concurrency/future.hpp:1915 if (_M_thread->joinable())
+  - 待分类 cxx14/concurrency/future.hpp:1928 : _M_result(new _Result<_Res>()), _M_fn(__fn)
+  - 待分类 cxx14/concurrency/future.hpp:1935 : _M_result(new _Result<_Res>()), _M_fn(__t)
+  - 待分类 cxx14/concurrency/future.hpp:1942 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0)
+  - 待分类 cxx14/concurrency/future.hpp:1949 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1)
+  - 待分类 cxx14/concurrency/future.hpp:1956 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2)
+  - 待分类 cxx14/concurrency/future.hpp:1963 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3)
+  - 待分类 cxx14/concurrency/future.hpp:1970 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4)
+  - 待分类 cxx14/concurrency/future.hpp:1977 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5)
+  - 待分类 cxx14/concurrency/future.hpp:1984 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6)
+  - 待分类 cxx14/concurrency/future.hpp:1991 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+  - 待分类 cxx14/concurrency/future.hpp:2054 : _M_result(new _Result<_Res>()), _M_fn(__fn)
+  - 待分类 cxx14/concurrency/future.hpp:2065 : _M_result(new _Result<_Res>()), _M_fn(__t)
+  - 待分类 cxx14/concurrency/future.hpp:2076 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0)
+  - 待分类 cxx14/concurrency/future.hpp:2087 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1)
+  - 待分类 cxx14/concurrency/future.hpp:2098 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2)
+  - 待分类 cxx14/concurrency/future.hpp:2109 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3)
+  - 待分类 cxx14/concurrency/future.hpp:2120 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4)
+  - 待分类 cxx14/concurrency/future.hpp:2131 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5)
+  - 待分类 cxx14/concurrency/future.hpp:2142 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6)
+  - 待分类 cxx14/concurrency/future.hpp:2153 : _M_result(new _Result<_Res>()), _M_fn(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+  - 待分类 cxx14/concurrency/future.hpp:2176 }
+  - 待分类 cxx14/concurrency/future.hpp:2184 return shared_ptr<_State_base>(new __state_type(__fn));
+  - 待分类 cxx14/concurrency/future.hpp:2185 }
+  - 待分类 cxx14/concurrency/future.hpp:2247 __basic_future(const __basic_future &__that) throw() : _M_state(__that._M_state) { }
+  - 待分类 cxx14/concurrency/future.hpp:2249 void _M_clear_state() throw() { _M_state.reset(); }
+  - 待分类 cxx14/concurrency/future.hpp:2260 __basic_future() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:2391 return detail::_Future_get_result<_Res>::_M_get(this->_M_get_result());
+  - 待分类 cxx14/concurrency/future.hpp:2392 }
+  - 待分类 cxx14/concurrency/future.hpp:2444 (*_M_storage)->_M_set(*_M_value);
+  - 待分类 cxx14/concurrency/future.hpp:2446 }
+  - 待分类 cxx14/concurrency/future.hpp:2489 _Ptr operator()() const { return cxx14::move(*_M_storage); }  // GCC 原文 std::move(_M_promise->_M_storage)
+  - 待分类 cxx14/concurrency/future.hpp:2560 promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
+  - 待分类 cxx14/concurrency/future.hpp:2578 future<_Res> get_future() { return future<_Res>(_M_future); }
+  - 待分类 cxx14/concurrency/future.hpp:2632 promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
+  - 待分类 cxx14/concurrency/future.hpp:2649 future<_Res &> get_future() { return future<_Res &>(_M_future); }
+  - 待分类 cxx14/concurrency/future.hpp:2694 promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
+  - 待分类 cxx14/concurrency/future.hpp:2711 future<void> get_future() { return future<void>(_M_future); }
+  - 待分类 cxx14/concurrency/future.hpp:2793 }
+  - 待分类 cxx14/concurrency/future.hpp:2824 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:2884 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:2888 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:2897 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:2944 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:2948 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:2957 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3004 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3008 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3017 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3064 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3068 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3077 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3124 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3128 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3137 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3184 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3188 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3197 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3244 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3248 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3257 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3304 packaged_task() throw() : _M_state() { }
+  - 待分类 cxx14/concurrency/future.hpp:3317 : _M_state(new __future_base::_Task_state<typename decay<_Fn>::type, void,
+  - 待分类 cxx14/concurrency/future.hpp:3383 }
+  - 待分类 cxx14/concurrency/future.hpp:3390 }
+  - 待分类 cxx14/concurrency/future.hpp:3397 }
+  - 待分类 cxx14/concurrency/future.hpp:3404 }
+  - 待分类 cxx14/concurrency/future.hpp:3411 }
+  - 待分类 cxx14/concurrency/future.hpp:3418 }
+  - 待分类 cxx14/concurrency/future.hpp:3425 }
+  - 待分类 cxx14/concurrency/future.hpp:3432 }
+  - 待分类 cxx14/concurrency/future.hpp:3472 }
+  - 待分类 cxx14/concurrency/future.hpp:3495 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3508 }
+  - 待分类 cxx14/concurrency/future.hpp:3541 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3554 }
+  - 待分类 cxx14/concurrency/future.hpp:3577 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3590 }
+  - 待分类 cxx14/concurrency/future.hpp:3613 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3626 }
+  - 待分类 cxx14/concurrency/future.hpp:3649 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3662 }
+  - 待分类 cxx14/concurrency/future.hpp:3685 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3698 }
+  - 待分类 cxx14/concurrency/future.hpp:3721 catch (const system_error &__e)
+  - 待分类 cxx14/concurrency/future.hpp:3734 }
+  - 待分类 cxx14/concurrency/future.hpp:3821 }
+  - 待分类 cxx14/concurrency/future.hpp:3842 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn));
+  - 待分类 cxx14/concurrency/future.hpp:3850 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn));
+  - 待分类 cxx14/concurrency/future.hpp:3869 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0));
+  - 待分类 cxx14/concurrency/future.hpp:3877 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0));
+  - 待分类 cxx14/concurrency/future.hpp:3926 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2));
+  - 待分类 cxx14/concurrency/future.hpp:3934 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2));
+  - 待分类 cxx14/concurrency/future.hpp:3956 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3));
+  - 待分类 cxx14/concurrency/future.hpp:3964 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3));
+  - 待分类 cxx14/concurrency/future.hpp:3987 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4));
+  - 待分类 cxx14/concurrency/future.hpp:3995 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4));
+  - 待分类 cxx14/concurrency/future.hpp:4019 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5));
+  - 待分类 cxx14/concurrency/future.hpp:4027 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5));
+  - 待分类 cxx14/concurrency/future.hpp:4052 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6));
+  - 待分类 cxx14/concurrency/future.hpp:4060 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6));
+  - 待分类 cxx14/concurrency/future.hpp:4086 new __future_base::_Async_state_impl<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _
+  - 待分类 cxx14/concurrency/future.hpp:4094 new __future_base::_Deferred_state<__bound_type, __res_type>(_M_fn, _M_a0, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_
+## container：迁移 11 / 待分类 106 / 已覆盖移除 112
+  - 待分类 cxx14/container/deque.hpp:1881 catch (...)
+  - 待分类 cxx14/container/deque.hpp:1885 this->_M_destroy_data(this->begin(), this->end(),
+  - 待分类 cxx14/container/deque.hpp:1886 this->_M_get_Tp_allocator());
+  - 待分类 cxx14/container/deque.hpp:1887 throw;
+  - 待分类 cxx14/container/deque.hpp:3925 __new_nstart = this->_M_impl._M_map + (this->_M_impl._M_map_size
+  - 待分类 cxx14/container/deque.hpp:3926 - __new_num_nodes) / 2
+  - 待分类 cxx14/container/deque.hpp:3927 + (__add_at_front ? __nodes_to_add : 0);
+  - 待分类 cxx14/container/deque.hpp:3928 if (__new_nstart < this->_M_impl._M_start._M_node)
+  - 待分类 cxx14/container/deque.hpp:3929 cxx14::copy(this->_M_impl._M_start._M_node,
+  - 待分类 cxx14/container/deque.hpp:3930 this->_M_impl._M_finish._M_node + 1,
+  - 待分类 cxx14/container/deque.hpp:3933 cxx14::copy_backward(this->_M_impl._M_start._M_node,
+  - 待分类 cxx14/container/deque.hpp:3934 this->_M_impl._M_finish._M_node + 1,
+  - 待分类 cxx14/container/deque.hpp:3935 __new_nstart + __old_num_nodes);
+  - 待分类 cxx14/container/deque.hpp:3970 cxx14::fill(*__node, *__node + _Self::_S_buffer_size(), __value);
+  - 待分类 cxx14/container/deque.hpp:971 { return (__x._M_node == __y._M_node) ? (__x._M_cur < __y._M_cur)
+  - 待分类 cxx14/container/deque.hpp:1227 if (this->_M_impl._M_map)
+  - 待分类 cxx14/container/deque.hpp:1492 { cxx14::detail::container::__uninitialized_copy_a(__x.begin(), __x.end(),
+  - 待分类 cxx14/container/deque.hpp:1866 if (__x.get()._M_impl._M_map)
+  - 待分类 cxx14/container/deque.hpp:2775 cxx14::copy(__first, __mid, begin());
+  - 待分类 cxx14/container/deque.hpp:3146 if (__position != begin())
+  - 待分类 cxx14/container/deque.hpp:3152 if (__next != end())
+  - 待分类 cxx14/container/deque.hpp:3166 else if (__first == begin() && __last == end())
+  - 待分类 cxx14/container/deque.hpp:3178 if (__first != begin())
+  - 待分类 cxx14/container/deque.hpp:3184 if (__last != end())
+  - 待分类 cxx14/container/deque.hpp:3185 __deque_detail::__move_a(__last, end(), __first);
+  - 待分类 cxx14/container/deque.hpp:3186 _M_erase_at_end(end() - __n);
+  - 待分类 cxx14/container/deque.hpp:3285 if (__n)
+  - 待分类 cxx14/container/deque.hpp:3343 __deque_detail::_Destroy(this->_M_impl._M_start, iterator(*__cur, __cur),
+  - 待分类 cxx14/container/deque.hpp:3359 for (; __first != __last; ++__first)
+  - 待分类 cxx14/container/deque.hpp:3638 if (__pos == begin())
+  - 待分类 cxx14/container/deque.hpp:3689 cxx14::fill(__pos - difference_type(__n), __pos, __x_copy);
+  - 待分类 cxx14/container/deque.hpp:3728 cxx14::fill(__pos, __pos + difference_type(__n), __x_copy);
+  - 待分类 cxx14/container/deque.hpp:3776 cxx14::copy(__first, __last, __pos - difference_type(__n));
+  - 待分类 cxx14/container/deque.hpp:3923 if (this->_M_impl._M_map_size > 2 * __new_num_nodes)
+  - 待分类 cxx14/container/deque.hpp:3969 __node < __last._M_node; ++__node)
+  - 待分类 cxx14/container/deque.hpp:4035 cxx14::copy_backward(__lend - __clen, __lend, __rend);
+  - 待分类 cxx14/container/forward_list.hpp:187 __begin->_M_next = 0;
+  - 待分类 cxx14/container/forward_list.hpp:181 if (__end)
+  - 待分类 cxx14/container/forward_list.hpp:621 CXX14_FWD_NODE_4(_A1, _A2, _A3, _A4)
+  - 待分类 cxx14/container/forward_list.hpp:622 CXX14_FWD_NODE_5(_A1, _A2, _A3, _A4, _A5)
+  - 待分类 cxx14/container/forward_list.hpp:623 CXX14_FWD_NODE_6(_A1, _A2, _A3, _A4, _A5, _A6)
+  - 待分类 cxx14/container/forward_list.hpp:624 CXX14_FWD_NODE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
+  - 待分类 cxx14/container/forward_list.hpp:625 CXX14_FWD_NODE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+  - 待分类 cxx14/container/forward_list.hpp:642 ::new (static_cast<void *>(__node)) _Node;
+  - 待分类 cxx14/container/forward_list.hpp:660 ::new (static_cast<void *>(__node)) _Node;
+  - 待分类 cxx14/container/forward_list.hpp:930 __pos = insert_after(__pos, cxx14::move(*__it));
+  - 待分类 cxx14/container/forward_list.hpp:2211 while (__end && __end->_M_next != __last._M_node)
+  - 待分类 cxx14/container/forward_list.hpp:2231 if (__pos == __i || __pos == __j)
+  - 待分类 cxx14/container/list.hpp:2190 CXX14_BUILTIN_ABORT();
+  - 待分类 cxx14/container/list.hpp:879 CXX14_LIST_NODE_ARGS_4(_A1, _A2, _A3, _A4)
+  - 待分类 cxx14/container/list.hpp:880 CXX14_LIST_NODE_ARGS_5(_A1, _A2, _A3, _A4, _A5)
+  - 待分类 cxx14/container/list.hpp:881 CXX14_LIST_NODE_ARGS_6(_A1, _A2, _A3, _A4, _A5, _A6)
+  - 待分类 cxx14/container/list.hpp:882 CXX14_LIST_NODE_ARGS_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
+  - 待分类 cxx14/container/list.hpp:883 CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+  - 待分类 cxx14/container/list.hpp:897 if (!__src.empty())
+  - 待分类 cxx14/container/list.hpp:1109 || _Node_alloc_traits::_S_always_equal())
+  - 待分类 cxx14/container/list.hpp:1885 if (__position == __i || __position == __j)
+  - 待分类 cxx14/container/list.hpp:2189 if (!(_M_get_Node_allocator() == __x._M_get_Node_allocator()))
+  - 待分类 cxx14/container/list.hpp:2623 for (; __first1 != __last1 && __first2 != __last2;
+  - 待分类 cxx14/container/list.hpp:2624 ++__first1, ++__first2)
+  - 待分类 cxx14/container/list.hpp:2626 if (__first2 == __last2)
+  - 待分类 cxx14/container/list.hpp:2698 if (*__first2 < *__first1)
+  - 待分类 cxx14/container/list.hpp:2730 if (this != cxx14::addressof(__x))
+  - 待分类 cxx14/container/list.hpp:2776 list __tmp[64];
+  - 待分类 cxx14/container/list.hpp:2871 list __tmp[64];
+  - 待分类 cxx14/container/list.hpp:2952 else if (__y._M_next != &__y)
+  - 待分类 cxx14/container/list.hpp:2966 if (__first != __last)
+  - 待分类 cxx14/container/map.hpp:424 if (__i == end() || key_comp()(__k, (*__i).first))
+  - 待分类 cxx14/container/map.hpp:470 if (__i == end() || key_comp()(__k.get(), (*__i).first))
+  - 待分类 cxx14/container/unordered_map.hpp:875 if (__j == __y.end() || !(__i->second == __j->second))
+  - 待分类 cxx14/container/unordered_multimap.hpp:805 if (__nx != __ny)
+  - 待分类 cxx14/container/unordered_multimap.hpp:812 if (__t->second == __a->second) ++__na;
+  - 待分类 cxx14/container/unordered_multimap.hpp:814 if (__t->second == __a->second) ++__nb;
+  - 待分类 cxx14/container/vector.hpp:579 return false;
+  - 待分类 cxx14/container/vector.hpp:666 ~_Vector_base() throw()
+  - 待分类 cxx14/container/vector.hpp:1456 ~vector() throw()
+  - 待分类 cxx14/container/vector.hpp:1668 empty() const throw()
+  - 待分类 cxx14/container/vector.hpp:1797 back() const throw()
+  - 待分类 cxx14/container/vector.hpp:1849 pop_back() throw()
+  - 待分类 cxx14/container/vector.hpp:1970 swap(vector& __x) throw()
+  - 待分类 cxx14/container/vector.hpp:2211 _M_erase_at_end(pointer __pos) throw()
+  - 待分类 cxx14/container/vector.hpp:2809 vector(const cxx14::tag<vector>& __x) throw()
+  - 待分类 cxx14/container/vector.hpp:2916 return *this;
+  - 待分类 cxx14/container/vector.hpp:3090 swap(vector& __x) throw()
+  - 待分类 cxx14/container/vector.hpp:3430 catch(...)
+  - 待分类 cxx14/container/vector.hpp:3434 _M_deallocate(__tmp, __n);
+  - 待分类 cxx14/container/vector.hpp:3435 throw;
+  - 待分类 cxx14/container/vector.hpp:578 if (__v.capacity() == __v.size())
+  - 待分类 cxx14/container/vector.hpp:1267 _Tp __tmp(__a1, __a2, __a3, __a4);
+  - 待分类 cxx14/container/vector.hpp:1645 else if (__new_size < size())
+  - 待分类 cxx14/container/vector.hpp:1789 back() throw()
+  - 待分类 cxx14/container/vector.hpp:2203 return (__len < size() || __len > max_size()) ? max_size() : __len;
+  - 待分类 cxx14/container/vector.hpp:2405 || (_M_p == __i._M_p && _M_offset < __i._M_offset);
+  - 待分类 cxx14/container/vector.hpp:2805 else if (__new_size < size())
+  - 待分类 cxx14/container/vector.hpp:2915 if (&__x == this)
+  - 待分类 cxx14/container/vector.hpp:2917 if (__x.size() > capacity())
+  - 待分类 cxx14/container/vector.hpp:3004 ? __asize * int(_S_word_bit) : __isize);
+  - 待分类 cxx14/container/vector.hpp:3393 return (__len < size() || __len > max_size()) ? max_size() : __len;
+  - 待分类 cxx14/container/vector.hpp:3455 && __position == end())
+  - 待分类 cxx14/container/vector.hpp:3757 cxx14::copy_backward(__position.base(),
+  - 待分类 cxx14/container/vector.hpp:3759 cxx14::fill(__position.base(), __position.base() + __n,
+  - 待分类 cxx14/container/vector.hpp:3773 cxx14::fill(__position.base(), __old_finish, __x_copy);
+  - 待分类 cxx14/container/vector.hpp:3832 if (__n != 0)
+  - 待分类 cxx14/container/vector.hpp:3939 cxx14::copy(__first, __mid, __position);
+  - 待分类 cxx14/container/vector.hpp:4103 if (__first != __last)
+  - 待分类 cxx14/container/vector.hpp:4151 && __position == end())
+## error：迁移 12 / 待分类 0 / 已覆盖移除 0
+## functional：迁移 48 / 待分类 2 / 已覆盖移除 0
+  - 待分类 cxx14/functional/function.hpp:2592 }
+  - 待分类 cxx14/functional/function.hpp:2728 }
+## iterator：迁移 0 / 待分类 0 / 已覆盖移除 0
+## memory：迁移 0 / 待分类 0 / 已覆盖移除 0
+## move：迁移 0 / 待分类 11 / 已覆盖移除 11
+  - 待分类 cxx14/move/move.hpp:730 }
+  - 待分类 cxx14/move/move.hpp:403 { ::new (static_cast<void*>(__dst)) T(__src); }
+  - 待分类 cxx14/move/move.hpp:411 { ::new (static_cast<void*>(__dst)) T(tag<T>(__src)); }
+  - 待分类 cxx14/move/move.hpp:419 static T* apply(T& __src) { return new T(__src); }
+  - 待分类 cxx14/move/move.hpp:426 static T* apply(T& __src) { return new T(tag<T>(__src)); }
+  - 待分类 cxx14/move/move.hpp:551 delete __p;
+  - 待分类 cxx14/move/move.hpp:557 delete __p;
+  - 待分类 cxx14/move/move.hpp:675 delete __p;
+  - 待分类 cxx14/move/move.hpp:736 return rvalue<T>(new T(v));
+  - 待分类 cxx14/move/move.hpp:737 }
+  - 待分类 cxx14/move/move.hpp:1266 }
+## smart_ptr：迁移 44 / 待分类 46 / 已覆盖移除 42
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:815 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:890 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:251 : __shared_ptr<_Tp>(__p, __d) { }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:491 { return __a.get() == __b.get(); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:507 { return __a.get() != __b.get(); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:530 return std::less<_CT>()(__a.get(), __b.get());
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:605 { return shared_ptr<_Tp>(__r, static_cast<_Tp*>(__r.get())); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:610 { return shared_ptr<_Tp>(__r, const_cast<_Tp*>(__r.get())); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:616 if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:693 { return shared_ptr<_Tp>(*this, std::nothrow); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:739 { return shared_ptr<_Tp>(this->_M_weak_this); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:743 { return shared_ptr<const _Tp>(this->_M_weak_this); }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:786 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:794 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:823 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:831 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:839 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:842 CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(5)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:843 CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(6)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:844 CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(7)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:845 CXX14_GEN_SHARED_PTR_ALLOCATE_SHARED(8)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:861 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:870 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:899 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:908 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:917 }
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:920 CXX14_GEN_SHARED_PTR_MAKE_SHARED(5)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:921 CXX14_GEN_SHARED_PTR_MAKE_SHARED(6)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:922 CXX14_GEN_SHARED_PTR_MAKE_SHARED(7)
+  - 待分类 cxx14/smart_ptr/shared_ptr.hpp:923 CXX14_GEN_SHARED_PTR_MAKE_SHARED(8)
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:742 _M_bool_dummy() const { }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1063 _M_bool_dummy() const { }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:490 { return cxx14::get<0>(__t) == pointer() ? false : true; }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:618 : _M_t(pointer(), __u.get().get_deleter())
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:679 assert(get() != pointer());
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:985 assert(get() != pointer());
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1235 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1250 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1267 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1288 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1311 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1337 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1366 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1398 }
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1407 __obj __p(new __elem[__num]());
+  - 待分类 cxx14/smart_ptr/unique_ptr.hpp:1409 }
+## tuple：迁移 1 / 待分类 5 / 已覆盖移除 3
+  - 待分类 cxx14/tuple/tuple.hpp:1987 }
+  - 待分类 cxx14/tuple/tuple.hpp:598 : _Inherited(__a1), _Base(__a0)
+  - 待分类 cxx14/tuple/tuple.hpp:1407 : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1))
+  - 待分类 cxx14/tuple/tuple.hpp:1880 return bool(cxx14::get<__i>(__t) == cxx14::get<__i>(__u)) &&
+  - 待分类 cxx14/tuple/tuple.hpp:1887 (!bool(cxx14::get<__i>(__u) < cxx14::get<__i>(__t)) &&
+## typeindex：迁移 0 / 待分类 0 / 已覆盖移除 0
+## type_traits：迁移 0 / 待分类 0 / 已覆盖移除 0
+## utility：迁移 0 / 待分类 0 / 已覆盖移除 0
+## variadic：迁移 18 / 待分类 0 / 已覆盖移除 0
