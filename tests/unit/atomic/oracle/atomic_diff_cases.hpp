@@ -4,7 +4,12 @@
  * 同一张用例表两侧分别编译：
  *   - atomic_diff_test.cpp        （-std=c++98，被测 cxx14::atomic）
  *   - oracle/atomic_diff_stdref.cpp（-std=c++14，参考 std::atomic）
- * 类型别名与命名空间经 __cplusplus 分支切换；两侧"可观察值"必须一致。
+ *
+ * 【纯 C++98 口径】cxx14 库本体只支持 C++98 单一标准，库头不存在语言标准分支；
+ * 本文件只是 **oracle 差分装置**：类型别名与命名空间按 ATOMIC_ORACLE_USE_STD
+ * 选侧——参考侧 TU 以 -std=c++14 编译并显式定义该宏（std::atomic），被测 TU
+ * 不定义（cxx14::atomic，纯 C++98）；不读取编译器版本宏，不改变库语义。
+ * 两侧"可观察值"必须一致。
  * 单序政策：本库只有 seq_cst，用例只使用标准非 explicit 接口（两侧都有）。
  * 已知差异**不进入**本表：①默认构造零初始化（std 侧未初始化，用例全部显式
  * 初始化）；②原子 flag 默认状态（std 需 ATOMIC_FLAG_INIT，用例先 clear()）；
@@ -20,7 +25,10 @@
  * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
  * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
 
-#if __cplusplus >= 201103L
+/* 侧选择仅由 oracle 自身的编译模式决定（不读编译器版本宏）：参考侧 TU 以
+ * -std=c++14 编译并显式定义 ATOMIC_ORACLE_USE_STD=1；被测 TU（-std=c++98）
+ * 不定义 → 走 cxx14::atomic。库本体纯 C++98，本文件仅差分装置。 */
+#if defined(ATOMIC_ORACLE_USE_STD)
 #include <atomic>
 #include <climits>
 #include <cstddef>
