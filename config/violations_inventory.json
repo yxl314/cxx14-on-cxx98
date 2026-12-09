@@ -512,7 +512,7 @@
       "batch": 3,
       "file": "concurrency/thread.hpp",
       "include": "cxx14/detail/platform/platform.hpp",
-      "line": 111,
+      "line": 119,
       "owner": "concurrency",
       "target_owner": "platform",
       "reason": "公共模块头直接包含平台内部头（绕过 platform facade）",

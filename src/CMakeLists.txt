@@ -126,7 +126,7 @@ int main() {
   // / __sync_val_compare_and_swap 等）；探针必须覆盖 CAS/fetch_add/自增，
   // 否则 is_lock_free 内联会掩盖链接依赖（clang22 -m32 实测）。
   cxx14::atomic<long long> __ll(0);
-  int __e = 0;
+  long long __e = 0;
   __ll.compare_exchange_strong(__e, 1);
   __ll.fetch_add(1);
   ++__ll;

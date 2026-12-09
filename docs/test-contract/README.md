@@ -7,33 +7,33 @@ v8.3.1 契约与测试规模（2026-12-09，真实项目移植吸收轮）
 --------------------------------------------------------
 
 本轮 v8.3 接口一致性探针后，各模块契约与测试资产如下（TU/用例/负向按
-`tests/unit/<模块>/*.cpp`、`grep -c '^TEST('`、`tests/negative/<模块>/*.cpp` 实点；
+`tests/unit/<模块>/*.cpp`、`grep -rhE '^[[:space:]]*TEST(_F|_P)?\('`、`tests/negative/<模块>/*.cpp` 实点；
 契约文件行数以 `tools/check_contract_refs.py --repo .` 的计数为准）。每个模块新增
 `tests/unit/<模块>/api_conformance*_test.cpp`（契约表每个 A/B 行一个
 `CONFORMANCE-ROW` 签名级探针；container 按两半区拆 2 个 TU）。
 
 | 模块 | 契约文件 | 单元 TU | gtest 用例 | 负向用例 |
 |---|---|---|---|---|
-| algorithm | `algorithm.md` | 20 | 250 | 10 |
-| atomic | `atomic.md` | 18 | 93 | 14 |
+| algorithm | `algorithm.md` | 22 | 263 | 10 |
+| atomic | `atomic.md` | 18 | 104 | 14 |
 | bitset | `bitset.md` | 9 | 89 | 3 |
 | chrono | `chrono.md` | 14 | 103 | 18 |
 | concurrency | `concurrency.md` | 29 | 313 | 14 |
-| container（两半区） | `container-sequences.md` + `container-associative.md` | 53 | 518 | 18 |
+| container（两半区） | `container-sequences.md` + `container-associative.md` | 55 | 528 | 18 |
 | error | `error.md` | 5 | 70 | 12 |
-| functional | `functional.md` | 22 | 183 | 14 |
-| iterator | `iterator.md` | 12 | 90 | 5 |
-| memory | `memory.md` | 13 | 125 | 13 |
+| functional | `functional.md` | 22 | 184 | 14 |
+| iterator | `iterator.md` | 14 | 101 | 6 |
+| memory | `memory.md` | 14 | 130 | 13 |
 | move | `move.md` | 12 | 115 | 12 |
 | smart_ptr | `smart_ptr.md` | 25 | 172 | 20 |
-| tuple | `tuple.md` | 13 | 102 | 21 |
+| tuple | `tuple.md` | 14 | 106 | 21 |
 | type_traits | `type_traits.md` | 12 | 167 | 44 |
 | typeindex | `typeindex.md` | 6 | 47 | 4 |
 | utility | `utility.md` | 9 | 85 | 11 |
 | variadic | `variadic.md` | 7 | 64 | 7 |
-| **17 模块合计** | 18 份（container 两半区） | **279** | **2,586** | **240** |
+| **17 模块合计** | 18 份（container 两半区） | **287** | **2,641** | **241** |
 | 伞头 `cxx14` | `cxx14.md` | 32 | 104 | 6 |
-| **全仓合计** | **19 份契约** | **320** | **2,740** | **246** |
+| **全仓合计** | **19 份契约** | **319** | **2,745** | **247** |
 
 > 验收口径（v8.3.1 起）：`ctest` 全量 **375/375**（319 单元 TU + 11 集成 + 45
 > infra，`CXX14_ENABLE_INFRA_TESTS=ON`；`-DCXX14_ENABLE_COVERAGE=ON` 为 **376**
