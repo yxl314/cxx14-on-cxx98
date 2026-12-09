@@ -32,6 +32,7 @@
 #include <gtest/gtest.h>
 
 #include <pthread.h>
+#include <sys/time.h>
 
 namespace
 {
@@ -66,10 +67,23 @@ void* holder_main(void* arg)
 		if (seen)
 			break;
 	}
-	volatile long window = 0;
-	for (long i = 0; i < 2000000L; ++i)
-		window += i;
-	(void)window;
+	/* 墙钟时间窗（200ms）而非固定指令数：TSan/ASan 重度插桩会把 2e6 次循环
+	 * 放大到分钟级（v8.3.1 TSan 全量实测 ctest 300s TIMEOUT）；时间窗在
+	 * 任何插桩倍率下都保证 main 的 while 条件至少观察一次「已占用」，同时
+	 * 有界（gettimeofday 无 -lrt 依赖，centos6/clang3.4 可用）。 */
+	{
+		struct timeval __start, __now;
+		volatile long window = 0;
+		::gettimeofday(&__start, 0);
+		do
+		{
+			for (long i = 0; i < 1000L; ++i)
+				window += i;
+			::gettimeofday(&__now, 0);
+		} while ((__now.tv_sec - __start.tv_sec) * 1000L
+			 + (__now.tv_usec - __start.tv_usec) / 1000L < 200L);
+		(void)window;
+	}
 
 	h->lock->unlock();
 	return 0;

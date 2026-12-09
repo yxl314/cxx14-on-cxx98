@@ -175,8 +175,11 @@ inline void *ptr_worker(void *p)
 /* 4 线程争用同一 atomic<int*>：CAS 重试循环回边/失败路径在竞争下执行。 */
 inline void run_pointer_contention(int *buffer, ::std::size_t buffer_size)
 {
-	const int kThreads = 8;
-	const int kIterations = 20000;
+	/* 4 线程 × 1000 轮：仍保证 CAS 重试/失败路径在竞争下执行，同时避免
+	 * TSan（每个原子操作经运行时内部锁模拟）下 8×20000×6 次的锁护航
+	 * livelock（v8.3.1 实测 TSan 300s TIMEOUT；普通/ASan 构建无此问题）。 */
+	const int kThreads = 4;
+	const int kIterations = 1000;
 	cxx14::atomic<int *> target(&buffer[0]);
 	Gate gate;
 	gate_init(&gate);
