@@ -597,7 +597,33 @@ struct atomic_ops<atomic_backend_atomic, T>
 {
 	static T load(const T* address)
 	{
+		/* A4（v8.3.1 真实项目 canary）：GCC 14/15 在 -O2/-O3 下对这里深度内联
+		 * 的 8 字节 __atomic_load_n 产生 -Wstringop-overflow 误报：
+		 *   atomic.hpp:600:24: warning: '__atomic_load_8' writing 8 bytes into
+		 *   a region of size 0 overflows the destination
+		 * 证据/定位（_matrix/canary/README.md §A4）：
+		 *   * 最小复现：g++ 14.3.0 / 15.2.0，-std=c++11|14 -O2|-O3 + 本库
+		 *     include，ConcurrentQueue 显式 producer enqueue_bulk（BLOCK_SIZE=4）
+		 *     即可复现；g++ 11.5.0、clang 22 与 -O0/-O1 不复现；
+		 *   * 同一误报在宿主 libstdc++ 的 std::atomic load
+		 *     （bits/atomic_base.h:501）上同样出现 ⇒ 不是本 wrapper 写法问题；
+		 *     改写为 __atomic_load/volatile 指针/临时变量后告警只是迁移到新行，
+		 *     不消失，故不改热路径。
+		 * 因此只做「本函数一行」的最小范围抑制（GCC 版本守卫取 >= 12：14/15
+		 * 实测复现、11 不复现，12/13 未实测按保守上界纳入）。抑制范围不含任何
+		 * 内存写入语义，库的原子语义/性能路径不变。
+		 * 守卫用平台层归一化宏（CXX14_COMPILER_*，business 头不得出现原始
+		 * __GNUC__/__clang__）；GCC 诊断 pragma 由本文件就近使用（编译器轴
+		 * 已有 CXX14_DETAIL_DIAG_* 通用封装，但无该告警专用宏；如需全库复用
+		 * 再收进 detail/platform/compiler/diagnostics.hpp）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
 		return CXX14_ATOMIC_RAW_LOAD_N(const_cast<T*>(address), __ATOMIC_SEQ_CST);
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000
+# pragma GCC diagnostic pop
+#endif
 	}
 
 	static void store(T* address, T value)

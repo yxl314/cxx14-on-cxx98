@@ -24,6 +24,83 @@
 - 回归测试：`tests/unit/type_traits/construct_test.cpp` 增加 C++11+ 守卫断言
   （`std::unique_ptr` 移动 noexcept 为 true、拷贝为 false）。
 
+## [8.3.1] - 2026-12-09
+
+> **真实项目移植验证吸收轮**。依据 `example/port` 移植报告（cpp-sort 1.17.3 /
+> moodycamel::ConcurrentQueue v1.0.5，24 个最小复现）逐条核验，吸收其中可无损
+> 实施的 A 类缺陷与 C 类缺口，其余按 B/C 边界文档化（不改实现）。
+
+### Fixed
+
+- **A1（消费方言）`is_integral`/`is_unsigned` 等 trait 不覆盖 `char16_t/char32_t`**
+  （真实消费方 cpp-sort 3 条断言失败）：`CXX14_LANG_VERSION >= 201103L` 守卫下补
+  `is_integral_impl<char16_t/char32_t>`，`is_unsigned`/`is_signed`/`is_arithmetic`
+  /`is_fundamental` 推导一致；C++98 交付基线不可见、行为逐字不变。
+- **A2（消费方言）`begin/end/cbegin/cend/rbegin/rend/crbegin/crend` 不接受
+  「仅成员 begin()」的 range**（cpp-sort 移植 22/125 TU 编译失败）：C++11+ 消费者
+  模式下改用 trailing-return `decltype(成员调用)`（12 个重载，与 std
+  `[iterator.range]` 一致）；C++98 分支保留嵌套 typedef 语义（B 边界，契约 row
+  28/29/30 标注双模式）。
+- **A3 伞头在 `-Wconversion` 下 3 条自身告警**：`hashtable_policy` 桶数计算显式
+  double 精度路径（n ≤ 2^53 与 libstdc++ 逐位一致）、`shared_ptr_base` 引用计数
+  显式 `_Atomic_word` 转换；`tools/umbrella_warning_check.py` 零容忍检查接入 CI。
+- **A4 `atomic.hpp` load 包装在 GCC 14/15 `-O2` 的 `-Wstringop-overflow` 误报**：
+  canary 最小复现（CQ `enqueue_bulk` 上下文；宿主 libstdc++ 同形态同告警）确认
+  为 GCC 中端误报；仅 load 的 return 一行做局部 pragma（
+  `CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000` 守卫），热路径/语义不变。
+- **C2 透明比较器缺默认模板实参（契约违背）**：`docs/test-contract/functional.md`
+  #2 已声明 `less<>` 语义，但 `cxx14::less<>`/`greater<>`/`equal_to<>`/
+  `not_equal_to<>`/`less_equal<>`/`greater_equal<>` 均不可构造；6 个主模板补
+  `= void` 默认实参（C++98 合法），补 `TransparentComparatorsEmptyTemplateArgument`
+  回归用例。
+- **测试资产 5 处（ASan/TSan 实测）**：`transform` 自追加 UB（heap-use-after-free）、
+  `move_to_heap` 调用点未回收堆对象（LSan 泄漏）、`_M_destroy` 臂未先 dispose
+  （LSan 泄漏）、spinlock 争用用例固定指令数窗口在 TSan 插桩下超 ctest 300s
+  超时（改 200ms 墙钟窗口，任何插桩倍率有界）、lock 后端指针 CAS 竞争矩阵
+  8 线程 × 20000 轮 × 6 操作在 TSan 运行时内部锁下 livelock（300s TIMEOUT；
+  gdb 线程栈实证），降至 4 线程 × 1000 轮（仍覆盖 CAS 重试/失败路径）。
+
+### Added
+
+- **C++11/14 消费方言测试基础设施**：`tests/CMakeLists.txt` 真实 C++11 能力探测
+  （`try_compile`，MSVC 用 `/std:c++14 /Zc:__cplusplus`）条件注册
+  `tests/unit/cxx14/consumer_dialect_test.cpp`（6 TEST）；`tools/fake_green_guard.py`
+  按同一能力对账跳过（不把「按能力不注册」判假绿）。
+- **实例化矩阵 + 行为级契约测试**：8 个新 TU / 43 TEST（iterator、container、
+  algorithm、memory、tuple 的类型类别 × 迭代器类别 × 分配器 × 异常路径矩阵；
+  algorithm/container/iterator 行为级契约：返回值/顺序/稳定性/异常安全/边界）。
+- **真实项目 canary**：`_matrix/run_canary.sh` + `_matrix/canary/`（cpp-sort 1.17.3
+  与 ConcurrentQueue v1.0.5 按 pin 只读基线移植构建，`CANARY ... PASS` 摘要行、
+  失败非 0、缺环境打印 SKIP 不假 PASS）；`.github/workflows/ci.yml` 增
+  `canary`（schedule/workflow_dispatch/release）与 `lint-umbrella-warnings` job。
+- **B/C 边界文档化**：`docs/cxx14兼容说明.md` §12.1/§14、
+  `docs/cxx14与std的能力对照表.md` §7.1、`docs/test-contract/README.md` 真实项目
+  验证小节：B1–B9（tag 移动载体、两套迭代器 tag、swap 标量、exchange 可拷贝、
+  declval 左值、unique_ptr tag、reverse/move_iterator 与 pair/tuple 类型身份）
+  与明确不吸收的 C4（`make_unique` 返回 `unique_ptr`）、C6（宿主 `std::pair/tuple`
+  互操作）、C7（`std::chrono` 转换）登记为边界并给适配建议。
+
+### Changed
+
+- 覆盖率例外锚点随 A4 的 26 行插入整体迁移并逐条重算 sha（371 条）；真实项目
+  验证发现的问题文件（atomic/smart_ptr 等）锚点全部重校验。
+- 版本 **8.3.1**（`version.hpp` 单一事实源）；`README` 徽章与验收口径同步
+  （`run_all` 15/15、`ctest` 376/376）。
+
+### Validation（本机 2026-12-09）
+
+- gcc 15.2 / clang 22.1 Release：**376/376 PASS、0 warning**（320 单元 TU +
+  11 集成 + 45 infra）。
+- ASan+UBSan **376/376 PASS**；TSan **376/376 PASS**（`halt_on_error=1`）。
+- `run_all.py` **15/15 PASS**；`conformance_guard` 973 契约行 PASS；
+  `coverage_report.py --gate`：line **13909/13909 = 100%**、决策点分支
+  **2276/2276 = 100%**、例外 371 条 sha 锚点逐条校验。
+- canary：`CANARY cq: PASS 45/45 warns=0 combos=6/6`、`CANARY a4: PASS gcc15 -O2
+  warnings=0`；cpp-sort 需联网拉 Catch2/RapidCheck，网络不可达时打印 SKIP（不假
+  PASS；连通环境下实测 1356/1356 PASS，证据见 `_matrix/canary/README.md`）。
+- 多机矩阵（win11/ubuntu26/ubuntu16/centos6/macOS）待本轮推送后统一验收，
+  结果将回填 `_matrix/接口探针验收报告.md` §5 与 `docs/平台能力矩阵.md`。
+
 ## [8.3.0] - 2026-12-08
 
 > **接口一致性探针轮（测试体系结构性修复）**。回答 v8.2.0 复盘问题：「为什么

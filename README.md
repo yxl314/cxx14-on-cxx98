@@ -1,9 +1,9 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集（标准模块化布局）
 
-[![Version](https://img.shields.io/badge/version-8.3.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-8.3.1-blue.svg)](CHANGELOG.md)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 [![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)](docs/平台能力矩阵.md)
-[![Gates](https://img.shields.io/badge/gates-14%2F14%20PASS-brightgreen.svg)](tools/guards/run_all.py)
+[![Gates](https://img.shields.io/badge/gates-15%2F15%20PASS-brightgreen.svg)](tools/guards/run_all.py)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施**逐条改造**成纯 C++98，并配套自研基础模块：
 构建与运行只需要一个支持 **C++98** 的编译器，不需要 C++11 及以上标准，也不依赖

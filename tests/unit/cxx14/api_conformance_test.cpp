@@ -162,7 +162,7 @@ TEST(ApiConformanceCxx14, ExtShimMacroRestore)
   // 本 TU 锁「伞头包含后可用公开面 + 文档化残留宏 CXX14_DEBUG_PEDASSERT」。
   CXX14_CONFORMANCE_TYPE(VecInt);
   enum { cxx14_probe_version_patch = CXX14_VERSION_PATCH };
-  EXPECT_EQ(0, (int)cxx14_probe_version_patch);
+  EXPECT_EQ(1, (int)cxx14_probe_version_patch);
 }
 
 // #6 宿主宏环境不改变（BUG-CXX14-001 回归）
@@ -188,7 +188,7 @@ TEST(ApiConformanceCxx14, MacroResidualSurface)
     cxx14_probe_version_encoded = CXX14_VERSION,
     cxx14_probe_version_atleast = CXX14_VERSION_ATLEAST(8, 0, 0)
   };
-  EXPECT_EQ(80300, (int)cxx14_probe_version_encoded);  // v8.3.0 轮次版本
+  EXPECT_EQ(80301, (int)cxx14_probe_version_encoded);  // v8.3.1 轮次版本
   EXPECT_EQ(1, (int)cxx14_probe_version_atleast);
 }
 
@@ -201,7 +201,7 @@ TEST(ApiConformanceCxx14, VersionHeader)
   EXPECT_TRUE(s != 0);
   EXPECT_EQ(8, (int)CXX14_VERSION_MAJOR);
   EXPECT_EQ(3, (int)CXX14_VERSION_MINOR);
-  EXPECT_EQ(0, (int)CXX14_VERSION_PATCH);
+  EXPECT_EQ(1, (int)CXX14_VERSION_PATCH);
 }
 
 // #9 伞头不依赖 detail（公开面纯净）
