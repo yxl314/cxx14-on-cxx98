@@ -3225,6 +3225,14 @@ struct nothrow_copy_assign_impl<T, true>
 /* 不抛析构（近似：非类类型恒真；类类型仅平凡析构判真——GCC 无
    __has_nothrow_destructor，非平凡但 noexcept 的析构会误判 false）。 */
 #if CXX14_LANG_VERSION >= 201103L
+# if CXX14_COMPILER_MSVC
+/* MSVC：析构表达式探针的 `declval<T&>().~T()` 在 MSVC 解析为 C2059（模板
+   依赖伪析构调用），改用编译器内建（VS2022 实测可用）。 */
+template <typename T>
+struct nothrow_dtor_impl_base : integral_constant<bool, !!__is_nothrow_destructible(T)>
+{
+};
+# else
 /* C++11+：用析构表达式探针（GCC 15 无 __is_nothrow_destructible 内建）。
    非类/联合类型：非 void/函数 → 恒 true（数组由外层 array 分派按元素递归）。 */
 template <typename T, bool = is_class<T>::value || is_union<T>::value>
@@ -3239,7 +3247,7 @@ struct nothrow_dtor_class_probe : false_type
 };
 
 template <typename T>
-struct nothrow_dtor_class_probe<T, decltype(void(declval<T &>().~T()))>
+struct nothrow_dtor_class_probe<T, decltype(declval<T &>().~T())>
 	: integral_constant<bool, noexcept(declval<T &>().~T())>
 {
 };
@@ -3253,6 +3261,7 @@ template <typename T>
 struct nothrow_dtor_impl_base : nothrow_dtor_probe_base<T>
 {
 };
+# endif /* CXX14_COMPILER_MSVC */
 #elif defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
 template <typename T>
 struct nothrow_dtor_impl_base : integral_constant<bool, __is_nothrow_destructible(T)>
@@ -3278,6 +3287,13 @@ struct nothrow_dtor_impl_base
 /* 可析构（保守近似：非类类型恒真；类类型仅平凡析构判真——protected/private
    析构不会误判 true，但非平凡公共析构类会误判 false）。 */
 #if CXX14_LANG_VERSION >= 201103L
+# if CXX14_COMPILER_MSVC
+/* MSVC：同 nothrow 分支，改用内建。 */
+template <typename T>
+struct destructible_impl_base : integral_constant<bool, !!__is_destructible(T)>
+{
+};
+# else
 /* C++11+：析构表达式 SFINAE 探针；私有/受保护析构 → 探针替换失败 → false。 */
 template <typename T, bool = is_class<T>::value || is_union<T>::value>
 struct destructible_probe_base
@@ -3291,7 +3307,7 @@ struct destructible_class_probe : false_type
 };
 
 template <typename T>
-struct destructible_class_probe<T, decltype(void(declval<T &>().~T()))> : true_type
+struct destructible_class_probe<T, decltype(declval<T &>().~T())> : true_type
 {
 };
 
@@ -3304,6 +3320,7 @@ template <typename T>
 struct destructible_impl_base : destructible_probe_base<T>
 {
 };
+# endif /* CXX14_COMPILER_MSVC */
 #elif defined(CXX14_TT_DESTRUCTIBLE)
 template <typename T>
 struct destructible_impl_base : integral_constant<bool, __is_destructible(T)>

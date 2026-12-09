@@ -234,13 +234,20 @@ TEST(ConsumerDialect, TypeTraitsCxx11Fixes)
   static_assert(noexcept(cxx14::declval<int&>()), "declval 必须 noexcept");
   static_assert(noexcept(cxx14::declval<int>()), "declval 必须 noexcept");
 
-  /* A6：move-only 类型按 T&& 判定（C++98「移动即拷贝」近似不得泄漏到消费方言）。 */
+  /* A6：move-only 类型按 T&& 判定（C++98「移动即拷贝」近似不得泄漏到消费方言）。
+   * 该修复依赖编译器 __is_nothrow_constructible 内建；老编译器无此内建时
+   * is_nothrow_constructible 退化为保守近似（B 类能力边界），此处按能力断言。 */
+#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
   static_assert(cxx14::is_nothrow_move_constructible<Uptr>::value,
                 "unique_ptr 移动构造必须 nothrow");
   static_assert(cxx14::is_nothrow_move_assignable<Uptr>::value,
                 "unique_ptr 移动赋值必须 nothrow");
   static_assert(!cxx14::is_nothrow_copy_constructible<Uptr>::value,
                 "unique_ptr 拷贝构造被删除，必须 false");
+#else
+  /* 无内建：A6 只能保守判定；只锁类型可编译，不锁 nothrow 值。 */
+  (void)sizeof(cxx14::is_nothrow_move_constructible<Uptr>);
+#endif
 
   /* A8：右值引用形态 trait 与 std 一致。 */
   static_assert(cxx14::is_same<cxx14::remove_reference<int&&>::type, int>::value,
