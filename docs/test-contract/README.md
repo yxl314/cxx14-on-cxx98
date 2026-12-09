@@ -35,12 +35,15 @@ v8.3.1 契约与测试规模（2026-12-09，真实项目移植吸收轮）
 | 伞头 `cxx14` | `cxx14.md` | 32 | 104 | 6 |
 | **全仓合计** | **19 份契约** | **320** | **2,740** | **246** |
 
-> 验收口径（v8.3.1 起）：`ctest` 全量 **376/376**（319 单元 TU + 11 集成 + 46
-> infra，`CXX14_ENABLE_INFRA_TESTS=ON`）；`run_all.py` **15/15** PASS（新增
-> `conformance_guard`）；**每个 A/B 契约行都有 `CONFORMANCE-ROW` 签名级探针**
+> 验收口径（v8.3.1 起）：`ctest` 全量 **375/375**（319 单元 TU + 11 集成 + 45
+> infra，`CXX14_ENABLE_INFRA_TESTS=ON`；`-DCXX14_ENABLE_COVERAGE=ON` 为 **376**
+> = 375 + 1 覆盖率门禁；默认 330；`-DCXX14_BUILD_EXAMPLES=ON` 为 380）；
+> `run_all.py` **16/16** PASS（新增 `conformance_guard`、`port_branch_guard`）；
+> **每个 A/B 契约行都有 `CONFORMANCE-ROW` 签名级探针**
 > （973 条契约行、`tools/conformance_guard.py --gate` PASS，规范见
 > `../test-spec.md` §5.6）；覆盖率例外登记使用源码行锚点（§5.1 v8.3 格式，
-> 17 份共 376 条，锚点失效门禁 FAIL）；分支分母 = 控制流决策点（§5.1.2）。探针使 v8.2.0 的接口级逃逸缺陷（返回类型/模板未实例化/
+> 12 份非空例外文件共 **376 条**（`docs/test-contract/` 下 17 份例外文件，5 份为空），
+> 锚点失效门禁 FAIL）；分支分母 = 控制流决策点（§5.1.2）。探针使 v8.2.0 的接口级逃逸缺陷（返回类型/模板未实例化/
 > 隐式转换）成为编译期可捕获错误。
 > 各模块狩猎/修复的缺陷与边界证据见 `（已归档，不入库）`。
 
