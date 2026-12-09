@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 #if defined(__cplusplus) && __cplusplus >= 201103L
 #include <memory>
+#include <type_traits>
 #endif
 
 namespace
@@ -281,6 +282,20 @@ TEST(TypeTraitsConstruct, NothrowFamily)
 	/* A7：declval 必须 noexcept（range-v3 的 noexcept 传播链依赖）。 */
 	EXPECT_TRUE(noexcept(cxx14::declval<int &>()));
 	EXPECT_TRUE(noexcept(cxx14::declval<int>()));
+	/* A8：右值引用形态 trait 与 std 对齐（C++11+ 守卫）。 */
+	EXPECT_TRUE((cxx14::is_reference<int &&>::value));
+	EXPECT_FALSE((cxx14::is_lvalue_reference<int &&>::value));
+	EXPECT_TRUE((cxx14::is_rvalue_reference<int &&>::value));
+	EXPECT_FALSE((cxx14::is_function<int &&>::value));
+	EXPECT_TRUE((std::is_same<cxx14::remove_reference<int &&>::type, int>::value));
+	EXPECT_TRUE((std::is_same<cxx14::decay<int &&>::type, int>::value));
+	EXPECT_TRUE((std::is_same<cxx14::add_rvalue_reference<int>::type, int &&>::value));
+	EXPECT_TRUE((std::is_same<cxx14::add_rvalue_reference<int &>::type, int &>::value));
+	EXPECT_TRUE((std::is_same<cxx14::add_pointer<int &&>::type, int *>::value));
+	/* A9：非平凡但 noexcept 析构不能误判 false。 */
+	struct ct_noex_dtor { ~ct_noex_dtor() {} };
+	EXPECT_TRUE((cxx14::is_destructible<ct_noex_dtor>::value));
+	EXPECT_TRUE((cxx14::is_nothrow_destructible<ct_noex_dtor>::value));
 #endif
 #if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
 	/* Clang：__is_nothrow_destructible 精确（dtor 有 throw() 规格 -> true）。 */

@@ -797,6 +797,15 @@ struct remove_reference<T &>
 	typedef T type;
 };
 
+#if defined(__cplusplus) && __cplusplus >= 201103L
+/* C++11+：右值引用形态（C++98 语法无法拼写，只在 C++11+ 编译时可见）。 */
+template <typename T>
+struct remove_reference<T &&>
+{
+	typedef T type;
+};
+#endif
+
 /* add_lvalue_reference：C++98 没有引用折叠，且 void 不可引用。
    引用类型原样返回（`int &` -> `int &`），void 及其 cv 形态按标准返回自身。
    函数类型可以加引用（`int()` -> `int (&)()`），与标准一致。
@@ -865,10 +874,71 @@ struct add_lvalue_reference<const volatile void>
  *   - 不可引用函数类型（cv 限定函数）返回自身
  * 使用效果一致：消费端“按引用接收 + 移动契约”由 tag<T> 重载承担；类型拼写
  * 不同是 C++98 语言的硬边界，文档化、不假装 `T&&`。 */
+#if defined(__cplusplus) && __cplusplus >= 201103L
+/* C++11+ 语义：T 非引用/非 void/非不可引用函数 → `T&&`；引用折叠：
+   `T&` → `T&`、`T&&` → `T&&`；不可引用函数类型（abominable）返回自身。 */
+namespace detail
+{
+template <typename T, bool = is_abominable_function<T>::value>
+struct add_rvalue_reference_impl
+{
+	typedef T &&type;
+};
+
+template <typename T>
+struct add_rvalue_reference_impl<T, true>
+{
+	typedef T type;
+};
+} // namespace detail
+
+template <typename T>
+struct add_rvalue_reference : detail::add_rvalue_reference_impl<T>
+{
+};
+
+template <typename T>
+struct add_rvalue_reference<T &>
+{
+	typedef T &type;
+};
+
+template <typename T>
+struct add_rvalue_reference<T &&>
+{
+	typedef T &&type;
+};
+
+template <>
+struct add_rvalue_reference<void>
+{
+	typedef void type;
+};
+
+template <>
+struct add_rvalue_reference<const void>
+{
+	typedef const void type;
+};
+
+template <>
+struct add_rvalue_reference<volatile void>
+{
+	typedef volatile void type;
+};
+
+template <>
+struct add_rvalue_reference<const volatile void>
+{
+	typedef const volatile void type;
+};
+#else
+/* C++98 边界：无右值引用类型可用，退化为 add_lvalue_reference（文档化）。 */
 template <typename T>
 struct add_rvalue_reference : add_lvalue_reference<T>
 {
 };
+#endif
 
 /* ────────────────────────────── 指针变换 ────────────────────────────── */
 
@@ -1231,6 +1301,24 @@ template <typename T>
 struct is_rvalue_reference : false_type
 {
 };
+
+#if defined(__cplusplus) && __cplusplus >= 201103L
+/* C++11+：右值引用形态（C++98 类型空间没有该形态，故只在此守卫内出现）。 */
+template <typename T>
+struct is_reference<T &&> : true_type
+{
+};
+
+template <typename T>
+struct is_lvalue_reference<T &&> : false_type
+{
+};
+
+template <typename T>
+struct is_rvalue_reference<T &&> : true_type
+{
+};
+#endif
 
 /* ────────────────────────────── 数组变换 ────────────────────────────── */
 
@@ -3136,7 +3224,36 @@ struct nothrow_copy_assign_impl<T, true>
 
 /* 不抛析构（近似：非类类型恒真；类类型仅平凡析构判真——GCC 无
    __has_nothrow_destructor，非平凡但 noexcept 的析构会误判 false）。 */
-#if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
+#if defined(__cplusplus) && __cplusplus >= 201103L
+/* C++11+：用析构表达式探针（GCC 15 无 __is_nothrow_destructible 内建）。
+   非类/联合类型：非 void/函数 → 恒 true（数组由外层 array 分派按元素递归）。 */
+template <typename T, bool = is_class<T>::value || is_union<T>::value>
+struct nothrow_dtor_probe_base
+	: integral_constant<bool, !is_void<T>::value && !is_function<T>::value>
+{
+};
+
+template <typename T, typename = void>
+struct nothrow_dtor_class_probe : false_type
+{
+};
+
+template <typename T>
+struct nothrow_dtor_class_probe<T, decltype(void(declval<T &>().~T()))>
+	: integral_constant<bool, noexcept(declval<T &>().~T())>
+{
+};
+
+template <typename T>
+struct nothrow_dtor_probe_base<T, true> : nothrow_dtor_class_probe<T>
+{
+};
+
+template <typename T>
+struct nothrow_dtor_impl_base : nothrow_dtor_probe_base<T>
+{
+};
+#elif defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
 template <typename T>
 struct nothrow_dtor_impl_base : integral_constant<bool, __is_nothrow_destructible(T)>
 {
@@ -3160,7 +3277,34 @@ struct nothrow_dtor_impl_base
 
 /* 可析构（保守近似：非类类型恒真；类类型仅平凡析构判真——protected/private
    析构不会误判 true，但非平凡公共析构类会误判 false）。 */
-#if defined(CXX14_TT_DESTRUCTIBLE)
+#if defined(__cplusplus) && __cplusplus >= 201103L
+/* C++11+：析构表达式 SFINAE 探针；私有/受保护析构 → 探针替换失败 → false。 */
+template <typename T, bool = is_class<T>::value || is_union<T>::value>
+struct destructible_probe_base
+	: integral_constant<bool, !is_void<T>::value && !is_function<T>::value>
+{
+};
+
+template <typename T, typename = void>
+struct destructible_class_probe : false_type
+{
+};
+
+template <typename T>
+struct destructible_class_probe<T, decltype(void(declval<T &>().~T()))> : true_type
+{
+};
+
+template <typename T>
+struct destructible_probe_base<T, true> : destructible_class_probe<T>
+{
+};
+
+template <typename T>
+struct destructible_impl_base : destructible_probe_base<T>
+{
+};
+#elif defined(CXX14_TT_DESTRUCTIBLE)
 template <typename T>
 struct destructible_impl_base : integral_constant<bool, __is_destructible(T)>
 {
