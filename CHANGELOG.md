@@ -10,6 +10,20 @@
 - 条目只写可由 git 历史/验证证据核实的事实；无日期的「待发布」条目统一放在
   `Unreleased` 段。
 
+## [Unreleased]
+
+### Fixed
+
+- **C++11+ 消费方 `is_nothrow_move_constructible`/`is_nothrow_move_assignable` 误判
+  move-only 类型**（range-v3 移植中发现的 A 类缺陷）：原实现按 C++98「移动即拷贝」
+  委托拷贝 trait，导致 `cxx14::is_nothrow_move_constructible<std::unique_ptr<int>>`
+  为 false（宿主 std 为 true），破坏 `noexcept` 传播链（如 range-v3
+  `static_assert(noexcept(iter_move(it)))`）。现按 `#if __cplusplus >= 201103L` 守卫
+  改用 `is_nothrow_constructible<T, T&&>` / `is_nothrow_assignable<T&, T&&>`；
+  C++98 模式行为不变。
+- 回归测试：`tests/unit/type_traits/construct_test.cpp` 增加 C++11+ 守卫断言
+  （`std::unique_ptr` 移动 noexcept 为 true、拷贝为 false）。
+
 ## [8.3.0] - 2026-12-08
 
 > **接口一致性探针轮（测试体系结构性修复）**。回答 v8.2.0 复盘问题：「为什么

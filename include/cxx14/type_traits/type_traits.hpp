@@ -1084,6 +1084,24 @@ template <>
 struct is_integral_impl<platform::compiler::unsigned_long_long> : true_type
 {
 };
+
+#if CXX14_LANG_VERSION >= 201103L
+/* task-76（v8.3.1，A1 消费方言）：C++11 起 char16_t / char32_t 是独立的
+ * 无符号整型类型（[basic.fundamental]），std::is_integral / is_unsigned /
+ * is_arithmetic 对二者为 true、is_signed 为 false。C++98 模式（默认交付口径）
+ * 不进入本分支：这两个类型在 C++98 语言中不存在，行为逐字不变。
+ * is_signed<char16_t>/is_signed<char32_t> 由 is_signed_impl 缺省 false_type
+ * 推导（无需单列）；is_unsigned 随之由 is_integral && !is_signed 得到 true。 */
+template <>
+struct is_integral_impl<char16_t> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<char32_t> : true_type
+{
+};
+#endif
 } // namespace detail
 
 template <typename T>
@@ -1824,8 +1842,16 @@ struct declval_result<const volatile void>
    C++98 里 `declval<T>()` 给的是左值引用（C++11 declval 是 xvalue）；该差异
    会影响"目标是引用"的判定，is_convertible 已对"非 const 左值引用目标"在
    内部改用"按值返回制造 prvalue"的探针修正（见 is_convertible 注释）。 */
+/* C++11 的 std::declval 声明为 noexcept；本库在 C++11+ 模式补 noexcept，
+   C++98 模式用 throw() 等价，保证 `noexcept(cxx14::declval<T>())` 为 true
+   （消费方在 noexcept 传播链里依赖该性质；缺失会导致误判 false）。 */
+#if defined(__cplusplus) && __cplusplus >= 201103L
 template <typename T>
-typename detail::declval_result<T>::type declval();
+typename detail::declval_result<T>::type declval() noexcept;
+#else
+template <typename T>
+typename detail::declval_result<T>::type declval() throw();
+#endif
 
 /* ────────────────────── common_type（B 项：1~8 元定长）──────────────────────
  *
@@ -4248,12 +4274,20 @@ struct is_nothrow_copy_constructible : detail::nothrow_copy_ctor_impl<T>
 {
 };
 
-/* is_nothrow_move_constructible（B，移动即拷贝）：与
-   is_nothrow_copy_constructible 同值。 */
+/* is_nothrow_move_constructible（B）：C++98 无移动构造，「移动即拷贝」；
+   C++11+ 消费方（本头也可被 -std=c++11/14 编译）必须用 T&& 形式判定，
+   否则 move-only 类型（如 std::unique_ptr）会被误判为 false。 */
+#if defined(__cplusplus) && __cplusplus >= 201103L
+template <typename T>
+struct is_nothrow_move_constructible : is_nothrow_constructible<T, T &&>
+{
+};
+#else
 template <typename T>
 struct is_nothrow_move_constructible : is_nothrow_copy_constructible<T>
 {
 };
+#endif
 
 /* is_nothrow_assignable<T, U>（B）：有 __is_nothrow_assignable 时精确；
    无内建时恒假（保守假阴性）。 */
@@ -4268,12 +4302,19 @@ struct is_nothrow_copy_assignable : detail::nothrow_copy_assign_impl<T>
 {
 };
 
-/* is_nothrow_move_assignable（B，移动即拷贝）：与
-   is_nothrow_copy_assignable 同值。 */
+/* is_nothrow_move_assignable（B）：C++98 无移动赋值，「移动即拷贝」；
+   C++11+ 消费方用 T&& 形式判定（move-only 类型不能误判）。 */
+#if defined(__cplusplus) && __cplusplus >= 201103L
+template <typename T>
+struct is_nothrow_move_assignable : is_nothrow_assignable<T &, T &&>
+{
+};
+#else
 template <typename T>
 struct is_nothrow_move_assignable : is_nothrow_copy_assignable<T>
 {
 };
+#endif
 
 /* is_nothrow_destructible（B）：见 nothrow_dtor_impl 的近似边界。 */
 template <typename T>

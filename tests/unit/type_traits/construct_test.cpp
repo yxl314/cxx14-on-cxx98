@@ -18,6 +18,9 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <gtest/gtest.h>
+#if defined(__cplusplus) && __cplusplus >= 201103L
+#include <memory>
+#endif
 
 namespace
 {
@@ -269,6 +272,16 @@ TEST(TypeTraitsConstruct, NothrowFamily)
 	EXPECT_TRUE((cxx14::is_nothrow_move_assignable<int>::value)
 		== (cxx14::is_nothrow_copy_assignable<int>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<int>::value));
+#if defined(__cplusplus) && __cplusplus >= 201103L
+	/* C++11+ 回归：move-only 宿主类型（std::unique_ptr）的移动 noexcept 不能被
+	 * 「移动即拷贝」误判为 false（cpp-sort/range-v3 移植中实测的 A 类缺陷）。 */
+	EXPECT_TRUE((cxx14::is_nothrow_move_constructible<std::unique_ptr<int> >::value));
+	EXPECT_TRUE((cxx14::is_nothrow_move_assignable<std::unique_ptr<int> >::value));
+	EXPECT_FALSE((cxx14::is_nothrow_copy_constructible<std::unique_ptr<int> >::value));
+	/* A7：declval 必须 noexcept（range-v3 的 noexcept 传播链依赖）。 */
+	EXPECT_TRUE(noexcept(cxx14::declval<int &>()));
+	EXPECT_TRUE(noexcept(cxx14::declval<int>()));
+#endif
 #if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
 	/* Clang：__is_nothrow_destructible 精确（dtor 有 throw() 规格 -> true）。 */
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<ct_throw_dtor>::value));
