@@ -433,19 +433,11 @@ class condition_variable_any
 	//   * 正常返回路径 → 不吞：lock() 失败向外传播（标准 [thread.condition.
 	//     condvarany] 要求传播，GCC 实现为统一 catch 吞掉，属文档化 B 差异）。
 	//
-	// C++17 兼容（消费者修复）：std::uncaught_exception() 在 C++17 起
-	// [[deprecated]]（-Werror 下编译失败）、C++20 起被移除；C++17 宿主提供
-	// std::uncaught_exceptions()（返回展开中的异常个数）。按语言版本选择入口：
-	//   * C++17 及以后（含 MSVC 的 /std:c++17+，其 __cplusplus 默认滞后，
-	//     平台层已归一化为 CXX14_LANG_VERSION，内部优先读 _MSVC_LANG）
-	//     → std::uncaught_exceptions() > 0；
-	//   * C++98/11/14 宿主没有 uncaught_exceptions() → 保持 GCC 6.4 原文入口。
-	// 本库自身仍以 C++98 编译（该分支在 C++98 下就是原文），不改变语义。
-#if CXX14_LANG_VERSION >= 201703L
-	if (::std::uncaught_exceptions() > 0)
-#else
+	// 纯 C++98 口径：固定使用 GCC 6.4 原文入口 std::uncaught_exception()。
+	// 本库只支持 C++98 单一标准；不提供 C++17 的 std::uncaught_exceptions()
+	// 分支（消费者若用 C++17+ 且 -Werror=deprecated-declarations，需在消费侧
+	// 自行处理该标准库弃用告警，属文档化 B 差异）。
 	if (::std::uncaught_exception())
-#endif
 	  {
 	    try
 	    { _M_lock.lock(); }

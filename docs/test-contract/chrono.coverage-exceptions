@@ -5,7 +5,7 @@
 # 共 3 条。
 
 ## cxx14/chrono/chrono.hpp
-cxx14/chrono/chrono.hpp:955 sha=9ab38245a6e9 [C] gcov 签名行/内联克隆伪影（体行已执行；to_time_t(const time_point& __t) noexcep）
-cxx14/chrono/chrono.hpp:962 sha=f9bb97220aae [C] gcov 签名行/内联克隆伪影（体行已执行；from_time_t(::std::time_t __t) noexcept）
-cxx14/chrono/chrono.hpp:1046 sha=24da5ee449e2 [C] gcov 签名行/内联克隆伪影（体行已执行；steady_clock::now() noexcept）
+cxx14/chrono/chrono.hpp:954 sha=9ab38245a6e9 [C] gcov 签名行/内联克隆伪影（体行已执行；to_time_t(const time_point& __t) noexcep）
+cxx14/chrono/chrono.hpp:961 sha=f9bb97220aae [C] gcov 签名行/内联克隆伪影（体行已执行；from_time_t(::std::time_t __t) noexcept）
+cxx14/chrono/chrono.hpp:1045 sha=24da5ee449e2 [C] gcov 签名行/内联克隆伪影（体行已执行；steady_clock::now() noexcept）
 

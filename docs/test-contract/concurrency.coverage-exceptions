@@ -14,11 +14,11 @@ cxx14/concurrency/condition_variable.hpp:278 sha=c1c7360598c0 [platform] 平台�
 cxx14/concurrency/condition_variable.hpp:282 sha=ef7cc6a46624 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
 cxx14/concurrency/condition_variable.hpp:286 sha=0eeb101b81b7 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (__e)）
 cxx14/concurrency/condition_variable.hpp:287 sha=c1c7360598c0 [platform] 平台错误路径（POSIX/Win32 后端调用失败时抛出 system_error / 线程创建失败重试判断），需注入 OS 资源耗尽，正常路径不可达
-cxx14/concurrency/condition_variable.hpp:447 sha=2bd62a432cc9 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (::std::uncaught_exception())）
-cxx14/concurrency/condition_variable.hpp:451 sha=a48819e735be [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
-cxx14/concurrency/condition_variable.hpp:452 sha=8e8a5933ec53 [EH] catch(...) 回锁清理边（等待期间异常 unwinding 才经过）
-cxx14/concurrency/condition_variable.hpp:471 sha=14b7018b7ea4 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
-cxx14/concurrency/condition_variable.hpp:478 sha=a7552e4443d8 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
+cxx14/concurrency/condition_variable.hpp:440 sha=2bd62a432cc9 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (::std::uncaught_exception())）
+cxx14/concurrency/condition_variable.hpp:443 sha=a48819e735be [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
+cxx14/concurrency/condition_variable.hpp:444 sha=8e8a5933ec53 [EH] catch(...) 回锁清理边（等待期间异常 unwinding 才经过）
+cxx14/concurrency/condition_variable.hpp:463 sha=14b7018b7ea4 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
+cxx14/concurrency/condition_variable.hpp:470 sha=a7552e4443d8 [EH] 函数签名行：gcov 把可抛函数入口/返回 EH 记账到签名行（函数体行已覆盖，属行映射结构性伪缺口）
 
 ## cxx14/concurrency/future.hpp
 cxx14/concurrency/future.hpp:179 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
@@ -166,16 +166,16 @@ cxx14/concurrency/shared_mutex.hpp:328 sha=f0cbb5f1a03c [EH] 函数签名行：g
 cxx14/concurrency/shared_mutex.hpp:411 sha=15abc53e09ae [C] 安全 bool 钩子空函数体（同 unique_lock，仅取地址）
 
 ## cxx14/concurrency/thread.hpp
-cxx14/concurrency/thread.hpp:372 sha=ec499fac10b5 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (joinable())）
-cxx14/concurrency/thread.hpp:373 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
-cxx14/concurrency/thread.hpp:378 sha=ec499fac10b5 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (joinable())）
-cxx14/concurrency/thread.hpp:379 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
-cxx14/concurrency/thread.hpp:534 sha=ce9acbc4dbe6 [EH] hash<thread::id>::operator() 签名行（gcov 把可抛函数入口 EH 记账到签名行，函数体行已覆盖）
-cxx14/concurrency/thread.hpp:623 sha=8e8a5933ec53 [EH] catch(...) 回锁清理边（等待期间异常 unwinding 才经过）
-cxx14/concurrency/thread.hpp:627 sha=510c0c063a47 [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
-cxx14/concurrency/thread.hpp:628 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
-cxx14/concurrency/thread.hpp:629 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/thread.hpp:643 sha=31b7ed0d4ade [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (__err)）
-cxx14/concurrency/thread.hpp:645 sha=afddc695566e [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
-cxx14/concurrency/thread.hpp:646 sha=81f3fe48a6a7 [platform] 平台错误路径（POSIX/Win32 后端调用失败时抛出 system_error / 线程创建失败重试判断），需注入 OS 资源耗尽，正常路径不可达
+cxx14/concurrency/thread.hpp:371 sha=ec499fac10b5 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (joinable())）
+cxx14/concurrency/thread.hpp:372 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
+cxx14/concurrency/thread.hpp:377 sha=ec499fac10b5 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (joinable())）
+cxx14/concurrency/thread.hpp:378 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
+cxx14/concurrency/thread.hpp:533 sha=ce9acbc4dbe6 [EH] hash<thread::id>::operator() 签名行（gcov 把可抛函数入口 EH 记账到签名行，函数体行已覆盖）
+cxx14/concurrency/thread.hpp:622 sha=8e8a5933ec53 [EH] catch(...) 回锁清理边（等待期间异常 unwinding 才经过）
+cxx14/concurrency/thread.hpp:626 sha=510c0c063a47 [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
+cxx14/concurrency/thread.hpp:627 sha=3ecb25793fbb [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
+cxx14/concurrency/thread.hpp:628 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
+cxx14/concurrency/thread.hpp:642 sha=31b7ed0d4ade [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；if (__err)）
+cxx14/concurrency/thread.hpp:644 sha=afddc695566e [EH] 语句行：可抛表达式 cleanup/EH 边（未抛异常时 gcov 恒 0）
+cxx14/concurrency/thread.hpp:645 sha=81f3fe48a6a7 [platform] 平台错误路径（POSIX/Win32 后端调用失败时抛出 system_error / 线程创建失败重试判断），需注入 OS 资源耗尽，正常路径不可达
 

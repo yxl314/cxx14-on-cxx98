@@ -3,7 +3,7 @@
  *
  * 黑盒：本 TU 先 include 聚合头，再 include gtest，验证：
  *   1) <cxx14/chrono/chrono.hpp> 自足（单独 include 即可编译，无需先包含其它头）；
- *   2) C++98 模式下 constexpr/noexcept 临时宏在文件末尾被 pop_macro 恢复，
+ *   2) 头文件恒做 constexpr/noexcept 临时宏覆盖，并在文件末尾 pop_macro 恢复，
  *      未定义用户宏时 include 后不残留（不污染用户 TU）；
  *   3) 公开头不泄漏内部宏（内部实现宏名不在本检查范围；这里只查
  *      与标准库/用户代码冲突风险最高的 constexpr/noexcept 名字）。

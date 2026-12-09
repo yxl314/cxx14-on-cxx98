@@ -2,7 +2,7 @@
  * chrono 契约测试：公共头对用户宏的保留（BUG-CXX14-002 chrono 部分回归面）。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 契约（docs/test-contract/chrono.md #41）：C++98 模式库头会把 `constexpr`/
+ * 契约（docs/test-contract/chrono.md #41）：库头恒把 `constexpr`/
  * `noexcept` 临时定义成空宏/throw() 来逐字保留 GCC 原文；这必须用
  * push_macro/pop_macro 成对保存/恢复，**不能无条件 #undef 用户宏**——
  * 用户 TU 常见自带 `#define constexpr const`/`#define noexcept throw()`。
