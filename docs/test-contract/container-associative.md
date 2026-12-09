@@ -161,7 +161,7 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
   queue/stack/priority_queue 全族与比较口径；每个 TEST 真实调用接口。
 - **覆盖率命令与实测**（同 §4 序列半区命令；模块级两半区合计，旧锚点未迁移口径）：
   line **5755/5786 = 99.5%**，branch **2330/2436 = 95.6%**；剩余 31 条未覆盖项见
-  `_review/container-coverage-gaps.md`（`[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2）。
+  `（已归档）`（`[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2）。
 
 
 ### 4.2 task-70 决策点分支收口（v1.5 分支口径实测）
@@ -173,7 +173,7 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
   `unordered_multimap` 比较的计数不等/多重值相等/不等值臂。
 - 实测（`_cov_container`，同 §4 序列半区命令）：line **5757/5757 = 100.0%**，
   branch **1055/1080 = 97.7%**；残余 39 行/59 臂逐行分类见
-  `_review/container-task70-gaps.md`（`[C]` 37 / `[UB]` 2；旧锚点未迁移口径）。
+  `（已归档）`（`[C]` 37 / `[UB]` 2；旧锚点未迁移口径）。
 
 ## 5. 复杂度与异常保证证据
 
@@ -259,8 +259,8 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
    → 返回最小素数而非上界报错；实测 `unordered_map::rehash((size_t)-1)` **不抛**且 `bucket_count`
    回落 17（std GCC 15 抛 `bad_alloc`）；`reserve((size_t)-1)` 两侧均不抛（上游同源）。标准
    [unord.req] 要求 `n > max_size()` 时抛 `length_error`，但仅荒谬入参可触发，且 GCC 6.4 基线同源，
-   **本库不修**（修复需偏离改造基底）。探针：`_hunt/container/probe/probe_extremes.cpp`
-   （证据见 `_hunt/container-findings.md` §2 B-02）；不写真实巨量分配的回归用例。
+   **本库不修**（修复需偏离改造基底）。探针：`（已归档）`
+   （证据见 `（已归档）` §2 B-02）；不写真实巨量分配的回归用例。
 
 ## 7. 先红后绿（mutation）证据
 
@@ -278,10 +278,10 @@ python3 tools/coverage_report.py --build-dir build --module container --backend 
 
 - 探针先红后绿证据由序列半区文件共用：把 `vector::insert(const_iterator,size_type,const value_type&)`
   返回类型故意改成 `void` → `api_conformance_sequences_test.cpp` 编译失败（红）→ 还原后 PASS（绿），
-  完整输出见 `_review/probe-redgreen.txt`。
+  完整输出见 `（已归档）`。
 - 关联半区探针（map/unordered/adapters）在同一门禁/覆盖率口径下运行；本任务真实接口缺陷
   （list/forward_list tag 移动入口不可实例化）虽属序列头，但由同一成员指针探针机制发现，
-  红→修→绿证据见 `_review/container-probes.md` §2 与 `_review/tag-red.txt`。
+  红→修→绿证据见 `（已归档）` §2 与 `（已归档）`。
 
 ## 8. 完成核对清单
 

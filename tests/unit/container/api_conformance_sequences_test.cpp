@@ -1939,7 +1939,7 @@ TEST(ApiConfSeq, Row125_MaxSizeAllContainers)
 // 附加：覆盖不可由契约行直接表达的合法运行期路径（不新增契约行标记）
 // 这些路径均为 A/B 接口语义的一部分（const 反向迭代、deque 扩容/填充插入、
 // vector 中间位置 emplace、vector<bool> tag 入口），用于把签名探针同时变成
-// 执行覆盖；结构性不可达（异常展开/UB 防御）另见 _review/container-coverage-gaps.md。
+// 执行覆盖；结构性不可达（异常展开/UB 防御）另见 （已归档）。
 // ===========================================================================
 
 TEST(ApiConfSeq, Extra_ConstReverseIterators)

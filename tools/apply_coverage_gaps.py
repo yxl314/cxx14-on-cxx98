@@ -3,7 +3,7 @@
 """apply_coverage_gaps.py —— 把各模块的覆盖率缺口报告转成锚点例外文件并验收。
 
 输入
-    _review/<模块>-coverage-gaps.md 中机器可解析的一行一条记录：
+    （历史评审记录，已归档，不入库） 中机器可解析的一行一条记录：
 
         cxx14/container/deque.hpp:1881 [EH] 理由
         cxx14/bitset/bitset.hpp:176 [platform] 理由
@@ -25,7 +25,7 @@
     python3 tools/apply_coverage_gaps.py --repo . --from-json cov-raw.json
     python3 tools/apply_coverage_gaps.py --repo . --from-json cov-raw.json --write
     python3 tools/apply_coverage_gaps.py --repo . --from-json cov-raw.json \
-        --module bitset --write --report _review/gaps-applied.md
+        --module bitset --write --report /tmp/gaps-applied.md
 退出码：0 = 全部登记项通过校验（可能仍有真实缺口，见报告）；1 = 校验失败。
 """
 
@@ -124,7 +124,7 @@ def render(module, entries):
            "# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由",
            "# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，"
            "须人工复核后重新登记（禁止只改行号）。",
-           "# 来源：_review/%s-coverage-gaps.md（模块责任人逐行分类，"
+           "# 来源：历史评审记录（已归档，不入库；模块责任人逐行分类，"
            "lead 用 tools/apply_coverage_gaps.py 校验后生成）。" % module,
            "# 共 %d 条。" % len(entries),
            ""]

@@ -1,2 +1,0 @@
-update_known_hosts: hostfile_replace_entries failed for /home/wpx/.ssh/known_hosts: Read-only file system
-RESULT ubuntu16-clang-Debug-64 rc=0 cmake=3.5 old=1 failed=0 warns=0 cfgerr=0 100% tests passed, 0 tests failed out of 320

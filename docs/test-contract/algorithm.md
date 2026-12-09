@@ -174,7 +174,7 @@ python3 tools/coverage_report.py --build-dir _cov --module algorithm \
 | line（例外登记前） | 99.73%（1120/1123） | 3 行缺口位于 `__introselect` 深度上限兜底（`__heap_select`/`iter_swap`/`return`） |
 | line（补测后，例外登记前） | **100.00%（1123/1123）** | 新增 `edge_cases_test:NthElementDepthFallbackDescendingExtremum` + `IntroselectDepthZeroHeapSelectFallback`（以与 `nth_element` 相同的内部入口 depth_limit=0 确定性覆盖兜底体）；**可达未覆盖行=0** |
 | line（37 条例外剔除口径） | **100.00%（1110/1110）** | 例外文件未改（lead 统一迁移锚点） |
-| branch（lcov） | 90.6%（828/914） | 分支口径残留见 `_review/algorithm-coverage-gaps.md`（77 行，机器可解析格式 `路径:行号 [分类] 理由`）：绝大多数为 gcc -O0 调用点 EH 清理边（谓词/比较器/拷贝可能抛异常 → 恒 0 异常边），3 行为防御性提前返回 [C]；不含可达未覆盖普通行 |
+| branch（lcov） | 90.6%（828/914） | 分支口径残留见 `（已归档）`（77 行，机器可解析格式 `路径:行号 [分类] 理由`）：绝大多数为 gcc -O0 调用点 EH 清理边（谓词/比较器/拷贝可能抛异常 → 恒 0 异常边），3 行为防御性提前返回 [C]；不含可达未覆盖普通行 |
 | gcov 后端交叉核对 | line **100.00%（1123/1123）**、branch 79.3%（1519/1915） | gcov 原始输出多计 EH throw 边（与历史口径一致）；两后端 line 均 100% |
 
 新增探针 TU 计入算法模块 ctest（`cxx14_test_unit_algorithm_api_conformance_test`，93 TEST），
@@ -202,7 +202,7 @@ g++ -std=c++98 -Iinclude -Itests -Ithird_party/googletest/include \
 ```
 
 **Green**（还原）：rc=0、warns=0；运行 93/93 PASS。详情与命令见
-`_review/algorithm-probes.md`。门禁：
+`（已归档）`。门禁：
 `python3 tools/conformance_guard.py --repo . --module algorithm --gate` → **PASS**
 （102 契约行 / 93 探针 / 1 探针文件）。
 

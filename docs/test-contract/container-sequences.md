@@ -198,7 +198,7 @@
 | 123 | `forward_list::splice_after(pos, other, before_first, before_last)`，且 `before_first == before_last == other.before_begin()`（"空区间"的最左形态） | B（继承边界） | `_M_splice_after` 的终止条件 `while (__end && __end->_M_next != __last._M_node)` 在 `__last==before_begin` 时永远无法命中（`__end` 只会向 0 走），退化为 `_M_transfer_after(__b, 0)`：把 **other 整条链表**挂到 pos 后，并让原链表节点不可达（**ASan/LSan 32B、valgrind 32B definitely lost**）；C++14 [forwardlist.ops] 语义上该区间为空 → 应 no-op。 | **与 `std::forward_list`（GCC 15）实测逐字节相同**：同一复现 `x=2 y=0` 且同样 32B 泄漏（`fl_splice_std.cpp`，git 历史归档）→ 上游继承边界，**本库不修**（非本库引入；修复需改实现并偏离上游行为）。 | `sequence_edge_branches_test.cpp:forward_list_boundary_paths` 只覆盖**合法空区间** `(before_begin, begin)`（两侧均 no-op，强断言 x/y 长度都不变）；继承边界形态以本表 + 报告记录，不写入会泄漏的回归用例。 |
 | 124 | `deque::shrink_to_fit()`（move-only 元素） | B（文档化降级） | 实现用「临时 vector 逐元素 move_if_noexcept + swap」复刻 GCC 的 `__shrink_to_fit_aux`；元素搬运走**拷贝**语义（`deque.hpp` 文件头约定），因此 move-only 元素调用 `shrink_to_fit()` 硬编译失败；std C++14 该场景合法（MoveInsertable）。 | 与 `std::deque` 对照：`std` 可编译；本库为文档化 B 边界（非缺陷，`x_mo_matrix_compile.cpp -DMO2_DEQ_SHRINK` 锁定）。 | `sequence_deque_extra_test.cpp:misc_standard_surface`（拷贝语义版本）；B 边界以矩阵探针 `probe/round3/container/x_mo_matrix_compile.cpp` 记录，不写 move-only 回归用例。 |
 
-| 125 | `max_size()`（全部容器；底层 `new_allocator::max_size`） | B（继承基线口径） | 本库 `allocator::max_size()` 返回 `size_t(-1)/sizeof(_Tp)`（**与 GCC 6.4 `ext/new_allocator.h` 原文一致**，移植保真）；现行 libstdc++ 在容器层按 `PTRDIFF_MAX` 收窄。实测：64 位 `cxx14::vector<int>::max_size()=4611686018427387903` vs `std::vector<int>=2305843009213693951`；32 位 `1073741823` vs `536870911`（前者超过 `difference_type` 可表示上限）；`unordered_map` 口径同为 `SIZE_MAX/sizeof`（4× std）。 | 与 GCC 6.4 基线一致、与 GCC 15 不同；属「忠实移植基线」的继承口径，**本库不修**（改回 `PTRDIFF_MAX` 会偏离改造基底）。风险仅在「`reserve(max_size())` 级真实分配」时可致 iterator 差值溢出（实际触发需先成功分配 >2GB/32 位 >8GB，概率极低）。 | 探针 `_hunt/container/probe/probe_extremes.cpp`（输出存档于 `_hunt/container-findings.md` §2 B-01）；不写会真实分配巨量内存的回归用例，按边界登记。 |
+| 125 | `max_size()`（全部容器；底层 `new_allocator::max_size`） | B（继承基线口径） | 本库 `allocator::max_size()` 返回 `size_t(-1)/sizeof(_Tp)`（**与 GCC 6.4 `ext/new_allocator.h` 原文一致**，移植保真）；现行 libstdc++ 在容器层按 `PTRDIFF_MAX` 收窄。实测：64 位 `cxx14::vector<int>::max_size()=4611686018427387903` vs `std::vector<int>=2305843009213693951`；32 位 `1073741823` vs `536870911`（前者超过 `difference_type` 可表示上限）；`unordered_map` 口径同为 `SIZE_MAX/sizeof`（4× std）。 | 与 GCC 6.4 基线一致、与 GCC 15 不同；属「忠实移植基线」的继承口径，**本库不修**（改回 `PTRDIFF_MAX` 会偏离改造基底）。风险仅在「`reserve(max_size())` 级真实分配」时可致 iterator 差值溢出（实际触发需先成功分配 >2GB/32 位 >8GB，概率极低）。 | 探针 `（已归档）`（输出存档于 `（已归档）` §2 B-01）；不写会真实分配巨量内存的回归用例，按边界登记。 |
 ## 2. oracle 双标准差分清单
 
 | 组 | 被测契约 | 用例表 | 参考侧 | 被测侧 TU | 已知差异清单 |
@@ -329,7 +329,7 @@ vector.hpp:3973 {0:T,1:F}→[1]       vector.hpp:4021 {0,2..6:T,1:F}→[1]
   ```
 - 模块级（两半区合计，旧锚点未迁移口径）：line **5755/5786 = 99.5%**，
   branch **2330/2436 = 95.6%**；剩余 31 条未覆盖项逐条登记于
-  `_review/container-coverage-gaps.md`（机器可解析 `[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2，
+  `（已归档）`（机器可解析 `[EH]` 7 / `[UB]` 2 / `[C]` 20 / `[待定]` 2，
   每条含 `头文件:行号 + 当前源码 + 分类 + 理由`）。lead 迁移锚点后预计 line 100%。
 
 
@@ -356,7 +356,7 @@ vector.hpp:3973 {0:T,1:F}→[1]       vector.hpp:4021 {0,2..6:T,1:F}→[1]
     （含新增 TU；`python3 tools/test_purity.py --repo .` PASS）。
   - `python3 tools/coverage_report.py --repo . --build-dir _cov_container --module container --gate --max-items 0`
     → line **5757/5757 = 100.0%**，branch **1055/1080 = 97.7%**；残余 **39 行 / 59 臂**
-    逐行登记于 `_review/container-task70-gaps.md`（分类 `[C]` 37 行 / `[UB]` 2 行；
+    逐行登记于 `（已归档）`（分类 `[C]` 37 行 / `[UB]` 2 行；
     其中 [C] 为决策点语句内调用点 EH 落板臂、for 增量/&& 记账臂、结构性不可达
     （deque map 恒非空、_M_default_append(0)、shrink helper 重复防御、map 压缩分支数学不可达）；
     [UB] 为 forward_list splice_after before_first==end() 与 list::swap 有状态 allocator 不等前置条件违反）。
@@ -398,7 +398,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build \
 
 - 注入：`include/cxx14/container/vector.hpp:1372-1373`，把
   `iterator insert(const_iterator, size_type, const value_type&)` 的返回类型改为 `void`。
-- 探针编译失败（红，`_review/probe-redgreen.txt`）：
+- 探针编译失败（红，`（已归档）`）：
   ```
   tests/api_probe/conformance.hpp:77:54: error: no matches converting function 'insert' to type
     'iterator (vector<int>::*)(const_iterator, long unsigned int, const int&)'
@@ -408,7 +408,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build \
 - 还原头文件后同一探针目标重建 PASS（绿）；`git status` 确认公开头零残留改动。
 - 本任务另有**真实先红后绿**两例：list/forward_list 的 tag 移动入口对 scalar 不可实例化
   （成员指针探针红 → 修 `include/cxx14/container/{list,forward_list}.hpp` 的 tag 构造分派 → 绿），
-  证据见 `_review/container-probes.md` 与 `_review/tag-red.txt`。
+  证据见 `（已归档）` 与 `（已归档）`。
 
 ## 6. 完成核对清单
 

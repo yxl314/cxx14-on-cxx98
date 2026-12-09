@@ -244,8 +244,8 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build --module memory 
 
 | 阶段 | 命令 | 结果 |
 |---|---|---|
-| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module memory` | FAIL：43 条 A/B 行全部“缺少签名级探针”（探针标记 0/43），日志 `_review/memory-probe-red.log` |
-| 绿（新增 43 个签名探针 + 修契约证据列漂移） | 同上 `--gate` | PASS（43/43 行有探针；C/D 行证据可解析），日志 `_review/memory-probe-green.log` |
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module memory` | FAIL：43 条 A/B 行全部“缺少签名级探针”（探针标记 0/43），日志 `（已归档）` |
+| 绿（新增 43 个签名探针 + 修契约证据列漂移） | 同上 `--gate` | PASS（43/43 行有探针；C/D 行证据可解析），日志 `（已归档）` |
 
 契约证据列漂移修正：memory #18（C 类）证据列原为“负向用例”无法解析，改为
 `neg_allocator_traits_rebind_alloc_not_provided.cpp`（与 §3 清单一致）。

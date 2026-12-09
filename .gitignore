@@ -40,9 +40,6 @@ Testing/
 coverage/
 *.log
 # 跨平台矩阵产物（脚本入库，结果/日志不入库）
-_matrix/results/
-_matrix/logs/
-_matrix/snapshot/
 
 # 团队并行 worktree（不入库；各分支在 origin 可见）
 _wt/
@@ -60,7 +57,6 @@ _dbgchk/
 # v8.3 签名级探针 / 覆盖率构建与报告产物
 _cov/
 _cov_*/
-_review/
 _covfull/
 _fullbuild/
 _clangbuild/
@@ -69,14 +65,6 @@ _cov_container/
 _cov_sp/
 _instcheck/
 _lm/
-# 真实项目移植验证的第三方基线（由 example/port/README.md 记录 pin 的 tag/commit）
-example/cpp-sort/
-example/concurrentqueue/
-example/taskforge/_v83build/
 
-# example/port 产物报告（reports/ 全局忽略，仅此例外入库）
-!example/port/reports/
-!example/port/reports/**
-example/range-v3/
 # v8.3.1 并行队友的隔离本机构建目录（每个 agent 一个，不入库）
 _vb/

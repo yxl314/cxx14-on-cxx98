@@ -1,5 +1,0 @@
-#!/bin/bash
-# 矩阵 rsync 包装器：显式指定 ssh 远程 shell（走 _hunt/bin/ssh 包装器）。
-REAL=/usr/bin/rsync
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$REAL" -e "$SELF_DIR/ssh" "$@"

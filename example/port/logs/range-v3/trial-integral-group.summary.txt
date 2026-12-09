@@ -1,6 +1,0 @@
-== 尝试启用 integral 组（integral_constant/true_type/false_type）：失败
-错误统计：2501 error / 102 个测试 TU 失败
-主因：'call to non-constexpr function cxx14::integral_constant<T,V>::operator value_type() const'
-      以及由此派生的 'no type named type in struct std::enable_if<false, int>'。
-原因：meta::bool_ 以 cxx14::integral_constant 为基类，其 (bool) 转换/operator() 非 constexpr，
-      在 meta 的常量表达式语境（依赖计算、requires 判定）不可用 → B 类 C++98 边界。

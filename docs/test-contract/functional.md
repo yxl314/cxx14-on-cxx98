@@ -178,7 +178,7 @@ ctest --test-dir _cov -L cxx14_module_functional -j4
 python3 tools/coverage_report.py --build-dir _cov --module functional --gate
 # 结果（v8.3 task-63 实测）：line 99.80%（1506/1509）、branch 89.50%（468/523）；
 #   未覆盖项全部为 EH/cleanup landing-pad + 防御性 switch default 结构性行，见
-#   _review/functional-coverage-gaps.md（锚点迁移由 lead 统一执行后 gate 100%/100%）。
+#   （已归档，不入库）（锚点迁移由 lead 统一执行后 gate 100%/100%）。
 #   ctest：21/21 PASS（含签名级探针 TU）。
 ```
 
@@ -187,9 +187,9 @@ python3 tools/coverage_report.py --build-dir _cov --module functional --gate
 可执行行来自签名级探针首次实例化的模板面（`bind<R=void>` 0~8 元、`function` 0~8 元各档、
 `mem_fn` cv 族、`result_of` PMD 弱结果类型等），**这些行在探针前因模板未实例化根本不在
 gcov 分母内**——即探针使「隐藏未测面」显式化。未覆盖项逐行登记于
-`_review/functional-coverage-gaps.md`（机器可解析格式），无「可达未覆盖」行。
+`（已归档）`（机器可解析格式），无「可达未覆盖」行。
 
-**v8.3 决策点收口（task-71，2026-12-08）**：新增 `tests/unit/functional/invoke_throw_unwind_test.cpp`（2 TEST：0 元可调用体/成员函数异常穿透 invoke）。验证命令同上（`_cov_cf`）→ `python3 tools/coverage_report.py --repo . --build-dir _cov_cf --module functional --gate --max-items 0`：line **1468/1469 = 99.93%**、branch **247/247 = 100%**。残余唯一行 `cxx14/functional/invoke.hpp:259` 为 gcov 行映射结构性伪缺口（函数收尾 `}` 无 EH landing-pad，异常穿透测试亦不产生计数），分类 `[EH]` 见 `_review/resid-functional-classification.md`，待 lead 统一登记后 gate 100%。
+**v8.3 决策点收口（task-71，2026-12-08）**：新增 `tests/unit/functional/invoke_throw_unwind_test.cpp`（2 TEST：0 元可调用体/成员函数异常穿透 invoke）。验证命令同上（`_cov_cf`）→ `python3 tools/coverage_report.py --repo . --build-dir _cov_cf --module functional --gate --max-items 0`：line **1468/1469 = 99.93%**、branch **247/247 = 100%**。残余唯一行 `cxx14/functional/invoke.hpp:259` 为 gcov 行映射结构性伪缺口（函数收尾 `}` 无 EH landing-pad，异常穿透测试亦不产生计数），分类 `[EH]` 见 `（已归档）`，待 lead 统一登记后 gate 100%。
 
 ## 5. 先红后绿（mutation）证据（8 条，全部 KILLED；命令模板见 `_TEMPLATE.md` §5）
 
@@ -204,7 +204,7 @@ gcov 分母内**——即探针使「隐藏未测面」显式化。未覆盖项�
 | 7 | #24/#28 占位符映射 | `bind.hpp:229` | `replace: _Placeholder<2> → _Placeholder<3>`（占位符 2 映射被移除） | **MUTATION KILLED-BY-BUILD**（能暴露缺陷，但以编译失败呈现；等价于拒绝错误绑定） | 引用 `ph::_2` 的 bind 用例编译失败 → 测试构建红 |
 | 8 | #29 `bind<R>` 显式结果类型 | `bind.hpp`（0 元 `_Bind_result::operator()`） | `replace: return static_cast<_Result>(this->_M_f()); → return _Result();`（0 元 `_Bind_result`） | **MUTATION KILLED** | `FunctionalBind.ExplicitResultType` + `FunctionalBugfixRegression.BindExplicitResultType` FAIL |
 | 9 | #15/#18 `reference_wrapper::get` 返回类型/引用性 | `reference_wrapper.hpp`（`_Tp& get() const`） | `replace: _Tp& get() const → _Tp get() const`（值返回） | **SIGNATURE-MUTATION KILLED-BY-BUILD** | 签名级探针 `api_conformance_test.cpp:501/509` 编译失败（`cannot bind non-const lvalue reference` / `lvalue required as unary '&'`）；还原后编译通过 |
-| 10 | 签名级探针自身防退化（`bind<void>` 0~8 元全档） | `tests/unit/functional/api_conformance_test.cpp`（R29） | 删除任一 `bind<void>(VoidN(), _1.._N)` 调用 → `_Bind_result<void, ...>` 模板成员不再实例化 | **COVERAGE-ESCAPE 回归** | 探针前该面 line 数据不存在（模板未实例化）；探针后由 R29 真实调用计入分母（见 `_review/functional-probes.md` §2） |
+| 10 | 签名级探针自身防退化（`bind<void>` 0~8 元全档） | `tests/unit/functional/api_conformance_test.cpp`（R29） | 删除任一 `bind<void>(VoidN(), _1.._N)` 调用 → `_Bind_result<void, ...>` 模板成员不再实例化 | **COVERAGE-ESCAPE 回归** | 探针前该面 line 数据不存在（模板未实例化）；探针后由 R29 真实调用计入分母（见 `（已归档）` §2） |
 
 命令示例（其余条同理替换 `--file/--line/--kind/--old/--new`）：
 

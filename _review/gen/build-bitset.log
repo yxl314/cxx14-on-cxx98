@@ -1,6 +1,0 @@
-[  0%] Built target cxx14_smart_ptr
-[  0%] Built target cxx14_gtest
-[  0%] Built target cxx14_gtest_main
-[100%] Building CXX object tests/CMakeFiles/cxx14_test_unit_bitset_api_conformance_test.dir/unit/bitset/api_conformance_test.cpp.o
-[100%] Linking CXX executable cxx14_test_unit_bitset_api_conformance_test
-[100%] Built target cxx14_test_unit_bitset_api_conformance_test

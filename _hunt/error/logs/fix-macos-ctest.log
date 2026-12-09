@@ -1,9 +1,0 @@
-        Start 313: gcc_tests
-313/335 Test #313: gcc_tests ................................................................***Failed   71.26 sec
-99% tests passed, 1 tests failed out of 335
-The following tests FAILED:
-	313 - gcc_tests (Failed)                                cxx14_infra cxx14_legacy_corpus
-
-/Users/wpx/cxx14-fix2/tests/unit/cxx14/umbrella_macro_host_preserve_test.cpp:30:26: warning: unused variable 'umb_before_assert_fail' [-Wunused-const-variable]
-/Users/wpx/cxx14-fix2/tests/unit/cxx14/umbrella_macro_host_preserve_test.cpp:63:26: warning: unused variable 'umb_after_assert_fail' [-Wunused-const-variable]
-/Users/wpx/cxx14-fix2/tests/unit/cxx14/umbrella_macro_host_preserve_test.cpp:92:20: warning: unused function 'umb_normalize' [-Wunused-function]

@@ -22,7 +22,7 @@
     python3 tools/migrate_coverage_exceptions.py --repo . --build-dir _cov --dry-run
     python3 tools/migrate_coverage_exceptions.py --repo . --build-dir _cov --write
     python3 tools/migrate_coverage_exceptions.py --repo . --build-dir _cov \
-        --module bitset --write --report _review/exceptions-migration.md
+        --module bitset --write --report /tmp/exceptions-migration.md
 退出码：0 = 迁移完成（仍有 new 待复核也返回 0，但会在报告里列出）；2 = 环境错误。
 """
 

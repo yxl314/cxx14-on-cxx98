@@ -128,7 +128,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module move --backend l
   PASS
   ```
 - 覆盖率（`_cov`）：原始 line 98.87%（175/177）/ branch 79.1%（68/86）；登记
-  `_review/move-coverage-gaps.md` 的 16 条 EH 锚点后 line 100%（161/161）/ branch 100%（41/41）→ PASS。
+  `（已归档）` 的 16 条 EH 锚点后 line 100%（161/161）/ branch 100%（41/41）→ PASS。
 - 运行证据：`_b`/`_cov` 均 `[  PASSED  ] 30 tests.`。
 - **新发现缺陷（文档级，已修）**：#26（`forward<T>` 任意类型完美转发，C 类）原先只有
   “契约登记（语法不可表达，负向文件不适用）”，门禁因无可解析负向用例 FAIL；已补
@@ -161,7 +161,7 @@ $ git checkout -- include/cxx14/move/move.hpp && g++ ... -fsyntax-only ...
 → 绿（rc=0）
 ```
 
-日志：`_review/gen/red-green-move.log`。
+日志：`（已归档）`。
 
 ## 6. 已知差异 / 边界 / 新发现
 
@@ -184,7 +184,7 @@ $ git checkout -- include/cxx14/move/move.hpp && g++ ... -fsyntax-only ...
    （std::exchange 为 moved-from）；均不可赋值类型的 exchange 是硬错
    （与 std 要求 MoveAssignable 的失败面一致）。pair/tuple 成员 swap 与
    move 侧实现复用（utility 侧 FIND-UTILITY-001/002 交叉验证见
-   `_hunt/move/pair_cross_probe.cpp`）。
+   `（已归档）`）。
 10. **FIND-MOVE-003（tag<void>）**：`tag<void>` 惰性全特化（不可构造占位）
     由 functional 修复 commit `0de3ff6` 在 move 侧引入，本分支 cherry-pick
     该特化（保持 move 写范围），使 `bind<void>` 的 `tag<_Func>` 重载族在

@@ -133,7 +133,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module utility --gate
   PASS
   ```
 - 覆盖率（`_cov`）：`utility` line **100.0%（22/22）** branch 0/0 → gate PASS；
-  探针补测未新增未覆盖行（`_review/utility-coverage-gaps.md` 无锚点）。
+  探针补测未新增未覆盖行（`（已归档）` 无锚点）。
 - 运行证据：`_b`/`_cov` 均 `[  PASSED  ] 38 tests.`。
 - **新发现缺陷（文档级，已修）**：#40（`rel_ops`，D 类）证据列原仅写“负向用例”，
   无可解析路径 → 门禁 FAIL；改为显式引用
@@ -179,7 +179,7 @@ tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type
 $ git checkout -- include/cxx14/detail/container/pair.hpp && g++ ... → 绿（rc=0）
 ```
 
-日志：`_review/gen/red-green-utility.log`。
+日志：`（已归档）`。
 
 ## 6. 结构性不可达 / 无数据头登记（v1.1）
 

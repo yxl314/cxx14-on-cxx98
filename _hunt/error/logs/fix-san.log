@@ -1,2 +1,0 @@
-[hunt_exception_ptr] checks=718 fail=0 host_dev=0 std_oracle=on
-[hunt_error_code] checks=1721 fail=0 msg_dev=0 host_dev=8 api_dev=1

@@ -1,9 +1,0 @@
-bool std=1 cxx14=1
-char std=1 cxx14=1
-wchar_t std=1 cxx14=1
-char16_t std=1 cxx14=0
-char32_t std=1 cxx14=0
-short std=1 cxx14=1
-int std=1 cxx14=1
-long long std=1 cxx14=1
-unsigned char std=1 cxx14=1

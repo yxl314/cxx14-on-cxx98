@@ -227,7 +227,7 @@ A1–A11、A13–A31（A12 泛型主模板为 C 类，由负向用例 `neg_gener
 **覆盖率复测（当前头文件行号，task-64）**：同 §4 构建口径，模块目标 17/17 PASS，
 并按契约「atomic 公开头被 smart_ptr 并发用例跨模块实例化」一并构建运行 smart_ptr 23/23 PASS
 （`refcount_ops::add_ref_lock` 的 CAS 失败重试臂只在并发下可达，探针 A30b 用 pthread
-双线程竞争确定性覆盖；`_review/atomic-probes.md` 有回归命令）：
+双线程竞争确定性覆盖；`（已归档）` 有回归命令）：
 
 ```bash
 cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF
@@ -241,7 +241,7 @@ python3 tools/coverage_report.py --build-dir _cov --module atomic         --exce
 
 **行号漂移与缺口登记**：当前 `atomic.hpp` 比基线 `577216a` 增长约 26 行，旧例外行号整体漂移
 （-2/-1/+3 分段）；本任务实测未覆盖清单仅 gcov「签名行/内联克隆分支臂」伪影，逐条当前行号与
-理由登记在 `_review/atomic-coverage-gaps.md`。lead 已在 `12ba7b8` 把 27 条例外迁移到源码行锚点
+理由登记在 `（已归档）`。lead 已在 `12ba7b8` 把 27 条例外迁移到源码行锚点
 （迁移后例外文件不再包含 spinlock 平台行）。迁移后基线门禁为 line 419/420、branch 27/28，
 残余恰为 spinlock 自旋等待行 347/348 与分支臂 0/0（见 §4.3，task-74 收口后 420/420、28/28）。
 
@@ -255,7 +255,7 @@ python3 tools/coverage_report.py --info _covfull/coverage.info --module atomic -
 
 **签名级先红后绿**：把整型基类 `fetch_add` 改名为 `fetch_add_x` 后，探针 TU 编译失败
 （A5/A21/A22 成员与自由函数签名均锁定），还原后编译恢复通过；证据见
-`_review/redgreen-atomic-signature.log` 与 `_review/atomic-probes.md`。
+`（已归档）` 与 `（已归档）`。
 
 ### 4.3 spinlock 自旋等待残余（347/348 + 分支臂 0/0）判定与收口（task-74）
 
@@ -351,7 +351,7 @@ python3 tools/coverage_report.py --info _covfull/coverage.info --module atomic -
 - **task-17 修复**：`-m32 -march=i386`（无 cmpxchg8b/486 RMW）此前 SYNC 后端链接失败
   （`__sync_fetch_and_add_4`/`__sync_val_compare_and_swap_4` 未定义）。现按 B7 降级锁池：
   `-march=i386` 构建/链接通过，`default_backend:SyncDowngradesToLockWithoutLibatomic`
-  断言宏=0/is_lock_free()==false/无 libatomic 引用；`_matrix/local_baseline.sh` 已补
+  断言宏=0/is_lock_free()==false/无 libatomic 引用；`（已归档）` 已补
   `local-gcc15-o2-32-i386`、`local-gcc15-sync-64`、`local-gcc15-lock-64`、
   `local-gcc15-o2-32-sync` 四列。
 

@@ -1,6 +1,0 @@
-build/
-*.o
-stress_smart
-stress_smart_asan
-tsan*.log
-asan*.log

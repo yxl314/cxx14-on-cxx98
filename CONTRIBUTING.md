@@ -57,7 +57,7 @@ python3 tools/guards/run_all.py --repo .
   `tests/unit/<module>/`（见 `tests/README.md`）
 - [ ] 0 warning（`-Wall -Wextra -pedantic`，MSVC `/W4`）
 - [ ] 未引入 allowlist/baseline/skip 等放行机制（项目宪法禁止）
-- [ ] 文档同步：README / CHANGELOG / `docs/` 中受影响计数与路径
+- [ ] 文档同步：README / `docs/` 中受影响计数与路径
 
 ## 6. 行为准则
 

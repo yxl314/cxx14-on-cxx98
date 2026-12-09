@@ -1,9 +1,0 @@
-list_remove_if                 ref=OK   cc=OK  
-list_unique_pred               ref=OK   cc=OK  
-flist_remove_if                ref=OK   cc=OK  
-flist_unique_pred              ref=OK   cc=OK  
-list_remove                    ref=OK   cc=OK  
-stack_emplace                  ref=OK   cc=OK  
-queue_emplace                  ref=OK   cc=OK  
-pq_emplace                     ref=OK   cc=OK  
-stack_cmp                      ref=OK   cc=OK  

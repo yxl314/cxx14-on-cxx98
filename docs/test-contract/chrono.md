@@ -254,7 +254,7 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 **签名级先红后绿（编译失败即契约破坏信号）**：把 `time_point::time_since_epoch()`
 返回类型由 `duration` 改为 `rep` 后，探针 TU 编译失败（Row29 成员签名锁定 +
 `system_clock` 体行），`git checkout` 还原后编译恢复通过；证据见
-`_review/redgreen-chrono-signature.log` 与 `_review/chrono-probes.md`。
+`（已归档）` 与 `（已归档）`。
 
 ## 5. `-O0` 链接证据与 mutation
 
