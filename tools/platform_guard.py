@@ -7,7 +7,10 @@ platform_id / platform_traits / platform_backend。本工具用静态扫描把�
 
 规则（按路径分层，R1–R5）：
   R1 原始 OS/编译器/架构/ABI 宏；R2 平台/编译器系统头；R3 裸属性；
-  R4 内联汇编；R5 预处理能力分支（CXX14_PLATFORM_*/CXX14_HAS_*）。
+  R4 内联汇编；R5 预处理能力分支（CXX14_PLATFORM_*/CXX14_HAS_*）；
+  R6 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG）——**任何
+     库头**（含 detail/platform/）都禁止：本库只支持 C++98 单一标准，不存在
+     按语言标准切换的分支；平台差异只允许经 CXX14_PLATFORM_*/CXX14_HAS_* 表达。
 分层（detect/compiler/os/arch/abi 后端轴按路径 owner 允许对应规则；business 全部禁止；
 select/platform.hpp 平台核心全部禁止）。**按路径 owner 判定**，无 per-file 白名单。
 
@@ -38,7 +41,7 @@ from probe_std_deps import Result, strip_code  # noqa: E402
 # 1. 规则 token（R1–R5）
 # ---------------------------------------------------------------------------
 RULES = ("raw_macro", "system_header", "attribute", "inline_asm",
-         "capability_if")
+         "capability_if", "dialect_if")
 
 RULE_LABEL = {
     "raw_macro": "R1 原始平台宏",
@@ -46,6 +49,7 @@ RULE_LABEL = {
     "attribute": "R3 裸属性",
     "inline_asm": "R4 内联汇编",
     "capability_if": "R5 CXX14_PLATFORM_*/CXX14_HAS_* 能力分支",
+    "dialect_if": "R6 语言标准版本分支（__cplusplus/_MSVC_LANG/CXX14_LANG_VERSION）",
 }
 
 # 原始 OS/编译器/架构/ABI 事实宏：只允许出现在 detail/platform/detect.hpp
@@ -91,6 +95,9 @@ CAPABILITY_MACRO_RE = re.compile(
     r"\bCXX14_(?:PLATFORM_[A-Za-z0-9_]+|HAS_[A-Za-z0-9_]+)\b")
 CONDITIONAL_LINE_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif)\b(.*)$")
+# R6：语言标准版本宏——纯 C++98 单标准库里任何库头都不允许据此分支。
+DIALECT_MACRO_RE = re.compile(
+    r"\b(?:CXX14_LANG_VERSION|__cplusplus|_MSVC_LANG)\b")
 INCLUDE_LINE_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<([^>]+)>")
 
 
@@ -117,6 +124,8 @@ RULE_OWNER_ZONES = {
     "attribute": ("backend",),
     "inline_asm": ("backend",),
     "capability_if": ("detect", "backend"),
+    # R6 无 owner：所有路径（含 detect/后端轴/select/平台核心）一律禁止。
+    "dialect_if": (),
 }
 
 
@@ -182,28 +191,37 @@ def scan_header(rel, raw_text):
             add("inline_asm", ln, m.group(0),
                 lines[ln - 1] if ln <= len(lines) else "")
 
-    if not owned("capability_if"):
-        # 预处理条件可以以反斜杠续行；按「逻辑行」匹配，行号取起始行。
-        logical = []
+    # 预处理条件可以以反斜杠续行；按「逻辑行」匹配，行号取起始行。
+    logical = []
+    buf, start = [], None
+    for ln, line in enumerate(lines, 1):
+        if start is None:
+            start = ln
+        stripped = line.rstrip()
+        if stripped.endswith("\\"):
+            buf.append(stripped[:-1])
+            continue
+        buf.append(line)
+        logical.append((start, " ".join(buf)))
         buf, start = [], None
-        for ln, line in enumerate(lines, 1):
-            if start is None:
-                start = ln
-            stripped = line.rstrip()
-            if stripped.endswith("\\"):
-                buf.append(stripped[:-1])
-                continue
-            buf.append(line)
-            logical.append((start, " ".join(buf)))
-            buf, start = [], None
-        if buf:
-            logical.append((start, " ".join(buf)))
+    if buf:
+        logical.append((start, " ".join(buf)))
+
+    if not owned("capability_if"):
         for ln, text in logical:
             m = CONDITIONAL_LINE_RE.match(text)
             if not m:
                 continue
             for cm in CAPABILITY_MACRO_RE.finditer(m.group(1)):
                 add("capability_if", ln, cm.group(0), text)
+
+    if not owned("dialect_if"):
+        for ln, text in logical:
+            m = CONDITIONAL_LINE_RE.match(text)
+            if not m:
+                continue
+            for dm in DIALECT_MACRO_RE.finditer(m.group(1)):
+                add("dialect_if", ln, dm.group(0), text)
 
     return violations
 
@@ -281,6 +299,9 @@ SELFTEST_BUSINESS_BAD = """\
 #endif
 #if defined(CXX14_HAS_RTTI)
 # define DEMO_RTTI 1
+#endif
+#if __cplusplus >= 201103L
+# define DEMO_DIALECT 1
 #endif
 static inline void demo(void) __attribute__((unused));
 static __declspec(noreturn) void demo2(void);
@@ -366,7 +387,7 @@ def selftest():
                     got == exp, "期望 %s，实际 %s" % (exp, got))
         return got
 
-    case("业务头五类违规全检出", "cxx14/demo/bad.hpp",
+    case("业务头六类违规全检出", "cxx14/demo/bad.hpp",
          SELFTEST_BUSINESS_BAD, RULES)
     case("业务头干净代码零误报", "cxx14/demo/clean.hpp",
          SELFTEST_BUSINESS_CLEAN, ())
@@ -381,6 +402,22 @@ def selftest():
          "cxx14/detail/platform/select/demo.hpp",
          SELFTEST_SELECT_BAD,
          ("raw_macro", "system_header", "attribute", "inline_asm"))
+    case("detect.hpp 也不允许语言标准分支",
+         "cxx14/detail/platform/detect.hpp",
+         "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
+    case("平台核心 platform.hpp 不允许语言标准分支",
+         "cxx14/detail/platform/platform.hpp",
+         "#if defined(_MSVC_LANG)\n#endif\n",
+         ("raw_macro", "dialect_if"))
+    got = sorted({v["token"] for v in scan_header(
+        "cxx14/demo/dialect.hpp",
+        "#if CXX14_LANG_VERSION < 201103L\n#endif\n"
+        "#if defined(__cplusplus)\n#endif\n"
+        "#ifdef _MSVC_LANG\n#endif\n")})
+    results.add("自检：R6 三种语言版本宏 #if/#ifdef 全识别",
+                "命中 %d 个宏" % len(got),
+                got == sorted(["CXX14_LANG_VERSION", "__cplusplus", "_MSVC_LANG"]),
+                "实际 %s" % got)
     case("平台核心 platform.hpp 不允许原始宏",
          "cxx14/detail/platform/platform.hpp",
          "#if defined(_MSC_VER)\n#endif\n", ("raw_macro",))

@@ -51,7 +51,7 @@ CXX14_SYSTEM_HEADER
 //   - bits/atomic_base.h（796 行）       ：CXX14_ATOMIC_BASE/atomic_flag/内建分派
 //   - bits/atomic_lockfree_defines.h（63）：ATOMIC_*_LOCK_FREE 宏
 //
-// 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值 GCC 源，
+// 口径（docs/cxx14差分-02-STL.md §0）：按 C++14 分支语义求值 GCC 源，
 // 逐段拷贝 C++14 分支；保留类名/成员名/参数名/注释/语句顺序/__atomic_* 内建分派，
 // 只做 C++98 词汇替换。
 //
@@ -139,57 +139,15 @@ CXX14_SYSTEM_HEADER
 #include <cxx14/detail/platform/platform.hpp>
 
 /* ======================================================================
- * 0c. C++98 词法适配宏（文件末尾 #undef 还原，不污染包含方）
+ * 0c. 纯 C++98 词汇适配（本库只支持 C++98；无语言档分支、无关键字宏）
  *
- * C++98 里 noexcept/constexpr/alignas/alignof/static_assert 都还不是关键字，
- * 因此可以把它们定义成宏，让 GCC 6.4 原文里的这些 token **逐字保留**。
- * 语义映射：noexcept→throw()、constexpr→空、alignas(x)→空（C++98 无对齐指定，
- * 本库锁路/内建路都不要求该对齐）、alignof(x)→__alignof__(x)（GNU 扩展）。
- *
- * MSVC 例外（_MSC_VER）：本库在 MSVC 上以 /std:c++14 编译，但 MSVC 默认
- * __cplusplus == 199711L（未开 /Zc:__cplusplus），若照样宏化会把真关键字
- * noexcept/constexpr/alignas/alignof 覆盖成宏。MSVC 本身已支持这些 C++11
- * 关键字，故该分支整体跳过（alignas 因此真正生效，正好满足 msvc_atomic.hpp
- * 的 8 字节对齐要求）；GCC 原文两处 `-__alignof(_M_i)` 的 token 改经
- * CXX14_DETAIL_ALIGNOF 宏（MSVC 上补 int 转换，消除 C4146 告警）。
+ * 上游 GCC 6.4 <atomic> 里的 C++11 关键字 token 已在代码中**无条件**改写：
+ *   noexcept      -> throw()   （C++98 动态异常规格；C++14 编译器同样接受）
+ *   constexpr     -> inline    （C++98 无 constexpr；类内定义本就隐式 inline）
+ *   alignas(...)  -> 删除      （原子整型 1/2/4/8 字节标量自然对齐即满足内建要求）
+ *   alignof(...)  -> 无代码使用（原 _S_alignment 常量随 alignas 一并删除）
+ * 头内不再 #define/#undef 任何关键字，也不再做语言版本分支。
  * ====================================================================== */
-#if __cplusplus < 201103L && !CXX14_COMPILER_MSVC
-/* BUG-CXX14-002 修复：用户（或前置兼容头）可能已把 noexcept/constexpr/
- * alignas/alignof 定义成宏（C++98 复用 C++11 源码的常见手法）。旧实现直接
- * 覆盖、文件末再 #undef，会把用户宏永久删除、破坏包含方后续代码。现用
- * #pragma push_macro/pop_macro 配对：本头作用域内使用本头的词法映射，文件末
- * 恢复包含本头之前的用户定义（未定义则恢复为未定义）。仅 GNU/Clang 有该
- * pragma；平台判定经 CXX14_COMPILER_* 归一化宏（platform_guard R1）。 */
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
-#  pragma push_macro("noexcept")
-#  pragma push_macro("constexpr")
-#  pragma push_macro("alignas")
-#  pragma push_macro("alignof")
-#  define CXX14_ATOMIC_KEYWORD_MACROS_PUSHED 1
-/* 先 #undef 再 #define：消除用户已定义同名宏时的 redefinition 告警
- * （与 ext_shim.hpp 对 __glibcxx_assert 的 push/undef/define 手法一致）。 */
-#  undef noexcept
-#  undef constexpr
-#  undef alignas
-#  undef alignof
-# endif
-/* C++98 档：关键字还是普通标识符，故可宏化，让 GCC 原文 token 逐字保留。 */
-# define noexcept throw()
-/* GCC 的 constexpr 函数隐含 inline；C++98 宏化的同时补 inline，避免命名空间
- * 作用域函数多 TU 重复定义。 */
-# define constexpr inline
-# define alignas(x)
-# define alignof(x) CXX14_ALIGNOF(x)
-#endif
-#if CXX14_COMPILER_MSVC
-/* MSVC 的 __alignof 返回无符号值，直接取负会触发 C4146；本头只拿它构造
- * "最小对齐的假指针"，加一级 int 转换既保持 GCC 原义又零告警。 */
-# define CXX14_DETAIL_ALIGNOF(x) (static_cast<int>(CXX14_ALIGNOF_OBJ(x)))
-#else
-/* 传的是成员表达式（_M_i），用表达式口径（AUD-002 后 CXX14_ALIGNOF 在
- * i386 上只接受类型实参；这里必须保持 AUD-002 之前的 __alignof__ 值）。 */
-# define CXX14_DETAIL_ALIGNOF(x) CXX14_ALIGNOF_OBJ(x)
-#endif
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
 #define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE
 /* cxx14 适配：libstdc++ 的 __glibcxx_assert 在非 _GLIBCXX_ASSERTIONS 档是空宏，
@@ -1465,17 +1423,17 @@ using namespace detail::atomic_builtin_shim;
   // C++14 的「默认构造未初始化、必须用 ATOMIC_FLAG_INIT」；文档化差异）。
   struct atomic_flag : public CXX14_ATOMIC_FLAG_BASE
   {
-    atomic_flag() noexcept : CXX14_ATOMIC_FLAG_BASE() { }
+    atomic_flag() throw() : CXX14_ATOMIC_FLAG_BASE() { }
 
     CXX14_ALWAYS_INLINE bool
-    test_and_set() noexcept
+    test_and_set() throw()
     {
       return detail::atomic_flag_test_and_set_impl(&_M_i);
     }
 
 
     CXX14_ALWAYS_INLINE void
-    clear() noexcept
+    clear() throw()
     {
       detail::atomic_flag_clear_impl(&_M_i);
     }
@@ -1516,15 +1474,10 @@ using namespace detail::atomic_builtin_shim;
       typedef _ITp 	__int_type;
       typedef detail::atomic_ops<detail::selected_backend<_ITp>::value, _ITp> _M_ops;
 
-      // cxx14 适配：GCC 原文是 `static constexpr int _S_alignment = ...`；C++98
-      // 不允许类内初始化依赖模板形参的静态数据成员，改等价 enum 常量（只被
-      // alignas 使用，而 alignas 在本档为空）。
-      enum
-      {
-	_S_alignment = sizeof(_ITp) > alignof(_ITp) ? sizeof(_ITp) : alignof(_ITp)
-      };
-
-      alignas(_S_alignment) __int_type _M_i;
+      // cxx14 适配：GCC 原文 `static constexpr int _S_alignment` + `alignas(...)`
+      // 只为对齐原子存储。纯 C++98 档取消 alignas（无该关键字）：原子整型
+      // 1/2/4/8 字节标量的自然对齐已等于其宽度，`__atomic_*` 内建要求天然满足。
+      __int_type _M_i;
 
     public:
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧自研版已公开、
@@ -1535,17 +1488,17 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：`= default` → 显式值初始化（本库默认零初始化，文档化差异）；
       // `= delete` 的拷贝封印下移到 atomic<> 特化（C++98 的 using-declaration
       // 不能取私有基类成员，故基类不封印）。
-      CXX14_ATOMIC_BASE() noexcept : _M_i() { }
+      CXX14_ATOMIC_BASE() throw() : _M_i() { }
 
       // Requires __int_type convertible to _M_i.
-      constexpr CXX14_ATOMIC_BASE(__int_type __i) noexcept : _M_i (__i) { }
+      inline CXX14_ATOMIC_BASE(__int_type __i) throw() : _M_i (__i) { }
 
-      operator __int_type() const noexcept
+      operator __int_type() const throw()
       { return load(); }
 
 
       __int_type
-      operator=(__int_type __i) noexcept
+      operator=(__int_type __i) throw()
       {
 	store(__i);
 	return __i;
@@ -1553,12 +1506,12 @@ using namespace detail::atomic_builtin_shim;
 
 
       __int_type
-      operator++(int) noexcept
+      operator++(int) throw()
       { return fetch_add(1); }
 
 
       __int_type
-      operator--(int) noexcept
+      operator--(int) throw()
       { return fetch_sub(1); }
 
 
@@ -1566,42 +1519,42 @@ using namespace detail::atomic_builtin_shim;
        * （返回值=新值）。原移植写成 fetch_* + 运算，在 INT_MAX/MIN 触发 C++ 层
        * signed overflow UB（三后端都一样）；改用 add_fetch/sub_fetch 原语。 */
       __int_type
-      operator++() noexcept
+      operator++() throw()
       { return _M_ops::add_fetch(&_M_i, 1); }
 
 
       __int_type
-      operator--() noexcept
+      operator--() throw()
       { return _M_ops::sub_fetch(&_M_i, 1); }
 
 
       __int_type
-      operator+=(__int_type __i) noexcept
+      operator+=(__int_type __i) throw()
       { return _M_ops::add_fetch(&_M_i, __i); }
 
 
       __int_type
-      operator-=(__int_type __i) noexcept
+      operator-=(__int_type __i) throw()
       { return _M_ops::sub_fetch(&_M_i, __i); }
 
 
       __int_type
-      operator&=(__int_type __i) noexcept
+      operator&=(__int_type __i) throw()
       { return (_M_ops::fetch_and(&_M_i, __i) & __i); }
 
 
       __int_type
-      operator|=(__int_type __i) noexcept
+      operator|=(__int_type __i) throw()
       { return (_M_ops::fetch_or(&_M_i, __i) | __i); }
 
 
       __int_type
-      operator^=(__int_type __i) noexcept
+      operator^=(__int_type __i) throw()
       { return (_M_ops::fetch_xor(&_M_i, __i) ^ __i); }
 
 
       bool
-      is_lock_free() const noexcept
+      is_lock_free() const throw()
       {
 	/* BUG-atomic-002 修复：改用编译期判据（与 selected_backend /
 	 * ATOMIC_*_LOCK_FREE 同源），避免 32 位 8 字节原子链接 libatomic。 */
@@ -1610,7 +1563,7 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE void
-      store(__int_type __i) noexcept
+      store(__int_type __i) throw()
       {
 
 	_M_ops::store(&_M_i, __i);
@@ -1618,7 +1571,7 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE __int_type
-      load() const noexcept
+      load() const throw()
       {
 
 	return _M_ops::load(&_M_i);
@@ -1626,7 +1579,7 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE __int_type
-      exchange(__int_type __i) noexcept
+      exchange(__int_type __i) throw()
       {
 	return _M_ops::exchange(&_M_i, __i);
       }
@@ -1634,7 +1587,7 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2) noexcept
+      compare_exchange_weak(__int_type& __i1, __int_type __i2) throw()
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
@@ -1644,7 +1597,7 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2) noexcept
+      compare_exchange_strong(__int_type& __i1, __int_type __i2) throw()
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
@@ -1654,27 +1607,27 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_add(__int_type __i) noexcept
+      fetch_add(__int_type __i) throw()
       { return _M_ops::fetch_add(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_sub(__int_type __i) noexcept
+      fetch_sub(__int_type __i) throw()
       { return _M_ops::fetch_sub(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_and(__int_type __i) noexcept
+      fetch_and(__int_type __i) throw()
       { return _M_ops::fetch_and(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_or(__int_type __i) noexcept
+      fetch_or(__int_type __i) throw()
       { return _M_ops::fetch_or(&_M_i, __i); }
 
 
       CXX14_ALWAYS_INLINE __int_type
-      fetch_xor(__int_type __i) noexcept
+      fetch_xor(__int_type __i) throw()
       { return _M_ops::fetch_xor(&_M_i, __i); }
 
     };
@@ -1729,17 +1682,17 @@ using namespace detail::atomic_builtin_shim;
 
     public:
       // cxx14 适配：同整型基类——`= default` 改显式值初始化、拷贝封印下移。
-      CXX14_ATOMIC_BASE() noexcept : _M_p() { }
+      CXX14_ATOMIC_BASE() throw() : _M_p() { }
 
       // Requires __pointer_type convertible to _M_p.
-      constexpr CXX14_ATOMIC_BASE(__pointer_type __p) noexcept : _M_p (__p) { }
+      inline CXX14_ATOMIC_BASE(__pointer_type __p) throw() : _M_p (__p) { }
 
-      operator __pointer_type() const noexcept
+      operator __pointer_type() const throw()
       { return load(); }
 
 
       __pointer_type
-      operator=(__pointer_type __p) noexcept
+      operator=(__pointer_type __p) throw()
       {
 	store(__p);
 	return __p;
@@ -1747,37 +1700,37 @@ using namespace detail::atomic_builtin_shim;
 
 
       __pointer_type
-      operator++(int) noexcept
+      operator++(int) throw()
       { return fetch_add(1); }
 
 
       __pointer_type
-      operator--(int) noexcept
+      operator--(int) throw()
       { return fetch_sub(1); }
 
 
       __pointer_type
-      operator++() noexcept
+      operator++() throw()
       { return _M_fetch_ops::add_fetch(&_M_p, 1, _M_type_size(1)); }
 
 
       __pointer_type
-      operator--() noexcept
+      operator--() throw()
       { return _M_fetch_ops::sub_fetch(&_M_p, 1, _M_type_size(1)); }
 
 
       __pointer_type
-      operator+=(ptrdiff_t __d) noexcept
+      operator+=(ptrdiff_t __d) throw()
       { return _M_fetch_ops::add_fetch(&_M_p, __d, _M_type_size(__d)); }
 
 
       __pointer_type
-      operator-=(ptrdiff_t __d) noexcept
+      operator-=(ptrdiff_t __d) throw()
       { return _M_fetch_ops::sub_fetch(&_M_p, __d, _M_type_size(__d)); }
 
 
       bool
-      is_lock_free() const noexcept
+      is_lock_free() const throw()
       {
 	/* BUG-atomic-002 修复：同整型基类，改编译期判据。 */
 	return detail::lock_free_check<__pointer_type>::value != 0;
@@ -1785,21 +1738,21 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE void
-      store(__pointer_type __p) noexcept
+      store(__pointer_type __p) throw()
       {
 	_M_ops::store(&_M_p, __p);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
-      load() const noexcept
+      load() const throw()
       {
 	return _M_ops::load(&_M_p);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
-      exchange(__pointer_type __p) noexcept
+      exchange(__pointer_type __p) throw()
       {
 	return _M_ops::exchange(&_M_p, __p);
       }
@@ -1807,19 +1760,19 @@ using namespace detail::atomic_builtin_shim;
 
 
       CXX14_ALWAYS_INLINE bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) throw()
       {
 	return _M_ops::compare_exchange(&_M_p, __p1, __p2);
       }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
-      fetch_add(ptrdiff_t __d) noexcept
+      fetch_add(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_add(&_M_p, __d, _M_type_size(__d)); }
 
 
       CXX14_ALWAYS_INLINE __pointer_type
-      fetch_sub(ptrdiff_t __d) noexcept
+      fetch_sub(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
     };
@@ -1834,50 +1787,50 @@ using namespace detail::atomic_builtin_shim;
 
   public:
     // cxx14 适配：= default → 显式值初始化（本库默认零初始化）；
-    atomic() noexcept : _M_base() { }
+    atomic() throw() : _M_base() { }
 
-    constexpr atomic(bool __i) noexcept : _M_base(__i) { }
+    inline atomic(bool __i) throw() : _M_base(__i) { }
 
     // 非 GCC 6.4 原文：C++17 才给 value_type；旧自研版已公开，测试依赖。
     typedef bool value_type;
 
     bool
-    operator=(bool __i) noexcept
+    operator=(bool __i) throw()
     { return _M_base.operator=(__i); }
 
 
-    operator bool() const noexcept
+    operator bool() const throw()
     { return _M_base.load(); }
 
 
     bool
-    is_lock_free() const noexcept { return _M_base.is_lock_free(); }
+    is_lock_free() const throw() { return _M_base.is_lock_free(); }
 
 
     void
-    store(bool __i) noexcept
+    store(bool __i) throw()
     { _M_base.store(__i); }
 
 
     bool
-    load() const noexcept
+    load() const throw()
     { return _M_base.load(); }
 
 
     bool
-    exchange(bool __i) noexcept
+    exchange(bool __i) throw()
     { return _M_base.exchange(__i); }
 
 
     bool
-    compare_exchange_weak(bool& __i1, bool __i2) noexcept
+    compare_exchange_weak(bool& __i1, bool __i2) throw()
     { return _M_base.compare_exchange_weak(__i1, __i2); }
 
 
 
 
     bool
-    compare_exchange_strong(bool& __i1, bool __i2) noexcept
+    compare_exchange_strong(bool& __i1, bool __i2) throw()
     { return _M_base.compare_exchange_strong(__i1, __i2); }
 
 
@@ -1912,94 +1865,94 @@ using namespace detail::atomic_builtin_shim;
       __base_type			_M_b;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : _M_b() { }
+      atomic() throw() : _M_b() { }
 
-      constexpr atomic(__pointer_type __p) noexcept : _M_b(__p) { }
+      inline atomic(__pointer_type __p) throw() : _M_b(__p) { }
 
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧版已公开。
       typedef _Tp* value_type;
       typedef ::std::ptrdiff_t difference_type;
 
-      operator __pointer_type() const noexcept
+      operator __pointer_type() const throw()
       { return __pointer_type(_M_b); }
 
 
       __pointer_type
-      operator=(__pointer_type __p) noexcept
+      operator=(__pointer_type __p) throw()
       { return _M_b.operator=(__p); }
 
 
       __pointer_type
-      operator++(int) noexcept
+      operator++(int) throw()
       { return _M_b++; }
 
 
       __pointer_type
-      operator--(int) noexcept
+      operator--(int) throw()
       { return _M_b--; }
 
 
       __pointer_type
-      operator++() noexcept
+      operator++() throw()
       { return ++_M_b; }
 
 
       __pointer_type
-      operator--() noexcept
+      operator--() throw()
       { return --_M_b; }
 
 
       __pointer_type
-      operator+=(ptrdiff_t __d) noexcept
+      operator+=(ptrdiff_t __d) throw()
       { return _M_b.operator+=(__d); }
 
 
       __pointer_type
-      operator-=(ptrdiff_t __d) noexcept
+      operator-=(ptrdiff_t __d) throw()
       { return _M_b.operator-=(__d); }
 
 
       bool
-      is_lock_free() const noexcept
+      is_lock_free() const throw()
       { return _M_b.is_lock_free(); }
 
 
       void
-      store(__pointer_type __p) noexcept
+      store(__pointer_type __p) throw()
       { return _M_b.store(__p); }
 
 
       __pointer_type
-      load() const noexcept
+      load() const throw()
       { return _M_b.load(); }
 
 
       __pointer_type
-      exchange(__pointer_type __p) noexcept
+      exchange(__pointer_type __p) throw()
       { return _M_b.exchange(__p); }
 
 
       bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2) noexcept
+      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2) throw()
       { return _M_b.compare_exchange_strong(__p1, __p2); }
 
 
 
 
       bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) noexcept
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) throw()
       { return _M_b.compare_exchange_strong(__p1, __p2); }
 
 
 
 
       __pointer_type
-      fetch_add(ptrdiff_t __d) noexcept
+      fetch_add(ptrdiff_t __d) throw()
       { return _M_b.fetch_add(__d); }
 
 
       __pointer_type
-      fetch_sub(ptrdiff_t __d) noexcept
+      fetch_sub(ptrdiff_t __d) throw()
       { return _M_b.fetch_sub(__d); }
 
     private:
@@ -2016,9 +1969,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2036,9 +1989,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<signed char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2056,9 +2009,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2076,9 +2029,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2096,9 +2049,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2116,9 +2069,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2136,9 +2089,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2156,9 +2109,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2176,9 +2129,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2198,9 +2151,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<detail::cxx14_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2219,9 +2172,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<detail::cxx14_unsigned_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2239,9 +2192,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<wchar_t> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() noexcept : __base_type() { }
+      atomic() throw() : __base_type() { }
 
-      constexpr atomic(__integral_type __i) noexcept : __base_type(__i) { }
+      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
       using __base_type::operator=;
@@ -2368,44 +2321,44 @@ using namespace detail::atomic_builtin_shim;
   // 类成员（成员实现自身即 seq_cst），不再像 GCC 原文那样转调 explicit 版本。
 
   inline bool
-  atomic_flag_test_and_set(atomic_flag* __a) noexcept
+  atomic_flag_test_and_set(atomic_flag* __a) throw()
   { return __a->test_and_set(); }
 
   inline void
-  atomic_flag_clear(atomic_flag* __a) noexcept
+  atomic_flag_clear(atomic_flag* __a) throw()
   { __a->clear(); }
 
   // Function templates generally applicable to atomic types.
   template<typename _ITp>
     inline bool
-    atomic_is_lock_free(const atomic<_ITp>* __a) noexcept
+    atomic_is_lock_free(const atomic<_ITp>* __a) throw()
     { return __a->is_lock_free(); }
 
   template<typename _ITp>
     inline void
-    atomic_store(atomic<_ITp>* __a, _ITp __i) noexcept
+    atomic_store(atomic<_ITp>* __a, _ITp __i) throw()
     { __a->store(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_load(const atomic<_ITp>* __a) noexcept
+    atomic_load(const atomic<_ITp>* __a) throw()
     { return __a->load(); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_exchange(atomic<_ITp>* __a, _ITp __i) noexcept
+    atomic_exchange(atomic<_ITp>* __a, _ITp __i) throw()
     { return __a->exchange(__i); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_weak(atomic<_ITp>* __a,
-				 _ITp* __i1, _ITp __i2) noexcept
+				 _ITp* __i1, _ITp __i2) throw()
     { return __a->compare_exchange_weak(*__i1, __i2); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_strong(atomic<_ITp>* __a,
-				   _ITp* __i1, _ITp __i2) noexcept
+				   _ITp* __i1, _ITp __i2) throw()
     { return __a->compare_exchange_strong(*__i1, __i2); }
 
   // Function templates for atomic_integral operations only, using
@@ -2415,39 +2368,39 @@ using namespace detail::atomic_builtin_shim;
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_add(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_add(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_add(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_sub(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_sub(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_sub(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_and(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_and(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_and(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_or(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_or(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_or(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) noexcept
+    atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_xor(__i); }
 
   // Partial specializations for pointers.
 
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_add(atomic<_ITp*>* __a, ptrdiff_t __d) noexcept
+    atomic_fetch_add(atomic<_ITp*>* __a, ptrdiff_t __d) throw()
     { return __a->fetch_add(__d); }
 
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_sub(atomic<_ITp*>* __a, ptrdiff_t __d) noexcept
+    atomic_fetch_sub(atomic<_ITp*>* __a, ptrdiff_t __d) throw()
     { return __a->fetch_sub(__d); }
 
 /* ======================================================================
@@ -2590,23 +2543,7 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 
 } // namespace cxx14
 
-/* 内部宏清理（不污染包含方）：词法适配宏、CPU relax、后端判据宏。 */
-#if __cplusplus < 201103L && !CXX14_COMPILER_MSVC
-# undef noexcept
-# undef constexpr
-# undef alignas
-# undef alignof
-/* BUG-CXX14-002 修复：恢复包含本头之前的用户关键字宏定义（见文件上方
- * push_macro）；未定义则保持未定义。 */
-# ifdef CXX14_ATOMIC_KEYWORD_MACROS_PUSHED
-#  pragma pop_macro("alignof")
-#  pragma pop_macro("alignas")
-#  pragma pop_macro("constexpr")
-#  pragma pop_macro("noexcept")
-#  undef CXX14_ATOMIC_KEYWORD_MACROS_PUSHED
-# endif
-#endif
-#undef CXX14_DETAIL_ALIGNOF
+/* 内部宏清理（不污染包含方）：CPU relax、后端判据宏。 */
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
 #undef CXX14_ALWAYS_INLINE
