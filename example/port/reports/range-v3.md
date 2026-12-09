@@ -330,3 +330,15 @@ cd $WT/example/port/logs/range-v3/repros && bash run.sh
    （`e2b5b94`、`5a3d849`）。
 5. **验证范围声明**：本报告数字为 g++ 15.2 / Release / 64 位 Linux 下取得；clang++/g++-11
    与 6 平台矩阵属 `port/infra` 的 `matrix.sh` 范围，本报告不虚报。
+
+## 9. Lead 独立复核（2026-12-09 11:30，不复用执行者数字）
+
+| 检查项 | 命令/口径 | 结果 |
+|---|---|---|
+| patch 重放 | 从 0.12.0 基线（`git archive HEAD` 重建）`patch -p2 --dry-run` + 实际应用 | **rc=0**；应用后与移植副本 `diff -r` **逐字节一致（0 行差异）** |
+| 独立构建 | `/tmp/rv3-verify-build`，g++ 15.2，`-std=c++14`，Release，`-isystem <repo>/include` | **100% 构建，0 error，5 warning**（与基线同源同文） |
+| 独立 ctest | `ctest --test-dir /tmp/rv3-verify-build -j8` | **255/255 PASS，0 failed（0.70 s）** |
+| 假绿审计 | patch 是否改测试逻辑；是否 `#if 0`/跳过 | 未改测试逻辑；无跳过；替换只动库头（test 仅 1 处 include 迁移） |
+
+复核结论：patch 可重放、独立构建/测试与执行者报告一致；`example/range-v3` 分支在变基到
+最新 main 后合并入主分支。

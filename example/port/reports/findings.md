@@ -218,3 +218,28 @@ done
   ```
 - 修复（主仓 commit `e2b5b94`）：C++11+ 守卫下加 `noexcept`，C++98 模式用 `throw()`
   等价；`tests/unit/type_traits/construct_test.cpp` 补 C++11+ 回归断言。
+
+### A8（仍开放）右值引用形态 trait 覆盖扩展（range-v3 r02）
+
+A5 的进一步确认与扩展（range-v3 移植实测）：
+
+| trait | `T = int&&` 时 cxx14 | std |
+|---|---|---|
+| `remove_reference<T>` | 仍是 `int&&` | `int`（连带 `decay` 错） |
+| `decay<T>` | 仍是 `int&&` | `int` |
+| `is_reference<T>` / `is_rvalue_reference<T>` | false / false | true / true |
+| `is_function<T>` | true | false |
+| `add_lvalue_reference<T>` / `add_pointer<T>` | 与 std 不一致 | — |
+| `add_rvalue_reference<int>` | `int&` | `int&&` |
+
+影响：**所有以 C++11+ 编译的消费方**；本次曾使 range-v3 `concepts::common_type` 产出
+`unsigned long&&` 打挂 `conversion.hpp`。建议 `#if __cplusplus >= 201103L` 守卫下补
+`T&&` 偏特化（C++98 构建不可见）。最小复现：`example/port/logs/range-v3/repros/r02*`。
+
+### A9（仍开放）`is_nothrow_destructible` 对「非平凡但 noexcept」析构判 false（range-v3 r01）
+
+- 实测：`struct S { ~S() {} };` → `std::is_nothrow_destructible<S>::value = 1`，
+  `cxx14::is_nothrow_destructible<S>::value = 0`（GCC 无 `__is_nothrow_destructible` 时
+  走 `__has_trivial_destructor` 近似）。
+- 影响：range-v3 `destructible` 概念判假；建议加 `noexcept(declval<T&>().~T())` 探针分档。
+- 最小复现：`example/port/logs/range-v3/repros/r01*`。
