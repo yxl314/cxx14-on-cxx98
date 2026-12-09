@@ -95,6 +95,13 @@
 
 task-112 新增登记 148 条分类：A 平台错误分支 22 / B EH·cleanup/分配失败边 44 / C 防御性·UB·death-child 不回写 12 / D 多实例化合成分支 26 / E gcov 行映射尾行与模板实例化记账 44。原则不变：**能测的真实语义路径全部补测**（见 §4.1），仅对不可注入/不可回写的结构性分支登记；登记项数与理由逐条见 `concurrency.coverage-exceptions`。
 
+**T4 纯 C++98 改造后重测（2026-12-09，pure98/t4-chrono-concurrency）**：删除 `thread.hpp` 的
+`CXX14_LANG_VERSION` 守卫与 `condition_variable.hpp` 的 C++17 `uncaught_exceptions()` 分支（固定使用
+GCC 6.4 原文 `std::uncaught_exception()` 入口）后，C++98（`-std=c++98`）构建 + concurrency ctest **29/29 PASS**；
+`python3 tools/coverage_report.py --build-dir ../cxx14-cov-t4 --module concurrency --gate`：
+line **2010/2010 = 100%**、branch **264/264 = 100%**，例外仍 **165 条**（`condition_variable.hpp` 17 行锚点
+因删除 C++17 分支前移重算，其余不变）。契约行数不变（`conformance_guard` 统计 26 行）。
+
 ### 4.1 task-112 新增 TU（3 个，36 TEST；总 18 TU / 168 TEST）
 
 | TU | 覆盖内容 |

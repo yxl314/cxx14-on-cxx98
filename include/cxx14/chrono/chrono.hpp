@@ -118,11 +118,11 @@ CXX14_SYSTEM_HEADER
  * nullptr→0 / final→空 同一手法，用空宏 / throw() 逐字保留原文关键字。
  *
  * 用户 TU 可能自带同名兼容宏（C++98 兼容层的常见手法，例如用户自己的
- * #define noexcept throw()）；本头**只在 C++98 模式临时覆盖**这两个名字，并用
- * push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一既有手法），保证
- * #include 本头前后用户宏状态不变——修复"公共头/伞头无条件 #undef 用户宏"
- * （BUG-CXX14-002 的 chrono 部分）。C++11+ 模式不定义、也不删除任何宏。 */
-#if CXX14_LANG_VERSION < 201103L
+ * #define noexcept throw()）；本头**恒临时覆盖**这两个名字（本库纯 C++98
+ * 单一标准，即便 C++14 编译器也按 C++98 语义），并用 push_macro/pop_macro
+ * 成对保存/恢复（与 ext_shim.hpp 同一既有手法），保证 #include 本头前后
+ * 用户宏状态不变——修复"公共头/伞头无条件 #undef 用户宏"
+ * （BUG-CXX14-002 的 chrono 部分）。 */
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
@@ -131,7 +131,6 @@ CXX14_SYSTEM_HEADER
 # undef noexcept
 # define constexpr
 # define noexcept throw()
-#endif
 
 namespace cxx14
 {
@@ -1364,9 +1363,7 @@ namespace chrono
 } // namespace cxx14
 
 /* 恢复用户宏（与上方的 push_macro 成对；用户原本未定义则恢复为未定义）。
- * 只在 C++98 模式做过临时覆盖，C++11+ 模式此处**不得** #undef——那正是
- * BUG-CXX14-002 里"把用户宏永久删掉"的缺陷。 */
-#if CXX14_LANG_VERSION < 201103L
+ * 不能无条件 #undef——那正是 BUG-CXX14-002 里"把用户宏永久删掉"的缺陷。 */
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma pop_macro("noexcept")
 #  pragma pop_macro("constexpr")
@@ -1374,6 +1371,5 @@ namespace chrono
 #  undef noexcept
 #  undef constexpr
 # endif
-#endif
 
 #endif // CXX14_CHRONO_HPP

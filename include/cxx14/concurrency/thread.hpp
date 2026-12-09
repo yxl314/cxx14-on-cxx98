@@ -121,13 +121,13 @@
 
 // GCC 6.4 原文的 noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
-// （C++11+ 模式不定义，保留原生语义）。
+// （本库纯 C++98 单一标准，恒覆盖 noexcept；无语言模式分支）。
 //
 // BUG-CXX14-002 修复：用户可能已自带 `#define noexcept`（C++98 复用 C++11
 // 源码的常见手法）。旧实现直接覆盖 + 文件末 #undef 会永久删除用户宏；现用
 // #pragma push_macro/pop_macro 配对恢复。仅 GNU/Clang 有该 pragma；平台判定
-// 走 CXX14_COMPILER_* 归一化宏（platform_guard R1）。
-#if CXX14_LANG_VERSION < 201103L
+// 走 CXX14_COMPILER_* 归一化宏（platform_guard R1）。本库纯 C++98 单一标准，
+// 恒覆盖 noexcept（C++14 编译器下也按 C++98 语义）。
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 #  pragma push_macro("noexcept")
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
@@ -135,7 +135,6 @@
 #  undef noexcept
 # endif
 # define noexcept throw()
-#endif
 
 namespace cxx14
 {
@@ -709,7 +708,6 @@ using detail::concurrency::native_time_t;
 
 } // namespace cxx14
 
-#if CXX14_LANG_VERSION < 201103L
 # undef noexcept
 /* BUG-CXX14-002 修复：恢复包含本头之前的用户 noexcept 宏定义（见文件上方
  * push_macro）；未定义则保持未定义。 */
@@ -717,6 +715,5 @@ using detail::concurrency::native_time_t;
 #  pragma pop_macro("noexcept")
 #  undef CXX14_THREAD_NOEXCEPT_MACRO_PUSHED
 # endif
-#endif
 
 #endif // CXX14_CONCURRENCY_THREAD_HPP

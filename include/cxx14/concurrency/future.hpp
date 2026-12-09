@@ -31,7 +31,7 @@
 // cxx14/concurrency/future.hpp —— future / shared_future / promise /
 //                                 packaged_task / async（GCC 6.4 <future> 改造）
 //
-// 来源（third_party/gcc-6.4/include/c++/6/future，按 __cplusplus == 201402L
+// 来源（third_party/gcc-6.4/include/c++/6/future，按 C++14 源码
 // 取 C++14 分支；共享状态底层另用 bits/atomic_futex.h 的 CXX14_ATOMIC_FUTEX_UNSIGNED）：
 //   _Result_base / _Result<T>/<T&>/<void> / _State_baseV2 / __basic_future /
 //   future / shared_future / promise / _Task_setter / _Task_state_base /

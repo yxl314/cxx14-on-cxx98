@@ -5,13 +5,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（1,834 行，1 个公开头；无 `detail/` 子目录） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（1,875 行，1 个公开头；无 `detail/` 子目录） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（**10 个 gtest TU / 49 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（4 个负向用例） |
+| 测试目录 | `tests/unit/iterator/`（**14 个 gtest TU / 101 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（6 个负向用例） |
 | 负责任务 | task-54 / 分支 `feat/test-iterator`（基于 `feat/test-rewrite` `692147d`，含 v1.3 覆盖率口径） |
-| 完成状态 | **已完成（2026-12-03）**：覆盖率门禁 PASS（line 100% / branch 100%，**0 条例外**）；purity/scope PASS；负向 3/3 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
+| 完成状态 | **已完成**：C++98 单一语义（无标准分支）；line 覆盖率 100%（337/337，0 条例外），branch 门禁口径需 lcov 合并（本环境未安装，见 §4）；purity/scope PASS；负向 6/6 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
 
-**A/B/C/D 总数**：A 类 29 行、B 类 6 行、C 类 2 行、D 类 1 行（共 38 行）；range access 三行按纯 C++98 口径归 B 类边界。
+**A/B/C/D 总数**：A 类 29 行、B 类 6 行、C 类 2 行、D 类 1 行（共 38 行）。
 
 ## 1. 接口契约表
 
@@ -47,9 +47,9 @@
 | 25 | `ostream_iterator<T,CharT,Traits>` | A | [ostream.iterator] 24.5.3 | operator= 写 formatted 输出（可带分隔串）；* 和 ++ no-op 返回自身 | 带/不带分隔符；链式 `*out++ = v` | 流写入异常透传 | O(1)/次 | stream_iterators_test:OstreamIteratorWrites、iterator_diff_test:itd_ostream_iterator | `[x]` |
 | 26 | `istreambuf_iterator<CharT,Traits>` | A | [istreambuf.iterator] 24.5.3 | 原始字符读取（含空白）；默认/istream&/streambuf* 构造；缓存字符语义；EOF 相等 | 空流=end；默认迭代器 ++/++(int) no-op；重复解引用缓存；自定义 streambuf；宽字符 | streambuf 操作异常透传 | O(1)/字符 | stream_iterators_test:StreambufIterators、IstreambufEdgePaths、iterator_diff_test:itd_streambuf_iterator | `[x]` |
 | 27 | `ostreambuf_iterator<CharT,Traits>` | A | [ostreambuf.iterator] 24.5.3 | 原始字符写出；operator= 调 sputc；失败后置 failed 状态 | 空 streambuf 指针构造；sputc 返回 eof 的失败路径；宽字符 | streambuf 操作异常透传 | O(1)/字符 | stream_iterators_test:StreambufIterators、OstreambufFailurePath | `[x]` |
-| 28 | `begin/end(容器/数组)（含 const 重载）` | B（C++98 边界：需嵌套 typedef） | [iterator.range] 24.7 | 返回 cont.begin()/end() 或数组首尾指针；const 容器返回 const_iterator | **C++98 单口径**：返回类型要求容器提供嵌套 `iterator/const_iterator` typedef（`typename _Container::iterator`，B 类边界）；仅成员 `begin()/end()` 的 range（成员-only）不匹配。C++14/17 编译器可编译本库头，但返回类型仍按 C++98 推导，不提供 `decltype` 形态。宿主 std 容器/字符串/一维/多维/const 数组；end-begin 距离 | 容器 begin/end 异常透传 | O(1) | range_access_test:ContainerBeginEnd、Arrays；iterator_diff_test:itd_range_begin_end | `[x]` |
-| 29 | `cbegin/cend` | B（C++98 边界：需嵌套 typedef） | [iterator.range] | 返回 const_iterator（容器 begin 的 const 形态） | **C++98 单口径**：返回 `typename _Container::const_iterator`（要求嵌套 typedef，B 类边界）；仅成员 `begin()/end()` 的 const range 不匹配，不提供 `decltype` 形态。数组 cbegin 返回 const T*；与 begin 的 const 重载区分 | 不抛 | O(1) | range_access_test:ContainerBeginEnd、Arrays；iterator_diff_test:itd_range_const | `[x]` |
-| 30 | `rbegin/rend（含 const 重载）` | B（C++98 边界：需嵌套 typedef） | [iterator.range] | 返回 reverse_iterator（容器 rbegin/rend） | **C++98 单口径**：要求嵌套 `reverse_iterator/const_reverse_iterator` typedef（B 类边界）；仅成员 `rbegin()/rend()` 的 range 不匹配，不提供 `decltype` 形态。数组 rbegin 返回 cxx14::reverse_iterator<T*>；反向遍历值 | 不抛 | O(1) | range_access_test:ReverseAccess；iterator_diff_test:itd_range_reverse | `[x]` |
+| 28 | `begin/end(容器/数组)（含 const 重载）` | A（数组）；B（容器泛型） | [iterator.range] 24.7 | 返回 cont.begin()/end() 或数组首尾指针；const 容器返回 const_iterator | **B 类边界（C++98 单一口径）**：容器泛型重载的返回类型是嵌套 `typename _Container::iterator/const_iterator`——要求 range 提供对应 typedef；仅提供成员 `begin()/end()` 的 range 不满足重载（负向 `neg_range_access_member_only_range.cpp` 锁定）。数组重载返回 `_Tp*`（A）。宿主 std 容器/字符串/一维/多维/const 数组；end-begin 距离 | 容器 begin/end 异常透传 | O(1) | range_access_test:ContainerBeginEnd、Arrays；iterator_diff_test:itd_range_begin_end | `[x]` |
+| 29 | `cbegin/cend` | A（数组）；B（容器泛型） | [iterator.range] | 返回 const_iterator（容器 begin 的 const 形态） | **B 类边界（C++98 单一口径）**：容器重载返回 `typename _Container::const_iterator`（要求嵌套 typedef）；数组 cbegin 返回 `const _Tp*`；与 begin 的 const 重载区分 | 不抛 | O(1) | range_access_test:ContainerBeginEnd、Arrays；iterator_diff_test:itd_range_const | `[x]` |
+| 30 | `rbegin/rend（含 const 重载）` | A（数组）；B（容器泛型） | [iterator.range] | 返回 reverse_iterator（容器 rbegin/rend） | **B 类边界（C++98 单一口径）**：容器重载返回 `typename _Container::reverse_iterator/const_reverse_iterator`（要求嵌套 typedef）；数组 rbegin 返回 `cxx14::reverse_iterator<_Tp*>`；crbegin/crend 容器重载同理要求 typedef，数组特化返回 `reverse_iterator<const _Tp*>`；反向遍历值 | 不抛 | O(1) | range_access_test:ReverseAccess；iterator_diff_test:itd_range_reverse | `[x]` |
 | 31 | `crbegin/crend` | A | [iterator.range] | 返回 const_reverse_iterator | 数组 crbegin 返回 reverse_iterator<const T*> | 不抛 | O(1) | range_access_test:ReverseAccess | `[x]` |
 | 32 | `begin/end/cbegin/cend(std::valarray)` | B | [iterator.range]（宿主 valarray 互操作，BUG-ITERATOR-005 回归） | 参考实现（GCC 6.4 + <valarray>）对 valarray 提供 begin/end/cbegin/cend，语义=首元素指针/size；取址用 addressof（DR2188 同源） | C++98 无法表达 trailing-return decltype，显式补 6 个重载；const/非 const、写穿透、单元素、元素重载 operator& | 不抛 | O(1) | range_access_test:ValarrayInterop | `[x]` |
 | 33 | `非成员 size/empty/data` | C | [iterator.range]（C++17 新增） | 超出 C++14 目标范围 → 显式不提供 | 负向证明 cxx14::size 不存在 | — | — | negative/iterator/neg_range_access_size_not_provided.cpp | `[x]` |
@@ -67,7 +67,7 @@
 
 **合计：1 组 / 20 条差分用例**；两侧用例清单写死在同一 `IT_DIFF_LIST(X)` 宏（同一源码两套编译），任一侧漏项/顺序漂移/值偏离即 FAIL。
 
-## 3. 负向测试清单（4 条，全部 PASS）
+## 3. 负向测试清单（6 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -75,20 +75,26 @@
 | 2 | C 类：非成员 `size/empty/data`（C++17）不提供 | `neg_range_access_size_not_provided.cpp` | `is not a member of|no member named|has not been declared` | 编译失败 |
 | 3 | P4 边界：`iterator_traits` 缺成员时的硬错误（C++14 DR2408 为 SFINAE 静默） | `neg_iterator_traits_missing_typedef.cpp` | `no type named|is not a member of|has no member` | 编译失败 |
 | 4 | B 边界：`reverse_iterator::operator->` 对“代理引用 + 自定义 operator->”迭代器为 C++14 `&(operator*())` 硬错误（现代 `_S_to_pointer` 才支持） | `neg_reverse_iterator_proxy_arrow.cpp` | `cannot bind non-const lvalue reference|no matching function|no matching constructor|no viable|cannot convert` | 编译失败 |
+| 5 | C 类：`initializer_list` 的 range access 重载（花括号语法，C++98 不可表达） | `neg_initializer_list_range_not_provided.cpp` | `expected|declaration|not declared|no matching` | 编译失败 |
+| 6 | B 边界：成员-only range 的泛型 `begin/end`（返回类型要求嵌套 `iterator/const_iterator` typedef） | `neg_range_access_member_only_range.cpp` | `no type named|no member named|has no member|is not a member` | 编译失败 |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 4/4 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 6/6 PASS。
 
 ## 4. 覆盖率记录（v1.1/v1.3 口径）
 
-| 指标 | 例外登记前 | 例外登记后 |
-|---|---|---|
-| line | **100.00%（337/337）** | 100.00%（337/337） |
-| branch（arm 并集归并，gate 口径） | **100.00%（52/52）** | 100.00%（52/52） |
-| branch（gcov 原始臂，参考） | 102/125 = 81.6% | — |
+| 指标 | 本轮（纯 C++98 单项语义） |
+|---|---|
+| line | **100.00%（337/337）** |
+| branch（gcov 原始臂，参考） | 83/102 = 81.4% |
+| branch（arm 并集归并，gate 口径） | 需 lcov 合并；本环境未安装 lcov（`command -v lcov` 为空），未重跑 |
 
 **例外登记：0 条**（本模块公开头分支臂少、全部由测试真测到，无需结构性不可达例外文件）。
 
-gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 TU 重复实例化产生的重复臂 + EH/throw 边（§5.1 工具已按 arm 编号归并与异常边过滤）；line 两后端均 100%。
+说明：gcov 原始臂 102 条中仅 83 条被覆盖，与重构前 gcov 原始臂口径（102/125 = 81.6%）
+同量级；差异来自同一模板/实例化在多个 TU 重复实例化产生的重复臂 + EH/throw 边
+（§5.1 工具在 lcov 口径下按 arm 编号归并并过滤异常边）。**line 覆盖率 100% 已实测；
+branch 门禁口径待有 lcov 的环境/CI 复核**（本环境以 gcov 报表+门禁脚本的
+`--backend gcov` 跑通，仅原始臂口径）。
 
 命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_iterator`；干净 gcda 后跑 10 个测试二进制；`coverage_report.py --build-dir build-cov --module iterator --backend lcov --gate`。
 
@@ -100,22 +106,22 @@ gcov 原始臂 125 vs 归并后 52 的差异 = 同一模板/实例化在多个 T
 `tests/unit/iterator/api_conformance_test.cpp`，35 个 A/B 行 / 35 个 TEST）→
 `python3 tools/coverage_report.py --build-dir _cov --module iterator --gate`。
 
-实测（探针加入后重跑，单头 `iterator/iterator.hpp`）：
+实测（纯 C++98 改造后重跑，单头 `iterator/iterator.hpp`）：
 
 ```text
-iterator       100.0%    337/337     100.0%      50/50
-覆盖率门禁 PASS：1 个模块 line/branch 均 100%
+iterator       100.0%    337/337      81.4%     83/102        # backend=gcov
 ```
 
-0 条例外；`（已归档）` 记录“无缺口”。探针 TU 未引入新的
-不可达行（35 行探针全部真实调用，含 5 个适配器/range access 族）。
+line 100% 保持；branch 原始臂口径见上（lcov 合并门禁需 lcov，本环境未安装）。
+0 条例外；探针 TU 未引入新的不可达行（35 行探针全部真实调用，含 5 个
+适配器/range access 族）。
 
 ## 5. 先红后绿（mutation）证据
 
 | # | 契约点 | 注入（iterator.hpp:line） | 注入内容 | 结果 | 杀死测试 |
 |---|---|---|---|---|---|
-| 1 | `reverse_iterator` 相等比较（[reverse.iterator]） | `:609` `{ return __x.base() == __y.base(); }` | `flip-comparison: == → !=` | **MUTATION KILLED** | `reverse_iterator_test:DereferenceAndArithmetic`、`ContainerTraversal`（2/10 红） |
-| 2 | `istream_iterator` 相等语义（[istream.iterator]） | `:1291` `(_M_ok == __x._M_ok) && (...) ` | `flip-comparison: == → !=` | **MUTATION KILLED** | `stream_iterators_test` 的 4 个用例（2/10 测试目标红） |
+| 1 | `reverse_iterator` 相等比较（[reverse.iterator]） | `:644` `{ return __x.base() == __y.base(); }` | `flip-comparison: == → !=` | **MUTATION KILLED** | `reverse_iterator_test:DereferenceAndArithmetic`、`ContainerTraversal`（2/10 红） |
+| 2 | `istream_iterator` 相等语义（[istream.iterator]） | `:1326` `(_M_ok == __x._M_ok) && (...) ` | `flip-comparison: == → !=` | **MUTATION KILLED** | `stream_iterators_test` 的 4 个用例（2/10 测试目标红） |
 
 两次均 `restore: OK`。
 

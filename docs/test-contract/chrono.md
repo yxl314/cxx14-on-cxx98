@@ -95,7 +95,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 38 | `is_steady` 的 **ODR 定义**（类模板基类方案） | A | [time.clock.general] 20.11.7/2；[basic.def.odr] | `&system_clock::is_steady`、`&steady_clock::is_steady` 在 `-O0` 多 TU 下必须链接通过且值正确；`sizeof/is_empty` 不变 | 历史 BUG-CHRONO-002 回归面：非模板 static 成员在 MinGW PE/COFF 上 weak 不可靠 → 用类模板基类 COMDAT；取址类型仍 `const bool*` | — | O(1) | `odr_test.cpp:ClockSteadyFlagStaticMember`（`-O0` 链接证据 §5） | [x] |
 | 39 | `CXX14_CHRONO_HAS_STEADY_CLOCK` 公开特性宏 | A | —（实现提供） | 值为 0/1；可 `-D...=0` 强制关闭复现无单调时钟平台；`=1` 而无源时 `#error` 诚实拒绝 | 源码内 `#define` 与 `-D` 等价（测试两档） | — | O(1) | `steady_disabled_test.cpp:SteadyClockNotProvided/HighResolutionClockFallback` | [x] |
 | 40 | POSIX 文档化钩子 `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` | B | —（平台层文档化钩子） | POSIX 上定义该钩子后 `<chrono>` 必须可编译；能力宏归零（`CXX14_CHRONO_HAS_MONOTONIC_CLOCK==0`、steady 不提供）且不假实现 | 历史 BUG-CHRONO-003 回归面；非 POSIX 平台钩子无效（条件编译分档） | — | O(1) | `hooks_test.cpp:ForceGettimeofdayHeaderCompiles` | [x] |
-| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（公共头内临时覆盖后恢复，include 前后用户宏状态不变） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏 | — | O(1) | `user_macro_test.cpp:UserMacrosPreservedAcrossInclude` | [x] |
+| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（纯 C++98 单一标准：库头**恒**临时覆盖后恢复，无语言模式分支） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏 | — | O(1) | `user_macro_test.cpp:UserMacrosPreservedAcrossInclude` | [x] |
 
 ### 1.5 `common_type` 特化（`[time.duration]` 20.11.5.1 / `[meta.trans.other]`）
 
@@ -222,6 +222,12 @@ oracle 表对每组窄 rep 同时导出 `sizeof` 与换算值，两侧不一致�
 | 异常边（throw:true） | 0 | — |
 | **cleanup landing-pad** | **3**（`chrono.hpp:955/962/1046`） | GCC -O0 `--coverage` 对含临时对象/非平凡返回的 inline 函数生成的清理块，行号落在函数签名行；只有临时对象析构/拷贝抛异常才走，而 `std::time_t`/`time_point` 析构拷贝均不抛 ⇒ 恒 0。同名函数体行 958/966/1049 已覆盖（5/4/2004 次） |
 | 防御性不可达 | 0 | — |
+
+**T4 纯 C++98 改造后重测（2026-12-09，pure98/t4-chrono-concurrency）**：删除 `ratio.hpp`/`chrono.hpp` 的
+`CXX14_LANG_VERSION` 守卫（宏覆盖改为纯 C++98 单一标准恒生效）后，C++98（`-std=c++98`）构建 + chrono ctest
+**14/14 PASS**；`python3 tools/coverage_report.py --build-dir ../cxx14-cov-t4 --module chrono --gate`：
+line **146/146 = 100%**、branch **0/0**（口径不变），例外仍 **3 条**（`chrono.hpp:954/961/1045`，锚点随守卫删除整体 -1 行迁移）。
+契约行数不变（`conformance_guard` 统计 56 行），仅 #41 用户宏行措辞改为「纯 C++98 单一标准：恒临时覆盖后恢复」。
 
 **原始/归并两套数字**（透明性，`--format json` 实测）：gate 口径 branch 24/24；
 **原始臂 26/32**（归并前，含模板实例化重复臂 6 条——本模块模板实例少，差别小）。
