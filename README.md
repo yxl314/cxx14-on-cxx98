@@ -205,6 +205,7 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 |---|---|---|
 | 默认（顶层） | 330 | `BUILD_TESTING=ON`（319 单元 TU + 11 集成） |
 | `-DCXX14_ENABLE_INFRA_TESTS=ON` | 375 | +45 infra 门禁/脚本（发布验收口径） |
+| `-DCXX14_ENABLE_COVERAGE=ON`（+INFRA） | 376 | 375 + 1 覆盖率门禁测试（`coverage_report`） |
 | `-DCXX14_BUILD_EXAMPLES=ON` | 335 | 默认 + 5 示例测试（`cxx14_examples`） |
 | `-DCXX14_ENABLE_INFRA_TESTS=ON` + `-DCXX14_BUILD_EXAMPLES=ON` | 380 | 发布验收口径 + 5 示例测试 |
 | `-DBUILD_TESTING=OFF` | 0 | 只构建库，不注册任何测试 |
