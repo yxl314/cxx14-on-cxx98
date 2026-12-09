@@ -75,12 +75,16 @@ SELFTEST_TIMEOUT = 1800  # 单个 selftest 上限（秒）
 # ---------------------------------------------------------------------------
 class ParseResult(object):
     def __init__(self, violations=None, parts=None, evidence_ok=False,
-                 uncovered=0, note=""):
+                 uncovered=0, note="", na_reason=None):
         self.violations = violations      # 主违规数；None = 无法解析
         self.parts = parts or []          # [(标签, 数字), ...] 明细
         self.evidence_ok = bool(evidence_ok)  # 输出里是否有明确 PASS 证据
         self.uncovered = uncovered        # 未覆盖平台规则数（>0 必须 FAIL）
         self.note = note
+        # 非 git 工作树（源码分发 tar 包/矩阵副本）时 workspace_guard 显式打印
+        # N/A 行；运行器记录原因（缺省 None = 常规 git 工作树）。此前该 kwarg
+        # 未声明会让非 git 副本上的 run_all 直接 TypeError 崩溃。
+        self.na_reason = na_reason
 
 
 def _search_int(pattern, text):
@@ -666,6 +670,22 @@ def run_runner_selftests(src_root, repo_root):
             res["status"] == "FAIL" and res["violations"] == 1,
             "status=%s violations=%s reason=%s"
             % (res["status"], res["violations"], res["reason"])))
+
+        # F3) 非 git 工作树（源码分发 tar 包 / 矩阵副本）：workspace_guard 显式
+        #     打印 N/A 行时运行器必须识别为 PASS，且不得因 ParseResult 缺少
+        #     na_reason 形参而 TypeError 崩溃（回归：纯 C++98 R1 报告 P1）。
+        ws_na = os.path.join(tmp, "workspace_na_guard.py")
+        _write_text(ws_na,
+                    "print('[workspace_guard] N/A：非 git 工作树"
+                    "（源码分发 tar 包/矩阵副本，git 工作区卫生检查不适用）')\n"
+                    "raise SystemExit(0)\n")
+        ws_spec_na = dict(ws_spec, name="workspace_guard(N/A注入)",
+                          script=ws_na)
+        res = evaluate_gate(ws_spec_na, tmp, tmp)
+        checks.append((
+            "workspace_guard 非 git N/A 行必须识别为 PASS（不得崩溃）",
+            res["status"] == "PASS",
+            "status=%s reason=%s" % (res["status"], res["reason"])))
 
         # G) 无放行参数：--allow/--baseline/--skip/--waiver/--exempt 必须被拒绝
         checks.append((

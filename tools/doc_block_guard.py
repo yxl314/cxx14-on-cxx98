@@ -16,9 +16,12 @@
       * `must-fail`：必须编译失败（负向示例/反面教材；编译通过 = 文档说谎）；
       * `fragment` / `ignore`：示意片段（伪代码、路径模板、输出片段），不编译；
         只允许对**确实无法编译**的示意内容使用，并在文中写清是示意；
-      * `cxx14`：把该块用 `-std=c++14` 编译（用于 std:: 对照示例；编译器无
-        C++14 模式时明确 SKIP 并打印原因，不静默通过）。
       * 语言不是 C++（bash/text/...）的围栏忽略（不计入）。
+
+    纯 C++98 单一口径（R1 整改）：文档里的 C++ 代码块**一律按 `-std=c++98`**
+    编译；原 `cxx14` 代码块标记（用 `-std=c++14` 编译 std:: 对照示例）已无使用
+    者（文档 C++14 块 = 0），随纯 C++98 政策删除。MSVC 适配仅保留宿主最低档
+    `/std:c++14`（cl 无 C++98 语言模式），不是库的标准分支。
 
 用法
     python3 tools/doc_block_guard.py --repo .
@@ -40,8 +43,8 @@ import tempfile
 
 FENCE_RE = re.compile(r'^(\s{0,3})```(.*)$')
 CPP_LANGS = {"cpp", "c++", "cxx"}
-KNOWN_MARKERS = {"statement", "must-fail", "fragment", "ignore", "cxx14"}
-MODES = ("compile", "statement", "must-fail", "fragment", "cxx14")
+KNOWN_MARKERS = {"statement", "must-fail", "fragment", "ignore"}
+MODES = ("compile", "statement", "must-fail", "fragment")
 
 
 class Block(object):
@@ -93,7 +96,6 @@ def classify(block):
         return lang, "", False, "未知的代码块标记 %r（%s）" % (
             " ".join(unknown), block.describe())
     mode = "compile"
-    cxx14 = False
     for t in markers:
         t = t.lower()
         if t in ("fragment", "ignore"):
@@ -102,10 +104,6 @@ def classify(block):
             mode = "must-fail"
         elif t == "statement":
             mode = "statement"
-        elif t == "cxx14":
-            cxx14 = True
-    if cxx14 and mode in ("compile", "statement"):
-        mode = "cxx14" if mode == "compile" else "cxx14-statement"
     return lang, mode, True, ""
 
 
@@ -138,7 +136,7 @@ class Guard(object):
         self.violations = []
         self.checks = 0
         self.stats = {"docs": 0, "compile": 0, "must_fail": 0,
-                      "fragment": 0, "noncpp": 0, "cxx14": 0}
+                      "fragment": 0, "noncpp": 0}
         self._tmp = tempfile.mkdtemp(prefix="cxx14_doc_block_")
 
     def add(self, msg):
@@ -166,12 +164,13 @@ class Guard(object):
         return out
 
     def compile_block(self, block, mode):
-        lang_std = "-std=c++14" if mode.startswith("cxx14") else "-std=c++98"
+        # 纯 C++98 单一口径：所有 C++ 文档块一律 -std=c++98（原 cxx14 块标记
+        # 已删除；MSVC 走宿主最低档 /std:c++14，见下）。
         idx = self.stats["compile"] + self.stats["must_fail"] + 1000
         name = "block_%04d.cpp" % idx
         path = os.path.join(self._tmp, name)
         body = block.body
-        if mode.endswith("statement") or mode == "statement":
+        if mode == "statement":
             # statement 片段：把片段里的 #include 提到 TU 顶层（函数体内不能
             # 展开命名空间定义），其余语句包进 main。
             includes = []
@@ -190,11 +189,14 @@ class Guard(object):
         if self.is_msvc:
             # 真实编译到 .obj：/Zs（仅语法）不实例化模板，会漏语义错误；
             # 文档块是语句级片段，/c 足够且比链接快。
+            # /std:c++14 是 MSVC 宿主最低档（cl 无 C++98 语言模式），属编译
+            # 适配而非库标准分支；库语义仍为 C++98。
             obj = os.path.join(self._tmp, name[:-4] + ".obj")
             cmd = [self.cxx, "/nologo", "/EHsc", "/utf-8", "/Zc:__cplusplus",
                    "/std:c++14", "/I", self.include, "/c", path, "/Fo" + obj]
         else:
-            cmd = [self.cxx, lang_std, "-I", self.include, "-fsyntax-only", path]
+            cmd = [self.cxx, "-std=c++98", "-I", self.include, "-fsyntax-only",
+                   path]
         try:
             proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, timeout=180)
@@ -208,23 +210,6 @@ class Guard(object):
                 break
         return proc.returncode, out, diag
 
-    def compiler_supports_cxx14(self):
-        if self.is_msvc:
-            # cl 无 -std 选项（/std:c++14 是最低可用档），MSVC C++14 支持恒真。
-            return True
-        path = os.path.join(self._tmp, "cxx14_probe.cpp")
-        with open(path, "w", encoding="utf-8") as fp:
-            fp.write("int main() { auto __f = [](auto x) { return x; }; "
-                     "return __f(0); }\n")
-        try:
-            proc = subprocess.run(
-                [self.cxx, "-std=c++14", "-fsyntax-only", path],
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        self._cxx14_ok = (proc.returncode == 0)
-        return self._cxx14_ok
-
     def run(self):
         docs = self.doc_files()
         self.stats["docs"] = len(docs)
@@ -232,7 +217,6 @@ class Guard(object):
         if not docs:
             self.add("未找到任何文档（docs/*.md / README）")
             return self.finish()
-        self._cxx14_ok = None
         for path in docs:
             rel = os.path.relpath(path, self.repo_root).replace(os.sep, "/")
             for block, err in iter_blocks(path, rel):
@@ -249,15 +233,6 @@ class Guard(object):
                 if mode in ("fragment", "ignore"):
                     self.stats["fragment"] += 1
                     continue
-                if mode.startswith("cxx14"):
-                    if self._cxx14_ok is None:
-                        self.compiler_supports_cxx14()
-                    if not self._cxx14_ok:
-                        self.stats["cxx14"] += 1
-                        print("SKIP cxx14 代码块（编译器无 C++14 模式）：%s"
-                              % block.describe())
-                        continue
-                    self.stats["cxx14"] += 1
                 if not self.do_compile:
                     continue
                 rc, out, diag = self.compile_block(block, mode)
@@ -279,8 +254,8 @@ class Guard(object):
     def finish(self):
         s = self.stats
         head = ("doc_block_guard：文档 %d 篇；C++ 代码块编译通过 %d、"
-                "必须失败 %d、C++14 块 %d、片段跳过 %d；非 C++ 块 %d"
-                % (s["docs"], s["compile"], s["must_fail"], s["cxx14"],
+                "必须失败 %d、片段跳过 %d；非 C++ 块 %d"
+                % (s["docs"], s["compile"], s["must_fail"],
                    s["fragment"], s["noncpp"]))
         if self.violations:
             print(head)
