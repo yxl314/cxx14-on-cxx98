@@ -35,25 +35,25 @@
 //                         allocator_traits / allocator / less / hash / __hash_base /
 //                         size_t / nullptr_t / _Atomic_word / __atomic_* 包装。
 //   * 宏                 : _GLIBCXX_*、__try/__catch、__glibcxx_assert 等映射到
-//                         C++98 写法；nullptr 在 C++98 下映射为 0（C++11 以上模式
-//                         保留原生 nullptr）。
+//                         C++98 写法；nullptr 关键字 token 在移植时改写为
+//                         C++98 空指针常量 0 / cxx14::null_ptr 替身。
 //
 // 宏作用域（重要）
-//   本头会把 GCC 原文依赖的宏临时定义/改写（nullptr、final、_GLIBCXX_*、
-//   __glibcxx_assert 等）。为了不污染下游 TU，本头只负责「push + 定义」，
+//   本头会把 GCC 原文依赖的宏临时定义/改写（_GLIBCXX_*、__glibcxx_assert 等）。
+//   为了不污染下游 TU，本头只负责「push + 定义」，
 //   由配套的 <cxx14/detail/platform/support/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
-//   push/pop 覆盖 GNU/Clang/MSVC（三者均支持 #pragma push_macro/pop_macro；
-//   MSVC 见 FD-CXX14-02：其默认 __cplusplus==199711L 也会走 C++98 关键字宏化）。
+//   push/pop 覆盖 GNU/Clang/MSVC（三者均支持 #pragma push_macro/pop_macro）。
+//   纯 C++98 口径下不再把 nullptr/final 关键字映射成宏。
 //   公开头（shared_ptr_base/shared_ptr/shared_ptr_atomic）用
 //   CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可以被嵌套包含，
 //   也可被单独包含（拥有者自己恢复宏）。#include 我们的头前后，用户 TU 的
 //   宏状态保持一致。
 //
-// nullptr_t（C++98 分支）
+// nullptr_t（唯一 C++98 实现）
 //   不直接用 void*（那会让 shared_ptr<T> p = (void*)ptr; 这类错误代码被当成
 //   “空指针”接受），而是用专用标记类型 _Sp_nullptr_t 的指针：
 //   只有空指针常量 0/NULL 能转换到 nullptr_t，任意对象指针都不行。
-//   C++11 及以上模式仍用 ::std::nullptr_t。
+//   C++14 编译器下仍使用该 C++98 类型（语义保持 C++98）。
 //
 // 只允许 include C++98 标准头；不依赖 libstdc++ 内部头（<bits/...>）。
 // ===========================================================================
@@ -90,14 +90,12 @@
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #define CXX14_EXT_SHIM_ACTIVE 1
 /* FD-CXX14-02 修复：push/pop 原先只对 GNU/Clang 生效。MSVC 19.51 支持
- * #pragma push_macro/pop_macro（真机探针验证），且 MSVC 默认
- * __cplusplus == 199711L（未开 /Zc:__cplusplus）时会走下面的 C++98 分支，
- * 把 nullptr/final 等关键字宏化；若 window 结束不恢复，就会把 14 个 shim
- * 宏泄漏给下游 TU（用户代码里 final 变空宏、nullptr→0）。这里把恢复路径
- * 扩到 MSVC，window 内行为与修复前逐字一致（不改变 MSVC 编译结果）。
- * 平台判定经 CXX14_COMPILER_* 归一化宏（platform_guard R1）。 */
+ * #pragma push_macro/pop_macro（真机探针验证）；window 内临时定义的 shim
+ * 宏若不恢复，就会泄漏给下游 TU。这里把恢复路径扩到 MSVC。纯 C++98 口径下
+ * 不再把 nullptr/final 关键字映射成宏（GCC 原文对应 token 已改写为 C++98
+ * 等价物），push/pop 只覆盖 shim 自身宏。平台判定经 CXX14_COMPILER_* 归一化宏
+ * （platform_guard R1）。 */
 #if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
-# pragma push_macro("nullptr")
 # pragma push_macro("final")
 # pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
 # pragma push_macro("CXX14_END_NAMESPACE_VERSION")
@@ -173,28 +171,26 @@
 # define CXX14_GTHREADS 1
 #endif
 
-// C++98 没有 nullptr 关键字，但 nullptr 在 C++98 里是合法标识符：
-// 用宏把它映射成空指针常量，这样 GCC 原文里的 nullptr 行可以原样保留。
-#if __cplusplus < 201103L
-// MSVC（cl.exe/clang-cl，两者都有 _MSC_VER）：`nullptr`/`final` 是**关键字**
-// （VS2010 起即支持），且 MSVC 没有真正的 C++98 语言模式——即使 /std:c++14 下
-// __cplusplus 仍报 199711。此时若 `#define nullptr 0` 会污染其后包含的 MSVC
-// 标准库头（例如 <vector> 的析构 std::exchange(..., nullptr) 展开成 0 →
-// C2440 int→_Container_proxy*，win11 MSVC 19.51 实测）。因此 MSVC 不覆盖这两个
-// 关键字（a375b1b 修复，六机预验证；push/pop 窗口仍按 FD-CXX14-02 覆盖 MSVC）。
+// 纯 C++98 口径：GCC 原文里的 nullptr token 在移植阶段已改写为 C++98 空指针
+// 常量 0 / cxx14::null_ptr 替身，本窗口不再映射 nullptr。
+// C++98 没有 final：在窗口内无条件定义成空宏，GCC 原文
+// `class X final : public Y` 行可逐字保留（窗口结束由 ext_shim_end pop 恢复，
+// 不泄漏给下游 TU）。这是纯 C++98 词汇替身，C++14 编译器下窗口内同样按
+// C++98 语义处理（与 nullptr token 改写一致）。
+// clang 在 C++11+ 模式会对「宏隐藏关键字」发 -Wkeyword-macro（默认开启），
+// 这里定点屏蔽定义行的告警（仅本窗口、仅 clang；C++98 模式不产生该告警）。
 # if !CXX14_COMPILER_MSVC
-// 宿主标准库可能已在 C++98/C++03 模式下把 nullptr 定义成宏（libc++ 的
-// <__config> 会做 `#define nullptr __nullptr`）；此时不覆盖，GCC 原文里的
-// nullptr 令牌会展开成宿主的空指针关键字/宏，语义等价。
-#  ifndef nullptr
-#   define nullptr 0
+#  if CXX14_COMPILER_CLANG
+#   pragma clang diagnostic push
+#   pragma clang diagnostic ignored "-Wkeyword-macro"
 #  endif
-// C++98 没有 final：定义成空宏，GCC 原文的 `class X final : public Y` 行可原样保留。
 #  ifndef final
 #   define final
 #  endif
+#  if CXX14_COMPILER_CLANG
+#   pragma clang diagnostic pop
+#  endif
 # endif
-#endif
 #endif // CXX14_EXT_SHIM_ACTIVE
 
 // ===========================================================================
@@ -291,11 +287,10 @@ using ::std::nothrow;
 using ::std::nothrow_t;
 using ::std::less;
 
-// GCC 6.4 原文的 _Sp_less/_Sp_owner_less 继承 binary_function。C++11 起
-// std::binary_function 被弃用（C++17 起移除），用户以 C++11/14/17 编译本库
-// 会触发 -Wdeprecated-declarations。这里在 C++11+ 模式改用等价的本地定义
-// （成员 typedef 与原 std::binary_function 完全一致），C++98 保持原语义。
-#if __cplusplus >= 201103L
+// GCC 6.4 原文的 _Sp_less/_Sp_owner_less 继承 binary_function。纯 C++98 口径
+// 统一使用本地定义（成员 typedef 与 std::binary_function 完全一致）：不依赖
+// 宿主 std::binary_function（C++11 起弃用、C++17 起移除），C++98 与 C++14
+// 编译器下都不产生弃用告警。
 template<typename _Arg1, typename _Arg2, typename _Result>
   struct binary_function
   {
@@ -303,9 +298,6 @@ template<typename _Arg1, typename _Arg2, typename _Result>
     typedef _Arg2 second_argument_type;
     typedef _Result result_type;
   };
-#else
-using ::std::binary_function;
-#endif
 using ::std::swap;
 using ::std::basic_ostream;
 using ::std::char_traits;
@@ -456,23 +448,19 @@ using ::cxx14::__gnu_cxx::_S_single;
 using ::cxx14::__gnu_cxx::_S_mutex;
 using ::cxx14::__gnu_cxx::_S_atomic;
 
-#if CXX14_LANG_VERSION >= 201103L
-// 老 clang(3.4)+libstdc++(4.4) 的 C++11 模式不提供 std::nullptr_t；
-// decltype(nullptr) 即 std::nullptr_t，且不依赖宿主库定义。
-typedef decltype(nullptr) nullptr_t;
-#else
-// C++98 没有 nullptr_t/std::nullptr_t。这里用「专用标记类型」而不是 void*：
-// 只有空指针常量 0/NULL 能转换到 _Sp_nullptr_t*，任意对象指针（如 (void*)x）
-// 都不能，避免 shared_ptr<T> p = (void*)ptr; 这类错误被当成“空指针”接受。
+// 纯 C++98 的 nullptr_t 替身：用「专用标记类型」而不是 void*，只有空指针
+// 常量 0/NULL 能转换到 _Sp_nullptr_t*，任意对象指针（如 (void*)x）都不能，
+// 避免 shared_ptr<T> p = (void*)ptr; 这类错误被当成“空指针”接受。
+// C++14 编译器下同样使用本 C++98 类型（语义保持 C++98：nullptr 关键字会
+// 隐式转换成 _Sp_nullptr_t* 空指针，不改变类型身份）。
 struct _Sp_nullptr_t;
 typedef _Sp_nullptr_t* nullptr_t;
-#endif
 
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
-// 同上：C++11+ 用本地等价物，避免 std::binary_function 的弃用告警。
-#if __cplusplus >= 201103L
+// 同上：cxx14 顶层同样使用本地等价物（与 cxx14::std::binary_function
+// 各自独立定义，避免依赖 std::binary_function 的弃用差异）。
 template<typename _Arg1, typename _Arg2, typename _Result>
   struct binary_function
   {
@@ -480,9 +468,6 @@ template<typename _Arg1, typename _Arg2, typename _Result>
     typedef _Arg2 second_argument_type;
     typedef _Result result_type;
   };
-#else
-using ::std::binary_function;
-#endif
 
 // reference_wrapper 已移至 <cxx14/detail/platform/support/function_base.hpp>（functional 模块唯一实现）。
 

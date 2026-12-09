@@ -92,7 +92,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     unsigned char _M_key1;
     unsigned char _M_key2;
 #else
-    explicit _Sp_locker(const void*, const void* = nullptr) { }
+    explicit _Sp_locker(const void*, const void* = 0) { }
 #endif
 };
 

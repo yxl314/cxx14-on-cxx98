@@ -16,14 +16,23 @@
 | 头文件 | 行数 | 内容 | 契约覆盖 |
 |---|---|---|---|
 | `smart_ptr.hpp` | 68 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
-| `unique_ptr.hpp` | 1439 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
-| `shared_ptr_base.hpp` | 2244 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 | 本文 §1 S/B 组 |
-| `shared_ptr.hpp` | 965 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
-| `shared_ptr_atomic.hpp` | 332 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
+| `unique_ptr.hpp` | 1422 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
+| `shared_ptr_base.hpp` | 2248 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 | 本文 §1 S/B 组 |
+| `shared_ptr.hpp` | 975 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
+| `shared_ptr_atomic.hpp` | 337 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
 
 > 行数为本分支实测（`wc -l`）。`shared_ptr.hpp` 含 task-32 memory 修复
-> `a98f746` 的工厂 1 元引用转发改动（900 → 965 行；其中 924 行为该修复前的
-> main 基线，合并后以本表 965 为准）；`unique_ptr.hpp` 1439、`smart_ptr.hpp` 68。
+> `a98f746` 的工厂 1 元引用转发改动；T3 纯 C++98 改造后行数为本表实测值
+> （unique_ptr 1422 / shared_ptr_base 2248 / shared_ptr 975 / atomic 337 / smart_ptr 68）。
+>
+> **纯 C++98 单一口径（T3，branch `pure98/t3-smart-ptr`）**：本模块头文件不再有
+> 标准版本宏分档分支；`nullptr_t` 统一为
+> `_Sp_nullptr_t*` 专用标记类型，GCC 原文的 `nullptr` token 改写为空指针常量 0 /
+> `cxx14::null_ptr` 替身对象，`_Nullptr_obj` 仅保留 C++98 定义（删除
+> `operator decltype(nullptr)`）；ext_shim 的 `binary_function` 改为无条件本地定义
+> （不依赖宿主 `std::binary_function` 的弃用差异）。C++14 编译器可编译本库（语义仍
+> C++98），且单头 `-std=c++14 -Wall -Wextra -pedantic -Werror` 零告警、无
+> `nullptr`/`final` 宏泄漏（ext_shim 窗口配对 push/pop 恢复）。
 
 A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
@@ -274,6 +283,21 @@ python3 tools/coverage_report.py --build-dir _cov_sp --module smart_ptr --gate
 
 结论：task-72 后 smart_ptr 模块 line/branch 均 100%、`--gate` PASS；无新增残余项。
 本轮未修改 `smart_ptr.coverage-exceptions`（54 条为 task-67 既有基线，未动）。
+
+**T3 纯 C++98 改造后的覆盖率影响（task-82，branch `pure98/t3-smart-ptr`）**：
+- 契约接口行 **39 行不变**（U 13 / S 14 / B 5 / A 7 组结构未变），负向用例 20 例不变；
+- 头文件行号因删分支/改注释/改写 token 发生漂移（见 §0 行数表），
+  `docs/test-contract/smart_ptr.coverage-exceptions` 的锚点已按新源码重新登记
+  （line + `sha=` 同步更新，`load_coverage_exceptions --repo` 校验 13/13 通过，0 条失效）；
+  其中 2 条旧锚点（`unique_ptr.hpp` 安全布尔占位桩）原登记在空白行、与实际未覆盖的
+  `_M_bool_dummy()` 函数体行错位，本次校正到真实行；另新增 2 条结构化登记：
+  `shared_ptr_base.hpp:659` [platform]（`-fno-rtti` 的 `#else` 分支，本构建 RTTI=1
+  结构性不可达）与 `unique_ptr.hpp:473` [C]（`is_nonnull` 三目跨实例化分支臂并集残臂）。
+- 实测（`coverage_report.py --module smart_ptr --gate`，Debug + lcov）：
+  **line 100.0%（1077/1077）、branch 100.0%（79/79），门禁 PASS**；例外 13 条。
+- 语义等价：C++98 模式下 GCC 原文的 `nullptr` token 原由 `#define nullptr 0` 宏展开为
+  空指针常量，本次直接改写为字面量 0（unique_ptr 比较运算符体内改为
+  `cxx14::null_ptr` 对象以保持重载解析行为），逐实例化行覆盖形态不变。
 
 ---
 

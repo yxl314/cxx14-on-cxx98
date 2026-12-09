@@ -33,7 +33,7 @@ else()
   set(TASKFORGE_STANDALONE FALSE)
 endif()
 
-# 双模式默认值（option() 不覆盖用户显式 -D 传入的 cache 值）：
+# 两种构建模式默认值（option() 不覆盖用户显式 -D 传入的 cache 值）：
 #   * 独立构建默认 std 别名（C++14），保持示例原本的行为基线；
 #   * 子目录模式默认消费 cxx14_on_cxx98（C++98）——示例的意义就是展示本库。
 if(TASKFORGE_STANDALONE)

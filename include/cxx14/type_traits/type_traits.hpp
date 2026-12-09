@@ -3242,7 +3242,7 @@ struct nothrow_construct1_approx
    assignment operator"）。实测 GCC 4.4.7 / 5.4 / 11.4 / 15、Clang 3.4 /
    14 / 18 / 22 上：C++98 模式的 __typeof__ 表达式 SFINAE 探针与内建
    __is_assignable 均返回 true——这是语言范围差异，不是实现可修的缺陷。
-   因此：保留内建优先（本头若以 C++14 模式编译则语义精确）；C++98 交付口径
+   因此：保留内建优先（库头无语言标准分支，宿主以 C++14/17 编译也不改变 C++98 语义）；C++98 交付口径
    下该差异由 README「已知差异」、本注释与
    tests/integration/type_traits/type_traits_cxx14_diff_test 的"已记录跨方言
    差异"清单（C++98 侧期望 true / C++14 std 参考 false）共同固化。
