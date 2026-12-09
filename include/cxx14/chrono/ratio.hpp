@@ -95,7 +95,7 @@ using detail::uint64_t;
  * ext_shim.hpp 既有手法），保证 #include 前后用户宏状态不变——修复"公共头
  * 无条件 #undef 用户宏"（BUG-CXX14-002 的 chrono 部分）。C++11+ 模式不定义、
  * 也不删除任何宏。 */
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma push_macro("constexpr")
 # endif
@@ -750,7 +750,7 @@ struct __ratio_assert_in_range<true>
 } // namespace cxx14
 
 /* 恢复用户宏（与上方的 push_macro 成对；C++11+ 模式没动过宏，不删除）。 */
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma pop_macro("constexpr")
 # else

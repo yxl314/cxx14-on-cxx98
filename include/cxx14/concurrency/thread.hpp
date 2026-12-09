@@ -127,7 +127,7 @@
 // 源码的常见手法）。旧实现直接覆盖 + 文件末 #undef 会永久删除用户宏；现用
 // #pragma push_macro/pop_macro 配对恢复。仅 GNU/Clang 有该 pragma；平台判定
 // 走 CXX14_COMPILER_* 归一化宏（platform_guard R1）。
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 #  pragma push_macro("noexcept")
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
@@ -709,7 +709,7 @@ using detail::concurrency::native_time_t;
 
 } // namespace cxx14
 
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # undef noexcept
 /* BUG-CXX14-002 修复：恢复包含本头之前的用户 noexcept 宏定义（见文件上方
  * push_macro）；未定义则保持未定义。 */
