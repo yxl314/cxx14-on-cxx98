@@ -14,7 +14,9 @@
 #     分别退回 COMPILE_FLAGS 与旧 add_test 签名；
 #   * CMake < 3.1 没有 Threads::Threads imported target，退回
 #     CMAKE_THREAD_LIBS_INIT；
-#   * C++14 差分用例只在现代 CMake + 支持 cxx_std_14 的编译器上注册。
+#   * 纯 C++98 单一口径：所有测试目标统一 98；oracle 参考侧的 C++14 由
+#     tests/CMakeLists 用 CXX14_ORACLE_STDREF_FLAG 显式旗标编译（测试装置），
+#     不经过本兼容层的标准属性接口。
 # =============================================================================
 
 if(CMAKE_VERSION VERSION_LESS "3.1")
@@ -52,13 +54,15 @@ function(cxx14_append_link_flags target)
   unset(_cxx14_new)
 endfunction()
 
-# cxx14_set_cxx_standard(<target> 98|14)
+# cxx14_set_cxx_standard(<target> 98)
+# 纯 C++98 单一口径：库/测试只使用 98；原 `14` 档（C++14 差分目标）已随
+# 纯 C++98 政策删除（oracle 参考侧改用 CXX14_ORACLE_STDREF_FLAG 显式旗标）。
 function(cxx14_set_cxx_standard target standard)
+  if(NOT "${standard}" STREQUAL "98")
+    message(FATAL_ERROR
+      "cxx14_set_cxx_standard 只接受 98（纯 C++98 单一口径）：${target}=${standard}")
+  endif()
   if(CXX14_OLD_CMAKE)
-    if("${standard}" STREQUAL "14")
-      message(FATAL_ERROR
-        "C++14 差分目标只能在 CMake >= 3.1 上注册：${target}")
-    endif()
     if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
       cxx14_append_compile_flags(${target} -std=c++98)
     endif()

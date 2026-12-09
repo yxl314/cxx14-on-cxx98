@@ -5,12 +5,14 @@
 detail/platform/ 是唯一允许出现平台差异的地方；业务头只消费归一化宏 /
 platform_id / platform_traits / platform_backend。本工具用静态扫描把纪律变成门禁。
 
-规则（按路径分层，R1–R5）：
+规则（按路径分层，R1–R6）：
   R1 原始 OS/编译器/架构/ABI 宏；R2 平台/编译器系统头；R3 裸属性；
   R4 内联汇编；R5 预处理能力分支（CXX14_PLATFORM_*/CXX14_HAS_*）；
   R6 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG）——**任何
      库头**（含 detail/platform/）都禁止：本库只支持 C++98 单一标准，不存在
-     按语言标准切换的分支；平台差异只允许经 CXX14_PLATFORM_*/CXX14_HAS_* 表达。
+     按语言标准切换的分支，也不允许 `#define/#undef` 重定义/别名这些宏
+     （宏别名同样可被 #if 消费，故零容忍）；平台差异只允许经
+     CXX14_PLATFORM_*/CXX14_HAS_* 表达（能力分支，不是语言版本分支）。
 分层（detect/compiler/os/arch/abi 后端轴按路径 owner 允许对应规则；business 全部禁止；
 select/platform.hpp 平台核心全部禁止）。**按路径 owner 判定**，无 per-file 白名单。
 
@@ -62,7 +64,7 @@ RAW_PLATFORM_MACROS = (
     # 编译器
     "__GNUC__", "__GNUC_MINOR__", "__GNUC_PATCHLEVEL__",
     "__clang__", "__clang_major__", "__clang_minor__",
-    "_MSC_VER", "_MSVC_LANG", "__INTEL_COMPILER",
+    "_MSC_VER", "__INTEL_COMPILER",
     # 架构
     "__i386__", "__x86_64__", "_M_IX86", "_M_X64",
     "__aarch64__", "_M_ARM64", "__arm__", "_M_ARM",
@@ -96,6 +98,12 @@ CAPABILITY_MACRO_RE = re.compile(
 CONDITIONAL_LINE_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif)\b(.*)$")
 # R6：语言标准版本宏——纯 C++98 单标准库里任何库头都不允许据此分支。
+# 预处理指令除条件行外还必须覆盖 `#define/#undef`：直接重定义宏、或定义
+# “别名宏”（宏体含 __cplusplus 等）同样能绕开条件行扫描被 #if 消费，故一并
+# 零容忍；`#else` 无宏体，纳入匹配只为统一逻辑行口径（不会产生误报）。
+PREPROC_DIRECTIVE_RE = re.compile(
+    r"^[ \t]*#[ \t]*(?P<dir>if|ifdef|ifndef|elif|else|define|undef)\b"
+    r"(?P<body>.*)$")
 DIALECT_MACRO_RE = re.compile(
     r"\b(?:CXX14_LANG_VERSION|__cplusplus|_MSVC_LANG)\b")
 INCLUDE_LINE_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<([^>]+)>")
@@ -217,11 +225,19 @@ def scan_header(rel, raw_text):
 
     if not owned("dialect_if"):
         for ln, text in logical:
-            m = CONDITIONAL_LINE_RE.match(text)
+            m = PREPROC_DIRECTIVE_RE.match(text)
             if not m:
                 continue
-            for dm in DIALECT_MACRO_RE.finditer(m.group(1)):
-                add("dialect_if", ln, dm.group(0), text)
+            # 同一逻辑行可能同时命中多个方言宏（如
+            # `#define CXX14_LANG_VERSION __cplusplus`）；按 token 去重，
+            # 保证每条宏名各记一次（便于报告定位），不重复计数。
+            seen = set()
+            for dm in DIALECT_MACRO_RE.finditer(m.group("body")):
+                token = dm.group(0)
+                if token in seen:
+                    continue
+                seen.add(token)
+                add("dialect_if", ln, token, text)
 
     return violations
 
@@ -408,7 +424,7 @@ def selftest():
     case("平台核心 platform.hpp 不允许语言标准分支",
          "cxx14/detail/platform/platform.hpp",
          "#if defined(_MSVC_LANG)\n#endif\n",
-         ("raw_macro", "dialect_if"))
+         ("dialect_if",))
     got = sorted({v["token"] for v in scan_header(
         "cxx14/demo/dialect.hpp",
         "#if CXX14_LANG_VERSION < 201103L\n#endif\n"
@@ -418,6 +434,29 @@ def selftest():
                 "命中 %d 个宏" % len(got),
                 got == sorted(["CXX14_LANG_VERSION", "__cplusplus", "_MSVC_LANG"]),
                 "实际 %s" % got)
+    # R6 扩展：`#define/#undef` 重定义、宏别名也必须命中（可绕开条件行扫描）。
+    got = sorted({v["token"] for v in scan_header(
+        "cxx14/demo/dialect_define.hpp",
+        "#define CXX14_LANG_VERSION __cplusplus\n"
+        "#undef _MSVC_LANG\n"
+        "#define LANG (__cplusplus >= 201103L)\n")})
+    results.add("自检：R6 #define/#undef/宏别名 全识别",
+                "命中 %d 个宏" % len(got),
+                got == sorted(["CXX14_LANG_VERSION", "__cplusplus",
+                               "_MSVC_LANG"]),
+                "实际 %s" % got)
+    case("宏重定义方言宏必须命中",
+         "cxx14/demo/dialect_define_bad.hpp",
+         "#define CXX14_LANG_VERSION __cplusplus\n", ("dialect_if",))
+    case("undef 方言宏必须命中",
+         "cxx14/demo/dialect_undef_bad.hpp",
+         "#undef _MSVC_LANG\n", ("dialect_if",))
+    case("方言宏别名必须命中（宏体含 __cplusplus）",
+         "cxx14/demo/dialect_alias_bad.hpp",
+         "#define LANG (__cplusplus >= 201103L)\n", ("dialect_if",))
+    case("#else 空宏体零误报",
+         "cxx14/demo/dialect_else_clean.hpp",
+         "#if 1\n#endif\n#else\n", ())
     case("平台核心 platform.hpp 不允许原始宏",
          "cxx14/detail/platform/platform.hpp",
          "#if defined(_MSC_VER)\n#endif\n", ("raw_macro",))

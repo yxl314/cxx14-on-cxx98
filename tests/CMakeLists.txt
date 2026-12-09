@@ -1107,7 +1107,10 @@ endfunction()
     endif()
 
     if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
-      cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}" --build-dir "${CMAKE_BINARY_DIR}" --gate)
+      # --cxx 必须与被测构建的编译器一致：老编译器（centos6 gcc4.4.7）构建目录里
+      # oracle 参考侧按能力不注册，若门禁用默认 g++（新编译器）探测 oracle 的
+      # C++14 可编译性，会得到 37 条「oracle 可编译但对应测试未登记」的假违规。
+      cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}" --build-dir "${CMAKE_BINARY_DIR}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
       set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 1800)
       cxx14_set_test_labels(fake_green_guard "cxx14_infra")
       cxx14_add_test_command(fake_green_guard_selftest ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/fake_green_guard.py" --selftest)
