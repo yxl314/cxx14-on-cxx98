@@ -187,3 +187,19 @@ done
 
 - C++17 设施，本库未提供（`std::void_t`、`std::invoke_result_t`、`std::is_invocable*_v`
   在 cpp-sort 中保留宿主）；属 C++14 子集之外的合理边界，文档化即可。
+
+### A6（**已修复**）`is_nothrow_move_constructible`/`is_nothrow_move_assignable` 误判 move-only 类型
+
+- 发现场景：range-v3 `test/view/zip.cpp` 的 `static_assert(noexcept(iter_move(it)))` 失败
+  （元素为 `std::unique_ptr`）。
+- 根因：本库按 C++98「移动即拷贝」把 `is_nothrow_move_constructible<T>` 委托给
+  `is_nothrow_copy_constructible<T>`；对 move-only 的宿主类型（`std::unique_ptr`）拷贝
+  ctor 被删除 → 返回 **false**，而宿主 std 为 **true**，破坏 `noexcept` 传播。
+- 最小复现：
+  ```cpp
+  cxx14::is_nothrow_move_constructible<std::unique_ptr<int>>::value // 0（std 为 1）
+  cxx14::is_nothrow_move_assignable<std::unique_ptr<int>>::value     // 0（std 为 1）
+  ```
+- 修复（主仓 commit `5a3d849`）：`#if __cplusplus >= 201103L` 守卫下改用
+  `is_nothrow_constructible<T, T&&>` / `is_nothrow_assignable<T&, T&&>`；C++98 行为不变；
+  `tests/unit/type_traits/construct_test.cpp` 补 C++11+ 回归断言。
