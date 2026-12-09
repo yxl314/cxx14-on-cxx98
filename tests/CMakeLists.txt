@@ -227,6 +227,52 @@ else()
   set(CXX14_ORACLE_STDREF_FLAG "")
   message(STATUS "oracle stdref：编译器无可用 C++14 模式，参考侧明确 SKIP（不注册 oracle 用例，见下）")
 endif()
+
+# ---------------------------------------------------------------------------
+# task-76（v8.3.1）：C++11「消费方言」测试能力探测
+#
+# 库自身测试按 -std=c++98 交付（centos6 gcc4.4.7/clang3.4.2 基线）；但真实消
+# 费方按 C++11/14 编译本库头，需要 1 个真实 C++11 模式的守卫 TU。这里与 oracle
+# stdref 同样用**编译器能力探测**（真实 try_compile，不猜 CMake 版本）：编译器
+# 无可用 C++11 模式时明确 SKIP 且**不注册** consumer 用例；tools/fake_green_guard.py
+# 对同名源做同口径按能力跳过（否则 centos6 上会误判「源未登记」为假绿）。
+# MSVC 无 /std:c++11：按其第一个含 C++11 语义的档位 /std:c++14（与 oracle 同口径）。
+# ---------------------------------------------------------------------------
+unset(CXX14_CONSUMER_CXX11_SUPPORTED CACHE)
+if(MSVC)
+  set(_cxx14_consumer11_flags /std:c++14 /Zc:__cplusplus)
+else()
+  set(_cxx14_consumer11_flags -std=c++11)
+endif()
+string(REPLACE ";" " " _cxx14_consumer11_flag "${_cxx14_consumer11_flags}")
+set(_cxx14_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+if(MSVC)
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_consumer11_flag} /utf-8")
+else()
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_consumer11_flag}")
+endif()
+# 探测代码同时使用 C++11 的：trailing-return type、char16_t/char32_t、static_assert
+# （这正是消费方言守卫要验证的三类语言设施；g++4.4.7 的 -std=c++11 直接被拒）。
+check_cxx_source_compiles("
+int main()
+{
+  auto __f = [](int __x) -> decltype(__x) { return __x; };
+  char16_t __c16 = u'A';
+  char32_t __c32 = U'A';
+  static_assert(sizeof(__c16) == 2, \"char16_t\");
+  static_assert(sizeof(__c32) == 4, \"char32_t\");
+  return __f(0) + static_cast<int>(__c16) + static_cast<int>(__c32);
+}" CXX14_CONSUMER_CXX11_SUPPORTED)
+set(CMAKE_REQUIRED_FLAGS "${_cxx14_saved_required_flags}")
+unset(_cxx14_saved_required_flags)
+if(CXX14_CONSUMER_CXX11_SUPPORTED)
+  set(CXX14_CONSUMER_CXX11_FLAG "${_cxx14_consumer11_flags}")
+  message(STATUS "consumer dialect：C++11 消费方言测试启用（${_cxx14_consumer11_flag}）")
+else()
+  set(CXX14_CONSUMER_CXX11_FLAG "")
+  message(STATUS "consumer dialect：编译器无可用 C++11 模式，消费方言测试明确 SKIP（不注册 consumer_dialect_test.cpp）")
+endif()
+set(CXX14_CONSUMER_SKIPPED_COUNT 0)
 set(CXX14_ORACLE_SKIPPED_COUNT 0)
 # task-143：POSIX/__sync_* 专属用例在 MSVC 上不注册（MSVC 无 __sync_* 内建，
 # 平台后端选择是文档化 #error）。逐条打印 SKIP 行 + 末尾汇总，不静默。
@@ -269,6 +315,19 @@ function(cxx14_add_gtest_test src scope)
   # ---- 双标准 oracle 差分参考侧（Phase 0 通用机制） ----
   get_filename_component(_src_dir "${src}" DIRECTORY)
   get_filename_component(_src_stem "${src}" NAME_WE)
+
+  # ---- task-76：C++11 消费方言用例（仅编译器支持 C++11 模式时注册） ----
+  # centos6 gcc4.4.7 / clang3.4.2 无 -std=c++11 → 明确 SKIP 且整测试不注册；
+  # tools/fake_green_guard.py 按同一能力跳过对账，不判「源被静默丢弃」。
+  if(_src_stem MATCHES "consumer_dialect")
+    if(NOT CXX14_CONSUMER_CXX11_SUPPORTED)
+      math(EXPR _skipped "${CXX14_CONSUMER_SKIPPED_COUNT} + 1")
+      set(CXX14_CONSUMER_SKIPPED_COUNT "${_skipped}" PARENT_SCOPE)
+      message(STATUS "SKIP 消费方言用例（编译器无 C++11 模式）：${target}")
+      return()
+    endif()
+  endif()
+
   string(REGEX REPLACE "_test$" "" _oracle_base "${_src_stem}")
   set(_oracle_dir "${_src_dir}/oracle")
   set(_oracle_stdref "")
@@ -446,7 +505,13 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
   # 公开测试 TU 统一把 tests/ 加入 include 路径，探针文件用
   # `#include "api_probe/conformance.hpp"`；不影响被测库头路径。
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
-  cxx14_set_cxx_standard(${target} 98)
+  if(_src_stem MATCHES "consumer_dialect")
+    # C++11 消费方言 TU：用能力探测得到的旗标编译（不走 CXX_STANDARD 属性，
+    # 与 oracle stdref 同口径，兼容 CMake 2.8）；C++98 交付基线不受影响。
+    cxx14_target_compile_options(${target} ${CXX14_CONSUMER_CXX11_FLAG})
+  else()
+    cxx14_set_cxx_standard(${target} 98)
+  endif()
   # 全量 warning 矩阵（v8.1 未来改进清单 #9 / 参考项目吸收）：测试 TU 不再
   # 豁免 -Wall -Wextra -pedantic —— 「全量构建 0 warning」覆盖公开测试、
   # oracle 参考侧、infra 语料，而不是只覆盖库本体。MSVC 口径不变（/W4 只给
@@ -636,6 +701,9 @@ endfunction()
   endif()
   if(CXX14_POSIX_ONLY_SKIPPED_COUNT GREATER 0)
     message(STATUS "POSIX 专属用例 SKIP 汇总：${CXX14_POSIX_ONLY_SKIPPED_COUNT} 个 force-sync 后端用例在 MSVC 上不注册（MSVC 用 _Interlocked* 后端，等价覆盖见 default 后端用例）")
+  endif()
+  if(CXX14_CONSUMER_SKIPPED_COUNT GREATER 0)
+    message(STATUS "consumer dialect SKIP 汇总：${CXX14_CONSUMER_SKIPPED_COUNT} 个消费方言用例因编译器无 C++11 模式未注册（明确 SKIP，不计入公开矩阵）")
   endif()
 
   if(MSVC)

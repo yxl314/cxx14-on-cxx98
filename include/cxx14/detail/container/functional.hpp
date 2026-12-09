@@ -154,7 +154,9 @@ struct less
 	}
 };
 
-template <typename _Tp>
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater<>` 合法；
+// 空实参由 function_objects.hpp 的 greater<void> 特化提供透明语义。
+template <typename _Tp = void>
 struct greater
 {
 	typedef _Tp first_argument_type;
@@ -168,7 +170,9 @@ struct greater
 	}
 };
 
-template <typename _Tp>
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::equal_to<>` 合法；
+// 空实参由 function_objects.hpp 的 equal_to<void> 特化提供透明语义。
+template <typename _Tp = void>
 struct equal_to
 {
 	typedef _Tp first_argument_type;
@@ -182,7 +186,9 @@ struct equal_to
 	}
 };
 
-template <typename _Tp>
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::not_equal_to<>` 合法；
+// 空实参由 function_objects.hpp 的 not_equal_to<void> 特化提供透明语义。
+template <typename _Tp = void>
 struct not_equal_to
 {
 	typedef _Tp first_argument_type;
@@ -196,7 +202,9 @@ struct not_equal_to
 	}
 };
 
-template <typename _Tp>
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater_equal<>` 合法；
+// 空实参由 function_objects.hpp 的 greater_equal<void> 特化提供透明语义。
+template <typename _Tp = void>
 struct greater_equal
 {
 	typedef _Tp first_argument_type;
@@ -210,7 +218,9 @@ struct greater_equal
 	}
 };
 
-template <typename _Tp>
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::less_equal<>` 合法；
+// 空实参由 function_objects.hpp 的 less_equal<void> 特化提供透明语义。
+template <typename _Tp = void>
 struct less_equal
 {
 	typedef _Tp first_argument_type;

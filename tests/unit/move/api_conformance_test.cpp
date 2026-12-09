@@ -250,7 +250,11 @@ TEST(ApiConformanceMove, MoveTraitsCustomizationPoint)
   Counted src(8);
   Counted* heap = cxx14::move_traits<Counted>::move_to_heap(src);
   EXPECT_EQ(8, heap->v);
-  cxx14::move_traits<Counted>::destroy(heap);
+  /* move_to_heap 用 new T(...) 分配，调用方负责 delete 回收；destroy 只调
+   * T 析构（契约 row 8），用独立栈对象覆盖，避免同一对象析构两次。 */
+  delete heap;
+  Counted local(8);
+  cxx14::move_traits<Counted>::destroy(&local);
 }
 
 // #9 is_tag<T> / is_rvalue<T>
@@ -554,5 +558,9 @@ TEST(ApiConformanceMove, MoveTraitsBaseProtocol)
   Counted src(9);
   Counted* heap = cxx14::move_traits_base<Counted>::move_to_heap(src);
   EXPECT_EQ(9, heap->v);
-  cxx14::move_traits_base<Counted>::destroy(heap);
+  /* 契约 row 8：destroy 只调 T 析构（不负责释放 move_to_heap 的堆内存）；
+   * 堆对象由调用方 delete 回收（v8.3.1 修正测试资产：原用例只 destroy → LSan 泄漏）。 */
+  delete heap;
+  Counted local(5);
+  cxx14::move_traits_base<Counted>::destroy(&local);
 }

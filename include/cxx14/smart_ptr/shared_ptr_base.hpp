@@ -407,7 +407,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock()
     {
       // Perform lock-free add-if-not-zero operation.
-      _Atomic_word __count = _M_get_use_count();
+      // 引用计数实现上界为 int（_Atomic_word 即 int；标准 use_count 语义
+      // 保证不会达到 long 上界），显式收窄消除 -Wconversion 告警，值域不变。
+      _Atomic_word __count = static_cast<_Atomic_word>(_M_get_use_count());
       do
 	{
 	  if (__count == 0)
@@ -449,7 +451,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock_nothrow()
     {
       // Perform lock-free add-if-not-zero operation.
-      _Atomic_word __count = _M_get_use_count();
+      // 引用计数实现上界为 int（_Atomic_word 即 int；标准 use_count 语义
+      // 保证不会达到 long 上界），显式收窄消除 -Wconversion 告警，值域不变。
+      _Atomic_word __count = static_cast<_Atomic_word>(_M_get_use_count());
       do
 	{
 	  if (__count == 0)

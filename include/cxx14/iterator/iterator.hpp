@@ -1656,6 +1656,14 @@ __addressof(_Tp &__r)
   //     本库不实现 —— 负向测试 neg_iterator_nonmember_size/empty/data.cpp
   //     证明 `cxx14::size/empty/data` 不存在；
   //   - initializer_list 重载不实现（本库无 initializer_list）。
+  //
+  // task-76（v8.3.1，消费方言）：C++11+ 消费者（`CXX14_LANG_VERSION >= 201103L`）
+  // 编译本头时，容器泛型 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 用
+  // trailing-return `decltype(...)` 推导返回类型，与 std 的 [iterator.range]
+  // 语义一致——接受任何提供对应成员函数的 range（不要求嵌套 iterator /
+  // const_iterator / reverse_iterator typedef）。C++98 分支逐字保持原实现
+  // （centos6 gcc4.4.7 / clang3.4.2 等 C++98 编译器不解析本分支）；
+  // 数组与 valarray 特化两种模式共用、行为不变。
   // ---------------------------------------------------------------------------
 
   /**
@@ -1663,20 +1671,34 @@ __addressof(_Tp &__r)
    *          the container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    begin(_Container& __cont) -> decltype(__cont.begin())
+    { return __cont.begin(); }
+#else
   template<typename _Container>
     inline typename _Container::iterator
     begin(_Container& __cont)
     { return __cont.begin(); }
+#endif
 
   /**
    *  @brief  Return an iterator pointing to the first element of
    *          the const container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    begin(const _Container& __cont) -> decltype(__cont.begin())
+    { return __cont.begin(); }
+#else
   template<typename _Container>
     inline typename _Container::const_iterator
     begin(const _Container& __cont)
     { return __cont.begin(); }
+#endif
 
   /**
    *  @brief  Return an iterator pointing to the first element of the array.
@@ -1692,20 +1714,34 @@ __addressof(_Tp &__r)
    *          of the container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    end(_Container& __cont) -> decltype(__cont.end())
+    { return __cont.end(); }
+#else
   template<typename _Container>
     inline typename _Container::iterator
     end(_Container& __cont)
     { return __cont.end(); }
+#endif
 
   /**
    *  @brief  Return an iterator pointing to one past the last element
    *          of the const container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    end(const _Container& __cont) -> decltype(__cont.end())
+    { return __cont.end(); }
+#else
   template<typename _Container>
     inline typename _Container::const_iterator
     end(const _Container& __cont)
     { return __cont.end(); }
+#endif
 
   /**
    *  @brief  Return an iterator pointing to one past the last element
@@ -1722,10 +1758,17 @@ __addressof(_Tp &__r)
    *          the const container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    cbegin(const _Container& __cont) -> decltype(cxx14::begin(__cont))
+    { return cxx14::begin(__cont); }
+#else
   template<typename _Container>
     inline typename _Container::const_iterator
     cbegin(const _Container& __cont)
     { return __cont.begin(); }
+#endif
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
@@ -1737,10 +1780,17 @@ __addressof(_Tp &__r)
    *          of the const container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    cend(const _Container& __cont) -> decltype(cxx14::end(__cont))
+    { return cxx14::end(__cont); }
+#else
   template<typename _Container>
     inline typename _Container::const_iterator
     cend(const _Container& __cont)
     { return __cont.end(); }
+#endif
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
@@ -1794,20 +1844,34 @@ __addressof(_Tp &__r)
    *          the container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    rbegin(_Container& __cont) -> decltype(__cont.rbegin())
+    { return __cont.rbegin(); }
+#else
   template<typename _Container>
     inline typename _Container::reverse_iterator
     rbegin(_Container& __cont)
     { return __cont.rbegin(); }
+#endif
 
   /**
    *  @brief  Return a reverse iterator pointing to the last element of
    *          the const container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    rbegin(const _Container& __cont) -> decltype(__cont.rbegin())
+    { return __cont.rbegin(); }
+#else
   template<typename _Container>
     inline typename _Container::const_reverse_iterator
     rbegin(const _Container& __cont)
     { return __cont.rbegin(); }
+#endif
 
   /**
    *  @brief  Return a reverse iterator pointing to the last element of
@@ -1824,15 +1888,29 @@ __addressof(_Tp &__r)
    *          the container.
    *  @param  __cont  Container.
    */
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    rend(_Container& __cont) -> decltype(__cont.rend())
+    { return __cont.rend(); }
+#else
   template<typename _Container>
     inline typename _Container::reverse_iterator
     rend(_Container& __cont)
     { return __cont.rend(); }
+#endif
 
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    rend(const _Container& __cont) -> decltype(__cont.rend())
+    { return __cont.rend(); }
+#else
   template<typename _Container>
     inline typename _Container::const_reverse_iterator
     rend(const _Container& __cont)
     { return __cont.rend(); }
+#endif
 
   /**
    *  @brief  Return a reverse iterator pointing one past the first element of
@@ -1844,20 +1922,34 @@ __addressof(_Tp &__r)
     rend(_Tp (&__arr)[_Nm])
     { return reverse_iterator<_Tp*>(__arr); }
 
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    crbegin(const _Container& __cont) -> decltype(cxx14::rbegin(__cont))
+    { return cxx14::rbegin(__cont); }
+#else
   template<typename _Container>
     inline typename _Container::const_reverse_iterator
     crbegin(const _Container& __cont)
     { return __cont.rbegin(); }
+#endif
 
   template<typename _Tp, ::std::size_t _Nm>
     inline reverse_iterator<const _Tp*>
     crbegin(const _Tp (&__arr)[_Nm])
     { return reverse_iterator<const _Tp*>(__arr + _Nm); }
 
+#if CXX14_LANG_VERSION >= 201103L
+  template<typename _Container>
+    inline auto
+    crend(const _Container& __cont) -> decltype(cxx14::rend(__cont))
+    { return cxx14::rend(__cont); }
+#else
   template<typename _Container>
     inline typename _Container::const_reverse_iterator
     crend(const _Container& __cont)
     { return __cont.rend(); }
+#endif
 
   template<typename _Tp, ::std::size_t _Nm>
     inline reverse_iterator<const _Tp*>

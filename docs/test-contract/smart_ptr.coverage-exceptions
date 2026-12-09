@@ -16,7 +16,7 @@ cxx14/smart_ptr/shared_ptr_atomic.hpp:267 sha=0ddfb2b113a0 [EH] 分支残臂（�
 cxx14/smart_ptr/shared_ptr_atomic.hpp:295 sha=0ddfb2b113a0 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
 
 ## cxx14/smart_ptr/shared_ptr_base.hpp
-cxx14/smart_ptr/shared_ptr_base.hpp:418 sha=02532c49d803 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；while (!::cxx14::atomic_contract::atomic）
+cxx14/smart_ptr/shared_ptr_base.hpp:420 sha=02532c49d803 [C] gcov 分支臂未在运行时用例触发（实例化/签名一致性路径；while (!::cxx14::atomic_contract::atomic）
 
 ## cxx14/smart_ptr/unique_ptr.hpp
 cxx14/smart_ptr/unique_ptr.hpp:490 sha=caa16094e4d5 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）

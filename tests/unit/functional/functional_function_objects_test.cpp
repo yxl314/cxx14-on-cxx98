@@ -109,6 +109,51 @@ TEST(FunctionalFunctionObjects, TransparentLogical)
 }
 
 // ---------------------------------------------------------------------------
+// C2（v8.3.1）：透明比较器主模板的 `= void` 默认实参 —— `cxx14::less<>` 等
+// 空模板实参形态必须可构造（C++98 合法），且混合类型可比较（透明语义）。
+// 契约：docs/test-contract/functional.md #2/#3。
+// ---------------------------------------------------------------------------
+TEST(FunctionalFunctionObjects, TransparentComparatorsEmptyTemplateArgument)
+{
+  // 六个比较器均以 `<>` 空实参构造（默认实参 = void → 选择 <void> 特化）。
+  cxx14::less<> less_than;
+  cxx14::greater<> greater_than;
+  cxx14::equal_to<> equal;
+  cxx14::not_equal_to<> not_equal;
+  cxx14::less_equal<> less_equal;
+  cxx14::greater_equal<> greater_equal;
+
+  EXPECT_TRUE(less_than(1, 2.5));
+  EXPECT_FALSE(less_than(2.5, 1));
+  EXPECT_TRUE(greater_than(2.5, 1));
+  EXPECT_FALSE(greater_than(1, 2.5));
+  EXPECT_TRUE(equal(1, 1.0));
+  EXPECT_FALSE(equal(1, 2));
+  EXPECT_TRUE(not_equal(1, 2.0));
+  EXPECT_FALSE(not_equal(2, 2.0));
+  EXPECT_TRUE(less_equal(1, 1.0));
+  EXPECT_FALSE(less_equal(2, 1));
+  EXPECT_TRUE(greater_equal(2.0, 2));
+  EXPECT_FALSE(greater_equal(1, 2));
+
+  // 空实参选择的类型与显式 <void> 特化同一实体（透明契约）；is_transparent 可用。
+  EXPECT_TRUE((cxx14::is_same<cxx14::less<>,
+                               cxx14::less<void> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::greater<>,
+                               cxx14::greater<void> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::equal_to<>,
+                               cxx14::equal_to<void> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::not_equal_to<>,
+                               cxx14::not_equal_to<void> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::less_equal<>,
+                               cxx14::less_equal<void> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::greater_equal<>,
+                               cxx14::greater_equal<void> >::value));
+  EXPECT_TRUE((has_is_transparent<cxx14::less<> >::value != 0));
+  EXPECT_TRUE((has_is_transparent<cxx14::greater_equal<> >::value != 0));
+}
+
+// ---------------------------------------------------------------------------
 // 非透明函数对象（容器支撑头提供，functional 聚合头下可用）：等价性校验
 // ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)

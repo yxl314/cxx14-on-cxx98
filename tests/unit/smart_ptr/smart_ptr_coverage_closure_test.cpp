@@ -63,6 +63,10 @@ TEST(SmartPtrCoverageClosure, BaseCountedDefaultDestroyDeletesSelf)
   MinCounted<cxx14::__gnu_cxx::_S_atomic>* p
       = new MinCounted<cxx14::__gnu_cxx::_S_atomic>(new int(7));
   cxx14::_Sp_counted_base<cxx14::__gnu_cxx::_S_atomic>* base = p;
+  /* 真实 shared_ptr 路径是 _M_release → _M_dispose → _M_destroy；本用例只测
+   * 基类默认 `delete this` 臂，须先 dispose（释放 ptr），否则内部 int 泄漏
+   * （v8.3.1 修正测试资产：LSan 实测 4B leak）。 */
+  p->_M_dispose();
   base->_M_destroy(); // 虚派发到基类默认体：delete this
   SUCCEED();
 }
