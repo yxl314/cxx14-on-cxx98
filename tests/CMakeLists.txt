@@ -183,10 +183,10 @@ include(CheckCXXSourceCompiles)
 unset(CXX14_ORACLE_STDREF_SUPPORTED CACHE)
 if(MSVC)
   # task-168：MSVC 在 /std:c++14 下 __cplusplus 仍是 199711L（除非 /Zc:__cplusplus）。
-  # 共享 oracle 用例头用 `#if __cplusplus >= 201103L` 切换 cxx14/C++98 与 std/C++14
-  # 两侧；缺 /Zc:__cplusplus 时参考侧（stdref TU）误走 C++98 分支 → 引用
-  # <cxx14/...>（参考侧无 repo include → C1083）或两侧都跑 cxx14 实现（oracle 语义
-  # 失效）。/Zc:__cplusplus 让参考侧真正走 C++14 `std::` 分支。
+  # 纯 C++98 改造后，双标准 oracle 的共享用例头不再用 `__cplusplus` 选侧，改由
+  # 参考侧 TU 显式定义选侧宏（MV_ORACLE_USE_STD / TUPLE_MISC_ORACLE_USE_STD /
+  # ATOMIC_ORACLE_USE_STD 等）；/Zc:__cplusplus 仍保留，使 MSVC 参考侧 TU 的
+  # 标准版本报告与实际编译模式一致（测试装置口径；mixed-std 装置据此观察版本）。
   # 注意：必须是 **CMake 列表**（分号分隔），否则 target_compile_options 会把
   # 整串当一个选项 → flags.make 里写成 "/std:c++14 /Zc:__cplusplus" 单参数，
   # cl 不认、/Zc:__cplusplus 不生效（win11 实测 C1083 依旧）。

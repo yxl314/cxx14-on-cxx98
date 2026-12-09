@@ -9,7 +9,7 @@
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
 | 测试目录 | `tests/unit/iterator/`（**14 个 gtest TU / 101 用例 + 1 组 oracle 20 用例**）、`tests/negative/iterator/`（6 个负向用例） |
 | 负责任务 | task-54 / 分支 `feat/test-iterator`（基于 `feat/test-rewrite` `692147d`，含 v1.3 覆盖率口径） |
-| 完成状态 | **已完成**：C++98 单一语义（无标准分支）；line 覆盖率 100%（337/337，0 条例外），branch 门禁口径需 lcov 合并（本环境未安装，见 §4）；purity/scope PASS；负向 6/6 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
+| 完成状态 | **已完成**：C++98 单一语义（无标准分支）；覆盖率 gate PASS（line 100%（341/341）/ branch 100%（39/39），0 例外，见 §4）；purity/scope PASS；负向 6/6 PASS；mutation 2 条 KILLED；oracle 20/20 与 std 一致 |
 
 **A/B/C/D 总数**：A 类 29 行、B 类 6 行、C 类 2 行、D 类 1 行（共 38 行）。
 
@@ -80,23 +80,29 @@
 
 运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 6/6 PASS。
 
-## 4. 覆盖率记录（v1.1/v1.3 口径）
+## 4. 覆盖率记录（lcov 门禁口径，纯 C++98 单一标准）
 
-| 指标 | 本轮（纯 C++98 单项语义） |
+| 指标 | 本轮实测（gcc 15.2，Debug+COVERAGE，public 测试口径） |
 |---|---|
-| line | **100.00%（337/337）** |
-| branch（gcov 原始臂，参考） | 83/102 = 81.4% |
-| branch（arm 并集归并，gate 口径） | 需 lcov 合并；本环境未安装 lcov（`command -v lcov` 为空），未重跑 |
+| line | **100.00%（341/341）** |
+| branch（lcov gate 口径：异常边过滤 + 同一行多实例化 arm 并集归并） | **100.00%（39/39）** |
+| 例外登记 | **0 条**（本模块公开头无结构性不可达分支） |
 
-**例外登记：0 条**（本模块公开头分支臂少、全部由测试真测到，无需结构性不可达例外文件）。
+说明：覆盖率门禁只采集 **public 测试**（`ctest -L cxx14_public`）运行时数据；
+integration 测试的运行时数据不进公开接口覆盖率分母（避免跨层实例化把模板行/臂
+计入公开 API 口径）。gcov 原始臂（未做异常边过滤/arm 并集）会因同一模板在多个
+TU 重复实例化出现重复臂 + EH/throw 边而显示低值，该原始值**不作为门禁口径**
+（详见 docs/test-spec.md §5.1）；lcov 口径下本模块为 0 例外 100%。
 
-说明：gcov 原始臂 102 条中仅 83 条被覆盖，与重构前 gcov 原始臂口径（102/125 = 81.6%）
-同量级；差异来自同一模板/实例化在多个 TU 重复实例化产生的重复臂 + EH/throw 边
-（§5.1 工具在 lcov 口径下按 arm 编号归并并过滤异常边）。**line 覆盖率 100% 已实测；
-branch 门禁口径待有 lcov 的环境/CI 复核**（本环境以 gcov 报表+门禁脚本的
-`--backend gcov` 跑通，仅原始臂口径）。
+复跑命令：
 
-命令：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-cov -j2`；`ctest -L cxx14_module_iterator`；干净 gcda 后跑 10 个测试二进制；`coverage_report.py --build-dir build-cov --module iterator --backend lcov --gate`。
+```bash
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON \
+      -DCXX14_ENABLE_INFRA_TESTS=OFF
+cmake --build build-cov -j4
+ctest --test-dir build-cov -L cxx14_public -j4
+python3 tools/coverage_report.py --build-dir build-cov --module iterator --gate
+```
 
 ### 4.4 task-67 签名探针增量复核（2026-12-08，分支 `probe/rev-build`）
 
@@ -106,24 +112,26 @@ branch 门禁口径待有 lcov 的环境/CI 复核**（本环境以 gcov 报表+
 `tests/unit/iterator/api_conformance_test.cpp`，35 个 A/B 行 / 35 个 TEST）→
 `python3 tools/coverage_report.py --build-dir _cov --module iterator --gate`。
 
-实测（纯 C++98 改造后重跑，单头 `iterator/iterator.hpp`）：
+实测（纯 C++98 改造后、集成树重跑，单头 `iterator/iterator.hpp`）：
 
 ```text
-iterator       100.0%    337/337      81.4%     83/102        # backend=gcov
+iterator       100.0%    341/341     100.0%     39/39         # backend=lcov，0 例外
 ```
 
-line 100% 保持；branch 原始臂口径见上（lcov 合并门禁需 lcov，本环境未安装）。
-0 条例外；探针 TU 未引入新的不可达行（35 行探针全部真实调用，含 5 个
-适配器/range access 族）。
+line/branch 均 100%；探针 TU 未引入新的不可达行（35 行探针全部真实调用，
+含 5 个适配器/range access 族）。
 
 ## 5. 先红后绿（mutation）证据
 
 | # | 契约点 | 注入（iterator.hpp:line） | 注入内容 | 结果 | 杀死测试 |
 |---|---|---|---|---|---|
-| 1 | `reverse_iterator` 相等比较（[reverse.iterator]） | `:644` `{ return __x.base() == __y.base(); }` | `flip-comparison: == → !=` | **MUTATION KILLED** | `reverse_iterator_test:DereferenceAndArithmetic`、`ContainerTraversal`（2/10 红） |
+| 1 | `reverse_iterator` 相等比较（[reverse.iterator]） | `:644` `{ return __x.base() == __y.base(); }` | `flip-comparison: == → !=` | **MUTATION KILLED**（2026-12-09 纯 C++98 集成树复跑） | `reverse_iterator_test:DereferenceAndArithmetic`、`ContainerTraversal`、`api_conformance_test:R16_ReverseIteratorComparisons`、`iterator_diff_test:Cxx14MatchesStdValues`（14 个目标中 3 红） |
 | 2 | `istream_iterator` 相等语义（[istream.iterator]） | `:1326` `(_M_ok == __x._M_ok) && (...) ` | `flip-comparison: == → !=` | **MUTATION KILLED** | `stream_iterators_test` 的 4 个用例（2/10 测试目标红） |
 
-两次均 `restore: OK`。
+行 1 于 2026-12-09 在纯 C++98 集成树用
+`python3 tools/test_mutation_smoke.py --repo . --build-dir <build> --module iterator
+--file include/cxx14/iterator/iterator.hpp --line 644 --kind flip-comparison`
+复跑：KILLED，`restore: OK`。行 2 为 v8.3.0 历史证据（本轮未重跑）。
 
 ### 5.1 签名级探针门禁（task-67 先红后绿，2026-12-08）
 
@@ -159,7 +167,7 @@ line 100% 保持；branch 原始臂口径见上（lcov 合并门禁需 lcov，�
 - [x] 10 个 unit TU / 49 个 gtest 用例全绿（`ctest -L cxx14_module_iterator` 10/10 PASS）
 - [x] oracle 双标准 20/20 两侧逐名同值
 - [x] 负向 4/4 PASS（措辞无关正则）
-- [x] 覆盖率 gate PASS：line 100%（337/337）/ branch 100%（52/52），0 例外；gcov 原始臂 102/125（重复实例化臂/EH 边）已在 §4 说明
+- [x] 覆盖率 gate PASS：line 100%（341/341）/ branch 100%（39/39），0 例外（lcov 口径；gcov 原始臂的重复实例化臂/EH 边已在 §4 说明）
 - [x] `test_purity.py --module iterator --gate` PASS；`test_scope_matrix.py --gate` PASS
 - [x] mutation 2 条 KILLED
 - [x] P3-1：`reverse_iterator_test` 越界指针算术（[expr.add] UB）修复；gcc11/gcc15 `-std=c++98 -O2/-O3 -Werror=array-bounds` **0 告警**（未关告警）
