@@ -54,4 +54,4 @@
   detail 只允许库头包含、消费者只允许伞头/模块聚合头。
 - 版本与兼容承诺：`docs/VERSIONING.md`。
 - 安装/消费示例：`README.md` §安装与查找；`example/taskforge` 是消费方集成示例
-  （顶层 `-DCXX14_BUILD_EXAMPLES=ON` 接入，或独立构建双模式）。
+  （顶层 `-DCXX14_BUILD_EXAMPLES=ON` 接入，或作为独立工程单独构建）。

@@ -210,22 +210,15 @@ TEST(UmbrellaExport, LockPoolKeyWithinPoolBounds)
 }
 
 /* ---- 第三轮 Wave-3 回收：cxx14-r025 C++98 nullptr 替身对象转换契约 ----
- * C++98 模式：cxx14::null_ptr 可隐式转换到任意指针类型（转换结果必为空）；
- * C++11+ 模式走语言关键字 nullptr。注入 return 0→1 变异时本用例编译失败。 */
+ * 纯 C++98 交付：宿主语言标准固定 C++98，nullptr 关键字不可用，始终走
+ * cxx14::null_ptr 替身（可隐式转换到任意指针类型，转换结果必为空）。
+ * 注入 return 0→1 变异时本用例编译失败。 */
 TEST(UmbrellaExport, NullptrShimConvertsToPointerTypes)
 {
-#if defined(_MSC_VER) || (defined(__cplusplus) && (__cplusplus >= 201103L))
-	/* C++11+：nullptr 是语言关键字，null_ptr 替身不参与 */
-	int *p = nullptr;
-	const int *cp = nullptr;
-	void *vp = nullptr;
-	int (*fp)(int) = nullptr;
-#else
 	int *p = cxx14::null_ptr;
 	const int *cp = cxx14::null_ptr;
 	void *vp = cxx14::null_ptr;
 	int (*fp)(int) = cxx14::null_ptr;
-#endif
 	EXPECT_EQ(static_cast<int *>(0), p);
 	EXPECT_EQ(static_cast<const int *>(0), cp);
 	EXPECT_EQ(static_cast<void *>(0), vp);

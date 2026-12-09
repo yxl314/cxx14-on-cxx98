@@ -71,7 +71,7 @@
 |---|---|---|---|---|---|
 | 1 | `move()` 平凡类型（算术/枚举/指针/成员指针）的“move 即拷贝、源不变”；类移动源状态与移动/拷贝次数；`move_if_noexcept` 移动/拷贝回退分支；`swap` 类（移动路径/纯拷贝路径）/union/标量数组；`exchange` 值语义/自交换/move-only；`move(数组)` no-op | `oracle/move_diff_cases.hpp` + `oracle/move_diff_cases.inc` | `oracle/move_diff_stdref.cpp`（`-std=c++14`，`std::move/swap/exchange/move_if_noexcept`） | `move_diff_test.cpp`（`-std=c++98`，`cxx14::...`） | **值语义无差异：18/18 两侧名称/顺序/值逐项相同**。类型层 B 边界（std::move 返回 `T&&`/`T(&&)[N]` vs 本库 tag/引用；`move_if_noexcept` 人工申报）**不混入差分表**，由单元测试独立锁定 |
 
-**合计：1 组 / 18 条差分用例**；两侧用例清单写死在同一 `MV_DIFF_LIST(X)` 宏（同一源码两套编译），任一侧漏项/顺序漂移/值偏离即 FAIL。用例类型在共享头中用 `#if __cplusplus` 提供两套移动协议（C++98 侧 tag、C++14 侧右值引用），仅作差分装置的参照物。
+**合计：1 组 / 18 条差分用例**；两侧用例清单写死在同一 `MV_DIFF_LIST(X)` 宏（同一源码两套编译），任一侧漏项/顺序漂移/值偏离即 FAIL。用例类型在共享头中按宿主语言标准为参考侧提供两套移动协议（C++98 侧 tag、C++14 侧右值引用），仅作差分装置的参照物；库内的“双模式”实现已删除，不再有按语言标准切换的代码分支。
 
 ## 3. 负向测试清单（11 条，全部 PASS）
 

@@ -149,7 +149,7 @@
 | `hash` | `std::hash<std::string>()(s)` | `cxx14::hash<std::string>()(s)`（整型/字符串/指针） | A |
 | `tuple` | `std::make_tuple(1,2)` / `std::get<0>(t)` | `cxx14::make_tuple(1,2)` / `cxx14::get<0>(t)`（0~8 元；`apply` 不提供） | B |
 | `pair` | `std::make_pair(1,2)` | `cxx14::make_pair(1,2)`；分段构造 `cxx14::piecewise_construct` | A |
-| `type_index` | `std::type_index` | `cxx14::type_index`（构造/比较/`name()` 委托宿主 `std::type_info`；`hash_code()` 统一为 `name()` 字节哈希，与 `__cplusplus` 无关；可作有序/无序容器键） | A（内部链接类型跨 TU 另有 B 类边界，见下） |
+| `type_index` | `std::type_index` | `cxx14::type_index`（构造/比较/`name()` 委托宿主 `std::type_info`；`hash_code()` 统一为 `name()` 字节哈希，与宿主语言标准无关；可作有序/无序容器键） | A（内部链接类型跨 TU 另有 B 类边界，见下） |
 | `exception_ptr` | `std::current_exception()` | `cxx14::current_exception()`（**唯一公共壳** `cxx14::exception_ptr`/`nested_exception`；捕获/重抛/引用计数/类型查询统一经 `detail/platform/select/exception_ops.hpp` 的 `exception_ptr_ops<platform_id>` 分派；`detail/platform/abi/itanium.hpp`/`detail/platform/abi/msvc.hpp` 只提供 ABI 原语与存储适配、不再定义公开类；Itanium EH 或 MSVC EH 可用即提供） | B |
 | `system_error` | `std::system_error` | `cxx14::system_error`（`errc` 78 项） | A |
 | `system_category`/`generic_category` 的 `message` 文本 | `std::system_category().message(n)` | `cxx14::system_category().message(n)`：文本取宿主 `strerror`（MSVC 下用 UCRT 推荐的 `strerror_s`，同时规避 C4996 告警）；GCC 的 libstdc++ 在编译单元里用 switch 表，越界/非 errno 值的文本属**实现定义差异**（不影响 `name()`/比较/`default_error_condition`） | B |
@@ -178,7 +178,7 @@
 - 处置：**库无法修复**（类型身份信息已被宿主抹掉，无法诚实模拟）⇒ 记为 **B 类边界**，
   且 `cxx14::type_index` 的行为与宿主 `std::type_index` **完全一致**（不是 cxx14 缺陷）。
   需要跨 TU 的 `type_index` 键时改用**外部链接类型**；内部链接类型仅在单 TU 内作键。
-- 同一程序内 `hash_code()` 与 `__cplusplus` 无关（单一 `name()` 字节哈希定义），
+- 同一程序内 `hash_code()` 与宿主语言标准无关（单一 `name()` 字节哈希定义），
   混合标准 TU 链接不再产生 ODR 违规或两套 hash 值；但本库整体不承诺混合标准编译，
   type_index 的这一保证不改变其它模块的“单一标准编译”口径。
 - **`-fno-rtti` 边界**：`type_index` 构造需要 `typeid`，`-fno-rtti` TU 内使用会在
@@ -365,24 +365,24 @@ gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party
 两份移植的实际结果：**cpp-sort 1.17.3 1356/1356 PASS、0 warning**；
 **ConcurrentQueue v1.0.5 6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架
 `std::vector<bool>` 竞态、与库无关；宿主 `<atomic>/<thread>/...` closure = 0）。
-移植过程暴露的**可用性边界**（签名对但消费方言/类型身份不一致）登记如下。
+移植过程暴露的**可用性边界**（签名对但 C++98 语言边界/类型身份不一致）登记如下。
 
 **v8.3.1 收口状态（2026-12-09）**：三份移植（cpp-sort / ConcurrentQueue / range-v3 0.12.0）
 的全部 A 类发现 A1–A9 与 C2 已吸收（`e2b5e94`/`5a3d849`/`cadd60b`/`7a453c7`/`8836ccb`/
-`e5c03ea`），修复均在 `CXX14_LANG_VERSION >= 201103L` 守卫内、C++98 口径逐字不变；
+`e5c03ea`），修复均按 C++98 单一口径落地（早期按语言模式切换的守卫已删除，不再有“双模式”）；
 range-v3 移植结果 414 处替换、**255/255 测试 PASS、0 error、0 新增告警**。
 B/C 边界逐条筛选理由与消费方适配建议见
 （归档材料中保留筛选与复跑记录，不随仓库分发）。
 **混用原则（用户口径）**：本库功能模块是自用实现，不承诺与宿主 std 双向混用——
 用了 `cxx14::chrono` 就不要混 `std::chrono`，`pair/tuple`、智能指针、迭代器 tag 同理；
-因此不提供 `std::chrono` 转换、`std::tuple` 互操作偏特化等“双轨”接口（C4/C6/C7/C8）。
+因此不提供 `std::chrono` 转换、`std::tuple` 互操作偏特化等“两套接口并行”的设计（C4/C6/C7/C8）。
 
 #### B 类：与 std 语义背离（C++98 设计边界，适配后可用）
 
 | # | 设施 | 实测背离（最小复现要点） | 消费方适配建议 |
 |---|---|---|---|
 | B1 | `move/forward` | `cxx14::move` 返回 `tag<T>` 载体，不是 `T&&`；无引用折叠/完美转发（`p16_move_type.cpp`） | 移动构造/赋值点用 `cxx14::tag<T>` 形参或 `cxx14::move(...)` 实参；泛型转发处改写为 `fwd/forward` 单跳入口 |
-| B2 | `begin/end` | 依赖容器嵌套 `iterator/const_iterator` typedef；成员-only range 不匹配（`p3_begin.cpp`，与 **A2 同根因**） | C++98 消费方言：给 range 补五件套 typedef；C++11+ 消费方言由 **v8.3.1 修复中**（`__cplusplus >= 201103L` 分支的 `decltype(c.begin())` 形态） |
+| B2 | `begin/end` | 依赖容器嵌套 `iterator/const_iterator` typedef；成员-only range 不匹配（`p3_begin.cpp`，与 **A2 同根因**） | **C++98 单口径**：给 range 补五件套 typedef；成员-only range 不提供（B 类边界）。C++14/17 编译器可编译本库头，但不提供 `decltype(c.begin())` 形态 |
 | B3 | 迭代器 tag | `cxx14::*_iterator_tag` 与 `std::*_iterator_tag` 是两套类型（`is_same`/继承为 false，`p4_tags.cpp`） | 按泛型语义（`iterator_traits`/算法分派）使用，不要 `is_base_of<std::...>` 硬分派；跨库迭代器经本库 `distance/advance` 值语义互操作 |
 | B4 | `swap` | `cxx14::swap(int&,int&)` 无匹配（泛型重载仅类/联合、数组；`p20_swap.cpp`） | 标量/指针用宿主 `std::swap`；类类型可继续用 `cxx14::swap` |
 | B5 | `exchange` | 按值返回旧值要求 `T` 可拷贝；move-only 类型编译失败（`p9_exchange.cpp`） | move-only 改用 `cxx14::exchange(obj, cxx14::move(x))` 的 tag 入口（返回 `rvalue<T>` 载体） |
@@ -402,11 +402,13 @@ B/C 边界逐条筛选理由与消费方适配建议见
 | C1 | alias template `*_t/*_v` | 语言级不可提供（已有 C 类登记） | 证据引用 `p5_alias.cpp`；消费方改写 `typename ...::type` |
 | C3 | `integral_constant::constexpr operator()` | C++98 无 `constexpr`（已有 C 类登记） | 证据引用 `p6_integral_constant.cpp`；用 `::value` 替代 |
 
-#### A 类（v8.3.1 修复中，非已修）
+#### 语言范围外项（原 A 类；纯 C++98 口径下归 B/C 边界，不提供）
 
-- **A1** `is_integral/is_unsigned` 缺 `char16_t/char32_t`（C++11+ 消费方言才可见；
-  由 v8.3.1 修复中）。
-- **A2** `begin/end` 成员-only range（C++11+ 消费方言修复中，C++98 分支保持现行为）。
+- **A1** `is_integral/is_unsigned` 不含 `char16_t/char32_t`（C++11 类型；本库只承诺
+  C++98，C++98 中不可拼写，属 C 类语言范围，不提供）。
+- **A2** `begin/end` 成员-only range（C++98 要求容器提供嵌套 `iterator/const_iterator`
+  typedef，B 类边界；不提供 `decltype` 形态）。C++14/17 编译器可编译本库头，但语义
+  仍按 C++98 交付。
 - A3（伞头 `-Wconversion` 3 条）/A4（`atomic.hpp:600` 偶发误报）为质量项，由并行
   修复/定位任务处理；本报告不复制其结论。
 

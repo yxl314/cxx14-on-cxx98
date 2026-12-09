@@ -31,25 +31,16 @@
 > `tools/check_contract_refs.py`。type_traits 为纯编译期模块：
 > 异常保证=无、复杂度=O(1)（表内统一口径）。
 >
-> **¹ 语言范围（第三轮审计 F1 + task-76 v8.3.1 收口）**：A/B 行语义等价/近似的
+> **¹ 语言范围（第三轮审计 F1；纯 C++98 单口径）**：A/B 行语义等价/近似的
 > 前提是「类型可由 C++98 语法拼写」。C++11 独有类型/语法（`char16_t`/`char32_t`/
 > `nullptr_t`、右值引用 `T&&`、变参模板相关类型等）不在 C++98 语言模型内。
-> **task-76 起区分两种口径**：
-> ① C++98 交付基线：这些类型在 C++98 中不可拼写，本库 trait 不纳入，行为逐字
->    不变（行内 ¹ 即此口径）；
-> ② C++11+ 消费方言（消费者以 `-std=c++11/14` 编译本库头，
->    `CXX14_LANG_VERSION >= 201103L`）：整型判定表已在头文件内按语言模式守卫
->    补齐 `char16_t`/`char32_t`，`is_integral`/`is_unsigned`/`is_arithmetic`/
->    `is_signed` 对二者与 `std::` **一致（A）**；其余 C++11 独有语法差异（右值
->    引用、变参、`nullptr_t` 等）仍属语言范围（C 类，见
->    `docs/cxx14兼容说明.md` §5）。受影响 A 行（行内标 ¹）：
->    A02/A07/A12/A17/A18/A20；其中 A02（is_integral）、A17（is_arithmetic）、
->    A18（is_scalar）、A25（is_unsigned）的 `char16_t/char32_t` 部分在 C++11+
->    消费方言下已补齐。差分证据：第三轮 C 组
->    `probe/round3/type_traits/diff_fuzz.cpp`（char16_t/char32_t/`int&&` 族）；
->    task-76 守卫：`tests/unit/cxx14/consumer_dialect_test.cpp:Char16Char32Traits`
->    （C++11 模式，static_assert 对拍 std 语义）与
->    `tests/unit/cxx14/consumer_dialect_test.cpp:UmbrellaUsable`。
+> 本库**只承诺 C++98**：这些类型在 C++98 中不可拼写，trait 不纳入，行为逐字
+> 按 C++98 口径交付（行内 ¹ 即此口径）。C++14/17 编译器可编译本库头（C++98
+> 代码），但**不提供基于 C++11 的精确语义**：`char16_t`/`char32_t` 精确判定、
+> `T&&` 相关的 `add_rvalue_reference`/`is_rvalue_reference` 等均属 C 类语言
+> 范围（见 `docs/cxx14兼容说明.md` §5），不由宿主语言标准改变。受影响 A 行
+> （行内标 ¹）：A02/A07/A12/A17/A18/A20；差分证据：第三轮 C 组
+> `probe/round3/type_traits/diff_fuzz.cpp`。
 
 | # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -59,7 +50,7 @@
 | A04 | `is_array<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isarray | `[x]` |
 | A05 | `is_pointer<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Ispointer | `[x]` |
 | A06 | `is_lvalue_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Islvaluereference | `[x]` |
-| A07 | `is_rvalue_reference<T>::value`¹ | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量（C++98 恒 false；C++11+ 编译时对 `T&&` 为 true） | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isrvaluereference | `[x]` |
+| A07 | `is_rvalue_reference<T>::value`¹ | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量（C++98 口径恒 false；C++14/17 宿主编译本库头也不改变该语义） | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isrvaluereference | `[x]` |
 | A08 | `is_reference<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isreference | `[x]` |
 | A09 | `is_enum<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isenum | `[x]` |
 | A10 | `is_union<T>::value` | A | [meta.unary.cat] | 类型类别判定；`value` 为 `bool` 常量 | — | 无（编译期） | O(1) 编译期 | unary_test.cpp:Isunion | `[x]` |
@@ -139,7 +130,7 @@
 | B31 | `aligned_storage<Len,Align>::type` | B | [meta.trans.other] | 对齐存储块 | `__alignof__` + `aligned` 属性；跨编译器对齐属性口径不一致；超桶负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedStorageSatisfiesSizeAndAlignmentContract | `[x]` |
 | B32 | `aligned_union<Len,Types...>::type` | B | [meta.trans.other] | 对齐联合块 | C++98 无变参模板：0~8 元固定重载；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignedUnionSizeAndAlignmentContract | `[x]` |
 | B33 | `alignment_of<T>::value` | B | [meta.unary.prop] | 类型对齐要求 | `__alignof__`；`void` 等非法类型负向拒绝 | 无（编译期） | O(1) 编译期 | core_test.cpp:AlignmentOf | `[x]` |
-| B34 | `add_rvalue_reference<T>::type` | B | [meta.trans.ref] | 右值引用变换 | C++98 无右值引用语法，与 `add_lvalue_reference` 同值；C++11+ 编译时为 `T&&`（oracle 已知差异 §2.1 #1 仅 C++98 口径） | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
+| B34 | `add_rvalue_reference<T>::type` | B | [meta.trans.ref] | 右值引用变换 | C++98 无右值引用语法，与 `add_lvalue_reference` 同值；C++14/17 宿主编译下仍保持 C++98 语义（oracle 已知差异 §2.1 #1） | 无（编译期） | O(1) 编译期 | transform_test.cpp:References | `[x]` |
 | B35 | `underlying_type<T>::type` | B | [meta.trans.other] | 枚举底层类型 | 依赖 `__underlying_type` 内建；无内建时不提供 `::type`（探针只锁类模板可实例化）；非枚举负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:UnderlyingType | `[x]` |
 | B36 | `common_type<T1..T8>::type`（3~8 元） | B | [meta.trans.other] | 多参数公共类型 | C++98 无变参模板：3~8 元固定特化；超 8 元负向拒绝 | 无（编译期） | O(1) 编译期 | transform_test.cpp:CommonType | `[x]` |
 | C01 | `add_const_t<...>`（C++14 `_t` 别名模板） | C | [meta.trans]/[meta.type.synop] | C++14 别名模板（`typename X<...>::type` 的简写） | C++98 无 alias template —— 显式不提供（负向用例证明缺失） | 无（编译期） | O(1) 编译期 | negative/type_traits/neg_alias_add_const_not_provided.cpp | `[x]` |
@@ -184,11 +175,11 @@
 | 1 | A 类判定/关系/变换/辅助的 `::value`/`::type` 等价性（400 项） | `oracle/oracle_contract_cases.hpp`（`TT_ORACLE_EQUAL_CASES`） | `oracle/oracle_contract_stdref.cpp`（`-std=c++14`，只 include `<type_traits>` + oracle 资产） | `oracle_contract_test.cpp`（`-std=c++98` + cxx14 公开头） | 无（全部 A 类）。两侧逐项 `name`/`value` 比对，表规模哨兵 `>300` 防截断 |
 | 2 | B 类已知方言差异（4 项，双向写死） | 同上（`TT_ORACLE_KNOWN_DIFF_CASES`） | 同上 | 同上 | 见 §2.1；每项都断言 `std_value != cxx98_value`（差异必须真实存在）、C++98 侧实际值 == 登记的 C++98 期望、std 侧实际值 == 登记的 std 期望（双向核对，差异消失/扩散均 FAIL） |
 
-### 2.1 已知跨方言差异（oracle 双向登记）
+### 2.1 已知与 std 差异（oracle 双向登记）
 
 | # | 契约点 | C++14 std 期望 | C++98 cxx14 期望 | 原因 / 语言边界 |
 |---|---|---|---|---|
-| 1 | `is_same<add_rvalue_reference<int>::type, int&>`（C++98 口径） | `0`（std 为 `int&&`） | `1`（与 `add_lvalue_reference` 同值）；C++11+ 编译时为 `int&&` | C++98 无右值引用语法；C++11+ 守卫下已精确（A8，2026-12-09） |
+| 1 | `is_same<add_rvalue_reference<int>::type, int&>`（C++98 口径） | `0`（std 为 `int&&`） | `1`（与 `add_lvalue_reference` 同值）；C++14/17 宿主编译时仍为 C++98 口径 | C++98 无右值引用语法（B 类语言边界） |
 | 2 | `is_copy_assignable<含 const 成员类>` | `0`（C++14 隐式赋值 deleted） | `1`（C++98 语义合法） | C++98 无 deleted/表达式 SFINAE，无法检测「隐式赋值 deleted」；BUG-TT-003 文档化语言范围差异 |
 | 3 | `is_copy_assignable<含引用成员类>` | `0` | `1` | 同上 |
 | 4 | `is_assignable<含 const 成员类&, 含 const 成员类>` | `0` | `1` | 同上 |
@@ -336,7 +327,7 @@ centos6 g++4.4.7/clang3.4.2、ubuntu16 g++5.4/clang3.8、MSVC 19.51 均 **89/89 
 | # | 边界 | 影响接口 | 测试处理 | 依据 |
 |---|---|---|---|---|
 | 1 | C++98 无 alias template / 变量模板 → `_t`/`_v`/`bool_constant` 不提供 | C 类行 | 负向用例（§3 #1–27） | C++98 语法 |
-| 2 | C++98 无右值引用 → `add_rvalue_reference` 与 `add_lvalue_reference` 同值；`is_rvalue_reference` 对可拼写类型恒 false（C++11+ 守卫下精确） | `add_rvalue_reference`、`is_rvalue_reference` | 单元断言 + oracle 已知差异 #1（C++98 口径）+ C++11+ 回归断言 | 契约 §2.1 |
+| 2 | C++98 无右值引用 → `add_rvalue_reference` 与 `add_lvalue_reference` 同值；`is_rvalue_reference` 对可拼写类型恒 false（C++98 口径；C++14/17 宿主编译也不改变） | `add_rvalue_reference`、`is_rvalue_reference` | 单元断言 + oracle 已知差异 #1（C++98 口径）+ 宿主编译复验 | 契约 §2.1 |
 | 3 | C++98 无 deleted 函数/表达式 SFINAE → 含 const/引用成员类的 `is_copy_assignable`/`is_assignable` 在 GCC/Clang 上判真（C++14 std 判假） | `is_copy_assignable`、`is_assignable`、`*_move_assignable` | 单元断言（按 `CXX14_COMPILER_MSVC` 分档）+ oracle 已知差异 #2–#4 双向登记 | BUG-TT-003 文档化 |
 | 4 | C++98 访问检查不参与 SFINAE → 私有拷贝构造/私有基类探测曾为硬错误；N1/N2 修复后改为**假阳性优先**的可判定近似（不再硬错误）；第四轮 A-R4-TRAITS-001 把 `is_convertible` 的**所有目标形态**（值/引用/指针）纳入同一策略：有内建（GCC 13+/Clang/MSVC）精确，无内建（GCC 4.4–12）风险形态宽判真、**绝不硬错误** | `is_constructible` 族、`is_copy_constructible`、`is_convertible` | §2.2 #1–#4 登记；测试不硬编码老编译器的近似值（能力宏分档）；六机实测均不再硬错误 | N1/N2 预验证（`6105c43`）+ 第四轮 A-R4-TRAITS-001 |
 | 5 | GCC 无 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族保守近似（非平凡公共析构类假阴性）；Clang 精确 | `is_destructible`、`is_nothrow_destructible` | `#if defined(CXX14_TT_DESTRUCTIBLE/NOTHROW_DESTRUCTIBLE)` 分档断言两种合法结果 | 头注释「析构族近似」 |

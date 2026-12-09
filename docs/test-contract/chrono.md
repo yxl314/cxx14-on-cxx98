@@ -95,7 +95,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 38 | `is_steady` 的 **ODR 定义**（类模板基类方案） | A | [time.clock.general] 20.11.7/2；[basic.def.odr] | `&system_clock::is_steady`、`&steady_clock::is_steady` 在 `-O0` 多 TU 下必须链接通过且值正确；`sizeof/is_empty` 不变 | 历史 BUG-CHRONO-002 回归面：非模板 static 成员在 MinGW PE/COFF 上 weak 不可靠 → 用类模板基类 COMDAT；取址类型仍 `const bool*` | — | O(1) | `odr_test.cpp:ClockSteadyFlagStaticMember`（`-O0` 链接证据 §5） | [x] |
 | 39 | `CXX14_CHRONO_HAS_STEADY_CLOCK` 公开特性宏 | A | —（实现提供） | 值为 0/1；可 `-D...=0` 强制关闭复现无单调时钟平台；`=1` 而无源时 `#error` 诚实拒绝 | 源码内 `#define` 与 `-D` 等价（测试两档） | — | O(1) | `steady_disabled_test.cpp:SteadyClockNotProvided/HighResolutionClockFallback` | [x] |
 | 40 | POSIX 文档化钩子 `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` | B | —（平台层文档化钩子） | POSIX 上定义该钩子后 `<chrono>` 必须可编译；能力宏归零（`CXX14_CHRONO_HAS_MONOTONIC_CLOCK==0`、steady 不提供）且不假实现 | 历史 BUG-CHRONO-003 回归面；非 POSIX 平台钩子无效（条件编译分档） | — | O(1) | `hooks_test.cpp:ForceGettimeofdayHeaderCompiles` | [x] |
-| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（C++98 模式临时覆盖后恢复；C++11+ 不动） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏 | — | O(1) | `user_macro_test.cpp:UserMacrosPreservedAcrossInclude` | [x] |
+| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（公共头内临时覆盖后恢复，include 前后用户宏状态不变） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏 | — | O(1) | `user_macro_test.cpp:UserMacrosPreservedAcrossInclude` | [x] |
 
 ### 1.5 `common_type` 特化（`[time.duration]` 20.11.5.1 / `[meta.trans.other]`）
 
@@ -119,7 +119,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 52 | 无单调时钟平台上的 `steady_clock` | C（不提供） | [time.clock.steady] 20.11.7.2 | 平台无单调源时不提供该类型（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`），不拿墙钟冒充 | `neg_steady_clock_absent.cpp`；`hooks_test.cpp` | [x] |
 | 53 | `chrono_literals`（`operator""ns/s/ms…`） | C（不提供） | [time.suffix] 20.11.8 | C++98 无用户定义字面量语法 → 不提供 | `neg_chrono_literals_absent.cpp` | [x] |
 | 54 | `common_type` 无公共 rep / 9 元以上 | C（不提供） | [meta.trans.other]/3 | 无公共 rep 时标准为无 `type` 成员（SFINAE）；本库为硬错误；9 元超出实现上限（C++98 模拟面） | `neg_common_type_no_common_rep.cpp`、`neg_common_type_nine_durations.cpp` | [x] |
-| 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库口径为 C++11/14；不提供即 D 类“明确不模拟”） | `tests/negative/chrono/neg_cpp17_chrono_absent.cpp`（NEG-EXPECT：floor/calendar/tzdb 等未声明） | [x] |
+| 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库只承诺 C++98、按 C++14 设施移植；不提供即 D 类“明确不模拟”） | `tests/negative/chrono/neg_cpp17_chrono_absent.cpp`（NEG-EXPECT：floor/calendar/tzdb 等未声明） | [x] |
 | 56 | `chrono` 时钟源与精度、epoch、`now()` 绝对值、`high_resolution_clock` 具体别名 | B | [time.clock] 20.11.7 | 实现定义：system_clock 墙钟（epoch=Unix 纪元）、steady epoch 未指定、精度 ns 字段（低位数可能恒 0）、high_resolution_clock 允许为 system 或 steady（本库=system） | **精度实测口径**：Linux/macOS POSIX `system_clock`=`gettimeofday` µs（std 为 ns，B 类差异，计时请用 `steady_clock`）；win32=`GetSystemTimeAsFileTime` 100ns；single=`time()` 秒；`clock_test.cpp` 只测单调性/往返误差/类型；契约登记 | [x] |
 
 **task-21（chrono 狩猎修复，2026-12-07）补充登记**（不改标准语义，仅显式化/防御）：
