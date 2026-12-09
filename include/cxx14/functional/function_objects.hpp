@@ -2,7 +2,7 @@
 // cxx14/functional/function_objects.hpp —— 函数对象（GCC 6.4 C++14 分支改造）
 //
 // 来源：third_party/gcc-6.4/include/c++/6/bits/stl_function.h（1130 行），
-// 取 __cplusplus == 201402L 实际编译到的分支。
+// 取 C++14 参考实现语义（C++98 词汇落地）。
 //
 // 与容器支撑层的合并：容器模块早已把 bits/stl_function.h 改造成
 // cxx14/detail/container/functional.hpp（C++98 版，容器内部依赖

@@ -62,7 +62,7 @@
 //
 // C++14 口径复核（task-5，2026-11-27）：
 //   对照 GCC 6.4 bits/stl_queue.h 的 priority_queue 段（约 397~628 行）逐 #if
-//   求值 __cplusplus == 201402L，确认本头实现=C++14 选中分支（映射见
+//   对照 C++14 语义求值，确认本头实现=C++14 对应语义（映射见
 //   docs/cxx14差分-02-STL.md）。两处需要说明：
 //   1) 比较运算符：GCC 原文 613 行明确 "No equality/comparison operators are
 //      provided for priority_queue"（C++14 标准亦不提供；堆的内部序列不唯一，

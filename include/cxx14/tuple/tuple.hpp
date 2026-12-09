@@ -28,10 +28,10 @@
 //
 
 // ===========================================================================
-// cxx14/tuple/tuple.hpp —— tuple（GCC 6.4 <tuple> C++14 分支源码改造）
+// cxx14/tuple/tuple.hpp —— tuple（GCC 6.4 <tuple> C++14 参考实现改造）
 //
-// 来源（third_party/gcc-6.4/include/c++/6/tuple，只读参考；按 __cplusplus ==
-// 201402L 取 C++14 分支）。保留 GCC 的类/成员/函数命名与结构：
+// 来源（third_party/gcc-6.4/include/c++/6/tuple，只读参考；按 C++14 语义
+// 落地为 C++98）。保留 GCC 的类/成员/函数命名与结构：
 //   _Head_base / _Tuple_impl（递归继承 + EBO）/ tuple / tuple<> 特化 /
 //   tuple<_T1,_T2> 偏特化 / tuple_element / tuple_size / __get_helper /
 //   __tuple_compare / __make_tuple_impl 概念 / tuple_cat / tie /

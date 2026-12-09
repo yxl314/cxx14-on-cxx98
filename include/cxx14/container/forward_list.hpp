@@ -3,7 +3,7 @@
 //
 // 来源：third_party/gcc-6.4/include/c++/6/bits/forward_list.h（1420 行）
 //       + bits/forward_list.tcc（499 行）。GCC 6.4 该头是 C++14 专用实现
-//       （无 __cplusplus 回退分支）：本文件**逐段拷贝 C++14 实现**后做设施替换，
+//       （无 C++98 回退版本）：本文件**逐段拷贝 C++14 实现**后做设施替换，
 //       保留 GCC 的类名/成员/注释/控制流（_Fwd_list_node_base/_Fwd_list_node/
 //       _Fwd_list_iterator/_Fwd_list_const_iterator/_Fwd_list_base/
 //       _Fwd_list_impl/forward_list 及全部 Doxygen 注释）。

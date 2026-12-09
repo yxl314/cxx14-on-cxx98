@@ -71,7 +71,7 @@
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写或去掉；
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟）；
 //   - C++17 废弃接口（如旧式 allocator 成员）不实现；
-//   - C++14 口径（__cplusplus == 201402L 下选中的分支）按
+//   - C++14 口径（GCC 6.4 参考实现的 C++14 语义）按
 //     docs/cxx14差分-02-STL.md 逐条核对并落地：deque(n)/deque(n,alloc)
 //     拆成「默认初始化」与「n 份拷贝」两个构造（_M_default_initialize）、
 //     resize(n) → _M_default_append、shrink_to_fit() → _M_shrink_to_fit、
@@ -1833,7 +1833,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
       // =====================================================================
       // C++98 适配：tag 移动语义 / C++14 定长 emplace / C++14 纯增接口
-      // （GCC 6.4 源里这些成员位于 __cplusplus >= 201103L 分支，C++98 无法
+      // （GCC 6.4 源里这些成员属 C++11 新增接口，C++98 无法
       //  直接编译；按本库 move 模块约定改为 tag<T>/rvalue<T> 载体，emplace
       //  用 0~8 元定长重载 + allocator_traits::construct 就地构造。）
       // =====================================================================
@@ -1964,7 +1964,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       { return insert(__position._M_const_cast(), __x); }
 
       /** C++14 insert(const_iterator, size_type, const value_type&)：返回指向
-          首个插入元素的迭代器（GCC 里该重载位于 __cplusplus >= 201103L 分支）。 */
+          首个插入元素的迭代器（GCC 里该重载属 C++11 新增接口）。 */
       iterator
       insert(const_iterator __position, size_type __n, const value_type& __x)
       {
@@ -2727,7 +2727,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void
       _M_fill_initialize(const value_type& __value);
 
-      // called by deque(n)（GCC stl_deque.h 里位于 __cplusplus >= 201103L 分支）。
+      // called by deque(n)（GCC stl_deque.h 里属 C++11 新增接口）。
       void
       _M_default_initialize();
 
@@ -3248,7 +3248,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     }
 
 
-  // Called by deque(n)（GCC deque.tcc 里位于 __cplusplus >= 201103L 分支）：
+  // Called by deque(n)（GCC deque.tcc 里属 C++11 新增接口）：
   // 逐节点默认构造元素；异常时销毁已构造区间并重抛（GCC 的 __uninitialized_
   // default_a + _Destroy 回滚逻辑）。
   template <typename _Tp, typename _Alloc>

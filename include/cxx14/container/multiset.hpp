@@ -72,7 +72,7 @@
 //   - constexpr/noexcept/_GLIBCXX_* 宏/using 别名/auto/decltype/range-for →
 //     按 C++98 改写或去掉；C++98 分支本身没有这些设施；
 //   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟，GCC 源中这些
-//     成员位于 `__cplusplus >= 201103L` 分支）；
+//     成员属 C++11 新增接口）；
 //   - C++17（node handle/merge/extract/insert_return_type）与 C++20（contains）
 //     接口不实现；
 //   - C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent`

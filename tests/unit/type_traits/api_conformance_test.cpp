@@ -1201,16 +1201,10 @@ TEST(ApiConformanceTypeTraits, B33)
 TEST(ApiConformanceTypeTraits, B34)
 {
   // CONFORMANCE-ROW: type_traits:B34
-  // 双模式：C++98 无右值引用 → add_rvalue_reference 退化为 add_lvalue_reference；
-  // C++11+ 消费方言按标准返回 T&&（契约 B34 双模式说明）。
-#if CXX14_LANG_VERSION >= 201103L
-  CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<int>::type, int &&);
-  CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<int &>::type, int &);
-  CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<int &&>::type, int &&);
-#else
+  // 单一 C++98 口径：无右值引用类型 → add_rvalue_reference 退化为
+  // add_lvalue_reference（契约 B34 登记的 B 类语言边界；C++98 单一口径）。
   CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<int>::type, cxx14::add_lvalue_reference<int>::type);
   CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<int &>::type, cxx14::add_lvalue_reference<int &>::type);
-#endif
   CXX14_CONFORMANCE_SAME(cxx14::add_rvalue_reference<void>::type, void);
 }
 

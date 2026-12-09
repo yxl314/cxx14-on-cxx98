@@ -7,12 +7,12 @@
 //     使用 C++98 兼容的 _List_node_base 布局（不缓存 size，size() 为 O(n)）；
 //   * __gnu_cxx::__alloc_traits -> cxx14::__detail::__list_alloc_traits
 //     （支撑层 allocator_traits + GCC 的 rebind/select_on_copy 兼容面）；
-//   * 分支口径：按 __cplusplus == 201402L 求值 GCC 源中的每个 #if/#elif，
+//   * 分支口径：按 GCC 6.4 参考实现的 C++14 语义求值源中的每个 #if/#elif，
 //     统一为 **C++14 选中分支**语义；C++11/14 分支用 cxx14 载体落地
 //     （tag move、0~8 元定长 emplace、allocator_traits、aligned_storage 等），
 //     C++98-only 回退与 C++17+ 分支跳过；initializer_list 不实现；
 //     noexcept/constexpr/auto 等纯语法差异不模拟。逐分支裁定见
-//     docs/cxx14差分-02-STL.md（44 处 __cplusplus 条件全覆盖）；
+//     docs/cxx14差分-02-STL.md（44 处标准版本条件全覆盖）；
 //   * 分配器 construct/destroy 改走 allocator_traits（C++17 已删成员不复刻）；
 //   * C++14 的 move 构造/赋值/emplace 由「C++98 扩展」区提供：
 //     move -> cxx14::tag<list> 重载；emplace -> 0~8 元定长重载
@@ -208,7 +208,7 @@ CXX14_DETAIL_LIST_INTEGRAL(unsigned long)
  */
 
 
-// 源文件首部 #if __cplusplus >= 201103L 的 <initializer_list>/<bits/allocated_ptr.h>/
+// 源文件首部属于 C++11 新增的 <initializer_list>/<bits/allocated_ptr.h>/
 // <ext/aligned_buffer.h> 三个 include：本库不实现 initializer_list，allocated_ptr 由
 // cxx14::variadic::construct + 异常回滚等价替代，aligned_buffer 由 cxx14::aligned_storage
 // 替代，故该条件块整体跳过（见矩阵 #1）。
