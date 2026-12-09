@@ -28,8 +28,8 @@
 // cxx14/detail/atomic/atomic_futex.hpp —— GCC 6.4 bits/atomic_futex.h 的 C++98 改造
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/atomic_futex.h（290 行）。
-// 口径（docs/cxx14差分-02-STL.md §0）：按 __cplusplus == 201402L 求值，逐段
-// 拷贝 C++14 分支，保留 CXX14_ATOMIC_FUTEX_UNSIGNED 的类名/成员名/注释/控制流；
+// 口径（docs/cxx14差分-02-STL.md §0）：按 C++14 语义逐段拷贝参考实现，
+// 保留 CXX14_ATOMIC_FUTEX_UNSIGNED 的类名/成员名/注释/控制流；
 // 只替换 C++98 不可表达的设施。
 //
 // ★ P5 平台层收拢（本文件的等待后端选择）：

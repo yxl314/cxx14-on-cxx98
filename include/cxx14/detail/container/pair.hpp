@@ -31,7 +31,7 @@
 // cxx14/detail/container/pair.hpp —— 容器支撑层：pair
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_pair.h（取
-// __cplusplus == 201402L 的 C++14 分支语义，用 C++98 词汇表达）。
+// C++14 语义，用 C++98 词汇表达）。
 //
 // C++98 改造约定：
 //   - namespace std → cxx14；pair 放顶层（与 smart_ptr/其它模块无重名）。

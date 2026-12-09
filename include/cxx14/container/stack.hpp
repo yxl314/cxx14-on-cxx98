@@ -56,7 +56,7 @@
 //     std::swap 兜底）。
 //
 // C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_stack.h 逐 #if
-// 求值 __cplusplus == 201402L，确认本头即 C++14 选中分支的 C++98 落地（映射
+// 求值，确认本头即 C++14 语义的 C++98 落地（映射
 // 逐条见 docs/cxx14差分-02-STL.md）：
 //   - C++14 分支的默认构造由 `explicit stack(_Sequence&& = _Sequence())` 提供，
 //     本头拆为 `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），

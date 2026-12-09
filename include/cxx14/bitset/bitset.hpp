@@ -1,8 +1,8 @@
 // ===========================================================================
 // cxx14/bitset/bitset.hpp —— <bitset> 的 C++98 改造版
 //
-// 源：GCC 6.4 libstdc++ `bitset`（1594 行，按 __cplusplus == 201402L 取 C++14
-// 分支），逐段拷贝改造，保留 _Base_bitset/_WordT/_Sanitize/_Sanitize_val/
+// 源：GCC 6.4 libstdc++ `bitset`（1594 行，C++14 参考实现），
+// 逐段拷贝改造，保留 _Base_bitset/_WordT/_Sanitize/_Sanitize_val/
 // reference 代理/位运算/移位/比较/to_ulong/to_ullong/to_string 的结构、命名、
 // 注释与语句顺序。
 //

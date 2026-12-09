@@ -31,9 +31,8 @@
 // cxx14/detail/container/tree.hpp —— 红黑树底层（关联容器前置）
 //
 // 来源：GCC 6.4 libstdc++ bits/stl_tree.h（third_party 只读参考）。
-// **口径：按 __cplusplus == 201402L 求值每个 #if/#elif，落地 C++14 编译器
-// 实际选中的分支**（C++11 主分支 / C++14 子分支保留，C++98-only 回退与
-// C++17+ 跳过），再用本库 cxx14 设施落地为纯 C++98：
+// **口径：按 C++14 语义落地参考实现选中的实现**（C++11 主分支 / C++14 子分支
+// 的公开面保留，C++98-only 回退与 C++17+ 跳过），再用本库 cxx14 设施落地为纯 C++98：
 //   - namespace std → cxx14::detail::container；保留 _Rb_tree/_Rb_tree_node/
 //     _Rb_tree_node_base/_Rb_tree_impl/_Rb_tree_iterator 等类名、成员名、
 //     注释与算法（insert_and_rebalance / rebalance_for_erase 原文照搬）。
@@ -56,7 +55,7 @@
 //     透明重载用 __assoc_is_transparent + enable_if 收窄（B 类边界）；
 //   - C++17 node handle/take/merge 与 C++20 接口不实现。
 //
-// 逐条分支矩阵（33 处 __cplusplus 的求值/处置/落地行号）：
+// 逐条分支矩阵（33 处标准版本条件的处置/落地行号）：
 //   docs/cxx14差分-02-STL.md
 // ===========================================================================
 
@@ -1708,7 +1707,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
 
       // ===== C++11 主分支（源 L840-870）：分配器扩展构造与 tag 移动构造 =====
-      // C++14 分支在 __cplusplus >= 201103L 时提供下列构造；C++98 落地：
+      // C++14 参考实现提供下列 C++11 新增构造；C++98 落地：
       //   - “移动分配器” `_Node_allocator&&` → `cxx14::tag<_Node_allocator>`
       //     （无状态分配器契约下移动即拷贝）；
       //   - “移动树” `_Rb_tree&&` → `const cxx14::tag<_Rb_tree>&`：O(1) 接管

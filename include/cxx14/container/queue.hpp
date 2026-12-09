@@ -49,7 +49,7 @@
 // 失败（负向用例固化）。
 //
 // C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_queue.h 的
-// queue 段逐 #if 求值 __cplusplus == 201402L，确认本头即 C++14 选中分支的
+// queue 段逐 #if 求值，确认本头即 C++14 语义的
 // C++98 落地（映射逐条见 docs/cxx14差分-02-STL.md）：
 //   - C++14 分支默认构造由 `explicit queue(_Sequence&& = _Sequence())` 提供，
 //     本头拆为 `queue()` + `explicit queue(const _Sequence&)`（拷贝降级），并

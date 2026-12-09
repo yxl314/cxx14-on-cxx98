@@ -31,8 +31,8 @@
 // ===========================================================================
 // cxx14/utility/index_sequence.hpp —— integer_sequence / index_sequence
 //
-// 来源（third_party/gcc-6.4/include/c++/6/utility，按 __cplusplus == 201402L
-// 取 C++14 分支）：保留 GCC 的公开面
+// 来源（third_party/gcc-6.4/include/c++/6/utility，按 C++14 语义落地）：
+// 保留 GCC 的公开面
 //   integer_sequence / _Make_integer_sequence / make_integer_sequence /
 //   index_sequence / make_index_sequence / index_sequence_for
 // 的结构与命名。

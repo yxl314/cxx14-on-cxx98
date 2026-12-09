@@ -58,7 +58,7 @@
 //   - constexpr/noexcept/=delete/using 别名/auto/decltype/range-for 全部改写；
 //     initializer_list 构造/assign/insert 不实现（C++98 无该类型）；
 //     C++17 起废弃接口不实现。
-//   - C++14 口径（__cplusplus == 201402L 选中的 C++11 分支）逐条落地：
+//   - C++14 口径（GCC 6.4 参考实现的 C++11 新增接口）逐条落地：
 //     const_iterator 形参的 insert/erase/emplace、resize(n)、shrink_to_fit、
 //     cbegin/cend/crbegin/crend、分配器扩展 tag 移动构造、hash<vector<bool>>
 //     （DR 1182，见文件尾）；分支矩阵见
@@ -766,7 +766,7 @@ __vector_shrink_to_fit(_Vector &__v)
       explicit
       vector(const allocator_type& __a) throw()
       : _Base(__a) { }
-      // ---- cxx14 适配：C++14 新增的接口（GCC 原在 __cplusplus>=201103L 块）----
+      // ---- cxx14 适配：C++14 新增的接口（GCC 原文属 C++11 新增块）----
 
       /** @brief 构造 n 个值初始化的元素（GCC 6.4 C++11 接口的 C++98 改造）。 */
       explicit

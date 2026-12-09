@@ -31,7 +31,7 @@
 // cxx14/utility/utility.hpp —— utility 模块聚合头
 //
 // 来源（third_party/gcc-6.4/include/c++/6/utility + bits/stl_pair.h，按
-// __cplusplus == 201402L 取 C++14 分支）：
+// C++14 语义落地）：
 //   - pair / make_pair / 比较：已在 detail/container/pair.hpp 实现（容器支撑层），
 //     本模块把 pair 提升为公开 <utility> 面（GCC <utility> 引入 bits/stl_pair.h）；
 //     不新建第二个 pair 模板，避免与容器/智能指针的既有 cxx14::pair 冲突。

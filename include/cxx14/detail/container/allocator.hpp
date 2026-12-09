@@ -169,8 +169,8 @@ namespace __gnu_cxx
         struct rebind
         { typedef new_allocator<_Tp1> other; };
 
-      // cxx14 适配：GCC 原文该 typedef 位于 `#if __cplusplus >= 201103L`
-      // 分支（std::true_type）；本库按 C++14 公开面语义在 C++98 下同样提供。
+      // cxx14 适配：GCC 原文该 typedef 属 C++11 新增接口（std::true_type）；
+      // 本库按 C++14 公开面语义在 C++98 下同样提供。
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 2103. propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
@@ -338,7 +338,7 @@ template<typename _Tp>
         struct rebind
         { typedef allocator<_Tp1> other; };
 
-      // cxx14 适配：GCC 原文位于 `#if __cplusplus >= 201103L` 分支；C++98 下
+      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下
       // 按 C++14 公开面语义同样提供（BUG-MEMORY-005）。
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 2103. std::allocator propagate_on_container_move_assignment
@@ -374,7 +374,7 @@ template<typename _Tp>
         struct rebind
         { typedef allocator<_Tp1> other; };
 
-      // cxx14 适配：GCC 原文位于 `#if __cplusplus >= 201103L` 分支；C++98 下
+      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下
       // 按 C++14 公开面语义同样提供（BUG-MEMORY-005；allocator<void> 走通用
       // traits 主模板，成员缺失会让 pocma 回退成 false_type）。
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
