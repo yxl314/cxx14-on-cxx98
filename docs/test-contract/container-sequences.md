@@ -255,7 +255,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module container --gate
 - **最终门禁 PASS**：`container 100.0% 3822/3822 100.0% 1560/1560`，无未覆盖项。
 - line 分母 3851→3822 是因 D 类按行登记（29 行）连带从行分母剔除；**例外前
   原始 line 覆盖为 3851/3851 = 100%**，无任何未覆盖行。
-- **v7.7.0 计数冻结**：本半区明细文件 `container.coverage-exceptions` 实测 **103 条**；gate 使用合并的 `container.coverage-exceptions`（**123 条**，属 17 个例外文件 / 373 条 gate 口径）。下文 88 条为 v1.4 历史登记口径，保留可追溯。
+- **v7.7.0 计数冻结**：本半区明细文件 `container.coverage-exceptions` 实测 **103 条**；gate 使用合并的 `container.coverage-exceptions`（**123 条**，属 17 个例外文件 / 376 条 gate 口径）。下文 88 条为 v1.4 历史登记口径，保留可追溯。
 - 例外构成 **88 条**：A/B/C 类 59 条（cleanup landing-pad 分支 38 + 行号归属伪影
   12 + 死代码/数学不可达/防御性 abort 9）+ **D 类 29 条**（gcov 臂号口径残余，
   对应并集残余 31 臂）。

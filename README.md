@@ -49,7 +49,7 @@ cxx14-on-cxx98/
 ├── third_party/                   vendored：googletest 1.8.1、GCC 6.4 基线/参考/测试集
 ├── tools/                         门禁/探针/矩阵脚本（Python，无编译依赖）
 ├── config/                        cxx_tools 配置（ci / audit / standardize）
-├── example/taskforge/             完整业务示例（同源对照演示：C++14 `std` 版 vs C++98 `cxx14` 版）
+├── example/taskforge/             完整业务示例（同源对照演示：C++14 `std` 基线版 vs 纯 C++98 `cxx14` 库版，消费方标准可自选）
 │   └── demo/ src/ include/ tests/ docs/   示例工程自身分层
 ├── docs/                          API 差分/模拟分析、兼容说明、测试规范、契约文档
 │   ├── VERSIONING.md              版本策略 / tag 纪律 / 兼容承诺边界
@@ -154,9 +154,11 @@ cmake ../src && make -j2 && ctest
 | win11 | MSVC 19.51（x64/x86） | Debug/O1/O2/O3 × x64/Win32（8 配置通道；MSVC 无 `/O3`，O3 映射 `/O2`） | **334/334 PASS**（`warning C` = 0；`gcc_tests`/`negative_tests`/`std_deps_guard` 等按平台明确 SKIP 占位、可审计） | `（已归档）` §6 |
 | macOS | AppleClang 17.0 | O2 × 64 | **全量 ctest 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `（已归档）` §6、`（已归档）` 同源门禁报告 |
 
-> 验收口径：`ctest` 全量 = **319 单元 TU** + 11 集成 + 45 infra = **375**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
+> 验收口径：`ctest` 全量 = 319 单元 TU + 11 集成 + 45 infra = **375**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
+> 默认构建（public + integration）= **330**；加 `-DCXX14_BUILD_EXAMPLES=ON` 再 +5 示例测试（默认 335 / infra ON 380）。
 > 「0 warning」指项目自身构建（含测试目标）在 gcc/clang/MSVC 下无告警。
 > `INFRA-N/A` 只表示该机当次不可达/不可执行，**不计 PASS 也不计 FAIL**，恢复后按实测补跑。
+> 上表为 v8.3.0 六机历史实测记录（当时注册数口径），现行计数以本段验收口径为准。
 
 ### 已知边界（B 类摘要）
 
