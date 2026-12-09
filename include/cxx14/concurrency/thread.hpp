@@ -1,6 +1,14 @@
 #ifndef CXX14_CONCURRENCY_THREAD_HPP
 #define CXX14_CONCURRENCY_THREAD_HPP 1
 
+// FIX-L6（task-163）：平台层宏必须在 system_header 判定前就位。
+// 本头可能作为**首个 include** 被单头自足编译；若 CXX14_COMPILER_* 尚未由
+// detail/platform/compiler/compiler.hpp 定义，下面的 system_header 判定不
+// 生效，clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro
+// （-Werror 下 FAIL）。词汇兼容宏头无 include guard、只做 #ifndef 补齐，
+// 提前包含不改变既有包含集合与语义（layer_guard 无影响）。
+#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
+
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
 /* P3：编译器族判断走 detect.hpp 的归一化宏（业务头不再出现原始编译器宏）。 */
@@ -115,9 +123,6 @@
 #include <cxx14/variadic/variadic.hpp>
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
-
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
 
 // GCC 6.4 原文的 noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
