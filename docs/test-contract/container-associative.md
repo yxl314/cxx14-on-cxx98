@@ -131,12 +131,12 @@
 
 **两套数字**：
 - **剔除前**：line 1544/1552 = 99.48%，branch 374/419 = 89.26%；
-- **剔除后**（`container-associative.coverage-exceptions`，29 行登记）：line **1523/1523 = 100%**，branch **325/325 = 100%**；
+- **剔除后**（`container.coverage-exceptions`，29 行登记）：line **1523/1523 = 100%**，branch **325/325 = 100%**；
 - **缺陷修复后**（task-108，删除 12 行缺陷例外；test 主干重跑复核）：line **1535/1535 = 100%**，branch **345/345 = 100%**（剩余 17 行 cleanup/伪影例外不变）。
 - 模块级（全 container，含未交付的序列半区）：剔除本半区例外后 line 2356/2745 = 85.8% / branch 506/690 = 73.3% —— 未达 100% 的部分全部在 `vector/deque/list/forward_list/array/container.hpp`（task-93 域）。
 
 **不可达条数分布**：缺陷致死（防御）0 条（BUG-TESTREWRITE-CONTAINER-001 修复后已删除）/ cleanup landing-pad 12 条 / 多实例 gcov 分支编号合并伪影 5 条 / 异常边 0 条（工具 `--filter exception` 自动剔除，不计分母）。
-登记文件：[`container-associative.coverage-exceptions`](container-associative.coverage-exceptions)（逐行写原因；原 12 行缺陷致死条目已随修复删除）。
+登记文件：[`container.coverage-exceptions`](container.coverage-exceptions)（逐行写原因；原 12 行缺陷致死条目已随修复删除）。
 
 命令与结果摘要：
 
@@ -145,7 +145,7 @@ cmake -S . -B build -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF -D
 cmake --build build -j2
 ctest --test-dir build -R "unit_container"          # 修复后 17/17 PASS（原唯一红=缺陷锁定用例已转绿）
 python3 tools/coverage_report.py --build-dir build --module container --backend lcov \
-  --exceptions docs/test-contract/container-associative.coverage-exceptions --verbose
+  --exceptions docs/test-contract/container.coverage-exceptions --verbose
 # 本半区子集：剔除前 line 99.48%/branch 89.26% → 剔除后 line 100%/branch 100%
 ```
 

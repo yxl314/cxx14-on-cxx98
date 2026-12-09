@@ -1,7 +1,7 @@
 // ===========================================================================
 // cxx14/detail/platform/support/ext_shim_end.hpp —— 与 <cxx14/detail/platform/support/ext_shim.hpp> 成对使用：恢复宏状态
 //
-// ext_shim.hpp 会 push + 临时定义/改写一批宏（nullptr、final、_GLIBCXX_*、
+// ext_shim.hpp 会 push + 临时定义/改写一批宏（final、_GLIBCXX_*、
 // __glibcxx_assert 等），本头把它们 pop 回 include 之前的定义（未定义则恢复
 // 为未定义）。push/pop 对 GNU/Clang/MSVC 三族编译器成对生效（MSVC 的 14 + 1
 // 个宏恢复见 FD-CXX14-02）。公开头文件在“拥有” shim 时于末尾 include 本头，因此
@@ -39,9 +39,8 @@ CXX14_DETAIL_DIAG_IGNORE_VARIADIC
 # pragma pop_macro("CXX14_SYNCHRONIZATION_HAPPENS_BEFORE")
 # pragma pop_macro("CXX14_THROW_OR_ABORT")
 # pragma pop_macro("CXX14_END_NAMESPACE_VERSION")
-# pragma pop_macro("CXX14_BEGIN_NAMESPACE_VERSION")
 # pragma pop_macro("final")
-# pragma pop_macro("nullptr")
+# pragma pop_macro("CXX14_BEGIN_NAMESPACE_VERSION")
 CXX14_DETAIL_DIAG_POP
 #endif
 #endif // CXX14_EXT_SHIM_ACTIVE

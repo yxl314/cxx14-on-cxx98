@@ -389,7 +389,7 @@ endif()
 if(CXX14_BUILD_EXAMPLES)
   # 示例聚合层（example/CMakeLists.txt）：每个示例一个子目录。示例以
   # add_subdirectory 方式消费 cxx14_smart_ptr 目标（见各示例 CMakeLists 的
-  # 双模式守卫），测试标签 cxx14_examples，与主测试集分离。
+  # 两种构建模式守卫），测试标签 cxx14_examples，与主测试集分离。
   add_subdirectory(example)
 endif()
 

@@ -532,7 +532,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
   // Counted ptr with no deleter or allocator support
   template<typename _Ptr, _Lock_policy _Lp>
-    class _Sp_counted_ptr final : public _Sp_counted_base<_Lp>
+    class _Sp_counted_ptr : public _Sp_counted_base<_Lp>
     {
     public:
       explicit
@@ -549,7 +549,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       virtual void*
       _M_get_deleter(const std::type_info&) 
-      { return nullptr; }
+      { return 0; }
 
       _Sp_counted_ptr(const _Sp_counted_ptr&);
       _Sp_counted_ptr& operator=(const _Sp_counted_ptr&);
@@ -600,7 +600,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
   // Support for custom deleter and/or allocator
   template<typename _Ptr, typename _Deleter, typename _Alloc, _Lock_policy _Lp>
-    class _Sp_counted_deleter final : public _Sp_counted_base<_Lp>
+    class _Sp_counted_deleter : public _Sp_counted_base<_Lp>
     {
       class _Impl : _Sp_ebo_helper<0, _Deleter>, _Sp_ebo_helper<1, _Alloc>
       {
@@ -651,12 +651,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	// 2400. shared_ptr's get_deleter() should use addressof()
         return __ti == typeid(_Deleter)
 	  ? ::cxx14::addressof(_M_impl._M_del())
-	  : nullptr;
+	  : 0;
 #else
         // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
         // 显式标注形参未用，避免 -Wunused-parameter（CXX14_COMPILER_HAS_RTTI=0 构建）。
         (void)__ti;
-        return nullptr;
+        return 0;
 #endif
       }
 
@@ -669,7 +669,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
   struct _Sp_make_shared_tag { };
 
   template<typename _Tp, typename _Alloc, _Lock_policy _Lp>
-    class _Sp_counted_ptr_inplace final : public _Sp_counted_base<_Lp>
+    class _Sp_counted_ptr_inplace : public _Sp_counted_base<_Lp>
     {
       class _Impl : _Sp_ebo_helper<0, _Alloc>
       {
@@ -768,7 +768,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 #else
 	(void)__ti; // -fno-rtti：不比较 type_info
 #endif
-	return nullptr;
+	return 0;
       }
 
     private:
@@ -926,7 +926,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  unique_ptr<_Tp, _Del>& __r = __rt.get();
 	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
 	  // 2415. Inconsistency between unique_ptr and shared_ptr
-	  if (__r.get() == nullptr)
+	  if (__r.get() == 0)
 	    return;
 
 	  typedef typename unique_ptr<_Tp, _Del>::pointer _Ptr;
@@ -951,7 +951,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       ~__shared_count() 
       {
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_release();
       }
 
@@ -993,7 +993,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       void*
       _M_get_deleter(const std::type_info& __ti) const 
-      { return _M_pi ? _M_pi->_M_get_deleter(__ti) : nullptr; }
+      { return _M_pi ? _M_pi->_M_get_deleter(__ti) : 0; }
 
       bool
       _M_less(const __shared_count& __rhs) const 
@@ -1060,30 +1060,30 @@ CXX14_BEGIN_NAMESPACE_VERSION
     class __weak_count
     {
     public:
-      __weak_count() : _M_pi(nullptr)
+      __weak_count() : _M_pi(0)
       { }
 
       __weak_count(const __shared_count<_Lp>& __r) 
       : _M_pi(__r._M_pi)
       {
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_add_ref();
       }
 
       __weak_count(const __weak_count& __r) 
       : _M_pi(__r._M_pi)
       {
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_add_ref();
       }
 
       __weak_count(const cxx14::tag<__weak_count>& __r)
       : _M_pi(__r.get()._M_pi)
-      { __r.get()._M_pi = nullptr; }
+      { __r.get()._M_pi = 0; }
 
       ~__weak_count() 
       {
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
       }
 
@@ -1091,9 +1091,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
       operator=(const __shared_count<_Lp>& __r) 
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
-	if (__tmp != nullptr)
+	if (__tmp != 0)
 	  __tmp->_M_weak_add_ref();
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
 	_M_pi = __tmp;
 	return *this;
@@ -1103,9 +1103,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
       operator=(const __weak_count& __r) 
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
-	if (__tmp != nullptr)
+	if (__tmp != 0)
 	  __tmp->_M_weak_add_ref();
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
 	_M_pi = __tmp;
 	return *this;
@@ -1114,10 +1114,10 @@ CXX14_BEGIN_NAMESPACE_VERSION
       __weak_count&
       operator=(const cxx14::tag<__weak_count>& __r)
       {
-	if (_M_pi != nullptr)
+	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
 	_M_pi = __r.get()._M_pi;
-        __r.get()._M_pi = nullptr;
+        __r.get()._M_pi = 0;
 	return *this;
       }
 
@@ -1131,7 +1131,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       long
       _M_get_use_count() const 
-      { return _M_pi != nullptr ? _M_pi->_M_get_use_count() : 0; }
+      { return _M_pi != 0 ? _M_pi->_M_get_use_count() : 0; }
 
       bool
       _M_less(const __weak_count& __rhs) const 
@@ -1158,7 +1158,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     __shared_count<_Lp>::__shared_count(const __weak_count<_Lp>& __r)
     : _M_pi(__r._M_pi)
     {
-      if (_M_pi != nullptr)
+      if (_M_pi != 0)
 	_M_pi->_M_add_ref_lock();
       else
 	__throw_bad_weak_ptr();
@@ -1171,9 +1171,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
     __shared_count(const __weak_count<_Lp>& __r, std::nothrow_t)
     : _M_pi(__r._M_pi)
     {
-      if (_M_pi != nullptr)
+      if (_M_pi != 0)
 	if (!_M_pi->_M_add_ref_lock_nothrow())
-	  _M_pi = nullptr;
+	  _M_pi = 0;
     }
 
   // Support for enable_shared_from_this.
@@ -1679,7 +1679,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       __shared_ptr(const __weak_ptr<_Tp, _Lp>& __r, std::nothrow_t)
       : _M_refcount(__r._M_refcount, std::nothrow)
       {
-	_M_ptr = _M_refcount._M_get_use_count() ? __r._M_ptr : nullptr;
+	_M_ptr = _M_refcount._M_get_use_count() ? __r._M_ptr : 0;
       }
 
       friend class __weak_ptr<_Tp, _Lp>;
@@ -1722,12 +1722,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator==(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::eq_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator==(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::eq_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
@@ -1738,12 +1738,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator!=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::ne_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator!=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::ne_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
@@ -1754,12 +1754,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::lt_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::lt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::lt_null_rev(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::lt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
@@ -1770,12 +1770,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::le_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::le_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator<=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::le_null_rev(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::le_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
@@ -1786,12 +1786,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::gt_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::gt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::gt_null_rev(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::gt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
@@ -1802,12 +1802,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
-    { return detail::smart_ptr_compare::ge_null(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::ge_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
     operator>=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
-    { return detail::smart_ptr_compare::ge_null_rev(__a.get(), nullptr); }
+    { return detail::smart_ptr_compare::ge_null_rev(__a.get(), 0); }
 
   template<typename _Sp>
     struct _Sp_less : public binary_function<_Sp, _Sp, bool>
@@ -1876,7 +1876,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       typedef typename remove_extent<_Tp>::type element_type;
 
       __weak_ptr() 
-      : _M_ptr(nullptr), _M_refcount()
+      : _M_ptr(0), _M_refcount()
       { }
 
       // GCC: __weak_ptr(const __weak_ptr&) = default;
@@ -1909,12 +1909,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       __weak_ptr(const cxx14::tag<__weak_ptr>& __r)
       : _M_ptr(__r.get()._M_ptr), _M_refcount(cxx14::move(__r.get()._M_refcount))
-      { __r.get()._M_ptr = nullptr; }
+      { __r.get()._M_ptr = 0; }
 
       template<typename _Tp1>
 	__weak_ptr(const cxx14::tag<__weak_ptr<_Tp1, _Lp> >& __r)
       : _M_ptr(__r.get().lock().get()), _M_refcount(cxx14::move(__r.get()._M_refcount))
-        { __r.get()._M_ptr = nullptr; }
+        { __r.get()._M_ptr = 0; }
 
       // GCC: __weak_ptr& operator=(const __weak_ptr&) = default;
       // C++98：隐式拷贝赋值即可（成员逐个拷贝/赋值语义相同）。
@@ -1942,7 +1942,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       {
 	_M_ptr = __r.get()._M_ptr;
 	_M_refcount = cxx14::move(__r.get()._M_refcount);
-	__r.get()._M_ptr = nullptr;
+	__r.get()._M_ptr = 0;
 	return *this;
       }
 
@@ -1952,7 +1952,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	{
 	  _M_ptr = __r.get().lock().get();
 	  _M_refcount = cxx14::move(__r.get()._M_refcount);
-	  __r.get()._M_ptr = nullptr;
+	  __r.get()._M_ptr = 0;
 	  return *this;
 	}
 
@@ -2088,7 +2088,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 				     _Lp1>* __pe,
 				     const _Tp2* __px) 
     {
-      if (__pe != nullptr)
+      if (__pe != 0)
 	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
     }
 

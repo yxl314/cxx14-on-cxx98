@@ -533,12 +533,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp>
     inline bool
     operator<(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(__a.get(), nullptr); }
+    { return std::less<_Tp*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
     operator<(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return std::less<_Tp*>()(nullptr, __a.get()); }
+    { return std::less<_Tp*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -549,12 +549,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp>
     inline bool
     operator<=(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return !(nullptr < __a); }
+    { return !(0 < __a); }
 
   template<typename _Tp>
     inline bool
     operator<=(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return !(__a < nullptr); }
+    { return !(__a < 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -565,12 +565,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp>
     inline bool
     operator>(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(nullptr, __a.get()); }
+    { return std::less<_Tp*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
     operator>(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return std::less<_Tp*>()(__a.get(), nullptr); }
+    { return std::less<_Tp*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -581,12 +581,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp>
     inline bool
     operator>=(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return !(__a < nullptr); }
+    { return !(__a < 0); }
 
   template<typename _Tp>
     inline bool
     operator>=(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return !(nullptr < __a); }
+    { return !(0 < __a); }
 
   template<typename _Tp>
     struct less<shared_ptr<_Tp> > : public _Sp_less<shared_ptr<_Tp> >
@@ -763,7 +763,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 				     const enable_shared_from_this<_Tp1>*
 				     __pe, const _Tp2* __px) 
     {
-      if (__pe != nullptr)
+      if (__pe != 0)
 	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
     }
 

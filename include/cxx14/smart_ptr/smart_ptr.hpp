@@ -7,8 +7,8 @@
 #include <cxx14/smart_ptr/detail/cxx98_vocab_begin_include.hpp>
 
 // F8 防护：detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。
-// 若用户直接把 ext_shim.hpp 当独立头包含，宏 nullptr→0 / final 会处于激活状态，
-// 后续公开头会以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
+// 若用户直接把 ext_shim.hpp 当独立头包含，shim 宏窗口不会恢复，
+// 后续公开头可能以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
 #if defined(CXX14_EXT_SHIM_ACTIVE)
 # error "cxx14: 检测到 <cxx14/detail/platform/support/ext_shim.hpp> 未与 <cxx14/detail/platform/support/ext_shim_end.hpp> 成对使用；请只包含公开头或伞头 <cxx14/cxx14.hpp>（detail/ 为内部实现，不承诺兼容）。"
 #endif

@@ -26,7 +26,7 @@
 //   static_assert(cond, "msg")        -> 文件私有宏 CXX14_UNIQUE_PTR_STATIC_ASSERT
 //                                        （不定义 static_assert 宏；消息字符串作为
 //                                         宏实参保留 GCC 原文，文件末 #undef）
-//   nullptr / nullptr_t               -> cxx14 作用域内的对象 / 类型替身（无宏）
+//   nullptr / nullptr_t               -> 空指针常量 0 / _Sp_nullptr_t* 类型替身（无宏）
 //   __glibcxx_assert / CXX14_DEBUG_PEDASSERT -> 沿用 libstdc++ 的定义
 //   make_unique 变参模板              -> 0~8 元固定重载 + variadic::construct
 //   引用形删除器 unique_ptr<T, D&>    -> _Ref_tuple 存储 + add_lvalue_reference /
@@ -52,14 +52,15 @@
 //   2) 删除器在移动构造/赋值中按拷贝处理（C++98 无删除器移动语义）。
 //   3) 安全布尔允许 bool b = u;（GCC 的 explicit operator bool 不允许），
 //      但禁止隐式转成算术类型；if / ! / && / || 用法不变。
-//   4) C++98 无 nullptr 关键字：用 cxx14::nullptr 对象（可转任意指针），
-//      nullptr_t 在 C++98 侧取 void*。u == 0 / u != 0 / u = 0 可用；
+//   4) C++98 无 nullptr 关键字：库内对应位置使用空指针常量 0，外部等价写法可
+//      用 cxx14::null_ptr 替身对象（可转任意指针）；nullptr_t 取
+//      _Sp_nullptr_t*（专用标记类型）。u == 0 / u != 0 / u = 0 可用；
 //      代价是 u = 任意 T* 也能编译（GCC 会拒绝），属文档化差异。
 //   5) 数组形态的模板裸指针构造额外接受整型空指针常量（0/NULL）：C++98 无法
 //      从类型上区分字面量 0 与其他整数，故 int/long 实参都按空指针处理
 //      （GCC 测试集 unique_ptr/cons/ptr_deleter 的要求）。
-//   6) 本头同时支持 -std=c++98 与 -std=c++11 编译：C++11 下不定义任何宏或
-//      对象，nullptr/nullptr_t 走关键字与 std::nullptr_t。
+//   6) 本头为纯 C++98 单一口径：C++14 编译器可编译（语义仍 C++98），
+//      nullptr 关键字会隐式转换成 _Sp_nullptr_t* 空指针，不改变接口类型。
 //
 // 原始版权与许可声明（GCC 原文，逐字保留）：
 // unique_ptr implementation -*- C++ -*-
@@ -95,8 +96,8 @@
 #define CXX14_UNIQUE_PTR_H 1
 
 // F8 防护：detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。
-// 若用户直接把 ext_shim.hpp 当独立头包含，宏 nullptr→0 / final 会处于激活状态，
-// 后续公开头会以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
+// 若用户直接把 ext_shim.hpp 当独立头包含，shim 宏窗口不会恢复，
+// 后续公开头可能以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
 #if defined(CXX14_EXT_SHIM_ACTIVE)
 # error "cxx14: 检测到 <cxx14/detail/platform/support/ext_shim.hpp> 未与 <cxx14/detail/platform/support/ext_shim_end.hpp> 成对使用；请只包含公开头或伞头 <cxx14/cxx14.hpp>（detail/ 为内部实现，不承诺兼容）。"
 #endif
@@ -140,37 +141,23 @@
 //      common_type 由类型萃取模块统一提供；hash 的唯一实体在容器支撑层
 //      <cxx14/detail/container/functional_hash.hpp>（含 hash<_Tp*>）。
 //      GCC 原文对应行的前缀改为 cxx14::，其余字符不变。
-//   2) nullptr / nullptr_t：C++98 里用“类型 + 对象”替身，不用宏：
-//        - nullptr_t：C++11 用 std::nullptr_t（using 声明，合法）；
-//                     C++98 用 _Sp_nullptr_t*（与 detail/ext_shim.hpp 同型，
-//                     便于两个头任意顺序共存）。
-//        - nullptr  ：C++11 起由关键字接管，不定义；C++98 用 cxx14 作用域内的
-//                     常量对象 cxx14::nullptr（不是宏），定义在
-//                     detail/nullptr_obj.hpp，可隐式转换到任意指针类型，从而
-//                     GCC 原文的
-//                         if (__ptr != nullptr)
-//                         std::less<pointer>()(__x.get(), nullptr)
-//                     等行可以逐字保留。
-//      C++98 的 unique_ptr(nullptr_t) 即 unique_ptr(void*)；主模板不提供该
-//      构造函数（否则 unique_ptr<Base>(new Derived) 在 void* 与 Base* 间二义），
-//      数组形态保留（其裸指针构造是模板，不受影响）。
+//   2) nullptr / nullptr_t：纯 C++98 口径下的类型/对象替身，不用宏：
+//        - nullptr_t：_Sp_nullptr_t*（与 detail/ext_shim.hpp 同型，便于两个头
+//                     任意顺序共存）；C++14 编译时 nullptr 关键字会隐式转换
+//                     成该类型的空指针，不改变类型身份。
+//        - 库内 GCC 原文的 nullptr token 已改写为空指针常量 0；需要“空指针
+//          对象”写法时用 cxx14::null_ptr（_Nullptr_obj，定义在
+//          detail/nullptr_obj.hpp，可隐式转换到任意指针类型）。
+//      unique_ptr(nullptr_t) 即 unique_ptr(空指针常量) 的 C++98 形态；
+//      主模板不提供该构造函数（否则 unique_ptr<Base>(new Derived) 在空指针与
+//      Base* 间二义），数组形态保留（其裸指针构造是模板，不受影响）。
 // ---------------------------------------------------------------------------
 namespace cxx14
 {
-#if CXX14_LANG_VERSION >= 201103L
-  // 老 clang(3.4)+libstdc++(4.4) 的 C++11 模式不提供 std::nullptr_t；
-  // decltype(nullptr) 即 std::nullptr_t（C++11 起可用），且不依赖宿主库定义。
-  typedef decltype(nullptr) nullptr_t;
-#else
   // 与 ext_shim.hpp 保持**完全相同**的类型别名：允许 unique_ptr.hpp 与
   // shared_ptr 系列头以任意顺序出现在同一 TU（同型 typedef/前向声明可重复）。
   struct _Sp_nullptr_t;
   typedef _Sp_nullptr_t* nullptr_t;
-
-  // _Nullptr_obj 与 cxx14::nullptr 对象在 detail/nullptr_obj.hpp 中定义
-  //（该头带 #pragma GCC system_header，用于规避 GCC 9.1 在 C++98 模式下对
-  //  标识符 nullptr 的 -Wc++11-compat 告警，见该头文件头注释）。
-#endif // CXX14_LANG_VERSION >= 201103L
 } // namespace cxx14
 
 // GCC 原文 9 处 static_assert 的条件行改为本文件私有宏（不定义 static_assert
@@ -261,17 +248,11 @@ template<>
   struct _Is_null_pointer_const<long> : true_type
   { };
 
-// C++98 的 cxx14::nullptr 对象（_Nullptr_obj）也按空指针常量处理；
-// C++11 下 nullptr 关键字是 std::nullptr_t，交给关键字与类型本身。
-#if __cplusplus >= 201103L
-template<>
-  struct _Is_null_pointer_const<nullptr_t> : true_type
-  { };
-#else
+// cxx14::null_ptr 替身对象（_Nullptr_obj）也按空指针常量处理；C++14 编译时
+// 的 nullptr 关键字由“到 _Sp_nullptr_t* 的空指针转换”覆盖，不额外特化。
 template<>
   struct _Is_null_pointer_const<_Nullptr_obj> : true_type
   { };
-#endif
 
 // C++98 没有引用折叠：删除器类型为 D& 时 std::tuple 无法存放引用成员，
 // 用一个显式的引用存储替身替代（只在本文件内部使用）。
@@ -918,7 +899,7 @@ using std::size_t;
       /// Creates a unique_ptr that owns nothing.
       // C++98 侧 nullptr_t 是 void*，若保留 unique_ptr(void*) 构造，任意 T*
       // 都会经 void* 转换被误当成空指针（绕过数组裸指针构造的 SFINAE），故不提供；
-      // 空指针构造统一走模板构造（0/NULL/cxx14::nullptr 由 _Is_null_pointer_const 放行）。
+      // 空指针构造统一走模板构造（0/NULL/cxx14::null_ptr 由 _Is_null_pointer_const 放行）。
 
       template<typename _Up, typename _Ep>
 	unique_ptr(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u,
@@ -1045,7 +1026,7 @@ using std::size_t;
       reset(_Up __p, typename _Reset_enable<_Up>::type* = 0)
       { _Ops::reset(_M_t, pointer(__p)); }
 
-      void reset(nullptr_t = nullptr)
+      void reset(nullptr_t = 0)
       {
         reset(pointer());
       }
@@ -1085,12 +1066,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator==(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator==(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
@@ -1102,12 +1083,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator!=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator!=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
@@ -1119,12 +1100,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator<(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::lt_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::lt_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::lt_null_ptr_rev(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::lt_null_ptr_rev(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
@@ -1136,12 +1117,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator<=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::le_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::le_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator<=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::le_null_ptr_rev(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::le_null_ptr_rev(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
@@ -1153,12 +1134,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator>(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::gt_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::gt_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::gt_null_ptr_rev(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::gt_null_ptr_rev(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp,
 	   typename _Up, typename _Ep>
@@ -1170,12 +1151,12 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline bool
     operator>=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
-    { return detail::smart_ptr_compare::ge_null_ptr(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::ge_null_ptr(__x.get(), null_ptr); }
 
   template<typename _Tp, typename _Dp>
     inline bool
     operator>=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
-    { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), nullptr); }
+    { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), null_ptr); }
 
   /// std::hash specialization for unique_ptr.
   // v8.1（T5 门禁收口）：特化留在本头（公共头自足，S11 单头编译通过）；

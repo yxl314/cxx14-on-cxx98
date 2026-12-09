@@ -282,5 +282,5 @@ include/taskforge/
 src/                         实现
 demo/                        电商风控业务示例入口（risk_pipeline.cpp）
 tests/                       综合/压力测试
-CMakeLists.txt               双模式构建描述（独立 project() / 顶层 add_subdirectory）
+CMakeLists.txt               两种构建模式描述（独立 project() / 顶层 add_subdirectory）
 ```
