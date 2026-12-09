@@ -11,6 +11,7 @@
 |---|---|---|---|---|
 | [cpp-sort](https://github.com/Morwenn/cpp-sort) | **1.17.3** | `54a0587bb87d5345a94b207479ee8e5e026d9966` | **C++14** | v2.x 起要求 C++17；1.17.x 是最后 C++14 线 |
 | [moodycamel::ConcurrentQueue](https://github.com/cameron314/concurrentqueue) | **v1.0.5** | `9afb99746f0f5fc94ac8aef737053ae0481ba8d1` | **C++11** | 单头 MPMC 无锁队列，工业界广泛使用 |
+| [range-v3](https://github.com/ericniebler/range-v3) | **0.12.0** | `a81477931` | **C++14** | ranges 提案参考实现（C++20 `<ranges>` 前身），header-only |
 
 - **基线副本（只读参考）**：主工作树 `example/cpp-sort/`、`example/concurrentqueue/`
   （已 checkout 到上表 tag/commit，gitignore 不入库）。
@@ -19,6 +20,14 @@
 - **本库（cxx14）路径**：`<repo 根>/include`（主工作树，pin 到提交 `c7982dc` 起）。
 
 ## 2. 替换原则（重要）
+
+**统一口径（用户确认，所有 example 移植项目一致）**：
+- 只替换「**功能模块**」（type_traits、tuple/pair、functional、memory/smart_ptr、
+  algorithm、container、chrono、atomic 等本库提供的设施）为本库 `cxx14::`；
+- **移动语义（`std::move`/`std::forward`）与可变参数模板保持宿主 std**，不替换为
+  本库的 tag 移动/宏可变参数模拟；
+- 容器/`std::string`/`iostream`/迭代器 tag/`initializer_list` 等按各项目报告登记的
+  边界保留宿主（类型身份/语言特性限制）。
 
 消费方**继续用 `-std=c++14` 编译**；我们只替换“本库覆盖的 std 设施”，
 **宿主 std 保留**用于本库未提供的设施。具体：
@@ -77,4 +86,5 @@
 - `port/cpp-sort`：替换 + 测试 + patch/report（owner: rev-consumer）
 - `port/concurrentqueue`：替换 + 测试 + patch/report（owner: fix-code）
 - `port/infra`：C++14 模式自证、构建脚本、patch 可重复应用、矩阵 runner（owner: rev-build）
+- `port/range-v3`：range-v3 0.12.0 功能模块移植 + 测试 + patch/report（owner: port-range-v3）
 - `port/review`：独立复核（owner: rev-engineering，待 1–3 完成后）

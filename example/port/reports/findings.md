@@ -161,3 +161,29 @@ done
 - 测试复跑：`bash port/scripts/cpp-sort/build.sh`；`bash port/scripts/concurrentqueue/build.sh -a`
 - 证据日志：`example/port/logs/`（cpp-sort build/ctest、concurrentqueue 矩阵/TSan/closure）
 - 移植报告：`example/port/reports/{cpp-sort,concurrentqueue,review,infra}.md`
+
+## 7. 补充：统一口径审计新发现（2026-12-09）
+
+### A5（**确认缺陷/边界**）`remove_reference`/`decay` 不处理 C++11 右值引用
+
+- 实测：`typename cxx14::remove_reference_t<short&&>` 不存在；`cxx14::remove_reference<short&&>::type`
+  仍是 `short&&`（本库仅有 `T&` 偏特化，无 `T&&`；`decay` 依赖它同样失败）。
+- 影响：cpp-sort 把 `std::remove_reference_t<...>`/`std::decay_t<...>` 换成 cxx14 后
+  **288 个编译错误**（`temporary_buffer<short&&>` 无法取 `data()`），本轮只能回退宿主
+  `std::remove_reference_t`/`std::decay_t`。`is_rvalue_reference`/`add_rvalue_reference`
+  同样按 C++98 口径恒 false / 返回左值引用。
+- 建议：若面向 C++11+ 消费方，在 `#if __cplusplus >= 201103L` 守卫下补
+  `remove_reference<T&&>`、`add_rvalue_reference<T&&/T&>`、`is_rvalue_reference<T&&>`
+  （C++98 构建不可见，不影响默认口径）。
+
+### C8（缺 API）`tuple_element`/`tuple_size` 无宿主 `std::tuple` 互操作
+
+- 实测：`typename cxx14::tuple_element<0, std::tuple<int>>::type` 为 incomplete
+  （本库只特化 `cxx14::tuple`）；cpp-sort `pack_element` 替换后 2 个 TU 编译失败。
+- 建议：增加 `std::tuple`/`std::pair` 的 `tuple_element`/`tuple_size` 偏特化（C++11 守卫），
+  或文档明确「tuple_element 仅用于 cxx14::tuple」。
+
+### C9（缺 API）`void_t` / `invoke_result` / `is_invocable*`
+
+- C++17 设施，本库未提供（`std::void_t`、`std::invoke_result_t`、`std::is_invocable*_v`
+  在 cpp-sort 中保留宿主）；属 C++14 子集之外的合理边界，文档化即可。

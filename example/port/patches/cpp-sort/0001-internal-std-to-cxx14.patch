@@ -49,7 +49,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/adapters/drop_merge_adapter.h b/cpp-sort/i
                      >::value,
 diff -ruN a/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h b/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h
 --- a/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h	2026-12-08 13:36:41.542179650 +0800
-+++ b/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h	2026-12-08 14:11:24.590935290 +0800
++++ b/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h	2026-12-09 10:11:21.130630080 +0800
 @@ -20,6 +20,7 @@
  #include "../detail/checkers.h"
  #include "../detail/iterator_traits.h"
@@ -78,7 +78,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/adapters/hybrid_adapter.h b/cpp-sort/inclu
  
 diff -ruN a/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h b/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h
 --- a/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h	2026-12-08 13:36:41.542179650 +0800
-+++ b/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h	2026-12-08 14:11:24.591431087 +0800
++++ b/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h	2026-12-09 10:10:29.715331481 +0800
 @@ -24,6 +24,7 @@
  #include "../detail/iterator_traits.h"
  #include "../detail/scope_exit.h"
@@ -87,6 +87,23 @@ diff -ruN a/cpp-sort/include/cpp-sort/adapters/indirect_adapter.h b/cpp-sort/inc
  
  namespace cppsort
  {
+@@ -57,14 +58,14 @@
+             std::move(compare), utility::indirect{} | std::move(projection)
+         ))
+ #else
+-        -> std::enable_if_t<
++        -> typename cxx14::enable_if<
+                 has_comparison_projection_sort_iterator<
+                     Sorter,
+                     RandomAccessIterator*,
+                     Compare,
+                     decltype(utility::indirect{} | std::move(projection))
+                 >::value
+-            >
++            >::type
+ #endif
+         {
+             using utility::iter_move;
 @@ -100,7 +101,7 @@
                      auto next_pos = current - first;
                      // We replace all "sorted" iterators with last to make it
@@ -620,7 +637,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/binary_tree.h b/cpp-sort/include/cp
          {}
 diff -ruN a/cpp-sort/include/cpp-sort/detail/bitops.h b/cpp-sort/include/cpp-sort/detail/bitops.h
 --- a/cpp-sort/include/cpp-sort/detail/bitops.h	2026-12-08 13:36:41.545179658 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/bitops.h	2026-12-08 14:11:24.598711087 +0800
++++ b/cpp-sort/include/cpp-sort/detail/bitops.h	2026-12-09 10:10:29.720915164 +0800
 @@ -14,6 +14,7 @@
  #include "attributes.h"
  #include "config.h"
@@ -629,6 +646,18 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/bitops.h b/cpp-sort/include/cpp-sor
  
  namespace cppsort
  {
+@@ -23,9 +24,9 @@
+     template<typename Integer>
+     CPPSORT_ATTRIBUTE_NODISCARD
+     constexpr auto as_unsigned(Integer value)
+-        -> std::make_unsigned_t<Integer>
++        -> typename cxx14::make_unsigned<Integer>::type
+     {
+-        return static_cast<std::make_unsigned_t<Integer>>(value);
++        return static_cast<typename cxx14::make_unsigned<Integer>::type>(value);
+     }
+ 
+     // Returns 2^floor(log2(n)), assumes n > 0
 @@ -104,14 +105,14 @@
  
      template<typename Integer>
@@ -727,6 +756,21 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/bubble_sort.h b/cpp-sort/include/cp
              for (difference_type_t<ForwardIterator> i = 0 ; i < size ; ++i) {
                  iter_swap_if(current, next, compare, projection);
                  ++next;
+diff -ruN a/cpp-sort/include/cpp-sort/detail/checkers.h b/cpp-sort/include/cpp-sort/detail/checkers.h
+--- a/cpp-sort/include/cpp-sort/detail/checkers.h	2026-12-08 13:36:41.546179660 +0800
++++ b/cpp-sort/include/cpp-sort/detail/checkers.h	2026-12-09 10:10:29.722504491 +0800
+@@ -26,9 +26,9 @@
+     template<typename... Sorters>
+     struct check_iterator_category_impl<true, Sorters...>
+     {
+-        using iterator_category = std::common_type_t<
++        using iterator_category = typename cxx14::common_type<
+             typename sorter_traits<Sorters>::iterator_category...
+-        >;
++        >::type;
+     };
+ 
+     template<typename... Sorters>
 diff -ruN a/cpp-sort/include/cpp-sort/detail/container_aware/insertion_sort.h b/cpp-sort/include/cpp-sort/detail/container_aware/insertion_sort.h
 --- a/cpp-sort/include/cpp-sort/detail/container_aware/insertion_sort.h	2026-12-08 13:36:41.546179660 +0800
 +++ b/cpp-sort/include/cpp-sort/detail/container_aware/insertion_sort.h	2026-12-08 14:11:24.600975255 +0800
@@ -1142,7 +1186,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/fixed_size_list.h b/cpp-sort/includ
                      sentinel_node_.next = &sentinel_node_;
 diff -ruN a/cpp-sort/include/cpp-sort/detail/grail_sort.h b/cpp-sort/include/cpp-sort/detail/grail_sort.h
 --- a/cpp-sort/include/cpp-sort/detail/grail_sort.h	2026-12-08 13:36:41.550179671 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/grail_sort.h	2026-12-08 14:11:24.607639996 +0800
++++ b/cpp-sort/include/cpp-sort/detail/grail_sort.h	2026-12-09 10:11:21.134516208 +0800
 @@ -34,6 +34,7 @@
  #include "three_way_compare.h"
  #include "type_traits.h"
@@ -1262,7 +1306,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/immovable_vector.h b/cpp-sort/inclu
              template<typename Iterator>
 diff -ruN a/cpp-sort/include/cpp-sort/detail/indiesort.h b/cpp-sort/include/cpp-sort/detail/indiesort.h
 --- a/cpp-sort/include/cpp-sort/detail/indiesort.h	2026-12-08 13:36:41.550179671 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/indiesort.h	2026-12-08 14:11:24.608643568 +0800
++++ b/cpp-sort/include/cpp-sort/detail/indiesort.h	2026-12-09 10:10:29.731140113 +0800
 @@ -35,6 +35,7 @@
  #include "immovable_vector.h"
  #include "iterator_traits.h"
@@ -1271,6 +1315,23 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/indiesort.h b/cpp-sort/include/cpp-
  
  namespace cppsort
  {
+@@ -65,14 +66,14 @@
+             &it_and_index<ForwardIterator>::original_location | utility::indirect{} | std::move(projection)
+         ))
+ #else
+-        -> std::enable_if_t<
++        -> typename cxx14::enable_if<
+                 has_comparison_projection_sort_iterator<
+                     Sorter,
+                     it_and_index<ForwardIterator>*,
+                     Compare,
+                     decltype(&it_and_index<ForwardIterator>::original_location | utility::indirect{} | std::move(projection))
+                 >::value
+-            >
++            >::type
+ #endif
+     {
+         using utility::iter_move;
 @@ -111,7 +112,7 @@
                          *(storage[destination_index].original_location) = iter_move(storage[source_index].original_location);
  
@@ -1890,7 +1951,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/pdqsort.h b/cpp-sort/include/cpp-so
                  if (comp(proj(*sift), proj(*sift_1))) {
 diff -ruN a/cpp-sort/include/cpp-sort/detail/poplar_sort.h b/cpp-sort/include/cpp-sort/detail/poplar_sort.h
 --- a/cpp-sort/include/cpp-sort/detail/poplar_sort.h	2026-12-08 13:36:41.556179685 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/poplar_sort.h	2026-12-08 14:11:24.617626528 +0800
++++ b/cpp-sort/include/cpp-sort/detail/poplar_sort.h	2026-12-09 10:10:29.740662772 +0800
 @@ -17,6 +17,7 @@
  #include "bitops.h"
  #include "insertion_sort.h"
@@ -1899,6 +1960,15 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/poplar_sort.h b/cpp-sort/include/cp
  
  namespace cppsort
  {
+@@ -26,7 +27,7 @@
+     struct poplar
+     {
+         RandomAccessIterator begin, end;
+-        std::make_unsigned_t<difference_type_t<RandomAccessIterator>> size;
++        typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator>>::type size;
+ 
+         auto root() const
+             -> RandomAccessIterator
 @@ -71,7 +72,7 @@
                  };
  
@@ -1926,6 +1996,15 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/poplar_sort.h b/cpp-sort/include/cp
          sift(std::move(first), size, std::move(compare), std::move(projection));
      }
  
+@@ -138,7 +139,7 @@
+                      Compare compare, Projection projection)
+         -> void
+     {
+-        using poplar_size_t = std::make_unsigned_t<difference_type_t<RandomAccessIterator>>;
++        using poplar_size_t = typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator>>::type;
+ 
+         // Size of the unsorted subsequence
+         poplar_size_t size = last - first;
 diff -ruN a/cpp-sort/include/cpp-sort/detail/quick_merge_sort.h b/cpp-sort/include/cpp-sort/detail/quick_merge_sort.h
 --- a/cpp-sort/include/cpp-sort/detail/quick_merge_sort.h	2026-12-08 13:36:41.556179685 +0800
 +++ b/cpp-sort/include/cpp-sort/detail/quick_merge_sort.h	2026-12-08 14:11:24.617971408 +0800
@@ -1997,6 +2076,21 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/quicksort.h b/cpp-sort/include/cpp-
          difference_type size_right = size - size_left - size_middle;
  
          // Recurse in the smallest partition first to limit the call
+diff -ruN a/cpp-sort/include/cpp-sort/detail/raw_checkers.h b/cpp-sort/include/cpp-sort/detail/raw_checkers.h
+--- a/cpp-sort/include/cpp-sort/detail/raw_checkers.h	2026-12-08 13:36:41.556179685 +0800
++++ b/cpp-sort/include/cpp-sort/detail/raw_checkers.h	2026-12-09 10:10:29.741560995 +0800
+@@ -39,9 +39,9 @@
+     template<typename... Sorters>
+     struct raw_check_iterator_category_impl<true, Sorters...>
+     {
+-        using iterator_category = std::common_type_t<
++        using iterator_category = typename cxx14::common_type<
+             typename Sorters::iterator_category...
+-        >;
++        >::type;
+     };
+ 
+     template<typename... Sorters>
 diff -ruN a/cpp-sort/include/cpp-sort/detail/recmerge_bidirectional.h b/cpp-sort/include/cpp-sort/detail/recmerge_bidirectional.h
 --- a/cpp-sort/include/cpp-sort/detail/recmerge_bidirectional.h	2026-12-08 13:36:41.556179685 +0800
 +++ b/cpp-sort/include/cpp-sort/detail/recmerge_bidirectional.h	2026-12-08 14:11:24.618726493 +0800
@@ -2399,7 +2493,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/slabsort.h b/cpp-sort/include/cpp-s
  
 diff -ruN a/cpp-sort/include/cpp-sort/detail/spinsort.h b/cpp-sort/include/cpp-sort/detail/spinsort.h
 --- a/cpp-sort/include/cpp-sort/detail/spinsort.h	2026-12-08 13:36:41.568179718 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/spinsort.h	2026-12-08 14:11:24.660445920 +0800
++++ b/cpp-sort/include/cpp-sort/detail/spinsort.h	2026-12-09 10:10:29.764113253 +0800
 @@ -40,6 +40,7 @@
  #include "swap_ranges.h"
  #include "type_traits.h"
@@ -2417,6 +2511,15 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/spinsort.h b/cpp-sort/include/cpp-s
                  return false;
              }
  
+@@ -199,7 +200,7 @@
+         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
+         auto range_sort(const range<RandomAccessIterator1>& range1, const range<RandomAccessIterator2>& range2,
+                         Compare compare, Projection projection,
+-                        std::make_unsigned_t<difference_type_t<RandomAccessIterator1>> level)
++                        typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator1>>::type level)
+             -> void
+         {
+             using range_it1 = range<RandomAccessIterator1>;
 diff -ruN a/cpp-sort/include/cpp-sort/detail/splaysort.h b/cpp-sort/include/cpp-sort/detail/splaysort.h
 --- a/cpp-sort/include/cpp-sort/detail/splaysort.h	2026-12-08 13:36:41.568179718 +0800
 +++ b/cpp-sort/include/cpp-sort/detail/splaysort.h	2026-12-08 14:11:24.660986457 +0800
@@ -2801,7 +2904,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/timsort.h b/cpp-sort/include/cpp-so
                          cursor2 -= count2;
 diff -ruN a/cpp-sort/include/cpp-sort/detail/type_traits.h b/cpp-sort/include/cpp-sort/detail/type_traits.h
 --- a/cpp-sort/include/cpp-sort/detail/type_traits.h	2026-12-08 13:36:41.570179723 +0800
-+++ b/cpp-sort/include/cpp-sort/detail/type_traits.h	2026-12-08 14:13:06.083790765 +0800
++++ b/cpp-sort/include/cpp-sort/detail/type_traits.h	2026-12-09 10:11:58.220961376 +0800
 @@ -11,6 +11,7 @@
  #include <cstddef>
  #include <tuple>
@@ -2819,6 +2922,15 @@ diff -ruN a/cpp-sort/include/cpp-sort/detail/type_traits.h b/cpp-sort/include/cp
      {};
  
      template<typename Ret, typename T, std::size_t N, typename... Args>
+@@ -236,7 +237,7 @@
+     template<typename T>
+     struct remove_cvref
+     {
+-        using type = std::remove_cv_t<std::remove_reference_t<T>>;
++        using type = typename cxx14::remove_cv<std::remove_reference_t<T>>::type;
+     };
+ 
+     template<typename T>
 @@ -302,9 +303,9 @@
          std::true_type
      {};
@@ -3481,7 +3593,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/probes/spear.h b/cpp-sort/include/cpp-sort
              }
 diff -ruN a/cpp-sort/include/cpp-sort/refined.h b/cpp-sort/include/cpp-sort/refined.h
 --- a/cpp-sort/include/cpp-sort/refined.h	2026-12-08 13:36:02.976079155 +0800
-+++ b/cpp-sort/include/cpp-sort/refined.h	2026-12-08 14:11:24.676858452 +0800
++++ b/cpp-sort/include/cpp-sort/refined.h	2026-12-09 10:11:21.117027414 +0800
 @@ -11,6 +11,7 @@
  #include <type_traits>
  #include <utility>
@@ -4154,7 +4266,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/sorters/spread_sorter/integer_spread_sorte
                      >::value,
 diff -ruN a/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h b/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h
 --- a/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h	2026-12-08 13:36:41.577179740 +0800
-+++ b/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h	2026-12-08 14:11:24.685282537 +0800
++++ b/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h	2026-12-09 10:10:29.783993017 +0800
 @@ -21,6 +21,7 @@
  #include "../../detail/iterator_traits.h"
  #include "../../detail/spreadsort/string_sort.h"
@@ -4237,6 +4349,47 @@ diff -ruN a/cpp-sort/include/cpp-sort/sorters/spread_sorter/string_spread_sorter
                          iterator_category,
                          iterator_category_t<RandomAccessIterator>
                      >::value,
+@@ -157,15 +158,15 @@
+             auto operator()(RandomAccessIterator first, RandomAccessIterator last,
+                             std::ranges::greater compare, Projection projection={}) const
+                 -> detail::enable_if_t<
+-                    std::is_same_v<projected_t<RandomAccessIterator, Projection>, std::string>
+-                    || std::is_same_v<projected_t<RandomAccessIterator, Projection>, std::string_view>
++                    cxx14::is_same<projected_t<RandomAccessIterator, Projection>, std::string>::value
++                    || cxx14::is_same<projected_t<RandomAccessIterator, Projection>, std::string_view>::value
+                 >
+             {
+                 static_assert(
+-                    std::is_base_of_v<
++                    cxx14::is_base_of<
+                         iterator_category,
+                         iterator_category_t<RandomAccessIterator>
+-                    >,
++                    >::value,
+                     "string_spread_sorter requires at least random-access iterators"
+                 );
+ 
+@@ -182,16 +183,16 @@
+             auto operator()(RandomAccessIterator first, RandomAccessIterator last,
+                             std::ranges::greater compare, Projection projection={}) const
+                 -> detail::enable_if_t<(
+-                        std::is_same_v<projected_t<RandomAccessIterator, Projection>, std::wstring>
+-                        || std::is_same_v<projected_t<RandomAccessIterator, Projection>, std::wstring_view>
++                        cxx14::is_same<projected_t<RandomAccessIterator, Projection>, std::wstring>::value
++                        || cxx14::is_same<projected_t<RandomAccessIterator, Projection>, std::wstring_view>::value
+                     ) && (sizeof(wchar_t) == 2)
+                 >
+             {
+                 static_assert(
+-                    std::is_base_of_v<
++                    cxx14::is_base_of<
+                         iterator_category,
+                         iterator_category_t<RandomAccessIterator>
+-                    >,
++                    >::value,
+                     "string_spread_sorter requires at least random-access iterators"
+                 );
+ 
 diff -ruN a/cpp-sort/include/cpp-sort/sorters/std_sorter.h b/cpp-sort/include/cpp-sort/sorters/std_sorter.h
 --- a/cpp-sort/include/cpp-sort/sorters/std_sorter.h	2026-12-08 13:36:41.577179740 +0800
 +++ b/cpp-sort/include/cpp-sort/sorters/std_sorter.h	2026-12-08 14:11:24.685539493 +0800
@@ -4356,7 +4509,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/sorter_traits.h b/cpp-sort/include/cpp-sor
                  >::value,
 diff -ruN a/cpp-sort/include/cpp-sort/utility/adapter_storage.h b/cpp-sort/include/cpp-sort/utility/adapter_storage.h
 --- a/cpp-sort/include/cpp-sort/utility/adapter_storage.h	2026-12-08 13:36:41.578179744 +0800
-+++ b/cpp-sort/include/cpp-sort/utility/adapter_storage.h	2026-12-08 14:11:24.686537503 +0800
++++ b/cpp-sort/include/cpp-sort/utility/adapter_storage.h	2026-12-09 10:10:29.785749417 +0800
 @@ -10,6 +10,7 @@
  ////////////////////////////////////////////////////////////
  #include <type_traits>
@@ -4374,6 +4527,15 @@ diff -ruN a/cpp-sort/include/cpp-sort/utility/adapter_storage.h b/cpp-sort/inclu
      >
      struct adapter_storage;
  
+@@ -41,7 +42,7 @@
+         template<typename... Args>
+         constexpr auto operator()(Args&&... args) const
+ #ifdef __cpp_lib_is_invocable
+-            noexcept(std::is_nothrow_default_constructible_v<Sorter> &&
++            noexcept(cxx14::is_nothrow_default_constructible<Sorter>::value &&
+                      std::is_nothrow_invocable_v<Sorter, Args...>)
+ #else
+             noexcept(noexcept(Sorter{}(std::forward<Args>(args)...)))
 @@ -52,7 +53,7 @@
          }
  
@@ -4604,7 +4766,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/utility/functional.h b/cpp-sort/include/cp
                  constexpr explicit as_comparison_fn(Func&& func):
 diff -ruN a/cpp-sort/include/cpp-sort/utility/iter_move.h b/cpp-sort/include/cpp-sort/utility/iter_move.h
 --- a/cpp-sort/include/cpp-sort/utility/iter_move.h	2026-12-08 13:36:41.579179745 +0800
-+++ b/cpp-sort/include/cpp-sort/utility/iter_move.h	2026-12-08 14:11:24.688291684 +0800
++++ b/cpp-sort/include/cpp-sort/utility/iter_move.h	2026-12-09 10:11:21.119670138 +0800
 @@ -12,6 +12,7 @@
  #include <type_traits>
  #include <utility>
@@ -4651,7 +4813,7 @@ diff -ruN a/cpp-sort/include/cpp-sort/utility/iter_move.h b/cpp-sort/include/cpp
  
 diff -ruN a/cpp-sort/include/cpp-sort/utility/metrics_tools.h b/cpp-sort/include/cpp-sort/utility/metrics_tools.h
 --- a/cpp-sort/include/cpp-sort/utility/metrics_tools.h	2026-12-08 13:36:41.579179745 +0800
-+++ b/cpp-sort/include/cpp-sort/utility/metrics_tools.h	2026-12-08 14:11:24.688957918 +0800
++++ b/cpp-sort/include/cpp-sort/utility/metrics_tools.h	2026-12-09 10:11:58.209602761 +0800
 @@ -13,6 +13,7 @@
  #include <type_traits>
  #include <utility>

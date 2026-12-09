@@ -360,3 +360,20 @@ diff -rq concurrentqueue "$SRC" --exclude=.git    # IDENTICAL
 | patch 可重复应用 | ✅ `patch -p1`（example/ 下）成功；应用结果与移植副本逐字节一致；重放一致 |
 | 不改主工作树 / 本库 include | ✅ 仅改 worktree 移植副本；`git -C main status` 未受影响；未提交 |
 | 报告完整（替换统计/告警/测试/失败归因/边界/复现） | ✅ 本文件 |
+
+## 9. 统一移植口径符合性审计（2026-12-09 调整）
+
+> 口径：功能模块使用本库；移动语义与可变参数模板保持宿主 std。
+
+- **已替换**：`atomic/atomic_flag`、`memory_order_*`（适配常量）、`atomic_thread_fence`、
+  `thread/mutex/lock_guard/condition_variable/this_thread`、`chrono`、`type_traits`、
+  `unique_ptr`（smart_ptr 功能模块）。
+- **本轮调整（一致性）**：删除 `portstd::swap` 垫片，10 处 swap 回退宿主 `std::swap`
+  （swap 属 move/utility 模块，按口径不替换）；保留 `cxx14::unique_ptr` 及其**唯一一处**
+  `cxx14::move`（smart_ptr 的 tag 移动入口，属功能模块替换的必然边界，已登记）。
+- **保留宿主**：`move/forward`（移动语义）、`string/array/numeric_limits/bad_alloc/
+  max_align_t/cstdint/malloc/free`（未提供或语言设施）、容器（测试数据）。
+- 调整后复跑 `build.sh -a`：**RESULT: PASS (failures=0)**，矩阵 6 组合 45/45、
+  TSan 3 条脚手架竞态（与基线同源）、closure 宿主 `<atomic>/<thread>/<mutex>/
+  <condition_variable>/<chrono>/<memory>` 传递包含 = 0；patch 已重新生成
+  （`patch -p2` dry-run 通过）。
