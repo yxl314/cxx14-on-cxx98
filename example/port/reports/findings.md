@@ -1,0 +1,163 @@
+# 移植后测试运行与本库缺陷/接口缺口调研（2026-12-09）
+
+> 对象：`example/port/` 中两个真实项目（cpp-sort 1.17.3、moodycamel::ConcurrentQueue v1.0.5）
+> 的移植副本；本库 = `cxx14_on_cxx98`（`include/cxx14/**`，纯 C++98 实现，按 C++14/C++11
+> 消费方编译）。本报告全部结论均来自**本次独立复跑 + 最小复现**，未修改 `include/`。
+
+## 0. 结论摘要
+
+| 类别 | 数量 | 代表项 |
+|---|---|---|
+| **A. 本库真实缺陷/覆盖缺口**（会改变消费方行为，应修） | 4 | `is_integral/is_unsigned` 缺 `char16_t/char32_t`；`begin/end` 不接受「仅成员 begin()」的 range；伞头 `-Wconversion` 3 条告警；`atomic.hpp:600` gcc15 `-O2` 误报 |
+| **B. 与 std 语义背离**（C++98 设计边界，需文档化/适配） | 8 | `move/forward` 的 tag 载体、迭代器 tag 两套类型、`swap` 无标量重载、`exchange` 要求可拷贝、`declval` 左值形态、`unique_ptr` tag 移动、`reverse/move_iterator` 类型身份、`pair/tuple` 类型身份 |
+| **C. 该提供而未提供的接口**（API 缺口） | 7 | alias template `*_t/*_v`、`less<>` 默认模板实参、`integral_constant` 的 `constexpr operator()`、`make_unique` 返回类型、`memory_order` 弱序枚举/fence、`tuple_element`/`get` 与宿主互操作、`wait_*_timed` 的 chrono 形参 |
+
+## 1. 移植后运行他们的测试：效果
+
+### 1.1 cpp-sort 1.17.3（C++14，Catch2 3.10）
+
+```bash
+cd _wt/example-port/example
+bash port/scripts/cpp-sort/build.sh
+```
+
+- 构建：**0 warning / 0 error**（g++ 15.2，`-std=gnu++14`；本机缺 `ld.gold` 用垫片）。
+- 测试：**1356/1356 PASS，0 failed，2.63 s**（`ctest` 退出码 0）。
+- 与未移植基线一致（基线同样 1356/1356）。
+
+### 1.2 moodycamel::ConcurrentQueue v1.0.5（C++11 单头）
+
+```bash
+cd _wt/example-port/example
+bash port/scripts/concurrentqueue/build.sh -a     # 矩阵+基线+TSan+closure
+```
+
+- `RESULT: PASS (failures=0)`；矩阵 6 组合（g++15 / g++-11 / clang++-22 × c++11/c++14）
+  全部 **45/45 PASS**。
+- 基线对照：同样 45/45；warnings 与基线逐条一致（g++ 2 条 `-Wself-move`、
+  clang 60 条测试脚手架 `-Wsign-conversion`），**本库/适配头 0 条**。
+- TSan（clang++-22）：`tsan_reports=3`，均为测试脚手架 `std::vector<bool>` 竞态
+  （基线与同源，行号差 +9），无本库/队列栈帧。
+- closure：宿主 `<atomic>/<thread>/<mutex>/<condition_variable>/<chrono>/<memory>`
+  传递包含 = **0**。
+
+**运行效果结论**：两份移植在 gcc15 上全绿；cpp-sort 全量 1356 用例、CQ 6 组合矩阵
++ TSan + closure 均通过。移植本身没有引入失败。
+
+## 2. A 类：本库真实缺陷/覆盖缺口（会改变消费方行为）
+
+### A1（**确认缺陷**）`is_integral`/`is_unsigned` 不覆盖 `char16_t/char32_t`
+
+```cpp
+#include <cxx14/cxx14.hpp>
+#include <type_traits>
+static_assert(cxx14::is_integral<char16_t>::value, ""); // 失败
+static_assert(cxx14::is_unsigned<char16_t>::value, ""); // 失败
+```
+
+- 实测（`port/scripts/findings/p1_char_traits.cpp`、`p7_unsigned.cpp`）：
+  `is_integral<char16_t>`：cxx14=**0** / std=**1**；`char32_t` 同；
+  `is_unsigned<char16_t>`：cxx14=**0** / std=**1**（`char32_t` 同）。
+- 影响：C++14 消费方把 `std::is_integral` 换成 `cxx14::is_integral` 会**改变行为**；
+  cpp-sort 的 `is_ska_sortable<char16_t>` / `is_ska_sortable<std::basic_string<char16_t>>`
+  实测 3 条断言失败，移植时只能把 `detail/type_traits.h` 的包装**定向回退宿主 std**。
+- 建议：`include/cxx14/type_traits/type_traits.hpp` 的整型判定表补
+  `char16_t`/`char32_t`（C++11 才存在，须 `#if __cplusplus >= 201103L` 守卫；
+  C++98 构建不可见，不影响默认口径）。
+
+### A2（**确认缺陷/接口语义**）`begin/end` 不接受「仅成员 `begin()`」的 range
+
+```cpp
+struct R { int a[3]; int* begin(); int* end(); };
+R r; cxx14::begin(r);   // 无匹配
+```
+
+- 实测（`p3_begin.cpp`）：`no matching function for call to 'begin(MemberOnlyRange&)'`。
+- 原因：`cxx14::begin` 形参返回类型写成 `typename _Container::iterator`（C++98 无
+  `decltype`），要求容器提供嵌套 `iterator/const_iterator` typedef；C++11 `std::begin`
+  接受任何有 `begin()` 成员、返回类型可推导的类型。
+- 影响：cpp-sort 公共 API 的 `std::begin(iterable)` 是泛型入口，整体替换后 **22/125 个
+  测试 TU 编译失败**（`sorter_facade.h:191` 等；测试工具 `span`、`string_wrapper`、
+  内部 `sized_range` 都只有成员 `begin()`）。
+- 建议：`begin/end` 增加「成员 `begin()` 探测」的 SFINAE 兜底（C++98 用 `sizeof`
+  探针或重载分派），或公开文档明确「只支持带嵌套迭代器 typedef 的容器」。
+
+### A3（**质量缺陷**）伞头在 `-Wconversion` 下有 3 条自身告警
+
+```bash
+g++ -std=c++14 -Iinclude -Wall -Wextra -Wconversion -fsyntax-only p11_warn_umbrella.cpp
+```
+
+- 实测（`p11_warn_umbrella.cpp`）：
+  - `include/cxx14/detail/container/hashtable_policy.hpp:541`：`long double` → `double`；
+  - `include/cxx14/smart_ptr/shared_ptr_base.hpp:410`、`:452`：`long int` → `_Atomic_word`。
+- 影响：用 `-Wconversion -Werror` 的消费方无法包含伞头；CQ 移植只能用 `-isystem`
+  隔离才得到 0 告警。
+
+### A4（**质量缺陷/误报**）`atomic.hpp:600` 在 gcc15 `-O2` 触发 `-Wstringop-overflow`
+
+- 证据：CQ 移植 Release 构建日志（`port/logs/concurrentqueue/build-g__c_11-release.log`）：
+  `include/cxx14/atomic/atomic.hpp:600:24: warning: '__atomic_load_8' writing 8 bytes into
+  a region of size 0 overflows the destination [-Wstringop-overflow=]`。
+- 独立最小 TU（`p12_atomic.cpp`）未复现 → 属**上下文相关**的 gcc 深度内联误报；
+  未移植基线同构建无此告警。
+- 建议：确认 `atomic.hpp:600` 的 load 包装是否可改写为不触发别名分析的形态，
+  或局部 `#pragma GCC diagnostic` 抑制（需带注释与最小复现）。
+
+## 3. B 类：与 std 语义背离（C++98 设计边界，需文档化）
+
+| # | 设施 | 实测背离 | 证据 |
+|---|---|---|---|
+| B1 | `move/forward` | `cxx14::move` 返回 tag 载体，**不是 `T&&`**（`static_assert` 实测失败）；无引用折叠/完美转发 | `p16_move_type.cpp` |
+| B2 | `begin/end` | 依赖嵌套 `iterator/const_iterator` typedef（见 A2） | `p3_begin.cpp` |
+| B3 | 迭代器 tag | `cxx14::iterator_traits<int*>::iterator_category` 是 `cxx14::random_access_iterator_tag`；与宿主 `std::random_access_iterator_tag` **`is_same`/`is_base_of` 全 false**（两套类型） | `p4_tags.cpp` |
+| B4 | `swap` | `cxx14::swap(int&,int&)` **无匹配**（泛型重载只对类类型启用；标量/指针需宿主 `std::swap`） | `p20_swap.cpp` |
+| B5 | `exchange` | `cxx14::exchange(T&, const T&)` 返回按值要求 **T 可拷贝**；move-only 类型编译失败（std 只要求可移动） | `p9_exchange.cpp` |
+| B6 | `declval` | `decltype(cxx14::declval<T>())` 对非引用 T 是 **`T&`**（C++11 为 `T&&`） | `p24_declval.cpp` |
+| B7 | `unique_ptr` | 移动入口是 `tag<unique_ptr>` 载体：`cxx14::move` 可经 tag 构造消费（`p14` 编译通过），但宿主 `std::move(uptr)` 的调用点不成立；`make_unique` 返回工厂载体而非 `unique_ptr<T>` | `p14_uptr.cpp`、`p19_make_unique.cpp` |
+| B8 | `reverse_iterator`/`move_iterator` | 与宿主 `std::reverse_iterator` 是**不同类**（cpp-sort 的 `iter_swap/iter_move` 定制点按 std 特化 → 重载歧义） | `p23_rev_identity.cpp` |
+| B9 | `pair/tuple` | `cxx14::pair/tuple` 与宿主 std 类型不同；`cxx14::get` 不接受 `std::pair`；无 `tuple_element` 互操作偏特化 | `p10_pair.cpp` |
+
+## 4. C 类：该提供而未提供的接口（API 缺口）
+
+| # | 缺口 | 实测 | 说明/建议 |
+|---|---|---|---|
+| C1 | alias template `*_t`、变量模板 `*_v`（`decay_t`、`enable_if_t`、`is_same_v`…） | `p5_alias.cpp`：`cxx14::decay_t` 不存在 | C++98 语法**无法**定义 alias template；C++14 消费方需改写成 `typename cxx14::decay<T>::type`。属语言级不可提供，文档化 |
+| C2 | `less<>`/`greater<>` 默认模板实参（透明比较器） | `p2_less.cpp`：`wrong number of template arguments (0, should be 1)` | 可加 `#if __cplusplus >= 201103L` 的 `template<class T = void>` 守卫默认实参（C++98 不可见）；且与宿主 `std::less<>` 是不同类型，无法替换「按 std 类型分派」的代码 |
+| C3 | `integral_constant` 的 `constexpr operator()`/转换 | `p6_integral_constant.cpp`：`constexpr bool b = cxx14::true_type{}();` 编译失败 | C++98 无 `constexpr`；可提供 `static const bool value` 已存在，`operator()` 仅能非 constexpr（语义不等价），文档化 |
+| C4 | `make_unique` 返回类型 | `p19_make_unique.cpp`：`decltype(make_unique<int>())` **不是** `unique_ptr<int>`（是工厂载体） | 建议 C++11 守卫下提供 `make_unique` 返回 `unique_ptr<T>` 的形态（C++98 下保留 tag 载体） |
+| C5 | `memory_order` 弱序枚举 / `atomic_thread_fence` / `atomic_signal_fence` | `p18_missing.cpp`：`memory_order_relaxed`、`atomic_thread_fence` 不存在 | 本库 T1「单一强序」策略**有意删除**（文档已声明 C 类不提供）；消费方需保留宿主 `std::memory_order_*` 或接受 seq_cst |
+| C6 | `tuple_element`/`tuple_size` 对宿主 `std::pair/std::tuple` 的互操作、`get` 接受宿主类型 | `p10_pair.cpp`：`cxx14::get<0>(std::pair<int,int>&)` 无匹配 | 可增加对 `std::pair/std::tuple` 的 `get`/`tuple_element` 偏特化（C++11 守卫），降低混用成本 |
+| C7 | `wait_*_timed` 的 chrono 形参 | CQ 移植报告：形参为 `cxx14::chrono::duration`，与 `std::chrono` **无隐式转换**，消费方 4 处调用点需迁移 | 可提供 `std::chrono` ↔ `cxx14::chrono` 的转换构造函数（C++11 守卫），或文档化 |
+
+其余（`array`、`numeric_limits`、`condition_variable`、`hash` 等）实测**存在**
+（`p21_array_limits.cpp`、`p22_wait.cpp` 编译通过），不属于缺口；`bad_alloc` 公共类型
+不存在（`p18_missing.cpp`），但仅在异常路径需要，记为边界。
+
+## 5. 修复优先级（建议）
+
+| 优先级 | 项 | 原因 |
+|---|---|---|
+| P0 | A1 `is_integral/is_unsigned` 补 `char16_t/char32_t`（C++11 守卫） | 行为错误，真实消费方已踩（cpp-sort 3 条断言） |
+| P1 | A2 `begin/end` 成员探测兜底 | 影响泛型消费方 22/125 TU |
+| P1 | A3 伞头 `-Wconversion` 3 条 | `-Werror` 消费方无法包含 |
+| P2 | C2 `less<>` 默认实参、C4 `make_unique` 返回类型、C7 chrono 转换 | C++11 守卫下可无损提供 |
+| P2 | C6 `get`/`tuple_element` 宿主互操作 | 降低混用成本 |
+| P3 | A4 `atomic.hpp:600` 告警抑制、B 类文档化（§2/§3 表格） | 质量/可移植性 |
+
+> 以上修复均**未在本轮改动** `include/`（保持 v8.3.0 冻结）；建议作为 v8.3.1 或
+> v8.4.0 的接口收口项，并补对应负向/正向用例。
+
+## 6. 复现命令
+
+```bash
+REPO=/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98
+cd $REPO/_wt/example-port/example/port/scripts/findings
+for f in p*.cpp; do
+  echo "== $f"; g++ -std=c++14 -I"$REPO/include" -fsyntax-only "$f" 2>&1 | head -5
+done
+```
+
+- 测试复跑：`bash port/scripts/cpp-sort/build.sh`；`bash port/scripts/concurrentqueue/build.sh -a`
+- 证据日志：`example/port/logs/`（cpp-sort build/ctest、concurrentqueue 矩阵/TSan/closure）
+- 移植报告：`example/port/reports/{cpp-sort,concurrentqueue,review,infra}.md`
