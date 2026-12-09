@@ -456,8 +456,10 @@ using ::cxx14::__gnu_cxx::_S_single;
 using ::cxx14::__gnu_cxx::_S_mutex;
 using ::cxx14::__gnu_cxx::_S_atomic;
 
-#if __cplusplus >= 201103L
-using ::std::nullptr_t;
+#if CXX14_LANG_VERSION >= 201103L
+// 老 clang(3.4)+libstdc++(4.4) 的 C++11 模式不提供 std::nullptr_t；
+// decltype(nullptr) 即 std::nullptr_t，且不依赖宿主库定义。
+typedef decltype(nullptr) nullptr_t;
 #else
 // C++98 没有 nullptr_t/std::nullptr_t。这里用「专用标记类型」而不是 void*：
 // 只有空指针常量 0/NULL 能转换到 _Sp_nullptr_t*，任意对象指针（如 (void*)x）

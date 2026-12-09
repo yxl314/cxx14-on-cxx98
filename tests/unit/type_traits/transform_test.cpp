@@ -110,12 +110,22 @@ TEST(TypeTraitsTransform, References)
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_lvalue_reference<tf_fn9>::type,
 		tf_fn9 &>::value));
 
-	/* B 类边界：C++98 无右值引用，add_rvalue_reference 与 add_lvalue_reference
-	 * 同值（契约登记的已知方言差异，见 oracle KnownDialectDifferences）。 */
+	/* 双模式：C++98 无右值引用 → add_rvalue_reference 与 add_lvalue_reference
+	 * 同值（契约登记的已知方言差异，见 oracle KnownDialectDifferences）；
+	 * C++11+ 消费方言按标准返回 T&&（A8 修复后的精确语义）。 */
+#if CXX14_LANG_VERSION >= 201103L
+	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
+		int &&>::value));
+	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
+		int &>::value));
+	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &&>::type,
+		int &&>::value));
+#else
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
 		int &>::value));
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
 		int &>::value));
+#endif
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<void>::type,
 		void>::value));
 }

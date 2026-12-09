@@ -122,7 +122,7 @@ CXX14_SYSTEM_HEADER
  * push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一既有手法），保证
  * #include 本头前后用户宏状态不变——修复"公共头/伞头无条件 #undef 用户宏"
  * （BUG-CXX14-002 的 chrono 部分）。C++11+ 模式不定义、也不删除任何宏。 */
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
@@ -1366,7 +1366,7 @@ namespace chrono
 /* 恢复用户宏（与上方的 push_macro 成对；用户原本未定义则恢复为未定义）。
  * 只在 C++98 模式做过临时覆盖，C++11+ 模式此处**不得** #undef——那正是
  * BUG-CXX14-002 里"把用户宏永久删掉"的缺陷。 */
-#if defined(__cplusplus) && __cplusplus < 201103L
+#if CXX14_LANG_VERSION < 201103L
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma pop_macro("noexcept")
 #  pragma pop_macro("constexpr")

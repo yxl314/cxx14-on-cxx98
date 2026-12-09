@@ -157,8 +157,10 @@
 // ---------------------------------------------------------------------------
 namespace cxx14
 {
-#if __cplusplus >= 201103L
-  using ::std::nullptr_t;
+#if CXX14_LANG_VERSION >= 201103L
+  // 老 clang(3.4)+libstdc++(4.4) 的 C++11 模式不提供 std::nullptr_t；
+  // decltype(nullptr) 即 std::nullptr_t（C++11 起可用），且不依赖宿主库定义。
+  typedef decltype(nullptr) nullptr_t;
 #else
   // 与 ext_shim.hpp 保持**完全相同**的类型别名：允许 unique_ptr.hpp 与
   // shared_ptr 系列头以任意顺序出现在同一 TU（同型 typedef/前向声明可重复）。
@@ -168,7 +170,7 @@ namespace cxx14
   // _Nullptr_obj 与 cxx14::nullptr 对象在 detail/nullptr_obj.hpp 中定义
   //（该头带 #pragma GCC system_header，用于规避 GCC 9.1 在 C++98 模式下对
   //  标识符 nullptr 的 -Wc++11-compat 告警，见该头文件头注释）。
-#endif // __cplusplus >= 201103L
+#endif // CXX14_LANG_VERSION >= 201103L
 } // namespace cxx14
 
 // GCC 原文 9 处 static_assert 的条件行改为本文件私有宏（不定义 static_assert
