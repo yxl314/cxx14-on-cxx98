@@ -1,6 +1,6 @@
-diff -ruN a/concurrentqueue/blockingconcurrentqueue.h b/concurrentqueue/blockingconcurrentqueue.h
---- a/concurrentqueue/blockingconcurrentqueue.h
-+++ b/concurrentqueue/blockingconcurrentqueue.h
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/blockingconcurrentqueue.h b/concurrentqueue/blockingconcurrentqueue.h
+--- a/concurrentqueue/blockingconcurrentqueue.h	2026-12-08 13:36:06.718088908 +0800
++++ b/concurrentqueue/blockingconcurrentqueue.h	2026-12-08 13:48:32.687497198 +0800
 @@ -10,11 +10,9 @@
  #include "concurrentqueue.h"
  #include "lightweightsemaphore.h"
@@ -89,9 +89,9 @@ diff -ruN a/concurrentqueue/blockingconcurrentqueue.h b/concurrentqueue/blocking
  };
  
  
-diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.h
---- a/concurrentqueue/concurrentqueue.h
-+++ b/concurrentqueue/concurrentqueue.h
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.h
+--- a/concurrentqueue/concurrentqueue.h	2026-12-08 13:36:41.696180051 +0800
++++ b/concurrentqueue/concurrentqueue.h	2026-12-09 10:09:32.713727060 +0800
 @@ -64,20 +64,16 @@
  #undef malloc
  #undef free
@@ -305,15 +305,6 @@ diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.
  	template<> struct static_is_lock_free<bool> { enum { value = ATOMIC_BOOL_LOCK_FREE }; };
  	template<typename U> struct static_is_lock_free<U*> { enum { value = ATOMIC_POINTER_LOCK_FREE }; };
  }
-@@ -686,7 +682,7 @@
- 	
- 	void swap(ProducerToken& other) MOODYCAMEL_NOEXCEPT
- 	{
--		std::swap(producer, other.producer);
-+		portstd::swap(producer, other.producer);
- 		if (producer != nullptr) {
- 			producer->token = this;
- 		}
 @@ -709,7 +705,7 @@
  	{
  		if (producer != nullptr) {
@@ -323,23 +314,6 @@ diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.
  		}
  	}
  	
-@@ -747,11 +743,11 @@
- 	
- 	void swap(ConsumerToken& other) MOODYCAMEL_NOEXCEPT
- 	{
--		std::swap(initialOffset, other.initialOffset);
--		std::swap(lastKnownGlobalOffset, other.lastKnownGlobalOffset);
--		std::swap(itemsConsumedFromCurrent, other.itemsConsumedFromCurrent);
--		std::swap(currentProducer, other.currentProducer);
--		std::swap(desiredProducer, other.desiredProducer);
-+		portstd::swap(initialOffset, other.initialOffset);
-+		portstd::swap(lastKnownGlobalOffset, other.lastKnownGlobalOffset);
-+		portstd::swap(itemsConsumedFromCurrent, other.itemsConsumedFromCurrent);
-+		portstd::swap(currentProducer, other.currentProducer);
-+		portstd::swap(desiredProducer, other.desiredProducer);
- 	}
- 	
- 	// Disable copying and assignment
 @@ -802,8 +798,8 @@
  #pragma warning(pop)
  #endif
@@ -465,17 +439,6 @@ diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.
  		other.initialBlockPoolSize = 0;
  		other.initialBlockPool = nullptr;
  		
-@@ -980,8 +976,8 @@
- 		details::swap_relaxed(producerListTail, other.producerListTail);
- 		details::swap_relaxed(producerCount, other.producerCount);
- 		details::swap_relaxed(initialBlockPoolIndex, other.initialBlockPoolIndex);
--		std::swap(initialBlockPool, other.initialBlockPool);
--		std::swap(initialBlockPoolSize, other.initialBlockPoolSize);
-+		portstd::swap(initialBlockPool, other.initialBlockPool);
-+		portstd::swap(initialBlockPoolSize, other.initialBlockPoolSize);
- 		freeList.swap(other.freeList);
- 		details::swap_relaxed(nextExplicitConsumerId, other.nextExplicitConsumerId);
- 		details::swap_relaxed(globalExplicitConsumerOffset, other.globalExplicitConsumerOffset);
 @@ -1151,7 +1147,7 @@
  		size_t nonEmptyCount = 0;
  		ProducerBase* best = nullptr;
@@ -1715,15 +1678,6 @@ diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.
  			value = other.value;
  		}
  		
-@@ -3336,7 +3332,7 @@
- 		{
- 			if (this != &other) {
- 				details::swap_relaxed(key, other.key);
--				std::swap(value, other.value);
-+				portstd::swap(value, other.value);
- 			}
- 		}
- 	};
 @@ -3357,15 +3353,15 @@
  			return;
  		}
@@ -2002,9 +1956,9 @@ diff -ruN a/concurrentqueue/concurrentqueue.h b/concurrentqueue/concurrentqueue.
  	lastKnownGlobalOffset = static_cast<std::uint32_t>(-1);
  }
  
-diff -ruN a/concurrentqueue/internal/concurrentqueue_internal_debug.h b/concurrentqueue/internal/concurrentqueue_internal_debug.h
---- a/concurrentqueue/internal/concurrentqueue_internal_debug.h
-+++ b/concurrentqueue/internal/concurrentqueue_internal_debug.h
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/internal/concurrentqueue_internal_debug.h b/concurrentqueue/internal/concurrentqueue_internal_debug.h
+--- a/concurrentqueue/internal/concurrentqueue_internal_debug.h	2026-12-08 13:36:06.728088935 +0800
++++ b/concurrentqueue/internal/concurrentqueue_internal_debug.h	2026-12-09 10:09:32.715127968 +0800
 @@ -22,14 +22,14 @@
  	};
  } }
@@ -2022,19 +1976,10 @@ diff -ruN a/concurrentqueue/internal/concurrentqueue_internal_debug.h b/concurre
  	};
  } }
  #define
-@@ -57,7 +57,7 @@
- 	struct DebugFreeList {
- 		DebugFreeList() : head(nullptr) { }
- 		DebugFreeList(DebugFreeList&& other) : head(other.head) { other.head = nullptr; }
--		void swap(DebugFreeList& other) { std::swap(head, other.head); }
-+		void swap(DebugFreeList& other) { portstd::swap(head, other.head); }
- 		
- 		inline void add(N* node)
- 		{
-diff -ruN a/concurrentqueue/internal/cxx14_compat.hpp b/concurrentqueue/internal/cxx14_compat.hpp
---- a/concurrentqueue/internal/cxx14_compat.hpp
-+++ b/concurrentqueue/internal/cxx14_compat.hpp
-@@ -0,0 +1,272 @@
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/internal/cxx14_compat.hpp b/concurrentqueue/internal/cxx14_compat.hpp
+--- a/concurrentqueue/internal/cxx14_compat.hpp	1970-01-01 08:00:00.000000000 +0800
++++ b/concurrentqueue/internal/cxx14_compat.hpp	2026-12-09 10:09:32.716021147 +0800
+@@ -0,0 +1,261 @@
 +// -*- C++ -*-
 +//
 +// cxx14_compat.hpp -- ConcurrentQueue v1.0.5 -> cxx14_on_cxx98 adapter shim.
@@ -2057,7 +2002,7 @@ diff -ruN a/concurrentqueue/internal/cxx14_compat.hpp b/concurrentqueue/internal
 +//   (2) cxx14::swap 的泛型重载**只覆盖 class/union 与数组**（标量/指针请用
 +//       std::swap，见 <cxx14/move/move.hpp> 头注释）。ConcurrentQueue 的
 +//       std::swap 调用点全部是标量/指针（producer 指针、偏移量、freeList 头），
-+//       因此本头提供 `portstd::swap`：类/联合类型转给 cxx14::swap（move 感知），
++//       因此 swap 保留宿主 `std::swap`（move/utility 模块不在本轮替换范围，
 +//       标量/指针走三拷贝交换（与 std::swap 对 trivially-copyable 语义一致）。
 +//
 +//   另外两点的口径（详见 port/reports/concurrentqueue.md）：
@@ -2293,23 +2238,12 @@ diff -ruN a/concurrentqueue/internal/cxx14_compat.hpp b/concurrentqueue/internal
 +	::cxx14::atomic_flag _M_impl;
 +};
 +
-+// ---------------------------------------------------------------------------
-+// portstd::swap：cxx14::swap 的标量/指针补全（见文件头说明 (2)）
-+// ---------------------------------------------------------------------------
-+template<typename T>
-+inline void swap(T& a, T& b)
-+{
-+	::portstd::detail::swap_impl<
-+		(::cxx14::is_class<T>::value || ::cxx14::is_union<T>::value)
-+	>::apply(a, b);
-+}
-+
 +} // namespace portstd
 +
 +#endif // MOODYCAMEL_INTERNAL_CXX14_COMPAT_HPP
-diff -ruN a/concurrentqueue/lightweightsemaphore.h b/concurrentqueue/lightweightsemaphore.h
---- a/concurrentqueue/lightweightsemaphore.h
-+++ b/concurrentqueue/lightweightsemaphore.h
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/lightweightsemaphore.h b/concurrentqueue/lightweightsemaphore.h
+--- a/concurrentqueue/lightweightsemaphore.h	2026-12-08 13:36:41.696180051 +0800
++++ b/concurrentqueue/lightweightsemaphore.h	2026-12-08 13:48:32.688282678 +0800
 @@ -5,13 +5,12 @@
  
  #pragma once
@@ -2448,9 +2382,9 @@ diff -ruN a/concurrentqueue/lightweightsemaphore.h b/concurrentqueue/lightweight
  		return count > 0 ? static_cast<std::size_t>(count) : 0;
  	}
  };
-diff -ruN a/concurrentqueue/tests/unittests/unittests.cpp b/concurrentqueue/tests/unittests/unittests.cpp
---- a/concurrentqueue/tests/unittests/unittests.cpp
-+++ b/concurrentqueue/tests/unittests/unittests.cpp
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=build-*' a/concurrentqueue/tests/unittests/unittests.cpp b/concurrentqueue/tests/unittests/unittests.cpp
+--- a/concurrentqueue/tests/unittests/unittests.cpp	2026-12-08 13:36:06.784089080 +0800
++++ b/concurrentqueue/tests/unittests/unittests.cpp	2026-12-08 13:49:53.378006492 +0800
 @@ -14,6 +14,15 @@
  #include <cstddef>
  #include <string>

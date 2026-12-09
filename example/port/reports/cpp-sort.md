@@ -373,3 +373,37 @@ for f in r*.cpp; do g++ -std=c++14 -isystem $REPO/include -fsyntax-only "$f"; do
    ④ 文档化/提供 `tag` 版 `move/unique_ptr` 与 C++14 语义的差异矩阵（便于消费方评估）。
 4. 建议下游消费本库时：头文件用 `-isystem` 注入；对上述 7 类设施保留宿主 std 或按
    §6 的复现逐项评估。本次移植**未改本库 include/、未改测试逻辑、未 commit**。
+
+## 10. 统一移植口径符合性审计（2026-12-09 调整）
+
+> 口径（用户确认，所有 example 移植项目一致）：**功能模块使用本库**；
+> **移动语义（`std::move`/`std::forward`）与可变参数模板保持宿主 std**。
+
+### 10.1 已替换（功能模块 → cxx14）
+
+| 类别 | 处数 | 说明 |
+|---|---:|---|
+| type_traits（判定/变换/关系） | 189 | `is_*`、`remove_*`、`add_*`、`conditional`、`enable_if`、`make_unsigned`、`common_type` 等 |
+| alias template 拼写改写 | 17 | `enable_if_t`、`conditional_t`、`make_unsigned_t`、`remove_cv_t`、`common_type_t`、`*_v` → `typename cxx14::X<...>::type` / `::value` |
+| 迭代器工具 | 234 | `next/prev/distance/advance` |
+| 未求值/交换/取址 | 51 | `declval` 31、`exchange` 15、`addressof` 5 |
+
+### 10.2 保留宿主（功能模块但受 C++98/类型身份边界，按口径排除或无法等价）
+
+| 设施 | 原因 |
+|---|---|
+| `move`/`forward`/`swap` | 移动语义（tag 载体边界），按口径排除 |
+| 容器 / `string` / `iostream` / `numeric_limits` | 测试数据或本库未提供 |
+| `iterator_traits` / 迭代器 tag | 两套 tag 类型身份（D6） |
+| `pair`/`tuple`/`get` | 类型身份 + 无 `std::tuple` 互操作（D9） |
+| `unique_ptr` | tag 移动语义（D10，按口径排除移动语义） |
+| `less<>`/`greater<>` | 透明比较器类型哨兵 + 缺默认模板实参（D3） |
+| `begin`/`end` | 成员-only range 语义缺口（D5/A2） |
+| `decay_t` / `remove_reference_t` / `tuple_element_t` | **本轮回退**：本库 `decay/remove_reference` 是 C++98 边界（不处理 `T&&`），`tuple_element` 无 `std::tuple` 互操作 |
+
+### 10.3 本轮调整与验证
+
+- 新增 `port/scripts/cpp-sort/alias_rewrite.py`：可重放地把 alias 拼写改为 `::type/::value`；
+  `decay_t`/`remove_reference_t`/`tuple_element_t` 因右值引用/tuple 互操作边界**回退宿主**。
+- 调整后复跑：`ctest` **1356/1356 PASS，0 failed**（2.52 s），构建 **0 warning**；
+  patch 已重新生成（`patch -p2` dry-run 通过）。

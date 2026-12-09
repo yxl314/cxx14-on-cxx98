@@ -73,3 +73,8 @@ _lm/
 example/cpp-sort/
 example/concurrentqueue/
 example/taskforge/_v83build/
+
+# example/port 产物报告（reports/ 全局忽略，仅此例外入库）
+!example/port/reports/
+!example/port/reports/**
+example/range-v3/
