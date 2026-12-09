@@ -2,12 +2,13 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# v8.3.1 R4 T12：按内容 sha 反查重锚 3 条（T5 改 error.hpp 后 -2 行：305→303、311→309、407→405）。
 # 共 5 条。
 
 ## cxx14/error/exception.hpp
-cxx14/error/exception.hpp:305 sha=3c52d87f9c35 [C] rethrow_exception 尾部 CXX14_BUILTIN_ABORT() 防御行（重抛原语不返回；标准要求不可达）
-cxx14/error/exception.hpp:311 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
-cxx14/error/exception.hpp:407 sha=c08e21e30604 [C] throw_with_nested 尾部 terminate() 防御行（函数为 CXX14_NORETURN，正常路径不可达）
+cxx14/error/exception.hpp:303 sha=3c52d87f9c35 [C] rethrow_exception 尾部 CXX14_BUILTIN_ABORT() 防御行（重抛原语不返回；标准要求不可达）
+cxx14/error/exception.hpp:309 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
+cxx14/error/exception.hpp:405 sha=c08e21e30604 [C] throw_with_nested 尾部 terminate() 防御行（函数为 CXX14_NORETURN，正常路径不可达）
 
 ## cxx14/error/system_error.hpp
 cxx14/error/system_error.hpp:422 sha=657a98ffbe2e [EH] operator==(condition,code) 短路表达式的 EH edge（两类别 equivalent 调用均覆盖，异常边恒 0）

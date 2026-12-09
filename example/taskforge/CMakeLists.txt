@@ -1,7 +1,7 @@
 # =============================================================================
-# taskforge —— cxx14_on_cxx98 的业务集成示例（同一套源码双构建）
+# taskforge —— cxx14_on_cxx98 的业务集成示例（纯 C++98 库 + 可自选消费方标准）
 #
-# 两种使用方式（本文件用 CMAKE_SOURCE_DIR/CMAKE_CURRENT_SOURCE_DIR 守卫区分）：
+# 两种集成方式（本文件用 CMAKE_SOURCE_DIR/CMAKE_CURRENT_SOURCE_DIR 守卫区分）：
 #
 #   1) 顶层接入（推荐，随库一起构建）：
 #        cmake -S . -B build -DCXX14_BUILD_EXAMPLES=ON
@@ -15,10 +15,16 @@
 #        cmake -S example/taskforge -B build
 #        cmake --build build -j2 && ctest --test-dir build --output-on-failure
 #      TASKFORGE_USE_CXX14_LIB 默认 OFF（C++14 + std 别名，行为基线）；
-#      传 -DTASKFORGE_USE_CXX14_LIB=ON 走 C++98 + cxx14_on_cxx98：
+#      传 -DTASKFORGE_USE_CXX14_LIB=ON 走 cxx14_on_cxx98：
 #        cmake -S example/taskforge -B build-cxx14 \
 #          -DTASKFORGE_USE_CXX14_LIB=ON \
 #          -DTASKFORGE_CXX14_ROOT=/path/to/cxx14-on-cxx98
+#
+# 语言标准与库集成解耦：库头是纯 C++98 代码，消费方可用 C++98/11/14/17/20
+# 编译器包含（语义仍 C++98）。TASKFORGE_CXX_STANDARD 显式覆盖消费方标准
+# （lib 模式默认 98；std 别名模式默认 14、要求 C++14+）。第 4 组合示例：
+#   cmake -S example/taskforge -B build-lib-cxx14 \
+#     -DTASKFORGE_USE_CXX14_LIB=ON -DTASKFORGE_CXX_STANDARD=14
 #
 # 保持 CMake 2.8.12 兼容（老 CentOS6 环境）：只用 option/if/路径探测级别语法。
 # =============================================================================
@@ -33,7 +39,7 @@ else()
   set(TASKFORGE_STANDALONE FALSE)
 endif()
 
-# 两种构建模式默认值（option() 不覆盖用户显式 -D 传入的 cache 值）：
+# 两种集成方式默认值（option() 不覆盖用户显式 -D 传入的 cache 值）：
 #   * 独立构建默认 std 别名（C++14），保持示例原本的行为基线；
 #   * 子目录模式默认消费 cxx14_on_cxx98（C++98）——示例的意义就是展示本库。
 if(TASKFORGE_STANDALONE)
@@ -47,18 +53,38 @@ endif()
 set(TASKFORGE_CXX14_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.."
     CACHE PATH "Path to cxx14_on_cxx98 checkout (repo root)")
 
+# 语言标准与「std 别名 / cxx14 库」解耦（R4 T10）：
+#   * cxx14 库头是纯 C++98 代码，消费方可用 C++98/11/14/17/20 编译器包含
+#     （语义仍为 C++98）；
+#   * 默认：cxx14 库模式 98（交付标准）、std 别名模式 14（std 基线，示例自身
+#     使用 std::shared_timed_mutex）；用 -DTASKFORGE_CXX_STANDARD=<值> 覆盖；
+#   * std 别名模式要求 C++14+（示例自身语义，不是库的限制）。
+set(TASKFORGE_CXX_STANDARD "" CACHE STRING
+    "C++ standard used to compile taskforge (98/11/14/17/20; default: 98 for cxx14 lib, 14 for std aliases)")
+if("${TASKFORGE_CXX_STANDARD}" STREQUAL "")
+  if(TASKFORGE_USE_CXX14_LIB)
+    set(TASKFORGE_CXX_STANDARD 98)
+  else()
+    set(TASKFORGE_CXX_STANDARD 14)
+  endif()
+endif()
+set(_TASKFORGE_SUPPORTED_CXX_STANDARDS 98 11 14 17 20)
+list(FIND _TASKFORGE_SUPPORTED_CXX_STANDARDS "${TASKFORGE_CXX_STANDARD}" _taskforge_std_index)
+if(_taskforge_std_index EQUAL -1)
+  message(FATAL_ERROR
+    "TASKFORGE_CXX_STANDARD=${TASKFORGE_CXX_STANDARD} 不支持；允许 98/11/14/17/20")
+endif()
+if(NOT TASKFORGE_USE_CXX14_LIB AND _taskforge_std_index LESS 2)
+  message(FATAL_ERROR
+    "std 别名模式需要 C++14+（示例自身使用 std::shared_timed_mutex）；"
+    "纯 C++98 请用 -DTASKFORGE_USE_CXX14_LIB=ON（此时默认 TASKFORGE_CXX_STANDARD=98）")
+endif()
+
 if(CMAKE_VERSION VERSION_LESS 3.1)
-  if(TASKFORGE_USE_CXX14_LIB)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++98")
-  else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14")
-  endif()
+  # CMake 2.8.12 没有 CXX_STANDARD 属性：直接传编译器标准旗标。
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++${TASKFORGE_CXX_STANDARD}")
 else()
-  if(TASKFORGE_USE_CXX14_LIB)
-    set(CMAKE_CXX_STANDARD 98)
-  else()
-    set(CMAKE_CXX_STANDARD 14)
-  endif()
+  set(CMAKE_CXX_STANDARD ${TASKFORGE_CXX_STANDARD})
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
 endif()

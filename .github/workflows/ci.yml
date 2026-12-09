@@ -31,38 +31,46 @@ jobs:
                 -DCXX14_ENABLE_INFRA_TESTS=ON
       - name: 构建（-Wall -Wextra -pedantic 0 warning）
         run: cmake --build build -j2
-      - name: 全量 CTest（343 项）
+      - name: 全量 CTest（375 项：public 319 + integration 11 + infra 45）
         run: ctest --test-dir build --output-on-failure -j2
       - name: 门禁（run_all，零放行）
         run: python3 tools/guards/run_all.py --repo .
 
   install-consumer:
-    name: install-consumer (C++17 -Werror)
+    name: install-consumer (C++${{ matrix.std }} -Werror)
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # 纯 C++98 交付：消费方标准由调用方自选（库头在任意新标准下按 C++98 语义编译）。
+        # -Werror 严格档只到 C++14：C++17/20 的 std::uncaught_exception 弃用告警属
+        # 消费侧 B 类差异（见 install-consumer-cxx17-compile job），不放进 -Werror 档。
+        std: ['98', '11', '14']
     steps:
       - uses: actions/checkout@v4
       - name: 依赖
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake g++
-      - name: 安装到临时前缀
+      - name: 安装到临时前缀（BUILD_TESTING=OFF 隔离安装构建）
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build build -j2
           cmake --install build --prefix "$PWD/_prefix"
-      - name: 安装树断言（只有头文件）
+      - name: 安装树断言（只有头文件；181 头，新增/删除头必须同步）
         run: |
           test "$(find _prefix/include -name '*.hpp' | wc -l)" -eq 181
           test "$(find _prefix/include -name 'CMakeLists.txt' | wc -l)" -eq 0
           test "$(find _prefix/include -name 'README.md' | wc -l)" -eq 0
-      - name: find_package 消费者（C++17 -Werror）
+      - name: find_package 消费者（C++${{ matrix.std }} -Werror）
         run: |
           mkdir -p consumer && cd consumer
           cat > CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.5)
           project(consumer CXX)
-          set(CMAKE_CXX_STANDARD 17)
+          set(CMAKE_CXX_STANDARD ${{ matrix.std }})
           set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(CMAKE_CXX_EXTENSIONS OFF)
           find_package(cxx14 8.1 CONFIG REQUIRED)
           add_executable(consumer main.cpp)
           target_link_libraries(consumer PRIVATE cxx14::cxx14 cxx14::container cxx14::smart_ptr)
@@ -80,6 +88,58 @@ jobs:
           }
           EOF
           cmake -S . -B build -DCMAKE_PREFIX_PATH="$PWD/../_prefix" -DCMAKE_CXX_FLAGS="-Wall -Wextra -pedantic -Werror"
+          cmake --build build -j2
+          ./build/consumer
+
+  install-consumer-cxx17-compile:
+    name: install-consumer (C++17 可编译，非 -Werror)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++
+      - name: 安装到临时前缀（BUILD_TESTING=OFF 隔离安装构建）
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build -j2
+          cmake --install build --prefix "$PWD/_prefix"
+      - name: 安装树断言（只有头文件；181 头，新增/删除头必须同步）
+        run: |
+          test "$(find _prefix/include -name '*.hpp' | wc -l)" -eq 181
+          test "$(find _prefix/include -name 'CMakeLists.txt' | wc -l)" -eq 0
+          test "$(find _prefix/include -name 'README.md' | wc -l)" -eq 0
+      # C++17 起 std::uncaught_exception 被弃用（C++20 移除）。库为纯 C++98 固定
+      # 使用该 C++98 入口（B 类边界：不提供 C++17 std::uncaught_exceptions() 分支），
+      # 因此 C++17 消费方会看到 deprecated-declarations 告警——这是消费侧标准库
+      # 弃用，不是库缺陷。本 job 只验证「可编译/可运行」，故意不加 -Werror。
+      - name: find_package 消费者（C++17 可编译；不加 -Werror）
+        run: |
+          mkdir -p consumer && cd consumer
+          cat > CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.5)
+          project(consumer CXX)
+          set(CMAKE_CXX_STANDARD 17)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(CMAKE_CXX_EXTENSIONS OFF)
+          find_package(cxx14 8.1 CONFIG REQUIRED)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE cxx14::cxx14 cxx14::container cxx14::smart_ptr)
+          EOF
+          cat > main.cpp <<'EOF'
+          #include <cxx14/cxx14.hpp>
+          #if !defined(CXX14_VERSION_ATLEAST) || !CXX14_VERSION_ATLEAST(8, 1, 0)
+          #error "cxx14 version macros missing"
+          #endif
+          int main() {
+            cxx14::shared_ptr<int> p(new int(7));
+            cxx14::vector<int> v;
+            v.push_back(*p);
+            return v[0] == 7 ? 0 : 1;
+          }
+          EOF
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$PWD/../_prefix" -DCMAKE_CXX_FLAGS="-Wall -Wextra -pedantic"
           cmake --build build -j2
           ./build/consumer
 
@@ -119,7 +179,7 @@ jobs:
         run: python3 tools/coverage_report.py --repo . --build-dir build-cov --gate
 
   examples:
-    name: examples (taskforge 两种构建模式)
+    name: examples (taskforge 三模式 + C++14 消费方组合)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -127,19 +187,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build
-      - name: 随主构建（CXX14_BUILD_EXAMPLES=ON）
+      - name: 模式一：随主构建（CXX14_BUILD_EXAMPLES=ON，示例测试标签 cxx14_examples）
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCXX14_BUILD_EXAMPLES=ON
           cmake --build build -j2
           ctest --test-dir build -L cxx14_examples --output-on-failure
-      - name: 独立构建两种模式（C++14 std / C++98 cxx14）
+      - name: 模式二/三/四：独立构建三种消费组合（std 基线 / cxx14 库 C++98 / cxx14 库 C++14）
         run: |
+          # 模式二：独立 std 别名基线（C++14，示例自身语义）
           cmake -S example/taskforge -B tf-std -G Ninja
           cmake --build tf-std -j2
           ctest --test-dir tf-std --output-on-failure
+
+          # 模式三：独立 cxx14 库（消费方标准默认 98）
           cmake -S example/taskforge -B tf-lib -G Ninja -DTASKFORGE_USE_CXX14_LIB=ON
           cmake --build tf-lib -j2
           ctest --test-dir tf-lib --output-on-failure
+
+          # 模式四（T10 新增）：C++14 消费方 + 纯 C++98 库（TASKFORGE_CXX_STANDARD 与库模式解耦）
+          cmake -S example/taskforge -B tf-lib14 -G Ninja \
+                -DTASKFORGE_USE_CXX14_LIB=ON -DTASKFORGE_CXX_STANDARD=14
+          cmake --build tf-lib14 -j2
+          ctest --test-dir tf-lib14 --output-on-failure
 
   lint-umbrella-warnings:
     name: lint（伞头 -Wconversion 零告警，gcc 必跑 / clang 有则跑）
@@ -154,9 +223,19 @@ jobs:
       # -Wall -Wextra -Wconversion -Werror 下零告警（伞头引入全部 18 个模块）。
       # gcc 必须存在（--require-gcc 缺失即 FAIL）；clang 由该 job 显式安装，
       # 因此直接 --require-clang（口径差异由脚本内 -Wno-sign-conversion 说明）。
-      - name: 伞头告警门禁（gcc 必跑 + clang 对等口径）
+      # 纯 C++98 交付：主口径显式 --std c++98；另跑消费方标准矩阵 98/11/14/17/20
+      # （98/11/14 为 -Werror 严格档；17/20 为消费方可编译档，只放行 C++17+
+      #  std::uncaught_exception 弃用这一已知 B 类告警，其余告警仍零容忍）。
+      - name: 伞头告警门禁（交付主口径 C++98；gcc 必跑 + clang 对等口径）
         run: |
           python3 tools/umbrella_warning_check.py --repo . --gate \
-            --require-gcc --require-clang
+            --require-gcc --require-clang --std c++98
+      - name: 消费方标准矩阵（c++98/c++11/c++14 严格 + c++17/c++20 可编译；gcc + clang）
+        run: |
+          for std in c++98 c++11 c++14 c++17 c++20; do
+            echo "== umbrella warning matrix: ${std} =="
+            python3 tools/umbrella_warning_check.py --repo . --gate \
+              --require-gcc --require-clang --std "$std"
+          done
       - name: 门禁自检（合成 fixture）
         run: python3 tools/umbrella_warning_check.py --selftest

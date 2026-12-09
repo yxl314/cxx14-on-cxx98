@@ -239,7 +239,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 `owner_less`/`hash`/`less` 等）。
 
 残差（`--gate --max-items` 全量输出）：**5 行**（`shared_ptr.hpp:619/815/890` 为
-gcov cleanup landing-pad；`unique_ptr.hpp:742/1063` 为 `_M_bool_dummy` 防御性不可达）
+gcov cleanup landing-pad；`unique_ptr.hpp:725/1046` 为 `_M_bool_dummy` 防御性不可达）
 + 49 行分支残臂（EH/跨实例化臂并集）。已按 lead 要求的机器可解析格式登记到
 `（已归档）`（54 行：`[EH]` 52 条 + `[C]` 2 条），
 **未修改 `.coverage-exceptions`**，待 lead 统一迁移锚点例外文件后 `--gate` 恢复 100%。

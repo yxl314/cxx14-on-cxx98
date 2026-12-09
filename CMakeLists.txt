@@ -92,7 +92,8 @@ option(CXX14_ENABLE_INSTALL
 # 示例工程开关（默认 OFF）：example/ 是「消费方集成示例」，不属于库本体测试集。
 # 打开后 add_subdirectory(example) 把 taskforge 示例纳入同一构建/CTest（其测试
 # 单独打标签 cxx14_examples，见 example/taskforge/CMakeLists.txt）。默认 OFF 保证
-# 默认 ctest 口径不变（330 项）。CMake 2.8.12 可用（option + if 级别语法）。
+# 默认 ctest 口径不变（330 项 = public 319 + integration 11；INFRA ON 时 375 项，
+# 示例 ON 再 +5 项 = 380）。CMake 2.8.12 可用（option + if 级别语法）。
 option(CXX14_BUILD_EXAMPLES
        "构建 example/ 下的示例工程（随主构建一起构建，测试标签 cxx14_examples）" OFF)
 
@@ -159,9 +160,13 @@ set(CXX14_BUILD_TESTS "${BUILD_TESTING}")
 # 这些旗标 → win11 MSVC 全量构建在第一个测试 TU 即失败：
 #   * UTF-8 头（注释里是多字节字符）按本地代码页 936 解码 → C4819×20；
 #   * 未开启 C++ 异常展开（无 _CPPUNWIND）→ concurrency/future.hpp 触发
-#     “无可用异常 ABI” #error 与 C4530；
-#   * 无显式标准旗标（CMake 的 CXX_STANDARD 98 在 cl 上不产生标准旗标）→
-#     detail/platform/compiler/msvc_atomic.hpp 走错分支（C7525/C2061 75 errors）。
+#     “无可用异常 ABI” #error 与 C4530。
+# 纯 C++98 口径下保留 /std:c++14 的理由已更新（语言分支已删，不再存在
+# “CXX_STANDARD 98 在 cl 上不产生标准旗标 → msvc_atomic 走错分支”的旧问题）：
+#   * **MSVC 没有 C++98 模式**：cl 的最低可用标准档是 /std:c++14，库头是纯
+#     C++98 代码，在 cl 的 C++14 模式下按 C++98 语义编译；
+#   * oracle 参考侧以 C++14 编译 std:: 对照装置，依赖该全局旗标（MSVC 无
+#     /std:c++11，/std:c++14 即其第一个含 C++11 语义的档位）。
 # 统一加在 CMAKE_CXX_FLAGS（对库/测试/oracle 参考侧/第三方 gtest 与 try_compile
 # 全部生效），与已验收的 tools/msvc/run_one.bat（`/utf-8 /EHsc /std:c++14`）
 # 口径一致；只影响 MSVC。
@@ -389,7 +394,8 @@ endif()
 if(CXX14_BUILD_EXAMPLES)
   # 示例聚合层（example/CMakeLists.txt）：每个示例一个子目录。示例以
   # add_subdirectory 方式消费 cxx14_smart_ptr 目标（见各示例 CMakeLists 的
-  # 两种构建模式守卫），测试标签 cxx14_examples，与主测试集分离。
+  # 构建入口守卫：独立 project() / 顶层子目录；消费方标准由 TASKFORGE_CXX_STANDARD
+  # 与库集成方式解耦），测试标签 cxx14_examples，与主测试集分离。
   add_subdirectory(example)
 endif()
 

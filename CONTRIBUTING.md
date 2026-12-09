@@ -17,7 +17,8 @@
 ## 2. 快速开始
 
 ```bash
-# 构建 + 全量测试（发布验收 375 项：public 319 + integration 11 + infra 45；默认 330）
+# 构建 + 全量测试（375 项：public 319 + integration 11 + infra 45；
+# 默认构建 330 项 = 319 + 11；-DCXX14_BUILD_EXAMPLES=ON 再 +5 = 380）
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCXX14_ENABLE_INFRA_TESTS=ON
 cmake --build build -j2
 ctest --test-dir build -j2 --output-on-failure
@@ -49,7 +50,7 @@ python3 tools/guards/run_all.py --repo .
 
 ## 5. PR 检查单
 
-- [ ] `ctest` 375/375 PASS（发布验收口径，INFRA ON；默认 330/330；或说明改动范围与理由）
+- [ ] `ctest` 375/375 PASS（`-DCXX14_ENABLE_INFRA_TESTS=ON`；默认构建 330/330；或说明改动范围与理由）
 - [ ] `python3 tools/guards/run_all.py --repo .` 15/15 PASS、违规 0
 - [ ] 新增公开 API：同步 `docs/test-contract/<module>.md` 契约（A/B/C/D 分类）
   + 负向用例（`tests/negative/`，`NEG-EXPECT` 正则）

@@ -1,11 +1,13 @@
 # taskforge —— 多线程可观测任务编排 / 告警引擎
 
-一个不依赖外部框架的 C++14 / C++98 双构建复合项目，用来作为 `cxx14_on_cxx98` 的完整业务示例。
+一个不依赖外部框架的复合业务示例项目，用来作为 `cxx14_on_cxx98` 的完整业务示例。
+`cxx14_on_cxx98` 库头是**纯 C++98** 代码，本示例的**消费方标准可自选**
+（C++98/11/14/17/20 均可编译本库，语义仍为 C++98）。
 
-本目录有**两种构建方式**：作为 `cxx14_on_cxx98` 顶层构建的可选子工程
+本目录有**两种集成方式**：作为 `cxx14_on_cxx98` 顶层构建的可选子工程
 （`-DCXX14_BUILD_EXAMPLES=ON`，推荐，示例直接消费本库的 `cxx14_smart_ptr` 目标），
-或独立工程（自带 `project()`，默认 C++14 + std 别名）。详见
-[构建方式](#构建方式) 一节。
+或独立工程（自带 `project()`，默认 C++14 + std 别名）。两种方式共覆盖
+**三种构建模式 + 一种消费方标准组合**，详见 [构建方式](#构建方式) 一节。
 
 当前阶段已完成 **V2 架构**，覆盖：
 
@@ -21,9 +23,9 @@
 - `unique_ptr` / `shared_ptr` / `weak_ptr` 生命周期；
 - 电商交易风控业务流水线。
 
-## 双构建
+## 构建模式与消费方标准
 
-同一套源码支持两种构建：
+同一套源码支持**三种构建模式 + 一种消费方标准组合**：
 
 ```cpp
 // include/taskforge/compat.hpp
@@ -35,8 +37,16 @@ namespace cxx14 = std;
 #endif
 ```
 
-- **默认构建**：C++14 + std 别名，作为行为基线；
-- **cxx14 构建**：C++98 + 最新 `cxx14_on_cxx98`，作为移植验证。
+- **模式一（顶层随主构建）**：`-DCXX14_BUILD_EXAMPLES=ON`，C++98 消费纯 C++98 库；
+- **模式二（独立 std 基线）**：默认 C++14 + std 别名，作为行为基线；
+- **模式三（独立 cxx14 库）**：`-DTASKFORGE_USE_CXX14_LIB=ON`，消费方标准默认
+  C++98（交付标准）；
+- **组合四（C++14 消费方 + 纯 C++98 库）**：`-DTASKFORGE_USE_CXX14_LIB=ON
+  -DTASKFORGE_CXX_STANDARD=14`，验证「新标准编译器包含纯 C++98 库头」。
+
+标准与库集成已解耦（R4 T10）：`TASKFORGE_CXX_STANDARD` 可取
+`98/11/14/17/20`；默认 cxx14 库模式 98、std 别名模式 14（std 基线自身使用
+`std::shared_timed_mutex`，要求 C++14+）。
 
 业务代码统一使用 `cxx14::` 命名空间：
 
@@ -94,8 +104,12 @@ cxx14::shared_timed_mutex
 ```bash
 cmake -S . -B build-ex -DCXX14_BUILD_EXAMPLES=ON -DCXX14_ENABLE_INFRA_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-ex -j2
-ctest --test-dir build-ex -N                 # 380 项 = 375 主测试 + 5 示例测试
+ctest --test-dir build-ex -N                 # 335 项 = 330 主测试 + 5 示例测试
 ctest --test-dir build-ex -L cxx14_examples  # 只跑 taskforge 示例测试（5 项）
+
+# 叠加 infra 门禁测试集（发布验收口径）：380 项 = 375 主测试 + 5 示例测试
+cmake -S . -B build-ex -DCXX14_BUILD_EXAMPLES=ON \
+      -DCXX14_ENABLE_INFRA_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 ```
 
 此模式下本目录是 `add_subdirectory(example/taskforge)` 子工程：不重复声明
@@ -119,13 +133,23 @@ cmake -S example/taskforge -B build-cxx14 \
   -DTASKFORGE_CXX14_ROOT=/path/to/cxx14-on-cxx98
 cmake --build build-cxx14 -j2
 ctest --test-dir build-cxx14 --output-on-failure      # 5/5
+
+# 组合四：C++14 消费方 + 纯 C++98 库（新的标准档位，验证库头在 C++14 下
+# 按 C++98 语义编译）；TASKFORGE_CXX_STANDARD 可取 98/11/14/17/20
+cmake -S example/taskforge -B build-cxx14-std14 \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DTASKFORGE_USE_CXX14_LIB=ON \
+  -DTASKFORGE_CXX_STANDARD=14
+cmake --build build-cxx14-std14 -j2
+ctest --test-dir build-cxx14-std14 --output-on-failure   # 5/5
 ```
 
 独立模式的 `TASKFORGE_USE_CXX14_LIB=ON` 会探测库布局：
 现行布局 `<root>/include` + `<root>/src/libs.cpp`，兼容重构前旧布局
 `<root>/src/include` + `<root>/src/src/libs.cpp`。
 
-两种方式构建均 0 warning，测试 5/5 通过。cxx14 库的 API 差异、绕过方式和上游建议见
+两种集成方式、三种构建模式 + 组合四均 0 warning，测试 5/5 通过。cxx14 库的
+API 差异、绕过方式和上游建议见
 [`docs/cxx14-api-differences.md`](docs/cxx14-api-differences.md)。
 
 ## 构建与测试（独立模式）
@@ -282,5 +306,5 @@ include/taskforge/
 src/                         实现
 demo/                        电商风控业务示例入口（risk_pipeline.cpp）
 tests/                       综合/压力测试
-CMakeLists.txt               两种构建模式描述（独立 project() / 顶层 add_subdirectory）
+CMakeLists.txt               构建入口/标准选项描述（独立 project() / 顶层 add_subdirectory / TASKFORGE_CXX_STANDARD）
 ```

@@ -2,9 +2,12 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # v8.3.1 T5：atomic 去 C++11 关键字宏/语言档分支后整体重算行锚点；例外集合按 C++98 单口径实测未覆盖项重建。
-# 共 25 条。
+# v8.3.1 R4 T12：补登记 SYNC 后端 store/exchange CAS 重试臂 2 条（branch 统计波动）。
+# 共 27 条。
 
 ## cxx14/atomic/atomic.hpp
+cxx14/atomic/atomic.hpp:666 sha=e5311675a348 [C] SYNC 后端 store 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（docs/test-spec.md §5.1/§5.3）
+cxx14/atomic/atomic.hpp:676 sha=7c95875ac820 [C] SYNC 后端 exchange 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（docs/test-spec.md §5.1/§5.3）
 cxx14/atomic/atomic.hpp:1239 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
 cxx14/atomic/atomic.hpp:1242 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
 cxx14/atomic/atomic.hpp:1250 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
