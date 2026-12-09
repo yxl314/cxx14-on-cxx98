@@ -35,6 +35,14 @@ struct _Nullptr_obj
 {
   template<typename _Tp>
     operator _Tp*() const { return 0; }
+
+  /* MSVC 的 /std:c++14 未开 /Zc:__cplusplus 时 __cplusplus 仍为 199711L，
+     会走到本 C++98 替身分支；但本库 smart_ptr 在 C++11+ 的 unique_ptr/
+     shared_ptr 比较运算符形参已是 nullptr_t（= decltype(nullptr)），
+     需要从替身对象显式转换到 nullptr_t（win11 MSVC 19.51 实测 C2679）。 */
+#if CXX14_LANG_VERSION >= 201103L
+  operator decltype(nullptr)() const { return nullptr; }
+#endif
 };
 
 // C++98 下内部链接常量：每个 TU 一份，无 ODR 问题。
