@@ -78,3 +78,5 @@ example/taskforge/_v83build/
 !example/port/reports/
 !example/port/reports/**
 example/range-v3/
+# v8.3.1 并行队友的隔离本机构建目录（每个 agent 一个，不入库）
+_vb/

@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # canary（真实项目移植验收）只在以下场景跑：每周 schedule / 手动触发 /
+  # release 发布（不挂每次 push：全量 Catch2 1356 + CQ 6 组合太慢）。
+  schedule:
+    - cron: '0 3 * * 1'   # 每周一 03:00 UTC
+  workflow_dispatch:
+  release:
+    types: [published]
 
 jobs:
   build-test:
@@ -140,3 +147,54 @@ jobs:
           cmake -S example/taskforge -B tf-lib -G Ninja -DTASKFORGE_USE_CXX14_LIB=ON
           cmake --build tf-lib -j2
           ctest --test-dir tf-lib --output-on-failure
+
+  lint-umbrella-warnings:
+    name: lint（伞头 -Wconversion 零告警，gcc 必跑 / clang 有则跑）
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3 g++ clang
+      # 轻量 gate：只编译一个 #include <cxx14/cxx14.hpp> 的 TU，验证
+      # -Wall -Wextra -Wconversion -Werror 下零告警（伞头引入全部 18 个模块）。
+      # gcc 必须存在（--require-gcc 缺失即 FAIL）；clang 由该 job 显式安装，
+      # 因此直接 --require-clang（口径差异由脚本内 -Wno-sign-conversion 说明）。
+      - name: 伞头告警门禁（gcc 必跑 + clang 对等口径）
+        run: |
+          python3 tools/umbrella_warning_check.py --repo . --gate \
+            --require-gcc --require-clang
+      - name: 门禁自检（合成 fixture）
+        run: python3 tools/umbrella_warning_check.py --selftest
+
+  canary:
+    name: canary（真实项目移植：cpp-sort 1356 / ConcurrentQueue 6 组合 / A4 锚点）
+    # 只在 schedule（每周）/ 手动 workflow_dispatch / release published 跑；
+    # 不挂每次 push（全量 Catch2 + CQ 6 组合比常规 CI 慢一个量级）。
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ g++-11 clang patch rsync git
+      # 第三方基线按 pin 的 tag/commit 拉取，只落在 gitignore 路径（不入库、
+      # 不新增 vendor）；canary 的补丁/脚本/最小复现已随仓库入库。
+      - name: 拉取 pin 的只读基线（不入库）
+        run: bash _matrix/canary/fetch-baselines.sh
+      - name: canary（cpp-sort 1356 + CQ 6 组合 + A4 最小复现锚点）
+        run: |
+          bash _matrix/run_canary.sh \
+            --work "$RUNNER_TEMP/canary-work" \
+            --jobs 2 --keep
+      - name: 上传 canary 日志（失败也可诊断）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-logs
+          path: ${{ runner.temp }}/canary-work/logs
+          if-no-files-found: warn

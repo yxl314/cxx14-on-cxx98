@@ -20,7 +20,7 @@
 //   * CXX14_VERSION_MAJOR / MINOR / PATCH —— 三元组，与发布版本号一致；
 //   * CXX14_VERSION —— 编码整数（major*10000 + minor*100 + patch），
 //     可用于 `#if CXX14_VERSION >= 80100`（单调可比）；
-//   * CXX14_VERSION_STRING —— 版本串字面量 "8.3.0"；
+//   * CXX14_VERSION_STRING —— 版本串字面量 "8.3.1"；
 //   * CXX14_VERSION_ATLEAST(major, minor, patch) —— 版本 >= 指定三元组。
 //
 // 一致性由 tests/unit/cxx14/version_macros_test.cpp 的编译期合同测试
@@ -32,7 +32,7 @@
 
 #define CXX14_VERSION_MAJOR 8
 #define CXX14_VERSION_MINOR 3
-#define CXX14_VERSION_PATCH 0
+#define CXX14_VERSION_PATCH 1
 
 // 编码：三段十进制拼接入同一整数（major 最大 3 位 → *10000）。
 #define CXX14_VERSION_ENCODE(major, minor, patch) \
@@ -42,7 +42,7 @@
   CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR, CXX14_VERSION_MINOR, \
                        CXX14_VERSION_PATCH)
 
-#define CXX14_VERSION_STRING "8.3.0"
+#define CXX14_VERSION_STRING "8.3.1"
 
 // 版本比较：任一段更大即视为更新（按编码单调性等价）。
 #define CXX14_VERSION_ATLEAST(major, minor, patch) \
