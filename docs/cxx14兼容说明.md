@@ -359,9 +359,98 @@ allocator/ext_shim：`detail/platform/support/ext_shim.hpp` 只保留 GCC 原文
 合计 **290** 个；infra/negative/gcc/cross 需 `-DCXX14_ENABLE_INFRA_TESTS=ON` 才注册（infra **45** 个、legacy 语料 **22** 个，合计 **357**）。
 gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party/googletest`，无外部依赖。
 
+### 12.1 真实项目（cpp-sort / ConcurrentQueue）验证边界（v8.3.1）
+
+**证据来源**：`example/port/reports/findings.md`（真实项目移植报告，提交 `54e9431`；
+当前移植 worktree 为 `_wt/example-port/example/port/`，最小复现 `scripts/findings/p*.cpp`）。
+两份移植的实际结果：**cpp-sort 1.17.3 1356/1356 PASS、0 warning**；
+**ConcurrentQueue v1.0.5 6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架
+`std::vector<bool>` 竞态、与库无关；宿主 `<atomic>/<thread>/...` closure = 0）。
+移植过程暴露的**可用性边界**（签名对但消费方言/类型身份不一致）登记如下。
+
+#### B 类：与 std 语义背离（C++98 设计边界，适配后可用）
+
+| # | 设施 | 实测背离（最小复现要点） | 消费方适配建议 |
+|---|---|---|---|
+| B1 | `move/forward` | `cxx14::move` 返回 `tag<T>` 载体，不是 `T&&`；无引用折叠/完美转发（`p16_move_type.cpp`） | 移动构造/赋值点用 `cxx14::tag<T>` 形参或 `cxx14::move(...)` 实参；泛型转发处改写为 `fwd/forward` 单跳入口 |
+| B2 | `begin/end` | 依赖容器嵌套 `iterator/const_iterator` typedef；成员-only range 不匹配（`p3_begin.cpp`，与 **A2 同根因**） | C++98 消费方言：给 range 补五件套 typedef；C++11+ 消费方言由 **v8.3.1 修复中**（`__cplusplus >= 201103L` 分支的 `decltype(c.begin())` 形态） |
+| B3 | 迭代器 tag | `cxx14::*_iterator_tag` 与 `std::*_iterator_tag` 是两套类型（`is_same`/继承为 false，`p4_tags.cpp`） | 按泛型语义（`iterator_traits`/算法分派）使用，不要 `is_base_of<std::...>` 硬分派；跨库迭代器经本库 `distance/advance` 值语义互操作 |
+| B4 | `swap` | `cxx14::swap(int&,int&)` 无匹配（泛型重载仅类/联合、数组；`p20_swap.cpp`） | 标量/指针用宿主 `std::swap`；类类型可继续用 `cxx14::swap` |
+| B5 | `exchange` | 按值返回旧值要求 `T` 可拷贝；move-only 类型编译失败（`p9_exchange.cpp`） | move-only 改用 `cxx14::exchange(obj, cxx14::move(x))` 的 tag 入口（返回 `rvalue<T>` 载体） |
+| B6 | `declval` | 非引用 `T` 的 `declval<T>()` 返回 `T&`（C++11 为 `T&&`；`p24_declval.cpp`） | 仅用于未求值上下文/类型探测；需要右值语义处改写为 `tag<T>`/显式类型计算 |
+| B7 | `unique_ptr`/`make_unique` | 移动入口是 `tag<unique_ptr>` 载体；`make_unique` 返回工厂载体而非 `unique_ptr<T>`（`p14_uptr.cpp`、`p19_make_unique.cpp`） | `std::move(uptr)` 调用点改用 `cxx14::move(uptr)`；接收 `make_unique` 结果先存载体再 `release`/构造目标（C4 不吸收） |
+| B8 | `reverse_iterator`/`move_iterator` | 与宿主 `std::reverse_iterator/std::move_iterator` 是不同类（`p23_rev_identity.cpp`；cpp-sort 的 `iter_swap/iter_move` 定制点按 std 特化 → 重载歧义） | 定制点按本库类型写偏特化（`cxx14::reverse_iterator`/`cxx14::move_iterator`），或统一经 `iter_swap/iter_move` 通用函数而非类型特化 |
+| B9 | `pair/tuple` | 与宿主 `std::pair/std::tuple` 类型不同；`cxx14::get` 不接受 `std::pair`；无 `tuple_element` 互操作偏特化（`p10_pair.cpp`） | 边界处用转换构造（`cxx14::pair` 有 `std::pair` 互操作 ctor）；`get`/`tuple_element` 统一在 cxx14 类型上使用（C6 不吸收） |
+
+#### C 类：不吸收的接口缺口（登记为 C，消费方需迁移）
+
+| # | 缺口 | 实测 | 不吸收理由 / 适配 |
+|---|---|---|---|
+| C4 | `make_unique` 返回 `unique_ptr<T>` | `decltype(make_unique<int>())` 是工厂载体（`p19`） | 返回值语义依赖 C++11 右值/删除函数；本库保留 tag 载体形态，消费方显式接收载体 |
+| C6 | `tuple_element/tuple_size/get` 对宿主 `std::pair/std::tuple` 互操作 | `cxx14::get<0>(std::pair<int,int>&)` 无匹配（`p10`） | 增加 std 类型偏特化会把“两套类型身份”问题扩大；建议在 cxx14 类型上使用，边界处显式转换 |
+| C7 | `wait_*_timed` 接受 `std::chrono` 形参 | 形参为 `cxx14::chrono::duration`，与 `std::chrono` 无隐式转换（CQ 4 处调用点） | 保留自足 chrono（不引宿主依赖）；消费方在边界处换算成 `cxx14::chrono` 单位/构造 |
+| C5 | `memory_order` 弱序 / fence | 有意只提供单一强序（已有 C 类登记） | 证据引用本报告 `p18_missing.cpp`；消费方保留宿主 `std::memory_order_*` 或接受 seq_cst |
+| C1 | alias template `*_t/*_v` | 语言级不可提供（已有 C 类登记） | 证据引用 `p5_alias.cpp`；消费方改写 `typename ...::type` |
+| C3 | `integral_constant::constexpr operator()` | C++98 无 `constexpr`（已有 C 类登记） | 证据引用 `p6_integral_constant.cpp`；用 `::value` 替代 |
+
+#### A 类（v8.3.1 修复中，非已修）
+
+- **A1** `is_integral/is_unsigned` 缺 `char16_t/char32_t`（C++11+ 消费方言才可见；
+  由 v8.3.1 修复中）。
+- **A2** `begin/end` 成员-only range（C++11+ 消费方言修复中，C++98 分支保持现行为）。
+- A3（伞头 `-Wconversion` 3 条）/A4（`atomic.hpp:600` 偶发误报）为质量项，由并行
+  修复/定位任务处理；本报告不复制其结论。
+
+> 纪律：以上边界**不改 `include/`**、不登记为“已修”；真实项目移植作为发布前
+> canary 复跑（`_matrix/canary`，v8.3.1 并行任务落地），任何 B/C 项变化需同步
+> 本表与 `docs/cxx14与std的能力对照表.md` §7.1。
+
 ## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）
 
 | 符号 | 位置 | 状态 | 说明 |
 |---|---|---|---|
 | `CXX14_PLATFORM_THREAD_ACTIVE_P`（`namespace cxx14` 版） | `include/cxx14/detail/platform/support/ext_shim.hpp` | **保留（有调用点，不可删）** | 第三轮 Wave-3 复核更正：本定义**被** `smart_ptr/shared_ptr_atomic.hpp` 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS` 分支，非限定名查找绑定本定义）调用 → 返回 1 表示「本实现用自旋锁串行化、非 lock-free」；删除会破坏公开 API。与之并存的 `detail/platform/os/{posix,win32,single}/gthread.hpp`（`namespace cxx14::detail::concurrency`）同名静态函数才供 gthread 原语使用。仅加注释标注，不删除、不改变行为；登记见 `r3-fix-c.md`（git 历史归档）§legacy 更正 |
 
+
+## 14. 真实项目 canary 与 A4 `atomic` 误报（v8.3.1）
+
+### 14.1 真实项目 canary（发布前验收）
+
+- 入口：`_matrix/run_canary.sh`（说明/基线 pin/输出契约见 `_matrix/canary/README.md`）。
+- 消费方基线（按 pin 的 tag/commit 只读引用，gitignore 不入库、不新增 vendor）：
+  cpp-sort 1.17.3（C++14，Catch2 全量 `1356` 项）与 moodycamel::ConcurrentQueue
+  v1.0.5（C++11，unittests `45` 项 × `{g++, g++-11, clang++-22} × {c++11, c++14}` 6 组合）。
+- 判据：cpp-sort `1356/1356` 且 0 warning；CQ 每组合 `45/45` 且本库头 0 warning
+  （上游 v1.0.5 测试自身的 2 条 `-Wself-move` 属第三方资产、单列不计）；用例数
+  漂移即 FAIL。缺基线/缺网络/缺编译器时打印 **SKIP 原因**，不输出假 PASS。
+- CI：`.github/workflows/ci.yml` 的 `canary` job 仅在 schedule（每周）/ 手动
+  `workflow_dispatch` / release published 触发，不挂每次 push。
+
+### 14.2 A4：`atomic` load 包装的 `-Wstringop-overflow`（GCC 14/15 `-O2` 误报）
+
+- **现象**：ConcurrentQueue 移植树 Release 构建时，本库头出现
+  `atomic.hpp:600:24: warning: '__atomic_load_8' writing 8 bytes into a region of
+  size 0 overflows the destination [-Wstringop-overflow=]`。
+- **复现条件**（最小复现：`_matrix/canary/repro/a4_atomic_load_overflow.cpp`，
+  约 30 行；canary 第 3 步把它作为回归锚点）：
+
+  | 维度 | 复现 | 不复现 |
+  |---|---|---|
+  | 编译器 | g++ 14.3.0 / 15.2.0 | g++ 11.5.0、clang 22 |
+  | 优化 | `-O2` / `-O3` | `-O0` / `-O1` |
+  | 标准 | `-std=c++11` / `-std=c++14` | — |
+  | 上下文 | 显式 producer `enqueue_bulk`（BLOCK_SIZE=4 的 custom traits） | 单条 `enqueue` |
+
+- **性质**：GCC 中端**误报**。同一调用形态在宿主 libstdc++ 的 `std::atomic` load
+  （`bits/atomic_base.h:501`）上同样告警；改写 wrapper（`__atomic_load` / volatile
+  指针 / 临时变量）只把告警迁移到新行、不消失，故不改热路径。
+- **处置**（方案 b，最小范围）：`include/cxx14/atomic/atomic.hpp` 的
+  `atomic_ops<atomic_backend_atomic, T>::load` 仅对该 `return` 一行做
+  `#pragma GCC diagnostic push/ignored("-Wstringop-overflow")/pop`，GCC 版本守卫用
+  平台层归一化宏 `CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000`
+  （business 头不出现原始 `__GNUC__`；platform_guard/raw_guard 零违规）。
+  14/15 实测复现、11 不复现；12/13 未实测按保守上界纳入；GCC<12 不展开，
+  centos6 gcc4.4.7 不受影响。
+  抑制范围只含一行、无内存写入语义，原子语义/性能路径不变；原子测试全 PASS。
+- **结果**：canary CQ 6 组合 `warns=0`；主仓 gcc15 Release 构建 0 warning；A4 最小
+  复现从 1 warning 变为 0。

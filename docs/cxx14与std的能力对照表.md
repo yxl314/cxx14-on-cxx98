@@ -592,6 +592,37 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 
 ---
 
+### 7.1 真实项目（cpp-sort / ConcurrentQueue）验证边界（v8.3.1）
+
+来源：`example/port/reports/findings.md`（提交 `54e9431`；worktree
+`_wt/example-port/example/port/`，最小复现 `scripts/findings/p*.cpp`）。
+实际结果：cpp-sort 1.17.3 **1356/1356 PASS / 0 warning**；ConcurrentQueue v1.0.5
+**6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架竞态；hook closure=0）。
+下表把移植暴露的 **B1–B9** 与**明确不吸收的 C4/C6/C7** 登记为边界；A1/A2 由
+v8.3.1 修复中（不是已修），C1/C3/C5 仅补证据引用。
+
+| 编号 | 设施 | 与 std 的差异 | 分类 | 最小复现要点 | 消费方适配 |
+|---|---|---|---|---|---|
+| B1 | `move/forward` | 返回 `tag<T>` 载体而非 `T&&`；无引用折叠 | B | `p16_move_type.cpp` | 移动点用 `tag<T>`/`cxx14::move`；转发用 `fwd/forward` 单跳 |
+| B2 | `begin/end` | 需嵌套 iterator typedef；成员-only range 不匹配（A2 同根因） | B/C++98 边界 | `p3_begin.cpp` | C++98：补五件套 typedef；C++11+ 消费方言由 v8.3.1 修复中 |
+| B3 | 迭代器 tag | `cxx14::*_iterator_tag` ≠ `std::*_iterator_tag`（两套类型） | B | `p4_tags.cpp` | 走 `iterator_traits`/算法分派，勿 `is_base_of<std::...>` 硬分派 |
+| B4 | `swap` | 标量/指针无 `cxx14::swap` 重载（仅类/数组） | B | `p20_swap.cpp` | 标量用宿主 `std::swap` |
+| B5 | `exchange` | 按值返回要求可拷贝；move-only 失败 | B | `p9_exchange.cpp` | move-only 用 tag 入口（返回 `rvalue<T>`） |
+| B6 | `declval` | `declval<T>()` 返回 `T&`（std 为 `T&&`） | B | `p24_declval.cpp` | 仅未求值上下文；右值语义处改显式类型计算 |
+| B7 | `unique_ptr`/`make_unique` | 移动入口为 `tag<unique_ptr>`；`make_unique` 返回工厂载体 | B | `p14_uptr.cpp`、`p19` | 调用点改 `cxx14::move(uptr)`；结果显示接收载体 |
+| B8 | `reverse/move_iterator` | 与 `std::reverse_iterator/std::move_iterator` 不同类（特化歧义） | B | `p23_rev_identity.cpp` | 定制点按 cxx14 类型偏特化，或经 `iter_swap/iter_move` 通用函数 |
+| B9 | `pair/tuple` | 与宿主 std 类型不同；无 `get`/`tuple_element` 互操作 | B | `p10_pair.cpp` | 边界显式转换；`get/tuple_element` 用于 cxx14 类型 |
+| C4 | `make_unique` 返回 `unique_ptr<T>` | 返回工厂载体，非 `unique_ptr<T>` | C（不吸收） | `p19_make_unique.cpp` | 显式接收载体再构造目标 |
+| C6 | 宿主 `std::pair/std::tuple` 的 `get/tuple_element` 互操作 | `cxx14::get<0>(std::pair<...>&)` 无匹配 | C（不吸收） | `p10_pair.cpp` | 在 cxx14 类型上使用，边界处转换 |
+| C7 | `wait_*_timed` 的 `std::chrono` 形参 | 形参为 `cxx14::chrono::duration`，无隐式转换 | C（不吸收） | CQ 移植 4 处调用点 | 边界换算为 cxx14::chrono |
+| C1 | alias template `*_t/*_v` | 语法级不可提供（已有 C 登记） | C | `p5_alias.cpp` | 改写 `typename ...::type` |
+| C3 | `integral_constant` constexpr `operator()` | C++98 无 constexpr（已有 C 登记） | C | `p6_integral_constant.cpp` | 用 `::value` |
+| C5 | `memory_order` 弱序/fence | 有意只提供单一强序（已有 C 登记） | C | `p18_missing.cpp` | 保留宿主强序或接受 seq_cst |
+| A1/A2 | `char16_t/char32_t` trait / 成员-only range | C++11+ 消费方言可见的缺陷 | A（**v8.3.1 修复中**，非已修） | `p1_char_traits.cpp`、`p3_begin.cpp` | 等待修复；临时可定向回退宿主 std 实现 |
+
+> 证据索引：`example/port/logs/`（cpp-sort build/ctest、CQ 矩阵/TSan/closure），
+> 复现命令见 findings.md §6。本表不改变 A/B/C/D 契约统计口径（§6），也不新增契约行。
+
 ## 8. 数据来源与证据索引
 
 | 内容 | 路径（相对 `~/桌面/tmp/cxx14-local/` 或仓库根） |
