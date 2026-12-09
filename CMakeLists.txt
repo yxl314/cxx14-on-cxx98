@@ -92,7 +92,7 @@ option(CXX14_ENABLE_INSTALL
 # 示例工程开关（默认 OFF）：example/ 是「消费方集成示例」，不属于库本体测试集。
 # 打开后 add_subdirectory(example) 把 taskforge 示例纳入同一构建/CTest（其测试
 # 单独打标签 cxx14_examples，见 example/taskforge/CMakeLists.txt）。默认 OFF 保证
-# 默认 ctest 口径不变（335 项）。CMake 2.8.12 可用（option + if 级别语法）。
+# 默认 ctest 口径不变（330 项）。CMake 2.8.12 可用（option + if 级别语法）。
 option(CXX14_BUILD_EXAMPLES
        "构建 example/ 下的示例工程（随主构建一起构建，测试标签 cxx14_examples）" OFF)
 

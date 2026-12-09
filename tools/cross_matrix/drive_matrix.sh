@@ -2,11 +2,12 @@
 # ============================================================================
 # drive_matrix.sh —— 跨系统矩阵驱动（Linux 侧编排；串行锁 + 串行测试）
 #
-# 做法：把当前工作树的 src/ + tools/cross_matrix/run_group.py 打包同步到各目标
-# 机，在目标机上用 run_group.py 逐组（编译器 × 64/32 × Debug/O1/O2/O3）编译并
-# 运行当前树公开模块的 C++98 gtest 运行时用例（实际数量以 run_group.py 当次
-# 发现为准；当前 MSVC 编排 staged 86 = native 76 + win32-emulation 10，
-# 该 86 口径仅适用于 MSVC，跨系统 Linux/macOS/MinGW 不得写死）。
+# 做法：把当前工作树按**新布局**（include/ tests/ third_party/ src/ +
+# tools/cross_matrix/run_group.py）打包同步到各目标机，在目标机上用
+# run_group.py 逐组（编译器 × 64/32 × Debug/O1/O2/O3）编译并运行当前树公开
+# 模块的 C++98 gtest 运行时用例（实际数量以 run_group.py 当次发现为准：
+# 当前树 319 = 310 native + 9 win32-emulation；历史 MSVC 86 口径已过期，
+# 跨系统 Linux/macOS/MinGW 一律不得写死用例数）。
 #
 # 串行保证（task-26 B2 硬性要求）：
 #   * 每台机器一个锁文件（本机在 <CXX14_MATRIX_WORK>/locks/<host>.lock；远程在
@@ -59,6 +60,11 @@ LOCK_TIMEOUT="${CXX14_MATRIX_LOCK_TIMEOUT:-21600}"
 # 持久磁盘工作目录（用户禁止系统临时盘）：stage/lock/scripts/results 全部派生于此。
 MATRIX_WORK="${CXX14_MATRIX_WORK:-/home/wpx/桌面/tmp/cxx14-matrix-work}"
 STAGE_TAR="$MATRIX_WORK/src.tgz"
+# [PURE98-PATHS] 源码打包清单：新布局四目录 + 运行器。dry-run 打印同一清单，
+# 校验器（validate_matrix_plan.py）据此断言 tar 含 include/tests/third_party/src，
+# 防止「只打包 src/ 旧树 → 目标机 TU=0 + ENV-FAIL」回归。
+PACKAGE_PATHS="include tests third_party src tools/cross_matrix/run_group.py"
+PACKAGE_EXCLUDES="--exclude=third_party/gcc-6.4"
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10"
 SCP_OPTS="-q -o BatchMode=yes -o ConnectTimeout=10"
 
@@ -403,6 +409,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
     sed 's/^/     combo: /' "$PLAN_DIR/$h.tsv"
   done
   echo "== dry-run：理论 $theoretical，组表有效 $total_combos，P28 排除 $excluded，组表未列 $unlisted（未列项=组表未声明的结构性排除，口径见 matrix_plan.json；不在执行器伪造 UNSUPPORTED）"
+  echo "== dry-run：源码打包清单（不执行 tar/scp/ssh）"
+  echo "   tar czf \$STAGE_TAR -C \$REPO $PACKAGE_EXCLUDES $PACKAGE_PATHS"
   first=$(echo "$HOSTS" | awk '{print $1}')
   echo "== dry-run：$first 将执行的脚本（不执行）"
   echo "----- $first -----"
@@ -420,9 +428,8 @@ if [ "$SUMMARIZE_ONLY" -eq 1 ]; then
 else
 mkdir -p "$MATRIX_WORK"
 echo "== 打包源码 -> $STAGE_TAR"
-tar czf "$STAGE_TAR" -C "$REPO" \
-    --exclude='third_party/gcc-6.4' \
-    src tools/cross_matrix/run_group.py || exit 1
+# shellcheck disable=SC2086  # PACKAGE_PATHS/PACKAGE_EXCLUDES 按空格分词是刻意事实
+tar czf "$STAGE_TAR" -C "$REPO" $PACKAGE_EXCLUDES $PACKAGE_PATHS || exit 1
 
 # ---------------------------------------------------------------------------
 # 2. 每台机器一个后台进程（机器之间可并行；机器内部由脚本内锁 + 串行循环保证）

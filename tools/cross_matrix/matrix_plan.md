@@ -220,7 +220,7 @@ grep -E 'RESULT pass=' /home/wpx/cxx14-p7-matrix/out/ubuntu22-gcc64-Debug.log \
 
 ```bash
 tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' \
-  src tools/cross_matrix/run_group.py
+  include tests third_party src tools/cross_matrix/run_group.py
 # 远端（以 ubuntu22 为例；macOS/honor/win11 同构；win11 经 msys2 bash.exe）
 ssh ubuntu22 "rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'"
 scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz

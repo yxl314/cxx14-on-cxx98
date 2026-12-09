@@ -580,7 +580,7 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 | U2 | macos 全部矩阵组 | ✅ R4 4/4 组 279/0/0 |
 | U3 | ubuntu22 其余 15 组 | ✅ R4 16/16 组全绿 |
 | U4 | 逐机宏探测（后端/宽度实测） | 本地不存在；文档中后端/宽度取值仍标「推导（未验证实测）」 |
-| U5 | `feat/r2-integration` 三配置全量 ctest | ✅ R4 冻结树 335/335 PASS、0 warning |
+| U5 | `feat/r2-integration` 三配置全量 ctest | ✅ R4 冻结树全绿、0 warning（冻结提交口径见归档矩阵报告） |
 | U6 | R4 矩阵单组 TU 数 | ✅ 固定为 **279**（275 + 4 R2 回归） |
 | U7 | 契约 §6.3 四处口径不一致 | 已登记，待契约维护者统一（不影响本表结论） |
 

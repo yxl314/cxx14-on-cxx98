@@ -112,7 +112,7 @@
 | # | 检查项 | 证据 |
 |---|---|---|
 | 1 | 版本单一事实源：`version.hpp` 三元组/字符串一致；无其他硬编码版本；无对已删历史版本策略页的悬空引用 | 编译期合同测试 + grep 输出 |
-| 2 | 全量构建 + `ctest -j2` 全绿（当前 **335/335**） | ctest 摘要 |
+| 2 | 全量构建 + `ctest -j2` 全绿（当前 **375/375**；INFRA ON，默认 330/330） | ctest 摘要 |
 | 3 | 门禁 `python3 tools/guards/run_all.py --repo .` 全 PASS；各 guard `--selftest` PASS | 门禁完整输出 |
 | 4 | `cmake --install` 到临时 prefix + 独立 `find_package(cxx14)` 消费者编译/运行 PASS（`cxx14::cxx14` + 17 模块目标） | 消费者日志 |
 | 5 | 工具链矩阵抽验：CMake 2.8.12 / 3.5 / 3.12 / 3.13 / 4.x；g++ 4.4.7 / 5.4 / 11 / 15；clang++（按发布范围） | 矩阵结果 |

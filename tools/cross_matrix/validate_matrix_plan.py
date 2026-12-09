@@ -14,6 +14,14 @@
   * 机器锁 /tmp/cxx14-matrix-<host>.lock、flock 等待 21600（默认）、串行证据说明；
   * 与 drive_matrix.sh / run_group.py / tools/msvc/run_matrix.sh 的源码参数交叉校验；
   * MSVC 2 组命令使用 run_matrix.sh --arch/--out，与 92 组分开。
+  * **[R4 P1-2 补盲区] 新布局事实断言**（只 dry-run/打包，不构建、不跑测试）：
+      - 真实执行 `run_group.py --repo . --cxx g++ --dry-run`：退出 0、无 ENV-FAIL、
+        `TU>0` 且 `RESULT dry-run=1 total=TU`（旧布局回归会 TU=0 + 缺 vendored gtest）；
+      - `drive_matrix.sh` 的 PACKAGE_PATHS 与 76 组 stage 模板、matrix_plan.md 的
+        tar 清单一致，且真实打包出的 tar 顶层含 include/ tests/ third_party/ src/
+        （只打旧 src/ 会令目标机 TU=0）；
+      - tools/msvc/run_matrix.sh 与 run_api_guard_windows.ps1 不再含旧布局
+        `$REPO_ROOT/src/{include,tests}` 路径。
 
 用法：
   python3 tools/cross_matrix/validate_matrix_plan.py [--print]
@@ -23,7 +31,11 @@
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tarfile
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "matrix_plan.json")
@@ -31,7 +43,17 @@ MD = os.path.join(HERE, "matrix_plan.md")
 DRIVE = os.path.join(HERE, "drive_matrix.sh")
 RUN_GROUP = os.path.join(HERE, "run_group.py")
 RUN_MATRIX = os.path.join(HERE, "..", "msvc", "run_matrix.sh")
+PS1 = os.path.join(HERE, "..", "msvc", "run_api_guard_windows.ps1")
+REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DOC = os.path.join(HERE, "README.md")
+# [R4 P1-2] 新布局打包事实：tar 顶层必须有这些目录（只打旧 src/ 会让目标机 TU=0）。
+PACKAGE_TOP_DIRS = ("include", "tests", "third_party", "src", "tools")
+PACKAGE_KEY_FILES = (
+    "include/cxx14/cxx14.hpp",
+    "src/libs.cpp",
+    "tests/unit",
+    "tools/cross_matrix/run_group.py",
+)
 ORDER = ["ubuntu26", "ubuntu22", "ubuntu16", "centos6", "win11", "macos", "honor"]
 OPT = ["Debug", "O1", "O2", "O3"]
 REQUIRED = ["id", "host", "os", "arch", "compiler", "compiler_version", "cxx",
@@ -282,7 +304,129 @@ def main():
         check(token in md, "MD 含关键内容 %s" % token)
     check(md.count("| `") >= 92, "MD 表格行 >= 92（实际 %d）" % md.count("| `"))
 
-    # ---------------- 7. 汇总 ----------------
+    # ---------------- 7. 新布局事实断言（R4 P1-2 补盲区） ----------------
+    # 盲区回归形态：drive 只打旧 `src/`、run_group 只认 `src/include` ⇒ 目标机
+    # TU=0 + `ENV-FAIL 缺少 vendored gtest`，而旧校验器仍 PASS 4873 项。这里
+    # 直接执行真实 dry-run 与打包（不构建、不跑测试），断言事实而非模板文本。
+    ps1 = read(PS1)
+
+    # 7.1 drive_matrix.sh：打包清单变量（tar 与 dry-run 共用）
+    m = re.search(r'^PACKAGE_PATHS="([^"]+)"', drive, re.M)
+    check(m is not None, "drive_matrix.sh 声明 PACKAGE_PATHS 打包清单")
+    pkg_paths = m.group(1).split() if m else []
+    for d in ("include", "tests", "third_party", "src"):
+        check(d in pkg_paths,
+              "drive PACKAGE_PATHS 含 %s/（实际 %s）" % (d, pkg_paths))
+    check("tools/cross_matrix/run_group.py" in pkg_paths,
+          "drive PACKAGE_PATHS 含 tools/cross_matrix/run_group.py（实际 %s）"
+          % pkg_paths)
+    check('tar czf "$STAGE_TAR" -C "$REPO" $PACKAGE_EXCLUDES $PACKAGE_PATHS'
+          in drive, "drive 打包命令使用 PACKAGE_PATHS（tar 与 dry-run 同源）")
+
+    # 7.2 76 组 stage 模板 + matrix_plan.md 的 tar 清单同步
+    stage_tars = []
+    for c in combos:
+        if c["host"] == "ubuntu26":
+            continue  # 本机直跑，无 tar
+        stage = " ".join(c["commands"].get("stage") or [])
+        stage_tars.append((c["id"], stage))
+    check(len(stage_tars) == 76, "远端 stage 模板 76 组（实际 %d）"
+          % len(stage_tars))
+    for cid, stage in stage_tars:
+        for d in ("include", "tests", "third_party", "src"):
+            check((" %s " % d) in (" %s " % stage),
+                  "stage 模板 %s 含 %s/ 打包目录" % (cid, d))
+        check("tools/cross_matrix/run_group.py" in stage,
+              "stage 模板 %s 含 tools/cross_matrix/run_group.py" % cid)
+    md_tar = "include tests third_party src tools/cross_matrix/run_group.py"
+    check(md_tar in md, "matrix_plan.md 的 tar 清单含新布局四目录 + 运行器")
+
+    # 7.3 真实打包：tar 顶层必须含 include/ tests/ third_party/ src/ tools/
+    excl = re.search(r'^PACKAGE_EXCLUDES="([^"]+)"', drive, re.M)
+    check(excl is not None, "drive_matrix.sh 声明 PACKAGE_EXCLUDES")
+    excludes = excl.group(1).split() if excl else []
+    tmpdir = tempfile.mkdtemp(prefix="cxx14_plan_tar_")
+    try:
+        tar_path = os.path.join(tmpdir, "stage.tgz")
+        cmd = ["tar", "czf", tar_path, "-C", REPO_ROOT] + excludes + pkg_paths
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT)
+            out, _ = proc.communicate()
+            rc = proc.returncode
+        except OSError as exc:
+            out, rc = str(exc).encode("utf-8", "replace"), 127
+        check(rc == 0, "源码打包命令可执行（rc=%d：%s）"
+              % (rc, out.decode("utf-8", "replace")[-300:]))
+        if rc == 0:
+            with tarfile.open(tar_path, "r:gz") as tf:
+                names = tf.getnames()
+            tops = set(n.split("/")[0] for n in names)
+            for d in PACKAGE_TOP_DIRS:
+                check(d in tops, "tar 顶层含 %s/（实际顶层 %s）"
+                      % (d, sorted(tops)))
+            for rel in PACKAGE_KEY_FILES:
+                check(any(n == rel or n.startswith(rel + "/") for n in names),
+                      "tar 含关键路径 %s" % rel)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    # 7.4 run_group.py 真实 dry-run：TU>0 且无 ENV-FAIL（旧布局回归即失败）
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, RUN_GROUP, "--repo", REPO_ROOT,
+             "--cxx", "g++", "--dry-run"],
+            cwd=REPO_ROOT, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        dry_out, _ = proc.communicate()
+        dry_rc = proc.returncode
+    except OSError as exc:
+        dry_out, dry_rc = str(exc).encode("utf-8", "replace"), 127
+    dry = dry_out.decode("utf-8", "replace")
+    check(dry_rc == 0, "run_group.py --dry-run 退出 0（rc=%d）" % dry_rc)
+    check("ENV-FAIL" not in dry, "run_group.py --dry-run 无 ENV-FAIL")
+    m = re.search(r"TU=(\d+)", dry)
+    tu = int(m.group(1)) if m else 0
+    check(tu > 0, "run_group.py --dry-run TU>0（实际 %d；旧布局=0）" % tu)
+    check(("RESULT dry-run=1 total=%d" % tu) in dry,
+          "dry-run RESULT total 与 TU 一致（TU=%d）" % tu)
+    for frag in ("include", "third_party/googletest", "src/libs.cpp"):
+        check(frag in dry, "dry-run 依赖/测试路径含 %s（新布局事实）" % frag)
+
+    # 7.5 drive_matrix.sh --dry-run：打包清单打印三目录（不执行 tar/scp/ssh）
+    try:
+        proc = subprocess.Popen(["bash", DRIVE, "--dry-run"],
+                                cwd=REPO_ROOT, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT)
+        drv_out, _ = proc.communicate()
+        drv_rc = proc.returncode
+    except OSError as exc:
+        drv_out, drv_rc = str(exc).encode("utf-8", "replace"), 127
+    drv = drv_out.decode("utf-8", "replace")
+    check(drv_rc == 0, "drive_matrix.sh --dry-run 退出 0（rc=%d）" % drv_rc)
+    check("源码打包清单" in drv, "drive --dry-run 打印源码打包清单")
+    check("include tests third_party src tools/cross_matrix/run_group.py" in drv,
+          "drive --dry-run 打包清单含 include/tests/third_party/src")
+
+    # 7.6 MSVC harness / PowerShell 入口无旧布局路径
+    check('"$REPO_ROOT/tests"' in rm,
+          "tools/msvc/run_matrix.sh 校验 $REPO_ROOT/tests（新布局）")
+    check("$REPO_ROOT/src/tests" not in rm,
+          "tools/msvc/run_matrix.sh 无旧布局 $REPO_ROOT/src/tests")
+    check("$REPO_ROOT/src/include" not in rm,
+          "tools/msvc/run_matrix.sh 无旧布局 $REPO_ROOT/src/include")
+    check("include src tests third_party tools" in rm,
+          "tools/msvc/run_matrix.sh 镜像 tar 含新布局五目录")
+    check("run_one.bat $arch . out" in rm,
+          "run_one.bat 以仓库根为 <src-root>（新布局）")
+    check('Join-Path $Repo "include"' in ps1,
+          "run_api_guard_windows.ps1 使用 Repo/include（新布局）")
+    check('Join-Path $Repo "src"' not in ps1,
+          "run_api_guard_windows.ps1 无旧布局 Repo/src")
+    check('Join-Path $Repo "tools\\api_guard.py"' in ps1,
+          "run_api_guard_windows.ps1 api_guard 路径为新布局")
+
+    # ---------------- 8. 汇总 ----------------
     methods = {}
     for c in combos:
         methods[c["build_method"]] = methods.get(c["build_method"], 0) + 1
@@ -300,7 +444,9 @@ def main():
             print("  - " + e)
         return 1
     print("PASS：数字自洽、92 组命令模板与当前 run_group.py 执行器一致、"
-          "锁/串行/honor -j2/MSVC 单列口径完整（未构建/未跑测试）")
+          "锁/串行/honor -j2/MSVC 单列口径完整；"
+          "新布局事实（dry-run TU=%d>0 无 ENV-FAIL、tar 含 %s）已验证"
+          "（未构建/未跑测试）" % (tu, "/".join(PACKAGE_TOP_DIRS)))
 
     if "--print" in sys.argv:
         print("\n== dry-run 示例命令（仅打印，不执行）==")

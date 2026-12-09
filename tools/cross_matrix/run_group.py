@@ -156,14 +156,56 @@ PUBLIC_TEST_DIRS = frozenset([
 ])
 
 
-def discover_tests(repo):
-    roots = [os.path.join(repo, "src", "tests", "unit"),
-             os.path.join(repo, "src", "tests", "integration")]
+# ---- [PURE98-PATHS] 源树布局事实化（新布局优先，保留旧布局兼容）------------
+# 标准模块化布局（v8.3 后）：
+#   <repo>/include/cxx14/**、<repo>/tests/{unit,integration}/**、
+#   <repo>/third_party/googletest、<repo>/src/libs.cpp
+# 历史旧布局（本仓库重构前）：
+#   <repo>/src/{include,tests,third_party,src/libs.cpp}
+# 也接受 --repo 直接指向旧布局的 src 目录（历史命令行）。
+# 布局只由磁盘事实探测，不靠版本号/环境变量；找不到时按新布局报错（避免静默 TU=0）。
+
+
+def _make_layout(root):
+    """把 <root> 视为项目根，派生五项路径事实。"""
+    return {
+        "root": root,
+        "include": os.path.join(root, "include"),
+        "tests": os.path.join(root, "tests"),
+        "gtest": os.path.join(root, "third_party", "googletest"),
+        "libs": os.path.join(root, "src", "libs.cpp"),
+    }
+
+
+def resolve_layout(repo):
+    """探测源树布局：返回含 root/include/tests/gtest/libs 的 dict。
+
+    优先新布局（repo/include/cxx14 + repo/tests/unit + repo/src/libs.cpp），
+    其次旧布局（repo/src/include/cxx14 + repo/src/tests/unit +
+    repo/src/src/libs.cpp），最后尝试把 repo 本身当旧布局 src 目录。
+    全部不命中时返回新布局形状（后续 ENV-FAIL 会打印缺失路径，便于排障）。
+    """
+    repo = os.path.abspath(repo)
+    candidates = [repo, os.path.join(repo, "src")]
+    for root in candidates:
+        lay = _make_layout(root)
+        if (os.path.isdir(os.path.join(lay["include"], "cxx14"))
+                and os.path.isdir(os.path.join(lay["tests"], "unit"))
+                and os.path.isfile(lay["libs"])):
+            return lay
+    return _make_layout(repo)
+
+
+def discover_tests(repo, layout=None):
+    layout = layout or resolve_layout(repo)
+    tests_root = layout["tests"]
+    roots = [os.path.join(tests_root, "unit"),
+             os.path.join(tests_root, "integration")]
     tests = []
     for root in roots:
         for path in glob.glob(os.path.join(root, "**", "*_test.cpp"),
                               recursive=True):
-            rel = os.path.relpath(path, os.path.join(repo, "src", "tests"))
+            rel = os.path.relpath(path, tests_root)
             parts = rel.split(os.sep)
             if len(parts) < 3 or parts[1] not in PUBLIC_TEST_DIRS:
                 continue
@@ -174,9 +216,10 @@ def discover_tests(repo):
     return sorted(tests)
 
 
-def _paths(repo):
-    inc = os.path.join(repo, "src", "include")
-    gtest_dir = os.path.join(repo, "src", "third_party", "googletest")
+def _paths(repo, layout=None):
+    layout = layout or resolve_layout(repo)
+    inc = layout["include"]
+    gtest_dir = layout["gtest"]
     gtest_inc = os.path.join(gtest_dir, "include")
     return inc, gtest_dir, gtest_inc
 
@@ -274,10 +317,11 @@ def build_plan(repo, outdir, cxx, flags, link_extra, stdref_cxx=None,
                stdref_flag=None, extra=None):
     """返回 (deps, tests)：每项含完整命令，供执行与 --dry-run/失败复现共用。"""
     extra = extra or []
-    inc, gtest_dir, gtest_inc = _paths(repo)
+    # [PURE98-PATHS] 依赖/测试路径全部来自布局探测，不再硬编码 src/ 前缀。
+    lay = resolve_layout(repo)
+    inc, gtest_dir, gtest_inc = _paths(repo, lay)
     deps = [
-        ([cxx] + flags + ["-I", inc, "-c",
-                          os.path.join(repo, "src", "src", "libs.cpp"),
+        ([cxx] + flags + ["-I", inc, "-c", lay["libs"],
                           "-o", os.path.join(outdir, "libs.o")], "libs.cpp"),
         ([cxx] + flags + ["-I", inc, "-w", "-I", gtest_inc, "-I", gtest_dir,
                           "-c", os.path.join(gtest_dir, "src", "gtest-all.cc"),
@@ -289,8 +333,8 @@ def build_plan(repo, outdir, cxx, flags, link_extra, stdref_cxx=None,
          "gtest_main.cc"),
     ]
     tests = []
-    for path in discover_tests(repo):
-        rel = os.path.relpath(path, os.path.join(repo, "src", "tests"))
+    for path in discover_tests(repo, lay):
+        rel = os.path.relpath(path, lay["tests"])
         name = rel.replace(os.sep, "_")[:-4]
         obj = os.path.join(outdir, name + ".o")
         exe = os.path.join(outdir, name + (".exe" if os.name == "nt" else ""))
@@ -397,17 +441,31 @@ def main():
     label = args.label or _dot(os.path.basename(cxx)) + ("_" + _dot(" ".join(extra)) if extra else "")
     outdir = args.out or os.path.join(WORK_ROOT, "run-group")
     host = socket.gethostname()
-    inc, gtest_dir, gtest_inc = _paths(repo)
+    # [PURE98-PATHS] 布局事实只探测一次，TU/依赖/头路径全部取自同一事实。
+    layout = resolve_layout(repo)
+    inc, gtest_dir, gtest_inc = _paths(repo, layout)
+    tests = discover_tests(repo, layout)
     started = _ts()
 
+    print("LAYOUT: root=%s include=%s tests=%s gtest=%s libs=%s"
+          % (layout["root"], layout["include"], layout["tests"],
+             layout["gtest"], layout["libs"]))
     print("== GROUP host=%s label=%s opt=%s cxx=%s flags=%s link_flags=%s TU=%d "
           "start=%s" % (host, label, args.opt, cxx, " ".join(flags),
-                        " ".join(link_extra), len(discover_tests(repo)), started))
+                        " ".join(link_extra), len(tests), started))
     if args.jobs != 1:
         print("NOTE: --jobs=%d 被忽略：本运行器始终单进程串行（编译与测试均不并发）"
               % args.jobs)
+    if not os.path.isdir(layout["tests"]):
+        print("ENV-FAIL: 缺少测试树：%s（布局探测 root=%s）"
+              % (layout["tests"], layout["root"]))
+        return 2
     if not os.path.isdir(gtest_inc):
         print("ENV-FAIL: 缺少 vendored gtest：%s" % gtest_inc)
+        return 2
+    if not tests:
+        print("ENV-FAIL: 未发现任何 public 模块测试 TU（tests=%s；"
+              "禁止静默 TU=0 出矩阵证据）" % layout["tests"])
         return 2
     if os.path.isdir(outdir) and not args.dry_run:
         shutil.rmtree(outdir)
@@ -446,6 +504,7 @@ def main():
         res = {"label": label, "host": host, "opt": args.opt, "cxx": cxx,
                "flags": flags, "link_flags": link_extra, "dry_run": True,
                "tests": len(tests), "started_at": started, "serial": True,
+               "layout": layout,
                "stdref_cxx": stdref_cxx, "stdref_flag": stdref_flag,
                "oracle_pairs": len([t for t in tests if t["stdref"]])}
         if args.json:
