@@ -74,6 +74,8 @@
 - `patches/<project>/`：相对**基线**的 unified diff（`diff -ruN`），可重复应用；
 - `reports/<project>.md`：替换清单（文件/设施/行数）、编译告警、测试通过率、
   失败归因（我们的 bug / 缺 API / 语言语义边界）、复现命令；
+- `reports/triage-v8.3.1.md`：三份移植全部发现的**筛选结论**（吸收/不吸收 +
+  理由 + 适配建议 + 复跑状态）；
 - `scripts/`：`apply-port.sh`（基线→移植）、`build-<project>.sh`、`matrix.sh`；
 - 验收判据（逐级）：
   1. 移植副本在 gcc15/clang22 `-std=c++14` 下**编译通过**（cpp-sort 另含 C++14 测试 TU）；

@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <valarray>
 #include <vector>
@@ -201,4 +202,67 @@ TEST(ConsumerDialect, Char16Char32Traits)
   EXPECT_EQ(65, static_cast<int>(c32));
   EXPECT_EQ(static_cast<std::size_t>(2), sizeof(char16_t));
   EXPECT_EQ(static_cast<std::size_t>(4), sizeof(char32_t));
+}
+
+// ---------------------------------------------------------------------------
+// 6. A6–A9：C++11+ 消费方言的 type_traits 修复（其他工作线合入，lead 复核）
+//
+// 这些修复原先用裸 `__cplusplus >= 201103L` 守卫——MSVC 在 /std:c++14 下
+// `__cplusplus` 仍为 199711L（需 /Zc:__cplusplus），会退化成 C++98 分支；
+// 已统一改为平台层归一化宏 `CXX14_LANG_VERSION`（优先 `_MSVC_LANG`）。
+// 本 TU 以 C++11 编译，锁定这些分支在消费方言下真实生效且与 std 语义一致。
+// ---------------------------------------------------------------------------
+namespace consumer_dialect_fixture
+{
+struct NonTrivialNoexceptDtor
+{
+  ~NonTrivialNoexceptDtor() {}
+};
+
+struct PrivateDtor
+{
+private:
+  ~PrivateDtor() {}
+};
+} // namespace consumer_dialect_fixture
+
+TEST(ConsumerDialect, TypeTraitsCxx11Fixes)
+{
+  typedef ::std::unique_ptr<int> Uptr;
+
+  /* A7：declval 在 C++11+ 必须 noexcept（noexcept 传播链）。 */
+  static_assert(noexcept(cxx14::declval<int&>()), "declval 必须 noexcept");
+  static_assert(noexcept(cxx14::declval<int>()), "declval 必须 noexcept");
+
+  /* A6：move-only 类型按 T&& 判定（C++98「移动即拷贝」近似不得泄漏到消费方言）。 */
+  static_assert(cxx14::is_nothrow_move_constructible<Uptr>::value,
+                "unique_ptr 移动构造必须 nothrow");
+  static_assert(cxx14::is_nothrow_move_assignable<Uptr>::value,
+                "unique_ptr 移动赋值必须 nothrow");
+  static_assert(!cxx14::is_nothrow_copy_constructible<Uptr>::value,
+                "unique_ptr 拷贝构造被删除，必须 false");
+
+  /* A8：右值引用形态 trait 与 std 一致。 */
+  static_assert(cxx14::is_same<cxx14::remove_reference<int&&>::type, int>::value,
+                "remove_reference<int&&> 必须为 int");
+  static_assert(cxx14::is_same<cxx14::decay<int&&>::type, int>::value,
+                "decay<int&&> 必须为 int");
+  static_assert(cxx14::is_rvalue_reference<int&&>::value, "int&& 是右值引用");
+  static_assert(cxx14::is_reference<int&&>::value, "int&& 是引用");
+  static_assert(!cxx14::is_lvalue_reference<int&&>::value, "int&& 不是左值引用");
+  static_assert(!cxx14::is_function<int&&>::value, "int&& 不是函数类型");
+  static_assert(cxx14::is_same<cxx14::add_rvalue_reference<int>::type, int&&>::value,
+                "add_rvalue_reference<int> 必须为 int&&");
+  static_assert(cxx14::is_same<cxx14::add_lvalue_reference<int&&>::type, int&>::value,
+                "add_lvalue_reference<int&&> 必须为 int&（引用折叠）");
+
+  /* A9：析构 noexcept / 可析构判定（非平凡但 noexcept → true；私有 → false）。 */
+  static_assert(cxx14::is_nothrow_destructible<consumer_dialect_fixture::NonTrivialNoexceptDtor>::value,
+                "非平凡但 noexcept 析构必须判 nothrow");
+  static_assert(cxx14::is_destructible<consumer_dialect_fixture::NonTrivialNoexceptDtor>::value,
+                "公共析构必须可析构");
+  static_assert(!cxx14::is_destructible<consumer_dialect_fixture::PrivateDtor>::value,
+                "私有析构必须判不可析构");
+  static_assert(cxx14::is_nothrow_destructible<int[3]>::value,
+                "数组析构 noexcept 与元素一致");
 }

@@ -368,6 +368,16 @@ gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party
 `std::vector<bool>` 竞态、与库无关；宿主 `<atomic>/<thread>/...` closure = 0）。
 移植过程暴露的**可用性边界**（签名对但消费方言/类型身份不一致）登记如下。
 
+**v8.3.1 收口状态（2026-12-09）**：三份移植（cpp-sort / ConcurrentQueue / range-v3 0.12.0）
+的全部 A 类发现 A1–A9 与 C2 已吸收（`e2b5e94`/`5a3d849`/`cadd60b`/`7a453c7`/`8836ccb`/
+`e5c03ea`），修复均在 `CXX14_LANG_VERSION >= 201103L` 守卫内、C++98 口径逐字不变；
+range-v3 移植结果 414 处替换、**255/255 测试 PASS、0 error、0 新增告警**。
+B/C 边界逐条筛选理由与消费方适配建议见
+[`example/port/reports/triage-v8.3.1.md`](../example/port/reports/triage-v8.3.1.md)。
+**混用原则（用户口径）**：本库功能模块是自用实现，不承诺与宿主 std 双向混用——
+用了 `cxx14::chrono` 就不要混 `std::chrono`，`pair/tuple`、智能指针、迭代器 tag 同理；
+因此不提供 `std::chrono` 转换、`std::tuple` 互操作偏特化等“双轨”接口（C4/C6/C7/C8）。
+
 #### B 类：与 std 语义背离（C++98 设计边界，适配后可用）
 
 | # | 设施 | 实测背离（最小复现要点） | 消费方适配建议 |

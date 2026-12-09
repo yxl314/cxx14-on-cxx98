@@ -29,10 +29,9 @@
    （commit `e2b5b94`）、`is_nothrow_move_constructible/assignable` 对 move-only 类型误判
    false（commit `5a3d849`）。前者直接导致 range-v3 `test/view/zip.cpp` 两条
    `static_assert(noexcept(iter_move(it)))` 失败。
-2. **A 类，仍开放**：`is_nothrow_destructible` 对「非平凡但 noexcept」析构判 false（r01）；
-   **右值引用类型形态**（`T&&`）的 trait 覆盖缺失：`remove_reference/decay/is_reference/
-   is_rvalue_reference/is_function/add_*` 等与 std 不一致（r02，8 条差异）。R02 是面向
-   C++14 消费方的高价值修复点（任何 C++11+ 消费方都会命中）。
+2. **A 类，已修复（v8.3.1，commit `cadd60b`）**：`is_nothrow_destructible` 对
+   「非平凡但 noexcept」析构判 false（r01）；**右值引用类型形态**（`T&&`）的 trait
+   覆盖缺失（r02，8 条差异）。修复后 r01/r02 均 PASS；C++98 口径逐字不变。
 3. 其余 9 项为 C++98/类型身份**语义边界（B）**与**缺 API（C）**，逐条见 §6/§7。
 
 ## 1. 基线、环境与一个风险事件
@@ -197,10 +196,13 @@ ctest --test-dir /tmp/rv3-range-v3-build -j8 --output-on-failure
 
 > 未修改本库 `include/`；以下均为消费方视角，最小复现见 `logs/range-v3/repros/`
 > （编译命令：`g++ -std=c++14 -isystem <repo>/include -fsyntax-only <file>`）。
+>
+> **v8.3.1 收口状态**：A1–A5 已全部修复（`e2b5e94`/`5a3d849`/`cadd60b`），r01–r05
+> 现 PASS；B/C 边界与筛选理由见 [`triage-v8.3.1.md`](triage-v8.3.1.md)。
 
 ### A 类：真实缺陷 / 覆盖缺口（行为与 std 不同）
 
-**A1（仍开放）`is_nothrow_destructible` 对「非平凡但 noexcept」的析构判 false**（r01）
+**A1（已修复，v8.3.1，commit `cadd60b`）`is_nothrow_destructible` 对「非平凡但 noexcept」的析构判 false**（r01）
 - 实测：`struct S { ~S() {} };` → `std::is_nothrow_destructible<S>::value = 1`，
   `cxx14::... = 0`。GCC 无 `__is_nothrow_destructible`，cxx14 走
   `__has_trivial_destructor` 近似。
@@ -208,8 +210,10 @@ ctest --test-dir /tmp/rv3-range-v3-build -j8 --output-on-failure
   `box` 构造 SFINAE 失败（`view/remove_if`）。
 - 建议：`#if __cplusplus >= 201103L` 时用 `noexcept(declval<T&>().~T())` 探针（C++11+
   可直接写 noexcept 表达式）或探测内建；C++98 口径保持现近似。
+- **修复（v8.3.1，`cadd60b`，A9）**：改为析构表达式 SFINAE 探针（非平凡但 noexcept
+  判 true、私有析构判 false）；r01 现 PASS。
 
-**A2（仍开放）右值引用类型形态的 trait 覆盖缺失**（r02）
+**A2（已修复，v8.3.1，commit `cadd60b`）右值引用类型形态的 trait 覆盖缺失**（r02）
 - `remove_reference<int&&>` 返回 `int&&`（std: `int`）→ 连带 `decay<int&&>` 错误；
   `is_reference/is_rvalue_reference<int&&>` = false（std: true）；
   `is_function<int&&>` = true（std: false）；`add_lvalue_reference/add_pointer<int&&>`
@@ -219,6 +223,8 @@ ctest --test-dir /tmp/rv3-range-v3-build -j8 --output-on-failure
   `unsigned long&&`（`range/v3/range/conversion.hpp` 编译失败）。
 - 建议：全部 `remove_* / add_* / decay / is_*reference / is_function` 增加
   `#if __cplusplus >= 201103L` 的 `T&&` 偏特化（C++98 构建不可见，零回归）。
+- **修复（v8.3.1，`cadd60b`，A8）**：按建议补齐（含引用折叠与 abominable function）；
+  r02 现 PASS，8 条 MISMATCH 清零。
 
 **A3（已修复，本移植发现）`cxx14::declval` 未声明 noexcept**
 - 主仓 commit **`e2b5b94`**（C++11+ `declval() noexcept`；C++98 `throw()`）。
