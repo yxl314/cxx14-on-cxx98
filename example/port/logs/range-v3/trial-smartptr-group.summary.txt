@@ -1,0 +1,5 @@
+== 尝试启用 smartptr 组（unique_ptr/make_unique/shared_ptr）：失败
+错误统计：86 error / 2 个测试 TU 失败（test/view/any_view.cpp、test/view/conversion.cpp）
+主因：cxx14::unique_ptr 的移动入口是 const cxx14::tag<...>& 载体，C++14 的 std::move(u)
+      （T&&）不消费；make_unique 返回 rvalue<unique_ptr<T>> 工厂载体而不是 unique_ptr<T>。
+结论：B 类移动语义 tag 边界，unique_ptr/shared_ptr 保留宿主 std（见报告 §6 D10）。

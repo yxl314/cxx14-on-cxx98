@@ -1,0 +1,8 @@
+== 尝试启用 alias 模板重写（--alias）：失败
+错误统计：145522 error（其中 51163 'non-type template parameters of class type only available with -std=c++20'）；
+原因：range-v3 的 CPP_template/CPP_requires 宏把 enable_if 当宏实参拼接，
+       插入后破坏宏展开/requires 常量语境。
+结论：alias 模板整体保留宿主 std（C 类缺 API），仅对 bool 谓词的函数式转换做 ::value 改写。
+
+--- 关键错误样本 ---
+/home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/_wt/example-range-v3/example/range-v3/include/concepts/concepts.hpp:577:81: error: stray ‘\’ in program

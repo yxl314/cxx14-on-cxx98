@@ -26,7 +26,7 @@ source "${SCRIPT_DIR}/../lib-common.sh"
 
 CXX14_INCLUDE="${CXX14_INCLUDE:-${MAIN_ROOT}/include}"
 RV3_SRC="${RV3_SRC:-${WT_ROOT}/example/range-v3}"
-RV3_BUILD="${RV3_BUILD:-/tmp/rv3-port-build}"
+RV3_BUILD="${RV3_BUILD:-/tmp/rv3-range-v3-build}"
 RV3_CXX="${RV3_CXX:-g++}"
 RV3_JOBS="${RV3_JOBS:-6}"
 LOG_DIR="${PORT_DIR}/logs/range-v3"
