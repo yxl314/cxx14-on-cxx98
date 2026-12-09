@@ -31,13 +31,25 @@
 > `tools/check_contract_refs.py`。type_traits 为纯编译期模块：
 > 异常保证=无、复杂度=O(1)（表内统一口径）。
 >
-> **¹ 语言范围（第三轮审计 F1，重要）**：A/B 行语义等价/近似的前提是「类型可由
-> C++98 语法拼写」。C++11 独有类型/语法（`char16_t`/`char32_t`/`nullptr_t`、
-> 右值引用 `T&&`、变参模板相关类型等）不在 C++98 语言模型内；在 C++14 模式
-> （C++11 关键字可用）下实例化本库 trait 时与 `std::` 的差异属**语言范围**
-> （C 类，见 `docs/cxx14兼容说明.md` §5），不属实现缺陷。受影响 A 行：
-> A02/A07/A12/A17/A18/A20（行内标 ¹）。差分证据：第三轮 C 组
-> `probe/round3/type_traits/diff_fuzz.cpp`（char16_t/char32_t/`int&&` 族）。
+> **¹ 语言范围（第三轮审计 F1 + task-76 v8.3.1 收口）**：A/B 行语义等价/近似的
+> 前提是「类型可由 C++98 语法拼写」。C++11 独有类型/语法（`char16_t`/`char32_t`/
+> `nullptr_t`、右值引用 `T&&`、变参模板相关类型等）不在 C++98 语言模型内。
+> **task-76 起区分两种口径**：
+> ① C++98 交付基线：这些类型在 C++98 中不可拼写，本库 trait 不纳入，行为逐字
+>    不变（行内 ¹ 即此口径）；
+> ② C++11+ 消费方言（消费者以 `-std=c++11/14` 编译本库头，
+>    `CXX14_LANG_VERSION >= 201103L`）：整型判定表已在头文件内按语言模式守卫
+>    补齐 `char16_t`/`char32_t`，`is_integral`/`is_unsigned`/`is_arithmetic`/
+>    `is_signed` 对二者与 `std::` **一致（A）**；其余 C++11 独有语法差异（右值
+>    引用、变参、`nullptr_t` 等）仍属语言范围（C 类，见
+>    `docs/cxx14兼容说明.md` §5）。受影响 A 行（行内标 ¹）：
+>    A02/A07/A12/A17/A18/A20；其中 A02（is_integral）、A17（is_arithmetic）、
+>    A18（is_scalar）、A25（is_unsigned）的 `char16_t/char32_t` 部分在 C++11+
+>    消费方言下已补齐。差分证据：第三轮 C 组
+>    `probe/round3/type_traits/diff_fuzz.cpp`（char16_t/char32_t/`int&&` 族）；
+>    task-76 守卫：`tests/unit/cxx14/consumer_dialect_test.cpp:Char16Char32Traits`
+>    （C++11 模式，static_assert 对拍 std 语义）与
+>    `tests/unit/cxx14/consumer_dialect_test.cpp:UmbrellaUsable`。
 
 | # | 接口 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|

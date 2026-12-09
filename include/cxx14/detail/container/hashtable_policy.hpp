@@ -535,10 +535,17 @@ using ::std::ptrdiff_t;
     _M_next_bkt(::std::size_t __n) const;
 
     // Return a bucket count appropriate for n elements
+    //
+    // 桶数 = ceil(n / max_load_factor)。libstdc++ 原文为
+    // `__builtin_ceil(__n / (long double)_M_max_load_factor)`；这里显式走
+    // double 精度路径：__n 是桶数（size_t），实际规模 ≤ 2^53 时 double 可
+    // 精确表示该整数，结果与原文逐位一致（与 libstdc++ 行为对齐），同时消除
+    // `-Wfloat-conversion`（long double→double 隐式收窄）。
     ::std::size_t
     _M_bkt_for_elements(::std::size_t __n) const
     { return static_cast< ::std::size_t>(
-	CXX14_BUILTIN_CEIL(__n / (long double)_M_max_load_factor)); }
+	CXX14_BUILTIN_CEIL(static_cast<double>(__n)
+			   / static_cast<double>(_M_max_load_factor))); }
 
     // __n_bkt is current bucket count, __n_elt is current element count,
     // and __n_ins is number of elements to be inserted.  Do we need to

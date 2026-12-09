@@ -148,7 +148,10 @@ struct logical_not<void>
 // 独立包含功能对象模块时由本文件提供；与 smart_ptr 兼容层 ext_shim.hpp 的
 // 同名定义合并由伞头集成者执行（merke 计划见 docs/cxx14差分-02-STL.md §7）。
 // ---------------------------------------------------------------------------
-template <typename _Tp>
+// C++14 透明比较器契约（docs/test-contract/functional.md #2）：主模板带
+// `= void` 默认实参，使 `cxx14::less<>` 在 C++98/11/14 下都合法；空模板
+// 实参选择下面的 less<void> 特化（透明语义），非空实参仍走同质比较。
+template <typename _Tp = void>
 struct less
 {
   typedef _Tp first_argument_type;
