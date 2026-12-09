@@ -203,3 +203,18 @@ done
 - 修复（主仓 commit `5a3d849`）：`#if __cplusplus >= 201103L` 守卫下改用
   `is_nothrow_constructible<T, T&&>` / `is_nothrow_assignable<T&, T&&>`；C++98 行为不变；
   `tests/unit/type_traits/construct_test.cpp` 补 C++11+ 回归断言。
+
+### A7（**已修复**）`cxx14::declval` 未声明 noexcept
+
+- 发现场景：range-v3 `test/view/zip.cpp` 的 `static_assert(noexcept(iter_move(it)))`
+  失败（iter_move/invoke 链路有多处 `noexcept(declval...)`）。
+- 根因：C++11 的 `std::declval` 声明为 `add_rvalue_reference<T>::type declval() noexcept`；
+  本库只有普通声明，导致 `noexcept(cxx14::declval<int&>())` 恒为 **false**（std 为 true），
+  任何出现在 `noexcept(...)` 里的 declval 都翻成 false。
+- 最小复现：
+  ```cpp
+  static_assert(noexcept(cxx14::declval<int &>()), "");  // 修复前失败
+  static_assert(noexcept(cxx14::declval<int>()), "");     // 修复前失败
+  ```
+- 修复（主仓 commit `e2b5b94`）：C++11+ 守卫下加 `noexcept`，C++98 模式用 `throw()`
+  等价；`tests/unit/type_traits/construct_test.cpp` 补 C++11+ 回归断言。

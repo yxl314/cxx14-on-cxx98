@@ -1,0 +1,14 @@
+r01_is_nothrow_destructible.cpp            COMPILE-FAIL
+r02_rvalue_ref_traits.cpp                  PASS
+r03_declval_noexcept.cpp                   PASS
+r04_is_integral_char_types.cpp             PASS
+r05_is_nothrow_move_unique_ptr.cpp         PASS
+r06_integral_constant_constexpr.cpp        COMPILE-FAIL
+r07_tag_dispatch_identity.cpp              COMPILE-FAIL
+r08_is_move_constructible_moveonly.cpp     COMPILE-FAIL
+r09_unique_ptr_tag_move.cpp                COMPILE-FAIL
+r10_pair_tuple_identity.cpp                COMPILE-FAIL
+r11_alias_template_gap.cpp                 COMPILE-FAIL
+r12_iterator_tag_identity.cpp              PASS
+r13_allocator_interop.cpp                  PASS
+r14_tuple_interop_gap.cpp                  COMPILE-FAIL

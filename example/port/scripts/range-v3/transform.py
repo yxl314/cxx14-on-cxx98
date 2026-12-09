@@ -87,7 +87,8 @@ ITERATOR = ["next", "prev", "distance", "advance"]
 
 DECLVAL = ["addressof"]
 
-MEMORY = ["allocator", "allocator_traits", "unique_ptr", "make_unique"]
+ALLOCATOR = ["allocator", "allocator_traits"]
+SMARTPTR = ["unique_ptr", "make_unique", "shared_ptr", "make_shared"]
 
 # alias 模板重写（C++14 消费方拼写 -> C++98 等价展开）
 #   std::enable_if_t<A, B> -> typename cxx14::enable_if<A, B>::type
@@ -128,6 +129,18 @@ TAG_HOST = {
 
 # 定向回退的 trait（相对「全量 TRAITS」）：替换后实测无法收敛，保留宿主 std。
 # 每条原因会在报告 §4（缺口清单）逐条给出最小复现。
+# 已在库侧修复、可放心替换的能力（记录供报告引用）
+UPSTREAM_FIXED = {
+    "declval(ref-form) noexcept": "主仓 commit e2b5b94：C++11+ 声明 noexcept / C++98 throw()；"
+                                  "替换前 static_assert(noexcept(cxx14::declval<int&>())) 失败",
+    "is_integral<char16_t/char32_t>": "主仓 commit 5a3d849：C++11+ 补齐 char16_t/char32_t；"
+                                     "C++98 口径不变（cpp-sort 移植发现的 A 类缺口）",
+    "is_nothrow_move_constructible/assignable": "主仓 commit 5a3d849：C++11+ 按 T&& 判定；"
+                                               "修复前 std::unique_ptr 等 move-only 类型被误判 false",
+}
+
+# 定向回退的 trait（相对「全量 TRAITS」）：替换后实测无法收敛，保留宿主 std。
+# 每条原因会在报告 §4（缺口清单）逐条给出最小复现。
 ROLLED_BACK = {
     "decay": "A：cxx14::decay<T&&> 不剥右值引用（remove_reference 缺 T&& 偏特化）",
     "remove_reference": "A：cxx14::remove_reference<int&&> 返回 int&&",
@@ -140,6 +153,10 @@ ROLLED_BACK = {
     "is_nothrow_destructible": "A：非平凡但 noexcept 的析构判 false（GCC 无 __is_nothrow_destructible）",
     "is_move_constructible": "B：C++98 近似对 move-only 类型判 false（std 为 true）",
     "is_move_assignable": "B：C++98 近似对 move-only 类型判 false（std 为 true）",
+    "integral_constant/true_type/false_type": "B：cxx14::integral_constant 的非 constexpr 转换运算符在常量表达式"
+                        "（如 meta::bool_<...> 的 (bool) 转换、CPP_template 的 requires 常量语境）中不可用；"
+                        "集成器（meta/）依赖这些 conversion → 整组回退，最小复现见报告",
+
 }
 
 # 值语境重写：range-v3 大量使用 `std::is_X<...>()` 函数式转换（常量表达式语境），
@@ -203,9 +220,10 @@ FACILITIES = {
     "algorithm": ALGORITHM,
     "iterator": ITERATOR,
     "declval": DECLVAL,
-    "memory": MEMORY,
+    "allocator": ALLOCATOR,
+    "smartptr": SMARTPTR,
 }
-DEFAULT_ON = {"traits", "integral", "functional", "declval"}
+DEFAULT_ON = {"traits", "functional", "declval", "allocator"}
 DEFAULT_OFF = {"algorithm", "iterator", "memory"}
 
 # 定向回退（targeted rollback）：这些站点替换后无法收敛，保留宿主 std。
@@ -303,6 +321,8 @@ def in_regions(pos, regions):
 # ---------------------------------------------------------------------------
 def replace_simple(src, names, stats, regions):
     """整词替换 std::<name> -> cxx14::<name>，返回新源码。"""
+    if not names:
+        return src
     pattern = re.compile(r"\bstd::(" + "|".join(sorted(map(re.escape, names), key=len, reverse=True)) + r")\b")
 
     def repl(m):
@@ -424,9 +444,15 @@ def replace_alias(src, stats, regions):
             stats[alias] = stats.get(alias, 0) + 1
 
     for a in ALIAS_TYPE:
-        collect(a, "type", a[: -len("_t")])
+        base = a[: -len("_t")]
+        if base in ROLLED_BACK or base in TAG_HOST:
+            continue  # 基础 trait 保留宿主 std → alias 也保持宿主（类型语义一致）
+        collect(a, "type", base)
     for a in ALIAS_VALUE:
-        collect(a, "value", a[: -len("_v")])
+        base = a[: -len("_v")]
+        if base in ROLLED_BACK or base in TAG_HOST:
+            continue
+        collect(a, "value", base)
 
     # 从后往前应用，避免偏移失效
     out = src
@@ -464,7 +490,8 @@ def ensure_include(src):
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
-def transform_tree(root: Path, facilities, alias_mode, dry_run, stats_out, only=None):
+def transform_tree(root: Path, facilities, alias_mode, dry_run, stats_out, only=None,
+                   no_declval=False, no_value_cast=False):
     files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in (".hpp", ".h"))
     names = []
     for f in facilities:
@@ -486,8 +513,11 @@ def transform_tree(root: Path, facilities, alias_mode, dry_run, stats_out, only=
         masked = mask_source(src)
         regions = find_skip_regions(masked)
         stats = {}
-        new = rewrite_declval(src, stats, regions)
-        new = rewrite_value_casts(new, stats, regions)
+        new = src
+        if not no_declval:
+            new = rewrite_declval(new, stats, regions)
+        if not no_value_cast:
+            new = rewrite_value_casts(new, stats, regions)
         new = replace_simple(new, names, stats, regions)
         if alias_mode:
             new = replace_alias(new, stats, regions)
@@ -510,6 +540,7 @@ def transform_tree(root: Path, facilities, alias_mode, dry_run, stats_out, only=
         "root": str(root),
         "facilities": sorted(facilities),
         "alias_mode": bool(alias_mode),
+        "declval_rewrite": not no_declval,
         "files_total": len(files),
         "files_changed": changed_files,
         "replacements_total": total,
@@ -554,6 +585,9 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="只统计不写文件")
     ap.add_argument("--stats", type=Path, default=None, help="输出统计 JSON 路径")
     ap.add_argument("--only", type=Path, default=None, help="只替换文件内列出的名字（诊断用）")
+    ap.add_argument("--no-declval", action="store_true",
+                    help="关闭 declval 引用形式重写（需 cxx14::declval 已声明 noexcept；默认开启）")
+    ap.add_argument("--no-value-cast", action="store_true", help="诊断：不做 Trait<...>() -> ::value 重写")
     args = ap.parse_args(argv)
 
     if args.all:
@@ -574,7 +608,24 @@ def main(argv=None):
     if args.clean:
         baseline = args.baseline.resolve()
         if not baseline.is_dir():
-            ap.error("baseline 不是目录: %s" % baseline)
+            # 主仓只读基线可能被其他会话清理（range-v3 是 gitignore 的独立 clone）。
+            # 移植副本自身含 0.12.0 的 git clone（HEAD=a81477931），用 git archive
+            # 从 HEAD 恢复基线，保证 transform.py 在任意时刻可重放。
+            import subprocess
+            import tempfile
+
+            top = subprocess.run(["git", "-C", str(target), "rev-parse", "--show-toplevel"],
+                                 capture_output=True, text=True).stdout.strip()
+            if not top:
+                ap.error("baseline 不存在且 target 不在 git 仓库内，无法恢复基线: %s" % baseline)
+            tmp = Path(tempfile.mkdtemp(prefix="rv3-baseline-"))
+            archive = subprocess.run(["git", "-C", top, "archive", "HEAD"],
+                                     capture_output=True)
+            if archive.returncode != 0:
+                ap.error("git archive HEAD 失败，无法恢复基线")
+            subprocess.run(["tar", "-x", "-C", str(tmp)], input=archive.stdout, check=True)
+            baseline = tmp / "include"
+            print("[baseline] 主仓基线缺失，已从 %s/.git HEAD 恢复 0.12.0 基线" % top)
         if not args.dry_run:
             shutil.rmtree(target)
             shutil.copytree(baseline, target)
@@ -583,9 +634,11 @@ def main(argv=None):
     only = None
     if args.only:
         only = [ln.strip() for ln in args.only.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    stats = transform_tree(target, facilities, args.alias, args.dry_run, args.stats, only)
+    stats = transform_tree(target, facilities, args.alias, args.dry_run, args.stats, only,
+                           no_declval=args.no_declval, no_value_cast=args.no_value_cast)
     stats["rolled_back"] = dict(sorted(ROLLED_BACK.items()))
     stats["tag_host"] = sorted(TAG_HOST)
+    stats["upstream_fixed"] = dict(sorted(UPSTREAM_FIXED.items()))
     print(json.dumps({k: v for k, v in stats.items() if k != "per_file"},
                      ensure_ascii=False, indent=2))
     if args.stats:
