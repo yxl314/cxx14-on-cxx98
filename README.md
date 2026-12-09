@@ -49,7 +49,7 @@ cxx14-on-cxx98/
 ├── third_party/                   vendored：googletest 1.8.1、GCC 6.4 基线/参考/测试集
 ├── tools/                         门禁/探针/矩阵脚本（Python，无编译依赖）
 ├── config/                        cxx_tools 配置（ci / audit / standardize）
-├── example/taskforge/             完整业务示例（同一份源码支持 C++14 std 与 C++98 cxx14 双构建）
+├── example/taskforge/             完整业务示例（同源对照演示：C++14 `std` 版 vs C++98 `cxx14` 版）
 │   └── demo/ src/ include/ tests/ docs/   示例工程自身分层
 ├── docs/                          API 差分/模拟分析、兼容说明、测试规范、契约文档
 │   ├── VERSIONING.md              版本策略 / tag 纪律 / 兼容承诺边界
@@ -210,17 +210,18 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 `CXX14_BUILD_TESTS` 的 `-D` 值会进 CMake cache；要从「历史显式值」切回
 `BUILD_TESTING` 惯例，用 `-UCXX14_BUILD_TESTS` 复位。
 
-### 宿主语言标准（C++11 ~ C++20）
+### 宿主语言标准（仅 C++98）
 
-库本身以 **C++98** 编译（`CXX_STANDARD 98` + `CXX_EXTENSIONS OFF`），公开头同时
-保证在更高语言标准下**零告警**可用（`g++ 15.2` / `clang++ 22` ×
-`{98,11,14,17,20}` × `-Wall -Wextra -pedantic -Werror` 全部 PASS）：
+本库**只承诺 C++98 单一标准**：库以 `-std=c++98` 编译（`CXX_STANDARD 98` +
+`CXX_EXTENSIONS OFF`），公开头与测试均按 C++98 口径交付，不存在按语言标准
+切换实现的行为分支。
 
-- C++17 及以后宿主不再有 `std::uncaught_exception()`（C++17 起弃用、C++20 起
-  移除），库内部按 `__cplusplus` / `_MSVC_LANG` 版本守卫改用
-  `std::uncaught_exceptions()`（C++98/11/14 仍走旧入口），语义不变；
-- C++11 档不再依赖「C++14 放宽的 constexpr 函数体」扩展（`atomic` 指针特化
-  的编译期断言改为普通成员函数内的 `static_check`，诊断面不变）。
+- **C++14/17 编译器可以编译本库**（它只是 C++98 代码），但**不提供基于
+  C++11 的精确语义**：右值引用/`decltype`/变参模板/`constexpr` 等 C++11
+  设施不参与实现，与 `std` 的语义差异一律属 **B 类边界**（见
+  [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §5/§7）。
+- 早期按语言模式切换实现的多标准分支已删除（历史归档说明，见
+  [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §12.1）。
 
 ### MSVC 注意事项
 
@@ -319,7 +320,7 @@ target_link_libraries(app PRIVATE cxx14::cxx14)              # 整库
 | [docs/VERSIONING.md](docs/VERSIONING.md) | 版本策略、tag 纪律、兼容承诺边界、发布检查清单 |
 | [docs/source-distribution.md](docs/source-distribution.md) | 源码分发 vs 安装包契约（打包器指引） |
 | [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 贡献指南、安全策略、行为准则 |
-| [example/taskforge/](example/taskforge/) | 30+ 文件业务示例（线程池/DAG/背压/告警/配置中心），C++14 std 与 C++98 cxx14 双构建 |
+| [example/taskforge/](example/taskforge/) | 30+ 文件业务示例（线程池/DAG/背压/告警/配置中心）；同源对照演示：C++14 `std` 版 vs C++98 `cxx14` 版 |
 
 ## 溯源与许可
 

@@ -358,7 +358,7 @@
   容器键可用性（与 std 逐值对拍 28 用例、同进程 std vs cxx14 552 项全等，hash 数值除外）。
 - **B（3 行）**：内部链接类型跨 TU 身份由宿主 ABI 决定（P2；GCC<4.5/Clang+libstdc++/MSVC
   各不相同，cxx14 与宿主 `std::type_info` 完全一致，库无法修复）；`hash_code()` 数值不跨实现
-  承诺（cxx14 统一为 `name()` FNV-1a 字节哈希，与 `__cplusplus` 无关）；`-fno-rtti` 下构造
+  承诺（cxx14 统一为 `name()` FNV-1a 字节哈希，与宿主语言标准无关）；`-fno-rtti` 下构造
   明确报错（跨 TU 接收/比较/hash 正常）。
 - **C（2 行）**：C++98 不可诚实模拟的形态（不提供，负向固化）。
 - **D（2 行）**：`raw_name()`（libstdc++ 私有扩展，不转售）、`type_index()` 默认构造
@@ -597,13 +597,13 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 来源：真实项目移植验证（材料已归档到工作区外，不入库；最小复现随归档材料保存）。
 实际结果：cpp-sort 1.17.3 **1356/1356 PASS / 0 warning**；ConcurrentQueue v1.0.5
 **6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架竞态；hook closure=0）。
-下表把移植暴露的 **B1–B9** 与**明确不吸收的 C4/C6/C7** 登记为边界；A1/A2 由
-v8.3.1 修复中（不是已修），C1/C3/C5 仅补证据引用。
+下表把移植暴露的 **B1–B9** 与**明确不吸收的 C4/C6/C7** 登记为边界；A1/A2 归入
+C++98 语言边界（C++11 类型/`decltype` 形态，本库只承诺 C++98，不提供），C1/C3/C5 仅补证据引用。
 
 | 编号 | 设施 | 与 std 的差异 | 分类 | 最小复现要点 | 消费方适配 |
 |---|---|---|---|---|---|
 | B1 | `move/forward` | 返回 `tag<T>` 载体而非 `T&&`；无引用折叠 | B | `p16_move_type.cpp` | 移动点用 `tag<T>`/`cxx14::move`；转发用 `fwd/forward` 单跳 |
-| B2 | `begin/end` | 需嵌套 iterator typedef；成员-only range 不匹配（A2 同根因） | B/C++98 边界 | `p3_begin.cpp` | C++98：补五件套 typedef；C++11+ 消费方言由 v8.3.1 修复中 |
+| B2 | `begin/end` | 需嵌套 iterator typedef；成员-only range 不匹配（A2 同根因） | B/C++98 边界 | `p3_begin.cpp` | C++98：给 range 补五件套 typedef；成员-only range 不提供（B 类边界） |
 | B3 | 迭代器 tag | `cxx14::*_iterator_tag` ≠ `std::*_iterator_tag`（两套类型） | B | `p4_tags.cpp` | 走 `iterator_traits`/算法分派，勿 `is_base_of<std::...>` 硬分派 |
 | B4 | `swap` | 标量/指针无 `cxx14::swap` 重载（仅类/数组） | B | `p20_swap.cpp` | 标量用宿主 `std::swap` |
 | B5 | `exchange` | 按值返回要求可拷贝；move-only 失败 | B | `p9_exchange.cpp` | move-only 用 tag 入口（返回 `rvalue<T>`） |
@@ -617,7 +617,7 @@ v8.3.1 修复中（不是已修），C1/C3/C5 仅补证据引用。
 | C1 | alias template `*_t/*_v` | 语法级不可提供（已有 C 登记） | C | `p5_alias.cpp` | 改写 `typename ...::type` |
 | C3 | `integral_constant` constexpr `operator()` | C++98 无 constexpr（已有 C 登记） | C | `p6_integral_constant.cpp` | 用 `::value` |
 | C5 | `memory_order` 弱序/fence | 有意只提供单一强序（已有 C 登记） | C | `p18_missing.cpp` | 保留宿主强序或接受 seq_cst |
-| A1/A2 | `char16_t/char32_t` trait / 成员-only range | C++11+ 消费方言可见的缺陷 | A（**v8.3.1 修复中**，非已修） | `p1_char_traits.cpp`、`p3_begin.cpp` | 等待修复；临时可定向回退宿主 std 实现 |
+| A1/A2 | `char16_t/char32_t` trait / 成员-only range | C++11 类型/`decltype` 形态，C++98 语言范围外 | B（C++98 边界：不提供） | `p1_char_traits.cpp`、`p3_begin.cpp` | 改用 C++98 可拼写类型；range 补五件套 typedef |
 
 > 证据：真实项目移植验证材料（已归档到工作区外，不入库）。本表不改变 A/B/C/D 契约统计口径（§6），也不新增契约行。
 

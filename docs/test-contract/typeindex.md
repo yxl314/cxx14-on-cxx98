@@ -12,7 +12,7 @@
 | 负责任务 | task-61 / 分支 `feat/test-typeindex`（worktree `wt-test-typeindex`，基线 `feat/test-rewrite`） |
 | 完成状态 | **已完成**（2026-12-03，task-43 补充）：契约 23 行（A 16 / B 3 / C 2 / D 2）；gtest **31 TEST / 140 断言**；oracle **28 用例等值**；跨 TU **6 TEST**；**task-43 新增**：`TypeIndexNoRtti`（真实 `-fno-rtti` 跨 TU 行为）**3 TEST**、`TypeIndexMixedStandard`（C++98+C++14 混合标准链接回归，TYPEINDEX-002）**3 TEST**；负向 **4/4 PASS**；覆盖率 **line 24/24 = 100%，branch 2/2 = 100%**（v1.3 arm 并集，0 例外）；mutation **KILLED ×3**；门禁 `test_purity` / `test_scope_matrix`（结构）PASS |
 
-**模块性质**：`typeindex` 是薄封装——`type_index` 只持有 `const std::type_info*`，相等/序委托宿主 `type_info`，`hash_code()` 统一为 `name()` 的 FNV-1a 字节哈希（与 `__cplusplus` 无关的单一实现，BUG-TYPEINDEX-002 修复）。因此本模块的契约面 = **标准成员语义 + 与宿主 type_info 的委托一致性 + 容器键可用性 + 跨 TU 一致性**。
+**模块性质**：`typeindex` 是薄封装——`type_index` 只持有 `const std::type_info*`，相等/序委托宿主 `type_info`，`hash_code()` 统一为 `name()` 的 FNV-1a 字节哈希（与宿主语言标准无关的单一实现，BUG-TYPEINDEX-002 修复）。因此本模块的契约面 = **标准成员语义 + 与宿主 type_info 的委托一致性 + 容器键可用性 + 跨 TU 一致性**。
 
 ## 1. 接口契约表
 
@@ -55,7 +55,7 @@
 | # | 契约点 | 类 | 标准条款 | 边界说明（原因） | 测试/登记 |
 |---|---|---|---|---|---|
 | B1 | 内部链接类型（匿名命名空间）/函数局部类的**跨 TU type_index 身份** | B | [type.info] | 类型身份信息由宿主 ABI 抹掉：GCC/Itanium ≥4.5 会区分（`*` 前缀），Clang+libstdc++ 判等，MSVC 对函数局部类判等，el6 GCC4.4.7 判等——**cxx14 行为与宿主 `std::type_info` 完全一致，库无法修复**（`docs/cxx14兼容说明.md` §6 B 类边界表） | `typeindex_cross_tu_test.cpp:TEST(TypeIndexCrossTU, InternalLinkageBoundaryMatchesHostABI)` + `FunctionLocalClassBoundaryMatchesHostABI`：**动态对拍**宿主 `type_info::operator==` 结果，不硬编码平台期望；单 TU 内可用性另测 |
-| B2 | `hash_code()` 的**具体数值** | B | [type.index.hash] | 标准只要求"相等 type_index 值相同"，数值跨实现不承诺；cxx14 统一为 `name()` FNV-1a 字节哈希（BUG-TYPEINDEX-002 修复：与 `__cplusplus` 无关的单一 inline 定义，避免混合标准 TU 的 ODR/两套 hash）。宿主 std 数值不同；测试只对拍关系不变量（相等/稳定/与 `hash<type_index>` 一致），**不比较数值** | oracle 用例表只含关系用例；契约 §2 明确口径；`typeindex_test.cpp:TEST(TypeIndex, HashCodeStableForSameType)` 只断关系 |
+| B2 | `hash_code()` 的**具体数值** | B | [type.index.hash] | 标准只要求"相等 type_index 值相同"，数值跨实现不承诺；cxx14 统一为 `name()` FNV-1a 字节哈希（BUG-TYPEINDEX-002 修复：与宿主语言标准无关的单一 inline 定义，避免混合标准 TU 的 ODR/两套 hash）。宿主 std 数值不同；测试只对拍关系不变量（相等/稳定/与 `hash<type_index>` 一致），**不比较数值** | oracle 用例表只含关系用例；契约 §2 明确口径；`typeindex_test.cpp:TEST(TypeIndex, HashCodeStableForSameType)` 只断关系 |
 | B3 | `-fno-rtti` 下构造 `type_index` | B | [type.index] | 构造需要 `typeid`，行为按宿主分档：**GCC/Clang `-fno-rtti` 对静态/动态 `typeid` 均编译报错**（`cannot use 'typeid' with '-fno-rtti'`）；**MSVC `/GR-` 允许静态 `typeid(T)`**（`typeid(int).name()` 正常，可构造 `type_index`），动态类型 `typeid(*p)` 仍不可用。跨 TU 接收 RTTI TU 产生的 `type_info*` / `type_index` 值、比较/hash/容器键在两类编译器下均正常（`typeindex_fno_rtti_test.cpp` 已固化为真实回归，不再只是登记） | 主 TU 以 `-fno-rtti`（MSVC `/GR-`）编译，RTTI 伴生 TU（`typeindex_fno_rtti_rtti_tu{,2}.cpp`）默认 RTTI 编译后链接；源码内 `#error` 二次固化编译档；`std_deps_guard` S9 仅作头包含 syntax-only 补充，不再作为该边界的主证据 |
 
 ### 1.5 C/D 类（标准未提供的扩展/非公开接口；负向用例证明「真的没有」）
@@ -146,7 +146,7 @@ python3 tools/test_mutation_smoke.py --repo . --build-dir build-mut --module typ
 | X5 | `-fno-rtti` 消费 TU 的跨 TU 行为（task-43） | 主 TU `-fno-rtti`（MSVC `/GR-`）只消费 `type_info*`：构造/相等/序/hash/name/容器键；同一外部链接类型由**两个不同 RTTI TU** 产出，跨 TU 身份一致，并与宿主 `type_info::operator==` 动态对拍 | `typeindex_fno_rtti_test.cpp`：3 TEST（构造/跨 TU 身份/容器键） |
 | X6 | 混合标准 TU 链接（C++98 主 TU + C++14 伴生 TU，TYPEINDEX-002 回归） | 主 TU C++98，伴生 TU（`typeindex_mixed_std_std_tu.cpp`）用 C++14 编译后链接；同类型 hash/相等/name/长 name hash/容器键跨标准一致；伴生 TU 导出版本号证明两侧标准不同（GCC/Clang） | `typeindex_mixed_std_test.cpp`：3 TEST（双标准链接证据/身份 hash/容器键） |
 
-> **TYPEINDEX-002（混合标准 ODR）说明（task-43 更新）**：修复后 `hash_code()` 是与 `__cplusplus` 无关的单一 inline 定义（name 字节哈希）。旧口径"黑盒无法在同一程序中构造混合标准 TU"已不再成立：`tests/unit/typeindex/typeindex_mixed_std_test.cpp` + `typeindex_mixed_std_std_tu.cpp` 用 **C++98 主 TU + C++14 伴生 TU 真实链接**（CMake 自动识别 `<base>_mixed_std_test.cpp` + `<base>_std_tu*.cpp` 约定，编译器无 C++14 模式时明确 SKIP），逐项验证跨标准同类型 hash/相等/name/容器键一致，使该 ODR 回归在仓库内可执行、可门禁。
+> **TYPEINDEX-002（混合标准 ODR）说明（task-43 更新）**：修复后 `hash_code()` 是与宿主语言标准无关的单一 inline 定义（name 字节哈希）。旧口径"黑盒无法在同一程序中构造混合标准 TU"已不再成立：`tests/unit/typeindex/typeindex_mixed_std_test.cpp` + `typeindex_mixed_std_std_tu.cpp` 用 **C++98 主 TU + C++14 伴生 TU 真实链接**（CMake 自动识别 `<base>_mixed_std_test.cpp` + `<base>_std_tu*.cpp` 约定，编译器无 C++14 模式时明确 SKIP），逐项验证跨标准同类型 hash/相等/name/容器键一致，使该 ODR 回归在仓库内可执行、可门禁。
 
 ## 7. 完成核对清单
 

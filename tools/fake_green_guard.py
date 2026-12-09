@@ -31,8 +31,7 @@
        * 能力探测失败时 CMake 明确 SKIP 且**不注册**的测试属「条件注册」，
          本门禁按同一能力跳过 B 项对账而不是判「源被静默丢弃」：
            - oracle 配对测试：编译器无 C++14 参考侧（centos6 gcc4.4.7）；
-           - `*_mixed_std_test.cpp`：第二 TU 需 C++14；
-           - `*consumer_dialect*`：C++11 消费方言守卫 TU 需 -std=c++11。
+           - `*_mixed_std_test.cpp`：第二 TU 需 C++14。
 
 用法
     python3 tools/fake_green_guard.py --repo . --build-dir build
@@ -276,33 +275,6 @@ class Guard(object):
                 pass
         return self._cxx14_ok
 
-    def cxx11_capable(self):
-        """编译器是否支持 -std=c++11（centos6 gcc 4.4.7 / clang 3.4.2 不支持：
-        task-76 的 consumer_dialect C++11 守卫 TU 按能力不注册，B 项对账必须
-        同口径跳过，否则会把「按能力不注册」误判成假绿）。"""
-        if getattr(self, "_assume_cxx14", False) or getattr(self, "_assume_cxx11", False):
-            return True
-        if getattr(self, "_cxx11_ok", None) is not None:
-            return self._cxx11_ok
-        fd, path = tempfile.mkstemp(suffix=".cpp", prefix="cxx11_probe_")
-        os.close(fd)
-        try:
-            with open(path, "w") as fp:
-                fp.write("int main() { auto __f = [](int __x) -> decltype(__x) "
-                         "{ return __x; }; return __f(0); }\n")
-            proc = subprocess.run([self.cxx, "-std=c++11", "-fsyntax-only", path],
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  timeout=120)
-            self._cxx11_ok = (proc.returncode == 0)
-        except (OSError, subprocess.TimeoutExpired):
-            self._cxx11_ok = False
-        finally:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-        return self._cxx11_ok
-
     # -- 检查主体 --------------------------------------------------------
     def run(self):
         # ---- 1) 源清单 ----
@@ -333,7 +305,6 @@ class Guard(object):
         # 编译器不支持 C++14（如 centos6 gcc 4.4.7）时，oracle 参考侧按平台
         # 能力不构建、不登记；真编译检查显式跳过（不算违规，但打印环境说明）。
         cxx14_ok = self.cxx14_capable()
-        cxx11_ok = self.cxx11_capable()
         if self.do_compile and not cxx14_ok:
             print("fake_green_guard：环境跳过 oracle 真编译检查（%s 不支持 -std=c++14）"
                   % self.cxx)
@@ -385,11 +356,6 @@ class Guard(object):
             # 双标准 mixed_std 测试的第二 TU 需要 C++14（centos6 gcc 4.4.7 无
             # C++14 → CMake 不构建/不登记）；按能力跳过，不判「被静默丢弃」。
             if not cxx14_ok and "mixed_std" in rel:
-                continue
-            # task-76：C++11 消费方言守卫 TU 需要 -std=c++11（centos6
-            # gcc4.4.7/clang3.4.2 无该模式 → CMake 明确 SKIP 且不注册）；
-            # 按能力跳过，不判「被静默丢弃」。
-            if not cxx11_ok and "consumer_dialect" in rel:
                 continue
             if self.platform_skipped(rel):
                 self.platform_skips.append(
