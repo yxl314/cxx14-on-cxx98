@@ -86,5 +86,5 @@
 - `port/cpp-sort`：替换 + 测试 + patch/report（owner: rev-consumer）
 - `port/concurrentqueue`：替换 + 测试 + patch/report（owner: fix-code）
 - `port/infra`：C++14 模式自证、构建脚本、patch 可重复应用、矩阵 runner（owner: rev-build）
-- `port/range-v3`：range-v3 0.12.0 功能模块移植 + 测试 + patch/report（owner: port-range-v3）
+- `port/range-v3`：range-v3 0.12.0 功能模块移植 + 测试 + patch/report（owner: port-range-v3；**独立分支 `example/range-v3` / worktree `_wt/example-range-v3`**）
 - `port/review`：独立复核（owner: rev-engineering，待 1–3 完成后）
