@@ -219,7 +219,7 @@ done
 - 修复（主仓 commit `e2b5b94`）：C++11+ 守卫下加 `noexcept`，C++98 模式用 `throw()`
   等价；`tests/unit/type_traits/construct_test.cpp` 补 C++11+ 回归断言。
 
-### A8（仍开放）右值引用形态 trait 覆盖扩展（range-v3 r02）
+### A8（**已修复**，分支 `fix/trait-cxx11`）右值引用形态 trait 覆盖扩展（range-v3 r02）
 
 A5 的进一步确认与扩展（range-v3 移植实测）：
 
@@ -236,10 +236,19 @@ A5 的进一步确认与扩展（range-v3 移植实测）：
 `unsigned long&&` 打挂 `conversion.hpp`。建议 `#if __cplusplus >= 201103L` 守卫下补
 `T&&` 偏特化（C++98 构建不可见）。最小复现：`example/port/logs/range-v3/repros/r02*`。
 
-### A9（仍开放）`is_nothrow_destructible` 对「非平凡但 noexcept」析构判 false（range-v3 r01）
+### A9（**已修复**，分支 `fix/trait-cxx11`）`is_nothrow_destructible` 对「非平凡但 noexcept」析构判 false（range-v3 r01）
 
 - 实测：`struct S { ~S() {} };` → `std::is_nothrow_destructible<S>::value = 1`，
   `cxx14::is_nothrow_destructible<S>::value = 0`（GCC 无 `__is_nothrow_destructible` 时
   走 `__has_trivial_destructor` 近似）。
 - 影响：range-v3 `destructible` 概念判假；建议加 `noexcept(declval<T&>().~T())` 探针分档。
 - 最小复现：`example/port/logs/range-v3/repros/r01*`。
+
+### A8/A9 修复与验证（2026-12-09，分支 `fix/trait-cxx11`）
+
+- **修复**：`#if __cplusplus >= 201103L` 守卫下补 `remove_reference<T&&>`、`is_reference<T&&>`、
+  `is_lvalue_reference<T&&>`、`is_rvalue_reference<T&&>`、正确的 `add_rvalue_reference`
+  （含引用折叠/abominable function）；`is_nothrow_destructible`/`is_destructible` 改为
+  析构表达式 SFINAE 探针（私有析构→false、非平凡 noexcept→true）。C++98 行为不变。
+- **验证**：C++98 全量 `ctest` PASS；`cpp-sort` 1356/1356 PASS；CQ 6 组合 45/45 PASS；
+  `doc_block_guard`/`conformance_guard` PASS；`a8_probe` 与 std 全项一致。

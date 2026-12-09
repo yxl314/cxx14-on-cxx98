@@ -14,6 +14,17 @@
 
 ### Fixed
 
+- **C++11+ 消费方右值引用形态 trait 与 std 不一致**（range-v3 移植发现的 A8）：
+  `remove_reference<T&&>`/`decay<T&&>` 仍返回 `T&&`、`is_reference<T&&>`=false、
+  `is_lvalue_reference<T&&>`=true 误判、`is_function<T&&>`=true、`add_rvalue_reference<T>`
+  返回 `T&` 等。现按 `#if __cplusplus >= 201103L` 守卫补 `T&&` 偏特化 / 正确
+  `add_rvalue_reference`（含引用折叠与 abominable function 处理）；C++98 行为不变。
+- **`is_nothrow_destructible`/`is_destructible` 对「非平凡但 noexcept/公有」析构误判
+  false**（range-v3 移植发现的 A9）：GCC 无 `__is_nothrow_destructible` 内建时原实现
+  退化为「仅平凡析构为真」。C++11+ 守卫下改用析构表达式 SFINAE 探针；C++98 行为不变。
+- 回归测试：`tests/unit/type_traits/construct_test.cpp` 增加 C++11+ 守卫断言
+  （右值引用形态矩阵、非平凡 noexcept 析构）。
+
 - **C++11+ 消费方 `is_nothrow_move_constructible`/`is_nothrow_move_assignable` 误判
   move-only 类型**（range-v3 移植中发现的 A 类缺陷）：原实现按 C++98「移动即拷贝」
   委托拷贝 trait，导致 `cxx14::is_nothrow_move_constructible<std::unique_ptr<int>>`
