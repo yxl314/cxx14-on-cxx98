@@ -10,31 +10,6 @@
 - 条目只写可由 git 历史/验证证据核实的事实；无日期的「待发布」条目统一放在
   `Unreleased` 段。
 
-## [Unreleased]
-
-### Fixed
-
-- **C++11+ 消费方右值引用形态 trait 与 std 不一致**（range-v3 移植发现的 A8）：
-  `remove_reference<T&&>`/`decay<T&&>` 仍返回 `T&&`、`is_reference<T&&>`=false、
-  `is_lvalue_reference<T&&>`=true 误判、`is_function<T&&>`=true、`add_rvalue_reference<T>`
-  返回 `T&` 等。现按 `#if __cplusplus >= 201103L` 守卫补 `T&&` 偏特化 / 正确
-  `add_rvalue_reference`（含引用折叠与 abominable function 处理）；C++98 行为不变。
-- **`is_nothrow_destructible`/`is_destructible` 对「非平凡但 noexcept/公有」析构误判
-  false**（range-v3 移植发现的 A9）：GCC 无 `__is_nothrow_destructible` 内建时原实现
-  退化为「仅平凡析构为真」。C++11+ 守卫下改用析构表达式 SFINAE 探针；C++98 行为不变。
-- 回归测试：`tests/unit/type_traits/construct_test.cpp` 增加 C++11+ 守卫断言
-  （右值引用形态矩阵、非平凡 noexcept 析构）。
-
-- **C++11+ 消费方 `is_nothrow_move_constructible`/`is_nothrow_move_assignable` 误判
-  move-only 类型**（range-v3 移植中发现的 A 类缺陷）：原实现按 C++98「移动即拷贝」
-  委托拷贝 trait，导致 `cxx14::is_nothrow_move_constructible<std::unique_ptr<int>>`
-  为 false（宿主 std 为 true），破坏 `noexcept` 传播链（如 range-v3
-  `static_assert(noexcept(iter_move(it)))`）。现按 `#if __cplusplus >= 201103L` 守卫
-  改用 `is_nothrow_constructible<T, T&&>` / `is_nothrow_assignable<T&, T&&>`；
-  C++98 模式行为不变。
-- 回归测试：`tests/unit/type_traits/construct_test.cpp` 增加 C++11+ 守卫断言
-  （`std::unique_ptr` 移动 noexcept 为 true、拷贝为 false）。
-
 ## [8.3.1] - 2026-12-09
 
 > **真实项目移植验证吸收轮**。依据 `example/port` 移植报告（cpp-sort 1.17.3 /
@@ -47,6 +22,17 @@
   （真实消费方 cpp-sort 3 条断言失败）：`CXX14_LANG_VERSION >= 201103L` 守卫下补
   `is_integral_impl<char16_t/char32_t>`，`is_unsigned`/`is_signed`/`is_arithmetic`
   /`is_fundamental` 推导一致；C++98 交付基线不可见、行为逐字不变。
+- **A5/A6/A8/A9（C++11+ 消费方言，range-v3 移植发现）**（A5/A8/A9 提交
+  `cadd60b`、A6 提交 `5a3d849`）：右值引用形态 trait（`remove_reference<int&&>`、
+  `decay`、`is_reference`、`is_rvalue_reference`、`is_function`、`add_*`）补齐
+  `T&&` 偏特化/引用折叠；`is_nothrow_destructible`/`is_destructible` 改用析构表达式
+  SFINAE 探针；`is_nothrow_move_constructible/assignable` 按 `T&&` 判定（move-only
+  类型不再误判 false）。全部在 `CXX14_LANG_VERSION >= 201103L` 守卫内，C++98 口径
+  逐字不变；守卫统一为平台层归一化宏（MSVC `/std:c++14` 下按 `_MSVC_LANG` 生效，
+  不再依赖宿主是否开 `/Zc:__cplusplus`）。
+- **A7（C++11+ 消费方言）`cxx14::declval` 未声明 noexcept**（提交 `e2b5e94`）：
+  `noexcept(declval<T>())` 恒 false 破坏消费方 noexcept 传播链（range-v3
+  `static_assert(noexcept(iter_move(it)))`）；C++11+ 补 `noexcept`、C++98 用 `throw()`。
 - **A2（消费方言）`begin/end/cbegin/cend/rbegin/rend/crbegin/crend` 不接受
   「仅成员 begin()」的 range**（cpp-sort 移植 22/125 TU 编译失败）：C++11+ 消费者
   模式下改用 trailing-return `decltype(成员调用)`（12 个重载，与 std
@@ -84,6 +70,9 @@
   与 ConcurrentQueue v1.0.5 按 pin 只读基线移植构建，`CANARY ... PASS` 摘要行、
   失败非 0、缺环境打印 SKIP 不假 PASS）；`.github/workflows/ci.yml` 增
   `canary`（schedule/workflow_dispatch/release）与 `lint-umbrella-warnings` job。
+- **真实项目移植发现筛选结论**：`example/port/reports/triage-v8.3.1.md`
+  （cpp-sort / ConcurrentQueue / range-v3 三份移植全部 A/B/C 发现逐条筛选：A1–A9
+  与 C2 吸收，B1–B12/C1–C9 不吸收并给适配建议；range-v3 255/255、414 处替换）。
 - **B/C 边界文档化**：`docs/cxx14兼容说明.md` §12.1/§14、
   `docs/cxx14与std的能力对照表.md` §7.1、`docs/test-contract/README.md` 真实项目
   验证小节：B1–B9（tag 移动载体、两套迭代器 tag、swap 标量、exchange 可拷贝、

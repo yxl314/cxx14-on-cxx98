@@ -1,4 +1,4 @@
-r01_is_nothrow_destructible.cpp            COMPILE-FAIL
+r01_is_nothrow_destructible.cpp            PASS
 r02_rvalue_ref_traits.cpp                  PASS
 r03_declval_noexcept.cpp                   PASS
 r04_is_integral_char_types.cpp             PASS

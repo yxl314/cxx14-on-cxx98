@@ -164,7 +164,7 @@ done
 
 ## 7. 补充：统一口径审计新发现（2026-12-09）
 
-### A5（**确认缺陷/边界**）`remove_reference`/`decay` 不处理 C++11 右值引用
+### A5（**已修复**，commit `cadd60b`）`remove_reference`/`decay` 不处理 C++11 右值引用
 
 - 实测：`typename cxx14::remove_reference_t<short&&>` 不存在；`cxx14::remove_reference<short&&>::type`
   仍是 `short&&`（本库仅有 `T&` 偏特化，无 `T&&`；`decay` 依赖它同样失败）。
@@ -175,6 +175,9 @@ done
 - 建议：若面向 C++11+ 消费方，在 `#if __cplusplus >= 201103L` 守卫下补
   `remove_reference<T&&>`、`add_rvalue_reference<T&&/T&>`、`is_rvalue_reference<T&&>`
   （C++98 构建不可见，不影响默认口径）。
+- **修复（v8.3.1，`cadd60b`，A8）**：按建议补齐 `T&&` 偏特化与正确
+  `add_rvalue_reference`（引用折叠/abominable function）；`decay` 连带修正。
+  复现 r02 现 PASS。
 
 ### C8（缺 API）`tuple_element`/`tuple_size` 无宿主 `std::tuple` 互操作
 
@@ -252,3 +255,16 @@ A5 的进一步确认与扩展（range-v3 移植实测）：
   析构表达式 SFINAE 探针（私有析构→false、非平凡 noexcept→true）。C++98 行为不变。
 - **验证**：C++98 全量 `ctest` PASS；`cpp-sort` 1356/1356 PASS；CQ 6 组合 45/45 PASS；
   `doc_block_guard`/`conformance_guard` PASS；`a8_probe` 与 std 全项一致。
+
+## 8. 筛选结论（v8.3.1 收口，2026-12-09）
+
+按「会改变 C++11+ 消费方行为且可无损实现 → 吸收；语言不可表达/类型身份/有意设计
+→ 不吸收」的口径，对 cpp-sort、ConcurrentQueue、range-v3 三份移植的全部 A/B/C
+发现逐条筛选，结论与证据见 [`triage-v8.3.1.md`](triage-v8.3.1.md)：
+
+- **已吸收**：A1–A9 全部 + C2 透明比较器默认实参（修复均在
+  `CXX14_LANG_VERSION >= 201103L` 守卫内，C++98 口径不变；回归证据：
+  `logs/range-v3/repros` r01–r05、`scripts/findings/p1/p2/p3/p7/p11/p12`）；
+- **不吸收**：B1–B12（C++98 语言/类型身份/设计策略）、C1/C3–C9（缺 API 或有意不做），
+  逐条给适配建议；
+- 本文件 §7 A5 与 `range-v3.md` §0/§7 的“仍开放”为 v8.3.0 时点快照，现状以本结论为准。

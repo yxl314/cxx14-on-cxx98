@@ -5,8 +5,8 @@
 
 | 文件 | 类别 | 现状 | 内容 |
 |---|---|---|---|
-| `r01_is_nothrow_destructible.cpp` | **A（未修）** | COMPILE-FAIL | 非平凡但 noexcept 的析构被 cxx14 判 false（std true）；GCC 无 `__is_nothrow_destructible` |
-| `r02_rvalue_ref_traits.cpp` | **A（未修）** | PASS（输出 8 条 MISMATCH） | `remove_reference/decay/is_reference/is_rvalue_reference/is_function/add_*` 对 `T&&` 与 std 不一致 |
+| `r01_is_nothrow_destructible.cpp` | **A（已修** cadd60b） | PASS | 非平凡但 noexcept 的析构被 cxx14 判 false；改用析构表达式 SFINAE 探针后与 std 一致 |
+| `r02_rvalue_ref_traits.cpp` | **A（已修** cadd60b） | PASS（MISMATCH 0 条） | `remove_reference/decay/is_reference/is_rvalue_reference/is_function/add_*` 对 `T&&` 补齐后与 std 一致 |
 | `r03_declval_noexcept.cpp` | A（**已修** e2b5b94） | PASS | `cxx14::declval` 补 noexcept 后与 std 一致 |
 | `r04_is_integral_char_types.cpp` | A（**已修** 5a3d849） | PASS | `char16_t/char32_t` 的 is_integral/is_unsigned |
 | `r05_is_nothrow_move_unique_ptr.cpp` | A（**已修** 5a3d849） | PASS | move-only 类型的 is_nothrow_move_* 原先误判 false |
@@ -24,5 +24,8 @@
 - “A = 本库真实缺陷/覆盖缺口（行为与 std 不同，会改变消费方语义）”；
   “B = C++98 语言/类型身份边界（设计上不承诺与 std 双向互操作）”；
   “C = 缺 API（alias 模板、互操作偏特化）”。
-- A 类中 e2b5b94 / 5a3d849 是本次 range-v3 移植发现后由 lead 在主仓修复的；
-  r01/r02 仍开放，建议按报告 §7 修复。
+- A 类全部已修（v8.3.1：`e2b5e94` declval noexcept、`5a3d849` is_nothrow_move/char16、
+  `cadd60b` 右值引用 trait 与 is_nothrow_destructible）；r01–r05 现均 PASS。
+- B/C 项为 C++98 语言/类型身份/设计边界与缺 API，**不吸收**；逐条筛选理由与
+  消费方适配建议见 [`../../reports/triage-v8.3.1.md`](../../reports/triage-v8.3.1.md)。
+- `results.txt` 为当前 main 实测输出（`bash run.sh` 可复跑）。

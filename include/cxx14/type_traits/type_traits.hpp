@@ -797,7 +797,7 @@ struct remove_reference<T &>
 	typedef T type;
 };
 
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 /* C++11+：右值引用形态（C++98 语法无法拼写，只在 C++11+ 编译时可见）。 */
 template <typename T>
 struct remove_reference<T &&>
@@ -874,7 +874,7 @@ struct add_lvalue_reference<const volatile void>
  *   - 不可引用函数类型（cv 限定函数）返回自身
  * 使用效果一致：消费端“按引用接收 + 移动契约”由 tag<T> 重载承担；类型拼写
  * 不同是 C++98 语言的硬边界，文档化、不假装 `T&&`。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 /* C++11+ 语义：T 非引用/非 void/非不可引用函数 → `T&&`；引用折叠：
    `T&` → `T&`、`T&&` → `T&&`；不可引用函数类型（abominable）返回自身。 */
 namespace detail
@@ -1302,7 +1302,7 @@ struct is_rvalue_reference : false_type
 {
 };
 
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 /* C++11+：右值引用形态（C++98 类型空间没有该形态，故只在此守卫内出现）。 */
 template <typename T>
 struct is_reference<T &&> : true_type
@@ -1933,7 +1933,7 @@ struct declval_result<const volatile void>
 /* C++11 的 std::declval 声明为 noexcept；本库在 C++11+ 模式补 noexcept，
    C++98 模式用 throw() 等价，保证 `noexcept(cxx14::declval<T>())` 为 true
    （消费方在 noexcept 传播链里依赖该性质；缺失会导致误判 false）。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 template <typename T>
 typename detail::declval_result<T>::type declval() noexcept;
 #else
@@ -3224,7 +3224,7 @@ struct nothrow_copy_assign_impl<T, true>
 
 /* 不抛析构（近似：非类类型恒真；类类型仅平凡析构判真——GCC 无
    __has_nothrow_destructor，非平凡但 noexcept 的析构会误判 false）。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 /* C++11+：用析构表达式探针（GCC 15 无 __is_nothrow_destructible 内建）。
    非类/联合类型：非 void/函数 → 恒 true（数组由外层 array 分派按元素递归）。 */
 template <typename T, bool = is_class<T>::value || is_union<T>::value>
@@ -3277,7 +3277,7 @@ struct nothrow_dtor_impl_base
 
 /* 可析构（保守近似：非类类型恒真；类类型仅平凡析构判真——protected/private
    析构不会误判 true，但非平凡公共析构类会误判 false）。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 /* C++11+：析构表达式 SFINAE 探针；私有/受保护析构 → 探针替换失败 → false。 */
 template <typename T, bool = is_class<T>::value || is_union<T>::value>
 struct destructible_probe_base
@@ -4421,7 +4421,7 @@ struct is_nothrow_copy_constructible : detail::nothrow_copy_ctor_impl<T>
 /* is_nothrow_move_constructible（B）：C++98 无移动构造，「移动即拷贝」；
    C++11+ 消费方（本头也可被 -std=c++11/14 编译）必须用 T&& 形式判定，
    否则 move-only 类型（如 std::unique_ptr）会被误判为 false。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 template <typename T>
 struct is_nothrow_move_constructible : is_nothrow_constructible<T, T &&>
 {
@@ -4448,7 +4448,7 @@ struct is_nothrow_copy_assignable : detail::nothrow_copy_assign_impl<T>
 
 /* is_nothrow_move_assignable（B）：C++98 无移动赋值，「移动即拷贝」；
    C++11+ 消费方用 T&& 形式判定（move-only 类型不能误判）。 */
-#if defined(__cplusplus) && __cplusplus >= 201103L
+#if CXX14_LANG_VERSION >= 201103L
 template <typename T>
 struct is_nothrow_move_assignable : is_nothrow_assignable<T &, T &&>
 {
