@@ -54,15 +54,10 @@
 # define CXX14_COMPILER_VERSION 0
 #endif
 
-/* 宿主 C++ 语言标准版本（199711L / 201103L / 201402L / 201703L / 202002L...）。
- * 消费者兼容分支（如 C++17 起 std::uncaught_exception 弃用、C++20 移除）按
- * 本宏判断，业务头不直接出现 __cplusplus / _MSVC_LANG：MSVC 的 __cplusplus
- * 默认滞后（需 /Zc:__cplusplus 才准确），有 _MSVC_LANG 时必须优先读它；
- * 原始语言版本宏按平台层纪律收口在 compiler 轴（R1 owner zone = backend）。 */
-#if defined(_MSVC_LANG)
-# define CXX14_LANG_VERSION _MSVC_LANG
-#else
-# define CXX14_LANG_VERSION __cplusplus
-#endif
+/* 宿主 C++ 语言标准版本宏已按「纯 C++98 单标准」政策**删除**：
+ * 本库只提供 C++98 语义实现，C++11/14 编译器只作为「C++98 编译器」使用，
+ * 不存在消费方言分支，故不再需要语言版本归一化宏（原 CXX14_LANG_VERSION）。
+ * 库头/门禁禁止出现基于 __cplusplus / _MSVC_LANG / CXX14_LANG_VERSION 的
+ * 预处理分支（tools/platform_guard.py R6），编译器差异只保留平台层宏。 */
 
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_VERSION_HPP

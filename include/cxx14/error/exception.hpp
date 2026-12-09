@@ -66,11 +66,9 @@ namespace cxx14
 // neg_exception_uncaught_exception.cpp / neg_exception_unexpected.cpp 覆盖。
 // 库内部（如 concurrency/condition_variable.hpp 的 GCC 原文）需要判断栈展开时
 // 直接调用宿主标准库入口、不经由 cxx14 公共面；且按语言版本选择：
-//   * C++17 及以后宿主已移除 `std::uncaught_exception()`（C++17 起弃用），
-//     改调 `std::uncaught_exceptions()`（返回展开中的异常个数）；
-//   * C++98/11/14 宿主没有 `uncaught_exceptions()`，保持旧入口。
-// 版本判定统一走平台层归一化宏 `CXX14_LANG_VERSION`（MSVC 的 __cplusplus 默认
-// 滞后，内部优先读 _MSVC_LANG），不在业务头直写编译器宏（platform_guard R1）。
+// 纯 C++98 单标准政策：库内固定使用 C++98 宿主入口（`std::uncaught_exception()`），
+// 不存在按语言版本切换的分支；C++11+ 消费方言分支已删除，C++14 编译器只按
+// C++98 语义编译本库（platform_guard R6 禁止语言标准版本分支）。
 using ::std::exception;
 using ::std::bad_exception;
 using ::std::terminate;
