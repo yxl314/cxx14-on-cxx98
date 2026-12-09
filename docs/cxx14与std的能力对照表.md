@@ -594,8 +594,7 @@ algorithm（运行期口径）、typeindex；memory/error/functional 除上表�
 
 ### 7.1 真实项目（cpp-sort / ConcurrentQueue）验证边界（v8.3.1）
 
-来源：`example/port/reports/findings.md`（提交 `54e9431`；worktree
-`_wt/example-port/example/port/`，最小复现 `scripts/findings/p*.cpp`）。
+来源：真实项目移植验证（材料已归档到工作区外，不入库；最小复现随归档材料保存）。
 实际结果：cpp-sort 1.17.3 **1356/1356 PASS / 0 warning**；ConcurrentQueue v1.0.5
 **6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架竞态；hook closure=0）。
 下表把移植暴露的 **B1–B9** 与**明确不吸收的 C4/C6/C7** 登记为边界；A1/A2 由
@@ -620,8 +619,7 @@ v8.3.1 修复中（不是已修），C1/C3/C5 仅补证据引用。
 | C5 | `memory_order` 弱序/fence | 有意只提供单一强序（已有 C 登记） | C | `p18_missing.cpp` | 保留宿主强序或接受 seq_cst |
 | A1/A2 | `char16_t/char32_t` trait / 成员-only range | C++11+ 消费方言可见的缺陷 | A（**v8.3.1 修复中**，非已修） | `p1_char_traits.cpp`、`p3_begin.cpp` | 等待修复；临时可定向回退宿主 std 实现 |
 
-> 证据索引：`example/port/logs/`（cpp-sort build/ctest、CQ 矩阵/TSan/closure），
-> 复现命令见 findings.md §6。本表不改变 A/B/C/D 契约统计口径（§6），也不新增契约行。
+> 证据：真实项目移植验证材料（已归档到工作区外，不入库）。本表不改变 A/B/C/D 契约统计口径（§6），也不新增契约行。
 
 ## 8. 数据来源与证据索引
 

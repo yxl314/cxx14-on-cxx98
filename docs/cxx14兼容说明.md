@@ -361,8 +361,7 @@ gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party
 
 ### 12.1 真实项目（cpp-sort / ConcurrentQueue）验证边界（v8.3.1）
 
-**证据来源**：`example/port/reports/findings.md`（真实项目移植报告，提交 `54e9431`；
-当前移植 worktree 为 `_wt/example-port/example/port/`，最小复现 `scripts/findings/p*.cpp`）。
+**证据来源**：真实项目移植验证（材料已归档到工作区外，不入库；最小复现随归档材料保存）。
 两份移植的实际结果：**cpp-sort 1.17.3 1356/1356 PASS、0 warning**；
 **ConcurrentQueue v1.0.5 6 组合矩阵 45/45 PASS**（TSan 仅测试脚手架
 `std::vector<bool>` 竞态、与库无关；宿主 `<atomic>/<thread>/...` closure = 0）。
@@ -373,7 +372,7 @@ gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 `third_party
 `e5c03ea`），修复均在 `CXX14_LANG_VERSION >= 201103L` 守卫内、C++98 口径逐字不变；
 range-v3 移植结果 414 处替换、**255/255 测试 PASS、0 error、0 新增告警**。
 B/C 边界逐条筛选理由与消费方适配建议见
-[`example/port/reports/triage-v8.3.1.md`](../example/port/reports/triage-v8.3.1.md)。
+（归档材料中保留筛选与复跑记录，不随仓库分发）。
 **混用原则（用户口径）**：本库功能模块是自用实现，不承诺与宿主 std 双向混用——
 用了 `cxx14::chrono` 就不要混 `std::chrono`，`pair/tuple`、智能指针、迭代器 tag 同理；
 因此不提供 `std::chrono` 转换、`std::tuple` 互操作偏特化等“双轨”接口（C4/C6/C7/C8）。
@@ -412,7 +411,7 @@ B/C 边界逐条筛选理由与消费方适配建议见
   修复/定位任务处理；本报告不复制其结论。
 
 > 纪律：以上边界**不改 `include/`**、不登记为“已修”；真实项目移植作为发布前
-> canary 复跑（`_matrix/canary`，v8.3.1 并行任务落地），任何 B/C 项变化需同步
+> canary 复跑（`（已归档）`，v8.3.1 并行任务落地），任何 B/C 项变化需同步
 > 本表与 `docs/cxx14与std的能力对照表.md` §7.1。
 
 ## 13. 内部 legacy 符号登记（第三轮 Wave-3，task-185）
@@ -424,24 +423,20 @@ B/C 边界逐条筛选理由与消费方适配建议见
 
 ## 14. 真实项目 canary 与 A4 `atomic` 误报（v8.3.1）
 
-### 14.1 真实项目 canary（发布前验收）
+### 14.1 真实项目 canary（发布前验收，工具已归档）
 
-- 入口：`_matrix/run_canary.sh`（说明/基线 pin/输出契约见 `_matrix/canary/README.md`）。
-- 消费方基线（按 pin 的 tag/commit 只读引用，gitignore 不入库、不新增 vendor）：
-  cpp-sort 1.17.3（C++14，Catch2 全量 `1356` 项）与 moodycamel::ConcurrentQueue
-  v1.0.5（C++11，unittests `45` 项 × `{g++, g++-11, clang++-22} × {c++11, c++14}` 6 组合）。
-- 判据：cpp-sort `1356/1356` 且 0 warning；CQ 每组合 `45/45` 且本库头 0 warning
-  （上游 v1.0.5 测试自身的 2 条 `-Wself-move` 属第三方资产、单列不计）；用例数
-  漂移即 FAIL。缺基线/缺网络/缺编译器时打印 **SKIP 原因**，不输出假 PASS。
-- CI：`.github/workflows/ci.yml` 的 `canary` job 仅在 schedule（每周）/ 手动
-  `workflow_dispatch` / release published 触发，不挂每次 push。
+> v8.3.1 收口时工作痕迹目录已移出主线：`_hunt`/`_matrix`/`_review` 归档到
+> 工作区外 `tmp/cxx14-work-traces/`（不入库），仓库不再携带 canary 脚本、基线
+> 补丁与验收报告；历史结果：cpp-sort 1.17.3 `1356/1356`、ConcurrentQueue v1.0.5
+> `45/45 × 6 组合`、A4 最小复现 `0 warning`。canary 判据/基线 pin/复现说明见归档的
+> `（已归档，不入库）` 与 `（已归档，不入库）`。
 
 ### 14.2 A4：`atomic` load 包装的 `-Wstringop-overflow`（GCC 14/15 `-O2` 误报）
 
 - **现象**：ConcurrentQueue 移植树 Release 构建时，本库头出现
   `atomic.hpp:600:24: warning: '__atomic_load_8' writing 8 bytes into a region of
   size 0 overflows the destination [-Wstringop-overflow=]`。
-- **复现条件**（最小复现：`_matrix/canary/repro/a4_atomic_load_overflow.cpp`，
+- **复现条件**（最小复现：`（已归档）`，
   约 30 行；canary 第 3 步把它作为回归锚点）：
 
   | 维度 | 复现 | 不复现 |

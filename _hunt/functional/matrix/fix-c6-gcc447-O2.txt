@@ -1,1 +1,0 @@
-RESULT fix-c6-gcc447-O2 rc=0 warns=22 100% tests passed, 0 tests failed out of 19

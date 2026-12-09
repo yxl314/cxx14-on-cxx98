@@ -1,6 +1,0 @@
-HOST-DEV MSVC current_exception 多次捕获不相等（宿主 std 语义）
-HOST-DEV MSVC 重抛后再捕获不相等（宿主 std 语义）
-HOST-DEV MSVC current_exception 多次捕获不相等（宿主 std 语义）
-HOST-DEV MSVC 重抛后再捕获不相等（宿主 std 语义）
-HOST-DEV MSVC std::exception_ptr move 后源未置空（moved-from 未指定）
-[hunt_exception_ptr] checks=696 fail=0 host_dev=5 std_oracle=on

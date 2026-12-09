@@ -1,8 +1,0 @@
-In file included from tests/unit/bitset/api_conformance_test.cpp:23:
-tests/unit/bitset/api_conformance_test.cpp: In member function ‘virtual void ApiConformanceBitset_Size_Test::TestBody()’:
-tests/api_probe/conformance.hpp:77:9: error: invalid ‘static_cast’ from type ‘int (cxx14::bitset<8>::*)() const’ to type ‘cxx14_probe_sig_t’ {aka ‘long unsigned int (cxx14::bitset<8>::*)() const’}
-   77 |         static_cast<cxx14_probe_sig_t>(&Class::Member); \
-      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-tests/unit/bitset/api_conformance_test.cpp:155:3: note: in expansion of macro ‘CXX14_CONFORMANCE_MEMBER’
-  155 |   CXX14_CONFORMANCE_MEMBER(B8, std::size_t, size, () const);
-      |   ^~~~~~~~~~~~~~~~~~~~~~~~

@@ -136,7 +136,7 @@ tests/unit/cxx14/api_conformance_test.cpp:35:16: error:
 $ git checkout -- include/cxx14/cxx14.hpp && g++ ... → 绿（rc=0）
 ```
 
-日志：`_review/gen/red-green-cxx14.log`。该红绿证明「只含伞头」的探针确实能抓住
+日志：`（已归档）`。该红绿证明「只含伞头」的探针确实能抓住
 聚合导出遗漏（而不是被探针自身的逐头 include 掩盖）。
 
 ## 6. 六机矩阵（本模块实测）

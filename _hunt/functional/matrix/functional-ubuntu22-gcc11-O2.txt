@@ -1,1 +1,0 @@
-RESULT functional-ubuntu22-gcc11-O2 rc=0 warns=0 100% tests passed, 0 tests failed out of 21

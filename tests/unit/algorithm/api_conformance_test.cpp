@@ -17,7 +17,7 @@
  * 签名来源：docs/test-contract/algorithm.md §1 契约表（标准 [algorithms] /
  * [numeric.ops] 签名），不照抄 include/cxx14/algorithm/ 实现；两者不一致即
  * 缺陷（先红后绿，见 docs/test-contract/algorithm.md §5 与
- * _review/algorithm-probes.md）。
+ * （已归档））。
  * =========================================================================== */
 
 #include <cxx14/cxx14.hpp>

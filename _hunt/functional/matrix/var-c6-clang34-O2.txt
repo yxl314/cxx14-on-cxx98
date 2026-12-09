@@ -1,1 +1,0 @@
-RESULT var-c6-clang34-O2 rc=0 warns=655 100% tests passed, 0 tests failed out of 7

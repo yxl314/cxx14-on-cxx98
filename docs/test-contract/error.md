@@ -99,7 +99,7 @@ python3 tools/test_scope_matrix.py --repo . --gate
 
 口径：`include/cxx14/error/**`（排除 `detail/` 与伞头）；lcov 2.x 后端，工具自动过滤 `throw:true` 异常边并对 `docs/test-contract/error.coverage-exceptions` 登记的 14 条结构性不可达行做 line/branch 分母剔除。
 
-**v8.3 探针后重测（task-63，2026-12-08）**：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF` → `cmake --build _cov -j4` → `ctest --test-dir _cov -L cxx14_module_error -j4`（**5/5 PASS**，含签名级探针 TU）→ `python3 tools/coverage_report.py --build-dir _cov --module error --gate`：line **226/230 = 98.26%**、branch 未达 100%（104 条 EH/cleanup 边）。未覆盖项逐行登记于 `_review/error-coverage-gaps.md`（机器可解析格式：`<头文件>:<行号> [EH|C] <理由>`），无「可达未覆盖」行；锚点迁移由 lead 统一执行后 gate 100%/100%。
+**v8.3 探针后重测（task-63，2026-12-08）**：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF` → `cmake --build _cov -j4` → `ctest --test-dir _cov -L cxx14_module_error -j4`（**5/5 PASS**，含签名级探针 TU）→ `python3 tools/coverage_report.py --build-dir _cov --module error --gate`：line **226/230 = 98.26%**、branch 未达 100%（104 条 EH/cleanup 边）。未覆盖项逐行登记于 `（已归档）`（机器可解析格式：`<头文件>:<行号> [EH|C] <理由>`），无「可达未覆盖」行；锚点迁移由 lead 统一执行后 gate 100%/100%。
 
 | 头文件 | line 覆盖 | branch 覆盖 | 未覆盖行/分支说明 |
 |---|---|---|---|

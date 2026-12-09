@@ -1,6 +1,6 @@
 /* container 决策点分支覆盖收口（task-70）
  *
- * 输入：_review/resid-container.txt（lead 在 _covfull 新口径下的残余决策点分支）。
+ * 输入：（已归档，不入库）（lead 在 _covfull 新口径下的残余决策点分支）。
  * 目标：用真实、合法的公开接口调用补齐 deque/list/forward_list 及同模块被内联
  * 实例化带出的 map/unordered/vector 残余分支；不修改 include/。
  * 每个 TEST 只做公开接口调用与断言，不引入条件编译/运行时跳过。

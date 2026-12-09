@@ -1,7 +1,0 @@
-_hunt/typeindex-bughunt/probes/probe_dyn.cpp:3:54: error: use of typeid requires -frtti
-    3 | int main() { B* p = new D; const std::type_info& t = typeid(*p); delete p; return t == typeid(D) ? 0 : 1; }
-      |                                                      ^
-_hunt/typeindex-bughunt/probes/probe_dyn.cpp:3:88: error: use of typeid requires -frtti
-    3 | int main() { B* p = new D; const std::type_info& t = typeid(*p); delete p; return t == typeid(D) ? 0 : 1; }
-      |                                                                                        ^
-2 errors generated.

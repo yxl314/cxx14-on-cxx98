@@ -1,7 +1,7 @@
 // ===========================================================================
 // tuple_converting_ctor_test.cpp —— 转换构造回归（task-39 / 狩猎 T-01~T-03）
 //
-// 缺陷（`_hunt/tuple-findings.md`，P2）：
+// 缺陷（`（已归档）`，P2）：
 //   T-01 1 元 tuple<T> 的转换拷贝构造恒 explicit → `tuple<long> t =
 //        make_tuple(1);` 等合法 C++14 拷贝初始化编译失败（std 通过）。
 //   T-02 pair → tuple 的转换构造恒 explicit → `tuple<int,double> t =

@@ -1,7 +1,7 @@
 # smart_ptr 模块覆盖率例外登记（v8.3 源码行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：_review/smart_ptr-coverage-gaps.md（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
+# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/apply_coverage_gaps.py 校验后生成）。
 # 共 11 条。
 
 ## cxx14/smart_ptr/shared_ptr.hpp

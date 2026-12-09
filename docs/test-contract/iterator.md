@@ -107,7 +107,7 @@ iterator       100.0%    337/337     100.0%      50/50
 覆盖率门禁 PASS：1 个模块 line/branch 均 100%
 ```
 
-0 条例外；`_review/iterator-coverage-gaps.md` 记录“无缺口”。探针 TU 未引入新的
+0 条例外；`（已归档）` 记录“无缺口”。探针 TU 未引入新的
 不可达行（35 行探针全部真实调用，含 5 个适配器/range access 族）。
 
 ## 5. 先红后绿（mutation）证据
@@ -123,8 +123,8 @@ iterator       100.0%    337/337     100.0%      50/50
 
 | 阶段 | 命令 | 结果 |
 |---|---|---|
-| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module iterator` | FAIL：35 条 A/B 行“缺少签名级探针”+ #34 C 类行负向证据不可解析，日志 `_review/iterator-probe-red.log` |
-| 绿（新增 35 个签名探针 + #34 负向用例 + 证据列修正） | 同上 `--gate` | PASS，日志 `_review/iterator-probe-green.log` |
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module iterator` | FAIL：35 条 A/B 行“缺少签名级探针”+ #34 C 类行负向证据不可解析，日志 `（已归档）` |
+| 绿（新增 35 个签名探针 + #34 负向用例 + 证据列修正） | 同上 `--gate` | PASS，日志 `（已归档）` |
 
 - C 类行 #34（initializer_list 的 range access 重载，C++98 语法不可表达）补真实负向
   用例 `tests/negative/iterator/neg_initializer_list_range_not_provided.cpp`
@@ -142,7 +142,7 @@ iterator       100.0%    337/337     100.0%      50/50
 4. **`iterator_traits` SFINAE 差异（B/P4）**：C++14 DR2408 SFINAE-friendly 版无法用 C++98 alias-template 表达，按 GCC C++98 回退结构转发；缺成员迭代器硬错误（负向 #3 锁定）。
 5. **stream 迭代器依赖宿主 C++98 iostream（B）**：本库不重写 iostream；读/写/宽字符/自定义 streambuf 行为按宿主 C++98 语义验证。
 6. **BUG-ITERATOR-002/003/004/005 回归覆盖**：`reverse_iterator_test:OperatorArrowUsesAddressof`、`stream_iterators_test:IstreamIteratorOperatorArrowAddressof`、`move_iterator_test:ProxyReferencePreserved`、`range_access_test:ValarrayInterop`（均为 5 条历史缺陷修后转绿的正向回归）。
-7. **`reverse_iterator::operator->` 代理引用边界（B/P3，2026-12-07 hunt/iterator 发现）**：C++14 语义为 `&(operator*())`（项目按 DR 2188 用 `addressof` 绕过用户重载 `operator&`）。当迭代器的 `operator*` 返回代理**值类型**且自定义 `operator->` 时，取临时对象地址无法绑定 → 实例化硬错误；现代 libstdc++（GCC 7.5+/C++20 `_S_to_pointer`）可编译并返回真实指针。C++14 目标下本库行为符合标准（代理引用本来 ill-formed），属文档化 B 边界；负向 #4 `neg_reverse_iterator_proxy_arrow.cpp` 锁定，探针 `_hunt/iterator/probe_proxy_arrow_cxx14.cpp`（预期失败）/`probe_proxy_arrow_std.cpp`（打印 `std arrow=33`）。
+7. **`reverse_iterator::operator->` 代理引用边界（B/P3，2026-12-07 hunt/iterator 发现）**：C++14 语义为 `&(operator*())`（项目按 DR 2188 用 `addressof` 绕过用户重载 `operator&`）。当迭代器的 `operator*` 返回代理**值类型**且自定义 `operator->` 时，取临时对象地址无法绑定 → 实例化硬错误；现代 libstdc++（GCC 7.5+/C++20 `_S_to_pointer`）可编译并返回真实指针。C++14 目标下本库行为符合标准（代理引用本来 ill-formed），属文档化 B 边界；负向 #4 `neg_reverse_iterator_proxy_arrow.cpp` 锁定，探针 `（已归档）`（预期失败）/`probe_proxy_arrow_std.cpp`（打印 `std arrow=33`）。
 8. **旧 libstdc++ `istream_iterator::operator->` 版本差（B，非缺陷）**：libstdc++ < GCC 7 用裸 `&_M_value`，会被用户重载 `operator&` 劫持成空指针；cxx14 按 DR 2188 用 `addressof`（BUG-ITERATOR-003 修复面）。旧宿主（ubuntu16 gcc5.4/centos6 gcc4.4.7）上宿主 `std::istream_iterator` 侧表现为 0、cxx14 非 0 —— 属宿主版本差，harness 记 `host_dev` 而非失败。
 9. **`tag<T>` 移动载体与宿主 std 容器互操作边界（B）**：`move_iterator`/`back_insert_iterator`/`front_insert_iterator` 的类类型移动载体是 `cxx14::tag<T>`（C++98 无法表达 `T&&`），只能被理解 cxx14 移动协议的容器（`push_back(tag<T>)`/`push_front(tag<T>)`）消费；宿主 `std::vector/std::list` 的 `push_back(T&&)` 不接受 `tag<T>`（编译失败）。已在 `insert_iterators_test:TagMoveAssignment`、`move_iterator_test` 类型层锁定，hunt/iterator harness 以自定义 tag-aware 容器正测 + 宿主容器负向探针确认。
 

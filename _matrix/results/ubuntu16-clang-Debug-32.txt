@@ -1,2 +1,0 @@
-** The server may need to be upgraded. See https://openssh.com/pq.html
-RESULT ubuntu16-clang-Debug-32 rc=0 cmake=3.5 old=1 failed=0 warns=0 cfgerr=0 100% tests passed, 0 tests failed out of 320

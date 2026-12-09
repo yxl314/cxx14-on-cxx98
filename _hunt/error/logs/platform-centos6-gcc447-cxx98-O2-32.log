@@ -1,2 +1,0 @@
-[hunt_exception_ptr] checks=358 fail=0 std_oracle=off
-[hunt_error_code_cxx98] checks=58 fail=0 (no-std-oracle)

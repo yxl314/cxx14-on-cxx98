@@ -601,7 +601,7 @@ struct atomic_ops<atomic_backend_atomic, T>
 		 * 的 8 字节 __atomic_load_n 产生 -Wstringop-overflow 误报：
 		 *   atomic.hpp:600:24: warning: '__atomic_load_8' writing 8 bytes into
 		 *   a region of size 0 overflows the destination
-		 * 证据/定位（_matrix/canary/README.md §A4）：
+		 * 证据/定位（（已归档） §A4）：
 		 *   * 最小复现：g++ 14.3.0 / 15.2.0，-std=c++11|14 -O2|-O3 + 本库
 		 *     include，ConcurrentQueue 显式 producer enqueue_bulk（BLOCK_SIZE=4）
 		 *     即可复现；g++ 11.5.0、clang 22 与 -O0/-O1 不复现；

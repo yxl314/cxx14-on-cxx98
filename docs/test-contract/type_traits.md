@@ -225,7 +225,7 @@
 
 ### 2.4 B 类假阴性/近似边界登记（oracle 双向差异的可解释项）
 
-> 来源：task-40 双标准差分（`_hunt/tt/probe_traits.cpp`，44 类型 × 判定/变换矩阵，
+> 来源：task-40 双标准差分（`（已归档）`，44 类型 × 判定/变换矩阵，
 > gcc 15.2 C++98 vs std C++17）中 15 个「std=1 / cxx14=0」类差异全部落在此表；
 > 均为 C++98 模式能力近似，**非缺陷**（负向/分档断言锁定合法结果，不伪装等价）。
 
@@ -289,7 +289,7 @@
 | 剔除后（`--filter exception` + BRDA `e*` 过滤，工具 v1.2/v1.3） | 4/4 = 100% | 0/0 | 异常边过滤对本模块无影响（没有可执行分支） |
 
 **结构性不可达登记**：`docs/test-contract/type_traits.coverage-exceptions` **不存在**
-（登记 0 条；task-66 复核 `_review/type_traits-coverage-gaps.md` 同样 0 条）。理由：本模块公开头没有可执行分支/异常边/cleanup landing-pad —— 仅有的
+（登记 0 条；task-66 复核 `（已归档）` 同样 0 条）。理由：本模块公开头没有可执行分支/异常边/cleanup landing-pad —— 仅有的
 可执行代码是 `integral_constant` 两个成员函数，均为无条件直线代码（branch 记录为 0/0），
 由 `core_test.cpp` 直接调用覆盖，不构成「结构性不可达」。健康检查：若未来出现
 未覆盖行，本文件必须登记或补测试（不允许豁免）。
@@ -311,9 +311,9 @@
 
 | # | 注入位置 | 注入内容 | 结果 |
 |---|---|---|---|
-| 4 | `:810` `add_lvalue_reference_impl::type` | `typedef T &type;` → `typedef T type;` | **红**：`api_conformance_test.cpp` 编译失败（A39 锁定 `add_lvalue_reference<int>::type` 必须为 `int&`，`static_require<false>` 报错；日志 `_review/type_traits-probes-red.log`）；还原后**绿**（语法检查 0 错误、89/89 PASS），`git status` 头文件无残留 |
+| 4 | `:810` `add_lvalue_reference_impl::type` | `typedef T &type;` → `typedef T type;` | **红**：`api_conformance_test.cpp` 编译失败（A39 锁定 `add_lvalue_reference<int>::type` 必须为 `int&`，`static_require<false>` 报错；日志 `（已归档）`）；还原后**绿**（语法检查 0 错误、89/89 PASS），`git status` 头文件无残留 |
 
-探针落地后六机/八编译器验证记录见 `_review/type_traits-probes.md`（g++15/11、clang22、
+探针落地后六机/八编译器验证记录见 `（已归档）`（g++15/11、clang22、
 centos6 g++4.4.7/clang3.4.2、ubuntu16 g++5.4/clang3.8、MSVC 19.51 均 **89/89 PASS**）。
 
 ## 6. 完成核对清单
@@ -360,7 +360,7 @@ centos6 g++4.4.7/clang3.4.2、ubuntu16 g++5.4/clang3.8、MSVC 19.51 均 **89/89 
 | 5 | `is_convertible<函数指针, void*>`（MSVC 主机扩展语义不一致，§7 #12） | 该形态无跨平台一致语义（MSVC 扩展 vs 标准规则）；不放入等值差分，避免把平台差异误判为库缺陷 | 平台语义已在契约登记 |
 | 6 | gcov branch 记录为 0/0 | 纯编译期模板头没有可执行分支（§4），非「未覆盖分支」；`type_traits.coverage-exceptions` 登记 0 条 | 若未来出现可执行分支需补测试 |
 
-## 9. 六机验证记录（`6105c43` 库基线 + 本任务测试；task-66 签名探针复验见 `_review/type_traits-probes.md`）
+## 9. 六机验证记录（`6105c43` 库基线 + 本任务测试；task-66 签名探针复验见 `（已归档）`）
 
 > 验证方式：把 `include` + 本任务 5 个测试 TU + gtest 源码拷贝到目标机，按各平台工具链
 > 编译并**运行**（oracle 参考侧 `-std=c++14` 独立编译链接）；MSVC 用 `/std:c++14 /W4`。
@@ -392,7 +392,7 @@ centos6 g++4.4.7/clang3.4.2、ubuntu16 g++5.4/clang3.8、MSVC 19.51 均 **89/89 
 |---|---|---|---|
 | 1 | BUG-TT-015（MSVC）`is_function<函数类型>` 在 MSVC 19.51 硬错误 C2668（`pointer_converts_to_voidp<T*>::test` 四重载歧义） | **已由 `feat/test-rewrite` N2 修复**（`6105c43`），MSVC 19.51 真机复验 5/5 通过 | `test-found-bugs.md`（git 历史归档）BUG-TT-015 |
 | 2 | 无新增库缺陷（Linux/GCC 侧 3 个边角专项 `make_signed<char>`、`make_unsigned<signed char>`、非 int 底层枚举 `underlying_type` 全部按 C++14 通过） | — | — |
-| 3 | FIND-TT-001（task-40 狩猎 P1）：GCC 5.4 上 `type_traits.hpp` 的 11 处 `long long` 拼写产生 `-Wlong-long`（`#pragma GCC diagnostic ignored` 对 `__extension__ template<>` 形态静默无效、`__extension__` 不覆盖模板实参/typedef） | **已修复（task-41）**：11 处拼写下沉 `platform::compiler::long_long/unsigned_long_long` 别名（平台层已归一的 64 位整型，自身在 pragma 抑制区段），删除本头 4 处 `CXX14_DETAIL_LONG_LONG_PUSH/POP`；类型同一性/特化语义不变；gcc 5.4 11→**0**、gcc 4.4.7 22→**0**、gcc11/15/clang18/22 保持 0；新增逐 TU `-Werror` 门禁 | 本契约 §2.4 + `_hunt/type_traits-findings.md` P1 |
+| 3 | FIND-TT-001（task-40 狩猎 P1）：GCC 5.4 上 `type_traits.hpp` 的 11 处 `long long` 拼写产生 `-Wlong-long`（`#pragma GCC diagnostic ignored` 对 `__extension__ template<>` 形态静默无效、`__extension__` 不覆盖模板实参/typedef） | **已修复（task-41）**：11 处拼写下沉 `platform::compiler::long_long/unsigned_long_long` 别名（平台层已归一的 64 位整型，自身在 pragma 抑制区段），删除本头 4 处 `CXX14_DETAIL_LONG_LONG_PUSH/POP`；类型同一性/特化语义不变；gcc 5.4 11→**0**、gcc 4.4.7 22→**0**、gcc11/15/clang18/22 保持 0；新增逐 TU `-Werror` 门禁 | 本契约 §2.4 + `（已归档）` P1 |
 
 ### 测试侧平台归一化说明
 

@@ -1,6 +1,6 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集（标准模块化布局）
 
-[![Version](https://img.shields.io/badge/version-8.3.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-8.3.1-blue.svg)](docs/VERSIONING.md)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 [![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)](docs/平台能力矩阵.md)
 [![Gates](https://img.shields.io/badge/gates-15%2F15%20PASS-brightgreen.svg)](tools/guards/run_all.py)
@@ -28,7 +28,6 @@ cxx14-on-cxx98/
 ├── .gitattributes / .editorconfig 行尾与编辑器统一配置
 ├── .github/workflows/ci.yml       CI 矩阵（gcc/clang × ctest × 安装消费者 × 示例）
 ├── CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md   协作与安全入口
-├── CHANGELOG.md                   变更日志（Keep a Changelog）
 ├── cmake/                         构建助手（compat / module / install / 包配置模板）
 ├── include/
 │   ├── CMakeLists.txt             公开头树聚合（add_subdirectory 各模块）
@@ -120,6 +119,11 @@ cmake ../src && make -j2 && ctest
 
 ### 构建矩阵（真机实测）
 
+> **验证口径（现行）**：每台系统只用**系统主版本 gcc**（系统有多个 gcc 时只用默认
+> `g++`，不追多版本）＋**同时代 clang**（系统默认 `clang++`）；Windows 用系统主
+> 编译器 MSVC ＋同时代 clang；macOS 用 AppleClang（系统 `clang++`）。历史多版本
+> gcc 矩阵不再属于验证范围。
+
 `install(TARGETS)` 已归位到目标定义目录（`src/CMakeLists.txt` 装库目标、
 各 `include/cxx14/<module>/CMakeLists.txt` 装接口目标），因此 **CMake 3.1–3.12
 也能 configure**（CMake < 3.13 的 `install(TARGETS)` 不允许跨目录安装目标）：
@@ -139,16 +143,16 @@ cmake ../src && make -j2 && ctest
 
 六机（本机 ubuntu26 / ubuntu22 / ubuntu16 / centos6 / win11 / macOS）实测汇总；
 完整配置、逐项结果与 SKIP 审计见 [docs/平台能力矩阵.md](docs/平台能力矩阵.md) 与
-`_matrix/*-report.md`。**未测 = 未确认**，不把冒烟/推导当实测。
+`（已归档）`。**未测 = 未确认**，不把冒烟/推导当实测。
 
 | 平台 | 工具链（实测） | 优化 × 位宽 | 实测结果 | 证据 |
 |---|---|---|---|---|
-| 本机 ubuntu26 | g++ 15.2 / clang++ 22.1 | Debug/O1/O2/O3 × 64/32 | **19 配置：16 PASS + 3 BLOCKED**（gcc11 × 32 位缺 multilib，环境阻塞、非产品失败；clang22 -m32 8 字节原子经 libatomic 探测后 PASS）；`343/343` ctest（infra ON）、0 warning | `_matrix/local-report.md`、`_matrix/results/local-*` |
-| ubuntu22 | g++ 11.4 / clang++ 14.0 | O2 × 64（历史） | **INFRA-N/A**：发布复核时 22 端口不可达（环境问题，不是产品失败）；历史冒烟 335/335 已记录 | `_matrix/lead-findings.md` |
-| ubuntu16 | g++ 5.4 / clang++ 3.8 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`318/318`（0 warning）、clang 8×`318/318`（1–2 条既有 pragma 告警） | `_matrix/ubuntu16-report.md`、`_matrix/results/ubuntu16-*` |
-| centos6 | g++ 4.4.7 / clang++ 3.4.2 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`281/281`（0 warning）、clang 8×`282/282`（11 条测试 pragma 告警，已版本门控） | `_matrix/centos6-report.md`、`_matrix/results/centos6-*` |
-| win11 | MSVC 19.51（x64/x86） | Debug/O1/O2/O3 × x64/Win32（8 配置通道；MSVC 无 `/O3`，O3 映射 `/O2`） | **334/334 PASS**（`warning C` = 0；`gcc_tests`/`negative_tests`/`std_deps_guard` 等按平台明确 SKIP 占位、可审计） | `_matrix/platform-guard-report.md` §6 |
-| macOS | AppleClang 17.0 | O2 × 64 | **335 项 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `_matrix/platform-guard-report.md` §6、`_matrix/win11.md` 同源门禁报告 |
+| 本机 ubuntu26 | g++ 15.2 / clang++ 22.1 | Debug/O1/O2/O3 × 64/32 | **19 配置：16 PASS + 3 BLOCKED**（gcc11 × 32 位缺 multilib，环境阻塞、非产品失败；clang22 -m32 8 字节原子经 libatomic 探测后 PASS）；`343/343` ctest（infra ON）、0 warning | `（已归档）`、`（已归档）` |
+| ubuntu22 | g++ 11.4 / clang++ 14.0 | O2 × 64（历史） | **INFRA-N/A**：发布复核时 22 端口不可达（环境问题，不是产品失败）；历史冒烟 335/335 已记录 | `（已归档）` |
+| ubuntu16 | g++ 5.4 / clang++ 3.8 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`318/318`（0 warning）、clang 8×`318/318`（1–2 条既有 pragma 告警） | `（已归档）`、`（已归档）` |
+| centos6 | g++ 4.4.7 / clang++ 3.4.2 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`281/281`（0 warning）、clang 8×`282/282`（11 条测试 pragma 告警，已版本门控） | `（已归档）`、`（已归档）` |
+| win11 | MSVC 19.51（x64/x86） | Debug/O1/O2/O3 × x64/Win32（8 配置通道；MSVC 无 `/O3`，O3 映射 `/O2`） | **334/334 PASS**（`warning C` = 0；`gcc_tests`/`negative_tests`/`std_deps_guard` 等按平台明确 SKIP 占位、可审计） | `（已归档）` §6 |
+| macOS | AppleClang 17.0 | O2 × 64 | **335 项 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `（已归档）` §6、`（已归档）` 同源门禁报告 |
 
 > 验收口径：`ctest` 全量 = 287 单元 TU + 11 集成 + 45 infra = **343**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
 > 「0 warning」指项目自身构建（含测试目标）在 gcc/clang/MSVC 下无告警。
@@ -158,7 +162,7 @@ cmake ../src && make -j2 && ctest
 
 | 边界 | 摘要 | 详见 |
 |---|---|---|
-| 变参模拟 | 0~8 元定长特化；无变参模板/完美转发；`const A&` 转发（拷贝次数与 std 不同） | [docs/test-contract/variadic.md](docs/test-contract/variadic.md)、[_hunt/variadic-findings.md](_hunt/variadic-findings.md) |
+| 变参模拟 | 0~8 元定长特化；无变参模板/完美转发；`const A&` 转发（拷贝次数与 std 不同） | [docs/test-contract/variadic.md](docs/test-contract/variadic.md)、（已归档）（历史材料已归档，不入库） |
 | 移动语义 | `tag<T>` 载体替代右值引用；跨 std/ABI 不承诺；`move(x)` 对平凡类型为 no-op | [docs/test-contract/move.md](docs/test-contract/move.md) |
 | tuple 转换构造 | C++98 用「恒非 explicit」近似 C++14 条件 explicit；仅显式可转换元素（T-04）不可用（负向固化） | [docs/test-contract/tuple.md](docs/test-contract/tuple.md) §7.2 |
 | 平台后端 | win11/MinGW 走 winpthreads；MSVC 局部类 `type_index` 为 B；macOS `exception_ptr` 需 `-lc++abi`；32 位 i386 的 8 字节原子经 libatomic 探测 | [docs/平台能力矩阵.md](docs/平台能力矩阵.md) |
@@ -314,7 +318,6 @@ target_link_libraries(app PRIVATE cxx14::cxx14)              # 整库
 | [docs/平台能力矩阵.md](docs/平台能力矩阵.md)、[docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 平台/能力矩阵 |
 | [docs/VERSIONING.md](docs/VERSIONING.md) | 版本策略、tag 纪律、兼容承诺边界、发布检查清单 |
 | [docs/source-distribution.md](docs/source-distribution.md) | 源码分发 vs 安装包契约（打包器指引） |
-| [CHANGELOG.md](CHANGELOG.md) | 版本变更日志（Keep a Changelog / SemVer） |
 | [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 贡献指南、安全策略、行为准则 |
 | [example/taskforge/](example/taskforge/) | 30+ 文件业务示例（线程池/DAG/背压/告警/配置中心），C++14 std 与 C++98 cxx14 双构建 |
 

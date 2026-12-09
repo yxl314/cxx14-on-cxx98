@@ -232,7 +232,7 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_p
 残差（`--gate --max-items` 全量输出）：**5 行**（`shared_ptr.hpp:619/815/890` 为
 gcov cleanup landing-pad；`unique_ptr.hpp:742/1063` 为 `_M_bool_dummy` 防御性不可达）
 + 49 行分支残臂（EH/跨实例化臂并集）。已按 lead 要求的机器可解析格式登记到
-`_review/smart_ptr-coverage-gaps.md`（54 行：`[EH]` 52 条 + `[C]` 2 条），
+`（已归档）`（54 行：`[EH]` 52 条 + `[C]` 2 条），
 **未修改 `.coverage-exceptions`**，待 lead 统一迁移锚点例外文件后 `--gate` 恢复 100%。
 
 聚合头 `smart_ptr.hpp` 仍 0 可执行行（4/5 头有数据）。4 个实体头原始 line 覆盖：
@@ -243,7 +243,7 @@ gcov cleanup landing-pad；`unique_ptr.hpp:742/1063` 为 `_M_bool_dummy` 防御�
 
 ### §4.2 task-72 决策点/收尾行覆盖率收口（2026-12-08）
 
-输入：`_review/resid-smart_ptr.txt`（13 行 line 残差 + 聚合头无数据）。命令
+输入：`（已归档）`（13 行 line 残差 + 聚合头无数据）。命令
 （本机主仓，仅构建模块目标；`smart_ptr` 为 header-only 模块，库本体为
 `src/libs.cpp` 版本常量 TU，模板实例化随测试 TU 采集）：
 
@@ -301,8 +301,8 @@ python3 tools/coverage_report.py --build-dir _cov_sp --module smart_ptr --gate
 
 | 阶段 | 命令 | 结果 |
 |---|---|---|
-| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module smart_ptr` | FAIL：47 条 A/B 行全部“缺少签名级探针”（标记 0/47），日志 `_review/smart_ptr-probe-red.log` |
-| 绿（新增 47 个签名探针） | 同上 `--gate` | PASS（47/47 行有探针；C/D 行证据可解析），日志 `_review/smart_ptr-probe-green.log` |
+| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module smart_ptr` | FAIL：47 条 A/B 行全部“缺少签名级探针”（标记 0/47），日志 `（已归档）` |
+| 绿（新增 47 个签名探针） | 同上 `--gate` | PASS（47/47 行有探针；C/D 行证据可解析），日志 `（已归档）` |
 
 探针编译期发现的差异均为**探针期望/用例错误**，未修改 `include/cxx14/smart_ptr/`
 （本模块 0 个签名级实现缺陷），逐条修正证据如下：
@@ -333,7 +333,7 @@ python3 tools/coverage_report.py --build-dir _cov_sp --module smart_ptr --gate
       （原 1013/1029 行、509/644 臂 + 87 条例外登记）
 - [x] 变异：3 处注入全部 KILLED（先红后绿）
 - [x] ASan/LSan：smart_ptr 全部 23 个模块测试可执行文件（`ctest -R smart_ptr` 25 个）0 error / 0 leak（见报告）
-- [x] TSan：`_hunt/smart_ptr-tsan/run_sanitizers.sh`（承接 task-36 harness，scale=1/3）0 data race；仓库并发路径 `smart_ptr_concurrent_paths_test` 在 TSan 构建下 0 race（见报告）
+- [x] TSan：`（已归档）`（承接 task-36 harness，scale=1/3）0 data race；仓库并发路径 `smart_ptr_concurrent_paths_test` 在 TSan 构建下 0 race（见报告）
 - [x] purity（147 TU 全库扫描）PASS；scope matrix（smart_ptr 23 TU 注册）PASS
 - [x] `ctest -L cxx14_module_smart_ptr`：23/23 全绿（`ctest -R smart_ptr` 25/25）
 - [x] 库代码仅 P3-4 注释修正（`shared_ptr_atomic.hpp` 的 atomic_is_lock_free 语义注释按实测/契约 A1 改成「链接 pthread 后恒 false」），无实现/接口/语义变更

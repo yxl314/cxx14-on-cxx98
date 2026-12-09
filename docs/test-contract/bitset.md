@@ -175,11 +175,11 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module bitset 
   ```text
   $ python3 tools/coverage_report.py --build-dir _cov --module bitset --gate
   # 原始：bitset line 96.23%（485/504） branch 89.4%（161/180）
-  # 登记 _review/bitset-coverage-gaps.md 的 23 条结构性锚点后：
+  # 登记 （已归档） 的 23 条结构性锚点后：
   #   bitset line 100.0%（481/481） branch 100.0%（157/157） → PASS
   ```
   全部为 LP64 平台宽度分支 / `bitset<0>` UB 路径 / 返回 `basic_string` 的 EH cleanup 边
-  （锚点清单与理由见 `_review/bitset-coverage-gaps.md`；旧行号例外由 lead 统一迁移）。
+  （锚点清单与理由见 `（已归档）`；旧行号例外由 lead 统一迁移）。
 - 运行证据：`_b` Release 与 `_cov` 均 `[  PASSED  ] 55 tests.`。
 - **新发现缺陷（文档级，已修）**：§1 原 #48/#49 写“自由 `operator<<(const bitset&, size_t)`”，
   但 `std::bitset`（[bitset.operators]）与实现均**不提供自由移位运算符**，移位只有成员
@@ -222,7 +222,7 @@ $ git checkout -- include/cxx14/bitset/bitset.hpp && g++ ... -fsyntax-only ...
 → 绿（rc=0）
 ```
 
-日志：`_review/gen/red-green-bitset.log`。结论：探针能抓住「签名改变但行为测试可能照过」
+日志：`（已归档）`。结论：探针能抓住「签名改变但行为测试可能照过」
 的一类回归（与 §5 行为 mutation 互补，不是同一层证据）。
 
 ## 6. 三平台 / 字节宽度矩阵（64 位构造专项）

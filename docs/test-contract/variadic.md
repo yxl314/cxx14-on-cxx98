@@ -131,10 +131,10 @@ python3 tools/coverage_report.py --repo . --build-dir build-cov --module variadi
 ### v8.3（task-65）签名级探针 + 覆盖率复核
 
 - 新增探针 TU：`tests/unit/variadic/api_conformance_test.cpp`（契约 A/B 32 行 × 34 TEST，`// CONFORMANCE-ROW: variadic:<行号>`）。
-- 实测（linux/gcc 15.2，gcov，`_cov` 构建）：**line 100.0%（36/36）**、branch 38.10%（32/84）；未覆盖分支均为 `new` 表达式 EH 清理边（0~8 元 `apply`/`in_place` 已全部真实实例化），登记见 `_review/variadic-coverage-gaps.md`。
+- 实测（linux/gcc 15.2，gcov，`_cov` 构建）：**line 100.0%（36/36）**、branch 38.10%（32/84）；未覆盖分支均为 `new` 表达式 EH 清理边（0~8 元 `apply`/`in_place` 已全部真实实例化），登记见 `（已归档）`。
 - 复跑命令：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF && cmake --build _cov -j4 --target <variadic targets> && ctest --test-dir _cov -L cxx14_module_variadic && python3 tools/coverage_report.py --build-dir _cov --module variadic --gate`。
 - 门禁：`python3 tools/conformance_guard.py --repo . --module variadic --gate` **PASS**（契约行 34 / 探针标记 32）；`ctest -L cxx14_module_variadic` **7/7 PASS**。
-- 红绿：探针首轮即绿；契约 #34 的 `detail::reverse` 文档-实现偏差按 B 类登记（公开面不含 reverse），详见 `_review/variadic-probes.md`。
+- 红绿：探针首轮即绿；契约 #34 的 `detail::reverse` 文档-实现偏差按 B 类登记（公开面不含 reverse），详见 `（已归档）`。
 
 ## 5. 先红后绿（mutation）证据
 
