@@ -134,7 +134,7 @@ cmake ../src && make -j2 && ctest
 | 3.5.2 | PASS | PASS | PASS（`make install`） | PASS（编译 + 运行） |
 | 3.12.4 | PASS | PASS | PASS | PASS |
 | 3.13.5 | PASS | PASS | PASS | PASS |
-| 4.2.3（本机） | PASS | PASS（298/298 ctest；`CXX14_ENABLE_INFRA_TESTS=ON` 343/343） | PASS | PASS |
+| 4.2.3（本机） | PASS | PASS（330/330 ctest；`CXX14_ENABLE_INFRA_TESTS=ON` 375/375） | PASS | PASS |
 
 `cmake --install <build> --prefix <p>` 需要 CMake ≥ 3.15；更老的版本用
 `make install`（或 `cmake -DCMAKE_INSTALL_PREFIX=<p> -P cmake_install.cmake`）。
@@ -147,14 +147,14 @@ cmake ../src && make -j2 && ctest
 
 | 平台 | 工具链（实测） | 优化 × 位宽 | 实测结果 | 证据 |
 |---|---|---|---|---|
-| 本机 ubuntu26 | g++ 15.2 / clang++ 22.1 | Debug/O1/O2/O3 × 64/32 | **19 配置：16 PASS + 3 BLOCKED**（gcc11 × 32 位缺 multilib，环境阻塞、非产品失败；clang22 -m32 8 字节原子经 libatomic 探测后 PASS）；`343/343` ctest（infra ON）、0 warning | `（已归档）`、`（已归档）` |
-| ubuntu22 | g++ 11.4 / clang++ 14.0 | O2 × 64（历史） | **INFRA-N/A**：发布复核时 22 端口不可达（环境问题，不是产品失败）；历史冒烟 335/335 已记录 | `（已归档）` |
+| 本机 ubuntu26 | g++ 15.2 / clang++ 22.1 | Debug/O1/O2/O3 × 64/32 | **19 配置：16 PASS + 3 BLOCKED**（gcc11 × 32 位缺 multilib，环境阻塞、非产品失败；clang22 -m32 8 字节原子经 libatomic 探测后 PASS）；`375/375` ctest（infra ON）、0 warning | `（已归档）`、`（已归档）` |
+| ubuntu22 | g++ 11.4 / clang++ 14.0 | O2 × 64（历史） | **INFRA-N/A**：发布复核时 22 端口不可达（环境问题，不是产品失败）；历史冒烟已记录（归档矩阵报告口径） | `（已归档）` |
 | ubuntu16 | g++ 5.4 / clang++ 3.8 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`318/318`（0 warning）、clang 8×`318/318`（1–2 条既有 pragma 告警） | `（已归档）`、`（已归档）` |
 | centos6 | g++ 4.4.7 / clang++ 3.4.2 | Debug/O1/O2/O3 × 64/32 | **16/16 PASS**：gcc 8×`281/281`（0 warning）、clang 8×`282/282`（11 条测试 pragma 告警，已版本门控） | `（已归档）`、`（已归档）` |
 | win11 | MSVC 19.51（x64/x86） | Debug/O1/O2/O3 × x64/Win32（8 配置通道；MSVC 无 `/O3`，O3 映射 `/O2`） | **334/334 PASS**（`warning C` = 0；`gcc_tests`/`negative_tests`/`std_deps_guard` 等按平台明确 SKIP 占位、可审计） | `（已归档）` §6 |
-| macOS | AppleClang 17.0 | O2 × 64 | **335 项 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `（已归档）` §6、`（已归档）` 同源门禁报告 |
+| macOS | AppleClang 17.0 | O2 × 64 | **全量 ctest 0 failed**（`gcc_tests` 可审计 SKIP；`contract_refs`/`std_deps_guard` 实机复核 PASS；告警与既有基线一致）；32 位 = **D**（i386 SDK 已移除） | `（已归档）` §6、`（已归档）` 同源门禁报告 |
 
-> 验收口径：`ctest` 全量 = 287 单元 TU + 11 集成 + 45 infra = **343**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
+> 验收口径：`ctest` 全量 = **319 单元 TU** + 11 集成 + 45 infra = **375**（`CXX14_ENABLE_INFRA_TESTS=ON`）；
 > 「0 warning」指项目自身构建（含测试目标）在 gcc/clang/MSVC 下无告警。
 > `INFRA-N/A` 只表示该机当次不可达/不可执行，**不计 PASS 也不计 FAIL**，恢复后按实测补跑。
 
@@ -201,8 +201,10 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 
 | 写法 | 用例数 | 说明 |
 |---|---|---|
-| 默认（顶层） | 298 | `BUILD_TESTING=ON`（287 单元 TU + 11 集成） |
-| `-DCXX14_ENABLE_INFRA_TESTS=ON` | 343 | +45 infra 门禁/脚本（发布验收口径） |
+| 默认（顶层） | 330 | `BUILD_TESTING=ON`（319 单元 TU + 11 集成） |
+| `-DCXX14_ENABLE_INFRA_TESTS=ON` | 375 | +45 infra 门禁/脚本（发布验收口径） |
+| `-DCXX14_BUILD_EXAMPLES=ON` | 335 | 默认 + 5 示例测试（`cxx14_examples`） |
+| `-DCXX14_ENABLE_INFRA_TESTS=ON` + `-DCXX14_BUILD_EXAMPLES=ON` | 380 | 发布验收口径 + 5 示例测试 |
 | `-DBUILD_TESTING=OFF` | 0 | 只构建库，不注册任何测试 |
 | `-DCXX14_BUILD_TESTS=OFF` | 0 | 历史选项兼容：显式设置时覆盖 `BUILD_TESTING`（打印 STATUS 提示） |
 | `add_subdirectory(<repo>)` | 0 | 作为子工程集成时默认不注册测试（父工程显式 `-DBUILD_TESTING=ON` / `-DCXX14_BUILD_TESTS=ON` 才注册） |
@@ -212,16 +214,13 @@ CMake 2.8.12 同目录 install 约束所致）；**安装包只含头文件**—
 
 ### 宿主语言标准（仅 C++98）
 
-本库**只承诺 C++98 单一标准**：库以 `-std=c++98` 编译（`CXX_STANDARD 98` +
+**库只承诺 C++98；C++11/14/17/20 编译器可编译本库（C++98 代码），但不提供
+基于 C++11 的精确语义（B 类边界）。** 库以 `-std=c++98` 编译（`CXX_STANDARD 98` +
 `CXX_EXTENSIONS OFF`），公开头与测试均按 C++98 口径交付，不存在按语言标准
-切换实现的行为分支。
-
-- **C++14/17 编译器可以编译本库**（它只是 C++98 代码），但**不提供基于
-  C++11 的精确语义**：右值引用/`decltype`/变参模板/`constexpr` 等 C++11
-  设施不参与实现，与 `std` 的语义差异一律属 **B 类边界**（见
-  [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §5/§7）。
-- 早期按语言模式切换实现的多标准分支已删除（历史归档说明，见
-  [`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §12.1）。
+切换实现的行为分支；右值引用/`decltype`/变参模板/`constexpr` 等 C++11 设施
+不参与实现，与 `std` 的语义差异见
+[`docs/cxx14兼容说明.md`](docs/cxx14兼容说明.md) §5/§7。早期多标准分支已删除，
+历史归档说明见兼容说明 §12.1。
 
 ### MSVC 注意事项
 

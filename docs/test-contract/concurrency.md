@@ -2,7 +2,7 @@
 
 > 任务：task-55（Phase 1 测试重写，concurrency 模块）；分支 `feat/test-concurrency`。
 > 规范：[`../test-spec.md`](../test-spec.md)；模板 [`_TEMPLATE.md`](_TEMPLATE.md)。
-> 覆盖率例外：[`concurrency.coverage-exceptions`](concurrency.coverage-exceptions)（**210 条** A/B/C 结构性，v7.7.0 集成树实测；属 16 个例外文件 / 593 条 gate 口径）。
+> 覆盖率例外：[`concurrency.coverage-exceptions`](concurrency.coverage-exceptions)（**210 条** A/B/C 结构性，v7.7.0 集成树实测；属 17 个例外文件 / 373 条 gate 口径）。
 > **沙箱副本：测试代码与本文由 lead 落盘迁入 `/home/wpx/桌面/tmp/cxx14/wt-test-concurrency`。**
 
 ## 0. 模块概览
@@ -87,7 +87,7 @@
 | 原始（无例外，全部已编译行/分支） | **94.5%**（1594/1687） | **70.0%**（1955/2791） | task-112 补测后基线（task-55 时为 84.0%/55.9%） |
 | 仅 task-55 的 205 条结构性例外 | 98.4%（1459/1482） | 78.3%（1890/2413） | 补测后、未加新增登记 |
 | 最终（353 条例外，含 task-112 新增 148 条登记） | **100.0%**（1334/1334） | **100.0%**（1116/1116） | **`--gate` PASS** |
-| **v7.7.0 文档冻结口径** | — | — | **例外文件实测 210 条**（16 例外文件 / 593 条 gate 口径的组成部分；上表 353/89 行为历史记录） |
+| **v7.7.0 文档冻结口径** | — | — | **例外文件实测 210 条**（17 例外文件 / 373 条 gate 口径的组成部分；上表 353/89 行为历史记录） |
 
 **v8.3 签名级探针后重测（task-69，2026-12-08）**：`cmake -S . -B _cov -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON -DCXX14_ENABLE_INFRA_TESTS=OFF` → `cmake --build _cov -j4` → `ctest --test-dir _cov -L cxx14_module_concurrency -j4`（**28/28 PASS**，含签名级探针 TU `tests/unit/concurrency/api_conformance_test.cpp`，27 TEST）→ `python3 tools/coverage_report.py --build-dir _cov --module concurrency --gate`：line **2034/2175 = 93.5%**、branch **1181/1750 = 67.5%**。探测前基线（lead 提供）为 line 93.8% / branch 68.0%，探针使大量此前**未实例化模板面**（packaged_task 0~7 元、async 0~7 元、future/promise 三形态、shared_timed_mutex/shared_lock、condition_variable_any 等）进入 gcov 分母；未覆盖 141 行逐行登记于 `（已归档）`（机器可解析格式，分类 `[EH]`/`[platform]`/`[C]`），无「可达且可注入」未测接口。锚点迁移由 lead 统一执行（本任务不改 `.coverage-exceptions`），迁移后 gate 方可 100%/100%。
 

@@ -34,12 +34,14 @@ if (-not $scriptDir) {
 if (-not $Repo) {
     $Repo = (Resolve-Path (Join-Path $scriptDir "..\..")).Path
 }
-$repoSrc = Join-Path $Repo "src"
-if (-not (Test-Path -PathType Container (Join-Path $repoSrc "include"))) {
-    Write-Error "Repo/src/include 不存在：API 门禁未验证=FAIL（不是通过）"
+# [PURE98-PATHS] 标准模块化布局：<Repo>/include 与 <Repo>/tools 平铺，
+# 不再有旧布局的 <Repo>/src/{include,tools} 前缀。
+$repoSrc = $Repo
+if (-not (Test-Path -PathType Container (Join-Path $Repo "include"))) {
+    Write-Error "Repo/include 不存在：API 门禁未验证=FAIL（不是通过）"
     exit 2
 }
-$apiGuard = Join-Path $repoSrc "tools\api_guard.py"
+$apiGuard = Join-Path $Repo "tools\api_guard.py"
 if (-not (Test-Path -PathType Leaf $apiGuard)) {
     Write-Error "api_guard.py 不存在：API 门禁未验证=FAIL（不是通过）"
     exit 2

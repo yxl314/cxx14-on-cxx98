@@ -885,7 +885,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -919,7 +919,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -953,7 +953,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -987,7 +987,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1021,7 +1021,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1055,7 +1055,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1089,7 +1089,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1123,7 +1123,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1157,7 +1157,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1191,7 +1191,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1225,7 +1225,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1259,7 +1259,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1293,7 +1293,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1327,7 +1327,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1361,7 +1361,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1395,7 +1395,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu22.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu22 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu22:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu22 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1429,7 +1429,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1463,7 +1463,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1497,7 +1497,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1531,7 +1531,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1565,7 +1565,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1599,7 +1599,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1633,7 +1633,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1667,7 +1667,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1701,7 +1701,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1735,7 +1735,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1769,7 +1769,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1803,7 +1803,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1837,7 +1837,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1871,7 +1871,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1905,7 +1905,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1939,7 +1939,7 @@
    "lock": "/tmp/cxx14-matrix-ubuntu16.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh ubuntu16 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz ubuntu16:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh ubuntu16 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -1973,7 +1973,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2007,7 +2007,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2041,7 +2041,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2075,7 +2075,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2109,7 +2109,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2143,7 +2143,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2177,7 +2177,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2211,7 +2211,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2245,7 +2245,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2279,7 +2279,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2313,7 +2313,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2347,7 +2347,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2381,7 +2381,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2415,7 +2415,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2449,7 +2449,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2483,7 +2483,7 @@
    "lock": "/tmp/cxx14-matrix-centos6.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh centos6 \"rm -rf '/home/wpx/cxx14-p7-matrix' && mkdir -p '/home/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz centos6:/home/wpx/cxx14-p7-matrix/src.tgz",
      "ssh centos6 \"cd '/home/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2517,7 +2517,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2551,7 +2551,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2585,7 +2585,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2619,7 +2619,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2653,7 +2653,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2687,7 +2687,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2721,7 +2721,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2755,7 +2755,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2789,7 +2789,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2823,7 +2823,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2857,7 +2857,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2891,7 +2891,7 @@
    "lock": "/tmp/cxx14-matrix-win11.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"rm -rf /c/Users/wpx/p7-matrix && mkdir -p /c/Users/wpx/p7-matrix\"'",
      "scp /tmp/cxx14-matrix-src.tgz win11:C:/Users/wpx/p7-matrix/src.tgz",
      "ssh win11 'D:\\Program Files\\msys2\\usr\\bin\\bash.exe -lc \"cd /c/Users/wpx/p7-matrix && tar xzf src.tgz && rm -f src.tgz\"'"
@@ -2925,7 +2925,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2959,7 +2959,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -2993,7 +2993,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3027,7 +3027,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3061,7 +3061,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3095,7 +3095,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3129,7 +3129,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3163,7 +3163,7 @@
    "lock": "/tmp/cxx14-matrix-macos.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "ssh macos \"rm -rf '/Users/wpx/cxx14-p7-matrix' && mkdir -p '/Users/wpx/cxx14-p7-matrix'\"",
      "scp /tmp/cxx14-matrix-src.tgz macos:/Users/wpx/cxx14-p7-matrix/src.tgz",
      "ssh macos \"cd '/Users/wpx/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3197,7 +3197,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3231,7 +3231,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3265,7 +3265,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3299,7 +3299,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3333,7 +3333,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3367,7 +3367,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3401,7 +3401,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""
@@ -3435,7 +3435,7 @@
    "lock": "/tmp/cxx14-matrix-honor.lock",
    "commands": {
     "stage": [
-     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' src tools/cross_matrix/run_group.py",
+     "tar czf /tmp/cxx14-matrix-src.tgz -C $REPO --exclude='third_party/gcc-6.4' include tests third_party src tools/cross_matrix/run_group.py",
      "$HONOR_SSH \"rm -rf '/tmp/cxx14-p7-matrix' && mkdir -p '/tmp/cxx14-p7-matrix'\"",
      "$HONOR_SCP /tmp/cxx14-matrix-src.tgz '/tmp/cxx14-p7-matrix/src.tgz'",
      "$HONOR_SSH \"cd '/tmp/cxx14-p7-matrix' && tar xzf src.tgz && rm -f src.tgz\""

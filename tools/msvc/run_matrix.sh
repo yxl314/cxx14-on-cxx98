@@ -2,9 +2,9 @@
 # =============================================================================
 # run_matrix.sh -- Linux-side orchestrator for the MSVC 19.51 x64/x86 matrix.
 #
-# Mirrors the current working tree (src/include, src/libs.cpp, vendored
-# GoogleTest 1.8.1, and the tests/unit|integration gtest suite) plus
-# tools/msvc/*.bat to the Windows host over ssh, runs run_one.bat once per
+# Mirrors the current working tree in the **standard module layout**
+# (include/, src/libs.cpp, third_party/googletest, tests/unit|integration)
+# plus tools/msvc/*.bat to the Windows host over ssh, runs run_one.bat once per
 # requested architecture, fetches the raw result files back, then
 # normalizes/aggregates everything with analyze.py.
 #
@@ -172,7 +172,8 @@ for tool in ssh tar python3 git; do
 done
 [ -f "$REPO_ROOT/include/cxx14/cxx14.hpp" ] || die "not a cxx14_on_cxx98 tree: $REPO_ROOT"
 [ -f "$REPO_ROOT/src/libs.cpp" ] || die "missing $REPO_ROOT/src/libs.cpp"
-[ -d "$REPO_ROOT/src/tests" ] || die "missing $REPO_ROOT/src/tests"
+[ -d "$REPO_ROOT/tests" ] || die "missing $REPO_ROOT/tests"
+[ -d "$REPO_ROOT/third_party/googletest" ] || die "missing $REPO_ROOT/third_party/googletest（vendored gtest）"
 
 # ---- 公开模块测试发现：dry-run 与正式 staging 共用同一规则，避免计数漂移 ----
 # 只选 18 个公开模块目录（含伞头映射目录 unit/cxx14），排除 C++14 差分用例；
@@ -319,7 +320,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf 'tests       : %s (native: %s, win32-emulation: %s)\n' \
     "$NUM_DRY" "$((NUM_DRY - NUM_DRY_EMU))" "$NUM_DRY_EMU"
   for arch in "${ARCHES[@]}"; do
-    printf 'planned[%s]: ssh %s "cd /d %s && set VCVARSALL=... && call tools\\msvc\\run_one.bat %s src out %s"\n' \
+    printf 'planned[%s]: ssh %s "cd /d %s && set VCVARSALL=... && call tools\\msvc\\run_one.bat %s . out %s"\n' \
       "$arch" "$SSH_HOST" "$REMOTE_ROOT" "$arch" "$RUN_TIMEOUT"
   done
   printf 'serial      : machine lock + one arch at a time + run_one.bat per-test loop\n'
@@ -331,7 +332,9 @@ log "machine lock"
 acquire_lock
 
 log "stage source tree"
-mkdir -p "$STAGE/src/include" "$STAGE/src/src" "$STAGE/src/tests" "$STAGE/tools/msvc"
+# [PURE98-PATHS] 目标机根 = 仓库根（run_one.bat 以 <src-root> 为仓库根，
+# 需要 include\cxx14\cxx14.hpp、src\libs.cpp、third_party\googletest、tests\）。
+mkdir -p "$STAGE/include" "$STAGE/src" "$STAGE/tests" "$STAGE/third_party" "$STAGE/tools/msvc"
 for bat in run_one.bat _run_exe.bat; do
   cp -a "$SCRIPT_DIR/$bat" "$STAGE/tools/msvc/$bat"
 done
@@ -359,7 +362,6 @@ cp -a "$REPO_ROOT/include/." "$STAGE/include/"
 cp -a "$REPO_ROOT/src/libs.cpp" "$STAGE/src/libs.cpp"
 # vendored GoogleTest 1.8.1（run_one.bat 编译 gtest-all.cc/gtest_main.cc）
 if [ -d "$REPO_ROOT/third_party/googletest" ]; then
-  mkdir -p "$STAGE/src/third_party"
   cp -a "$REPO_ROOT/third_party/googletest" "$STAGE/third_party/googletest"
 fi
 # 测试专用兼容层（MSVC 下的 <pthread.h> / <sys/time.h> shim）。run_one.bat 对
@@ -445,16 +447,16 @@ fi
 if ! ssh -o BatchMode=yes "$SSH_HOST" "mkdir \"$REMOTE_ROOT\""; then
   die "failed to create remote root on $SSH_HOST"
 fi
-if ! tar -C "$STAGE" -cf - src tools | ssh -o BatchMode=yes "$SSH_HOST" "tar -xf - -C \"$REMOTE_ROOT\""; then
+if ! tar -C "$STAGE" -cf - include src tests third_party tools | ssh -o BatchMode=yes "$SSH_HOST" "tar -xf - -C \"$REMOTE_ROOT\""; then
   die "failed to mirror source tree to $SSH_HOST:$REMOTE_ROOT"
 fi
-echo "mirrored: src/ (include+libs.cpp+tests), tools/msvc/*.bat"
+echo "mirrored: include/ src/(libs.cpp) tests/ third_party/googletest/ tools/msvc/*.bat（新布局仓库根）"
 
 # ---- run one architecture at a time ---------------------------------------
 HARNESS_OK=1
 for arch in "${ARCHES[@]}"; do
   log "[$arch] run_one.bat on $SSH_HOST"
-  remote_cmd="cd /d \"$REMOTE_ROOT\" && set \"VCVARSALL=$VCVARSALL\" && set \"MSVC_NO_GTEST=$([ "$SELFTEST" -eq 1 ] && echo 1 || echo 0)\" && call tools\\msvc\\run_one.bat $arch src out $RUN_TIMEOUT"
+  remote_cmd="cd /d \"$REMOTE_ROOT\" && set \"VCVARSALL=$VCVARSALL\" && set \"MSVC_NO_GTEST=$([ "$SELFTEST" -eq 1 ] && echo 1 || echo 0)\" && call tools\\msvc\\run_one.bat $arch . out $RUN_TIMEOUT"
   set +e
   ssh -o BatchMode=yes "$SSH_HOST" "$remote_cmd" > "$OUT/$arch.remote.log" 2>&1
   rc=$?

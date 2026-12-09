@@ -68,9 +68,12 @@ if [ -n "${MATRIX_CXXS:-}${MATRIX_BITS:-}${MATRIX_OPTS:-}" ]; then
 fi
 N=${#MY_GROUPS[@]}
 
+# [PURE98-PATHS] 测试树按布局事实定位（新布局 <tree>/tests；旧布局 <tree>/src/tests）
+TREE_TESTS="$TREE/tests"
+[ -d "$TREE_TESTS/unit" ] || TREE_TESTS="$TREE/src/tests"
 echo "[$(date -u +%FT%TZ)] MATRIX-START alias=$ALIAS host=$(hostname) py=$PY tree=$TREE runner=$RUNNER" >> "$LOG"
-echo "MATRIX-START alias=$ALIAS groups=$N par=$PAR tree_TU=$(find "$TREE/src/tests" -name '*_test.cpp' 2>/dev/null | wc -l) tree=$TREE"
-echo "tree_TU=$(find "$TREE/src/tests" -name '*_test.cpp' 2>/dev/null | wc -l) runner_sha=$(sha256sum "$RUNNER" 2>/dev/null | cut -d' ' -f1)" >> "$LOG"
+echo "MATRIX-START alias=$ALIAS groups=$N par=$PAR tree_TU=$(find "$TREE_TESTS" -name '*_test.cpp' 2>/dev/null | wc -l) tree=$TREE"
+echo "tree_TU=$(find "$TREE_TESTS" -name '*_test.cpp' 2>/dev/null | wc -l) runner_sha=$(sha256sum "$RUNNER" 2>/dev/null | cut -d' ' -f1)" >> "$LOG"
 
 wall0=$(date +%s)
 queue=("${MY_GROUPS[@]}")

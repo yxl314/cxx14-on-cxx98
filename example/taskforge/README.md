@@ -92,9 +92,9 @@ cxx14::shared_timed_mutex
 默认构建/测试口径）：
 
 ```bash
-cmake -S . -B build-ex -DCXX14_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-ex -DCXX14_BUILD_EXAMPLES=ON -DCXX14_ENABLE_INFRA_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-ex -j2
-ctest --test-dir build-ex -N                 # 340 项 = 335 主测试 + 5 示例测试
+ctest --test-dir build-ex -N                 # 380 项 = 375 主测试 + 5 示例测试
 ctest --test-dir build-ex -L cxx14_examples  # 只跑 taskforge 示例测试（5 项）
 ```
 
