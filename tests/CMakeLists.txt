@@ -1017,7 +1017,7 @@ endfunction()
 
   # include 层叠方向守卫（方案 §门禁 layer_guard）：公共模块头不得直接 include
   # 平台内部实现（os/abi/select），平台 facade/select 不得反包含具体后端；
-  # 规则在 config/layer_rules.json。零白名单/零豁免：任何违规直接 FAIL，
+  # 规则在 tools/layer_rules.json。零白名单/零豁免：任何违规直接 FAIL，
   # 不得登记转发层或接口白名单。纯 Python、无编译依赖，默认常驻。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/layer_guard.py")
     cxx14_add_test_command(layer_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/layer_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)

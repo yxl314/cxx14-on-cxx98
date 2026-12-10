@@ -102,14 +102,14 @@ WINDOWS_OS_HEADERS = (
 # mingw-w64 与 Linux 上的 clang-cl 都**无法**编译它（mingw 的 <intrin.h> 缺
 # `_InterlockedExchange8`；Linux clang-cl 缺 MSVC 标准库头）。因此真实验证只有两条：
 #   1) 本机可用的 MSVC 编译器（Windows 原生 cl.exe / clang-cl，或 CXX14_MSVC_CXX 指定）；
-#   2) config/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
+#   2) tools/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
 #      头内容一变证据即失效（FAIL[C] 要求重新录制），不允许用旧证据掩盖新问题。
 WINDOWS_MSVC_HEADERS = (
     "cxx14/detail/platform/compiler/msvc_atomic.hpp",
 )
 WINDOWS_HEADERS = WINDOWS_OS_HEADERS + WINDOWS_MSVC_HEADERS
-# 原生 MSVC 证据文件（相对 src/ 目录）
-MSVC_EVIDENCE_REL = os.path.join("..", "config", "msvc_header_evidence.json")
+# 原生 MSVC 证据文件（与本脚本同目录：tools/msvc_header_evidence.json）
+MSVC_EVIDENCE_NAME = "msvc_header_evidence.json"
 # S3 owner 路径：平台层（detail/platform/**）拥有编译器/OS/宿主词汇兼容宏
 # （compat 别名、C++11 词汇桥、标准 ATOMIC_*_LOCK_FREE/Windows 宏卫生等），
 # 这些非 CXX14_ 宏按 owner 归属判 B（不是 per-file 白名单）。
@@ -880,7 +880,9 @@ def _msvc_toolchain_usable(cxx, tmpdir):
 
 
 def _msvc_evidence_path(repo_root):
-    return os.path.normpath(os.path.join(repo_root, MSVC_EVIDENCE_REL))
+    """证据文件与本脚本同目录（tools/），不依赖 --repo 的新/旧布局。"""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        MSVC_EVIDENCE_NAME)
 
 
 def _compile_msvc_header(cxx, repo_root, rel, tmpdir):
@@ -1212,7 +1214,7 @@ def main():
                     help="合成树自检：违规必须 FAIL、无放行名单")
     ap.add_argument("--record-msvc-evidence", action="store_true",
                     help="在装有 MSVC 的机器上录制 Windows MSVC 专属头的原生编译证据"
-                         "（写出 config/msvc_header_evidence.json，逐头 sha256 绑定）")
+                         "（写出 tools/msvc_header_evidence.json，逐头 sha256 绑定）")
     args = ap.parse_args()
 
     if args.selftest:

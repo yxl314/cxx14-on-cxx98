@@ -35,8 +35,8 @@ compat / tidy / cpd / ASan / UBSan / Debug / sanitizer 测试）、`cxx-standard
 | `clang-format` | 排版规范：C++ 标准库（GCC / libstdc++）风格，2 空格、大括号起新行、80 列、include 不排序 |
 | `clang-tidy` | 命名规范：libstdc++ 命名约定（lower_case 公开名、`_M_` 成员、`_Tp` 模板参数等）+ bugprone/performance 检查 |
 | `ci-el6.toml` | **el6 专用**：cxx-ci 的 `[build] mode="command"` 适配器，把 `tools/el6_ci.py` 接进统一入口（el6 的 cmake 3.6 不支持 `-S/-B`） |
-| `layer_rules.json` | `layer_guard`（include 层叠方向）：层与 deny 规则（零白名单/零豁免） |
-| `api_rules.json` | `api_guard`（Clang AST 调用层）：底层 API 规则 + 路径所有权 + `platforms` 平台适用性声明（零白名单/零豁免；非适用平台 N/A 不计未覆盖，适用平台未覆盖仍 FAIL） |
+| `../tools/layer_rules.json` | `layer_guard`（include 层叠方向）：层与 deny 规则（零白名单/零豁免）；已随工具移至 `tools/` |
+| `../tools/api_rules.json` | `api_guard`（Clang AST 调用层）：底层 API 规则 + 路径所有权 + `platforms` 平台适用性声明（零白名单/零豁免；非适用平台 N/A 不计未覆盖，适用平台未覆盖仍 FAIL）；已随工具移至 `tools/` |
 | `module_graph.json` | 模块/模块头/owner/platform facade/允许依赖规则表（`module_guard` 路径 owner 规则数据源；不是豁免/放行基线）。派生计数（模块数 18、头文件数、各模块 `allowed_dependencies`/`public_headers`、facade 消费计数）与当前磁盘树保持一致，由 `config_check` 动态校验 |
 | `violations_inventory.json` | 全量违规**缺陷清单**（must_fix 待修项，**不是豁免/白名单**；门禁禁止读取它放行）。条目逐条与 `config_check` 静态审计一致（文件/行号/类型/计数）；某批修完该批条目必须从清单删除（数量归零），不得改状态或长期登记 |
 

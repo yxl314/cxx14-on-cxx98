@@ -64,7 +64,7 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_RULES = "config/api_rules.json"
+DEFAULT_RULES = "tools/api_rules.json"
 TIMEOUT_QUERY = 240
 
 
@@ -751,7 +751,7 @@ def _build_parser():
     ap.add_argument("--repo", default=None,
                     help="仓库根或 src/ 目录（默认本工具上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
-                    help="规则 JSON（默认 <repo>/config/api_rules.json）")
+                    help="规则 JSON（默认 <repo>/tools/api_rules.json）")
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")
     ap.add_argument("--build", default=None,
                     help="（可选）compile_commands.json 所在构建目录")
