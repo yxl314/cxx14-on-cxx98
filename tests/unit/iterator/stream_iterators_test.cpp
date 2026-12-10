@@ -1,264 +1,245 @@
-/* ===========================================================================
- * 流迭代器（[stream.iterators] 24.5.3）契约：istream/ostream/istreambuf/
- * ostreambuf_iterator 的读入、写出、失败位/空流边界，含 wchar_t 实例化。
- * =========================================================================== */
-
-#include <cxx14/iterator/iterator.hpp>
+// iterator 单元测试：流迭代器（契约驱动，从 docs/test-contract/iterator.md 的
+// A/B 契约行出发）。
+//
+// 契约行：#24（istream_iterator）、#25（ostream_iterator）、
+//          #26（istreambuf_iterator）、#27（ostreambuf_iterator）。
+// 只使用公开接口：<cxx14/iterator/iterator.hpp> 与宿主 C++98 iostream
+// （契约明确：本库不重写 iostream，读写行为按宿主 C++98 语义）。
+// 无平台/编译器分支：operator& 劫持用例按 DR 2188 语义动态断言真实地址。
 
 #include <gtest/gtest.h>
+
+#include <cxx14/iterator/iterator.hpp>
 
 #include <cstddef>
 #include <sstream>
 #include <string>
 
-#include "iterator_util.hpp"
+#include "unit/iterator/support_iterator_fixtures.hpp"
 
-TEST(IteratorStream, IstreamIteratorReads)
+// CONTRACT: iterator:24
+TEST(StreamIterators, IstreamIteratorReads)
 {
-	std::istringstream iss("10 20 30");
-	cxx14::istream_iterator<int> it(iss), end;
-	EXPECT_TRUE(it != end);
-	EXPECT_EQ(*it, 10);
-	EXPECT_EQ(it.operator->(), &*it); /* DR 2188：返回元素真实地址 */
-	++it;
-	EXPECT_EQ(*it, 20);
-	it++;
-	EXPECT_EQ(*it, 30);
-	++it;
-	EXPECT_TRUE(it == end);
+  typedef cxx14::istream_iterator<int> int_iterator;
+  const int_iterator end;
 
-	/* 空流：构造即 end */
-	std::istringstream empty("");
-	cxx14::istream_iterator<int> e1(empty), e2;
-	EXPECT_TRUE(e1 == e2);
+  // 默认构造 = 流结束迭代器。
+  EXPECT_TRUE(int_iterator() == end);
 
-	/* 相同位置的迭代器相等（相等语义：同一 stream 且均有效） */
-	std::istringstream iss2("7 8");
-	cxx14::istream_iterator<int> a(iss2), b(iss2);
-	EXPECT_TRUE(a == b);
-	++a;
-	EXPECT_TRUE(a != b);
+  // 读取 formatted 输入：* 返回 const T&，++ 读取下一值。
+  std::istringstream in("10 20 30");
+  int_iterator first(in);
+  ASSERT_TRUE(first != end);
+  EXPECT_EQ(10, *first);
+  const int& reference = *first;
+  EXPECT_EQ(10, reference);
+  ++first;
+  EXPECT_EQ(20, *first);
+  int_iterator previous = first++;              // 后缀自增返回旧值
+  EXPECT_EQ(20, *previous);
+  EXPECT_EQ(30, *first);
+  ++first;
+  EXPECT_TRUE(first == end);                    // 读尽后等于 end
+
+  // 两个不同 stream 的非结束迭代器不相等；同一 stream 的副本相等。
+  std::istringstream left("1");
+  std::istringstream right("2");
+  int_iterator left_it(left);
+  int_iterator right_it(right);
+  int_iterator left_copy(left_it);
+  EXPECT_TRUE(left_it == left_copy);
+  EXPECT_TRUE(left_it != right_it);
+  EXPECT_EQ(1, *left_it);
+  EXPECT_EQ(2, *right_it);
+
+  // 空流：构造即 end（*_M_stream 为假）。
+  std::istringstream empty("");
+  EXPECT_TRUE(int_iterator(empty) == end);
+
+  // 已失败流：构造时 *_M_stream 即为假（三目表达式的 false 形态）。
+  std::istringstream failed("abc");
+  int probe = 0;
+  failed >> probe;
+  ASSERT_TRUE(failed.fail());
+  EXPECT_TRUE(int_iterator(failed) == end);
+
+  // 非法输入：formatted 提取失败 → 立刻成为 end。
+  std::istringstream invalid("not-a-number");
+  EXPECT_TRUE(int_iterator(invalid) == end);
+
+  // 默认迭代器（_M_stream == 0）自增：空操作且保持 end 语义。
+  int_iterator null_end;
+  ++null_end;
+  EXPECT_TRUE(null_end == end);
+  null_end++;
+  EXPECT_TRUE(null_end == end);
+
+  // 宽字符实例化：CharT/Traits 显式给出。
+  std::wistringstream wide(L"42 43");
+  cxx14::istream_iterator<int, wchar_t> wide_it(wide);
+  EXPECT_EQ(42, *wide_it);
+  ++wide_it;
+  EXPECT_EQ(43, *wide_it);
 }
 
-TEST(IteratorStream, IstreamIteratorOperatorArrowAddressof)
+// CONTRACT: iterator:24
+TEST(StreamIterators, IstreamIteratorOperatorArrowAddressof)
 {
-	/* 形态 1：operator& 返回代理对象地址 */
-	{
-		std::istringstream iss("11 22");
-		cxx14::istream_iterator<itest::AddrProxy> it(iss);
-		EXPECT_EQ(it->v, 11);
-		++it;
-		EXPECT_EQ(it->v, 22);
-	}
-	/* 形态 2：operator& 返回 0（裸 & 会段错误） */
-	{
-		std::istringstream iss("31 41");
-		cxx14::istream_iterator<itest::NullAddr> it(iss);
-		EXPECT_TRUE(it.operator->() != 0);
-		EXPECT_EQ(it->v, 31);
-	}
-	/* 形态 3：仅 const 版 operator& */
-	{
-		std::istringstream iss("51");
-		cxx14::istream_iterator<itest::ConstAddr> it(iss);
-		EXPECT_EQ(it->v, 51);
-	}
+  // DR 2188/BUG-ITERATOR-003 回归：operator-> 必须绕过元素重载的 operator&。
+  std::istringstream in("7 8");
+  cxx14::istream_iterator<iterator_test_support::stream_read_trap> it(in);
+  ASSERT_TRUE(it.operator->() != 0);
+  EXPECT_EQ(7, it.operator->()->value);
+  ++it;
+  ASSERT_TRUE(it.operator->() != 0);
+  EXPECT_EQ(8, it.operator->()->value);
+  EXPECT_EQ(8, (*it).value);
 }
 
-TEST(IteratorStream, OstreamIteratorWrites)
+// CONTRACT: iterator:25
+TEST(StreamIterators, OstreamIteratorWrites)
 {
-	std::ostringstream oss;
-	cxx14::ostream_iterator<int> out(oss);
-	*out = 1;
-	++out;
-	*out = 2;
-	out++;
-	*out = 3;
-	EXPECT_EQ(oss.str(), "123");
+  // 不带分隔串：只写格式化值。
+  std::ostringstream plain;
+  cxx14::ostream_iterator<int> plain_it(plain);
+  *plain_it = 42;
+  EXPECT_EQ(std::string("42"), plain.str());
 
-	std::ostringstream oss2;
-	cxx14::ostream_iterator<int> out2(oss2, ",");
-	*out2++ = 1;
-	*out2++ = 2;
-	*out2++ = 3;
-	EXPECT_EQ(oss2.str(), "1,2,3,");
+  // 带分隔串：每个值后追加分隔串。
+  std::ostringstream delimited;
+  cxx14::ostream_iterator<int> delimited_it(delimited, ",");
+  *delimited_it = 1;
+  *delimited_it = 2;
+  *delimited_it = 3;
+  // 分隔串在每次 operator= 后追加（含最后一个值之后）。
+  EXPECT_EQ(std::string("1,2,3,"), delimited.str());
+
+  // 链式 `*out++ = v`；* 与 ++ 均返回自身。
+  std::ostringstream chained;
+  cxx14::ostream_iterator<int> chained_it(chained);
+  *chained_it++ = 5;
+  *chained_it++ = 6;
+  EXPECT_EQ(std::string("56"), chained.str());
+  EXPECT_TRUE(&*chained_it == &chained_it);
+  EXPECT_TRUE(&(++chained_it) == &chained_it);
+  EXPECT_TRUE(&(chained_it++) == &chained_it);
+
+  // 拷贝构造保持流与分隔串。
+  std::ostringstream copied;
+  cxx14::ostream_iterator<int> copied_source(copied, ";");
+  cxx14::ostream_iterator<int> copied_it(copied_source);
+  *copied_it = 9;
+  EXPECT_EQ(std::string("9;"), copied.str());
+
+  // 宽字符实例化。
+  std::wostringstream wide;
+  cxx14::ostream_iterator<int, wchar_t> wide_it(wide, L"|");
+  *wide_it = 7;
+  *wide_it = 8;
+  EXPECT_TRUE(std::wstring(L"7|8|") == wide.str());
 }
 
-TEST(IteratorStream, StreambufIterators)
+// CONTRACT: iterator:26
+TEST(StreamIterators, StreambufIterators)
 {
-	std::istringstream iss("a b\tc\nd");
-	cxx14::istreambuf_iterator<char> it(iss), end;
-	std::string got;
-	for (; it != end; ++it)
-		got += *it;
-	EXPECT_EQ(got, "a b\tc\nd");
+  typedef cxx14::istreambuf_iterator<char> char_iterator;
+  const char_iterator end;
 
-	/* 从 streambuf* 构造 + 空流 */
-	std::istringstream iss2("");
-	cxx14::istreambuf_iterator<char> empty_it(iss2.rdbuf());
-	cxx14::istreambuf_iterator<char> empty_end;
-	EXPECT_TRUE(empty_it == empty_end);
-	EXPECT_TRUE(empty_end == cxx14::istreambuf_iterator<char>());
+  // 原始字符读取（含空白），缓存字符语义：重复解引用不消费。
+  std::istringstream in("a b");
+  char_iterator first(in);
+  ASSERT_TRUE(first != end);
+  const char cached_first = *first;
+  const char cached_second = *first;
+  EXPECT_EQ('a', cached_first);
+  EXPECT_EQ('a', cached_second);
+  char_iterator previous = first++;             // 后缀自增返回旧字符
+  EXPECT_EQ('a', *previous);
+  EXPECT_EQ(' ', *first);
+  ++first;
+  EXPECT_EQ('b', *first);
+  ++first;
+  EXPECT_TRUE(first == end);                    // EOF：等于默认 end 迭代器
 
-	/* ostreambuf_iterator 原始写出（无格式/分隔符） */
-	std::ostringstream oss;
-	cxx14::ostreambuf_iterator<char> out(oss);
-	*out = 'x';
-	*out = 'y';
-	*out = ' ';
-	*out = 'z';
-	EXPECT_EQ(oss.str(), "xy z");
+  // 空流：构造即 end。
+  std::istringstream empty("");
+  EXPECT_TRUE(char_iterator(empty) == end);
 
-	/* 宽字符 */
-	std::wistringstream wiss(L"AB");
-	cxx14::istreambuf_iterator<wchar_t> wit(wiss), wend;
-	EXPECT_EQ(*wit, L'A');
-	++wit;
-	EXPECT_EQ(*wit, L'B');
-	++wit;
-	EXPECT_TRUE(wit == wend);
+  // 默认迭代器 ++ / ++(int) 为空操作。
+  char_iterator default_it;
+  ++default_it;
+  default_it++;
+  EXPECT_TRUE(default_it == end);
 
-	std::wostringstream woss;
-	cxx14::ostreambuf_iterator<wchar_t> wout(woss);
-	*wout = L'W';
-	EXPECT_EQ(woss.str(), L"W");
+  // 自定义 streambuf：区间读取 + EOF 相等。
+  char buffer[3] = {'x', 'y', 'z'};
+  iterator_test_support::range_streambuf range(buffer, buffer + 3);
+  char_iterator range_it(&range);
+  EXPECT_EQ('x', *range_it);
+  ++range_it;
+  EXPECT_EQ('y', *range_it);
+  ++range_it;
+  EXPECT_EQ('z', *range_it);
+  ++range_it;
+  EXPECT_TRUE(range_it == end);
+
+  // 单字符 streambuf：读一个字符后 sbumpc 返回 eof。
+  iterator_test_support::one_char_streambuf single('q');
+  char_iterator single_it(&single);
+  EXPECT_EQ('q', *single_it);
+  ++single_it;
+  EXPECT_TRUE(single_it == end);
+
+  // 宽字符实例化。
+  std::wistringstream wide(L"z");
+  cxx14::istreambuf_iterator<wchar_t> wide_it(wide);
+  EXPECT_EQ(L'z', *wide_it);
+  ++wide_it;
+  EXPECT_TRUE(wide_it == cxx14::istreambuf_iterator<wchar_t>());
 }
 
-TEST(IteratorStream, WideIstreamOstream)
+// CONTRACT: iterator:27
+TEST(StreamIterators, OstreambufIteratorWrites)
 {
-	std::wistringstream wiss(L"5 6");
-	cxx14::istream_iterator<int, wchar_t, std::char_traits<wchar_t> > it(wiss), end;
-	EXPECT_EQ(*it, 5);
-	++it;
-	EXPECT_EQ(*it, 6);
-	++it;
-	EXPECT_TRUE(it == end);
+  // 成功路径：operator= 调 sputc 原样写出。
+  std::ostringstream out;
+  cxx14::ostreambuf_iterator<char> it(out);
+  it = 'a';
+  it = 'b';
+  EXPECT_FALSE(it.failed());
+  EXPECT_EQ(std::string("ab"), out.str());
 
-	std::wostringstream woss;
-	cxx14::ostream_iterator<int, wchar_t, std::char_traits<wchar_t> > out(woss, L"|");
-	*out = 1;
-	EXPECT_EQ(woss.str(), L"1|");
-}
+  // * / ++ / ++(int) 均返回自身（no-op）。
+  EXPECT_TRUE(&*it == &it);
+  EXPECT_TRUE(&(++it) == &it);
+  EXPECT_TRUE(&(it++) == &it);
+  EXPECT_EQ(std::string("ab"), out.str());
 
-TEST(IteratorStream, FailBitBoundary)
-{
-	/* 读到非法输入后迭代器变为 end，且不崩溃 */
-	std::istringstream iss("1 x 3");
-	cxx14::istream_iterator<int> it(iss), end;
-	EXPECT_EQ(*it, 1);
-	++it; /* "x" 读取失败 → end */
-	EXPECT_TRUE(it == end);
+  // 从 streambuf 直接构造。
+  std::ostringstream raw_stream;
+  cxx14::ostreambuf_iterator<char> raw(raw_stream.rdbuf());
+  raw = 'z';
+  EXPECT_FALSE(raw.failed());
+  EXPECT_EQ(std::string("z"), raw_stream.str());
 
-	/* 流迭代器与宿主 std::istream_iterator 并存（不同命名空间、同一 iostream） */
-	std::istringstream iss2("9");
-	std::istream_iterator<int> host(iss2);
-	EXPECT_EQ(*host, 9);
-}
+  // 失败路径：sputc 返回 eof → failed() 置位；之后写入被短路（不再触碰缓冲）。
+  iterator_test_support::failing_write_streambuf failing;
+  cxx14::ostreambuf_iterator<char> failing_it(&failing);
+  EXPECT_FALSE(failing_it.failed());
+  failing_it = 'x';
+  EXPECT_TRUE(failing_it.failed());
+  failing_it = 'y';
+  EXPECT_TRUE(failing_it.failed());
 
-/* 流迭代器边界/失败路径 */
-/* 写出失败的自定义 streambuf：overflow 返回 eof → sputc 返回 eof */
-struct FailingBuf : std::streambuf
-{
-	int overflow(int) { return std::char_traits<char>::eof(); }
-};
+  // 空 streambuf 指针构造：构造即 failed。
+  cxx14::ostreambuf_iterator<char> null_it(
+    static_cast< ::std::streambuf*>(0));
+  EXPECT_TRUE(null_it.failed());
 
-TEST(IteratorStream, OstreambufFailurePath)
-{
-	FailingBuf fb;
-	cxx14::ostreambuf_iterator<char> out(&fb);
-	*out = 'x'; /* sputc → eof → _M_failed = true */
-	*out = 'y'; /* 已失败后不再写 */
-	EXPECT_EQ(fb.in_avail(), (std::streamsize)0);
-
-	/* 空 streambuf 指针：构造即失败态，写入/自增安全 */
-	cxx14::ostreambuf_iterator<char> null_out((std::streambuf *)0);
-	*null_out = 'z';
-	null_out = 'w';
-	(void)null_out;
-}
-
-TEST(IteratorStream, IstreamIteratorFailurePaths)
-{
-	/* 构造时流已处于失败态 → 迭代器立即为 end */
-	std::istringstream bad("1");
-	bad.setstate(std::ios::failbit);
-	cxx14::istream_iterator<int> it(bad), end;
-	EXPECT_TRUE(it == end);
-
-	/* 默认构造的迭代器自增：_M_stream==0 路径 */
-	cxx14::istream_iterator<int> def;
-	EXPECT_TRUE(def == end);
-	++def;
-	EXPECT_TRUE(def == end);
-
-	/* 相等语义：两个有效但不同 stream → 不相等；同 stream 同位置 → 相等 */
-	std::istringstream s1("7 8"), s2("9 10");
-	cxx14::istream_iterator<int> a(s1), b(s2);
-	EXPECT_FALSE(a == b); /* _M_ok 均为 true，比较 stream 指针 */
-	cxx14::istream_iterator<int> a2(s1);
-	EXPECT_TRUE(a2 == a); /* 同 stream（位置相同） */
-	/* 后缀自增返回旧值（拷贝构造/ok 状态） */
-	std::istringstream s3("9 10");
-	cxx14::istream_iterator<int> inc(s3);
-	cxx14::istream_iterator<int> old = inc++;
-	EXPECT_EQ(*old, 9);
-	EXPECT_EQ(*inc, 10);
-}
-
-TEST(IteratorStream, IstreambufEdgePaths)
-{
-	/* 默认构造（end）迭代器自增：_M_sbuf == 0 路径 */
-	cxx14::istreambuf_iterator<char> end;
-	cxx14::istreambuf_iterator<char> end2;
-	EXPECT_TRUE(end == end2);
-	++end;      /* 前置：no-op */
-	end++;      /* 后置：no-op */
-	EXPECT_TRUE(end == end2);
-
-	/* 重复解引用使用缓存字符（不推进 streambuf） */
-	std::istringstream iss("xy");
-	cxx14::istreambuf_iterator<char> it(iss);
-	EXPECT_EQ(*it, 'x');
-	EXPECT_EQ(*it, 'x'); /* 缓存路径（_M_c 非 eof） */
-	++it;
-	EXPECT_EQ(*it, 'y');
-
-	/* 有效 streambuf 上的后置自增（operator++(int)：先缓存字符再推进） */
-	std::istringstream iss3("pq");
-	cxx14::istreambuf_iterator<char> pit(iss3);
-	cxx14::istreambuf_iterator<char> pold = pit++;
-	EXPECT_EQ(*pold, 'p');
-	EXPECT_EQ(*pit, 'q');
-
-	/* 从宿主 std::streambuf* 构造（另一 ctor 形态） */
-	std::istringstream iss2("z");
-	cxx14::istreambuf_iterator<char> from_buf(iss2.rdbuf());
-	EXPECT_EQ(*from_buf, 'z');
-
-	/* 自定义 streambuf（无缓冲） */
-	struct RawBuf : std::streambuf
-	{
-		std::string data;
-		int pos;
-		RawBuf() : data("hi"), pos(0) {}
-		int_type underflow()
-		{
-			if (pos >= (int)data.size())
-				return std::char_traits<char>::eof();
-			return std::char_traits<char>::to_int_type(data[(std::size_t)pos]);
-		}
-		int_type uflow()
-		{
-			int_type c = underflow();
-			if (!std::char_traits<char>::eq_int_type(c, std::char_traits<char>::eof()))
-				++pos;
-			return c;
-		}
-	} raw;
-	cxx14::istreambuf_iterator<char> rit(&raw), rend;
-	EXPECT_EQ(*rit, 'h');
-	++rit;
-	EXPECT_EQ(*rit, 'i');
-	++rit;
-	EXPECT_TRUE(rit == rend);
+  // 宽字符实例化。
+  std::wostringstream wide;
+  cxx14::ostreambuf_iterator<wchar_t> wide_it(wide);
+  wide_it = L'q';
+  EXPECT_FALSE(wide_it.failed());
+  EXPECT_TRUE(std::wstring(L"q") == wide.str());
 }

@@ -2,7 +2,7 @@
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
 # 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
-# 共 13 条。
+# 共 15 条（task 测试重写追加 2 条：并发重试臂 / 重复绑定防御臂）。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
 cxx14/smart_ptr/shared_ptr.hpp:605 sha=f78840dab943 [EH] 分支残臂（正常路径已执行；-O0 call-site EH landing-pad 或跨实例化臂并集残臂，docs/test-spec.md §5.1/§5.3）
@@ -24,3 +24,7 @@ cxx14/smart_ptr/unique_ptr.hpp:412 sha=d6c5be34d5a4 [EH] 分支残臂（正常�
 cxx14/smart_ptr/unique_ptr.hpp:414 sha=caa16094e4d5 [C] gcov 分支臂并集残臂（is_nonnull 三目表达式跨实例化臂并集；空/非空路径已由 fancy pointer 用例执行，残臂来自实例化并集口径，docs/test-spec.md §5.3）
 cxx14/smart_ptr/unique_ptr.hpp:666 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
 cxx14/smart_ptr/unique_ptr.hpp:987 sha=2997b359333a [C] 防御性不可达（C++98 安全布尔占位成员函数，仅取地址不调用，函数体永不执行；契约外实现细节）
+
+## cxx14/smart_ptr/shared_ptr_base.hpp（T3 测试重写追加）
+cxx14/smart_ptr/shared_ptr_base.hpp:454 sha=02532c49d803 [C] 并发 CAS 重试臂：_Sp_counted_base<_S_atomic>::_M_add_ref_lock_nothrow 的 while 循环仅在另一线程并发修改引用计数时重试；单线程确定性用例不可达，首次 CAS 必成功（与已登记的抛出版本 410 同类，文本锚点相同）
+cxx14/smart_ptr/shared_ptr_base.hpp:1987 sha=b968d0bfde78 [C] 防御性不可达：__weak_ptr::_M_assign 的 else 臂要求同一对象的 _M_weak_this 已绑定 owner 后再次绑定；合式程序中 enable_shared_from_this 只绑定一次，重复绑定属双所有权/前置条件违反（UB）

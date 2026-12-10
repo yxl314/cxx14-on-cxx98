@@ -1,112 +1,176 @@
-/* ===========================================================================
- * move 模块契约测试：异常安全与 rvalue<T> 析构违约兜底。
- *
- * 契约来源：<cxx14/move/move.hpp> 构件 2) 异常安全段（公开文档）：
- *   - steal 抛异常时先回收 T* 形参交进来的堆壳再重抛；
- *   - destroy 违约抛异常时 ~rvalue 吞下（C++98 15.5.1）且载体先置空
- *     （绝不二次 destroy）；
- *   - release 在该情况下回收搬回堆的副本后重抛，不泄漏；
- *   - 复制/赋值转移在源载体 destroy 违约时吞下（不得因构造失败泄漏已窃取对象）；
- *   - move_to_heap 抛异常时 release 不改变载体状态（可重试）。
- * 计数判据：对象/堆壳 new-delete 配平 + destroy 次数。
- * =========================================================================== */
-
-#include <cxx14/move/move.hpp>
+// move 模块单元测试：异常安全与异常默认协议
+// （契约 #5/#6/#35，BUG-MOVE-003 回归：窃取/析构违约/分配失败）。
+//
+// 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型。
+// 违约场景经公开定制点 move_traits<T> 注入（契约规定的复现方式），断言的是
+// 「异常传播/回收/不泄漏/不二次析构」这些可观察承诺。
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
 #include <new>
 
+#include <cxx14/move/move.hpp>
+
 namespace
 {
 
-int g_news = 0;
-int g_deletes = 0;
-int g_destroys = 0;
-int g_steal_throw = 0;
-int g_destroy_throw = 0;
-int g_heap_throw = 0;
-
-void reset_all()
+// steal 违约：steal_from 抛异常（源不被搬空）。
+struct steal_violator
 {
-	g_news = 0;
-	g_deletes = 0;
-	g_destroys = 0;
-	g_steal_throw = 0;
-	g_destroy_throw = 0;
-	g_heap_throw = 0;
-}
+	int value;
 
-/* (A) steal_from 违约抛异常的类型：验证堆壳回收 / 源不变 / 载体状态一致。 */
-struct StealThrow
-{
-	int v;
+	static int& live()
+	{
+		static int n = 0;
+		return n;
+	}
+	static int& heap_deletes()
+	{
+		static int n = 0;
+		return n;
+	}
+	static bool& fail_steal()
+	{
+		static bool b = false;
+		return b;
+	}
+	static void reset()
+	{
+		live() = 0;
+		heap_deletes() = 0;
+		fail_steal() = false;
+	}
 
-	explicit StealThrow(int x) : v(x) {}
-	StealThrow(const StealThrow &o) : v(o.v) {}
-	StealThrow(const cxx14::tag<StealThrow> &o) : v(o.get().v) { o.get().v = -1; }
-	StealThrow &operator=(const StealThrow &o)
-	{
-		v = o.v;
-		return *this;
-	}
-	StealThrow &operator=(const cxx14::tag<StealThrow> &o)
-	{
-		v = o.get().v;
-		o.get().v = -1;
-		return *this;
-	}
-	~StealThrow() {}
+	explicit steal_violator(int v = 0) : value(v) { ++live(); }
+	steal_violator(const steal_violator& other) : value(other.value) { ++live(); }
+	~steal_violator() { --live(); }
 
-	static void *operator new(::std::size_t __n)
+	static void operator delete(void* raw)
 	{
-		++g_news;
-		return ::operator new(__n);
-	}
-	static void operator delete(void *__p)
-	{
-		++g_deletes;
-		::operator delete(__p);
+		++heap_deletes();
+		::operator delete(raw);
 	}
 };
 
-/* (B) destroy 违约抛异常的类型：验证 ~rvalue 吞异常 / release 重抛回收 /
- *     复制转移吞下不泄漏。 */
-struct DestroyThrow
+// destroy 违约：第 (throw_after+1) 次 destroy 在销毁对象后抛异常。
+struct destroy_violator
 {
-	int v;
+	int value;
 
-	explicit DestroyThrow(int x) : v(x) {}
-	DestroyThrow(const DestroyThrow &o) : v(o.v) {}
-	DestroyThrow(const cxx14::tag<DestroyThrow> &o) : v(o.get().v) { o.get().v = -1; }
-	DestroyThrow &operator=(const DestroyThrow &o)
+	static int& live()
 	{
-		v = o.v;
+		static int n = 0;
+		return n;
+	}
+	static int& destroys()
+	{
+		static int n = 0;
+		return n;
+	}
+	static int& heap_deletes()
+	{
+		static int n = 0;
+		return n;
+	}
+	static int& throw_after()
+	{
+		static int n = 0;
+		return n;
+	}
+	static void reset()
+	{
+		live() = 0;
+		destroys() = 0;
+		heap_deletes() = 0;
+		throw_after() = 0;
+	}
+
+	explicit destroy_violator(int v = 0) : value(v) { ++live(); }
+	destroy_violator(const cxx14::tag<destroy_violator>& other)
+		: value(other.get().value)
+	{
+		other.get().value = 0;
+		++live();
+	}
+	destroy_violator& operator=(const cxx14::tag<destroy_violator>& other)
+	{
+		value = other.get().value;
+		other.get().value = 0;
 		return *this;
 	}
-	~DestroyThrow() {}
+	~destroy_violator() { --live(); }
+
+	static void operator delete(void* raw)
+	{
+		++heap_deletes();
+		::operator delete(raw);
+	}
 };
 
-/* (C) move_to_heap 违约抛异常的类型：验证 release 不动载体、可重试。 */
-struct HeapThrow
+// 默认协议的窃取构造抛异常（无 tag 入口 -> 拷贝构造抛）。
+struct ctor_violator
 {
-	int v;
+	int value;
 
-	explicit HeapThrow(int x) : v(x) {}
-	HeapThrow(const HeapThrow &o) : v(o.v) {}
-	~HeapThrow() {}
+	static int& live()
+	{
+		static int n = 0;
+		return n;
+	}
+	static void reset() { live() = 0; }
 
-	static void *operator new(::std::size_t __n)
+	explicit ctor_violator(int v = 0) : value(v) { ++live(); }
+	ctor_violator(const ctor_violator&) { throw 11; }
+	~ctor_violator() { --live(); }
+};
+
+// 默认协议的 move_to_heap 分配失败（类级 operator new 注入）。
+struct alloc_violator
+{
+	int value;
+
+	static int& live()
 	{
-		++g_news;
-		return ::operator new(__n);
+		static int n = 0;
+		return n;
 	}
-	static void operator delete(void *__p)
+	static bool& fail_alloc()
 	{
-		++g_deletes;
-		::operator delete(__p);
+		static bool b = false;
+		return b;
 	}
+	static void reset()
+	{
+		live() = 0;
+		fail_alloc() = false;
+	}
+
+	explicit alloc_violator(int v = 0) : value(v) { ++live(); }
+	alloc_violator(const cxx14::tag<alloc_violator>& other)
+		: value(other.get().value)
+	{
+		other.get().value = 0;
+		++live();
+	}
+	alloc_violator(const alloc_violator& other) : value(other.value) { ++live(); }
+	alloc_violator& operator=(const cxx14::tag<alloc_violator>& other)
+	{
+		value = other.get().value;
+		other.get().value = 0;
+		return *this;
+	}
+	~alloc_violator() { --live(); }
+
+	static void* operator new(std::size_t size)
+	{
+		if (fail_alloc())
+		{
+			throw std::bad_alloc();
+		}
+		return ::operator new(size);
+	}
+	static void operator delete(void* raw) { ::operator delete(raw); }
 };
 
 } // namespace
@@ -114,334 +178,323 @@ struct HeapThrow
 namespace cxx14
 {
 
-template <>
-struct move_traits<StealThrow>
+template<>
+struct move_traits<steal_violator> : move_traits_base<steal_violator>
 {
-	enum
+	static void steal_from(steal_violator* destination, steal_violator& source)
 	{
-		nothrow_move = 0
-	};
-
-	static void steal_from(StealThrow *__dst, StealThrow &__src)
-	{
-		if (g_steal_throw)
+		if (steal_violator::fail_steal())
 		{
-			throw 9;
+			throw 21;
 		}
-		::new (static_cast<void *>(__dst)) StealThrow(__src);
+		::new (static_cast<void*>(destination)) steal_violator(source);
 	}
-	static void destroy(StealThrow *__p)
-	{
-		++g_destroys;
-		__p->~StealThrow();
-	}
-	static StealThrow *move_to_heap(StealThrow &__src) { return new StealThrow(__src); }
 };
 
-template <>
-struct move_traits<DestroyThrow>
+template<>
+struct move_traits<destroy_violator> : move_traits_base<destroy_violator>
 {
-	enum
+	static void destroy(destroy_violator* object)
 	{
-		nothrow_move = 0
-	};
-
-	static void steal_from(DestroyThrow *__dst, DestroyThrow &__src)
-	{
-		::new (static_cast<void *>(__dst)) DestroyThrow(__src);
-		__src.v = -1;
-	}
-	static void destroy(DestroyThrow *__p)
-	{
-		++g_destroys;
-		__p->~DestroyThrow();
-		if (g_destroy_throw)
+		++destroy_violator::destroys();
+		object->~destroy_violator();
+		if (destroy_violator::destroys() > destroy_violator::throw_after())
 		{
-			/* 模拟“资源已释放的析构过程中违约抛异常”。 */
-			throw 7;
+			throw 31;
 		}
-	}
-	static DestroyThrow *move_to_heap(DestroyThrow &__src) { return new DestroyThrow(__src); }
-};
-
-template <>
-struct move_traits<HeapThrow>
-{
-	enum
-	{
-		nothrow_move = 0
-	};
-
-	static void steal_from(HeapThrow *__dst, HeapThrow &__src)
-	{
-		::new (static_cast<void *>(__dst)) HeapThrow(__src);
-	}
-	static void destroy(HeapThrow *__p)
-	{
-		++g_destroys;
-		__p->~HeapThrow();
-	}
-	static HeapThrow *move_to_heap(HeapThrow &__src)
-	{
-		if (g_heap_throw)
-		{
-			throw 5;
-		}
-		return new HeapThrow(__src);
 	}
 };
 
 } // namespace cxx14
 
+// CONTRACT: move:5 —— rvalue(T*) 窃取抛异常：先回收堆壳再重抛
 TEST(MoveExceptionSafety, StealThrowFromPointerConstructorRecyclesHeapShell)
 {
-	reset_all();
-	g_steal_throw = 1;
-	StealThrow *shell = new StealThrow(1);
-	EXPECT_EQ(1, g_news);
-
-	bool threw = false;
+	steal_violator::reset();
+	steal_violator::fail_steal() = true;
 	try
 	{
-		cxx14::rvalue<StealThrow> r(shell);
-		(void)r;
+		cxx14::rvalue<steal_violator> carrier(new steal_violator(1));
+		(void)carrier;
+		ADD_FAILURE() << "rvalue(T*) 应传播 steal 异常";
 	}
-	catch (int e)
+	catch (int error)
 	{
-		threw = true;
-		EXPECT_EQ(9, e);
+		EXPECT_EQ(21, error);
 	}
-	EXPECT_TRUE(threw);
-	EXPECT_EQ(1, g_news);
-	EXPECT_EQ(1, g_deletes); /* 堆壳必须被回收 */
-	EXPECT_EQ(0, g_destroys);
+	EXPECT_EQ(1, steal_violator::heap_deletes());
+	EXPECT_EQ(0, steal_violator::live());
 }
 
+// CONTRACT: move:5 —— rvalue(T&) / rvalue(const tag<T>&) 窃取抛异常：异常传播、源不被搬空
 TEST(MoveExceptionSafety, StealThrowFromLvalueAndTagConstructors)
 {
-	reset_all();
-	g_steal_throw = 1;
-
-	StealThrow src(2);
-	bool threw = false;
+	steal_violator::reset();
+	steal_violator source(2);
+	steal_violator::fail_steal() = true;
 
 	try
 	{
-		cxx14::rvalue<StealThrow> r(src);
-		(void)r;
+		cxx14::rvalue<steal_violator> carrier(source);
+		(void)carrier;
+		ADD_FAILURE() << "rvalue(T&) 应传播 steal 异常";
 	}
-	catch (int)
+	catch (int error)
 	{
-		threw = true;
+		EXPECT_EQ(21, error);
 	}
-	EXPECT_TRUE(threw);
-	EXPECT_EQ(2, src.v); /* 窃取失败：源不变 */
-	EXPECT_EQ(0, g_destroys);
+	EXPECT_EQ(1, steal_violator::live());       // 源对象仍在
+	EXPECT_EQ(0, steal_violator::heap_deletes());
 
-	threw = false;
 	try
 	{
-		cxx14::rvalue<StealThrow> r(cxx14::move(src));
-		(void)r;
+		cxx14::rvalue<steal_violator> carrier(cxx14::move(source));
+		(void)carrier;
+		ADD_FAILURE() << "rvalue(const tag<T>&) 应传播 steal 异常";
 	}
-	catch (int)
+	catch (int error)
 	{
-		threw = true;
+		EXPECT_EQ(21, error);
 	}
-	EXPECT_TRUE(threw);
-	EXPECT_EQ(2, src.v);
-	EXPECT_EQ(0, g_destroys);
+	EXPECT_EQ(1, steal_violator::live());
 }
 
+// CONTRACT: move:5 —— 复制转移时 steal 抛异常：源载体保持 live（不进 inconsistent 态）
 TEST(MoveExceptionSafety, StealThrowDuringTransferKeepsSourceLive)
 {
-	reset_all();
-	StealThrow src(3);
-	cxx14::rvalue<StealThrow> holder(src);
-	EXPECT_FALSE(holder.empty());
-
-	g_steal_throw = 1;
-	bool threw = false;
-	try
+	steal_violator::reset();
 	{
-		cxx14::rvalue<StealThrow> target(holder);
-		(void)target;
-	}
-	catch (int)
-	{
-		threw = true;
-	}
-	EXPECT_TRUE(threw);
-	EXPECT_FALSE(holder.empty()); /* 源载体未被搬空（窃取失败） */
-	g_steal_throw = 0;
-}
+		steal_violator source(4);
+		cxx14::rvalue<steal_violator> origin(source);
+		EXPECT_FALSE(origin.empty());
 
-TEST(MoveExceptionSafety, StealThrowDuringAssignmentLeavesTargetEmpty)
-{
-	reset_all();
-	{
-		StealThrow src(4);
-		cxx14::rvalue<StealThrow> source(src);
-		cxx14::rvalue<StealThrow> other(static_cast<StealThrow *>(0));
-		EXPECT_TRUE(other.empty());
-
-		g_steal_throw = 1;
-		bool threw = false;
+		steal_violator::fail_steal() = true;
 		try
 		{
-			other = source;
+			cxx14::rvalue<steal_violator> transferred(origin);
+			(void)transferred;
+			ADD_FAILURE() << "复制转移应传播 steal 异常";
 		}
-		catch (int)
+		catch (int error)
 		{
-			threw = true;
+			EXPECT_EQ(21, error);
 		}
-		EXPECT_TRUE(threw);
-		EXPECT_TRUE(other.empty());   /* 目标先 _M_reset，异常后仍为空 */
-		EXPECT_FALSE(source.empty()); /* 源仍持有 */
-		EXPECT_EQ(0, g_destroys);
-		g_steal_throw = 0;
+		EXPECT_FALSE(origin.empty());
+		EXPECT_EQ(4, origin.get().value);
+		steal_violator::fail_steal() = false;
 	}
-	/* 作用域结束：source 析构回收其持有对象 -> 恰 1 次 destroy。 */
-	EXPECT_EQ(1, g_destroys);
+	EXPECT_EQ(0, steal_violator::live());
 }
 
-TEST(MoveExceptionSafety, StealThrowDuringExchangeTagEntryKeepsObject)
+// CONTRACT: move:5 —— 赋值转移时 steal 抛异常：目标已先清空，异常传播
+TEST(MoveExceptionSafety, StealThrowDuringAssignmentLeavesTargetEmpty)
 {
-	reset_all();
-	StealThrow obj(5);
-	StealThrow src(6);
-	g_steal_throw = 1;
-	bool threw = false;
-	try
+	steal_violator::reset();
 	{
-		cxx14::rvalue<StealThrow> old = cxx14::exchange(obj, cxx14::move(src));
-		(void)old;
+		steal_violator first(5);
+		steal_violator second(6);
+		cxx14::rvalue<steal_violator> target(first);
+		cxx14::rvalue<steal_violator> source(second);
+
+		steal_violator::fail_steal() = true;
+		try
+		{
+			target = source;
+			ADD_FAILURE() << "赋值转移应传播 steal 异常";
+		}
+		catch (int error)
+		{
+			EXPECT_EQ(21, error);
+		}
+		EXPECT_TRUE(target.empty());
+		EXPECT_FALSE(source.empty());
+		steal_violator::fail_steal() = false;
 	}
-	catch (int)
-	{
-		threw = true;
-	}
-	EXPECT_TRUE(threw);
-	EXPECT_EQ(5, obj.v); /* 旧值搬运失败：obj 不变 */
-	EXPECT_EQ(6, src.v);
-	g_steal_throw = 0;
+	EXPECT_EQ(0, steal_violator::live());
 }
 
+// CONTRACT: move:6 —— ~rvalue 吞下 destroy 违约且只 destroy 一次（绝不二次销毁）
 TEST(MoveExceptionSafety, DestructorSwallowsDestroyViolationAndNeverDoubleDestroys)
 {
-	reset_all();
+	destroy_violator::reset();
+	destroy_violator::throw_after() = 0;
 	{
-		cxx14::rvalue<DestroyThrow> r(new DestroyThrow(1)); /* 堆壳走 default new */
-		EXPECT_FALSE(r.empty());
-		g_destroy_throw = 1;
-		/* 作用域结束：~rvalue -> _M_reset -> destroy 抛 -> 被吞掉（不 terminate）。 */
+		destroy_violator source(1);
+		{
+			cxx14::rvalue<destroy_violator> carrier(source);
+			EXPECT_EQ(2, destroy_violator::live());
+		}
+		EXPECT_EQ(1, destroy_violator::destroys());
+		EXPECT_EQ(1, destroy_violator::live());
 	}
-	g_destroy_throw = 0;
-	EXPECT_EQ(1, g_destroys); /* 只 destroy 一次，无二次析构 */
+	EXPECT_EQ(0, destroy_violator::live());
 }
 
-TEST(MoveExceptionSafety, ReleaseRethrowsDestroyViolationAfterRecyclingHeapCopy)
-{
-	reset_all();
-	DestroyThrow obj(2);
-	cxx14::rvalue<DestroyThrow> r(obj);
-	EXPECT_FALSE(r.empty());
-
-	g_destroy_throw = 1;
-	bool threw = false;
-	try
-	{
-		DestroyThrow *p = r.release(); /* move_to_heap 成功 -> destroy 抛 -> 回收 p 后重抛 */
-		(void)p;
-	}
-	catch (int e)
-	{
-		threw = true;
-		EXPECT_EQ(7, e);
-	}
-	EXPECT_TRUE(threw);
-	EXPECT_TRUE(r.empty());    /* 载体已置空，不再二次 destroy */
-	EXPECT_EQ(1, g_destroys);
-	g_destroy_throw = 0;
-}
-
+// CONTRACT: move:6 —— 复制构造转移吞下源 destroy 违约：目标完成构造、不泄漏已窃取对象
 TEST(MoveExceptionSafety, TransferSwallowsSourceDestroyViolationWithoutLeak)
 {
-	reset_all();
+	destroy_violator::reset();
+	destroy_violator::throw_after() = 0;
 	{
-		DestroyThrow src(3);
-		cxx14::rvalue<DestroyThrow> source(src); /* 源载体持有对象 */
-		EXPECT_FALSE(source.empty());
-
-		g_destroy_throw = 1;
-		/* 目标窃取成功、源 _M_reset 的 destroy 违约抛异常
-		   -> 复制构造吞下；目标正常完成构造，源已置空。 */
-		cxx14::rvalue<DestroyThrow> target(source);
-		g_destroy_throw = 0;
-		EXPECT_FALSE(target.empty());
-		EXPECT_TRUE(source.empty());
-		EXPECT_EQ(3, target.get().v);
-		EXPECT_EQ(1, g_destroys);
+		destroy_violator source(2);
+		cxx14::rvalue<destroy_violator> origin(source);
+		{
+			cxx14::rvalue<destroy_violator> transferred(origin);
+			EXPECT_EQ(2, transferred.get().value);
+			EXPECT_TRUE(origin.empty());
+			EXPECT_EQ(1, destroy_violator::destroys());
+		}
+		EXPECT_EQ(1, destroy_violator::live());
 	}
-	EXPECT_EQ(2, g_destroys); /* target 析构一次；source 空载体不再 destroy */
+	EXPECT_EQ(0, destroy_violator::live());
 }
 
+// CONTRACT: move:6 —— 赋值转移吞下源 destroy 违约：目标正常完成赋值
 TEST(MoveExceptionSafety, TransferAssignmentSwallowsSourceDestroyViolation)
 {
-	reset_all();
-	DestroyThrow src(4);
-	cxx14::rvalue<DestroyThrow> source(src);
-	cxx14::rvalue<DestroyThrow> target(static_cast<DestroyThrow *>(0));
+	destroy_violator::reset();
+	destroy_violator::throw_after() = 1;   // 目标 reset 正常，源 reset 违约
+	{
+		destroy_violator first(3);
+		destroy_violator second(4);
+		cxx14::rvalue<destroy_violator> target(first);
+		cxx14::rvalue<destroy_violator> source(second);
 
-	g_destroy_throw = 1;
-	target = source;
-	g_destroy_throw = 0;
-	EXPECT_FALSE(target.empty());
-	EXPECT_TRUE(source.empty());
-	EXPECT_EQ(4, target.get().v);
-	EXPECT_EQ(1, g_destroys);
+		target = source;
+		EXPECT_EQ(4, target.get().value);
+		EXPECT_TRUE(source.empty());
+		EXPECT_EQ(2, destroy_violator::destroys());
+	}
+	EXPECT_EQ(0, destroy_violator::live());
 }
 
-TEST(MoveExceptionSafety, HeapThrowLeavesCarrierIntactAndRetryable)
+// CONTRACT: move:6 —— release 回收搬回堆的副本后重抛 destroy 违约
+TEST(MoveExceptionSafety, ReleaseRethrowsDestroyViolationAfterRecyclingHeapCopy)
 {
-	reset_all();
-	HeapThrow src(5);
-	cxx14::rvalue<HeapThrow> r(src);
-	EXPECT_FALSE(r.empty());
+	destroy_violator::reset();
+	destroy_violator::throw_after() = 0;
+	{
+		destroy_violator source(5);
+		cxx14::rvalue<destroy_violator> carrier(source);
 
-	g_heap_throw = 1;
-	bool threw = false;
+		try
+		{
+			destroy_violator* heap_object = carrier.release();
+			(void)heap_object;
+			ADD_FAILURE() << "release 应重抛 destroy 违约";
+		}
+		catch (int error)
+		{
+			EXPECT_EQ(31, error);
+		}
+		EXPECT_TRUE(carrier.empty());
+		EXPECT_EQ(1, destroy_violator::heap_deletes());
+		EXPECT_EQ(1, destroy_violator::live());
+	}
+	EXPECT_EQ(0, destroy_violator::live());
+}
+
+// CONTRACT: move:35 —— 默认 steal_from 的构造抛异常原样传播
+TEST(MoveExceptionSafety, StealConstructionThrowPropagates)
+{
+	ctor_violator::reset();
+	ctor_violator source(1);
 	try
 	{
-		HeapThrow *p = r.release();
-		(void)p;
+		cxx14::rvalue<ctor_violator> carrier(source);
+		(void)carrier;
+		ADD_FAILURE() << "默认 steal 的拷贝构造异常应传播";
 	}
-	catch (int e)
+	catch (int error)
 	{
-		threw = true;
-		EXPECT_EQ(5, e);
+		EXPECT_EQ(11, error);
 	}
-	EXPECT_TRUE(threw);
-	EXPECT_FALSE(r.empty()); /* 载体原封：move_to_heap 抛在 _M_reset 之前 */
-	EXPECT_EQ(0, g_destroys);
-
-	g_heap_throw = 0;
-	HeapThrow *p = r.release();
-	EXPECT_TRUE(r.empty());
-	EXPECT_TRUE(p != 0);
-	EXPECT_EQ(5, p->v);
-	EXPECT_EQ(1, g_destroys);
-	delete p;
-	EXPECT_EQ(g_news, g_deletes); /* 堆壳/副本配平，无泄漏 */
+	EXPECT_EQ(1, ctor_violator::live());
 }
 
-TEST(MoveExceptionSafety, NormalDestructorRecyclesUnconsumedObject)
+// CONTRACT: move:35 —— 默认 move_to_heap 的分配抛异常原样传播
+TEST(MoveExceptionSafety, HeapDispatchAllocationThrowPropagates)
 {
-	/* 对照：未消费的载体析构必须回收对象（非异常路径 _M_reset 覆盖）。 */
-	reset_all();
+	alloc_violator::reset();
+	alloc_violator source(1);
+	alloc_violator::fail_alloc() = true;
+	try
 	{
-		cxx14::rvalue<DestroyThrow> r(new DestroyThrow(6));
-		EXPECT_FALSE(r.empty());
+		alloc_violator* heap_object =
+			cxx14::move_traits<alloc_violator>::move_to_heap(source);
+		(void)heap_object;
+		ADD_FAILURE() << "move_to_heap 的分配异常应传播";
 	}
-	EXPECT_EQ(1, g_destroys);
+	catch (std::bad_alloc&)
+	{
+		EXPECT_EQ(1, alloc_violator::live());
+	}
+	EXPECT_EQ(1, source.value);
+	alloc_violator::fail_alloc() = false;
+}
+
+// CONTRACT: move:35 —— release 在分配失败时不动载体、可重试
+TEST(MoveExceptionSafety, ReleaseAllocationThrowKeepsCarrierIntact)
+{
+	alloc_violator::reset();
+	{
+		alloc_violator source(2);
+		cxx14::rvalue<alloc_violator> carrier(source);
+
+		alloc_violator::fail_alloc() = true;
+		try
+		{
+			alloc_violator* heap_object = carrier.release();
+			(void)heap_object;
+			ADD_FAILURE() << "release 的分配异常应传播";
+		}
+		catch (std::bad_alloc&)
+		{
+			EXPECT_FALSE(carrier.empty());
+			EXPECT_EQ(2, carrier.get().value);
+		}
+
+		alloc_violator::fail_alloc() = false;
+		alloc_violator* heap_object = carrier.release();
+		EXPECT_TRUE(carrier.empty());
+		EXPECT_TRUE(heap_object != 0);
+		EXPECT_EQ(2, heap_object->value);
+		delete heap_object;
+	}
+	EXPECT_EQ(0, alloc_violator::live());
+}
+
+// CONTRACT: move:35 —— make_rvalue_copy 的分配失败 / 拷贝构造抛异常均传播且不泄漏
+TEST(MoveExceptionSafety, MakeRvalueCopyAllocationOrCopyThrow)
+{
+	alloc_violator::reset();
+	alloc_violator allocation_source(3);
+	alloc_violator::fail_alloc() = true;
+	try
+	{
+		cxx14::rvalue<alloc_violator> carrier =
+			cxx14::make_rvalue_copy(allocation_source);
+		(void)carrier;
+		ADD_FAILURE() << "make_rvalue_copy 的分配异常应传播";
+	}
+	catch (std::bad_alloc&)
+	{
+		EXPECT_EQ(1, alloc_violator::live());
+	}
+	alloc_violator::fail_alloc() = false;
+
+	ctor_violator::reset();
+	ctor_violator copy_source(4);
+	try
+	{
+		cxx14::rvalue<ctor_violator> carrier =
+			cxx14::make_rvalue_copy(copy_source);
+		(void)carrier;
+		ADD_FAILURE() << "make_rvalue_copy 的拷贝构造异常应传播";
+	}
+	catch (int error)
+	{
+		EXPECT_EQ(11, error);
+	}
+	EXPECT_EQ(1, ctor_violator::live());
 }

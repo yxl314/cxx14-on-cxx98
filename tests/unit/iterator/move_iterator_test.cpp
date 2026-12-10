@@ -1,151 +1,205 @@
-/* move_iterator（[move.iterator] 24.5.5）契约：五件套 typedef（普通迭代器 reference =
- * tag<T>（类）/T（非类），proxy 迭代器原样保留底层 reference，pointer = 底层迭代器）、
- * base()/构造/解引用/算术/比较、make_move_iterator、tag 移动语义、代理引用写穿透；
- * 已知 B 边界：move_iterator<const 类*> 的 reference 仍是 tag<T>（文档化）。 */
-
-#include <cxx14/iterator/iterator.hpp>
+// iterator 单元测试：move_iterator / make_move_iterator（契约驱动，从
+// docs/test-contract/iterator.md 的 A/B 契约行出发）。
+//
+// 契约行：#21（类型/base/构造/算术/比较 + B 类 reference 载体）、
+//          #22（const 类指针 reference 边界）、#23（make_move_iterator）。
+// 只使用公开接口：<cxx14/iterator/iterator.hpp>、<cxx14/move/move.hpp>、
+// <cxx14/type_traits/type_traits.hpp>。
+// 无平台/编译器分支：引用形态用 cxx14::is_same 断言，移动语义用 tag<T> 载体
+// （C++14 T&& 的 C++98 替换形态）在运行期验证。
 
 #include <gtest/gtest.h>
 
+#include <cxx14/iterator/iterator.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+
 #include <cstddef>
-#include <vector>
 
-#include "iterator_util.hpp"
+#include "unit/iterator/support_iterator_fixtures.hpp"
 
-using itest::same_type;
-
-TEST(IteratorMove, Typedefs)
+// CONTRACT: iterator:21
+TEST(MoveIterator, TypedefsAndConstruction)
 {
-	typedef cxx14::move_iterator<int *> M;
-	EXPECT_TRUE((same_type<M::iterator_type, int *>::value));
-	EXPECT_TRUE((same_type<M::iterator_category, cxx14::random_access_iterator_tag>::value));
-	EXPECT_TRUE((same_type<M::value_type, int>::value));
-	EXPECT_TRUE((same_type<M::pointer, int *>::value));
-	EXPECT_TRUE((same_type<M::reference, int>::value)); /* 非类 → 值 */
+  // 普通类类型迭代器：reference = tag<T>（B 类载体），pointer = 底层迭代器。
+  typedef cxx14::move_iterator<iterator_test_support::movable*> move_type;
+  EXPECT_TRUE((cxx14::is_same<move_type::iterator_type,
+                              iterator_test_support::movable*>::value));
+  EXPECT_TRUE((cxx14::is_same<move_type::iterator_category,
+                              cxx14::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<move_type::value_type,
+                              iterator_test_support::movable>::value));
+  EXPECT_TRUE((cxx14::is_same<move_type::difference_type,
+                              ::std::ptrdiff_t>::value));
+  EXPECT_TRUE((cxx14::is_same<move_type::pointer,
+                              iterator_test_support::movable*>::value));
+  EXPECT_TRUE((cxx14::is_same<move_type::reference,
+                              cxx14::tag<iterator_test_support::movable> >::value));
 
-	typedef cxx14::move_iterator<itest::Counted *> MC;
-	EXPECT_TRUE((same_type<MC::reference, cxx14::tag<itest::Counted> >::value)); /* 类 → tag */
+  // 非类类型：reference = value_type（C++14 T&& 对非类类型即 T）。
+  typedef cxx14::move_iterator<int*> int_move_type;
+  EXPECT_TRUE((cxx14::is_same<int_move_type::reference, int>::value));
+  EXPECT_TRUE((cxx14::is_same<int_move_type::value_type, int>::value));
 
-	/* 代理引用迭代器：reference 原样保留（不得退化为 value_type） */
-	typedef cxx14::move_iterator<itest::BitProxyIter> MP;
-	EXPECT_TRUE((same_type<MP::reference, itest::BitRef>::value));
-	EXPECT_TRUE((same_type<MP::value_type, bool>::value));
+  iterator_test_support::movable values[3];
+  values[0].value = 1;
+  values[1].value = 2;
+  values[2].value = 3;
 
-	/* 宿主 std::vector<bool> 代理 */
-	typedef std::vector<bool>::iterator HBit;
-	typedef cxx14::move_iterator<HBit> MH;
-	EXPECT_TRUE((same_type<MH::reference, HBit::reference>::value));
-	EXPECT_TRUE((same_type<MH::value_type, bool>::value));
+  // 默认构造：底层迭代器值初始化。
+  move_type default_constructed;
+  EXPECT_TRUE(default_constructed.base() == 0);
+
+  // 显式构造 + base()。
+  move_type first(values);
+  EXPECT_TRUE(first.base() == values);
+
+  // 模板跨类型构造（底层指针可隐式转换）。
+  cxx14::move_iterator<const iterator_test_support::movable*> const_first(first);
+  EXPECT_TRUE(const_first.base() == values);
+  cxx14::move_iterator<int*> int_first(0);
+  cxx14::move_iterator<const int*> const_int_first(int_first);
+  EXPECT_TRUE(const_int_first.base() == 0);
 }
 
-TEST(IteratorMove, BaseAndConstruction)
+// CONTRACT: iterator:21
+TEST(MoveIterator, TagMoveSemantics)
 {
-	int a[3] = {1, 2, 3};
-	cxx14::move_iterator<int *> def;
-	EXPECT_EQ(def.base(), (int *)0);
-	cxx14::move_iterator<int *> m(a);
-	EXPECT_EQ(m.base(), a);
-	/* 跨类型转换 */
-	cxx14::move_iterator<const int *> cm(a);
-	EXPECT_EQ(cm.base(), a);
-	EXPECT_EQ(*cm, 1);
+  iterator_test_support::movable values[3];
+  values[0].value = 1;
+  values[1].value = 2;
+  values[2].value = 3;
+
+  // 类类型解引用返回 tag<T>：可用 C++98 的 tag 移动构造消费，源被搬空。
+  cxx14::move_iterator<iterator_test_support::movable*> first(values);
+  EXPECT_EQ(values, first.base());
+  EXPECT_TRUE(first.operator->() == values);
+  iterator_test_support::movable consumed(*first);
+  EXPECT_EQ(1, consumed.value);
+  EXPECT_EQ(-1, values[0].value);
+
+  // 非类类型解引用返回 T（按值）。数组留出两侧余量，避免越界指针算术。
+  int numbers[4] = {10, 20, 30, 40};
+  cxx14::move_iterator<int*> number_first(numbers + 1);
+  EXPECT_EQ(20, *number_first);
+  EXPECT_TRUE(number_first.operator->() == numbers + 1);
+
+  // ++ / ++(int) / -- / --(int)。
+  cxx14::move_iterator<int*> steps(numbers + 1);
+  EXPECT_TRUE((++steps).base() == numbers + 2);
+  cxx14::move_iterator<int*> post_increment = steps++;
+  EXPECT_TRUE(post_increment.base() == numbers + 2);
+  EXPECT_TRUE(steps.base() == numbers + 3);
+  cxx14::move_iterator<int*> post_decrement = steps--;
+  EXPECT_TRUE(post_decrement.base() == numbers + 3);
+  EXPECT_TRUE(steps.base() == numbers + 2);
+  EXPECT_TRUE((--steps).base() == numbers + 1);
+
+  // + / += / - / -= / []（方向与底层迭代器一致）。
+  EXPECT_TRUE((number_first + 2).base() == numbers + 3);
+  EXPECT_TRUE((number_first - 1).base() == numbers);
+  cxx14::move_iterator<int*> compound(numbers + 1);
+  compound += 2;
+  EXPECT_TRUE(compound.base() == numbers + 3);
+  compound -= 1;
+  EXPECT_TRUE(compound.base() == numbers + 2);
+  EXPECT_EQ(30, number_first[1]);
+  EXPECT_EQ(40, number_first[2]);
 }
 
-TEST(IteratorMove, ArithmeticAndComparisons)
+// CONTRACT: iterator:21
+TEST(MoveIterator, ProxyReferencePreserved)
 {
-	int a[5] = {10, 20, 30, 40, 50};
-	cxx14::move_iterator<int *> m(a);
-	EXPECT_EQ(*m, 10);
-	EXPECT_EQ(m[2], 30);
-	EXPECT_EQ(*(m + 3), 40);
-	EXPECT_EQ((m + 3) - m, 3);
-	EXPECT_EQ((m + 2).base(), a + 2);
+  // 代理引用迭代器（reference 是值类型）：move_iterator 原样保留代理，不退化成
+  // value_type（BUG-ITERATOR-004 回归），写穿透仍可用。
+  typedef cxx14::move_iterator<iterator_test_support::proxy_iterator> move_type;
+  EXPECT_TRUE((cxx14::is_same<move_type::reference,
+                              iterator_test_support::proxy_reference>::value));
+  EXPECT_FALSE((cxx14::is_reference<move_type::reference>::value));
 
-	cxx14::move_iterator<int *> i(a);
-	++i;
-	EXPECT_EQ(*i, 20);
-	i++;
-	EXPECT_EQ(*i, 30);
-	--i;
-	EXPECT_EQ(*i, 20);
-	i--;
-	EXPECT_EQ(*i, 10);
-	i += 3;
-	EXPECT_EQ(*i, 40);
-	i -= 2;
-	EXPECT_EQ(*i, 20);
-	i = i + 2;
-	EXPECT_EQ(*i, 40);
-	i = i - 1;
-	EXPECT_EQ(*i, 30);
+  int numbers[3] = {1, 2, 3};
+  const iterator_test_support::proxy_iterator proxy_first(numbers);
+  move_type first(proxy_first);
+  *first = 5;                                  // 经代理写穿透
+  EXPECT_EQ(5, numbers[0]);
+  first[1] = 6;                                // 代理 operator[] 写穿透
+  EXPECT_EQ(6, numbers[1]);
 
-	EXPECT_TRUE(m == cxx14::move_iterator<int *>(a));
-	EXPECT_TRUE(m != i);
-	EXPECT_TRUE(m < i);
-	EXPECT_TRUE(i > m);
-	EXPECT_TRUE(m <= i);
-	EXPECT_TRUE(i >= m);
-	EXPECT_TRUE(cxx14::move_iterator<const int *>(a) == m);
+  iterator_test_support::proxy_reference reference = *first;
+  reference = 7;
+  EXPECT_EQ(7, numbers[0]);
+  EXPECT_EQ(7, first[0].get());
 }
 
-TEST(IteratorMove, TagMoveSemantics)
+// CONTRACT: iterator:21
+TEST(MoveIterator, ComparisonsSameAndCrossType)
 {
-	itest::Counted::reset();
-	itest::Counted a[3] = {itest::Counted(1), itest::Counted(2), itest::Counted(3)};
-	cxx14::move_iterator<itest::Counted *> m(a);
+  int numbers[5] = {0, 1, 2, 3, 4};
 
-	/* *mi 是 tag<Counted>，可直接初始化目标对象（tag 移动构造） */
-	itest::Counted x(*m);
-	EXPECT_EQ(x.v, 1);
-	EXPECT_EQ(a[0].v, -1); /* 源被搬空 */
-	EXPECT_EQ(itest::Counted::moves(), 1);
+  cxx14::move_iterator<int*> low(numbers + 2);
+  cxx14::move_iterator<int*> high(numbers + 4);
+  // 同类型重载全套比较 + 差。
+  cxx14::move_iterator<int*> low_copy(numbers + 2);
+  EXPECT_TRUE(low == low_copy);
+  EXPECT_FALSE(low == high);
+  EXPECT_TRUE(low != high);
+  EXPECT_TRUE(low < high);
+  EXPECT_TRUE(high > low);
+  EXPECT_TRUE(low <= high);
+  EXPECT_TRUE(high >= low);
+  EXPECT_TRUE(low <= low_copy);
+  EXPECT_TRUE(low >= low_copy);
+  EXPECT_EQ(2, high - low);
+  EXPECT_EQ(-2, low - high);
 
-	itest::Counted y(*cxx14::make_move_iterator(a + 1));
-	EXPECT_EQ(y.v, 2);
-	EXPECT_EQ(a[1].v, -1);
+  // 跨类型（const）比较 + 差：走双类型重载。
+  cxx14::move_iterator<const int*> const_low(low);
+  cxx14::move_iterator<const int*> const_high(high);
+  EXPECT_TRUE(const_low == low);
+  EXPECT_TRUE(low == const_low);
+  EXPECT_FALSE(const_low == high);
+  EXPECT_TRUE(const_low != high);
+  EXPECT_TRUE(const_low < high);
+  EXPECT_TRUE(high > const_low);
+  EXPECT_TRUE(const_low <= high);
+  EXPECT_TRUE(high >= const_low);
+  EXPECT_EQ(2, const_high - low);
+  EXPECT_EQ(-2, const_low - high);
 
-	/* operator-> 返回底层迭代器（Counted*） */
-	itest::Counted *raw = m.operator->();
-	EXPECT_EQ(raw, a);
+  // 混合类型 operator+ 左侧消费（n + r）。
+  EXPECT_EQ(numbers + 3, (1 + low).base());
+  EXPECT_EQ(numbers + 1, (-1 + low).base());
 }
 
-TEST(IteratorMove, ProxyReferencePreserved)
+// CONTRACT: iterator:22
+// CONTRACT: iterator:23
+TEST(MoveIterator, MakeMoveIteratorAndKnownBoundary)
 {
-	/* 自足代理迭代器（vector<bool> 形态）：写穿透 + operator[] */
-	unsigned char bytes[2] = {0, 0};
-	itest::BitProxyIter bit(bytes, 0);
-	cxx14::move_iterator<itest::BitProxyIter> mb(bit);
-	EXPECT_FALSE((bool)*mb);
-	*mb = true;
-	EXPECT_TRUE((bool)*mb);
-	mb[1] = true;
-	mb += 2;
-	mb[0] = false;
-	EXPECT_FALSE((bool)mb[0]);
+  int numbers[3] = {10, 20, 30};
+  cxx14::move_iterator<int*> made = cxx14::make_move_iterator(numbers + 1);
+  EXPECT_TRUE(made.base() == numbers + 1);
+  EXPECT_EQ(20, *made);
 
-	/* 宿主 std::vector<bool>：代理写穿透 */
-	std::vector<bool> vb;
-	vb.push_back(false);
-	vb.push_back(false);
-	typedef std::vector<bool>::iterator HBit;
-	cxx14::move_iterator<HBit> hb(vb.begin());
-	*hb = true;
-	EXPECT_TRUE(vb[0]);
-	hb[1] = true;
-	EXPECT_TRUE(vb[1]);
-	hb += 2;
-	EXPECT_EQ(hb.base(), vb.end());
-}
+  iterator_test_support::movable values[2];
+  values[0].value = 4;
+  values[1].value = 5;
+  cxx14::move_iterator<iterator_test_support::movable*> made_movable =
+    cxx14::make_move_iterator(values);
+  EXPECT_TRUE(made_movable.base() == values);
+  iterator_test_support::movable consumed(*made_movable);
+  EXPECT_EQ(4, consumed.value);
+  EXPECT_EQ(-1, values[0].value);
 
-TEST(IteratorMove, MakeMoveIteratorAndKnownBoundary)
-{
-	int a[2] = {1, 2};
-	cxx14::move_iterator<int *> m = cxx14::make_move_iterator(a);
-	EXPECT_EQ(m.base(), a);
-	EXPECT_EQ(*m, 1);
+  // #22 B 类边界（类型层锁定）：const 类指针的 reference 判据是去 cv 的
+  // value_type，因此仍是 tag<T>；解引用消费不承诺（不在此处实例化 operator*）。
+  typedef cxx14::move_iterator<const iterator_test_support::movable*>
+    const_move_type;
+  EXPECT_TRUE((cxx14::is_same<const_move_type::value_type,
+                              iterator_test_support::movable>::value));
+  EXPECT_TRUE((cxx14::is_same<const_move_type::reference,
+                              cxx14::tag<iterator_test_support::movable> >::value));
 
-	/* 已知 B 边界：const 类指针的 reference 仍映射为 tag<T>（判据 value_type 去 cv），
-	 * 不承诺解引用消费；类型层面锁定。 */
-	typedef cxx14::move_iterator<const itest::Counted *> MC;
-	EXPECT_TRUE((same_type<MC::reference, cxx14::tag<itest::Counted> >::value));
+  // const 非类类型则映射回非 const 的 value_type。
+  typedef cxx14::move_iterator<const int*> const_int_move_type;
+  EXPECT_TRUE((cxx14::is_same<const_int_move_type::reference, int>::value));
 }

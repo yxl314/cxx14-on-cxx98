@@ -1,260 +1,350 @@
-// memory 模块：allocator / new_allocator / allocator<void> 公开成员契约
-// （[allocator.requirements] 17.6.3.5、[default.allocator] 20.6.9、
-//   GCC 6.4 ext/new_allocator.h / bits/allocator.h 的 C++14 公开面）。
+// memory 单元测试：allocator / new_allocator / allocator<void>（契约 docs/test-contract/memory.md）。
 //
-// 边界：over-aligned 类型 allocate(max_size()) 的 size_t 回绕必须抛 bad_alloc，
-// max_size() 必须扣减对齐头部且分配地址满足类型对齐；allocator/new_allocator
-// 提供 LWG2103 pocma 与 is_always_equal；断言必须能被变异杀死。
-#include <cxx14/memory/memory.hpp>
+// 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
+// 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
+// 断言、无平台/编译器/标准分支。
+//
+// 覆盖行：#1 #2 #3 #4 #5 #6 #7 #8 #9 #10 #44。
 
 #include <gtest/gtest.h>
 
-#include <climits>
-#include <cstddef>
-#include <cstring>
-#include <limits>
-#include <new>
+#include <cxx14/memory/memory.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-#if defined(_MSC_VER)
-# define MEM_TEST_ALIGNOF(t) __alignof(t)
-# define MEM_TEST_ALIGNAS(n) __declspec(align(n))
-#elif defined(__GNUC__) || defined(__clang__)
-# define MEM_TEST_ALIGNOF(t) __alignof__(t)
-# define MEM_TEST_ALIGNAS(n) __attribute__((aligned(n)))
-#else
-# define MEM_TEST_ALIGNOF(t) sizeof(t)
-# define MEM_TEST_ALIGNAS(n)
-#endif
+#include <cstddef>
+#include <new>
 
 namespace
 {
+  // 重载一元 operator& 的类型：address 必须绕过它返回真实地址。
+  struct AddressHijacker
+  {
+    int value;
+    AddressHijacker() : value(0) { }
+    AddressHijacker* operator&() { return 0; }
+  };
 
-typedef cxx14::allocator<int>  IntAlloc;
-typedef cxx14::new_allocator<int> IntNewAlloc;
+  struct CopyTracked
+  {
+    static int copies;
+    static int destructions;
+    int value;
+    CopyTracked() : value(0) { }
+    CopyTracked(const CopyTracked& other) : value(other.value) { ++copies; }
+    ~CopyTracked() { ++destructions; }
+  };
+  int CopyTracked::copies = 0;
+  int CopyTracked::destructions = 0;
 
-// 1. 成员类型与 rebind（[allocator.requirements] 表 28）
+  struct ThrowingCopy
+  {
+    ThrowingCopy() { }
+    ThrowingCopy(const ThrowingCopy&) { throw 7; }
+  };
+
+  // 通过 type_traits 公开面得到的高对齐类型（>= 64）：用于 over-aligned 分配路径。
+  // 只用公开类型，不在测试里写任何编译器对齐扩展/宏，跨编译器语义一致。
+  typedef cxx14::aligned_storage<64, 64>::type OverAligned64;
+
+  bool is_aligned(const void* p, std::size_t alignment)
+  {
+    return reinterpret_cast<std::size_t>(p) % alignment == 0;
+  }
+
+  std::size_t over_aligned_max_size()
+  {
+    const std::size_t align = cxx14::alignment_of<OverAligned64>::value;
+    return (static_cast<std::size_t>(-1) - align - sizeof(void *))
+           / sizeof(OverAligned64);
+  }
+}
+
+// CONTRACT: memory:1
 TEST(MemoryAllocator, MemberTypesAndRebind)
 {
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::pointer, int *>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::const_pointer, const int *>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::reference, int &>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::const_reference, const int &>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::size_type, std::size_t>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::difference_type, std::ptrdiff_t>::value));
-  EXPECT_TRUE((cxx14::is_same<IntAlloc::rebind<char>::other,
-                              cxx14::allocator<char> >::value));
-
-  EXPECT_TRUE((cxx14::is_same<IntNewAlloc::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<IntNewAlloc::pointer, int *>::value));
-  EXPECT_TRUE((cxx14::is_same<IntNewAlloc::const_pointer,
+  // cxx14::allocator<T>：value_type/pointer/const_pointer/reference/
+  // const_reference/size_type/difference_type + rebind<U>::other。
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::value_type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::pointer, int *>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::const_pointer,
                               const int *>::value));
-  EXPECT_TRUE((cxx14::is_same<IntNewAlloc::rebind<char>::other,
-                              cxx14::new_allocator<char> >::value));
-}
-
-TEST(MemoryAllocator, VoidAllocatorTypes)
-{
-  typedef cxx14::allocator<void> VoidAlloc;
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::value_type, void>::value));
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::pointer, void *>::value));
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::const_pointer, const void *>::value));
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::size_type, std::size_t>::value));
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::difference_type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::reference, int &>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::const_reference,
+                              const int &>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::size_type,
+                              std::size_t>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::difference_type,
                               std::ptrdiff_t>::value));
-  EXPECT_TRUE((cxx14::is_same<VoidAlloc::rebind<int>::other,
-                              cxx14::allocator<int> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::rebind<long>::other,
+                              cxx14::allocator<long> >::value));
+
+  // cxx14::new_allocator<T>：同一套成员与 rebind（GNU ext 扩展公开化）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::value_type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::pointer, int *>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::const_pointer,
+                              const int *>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::reference,
+                              int &>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::const_reference,
+                              const int &>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::size_type,
+                              std::size_t>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::difference_type,
+                              std::ptrdiff_t>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::rebind<long>::other,
+                              cxx14::new_allocator<long> >::value));
 }
 
-// 2. 跨类型构造与相等比较（[allocator.requirements] 表 28）
+// CONTRACT: memory:2
+// CONTRACT: memory:7
 TEST(MemoryAllocator, CrossTypeConstructionAndEquality)
 {
-  IntAlloc ai;
-  cxx14::allocator<char> ac(ai);            // allocator<U> -> allocator<T>
-  cxx14::allocator<long> al(ac);            // 链式跨类型
-  EXPECT_TRUE(ai == ac);                    // 不同 value_type 的分配器可比较
-  EXPECT_TRUE(ac == al);
-  EXPECT_FALSE(ai != ac);
-  EXPECT_TRUE(ai == IntAlloc());            // 同类型相等
-  EXPECT_FALSE(ai != IntAlloc());
+  cxx14::allocator<int> a;
+  cxx14::allocator<int> copied(a);              // allocator(const allocator&)
+  cxx14::allocator<short> cross(a);             // template<class U> allocator(const allocator<U>&)
+  cxx14::allocator<int> back(cross);
 
-  // new_allocator 只提供同类型比较（GCC ext/new_allocator.h 原文：
-  // 不同 value_type 的比较由 allocator 包装类提供，new_allocator 不提供）。
-  IntNewAlloc na;
-  EXPECT_TRUE(na == IntNewAlloc());
-  EXPECT_FALSE(na != IntNewAlloc());
+  EXPECT_TRUE(a == copied);
+  EXPECT_TRUE(a == cross);                      // 所有 allocator<T> 实例互等
+  EXPECT_TRUE(cross == back);
+  EXPECT_FALSE(a != copied);
+  EXPECT_FALSE(a != cross);
+  EXPECT_TRUE(copied == back);
+
+  // 跨 value_type 构造可隐式进行（契约签名非 explicit），且无状态。
+  cxx14::allocator<int> implicit_copy = cross;
+  EXPECT_TRUE(implicit_copy == a);
+
+  // new_allocator 同类型比较（契约 #10：只承诺同类型比较）。
+  cxx14::new_allocator<int> n1;
+  cxx14::new_allocator<int> n2;
+  EXPECT_TRUE(n1 == n2);
+  EXPECT_FALSE(n1 != n2);
 }
 
-// 3. address / construct / destroy（GCC C++98 分支保留的 C++11 成员）
+// CONTRACT: memory:3
+// CONTRACT: memory:6
+// CONTRACT: memory:10
 TEST(MemoryAllocator, AddressConstructDestroy)
 {
-  IntAlloc a;
-  int x = 7;
-  const int cx = 8;
-  EXPECT_TRUE(a.address(x) == &x);
-  EXPECT_TRUE(a.address(cx) == &cx);
+  cxx14::allocator<AddressHijacker> a;
+  AddressHijacker storage[2];
+  storage[0].value = 1;
+  storage[1].value = 2;
 
-  IntNewAlloc na;
-  EXPECT_TRUE(na.address(x) == &x);
-  EXPECT_TRUE(na.address(cx) == &cx);
+  // address 返回真实地址（绕过重载的 operator&）。
+  EXPECT_EQ(static_cast<AddressHijacker *>(0), &storage[0]);
+  EXPECT_EQ(storage, a.address(storage[0]));
+  EXPECT_EQ(cxx14::addressof(storage[0]), a.address(storage[0]));
 
-  int *p = a.allocate(1);
-  ASSERT_TRUE(p != 0);
-  a.construct(p, 42);
-  EXPECT_TRUE(*p == 42);
-  *p = 43;                                  // 分配的内存可写
-  EXPECT_TRUE(*p == 43);
-  a.destroy(p);
-  a.deallocate(p, 1);
+  const AddressHijacker &const_ref = storage[1];
+  const AddressHijacker *const_addr = a.address(const_ref);
+  EXPECT_EQ(static_cast<const AddressHijacker *>(storage + 1), const_addr);
+  EXPECT_EQ(2, const_addr->value);
 
-  int *q = na.allocate(1);
-  ASSERT_TRUE(q != 0);
-  na.construct(q, -5);
-  EXPECT_TRUE(*q == -5);
-  na.destroy(q);
-  na.deallocate(q, 1);
+  // construct(p, const T&)：placement-new 拷贝构造；destroy(p)：显式析构。
+  cxx14::allocator<CopyTracked> ca;
+  CopyTracked *p = ca.allocate(1);
+  CopyTracked source;
+  source.value = 42;
+  CopyTracked::copies = 0;
+  CopyTracked::destructions = 0;
+  ca.construct(p, source);
+  EXPECT_EQ(1, CopyTracked::copies);
+  EXPECT_EQ(42, p->value);
+  ca.destroy(p);
+  EXPECT_EQ(1, CopyTracked::destructions);
+  ca.deallocate(p, 1);
+
+  // new_allocator 的同一组成员（契约 #10）。
+  cxx14::new_allocator<AddressHijacker> na;
+  EXPECT_EQ(storage, na.address(storage[0]));
+  cxx14::new_allocator<CopyTracked> nca;
+  CopyTracked *np = nca.allocate(1);
+  nca.construct(np, source);
+  EXPECT_EQ(42, np->value);
+  nca.destroy(np);
+  nca.deallocate(np, 1);
+
+  // construct 的构造异常必须透传。
+  cxx14::allocator<ThrowingCopy> ta;
+  ThrowingCopy *tp = ta.allocate(1);
+  ThrowingCopy throwing_source;
+  EXPECT_THROW(ta.construct(tp, throwing_source), int);
+  ta.deallocate(tp, 1);
 }
 
-// 4. allocate/deallocate 基本语义与 0 元素
+// CONTRACT: memory:4
 TEST(MemoryAllocator, AllocateDeallocateRoundTrip)
 {
-  IntAlloc a;
-  int *p = a.allocate(3);
+  cxx14::allocator<int> a;
+  int *p = a.allocate(4);
   ASSERT_TRUE(p != 0);
-  p[0] = 10;
-  p[1] = 20;
-  p[2] = 30;
-  EXPECT_TRUE(p[0] + p[1] + p[2] == 60);
-  a.deallocate(p, 3);
+  for (int i = 0; i < 4; ++i)
+    p[i] = i * 3;
+  EXPECT_EQ(0, p[0]);
+  EXPECT_EQ(6, p[2]);
+  EXPECT_EQ(9, p[3]);
+  a.deallocate(p, 4);
 
-  // n == 0 合法（[allocator.requirements]）：返回未指定，但 deallocate 必须安全。
-  int *z = a.allocate(0);
-  EXPECT_NO_THROW(a.deallocate(z, 0));
+  // n == 0 合法：返回空实现或非空实现都可，但必须可交给 deallocate。
+  int *zero = a.allocate(0);
+  a.deallocate(zero, 0);
+
+  // new_allocator 的分配/释放往返。
+  cxx14::new_allocator<long> na;
+  long *lp = na.allocate(2);
+  ASSERT_TRUE(lp != 0);
+  lp[0] = 11;
+  lp[1] = 13;
+  EXPECT_EQ(24, lp[0] + lp[1]);
+  na.deallocate(lp, 2);
 }
 
-// 5. max_size 与 bad_alloc 路径
-TEST(MemoryAllocator, MaxSizeValue)
-{
-  IntAlloc a;
-  EXPECT_TRUE(a.max_size() == static_cast<std::size_t>(-1) / sizeof(int));
-  EXPECT_TRUE(IntNewAlloc().max_size()
-              == static_cast<std::size_t>(-1) / sizeof(int));
-  EXPECT_TRUE(cxx14::allocator<char>().max_size()
-              == static_cast<std::size_t>(-1) / sizeof(char));
-
-  // allocator_traits 必须转发同一 max_size（[allocator.traits.members]/7）。
-  EXPECT_TRUE(cxx14::allocator_traits<IntAlloc>::max_size(a) == a.max_size());
-}
-
+// CONTRACT: memory:4
 TEST(MemoryAllocator, BadAllocPath)
 {
-  IntAlloc a;
+  cxx14::allocator<int> a;
   const std::size_t max_n = a.max_size();
-  EXPECT_THROW(a.allocate(max_n + 1), std::bad_alloc);
-  EXPECT_THROW(a.allocate(static_cast<std::size_t>(-1)), std::bad_alloc);
-  // 失败后分配器仍可用
-  int *p = a.allocate(1);
-  ASSERT_TRUE(p != 0);
-  a.deallocate(p, 1);
+
+  // n > max_size 必须抛 bad_alloc（不能回绕/静默小缓冲区）。
+  // volatile 阻断编译期常量折叠（巨型 malloc 参数不需要编译期告警）。
+  volatile std::size_t too_many = max_n + 1;
+  EXPECT_THROW(a.allocate(too_many), std::bad_alloc);
+
+  // n == max_size 的巨型请求在真实分配层必然失败 → bad_alloc。
+  volatile std::size_t at_max = max_n;
+  EXPECT_THROW(a.allocate(at_max), std::bad_alloc);
+
+  // new_allocator 同语义（契约 #10 同 #4）。用 int 避免 char 的 max_size==SIZE_MAX
+  // 在 +1 时回绕成 0（0 是合法请求）。
+  cxx14::new_allocator<int> na;
+  volatile std::size_t na_too_many = na.max_size() + 1;
+  EXPECT_THROW(na.allocate(na_too_many), std::bad_alloc);
 }
 
-// 6. over-aligned 类型
-struct MEM_TEST_ALIGNAS(32) Aligned32 { char c[32]; };
-struct MEM_TEST_ALIGNAS(64) Aligned64 { char c[64]; };
-struct MEM_TEST_ALIGNAS(256) Aligned256 { char c[256]; };
-
-template <typename T>
-bool address_is_aligned(const T *p)
-{
-  return reinterpret_cast<std::size_t>(p) % MEM_TEST_ALIGNOF(T) == 0;
-}
-
+// CONTRACT: memory:4
 TEST(MemoryAllocator, OverAlignedAllocation)
 {
-  {
-    cxx14::allocator<Aligned32> a;
-    Aligned32 *p = a.allocate(1);
-    ASSERT_TRUE(p != 0);
-    EXPECT_TRUE(address_is_aligned(p));
-    p->c[0] = 1;
-    p->c[31] = 2;
-    EXPECT_TRUE(p->c[0] == 1 && p->c[31] == 2);
-    a.deallocate(p, 1);
-  }
-  {
-    cxx14::allocator<Aligned64> a;
-    Aligned64 *p = a.allocate(3);
-    ASSERT_TRUE(p != 0);
-    EXPECT_TRUE(address_is_aligned(p));
-    EXPECT_TRUE(address_is_aligned(p + 1));
-    EXPECT_TRUE(address_is_aligned(p + 2));
-    p[0].c[0] = 1;
-    p[2].c[63] = 2;
-    EXPECT_TRUE(p[0].c[0] == 1 && p[2].c[63] == 2);
-    a.deallocate(p, 3);
-  }
-  {
-    cxx14::allocator<Aligned256> a;
-    Aligned256 *p = a.allocate(1);
-    ASSERT_TRUE(p != 0);
-    EXPECT_TRUE(address_is_aligned(p));
-    p->c[255] = 9;
-    EXPECT_TRUE(p->c[255] == 9);
-    a.deallocate(p, 1);
-  }
+  const std::size_t alignment = cxx14::alignment_of<OverAligned64>::value;
+  ASSERT_EQ(static_cast<std::size_t>(64), alignment);
+
+  cxx14::allocator<OverAligned64> a;
+  EXPECT_TRUE(a.max_size() > 0);
+  OverAligned64 *p = a.allocate(3);
+  ASSERT_TRUE(p != 0);
+  EXPECT_TRUE(is_aligned(p, alignment));
+  EXPECT_TRUE(is_aligned(p + 1, alignment));
+  EXPECT_TRUE(is_aligned(p + 2, alignment));
+  a.deallocate(p, 3);
+
+  // new_allocator 的 over-aligned 路径同 #4。
+  cxx14::new_allocator<OverAligned64> na;
+  OverAligned64 *np = na.allocate(2);
+  ASSERT_TRUE(np != 0);
+  EXPECT_TRUE(is_aligned(np, alignment));
+  EXPECT_TRUE(is_aligned(np + 1, alignment));
+  na.deallocate(np, 2);
 }
 
+// CONTRACT: memory:4
+// CONTRACT: memory:5
 TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)
 {
-  typedef cxx14::allocator<Aligned64> A;
-  const std::size_t align = MEM_TEST_ALIGNOF(Aligned64);
-  const std::size_t expected =
-      (static_cast<std::size_t>(-1) - align - sizeof(void *)) / sizeof(Aligned64);
-  EXPECT_TRUE(A().max_size() == expected);
-  // 不变量：max_size()*sizeof(T) + 对齐头部不回绕。
-  EXPECT_TRUE(A().max_size() * sizeof(Aligned64) + align + sizeof(void *)
-              <= static_cast<std::size_t>(-1));
+  cxx14::allocator<OverAligned64> a;
+  EXPECT_EQ(over_aligned_max_size(), a.max_size());
 
-  // n == max_size() 是合法入参，必须抛 bad_alloc
-  // （修前回绕成小缓冲区并堆越界写），绝不能返回非空指针。
-  A a;
-  EXPECT_THROW(a.allocate(a.max_size()), std::bad_alloc);
-  EXPECT_THROW(a.allocate(a.max_size() + 1), std::bad_alloc);
-  // 正常规模分配仍可用（max_size 扣减不影响小 n）。
-  Aligned64 *p = a.allocate(1);
-  ASSERT_TRUE(p != 0);
-  EXPECT_TRUE(address_is_aligned(p));
-  a.deallocate(p, 1);
+  // 头部（对齐值 + void*）扣减：必须严格小于“不扣头部”的朴素上界。
+  EXPECT_TRUE(a.max_size() < static_cast<std::size_t>(-1) / sizeof(OverAligned64));
+
+  // max_size() 必须是可传给 allocate 的最大 n；n 再大即 bad_alloc（不能回绕）。
+  volatile std::size_t too_many = a.max_size() + 1;
+  EXPECT_THROW(a.allocate(too_many), std::bad_alloc);
+  volatile std::size_t at_max = a.max_size();
+  EXPECT_THROW(a.allocate(at_max), std::bad_alloc);
 }
 
-// 7. LWG2103 / is_always_equal
+// CONTRACT: memory:5
+// CONTRACT: memory:10
+TEST(MemoryAllocator, MaxSizeValue)
+{
+  cxx14::allocator<int> ai;
+  cxx14::allocator<char> ac;
+  cxx14::allocator<double> ad;
+  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(int), ai.max_size());
+  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(char), ac.max_size());
+  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(double), ad.max_size());
+
+  // new_allocator 与 allocator 同口径（契约 #10）。
+  cxx14::new_allocator<int> ni;
+  EXPECT_EQ(ai.max_size(), ni.max_size());
+  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(int), ni.max_size());
+}
+
+// CONTRACT: memory:8
+// CONTRACT: memory:10
 TEST(MemoryAllocator, PropagateAndAlwaysEqualMembers)
 {
-  EXPECT_TRUE(IntAlloc::propagate_on_container_move_assignment::value);
-  EXPECT_TRUE(IntAlloc::is_always_equal::value);
-  EXPECT_TRUE(IntNewAlloc::propagate_on_container_move_assignment::value);
+  // allocator<T> 的 LWG2103 成员与 is_always_equal 均为 true_type。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::allocator<int>::propagate_on_container_move_assignment,
+               cxx14::true_type>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::is_always_equal,
+                              cxx14::true_type>::value));
+  EXPECT_TRUE(cxx14::allocator<int>::propagate_on_container_move_assignment::value);
+  EXPECT_TRUE(cxx14::allocator<int>::is_always_equal::value);
+
+  // allocator_traits 透传同值。
+  EXPECT_TRUE(cxx14::allocator_traits<
+              cxx14::allocator<int> >::propagate_on_container_move_assignment::value);
+  EXPECT_TRUE(cxx14::allocator_traits<cxx14::allocator<int> >::is_always_equal::value);
+
+  // new_allocator 提供 pocma（契约 #10）；无 is_always_equal 成员，traits 按
+  // is_empty 回退为 true（空分配器）。
+  EXPECT_TRUE(cxx14::new_allocator<int>::propagate_on_container_move_assignment::value);
+  EXPECT_TRUE(cxx14::allocator_traits<
+              cxx14::new_allocator<int> >::propagate_on_container_move_assignment::value);
+  EXPECT_TRUE(cxx14::allocator_traits<
+              cxx14::new_allocator<int> >::is_always_equal::value);
+}
+
+// CONTRACT: memory:9
+TEST(MemoryAllocator, VoidAllocatorTypes)
+{
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::value_type, void>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::pointer, void *>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::const_pointer,
+                              const void *>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::rebind<int>::other,
+                              cxx14::allocator<int> >::value));
   EXPECT_TRUE(cxx14::allocator<void>::propagate_on_container_move_assignment::value);
   EXPECT_TRUE(cxx14::allocator<void>::is_always_equal::value);
-
-  typedef cxx14::allocator_traits<IntAlloc> Traits;
-  EXPECT_TRUE(Traits::propagate_on_container_move_assignment::value);
-  EXPECT_TRUE(Traits::is_always_equal::value);
-  EXPECT_FALSE(Traits::propagate_on_container_copy_assignment::value);
-  EXPECT_FALSE(Traits::propagate_on_container_swap::value);
 }
 
-TEST(MemoryAllocator, TraitsForwarding)
+// CONTRACT: memory:9
+TEST(MemoryAllocator, AllocatorVoidTraits)
 {
-  IntAlloc a;
-  typedef cxx14::allocator_traits<IntAlloc> Traits;
-  int *p = Traits::allocate(a, 1);
-  ASSERT_TRUE(p != 0);
-  Traits::construct(a, p, 11);
-  EXPECT_TRUE(*p == 11);
-  Traits::destroy(a, p);
-  Traits::deallocate(a, p, 1);
-  EXPECT_TRUE(Traits::select_on_container_copy_construction(a) == a);
-  EXPECT_TRUE(Traits::max_size(a) == a.max_size());
+  typedef cxx14::allocator_traits<cxx14::allocator<void> > Traits;
+  EXPECT_TRUE((cxx14::is_same<Traits::value_type, void>::value));
+  EXPECT_TRUE((cxx14::is_same<Traits::pointer, void *>::value));
+  EXPECT_TRUE((cxx14::is_same<Traits::const_pointer, const void *>::value));
+  EXPECT_TRUE((cxx14::is_same<Traits::difference_type, std::ptrdiff_t>::value));
+  EXPECT_TRUE((cxx14::is_same<Traits::size_type, std::size_t>::value));
+  EXPECT_TRUE(Traits::is_always_equal::value);
 }
 
-} // namespace
+// CONTRACT: memory:44
+TEST(MemoryAllocator, InvalidUsageConstraintsAreCompileTimeOnly)
+{
+  // 契约行 #44 的负向证据是 tests/negative/memory/ 的编译失败用例（本任务不改）；
+  // 此处锁定这些约束赖以成立的正向公开面：traits 的 value_type 由分配器提供、
+  // pointer_traits 的 rebind 只在有嵌套 rebind/类模板形态时可用、allocator<void>
+  // 的类型面完整（因而其 allocate 缺失是编译期事实而非运行期行为）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator_traits<
+               cxx14::allocator<int> >::value_type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::value_type, void>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::allocator<void>::rebind<int>::other,
+                              cxx14::allocator<int> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::pointer_traits<int *>::rebind<long>::other,
+                              long *>::value));
+}

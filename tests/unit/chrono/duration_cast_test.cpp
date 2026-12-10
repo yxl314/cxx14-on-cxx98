@@ -1,230 +1,167 @@
-/* ===========================================================================
- * chrono 契约测试：duration_cast 与混合单位算术（[time.duration.cast]、
- * [time.duration.arithmetic]）。
- *
- * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>；契约见
- * docs/test-contract/chrono.md §1.2。覆盖 6x6 单位换算（含负值向零截断与精度
- * 上界）、duration_cast 四路分派、浮点 rep 转换、混合单位算术/除法/取模。
- * =========================================================================== */
-
-#include <cxx14/chrono/chrono.hpp>
+// chrono/duration_cast 单元测试：契约 docs/test-contract/chrono.md 的 A/B 行 #19。
+//
+// 只包含公开聚合头 <cxx14/chrono/chrono.hpp> 与 <cxx14/type_traits/type_traits.hpp>。
+// 换算在公共 rep 上做 count()*CF::num/CF::den，整数除法向零截断；
+// 覆盖 __duration_cast_impl 的四路分派（num==1/den==1 的四种组合）。
 
 #include <gtest/gtest.h>
+
+#include <cxx14/chrono/chrono.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 namespace
 {
 
-typedef cxx14::chrono::nanoseconds nanoseconds;
-typedef cxx14::chrono::microseconds microseconds;
-typedef cxx14::chrono::milliseconds milliseconds;
-typedef cxx14::chrono::seconds seconds;
-typedef cxx14::chrono::minutes minutes;
-typedef cxx14::chrono::hours hours;
+using cxx14::chrono::duration;
+using cxx14::chrono::hours;
+using cxx14::chrono::microseconds;
+using cxx14::chrono::milliseconds;
+using cxx14::chrono::minutes;
+using cxx14::chrono::nanoseconds;
+using cxx14::chrono::seconds;
 
-/* 6x6 换算表：把 FROM 的 1 单位换算到 TO 后与期望值比较。
- * 用函数模板显式实例化，覆盖 __duration_cast_impl 的四条分派路径：
- *   (num==1,den==1) 同周期； (num==1,den!=1) 除； (!=1,den==1) 乘； 其余通用。 */
-template<typename _From, typename _To>
-cxx14::intmax_t
-cast_one()
+// 源 duration → 目标 duration 的换算，断言目标 count 与精确期望值。
+template <typename To, typename From>
+void expect_cast(From from, cxx14::intmax_t expected)
 {
-	return cxx14::intmax_t(cxx14::chrono::duration_cast<_To>(_From(1)).count());
+  const To result = cxx14::chrono::duration_cast<To>(from);
+  EXPECT_EQ(expected, cxx14::intmax_t(result.count()));
 }
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. 标准单位 6x6 换算表                                                       */
-/* ------------------------------------------------------------------------- */
-TEST(ChronoDurationCast, StandardUnitMatrix)
+// CONTRACT: chrono:19 —— 6×6 单位换算表（整数 rep，向零截断）
+TEST(ChronoDurationCast, ConversionMatrix)
 {
-	/* 行 nanoseconds：1ns = 0us = 0ms = 0s = 0min = 0h */
-	EXPECT_TRUE((cast_one<nanoseconds, nanoseconds>() == 1));
-	EXPECT_TRUE((cast_one<nanoseconds, microseconds>() == 0));
-	EXPECT_TRUE((cast_one<nanoseconds, milliseconds>() == 0));
-	EXPECT_TRUE((cast_one<nanoseconds, seconds>() == 0));
-	EXPECT_TRUE((cast_one<nanoseconds, minutes>() == 0));
-	EXPECT_TRUE((cast_one<nanoseconds, hours>() == 0));
-	/* 行 microseconds：1us = 1000ns */
-	EXPECT_TRUE((cast_one<microseconds, nanoseconds>() == 1000));
-	EXPECT_TRUE((cast_one<microseconds, microseconds>() == 1));
-	EXPECT_TRUE((cast_one<microseconds, milliseconds>() == 0));
-	/* 行 milliseconds：1ms = 1e6 ns = 1e3 us = 0s */
-	EXPECT_TRUE((cast_one<milliseconds, nanoseconds>() == 1000000));
-	EXPECT_TRUE((cast_one<milliseconds, microseconds>() == 1000));
-	EXPECT_TRUE((cast_one<milliseconds, milliseconds>() == 1));
-	EXPECT_TRUE((cast_one<milliseconds, seconds>() == 0));
-	/* 行 seconds：1s = 1e9ns = 1e6us = 1e3ms = 1min?→0 */
-	EXPECT_TRUE((cast_one<seconds, nanoseconds>() == 1000000000));
-	EXPECT_TRUE((cast_one<seconds, microseconds>() == 1000000));
-	EXPECT_TRUE((cast_one<seconds, milliseconds>() == 1000));
-	EXPECT_TRUE((cast_one<seconds, seconds>() == 1));
-	EXPECT_TRUE((cast_one<seconds, minutes>() == 0));
-	/* 行 minutes：1min = 60s = 60000ms */
-	EXPECT_TRUE((cast_one<minutes, seconds>() == 60));
-	EXPECT_TRUE((cast_one<minutes, milliseconds>() == 60000));
-	EXPECT_TRUE((cast_one<minutes, hours>() == 0));
-	/* 行 hours：1h = 60min = 3600s = 3.6e6ms */
-	EXPECT_TRUE((cast_one<hours, minutes>() == 60));
-	EXPECT_TRUE((cast_one<hours, seconds>() == 3600));
-	EXPECT_TRUE((cast_one<hours, milliseconds>() == 3600000));
-	EXPECT_TRUE((cast_one<hours, nanoseconds>()
-		     == cxx14::intmax_t(3600) * cxx14::intmax_t(1000000000)));
+  // 源：5 纳秒
+  expect_cast<nanoseconds>(nanoseconds(5), 5);
+  expect_cast<microseconds>(nanoseconds(5), 0);
+  expect_cast<milliseconds>(nanoseconds(5), 0);
+  expect_cast<seconds>(nanoseconds(5), 0);
+  expect_cast<minutes>(nanoseconds(5), 0);
+  expect_cast<hours>(nanoseconds(5), 0);
+
+  // 源：5 微秒
+  expect_cast<nanoseconds>(microseconds(5),
+                           cxx14::intmax_t(5) * 1000);
+  expect_cast<microseconds>(microseconds(5), 5);
+  expect_cast<milliseconds>(microseconds(5), 0);
+  expect_cast<seconds>(microseconds(5), 0);
+  expect_cast<minutes>(microseconds(5), 0);
+  expect_cast<hours>(microseconds(5), 0);
+
+  // 源：5 毫秒
+  expect_cast<nanoseconds>(milliseconds(5),
+                           cxx14::intmax_t(5) * 1000000);
+  expect_cast<microseconds>(milliseconds(5),
+                            cxx14::intmax_t(5) * 1000);
+  expect_cast<milliseconds>(milliseconds(5), 5);
+  expect_cast<seconds>(milliseconds(5), 0);
+  expect_cast<minutes>(milliseconds(5), 0);
+  expect_cast<hours>(milliseconds(5), 0);
+
+  // 源：5 秒
+  expect_cast<nanoseconds>(seconds(5),
+                           cxx14::intmax_t(5) * 1000000000);
+  expect_cast<microseconds>(seconds(5),
+                            cxx14::intmax_t(5) * 1000000);
+  expect_cast<milliseconds>(seconds(5),
+                            cxx14::intmax_t(5) * 1000);
+  expect_cast<seconds>(seconds(5), 5);
+  expect_cast<minutes>(seconds(5), 0);
+  expect_cast<hours>(seconds(5), 0);
+
+  // 源：5 分钟
+  expect_cast<nanoseconds>(minutes(5),
+                           cxx14::intmax_t(5) * 60 * 1000000000);
+  expect_cast<microseconds>(minutes(5),
+                            cxx14::intmax_t(5) * 60 * 1000000);
+  expect_cast<milliseconds>(minutes(5),
+                            cxx14::intmax_t(5) * 60 * 1000);
+  expect_cast<seconds>(minutes(5), 300);
+  expect_cast<minutes>(minutes(5), 5);
+  expect_cast<hours>(minutes(5), 0);
+
+  // 源：5 小时
+  expect_cast<nanoseconds>(hours(5),
+                           cxx14::intmax_t(5) * 3600 * 1000000000);
+  expect_cast<microseconds>(hours(5),
+                            cxx14::intmax_t(5) * 3600 * 1000000);
+  expect_cast<milliseconds>(hours(5),
+                            cxx14::intmax_t(5) * 3600 * 1000);
+  expect_cast<seconds>(hours(5), 18000);
+  expect_cast<minutes>(hours(5), 300);
+  expect_cast<hours>(hours(5), 5);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 截断方向：整数除法向零取整（C++14 [time.duration.cast]）               */
-/* ------------------------------------------------------------------------- */
+// CONTRACT: chrono:19 —— 整数除法向零截断（负值方向与不足一单位的正差值）
 TEST(ChronoDurationCast, TruncationTowardZero)
 {
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(milliseconds(1500))
-		     .count() == 1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(milliseconds(-1500))
-		     .count() == -1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(milliseconds(999))
-		     .count() == 0));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(milliseconds(-999))
-		     .count() == 0));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<milliseconds>(seconds(-1))
-		     .count() == -1000));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<microseconds>(nanoseconds(1999))
-		     .count() == 1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<microseconds>(nanoseconds(-1999))
-		     .count() == -1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<hours>(minutes(90)).count()
-		     == 1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<minutes>(hours(2)).count()
-		     == 120));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(nanoseconds(1234567890))
-		     .count() == 1));
-	/* 截断上界：|cast<seconds>(d).count()*1000 - d.count()| < 1000 */
-	{
-		const cxx14::intmax_t raw = 1234567;
-		const cxx14::intmax_t got =
-		    cxx14::chrono::duration_cast<seconds>(milliseconds(raw)).count();
-		const cxx14::intmax_t err = raw - got * 1000;
-		EXPECT_TRUE((err >= 0 && err < 1000));
-	}
+  expect_cast<seconds>(milliseconds(-1500), -1);
+  expect_cast<seconds>(milliseconds(1500), 1);
+  expect_cast<microseconds>(nanoseconds(1999), 1);
+  expect_cast<microseconds>(nanoseconds(-1999), -1);
+  expect_cast<milliseconds>(microseconds(999), 0);
+  expect_cast<milliseconds>(microseconds(-1500), -1);
+  expect_cast<seconds>(milliseconds(1999), 1);
+  expect_cast<minutes>(seconds(59), 0);
+  expect_cast<minutes>(seconds(60), 1);
+  expect_cast<hours>(minutes(59), 0);
+  expect_cast<hours>(minutes(60), 1);
+  expect_cast<nanoseconds>(seconds(1), cxx14::intmax_t(1000000000));
+  expect_cast<seconds>(nanoseconds(-1000000000), -1);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. 四路分派专项（实现内部分支覆盖，语义由标准公式定义）                    */
-/* ------------------------------------------------------------------------- */
-TEST(ChronoDurationCast, FourDispatchPaths)
-{
-	/* (num==1, den==1)：同 period，纯 rep 转换 */
-	{
-		typedef cxx14::chrono::duration<int, cxx14::milli> int_ms;
-		typedef cxx14::chrono::duration<double, cxx14::milli> dbl_ms;
-		EXPECT_TRUE((cxx14::chrono::duration_cast<dbl_ms>(int_ms(1500))
-			     .count() == 1500.0));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<int_ms>(int_ms(1500))
-			     .count() == 1500));
-	}
-	/* (num==1, den!=1)：除法路径（细→粗） */
-	{
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(nanoseconds(999))
-			     .count() == 0));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<nanoseconds>(seconds(2))
-			     .count() == 2000000000));
-	}
-	/* (num!=1, den==1)：乘法路径（粗→细） */
-	{
-		EXPECT_TRUE((cxx14::chrono::duration_cast<milliseconds>(seconds(2))
-			     .count() == 2000));
-	}
-	/* (num!=1, den!=1)：通用路径，两边都乘除 */
-	{
-		typedef cxx14::chrono::duration<cxx14::intmax_t, cxx14::ratio<1, 3> > third;
-		typedef cxx14::chrono::duration<cxx14::intmax_t, cxx14::ratio<1, 7> > seventh;
-		/* 1/3 单位 → 1/7 单位：count*7/3 */
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seventh>(third(3))
-			     .count() == 7));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<third>(seventh(7))
-			     .count() == 3));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seventh>(third(1))
-			     .count() == 2));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<third>(seventh(1))
-			     .count() == 0));
-	}
-}
-
-/* ------------------------------------------------------------------------- */
-/* 4. 浮点 rep 的转换                                                          */
-/* ------------------------------------------------------------------------- */
+// CONTRACT: chrono:19 —— 浮点 rep：源/目标为浮点时保留小数，转回整型时向零截断
 TEST(ChronoDurationCast, FloatingRep)
 {
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(
-			 cxx14::chrono::duration<double, cxx14::milli>(1500.0))
-		     .count() == 1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(
-			 cxx14::chrono::duration<double, cxx14::milli>(-1500.0))
-		     .count() == -1));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<cxx14::chrono::duration<double> >(
-			 milliseconds(2500)).count() == 2.5));
-	/* 浮点目标 rep 精度保留 */
-	{
-		cxx14::chrono::duration<double> d =
-		    cxx14::chrono::duration_cast<cxx14::chrono::duration<double> >(
-			cxx14::chrono::duration<double, cxx14::micro>(1234567.0));
-		EXPECT_TRUE((d.count() > 1.2345 && d.count() < 1.2346));
-	}
-	/* 浮点→整型 cast 截断（向零） */
-	{
-		typedef cxx14::chrono::duration<double, cxx14::milli> dms;
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(dms(999.9))
-			     .count() == 0));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(dms(-999.9))
-			     .count() == 0));
-		EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(dms(1999.9))
-			     .count() == 1));
-	}
+  expect_cast<milliseconds>(duration<double>(1.5), 1500);
+  expect_cast<seconds>(duration<double>(-1.5), -1);
+  expect_cast<seconds>(duration<double>(0.5), 0);
+
+  const duration<double> from_milli =
+    cxx14::chrono::duration_cast<duration<double> >(milliseconds(1500));
+  EXPECT_EQ(1.5, from_milli.count());
+
+  // 0.5 秒 → 1/3 秒单位：0.5 * 3 = 1.5 → 整型目标截断为 1。
+  typedef duration<int, cxx14::ratio<1, 3> > thirds_duration;
+  const thirds_duration thirds =
+    cxx14::chrono::duration_cast<thirds_duration>(duration<double>(0.5));
+  EXPECT_EQ(1, thirds.count());
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 混合单位算术与除法/取模                                                  */
-/* ------------------------------------------------------------------------- */
-TEST(ChronoDurationCast, MixedArithmetic)
+// CONTRACT: chrono:19 —— 结果类型精确（ToDur），四路分派均被实例化
+TEST(ChronoDurationCast, ResultTypeAndDispatchBranches)
 {
-	/* + 的结果是公共类型（更细单位），不丢精度 */
-	EXPECT_TRUE((seconds(1) + milliseconds(500)).count() == 1500);
-	EXPECT_TRUE((milliseconds(1500)) - seconds(1) == milliseconds(500));
-	EXPECT_TRUE((minutes(2) - seconds(30)).count() == 90);
-	EXPECT_TRUE((hours(1) + minutes(30)).count() == 90);
-	EXPECT_TRUE((milliseconds(1) + nanoseconds(1000)).count() == 1001000);
-	/* duration / duration：公共 rep 的商 */
-	EXPECT_TRUE((seconds(3) / milliseconds(1500)) == 2);
-	EXPECT_TRUE((minutes(2) / seconds(30)) == 4);
-	EXPECT_TRUE((hours(1) / minutes(7)) == 8);
-	/* duration / rep */
-	EXPECT_TRUE((seconds(5) / 2).count() == 2);
-	EXPECT_TRUE((milliseconds(1500) / 4).count() == 375);
-	/* rep * duration / duration * rep */
-	EXPECT_TRUE(((3 * seconds(2)).count() == 6));
-	EXPECT_TRUE(((seconds(2) * 3).count() == 6));
-	EXPECT_TRUE((2.5 * seconds(2)).count() == 5.0);
-	/* duration % duration */
-	EXPECT_TRUE((seconds(7) % seconds(3)).count() == 1);
-	EXPECT_TRUE((milliseconds(1500) % seconds(1)).count() == 500);
-	EXPECT_TRUE((seconds(-7) % seconds(3)).count() == -1);
-	/* duration % rep */
-	EXPECT_TRUE((seconds(7) % 3).count() == 1);
-}
+  // num==1 && den==1：同周期直接改名。
+  const seconds same_period = cxx14::chrono::duration_cast<seconds>(seconds(7));
+  EXPECT_EQ(cxx14::int64_t(7), same_period.count());
+  const milliseconds same_milli =
+    cxx14::chrono::duration_cast<milliseconds>(milliseconds(7));
+  EXPECT_EQ(cxx14::int64_t(7), same_milli.count());
 
-/* ------------------------------------------------------------------------- */
-/* 6. 特殊值在 cast 中的稳定性（max/min 同单位往返）                          */
-/* ------------------------------------------------------------------------- */
-TEST(ChronoDurationCast, SpecialValuesRoundTrip)
-{
-	/* 同单位/同 rep 的 cast 是恒等（num==1,den==1 路径），max/min 不变 */
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(seconds::max()).count()
-		     == seconds::max().count()));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<seconds>(seconds::min()).count()
-		     == seconds::min().count()));
-	/* 粗→细乘 1000：max 溢出是标准未定义行为，不做断言；只测小值 */
-	EXPECT_TRUE((cxx14::chrono::duration_cast<milliseconds>(seconds(3)).count()
-		     == 3000));
-	/* duration_cast 的目标类型可作模板参数（type 面） */
-	EXPECT_TRUE((sizeof(cxx14::chrono::duration_cast<milliseconds>(
-			  seconds(1))) == sizeof(milliseconds)));
+  // num==1 && den!=1：只除。
+  const seconds from_milli = cxx14::chrono::duration_cast<seconds>(
+    milliseconds(2500));
+  EXPECT_EQ(cxx14::int64_t(2), from_milli.count());
+
+  // num!=1 && den==1：只乘。
+  const milliseconds from_seconds = cxx14::chrono::duration_cast<milliseconds>(
+    seconds(2));
+  EXPECT_EQ(cxx14::int64_t(2000), from_seconds.count());
+
+  // num!=1 && den!=1：乘除都做（6/4 = 3/2）。
+  typedef duration<int, cxx14::ratio<4> > four_duration;
+  typedef duration<int, cxx14::ratio<6> > six_duration;
+  const four_duration from_ratio_six =
+    cxx14::chrono::duration_cast<four_duration>(six_duration(2));
+  EXPECT_EQ(3, from_ratio_six.count());
+  const six_duration from_ratio_four =
+    cxx14::chrono::duration_cast<six_duration>(four_duration(3));
+  EXPECT_EQ(2, from_ratio_four.count());
+
+  // 目标 rep 与源 rep 不同：公共 rep 上换算后转回目标 rep。
+  const duration<int> int_seconds = cxx14::chrono::duration_cast<duration<int> >(
+    milliseconds(1500));
+  EXPECT_EQ(1, int_seconds.count());
 }

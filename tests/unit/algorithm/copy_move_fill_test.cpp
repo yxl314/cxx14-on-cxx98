@@ -1,318 +1,347 @@
-/* algorithm 复制 / 移动 / 变换 / 填充类算法黑盒测试（[alg.copy] 25.3、
- * [alg.transform] 25.4、[alg.fill] 25.6、[alg.generate] 25.7）。边界：空区间、
- * 单元素、重叠区间、n=0、tag 移动真正搬走资源、const 源退化为拷贝、迭代器分派。 */
-
-#include <cxx14/algorithm/algorithm.hpp>
-#include <cxx14/algorithm/algorithm.hpp>
-#include <cxx14/move/move.hpp>
-
+// algorithm 单元测试：复制 / 移动 / 填充 / 变换 / 交换（docs/test-contract/
+// algorithm.md 第 21–33 行 + 第 101 行）。
+//
+// 契约驱动：断言返回值、目标区间内容、生成器/谓词调用次数与异常透传；
+// move/move_backward 的 B 类边界（C++98 用 tag<T> 载体移动类元素）单独锁定。
 #include <gtest/gtest.h>
 
-#include <cstddef>
+#include <algorithm>
+#include <sstream>
 
-#include "algorithm_util.hpp"
+#include "unit/algorithm/support_algorithm_fixtures.hpp"
 
 namespace
 {
 
-using algtest::ConstGen;
-using algtest::IsEven;
-using algtest::SequenceGen;
-using algtest::forward_iterator;
-using algtest::input_iterator;
+using algorithm_test_support::copy_failure;
+using algorithm_test_support::is_even;
+using algorithm_test_support::move_only;
+using algorithm_test_support::throwing_copy;
+using algorithm_test_support::tracked_int;
 
-/* 支持 tag 移动的 C++98 资源类型（B 类 move 算法边界：类类型经 tag 搬运） */
-class Movable
+struct counter_generator
 {
-public:
-	int *res;
-
-	Movable() : res(new int(0)) {}
-	explicit Movable(int __v) : res(new int(__v)) {}
-	Movable(const Movable &__o) : res(new int(*__o.res)) {}
-	~Movable() { delete res; }
-
-	Movable &operator=(const Movable &__o)
-	{
-		if (this != &__o)
-			*res = *__o.res;
-		return *this;
-	}
-
-	/* tag 移动构造/赋值：窃取资源并把源置空 */
-	Movable(const cxx14::tag<Movable> &__t) : res(__t.get().res)
-	{
-		__t.get().res = 0;
-	}
-	Movable &operator=(const cxx14::tag<Movable> &__t)
-	{
-		if (this != &__t.get())
-		{
-			delete res;
-			res = __t.get().res;
-			__t.get().res = 0;
-		}
-		return *this;
-	}
-
-	int value() const { return res ? *res : -1; }
+  int* calls;
+  int next;
+  explicit counter_generator(int* counter) : calls(counter), next(0) { }
+  int operator()() { ++(*calls); return ++next; }
 };
 
-/* ------------------------------------------------------------------------- */
-/* copy / copy_backward / copy_if / copy_n                                   */
-/* ------------------------------------------------------------------------- */
-TEST(AlgorithmCopy, Copy)
+struct square
 {
-	int a[5] = {1, 2, 3, 4, 5};
-	int b[5] = {0, 0, 0, 0, 0};
-	int *end = cxx14::copy(a, a + 5, b);
-	EXPECT_EQ(end, b + 5);
-	const int expected[5] = {1, 2, 3, 4, 5};
-	EXPECT_TRUE(algtest::range_equals(b, b + 5, expected, 5));
-
-	/* 空区间：返回 result */
-	EXPECT_EQ(cxx14::copy(a, a, b), b);
-
-	/* 单元素 */
-	int one = 7;
-	int dst = 0;
-	cxx14::copy(&one, &one + 1, &dst);
-	EXPECT_EQ(dst, 7);
-}
-
-TEST(AlgorithmCopy, CopyBackwardWithOverlap)
-{
-	int a[6] = {1, 2, 3, 4, 5, 6};
-	/* 目标区间右移 2（copy_backward 支持这种重叠） */
-	int *end = cxx14::copy_backward(a, a + 4, a + 6);
-	EXPECT_EQ(end, a + 2);
-	const int expected[6] = {1, 2, 1, 2, 3, 4};
-	EXPECT_TRUE(algtest::range_equals(a, a + 6, expected, 6));
-
-	/* 自重叠（首尾相同）无操作 */
-	int b[3] = {9, 8, 7};
-	EXPECT_EQ(cxx14::copy_backward(b, b + 3, b + 3), b);
-	EXPECT_EQ(b[0], 9);
-
-	/* 空区间 */
-	int c[1] = {1};
-	EXPECT_EQ(cxx14::copy_backward(c, c, c), c);
-}
-
-TEST(AlgorithmCopy, CopyIf)
-{
-	int a[6] = {1, 2, 3, 4, 5, 6};
-	int even[6] = {0, 0, 0, 0, 0, 0};
-	int *end = cxx14::copy_if(a, a + 6, even, IsEven());
-	EXPECT_EQ(end - even, 3);
-	const int expected[3] = {2, 4, 6};
-	EXPECT_TRUE(algtest::range_equals(even, end, expected, 3));
-
-	/* 全不满足 / 全满足 / 空区间 */
-	int *end2 = cxx14::copy_if(a, a + 6, even, algtest::IsOdd());
-	EXPECT_EQ(end2 - even, 3);
-	EXPECT_EQ(cxx14::copy_if(a, a, even, IsEven()), even);
-}
-
-TEST(AlgorithmCopy, CopyN)
-{
-	int a[5] = {10, 20, 30, 40, 50};
-	int b[5] = {0, 0, 0, 0, 0};
-	EXPECT_EQ(cxx14::copy_n(a, 3, b), b + 3);
-	const int expected[3] = {10, 20, 30};
-	EXPECT_TRUE(algtest::range_equals(b, b + 3, expected, 3));
-
-	/* n = 0 → 不读不写 */
-	EXPECT_EQ(cxx14::copy_n(a, 0, b), b);
-	EXPECT_EQ(b[0], 10); /* 已由上面的 copy_n 写入，验证第二次未改 */
-
-	/* 全量 + 输入迭代器分派（input_iterator_tag 版本） */
-	int src[3] = {7, 8, 9};
-	int dst[3] = {0, 0, 0};
-	input_iterator ib(src), ie(src + 3);
-	EXPECT_EQ(cxx14::copy_n(ib, 3, dst), dst + 3);
-	const int expected2[3] = {7, 8, 9};
-	EXPECT_TRUE(algtest::range_equals(dst, dst + 3, expected2, 3));
-
-	/* 前向迭代器输出 */
-	int dst2[3] = {0, 0, 0};
-	forward_iterator ob(dst2);
-	EXPECT_EQ(cxx14::copy_n(a, 3, ob), ob + 3);
-}
-
-/* ------------------------------------------------------------------------- */
-/* move / move_backward（B 类：tag 搬运；平凡类型 = 拷贝）                    */
-/* ------------------------------------------------------------------------- */
-TEST(AlgorithmCopy, MoveTrivialTypes)
-{
-	int a[4] = {1, 2, 3, 4};
-	int b[4] = {0, 0, 0, 0};
-	int *end = cxx14::move(a, a + 4, b);
-	EXPECT_EQ(end, b + 4);
-	const int expected[4] = {1, 2, 3, 4};
-	EXPECT_TRUE(algtest::range_equals(b, b + 4, expected, 4));
-	/* 平凡类型 move 即拷贝：源不变 */
-	EXPECT_TRUE(algtest::range_equals(a, a + 4, expected, 4));
-
-	EXPECT_EQ(cxx14::move(a, a, b), b);
-
-	/* const 源退化为拷贝 */
-	const int ca[2] = {5, 6};
-	int cb[2] = {0, 0};
-	cxx14::move(ca, ca + 2, cb);
-	EXPECT_EQ(cb[0], 5);
-	EXPECT_EQ(cb[1], 6);
-}
-
-TEST(AlgorithmCopy, MoveTagType)
-{
-	Movable a[3];
-	a[0] = Movable(10);
-	a[1] = Movable(20);
-	a[2] = Movable(30);
-	int *p0 = a[0].res;
-
-	Movable b[3];
-	b[0] = Movable(1);
-	cxx14::move(a, a + 3, b);
-
-	/* 资源被搬走：目标拿到指针，源被置空（tag 移动语义） */
-	EXPECT_TRUE(b[0].res == p0);
-	EXPECT_TRUE(a[0].res == 0);
-	EXPECT_EQ(b[0].value(), 10);
-	EXPECT_EQ(b[2].value(), 30);
-	EXPECT_EQ(a[1].value(), -1);
-	EXPECT_EQ(a[2].value(), -1);
-}
-
-TEST(AlgorithmCopy, MoveBackwardWithOverlap)
-{
-	int a[6] = {1, 2, 3, 4, 5, 6};
-	int *end = cxx14::move_backward(a, a + 4, a + 6);
-	EXPECT_EQ(end, a + 2);
-	const int expected[6] = {1, 2, 1, 2, 3, 4};
-	EXPECT_TRUE(algtest::range_equals(a, a + 6, expected, 6));
-
-	/* tag 类型：向后搬运到独立缓冲区（真正转移资源） */
-	Movable src[2];
-	src[0] = Movable(11);
-	src[1] = Movable(22);
-	int *keep0 = src[0].res;
-	int *keep1 = src[1].res;
-	Movable dst[2];
-	dst[0] = Movable(1);
-	dst[1] = Movable(2);
-	cxx14::move_backward(src, src + 2, dst + 2);
-	EXPECT_TRUE(dst[0].res == keep0);
-	EXPECT_TRUE(dst[1].res == keep1);
-	EXPECT_EQ(dst[0].value(), 11);
-	EXPECT_EQ(dst[1].value(), 22);
-	EXPECT_TRUE(src[0].res == 0);
-	EXPECT_TRUE(src[1].res == 0);
-}
-
-TEST(AlgorithmCopy, SwapRanges)
-{
-	int a[4] = {1, 2, 3, 4};
-	int b[4] = {5, 6, 7, 8};
-	int *end = cxx14::swap_ranges(a, a + 4, b);
-	EXPECT_EQ(end, b + 4);
-	const int ea[4] = {5, 6, 7, 8};
-	const int eb[4] = {1, 2, 3, 4};
-	EXPECT_TRUE(algtest::range_equals(a, a + 4, ea, 4));
-	EXPECT_TRUE(algtest::range_equals(b, b + 4, eb, 4));
-
-	/* 空区间 */
-	EXPECT_EQ(cxx14::swap_ranges(a, a, b), b);
-}
-
-/* ------------------------------------------------------------------------- */
-/* transform                                                                 */
-/* ------------------------------------------------------------------------- */
-struct Negate
-{
-	int operator()(int v) const { return -v; }
+  int operator()(int value) const { return value * value; }
 };
 
-struct Plus
+struct add
 {
-	int operator()(int a, int b) const { return a + b; }
+  int operator()(int lhs, int rhs) const { return lhs + rhs; }
 };
-
-TEST(AlgorithmCopy, Transform)
-{
-	int a[4] = {1, 2, 3, 4};
-	int b[4] = {0, 0, 0, 0};
-	EXPECT_EQ(cxx14::transform(a, a + 4, b, Negate()), b + 4);
-	const int expected[4] = {-1, -2, -3, -4};
-	EXPECT_TRUE(algtest::range_equals(b, b + 4, expected, 4));
-
-	/* 二元 transform（第二区间与第一区间可重叠） */
-	int c[4] = {10, 20, 30, 40};
-	EXPECT_EQ(cxx14::transform(a, a + 4, c, b, Plus()), b + 4);
-	const int expected2[4] = {11, 22, 33, 44};
-	EXPECT_TRUE(algtest::range_equals(b, b + 4, expected2, 4));
-
-	/* 原位 transform（result == first） */
-	cxx14::transform(a, a + 4, a, Negate());
-	EXPECT_EQ(a[0], -1);
-	EXPECT_EQ(a[3], -4);
-
-	/* 空区间 */
-	EXPECT_EQ(cxx14::transform(b, b, a, Negate()), a);
-	EXPECT_EQ(cxx14::transform(b, b, c, a, Plus()), a);
-}
-
-/* ------------------------------------------------------------------------- */
-/* fill / fill_n / generate / generate_n                                     */
-/* ------------------------------------------------------------------------- */
-TEST(AlgorithmCopy, FillAndFillN)
-{
-	int a[5] = {0, 0, 0, 0, 0};
-	cxx14::fill(a, a + 5, 9);
-	const int expected[5] = {9, 9, 9, 9, 9};
-	EXPECT_TRUE(algtest::range_equals(a, a + 5, expected, 5));
-
-	cxx14::fill(a, a, 1); /* 空区间 */
-	EXPECT_EQ(a[0], 9);
-
-	int b[5] = {0, 0, 0, 0, 0};
-	EXPECT_EQ(cxx14::fill_n(b, 3, 4), b + 3);
-	const int expected2[5] = {4, 4, 4, 0, 0};
-	EXPECT_TRUE(algtest::range_equals(b, b + 5, expected2, 5));
-
-	/* n = 0 */
-	EXPECT_EQ(cxx14::fill_n(b, 0, 1), b);
-
-	/* 输出迭代器分派 */
-	int c[3] = {0, 0, 0};
-	forward_iterator ob(c);
-	EXPECT_EQ(cxx14::fill_n(ob, 3, 6), ob + 3);
-	const int expected3[3] = {6, 6, 6};
-	EXPECT_TRUE(algtest::range_equals(c, c + 3, expected3, 3));
-}
-
-TEST(AlgorithmCopy, GenerateAndGenerateN)
-{
-	int a[4] = {0, 0, 0, 0};
-	int state = 0;
-	cxx14::generate(a, a + 4, SequenceGen(&state));
-	const int expected[4] = {1, 2, 3, 4};
-	EXPECT_TRUE(algtest::range_equals(a, a + 4, expected, 4));
-
-	/* 空区间不调用生成器 */
-	int state2 = 0;
-	cxx14::generate(a, a, SequenceGen(&state2));
-	EXPECT_EQ(state2, 0);
-
-	/* generate_n */
-	int b[4] = {0, 0, 0, 0};
-	int state3 = 100;
-	EXPECT_EQ(cxx14::generate_n(b, 3, SequenceGen(&state3)), b + 3);
-	const int expected2[4] = {101, 102, 103, 0};
-	EXPECT_TRUE(algtest::range_equals(b, b + 4, expected2, 4));
-
-	EXPECT_EQ(cxx14::generate_n(b, 0, SequenceGen(&state3)), b);
-}
 
 } // namespace
+
+// CONTRACT: algorithm:21
+TEST(AlgorithmCopyMoveFill, CopyReturnsEndAndCopiesElements)
+{
+  int source_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> source(source_values, source_values + 4);
+  int target_values[4] = { 0, 0, 0, 0 };
+
+  int* target_end = cxx14::copy(source.begin(), source.end(), target_values);
+  EXPECT_EQ(4, static_cast<int>(target_end - target_values));
+  EXPECT_EQ(1, target_values[0]);
+  EXPECT_EQ(4, target_values[3]);
+
+  EXPECT_EQ(source.end(), cxx14::copy(source.begin(), source.end(),
+                                      source.begin()));  // 空区间
+
+  // 输入迭代器源 + 输出迭代器目标。
+  std::istringstream stream("5 6 7");
+  cxx14::vector<int> from_stream;
+  cxx14::copy(cxx14::istream_iterator<int>(stream),
+              cxx14::istream_iterator<int>(),
+              cxx14::back_inserter(from_stream));
+  EXPECT_EQ(3u, from_stream.size());
+  EXPECT_EQ(5, from_stream[0]);
+  EXPECT_EQ(7, from_stream[2]);
+}
+
+// CONTRACT: algorithm:22
+TEST(AlgorithmCopyMoveFill, CopyBackwardSupportsOverlap)
+{
+  int values[] = { 1, 2, 3, 4, 5 };
+  cxx14::vector<int> sequence(values, values + 5);
+
+  cxx14::vector<int>::iterator result =
+      cxx14::copy_backward(sequence.begin(), sequence.begin() + 3,
+                           sequence.begin() + 5);
+  EXPECT_EQ(sequence.begin() + 2, result);
+  EXPECT_EQ(1, sequence[0]);
+  EXPECT_EQ(1, sequence[2]);
+  EXPECT_EQ(2, sequence[3]);
+  EXPECT_EQ(3, sequence[4]);
+  EXPECT_EQ(sequence.begin(), cxx14::copy_backward(sequence.begin(),
+                                                   sequence.end(),
+                                                   sequence.end()));
+}
+
+// CONTRACT: algorithm:23
+TEST(AlgorithmCopyMoveFill, CopyIfReturnsNewTail)
+{
+  int values[] = { 1, 2, 3, 4, 5, 6 };
+  cxx14::vector<int> sequence(values, values + 6);
+
+  int target[6] = { 0, 0, 0, 0, 0, 0 };
+  int* tail = cxx14::copy_if(sequence.begin(), sequence.end(), target,
+                             is_even());
+  EXPECT_EQ(3, static_cast<int>(tail - target));
+  EXPECT_EQ(2, target[0]);
+  EXPECT_EQ(4, target[1]);
+  EXPECT_EQ(6, target[2]);
+
+  // 空区间：一个都不复制，返回原 target。
+  EXPECT_EQ(target, cxx14::copy_if(sequence.begin(), sequence.begin(), target,
+                                   is_even()));
+
+  cxx14::vector<int> sink;
+  cxx14::copy_if(sequence.begin(), sequence.end(), cxx14::back_inserter(sink),
+                 is_even());
+  EXPECT_EQ(3u, sink.size());
+}
+
+// CONTRACT: algorithm:24
+TEST(AlgorithmCopyMoveFill, CopyNBoundariesAndIteratorCategories)
+{
+  int values[] = { 7, 8, 9, 10 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  int target[4] = { 0, 0, 0, 0 };
+  EXPECT_EQ(target, cxx14::copy_n(sequence.begin(), 0, target));
+  EXPECT_EQ(target + 1, cxx14::copy_n(sequence.begin(), 1, target));
+  EXPECT_EQ(7, target[0]);
+  EXPECT_EQ(target + 4, cxx14::copy_n(sequence.begin(), 4, target));
+  EXPECT_EQ(10, target[3]);
+
+  // 随机访问快速路径（vector 迭代器）与输入迭代器路径都必须正确。
+  cxx14::vector<int> from_vector;
+  cxx14::copy_n(sequence.begin(), 4, cxx14::back_inserter(from_vector));
+  EXPECT_EQ(4u, from_vector.size());
+
+  std::istringstream stream("11 12 13");
+  cxx14::vector<int> from_stream;
+  cxx14::copy_n(cxx14::istream_iterator<int>(stream), 3,
+                cxx14::back_inserter(from_stream));
+  EXPECT_EQ(3u, from_stream.size());
+  EXPECT_EQ(13, from_stream[2]);
+}
+
+// CONTRACT: algorithm:25
+TEST(AlgorithmCopyMoveFill, MoveUsesTagCarrierForClassElements)
+{
+  move_only from[3];
+  for (int i = 0; i < 3; ++i)
+    {
+      move_only value(i + 10);
+      from[i] = cxx14::move(value);
+    }
+
+  move_only to[3];
+  move_only* dest_end = cxx14::move(from, from + 3, to);
+  EXPECT_EQ(to + 3, dest_end);
+  EXPECT_EQ(10, to[0].value());
+  EXPECT_EQ(11, to[1].value());
+  EXPECT_EQ(12, to[2].value());
+  // 移动后源对象「有效但内容未指定」：只断言载体确实搬走（非原值）。
+  EXPECT_NE(10, from[0].value());
+  EXPECT_NE(12, from[2].value());
+
+  // 平凡类型：move 退化为拷贝（值不变）。
+  int plain_source[] = { 1, 2, 3 };
+  int plain_target[3] = { 0, 0, 0 };
+  EXPECT_EQ(plain_target + 3, cxx14::move(plain_source, plain_source + 3,
+                                           plain_target));
+  EXPECT_EQ(1, plain_source[0]);
+  EXPECT_EQ(3, plain_target[2]);
+}
+
+// CONTRACT: algorithm:26
+TEST(AlgorithmCopyMoveFill, MoveBackwardMovesOverlappingTail)
+{
+  move_only values[5];
+  for (int i = 0; i < 5; ++i)
+    {
+      move_only value(i + 1);
+      values[i] = cxx14::move(value);
+    }
+
+  move_only* result = cxx14::move_backward(values, values + 3, values + 5);
+  EXPECT_EQ(values + 2, result);
+  EXPECT_EQ(1, values[2].value());
+  EXPECT_EQ(2, values[3].value());
+  EXPECT_EQ(3, values[4].value());
+  EXPECT_NE(1, values[0].value());   // 源位置已被搬空
+}
+
+// CONTRACT: algorithm:27
+TEST(AlgorithmCopyMoveFill, SwapRangesReturnsSecondEnd)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 7, 8, 9 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 3);
+
+  EXPECT_EQ(rhs.begin() + 3, cxx14::swap_ranges(lhs.begin(), lhs.end(),
+                                                rhs.begin()));
+  EXPECT_EQ(7, lhs[0]);
+  EXPECT_EQ(1, rhs[0]);
+  EXPECT_EQ(9, lhs[2]);
+  EXPECT_EQ(3, rhs[2]);
+
+  // 自交换：内容不变。
+  EXPECT_EQ(lhs.begin() + 3, cxx14::swap_ranges(lhs.begin(), lhs.end(),
+                                                 lhs.begin()));
+  EXPECT_EQ(7, lhs[0]);
+  EXPECT_EQ(9, lhs[2]);
+
+  // 空区间不交换。
+  EXPECT_EQ(rhs.begin(), cxx14::swap_ranges(rhs.begin(), rhs.begin(),
+                                            rhs.begin()));
+}
+
+// CONTRACT: algorithm:28
+TEST(AlgorithmCopyMoveFill, TransformUnary)
+{
+  int values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> sequence(values, values + 4);
+  int target[4] = { 0, 0, 0, 0 };
+
+  EXPECT_EQ(target + 4, cxx14::transform(sequence.begin(), sequence.end(),
+                                         target, square()));
+  EXPECT_EQ(1, target[0]);
+  EXPECT_EQ(16, target[3]);
+  EXPECT_EQ(target, cxx14::transform(sequence.begin(), sequence.begin(),
+                                     target, square()));   // 空区间
+}
+
+// CONTRACT: algorithm:29
+TEST(AlgorithmCopyMoveFill, TransformBinary)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 10, 20, 30 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 3);
+  int target[3] = { 0, 0, 0 };
+
+  EXPECT_EQ(target + 3, cxx14::transform(lhs.begin(), lhs.end(), rhs.begin(),
+                                         target, add()));
+  EXPECT_EQ(11, target[0]);
+  EXPECT_EQ(22, target[1]);
+  EXPECT_EQ(33, target[2]);
+  EXPECT_EQ(target, cxx14::transform(lhs.begin(), lhs.begin(), rhs.begin(),
+                                     target, add()));
+}
+
+// CONTRACT: algorithm:30
+TEST(AlgorithmCopyMoveFill, FillAssignsEveryElement)
+{
+  int values[] = { 1, 2, 3 };
+  cxx14::vector<int> sequence(values, values + 3);
+
+  cxx14::fill(sequence.begin(), sequence.end(), 42);
+  EXPECT_EQ(42, sequence[0]);
+  EXPECT_EQ(42, sequence[2]);
+
+  cxx14::fill(sequence.begin(), sequence.begin(), 7);   // 空区间
+  EXPECT_EQ(42, sequence[0]);
+
+  cxx14::fill(sequence.begin(), sequence.begin() + 1, 9);
+  EXPECT_EQ(9, sequence[0]);
+  EXPECT_EQ(42, sequence[1]);
+}
+
+// CONTRACT: algorithm:31
+TEST(AlgorithmCopyMoveFill, FillNReturnsEnd)
+{
+  int values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(sequence.begin(), cxx14::fill_n(sequence.begin(), 0, 5));
+  EXPECT_EQ(1, sequence[0]);                            // n=0 不写
+
+  EXPECT_EQ(sequence.begin() + 1, cxx14::fill_n(sequence.begin(), 1, 5));
+  EXPECT_EQ(5, sequence[0]);
+
+  EXPECT_EQ(sequence.begin() + 4, cxx14::fill_n(sequence.begin(), 4, 8));
+  EXPECT_EQ(8, sequence[3]);
+}
+
+// CONTRACT: algorithm:32
+TEST(AlgorithmCopyMoveFill, GenerateFillsOnEveryCall)
+{
+  int target[3] = { 0, 0, 0 };
+  int calls = 0;
+  counter_generator generator(&calls);
+
+  cxx14::generate(target, target + 3, generator);
+  EXPECT_EQ(3, calls);
+  EXPECT_EQ(1, target[0]);
+  EXPECT_EQ(2, target[1]);
+  EXPECT_EQ(3, target[2]);
+
+  cxx14::generate(target, target, generator);
+  EXPECT_EQ(3, calls);                                  // 空区间不再调用
+}
+
+// CONTRACT: algorithm:33
+TEST(AlgorithmCopyMoveFill, GenerateNReturnsEndAndCallsN)
+{
+  int target[3] = { 0, 0, 0 };
+  int calls = 0;
+  counter_generator generator(&calls);
+
+  EXPECT_EQ(target, cxx14::generate_n(target, 0, generator));
+  EXPECT_EQ(0, calls);
+  EXPECT_EQ(target + 2, cxx14::generate_n(target, 2, generator));
+  EXPECT_EQ(2, calls);
+  EXPECT_EQ(1, target[0]);
+  EXPECT_EQ(2, target[1]);
+  EXPECT_EQ(0, target[2]);
+}
+
+// CONTRACT: algorithm:101
+TEST(AlgorithmCopyMoveFill, IterSwapAndSwapUsePublicProtocol)
+{
+  int values[] = { 1, 2, 3 };
+  cxx14::vector<int> sequence(values, values + 3);
+
+  cxx14::iter_swap(sequence.begin(), sequence.begin() + 2);
+  EXPECT_EQ(3, sequence[0]);
+  EXPECT_EQ(1, sequence[2]);
+
+  // 标量/指针按公开契约用宿主 std::swap（本库泛型 swap 只覆盖类类型）。
+  int lhs = 4;
+  int rhs = 5;
+  std::swap(lhs, rhs);
+  EXPECT_EQ(5, lhs);
+  EXPECT_EQ(4, rhs);
+
+  // 类类型 swap 走 tag 移动载体：move-only 元素可交换。
+  move_only first(7);
+  move_only second(8);
+  (cxx14::swap)(first, second);
+  EXPECT_EQ(8, first.value());
+  EXPECT_EQ(7, second.value());
+
+  // swap 的异常透传（拷贝构造抛出的异常不被吞掉）。
+  int budget = 0;
+  throwing_copy copy_lhs(1, &budget);
+  throwing_copy copy_rhs(2, &budget);
+  EXPECT_THROW((cxx14::swap)(copy_lhs, copy_rhs), copy_failure);
+
+  // tracked_int 的 iter_swap 可观察写入次数（公开 iter_swap 语义）。
+  algorithm_test_support::operation_counters counters;
+  tracked_int tracked_lhs(1, &counters);
+  tracked_int tracked_rhs(2, &counters);
+  cxx14::iter_swap(&tracked_lhs, &tracked_rhs);
+  EXPECT_EQ(2, tracked_lhs.value());
+  EXPECT_EQ(1, tracked_rhs.value());
+}

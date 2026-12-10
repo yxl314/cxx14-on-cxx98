@@ -16,10 +16,13 @@
   "version_macro_prefix": "CXX14_VERSION_",
   "test": {
     "unit_dir": "tests/unit",
+    "integration_dir": "tests/integration",
     "negative_dir": "tests/negative",
+    "purity_capability_guards": ["CXX14_CHRONO_HAS_STEADY_CLOCK"],
     "target_prefix": "cxx14_test_",
     "repro_prefix": "cxx14_repro_",
-    "infra_gate_tests": ["negative_tests", "test_purity_guard"],
+    "infra_gate_tests": ["negative_tests", "test_purity_guard",
+                        "tools_audit_guard"],
     "infra_cache_option": "CXX14_ENABLE_INFRA_TESTS"
   }
 }

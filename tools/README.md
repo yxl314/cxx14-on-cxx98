@@ -9,39 +9,49 @@
 tools/
 ├── gate/                 共享框架层（通用，零项目专有名词）
 │   ├── layout.py         仓库布局定位（新布局 include/<pkg>、旧布局 src/include/<pkg>）
-│   ├── source.py         源码文本处理（strip 注释/字符串、include 正则、文件遍历）
+│   ├── source.py         源码文本处理（strip 注释/字符串、include 正则、文件遍历/写文件）
 │   ├── configio.py       规则 JSON 定位/读取/字段校验
 │   ├── results.py        结果登记：Results（PASS/FAIL 行 + A/B/C 分类小结）、Checker
 │   ├── markdown.py       markdown 表格解析（契约/文档类门禁共用）
 │   ├── proc.py           子进程执行、可执行文件查找、cmake 版本/configure 兼容
 │   ├── cli.py            Guard 型工具（fake_green/install_export）共享 main 骨架
 │   ├── profile.py        项目档案装载（项目事实的唯一入口）
+│   ├── selftest.py       --selftest 公共断言收集器（SelfChecks：PASS/FAIL + 退出码）
 │   └── profiles/
 │       └── cxx14.json    本项目档案（模块清单/目录/测试命名前缀等）
-├── config/               规则数据（api_rules / layer_rules / msvc_header_evidence）
+├── config/               规则数据（api_rules / layer_rules / msvc_header_evidence /
+│                         tools_audit 可审计例外）
 └── *.py                  各门禁入口脚本（CLI 与退出码是对 CTest 的稳定契约）
 ```
 
-## 工具一览
+## 工具一览（新测试架构：tests/unit + tests/integration + tests/negative）
 
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
+| `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行） | `--repo . --gate [--profile gate|report] [--selftest]` |
+| `test_purity.py` | 测试纯净度（新规范机器化）：R1 只许伞头/模块聚合头、R2 无平台/编译器/标准分支（唯一例外：`#if defined(<能力宏>) && <能力宏>` 精确形态，宏名由 profile `test.purity_capability_guards` 声明）、R3 无系统/平台头、R4 无相对/绝对 include、R5 gtest 纪律（无 main/跳过/恒真断言）、R6 非空测试、R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关、R8 不引用已删资产 | `--repo . --gate [--module m] [--selftest]` |
+| `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 标记载体均 FAIL） | `--repo . [--module m] [--json] [--selftest]` |
+| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；不再做 oracle 真编译） | `--repo . --build-dir <dir> --cxx <c++> --gate [--no-compile] [--selftest]` |
 | `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫 | `--repo . [--strict-c] [--selftest]` |
 | `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格 | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
-| `test_purity.py` | 测试纯净度：黑盒/反恒真断言/无自带 main/无运行时跳过/无相对 include | `--repo . --gate [--selftest]` |
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
 | `platform_guard.py` | 平台层 owner/宏/后端矩阵 | `--repo . --gate` |
 | `api_guard.py` | 底层 API 调用层（clang-query AST 规则） | `--repo .` |
 | `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头） | `--repo .` / `--selftest` |
 | `check_test_includes.py` | 测试只允许包含伞头/模块聚合头 | `--repo .` |
-| `conformance_guard.py` | 契约行 ↔ 编译期探针/负向用例配对 | `--repo . --gate` |
-| `check_contract_refs.py` | 契约表占位符/引用/计数一致性 | `--repo .` |
 | `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov>` |
-| `fake_green_guard.py` | 反假绿：ctest 登记数 ↔ 测试源对账 + oracle 真编译 | `--repo . --gate` |
 | `install_export_guard.py` | install/export 包端到端（下游 find_package 真编译） | `--repo . --gate` |
 | `gate_skip.py` | 显式 SKIP 占位（固定退出 77 = CTest SKIP） | `--reason ... --gate <id>` |
 
-退出码约定：`0` 通过 / `1` 违规 / `2` 用法或环境错误 / `77` 显式跳过。
+> `api_guard.py`（以及 clang-query 依赖的 AST 规则）**默认不注册**到 CTest：
+> 需要本机安装 `clang-query` 才能运行，属可选手工审计工具。
+>
+> 旧的 `conformance_guard.py` 已删除：它依赖的 `tests/api_probe/conformance.hpp`、
+> `// CONFORMANCE-ROW` 探针体系随测试重写一并移除；契约覆盖对账由
+> `check_contract_refs.py` 的 `// CONTRACT:` 标记取代。
+
+退出码约定：`0` 通过 / `1` 违规 / `2` 用法或环境错误 / `77` 显式跳过
+（CTest SKIP；`gate_skip.py` 或缺少外部审计工具时使用）。
 
 ## 设计约定（新增/修改工具时遵守）
 
@@ -51,10 +61,17 @@ tools/
    `--profile` 可切换）。
 2. **单一实现口径**：去注释/字符串（`strip_code`）、PASS/FAIL 与 A/B/C 小结
    （`results.Results`）、markdown 表格（`markdown.split_cells`/`iter_tables`）、
-   子进程（`proc.run`）只允许包内一份实现，禁止脚本内复制。
+   子进程（`proc.run`）、selftest 断言收集（`selftest.SelfChecks`）只允许包内
+   一份实现，禁止脚本内复制。
 3. **仓库定位**统一走 `gate.layout.resolve_repo`（同时支持新旧布局）。
 4. 每个工具保留 `--selftest`（合成树自证正/反例），入口脚本的 CLI 参数与
    退出码是对外契约，不得随意变更。
+5. **工具自身也受审**：新增/修改入口脚本后跑
+   `python3 tools/tools_audit.py --repo . --gate`；CPD 优先用外部 `jscpd`
+   （缺失时 `pmd cpd`，都缺失显式 SKIP 不算 PASS），PMD-lite 阈值
+   （函数 >80 行 / 复杂度 >12 / 嵌套 >4 / 行长 >100）对修订文件硬性生效；
+   存量超标工具只能在 `tools/config/tools_audit.json` 按「文件+规则」登记
+   可审计例外并写理由。
 
 ## 其他项目复用
 

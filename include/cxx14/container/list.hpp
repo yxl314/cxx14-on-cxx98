@@ -1642,7 +1642,12 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       void
       _M_move_assign(list& __x, cxx14::true_type)
       {
+	/* 先清空目标再接管源节点：_M_clear() 只销毁节点、不重置 sentinel，
+	 * 必须紧接着 _M_init()；否则源为空时 _M_steal_nodes 是 no-op，目标
+	 * sentinel 悬空，随后 size()/析构会解引用已释放内存（回归用例：
+	 * tests/unit/container/seq_list_move_assign_test.cpp）。 */
 	this->_M_clear();
+	this->_M_init();
 	_M_steal_nodes(__x);
       }
 

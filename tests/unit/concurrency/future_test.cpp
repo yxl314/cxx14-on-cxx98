@@ -1,33 +1,54 @@
-/* future / promise 契约测试（值/引用/void 三形态 + 错误路径 + 异常传播 +
- * 等待族 wait/wait_for/wait_until + tag 载体移动/交换）。
- * 标准依据：[futures.unique_future] 30.6.6、[futures.promise] 30.6.6.4、
- *           [futures.state] 30.6.4、[futures.errors] 30.6.5、
- *           [futures.shared_future] 30.6.7（share 来源）。 */
-#include <cxx14/concurrency/concurrency.hpp>
+// future 单元测试（值 / T& / void 三形态）：状态有效性、get 后失效、等待族
+// （wait / wait_for / wait_until）、异常传播、share、tag 移动/交换、C++98 拷贝转移
+// 边界，以及 future_status / launch 的公开值语义。
+//
+// 契约行：docs/test-contract/concurrency.md #15 / #21 / #22 / #26。
+// 等待类断言只依赖契约承诺的可观察量（无超时立即返回/就绪即 ready），不用 sleep 计时。
 
 #include <gtest/gtest.h>
 
+#include <cxx14/concurrency/concurrency.hpp>
+#include <cxx14/error/error.hpp>
+
 #include <stdexcept>
+
+#include "unit/concurrency/support_concurrency.hpp"
 
 namespace
 {
 
-bool code_is(const cxx14::future_error &e, cxx14::future_errc errc)
+bool code_is(const cxx14::future_error &__e, cxx14::future_errc __errc)
 {
-  return e.code() == cxx14::make_error_code(errc);
+  return __e.code() == cxx14::make_error_code(__errc);
 }
 
+// 拷贝时抛异常的结果类型：set_value 拷贝失败保持状态未就绪。
 struct ThrowOnCopy
 {
   int v;
   ThrowOnCopy() : v(0) { }
-  explicit ThrowOnCopy(int x) : v(x) { }
+  explicit ThrowOnCopy(int __x) : v(__x) { }
   ThrowOnCopy(const ThrowOnCopy &) { throw 99; }
+};
+
+// 在另一个线程中把 promise 置为就绪（由调用方闩锁放行）。
+struct SetIntLater
+{
+  cxx14::promise<int> *p;
+  int value;
+  cxx14_test::Latch *go;
+  void operator()() const
+  {
+    go->wait();
+    p->set_value(value);
+  }
 };
 
 } // namespace
 
-TEST(PromiseFuture, ValueRoundTrip)
+// CONTRACT: concurrency:15
+// 值形态：get 得到 set_value 的值，get 后 future 失效。
+TEST(Future, ValueRoundTripAndInvalidAfterGet)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
@@ -35,24 +56,35 @@ TEST(PromiseFuture, ValueRoundTrip)
   p.set_value(42);
   f.wait();
   EXPECT_EQ(42, f.get());
-  EXPECT_FALSE(f.valid()); /* future::get 之后状态被释放 */
+  EXPECT_FALSE(f.valid());
 }
 
-TEST(PromiseFuture, SetValueAfterGetFutureAndWaitFor)
+// CONTRACT: concurrency:15
+// 默认构造的 future：无效；get/wait/wait_for/wait_until 抛 future_error(no_state)。
+TEST(Future, DefaultConstructedOperationsThrowNoState)
 {
-  cxx14::promise<int> p;
-  cxx14::future<int> f = p.get_future();
-  EXPECT_EQ(cxx14::future_status::timeout,
-            f.wait_for(cxx14::chrono::milliseconds(1)));
-  EXPECT_EQ(cxx14::future_status::timeout,
-            f.wait_until(cxx14::chrono::steady_clock::now()));
-  p.set_value(7);
-  EXPECT_EQ(cxx14::future_status::ready,
-            f.wait_for(cxx14::chrono::milliseconds(1)));
-  EXPECT_EQ(7, f.get());
+  cxx14::future<int> f;
+  EXPECT_FALSE(f.valid());
+  EXPECT_THROW(f.wait(), cxx14::future_error);
+  EXPECT_THROW(f.get(), cxx14::future_error);
+  EXPECT_THROW(f.wait_for(cxx14::chrono::milliseconds(1)),
+               cxx14::future_error);
+  EXPECT_THROW(f.wait_until(cxx14::chrono::steady_clock::now()),
+               cxx14::future_error);
+  try
+    {
+      f.get();
+      FAIL() << "无共享状态时 get 必须抛 future_error";
+    }
+  catch (const cxx14::future_error &e)
+    {
+      EXPECT_TRUE(code_is(e, cxx14::future_errc::no_state));
+    }
 }
 
-TEST(PromiseFuture, SecondGetThrowsNoState)
+// CONTRACT: concurrency:15
+// 第二次 get：抛 future_error(no_state)（get 已释放共享状态）。
+TEST(Future, SecondGetThrowsNoState)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
@@ -69,80 +101,103 @@ TEST(PromiseFuture, SecondGetThrowsNoState)
     }
 }
 
-TEST(PromiseFuture, InvalidFutureOperationsThrow)
-{
-  cxx14::future<int> f;
-  EXPECT_FALSE(f.valid());
-  EXPECT_THROW(f.wait(), cxx14::future_error);
-  EXPECT_THROW(f.get(), cxx14::future_error);
-  EXPECT_THROW(f.wait_for(cxx14::chrono::milliseconds(1)),
-               cxx14::future_error);
-
-  cxx14::future<int> f2;
-  try
-    {
-      f2.get();
-      FAIL();
-    }
-  catch (const cxx14::future_error &e)
-    {
-      EXPECT_TRUE(code_is(e, cxx14::future_errc::no_state));
-    }
-}
-
-TEST(PromiseFuture, GetFutureTwiceThrowsFutureAlreadyRetrieved)
+// CONTRACT: concurrency:15
+// CONTRACT: concurrency:21
+// wait_for：未就绪返回 timeout；就绪后返回 ready。
+TEST(Future, WaitForStatusTimeoutThenReady)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  try
-    {
-      cxx14::future<int> again = p.get_future();
-      FAIL() << "第二次 get_future 必须抛 future_error";
-    }
-  catch (const cxx14::future_error &e)
-    {
-      EXPECT_TRUE(code_is(e, cxx14::future_errc::future_already_retrieved));
-    }
-  p.set_value(3);
-  EXPECT_EQ(3, f.get());
+  EXPECT_EQ(cxx14::future_status::timeout,
+            f.wait_for(cxx14::chrono::milliseconds(0)));
+  p.set_value(7);
+  EXPECT_EQ(cxx14::future_status::ready,
+            f.wait_for(cxx14::chrono::milliseconds(1)));
+  EXPECT_EQ(7, f.get());
 }
 
-TEST(PromiseFuture, SetValueTwiceThrowsPromiseAlreadySatisfied)
+// CONTRACT: concurrency:15
+// wait_until 按传入 Clock：过去时刻 timeout；就绪后 ready（steady/system 两种时钟）。
+TEST(Future, WaitUntilStatusTimeoutThenReady)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  p.set_value(1);
-  try
-    {
-      p.set_value(2);
-      FAIL() << "第二次 set_value 必须抛 future_error";
-    }
-  catch (const cxx14::future_error &e)
-    {
-      EXPECT_TRUE(code_is(e, cxx14::future_errc::promise_already_satisfied));
-    }
-  EXPECT_EQ(1, f.get());
+  EXPECT_EQ(cxx14::future_status::timeout,
+            f.wait_until(cxx14::chrono::steady_clock::now()));
+  EXPECT_EQ(cxx14::future_status::timeout,
+            f.wait_until(cxx14::chrono::system_clock::now()));
+  p.set_value(8);
+  EXPECT_EQ(cxx14::future_status::ready,
+            f.wait_until(cxx14::chrono::steady_clock::now()));
+  EXPECT_EQ(cxx14::future_status::ready,
+            f.wait_until(cxx14::chrono::system_clock::now()));
+  EXPECT_EQ(8, f.get());
 }
 
-TEST(PromiseFuture, DestructedPromiseBreaksFuture)
+// 等待期间由其它线程置为就绪：投递方先等闩锁、再做局部自旋放宽窗口，然后 set_value。
+struct CompleteLater
 {
-  cxx14::future<int> f;
+  cxx14::promise<int> *p;
+  cxx14_test::Latch *go;
+  void operator()() const
   {
-    cxx14::promise<int> p;
-    f = p.get_future();
+    go->wait();
+    for (volatile int i = 0; i < 30000; ++i) { }   // 本地延时，无共享状态
+    p->set_value(7);
   }
-  try
+};
+
+// CONTRACT: concurrency:15
+// wait_for / wait_until 在等待期间被置为就绪：返回 ready（而非 timeout）。
+TEST(Future, WaitCompletesWhileWaiting)
+{
+  for (int round = 0; round < 200; ++round)
     {
-      f.get();
-      FAIL() << "promise 未 set_value 被析构 → get 必须抛 broken_promise";
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      cxx14_test::Latch go;
+      CompleteLater setter = { &p, &go };
+      cxx14::thread t(setter);
+      go.set();
+      EXPECT_EQ(cxx14::future_status::ready,
+                f.wait_for(cxx14::chrono::seconds(30)));
+      EXPECT_EQ(7, f.get());
+      t.join();
     }
-  catch (const cxx14::future_error &e)
+  for (int round = 0; round < 100; ++round)
     {
-      EXPECT_TRUE(code_is(e, cxx14::future_errc::broken_promise));
+      cxx14::promise<int> p;
+      cxx14::future<int> f = p.get_future();
+      cxx14_test::Latch go;
+      CompleteLater setter = { &p, &go };
+      cxx14::thread t(setter);
+      go.set();
+      EXPECT_EQ(cxx14::future_status::ready,
+                f.wait_until(cxx14::chrono::steady_clock::now()
+                             + cxx14::chrono::seconds(30)));
+      EXPECT_EQ(7, f.get());
+      t.join();
     }
 }
 
-TEST(PromiseFuture, SetExceptionPropagatesOriginalType)
+// CONTRACT: concurrency:15
+// wait：阻塞到另一线程置为就绪（闩锁放行后 wait 才返回，get 得到值）。
+TEST(Future, WaitReturnsAfterAnotherThreadSetsValue)
+{
+  cxx14::promise<int> p;
+  cxx14::future<int> f = p.get_future();
+  cxx14_test::Latch go;
+  SetIntLater setter = { &p, 11, &go };
+  cxx14::thread t(setter);
+  go.set();
+  f.wait();
+  EXPECT_EQ(11, f.get());
+  t.join();
+}
+
+// CONTRACT: concurrency:15
+// 异常传播：promise::set_exception 保存的异常由 future::get 原类型重抛。
+TEST(Future, GetRethrowsStoredException)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
@@ -155,40 +210,12 @@ TEST(PromiseFuture, SetExceptionPropagatesOriginalType)
       p.set_exception(cxx14::current_exception());
     }
   EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_FALSE(f.valid());
 }
 
-TEST(PromiseFuture, SetExceptionTwiceThrows)
-{
-  cxx14::promise<void> p;
-  cxx14::future<void> f = p.get_future();
-  try
-    {
-      throw std::runtime_error("one");
-    }
-  catch (...)
-    {
-      p.set_exception(cxx14::current_exception());
-    }
-  try
-    {
-      throw std::runtime_error("two");
-    }
-  catch (...)
-    {
-      try
-        {
-          p.set_exception(cxx14::current_exception());
-          FAIL() << "第二次 set_exception 必须抛 future_error";
-        }
-      catch (const cxx14::future_error &e)
-        {
-          EXPECT_TRUE(code_is(e, cxx14::future_errc::promise_already_satisfied));
-        }
-    }
-  EXPECT_THROW(f.get(), std::runtime_error);
-}
-
-TEST(PromiseFuture, ReferenceForm)
+// CONTRACT: concurrency:15
+// 引用形态 future<T&>：get 返回引用，指向 set_value 传入的对象。
+TEST(Future, ReferenceForm)
 {
   cxx14::promise<int &> p;
   cxx14::future<int &> f = p.get_future();
@@ -196,9 +223,12 @@ TEST(PromiseFuture, ReferenceForm)
   p.set_value(value);
   int &got = f.get();
   EXPECT_EQ(&value, &got);
+  EXPECT_FALSE(f.valid());
 }
 
-TEST(PromiseFuture, VoidForm)
+// CONTRACT: concurrency:15
+// void 形态：set_value()/get()/valid 语义。
+TEST(Future, VoidForm)
 {
   cxx14::promise<void> p;
   cxx14::future<void> f = p.get_future();
@@ -208,25 +238,24 @@ TEST(PromiseFuture, VoidForm)
   EXPECT_FALSE(f.valid());
 }
 
-TEST(PromiseFuture, VoidBrokenPromise)
+// CONTRACT: concurrency:15
+// share()：future 转为 shared_future，源 future 失效，shared_future 可多次 get。
+TEST(Future, ShareTransfersState)
 {
-  cxx14::future<void> f;
-  {
-    cxx14::promise<void> p;
-    f = p.get_future();
-  }
-  try
-    {
-      f.get();
-      FAIL();
-    }
-  catch (const cxx14::future_error &e)
-    {
-      EXPECT_TRUE(code_is(e, cxx14::future_errc::broken_promise));
-    }
+  cxx14::promise<int> p;
+  cxx14::future<int> f = p.get_future();
+  cxx14::shared_future<int> sf = f.share();
+  EXPECT_FALSE(f.valid());
+  EXPECT_TRUE(sf.valid());
+  p.set_value(5);
+  EXPECT_EQ(5, sf.get());
+  EXPECT_EQ(5, sf.get());
 }
 
-TEST(PromiseFuture, MoveConstructAndAssignFuture)
+// CONTRACT: concurrency:15
+// CONTRACT: concurrency:26
+// tag 移动构造 / 移动赋值 / 成员 swap / 自由 swap。
+TEST(Future, TagMoveSwapForms)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
@@ -241,73 +270,24 @@ TEST(PromiseFuture, MoveConstructAndAssignFuture)
 
   p.set_value(9);
   EXPECT_EQ(9, f3.get());
-}
 
-TEST(PromiseFuture, SwapFutures)
-{
   cxx14::promise<int> p1;
   cxx14::promise<int> p2;
-  cxx14::future<int> f1 = p1.get_future();
-  cxx14::future<int> f2 = p2.get_future();
-  f1.swap(f2);
-  cxx14::swap(f1, f2); /* 自由 swap：交换回来 */
+  cxx14::future<int> a = p1.get_future();
+  cxx14::future<int> b = p2.get_future();
+  a.swap(b);
+  cxx14::swap(a, b);        // 自由 swap：交换回来
   p1.set_value(11);
   p2.set_value(22);
-  EXPECT_EQ(11, f1.get());
-  EXPECT_EQ(22, f2.get());
+  EXPECT_EQ(11, a.get());
+  EXPECT_EQ(22, b.get());
 }
 
-TEST(PromiseFuture, MoveConstructAndAssignPromise)
+// CONTRACT: concurrency:15
+// B 类边界（头注释文档化）：C++98 无法依赖 return-by-value 移动构造，拷贝构造/赋值
+// 按 auto_ptr 风格“转移共享状态”（源变 invalid）。
+TEST(Future, CopyTransfersStateForCxx98Return)
 {
-  cxx14::promise<int> p;
-  cxx14::future<int> f = p.get_future();
-  cxx14::promise<int> p2(cxx14::move(p));
-  p2.set_value(13);
-  EXPECT_EQ(13, f.get());
-
-  cxx14::promise<int> p3;
-  cxx14::future<int> f3 = p3.get_future();
-  cxx14::promise<int> p4;
-  p4 = cxx14::move(p3);
-  p4.set_value(17);
-  EXPECT_EQ(17, f3.get());
-}
-
-TEST(PromiseFuture, SwapPromises)
-{
-  cxx14::promise<int> p1;
-  cxx14::promise<int> p2;
-  cxx14::future<int> f1 = p1.get_future();
-  cxx14::future<int> f2 = p2.get_future();
-  p1.swap(p2);
-  p1.set_value(1);
-  p2.set_value(2);
-  EXPECT_EQ(2, f1.get()); /* p1 的共享状态已换给 p2 */
-  EXPECT_EQ(1, f2.get());
-}
-
-TEST(PromiseFuture, ReferenceAndVoidMoveForms)
-{
-  cxx14::promise<int &> pr;
-  cxx14::future<int &> fr = pr.get_future();
-  cxx14::promise<int &> pr2(cxx14::move(pr));
-  int x = 3;
-  pr2.set_value(x);
-  EXPECT_EQ(&x, &fr.get());
-
-  cxx14::promise<void> pv;
-  cxx14::future<void> fv = pv.get_future();
-  cxx14::promise<void> pv2;
-  pv2 = cxx14::move(pv);
-  pv2.set_value();
-  EXPECT_NO_THROW(fv.get());
-}
-
-TEST(PromiseFuture, CopyConstructorTransfersStateForCxx98Returns)
-{
-  /* B 类边界（头注释文档化）：C++14 future 不可拷贝；C++98 无法依赖
-   * return-by-value 的移动构造，故按 auto_ptr 风格实现拷贝构造/拷贝赋值 =
-   * 转移共享状态（源变 invalid）。验证文档化语义。 */
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
   cxx14::future<int> g(f);
@@ -315,13 +295,22 @@ TEST(PromiseFuture, CopyConstructorTransfersStateForCxx98Returns)
   EXPECT_TRUE(g.valid());
   p.set_value(19);
   EXPECT_EQ(19, g.get());
+
+  cxx14::promise<int> p2;
+  cxx14::future<int> f2 = p2.get_future();
+  cxx14::future<int> g2;
+  g2 = f2;
+  EXPECT_FALSE(f2.valid());
+  EXPECT_TRUE(g2.valid());
+  p2.set_value(23);
+  EXPECT_EQ(23, g2.get());
 }
 
-TEST(PromiseFuture, ThrowingCopyAbandonsStateButDoesNotCrash)
+// CONTRACT: concurrency:15
+// 结果对象拷贝抛异常：set_value 原样传播异常，状态保持未就绪；
+// promise 析构后 future::get 抛 broken_promise（与 std 一致）。
+TEST(Future, ThrowingResultCopyKeepsStateUnready)
 {
-  /* 与 std/GCC 6.4 一致：promise::set_value 拷贝结果对象抛异常时异常原样
-   * 传播（共享状态保持未就绪）；promise 析构后 future 得到 broken_promise。
-   * 该行为已用 std::promise 差分探针核对。 */
   cxx14::future<ThrowOnCopy> f;
   {
     cxx14::promise<ThrowOnCopy> p;
@@ -332,10 +321,38 @@ TEST(PromiseFuture, ThrowingCopyAbandonsStateButDoesNotCrash)
   try
     {
       f.get();
-      FAIL() << "state 未就绪且 promise 已析构 → 必须抛 broken_promise";
+      FAIL() << "状态未就绪且 promise 已析构 → get 必须抛 broken_promise";
     }
   catch (const cxx14::future_error &e)
     {
       EXPECT_TRUE(code_is(e, cxx14::future_errc::broken_promise));
     }
+}
+
+// CONTRACT: concurrency:21
+// future_status：ready/timeout/deferred 三个互不相同的值。
+TEST(FutureStatus, EnumeratorsDistinct)
+{
+  const cxx14::future_status ready = cxx14::future_status::ready;
+  const cxx14::future_status timeout = cxx14::future_status::timeout;
+  const cxx14::future_status deferred = cxx14::future_status::deferred;
+  EXPECT_NE(static_cast<int>(ready), static_cast<int>(timeout));
+  EXPECT_NE(static_cast<int>(ready), static_cast<int>(deferred));
+  EXPECT_NE(static_cast<int>(timeout), static_cast<int>(deferred));
+}
+
+// CONTRACT: concurrency:22
+// launch：async/deferred 可按位组合；组合值区别于两个单值。
+TEST(LaunchPolicy, BitwiseComposition)
+{
+  const cxx14::launch both = cxx14::launch::async | cxx14::launch::deferred;
+  EXPECT_NE(static_cast<int>(both), static_cast<int>(cxx14::launch::async));
+  EXPECT_NE(static_cast<int>(both), static_cast<int>(cxx14::launch::deferred));
+
+  const cxx14::launch a = cxx14::launch::async;
+  const cxx14::launch d = cxx14::launch::deferred;
+  EXPECT_EQ(0, static_cast<int>(a & d));
+  EXPECT_EQ(static_cast<int>(a), static_cast<int>(a & a));
+  EXPECT_EQ(0, static_cast<int>(a ^ a));
+  EXPECT_EQ(static_cast<int>(both), static_cast<int>(a | d));
 }

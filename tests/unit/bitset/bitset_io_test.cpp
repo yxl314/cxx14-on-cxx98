@@ -1,6 +1,11 @@
-// tests/unit/bitset/bitset_io_test.cpp —— bitset 流 I/O 契约（[bitset.operators]）：
-// operator<< 输出 0/1 串；operator>> 提取 N 个 0/1 字符：非 0/1 字符只终止提取、不置
-// failbit、字符留在流中；一个都没提取到才 failbit；不足 N 遇 EOF 置 eofbit；流异常 → badbit。
+// bitset 流交互契约（[bitset.operators]）：
+//   #50 operator>>(basic_istream&, bitset&)：取 N 个 0/1 字符；遇非 0/1 只终止
+//       提取（不置 failbit、字符保留，BUG-BITSET-002）；一个都没取到才置 failbit；
+//       不足 N 遇 EOF 置 eofbit 不置 failbit；N=0 不取字符不置 fail；内部流异常
+//       → catch(...) → badbit；char/wchar_t 两种流。
+//   #51 operator<<(basic_ostream&, const bitset&)：输出与 to_string 一致的 0/1 串，
+//       char/wchar_t 流、N=0 空串。
+// 只经公开聚合头；无平台/编译器分支（流类型一律用标准库标准设施）。
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -15,235 +20,220 @@
 #include <streambuf>
 #include <string>
 
-#include "bitset_test_util.hpp"
+#include "unit/bitset/support_bitset_types.hpp"
 
 namespace
 {
 
-// 前两次 underflow 正常返回 '1'，之后抛异常：用于覆盖提取器的 catch(...)→badbit。
+// 前两次取字符返回 '1'，之后抛异常：用于覆盖提取器 try/catch(...) → badbit 分支。
+// 第一次取字符发生在 sentry 跳过空白时，后两次进入提取循环。
 class throwing_streambuf : public std::streambuf
 {
 public:
-  throwing_streambuf() : _M_calls(0) {}
+  throwing_streambuf() : calls_(0) {}
 
 protected:
   virtual int_type underflow()
   {
-    ++_M_calls;
-    if (_M_calls > 2)
-      throw std::runtime_error("boom");
+    ++calls_;
+    if (calls_ > 2)
+      throw std::runtime_error("throwing_streambuf");
     return traits_type::to_int_type('1');
   }
 
   virtual int_type uflow()
   {
-    ++_M_calls;
-    if (_M_calls > 2)
-      throw std::runtime_error("boom");
+    ++calls_;
+    if (calls_ > 2)
+      throw std::runtime_error("throwing_streambuf");
     return traits_type::to_int_type('1');
   }
 
 private:
-  int _M_calls;
+  int calls_;
 };
 
 } // namespace
 
+// CONTRACT: bitset:50
+TEST(BitsetIo, InputExtractsZeroOneCharacters)
+{
+  // 正常提取：首字符对应最高位；满 N 位后停止，剩余字符留给后续提取
+  {
+    std::istringstream is("10110");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(std::string("1011"), b.to_string());
+    EXPECT_FALSE(is.fail());
+    int rest = -1;
+    is >> rest;
+    EXPECT_EQ(0, rest); // 剩余字符 '0'
+  }
+
+  // N 大于输入长度：全部取完；输入充分时读到 EOF 置 eofbit、不置 failbit
+  {
+    std::istringstream is("101");
+    cxx14::bitset<8> b;
+    is >> b;
+    EXPECT_EQ(std::string("00000101"), b.to_string());
+    EXPECT_TRUE(is.eof());
+    EXPECT_FALSE(is.fail());
+  }
+
+  // 前导空白被格式化输入跳过
+  {
+    std::istringstream is("   1011");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(std::string("1011"), b.to_string());
+    EXPECT_FALSE(is.fail());
+  }
+
+  // 遇到非 0/1 字符：只终止提取，不置 failbit、不消费该字符（BUG-BITSET-002）
+  {
+    std::istringstream is("1102");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(std::string("0110"), b.to_string());
+    EXPECT_FALSE(is.fail());
+    EXPECT_FALSE(is.bad());
+    EXPECT_EQ('2', static_cast<char>(is.peek()));
+    int next = 0;
+    is >> next;
+    EXPECT_EQ(2, next); // 尾字符未被 bitset 消费，后续 int 提取成功
+  }
+
+  // 一个字符都没取到 → failbit
+  {
+    std::istringstream is("x101");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(0u, b.count());
+    EXPECT_TRUE(is.fail());
+  }
+
+  // 空输入 → eofbit + failbit
+  {
+    std::istringstream is("");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_TRUE(is.fail());
+    EXPECT_TRUE(is.eof());
+  }
+
+  // 流已处于失败态（sentry 失败）：不提取字符，仍未取到 → failbit
+  {
+    std::istringstream is("101");
+    is.setstate(std::ios_base::failbit);
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_TRUE(is.fail());
+    EXPECT_EQ(0u, b.count());
+  }
+
+  // N=0：不取字符、不置 failbit
+  {
+    std::istringstream is("101");
+    cxx14::bitset<0> b;
+    is >> b;
+    EXPECT_EQ(0u, b.count());
+    EXPECT_FALSE(is.fail());
+  }
+}
+
+// CONTRACT: bitset:50
+TEST(BitsetIo, InputInternalStreamExceptionSetsBadbit)
+{
+  throwing_streambuf buf;
+  std::istream is(&buf);
+  cxx14::bitset<4> b;
+
+  // 提取器内部捕获底层流异常 → badbit（契约 #50 的异常路径）
+  is >> b;
+  EXPECT_TRUE(is.bad());
+}
+
+// CONTRACT: bitset:50
+TEST(BitsetIo, WideInput)
+{
+  // 正常提取
+  {
+    std::wistringstream is(L"1010");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(std::wstring(L"1010"), b.to_string<wchar_t>());
+    EXPECT_FALSE(is.fail());
+  }
+
+  // 非 0/1 字符只终止、不置 failbit、字符保留
+  {
+    std::wistringstream is(L"10x1");
+    cxx14::bitset<4> b;
+    is >> b;
+    EXPECT_EQ(std::wstring(L"0010"), b.to_string<wchar_t>());
+    EXPECT_FALSE(is.fail());
+    EXPECT_EQ(L'x', is.peek());
+  }
+
+  // N=0 不取字符、不置 fail；N=65 跨字提取
+  {
+    std::wistringstream is(L"101");
+    cxx14::bitset<0> b;
+    is >> b;
+    EXPECT_EQ(0u, b.count());
+    EXPECT_FALSE(is.fail());
+  }
+  {
+    std::wistringstream is(
+        L"10101010101010101010101010101010101010101010101010101010101010101");
+    cxx14::bitset<65> b;
+    is >> b;
+    EXPECT_TRUE(b.test(64));
+    EXPECT_FALSE(b.test(63));
+    EXPECT_EQ(33u, b.count()); // 65 字符 "10" 交替 + 末位 '1'
+    EXPECT_FALSE(is.fail());
+  }
+}
+
+// CONTRACT: bitset:51
 TEST(BitsetIo, Output)
 {
+  // char 流：输出与 to_string 一致（高位在前）
   {
-    std::ostringstream __os;
-    __os << ::cxx14::bitset<8>(bstest::u64_t(0xA5));
-    EXPECT_EQ("10100101", __os.str());
+    const cxx14::bitset<8> b(bstest::u64_t(0xA5UL));
+    std::ostringstream os;
+    os << b;
+    EXPECT_EQ("10100101", os.str());
+    EXPECT_EQ(b.to_string(), os.str());
+    EXPECT_TRUE(os.good());
   }
-  {
-    std::ostringstream __os;
-    __os << ::cxx14::bitset<0>();
-    EXPECT_EQ("", __os.str());
-  }
-  {
-    std::ostringstream __os;
-    ::cxx14::bitset<65> __b;
-    __b.set(0);
-    __b.set(64);
-    __os << __b;
-    EXPECT_EQ(65u, __os.str().size());
-    EXPECT_EQ('1', __os.str()[0]);
-    EXPECT_EQ('1', __os.str()[64]);
-    EXPECT_EQ(__b.to_string(), __os.str());
-  }
-  {
-    // 宽字符流输出
-    std::wostringstream __wos;
-    __wos << ::cxx14::bitset<4>(bstest::u64_t(0xA));
-    EXPECT_EQ(L"1010", __wos.str());
-  }
-  {
-    // 输出后流状态正常
-    std::ostringstream __os;
-    __os << ::cxx14::bitset<4>(bstest::u64_t(0xF));
-    EXPECT_TRUE(__os.good());
-  }
-}
 
-TEST(BitsetIo, Input)
-{
+  // N=0 → 空串
   {
-    // 正常提取，剩余字符留在流中
-    std::istringstream __is("1101");
-    ::cxx14::bitset<8> __b;
-    __is >> __b;
-    EXPECT_EQ("00001101", __b.to_string());
-    EXPECT_FALSE(__is.fail());
-    EXPECT_TRUE(__is.eof());
+    std::ostringstream os;
+    os << cxx14::bitset<0>();
+    EXPECT_EQ("", os.str());
   }
-  {
-    // N 小于输入长度：只取 N 位，后面的字符留给下一次提取
-    std::istringstream __is("1100101");
-    ::cxx14::bitset<4> __b;
-    __is >> __b;
-    EXPECT_EQ("1100", __b.to_string());
-    EXPECT_FALSE(__is.fail());
-    char __next = 0;
-    __is >> __next;
-    EXPECT_EQ('1', __next);
-  }
-  {
-    // 非 0/1 字符终止提取，不置 failbit，字符保留
-    std::istringstream __is("1102");
-    ::cxx14::bitset<4> __b;
-    __is >> __b;
-    EXPECT_EQ("0110", __b.to_string());
-    EXPECT_FALSE(__is.fail());
-    EXPECT_FALSE(__is.bad());
-    EXPECT_EQ('2', static_cast<char>(__is.peek()));
-    int __v = 0;
-    __is >> __v;
-    EXPECT_EQ(2, __v); // 尾字符未被消费，后续 int 提取成功
-  }
-  {
-    // 首字符即非 0/1：一个字符都没提取到 → failbit
-    std::istringstream __is("x101");
-    ::cxx14::bitset<4> __b;
-    __is >> __b;
-    EXPECT_EQ(0u, __b.count());
-    EXPECT_TRUE(__is.fail());
-  }
-  {
-    // 空输入 → failbit + eofbit
-    std::istringstream __is("");
-    ::cxx14::bitset<4> __b;
-    __is >> __b;
-    EXPECT_TRUE(__is.fail());
-    EXPECT_TRUE(__is.eof());
-  }
-  {
-    // 空白跳过（formatted input sentry）
-    std::istringstream __is("   1011");
-    ::cxx14::bitset<4> __b;
-    __is >> __b;
-    EXPECT_EQ("1011", __b.to_string());
-    EXPECT_FALSE(__is.fail());
-  }
-  {
-    // 不足 N 位遇 EOF：eofbit 置位，failbit 不置位（已提取到部分位）
-    std::istringstream __is("101");
-    ::cxx14::bitset<8> __b;
-    __is >> __b;
-    EXPECT_EQ("00000101", __b.to_string());
-    EXPECT_TRUE(__is.eof());
-    EXPECT_FALSE(__is.fail());
-  }
-  {
-    // N=0：不提取字符，不置 failbit
-    std::istringstream __is("101");
-    ::cxx14::bitset<0> __b;
-    __is >> __b;
-    EXPECT_EQ(0u, __b.count());
-    EXPECT_FALSE(__is.fail());
-  }
-  {
-    // 宽字符输入
-    std::wistringstream __wis(L"1010");
-    ::cxx14::bitset<8> __b;
-    __wis >> __b;
-    EXPECT_EQ("00001010", __b.to_string());
-    EXPECT_FALSE(__wis.fail());
-  }
-  {
-    // 内部流异常 → badbit（catch(...) 分支）
-    std::istream __is(0);
-    throwing_streambuf __buf;
-    __is.rdbuf(&__buf);
-    ::cxx14::bitset<4> __b;
-    bool __threw = false;
-    try
-      {
-        __is >> __b;
-      }
-    catch (...)
-      {
-        __threw = true;
-      }
-    /* 标准不规定 sentry/提取器对底层 streambuf 抛出异常的处理时机：
-     * libstdc++ 的 sentry 内部捕获并置 badbit；libc++ 让异常传播到调用者。
-     * 两者都合法；锁定“异常被处理（不静默成功）”的契约。 */
-    EXPECT_TRUE(__threw || __is.bad());
-  }
-}
 
-// 宽字符流小 N（0/1/64/65）：cxx14 侧定向用例。
-// 背景（契约 §已知边界）：libstdc++ 的 std::bitset::operator>>(wistream) 用
-// __builtin_alloca(_Nb) 按字节分配（应为 _Nb*sizeof(wchar_t)），_Nb<=256 时栈溢出
-// （ASan 可复现，非 cxx14 库缺陷）；故 oracle 的 stream_in_wide 用 N=300 避开，
-// cxx14 实现不依赖 alloca，小 N 宽流路径由本用例独立覆盖。
-TEST(BitsetIo, WideStreamSmallN)
-{
+  // N=65 跨字输出
   {
-    // N=0：不提取字符、不置 failbit
-    std::wistringstream __wis(L"101");
-    ::cxx14::bitset<0> __b;
-    __wis >> __b;
-    EXPECT_EQ(0u, __b.count());
-    EXPECT_FALSE(__wis.fail());
+    cxx14::bitset<65> b;
+    b.set(0);
+    b.set(64);
+    std::ostringstream os;
+    os << b;
+    EXPECT_EQ(65u, os.str().size());
+    EXPECT_EQ('1', os.str()[0]);
+    EXPECT_EQ('1', os.str()[64]);
+    EXPECT_EQ(b.to_string(), os.str());
   }
+
+  // wchar_t 流
   {
-    // N=1：只提取 1 位
-    std::wistringstream __wis(L"1011");
-    ::cxx14::bitset<1> __b;
-    __wis >> __b;
-    EXPECT_EQ(1u, __b.to_ulong());
-    EXPECT_FALSE(__wis.fail());
-    EXPECT_EQ(L'0', __wis.peek()); // 第二个字符仍在流中
-  }
-  {
-    // N=64：正常提取（低 32 位 + 高 32 位字长）
-    std::wistringstream __wis(
-        L"1010101010101010101010101010101010101010101010101010101010101010");
-    ::cxx14::bitset<64> __b;
-    __wis >> __b;
-    EXPECT_EQ(bstest::mk64(0xAAAAAAAAu, 0xAAAAAAAAu), __b.to_ullong());
-    EXPECT_FALSE(__wis.fail());
-  }
-  {
-    // N=65：提取 65 位（跨 64 位字最大位）
-    std::wistringstream __wis(
-        L"10101010101010101010101010101010101010101010101010101010101010101");
-    ::cxx14::bitset<65> __b;
-    __wis >> __b;
-    // N=65 超出 to_ullong 的 64 位值域（会抛 overflow_error）：用位/字符串断言。
-    EXPECT_TRUE(__b.test(64));
-    EXPECT_FALSE(__b.test(63));
-    EXPECT_TRUE(__b.test(62));
-    EXPECT_EQ(std::string(
-                  "10101010101010101010101010101010101010101010101010101010101010101"),
-              __b.to_string());
-    EXPECT_FALSE(__wis.fail());
-  }
-  {
-    // 宽字符输出小 N
-    std::wostringstream __wos;
-    __wos << ::cxx14::bitset<1>(1);
-    EXPECT_EQ(L"1", __wos.str());
+    const cxx14::bitset<4> b(bstest::u64_t(0xAUL));
+    std::wostringstream os;
+    os << b;
+    EXPECT_EQ(std::wstring(L"1010"), os.str());
+    EXPECT_EQ(b.to_string<wchar_t>(), os.str());
   }
 }

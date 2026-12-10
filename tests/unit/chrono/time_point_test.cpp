@@ -1,166 +1,217 @@
-/* chrono 契约测试：time_point（[time.point] 20.11.6）。
- * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 时钟测试不依赖真实时间：全部用自定义 TestClock + duration 构造。 */
-
-#include <cxx14/chrono/chrono.hpp>
+// chrono/time_point 单元测试：契约 docs/test-contract/chrono.md 的 A/B 行 #26–#34。
+//
+// 只包含公开聚合头 <cxx14/chrono/chrono.hpp> 与 <cxx14/type_traits/type_traits.hpp>。
+// 用测试内定义的两个满足 "Clock 需有 duration" 的假时钟，避免依赖真实时钟的可观察值。
 
 #include <gtest/gtest.h>
+
+#include <cxx14/chrono/chrono.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 namespace
 {
 
-typedef cxx14::chrono::milliseconds milliseconds;
-typedef cxx14::chrono::seconds seconds;
-typedef cxx14::chrono::nanoseconds nanoseconds;
+using cxx14::chrono::duration;
+using cxx14::chrono::milliseconds;
+using cxx14::chrono::seconds;
+using cxx14::chrono::time_point;
+using cxx14::chrono::time_point_cast;
 
-/* 自定义时钟：只要求公有 duration 成员（[time.clock.req]）。 */
-struct TestClock
+// 仅提供 duration 的最小 Clock：验证 time_point<Clock,Dur> 对 Clock 的全部要求。
+struct test_clock
 {
-	typedef milliseconds duration;
-	typedef duration::rep rep;
-	typedef duration::period period;
-	typedef cxx14::chrono::time_point<TestClock, duration> time_point;
-	static const bool is_steady = false;
+  typedef milliseconds duration;
 };
 
-typedef cxx14::chrono::time_point<TestClock, milliseconds> tp_ms;
-typedef cxx14::chrono::time_point<TestClock, seconds> tp_s;
+struct other_clock
+{
+  typedef seconds duration;
+};
 
 } // namespace
 
-/* 1. 类型别名（契约 #26） */
+// CONTRACT: chrono:26 —— time_point<Clock,Dur>：clock/duration/rep/period 类型别名精确
 TEST(ChronoTimePoint, TypeAliases)
 {
-	EXPECT_TRUE(!!(cxx14::is_same<tp_ms::clock, TestClock>::value));
-	EXPECT_TRUE((!TestClock::is_steady));	/* 自定义 Clock 的 is_steady 可读 */
-	EXPECT_TRUE(!!(cxx14::is_same<tp_ms::duration, milliseconds>::value));
-	EXPECT_TRUE(!!(cxx14::is_same<tp_ms::rep, milliseconds::rep>::value));
-	EXPECT_TRUE(!!(cxx14::is_same<tp_ms::period, milliseconds::period>::value));
-	EXPECT_TRUE(!!(cxx14::is_same<TestClock::time_point, tp_ms>::value));
-	/* 默认 duration 参数 = Clock::duration */
-	EXPECT_TRUE(!!(cxx14::is_same<
-		       cxx14::chrono::time_point<TestClock>,
-		       tp_ms>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock>::clock,
+                              test_clock>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock>::duration,
+                              milliseconds>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock>::duration,
+                              test_clock::duration>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock>::rep,
+                              cxx14::int64_t>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock>::period,
+                              cxx14::milli>::value));
+
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock, seconds>::duration,
+                              seconds>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock, seconds>::rep,
+                              cxx14::int64_t>::value));
+  EXPECT_TRUE((cxx14::is_same<time_point<test_clock, seconds>::period,
+                              cxx14::ratio<1> >::value));
 }
 
-/* 2. 构造与观察（契约 #27~#29） */
+// CONTRACT: chrono:27 —— 默认构造 = duration::zero()（epoch）；duration 构造必须 explicit
 TEST(ChronoTimePoint, ConstructAndObserve)
 {
-	/* 默认构造 = epoch（duration::zero()） */
-	EXPECT_TRUE((tp_ms().time_since_epoch().count() == 0));
-	EXPECT_TRUE((tp_s().time_since_epoch().count() == 0));
-	/* explicit duration 构造 */
-	tp_ms tp(milliseconds(1000));
-	EXPECT_TRUE((tp.time_since_epoch().count() == 1000));
-	EXPECT_TRUE((tp_ms(seconds(2)).time_since_epoch().count() == 2000));
-	/* 转换构造：duration 可隐式转换时才可隐式转换（毫秒→秒 不可逆，反向可） */
-	tp_s tps(seconds(2));
-	tp_ms tpm(tps);
-	EXPECT_TRUE((tpm.time_since_epoch().count() == 2000));
-	tp_ms tpm2 = tps;
-	EXPECT_TRUE((tpm2 == tpm));
-	/* time_since_epoch 返回 duration（可绑定 const duration&） */
-	const tp_ms::duration &epoch = tp.time_since_epoch();
-	EXPECT_TRUE((epoch.count() == 1000));
-	/* 拷贝/赋值 */
-	tp_ms cp(tp);
-	EXPECT_TRUE((cp == tp));
-	cp = tp_ms(milliseconds(5));
-	EXPECT_TRUE((cp.time_since_epoch().count() == 5));
+  const time_point<test_clock> epoch;
+  EXPECT_EQ(cxx14::int64_t(0), epoch.time_since_epoch().count());
+
+  const time_point<test_clock> from_duration(milliseconds(5));
+  EXPECT_EQ(cxx14::int64_t(5), from_duration.time_since_epoch().count());
+
+  EXPECT_FALSE((cxx14::is_convertible<milliseconds,
+                                      time_point<test_clock> >::value));
+  EXPECT_FALSE((cxx14::is_convertible<cxx14::int64_t,
+                                      time_point<test_clock> >::value));
+
+  // 同 clock、duration 可隐式转换时允许转换构造。
+  const time_point<test_clock, seconds> seconds_point(seconds(2));
+  const time_point<test_clock> milli_point(seconds_point);
+  EXPECT_EQ(cxx14::int64_t(2000), milli_point.time_since_epoch().count());
 }
 
-/* 3. 算术：+= -=、四种自由算符、tp-tp（契约 #30、#33） */
-TEST(ChronoTimePoint, Arithmetic)
+// CONTRACT: chrono:28 —— 转换构造仅当 is_convertible<Dur2,Dur>；跨 clock / 有损方向不参与
+TEST(ChronoTimePoint, ConvertingConstruction)
 {
-	tp_ms tp(milliseconds(1000));
-	/* += / -= 就地修改 */
-	tp += milliseconds(500);
-	EXPECT_TRUE((tp.time_since_epoch().count() == 1500));
-	tp -= milliseconds(300);
-	EXPECT_TRUE((tp.time_since_epoch().count() == 1200));
-	/* time_point + duration → time_point（公共 duration 类型） */
-	tp_ms t1 = tp + milliseconds(100);
-	EXPECT_TRUE((t1.time_since_epoch().count() == 1300));
-	tp_ms t2 = tp + seconds(2);
-	EXPECT_TRUE((t2.time_since_epoch().count() == 3200));
-	EXPECT_TRUE((sizeof(tp + seconds(1)) == sizeof(tp_ms)));
-	/* duration + time_point（另一种参数顺序，[time.point.arithmetic]） */
-	tp_ms t3 = milliseconds(500) + tp;
-	EXPECT_TRUE((t3.time_since_epoch().count() == 1700));
-	EXPECT_TRUE((seconds(1) + tp).time_since_epoch().count() == 2200);
-	/* time_point - duration */
-	tp_ms t4 = tp - milliseconds(200);
-	EXPECT_TRUE((t4.time_since_epoch().count() == 1000));
-	/* time_point - time_point → duration（公共类型） */
-	EXPECT_TRUE(((t1 - tp).count() == 100));
-	EXPECT_TRUE((sizeof(t2 - tp) == sizeof(milliseconds)));
-	EXPECT_TRUE(((tp_ms(milliseconds(3000)) - tp_ms(milliseconds(1000))).count()
-		     == 2000));
-	/* 零点参与 */
-	EXPECT_TRUE(((tp_ms() + milliseconds(7)).time_since_epoch().count() == 7));
+  EXPECT_TRUE((cxx14::is_convertible<time_point<test_clock, seconds>,
+                                     time_point<test_clock> >::value));
+  EXPECT_FALSE((cxx14::is_convertible<time_point<test_clock>,
+                                      time_point<test_clock, seconds> >::value));
+
+  // 跨 clock：不存在这样的转换。
+  EXPECT_FALSE((cxx14::is_convertible<time_point<other_clock, seconds>,
+                                      time_point<test_clock> >::value));
+  EXPECT_FALSE((cxx14::is_convertible<time_point<test_clock, seconds>,
+                                      time_point<other_clock, seconds> >::value));
+
+  // 浮点 duration 目标：可隐式转换。
+  EXPECT_TRUE((cxx14::is_convertible<time_point<test_clock, milliseconds>,
+                                     time_point<test_clock,
+                                                duration<double> > >::value));
 }
 
-/* 4. 比较六种（契约 #34） */
-TEST(ChronoTimePoint, Comparisons)
+// CONTRACT: chrono:29 —— time_since_epoch() 精确返回 duration
+TEST(ChronoTimePoint, TimeSinceEpoch)
 {
-	tp_ms a(milliseconds(1000));
-	tp_ms b(milliseconds(2000));
-	tp_ms c(milliseconds(1000));
-	EXPECT_TRUE((a == c));
-	EXPECT_TRUE((a != b));
-	EXPECT_TRUE((a < b));
-	EXPECT_TRUE((b > a));
-	EXPECT_TRUE((a <= c));
-	EXPECT_TRUE((a <= b));
-	EXPECT_TRUE((a >= c));
-	EXPECT_TRUE((b >= a));
-	EXPECT_TRUE((!(a < c)));
-	/* 不同 duration 的 time_point 比较（转公共类型） */
-	EXPECT_TRUE((tp_ms(milliseconds(2000)) == tp_s(seconds(2))));
-	EXPECT_TRUE((tp_ms(milliseconds(1500)) > tp_s(seconds(1))));
-	EXPECT_TRUE((tp_s(seconds(1)) < tp_ms(milliseconds(1500))));
+  const time_point<test_clock> point(milliseconds(7));
+
+  // 绑定 const 引用：若返回类型不是 duration（例如 rep），此处无法编译。
+  const milliseconds &elapsed = point.time_since_epoch();
+  EXPECT_EQ(cxx14::int64_t(7), elapsed.count());
+  EXPECT_EQ(cxx14::int64_t(7), point.time_since_epoch().count());
+
+  const time_point<test_clock, seconds> seconds_point(seconds(-3));
+  const seconds &seconds_elapsed = seconds_point.time_since_epoch();
+  EXPECT_EQ(cxx14::int64_t(-3), seconds_elapsed.count());
 }
 
-/* 5. time_point_cast（契约 #32） */
-TEST(ChronoTimePoint, Cast)
+// CONTRACT: chrono:30 —— 成员 operator+=/-= 就地加减并返回 *this
+TEST(ChronoTimePoint, MemberArithmetic)
 {
-	tp_ms tp(milliseconds(1500));
-	/* 毫秒 → 秒：截断，结果类型是 time_point<TestClock, seconds> */
-	{
-		cxx14::chrono::time_point<TestClock, seconds> s =
-		    cxx14::chrono::time_point_cast<seconds>(tp);
-		EXPECT_TRUE((s.time_since_epoch().count() == 1));
-		EXPECT_TRUE((sizeof(s) == sizeof(tp_s)));
-	}
-	/* 负值截断方向 */
-	EXPECT_TRUE((cxx14::chrono::time_point_cast<seconds>(
-			 tp_ms(milliseconds(-1500))).time_since_epoch().count()
-		     == -1));
-	EXPECT_TRUE((cxx14::chrono::time_point_cast<seconds>(
-			 tp_ms(milliseconds(999))).time_since_epoch().count()
-		     == 0));
-	/* 同单位 cast = 恒等 */
-	EXPECT_TRUE((cxx14::chrono::time_point_cast<milliseconds>(tp)
-		     .time_since_epoch().count() == 1500));
-	/* 细→粗/粗→细（秒→毫秒） */
-	EXPECT_TRUE((cxx14::chrono::time_point_cast<milliseconds>(tp_s(seconds(2)))
-		     .time_since_epoch().count() == 2000));
+  time_point<test_clock> point(milliseconds(100));
+
+  time_point<test_clock> &after_add = (point += milliseconds(50));
+  EXPECT_TRUE((&point == &after_add));
+  EXPECT_EQ(cxx14::int64_t(150), point.time_since_epoch().count());
+
+  time_point<test_clock> &after_sub = (point -= milliseconds(30));
+  EXPECT_TRUE((&point == &after_sub));
+  EXPECT_EQ(cxx14::int64_t(120), point.time_since_epoch().count());
+
+  point -= milliseconds(120);
+  EXPECT_EQ(cxx14::int64_t(0), point.time_since_epoch().count());
 }
 
-/* 6. special values（契约 #31） */
+// CONTRACT: chrono:31 —— time_point::min()/max() = duration::min()/max()，且 min() < max()
 TEST(ChronoTimePoint, SpecialValues)
 {
-	EXPECT_TRUE((tp_ms::max() > tp_ms::min()));
-	EXPECT_TRUE((tp_ms::min().time_since_epoch().count()
-		     == cxx14::chrono::duration_values<milliseconds::rep>::min()));
-	EXPECT_TRUE((tp_ms::max().time_since_epoch().count()
-		     == cxx14::chrono::duration_values<milliseconds::rep>::max()));
-	EXPECT_TRUE((tp_s::max() > tp_s::min()));
-	/* 标准 real time_point 类型也可用（clock 关联） */
-	EXPECT_TRUE((cxx14::chrono::system_clock::time_point::max()
-		     > cxx14::chrono::system_clock::time_point::min()));
-	EXPECT_TRUE((cxx14::chrono::system_clock::time_point::min()
-		     <= cxx14::chrono::system_clock::now()));
-	EXPECT_TRUE((cxx14::chrono::system_clock::now()
-		     <= cxx14::chrono::system_clock::time_point::max()));
+  const time_point<test_clock> lowest = time_point<test_clock>::min();
+  const time_point<test_clock> highest = time_point<test_clock>::max();
+
+  EXPECT_EQ(milliseconds::min().count(), lowest.time_since_epoch().count());
+  EXPECT_EQ(milliseconds::max().count(), highest.time_since_epoch().count());
+
+  EXPECT_TRUE(lowest < highest);
+  EXPECT_TRUE(lowest != highest);
+  EXPECT_TRUE(lowest <= highest);
+  EXPECT_FALSE(highest < lowest);
+  EXPECT_TRUE(highest >= lowest);
+}
+
+// CONTRACT: chrono:32 —— time_point_cast<ToDur>：结果 time_point<Clock,ToDur>，内部 duration_cast 截断
+TEST(ChronoTimePoint, Cast)
+{
+  const time_point<test_clock, seconds> seconds_point(seconds(2));
+  const time_point<test_clock> milli_point =
+    time_point_cast<milliseconds>(seconds_point);
+  EXPECT_EQ(cxx14::int64_t(2000), milli_point.time_since_epoch().count());
+
+  // 有损方向：向零截断（-1500ms → -1s）。
+  const time_point<test_clock, seconds> truncated =
+    time_point_cast<seconds>(time_point<test_clock>(milliseconds(-1500)));
+  EXPECT_EQ(cxx14::int64_t(-1), truncated.time_since_epoch().count());
+
+  // 浮点目标 duration：保留小数。
+  typedef duration<double> double_seconds;
+  const time_point<test_clock, double_seconds> floating =
+    time_point_cast<double_seconds>(
+      time_point<test_clock>(milliseconds(1500)));
+  EXPECT_EQ(1.5, floating.time_since_epoch().count());
+
+  // 同一 duration：值不变。
+  const time_point<test_clock> identity =
+    time_point_cast<milliseconds>(time_point<test_clock>(milliseconds(42)));
+  EXPECT_EQ(cxx14::int64_t(42), identity.time_since_epoch().count());
+}
+
+// CONTRACT: chrono:33 —— 自由 tp±duration / duration+tp / tp-tp：结果 duration 为公共类型
+TEST(ChronoTimePoint, FreeArithmetic)
+{
+  const time_point<test_clock, seconds> point(seconds(2));
+
+  const time_point<test_clock> after_add = point + milliseconds(500);
+  EXPECT_EQ(cxx14::int64_t(2500), after_add.time_since_epoch().count());
+
+  const time_point<test_clock> add_commuted = milliseconds(500) + point;
+  EXPECT_EQ(cxx14::int64_t(2500), add_commuted.time_since_epoch().count());
+
+  const time_point<test_clock> after_sub = point - milliseconds(500);
+  EXPECT_EQ(cxx14::int64_t(1500), after_sub.time_since_epoch().count());
+
+  // tp - tp：返回公共 duration（毫秒），跨 duration 精度不丢。
+  const milliseconds difference =
+    time_point<test_clock, seconds>(seconds(3)) -
+    time_point<test_clock>(milliseconds(500));
+  EXPECT_EQ(cxx14::int64_t(2500), difference.count());
+
+  const milliseconds same_duration_difference =
+    time_point<test_clock>(milliseconds(900)) -
+    time_point<test_clock>(milliseconds(400));
+  EXPECT_EQ(cxx14::int64_t(500), same_duration_difference.count());
+}
+
+// CONTRACT: chrono:34 —— 同 clock 的比较：转公共 duration 后比较
+TEST(ChronoTimePoint, Comparisons)
+{
+  const time_point<test_clock, seconds> one_second(seconds(1));
+  const time_point<test_clock> thousand_millis(milliseconds(1000));
+  const time_point<test_clock> later(milliseconds(1500));
+
+  EXPECT_TRUE(one_second == thousand_millis);
+  EXPECT_FALSE(one_second != thousand_millis);
+  EXPECT_FALSE(one_second == later);
+  EXPECT_TRUE(one_second != later);
+
+  EXPECT_TRUE(one_second < later);
+  EXPECT_FALSE(later < one_second);
+  EXPECT_TRUE(one_second <= thousand_millis);
+  EXPECT_TRUE(later > one_second);
+  EXPECT_TRUE(later >= thousand_millis);
+  EXPECT_FALSE(one_second > thousand_millis);
+
+  // epoch 是下界：普通 time_point 都 >= 默认构造。
+  EXPECT_TRUE(one_second > time_point<test_clock>());
+  EXPECT_FALSE(one_second < time_point<test_clock>());
 }

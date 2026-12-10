@@ -12,6 +12,7 @@
   gate.markdown  markdown 表格解析（单元格切分、表格分组），供契约类门禁共用
   gate.proc      子进程执行（超时/输出捕获）、可执行文件与 cmake 版本、configure 兼容
   gate.cli       Guard 型门禁工具的共享 main 骨架（公共参数/selftest/仓库定位）
+  gate.selftest  --selftest 公共断言收集器（SelfChecks：PASS/FAIL + 退出码）
   gate.profile   项目档案（项目专有数据的唯一入口）
 """
 

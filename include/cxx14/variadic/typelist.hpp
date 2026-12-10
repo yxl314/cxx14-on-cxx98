@@ -368,6 +368,38 @@ struct reverse
 };
 
 } // namespace detail
+
+/* C++98 类内 static const 仅提供"常量表达式"，一旦被 odr-use（绑定引用/取地址）
+ * 必须有类外定义；否则 -O0 / 多 TU 链接会 undefined reference。下列定义让
+ * tuple_size/contains/index_of 的 value 可安全 odr-use（公开承诺的常量读取面）。 */
+/* 注：tuple_size<null_type> 是**全特化类**（非模板），其 static const 成员在
+ * header-only C++98 里无法给出类外定义（会在多 TU 下多重定义），因此
+ * tuple_size<null_type>::value 只可作常量表达式使用、不可 odr-use（取地址/绑引用）；
+ * 请求 odr-use 不属于本库 C++98 交付口径（B 类边界）。模板偏特化
+ * tuple_size<typelist<...>>/contains<...>/index_of<...> 的 value 有类外定义，
+ * 可安全 odr-use。 */
+
+template <typename H, typename T>
+const ::std::size_t tuple_size<typelist<H, T> >::value;
+
+template <typename T>
+const bool contains<null_type, T>::value;
+
+template <typename H, typename Tail, typename T>
+const bool contains<typelist<H, Tail>, T>::value;
+
+template <typename Tail, typename T>
+const bool contains<typelist<T, Tail>, T>::value;
+
+template <typename T>
+const ::std::size_t index_of<null_type, T>::value;
+
+template <typename H, typename Tail, typename T>
+const ::std::size_t index_of<typelist<H, Tail>, T>::value;
+
+template <typename Tail, typename T>
+const ::std::size_t index_of<typelist<T, Tail>, T>::value;
+
 } // namespace cxx14
 
 #endif // CXX14_VARIADIC_TYPELIST_HPP

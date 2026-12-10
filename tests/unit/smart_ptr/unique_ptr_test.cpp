@@ -1,533 +1,388 @@
-// unique_ptr 自测 TU（纯 C++98 移植自 GCC 6.4 bits/unique_ptr.h）。覆盖：
-//   * 默认构造、裸指针构造、operator* / operator->、安全布尔
-//   * 自定义删除器（含无默认构造的删除器）、引用形删除器 unique_ptr<T, D&>
-//     （单对象 / 数组、移动构造、移动赋值、swap）
-//   * 移动构造 / 移动赋值（cxx14::tag 形态）、自移动赋值、转换移动
-//     （Derived -> Base）、release / reset / swap（成员 + 自由函数）
-//   * 数组形制：构造、operator[]、move、reset()、reset(p)、swap，以及
-//     int[] -> const int[] 的转换移动
-//   * make_unique：单对象 0~8 元、无界数组
-//   * 六个比较运算符（同型 / 跨型）、与空指针常量的比较、get_deleter 的
-//     const / 非 const 重载、hash 特化
+// smart_ptr 单元测试：unique_ptr<单对象> 的构造/移动/观察器/修改器/比较/删除器。
 //
-// 注意（C++98 限制）：unique_ptr 的拷贝构造被禁用，而 C++98 的“拷贝初始化”
-// （`unique_ptr<T> p = make_unique<T>(...)`）即使发生拷贝省略也要求拷贝构造
-// 可访问，故 make_unique 的载体必须用直接初始化接收（或先默认构造再赋值）：
-//     cxx14::unique_ptr<T> p(cxx14::make_unique<T>(args...));
-//
-// 纯 C++98 单一口径：头文件无标准分档分支；C++14 编译器可编译本 TU/本库
-// （语义仍 C++98）。
-
+// 契约行：U1、U2、U3、U4、U5、U6、U7、U8、U9、U10、U11、U12、U13、U18。
+// 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
+// 无平台/编译器分支；断言对象 = 计数、get() 返回指针、异常是否抛出。
 #include <gtest/gtest.h>
-
-/* 该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
-#if defined(__clang__)
-# pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
-#endif
-#include <cstddef>
-#include <cstdio>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-namespace uptest
+#include "unit/smart_ptr/support_smart_ptr_types.hpp"
+
+namespace
 {
 
-/* ─────────────────────────── 测试用类型 ─────────────────────────── */
+using smart_ptr_test_support::base;
+using smart_ptr_test_support::del_stats;
+using smart_ptr_test_support::derived;
+using smart_ptr_test_support::int_deleter;
+using smart_ptr_test_support::int_deleter_fn;
+using smart_ptr_test_support::throwing_copy_deleter;
+using smart_ptr_test_support::throwing_int_deleter;
+using smart_ptr_test_support::tracked;
 
-// 多态基类 / 派生类：验证转换移动与经基类指针的虚析构。
-int g_base_destroyed = 0;
+// 函数指针删除器（U18 的函数指针形态）。
+void delete_int(int* p) { delete p; }
 
-struct Base
-{
-  Base() : tag(0) {}
-  explicit Base(int __t) : tag(__t) {}
-  virtual ~Base() { ++g_base_destroyed; }
-  int tag;
-};
+} // namespace
 
-struct Derived : Base
-{
-  Derived() { tag = 42; }
-};
-
-struct Widget
-{
-  static int s_destroyed;
-
-  int a;
-  int b;
-  int c;
-
-  Widget() : a(0), b(0), c(0) {}
-  explicit Widget(int __a) : a(__a), b(0), c(0) {}
-  Widget(int __a, int __b) : a(__a), b(__b), c(0) {}
-  Widget(int __a, int __b, int __c) : a(__a), b(__b), c(__c) {}
-  ~Widget() { ++s_destroyed; }
-};
-
-int Widget::s_destroyed = 0;
-
-// 派生类数组用：验证数组删除器经数组元素类型调用。
-struct Sum
-{
-  int total;
-
-  Sum() : total(0) {}
-  explicit Sum(int __a) : total(__a) {}
-  Sum(int __a, int __b) : total(__a + __b) {}
-  Sum(int __a, int __b, int __c) : total(__a + __b + __c) {}
-  Sum(int __a, int __b, int __c, int __d) : total(__a + __b + __c + __d) {}
-  Sum(int __a, int __b, int __c, int __d, int __e)
-    : total(__a + __b + __c + __d + __e)
-  {
-  }
-  Sum(int __a, int __b, int __c, int __d, int __e, int __f)
-    : total(__a + __b + __c + __d + __e + __f)
-  {
-  }
-  Sum(int __a, int __b, int __c, int __d, int __e, int __f, int __g)
-    : total(__a + __b + __c + __d + __e + __f + __g)
-  {
-  }
-  Sum(int __a, int __b, int __c, int __d, int __e, int __f, int __g, int __h)
-    : total(__a + __b + __c + __d + __e + __f + __g + __h)
-  {
-  }
-};
-
-// 有状态的计数删除器（可默认构造）。
-struct CountedDeleter
-{
-  static int &
-  count()
-  {
-    static int __n = 0;
-    return __n;
-  }
-
-  void
-  operator()(int *__p) const
-  {
-    ++count();
-    delete __p;
-  }
-};
-
-// 无默认构造的删除器：只能由 (指针, 删除器) 构造 / 移动构造得到。
-struct NoDefaultDeleter
-{
-  explicit NoDefaultDeleter(int &__counter) : _M_counter(&__counter) {}
-
-  void
-  operator()(int *__p) const
-  {
-    ++*_M_counter;
-    delete __p;
-  }
-
-private:
-  int *_M_counter;
-};
-
-// 引用形删除器：unique_ptr<int, RefDeleter&>，删除器对象由外部持有。
-struct RefDeleter
-{
-  explicit RefDeleter(int &__counter) : _M_counter(&__counter) {}
-
-  void
-  operator()(int *__p) const
-  {
-    ++*_M_counter;
-    delete __p;
-  }
-
-private:
-  int *_M_counter;
-};
-
-/* ─────────────────────────── 各测试段 ─────────────────────────── */
-
+// CONTRACT: smart_ptr:U1
+// 默认构造：不持有对象、get()==0、安全布尔为假；默认删除器可默认构造。
 TEST(UniquePtr, default_construct)
 {
-  cxx14::unique_ptr<int> __p;
-  EXPECT_TRUE(!__p);
-  EXPECT_TRUE(__p.get() == 0);
+  cxx14::unique_ptr<int> empty;
+  EXPECT_EQ(static_cast<int*>(0), empty.get());
+  EXPECT_FALSE(static_cast<bool>(empty));
+  EXPECT_FALSE(empty);
 
-  cxx14::unique_ptr<int[]> __a;
-  EXPECT_TRUE(!__a);
-  EXPECT_TRUE(__a.get() == 0);
+  cxx14::unique_ptr<tracked> empty_tracked;
+  EXPECT_EQ(static_cast<tracked*>(0), empty_tracked.get());
+  EXPECT_FALSE(empty_tracked ? true : false);
 }
 
+// CONTRACT: smart_ptr:U2
+// 裸指针构造：接管指针，*p 为所接管值、operator bool 为真。
 TEST(UniquePtr, pointer_construct_and_observers)
 {
-  cxx14::unique_ptr<int> __p(new int(42));
-  EXPECT_TRUE(static_cast<bool>(!!__p));
-  EXPECT_TRUE(__p.get() != 0);
-  EXPECT_TRUE(*__p == 42);
-  *__p = 43;
-  EXPECT_TRUE(*__p == 43);
+  cxx14::unique_ptr<int> p(new int(7));
+  ASSERT_NE(static_cast<int*>(0), p.get());
+  EXPECT_EQ(7, *p);
+  EXPECT_TRUE(static_cast<bool>(p));
+  EXPECT_TRUE(p ? true : false);
+  EXPECT_FALSE(!p);
 
-  cxx14::unique_ptr<Widget> __w(new Widget(7, 8, 9));
-  EXPECT_TRUE(__w->a == 7);
-  EXPECT_TRUE(__w->b == 8);
-  EXPECT_TRUE(__w->c == 9);
-
-  // 安全布尔：上下文转换（if 上下文）
-  bool __bool_ctx = false;
-  if (__p)
-    __bool_ctx = true;
-  EXPECT_TRUE(__bool_ctx);
-  bool __empty_bool_ctx = true;
-  if (cxx14::unique_ptr<int>())
-    __empty_bool_ctx = true;
-  else
-    __empty_bool_ctx = false;
-  EXPECT_FALSE(__empty_bool_ctx);
+  cxx14::unique_ptr<base> b(new base(9));
+  EXPECT_EQ(9, b->base_value);
+  EXPECT_EQ(1, b->kind());
 }
 
-TEST(UniquePtr, default_delete_conversion)
+// CONTRACT: smart_ptr:U3
+// 指针 + 删除器构造：析构时删除器恰好被调用 1 次、收到非空指针。
+TEST(UniquePtr, pointer_with_deleter_calls_exactly_once)
 {
-  // default_delete 的转换构造 / 数组形态：经 unique_ptr 的转换移动间接验证
-  cxx14::default_delete<int> __d1;
-  cxx14::default_delete<const int> __d2(__d1);
-  (void)__d2;
+  del_stats stats;
+  {
+    cxx14::unique_ptr<int, int_deleter> p(new int(3), int_deleter(&stats));
+    EXPECT_EQ(3, *p);
+    EXPECT_EQ(0, stats.calls);
+  }
+  EXPECT_EQ(1, stats.calls);
+  EXPECT_EQ(1, stats.nonnull_calls);
+  EXPECT_EQ(0, stats.null_calls);
 
-  cxx14::default_delete<int[]> __da1;
-  cxx14::default_delete<const int[]> __da2(__da1);
-  (void)__da2;
+  del_stats stats2;
+  {
+    cxx14::unique_ptr<int, int_deleter> p(
+        static_cast<int*>(0), int_deleter(&stats2));
+    EXPECT_EQ(static_cast<int*>(0), p.get());
+  }
+  EXPECT_EQ(0, stats2.calls);   // 空指针不调用删除器
 }
 
-TEST(UniquePtr, custom_deleter)
-{
-  CountedDeleter::count() = 0;
-  {
-    cxx14::unique_ptr<int, CountedDeleter> __p(new int(5));
-    EXPECT_TRUE(*__p == 5);
-    CountedDeleter &__d = __p.get_deleter();
-    const cxx14::unique_ptr<int, CountedDeleter> &__cp = __p;
-    const CountedDeleter &__cd = __cp.get_deleter();
-    EXPECT_TRUE(&__d == &__cd);
-  }
-  EXPECT_TRUE(CountedDeleter::count() == 1);
-
-  // 指针 + 删除器构造（GCC 的 tuple(__p, __d) 路径）
-  CountedDeleter::count() = 0;
-  {
-    CountedDeleter __d;
-    cxx14::unique_ptr<int, CountedDeleter> __p(new int(6), __d);
-    EXPECT_TRUE(*__p == 6);
-  }
-  EXPECT_TRUE(CountedDeleter::count() == 1);
-}
-
-TEST(UniquePtr, no_default_deleter)
-{
-  int __counter = 0;
-  {
-    cxx14::unique_ptr<int, NoDefaultDeleter> __p(new int(3),
-                                                 NoDefaultDeleter(__counter));
-    EXPECT_TRUE(*__p == 3);
-    EXPECT_TRUE(__counter == 0);
-
-    // 移动构造：不需要删除器默认构造
-    cxx14::unique_ptr<int, NoDefaultDeleter> __q(cxx14::move(__p));
-    EXPECT_TRUE(!__p);
-    EXPECT_TRUE(__q.get() != 0);
-    EXPECT_TRUE(*__q == 3);
-
-    // 移动赋值（先释放 __q 已持有的对象）
-    cxx14::unique_ptr<int, NoDefaultDeleter> __r(new int(4),
-                                                 NoDefaultDeleter(__counter));
-    __r = cxx14::move(__q);
-    EXPECT_TRUE(__counter == 1); // __r 原有的 int(4) 被删除
-    EXPECT_TRUE(!__q);
-    EXPECT_TRUE(*__r == 3);
-  }
-  EXPECT_TRUE(__counter == 2); // __r 析构会再删一次
-}
-
-TEST(UniquePtr, reference_deleter)
-{
-  int __counter = 0;
-  RefDeleter __del(__counter);
-  {
-    // 引用形删除器：GCC 依赖 C++11 引用折叠（deleter_type& / const
-    // deleter_type&）， C++98 侧用 _Deleter_arg / add_lvalue_reference /
-    // _Const_deleter_ref 展开。
-    cxx14::unique_ptr<int, RefDeleter &> __p(new int(11), __del);
-    EXPECT_TRUE(*__p == 11);
-    EXPECT_TRUE(&__p.get_deleter() == &__del);
-
-    cxx14::unique_ptr<int, RefDeleter &> __q(cxx14::move(__p));
-    EXPECT_TRUE(!__p);
-    EXPECT_TRUE(__q.get() != 0);
-    EXPECT_TRUE(&__q.get_deleter() == &__del);
-
-    // const 对象上的 get_deleter：引用删除器语义与 GCC 一致（仍是 D&）
-    const cxx14::unique_ptr<int, RefDeleter &> &__c = __q;
-    EXPECT_TRUE(&__c.get_deleter() == &__del);
-  }
-  EXPECT_TRUE(__counter == 1);
-
-  // 数组形制 + 引用删除器：裸指针 0 构造（FAIL-LIB 场景的 deleter 形态）
-  {
-    cxx14::unique_ptr<int[], RefDeleter &> __a(0, __del);
-    EXPECT_TRUE(!__a);
-    cxx14::unique_ptr<int[], RefDeleter &> __b(cxx14::move(__a));
-    EXPECT_TRUE(!__a);
-    EXPECT_TRUE(!__b);
-  }
-  EXPECT_TRUE(__counter == 1);
-}
-
+// CONTRACT: smart_ptr:U4
+// 同型移动构造/移动赋值：目标保留指针，源置空；删除器随之转移。
 TEST(UniquePtr, move_construct_and_assign)
 {
-  // 同型移动构造
-  CountedDeleter::count() = 0;
-  {
-    cxx14::unique_ptr<int, CountedDeleter> __p(new int(1));
-    cxx14::unique_ptr<int, CountedDeleter> __q(cxx14::move(__p));
-    EXPECT_TRUE(!__p);
-    EXPECT_TRUE(__q.get() != 0);
-    EXPECT_TRUE(*__q == 1);
-    EXPECT_TRUE(__p.get() == 0);
-  }
-  EXPECT_TRUE(CountedDeleter::count() == 1);
+  del_stats stats;
+  cxx14::unique_ptr<int, int_deleter> src(new int(5), int_deleter(&stats));
+  int* const raw = src.get();
 
-  // 同型移动赋值：被赋值方原有对象先被删除
-  CountedDeleter::count() = 0;
-  {
-    cxx14::unique_ptr<int, CountedDeleter> __p(new int(2));
-    cxx14::unique_ptr<int, CountedDeleter> __q(new int(3));
-    __q = cxx14::move(__p);
-    EXPECT_TRUE(CountedDeleter::count() == 1);
-    EXPECT_TRUE(!__p);
-    EXPECT_TRUE(*__q == 2);
-  }
-  EXPECT_TRUE(CountedDeleter::count() == 2);
+  cxx14::unique_ptr<int, int_deleter> moved(cxx14::move(src));
+  EXPECT_EQ(raw, moved.get());
+  EXPECT_EQ(static_cast<int*>(0), src.get());
+  EXPECT_EQ(5, *moved);
+  EXPECT_EQ(0, stats.calls);
 
-  // 自移动赋值：标准要求对象仍有效（不自我删除）
-  cxx14::unique_ptr<int> __s(new int(9));
-  __s = cxx14::move(__s);
-  EXPECT_TRUE(__s.get() != 0);
-  EXPECT_TRUE(*__s == 9);
+  cxx14::unique_ptr<int, int_deleter> target(new int(6), int_deleter(&stats));
+  target = cxx14::move(moved);
+  EXPECT_EQ(raw, target.get());
+  EXPECT_EQ(static_cast<int*>(0), moved.get());
+  EXPECT_EQ(1, stats.calls);    // 旧值在接管前被删除
+  target.reset();
+  EXPECT_EQ(2, stats.calls);
 }
 
+// CONTRACT: smart_ptr:U5
+// 派生 -> 基的转换移动：指针地址按基类子对象调整；源置空；删除器可转换。
 TEST(UniquePtr, converting_move)
 {
-  // 转换移动构造：Derived -> Base（GCC 的 __safe_conversion_up 条件生效）
-  g_base_destroyed = 0;
-  {
-    cxx14::unique_ptr<Derived> __d(new Derived());
-    EXPECT_TRUE(__d->tag == 42);
-    cxx14::unique_ptr<Base> __b(cxx14::move(__d));
-    EXPECT_TRUE(!__d);
-    EXPECT_TRUE(__b.get() != 0);
-    EXPECT_TRUE(__b->tag == 42);
-  }
-  EXPECT_TRUE(g_base_destroyed == 1); // 删除经由 Base* + 虚析构
+  cxx14::unique_ptr<derived> d(new derived(10));
+  derived* const raw_derived = d.get();
+  base* const raw_base = raw_derived;
 
-  // 转换移动赋值
-  g_base_destroyed = 0;
-  {
-    cxx14::unique_ptr<Base> __b;
-    cxx14::unique_ptr<Derived> __d(new Derived());
-    __b = cxx14::move(__d);
-    EXPECT_TRUE(!__d);
-    EXPECT_TRUE(__b.get() != 0);
-  }
-  EXPECT_TRUE(g_base_destroyed == 1);
+  cxx14::unique_ptr<base> b(cxx14::move(d));
+  EXPECT_EQ(static_cast<derived*>(0), d.get());
+  ASSERT_NE(static_cast<base*>(0), b.get());
+  EXPECT_EQ(raw_base, b.get());
+  EXPECT_EQ(10, b->base_value);
+  EXPECT_EQ(2, b->kind());
+
+  // 转换移动赋值：先删旧值，再接管派生对象。
+  cxx14::unique_ptr<base> assigned(new base(1));
+  cxx14::unique_ptr<derived> source(new derived(20));
+  assigned = cxx14::move(source);
+  EXPECT_EQ(static_cast<derived*>(0), source.get());
+  EXPECT_EQ(20, assigned->base_value);
 }
 
+// CONTRACT: smart_ptr:U6
+// 析构：非空则调用删除器释放所持对象；不泄漏（构造==析构）。
+TEST(UniquePtr, destructor_releases_owned_object)
+{
+  tracked::reset();
+  {
+    cxx14::unique_ptr<tracked> p(new tracked(4));
+    EXPECT_EQ(1, tracked::count().live);
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_EQ(1, tracked::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+}
+
+// CONTRACT: smart_ptr:U7
+// 同型移动赋值：先删除旧值再接管，源置空；删除器一并转移。
+TEST(UniquePtr, move_assign_deletes_old_then_adopts)
+{
+  tracked::reset();
+  {
+    cxx14::unique_ptr<tracked> target(new tracked(1));
+    cxx14::unique_ptr<tracked> source(new tracked(2));
+    target = cxx14::move(source);
+    EXPECT_EQ(static_cast<tracked*>(0), source.get());
+    ASSERT_NE(static_cast<tracked*>(0), target.get());
+    EXPECT_EQ(2, target->value);
+    EXPECT_EQ(1, tracked::count().live);       // 旧值已删除
+    EXPECT_EQ(1, tracked::count().dtor);
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+}
+
+// CONTRACT: smart_ptr:U8
+// reset(pointer)/reset()：释放旧值、接管新值；reset() 置空。
 TEST(UniquePtr, release_reset_swap)
 {
-  CountedDeleter::count() = 0;
+  del_stats stats;
+  cxx14::unique_ptr<int, int_deleter> p(new int(1), int_deleter(&stats));
+  p.reset(new int(2));
+  EXPECT_EQ(2, *p);
+  EXPECT_EQ(1, stats.calls);
 
-  cxx14::unique_ptr<int, CountedDeleter> __p(new int(1));
-  int *__raw = __p.release();
-  EXPECT_TRUE(!__p);
-  EXPECT_TRUE(__raw != 0);
-  EXPECT_TRUE(*__raw == 1);
-  delete __raw; // release 后由调用方负责释放
+  p.reset();
+  EXPECT_EQ(static_cast<int*>(0), p.get());
+  EXPECT_EQ(2, stats.calls);
 
-  __p.reset(new int(2)); // reset(pointer)
-  EXPECT_TRUE(*__p == 2);
-  __p.reset(); // reset() 清空并删除
-  EXPECT_TRUE(!__p);
-  EXPECT_TRUE(CountedDeleter::count() == 1);
+  p.reset(new int(3));
+  EXPECT_EQ(3, *p);
+  EXPECT_EQ(2, stats.calls);    // 此时只有 3 存活
 
-  cxx14::unique_ptr<int> __x(new int(10));
-  cxx14::unique_ptr<int> __y(new int(20));
-  __x.swap(__y);
-  EXPECT_TRUE(*__x == 20);
-  EXPECT_TRUE(*__y == 10);
-
-  // 自由函数 swap（本文件 ADL / 限定调用均可）
-  cxx14::swap(__x, __y);
-  EXPECT_TRUE(*__x == 10);
-  EXPECT_TRUE(*__y == 20);
+  // 释放旧值后再接管新的，删除器调用计数递增。
+  p.reset(new int(4));
+  EXPECT_EQ(4, *p);
+  EXPECT_EQ(3, stats.calls);
 }
 
-TEST(UniquePtr, array)
+// CONTRACT: smart_ptr:U8
+// 删除器抛异常：旧值已释放、异常向调用方传播（reset 的新指针已就位）。
+TEST(UniquePtr, reset_throwing_deleter_propagates)
 {
-  // 构造 + operator[] + 值初始化
-  cxx14::unique_ptr<int[]> __a(new int[3]());
-  EXPECT_TRUE(!!__a);
-  EXPECT_TRUE(__a[0] == 0);
-  EXPECT_TRUE(__a[1] == 0);
-  __a[0] = 7;
-  __a[1] = 8;
-  __a[2] = 9;
-  EXPECT_TRUE(__a[0] == 7);
-  EXPECT_TRUE(__a[2] == 9);
+  int calls = 0;
+  cxx14::unique_ptr<int, throwing_int_deleter> p(
+      new int(1), throwing_int_deleter(&calls));
 
-  // const 形态的 operator[]
-  const cxx14::unique_ptr<int[]> &__ca = __a;
-  EXPECT_TRUE(__ca[1] == 8);
-
-  // 移动构造 / 移动赋值（数组形制）
-  cxx14::unique_ptr<int[]> __b(cxx14::move(__a));
-  EXPECT_TRUE(!__a);
-  EXPECT_TRUE(__b.get() != 0);
-  EXPECT_TRUE(__b[2] == 9);
-
-  cxx14::unique_ptr<int[]> __c;
-  __c = cxx14::move(__b);
-  EXPECT_TRUE(!__b);
-  EXPECT_TRUE(__c[0] == 7);
-
-  // reset(pointer) / reset() / swap
-  __c.reset(new int[2]());
-  EXPECT_TRUE(__c[0] == 0);
-  __c.reset();
-  EXPECT_TRUE(!__c);
-
-  cxx14::unique_ptr<int[]> __x(new int[1]());
-  cxx14::unique_ptr<int[]> __y(new int[1]());
-  __x[0] = 1;
-  __y[0] = 2;
-  __x.swap(__y);
-  EXPECT_TRUE(__x[0] == 2);
-  EXPECT_TRUE(__y[0] == 1);
-
-  // 数组转换移动：int[] -> const int[]
-  cxx14::unique_ptr<int[]> __i(new int[2]());
-  __i[0] = 5;
-  cxx14::unique_ptr<const int[]> __ci(cxx14::move(__i));
-  EXPECT_TRUE(!__i);
-  EXPECT_TRUE(__ci.get() != 0);
-  EXPECT_TRUE(__ci[0] == 5);
-
-  // 数组转换移动赋值：int[] -> const int[]
-  cxx14::unique_ptr<const int[]> __ci2;
-  cxx14::unique_ptr<int[]> __i2(new int[1]());
-  __i2[0] = 6;
-  __ci2 = cxx14::move(__i2);
-  EXPECT_TRUE(!__i2);
-  EXPECT_TRUE(__ci2.get() != 0);
-  EXPECT_TRUE(__ci2[0] == 6);
+  bool threw = false;
+  try
+    {
+      p.reset(new int(2));
+    }
+  catch (int)
+    {
+      threw = true;
+    }
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(1, calls);
+  ASSERT_NE(static_cast<int*>(0), p.get());
+  int* const owned = p.release();
+  delete owned;                 // 异常路径下新指针归调用方，手动回收
 }
 
-TEST(UniquePtr, make_unique)
+// CONTRACT: smart_ptr:U9
+// release：返回裸指针并置空，不调用删除器。
+TEST(UniquePtr, release_returns_pointer_without_deleting)
 {
-  Widget::s_destroyed = 0;
-  {
-    // 0~3 元
-    cxx14::unique_ptr<Widget> __w0(cxx14::make_unique<Widget>());
-    EXPECT_TRUE(__w0->a == 0);
-    cxx14::unique_ptr<Widget> __w1(cxx14::make_unique<Widget>(5));
-    EXPECT_TRUE(__w1->a == 5);
-    cxx14::unique_ptr<Widget> __w2(cxx14::make_unique<Widget>(1, 2));
-    EXPECT_TRUE(__w2->a == 1 && __w2->b == 2);
-    cxx14::unique_ptr<Widget> __w3(cxx14::make_unique<Widget>(1, 2, 3));
-    EXPECT_TRUE(__w3->a == 1 && __w3->b == 2 && __w3->c == 3);
+  del_stats stats;
+  cxx14::unique_ptr<int, int_deleter> p(new int(8), int_deleter(&stats));
+  int* const raw = p.release();
+  ASSERT_NE(static_cast<int*>(0), raw);
+  EXPECT_EQ(8, *raw);
+  EXPECT_EQ(static_cast<int*>(0), p.get());
+  EXPECT_EQ(0, stats.calls);
+  delete raw;
 
-    // 4~8 元（Sum 的每个元数一个重载构造）
-    cxx14::unique_ptr<Sum> __s4(cxx14::make_unique<Sum>(1, 2, 3, 4));
-    EXPECT_TRUE(__s4->total == 10);
-    cxx14::unique_ptr<Sum> __s5(cxx14::make_unique<Sum>(1, 2, 3, 4, 5));
-    EXPECT_TRUE(__s5->total == 15);
-    cxx14::unique_ptr<Sum> __s6(cxx14::make_unique<Sum>(1, 2, 3, 4, 5, 6));
-    EXPECT_TRUE(__s6->total == 21);
-    cxx14::unique_ptr<Sum> __s7(cxx14::make_unique<Sum>(1, 2, 3, 4, 5, 6, 7));
-    EXPECT_TRUE(__s7->total == 28);
-    cxx14::unique_ptr<Sum> __s8(
-      cxx14::make_unique<Sum>(1, 2, 3, 4, 5, 6, 7, 8));
-    EXPECT_TRUE(__s8->total == 36);
-
-    // 也可以直接移动赋值/构造自 make_unique 的返回值（载体 -> tag 形参）
-    cxx14::unique_ptr<Sum> __s9;
-    __s9 = cxx14::make_unique<Sum>(2, 3);
-    EXPECT_TRUE(__s9->total == 5);
-
-    // 无界数组
-    cxx14::unique_ptr<int[]> __arr(cxx14::make_unique<int[]>(4));
-    EXPECT_TRUE(__arr.get() != 0);
-    EXPECT_TRUE(__arr[0] == 0);
-    EXPECT_TRUE(__arr[3] == 0);
-    __arr[2] = 12;
-    EXPECT_TRUE(__arr[2] == 12);
-  }
-  EXPECT_TRUE(Widget::s_destroyed == 4);
+  int* const empty = p.release();
+  EXPECT_EQ(static_cast<int*>(0), empty);
+  EXPECT_EQ(0, stats.calls);
 }
 
-TEST(UniquePtr, comparisons)
-{
-  cxx14::unique_ptr<int> __p(new int(1));
-  cxx14::unique_ptr<int> __q(new int(2));
-  cxx14::unique_ptr<int> __n;
-
-  EXPECT_TRUE(!(__p == __n));
-  EXPECT_TRUE(!(__p == __q));
-  EXPECT_TRUE(__p != __q);
-  EXPECT_TRUE(__n == cxx14::unique_ptr<int>());
-  EXPECT_TRUE(__n != __p);
-
-  // < 用统一转换到 const void* 后的内置比较（GCC 是 common_type + less）
-  EXPECT_TRUE((__p < __q) != (__q < __p));
-  EXPECT_TRUE((__p <= __q) == !(__q < __p));
-  EXPECT_TRUE((__p > __q) == (__q < __p));
-  EXPECT_TRUE((__p >= __q) == !(__p < __q));
-  EXPECT_TRUE(__p <= __p);
-  EXPECT_TRUE(__p >= __p);
-
-  // 跨类型比较：Derived* 与 Base* 都能转 const void*
-  cxx14::unique_ptr<Derived> __d(new Derived());
-  cxx14::unique_ptr<Base> __b(new Base());
-  EXPECT_TRUE(__d != __b);
-  EXPECT_TRUE((__d < __b) != (__b < __d));
-
-  // 空指针统一转换后与自身比较
-  EXPECT_TRUE((__n < __p) == (__n.get() < __p.get()));
-
-  // C++14 的 u == nullptr 在 C++98 里写 u == 0（nullptr_t 垫片）
-  EXPECT_TRUE(!(__p == 0));
-  EXPECT_TRUE(__p != 0);
-  EXPECT_TRUE(__n == 0);
-  EXPECT_TRUE(!(__n != 0));
-  EXPECT_TRUE(!(0 == __p));
-  EXPECT_TRUE(0 == __n);
-  EXPECT_TRUE((__n < 0) == false); // 空指针不小于空指针
-  EXPECT_TRUE(!(__p < 0));         // 非空指针与空指针比较
-
-  // hash 特化（GCC 原文的 std::hash<unique_ptr<...>>；C++98 走 cxx14::hash）
-  cxx14::hash<cxx14::unique_ptr<int> > __h;
-  EXPECT_TRUE(__h(__p) == (std::size_t)__p.get());
-}
-
+// CONTRACT: smart_ptr:U10
+// CONTRACT: smart_ptr:U18
+// 成员 get_deleter()：返回所存删除器引用（可变/const 两形态），类型匹配。
 TEST(UniquePtr, get_deleter)
 {
-  CountedDeleter __d;
-  cxx14::unique_ptr<int, CountedDeleter> __p(new int(1), __d);
-  CountedDeleter &__ref = __p.get_deleter();
-  const cxx14::unique_ptr<int, CountedDeleter> &__cp = __p;
-  const CountedDeleter &__cref = __cp.get_deleter();
-  EXPECT_TRUE(&__ref == &__cref);
+  del_stats stats;
+  cxx14::unique_ptr<int, int_deleter> p(new int(1), int_deleter(&stats));
+  int_deleter& deleter = p.get_deleter();
+  EXPECT_EQ(&stats, deleter.stats);
 
-  // 数组形制同样有 get_deleter
-  cxx14::unique_ptr<int[]> __a(new int[1]());
-  cxx14::default_delete<int[]> &__ad = __a.get_deleter();
-  (void)__ad;
+  const cxx14::unique_ptr<int, int_deleter>& cp = p;
+  const int_deleter& const_deleter = cp.get_deleter();
+  EXPECT_EQ(&stats, const_deleter.stats);
+
+  // 函数指针删除器形态：返回的是删除器（指针）本身的引用。
+  cxx14::unique_ptr<int, int_deleter_fn> fp(new int(2), &delete_int);
+  const int_deleter_fn& fn = fp.get_deleter();
+  ASSERT_NE(static_cast<int_deleter_fn>(0), fn);
+  fn(fp.get());
+
+  // 引用删除器形态：删除器类型 D&，get_deleter 返回 D&。
+  int_deleter_fn deleter_obj = &delete_int;
+  cxx14::unique_ptr<int, int_deleter_fn&> rp(new int(3), deleter_obj);
+  int_deleter_fn& ref = rp.get_deleter();
+  EXPECT_EQ(deleter_obj, ref);
+  EXPECT_EQ(deleter_obj, &delete_int);
+  rp.release();
 }
 
-} // namespace uptest
+// CONTRACT: smart_ptr:U11
+// operator* / operator-> / operator bool：解引用与上下文布尔。
+TEST(UniquePtr, bool_and_deref_contexts)
+{
+  cxx14::unique_ptr<int> p(new int(11));
+  cxx14::unique_ptr<int> empty;
+  EXPECT_EQ(11, *p);
+  if (!p)
+    {
+      FAIL() << "非空的 unique_ptr 在 if 上下文应为真";
+    }
+  if (p)
+    {
+      EXPECT_EQ(11, *p);
+    }
+  EXPECT_TRUE(p && !empty);        // && 上下文：非空且非空
+  EXPECT_TRUE(p || !empty);        // || 上下文
+
+  p.reset();
+  EXPECT_FALSE(static_cast<bool>(p));
+  if (p)
+    FAIL() << "空的 unique_ptr 在 if 上下文应为假";
+  EXPECT_FALSE(p && p);            // && 上下文：空对象为假
+}
+
+// CONTRACT: smart_ptr:U12
+// swap（成员与非成员）：指针与删除器同时交换。
+TEST(UniquePtr, swap_exchanges_pointer_and_deleter)
+{
+  del_stats stats_a;
+  del_stats stats_b;
+  cxx14::unique_ptr<int, int_deleter> a(new int(1), int_deleter(&stats_a));
+  cxx14::unique_ptr<int, int_deleter> b(new int(2), int_deleter(&stats_b));
+  int* const raw_a = a.get();
+  int* const raw_b = b.get();
+
+  a.swap(b);
+  EXPECT_EQ(raw_b, a.get());
+  EXPECT_EQ(raw_a, b.get());
+  EXPECT_EQ(&stats_b, a.get_deleter().stats);
+  EXPECT_EQ(&stats_a, b.get_deleter().stats);
+
+  cxx14::swap(a, b);
+  EXPECT_EQ(raw_a, a.get());
+  EXPECT_EQ(raw_b, b.get());
+  EXPECT_EQ(&stats_a, a.get_deleter().stats);
+  EXPECT_EQ(&stats_b, b.get_deleter().stats);
+}
+
+// CONTRACT: smart_ptr:U13
+// 6 种比较：与 get() 的内建指针比较一致；空 vs 空、空 vs 非空、nullptr 两侧。
+TEST(UniquePtr, comparisons)
+{
+  cxx14::unique_ptr<int> empty1;
+  cxx14::unique_ptr<int> empty2;
+  cxx14::unique_ptr<int> nonnull(new int(1));
+
+  EXPECT_TRUE(empty1 == empty2);
+  EXPECT_FALSE(empty1 != empty2);
+  EXPECT_FALSE(empty1 < empty2);
+  EXPECT_TRUE(empty1 <= empty2);
+  EXPECT_FALSE(empty1 > empty2);
+  EXPECT_TRUE(empty1 >= empty2);
+
+  EXPECT_FALSE(nonnull == empty1);
+  EXPECT_TRUE(nonnull != empty1);
+  EXPECT_FALSE(nonnull < empty1);        // 非空 > 空
+  EXPECT_FALSE(nonnull <= empty1);
+  EXPECT_TRUE(nonnull > empty1);
+  EXPECT_TRUE(nonnull >= empty1);
+
+  // nullptr 两侧：空对象与空指针常量相等/小于等价。
+  EXPECT_TRUE(empty1 == 0);
+  EXPECT_TRUE(0 == empty1);
+  EXPECT_FALSE(empty1 != 0);
+  EXPECT_FALSE(0 != empty1);
+  EXPECT_FALSE(nonnull == 0);
+  EXPECT_TRUE(nonnull != 0);
+  EXPECT_TRUE(0 != nonnull);
+  EXPECT_FALSE(nonnull < 0);
+  EXPECT_TRUE(0 < nonnull);
+  EXPECT_TRUE(0 < nonnull || nonnull < 0);
+  EXPECT_TRUE(empty1 <= 0);
+  EXPECT_TRUE(empty1 >= 0);
+  EXPECT_FALSE(nonnull <= 0);
+  EXPECT_TRUE(nonnull >= 0);
+}
+
+// CONTRACT: smart_ptr:U13
+// 异型比较（派生/基转换后的指针）：与 get() 指针关系一致，且互补/反对称。
+TEST(UniquePtr, comparisons_across_types)
+{
+  cxx14::unique_ptr<derived> d(new derived(1));
+  cxx14::unique_ptr<base> b(cxx14::move(d));
+  cxx14::unique_ptr<derived> d2(new derived(2));
+
+  EXPECT_TRUE(b != d2);
+  EXPECT_FALSE(b == d2);
+  EXPECT_EQ((b.get() < d2.get()), (b < d2));
+  EXPECT_EQ((b.get() <= d2.get()), (b <= d2));
+  EXPECT_EQ((b.get() > d2.get()), (b > d2));
+  EXPECT_EQ((b.get() >= d2.get()), (b >= d2));
+  EXPECT_EQ(b.get() == d2.get(), b == d2);
+}
+
+// CONTRACT: smart_ptr:U4
+// 移动构造异常安全：删除器拷贝抛出时源对象未被改动（不泄漏、源仍可用）。
+TEST(UniquePtr, move_ctor_deleter_throws_leaves_source_intact)
+{
+  throwing_copy_deleter::reset();
+  int calls = 0;
+  cxx14::unique_ptr<int, throwing_copy_deleter> src(
+      new int(5), throwing_copy_deleter(&calls));
+  int* const raw = src.get();
+  throwing_copy_deleter::armed() = true;
+
+  bool threw = false;
+  try
+    {
+      cxx14::unique_ptr<int, throwing_copy_deleter> target(cxx14::move(src));
+      (void)target;
+    }
+  catch (int)
+    {
+      threw = true;
+    }
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(raw, src.get());          // 源仍拥有原指针
+  EXPECT_EQ(5, *src);
+  EXPECT_EQ(0, calls);                // 未删除
+  src.release();
+  delete raw;
+}

@@ -1,59 +1,70 @@
-/* utility 契约测试：make_integer_sequence/make_index_sequence 的大 N 边界——
- * 惰性区间编码（只存起值+长度，元素 I 由 O(1) 算术取得），默认 -ftemplate-depth 下
- * N=16384 可用（与 std C++14 同规模）；编译期若重新出现实例化深度/ICE 问题即构建失败。 */
-
-#include <cxx14/utility/utility.hpp>
+// utility 单元测试：make_index_sequence / index_sequence 的大 N 可编译性。
+//
+// 来源：docs/test-contract/utility.md §1 的 B 契约行 #39（BUG-UTILITY-005 回归：
+// 旧实现 O(N) 实例化深度，默认 -ftemplate-depth 下大 N 硬错；现惰性区间 O(1)）。
+// 只使用公开接口：<cxx14/utility/utility.hpp> + <cxx14/type_traits/type_traits.hpp>。
+// N=16384 与 std 同规模；不在测试里调编译器模板深度（跨编译器语义一致）。
+// 无平台/编译器分支。
 
 #include <gtest/gtest.h>
+
+#include <cxx14/utility/utility.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
 
 namespace
 {
 
-enum
-{
-	kLargeN = 16384
-};
+const ::std::size_t large_size = 16384u;
 
 } // namespace
 
-TEST(UtilityIndexSequenceLarge, MakeIndexSequence16384)
+// CONTRACT: utility:39
+TEST(UtilityIndexSequenceLarge, DefaultDepth16384)
 {
-	typedef cxx14::make_index_sequence<kLargeN>::type S;
+  // #39 默认模板深度下 make_index_sequence<16384> 可编译，长度正确。
+  typedef cxx14::make_index_sequence<16384>::type large_sequence;
+  EXPECT_EQ(large_size, (cxx14::tuple_size<large_sequence>::value));
 
-	/* 长度 O(1)，不随 N 物化元素表 */
-	EXPECT_EQ((std::size_t)kLargeN, (std::size_t)cxx14::tuple_size<S>::value);
-
-	/* 首/中/末元素值（元素由 tuple_element 的 O(1) 算术取得） */
-	EXPECT_EQ(0, ((int)cxx14::seq_at<S, 0>::value));
-	EXPECT_EQ(8192, ((int)cxx14::seq_at<S, 8192>::value));
-	EXPECT_EQ(kLargeN - 1, ((int)cxx14::seq_at<S, kLargeN - 1>::value));
-
-	/* 元素类型契约在大 N 下仍成立 */
-	EXPECT_TRUE((cxx14::is_same<
-	             cxx14::seq_at<S, kLargeN - 1>::value_type, std::size_t>::value));
+  // 首元素为 0。
+  EXPECT_EQ(0, (cxx14::seq_at<large_sequence, 0>::value));
+  // 末元素为 N-1（若惰性区间算术/长度错误，这里会失败或编译失败）。
+  EXPECT_EQ(16383, (cxx14::seq_at<large_sequence, 16383>::value));
 }
 
-TEST(UtilityIndexSequenceLarge, MakeIntegerSequence16384)
-{
-	typedef cxx14::make_integer_sequence<int, kLargeN>::type S;
-
-	EXPECT_EQ((std::size_t)kLargeN, (std::size_t)cxx14::tuple_size<S>::value);
-	EXPECT_EQ(0, ((int)cxx14::seq_at<S, 0>::value));
-	EXPECT_EQ(8189, ((int)cxx14::seq_at<S, 8189>::value));
-	EXPECT_EQ(kLargeN - 1, ((int)cxx14::seq_at<S, kLargeN - 1>::value));
-}
-
-/* 序列包装（integer_sequence/index_sequence）在大 N 下只做 O(1) 适配 */
+// CONTRACT: utility:39
 TEST(UtilityIndexSequenceLarge, WrappedSequence16384)
 {
-	typedef cxx14::make_index_sequence<kLargeN>::type S;
-	typedef cxx14::integer_sequence<std::size_t, S> W;
-	typedef cxx14::index_sequence<S> IW;
+  // #39 index_sequence / integer_sequence 包装大序列时 size 成员正确。
+  typedef cxx14::make_index_sequence<16384>::type large_encoding;
+  typedef cxx14::index_sequence<large_encoding> large_index_sequence;
 
-	EXPECT_EQ((std::size_t)kLargeN, W::size);
-	EXPECT_EQ((std::size_t)kLargeN, IW::size);
-	EXPECT_TRUE((cxx14::is_same<W::value_type, std::size_t>::value));
-	EXPECT_EQ(kLargeN - 1, ((int)cxx14::seq_at<S, kLargeN - 1>::value));
+  EXPECT_EQ(large_size, large_index_sequence::size);
+  EXPECT_TRUE((cxx14::is_same<large_index_sequence::value_type,
+                              ::std::size_t>::value));
+
+  typedef cxx14::integer_sequence< ::std::size_t, large_encoding>
+    large_integer_sequence;
+  EXPECT_EQ(large_size, large_integer_sequence::size);
+
+  // 静态成员可 ODR 使用（定义存在）。
+  const ::std::size_t* size_address = &large_integer_sequence::size;
+  EXPECT_EQ(large_size, *size_address);
+}
+
+// CONTRACT: utility:39
+TEST(UtilityIndexSequenceLarge, SeqAtMiddle)
+{
+  // #39 大序列中间元素由算术 O(1) 得到，值正确。
+  typedef cxx14::make_index_sequence<16384>::type large_sequence;
+
+  EXPECT_EQ(8192, (cxx14::seq_at<large_sequence, 8192>::value));
+  EXPECT_EQ(16382, (cxx14::seq_at<large_sequence, 16382>::value));
+
+  typedef cxx14::integer_sequence<int,
+    cxx14::make_integer_sequence<int, 16384>::type>
+    large_int_sequence;
+  EXPECT_EQ(large_size, large_int_sequence::size);
+  EXPECT_EQ(16383, (cxx14::seq_at<large_int_sequence::__type, 16383>::value));
 }

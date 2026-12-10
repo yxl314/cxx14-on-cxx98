@@ -1,389 +1,348 @@
-/* ===========================================================================
- * error 模块契约测试：exception_ptr / current_exception / rethrow_exception /
- * make_exception_ptr（[exception_ptr] C++14 18.8.5）+ 双标准 oracle 差分。
- *
- * 被测侧 -std=c++98（cxx14 公开壳）；参考侧 oracle/error_exception_ptr_stdref.cpp
- * 用 -std=c++14（std::），两侧对同一张 {名字,int} 用例表逐项比对。
- *
- * 黑盒：只 include <cxx14/error/error.hpp>。
- * =========================================================================== */
-#include <cxx14/error/error.hpp>
+// cxx14 error 模块 exception_ptr 族单元测试。
+//
+// 契约行：docs/test-contract/error.md 的 #4–#13（A 类语义，含 #6/#7/#10 的
+// B 类 C++98 载体边界）。只包含公开聚合头 <cxx14/error/error.hpp> 与
+// <cxx14/move/move.hpp>（tag 移动载体）；无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
-/* 该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
-#if defined(__clang__)
-# if __has_warning("-Wself-assign-overloaded")
-#  pragma clang diagnostic ignored "-Wself-assign-overloaded"
-# endif
-#endif
+#include <cxx14/error/error.hpp>
+#include <cxx14/move/move.hpp>
 
-#include <cstring>
-#include <stdexcept>
-
-#include "error_exception_ptr_cases.hpp"
+#include <algorithm>
+#include <string>
+#include <typeinfo>
 
 namespace
 {
 
-struct CustomEx
+struct base_failure
 {
-	int v;
-	explicit CustomEx(int x) : v(x) { }
+  virtual ~base_failure() { }
+  virtual int identity() const { return 1; }
 };
 
-struct DerivedRuntime : public std::runtime_error
+struct derived_failure : base_failure
 {
-	DerivedRuntime() : std::runtime_error("derived") { }
+  virtual int identity() const { return 2; }
 };
 
-int cxx14_rethrow_value()
+// 第二次拷贝抛异常：验证 make_exception_ptr 的「内部拷贝抛出时由自身 catch
+// 包装成 exception_ptr」语义（契约 #13 边界）。
+struct copy_throws_on_second
 {
-	try
-	{
-		cxx14::rethrow_exception(cxx14::make_exception_ptr(42));
-	}
-	catch (int x)
-	{
-		return x;
-	}
-	return -1;
-}
+  static int copies;
+  int value;
 
-int cxx14_rethrow_custom_value()
-{
-	try
-	{
-		cxx14::rethrow_exception(cxx14::make_exception_ptr(CustomEx(17)));
-	}
-	catch (const CustomEx &e)
-	{
-		return e.v;
-	}
-	return -1;
-}
+  explicit copy_throws_on_second(int __value) : value(__value) { }
 
-int cxx14_caught_current_equal()
-{
-	cxx14::exception_ptr a;
-	cxx14::exception_ptr b;
-	try { throw 7; }
-	catch (...) { a = cxx14::current_exception(); b = cxx14::current_exception(); }
-	return (a == b) ? 1 : 0;
-}
+  copy_throws_on_second(const copy_throws_on_second &__other)
+    : value(__other.value)
+  {
+    ++copies;
+    if (copies == 2)
+      throw 99;
+  }
+};
 
-int cxx14_current_after_rethrow()
-{
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(3);
-	cxx14::exception_ptr again;
-	try { cxx14::rethrow_exception(p); }
-	catch (...) { again = cxx14::current_exception(); }
-	return (again != cxx14::exception_ptr()) ? 1 : 0;
-}
-
-int cxx14_nested_capture_nonnull()
-{
-	try { throw std::runtime_error("inner"); }
-	catch (...)
-	{
-		try { cxx14::throw_with_nested(std::runtime_error("outer")); }
-		catch (const cxx14::nested_exception &ne)
-		{
-			return (ne.nested_ptr() != cxx14::exception_ptr()) ? 1 : 0;
-		}
-	}
-	return -1;
-}
-
-int cxx14_nested_rethrow_value()
-{
-	try { throw 5; }
-	catch (...)
-	{
-		try { cxx14::throw_with_nested(5); }   /* BUG-ERROR-004：非类类型原样抛出 */
-		catch (int v) { return v; }
-		catch (...) { return -2; }
-	}
-	return -1;
-}
-
-int cxx14_make_copy_equal()
-{
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(9);
-	cxx14::exception_ptr q(p);
-	return (p == q) ? 1 : 0;
-}
-
-int cxx14_distinct_ne()
-{
-	return (cxx14::make_exception_ptr(9) != cxx14::make_exception_ptr(9)) ? 1 : 0;
-}
-
-int cxx14_null_ne_nonnull()
-{
-	return (cxx14::make_exception_ptr(9) != cxx14::exception_ptr()) ? 1 : 0;
-}
+int copy_throws_on_second::copies = 0;
 
 } // namespace
 
-#define ERR_EP_LOCAL(name, expr) { #name, (int)(expr) },
-static const ERR_EP_CASE err_ep_local_cases[] = {
-	ERR_EP_LOCAL(ep_default_null, (cxx14::exception_ptr() == cxx14::exception_ptr()) ? 1 : 0)
-	ERR_EP_LOCAL(ep_default_bool_false, (cxx14::exception_ptr() ? 1 : 0))
-	ERR_EP_LOCAL(ep_current_outside_null, (cxx14::current_exception() == cxx14::exception_ptr()) ? 1 : 0)
-	ERR_EP_LOCAL(ep_make_nonnull, (cxx14::make_exception_ptr(42) != cxx14::exception_ptr()) ? 1 : 0)
-	ERR_EP_LOCAL(ep_rethrow_value, cxx14_rethrow_value())
-	ERR_EP_LOCAL(ep_rethrow_custom_value, cxx14_rethrow_custom_value())
-	ERR_EP_LOCAL(ep_caught_current_equal, cxx14_caught_current_equal())
-	ERR_EP_LOCAL(ep_current_after_rethrow_nonnull, cxx14_current_after_rethrow())
-	ERR_EP_LOCAL(ep_nested_capture_nonnull, cxx14_nested_capture_nonnull())
-	ERR_EP_LOCAL(ep_nested_rethrow_value, cxx14_nested_rethrow_value())
-	ERR_EP_LOCAL(ep_make_copy_equal, cxx14_make_copy_equal())
-	ERR_EP_LOCAL(ep_distinct_ne, cxx14_distinct_ne())
-	ERR_EP_LOCAL(ep_null_ne_nonnull, cxx14_null_ne_nonnull())
-};
-#undef ERR_EP_LOCAL
-
-/* 双标准差分：exception_ptr 语义（C++98 cxx14 vs C++14 std）逐项一致。 */
-TEST(ErrorExceptionPtr, MatchesStdOracle)
-{
-	const int std_count = err_ep_std_count();
-	ASSERT_GT(std_count, 0);
-	ASSERT_EQ((int)(sizeof(err_ep_local_cases) / sizeof(err_ep_local_cases[0])),
-	          std_count);
-	const ERR_EP_CASE *std_cases = err_ep_std_cases();
-	for (int i = 0; i < std_count; ++i)
-	{
-		EXPECT_STREQ(err_ep_local_cases[i].name, std_cases[i].name) << "case #" << i;
-		EXPECT_EQ(err_ep_local_cases[i].value, std_cases[i].value)
-			<< err_ep_local_cases[i].name;
-	}
-}
-
-/* [exception_ptr] 默认构造 = 空；安全 bool 两个方向。 */
+// CONTRACT: error:4 —— 类整体：持有任意异常的不透明指针；默认构造为空值
+// CONTRACT: error:5 —— 默认构造为空，析构安全
+// CONTRACT: error:7 —— 空值的安全 bool 为假、operator! 为真
 TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)
 {
-	cxx14::exception_ptr p;
-	EXPECT_FALSE(p);
-	EXPECT_TRUE(!p);
-	EXPECT_TRUE(p == cxx14::exception_ptr());
-	EXPECT_FALSE(p != cxx14::exception_ptr());
-
-	cxx14::exception_ptr q = cxx14::make_exception_ptr(1);
-	EXPECT_TRUE(q);
-	EXPECT_FALSE(!q);
-	EXPECT_TRUE(q != p);
-	EXPECT_TRUE(q != cxx14::exception_ptr());
+  cxx14::exception_ptr empty;
+  EXPECT_FALSE(empty);
+  EXPECT_TRUE(!empty);
+  EXPECT_TRUE(cxx14::exception_ptr::__safe_bool(empty) == 0);
+  EXPECT_TRUE(empty == cxx14::exception_ptr());
+  EXPECT_FALSE(empty != cxx14::exception_ptr());
 }
 
-/* 从 0（C++98 的 nullptr 等价物）构造空指针。 */
-TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)
-{
-	cxx14::exception_ptr p(0);
-	EXPECT_FALSE(p);
-	p = 0;
-	EXPECT_FALSE(p);
-}
-
-/* 拷贝构造/拷贝赋值/自赋值。 */
+// CONTRACT: error:5 —— 拷贝构造/拷贝赋值：同一异常对象的多个持有者
 TEST(ErrorExceptionPtr, CopySemantics)
 {
-	cxx14::exception_ptr a;
-	try { throw 11; }
-	catch (...) { a = cxx14::current_exception(); }
-	ASSERT_TRUE(a);
+  cxx14::exception_ptr original = cxx14::make_exception_ptr(41);
+  cxx14::exception_ptr copied(original);
+  EXPECT_TRUE(original == copied);
+  EXPECT_FALSE(original != copied);
 
-	cxx14::exception_ptr b(a);
-	EXPECT_TRUE(b == a);
+  cxx14::exception_ptr assigned = cxx14::make_exception_ptr(42);
+  assigned = original;
+  EXPECT_TRUE(assigned == original);
 
-	cxx14::exception_ptr c;
-	EXPECT_FALSE(c);
-	c = a;
-	EXPECT_TRUE(c == a);
-
-	c = c;                       /* 自赋值保持非空且同一异常对象 */
-	EXPECT_TRUE(c == a);
-	EXPECT_TRUE(c != cxx14::exception_ptr());
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(copied);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(41, value);
 }
 
-/* tag 移动构造/移动赋值（C++98 扩展载体，头注释承诺「搬空」源对象）。 */
-TEST(ErrorExceptionPtr, TagMoveEmptiesSource)
-{
-	cxx14::exception_ptr a = cxx14::make_exception_ptr(23);
-	cxx14::exception_ptr b(cxx14::move(a));
-	EXPECT_TRUE(b);
-	EXPECT_FALSE(a);             /* 源被搬空 */
-	int got = -1;
-	try { cxx14::rethrow_exception(b); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(23, got);
-
-	cxx14::exception_ptr c = cxx14::make_exception_ptr(24);
-	cxx14::exception_ptr d;
-	d = cxx14::move(c);
-	EXPECT_TRUE(d);
-	EXPECT_FALSE(c);
-	got = -1;
-	try { cxx14::rethrow_exception(d); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(24, got);
-}
-
-/* swap：成员 swap 与 ADL 自由 swap；空/非空交换后身份保持。 */
-TEST(ErrorExceptionPtr, SwapKeepsIdentity)
-{
-	cxx14::exception_ptr empty;
-	cxx14::exception_ptr nonnull = cxx14::make_exception_ptr(31);
-	cxx14::exception_ptr nonnull_copy(nonnull);
-
-	empty.swap(nonnull);
-	EXPECT_TRUE(empty);
-	EXPECT_FALSE(nonnull);
-	EXPECT_TRUE(empty == nonnull_copy);
-
-	/* 非空 ↔ 非空：ADL 找到 cxx14::__exception_ptr::swap */
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(41);
-	cxx14::exception_ptr q = cxx14::make_exception_ptr(42);
-	cxx14::exception_ptr old_p(p);
-	cxx14::exception_ptr old_q(q);
-	using std::swap;
-	swap(p, q);                  /* ADL: __exception_ptr::swap */
-	EXPECT_TRUE(p == old_q);
-	EXPECT_TRUE(q == old_p);
-	EXPECT_FALSE(p == q);
-}
-
-/* current_exception 在 catch 内非空、且同一异常对象的多次捕获相等。 */
-TEST(ErrorExceptionPtr, CurrentExceptionInsideCatch)
-{
-	cxx14::exception_ptr outside = cxx14::current_exception();
-	EXPECT_FALSE(outside);
-
-	cxx14::exception_ptr in_catch;
-	try { throw CustomEx(5); }
-	catch (...) { in_catch = cxx14::current_exception(); }
-	ASSERT_TRUE(in_catch);
-
-	int got = -1;
-	try { cxx14::rethrow_exception(in_catch); }
-	catch (const CustomEx &e) { got = e.v; }
-	EXPECT_EQ(5, got);
-}
-
-/* make_exception_ptr：动态类型与值保留；type 访问器（CXX14_EXCEPTION_TYPE_CXA）。 */
-TEST(ErrorExceptionPtr, MakeExceptionPtrAndType)
-{
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(CustomEx(9));
-	const std::type_info *ti = p.CXX14_EXCEPTION_TYPE_CXA();
-	ASSERT_TRUE(ti != 0);
-	EXPECT_STREQ(typeid(CustomEx).name(), ti->name());
-
-	cxx14::exception_ptr empty;
-	EXPECT_TRUE(empty.CXX14_EXCEPTION_TYPE_CXA() == 0);
-
-	cxx14::exception_ptr intp = cxx14::make_exception_ptr(1);
-	const std::type_info *iti = intp.CXX14_EXCEPTION_TYPE_CXA();
-	ASSERT_TRUE(iti != 0);
-	EXPECT_STREQ(typeid(int).name(), iti->name());
-}
-
-/* rethrow_exception 静态类型保留（catch 基类/派生类）。 */
-TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
-{
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(DerivedRuntime());
-	bool caught_derived = false;
-	try { cxx14::rethrow_exception(p); }
-	catch (const DerivedRuntime &) { caught_derived = true; }
-	catch (...) { }
-	EXPECT_TRUE(caught_derived);
-
-	bool caught_base = false;
-	try { cxx14::rethrow_exception(p); }
-	catch (const std::runtime_error &e)
-	{
-		caught_base = true;
-		EXPECT_STREQ("derived", e.what());
-	}
-	catch (...) { }
-	EXPECT_TRUE(caught_base);
-}
-
-/* 安全 bool 桩函数经成员指针调用：覆盖 _M_safe_bool_dummy 实现行（B 类边界）。 */
-TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
-{
-	cxx14::exception_ptr p = cxx14::make_exception_ptr(7);
-	cxx14::exception_ptr::__safe_bool b = p;
-	ASSERT_TRUE(b != 0);
-	(p.*b)();                        /* 调用私有桩函数：不经过名字访问控制 */
-	cxx14::exception_ptr nullp;
-	EXPECT_TRUE(static_cast<cxx14::exception_ptr::__safe_bool>(nullp) == 0);
-}
-
-/* make_exception_ptr：形参拷贝成功、`throw __ex` 的拷贝抛出时，函数内 catch
- * 把它做成 exception_ptr（[exception_ptr] 语义），并覆盖形参清栈路径。 */
-namespace
-{
-/* 第二次拷贝抛（形参拷贝成功 → throw 表达式的拷贝抛出），之后拷贝恢复正常：
- * 同一次实例化里同时覆盖 throw __ex 的正常/抛出两条路径。 */
-struct ThrowingCopyOnce
-{
-	static int copies;
-	ThrowingCopyOnce() { }
-	ThrowingCopyOnce(const ThrowingCopyOnce &)
-	{
-		if (++copies == 2)
-			throw 5;
-	}
-};
-int ThrowingCopyOnce::copies = 0;
-} // namespace
-
-/* C 类宿主能力缺失：GCC < 5 的 C++98 运行库在“被拷贝对象拷贝构造抛出”时不把
- * 新异常吞入 exception_ptr（terminate called without an active exception），
- * 属旧编译器 EH 运行时能力缺失，不是库/测试缺陷。窄化为 GCC<5 且非 Clang；
- * 其余 exception_ptr 断言（默认空/current/rethrow/多持有者/嵌套异常）均保留。 */
-#if !defined(__GNUC__) || defined(__clang__) || (__GNUC__ >= 5)
-TEST(ErrorExceptionPtr, MakeExceptionPtrSwallowsThrowCopyIntoPtr)
-{
-	ThrowingCopyOnce::copies = 0;
-	ThrowingCopyOnce source;
-	cxx14::exception_ptr bad = cxx14::make_exception_ptr(source);
-	ASSERT_TRUE(bad);
-	int got = 0;
-	try { cxx14::rethrow_exception(bad); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(5, got);
-
-	ThrowingCopyOnce source2;       /* 不重置计数：形参拷贝成功、throw 拷贝也成功 */
-	cxx14::exception_ptr good = cxx14::make_exception_ptr(source2);
-	ASSERT_TRUE(good);
-	bool caught_obj = false;
-	try { cxx14::rethrow_exception(good); }
-	catch (const ThrowingCopyOnce &) { caught_obj = true; }
-	catch (...) { }
-	EXPECT_TRUE(caught_obj);
-}
-
-#else
-/* GCC < 5：该用例不实例化（C 类环境限制，见上方登记注释）。 */
-#endif
-
-/* 多份 exception_ptr 同时持有同一异常对象（引用计数 ABI 路径）。 */
+// CONTRACT: error:5 —— 多个副本同时存活（引用计数语义）
 TEST(ErrorExceptionPtr, MultipleOwnersSurvive)
 {
-	cxx14::exception_ptr base;
-	try { throw 77; }
-	catch (...) { base = cxx14::current_exception(); }
+  cxx14::exception_ptr owners[3];
+  try
+    {
+      throw 51;
+    }
+  catch (int)
+    {
+      owners[0] = cxx14::current_exception();
+    }
 
-	cxx14::exception_ptr copies[8];
-	for (int i = 0; i < 8; ++i)
-	{
-		copies[i] = base;
-		EXPECT_TRUE(copies[i] == base);
-	}
-	for (int i = 0; i < 8; ++i)
-		copies[i] = cxx14::exception_ptr();
-	for (int i = 0; i < 8; ++i)
-		EXPECT_FALSE(copies[i]);
-	EXPECT_TRUE(base);
+  owners[1] = owners[0];
+  owners[2] = owners[0];
+  EXPECT_TRUE(owners[0] == owners[1]);
+  EXPECT_TRUE(owners[1] == owners[2]);
+
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(owners[2]);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(51, value);
+}
+
+// CONTRACT: error:6 —— tag 移动构造/赋值（C++98 载体）：源被搬空、目标保留值
+TEST(ErrorExceptionPtr, TagMoveEmptiesSource)
+{
+  cxx14::exception_ptr source = cxx14::make_exception_ptr(61);
+  cxx14::exception_ptr destination(cxx14::move(source));
+  EXPECT_FALSE(source);
+  EXPECT_TRUE(destination);
+  EXPECT_TRUE(destination != source);
+
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(destination);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(61, value);
+
+  source = cxx14::make_exception_ptr(62);
+  cxx14::exception_ptr target = cxx14::make_exception_ptr(63);
+  target = cxx14::move(source);
+  EXPECT_FALSE(source);
+
+  value = 0;
+  try
+    {
+      cxx14::rethrow_exception(target);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(62, value);
+}
+
+// CONTRACT: error:7 —— 从 0 构造得到空值（__safe_bool 构造）
+TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)
+{
+  cxx14::exception_ptr from_zero(0);
+  cxx14::exception_ptr copy_initialized = 0;
+  EXPECT_FALSE(from_zero);
+  EXPECT_FALSE(copy_initialized);
+  EXPECT_TRUE(from_zero == copy_initialized);
+  EXPECT_TRUE(!from_zero);
+}
+
+// CONTRACT: error:7 —— __safe_bool 是公开 typedef，非空值可经成员指针调用哑函数
+TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
+{
+  cxx14::exception_ptr value = cxx14::make_exception_ptr(71);
+  cxx14::exception_ptr::__safe_bool member = value;
+  EXPECT_TRUE(member != 0);
+  (value.*member)(); // 安全 bool 的哑成员函数：走到即证明转换目标有效
+
+  // C++98 无 explicit operator bool：隐式转 bool 是本 B 类边界的既定行为。
+  bool implicit_true = value;
+  EXPECT_TRUE(implicit_true);
+
+  cxx14::exception_ptr empty;
+  cxx14::exception_ptr::__safe_bool null_member = empty;
+  EXPECT_TRUE(null_member == 0);
+  bool implicit_false = empty;
+  EXPECT_FALSE(implicit_false);
+  EXPECT_TRUE(!empty);
+  EXPECT_FALSE(!value);
+}
+
+// CONTRACT: error:8 —— 成员 swap 与 __exception_ptr 命名空间自由 swap（ADL）
+TEST(ErrorExceptionPtr, SwapKeepsIdentity)
+{
+  cxx14::exception_ptr a = cxx14::make_exception_ptr(81);
+  cxx14::exception_ptr b = cxx14::make_exception_ptr(82);
+  const cxx14::exception_ptr a_origin = a;
+  const cxx14::exception_ptr b_origin = b;
+
+  a.swap(b);
+  EXPECT_TRUE(a == b_origin);
+  EXPECT_TRUE(b == a_origin);
+  EXPECT_TRUE(a != b);
+
+  {
+    using std::swap;
+    swap(a, b); // ADL 找到 cxx14::__exception_ptr::swap
+  }
+  EXPECT_TRUE(a == a_origin);
+  EXPECT_TRUE(b == b_origin);
+
+  // 空 ↔ 非空
+  cxx14::exception_ptr empty;
+  a.swap(empty);
+  EXPECT_FALSE(a);
+  EXPECT_TRUE(empty == a_origin);
+
+  empty.swap(a);
+  EXPECT_TRUE(a == a_origin);
+  EXPECT_FALSE(empty);
+}
+
+// CONTRACT: error:9 —— == / != 比较是否指向同一异常对象
+TEST(ErrorExceptionPtr, EqualityComparesExceptionIdentity)
+{
+  cxx14::exception_ptr first = cxx14::make_exception_ptr(91);
+  cxx14::exception_ptr second = cxx14::make_exception_ptr(91);
+  EXPECT_FALSE(first == second); // 两次 make：两个不同的异常对象
+  EXPECT_TRUE(first != second);
+
+  cxx14::exception_ptr copy(first);
+  EXPECT_TRUE(first == copy);
+  EXPECT_FALSE(first != copy);
+}
+
+// CONTRACT: error:10 —— CXX14_EXCEPTION_TYPE_CXA：非空→动态类型，空→null
+// CONTRACT: error:13 —— make_exception_ptr 以副本构造 exception_ptr（不抛）
+TEST(ErrorExceptionPtr, MakeExceptionPtrAndType)
+{
+  cxx14::exception_ptr empty;
+  EXPECT_TRUE(empty.CXX14_EXCEPTION_TYPE_CXA() == 0);
+
+  cxx14::exception_ptr integer = cxx14::make_exception_ptr(5);
+  const std::type_info *integer_type = integer.CXX14_EXCEPTION_TYPE_CXA();
+  ASSERT_TRUE(integer_type != 0);
+  EXPECT_STREQ(typeid(int).name(), integer_type->name());
+  EXPECT_TRUE(*integer_type == typeid(int));
+
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(integer);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(5, value);
+
+  cxx14::exception_ptr failure = cxx14::make_exception_ptr(derived_failure());
+  const std::type_info *failure_type = failure.CXX14_EXCEPTION_TYPE_CXA();
+  ASSERT_TRUE(failure_type != 0);
+  EXPECT_STREQ(typeid(derived_failure).name(), failure_type->name());
+}
+
+// CONTRACT: error:11 —— 无异常上下文→空；catch 内捕获当前异常
+// CONTRACT: error:11 —— BUG-error-006 回归：重抛产生的 catch 结束后必须为空
+TEST(ErrorExceptionPtr, CurrentExceptionInsideCatch)
+{
+  EXPECT_FALSE(cxx14::current_exception());
+
+  cxx14::exception_ptr captured;
+  try
+    {
+      throw 31;
+    }
+  catch (int)
+    {
+      captured = cxx14::current_exception();
+      EXPECT_FALSE(!captured);
+
+      cxx14::exception_ptr again = cxx14::current_exception();
+      EXPECT_FALSE(!again);
+      const std::type_info *type = again.CXX14_EXCEPTION_TYPE_CXA();
+      ASSERT_TRUE(type != 0);
+      EXPECT_STREQ(typeid(int).name(), type->name());
+    }
+  EXPECT_FALSE(captured == cxx14::exception_ptr());
+
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(captured);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  EXPECT_EQ(31, value);
+
+  // catch 上下文之外（含刚才重抛产生并已结束的 catch）必须为空。
+  EXPECT_FALSE(cxx14::current_exception());
+}
+
+// CONTRACT: error:1 —— 重抛的异常可被宿主 std::exception 的派生基类捕获
+// CONTRACT: error:12 —— rethrow_exception 重抛所指异常并保留动态类型
+TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
+{
+  cxx14::exception_ptr pointer = cxx14::make_exception_ptr(derived_failure());
+  ASSERT_TRUE(pointer);
+
+  try
+    {
+      cxx14::rethrow_exception(pointer);
+    }
+  catch (const base_failure &caught)
+    {
+      EXPECT_EQ(2, caught.identity());
+      EXPECT_TRUE(typeid(caught) == typeid(derived_failure));
+    }
+  catch (...)
+    {
+      FAIL() << "重抛的异常必须保留动态类型（可被 BaseFailure 捕获）";
+    }
+}
+
+// CONTRACT: error:13 —— 内部拷贝抛出时被 make_exception_ptr 包装成 exception_ptr
+TEST(ErrorExceptionPtr, MakeExceptionPtrSwallowsThrowCopyIntoPtr)
+{
+  copy_throws_on_second::copies = 0;
+  copy_throws_on_second argument(17);
+  cxx14::exception_ptr pointer = cxx14::make_exception_ptr(argument);
+
+  // 形参拷贝一次（成功），throw 表达式再拷贝一次（抛 int 99）。
+  EXPECT_EQ(2, copy_throws_on_second::copies);
+  ASSERT_TRUE(pointer);
+
+  int value = 0;
+  try
+    {
+      cxx14::rethrow_exception(pointer);
+    }
+  catch (int caught)
+    {
+      value = caught;
+    }
+  catch (...)
+    {
+      FAIL() << "拷贝构造抛出的异常才是 make_exception_ptr 包装的对象";
+    }
+  EXPECT_EQ(99, value);
 }

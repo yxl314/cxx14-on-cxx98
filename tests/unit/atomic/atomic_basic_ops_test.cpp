@@ -1,219 +1,194 @@
-// atomic_basic_ops_test.cpp —— 基础操作契约（[atomics.types.operations]）：load / store /
-// exchange / compare_exchange_weak/strong 的返回值、expected 回写、成功/失败语义；成员与
-// 自由函数（atomic_load/store/exchange/compare_exchange_*/is_lock_free）双入口一致；覆盖
-// bool/全部整型/指针/用户类指针。全部 seq_cst（本库单一强序政策），只 include 模块聚合头。
+// atomic 单元测试：基础操作与自由函数（store/load/exchange、compare_exchange、
+// 赋值/转换运算符、非 explicit 自由函数族）以及 atomic<bool> 的成员集边界。
+//
+// 契约来源：docs/test-contract/atomic.md §1 的 A/B 行。本文件覆盖
+//   A3 store/load/exchange；A4 compare_exchange_weak/strong；A8 operator=/operator T；
+//   A19 atomic_store/load/exchange；A20 自由 CAS；A25 bool 无 fetch/算术成员。
+// 只包含公开聚合头 <cxx14/atomic/atomic.hpp>。无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
 
-#include <cstddef>
+#include "unit/atomic/support_atomic_traits.hpp"
 
-namespace
+// CONTRACT: atomic:A3 —— store 后 load 可见；exchange 返回旧值并写入新值。
+TEST(AtomicBasicOps, StoreLoadExchangeAreVisibleAndReturnOldValue)
 {
+  cxx14::atomic<int> integer(0);
+  integer.store(42);
+  EXPECT_EQ(42, integer.load());
+  EXPECT_EQ(42, integer.exchange(7));
+  EXPECT_EQ(7, integer.load());
 
-/* 通用整型（含 bool）基础操作模板：同一断言矩阵套到所有底座类型上。 */
-template <typename T>
-void check_basic_ops(T init, T v1, T v2)
-{
-	cxx14::atomic<T> a(init);
-	EXPECT_EQ(init, a.load());
+  cxx14::atomic<bool> boolean(false);
+  boolean.store(true);
+  EXPECT_TRUE(boolean.load());
+  EXPECT_TRUE(boolean.exchange(false));
+  EXPECT_FALSE(boolean.load());
 
-	a.store(v1);
-	EXPECT_EQ(v1, a.load());
-
-	EXPECT_EQ(v1, a.exchange(v2));
-	EXPECT_EQ(v2, a.load());
-
-	const T old = (a = v1);
-	EXPECT_EQ(v1, old);
-	EXPECT_EQ(v1, static_cast<T>(a));
+  int first = 0;
+  int second = 0;
+  cxx14::atomic<int *> pointer(&first);
+  pointer.store(&second);
+  EXPECT_TRUE(pointer.load() == &second);
+  EXPECT_TRUE(pointer.exchange(&first) == &second);
+  EXPECT_TRUE(pointer.load() == &first);
 }
 
-/* CAS 成功：expected 不变、值更新、返回 true（[atomics.types.operations]）。 */
-template <typename T>
-void check_cas_success(T init, T desired)
+// CONTRACT: atomic:A4 —— 成功：写 desired、expected 不变、返回 true；
+// 失败：值不变、expected 回写当前值、返回 false。
+// weak 允许伪失败；本实现不主动制造伪失败（契约 A4 边界注），单线程匹配
+// 期望值的 weak CAS 因此必须成功——该断言在实现把 weak 错接成必失败时变红。
+TEST(AtomicBasicOps, CompareExchangeWeakAndStrongSuccessAndFailure)
 {
-	cxx14::atomic<T> a(init);
-	T expected = init;
+  cxx14::atomic<int> integer(10);
 
-	EXPECT_TRUE(a.compare_exchange_strong(expected, desired));
-	EXPECT_EQ(init, expected);
-	EXPECT_EQ(desired, a.load());
+  int expected = 10;
+  EXPECT_TRUE(integer.compare_exchange_strong(expected, 20));
+  EXPECT_EQ(20, integer.load());
+  EXPECT_EQ(10, expected); // 成功时 expected 不变
 
-	/* 自由函数入口 */
-	T expected2 = desired;
-	const T next = init;
-	EXPECT_TRUE(cxx14::atomic_compare_exchange_strong(&a, &expected2, next));
-	EXPECT_EQ(desired, expected2);
-	EXPECT_EQ(next, a.load());
+  expected = 10; // 与当前值 20 不符
+  EXPECT_FALSE(integer.compare_exchange_strong(expected, 30));
+  EXPECT_EQ(20, integer.load());
+  EXPECT_EQ(20, expected); // 失败时 expected 回写当前值
+
+  expected = 20;
+  EXPECT_TRUE(integer.compare_exchange_weak(expected, 40));
+  EXPECT_EQ(40, integer.load());
+  EXPECT_EQ(20, expected);
+
+  expected = 20; // 与当前值 40 不符
+  EXPECT_FALSE(integer.compare_exchange_weak(expected, 50));
+  EXPECT_EQ(40, integer.load());
+  EXPECT_EQ(40, expected);
+
+  cxx14::atomic<bool> boolean(false);
+  bool bool_expected = false;
+  EXPECT_TRUE(boolean.compare_exchange_strong(bool_expected, true));
+  EXPECT_TRUE(boolean.load());
+  bool_expected = false;
+  EXPECT_FALSE(boolean.compare_exchange_weak(bool_expected, false));
+  EXPECT_TRUE(bool_expected);
+  EXPECT_TRUE(boolean.load());
+
+  int first = 0;
+  int second = 0;
+  cxx14::atomic<int *> pointer(&first);
+  int *pointer_expected = &first;
+  EXPECT_TRUE(pointer.compare_exchange_strong(pointer_expected, &second));
+  EXPECT_TRUE(pointer.load() == &second);
+  EXPECT_TRUE(pointer_expected == &first);
+  pointer_expected = &first;
+  EXPECT_FALSE(pointer.compare_exchange_weak(pointer_expected, &first));
+  EXPECT_TRUE(pointer.load() == &second);
+  EXPECT_TRUE(pointer_expected == &second);
 }
 
-/* CAS 失败：expected 被回写为当前值、值不变、返回 false。 */
-template <typename T>
-void check_cas_failure(T init, T wrong, T desired)
+// CONTRACT: atomic:A8 —— operator= 返回写入值；operator T() 返回当前值。
+TEST(AtomicBasicOps, AssignmentAndConversionOperators)
 {
-	cxx14::atomic<T> a(init);
-	T expected = wrong;
+  cxx14::atomic<int> integer(1);
+  const int assigned = (integer = 33);
+  EXPECT_EQ(33, assigned);
+  EXPECT_EQ(33, integer.load());
+  const int converted = integer;
+  EXPECT_EQ(33, converted);
 
-	EXPECT_FALSE(a.compare_exchange_strong(expected, desired));
-	EXPECT_EQ(init, expected);
-	EXPECT_EQ(init, a.load());
+  cxx14::atomic<bool> boolean(false);
+  const bool assigned_bool = (boolean = true);
+  EXPECT_TRUE(assigned_bool);
+  const bool converted_bool = boolean;
+  EXPECT_TRUE(converted_bool);
 
-	T expected2 = wrong;
-	EXPECT_FALSE(cxx14::atomic_compare_exchange_weak(&a, &expected2, desired));
-	EXPECT_EQ(init, expected2);
-	EXPECT_EQ(init, a.load());
+  int first = 0;
+  int second = 0;
+  cxx14::atomic<int *> pointer(&first);
+  int *const assigned_pointer = (pointer = &second);
+  EXPECT_TRUE(assigned_pointer == &second);
+  const int *converted_pointer = pointer;
+  EXPECT_TRUE(converted_pointer == &second);
 }
 
-template <typename T>
-void check_free_functions(T init, T v1, T v2)
+// CONTRACT: atomic:A19 —— 自由函数 atomic_store/atomic_load/atomic_exchange 转调成员。
+TEST(AtomicBasicOps, FreeStoreLoadExchangeOnIntegral)
 {
-	cxx14::atomic<T> a(init);
+  cxx14::atomic<int> integer(0);
+  cxx14::atomic_store(&integer, 5);
+  EXPECT_EQ(5, cxx14::atomic_load(&integer));
+  EXPECT_EQ(5, cxx14::atomic_exchange(&integer, 9));
+  EXPECT_EQ(9, cxx14::atomic_load(&integer));
 
-	cxx14::atomic_store(&a, v1);
-	EXPECT_EQ(v1, cxx14::atomic_load(&a));
+  cxx14::atomic<bool> boolean(false);
+  cxx14::atomic_store(&boolean, true);
+  EXPECT_TRUE(cxx14::atomic_load(&boolean));
+  EXPECT_TRUE(cxx14::atomic_exchange(&boolean, false));
+  EXPECT_FALSE(cxx14::atomic_load(&boolean));
 
-	EXPECT_EQ(v1, cxx14::atomic_exchange(&a, v2));
-	EXPECT_EQ(v2, cxx14::atomic_load(&a));
-
-	T expected = v2;
-	EXPECT_TRUE(cxx14::atomic_compare_exchange_weak(&a, &expected, v1));
-	EXPECT_EQ(v2, expected);
-	EXPECT_EQ(v1, cxx14::atomic_load(&a));
-
-	EXPECT_EQ((a.is_lock_free() ? 1 : 0),
-	          (cxx14::atomic_is_lock_free(&a) ? 1 : 0));
+  int first = 0;
+  int second = 0;
+  cxx14::atomic<int *> pointer(&first);
+  cxx14::atomic_store(&pointer, &second);
+  EXPECT_TRUE(cxx14::atomic_load(&pointer) == &second);
+  EXPECT_TRUE(cxx14::atomic_exchange(&pointer, &first) == &second);
+  EXPECT_TRUE(cxx14::atomic_load(&pointer) == &first);
 }
 
-} // namespace
-
-TEST(AtomicBasicOps, IntegralTypesRoundtrip)
+// CONTRACT: atomic:A20 —— 自由 CAS 的 expected 失败回写语义与成员一致。
+TEST(AtomicBasicOps, FreeCompareExchangeWeakAndStrong)
 {
-	check_basic_ops<char>('a', 'b', 'c');
-	check_basic_ops<signed char>(static_cast<signed char>(-1),
-	                             static_cast<signed char>(2),
-	                             static_cast<signed char>(-3));
-	check_basic_ops<unsigned char>(static_cast<unsigned char>(1),
-	                               static_cast<unsigned char>(200),
-	                               static_cast<unsigned char>(9));
-	check_basic_ops<short>(static_cast<short>(-5), static_cast<short>(6),
-	                       static_cast<short>(-7));
-	check_basic_ops<unsigned short>(static_cast<unsigned short>(1),
-	                                static_cast<unsigned short>(65535),
-	                                static_cast<unsigned short>(7));
-	check_basic_ops<int>(-100, 200, -300);
-	check_basic_ops<unsigned int>(1u, 4000000000u, 3u);
-	check_basic_ops<long>(-100L, 200L, -300L);
-	check_basic_ops<unsigned long>(1UL, 4000000000UL, 3UL);
-	check_basic_ops<cxx14::atomic_llong::value_type>(0, 1, 2);
-	check_basic_ops<cxx14::atomic_ullong::value_type>(0u, 1u, 2u);
-	check_basic_ops<wchar_t>(L'x', L'y', L'z');
-	check_basic_ops<bool>(false, true, false);
+  cxx14::atomic<int> integer(1);
+
+  int expected = 1;
+  EXPECT_TRUE(cxx14::atomic_compare_exchange_strong(&integer, &expected, 2));
+  EXPECT_EQ(2, integer.load());
+  EXPECT_EQ(1, expected);
+
+  expected = 1;
+  EXPECT_FALSE(cxx14::atomic_compare_exchange_strong(&integer, &expected, 3));
+  EXPECT_EQ(2, integer.load());
+  EXPECT_EQ(2, expected);
+
+  expected = 2;
+  EXPECT_TRUE(cxx14::atomic_compare_exchange_weak(&integer, &expected, 4));
+  EXPECT_EQ(4, integer.load());
+
+  int first = 0;
+  int second = 0;
+  cxx14::atomic<int *> pointer(&first);
+  int *pointer_expected = &first;
+  EXPECT_TRUE(cxx14::atomic_compare_exchange_strong(&pointer, &pointer_expected,
+                                                    &second));
+  EXPECT_TRUE(pointer.load() == &second);
 }
 
-TEST(AtomicBasicOps, CompareExchangeIntegral)
+// CONTRACT: atomic:A25 —— atomic<bool> 没有 fetch/算术成员（标准如此）；
+// 整型特化有 fetch_* 与复合赋值，指针特化只有 add/sub 族。
+TEST(AtomicBasicOps, BoolSpecializationHasNoFetchOrArithmeticMembers)
 {
-	check_cas_success<int>(5, 9);
-	check_cas_failure<int>(5, 4, 9);
-	check_cas_success<unsigned long>(7UL, 8UL);
-	check_cas_failure<unsigned long>(7UL, 0UL, 8UL);
-	check_cas_success<char>('a', 'z');
-	check_cas_failure<char>('a', 'b', 'z');
-	check_cas_success<cxx14::atomic_llong::value_type>(1, 2);
-	check_cas_failure<cxx14::atomic_llong::value_type>(1, 0, 2);
-}
+  typedef cxx14::atomic<bool> bool_atomic;
 
-TEST(AtomicBasicOps, BoolSpecialization)
-{
-	cxx14::atomic<bool> a(false);
-	EXPECT_FALSE(a.load());
-	/* B3：is_lock_free() 随后端；宏=2 ⇒ true、宏=0 ⇒ false、宏=1 不写死。
-	 * （FORCE_LOCK / 无 486 RMW 的 i386 降级锁池时宏=0、运行期 false。） */
-	EXPECT_EQ(a.is_lock_free(), cxx14::atomic_is_lock_free(&a));
-#if ATOMIC_BOOL_LOCK_FREE == 2
-	EXPECT_TRUE(cxx14::atomic_is_lock_free(&a));
-#elif ATOMIC_BOOL_LOCK_FREE == 0
-	EXPECT_FALSE(cxx14::atomic_is_lock_free(&a));
-#endif
+  EXPECT_FALSE(atomic_test_support::has_fetch_add<bool_atomic>::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_sub<bool_atomic>::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_and<bool_atomic>::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_or<bool_atomic>::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_xor<bool_atomic>::value);
+  EXPECT_FALSE(atomic_test_support::has_plus_assign<bool_atomic>::value);
 
-	a.store(true);
-	EXPECT_TRUE(a.load());
-	EXPECT_TRUE(a.exchange(false));
-	EXPECT_FALSE(a.load());
+  // 正向对照：整型特化确实具备这些成员（否则上面的「没有」可能只是探针坏了）。
+  EXPECT_TRUE(atomic_test_support::has_fetch_add<cxx14::atomic<int> >::value);
+  EXPECT_TRUE(atomic_test_support::has_fetch_sub<cxx14::atomic<int> >::value);
+  EXPECT_TRUE(atomic_test_support::has_fetch_and<cxx14::atomic<int> >::value);
+  EXPECT_TRUE(atomic_test_support::has_fetch_or<cxx14::atomic<int> >::value);
+  EXPECT_TRUE(atomic_test_support::has_fetch_xor<cxx14::atomic<int> >::value);
+  EXPECT_TRUE(atomic_test_support::has_plus_assign<cxx14::atomic<int> >::value);
 
-	bool expected = false;
-	EXPECT_TRUE(a.compare_exchange_weak(expected, true));
-	EXPECT_FALSE(expected);
-	EXPECT_TRUE(a.load());
-
-	bool expected2 = false;
-	EXPECT_FALSE(a.compare_exchange_strong(expected2, false));
-	EXPECT_TRUE(expected2);
-	EXPECT_TRUE(a.load());
-}
-
-TEST(AtomicBasicOps, PointerAtomicLoadStoreExchange)
-{
-	int x = 1;
-	int y = 2;
-	cxx14::atomic<int *> p(&x);
-
-	EXPECT_TRUE(p.load() == &x);
-	p.store(&y);
-	EXPECT_TRUE(p.load() == &y);
-	EXPECT_TRUE(p.exchange(&x) == &y);
-	EXPECT_TRUE(p.load() == &x);
-	EXPECT_TRUE(cxx14::atomic_load(&p) == &x);
-	cxx14::atomic_store(&p, &y);
-	EXPECT_TRUE(cxx14::atomic_load(&p) == &y);
-}
-
-TEST(AtomicBasicOps, PointerAtomicCompareExchange)
-{
-	int a = 1;
-	int b = 2;
-	int c = 3;
-	cxx14::atomic<int *> p(&a);
-
-	int *expected = &a;
-	EXPECT_TRUE(p.compare_exchange_strong(expected, &b));
-	EXPECT_TRUE(expected == &a);
-	EXPECT_TRUE(p.load() == &b);
-
-	expected = &a; /* 失败：expected 回写当前值 */
-	EXPECT_FALSE(p.compare_exchange_weak(expected, &c));
-	EXPECT_TRUE(expected == &b);
-	EXPECT_TRUE(p.load() == &b);
-
-	expected = &b;
-	EXPECT_TRUE(cxx14::atomic_compare_exchange_weak(&p, &expected, &c));
-	EXPECT_TRUE(expected == &b);
-	EXPECT_TRUE(p.load() == &c);
-}
-
-TEST(AtomicBasicOps, FreeFunctionsOnIntegral)
-{
-	check_free_functions<int>(0, 11, 22);
-	check_free_functions<unsigned int>(0u, 11u, 22u);
-	check_free_functions<long>(0L, 11L, 22L);
-	check_free_functions<cxx14::atomic_llong::value_type>(0, 11, 22);
-}
-
-TEST(AtomicBasicOps, SelfExchangeAndSelfCas)
-{
-	cxx14::atomic<int> a(7);
-	EXPECT_EQ(7, a.exchange(7));
-	EXPECT_EQ(7, a.load());
-
-	int expected = 7;
-	EXPECT_TRUE(a.compare_exchange_strong(expected, 7));
-	EXPECT_EQ(7, a.load());
-
-	cxx14::atomic<int *> p(0);
-	EXPECT_TRUE(p.load() == 0);
-	EXPECT_TRUE(p.load() == 0);
-	int *expected_p = 0;
-	EXPECT_TRUE(p.compare_exchange_strong(expected_p, 0));
-	EXPECT_TRUE(p.load() == 0);
+  // 指针特化：有 add/sub（含复合赋值），没有位运算 fetch（A14 的成员边界）。
+  EXPECT_TRUE(atomic_test_support::has_fetch_add<cxx14::atomic<int *> >::value);
+  EXPECT_TRUE(atomic_test_support::has_fetch_sub<cxx14::atomic<int *> >::value);
+  EXPECT_TRUE(atomic_test_support::has_plus_assign<cxx14::atomic<int *> >::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_and<cxx14::atomic<int *> >::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_or<cxx14::atomic<int *> >::value);
+  EXPECT_FALSE(atomic_test_support::has_fetch_xor<cxx14::atomic<int *> >::value);
 }

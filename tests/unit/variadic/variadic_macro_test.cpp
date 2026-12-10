@@ -1,116 +1,138 @@
-// tests/unit/variadic/variadic_macro_test.cpp
+// variadic 单元测试（六）：手写类型表的元数宏族。
 //
-// 契约簇：元数宏族（variadic.hpp §5 + 平台扩展头，公开便利层）：
-//   * CXX14_TYPELIST_1..8：固定元数宏，严格标准路径（不依赖 C99 变参宏）；
-//   * CXX14_TYPELIST(...)：1~8 元统一入口（依赖 GNU/C99 __VA_ARGS__ 扩展，
-//     仅 g++/clang++；9 元以上命中显式错误宏，见负向用例）；
-//   * CXX14_PP_NARG(...)：计数 1~16（哨兵表上限 16，9~16 只用于诊断）；
-//   * 宏展开结果可直接用于 typedef / 模板实参 / construct 的类型表实参；
-//   * 空表请直接写 cxx14::null_type（不提供 CXX14_TYPELIST_0 / 空调用）。
-
-#include <cxx14/variadic/variadic.hpp>
+// 契约来源：docs/test-contract/variadic.md 的 A/B 行（#28~#31）与 C 类边界
+// （#32 的 typedef 中转正向面）。“9 元及以上必须编译失败”的失败面由
+// tests/negative/variadic/ 的负向用例固化，运行期只测可用面。
+// 契约标记格式（一行一个）：// CONTRACT: variadic:<契约行号>
 
 #include <gtest/gtest.h>
 
-#include <cstddef>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-#include "variadic_test_util.hpp"
-
-int vtest::variadic_target::ctor_calls = 0;
+#include "unit/variadic/support_variadic_targets.hpp"
+#include "unit/variadic/support_variadic_types.hpp"
 
 namespace
 {
 
-typedef ::cxx14::null_type null_type;
+// 固定元数宏 CXX14_TYPELIST_1..8 展开出的 1~8 元类型表。
+typedef CXX14_TYPELIST_1(int) fixed1;
+typedef CXX14_TYPELIST_2(int, char) fixed2;
+typedef CXX14_TYPELIST_3(int, char, double) fixed3;
+typedef CXX14_TYPELIST_4(int, char, double, long) fixed4;
+typedef CXX14_TYPELIST_5(int, char, double, long, float) fixed5;
+typedef CXX14_TYPELIST_6(int, char, double, long, float, short) fixed6;
+typedef CXX14_TYPELIST_7(int, char, double, long, float, short, unsigned) fixed7;
+typedef CXX14_TYPELIST_8(int, char, double, long, float, short, unsigned, bool)
+  fixed8;
 
-// 手写期望结构，逐元数比对宏展开结果（元素类型相同 + 顺序相同）。
-typedef ::cxx14::typelist<int> expected1;
-typedef ::cxx14::typelist<int, ::cxx14::typelist<char> > expected2;
-typedef ::cxx14::typelist<int, ::cxx14::typelist<char,
-                                               ::cxx14::typelist<double> > >
-    expected3;
-typedef CXX14_TYPELIST_4(int, char, double, long) expected4;
-typedef CXX14_TYPELIST_5(int, char, double, long, short) expected5;
-typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) expected6;
-typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) expected7;
-typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
-                         bool) expected8;
+// 统一入口 CXX14_TYPELIST(...) 按实参个数分派出的 1~8 元类型表。
+typedef CXX14_TYPELIST(int) unified1;
+typedef CXX14_TYPELIST(int, char) unified2;
+typedef CXX14_TYPELIST(int, char, double) unified3;
+typedef CXX14_TYPELIST(int, char, double, long) unified4;
+typedef CXX14_TYPELIST(int, char, double, long, float) unified5;
+typedef CXX14_TYPELIST(int, char, double, long, float, short) unified6;
+typedef CXX14_TYPELIST(int, char, double, long, float, short, unsigned) unified7;
+typedef CXX14_TYPELIST(int, char, double, long, float, short, unsigned, bool)
+  unified8;
 
-// 含裸模板逗号的类型：宏实参不能直接写 `two<int, char>`，必须先 typedef 中转
-// （契约 #32；负向见 neg_variadic_paren_workaround.cpp /
-// neg_variadic_bare_template_comma.cpp）。
-template <class A, class B>
-struct two_types
-{
-  typedef A first;
-  typedef B second;
-};
+// 手工展开的对照表（用公开 typelist 逐层拼，不依赖被测宏）。
+typedef cxx14::typelist<bool> manual8_tail;
+typedef cxx14::typelist<unsigned, manual8_tail> manual8_7;
+typedef cxx14::typelist<short, manual8_7> manual8_6;
+typedef cxx14::typelist<float, manual8_6> manual8_5;
+typedef cxx14::typelist<long, manual8_5> manual8_4;
+typedef cxx14::typelist<double, manual8_4> manual8_3;
+typedef cxx14::typelist<char, manual8_3> manual8_2;
+typedef cxx14::typelist<int, manual8_2> manual8_1;
 
 } // namespace
 
-// 固定元数宏 1..8
+// CONTRACT: variadic:28
+// 固定元数宏 1..8 元：展开为对应元数的 cxx14::typelist，元素逐位正确
 TEST(VariadicMacro, FixedArityMacros)
 {
-  typedef CXX14_TYPELIST_1(int) m1;
-  EXPECT_TRUE((vtest::same<m1, expected1>::value));
+  EXPECT_EQ(1u, vtest::meta_value(cxx14::tuple_size<fixed1>::value));
+  EXPECT_EQ(2u, vtest::meta_value(cxx14::tuple_size<fixed2>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<fixed3>::value));
+  EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<fixed4>::value));
+  EXPECT_EQ(5u, vtest::meta_value(cxx14::tuple_size<fixed5>::value));
+  EXPECT_EQ(6u, vtest::meta_value(cxx14::tuple_size<fixed6>::value));
+  EXPECT_EQ(7u, vtest::meta_value(cxx14::tuple_size<fixed7>::value));
+  EXPECT_EQ(8u, vtest::meta_value(cxx14::tuple_size<fixed8>::value));
 
-  typedef CXX14_TYPELIST_2(int, char) m2;
-  EXPECT_TRUE((vtest::same<m2, expected2>::value));
+  EXPECT_TRUE((cxx14::is_same<fixed1, cxx14::typelist<int> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, fixed2>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, fixed2>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, fixed3>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, fixed3>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, fixed3>::type, double>::value));
 
-  typedef CXX14_TYPELIST_3(int, char, double) m3;
-  EXPECT_TRUE((vtest::same<m3, expected3>::value));
-
-  typedef CXX14_TYPELIST_4(int, char, double, long) m4;
-  EXPECT_TRUE((vtest::same<m4, expected4>::value));
-
-  typedef CXX14_TYPELIST_5(int, char, double, long, short) m5;
-  EXPECT_TRUE((vtest::same<m5, expected5>::value));
-
-  typedef CXX14_TYPELIST_6(int, char, double, long, short, unsigned) m6;
-  EXPECT_TRUE((vtest::same<m6, expected6>::value));
-
-  typedef CXX14_TYPELIST_7(int, char, double, long, short, unsigned, float) m7;
-  EXPECT_TRUE((vtest::same<m7, expected7>::value));
-
-  typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
-                           bool) m8;
-  EXPECT_TRUE((vtest::same<m8, expected8>::value));
-
-  // 元数正确
-  EXPECT_TRUE(::cxx14::tuple_size<m8>::value == 8u);
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<7, m8>::type, bool>::value));
+  // 8 元逐位检查（首、中、尾）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, fixed8>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<3, fixed8>::type, long>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<7, fixed8>::type, bool>::value));
+  EXPECT_TRUE((cxx14::is_same<fixed8, manual8_1>::value));
 }
 
-// 统一入口 CXX14_TYPELIST(...)（1~8 元）
+// CONTRACT: variadic:29
+// 统一入口 CXX14_TYPELIST(...)：按实参个数分派到固定元数宏，1~8 元与固定宏同型
 TEST(VariadicMacro, UnifiedEntry)
 {
-  typedef CXX14_TYPELIST(int) u1;
-  EXPECT_TRUE((vtest::same<u1, expected1>::value));
+  EXPECT_EQ(1u, vtest::meta_value(cxx14::tuple_size<unified1>::value));
+  EXPECT_EQ(2u, vtest::meta_value(cxx14::tuple_size<unified2>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<unified3>::value));
+  EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<unified4>::value));
+  EXPECT_EQ(5u, vtest::meta_value(cxx14::tuple_size<unified5>::value));
+  EXPECT_EQ(6u, vtest::meta_value(cxx14::tuple_size<unified6>::value));
+  EXPECT_EQ(7u, vtest::meta_value(cxx14::tuple_size<unified7>::value));
+  EXPECT_EQ(8u, vtest::meta_value(cxx14::tuple_size<unified8>::value));
 
-  typedef CXX14_TYPELIST(int, char) u2;
-  EXPECT_TRUE((vtest::same<u2, expected2>::value));
+  EXPECT_TRUE((cxx14::is_same<unified1, fixed1>::value));
+  EXPECT_TRUE((cxx14::is_same<unified2, fixed2>::value));
+  EXPECT_TRUE((cxx14::is_same<unified3, fixed3>::value));
+  EXPECT_TRUE((cxx14::is_same<unified4, fixed4>::value));
+  EXPECT_TRUE((cxx14::is_same<unified5, fixed5>::value));
+  EXPECT_TRUE((cxx14::is_same<unified6, fixed6>::value));
+  EXPECT_TRUE((cxx14::is_same<unified7, fixed7>::value));
+  EXPECT_TRUE((cxx14::is_same<unified8, fixed8>::value));
 
-  typedef CXX14_TYPELIST(int, char, double) u3;
-  EXPECT_TRUE((vtest::same<u3, expected3>::value));
-
-  typedef CXX14_TYPELIST(int, char, double, long) u4;
-  EXPECT_TRUE((vtest::same<u4, expected4>::value));
-  typedef CXX14_TYPELIST(int, char, double, long, short) u5;
-  EXPECT_TRUE((vtest::same<u5, expected5>::value));
-  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned) u6;
-  EXPECT_TRUE((vtest::same<u6, expected6>::value));
-  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float) u7;
-  EXPECT_TRUE((vtest::same<u7, expected7>::value));
-  typedef CXX14_TYPELIST(int, char, double, long, short, unsigned, float, bool)
-      u8;
-  EXPECT_TRUE((vtest::same<u8, expected8>::value));
-
-  // 统一入口 1..8 元与固定宏完全同型
-  typedef CXX14_TYPELIST_3(int, char, double) f3;
-  EXPECT_TRUE((vtest::same<u3, f3>::value));
+  // 空表不靠 0 元宏：直接写 cxx14::null_type（空调用属负向用例）。
+  EXPECT_EQ(0u, vtest::meta_value(cxx14::tuple_size<cxx14::null_type>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::push_front<cxx14::null_type, int>::type,
+                              fixed1>::value));
 }
 
-// CXX14_PP_NARG：1~16 计数
+// CONTRACT: variadic:29
+// 宏可作类型实参（模板实参/typedef 中转）：展开后的类型表可直接参与其它公开模板
+TEST(VariadicMacro, MacroAsTypeArgument)
+{
+  // 作为模板实参：CXX14_TYPELIST(...) 直接出现在 <...> 里。
+  const unsigned size2 = cxx14::tuple_size<CXX14_TYPELIST_2(int, char) >::value;
+  EXPECT_EQ(2u, size2);
+
+  // 作为 construct 的类型表实参（typedef 中转后同样可用）。
+  typedef CXX14_TYPELIST_4(int, char, double, long) inline4;
+  EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<inline4>::value));
+
+  vtest::Recorder* p =
+    cxx14::variadic::construct<vtest::Recorder, CXX14_TYPELIST_3(int, int, int)>::apply(
+      1, 2, 3);
+  EXPECT_EQ(3, p->arity);
+  EXPECT_EQ(321, p->sum);
+  delete p;
+
+  // push_back 的接受者也可以是宏展开出的类型表。
+  typedef cxx14::push_back<CXX14_TYPELIST_2(int, char), double>::type appended;
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<appended>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, appended>::type, double>::value));
+}
+
+// CONTRACT: variadic:30
+// CONTRACT: variadic:31
+// CXX14_PP_NARG 计数 1~16（9~16 只用于诊断分派，不是接口上限）
 TEST(VariadicMacro, NargCount)
 {
   EXPECT_EQ(1, CXX14_PP_NARG(a));
@@ -128,61 +150,24 @@ TEST(VariadicMacro, NargCount)
   EXPECT_EQ(13, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m));
   EXPECT_EQ(14, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n));
   EXPECT_EQ(15, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o));
-  EXPECT_EQ(16,
-            CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p));
+  EXPECT_EQ(16, CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p));
 }
 
-// 宏展开结果直接作为 construct 的类型表 / 模板实参使用
-TEST(VariadicMacro, MacroAsTypeArgument)
-{
-  typedef CXX14_TYPELIST(int, int, int) tl3;
-  vtest::variadic_target *__p =
-      ::cxx14::variadic::construct<vtest::variadic_target, tl3>::apply(4, 5, 6);
-  ASSERT_TRUE(__p != 0);
-  EXPECT_EQ(3, __p->arity);
-  EXPECT_EQ(15, __p->sum);
-  delete __p;
-
-  // 直接内联在模板实参位
-  vtest::variadic_target *__q =
-      ::cxx14::variadic::construct<vtest::variadic_target,
-                                   CXX14_TYPELIST(int, int)>::apply(7, 8);
-  EXPECT_EQ(2, __q->arity);
-  EXPECT_EQ(15, __q->sum);
-  delete __q;
-
-  // 类型表作为模板的普通类型参数（而非宏实参）传递
-  struct wrapper
-  {
-    typedef CXX14_TYPELIST(int, char) list_type;
-  };
-  EXPECT_TRUE(::cxx14::tuple_size<wrapper::list_type>::value == 2u);
-}
-
-// 含裸模板逗号的类型实参：必须 typedef 中转（契约 #32 正向侧）
+// C 类边界 #32 的正向面：含裸逗号的模板类型实参必须先 typedef 中转；
+// 中转后固定元数宏与统一入口都可用（失败面见负向用例）。
 TEST(VariadicMacro, CommaTypeViaTypedef)
 {
-  // 预处理阶段 `two_types<int, char>` 的逗号会被当成宏实参分隔符 → 元数错算/
-  // 模板实参语法错误；先 typedef 中转后即可正常作为 1 个类型实参传递。
-  typedef two_types<int, char> int_char;
-  typedef CXX14_TYPELIST(int_char) via_typedef;
-  EXPECT_TRUE(::cxx14::tuple_size<via_typedef>::value == 1u);
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<0, via_typedef>::type, int_char>::value));
+  typedef vtest::pair_like<int, int> pair_ii;
+  typedef CXX14_TYPELIST_1(pair_ii) relayed_fixed;
+  typedef CXX14_TYPELIST(pair_ii, int) relayed_unified;
 
-  // 与普通类型混用：typedef 中转类型作为首/中/尾实参
-  typedef CXX14_TYPELIST(int, int_char, char) mixed3;
-  EXPECT_TRUE(::cxx14::tuple_size<mixed3>::value == 3u);
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, mixed3>::type, int_char>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, mixed3>::type, char>::value));
+  EXPECT_EQ(1u, vtest::meta_value(cxx14::tuple_size<relayed_fixed>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, relayed_fixed>::type,
+                              pair_ii>::value));
 
-  // 固定元数宏遵守同一契约（固定宏的宏实参同样不能被裸逗号分隔）
-  typedef CXX14_TYPELIST_2(int_char, long) fixed2;
-  EXPECT_TRUE((vtest::same<fixed2,
-                           ::cxx14::typelist<int_char,
-                                             ::cxx14::typelist<long> > >::value));
-
-  // 枚举式类型表编码：typedef 中转后的含逗号类型可作为 construct 类型表元素
-  typedef ::cxx14::typelist<int_char, ::cxx14::null_type> ctor_args;
-  EXPECT_TRUE(::cxx14::tuple_size<ctor_args>::value == 1u);
+  EXPECT_EQ(2u, vtest::meta_value(cxx14::tuple_size<relayed_unified>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, relayed_unified>::type,
+                              pair_ii>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, relayed_unified>::type,
+                              int>::value));
 }

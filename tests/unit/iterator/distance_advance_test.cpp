@@ -1,177 +1,251 @@
-/* ===========================================================================
- * distance / advance / next / prev（[iterator.operations] 24.4.4）契约：
- *   - 4 类迭代器类别各自的最优路径（random O(1) 一次 -/+=，input 线性 ++）；
- *   - distance 符号性/正负、advance 负向（bidi/random）；
- *   - next/prev 默认参数与显式参数；
- *   - 宿主 std 迭代器互操作（回归：std::istream_iterator /
- *     std::istreambuf_iterator / std::vector / std::list 经 cxx14::advance/
- *     distance/next/prev 可用）；
- *   - 反向互操作：std::distance/std::advance 作用于 cxx14 迭代器。
- * =========================================================================== */
-
-#include <cxx14/iterator/iterator.hpp>
+// iterator 单元测试：distance / advance / next / prev（契约驱动，从
+// docs/test-contract/iterator.md 的 A/B 契约行出发）。
+//
+// 契约行：#9（distance）、#10（advance）、#11（next/prev）、#35（宿主 std 迭代器
+//          tag 归一互操作）。
+// 只使用公开接口：<cxx14/iterator/iterator.hpp> 与宿主 C++98 标准库容器/流。
+// 无平台/编译器分支：类别最优路径用“操作计次”动态断言；宿主互操作按契约行为断言。
 
 #include <gtest/gtest.h>
 
+#include <cxx14/iterator/iterator.hpp>
+
 #include <cstddef>
+#include <deque>
 #include <iterator>
 #include <list>
 #include <sstream>
 #include <string>
 #include <vector>
 
-#include "iterator_util.hpp"
+#include "unit/iterator/support_iterator_fixtures.hpp"
 
-using itest::Counters;
-using itest::CountingBidiIter;
-using itest::CountingInputIter;
-using itest::CountingRandomIter;
-
-/* ------------------------------------------------------------------------- */
-/* 最优路径计次：random_access = 1 次 -/+=；bidi = |n| 次 ++/--；input = n 次 ++ */
-/* ------------------------------------------------------------------------- */
-TEST(IteratorOps, DistanceUsesOptimalPathPerCategory)
+namespace
 {
-	int a[8] = {0, 1, 2, 3, 4, 5, 6, 7};
-
-	Counters cin;
-	CountingInputIter in_first(a, &cin), in_last(a + 5, &cin);
-	EXPECT_EQ(cxx14::distance(in_first, in_last), 5);
-	EXPECT_EQ(cin.inc, 5);
-	EXPECT_EQ(cin.sub, 0);
-
-	Counters cb;
-	CountingBidiIter b_first(a, &cb), b_last(a + 5, &cb);
-	EXPECT_EQ(cxx14::distance(b_first, b_last), 5);
-	EXPECT_EQ(cb.inc, 5);
-
-	Counters cr;
-	CountingRandomIter r_first(a, &cr), r_last(a + 5, &cr);
-	EXPECT_EQ(cxx14::distance(r_first, r_last), 5);
-	EXPECT_EQ(cr.sub, 1); /* 1 次 operator- */
-	EXPECT_EQ(cr.inc, 0);
-
-	/* 裸指针 random_access 偏特化：直接指针相减 */
-	EXPECT_EQ(cxx14::distance(a, a + 8), 8);
+const std::ptrdiff_t zero = 0;
 }
 
-TEST(IteratorOps, AdvanceUsesOptimalPathPerCategory)
+// CONTRACT: iterator:9
+TEST(DistanceAdvance, DistanceUsesOptimalPathPerCategory)
 {
-	int a[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+  const int data[6] = {0, 1, 2, 3, 4, 5};
 
-	Counters cin;
-	CountingInputIter in(a, &cin);
-	cxx14::advance(in, 4);
-	EXPECT_EQ(*in, 4);
-	EXPECT_EQ(cin.inc, 4);
+  // input：逐次 ++（5 次），不走 --
+  iterator_test_support::counters input_counter;
+  const iterator_test_support::input_counting_iterator input_first(
+    data, &input_counter);
+  const iterator_test_support::input_counting_iterator input_last(
+    data + 5, &input_counter);
+  EXPECT_EQ(5, cxx14::distance(input_first, input_last));
+  EXPECT_EQ(5, input_counter.increments);
+  EXPECT_EQ(0, input_counter.decrements);
 
-	Counters cb;
-	CountingBidiIter b(a + 7, &cb);
-	cxx14::advance(b, -3);
-	EXPECT_EQ(*b, 4);
-	EXPECT_EQ(cb.dec, 3);
+  // forward：派生自 input，同样走线性路径（5 次 ++）
+  iterator_test_support::counters forward_counter;
+  EXPECT_EQ(5, cxx14::distance(
+    iterator_test_support::forward_counting_iterator(data, &forward_counter),
+    iterator_test_support::forward_counting_iterator(data + 5, &forward_counter)));
+  EXPECT_EQ(5, forward_counter.increments);
 
-	Counters cr;
-	CountingRandomIter r(a, &cr);
-	cxx14::advance(r, 5);
-	EXPECT_EQ(*r, 5);
-	EXPECT_EQ(cr.add, 1); /* 1 次 += */
-	EXPECT_EQ(cr.inc, 0);
+  // bidirectional：没有专用 distance 重载，派生到 input 线性路径（5 次 ++）
+  iterator_test_support::counters bidi_counter;
+  EXPECT_EQ(5, cxx14::distance(
+    iterator_test_support::bidirectional_counting_iterator(data, &bidi_counter),
+    iterator_test_support::bidirectional_counting_iterator(data + 5, &bidi_counter)));
+  EXPECT_EQ(5, bidi_counter.increments);
+  EXPECT_EQ(0, bidi_counter.decrements);
 
-	cxx14::advance(r, -2);
-	EXPECT_EQ(*r, 3);
-	EXPECT_EQ(cr.add, 2);
+  // random_access：一次 operator-（O(1)），不做 ++
+  iterator_test_support::counters random_counter;
+  EXPECT_EQ(5, cxx14::distance(
+    iterator_test_support::random_counting_iterator(data, &random_counter),
+    iterator_test_support::random_counting_iterator(data + 5, &random_counter)));
+  EXPECT_EQ(1, random_counter.subtractions);
+  EXPECT_EQ(0, random_counter.increments);
+
+  // 指针偏特化直接相减（random_access 路径）；n 允许为负。
+  EXPECT_EQ(5, cxx14::distance(data, data + 5));
+  EXPECT_EQ(-5, cxx14::distance(data + 5, data));
+  EXPECT_EQ(0, cxx14::distance(data + 2, data + 2));
 }
 
-TEST(IteratorOps, NextPrevDefaultsAndExpressions)
+// CONTRACT: iterator:10
+TEST(DistanceAdvance, AdvanceUsesOptimalPathPerCategory)
 {
-	int a[6] = {10, 20, 30, 40, 50, 60};
-	int *p = a;
-	EXPECT_EQ(*cxx14::next(p), 20);
-	EXPECT_EQ(*cxx14::next(p, 3), 40);
-	EXPECT_EQ(*cxx14::prev(a + 5), 50);
-	EXPECT_EQ(*cxx14::prev(a + 5, 4), 20);
-	/* next/prev 不改变实参 */
-	EXPECT_EQ(p, a);
+  const int data[6] = {0, 1, 2, 3, 4, 5};
 
-	/* bidi 负数路径 */
-	std::list<int> l;
-	l.push_back(1);
-	l.push_back(2);
-	l.push_back(3);
-	std::list<int>::iterator li = l.begin();
-	cxx14::advance(li, 2);
-	EXPECT_EQ(*li, 3);
-	cxx14::advance(li, -2);
-	EXPECT_EQ(*li, 1);
-	EXPECT_EQ(*cxx14::next(li, 2), 3);
-	EXPECT_EQ(*cxx14::prev(l.end(), 2), 2);
+  // input：4 次 ++（线性、无 --）
+  iterator_test_support::counters input_counter;
+  iterator_test_support::input_counting_iterator input_it(data, &input_counter);
+  cxx14::advance(input_it, 4);
+  EXPECT_EQ(data[4], *input_it);
+  EXPECT_EQ(4, input_counter.increments);
+  EXPECT_EQ(0, input_counter.decrements);
+
+  // forward：派生到 input 路径
+  iterator_test_support::counters forward_counter;
+  iterator_test_support::forward_counting_iterator forward_it(
+    data, &forward_counter);
+  cxx14::advance(forward_it, 4);
+  EXPECT_EQ(data[4], *forward_it);
+  EXPECT_EQ(4, forward_counter.increments);
+
+  // bidirectional 正向：3 次 ++、0 次 --
+  iterator_test_support::counters bidi_counter;
+  iterator_test_support::bidirectional_counting_iterator bidi_it(
+    data, &bidi_counter);
+  cxx14::advance(bidi_it, 3);
+  EXPECT_EQ(data[3], *bidi_it);
+  EXPECT_EQ(3, bidi_counter.increments);
+  EXPECT_EQ(0, bidi_counter.decrements);
+
+  // bidirectional 负向：3 次 --、0 次 ++
+  iterator_test_support::counters bidi_back_counter;
+  iterator_test_support::bidirectional_counting_iterator bidi_back(
+    data + 5, &bidi_back_counter);
+  cxx14::advance(bidi_back, -3);
+  EXPECT_EQ(data[2], *bidi_back);
+  EXPECT_EQ(3, bidi_back_counter.decrements);
+  EXPECT_EQ(0, bidi_back_counter.increments);
+
+  // bidirectional n=0：两个方向都不动（if 的 else 侧 + while 首次判定）
+  iterator_test_support::counters bidi_zero_counter;
+  iterator_test_support::bidirectional_counting_iterator bidi_zero(
+    data + 2, &bidi_zero_counter);
+  cxx14::advance(bidi_zero, zero);
+  EXPECT_EQ(data[2], *bidi_zero);
+  EXPECT_EQ(0, bidi_zero_counter.increments);
+  EXPECT_EQ(0, bidi_zero_counter.decrements);
+
+  // random_access：一次 operator+=（O(1)），不做 ++/--
+  iterator_test_support::counters random_counter;
+  iterator_test_support::random_counting_iterator random_it(
+    data, &random_counter);
+  cxx14::advance(random_it, 3);
+  EXPECT_EQ(data[3], *random_it);
+  EXPECT_EQ(1, random_counter.advances);
+  EXPECT_EQ(0, random_counter.increments);
+
+  // random_access 负向：同样一次 operator+=
+  iterator_test_support::counters random_back_counter;
+  iterator_test_support::random_counting_iterator random_back(
+    data + 5, &random_back_counter);
+  cxx14::advance(random_back, -2);
+  EXPECT_EQ(data[3], *random_back);
+  EXPECT_EQ(1, random_back_counter.advances);
+
+  // 指针偏特化：直接应用 +=
+  const int* pointer = data;
+  cxx14::advance(pointer, 4);
+  EXPECT_EQ(data[4], *pointer);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 宿主 std 迭代器互操作（回归）                                        */
-/* ------------------------------------------------------------------------- */
-TEST(IteratorOps, HostStdInputIteratorInterop)
+// CONTRACT: iterator:11
+TEST(DistanceAdvance, NextPrevDefaultsAndExpressions)
 {
-	/* std::istream_iterator（std::input_iterator_tag）→ cxx14::advance/next */
-	std::istringstream iss("1 2 3 4 5");
-	std::istream_iterator<int> it(iss), end;
-	cxx14::advance(it, 2);
-	EXPECT_EQ(*it, 3);
-	std::istringstream iss_b("1 2 3 4 5");
-	std::istream_iterator<int> it2(iss_b);
-	EXPECT_EQ(*cxx14::next(it2), 2);
+  const int data[6] = {0, 1, 2, 3, 4, 5};
 
-	/* std::istreambuf_iterator 同样可 advance */
-	std::istringstream iss2("abcdef");
-	std::istreambuf_iterator<char> sb(iss2), sbe;
-	cxx14::advance(sb, 3);
-	EXPECT_EQ(*sb, 'd');
-	EXPECT_EQ(*cxx14::next(sb), 'e');
-	(void)sbe;
+  // 默认 n=1，且不修改实参。
+  const int* origin = data + 1;
+  const int* next_one = cxx14::next(origin);
+  const int* prev_one = cxx14::prev(origin);
+  EXPECT_EQ(data + 2, next_one);
+  EXPECT_EQ(data, prev_one);
+  EXPECT_EQ(data + 1, origin);
 
-	/* 宿主 std::vector（random）/std::list（bidi） */
-	std::vector<int> v;
-	for (int i = 0; i < 10; ++i)
-		v.push_back(i);
-	EXPECT_EQ(cxx14::distance(v.begin(), v.end()), 10);
-	std::vector<int>::iterator vi = v.begin();
-	cxx14::advance(vi, 7);
-	EXPECT_EQ(*vi, 7);
-	EXPECT_EQ(*cxx14::prev(v.end()), 9);
+  // 显式 n（正负均可）：返回新副本，内部走 advance。
+  EXPECT_EQ(data + 4, cxx14::next(origin, 3));
+  EXPECT_EQ(data, cxx14::prev(origin, 1));
+  EXPECT_EQ(data + 5, cxx14::prev(origin, -4));
+  EXPECT_EQ(data, cxx14::next(origin, -1));
+  EXPECT_EQ(data + 1, cxx14::next(origin, zero));
 
-	std::list<int> l;
-	for (int i = 0; i < 5; ++i)
-		l.push_back(i);
-	EXPECT_EQ(cxx14::distance(l.begin(), l.end()), 5);
-	std::list<int>::iterator li = l.begin();
-	cxx14::advance(li, 3);
-	EXPECT_EQ(*li, 3);
-	EXPECT_EQ(*cxx14::prev(l.end(), 2), 3);
+  // 双向迭代器上同样可用。
+  std::list<int> values;
+  values.push_back(10);
+  values.push_back(20);
+  values.push_back(30);
+  std::list<int>::iterator list_begin = values.begin();
+  std::list<int>::iterator list_next = cxx14::next(list_begin);
+  std::list<int>::iterator list_prev = cxx14::prev(values.end());
+  EXPECT_EQ(20, *list_next);
+  EXPECT_EQ(30, *list_prev);
 
-	/* 自定义宿主 tag 迭代器（std::forward_iterator_tag 经 derived-to-base 归一） */
-	itest::HostStdForwardIter hf(&v[0]), hfe(&v[0] + v.size());
-	cxx14::advance(hf, 4);
-	EXPECT_EQ(*hf, 4);
-	EXPECT_EQ(cxx14::distance(itest::HostStdForwardIter(&v[0]), hfe), 10);
+  // 随机访问迭代器上负 n 等价于反方向前进。
+  std::vector<int> numbers(5, 0);
+  std::vector<int>::iterator middle = numbers.begin() + 2;
+  EXPECT_EQ(numbers.begin() + 4, cxx14::next(middle, 2));
+  EXPECT_EQ(numbers.begin(), cxx14::prev(middle, 2));
+  EXPECT_EQ(numbers.begin() + 4, cxx14::prev(middle, -2));
 }
 
-/* ------------------------------------------------------------------------- */
-/* cxx14 适配器迭代器与 cxx14 设施的完整互操作（正向：宿主迭代器 → cxx14 设施）*/
-/* 注：反向（宿主 std 设施对 cxx14 适配器做 tag 分派）是文档化 B 类边界，     */
-/*     见 report §7；std::copy 这类不依赖 tag 的算法可用，已在 traits_test 覆盖。*/
-/* ------------------------------------------------------------------------- */
-TEST(IteratorOps, Cxx14AdaptersWithCxx14Ops)
+// CONTRACT: iterator:35
+TEST(DistanceAdvance, HostStdInputIteratorInterop)
 {
-	int a[5] = {0, 1, 2, 3, 4};
-	cxx14::reverse_iterator<int *> r(a + 5);
-	cxx14::advance(r, 2);
-	EXPECT_EQ(*r, 2);
-	EXPECT_EQ(cxx14::distance(r, cxx14::reverse_iterator<int *>(a)), 3);
-	EXPECT_EQ(*cxx14::next(cxx14::reverse_iterator<int *>(a + 5)), 3);
+  // 宿主随机访问容器：distance/advance 走 tag 归一后的 O(1) 路径。
+  std::vector<int> numbers(6, 0);
+  EXPECT_EQ(6, cxx14::distance(numbers.begin(), numbers.end()));
+  std::vector<int>::iterator vector_it = numbers.begin();
+  cxx14::advance(vector_it, 4);
+  EXPECT_EQ(numbers.begin() + 4, vector_it);
 
-	cxx14::move_iterator<int *> m(a);
-	cxx14::advance(m, 3);
-	EXPECT_EQ(m.base(), a + 3);
-	EXPECT_EQ(cxx14::distance(m, cxx14::move_iterator<int *>(a + 5)), 2);
+  // 宿主双端队列（随机访问）：O(1) distance + tagged advance。
+  std::deque<int> deque_values(4, 0);
+  EXPECT_EQ(4, cxx14::distance(deque_values.begin(), deque_values.end()));
+  std::deque<int>::iterator deque_it = deque_values.begin();
+  cxx14::advance(deque_it, 3);
+  EXPECT_TRUE(deque_values.begin() + 3 == deque_it);
+
+  // 宿主双向容器：线性/双向路径。
+  std::list<int> values;
+  values.push_back(1);
+  values.push_back(2);
+  values.push_back(3);
+  values.push_back(4);
+  EXPECT_EQ(4, cxx14::distance(values.begin(), values.end()));
+  std::list<int>::iterator list_it = values.end();
+  cxx14::advance(list_it, -2);
+  EXPECT_EQ(3, *list_it);
+
+  // 宿主 input 流迭代器：经 tag 归一可用（BUG-ITERATOR-001 修复面）。
+  std::istringstream formatted("1 2 3 4");
+  ::std::istream_iterator<int> stream_first(formatted);
+  ::std::istream_iterator<int> stream_last;
+  EXPECT_EQ(4, cxx14::distance(stream_first, stream_last));
+
+  std::istringstream formatted_advance("7 8 9");
+  ::std::istream_iterator<int> stream_it(formatted_advance);
+  cxx14::advance(stream_it, 2);
+  EXPECT_EQ(9, *stream_it);
+
+  // 宿主 streambuf 迭代器（宿主 input tag）同样可进 cxx14::distance。
+  std::istringstream raw("abcde");
+  ::std::istreambuf_iterator<char> raw_first(raw);
+  ::std::istreambuf_iterator<char> raw_last;
+  EXPECT_EQ(5, cxx14::distance(raw_first, raw_last));
+
+  // 自定义宿主 std tag 迭代器：input 与 forward（派生自 input）都归一可用。
+  const int data[5] = {0, 1, 2, 3, 4};
+  iterator_test_support::counters host_input_counter;
+  EXPECT_EQ(5, cxx14::distance(
+    iterator_test_support::host_input_counting_iterator(
+      data, &host_input_counter),
+    iterator_test_support::host_input_counting_iterator(
+      data + 5, &host_input_counter)));
+  EXPECT_EQ(5, host_input_counter.increments);
+
+  iterator_test_support::counters host_forward_counter;
+  iterator_test_support::host_forward_counting_iterator host_forward(
+    data, &host_forward_counter);
+  cxx14::advance(host_forward, 3);
+  EXPECT_EQ(data[3], *host_forward);
+  EXPECT_EQ(3, host_forward_counter.increments);
+
+  iterator_test_support::counters host_forward_distance_counter;
+  EXPECT_EQ(5, cxx14::distance(
+    iterator_test_support::host_forward_counting_iterator(
+      data, &host_forward_distance_counter),
+    iterator_test_support::host_forward_counting_iterator(
+      data + 5, &host_forward_distance_counter)));
+  EXPECT_EQ(5, host_forward_distance_counter.increments);
 }

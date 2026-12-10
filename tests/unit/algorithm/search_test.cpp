@@ -1,439 +1,592 @@
-/* ===========================================================================
- * algorithm 非修改序列算法黑盒测试（[alg.nonmodifying] 25.2）。
- *
- * 边界：空区间、单元素、全相同、匹配在首/尾、needle 空/比 haystack 长、
- *       谓词版本（且谓词必须真的被调用）、前向/双向/输入迭代器分派。
- * 只 include algorithm 模块聚合头（黑盒）。
- * =========================================================================== */
-
-#include <cxx14/algorithm/algorithm.hpp>
-#include <cxx14/algorithm/algorithm.hpp>
-
+// algorithm 单元测试：非修改序列算法（docs/test-contract/algorithm.md 第 1–20 行）。
+//
+// 契约驱动：断言对象全部是公开接口的可观察量（返回值、区间内容、谓词调用次数、
+// 异常是否透传）；不读实现细节、不做平台/编译器分支。
 #include <gtest/gtest.h>
 
-#include <cstddef>
-#include <vector>
+#include <sstream>
 
-#include "algorithm_util.hpp"
+#include "unit/algorithm/support_algorithm_fixtures.hpp"
 
 namespace
 {
 
-using algtest::CountingPred;
-using algtest::IsEven;
-using algtest::IsOdd;
-using algtest::bidirectional_iterator;
-using algtest::forward_iterator;
-using algtest::input_iterator;
+using algorithm_test_support::counting_predicate;
+using algorithm_test_support::is_even;
+using algorithm_test_support::is_odd;
+using algorithm_test_support::is_positive;
+using algorithm_test_support::make_forward_list;
+using algorithm_test_support::make_list;
+using algorithm_test_support::make_vector;
+using algorithm_test_support::operation_counters;
 
-bool is_even_fn(int v) { return v % 2 == 0; }
-bool less_than_3(int v) { return v < 3; }
-bool same_sign(int a, int b) { return (a < 0) == (b < 0); }
-
-/* all_of / any_of / none_of（C++11 新增，A 类纯算法） */
-TEST(AlgorithmSearch, AllOf)
+struct sum_functor
 {
-  /* less_than_3 为二分下界探针保留；显式取地址避免 unused 告警。 */
-  (void)&less_than_3;
-	const int empty[1] = {0};
-	EXPECT_TRUE(cxx14::all_of(empty, empty, IsEven()));
-
-	const int all_even[4] = {2, 4, 6, 8};
-	EXPECT_TRUE(cxx14::all_of(all_even, all_even + 4, IsEven()));
-
-	const int not_all[4] = {2, 4, 5, 8};
-	EXPECT_FALSE(cxx14::all_of(not_all, not_all + 4, IsEven()));
-
-	/* 短路：第一个不满足后不再调用谓词 */
-	int calls = 0;
-	EXPECT_FALSE(cxx14::all_of(not_all, not_all + 4,
-	                           CountingPred(&calls, is_even_fn)));
-	EXPECT_EQ(calls, 3);
-
-	/* 单元素 */
-	const int one[1] = {2};
-	EXPECT_TRUE(cxx14::all_of(one, one + 1, IsEven()));
-
-	/* input tag 分派路径 */
-	int ip[3] = {2, 4, 6};
-	input_iterator ib(ip), ie(ip + 3);
-	EXPECT_TRUE(cxx14::all_of(ib, ie, IsEven()));
-}
-
-TEST(AlgorithmSearch, AnyOf)
-{
-	const int empty[1] = {0};
-	EXPECT_FALSE(cxx14::any_of(empty, empty, IsEven()));
-
-	const int some_even[4] = {1, 3, 4, 7};
-	EXPECT_TRUE(cxx14::any_of(some_even, some_even + 4, IsEven()));
-
-	const int none_even[3] = {1, 3, 5};
-	EXPECT_FALSE(cxx14::any_of(none_even, none_even + 3, IsEven()));
-
-	int calls = 0;
-	EXPECT_TRUE(cxx14::any_of(some_even, some_even + 4,
-	                          CountingPred(&calls, is_even_fn)));
-	EXPECT_EQ(calls, 3);
-
-	/* input tag 分派路径 */
-	int ip[2] = {1, 2};
-	input_iterator ib(ip), ie(ip + 2);
-	EXPECT_TRUE(cxx14::any_of(ib, ie, IsEven()));
-}
-
-TEST(AlgorithmSearch, NoneOf)
-{
-	const int empty[1] = {0};
-	EXPECT_TRUE(cxx14::none_of(empty, empty, IsEven()));
-
-	const int none_even[3] = {1, 3, 5};
-	EXPECT_TRUE(cxx14::none_of(none_even, none_even + 3, IsEven()));
-
-	const int one_even[3] = {1, 2, 5};
-	EXPECT_FALSE(cxx14::none_of(one_even, one_even + 3, IsEven()));
-
-	int calls = 0;
-	EXPECT_FALSE(cxx14::none_of(one_even, one_even + 3,
-	                            CountingPred(&calls, is_even_fn)));
-	EXPECT_EQ(calls, 2);
-
-	/* input tag 分派路径 */
-	int ip[2] = {1, 2};
-	input_iterator ib(ip), ie(ip + 2);
-	EXPECT_FALSE(cxx14::none_of(ib, ie, IsEven()));
-}
-
-/* for_each */
-struct AddOne
-{
-	void operator()(int &v) const { ++v; }
+  int sum;
+  int calls;
+  sum_functor() : sum(0), calls(0) { }
+  void operator()(int value) { sum += value; ++calls; }
 };
 
-struct SumInto
+struct same_parity
 {
-	long *sum;
-	explicit SumInto(long *s) : sum(s) {}
-	void operator()(int v) const { *sum += v; }
+  bool operator()(int lhs, int rhs) const { return (lhs % 2) == (rhs % 2); }
 };
 
-TEST(AlgorithmSearch, ForEach)
+struct at_least
 {
-	int a[4] = {1, 2, 3, 4};
-	cxx14::for_each(a, a + 4, AddOne());
-	const int expected[4] = {2, 3, 4, 5};
-	EXPECT_TRUE(algtest::range_equals(a, a + 4, expected, 4));
+  bool operator()(int value, int threshold) const { return value >= threshold; }
+};
 
-	long sum = 0;
-	int empty[1] = {0};
-	cxx14::for_each(empty, empty, SumInto(&sum));
-	EXPECT_EQ(sum, 0L);
-
-	/* 返回值 = 传入的函数对象（标准要求返回 f 的副本） */
-	long sum2 = 0;
-	SumInto ret = cxx14::for_each(a, a + 4, SumInto(&sum2));
-	ret(1);
-	EXPECT_EQ(sum2, 15L); /* 2+3+4+5 + 1 */
-}
-
-/* find / find_if / find_if_not */
-TEST(AlgorithmSearch, Find)
+int position(const cxx14::vector<int>& sequence,
+             const cxx14::vector<int>::const_iterator it)
 {
-	const int a[5] = {10, 20, 30, 40, 50};
-	EXPECT_EQ(cxx14::find(a, a + 5, 30) - a, 2);
-	EXPECT_EQ(cxx14::find(a, a + 5, 50) - a, 4);
-	EXPECT_EQ(cxx14::find(a, a + 5, 99), a + 5);
-	EXPECT_EQ(cxx14::find(a, a, 10), a);
-
-	/* 前向迭代器分派（自研 forward tag） */
-	int buf[5] = {10, 20, 30, 40, 50};
-	forward_iterator fbegin(buf), fend(buf + 5);
-	forward_iterator fit = cxx14::find(fbegin, fend, 40);
-	EXPECT_EQ(*fit, 40);
-	EXPECT_EQ(cxx14::find(fbegin, fend, 7), fend);
-}
-
-TEST(AlgorithmSearch, FindIfAndFindIfNot)
-{
-	const int a[6] = {1, 3, 6, 8, 9, 10};
-	EXPECT_EQ(cxx14::find_if(a, a + 6, IsEven()) - a, 2);
-	EXPECT_EQ(cxx14::find_if_not(a, a + 6, IsOdd()) - a, 2);
-	EXPECT_EQ(cxx14::find_if(a, a + 6, IsOdd()) - a, 0);
-	EXPECT_EQ(cxx14::find_if_not(a, a + 6, IsEven()) - a, 0);
-	EXPECT_EQ(cxx14::find_if(a, a, IsEven()), a);
-	EXPECT_EQ(cxx14::find_if_not(a, a, IsEven()), a);
-
-	/* 谓词计数：线性扫描次数 */
-	int calls = 0;
-	EXPECT_EQ(cxx14::find_if(a, a + 6, CountingPred(&calls, is_even_fn)) - a,
-	          2);
-	EXPECT_EQ(calls, 3);
-
-	/* 随机访问迭代器分派下的 switch 路径（1..4 个剩余元素 + 4 的整数倍） */
-	for (std::size_t n = 0; n <= 9; ++n)
-	{
-		int buf[9] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
-		EXPECT_EQ(cxx14::find_if(buf, buf + n, IsEven()), buf + n)
-		    << "n=" << n;
-		if (n > 0)
-		{
-			buf[n - 1] = 2;
-			EXPECT_EQ(cxx14::find_if(buf, buf + n, IsEven()) - buf,
-			          (std::ptrdiff_t)n - 1)
-			    << "n=" << n;
-		}
-	}
-}
-
-/* find_end */
-TEST(AlgorithmSearch, FindEnd)
-{
-	const int hay[8] = {1, 2, 3, 1, 2, 3, 1, 2};
-	const int needle[3] = {1, 2, 3};
-	const int needle_tail[2] = {1, 2};
-	const int missing[2] = {9, 9};
-
-	/* 最后一次出现的起点 */
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, needle, needle + 3) - hay, 3);
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, needle_tail, needle_tail + 2) - hay,
-	          6);
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, missing, missing + 2), hay + 8);
-
-	/* 空 needle → 返回 last */
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, missing, missing), hay + 8);
-
-	/* 空 haystack */
-	EXPECT_EQ(cxx14::find_end(hay, hay, needle, needle + 3), hay);
-
-	/* needle 比 haystack 长 */
-	EXPECT_EQ(cxx14::find_end(hay, hay + 2, needle, needle + 3), hay + 2);
-
-	/* 匹配出现在开头 */
-	const int hay2[4] = {5, 6, 7, 8};
-	const int needle2[2] = {5, 6};
-	EXPECT_EQ(cxx14::find_end(hay2, hay2 + 4, needle2, needle2 + 2), hay2);
-
-	/* 双向迭代器分派 + 谓词版本 */
-	int bhay[4] = {5, 6, 7, 8};
-	int bneedle[2] = {5, 6};
-	bidirectional_iterator bb(bhay), be(bhay + 4);
-	bidirectional_iterator nb(bneedle), ne(bneedle + 2);
-	bidirectional_iterator bit = cxx14::find_end(bb, be, nb, ne);
-	EXPECT_EQ(*bit, 5);
-
-	/* 全正数据 + same_sign：任意等长子序列都"匹配"，最后起点 = 8-3 = 5 */
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, needle, needle + 3, same_sign) - hay,
-	          5);
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, missing, missing + 2, same_sign) - hay,
-	          6);
-	EXPECT_EQ(cxx14::find_end(hay, hay + 8, missing, missing, same_sign),
-	          hay + 8);
-
-	/* 前向迭代器分派（forward tag 版本） */
-	int fhay[8] = {1, 2, 3, 1, 2, 3, 1, 2};
-	int fneedle[3] = {1, 2, 3};
-	forward_iterator fb(fhay), fe(fhay + 8);
-	forward_iterator fnb(fneedle), fne(fneedle + 3);
-	forward_iterator ffit = cxx14::find_end(fb, fe, fnb, fne);
-	EXPECT_EQ(*ffit, 1);
-	/* 全正 + same_sign：最后起点 = 8-3 = 5 → fhay[5] == 3 */
-	ffit = cxx14::find_end(fb, fe, fnb, fne, same_sign);
-	EXPECT_EQ(*ffit, 3);
-}
-
-/* find_first_of */
-TEST(AlgorithmSearch, FindFirstOf)
-{
-	int a[6] = {1, 3, 5, 7, 9, 11};
-	int set1[3] = {8, 9, 10};
-	const int empty[1] = {0};
-	EXPECT_EQ(cxx14::find_first_of(a, a + 6, set1, set1 + 3) - a, 4);
-	EXPECT_EQ(cxx14::find_first_of(a, a + 6, empty, empty), a + 6);
-	EXPECT_EQ(cxx14::find_first_of(a, a, set1, set1 + 3), a);
-
-	/* 谓词版本（|x| 相等） */
-	const int neg[4] = {-1, -3, -5, -7};
-	EXPECT_EQ(cxx14::find_first_of(a, a + 6, neg, neg + 4) - a, 6);
-	/* 正序区间 vs 负值集合：same_sign 恒 false → 返回 last */
-	EXPECT_EQ(cxx14::find_first_of(a, a + 6, neg, neg + 4, same_sign) - a, 6);
-
-	/* 输入/前向迭代器组合（tag 组合） */
-	input_iterator ia(a), ie(a + 6);
-	forward_iterator sb(set1), se(set1 + 3);
-	EXPECT_EQ(cxx14::find_first_of(ia, ie, sb, se) - ia, 4);
-}
-
-/* adjacent_find */
-TEST(AlgorithmSearch, AdjacentFind)
-{
-	const int dup[6] = {1, 2, 2, 3, 4, 4};
-	EXPECT_EQ(cxx14::adjacent_find(dup, dup + 6) - dup, 1);
-
-	const int nodup[4] = {1, 2, 3, 4};
-	EXPECT_EQ(cxx14::adjacent_find(nodup, nodup + 4), nodup + 4);
-	EXPECT_EQ(cxx14::adjacent_find(nodup, nodup), nodup);
-	EXPECT_EQ(cxx14::adjacent_find(nodup, nodup + 1), nodup + 1);
-
-	/* 谓词版本 */
-	EXPECT_EQ(cxx14::adjacent_find(dup, dup + 6, same_sign) - dup, 0);
-	const int mixed[4] = {1, -2, 3, -4};
-	EXPECT_EQ(cxx14::adjacent_find(mixed, mixed + 4, same_sign), mixed + 4);
-
-	/* 前向迭代器分派 */
-	int buf[6] = {1, 2, 2, 3, 4, 4};
-	forward_iterator fb(buf), fe(buf + 6);
-	EXPECT_EQ(*cxx14::adjacent_find(fb, fe), 2);
-}
-
-/* search */
-TEST(AlgorithmSearch, Search)
-{
-	const int hay[7] = {1, 2, 3, 4, 2, 3, 9};
-	const int needle[2] = {2, 3};
-	const int none[2] = {8, 9};
-	EXPECT_EQ(cxx14::search(hay, hay + 7, needle, needle + 2) - hay, 1);
-	EXPECT_EQ(cxx14::search(hay, hay + 7, none, none + 2), hay + 7);
-	/* 空 needle → first1 */
-	EXPECT_EQ(cxx14::search(hay, hay + 7, none, none), hay);
-	/* needle 等于整个 haystack */
-	EXPECT_EQ(cxx14::search(hay, hay + 7, hay, hay + 7), hay);
-	/* 匹配在结尾 */
-	const int tail[2] = {2, 3};
-	const int hay2[3] = {1, 2, 3};
-	EXPECT_EQ(cxx14::search(hay2, hay2 + 3, tail, tail + 2) - hay2, 1);
-
-	/* 谓词版本 */
-	EXPECT_EQ(cxx14::search(hay, hay + 7, needle, needle + 2, same_sign) - hay,
-	          0);
-
-	/* 前向迭代器分派 */
-	int hay_c[7] = {1, 2, 3, 4, 2, 3, 9};
-	int needle_c[2] = {2, 3};
-	forward_iterator fb(hay_c), fe(hay_c + 7);
-	forward_iterator nb(needle_c), ne(needle_c + 2);
-	EXPECT_EQ(*cxx14::search(fb, fe, nb, ne), 2);
-	EXPECT_EQ(*cxx14::search(fb, fe, nb, ne, same_sign), 1);
-}
-
-/* search_n */
-TEST(AlgorithmSearch, SearchN)
-{
-	const int a[8] = {1, 2, 2, 2, 3, 3, 4, 4};
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 3, 2) - a, 1);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 2, 3) - a, 4);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 2, 4) - a, 6);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 4, 2), a + 8);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 1, 1) - a, 0);
-	/* count == 0 → first */
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 0, 9), a);
-	/* count 大于区间 */
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 100, 1), a + 8);
-	EXPECT_EQ(cxx14::search_n(a, a, 2, 1), a);
-
-	/* 谓词版本 */
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 3, 2, same_sign) - a, 0);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 2, 3, same_sign) - a, 0);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 9, 1, same_sign), a + 8);
-	EXPECT_EQ(cxx14::search_n(a, a + 8, 0, 9, same_sign), a);
-}
-
-/* count / count_if */
-TEST(AlgorithmSearch, CountCountIf)
-{
-	const int a[7] = {1, 2, 2, 3, 2, 4, 2};
-	EXPECT_EQ(cxx14::count(a, a + 7, 2), 4);
-	EXPECT_EQ(cxx14::count(a, a + 7, 99), 0);
-	EXPECT_EQ(cxx14::count(a, a, 2), 0);
-	EXPECT_EQ(cxx14::count_if(a, a + 7, IsEven()), 5);
-	EXPECT_EQ(cxx14::count_if(a, a + 7, IsOdd()), 2);
-	EXPECT_EQ(cxx14::count_if(a, a, IsEven()), 0);
-}
-
-/* mismatch（C++14 四迭代器重载） */
-TEST(AlgorithmSearch, Mismatch)
-{
-	const int a[4] = {1, 2, 3, 4};
-	const int b[4] = {1, 2, 9, 4};
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, a).first, a + 4);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, b).first, a + 2);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, b).second - b, 2);
-	EXPECT_EQ(cxx14::mismatch(a, a, b).first, a);
-
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, a, same_sign).first, a + 4);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, b, same_sign).first, a + 4);
-
-	/* 四迭代器（C++14）：长度不等 */
-	const int c[2] = {1, 2};
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, c, c + 2).first, a + 2);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, c, c + 2).second - c, 2);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, a, a + 4).first, a + 4);
-
-	/* 四迭代器 + 谓词 */
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, c, c + 2, same_sign).first, a + 2);
-	EXPECT_EQ(cxx14::mismatch(a, a + 4, a, a + 4, same_sign).first, a + 4);
-}
-
-/* equal（3 迭代器 + C++14 四迭代器，带谓词） */
-TEST(AlgorithmSearch, Equal)
-{
-	int a[4] = {1, 2, 3, 4};
-	int b[4] = {1, 2, 3, 4};
-	const int d[4] = {1, 2, 3, 5};
-	EXPECT_TRUE(cxx14::equal(a, a + 4, b));
-	EXPECT_FALSE(cxx14::equal(a, a + 4, d));
-	EXPECT_TRUE(cxx14::equal(a, a, d));
-
-	EXPECT_TRUE(cxx14::equal(a, a + 4, b, same_sign));
-	EXPECT_TRUE(cxx14::equal(a, a + 4, d, same_sign));
-
-	/* 四迭代器（C++14）：长度不同必须 false */
-	const int shorter[2] = {1, 2};
-	EXPECT_FALSE(cxx14::equal(a, a + 4, shorter, shorter + 2));
-	EXPECT_FALSE(cxx14::equal(a, a + 4, shorter, shorter + 2, same_sign));
-	EXPECT_TRUE(cxx14::equal(a, a + 4, b, b + 4));
-	EXPECT_TRUE(cxx14::equal(a, a + 4, b, b + 4, same_sign));
-	EXPECT_TRUE(cxx14::equal(a, a, shorter, shorter));
-
-	/* 输入迭代器分派 */
-	input_iterator ib(b), ie(b + 4);
-	EXPECT_TRUE(cxx14::equal(a, a + 4, ib));
-	EXPECT_TRUE(cxx14::equal(a, a + 4, ib, same_sign));
-}
-
-/* is_permutation（3/4 迭代器 + 谓词） */
-TEST(AlgorithmSearch, IsPermutation)
-{
-	const int a[4] = {1, 2, 3, 4};
-	const int perm[4] = {3, 1, 4, 2};
-	const int other[4] = {1, 2, 3, 5};
-	const int dup1[4] = {1, 1, 2, 3};
-	const int dup2[4] = {1, 2, 2, 3};
-	EXPECT_TRUE(cxx14::is_permutation(a, a + 4, perm));
-	EXPECT_FALSE(cxx14::is_permutation(a, a + 4, other));
-	EXPECT_TRUE(cxx14::is_permutation(a, a, other));
-	EXPECT_FALSE(cxx14::is_permutation(dup1, dup1 + 4, dup2));
-
-	/* 四迭代器（C++14）：长度不等为 false（即使前缀相同） */
-	const int prefix[2] = {1, 2};
-	EXPECT_FALSE(cxx14::is_permutation(a, a + 4, prefix, prefix + 2));
-	EXPECT_TRUE(cxx14::is_permutation(a, a + 4, perm, perm + 4));
-
-	/* 谓词版本（same_sign）：全正 vs 全负 → 不是排列；全正 vs 全正 → 是排列 */
-	const int negperm[4] = {-3, -1, -4, -2};
-	EXPECT_FALSE(cxx14::is_permutation(a, a + 4, negperm, same_sign));
-	EXPECT_TRUE(cxx14::is_permutation(a, a + 4, other, same_sign));
-	EXPECT_TRUE(cxx14::is_permutation(a, a, other, same_sign));
-	EXPECT_FALSE(cxx14::is_permutation(a, a + 4, prefix, prefix + 2,
-	                                   same_sign));
-	EXPECT_TRUE(cxx14::is_permutation(dup1, dup1 + 4, dup1, dup1 + 4));
-
-	/* 前向迭代器分派 */
-	int perm_c[4] = {3, 1, 4, 2};
-	int other_c[4] = {1, 2, 3, 5};
-	forward_iterator fb(perm_c), fe(perm_c + 4);
-	EXPECT_TRUE(cxx14::is_permutation(a, a + 4, fb));
-	forward_iterator gb(other_c), ge(other_c + 4);
-	EXPECT_FALSE(cxx14::is_permutation(a, a + 4, gb));
+  return static_cast<int>(it - sequence.begin());
 }
 
 } // namespace
+
+// CONTRACT: algorithm:1
+TEST(AlgorithmSearch, AllOfEmptyAndShortCircuit)
+{
+  operation_counters counters;
+  counting_predicate positive(&counters);
+
+  int values[] = { 2, 4, 6, 8, 10 };
+  cxx14::vector<int> sequence(values, values + 5);
+
+  EXPECT_TRUE(cxx14::all_of(sequence.begin(), sequence.begin(), positive));
+  EXPECT_EQ(0, counters.predicate_calls);       // 空区间不调用谓词
+
+  EXPECT_TRUE(cxx14::all_of(sequence.begin(), sequence.end(), positive));
+  EXPECT_EQ(5, counters.predicate_calls);       // 全满足需检查每个元素
+
+  counters.reset();
+  int mixed[] = { 1, 2, 3 };
+  cxx14::vector<int> mixed_sequence(mixed, mixed + 3);
+  EXPECT_FALSE(cxx14::all_of(mixed_sequence.begin(), mixed_sequence.end(),
+                             positive));
+  EXPECT_EQ(1, counters.predicate_calls);       // 首元素即假 → 短路
+
+  counters.reset();
+  int tail_bad[] = { 2, 4, 5 };
+  cxx14::vector<int> tail_sequence(tail_bad, tail_bad + 3);
+  EXPECT_FALSE(cxx14::all_of(tail_sequence.begin(), tail_sequence.end(),
+                             positive));
+  EXPECT_EQ(3, counters.predicate_calls);       // 尾部才假
+}
+
+// CONTRACT: algorithm:2
+TEST(AlgorithmSearch, AnyOfEmptyAndShortCircuit)
+{
+  operation_counters counters;
+  counting_predicate even(&counters);
+
+  int values[] = { 1, 2, 3 };
+  cxx14::vector<int> sequence(values, values + 3);
+
+  EXPECT_FALSE(cxx14::any_of(sequence.begin(), sequence.begin(), even));
+  EXPECT_EQ(0, counters.predicate_calls);
+
+  EXPECT_TRUE(cxx14::any_of(sequence.begin(), sequence.end(), even));
+  EXPECT_EQ(2, counters.predicate_calls);       // 命中在第二个元素
+
+  counters.reset();
+  int none_even[] = { 1, 3, 5 };
+  cxx14::vector<int> odd_sequence(none_even, none_even + 3);
+  EXPECT_FALSE(cxx14::any_of(odd_sequence.begin(), odd_sequence.end(), even));
+  EXPECT_EQ(3, counters.predicate_calls);
+
+  counters.reset();
+  int last_even[] = { 1, 3, 4 };
+  cxx14::vector<int> last_sequence(last_even, last_even + 3);
+  EXPECT_TRUE(cxx14::any_of(last_sequence.begin(), last_sequence.end(), even));
+  EXPECT_EQ(3, counters.predicate_calls);       // 命中在尾部
+}
+
+// CONTRACT: algorithm:3
+TEST(AlgorithmSearch, NoneOfEmptyAndMatches)
+{
+  operation_counters counters;
+  counting_predicate even(&counters);
+
+  int values[] = { 1, 3, 5 };
+  cxx14::vector<int> sequence(values, values + 3);
+
+  EXPECT_TRUE(cxx14::none_of(sequence.begin(), sequence.begin(), even));
+  EXPECT_EQ(0, counters.predicate_calls);
+
+  EXPECT_TRUE(cxx14::none_of(sequence.begin(), sequence.end(), even));
+  EXPECT_EQ(3, counters.predicate_calls);
+
+  counters.reset();
+  int mixed[] = { 1, 2, 3 };
+  cxx14::vector<int> mixed_sequence(mixed, mixed + 3);
+  EXPECT_FALSE(cxx14::none_of(mixed_sequence.begin(), mixed_sequence.end(),
+                              even));
+  EXPECT_EQ(2, counters.predicate_calls);       // 命中即假 → 短路
+}
+
+// CONTRACT: algorithm:4
+TEST(AlgorithmSearch, ForEachVisitsEveryElementAndReturnsFunctor)
+{
+  int values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  sum_functor visitor = cxx14::for_each(sequence.begin(), sequence.end(),
+                                        sum_functor());
+  EXPECT_EQ(10, visitor.sum);
+  EXPECT_EQ(4, visitor.calls);
+
+  sum_functor empty_visitor = cxx14::for_each(sequence.begin(),
+                                              sequence.begin(), sum_functor());
+  EXPECT_EQ(0, empty_visitor.sum);
+  EXPECT_EQ(0, empty_visitor.calls);            // 空区间不调用 f
+
+  // 输入迭代器形态：单遍读取全部元素。
+  std::istringstream stream("7 8 9");
+  sum_functor stream_visitor = cxx14::for_each(
+      cxx14::istream_iterator<int>(stream), cxx14::istream_iterator<int>(),
+      sum_functor());
+  EXPECT_EQ(24, stream_visitor.sum);
+  EXPECT_EQ(3, stream_visitor.calls);
+}
+
+// CONTRACT: algorithm:5
+TEST(AlgorithmSearch, FindPositionsAndMissing)
+{
+  int values[] = { 4, 5, 6, 5 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(0, position(sequence,
+      cxx14::find(sequence.begin(), sequence.end(), 4)));
+  EXPECT_EQ(1, position(sequence,
+      cxx14::find(sequence.begin(), sequence.end(), 5)));   // 重复值取首个
+  EXPECT_TRUE(cxx14::find(sequence.begin(), sequence.end(), 99)
+              == sequence.end());
+  EXPECT_TRUE(cxx14::find(sequence.begin(), sequence.begin(), 4)
+              == sequence.begin());
+
+  std::istringstream stream("11 12 13");
+  EXPECT_EQ(12, *cxx14::find(cxx14::istream_iterator<int>(stream),
+                             cxx14::istream_iterator<int>(), 12));
+}
+
+// CONTRACT: algorithm:6
+TEST(AlgorithmSearch, FindIfMatchesPredicate)
+{
+  int values[] = { 1, 3, 4, 6 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(2, position(sequence,
+      cxx14::find_if(sequence.begin(), sequence.end(), is_even())));
+  EXPECT_EQ(0, position(sequence,
+      cxx14::find_if(sequence.begin(), sequence.end(), is_odd())));
+  EXPECT_TRUE(cxx14::find_if(sequence.begin(), sequence.begin(), is_even())
+              == sequence.begin());
+  EXPECT_TRUE(cxx14::find_if(sequence.begin(), sequence.end(), is_positive())
+              != sequence.end());
+  EXPECT_TRUE(cxx14::find_if(sequence.begin(), sequence.end(), is_positive())
+              == sequence.begin());
+}
+
+// CONTRACT: algorithm:7
+TEST(AlgorithmSearch, FindIfNotMatchesNegatedPredicate)
+{
+  int values[] = { 2, 4, 5, 6 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(2, position(sequence,
+      cxx14::find_if_not(sequence.begin(), sequence.end(), is_even())));
+  EXPECT_TRUE(cxx14::find_if_not(sequence.begin(), sequence.begin(), is_even())
+              == sequence.begin());
+  EXPECT_TRUE(cxx14::find_if_not(sequence.begin(), sequence.end(),
+                                algorithm_test_support::is_positive())
+              == sequence.end());   // 全部满足 pred → 返回 last
+}
+
+// CONTRACT: algorithm:8
+TEST(AlgorithmSearch, FindEndLastOccurrenceAndEmptyNeedle)
+{
+  int haystack_values[] = { 1, 2, 1, 2, 3 };
+  cxx14::vector<int> haystack(haystack_values, haystack_values + 5);
+  int needle_values[] = { 1, 2 };
+  cxx14::vector<int> needle(needle_values, needle_values + 2);
+
+  EXPECT_EQ(2, position(haystack,
+      cxx14::find_end(haystack.begin(), haystack.end(),
+                      needle.begin(), needle.end())));
+  EXPECT_TRUE(cxx14::find_end(haystack.begin(), haystack.end(),
+                              needle.begin(), needle.begin())
+              == haystack.end());                    // 空 needle = last1
+  int absent_values[] = { 9 };
+  cxx14::vector<int> absent(absent_values, absent_values + 1);
+  EXPECT_TRUE(cxx14::find_end(haystack.begin(), haystack.end(),
+                              absent.begin(), absent.end())
+              == haystack.end());
+  EXPECT_TRUE(cxx14::find_end(haystack.begin(), haystack.begin(),
+                              needle.begin(), needle.end())
+              == haystack.begin());
+
+  // 谓词版：同奇偶之子序列的最后一次出现。
+  int pred_haystack_values[] = { 1, 3, 2, 4 };
+  cxx14::vector<int> pred_haystack(pred_haystack_values,
+                                   pred_haystack_values + 4);
+  EXPECT_EQ(1, position(pred_haystack,
+      cxx14::find_end(pred_haystack.begin(), pred_haystack.end(),
+                      needle.begin(), needle.end(), same_parity())));
+
+  // 三类迭代器分派都要被实例化：forward / bidirectional / random access。
+  cxx14::forward_list<int> forward_haystack = make_forward_list(
+      haystack_values, haystack_values + 5);
+  cxx14::forward_list<int> forward_needle = make_forward_list(
+      needle_values, needle_values + 2);
+  EXPECT_EQ(2, static_cast<int>(cxx14::distance(
+      forward_haystack.begin(),
+      cxx14::find_end(forward_haystack.begin(), forward_haystack.end(),
+                      forward_needle.begin(), forward_needle.end()))));
+
+  cxx14::list<int> list_haystack = make_list(haystack_values,
+                                             haystack_values + 5);
+  cxx14::list<int> list_needle = make_list(needle_values, needle_values + 2);
+  EXPECT_EQ(2, static_cast<int>(cxx14::distance(
+      list_haystack.begin(),
+      cxx14::find_end(list_haystack.begin(), list_haystack.end(),
+                      list_needle.begin(), list_needle.end()))));
+}
+
+// CONTRACT: algorithm:9
+TEST(AlgorithmSearch, FindFirstOfMatchesSecondRange)
+{
+  int first_values[] = { 4, 5, 6, 7 };
+  cxx14::vector<int> first(first_values, first_values + 4);
+  int second_values[] = { 6, 8 };
+  cxx14::vector<int> second(second_values, second_values + 2);
+
+  EXPECT_EQ(2, position(first,
+      cxx14::find_first_of(first.begin(), first.end(),
+                           second.begin(), second.end())));
+  EXPECT_TRUE(cxx14::find_first_of(first.begin(), first.end(),
+                                   second.begin(), second.begin())
+              == first.end());                       // 空第二区间
+  EXPECT_TRUE(cxx14::find_first_of(first.begin(), first.begin(),
+                                   second.begin(), second.end())
+              == first.begin());
+  int absent_values[] = { 42 };
+  cxx14::vector<int> absent(absent_values, absent_values + 1);
+  EXPECT_TRUE(cxx14::find_first_of(first.begin(), first.end(),
+                                   absent.begin(), absent.end())
+              == first.end());
+
+  int parity_values[] = { 5, 7 };
+  cxx14::vector<int> parity(parity_values, parity_values + 2);
+  EXPECT_EQ(1, position(first,
+      cxx14::find_first_of(first.begin(), first.end(),
+                           parity.begin(), parity.end(), same_parity())));
+}
+
+// CONTRACT: algorithm:10
+TEST(AlgorithmSearch, AdjacentFindBoundariesAndPredicate)
+{
+  int values[] = { 1, 2, 2, 3 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(1, position(sequence,
+      cxx14::adjacent_find(sequence.begin(), sequence.end())));
+  EXPECT_TRUE(cxx14::adjacent_find(sequence.begin(), sequence.begin())
+              == sequence.begin());                  // 空区间
+  EXPECT_TRUE(cxx14::adjacent_find(sequence.begin(), sequence.begin() + 1)
+              == sequence.begin() + 1);              // 单元素
+
+  EXPECT_EQ(1, position(sequence,
+      cxx14::adjacent_find(sequence.begin(), sequence.end(), same_parity())));
+
+  int no_adjacent_values[] = { 1, 2, 5 };
+  cxx14::vector<int> no_adjacent(no_adjacent_values, no_adjacent_values + 3);
+  EXPECT_TRUE(cxx14::adjacent_find(no_adjacent.begin(), no_adjacent.end(),
+                                   same_parity())
+              == no_adjacent.end());
+}
+
+// CONTRACT: algorithm:11
+TEST(AlgorithmSearch, CountOccurrences)
+{
+  int values[] = { 2, 3, 2, 2, 4 };
+  cxx14::vector<int> sequence(values, values + 5);
+
+  EXPECT_EQ(3, cxx14::count(sequence.begin(), sequence.end(), 2));
+  EXPECT_EQ(0, cxx14::count(sequence.begin(), sequence.begin(), 2));
+  EXPECT_EQ(0, cxx14::count(sequence.begin(), sequence.end(), 99));
+  EXPECT_EQ(5, cxx14::count(sequence.begin(), sequence.end(), 2) +
+               cxx14::count(sequence.begin(), sequence.end(), 3) +
+               cxx14::count(sequence.begin(), sequence.end(), 4));
+}
+
+// CONTRACT: algorithm:12
+TEST(AlgorithmSearch, CountIfPredicate)
+{
+  int values[] = { 2, 3, 4, 5 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(2, cxx14::count_if(sequence.begin(), sequence.end(), is_even()));
+  EXPECT_EQ(2, cxx14::count_if(sequence.begin(), sequence.end(), is_odd()));
+  EXPECT_EQ(0, cxx14::count_if(sequence.begin(), sequence.begin(), is_even()));
+}
+
+// CONTRACT: algorithm:13
+TEST(AlgorithmSearch, MismatchThreeIteratorForm)
+{
+  int lhs_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 4);
+  int rhs_values[] = { 1, 2, 9, 4 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 4);
+
+  cxx14::pair<cxx14::vector<int>::iterator, cxx14::vector<int>::iterator>
+      result = cxx14::mismatch(lhs.begin(), lhs.end(), rhs.begin());
+  EXPECT_EQ(2, position(lhs, result.first));
+  EXPECT_EQ(2, static_cast<int>(result.second - rhs.begin()));
+
+  EXPECT_TRUE(cxx14::mismatch(lhs.begin(), lhs.begin(), rhs.begin()).first
+              == lhs.begin());
+
+  int equal_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> equal_lhs(equal_values, equal_values + 4);
+  int same_values[] = { 1, 2, 3, 4, 5 };
+  cxx14::vector<int> same(same_values, same_values + 5);
+  EXPECT_TRUE(cxx14::mismatch(equal_lhs.begin(), equal_lhs.end(),
+                              same.begin()).first
+              == equal_lhs.end());                 // 第一区间先耗尽
+
+  // 谓词版：只按谓词（同奇偶）判定等价。
+  int parity_values[] = { 1, 2, 4, 4 };
+  cxx14::vector<int> parity_rhs(parity_values, parity_values + 4);
+  cxx14::pair<cxx14::vector<int>::iterator, cxx14::vector<int>::iterator>
+      pred_result = cxx14::mismatch(lhs.begin(), lhs.end(),
+                                    parity_rhs.begin(), same_parity());
+  EXPECT_EQ(2, position(lhs, pred_result.first));  // 3 与 4 异奇偶
+  EXPECT_EQ(2, static_cast<int>(pred_result.second - parity_rhs.begin()));
+}
+
+// CONTRACT: algorithm:14
+TEST(AlgorithmSearch, MismatchFourIteratorForm)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 1, 2, 9 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 3);
+
+  cxx14::pair<cxx14::vector<int>::iterator, cxx14::vector<int>::iterator>
+      result = cxx14::mismatch(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+  EXPECT_EQ(2, position(lhs, result.first));
+  EXPECT_EQ(2, static_cast<int>(result.second - rhs.begin()));
+
+  int longer_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> longer(longer_values, longer_values + 4);
+  cxx14::pair<cxx14::vector<int>::iterator, cxx14::vector<int>::iterator>
+      shorter = cxx14::mismatch(lhs.begin(), lhs.end(),
+                                longer.begin(), longer.end());
+  EXPECT_TRUE(shorter.first == lhs.end());        // 第一区间先耗尽
+  EXPECT_EQ(3, static_cast<int>(shorter.second - longer.begin()));
+
+  int parity_values[] = { 1, 2, 4 };
+  cxx14::vector<int> parity_rhs(parity_values, parity_values + 3);
+  cxx14::pair<cxx14::vector<int>::iterator, cxx14::vector<int>::iterator>
+      pred_result = cxx14::mismatch(lhs.begin(), lhs.end(),
+                                    parity_rhs.begin(), parity_rhs.end(),
+                                    same_parity());
+  EXPECT_EQ(2, position(lhs, pred_result.first));  // 3 与 4 异奇偶
+  EXPECT_TRUE(cxx14::mismatch(lhs.begin(), lhs.begin(),
+                              rhs.begin(), rhs.begin()).first == lhs.begin());
+}
+
+// CONTRACT: algorithm:15
+TEST(AlgorithmSearch, EqualThreeIteratorForm)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 4);
+
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.end(), rhs.begin()));
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.begin(), rhs.begin()));
+  int different_values[] = { 1, 9, 3 };
+  cxx14::vector<int> different(different_values, different_values + 3);
+  EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(), different.begin()));
+
+  // 谓词版：三迭代器只比较第一区间长度。
+  int parity_values[] = { 3, 4, 5 };
+  cxx14::vector<int> parity(parity_values, parity_values + 3);
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.end(), parity.begin(),
+                          same_parity()));
+  EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(), different.begin(),
+                            same_parity()));
+}
+
+// CONTRACT: algorithm:16
+TEST(AlgorithmSearch, EqualFourIteratorFormChecksLength)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 3);
+  int longer_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> longer(longer_values, longer_values + 4);
+
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end()));
+  EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(),
+                            longer.begin(), longer.end()));
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.begin(), rhs.begin(), rhs.begin()));
+  EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.begin()));
+
+  int parity_values[] = { 3, 4, 5 };
+  cxx14::vector<int> parity(parity_values, parity_values + 3);
+  EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.end(),
+                          parity.begin(), parity.end(), same_parity()));
+  EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(),
+                            longer.begin(), longer.end(), same_parity()));
+}
+
+// CONTRACT: algorithm:17
+TEST(AlgorithmSearch, IsPermutationThreeIteratorForm)
+{
+  int lhs_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 4);
+  int permutation_values[] = { 4, 1, 3, 2, 9 };
+  cxx14::vector<int> permutation(permutation_values, permutation_values + 5);
+  int not_permutation_values[] = { 4, 1, 3, 3 };
+  cxx14::vector<int> not_permutation(not_permutation_values,
+                                     not_permutation_values + 4);
+
+  // 三迭代器形态只比较第一区间长度内的第二区间元素。
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                    permutation.begin()));
+  EXPECT_FALSE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                     not_permutation.begin()));
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.begin(),
+                                    not_permutation.begin()));
+
+  // 谓词版：按同奇偶等价关系比较（要求谓词为等价关系）。
+  int parity_permutation_values[] = { 3, 2, 5, 8 };
+  cxx14::vector<int> parity_permutation(parity_permutation_values,
+                                        parity_permutation_values + 4);
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                    parity_permutation.begin(),
+                                    same_parity()));
+  EXPECT_FALSE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                     not_permutation.begin(), same_parity()));
+}
+
+// CONTRACT: algorithm:18
+TEST(AlgorithmSearch, IsPermutationFourIteratorFormChecksLength)
+{
+  int lhs_values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 4);
+  int permutation_values[] = { 4, 3, 2, 1 };
+  cxx14::vector<int> permutation(permutation_values, permutation_values + 4);
+  int shorter_values[] = { 4, 3, 2 };
+  cxx14::vector<int> shorter(shorter_values, shorter_values + 3);
+
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                    permutation.begin(), permutation.end()));
+  EXPECT_FALSE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                     shorter.begin(), shorter.end()));
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.begin(),
+                                    shorter.begin(), shorter.begin()));
+  EXPECT_TRUE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                    permutation.begin(), permutation.end(),
+                                    same_parity()));
+  EXPECT_FALSE(cxx14::is_permutation(lhs.begin(), lhs.end(),
+                                     shorter.begin(), shorter.end(),
+                                     same_parity()));
+}
+
+// CONTRACT: algorithm:19
+TEST(AlgorithmSearch, SearchSubsequence)
+{
+  int haystack_values[] = { 9, 1, 2, 3, 1, 2 };
+  cxx14::vector<int> haystack(haystack_values, haystack_values + 6);
+  int needle_values[] = { 1, 2 };
+  cxx14::vector<int> needle(needle_values, needle_values + 2);
+
+  EXPECT_EQ(1, position(haystack,
+      cxx14::search(haystack.begin(), haystack.end(),
+                    needle.begin(), needle.end())));
+  EXPECT_TRUE(cxx14::search(haystack.begin(), haystack.end(),
+                            needle.begin(), needle.begin())
+              == haystack.begin());                  // 空 needle = first1
+
+  // 单元素 needle 走 find 快速路径。
+  int single_values[] = { 3 };
+  cxx14::vector<int> single(single_values, single_values + 1);
+  EXPECT_EQ(3, position(haystack,
+      cxx14::search(haystack.begin(), haystack.end(),
+                    single.begin(), single.end())));
+
+  // 匹配在末尾。
+  int tail_haystack_values[] = { 9, 8, 7, 1, 2 };
+  cxx14::vector<int> tail_haystack(tail_haystack_values,
+                                   tail_haystack_values + 5);
+  EXPECT_EQ(3, position(tail_haystack,
+      cxx14::search(tail_haystack.begin(), tail_haystack.end(),
+                    needle.begin(), needle.end())));
+
+  int absent_values[] = { 7, 8 };
+  cxx14::vector<int> absent(absent_values, absent_values + 2);
+  EXPECT_TRUE(cxx14::search(haystack.begin(), haystack.end(),
+                            absent.begin(), absent.end())
+              == haystack.end());
+
+  // 谓词版：同奇偶子序列。
+  int parity_haystack_values[] = { 9, 1, 3, 5, 2, 4 };
+  cxx14::vector<int> parity_haystack(parity_haystack_values,
+                                     parity_haystack_values + 6);
+  int parity_needle_values[] = { 2, 4 };
+  cxx14::vector<int> parity_needle(parity_needle_values,
+                                   parity_needle_values + 2);
+  EXPECT_EQ(4, position(parity_haystack,
+      cxx14::search(parity_haystack.begin(), parity_haystack.end(),
+                    parity_needle.begin(), parity_needle.end(),
+                    same_parity())));
+  EXPECT_EQ(4, position(parity_haystack,
+      cxx14::search(parity_haystack.begin() + 2, parity_haystack.end(),
+                    parity_needle.begin(), parity_needle.end(),
+                    same_parity())));
+}
+
+// CONTRACT: algorithm:20
+TEST(AlgorithmSearch, SearchNCountBoundaries)
+{
+  int values[] = { 2, 1, 1, 1, 3 };
+  cxx14::vector<int> sequence(values, values + 5);
+
+  EXPECT_EQ(1, position(sequence,
+      cxx14::search_n(sequence.begin(), sequence.end(), 3, 1)));
+  EXPECT_EQ(1, position(sequence,
+      cxx14::search_n(sequence.begin(), sequence.end(), 1, 1)));
+  EXPECT_EQ(1, position(sequence,
+      cxx14::search_n(sequence.begin(), sequence.end(), 2, 1)));
+  EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), 0, 1)
+              == sequence.begin());                  // count<=0 = first
+  EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), -1, 1)
+              == sequence.begin());
+  EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), 4, 1)
+              == sequence.end());                    // count > 长度 = last
+  EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), 1, 7)
+              == sequence.end());
+
+  // 尾部截断：后面不足 count 个。
+  EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), 3, 3)
+              == sequence.end());
+  EXPECT_EQ(1, position(sequence,
+      cxx14::search_n(sequence.begin(), sequence.begin() + 4, 3, 1)));
+
+  // 谓词版：连续 count 个 >= value。
+  int pred_values[] = { 1, 5, 6, 2, 7, 8 };
+  cxx14::vector<int> pred_sequence(pred_values, pred_values + 6);
+  EXPECT_EQ(4, position(pred_sequence,
+      cxx14::search_n(pred_sequence.begin(), pred_sequence.end(), 2, 6,
+                      at_least())));
+  EXPECT_TRUE(cxx14::search_n(pred_sequence.begin(), pred_sequence.end(),
+                              3, 6, at_least())
+              == pred_sequence.end());
+}

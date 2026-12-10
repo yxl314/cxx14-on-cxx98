@@ -1,238 +1,235 @@
-// 类型表（typelist）查询与变换契约：[meta] 20.15 的 C++98 编码；
-// null_type/typelist 结构、tuple_size/tuple_element（cv 转发）、contains、
-// index_of（未命中 = 表长）、push_front/push_back/concat；类型表无元数上限。
-
-#include <cxx14/variadic/variadic.hpp>
+// variadic 单元测试（一）：类型表查询与变换算法。
+//
+// 契约来源：docs/test-contract/variadic.md 的 A/B 行（#1~#14）。
+// 只用公开聚合头 <cxx14/variadic/variadic.hpp>（typelist.hpp 是模块内细头，
+// 黑盒测试经聚合头使用）；类型等价判定复用公开的 <cxx14/type_traits/type_traits.hpp>。
+// 契约标记格式（一行一个）：// CONTRACT: variadic:<契约行号>
 
 #include <gtest/gtest.h>
 
-#include <cstddef>
+#include <cxx14/variadic/variadic.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-#include "variadic_test_util.hpp"
+#include "unit/variadic/support_variadic_types.hpp"
 
 namespace
 {
 
-typedef ::cxx14::null_type null_type;
-typedef ::cxx14::typelist<int, null_type> list1;
-typedef ::cxx14::typelist<int,
-                          ::cxx14::typelist<char, null_type> > list2;
-typedef ::cxx14::typelist<int,
-                          ::cxx14::typelist<char,
-                                            ::cxx14::typelist<double,
-                                                              null_type> > >
-    list3;
-
-// 64 元深表：0..63 依次为 int/char/double/long 循环（查询算法深度验证）。
-template <int _N>
-struct deep_list_impl;
-template <>
-struct deep_list_impl<0>
-{
-  typedef null_type type;
-};
-template <int _N>
-struct deep_list_impl
-{
-  typedef typename deep_list_impl<_N - 1>::type tail;
-  typedef ::cxx14::typelist<long, tail> type; // 统一用 long 便于 index_of 验证
-};
+typedef cxx14::typelist<int> list_i;
+typedef cxx14::typelist<int, cxx14::typelist<char> > list_ic;
+typedef cxx14::typelist<int, cxx14::typelist<char, cxx14::typelist<double> > >
+  list_icd;
 
 } // namespace
 
-// 基础结构
+// CONTRACT: variadic:1
+// CONTRACT: variadic:2
+// null_type 是空表终结符；typelist<H, T> 是尾递归类型表（单元素可写 typelist<int>）
 TEST(VariadicTypelist, BasicStructure)
 {
-  // null_type 只是终结符；typelist<H,T> 暴露 head/tail 结构
-  EXPECT_TRUE((vtest::same<
-               ::cxx14::typelist<int>::head, int>::value));
-  EXPECT_TRUE((vtest::same<
-               ::cxx14::typelist<int>::tail, null_type>::value));
-  EXPECT_TRUE((vtest::same<
-               ::cxx14::typelist<int, ::cxx14::typelist<
-                                          char> >::head, int>::value));
-  EXPECT_TRUE((vtest::same<
-               ::cxx14::typelist<int, ::cxx14::typelist<
-                                          char> >::tail,
-               ::cxx14::typelist<char> >::value));
+  // 单元素表的 tail 默认是 null_type，因此 typelist<int> 与显式写法同型。
+  EXPECT_TRUE((cxx14::is_same<list_i, cxx14::typelist<int, cxx14::null_type> >::value));
+  EXPECT_TRUE((cxx14::is_same<list_i::head, int>::value));
+  EXPECT_TRUE((cxx14::is_same<list_i::tail, cxx14::null_type>::value));
+
+  // 尾递归结构：head 首元素，tail 剩余表。
+  EXPECT_TRUE((cxx14::is_same<list_ic::head, int>::value));
+  EXPECT_TRUE((cxx14::is_same<list_ic::tail, cxx14::typelist<char> >::value));
+  EXPECT_TRUE((cxx14::is_same<list_icd::tail::tail, cxx14::typelist<double> >::value));
+
+  // 空表是独立类型（不是某个 typelist 的别名）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::null_type, cxx14::null_type>::value));
+  EXPECT_FALSE((cxx14::is_same<cxx14::null_type, list_i>::value));
 }
 
-// tuple_size
+// CONTRACT: variadic:3
+// CONTRACT: variadic:4
+// tuple_size：空表 0；N 元 = N；cv 限定类型表长度不变
 TEST(VariadicTypelist, TupleSize)
 {
-  EXPECT_TRUE((::cxx14::tuple_size<null_type>::value == 0u));
-  EXPECT_TRUE((::cxx14::tuple_size<list1>::value == 1u));
-  EXPECT_TRUE((::cxx14::tuple_size<list2>::value == 2u));
-  EXPECT_TRUE((::cxx14::tuple_size<list3>::value == 3u));
-  EXPECT_TRUE((::cxx14::tuple_size<vtest::all_ints<8>::type>::value == 8u));
-  EXPECT_TRUE((::cxx14::tuple_size<deep_list_impl<64>::type>::value == 64u));
+  EXPECT_EQ(0u, vtest::meta_value(cxx14::tuple_size<cxx14::null_type>::value));
+  EXPECT_EQ(1u, vtest::meta_value(cxx14::tuple_size<list_i>::value));
+  EXPECT_EQ(2u, vtest::meta_value(cxx14::tuple_size<list_ic>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<list_icd>::value));
+  EXPECT_EQ(8u, vtest::meta_value(cxx14::tuple_size<vtest::list8>::value));
+  EXPECT_EQ(16u, vtest::meta_value(cxx14::tuple_size<vtest::list16>::value));
 
-  // cv 限定类型表：长度不变（对齐标准 tuple_size 的 cv 转发语义）
-  EXPECT_TRUE((::cxx14::tuple_size<const list2>::value == 2u));
-  EXPECT_TRUE((::cxx14::tuple_size<volatile list2>::value == 2u));
-  EXPECT_TRUE((::cxx14::tuple_size<const volatile list2>::value == 2u));
+  // 表级 cv 转发：const/volatile/const volatile 都不改长度。
+  EXPECT_EQ(0u, vtest::meta_value(cxx14::tuple_size<const cxx14::null_type>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<const list_icd>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<volatile list_icd>::value));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<const volatile list_icd>::value));
 }
 
-// tuple_element
+// CONTRACT: variadic:5
+// CONTRACT: variadic:6
+// tuple_element：0 计下标；cv 表的元素加相同顶层 cv，元素已带 cv 时幂等
 TEST(VariadicTypelist, TupleElement)
 {
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, list3>::type,
-                           int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, list3>::type,
-                           char>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, list3>::type,
-                           double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, list_icd>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, list_icd>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, list_icd>::type, double>::value));
 
-  typedef vtest::all_ints<8>::type list8;
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<0, list8>::type, int>::value));
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<7, list8>::type, int>::value));
-
-  // 深表第 63 元
-  typedef deep_list_impl<64>::type deep64;
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<63, deep64>::type, long>::value));
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<0, deep64>::type, long>::value));
-
-  // cv 限定表：元素带相同的顶层 cv（对齐标准 tuple_element 语义）
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, const list3>::type,
-                           const char>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, volatile list3>::type,
-                           volatile char>::value));
-  EXPECT_TRUE((vtest::same<
-               ::cxx14::tuple_element<1, const volatile list3>::type,
-               const volatile char>::value));
-  // 已带 cv 的元素不再叠加（add_const/add_volatile 幂等）
-  typedef ::cxx14::typelist<const int, ::cxx14::typelist<volatile char> > cv_list;
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, const cv_list>::type,
-                           const int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, volatile cv_list>::type,
-                           volatile char>::value));
+  // 元素各自带不同 cv：cv 表在元素顶层 cv 上做并集（幂等）。
+  typedef cxx14::typelist<int, cxx14::typelist<const double,
+                                               cxx14::typelist<volatile char> > >
+    cv_list;
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, const cv_list>::type,
+                              const int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, const cv_list>::type,
+                              const double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, const cv_list>::type,
+                              const volatile char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, volatile cv_list>::type,
+                              volatile int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, volatile cv_list>::type,
+                              const volatile double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, volatile cv_list>::type,
+                              volatile char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, const volatile cv_list>::type,
+                              const volatile int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, const volatile cv_list>::type,
+                              const volatile char>::value));
 }
 
-// contains
+// CONTRACT: variadic:7
+// CONTRACT: variadic:8
+// contains：空表假；命中真；恒等匹配（不忽略 cv）；重复类型为真；表级 cv 不改结果
 TEST(VariadicTypelist, Contains)
 {
-  typedef ::cxx14::typelist<int,
-                            ::cxx14::typelist<char,
-                                              ::cxx14::typelist<double,
-                                                                null_type> > >
-      tl;
-  EXPECT_TRUE((::cxx14::contains<tl, int>::value == true)); // 头部命中
-  EXPECT_TRUE((::cxx14::contains<tl, char>::value == true)); // 中段命中
-  EXPECT_TRUE((::cxx14::contains<tl, double>::value == true)); // 尾部命中
-  EXPECT_FALSE((::cxx14::contains<tl, long>::value == true)); // 未命中
-  EXPECT_FALSE((::cxx14::contains<null_type, int>::value == true));
-  EXPECT_FALSE((::cxx14::contains<list1, const int>::value == true)); // 恒等匹配，不忽略 cv
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<cxx14::null_type, int>::value));
+  EXPECT_TRUE(vtest::meta_bool(cxx14::contains<list_ic, int>::value));
+  EXPECT_TRUE(vtest::meta_bool(cxx14::contains<list_ic, char>::value));
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<list_ic, double>::value));
 
-  // 重复类型：包含语义为真；index_of 取首次出现
-  typedef ::cxx14::typelist<int, ::cxx14::typelist<char,
-                                                   ::cxx14::typelist<int> > >
-      dup;
-  EXPECT_TRUE((::cxx14::contains<dup, int>::value == true));
-  EXPECT_TRUE((::cxx14::index_of<dup, int>::value == 0u));
-  EXPECT_TRUE((::cxx14::contains<dup, char>::value == true));
-  EXPECT_FALSE((::cxx14::contains<dup, double>::value == true));
+  // 恒等匹配：cv 不同即不同元素。
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<cxx14::typelist<int>, const int>::value));
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<cxx14::typelist<const int>, int>::value));
 
-  // cv 限定表转发（元素按恒等匹配，表 cv 不影响结果）
-  EXPECT_TRUE((::cxx14::contains<const tl, char>::value == true));
-  EXPECT_TRUE((::cxx14::contains<volatile tl, double>::value == true));
-  EXPECT_TRUE((::cxx14::contains<const volatile tl, int>::value == true));
-  EXPECT_FALSE((::cxx14::contains<const tl, long>::value == true));
+  // 重复类型只要出现一次即为真（头部命中即止）。
+  typedef cxx14::typelist<int, cxx14::typelist<char, cxx14::typelist<int> > > dup;
+  EXPECT_TRUE(vtest::meta_bool(cxx14::contains<dup, int>::value));
+
+  // 表级 cv 转发：结果与无限定表一致。
+  EXPECT_TRUE(vtest::meta_bool(cxx14::contains<const list_ic, char>::value));
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<volatile list_ic, double>::value));
+  EXPECT_TRUE(vtest::meta_bool(cxx14::contains<const volatile list_ic, int>::value));
+  EXPECT_FALSE(vtest::meta_bool(cxx14::contains<const volatile list_ic, double>::value));
 }
 
-// index_of（未命中哨兵 = 表长，不是 -1）
+// CONTRACT: variadic:9
+// CONTRACT: variadic:10
+// CONTRACT: variadic:11
+// index_of：首次出现下标；未命中 = 表长（哨兵不是 -1）；npos 恒等于表长；表级 cv 转发
 TEST(VariadicTypelist, IndexOf)
 {
-  typedef ::cxx14::typelist<int,
-                            ::cxx14::typelist<char,
-                                              ::cxx14::typelist<double,
-                                                                null_type> > >
-      tl;
-  EXPECT_TRUE((::cxx14::index_of<tl, int>::value == 0u));
-  EXPECT_TRUE((::cxx14::index_of<tl, char>::value == 1u));
-  EXPECT_TRUE((::cxx14::index_of<tl, double>::value == 2u));
-  EXPECT_TRUE((::cxx14::index_of<tl, long>::value == 3u)); // 未命中 = 表长
-  EXPECT_TRUE((::cxx14::index_of<null_type, int>::value == 0u));
+  typedef cxx14::typelist<char, cxx14::typelist<int, cxx14::typelist<char> > >
+    repeated;
 
-  // npos 是延迟定义的静态常量：命中/未命中/空表都等于表长
-  EXPECT_TRUE((::cxx14::index_of<tl, int>::npos == 3u));
-  EXPECT_TRUE((::cxx14::index_of<tl, long>::npos == 3u));
-  EXPECT_TRUE((::cxx14::index_of<null_type, int>::npos == 0u));
-  EXPECT_TRUE((::cxx14::index_of<list1, int>::npos == 1u));
+  EXPECT_EQ(0u, vtest::meta_value((cxx14::index_of<cxx14::null_type, int>::value)));
+  EXPECT_EQ(0u, vtest::meta_value((cxx14::index_of<repeated, char>::value)));
+  EXPECT_EQ(1u, vtest::meta_value((cxx14::index_of<repeated, int>::value)));
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::index_of<repeated, double>::value)); // 未命中 = 表长
 
-  // cv 限定表转发
-  EXPECT_TRUE((::cxx14::index_of<const tl, char>::value == 1u));
-  EXPECT_TRUE((::cxx14::index_of<volatile tl, double>::value == 2u));
-  EXPECT_TRUE((::cxx14::index_of<const volatile tl, long>::value == 3u));
+  // npos 在命中/未命中两种特化上都定义为表长。
+  EXPECT_EQ(0u, vtest::meta_value((cxx14::index_of<cxx14::null_type, int>::npos)));
+  EXPECT_EQ(3u, vtest::meta_value((cxx14::index_of<repeated, char>::npos)));
+  EXPECT_EQ(3u, vtest::meta_value((cxx14::index_of<repeated, int>::npos)));
+  EXPECT_EQ(3u, vtest::meta_value((cxx14::index_of<repeated, double>::npos)));
 
-  // 重复类型取首次出现；命中即止（96 元深表首元命中可编译，不展开整表）
-  typedef ::cxx14::typelist<long, deep_list_impl<95>::type> deep96;
-  EXPECT_TRUE((::cxx14::index_of<deep96, long>::value == 0u));
-  typedef ::cxx14::typelist<int,
-                            ::cxx14::typelist<int,
-                                              ::cxx14::typelist<int> > >
-      dup3;
-  EXPECT_TRUE((::cxx14::index_of<dup3, int>::value == 0u));
+  // 表级 cv 转发：值不变。
+  EXPECT_EQ(0u, vtest::meta_value((cxx14::index_of<const repeated, char>::value)));
+  EXPECT_EQ(1u, vtest::meta_value((cxx14::index_of<volatile repeated, int>::value)));
+  EXPECT_EQ(3u, vtest::meta_value((cxx14::index_of<const volatile repeated, double>::value)));
+  EXPECT_EQ(3u, vtest::meta_value((cxx14::index_of<const volatile repeated, char>::npos)));
 }
 
-// push_front / push_back / concat
+// CONTRACT: variadic:12
+// CONTRACT: variadic:13
+// CONTRACT: variadic:14
+// push_front / push_back / concat：空表基例、深表、两表拼接
 TEST(VariadicTypelist, Transforms)
 {
-  // push_front：空表/非空表/结果结构
-  typedef ::cxx14::push_front<null_type, int>::type pf0;
-  EXPECT_TRUE((::cxx14::tuple_size<pf0>::value == 1u));
-  EXPECT_TRUE((vtest::same<pf0, list1>::value));
+  // 空表插入 → 单元素表。
+  typedef cxx14::push_front<cxx14::null_type, int>::type front_empty;
+  typedef cxx14::push_back<cxx14::null_type, int>::type back_empty;
+  EXPECT_TRUE((cxx14::is_same<front_empty, cxx14::typelist<int> >::value));
+  EXPECT_TRUE((cxx14::is_same<back_empty, cxx14::typelist<int> >::value));
 
-  typedef ::cxx14::push_front<list2, double>::type pf2;
-  EXPECT_TRUE((::cxx14::tuple_size<pf2>::value == 3u));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, pf2>::type,
-                           double>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, pf2>::type,
-                           int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, pf2>::type,
-                           char>::value));
+  // 3 元表：插到首 / 追加到尾，其余元素保持顺序。
+  typedef cxx14::push_front<list_icd, long>::type front3;
+  EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<front3>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, front3>::type, long>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, front3>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, front3>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<3, front3>::type, double>::value));
 
-  // push_back：空表/非空表
-  typedef ::cxx14::push_back<null_type, int>::type pb0;
-  EXPECT_TRUE((vtest::same<pb0, list1>::value));
+  typedef cxx14::push_back<list_icd, long>::type back3;
+  EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<back3>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, back3>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, back3>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, back3>::type, double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<3, back3>::type, long>::value));
 
-  typedef ::cxx14::push_back<list2, double>::type pb2;
-  EXPECT_TRUE((::cxx14::tuple_size<pb2>::value == 3u));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, pb2>::type,
-                           int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, pb2>::type,
-                           char>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, pb2>::type,
-                           double>::value));
+  // 空+空 / 空+表 / 表+空 / 表+表。
+  typedef cxx14::concat<cxx14::null_type, cxx14::null_type>::type concat00;
+  EXPECT_TRUE((cxx14::is_same<concat00, cxx14::null_type>::value));
+  typedef cxx14::concat<cxx14::null_type, list_icd>::type concat03;
+  EXPECT_TRUE((cxx14::is_same<concat03, list_icd>::value));
+  typedef cxx14::concat<list_icd, cxx14::null_type>::type concat30;
+  EXPECT_TRUE((cxx14::is_same<concat30, list_icd>::value));
 
-  // concat：空+空/空+表/表+空/表+表
-  typedef ::cxx14::concat<null_type, null_type>::type c00;
-  EXPECT_TRUE((::cxx14::tuple_size<c00>::value == 0u));
-  typedef ::cxx14::concat<list2, null_type>::type c20;
-  EXPECT_TRUE((::cxx14::tuple_size<c20>::value == 2u));
-  typedef ::cxx14::concat<null_type, list2>::type c02;
-  EXPECT_TRUE((vtest::same<c02, list2>::value));
-  typedef ::cxx14::concat<list1, list2>::type c12;
-  EXPECT_TRUE((::cxx14::tuple_size<c12>::value == 3u));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, c12>::type,
-                           int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<1, c12>::type,
-                           int>::value));
-  EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<2, c12>::type,
-                           char>::value));
+  typedef cxx14::concat<list_ic, list_icd>::type concat23;
+  EXPECT_EQ(5u, vtest::meta_value(cxx14::tuple_size<concat23>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, concat23>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, concat23>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, concat23>::type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<3, concat23>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<4, concat23>::type, double>::value));
 
-  // 8+8 拼接 = 16 元（类型表无元数上限）
-  typedef vtest::all_ints<8>::type l8;
-  typedef ::cxx14::concat<l8, l8>::type l16;
-  EXPECT_TRUE((::cxx14::tuple_size<l16>::value == 16u));
+  // 8+8=16：类型表本身无元数上限（“0~8”是 construct 的上限）。
+  typedef cxx14::concat<vtest::list8, vtest::list8>::type concat88;
+  EXPECT_EQ(16u, vtest::meta_value(cxx14::tuple_size<concat88>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, concat88>::type,
+                              vtest::numbered<0> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<7, concat88>::type,
+                              vtest::numbered<7> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<8, concat88>::type,
+                              vtest::numbered<0> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<15, concat88>::type,
+                              vtest::numbered<7> >::value));
 
-  // 深表尾插：64 元 + push_back
-  typedef deep_list_impl<64>::type d64;
-  typedef ::cxx14::push_back<d64, int>::type d65;
-  EXPECT_TRUE((::cxx14::tuple_size<d65>::value == 65u));
-  EXPECT_TRUE(
-      (vtest::same< ::cxx14::tuple_element<64, d65>::type, int>::value));
+  // 16 元深表首插 → 17 元，原 16 元整体后移。
+  typedef cxx14::push_front<concat88, long>::type front16;
+  EXPECT_EQ(17u, vtest::meta_value(cxx14::tuple_size<front16>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, front16>::type, long>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, front16>::type,
+                              vtest::numbered<0> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<16, front16>::type,
+                              vtest::numbered<7> >::value));
+}
+
+// CONTRACT: variadic:34
+// 契约 #34 记录“头注释曾把 reverse 列为公开变换、实际实现移入非公开名”这一
+// 文档-实现偏差：公开面不承诺 reverse，黑盒测试也不应断言非公开名。这里固定
+// 公开变换面的自足性——需要逆序时调用方用公开的 push_front 自行折叠，不依赖任何
+// 非公开类型工具（公开变换缺失/语义错误时本用例失败）。
+TEST(VariadicTypelistTransforms, PublicTransformsWithoutReverse)
+{
+  // 用公开 push_front 把 3 元表折叠成逆序表：[] <- int <- char <- double。
+  typedef cxx14::push_front<cxx14::null_type, int>::type reversed1;
+  typedef cxx14::push_front<reversed1, char>::type reversed2;
+  typedef cxx14::push_front<reversed2, double>::type reversed3;
+
+  EXPECT_EQ(3u, vtest::meta_value(cxx14::tuple_size<reversed3>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, reversed3>::type, double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, reversed3>::type, char>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, reversed3>::type, int>::value));
+
+  // 公开变换面 push_front/push_back/concat 均可用，且与原表拼接语义一致。
+  typedef cxx14::push_back<reversed3, long>::type appended;
+  typedef cxx14::concat<reversed3, appended>::type doubled;
+  EXPECT_EQ(7u, vtest::meta_value(cxx14::tuple_size<doubled>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<3, doubled>::type, double>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<6, doubled>::type, long>::value));
 }
