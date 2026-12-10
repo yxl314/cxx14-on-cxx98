@@ -155,6 +155,13 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
   两条正路径 + Note A 无默认负向用例验证（见 #17、#18、#24）。
 - **`cxx14::memory::pointer_traits` 不在命名空间别名集**（顶层 `cxx14::pointer_traits` 可用）：
   按当前公开面文档化；若后续要求 `memory::` 全别名化属公开面扩展，需另立任务。
+- **#37「析构异常透传」的跨编译器测试边界**：C++98 没有隐式 `noexcept`，显式析构
+  （`destroy`/`destroy_n`）的析构异常在 C++98 口径下可透传；但 C++11 起析构函数默认
+  `noexcept`，MSVC `/std:c++14` 下析构抛出会直接 `std::terminate`，g++ 严格 C++98 扫描
+  亦报 `-Wc++11-compat` —— 「让析构函数抛异常」的测试跨编译器/跨标准不可移植。跨平台
+  测试 `uninitialized_test.cpp:TEST(MemoryUninitialized, DestroyRangeAndDestroyN)` 只锁
+  可移植子集（计数型析构逐槽位验证每个元素恰好析构一次、空区间不重复析构、`destroy_n`
+  返回推进后的迭代器）；本行异常保证在 C++98 口径不变，平台/标准边界在此登记。
 - **新增缺陷**：无（本轮 13 条负向 + 7 历史缺陷回归 + oracle 差分未发现新的 A/B 类缺陷；
   `test-found-bugs.md`（git 历史归档）无需追加）。
 - **覆盖率工具**：v1.2 `module-zero-executable-lines` 的 `check_module_zero_executable` 路径

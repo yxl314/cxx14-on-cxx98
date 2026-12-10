@@ -1,9 +1,15 @@
-# tuple 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# tuple 模块覆盖率例外登记（v9 审计收口；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
-# 共 2 条。
+# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
+#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+#   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
+# 本文件共 2 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/tuple/tuple.hpp
-cxx14/tuple/tuple.hpp:1861 sha=39bd2f4b28fc [EH] __tuple_compare::__eq 的 `&&` 右操作数（递归比较）异常清理边：比较运算符抛异常时执行；已用抛异常 operator== 覆盖，gcov EH 边无独立可执行行
-cxx14/tuple/tuple.hpp:1868 sha=9218e1790fa8 [EH] __tuple_compare::__less 的 `&&` 右操作数（!__less(u,t) 递归比较）异常清理边：operator< 抛异常时执行；已用抛异常 operator< 覆盖，gcov EH 边无独立可执行行
+cxx14/tuple/tuple.hpp:1861 sha=39bd2f4b28fc [EH] __tuple_compare::__eq 的 `&&` 右操作数异常清理边：已用抛异常 operator== 覆盖，gcov EH 边无独立可执行行
+cxx14/tuple/tuple.hpp:1868 sha=9218e1790fa8 [EH] __tuple_compare::__less 的 `&&` 右操作数异常清理边：已用抛异常 operator< 覆盖

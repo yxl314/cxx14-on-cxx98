@@ -1,10 +1,16 @@
-# chrono 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# chrono 模块覆盖率例外登记（v9 审计收口；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
-# 共 3 条。
+# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
+#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+#   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
+# 本文件共 3 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/chrono/chrono.hpp
-cxx14/chrono/chrono.hpp:872 sha=9ab38245a6e9 [C] gcov 签名行/内联克隆伪影（体行已执行；to_time_t(const time_point& __t) noexcep）
-cxx14/chrono/chrono.hpp:879 sha=f9bb97220aae [C] gcov 签名行/内联克隆伪影（体行已执行；from_time_t(::std::time_t __t) noexcept）
-cxx14/chrono/chrono.hpp:948 sha=24da5ee449e2 [C] gcov 签名行/内联克隆伪影（体行已执行；steady_clock::now() noexcept）
+cxx14/chrono/chrono.hpp:872 sha=9ab38245a6e9 [EH] to_time_t 签名行 gcov EH 行映射（函数体行已覆盖）
+cxx14/chrono/chrono.hpp:879 sha=f9bb97220aae [EH] from_time_t 签名行 gcov EH 行映射（函数体行已覆盖）
+cxx14/chrono/chrono.hpp:948 sha=24da5ee449e2 [EH] steady_clock::now 签名行 gcov EH 行映射（函数体行已覆盖）

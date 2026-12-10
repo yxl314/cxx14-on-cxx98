@@ -105,8 +105,12 @@ TEST(ChronoClock, CapabilityMacroValue)
   EXPECT_TRUE(CXX14_CHRONO_HAS_STEADY_CLOCK == 0
               || CXX14_CHRONO_HAS_STEADY_CLOCK == 1);
   // 不提供假实现：steady_clock 的存在性与「有单调时钟源」一致。
-  EXPECT_EQ(CXX14_CHRONO_HAS_STEADY_CLOCK != 0,
-            CXX14_CHRONO_HAS_MONOTONIC_CLOCK != 0);
+  // 用局部 bool 承接（不用 EXPECT_EQ(宏 != 0, ...)：gtest 1.8 C++98 的空指针
+  // 字面量探测会对常量 bool false 触发 -Wconversion-null；无单调源平台
+  // （两宏均为 0）在严格告警扫描下会因此失败）。
+  const bool has_steady = (CXX14_CHRONO_HAS_STEADY_CLOCK != 0);
+  const bool has_monotonic = (CXX14_CHRONO_HAS_MONOTONIC_CLOCK != 0);
+  EXPECT_EQ(has_steady, has_monotonic);
 }
 
 // CONTRACT: chrono:56 —— 时钟源/精度/epoch/别名属实现定义：只断言契约承诺的可观察量

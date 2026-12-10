@@ -1,15 +1,19 @@
-# error 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# error 模块覆盖率例外登记（v9 审计收口；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
-# v8.3.1 R4 T12：按内容 sha 反查重锚 3 条（T5 改 error.hpp 后 -2 行：305→303、311→309、407→405）。
-# 共 5 条。
+# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
+#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+#   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
+# 本文件共 4 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/error/exception.hpp
-cxx14/error/exception.hpp:287 sha=3c52d87f9c35 [C] rethrow_exception 尾部 CXX14_BUILTIN_ABORT() 防御行（重抛原语不返回；标准要求不可达）
+cxx14/error/exception.hpp:287 sha=3c52d87f9c35 [defensive] rethrow_exception 尾部 CXX14_BUILTIN_ABORT 防御行：重抛原语不返回（标准不可达）
 cxx14/error/exception.hpp:293 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
-cxx14/error/exception.hpp:387 sha=c08e21e30604 [C] throw_with_nested 尾部 terminate() 防御行（函数为 CXX14_NORETURN，正常路径不可达）
+cxx14/error/exception.hpp:387 sha=c08e21e30604 [defensive] throw_with_nested 尾部 terminate 防御行（CXX14_NORETURN，正常路径不可达）
 
 ## cxx14/error/system_error.hpp
-cxx14/error/system_error.hpp:415 sha=657a98ffbe2e [EH] operator==(condition,code) 短路表达式的 EH edge（两类别 equivalent 调用均覆盖，异常边恒 0）
-cxx14/error/system_error.hpp:502 sha=c2b7df6201fd [EH] __errno_message 函数收尾行（返回 string 的 EH landing-pad；函数体已覆盖）
+cxx14/error/system_error.hpp:502 sha=c2b7df6201fd [EH] __errno_message 收尾行：返回 string 的 EH landing-pad（函数体已覆盖）

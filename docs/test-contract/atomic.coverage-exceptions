@@ -1,35 +1,35 @@
-# atomic 模块覆盖率例外登记（v8.3 源码行锚点格式；纯 C++98 T5 重基线）
+# atomic 模块覆盖率例外登记（v9 审计收口；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# v8.3.1 T5：atomic 去 C++11 关键字宏/语言档分支后整体重算行锚点；例外集合按 C++98 单口径实测未覆盖项重建。
-# v8.3.1 R4 T12：补登记 SYNC 后端 store/exchange CAS 重试臂 2 条（branch 统计波动）。
-# 共 27 条。
+# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
+#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+#   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
+# 本文件共 22 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/atomic/atomic.hpp
-cxx14/atomic/atomic.hpp:503 sha=e5311675a348 [C] SYNC 后端 store 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（docs/test-spec.md §5.1/§5.3）
-cxx14/atomic/atomic.hpp:513 sha=7c95875ac820 [C] SYNC 后端 exchange 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（docs/test-spec.md §5.1/§5.3）
-cxx14/atomic/atomic.hpp:863 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:1043 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:881 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:1043 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:899 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:1043 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:899 sha=c837787f6655 [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:1043 sha=99e67808565b [C] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
-cxx14/atomic/atomic.hpp:1206 sha=a866c2d9c5d5 [C] atomic_flag::test_and_set 签名行 gcov 伪影（行计数 0；函数体行实测覆盖，语义由 atomic_flag 用例断言；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1212 sha=fe4dbc648fef [C] atomic_flag::clear 签名行 gcov 伪影（行计数 0；函数体行实测覆盖，语义由 atomic_flag 用例断言；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1304 sha=e4f84afedf32 [C] 整型基类 store 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1311 sha=0d304df6619e [C] 整型基类 load 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1318 sha=676c9ca83d36 [C] 整型基类 exchange 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1324 sha=77db68445d97 [C] 整型基类 compare_exchange_weak 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1331 sha=3541cad6000d [C] 整型基类 compare_exchange_strong 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1338 sha=14bfb8d8a0bf [C] 整型基类 fetch_add 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1342 sha=ace56f437323 [C] 整型基类 fetch_sub 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1346 sha=3ee5e35f74ca [C] 整型基类 fetch_and 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1350 sha=f6219fb81efb [C] 整型基类 fetch_or 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1354 sha=e5621a8b7110 [C] 整型基类 fetch_xor 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1311 sha=0d304df6619e [C] 指针基类 load 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1463 sha=a84efb4b07cd [C] 指针基类 compare_exchange_strong 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1469 sha=74a05071c36e [C] 指针基类 fetch_add 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:1473 sha=c21d648027f7 [C] 指针基类 fetch_sub 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
-cxx14/atomic/atomic.hpp:2038 sha=27cb525896b2 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:503 sha=e5311675a348 [platform] SYNC 后端 store 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（gcov/lcov 记账口径与竞争窗口）
+cxx14/atomic/atomic.hpp:513 sha=7c95875ac820 [platform] SYNC 后端 exchange 的 CAS 重试臂：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；竞争窗口下 branch 统计跨运行波动，按 C 类结构性例外登记（gcov/lcov 记账口径与竞争窗口）
+cxx14/atomic/atomic.hpp:863 sha=c837787f6655 [platform] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
+cxx14/atomic/atomic.hpp:881 sha=c837787f6655 [platform] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
+cxx14/atomic/atomic.hpp:899 sha=c837787f6655 [platform] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
+cxx14/atomic/atomic.hpp:1043 sha=99e67808565b [platform] SYNC/LOCK 指针原子后端 fetch_add 重试循环：gcc __atomic builtins 可用时该后端不执行（契约探针仅实例化）；for/if 行均为该不可达循环的行/分支
+cxx14/atomic/atomic.hpp:1206 sha=a866c2d9c5d5 [platform] atomic_flag::test_and_set 签名行 gcov 伪影（行计数 0；函数体行实测覆盖，语义由 atomic_flag 用例断言；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1212 sha=fe4dbc648fef [platform] atomic_flag::clear 签名行 gcov 伪影（行计数 0；函数体行实测覆盖，语义由 atomic_flag 用例断言；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1304 sha=e4f84afedf32 [platform] 整型基类 store 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1311 sha=0d304df6619e [platform] 整型基类 load 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1318 sha=676c9ca83d36 [platform] 整型基类 exchange 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1324 sha=77db68445d97 [platform] 整型基类 compare_exchange_weak 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1331 sha=3541cad6000d [platform] 整型基类 compare_exchange_strong 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1338 sha=14bfb8d8a0bf [platform] 整型基类 fetch_add 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1342 sha=ace56f437323 [platform] 整型基类 fetch_sub 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1346 sha=3ee5e35f74ca [platform] 整型基类 fetch_and 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1350 sha=f6219fb81efb [platform] 整型基类 fetch_or 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1354 sha=e5621a8b7110 [platform] 整型基类 fetch_xor 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1463 sha=a84efb4b07cd [platform] 指针基类 compare_exchange_strong 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1469 sha=74a05071c36e [platform] 指针基类 fetch_add 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:1473 sha=c21d648027f7 [platform] 指针基类 fetch_sub 签名行 gcov 伪影（行计数 0；函数体行实测覆盖；纯 C++98 重基线行号）
+cxx14/atomic/atomic.hpp:2038 sha=27cb525896b2 [platform] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验；纯 C++98 重基线行号）

@@ -6,8 +6,12 @@
 // 因此所有 64 位值一律经公开签名载体 cxx14::detail::uint64_t + mk64(高, 低) 构造，
 // 绝不写宿主字宽未知的 64 位整型字面量。
 //
-// 黑盒纪律只禁止 include detail/ 头；此处使用的是 bitset 公开构造函数参数类型
-// （契约 #3 明示的载体），属公开签名的一部分。
+// 黑盒纪律只禁止 include detail/ 头、或把 detail 实现细节当断言对象。此处使用的是
+// bitset **公开签名**的参数/返回类型载体（契约 #3 的 64 位值构造形参、#29 的
+// to_ullong() 返回值）：C++98 无 `unsigned long long` 词法，公开头用
+// `cxx14::detail::uint64_t` 作为该签名的定宽载体，调用点无法绕开。bitset 模块公开面
+// 未提供同名公开别名（`cxx14::uint64_t` 仅由 chrono 模块 ratio.hpp 公开，跨模块引入
+// 会破坏单模块聚合头自足性），故保留该公开签名载体并在此注明；不新增库 API。
 #ifndef CXX14_TESTS_BITSET_SUPPORT_TYPES_HPP
 #define CXX14_TESTS_BITSET_SUPPORT_TYPES_HPP 1
 
