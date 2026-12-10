@@ -187,6 +187,12 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
   bug 由本任务发现并报 lead，已由 infra 修复（`6c9171c`/`266e2fc`）；本报告数字基于修复后工具。
 - 未实测平台：MSVC 19.51 / macOS / ARM32 / centos6（g++4.4）留给六机验收；oracle 参考侧在
   不支持 C++14 的编译器上由 CMake 自动 SKIP（骨架机制），不影响 C++98 侧测试。
+- **ILP32 下 `allocate_shared`/`make_shared` 的首选对齐（`R3-A-S1`，B 类平台边界，非缺陷）**：
+  `aligned_buffer<T>` 按 `alignment_of<T>`（= 平台 `alignof`；i386 下 `long long` 为 4）对齐，
+  不额外提升到 preferred 对齐，而 libstdc++ 15 用 `__alignof__` 得 8。C++14 只要求 `alignof(T)`，
+  故合法、**不修**；`make_shared<atomic<long long>>` 仍 8 对齐。登记同步见
+  `smart_ptr.md` §7-8。**消费方提示**：ILP32 上不要把工厂返回的 8 字节标量对象用于库外
+  8 字节原子原语/对齐敏感指令（x86 未对齐 `cmpxchg8b` 不保证原子）。
 
 ## 8. 完成核对清单
 

@@ -166,7 +166,7 @@
 | 108 | `remove(const T&)` / `remove_if(pred)` | A | [forwardlist.ops] | 删除相等元素 | 实参为自身元素路径 | 随比较 | O(n) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Remove)` | `[x]` |
 | 109 | `unique()` / `unique(pred)` | A | [forwardlist.ops] | 删相邻重复 | 二元谓词 | 随比较 | O(n) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Unique)` | `[x]` |
 | 110 | `merge(other)` / `merge(other, comp)` | A | [forwardlist.ops] | 归并，O(1) 节点转移 | 空表边界 | 随比较 | O(n+m) 比较 | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Merge)` | `[x]` |
-| 111 | `sort()` / `sort(comp)` | A | [forwardlist.ops] | 稳定排序 O(N log N) | — | 随比较 | O(N log N) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Sort)` | `[x]` |
+| 111 | `sort()` / `sort(comp)` | A | [forwardlist.ops] | 稳定排序 O(N log N) | **比较器抛出 → effects unspecified**（`[forwardlist.ops]` 仅承诺顺序 unspecified）；实现继承 libstdc++：实测可挂死或丢元素+节点泄漏，与 std GCC15 逐 k 一致（`HUNT-R3-B-01`，登记见 §1.7.2） | 随比较（异常时仅顺序 unspecified；见 §1.7.2） | O(N log N) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Sort)` | `[x]` |
 | 112 | `reverse()` | A | [forwardlist.ops] | O(n) 反转 | — | 不抛 | O(n) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Reverse)` | `[x]` |
 | 113 | `swap(forward_list&)` / 自由 swap | A | [forwardlist.special] | O(1) 交换 | — | 不抛 | O(1) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Swap)` | `[x]` |
 | 114 | 比较运算 `== != < <= > >=` | A | [forwardlist] | 字典序 | 长度不同短路 | 随比较 | O(min(n,m)) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Comparisons)` | `[x]` |
@@ -216,6 +216,34 @@
   不一致）。既有测试已按「有效未指定」文档化（`seq_allocator_test.cpp`），**不判缺陷**；
   对应边界登记：#70（list 构造）、#71（list 赋值）、#93（forward_list 构造）、
   #94（forward_list 赋值）。
+
+### 1.7.2 R3 异常安全边界补记（不新增契约行；`HUNT-R3-B` 收口）
+
+> R3 异常安全狩猎对 17 模块做“第 k 次操作抛异常”注入（13 个矩阵 TU、993 次注入、
+> 与 std GCC15 逐注入点对拍），确认唯一缺陷为 `forward_list::sort` 比较器抛出路径，
+> 其余均为与 std 一致的标准边界（`r3-b-exceptions.md` §1/§2，工作区归档）。
+> 本节只登记、不改库、不改 include 注释，**不新增 §1 契约行**（避免扰动既有
+> `// CONTRACT:` 行号口径）；`HUNT-R3-B-01` 不判为移植引入的 A 类差异（与 std 同可观察行为）。
+
+- **`forward_list::sort(comp)` 比较器抛出（`HUNT-R3-B-01`，继承上游 libstdc++，非移植引入）**：
+  C++14 `[forwardlist.ops]/28` 只承诺异常时元素顺序 unspecified；实测本库与宿主 std（GCC 15
+  libstdc++）**逐 k 完全一致**：6 元素 `{5,3,8,1,9,2}` + 比较器第 k 次调用抛异常时，k=1/2/5
+  挂死（进程超时、永不返回）、k=3/4/6 元素丢失（after=5/5/4）、ASan/LSan 报 16B 节点泄漏
+  （`_Fwd_list_node`），k=0（首次比较即抛）恰好安全。根因：实现为裸指针自底向上归并排序，
+  排序全程直接改写各节点 `_M_next`，容器头只在函数最后一行一次性回接，且**全函数无
+  `try/catch`**（`forward_list.hpp` 的 `sort(_Comp)`）；比较器抛出后局部链处于半重构态 →
+  节点不可达（元素丢失 + 泄漏）或链首尾成环（迭代器遍历挂死）。
+  **契约口径**：比较器抛出时**不承诺元素保持、不承诺不挂死、不承诺不泄漏**；消费方若比较器
+  可能抛出，只能按“可放弃该容器（且可接受进程挂起）”使用。**不修**：与 std 可观察行为一致，
+  修复需改实现并偏离上游；`unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Sort)`
+  只锁定正常路径稳定性，不覆盖比较器抛出。
+- **`list::sort` 与 `forward_list::sort` 异常安全口径不一致（`HUNT-R3-B-S4`，仅登记）**：
+  `list::sort`（无比较器版同构）在排序外层有 `try{...}catch(...){ 逐槽 splice 回接; throw; }`
+  的 catch-relink，注释明示“保证基本异常保证（不丢元素、不泄漏）”；`forward_list::sort`
+  缺少同等处理 → 同库同名/同类操作异常保证不一致。本次**只登记不修**（修复须改实现并同步
+  两模块注释与契约，需与上游行为对齐决策）；消费方**不应把 `list::sort` 的基本保证外推到
+  `forward_list::sort`**。
+
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
