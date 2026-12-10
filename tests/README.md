@@ -1,12 +1,15 @@
-# tests/ —— 测试规范（单元 / 集成 / 负向）
+# tests/ —— 测试规范（单元 / 集成 / 回归 / 负向）
 
 本仓库对标 C++14 `std`，跨平台、跨编译器。测试分两类（**单元测试、集成测试**），
-外加一个**独立存放的负向用例目录**（不参与单元/集成分类）。
+外加**回归测试目录**（防已修复缺陷回退）与**独立存放的负向用例目录**（不参与
+单元/集成分类）。
 
 ```text
 tests/
 ├── unit/<module>/<topic>_test.cpp    单元测试：一个模块的公开行为（gtest）
 ├── integration/<topic>_test.cpp      集成测试：跨模块组合行为（gtest）
+├── regression/<module>/hunt_r*_<bugid>_test.cpp
+│                                     回归测试：已修复 bug 的防回退用例（gtest）
 └── negative/<module>/*.cpp           「必须编译失败」负向用例（独立目录）
 ```
 
@@ -37,6 +40,9 @@ tests/
 **不要**读 `include/cxx14/detail/**` 去推导要测什么；公开头只用于确认**声明/签名**。
 C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译失败用例固化。
 
+回归用例（`tests/regression/`）来源不同：输入是**已修复 bug 的缺陷行为**（不是契约行），
+用于防回退；不与契约行覆盖统计挂钩，详见下方「回归测试」小节。
+
 ## 覆盖率要求
 
 - 单元测试对**公开接口**（`include/cxx14/<module>/` 下非 `detail/` 的头）达到
@@ -64,6 +70,9 @@ C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译
   `cxx14_test_unit_<module>_<topic>_test`，标签 `cxx14_public;cxx14_module_<module>`；
 - 集成：`tests/integration/<topic>_test.cpp` → 目标 `cxx14_test_integration_<topic>_test`，
   标签 `cxx14_integration`；
+- 回归：`tests/regression/<module>/hunt_r1_<bugid>_test.cpp` → 目标
+  `cxx14_test_regression_<module>_<name>`，标签
+  `cxx14_public;cxx14_regression;cxx14_module_<module>`（与单元同属公开面）；
 - 一个文件对应一个 CTest 用例（GLOB 自动注册：新增 `*_test.cpp` 后重新 `cmake` 即可）。
 
 ## 常用命令
@@ -73,6 +82,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ctest --test-dir build -L cxx14_public          # 单元
 ctest --test-dir build -L cxx14_integration     # 集成
+ctest --test-dir build -L cxx14_regression      # 回归（防回退）
 ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
 python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 ```
@@ -80,6 +90,24 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 > `ctest -L <label>` 在 CMake 2.8.12+ 上均可用（2.8.12 的 ctest 已支持
 > `LABELS` 测试属性；顶层 CMakeLists 覆盖了兼容层里“旧 CMake 不设标签”的
 > 旧实现）。老 CMake 用 `mkdir build && cd build && cmake ..` 时同样生效。
+
+## 回归测试（`tests/regression/`）
+
+- **用途**：每个已修复 bug 在修复提交里补一条回归用例，把「修复前必然失败」的
+  缺陷行为固化成断言；实现回退则该用例失败。与 `unit`、`integration`、`negative`
+  **并列**，不改变三者既有语义。完整规范见 `tests/regression/README.md`。
+- **命名**：`tests/regression/<module>/hunt_r1_<bugid>_test.cpp`（后续轮次
+  `hunt_r2_`、`hunt_r3_`；`<module>` 取 17 个公开模块名之一，与 unit 目录一致）。
+  一个文件一个 CTest 用例，GLOB 自动注册（新增后重新 `cmake` 即可）。
+- **标记**：每个回归 `TEST()` 上方写 `// REGRESSION: HUNT-R1-C1-01`，**一行一个**；
+  回归用例**不使用** `// CONTRACT:` 标记——契约覆盖对账
+  （`tools/check_contract_refs.py`）仍只统计 unit/integration，回归不参与契约行覆盖。
+- **硬约束**：与单元/集成完全相同（gtest + 纯 C++98、仅伞头/模块聚合头、无平台/
+  编译器分支、无自带 main、无恒真断言、确定性）；辅助 TU `<stem>_*.cpp` 自动链入。
+- **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
+  negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
+- **运行**：`ctest -L cxx14_regression`；默认构建 170 项 = 169 + 1 infra smoke，
+  infra 构建 181 项 = 180 + 1。
 
 ## 契约标记与辅助 TU（新增约定）
 
@@ -106,8 +134,8 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 ```
 
 排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
-`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 169
-降为 166（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 170
+降为 167（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
 
 ## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）

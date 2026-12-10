@@ -7,7 +7,7 @@
   * **禁止** ``<<pkg>/<模块>/<细头>.hpp>`` 与 ``<…detail/…>``（更细粒度头）；
   * 禁止测试源码位于 ``detail/`` 目录（detail 测试一律不得存在）。
 
-范围：tests/**/*.{cpp,hpp,in}（negative/gcc/msvc 等 infra 适配目录同样适用）。
+范围：tests/**/*.{cpp,hpp,in}（negative/regression 等测试目录同样适用）。
 
 用法：python3 tools/check_test_includes.py --repo . [--profile cxx14]
 退出码：0 = 合规；1 = 有违规。

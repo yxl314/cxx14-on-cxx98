@@ -5,6 +5,8 @@
 范围（tests/README.md 定义的新架构；旧 oracle/api_probe/gcc/msvc 资产已删除）：
   * 单元：``tests/unit/<模块>/<topic>_test.cpp``（gtest，gtest_main 提供入口）；
   * 集成：``tests/integration/<topic>_test.cpp``（gtest）；
+  * 回归：``tests/regression/<module>/hunt_r*_<bugid>_test.cpp``（gtest，
+    防已修复缺陷回退；与单元/集成同一 R1–R8 纪律，不是扫描盲区）；
   * 负向：``tests/negative/**/*.cpp``（必须编译失败，独立目录）；
   * 辅助 TU：``<stem>_<xxx>.cpp``（同目录、非 ``_test.cpp``，链接进测试目标）。
 
@@ -76,6 +78,7 @@ PKG = PROF.package
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 NEGATIVE_DIR = PROF.test("negative_dir", "tests/negative")
+REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
 MODULES = PROF.modules + [PKG]
 GTEST_SUFFIX = "_test.cpp"
 
@@ -187,9 +190,10 @@ class ScanResult(object):
 
     def __init__(self):
         self.violations = dict((rid, []) for rid in RULE_IDS)
-        self.gtest = []                 # gtest TU（单元 + 集成）
+        self.gtest = []                 # gtest TU（单元 + 集成 + 回归）
         self.aux = []                   # 辅助 TU（非 _test.cpp）
         self.negative = []              # 负向用例
+        self.regression = []            # 回归目录下的 .cpp（gtest + 辅助）
 
     def add(self, rule, rel, lineno, why):
         loc = rel if lineno is None else "%s:%d" % (rel, lineno)
@@ -199,6 +203,7 @@ class ScanResult(object):
         return sum(len(items) for items in self.violations.values())
 
     def files_checked(self):
+        # regression 的 .cpp 已分别计入 gtest/aux（不重复计数）。
         return len(self.gtest) + len(self.aux) + len(self.negative)
 
 
@@ -303,9 +308,13 @@ def _walk_cpp(root):
 
 
 def _scope_files(root, modules, kind):
-    """返回某个测试类别下待检的 .cpp 绝对路径（kind = unit/integration/negative）。"""
+    """返回某个测试类别下待检的 .cpp 绝对路径。
+
+    kind = unit/integration/negative/regression；回归目录按模块子目录组织，
+    因此与 unit 一样支持 --module 过滤。
+    """
     sub = {"unit": UNIT_DIR, "integration": INTEGRATION_DIR,
-           "negative": NEGATIVE_DIR}[kind]
+           "negative": NEGATIVE_DIR, "regression": REGRESSION_DIR}[kind]
     base = os.path.join(root, sub)
     if modules and kind != "integration":
         out = []
@@ -318,16 +327,20 @@ def _scope_files(root, modules, kind):
 def scan(root, modules=None):
     """扫描新测试架构，返回 :class:`ScanResult`。
 
-    modules 缺省 = 全量（单元 + 集成 + 负向）；给定 --module 时只查该模块的
-    单元测试与负向用例（集成测试无法按模块归属，模块模式不纳入）。
+    modules 缺省 = 全量（单元 + 集成 + 回归 + 负向）；给定 --module 时只查该
+    模块的单元/回归测试与负向用例（集成测试无法按模块归属，模块模式不纳入）。
     """
     res = ScanResult()
     unit_files = _scope_files(root, modules, "unit")
     integ_files = [] if modules else _scope_files(root, None, "integration")
     neg_files = _scope_files(root, modules, "negative")
+    regr_files = _scope_files(root, modules, "regression")
+    regr_set = set(regr_files)
 
-    for path in unit_files + integ_files:
+    for path in unit_files + integ_files + regr_files:
         rel = rel_posix(path, root)
+        if path in regr_set:
+            res.regression.append(rel)
         raw = read_text(path)
         stripped = strip_code(raw)
         check_includes(res, rel, raw)
@@ -359,10 +372,11 @@ def report(root, res, gate_mode=True, verbose=False):
     total = res.total()
     print("== 测试纯净度门禁（新测试架构；profile=%s）" % PROF.name)
     print("   仓库根：%s" % root)
-    print("   扫描：gtest TU %d 个（%s、%s）；辅助 TU %d 个；负向用例 %d 个"
-          "（%s/**/*.cpp）；合计 %d 个 .cpp"
-          % (len(res.gtest), UNIT_DIR, INTEGRATION_DIR, len(res.aux),
-             len(res.negative), NEGATIVE_DIR, res.files_checked()))
+    print("   扫描：gtest TU %d 个（%s、%s、%s）；辅助 TU %d 个；负向用例 %d 个"
+          "（%s/**/*.cpp）；合计 %d 个 .cpp（其中回归目录 %d 个）"
+          % (len(res.gtest), UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR,
+             len(res.aux), len(res.negative), NEGATIVE_DIR,
+             res.files_checked(), len(res.regression)))
     print("   白名单：无（零 allowlist；违规只能改测试）")
     if verbose:
         print("   扫描清单：")
@@ -446,6 +460,8 @@ def _build_clean_tree(root):
     write_text(os.path.join(root, "tests/unit/chrono/chrono_guard_test.cpp"),
                _CLEAN_CAPABILITY_GUARD)
     write_text(os.path.join(root, "tests/integration/move_algo_test.cpp"), _CLEAN_GTEST)
+    write_text(os.path.join(root, "tests/regression/move/hunt_r1_c1_01_test.cpp"),
+               _CLEAN_GTEST)
     write_text(os.path.join(root, "tests/negative/move/neg_swap_nocopy.cpp"), _CLEAN_NEGATIVE)
 
 
@@ -582,6 +598,17 @@ int move_aux_bad = 0;
 // NEG-LINE
 #include <cxx14/move/move.hpp>
 """),
+    # 回归目录同样纳入 R1–R8（不是扫描盲区）。
+    ("tests/regression/move/hunt_r1_c1_02_test.cpp", """\
+#include <cxx14/move/detail/impl.hpp>
+#include <gtest/gtest.h>
+
+// REGRESSION: HUNT-R1-C1-02
+TEST(MoveRegressionDetailInclude, Bad)
+{
+    EXPECT_EQ(2, 1 + 1);
+}
+"""),
     # R8：已删资产引用
     ("tests/unit/move/deleted_asset_test.cpp", """\
 /* 旧 assets：api_probe/conformance.hpp + CONFORMANCE-ROW 已删除。 */
@@ -614,11 +641,14 @@ def selftest():
                "违规 %d 处：%s" % (clean_res.total(),
                                   [x for r in RULE_IDS
                                    for x in clean_res.violations[r]][:3]))
-        checks.expect("干净合成树文件计数（3 gtest + 1 辅助 + 1 负向）",
+        checks.expect("干净合成树文件计数（4 gtest + 1 辅助 + 1 负向）",
                       (len(clean_res.gtest), len(clean_res.aux),
-                       len(clean_res.negative)) == (3, 1, 1),
+                       len(clean_res.negative)) == (4, 1, 1),
                       "%d/%d/%d" % (len(clean_res.gtest), len(clean_res.aux),
                                     len(clean_res.negative)))
+        checks.expect("干净合成树回归目录纳入扫描（1 个 .cpp）",
+                      len(clean_res.regression) == 1,
+                      "regression=%s" % clean_res.regression)
         checks.expect(
             "公开能力宏守卫 `#if defined(M) && M` 放行 R2",
             not any("chrono_guard_test" in x
@@ -650,6 +680,10 @@ def selftest():
         checks.expect("R7 绑定编译器文案被拒",
                any("gcc" in x for x in bad_res.violations["R7"]),
                "；".join(bad_res.violations["R7"][:2]))
+        checks.expect("回归目录纳入 R1 检查（不是扫描盲区）",
+               any("tests/regression/" in x or "regression/" in x
+                   for x in bad_res.violations["R1"]),
+               "；".join(bad_res.violations["R1"][:3]))
         checks.expect("辅助 TU 纳入 R1 检查但不报 R6",
                any("aux_detail_tu1" in x for x in bad_res.violations["R1"])
                and not any("aux_detail_tu1" in x
@@ -678,8 +712,9 @@ def main():
     ap.add_argument("--gate", action="store_true",
                     help="门禁模式（CTest 契约：违规退出 1；判定口径与手工相同）")
     ap.add_argument("--module", default="",
-                    help="只检查某个模块（tests/unit/<模块>/ 与 "
-                         "tests/negative/<模块>/；集成测试不纳入模块模式）")
+                    help="只检查某个模块（tests/unit/<模块>/、"
+                         "tests/regression/<模块>/ 与 tests/negative/<模块>/；"
+                         "集成测试不纳入模块模式）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成树正例/反例自检（不扫描真实仓库）")
     ap.add_argument("--json", action="store_true",
@@ -700,7 +735,7 @@ def main():
                   % (args.module, ", ".join(MODULES)))
             return EXIT_USAGE
         modules = [args.module]
-    for sub in (UNIT_DIR, NEGATIVE_DIR):
+    for sub in (UNIT_DIR, NEGATIVE_DIR, REGRESSION_DIR):
         if not os.path.isdir(os.path.join(layout.src, sub)):
             print("test_purity: ERROR: 测试目录缺失：%s（拒绝空扫描 = 假 PASS）"
                   % os.path.join(layout.src, sub))
@@ -717,10 +752,12 @@ def main():
                 "unit_dir": UNIT_DIR,
                 "integration_dir": INTEGRATION_DIR,
                 "negative_dir": NEGATIVE_DIR,
+                "regression_dir": REGRESSION_DIR,
                 "modules": modules or list(MODULES),
                 "gtest_tus": len(res.gtest),
                 "aux_tus": len(res.aux),
                 "negative_cases": len(res.negative),
+                "regression_files": len(res.regression),
             },
             "rules": [
                 {"id": rid, "title": title,

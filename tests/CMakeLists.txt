@@ -1,8 +1,10 @@
-# tests/CMakeLists.txt —— 唯一测试描述文件（单元 / 集成 / 负向 + 门禁）
+# tests/CMakeLists.txt —— 唯一测试描述文件（单元 / 集成 / 回归 / 负向 + 门禁）
 #
 # 目录约定（GLOB 自动注册，新增测试不需要改本文件）：
 #   tests/unit/<module>/<topic>_test.cpp   单元测试（gtest，-std=c++98）
 #   tests/integration/<topic>_test.cpp     集成测试（gtest，-std=c++98）
+#   tests/regression/<module>/hunt_r*_<bugid>_test.cpp
+#                                          回归测试（gtest，-std=c++98；防已修复缺陷回退）
 #   tests/negative/<module>/*.cpp          「必须编译失败」负向用例（独立目录，脚本驱动）
 #
 # 测试代码纪律（机器校验 tools/test_purity.py）：
@@ -25,7 +27,7 @@ enable_testing()
 # 冲突的测试 TU —— 这些 TU 替换了全局 operator new/delete（分配失败/计数注入），
 # 与 asan_new_delete.o / libclang_rt.{a,t}san_cxx 的强符号重复，链接期必失败
 # （矩阵 B-16）。只在**目标注册层**排除（不编译、不进 CTest），不改测试源码；
-# 普通（非 sanitizer）构建保持默认 OFF，169 项不变。
+# 普通（非 sanitizer）构建保持默认 OFF，170 项不变（169 单元+集成 + 1 回归 smoke）。
 #   cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 #         -DCMAKE_CXX_FLAGS="-fsanitize=address ..."
 # ---------------------------------------------------------------------------
@@ -115,8 +117,19 @@ function(cxx14_add_test_exe src)
   cxx14_add_test_target(${target} ${target})
   set_tests_properties(${target} PROPERTIES TIMEOUT 300)
 
+  # 标签分类：回归用例目录（tests/regression/<module>/）先于单元/集成判定；
+  # 回归与单元同属公开面（cxx14_public），另加 cxx14_regression 与模块标签。
+  string(REGEX MATCH "^regression/([^/]+)/" _regression_match "${rel}")
+  if(_regression_match)
+    set(_regression_module "${CMAKE_MATCH_1}")
+  else()
+    set(_regression_module "")
+  endif()
   string(REGEX MATCH "^unit/([^/]+)/" _unit_match "${rel}")
-  if(_unit_match)
+  if(_regression_match)
+    cxx14_set_test_labels(${target}
+      "cxx14_public;cxx14_regression;cxx14_module_${_regression_module}")
+  elseif(_unit_match)
     cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${CMAKE_MATCH_1}")
     set(CXX14_UNIT_COUNT "${CXX14_UNIT_COUNT}" PARENT_SCOPE)
   else()
@@ -141,9 +154,22 @@ foreach(src ${CXX14_INTEGRATION_SOURCES})
   cxx14_add_test_exe("${src}")
 endforeach()
 
+# 回归测试（tests/regression/<module>/hunt_r*_<bugid>_test.cpp）：防已修复缺陷回退。
+# 与单元/集成同一注册函数、同一 C++98/gtest 纪律；标签
+# cxx14_public;cxx14_regression;cxx14_module_<module>（默认构建计入公开面。
+# 新增用例不需要改本文件，重新 cmake 即可）。
+file(GLOB_RECURSE CXX14_REGRESSION_SOURCES
+     "${CXX14_TESTS_DIR}/regression/*/*_test.cpp")
+list(SORT CXX14_REGRESSION_SOURCES)
+foreach(src ${CXX14_REGRESSION_SOURCES})
+  cxx14_add_test_exe("${src}")
+endforeach()
+
 list(LENGTH CXX14_UNIT_SOURCES _unit_n)
 list(LENGTH CXX14_INTEGRATION_SOURCES _integ_n)
-message(STATUS "cxx14 tests：单元 ${_unit_n} 个 TU，集成 ${_integ_n} 个 TU")
+list(LENGTH CXX14_REGRESSION_SOURCES _regr_n)
+message(STATUS "cxx14 tests：单元 ${_unit_n} 个 TU，集成 ${_integ_n} 个 TU，"
+               "回归 ${_regr_n} 个 TU")
 
 # ---------------------------------------------------------------------------
 # 覆盖率门禁：公开接口 line/branch 100%（例外逐条登记）

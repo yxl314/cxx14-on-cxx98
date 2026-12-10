@@ -75,6 +75,10 @@ PROF = profile.load()
 CONTRACT_DIR = PROF.contract_dir
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
+# 注意：tests/regression（回归测试）刻意不纳入本门禁。回归用例用
+# `// REGRESSION: HUNT-...` 标记固化已修复缺陷的行为，不承接 §1 契约行的覆盖
+# 证据（契约覆盖仍只由 unit/integration 的 `// CONTRACT:` 标记承担）。
+# 详见 tests/regression/README.md 与 tests/README.md「回归测试」小节。
 
 # ---------------------------------------------------------------- 契约行解析 --
 SECTION1_RE = re.compile(r"^##(?!#)\s+(?:§\s*)?1(?:[.\s]|$)")
