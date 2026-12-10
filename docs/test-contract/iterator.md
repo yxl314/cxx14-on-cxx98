@@ -33,7 +33,7 @@
 | 9 | `distance(first,last)` | A | [iterator.operations]/4-6 | 返回 n 使 first+n==last；random_access O(1) 用 -，其它逐次 ++/-- | 4 类 tag 最优路径计次：input=5 次 ++、bidi=5 次、random=1 次 -；指针偏特化直接相减；宿主 std 迭代器经 tag 归一可用（BUG-ITERATOR-001 修复） | 迭代器操作异常透传 | O(1)（random）/O(n)（其它） | `unit/iterator/distance_advance_test.cpp:TEST(DistanceAdvance, DistanceUsesOptimalPathPerCategory)` | `[x]` |
 | 10 | `advance(i,n)` | A | [iterator.operations]/7-9 | 按类别最优前进：random += n、bidi 正负 ++/--、input ++；n 可负（bidi/random） | 计次：random=1 次 +=、input=4 次 ++、bidi 负向 3 次 --；宿主 std::istream_iterator/istreambuf_iterator/vector/list 可用（P1 修复） | 迭代器操作异常透传 | O(1)（random）/O(\|n\|)（其它） | `unit/iterator/distance_advance_test.cpp:TEST(DistanceAdvance, AdvanceUsesOptimalPathPerCategory)` | `[x]` |
 | 11 | `next(x,n=1) / prev(x,n=1)` | A | [iterator.operations]/10-11 | 返回前进/后退 n 的副本，不修改实参 | 默认 n=1；负 n（prev 内部 advance(-n)）；宿主 std 迭代器可用 | 迭代器操作异常透传 | O(1)/O(\|n\|) | `unit/iterator/distance_advance_test.cpp:TEST(DistanceAdvance, NextPrevDefaultsAndExpressions)` | `[x]` |
-| 12 | `reverse_iterator<Iterator> 类型/构造/base()` | A | [reverse.iterator]/1-2 | 适配器反向遍历；base() 返回底层迭代器；默认/显式/拷贝/跨类型转换构造 | 默认构造值为 0 指针；跨 const 转换可用；五件套 = 底层 traits 映射 | 不抛 | O(1) | `unit/iterator/reverse_iterator_test.cpp:TEST(ReverseIterator, TypedefsAndConstruction)` | `[x]` |
+| 12 | `reverse_iterator<Iterator> 类型/构造/base()` | A | [reverse.iterator]/1-2 | 适配器反向遍历；base() 返回底层迭代器；默认/显式/拷贝/跨类型转换构造 | 默认构造值为 0 指针；跨 const 转换可用；五件套 = 底层 traits 映射；**底层为宿主 std 迭代器时 `iterator_category` 仍是宿主 std tag（#36 推论，见 §6-10）** | 不抛 | O(1) | `unit/iterator/reverse_iterator_test.cpp:TEST(ReverseIterator, TypedefsAndConstruction)` | `[x]` |
 | 13 | `reverse_iterator::operator*` | A | [reverse.iterator]/3 | *r == *(base()-1)；要求 base 可递减 | 不缓存（GCC 语义 PR51823）；[n] 等价 *(r+n) | 解引用异常透传 | O(1) | `unit/iterator/reverse_iterator_test.cpp:TEST(ReverseIterator, DereferenceAndArithmetic)` | `[x]` |
 | 14 | `reverse_iterator::operator->` | A | [reverse.iterator]（DR 2188/LWG 1052） | 返回元素真实地址，必须绕过用户重载 operator& | BUG-ITERATOR-002 回归三形态：proxy 地址/返回 0/仅 const operator& 均取真实地址；**代理引用边界（B/P3）**：`operator*` 返回代理值类型且自定义 `operator->` 的迭代器，C++14 `&(operator*())` 语义无法取临时地址（实例化硬错误；现代 libstdc++ `_S_to_pointer` 才支持）→ 负向 #4 锁定 | 不抛 | O(1) | `unit/iterator/reverse_iterator_test.cpp:TEST(ReverseIterator, OperatorArrowUsesAddressof)` | `[x]` |
 | 15 | `reverse_iterator ++/--/+/+=/-/-=/[]` | A | [reverse.iterator]/3 | 方向相反的算术；r+n 底层 -n；r[n]=*(r+n) | n 任意正负；r-2 底层 +2 | 不抛 | O(1) | `unit/iterator/reverse_iterator_test.cpp:TEST(ReverseIterator, DereferenceAndArithmetic)` | `[x]` |
@@ -56,8 +56,8 @@
 | 32 | `begin/end/cbegin/cend(std::valarray)` | B | [iterator.range]（宿主 valarray 互操作，BUG-ITERATOR-005 回归） | 参考实现（GCC 6.4 + <valarray>）对 valarray 提供 begin/end/cbegin/cend，语义=首元素指针/size；取址用 addressof（DR2188 同源） | C++98 无法表达 trailing-return decltype，显式补 6 个重载；const/非 const、写穿透、单元素、元素重载 operator& | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ValarrayInterop)` | `[x]` |
 | 33 | `非成员 size/empty/data` | C | [iterator.range]（C++17 新增） | 超出 C++14 目标范围 → 显式不提供 | 负向证明 cxx14::size 不存在 | — | — | negative/iterator/neg_range_access_size_not_provided.cpp | `[x]` |
 | 34 | `initializer_list 的 range access 重载` | C | [iterator.range]（C++11） | initializer_list 需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 语法不可表达（同算法模块 min/max initializer_list 结论） | — | — | negative/iterator/neg_initializer_list_range_not_provided.cpp | `[x]` |
-| 35 | `宿主 std 迭代器 → cxx14 distance/advance/next/prev（tag 归一）` | A | [iterator.operations] 互操作（BUG-ITERATOR-001 P1 修复面） | 宿主 std tag 经 6 个归一重载转发：::std::input/forward(派生)/bidirectional/random_access | std::vector/list/deque/istream_iterator/istreambuf_iterator/自定义 std tag 迭代器；计次仍最优 | 迭代器操作异常透传 | O(1)/O(n) 同上 | `unit/iterator/distance_advance_test.cpp:TEST(DistanceAdvance, HostStdInputIteratorInterop)` | `[x]` |
-| 36 | `cxx14::iterator_traits<宿主迭代器> 转发` | A | [iterator.traits]/1 | 转发宿主五件套（category 为宿主 std tag） | std::vector/list/istream_iterator 五件套逐项 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, HostStdIteratorForwarding)` | `[x]` |
+| 35 | `宿主 std 迭代器 → cxx14 distance/advance/next/prev（tag 归一）` | A | [iterator.operations] 互操作（BUG-ITERATOR-001 P1 修复面） | 宿主 std tag 经 6 个归一重载转发：::std::input/forward(派生)/bidirectional/random_access；**`iterator_category` 派生自 `std::*_iterator_tag` 的宿主迭代器按类别归一化**（`HUNT-R2-B-01` 已修复 `c05a58a`，见 §6-11：算法入口与 distance/advance 口径统一） | std::vector/list/deque/istream_iterator/istreambuf_iterator/自定义 std tag 迭代器（含**派生 tag**）；计次仍最优 | 迭代器操作异常透传 | O(1)/O(n) 同上 | `unit/iterator/distance_advance_test.cpp:TEST(DistanceAdvance, HostStdInputIteratorInterop)` | `[x]` |
+| 36 | `cxx14::iterator_traits<宿主迭代器> 转发` | A | [iterator.traits]/1 | 转发宿主五件套（category 为宿主 std tag） | std::vector/list/istream_iterator 五件套逐项；**推论：`reverse_iterator<宿主 std 迭代器>` 等适配器的 `iterator_category` 仍为宿主 std tag（见 §6-10）** | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, HostStdIteratorForwarding)` | `[x]` |
 | 37 | `cxx14 适配器迭代器的 traits/五件套` | A | [iterator.traits] | reverse_iterator/move_iterator/插入迭代器/流迭代器五件套 | value_type=void（输出迭代器）、流迭代器 pointer/reference 形态 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, AdapterIteratorTraits)` | `[x]` |
 | 38 | `反向互操作：宿主 std 设施（std::distance 等）作用于 cxx14 迭代器` | B | [iterator.requirements]（文档化边界） | cxx14 迭代器 category 是 cxx14 tag；host std 设施按 std tag 分派会拒绝 | C++98 无法让同一 typedef 同时是两套 tag；改 cxx14 tag 会破坏 cxx14 自身算法分派 → 不可在 cxx14 侧修复；std::iterator_traits 读五件套可用（libstdc++ C++98 主模板有成员回退；**libc++/macOS C++98 无回退，未覆盖实测失败**）→ 跨平台契约断言用 cxx14::iterator_traits；host-std 互操作按平台实测登记 | — | — | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, StdFacilitiesOverCxx14Adapters)` | `[x]` |
 
@@ -100,6 +100,38 @@
 7. **`reverse_iterator::operator->` 代理引用边界（B/P3，2026-12-07 hunt/iterator 发现）**：C++14 语义为 `&(operator*())`（项目按 DR 2188 用 `addressof` 绕过用户重载 `operator&`）。当迭代器的 `operator*` 返回代理**值类型**且自定义 `operator->` 时，取临时对象地址无法绑定 → 实例化硬错误；现代 libstdc++（GCC 7.5+/C++20 `_S_to_pointer`）可编译并返回真实指针。C++14 目标下本库行为符合标准（代理引用本来 ill-formed），属文档化 B 边界；负向 #4 `neg_reverse_iterator_proxy_arrow.cpp` 锁定，探针 `（已归档）`（预期失败）/`probe_proxy_arrow_std.cpp`（打印 `std arrow=33`）。
 8. **旧 libstdc++ `istream_iterator::operator->` 版本差（B，非缺陷）**：libstdc++ < GCC 7 用裸 `&_M_value`，会被用户重载 `operator&` 劫持成空指针；cxx14 按 DR 2188 用 `addressof`（BUG-ITERATOR-003 修复面）。旧宿主（ubuntu16 gcc5.4/centos6 gcc4.4.7）上宿主 `std::istream_iterator` 侧表现为 0、cxx14 非 0 —— 属宿主版本差，harness 记 `host_dev` 而非失败。
 9. **`tag<T>` 移动载体与宿主 std 容器互操作边界（B）**：`move_iterator`/`back_insert_iterator`/`front_insert_iterator` 的类类型移动载体是 `cxx14::tag<T>`（C++98 无法表达 `T&&`），只能被理解 cxx14 移动协议的容器（`push_back(tag<T>)`/`push_front(tag<T>)`）消费；宿主 `std::vector/std::list` 的 `push_back(T&&)` 不接受 `tag<T>`（编译失败）。已在 `insert_iterators_test:TagMoveAssignment`、`move_iterator_test` 类型层锁定，hunt/iterator harness 以自定义 tag-aware 容器正测 + 宿主容器负向探针确认。
+10. **`reverse_iterator<宿主 std 迭代器>` 的 `iterator_category` 仍为宿主 std tag（`HUNT-R2-F-S3`，B 类，`#36` 推论）**：
+    `cxx14::iterator_traits<cxx14::reverse_iterator<std::vector<int>::iterator> >::iterator_category`
+    是 `std::random_access_iterator_tag`（宿主 tag），**不是** `cxx14::random_access_iterator_tag`——
+    由 `#36`（宿主迭代器五件套原样转发、category 为宿主 tag）与 `#12`（适配器五件套 = 底层 traits
+    映射）直接推出。对**跨模块算法分派**的影响：把这类适配器再喂给 cxx14 算法时，其 category 是
+    宿主 tag，而 cxx14 迭代器算法分派按 cxx14 tag（同 `#38` 反向互操作边界的衍生面）。实测
+    cxx14 `distance/advance/next/prev` 对它的归一化路径正常（宿主 tag 重载经 derived-to-base
+    接受），故不判缺陷；需要 cxx14 tag 语义时请用 cxx14 自己的迭代器作底层（数组指针 /
+    `cxx14::vector` 等）。证据：R2 簇 F `iterator_diff.cpp` 的 `TRAIT revhost` 行（g++/clang/`-m32`
+    一致）。
+11. **宿主「派生自 std 迭代器类别」的 tag 归一（`HUNT-R2-B-01`，已修复 `c05a58a`，A 类承诺）**：
+    自定义宿主迭代器把 `iterator_category` 声明为 `struct MyTag : std::random_access_iterator_tag`
+    （派生 tag，宿主合法写法；range-v3 的 `contiguous_iterator_tag : std::random_access_iterator_tag`
+    即此形态）时，`std::` 参考实现按 derived-to-base 接受。**契约承诺（修复后语义）**：宿主
+    `iterator_category` **含派生自 `std::*_iterator_tag` 的用户 tag**，归一后 `algorithm` 的
+    tag 分派与本库 `distance/advance/next/prev` **一致可用**（与 `std::` 行为一致；反向
+    「宿主算法吃本库迭代器」仍是 §6-1/#38 的 B 类边界）。实现：`__host_iterator_tag` 对
+    **类 tag** 按 `cxx14::is_base_of` 从最派生类别逐级归一（random_access > bidirectional >
+    forward > input > output），exact std tag 保留显式快速路径，非 std/cxx14 tag 原样保留
+    （纯 C++98、无平台分支）。
+    **修复前现状（历史）**：`__host_iterator_tag` 只用 5 个宿主 tag 的精确特化，派生 tag 原样
+    保留 → `stable_sort`/`reverse`/`rotate`/`any_of`/`none_of`/`find_end`/`remove_if`/
+    `stable_partition`/`is_partitioned`/`next_permutation`/`prev_permutation`/`inplace_merge`
+    共 12 个入口编译失败（`std::` 侧 54/54 通过）。
+    **回归用例（已随修复提交）**：`tests/regression/iterator/hunt_r2_b_01_test.cpp`：
+    `IteratorRegression.HuntR2B01DerivedHostTagAlgorithmsWork`（12 入口编译+结果）、
+    `IteratorRegression.HuntR2B01ExactHostTagStillNormalized`、
+    `IteratorRegression.HuntR2B01DerivedCxxTagStillSupported`、
+    `IteratorRegression.HuntR2B01DistanceAdvanceDerivedHostTag`。
+    **验证（修复分支）**：默认 ctest **198/198**（195 基线 + 3 条新回归 TU）；gcc15/clang22
+    严格档 ×64/m32 各 198/198（`-Werror` ⇒ 0 告警）；g++4.4.7/9.5 上三条新回归编译并运行通过。
+    狩猎证据：R2 簇 B `exp/tagprobe/matrix.py` 的 270 个编译点（`logs/tag_matrix.txt`）。
 
 ## 7. 验收核对清单
 

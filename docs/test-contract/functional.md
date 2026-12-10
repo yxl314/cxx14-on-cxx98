@@ -8,12 +8,12 @@
 |---|---|
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
 | 公开头文件 | `include/cxx14/functional/functional.hpp`（43 行）、`include/cxx14/functional/bind.hpp`（3759 行）、`include/cxx14/functional/function.hpp`（5075 行）、`include/cxx14/functional/function_objects.hpp`（176 行）、`include/cxx14/functional/invoke.hpp`（1272 行）、`include/cxx14/functional/mem_fn.hpp`（899 行）、`include/cxx14/functional/reference_wrapper.hpp`（323 行）、`include/cxx14/functional/result_of.hpp`（839 行）；共 **8** 个公开头（排除 `detail/`；合计 12386 行） |
-| 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]/[func.bind.isrefwrap]；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
+| 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]（C++14 公开 trait 仅此两个；**无 `[func.bind.isrefwrap]` 条款**——`is_reference_wrapper` 是实现内部辅助名，见 #27）；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
 | 测试目录 | `tests/unit/functional/`（8 个 TU / 64 个 TEST）；`tests/negative/functional/`（14 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 56 行（A 38 / B 14 / C 2 / D 2）；`tests/unit/functional/` 8 个 TU / 64 TEST；负向 14 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 56 行（A 37 / B 15 / C 2 / D 2；R2 起 #27 由 A 改 B）；`tests/unit/functional/` 8 个 TU / 64 TEST；负向 14 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 38 行、B 类 14 行、C 类 2 行、D 类 2 行（共 56 行）。
+**A/B/C/D 计数**：A 类 37 行、B 类 15 行、C 类 2 行、D 类 2 行（共 56 行）。
 
 ## 1. 接口契约表
 
@@ -48,7 +48,7 @@
 | 24 | `cxx14::placeholders::_1` … `_29` | B | [func.bind.place] | 占位符常量；`is_placeholder<_Placeholder<N>>::value == N` | B 类：定义 `_1.._29`，但 C++98 定长 `bind` 最多 8 个绑定实参 → `_9.._29` 仅 trait 可判（std 上限实现定义，libstdc++ 20 个；本库负向用例证明 9 个绑定实参被拒绝） | 不抛 | O(1) | `unit/functional/bind_test.cpp:TEST(FunctionalBind, PlaceholdersAndArity)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
 | 25 | `cxx14::is_placeholder<T>` | A | [func.bind.isplace] | `T` 为 `_Placeholder<N>`/其 cv 时值 N，否则 0 | — | — | 编译期 | `unit/functional/bind_test.cpp:TEST(FunctionalBind, IsPlaceholderTrait)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
 | 26 | `cxx14::is_bind_expression<T>` | A | [func.bind.isbind] | `T` 为 `bind`/`bind<R>` 结果为非 0，否则 0 | — | — | 编译期 | `unit/functional/bind_test.cpp:TEST(FunctionalBind, IsBindExpressionTrait)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
-| 27 | `cxx14::is_reference_wrapper<T>` | A | [func.bind.isrefwrap] | `T` 为 `reference_wrapper<U>` 为 true | — | — | 编译期 | `unit/functional/bind_test.cpp:TEST(FunctionalBind, IsReferenceWrapperTrait)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
+| 27 | `cxx14::is_reference_wrapper<T>` | **B（实现内部辅助名，R2 由 A 改 B）** | —（**无 std 对应**：C++14 [func.bind] 公开 trait 只有 [func.bind.isbind] `is_bind_expression` 与 [func.bind.isplace] `is_placeholder`，不存在 `[func.bind.isrefwrap]`/公开 `is_reference_wrapper`） | `T` 为 `reference_wrapper<U>`（含 cv 形态）为 true，否则 false | **B 类**：本名源自 GCC 6.4 libstdc++ functional 的内部 traits（`bind.hpp` 的 `_Mu` 分派需要，头注释已注明），本库在 `cxx14` 命名空间公开可见但**不承诺与 std 等价**——libstdc++ 15 与 libc++（macOS）的 C++14/17 模式均**无**公开 `std::is_reference_wrapper`（libc++ 仅有内部 `std::__is_reference_wrapper`），消费者不得据此写可移植代码；语义判定与内部实现一致（`reference_wrapper<U>` 及其 cv 为 true） | — | 编译期 | `unit/functional/bind_test.cpp:TEST(FunctionalBind, IsReferenceWrapperTrait)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
 | 28 | `cxx14::bind(f, b0..b7)` 0~8 个绑定实参；`bind(const tag<_Func>&, b0..b7)` tag 形参族 | A | [func.bind] p1-3 | 返回未指定类型 binder；`operator()(a...)` 按 INVOKE 绑定实参：占位符取调用实参、嵌套 binder 求值、refwrap 保持引用、其余按值保存；tag 形参族支持 move-only / 可移动可调用体（A-R4-COMPOSITE-001 修复，返回 `rvalue<_Bind>` 载体，调用点 direct-init 消费） | 调用实参须左值（§7-4）；绑定实参 decay（BUG-FUNCTIONAL-008）；**绑定实参无 tag 形参入口**（§2 差异 #11 / §8 #9）；tag 形参族返回载体（§2 差异 #12） | 传播；绑定实参拷贝异常在构造/调用时传播 | O(1) 调用 + 绑定实参存储 | `unit/functional/bind_test.cpp:TEST(FunctionalBind, BasicFormsAndArity)`；`unit/functional/bind_test.cpp:TEST(FunctionalBind, BoundArgumentDecayAndReference)`；`unit/functional/bind_test.cpp:TEST(FunctionalBind, TagMoveFamily)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TupleElementsFlowThroughBindAndInvoke)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, BindMemFnAndFunctionCallChain)` | `[x]` |
 | 29 | `cxx14::bind<R>(f, b0..b7)` 显式结果类型 0~8 元 | B | C++14 libstdc++ 保留的 TR1 `bind<R>` 扩展（标准 `[func.bind]` 未含） | 返回 `_Bind_result<R, Sig>`，调用结果按 `R` 存储；`R = void` 时调用表达式合法、返回值丢弃（对齐 libstdc++ `__invoke_r<void>`） | B 类：TR1 扩展，GCC 6.4 libstdc++ 保留（本库等价提供）；`bind<R>` 的 const `operator()` 同基类；`R = void` 的 `tag<void>` 重载集候选由 `tag<void>` 惰性特化淘汰（P0 FIND-FUNCTIONAL-001 修复） | 传播 | O(1) | `unit/functional/bind_test.cpp:TEST(FunctionalBind, ExplicitResultType)` | `[x]` |
 | 30 | `_Bind` / `_Bind_result` 的 const `operator()`（0~8 元） | A | [func.bind] p1-3 | 绑定对象可 const 调用（BUG-FUNCTIONAL-010，81 个转发重载 × 9 档） | — | 传播 | O(1) | `unit/functional/bind_test.cpp:TEST(FunctionalBind, ConstCallOperator)` | `[x]` |
@@ -158,8 +158,8 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 
 ## 7. 完成核对清单
 
-- [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（含 C/D 类 7 行），无遗漏公开接口
-- [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 10 条）；C/D 类有负向用例
+- [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 56 行覆盖（A 37 / B 15 / C 2 / D 2；C/D 共 4 行），无遗漏公开接口
+- [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 12 条）；C/D 类有负向用例
 - [x] 每契约簇有 gtest 断言（**20 个 TU / 129 个 TEST**（P0 修复前 19 TU / 123 TEST；+1 TU/+6 TEST）；A-004 回归 TU `function_pmf_sfinae_test.cpp` +10 TEST；第四轮 A 类修复 +3 TU/+18 TEST，覆盖率补测 +1 TU/+4 TEST；P0 FIND-FUNCTIONAL-001 修复 +1 TU/+6 TEST（`bind_void_result_test.cpp`）；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
 - [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（13 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 13/13 PASS）
@@ -210,3 +210,10 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
    `is_copy_constructible<_Bind<move_only_functor(...)>>` 为 1（std 为 0）。**语义面仍与 std
    一致：实际拷贝 binder 必然编译失败**，由负向用例
    `neg_functional_bind_moveonly_copy.cpp` 固化；不判缺陷。
+12. **`is_reference_wrapper` 是无 std 对应的实现辅助名（#27，R2 由 A 改 B）**：C++14
+    [func.bind] 的公开 trait 只有 `is_bind_expression` 与 `is_placeholder`，不存在
+    `[func.bind.isrefwrap]`；本名移植自 GCC 6.4 libstdc++ functional 内部（`_Mu` 分派），
+    libstdc++ 15 与 libc++（macOS）的 C++14/17 模式均**不公开** `std::is_reference_wrapper`
+    （libc++ 仅有内部 `std::__is_reference_wrapper`）。本库在 `cxx14` 命名空间公开它供
+    内部/既有消费方使用，**不承诺与 std 等价、不承诺跨版本稳定**；需要可移植代码时请
+    直接写 `is_same<T, reference_wrapper<U>>` 等自有判断（判定语义见 #27）。

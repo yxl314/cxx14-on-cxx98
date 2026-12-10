@@ -205,3 +205,20 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 5. **覆盖率工具口径**：gcov 后端多 TU 分支按"行内出现位置"编号，模板实例化数不同的
    TU 之间存在臂号错位；11 条 `merge` 例外即此工具口径的透明登记（语义已由单 TU 原始
    gcov 数据验证）。若后续 infra 修复 `coverage_report.py` 的臂并集实现，可回收这 11 条。
+6. **C++98 无 `noexcept` 的跨库可移植性分叉（`R2-S2`，文档化 B 类，非缺陷）**：
+   `unique_ptr` 的 tag 移动构造/赋值、`shared_ptr(raw, deleter)` 的控制块删除器构造在本库
+   均**无 `noexcept` 规格**（C++98 无该语法，契约 §0 明确「无 `noexcept`，用文档化异常保证
+   替代」）。因此同一段「删除器拷贝抛异常」的代码在行为上分叉：
+   - C++14 `std::unique_ptr` 移动构造是 `noexcept`（[unique.ptr.single.ctor] 要求 D 拷贝不抛）
+     → 删除器拷贝抛出时 std **直接 terminate**；本库按契约 U4「源对象不被改动」**传播异常**；
+   - `shared_ptr(raw, Del)` 的 `_Sp_counted_deleter` 构造在 libstdc++ 为 `noexcept` → 删除器
+     拷贝抛出时 std terminate；本库按契约传播。
+   这不是缺陷（本库承诺的是文档化异常保证，不是 noexcept 类型特征），但意味着依赖「删除器
+   拷贝抛异常」的代码**不可跨库逐字节迁移**；R2 簇 C 的 `fz_except` 对 std 侧该家族做
+   `skipped(noexcept)` 门控，cxx14 侧保留 `threw=1 且源指针不变` 断言。消费者移植时应把
+   「删除器/可调用体拷贝必然不抛」作为可移植前提。
+7. **`-Werror=alloc-size-larger-than=` 诊断面（`R2-S1`）不落在智能指针工厂路径**：
+   该诊断来自显式 `allocator<T>::allocate(max_size())` 的常量折叠（详见 memory 契约 §7）；
+   `make_shared`/`allocate_shared`/`make_unique` 的工厂分配 n=1（或控制块单次分配），
+   不会以 `max_size()` 作实参，故本模块的严格 `-Werror` 档不触发该告警；若消费者自写
+   分配器以 `max_size()` 调 allocate，按 memory 契约的同一 B 类诊断面处理。
