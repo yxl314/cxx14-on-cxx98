@@ -110,6 +110,18 @@ struct is_error_code_enum<future_errc> : public true_type
 {
 };
 
+// future_errc 是「struct + 未命名 enum」模拟的 scoped enum（C++98 无
+// enum class），枚举值 `future_errc::xxx` 的实际类型是 **future_errc::_enum**。
+// error_code 的模板枚举构造/赋值按 `is_error_code_enum<_ErrorCodeEnum>` 做
+// SFINAE，只认可包装 struct 时 `error_code ec = future_errc::x;` /
+// `ec == future_errc::x`（C++14 标准惯用写法）不可编译（HUNT-R1-C5-01）。
+// 与 error 模块对 `errc` 的约定一致（is_error_condition_enum<errc::_enum>），
+// 枚举值类型本身必须被 trait 认可。
+template <>
+struct is_error_code_enum<future_errc::_enum> : public true_type
+{
+};
+
 const error_category &future_category() throw();
 
 namespace __future_category_detail

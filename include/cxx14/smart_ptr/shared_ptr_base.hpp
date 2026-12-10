@@ -2238,13 +2238,16 @@ typedef _Sp_nullptr_t* nullptr_t;
 
 
   /// std::hash specialization for __shared_ptr.
+  /// 按 get() 哈希；**元素指针** element_type* 而非 _Tp*（_Tp 为数组类型时
+  /// _Tp* 是指向数组的指针，与 get() 的 element_type* 不匹配，HUNT-R1-C4-04）。
   template<typename _Tp, _Lock_policy _Lp>
     struct hash<__shared_ptr<_Tp, _Lp> >
     : public __hash_base<size_t, __shared_ptr<_Tp, _Lp> >
     {
       size_t
       operator()(const __shared_ptr<_Tp, _Lp>& __s) const 
-      { return ::cxx14::hash<_Tp*>()(__s.get()); }
+      { return ::cxx14::hash<
+	  typename __shared_ptr<_Tp, _Lp>::element_type*>()(__s.get()); }
     };
 
 } // namespace

@@ -412,17 +412,17 @@ template<typename _Tp>
       { return __one != __two; }
     };
 
-// propagate_on_container_* 探测（GCC 6.4: bits/alloc_traits.h 的
-// __allocator_traits_base::__pocca/__pocs + __detected_or_t<false_type>）
+// propagate_on_container_* 与 select_on_container_copy_construction 探测
+// （GCC 6.4: bits/alloc_traits.h 的 __allocator_traits_base::__pocca/__pocma/
+// __pocs + __detected_or_t<false_type>、_S_select 的表达式 SFINAE）
 //
-// C++98 适配：GCC 用表达式 SFINAE（__void_t）探测分配器嵌套类型，缺失时回退
-// false_type；本库用 sizeof 重载探测 + bool 特化等价实现（与
-// detail/memory/traits_probe.hpp 同构；容器模块是 memory 的下层模块，不反向
+// C++98 适配：GCC 用表达式 SFINAE（__void_t）探测分配器嵌套类型/成员函数，缺失
+// 时回退 false_type / 原分配器；本库用 sizeof 重载探测 + bool 特化等价实现（与
+// detail/memory/allocator_traits.hpp 同构；容器模块是 memory 的下层模块，不反向
 // include，故此处保留一份最小探测，非 GCC 原文）。
-// 只探测容器分派用到的两个判据：POC-CA（unordered 容器拷贝赋值的分配器传播分派）
-// 与 POC-SW（容器成员/自由 swap 的分配器交换分派）。POC-MA 不探测：本库移动赋值
-// 按运行期 allocator 相等性分派（各容器 tag 移动赋值已实现等价语义；POC-MA=true
-// 的分配器传播不在本库承诺内，见各容器头的 B 类边界）。
+// 三个传播判据（[container.requirements.general]/8/9/11）：POC-CA（拷贝赋值）、
+// POC-MA（移动赋值）、POC-SW（swap）都按分配器嵌套类型分派；SOCCC 按分配器成员
+// 函数分派（拷贝构造取分配器）。
 template<typename _Alloc>
   struct __has_pocca
   {
@@ -442,6 +442,24 @@ template<typename _Alloc>
   { typedef typename _Alloc::propagate_on_container_copy_assignment type; };
 
 template<typename _Alloc>
+  struct __has_pocma
+  {
+    template<typename _A>
+      static char _S_test(typename _A::propagate_on_container_move_assignment*);
+    template<typename _A>
+      static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
+  };
+
+template<typename _Alloc, bool = __has_pocma<_Alloc>::value>
+  struct __pocma_select
+  { typedef cxx14::false_type type; };
+
+template<typename _Alloc>
+  struct __pocma_select<_Alloc, true>
+  { typedef typename _Alloc::propagate_on_container_move_assignment type; };
+
+template<typename _Alloc>
   struct __has_pocs
   {
     template<typename _A>
@@ -458,6 +476,30 @@ template<typename _Alloc, bool = __has_pocs<_Alloc>::value>
 template<typename _Alloc>
   struct __pocs_select<_Alloc, true>
   { typedef typename _Alloc::propagate_on_container_swap type; };
+
+// GCC: select_on_container_copy_construction 的成员钩子探测（表达式 SFINAE 探测
+// const _Alloc& 上的 a.select_on_container_copy_construction() 是否良构）。
+template<typename _Alloc>
+  struct __has_select
+  {
+    template<typename _U>
+      static char _S_test(char (*)[sizeof(((const _U*)0)
+	->select_on_container_copy_construction())]);
+    template<typename _U> static char (&_S_test(...))[2];
+    enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
+  };
+
+template<typename _Alloc, bool = __has_select<_Alloc>::value>
+  struct __select_select
+  {
+    static _Alloc _S_select(const _Alloc& __a) { return __a; }
+  };
+template<typename _Alloc>
+  struct __select_select<_Alloc, true>
+  {
+    static _Alloc _S_select(const _Alloc& __a)
+    { return __a.select_on_container_copy_construction(); }
+  };
 
 // __alloc_rebind（GCC 6.4: bits/alloc_traits.h 的
 // __allocator_traits_base::__rebind / __alloc_rebind<A,U>）
@@ -1348,13 +1390,15 @@ template<typename _Alloc>
 
     /// How the allocator is propagated on copy assignment
     // cxx14 适配：GCC 6.4 探测分配器嵌套类型、缺失回退 false_type；本库按同
-    // 语义探测（见上方 __pocca_select；unordered 容器拷贝赋值据此分派分配器传播）。
+    // 语义探测（见上方 __pocca_select；容器拷贝赋值据此分派分配器传播）。
     typedef typename __pocca_select<_Alloc>::type
       propagate_on_container_copy_assignment;
     /// How the allocator is propagated on move assignment
-    // cxx14 适配：本库移动赋值按运行期 allocator 相等性分派（各容器 tag 移动
-    // 赋值），POC-MA 固定 false_type（不探测分配器嵌套类型）。
-    typedef cxx14::false_type propagate_on_container_move_assignment;
+    // cxx14 适配：按 GCC 6.4 同款探测（见上方 __pocma_select）；容器 tag 移动
+    // 赋值据此分派：true 或分配器恒等 → O(1) 接管并传播实例，false 且实例不等
+    // → 用目标分配器重建节点（[container.requirements.general]/11）。
+    typedef typename __pocma_select<_Alloc>::type
+      propagate_on_container_move_assignment;
     /// How the allocator is propagated on swap
     // cxx14 适配：按 GCC 6.4 同款探测（见上方 __pocs_select）；容器成员/自由
     // swap 经 __alloc_on_swap 分派：POC-SW=true 时交换分配器实例，false 时不动
@@ -1366,12 +1410,8 @@ template<typename _Alloc>
       is_always_equal;
 
   private:
-    // cxx14 适配：GCC 的 _S_select 用表达式 SFINAE 探测成员；C++98 直接
-    // 选用 "..." 兜底版本（非 GCC 原文）。
-    template<typename _Alloc2>
-      static _Alloc2
-      _S_select(_Alloc2& __a, ...)
-      { return __a; }
+    // cxx14 适配：GCC 的 _S_select 用表达式 SFINAE 探测成员；C++98 无表达式
+    // SFINAE，改由 __select_select 的 sizeof 探测分派（见上方，非 GCC 原文）。
 
   public:
 
@@ -1417,12 +1457,13 @@ template<typename _Alloc>
     */
     static _Alloc
     select_on_container_copy_construction(const _Alloc& __rhs)
-    { return _S_select(__rhs, 0); }
+    { return __select_select<_Alloc>::_S_select(__rhs); }
 
     // construct/destroy 的 0~8 元转发家族由 __alloc_construct_ops 共享：
     // 容器子集 traits（本文件）与完整版 traits
     // （detail/memory/allocator_traits.hpp）共用同一实现，避免逐字重复漂移
-    // （两个 traits 实体与行为均不变）。
+    // （仅共享 construct/destroy 转发家族；select_on_container_copy_construction
+    // 的钩子探测在本文件独立实现）。
   };
 
 // __alloc_on_swap（GCC 6.4: bits/alloc_traits.h 的 std::__alloc_on_swap /
@@ -1456,16 +1497,92 @@ template<typename _Alloc>
     __do_alloc_on_swap(__one, __two, __pocs());
   }
 
+// __alloc_on_copy / __alloc_on_move（GCC 6.4: bits/alloc_traits.h 的
+// std::__alloc_on_copy / __do_alloc_on_copy / __alloc_on_move /
+// __do_alloc_on_move）
+//
+// 语义（[container.requirements.general]/9/11）：POC-CA / POC-MA 为 true 时，
+// 容器拷贝/移动赋值把分配器实例从源复制过来；false 时保持目标实例。
+// cxx14 适配：C++98 无移动，移动即复制（分配器契约要求 CopyAssignable，移动
+// 分配器在 C++98 下没有可观察差异）。
+template<typename _Alloc>
+  void
+  __do_alloc_on_copy(_Alloc& __one, const _Alloc& __two, cxx14::true_type)
+  { __one = __two; }
+
+template<typename _Alloc>
+  void
+  __do_alloc_on_copy(_Alloc&, const _Alloc&, cxx14::false_type)
+  { }
+
+template<typename _Alloc>
+  void
+  __alloc_on_copy(_Alloc& __one, const _Alloc& __two)
+  {
+    typedef typename allocator_traits<_Alloc>::propagate_on_container_copy_assignment
+      __pocca;
+    __do_alloc_on_copy(__one, __two, __pocca());
+  }
+
+template<typename _Alloc>
+  _Alloc
+  __alloc_on_copy(const _Alloc& __a)
+  { return allocator_traits<_Alloc>::select_on_container_copy_construction(__a); }
+
+template<typename _Alloc>
+  void
+  __do_alloc_on_move(_Alloc& __one, _Alloc& __two, cxx14::true_type)
+  { __one = __two; }
+
+template<typename _Alloc>
+  void
+  __do_alloc_on_move(_Alloc&, _Alloc&, cxx14::false_type)
+  { }
+
+template<typename _Alloc>
+  void
+  __alloc_on_move(_Alloc& __one, _Alloc& __two)
+  {
+    typedef typename allocator_traits<_Alloc>::propagate_on_container_move_assignment
+      __pocma;
+    __do_alloc_on_move(__one, __two, __pocma());
+  }
+
 // GCC: __alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
 // 本库的 C++98 简化契约下它就是 allocator_traits，保留别名便于源码对照；
-// _S_on_swap 为 GCC __alloc_traits 的分配器交换钩子（GCC 原文的
-// `_Alloc_traits::_S_on_swap` 调用点逐字保留）。
+// _S_* 为 GCC __alloc_traits 的分配器传播判据/钩子（GCC 原文的
+// `_Alloc_traits::_S_on_swap`/`_S_select_on_copy`/`_S_propagate_on_*_assign`/
+// `_S_always_equal` 调用点逐字保留）。
 template<typename _Alloc>
   struct __alloc_traits : public allocator_traits<_Alloc>
   {
+    static _Alloc
+    _S_select_on_copy(const _Alloc& __a)
+    { return allocator_traits<_Alloc>::select_on_container_copy_construction(__a); }
+
     static void
     _S_on_swap(_Alloc& __one, _Alloc& __two)
     { __alloc_on_swap(__one, __two); }
+
+    static void
+    _S_on_copy(_Alloc& __one, const _Alloc& __two)
+    { __alloc_on_copy(__one, __two); }
+
+    static void
+    _S_on_move(_Alloc& __one, _Alloc& __two)
+    { __alloc_on_move(__one, __two); }
+
+    static bool
+    _S_propagate_on_copy_assign()
+    { return allocator_traits<_Alloc>::propagate_on_container_copy_assignment::value; }
+
+    static bool
+    _S_propagate_on_move_assign()
+    { return allocator_traits<_Alloc>::propagate_on_container_move_assignment::value; }
+
+    static bool
+    _S_always_equal()
+    { return allocator_traits<_Alloc>::is_always_equal::value; }
   };
 
 // GCC: allocator_traits<A>::rebind_traits<U>（shared_ptr 里用到；容器亦可能用）。

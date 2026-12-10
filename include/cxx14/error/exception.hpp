@@ -164,6 +164,36 @@ bool
 operator!=(const exception_ptr &, const exception_ptr &) throw()
   CXX14_PURE;
 
+/* 与空指针常量的比较（HUNT-R1-C7-01）。
+ *
+ * C++98 无 explicit operator bool，__safe_bool 同时承担「转换来源」
+ * （operator __safe_bool()）与「转换目标」（非 explicit 的
+ * exception_ptr(__safe_bool) 构造），于是 `p == 0` 在内建成员指针比较
+ * （p → __safe_bool）与库 operator==(exception_ptr, exception_ptr)
+ * （0 → __safe_bool → exception_ptr）之间二义。契约 #7 承诺 `p == 0`
+ * 可编译且语义为空判断，直接提供与空指针值（void*）的比较重载收口二义。
+ *
+ * 取 void* 而非 int：0 / NULL（__null）/ nullptr 都是空指针常量，统一经
+ * 空指针转换到 void*（标准转换），不触发 -Wconversion-null / -Wnull-conversion；
+ * 若取 int，`p == NULL` 在严格档会因 NULL 转 int 告警。语义按「空值相等」
+ * 定义：p == 空指针值 ⇔ p 为空；非空实参恒不相等。四个方向对称；
+ * `!p`、`bool b = p`、`p == exception_ptr()` 的既有语义不受影响。 */
+bool
+operator==(const exception_ptr &, void *) throw()
+  CXX14_PURE;
+
+bool
+operator==(void *, const exception_ptr &) throw()
+  CXX14_PURE;
+
+bool
+operator!=(const exception_ptr &, void *) throw()
+  CXX14_PURE;
+
+bool
+operator!=(void *, const exception_ptr &) throw()
+  CXX14_PURE;
+
 inline void
 swap(exception_ptr &__lhs, exception_ptr &__rhs)
 { __lhs.swap(__rhs); }
@@ -272,6 +302,31 @@ __exception_ptr::operator==(const exception_ptr &__lhs,
 inline bool
 __exception_ptr::operator!=(const exception_ptr &__lhs,
 			    const exception_ptr &__rhs) throw()
+{
+  return !(__lhs == __rhs);
+}
+
+/* 空指针值比较（声明见上；HUNT-R1-C7-01）：两侧为空值才相等。 */
+inline bool
+__exception_ptr::operator==(const exception_ptr &__lhs, void *__rhs) throw()
+{
+  return __rhs == 0 && !__lhs;
+}
+
+inline bool
+__exception_ptr::operator==(void *__lhs, const exception_ptr &__rhs) throw()
+{
+  return __lhs == 0 && !__rhs;
+}
+
+inline bool
+__exception_ptr::operator!=(const exception_ptr &__lhs, void *__rhs) throw()
+{
+  return !(__lhs == __rhs);
+}
+
+inline bool
+__exception_ptr::operator!=(void *__lhs, const exception_ptr &__rhs) throw()
 {
   return !(__lhs == __rhs);
 }

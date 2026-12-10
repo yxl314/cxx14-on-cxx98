@@ -261,27 +261,17 @@ template<typename _Key, typename _Tp,
     }
 
     /// C++14 operator=(unordered_multimap&&) 的 C++98 载体形态。
+    ///
+    /// 委托 _Hashtable::operator=(tag) 的 POC-MA 分派
+    /// （[container.requirements.general]/11 与 [unord.req]/10）：
+    /// POC-MA=true 或分配器恒等 → O(1) 接管并传播分配器实例；false 且实例
+    /// 不等 → 哈希器/等价谓词/再散列策略从源复制、元素用目标分配器重建后
+    /// 清空源（源节点由源分配器释放，不跨 allocator deallocate）。
     unordered_multimap&
     operator=(const cxx14::tag<unordered_multimap>& __x)
     {
       if (&__x.get() != this)
-	{
-	  if (get_allocator() == __x.get().get_allocator())
-	    {
-	      clear();
-	      _M_h.swap(__x.get()._M_h);
-	    }
-	  else
-	    {
-	      // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的
-	      // 节点后清空源（避免跨 allocator 释放）。
-	      clear();
-	      for (iterator __i = __x.get().begin();
-	           __i != __x.get().end(); ++__i)
-	        insert(cxx14::move_if_noexcept(*__i));
-	      __x.get().clear();
-	    }
-	}
+	_M_h = cxx14::move(__x.get()._M_h);
       return *this;
     }
 

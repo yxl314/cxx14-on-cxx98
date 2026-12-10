@@ -2351,6 +2351,12 @@ namespace cxx14
       forward_list<_Tp, _Alloc>::
       merge(forward_list& __list, _Comp __comp)
       {
+        // C++14 [forwardlist.ops] 允许自 merge：self-merge 是 no-op（LWG 3088
+        // 后 std 实现显式守卫；GCC 6.4 基线缺该守卫，会把节点接到自身形成
+        // 自环 → 死循环）。守卫放在唯一实现处，四个公开重载（含 tag 载体）
+        // 都经此，行为与 list::merge 及 std 一致。
+        if (this == cxx14::addressof(__list))
+          return;
         _Node_base* __node = &this->_M_impl._M_head;
         while (__node->_M_next && __list._M_impl._M_head._M_next)
           {
@@ -2450,7 +2456,12 @@ namespace cxx14
                         __p = static_cast<_Node*>(__p->_M_next);
                         --__psize;
                       }
-                    else if (__comp(*__p->_M_valptr(), *__q->_M_valptr()))
+                    // 稳定性（C++14 [forwardlist.ops] / 契约 #111）：等值元素
+                    // 必须保持原相对顺序。判据取「q 不小于 p」而非「p 小于 q」：
+                    // 当 !comp(*q, *p) 成立（含等值）时优先取 p 侧元素。GCC 6.4
+                    // 基线写作 comp(*p, *q)，等值走 else 取 q → 等值组反转；
+                    // GCC 15 已改为 !comp(*q, *p)。
+                    else if (!__comp(*__q->_M_valptr(), *__p->_M_valptr()))
                       {
                         // First node of p is lower; e must come from p.
                         __e = __p;

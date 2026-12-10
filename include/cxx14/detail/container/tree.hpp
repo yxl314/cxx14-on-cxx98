@@ -2131,10 +2131,20 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	{
 	  // Note that _Key may be a constant type.
 
-	  // C++11 分支此处按 allocator_traits::propagate_on_container_copy_
-	  // assignment 决定是否 __alloc_on_copy；本库 allocator_traits 采用
-	  // C++98 简化契约（propagate_on_container_copy_assignment 恒
-	  // false_type、无 __alloc_on_copy），该分支恒不执行，等价省略。
+	  // [container.requirements.general]/9：POC-CA=true 且分配器实例不等时，
+	  // 旧存储只能由旧分配器实例释放，先清空再传播分配器实例；随后用新实例
+	  // 重建节点（GCC 6.4 原文 POC-CA 分支）。
+	  if (_Alloc_traits::_S_propagate_on_copy_assign())
+	    {
+	      if (!_Alloc_traits::_S_always_equal()
+		  && _M_get_Node_allocator() != __x._M_get_Node_allocator())
+		{
+		  clear();
+		  _Alloc_traits::_S_on_copy(_M_get_Node_allocator(),
+					     __x._M_get_Node_allocator());
+		}
+	    }
+
 	  _Reuse_or_alloc_node __roan(*this);
 	  _M_impl._M_reset();
 	  _M_impl._M_key_compare = __x._M_impl._M_key_compare;
@@ -2153,7 +2163,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
   // C++11 主分支（源 L1334-1472）：移动构造 / 移动赋值实现。
   // C++98 落地：lambda → _Alloc_node/_Reuse_or_alloc_node；std::move_if_noexcept
   // → 复制；std::true_type/false_type → cxx14::true_type/false_type；
-  // std::__alloc_on_move → 本库分配器不传播，省略（等价死代码）。
+  // std::__alloc_on_move → _Alloc_traits::_S_on_move。
   template<typename _Key, typename _Val, typename _KeyOfValue,
            typename _Compare, typename _Alloc>
     void
@@ -2202,7 +2212,11 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       clear();
       if (__x._M_root() != 0)
 	_M_move_data(__x, cxx14::true_type());
-      // C++14 分支此处 std::__alloc_on_move；本库分配器不传播，省略。
+      // POC-MA=true（或分配器恒等）时，节点被 O(1) 接管后由目标分配器实例释放，
+      // 分配器实例按 [container.requirements.general]/11 传播（GCC 原文
+      // std::__alloc_on_move 同位置）。
+      _Alloc_traits::_S_on_move(_M_get_Node_allocator(),
+				 __x._M_get_Node_allocator());
     }
 
   template<typename _Key, typename _Val, typename _KeyOfValue,

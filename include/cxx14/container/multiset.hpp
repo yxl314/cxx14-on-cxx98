@@ -258,7 +258,7 @@ namespace cxx14
 
       /// Allocator-extended move constructor（分配器相等时 O(1) 接管）。
       multiset(const cxx14::tag<multiset>& __x, const allocator_type& __a)
-      : _M_t(_Compare(), _Key_alloc_type(__a))
+      : _M_t(__x.get().key_comp(), _Key_alloc_type(__a))
       {
 	if (allocator_type(__x.get()._M_t.get_allocator()) == __a)
 	  _M_t.swap(__x.get()._M_t);

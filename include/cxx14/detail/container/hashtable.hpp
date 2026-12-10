@@ -431,7 +431,8 @@ namespace container
 
       _Hashtable(const _Hashtable& __ht)
       : __hashtable_base(__ht),
-	__hashtable_alloc(__node_alloc_type(__ht._M_node_allocator())),
+	__hashtable_alloc(
+	  __node_alloc_traits::_S_select_on_copy(__ht._M_node_allocator())),
 	_M_buckets(0),
 	_M_bucket_count(__ht._M_bucket_count),
 	_M_before_begin(),
@@ -525,6 +526,81 @@ namespace container
 	typedef typename __node_alloc_traits::propagate_on_container_copy_assignment
 	  __pocca;
 	_M_copy_assign(__ht, __pocca());
+	return *this;
+      }
+
+      // C++14 `_Hashtable::_M_move_assign(std::true_type)` 的 C++98 等价实现
+      // （POC-MA=true 或 is_always_equal）：O(1) 接管源桶/节点，node allocator
+      // 按 POC-MA 传播，哈希器/等价谓词/再散列策略从源复制（GCC 6.4 原文）。
+      void
+      _M_move_assign(_Hashtable& __ht, cxx14::true_type)
+      {
+	// 先回到可析构的单桶空表：此后任一步抛异常都能安全析构（基本保证）。
+	_M_release_storage();
+	__hashtable_base::operator=(__ht);
+	_M_rehash_policy = __ht._M_rehash_policy;
+	if (!__ht._M_uses_single_bucket())
+	  _M_buckets = __ht._M_buckets;
+	else
+	  {
+	    _M_buckets = &_M_single_bucket;
+	    _M_single_bucket = __ht._M_single_bucket;
+	  }
+	_M_bucket_count = __ht._M_bucket_count;
+	_M_before_begin._M_nxt = __ht._M_before_begin._M_nxt;
+	_M_element_count = __ht._M_element_count;
+	__node_alloc_traits::_S_on_move(this->_M_node_allocator(),
+					__ht._M_node_allocator());
+
+	// Fix buckets containing the _M_before_begin pointers that can't be
+	// swapped.
+	if (_M_begin())
+	  _M_buckets[_M_bucket_index(_M_begin())] = &_M_before_begin;
+	__ht._M_reset();
+      }
+
+      // C++14 `_Hashtable::_M_move_assign(std::false_type)` 的 C++98 等价实现
+      // （POC-MA=false 且 is_always_equal=false）：allocator 实例相等 → O(1)
+      // 接管；不等 → 哈希器/等价谓词/再散列策略从源复制、元素用本对象
+      // allocator 逐节点重建，最后清空源（源节点由源 allocator 释放）。
+      void
+      _M_move_assign(_Hashtable& __ht, cxx14::false_type)
+      {
+	if (this->_M_node_allocator() == __ht._M_node_allocator())
+	  return _M_move_assign(__ht, cxx14::true_type());
+
+	// 本对象旧存储由本对象实例释放；哈希器/策略先复制（可能抛）后重建。
+	_M_release_storage();
+	__hashtable_base::operator=(__ht);
+	_M_rehash_policy = __ht._M_rehash_policy;
+	_M_bucket_count = __ht._M_bucket_count;
+	// 交出桶存储给 _M_assign 内部按本对象分配器分配（GCC 原文形态）。
+	_M_buckets = 0;
+	try
+	  {
+	    _M_assign(__ht, __alloc_node_gen(*this));
+	  }
+	catch (...)
+	  {
+	    _M_reset();
+	    throw;
+	  }
+	_M_element_count = __ht._M_element_count;
+	__ht.clear();
+      }
+
+      // C++14 `_Hashtable::operator=(_Hashtable&&)` 的 C++98 载体形态：按
+      // POC-MA || is_always_equal 分派（[container.requirements.general]/11）。
+      _Hashtable&
+      operator=(const cxx14::tag<_Hashtable>& __x)
+      {
+	if (&__x.get() != this)
+	  {
+	    typedef cxx14::integral_constant<bool,
+	      __node_alloc_traits::propagate_on_container_move_assignment::value
+	      || __node_alloc_traits::is_always_equal::value> __move_storage;
+	    _M_move_assign(__x.get(), __move_storage());
+	  }
 	return *this;
       }
 

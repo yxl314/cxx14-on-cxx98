@@ -513,19 +513,24 @@ namespace cxx14
       // 指针退化为 const void*，丢失派生→基地址调整，使同一对象在
       // shared_ptr<D> / shared_ptr<B2> 下既能 == 又 <（破坏严格弱序）。
       // cxx14::common_type 用条件表达式语义，得到标准的复合指针类型。
-      typedef typename cxx14::common_type<_Tp1*, _Tp2*>::type _CT;
+      // 复合类型必须取**元素指针** element_type*：_Tp 为数组类型
+      // （shared_ptr<T[]> / shared_ptr<T[N]>）时 _Tp* 是指向数组的指针，
+      // 与 get() 的 element_type*（元素指针）不匹配（HUNT-R1-C4-03）。
+      typedef typename cxx14::common_type<
+	  typename shared_ptr<_Tp1>::element_type*,
+	  typename shared_ptr<_Tp2>::element_type*>::type _CT;
       return ::std::less<_CT>()(__a.get(), __b.get());
     }
 
   template<typename _Tp>
     inline bool
     operator<(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return ::std::less<_Tp*>()(__a.get(), 0); }
+    { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
     operator<(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return ::std::less<_Tp*>()(0, __a.get()); }
+    { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -552,12 +557,12 @@ namespace cxx14
   template<typename _Tp>
     inline bool
     operator>(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return ::std::less<_Tp*>()(0, __a.get()); }
+    { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
     operator>(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return ::std::less<_Tp*>()(__a.get(), 0); }
+    { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -907,13 +912,15 @@ namespace cxx14
 
 
   /// std::hash specialization for shared_ptr.
+  /// 按 get() 哈希；**元素指针** element_type* 而非 _Tp*（_Tp 为数组类型时
+  /// _Tp* 是指向数组的指针，与 get() 的 element_type* 不匹配，HUNT-R1-C4-04）。
   template<typename _Tp>
     struct hash<shared_ptr<_Tp> >
     : public __hash_base<size_t, shared_ptr<_Tp> >
     {
       size_t
       operator()(const shared_ptr<_Tp>& __s) const 
-      { return ::cxx14::hash<_Tp*>()(__s.get()); }
+      { return ::cxx14::hash<typename shared_ptr<_Tp>::element_type*>()(__s.get()); }
     };
 
   // @} group pointer_abstractions
