@@ -8,9 +8,9 @@
 cxx14/functional/bind.hpp:3521 sha=c2b7df6201fd [EH] bind(f,b0,b1) 定长重载函数收尾行：返回临时 _Bind 的 EH landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖）
 
 ## cxx14/functional/function.hpp
-cxx14/functional/function.hpp:2349 sha=7a310e4dbca8 [EH] _M_manager 的 switch 入口 EH 记账行（case 分支已覆盖，函数入口 landing-pad 记在 switch 行）
-cxx14/functional/function.hpp:2370 sha=71b822126e9f [C] 防御性 switch default（BUG-FUNCTIONAL-012：-Wall 要求枚举全覆盖；正常操作码不可达）
-cxx14/functional/function.hpp:2371 sha=db2eeaf2f910 [C] 同上的 default break;（防御未来新增操作码）
+cxx14/functional/function.hpp:2331 sha=60ba4b2daa4e [EH] _M_manager 的 switch 入口 EH 记账行（case 分支已覆盖，函数入口 landing-pad 记在 switch 行）
+cxx14/functional/function.hpp:2352 sha=8f53d79d1b35 [C] 防御性 switch default（BUG-FUNCTIONAL-012：-Wall 要求枚举全覆盖；正常操作码不可达）
+cxx14/functional/function.hpp:2336 sha=d6c5be34d5a4 [C] 同上的 default break;（防御未来新增操作码）
 
 ## cxx14/functional/invoke.hpp
 cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [C] gcov 签名行/内联克隆伪影（体行已执行；}）
@@ -19,4 +19,9 @@ cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [C] gcov 签名行/内联克隆
 cxx14/functional/bind.hpp:3513 sha=c2b7df6201fd [EH] bind(f) 0 元重载函数收尾行：返回临时 _Bind 的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖；同 3521 旧登记）
 cxx14/functional/bind.hpp:3582 sha=c2b7df6201fd [EH] bind(tag<Func>) 0 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
 cxx14/functional/bind.hpp:3591 sha=c2b7df6201fd [EH] bind(tag<Func>,b0) 1 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
-cxx14/functional/function.hpp:2522 sha=3b8ec559dc13 [C] function<R()>::_M_init_functor 的 _M_not_empty_function 门禁 false 臂：0 元 function 只能经模板构造接收 0 元可调用体，而 0 元空实体（空函数指针）由专用 function(_Res(*)()) 构造拦截、空成员指针的 INVOKE 至少需要 1 个对象实参 → false 臂结构性不可达
+cxx14/functional/function.hpp:2513 sha=3b8ec559dc13 [C] function<R()>::_M_init_functor 的 _M_not_empty_function 门禁 false 臂：0 元 function 只能经模板构造接收 0 元可调用体，而 0 元空实体（空函数指针）由专用 function(_Res(*)()) 构造拦截、空成员指针的 INVOKE 至少需要 1 个对象实参 → false 臂结构性不可达
+
+# 2026-12 全量覆盖率收口（宏分支重构后行号迁移）：_M_manager 的 switch 默认臂
+cxx14/functional/function.hpp:2340 sha=7a310e4dbca8 [C] `_M_manager` 的 `switch (__op)` 分支：操作码枚举只有 4 个取值且全部有 case（-fno-rtti 时 __get_type_info 由调用方门控），其余臂属未来新增操作码的防御分支，公开 API 不可达
+cxx14/functional/function.hpp:2361 sha=71b822126e9f [C] 同上：switch 的 `default:` 标签行（防御性不可达；-Wall 要求显式 default）
+cxx14/functional/function.hpp:2362 sha=db2eeaf2f910 [C] 同上：default 的 `break;` 行（防御性不可达）

@@ -111,6 +111,15 @@ void check_difference_type_matches_value()
 
 // CONTRACT: atomic:A1 —— atomic<bool> 具备标准成员集；value_type = bool；
 // 无 fetch/算术成员由 A25 的签名探针单独锁定。
+// 单一 seq_cst 强序模型的公开特性宏（契约 §1 单一内存序政策）：值必须为 1，
+// 且必须能作为常量表达式被消费者条件编译/断言使用（R7 死宏门禁要求有真实引用）。
+TEST(AtomicTypes, SeqCstOnlyFeatureMacro)
+{
+  EXPECT_EQ(1, CXX14_ATOMIC_SEQ_CST_ONLY);
+  char const_assert_[(CXX14_ATOMIC_SEQ_CST_ONLY == 1) ? 1 : -1];
+  (void)const_assert_;
+}
+
 TEST(AtomicTypes, BoolSpecializationMemberSet)
 {
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_bool::value_type, bool>::value));
