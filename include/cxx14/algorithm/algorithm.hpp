@@ -911,22 +911,60 @@ copy_if(_InputIterator __first, _InputIterator __last,
 //     - const 元素 → 返回 const T&，等价于拷贝；
 //     - 其它类类型且无 tag 移动赋值 → 编译失败（诚实失败：C++98 无法表达
 //       通用移动；改用 copy 或为类型补 tag 移动赋值）。
+// 代理迭代器（vector<bool> 位迭代器）分派：解引用返回按值代理，绑不上
+// cxx14::move 的 T& 形参（HUNT-R1-C3-01）。代理的 value_type 是标量（bool），
+// 直接按值赋值即与 std::move 的可观察语义一致（经代理写回真实位）。
 template<typename _InputIterator, typename _OutputIterator>
-_OutputIterator
-move(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
+inline _OutputIterator
+__move_forward_dispatch(_InputIterator __first, _InputIterator __last,
+			_OutputIterator __result, cxx14::true_type)
+{
+  for (; __first != __last; ++__first, ++__result)
+    *__result = *__first;
+  return __result;
+}
+
+template<typename _InputIterator, typename _OutputIterator>
+inline _OutputIterator
+__move_forward_dispatch(_InputIterator __first, _InputIterator __last,
+			_OutputIterator __result, cxx14::false_type)
 {
   for (; __first != __last; ++__first, ++__result)
     *__result = cxx14::move(*__first);
   return __result;
 }
 
+template<typename _InputIterator, typename _OutputIterator>
+_OutputIterator
+move(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
+{
+  typedef cxx14::integral_constant<bool,
+      __is_proxy_reference<
+	  typename iterator_traits<_InputIterator>::reference>::value> _IsProxy;
+  return cxx14::__move_forward_dispatch(__first, __last, __result, _IsProxy());
+}
+
 // GCC: std::move_backward（C++14 bits/stl_algobase.h；B 边界同 move：元素经
 // cxx14::move 载体搬运，向后处理保证重叠区间安全）。
 template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
-_BidirectionalIterator2
-move_backward(_BidirectionalIterator1 __first,
-	      _BidirectionalIterator1 __last,
-	      _BidirectionalIterator2 __result)
+inline _BidirectionalIterator2
+__move_backward_dispatch(_BidirectionalIterator1 __first,
+			 _BidirectionalIterator1 __last,
+			 _BidirectionalIterator2 __result, cxx14::true_type)
+{
+  while (__first != __last)
+    {
+      --__last; --__result;
+      *__result = *__last;
+    }
+  return __result;
+}
+
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
+inline _BidirectionalIterator2
+__move_backward_dispatch(_BidirectionalIterator1 __first,
+			 _BidirectionalIterator1 __last,
+			 _BidirectionalIterator2 __result, cxx14::false_type)
 {
   while (__first != __last)
     {
@@ -934,6 +972,19 @@ move_backward(_BidirectionalIterator1 __first,
       *__result = cxx14::move(*__last);
     }
   return __result;
+}
+
+template<typename _BidirectionalIterator1, typename _BidirectionalIterator2>
+_BidirectionalIterator2
+move_backward(_BidirectionalIterator1 __first,
+	      _BidirectionalIterator1 __last,
+	      _BidirectionalIterator2 __result)
+{
+  typedef cxx14::integral_constant<bool,
+      __is_proxy_reference<
+	  typename iterator_traits<_BidirectionalIterator1>::reference>::value>
+    _IsProxy;
+  return cxx14::__move_backward_dispatch(__first, __last, __result, _IsProxy());
 }
 
 template<typename _InputIterator, typename _OutputIterator,
@@ -1493,7 +1544,7 @@ void
 __unguarded_linear_insert(_RandomAccessIterator __last, _Compare __comp)
 {
   typename iterator_traits<_RandomAccessIterator>::value_type __val(
-      cxx14::move_if_noexcept(*__last));
+      cxx14::__move_value(__last));
   _RandomAccessIterator __next = __last;
   --__next;
   while (__comp(__val, *__next))
@@ -1516,7 +1567,7 @@ __insertion_sort(_RandomAccessIterator __first,
       if (__comp(*__i, *__first))
 	{
 	  typename iterator_traits<_RandomAccessIterator>::value_type __val(
-	      cxx14::move_if_noexcept(*__i));
+	      cxx14::__move_value(__i));
 	  cxx14::__move_backward(__first, __i, __i + 1);
 	  cxx14::__move_assign(*__first, __val);
 	}
@@ -1610,7 +1661,7 @@ __heap_select(_RandomAccessIterator __first, _RandomAccessIterator __middle,
     if (__comp(*__i, *__first))
       {
 	typename iterator_traits<_RandomAccessIterator>::value_type __tmp(
-	    cxx14::move_if_noexcept(*__i));
+	    cxx14::__move_value(__i));
 	cxx14::__pop_heap(__first, __middle, __i, __tmp, __comp);
       }
 }

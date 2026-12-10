@@ -35,8 +35,15 @@ template<typename _P1, typename _P2>
 inline bool
 lt_common(const _P1& __a, const _P2& __b)
 {
-  typedef typename cxx14::common_type<_P1, _P2>::type _CT;
-  return std::less<_CT>()(__a.get(), __b.get());
+  // _P1/_P2 是 shared_ptr 形态的智能指针（_Tp 可为数组类型），有序比较必须在
+  // **元素指针类型** element_type* 上做 —— 等价于 GCC 6.4 原文的
+  // common_type<_Tp1*, _Tp2*>。若用智能指针自身类型做 common_type，实参
+  // get() 的裸指针到 _CT 需要 explicit 构造 → 重载失败（HUNT-R1-C4-01）；
+  // 用 element_type* 同时修正 shared_ptr<T[]> 的 _Tp* 为「指向数组的指针」
+  // 的错配（HUNT-R1-C4-03）。
+  typedef typename cxx14::common_type<
+      typename _P1::element_type*, typename _P2::element_type*>::type _CT;
+  return ::std::less<_CT>()(__a.get(), __b.get());
 }
 
 template<typename _P1, typename _P2>
@@ -95,13 +102,13 @@ ne_null(const _P& __p, const _N&)
 
 template<typename _P, typename _N>
 inline bool
-lt_null(const _P& __p, const _N& __n)
-{ return std::less<_P>()(__p, __n); }
+lt_null(const _P& __p, const _N&)
+{ return ::std::less<_P>()(__p, _P()); }
 
 template<typename _P, typename _N>
 inline bool
-lt_null_rev(const _P& __p, const _N& __n)
-{ return std::less<_P>()(__n, __p); }
+lt_null_rev(const _P& __p, const _N&)
+{ return ::std::less<_P>()(_P(), __p); }
 
 template<typename _P, typename _N>
 inline bool

@@ -94,6 +94,22 @@ struct __less_hetero
 // 安全（搬空源即丢元素）。GCC 6.4 的归并路径用 __move_merge_adaptive 避免了
 // 身份搬移；本移植沿用统一 __move_merge 结构，故在搬移原语处统一加守卫：
 // 同对象搬移为 no-op，完全重合区间退化为无操作。
+//
+// 代理引用（proxy reference）适配（HUNT-R1-C3-01）：
+// vector<bool> 的位迭代器解引用返回**按值代理**（cxx14::_Bit_reference；宿主
+// std::vector<bool> 为 std::_Bit_reference），iterator_traits<It>::reference
+// 不是真正的引用类型，因而 *it 是 prvalue，绑不上本文件与 cxx14::move_if_noexcept
+// 的 `T&` 形参。C++14 参考实现把搬移写成 std::move(*it)（代理可绑右值引用，
+// 赋值经代理写回真实位），本移植的 C++98 词汇需为代理额外提供按值路径：
+//   * __move_assign / __construct_move 增加代理重载（写经代理落到真实位）；
+//   * iter_swap / 取值处按 __is_proxy_reference 分派，代理走按值交换/转换。
+// 分派依据 iterator_traits<It>::reference 是否为引用类型，对 cxx14 与宿主
+// std 的位迭代器同样成立。
+template <typename _Reference>
+struct __is_proxy_reference
+  : cxx14::integral_constant<bool,
+      !cxx14::is_reference<_Reference>::value> {};
+
 template <typename _Tp>
 inline void
 __move_assign(_Tp &__dst, _Tp &__src)
@@ -102,10 +118,70 @@ __move_assign(_Tp &__dst, _Tp &__src)
 		__dst = cxx14::move_if_noexcept(__src);
 }
 
+// 代理目标重载：__dst 是由解引用得到的按值代理对象（临时），经它赋值即写回
+// 真实位；const_cast 只去掉形参的 const 限定（代理对象本身非 const），不改变
+// 被指位置。对真实左值引用不参与重载竞争（更特化的左值引用版本更优）。
+template <typename _Tp, typename _Up>
+inline typename cxx14::enable_if<
+	!cxx14::is_reference<_Tp>::value, void>::type
+__move_assign(const _Tp &__dst, const _Up &__src)
+{ const_cast<_Tp &>(__dst) = __src; }
+
 template <typename _Tp>
 inline void
 __construct_move(_Tp *__p, _Tp &__src)
 { ::new (static_cast<void *>(__p)) _Tp(cxx14::move_if_noexcept(__src)); }
+
+// 代理源重载：从按值代理构造元素（vector<bool> 的 _Temporary_buffer 路径）。
+template <typename _Tp, typename _Up>
+inline typename cxx14::enable_if<
+	!cxx14::is_reference<_Up>::value, void>::type
+__construct_move(_Tp *__p, const _Up &__src)
+{ ::new (static_cast<void *>(__p)) _Tp(__src); }
+
+// 取元素值副本（GCC 的 `_ValueType __value(std::move(*it))` 的 C++98 等价）：
+// 返回的是“移动载体”而非 value_type 本身——真实引用返回 move_if_noexcept 的
+// 结果（tag<T> 或 const T&，不复制 T，move-only 元素可用）；代理返回按值代理
+// （可转换为 value_type）。调用点写 `_ValueType __v(cxx14::__move_value(it));`
+// 直接初始化，语义与 GCC 原文一致且不要求 value_type 可拷贝（C++98 按值返回
+// 会要求可访问拷贝构造）。
+template <typename _Iterator, bool _IsProxy>
+struct __move_value_result;
+
+template <typename _Iterator>
+struct __move_value_result<_Iterator, true>
+{ typedef typename iterator_traits<_Iterator>::reference type; };
+
+template <typename _Iterator>
+struct __move_value_result<_Iterator, false>
+{
+	typedef typename iterator_traits<_Iterator>::value_type _ValueType;
+	typedef typename cxx14::conditional<
+		move_traits<_ValueType>::nothrow_move != 0,
+		cxx14::tag<_ValueType>, const _ValueType &>::type type;
+};
+
+template <typename _Iterator>
+inline typename iterator_traits<_Iterator>::reference
+__move_value_impl(_Iterator __it, cxx14::true_type)
+{ return *__it; }
+
+template <typename _Iterator>
+inline typename __move_value_result<_Iterator, false>::type
+__move_value_impl(_Iterator __it, cxx14::false_type)
+{ return cxx14::move_if_noexcept(*__it); }
+
+template <typename _Iterator>
+inline typename __move_value_result<
+	_Iterator,
+	__is_proxy_reference<
+		typename iterator_traits<_Iterator>::reference>::value>::type
+__move_value(_Iterator __it)
+{
+	return cxx14::__move_value_impl(__it,
+		__is_proxy_reference<
+			typename iterator_traits<_Iterator>::reference>());
+}
 
 template <typename _InputIterator, typename _OutputIterator>
 _OutputIterator
@@ -131,14 +207,42 @@ __move_backward(_BidirectionalIterator1 __first, _BidirectionalIterator1 __last,
 }
 
 // 1. iter_swap / swap_ranges（GCC: stl_algobase.h）
+//
+// 代理迭代器（vector<bool>）解引用得到按值代理，按值交换即可（赋值经代理
+// 写回真实位）；真实引用走原有的 tag 移动三交换路径。
 template <typename _ForwardIterator1, typename _ForwardIterator2>
 inline void
-iter_swap(_ForwardIterator1 __a, _ForwardIterator2 __b)
+__iter_swap_impl(_ForwardIterator1 __a, _ForwardIterator2 __b,
+	cxx14::false_type)
 {
 	typedef typename iterator_traits<_ForwardIterator1>::value_type _ValueType;
 	_ValueType __tmp(cxx14::move_if_noexcept(*__a));
 	cxx14::__move_assign(*__a, *__b);
 	cxx14::__move_assign(*__b, __tmp);
+}
+
+template <typename _ForwardIterator1, typename _ForwardIterator2>
+inline void
+__iter_swap_impl(_ForwardIterator1 __a, _ForwardIterator2 __b,
+	cxx14::true_type)
+{
+	typedef typename iterator_traits<_ForwardIterator1>::value_type _ValueType;
+	_ValueType __tmp = *__a;
+	*__a = *__b;
+	*__b = __tmp;
+}
+
+template <typename _ForwardIterator1, typename _ForwardIterator2>
+inline void
+iter_swap(_ForwardIterator1 __a, _ForwardIterator2 __b)
+{
+	typedef cxx14::integral_constant<bool,
+		__is_proxy_reference<
+			typename iterator_traits<_ForwardIterator1>::reference>::value
+		|| __is_proxy_reference<
+			typename iterator_traits<_ForwardIterator2>::reference>::value>
+		_IsProxy;
+	cxx14::__iter_swap_impl(__a, __b, _IsProxy());
 }
 
 template <typename _ForwardIterator1, typename _ForwardIterator2>
@@ -490,7 +594,7 @@ push_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 {
 	typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
 	typedef typename iterator_traits<_RandomAccessIterator>::difference_type _DistanceType;
-	_ValueType __value(cxx14::move_if_noexcept(*(__last - 1)));
+	_ValueType __value(cxx14::__move_value(__last - 1));
 	cxx14::__push_heap_aux(__first, __last,
 						   static_cast<_DistanceType *>(0), __value,
 						   __comp);
@@ -553,7 +657,7 @@ pop_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	if (__last - __first > 1)
 	{
 		--__last;
-		_ValueType __value(cxx14::move_if_noexcept(*__last));
+		_ValueType __value(cxx14::__move_value(__last));
 		cxx14::__pop_heap(__first, __last, __last, __value, __comp);
 	}
 }
@@ -580,7 +684,7 @@ __make_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	_DistanceType __parent = (__len - 2) / 2;
 	while (true)
 	{
-		_ValueType __value(cxx14::move_if_noexcept(*(__first + __parent)));
+		_ValueType __value(cxx14::__move_value(__first + __parent));
 		cxx14::__adjust_heap(__first, __parent, __len, __value, __comp);
 		if (__parent == 0)
 			return;
@@ -614,7 +718,7 @@ __sort_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	while (__last - __first > 1)
 	{
 		--__last;
-		_ValueType __value(cxx14::move_if_noexcept(*__last));
+		_ValueType __value(cxx14::__move_value(__last));
 		cxx14::__pop_heap(__first, __last, __last, __value, __comp);
 	}
 }

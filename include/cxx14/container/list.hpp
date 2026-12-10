@@ -40,6 +40,33 @@ typedef cxx14::false_type __false_type;
 
 namespace __detail
 {
+// POC-MA 探测（对齐 detail/container/allocator.hpp 的 __pocma_select 语义；
+// C++98 用 sizeof 重载探测分配器嵌套类型，未声明回退 false_type）。
+// 本分支的共享 allocator_traits 尚未启用 POC-MA 探测（r1fix-assoc 的
+// HUNT-R1-C2-03 在共享 traits 中启用）；list 的 tag 移动赋值分派与分配器实例
+// 传播需要该判据，故在本地 traits 中保留同构探针（合并后两者判定一致）。
+template <typename _Alloc>
+struct __list_has_pocma
+{
+	template <typename _A>
+	static char _S_test(typename _A::propagate_on_container_move_assignment *);
+	template <typename _A>
+	static char (&_S_test(...))[2];
+	enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
+};
+
+template <typename _Alloc, bool = __list_has_pocma<_Alloc>::value>
+struct __list_pocma_select
+{
+	typedef cxx14::false_type type;
+};
+
+template <typename _Alloc>
+struct __list_pocma_select<_Alloc, true>
+{
+	typedef typename _Alloc::propagate_on_container_move_assignment type;
+};
+
 template <typename _Alloc>
 struct __list_alloc_traits
 	: public cxx14::detail::container::allocator_traits<_Alloc>
@@ -52,6 +79,7 @@ struct __list_alloc_traits
 	typedef typename _Base::value_type value_type;
 	typedef value_type &reference;
 	typedef const value_type &const_reference;
+	typedef typename __list_pocma_select<_Alloc>::type _Pocma;
 
 	template <typename _Up>
 	struct rebind
@@ -79,8 +107,10 @@ struct __list_alloc_traits
 
 	// GCC 6.4 alloc_traits 的 C++11 判据访问面。本库分配器契约：
 	// POC-CA/POC-SW 按分配器嵌套类型探测（未声明回退 false，见
-	// detail/container/allocator.hpp）；POC-MA 恒 false（移动赋值按运行期
-	// allocator 相等性分派），is_always_equal 用 is_empty 近似。
+	// detail/container/allocator.hpp）；POC-MA 在本分支按本地同构探测
+	// （见上方 __list_pocma_select，与 r1fix-assoc 在共享 traits 中启用的
+	// 探测一致），tag 移动赋值据此选择「传播实例 + O(1) 窃取」还是
+	// 「按运行期 allocator 相等性分派」；is_always_equal 用 is_empty 近似。
 	static bool _S_propagate_on_copy_assign()
 	{
 		return _Base::propagate_on_container_copy_assignment::value;
@@ -88,7 +118,22 @@ struct __list_alloc_traits
 
 	static bool _S_propagate_on_move_assign()
 	{
-		return _Base::propagate_on_container_move_assignment::value;
+		return _Pocma::value;
+	}
+
+	// C++14 _Alloc_traits::_S_on_move 的等价钩子（GCC 6.4: std::__alloc_on_move
+	// / __do_alloc_on_move）：POC-MA=true 时把源分配器实例复制到目标
+	// （[container.requirements.general]/11）；false 时保持目标实例。
+	static void _S_on_move(_Alloc &__one, _Alloc &__two)
+	{
+		_S_on_move_impl(__one, __two, _Pocma());
+	}
+
+	static void _S_on_move_impl(_Alloc &, _Alloc &, cxx14::false_type) { }
+
+	static void _S_on_move_impl(_Alloc &__one, _Alloc &__two, cxx14::true_type)
+	{
+		__one = __two;
 	}
 
 	static bool _S_always_equal() { return _Base::is_always_equal::value; }
@@ -1630,6 +1675,12 @@ CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	this->_M_clear();
 	this->_M_init();
 	_M_steal_nodes(__x);
+	/* 分配器实例传播（C++14 [container.requirements.general]/11；GCC 6.4
+	 * 此处为 std::__alloc_on_move）：POC-MA=true 时目标分配器取源实例，
+	 * 否则被接管的节点会由错误的分配器实例释放（有状态分配器下 UB）。
+	 * 必须排在 _M_clear() 之后——旧节点仍须用目标旧分配器释放。 */
+	_Node_alloc_traits::_S_on_move(this->_M_get_Node_allocator(),
+				       __x._M_get_Node_allocator());
       }
 
       void
@@ -2239,7 +2290,14 @@ inline void
 _List_node_base::_M_transfer(_List_node_base* const __first,
 							 _List_node_base* const __last)
 {
-	if (__first != __last)
+	// `this == __last` 对应 splice(pos, *this, first, last) 的合法边界
+	// pos == last（std 前置条件只要求 pos 不在 [first,last)）：把 [first,last)
+	// 搬到 last 之前是 no-op。GCC 6.4 基线无此守卫，会把被搬区间从主链接成
+	// 自环、主链跳过区间 → 静默丢节点 + 泄漏；GCC 15 的实现已有
+	// `if (this != __last)` 守卫，这里与之对齐。区间形式之外的 splice 重载
+	// 不会命中该形态（跨容器 pos 与 last 必不同链；单元素形式已由调用方
+	// 对 pos==i/pos==++i 提前返回）。
+	if (__first != __last && this != __last)
 	{
 		_List_node_base* const __first_prev = __first->_M_prev;
 		_List_node_base* const __last_prev = __last->_M_prev;
