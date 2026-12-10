@@ -12,7 +12,7 @@
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
 /* 编译器族判断走 detect.hpp 的归一化宏（业务头不出现原始编译器宏）。 */
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
+#if CXX14_COMPILER_HAS_GNU_SYSTEM_HEADER_PRAGMA
 # pragma GCC system_header
 #endif
 
@@ -106,7 +106,7 @@
 // 覆盖 + 文件末 #undef 会永久删除用户宏；故用 #pragma push_macro/pop_macro 配对
 // 恢复。仅 GNU/Clang 有该 pragma；平台判定走 CXX14_COMPILER_* 归一化宏。本库
 // 纯 C++98 单一标准，恒覆盖 noexcept（C++14 编译器下也按 C++98 语义）。
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
+# if CXX14_COMPILER_HAS_PUSH_MACRO_PRAGMA
 #  pragma push_macro("noexcept")
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
 /* 先 #undef 再 #define：消除用户已定义 noexcept 时的 redefinition 告警。 */
@@ -656,7 +656,7 @@ using detail::concurrency::native_time_t;
       }
     else
       {
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
 	const chrono::steady_clock::time_point __end
 	  = chrono::steady_clock::now() + __sec + __nsec;
 	while (chrono::steady_clock::now() < __end)

@@ -37,7 +37,7 @@
 #include <cxx14/atomic/detail/traits_minimal_include.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 CXX14_SYSTEM_HEADER
 #endif
 
@@ -78,9 +78,9 @@ CXX14_SYSTEM_HEADER
 /* libstdc++ 的 __glibcxx_assert 在非 _GLIBCXX_ASSERTIONS 档是空宏，GCC 原文里被断言的
  * 局部变量会"未使用"（-Wextra 警告）；本头改成只做 sizeof 引用的零开销断言。
  * 用 push_macro/pop_macro 配对，末尾恢复宿主定义，不污染包含方 TU。 */
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_KNOWN
 # pragma push_macro("__glibcxx_assert")
-# define CXX14_ATOMIC_ASSERT_PUSHED 1
+# define CXX14_DETAIL_ATOMIC_ASSERT_PUSHED 1
 #endif
 #ifdef __glibcxx_assert
 # undef __glibcxx_assert
@@ -322,37 +322,37 @@ struct compile_time_lock_free
 template <typename T>
 struct selected_backend
 {
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_ATOMIC) \
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_ATOMIC) \
     && CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE \
     && !defined(CXX14_FORCE_ATOMIC_BACKEND)
 	enum
 	{
 		value = compile_time_lock_free<T>::value
-		            ? CXX14_ATOMIC_BACKEND_ATOMIC
-		            : CXX14_ATOMIC_BACKEND_LOCK
+		            ? CXX14_ATOMIC_BACKEND_ID_ATOMIC
+		            : CXX14_ATOMIC_BACKEND_ID_LOCK
 	};
-#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+#elif CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC
 	/* __sync_* 没有原子的 load/store。32 位平台上 8 字节类型的普通
 	   读写会分两次 32 位访问；用锁池而不是普通读写冒充原子访问。
 	   该降级同时让 is_lock_free() 的 false 与实际后端一致。 */
 	enum
 	{
 		value = (sizeof(T) <= sizeof(void *))
-		            ? CXX14_ATOMIC_BACKEND_SYNC
+		            ? CXX14_ATOMIC_BACKEND_ID_SYNC
 
-		            : CXX14_ATOMIC_BACKEND_LOCK
+		            : CXX14_ATOMIC_BACKEND_ID_LOCK
 	};
-#elif (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC) \
+#elif (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC) \
     && CXX14_ATOMIC_USE_MSVC
 	enum
 	{
 		value = compile_time_lock_free<T>::value
-		            ? CXX14_ATOMIC_BACKEND_MSVC
+		            ? CXX14_ATOMIC_BACKEND_ID_MSVC
 
-		            : CXX14_ATOMIC_BACKEND_LOCK
+		            : CXX14_ATOMIC_BACKEND_ID_LOCK
 	};
 #else
-	enum { value = CXX14_ATOMIC_BACKEND };
+	enum { value = CXX14_ATOMIC_BACKEND_ID };
 #endif
 };
 
@@ -412,12 +412,12 @@ struct atomic_ops<atomic_backend_atomic, T>
 		/* GCC >= 12（14/15 复现、11 不复现）在 -O2/-O3 下对这里内联的 8 字节
 		 * __atomic_load_n 误报 -Wstringop-overflow（宿主 libstdc++ std::atomic 同样出现，
 		 * 非本 wrapper 写法问题）；仅本函数一行抑制，不改热路径，原子语义不变。 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000
+#if CXX14_COMPILER_GNU_AT_LEAST_12000
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wstringop-overflow"
 #endif
 		return CXX14_ATOMIC_RAW_LOAD_N(const_cast<T*>(address), __ATOMIC_SEQ_CST);
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000
+#if CXX14_COMPILER_GNU_AT_LEAST_12000
 # pragma GCC diagnostic pop
 #endif
 	}
@@ -1018,16 +1018,10 @@ CXX14_ATOMIC_RAW_CLEAR(void* __p, int __order)
 
 #if !CXX14_ATOMIC_USE_BUILTINS
 /* 无内建时：GCC 源码里的 __atomic_* 名字解析到 detail 的同名 shim；其余名字用
- * using-directive 引入，下面 3 个名字在宏作用域内路由到 _shim（本头末尾 #undef）。 */
+ * using-directive 引入。CXX14_ATOMIC_RAW_{LOAD_N,STORE_N,COMPARE_EXCHANGE_N}
+ * 的 shim 路由定义在平台层 compiler/atomic_raw.hpp（唯一 raw token 入口），本头
+ * 只消费，并在末尾恢复包含前状态（#undef）。 */
 using namespace detail::atomic_builtin_shim;
-
-# define CXX14_ATOMIC_RAW_LOAD_N(__p, __order) \
-    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_LOAD_N_SHIM((__p), (__order))
-# define CXX14_ATOMIC_RAW_STORE_N(__p, __v, __order) \
-    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_STORE_N_SHIM((__p), (__v), (__order))
-# define CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(__p, __e, __d, __w, __s, __f) \
-    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM( \
-        (__p), (__e), (__d), (__w), (__s), (__f))
 #endif
 
   /* ---- 5b. 指针原子 fetch 操作按后端分派 ----
@@ -1145,20 +1139,20 @@ using namespace detail::atomic_builtin_shim;
 
   namespace detail
   {
-  /* atomic_flag 也按 CXX14_ATOMIC_BACKEND 分派（LOCK 走锁池、SYNC 走 __sync_lock_*、
+  /* atomic_flag 也按 CXX14_ATOMIC_BACKEND_ID 分派（LOCK 走锁池、SYNC 走 __sync_lock_*、
    * MSVC 走 msvc_atomic、ATOMIC 走 __atomic_test_and_set/clear）；真值统一取
    * __GCC_ATOMIC_TEST_AND_SET_TRUEVAL（目标可能不是 1）。 */
   template <typename _FlagDataT>
   inline bool
   atomic_flag_test_and_set_impl(_FlagDataT* __p)
   {
-#if CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK
+#if CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_LOCK
     typedef atomic_ops<atomic_backend_lock, _FlagDataT> _Ops;
     return _Ops::exchange(__p,
                           static_cast<_FlagDataT>(
                               __GCC_ATOMIC_TEST_AND_SET_TRUEVAL))
            != static_cast<_FlagDataT>(0);
-#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+#elif CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC
     /* 用 unsigned char* 访问等待字：__sync 内建对 bool 的 1 字节支持允许，
      * 但按字节访问与“set 值可为 2”的目标语义更贴合。 */
     unsigned char* __q = reinterpret_cast<unsigned char*>(__p);
@@ -1167,7 +1161,7 @@ using namespace detail::atomic_builtin_shim;
         __q, static_cast<unsigned char>(__GCC_ATOMIC_TEST_AND_SET_TRUEVAL));
     CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
     return __old != 0;
-#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC
+#elif CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC
     return msvc_atomic::flag_test_and_set(__p);
 #else
     return CXX14_ATOMIC_RAW_TEST_AND_SET(__p, __ATOMIC_SEQ_CST);
@@ -1178,15 +1172,15 @@ using namespace detail::atomic_builtin_shim;
   inline void
   atomic_flag_clear_impl(_FlagDataT* __p)
   {
-#if CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK
+#if CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_LOCK
     typedef atomic_ops<atomic_backend_lock, _FlagDataT> _Ops;
     _Ops::store(__p, static_cast<_FlagDataT>(0));
-#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC
+#elif CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC
     unsigned char* __q = reinterpret_cast<unsigned char*>(__p);
     CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
     CXX14_ATOMIC_RAW_SYNC_LOCK_RELEASE(__q);
     CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
-#elif CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC
+#elif CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC
     msvc_atomic::flag_clear(__p);
 #else
     CXX14_ATOMIC_RAW_CLEAR(__p, __ATOMIC_SEQ_CST);
@@ -2114,7 +2108,8 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
 #undef CXX14_ALWAYS_INLINE
-/* 见文件中部：无 __atomic_* 内建时按名路由到 detail shim 的 4 个宏。 */
+/* 无 __atomic_* 内建时按名路由到 detail shim 的 3 个 raw 宏（定义在平台层
+ * compiler/atomic_raw.hpp）；保持「本头包含窗口内才可见」的纪律。 */
 #if !CXX14_ATOMIC_USE_BUILTINS
 # undef CXX14_ATOMIC_RAW_LOAD_N
 # undef CXX14_ATOMIC_RAW_STORE_N
@@ -2158,10 +2153,10 @@ using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
 } // namespace cxx14
 
 /* 恢复包含本头之前的宿主 __glibcxx_assert 定义（见上方 push_macro），避免泄漏到包含方 TU。 */
-#ifdef CXX14_ATOMIC_ASSERT_PUSHED
+#ifdef CXX14_DETAIL_ATOMIC_ASSERT_PUSHED
 # undef __glibcxx_assert
 # pragma pop_macro("__glibcxx_assert")
-# undef CXX14_ATOMIC_ASSERT_PUSHED
+# undef CXX14_DETAIL_ATOMIC_ASSERT_PUSHED
 #endif
 
 /* 恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */

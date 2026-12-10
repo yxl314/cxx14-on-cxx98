@@ -36,6 +36,61 @@
 # define CXX14_COMPILER_VERSION 0
 #endif
 
+/* ---------------------------------------------------------------------------
+ * 版本阈值能力宏（唯一 owner；公共头禁止直写版本比较）
+ *
+ * 命名：CXX14_COMPILER_<FAMILY>_(BEFORE_<VERSION>|AT_LEAST_<VERSION>)；
+ * <FAMILY> 只可能匹配到对应编译器族（在别的族上恒 0），<VERSION> 是
+ * CXX14_COMPILER_VERSION 口径的千位阈值。公共头按这些能力宏选择「已知编译器
+ * 缺陷/语法差异」的定点适配，不再出现 CXX14_COMPILER_VERSION / 编译器族判断。
+ * 新增阈值一律在此登记并注释触发原因。
+ * ------------------------------------------------------------------------- */
+
+/* GCC < 4.5：container/priority_queue.hpp 的 system_header 定点屏蔽（见该头注释）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4005
+# define CXX14_COMPILER_GNU_BEFORE_4005 1
+#else
+# define CXX14_COMPILER_GNU_BEFORE_4005 0
+#endif
+
+/* GCC < 4.6：多模块 -Wstrict-aliasing 误报需要定点 system_header（GCC 4.6+ 修复）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+# define CXX14_COMPILER_GNU_BEFORE_4006 1
+#else
+# define CXX14_COMPILER_GNU_BEFORE_4006 0
+#endif
+
+/* GCC < 4.7：C++98 扩展类型的 -Wlong-long/-pedantic 抑制档（compiler/types.hpp、
+ * platform/support/pre47_compat.hpp 的定点适配）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4007
+# define CXX14_COMPILER_GNU_BEFORE_4007 1
+#else
+# define CXX14_COMPILER_GNU_BEFORE_4007 0
+#endif
+
+/* GCC >= 4.6：支持 #pragma GCC diagnostic push/pop（compiler/diagnostics.hpp、
+ * compiler/types.hpp 的诊断窗口档）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 4006
+# define CXX14_COMPILER_GNU_AT_LEAST_4006 1
+#else
+# define CXX14_COMPILER_GNU_AT_LEAST_4006 0
+#endif
+
+/* GCC < 5.0：成员指针精确探针不可用（g++ 4.4.7 硬错/老 GCC 语义偏差），
+ * functional 的调用探针退化为门控-only 保守档。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+# define CXX14_COMPILER_GNU_BEFORE_5000 1
+#else
+# define CXX14_COMPILER_GNU_BEFORE_5000 0
+#endif
+
+/* GCC >= 12.0：__atomic_* 的 -Wmaybe-uninitialized 行为差异（atomic 后端定点适配）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 12000
+# define CXX14_COMPILER_GNU_AT_LEAST_12000 1
+#else
+# define CXX14_COMPILER_GNU_AT_LEAST_12000 0
+#endif
+
 /* 宿主语言标准版本宏按「纯 C++98 单标准」政策不提供：C++11/14 编译器只作为
  * 「C++98 编译器」使用；库头/门禁禁止基于 __cplusplus / _MSVC_LANG 的预处理分支，
  * 编译器差异只保留平台层宏。 */

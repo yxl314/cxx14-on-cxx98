@@ -81,34 +81,18 @@ namespace concurrency
 // 0. 后端能力宏（与 os/posix/gthread.hpp 同名同值；公共头按这些宏条件化 timed
 //    类/读写锁的可用性）
 #define CXX14_GTHREADS 1
-#define CXX14_GTHREADS_CXX0X 1
 
-/* POSIX like conditional variables are supported.  Please look at comments
-   in gthr.h for details. */
-#define CXX14_GTHREAD_HAS_COND	1
-
-// 普通 mutex 用 SRWLOCK（零值即未持有），故同时提供静态初始化器与动态初始化
-// 函数；recursive_mutex 用 CRITICAL_SECTION（必须运行期初始化，只有函数）。
-// CXX14_GTHREAD_*_INIT_FUNCTION 被 mutex.hpp 当**函数名**在
-// cxx14::__mutex_detail 命名空间里展开，故宏必须带全限定名。
-#define CXX14_GTHREAD_MUTEX_INIT SRWLOCK_INIT
-#define CXX14_GTHREAD_MUTEX_INIT_FUNCTION \
-  ::cxx14::detail::concurrency::__gthread_mutex_init_function
+// recursive_mutex 用 CRITICAL_SECTION（必须运行期初始化，只有函数）。
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION \
   ::cxx14::detail::concurrency::__gthread_recursive_mutex_init_function
-
-// 条件变量是零值可用的无状态原语：静态初始化器可直用。
-#define CXX14_GTHREAD_COND_INIT CONDITION_VARIABLE_INIT
 
 // 三态状态机的静态初始化：{ 0 } = 未执行。
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
 // __gthread_time_t = struct timespec（绝对 CLOCK_REALTIME 语义）。
 typedef struct timespec __gthread_time_t;
-#define CXX14_GTHREAD_TIME_INIT {0,0}
 
 // 读写锁：本后端完整提供（见文件末尾实现），timed 版本按绝对 deadline 轮询。
-#define CXX14_GTHREAD_HAS_RWLOCK 1
 #define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1
 
 // 1. 时间换算（gthread 侧薄封装，实现见 os/win32/clock.hpp）
@@ -144,7 +128,7 @@ __gthread_remaining_ms (ULONGLONG __now_100ns,
 // 两个类型用不同原生对象，分别对齐 pthread 的两种 mutex 语义：
 //   * 普通 mutex = SRWLOCK（独占、**非递归**）：与 pthread 默认 mutex 一致
 //     （同线程二次 lock 死锁、trylock 返回 EBUSY）。SRWLOCK 零值即"未持有"，
-//     因此支持零值静态初始化（CXX14_GTHREAD_MUTEX_INIT = SRWLOCK_INIT）。
+//     因此支持零值静态初始化（SRWLOCK_INIT）。
 //   * recursive_mutex = CRITICAL_SECTION（可重入计数），等价 pthread 的
 //     PTHREAD_MUTEX_RECURSIVE；没有静态初始化器 → 走 INIT_FUNCTION。
 typedef SRWLOCK __gthread_mutex_t;

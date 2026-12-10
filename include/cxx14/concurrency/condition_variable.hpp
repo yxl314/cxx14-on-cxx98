@@ -87,7 +87,7 @@ class condition_variable
 {
   // P1：wait_for 的相对超时基准——优先单调时钟（steady 语义）；无单调时钟后端
   // （SINGLE 诚实降级）退 system_clock 墙钟（B 边界，与 thread.hpp 同口径）。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
   typedef chrono::steady_clock		__wait_for_clock_t;
 #else
   typedef chrono::system_clock		__wait_for_clock_t;
@@ -188,7 +188,7 @@ private:
 inline
 condition_variable::condition_variable() throw()
 {
-  // GCC: 在 CXX14_GTHREAD_COND_INIT 平台 _M_cond 用静态初始化（类内初始化器为
+  // GCC: 在 pthread/Win32 原生后端 _M_cond 用静态初始化（类内初始化器为
   // C++11 语法），C++98 改为构造期初始化，语义等价（见 __cv_detail 注释）。
   __cv_detail::__cond_init(&_M_cond);
 }
@@ -333,7 +333,7 @@ class condition_variable_any
 {
   // P1：与 condition_variable 同一口径（wait_for 用 steady 语义；无单调时钟后端
   // 诚实降级 system_clock 墙钟，B 边界）。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
   typedef chrono::steady_clock		__wait_for_clock_t;
 #else
   typedef chrono::system_clock		__wait_for_clock_t;

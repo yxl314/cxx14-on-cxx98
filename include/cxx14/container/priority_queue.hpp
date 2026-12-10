@@ -39,7 +39,7 @@
 // GCC 4.4.7 在 -O2 下对 priority_queue 的 emplace/堆模板内联会产生
 // -Wuninitialized 误报（GCC 4.5+ / clang 均无）。仅老编译器上把本头标记为
 // system header 屏蔽该误报；其它编译器/其它警告类别不受影响。
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4005
+#if CXX14_COMPILER_GNU_BEFORE_4005
 # pragma GCC system_header
 #endif
 

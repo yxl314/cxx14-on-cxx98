@@ -37,7 +37,7 @@
  * 实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭该单类
  * 告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。introsort 的 __partial_sort/
  * 递归调用在 gcc4.4 -O2 下有 -Wuninitialized 假阳性。 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC diagnostic ignored "-Wuninitialized"
 #endif
 namespace cxx14

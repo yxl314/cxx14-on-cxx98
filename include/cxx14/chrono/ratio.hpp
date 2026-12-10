@@ -79,7 +79,7 @@ using detail::uint64_t;
  * 覆盖（纯 C++98 单一标准，即便 C++14 编译器也按 C++98 语义），并用
  * push_macro/pop_macro 成对保存/恢复（同 ext_shim.hpp 手法），保证 #include
  * 前后用户宏状态不变。 */
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+# if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")
 # endif
 # undef constexpr
@@ -714,7 +714,7 @@ struct __ratio_assert_in_range<true>
 } // namespace cxx14
 
 /* 恢复用户宏（与上方的 push_macro 成对；未定义则保持未定义）。 */
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+# if CXX14_COMPILER_KNOWN
 #  pragma pop_macro("constexpr")
 # else
 #  undef constexpr

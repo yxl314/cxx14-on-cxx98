@@ -23,7 +23,7 @@
 // clang 不受影响、仍按普通头参与全部告警检查）。
 #include <cxx14/detail/platform/platform.hpp>
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 CXX14_SYSTEM_HEADER
 #endif
 
@@ -228,18 +228,9 @@ struct _Lvalue_call_form<_F, true>
 // 编译器门控：成员指针精确探针（`(对象 .* 成员指针)(实参...)` 放进 sizeof
 // 未求值上下文）不可移植：g++ 4.4.7 报 invalid use of non-static member
 // function 硬错，MSVC 19.51 把正例判 false（C2665）；GCC>=5 / clang 精确。
-// 故 MSVC（含 clang-cl）与真老 GCC（__GNUC__ < 5.0 且非 clang）用门控-only
-// 保守探针（只判对象类别 + 元数，is_constructible 为宽松近似，B 类编译期边界），
-// 其余编译器用精确表达式探针。
-#ifndef CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
-#if CXX14_COMPILER_MSVC
-#define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
-#elif CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
-#define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
-#else
-#define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 0
-#endif
-#endif
+// 档位判定由平台层一次推导（CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE，
+// 见 detail/platform/compiler/traits.hpp）：不可用时用门控-only 保守探针
+// （只判对象类别 + 元数，is_constructible 为宽松近似，B 类编译期边界）。
 
 // —— 成员指针 INVOKE 探针 ——
 //
@@ -354,7 +345,7 @@ struct _Lvalue_arity_ok<_MemPtr, _M, true>
 {
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 
 // 成员指针实参的“对象表达式”探测类型：按值形参用非 const 左值近似 C++14 的右值
 // declval<Arg>()（非 const 成员函数可作用于右值；const 引用形参原样保留）。
@@ -497,7 +488,7 @@ struct _Lvalue_obj_cat
   };
 };
 
-#endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 
 template <int _Form, typename _F, typename _R>
 struct _Lvalue_call_probe_0;
@@ -513,7 +504,7 @@ struct _Lvalue_call_probe_0<0, _F, _R>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<1, _F, _R>
 {
@@ -539,7 +530,7 @@ struct _Lvalue_call_probe_0<2, _F, _R>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<3, _F, _R>
 {
@@ -572,7 +563,7 @@ struct _Lvalue_conv_probe_0<false, 0, _F, _R>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 1, _F, _R>
 {
@@ -599,7 +590,7 @@ struct _Lvalue_conv_probe_0<false, 2, _F, _R>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 3, _F, _R>
 {
@@ -626,7 +617,7 @@ struct __is_lvalue_callable_0
 {
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_call_invoke_1
 {
@@ -1222,7 +1213,7 @@ struct _Lvalue_call_probe_1<0, _F, _R, _A1>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<1, _F, _R, _A1>
     : public _Lvalue_call_invoke_1<
@@ -1250,7 +1241,7 @@ struct _Lvalue_call_probe_1<2, _F, _R, _A1>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<3, _F, _R, _A1>
     : public _Lvalue_call_invoke_1<
@@ -1285,7 +1276,7 @@ struct _Lvalue_conv_probe_1<false, 0, _F, _R, _A1>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 1, _F, _R, _A1>
     : public _Lvalue_conv_invoke_1<
@@ -1314,7 +1305,7 @@ struct _Lvalue_conv_probe_1<false, 2, _F, _R, _A1>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 3, _F, _R, _A1>
     : public _Lvalue_conv_invoke_1<
@@ -1357,7 +1348,7 @@ struct _Lvalue_call_probe_2<0, _F, _R, _A1, _A2>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<1, _F, _R, _A1, _A2>
     : public _Lvalue_call_invoke_2<
@@ -1385,7 +1376,7 @@ struct _Lvalue_call_probe_2<2, _F, _R, _A1, _A2>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<3, _F, _R, _A1, _A2>
     : public _Lvalue_call_invoke_2<
@@ -1420,7 +1411,7 @@ struct _Lvalue_conv_probe_2<false, 0, _F, _R, _A1, _A2>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 1, _F, _R, _A1, _A2>
     : public _Lvalue_conv_invoke_2<
@@ -1449,7 +1440,7 @@ struct _Lvalue_conv_probe_2<false, 2, _F, _R, _A1, _A2>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 3, _F, _R, _A1, _A2>
     : public _Lvalue_conv_invoke_2<
@@ -1492,7 +1483,7 @@ struct _Lvalue_call_probe_3<0, _F, _R, _A1, _A2, _A3>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<1, _F, _R, _A1, _A2, _A3>
     : public _Lvalue_call_invoke_3<
@@ -1520,7 +1511,7 @@ struct _Lvalue_call_probe_3<2, _F, _R, _A1, _A2, _A3>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<3, _F, _R, _A1, _A2, _A3>
     : public _Lvalue_call_invoke_3<
@@ -1555,7 +1546,7 @@ struct _Lvalue_conv_probe_3<false, 0, _F, _R, _A1, _A2, _A3>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 1, _F, _R, _A1, _A2, _A3>
     : public _Lvalue_conv_invoke_3<
@@ -1584,7 +1575,7 @@ struct _Lvalue_conv_probe_3<false, 2, _F, _R, _A1, _A2, _A3>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 3, _F, _R, _A1, _A2, _A3>
     : public _Lvalue_conv_invoke_3<
@@ -1627,7 +1618,7 @@ struct _Lvalue_call_probe_4<0, _F, _R, _A1, _A2, _A3, _A4>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_probe_4<1, _F, _R, _A1, _A2, _A3, _A4>
     : public _Lvalue_call_invoke_4<
@@ -1655,7 +1646,7 @@ struct _Lvalue_call_probe_4<2, _F, _R, _A1, _A2, _A3, _A4>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_probe_4<3, _F, _R, _A1, _A2, _A3, _A4>
     : public _Lvalue_call_invoke_4<
@@ -1690,7 +1681,7 @@ struct _Lvalue_conv_probe_4<false, 0, _F, _R, _A1, _A2, _A3, _A4>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 1, _F, _R, _A1, _A2, _A3, _A4>
     : public _Lvalue_conv_invoke_4<
@@ -1719,7 +1710,7 @@ struct _Lvalue_conv_probe_4<false, 2, _F, _R, _A1, _A2, _A3, _A4>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 3, _F, _R, _A1, _A2, _A3, _A4>
     : public _Lvalue_conv_invoke_4<
@@ -1762,7 +1753,7 @@ struct _Lvalue_call_probe_5<0, _F, _R, _A1, _A2, _A3, _A4, _A5>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_probe_5<1, _F, _R, _A1, _A2, _A3, _A4, _A5>
     : public _Lvalue_call_invoke_5<
@@ -1790,7 +1781,7 @@ struct _Lvalue_call_probe_5<2, _F, _R, _A1, _A2, _A3, _A4, _A5>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_probe_5<3, _F, _R, _A1, _A2, _A3, _A4, _A5>
     : public _Lvalue_call_invoke_5<
@@ -1825,7 +1816,7 @@ struct _Lvalue_conv_probe_5<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5>
     : public _Lvalue_conv_invoke_5<
@@ -1854,7 +1845,7 @@ struct _Lvalue_conv_probe_5<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5>
     : public _Lvalue_conv_invoke_5<
@@ -1897,7 +1888,7 @@ struct _Lvalue_call_probe_6<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_probe_6<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
     : public _Lvalue_call_invoke_6<
@@ -1925,7 +1916,7 @@ struct _Lvalue_call_probe_6<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_probe_6<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
     : public _Lvalue_call_invoke_6<
@@ -1960,7 +1951,7 @@ struct _Lvalue_conv_probe_6<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
     : public _Lvalue_conv_invoke_6<
@@ -1989,7 +1980,7 @@ struct _Lvalue_conv_probe_6<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
     : public _Lvalue_conv_invoke_6<
@@ -2032,7 +2023,7 @@ struct _Lvalue_call_probe_7<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_probe_7<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
     : public _Lvalue_call_invoke_7<
@@ -2060,7 +2051,7 @@ struct _Lvalue_call_probe_7<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_probe_7<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
     : public _Lvalue_call_invoke_7<
@@ -2095,7 +2086,7 @@ struct _Lvalue_conv_probe_7<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
     : public _Lvalue_conv_invoke_7<
@@ -2124,7 +2115,7 @@ struct _Lvalue_conv_probe_7<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
     : public _Lvalue_conv_invoke_7<
@@ -2167,7 +2158,7 @@ struct _Lvalue_call_probe_8<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_probe_8<1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
     : public _Lvalue_call_invoke_8<
@@ -2195,7 +2186,7 @@ struct _Lvalue_call_probe_8<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_probe_8<3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
     : public _Lvalue_call_invoke_8<
@@ -2230,7 +2221,7 @@ struct _Lvalue_conv_probe_8<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
     : public _Lvalue_conv_invoke_8<
@@ -2259,7 +2250,7 @@ struct _Lvalue_conv_probe_8<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
 };
 
-#if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
     : public _Lvalue_conv_invoke_8<

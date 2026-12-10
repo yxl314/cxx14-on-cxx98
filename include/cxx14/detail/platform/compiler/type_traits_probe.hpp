@@ -5,7 +5,6 @@
 //
 // type_traits 的「编译器内建 trait 能力探测」收口在 compiler 轴后端，输出归一化
 // 宏 CXX14_TT_*；业务头只消费 CXX14_TT_*，不出现 __GNUC__/__clang__ 等原始宏。
-// 兼容：旧名 CXX14_HAS_TT_* 在本头末尾按同名可见性补齐为 1。
 //
 // 探测分档：Clang 3+ / GCC 10+ 有 __has_builtin 逐项精确探测；GCC 5–9 假定
 // 「现代集」；GCC 4.4–4.9 只有经典集；MSVC 19.x 经典集与现代集齐备；其余
@@ -46,7 +45,6 @@
 /* MSVC 没有 __is_convertible 关键字（会 C2059），但提供内部内建
    __is_convertible_to(From, To)（<type_traits> 自用），语义与
    std::is_convertible 一致（含访问检查）。 */
-# define CXX14_TT_CONVERTIBLE 1
 # define CXX14_TT_IS_CONVERTIBLE(From, To) __is_convertible_to(From, To)
 #endif
 #if defined(__has_builtin)
@@ -75,7 +73,6 @@
 #if __has_builtin(__is_convertible)
 /* GCC 13+/Clang：__is_convertible 内建（访问检查参与判定，语义与
    std::is_convertible 一致）。GCC 5.4–12 没有该关键字，继续走探针近似。 */
-#define CXX14_TT_CONVERTIBLE 1
 #define CXX14_TT_IS_CONVERTIBLE(From, To) __is_convertible(From, To)
 #endif
 #if __has_builtin(__is_assignable)
@@ -165,7 +162,7 @@
  *   访问性错误（私有**转换**构造）在 GCC 4.4.7 / 老 Clang 上仍可能硬错误，
  *   与既有引用探针同类风险，按 B 类近似登记。
  *
- * CXX14_TT_CONVERTIBLE / CXX14_TT_IS_CONVERTIBLE(From, To)：是否有“访问检查
+ * CXX14_TT_IS_CONVERTIBLE(From, To)：是否有“访问检查
  *   参与”的 is_convertible 内建（GCC 13+/Clang 的 __is_convertible；MSVC 的
  *   __is_convertible_to）。有则 is_convertible 直接用内建；没有（GCC 4.4–12）
  *   继续用按值/引用探针近似。
@@ -183,52 +180,5 @@
 #if CXX14_COMPILER_MSVC
 # define CXX14_TT_FUNCTION_SIZE_PROBE 1
 #endif
-
-/* 兼容旧名（测试/历史调用方按 defined(CXX14_HAS_TT_*) 分档）。 */
-# if defined(CXX14_TT_CLASSIC)
-#  define CXX14_HAS_TT_CLASSIC 1
-# endif
-# if defined(CXX14_TT_TRIVIAL)
-#  define CXX14_HAS_TT_TRIVIAL 1
-# endif
-# if defined(CXX14_TT_STANDARD_LAYOUT)
-#  define CXX14_HAS_TT_STANDARD_LAYOUT 1
-# endif
-# if defined(CXX14_TT_TRIVIALLY_COPYABLE)
-#  define CXX14_HAS_TT_TRIVIALLY_COPYABLE 1
-# endif
-# if defined(CXX14_TT_CONVERTIBLE)
-#  define CXX14_HAS_TT_CONVERTIBLE 1
-# endif
-# if defined(CXX14_TT_CONSTRUCTIBLE)
-#  define CXX14_HAS_TT_CONSTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
-#  define CXX14_HAS_TT_TRIVIALLY_CONSTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_ASSIGNABLE)
-#  define CXX14_HAS_TT_ASSIGNABLE 1
-# endif
-# if defined(CXX14_TT_TRIVIALLY_ASSIGNABLE)
-#  define CXX14_HAS_TT_TRIVIALLY_ASSIGNABLE 1
-# endif
-# if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
-#  define CXX14_HAS_TT_NOTHROW_CONSTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_NOTHROW_ASSIGNABLE)
-#  define CXX14_HAS_TT_NOTHROW_ASSIGNABLE 1
-# endif
-# if defined(CXX14_TT_DESTRUCTIBLE)
-#  define CXX14_HAS_TT_DESTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
-#  define CXX14_HAS_TT_NOTHROW_DESTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_TRIVIALLY_DESTRUCTIBLE)
-#  define CXX14_HAS_TT_TRIVIALLY_DESTRUCTIBLE 1
-# endif
-# if defined(CXX14_TT_UNDERLYING_TYPE)
-#  define CXX14_HAS_TT_UNDERLYING_TYPE 1
-# endif
 
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP

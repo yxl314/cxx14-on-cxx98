@@ -7,7 +7,8 @@
 //   WIN32 → os/win32/{clock,wait_address}.hpp
 //   PTHREAD → os/posix/...；其它（SINGLE）→ os/single/...
 // 并暴露平台层约定的两个类型：backend_clock（INTERFACE.md §3）、
-// backend_wait_address（INTERFACE.md §2）。
+// backend_wait_address（INTERFACE.md §2）。同时把时钟源维度收敛为单值选择
+// CXX14_CLOCK_SOURCE_ID（唯一 owner=本头）并派生 CXX14_CHRONO_HAS_MONOTONIC_CLOCK。
 // 类型选择只在 select/backend.hpp::platform_backend<id> 一处，本文件只做薄 glue：
 // 不引入新抽象层/运行时开销，只产生 typedef，不改公开类型名/布局。CXX14_PLATFORM_ID
 // 与 CXX14_GTHREAD_* 由 detect.hpp 同一规则导出，不会不一致。
@@ -29,24 +30,41 @@
 # include <cxx14/detail/platform/os/single/wait_address.hpp>
 #endif
 
-/* chrono steady_clock 可用性归一化名：由当前 OS 后端的 clock 能力决定。
- *   Win32  : QPC → 有单调时钟；
- *   POSIX  : clock_gettime(CLOCK_MONOTONIC)（syscall/libc 任一）→ 有；
- *   SINGLE : 诚实降级 → 没有（不拿墙钟冒充）。
+/* 时钟源维度：单值选择 CXX14_CLOCK_SOURCE_ID（唯一 owner = 本头），
+ * 由当前 OS 后端 clock 的探测结果映射；CXX14_CHRONO_HAS_MONOTONIC_CLOCK 只由
+ * 该 ID 派生一次（不再按 GTHREAD/HAS_SYSCALL/HAS_CLOCK_GETTIME 各推一遍）。
+ *   Win32  : QPC → win32_qpc；
+ *   POSIX  : posix/clock.hpp 的 CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID（syscall 优先，
+ *            其次 libc，最后 gettimeofday；测试钩子 FORCE_GETTIMEOFDAY 生效）；
+ *   SINGLE : none（诚实降级，不拿墙钟冒充单调时钟）。
  * 业务头 <chrono> 只消费 CXX14_CHRONO_HAS_MONOTONIC_CLOCK。 */
+#define CXX14_CLOCK_SOURCE_GETTIMEOFDAY         0
+#define CXX14_CLOCK_SOURCE_SYSCALL_CLOCK_GETTIME 1
+#define CXX14_CLOCK_SOURCE_LIBC_CLOCK_GETTIME   2
+#define CXX14_CLOCK_SOURCE_WIN32_QPC            3
+#define CXX14_CLOCK_SOURCE_NONE                 4
+
 #if defined(CXX14_GTHREAD_WIN32)
-# define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
+# define CXX14_CLOCK_SOURCE_ID CXX14_CLOCK_SOURCE_WIN32_QPC
 #elif defined(CXX14_GTHREAD_PTHREAD)
-/* 文档化测试钩子 -DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY：强制
- * posix/clock.hpp 走 gettimeofday 路径（无单调源）。此时 steady_clock 可用性
- * 必须与后端真实能力一致地归零。 */
-# if defined(CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY)
-#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
-# elif CXX14_PLATFORM_HAS_SYSCALL || CXX14_PLATFORM_HAS_CLOCK_GETTIME
-#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
+# if CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID == CXX14_DETAIL_POSIX_CLOCK_SYSCALL
+#  define CXX14_CLOCK_SOURCE_ID CXX14_CLOCK_SOURCE_SYSCALL_CLOCK_GETTIME
+# elif CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID == CXX14_DETAIL_POSIX_CLOCK_LIBC
+#  define CXX14_CLOCK_SOURCE_ID CXX14_CLOCK_SOURCE_LIBC_CLOCK_GETTIME
 # else
-#  define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
+#  define CXX14_CLOCK_SOURCE_ID CXX14_CLOCK_SOURCE_GETTIMEOFDAY
 # endif
+#else
+# define CXX14_CLOCK_SOURCE_ID CXX14_CLOCK_SOURCE_NONE
+#endif
+
+/* 有单调时钟源 ⇔ 选中的 clock source 提供单调计数（syscall/libc clock_gettime
+ * 或 Win32 QPC）；gettimeofday/none 一律 0。steady_clock 由 chrono 头在该能力
+ * 上再派生一次（文档化公开能力宏 CXX14_CHRONO_HAS_STEADY_CLOCK）。 */
+#if CXX14_CLOCK_SOURCE_ID == CXX14_CLOCK_SOURCE_SYSCALL_CLOCK_GETTIME \
+    || CXX14_CLOCK_SOURCE_ID == CXX14_CLOCK_SOURCE_LIBC_CLOCK_GETTIME \
+    || CXX14_CLOCK_SOURCE_ID == CXX14_CLOCK_SOURCE_WIN32_QPC
+# define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 1
 #else
 # define CXX14_CHRONO_HAS_MONOTONIC_CLOCK 0
 #endif

@@ -4167,7 +4167,7 @@ struct aligned_union<Len, detail::none, detail::none, detail::none,
  *   - tag 是标识符片段，与 __LINE__ 拼接以避免同一作用域重名；
  *   - cond 含逗号（模板实参）时用括号包一层，例如
  *     CXX14_STATIC_ASSERT((is_same<int, int>::value), tag)。 */
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_KNOWN
 #define CXX14_DETAIL_UNUSED CXX14_ATTRIBUTE_UNUSED
 #else
 #define CXX14_DETAIL_UNUSED
@@ -4205,7 +4205,7 @@ struct static_assertion<true>
 // CXX14_DETAIL_PP_CAT 由 detail/variadic_pp.hpp 提供（P22/D12），在本头不再定义。
 // 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。
 #undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
-/* 本头已不再需要 CXX14_DETAIL_LONG_LONG_PUSH/POP（long long 拼写全部下沉到
+/* 本头已不再需要平台层 long long 诊断窗口别名（long long 拼写全部下沉到
  * platform::compiler 别名，BUG-TT-012）；平台层的宏仍保留给其它业务头。 */
 
 #endif // CXX14_TYPE_TRAITS_HPP

@@ -33,24 +33,29 @@
 # include <unistd.h>
 #endif
 
-/* 时钟源选择（后端内部实现细节；对外只暴露 clock::has_monotonic 与三个函数）：
- *   1 = Linux syscall(__NR_clock_gettime) 形式（避免 el6 的 librt 链接依赖）；
- *   2 = libc clock_gettime；
- *   0 = 只有 gettimeofday（无单调时钟源）。
- * 测试钩子：-DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 强制 0 路径，用于在
- * 现代 Linux 上真实验证 gettimeofday 兼容分支（生产构建不要定义）。
+/* POSIX 时钟源单值选择（唯一 owner：本头）。os/backend.hpp 把该 ID 映射为
+ * 平台层的 CXX14_CLOCK_SOURCE_ID，并据此一次性派生
+ * CXX14_CHRONO_HAS_MONOTONIC_CLOCK —— 不在两处重复推导。
+ *   syscall(1) = Linux syscall(__NR_clock_gettime)（避免 el6 librt 链接依赖）；
+ *   libc(2)    = libc clock_gettime；
+ *   gettimeofday(0) = 无单调时钟源。
+ * 测试钩子：-DCXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 强制 gettimeofday 档；
  * 故障注入钩子：-DCXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL 让
- * posix_clock_monotonic() 恒失败（has_monotonic 仍为 1），用于验证
+ * posix_clock_monotonic() 恒失败（档位仍为 syscall/libc），用于验证
  * now_monotonic_ns() 的 fail-fast 语义（steady_clock 不会静默返回 0）。
  * 仅测试用，生产构建不要定义。 */
+#define CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY 0
+#define CXX14_DETAIL_POSIX_CLOCK_SYSCALL      1
+#define CXX14_DETAIL_POSIX_CLOCK_LIBC         2
+
 #if defined(CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY)
-# define CXX14_DETAIL_POSIX_CLOCK_MODE 0
+# define CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY
 #elif CXX14_PLATFORM_HAS_SYSCALL && defined(__NR_clock_gettime)
-# define CXX14_DETAIL_POSIX_CLOCK_MODE 1
+# define CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID CXX14_DETAIL_POSIX_CLOCK_SYSCALL
 #elif CXX14_PLATFORM_HAS_CLOCK_GETTIME
-# define CXX14_DETAIL_POSIX_CLOCK_MODE 2
+# define CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID CXX14_DETAIL_POSIX_CLOCK_LIBC
 #else
-# define CXX14_DETAIL_POSIX_CLOCK_MODE 0
+# define CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY
 #endif
 
 namespace cxx14
@@ -73,7 +78,7 @@ struct clock
 {
 	/* 是否有真正的单调时钟源（CLOCK_MONOTONIC 可经 syscall 或 libc 取得）。
 	 * 0 时 now_monotonic_ns() 不存在（诚实降级，不拿墙钟冒充单调时钟）。 */
-#if CXX14_DETAIL_POSIX_CLOCK_MODE != 0
+#if CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID != CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY
 	enum
 	{
 		has_monotonic = 1
@@ -97,7 +102,7 @@ struct clock
 		       + clock_rep(__tv.tv_usec) * clock_rep(1000);
 	}
 
-#if CXX14_DETAIL_POSIX_CLOCK_MODE != 0
+#if CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID != CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY
 	/// 绝对 CLOCK_MONOTONIC 纳秒；仅在 has_monotonic==1 时可用。
 	static clock_rep now_monotonic_ns()
 	{
@@ -108,7 +113,7 @@ struct clock
 		 * 环境异常（seccomp 拒绝、ENOSYS、EINVAL 等），返回 0 会让 steady_clock
 		 * 倒退到 epoch，违反 is_steady==true 的承诺，故选择 fail-fast：把「单调
 		 * 时钟不可用」暴露成显式进程终止，而不是静默的错误时间。墙钟回退由
-		 * CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 分支在编译期处理（不拿
+		 * CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 档在编译期处理（不拿
 		 * 墙钟冒充单调时钟）。契约：docs/test-contract/chrono.md #36。
 		 * 故障注入：CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL。 */
 		std::abort();
@@ -135,9 +140,9 @@ private:
 	/// 绝对 CLOCK_REALTIME 到 timespec；成功返回 true。
 	static bool posix_clock_realtime(struct timespec* __ts)
 	{
-#if CXX14_DETAIL_POSIX_CLOCK_MODE == 1
+#if CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID == CXX14_DETAIL_POSIX_CLOCK_SYSCALL
 		return ::syscall(__NR_clock_gettime, CLOCK_REALTIME, __ts) == 0;
-#elif CXX14_DETAIL_POSIX_CLOCK_MODE == 2
+#elif CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID == CXX14_DETAIL_POSIX_CLOCK_LIBC
 		return ::clock_gettime(CLOCK_REALTIME, __ts) == 0;
 #else
 		(void)__ts;
@@ -145,7 +150,7 @@ private:
 #endif
 	}
 
-#if CXX14_DETAIL_POSIX_CLOCK_MODE != 0
+#if CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID != CXX14_DETAIL_POSIX_CLOCK_GETTIMEOFDAY
 	/// 绝对 CLOCK_MONOTONIC 到 timespec；成功返回 true。
 	static bool posix_clock_monotonic(struct timespec* __ts)
 	{
@@ -153,7 +158,7 @@ private:
 		/* 故障注入：模拟内核拒绝 CLOCK_MONOTONIC（seccomp/ENOSYS 等）。 */
 		(void)__ts;
 		return false;
-#elif CXX14_DETAIL_POSIX_CLOCK_MODE == 1
+#elif CXX14_DETAIL_POSIX_CLOCK_SOURCE_ID == CXX14_DETAIL_POSIX_CLOCK_SYSCALL
 		return ::syscall(__NR_clock_gettime, CLOCK_MONOTONIC, __ts) == 0;
 #else
 		return ::clock_gettime(CLOCK_MONOTONIC, __ts) == 0;
@@ -166,7 +171,5 @@ private:
 } // namespace platform
 } // namespace detail
 } // namespace cxx14
-
-#undef CXX14_DETAIL_POSIX_CLOCK_MODE
 
 #endif // CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP

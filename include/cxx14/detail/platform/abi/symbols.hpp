@@ -5,16 +5,16 @@
 //
 // 把「宿主 C++11 ABI 入口」声明差异收拢到 abi/ 后端，并补齐 Mach-O（Apple）
 // 符号前缀。归一化项：
-//   1) CXX14_ABI_SYMBOL_PREFIX / CXX14_ABI_ASM_SYMBOL(s)
+//   1) CXX14_ABI_SYMBOL_PREFIX / CXX14_DETAIL_ABI_ASM_SYMBOL(s)
 //      __asm__ 标签给的是**精确汇编名**：Itanium mangling 以 "_Z..." 开头，而
 //      PE（MinGW 32 位 cdecl 外部符号）与 Mach-O 的汇编符号还须再加一个前导
 //      下划线；缺失时链接器找不到 libstdc++ 的 C1/D1/current_exception 等。
 //      64 位 PE 与 ELF（Linux/BSD）无此前缀。
-//   2) CXX14_ABI_THIS_CALL
+//   2) CXX14_DETAIL_ABI_THIS_CALL
 //      MinGW 32 位下宿主 libstdc++ 的 exception_ptr 成员函数（拷贝构造/析构/
 //      CXX14_EXCEPTION_TYPE_CXA）按 thiscall（ECX 传 this）调用；按 cdecl 声
 //      明会在调用点把实参压栈而宿主按 ECX 取，会崩溃；其余平台即普通 cdecl。
-//   3) CXX14_ABI_SRET_CALLEE_POPS
+//   3) CXX14_DETAIL_ABI_SRET_CALLEE_POPS
 //      i386 SysV（非 Windows）：返回非平凡类的函数由**被调用方**弹出隐藏返回
 //      指针（libstdc++.so 的 current_exception 以 ret $4 返回）。__stdcall__
 //      在这里表达的正是 callee-pops；否则调用方再清一次栈会把 esp 弄错。
@@ -35,35 +35,35 @@
 # endif
 #endif
 
-#ifndef CXX14_ABI_ASM_SYMBOL
+#ifndef CXX14_DETAIL_ABI_ASM_SYMBOL
 # if CXX14_ABI_SYMBOL_PREFIX
 /* s 必须是字符串字面量：展开为 "_" s 的相邻字面量连接。 */
-#  define CXX14_ABI_ASM_SYMBOL(s) "_" s
+#  define CXX14_DETAIL_ABI_ASM_SYMBOL(s) "_" s
 # else
-#  define CXX14_ABI_ASM_SYMBOL(s) s
+#  define CXX14_DETAIL_ABI_ASM_SYMBOL(s) s
 # endif
 #endif
 
 /* ---------------------------------------------------------------------------
  * 2. 成员函数调用约定（MinGW 32 thiscall）
  * ------------------------------------------------------------------------- */
-#ifndef CXX14_ABI_THIS_CALL
+#ifndef CXX14_DETAIL_ABI_THIS_CALL
 # if defined(__MINGW32__) && !defined(__x86_64__)
-#  define CXX14_ABI_THIS_CALL __attribute__((__thiscall__))
+#  define CXX14_DETAIL_ABI_THIS_CALL __attribute__((__thiscall__))
 # else
-#  define CXX14_ABI_THIS_CALL
+#  define CXX14_DETAIL_ABI_THIS_CALL
 # endif
 #endif
 
 /* ---------------------------------------------------------------------------
  * 3. i386 SysV 隐藏返回指针的弹栈方（callee-pops）
  * ------------------------------------------------------------------------- */
-#ifndef CXX14_ABI_SRET_CALLEE_POPS
+#ifndef CXX14_DETAIL_ABI_SRET_CALLEE_POPS
 # if defined(__i386__) && !defined(_WIN32) \
      && (defined(__GNUC__) || defined(__clang__))
-#  define CXX14_ABI_SRET_CALLEE_POPS __attribute__((__stdcall__))
+#  define CXX14_DETAIL_ABI_SRET_CALLEE_POPS __attribute__((__stdcall__))
 # else
-#  define CXX14_ABI_SRET_CALLEE_POPS
+#  define CXX14_DETAIL_ABI_SRET_CALLEE_POPS
 # endif
 #endif
 

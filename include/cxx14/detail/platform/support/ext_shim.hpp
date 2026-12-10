@@ -58,7 +58,7 @@
  * 定义的 shim 宏若不恢复，就会泄漏给下游 TU，故恢复路径覆盖 GNU/Clang/MSVC。纯
  * C++98 口径下不再把 nullptr/final 关键字映射成宏（GCC 原文对应 token 已改写为
  * C++98 等价物），push/pop 只覆盖 shim 自身宏。平台判定经 CXX14_COMPILER_* 归一化宏。 */
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_KNOWN
 # pragma push_macro("final")
 # pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
 # pragma push_macro("CXX14_END_NAMESPACE_VERSION")

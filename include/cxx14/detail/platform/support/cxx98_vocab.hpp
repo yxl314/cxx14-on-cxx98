@@ -32,7 +32,7 @@
  * -Wvariadic-macros），且 4.4 不支持 diagnostic push/ignored；只有文件内直接写的
  * #pragma GCC system_header 才能把本文件剩余内容当系统头。GCC 4.6+/Clang/MSVC
  * 继续走 CXX14_SYSTEM_HEADER。 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC system_header
 #else
 CXX14_SYSTEM_HEADER
