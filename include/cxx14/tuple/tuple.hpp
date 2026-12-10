@@ -393,13 +393,16 @@ struct tuple_move_marker
 /* 单元素交换：GCC _M_swap 用 `using std::swap; swap(...)`。C++98 的 std::swap
    只有拷贝三交换、不支持不可拷贝元素，而本库对“有 tag 移动入口”的类型提供了
    等价于 C++11 move 的 tag 三交换。故按元素能力分派：
+     * 元素有 ADL 定制 swap -> 无限定 `using std::swap; swap(a,b)`（C++14
+       [tuple.swap] 逐元素无限定 swap 语义；HUNT-R1-C8-02：带 tag 移动构造的
+       元素也必须命中 ADL 定制 swap）；
      * 有成员 swap（如本库 tuple 自身：嵌套 tuple 必须走逐元素 member swap，
        否则 tag 三交换会把引用元素写穿导致丢值）-> a.swap(b)；
      * 有 tag 移动构造且无成员 swap（本库可移动类型，含 unique_ptr）-> move_detail::swap_one
        （tag 移动三交换 + 自交换保护）；不可拷贝元素也可 swap；
      * 其余（平凡/内建/仅拷贝类型）-> ADL + std::swap，保留用户或宿主库对
        元素类型的定制 swap（与 GCC/std::tuple 一致）。
-   检测器与 3 个偏特化分派在 move 模块的 move_detail::element_swap_dispatch
+   检测器与偏特化分派在 move 模块的 move_detail::element_swap_dispatch
    （唯一实现，见 move/move.hpp）；本处只提供 tuple 专属兜底策略（ADL swap），
    tuple_swap_one 入口/语义不变。 */
 template <typename _Tp>

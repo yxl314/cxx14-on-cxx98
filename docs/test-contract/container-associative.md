@@ -42,8 +42,8 @@
 | # | 接口族 | A/B/C/D | 标准条款 | 语义要求 | 边界/近似 | 测试用例 |
 |---|---|---|---|---|---|---|
 | 12 | 类型别名（`key_type`/`mapped_type`/`value_type`/`hasher`/`key_equal`/`allocator_type`/`iterator`/`const_iterator`/`local_iterator`/`const_local_iterator`/`size_type` 等） | A | [unord] 23.5.4.1 | 与标准一致 | — | `unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, TypeAliases)` |
-| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6；`copy+alloc` 用传入 allocator 复制、`tag move+alloc` 按运行期 allocator 相等性分派（相等 O(1) 接管/不等目标 allocator 重建后清源）——`unordered_map`/`unordered_multimap` 的这两个形态 round 4 前分别忽略 `__a`/跨 allocator 窃取，A-R4-CONTAINER-002/003 已修 | `unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMapPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMultiMapPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedSetPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMultiSetPropagation)`；`unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Constructors)` |
-| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | tag 移动赋值按 allocator 相等性分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator、源清空；A-011） | 自 tag 赋值分支已测；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较 | `unit/container/assoc_contract_test.cpp:TEST(AssocContract, SelfTagAssignmentMatrix)`；`unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Assignment)` |
+| 13 | 构造族：默认、桶数、桶数+hash+eq、桶数+hash+eq+alloc、单参分配器（CONTAINER-002）、范围族、拷贝、拷贝+分配器、tag 移动、tag 移动+分配器 | A（B：tag 载体） | [unord] 23.5.4.2 | 桶接口初始状态可观察；分配器扩展语义 | tag 载体边界同 §6；`copy+alloc` 用传入 allocator 复制、`tag move+alloc` 按运行期 allocator 相等性分派（相等 O(1) 接管/不等目标 allocator 重建后清源）——`unordered_map`/`unordered_multimap` 的这两个形态 round 4 前分别忽略 `__a`/跨 allocator 窃取，A-R4-CONTAINER-002/003 已修。**已知近似（`HUNT-R1-C2-06`）**：`copy+alloc` / `tag move+alloc` 不复制源 `max_load_factor`（目标取默认 1.0），与改造基线 GCC 6.4 及宿主 std 可观察不同；C++14 [unord.req] 未明写随构造复制策略，登记见 §6 边界 8 | `unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMapPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMultiMapPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedSetPropagation)`；`unit/container/assoc_allocator_propagation_test.cpp:TEST(AssocAllocator, UnorderedMultiSetPropagation)`；`unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Constructors)` |
+| 14 | 赋值：拷贝、tag 移动（含自赋值） | A | [unord] 23.5.4.2 | tag 移动赋值按 allocator 相等性分派（相等 → O(1) 窃取；不等 → 逐元素 move 到自身 allocator、源清空；A-011） | 自 tag 赋值分支已测；POCMA/is_always_equal 为本库“不传播近似”，判据=运行期 allocator 比较。**已知近似（`HUNT-R1-C2-06`）**：不等 allocator 的 tag 移动赋值保持目标 `max_load_factor`、不复制源策略（与 HUNT-R1-C2-04 的不等分支同源），登记见 §6 边界 8 | `unit/container/assoc_contract_test.cpp:TEST(AssocContract, SelfTagAssignmentMatrix)`；`unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Assignment)` |
 | 15 | 迭代器：`begin/end/cbegin/cend`（无反向迭代器，标准如此） | A | [unord] 23.5.4.3 | 遍历集合一次；迭代器失效边界见 #22 | — | `unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Iterators)` |
 | 16 | 容量：`empty/size/max_size` | A | [unord] 23.5.4.3 | — | — | `unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Capacity)` |
 | 17 | 修改器：`clear`、`insert`（value/tag/hint/range）、`emplace`(0~8)、`emplace_hint`、`erase(pos/range/key)`、`swap` | A（B：tag/hint） | [unord] 23.5.4.4 | 唯一/等键语义；均摊 O(1) | B：1 元 `emplace`/`insert(tag)` 对 **move-only value_type**（`unique_ptr` 键）不可用（局部 `value_type` 拷贝限制，见 §6）；2 元 `emplace(move(k),v)` 可用（COMPOSITE-003） | `unit/container/assoc_contract_test.cpp:TEST(AssocContract, UnorderedAmortizedConstantComplexity)`；`unit/container/assoc_unordered_test.cpp:TEST(AssocUnordered, Modifiers)` |
@@ -191,6 +191,15 @@
    [unord.req] 要求 `n > max_size()` 时抛 `length_error`，但仅荒谬入参可触发，且 GCC 6.4 基线同源，
    **本库不修**（修复需偏离改造基底）。探针：`（已归档）`
    （证据见 `（已归档）` §2 B-02）；不写真实巨量分配的回归用例。
+8. **`max_load_factor` 不随 allocator 扩展构造/赋值复制（`HUNT-R1-C2-06`，疑似·低，登记不修）**：
+   四类 unordered 的 `copy+alloc`、`tag move+alloc`（不等 allocator）以
+   `_M_h(0, 源 hash, 源 eq, __a)` 重建 → 再散列策略取默认 `max_load_factor=1.0`，
+   不复制源策略；不等 allocator 的 tag 移动赋值同理保持目标值。改造基线 GCC 6.4
+   （`_Hashtable(const _Hashtable&, const Allocator&)` / `(_Hashtable&&, const Allocator&)`
+   均复制 `_M_rehash_policy`）与宿主 std 实测复制；C++14 [unord.req] 只明写
+   hash/key_equal 的复制/移动，未明写 mlf → 按「基线保真」口径登记为 B 类近似，
+   不判缺陷、本库不修。影响仅是 `max_load_factor()` 可观察值与后续 rehash 时机；
+   复现：源 `max_load_factor(0.25)` → 目标 `copy+alloc` 实测 1.000（std 0.250）。
 
 ## 7. 先红后绿（mutation）证据
 

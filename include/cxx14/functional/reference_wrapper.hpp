@@ -2,13 +2,15 @@
 //
 // 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）的
 // reference_wrapper 类、ref/cref 重载与 _Reference_wrapper_base 的弱结果类型部分。
-// C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；reference_wrapper(_Tp&&)
-// = delete -> 不实现（C++98 无右值引用）；operator() 变参 + forward -> 0~8 元定长
-// 重载（实参按值，与 invoke 一致）；std::invoke -> cxx14::invoke。
+// C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；operator() 变参 +
+// forward -> 0~8 元定长重载（实参按值，与 invoke 一致）；std::invoke ->
+// cxx14::invoke。
 //
 // 本类为全库唯一 reference_wrapper 定义（smart_ptr/functional 共享）。
-// 为保持 GCC 原文 __shared_count(unique_ptr&&) 的引用删除器路径（实参经 allocator
-// construct 后为 const 引用），额外提供 const _Tp& 构造（内部 const_cast）。
+//
+// C++14 [refwrap] 的 `reference_wrapper(_Tp&&) = delete`（构造要求左值）与
+// `reference_wrapper<T>(const T&)` 拒绝在 C++98 用「只绑定左值的 `_Up&` 形参 +
+// cv 门禁」表达（C6-01，见类内构造与 detail::functional::_Refwrap_ctor_ok）。
 #ifndef CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
 
@@ -159,9 +161,11 @@ struct _Refwrap_result : public _Refwrap_result_select<_Functor, _Arg>
 };
 
 // reference_wrapper 构造用 addressof：
-//   * 普通对象类型/const 对象类型都绕过重载 operator&（C++98 无 std::addressof，
-//     用 cxx14::addressof；const 档由 const_cast 保持 _Tp 的 cv 语义）——不能直接
-//     写 `&__r`，重载 operator& 会返回诱饵指针；
+//   * 普通对象类型绕过重载 operator&（C++98 无 std::addressof，用
+//     cxx14::addressof）——不能直接写 `&__r`，重载 operator& 会返回诱饵指针；
+//   * const 对象类型（reference_wrapper<const T>/cref 路径）用 const_cast 只为
+//     保持 `_Tp*` 返回类型（C6-01 后不再有“非 const wrapper 由 const 左值构造”
+//     的 const_cast 写 const 路径）；
 //   * 函数类型（reference_wrapper<R(A...)>）直接用 `&__r` 取函数指针（函数类型
 //     不能 reinterpret_cast 成 char&，且函数没有重载 operator&）。
 template <typename _Tp, bool = is_function<_Tp>::value,
@@ -171,18 +175,11 @@ struct _Refwrap_addressof;
 template <typename _Tp>
 struct _Refwrap_addressof<_Tp, false, false>
 {
-  // 普通对象档调唯一实现 cxx14::addressof（绕过重载 operator&）；const 档用
-  // const_cast 保持原语义（addressof 对 const T 返回 const T*）。
+  // 普通对象档调唯一实现 cxx14::addressof（绕过重载 operator&）。
   static _Tp*
   get(_Tp& __r)
   {
     return ::cxx14::addressof(__r);
-  }
-
-  static _Tp*
-  get(const _Tp& __r)
-  {
-    return const_cast<_Tp*>(::cxx14::addressof(__r));
   }
 };
 
@@ -208,8 +205,53 @@ struct _Refwrap_addressof<_Tp, true, false>
   }
 };
 
+// C6-01 构造门禁（C++14 [refwrap] p1 的 C++98 载体）：
+//  * 只接受左值：构造形参为 `_Up&`，右值无法推导/绑定 → 临时量在重载决议阶段
+//    被拒绝，等价 C++14 `reference_wrapper(_Tp&&) = delete`（C++98 无右值引用，
+//    不能用 = delete 表达）；
+//  * 不接受比 `_Tp` 更 cv 的实参：`reference_wrapper<T>(const T&)` 会在 _Tp 非
+//    const 时把 const 对象 const_cast 成可写 `T*`（写 const 对象 UB），std 同样
+//    拒绝；`_Tp` 比实参更 cv 合法（`reference_wrapper<const T>` 从 `T&`/`const T&`
+//    构造，cref 路径）；
+//  * 派生类左值可构造基类/const 基类 wrapper（与 std 的 `_Tp&` 形参绑定规则
+//    一致）。
+template <typename _Tp, typename _Up,
+          bool = is_class<_Tp>::value && is_class<_Up>::value>
+struct _Refwrap_ctor_same_or_derived
+{
+  static const bool value = is_same<_Tp, _Up>::value;
+};
+
+template <typename _Tp, typename _Up>
+struct _Refwrap_ctor_same_or_derived<_Tp, _Up, true>
+{
+  static const bool value =
+      is_same<_Tp, _Up>::value || is_base_of<_Tp, _Up>::value;
+};
+
+template <typename _Tp, typename _Up>
+struct _Refwrap_ctor_ok
+{
+  typedef typename remove_cv<_Tp>::type _Tp0;
+  typedef typename remove_cv<_Up>::type _Up0;
+  static const bool value =
+      _Refwrap_ctor_same_or_derived<_Tp0, _Up0>::value &&
+      (!is_const<_Up>::value || is_const<_Tp>::value) &&
+      (!is_volatile<_Up>::value || is_volatile<_Tp>::value);
+};
+
 } // namespace functional
 } // namespace detail
+
+// 内部 allocator construct 路径（smart_ptr 的 shared_ptr(unique_ptr) 引用删除器
+// 控制块）前向声明：该路径经 variadic::construct 就地构造控制块，删除器实参按
+// const 引用转交，需要 reference_wrapper 的内部 const 左值构造入口（见类内
+// private 构造与 friend）。只做前向声明，不引入 variadic 头依赖。
+namespace variadic
+{
+template <typename _T, typename _TL>
+struct construct;
+}
 
 template <typename _Tp>
 class reference_wrapper
@@ -220,19 +262,16 @@ class reference_wrapper
 public:
   typedef _Tp type;
 
-  reference_wrapper(_Tp& __indata)
-      : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
-  {
-  }
-
-  // 内部路径（allocator construct 中转）传入 const 引用；底层对象非 const 时仍以
-  // 非 const 左值转发。用模板 + enable_if 限定同类型且非函数类型，避免函数类型时
-  // 与上面的 _Tp& 构造重定义（C++98 无 = delete / requires）。
+  // C6-01：唯一公开构造入口。`_Up&` 形参只绑定左值（拒绝临时量/右值），
+  // `_Refwrap_ctor_ok` 做“同型或派生 + cv 不增”门禁（拒绝 const 左值造出可写
+  // wrapper）。C++14 的 `reference_wrapper(_Tp&)` + `reference_wrapper(_Tp&&) =
+  // delete` 语义在此一并表达。
   template <typename _Up>
   reference_wrapper(
-      const _Up& __indata,
-      typename enable_if<is_same<_Tp, _Up>::value && !is_function<_Tp>::value,
-                         int>::type = 0)
+      _Up& __indata,
+      typename enable_if<
+          detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
+          int>::type = 0)
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
   {
   }
@@ -285,6 +324,28 @@ public:
 
 
 private:
+  // C6-01 门禁的受控例外（内部路径专用）：smart_ptr 的
+  // shared_ptr(unique_ptr<T, D&>) 引用删除器控制块经 variadic::construct 就地
+  // 构造，删除器实参在 C++98 定长 construct 里按 const 引用转交，而底层对象
+  // 本身非 const（unique_ptr 持有的删除器）。该构造只在 variadic::construct 的
+  // 就地构造点可用（friend）；普通用户代码的 const 左值构造会命中 private 访问
+  // 错误（编译期拒绝），不会得到 const_cast 写 const 对象的入口。
+  // 单独模板 + `is_const<_Up>` 约束：不与非 const 左值的公开构造形成歧义。
+  template <typename _Up>
+  reference_wrapper(
+      _Up& __indata,
+      typename enable_if<
+          is_const<_Up>::value &&
+              is_same<_Tp, typename remove_const<_Up>::type>::value &&
+              !is_function<_Tp>::value,
+          int>::type = 0)
+      : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(
+            const_cast<_Tp&>(__indata)))
+  {
+  }
+
+  template <typename _T, typename _TL>
+  friend struct ::cxx14::variadic::construct;
 };
 
 template <typename _Tp>

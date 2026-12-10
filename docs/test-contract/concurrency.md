@@ -42,7 +42,7 @@
 | 17 | `promise<T>`/`<T&>`/`void`：get_future/set_value(+tag)/set_exception/swap/tag 移动、析构 broken_promise | A | [futures.promise] 30.6.6.4 | get_future 两次抛 future_already_retrieved；重复 set 抛 promise_already_satisfied；未 set 析构 → future::get 抛 broken_promise；set_exception 跨线程重抛原类型 | `unit/concurrency/promise_test.cpp:TEST(Promise, ValueRoundTrip)`；`unit/concurrency/promise_test.cpp:TEST(Promise, GetFutureTwiceThrows)`；`unit/concurrency/promise_test.cpp:TEST(Promise, SetValueTwiceThrows)`；`unit/concurrency/promise_test.cpp:TEST(Promise, SetExceptionTwiceThrows)`；`unit/concurrency/promise_test.cpp:TEST(Promise, DestructedBreaksFutureValue)`；`unit/concurrency/promise_test.cpp:TEST(Promise, DestructedBreaksFutureReference)`；`unit/concurrency/promise_test.cpp:TEST(Promise, DestructedBreaksFutureVoid)`；`unit/concurrency/promise_test.cpp:TEST(Promise, SetExceptionPropagatesOriginalType)`；`unit/concurrency/promise_test.cpp:TEST(Promise, ReferenceForm)`；`unit/concurrency/promise_test.cpp:TEST(Promise, VoidForm)`；`unit/concurrency/promise_test.cpp:TEST(Promise, TagMoveAndSwapForms)`；`unit/concurrency/promise_test.cpp:TEST(Promise, ReferenceAndVoidMoveForms)`；`unit/concurrency/promise_test.cpp:TEST(Promise, MovedFromDestructorKeepsStateAlive)`；`integration/chrono_thread_test.cpp:TEST(ChronoConcurrencyChain, FutureWaitForUsesChronoDuration)`；`integration/error_future_test.cpp:TEST(ErrorFutureChain, WorkerExceptionPropagatesThroughFuture)`；`integration/error_future_test.cpp:TEST(ErrorFutureChain, MakeExceptionPtrFeedsFutureDirectly)`；`integration/xintegration_error_future_test.cpp:TEST(IntegrationErrorFuture, SystemErrorPropagatesAcrossThreadViaPromise)`；`integration/xintegration_error_future_test.cpp:TEST(IntegrationErrorFuture, NestedExceptionChainAcrossThreadAndSharedFuture)` | `[x]` |
 | 18 | `packaged_task<R(Args...)>`：构造/tag 移动/operator()/valid/get_future/reset/swap，0..7 元 | B | [futures.task] 30.6.9 | **回归 BUG-CONCURRENCY-001**：operator() 调原可调用体（reset 后状态 r2==2）；重复调用抛 promise_already_satisfied 且不调用可调用体；异常经 future 传播；未调用析构 → broken_promise。**A-R4-COMPOSITE-002 修复：`tag<_Fn>` 载体构造（`packaged_task<R(Args...)> pt(cxx14::move(move_only_f))` 就地移动，0..8 元；reset() 亦以 tag 移动重建状态）**。**v8.1 起不要求 `result_type`**：packaged_task 的结果类型由签名 `R(Args...)` 给出，内部 `_Task_functor` 直接调用可调用体（`R=void` 时丢弃返回值），无 result_type 的类函数对象可用（`no_result_type_dependency_test.cpp` 固化） | `unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, OperatorCallsStoredCallable)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, GetFutureThenInvoke)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, GetFutureTwiceThrows)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, ZeroToSevenArguments)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, SecondInvokeThrowsAndDoesNotRun)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, ExceptionPropagatesThroughFuture)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, NonVoidExceptionPropagatesThroughFuture)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, DestructWithoutInvokeBreaksFuture)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, TagMoveSwapAndReset)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, MoveOnlyCallableTagConstructorZeroToEightArgs)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, NoResultTypeRequired)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, MemberPointerCallables)` | `[x]` |
 | 19 | `async`：默认策略/launch::async/launch::deferred/组合策略，0..7 元 | B | [futures.async] 30.6.8 | async 在其它线程执行（id 对照）；deferred 在 get 时调用线程执行、wait_for 返回 future_status::deferred；异常经 get 重抛；未 get 的 async future 析构等待线程。**A-R4-COMPOSITE-003 修复：`tag<_Fn>` 载体重载 0..8 元（`async(launch, cxx14::move(move_only_f), args...)` 与默认策略 `async(cxx14::move(move_only_f), args...)`；内部由 `_Async_tag_maker` 在共享状态里就地 tag 移动任务体，不拷贝）**。**B 边界：类函数对象需 `result_type`（async 返回类型在 C++98 无 `decltype`，只能经弱结果类型推导，与 packaged_task 的已知签名路径不同）；线程创建失败分支不可注入** | `unit/concurrency/async_test.cpp:TEST(Async, LaunchAsyncRunsOnAnotherThread)`；`unit/concurrency/async_test.cpp:TEST(Async, DefaultPolicyProducesResult)`；`unit/concurrency/async_test.cpp:TEST(Async, DeferredDoesNotRunUntilGet)`；`unit/concurrency/async_test.cpp:TEST(Async, DeferredRunsOnCallingThread)`；`unit/concurrency/async_test.cpp:TEST(Async, CombinedPolicyWorks)`；`unit/concurrency/async_test.cpp:TEST(Async, PassesArguments)`；`unit/concurrency/async_test.cpp:TEST(Async, ExceptionPropagatesThroughGet)`；`unit/concurrency/async_test.cpp:TEST(Async, VoidResultReadyStatus)`；`unit/concurrency/async_test.cpp:TEST(Async, DestroyAsyncFutureWithoutGetJoinsThread)`；`unit/concurrency/async_test.cpp:TEST(Async, DestroyDeferredFutureWithoutGetDoesNotRun)`；`unit/concurrency/async_test.cpp:TEST(Async, WaitOnAsyncFuture)`；`unit/concurrency/async_test.cpp:TEST(Async, LaunchAsyncTagMoveOnlyArityZeroToEight)`；`unit/concurrency/async_test.cpp:TEST(Async, LaunchDeferredTagMoveOnlyArityZeroToEight)`；`unit/concurrency/async_test.cpp:TEST(Async, DefaultPolicyTagMoveOnlyArityZeroToEight)`；`unit/concurrency/async_test.cpp:TEST(Async, LaunchEnumPolicyZeroToEightArguments)`；`unit/concurrency/async_test.cpp:TEST(Async, DeferredPolicyWithOneAndTwoArguments)`；`unit/concurrency/async_test.cpp:TEST(Async, DeferredPolicyWithFourToEightArguments)`；`unit/concurrency/async_test.cpp:TEST(Async, ConcurrentGetsOnDeferredSharedFuture)`；`unit/concurrency/async_test.cpp:TEST(Async, NonVoidExceptionPropagatesThroughGet)`；`unit/concurrency/async_test.cpp:TEST(Async, MemberPointerCallables)` | `[x]` |
-| 20 | `future_error`/`future_errc`/`future_category`/`make_error_code`/`make_error_condition`/`is_error_code_enum` | B | [futures.errors] 30.6.5 | what() 前缀必须是 `std::future_error: `（回归）；category name=="future"；error_code/condition 由 future_errc 构造；**B 边界：future_error 构造在 std 中私有（仅 future/promise 内部），本库公开便于黑盒测试（扩展）** | `unit/concurrency/promise_test.cpp:TEST(FutureError, ErrcValuesAndTrait)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CategoryNameAndErrorCodeFactories)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CategoryMessages)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, WhatPrefixAndCode)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CaughtAsLogicError)` | `[x]` |
+| 20 | `future_error`/`future_errc`/`future_category`/`make_error_code`/`make_error_condition`/`is_error_code_enum` | B | [futures.errors] 30.6.5 | what() 前缀必须是 `std::future_error: `（回归）；category name=="future"；**标准惯用写法必须可编译**：`e.code() == cxx14::future_errc::x`、`cxx14::error_code ec = cxx14::future_errc::x`、`cxx14::make_error_code(cxx14::future_errc::x)`（`is_error_code_enum` 对 future_errc **枚举值类型** `future_errc::_enum` 为真，与本库 `errc::_enum` 口径一致；`HUNT-R1-C5-01` 实测当前实现 trait 挂在包装 struct 上、惯用写法编译失败，修复由独立缺陷任务落地——修复前该写法不承诺）。**B 边界：future_error 构造在 std 中私有（仅 future/promise 内部），本库公开便于黑盒测试（扩展）** | `unit/concurrency/promise_test.cpp:TEST(FutureError, ErrcValuesAndTrait)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CategoryNameAndErrorCodeFactories)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CategoryMessages)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, WhatPrefixAndCode)`；`unit/concurrency/promise_test.cpp:TEST(FutureError, CaughtAsLogicError)` | `[x]` |
 | 21 | `future_status`（ready/timeout/deferred） | A | [futures.unique_future] | 三值互异；超时/就绪/deferred 实测 | `unit/concurrency/async_test.cpp:TEST(Async, DeferredDoesNotRunUntilGet)`；`unit/concurrency/future_test.cpp:TEST(Future, WaitForStatusTimeoutThenReady)`；`unit/concurrency/future_test.cpp:TEST(FutureStatus, EnumeratorsDistinct)`；`integration/chrono_thread_test.cpp:TEST(ChronoConcurrencyChain, FutureWaitForUsesChronoDuration)` | `[x]` |
 | 22 | `launch`（async/deferred + 位运算） | B | [futures.async] | struct+enum 模拟 scoped enum；`async\|deferred` 组合可用 | `unit/concurrency/future_test.cpp:TEST(LaunchPolicy, BitwiseComposition)` | `[x]` |
 | 23 | `set_value_at_thread_exit`/`set_exception_at_thread_exit`/`make_ready_at_thread_exit` | **C** | [futures.promise]/[futures.task] | C++98 无线程退出钩子，退化为“立即就绪”即语义谎言 → 整体不提供（头注释+差分-04 §5 文档化） | `neg_future_set_value_at_thread_exit.cpp`、`neg_packaged_task_make_ready_at_thread_exit.cpp` | [x] |
@@ -55,7 +55,7 @@
 > **历史记录**：旧 `tests/unit/concurrency/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module concurrency`）。
 
-## 3. 负向测试清单（12 条，全 PASS）
+## 3. 负向测试清单（14 条，全 PASS）
 
 > `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
 > 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
@@ -67,14 +67,17 @@
 | 3 | mutex 不可拷贝 | `neg_mutex_copy_ctor.cpp` | 同上 |
 | 4 | unique_lock 不可拷贝 | `neg_unique_lock_copy_ctor.cpp` | 同上 |
 | 5 | promise 不可拷贝 | `neg_promise_copy_ctor.cpp` | 同上 |
+| 6 | once_flag 不可拷贝（std = deleted；拷贝构造在 private 区声明，须编译期被拒绝） | `neg_once_flag_copy.cpp` | `private\|cannot be copied\|deleted` |
 | 7 | packaged_task 不可拷贝 | `neg_packaged_task_copy_ctor.cpp` | 同上 |
 | 8 | condition_variable 不可拷贝 | `neg_condition_variable_copy_ctor.cpp` | 同上 |
 | 9 | shared_timed_mutex 不可拷贝 | `neg_shared_timed_mutex_copy_ctor.cpp` | 同上 |
 | 10 | C 类：promise::set_value_at_thread_exit 不提供 | `neg_future_set_value_at_thread_exit.cpp` | `no member\|not a member\|no matching function` |
 | 11 | C 类：packaged_task::make_ready_at_thread_exit 不提供 | `neg_packaged_task_make_ready_at_thread_exit.cpp` | 同上 |
 | 12 | C 类：thread::id 的 ostream 输出不提供 | `neg_thread_id_ostream.cpp` | `no match\|no operator\|invalid operands` |
+| 13 | move-only 可调用体仅私有拷贝、无 cxx14 tag 移动协议构造 → thread 存储拒绝 | `neg_thread_moveonly_requires_tag_ctor.cpp` | `private\|cannot be copied\|deleted\|no matching\|no type` |
+| 14 | thread 的 INVOKE 实参不匹配（PMF 缺对象/int 实参）必须拒绝，不得被万能入口吞掉 | `neg_thread_pmf_wrong_arg.cpp` | `no match\|no matching function\|cannot be used as a function\|invalid conversion\|too few arguments\|wrong number of arguments` |
 
-> 已发现并登记（不改库）：`once_flag` 拷贝构造/赋值曾声明为 public 未定义 → `neg_once_flag_copy_ctor.cpp` 编译通过（仅链接失败），无法作为负向用例锁定，改由报告 found-bugs 登记（BUG-TW-CONCURRENCY-001）。
+> 注：`once_flag` 的拷贝构造/赋值已收口为 private 声明（std 为 deleted），`neg_once_flag_copy.cpp` 在编译期被拒绝，作为第 6 条负向用例锁定（旧「public 未定义 → 仅链接失败」的 found-bugs 登记已过时）。
 
 ## 4. 覆盖率记录（公开接口口径，`--backend gcov`，本机 g++15.2/Ubuntu26）
 
@@ -89,8 +92,8 @@
 ## 6. 完成核对清单
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
-- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（12 条 PASS）
-- [x] 每契约簇有 gtest 断言（**20 TU / 188 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（14 条 PASS）
+- [x] 每契约簇有 gtest 断言（**12 TU / 169 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
 - [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）
@@ -117,3 +120,19 @@
 `volatile` → `Latch`（mutex+condition_variable，消除 TSan data race）；
 `coverage_alloc_fail_test.cpp` 补齐与自定义 `operator new`（malloc）配对的全局
 `operator delete`（消除 ASan alloc-dealloc-mismatch）。
+
+### 7.1 `future_errc`/`error_code` 惯用写法契约（`HUNT-R1-C5-01`）
+
+- **标准依据**：C++14 [futures.errors] 30.6.5 —— `enum class future_errc` 且
+  `is_error_code_enum<future_errc>` 特化；`future_error::code()` 与
+  `future_errc` 枚举值可直接比较（`error_code` 的模板枚举构造/隐式转换按
+  `is_error_code_enum` 启用）。参考实现 GCC 6.4 `future:65-75` 同形。
+- **契约要求（A/B 面，测试由修复任务补）**：以下标准惯用写法必须可编译：
+  `e.code() == cxx14::future_errc::x`、`cxx14::error_code ec = cxx14::future_errc::x`；
+  现有可行改写 `cxx14::make_error_code(cxx14::future_errc::x)` 必须可用。
+- **当前实现差异（只登记，修复由独立任务落地）**：`future.hpp` 把 scoped enum 模拟为
+  「`struct future_errc` + 内部 `enum _enum`」，但 `is_error_code_enum` 特化挂在
+  包装 struct 上，枚举值实际类型 `future_errc::_enum` 未命中 trait → 惯用写法
+  编译失败（g++/clang/MSVC 三端复现；本库 `errc` 的正确口径是特化 `errc::_enum`）。
+- **测试现状**：`FutureError.ErrcValuesAndTrait` 只覆盖 trait/工厂，未覆盖上述惯用写法；
+  修复任务需在 `tests/unit/concurrency/` 补正向用例并保持本契约行口径。

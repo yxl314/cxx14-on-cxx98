@@ -54,6 +54,24 @@
 // utility 的公开 get() 共用，收口在 platform/support/pair_traits.hpp。
 #include <cxx14/detail/platform/support/pair_traits.hpp>
 
+/* pair 元素交换的 ADL 兜底（HUNT-R1-C8-01）：C++14 [pairs] 规定 pair::swap 的
+   效果是无限定 `swap(first, p.first)` / `swap(second, p.second)`（两阶段查找，
+   元素命名空间的定制 swap 经 ADL 参与重载决议），而不是限定调用 std::swap。
+   该 helper 必须放在 cxx14 命名空间之外——否则 unqualified swap 的普通查找会先
+   找到本库泛型 cxx14::swap，遮蔽元素命名空间内的定制 swap。与 tuple 模块
+   （cxx14_tuple_swap_detail）同因同治。 */
+namespace cxx14_pair_swap_detail
+{
+using ::std::swap;
+
+template <typename _Tp>
+inline void
+adl_swap(_Tp &__a, _Tp &__b)
+{
+    swap(__a, __b);
+}
+} // namespace cxx14_pair_swap_detail
+
 namespace cxx14
 {
 
@@ -278,17 +296,21 @@ __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
 /* ---------------------------------------------------------------------------
  * pair 元素交换分派：逐元素可感知 swap（嵌套含引用成员 pair 的静默丢值修复）。
  * 旧实现用“去引用类型的三拷贝”，对元素内部含引用的 pair 会把临时量绑定到同一
- * 组引用、第二次赋值覆盖另一侧 referent 而静默丢值。分派顺序：
- *   1) 元素有成员 swap -> a.swap(b)（嵌套 pair 递归到标量）；
- *   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换）；
- *   3) 其余 -> ::std::swap（C++98 拷贝三交换）。
- * 检测器与 3 个偏特化分派收口在 move 模块的 move_detail::element_swap_dispatch
- * （见 move/move.hpp），本处只提供 pair 专属 std::swap 兜底策略。
+ * 组引用、第二次赋值覆盖另一侧 referent 而静默丢值。分派顺序（见 move.hpp
+ * move_detail::element_swap_dispatch，唯一实现）：
+ *   1) 元素有 ADL 定制 swap -> 无限定 `using std::swap; swap(a,b)`（C8-01/02/03）；
+ *   2) 元素有成员 swap -> a.swap(b)（嵌套 pair 递归到标量）；
+ *   3) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换）；
+ *   4) 其余 -> ADL swap 兜底（C++98 拷贝三交换 / 元素定制 swap）。
+ * 本处只提供 pair 专属兜底策略：两阶段 ADL swap，语义与 std::pair 一致。
  * --------------------------------------------------------------------------- */
 struct __pair_swap_fallback
 {
     template <typename _Tp>
-    static void apply(_Tp &__a, _Tp &__b) { ::std::swap(__a, __b); }
+    static void apply(_Tp &__a, _Tp &__b)
+    {
+        ::cxx14_pair_swap_detail::adl_swap(__a, __b);
+    }
 };
 
 template <typename _Tp>

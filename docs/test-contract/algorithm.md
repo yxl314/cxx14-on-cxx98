@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
-| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2662 行）、`include/cxx14/algorithm/numeric.hpp`（155 行）；共 **2** 个公开头（排除 `detail/`；合计 2817 行） |
+| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2673 行）、`include/cxx14/algorithm/numeric.hpp`（155 行）；共 **2** 个公开头（排除 `detail/`；合计 2828 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（13 个 TU / 175 个 TEST）；`tests/negative/algorithm/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/algorithm/`（15 个 TU / 196 个 TEST）；`tests/negative/algorithm/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 102 行（A 87 / B 6 / C 8 / D 1）；`tests/unit/algorithm/` 13 个 TU / 175 TEST；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 102 行（A 87 / B 6 / C 8 / D 1）；`tests/unit/algorithm/` 15 个 TU / 196 TEST；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 87 行、B 类 6 行、C 类 8 行、D 类 1 行（共 102 行）。
 
@@ -46,7 +46,7 @@
 | 21 | `copy(first,last,result)` | A | [alg.copy] | 顺序复制到 result，返回 result+距离 | 空区间；重叠区域未定义（标准如此） | 元素赋值异常透传 | O(n) 赋值 | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, CopyTransformLinearWrites)`；`unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, CopyReturnsEndAndCopiesElements)` | `[x]` |
 | 22 | `copy_backward(first,last,result)` | A | [alg.copy] | 逆序复制（从尾部），返回 result-距离 | 空区间；重叠安全用于搬移 | 同上 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, CopyBackwardSupportsOverlap)` | `[x]` |
 | 23 | `copy_if(first,last,result,pred)` | A | [alg.copy] | 复制满足 pred 的元素，返回新尾 | 空/全真/全假 | 谓词/赋值异常透传 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, CopyIfReturnsNewTail)` | `[x]` |
-| 24 | `copy_n(first,n,result)` | A | [alg.copy] | 复制 n 个元素，返回 result+n | n=0；n=1；随机访问快速路径 | 同上 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, CopyNBoundariesAndIteratorCategories)` | `[x]` |
+| 24 | `copy_n(first,n,result)` | A | [alg.copy] | 复制 n 个元素，返回 result+n | n=0；n=1；通用循环（无随机访问快速路径，`HUNT-R1-C3-03` 登记旧描述已删） | 同上 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, CopyNBoundariesAndIteratorCategories)` | `[x]` |
 | 25 | `move(first,last,result)` | B | [alg.move] | tag 载体逐元素移动赋值；语义等价 C++14 std::move | **B 边界 BUG-ALGO-009**：C++98 无移动语义，类元素须实现 tag 移动赋值；move-only 类型不支持（负向 `neg_algorithm_move_requires_tag.cpp` 锁定） | 移动赋值异常透传 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, MoveUsesTagCarrierForClassElements)` | `[x]` |
 | 26 | `move_backward(first,last,result)` | B | [alg.move] | 逆序 tag 移动赋值 | 同上；自重叠搬移已测 | 同上 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, MoveBackwardMovesOverlappingTail)` | `[x]` |
 | 27 | `swap_ranges(first1,last1,first2)` | A | [alg.swap] | 逐元素交换，返回 first2+距离 | 空/自交换/两区间重叠 | swap 异常透传 | O(n) | `unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, SwapRangesReturnsSecondEnd)` | `[x]` |
@@ -96,7 +96,7 @@
 | 71 | `set_symmetric_difference(...)` | A | [alg.set.operations] | 对称差（重数差绝对值） | 无交集/相等集合→空 | 同上 | O(n+m) | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, MergeAndSetOperationsLinearComparisons)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsSecondRangeSmaller)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsComparatorEdges)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsPointerAndComparatorArms)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsCompAllShapes)`；`unit/algorithm/merge_set_test.cpp:TEST(AlgorithmMergeSet, SetSymmetricDifferenceMultisetSemantics)` | `[x]` |
 | 72 | `includes(first1,last1,first2,last2[,comp])` | A | [alg.set.operations] | 第二区间是否第一区间的子多重集 | 空第二区间=true；空第一区间且第二非空=false | 同上 | O(n+m) | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, MergeAndSetOperationsLinearComparisons)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsComparatorEdges)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsPointerAndComparatorArms)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, SetOperationsCompAllShapes)`；`unit/algorithm/merge_set_test.cpp:TEST(AlgorithmMergeSet, IncludesSubMultiset)` | `[x]` |
 | 73 | `make_heap(first,last[,comp])` | A | [alg.heap.operations] | 构造堆 | n=0..9 全尺寸；谓词版（大顶/小顶） | comp/swap 异常透传 | O(n) 比较 | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, MakeHeapAllSizesAndComparator)` | `[x]` |
-| 74 | `push_heap(first,last[,comp])` | A | [alg.heap.operations] | 插入末尾元素后上浮恢复堆 | 空/单元素；连续 push 序列 | 同上 | O(log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, PushHeapMaintainsHeapProperty)` | `[x]` |
+| 74 | `push_heap(first,last[,comp])` | A | [alg.heap.operations] | 插入末尾元素后上浮恢复堆 | **单元素；连续 push 序列；空区间为 [alg.heap.operations] 前置条件违反（UB），不承诺**（`HUNT-R1-C3-02`：契约旧文案「空」已改正，实现与 libstdc++ 同构、均解引用 `last-1`，非本库代码缺陷） | 同上 | O(log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, PushHeapMaintainsHeapProperty)` | `[x]` |
 | 75 | `pop_heap(first,last[,comp])` | A | [alg.heap.operations] | 弹出堆顶到 last-1 并恢复堆 | 空/单元素；逐元素 pop 得降序 | 同上 | O(log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, PopHeapYieldsDescendingOrder)` | `[x]` |
 | 76 | `sort_heap(first,last[,comp])` | A | [alg.heap.operations] | 堆排序得升序 | 空/单元素；谓词版 | 同上 | O(n log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, SortHeapSortsInPlace)` | `[x]` |
 | 77 | `is_heap(first,last[,comp])` | A | [alg.heap.operations] | 是否满足堆性质 | 空/单元素=true；破坏点检测 | comp 异常透传 | O(n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, IsHeapDetectsBrokenProperty)` | `[x]` |
@@ -148,7 +148,7 @@
 | 9 | sort 要求随机访问迭代器（forward 被拒绝） | `tests/negative/algorithm/neg_sort_forward_iterator.cpp` | `no matching function\|no match for .operator-\|invalid operands` | 编译失败（`NEG-LINE` 定位） |
 | 10 | min/max/minmax 的 initializer_list/三值形态（C++11 超出 C++98 可书写范围） | `tests/negative/algorithm/neg_minmax_initializer_list_not_provided.cpp` | `cannot be used as a function\|no matching function\|no match for` | 编译失败（`NEG-LINE` 定位；三值调用被解析到 3 参比较器重载后报实参不可调用） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 9/9 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 10/10 PASS。
 
 ## 4. 覆盖率记录（公开接口口径，v8.3 实测）
 
@@ -220,7 +220,7 @@
 
 ## 7. 已知差异 / 新发现缺陷
 
-1. **BUG-ALGORITHM-001（本任务新发现，未修复，未加入红色编译用例）**：cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族；期望 C++14 契约接受任意概念满足的迭代器。登记：`test-found-bugs.md`（git 历史归档），探针 `probe/algorithm/t01_host_std_iterator_interop.cpp`。本模块测试用自有 `tagged_iterator` 夹具（`oracle/algorithm_util.hpp`）避开该缺陷，避免把缺陷当契约。
+1. **BUG-ALGORITHM-001（已修复，`HUNT-R1-C3-03` 复核）**：原缺陷为 cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族。现由 `include/cxx14/iterator/iterator.hpp` 的 `__host_iterator_tag` / `__iterator_category_of` 把宿主 `std::*_iterator_tag` 归一为 `cxx14::*_iterator_tag`，实测 84/84 个公开算法形态对 `std::vector<int>::iterator` 编译+运行通过（含 `find_end`/`reverse`/`rotate`）。旧「测试用自有 `tagged_iterator` 夹具避开该缺陷」的叙述已过时删除；契约 A 类「接受任意满足概念的迭代器」照常成立。
 2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`minmax(2 值)` 按值返回 `pair<T,T>`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。
 3. **BUG-ALGO-001..009**（历史缺陷）已由基线修复提交 `51093c6` 修复；本模块回归覆盖见 `sort_heap_test.cpp`（复杂度/等价性）、`modify_test.cpp`（stable_partition 单元素）、`search_test.cpp`（find_end 谓词版）。
 
@@ -228,9 +228,9 @@
 
 - [x] 所有公开接口在本文件有行（102 行：A 87 / B 6 / C 8 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 13 个 unit TU / 98 个 gtest 用例全绿（`ctest -L cxx14_module_algorithm`）
+- [x] 15 个 unit TU / 196 个 gtest 用例全绿（`ctest -L cxx14_module_algorithm`）
 - [x] oracle 双标准：29 值语义 + 42 复杂度场景，两侧逐名同值
-- [x] 负向 9/9 PASS（措辞无关正则，不绑定编译器）
+- [x] 负向 10/10 PASS（措辞无关正则，不绑定编译器）
 - [x] `coverage_report.py --module algorithm --gate` PASS（line 100% / branch 100%，21 条例外登记，两数分布见 §4）
 - [x] `test_purity.py --module algorithm --gate` PASS
 - [x] mutation 2 条 KILLED（含仅由复杂度断言杀死 1 条）
