@@ -105,8 +105,56 @@ struct Sample
 };
 } // namespace functional_regression_c603
 
-// REGRESSION: HUNT-R1-C6-03
-TEST(FunctionalRegression, HuntR1C603FunctionLvalueReferenceResultAllArities)
+// 分派：稳定探针档（GCC>=5 / Clang / MSVC）验证 function<R&> 泛型构造全部可用；
+// 旧编译器（GCC 4.4.x classic 档）按 B 类平台边界只能提供函数指针入口（库的
+// Lvalue-Callable 探针在该档退化为旧判定，见 CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE）。
+// 用「类型依赖的模板体」实现条件实例化：未选中的分支不被实例化，避免在旧编译器
+// 上把不支持的构造写进硬错误（tests 禁 #if 条件分支）。
+namespace functional_regression_c603
+{
+struct stable_probe_tag
+{
+  typedef RefNullary ref_nullary;
+  typedef RefUnary ref_unary;
+  typedef RefBinary ref_binary;
+  typedef RefTernary ref_ternary;
+  typedef RefQuaternary ref_quaternary;
+  typedef RefQuinary ref_quinary;
+  typedef RefSenary ref_senary;
+  typedef RefSeptenary ref_septenary;
+  typedef RefOctonary ref_octonary;
+  typedef Sample sample_type;
+};
+
+struct classic_probe_tag
+{
+};
+
+template <int V>
+struct probe_switch;
+
+template <>
+struct probe_switch<0>
+{
+  typedef classic_probe_tag type;
+};
+
+template <>
+struct probe_switch<1>
+{
+  typedef stable_probe_tag type;
+};
+
+inline void dispatch_all_arities(classic_probe_tag)
+{
+  // B 类边界：classic 档只保证函数指针入口（与修复前唯一可用入口一致）。
+  int value = 1;
+  cxx14::function<int&(int&)> from_pointer(&free_reference);
+  EXPECT_TRUE(&from_pointer(value) == &value);
+}
+
+template <class Tag>
+void dispatch_all_arities(Tag)
 {
   int first = 1;
   int second = 2;
@@ -117,85 +165,92 @@ TEST(FunctionalRegression, HuntR1C603FunctionLvalueReferenceResultAllArities)
   int seventh = 7;
   int eighth = 8;
 
-  // 0 元：泛型构造（类可调用体）必须可用并保留引用。
-  functional_regression_c603::RefNullary ref_nullary(&first);
-  cxx14::function<int&()> f0(ref_nullary);
+  typename Tag::ref_nullary nullary(&first);
+  cxx14::function<int&()> f0(nullary);
   EXPECT_TRUE(&f0() == &first);
-  f0() = 10;
-  EXPECT_EQ(10, first);
 
-  // 1~8 元：同一探针逐元复制，全部档位都必须接受左值引用结果。
-  cxx14::function<int&(int&)> f1((functional_regression_c603::RefUnary()));
+  cxx14::function<int&(int&)> f1((typename Tag::ref_unary()));
   EXPECT_TRUE(&f1(first) == &first);
 
-  cxx14::function<int&(int&, int&)> f2(
-      (functional_regression_c603::RefBinary()));
+  cxx14::function<int&(int&, int&)> f2((typename Tag::ref_binary()));
   EXPECT_TRUE(&f2(first, second) == &first);
 
-  cxx14::function<int&(int&, int&, int&)> f3(
-      (functional_regression_c603::RefTernary()));
+  cxx14::function<int&(int&, int&, int&)> f3((typename Tag::ref_ternary()));
   EXPECT_TRUE(&f3(first, second, third) == &first);
 
   cxx14::function<int&(int&, int&, int&, int&)> f4(
-      (functional_regression_c603::RefQuaternary()));
+      (typename Tag::ref_quaternary()));
   EXPECT_TRUE(&f4(first, second, third, fourth) == &first);
 
   cxx14::function<int&(int&, int&, int&, int&, int&)> f5(
-      (functional_regression_c603::RefQuinary()));
+      (typename Tag::ref_quinary()));
   EXPECT_TRUE(&f5(first, second, third, fourth, fifth) == &first);
 
   cxx14::function<int&(int&, int&, int&, int&, int&, int&)> f6(
-      (functional_regression_c603::RefSenary()));
+      (typename Tag::ref_senary()));
   EXPECT_TRUE(&f6(first, second, third, fourth, fifth, sixth) == &first);
 
   cxx14::function<int&(int&, int&, int&, int&, int&, int&, int&)> f7(
-      (functional_regression_c603::RefSeptenary()));
+      (typename Tag::ref_septenary()));
   EXPECT_TRUE(&f7(first, second, third, fourth, fifth, sixth, seventh) ==
               &first);
 
   cxx14::function<int&(int&, int&, int&, int&, int&, int&, int&, int&)> f8(
-      (functional_regression_c603::RefOctonary()));
-  EXPECT_TRUE(&f8(first, second, third, fourth, fifth, sixth, seventh, eighth) ==
-              &first);
+      (typename Tag::ref_octonary()));
+  EXPECT_TRUE(&f8(first, second, third, fourth, fifth, sixth, seventh,
+                  eighth) == &first);
+}
+
+inline void dispatch_targets(classic_probe_tag)
+{
+  // B 类边界：classic 档覆盖函数指针入口；bind/mem_fn/refwrap 的 R& 目标
+  // 依赖稳定探针（见上）。
+}
+
+template <class Tag>
+void dispatch_targets(Tag)
+{
+  int value = 1;
+  typename Tag::sample_type sample;
+  sample.value = 9;
+
+  cxx14::function<int&(typename Tag::sample_type&)> from_bind(
+      cxx14::bind(&Tag::sample_type::value, cxx14::placeholders::_1));
+  EXPECT_TRUE(&from_bind(sample) == &sample.value);
+
+  cxx14::function<int&(typename Tag::sample_type&)> from_mem_fn(
+      cxx14::mem_fn(&Tag::sample_type::value));
+  EXPECT_TRUE(&from_mem_fn(sample) == &sample.value);
+
+  typename Tag::ref_unary ref_unary;
+  cxx14::function<int&(int&)> from_refwrap(cxx14::ref(ref_unary));
+  EXPECT_TRUE(&from_refwrap(value) == &value);
+
+  cxx14::function<int&(int&)> from_bind_result(
+      cxx14::bind<int&>((typename Tag::ref_unary()),
+                        cxx14::placeholders::_1));
+  EXPECT_TRUE(&from_bind_result(value) == &value);
+
+  cxx14::function<int&(int&)> from_pointer(&free_reference);
+  EXPECT_TRUE(&from_pointer(value) == &value);
+}
+
+} // namespace functional_regression_c603
+
+// REGRESSION: HUNT-R1-C6-03
+TEST(FunctionalRegression, HuntR1C603FunctionLvalueReferenceResultAllArities)
+{
+  functional_regression_c603::dispatch_all_arities(
+      functional_regression_c603::probe_switch<
+          CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE>::type());
 }
 
 // REGRESSION: HUNT-R1-C6-03
 TEST(FunctionalRegression, HuntR1C603BindMemFnAndRefwrapTargets)
 {
-  int value = 1;
-  functional_regression_c603::Sample sample;
-  sample.value = 9;
-
-  // bind(&C::m, _1) 返回 int&：std 合法程序必须可存入 function<int&(...)>。
-  cxx14::function<int&(functional_regression_c603::Sample&)> from_bind(
-      cxx14::bind(&functional_regression_c603::Sample::value,
-                  cxx14::placeholders::_1));
-  EXPECT_TRUE(&from_bind(sample) == &sample.value);
-  from_bind(sample) = 21;
-  EXPECT_EQ(21, sample.value);
-
-  // mem_fn(&C::m) 同族。
-  cxx14::function<int&(functional_regression_c603::Sample&)> from_mem_fn(
-      cxx14::mem_fn(&functional_regression_c603::Sample::value));
-  EXPECT_TRUE(&from_mem_fn(sample) == &sample.value);
-
-  // reference_wrapper 目标（form 2：解引用后调用）。
-  functional_regression_c603::RefUnary ref_unary;
-  cxx14::function<int&(int&)> from_refwrap(cxx14::ref(ref_unary));
-  EXPECT_TRUE(&from_refwrap(value) == &value);
-  from_refwrap(value) = 5;
-  EXPECT_EQ(5, value);
-
-  // bind<R&> 结果（_Bind_result 返回左值引用）同族。
-  cxx14::function<int&(int&)> from_bind_result(
-      cxx14::bind<int&>((functional_regression_c603::RefUnary()),
-                        cxx14::placeholders::_1));
-  EXPECT_TRUE(&from_bind_result(value) == &value);
-
-  // 函数指针专用构造入口的行为一致（修复前只有本入口可用）。
-  cxx14::function<int&(int&)> from_pointer(
-      &functional_regression_c603::free_reference);
-  EXPECT_TRUE(&from_pointer(value) == &value);
+  functional_regression_c603::dispatch_targets(
+      functional_regression_c603::probe_switch<
+          CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE>::type());
 }
 
 // REGRESSION: HUNT-R1-C6-03

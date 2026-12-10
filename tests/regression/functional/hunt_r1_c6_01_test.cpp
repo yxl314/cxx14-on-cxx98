@@ -165,7 +165,8 @@ TEST(FunctionalRegression, HuntR1C601CallableFunctionAndMemberTargets)
   EXPECT_EQ(6, function_wrapper(argument));
 
   // const 函数对象经 cref 包装后仍可调用（const 档目标）。
-  const functional_regression_c601::Unary const_unary;
+  const functional_regression_c601::Unary const_unary =
+      functional_regression_c601::Unary();
   cxx14::reference_wrapper<const functional_regression_c601::Unary>
       cref_unary = cxx14::cref(const_unary);
   int unary_argument = 1;
