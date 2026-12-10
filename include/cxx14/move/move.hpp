@@ -97,7 +97,7 @@ struct is_class_or_union
 // `const T` 对函数类型仍等于 T（cv 被忽略），故 is_const<const T> 为假；
 // 数组要排除——C++98 中数组的 cv 修饰落在元素类型上，const 数组不满足
 // “const T 是 const 限定类型”，会被误判为函数。
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 /* C4180：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法探测手法），
  * MSVC /W4 给信息性告警；仅本模板定点抑制（非全局关告警）。 */
 # pragma warning(push)
@@ -108,7 +108,7 @@ struct is_function
 {
 	enum { value = (!is_array<T>::value && !is_const<const T>::value) ? 1 : 0 };
 };
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 # pragma warning(pop)
 #endif
 
@@ -186,7 +186,7 @@ struct has_tag_ctor
 {
 #if defined(CXX14_TT_CONSTRUCTIBLE)
 	enum { value = __is_constructible(T, const tag<T>&) ? 1 : 0 };
-#elif CXX14_COMPILER_MSVC
+#elif !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
 	/* MSVC 无 CXX14_TT_CONSTRUCTIBLE 的退化分支（仅作能力缺失兜底）。MSVC 的
 	   SFINAE 在**形参类型**里对依赖类型构造表达式做 sizeof 探测会误判为不可构造
 	   （同表达式放进 decltype/尾置返回类型则正确；GCC/Clang 两种写法等价）。MSVC

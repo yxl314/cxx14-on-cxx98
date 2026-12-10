@@ -44,7 +44,7 @@
 
 /* 旧 GCC（4.4/4.5）不支持 diagnostic push/pop，故对包含本头的 TU 关闭 -Wtype-limits
  * （仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC diagnostic ignored "-Wtype-limits"
 #endif
 namespace cxx14

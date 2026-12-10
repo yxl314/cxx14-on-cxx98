@@ -3,12 +3,12 @@
 
 // cxx14/detail/platform/os/clock.hpp —— platform::clock 接口（占位）
 //
-// clock 原语接口占位：不定义任何类型/函数；当前计时实现分布在各模块的
-// CXX14_PLATFORM_HAS_CLOCK_GETTIME 分支里（chrono / atomic_futex / gthread）。
-// 各后端在 os/<name>/ 下实现：POSIX clock_gettime / gettimeofday 兼容路径（含
-// macOS 无 pthread_mutex_timedlock 的回退口径）；Win32 GetSystemTimeAsFileTime /
-// QueryPerformanceCounter 等；SINGLE time() 级退化（诚实降级，不拿墙钟冒充
-// 单调时钟）。公开层经 platform_backend<id> 选择。
+// clock 原语接口占位：不定义任何类型/函数；计时原语由 os/<name>/clock.hpp 后端在
+// os/backend.hpp 的条件 include 中选定（POSIX clock_gettime / gettimeofday 兼容
+// 路径；Win32 GetSystemTimeAsFileTime / QueryPerformanceCounter；SINGLE time()
+// 级退化——诚实降级，不拿墙钟冒充单调时钟）。时钟源维度单值选择
+// CXX14_CLOCK_SOURCE_ID 由 os/backend.hpp 从后端探测结果映射并派生
+// CXX14_CHRONO_HAS_MONOTONIC_CLOCK；公开层经 platform_backend<id> 取类型。
 // 本目录是后端轴：允许系统头/原始宏；不实现 C++14 语义（steady_clock 等仍由
 // chrono 模块组合）。
 

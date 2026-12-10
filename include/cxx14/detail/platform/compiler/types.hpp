@@ -7,7 +7,6 @@
 // __GNUC__/__clang__ 自行分档，只消费这里给出的归一化设施：
 //   CXX14_LONG_LONG_DIAG_PUSH/POP  long long 的 -pedantic 告警抑制作用域
 //                                  （GCC>=4.6 / Clang 有 diagnostic push；GCC4.4 退化为空）
-//   CXX14_DETAIL_LONG_LONG_PUSH/POP  历史兼容名（= 上两者，type_traits 使用）
 //   compiler::long_long / unsigned_long_long  带 __extension__ 抑制的 64 位有/无符号整型
 // 本目录是 compiler 轴后端：允许读编译器原始宏/扩展拼写；业务头与 select/ 不得模仿。
 
@@ -16,7 +15,7 @@
 /* BUG-TT-011a 回退档：GCC 4.4/4.5 不支持 #pragma GCC diagnostic 的 push/ignored
  * "-Wlong-long"（实测 4.4.7：诊断名未知、告警照旧），但支持文件内直接写的
  * #pragma GCC system_header。该档只把本头当系统头；GCC 4.6+ 走下面的精确区段。 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC system_header
 #endif
 
@@ -30,7 +29,7 @@
 	_Pragma("clang diagnostic push")                                          \
 		_Pragma("clang diagnostic ignored \"-Wc++11-long-long\"")
 # define CXX14_LONG_LONG_DIAG_POP _Pragma("clang diagnostic pop")
-#elif CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 4006
+#elif CXX14_COMPILER_GNU_AT_LEAST_4006
 # define CXX14_LONG_LONG_DIAG_PUSH                                            \
 	_Pragma("GCC diagnostic push")                                            \
 		_Pragma("GCC diagnostic ignored \"-Wlong-long\"")
@@ -39,10 +38,6 @@
 # define CXX14_LONG_LONG_DIAG_PUSH
 # define CXX14_LONG_LONG_DIAG_POP
 #endif
-
-/* 历史兼容名（type_traits 与部分业务头使用）。 */
-#define CXX14_DETAIL_LONG_LONG_PUSH CXX14_LONG_LONG_DIAG_PUSH
-#define CXX14_DETAIL_LONG_LONG_POP CXX14_LONG_LONG_DIAG_POP
 
 namespace cxx14
 {

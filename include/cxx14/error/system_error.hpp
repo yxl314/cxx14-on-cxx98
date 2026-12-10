@@ -491,7 +491,7 @@ namespace __detail_system_error
 inline string
 __errno_message(int __i)
 {
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_HAS_STRERROR_S
   char __buf[128];
   if (::strerror_s(__buf, sizeof(__buf), __i) == 0)
     return string(__buf);

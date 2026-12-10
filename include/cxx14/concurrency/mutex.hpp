@@ -197,7 +197,7 @@ class __timed_mutex_impl
  protected:
   // P1：相对超时基准时钟——优先单调时钟（steady 语义）；当前 OS 后端没有单调
   // 时钟源（SINGLE 诚实降级）时退到 system_clock 墙钟，并在文档标注 B 边界。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
   typedef chrono::steady_clock __wait_for_clock_t;
 #else
   typedef chrono::system_clock __wait_for_clock_t;

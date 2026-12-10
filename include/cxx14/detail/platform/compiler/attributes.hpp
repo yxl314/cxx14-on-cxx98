@@ -7,12 +7,11 @@
 // __typeof__ → decltype、_Pragma → __pragma）。
 //
 // 位置约定（每个宏只有一种合法位置，调用点按此摆放）：CXX14_ALIGNAS(n) 放
-// struct/class/union 关键字之后、名字之前；CXX14_NORETURN / CXX14_FORCE_INLINE /
-// CXX14_NOINLINE / CXX14_ATTRIBUTE_WEAK 是声明说明符前缀（MSVC 无 weak 语义）；
-// CXX14_PURE / CXX14_CONST / CXX14_ATTRIBUTE_UNUSED / CXX14_ATTRIBUTE_MAY_ALIAS
-// 是声明尾部；CXX14_EXTENSION 是语句前缀（压 -pedantic 告警）；CXX14_ALIGNOF /
-// CXX14_ALIGNOF_OBJ 是表达式、CXX14_TYPEOF 是类型/表达式推导、CXX14_PRAGMA 是
-// pragma 算子；CXX14_SYSTEM_HEADER 独占文件顶部一行。
+// struct/class/union 关键字之后、名字之前；CXX14_NORETURN / CXX14_FORCE_INLINE
+// 是声明说明符前缀；CXX14_PURE / CXX14_ATTRIBUTE_UNUSED /
+// CXX14_ATTRIBUTE_MAY_ALIAS 是声明尾部；CXX14_ALIGNOF 是表达式、
+// CXX14_TYPEOF 是类型/表达式推导；CXX14_SYSTEM_HEADER 独占文件顶部一行。
+// 只保留有消费点的设施（死宏由 platform_guard R8 拦截）。
 //
 // 业务头纪律：不允许新增裸 __attribute__ / __declspec / _MSC_VER；一律使用本文件
 // 的 CXX14_* 宏。本目录是 compiler 轴后端：允许 GNU/MSVC 属性拼写与编译器原始宏。
@@ -26,16 +25,11 @@
 
 # define CXX14_ALIGNAS(n) __declspec(align(n))
 # define CXX14_ALIGNOF(T) __alignof(T)
-/* 表达式版对齐（见下面 GNU 分支同名宏说明；MSVC 的 __alignof 接受表达式）。 */
-# define CXX14_ALIGNOF_OBJ(x) __alignof(x)
 # define CXX14_NORETURN __declspec(noreturn)
-# define CXX14_NOINLINE __declspec(noinline)
 # define CXX14_FORCE_INLINE __forceinline
 # define CXX14_ATTRIBUTE_UNUSED
 # define CXX14_ATTRIBUTE_MAY_ALIAS
-# define CXX14_ATTRIBUTE_WEAK
 # define CXX14_PURE
-# define CXX14_CONST
 
 #else /* GNU / Clang（以及其它支持 GNU 属性语法的后端） */
 
@@ -85,33 +79,17 @@ struct alignof_abi
 # define CXX14_ALIGNOF(T) __alignof__(T)
 #endif
 
-/* 表达式版对齐查询（GNU/Clang 的 __alignof__ 也接受表达式实参）。
- * CXX14_ALIGNOF 在 i386 上按 ABI 对齐的探针结构体求值，只接受**类型**实参；
- * 原子后端构造 __atomic_is_lock_free 的“最小对齐指针”提示时传的是成员表达式
- * （`_M_i`），故单独保留表达式口径（不参与 alignment_of 的 C++14 等价性）。 */
-# define CXX14_ALIGNOF_OBJ(x) __alignof__(x)
-
 # define CXX14_NORETURN __attribute__((noreturn))
-# define CXX14_NOINLINE __attribute__((noinline))
 # define CXX14_FORCE_INLINE inline __attribute__((always_inline))
 # define CXX14_ATTRIBUTE_UNUSED __attribute__((unused))
 # define CXX14_ATTRIBUTE_MAY_ALIAS __attribute__((__may_alias__))
-# define CXX14_ATTRIBUTE_WEAK __attribute__((weak))
 # define CXX14_PURE __attribute__((pure))
-# define CXX14_CONST __attribute__((const))
 
 #endif
 
 /* ---------------------------------------------------------------------------
- * 2. 语法扩展占位与类型推导
+ * 2. 类型推导
  * ------------------------------------------------------------------------- */
-/* __extension__：压 -pedantic 对 GNU 扩展语法（long long 等）的告警。 */
-#if CXX14_COMPILER_MSVC
-# define CXX14_EXTENSION
-#else
-# define CXX14_EXTENSION __extension__
-#endif
-
 /* typeof：C++98 无标准写法；GNU 用 __typeof__，MSVC 走 C++11 decltype
  * （MSVC 的 C++14 模式 /std:c++14 一定可用）。表达式/类型实参均可。 */
 #if CXX14_COMPILER_MSVC
@@ -121,16 +99,8 @@ struct alignof_abi
 #endif
 
 /* ---------------------------------------------------------------------------
- * 3. pragma 封装
+ * 3. system_header 封装
  * ------------------------------------------------------------------------- */
-#if CXX14_COMPILER_MSVC
-/* MSVC 的 _Pragma 支持因版本而异，统一用 __pragma（19.x 全支持）。 */
-# define CXX14_PRAGMA(x) __pragma(x)
-#else
-/* 标准惯用法：_Pragma(#x) 把 token 串转成 pragma 字符串。 */
-# define CXX14_PRAGMA(x) _Pragma(#x)
-#endif
-
 /* 把本文件剩余内容当系统头处理（只抑制告警，不改语义）。
  * GCC/Clang 支持 "#pragma GCC system_header"；MSVC 无等价物，退化为空。
  * 用法：文件顶部独占一行写 CXX14_SYSTEM_HEADER（宏展开为 pragma 算子）。 */

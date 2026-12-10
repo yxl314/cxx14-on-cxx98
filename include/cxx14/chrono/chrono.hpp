@@ -82,7 +82,7 @@ CXX14_SYSTEM_HEADER
  * 原文关键字。用户 TU 可能自带同名兼容宏，本头**恒临时覆盖**这两个名字（本库纯
  * C++98 单一标准），并用 push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一
  * 手法），保证 #include 本头前后用户宏状态不变——不能无条件 #undef 用户宏。 */
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+# if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
 # endif
@@ -1240,7 +1240,7 @@ namespace chrono
 
 /* 恢复用户宏（与上方的 push_macro 成对；用户原本未定义则恢复为未定义）。
  * 不能无条件 #undef——那会把用户宏永久删掉。 */
-# if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+# if CXX14_COMPILER_KNOWN
 #  pragma pop_macro("noexcept")
 #  pragma pop_macro("constexpr")
 # else

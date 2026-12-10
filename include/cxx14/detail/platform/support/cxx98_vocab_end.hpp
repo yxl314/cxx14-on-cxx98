@@ -7,7 +7,7 @@
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 CXX14_SYSTEM_HEADER
 
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_KNOWN
 # if !defined(__GLIBCXX__)
 // pop_macro 恢复变参宏会触发 -Wvariadic-macros（cpp 在 pop 处重新定义一次）；
 // 与 ext_shim_end.hpp 同一手法就地屏蔽。

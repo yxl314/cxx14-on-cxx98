@@ -196,7 +196,7 @@ struct __vector_has_tag_assign
 	struct __tag_assign_yes { char _M_pad[2]; };
 	struct __tag_assign_no { char _M_pad; };
 
-#if CXX14_COMPILER_MSVC
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
 	/* MSVC 对形参类型里的依赖表达式 SFINAE 会误判（同 move.hpp has_tag_ctor
 	   的注释）：改用 trailing return type + decltype，语义等价。 */
 	template <typename _Up>

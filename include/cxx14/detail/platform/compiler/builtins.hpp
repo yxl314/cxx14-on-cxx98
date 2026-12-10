@@ -6,9 +6,9 @@
 // GNU/Clang 的 __builtin_* 与 __has_builtin 探测在 MSVC 上的等价物集中在本
 // 文件；宏名/展开值/退化语义与平台层既有实现逐字一致（调用点不受影响）：
 //   __has_builtin(x)：GCC 10+/Clang 透传；MSVC 未定义 → 0
-//   __builtin_expect(x, c) → (x)；__builtin_unreachable() → __assume(0)
-//   __builtin_abort() → std::abort()；__builtin_memset/ceil → std::memset/ceil
-//   __builtin_constant_p(x) → 0；__builtin_clz/clzl/ctzl/popcountl → 内联循环
+//   __builtin_expect(x, c) → (x)；__builtin_abort() → std::abort()；
+//   __builtin_memset/ceil → std::memset/ceil；__builtin_clz/clzl/ctzl/popcountl
+//   → 内联循环
 // 使用约定：不要手写 __builtin_*，改用这里的 CXX14_ 宏（新增编译器只改平台层
 // compiler 轴）；CXX14_BUILTIN_* 一律为函数式宏；本文件不定义 C++ 类型/函数
 // 接口（MSVC 分支的 C 库头与其辅助函数只为给宏提供等价实现）。
@@ -30,25 +30,12 @@
 #endif
 
 /* ---------------------------------------------------------------------------
- * 2. 分支预测 / 可达性 / 推断
+ * 2. 分支预测
  * ------------------------------------------------------------------------- */
 #if CXX14_COMPILER_MSVC
-# define CXX14_LIKELY(x) (x)
-# define CXX14_UNLIKELY(x) (x)
 # define CXX14_BUILTIN_EXPECT(x, c) (x)
-# define CXX14_ASSUME(c) __assume(c)
-# define CXX14_UNREACHABLE() __assume(0)
 #else
-# define CXX14_LIKELY(x) __builtin_expect(!!(x), 1)
-# define CXX14_UNLIKELY(x) __builtin_expect(!!(x), 0)
 # define CXX14_BUILTIN_EXPECT(x, c) __builtin_expect((x), (c))
-# define CXX14_ASSUME(c) ((void)0)
-# if CXX14_COMPILER_CLANG || (CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 4005)
-#  define CXX14_UNREACHABLE() __builtin_unreachable()
-# else
-/* GCC 4.4 没有 __builtin_unreachable；退化为 trap（语义同为不返回）。 */
-#  define CXX14_UNREACHABLE() __builtin_trap()
-# endif
 #endif
 
 /* ---------------------------------------------------------------------------
@@ -65,7 +52,6 @@
 # define CXX14_BUILTIN_ABORT() ::std::abort()
 # define CXX14_BUILTIN_MEMSET(p, v, n) ::std::memset((p), (v), (n))
 # define CXX14_BUILTIN_CEIL(x) ::std::ceil((x))
-# define CXX14_BUILTIN_CONSTANT_P(x) 0
 
 namespace cxx14
 {
@@ -130,7 +116,6 @@ popcount32(unsigned int __x)
 # define CXX14_BUILTIN_ABORT() __builtin_abort()
 # define CXX14_BUILTIN_MEMSET(p, v, n) __builtin_memset((p), (v), (n))
 # define CXX14_BUILTIN_CEIL(x) __builtin_ceil((x))
-# define CXX14_BUILTIN_CONSTANT_P(x) __builtin_constant_p(x)
 # define CXX14_BUILTIN_CLZ(x) __builtin_clz(x)
 # define CXX14_BUILTIN_CLZL(x) __builtin_clzl(x)
 # define CXX14_BUILTIN_CTZL(x) __builtin_ctzl(x)
@@ -153,6 +138,16 @@ popcount32(unsigned int __x)
 
 /* 业务头归一化名（= CXX14_HAS_BUILTIN；原 CXX14_HAS_* 名保留给测试/历史）。 */
 #define CXX14_COMPILER_HAS_BUILTIN(x) CXX14_HAS_BUILTIN(x)
+
+/* __is_trivially_destructible 内建可用档：clang 提供，GCC 只有
+ * __has_trivial_destructor（已废弃，-Wdeprecated-builtins）。container/deque.hpp
+ * 按该能力选择平凡析构判据（不在公共头写编译器族判断）。 */
+#if CXX14_COMPILER_CLANG \
+    && CXX14_COMPILER_HAS_BUILTIN(__is_trivially_destructible)
+# define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 1
+#else
+# define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 0
+#endif
 
 /* 编译器/CPU 全内存屏障（seq_cst 栅栏的等价物）：
  *   GNU/Clang  : __asm__ __volatile__("" ::: "memory") —— 编译器序 + 调用方

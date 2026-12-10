@@ -11,7 +11,8 @@
 //
 // 轴内分工（本文件只是总伞头）：version/traits/attributes/builtins 分文件实现
 // 编译器族/版本/能力宏/属性/内建等价物；编译器**族**由 detect.hpp 统一探测后
-// 输出 CXX14_COMPILER_MSVC / _CLANG / _GNU / _OTHER（本轴只消费）。
+// 输出 CXX14_COMPILER_MSVC / _CLANG / _GNU（本轴只消费；未知族为三者皆 0，
+// 用 CXX14_COMPILER_KNOWN 判断）。
 //
 // 使用约定
 //   1) 本头是 detail 内部设施，不承诺 ABI/接口兼容；只允许库头包含。

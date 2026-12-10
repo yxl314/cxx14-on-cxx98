@@ -41,7 +41,7 @@
 #include <cxx14/move/move.hpp>
 // 异常 ABI 选择器：按平台归一化事实只选一个 ABI 后端（Itanium EH / MSVC EH），
 // 由它提供 exception_ptr_abi_storage 存储适配类型与 exception_ptr_abi_* 原语；
-// 能力宏 CXX14_ABI_{ITANIUM,MSVC}_EH_AVAILABLE 在本层归一化消费。
+// 能力宏 CXX14_HAS_ITANIUM_EH / CXX14_HAS_MSVC_EH 在本层归一化消费。
 #include <cxx14/detail/error/abi_eh_include.hpp>
 
 namespace cxx14
@@ -63,7 +63,7 @@ using ::std::terminate;
 using ::std::terminate_handler;
 using ::std::set_terminate;
 
-#if CXX14_ABI_ITANIUM_EH_AVAILABLE || CXX14_ABI_MSVC_EH_AVAILABLE
+#if CXX14_HAS_ITANIUM_EH || CXX14_HAS_MSVC_EH
 
 // exception_ptr（GCC: bits/exception_ptr.h 的 C++14 分支；唯一公开壳）
 //
@@ -436,8 +436,7 @@ rethrow_if_nested(const _Ex &__ex)
 
 #else // 无可用异常 ABI 后端
 
-// 无可用异常 ABI（CXX14_ABI_ITANIUM_EH_AVAILABLE == 0 且
-// CXX14_ABI_MSVC_EH_AVAILABLE == 0）
+// 无可用异常 ABI（CXX14_HAS_ITANIUM_EH == 0 且 CXX14_HAS_MSVC_EH == 0）
 //
 // 场景：非 Itanium 异常 ABI 且非 MSVC；或 MSVC /EHs-；或 Itanium 族
 // -fno-exceptions（__EXCEPTIONS 未定义）。本扩展不提供 exception_ptr /
@@ -451,7 +450,7 @@ rethrow_if_nested(const _Ex &__ex)
 // CXX14_COMPILER_HAS_EXCEPTIONS 退化为 abort()，故本降级下 error.hpp 的
 // 非抛路径完全可用（见 docs/cxx14兼容说明.md 的编译器开关边界）。
 
-#endif // CXX14_ABI_ITANIUM_EH_AVAILABLE || CXX14_ABI_MSVC_EH_AVAILABLE
+#endif // CXX14_HAS_ITANIUM_EH || CXX14_HAS_MSVC_EH
 
 } // namespace cxx14
 

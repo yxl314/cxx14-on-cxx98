@@ -6,11 +6,12 @@
 // 异常 ABI 的**唯一选择点**。按 ABI 归一化事实
 // （abi/select.hpp，来自 detect.hpp）只 include 一个 ABI 后端：
 //
-//   CXX14_HAS_ITANIUM_EH == 1                     → abi/itanium.hpp
-//   CXX14_ABI_MSVC == 1 且 /EH 开档（CXX14_HAS_MSVC_EH） → abi/msvc.hpp
+//   CXX14_HAS_ITANIUM_EH == 1  → abi/itanium.hpp
+//   CXX14_HAS_MSVC_EH == 1     → abi/msvc.hpp
 //   其它（未知 ABI / Itanium 族 -fno-exceptions / MSVC /EHs-）→ 不 include
-//   任何后端：exception_ptr / nested_exception 族由业务头按旧兼容宏诚实降级，
-//   abi/select.hpp 的宏仍可用。
+//   任何后端：exception_ptr / nested_exception 族由业务头按
+//   CXX14_HAS_ITANIUM_EH / CXX14_HAS_MSVC_EH 能力宏诚实降级；
+//   abi/select.hpp 的 CXX14_EP_BACKEND_ID 仍可用（值为 unavailable）。
 //
 // 两个后端（abi/itanium.hpp、abi/msvc.hpp）分别提供 Itanium _Unwind/__cxa_*
 // 与 MS EH（SEH）的布局、动态类型解码，以及 exception_ptr_abi_* 原语 +

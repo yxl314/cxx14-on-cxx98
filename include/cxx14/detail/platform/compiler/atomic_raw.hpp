@@ -5,6 +5,8 @@
 //
 // 编译器原子内建/保留名的唯一平台入口：atomic 模块只保留语义与公开接口，正文通过
 // CXX14_ATOMIC_RAW_* 宏调用本头；raw token 只允许出现在 detail/platform/** 内。
+// CXX14_ATOMIC_RAW_{LOAD_N,STORE_N,COMPARE_EXCHANGE_N} 的两套后端（__atomic_* 内建 /
+// 无内建 shim 路由）都在本头定义，atomic 模块只消费，不再自带第二份定义。
 //
 // 契约：宏名稳定、参数按 GCC 内建同名签名；本头不定义任何公开类型。
 
@@ -77,6 +79,20 @@
 #if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
 # define CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(__s, __p) \
     __atomic_always_lock_free((__s), (__p))
+#endif
+
+#if !CXX14_ATOMIC_USE_BUILTINS
+/* 无 __atomic_* 内建的编译器（g++ 4.4.7 等）：atomic 模块用三后端（SYNC/MSVC/LOCK）
+ * 提供同名 shim 函数（CXX14_ATOMIC_*_SHIM，定义在 atomic 模块的
+ * detail::atomic_builtin_shim 命名空间；宏只在类体里展开，定义顺序无碍）。
+ * 三个保留名在此统一路由，保证 raw token 只在本头出现。 */
+# define CXX14_ATOMIC_RAW_LOAD_N(__p, __o) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_LOAD_N_SHIM((__p), (__o))
+# define CXX14_ATOMIC_RAW_STORE_N(__p, __v, __o) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_STORE_N_SHIM((__p), (__v), (__o))
+# define CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(__p, __e, __d, __w, __s, __f) \
+    ::cxx14::detail::atomic_builtin_shim::CXX14_ATOMIC_COMPARE_EXCHANGE_N_SHIM( \
+        (__p), (__e), (__d), (__w), (__s), (__f))
 #endif
 
 #endif

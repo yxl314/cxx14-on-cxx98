@@ -4,12 +4,17 @@
 // cxx14/detail/platform/compiler/atomic_backend.hpp —— 原子后端探测与选择
 //
 // 把原子后端探测 + 选择 + C++14 无锁属性宏收进 compiler 轴后端（探测允许读原始
-// 编译器宏）。对外名字分两类：兼容宏 CXX14_HAS_ATOMIC_*（测试/既有调用方按名字
-// 读取，保持不变）与归一化消费宏 CXX14_ATOMIC_USE_*、CXX14_ATOMIC_BACKEND*、
-// ATOMIC_*_LOCK_FREE、CXX14_DETAIL_CPU_RELAX。
-// 选择规则：__atomic_* > __sync_* > MSVC _Interlocked* > 锁池；
-// -DCXX14_FORCE_*_BACKEND 显式覆盖优先。本文件是 compiler 轴后端：允许读编译器
-// 原始宏/写扩展拼写；业务头与 select/ 不得模仿。
+// 编译器宏）。命名按平台层统一模型：
+//   * 能力宏：CXX14_HAS_ATOMIC_BUILTINS / CXX14_HAS_SYNC_BUILTINS /
+//     CXX14_HAS_MSVC_ATOMIC / CXX14_HAS_ALWAYS_LOCK_FREE（按实际探测；
+//     允许 -D 覆盖）；
+//   * 单值选择：CXX14_ATOMIC_BACKEND_ID ∈ {atomic, sync, msvc, lock}
+//     （-DCXX14_FORCE_{ATOMIC,SYNC,LOCK}_BACKEND 显式覆盖优先）；
+//   * 派生使用名：CXX14_ATOMIC_USE_{BUILTINS,SYNC,MSVC,ALWAYS_LOCK_FREE}
+//     （= 对应能力宏，消费点不动）、ATOMIC_*_LOCK_FREE、CXX14_DETAIL_CPU_RELAX。
+// 选择规则：__atomic_* > __sync_* > MSVC _Interlocked* > 锁池。
+// 本文件是 compiler 轴后端：允许读编译器原始宏/写扩展拼写；业务头与 select/
+// 不得模仿。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/detail/platform/compiler/types.hpp>
@@ -18,13 +23,6 @@
 
 /* ---- 单序政策特性宏（供使用方条件编译探测）---- */
 #define CXX14_ATOMIC_SEQ_CST_ONLY 1
-
-/* ---- 编译器品牌（只用于诊断输出，后端一律按能力判据分派）---- */
-#if defined(__clang__)
-# define CXX14_DETAIL_COMPILER_CLANG __clang_major__
-#elif defined(__GNUC__)
-# define CXX14_DETAIL_COMPILER_GCC __GNUC__
-#endif
 
 /* ---- __sync_*：GCC 4.1 引入，Clang 全系支持 ---- */
 #if defined(CXX14_HAS_SYNC_BUILTINS)
@@ -64,15 +62,15 @@
 #endif
 
 /* ---- __atomic_always_lock_free(尺寸, 地址)：编译期判断宽度是否恒无锁 ---- */
-#if defined(CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE)
+#if defined(CXX14_HAS_ALWAYS_LOCK_FREE)
   /* 允许构建方显式覆盖。 */
 #elif CXX14_HAS_ATOMIC_BUILTINS \
       && (CXX14_HAS_BUILTIN(__atomic_always_lock_free) \
           || (defined(__GNUC__) && !defined(__clang__) \
               && (((__GNUC__ * 100) + __GNUC_MINOR__) >= 700)))
-# define CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE 1
+# define CXX14_HAS_ALWAYS_LOCK_FREE 1
 #else
-# define CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE 0
+# define CXX14_HAS_ALWAYS_LOCK_FREE 0
 #endif
 
 /* ---- MSVC intrinsics 后端（MSVC 19.51 / x86 与 x64；见 msvc_atomic.hpp）---- */
@@ -83,10 +81,6 @@
 #else
 # define CXX14_HAS_MSVC_ATOMIC 0
 #endif
-
-/* ---- 短别名（既有对外宏，保持兼容）---- */
-#define CXX14_HAS_ATOMIC CXX14_HAS_ATOMIC_BUILTINS
-#define CXX14_HAS_SYNC   CXX14_HAS_SYNC_BUILTINS
 
 /* MSVC 无 __atomic_* 或 __sync_* 内建，其 seq_cst 后端为
  * platform/compiler/msvc_atomic.hpp 的 _Interlocked* 内建；本头在该分支下
@@ -101,35 +95,35 @@
 # error "cxx14/atomic/atomic.hpp: 当前编译器既不提供 __atomic_* 也不提供 __sync_*，也没有 MSVC intrinsics 后端，无法实现原子操作与自旋锁。"
 #endif
 
-/* ---- 后端标识 ---- */
-#define CXX14_ATOMIC_BACKEND_LOCK   0
-#define CXX14_ATOMIC_BACKEND_SYNC   1
-#define CXX14_ATOMIC_BACKEND_ATOMIC 2
-#define CXX14_ATOMIC_BACKEND_MSVC   3
+/* ---- 后端标识（单值选择，唯一 owner）---- */
+#define CXX14_ATOMIC_BACKEND_ID_LOCK   0
+#define CXX14_ATOMIC_BACKEND_ID_SYNC   1
+#define CXX14_ATOMIC_BACKEND_ID_ATOMIC 2
+#define CXX14_ATOMIC_BACKEND_ID_MSVC   3
 
-/* ---- 默认后端：__atomic_* > __sync_* > MSVC _Interlocked* > 锁 ---- */
+/* ---- 默认后端：__atomic_* > __sync_* > MSVC _Interlocked* > 锁池 ---- */
 #if defined(CXX14_FORCE_LOCK_BACKEND)
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_LOCK
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_LOCK
 #elif defined(CXX14_FORCE_SYNC_BACKEND)
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_SYNC
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_SYNC
 #elif defined(CXX14_FORCE_ATOMIC_BACKEND)
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_ATOMIC
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_ATOMIC
 #elif CXX14_HAS_ATOMIC_BUILTINS
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_ATOMIC
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_ATOMIC
 #elif CXX14_HAS_MSVC_ATOMIC
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_MSVC
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_MSVC
 #else
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_SYNC
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_SYNC
 #endif
 
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC) && !CXX14_HAS_SYNC_BUILTINS
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC) && !CXX14_HAS_SYNC_BUILTINS
 # error "CXX14_FORCE_SYNC_BACKEND: 目标编译器没有 __sync_* 内建，无法启用 sync 后端。"
 #endif
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_ATOMIC) && !CXX14_HAS_ATOMIC_BUILTINS
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_ATOMIC) && !CXX14_HAS_ATOMIC_BUILTINS
 # error "CXX14_FORCE_ATOMIC_BACKEND: 目标编译器没有 __atomic_* 内建，无法启用 atomic 后端。"
 #endif
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC) && !CXX14_HAS_MSVC_ATOMIC
-# error "CXX14_ATOMIC_BACKEND_MSVC: 目标编译器没有 MSVC intrinsics 后端（非 MSVC）。"
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC) && !CXX14_HAS_MSVC_ATOMIC
+# error "CXX14_ATOMIC_BACKEND_ID_MSVC: 目标编译器没有 MSVC intrinsics 后端（非 MSVC）。"
 #endif
 
 /* ---- SYNC 后端内联可用性 → 无 486+ RMW 目标降级锁池 ----
@@ -145,20 +139,26 @@
  * 宏与运行期不矛盾）。这是平台边界（无 486 RMW 的 i386），登记
  * docs/test-contract/atomic.md B5；有 486+ RMW 的目标（el6 i686、x86_64、ARMv7+）
  * 行为不变。MSVC 走 _Interlocked* 后端、与 __sync_* 无关；非 SYNC 后端不受影响。 */
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC) \
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC) \
     && !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
-# define CXX14_ATOMIC_SYNC_DOWNGRADED 1
-# undef CXX14_ATOMIC_BACKEND
-# define CXX14_ATOMIC_BACKEND CXX14_ATOMIC_BACKEND_LOCK
+# undef CXX14_ATOMIC_BACKEND_ID
+# define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_LOCK
 #endif
 
-/* 供测试/消费方门控：最终是否真的运行在 __sync_* 内联可用的 SYNC 后端。
- * （FORCE_LOCK/FORCE_ATOMIC 或 i386 降级后为 0。） */
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC)
-# define CXX14_ATOMIC_SYNC_ACTIVE 1
-#else
-# define CXX14_ATOMIC_SYNC_ACTIVE 0
-#endif
+/* 旧名兼容：历史调用方/测试按 CXX14_ATOMIC_BACKEND / _LOCK / _SYNC / _ATOMIC /
+ * _MSVC 读取后端选择（本库既有名字），这里前向映射到单值 ID，取值/语义不变。
+ * 消费点无需改动；新代码应使用 CXX14_ATOMIC_BACKEND_ID*。 */
+#define CXX14_ATOMIC_BACKEND           CXX14_ATOMIC_BACKEND_ID
+#define CXX14_ATOMIC_BACKEND_LOCK      CXX14_ATOMIC_BACKEND_ID_LOCK
+#define CXX14_ATOMIC_BACKEND_SYNC      CXX14_ATOMIC_BACKEND_ID_SYNC
+#define CXX14_ATOMIC_BACKEND_ATOMIC    CXX14_ATOMIC_BACKEND_ID_ATOMIC
+#define CXX14_ATOMIC_BACKEND_MSVC      CXX14_ATOMIC_BACKEND_ID_MSVC
+
+/* 供测试/消费方门控：最终是否真的运行在 __sync_* 内联可用的 SYNC 后端
+ * （由 ATOMIC_BACKEND_ID 派生的兼容/测试读取名；FORCE_LOCK/FORCE_ATOMIC 或
+ * i386 降级后为 0）。 */
+#define CXX14_ATOMIC_SYNC_ACTIVE \
+    (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC)
 
 /* ---- 自旋等待提示：x86 用 pause，ARM 用 yield，其他架构空转 ---- */
 #if defined(__i386__) || defined(__x86_64__)
@@ -181,10 +181,12 @@
  *   * 其余后端：有 __GCC_ATOMIC_*_LOCK_FREE（GCC >= 4.7 / Clang）时取编译器
  *     权威答案（0 = 永不无锁 / 1 = 有时 / 2 = 恒无锁），没有（GCC 4.4 等）时
  *     按 __sync_* 可用性给保守值 1。运行期以 is_lock_free() 为准。 */
-#if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_LOCK)
+/* CXX14_ATOMIC_FALLBACK_LOCK_FREE：无编译器权威宏时的保守无锁值（测试/消费方
+ * 按名读取，保留兼容名）。 */
+#if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_LOCK)
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 0
 # define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 0
-#elif (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_MSVC)
+#elif (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC)
 /* MSVC 后端：1/2/4/8 字节在 x86/x64 上恒无锁（对齐由类型布局保证）。 */
 # define CXX14_ATOMIC_FALLBACK_LOCK_FREE 2
 # define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 0
@@ -294,12 +296,11 @@
 # endif
 #endif
 
-/* 业务头归一化消费名：能力事实仍由本后端探测，业务头只用这些名字，不再出现
- * CXX14_HAS_* 能力分支。 */
+/* 业务头归一化消费名（由能力宏派生；消费点不动）：能力事实仍由本后端探测，
+ * 业务头只用这些名字。 */
 #define CXX14_ATOMIC_USE_BUILTINS          CXX14_HAS_ATOMIC_BUILTINS
 #define CXX14_ATOMIC_USE_SYNC              CXX14_HAS_SYNC_BUILTINS
 #define CXX14_ATOMIC_USE_MSVC              CXX14_HAS_MSVC_ATOMIC
-#define CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE  CXX14_HAS_ATOMIC_ALWAYS_LOCK_FREE
-#define CXX14_ATOMIC_COMPILER_HAS_BUILTIN(x) CXX14_HAS_BUILTIN(x)
+#define CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE  CXX14_HAS_ALWAYS_LOCK_FREE
 
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_BACKEND_HPP

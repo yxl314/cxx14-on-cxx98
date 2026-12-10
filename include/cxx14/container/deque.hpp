@@ -94,7 +94,7 @@
 // 该 builtin（-Wdeprecated-builtins，probe_headers 92 条告警全部来自这里），
 // 改用 __is_trivially_destructible；GCC 4.4 只有 __has_trivial_destructor，
 // 故按编译器分档（本库 type_traits 不提供 is_trivially_destructible）。
-#if CXX14_COMPILER_CLANG && CXX14_COMPILER_HAS_BUILTIN(__is_trivially_destructible)
+#if CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE
 # define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __is_trivially_destructible(_Tp)
 #else
 # define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __has_trivial_destructor(_Tp)
@@ -150,7 +150,7 @@ struct __has_tag_assign
   struct __tag_assign_yes { char _M_pad[2]; };
   struct __tag_assign_no { char _M_pad; };
 
-#if CXX14_COMPILER_MSVC
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
   /* MSVC 对形参类型里的依赖表达式 SFINAE 会误判（同 move.hpp has_tag_ctor
      的注释）：改用 trailing return type + decltype，语义等价。 */
   template <typename _Up>

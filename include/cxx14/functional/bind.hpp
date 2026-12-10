@@ -33,7 +33,7 @@
 /* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
  * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
  * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：_Bind 构造函数内联 fntest::widget 数组的 -Wuninitialized 假阳性 */
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
+#if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC diagnostic ignored "-Wuninitialized"
 #endif
 namespace cxx14
@@ -122,7 +122,7 @@ struct is_reference_wrapper<reference_wrapper<_Tp> > : public true_type
 {
 };
 
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 /* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
  * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
  * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
@@ -141,7 +141,7 @@ struct _Maybe_wrap_member_pointer
   }
 };
 
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 # pragma warning(pop)
 #endif
 template <typename _Tp, typename _Class>

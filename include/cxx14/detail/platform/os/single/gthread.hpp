@@ -46,19 +46,14 @@ typedef int __gthread_cond_t;
 typedef int __gthread_t;
 typedef int __gthread_time_t;
 
-/* GCC: bits/gthr-single.h 把 __GTHREADS/__GTHREADS_CXX0X 定义为 **0**（宏已定义、
-   值为 0），使 <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端仍然提供
-   once_flag/call_once（__gthread_once 为单线程实现）。本移植同语义：
-   CXX14_GTHREADS 定义为 0，故 `#ifdef CXX14_GTHREADS` 成立。 */
+/* GCC: bits/gthr-single.h 把 __GTHREADS 定义为 **0**（宏已定义、值为 0），使
+   <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端仍然提供 once_flag/call_once
+   （__gthread_once 为单线程实现）。本移植同语义：CXX14_GTHREADS 定义为 0，
+   故 `#ifdef CXX14_GTHREADS` 成立。 */
 #define CXX14_GTHREADS 0
-#define CXX14_GTHREADS_CXX0X 0
 #define CXX14_GTHREAD_ONCE_INIT 0
-#define CXX14_GTHREAD_MUTEX_INIT 0
-#define CXX14_GTHREAD_MUTEX_INIT_FUNCTION(mx) do {} while (0)
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
-#define CXX14_GTHREAD_COND_INIT 0
-#define CXX14_GTHREAD_TIME_INIT {0,0}
 
 static inline int
 CXX14_PLATFORM_THREAD_ACTIVE_P (void)
@@ -243,9 +238,7 @@ __gthread_cond_destroy (__gthread_cond_t* __cond CXX14_UNUSED)
 
 /* 读写锁：单线程退化——所有加锁恒成功、解锁无操作（无并发能力，语义诚实：
  * 单线程里读写锁不可能阻塞，故 try_lock/timed 一律成功）。 */
-#define CXX14_GTHREAD_HAS_RWLOCK 1
 #define CXX14_GTHREAD_HAS_RWLOCK_TIMED 0
-#define CXX14_GTHREAD_RWLOCK_INIT 0
 typedef int __gthread_rwlock_t;
 
 static inline int

@@ -11,9 +11,9 @@
 //
 // 产出 1（旧宏，语义/取值不变）：CXX14_PLATFORM_POSIX/WINDOWS/HAS_PTHREAD/HAS_FUTEX/
 //   HAS_CLOCK_GETTIME/HAS_SYSCALL、CXX14_GTHREAD_PTHREAD/_WIN32/_SINGLE。
-// 产出 2（归一化宏，业务头只依赖这些）：CXX14_PLATFORM_SINGLE、CXX14_COMPILER_GNU/
-//   _CLANG/_MSVC、CXX14_ARCH_X86/_X86_64/_ARM/_ARM64/_GENERIC、CXX14_ABI_ITANIUM/_MSVC、
-//   CXX14_PLATFORM_ID/CXX14_COMPILER_ID/CXX14_ARCH_ID/CXX14_ABI_ID（枚举值 token）。
+// 产出 2（归一化宏/ID）：CXX14_COMPILER_GNU/_CLANG/_MSVC、CXX14_ARCH_X86/
+//   _X86_64/_ARM/_ARM64、CXX14_ABI_ITANIUM/_MSVC，以及平台 ID token
+//   CXX14_PLATFORM_ID（三套 OS 后端一一对应；其余轴用能力宏表达）。
 // 注意：_ID 宏展开为 select/platform_id.hpp 的枚举常量，使用点必须已包含该头；单独包含
 // 本头时只应使用能力宏。
 // 用户覆盖（与旧配置一致）：-DCXX14_GTHREAD_SINGLE、-DCXX14_PLATFORM_NO_POSIX、
@@ -111,13 +111,6 @@
 # define CXX14_GTHREAD_SINGLE 1
 #endif
 
-/* 归一化：本次构建是否选中单线程后端（P3/P6 后用 trait 代替；P1 保留宏供旧分支使用）。 */
-#if defined(CXX14_GTHREAD_SINGLE)
-# define CXX14_PLATFORM_SINGLE 1
-#else
-# define CXX14_PLATFORM_SINGLE 0
-#endif
-
 /* ---------------------------------------------------------------------------
  * 4. 编译器族（归一化）
  *
@@ -128,22 +121,18 @@
 # define CXX14_COMPILER_MSVC 1
 # define CXX14_COMPILER_CLANG 0
 # define CXX14_COMPILER_GNU 0
-# define CXX14_COMPILER_OTHER 0
 #elif defined(__clang__)
 # define CXX14_COMPILER_MSVC 0
 # define CXX14_COMPILER_CLANG 1
 # define CXX14_COMPILER_GNU 0
-# define CXX14_COMPILER_OTHER 0
 #elif defined(__GNUC__)
 # define CXX14_COMPILER_MSVC 0
 # define CXX14_COMPILER_CLANG 0
 # define CXX14_COMPILER_GNU 1
-# define CXX14_COMPILER_OTHER 0
 #else
 # define CXX14_COMPILER_MSVC 0
 # define CXX14_COMPILER_CLANG 0
 # define CXX14_COMPILER_GNU 0
-# define CXX14_COMPILER_OTHER 1
 #endif
 
 /* ---------------------------------------------------------------------------
@@ -154,31 +143,26 @@
 # define CXX14_ARCH_X86 0
 # define CXX14_ARCH_ARM 0
 # define CXX14_ARCH_ARM64 0
-# define CXX14_ARCH_GENERIC 0
 #elif defined(__i386__) || defined(_M_IX86)
 # define CXX14_ARCH_X86_64 0
 # define CXX14_ARCH_X86 1
 # define CXX14_ARCH_ARM 0
 # define CXX14_ARCH_ARM64 0
-# define CXX14_ARCH_GENERIC 0
 #elif defined(__aarch64__) || defined(_M_ARM64)
 # define CXX14_ARCH_X86_64 0
 # define CXX14_ARCH_X86 0
 # define CXX14_ARCH_ARM 0
 # define CXX14_ARCH_ARM64 1
-# define CXX14_ARCH_GENERIC 0
 #elif defined(__arm__) || defined(_M_ARM)
 # define CXX14_ARCH_X86_64 0
 # define CXX14_ARCH_X86 0
 # define CXX14_ARCH_ARM 1
 # define CXX14_ARCH_ARM64 0
-# define CXX14_ARCH_GENERIC 0
 #else
 # define CXX14_ARCH_X86_64 0
 # define CXX14_ARCH_X86 0
 # define CXX14_ARCH_ARM 0
 # define CXX14_ARCH_ARM64 0
-# define CXX14_ARCH_GENERIC 1
 #endif
 
 /* ---------------------------------------------------------------------------
@@ -212,34 +196,6 @@
 # define CXX14_PLATFORM_ID ::cxx14::detail::platform::id_single
 #endif
 
-#if CXX14_COMPILER_MSVC
-# define CXX14_COMPILER_ID ::cxx14::detail::platform::compiler_msvc
-#elif CXX14_COMPILER_CLANG
-# define CXX14_COMPILER_ID ::cxx14::detail::platform::compiler_clang
-#elif CXX14_COMPILER_GNU
-# define CXX14_COMPILER_ID ::cxx14::detail::platform::compiler_gnu
-#else
-# define CXX14_COMPILER_ID ::cxx14::detail::platform::compiler_other
-#endif
-
-#if CXX14_ARCH_X86_64
-# define CXX14_ARCH_ID ::cxx14::detail::platform::arch_x86_64
-#elif CXX14_ARCH_X86
-# define CXX14_ARCH_ID ::cxx14::detail::platform::arch_x86
-#elif CXX14_ARCH_ARM64
-# define CXX14_ARCH_ID ::cxx14::detail::platform::arch_arm64
-#elif CXX14_ARCH_ARM
-# define CXX14_ARCH_ID ::cxx14::detail::platform::arch_arm
-#else
-# define CXX14_ARCH_ID ::cxx14::detail::platform::arch_generic
-#endif
-
-#if CXX14_ABI_MSVC
-# define CXX14_ABI_ID ::cxx14::detail::platform::abi_msvc
-#elif CXX14_ABI_ITANIUM
-# define CXX14_ABI_ID ::cxx14::detail::platform::abi_itanium
-#else
-# define CXX14_ABI_ID ::cxx14::detail::platform::abi_unknown
-#endif
-
+/* 其余轴（编译器/架构/ABI）不需要导出的预处理 ID token：能力宏已足够表达，
+ * TMP 分发需要的枚举类型保留在 select/platform_id.hpp（mutation 点一处）。 */
 #endif // CXX14_DETAIL_PLATFORM_DETECT_HPP

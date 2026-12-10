@@ -10,8 +10,9 @@
 //
 // TMP 约束：只用非类型模板参数（枚举）+ 类模板全特化/偏特化；C++98 下用 enum
 // 常量表达；不使用 constexpr / decltype / variadic templates / 复杂 SFINAE。
-// 注意：各 ID 值由 detect.hpp 以 CXX14_*_ID 宏给出，枚举名与 detect.hpp 里的
-// token 一一对应，改动必须同步（platform_guard 会约束 select/ 不出现原始宏）。
+// 注意：OS 轴由 detect.hpp 以 CXX14_PLATFORM_ID token 给出（三套 OS 后端与三个
+// 枚举值一一对应）；编译器/架构/ABI 三轴的枚举保留为 TMP 分发类型，预处理侧只
+// 用归一化能力宏（不做 #if ID 判断）。platform_guard 约束 select/ 不出现原始宏。
 
 #include <cxx14/detail/platform/detect.hpp>
 

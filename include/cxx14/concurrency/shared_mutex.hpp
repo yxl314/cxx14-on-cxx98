@@ -170,7 +170,7 @@ class shared_timed_mutex
 
   // 相对超时基准——优先单调时钟（steady 语义）；无单调时钟后端（SINGLE 诚实
   // 降级）退 system_clock 墙钟（B 边界，与 thread.hpp 同口径）。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
+#if CXX14_CHRONO_HAS_STEADY_CLOCK
   typedef chrono::steady_clock __wait_for_clock_t;
 #else
   typedef chrono::system_clock __wait_for_clock_t;

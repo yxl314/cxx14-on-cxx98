@@ -5,7 +5,7 @@
 // <cxx14/error/exception.hpp>）：
 //   * MS EH（SEH）只读 ABI 布局：EXCEPTION_RECORD 前缀、_ThrowInfo /
 //     _CatchableTypeArray / _CatchableType（x64 image-relative 偏移、x86 绝对指针两套）；
-//   * CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现（-DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭布局依赖）；
+//   * CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现（只读解码 vcruntime 的 EH 布局）；
 //   * exception_ptr ABI 原语（委托宿主 vcruntime 的 __ExceptionPtr* 稳定 ABI 入口）；
 //   * exception_ptr_abi_storage = 宿主 std::exception_ptr（x64 16B/x86 8B）。
 // 选择边界：由 <cxx14/detail/platform/abi/eh.hpp> 在 CXX14_HAS_MSVC_EH==1 时 include。
@@ -46,13 +46,6 @@
  * platform.hpp 引入；这里显式 include 以说明依赖）。 */
 #include <cxx14/detail/platform/select/exception_ops.hpp>
 
-// CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现策略（见文件头“可行性结论 3”）：
-//   1 = 解码 vcruntime 的 EXCEPTION_RECORD/_ThrowInfo 只读布局（默认）；
-//   0 = 不做内部布局依赖，CXX14_EXCEPTION_TYPE_CXA() 恒返回空（研究/保守回退）。
-#ifndef CXX14_ABI_MSVC_EP_TYPEINFO
-# define CXX14_ABI_MSVC_EP_TYPEINFO 1
-#endif
-
 namespace cxx14
 {
 namespace detail
@@ -76,8 +69,6 @@ struct host_exception_ptr
 
 typedef char host_exception_ptr_size_check[
   sizeof(host_exception_ptr) == sizeof(::std::exception_ptr) ? 1 : -1];
-
-#if CXX14_ABI_MSVC_EP_TYPEINFO
 
 // 二、MSVC EH 只读布局（来源：MSVC 随附的 <ehdata_values.h>/<ehdata.h>/
 // <ehdata_forceinclude.h>/<rttidata.h>/<winnt.h>，逐字对照）：只声明解码需要的字段；
@@ -255,18 +246,6 @@ exception_type_of(const ::std::exception_ptr &__ep) throw()
   return __type->type_descriptor;
 #endif
 }
-
-#else // !CXX14_ABI_MSVC_EP_TYPEINFO
-
-// 保守回退：不做 vcruntime 内部布局依赖，类型查询恒为空（与 libc++ 的
-// exception_ptr 不提供类型查询同一边界）。
-inline const ::std::type_info *
-exception_type_of(const ::std::exception_ptr &) throw()
-{
-  return 0;
-}
-
-#endif // CXX14_ABI_MSVC_EP_TYPEINFO
 
 } // namespace msvc
 } // namespace abi

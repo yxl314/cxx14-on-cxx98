@@ -72,7 +72,7 @@
 // 建立在 Itanium C++ ABI 的 __cxa_* 运行库上（见
 // docs/cxx14差分-02-STL.md）；非 Itanium ABI 平台
 // （CXX14_HAS_ITANIUM_EH == 0）不提供该设施，故 future 模块不可用。
-#if !CXX14_ABI_ITANIUM_EH_AVAILABLE && !CXX14_ABI_MSVC_EH_AVAILABLE
+#if !CXX14_HAS_ITANIUM_EH && !CXX14_HAS_MSVC_EH
 # error "cxx14/concurrency/future 依赖异常 ABI（exception_ptr）；当前平台无可用的 Itanium/MSVC EH ABI，future 不可用（error 模块仍可用，见 docs/cxx14差分-02-STL.md）"
 #endif
 
@@ -263,7 +263,7 @@ struct future_status
 namespace detail
 {
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+#if CXX14_COMPILER_GNU_BEFORE_5000
 /* GCC 4.4 对“带默认 bool 的偏特化基类 + 嵌套 typelist”会误实例化
    __async_result_of<_Fn, int>；这里用「显式 bool 实参的辅助模板」条件给出
    type：弱结果类型缺省时 __async_result_base 没有 type，async 重载决议里的
@@ -453,7 +453,7 @@ template <typename _Fn, typename _A0>
 future<typename __async_result_of<_Fn, typelist<_A0, null_type > >::type>
 async(launch __policy, const _Fn &__fn, const _A0 &__a0);
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+#if CXX14_COMPILER_GNU_BEFORE_5000
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
@@ -3222,7 +3222,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
   return future<__res_type>(__state);
 }
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+#if CXX14_COMPILER_GNU_BEFORE_5000
 template <typename _Fn, typename _A0>
 typename enable_if<!__is_launch_policy<typename decay<_Fn>::type>::value,
     future<typename __async_result_or_void<_Fn, typelist<_A0, null_type > >::type> >::type
@@ -3874,7 +3874,7 @@ async(const cxx14::tag<_Fn> &__fn,
   return async<_Fn>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn);
 }
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 5000
+#if CXX14_COMPILER_GNU_BEFORE_5000
 // 旧 GCC 在返回类型的嵌套 typelist 上沿用非 tag 版本同款写法
 // （enable_if 返回类型）；现代分支与非 tag arity>=2 一致。
 template <typename _Fn, typename _A0>

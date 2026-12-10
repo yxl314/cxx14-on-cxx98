@@ -23,7 +23,7 @@
 # define __ATOMIC_SEQ_CST 5
 #endif
 
-#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4007
+#if CXX14_COMPILER_GNU_BEFORE_4007
 # ifndef __is_final
 #  define __is_final(_Tp) 0
 # endif

@@ -16,7 +16,7 @@
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 CXX14_SYSTEM_HEADER
 
-#if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_KNOWN
 /* libstdc++ 宿主不启用窗口（宿主自身会在标准头里定义/重定义这些宏；
  * 若 pop 会删掉宿主后续需要的定义，见头注释「平台条件」）。 */
 # if !defined(__GLIBCXX__)

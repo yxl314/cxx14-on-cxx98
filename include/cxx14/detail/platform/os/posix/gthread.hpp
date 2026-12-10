@@ -31,7 +31,6 @@ namespace concurrency
 
 // pthread 后端（GCC: bits/gthr-posix.h）
 #define CXX14_GTHREADS 1
-#define CXX14_GTHREADS_CXX0X 1
 
 typedef pthread_t __gthread_t;
 typedef pthread_key_t __gthread_key_t;
@@ -41,12 +40,6 @@ typedef pthread_mutex_t __gthread_recursive_mutex_t;
 typedef pthread_cond_t __gthread_cond_t;
 typedef struct timespec __gthread_time_t;
 
-/* POSIX like conditional variables are supported.  Please look at comments
-   in gthr.h for details. */
-#define CXX14_GTHREAD_HAS_COND	1
-
-#define CXX14_GTHREAD_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
-#define CXX14_GTHREAD_MUTEX_INIT_FUNCTION __gthread_mutex_init_function
 #define CXX14_GTHREAD_ONCE_INIT PTHREAD_ONCE_INIT
 #if defined(PTHREAD_RECURSIVE_MUTEX_INITIALIZER)
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER
@@ -55,8 +48,6 @@ typedef struct timespec __gthread_time_t;
 #else
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION __gthread_recursive_mutex_init_function
 #endif
-#define CXX14_GTHREAD_COND_INIT PTHREAD_COND_INITIALIZER
-#define CXX14_GTHREAD_TIME_INIT {0,0}
 
 // GCC 6.4 的 __gthrw 弱引用机制：本库不启用弱符号，统一展开为直接调用。
 // 宏名必须用本库私有的 CXX14_GTHRW_（**不能**沿用 GCC 的 `__gthrw_`）：宿主
@@ -330,16 +321,9 @@ __gthread_cond_destroy (__gthread_cond_t* __cond)
 
 // 读写锁原语（非 GCC gthr 原文；cxx14 新增，供 <shared_mutex> 使用）。
 // 公共头 shared_mutex.hpp 只调 __gthread_rwlock_*，不直接出现 pthread API（红线 §12-6）。
-// 能力宏：
-//   CXX14_GTHREAD_HAS_RWLOCK        1 = 有读写锁原语（pthread 后端或单线程退化）
-//   CXX14_GTHREAD_HAS_RWLOCK_TIMED  1 = 有带超时的读写锁原语（pthread 平台探测）
-#define CXX14_GTHREAD_HAS_RWLOCK 1
-
+// 能力宏：CXX14_GTHREAD_HAS_RWLOCK_TIMED（1 = 有带超时的读写锁原语，
+// 由下方平台探测给出）；读写锁类型与操作见后。
 typedef pthread_rwlock_t __gthread_rwlock_t;
-
-#if defined(PTHREAD_RWLOCK_INITIALIZER)
-#define CXX14_GTHREAD_RWLOCK_INIT PTHREAD_RWLOCK_INITIALIZER
-#endif
 
 static inline int
 __gthread_rwlock_init (__gthread_rwlock_t *__rwlock)
