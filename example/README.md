@@ -21,3 +21,8 @@ std 设施替换为 `cxx14::`」的移植验证。三个快照均已删除 `.git
   `std::move/std::forward` 与可变参数模板保持宿主。
 - 许可证：各目录自带上游 LICENSE（`cpp-sort/LICENSE.txt`、`concurrentqueue/LICENSE.md`、
   `range-v3/LICENSE.txt`），以各自条款为准。
+
+## 原版基线
+
+三个项目的**未移植原版**（同一 pin）另存于 `third_party/example/`，用于对照与移植脚本重放：
+`diff -rq third_party/example/<project> example/<project>` 可查看全部移植改动。
