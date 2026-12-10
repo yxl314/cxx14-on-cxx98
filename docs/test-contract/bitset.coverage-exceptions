@@ -31,3 +31,7 @@ cxx14/bitset/bitset.hpp:1154 sha=c2b7df6201fd [EH] to_string 返回 basic_string
 cxx14/bitset/bitset.hpp:1163 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
 cxx14/bitset/bitset.hpp:1170 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
 cxx14/bitset/bitset.hpp:1177 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+
+# 2026-12 多机严格档修复后补登（R23 告警抑制守卫 / libc++ sentry / EH 落板）
+cxx14/bitset/bitset.hpp:1415 sha=54463e41cea7 [platform] 提取器 sentry 构造在 libstdc++ 下不抛（仅 libc++ sentry 路径抛）：catch 分支平台限定，libc++ 下由 bitset_io_test 覆盖（macOS 实测通过）
+cxx14/bitset/bitset.hpp:1417 sha=f6e54252655b [platform] 同上：badbit 置位行仅在 libc++ sentry 抛异常时执行
