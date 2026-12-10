@@ -3,8 +3,10 @@
 // 契约来源：docs/test-contract/cxx14.md 的 §1 A/B 行
 //   #4 用户预定义宏在伞头 include 后原样保留（push_macro/pop_macro 窗口恢复）；
 //   #6 宿主宏环境不改变（不得改写/删除宿主宏）；
-//   #7 库宏残留面白名单（公开能力宏长期可用；历史内部宏已随兼容层删除，
-//      白名单同步移除相关项）。
+//   #7 库宏残留面白名单（HUNT-R1-C9-01 按实测登记为 4 类：`CXX14_DETAIL_*` /
+//      非 detail include guard / 公开能力·平台选择宏 / 已登记内部实现宏；
+//      本 TU 锁「白名单宏在伞头 include 后仍存在/可用」，完整名单快照见
+//      tests/regression/cxx14/hunt_r1_c9_01_test.cpp）。
 //
 // 观测手段：字符串化快照（#x）——宏未定义时字符串化为其拼写，已定义时字符串化
 // 为展开结果，因此「被删除 / 被改写 / 泄漏」都可观察，且不需要任何 #if 探测。
@@ -31,6 +33,11 @@
 
 #define CXX14_TEST_STRINGIZE_RAW(x) #x
 #define CXX14_TEST_STRINGIZE(x) CXX14_TEST_STRINGIZE_RAW(x)
+
+// 契约 #7：白名单宏在伞头 include 后仍定义——展开后的字符串化结果不等于未展开
+// 拼写（未定义时两者相等）。展开含顶层逗号的对象式宏用 `(MACRO)` 传入。
+#define CXX14_TEST_EXPECT_MACRO_DEFINED(expr) \
+  EXPECT_STRNE(#expr, CXX14_TEST_STRINGIZE(expr))
 
 // ---- 契约 #4：用户宏在伞头之前定义（模拟用户 TU；普通名字，不宏化关键字） ----
 #define CXX14_TEST_USER_OBJECT 0x2A
@@ -126,4 +133,33 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   typedef CXX14_TYPELIST_2(int, char) two_types;
   EXPECT_EQ(2u, (unsigned)(cxx14::tuple_size<two_types>::value));
   EXPECT_TRUE((bool)(cxx14::contains<two_types, char>::value));
+
+  // #7 四类白名单逐族代表（实测 398 的族口径；完整快照见回归用例）：
+  // ① CXX14_DETAIL_*（内部实现/适配宏 + detail guard）
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_DETAIL_PP_CAT(a, b));
+  // ② 非 detail include guard
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_CXX14_HPP);
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_MOVE_H);
+  // ③ 公开能力/平台选择宏（版本/能力/架构/原子/PP 计数）
+  EXPECT_EQ(8, CXX14_VERSION_MAJOR);
+  EXPECT_EQ(3, CXX14_VERSION_MINOR);
+  EXPECT_EQ(1, CXX14_VERSION_PATCH);
+  EXPECT_EQ(
+      1, CXX14_ARCH_X86 + CXX14_ARCH_X86_64 + CXX14_ARCH_ARM + CXX14_ARCH_ARM64);
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_HAS_RTTI));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_COMPILER_KNOWN));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_ATOMIC_BACKEND_ID));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((ATOMIC_BOOL_LOCK_FREE));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_PLATFORM_ID));
+  EXPECT_EQ(3, CXX14_PP_NARG(a, b, c));
+  // ④ 已登记内部实现宏（原 85 个未登记；代表）
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_ALIGNAS(8));
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_ALIGNOF(int));
+  CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_TYPEOF(0));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_NORETURN));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FORCE_INLINE));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FUNCTIONAL_TEMPLATE_PARAMS_1));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FUNCTIONAL_ARG_NAMES_2));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CLASSIC));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_DIAGNOSTIC_PUSH_MSVC()));
 }

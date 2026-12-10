@@ -917,16 +917,23 @@ inline void swap_one(T& a, T& b)
 // ---------------------------------------------------------------------------
 // 元素交换分派：pair / tuple 成员 swap 的公共唯一实现
 //
-// 复合类型（pair、tuple）的元素 swap 按元素能力分派，规则与 std 容器逐元素 swap
-// 同口径：
-//   1) 元素有成员 swap（本库 pair/tuple 自身、unique_ptr 等）-> a.swap(b)，
+// 复合类型（pair、tuple）的元素 swap 按 C++14 [pairs]/[tuple.swap] 的**逐元素
+// 无限定 swap**（两阶段查找）语义分派：
+//   1) 元素 ADL 定制 swap（或更特化的宿主 std swap）-> 经调用方的 ADL 兜底策略
+//      无限定调用（`using std::swap; swap(a,b)`），定制 swap 必须被调用
+//      （HUNT-R1-C8-01/02/03）；
+//   2) 元素有成员 swap（本库 pair/tuple 自身、unique_ptr 等）-> a.swap(b)，
 //      嵌套复合类型由此递归到最终标量；
-//   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换，
+//   3) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换，
 //      move-only / 拷贝抛异常元素可用）；
-//   3) 其余 -> 调用方提供的兜底策略（pair 用 std::swap，tuple 用 ADL swap）。
+//   4) 其余 -> 调用方提供的兜底策略（pair 用 ADL swap，tuple 用 ADL swap）。
+//
+// 步骤 1 用 has_adl_swap 判定“ADL 定制 swap 确实优于泛型 swap”，从而既不静默
+// 绕过用户定制 swap，也不把本库的 tag/成员 swap 能力让给不可用的 std::swap
+// （tag 可移动且无赋值入口的类型 std::swap 不可用）。
 //
 // pair.hpp 与 tuple.hpp 的原实现是同一分派框架的两份拷贝；本类是唯一实现：两个模块
-// 只传各自兜底策略，分派顺序/语义逐字不变。
+// 只传各自兜底策略（均为两阶段 ADL swap，语义与标准逐元素无限定 swap 一致）。
 // ---------------------------------------------------------------------------
 template<typename T>
 struct has_member_swap
@@ -938,7 +945,75 @@ struct has_member_swap
 	enum { value = sizeof(_S_test<T>(0)) == 1 };
 };
 
+// “T 是否有 ADL 定制 swap（比泛型 `T&,T&` 更优）”。
+// C++98 无法直接探测“无限定 swap 解析到的是不是 std::swap”，改用**双歧义探针**：
+//   * 探测命名空间内 using 引入两个同签名、只声明不定义的
+//     `template<class T> void swap(T&, T&)` 作为泛型候选；
+//   * 若 T 的关联命名空间提供非模板（或更特化的模板）swap，则 `swap(a,b)` 有唯一
+//     最优解 -> 表达式合法 -> value=1；
+//   * 若只有两个泛型探针（以及签名同级的 std::swap，ADL 去重后仍二义）-> 重载决议
+//     二义 -> 在直接上下文（形参类型 sizeof）内 SFINAE 失败 -> value=0。
+// 宿主 std 的泛型 std::swap 与更特化 std swap（basic_string/vector 等）按标准
+// 重载决议区分：前者判 0（继续走本库成员/tag 分派），后者判 1（ADL 调用等价）。
+// 只对类/联合类型实例化（标量/指针/枚举走兜底）。
+// MSVC 的形参 SFINAE 不可靠（同 has_tag_ctor），该档改用 trailing return type +
+// decltype 的等价探针（仅 MSVC 分支，GCC/Clang 走参数档）。
+namespace adl_swap_probe
+{
+namespace a
+{
+template<typename T> void swap(T&, T&);
+}
+namespace b
+{
+template<typename T> void swap(T&, T&);
+}
+namespace detail
+{
+using a::swap;
+using b::swap;
+
+template<typename T>
+struct test_impl
+{
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+	template<typename U>
+	static auto test(int) -> decltype(swap(*(U *)0, *(U *)0), yes_type());
+
+	template<typename U>
+	static no_type test(...);
+#else
+	template<typename U>
+	static yes_type test(char (*)[sizeof(swap(*(U *)0, *(U *)0), 0)]);
+
+	template<typename U>
+	static no_type test(...);
+#endif
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+};
+} // namespace detail
+} // namespace adl_swap_probe
+
+template<typename T, bool = is_class_or_union<T>::value>
+struct has_adl_swap_impl
+{
+	enum { value = 0 };
+};
+
+template<typename T>
+struct has_adl_swap_impl<T, true>
+{
+	enum { value = adl_swap_probe::detail::test_impl<T>::value };
+};
+
+template<typename T>
+struct has_adl_swap
+{
+	enum { value = has_adl_swap_impl<T>::value };
+};
+
 template<typename T, typename Fallback,
+	 bool AdlSwap = has_adl_swap<T>::value,
 	 bool Move = has_tag_ctor<T>::value,
 	 bool MemberSwap = has_member_swap<T>::value,
 	 bool TagAssign = has_tag_assign<T>::value>
@@ -947,27 +1022,37 @@ struct element_swap_dispatch
 	static void apply(T& a, T& b) { Fallback::apply(a, b); }
 };
 
-template<typename T, typename Fallback, bool TagAssign>
-struct element_swap_dispatch<T, Fallback, true, false, TagAssign>
+/* 1) 元素 ADL 定制 swap 优先：标准逐元素无限定 swap 语义（无限定调用经 ADL
+   两阶段查找命中元素命名空间的定制 swap）。 */
+template<typename T, typename Fallback,
+	 bool Move, bool MemberSwap, bool TagAssign>
+struct element_swap_dispatch<T, Fallback, true, Move, MemberSwap, TagAssign>
 {
-	/* 有 tag 构造、无成员 swap：走 swap_dispatch 三档（tag 赋值可用时三次
-	   tag 移动；仅 tag 构造时混合路径）。 */
+	static void apply(T& a, T& b) { Fallback::apply(a, b); }
+};
+
+/* 3) 有 tag 构造、无成员 swap：走 swap_dispatch 三档（tag 赋值可用时三次
+   tag 移动；仅 tag 构造时混合路径）。 */
+template<typename T, typename Fallback, bool TagAssign>
+struct element_swap_dispatch<T, Fallback, false, true, false, TagAssign>
+{
 	static void apply(T& a, T& b)
 	{
 		swap_dispatch<true, TagAssign>::apply(a, b);
 	}
 };
 
-// 有成员 swap 的可移动类型（本库 pair/tuple / unique_ptr 等）：成员 swap 是
-// std 逐元素语义的等价入口，优先于 tag 三交换（避免丢值）。
+// 2) 有成员 swap 的可移动类型（本库 pair/tuple / unique_ptr 等）：成员 swap 是
+// std 逐元素语义的等价入口，优先于 tag 三交换（避免丢值）。ADL 定制 swap 已在
+// 步骤 1 优先命中，故此档只处理“无 ADL 定制 swap”的情况。
 template<typename T, typename Fallback, bool TagAssign>
-struct element_swap_dispatch<T, Fallback, true, true, TagAssign>
+struct element_swap_dispatch<T, Fallback, false, true, true, TagAssign>
 {
 	static void apply(T& a, T& b) { a.swap(b); }
 };
 
 template<typename T, typename Fallback, bool TagAssign>
-struct element_swap_dispatch<T, Fallback, false, true, TagAssign>
+struct element_swap_dispatch<T, Fallback, false, false, true, TagAssign>
 {
 	static void apply(T& a, T& b) { a.swap(b); }
 };

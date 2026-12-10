@@ -211,6 +211,173 @@ struct _Lvalue_arg_probe<_Tp &>
   typedef _Tp &type;
 };
 
+// —— C6-03：调用结果到 R 的可转换性判定（保留左值引用结果） ——
+//
+// C++14 [func.wrap.func.con] p2 要求 `INVOKE(declval<F&>(), declval<Arg>()...)`
+// 的结果可隐式转换到 R；R = T& 时返回 T& 是合法返回值。原实现用
+// `CXX14_TYPEOF(调用表达式) + is_convertible` 判定，但 GNU/Clang 的
+// `CXX14_TYPEOF` 展开为 C 语义的 `__typeof__`：对左值表达式剥掉引用
+// （`__typeof__(f())` 得 int 而不是 int&），`is_convertible<int, int&>` 为假 →
+// `function<T&(Args...)>` 的泛型构造（类可调用体 / bind 结果 / mem_fn 结果 /
+// reference_wrapper）被误拒；MSVC 档 `CXX14_TYPEOF = decltype` 保留引用，
+// 无此问题。
+//
+// 修正：稳定探针档（GCC>=5 / Clang，见 CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE）
+// 改用 `_Lvalue_callable_sink<_R>::_S_take(调用结果)` 的形参绑定判定——左值
+// 引用结果可绑非 const 左值引用形参（R = T& 合法），右值结果不能（R = T& 仍
+// 拒绝），与 C++14 结果到 R 的隐式转换语义一致；调用结果为 void（R 非 void）
+// 时该表达式在现代编译器上是替换失败，判 false。非稳定档（MSVC 的 decltype /
+// 老 GCC）保留原判定：MSVC 本来就正确；GCC<5 维持既有 B 类近似（R 为左值
+// 引用结果的拒绝边界不修复，与既有成员指针探针门控同一口径）。
+//
+// 统一入口 _Lvalue_conv_result_N：形参 R 为 void 或成员指针档（form 1/3）委托
+// 既有 _Lvalue_conv_probe_N；form 0/2（普通可调用体 / reference_wrapper
+// 解引用）且 R 非 void 时按上面的 sink 绑定判定（仅稳定探针档）。
+template <bool _IsVoid, int _Form, typename _F, typename _R>
+struct _Lvalue_conv_probe_0;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1>
+struct _Lvalue_conv_probe_1;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2>
+struct _Lvalue_conv_probe_2;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3>
+struct _Lvalue_conv_probe_3;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_conv_probe_4;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_conv_probe_5;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_conv_probe_6;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_conv_probe_7;
+template <bool _IsVoid, int _Form, typename _F, typename _R,
+          typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_conv_probe_8;
+
+template <bool _IsVoid, int _Form, typename _F, typename _R>
+struct _Lvalue_conv_result_0
+{
+  static const bool value = _Lvalue_conv_probe_0<_IsVoid, _Form, _F, _R>::value;
+};
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+template <typename _F, typename _R>
+struct _Lvalue_conv_result_0<false, 0, _F, _R>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      declval<_U &>()()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+
+template <typename _F, typename _R>
+struct _Lvalue_conv_result_0<false, 2, _F, _R>
+{
+  template <typename _U>
+  static char
+  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
+      declval<_U &>().get()()), 0))]);
+  template <typename _U>
+  static char (&_S_test(...))[2];
+  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+};
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+// 各元数实参探测表达式（declval<Arg>() 的 C++98 近似，见 _Lvalue_arg_probe）。
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_0
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_1 declval<typename _Lvalue_arg_probe<_A1>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_2 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_3 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_4 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_5 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_6 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_7 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()
+#define CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_8 declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()
+
+// 统一入口（1~8 元）：默认委托既有转换探针（R=void / 成员指针档 / 非稳定档）。
+#define CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(n)                             \
+  template <bool _IsVoid, int _Form, typename _F, typename _R,            \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                        \
+  struct _Lvalue_conv_result_##n                                         \
+  {                                                                      \
+    static const bool value =                                            \
+        _Lvalue_conv_probe_##n<_IsVoid, _Form, _F, _R,                   \
+                               CXX14_FUNCTIONAL_TYPE_PARAMS_##n>::value;  \
+  };
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+// form 0/2 + R 非 void：sink 形参绑定判定（保留左值引用结果）。
+#define CXX14_FUNCTIONAL_LVALUE_CONV_SINK(n)                                \
+  template <typename _F, typename _R,                                      \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                          \
+  struct _Lvalue_conv_result_##n<false, 0, _F, _R,                         \
+                                 CXX14_FUNCTIONAL_TYPE_PARAMS_##n>         \
+  {                                                                        \
+    template <typename _U>                                                 \
+    static char                                                            \
+    _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(            \
+        declval<_U &>()(CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_##n)), 0))]);   \
+    template <typename _U>                                                 \
+    static char (&_S_test(...))[2];                                        \
+    static const bool value = sizeof(_S_test<_F>(0)) == 1;                 \
+  };                                                                       \
+  template <typename _F, typename _R,                                      \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                          \
+  struct _Lvalue_conv_result_##n<false, 2, _F, _R,                         \
+                                 CXX14_FUNCTIONAL_TYPE_PARAMS_##n>         \
+  {                                                                        \
+    template <typename _U>                                                 \
+    static char                                                            \
+    _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(            \
+        declval<_U &>().get()(CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_##n)),    \
+        0))]);                                                             \
+    template <typename _U>                                                 \
+    static char (&_S_test(...))[2];                                        \
+    static const bool value = sizeof(_S_test<_F>(0)) == 1;                 \
+  };
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(1)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(2)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(3)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(4)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(5)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(6)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(7)
+CXX14_FUNCTIONAL_LVALUE_CONV_RESULT(8)
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(1)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(2)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(3)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(4)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(5)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(6)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(7)
+CXX14_FUNCTIONAL_LVALUE_CONV_SINK(8)
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+#undef CXX14_FUNCTIONAL_LVALUE_CONV_SINK
+#undef CXX14_FUNCTIONAL_LVALUE_CONV_RESULT
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_0
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_1
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_2
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_3
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_4
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_5
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_6
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_7
+#undef CXX14_FUNCTIONAL_LVALUE_PROBE_ARGS_8
+
 // 调用形态：0=普通可调用体直接调用；1=成员指针经 mem_fn；
 //           2=reference_wrapper 解引用后直接调用；3=reference_wrapper 包成员指针。
 template <typename _F, bool _IsRefWrap = _Invoke_is_refwrap<_F>::value>
@@ -630,7 +797,7 @@ struct _Lvalue_callable_0_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R>
 struct _Lvalue_callable_0_dispatch<true, _Form, _F, _R>
-    : _Lvalue_conv_probe_0<is_void<_R>::value, _Form, _F, _R>
+    : _Lvalue_conv_result_0<is_void<_R>::value, _Form, _F, _R>
 {
 };
 
@@ -1363,7 +1530,7 @@ struct _Lvalue_callable_1_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_callable_1_dispatch<true, _Form, _F, _R, _A1>
-    : _Lvalue_conv_probe_1<is_void<_R>::value, _Form, _F, _R, _A1>
+    : _Lvalue_conv_result_1<is_void<_R>::value, _Form, _F, _R, _A1>
 {
 };
 
@@ -1514,7 +1681,7 @@ struct _Lvalue_callable_2_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_callable_2_dispatch<true, _Form, _F, _R, _A1, _A2>
-    : _Lvalue_conv_probe_2<is_void<_R>::value, _Form, _F, _R, _A1, _A2>
+    : _Lvalue_conv_result_2<is_void<_R>::value, _Form, _F, _R, _A1, _A2>
 {
 };
 
@@ -1665,7 +1832,7 @@ struct _Lvalue_callable_3_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_callable_3_dispatch<true, _Form, _F, _R, _A1, _A2, _A3>
-    : _Lvalue_conv_probe_3<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3>
+    : _Lvalue_conv_result_3<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3>
 {
 };
 
@@ -1816,7 +1983,7 @@ struct _Lvalue_callable_4_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_callable_4_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
-    : _Lvalue_conv_probe_4<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4>
+    : _Lvalue_conv_result_4<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4>
 {
 };
 
@@ -1967,7 +2134,7 @@ struct _Lvalue_callable_5_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_callable_5_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
-    : _Lvalue_conv_probe_5<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : _Lvalue_conv_result_5<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
 };
 
@@ -2118,7 +2285,7 @@ struct _Lvalue_callable_6_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_callable_6_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
-    : _Lvalue_conv_probe_6<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : _Lvalue_conv_result_6<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
 };
 
@@ -2269,7 +2436,7 @@ struct _Lvalue_callable_7_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_callable_7_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
-    : _Lvalue_conv_probe_7<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : _Lvalue_conv_result_7<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
 };
 
@@ -2420,7 +2587,7 @@ struct _Lvalue_callable_8_dispatch : false_type
  * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_callable_8_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
-    : _Lvalue_conv_probe_8<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : _Lvalue_conv_result_8<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
 };
 

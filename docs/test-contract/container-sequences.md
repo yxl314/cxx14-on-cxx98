@@ -47,7 +47,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 15 | 类型别名 `value_type/allocator_type/size_type/.../iterator/const_iterator` | A | [vector.overview] 23.3.6.1 | 随机访问迭代器；`iterator→const_iterator` 单向转换 | — | — | — | `unit/container/seq_vector_test.cpp:TEST(SeqVector, TypeAliasesAndIteratorConversion)` | `[x]` |
 | 16 | `vector()` / `vector(const allocator_type&)` | A | [vector.cons] 23.3.6.2 | 空容器、不分配 | — | `noexcept` 近似（C++98 不拼写） | O(1) | `unit/container/seq_vector_test.cpp:TEST(SeqVector, Constructors)` | `[x]` |
-| 17 | `vector(size_type n)` / `+alloc` / `vector(n, v)` / `+alloc` | A | [vector.cons] 23.3.6.2 | n 个值初始化/拷贝元素 | 超 `max_size` 时实现由 allocator 先失败（bad_alloc，同 libstdc++） | 强（失败无泄漏） | O(n) | `unit/container/seq_vector_test.cpp:TEST(SeqVector, Constructors)` | `[x]` |
+| 17 | `vector(size_type n)` / `+alloc` / `vector(n, v)` / `+alloc` | A | [vector.cons] 23.3.6.2 | n 个值初始化/拷贝元素 | `n > max_size()` 错误类型：标准要求 `length_error`；本库 `vector(n)` fill 构造先按 n 真实巨分配 → 分配器失败抛 `bad_alloc`（与 std 不同，`HUNT-R1-C1-04` 登记，见 §1.7.1）；`resize/reserve/insert` 已与 std 同为 `length_error` | 强（失败无泄漏） | O(n) | `unit/container/seq_vector_test.cpp:TEST(SeqVector, Constructors)` | `[x]` |
 | 18 | `vector(InputIt first, InputIt last)` / `+alloc` | A | [vector.cons] 23.3.6.2 | 区间构造；整数实参按 `(n,v)` 分派 | 区间为 input 迭代器/forward 迭代器两路 | 强 | O(n) | `unit/container/seq_vector_test.cpp:TEST(SeqVector, RangeConstructorsAndIntegerDispatch)` | `[x]` |
 | 19 | `vector(const vector&)` / `+alloc` | A | [vector.cons] 23.3.6.2 | 深拷贝 | — | 强 | O(n) | `unit/container/seq_vector_test.cpp:TEST(SeqVector, Constructors)` | `[x]` |
 | 20 | `vector(const cxx14::tag<vector>&)` / `+alloc` | B | [vector.cons]（C++11 移动构造的 C++98 载体） | 无 alloc 形态：接管源存储，源变空；`+alloc` 形态：**运行期 allocator 相等性分派**——相等 → O(1) 接管存储（源变空）；不等 → 用传入 allocator 分配新存储、逐元素 `move_if_noexcept` 过去后清空源（`vector<bool>` 无元素级 move→复制位图后清空） | 调用点须写 `cxx14::move(x)`；不是语言级 move；`+alloc` 不等分支不是 O(1) 且可能随元素移动/复制抛出（A-R4-CONTAINER-001 修复前无条件窃取→跨 allocator 释放 UB） | 无 alloc：不抛；`+alloc`：等价路径不抛、不等路径随元素 | 无 alloc O(1)；`+alloc` O(1)/O(n) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, VectorTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_vector_test.cpp:TEST(SeqVector, TagMoveConstructor)` | `[x]` |
@@ -101,7 +101,7 @@
 | 63 | `emplace_back/emplace_front/emplace(pos, ...)` 0~8 元 | B | [deque.modifiers] | 原位构造；返回 void（pos 版返回 iterator） | **上限 8 实参**；节点边界 aux 路径 | 强 | 均摊 O(1)/O(n) | `unit/container/seq_deque_test.cpp:TEST(SeqDeque, EmplaceArityMatrix)` | `[x]` |
 | 64 | `insert(pos, v)` / `insert(pos, n, v)` / `insert(pos, first, last)` / `insert(pos, tag)` | A/B | [deque.modifiers] | 中间/首/尾插入；tag 为右值载体 | 距首/尾较近一侧搬移；分块边界 | 强（单元素） | O(n) | `unit/container/seq_deque_test.cpp:TEST(SeqDeque, InsertVariants)` | `[x]` |
 | 65 | `erase(pos)` / `erase(first, last)` | A | [deque.modifiers] | 单点/区间删除；**move-only 元素中间位置可用**（历史 R1） | 同标准失效规则 | 基本 | O(n) | `unit/container/seq_deque_test.cpp:TEST(SeqDeque, Erase)` | `[x]` |
-| 66 | `resize(n)` / `resize(n, v)` | A | [deque.capacity] | 增删到 n | 超 max_size：实现与 libstdc++ 一致抛 bad_alloc | 强 | O(n) | `unit/container/seq_deque_test.cpp:TEST(SeqDeque, Resize)` | `[x]` |
+| 66 | `resize(n)` / `resize(n, v)` | A | [deque.capacity] | 增删到 n | 超 max_size：标准要求 `length_error`；`deque(size_t(-1))` 构造实测 `bad_alloc`（差异，`HUNT-R1-C1-04`，见 §1.7.1），`deque::resize/assign/insert` 实测 `length_error` 与 std 一致 | 强 | O(n) | `unit/container/seq_deque_test.cpp:TEST(SeqDeque, Resize)` | `[x]` |
 
 > **sanitizer 覆盖口径（task-58 P1-C，2026-12）**：deque 超 `max_size` 的异常路径原依赖
 > 「`max_size()+1` 真实巨分配」，ASan/TSan 会在 C++ 抛异常前按 `allocation-size-too-big`
@@ -120,8 +120,8 @@
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界/近似 | 异常保证 | 复杂度 | 测试用例 | 覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
 | 69 | 类型别名（双向迭代器） | A | [list.overview] 23.3.5.1 | — | — | — | — | `unit/container/seq_list_test.cpp:TEST(SeqList, TypeAliases)` | `[x]` |
-| 70 | 构造族（默认/alloc/n/n,v/区间/拷贝/tag 移动 + alloc 变体） | A/B | [list.cons] 23.3.5.2 | 同标准；tag 版 C++98 移动载体 | 分配器传播简化契约（见兼容文档） | 强 | O(1)/O(n) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_list_test.cpp:TEST(SeqList, Construction)` | `[x]` |
-| 71 | `operator=(const list&)` / `operator=(tag)` | A/B | [list] 23.3.5.1 | 拷贝赋值 / 移动赋值 | 移动赋值分派：propagate\|\|always_equal → O(1) 窃取；否则逐元素 | 基本 | O(n)/O(1) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_list_test.cpp:TEST(SeqList, Assignment)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ListEmptySourceBecomesEmpty)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ListNonEmptySourceStealsAndStaysUsable)` | `[x]` |
+| 70 | 构造族（默认/alloc/n/n,v/区间/拷贝/tag 移动 + alloc 变体） | A/B | [list.cons] 23.3.5.2 | 同标准；tag 版 C++98 移动载体 | 分配器传播简化契约（见兼容文档）；**tag move+alloc 且运行期 allocator 不等**时目标按自身 allocator 重建、源容器可能保留元素（标准只承诺源「有效未指定」，std 实现会清空；`HUNT-R1-C1-05` 登记，见 §1.7.1） | 强 | O(1)/O(n) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_list_test.cpp:TEST(SeqList, Construction)` | `[x]` |
+| 71 | `operator=(const list&)` / `operator=(tag)` | A/B | [list] 23.3.5.1 | 拷贝赋值 / 移动赋值 | 移动赋值分派：propagate\|\|always_equal → O(1) 窃取；否则逐元素。**不等 allocator 的 tag 移动赋值后源可保留节点**（有效未指定，std 清空；`HUNT-R1-C1-05`，见 §1.7.1） | 基本 | O(n)/O(1) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_list_test.cpp:TEST(SeqList, Assignment)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ListEmptySourceBecomesEmpty)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ListNonEmptySourceStealsAndStaysUsable)` | `[x]` |
 | 72 | `assign(n, v)` / `assign(first, last)` | A | [list.modifiers] 23.3.5.5 | 替换内容 | 区间 input/整数分派 | 基本 | O(n) | `unit/container/seq_list_test.cpp:TEST(SeqList, Assign)` | `[x]` |
 | 73 | `get_allocator()` | A | [list] 23.3.5.1 | — | — | — | — | `unit/container/seq_list_test.cpp:TEST(SeqList, GetAllocator)` | `[x]` |
 | 74 | `empty/size/max_size` | A | [list.capacity] 23.3.5.3 | `size()` O(1)（维护计数） | — | 不抛 | O(1) | `unit/container/seq_list_test.cpp:TEST(SeqList, CapacityQueries)` | `[x]` |
@@ -148,8 +148,8 @@
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界/近似 | 异常保证 | 复杂度 | 测试用例 | 覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
 | 92 | 类型别名（前向迭代器） | A | [forwardlist.overview] 23.3.4.1 | — | — | — | — | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, TypeAliases)` | `[x]` |
-| 93 | 构造族（默认/alloc/n/n,v/区间/拷贝/tag 移动 + alloc 变体） | A/B | [forwardlist.cons] 23.3.4.2 | 同标准；tag 版 C++98 移动载体 | — | 强 | O(1)/O(n) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ForwardListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Construction)` | `[x]` |
-| 94 | `operator=(const forward_list&)` / `operator=(tag)` | A/B | [forwardlist] 23.3.4.1 | 拷贝赋值 / 移动赋值 | 移动赋值：分配器相等走 O(1)，否则 clear+逐元素 | 基本 | O(n)/O(1) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ForwardListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Assignment)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ForwardListEmptySourceBecomesEmpty)` | `[x]` |
+| 93 | 构造族（默认/alloc/n/n,v/区间/拷贝/tag 移动 + alloc 变体） | A/B | [forwardlist.cons] 23.3.4.2 | 同标准；tag 版 C++98 移动载体 | tag move+alloc 且 allocator 不等时源容器状态（有效未指定；`HUNT-R1-C1-05`，见 §1.7.1） | 强 | O(1)/O(n) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ForwardListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Construction)` | `[x]` |
+| 94 | `operator=(const forward_list&)` / `operator=(tag)` | A/B | [forwardlist] 23.3.4.1 | 拷贝赋值 / 移动赋值 | 移动赋值：分配器相等走 O(1)，否则 clear+逐元素；**不等 allocator 时源保留元素**（有效未指定，std 清空；`HUNT-R1-C1-05`，见 §1.7.1） | 基本 | O(n)/O(1) | `unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, ForwardListTagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Assignment)`；`unit/container/seq_move_assign_empty_test.cpp:TEST(ContainerMoveAssignEmptySource, ForwardListEmptySourceBecomesEmpty)` | `[x]` |
 | 95 | `assign(n, v)` / `assign(first, last)` | A | [forwardlist.modifiers] 23.3.4.4 | 替换内容 | 区间长/短分派（insert_after/erase_after） | 基本 | O(n) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, Assign)` | `[x]` |
 | 96 | `get_allocator()` | A | [forwardlist] | — | — | — | — | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, GetAllocator)` | `[x]` |
 | 97 | `before_begin()` / `cbefore_begin()` | A | [forwardlist.iterators] 23.3.4.3 | 首前迭代器 | — | 不抛 | O(1) | `unit/container/seq_forward_list_test.cpp:TEST(SeqForwardList, BeforeBegin)` | `[x]` |
@@ -197,6 +197,25 @@
 | 124 | `deque::shrink_to_fit()`（move-only 元素） | B（文档化降级） | 实现用「临时 vector 逐元素 move_if_noexcept + swap」复刻 GCC 的 `__shrink_to_fit_aux`；元素搬运走**拷贝**语义（`deque.hpp` 文件头约定），因此 move-only 元素调用 `shrink_to_fit()` 硬编译失败；std C++14 该场景合法（MoveInsertable）。 | 与 `std::deque` 对照：`std` 可编译；本库为文档化 B 边界（非缺陷，`x_mo_matrix_compile.cpp -DMO2_DEQ_SHRINK` 锁定）。 | `unit/container/seq_boundaries_test.cpp:TEST(SeqBoundaries, DequeShrinkToFitCopySemantics)` |
 
 | 125 | `max_size()`（全部容器；底层 `new_allocator::max_size`） | B（继承基线口径） | 本库 `allocator::max_size()` 返回 `size_t(-1)/sizeof(_Tp)`（**与 GCC 6.4 `ext/new_allocator.h` 原文一致**，移植保真）；现行 libstdc++ 在容器层按 `PTRDIFF_MAX` 收窄。实测：64 位 `cxx14::vector<int>::max_size()=4611686018427387903` vs `std::vector<int>=2305843009213693951`；32 位 `1073741823` vs `536870911`（前者超过 `difference_type` 可表示上限）；`unordered_map` 口径同为 `SIZE_MAX/sizeof`（4× std）。 | 与 GCC 6.4 基线一致、与 GCC 15 不同；属「忠实移植基线」的继承口径，**本库不修**（改回 `PTRDIFF_MAX` 会偏离改造基底）。风险仅在「`reserve(max_size())` 级真实分配」时可致 iterator 差值溢出（实际触发需先成功分配 >2GB/32 位 >8GB，概率极低）。 | `unit/container/seq_boundaries_test.cpp:TEST(SeqBoundaries, MaxSizeInheritedBaseline)` |
+
+### 1.7.1 已登记的 A 类语义偏差（不新增契约行；`HUNT-R1-C1` 收口）
+
+> 下列两处是 R1 bug 狩猎确认的「与 C++14 std 可观察差异 / 契约文字不准」，按
+> 契约边界登记（不改实现，不新增 §1 行以免扰动既有 `// CONTRACT:` 行号口径）：
+
+- **C1-04 `n > max_size()` 的异常类型**：C++14 [container.requirements] 要求
+  `n > max_size()` 时抛 `length_error`。实测 cxx14 `vector<int> v(size_t(-1))` /
+  `deque<int> d(size_t(-1))` / `assign(size_t(-1))` 等 fill 构造路径按**真实巨分配**
+  由分配器先失败 → `bad_alloc`（std GCC 15 = `length_error`）；`resize/reserve/insert`
+  路径已与 std 一致抛 `length_error`。调用方需同时兜底 `length_error` 与 `bad_alloc`
+  （ASan 下巨分配会先 `allocation-size-too-big` abort，已用注入式 allocator 规避测试）。
+  对应边界登记：#17（vector）、#66（deque）。
+- **C1-05 `list`/`forward_list` 的 tag 移动 + 不等有状态 allocator 源状态**：标准只承诺
+  源「有效未指定」；std 参考实现在 allocator 扩展 move ctor/assign 会清空源，cxx14 的
+  `list`/`forward_list` 在不等 allocator 路径保留源元素（`vector`/`deque` 清空 → 同库内
+  不一致）。既有测试已按「有效未指定」文档化（`seq_allocator_test.cpp`），**不判缺陷**；
+  对应边界登记：#70（list 构造）、#71（list 赋值）、#93（forward_list 构造）、
+  #94（forward_list 赋值）。
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；

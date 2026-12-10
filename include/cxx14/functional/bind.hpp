@@ -2350,10 +2350,31 @@ public:
 // 显式 bind<R> 的结果转换统一写 `static_cast<_Result>(...)`——R=void 时即
 // `static_cast<void>(expr)`，合法丢弃返回值（对齐 libstdc++ `_Bind_result`
 // 的 `__invoke_r<void>` 语义）。
+// C6-02：bind<R> 结果（_Bind_result）补齐 const 对象调用与 result_type。
+// C++14 libstdc++ 的 _Bind_result 与 _Bind 同为多档 cv 重载（契约 #29/#30 承诺
+// const 档；81 个转发重载 × 9 档）。内部绑定数据只读，const 版本 const_cast
+// 转发到非 const 版本（与 _Bind 的 const 档实现一致）。用宏生成 0~8 元重载，
+// 避免 9 个偏特化逐档复制漂移。
+#define CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0                           \
+  _Result operator()() const                                              \
+  {                                                                       \
+    return const_cast<__self_type*>(this)->operator()();                  \
+  }
+
+#define CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(n)                          \
+  template <CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                         \
+  _Result                                                                 \
+  operator()(CXX14_FUNCTIONAL_REF_PARAMS_##n) const                       \
+  {                                                                       \
+    return const_cast<__self_type*>(this)->operator()(                    \
+        CXX14_FUNCTIONAL_ARG_NAMES_##n);                                  \
+  }
+
 template <typename _Result, typename _Functor>
 struct _Bind_result<_Result, _Functor()>
 {
   typedef _Bind_result<_Result, _Functor()> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
 
@@ -2466,12 +2487,22 @@ public:
     return static_cast<_Result>(this->_M_f());
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0>
 struct _Bind_result<_Result, _Functor(_B0)>
 {
   typedef _Bind_result<_Result, _Functor(_B0)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -2585,12 +2616,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1>
 struct _Bind_result<_Result, _Functor(_B0, _B1)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -2705,12 +2746,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -2826,12 +2877,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -2948,12 +3009,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -3071,12 +3142,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -3195,12 +3276,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -3320,12 +3411,22 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
 struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
 {
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
+  typedef _Result result_type;
 
   _Functor _M_f;
   _B0 _M_b0;
@@ -3446,7 +3547,19 @@ public:
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
 
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(1)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(2)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(3)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(4)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(5)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(6)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(7)
+  CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP(8)
 };
+
+#undef CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP
+#undef CXX14_FUNCTIONAL_BIND_RESULT_CONST_OP_0
 
 template <typename _Signature>
 struct is_bind_expression<_Bind<_Signature> >

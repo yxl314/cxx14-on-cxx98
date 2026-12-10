@@ -87,9 +87,9 @@ ctest --test-dir build                              # 全量（169 + 回归用�
 python3 tools/test_purity.py --repo . --module <module> --gate   # 规范自查
 ```
 
-回归用例默认参与 `ctest` 全量与 `-L cxx14_public`（默认构建 170 项 = 169 + 本目录
-1 个 infra smoke）；infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 181 项
-（180 + 1）。新增回归用例后数量按 `+N` 同步增长。
+回归用例默认参与 `ctest` 全量与 `-L cxx14_public`（默认构建 171 项 = 169 + 本目录
+2 个回归：1 个 infra smoke + 1 个宏白名单回归）；infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 182 项
+（180 + 2）。新增回归用例后数量按 `+N` 同步增长。
 
 ## 新增回归用例流程
 

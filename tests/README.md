@@ -106,8 +106,8 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
   编译器分支、无自带 main、无恒真断言、确定性）；辅助 TU `<stem>_*.cpp` 自动链入。
 - **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
   negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
-- **运行**：`ctest -L cxx14_regression`；默认构建 170 项 = 169 + 1 infra smoke，
-  infra 构建 181 项 = 180 + 1。
+- **运行**：`ctest -L cxx14_regression`；默认构建 171 项 = 169 + 2 回归（1 infra smoke + 1 宏白名单回归），
+  infra 构建 182 项 = 180 + 2 回归。新增回归用例后数量按 +N 同步增长。
 
 ## 契约标记与辅助 TU（新增约定）
 
@@ -134,8 +134,8 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 ```
 
 排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
-`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 170
-降为 167（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 171
+降为 168（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
 
 ## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）
