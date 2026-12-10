@@ -16,6 +16,8 @@
 #ifndef RANGES_V3_VIEW_CYCLE_HPP
 #define RANGES_V3_VIEW_CYCLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -72,12 +74,12 @@ namespace ranges
             iterator it_{};
             std::intmax_t n_ = 0;
 
-            iterator get_end_(std::true_type, bool = false) const
+            iterator get_end_(ranges::cxx14_port::true_type, bool = false) const
             {
                 return ranges::end(rng_->rng_);
             }
             template<bool CanBeEmpty = false>
-            iterator get_end_(std::false_type, meta::bool_<CanBeEmpty> = {}) const
+            iterator get_end_(ranges::cxx14_port::false_type, meta::bool_<CanBeEmpty> = {}) const
             {
                 auto & end_ = static_cast<cache_t &>(*rng_);
                 RANGES_EXPECT(CanBeEmpty || end_);
@@ -85,9 +87,9 @@ namespace ranges
                     end_ = ranges::next(it_, ranges::end(rng_->rng_));
                 return *end_;
             }
-            void set_end_(std::true_type) const
+            void set_end_(ranges::cxx14_port::true_type) const
             {}
-            void set_end_(std::false_type) const
+            void set_end_(ranges::cxx14_port::false_type) const
             {
                 auto & end_ = static_cast<cache_t &>(*rng_);
                 if(!end_)

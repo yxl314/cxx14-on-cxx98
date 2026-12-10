@@ -17,6 +17,7 @@
 #include "../detail/counting_sort.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -41,11 +42,11 @@ namespace cppsort
                     "counting_sorter requires at least forward iterators"
                 );
 
-                counting_sort(std::move(first), std::move(last));
+                counting_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
             }
 
             template<typename ForwardIterator>
-            auto operator()(ForwardIterator first, ForwardIterator last, std::greater<>) const
+            auto operator()(ForwardIterator first, ForwardIterator last, cxx14::greater<>) const
                 -> detail::enable_if_t<
                     detail::is_integral<value_type_t<ForwardIterator>>::value
                 >
@@ -58,7 +59,7 @@ namespace cppsort
                     "counting_sorter requires at least forward iterators"
                 );
 
-                reverse_counting_sort(std::move(first), std::move(last));
+                reverse_counting_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
             }
 
 #ifdef __cpp_lib_ranges
@@ -76,15 +77,15 @@ namespace cppsort
                     "counting_sorter requires at least forward iterators"
                 );
 
-                reverse_counting_sort(std::move(first), std::move(last));
+                reverse_counting_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
             }
 #endif
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::forward_iterator_tag;
-            using is_always_stable = std::false_type;
+            using iterator_category = cxx14::forward_iterator_tag;
+            using is_always_stable = cxx14::false_type;
         };
     }
 

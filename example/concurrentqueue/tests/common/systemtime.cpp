@@ -7,8 +7,8 @@
 #include <intrin.h>
 #define CompilerMemBar() _ReadWriteBarrier()
 #else
-#include <atomic>
-#define CompilerMemBar() std::atomic_signal_fence(std::memory_order_seq_cst)
+#include <cxx14/cxx14.hpp>
+#define CompilerMemBar() ::cxx14::atomic_contract::atomic_ref_fence_acq_rel()
 #endif
 
 #if defined(ST_WINDOWS)

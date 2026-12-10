@@ -1,0 +1,2592 @@
+{
+ "per_file": {
+  "include/cpp-sort/sort.h": {
+   "move_cast": 24,
+   "forward_cast": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorter_facade.h": {
+   "move_cast": 130,
+   "forward_cast": 39,
+   "is_empty": 1,
+   "is_void": 2,
+   "less": 57,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorter_traits.h": {
+   "bidirectional_iterator_tag": 4,
+   "declval": 4,
+   "less": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/stable_sort.h": {
+   "move_cast": 24,
+   "forward_cast": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/refined.h": {
+   "forward_cast": 1,
+   "declval": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/buffer.h": {
+   "make_unique": 1,
+   "unique_ptr": 1,
+   "array": 12,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/apply_permutation.h": {
+   "move_cast": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/iter_move.h": {
+   "move_cast": 3,
+   "reverse_iterator": 9,
+   "iterator_traits": 3,
+   "move_iterator": 9,
+   "declval": 1,
+   "prev": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/size.h": {
+   "distance": 4,
+   "declval": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/as_function.h": {
+   "forward_cast": 1,
+   "is_nothrow_constructible": 1,
+   "is_member_pointer": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/sorting_networks.h": {
+   "move_cast": 6,
+   "array": 5,
+   "less": 2,
+   "pair": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/sorted_iterators.h": {
+   "move_cast": 10,
+   "forward_cast": 1,
+   "forward_iterator_tag": 1,
+   "distance": 1,
+   "vector": 4,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/branchless_traits.h": {
+   "is_member_object_pointer": 3,
+   "is_arithmetic": 6,
+   "is_volatile": 4,
+   "false_type": 1,
+   "true_type": 1,
+   "is_const": 4,
+   "greater": 2,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/adapter_storage.h": {
+   "_v": 1,
+   "move_cast": 1,
+   "forward_cast": 9,
+   "is_nothrow_default_constructible": 1,
+   "is_nothrow_copy_constructible": 1,
+   "is_nothrow_move_constructible": 1,
+   "is_default_constructible": 1,
+   "is_empty": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/functional.h": {
+   "move_cast": 14,
+   "forward_cast": 74,
+   "true_type": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/metrics_tools.h": {
+   "_t": 8,
+   "move_cast": 7,
+   "forward_cast": 1,
+   "is_nothrow_copy_constructible": 1,
+   "is_nothrow_move_constructible": 1,
+   "is_nothrow_copy_assignable": 1,
+   "is_nothrow_move_assignable": 1,
+   "is_nothrow_assignable": 2,
+   "declval": 1,
+   "tuple": 9,
+   "get": 8,
+   "__include_added": 1
+  },
+  "include/cpp-sort/utility/sorted_indices.h": {
+   "move_cast": 3,
+   "random_access_iterator_tag": 1,
+   "vector": 2,
+   "less": 1,
+   "iota": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/metrics/running_time.h": {
+   "move_cast": 1,
+   "forward_cast": 2,
+   "declval": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/metrics/comparisons.h": {
+   "move_cast": 16,
+   "forward_cast": 2,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/metrics/projections.h": {
+   "move_cast": 6,
+   "forward_cast": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/metrics/moves.h": {
+   "move_cast": 12,
+   "forward_cast": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/projection_compare.h": {
+   "move_cast": 2,
+   "forward_cast": 28,
+   "tuple": 1,
+   "get": 34,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/total_greater.h": {
+   "forward_cast": 6,
+   "is_floating_point": 1,
+   "is_integral": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/natural_less.h": {
+   "forward_cast": 6,
+   "distance": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/total_less.h": {
+   "forward_cast": 6,
+   "is_floating_point": 1,
+   "is_integral": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/partial_less.h": {
+   "forward_cast": 6,
+   "is_floating_point": 2,
+   "is_arithmetic": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/flip.h": {
+   "move_cast": 10,
+   "forward_cast": 25,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/partial_greater.h": {
+   "forward_cast": 6,
+   "is_floating_point": 2,
+   "is_arithmetic": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/weak_greater.h": {
+   "forward_cast": 6,
+   "is_floating_point": 2,
+   "is_integral": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/case_insensitive_less.h": {
+   "forward_cast": 12,
+   "lexicographical_compare": 3,
+   "declval": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/not_fn.h": {
+   "move_cast": 10,
+   "forward_cast": 13,
+   "__include_added": 1
+  },
+  "include/cpp-sort/comparators/weak_less.h": {
+   "forward_cast": 6,
+   "is_floating_point": 2,
+   "is_integral": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/mono.h": {
+   "less": 1,
+   "next": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/dis.h": {
+   "move_cast": 6,
+   "bidirectional_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "distance": 1,
+   "advance": 1,
+   "less": 2,
+   "next": 1,
+   "prev": 1,
+   "max": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/ham.h": {
+   "move_cast": 4,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/osc.h": {
+   "move_cast": 6,
+   "partial_sum": 1,
+   "accumulate": 1,
+   "distance": 1,
+   "vector": 1,
+   "less": 2,
+   "next": 2,
+   "prev": 1,
+   "min": 1,
+   "max": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/rem.h": {
+   "move_cast": 4,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/spear.h": {
+   "move_cast": 8,
+   "distance": 1,
+   "less": 2,
+   "pair": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/enc.h": {
+   "move_cast": 4,
+   "vector": 3,
+   "less": 1,
+   "next": 1,
+   "pair": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/inv.h": {
+   "move_cast": 6,
+   "make_unique": 2,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/sus.h": {
+   "move_cast": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/exc.h": {
+   "move_cast": 4,
+   "distance": 4,
+   "exchange": 2,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/block.h": {
+   "move_cast": 4,
+   "distance": 1,
+   "less": 2,
+   "next": 2,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/max.h": {
+   "move_cast": 6,
+   "distance": 1,
+   "less": 2,
+   "max": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/probes/runs.h": {
+   "less": 1,
+   "next": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/container_aware_adapter.h": {
+   "move_cast": 38,
+   "false_type": 7,
+   "is_empty": 1,
+   "declval": 1,
+   "less": 9,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/split_adapter.h": {
+   "move_cast": 6,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/indirect_adapter.h": {
+   "_t": 1,
+   "move_cast": 22,
+   "forward_cast": 5,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 2,
+   "distance": 2,
+   "exchange": 2,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/verge_adapter.h": {
+   "move_cast": 9,
+   "integral_constant": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/drop_merge_adapter.h": {
+   "move_cast": 6,
+   "bidirectional_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/small_array_adapter.h": {
+   "forward_cast": 8,
+   "false_type": 1,
+   "true_type": 1,
+   "is_empty": 1,
+   "array": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/self_sort_adapter.h": {
+   "move_cast": 5,
+   "forward_cast": 10,
+   "forward_list": 4,
+   "false_type": 2,
+   "true_type": 5,
+   "is_empty": 1,
+   "declval": 4,
+   "list": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/out_of_place_adapter.h": {
+   "kept_std_multi": 2,
+   "move_cast": 1,
+   "forward_cast": 4,
+   "forward_iterator_tag": 1,
+   "is_empty": 1,
+   "distance": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/stable_adapter.h": {
+   "move_cast": 8,
+   "forward_cast": 7,
+   "true_type": 3,
+   "is_empty": 1,
+   "distance": 1,
+   "declval": 2,
+   "tuple": 1,
+   "less": 2,
+   "get": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/counting_adapter.h": {
+   "move_cast": 16,
+   "forward_cast": 2,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/schwartz_adapter.h": {
+   "move_cast": 32,
+   "forward_cast": 8,
+   "true_type": 1,
+   "distance": 1,
+   "less": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/adapters/hybrid_adapter.h": {
+   "move_cast": 17,
+   "forward_cast": 11,
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "forward_as_tuple": 2,
+   "tuple_cat": 1,
+   "is_empty": 1,
+   "declval": 1,
+   "tuple": 3,
+   "get": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/count_inversions.h": {
+   "move_cast": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/front_insert.h": {
+   "move_cast": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/iterator_traits.h": {
+   "iterator_traits": 6,
+   "declval": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/rotate_left.h": {
+   "move_cast": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/partition.h": {
+   "move_cast": 2,
+   "bidirectional_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/comparison_counter.h": {
+   "move_cast": 1,
+   "forward_cast": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/timsort.h": {
+   "move_cast": 15,
+   "unique_ptr": 3,
+   "vector": 1,
+   "next": 1,
+   "prev": 4,
+   "min": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/schwartz_small_array.h": {
+   "forward_cast": 8,
+   "is_empty": 1,
+   "array": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/melsort.h": {
+   "move_cast": 3,
+   "remove_if": 1,
+   "vector": 2,
+   "next": 2,
+   "prev": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/swap_if.h": {
+   "move_cast": 4,
+   "is_floating_point": 8,
+   "is_integral": 8,
+   "greater": 4,
+   "less": 6,
+   "min": 3,
+   "max": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/bitops.h": {
+   "_t": 2,
+   "is_integral": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/memory.h": {
+   "is_trivially_destructible": 1,
+   "addressof": 2,
+   "is_array": 1,
+   "pair": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/grail_sort.h": {
+   "move_cast": 18,
+   "next": 4,
+   "prev": 8,
+   "pair": 3,
+   "min": 1,
+   "tie": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/immovable_vector.h": {
+   "forward_cast": 1,
+   "exchange": 1,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/fixed_size_list.h": {
+   "move_cast": 9,
+   "forward_cast": 2,
+   "bidirectional_iterator_tag": 1,
+   "unique_ptr": 1,
+   "exchange": 4,
+   "list": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spinsort.h": {
+   "_t": 1,
+   "move_cast": 8,
+   "make_reverse_iterator": 1,
+   "unique_ptr": 2,
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/split_sort.h": {
+   "move_cast": 2,
+   "forward_cast": 1,
+   "next": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/longest_non_descending_subsequence.h": {
+   "random_access_iterator_tag": 1,
+   "distance": 1,
+   "vector": 1,
+   "next": 1,
+   "pair": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/introselect.h": {
+   "move_cast": 20,
+   "bidirectional_iterator_tag": 2,
+   "forward_iterator_tag": 2,
+   "make_pair": 2,
+   "distance": 2,
+   "next": 11,
+   "prev": 2,
+   "pair": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/swap_ranges.h": {
+   "random_access_iterator_tag": 2,
+   "forward_iterator_tag": 1,
+   "distance": 1,
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/indiesort.h": {
+   "_t": 1,
+   "move_cast": 8,
+   "forward_cast": 3,
+   "exchange": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/wiki_sort.h": {
+   "move_cast": 29,
+   "forward_cast": 4,
+   "next": 4,
+   "prev": 23,
+   "sort": 1,
+   "min": 3,
+   "max": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/insertion_sort.h": {
+   "move_cast": 1,
+   "next": 1,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/recmerge_forward.h": {
+   "move_cast": 15,
+   "forward_iterator_tag": 1,
+   "unique_ptr": 1,
+   "distance": 2,
+   "next": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/adaptive_quickselect.h": {
+   "move_cast": 14,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/is_p_sorted.h": {
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/type_traits.h": {
+   "_t": 2,
+   "integral_constant": 1,
+   "is_convertible": 1,
+   "is_integral": 2,
+   "is_unsigned": 2,
+   "false_type": 6,
+   "is_signed": 2,
+   "true_type": 9,
+   "tuple": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/rotate_right.h": {
+   "move_cast": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/empty_sorter.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/stable_adapter_self_sort_adapter.h": {
+   "move_cast": 1,
+   "forward_cast": 8,
+   "forward_list": 3,
+   "true_type": 1,
+   "is_empty": 1,
+   "list": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/three_way_compare.h": {
+   "move_cast": 1,
+   "forward_cast": 12,
+   "is_default_constructible": 1,
+   "is_empty": 1,
+   "greater": 5,
+   "less": 5,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/min_element.h": {
+   "move_cast": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/poplar_sort.h": {
+   "_t": 2,
+   "move_cast": 10,
+   "vector": 2,
+   "prev": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/associate_iterator.h": {
+   "move_cast": 17,
+   "random_access_iterator_tag": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/ska_sort.h": {
+   "move_cast": 22,
+   "integral_constant": 2,
+   "false_type": 1,
+   "true_type": 1,
+   "declval": 9,
+   "tuple": 2,
+   "less": 1,
+   "pair": 4,
+   "get": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/nth_element.h": {
+   "move_cast": 6,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/equal_range.h": {
+   "make_pair": 2,
+   "distance": 1,
+   "advance": 1,
+   "pair": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/move.h": {
+   "kept_std_multi": 1,
+   "move_cast": 3,
+   "is_trivially_copyable": 2,
+   "integral_constant": 1,
+   "false_type": 1,
+   "true_type": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/merge_sort.h": {
+   "move_cast": 44,
+   "bidirectional_iterator_tag": 2,
+   "forward_iterator_tag": 2,
+   "next": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/recmerge_bidirectional.h": {
+   "move_cast": 2,
+   "bidirectional_iterator_tag": 1,
+   "distance": 2,
+   "advance": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/counting_sort.h": {
+   "greater": 1,
+   "fill_n": 2,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sized_range.h": {
+   "move_cast": 2,
+   "random_access_iterator_tag": 1,
+   "distance": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/lower_bound.h": {
+   "move_cast": 2,
+   "forward_cast": 1,
+   "distance": 1,
+   "next": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/checkers.h": {
+   "_t": 1,
+   "integral_constant": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/symmerge.h": {
+   "move_cast": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/inplace_merge.h": {
+   "move_cast": 40,
+   "bidirectional_iterator_tag": 3,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 2,
+   "distance": 4,
+   "min": 2,
+   "max": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/merge_insertion_sort.h": {
+   "move_cast": 5,
+   "advance": 2,
+   "next": 5,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/bubble_sort.h": {
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/raw_checkers.h": {
+   "_t": 1,
+   "integral_constant": 1,
+   "false_type": 3,
+   "true_type": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/stable_partition.h": {
+   "move_cast": 2,
+   "unique_ptr": 1,
+   "advance": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/slabsort.h": {
+   "move_cast": 8,
+   "distance": 1,
+   "vector": 1,
+   "next": 1,
+   "prev": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/fake_category_iterator.h": {
+   "move_cast": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/drop_merge_sort.h": {
+   "move_cast": 2,
+   "forward_cast": 1,
+   "is_trivially_copyable": 2,
+   "unique_ptr": 1,
+   "vector": 1,
+   "next": 2,
+   "prev": 7,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/iter_sort3.h": {
+   "move_cast": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/d_ary_heapsort.h": {
+   "move_cast": 12,
+   "next": 1,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/splaysort.h": {
+   "move_cast": 4,
+   "exchange": 5,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/quicksort.h": {
+   "move_cast": 11,
+   "bidirectional_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "distance": 2,
+   "next": 1,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/binary_tree.h": {
+   "move_cast": 1,
+   "is_nothrow_move_constructible": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/minmax_element_and_is_sorted.h": {
+   "less": 1,
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/quick_merge_sort.h": {
+   "move_cast": 8,
+   "random_access_iterator_tag": 1,
+   "advance": 1,
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/make_array.h": {
+   "array": 5,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/buffered_inplace_merge.h": {
+   "move_cast": 3,
+   "reverse_iterator": 2,
+   "unique_ptr": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/memcpy_cast.h": {
+   "is_trivially_copyable": 2,
+   "addressof": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/rotate.h": {
+   "move_cast": 3,
+   "is_trivially_move_assignable": 3,
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "next": 6,
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/scope_exit.h": {
+   "forward_cast": 6,
+   "is_nothrow_copy_constructible": 2,
+   "is_nothrow_move_constructible": 2,
+   "is_nothrow_constructible": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/upper_bound.h": {
+   "move_cast": 4,
+   "forward_cast": 2,
+   "distance": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/heapsort.h": {
+   "move_cast": 8,
+   "next": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/is_sorted_until.h": {
+   "move_cast": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/reverse.h": {
+   "move_cast": 2,
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 2,
+   "reverse": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/pdqsort.h": {
+   "move_cast": 18,
+   "make_pair": 2,
+   "next": 2,
+   "prev": 2,
+   "pair": 3,
+   "min": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/minmax_element.h": {
+   "move_cast": 4,
+   "next": 2,
+   "pair": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/vergesort.h": {
+   "move_cast": 17,
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 1,
+   "integral_constant": 1,
+   "false_type": 1,
+   "true_type": 1,
+   "next": 5,
+   "prev": 3,
+   "list": 3,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/cartesian_tree_sort.h": {
+   "move_cast": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/stable_adapter_hybrid_adapter.h": {
+   "move_cast": 2,
+   "true_type": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/smoothsort.h": {
+   "move_cast": 6,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort8.h": {
+   "move_cast": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort6.h": {
+   "move_cast": 6,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort11.h": {
+   "move_cast": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort3.h": {
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort13.h": {
+   "move_cast": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort4.h": {
+   "move_cast": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort10.h": {
+   "move_cast": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort12.h": {
+   "move_cast": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort2.h": {
+   "move_cast": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort5.h": {
+   "move_cast": 4,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort7.h": {
+   "move_cast": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_comparisons/sort9.h": {
+   "move_cast": 9,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/integer_sort.h": {
+   "move_cast": 6,
+   "exception": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/float_sort.h": {
+   "move_cast": 6,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/string_sort.h": {
+   "move_cast": 13,
+   "exception": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/constants.h": {
+   "sort": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/common.h": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/integer_sort.h": {
+   "move_cast": 2,
+   "vector": 3,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/float_sort.h": {
+   "move_cast": 2,
+   "vector": 5,
+   "less": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/spreadsort/detail/string_sort.h": {
+   "addressof": 1,
+   "vector": 4,
+   "tuple": 2,
+   "prev": 1,
+   "min": 2,
+   "get": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/container_aware/selection_sort.h": {
+   "move_cast": 8,
+   "forward_list": 9,
+   "is_empty": 1,
+   "less": 4,
+   "next": 4,
+   "list": 9,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/container_aware/insertion_sort.h": {
+   "move_cast": 8,
+   "forward_cast": 4,
+   "forward_list": 11,
+   "is_empty": 1,
+   "less": 4,
+   "next": 5,
+   "list": 11,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/container_aware/mel_sort.h": {
+   "move_cast": 10,
+   "forward_list": 11,
+   "is_empty": 1,
+   "vector": 2,
+   "less": 4,
+   "next": 2,
+   "prev": 8,
+   "list": 10,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/container_aware/merge_sort.h": {
+   "move_cast": 14,
+   "forward_list": 10,
+   "is_empty": 1,
+   "less": 4,
+   "next": 2,
+   "list": 10,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/boost_common/range.h": {
+   "prev": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/boost_common/util/merge.h": {
+   "prev": 4,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_moves/sort3.h": {
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_moves/sort4.h": {
+   "move_cast": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/low_moves/sort2.h": {
+   "move_cast": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort8.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort37.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort6.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort18.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort17.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort22.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort11.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort49.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort58.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort36.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort14.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort53.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort19.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort52.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort35.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort64.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort42.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort3.h": {
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort61.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort16.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort13.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort25.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort31.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort41.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort29.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort4.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort63.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort44.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort48.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort40.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort45.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort55.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort10.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort15.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort46.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort24.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort39.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort50.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort28.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort43.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort59.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort20.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort12.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort38.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort2.h": {
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort60.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort26.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort56.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort27.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort47.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort5.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort30.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort21.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort7.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort34.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort51.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort62.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort9.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort54.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort57.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort33.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort23.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/detail/sorting_network/sort32.h": {
+   "array": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/fixed/sorting_network_sorter.h": {
+   "random_access_iterator_tag": 4,
+   "false_type": 2,
+   "true_type": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/fixed/merge_exchange_network_sorter.h": {
+   "move_cast": 2,
+   "random_access_iterator_tag": 2,
+   "false_type": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/fixed/low_comparisons_sorter.h": {
+   "random_access_iterator_tag": 2,
+   "false_type": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/fixed/low_moves_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 2,
+   "false_type": 2,
+   "less": 1,
+   "tie": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/fixed/odd_even_merge_network_sorter.h": {
+   "move_cast": 2,
+   "random_access_iterator_tag": 2,
+   "false_type": 2,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/block_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/adaptive_shivers_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/tim_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/slab_sorter.h": {
+   "move_cast": 6,
+   "bidirectional_iterator_tag": 1,
+   "false_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/cartesian_tree_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/d_ary_heap_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/grail_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/splay_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "true_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/insertion_sorter.h": {
+   "move_cast": 4,
+   "bidirectional_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/smooth_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/merge_insertion_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/counting_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "greater": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/quick_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/quick_merge_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/merge_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "true_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/pdq_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/selection_sorter.h": {
+   "move_cast": 4,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/split_sorter.h": {
+   "random_access_iterator_tag": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/heap_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/std_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 3,
+   "stable_sort": 1,
+   "false_type": 1,
+   "true_type": 1,
+   "less": 2,
+   "sort": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/poplar_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/wiki_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/spin_sorter.h": {
+   "move_cast": 4,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/ska_sorter.h": {
+   "move_cast": 3,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/mel_sorter.h": {
+   "move_cast": 6,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "distance": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/integer_spread_sorter.h": {
+   "move_cast": 3,
+   "random_access_iterator_tag": 1,
+   "is_integral": 1,
+   "false_type": 1,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/string_spread_sorter.h": {
+   "move_cast": 22,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "greater": 2,
+   "__include_added": 1
+  },
+  "include/cpp-sort/sorters/spread_sorter/float_spread_sorter.h": {
+   "move_cast": 3,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "__include_added": 1
+  },
+  "tests/sorter_facade.cpp": {
+   "_t": 1,
+   "greater": 8,
+   "vector": 2,
+   "less": 6,
+   "__include_added": 1
+  },
+  "tests/sorter_facade_defaults.cpp": {
+   "vector": 1,
+   "less": 9,
+   "__include_added": 1
+  },
+  "tests/sorter_facade_fptr.cpp": {
+   "_t": 1,
+   "greater": 8,
+   "vector": 25,
+   "less": 1,
+   "__include_added": 1
+  },
+  "tests/sort_array.cpp": {
+   "greater": 8,
+   "__include_added": 1
+  },
+  "tests/sorter_facade_constexpr.cpp": {
+   "_t": 1,
+   "move_cast": 1,
+   "random_access_iterator_tag": 1,
+   "true_type": 1,
+   "less": 1,
+   "__include_added": 1
+  },
+  "tests/stable_sort_array.cpp": {
+   "greater": 8,
+   "__include_added": 1
+  },
+  "tests/rebind_iterator_category.cpp": {
+   "bidirectional_iterator_tag": 3,
+   "random_access_iterator_tag": 2,
+   "forward_iterator_tag": 2,
+   "forward_list": 1,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorter_facade_iterable.cpp": {
+   "_t": 2,
+   "greater": 8,
+   "vector": 2,
+   "less": 8,
+   "__include_added": 1
+  },
+  "tests/is_stable.cpp": {
+   "greater": 12,
+   "vector": 54,
+   "less": 12,
+   "__include_added": 1
+  },
+  "tests/utility/apply_permutation.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 5,
+   "vector": 10,
+   "__include_added": 1
+  },
+  "tests/utility/as_projection.cpp": {
+   "forward_cast": 8,
+   "back_inserter": 1,
+   "is_sorted": 25,
+   "greater": 17,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/utility/sorted_indices.cpp": {
+   "back_inserter": 3,
+   "vector": 10,
+   "__include_added": 1
+  },
+  "tests/utility/sorted_iterators.cpp": {
+   "back_inserter": 3,
+   "vector": 10,
+   "__include_added": 1
+  },
+  "tests/utility/iter_swap.cpp": {
+   "move_cast": 4,
+   "vector": 4,
+   "__include_added": 1
+  },
+  "tests/utility/sorting_networks.cpp": {
+   "back_inserter": 2,
+   "is_sorted": 4,
+   "vector": 2,
+   "array": 1,
+   "__include_added": 1
+  },
+  "tests/utility/as_comparison.cpp": {
+   "less": 2,
+   "map": 2,
+   "__include_added": 1
+  },
+  "tests/utility/as_projection_iterable.cpp": {
+   "_t": 4,
+   "forward_cast": 8,
+   "back_inserter": 1,
+   "is_sorted": 14,
+   "greater": 8,
+   "vector": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "tests/utility/adapter_storage.cpp": {
+   "_t": 2,
+   "move_cast": 5,
+   "random_access_iterator_tag": 1,
+   "false_type": 1,
+   "is_sorted": 2,
+   "vector": 1,
+   "less": 2,
+   "sort": 1,
+   "__include_added": 1
+  },
+  "tests/utility/chainable_projections.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 2,
+   "greater": 4,
+   "vector": 4,
+   "less": 2,
+   "__include_added": 1
+  },
+  "tests/utility/metric_tools.cpp": {
+   "get": 1,
+   "__include_added": 1
+  },
+  "tests/utility/branchless_traits.cpp": {
+   "greater": 6,
+   "less": 7,
+   "__include_added": 1
+  },
+  "tests/metrics/running_time.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/metrics/projections.cpp": {
+   "back_inserter": 4,
+   "is_sorted": 2,
+   "less": 2,
+   "list": 4,
+   "__include_added": 1
+  },
+  "tests/metrics/comparisons.cpp": {
+   "back_inserter": 4,
+   "is_sorted": 2,
+   "less": 2,
+   "list": 4,
+   "__include_added": 1
+  },
+  "tests/metrics/moves.cpp": {
+   "back_inserter": 5,
+   "is_sorted": 4,
+   "vector": 5,
+   "less": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/comparators/weak_order.cpp": {
+   "is_sorted": 2,
+   "greater": 1,
+   "__include_added": 1
+  },
+  "tests/comparators/partial_order.cpp": {
+   "is_sorted": 4,
+   "greater": 2,
+   "__include_added": 1
+  },
+  "tests/comparators/natural_less.cpp": {
+   "array": 2,
+   "__include_added": 1
+  },
+  "tests/comparators/case_insensitive_less.cpp": {
+   "array": 2,
+   "__include_added": 1
+  },
+  "tests/comparators/total_order.cpp": {
+   "is_sorted": 2,
+   "greater": 1,
+   "__include_added": 1
+  },
+  "tests/comparators/transparent_comparators.cpp": {
+   "lexicographical_compare": 4,
+   "back_inserter": 1,
+   "vector": 1,
+   "copy": 1,
+   "set": 3,
+   "__include_added": 1
+  },
+  "tests/comparators/projection_compare.cpp": {
+   "forward_cast": 2,
+   "less": 4,
+   "map": 4,
+   "__include_added": 1
+  },
+  "tests/comparators/flip_not.cpp": {
+   "less": 12,
+   "map": 4,
+   "__include_added": 1
+  },
+  "tests/distributions/push_front.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/test_distribution.h": {
+   "forward_cast": 4,
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/alternating.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/rapidcheck.cpp": {
+   "forward_list": 2,
+   "is_sorted": 4,
+   "vector": 2,
+   "deque": 2,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/distributions/pipe_organ.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/shuffled_16_values.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/push_middle.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/ascending_sawtooth.cpp": {
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/descending_plateau.cpp": {
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/descending.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/shuffled.cpp": {
+   "forward_list": 1,
+   "vector": 2,
+   "deque": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/descending_sawtooth.cpp": {
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/median_of_3_killer.cpp": {
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/ascending.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/distributions/all_equal.cpp": {
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/ham.cpp": {
+   "back_inserter": 1,
+   "forward_list": 2,
+   "vector": 3,
+   "__include_added": 1
+  },
+  "tests/probes/block.cpp": {
+   "forward_list": 2,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/dis.cpp": {
+   "forward_list": 4,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/enc.cpp": {
+   "forward_list": 2,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/rem.cpp": {
+   "forward_list": 2,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/exc.cpp": {
+   "back_inserter": 1,
+   "forward_list": 3,
+   "vector": 3,
+   "__include_added": 1
+  },
+  "tests/probes/inv.cpp": {
+   "forward_list": 2,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/sus.cpp": {
+   "forward_list": 2,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/max.cpp": {
+   "back_inserter": 1,
+   "forward_list": 2,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/mono.cpp": {
+   "forward_list": 6,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/relations.cpp": {
+   "vector": 29,
+   "min": 1,
+   "__include_added": 1
+  },
+  "tests/probes/runs.cpp": {
+   "forward_list": 3,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/probes/spear.cpp": {
+   "forward_list": 2,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/every_probe_move_compare_projection.cpp": {
+   "back_inserter": 2,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/osc.cpp": {
+   "forward_list": 3,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/probes/every_probe_common.cpp": {
+   "vector": 6,
+   "iota": 1,
+   "__include_added": 1
+  },
+  "tests/probes/every_probe_heap_memory_exhaustion.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 2,
+   "vector": 2,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/testing-tools/wrapper.h": {
+   "move_cast": 4,
+   "__include_added": 1
+  },
+  "tests/testing-tools/random.h": {
+   "move_cast": 1,
+   "__include_added": 1
+  },
+  "tests/testing-tools/move_only.h": {
+   "move_cast": 2,
+   "unordered_set": 2,
+   "stable_sort": 1,
+   "exchange": 2,
+   "sort": 1,
+   "__include_added": 1
+  },
+  "tests/testing-tools/algorithm.h": {
+   "less": 1,
+   "__include_added": 1
+  },
+  "tests/testing-tools/functional_checks.h": {
+   "forward_cast": 5,
+   "__include_added": 1
+  },
+  "tests/testing-tools/test_vector.h": {
+   "move_cast": 1,
+   "forward_cast": 1,
+   "random_access_iterator_tag": 1,
+   "__include_added": 1
+  },
+  "tests/testing-tools/no_post_iterator.h": {
+   "move_cast": 2,
+   "__include_added": 1
+  },
+  "tests/adapters/small_array_adapter_is_stable.cpp": {
+   "_t": 1,
+   "random_access_iterator_tag": 2,
+   "false_type": 2,
+   "true_type": 2,
+   "array": 1,
+   "less": 8,
+   "__include_added": 1
+  },
+  "tests/adapters/schwartz_adapter_fixed_sorters.cpp": {
+   "array": 9,
+   "less": 29,
+   "__include_added": 1
+  },
+  "tests/adapters/return_forwarding.cpp": {
+   "_t": 2,
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "false_type": 1,
+   "true_type": 1,
+   "vector": 1,
+   "less": 3,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_heap_memory_exhaustion.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 1,
+   "is_sorted": 3,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_fptr.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 2,
+   "is_sorted": 19,
+   "greater": 57,
+   "vector": 11,
+   "array": 6,
+   "list": 5,
+   "__include_added": 1
+  },
+  "tests/adapters/hybrid_adapter_nested.cpp": {
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 2,
+   "forward_iterator_tag": 1,
+   "vector": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/container_aware_adapter_forward_list.cpp": {
+   "back_inserter": 1,
+   "forward_list": 9,
+   "is_sorted": 16,
+   "greater": 16,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_stateful_sorter.cpp": {
+   "_t": 1,
+   "move_cast": 3,
+   "bidirectional_iterator_tag": 3,
+   "random_access_iterator_tag": 2,
+   "forward_iterator_tag": 4,
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 1,
+   "false_type": 1,
+   "is_sorted": 17,
+   "greater": 34,
+   "vector": 1,
+   "less": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/indirect_adapter.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 7,
+   "greater": 10,
+   "vector": 3,
+   "less": 3,
+   "__include_added": 1
+  },
+  "tests/adapters/counting_adapter.cpp": {
+   "back_inserter": 5,
+   "is_sorted": 3,
+   "vector": 1,
+   "less": 2,
+   "list": 4,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_tricky_difference_type.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/indirect_adapter_every_sorter.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 1,
+   "is_sorted": 3,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/schwartz_adapter_every_sorter.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 4,
+   "forward_list": 1,
+   "greater": 2,
+   "vector": 4,
+   "less": 9,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/self_sort_adapter.cpp": {
+   "false_type": 1,
+   "true_type": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/drop_merge_adapter_every_sorter.cpp": {
+   "back_inserter": 2,
+   "is_sorted": 2,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/hybrid_adapter_many_sorters.cpp": {
+   "bidirectional_iterator_tag": 1,
+   "random_access_iterator_tag": 1,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/stable_adapter_every_sorter.cpp": {
+   "forward_list": 1,
+   "is_sorted": 6,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/hybrid_adapter_partial_compare.cpp": {
+   "random_access_iterator_tag": 1,
+   "forward_iterator_tag": 1,
+   "less_equal": 2,
+   "greater": 4,
+   "vector": 1,
+   "less": 3,
+   "__include_added": 1
+  },
+  "tests/adapters/split_adapter_every_sorter.cpp": {
+   "back_inserter": 2,
+   "is_sorted": 2,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/container_aware_adapter.cpp": {
+   "_t": 1,
+   "greater": 4,
+   "list": 5,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_internal_compare.cpp": {
+   "back_inserter": 4,
+   "is_sorted": 15,
+   "greater": 1,
+   "vector": 1,
+   "array": 1,
+   "list": 3,
+   "__include_added": 1
+  },
+  "tests/adapters/mixed_adapters.cpp": {
+   "_t": 1,
+   "move_cast": 1,
+   "forward_iterator_tag": 1,
+   "back_inserter": 3,
+   "true_type": 1,
+   "is_sorted": 3,
+   "greater": 8,
+   "vector": 19,
+   "less": 5,
+   "list": 21,
+   "__include_added": 1
+  },
+  "tests/adapters/hybrid_adapter_is_stable.cpp": {
+   "bidirectional_iterator_tag": 2,
+   "forward_list": 9,
+   "vector": 9,
+   "array": 6,
+   "list": 9,
+   "__include_added": 1
+  },
+  "tests/adapters/schwartz_adapter_every_sorter_reversed.cpp": {
+   "back_inserter": 3,
+   "greater": 8,
+   "vector": 4,
+   "less": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/every_adapter_non_const_compare.cpp": {
+   "forward_cast": 1,
+   "back_inserter": 2,
+   "is_sorted": 15,
+   "vector": 1,
+   "array": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/hybrid_adapter_sfinae.cpp": {
+   "_t": 2,
+   "random_access_iterator_tag": 3,
+   "is_floating_point": 1,
+   "iterator_traits": 2,
+   "is_integral": 1,
+   "vector": 6,
+   "__include_added": 1
+  },
+  "tests/adapters/small_array_adapter.cpp": {
+   "_t": 2,
+   "random_access_iterator_tag": 3,
+   "greater": 1,
+   "array": 3,
+   "less": 3,
+   "__include_added": 1
+  },
+  "tests/adapters/self_sort_adapter_no_compare.cpp": {
+   "forward_cast": 1,
+   "back_inserter": 2,
+   "is_sorted": 2,
+   "vector": 2,
+   "less": 1,
+   "copy": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/adapters/container_aware_adapter_list.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 16,
+   "greater": 16,
+   "vector": 1,
+   "list": 9,
+   "__include_added": 1
+  },
+  "tests/adapters/verge_adapter_every_sorter.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 3,
+   "vector": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_internal_compare.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/spread_sorter_projection.cpp": {
+   "greater": 2,
+   "vector": 6,
+   "less": 5,
+   "pair": 12,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_long_string.cpp": {
+   "move_cast": 1,
+   "kept_std_multi": 1,
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 2,
+   "sort": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/spread_sorter.cpp": {
+   "back_inserter": 4,
+   "is_sorted": 8,
+   "greater": 4,
+   "vector": 6,
+   "__include_added": 1
+  },
+  "tests/sorters/default_sorter_fptr.cpp": {
+   "back_inserter": 1,
+   "forward_list": 14,
+   "is_sorted": 18,
+   "greater": 27,
+   "vector": 13,
+   "list": 14,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_small_collections.cpp": {
+   "is_sorted": 5,
+   "vector": 6,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_non_const_compare.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_throwing_moves.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 3,
+   "forward_list": 1,
+   "vector": 2,
+   "deque": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/ska_sorter.cpp": {
+   "back_inserter": 6,
+   "is_sorted": 8,
+   "vector": 16,
+   "tuple": 4,
+   "deque": 6,
+   "pair": 7,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_no_post_iterator.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 4,
+   "vector": 4,
+   "__include_added": 1
+  },
+  "tests/sorters/poplar_sorter.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/ska_sorter_projection.cpp": {
+   "vector": 5,
+   "less": 5,
+   "pair": 12,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_heap_memory_exhaustion.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 2,
+   "forward_list": 1,
+   "is_sorted": 3,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/std_sorter.cpp": {
+   "back_inserter": 3,
+   "is_sorted": 5,
+   "greater": 8,
+   "vector": 3,
+   "less": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_move_only.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_rvalue_projection.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 3,
+   "forward_list": 1,
+   "is_sorted": 4,
+   "greater": 4,
+   "vector": 2,
+   "deque": 2,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/default_sorter_projection.cpp": {
+   "back_inserter": 1,
+   "forward_list": 2,
+   "greater": 8,
+   "vector": 1,
+   "less": 4,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_tricky_difference_type.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/every_instantiated_sorter.cpp": {
+   "back_inserter": 1,
+   "forward_list": 1,
+   "is_sorted": 29,
+   "vector": 1,
+   "list": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_span.cpp": {
+   "back_inserter": 1,
+   "is_sorted": 1,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/merge_insertion_sorter_projection.cpp": {
+   "back_inserter": 1,
+   "greater": 4,
+   "vector": 1,
+   "less": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/spin_sorter.cpp": {
+   "back_inserter": 2,
+   "is_sorted": 2,
+   "vector": 1,
+   "__include_added": 1
+  },
+  "tests/sorters/merge_sorter.cpp": {
+   "back_inserter": 1,
+   "forward_list": 2,
+   "is_sorted": 8,
+   "greater": 8,
+   "vector": 1,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/merge_sorter_projection.cpp": {
+   "back_inserter": 1,
+   "forward_list": 2,
+   "greater": 8,
+   "vector": 1,
+   "less": 4,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/counting_sorter.cpp": {
+   "front_inserter": 1,
+   "back_inserter": 5,
+   "forward_list": 1,
+   "is_sorted": 7,
+   "greater": 2,
+   "vector": 4,
+   "list": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/default_sorter.cpp": {
+   "back_inserter": 1,
+   "forward_list": 3,
+   "is_sorted": 10,
+   "greater": 10,
+   "vector": 1,
+   "list": 3,
+   "__include_added": 1
+  },
+  "tests/sorters/every_sorter_move_compare_projection.cpp": {
+   "back_inserter": 2,
+   "is_sorted": 2,
+   "vector": 2,
+   "__include_added": 1
+  },
+  "tests/sorters/spread_sorter_defaults.cpp": {
+   "is_sorted": 6,
+   "vector": 3,
+   "less": 7,
+   "iota": 3,
+   "__include_added": 1
+  }
+ },
+ "total": {
+  "move_cast": 1220,
+  "forward_cast": 404,
+  "is_empty": 15,
+  "is_void": 2,
+  "less": 439,
+  "bidirectional_iterator_tag": 33,
+  "declval": 31,
+  "make_unique": 3,
+  "unique_ptr": 11,
+  "array": 124,
+  "reverse_iterator": 11,
+  "iterator_traits": 11,
+  "move_iterator": 9,
+  "prev": 88,
+  "distance": 51,
+  "is_nothrow_constructible": 5,
+  "is_member_pointer": 2,
+  "pair": 59,
+  "forward_iterator_tag": 36,
+  "vector": 411,
+  "is_member_object_pointer": 3,
+  "is_arithmetic": 8,
+  "is_volatile": 4,
+  "false_type": 60,
+  "true_type": 48,
+  "is_const": 4,
+  "greater": 352,
+  "_v": 1,
+  "is_nothrow_default_constructible": 1,
+  "is_nothrow_copy_constructible": 4,
+  "is_nothrow_move_constructible": 5,
+  "is_default_constructible": 2,
+  "_t": 40,
+  "is_nothrow_copy_assignable": 1,
+  "is_nothrow_move_assignable": 1,
+  "is_nothrow_assignable": 2,
+  "tuple": 23,
+  "get": 57,
+  "random_access_iterator_tag": 70,
+  "iota": 5,
+  "is_floating_point": 19,
+  "is_integral": 18,
+  "lexicographical_compare": 7,
+  "next": 88,
+  "advance": 8,
+  "max": 12,
+  "partial_sum": 1,
+  "accumulate": 1,
+  "min": 17,
+  "exchange": 17,
+  "integral_constant": 8,
+  "forward_list": 143,
+  "list": 171,
+  "kept_std_multi": 4,
+  "forward_as_tuple": 2,
+  "tuple_cat": 1,
+  "remove_if": 1,
+  "is_trivially_destructible": 1,
+  "addressof": 5,
+  "is_array": 1,
+  "tie": 4,
+  "make_reverse_iterator": 1,
+  "make_pair": 6,
+  "sort": 8,
+  "is_convertible": 1,
+  "is_unsigned": 2,
+  "is_signed": 2,
+  "is_trivially_copyable": 6,
+  "fill_n": 2,
+  "is_trivially_move_assignable": 3,
+  "reverse": 1,
+  "exception": 3,
+  "stable_sort": 2,
+  "back_inserter": 131,
+  "is_sorted": 334,
+  "map": 10,
+  "copy": 3,
+  "set": 3,
+  "front_inserter": 11,
+  "deque": 14,
+  "unordered_set": 2,
+  "less_equal": 2
+ }
+}

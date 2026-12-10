@@ -10,14 +10,15 @@
 #include <cpp-sort/metrics/running_time.h>
 #include <cpp-sort/sorters/splay_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "basic metrics::running_time tests", "[metrics]" )
 {
     using namespace std::chrono_literals;
 
-    std::list<int> collection;
+    cxx14::list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 102);
+    distribution(cxx14::back_inserter(collection), 102);
 
     SECTION( "with default duration type" )
     {
@@ -27,7 +28,7 @@ TEST_CASE( "basic metrics::running_time tests", "[metrics]" )
 
         auto res = sorter(collection);
         CHECK( res > 0s );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with explicit duration type" )
@@ -40,7 +41,7 @@ TEST_CASE( "basic metrics::running_time tests", "[metrics]" )
         auto res = sorter(collection);
         CHECK( res > 0s );
         CHECK( res < 1s );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
 }

@@ -1,0 +1,16 @@
+FAIL  r01_remove_reference_rvalue.cpp
+FAIL  r02_is_integral_char16_32.cpp
+PASS  r03_mem_fn_not_sfinae.cpp
+FAIL  r04_iter_swap_tag_semantics.cpp
+FAIL  r05_move_tag_cannot_forward.cpp
+FAIL  r06_tuple_not_variadic.cpp
+FAIL  r07_begin_requires_typedefs.cpp
+FAIL  r08_algorithm_requires_tag_assign.cpp
+FAIL  r09_make_unique_returns_carrier.cpp
+FAIL  r10_swap_scalar.cpp
+FAIL  r11_emplace_takes_const_refs.cpp
+FAIL  r12_initializer_list_absent.cpp
+FAIL  r13_integral_constant_not_constexpr.cpp
+PASS  r14_iterator_tag_two_sets.cpp
+FAIL  r15_chrono_not_literal.cpp
+PASS  r16_string_not_covered.cpp

@@ -16,6 +16,7 @@
 #include <cpp-sort/sorters/pdq_sorter.h>
 #include <cpp-sort/sorters/selection_sorter.h>
 #include <catch2/catch_test_macros.hpp>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "hybrid_adapter stability checks",
            "[hybrid_adapter][is_stable]" )
@@ -26,22 +27,22 @@ TEST_CASE( "hybrid_adapter stability checks",
             cppsort::selection_sorter,
             cppsort::rebind_iterator_category<
                 cppsort::merge_sorter,
-                std::bidirectional_iterator_tag
+                cxx14::bidirectional_iterator_tag
             >,
             cppsort::pdq_sorter
         >;
 
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::vector<int>&)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::vector<int>::iterator,
-                                                    std::vector<int>::iterator)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::vector<int>::iterator,
+                                                    cxx14::vector<int>::iterator)>::value );
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>::iterator,
-                                                std::list<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>::iterator,
+                                                cxx14::list<int>::iterator)>::value );
 
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::forward_list<int>&)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::forward_list<int>::iterator,
-                                                    std::forward_list<int>::iterator)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::forward_list<int>&)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::forward_list<int>::iterator,
+                                                    cxx14::forward_list<int>::iterator)>::value );
     }
 
     SECTION( "nested hybrid_adapter" )
@@ -51,23 +52,23 @@ TEST_CASE( "hybrid_adapter stability checks",
             cppsort::hybrid_adapter<
                 cppsort::rebind_iterator_category<
                     cppsort::merge_sorter,
-                    std::bidirectional_iterator_tag
+                    cxx14::bidirectional_iterator_tag
                 >
             >,
             cppsort::pdq_sorter
         >;
 
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::vector<int>&)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::vector<int>::iterator,
-                                                    std::vector<int>::iterator)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::vector<int>::iterator,
+                                                    cxx14::vector<int>::iterator)>::value );
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>::iterator,
-                                                std::list<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>::iterator,
+                                                cxx14::list<int>::iterator)>::value );
 
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::forward_list<int>&)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::forward_list<int>::iterator,
-                                                    std::forward_list<int>::iterator)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::forward_list<int>&)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::forward_list<int>::iterator,
+                                                    cxx14::forward_list<int>::iterator)>::value );
     }
 
     SECTION( "with small_array_adapter" )
@@ -80,25 +81,25 @@ TEST_CASE( "hybrid_adapter stability checks",
             cppsort::merge_sorter
         >;
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::vector<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::vector<int>::iterator,
-                                                std::vector<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::vector<int>::iterator,
+                                                cxx14::vector<int>::iterator)>::value );
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::list<int>::iterator,
-                                                std::list<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::list<int>::iterator,
+                                                cxx14::list<int>::iterator)>::value );
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::forward_list<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::forward_list<int>::iterator,
-                                                std::forward_list<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::forward_list<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::forward_list<int>::iterator,
+                                                cxx14::forward_list<int>::iterator)>::value );
 
-        STATIC_CHECK( not cppsort::is_stable<sorter(std::array<int, 5>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::array<int, 5>::iterator,
-                                                std::array<int, 5>::iterator)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter(cxx14::array<int, 5>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::array<int, 5>::iterator,
+                                                cxx14::array<int, 5>::iterator)>::value );
 
-        STATIC_CHECK( cppsort::is_stable<sorter(std::array<int, 16>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter(std::array<int, 16>::iterator,
-                                                std::array<int, 16>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::array<int, 16>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter(cxx14::array<int, 16>::iterator,
+                                                cxx14::array<int, 16>::iterator)>::value );
 
         STATIC_CHECK( not cppsort::is_stable<sorter(int(&)[8])>::value );
         STATIC_CHECK( cppsort::is_stable<sorter(int(&)[20])>::value );

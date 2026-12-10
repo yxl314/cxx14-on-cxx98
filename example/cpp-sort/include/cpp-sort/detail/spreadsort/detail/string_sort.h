@@ -37,6 +37,7 @@ Phil Endecott and Frank Gennari
 #include "constants.h"
 #include "../../pdqsort.h"
 #include "../../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -103,12 +104,12 @@ namespace spreadsort
         auto operator()(const T& x, const U& y) const
             -> bool
         {
-            auto&& proj = utility::as_function(std::get<1>(data));
+            auto&& proj = utility::as_function(cxx14::get<1>(data));
             auto&& proj_x = proj(x);
             auto&& proj_y = proj(y);
 
-            std::size_t minSize = (std::min)(proj_x.size(), proj_y.size());
-            for (std::size_t u = std::get<0>(data); u < minSize; ++u) {
+            std::size_t minSize = (cxx14::min)(proj_x.size(), proj_y.size());
+            for (std::size_t u = cxx14::get<0>(data); u < minSize; ++u) {
                 static_assert(sizeof(proj_x[u]) == sizeof(Unsigned_char_type), "");
                 if (static_cast<Unsigned_char_type>(proj_x[u]) != static_cast<Unsigned_char_type>(proj_y[u])) {
                     return static_cast<Unsigned_char_type>(proj_x[u]) <
@@ -119,7 +120,7 @@ namespace spreadsort
         }
 
         // Pack char_offset and projection
-        std::tuple<std::size_t, Projection> data;
+        cxx14::tuple<std::size_t, Projection> data;
     };
 
     //Compares strings assuming they are identical up to char_offset
@@ -134,12 +135,12 @@ namespace spreadsort
         auto operator()(const T& x, const U& y) const
             -> bool
         {
-            auto&& proj = utility::as_function(std::get<1>(data));
+            auto&& proj = utility::as_function(cxx14::get<1>(data));
             auto&& proj_x = proj(x);
             auto&& proj_y = proj(y);
 
-            std::size_t minSize = (std::min)(proj_x.size(), proj_y.size());
-            for (std::size_t u = std::get<0>(data); u < minSize; ++u) {
+            std::size_t minSize = (cxx14::min)(proj_x.size(), proj_y.size());
+            for (std::size_t u = cxx14::get<0>(data); u < minSize; ++u) {
                 static_assert(sizeof(proj_x[u]) == sizeof(Unsigned_char_type), "");
                 if (static_cast<Unsigned_char_type>(proj_x[u]) != static_cast<Unsigned_char_type>(proj_y[u])) {
                     return static_cast<Unsigned_char_type>(proj_x[u]) >
@@ -150,14 +151,14 @@ namespace spreadsort
         }
 
         // Pack char_offset and projection
-        std::tuple<std::size_t, Projection> data;
+        cxx14::tuple<std::size_t, Projection> data;
     };
 
     //String sorting recursive implementation
     template<typename Unsigned_char_type, typename RandomAccessIter, typename Projection>
     auto string_sort_rec(RandomAccessIter first, RandomAccessIter last,
                          std::size_t char_offset,
-                         std::vector<RandomAccessIter> &bin_cache,
+                         cxx14::vector<RandomAccessIter> &bin_cache,
                          unsigned cache_offset, std::size_t *bin_sizes,
                          Projection projection)
         -> void
@@ -171,7 +172,7 @@ namespace spreadsort
         if (++first == last)
           return;
       }
-      RandomAccessIter finish = std::prev(last);
+      RandomAccessIter finish = cxx14::prev(last);
       //Getting the last non-empty
       for (;proj(*finish).size() <= char_offset; --finish);
       ++finish;
@@ -269,7 +270,7 @@ namespace spreadsort
     template<typename Unsigned_char_type, typename RandomAccessIter, typename Projection>
     auto reverse_string_sort_rec(RandomAccessIter first, RandomAccessIter last,
                                  std::size_t char_offset,
-                                 std::vector<RandomAccessIter> &bin_cache,
+                                 cxx14::vector<RandomAccessIter> &bin_cache,
                                  unsigned cache_offset, std::size_t *bin_sizes,
                                  Projection projection)
         -> void
@@ -300,7 +301,7 @@ namespace spreadsort
       unsigned cache_end;
       RandomAccessIter * bins = size_bins(bin_sizes, bin_cache, cache_offset,
                                           cache_end, membin_count);
-      RandomAccessIter * end_bin = std::addressof(bin_cache[cache_offset + max_bin]);
+      RandomAccessIter * end_bin = cxx14::addressof(bin_cache[cache_offset + max_bin]);
 
       //Calculating the size of each bin; this takes roughly 10% of runtime
       for (RandomAccessIter current = first; current != last; ++current) {
@@ -389,7 +390,7 @@ namespace spreadsort
         -> cppsort::detail::enable_if_t<sizeof(Unsigned_char_type) <= 2, void>
     {
       std::size_t bin_sizes[(1 << (8 * sizeof(Unsigned_char_type))) + 1];
-      std::vector<RandomAccessIter> bin_cache;
+      cxx14::vector<RandomAccessIter> bin_cache;
       string_sort_rec<Unsigned_char_type>(first, last, 0, bin_cache, 0,
                                           bin_sizes, projection);
     }
@@ -402,7 +403,7 @@ namespace spreadsort
         -> cppsort::detail::enable_if_t<sizeof(Unsigned_char_type) <= 2, void>
     {
       std::size_t bin_sizes[(1 << (8 * sizeof(Unsigned_char_type))) + 1];
-      std::vector<RandomAccessIter> bin_cache;
+      cxx14::vector<RandomAccessIter> bin_cache;
       reverse_string_sort_rec<Unsigned_char_type>(first, last, 0, bin_cache, 0,
                                                   bin_sizes, projection);
     }

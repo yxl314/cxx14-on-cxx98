@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_ACCESS_HPP
 #define RANGES_V3_RANGE_ACCESS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/detail/config.hpp>
 
 #include <functional> // for reference_wrapper (whose use with begin/end is deprecated)
@@ -255,8 +257,8 @@ namespace ranges
 
             template<typename Int>
             using iter_diff_t =
-                meta::_t<meta::conditional_t<std::is_integral<Int>::value,
-                                             std::make_signed<Int>, //
+                meta::_t<meta::conditional_t<cxx14::is_integral<Int>::value,
+                                             cxx14::make_signed<Int>, //
                                              meta::id<Int>>>;
 
         public:

@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -81,11 +82,11 @@ namespace
     {};
 }
 
-TEST_CASE( "std::less<> forwarding to sorters",
+TEST_CASE( "cxx14::less<> forwarding to sorters",
            "[sorter_facade][comparison]" )
 {
     // Check that sorter_facade only creates the overloads for
-    // std::less when the original sorter does not support
+    // cxx14::less when the original sorter does not support
     // custom comparison functions
 
     // Make sure the iterator overload calls the operator() from
@@ -95,18 +96,18 @@ TEST_CASE( "std::less<> forwarding to sorters",
     // Equivalent tests are done for the automatic overloads
     // of operator() for utility::identity
 
-    std::vector<int> vec(3);
+    cxx14::vector<int> vec(3);
 
-    SECTION( "with std::less<>" )
+    SECTION( "with cxx14::less<>" )
     {
-        CHECK( comparison_sorter{}(vec, std::less<>{}) );
-        CHECK( comparison_sorter{}(vec.begin(), vec.end(), std::less<>{}) );
+        CHECK( comparison_sorter{}(vec, cxx14::less<>{}) );
+        CHECK( comparison_sorter{}(vec.begin(), vec.end(), cxx14::less<>{}) );
 
-        CHECK( non_comparison_sorter{}(vec, std::less<>{}) );
-        CHECK( non_comparison_sorter{}(vec.begin(), vec.end(), std::less<>{}) );
+        CHECK( non_comparison_sorter{}(vec, cxx14::less<>{}) );
+        CHECK( non_comparison_sorter{}(vec.begin(), vec.end(), cxx14::less<>{}) );
 
-        CHECK( not non_comparison_iterable_sorter{}(vec, std::less<>{}) );
-        CHECK( non_comparison_iterable_sorter{}(vec.begin(), vec.end(), std::less<>{}) );
+        CHECK( not non_comparison_iterable_sorter{}(vec, cxx14::less<>{}) );
+        CHECK( non_comparison_iterable_sorter{}(vec.begin(), vec.end(), cxx14::less<>{}) );
     }
 
     SECTION( "with utility::identity" )

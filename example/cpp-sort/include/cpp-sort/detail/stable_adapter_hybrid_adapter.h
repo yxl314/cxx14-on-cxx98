@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <type_traits>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -23,7 +24,7 @@ namespace cppsort
             template<std::size_t... Indices>
             constexpr explicit stable_adapter(std::index_sequence<Indices...>, hybrid_adapter<Sorters...>&& sorters):
                 hybrid_adapter<stable_t<Sorters>...>(
-                    (stable_t<Sorters>(std::move(sorters).template get<Indices>()))...
+                    (stable_t<Sorters>(static_cast<typename std::remove_reference<decltype((sorters))>::type&&>(sorters).template get<Indices>()))...
                 )
             {}
 
@@ -35,13 +36,13 @@ namespace cppsort
             stable_adapter() = default;
 
             constexpr explicit stable_adapter(hybrid_adapter<Sorters...> sorters):
-                stable_adapter(std::make_index_sequence<sizeof...(Sorters)>{}, std::move(sorters))
+                stable_adapter(std::make_index_sequence<sizeof...(Sorters)>{}, static_cast<typename std::remove_reference<decltype((sorters))>::type&&>(sorters))
             {}
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using is_always_stable = std::true_type;
+            using is_always_stable = cxx14::true_type;
     };
 }
 

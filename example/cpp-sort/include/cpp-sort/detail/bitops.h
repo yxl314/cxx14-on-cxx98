@@ -14,6 +14,7 @@
 #include "attributes.h"
 #include "config.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -23,9 +24,9 @@ namespace detail
     template<typename Integer>
     CPPSORT_ATTRIBUTE_NODISCARD
     constexpr auto as_unsigned(Integer value)
-        -> std::make_unsigned_t<Integer>
+        -> typename cxx14::make_unsigned<Integer>::type
     {
-        return static_cast<std::make_unsigned_t<Integer>>(value);
+        return static_cast<typename cxx14::make_unsigned<Integer>::type>(value);
     }
 
     // Returns 2^floor(log2(n)), assumes n > 0
@@ -104,14 +105,14 @@ namespace detail
 
     template<typename Integer>
     constexpr auto half(Integer value)
-        -> detail::enable_if_t<std::is_integral<Integer>::value, Integer>
+        -> detail::enable_if_t<cxx14::is_integral<Integer>::value, Integer>
     {
         return static_cast<Integer>(as_unsigned(value) / 2);
     }
 
     template<typename T>
     constexpr auto half(T value)
-        -> detail::enable_if_t<not std::is_integral<T>::value, T>
+        -> detail::enable_if_t<not cxx14::is_integral<T>::value, T>
     {
         return value / 2;
     }

@@ -12,6 +12,7 @@
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/static_const.h>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -49,8 +50,8 @@ namespace cppsort
                     } while (begin2 != last2);
 
                     // Compare numbers
-                    auto size1 = std::distance(begin1, last1);
-                    auto size2 = std::distance(begin2, last2);
+                    auto size1 = cxx14::distance(begin1, last1);
+                    auto size2 = cxx14::distance(begin2, last2);
                     if (size1 != size2) {
                         return size1 < size2;
                     }
@@ -101,10 +102,10 @@ namespace cppsort
         {
             template<typename T, typename U>
             constexpr auto operator()(T&& lhs, U&& rhs) const
-                noexcept(noexcept(natural_less(std::forward<T>(lhs), std::forward<U>(rhs))))
-                -> decltype(natural_less(std::forward<T>(lhs), std::forward<U>(rhs)))
+                noexcept(noexcept(natural_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                -> decltype(natural_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
             {
-                return natural_less(std::forward<T>(lhs), std::forward<U>(rhs));
+                return natural_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
             }
 
             using is_transparent = void;

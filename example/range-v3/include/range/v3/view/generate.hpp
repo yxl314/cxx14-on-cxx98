@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_GENERATE_HPP
 #define RANGES_V3_VIEW_GENERATE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -95,7 +97,7 @@ namespace ranges
         {
             template(typename G)(
                 requires invocable<G &> AND copy_constructible<G> AND
-                    std::is_object<detail::decay_t<invoke_result_t<G &>>>::value AND
+                    cxx14::is_object<detail::decay_t<invoke_result_t<G &>>>::value AND
                     constructible_from<detail::decay_t<invoke_result_t<G &>>,
                                        invoke_result_t<G &>> AND
                     assignable_from<detail::decay_t<invoke_result_t<G &>> &,

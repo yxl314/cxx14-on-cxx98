@@ -10,6 +10,7 @@
 #include <cpp-sort/adapters/hybrid_adapter.h>
 #include <cpp-sort/sorter_facade.h>
 #include <testing-tools/span.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -25,34 +26,34 @@ namespace
     {
         template<typename RandomAccessIterator>
         auto operator()(RandomAccessIterator, RandomAccessIterator) const
-            -> std::enable_if_t<
-                std::is_integral<
-                    typename std::iterator_traits<RandomAccessIterator>::value_type
+            -> typename cxx14::enable_if<
+                cxx14::is_integral<
+                    typename cxx14::iterator_traits<RandomAccessIterator>::value_type
                 >::value,
                 sorter_type
-            >
+            >::type
         {
             return sorter_type::integer;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct float_sorter_impl
     {
         template<typename RandomAccessIterator>
         auto operator()(RandomAccessIterator, RandomAccessIterator) const
-            -> std::enable_if_t<
-                std::is_floating_point<
-                    typename std::iterator_traits<RandomAccessIterator>::value_type
+            -> typename cxx14::enable_if<
+                cxx14::is_floating_point<
+                    typename cxx14::iterator_traits<RandomAccessIterator>::value_type
                 >::value,
                 sorter_type
-            >
+            >::type
         {
             return sorter_type::floating_point;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct generic_sorter_impl
@@ -64,7 +65,7 @@ namespace
             return sorter_type::generic;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct integer_sorter:
@@ -87,9 +88,9 @@ TEST_CASE( "sfinae forwarding in hybrid_adapter",
     // the SFINAE in the aggregated sorters
 
     // Vectors to "sort"
-    std::vector<int> vec1(3);
-    std::vector<float> vec2(3);
-    std::vector<std::string> vec3(3);
+    cxx14::vector<int> vec1(3);
+    cxx14::vector<float> vec2(3);
+    cxx14::vector<std::string> vec3(3);
 
     cppsort::hybrid_adapter<
         float_sorter,
@@ -142,9 +143,9 @@ TEST_CASE( "sfinae forwarding in nested hybrid_adapter",
     // the SFINAE in the aggregated sorters
 
     // Vectors to "sort"
-    std::vector<int> vec1(3);
-    std::vector<float> vec2(3);
-    std::vector<std::string> vec3(3);
+    cxx14::vector<int> vec1(3);
+    cxx14::vector<float> vec2(3);
+    cxx14::vector<std::string> vec3(3);
 
     cppsort::hybrid_adapter<
         cppsort::hybrid_adapter<

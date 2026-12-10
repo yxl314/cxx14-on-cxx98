@@ -23,6 +23,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/pdqsort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -75,9 +76,9 @@ namespace probe
 
                 // If *first isn't into one of its sorted positions, computed the closest
                 if (it_pos < pos_min) {
-                    max_dist = (std::max)(pos_min - it_pos, max_dist);
+                    max_dist = (cxx14::max)(pos_min - it_pos, max_dist);
                 } else if (it_pos >= pos_max) {
-                    max_dist = (std::max)(it_pos - pos_max + 1, max_dist);
+                    max_dist = (cxx14::max)(it_pos - pos_max + 1, max_dist);
                 }
 
                 ++it_pos;
@@ -89,7 +90,7 @@ namespace probe
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -101,12 +102,12 @@ namespace probe
             {
                 return max_probe_algo(std::begin(iterable), std::end(iterable),
                                       utility::size(iterable),
-                                      std::move(compare), std::move(projection));
+                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -116,9 +117,9 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                auto dist = std::distance(first, last);
-                return max_probe_algo(std::move(first), std::move(last), dist,
-                                      std::move(compare), std::move(projection));
+                auto dist = cxx14::distance(first, last);
+                return max_probe_algo(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), dist,
+                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<typename Integer>

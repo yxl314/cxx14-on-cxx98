@@ -18,6 +18,7 @@
 #include <cpp-sort/utility/functional.h>
 #include "../detail/split_sort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -33,12 +34,12 @@ namespace cppsort
             split_adapter_impl() = default;
 
             constexpr explicit split_adapter_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename BidirectionalIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, BidirectionalIterator, Compare>
@@ -56,8 +57,8 @@ namespace cppsort
                     "split_adapter requires a stronger iterator category"
                 );
 
-                split_sort(std::move(first), std::move(last),
-                           std::move(compare), std::move(projection),
+                split_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                            this->get());
             }
 
@@ -65,7 +66,7 @@ namespace cppsort
             // Sorter traits
 
             using iterator_category = typename bidir_at_best_tag<Sorter>::type;
-            using is_always_stable = std::false_type;
+            using is_always_stable = cxx14::false_type;
         };
     }
 
@@ -76,7 +77,7 @@ namespace cppsort
         split_adapter() = default;
 
         constexpr explicit split_adapter(Sorter sorter):
-            sorter_facade<detail::split_adapter_impl<Sorter>>(std::move(sorter))
+            sorter_facade<detail::split_adapter_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 }

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_CONCEPTS_HPP
 #define RANGES_V3_RANGE_CONCEPTS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/detail/config.hpp>
 
 #include <initializer_list>
@@ -145,10 +147,10 @@ namespace ranges
     namespace detail
     {
         template<typename Rng>
-        using data_t = decltype(ranges::data(std::declval<Rng &>()));
+        using data_t = decltype(ranges::data(cxx14::declval<Rng &>()));
 
         template<typename Rng>
-        using element_t = meta::_t<std::remove_pointer<data_t<Rng>>>;
+        using element_t = meta::_t<cxx14::remove_pointer<data_t<Rng>>>;
     } // namespace detail
       /// \endcond
 
@@ -158,7 +160,7 @@ namespace ranges
     template(typename T)(
     concept (contiguous_range_)(T),
         contiguous_iterator<iterator_t<T>> AND
-        same_as<detail::data_t<T>, std::add_pointer_t<iter_reference_t<iterator_t<T>>>>
+        same_as<detail::data_t<T>, ranges::cxx14_port::add_pointer_t<iter_reference_t<iterator_t<T>>>>
     );
 
     /// \concept contiguous_range
@@ -217,7 +219,7 @@ namespace ranges
     {
         template<typename T>
         struct enable_view
-          : std::is_base_of<view_base, T>
+          : cxx14::is_base_of<view_base, T>
         {};
     } // namespace detail
     /// \endcond
@@ -280,7 +282,7 @@ namespace ranges
 
     template<typename Rng>
     using range_tag_of =                          //
-        std::enable_if_t<                         //
+        cxx14::enable_if_t<                         //
             range<Rng>,                           //
             meta::conditional_t<                    //
                 contiguous_range<Rng>,            //
@@ -306,7 +308,7 @@ namespace ranges
 
     template<typename Rng>
     using common_range_tag_of = //
-        std::enable_if_t<       //
+        cxx14::enable_if_t<       //
             range<Rng>,         //
             meta::conditional_t<common_range<Rng>, common_range_tag, range_tag>>;
 
@@ -317,7 +319,7 @@ namespace ranges
 
     template<typename Rng>
     using sized_range_tag_of = //
-        std::enable_if_t<      //
+        cxx14::enable_if_t<      //
             range<Rng>,        //
             meta::conditional_t<sized_range<Rng>, sized_range_tag, range_tag>>;
 

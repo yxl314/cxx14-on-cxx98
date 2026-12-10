@@ -12,6 +12,7 @@
 #include <cpp-sort/adapters/stable_adapter.h>
 #include <cpp-sort/sorters.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "every random-access sorter with indirect adapter", "[indirect_adapter]",
                     cppsort::adaptive_shivers_sorter,
@@ -43,13 +44,13 @@ TEMPLATE_TEST_CASE( "every random-access sorter with indirect adapter", "[indire
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<> )
 {
-    std::vector<double> collection; collection.reserve(412);
+    cxx14::vector<double> collection; collection.reserve(412);
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(collection), 412, -125);
+    distribution.call<double>(cxx14::back_inserter(collection), 412, -125);
 
     cppsort::indirect_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every bidirectional sorter with indirect_adapter", "[indirect_adapter]",
@@ -66,13 +67,13 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with indirect_adapter", "[indire
                     cppsort::splay_sorter,
                     cppsort::verge_sorter )
 {
-    std::list<double> collection;
+    cxx14::list<double> collection;
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(collection), 412, -125);
+    distribution.call<double>(cxx14::back_inserter(collection), 412, -125);
 
     cppsort::indirect_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every forward sorter with with indirect_adapter", "[indirect_adapter]",
@@ -85,11 +86,11 @@ TEMPLATE_TEST_CASE( "every forward sorter with with indirect_adapter", "[indirec
                     cppsort::selection_sorter,
                     cppsort::splay_sorter )
 {
-    std::forward_list<double> collection;
+    cxx14::forward_list<double> collection;
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::front_inserter(collection), 412, -125);
+    distribution.call<double>(cxx14::front_inserter(collection), 412, -125);
 
     cppsort::indirect_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

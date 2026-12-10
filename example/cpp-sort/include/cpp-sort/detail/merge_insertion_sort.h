@@ -22,6 +22,7 @@
 #include "swap_if.h"
 #include "swap_ranges.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -51,7 +52,7 @@ namespace detail
             group_iterator() = default;
 
             group_iterator(Iterator it, difference_type size):
-                _it(std::move(it)),
+                _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it)),
                 _size(size)
             {}
 
@@ -79,7 +80,7 @@ namespace detail
             auto operator*() const
                 -> reference
             {
-                return *std::next(_it, _size - 1);
+                return *cxx14::next(_it, _size - 1);
             }
 
             CPPSORT_ATTRIBUTE_NODISCARD
@@ -95,14 +96,14 @@ namespace detail
             auto operator++()
                 -> group_iterator&
             {
-                std::advance(_it, _size);
+                cxx14::advance(_it, _size);
                 return *this;
             }
 
             auto operator--()
                 -> group_iterator&
             {
-                std::advance(_it, -_size);
+                cxx14::advance(_it, -_size);
                 return *this;
             }
 
@@ -208,7 +209,7 @@ namespace detail
             friend auto iter_swap(group_iterator lhs, group_iterator rhs)
                 -> void
             {
-                detail::swap_ranges_inner(lhs.base(), std::next(lhs.base(), lhs.size()), rhs.base());
+                detail::swap_ranges_inner(lhs.base(), cxx14::next(lhs.base(), lhs.size()), rhs.base());
             }
 
         private:
@@ -259,9 +260,9 @@ namespace detail
         ////////////////////////////////////////////////////////////
         // Group elements by pairs
 
-        auto end = has_stray ? std::prev(last) : last;
+        auto end = has_stray ? cxx14::prev(last) : last;
         for (auto it = first ; it != end ; it += 2) {
-            iter_swap_if(it, std::next(it), compare, projection);
+            iter_swap_if(it, cxx14::next(it), compare, projection);
         }
 
         ////////////////////////////////////////////////////////////
@@ -295,13 +296,13 @@ namespace detail
         // elements of the sequence
         list_t chain(node_pool);
         chain.push_back(first);
-        chain.push_back(std::next(first));
+        chain.push_back(cxx14::next(first));
 
         // Upper bounds for the insertion of pend elements
         immovable_vector<typename list_t::iterator> pend((size + 1) / 2 - 1);
 
         for (auto it = first + 2 ; it != end ; it += 2) {
-            auto tmp = chain.insert(chain.end(), std::next(it));
+            auto tmp = chain.insert(chain.end(), cxx14::next(it));
             pend.emplace_back(tmp);
         }
 
@@ -412,10 +413,10 @@ namespace detail
         fixed_size_list_node_pool<node_type> node_pool(size);
 
         merge_insertion_sort_impl(
-            make_group_iterator(std::move(first), 1),
-            make_group_iterator(std::move(last), 1),
+            make_group_iterator(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), 1),
+            make_group_iterator(static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), 1),
             node_pool,
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 }}

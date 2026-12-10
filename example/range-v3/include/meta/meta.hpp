@@ -15,6 +15,8 @@
 #ifndef META_HPP
 #define META_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 #include <initializer_list>
 #include <meta/meta_fwd.hpp>
@@ -160,74 +162,74 @@ namespace meta
     /// An integral constant wrapper for \c std::size_t.
     /// \ingroup integral
     template <std::size_t N>
-    using size_t = std::integral_constant<std::size_t, N>;
+    using size_t = ranges::cxx14_port::integral_constant<std::size_t, N>;
 
     /// An integral constant wrapper for \c bool.
     /// \ingroup integral
     template <bool B>
-    using bool_ = std::integral_constant<bool, B>;
+    using bool_ = ranges::cxx14_port::integral_constant<bool, B>;
 
     /// An integral constant wrapper for \c int.
     /// \ingroup integral
     template <int I>
-    using int_ = std::integral_constant<int, I>;
+    using int_ = ranges::cxx14_port::integral_constant<int, I>;
 
     /// An integral constant wrapper for \c char.
     /// \ingroup integral
     template <char Ch>
-    using char_ = std::integral_constant<char, Ch>;
+    using char_ = ranges::cxx14_port::integral_constant<char, Ch>;
 
     ///////////////////////////////////////////////////////////////////////////////////////////
     // Math operations
     /// An integral constant wrapper around the result of incrementing the wrapped integer \c
     /// T::type::value.
     template <META_TYPE_CONSTRAINT(integral) T>
-    using inc = std::integral_constant<decltype(T::type::value + 1), T::type::value + 1>;
+    using inc = ranges::cxx14_port::integral_constant<decltype(T::type::value + 1), T::type::value + 1>;
 
     /// An integral constant wrapper around the result of decrementing the wrapped integer \c
     /// T::type::value.
     template <META_TYPE_CONSTRAINT(integral) T>
-    using dec = std::integral_constant<decltype(T::type::value - 1), T::type::value - 1>;
+    using dec = ranges::cxx14_port::integral_constant<decltype(T::type::value - 1), T::type::value - 1>;
 
     /// An integral constant wrapper around the result of adding the two wrapped integers
     /// \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using plus = std::integral_constant<decltype(T::type::value + U::type::value),
+    using plus = ranges::cxx14_port::integral_constant<decltype(T::type::value + U::type::value),
                                         T::type::value + U::type::value>;
 
     /// An integral constant wrapper around the result of subtracting the two wrapped integers
     /// \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using minus = std::integral_constant<decltype(T::type::value - U::type::value),
+    using minus = ranges::cxx14_port::integral_constant<decltype(T::type::value - U::type::value),
                                             T::type::value - U::type::value>;
 
     /// An integral constant wrapper around the result of multiplying the two wrapped integers
     /// \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using multiplies = std::integral_constant<decltype(T::type::value * U::type::value),
+    using multiplies = ranges::cxx14_port::integral_constant<decltype(T::type::value * U::type::value),
                                                 T::type::value * U::type::value>;
 
     /// An integral constant wrapper around the result of dividing the two wrapped integers \c
     /// T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using divides = std::integral_constant<decltype(T::type::value / U::type::value),
+    using divides = ranges::cxx14_port::integral_constant<decltype(T::type::value / U::type::value),
                                             T::type::value / U::type::value>;
 
     /// An integral constant wrapper around the result of negating the wrapped integer
     /// \c T::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T>
-    using negate = std::integral_constant<decltype(-T::type::value), -T::type::value>;
+    using negate = ranges::cxx14_port::integral_constant<decltype(-T::type::value), -T::type::value>;
 
     /// An integral constant wrapper around the remainder of dividing the two wrapped integers
     /// \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using modulus = std::integral_constant<decltype(T::type::value % U::type::value),
+    using modulus = ranges::cxx14_port::integral_constant<decltype(T::type::value % U::type::value),
                                             T::type::value % U::type::value>;
 
     /// A Boolean integral constant wrapper around the result of comparing \c T::type::value and
@@ -270,28 +272,28 @@ namespace meta
     /// integers \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using bit_and = std::integral_constant<decltype(T::type::value & U::type::value),
+    using bit_and = ranges::cxx14_port::integral_constant<decltype(T::type::value & U::type::value),
                                             T::type::value & U::type::value>;
 
     /// An integral constant wrapper around the result of bitwise-or'ing the two wrapped
     /// integers \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using bit_or = std::integral_constant<decltype(T::type::value | U::type::value),
+    using bit_or = ranges::cxx14_port::integral_constant<decltype(T::type::value | U::type::value),
                                             T::type::value | U::type::value>;
 
     /// An integral constant wrapper around the result of bitwise-exclusive-or'ing the two
     /// wrapped integers \c T::type::value and \c U::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T, META_TYPE_CONSTRAINT(integral) U>
-    using bit_xor = std::integral_constant<decltype(T::type::value ^ U::type::value),
+    using bit_xor = ranges::cxx14_port::integral_constant<decltype(T::type::value ^ U::type::value),
                                             T::type::value ^ U::type::value>;
 
     /// An integral constant wrapper around the result of bitwise-complementing the wrapped
     /// integer \c T::type::value.
     /// \ingroup math
     template <META_TYPE_CONSTRAINT(integral) T>
-    using bit_not = std::integral_constant<decltype(~T::type::value), ~T::type::value>;
+    using bit_not = ranges::cxx14_port::integral_constant<decltype(~T::type::value), ~T::type::value>;
 
     namespace lazy
     {
@@ -637,14 +639,14 @@ namespace meta
     META_INLINE_VAR constexpr bool is_callable_v = detail::is_callable_<T>;
 #endif  // Concepts vs. variable templates
 
-    /// An alias for `std::true_type` if `T::type` exists and names a type; otherwise, it's an
-    /// alias for `std::false_type`.
+    /// An alias for `ranges::cxx14_port::true_type` if `T::type` exists and names a type; otherwise, it's an
+    /// alias for `ranges::cxx14_port::false_type`.
     /// \ingroup trait
     template <typename T>
     using is_trait = bool_<is_trait_v<T>>;
 
-    /// An alias for `std::true_type` if `T::invoke` exists and names a class template;
-    /// otherwise, it's an alias for `std::false_type`.
+    /// An alias for `ranges::cxx14_port::true_type` if `T::invoke` exists and names a class template;
+    /// otherwise, it's an alias for `ranges::cxx14_port::false_type`.
     /// \ingroup trait
     template <typename T>
     using is_callable = bool_<is_callable_v<T>>;
@@ -655,25 +657,25 @@ namespace meta
         template <typename, typename = void>
         struct is_trait_
         {
-            using type = std::false_type;
+            using type = ranges::cxx14_port::false_type;
         };
 
         template <typename T>
         struct is_trait_<T, void_<typename T::type>>
         {
-            using type = std::true_type;
+            using type = ranges::cxx14_port::true_type;
         };
 
         template <typename, typename = void>
         struct is_callable_
         {
-            using type = std::false_type;
+            using type = ranges::cxx14_port::false_type;
         };
 
         template <typename T>
         struct is_callable_<T, void_<quote<T::template invoke>>>
         {
-            using type = std::true_type;
+            using type = ranges::cxx14_port::true_type;
         };
     } // namespace detail
     /// \endcond
@@ -681,9 +683,9 @@ namespace meta
     template <typename T>
     using is_trait = _t<detail::is_trait_<T>>;
 
-    /// An alias for `std::true_type` if `T::invoke` exists and names a class
+    /// An alias for `ranges::cxx14_port::true_type` if `T::invoke` exists and names a class
     /// template or alias template; otherwise, it's an alias for
-    /// `std::false_type`.
+    /// `ranges::cxx14_port::false_type`.
     /// \ingroup trait
     template <typename T>
     using is_callable = _t<detail::is_callable_<T>>;
@@ -856,12 +858,12 @@ namespace meta
     namespace detail
     {
         template <typename, template <typename...> class>
-        struct is_ : std::false_type
+        struct is_ : ranges::cxx14_port::false_type
         {
         };
 
         template <typename... Ts, template <typename...> class C>
-        struct is_<C<Ts...>, C> : std::true_type
+        struct is_<C<Ts...>, C> : ranges::cxx14_port::true_type
         {
         };
     } // namespace detail
@@ -948,7 +950,7 @@ namespace meta
     // clang-format off
     /// Turn a trait template \p C into an invocable.
     /// \code
-    /// static_assert(std::is_same_v<invoke<quote_trait<std::add_const>, int>, int const>, "");
+    /// static_assert(std::is_same_v<invoke<quote_trait<cxx14::add_const>, int>, int const>, "");
     /// \endcode
     /// \ingroup composition
     template <template <typename...> class C>
@@ -1018,7 +1020,7 @@ namespace meta
 
         template <META_TYPE_CONSTRAINT(invocable) Fn, typename T, T... Is>
         struct apply<Fn, integer_sequence<T, Is...>>
-          : lazy::invoke<Fn, std::integral_constant<T, Is>...>
+          : lazy::invoke<Fn, ranges::cxx14_port::integral_constant<T, Is>...>
         {
         };
     } // namespace extension
@@ -1160,19 +1162,19 @@ namespace meta
 
         template <typename If>
             requires integral<If>
-        struct _if_<If> : std::enable_if<_v<If>>
+        struct _if_<If> : cxx14::enable_if<_v<If>>
         {
         };
 
         template <typename If, typename Then>
             requires integral<If>
-        struct _if_<If, Then> : std::enable_if<_v<If>, Then>
+        struct _if_<If, Then> : cxx14::enable_if<_v<If>, Then>
         {
         };
 
         template <typename If, typename Then, typename Else>
             requires integral<If>
-        struct _if_<If, Then, Else> : std::conditional<_v<If>, Then, Else>
+        struct _if_<If, Then, Else> : cxx14::conditional<_v<If>, Then, Else>
         {
         };
 #elif defined(__clang__)
@@ -1183,24 +1185,24 @@ namespace meta
         };
 
         template <typename If>
-        struct _if_<list<If>, decltype(bool(If::type::value))> : std::enable_if<If::type::value>
+        struct _if_<list<If>, decltype(bool(If::type::value))> : cxx14::enable_if<If::type::value>
         {
         };
 
         template <typename If, typename Then>
         struct _if_<list<If, Then>, decltype(bool(If::type::value))>
-          : std::enable_if<If::type::value, Then>
+          : cxx14::enable_if<If::type::value, Then>
         {
         };
 
         template <typename If, typename Then, typename Else>
         struct _if_<list<If, Then, Else>, decltype(bool(If::type::value))>
-          : std::conditional<If::type::value, Then, Else>
+          : cxx14::conditional<If::type::value, Then, Else>
         {
         };
 #else
         // GCC seems to prefer this implementation
-        template <typename, typename = std::true_type>
+        template <typename, typename = ranges::cxx14_port::true_type>
         struct _if_
         {
         };
@@ -1273,7 +1275,7 @@ namespace meta
         };
 
         template <>
-        struct _and_<> : std::true_type
+        struct _and_<> : ranges::cxx14_port::true_type
         {
         };
 
@@ -1285,7 +1287,7 @@ namespace meta
 
         template <typename B, typename... Bs>
             requires integral<B> && (!bool(B::type::value))
-        struct _and_<B, Bs...> : std::false_type
+        struct _and_<B, Bs...> : ranges::cxx14_port::false_type
         {
         };
 
@@ -1295,13 +1297,13 @@ namespace meta
         };
 
         template <>
-        struct _or_<> : std::false_type
+        struct _or_<> : ranges::cxx14_port::false_type
         {
         };
 
         template <typename B, typename... Bs>
             requires integral<B> && (bool(B::type::value))
-        struct _or_<B, Bs...> : std::true_type
+        struct _or_<B, Bs...> : ranges::cxx14_port::true_type
         {
         };
 
@@ -1315,7 +1317,7 @@ namespace meta
         struct _and_
         {
             template <typename...>
-            using invoke = std::true_type;
+            using invoke = ranges::cxx14_port::true_type;
         };
 
         template <>
@@ -1323,7 +1325,7 @@ namespace meta
         {
             template <typename B, typename... Bs>
             using invoke = invoke<
-                if_c<!B::type::value, id<std::false_type>, _and_<0 == sizeof...(Bs)>>,
+                if_c<!B::type::value, id<ranges::cxx14_port::false_type>, _and_<0 == sizeof...(Bs)>>,
                 Bs...>;
         };
 
@@ -1331,7 +1333,7 @@ namespace meta
         struct _or_
         {
             template <typename = void>
-            using invoke = std::false_type;
+            using invoke = ranges::cxx14_port::false_type;
         };
 
         template <>
@@ -1339,7 +1341,7 @@ namespace meta
         {
             template <typename B, typename... Bs>
             using invoke = invoke<
-                if_c<B::type::value, id<std::true_type>, _or_<0 == sizeof...(Bs)>>,
+                if_c<B::type::value, id<ranges::cxx14_port::true_type>, _or_<0 == sizeof...(Bs)>>,
                 Bs...>;
         };
 #endif
@@ -2943,7 +2945,7 @@ namespace meta
     namespace detail
     {
         template <typename T>
-        using uncvref_t = _t<std::remove_cv<_t<std::remove_reference<T>>>>;
+        using uncvref_t = _t<cxx14::remove_cv<_t<ranges::cxx14_port::remove_reference<T>>>>;
 
         // Indirection here needed to avoid Core issue 1430
         // https://wg21.link/cwg1430
@@ -3346,11 +3348,11 @@ namespace meta
 #endif // META_CONCEPT
 
         template <typename T>
-        struct is_vararg_ : std::false_type
+        struct is_vararg_ : ranges::cxx14_port::false_type
         {
         };
         template <typename T>
-        struct is_vararg_<vararg_<T>> : std::true_type
+        struct is_vararg_<vararg_<T>> : ranges::cxx14_port::true_type
         {
         };
 
@@ -3399,7 +3401,7 @@ namespace meta
                 using type = C<Is...>;
             };
             template <typename T, META_TYPE_CONSTRAINT(list_like) Args>
-            struct impl : if_c<(reverse_find_index<Tags, T>() != npos()),
+            struct impl : if_c<(reverse_find_index<Tags, T>::value != npos::value),
                                 lazy::at<Args, reverse_find_index<Tags, T>>, id<T>>
             {
             };
@@ -3420,13 +3422,13 @@ namespace meta
             };
             template <typename B, typename... Bs, typename Args>
             struct impl<defer<and_, B, Bs...>, Args> // Short-circuit and_
-              : impl<lazy_impl_<lazy_if_<B, lazy::and_<Bs...>, protect_<std::false_type>>, Args>,
+              : impl<lazy_impl_<lazy_if_<B, lazy::and_<Bs...>, protect_<ranges::cxx14_port::false_type>>, Args>,
                      Args>
             {
             };
             template <typename B, typename... Bs, typename Args>
             struct impl<defer<or_, B, Bs...>, Args> // Short-circuit or_
-              : impl<lazy_impl_<lazy_if_<B, protect_<std::true_type>, lazy::or_<Bs...>>, Args>,
+              : impl<lazy_impl_<lazy_if_<B, protect_<ranges::cxx14_port::true_type>, lazy::or_<Bs...>>, Args>,
                      Args>
             {
             };
@@ -3510,7 +3512,7 @@ namespace meta
                 using type = list<C<Is...>>;
             };
             template <typename T, META_TYPE_CONSTRAINT(list_like) Args>
-            struct impl : if_c<(reverse_find_index<Tags, T>() != npos()),
+            struct impl : if_c<(reverse_find_index<Tags, T>::value != npos::value),
                                 lazy::at<Args, reverse_find_index<Tags, T>>, id<list<T>>>
             {
             };
@@ -3531,13 +3533,13 @@ namespace meta
             };
             template <typename B, typename... Bs, typename Args>
             struct impl<defer<and_, B, Bs...>, Args> // Short-circuit and_
-              : impl<lazy_impl_<lazy_if_<B, lazy::and_<Bs...>, protect_<std::false_type>>, Args>,
+              : impl<lazy_impl_<lazy_if_<B, lazy::and_<Bs...>, protect_<ranges::cxx14_port::false_type>>, Args>,
                      Args>
             {
             };
             template <typename B, typename... Bs, typename Args>
             struct impl<defer<or_, B, Bs...>, Args> // Short-circuit or_
-              : impl<lazy_impl_<lazy_if_<B, protect_<std::true_type>, lazy::or_<Bs...>>, Args>,
+              : impl<lazy_impl_<lazy_if_<B, protect_<ranges::cxx14_port::true_type>, lazy::or_<Bs...>>, Args>,
                      Args>
             {
             };
@@ -3649,7 +3651,7 @@ namespace meta
     ///     var<_a, L>,
     ///     var<_b, lazy::find<_a, T>>,
     ///     lazy::if_<
-    ///         std::is_same<_b, list<>>,
+    ///         cxx14::is_same<_b, list<>>,
     ///         meta::npos,
     ///         lazy::minus<lazy::size<_a>, lazy::size<_b>>>>;
     /// static_assert(find_index_<int, list<short, int, float>>{} == 1, "");
@@ -3765,7 +3767,7 @@ namespace meta
     {
         template <typename State, typename Ch>
         using atoi_ = if_c<(Ch::value >= '0' && Ch::value <= '9'),
-                            std::integral_constant<typename State::value_type,
+                            ranges::cxx14_port::integral_constant<typename State::value_type,
                                                     State::value * 10 + (Ch::value - '0')>>;
     }
     /// \endcond
@@ -3854,44 +3856,44 @@ namespace meta
 {
     namespace detail
     {
-        template <typename T, typename A = std::allocator<T>>
+        template <typename T, typename A = cxx14::allocator<T>>
         using std_list = std::list<T, A>;
-        template <typename T, typename A = std::allocator<T>>
+        template <typename T, typename A = cxx14::allocator<T>>
         using std_forward_list = std::forward_list<T, A>;
-        template <typename T, typename A = std::allocator<T>>
+        template <typename T, typename A = cxx14::allocator<T>>
         using std_vector = std::vector<T, A>;
-        template <typename T, typename A = std::allocator<T>>
+        template <typename T, typename A = cxx14::allocator<T>>
         using std_deque = std::deque<T, A>;
-        template <typename T, typename C = std::char_traits<T>, typename A = std::allocator<T>>
+        template <typename T, typename C = std::char_traits<T>, typename A = cxx14::allocator<T>>
         using std_basic_string = std::basic_string<T, C, A>;
-        template <typename K, typename V, typename C = std::less<K>,
-                    typename A = std::allocator<std::pair<K const, V>>>
+        template <typename K, typename V, typename C = cxx14::less<K>,
+                    typename A = cxx14::allocator<std::pair<K const, V>>>
         using std_map = std::map<K, V, C, A>;
-        template <typename K, typename V, typename C = std::less<K>,
-                    typename A = std::allocator<std::pair<K const, V>>>
+        template <typename K, typename V, typename C = cxx14::less<K>,
+                    typename A = cxx14::allocator<std::pair<K const, V>>>
         using std_multimap = std::multimap<K, V, C, A>;
-        template <typename K, typename C = std::less<K>, typename A = std::allocator<K>>
+        template <typename K, typename C = cxx14::less<K>, typename A = cxx14::allocator<K>>
         using std_set = std::set<K, C, A>;
-        template <typename K, typename C = std::less<K>, typename A = std::allocator<K>>
+        template <typename K, typename C = cxx14::less<K>, typename A = cxx14::allocator<K>>
         using std_multiset = std::multiset<K, C, A>;
         template <typename K, typename V, typename H = std::hash<K>,
-                    typename C = std::equal_to<K>,
-                    typename A = std::allocator<std::pair<K const, V>>>
+                    typename C = cxx14::equal_to<K>,
+                    typename A = cxx14::allocator<std::pair<K const, V>>>
         using std_unordered_map = std::unordered_map<K, V, H, C, A>;
         template <typename K, typename V, typename H = std::hash<K>,
-                    typename C = std::equal_to<K>,
-                    typename A = std::allocator<std::pair<K const, V>>>
+                    typename C = cxx14::equal_to<K>,
+                    typename A = cxx14::allocator<std::pair<K const, V>>>
         using std_unordered_multimap = std::unordered_multimap<K, V, H, C, A>;
-        template <typename K, typename H = std::hash<K>, typename C = std::equal_to<K>,
-                    typename A = std::allocator<K>>
+        template <typename K, typename H = std::hash<K>, typename C = cxx14::equal_to<K>,
+                    typename A = cxx14::allocator<K>>
         using std_unordered_set = std::unordered_set<K, H, C, A>;
-        template <typename K, typename H = std::hash<K>, typename C = std::equal_to<K>,
-                    typename A = std::allocator<K>>
+        template <typename K, typename H = std::hash<K>, typename C = cxx14::equal_to<K>,
+                    typename A = cxx14::allocator<K>>
         using std_unordered_multiset = std::unordered_multiset<K, H, C, A>;
         template <typename T, typename C = std_deque<T>>
         using std_queue = std::queue<T, C>;
         template <typename T, typename C = std_vector<T>,
-                    class D = std::less<typename C::value_type>>
+                    class D = cxx14::less<typename C::value_type>>
         using std_priority_queue = std::priority_queue<T, C, D>;
         template <typename T, typename C = std_deque<T>>
         using std_stack = std::stack<T, C>;

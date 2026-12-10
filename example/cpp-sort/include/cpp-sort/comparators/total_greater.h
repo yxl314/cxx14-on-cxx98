@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/branchless_traits.h>
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 #if defined(__cpp_lib_three_way_comparison)
 #   include <compare>
@@ -40,7 +41,7 @@ namespace cppsort
 
         template<typename T>
         auto total_greater(T lhs, T rhs)
-            -> detail::enable_if_t<std::is_floating_point<T>::value, bool>
+            -> detail::enable_if_t<cxx14::is_floating_point<T>::value, bool>
         {
 #if defined(__cpp_lib_three_way_comparison)
             // Full implementation of totalOrder
@@ -67,10 +68,10 @@ namespace cppsort
         {
             template<typename T, typename U>
             constexpr auto operator()(T&& lhs, U&& rhs) const
-                noexcept(noexcept(total_greater(std::forward<T>(lhs), std::forward<U>(rhs))))
-                -> decltype(total_greater(std::forward<T>(lhs), std::forward<U>(rhs)))
+                noexcept(noexcept(total_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                -> decltype(total_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
             {
-                return total_greater(std::forward<T>(lhs), std::forward<U>(rhs));
+                return total_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
             }
 
             using is_transparent = void;
@@ -92,7 +93,7 @@ namespace cppsort
     {
         template<typename T>
         struct is_probably_branchless_comparison<cppsort::total_greater_t, T>:
-            std::is_integral<T>
+            cxx14::is_integral<T>
         {};
     }
 }

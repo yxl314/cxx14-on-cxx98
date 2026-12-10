@@ -54,22 +54,22 @@ namespace cppsort
     template<std::size_t N>
     struct sorter_traits<sorting_network_sorter<N>>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 
     template<>
     struct sorter_traits<sorting_network_sorter<0>>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::true_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::true_type;
     };
 
     template<>
     struct sorter_traits<sorting_network_sorter<1>>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::true_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::true_type;
     };
 
     ////////////////////////////////////////////////////////////
@@ -79,8 +79,8 @@ namespace cppsort
     struct fixed_sorter_traits<sorting_network_sorter>
     {
         using domain = std::make_index_sequence<33>;
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 }
 
@@ -157,5 +157,6 @@ namespace cppsort
 #include "../detail/sorting_network/sort62.h"
 #include "../detail/sorting_network/sort63.h"
 #include "../detail/sorting_network/sort64.h"
+#include <cxx14/cxx14.hpp>
 
 #endif // CPPSORT_FIXED_SORTING_NETWORK_SORTER_H_

@@ -15,6 +15,8 @@
 #ifndef META_FWD_HPP
 #define META_FWD_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -172,7 +174,7 @@
 #elif META_CXX_TRAIT_VARIABLE_TEMPLATES
 #define META_IS_SAME(...) std::is_same_v<__VA_ARGS__>
 #else
-#define META_IS_SAME(...) std::is_same<__VA_ARGS__>::value
+#define META_IS_SAME(...) cxx14::is_same<__VA_ARGS__>::value
 #endif
 
 #if defined(__GNUC__) || defined(_MSC_VER)
@@ -180,7 +182,7 @@
 #elif META_CXX_TRAIT_VARIABLE_TEMPLATES
 #define META_IS_BASE_OF(...) std::is_base_of_v<__VA_ARGS__>
 #else
-#define META_IS_BASE_OF(...) std::is_base_of<__VA_ARGS__>::value
+#define META_IS_BASE_OF(...) cxx14::is_base_of<__VA_ARGS__>::value
 #endif
 
 #if defined(__clang__) || defined(_MSC_VER) || \
@@ -189,7 +191,7 @@
 #elif META_CXX_TRAIT_VARIABLE_TEMPLATES
 #define META_IS_CONSTRUCTIBLE(...) std::is_constructible_v<__VA_ARGS__>
 #else
-#define META_IS_CONSTRUCTIBLE(...) std::is_constructible<__VA_ARGS__>::value
+#define META_IS_CONSTRUCTIBLE(...) ranges::cxx14_port::is_constructible<__VA_ARGS__>::value
 #endif
 
 /// \cond
@@ -319,7 +321,7 @@ namespace meta
 #if META_CXX_TRAIT_VARIABLE_TEMPLATES
     && std::is_integral_v<typename T::value_type>
 #else
-    && std::is_integral<typename T::value_type>::value
+    && cxx14::is_integral<typename T::value_type>::value
 #endif
 
     && requires

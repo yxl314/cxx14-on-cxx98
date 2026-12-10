@@ -11,6 +11,7 @@
 #include <type_traits>
 #include "any_all.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -25,12 +26,12 @@ namespace detail
 
     template<typename T, typename=void>
     struct has_iterator_category:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename T>
     struct has_iterator_category<T, void_t<typename T::iterator_category>>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<bool, typename...>
@@ -39,9 +40,9 @@ namespace detail
     template<typename... Sorters>
     struct raw_check_iterator_category_impl<true, Sorters...>
     {
-        using iterator_category = std::common_type_t<
+        using iterator_category = typename cxx14::common_type<
             typename Sorters::iterator_category...
-        >;
+        >::type;
     };
 
     template<typename... Sorters>
@@ -57,12 +58,12 @@ namespace detail
 
     template<typename T, typename=void>
     struct has_is_always_stable:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename T>
     struct has_is_always_stable<T, void_t<typename T::is_always_stable>>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<bool, typename...>
@@ -71,9 +72,9 @@ namespace detail
     template<typename... Sorters>
     struct raw_check_is_always_stable_impl<true, Sorters...>
     {
-        using is_always_stable = std::integral_constant<
+        using is_always_stable = cxx14::integral_constant<
             bool,
-            all(typename Sorters::is_always_stable{}()...)
+            all(Sorters::is_always_stable::value...)
         >;
     };
 
@@ -90,12 +91,12 @@ namespace detail
 
     template<typename T, typename=void>
     struct has_is_transparent:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename T>
     struct has_is_transparent<T, void_t<typename T::is_transparent>>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T>

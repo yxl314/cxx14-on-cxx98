@@ -11,208 +11,209 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/sorters/default_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "default sorter function pointer tests",
            "[default_sorter][function_pointer]" )
 {
     // Collection to sort
-    std::vector<int> vec; vec.reserve(80);
+    cxx14::vector<int> vec; vec.reserve(80);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 80, 0);
+    distribution(cxx14::back_inserter(vec), 80, 0);
 
     // Projection to sort in descending order
     auto projection = [](int n) { return -n; };
 
     SECTION( "sort with random-access iterable" )
     {
-        constexpr void(*sorter)(std::vector<int>&) = cppsort::default_sorter();
+        constexpr void(*sorter)(cxx14::vector<int>&) = cppsort::default_sorter();
 
         sorter(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with random-access iterable and compare" )
     {
-        constexpr void(*sorter)(std::vector<int>&, std::greater<>) = cppsort::default_sorter();
+        constexpr void(*sorter)(cxx14::vector<int>&, cxx14::greater<>) = cppsort::default_sorter();
 
-        sorter(vec, std::greater<>{});
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        sorter(vec, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with random-access iterable and projection" )
     {
-        constexpr void(*sorter)(std::vector<int>&, decltype(projection)) = cppsort::default_sorter();
+        constexpr void(*sorter)(cxx14::vector<int>&, decltype(projection)) = cppsort::default_sorter();
 
         sorter(vec, projection);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with random-access iterable, compare and projection" )
     {
-        constexpr void(*sorter)(std::vector<int>&,
-                                std::greater<>,
+        constexpr void(*sorter)(cxx14::vector<int>&,
+                                cxx14::greater<>,
                                 decltype(projection))
             = cppsort::default_sorter();
 
-        sorter(vec, std::greater<>{}, projection);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        sorter(vec, cxx14::greater<>{}, projection);
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with random-access iterators" )
     {
-        constexpr void(*sorter)(std::vector<int>::iterator,
-                                std::vector<int>::iterator)
+        constexpr void(*sorter)(cxx14::vector<int>::iterator,
+                                cxx14::vector<int>::iterator)
             = cppsort::default_sorter();
 
         sorter(vec.begin(), vec.end());
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with random-access iterators and compare" )
     {
-        constexpr void(*sorter)(std::vector<int>::iterator,
-                                std::vector<int>::iterator,
-                                std::greater<>)
+        constexpr void(*sorter)(cxx14::vector<int>::iterator,
+                                cxx14::vector<int>::iterator,
+                                cxx14::greater<>)
             = cppsort::default_sorter();
 
-        sorter(vec.begin(), vec.end(), std::greater<>{});
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        sorter(vec.begin(), vec.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with random-access iterators and projection" )
     {
-        constexpr void(*sorter)(std::vector<int>::iterator,
-                                std::vector<int>::iterator,
+        constexpr void(*sorter)(cxx14::vector<int>::iterator,
+                                cxx14::vector<int>::iterator,
                                 decltype(projection))
             = cppsort::default_sorter();
 
         sorter(vec.begin(), vec.end(), projection);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with random-access iterators, compare and projection" )
     {
-        constexpr void(*sorter)(std::vector<int>::iterator,
-                                std::vector<int>::iterator,
-                                std::greater<>,
+        constexpr void(*sorter)(cxx14::vector<int>::iterator,
+                                cxx14::vector<int>::iterator,
+                                cxx14::greater<>,
                                 decltype(projection))
             = cppsort::default_sorter();
 
-        sorter(vec.begin(), vec.end(), std::greater<>{}, projection);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        sorter(vec.begin(), vec.end(), cxx14::greater<>{}, projection);
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with bidirectional iterators" )
     {
-        constexpr void(*sorter)(std::list<int>::iterator,
-                                std::list<int>::iterator)
+        constexpr void(*sorter)(cxx14::list<int>::iterator,
+                                cxx14::list<int>::iterator)
             = cppsort::default_sorter();
 
-        std::list<int> li(vec.begin(), vec.end());
+        cxx14::list<int> li(vec.begin(), vec.end());
         sorter(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with bidirectional iterators and compare" )
     {
-        constexpr void(*sorter)(std::list<int>::iterator,
-                                std::list<int>::iterator,
-                                std::greater<>)
+        constexpr void(*sorter)(cxx14::list<int>::iterator,
+                                cxx14::list<int>::iterator,
+                                cxx14::greater<>)
             = cppsort::default_sorter();
 
-        std::list<int> li(vec.begin(), vec.end());
-        sorter(li.begin(), li.end(), std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        cxx14::list<int> li(vec.begin(), vec.end());
+        sorter(li.begin(), li.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with bidirectional iterators and projection" )
     {
-        constexpr void(*sorter)(std::list<int>::iterator,
-                                std::list<int>::iterator,
+        constexpr void(*sorter)(cxx14::list<int>::iterator,
+                                cxx14::list<int>::iterator,
                                 decltype(projection))
             = cppsort::default_sorter();
 
-        std::list<int> li(vec.begin(), vec.end());
+        cxx14::list<int> li(vec.begin(), vec.end());
         sorter(li.begin(), li.end(), projection);
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with bidirectional iterators, compare and projection" )
     {
-        constexpr void(*sorter)(std::list<int>::iterator,
-                                std::list<int>::iterator,
-                                std::greater<>,
+        constexpr void(*sorter)(cxx14::list<int>::iterator,
+                                cxx14::list<int>::iterator,
+                                cxx14::greater<>,
                       decltype(projection))
             = cppsort::default_sorter();
 
-        std::list<int> li(vec.begin(), vec.end());
-        sorter(li.begin(), li.end(), std::greater<>{}, projection);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        cxx14::list<int> li(vec.begin(), vec.end());
+        sorter(li.begin(), li.end(), cxx14::greater<>{}, projection);
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with forward iterators" )
     {
-        constexpr void(*sorter)(std::forward_list<int>::iterator,
-                                std::forward_list<int>::iterator)
+        constexpr void(*sorter)(cxx14::forward_list<int>::iterator,
+                                cxx14::forward_list<int>::iterator)
             = cppsort::default_sorter();
 
-        std::forward_list<int> li(vec.begin(), vec.end());
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
         sorter(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with forward iterators and compare" )
     {
-        constexpr void(*sorter)(std::forward_list<int>::iterator,
-                                std::forward_list<int>::iterator,
-                                std::greater<>)
+        constexpr void(*sorter)(cxx14::forward_list<int>::iterator,
+                                cxx14::forward_list<int>::iterator,
+                                cxx14::greater<>)
             = cppsort::default_sorter();
 
-        std::forward_list<int> li(vec.begin(), vec.end());
-        sorter(li.begin(), li.end(), std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
+        sorter(li.begin(), li.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with forward iterators and projection" )
     {
-        constexpr void(*sorter)(std::forward_list<int>::iterator,
-                                std::forward_list<int>::iterator,
+        constexpr void(*sorter)(cxx14::forward_list<int>::iterator,
+                                cxx14::forward_list<int>::iterator,
                                 decltype(projection))
             = cppsort::default_sorter();
 
-        std::forward_list<int> li(vec.begin(), vec.end());
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
         sorter(li.begin(), li.end(), projection);
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with forward iterators and projection" )
     {
-        constexpr void(*sorter)(std::forward_list<int>::iterator,
-                                std::forward_list<int>::iterator,
-                                std::greater<>,
+        constexpr void(*sorter)(cxx14::forward_list<int>::iterator,
+                                cxx14::forward_list<int>::iterator,
+                                cxx14::greater<>,
                                 decltype(projection))
             = cppsort::default_sorter();
 
-        std::forward_list<int> li(vec.begin(), vec.end());
-        sorter(li.begin(), li.end(), std::greater<>{}, projection);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
+        sorter(li.begin(), li.end(), cxx14::greater<>{}, projection);
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with self-sortable iterable" )
     {
-        constexpr void(*sorter)(std::list<int>&) = cppsort::default_sorter();
+        constexpr void(*sorter)(cxx14::list<int>&) = cppsort::default_sorter();
 
-        std::list<int> li(vec.begin(), vec.end());
+        cxx14::list<int> li(vec.begin(), vec.end());
         sorter(li);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with self-sortable iterable and compare" )
     {
-        constexpr void(*sorter)(std::forward_list<int>&, std::greater<>) = cppsort::default_sorter();
+        constexpr void(*sorter)(cxx14::forward_list<int>&, cxx14::greater<>) = cppsort::default_sorter();
 
-        std::forward_list<int> li(vec.begin(), vec.end());
-        sorter(li, std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
+        sorter(li, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 }

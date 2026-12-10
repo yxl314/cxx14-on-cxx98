@@ -19,6 +19,7 @@
 #include <cpp-sort/utility/functional.h>
 #include "../detail/vergesort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -34,12 +35,12 @@ namespace cppsort
             verge_adapter_impl() = default;
 
             constexpr explicit verge_adapter_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename BidirectionalIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, BidirectionalIterable, Compare>
@@ -59,13 +60,13 @@ namespace cppsort
 
                 verge::sort<Stable>(std::begin(iterable), std::end(iterable),
                                     utility::size(iterable),
-                                    std::move(compare), std::move(projection),
+                                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                     this->get());
             }
 
             template<
                 typename BidirectionalIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, BidirectionalIterator, Compare>
@@ -83,8 +84,8 @@ namespace cppsort
                     "verge_adapter requires a stronger iterator category"
                 );
 
-                verge::sort<Stable>(std::move(first), std::move(last), last - first,
-                                    std::move(compare), std::move(projection),
+                verge::sort<Stable>(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), last - first,
+                                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                     this->get());
             }
 
@@ -92,7 +93,7 @@ namespace cppsort
             // Sorter traits
 
             using iterator_category = typename bidir_at_best_tag<Sorter>::type;
-            using is_always_stable = std::integral_constant<bool, Stable>;
+            using is_always_stable = cxx14::integral_constant<bool, Stable>;
         };
     }
 
@@ -103,7 +104,7 @@ namespace cppsort
         verge_adapter() = default;
 
         constexpr explicit verge_adapter(Sorter sorter):
-            sorter_facade<detail::verge_adapter_impl<Sorter, false>>(std::move(sorter))
+            sorter_facade<detail::verge_adapter_impl<Sorter, false>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 
@@ -114,7 +115,7 @@ namespace cppsort
         stable_adapter() = default;
 
         constexpr explicit stable_adapter(verge_adapter<Sorter> sorter):
-            sorter_facade<detail::verge_adapter_impl<Sorter, true>>(std::move(sorter).get())
+            sorter_facade<detail::verge_adapter_impl<Sorter, true>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter).get())
         {}
     };
 }

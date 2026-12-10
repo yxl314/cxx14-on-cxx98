@@ -10,6 +10,7 @@
 #include <cpp-sort/comparators/weak_less.h>
 #include <cpp-sort/utility/branchless_traits.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "test that some specific comparisons are branchless",
            "[utility][branchless][comparison]" )
@@ -18,30 +19,30 @@ TEST_CASE( "test that some specific comparisons are branchless",
 
     SECTION( "standard library function objects" )
     {
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::less<int>, int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::less<>, int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::less<long double>, long double> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::less<int>, int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::less<>, int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::less<long double>, long double> );
 #ifdef __cpp_lib_ranges
         STATIC_CHECK( is_probably_branchless_comparison_v<std::ranges::less, int> );
         STATIC_CHECK( is_probably_branchless_comparison_v<std::ranges::less, long double> );
 #endif
 
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::greater<int>, int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::greater<>, int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::greater<long double>, long double> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::greater<int>, int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::greater<>, int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::greater<long double>, long double> );
 #ifdef __cpp_lib_ranges
         STATIC_CHECK( is_probably_branchless_comparison_v<std::ranges::greater, int> );
         STATIC_CHECK( is_probably_branchless_comparison_v<std::ranges::greater, long double> );
 #endif
 
-        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::less<std::string>, std::string> );
-        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::less<>, std::string> );
+        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<cxx14::less<std::string>, std::string> );
+        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<cxx14::less<>, std::string> );
 #ifdef __cpp_lib_ranges
         STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::ranges::less, std::string> );
 #endif
 
-        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::greater<std::string>, std::string> );
-        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::greater<>, std::string> );
+        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<cxx14::greater<std::string>, std::string> );
+        STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<cxx14::greater<>, std::string> );
 #ifdef __cpp_lib_ranges
         STATIC_CHECK_FALSE( is_probably_branchless_comparison_v<std::ranges::greater, std::string> );
 #endif
@@ -68,9 +69,9 @@ TEST_CASE( "test that some specific comparisons are branchless",
 
     SECTION( "cv-qualified and reference-qualified types" )
     {
-        STATIC_CHECK( is_probably_branchless_comparison_v<std::less<>, const int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<const std::less<>&, int> );
-        STATIC_CHECK( is_probably_branchless_comparison_v<const std::greater<>, int&&> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<cxx14::less<>, const int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<const cxx14::less<>&, int> );
+        STATIC_CHECK( is_probably_branchless_comparison_v<const cxx14::greater<>, int&&> );
 #ifdef __cpp_lib_ranges
         STATIC_CHECK( is_probably_branchless_comparison_v<std::ranges::greater, const int&> );
 #endif

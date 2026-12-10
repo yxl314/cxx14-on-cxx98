@@ -14,6 +14,7 @@
 #include <cpp-sort/adapters.h>
 #include <cpp-sort/sorters/quick_merge_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -30,29 +31,29 @@ namespace
 
         template<
             typename Iterator,
-            typename Compare = std::less<>,
-            typename = std::enable_if_t<
+            typename Compare = cxx14::less<>,
+            typename = typename cxx14::enable_if<
                 not cppsort::is_projection_iterator_v<Compare, Iterator>
-            >
+            >::type
         >
         auto operator()(Iterator first, Iterator last, Compare compare={}) const
             -> int
         {
-            cppsort::quick_merge_sort(std::move(first), std::move(last), std::move(compare));
-            if (std::is_same<IteratorCategory, std::forward_iterator_tag>::value) {
+            cppsort::quick_merge_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
+            if (std::is_same<IteratorCategory, cxx14::forward_iterator_tag>::value) {
                 return 1;
             }
-            if (std::is_same<IteratorCategory, std::bidirectional_iterator_tag>::value) {
+            if (std::is_same<IteratorCategory, cxx14::bidirectional_iterator_tag>::value) {
                 return 2;
             }
             return 3;
         }
 
         using iterator_category = IteratorCategory;
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
-    template<typename IteratorCategory=std::forward_iterator_tag>
+    template<typename IteratorCategory=cxx14::forward_iterator_tag>
     struct stateful_sorter:
         cppsort::sorter_facade<stateful_sorter_impl<IteratorCategory>>
     {
@@ -69,23 +70,23 @@ TEST_CASE( "test stateful sorters with every adapter",
     auto distribution = dist::shuffled{};
 
     // Collections to sort
-    std::vector<short int> collection; collection.reserve(15);
-    distribution(std::back_inserter(collection), 15, 0);
-    std::list<short int> li;
-    distribution(std::back_inserter(li), 15, 0);
-    std::forward_list<short int> fli;
-    distribution(std::front_inserter(fli), 15, 0);
+    cxx14::vector<short int> collection; collection.reserve(15);
+    distribution(cxx14::back_inserter(collection), 15, 0);
+    cxx14::list<short int> li;
+    distribution(cxx14::back_inserter(li), 15, 0);
+    cxx14::forward_list<short int> fli;
+    distribution(cxx14::front_inserter(fli), 15, 0);
 
     SECTION( "container_aware_adapter" )
     {
         stateful_sorter<> sorter(42);
         cppsort::container_aware_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        sort_it(li, std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        sort_it(li, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "counting_adapter" )
@@ -93,32 +94,32 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::counting_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "hybrid_adapter" )
     {
-        stateful_sorter<std::forward_iterator_tag> sorter1(41);
-        stateful_sorter<std::bidirectional_iterator_tag> sorter2(42);
-        stateful_sorter<std::random_access_iterator_tag> sorter3(43);
+        stateful_sorter<cxx14::forward_iterator_tag> sorter1(41);
+        stateful_sorter<cxx14::bidirectional_iterator_tag> sorter2(42);
+        stateful_sorter<cxx14::random_access_iterator_tag> sorter3(43);
         cppsort::hybrid_adapter<
-            stateful_sorter<std::forward_iterator_tag>,
-            stateful_sorter<std::bidirectional_iterator_tag>,
-            stateful_sorter<std::random_access_iterator_tag>
+            stateful_sorter<cxx14::forward_iterator_tag>,
+            stateful_sorter<cxx14::bidirectional_iterator_tag>,
+            stateful_sorter<cxx14::random_access_iterator_tag>
         > sort_it(sorter1, sorter2, sorter3);
 
-        int res1 = sort_it(fli, std::greater<>{});
+        int res1 = sort_it(fli, cxx14::greater<>{});
         CHECK( res1 == 1 );
-        CHECK( std::is_sorted(fli.begin(), fli.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(fli.begin(), fli.end(), cxx14::greater<>{}) );
 
-        int res2 = sort_it(li, std::greater<>{});
+        int res2 = sort_it(li, cxx14::greater<>{});
         CHECK( res2 == 2 );
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
 
-        int res3 = sort_it(collection, std::greater<>{});
+        int res3 = sort_it(collection, cxx14::greater<>{});
         CHECK( res3 == 3 );
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "indirect_adapter" )
@@ -126,8 +127,8 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::indirect_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "out_of_place_adapter" )
@@ -135,14 +136,14 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::out_of_place_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        sort_it(li, std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        sort_it(li, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
 
-        sort_it(fli, std::greater<>{});
-        CHECK( std::is_sorted(fli.begin(), fli.end(), std::greater<>{}) );
+        sort_it(fli, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(fli.begin(), fli.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "schwartz_adapter" )
@@ -150,8 +151,8 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::schwartz_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "self_sort_adapter" )
@@ -159,11 +160,11 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::self_sort_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        sort_it(li, std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        sort_it(li, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "stable_adapter<self_sort_adapter>" )
@@ -173,11 +174,11 @@ TEST_CASE( "test stateful sorters with every adapter",
             cppsort::self_sort_adapter<stateful_sorter<>>
         >(cppsort::self_sort_adapter<stateful_sorter<>>(sorter));
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        sort_it(li, std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        sort_it(li, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "stable_adapter" )
@@ -185,8 +186,8 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::stable_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "verge_adapter" )
@@ -194,7 +195,7 @@ TEST_CASE( "test stateful sorters with every adapter",
         stateful_sorter<> sorter(42);
         cppsort::verge_adapter<stateful_sorter<>> sort_it(sorter);
 
-        sort_it(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sort_it(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 }

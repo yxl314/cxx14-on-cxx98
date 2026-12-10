@@ -17,6 +17,7 @@
 #include <cpp-sort/utility/functional.h>
 #include "detail/config.h"
 #include "detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -37,11 +38,11 @@ namespace cppsort
             >
             static constexpr auto invoke(Args... args)
                 -> detail::enable_if_t<
-                    not std::is_void<Ret>::value,
+                    not cxx14::is_void<Ret>::value,
                     Ret
                 >
             {
-                return Sorter{}(std::forward<Args>(args)...);
+                return Sorter{}(static_cast<Args&&>(args)...);
             }
 
             template<
@@ -50,11 +51,11 @@ namespace cppsort
             >
             static constexpr auto invoke(Args... args)
                 -> detail::enable_if_t<
-                    std::is_void<Ret>::value,
+                    cxx14::is_void<Ret>::value,
                     void
                 >
             {
-                Sorter{}(std::forward<Args>(args)...);
+                Sorter{}(static_cast<Args&&>(args)...);
             }
         };
 
@@ -150,7 +151,7 @@ namespace cppsort
         Sorter,
         detail::sorter_facade_fptr<
             sorter_facade<Sorter>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         ////////////////////////////////////////////////////////////
@@ -160,7 +161,7 @@ namespace cppsort
 
         template<typename... Args>
         constexpr sorter_facade(Args&&... args):
-            Sorter(std::forward<Args>(args)...)
+            Sorter(static_cast<Args&&>(args)...)
         {}
 
         ////////////////////////////////////////////////////////////
@@ -168,19 +169,19 @@ namespace cppsort
 
         template<typename Iterator>
         constexpr auto operator()(Iterator first, Iterator last) const
-            -> decltype(Sorter::operator()(std::move(first), std::move(last)))
+            -> decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
         constexpr auto operator()(Iterable&& iterable) const
             -> detail::enable_if_t<
                 detail::has_sort<Sorter, Iterable>::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable)))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable));
         }
 
         template<typename Iterable>
@@ -204,12 +205,12 @@ namespace cppsort
                     Iterator,
                     refined_t<decltype(*first), Compare>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last),
-                                            refined<decltype(*first)>(std::move(compare))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last),
-                                      refined<decltype(*first)>(std::move(compare)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)));
         }
 
         template<typename Iterable, typename Compare>
@@ -220,12 +221,12 @@ namespace cppsort
                     Iterable,
                     refined_t<decltype(*std::begin(iterable)), Compare>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(compare))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(compare)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)));
         }
 
         template<typename Iterable, typename Compare>
@@ -242,11 +243,11 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Compare>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(compare))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(compare)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)));
         }
 
         ////////////////////////////////////////////////////////////
@@ -265,12 +266,12 @@ namespace cppsort
                     Iterator,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last),
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last),
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterator, typename Projection>
@@ -284,15 +285,15 @@ namespace cppsort
                 detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last), std::less<>{},
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), cxx14::less<>{},
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last), std::less<>{},
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), cxx14::less<>{},
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -308,12 +309,12 @@ namespace cppsort
                     Iterable,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -332,15 +333,15 @@ namespace cppsort
                 detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable), std::less<>{},
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable), cxx14::less<>{},
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable), std::less<>{},
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable), cxx14::less<>{},
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -364,7 +365,7 @@ namespace cppsort
                 not detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 detail::has_projection_sort_iterator<
@@ -373,11 +374,11 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -391,7 +392,7 @@ namespace cppsort
                 not detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 not detail::has_projection_sort_iterator<
@@ -402,42 +403,42 @@ namespace cppsort
                 detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::begin(iterable), std::end(iterable), std::less<>{},
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(std::begin(iterable), std::end(iterable), cxx14::less<>{},
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::begin(iterable), std::end(iterable), std::less<>{},
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(std::begin(iterable), std::end(iterable), cxx14::less<>{},
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::less<> overloads
+        // cxx14::less<> overloads
 
         template<typename Iterator>
-        constexpr auto operator()(Iterator first, Iterator last, std::less<>) const
+        constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>) const
             -> detail::enable_if_t<
-                not detail::has_comparison_sort_iterator<Sorter, Iterator, std::less<>>::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                not detail::has_comparison_sort_iterator<Sorter, Iterator, cxx14::less<>>::value,
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
-        constexpr auto operator()(Iterable&& iterable, std::less<>) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<>) const
             -> detail::enable_if_t<
                 not detail::has_comparison_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>
+                    cxx14::less<>
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 
 #ifdef __cpp_lib_ranges
@@ -445,10 +446,10 @@ namespace cppsort
         constexpr auto operator()(Iterator first, Iterator last, std::ranges::less) const
             -> detail::enable_if_t<
                 not detail::has_comparison_sort_iterator<Sorter, Iterator, std::ranges::less>::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
@@ -459,10 +460,10 @@ namespace cppsort
                     decltype(std::begin(iterable)),
                     std::ranges::less
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 #endif
 
@@ -476,13 +477,13 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     utility::identity
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
@@ -496,13 +497,13 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     utility::identity
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 
 #if CPPSORT_STD_IDENTITY_AVAILABLE
@@ -513,13 +514,13 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     std::identity
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
@@ -533,13 +534,13 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     std::identity
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 #endif
 
@@ -556,13 +557,13 @@ namespace cppsort
                     refined_t<decltype(*first), Projection>
                 >::value,
                 decltype(Sorter::operator()(first, last,
-                                            refined<decltype(*first)>(std::move(compare)),
-                                            refined<decltype(*first)>(std::move(projection))))
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(first, last,
-                                      refined<decltype(*first)>(std::move(compare)),
-                                      refined<decltype(*first)>(std::move(projection)));
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Compare, typename Projection>
@@ -574,14 +575,14 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Compare>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Compare, typename Projection>
@@ -605,99 +606,99 @@ namespace cppsort
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::less<> and utility::identity overloads
+        // cxx14::less<> and utility::identity overloads
 
         template<typename Iterator>
-        constexpr auto operator()(Iterator first, Iterator last, std::less<>, utility::identity) const
+        constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>, utility::identity) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     utility::identity
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
-        constexpr auto operator()(Iterable&& iterable, std::less<>, utility::identity) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<>, utility::identity) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     utility::identity
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 
 #if CPPSORT_STD_IDENTITY_AVAILABLE
         template<typename Iterator>
-        constexpr auto operator()(Iterator first, Iterator last, std::less<>, std::identity) const
+        constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>, std::identity) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     std::identity
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
-        constexpr auto operator()(Iterable&& iterable, std::less<>, std::identity) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<>, std::identity) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     std::identity
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 #endif
 
         template<typename Iterator, typename Projection>
-        constexpr auto operator()(Iterator first, Iterator last, std::less<> compare, Projection projection) const
+        constexpr auto operator()(Iterator first, Iterator last, cxx14::less<> compare, Projection projection) const
             -> detail::enable_if_t<
                 detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last), compare,
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), compare,
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last), compare,
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), compare,
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterator, typename Projection>
-        constexpr auto operator()(Iterator first, Iterator last, std::less<>, Projection projection) const
+        constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>, Projection projection) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*first), Projection>
                 >::value &&
                 detail::has_projection_sort_iterator<
@@ -705,67 +706,67 @@ namespace cppsort
                     Iterator,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last),
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last),
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
-        constexpr auto operator()(Iterable&& iterable, std::less<> compare, Projection projection) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<> compare, Projection projection) const
             -> detail::enable_if_t<
                 detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable), compare,
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable), compare,
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable), compare,
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable), compare,
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
-        constexpr auto operator()(Iterable&& iterable, std::less<> compare, Projection projection) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<> compare, Projection projection) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable), compare,
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable), compare,
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
-        constexpr auto operator()(Iterable&& iterable, std::less<>, Projection projection) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<>, Projection projection) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 detail::has_projection_sort<
@@ -773,27 +774,27 @@ namespace cppsort
                     Iterable,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
-        constexpr auto operator()(Iterable&& iterable, std::less<>, Projection projection) const
+        constexpr auto operator()(Iterable&& iterable, cxx14::less<>, Projection projection) const
             -> detail::enable_if_t<
                 not detail::has_comparison_projection_sort<
                     Sorter,
                     Iterable,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 not detail::has_projection_sort<
@@ -807,11 +808,11 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
 #ifdef __cpp_lib_ranges
@@ -824,10 +825,10 @@ namespace cppsort
                     std::ranges::less,
                     std::identity
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last)))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last)))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
         }
 
         template<typename Iterable>
@@ -839,10 +840,10 @@ namespace cppsort
                     std::ranges::less,
                     std::identity
                 >::value,
-                decltype(operator()(std::forward<Iterable>(iterable)))
+                decltype(operator()(static_cast<Iterable&&>(iterable)))
             >
         {
-            return operator()(std::forward<Iterable>(iterable));
+            return operator()(static_cast<Iterable&&>(iterable));
         }
 
         template<typename Iterator, typename Projection>
@@ -854,12 +855,12 @@ namespace cppsort
                     std::ranges::less,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last), compare,
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), compare,
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last), compare,
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), compare,
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterator, typename Projection>
@@ -876,12 +877,12 @@ namespace cppsort
                     Iterator,
                     refined_t<decltype(*first), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::move(first), std::move(last),
-                                            refined<decltype(*first)>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                            refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::move(first), std::move(last),
-                                      refined<decltype(*first)>(std::move(projection)));
+            return Sorter::operator()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                      refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -893,12 +894,12 @@ namespace cppsort
                     std::ranges::less,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable), compare,
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable), compare,
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable), compare,
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable), compare,
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -917,11 +918,11 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable), compare,
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable), compare,
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -944,12 +945,12 @@ namespace cppsort
                     Iterable,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable),
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Iterable, typename Projection>
@@ -978,11 +979,11 @@ namespace cppsort
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                            refined<decltype(*std::begin(iterable))>(std::move(projection))))
+                                            refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      refined<decltype(*std::begin(iterable))>(std::move(projection)));
+                                      refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 #endif
 
@@ -996,22 +997,22 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     Iterator,
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*first), Projection>
                 >::value &&
                 detail::has_comparison_sort_iterator<
                     Sorter,
                     Iterator,
-                    projection_compare<std::less<>, refined_t<decltype(*first), Projection>>
+                    projection_compare<cxx14::less<>, refined_t<decltype(*first), Projection>>
                 >::value,
                 decltype(Sorter::operator()(first, last,
-                                            make_projection_compare(std::less<>{},
-                                                                    refined<decltype(*first)>(std::move(projection)))))
+                                            make_projection_compare(cxx14::less<>{},
+                                                                    refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
             return Sorter::operator()(first, last,
-                                      make_projection_compare(std::less<>{},
-                                                              refined<decltype(*first)>(std::move(projection))));
+                                      make_projection_compare(cxx14::less<>{},
+                                                              refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
 
         template<typename Iterator, typename Compare, typename Projection>
@@ -1032,13 +1033,13 @@ namespace cppsort
                     >
                 >::value,
                 decltype(Sorter::operator()(first, last, make_projection_compare(
-                    refined<decltype(*first)>(std::move(compare)),
-                    refined<decltype(*first)>(std::move(projection)))))
+                    refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                    refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
             return Sorter::operator()(first, last, make_projection_compare(
-                refined<decltype(*first)>(std::move(compare)),
-                refined<decltype(*first)>(std::move(projection))));
+                refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                refined<decltype(*first)>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
 
         template<typename Iterable, typename Projection>
@@ -1052,23 +1053,23 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 detail::has_comparison_sort<
                     Sorter,
                     Iterable,
                     projection_compare<
-                        std::less<>,
+                        cxx14::less<>,
                         refined_t<decltype(*std::begin(iterable)), Projection>
                     >
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable), make_projection_compare(
-                    std::less<>{}, refined<decltype(*std::begin(iterable))>(std::move(projection)))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable), make_projection_compare(
+                    cxx14::less<>{}, refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable), make_projection_compare(
-                std::less<>{}, refined<decltype(*std::begin(iterable))>(std::move(projection))));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable), make_projection_compare(
+                cxx14::less<>{}, refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
 
         template<typename Iterable, typename Projection>
@@ -1082,14 +1083,14 @@ namespace cppsort
                 not detail::has_comparison_projection_sort_iterator<
                     Sorter,
                     decltype(std::begin(iterable)),
-                    std::less<>,
+                    cxx14::less<>,
                     refined_t<decltype(*std::begin(iterable)), Projection>
                 >::value &&
                 not detail::has_comparison_sort<
                     Sorter,
                     Iterable,
                     projection_compare<
-                        std::less<>,
+                        cxx14::less<>,
                         refined_t<decltype(*std::begin(iterable)), Projection>
                     >
                 >::value &&
@@ -1097,18 +1098,18 @@ namespace cppsort
                     Sorter,
                     decltype(std::begin(iterable)),
                     projection_compare<
-                        std::less<>,
+                        cxx14::less<>,
                         refined_t<decltype(*std::begin(iterable)), Projection>
                     >
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                            make_projection_compare(std::less<>{},
-                                                                    refined<decltype(*std::begin(iterable))>(std::move(projection)))))
+                                            make_projection_compare(cxx14::less<>{},
+                                                                    refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
-                                      make_projection_compare(std::less<>{},
-                                                              refined<decltype(*std::begin(iterable))>(std::move(projection))));
+                                      make_projection_compare(cxx14::less<>{},
+                                                              refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
 
         template<typename Iterable, typename Compare, typename Projection>
@@ -1128,14 +1129,14 @@ namespace cppsort
                         refined_t<decltype(*std::begin(iterable)), Projection>
                     >
                 >::value,
-                decltype(Sorter::operator()(std::forward<Iterable>(iterable), make_projection_compare(
-                    refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                    refined<decltype(*std::begin(iterable))>(std::move(projection)))))
+                decltype(Sorter::operator()(static_cast<Iterable&&>(iterable), make_projection_compare(
+                    refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                    refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
-            return Sorter::operator()(std::forward<Iterable>(iterable), make_projection_compare(
-                refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                refined<decltype(*std::begin(iterable))>(std::move(projection))));
+            return Sorter::operator()(static_cast<Iterable&&>(iterable), make_projection_compare(
+                refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
 
         template<typename Iterable, typename Compare, typename Projection>
@@ -1164,13 +1165,13 @@ namespace cppsort
                     >
                 >::value,
                 decltype(Sorter::operator()(std::begin(iterable), std::end(iterable), make_projection_compare(
-                    refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                    refined<decltype(*std::begin(iterable))>(std::move(projection)))))
+                    refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                    refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))))
             >
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable), make_projection_compare(
-                refined<decltype(*std::begin(iterable))>(std::move(compare)),
-                refined<decltype(*std::begin(iterable))>(std::move(projection))));
+                refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+                refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))));
         }
     };
 }

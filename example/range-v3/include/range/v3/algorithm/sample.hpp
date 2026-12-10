@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ALGORITHM_SAMPLE_HPP
 #define RANGES_V3_ALGORITHM_SAMPLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <range/v3/range_fwd.hpp>
@@ -82,7 +84,7 @@ namespace ranges
                  typename Gen = detail::default_random_engine &)(
             requires input_iterator<I> AND sentinel_for<S, I> AND
                 weakly_incrementable<O> AND indirectly_copyable<I, O> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 (random_access_iterator<O> || forward_iterator<I> ||
                  sized_sentinel_for<S, I>))
         sample_result<I, O> RANGES_FUNC(sample)(I first,
@@ -141,7 +143,7 @@ namespace ranges
             requires input_iterator<I> AND sentinel_for<S, I> AND
                 weakly_incrementable<iterator_t<ORng>> AND
                 indirectly_copyable<I, iterator_t<ORng>> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 (forward_range<ORng> || sized_range<ORng>) AND
                 (random_access_iterator<iterator_t<ORng>> || forward_iterator<I> ||
                     sized_sentinel_for<S, I>))
@@ -177,7 +179,7 @@ namespace ranges
                  typename Gen = detail::default_random_engine &)(
             requires input_range<Rng> AND weakly_incrementable<O> AND
                 indirectly_copyable<iterator_t<Rng>, O> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 (random_access_iterator<O> || forward_range<Rng> || sized_range<Rng>))
         sample_result<borrowed_iterator_t<Rng>, O> RANGES_FUNC(sample)(
             Rng && rng,
@@ -207,7 +209,7 @@ namespace ranges
                  typename Gen = detail::default_random_engine &)(
             requires input_range<IRng> AND range<ORng> AND
                 indirectly_copyable<iterator_t<IRng>, iterator_t<ORng>> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 (random_access_iterator<iterator_t<ORng>> || forward_range<IRng> ||
                     sized_range<IRng>) AND
                 (forward_range<ORng> || sized_range<ORng>))

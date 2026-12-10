@@ -33,6 +33,9 @@ class span
             _end(std::end(iterable))
         {}
 
+        using iterator = Iterator;
+        using const_iterator = Iterator;
+
         auto begin() const { return _begin; }
         auto end() const { return _end; }
 

@@ -13,6 +13,7 @@
 #include "adaptive_quickselect.h"
 #include "introselect.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -22,7 +23,7 @@ namespace detail
     // nth_element for forward iterators with introselect
 
     template<typename ForwardIterator, typename Compare, typename Projection>
-    auto nth_element(std::forward_iterator_tag,
+    auto nth_element(cxx14::forward_iterator_tag,
                      ForwardIterator first, ForwardIterator last,
                      difference_type_t<ForwardIterator> nth_pos,
                      difference_type_t<ForwardIterator> size,
@@ -30,7 +31,7 @@ namespace detail
         -> ForwardIterator
     {
         return introselect(first, last, nth_pos, size,
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -38,7 +39,7 @@ namespace detail
     // Alexandrescu's adaptive quickselect
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
-    auto nth_element(std::random_access_iterator_tag,
+    auto nth_element(cxx14::random_access_iterator_tag,
                      RandomAccessIterator first, RandomAccessIterator last,
                      difference_type_t<RandomAccessIterator> nth_pos,
                      difference_type_t<RandomAccessIterator>, // unused
@@ -46,7 +47,7 @@ namespace detail
         -> RandomAccessIterator
     {
         return median_of_ninthers_select(first, first + nth_pos, last,
-                                         std::move(compare), std::move(projection));
+                                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -65,7 +66,7 @@ namespace detail
     {
         using category = iterator_category_t<ForwardIterator>;
         return detail::nth_element(category{}, first, last, nth_pos, size,
-                                   std::move(compare), std::move(projection));
+                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

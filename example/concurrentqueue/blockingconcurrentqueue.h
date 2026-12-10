@@ -10,11 +10,6 @@
 #include "concurrentqueue.h"
 #include "lightweightsemaphore.h"
 
-#include <type_traits>
-#include <cerrno>
-#include <memory>
-#include <chrono>
-#include <ctime>
 
 namespace moodycamel
 {
@@ -34,7 +29,7 @@ public:
 	
 	typedef typename ConcurrentQueue::index_t index_t;
 	typedef typename ConcurrentQueue::size_t size_t;
-	typedef typename std::make_signed<size_t>::type ssize_t;
+	typedef typename ::cxx14::make_signed<size_t>::type ssize_t;
 	
 	static const size_t BLOCK_SIZE = ConcurrentQueue::BLOCK_SIZE;
 	static const size_t EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD = ConcurrentQueue::EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD;
@@ -84,7 +79,7 @@ public:
 	// used with the destination queue (i.e. semantically they are moved along
 	// with the queue itself).
 	BlockingConcurrentQueue(BlockingConcurrentQueue&& other) MOODYCAMEL_NOEXCEPT
-		: inner(std::move(other.inner)), sema(std::move(other.sema))
+		: inner(::cxx14::move(other.inner)), sema(::cxx14::move(other.sema))
 	{ }
 	
 	inline BlockingConcurrentQueue& operator=(BlockingConcurrentQueue&& other) MOODYCAMEL_NOEXCEPT
@@ -136,7 +131,7 @@ public:
 	// Thread-safe.
 	inline bool enqueue(T&& item)
 	{
-		if ((details::likely)(inner.enqueue(std::move(item)))) {
+		if ((details::likely)(inner.enqueue(::cxx14::move(item)))) {
 			sema->signal();
 			return true;
 		}
@@ -162,7 +157,7 @@ public:
 	// Thread-safe.
 	inline bool enqueue(producer_token_t const& token, T&& item)
 	{
-		if ((details::likely)(inner.enqueue(token, std::move(item)))) {
+		if ((details::likely)(inner.enqueue(token, ::cxx14::move(item)))) {
 			sema->signal();
 			return true;
 		}
@@ -178,7 +173,7 @@ public:
 	template<typename It>
 	inline bool enqueue_bulk(It itemFirst, size_t count)
 	{
-		if ((details::likely)(inner.enqueue_bulk(std::forward<It>(itemFirst), count))) {
+		if ((details::likely)(inner.enqueue_bulk(itemFirst, count))) {
 			assert(static_cast<ssize_t>(count) >= 0);
 			sema->signal(static_cast<LightweightSemaphore::ssize_t>(static_cast<ssize_t>(count)));
 			return true;
@@ -195,7 +190,7 @@ public:
 	template<typename It>
 	inline bool enqueue_bulk(producer_token_t const& token, It itemFirst, size_t count)
 	{
-		if ((details::likely)(inner.enqueue_bulk(token, std::forward<It>(itemFirst), count))) {
+		if ((details::likely)(inner.enqueue_bulk(token, itemFirst, count))) {
 			assert(static_cast<ssize_t>(count) >= 0);
 			sema->signal(static_cast<LightweightSemaphore::ssize_t>(static_cast<ssize_t>(count)));
 			return true;
@@ -224,7 +219,7 @@ public:
 	// Thread-safe.
 	inline bool try_enqueue(T&& item)
 	{
-		if (inner.try_enqueue(std::move(item))) {
+		if (inner.try_enqueue(::cxx14::move(item))) {
 			sema->signal();
 			return true;
 		}
@@ -248,7 +243,7 @@ public:
 	// Thread-safe.
 	inline bool try_enqueue(producer_token_t const& token, T&& item)
 	{
-		if (inner.try_enqueue(token, std::move(item))) {
+		if (inner.try_enqueue(token, ::cxx14::move(item))) {
 			sema->signal();
 			return true;
 		}
@@ -265,7 +260,7 @@ public:
 	template<typename It>
 	inline bool try_enqueue_bulk(It itemFirst, size_t count)
 	{
-		if (inner.try_enqueue_bulk(std::forward<It>(itemFirst), count)) {
+		if (inner.try_enqueue_bulk(itemFirst, count)) {
 			assert(static_cast<ssize_t>(count) >= 0);
 			sema->signal(static_cast<LightweightSemaphore::ssize_t>(static_cast<ssize_t>(count)));
 			return true;
@@ -281,7 +276,7 @@ public:
 	template<typename It>
 	inline bool try_enqueue_bulk(producer_token_t const& token, It itemFirst, size_t count)
 	{
-		if (inner.try_enqueue_bulk(token, std::forward<It>(itemFirst), count)) {
+		if (inner.try_enqueue_bulk(token, itemFirst, count)) {
 			assert(static_cast<ssize_t>(count) >= 0);
 			sema->signal(static_cast<LightweightSemaphore::ssize_t>(static_cast<ssize_t>(count)));
 			return true;
@@ -396,9 +391,9 @@ public:
     // timeout expires, otherwise assigns to `item` and returns true.
 	// Never allocates. Thread-safe.
 	template<typename U, typename Rep, typename Period>
-	inline bool wait_dequeue_timed(U& item, std::chrono::duration<Rep, Period> const& timeout)
+	inline bool wait_dequeue_timed(U& item, ::cxx14::chrono::duration<Rep, Period> const& timeout)
     {
-        return wait_dequeue_timed(item, std::chrono::duration_cast<std::chrono::microseconds>(timeout).count());
+        return wait_dequeue_timed(item, ::cxx14::chrono::duration_cast<::cxx14::chrono::microseconds>(timeout).count());
     }
 	
 	// Blocks the current thread until there's something to dequeue, then
@@ -439,9 +434,9 @@ public:
     // timeout expires, otherwise assigns to `item` and returns true.
 	// Never allocates. Thread-safe.
 	template<typename U, typename Rep, typename Period>
-	inline bool wait_dequeue_timed(consumer_token_t& token, U& item, std::chrono::duration<Rep, Period> const& timeout)
+	inline bool wait_dequeue_timed(consumer_token_t& token, U& item, ::cxx14::chrono::duration<Rep, Period> const& timeout)
     {
-        return wait_dequeue_timed(token, item, std::chrono::duration_cast<std::chrono::microseconds>(timeout).count());
+        return wait_dequeue_timed(token, item, ::cxx14::chrono::duration_cast<::cxx14::chrono::microseconds>(timeout).count());
     }
 	
 	// Attempts to dequeue several elements from the queue.
@@ -486,9 +481,9 @@ public:
 	// and at most max.
 	// Never allocates. Thread-safe.
 	template<typename It, typename Rep, typename Period>
-	inline size_t wait_dequeue_bulk_timed(It itemFirst, size_t max, std::chrono::duration<Rep, Period> const& timeout)
+	inline size_t wait_dequeue_bulk_timed(It itemFirst, size_t max, ::cxx14::chrono::duration<Rep, Period> const& timeout)
     {
-        return wait_dequeue_bulk_timed<It&>(itemFirst, max, std::chrono::duration_cast<std::chrono::microseconds>(timeout).count());
+        return wait_dequeue_bulk_timed<It&>(itemFirst, max, ::cxx14::chrono::duration_cast<::cxx14::chrono::microseconds>(timeout).count());
     }
 	
 	// Attempts to dequeue several elements from the queue using an explicit consumer token.
@@ -533,9 +528,9 @@ public:
 	// and at most max.
 	// Never allocates. Thread-safe.
 	template<typename It, typename Rep, typename Period>
-	inline size_t wait_dequeue_bulk_timed(consumer_token_t& token, It itemFirst, size_t max, std::chrono::duration<Rep, Period> const& timeout)
+	inline size_t wait_dequeue_bulk_timed(consumer_token_t& token, It itemFirst, size_t max, ::cxx14::chrono::duration<Rep, Period> const& timeout)
     {
-        return wait_dequeue_bulk_timed<It&>(token, itemFirst, max, std::chrono::duration_cast<std::chrono::microseconds>(timeout).count());
+        return wait_dequeue_bulk_timed<It&>(token, itemFirst, max, ::cxx14::chrono::duration_cast<::cxx14::chrono::microseconds>(timeout).count());
     }
 	
 	
@@ -565,7 +560,7 @@ private:
 	static inline U* create(A1&& a1, A2&& a2)
 	{
 		void* p = (Traits::malloc)(sizeof(U));
-		return p != nullptr ? new (p) U(std::forward<A1>(a1), std::forward<A2>(a2)) : nullptr;
+		return p != nullptr ? new (p) U(a1, a2) : nullptr;
 	}
 	
 	template<typename U>
@@ -579,7 +574,7 @@ private:
 	
 private:
 	ConcurrentQueue inner;
-	std::unique_ptr<LightweightSemaphore, void (*)(LightweightSemaphore*)> sema;
+	::cxx14::unique_ptr<LightweightSemaphore, void (*)(LightweightSemaphore*)> sema;
 };
 
 

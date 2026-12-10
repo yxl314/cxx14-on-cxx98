@@ -18,6 +18,7 @@
 #include "../detail/checkers.h"
 #include "../detail/comparison_counter.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -45,12 +46,12 @@ namespace metrics
             comparisons_impl() = default;
 
             constexpr explicit comparisons_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename Iterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename = cppsort::detail::enable_if_t<
                     not is_projection_v<Compare, Iterable>
                 >
@@ -60,14 +61,14 @@ namespace metrics
             {
                 CountType count(0);
                 using cppsort::detail::comparison_counter;
-                comparison_counter<Compare, CountType> cmp(std::move(compare), count);
-                this->get()(std::forward<Iterable>(iterable), std::move(cmp));
+                comparison_counter<Compare, CountType> cmp(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), count);
+                this->get()(static_cast<Iterable&&>(iterable), static_cast<typename std::remove_reference<decltype((cmp))>::type&&>(cmp));
                 return metric_t(count);
             }
 
             template<
                 typename Iterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename = cppsort::detail::enable_if_t<
                     not is_projection_iterator_v<Compare, Iterator>
                 >
@@ -77,8 +78,8 @@ namespace metrics
             {
                 CountType count(0);
                 using cppsort::detail::comparison_counter;
-                comparison_counter<Compare, CountType> cmp(std::move(compare), count);
-                this->get()(std::move(first), std::move(last), std::move(cmp));
+                comparison_counter<Compare, CountType> cmp(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), count);
+                this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((cmp))>::type&&>(cmp));
                 return metric_t(count);
             }
 
@@ -95,8 +96,8 @@ namespace metrics
             {
                 CountType count(0);
                 using cppsort::detail::comparison_counter;
-                comparison_counter<Compare, CountType> cmp(std::move(compare), count);
-                this->get()(std::forward<Iterable>(iterable), std::move(cmp), std::move(projection));
+                comparison_counter<Compare, CountType> cmp(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), count);
+                this->get()(static_cast<Iterable&&>(iterable), static_cast<typename std::remove_reference<decltype((cmp))>::type&&>(cmp), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 return metric_t(count);
             }
 
@@ -114,8 +115,8 @@ namespace metrics
             {
                 CountType count(0);
                 using cppsort::detail::comparison_counter;
-                comparison_counter<Compare, CountType> cmp(std::move(compare), count);
-                this->get()(std::move(first), std::move(last), std::move(cmp), std::move(projection));
+                comparison_counter<Compare, CountType> cmp(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), count);
+                this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((cmp))>::type&&>(cmp), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 return metric_t(count);
             }
         };
@@ -131,7 +132,7 @@ namespace metrics
         comparisons() = default;
 
         constexpr explicit comparisons(Sorter sorter):
-            sorter_facade<detail::comparisons_impl<Sorter, CountType>>(std::move(sorter))
+            sorter_facade<detail::comparisons_impl<Sorter, CountType>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 }}

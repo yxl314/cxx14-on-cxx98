@@ -17,6 +17,7 @@
 #include "config.h"
 #include "immovable_vector.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -35,10 +36,10 @@ namespace detail
             {
                 auto parent = node->parent;
                 auto grand_parent = parent->parent;
-                parent->right_child = std::exchange(node->left_child, parent);
+                parent->right_child = cxx14::exchange(node->left_child, parent);
                 // Unconditional backlink thanks to the sentinel node
                 parent->right_child->parent = parent;
-                node->parent = std::exchange(parent->parent, node);
+                node->parent = cxx14::exchange(parent->parent, node);
 
                 if (grand_parent->left_child == parent) {
                     grand_parent->left_child = node;
@@ -54,10 +55,10 @@ namespace detail
             {
                 auto parent = node->parent;
                 auto grand_parent = parent->parent;
-                parent->left_child = std::exchange(node->right_child, parent);
+                parent->left_child = cxx14::exchange(node->right_child, parent);
                 // Unconditional backlink thanks to the sentinel node
                 parent->left_child->parent = parent;
-                node->parent = std::exchange(parent->parent, node);
+                node->parent = cxx14::exchange(parent->parent, node);
 
                 if (grand_parent->left_child == parent) {
                     grand_parent->left_child = node;
@@ -175,12 +176,12 @@ namespace detail
                 while (curr->left_child != &sentinel_node_) {
                     curr = curr->left_child;
                 }
-                *out = std::move(static_cast<node_type*>(curr)->value);
+                *out = static_cast<typename std::remove_reference<decltype((static_cast<node_type*>(curr)->value))>::type&&>(static_cast<node_type*>(curr)->value);
                 ++out;
 
                 while (true) {
                     if (curr->right_child != &sentinel_node_) {
-                        auto prev = std::exchange(curr, curr->right_child);
+                        auto prev = cxx14::exchange(curr, curr->right_child);
                         curr->parent = prev->parent;
                         prev->right_child = &sentinel_node_;
                         while (curr->left_child != &sentinel_node_) {
@@ -192,7 +193,7 @@ namespace detail
                         return;
                     }
 
-                    *out = std::move(static_cast<node_type*>(curr)->value);
+                    *out = static_cast<typename std::remove_reference<decltype((static_cast<node_type*>(curr)->value))>::type&&>(static_cast<node_type*>(curr)->value);
                     ++out;
                 }
             }
@@ -263,7 +264,7 @@ namespace detail
         using rvalue_type = rvalue_type_t<ForwardIterator>;
         splay_tree<rvalue_type> tree(
             first, last, size,
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
 
         tree.move_to(first);

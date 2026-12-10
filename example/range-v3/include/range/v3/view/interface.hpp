@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_INTERFACE_HPP
 #define RANGES_V3_VIEW_INTERFACE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iosfwd>
 
 #include <meta/meta.hpp>
@@ -162,7 +164,7 @@ namespace ranges
             requires True AND (Cardinality < 0) AND (Cardinality != infinite) AND
                 (!forward_range<D<True>>) AND sized_range<D<True>>)
         constexpr bool empty() //
-            noexcept(noexcept(bool(ranges::size(std::declval<D<True> &>()) == 0)))
+            noexcept(noexcept(bool(ranges::size(cxx14::declval<D<True> &>()) == 0)))
         {
             return ranges::size(derived()) == 0;
         }
@@ -171,7 +173,7 @@ namespace ranges
             requires True AND (Cardinality < 0) AND (Cardinality != infinite) AND
                 (!forward_range<D<True> const>) AND sized_range<D<True> const>)
         constexpr bool empty() const //
-            noexcept(noexcept(bool(ranges::size(std::declval<D<True> const &>()) == 0)))
+            noexcept(noexcept(bool(ranges::size(cxx14::declval<D<True> const &>()) == 0)))
         {
             return ranges::size(derived()) == 0;
         }
@@ -180,8 +182,8 @@ namespace ranges
             requires True AND (!detail::has_fixed_size_<Cardinality>) AND
                 forward_range<D<True>>)
         constexpr bool empty() noexcept(
-            noexcept(bool(ranges::begin(std::declval<D<True> &>()) ==
-                          ranges::end(std::declval<D<True> &>()))))
+            noexcept(bool(ranges::begin(cxx14::declval<D<True> &>()) ==
+                          ranges::end(cxx14::declval<D<True> &>()))))
         {
             return bool(ranges::begin(derived()) == ranges::end(derived()));
         }
@@ -190,15 +192,15 @@ namespace ranges
             requires True AND (!detail::has_fixed_size_<Cardinality>) AND
                 forward_range<D<True> const>)
         constexpr bool empty() const
-            noexcept(noexcept(bool(ranges::begin(std::declval<D<True> const &>()) ==
-                                   ranges::end(std::declval<D<True> const &>()))))
+            noexcept(noexcept(bool(ranges::begin(cxx14::declval<D<True> const &>()) ==
+                                   ranges::end(cxx14::declval<D<True> const &>()))))
         {
             return bool(ranges::begin(derived()) == ranges::end(derived()));
         }
         CPP_template_gcc_workaround(bool True = true)(
             requires True && detail::can_empty_<D<True>>) // clang-format off
         constexpr explicit operator bool()
-            noexcept(noexcept(ranges::empty(std::declval<D<True> &>())))
+            noexcept(noexcept(ranges::empty(cxx14::declval<D<True> &>())))
         {
             return !ranges::empty(derived());
         }
@@ -207,7 +209,7 @@ namespace ranges
         CPP_template_gcc_workaround(bool True = true)(
             requires True && detail::can_empty_<D<True> const>) // clang-format off
         constexpr explicit operator bool() const
-            noexcept(noexcept(ranges::empty(std::declval<D<True> const &>())))
+            noexcept(noexcept(ranges::empty(cxx14::declval<D<True> const &>())))
         {
             return !ranges::empty(derived());
         }
@@ -291,16 +293,16 @@ namespace ranges
         /// containing the elements of a contiguous range:
         template(bool True = true)(
             requires True AND contiguous_iterator<iterator_t<D<True>>>)
-        constexpr std::add_pointer_t<range_reference_t<D<True>>> data() //
+        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True>>> data() //
         {
-            return std::addressof(*ranges::begin(derived()));
+            return cxx14::addressof(*ranges::begin(derived()));
         }
         /// \overload
         template(bool True = true)(
             requires True AND contiguous_iterator<iterator_t<D<True> const>>)
-        constexpr std::add_pointer_t<range_reference_t<D<True> const>> data() const //
+        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True> const>> data() const //
         {
-            return std::addressof(*ranges::begin(derived()));
+            return cxx14::addressof(*ranges::begin(derived()));
         }
         /// Returns a reference to the element at specified location pos, with bounds
         /// checking.
@@ -503,8 +505,8 @@ namespace ranges
     namespace cpp20
     {
         template(typename Derived)(
-            requires std::is_class<Derived>::value AND
-                same_as<Derived, meta::_t<std::remove_cv<Derived>>>)
+            requires cxx14::is_class<Derived>::value AND
+                same_as<Derived, meta::_t<cxx14::remove_cv<Derived>>>)
         using view_interface = ranges::view_interface<Derived, ranges::unknown>;
     }
     /// @}

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ITERATOR_BASIC_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_BASIC_ITERATOR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -47,19 +49,19 @@ namespace ranges
     {
         CPP_member
         constexpr CPP_ctor(basic_mixin)()(                            //
-            noexcept(std::is_nothrow_default_constructible<T>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value) //
                 requires default_constructible<T>)
           : box<T>{}
         {}
         CPP_member
         constexpr explicit CPP_ctor(basic_mixin)(T && t)(          //
-            noexcept(std::is_nothrow_move_constructible<T>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value) //
                 requires move_constructible<T>)
           : box<T>(detail::move(t))
         {}
         CPP_member
         constexpr explicit CPP_ctor(basic_mixin)(T const & t)(     //
-            noexcept(std::is_nothrow_copy_constructible<T>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<T>::value) //
                 requires copy_constructible<T>)
           : box<T>(t)
         {}
@@ -73,7 +75,7 @@ namespace ranges
     {
         template<typename Cur>
         using cursor_reference_t =
-            decltype(range_access::read(std::declval<Cur const &>()));
+            decltype(range_access::read(cxx14::declval<Cur const &>()));
 
         // Compute the rvalue reference type of a cursor
         template<typename Cur>
@@ -83,7 +85,7 @@ namespace ranges
 
         template<typename Cur>
         using cursor_rvalue_reference_t =
-            decltype(detail::cursor_move(std::declval<Cur const &>(), 42));
+            decltype(detail::cursor_move(cxx14::declval<Cur const &>(), 42));
 
         // Define conversion operators from the proxy reference type
         // to the common reference types, so that basic_iterator can model readable
@@ -92,7 +94,7 @@ namespace ranges
         struct proxy_reference_conversion
         {
             operator Head() const
-                noexcept(noexcept(Head(Head(std::declval<Derived const &>().read_()))))
+                noexcept(noexcept(Head(Head(cxx14::declval<Derived const &>().read_()))))
             {
                 return Head(static_cast<Derived const *>(this)->read_());
             }
@@ -175,7 +177,7 @@ namespace ranges
             // BUGBUG make these private:
         public:
             constexpr reference_t_ read_() const noexcept(
-                noexcept(reference_t_(range_access::read(std::declval<Cur const &>()))))
+                noexcept(reference_t_(range_access::read(cxx14::declval<Cur const &>()))))
             {
                 return range_access::read(*cur_);
             }
@@ -321,7 +323,7 @@ namespace ranges
 
         template<typename Cur>
         using cpp20_iter_cat_of_t =                             //
-            std::enable_if_t<                                   //
+            cxx14::enable_if_t<                                   //
                 input_cursor<Cur>,                              //
                 meta::conditional_t<                            //
                     contiguous_cursor<Cur>,                     //
@@ -361,7 +363,7 @@ namespace ranges
         /// \brief The \c cpp17_forward_cursor_ concept
         template(typename C)(
         concept (cpp17_forward_cursor_)(C),
-            std::is_reference<cursor_reference_t<C>>::value
+            ranges::cxx14_port::is_reference<cursor_reference_t<C>>::value
         );
 
         /// \concept cpp17_forward_cursor
@@ -386,7 +388,7 @@ namespace ranges
 
         template<typename Cur>
         using cpp17_iter_cat_of_t =                      //
-            std::enable_if_t<                            //
+            cxx14::enable_if_t<                            //
                 cpp17_input_cursor<Cur>,                 //
                 meta::conditional_t<                       //
                     random_access_cursor<Cur>,           //
@@ -451,7 +453,7 @@ namespace ranges
         };
 
         template<typename Cur>
-        using cursor_arrow_t = decltype(range_access::arrow(std::declval<Cur const &>()));
+        using cursor_arrow_t = decltype(range_access::arrow(cxx14::declval<Cur const &>()));
 
         template<typename Cur>
         struct iterator_associated_types_base_<Cur, true>
@@ -477,7 +479,7 @@ namespace ranges
                 meta::conditional_t<
                     (bool)has_cursor_arrow<Cur>,
                     meta::defer<cursor_arrow_t, Cur>,
-                    std::add_pointer<reference>>>;
+                    ranges::cxx14_port::add_pointer<reference>>>;
             using common_reference = common_reference_t<reference, value_type &>;
 
             iterator_associated_types_base_() = default;
@@ -579,7 +581,7 @@ namespace ranges
 
         CPP_member
         constexpr auto operator*() const
-            noexcept(noexcept(range_access::read(std::declval<Cur const &>())))
+            noexcept(noexcept(range_access::read(cxx14::declval<Cur const &>())))
             -> CPP_ret(const_reference_t)(
                 requires detail::readable_cursor<Cur> &&
                     (!detail::is_writable_cursor_v<Cur>))
@@ -588,7 +590,7 @@ namespace ranges
         }
         CPP_member
         constexpr auto operator*() //
-            noexcept(noexcept(iter_reference_t{std::declval<Cur &>()})) //
+            noexcept(noexcept(iter_reference_t{cxx14::declval<Cur &>()})) //
             -> CPP_ret(iter_reference_t)(
                 requires detail::has_cursor_next<Cur> &&
                     detail::is_writable_cursor_v<Cur>)
@@ -597,7 +599,7 @@ namespace ranges
         }
         CPP_member
         constexpr auto operator*() const
-            noexcept(noexcept(const_reference_t{std::declval<Cur const &>()}))
+            noexcept(noexcept(const_reference_t{cxx14::declval<Cur const &>()}))
             -> CPP_ret(const_reference_t)(
                 requires detail::has_cursor_next<Cur> &&
                     detail::is_writable_cursor_v<Cur const>)
@@ -616,7 +618,7 @@ namespace ranges
         template(typename C = Cur)(
             requires detail::has_cursor_arrow<C>)
         constexpr detail::cursor_arrow_t<C> operator-> () const
-            noexcept(noexcept(range_access::arrow(std::declval<C const &>())))
+            noexcept(noexcept(range_access::arrow(cxx14::declval<C const &>())))
         {
             return range_access::arrow(pos());
         }
@@ -624,11 +626,11 @@ namespace ranges
         // iter_value_t, return the address of **this.
         template(typename C = Cur)(
             requires (!detail::has_cursor_arrow<C>) AND detail::readable_cursor<C> AND
-                std::is_lvalue_reference<const_reference_t>::value AND
+                ranges::cxx14_port::is_lvalue_reference<const_reference_t>::value AND
                 same_as<typename detail::iterator_associated_types_base<C>::value_type,
                         uncvref_t<const_reference_t>>)
-        constexpr std::add_pointer_t<const_reference_t> operator-> () const
-            noexcept(noexcept(*std::declval<basic_iterator const &>()))
+        constexpr ranges::cxx14_port::add_pointer_t<const_reference_t> operator-> () const
+            noexcept(noexcept(*cxx14::declval<basic_iterator const &>()))
         {
             return detail::addressof(**this);
         }
@@ -650,7 +652,7 @@ namespace ranges
         }
 
     private:
-        constexpr basic_iterator post_increment_(std::false_type, int)
+        constexpr basic_iterator post_increment_(ranges::cxx14_port::false_type, int)
         {
             basic_iterator tmp{*this};
             ++*this;
@@ -661,14 +663,14 @@ namespace ranges
         template(typename A = assoc_types_, typename V = typename A::value_type)(
             requires constructible_from<V, typename A::reference> AND
                 move_constructible<V>)
-        constexpr auto post_increment_(std::true_type, int) //
+        constexpr auto post_increment_(ranges::cxx14_port::true_type, int) //
             -> detail::postfix_increment_proxy<V>
         {
             detail::postfix_increment_proxy<V> p{**this};
             ++*this;
             return p;
         }
-        constexpr void post_increment_(std::true_type, long)
+        constexpr void post_increment_(ranges::cxx14_port::true_type, long)
         {
             ++*this;
         }
@@ -728,9 +730,9 @@ namespace ranges
         // move() member function.
         template<typename C = Cur>
         friend constexpr auto iter_move(basic_iterator const & it) noexcept(
-            noexcept(range_access::move(std::declval<C const &>())))
+            noexcept(range_access::move(cxx14::declval<C const &>())))
             -> CPP_broken_friend_ret(
-                decltype(range_access::move(std::declval<C const &>())))(
+                decltype(range_access::move(cxx14::declval<C const &>())))(
                 requires same_as<C, Cur> && detail::input_cursor<Cur>)
         {
             return range_access::move(it.pos());
@@ -864,9 +866,9 @@ namespace ranges
         // move() member function.
         template<typename Cur>
         constexpr auto iter_move(basic_iterator<Cur> const & it) noexcept(
-            noexcept(range_access::move(std::declval<Cur const &>())))
+            noexcept(range_access::move(cxx14::declval<Cur const &>())))
             -> CPP_broken_friend_ret(
-                decltype(range_access::move(std::declval<Cur const &>())))(
+                decltype(range_access::move(cxx14::declval<Cur const &>())))(
                 requires detail::input_cursor<Cur>)
         {
             return range_access::move(range_access::pos(it));
@@ -889,7 +891,7 @@ namespace ranges
         }
         template<typename Cur>
         constexpr Cur operator()(basic_iterator<Cur> && it) const
-            noexcept(std::is_nothrow_move_constructible<Cur>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_move_constructible<Cur>::value)
         {
             return range_access::pos(std::move(it));
         }

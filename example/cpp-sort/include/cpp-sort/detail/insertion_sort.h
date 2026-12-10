@@ -33,6 +33,7 @@
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -49,9 +50,9 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        for (BidirectionalIterator cur = std::next(first) ; cur != last ; ++cur) {
+        for (BidirectionalIterator cur = cxx14::next(first) ; cur != last ; ++cur) {
             BidirectionalIterator sift = cur;
-            BidirectionalIterator sift_1 = std::prev(cur);
+            BidirectionalIterator sift_1 = cxx14::prev(cur);
 
             // Compare first so we can avoid 2 moves for
             // an element already positioned correctly.
@@ -62,7 +63,7 @@ namespace detail
                 do {
                     *sift = iter_move(sift_1);
                 } while (--sift != first && comp(tmp_proj, proj(*--sift_1)));
-                *sift = std::move(tmp);
+                *sift = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
             }
         }
     }

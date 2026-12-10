@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_EXPERIMENTAL_UTILITY_GENERATOR_HPP
 #define RANGES_V3_EXPERIMENTAL_UTILITY_GENERATOR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/detail/config.hpp>
 #if RANGES_CXX_COROUTINES >= RANGES_CXX_COROUTINES_TS1
 #include <atomic>
@@ -188,7 +190,7 @@ namespace ranges
         {
             std::exception_ptr except_ = nullptr;
 
-            CPP_assert(std::is_reference<Reference>::value ||
+            CPP_assert(ranges::cxx14_port::is_reference<Reference>::value ||
                        copy_constructible<Reference>);
 
             generator_promise * get_return_object() noexcept
@@ -212,9 +214,9 @@ namespace ranges
             }
             template(typename Arg)(
                 requires convertible_to<Arg, Reference> AND
-                        std::is_assignable<semiregular_box_t<Reference> &, Arg>::value) //
+                        ranges::cxx14_port::is_assignable<semiregular_box_t<Reference> &, Arg>::value) //
             RANGES_COROUTINES_NS::suspend_always yield_value(Arg && arg) noexcept(
-                std::is_nothrow_assignable<semiregular_box_t<Reference> &, Arg>::value)
+                ranges::cxx14_port::is_nothrow_assignable<semiregular_box_t<Reference> &, Arg>::value)
             {
                 ref_ = std::forward<Arg>(arg);
                 return {};
@@ -226,7 +228,7 @@ namespace ranges
                                   "Invalid size request for a non-sized generator");
                 return {};
             }
-            meta::if_<std::is_reference<Reference>, Reference, Reference const &> read()
+            meta::if_<ranges::cxx14_port::is_reference<Reference>, Reference, Reference const &> read()
                 const noexcept
             {
                 return ref_;

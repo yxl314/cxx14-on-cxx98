@@ -32,7 +32,7 @@ namespace cppsort
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -52,12 +52,12 @@ namespace cppsort
 
                 merge_sort(std::begin(iterable), std::end(iterable),
                            utility::size(iterable),
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -75,16 +75,16 @@ namespace cppsort
                     "merge_sorter requires at least forward iterators"
                 );
 
-                auto dist = std::distance(first, last);
-                merge_sort(std::move(first), std::move(last), dist,
-                           std::move(compare), std::move(projection));
+                auto dist = cxx14::distance(first, last);
+                merge_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), dist,
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::forward_iterator_tag;
-            using is_always_stable = std::true_type;
+            using iterator_category = cxx14::forward_iterator_tag;
+            using is_always_stable = cxx14::true_type;
         };
     }
 
@@ -104,6 +104,7 @@ namespace cppsort
 
 #ifdef CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_DONE_
 #include "../detail/container_aware/merge_sort.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #define CPPSORT_SORTERS_MERGE_SORTER_DONE_

@@ -15,6 +15,7 @@
 #include "attributes.h"
 #include "iterator_traits.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -53,7 +54,7 @@ namespace detail
             fake_category_iterator() = default;
 
             explicit fake_category_iterator(Iterator it):
-                _it(std::move(it))
+                _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it))
             {}
 
             ////////////////////////////////////////////////////////////

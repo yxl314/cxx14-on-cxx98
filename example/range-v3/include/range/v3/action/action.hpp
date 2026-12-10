@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_CONTAINER_ACTION_HPP
 #define RANGES_V3_CONTAINER_ACTION_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -77,7 +79,7 @@ namespace ranges
             // clang-format off
             // Piping requires things are passed by value.
             template(typename Rng, typename ActionFn)(
-                requires (!std::is_lvalue_reference<Rng>::value) AND
+                requires (!ranges::cxx14_port::is_lvalue_reference<Rng>::value) AND
                 range<Rng> AND invocable_action_closure<ActionFn, Rng &>)
             friend constexpr auto
             operator|(Rng && rng, action_closure<ActionFn> act)
@@ -203,7 +205,7 @@ namespace ranges
             old_action_() = default;
 
             constexpr explicit old_action_(Action a) noexcept(
-                std::is_nothrow_move_constructible<Action>::value)
+                ranges::cxx14_port::is_nothrow_move_constructible<Action>::value)
               : act_(detail::move(a))
             {}
 

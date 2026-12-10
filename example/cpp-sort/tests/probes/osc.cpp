@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: MIT
  */
 #include <forward_list>
+#include <testing-tools/cxx14_init.h>
 #include <vector>
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/probes/osc.h>
 #include <cpp-sort/utility/size.h>
 #include <testing-tools/internal_compare.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
 {
@@ -19,11 +21,11 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
         // Example from the paper Adaptive Heapsort
         // by Levcopoulos and Petersson
 
-        std::forward_list<int> li = { 6, 3, 9, 8, 4, 7, 1, 11 };
+        auto li = cppsort_test::make<cxx14::forward_list<int>>({ 6, 3, 9, 8, 4, 7, 1, 11 });
         CHECK( osc(li) == 17 );
         CHECK( osc(li.begin(), li.end()) == 17 );
 
-        std::vector<internal_compare<int>> tricky(li.begin(), li.end());
+        cxx14::vector<internal_compare<int>> tricky(li.begin(), li.end());
         CHECK( osc(tricky, &internal_compare<int>::compare_to) == 17 );
     }
 
@@ -37,7 +39,7 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
 
         // Even number of elements
         {
-            const std::forward_list<int> li = { 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6 };
+            const auto li = cppsort_test::make<cxx14::forward_list<int>>({ 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6 });
             auto max_n = osc.max_for_size(cppsort::utility::size(li));
             CHECK( max_n == 60 );
             CHECK( osc(li) == max_n );
@@ -46,7 +48,7 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
 
         // Odd number of elements
         {
-            const std::forward_list<int> li = { 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6, 7 };
+            const auto li = cppsort_test::make<cxx14::forward_list<int>>({ 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6, 7 });
             auto max_n = osc.max_for_size(cppsort::utility::size(li));
             CHECK( max_n == 71 );
             CHECK( osc(li) == max_n );
@@ -57,7 +59,7 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
     SECTION( "regressions" )
     {
         using wrapper = generic_wrapper<generic_wrapper<int>>;
-        std::vector<wrapper> vec = { {{6}}, {{3}}, {{9}}, {{8}}, {{4}}, {{7}}, {{1}}, {{11}} };
+        auto vec = cppsort_test::make<cxx14::vector<wrapper>>({ {{6}}, {{3}}, {{9}}, {{8}}, {{4}}, {{7}}, {{1}}, {{11}} });
         auto comp = [](generic_wrapper<int> const& lhs, generic_wrapper<int> const& rhs) {
             return lhs.value < rhs.value;
         };

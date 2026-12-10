@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_VIEW_CARTESIAN_PRODUCT_HPP
 #define RANGES_V3_VIEW_CARTESIAN_PRODUCT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstdint>
 
 #include <concepts/concepts.hpp>
@@ -42,7 +44,7 @@ namespace ranges
     namespace detail
     {
         template<typename State, typename Value>
-        using product_cardinality = std::integral_constant<
+        using product_cardinality = ranges::cxx14_port::integral_constant<
             cardinality,
             State::value == 0 || Value::value == 0
                 ? static_cast<cardinality>(0)
@@ -70,7 +72,7 @@ namespace ranges
         template<typename... Views>
         using cartesian_product_cardinality =
             meta::fold<meta::list<range_cardinality<Views>...>,
-                       std::integral_constant<cardinality, static_cast<cardinality>(
+                       ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(
                                                                (sizeof...(Views) > 0))>,
                        meta::quote<detail::product_cardinality>>;
     } // namespace detail
@@ -304,7 +306,7 @@ namespace ranges
                                    ranges::end(std::get<N - 1>(view_->views_))));
             }
             cursor(end_tag, constify_if<cartesian_product_view> * view,
-                   std::true_type) // common_with
+                   ranges::cxx14_port::true_type) // common_with
               : cursor(begin_tag{}, view)
             {
                 CPP_assert(
@@ -312,7 +314,7 @@ namespace ranges
                 std::get<0>(its_) = ranges::end(std::get<0>(view->views_));
             }
             cursor(end_tag, constify_if<cartesian_product_view> * view,
-                   std::false_type) // !common_with
+                   ranges::cxx14_port::false_type) // !common_with
               : cursor(begin_tag{}, view)
             {
                 using View0 = meta::at_c<meta::list<constify_if<Views>...>, 0>;
@@ -395,21 +397,21 @@ namespace ranges
         CPP_member
         auto end_cursor() //
             -> CPP_ret(cursor<false>)(
-                requires cartesian_produce_view_can_bidi<std::false_type, Views...>)
+                requires cartesian_produce_view_can_bidi<ranges::cxx14_port::false_type, Views...>)
         {
             return cursor<false>{end_tag{}, this};
         }
         CPP_member
         auto end_cursor() const //
             -> CPP_ret(cursor<true>)(
-                requires cartesian_produce_view_can_bidi<std::true_type, Views...>)
+                requires cartesian_produce_view_can_bidi<ranges::cxx14_port::true_type, Views...>)
         {
             return cursor<true>{end_tag{}, this};
         }
         CPP_member
         auto end_cursor() const //
             -> CPP_ret(default_sentinel_t)(
-                requires (!cartesian_produce_view_can_bidi<std::true_type, Views...>))
+                requires (!cartesian_produce_view_can_bidi<ranges::cxx14_port::true_type, Views...>))
         {
             return {};
         }
@@ -428,14 +430,14 @@ namespace ranges
         CPP_auto_member
         auto CPP_fun(size)()(const //
             requires (my_cardinality < 0) &&
-                cartesian_produce_view_can_size<std::true_type, Views...>)
+                cartesian_produce_view_can_size<ranges::cxx14_port::true_type, Views...>)
         {
             return tuple_foldl(views_, std::uintmax_t{1}, detail::cartesian_size_fn{});
         }
         CPP_auto_member
         auto CPP_fun(size)()(
             requires (my_cardinality < 0) &&
-                cartesian_produce_view_can_size<std::false_type, Views...>)
+                cartesian_produce_view_can_size<ranges::cxx14_port::false_type, Views...>)
         {
             return tuple_foldl(views_, std::uintmax_t{1}, detail::cartesian_size_fn{});
         }

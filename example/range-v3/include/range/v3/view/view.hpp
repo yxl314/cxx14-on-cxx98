@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_VIEW_HPP
 #define RANGES_V3_VIEW_VIEW_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -248,7 +250,7 @@ namespace ranges
             old_view_() = default;
 
             constexpr explicit old_view_(ViewFn a) noexcept(
-                std::is_nothrow_move_constructible<ViewFn>::value)
+                ranges::cxx14_port::is_nothrow_move_constructible<ViewFn>::value)
               : vw_(std::move(a))
             {}
 

@@ -28,12 +28,12 @@
 namespace
 {
     template<typename S, typename T, typename = void>
-    struct can_convert_to : std::false_type
+    struct can_convert_to : ranges::cxx14_port::false_type
     {};
     template<typename S, typename T>
     struct can_convert_to<
         S, T, meta::void_<decltype(ranges::polymorphic_downcast<T>(std::declval<S>()))>>
-      : std::true_type
+      : ranges::cxx14_port::true_type
     {};
 
     void test_polymorphic_downcast()

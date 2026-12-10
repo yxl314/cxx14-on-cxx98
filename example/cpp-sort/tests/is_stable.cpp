@@ -10,6 +10,7 @@
 #include <cpp-sort/sorters/merge_sorter.h>
 #include <cpp-sort/sorters/quick_sorter.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "test is_stable with raw sorters",
            "[is_stable]" )
@@ -24,80 +25,80 @@ TEST_CASE( "test is_stable with raw sorters",
     {
         using sorter = cppsort::merge_sorter;
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::less<>)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::less<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::less<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::less<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::greater<>)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::greater<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, identity)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, identity)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
                                        identity)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::negate<>)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
                                        std::negate<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::less<>, identity)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::less<>, identity)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::less<>, identity)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::less<>, identity)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::greater<>, identity)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::greater<>, identity)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>, identity)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::greater<>, identity)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::less<>, std::negate<>)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::less<>, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::less<>, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::less<>, std::negate<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter(std::vector<int>&, std::greater<>, std::negate<>)>::value );
-        STATIC_CHECK( is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                       std::greater<>, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                       cxx14::greater<>, std::negate<>)>::value );
     }
 
     SECTION( "quick_sorter" )
     {
         using sorter = cppsort::quick_sorter;
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::less<>)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::less<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::less<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::less<>)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::greater<>)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::greater<>)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, identity)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, identity)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
                                            identity)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::negate<>)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
                                            std::negate<>)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::less<>, identity)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::less<>, identity)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::less<>, identity)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::less<>, identity)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::greater<>, identity)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::greater<>, identity)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>, identity)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::greater<>, identity)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::less<>, std::negate<>)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::less<>, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::less<>, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::less<>, std::negate<>)>::value );
 
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>&, std::greater<>, std::negate<>)>::value );
-        STATIC_CHECK( not is_stable<sorter(std::vector<int>::iterator, std::vector<int>::iterator,
-                                           std::greater<>, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>&, cxx14::greater<>, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator,
+                                           cxx14::greater<>, std::negate<>)>::value );
     }
 
     SECTION( "low_comparisons_sorter" )

@@ -34,6 +34,7 @@ Phil Endecott and Frank Gennari
 #include "constants.h"
 #include "../../pdqsort.h"
 #include "../../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -97,7 +98,7 @@ namespace spreadsort
     template<typename RandomAccessIter, typename Div_type,
              typename Size_type, typename Projection>
     auto spreadsort_rec(RandomAccessIter first, RandomAccessIter last,
-                        std::vector<RandomAccessIter> &bin_cache, unsigned cache_offset,
+                        cxx14::vector<RandomAccessIter> &bin_cache, unsigned cache_offset,
                         std::size_t *bin_sizes, Projection projection)
         -> void
     {
@@ -157,11 +158,11 @@ namespace spreadsort
               auto tmp = iter_move(c);
               *c = iter_move(b);
               *b = iter_move(current);
-              *current = std::move(tmp);
+              *current = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
             } else {
               auto tmp = iter_move(b);
               *b = iter_move(current);
-              *current = std::move(tmp);
+              *current = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
             }
           }
         }
@@ -187,7 +188,7 @@ namespace spreadsort
           continue;
         //using pdqsort if its worst-case is better
         if (count < max_count)
-          pdqsort(lastPos, bin_cache[u], std::less<>{}, projection);
+          pdqsort(lastPos, bin_cache[u], cxx14::less<>{}, projection);
         else
           spreadsort_rec<RandomAccessIter, Div_type, Size_type>(lastPos,
                                                                 bin_cache[u],
@@ -209,7 +210,7 @@ namespace spreadsort
         >
     {
       std::size_t bin_sizes[1 << max_finishing_splits];
-      std::vector<RandomAccessIter> bin_cache;
+      cxx14::vector<RandomAccessIter> bin_cache;
       spreadsort_rec<RandomAccessIter, Div_type, std::size_t, Projection>(
           first, last, bin_cache, 0, bin_sizes, projection);
     }
@@ -226,7 +227,7 @@ namespace spreadsort
         >
     {
       std::size_t bin_sizes[1 << max_finishing_splits];
-      std::vector<RandomAccessIter> bin_cache;
+      cxx14::vector<RandomAccessIter> bin_cache;
       spreadsort_rec<RandomAccessIter, Div_type, std::uintmax_t, Projection>(
           first, last, bin_cache, 0, bin_sizes, projection);
     }

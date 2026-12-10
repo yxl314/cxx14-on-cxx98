@@ -52,6 +52,7 @@
 #include "rotate.h"
 #include "type_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -66,8 +67,8 @@ namespace detail
         difference_type len;
 
         run(Iterator base, difference_type len):
-            base(std::move(base)),
-            len(std::move(len))
+            base(static_cast<typename std::remove_reference<decltype((base))>::type&&>(base)),
+            len(static_cast<typename std::remove_reference<decltype((len))>::type&&>(len))
         {}
     };
 
@@ -89,13 +90,13 @@ namespace detail
         difference_type minGallop_ = min_gallop;
 
         // Buffer used for merges
-        std::unique_ptr<rvalue_type, operator_deleter> buffer;
+        cxx14::unique_ptr<rvalue_type, operator_deleter> buffer;
         std::ptrdiff_t buffer_size = 0;
 
         // Silence GCC -Winline warning
         ~TimSortBase() noexcept {}
 
-        std::vector<run<iterator>> pending_;
+        cxx14::vector<run<iterator>> pending_;
 
         static auto sort(iterator const lo, iterator const hi, Compare compare, Projection projection)
             -> void
@@ -109,7 +110,7 @@ namespace detail
 
             if (nRemaining < min_merge) {
                 difference_type const initRunLen = countRunAndMakeAscending(lo, hi, compare, projection);
-                binarySort(lo, hi, lo + initRunLen, std::move(compare), std::move(projection));
+                binarySort(lo, hi, lo + initRunLen, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 return;
             }
 
@@ -120,7 +121,7 @@ namespace detail
                 difference_type runLen = countRunAndMakeAscending(cur, hi, compare, projection);
 
                 if (runLen < minRun) {
-                    difference_type const force = (std::min)(nRemaining, minRun);
+                    difference_type const force = (cxx14::min)(nRemaining, minRun);
                     binarySort(cur, cur + force, cur + runLen, compare, projection);
                     runLen = force;
                 }
@@ -156,9 +157,9 @@ namespace detail
 
                 iterator const pos = upper_bound(lo, start, proj(pivot), compare, projection);
                 for (iterator p = start; p > pos; --p) {
-                    *p = iter_move(std::prev(p));
+                    *p = iter_move(cxx14::prev(p));
                 }
-                *pos = std::move(pivot);
+                *pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
             }
         }
 
@@ -170,7 +171,7 @@ namespace detail
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            iterator runHi = std::next(lo);
+            iterator runHi = cxx14::next(lo);
             if (runHi == hi) {
                 return 1;
             }
@@ -178,12 +179,12 @@ namespace detail
             if (comp(proj(*runHi), proj(*lo))) { // descending
                 do {
                     ++runHi;
-                } while (runHi < hi && comp(proj(*runHi), proj(*std::prev(runHi))));
+                } while (runHi < hi && comp(proj(*runHi), proj(*cxx14::prev(runHi))));
                 detail::reverse(lo, runHi);
             } else { // ascending
                 do {
                     ++runHi;
-                } while (runHi < hi && not comp(proj(*runHi), proj(*std::prev(runHi))));
+                } while (runHi < hi && not comp(proj(*runHi), proj(*cxx14::prev(runHi))));
             }
 
             return runHi - lo;
@@ -264,7 +265,7 @@ namespace detail
 
             pending_.pop_back();
 
-            mergeConsecutiveRuns(base1, len1, base2, len2, std::move(compare), std::move(projection));
+            mergeConsecutiveRuns(base1, len1, base2, len2, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         void mergeConsecutiveRuns(iterator base1, difference_type len1, iterator base2, difference_type len2,
@@ -451,7 +452,7 @@ namespace detail
 
             resize_buffer(len1);
             destruct_n<rvalue_type> d(0);
-            std::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
+            cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
             uninitialized_move(base1, base1 + len1, buffer.get(), d);
 
             auto cursor1 = buffer.get();
@@ -557,7 +558,7 @@ namespace detail
                 minGallop += 2;
             } // end of "outer" loop
 
-            minGallop_ = std::min<difference_type>(minGallop, 1);
+            minGallop_ = cxx14::min<difference_type>(minGallop, 1);
 
             if (len1 == 1) {
                 CPPSORT_ASSERT(len2 > 0);
@@ -595,7 +596,7 @@ namespace detail
 
             resize_buffer(len2);
             destruct_n<rvalue_type> d(0);
-            std::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
+            cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
             uninitialized_move(base2, base2 + len2, buffer.get(), d);
 
             auto cursor1 = base1 + len1;
@@ -677,7 +678,7 @@ namespace detail
                         break;
                     }
 
-                    count2 = len2 - gallopLeft(proj(*std::prev(cursor1)), buffer.get(), len2, len2 - 1, compare, projection);
+                    count2 = len2 - gallopLeft(proj(*cxx14::prev(cursor1)), buffer.get(), len2, len2 - 1, compare, projection);
                     if (count2 != 0) {
                         dest -= count2;
                         cursor2 -= count2;
@@ -707,7 +708,7 @@ namespace detail
                 minGallop += 2;
             } // end of "outer" loop
 
-            minGallop_ = std::min<difference_type>(minGallop, 1);
+            minGallop_ = cxx14::min<difference_type>(minGallop, 1);
 
             if (len2 == 1) {
                 CPPSORT_ASSERT(len1 > 0);
@@ -772,8 +773,8 @@ namespace detail
         -> void
     {
         TimSort<RandomAccessIterator, Compare, Projection>::sort(
-            std::move(first), std::move(last),
-            std::move(compare), std::move(projection));
+            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
@@ -782,8 +783,8 @@ namespace detail
         -> void
     {
         AdaptiveShiversSort<RandomAccessIterator, Compare, Projection>::sort(
-            std::move(first), std::move(last),
-            std::move(compare), std::move(projection));
+            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

@@ -7,10 +7,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/comparators/natural_less.h>
 #include <cpp-sort/sorters/heap_sorter.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "string natural sort with natural_less", "[comparison]" )
 {
-    std::array<std::string, 7> array = {
+    cxx14::array<std::string, 7> array = {
         "Yay",
         "Yay 32 lol",
         "Yuy 32 lol",
@@ -21,7 +22,7 @@ TEST_CASE( "string natural sort with natural_less", "[comparison]" )
     };
     cppsort::heap_sort(array, cppsort::natural_less);
 
-    std::array<std::string, 7> expected = {
+    cxx14::array<std::string, 7> expected = {
         "Yay",
         "Yay 32 lol",
         "Yay 45",

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ACTION_INSERT_HPP
 #define RANGES_V3_ACTION_INSERT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <initializer_list>
 #include <utility>
 
@@ -112,7 +114,7 @@ namespace ranges
 
             template(typename Cont, typename P, typename I, typename S)(
                 requires sentinel_for<S, I> AND (!range<S>)) //
-            auto insert_impl(Cont && cont, P p, I i, S j, std::false_type)
+            auto insert_impl(Cont && cont, P p, I i, S j, ranges::cxx14_port::false_type)
                 -> decltype(unwrap_reference(cont).insert(
                     p, cpp17_iterator_t<I, S>{i}, cpp17_iterator_t<I, S>{j}))
             {
@@ -123,7 +125,7 @@ namespace ranges
             template(typename Cont, typename P, typename I, typename S)(
                 requires sized_sentinel_for<S, I> AND random_access_reservable<Cont> AND
                     (!range<S>)) //
-            auto insert_impl(Cont && cont_, P p, I i, S j, std::true_type)
+            auto insert_impl(Cont && cont_, P p, I i, S j, ranges::cxx14_port::true_type)
                 -> decltype(unwrap_reference(cont_).insert(
                     ranges::begin(unwrap_reference(cont_)), cpp17_iterator_t<I, S>{i},
                     cpp17_iterator_t<I, S>{j}))
@@ -137,7 +139,7 @@ namespace ranges
 
             template(typename Cont, typename I, typename Rng)(
                 requires range<Rng>)
-            auto insert_impl(Cont && cont, I p, Rng && rng, std::false_type)
+            auto insert_impl(Cont && cont, I p, Rng && rng, ranges::cxx14_port::false_type)
                 -> decltype(unwrap_reference(cont).insert(
                     p, range_cpp17_iterator_t<Rng>{ranges::begin(rng)},
                     range_cpp17_iterator_t<Rng>{ranges::end(rng)}))
@@ -149,7 +151,7 @@ namespace ranges
 
             template(typename Cont, typename I, typename Rng)(
                 requires random_access_reservable<Cont> AND sized_range<Rng>)
-            auto insert_impl(Cont && cont_, I p, Rng && rng, std::true_type)
+            auto insert_impl(Cont && cont_, I p, Rng && rng, ranges::cxx14_port::true_type)
                 -> decltype(unwrap_reference(cont_).insert(
                     begin(unwrap_reference(cont_)),
                     range_cpp17_iterator_t<Rng>{ranges::begin(rng)},

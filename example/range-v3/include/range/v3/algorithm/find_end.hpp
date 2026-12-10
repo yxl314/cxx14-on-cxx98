@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ALGORITHM_FIND_END_HPP
 #define RANGES_V3_ALGORITHM_FIND_END_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -40,14 +42,14 @@ namespace ranges
     {
         template(typename I, typename S)(
             requires input_iterator<I> AND sentinel_for<S, I>)
-        constexpr I next_to_if(I i, S s, std::true_type)
+        constexpr I next_to_if(I i, S s, ranges::cxx14_port::true_type)
         {
             return ranges::next(i, s);
         }
 
         template(typename I, typename S)(
             requires input_iterator<I> AND sentinel_for<S, I>)
-        constexpr S next_to_if(I, S s, std::false_type)
+        constexpr S next_to_if(I, S s, ranges::cxx14_port::false_type)
         {
             return s;
         }

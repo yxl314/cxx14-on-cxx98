@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_TAKE_HPP
 #define RANGES_V3_VIEW_TAKE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <range/v3/range_fwd.hpp>
@@ -98,54 +100,54 @@ namespace ranges
 
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
         template<typename Take>
-        static auto begin_random_access_(Take & take, std::true_type)
+        static auto begin_random_access_(Take & take, ranges::cxx14_port::true_type)
         {
             return ranges::begin(take.base_);
         }
         template<typename Take>
-        static auto begin_random_access_(Take & take, std::false_type)
+        static auto begin_random_access_(Take & take, ranges::cxx14_port::false_type)
         {
             auto s = static_cast<range_difference_t<Rng>>(take.size());
             return make_counted_iterator(ranges::begin(take.base_), s);
         }
         template<typename Take>
-        static auto begin_sized_(Take & take, std::true_type)
+        static auto begin_sized_(Take & take, ranges::cxx14_port::true_type)
         {
             return begin_random_access_(
                 take, meta::bool_<random_access_range<decltype((take.base_))>>{});
         }
         template<typename Take>
-        static auto begin_sized_(Take & take, std::false_type)
+        static auto begin_sized_(Take & take, ranges::cxx14_port::false_type)
         {
             return make_counted_iterator(ranges::begin(take.base_), take.count_);
         }
 
         template<typename Take>
-        static auto end_random_access_(Take & take, std::true_type)
+        static auto end_random_access_(Take & take, ranges::cxx14_port::true_type)
         {
             return ranges::begin(take.base_) +
                    static_cast<range_difference_t<Rng>>(take.size());
         }
-        static auto end_random_access_(detail::ignore_t, std::false_type)
+        static auto end_random_access_(detail::ignore_t, ranges::cxx14_port::false_type)
         {
             return default_sentinel;
         }
         template<typename Take>
-        static auto end_sized_(Take & take, std::true_type, std::false_type) // sized
+        static auto end_sized_(Take & take, ranges::cxx14_port::true_type, ranges::cxx14_port::false_type) // sized
         {
             return end_random_access_(
                 take, meta::bool_<random_access_range<decltype((take.base_))>>{});
         }
-        static auto end_sized_(detail::ignore_t, std::false_type,
-                               std::true_type) // infinite
+        static auto end_sized_(detail::ignore_t, ranges::cxx14_port::false_type,
+                               ranges::cxx14_port::true_type) // infinite
         {
             return default_sentinel;
         }
-        static auto end_sized_(take_view & take, std::false_type, std::false_type)
+        static auto end_sized_(take_view & take, ranges::cxx14_port::false_type, ranges::cxx14_port::false_type)
         {
             return sentinel<false>{ranges::end(take.base_)};
         }
-        static auto end_sized_(take_view const & take, std::false_type, std::false_type)
+        static auto end_sized_(take_view const & take, ranges::cxx14_port::false_type, ranges::cxx14_port::false_type)
         {
             return sentinel<true>{ranges::end(take.base_)};
         }

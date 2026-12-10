@@ -8,6 +8,7 @@
 #define unlikely MAKE_SURE_UNLIKELY_MACRO_CAN_PEACEFULLY_COEXIST
 
 #include <cstdio>
+#include <cxx14/cxx14.hpp>   // 消费方侧也统一用 cxx14 并发/原子/chrono 设施
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -50,7 +51,7 @@ namespace {
 			auto ptr = std::malloc(size + sizeof(tag));
 			if (ptr) {
 				reinterpret_cast<tag*>(ptr)->size = size;
-				usage.fetch_add(size, std::memory_order_relaxed);
+				usage.fetch_add(size);
 				return reinterpret_cast<char*>(ptr) + sizeof(tag);
 			}
 			return nullptr;
@@ -61,18 +62,18 @@ namespace {
 			if (ptr) {
 				ptr = reinterpret_cast<char*>(ptr) - sizeof(tag);
 				auto size = reinterpret_cast<tag*>(ptr)->size;
-				usage.fetch_add(-size, std::memory_order_relaxed);
+				usage.fetch_add(-size);
 			}
 			std::free(ptr);
 		}
 		
-		static inline std::size_t current_usage() { return usage.load(std::memory_order_relaxed); }
+		static inline std::size_t current_usage() { return usage.load(); }
 		
 	private:
-		static std::atomic<std::size_t> usage;
+		static ::cxx14::atomic<std::size_t> usage;
 	};
 	
-	std::atomic<std::size_t> tracking_allocator::usage(0);
+	::cxx14::atomic<std::size_t> tracking_allocator::usage(0);
 }
 
 struct corealgos_allocator
@@ -108,10 +109,10 @@ struct TestTraits : public MallocTrackingTraits
 	static const bool RECYCLE_ALLOCATED_BLOCKS = RecycleBlocks;
 	
 	static inline void reset() { _malloc_count() = 0; _free_count() = 0; }
-	static inline std::atomic<int>& _malloc_count() { static std::atomic<int> c; return c; }
-	static inline int malloc_count() { return _malloc_count().load(std::memory_order_seq_cst); }
-	static inline std::atomic<int>& _free_count() { static std::atomic<int> c; return c; }
-	static inline int free_count() { return _free_count().load(std::memory_order_seq_cst); }
+	static inline ::cxx14::atomic<int>& _malloc_count() { static ::cxx14::atomic<int> c; return c; }
+	static inline int malloc_count() { return _malloc_count().load(); }
+	static inline ::cxx14::atomic<int>& _free_count() { static ::cxx14::atomic<int> c; return c; }
+	static inline int free_count() { return _free_count().load(); }
 	
 	static inline void* malloc(ConcurrentQueueDefaultTraits::size_t bytes) { ++_malloc_count(); return tracking_allocator::malloc(bytes); }
 	static inline void free(void* obj) { ++_free_count(); return tracking_allocator::free(obj); }
@@ -212,14 +213,14 @@ struct Moveable {
 };
 
 struct ThrowingMovable {
-	static std::atomic<int>& ctorCount() { static std::atomic<int> c; return c; }
-	static std::atomic<int>& destroyCount() { static std::atomic<int> c; return c; }
+	static ::cxx14::atomic<int>& ctorCount() { static ::cxx14::atomic<int> c; return c; }
+	static ::cxx14::atomic<int>& destroyCount() { static ::cxx14::atomic<int> c; return c; }
 	static void reset() { ctorCount() = 0; destroyCount() = 0; }
 	
 	explicit ThrowingMovable(int id, bool throwOnCctor = false, bool throwOnAssignment = false, bool throwOnSecondCctor = false)
 		: id(id), moved(false), copied(false), throwOnCctor(throwOnCctor), throwOnAssignment(throwOnAssignment), throwOnSecondCctor(throwOnSecondCctor)
 	{
-		ctorCount().fetch_add(1, std::memory_order_relaxed);
+		ctorCount().fetch_add(1);
 	}
 	
 	ThrowingMovable(ThrowingMovable const& o)
@@ -228,7 +229,7 @@ struct ThrowingMovable {
 		if (throwOnCctor) {
 			throw this;
 		}
-		ctorCount().fetch_add(1, std::memory_order_relaxed);
+		ctorCount().fetch_add(1);
 		throwOnCctor = o.throwOnSecondCctor;
 	}
 	
@@ -238,13 +239,13 @@ struct ThrowingMovable {
 		if (throwOnCctor) {
 			throw this;
 		}
-		ctorCount().fetch_add(1, std::memory_order_relaxed);
+		ctorCount().fetch_add(1);
 		throwOnCctor = o.throwOnSecondCctor;
 	}
 	
 	~ThrowingMovable()
 	{
-		destroyCount().fetch_add(1, std::memory_order_relaxed);
+		destroyCount().fetch_add(1);
 	}
 	
 	void operator=(ThrowingMovable const& o)
@@ -1275,26 +1276,26 @@ public:
 		Traits::reset();
 		{
 			ConcurrentQueue<int, Traits> q;
-			std::atomic<bool> success[5];
-			std::atomic<int> done(0);
+			::cxx14::atomic<bool> success[5];
+			::cxx14::atomic<int> done(0);
 			
 			for (int i = 0; i != 5; ++i) {
-				success[i].store(false, std::memory_order_relaxed);
+				success[i].store(false);
 			}
 			
 			for (int i = 0; i != 5; ++i) {
 				SimpleThread t([&](int j) {
-					success[j].store(q.enqueue(j), std::memory_order_relaxed);
-					done.fetch_add(1, std::memory_order_release);
+					success[j].store(q.enqueue(j));
+					done.fetch_add(1);
 				}, i);
 				t.join();
 			}
-			while (done.load(std::memory_order_acquire) != 5) {
+			while (done.load() != 5) {
 				continue;
 			}
 			
 			for (int i = 0; i != 5; ++i) {
-				ASSERT_OR_FAIL(success[i].load(std::memory_order_relaxed));
+				ASSERT_OR_FAIL(success[i].load());
 			}
 			
 			// Cannot rely on order that producers are added (there's a race condition), only that they are all there somewhere.
@@ -1624,7 +1625,7 @@ public:
 		
 		ConcurrentQueue<int, SmallBlocks> q(24);		// 6 blocks
 		SimpleThread threads[4];
-		std::atomic<bool> success(true);
+		::cxx14::atomic<bool> success(true);
 		
 		for (int i = 0; i != 4; ++i) {
 			threads[i] = SimpleThread([&](int i) {
@@ -1640,7 +1641,7 @@ public:
 					for (int j = 0; j != 12; ++j) {
 						if (q.try_dequeue(item)) {
 							if ((item & 0x0FFFFFFF) <= prevItems[item >> 28]) {
-								success.store(false, std::memory_order_relaxed);
+								success.store(false);
 							}
 							prevItems[item >> 28] = item & 0x0FFFFFFF;
 						}
@@ -1659,7 +1660,7 @@ public:
 			prevItems[item >> 28] = item & 0x0FFFFFFF;
 		}
 		
-		ASSERT_OR_FAIL(success.load(std::memory_order_relaxed));
+		ASSERT_OR_FAIL(success.load());
 		
 		return true;
 	}
@@ -1956,14 +1957,14 @@ public:
 				}, i);
 			}
 
-			std::atomic<int> dequeueCount(0);
+			::cxx14::atomic<int> dequeueCount(0);
 			for (int i = 10; i != 20; ++i) {
 				threads[i] = SimpleThread([&]() {
 					int item;
 					ConsumerToken t(q);
-					while (dequeueCount.load(std::memory_order_relaxed) != 1000) {
+					while (dequeueCount.load() != 1000) {
 						if (q.try_dequeue(t, item)) {
-							dequeueCount.fetch_add(1, std::memory_order_relaxed);
+							dequeueCount.fetch_add(1);
 						}
 					}
 				});
@@ -1987,13 +1988,13 @@ public:
 				}, i);
 			}
 
-			std::atomic<int> dequeueCount(0);
+			::cxx14::atomic<int> dequeueCount(0);
 			for (int i = 10; i != 20; ++i) {
 				threads[i] = SimpleThread([&]() {
 					int item;
-					while (dequeueCount.load(std::memory_order_relaxed) != 1000) {
+					while (dequeueCount.load() != 1000) {
 						if (q.try_dequeue(item)) {
-							dequeueCount.fetch_add(1, std::memory_order_relaxed);
+							dequeueCount.fetch_add(1);
 						}
 					}
 				});
@@ -2256,7 +2257,7 @@ public:
 				}, i);
 			}
 			
-			std::atomic<size_t> dequeueCount(0);
+			::cxx14::atomic<size_t> dequeueCount(0);
 			for (int i = 10; i != 20; ++i) {
 				success[i] = true;
 				threads[i] = SimpleThread([&](int i) {
@@ -2267,7 +2268,7 @@ public:
 					int items[15];
 					ConsumerToken t(q);
 					
-					while (dequeueCount.load(std::memory_order_relaxed) != 1000) {
+					while (dequeueCount.load() != 1000) {
 						size_t count;
 						if ((i & 1) == 1) {
 							count = q.try_dequeue_bulk(items, 15);
@@ -2285,7 +2286,7 @@ public:
 							}
 							prevItems[items[k] / 128] = items[k] & 127;
 						}
-						dequeueCount.fetch_add(count, std::memory_order_relaxed);
+						dequeueCount.fetch_add(count);
 					}
 				}, i);
 			}
@@ -4268,7 +4269,7 @@ public:
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, 0));
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, 1));
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, 100));
-			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, std::chrono::milliseconds(1)));
+			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, ::cxx14::chrono::milliseconds(1)));
 			q.enqueue(123);
 			ASSERT_OR_FAIL(q.wait_dequeue_timed(item, 0));
 			ASSERT_OR_FAIL(item == 123);
@@ -4342,7 +4343,7 @@ public:
 								}
 							}
 							for (; k != 4096; ++k) {
-								if (!q.wait_dequeue_timed(item, std::chrono::hours(1))) {
+								if (!q.wait_dequeue_timed(item, ::cxx14::chrono::hours(1))) {
 									success[j] = false;
 								}
 								int thread = item >> 16;
@@ -4378,7 +4379,7 @@ public:
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(ctok, item, 0));
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(ctok, item, 1));
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(ctok, item, 100));
-			ASSERT_OR_FAIL(!q.wait_dequeue_timed(ctok, item, std::chrono::milliseconds(1)));
+			ASSERT_OR_FAIL(!q.wait_dequeue_timed(ctok, item, ::cxx14::chrono::milliseconds(1)));
 			q.enqueue(ptok, 123);
 			ASSERT_OR_FAIL(q.wait_dequeue_timed(ctok, item, 0));
 			ASSERT_OR_FAIL(item == 123);
@@ -4455,7 +4456,7 @@ public:
 								}
 							}
 							for (; k != 4096; ++k) {
-								if (!q.wait_dequeue_timed(tok, item, std::chrono::hours(1))) {
+								if (!q.wait_dequeue_timed(tok, item, ::cxx14::chrono::hours(1))) {
 									success[j] = false;
 								}
 								int thread = item >> 16;
@@ -4680,38 +4681,38 @@ public:
 		TestListItem()
 			: value(0)
 		{
-			ctorCount().fetch_add(1, std::memory_order_relaxed);
+			ctorCount().fetch_add(1);
 		}
 		
 		explicit TestListItem(int value)
 			: value(value)
 		{
-			ctorCount().fetch_add(1, std::memory_order_relaxed);
+			ctorCount().fetch_add(1);
 		}
 		
 		~TestListItem()
 		{
-			dtorCount().fetch_add(1, std::memory_order_relaxed);
+			dtorCount().fetch_add(1);
 		}
 		
-		inline TestListItem* prev(std::memory_order order = std::memory_order_relaxed) const
+		inline TestListItem* prev() const
 		{
-			return static_cast<TestListItem*>(concurrentListPrev.load(order));
+			return static_cast<TestListItem*>(concurrentListPrev.load());
 		}
 		
 		
 		inline static void reset()
 		{
-			ctorCount().store(0, std::memory_order_relaxed);
-			dtorCount().store(0, std::memory_order_relaxed);
+			ctorCount().store(0);
+			dtorCount().store(0);
 		}
 		
-		inline static size_t constructed() { return ctorCount().load(std::memory_order_relaxed); }
-		inline static size_t destructed() { return dtorCount().load(std::memory_order_relaxed); }
+		inline static size_t constructed() { return ctorCount().load(); }
+		inline static size_t destructed() { return dtorCount().load(); }
 		
 	private:
-		inline static std::atomic<size_t>& ctorCount() { static std::atomic<size_t> count(0); return count; }
-		inline static std::atomic<size_t>& dtorCount() { static std::atomic<size_t> count(0); return count; }
+		inline static ::cxx14::atomic<size_t>& ctorCount() { static ::cxx14::atomic<size_t> count(0); return count; }
+		inline static ::cxx14::atomic<size_t>& dtorCount() { static ::cxx14::atomic<size_t> count(0); return count; }
 	};
 	
 	bool core_add_only_list()
@@ -4818,7 +4819,7 @@ public:
 					corealgos::ThreadLocal<TestListItem> local(initialSize);
 					std::vector<SimpleThread> threads(5 * initialSize);
 					std::vector<bool> failed(threads.size());
-					std::atomic<std::size_t> done(0);
+					::cxx14::atomic<std::size_t> done(0);
 					for (size_t tid = 0; tid != threads.size(); ++tid) {
 						threads[tid] = SimpleThread([&](size_t tid) {
 							failed[tid] = false;
@@ -4830,8 +4831,8 @@ public:
 									failed[tid] = true;
 								}
 							}
-							done.fetch_add(1, std::memory_order_seq_cst);
-							while (done.load(std::memory_order_relaxed) != threads.size()) {
+							done.fetch_add(1);
+							while (done.load() != threads.size()) {
 								moodycamel::sleep(1);
 							}
 						}, tid);
@@ -4935,12 +4936,12 @@ public:
 				
 				const int MAX_ENTRIES = 4096;
 				std::vector<int> values(MAX_ENTRIES);
-				std::array<std::atomic<int>, MAX_ENTRIES> useCounts;
-				std::array<std::atomic<bool>, MAX_ENTRIES> removed;
+				::cxx14::array<::cxx14::atomic<int>, MAX_ENTRIES> useCounts;
+				::cxx14::array<::cxx14::atomic<bool>, MAX_ENTRIES> removed;
 				
 				for (std::size_t i = 0; i != useCounts.size(); ++i) {
-					useCounts[i].store(0, std::memory_order_relaxed);
-					removed[i].store(false, std::memory_order_relaxed);
+					useCounts[i].store(0);
+					removed[i].store(false);
 				}
 				
 				for (size_t tid = 0; tid != threads.size(); ++tid) {
@@ -4952,7 +4953,7 @@ public:
 							for (int i = 0; i != MAX_ENTRIES; ++i) {
 								values[i] = i;
 								hash.insert(i, &values[i]);
-								useCounts[i].store((int)threads.size() / 2, std::memory_order_release);
+								useCounts[i].store((int)threads.size() / 2);
 							}
 						}
 						else {
@@ -4960,28 +4961,28 @@ public:
 							for (int i = MAX_ENTRIES * 2; i != 0; --i) {	// Purposefully off-by-lots
 								int useCount = -1;
 								if (i < MAX_ENTRIES) {
-									useCount = useCounts[i].fetch_add(-1, std::memory_order_acquire);
+									useCount = useCounts[i].fetch_add(-1);
 								}
 								
 								int* val;
 								if (useCount > 0) {
 									val = hash.find(i);
-									bool isRemoved = removed[i].load(std::memory_order_relaxed);
+									bool isRemoved = removed[i].load();
 									assert(val == nullptr || *val == *val);		// Find segfaults
 									
 									// We read the use count again; if it's still > 0, the item must have been in
 									// the hash during the entire call to find(), so we can check its value
-									auto currentUseCount = useCounts[i].fetch_add(0, std::memory_order_release);
+									auto currentUseCount = useCounts[i].fetch_add(0);
 									if ((currentUseCount > 0 || (currentUseCount == 0 && useCount == 1)) && (val == nullptr || *val != i || isRemoved)) {
 										failed[tid] = true;
 									}
 								}
 								if (useCount == 1) {
 									val = hash.remove(i);
-									if (val == nullptr || *val != i || removed[i].load(std::memory_order_relaxed)) {
+									if (val == nullptr || *val != i || removed[i].load()) {
 										failed[tid] = true;
 									}
-									removed[i].store(true, std::memory_order_release);
+									removed[i].store(true);
 								}
 							}
 						}
@@ -4994,10 +4995,10 @@ public:
 				for (int i = 0; i != MAX_ENTRIES; ++i) {
 					auto val = hash.find(i);
 					if (val != nullptr) {
-						ASSERT_OR_FAIL(&values[i] == val && *val == i && !removed[i].load(std::memory_order_relaxed));
+						ASSERT_OR_FAIL(&values[i] == val && *val == i && !removed[i].load());
 					}
 					else {
-						ASSERT_OR_FAIL(removed[i].load(std::memory_order_relaxed));
+						ASSERT_OR_FAIL(removed[i].load());
 					}
 					auto removedVal = hash.remove(i);
 					ASSERT_OR_FAIL(removedVal == val);

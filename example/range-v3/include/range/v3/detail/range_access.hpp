@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_DETAIL_RANGE_ACCESS_HPP
 #define RANGES_V3_DETAIL_RANGE_ACCESS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 #include <utility>
 
@@ -37,7 +39,7 @@ namespace ranges
         /// \cond
     private:
         template<typename T>
-        static std::false_type single_pass_2_(long);
+        static ranges::cxx14_port::false_type single_pass_2_(long);
         template<typename T>
         static typename T::single_pass single_pass_2_(int);
 
@@ -48,7 +50,7 @@ namespace ranges
         };
 
         template<typename T>
-        static std::false_type contiguous_2_(long);
+        static ranges::cxx14_port::false_type contiguous_2_(long);
         template<typename T>
         static typename T::contiguous contiguous_2_(int);
 
@@ -163,7 +165,7 @@ namespace ranges
         static typename T::difference_type cursor_difference_2_(int);
 
         template<typename T>
-        using cursor_reference_t = decltype(std::declval<T const &>().read());
+        using cursor_reference_t = decltype(cxx14::declval<T const &>().read());
 
         template<typename T>
         static meta::id<uncvref_t<cursor_reference_t<T>>> cursor_value_2_(long);
@@ -379,7 +381,7 @@ namespace ranges
             CPP_requires_ref(detail::random_access_cursor_, T);
 
         template(class T)(
-            requires std::is_lvalue_reference<T>::value)
+            requires ranges::cxx14_port::is_lvalue_reference<T>::value)
         void is_lvalue_reference(T&&);
 
         /// \concept contiguous_cursor_

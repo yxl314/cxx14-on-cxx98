@@ -5,13 +5,11 @@
 
 #pragma once
 
-#include <atomic>
 #include <cassert> // assert
 #include <cerrno> // For EINTR
 #include <cstddef> // For std::size_t
 #include <cstdint> // For std::uint64_t
 #include <ctime> // For clock_gettime
-#include <type_traits> // For std::make_signed<T>
 
 #if defined(_WIN32)
 // Avoid including windows.h in a header; we only need a handful of
@@ -280,10 +278,10 @@ public:
 class LightweightSemaphore
 {
 public:
-	typedef std::make_signed<std::size_t>::type ssize_t;
+	typedef ::cxx14::make_signed<std::size_t>::type ssize_t;
 
 private:
-	std::atomic<ssize_t> m_count;
+	::cxx14::atomic<ssize_t> m_count;
 	details::Semaphore m_sema;
 	int m_maxSpins;
 
@@ -293,12 +291,12 @@ private:
 		int spin = m_maxSpins;
 		while (--spin >= 0)
 		{
-			oldCount = m_count.load(std::memory_order_relaxed);
-			if ((oldCount > 0) && m_count.compare_exchange_strong(oldCount, oldCount - 1, std::memory_order_acquire, std::memory_order_relaxed))
+			oldCount = m_count.load();
+			if ((oldCount > 0) && m_count.compare_exchange_strong(oldCount, oldCount - 1))
 				return true;
-			std::atomic_signal_fence(std::memory_order_acquire);	 // Prevent the compiler from collapsing the loop.
+			::moodycamel::details::portstd::fence();	 // Prevent the compiler from collapsing the loop.
 		}
-		oldCount = m_count.fetch_sub(1, std::memory_order_acquire);
+		oldCount = m_count.fetch_sub(1);
 		if (oldCount > 0)
 			return true;
 		if (timeout_usecs < 0)
@@ -315,10 +313,10 @@ private:
 		// need to release the semaphore too.
 		while (true)
 		{
-			oldCount = m_count.load(std::memory_order_acquire);
+			oldCount = m_count.load();
 			if (oldCount >= 0 && m_sema.try_wait())
 				return true;
-			if (oldCount < 0 && m_count.compare_exchange_strong(oldCount, oldCount + 1, std::memory_order_relaxed, std::memory_order_relaxed))
+			if (oldCount < 0 && m_count.compare_exchange_strong(oldCount, oldCount + 1))
 				return false;
 		}
 	}
@@ -330,26 +328,26 @@ private:
 		int spin = m_maxSpins;
 		while (--spin >= 0)
 		{
-			oldCount = m_count.load(std::memory_order_relaxed);
+			oldCount = m_count.load();
 			if (oldCount > 0)
 			{
 				ssize_t newCount = oldCount > max ? oldCount - max : 0;
-				if (m_count.compare_exchange_strong(oldCount, newCount, std::memory_order_acquire, std::memory_order_relaxed))
+				if (m_count.compare_exchange_strong(oldCount, newCount))
 					return oldCount - newCount;
 			}
-			std::atomic_signal_fence(std::memory_order_acquire);
+			::moodycamel::details::portstd::fence();
 		}
-		oldCount = m_count.fetch_sub(1, std::memory_order_acquire);
+		oldCount = m_count.fetch_sub(1);
 		if (oldCount <= 0)
 		{
 			if ((timeout_usecs == 0) || (timeout_usecs < 0 && !m_sema.wait()) || (timeout_usecs > 0 && !m_sema.timed_wait(static_cast<std::uint64_t>(timeout_usecs))))
 			{
 				while (true)
 				{
-					oldCount = m_count.load(std::memory_order_acquire);
+					oldCount = m_count.load();
 					if (oldCount >= 0 && m_sema.try_wait())
 						break;
-					if (oldCount < 0 && m_count.compare_exchange_strong(oldCount, oldCount + 1, std::memory_order_relaxed, std::memory_order_relaxed))
+					if (oldCount < 0 && m_count.compare_exchange_strong(oldCount, oldCount + 1))
 						return 0;
 				}
 			}
@@ -368,10 +366,10 @@ public:
 
 	bool tryWait()
 	{
-		ssize_t oldCount = m_count.load(std::memory_order_relaxed);
+		ssize_t oldCount = m_count.load();
 		while (oldCount > 0)
 		{
-			if (m_count.compare_exchange_weak(oldCount, oldCount - 1, std::memory_order_acquire, std::memory_order_relaxed))
+			if (m_count.compare_exchange_weak(oldCount, oldCount - 1))
 				return true;
 		}
 		return false;
@@ -391,11 +389,11 @@ public:
 	ssize_t tryWaitMany(ssize_t max)
 	{
 		assert(max >= 0);
-		ssize_t oldCount = m_count.load(std::memory_order_relaxed);
+		ssize_t oldCount = m_count.load();
 		while (oldCount > 0)
 		{
 			ssize_t newCount = oldCount > max ? oldCount - max : 0;
-			if (m_count.compare_exchange_weak(oldCount, newCount, std::memory_order_acquire, std::memory_order_relaxed))
+			if (m_count.compare_exchange_weak(oldCount, newCount))
 				return oldCount - newCount;
 		}
 		return 0;
@@ -421,7 +419,7 @@ public:
 	void signal(ssize_t count = 1)
 	{
 		assert(count >= 0);
-		ssize_t oldCount = m_count.fetch_add(count, std::memory_order_release);
+		ssize_t oldCount = m_count.fetch_add(count);
 		ssize_t toRelease = -oldCount < count ? -oldCount : count;
 		if (toRelease > 0)
 		{
@@ -431,7 +429,7 @@ public:
 	
 	std::size_t availableApprox() const
 	{
-		ssize_t count = m_count.load(std::memory_order_relaxed);
+		ssize_t count = m_count.load();
 		return count > 0 ? static_cast<std::size_t>(count) : 0;
 	}
 };

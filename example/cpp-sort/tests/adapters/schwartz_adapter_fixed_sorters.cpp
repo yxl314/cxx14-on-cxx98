@@ -12,6 +12,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/random.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 using wrapper = generic_wrapper<double>;
 
@@ -46,7 +47,7 @@ TEST_CASE( "Schwartzian transform adapter with fixed-size sorters",
 
     SECTION( "size 0" )
     {
-        std::array<wrapper, 0> collection;
+        cxx14::array<wrapper, 0> collection;
 
         low_comparisons_sort(collection, &wrapper::value);
         low_moves_sort(collection, &wrapper::value);
@@ -57,7 +58,7 @@ TEST_CASE( "Schwartzian transform adapter with fixed-size sorters",
 
     SECTION( "size 1" )
     {
-        std::array<wrapper, 1> collection;
+        cxx14::array<wrapper, 1> collection;
 
         low_comparisons_sort(collection, &wrapper::value);
         low_moves_sort(collection, &wrapper::value);
@@ -68,189 +69,189 @@ TEST_CASE( "Schwartzian transform adapter with fixed-size sorters",
 
     SECTION( "size 2" )
     {
-        std::array<wrapper, 2> collection;
+        cxx14::array<wrapper, 2> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_comparisons_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         odd_even_merge_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 3" )
     {
-        std::array<wrapper, 3> collection;
+        cxx14::array<wrapper, 3> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_comparisons_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 4" )
     {
-        std::array<wrapper, 4> collection;
+        cxx14::array<wrapper, 4> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_comparisons_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         odd_even_merge_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 5" )
     {
-        std::array<wrapper, 5> collection;
+        cxx14::array<wrapper, 5> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_comparisons_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 6" )
     {
-        std::array<wrapper, 6> collection;
+        cxx14::array<wrapper, 6> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_comparisons_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 31" )
     {
-        std::array<wrapper, 31> collection;
+        cxx14::array<wrapper, 31> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "size 32" )
     {
-        std::array<wrapper, 32> collection;
+        cxx14::array<wrapper, 32> collection;
         helpers::iota(collection.begin(), collection.end(), -10.0, &wrapper::value);
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         low_moves_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         merge_exchange_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         odd_even_merge_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
 
         std::shuffle(collection.begin(), collection.end(), hasard::engine());
         sorting_network_sort(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }
 

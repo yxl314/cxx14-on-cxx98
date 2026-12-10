@@ -1,3 +1,4 @@
+#include <cxx14/cxx14.hpp>
 /*
  * Copyright (c) 2015-2021 Morwenn
  * SPDX-License-Identifier: MIT
@@ -15,7 +16,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -26,7 +27,7 @@ namespace detail
             -> void
         {
             low_comparisons_sorter<6u>{}(first+1u, first+7u, compare, projection);
-            front_insert<7u>(std::move(first), std::move(compare), std::move(projection));
+            front_insert<7u>(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     };
 }}

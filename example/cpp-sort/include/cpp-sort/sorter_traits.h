@@ -16,6 +16,7 @@
 #include <cpp-sort/utility/functional.h>
 #include "detail/raw_checkers.h"
 #include "detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,40 +27,40 @@ namespace cppsort
     {
         template<typename Projection, typename Iterable, typename Compare>
         using is_projection_t = invoke_result_t<Compare,
-            invoke_result_t<Projection, decltype(*std::begin(std::declval<Iterable&>()))>,
-            invoke_result_t<Projection, decltype(*std::end(std::declval<Iterable&>()))>
+            invoke_result_t<Projection, decltype(*std::begin(cxx14::declval<Iterable&>()))>,
+            invoke_result_t<Projection, decltype(*std::end(cxx14::declval<Iterable&>()))>
         >;
 
         template<typename Projection, typename Iterator, typename Compare>
         using is_projection_iterator_t = invoke_result_t<Compare,
-            invoke_result_t<Projection, decltype(*std::declval<Iterator&>())>,
-            invoke_result_t<Projection, decltype(*std::declval<Iterator&>())>
+            invoke_result_t<Projection, decltype(*cxx14::declval<Iterator&>())>,
+            invoke_result_t<Projection, decltype(*cxx14::declval<Iterator&>())>
         >;
     }
 
     template<
         typename Projection,
         typename Iterable,
-        typename Compare = std::less<>
+        typename Compare = cxx14::less<>
     >
     struct is_projection:
         detail::is_detected<detail::is_projection_t, Projection, Iterable, Compare>
     {};
 
-    template<typename Projection, typename Iterable, typename Compare=std::less<>>
+    template<typename Projection, typename Iterable, typename Compare=cxx14::less<>>
     constexpr bool is_projection_v
         = is_projection<Projection, Iterable, Compare>::value;
 
     template<
         typename Projection,
         typename Iterator,
-        typename Compare = std::less<>
+        typename Compare = cxx14::less<>
     >
     struct is_projection_iterator:
         detail::is_detected<detail::is_projection_iterator_t, Projection, Iterator, Compare>
     {};
 
-    template<typename Projection, typename Iterator, typename Compare=std::less<>>
+    template<typename Projection, typename Iterator, typename Compare=cxx14::less<>>
     constexpr bool is_projection_iterator_v
         = is_projection_iterator<Projection, Iterator, Compare>::value;
 
@@ -267,7 +268,7 @@ namespace cppsort
 
     ////////////////////////////////////////////////////////////
     // Half-baked utility for split_adapter and verge_adapter,
-    // aliases std::bidirectional_iterator_tag when possible,
+    // aliases cxx14::bidirectional_iterator_tag when possible,
     // and a stricter iterator tag otherwise
 
     namespace detail
@@ -275,7 +276,7 @@ namespace cppsort
         template<typename Sorter, typename=void>
         struct bidir_at_best_tag
         {
-            using type = std::bidirectional_iterator_tag;
+            using type = cxx14::bidirectional_iterator_tag;
         };
 
         template<typename Sorter>
@@ -286,11 +287,11 @@ namespace cppsort
         {
             using type = conditional_t<
                 std::is_base_of<
-                    std::bidirectional_iterator_tag,
+                    cxx14::bidirectional_iterator_tag,
                     typename sorter_traits<Sorter>::iterator_category
                 >::value,
                 typename sorter_traits<Sorter>::iterator_category,
-                std::bidirectional_iterator_tag
+                cxx14::bidirectional_iterator_tag
             >;
         };
     }

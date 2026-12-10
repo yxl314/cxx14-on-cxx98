@@ -17,6 +17,7 @@
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,7 +29,7 @@ namespace probe
         {
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -42,12 +43,12 @@ namespace probe
                 auto&& comp = utility::as_function(compare);
                 auto&& proj = utility::as_function(projection);
 
-                if (first == last || std::next(first) == last) {
+                if (first == last || cxx14::next(first) == last) {
                     return 0;
                 }
 
                 auto current = first;
-                auto next = std::next(first);
+                auto next = cxx14::next(first);
 
                 difference_type count = 0;
                 while (true) {

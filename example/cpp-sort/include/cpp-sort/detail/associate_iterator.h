@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "attributes.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -55,28 +56,34 @@ namespace detail
         association& operator=(const association&) = delete;
 
         association(Iterator it, const Data& data):
-            it(std::move(it)),
+            it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it)),
             data(data)
         {}
 
         association(Iterator it, Data&& data):
-            it(std::move(it)),
-            data(std::move(data))
+            it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it)),
+            data(static_cast<typename std::remove_reference<decltype((data))>::type&&>(data))
+        {}
+
+        // Port adaptation: cxx14 containers own the tag/rvalue move model.
+        association(const cxx14::tag<association>& other):
+            it(other.get().it),
+            data(static_cast<Data&&>(other.get().data))
         {}
 
         auto operator=(association&& other) noexcept
             -> association&
         {
-            *it = std::move(*other.it);
-            data = std::move(other.data);
+            *it = static_cast<typename std::remove_reference<decltype((*other.it))>::type&&>(*other.it);
+            data = static_cast<typename std::remove_reference<decltype((other.data))>::type&&>(other.data);
             return *this;
         }
 
         auto operator=(associated_value<value_type_t<Iterator>, Data>&& other)
             -> association&
         {
-            *it = std::move(other.value);
-            data = std::move(other.data);
+            *it = static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value);
+            data = static_cast<typename std::remove_reference<decltype((other.data))>::type&&>(other.data);
             return *this;
         }
 
@@ -117,20 +124,32 @@ namespace detail
         associated_value& operator=(const associated_value&) = delete;
 
         associated_value(Value&& value, Data&& data):
-            value(std::move(value)),
-            data(std::move(data))
+            value(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value)),
+            data(static_cast<typename std::remove_reference<decltype((data))>::type&&>(data))
         {}
 
         associated_value(associated_value&& other):
-            value(std::move(other.value)),
-            data(std::move(other.data))
+            value(static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value)),
+            data(static_cast<typename std::remove_reference<decltype((other.data))>::type&&>(other.data))
         {}
+
+        // Port adaptation: cxx14 containers own the tag/rvalue move model.
+        associated_value(const cxx14::tag<associated_value>& other):
+            associated_value(static_cast<associated_value&&>(other.get()))
+        {}
+
+        // Port adaptation: cxx14 containers own the tag/rvalue move model.
+        auto operator=(const cxx14::tag<associated_value>& other)
+            -> associated_value&
+        {
+            return *this = static_cast<associated_value&&>(other.get());
+        }
 
         auto operator=(associated_value&& other)
             -> associated_value&
         {
-            value = std::move(other.value);
-            data = std::move(other.data);
+            value = static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value);
+            data = static_cast<typename std::remove_reference<decltype((other.data))>::type&&>(other.data);
             return *this;
         }
 
@@ -163,7 +182,7 @@ namespace detail
             ////////////////////////////////////////////////////////////
             // Public types
 
-            using iterator_category = std::random_access_iterator_tag;
+            using iterator_category = cxx14::random_access_iterator_tag;
             using iterator_type     = Iterator;
             using value_type        = value_type_t<Iterator>;
             using difference_type   = difference_type_t<Iterator>;
@@ -176,7 +195,7 @@ namespace detail
             associate_iterator() = default;
 
             explicit associate_iterator(Iterator it):
-                _it(std::move(it))
+                _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it))
             {}
 
             ////////////////////////////////////////////////////////////
@@ -335,8 +354,11 @@ namespace detail
             friend auto iter_swap(associate_iterator lhs, associate_iterator rhs)
                 -> void
             {
-                using utility::iter_swap;
-                iter_swap(lhs.base(), rhs.base());
+                // Port adaptation: the inner call must reach association ADL swap;
+                // cxx14::iter_swap would be selected through ADL for cxx14
+                // iterators and has different (tag) semantics for proxy types.
+                using cppsort::detail::swap;
+                swap(*lhs.base(), *rhs.base());
             }
 
             CPPSORT_ATTRIBUTE_NODISCARD
@@ -347,8 +369,8 @@ namespace detail
                 >
             {
                 return {
-                    std::move(*(it->it)),
-                    std::move(it->data)
+                    static_cast<typename std::remove_reference<decltype((*(it->it)))>::type&&>(*(it->it)),
+                    static_cast<typename std::remove_reference<decltype((it->data))>::type&&>(it->data)
                 };
             }
 
@@ -365,7 +387,7 @@ namespace detail
     auto make_associate_iterator(Iterator it)
         -> associate_iterator<Iterator>
     {
-        return associate_iterator<Iterator>(std::move(it));
+        return associate_iterator<Iterator>(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it));
     }
 }}
 

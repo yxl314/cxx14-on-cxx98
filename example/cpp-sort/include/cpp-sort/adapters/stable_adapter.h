@@ -25,6 +25,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/raw_checkers.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -39,12 +40,12 @@ namespace cppsort
             private:
 
                 using projection_t = detail::remove_cvref_t<
-                    decltype(utility::as_function(std::declval<Projection>()))
+                    decltype(utility::as_function(cxx14::declval<Projection>()))
                 >;
                 using compare_t = detail::remove_cvref_t<
-                    decltype(utility::as_function(std::declval<Compare>()))
+                    decltype(utility::as_function(cxx14::declval<Compare>()))
                 >;
-                std::tuple<compare_t, projection_t> data;
+                cxx14::tuple<compare_t, projection_t> data;
 
             public:
 
@@ -56,12 +57,12 @@ namespace cppsort
                 auto operator()(T&& lhs, U&& rhs)
                     -> bool
                 {
-                    if (std::get<0>(data)(std::get<1>(data)(lhs.get()),
-                                          std::get<1>(data)(rhs.get()))) {
+                    if (cxx14::get<0>(data)(cxx14::get<1>(data)(lhs.get()),
+                                          cxx14::get<1>(data)(rhs.get()))) {
                         return true;
                     }
-                    if (std::get<0>(data)(std::get<1>(data)(rhs.get()),
-                                          std::get<1>(data)(lhs.get()))) {
+                    if (cxx14::get<0>(data)(cxx14::get<1>(data)(rhs.get()),
+                                          cxx14::get<1>(data)(lhs.get()))) {
                         return false;
                     }
                     return lhs.data < rhs.data;
@@ -104,12 +105,12 @@ namespace cppsort
             ////////////////////////////////////////////////////////////
             // Sort but takes the index into account to ensure stability
 
-            return std::forward<Sorter>(sorter)(
+            return static_cast<Sorter&&>(sorter)(
                 make_associate_iterator(iterators.begin()),
                 make_associate_iterator(iterators.end()),
                 make_stable_compare(
-                    std::forward<Compare>(compare),
-                    std::forward<Projection>(projection)
+                    static_cast<Compare&&>(compare),
+                    static_cast<Projection&&>(projection)
                 )
             );
         }
@@ -125,12 +126,12 @@ namespace cppsort
             make_stable_impl() = default;
 
             constexpr explicit make_stable_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -141,13 +142,13 @@ namespace cppsort
                 -> decltype(auto)
             {
                 return make_stable_and_sort(std::begin(iterable), utility::size(iterable),
-                                            std::move(compare), std::move(projection),
+                                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                             this->get());
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -157,15 +158,15 @@ namespace cppsort
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                return make_stable_and_sort(first, std::distance(first, last),
-                                            std::move(compare), std::move(projection),
+                return make_stable_and_sort(first, cxx14::distance(first, last),
+                                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                             this->get());
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using is_always_stable = std::true_type;
+            using is_always_stable = cxx14::true_type;
         };
     }
 
@@ -180,7 +181,7 @@ namespace cppsort
         make_stable() = default;
 
         constexpr explicit make_stable(Sorter sorter):
-            sorter_facade<detail::make_stable_impl<Sorter>>(std::move(sorter))
+            sorter_facade<detail::make_stable_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 
@@ -193,7 +194,7 @@ namespace cppsort
         detail::check_iterator_category<Sorter>,
         detail::sorter_facade_fptr<
             stable_adapter<Sorter>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         stable_adapter() = default;
@@ -203,7 +204,7 @@ namespace cppsort
         {}
 
         constexpr explicit stable_adapter(Sorter&& sorter):
-            utility::adapter_storage<Sorter>(std::move(sorter))
+            utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         template<
@@ -211,9 +212,9 @@ namespace cppsort
             typename = detail::enable_if_t<is_stable_v<Sorter(Args...)>>
         >
         auto operator()(Args&&... args) const
-            -> decltype(this->get()(std::forward<Args>(args)...))
+            -> decltype(this->get()(static_cast<Args&&>(args)...))
         {
-            return this->get()(std::forward<Args>(args)...);
+            return this->get()(static_cast<Args&&>(args)...);
         }
 
         template<
@@ -222,15 +223,15 @@ namespace cppsort
             typename = void
         >
         auto operator()(Args&&... args) const
-            -> decltype(make_stable<Sorter>(this->get())(std::forward<Args>(args)...))
+            -> decltype(make_stable<Sorter>(this->get())(static_cast<Args&&>(args)...))
         {
-            return make_stable<Sorter>(this->get())(std::forward<Args>(args)...);
+            return make_stable<Sorter>(this->get())(static_cast<Args&&>(args)...);
         }
 
         ////////////////////////////////////////////////////////////
         // Sorter traits
 
-        using is_always_stable = std::true_type;
+        using is_always_stable = cxx14::true_type;
         using type = detail::conditional_t<
             cppsort::is_always_stable_v<Sorter>,
             Sorter,
@@ -244,7 +245,7 @@ namespace cppsort
     {
         // Ensure that all user-defined specializations of stable_adapter
         // are considered always by default by sorter_traits
-        using is_always_stable = std::true_type;
+        using is_always_stable = cxx14::true_type;
     };
 
     ////////////////////////////////////////////////////////////
@@ -324,7 +325,7 @@ namespace cppsort
         {}
 
         constexpr explicit stable_adapter(stable_adapter<Sorter>&& sorter):
-            stable_adapter<Sorter>(std::move(sorter))
+            stable_adapter<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         using type = typename detail::stable_t_impl_type_or<stable_adapter<Sorter>>::type;

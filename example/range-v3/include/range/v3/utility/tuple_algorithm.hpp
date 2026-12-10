@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_TUPLE_ALGORITHM_HPP
 #define RANGES_V3_UTILITY_TUPLE_ALGORITHM_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <initializer_list>
 #include <tuple>
 #include <type_traits>
@@ -35,7 +37,7 @@ namespace ranges
     /// @{
     template<typename Tup>
     using tuple_indices_t = meta::make_index_sequence<
-        std::tuple_size<typename std::remove_reference<Tup>::type>::value>;
+        std::tuple_size<typename ranges::cxx14_port::remove_reference<Tup>::type>::value>;
 
     struct tuple_apply_fn
     {

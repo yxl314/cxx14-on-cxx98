@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ITERATOR_MOVE_ITERATORS_HPP
 #define RANGES_V3_ITERATOR_MOVE_ITERATORS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 #include <utility>
 
@@ -359,7 +361,7 @@ namespace ranges
                 *it_ = std::move(t);
             }
             CPP_member
-            auto read() const noexcept(noexcept(*std::declval<I const &>()))
+            auto read() const noexcept(noexcept(*cxx14::declval<I const &>()))
                 -> CPP_ret(iter_reference_t<I>)(
                     requires indirectly_readable<I>)
             {

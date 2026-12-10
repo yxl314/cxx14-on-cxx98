@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_TRAITS_HPP
 #define RANGES_V3_RANGE_TRAITS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <array>
 #include <iterator>
 #include <type_traits>
@@ -43,7 +45,7 @@ namespace ranges
     /// \addtogroup group-range
     /// @{
     template<typename I, typename S>
-    using common_iterator_t = meta::conditional_t<std::is_same<I, S>::value, I,
+    using common_iterator_t = meta::conditional_t<cxx14::is_same<I, S>::value, I,
                                                 detail::common_iterator_impl_t<I, S>>;
 
     /// \cond
@@ -51,7 +53,7 @@ namespace ranges
     {
         template<typename I, typename S>
         using cpp17_iterator_t =
-            meta::conditional_t<std::is_integral<iter_difference_t<I>>::value,
+            meta::conditional_t<cxx14::is_integral<iter_difference_t<I>>::value,
                       common_iterator_t<I, S>, cpp17_iterator<common_iterator_t<I, S>>>;
     }
     /// \endcond
@@ -73,7 +75,7 @@ namespace ranges
     using range_common_reference_t = iter_common_reference_t<iterator_t<Rng>>;
 
     template<typename Rng>
-    using range_size_t = decltype(ranges::size(std::declval<Rng &>()));
+    using range_size_t = decltype(ranges::size(cxx14::declval<Rng &>()));
 
     /// \cond
     template<typename Rng>
@@ -106,14 +108,14 @@ namespace ranges
         template<typename Rng>
         using range_cpp17_iterator_t = cpp17_iterator_t<iterator_t<Rng>, sentinel_t<Rng>>;
 
-        std::integral_constant<cardinality, finite> test_cardinality(void *);
+        ranges::cxx14_port::integral_constant<cardinality, finite> test_cardinality(void *);
         template<cardinality Card>
-        std::integral_constant<cardinality, Card> test_cardinality(basic_view<Card> *);
+        ranges::cxx14_port::integral_constant<cardinality, Card> test_cardinality(basic_view<Card> *);
         template<typename T, std::size_t N>
-        std::integral_constant<cardinality, static_cast<cardinality>(N)> test_cardinality(
+        ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(N)> test_cardinality(
             T (*)[N]);
         template<typename T, std::size_t N>
-        std::integral_constant<cardinality, static_cast<cardinality>(N)> test_cardinality(
+        ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(N)> test_cardinality(
             std::array<T, N> *);
     } // namespace detail
     /// \endcond

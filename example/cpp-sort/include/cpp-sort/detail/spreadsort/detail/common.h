@@ -27,6 +27,7 @@ Phil Endecott and Frank Gennari
 #include <vector>
 #include "constants.h"
 #include "../../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -114,7 +115,7 @@ namespace detail
     // This generates the memory overhead to use in radix sorting.
     template<typename RandomAccessIterator>
     auto size_bins(std::size_t *bin_sizes,
-                   std::vector<RandomAccessIterator> &bin_cache,
+                   cxx14::vector<RandomAccessIterator> &bin_cache,
                    unsigned cache_offset, unsigned &cache_end,
                    unsigned bin_count)
         -> RandomAccessIterator*

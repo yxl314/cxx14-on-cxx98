@@ -12,6 +12,7 @@
 #include <type_traits>
 #include "../detail/config.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -25,41 +26,41 @@ namespace utility
     {
         template<typename Compare, typename T>
         struct is_probably_branchless_comparison_impl:
-            std::false_type
+            cxx14::false_type
         {};
 
         template<typename T>
-        struct is_probably_branchless_comparison_impl<std::less<>, T>:
-            std::is_arithmetic<T>
+        struct is_probably_branchless_comparison_impl<cxx14::less<>, T>:
+            cxx14::is_arithmetic<T>
         {};
 
 #ifdef __cpp_lib_ranges
         template<typename T>
         struct is_probably_branchless_comparison_impl<std::ranges::less, T>:
-            std::is_arithmetic<T>
+            cxx14::is_arithmetic<T>
         {};
 #endif
 
         template<typename T>
-        struct is_probably_branchless_comparison_impl<std::less<T>, T>:
-            std::is_arithmetic<T>
+        struct is_probably_branchless_comparison_impl<cxx14::less<T>, T>:
+            cxx14::is_arithmetic<T>
         {};
 
         template<typename T>
-        struct is_probably_branchless_comparison_impl<std::greater<>, T>:
-            std::is_arithmetic<T>
+        struct is_probably_branchless_comparison_impl<cxx14::greater<>, T>:
+            cxx14::is_arithmetic<T>
         {};
 
 #ifdef __cpp_lib_ranges
         template<typename T>
         struct is_probably_branchless_comparison_impl<std::ranges::greater, T>:
-            std::is_arithmetic<T>
+            cxx14::is_arithmetic<T>
         {};
 #endif
 
         template<typename T>
-        struct is_probably_branchless_comparison_impl<std::greater<T>, T>:
-            std::is_arithmetic<T>
+        struct is_probably_branchless_comparison_impl<cxx14::greater<T>, T>:
+            cxx14::is_arithmetic<T>
         {};
     }
 
@@ -70,11 +71,11 @@ namespace utility
         cppsort::detail::conditional_t<
             cppsort::detail::disjunction<
                 std::is_reference<Compare>,
-                std::is_const<Compare>,
-                std::is_volatile<Compare>,
+                cxx14::is_const<Compare>,
+                cxx14::is_volatile<Compare>,
                 std::is_reference<T>,
-                std::is_const<T>,
-                std::is_volatile<T>
+                cxx14::is_const<T>,
+                cxx14::is_volatile<T>
             >::value,
             is_probably_branchless_comparison<
                 cppsort::detail::remove_cvref_t<Compare>,
@@ -96,25 +97,25 @@ namespace utility
     {
         template<typename Projection, typename T>
         struct is_probably_branchless_projection_impl:
-            std::is_member_object_pointer<Projection>
+            cxx14::is_member_object_pointer<Projection>
         {};
 
 #if defined(__GLIBCXX__) || defined(_MSC_VER)
 template<typename Class, typename T, typename U>
 struct is_probably_branchless_projection_impl<std::_Mem_fn<T Class::*>, U>:
-    std::is_member_object_pointer<T Class::*>
+    cxx14::is_member_object_pointer<T Class::*>
 {};
 #elif defined(_LIBCPP_VERSION)
         template<typename Class, typename T, typename U>
         struct is_probably_branchless_projection_impl<std::__mem_fn<T Class::*>, U>:
-            std::is_member_object_pointer<T Class::*>
+            cxx14::is_member_object_pointer<T Class::*>
         {};
 #endif
 
 #if CPPSORT_STD_IDENTITY_AVAILABLE
         template<typename T>
         struct is_probably_branchless_projection_impl<std::identity, T>:
-            std::true_type
+            cxx14::true_type
         {};
 #endif
     }
@@ -126,11 +127,11 @@ struct is_probably_branchless_projection_impl<std::_Mem_fn<T Class::*>, U>:
         cppsort::detail::conditional_t<
             cppsort::detail::disjunction<
                 std::is_reference<Projection>,
-                std::is_const<Projection>,
-                std::is_volatile<Projection>,
+                cxx14::is_const<Projection>,
+                cxx14::is_volatile<Projection>,
                 std::is_reference<T>,
-                std::is_const<T>,
-                std::is_volatile<T>
+                cxx14::is_const<T>,
+                cxx14::is_volatile<T>
             >::value,
             is_probably_branchless_projection<
                 cppsort::detail::remove_cvref_t<Projection>,

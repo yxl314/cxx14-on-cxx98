@@ -3,12 +3,15 @@
  * SPDX-License-Identifier: MIT
  */
 #include <numeric>
+#include <testing-tools/cxx14_init.h>
 #include <type_traits>
 #include <vector>
 #include <catch2/catch_template_test_macros.hpp>
 #include <rapidcheck.h>
 #include <rapidcheck/catch.h>
 #include <cpp-sort/probes.h>
+#include <cxx14/cxx14.hpp>
+#include <testing-tools/rapidcheck_cxx14.h>
 
 //
 // Common tests for measures of presortedness
@@ -33,7 +36,7 @@ TEMPLATE_TEST_CASE( "test every probe with all_equal distribution", "[probe]",
     // Ensure that all measures of presortedness return 0 when
     // given a collection where all elements are equal
 
-    std::vector<int> collection(50, 5);
+    cxx14::vector<int> collection(50, 5);
     std::decay_t<TestType> mop;
     auto presortedness = mop(collection);
     CHECK( presortedness == 0 );
@@ -58,8 +61,8 @@ TEMPLATE_TEST_CASE( "test every probe with a sorted collection", "[probe]",
     // Ensure that all measures of presortedness return 0 when
     // given a collection where all elements are sorted
 
-    std::vector<int> collection(50);
-    std::iota(collection.begin(), collection.end(), 0);
+    cxx14::vector<int> collection(50);
+    cxx14::iota(collection.begin(), collection.end(), 0);
     std::decay_t<TestType> mop;
     auto presortedness = mop(collection);
     CHECK( presortedness == 0 );
@@ -88,14 +91,14 @@ TEMPLATE_TEST_CASE( "test every probe with a 0 or 1 element", "[probe]",
 
     SECTION( "empty collection" )
     {
-        std::vector<int> collection;
+        cxx14::vector<int> collection;
         auto presortedness = mop(collection);
         CHECK( presortedness == 0 );
     }
 
     SECTION( "one-element collection" )
     {
-        std::vector<int> collection = { 42 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 42 });
         auto presortedness = mop(collection);
         CHECK( presortedness == 0 );
     }
@@ -116,9 +119,9 @@ TEMPLATE_TEST_CASE( "test M(aX) <= |X| + M(X) for most probes M", "[probe]",
     // Fifth property formalized by Mannila
     // The following probes don't satisfy it: ham, osc, spear
 
-    rc::prop("M(⟨a⟩X) ≤ |X| + M(X)", [](const std::vector<int>& sequence) {
+    rc::prop("M(⟨a⟩X) ≤ |X| + M(X)", [](const cxx14::vector<int>& sequence) {
         std::decay_t<TestType> mop;
-        auto size = static_cast<std::vector<int>::difference_type>(sequence.size());
+        auto size = static_cast<cxx14::vector<int>::difference_type>(sequence.size());
         if (size <= 2) {
             return true;
         }

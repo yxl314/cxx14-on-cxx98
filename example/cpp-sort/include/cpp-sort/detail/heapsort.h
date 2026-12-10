@@ -23,6 +23,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "config.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -84,7 +85,7 @@ namespace detail
 
             // check if we are in heap-order
         } while (not comp(proj(*child_i), proj(top)));
-        *start = std::move(top);
+        *start = static_cast<typename std::remove_reference<decltype((top))>::type&&>(top);
     }
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
@@ -107,7 +108,7 @@ namespace detail
             child_i += difference_type(child + 1);
             child = 2 * child + 1;
 
-            if ((child + 1) < len && comp(proj(*child_i), proj(*std::next(child_i)))) {
+            if ((child + 1) < len && comp(proj(*child_i), proj(*cxx14::next(child_i)))) {
                 // right-child exists and is greater than left-child
                 ++child_i;
                 ++child;
@@ -148,7 +149,7 @@ namespace detail
                     len = (len - 1) / 2;
                     ptr = first + len;
                 } while (comp(proj(*ptr), proj_t));
-                *last = std::move(t);
+                *last = static_cast<typename std::remove_reference<decltype((t))>::type&&>(t);
             }
         }
     }
@@ -165,11 +166,11 @@ namespace detail
             auto top = iter_move(first);  // create a hole at first
             auto hole = detail::floyd_sift_down(first, compare, projection, len);
             if (hole == --last) {
-                *hole = std::move(top);
+                *hole = static_cast<typename std::remove_reference<decltype((top))>::type&&>(top);
             } else {
                 *hole = iter_move(last);
                 ++hole;
-                *last = std::move(top);
+                *last = static_cast<typename std::remove_reference<decltype((top))>::type&&>(top);
                 detail::push_heap(first, hole, compare, projection, hole - first);
             }
         }
@@ -206,8 +207,8 @@ namespace detail
         -> void
     {
         detail::make_heap(first, last, compare, projection);
-        detail::sort_heap(std::move(first), std::move(last),
-                          std::move(compare), std::move(projection));
+        detail::sort_heap(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

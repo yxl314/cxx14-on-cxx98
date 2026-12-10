@@ -37,6 +37,18 @@ class internal_compare
             value(value)
         {}
 
+        // Port adaptation: cxx14 tag/rvalue move entry points.
+        internal_compare(const cxx14::tag<internal_compare>& other):
+            value(other.get().value)
+        {}
+
+        auto operator=(const cxx14::tag<internal_compare>& other)
+            -> internal_compare&
+        {
+            value = other.get().value;
+            return *this;
+        }
+
         auto operator=(const T& value)
             -> internal_compare&
         {

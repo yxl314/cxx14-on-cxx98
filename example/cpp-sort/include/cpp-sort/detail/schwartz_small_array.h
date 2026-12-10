@@ -16,6 +16,7 @@
 #include <cpp-sort/sorter_traits.h>
 #include "any_all.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -29,29 +30,29 @@ namespace cppsort
         fixed_sorter_traits<FixedSizeSorter>,
         detail::sorter_facade_fptr<
             schwartz_adapter<small_array_adapter<FixedSizeSorter, std::index_sequence<Indices...>>>,
-            detail::all(std::is_empty<FixedSizeSorter<Indices>>::value...)
+            detail::all(cxx14::is_empty<FixedSizeSorter<Indices>>::value...)
         >
     {
         template<typename T, std::size_t N, typename... Args>
-        auto operator()(std::array<T, N>& array, Args&&... args) const
+        auto operator()(cxx14::array<T, N>& array, Args&&... args) const
             -> detail::enable_if_t<
                 detail::is_in_pack<N, Indices...>,
-                decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, std::forward<Args>(args)...))
+                decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, static_cast<Args&&>(args)...))
             >
         {
             using sorter = schwartz_adapter<FixedSizeSorter<N>>;
-            return sorter{}(array, std::forward<Args>(args)...);
+            return sorter{}(array, static_cast<Args&&>(args)...);
         }
 
         template<typename T, std::size_t N, typename... Args>
         auto operator()(T (&array)[N], Args&&... args) const
             -> detail::enable_if_t<
                 detail::is_in_pack<N, Indices...>,
-                decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, std::forward<Args>(args)...))
+                decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, static_cast<Args&&>(args)...))
             >
         {
             using sorter = schwartz_adapter<FixedSizeSorter<N>>;
-            return sorter{}(array, std::forward<Args>(args)...);
+            return sorter{}(array, static_cast<Args&&>(args)...);
         }
     };
 
@@ -64,19 +65,19 @@ namespace cppsort
         >
     {
         template<typename T, std::size_t N, typename... Args>
-        auto operator()(std::array<T, N>& array, Args&&... args) const
-            -> decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, std::forward<Args>(args)...))
+        auto operator()(cxx14::array<T, N>& array, Args&&... args) const
+            -> decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, static_cast<Args&&>(args)...))
         {
             using sorter = schwartz_adapter<FixedSizeSorter<N>>;
-            return sorter{}(array, std::forward<Args>(args)...);
+            return sorter{}(array, static_cast<Args&&>(args)...);
         }
 
         template<typename T, std::size_t N, typename... Args>
         auto operator()(T (&array)[N], Args&&... args) const
-            -> decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, std::forward<Args>(args)...))
+            -> decltype(schwartz_adapter<FixedSizeSorter<N>>{}(array, static_cast<Args&&>(args)...))
         {
             using sorter = schwartz_adapter<FixedSizeSorter<N>>;
-            return sorter{}(array, std::forward<Args>(args)...);
+            return sorter{}(array, static_cast<Args&&>(args)...);
         }
     };
 }

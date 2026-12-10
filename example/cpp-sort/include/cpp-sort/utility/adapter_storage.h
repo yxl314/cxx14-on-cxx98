@@ -10,6 +10,7 @@
 ////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,7 +29,7 @@ namespace utility
 
     template<
         typename Sorter,
-        bool = std::is_empty<Sorter>::value && std::is_default_constructible<Sorter>::value
+        bool = cxx14::is_empty<Sorter>::value && cxx14::is_default_constructible<Sorter>::value
     >
     struct adapter_storage;
 
@@ -41,18 +42,18 @@ namespace utility
         template<typename... Args>
         constexpr auto operator()(Args&&... args) const
 #ifdef __cpp_lib_is_invocable
-            noexcept(std::is_nothrow_default_constructible_v<Sorter> &&
+            noexcept(cxx14::is_nothrow_default_constructible<Sorter>::value &&
                      std::is_nothrow_invocable_v<Sorter, Args...>)
 #else
-            noexcept(noexcept(Sorter{}(std::forward<Args>(args)...)))
+            noexcept(noexcept(Sorter{}(static_cast<Args&&>(args)...)))
 #endif
-            -> decltype(Sorter{}(std::forward<Args>(args)...))
+            -> decltype(Sorter{}(static_cast<Args&&>(args)...))
         {
-            return Sorter{}(std::forward<Args>(args)...);
+            return Sorter{}(static_cast<Args&&>(args)...);
         }
 
         static constexpr auto get()
-            noexcept(std::is_nothrow_default_constructible<Sorter>::value)
+            noexcept(cxx14::is_nothrow_default_constructible<Sorter>::value)
             -> Sorter
         {
             return Sorter{};
@@ -67,13 +68,13 @@ namespace utility
         adapter_storage() = default;
 
         explicit constexpr adapter_storage(const Sorter& sorter)
-            noexcept(std::is_nothrow_copy_constructible<Sorter>::value):
+            noexcept(cxx14::is_nothrow_copy_constructible<Sorter>::value):
             sorter(sorter)
         {}
 
         explicit constexpr adapter_storage(Sorter&& sorter)
-            noexcept(std::is_nothrow_move_constructible<Sorter>::value):
-            sorter(std::move(sorter))
+            noexcept(cxx14::is_nothrow_move_constructible<Sorter>::value):
+            sorter(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         template<typename... Args>
@@ -81,11 +82,11 @@ namespace utility
 #ifdef __cpp_lib_is_invocable
             noexcept(std::is_nothrow_invocable_v<Sorter, Args...>)
 #else
-            noexcept(noexcept(sorter(std::forward<Args>(args)...)))
+            noexcept(noexcept(sorter(static_cast<Args&&>(args)...)))
 #endif
-            -> decltype(sorter(std::forward<Args>(args)...))
+            -> decltype(sorter(static_cast<Args&&>(args)...))
         {
-            return sorter(std::forward<Args>(args)...);
+            return sorter(static_cast<Args&&>(args)...);
         }
 
         template<typename... Args>
@@ -93,11 +94,11 @@ namespace utility
 #ifdef __cpp_lib_is_invocable
             noexcept(std::is_nothrow_invocable_v<Sorter, Args...>)
 #else
-            noexcept(noexcept(sorter(std::forward<Args>(args)...)))
+            noexcept(noexcept(sorter(static_cast<Args&&>(args)...)))
 #endif
-            -> decltype(sorter(std::forward<Args>(args)...))
+            -> decltype(sorter(static_cast<Args&&>(args)...))
         {
-            return sorter(std::forward<Args>(args)...);
+            return sorter(static_cast<Args&&>(args)...);
         }
 
         constexpr auto get() & noexcept

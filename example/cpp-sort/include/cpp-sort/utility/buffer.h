@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -27,7 +28,7 @@ namespace utility
         {
             private:
 
-                std::array<T, N> _memory;
+                cxx14::array<T, N> _memory;
 
             public:
 
@@ -35,7 +36,7 @@ namespace utility
                 explicit constexpr buffer(std::size_t /* size */) {}
 
                 constexpr auto size() const
-                    -> typename std::array<T, N>::size_type
+                    -> typename cxx14::array<T, N>::size_type
                 {
                     return N;
                 }
@@ -97,7 +98,7 @@ namespace utility
         // Not sure how to handle this one, but buffered sorters should
         // tolerate 0-sized buffers and do nothing with them; we take a
         // somewhat hazardous route and make some things rely on a 1-sized
-        // std::array
+        // cxx14::array
 
         template<typename T>
         struct buffer
@@ -106,57 +107,57 @@ namespace utility
             explicit constexpr buffer(std::size_t /* size */) {}
 
             constexpr auto size() const
-                -> typename std::array<T, 1>::size_type
+                -> typename cxx14::array<T, 1>::size_type
             {
                 return 0;
             }
 
             constexpr auto operator[](std::size_t pos)
-                -> typename std::array<T, 1>::reference
+                -> typename cxx14::array<T, 1>::reference
             {
                 // Should never be called
                 return begin()[pos];
             }
 
             constexpr auto operator[](std::size_t pos) const
-                -> typename std::array<T, 1>::const_reference
+                -> typename cxx14::array<T, 1>::const_reference
             {
                 // Should never be called
                 return begin()[pos];
             }
 
             constexpr auto begin()
-                -> typename std::array<T, 1>::pointer
+                -> typename cxx14::array<T, 1>::pointer
             {
                 return nullptr;
             }
 
             constexpr auto begin() const
-                -> typename std::array<T, 1>::const_pointer
+                -> typename cxx14::array<T, 1>::const_pointer
             {
                 return nullptr;
             }
 
             constexpr auto cbegin() const
-                -> typename std::array<T, 1>::const_pointer
+                -> typename cxx14::array<T, 1>::const_pointer
             {
                 return nullptr;
             }
 
             constexpr auto end()
-                -> typename std::array<T, 1>::pointer
+                -> typename cxx14::array<T, 1>::pointer
             {
                 return nullptr;
             }
 
             constexpr auto end() const
-                -> typename std::array<T, 1>::const_pointer
+                -> typename cxx14::array<T, 1>::const_pointer
             {
                 return nullptr;
             }
 
             constexpr auto cend() const
-                -> typename std::array<T, 1>::const_pointer
+                -> typename cxx14::array<T, 1>::const_pointer
             {
                 return nullptr;
             }
@@ -179,13 +180,13 @@ namespace utility
             private:
 
                 std::size_t _size;
-                std::unique_ptr<T[]> _memory;
+                cxx14::unique_ptr<T[]> _memory;
 
             public:
 
                 explicit dynamic_buffer_impl(std::size_t size):
                     _size(size),
-                    _memory(std::make_unique<T[]>(_size))
+                    _memory(cxx14::make_unique<T[]>(_size))
                 {}
 
                 auto size() const

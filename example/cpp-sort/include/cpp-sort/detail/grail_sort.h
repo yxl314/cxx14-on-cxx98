@@ -34,6 +34,7 @@
 #include "three_way_compare.h"
 #include "type_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -52,12 +53,12 @@ namespace grail
 
         difference_type_t<RandomAccessIterator> dist = 1;
         auto h0 = first;
-        for (auto u = std::next(first) ; u != last ; ++u) {
+        for (auto u = cxx14::next(first) ; u != last ; ++u) {
             if (dist == key_count) break;
             auto r = lower_bound_n(h0, dist, proj(*u), compare.base(), projection) - h0;
             if (r == dist || compare(proj(*u), proj(h0[r])) != 0) {
                 h0 = detail::rotate(h0, h0 + dist, u);
-                detail::rotate(h0 + r, u, std::next(u));
+                detail::rotate(h0 + r, u, cxx14::next(u));
                 ++dist;
             }
         }
@@ -92,7 +93,7 @@ namespace grail
         } else {
             while (middle != last) {
                 // Binary search right
-                auto it = upper_bound(first, middle, proj(*std::prev(last)), compare.base(), projection);
+                auto it = upper_bound(first, middle, proj(*cxx14::prev(last)), compare.base(), projection);
                 if (it != middle) {
                     detail::rotate(it, middle, last);
                     auto delta = middle - it;
@@ -102,7 +103,7 @@ namespace grail
                 if (first == middle) break;
                 do {
                     --last;
-                } while (middle != last && compare(proj(*std::prev(middle)), proj(*std::prev(last))) <= 0);
+                } while (middle != last && compare(proj(*cxx14::prev(middle)), proj(*cxx14::prev(last))) <= 0);
             }
         }
     }
@@ -144,9 +145,9 @@ namespace grail
         using utility::iter_swap;
         auto&& proj = utility::as_function(projection);
 
-        auto p0 = std::prev(M),
-             p1 = std::prev(middle),
-             p2 = std::prev(last);
+        auto p0 = cxx14::prev(M),
+             p1 = cxx14::prev(middle),
+             p2 = cxx14::prev(last);
 
         while (p1 > first) {
             if (p2 < middle || compare(proj(*p1), proj(*p2)) > 0) {
@@ -187,7 +188,7 @@ namespace grail
     auto smart_merge_with_buffer(RandomAccessIterator first, RandomAccessIterator middle, RandomAccessIterator last,
                                  difference_type_t<RandomAccessIterator> block_len, int left_over_frag,
                                  Compare compare, Projection projection)
-        -> std::pair<difference_type_t<RandomAccessIterator>, int>
+        -> cxx14::pair<difference_type_t<RandomAccessIterator>, int>
     {
         using utility::iter_swap;
         auto&& proj = utility::as_function(projection);
@@ -225,7 +226,7 @@ namespace grail
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto smart_merge_without_buffer(RandomAccessIterator first, RandomAccessIterator middle, RandomAccessIterator last,
                                     int left_over_frag, Compare compare, Projection projection)
-        -> std::pair<difference_type_t<RandomAccessIterator>, int>
+        -> cxx14::pair<difference_type_t<RandomAccessIterator>, int>
     {
         auto&& proj = utility::as_function(projection);
 
@@ -234,7 +235,7 @@ namespace grail
         }
 
         int frag_type = 1 - left_over_frag;
-        if (first != middle && compare(proj(*std::prev(middle)), proj(*middle)) - frag_type >= 0) {
+        if (first != middle && compare(proj(*cxx14::prev(middle)), proj(*middle)) - frag_type >= 0) {
             while (first != middle) {
                 auto len = frag_type ? (lower_bound(middle, last, proj(*first), compare.base(), projection) - middle)
                                      : (upper_bound(middle, last, proj(*first), compare.base(), projection) - middle);
@@ -287,7 +288,7 @@ namespace grail
                                        RandomAccessIterator last,
                                        int left_over_frag, difference_type_t<RandomAccessIterator> block_len,
                                        Compare compare, Projection projection)
-        -> std::pair<difference_type_t<RandomAccessIterator>, int>
+        -> cxx14::pair<difference_type_t<RandomAccessIterator>, int>
     {
         using utility::iter_move;
         auto&& proj = utility::as_function(projection);
@@ -351,7 +352,7 @@ namespace grail
                 prest = pidx;
                 lrest = lblock;
             } else {
-                std::tie(lrest, frest) = smart_merge_with_extra_buffer(
+                cxx14::tie(lrest, frest) = smart_merge_with_extra_buffer(
                     prest, prest + lrest, prest + (lrest + lblock),
                     frest, lblock, compare, projection);
             }
@@ -366,7 +367,7 @@ namespace grail
                 lrest += lblock * nblock2;
             }
             merge_left_with_extra_buffer(prest, prest + lrest, prest + (lrest + llast), prest - lblock,
-                                         std::move(compare), std::move(projection));
+                                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         } else {
             detail::move(prest, prest + lrest, prest - lblock);
         }
@@ -396,9 +397,9 @@ namespace grail
         if (nblock == 0) {
             auto l = arr + nblock2 * lblock;
             if (havebuf) {
-                merge_left(arr, l, l+llast, arr-lblock, std::move(compare), std::move(projection));
+                merge_left(arr, l, l+llast, arr-lblock, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             } else {
-                merge_without_buffer(arr, l, l + llast, std::move(compare), std::move(projection));
+                merge_without_buffer(arr, l, l + llast, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
             return;
         }
@@ -417,11 +418,11 @@ namespace grail
                 lrest = lblock;
             } else {
                 if (havebuf) {
-                    std::tie(lrest, frest) = smart_merge_with_buffer(
+                    cxx14::tie(lrest, frest) = smart_merge_with_buffer(
                         prest, prest + lrest, prest + (lrest + lblock),
                         lblock, frest, compare, projection);
                 } else {
-                    std::tie(lrest, frest) = smart_merge_without_buffer(
+                    cxx14::tie(lrest, frest) = smart_merge_without_buffer(
                         prest, prest + lrest, prest + (lrest + lblock),
                         frest, compare, projection);
                 }
@@ -442,10 +443,10 @@ namespace grail
             }
             if (havebuf) {
                 merge_left(prest, prest+lrest, prest+(lrest+llast), prest-lblock,
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             } else {
                 merge_without_buffer(prest, prest + lrest, prest + (lrest + llast),
-                                     std::move(compare), std::move(projection));
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         } else {
             if (havebuf) {
@@ -471,7 +472,7 @@ namespace grail
         auto&& proj = utility::as_function(projection);
         auto size = last - first;
 
-        auto kbuf = (std::min)(K, LExtBuf);
+        auto kbuf = (cxx14::min)(K, LExtBuf);
         while (kbuf & (kbuf - 1)) {
             kbuf &= kbuf - 1;  // max power or 2 - just in case
         }
@@ -646,10 +647,10 @@ namespace grail
         auto&& proj = utility::as_function(projection);
 
         auto size = last - first;
-        auto end_loop = size % 2 == 0 ? last : std::prev(last);
+        auto end_loop = size % 2 == 0 ? last : cxx14::prev(last);
         for (auto it = first ; it != end_loop ; it += 2) {
-            if (compare(proj(*it), proj(*std::next(it))) > 0) {
-                iter_swap(it, std::next(it));
+            if (compare(proj(*it), proj(*cxx14::next(it))) > 0) {
+                iter_swap(it, cxx14::next(it));
             }
         }
 
@@ -680,7 +681,7 @@ namespace grail
 
         auto size = last - first;
         if (size < 16) {
-            insertion_sort(first, last, compare.base(), std::move(projection));
+            insertion_sort(first, last, compare.base(), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
@@ -693,7 +694,7 @@ namespace grail
         bool havebuf = true;
         if (findkeys < nkeys + lblock) {
             if (findkeys < 4) {
-                lazy_stable_sort(first, last, std::move(compare), std::move(projection));
+                lazy_stable_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 return;
             }
             nkeys = lblock;
@@ -736,7 +737,7 @@ namespace grail
                            compare, projection);
         }
         insertion_sort(first, ptr, compare.base(), projection);
-        merge_without_buffer(first, ptr, last, std::move(compare), std::move(projection));
+        merge_without_buffer(first, ptr, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename BufferProvider, typename RandomAccessIterator,
@@ -750,9 +751,9 @@ namespace grail
         typename BufferProvider::template buffer<rvalue_type_t<RandomAccessIterator>> buffer(size);
 
         using compare_t = std::remove_reference_t<decltype(utility::as_function(compare))>;
-        common_sort(std::move(first), std::move(last), buffer.begin(), buffer.size(),
+        common_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), buffer.begin(), buffer.size(),
                     three_way_compare<compare_t>(utility::as_function(compare)),
-                    std::move(projection));
+                    static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}}
 

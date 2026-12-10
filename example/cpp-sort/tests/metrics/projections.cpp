@@ -14,6 +14,7 @@
 #include <testing-tools/distributions.h>
 #include <testing-tools/span.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 using wrapper = generic_wrapper<int>;
 
@@ -29,25 +30,25 @@ TEST_CASE( "basic metrics::projections tests",
 
     SECTION( "without projections" )
     {
-        std::list<int> collection;
+        cxx14::list<int> collection;
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(collection), 65);
+        distribution(cxx14::back_inserter(collection), 65);
 
         auto res = sorter(collection);
         CHECK( res == 4160 );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with projections" )
     {
-        std::list<wrapper> collection;
+        cxx14::list<wrapper> collection;
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(collection), 80);
+        distribution(cxx14::back_inserter(collection), 80);
 
         auto res = sorter(collection, &wrapper::value);
         CHECK( res == 6320 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }
 
@@ -60,24 +61,24 @@ TEST_CASE( "metrics::projections with span",
 
     SECTION( "without projections" )
     {
-        std::list<int> collection;
+        cxx14::list<int> collection;
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(collection), 65, 0);
+        distribution(cxx14::back_inserter(collection), 65, 0);
 
         auto res = sorter(make_span(collection));
         CHECK( res == 4160 );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with projections" )
     {
-        std::list<wrapper> collection;
+        cxx14::list<wrapper> collection;
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(collection), 80, 0);
+        distribution(cxx14::back_inserter(collection), 80, 0);
 
         auto res = sorter(make_span(collection), &wrapper::value);
         CHECK( res == 6320 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }

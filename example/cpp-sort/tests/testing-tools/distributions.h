@@ -80,7 +80,7 @@ namespace dist
             -> void
         {
             for (long long int i = 0 ; i < size ; ++i) {
-                *out++ = static_cast<T>(0);
+                hasard::assign_out(out, static_cast<T>(0)); ++out;
             }
         }
     };
@@ -93,7 +93,7 @@ namespace dist
             -> void
         {
             for (long long int i = 0 ; i < size ; ++i) {
-                *out++ = static_cast<T>(i);
+                hasard::assign_out(out, static_cast<T>(i)); ++out;
             }
         }
     };
@@ -106,7 +106,7 @@ namespace dist
             -> void
         {
             while (size--) {
-                *out++ = static_cast<T>(size);
+                hasard::assign_out(out, static_cast<T>(size)); ++out;
             }
         }
     };
@@ -123,7 +123,7 @@ namespace dist
             -> void
         {
             for (long long int i = 0 ; i < size ; ++i) {
-                *out++ = static_cast<T>(i / 10);
+                hasard::assign_out(out, static_cast<T>(i / 10)); ++out;
             }
         }
     };
@@ -136,10 +136,10 @@ namespace dist
             -> void
         {
             for (long long int i = 0 ; i < size / 2 ; ++i) {
-                *out++ = static_cast<T>(i);
+                hasard::assign_out(out, static_cast<T>(i)); ++out;
             }
             for (long long int i = size / 2 ; i < size ; ++i) {
-                *out++ = static_cast<T>(size - i);
+                hasard::assign_out(out, static_cast<T>(size - i)); ++out;
             }
         }
     };
@@ -153,9 +153,9 @@ namespace dist
         {
             if (size > 0) {
                 for (long long int i = 0 ; i < size - 1 ; ++i) {
-                    *out++ = static_cast<T>(i);
+                    hasard::assign_out(out, static_cast<T>(i)); ++out;
                 }
-                *out = static_cast<T>(0);
+                hasard::assign_out(out, static_cast<T>(0));
             }
         }
     };
@@ -170,10 +170,10 @@ namespace dist
             if (size > 0) {
                 for (long long int i = 0 ; i < size ; ++i) {
                     if (i != size / 2) {
-                        *out++ = static_cast<T>(i);
+                        hasard::assign_out(out, static_cast<T>(i)); ++out;
                     }
                 }
-                *out = static_cast<T>(size / 2);
+                hasard::assign_out(out, static_cast<T>(size / 2));
             }
         }
     };
@@ -187,7 +187,7 @@ namespace dist
         {
             auto limit = static_cast<long long int>(size / cppsort::detail::log2(size) * 0.9);
             for (long long int i = 0 ; i < size ; ++i) {
-                *out++ = static_cast<T>(i % limit);
+                hasard::assign_out(out, static_cast<T>(i % limit)); ++out;
             }
         }
     };
@@ -201,7 +201,7 @@ namespace dist
         {
             auto limit = static_cast<long long int>(size / cppsort::detail::log2(size) * 0.9);
             while (size--) {
-                *out++ = static_cast<T>(size % limit);
+                hasard::assign_out(out, static_cast<T>(size % limit)); ++out;
             }
         }
     };
@@ -214,7 +214,7 @@ namespace dist
             -> void
         {
             for (long long int i = 0 ; i < size ; ++i) {
-                *out++ = static_cast<T>((i % 2) ? i : -i);
+                hasard::assign_out(out, static_cast<T>((i % 2) ? i : -i)); ++out;
             }
         }
     };
@@ -228,15 +228,15 @@ namespace dist
         {
             long long int i = size;
             while (i > 2 * size / 3) {
-                *out++ = static_cast<T>(i);
+                hasard::assign_out(out, static_cast<T>(i)); ++out;
                 --i;
             }
             while (i > size / 3) {
-                *out++ = static_cast<T>(size / 2);
+                hasard::assign_out(out, static_cast<T>(size / 2)); ++out;
                 --i;
             }
             while (i > 0) {
-                *out++ = static_cast<T>(i);
+                hasard::assign_out(out, static_cast<T>(i)); ++out;
                 --i;
             }
         }
@@ -265,9 +265,9 @@ namespace dist
 
             for (long long int i = 0; i < size; ++i) {
                 if (percent_dis(hasard::engine()) < factor) {
-                    *out++ = static_cast<T>(value_dis(hasard::engine()));
+                    hasard::assign_out(out, static_cast<T>(value_dis(hasard::engine()))); ++out;
                 } else {
-                    *out++ = static_cast<T>(i);
+                    hasard::assign_out(out, static_cast<T>(i)); ++out;
                 }
             }
         }
@@ -287,13 +287,13 @@ namespace dist
             long long int j = size / 2;
             for (long long int i = 1 ; i < j + 1 ; ++i) {
                 if (i % 2 != 0) {
-                    *out++ = static_cast<T>(i);
+                    hasard::assign_out(out, static_cast<T>(i)); ++out;
                 } else {
-                    *out++ = static_cast<T>(j + i - 1);
+                    hasard::assign_out(out, static_cast<T>(j + i - 1)); ++out;
                 }
             }
             for (long long int i = 1 ; i < j + 1 ; ++i) {
-                *out++ = static_cast<T>(2 * i);
+                hasard::assign_out(out, static_cast<T>(2 * i)); ++out;
             }
         }
     };

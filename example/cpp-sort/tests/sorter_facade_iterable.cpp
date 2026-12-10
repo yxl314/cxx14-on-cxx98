@@ -10,6 +10,7 @@
 #include <cpp-sort/sorter_traits.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -21,14 +22,14 @@ namespace
 
     struct comparison_sorter_impl
     {
-        template<typename Iterator, typename Compare=std::less<>>
+        template<typename Iterator, typename Compare=cxx14::less<>>
         auto operator()(Iterator, Iterator, Compare={}) const
             -> call
         {
             return call::iterator;
         }
 
-        template<typename Iterable, typename Compare=std::less<>>
+        template<typename Iterable, typename Compare=cxx14::less<>>
         auto operator()(Iterable&, Compare={}) const
             -> call
         {
@@ -57,11 +58,11 @@ namespace
     {
         template<
             typename Iterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, Iterator, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterator, Iterator, Compare={}, Projection={}) const
             -> call
@@ -71,11 +72,11 @@ namespace
 
         template<
             typename Iterable,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_v<
                 Projection, Iterable, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterable&, Compare={}, Projection={}) const
             -> call
@@ -108,19 +109,19 @@ TEST_CASE( "sorter_facade with sorters overloaded for iterables",
     using wrapper = generic_wrapper<int>;
 
     // Collection to "sort"
-    std::vector<int> vec;
-    std::vector<wrapper> vec_wrap;
+    cxx14::vector<int> vec;
+    cxx14::vector<wrapper> vec_wrap;
 
     SECTION( "with comparison only" )
     {
-        call res1 = comparison_sorter{}(vec, std::less<>{});
+        call res1 = comparison_sorter{}(vec, cxx14::less<>{});
         CHECK( res1 == call::iterable );
-        call res2 = comparison_sorter{}(vec.begin(), vec.end(), std::less<>{});
+        call res2 = comparison_sorter{}(vec.begin(), vec.end(), cxx14::less<>{});
         CHECK( res2 == call::iterator );
 
-        call res3 = comparison_sorter{}(vec, std::greater<>{});
+        call res3 = comparison_sorter{}(vec, cxx14::greater<>{});
         CHECK( res3 == call::iterable );
-        call res4 = comparison_sorter{}(vec.begin(), vec.end(), std::greater<>{});
+        call res4 = comparison_sorter{}(vec.begin(), vec.end(), cxx14::greater<>{});
         CHECK( res4 == call::iterator );
     }
 
@@ -139,14 +140,14 @@ TEST_CASE( "sorter_facade with sorters overloaded for iterables",
 
     SECTION( "with both comparison and projection" )
     {
-        call res1 = comparison_projection_sorter{}(vec, std::less<>{});
+        call res1 = comparison_projection_sorter{}(vec, cxx14::less<>{});
         CHECK( res1 == call::iterable );
-        call res2 = comparison_projection_sorter{}(vec.begin(), vec.end(), std::less<>{});
+        call res2 = comparison_projection_sorter{}(vec.begin(), vec.end(), cxx14::less<>{});
         CHECK( res2 == call::iterator );
 
-        call res3 = comparison_projection_sorter{}(vec, std::greater<>{});
+        call res3 = comparison_projection_sorter{}(vec, cxx14::greater<>{});
         CHECK( res3 == call::iterable );
-        call res4 = comparison_projection_sorter{}(vec.begin(), vec.end(), std::greater<>{});
+        call res4 = comparison_projection_sorter{}(vec.begin(), vec.end(), cxx14::greater<>{});
         CHECK( res4 == call::iterator );
 
         call res5 = comparison_projection_sorter{}(vec, cppsort::utility::identity{});
@@ -160,16 +161,16 @@ TEST_CASE( "sorter_facade with sorters overloaded for iterables",
         call res8 = comparison_projection_sorter{}(vec_wrap.begin(), vec_wrap.end(), &wrapper::value);
         CHECK( res8 == call::iterator );
 
-        call res9 = comparison_projection_sorter{}(vec, std::greater<>{}, cppsort::utility::identity{});
+        call res9 = comparison_projection_sorter{}(vec, cxx14::greater<>{}, cppsort::utility::identity{});
         CHECK( res9 == call::iterable );
         call res10 = comparison_projection_sorter{}(vec.begin(), vec.end(),
-                                                    std::greater<>{}, cppsort::utility::identity{});
+                                                    cxx14::greater<>{}, cppsort::utility::identity{});
         CHECK( res10 == call::iterator );
 
-        call res11 = comparison_projection_sorter{}(vec_wrap, std::greater<>{}, &wrapper::value);
+        call res11 = comparison_projection_sorter{}(vec_wrap, cxx14::greater<>{}, &wrapper::value);
         CHECK( res11 == call::iterable );
         call res12 = comparison_projection_sorter{}(vec_wrap.begin(), vec_wrap.end(),
-                                                    std::greater<>{}, &wrapper::value);
+                                                    cxx14::greater<>{}, &wrapper::value);
         CHECK( res12 == call::iterator );
     }
 }

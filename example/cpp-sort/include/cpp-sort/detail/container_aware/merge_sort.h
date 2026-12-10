@@ -21,13 +21,14 @@
 #include <cpp-sort/utility/functional.h>
 #include <cpp-sort/utility/size.h>
 #include "../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
     namespace detail
     {
         template<typename Compare, typename Projection, typename... Args>
-        auto list_merge_sort(std::list<Args...>& collection,
+        auto list_merge_sort(cxx14::list<Args...>& collection,
                              Compare compare, Projection projection)
             -> void
         {
@@ -35,20 +36,20 @@ namespace cppsort
 
             // Extract left part
             auto first = collection.begin();
-            auto middle = std::next(first, collection.size() / 2);
-            std::list<Args...> left(collection.get_allocator());
+            auto middle = cxx14::next(first, collection.size() / 2);
+            cxx14::list<Args...> left(collection.get_allocator());
             left.splice(left.begin(), collection, first, middle);
 
             // Recursively sort, then merge
             list_merge_sort(left, compare, projection);
             list_merge_sort(collection, compare, projection);
-            collection.merge(std::move(left), make_projection_compare(std::move(compare),
-                                                                      std::move(projection)));
+            collection.merge(cxx14::move(left), make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                                                                      static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
         template<typename Compare, typename Projection,
                  typename Size, typename... Args>
-        auto flist_merge_sort(std::forward_list<Args...>& collection, Size size,
+        auto flist_merge_sort(cxx14::forward_list<Args...>& collection, Size size,
                               Compare compare, Projection projection)
             -> void
         {
@@ -56,15 +57,15 @@ namespace cppsort
 
             // Extract left part
             auto first = collection.before_begin();
-            auto middle = std::next(first, size / 2 + 1);
-            std::forward_list<Args...> left(collection.get_allocator());
+            auto middle = cxx14::next(first, size / 2 + 1);
+            cxx14::forward_list<Args...> left(collection.get_allocator());
             left.splice_after(left.before_begin(), collection, first, middle);
 
             // Recursively sort, then merge
             flist_merge_sort(left, size / 2, compare, projection);
             flist_merge_sort(collection, size - size / 2, compare, projection);
-            collection.merge(std::move(left), make_projection_compare(std::move(compare),
-                                                                      std::move(projection)));
+            collection.merge(cxx14::move(left), make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                                                                      static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
     }
 
@@ -73,7 +74,7 @@ namespace cppsort
         detail::container_aware_adapter_base<merge_sorter>,
         detail::sorter_facade_fptr<
             container_aware_adapter<merge_sorter>,
-            std::is_empty<merge_sorter>::value
+            cxx14::is_empty<merge_sorter>::value
         >
     {
         using detail::container_aware_adapter_base<merge_sorter>::operator();
@@ -82,31 +83,31 @@ namespace cppsort
         constexpr explicit container_aware_adapter(merge_sorter) noexcept {}
 
         ////////////////////////////////////////////////////////////
-        // std::list
+        // cxx14::list
 
         template<typename... Args>
-        auto operator()(std::list<Args...>& iterable) const
+        auto operator()(cxx14::list<Args...>& iterable) const
             -> void
         {
-            detail::list_merge_sort(iterable, std::less<>{}, utility::identity{});
+            detail::list_merge_sort(iterable, cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::list<Args...>, Compare>
             >
         {
-            detail::list_merge_sort(iterable, std::move(compare), utility::identity{});
+            detail::list_merge_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>>
+                is_projection_v<Projection, cxx14::list<Args...>>
             >
         {
-            detail::list_merge_sort(iterable, std::less<>{}, std::move(projection));
+            detail::list_merge_sort(iterable, cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -114,45 +115,45 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::list<Args...>, Compare>
             >
         >
-        auto operator()(std::list<Args...>& iterable,
+        auto operator()(cxx14::list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
-            detail::list_merge_sort(iterable, std::move(compare), std::move(projection));
+            detail::list_merge_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::forward_list
+        // cxx14::forward_list
 
         template<typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable) const
+        auto operator()(cxx14::forward_list<Args...>& iterable) const
             -> void
         {
             detail::flist_merge_sort(iterable, utility::size(iterable),
-                                     std::less<>{}, utility::identity{});
+                                     cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::forward_list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::forward_list<Args...>, Compare>
             >
         {
             detail::flist_merge_sort(iterable, utility::size(iterable),
-                                     std::move(compare), utility::identity{});
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>>
+                is_projection_v<Projection, cxx14::forward_list<Args...>>
             >
         {
             detail::flist_merge_sort(iterable, utility::size(iterable),
-                                     std::less<>{}, std::move(projection));
+                                     cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -160,15 +161,15 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::forward_list<Args...>, Compare>
             >
         >
-        auto operator()(std::forward_list<Args...>& iterable,
+        auto operator()(cxx14::forward_list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
             detail::flist_merge_sort(iterable, utility::size(iterable),
-                                     std::move(compare), std::move(projection));
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     };
 }

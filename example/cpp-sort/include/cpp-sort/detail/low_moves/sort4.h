@@ -16,6 +16,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "../min_element.h"
 #include "../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,7 +27,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -43,7 +44,7 @@ namespace detail
             {
                 iter_swap(min, first);
             }
-            low_moves_sorter<3u>{}(first+1u, last, std::move(compare), std::move(projection));
+            low_moves_sorter<3u>{}(first+1u, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     };
 }}

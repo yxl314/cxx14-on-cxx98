@@ -21,13 +21,14 @@
 #include <cpp-sort/utility/functional.h>
 #include "../min_element.h"
 #include "../type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
     namespace detail
     {
         template<typename Compare, typename Projection, typename... Args>
-        auto list_selection_sort(std::list<Args...>& collection,
+        auto list_selection_sort(cxx14::list<Args...>& collection,
                                  Compare compare, Projection projection)
             -> void
         {
@@ -48,7 +49,7 @@ namespace cppsort
         }
 
         template<typename Compare, typename Projection, typename... Args>
-        auto flist_selection_sort(std::forward_list<Args...>& collection,
+        auto flist_selection_sort(cxx14::forward_list<Args...>& collection,
                                   Compare compare, Projection projection)
             -> void
         {
@@ -57,13 +58,13 @@ namespace cppsort
 
             auto first = collection.before_begin();
             auto last = collection.end();
-            while (std::next(first) != last)
+            while (cxx14::next(first) != last)
             {
                 auto min_it = first;
                 auto it = first;
-                while (std::next(it) != last)
+                while (cxx14::next(it) != last)
                 {
-                    if (comp(proj(*std::next(it)), proj(*std::next(min_it))))
+                    if (comp(proj(*cxx14::next(it)), proj(*cxx14::next(min_it))))
                     {
                         min_it = it;
                     }
@@ -81,7 +82,7 @@ namespace cppsort
         detail::container_aware_adapter_base<selection_sorter>,
         detail::sorter_facade_fptr<
             container_aware_adapter<selection_sorter>,
-            std::is_empty<selection_sorter>::value
+            cxx14::is_empty<selection_sorter>::value
         >
     {
         using detail::container_aware_adapter_base<selection_sorter>::operator();
@@ -90,31 +91,31 @@ namespace cppsort
         constexpr explicit container_aware_adapter(selection_sorter) noexcept {}
 
         ////////////////////////////////////////////////////////////
-        // std::list
+        // cxx14::list
 
         template<typename... Args>
-        auto operator()(std::list<Args...>& iterable) const
+        auto operator()(cxx14::list<Args...>& iterable) const
             -> void
         {
-            detail::list_selection_sort(iterable, std::less<>{}, utility::identity{});
+            detail::list_selection_sort(iterable, cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::list<Args...>, Compare>
             >
         {
-            detail::list_selection_sort(iterable, std::move(compare), utility::identity{});
+            detail::list_selection_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>>
+                is_projection_v<Projection, cxx14::list<Args...>>
             >
         {
-            detail::list_selection_sort(iterable, std::less<>{}, std::move(projection));
+            detail::list_selection_sort(iterable, cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -122,42 +123,42 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::list<Args...>, Compare>
             >
         >
-        auto operator()(std::list<Args...>& iterable,
+        auto operator()(cxx14::list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
-            detail::list_selection_sort(iterable, std::move(compare), std::move(projection));
+            detail::list_selection_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::forward_list
+        // cxx14::forward_list
 
         template<typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable) const
+        auto operator()(cxx14::forward_list<Args...>& iterable) const
             -> void
         {
-            detail::flist_selection_sort(iterable, std::less<>{}, utility::identity{});
+            detail::flist_selection_sort(iterable, cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::forward_list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::forward_list<Args...>, Compare>
             >
         {
-            detail::flist_selection_sort(iterable, std::move(compare), utility::identity{});
+            detail::flist_selection_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>>
+                is_projection_v<Projection, cxx14::forward_list<Args...>>
             >
         {
-            detail::flist_selection_sort(iterable, std::less<>{}, std::move(projection));
+            detail::flist_selection_sort(iterable, cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -165,14 +166,14 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::forward_list<Args...>, Compare>
             >
         >
-        auto operator()(std::forward_list<Args...>& iterable,
+        auto operator()(cxx14::forward_list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
-            detail::flist_selection_sort(iterable, std::move(compare), std::move(projection));
+            detail::flist_selection_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     };
 }

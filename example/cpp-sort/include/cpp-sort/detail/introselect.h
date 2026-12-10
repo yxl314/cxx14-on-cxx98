@@ -20,6 +20,7 @@
 #include "partition.h"
 #include "selection_sort.h"
 #include "swap_if.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,21 +29,21 @@ namespace detail
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto small_sort(ForwardIterator first, ForwardIterator last,
                     Compare compare, Projection projection,
-                    std::forward_iterator_tag)
+                    cxx14::forward_iterator_tag)
         -> void
     {
-        selection_sort(std::move(first), std::move(last),
-                       std::move(compare), std::move(projection));
+        selection_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename BidirectionalIterator, typename Compare, typename Projection>
     auto small_sort(BidirectionalIterator first, BidirectionalIterator last,
                     Compare compare, Projection projection,
-                    std::bidirectional_iterator_tag)
+                    cxx14::bidirectional_iterator_tag)
         -> void
     {
-        insertion_sort(std::move(first), std::move(last),
-                       std::move(compare), std::move(projection));
+        insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename ForwardIterator, typename Compare, typename Projection>
@@ -51,7 +52,7 @@ namespace detail
         -> void
     {
         using category = iterator_category_t<ForwardIterator>;
-        small_sort(first, last, std::move(compare), std::move(projection),
+        small_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                    category{});
     }
 
@@ -132,7 +133,7 @@ namespace detail
                 auto it4 = ++first;
                 auto it5 = ++first;
                 return iter_median_5(it1, it2, it3, it4, it5,
-                                     std::move(compare), std::move(projection));
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
             default:
                 CPPSORT_UNREACHABLE;
@@ -155,7 +156,7 @@ namespace detail
         using utility::iter_swap;
 
         if (size <= 5) {
-            return iter_median_rest(first, size, std::move(compare), std::move(projection));
+            return iter_median_rest(first, size, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         // Iterator over the collection
@@ -194,7 +195,7 @@ namespace detail
 
         // Mutual recursion with introselect
         return introselect(first, last, size / 2, size,
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -202,18 +203,18 @@ namespace detail
 
     template<typename Iterator>
     auto last_it(Iterator first, Iterator, difference_type_t<Iterator> size,
-                 std::forward_iterator_tag)
+                 cxx14::forward_iterator_tag)
         -> Iterator
     {
-        return std::next(first, size - 1);
+        return cxx14::next(first, size - 1);
     }
 
     template<typename Iterator>
     auto last_it(Iterator, Iterator last, difference_type_t<Iterator>,
-                 std::bidirectional_iterator_tag)
+                 cxx14::bidirectional_iterator_tag)
         -> Iterator
     {
-        return std::prev(last);
+        return cxx14::prev(last);
     }
 
     template<typename Iterator>
@@ -231,27 +232,27 @@ namespace detail
     auto pick_pivot(ForwardIterator first, ForwardIterator last,
                     difference_type_t<ForwardIterator> size, int bad_allowed,
                     Compare compare, Projection projection)
-        -> std::pair<ForwardIterator, ForwardIterator>
+        -> cxx14::pair<ForwardIterator, ForwardIterator>
     {
         if (bad_allowed > 0) {
-            auto it1 = std::next(first, size / 8);
-            auto it2 = std::next(it1, size / 8);
-            auto it3 = std::next(it2, size / 8);
-            auto middle = std::next(it3, size/2 - 3*(size/8));
-            auto it4 = std::next(middle, size / 8);
-            auto it5 = std::next(it4, size / 8);
-            auto it6 = std::next(it5, size / 8);
+            auto it1 = cxx14::next(first, size / 8);
+            auto it2 = cxx14::next(it1, size / 8);
+            auto it3 = cxx14::next(it2, size / 8);
+            auto middle = cxx14::next(it3, size/2 - 3*(size/8));
+            auto it4 = cxx14::next(middle, size / 8);
+            auto it5 = cxx14::next(it4, size / 8);
+            auto it6 = cxx14::next(it5, size / 8);
             auto last_1 = last_it(it6, last, size - size/2 - 3*(size/8));
 
             iter_sort3(first, it1, it2, compare, projection);
             iter_sort3(it3, middle, it4, compare, projection);
             iter_sort3(it5, it6, last_1, compare, projection);
-            auto median_it = iter_sort3(it1, middle, it6, std::move(compare), std::move(projection));
-            return std::make_pair(median_it, last_1);
+            auto median_it = iter_sort3(it1, middle, it6, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
+            return cxx14::make_pair(median_it, last_1);
         } else {
             auto last_1 = last_it(first, last, size);
             auto median_it = median_of_medians(first, last, size, compare, projection);
-            return std::make_pair(median_it, last_1);
+            return cxx14::make_pair(median_it, last_1);
         }
     }
 
@@ -277,7 +278,7 @@ namespace detail
             auto median_it = temp.first;
             auto last_1 = temp.second;
 
-            // Put the pivot at position std::prev(last) and partition
+            // Put the pivot at position cxx14::prev(last) and partition
             iter_swap(median_it, last_1);
             auto&& pivot1 = proj(*last_1);
             auto middle1 = detail::partition(
@@ -289,15 +290,15 @@ namespace detail
             iter_swap(middle1, last_1);
             auto&& pivot2 = proj(*middle1);
             auto middle2 = detail::partition(
-                std::next(middle1), last,
+                cxx14::next(middle1), last,
                 [&](auto&& elem) { return not comp(pivot2, proj(elem)); }
             );
 
             // Recursive call: heuristic trick here: in real world cases,
             // the middle partition is more likely to be smaller than the
             // right one, so computing its size should generally be cheaper
-            auto size_left = std::distance(first, middle1);
-            auto size_middle = std::distance(middle1, middle2);
+            auto size_left = cxx14::distance(first, middle1);
+            auto size_middle = cxx14::distance(middle1, middle2);
             auto size_right = size - size_left - size_middle;
 
             // We're done if the nth element is in the middle partition
@@ -310,13 +311,13 @@ namespace detail
                 size = size_right;
             } else {
                 // Return an iterator to the nth element
-                return std::next(middle1, nth_pos - size_left);
+                return cxx14::next(middle1, nth_pos - size_left);
             }
             --bad_allowed;
         }
         // Fallback when the collection is small enough
-        small_sort(first, last, std::move(compare), std::move(projection));
-        return std::next(first, nth_pos);
+        small_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
+        return cxx14::next(first, nth_pos);
     }
 }}
 

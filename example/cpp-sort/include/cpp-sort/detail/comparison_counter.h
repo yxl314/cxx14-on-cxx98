@@ -11,6 +11,7 @@
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/branchless_traits.h>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -22,7 +23,7 @@ namespace cppsort
             public:
 
                 comparison_counter(Compare compare, CountType& count):
-                    compare(std::move(compare)),
+                    compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
                     count(count)
                 {}
 
@@ -32,7 +33,7 @@ namespace cppsort
                 {
                     ++count;
                     auto&& comp = utility::as_function(compare);
-                    return comp(std::forward<T>(lhs), std::forward<U>(rhs));
+                    return comp(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
 
                 // Accessible member data

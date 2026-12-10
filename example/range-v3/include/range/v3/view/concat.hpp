@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_CONCAT_HPP
 #define RANGES_V3_VIEW_CONCAT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -44,7 +46,7 @@ namespace ranges
     namespace detail
     {
         template<typename State, typename Value>
-        using concat_cardinality_ = std::integral_constant<
+        using concat_cardinality_ = ranges::cxx14_port::integral_constant<
             cardinality,
             State::value == infinite || Value::value == infinite
                 ? infinite
@@ -57,7 +59,7 @@ namespace ranges
         template<typename... Rngs>
         using concat_cardinality =
             meta::fold<meta::list<range_cardinality<Rngs>...>,
-                       std::integral_constant<cardinality, static_cast<cardinality>(0)>,
+                       ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(0)>,
                        meta::quote<concat_cardinality_>>;
     } // namespace detail
     /// \endcond

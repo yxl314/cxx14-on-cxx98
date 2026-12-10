@@ -21,6 +21,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/scope_exit.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -48,10 +49,10 @@ namespace cppsort
             });
 
             // Sort the elements in the memory buffer
-            return sorter(buffer.begin(), buffer.end(), std::forward<Args>(args)...);
+            return sorter(buffer.begin(), buffer.end(), static_cast<Args&&>(args)...);
 #else
             // Sort the elements in the memory buffer
-            sorter(buffer.begin(), buffer.end(), std::forward<Args>(args)...);
+            sorter(buffer.begin(), buffer.end(), static_cast<Args&&>(args)...);
             // Copy the sorted elements back in the original collection
             std::move(buffer.begin(), buffer.end(), first);
 #endif
@@ -64,7 +65,7 @@ namespace cppsort
         detail::check_is_always_stable<Sorter>,
         detail::sorter_facade_fptr<
             out_of_place_adapter<Sorter>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         ////////////////////////////////////////////////////////////
@@ -73,7 +74,7 @@ namespace cppsort
         out_of_place_adapter() = default;
 
         constexpr explicit out_of_place_adapter(Sorter sorter):
-            utility::adapter_storage<Sorter>(std::move(sorter))
+            utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         ////////////////////////////////////////////////////////////
@@ -83,8 +84,8 @@ namespace cppsort
         auto operator()(Iterator first, Iterator last, Args&&... args) const
             -> decltype(auto)
         {
-            auto size = std::distance(first, last);
-            return detail::sort_out_of_place(first, last, size, this->get(), std::forward<Args>(args)...);
+            auto size = cxx14::distance(first, last);
+            return detail::sort_out_of_place(first, last, size, this->get(), static_cast<Args&&>(args)...);
         }
 
         template<typename Iterable, typename... Args>
@@ -94,13 +95,13 @@ namespace cppsort
             // Might be an optimization for forward/bidirectional iterables
             auto size = utility::size(iterable);
             return detail::sort_out_of_place(std::begin(iterable), std::end(iterable), size,
-                                             this->get(), std::forward<Args>(args)...);
+                                             this->get(), static_cast<Args&&>(args)...);
         }
 
         ////////////////////////////////////////////////////////////
         // Sorter traits
 
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = cxx14::forward_iterator_tag;
     };
 
     ////////////////////////////////////////////////////////////

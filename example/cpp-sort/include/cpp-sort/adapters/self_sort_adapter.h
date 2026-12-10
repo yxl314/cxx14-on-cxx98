@@ -31,7 +31,7 @@ namespace cppsort
             typename... Args
         >
         using has_sort_method_t
-            = decltype(std::declval<Iterable&>().sort(utility::as_function(std::declval<Args&>())...));
+            = decltype(cxx14::declval<Iterable&>().sort(utility::as_function(cxx14::declval<Args&>())...));
 
         template<
             typename Iterable,
@@ -45,7 +45,7 @@ namespace cppsort
             typename... Args
         >
         using has_stable_sort_method_t
-            = decltype(std::declval<Iterable&>().stable_sort(utility::as_function(std::declval<Args&>())...));
+            = decltype(cxx14::declval<Iterable&>().stable_sort(utility::as_function(cxx14::declval<Args&>())...));
 
         template<
             typename Iterable,
@@ -64,7 +64,7 @@ namespace cppsort
         detail::check_iterator_category<Sorter>,
         detail::sorter_facade_fptr<
             self_sort_adapter<Sorter>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         ////////////////////////////////////////////////////////////
@@ -73,7 +73,7 @@ namespace cppsort
         self_sort_adapter() = default;
 
         constexpr explicit self_sort_adapter(Sorter sorter):
-            utility::adapter_storage<Sorter>(std::move(sorter))
+            utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         ////////////////////////////////////////////////////////////
@@ -83,10 +83,10 @@ namespace cppsort
         auto operator()(Iterable&& iterable, Args&&... args) const
             -> detail::enable_if_t<
                 detail::has_sort_method<Iterable, Args...>,
-                decltype(std::forward<Iterable>(iterable).sort(utility::as_function(args)...))
+                decltype(static_cast<Iterable&&>(iterable).sort(utility::as_function(args)...))
             >
         {
-            return std::forward<Iterable>(iterable).sort(utility::as_function(args)...);
+            return static_cast<Iterable&&>(iterable).sort(utility::as_function(args)...);
         }
 
         template<typename Iterable, typename... Args>
@@ -94,10 +94,10 @@ namespace cppsort
             -> detail::enable_if_t<
                 not detail::has_sort_method<Iterable, Args...> &&
                 detail::has_stable_sort_method<Iterable, Args...>,
-                decltype(std::forward<Iterable>(iterable).stable_sort(utility::as_function(args)...))
+                decltype(static_cast<Iterable&&>(iterable).stable_sort(utility::as_function(args)...))
             >
         {
-            return std::forward<Iterable>(iterable).stable_sort(utility::as_function(args)...);
+            return static_cast<Iterable&&>(iterable).stable_sort(utility::as_function(args)...);
         }
 
         template<typename Iterable, typename... Args>
@@ -105,25 +105,25 @@ namespace cppsort
             -> detail::enable_if_t<
                 not detail::has_sort_method<Iterable, Args...> &&
                 not detail::has_stable_sort_method<Iterable, Args...>,
-                decltype(this->get()(std::forward<Iterable>(iterable), std::forward<Args>(args)...))
+                decltype(this->get()(static_cast<Iterable&&>(iterable), static_cast<Args&&>(args)...))
             >
         {
-            return this->get()(std::forward<Iterable>(iterable), std::forward<Args>(args)...);
+            return this->get()(static_cast<Iterable&&>(iterable), static_cast<Args&&>(args)...);
         }
 
         template<typename Iterator, typename... Args>
         auto operator()(Iterator first, Iterator last, Args&&... args) const
-            -> decltype(this->get()(std::move(first), std::move(last),
-                                    std::forward<Args>(args)...))
+            -> decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                    static_cast<Args&&>(args)...))
         {
-            return this->get()(std::move(first), std::move(last),
-                               std::forward<Args>(args)...);
+            return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                               static_cast<Args&&>(args)...);
         }
 
         ////////////////////////////////////////////////////////////
         // Sorter traits
 
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
     ////////////////////////////////////////////////////////////
@@ -138,46 +138,47 @@ namespace cppsort
     struct is_stable<self_sort_adapter<Sorter>(Args...)>:
         detail::conditional_t<
             detail::has_sort_method<Args...>,
-            std::false_type,
+            cxx14::false_type,
             detail::conditional_t<
                 detail::has_stable_sort_method<Args...>,
-                std::true_type,
+                cxx14::true_type,
                 is_stable<Sorter(Args...)>
             >
         >
     {};
 
     template<typename Sorter, typename T>
-    struct is_stable<self_sort_adapter<Sorter>(std::forward_list<T>&)>:
-        std::true_type
+    struct is_stable<self_sort_adapter<Sorter>(cxx14::forward_list<T>&)>:
+        cxx14::true_type
     {};
 
     template<typename Sorter, typename T, typename Function>
-    struct is_stable<self_sort_adapter<Sorter>(std::forward_list<T>&, Function)>:
+    struct is_stable<self_sort_adapter<Sorter>(cxx14::forward_list<T>&, Function)>:
         detail::conditional_t<
-            is_projection_v<Function, std::forward_list<T>&>,
-            is_stable<Sorter(std::forward_list<T>&, Function)>,
-            std::true_type
+            is_projection_v<Function, cxx14::forward_list<T>&>,
+            is_stable<Sorter(cxx14::forward_list<T>&, Function)>,
+            cxx14::true_type
         >
     {};
 
     template<typename Sorter, typename T>
-    struct is_stable<self_sort_adapter<Sorter>(std::list<T>&)>:
-        std::true_type
+    struct is_stable<self_sort_adapter<Sorter>(cxx14::list<T>&)>:
+        cxx14::true_type
     {};
 
     template<typename Sorter, typename T, typename Function>
-    struct is_stable<self_sort_adapter<Sorter>(std::list<T>&, Function)>:
+    struct is_stable<self_sort_adapter<Sorter>(cxx14::list<T>&, Function)>:
         detail::conditional_t<
-            is_projection_v<Function, std::list<T>&>,
-            is_stable<Sorter(std::list<T>&, Function)>,
-            std::true_type
+            is_projection_v<Function, cxx14::list<T>&>,
+            is_stable<Sorter(cxx14::list<T>&, Function)>,
+            cxx14::true_type
         >
     {};
 }
 
 #ifdef CPPSORT_ADAPTERS_STABLE_ADAPTER_DONE_
 #include "../detail/stable_adapter_self_sort_adapter.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #define CPPSORT_ADAPTERS_SELF_SORT_ADAPTER_DONE_

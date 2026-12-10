@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_REPEAT_N_HPP
 #define RANGES_V3_VIEW_REPEAT_N_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <range/v3/range_fwd.hpp>
@@ -55,7 +57,7 @@ namespace ranges
         public:
             cursor() = default;
             cursor(Val const & value, std::ptrdiff_t n)
-              : value_(std::addressof(value))
+              : value_(cxx14::addressof(value))
               , n_(n)
             {}
             Val const & read() const

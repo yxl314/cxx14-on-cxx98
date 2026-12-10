@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_TRANSFORM_HPP
 #define RANGES_V3_VIEW_TRANSFORM_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -498,7 +500,7 @@ namespace ranges
         template(typename Rng, typename Fun)(
         concept (transformable_range_)(Rng, Fun),
             regular_invocable<Fun &, range_reference_t<Rng>> AND
-            (!std::is_void<indirect_result_t<Fun &, iterator_t<Rng>>>::value)
+            (!ranges::cxx14_port::is_void<indirect_result_t<Fun &, iterator_t<Rng>>>::value)
         );
         /// \concept transformable_range
         /// \brief The \c transformable_range concept
@@ -513,7 +515,7 @@ namespace ranges
         template(typename Rng1, typename Rng2, typename Fun)(
         concept (transformable_ranges_)(Rng1, Rng2, Fun),
             regular_invocable<Fun &, range_reference_t<Rng1>, range_reference_t<Rng2>> AND
-            (!std::is_void<
+            (!ranges::cxx14_port::is_void<
                 indirect_result_t<Fun &, iterator_t<Rng1>, iterator_t<Rng2>>>::value)
         );
         /// \concept transformable_ranges
@@ -602,7 +604,7 @@ namespace ranges
         }
         template(typename Rng, typename F)(
             requires input_range<Rng> AND copy_constructible<F> AND view_<Rng> AND
-                std::is_object<F>::value AND
+                cxx14::is_object<F>::value AND
                     regular_invocable<F &, iter_reference_t<iterator_t<Rng>>>)
             using transform_view = ranges::transform_view<Rng, F>;
     } // namespace cpp20

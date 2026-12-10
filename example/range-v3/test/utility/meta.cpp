@@ -75,12 +75,12 @@ static_assert(std::is_same<invoke<uncurry<curry<quote_trait<id>>>, std::tuple<in
               "");
 
 template<typename, typename, typename = void>
-struct can_invoke_ : std::false_type
+struct can_invoke_ : ranges::cxx14_port::false_type
 {
 };
 
 template<typename F, typename... As>
-struct can_invoke_<F, meta::list<As...>, meta::void_<meta::invoke<F, As...>>> : std::true_type
+struct can_invoke_<F, meta::list<As...>, meta::void_<meta::invoke<F, As...>>> : ranges::cxx14_port::true_type
 {
 };
 
@@ -171,12 +171,12 @@ static_assert(std::is_same<test_lazy_if_<void>, void>::value, "");
 // Test that and_ gets short-circuited:
 template<typename T>
 using test_lazy_and_ = let<lazy::and_<std::is_void<T>, defer<std::is_convertible, T>>>;
-static_assert(std::is_same<test_lazy_and_<int>, std::false_type>::value, "");
+static_assert(std::is_same<test_lazy_and_<int>, ranges::cxx14_port::false_type>::value, "");
 
 // Test that and_ gets short-circuited:
 template<typename T>
 using test_lazy_or_ = let<lazy::or_<std::is_void<T>, defer<std::is_convertible, T>>>;
-static_assert(std::is_same<test_lazy_or_<void>, std::true_type>::value, "");
+static_assert(std::is_same<test_lazy_or_<void>, ranges::cxx14_port::true_type>::value, "");
 
 template<typename A, int B = 0>
 struct lambda_test

@@ -14,6 +14,7 @@
 #include <cpp-sort/utility/buffer.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -43,6 +44,17 @@ namespace
 
         throw_on_move(const throw_on_move&) = delete;
         throw_on_move& operator=(throw_on_move&) = delete;
+
+        // Port adaptation: cxx14 tag/rvalue move entry points.
+        throw_on_move(const cxx14::tag<throw_on_move>& other):
+            throw_on_move(static_cast<throw_on_move&&>(other.get()))
+        {}
+
+        auto operator=(const cxx14::tag<throw_on_move>& other)
+            -> throw_on_move&
+        {
+            return *this = static_cast<throw_on_move&&>(other.get());
+        }
 
         throw_on_move(throw_on_move&& other):
             value(other.value)
@@ -114,11 +126,11 @@ TEMPLATE_TEST_CASE( "random-access sorters against throwing move operations", "[
     correctly_destructed = 0;
     moves_count = 0;
 
-    SECTION( "with std::vector" )
+    SECTION( "with cxx14::vector" )
     {
         try {
-            std::vector<throw_on_move> collection; collection.reserve(250);
-            distribution(std::back_inserter(collection), 250);
+            cxx14::vector<throw_on_move> collection; collection.reserve(250);
+            distribution(cxx14::back_inserter(collection), 250);
 
             TestType sorter;
             sorter(collection);
@@ -130,11 +142,11 @@ TEMPLATE_TEST_CASE( "random-access sorters against throwing move operations", "[
         }
     }
 
-    SECTION( "with std::deque" )
+    SECTION( "with cxx14::deque" )
     {
         try {
-            std::deque<throw_on_move> collection;
-            distribution(std::back_inserter(collection), 250);
+            cxx14::deque<throw_on_move> collection;
+            distribution(cxx14::back_inserter(collection), 250);
 
             TestType sorter;
             sorter(collection);
@@ -167,8 +179,8 @@ TEMPLATE_TEST_CASE( "bidirectional sorters against throwing move operations", "[
     moves_count = 0;
 
     try {
-        std::list<throw_on_move> collection;
-        distribution(std::back_inserter(collection), 250);
+        cxx14::list<throw_on_move> collection;
+        distribution(cxx14::back_inserter(collection), 250);
 
         TestType sorter;
         sorter(collection);
@@ -196,8 +208,8 @@ TEMPLATE_TEST_CASE( "forward sorters against throwing move operations", "[sorter
     moves_count = 0;
 
     try {
-        std::forward_list<throw_on_move> collection;
-        distribution(std::front_inserter(collection), 250);
+        cxx14::forward_list<throw_on_move> collection;
+        distribution(cxx14::front_inserter(collection), 250);
 
         TestType sorter;
         sorter(collection);

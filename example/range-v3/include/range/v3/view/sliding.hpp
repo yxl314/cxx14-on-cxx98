@@ -16,6 +16,8 @@
 #ifndef RANGES_V3_VIEW_SLIDING_HPP
 #define RANGES_V3_VIEW_SLIDING_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -49,7 +51,7 @@ namespace ranges
         };
 
         template<typename Rng>
-        using caching = std::integral_constant<
+        using caching = ranges::cxx14_port::integral_constant<
             cache, random_access_range<Rng> && sized_range<Rng>
                        ? cache::none
                        : bidirectional_range<Rng> && common_range<Rng> ? cache::last
@@ -66,7 +68,7 @@ namespace ranges
     {
         template<typename Rng>
         using uncounted_t =
-            decltype(ranges::uncounted(std::declval<iterator_t<Rng> &>()));
+            decltype(ranges::uncounted(cxx14::declval<iterator_t<Rng> &>()));
 
         template<typename Rng, bool = (bool)random_access_range<Rng>>
         struct trailing

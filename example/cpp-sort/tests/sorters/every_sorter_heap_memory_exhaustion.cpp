@@ -11,6 +11,7 @@
 #include <cpp-sort/sorters.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/memory_exhaustion.h>
+#include <cxx14/cxx14.hpp>
 
 //
 // Specific tests to check that a selection of sorters still run fine
@@ -35,16 +36,16 @@ TEMPLATE_TEST_CASE( "heap exhaustion for random-access sorters", "[sorters][heap
                     cppsort::std_sorter,
                     cppsort::wiki_sorter<> )
 {
-    std::vector<int> collection; collection.reserve(491);
+    cxx14::vector<int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "heap exhaustion for bidirectional sorters", "[sorters][heap_exhaustion]",
@@ -54,16 +55,16 @@ TEMPLATE_TEST_CASE( "heap exhaustion for bidirectional sorters", "[sorters][heap
                     cppsort::quick_sorter,
                     cppsort::selection_sorter )
 {
-    std::list<int> collection;
+    cxx14::list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "heap exhaustion for forward sorters", "[sorters][heap_exhaustion]",
@@ -72,14 +73,14 @@ TEMPLATE_TEST_CASE( "heap exhaustion for forward sorters", "[sorters][heap_exhau
                     cppsort::quick_sorter,
                     cppsort::selection_sorter )
 {
-    std::forward_list<int> collection;
+    cxx14::forward_list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::front_inserter(collection), 491, -125);
+    distribution(cxx14::front_inserter(collection), 491, -125);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

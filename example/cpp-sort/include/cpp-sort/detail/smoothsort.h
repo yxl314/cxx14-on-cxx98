@@ -29,6 +29,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
 #include "config.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -273,7 +274,7 @@ namespace detail
         }
 
         /* Finally, rebalance the current heap. */
-        RebalanceSingleHeap(itr, lastHeapSize, std::move(compare), std::move(projection));
+        RebalanceSingleHeap(itr, lastHeapSize, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
       }
 
       /*
@@ -386,11 +387,11 @@ namespace detail
         /* If this isn't a final heap, then just rebalance the current heap. */
         if (!isLast)
           RebalanceSingleHeap(end, shape.smallestTreeSize,
-                              std::move(compare), std::move(projection));
+                              static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         /* Otherwise do a full rectify to put this node in its place. */
         else
           LeonardoHeapRectify(begin, end + 1, shape,
-                              std::move(compare), std::move(projection));
+                              static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
       }
 
       /*

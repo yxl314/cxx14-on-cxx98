@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_DROP_HPP
 #define RANGES_V3_VIEW_DROP_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -55,17 +57,17 @@ namespace ranges
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng>>)
         iterator_t<meta::const_if_c<Const, Rng>> //
-        get_begin_(std::true_type, std::true_type) const
+        get_begin_(ranges::cxx14_port::true_type, ranges::cxx14_port::true_type) const
         {
             CPP_assert(random_access_range<meta::const_if_c<Const, Rng>>);
             return next(ranges::begin(rng_), n_, ranges::end(rng_));
         }
-        iterator_t<Rng> get_begin_(std::true_type, std::false_type)
+        iterator_t<Rng> get_begin_(ranges::cxx14_port::true_type, ranges::cxx14_port::false_type)
         {
             CPP_assert(random_access_range<Rng>);
             return next(ranges::begin(rng_), n_, ranges::end(rng_));
         }
-        iterator_t<Rng> get_begin_(std::false_type, detail::ignore_t)
+        iterator_t<Rng> get_begin_(ranges::cxx14_port::false_type, detail::ignore_t)
         {
             CPP_assert(!random_access_range<Rng>);
             using cache_t =
@@ -87,7 +89,7 @@ namespace ranges
         iterator_t<Rng> begin()
         {
             return this->get_begin_(meta::bool_<random_access_range<Rng>>{},
-                                    std::false_type{});
+                                    ranges::cxx14_port::false_type{});
         }
         sentinel_t<Rng> end()
         {
@@ -97,7 +99,7 @@ namespace ranges
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)
         iterator_t<meta::const_if_c<Const, Rng>> begin() const
         {
-            return this->get_begin_(std::true_type{}, std::true_type{});
+            return this->get_begin_(ranges::cxx14_port::true_type{}, ranges::cxx14_port::true_type{});
         }
         template(bool Const = true)(
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)

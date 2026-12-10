@@ -26,6 +26,7 @@
 #include "iterator_traits.h"
 #include "memory.h"
 #include "rotate.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -62,7 +63,7 @@ namespace detail
         if (len <= buffer.size()) {
             // The buffer is big enough to use
             destruct_n<rvalue_type> d(0);
-            std::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h(buffer.data(), d);
+            cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h(buffer.data(), d);
             // Move the falses into the temporary buffer, and the trues to the front of the line
             // Update first to always point to the end of the trues
             auto ptr = buffer.data();
@@ -94,7 +95,7 @@ namespace detail
         // len >= 4
         auto m = first;
         auto len2 = len / 2;  // len2 >= 2
-        std::advance(m, len2);
+        cxx14::advance(m, len2);
         // recurse on [first, m-1], except reduce m-1 until *(m-1) is true, *first know to be false
         // F????????????????T
         // f       m        l
@@ -126,7 +127,7 @@ namespace detail
         }
         // TTTFFFFFTTTF?????T
         // f  ff   m  m1    l
-        second_false = stable_partition(m1, last, std::move(pred), len_half, buffer);
+        second_false = stable_partition(m1, last, static_cast<typename std::remove_reference<decltype((pred))>::type&&>(pred), len_half, buffer);
     second_half_done:
         // TTTFFFFFTTTTTFFFFF
         // f  ff   m    sf  l
@@ -175,7 +176,7 @@ namespace detail
         if (len >= alloc_limit) {
             buffer.try_grow(len);
         }
-        return stable_partition(first, last, std::move(pred), len, buffer);
+        return stable_partition(first, last, static_cast<typename std::remove_reference<decltype((pred))>::type&&>(pred), len, buffer);
     }
 }}
 

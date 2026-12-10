@@ -11,6 +11,7 @@
 #include <cpp-sort/adapters.h>
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -18,11 +19,11 @@ namespace
     {
         template<
             typename Iterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, Iterator, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterator, Iterator, Compare={}, Projection={}) const
             -> int
@@ -30,19 +31,19 @@ namespace
             return 42;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 
     struct return_sorter_impl2
     {
         template<
             typename Iterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, Iterator, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterator, Iterator, Compare={}, Projection={}) const
             -> int
@@ -50,8 +51,8 @@ namespace
             return 43;
         }
 
-        using iterator_category = std::forward_iterator_tag;
-        using is_always_stable = std::true_type;
+        using iterator_category = cxx14::forward_iterator_tag;
+        using is_always_stable = cxx14::true_type;
     };
 
     struct return_sorter:
@@ -67,8 +68,8 @@ TEST_CASE( "check that adapters correctly forward the result of the wrapped sort
            "[adapters]" )
 {
     // Collections to "sort"
-    std::vector<int> vec;
-    std::list<int> li;
+    cxx14::vector<int> vec;
+    cxx14::list<int> li;
 
     SECTION( "container_aware_adapter" )
     {
@@ -114,7 +115,7 @@ TEST_CASE( "check that adapters correctly forward the result of the wrapped sort
             return_sorter
         >{};
         CHECK( sort(vec) == 42 );
-        CHECK( sort(vec.begin(), vec.end(), std::less<>{}, cppsort::utility::identity{}) == 42 );
+        CHECK( sort(vec.begin(), vec.end(), cxx14::less<>{}, cppsort::utility::identity{}) == 42 );
         CHECK( sort(vec.begin(), vec.end(), cppsort::utility::identity{}) == 42 );
     }
 

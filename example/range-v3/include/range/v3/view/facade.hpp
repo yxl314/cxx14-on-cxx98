@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_FACADE_HPP
 #define RANGES_V3_VIEW_FACADE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -36,11 +38,11 @@ namespace ranges
     {
         template<typename Derived>
         using begin_cursor_t = detail::decay_t<decltype(
-            range_access::begin_cursor(std::declval<Derived &>()))>;
+            range_access::begin_cursor(cxx14::declval<Derived &>()))>;
 
         template<typename Derived>
         using end_cursor_t = detail::decay_t<decltype(
-            range_access::end_cursor(std::declval<Derived &>()))>;
+            range_access::end_cursor(cxx14::declval<Derived &>()))>;
 
         template<typename Derived>
         using facade_iterator_t = basic_iterator<begin_cursor_t<Derived>>;

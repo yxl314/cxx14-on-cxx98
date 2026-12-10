@@ -1,0 +1,8 @@
+PASS(REPRODUCED) r01_A1_is_nothrow_destructible.cpp
+PASS(REPRODUCED) r02_A2_rvalue_ref_traits.cpp
+PASS(REPRODUCED) r03_A4_move_only_traits.cpp
+PASS(REPRODUCED-COMPILE-ERROR) r04_B1_integral_constant_constexpr.cpp
+PASS(REPRODUCED) r04b_B1_value_ok.cpp
+PASS(REPRODUCED) r05_B2_std_tag_boundary.cpp
+PASS(REPRODUCED-COMPILE-ERROR) r06_B3_move_tag_vs_rvalue.cpp
+--- pass=7 fail=0

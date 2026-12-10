@@ -11,6 +11,7 @@
 #include <type_traits>
 #include <utility>
 #include "detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -21,7 +22,7 @@ namespace cppsort
 
         template<typename Function, typename T>
         using has_refine_method_t
-            = decltype(std::declval<Function&>().template refine<T>());
+            = decltype(cxx14::declval<Function&>().template refine<T>());
 
         template<typename Function, typename T>
         constexpr bool has_refine_method
@@ -52,12 +53,12 @@ namespace cppsort
     constexpr auto refined(Function&& func) noexcept
         -> Function&&
     {
-        return std::forward<Function>(func);
+        return static_cast<Function&&>(func);
     }
 
     template<typename T, typename Function>
     using refined_t = detail::remove_cvref_t<
-        decltype(refined<std::decay_t<T>>(std::declval<Function&>()))
+        decltype(refined<std::decay_t<T>>(cxx14::declval<Function&>()))
     >;
 }
 

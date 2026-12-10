@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ACTION_SHUFFLE_HPP
 #define RANGES_V3_ACTION_SHUFFLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/range_fwd.hpp>
 
 #include <range/v3/action/action.hpp>
@@ -53,7 +55,7 @@ namespace ranges
 
             template(typename Rng, typename Gen)(
                 requires random_access_range<Rng> AND permutable<iterator_t<Rng>> AND
-                    uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                    uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                     convertible_to<invoke_result_t<Gen &>, range_difference_t<Rng>>)
             Rng operator()(Rng && rng, Gen && gen) const
             {

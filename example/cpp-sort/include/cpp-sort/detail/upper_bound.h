@@ -14,6 +14,7 @@
 #include <cpp-sort/comparators/not_fn.h>
 #include "iterator_traits.h"
 #include "lower_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -27,9 +28,9 @@ namespace detail
     {
         return lower_bound_n(
             first, size,
-            std::forward<T>(value),
-            cppsort::not_fn(cppsort::flip(std::move(compare))),
-            std::move(projection)
+            static_cast<T&&>(value),
+            cppsort::not_fn(cppsort::flip(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))),
+            static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 
@@ -40,10 +41,10 @@ namespace detail
         -> ForwardIterator
     {
         return lower_bound_n(
-            first, std::distance(first, last),
-            std::forward<T>(value),
-            cppsort::not_fn(cppsort::flip(std::move(compare))),
-            std::move(projection)
+            first, cxx14::distance(first, last),
+            static_cast<T&&>(value),
+            cppsort::not_fn(cppsort::flip(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))),
+            static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 }}

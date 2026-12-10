@@ -10,6 +10,7 @@
 ////////////////////////////////////////////////////////////
 #include <utility>
 #include "swap_if.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -22,7 +23,7 @@ namespace detail
     {
         iter_swap_if(b, c, compare, projection);
         iter_swap_if(a, c, compare, projection);
-        iter_swap_if(a, b, std::move(compare), std::move(projection));
+        iter_swap_if(a, b, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return b; // Return median of 3
     }
 }}

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_PARTIAL_SUM_HPP
 #define RANGES_V3_VIEW_PARTIAL_SUM_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -157,8 +159,8 @@ namespace ranges
     public:
         partial_sum_view() = default;
         constexpr partial_sum_view(Rng rng, Fun fun) noexcept(
-            std::is_nothrow_move_constructible<Rng>::value &&
-                std::is_nothrow_move_constructible<Fun>::value)
+            ranges::cxx14_port::is_nothrow_move_constructible<Rng>::value &&
+                ranges::cxx14_port::is_nothrow_move_constructible<Fun>::value)
           : base_(std::move(rng))
           , fun_(std::move(fun))
         {}

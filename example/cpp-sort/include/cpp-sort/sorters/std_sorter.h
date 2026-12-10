@@ -20,6 +20,7 @@
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -32,7 +33,7 @@ namespace cppsort
         {
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename = detail::enable_if_t<not is_projection_iterator_v<
                     Compare, RandomAccessIterator
                 >>
@@ -49,15 +50,15 @@ namespace cppsort
                     "std_sorter requires at least random-access iterators"
                 );
 
-                std::sort(std::move(first), std::move(last),
+                cxx14::sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                           utility::as_function(compare));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::random_access_iterator_tag;
-            using is_always_stable = std::false_type;
+            using iterator_category = cxx14::random_access_iterator_tag;
+            using is_always_stable = cxx14::false_type;
         };
     }
 
@@ -74,7 +75,7 @@ namespace cppsort
         {
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename = detail::enable_if_t<not is_projection_iterator_v<
                     Compare, RandomAccessIterator
                 >>
@@ -85,21 +86,21 @@ namespace cppsort
             {
                 static_assert(
                     std::is_base_of<
-                        std::random_access_iterator_tag,
+                        cxx14::random_access_iterator_tag,
                         iterator_category_t<RandomAccessIterator>
                     >::value,
                     "stable_adapter<std_sorter> requires at least random-access iterators"
                 );
 
-                std::stable_sort(std::move(first), std::move(last),
+                cxx14::stable_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                                  utility::as_function(compare));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::random_access_iterator_tag;
-            using is_always_stable = std::true_type;
+            using iterator_category = cxx14::random_access_iterator_tag;
+            using is_always_stable = cxx14::true_type;
         };
     }
 

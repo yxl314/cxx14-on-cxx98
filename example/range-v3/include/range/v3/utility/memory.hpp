@@ -21,6 +21,8 @@
 #ifndef RANGES_V3_UTILITY_MEMORY_HPP
 #define RANGES_V3_UTILITY_MEMORY_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstdint>
 #include <memory>
 #include <type_traits>
@@ -89,7 +91,7 @@ namespace ranges
         };
 
         template(typename T, typename... Args)(
-            requires (!std::is_array<T>::value)) //
+            requires (!cxx14::is_array<T>::value)) //
         std::unique_ptr<T> make_unique(Args &&... args)
         {
             return std::unique_ptr<T>{new T(static_cast<Args &&>(args)...)};
@@ -104,7 +106,7 @@ namespace ranges
     {
     private:
         CPP_assert(output_iterator<O, Val>);
-        CPP_assert(std::is_lvalue_reference<iter_reference_t<O>>());
+        CPP_assert(ranges::cxx14_port::is_lvalue_reference<iter_reference_t<O>>());
         O out_;
 
     public:
@@ -122,7 +124,7 @@ namespace ranges
             -> CPP_ret(raw_storage_iterator &)(
                 requires copy_constructible<Val>)
         {
-            ::new((void *)std::addressof(*out_)) Val(val);
+            ::new((void *)cxx14::addressof(*out_)) Val(val);
             return *this;
         }
         CPP_member
@@ -130,7 +132,7 @@ namespace ranges
             -> CPP_ret(raw_storage_iterator &)(
                 requires move_constructible<Val>)
         {
-            ::new((void *)std::addressof(*out_)) Val(std::move(val));
+            ::new((void *)cxx14::addressof(*out_)) Val(std::move(val));
             return *this;
         }
         raw_storage_iterator & operator++()
@@ -182,7 +184,7 @@ namespace ranges
             return *this;
         }
         iterator_wrapper(I & i)
-          : i_(std::addressof(i))
+          : i_(cxx14::addressof(i))
         {}
         // clang-format off
         auto CPP_auto_fun(operator*)()(const)

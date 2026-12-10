@@ -15,6 +15,7 @@
 #include <cpp-sort/sorters/selection_sorter.h>
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -25,7 +26,7 @@ namespace
         constexpr auto operator()(T&& value) const noexcept
             -> T&&
         {
-            return std::forward<T>(value);
+            return static_cast<T&&>(value);
         }
     };
 }
@@ -34,10 +35,10 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
 {
     auto distribution = dist::shuffled{};
 
-    std::vector<int> vec; vec.reserve(65);
-    distribution(std::back_inserter(vec), 65, 0);
-    std::list<int> li;
-    distribution(std::back_inserter(li), 65, 0);
+    cxx14::vector<int> vec; vec.reserve(65);
+    distribution(cxx14::back_inserter(vec), 65, 0);
+    cxx14::list<int> li;
+    distribution(cxx14::back_inserter(li), 65, 0);
 
     auto non_const_compare = [](int& lhs, int& rhs) { return lhs < rhs; };
 
@@ -50,7 +51,7 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         // Sort and check it's sorted
         std::size_t res = sorter{}(vec, non_const_compare);
         CHECK( res == 2080 );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "hybrid_adapter" )
@@ -61,7 +62,7 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "indirect_adapter" )
@@ -71,7 +72,7 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "out_of_place_adapter" )
@@ -81,10 +82,10 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         sorter{}(li, non_const_compare);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "schwartz_adapter" )
@@ -94,7 +95,7 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare, fake_identity{});
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "self_sort_adapter" )
@@ -104,10 +105,10 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         sorter{}(li, non_const_compare);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "stable_adapter<self_sort_adapter>" )
@@ -117,29 +118,29 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         sorter{}(li, non_const_compare);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "small_array_adapter" )
     {
         using namespace cppsort;
 
-        std::array<int, 6> arr = {{ 4, 3, 2, 5, 6, 1 }};
+        cxx14::array<int, 6> arr = {{ 4, 3, 2, 5, 6, 1 }};
 
         auto to_sort = arr;
         small_array_adapter<low_comparisons_sorter>{}(to_sort, non_const_compare);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
 
         to_sort = arr;
         small_array_adapter<low_moves_sorter>{}(to_sort, non_const_compare);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
 
         to_sort = arr;
         small_array_adapter<sorting_network_sorter>{}(to_sort, non_const_compare);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
     }
 
     SECTION( "stable_adapter" )
@@ -149,7 +150,7 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "verge_adapter" )
@@ -159,6 +160,6 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
         >;
 
         sorter{}(vec, non_const_compare);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }

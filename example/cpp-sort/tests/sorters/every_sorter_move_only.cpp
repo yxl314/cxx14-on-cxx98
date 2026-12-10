@@ -10,6 +10,7 @@
 #include <cpp-sort/utility/buffer.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/move_only.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test every sorter with move-only types", "[sorters]",
                     cppsort::adaptive_shivers_sorter,
@@ -42,12 +43,12 @@ TEMPLATE_TEST_CASE( "test every sorter with move-only types", "[sorters]",
     // move-only types, additionally checking that no read-after-move
     // operation is performed and that no self-move is performed
 
-    std::vector<move_only<double>> collection;
+    cxx14::vector<move_only<double>> collection;
     collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(collection), 491, -125);
+    distribution.call<double>(cxx14::back_inserter(collection), 491, -125);
 
     TestType sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

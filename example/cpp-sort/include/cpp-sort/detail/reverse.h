@@ -24,6 +24,7 @@
 #include "iterator_traits.h"
 #include "move.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -31,7 +32,7 @@ namespace detail
 {
     template<typename BidirectionalIterator>
     auto reverse_impl(BidirectionalIterator first, BidirectionalIterator last,
-                      std::bidirectional_iterator_tag)
+                      cxx14::bidirectional_iterator_tag)
         -> void
     {
         using utility::iter_swap;
@@ -46,19 +47,19 @@ namespace detail
 #if defined(_USE_STD_VECTOR_ALGORITHMS) && _USE_STD_VECTOR_ALGORITHMS
     template<typename RandomAccessIterator>
     auto reverse_impl(RandomAccessIterator first, RandomAccessIterator last,
-                      std::random_access_iterator_tag)
+                      cxx14::random_access_iterator_tag)
         -> detail::enable_if_t<
             not detail::has_iter_move_v<RandomAccessIterator>,
             void
         >
     {
-        std::reverse(first, last);
+        cxx14::reverse(first, last);
     }
 #endif
 
     template<typename RandomAccessIterator>
     auto reverse_impl(RandomAccessIterator first, RandomAccessIterator last,
-                      std::random_access_iterator_tag)
+                      cxx14::random_access_iterator_tag)
 #if defined(_USE_STD_VECTOR_ALGORITHMS) && _USE_STD_VECTOR_ALGORITHMS
         -> detail::enable_if_t<
             detail::has_iter_move_v<RandomAccessIterator>,
@@ -80,7 +81,7 @@ namespace detail
     auto reverse(BidirectionalIterator first, BidirectionalIterator last)
         -> void
     {
-        reverse_impl(std::move(first), std::move(last),
+        reverse_impl(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                      iterator_category_t<BidirectionalIterator>{});
     }
 }}

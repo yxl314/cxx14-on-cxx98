@@ -22,6 +22,7 @@
 #include "../detail/immovable_vector.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -38,14 +39,14 @@ namespace metrics
             CountType* count;
 
             move_counting_wrapper(T&& value, CountType& counter):
-                value(std::move(value)),
+                value(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value)),
                 count(&counter)
             {
                 // Do not increment the counter when constructing from value
             }
 
             move_counting_wrapper(move_counting_wrapper&& other):
-                value(std::move(other.value)),
+                value(static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value)),
                 count(other.count)
             {
                 ++(*count);
@@ -54,7 +55,7 @@ namespace metrics
             auto operator=(move_counting_wrapper&& other)
                 -> move_counting_wrapper&
             {
-                value = std::move(other.value);
+                value = static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value);
                 count = other.count;
                 ++(*count);
                 return *this;
@@ -93,16 +94,16 @@ namespace metrics
                 vec.emplace_back(iter_move(it), count);
             }
 
-            std::forward<Sorter>(sorter)(
-                iterator_t(vec.begin()), iterator_t(vec.end()), std::move(compare),
-                utility::as_projection(&wrapper_t::value) | std::move(projection)
+            static_cast<Sorter&&>(sorter)(
+                iterator_t(vec.begin()), iterator_t(vec.end()), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                utility::as_projection(&wrapper_t::value) | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
 
             // Move back the wrapped value only, not the wrapper itself,
             // this ensures that those moves are not counted
             auto vec_it = vec.begin();
             for (auto it = first; it != last; ++it, ++vec_it) {
-                *it = std::move(vec_it->value);
+                *it = static_cast<typename std::remove_reference<decltype((vec_it->value))>::type&&>(vec_it->value);
             }
 
             return count;
@@ -131,12 +132,12 @@ namespace metrics
             moves_impl() = default;
 
             constexpr explicit moves_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<is_projection_iterator_v<
                     Projection, ForwardIterator, Compare
@@ -148,8 +149,8 @@ namespace metrics
             {
                 auto count = detail::count_moves<CountType>(
                     first, last,
-                    std::distance(first, last),
-                    std::move(compare), std::move(projection),
+                    cxx14::distance(first, last),
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                     this->get()
                 );
                 return metric_t(count);
@@ -157,7 +158,7 @@ namespace metrics
 
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -169,7 +170,7 @@ namespace metrics
                 auto count = detail::count_moves<CountType>(
                     std::begin(iterable), std::end(iterable),
                     utility::size(iterable),
-                    std::move(compare), std::move(projection),
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                     this->get()
                 );
                 return metric_t(count);
@@ -184,7 +185,7 @@ namespace metrics
         moves() = default;
 
         constexpr explicit moves(Sorter sorter):
-            sorter_facade<detail::moves_impl<Sorter, CountType>>(std::move(sorter))
+            sorter_facade<detail::moves_impl<Sorter, CountType>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 }}

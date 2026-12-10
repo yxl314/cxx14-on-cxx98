@@ -23,6 +23,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/make_array.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -99,7 +100,7 @@ namespace cppsort
 
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<is_projection_iterator_v<
                     Projection, RandomAccessIterator, Compare
@@ -111,7 +112,7 @@ namespace cppsort
             {
                 using difference_type = difference_type_t<RandomAccessIterator>;
                 auto pairs = index_pairs<difference_type>();
-                utility::swap_index_pairs(first, pairs, std::move(compare), std::move(projection));
+                utility::swap_index_pairs(first, pairs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         };
 
@@ -137,15 +138,15 @@ namespace cppsort
     template<std::size_t N>
     struct sorter_traits<merge_exchange_network_sorter<N>>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 
     template<>
     struct fixed_sorter_traits<merge_exchange_network_sorter>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 }
 

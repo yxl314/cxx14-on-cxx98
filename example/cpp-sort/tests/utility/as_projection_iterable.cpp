@@ -14,6 +14,7 @@
 #include <cpp-sort/sorters/selection_sorter.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -21,18 +22,18 @@ namespace
     {
         template<typename T, typename U>
         auto operator()(T&& lhs, U&& rhs)
-            noexcept(noexcept(std::forward<T>(lhs) > std::forward<U>(rhs)))
-            -> decltype(std::forward<T>(lhs) > std::forward<U>(rhs))
+            noexcept(noexcept(static_cast<T&&>(lhs) > static_cast<U&&>(rhs)))
+            -> decltype(static_cast<T&&>(lhs) > static_cast<U&&>(rhs))
         {
             // Compare values in reverse order
-            return std::forward<T>(lhs) > std::forward<U>(rhs);
+            return static_cast<T&&>(lhs) > static_cast<U&&>(rhs);
         }
 
         template<typename T>
         auto operator()(T&& value) const noexcept
-            -> decltype(std::forward<T>(value))
+            -> decltype(static_cast<T&&>(value))
         {
-            return std::forward<T>(value);
+            return static_cast<T&&>(value);
         }
     };
 
@@ -46,10 +47,10 @@ namespace
     {
         template<
             typename Iterator,
-            typename Compare = std::less<>,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename Compare = cxx14::less<>,
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 cppsort::utility::identity, Iterator, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterator first, Iterator last, Compare compare={}) const
             -> call
@@ -60,10 +61,10 @@ namespace
 
         template<
             typename Iterable,
-            typename Compare = std::less<>,
-            typename = std::enable_if_t<cppsort::is_projection_v<
+            typename Compare = cxx14::less<>,
+            typename = typename cxx14::enable_if<cppsort::is_projection_v<
                 cppsort::utility::identity, Iterable, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterable& iterable, Compare compare={}) const
             -> call
@@ -78,9 +79,9 @@ namespace
         template<
             typename Iterator,
             typename Projection=cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, Iterator
-            >>
+            >>::type
         >
         auto operator()(Iterator first, Iterator last, Projection projection={}) const
             -> call
@@ -93,9 +94,9 @@ namespace
         template<
             typename Iterable,
             typename Projection=cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_v<
                 Projection, Iterable
-            >>
+            >>::type
         >
         auto operator()(Iterable& iterable, Projection projection={}) const
             -> call
@@ -122,9 +123,9 @@ TEST_CASE( "sorter_facade with sorters overloaded for iterables and mixed compar
     // as_projection, as_comparison and some additional sorter_facade
     // overloads
 
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 100);
+    distribution(cxx14::back_inserter(collection), 100);
     auto vec = collection;
 
     tricky_function func;
@@ -135,77 +136,77 @@ TEST_CASE( "sorter_facade with sorters overloaded for iterables and mixed compar
     {
         auto res1 = comp_sort(vec, func);
         CHECK( res1 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res2 = comp_sort(vec.begin(), vec.end(), func);
         CHECK( res2 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res3 = comp_sort(vec, cppsort::utility::as_comparison(func));
         CHECK( res3 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res4 = comp_sort(vec.begin(), vec.end(), cppsort::utility::as_comparison(func));
         CHECK( res4 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res5 = comp_sort(vec, cppsort::utility::as_projection(func));
         CHECK( res5 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         auto res6 = comp_sort(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
         CHECK( res6 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         auto res7 = comp_sort(vec, func, cppsort::utility::as_projection(func));
         CHECK( res7 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res8 = comp_sort(vec.begin(), vec.end(), func,
                               cppsort::utility::as_projection(func));
         CHECK( res8 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res9 = comp_sort(vec, cppsort::utility::as_comparison(func),
                               cppsort::utility::as_projection(func));
         CHECK( res9 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         auto res10 = comp_sort(vec.begin(), vec.end(),
                                cppsort::utility::as_comparison(func),
                                cppsort::utility::as_projection(func));
         CHECK( res10 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "projection_sorter" )
     {
         auto res1 = proj_sort(vec, cppsort::utility::as_projection(func));
         CHECK( res1 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         auto res2 = proj_sort(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
         CHECK( res2 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         auto res3 = proj_sort(vec, func);
         CHECK( res3 == call::iterable );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         auto res4 = proj_sort(vec.begin(), vec.end(), func);
         CHECK( res4 == call::iterator );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }

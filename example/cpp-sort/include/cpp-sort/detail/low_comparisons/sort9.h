@@ -9,6 +9,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include "../rotate_right.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -19,7 +20,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -82,13 +83,13 @@ namespace detail
                         auto tmp = iter_move(first + 5u);
                         first[5u] = iter_move(first + 3u);
                         first[3u] = iter_move(first + 1u);
-                        first[1u] = std::move(tmp);
+                        first[1u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
                     {
                         auto tmp = iter_move(first + 4u);
                         first[4u] = iter_move(first + 2u);
                         first[2u] = iter_move(first);
-                        first[0u] = std::move(tmp);
+                        first[0u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
 
                     // E -- F -- A -- B -- D -- H
@@ -123,7 +124,7 @@ namespace detail
                         auto tmp = iter_move(first + 6u);
                         first[6u] = iter_move(first + 7u);
                         first[7u] = iter_move(first + 8u);
-                        first[8u] = std::move(tmp);
+                        first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
 
                     // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
@@ -160,7 +161,7 @@ namespace detail
                                     auto tmp = iter_move(first + 8u);
                                     first[8u] = iter_move(first + 7u);
                                     first[7u] = iter_move(first + 6u);
-                                    first[6u] = std::move(tmp);
+                                    first[6u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                                 }
 
                                 if (comp(proj(first[6u]), proj(first[3u]))) {
@@ -229,7 +230,7 @@ namespace detail
                     first[3u] = iter_move(first + 1u);
                     first[1u] = iter_move(first + 4u);
                     first[4u] = iter_move(first + 2u);
-                    first[2u] = std::move(tmp);
+                    first[2u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
 
                     // A -- F -- B -- D -- H
                     //      |         |    |
@@ -271,7 +272,7 @@ namespace detail
                         auto tmp = iter_move(first + 6u);
                         first[6u] = iter_move(first + 7u);
                         first[7u] = iter_move(first + 8u);
-                        first[8u] = std::move(tmp);
+                        first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
 
                     // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
@@ -308,7 +309,7 @@ namespace detail
                                     auto tmp = iter_move(first + 8u);
                                     first[8u] = iter_move(first + 7u);
                                     first[7u] = iter_move(first + 6u);
-                                    first[6u] = std::move(tmp);
+                                    first[6u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                                 }
 
                                 if (comp(proj(first[6u]), proj(first[3u]))) {
@@ -451,7 +452,7 @@ namespace detail
                     auto tmp = iter_move(first + 6u);
                     first[6u] = iter_move(first + 7u);
                     first[7u] = iter_move(first + 8u);
-                    first[8u] = std::move(tmp);
+                    first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                 }
 
                 // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
@@ -488,7 +489,7 @@ namespace detail
                                 auto tmp = iter_move(first + 8u);
                                 first[8u] = iter_move(first + 7u);
                                 first[7u] = iter_move(first + 6u);
-                                first[6u] = std::move(tmp);
+                                first[6u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                             }
 
                             if (comp(proj(first[6u]), proj(first[3u]))) {

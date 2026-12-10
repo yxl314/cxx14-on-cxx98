@@ -15,6 +15,7 @@
 #include "iterator_traits.h"
 #include "memory.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -78,7 +79,7 @@ namespace detail
     // uninitialized_move
 
     template<typename InputIterator, typename T>
-    auto uninitialized_move_impl(std::true_type, InputIterator first, InputIterator last,
+    auto uninitialized_move_impl(cxx14::true_type, InputIterator first, InputIterator last,
                                  T* result, destruct_n<T>&)
         -> T*
     {
@@ -86,7 +87,7 @@ namespace detail
     }
 
     template<typename InputIterator, typename T>
-    auto uninitialized_move_impl(std::false_type, InputIterator first, InputIterator last,
+    auto uninitialized_move_impl(cxx14::false_type, InputIterator first, InputIterator last,
                                  T* result, destruct_n<T>& destroyer)
         -> T*
     {
@@ -101,13 +102,13 @@ namespace detail
     auto uninitialized_move(InputIterator first, InputIterator last, T* result, destruct_n<T>& destroyer)
         -> T*
     {
-        using truth_type = std::integral_constant<bool,
-            std::is_trivially_copyable<value_type_t<InputIterator>>::value &&
-            std::is_trivially_copyable<T>::value &&
+        using truth_type = cxx14::integral_constant<bool,
+            cxx14::is_trivially_copyable<value_type_t<InputIterator>>::value &&
+            cxx14::is_trivially_copyable<T>::value &&
             sizeof(T) == sizeof(value_type_t<InputIterator>)
         >;
-        return uninitialized_move_impl(truth_type{}, std::move(first), std::move(last),
-                                       std::move(result), destroyer);
+        return uninitialized_move_impl(truth_type{}, static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                       static_cast<typename std::remove_reference<decltype((result))>::type&&>(result), destroyer);
     }
 }}
 

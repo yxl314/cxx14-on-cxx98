@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_CACHE1_HPP
 #define RANGES_V3_VIEW_CACHE1_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/range_fwd.hpp>
 
 #include <range/v3/detail/range_access.hpp>
@@ -84,7 +86,7 @@ namespace ranges
 
         public:
             using value_type = range_value_t<Rng>;
-            using single_pass = std::true_type;
+            using single_pass = ranges::cxx14_port::true_type;
             using difference_type = range_difference_t<Rng>;
 
             cursor() = default;
@@ -137,11 +139,11 @@ namespace ranges
             return cursor{this, ranges::begin(rng_)};
         }
 
-        cursor end_cursor_impl(std::true_type)
+        cursor end_cursor_impl(ranges::cxx14_port::true_type)
         {
             return cursor{this, ranges::end(rng_)};
         }
-        sentinel end_cursor_impl(std::false_type)
+        sentinel end_cursor_impl(ranges::cxx14_port::false_type)
         {
             return sentinel{ranges::end(rng_)};
         }

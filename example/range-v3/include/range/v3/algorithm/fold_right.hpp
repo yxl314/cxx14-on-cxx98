@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ALGORITHM_FOLD_RIGHT_HPP
 #define RANGES_V3_ALGORITHM_FOLD_RIGHT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <meta/meta.hpp>
 
 #include <range/v3/algorithm/fold_left.hpp>
@@ -58,7 +60,7 @@ namespace ranges
             constexpr auto
             RANGES_FUNC(fold_right)(I first, S last, T init, Op op)
         {
-            using U = std::decay_t<invoke_result_t<Op &, iter_reference_t<I>, T>>;
+            using U = ranges::cxx14_port::decay_t<invoke_result_t<Op &, iter_reference_t<I>, T>>;
 
             if(first == last)
             {

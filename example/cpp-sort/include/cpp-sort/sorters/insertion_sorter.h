@@ -31,7 +31,7 @@ namespace cppsort
         {
             template<
                 typename BidirectionalIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, BidirectionalIterator, Compare>
@@ -49,15 +49,15 @@ namespace cppsort
                     "insertion_sorter requires at least bidirectional iterators"
                 );
 
-                insertion_sort(std::move(first), std::move(last),
-                               std::move(compare), std::move(projection));
+                insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                               static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::bidirectional_iterator_tag;
-            using is_always_stable = std::true_type;
+            using iterator_category = cxx14::bidirectional_iterator_tag;
+            using is_always_stable = cxx14::true_type;
         };
     }
 
@@ -77,6 +77,7 @@ namespace cppsort
 
 #ifdef CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_DONE_
 #include "../detail/container_aware/insertion_sort.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #define CPPSORT_SORTERS_INSERTION_SORTER_DONE_

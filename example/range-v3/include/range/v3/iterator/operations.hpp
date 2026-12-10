@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ITERATOR_OPERATIONS_HPP
 #define RANGES_V3_ITERATOR_OPERATIONS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -151,9 +153,9 @@ namespace ranges
         template<typename I, typename S>
         static constexpr void to_impl_(I & i, S s, sized_sentinel_tag);
         template<typename I, typename S>
-        static constexpr void to_(I & i, S s, std::true_type); // assignable
+        static constexpr void to_(I & i, S s, ranges::cxx14_port::true_type); // assignable
         template<typename I, typename S>
-        static constexpr void to_(I & i, S s, std::false_type); // !assignable
+        static constexpr void to_(I & i, S s, ranges::cxx14_port::false_type); // !assignable
         template<typename I, typename S>
         static constexpr iter_difference_t<I> bounded_(I & it, iter_difference_t<I> n,
                                                        S bound, sentinel_tag,
@@ -245,12 +247,12 @@ namespace ranges
     }
     // Advance to a certain position:
     template<typename I, typename S>
-    constexpr void advance_fn::to_(I & i, S s, std::true_type)
+    constexpr void advance_fn::to_(I & i, S s, ranges::cxx14_port::true_type)
     {
         i = static_cast<S &&>(s);
     }
     template<typename I, typename S>
-    constexpr void advance_fn::to_(I & i, S s, std::false_type)
+    constexpr void advance_fn::to_(I & i, S s, ranges::cxx14_port::false_type)
     {
         advance_fn::to_impl_(i, static_cast<S &&>(s), sentinel_tag_of<S, I>());
     }
@@ -482,10 +484,10 @@ namespace ranges
     {
         template(typename I, typename S)(
             requires sized_sentinel_for<S, I>)
-        constexpr meta::_t<std::make_unsigned<iter_difference_t<I>>> //
+        constexpr meta::_t<cxx14::make_unsigned<iter_difference_t<I>>> //
         operator()(I const & first, S last) const
         {
-            using size_type = meta::_t<std::make_unsigned<iter_difference_t<I>>>;
+            using size_type = meta::_t<cxx14::make_unsigned<iter_difference_t<I>>>;
             iter_difference_t<I> n = last - first;
             RANGES_EXPECT(0 <= n);
             return static_cast<size_type>(n);

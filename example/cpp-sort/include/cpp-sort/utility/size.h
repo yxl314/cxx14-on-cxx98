@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -21,7 +22,7 @@ namespace utility
     namespace detail
     {
         template<typename Iterable>
-        using has_size_method_t = decltype(std::declval<const Iterable&>().size());
+        using has_size_method_t = decltype(cxx14::declval<const Iterable&>().size());
     }
 
     template<
@@ -43,9 +44,9 @@ namespace utility
         >
     >
     constexpr auto size(const Iterable& iterable)
-        -> decltype(std::distance(std::begin(iterable), std::end(iterable)))
+        -> decltype(cxx14::distance(std::begin(iterable), std::end(iterable)))
     {
-        return std::distance(std::begin(iterable), std::end(iterable));
+        return cxx14::distance(std::begin(iterable), std::end(iterable));
     }
 
     template<
@@ -55,9 +56,9 @@ namespace utility
         >
     >
     constexpr auto size(Iterable& iterable)
-        -> decltype(std::distance(std::begin(iterable), std::end(iterable)))
+        -> decltype(cxx14::distance(std::begin(iterable), std::end(iterable)))
     {
-        return std::distance(std::begin(iterable), std::end(iterable));
+        return cxx14::distance(std::begin(iterable), std::end(iterable));
     }
 
     template<typename T, std::size_t N>

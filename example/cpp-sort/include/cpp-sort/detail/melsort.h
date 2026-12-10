@@ -20,13 +20,14 @@
 #include "merge_move.h"
 #include "move.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
 namespace detail
 {
     template<typename ForwardIterator, typename NodeType, typename Compare, typename Projection>
-    auto merge_encroaching_lists(std::vector<fixed_size_list<NodeType>>& lists,
+    auto merge_encroaching_lists(cxx14::vector<fixed_size_list<NodeType>>& lists,
                                  ForwardIterator first, bool extract_edges,
                                  Compare compare, Projection projection)
     {
@@ -71,7 +72,7 @@ namespace detail
             insert_node->next->prev = insert_node;
 
             // Remove the empty lists to help with the merges
-            lists.erase(std::remove_if(lists.begin(), lists.end(), [](auto& list) {
+            lists.erase(cxx14::remove_if(lists.begin(), lists.end(), [](auto& list) {
                 return list.is_empty();
             }), lists.end());
         }
@@ -80,8 +81,8 @@ namespace detail
         // of the collection instead of adjacent ones
         while (lists.size() > 2) {
             if (lists.size() % 2 != 0) {
-                auto last_it = std::prev(lists.end());
-                auto last_1_it = std::prev(last_it);
+                auto last_it = cxx14::prev(lists.end());
+                auto last_1_it = cxx14::prev(last_it);
                 last_1_it->merge(*last_it, compare, projection);
                 lists.pop_back();
             }
@@ -101,7 +102,7 @@ namespace detail
         // add it back to the collection of encroaching lists
         if (extract_edges) {
             if (lists.empty()) {
-                lists.push_back(std::move(edges));
+                lists.push_back(cxx14::move(edges));
             } else {
                 lists.back().merge_unsafe(edges, compare, projection);
             }
@@ -129,24 +130,24 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        if (first == last || std::next(first) == last) {
+        if (first == last || cxx14::next(first) == last) {
             return;
         }
 
         // Encroaching lists
         using node_type = list_node<rvalue_type_t<ForwardIterator>>;
         fixed_size_list_node_pool<node_type> node_pool(size);
-        std::vector<fixed_size_list<node_type>> lists;
+        cxx14::vector<fixed_size_list<node_type>> lists;
         // Ensure that there is always one list and that the last list
         // always has at least one element, this simplifies the rest
         // of the computations
-        lists.emplace_back(node_pool);
-        lists.back().push_back(iter_move(first));
+        { fixed_size_list<node_type> new_list(node_pool); lists.push_back(cxx14::move(new_list)); }
+        lists.back().push_back(cppsort::detail::tag_of(iter_move(first)));
 
         ////////////////////////////////////////////////////////////
         // Create encroaching lists
 
-        for (auto it = std::next(first) ; it != last ; ++it) {
+        for (auto it = cxx14::next(first) ; it != last ; ++it) {
             auto&& value = proj(*it);
 
             // The heads of the lists form an ascending collection while the heads
@@ -165,22 +166,22 @@ namespace detail
             if (not comp(value, proj(last_list.back()))) {
                 // Element belongs to the tails (bigger elements)
                 auto insertion_point = detail::lower_bound(
-                    lists.begin(), std::prev(lists.end()), value, cppsort::flip(compare),
+                    lists.begin(), cxx14::prev(lists.end()), value, cppsort::flip(compare),
                     [&proj](auto& list) -> decltype(auto) { return proj(list.back()); }
                 );
                 insertion_point->push_back(iter_move(it));
             } else if (not comp(proj(last_list.front()), value)) {
                 // Element belongs to the heads (smaller elements)
                 auto insertion_point = detail::lower_bound(
-                    lists.begin(), std::prev(lists.end()), value, compare,
+                    lists.begin(), cxx14::prev(lists.end()), value, compare,
                     [&proj](auto& list) -> decltype(auto) { return proj(list.front()); }
                 );
                 insertion_point->push_front(iter_move(it));
             } else {
                 // Element does not belong to the existing encroaching lists,
                 // create a new list for it
-                lists.emplace_back(node_pool);
-                lists.back().push_back(iter_move(it));
+                { fixed_size_list<node_type> new_list(node_pool); lists.push_back(cxx14::move(new_list)); }
+                lists.back().push_back(cppsort::detail::tag_of(iter_move(it)));
             }
         }
 
@@ -193,7 +194,7 @@ namespace detail
         // lists to merge
         bool bad_distribution = lists.size() > std::sqrt(size);
         merge_encroaching_lists(lists, first, bad_distribution,
-                                std::move(compare), std::move(projection));
+                                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

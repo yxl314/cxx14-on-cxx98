@@ -26,6 +26,7 @@
 #include "iterator_traits.h"
 #include "partition.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -91,11 +92,11 @@ namespace detail
             if (LeanRight) {
                 if (comp(proj(r[c]), proj(r[a]))) {
                     CPPSORT_ASSERT(comp(proj(r[c]), proj(r[a])) && not comp(proj(r[d]), proj(r[c])));  // so r[c]) is out
-                    return median_index(r, a, b, d, std::move(compare), std::move(projection));
+                    return median_index(r, a, b, d, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 }
             } else {
                 if (not comp(proj(r[d]), proj(r[a]))) {
-                    return median_index(r, a, b, c, std::move(compare), std::move(projection));
+                    return median_index(r, a, b, c, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 }
             }
 
@@ -265,14 +266,14 @@ namespace detail
                 for (;; ++left) {
                     if (left == lo) {
                         return pivot + expand_partition_right(r + pivot, hi - pivot, length - pivot,
-                                                              std::move(compare), std::move(projection));
+                                                              static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                     }
                     if (comp(proj(r[pivot]), proj(r[left]))) break;
                 }
                 for (;; --length) {
                     if (length == hi) {
                         return left + expand_partition_left(r + left, lo - left, pivot - left,
-                                                            std::move(compare), std::move(projection));
+                                                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                     }
                     if (not comp(proj(r[pivot]), proj(r[length]))) break;
                 }
@@ -324,7 +325,7 @@ namespace detail
 
         adaptive_quickselect(r, n, subset, compare, projection);
         return median_common_detail::expand_partition(r, 0, n, subset, length,
-                                                      std::move(compare), std::move(projection));
+                                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     /*
@@ -364,7 +365,7 @@ namespace detail
 
         adaptive_quickselect(r + subsetStart, length - n, subset, compare, projection);
         return median_common_detail::expand_partition(r, subsetStart, n, length, length,
-                                                      std::move(compare), std::move(projection));
+                                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     /*
@@ -402,7 +403,7 @@ namespace detail
         adaptive_quickselect(r + lo, pivot, frac, compare, projection);
         return median_common_detail::expand_partition(
             r, lo, lo + pivot, hi, length,
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 

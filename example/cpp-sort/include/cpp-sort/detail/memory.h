@@ -24,6 +24,7 @@
 #include <type_traits>
 #include <utility>
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -37,7 +38,7 @@ namespace detail
         -> void
     {
         // TODO: implement if needed
-        static_assert(not std::is_array<T>::value, "destroy_at() does no handle arrays");
+        static_assert(not cxx14::is_array<T>::value, "destroy_at() does no handle arrays");
         ptr->~T();
     }
 
@@ -46,7 +47,7 @@ namespace detail
         -> void
     {
         for (; first != last; ++first) {
-            detail::destroy_at(std::addressof(*first));
+            detail::destroy_at(cxx14::addressof(*first));
         }
     }
 
@@ -55,7 +56,7 @@ namespace detail
         -> void
     {
         for (; n > 0; --n) {
-            detail::destroy_at(std::addressof(*first));
+            detail::destroy_at(cxx14::addressof(*first));
             ++first;
         }
     }
@@ -131,7 +132,7 @@ namespace detail
 
     template<typename T>
     using destruct_n = conditional_t<
-        std::is_trivially_destructible<T>::value,
+        cxx14::is_trivially_destructible<T>::value,
         destruct_n_trivial,
         destruct_n_impl<T>
     >;
@@ -152,9 +153,9 @@ namespace detail
      */
     template<typename T>
     auto get_temporary_buffer(std::ptrdiff_t count, std::ptrdiff_t min_count) noexcept
-        -> std::pair<T*, std::ptrdiff_t>
+        -> cxx14::pair<T*, std::ptrdiff_t>
     {
-        std::pair<T*, std::ptrdiff_t> res(nullptr, 0);
+        cxx14::pair<T*, std::ptrdiff_t> res(nullptr, 0);
 
         // Don't allocate more than possible
         constexpr ptrdiff_t max = std::numeric_limits<std::ptrdiff_t>::max() / sizeof(T);

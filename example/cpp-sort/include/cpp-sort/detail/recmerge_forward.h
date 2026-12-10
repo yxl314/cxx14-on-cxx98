@@ -38,6 +38,7 @@
 #include "rotate.h"
 #include "type_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -58,12 +59,12 @@ namespace detail
     {
         auto&& proj = utility::as_function(projection);
 
-        f0_0 = std::move(f0);
+        f0_0 = static_cast<typename std::remove_reference<decltype((f0))>::type&&>(f0);
         n0_0 = n0 / 2;
-        f0_1 = std::next(f0_0, n0_0);
-        f1_1 = lower_bound_n(f1, n1, proj(*f0_1), std::move(compare), std::move(projection));
-        f1_0 = detail::rotate(f0_1, std::move(f1), f1_1);
-        n0_1 = std::distance(f0_1, f1_0);
+        f0_1 = cxx14::next(f0_0, n0_0);
+        f1_1 = lower_bound_n(f1, n1, proj(*f0_1), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
+        f1_0 = detail::rotate(f0_1, static_cast<typename std::remove_reference<decltype((f1))>::type&&>(f1), f1_1);
+        n0_1 = cxx14::distance(f0_1, f1_0);
         ++f1_0;
         n1_0 = n0 - n0_0 - 1;
         n1_1 = n1 - n0_1;
@@ -83,11 +84,11 @@ namespace detail
 
         f0_0 = f0;
         n0_1 = n1 / 2;
-        f1_1 = std::next(f1, n0_1);
-        f0_1 = upper_bound_n(f0, n0, proj(*f1_1), std::move(compare), std::move(projection));
+        f1_1 = cxx14::next(f1, n0_1);
+        f0_1 = upper_bound_n(f0, n0, proj(*f1_1), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         ++f1_1;
-        f1_0 = detail::rotate(f0_1, std::move(f1), f1_1);
-        n0_0 = std::distance(f0_0, f0_1);
+        f1_0 = detail::rotate(f0_1, static_cast<typename std::remove_reference<decltype((f1))>::type&&>(f1), f1_1);
+        n0_0 = cxx14::distance(f0_0, f0_1);
         n1_0 = n0 - n0_0;
         n1_1 = n1 - n0_1 - 1;
     }
@@ -98,7 +99,7 @@ namespace detail
                   ForwardIterator f1, difference_type_t<ForwardIterator> n1,
                   RandomAccessIterator buffer, std::ptrdiff_t buff_size,
                   Compare compare, Projection projection,
-                  std::forward_iterator_tag tag)
+                  cxx14::forward_iterator_tag tag)
         -> void
     {
         using rvalue_type = rvalue_type_t<ForwardIterator>;
@@ -108,15 +109,15 @@ namespace detail
 
         if (n0 <= buff_size) {
             destruct_n<rvalue_type> d(0);
-            std::unique_ptr<
+            cxx14::unique_ptr<
                 rvalue_type,
                 destruct_n<rvalue_type>&
             > h2(buffer, d);
             auto buff_ptr = uninitialized_move(f0, f1, buffer, d);
 
             half_inplace_merge(
-                buffer, buff_ptr, f1, std::next(f1, n1), f0,
-                n0, std::move(compare), std::move(projection)
+                buffer, buff_ptr, f1, cxx14::next(f1, n1), f0,
+                n0, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
             return;
         }
@@ -126,14 +127,14 @@ namespace detail
 
         if (n0 < n1) {
             merge_n_step_0(
-                std::move(f0), n0, std::move(f1), n1,
+                static_cast<typename std::remove_reference<decltype((f0))>::type&&>(f0), n0, static_cast<typename std::remove_reference<decltype((f1))>::type&&>(f1), n1,
                 compare, projection,
                 f0_0, n0_0, f0_1, n0_1,
                 f1_0, n1_0, f1_1, n1_1
             );
         } else {
             merge_n_step_1(
-                std::move(f0), n0, std::move(f1), n1,
+                static_cast<typename std::remove_reference<decltype((f0))>::type&&>(f0), n0, static_cast<typename std::remove_reference<decltype((f1))>::type&&>(f1), n1,
                 compare, projection,
                 f0_0, n0_0, f0_1, n0_1,
                 f1_0, n1_0, f1_1, n1_1
@@ -143,7 +144,7 @@ namespace detail
         recmerge(f0_0, n0_0, f0_1, n0_1, buffer, buff_size,
                  compare, projection, tag);
         recmerge(f1_0, n1_0, f1_1, n1_1, buffer, buff_size,
-                 std::move(compare), std::move(projection), tag);
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), tag);
     }
 }}
 

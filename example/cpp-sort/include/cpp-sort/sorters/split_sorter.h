@@ -14,6 +14,7 @@
 #include <cpp-sort/sorters/pdq_sorter.h>
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/config.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -23,7 +24,7 @@ namespace cppsort
             split_adapter<pdq_sorter>
         {
             split_sorter() = default;
-            using iterator_category = std::random_access_iterator_tag;
+            using iterator_category = cxx14::random_access_iterator_tag;
         };
     }
 
@@ -43,7 +44,7 @@ namespace cppsort
         // Sorter traits
 
         // Force it for legibility
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     ////////////////////////////////////////////////////////////

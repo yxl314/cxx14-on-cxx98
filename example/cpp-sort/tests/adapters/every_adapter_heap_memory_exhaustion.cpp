@@ -13,6 +13,7 @@
 #include <cpp-sort/sorters/quick_merge_sorter.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/memory_exhaustion.h>
+#include <cxx14/cxx14.hpp>
 
 //
 // Specific tests to check that a selection of adapters still run fine
@@ -31,16 +32,16 @@ TEMPLATE_TEST_CASE( "heap exhaustion for random-access adapters", "[adapters][he
                     cppsort::self_sort_adapter<Sorter>,
                     cppsort::split_adapter<Sorter> )
 {
-    std::vector<int> collection; collection.reserve(3000);
+    cxx14::vector<int> collection; collection.reserve(3000);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -521);
+    distribution(cxx14::back_inserter(collection), 491, -521);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "heap exhaustion for bidirectional adapters", "[adapters][heap_exhaustion]",
@@ -50,16 +51,16 @@ TEMPLATE_TEST_CASE( "heap exhaustion for bidirectional adapters", "[adapters][he
                     cppsort::self_sort_adapter<Sorter>,
                     cppsort::split_adapter<Sorter> )
 {
-    std::list<int> collection;
+    cxx14::list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -521);
+    distribution(cxx14::back_inserter(collection), 491, -521);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "heap exhaustion for forward adapters", "[adapters][heap_exhaustion]",
@@ -68,14 +69,14 @@ TEMPLATE_TEST_CASE( "heap exhaustion for forward adapters", "[adapters][heap_exh
                     HybridSorter,
                     cppsort::self_sort_adapter<Sorter> )
 {
-    std::forward_list<int> collection;
+    cxx14::forward_list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::front_inserter(collection), 491, -521);
+    distribution(cxx14::front_inserter(collection), 491, -521);
 
     using sorter = TestType;
     {
         scoped_memory_exhaustion _;
         sorter{}(collection);
     }
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

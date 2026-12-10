@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_ALL_HPP
 #define RANGES_V3_VIEW_ALL_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -40,7 +42,7 @@ namespace ranges
         private:
             /// If it's a view already, pass it though.
             template<typename T>
-            static constexpr auto from_range_(T && t, std::true_type, detail::ignore_t,
+            static constexpr auto from_range_(T && t, ranges::cxx14_port::true_type, detail::ignore_t,
                                               detail::ignore_t)
             {
                 return static_cast<T &&>(t);
@@ -49,7 +51,7 @@ namespace ranges
             /// If it is container-like, turn it into a view, being careful
             /// to preserve the Sized-ness of the range.
             template<typename T>
-            static constexpr auto from_range_(T && t, std::false_type, std::true_type,
+            static constexpr auto from_range_(T && t, ranges::cxx14_port::false_type, ranges::cxx14_port::true_type,
                                               detail::ignore_t)
             {
                 return ranges::views::ref(t);
@@ -58,8 +60,8 @@ namespace ranges
             /// Not a view and not an lvalue? If it's a borrowed_range, then
             /// return a subrange holding the range's begin/end.
             template<typename T>
-            static constexpr auto from_range_(T && t, std::false_type, std::false_type,
-                                              std::true_type)
+            static constexpr auto from_range_(T && t, ranges::cxx14_port::false_type, ranges::cxx14_port::false_type,
+                                              ranges::cxx14_port::true_type)
             {
                 return make_subrange(static_cast<T &&>(t));
             }
@@ -71,7 +73,7 @@ namespace ranges
             {
                 return all_fn::from_range_(static_cast<T &&>(t),
                                            meta::bool_<view_<uncvref_t<T>>>{},
-                                           std::is_lvalue_reference<T>{},
+                                           ranges::cxx14_port::is_lvalue_reference<T>{},
                                            meta::bool_<borrowed_range<T>>{});
             }
 

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_OPTIONAL_HPP
 #define RANGES_V3_UTILITY_OPTIONAL_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <exception>
 #include <initializer_list>
 #include <memory>
@@ -81,13 +83,13 @@ namespace ranges
 
         namespace optional_adl
         {
-            template<typename T, bool = std::is_trivially_destructible<T>::value>
+            template<typename T, bool = cxx14::is_trivially_destructible<T>::value>
             struct optional_storage
             {
                 union
                 {
                     char dummy_;
-                    meta::_t<std::remove_cv<T>> data_;
+                    meta::_t<cxx14::remove_cv<T>> data_;
                 };
                 bool engaged_;
 
@@ -101,7 +103,7 @@ namespace ranges
                     requires constructible_from<T, Args...>)
                     constexpr explicit optional_storage(in_place_t,
                                                         Args &&... args) //
-                    noexcept(std::is_nothrow_constructible<T, Args...>::value)
+                    noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
                   : data_(static_cast<Args &&>(args)...)
                   , engaged_{true}
                 {}
@@ -114,11 +116,11 @@ namespace ranges
             private:
                 struct tag
                 {};
-                constexpr optional_storage(tag, std::false_type) noexcept
+                constexpr optional_storage(tag, ranges::cxx14_port::false_type) noexcept
                   : dummy_{}
                   , engaged_{false}
                 {}
-                constexpr optional_storage(tag, std::true_type) noexcept
+                constexpr optional_storage(tag, ranges::cxx14_port::true_type) noexcept
                   : data_{}
                   , engaged_{false}
                 {}
@@ -130,7 +132,7 @@ namespace ranges
                 union
                 {
                     char dummy_;
-                    meta::_t<std::remove_cv<T>> data_;
+                    meta::_t<cxx14::remove_cv<T>> data_;
                 };
                 bool engaged_;
 
@@ -146,7 +148,7 @@ namespace ranges
                     requires constructible_from<T, Args...>)
                     constexpr explicit optional_storage(in_place_t,
                                                         Args &&... args) //
-                    noexcept(std::is_nothrow_constructible<T, Args...>::value)
+                    noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
                   : data_(static_cast<Args &&>(args)...)
                   , engaged_{true}
                 {}
@@ -201,7 +203,7 @@ namespace ranges
                 }
                 CPP_member
                 constexpr auto swap(optional_base & that) //
-                    noexcept(std::is_nothrow_move_constructible<T>::value &&
+                    noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
                              is_nothrow_swappable<T>::value) //
                     -> CPP_ret(void)(
                         requires move_constructible<T> && swappable<T>)
@@ -218,28 +220,28 @@ namespace ranges
                 template(typename... Args)(
                     requires constructible_from<T, Args...>)
                 T & construct_from(Args &&... args)
-                    noexcept(std::is_nothrow_constructible<T, Args...>::value)
+                    noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
                 {
                     RANGES_EXPECT(!engaged_);
-                    auto const address = static_cast<void *>(std::addressof(data_));
+                    auto const address = static_cast<void *>(cxx14::addressof(data_));
                     ::new(address) T(static_cast<Args &&>(args)...);
                     engaged_ = true;
                     return data_;
                 }
                 template(typename I)(
-                    requires constructible_from<T, decltype(*std::declval<const I &>())>)
+                    requires constructible_from<T, decltype(*cxx14::declval<const I &>())>)
                 T & construct_from_deref(const I & it)
                 {
                     RANGES_EXPECT(!engaged_);
-                    auto const address = static_cast<void *>(std::addressof(data_));
+                    auto const address = static_cast<void *>(cxx14::addressof(data_));
                     ::new(address) T(*it);
                     engaged_ = true;
                     return data_;
                 }
                 template<typename U>
                 constexpr void assign_from(U && that) noexcept(
-                    std::is_nothrow_constructible<T, decltype(*static_cast<U &&>(that))>::
-                        value && std::is_nothrow_assignable<
+                    ranges::cxx14_port::is_nothrow_constructible<T, decltype(*static_cast<U &&>(that))>::
+                        value && ranges::cxx14_port::is_nothrow_assignable<
                             T &, decltype(*static_cast<U &&>(that))>::value)
                 {
                     if(!that.has_value())
@@ -256,13 +258,13 @@ namespace ranges
                 }
 
             private:
-                constexpr void swap_(std::true_type, optional_base & that) noexcept
+                constexpr void swap_(ranges::cxx14_port::true_type, optional_base & that) noexcept
                 {
                     ranges::swap(static_cast<optional_storage<T> &>(*this),
                                  static_cast<optional_storage<T> &>(that));
                 }
-                constexpr void swap_(std::false_type, optional_base & that) noexcept(
-                    std::is_nothrow_move_constructible<T>::value &&
+                constexpr void swap_(ranges::cxx14_port::false_type, optional_base & that) noexcept(
+                    ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
                         is_nothrow_swappable<T>::value)
                 {
                     if(that.engaged_ == engaged_)
@@ -347,7 +349,7 @@ namespace ranges
             {
                 optional_copy() = default;
                 optional_copy(optional_copy const & that) noexcept(
-                    std::is_nothrow_copy_constructible<T>::value)
+                    ranges::cxx14_port::is_nothrow_copy_constructible<T>::value)
                 {
                     if(that.has_value())
                         this->construct_from(*that);
@@ -361,7 +363,7 @@ namespace ranges
 
             template<typename T>
             using copy_construct_layer =
-                meta::if_c<std::is_copy_constructible<T>::value &&
+                meta::if_c<ranges::cxx14_port::is_copy_constructible<T>::value &&
                                !detail::is_trivially_copy_constructible_v<T>,
                            optional_copy<T>, optional_base<T>>;
 
@@ -371,7 +373,7 @@ namespace ranges
                 optional_move() = default;
                 optional_move(optional_move const &) = default;
                 optional_move(optional_move && that) noexcept(
-                    std::is_nothrow_move_constructible<T>::value)
+                    ranges::cxx14_port::is_nothrow_move_constructible<T>::value)
                 {
                     if(that.has_value())
                         this->construct_from(std::move(*that));
@@ -384,7 +386,7 @@ namespace ranges
 
             template<typename T>
             using move_construct_layer =
-                meta::if_c<std::is_move_constructible<T>::value &&
+                meta::if_c<ranges::cxx14_port::is_move_constructible<T>::value &&
                                !detail::is_trivially_move_constructible_v<T>,
                            optional_move<T>, copy_construct_layer<T>>;
 
@@ -395,8 +397,8 @@ namespace ranges
                 optional_copy_assign(optional_copy_assign const &) = default;
                 optional_copy_assign(optional_copy_assign &&) = default;
                 optional_copy_assign & operator=(optional_copy_assign const & that) //
-                    noexcept(std::is_nothrow_copy_constructible<T>::value &&
-                                 std::is_nothrow_copy_assignable<T>::value)
+                    noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<T>::value &&
+                                 ranges::cxx14_port::is_nothrow_copy_assignable<T>::value)
                 {
                     this->assign_from(that);
                     return *this;
@@ -420,8 +422,8 @@ namespace ranges
 
             template<typename T>
             using copy_assign_layer = meta::if_c<
-                std::is_copy_constructible<T>::value && std::is_copy_assignable<T>::value,
-                meta::if_c<std::is_reference<T>::value ||
+                ranges::cxx14_port::is_copy_constructible<T>::value && ranges::cxx14_port::is_copy_assignable<T>::value,
+                meta::if_c<ranges::cxx14_port::is_reference<T>::value ||
                                !(detail::is_trivially_copy_constructible_v<T> &&
                                  detail::is_trivially_copy_assignable_v<T>),
                            optional_copy_assign<T>, move_construct_layer<T>>,
@@ -435,8 +437,8 @@ namespace ranges
                 optional_move_assign(optional_move_assign &&) = default;
                 optional_move_assign & operator=(optional_move_assign const &) = default;
                 optional_move_assign & operator=(optional_move_assign && that) noexcept(
-                    std::is_nothrow_move_constructible<T>::value &&
-                        std::is_nothrow_move_assignable<T>::value)
+                    ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
+                        ranges::cxx14_port::is_nothrow_move_assignable<T>::value)
                 {
                     this->assign_from(std::move(that));
                     return *this;
@@ -459,8 +461,8 @@ namespace ranges
 
             template<typename T>
             using move_assign_layer = meta::if_c<
-                std::is_move_constructible<T>::value && std::is_move_assignable<T>::value,
-                meta::if_c<std::is_reference<T>::value ||
+                ranges::cxx14_port::is_move_constructible<T>::value && ranges::cxx14_port::is_move_assignable<T>::value,
+                meta::if_c<ranges::cxx14_port::is_reference<T>::value ||
                                !(detail::is_trivially_move_constructible_v<T> &&
                                  detail::is_trivially_move_assignable_v<T>),
                            optional_move_assign<T>, copy_assign_layer<T>>,
@@ -504,10 +506,10 @@ namespace ranges
 
     public:
         CPP_assert(destructible<T>);
-        static_assert(std::is_object<T>::value || std::is_lvalue_reference<T>::value, "");
+        static_assert(cxx14::is_object<T>::value || ranges::cxx14_port::is_lvalue_reference<T>::value, "");
         static_assert((bool)!same_as<nullopt_t, uncvref_t<T>>, "");
         static_assert((bool)!same_as<in_place_t, uncvref_t<T>>, "");
-        using value_type = meta::_t<std::remove_cv<T>>;
+        using value_type = meta::_t<cxx14::remove_cv<T>>;
 
         constexpr optional() noexcept
         {}
@@ -523,7 +525,7 @@ namespace ranges
             requires constructible_from<T, std::initializer_list<E> &, Args...>)
         constexpr explicit optional(in_place_t, std::initializer_list<E> il,
                                     Args &&... args) //
-            noexcept(std::is_nothrow_constructible<T, std::initializer_list<E> &,
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<T, std::initializer_list<E> &,
                                                    Args...>::value)
           : base_t(in_place, il, static_cast<Args &&>(args)...)
         {}
@@ -611,12 +613,12 @@ namespace ranges
 
         template(typename U = T)(
             requires (!same_as<optional, detail::decay_t<U>>) AND
-                (!(satisfies<T, std::is_scalar> && same_as<T, detail::decay_t<U>>)) AND
+                (!(satisfies<T, cxx14::is_scalar> && same_as<T, detail::decay_t<U>>)) AND
                 constructible_from<T, U> AND
                 assignable_from<T &, U>)
         constexpr optional & operator=(U && u) noexcept(
-            std::is_nothrow_constructible<T, U>::value &&
-                std::is_nothrow_assignable<T &, U>::value)
+            ranges::cxx14_port::is_nothrow_constructible<T, U>::value &&
+                ranges::cxx14_port::is_nothrow_assignable<T &, U>::value)
         {
             if(has_value())
                 **this = static_cast<U &&>(u);
@@ -646,7 +648,7 @@ namespace ranges
         }
 
         template(typename I)(
-            requires constructible_from<T, decltype(*std::declval<const I &>())>)
+            requires constructible_from<T, decltype(*cxx14::declval<const I &>())>)
         T & emplace_deref(const I & it)
         {
             reset();
@@ -656,7 +658,7 @@ namespace ranges
         template(typename... Args)(
             requires constructible_from<T, Args...>)
         T & emplace(Args &&... args) noexcept(
-            std::is_nothrow_constructible<T, Args...>::value)
+            ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
         {
             reset();
             return base_t::construct_from(static_cast<Args &&>(args)...);
@@ -664,7 +666,7 @@ namespace ranges
         template(typename E, typename... Args)(
             requires constructible_from<T, std::initializer_list<E> &, Args...>)
         T & emplace(std::initializer_list<E> il, Args &&... args) noexcept(
-            std::is_nothrow_constructible<T, std::initializer_list<E> &, Args...>::value)
+            ranges::cxx14_port::is_nothrow_constructible<T, std::initializer_list<E> &, Args...>::value)
         {
             reset();
             return base_t::construct_from(il, static_cast<Args &&>(args)...);

@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_UTILITY_SCOPE_EXIT_HPP
 #define RANGES_V3_UTILITY_SCOPE_EXIT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <functional>
 #include <type_traits>
 #include <utility>
@@ -27,13 +29,13 @@ namespace ranges
     struct scope_exit
     {
     private:
-        using nothrow_move_t = std::is_nothrow_move_constructible<Fun>;
-        using nothrow_copy_t = std::is_nothrow_copy_constructible<Fun>;
+        using nothrow_move_t = ranges::cxx14_port::is_nothrow_move_constructible<Fun>;
+        using nothrow_copy_t = ranges::cxx14_port::is_nothrow_copy_constructible<Fun>;
 
         Fun fun_;
         bool dismissed_{false};
 
-        using ref_t = decltype(std::ref(std::declval<Fun const &>()));
+        using ref_t = decltype(std::ref(cxx14::declval<Fun const &>()));
         using guard = scope_exit<ref_t>;
 
         scope_exit(Fun const & fun, guard && g)
@@ -42,15 +44,15 @@ namespace ranges
             g.dismiss();
         }
 
-        scope_exit(Fun const & fun, std::false_type)
+        scope_exit(Fun const & fun, ranges::cxx14_port::false_type)
           : scope_exit(fun, guard{std::ref(fun)})
         {}
 
-        scope_exit(Fun const & fun, std::true_type) noexcept
+        scope_exit(Fun const & fun, ranges::cxx14_port::true_type) noexcept
           : fun_(fun)
         {}
 
-        scope_exit(Fun && fun, std::true_type) noexcept
+        scope_exit(Fun && fun, ranges::cxx14_port::true_type) noexcept
           : fun_(std::move(fun))
         {}
 
@@ -68,7 +70,7 @@ namespace ranges
         scope_exit(scope_exit const &) = delete;
 
         scope_exit(scope_exit && that) noexcept(
-            std::is_nothrow_move_constructible<Fun>::value)
+            ranges::cxx14_port::is_nothrow_move_constructible<Fun>::value)
           : scope_exit(std::move((that.dismiss(), that)).fun_)
         {}
 
@@ -84,7 +86,7 @@ namespace ranges
         }
     };
 
-    template<typename Fun, typename ScopeExit = scope_exit<meta::_t<std::decay<Fun>>>>
+    template<typename Fun, typename ScopeExit = scope_exit<meta::_t<ranges::cxx14_port::decay<Fun>>>>
     ScopeExit make_scope_exit(Fun && fun) noexcept(
         noexcept(ScopeExit(ScopeExit((Fun &&) fun))))
     {

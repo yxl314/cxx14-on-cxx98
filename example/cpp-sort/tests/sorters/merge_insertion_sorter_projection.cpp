@@ -10,6 +10,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "merge_insertion_sorter tests with projections",
            "[merge_insertion_sorter][projection]" )
@@ -18,32 +19,32 @@ TEST_CASE( "merge_insertion_sorter tests with projections",
     using wrapper = generic_wrapper<int>;
 
     // Collection to sort
-    std::vector<wrapper> vec;
+    cxx14::vector<wrapper> vec;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 80);
+    distribution(cxx14::back_inserter(vec), 80);
 
     SECTION( "sort with random-access iterable" )
     {
         cppsort::merge_insertion_sort(vec, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterable and compare" )
     {
-        cppsort::merge_insertion_sort(vec, std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::greater<>{}, &wrapper::value) );
+        cppsort::merge_insertion_sort(vec, cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterators" )
     {
         cppsort::merge_insertion_sort(vec.begin(), vec.end(), &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterators and compare" )
     {
         cppsort::merge_insertion_sort(vec.begin(), vec.end(),
-                                      std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::greater<>{}, &wrapper::value) );
+                                      cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 }

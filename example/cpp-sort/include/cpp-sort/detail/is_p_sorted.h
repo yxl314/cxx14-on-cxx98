@@ -10,6 +10,7 @@
 ////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/as_function.h>
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,7 +27,7 @@ namespace detail
         // pth is the iterator such as pth - first == p
 
         auto max_it = first;
-        for (auto it1 = std::next(pth); it1 != last; ++it1) {
+        for (auto it1 = cxx14::next(pth); it1 != last; ++it1) {
             if (comp(proj(*max_it), proj(*first))) {
                 max_it = first;
             }

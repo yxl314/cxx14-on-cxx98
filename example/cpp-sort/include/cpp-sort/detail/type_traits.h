@@ -11,11 +11,23 @@
 #include <cstddef>
 #include <tuple>
 #include <type_traits>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
 namespace detail
 {
+// Port adaptation: bridge a C++11 rvalue reference (e.g. the result of
+// iter_move) into the cxx14 tag/rvalue model used by cxx14 containers.
+template<typename T>
+auto tag_of(T&& value)
+    -> cxx14::tag<typename std::remove_reference<T>::type>
+{
+    return cxx14::tag<typename std::remove_reference<T>::type>(value);
+}
+
+////////////////////////////////////////////////////////////
+// move
     ////////////////////////////////////////////////////////////
     // Alternative to std::conditional_t from C++11
 
@@ -79,7 +91,7 @@ namespace detail
     >
     struct detector
     {
-        using value_t = std::false_type;
+        using value_t = cxx14::false_type;
         using type = Default;
     };
 
@@ -90,7 +102,7 @@ namespace detail
     >
     struct detector<Default, void_t<Op<Args...>>, Op, Args...>
     {
-        using value_t = std::true_type;
+        using value_t = cxx14::true_type;
         using type = Op<Args...>;
     };
 
@@ -150,22 +162,22 @@ namespace detail
 
     template<typename Ret, typename, typename Func, typename... Args>
     struct is_invocable_impl:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename Func, typename... Args>
     struct is_invocable_impl<void, void_t<invoke_result_t<Func, Args...>>, Func, Args...>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename Ret, typename Func, typename... Args>
     struct is_invocable_impl<Ret, void_t<invoke_result_t<Func, Args...>>, Func, Args...>:
-        std::is_convertible<invoke_result_t<Func, Args...>, Ret>
+        cxx14::is_convertible<invoke_result_t<Func, Args...>, Ret>
     {};
 
     template<typename Ret, typename T, std::size_t N, typename... Args>
     struct is_invocable_impl<Ret, void, T[N], Args...>:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename Func, typename... Args>
@@ -191,7 +203,7 @@ namespace detail
 
     template<typename...>
     struct conjunction:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename Head>
@@ -209,7 +221,7 @@ namespace detail
 
     template<typename...>
     struct disjunction:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename Head>
@@ -227,7 +239,7 @@ namespace detail
 
     template<typename T>
     struct negation:
-        std::integral_constant<bool, not T::value>
+        cxx14::integral_constant<bool, not T::value>
     {};
 
     ////////////////////////////////////////////////////////////
@@ -236,7 +248,7 @@ namespace detail
     template<typename T>
     struct remove_cvref
     {
-        using type = std::remove_cv_t<std::remove_reference_t<T>>;
+        using type = typename cxx14::remove_cv<std::remove_reference_t<T>>::type;
     };
 
     template<typename T>
@@ -247,12 +259,12 @@ namespace detail
 
     template<typename T>
     struct is_bounded_array:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename T, std::size_t N>
     struct is_bounded_array<T[N]>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T>
@@ -274,12 +286,12 @@ namespace detail
 
     template<>
     struct is_integral<__int128_t>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<>
     struct is_integral<__uint128_t>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T>
@@ -289,7 +301,7 @@ namespace detail
 
     template<>
     struct is_signed<__int128_t>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T>
@@ -299,12 +311,12 @@ namespace detail
 
     template<>
     struct is_unsigned<__uint128_t>:
-        std::true_type
+        cxx14::true_type
     {};
 #else
-    using std::is_integral;
-    using std::is_signed;
-    using std::is_unsigned;
+    using cxx14::is_integral;
+    using cxx14::is_signed;
+    using cxx14::is_unsigned;
 #endif
 
     ////////////////////////////////////////////////////////////
@@ -317,12 +329,12 @@ namespace detail
 
     template<typename T, template<typename...> class Template>
     struct is_specialization_of:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<template<typename...> class Template, typename... Args>
     struct is_specialization_of<Template<Args...>, Template>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T, template<typename...> class Template>
@@ -333,7 +345,7 @@ namespace detail
     // pack
 
     template<std::size_t N, typename... Types>
-    using pack_element = std::tuple_element_t<N, std::tuple<Types...>>;
+    using pack_element = typename cxx14::tuple_element<N, cxx14::tuple<Types...>>::type;
 
     ////////////////////////////////////////////////////////////
     // is_in_pack: check whether a given std::size_t value

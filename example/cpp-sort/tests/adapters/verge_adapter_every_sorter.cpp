@@ -14,6 +14,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "every random-access sorter with verge_adapter", "[verge_adapter]",
                     cppsort::adaptive_shivers_sorter,
@@ -43,13 +44,13 @@ TEMPLATE_TEST_CASE( "every random-access sorter with verge_adapter", "[verge_ada
                     cppsort::tim_sorter,
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
-    std::vector<double> collection; collection.reserve(412);
+    cxx14::vector<double> collection; collection.reserve(412);
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(collection), 412, -125);
+    distribution.call<double>(cxx14::back_inserter(collection), 412, -125);
 
     cppsort::verge_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every random-access sorter with stable verge_adapter",
@@ -79,14 +80,14 @@ TEMPLATE_TEST_CASE( "every random-access sorter with stable verge_adapter",
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
     using wrapper = generic_stable_wrapper<int>;
-    std::vector<wrapper> collection; collection.reserve(400);
+    cxx14::vector<wrapper> collection; collection.reserve(400);
     auto distribution = dist::descending_plateau{};
-    distribution(std::back_inserter(collection), 400);
+    distribution(cxx14::back_inserter(collection), 400);
     helpers::iota(collection.begin(), collection.end(), 0, &wrapper::order);
 
     cppsort::stable_adapter<cppsort::verge_adapter<TestType>> sorter;
     sorter(collection, &wrapper::value);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every bidirectiona sorter with verge_adapter", "[verge_adapter]",
@@ -102,11 +103,11 @@ TEMPLATE_TEST_CASE( "every bidirectiona sorter with verge_adapter", "[verge_adap
                     cppsort::slab_sorter,
                     cppsort::splay_sorter )
 {
-    std::list<double> collection;
+    cxx14::list<double> collection;
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(collection), 412);
+    distribution.call<double>(cxx14::back_inserter(collection), 412);
 
     cppsort::verge_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

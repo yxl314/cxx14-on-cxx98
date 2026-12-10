@@ -11,6 +11,7 @@
 #include <utility>
 #include <cpp-sort/detail/iterator_traits.h> // yay, detail
 #include <cpp-sort/utility/iter_move.h>
+#include <cxx14/cxx14.hpp>
 
 ////////////////////////////////////////////////////////////
 // Collection without post-inc/decrement iterators
@@ -49,7 +50,7 @@ class no_post_iterator
         no_post_iterator() = default;
 
         explicit no_post_iterator(Iterator it):
-            _it(std::move(it))
+            _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it))
         {}
 
         ////////////////////////////////////////////////////////////
@@ -224,7 +225,7 @@ template<typename Iterator>
 auto make_no_post_iterator(Iterator it)
     -> no_post_iterator<Iterator>
 {
-    return no_post_iterator<Iterator>(std::move(it));
+    return no_post_iterator<Iterator>(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it));
 }
 
 #endif // CPPSORT_TESTSUITE_NO_POST_ITERATOR_H_

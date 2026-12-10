@@ -12,6 +12,7 @@
 #include <utility>
 #include <cpp-sort/utility/iter_move.h>
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -32,7 +33,7 @@ namespace detail
             {
                 first[i] = iter_move(first + (i - 1));
             }
-            first[0] = std::move(tmp);
+            first[0] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
         }
     };
 

@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_VIEW_LINEAR_DISTRIBUTE_HPP
 #define RANGES_V3_VIEW_LINEAR_DISTRIBUTE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -37,11 +39,11 @@ namespace ranges
         template<typename T>
         struct linear_distribute_view : view_facade<linear_distribute_view<T>, finite>
         {
-            CPP_assert(std::is_arithmetic<T>());
+            CPP_assert(ranges::cxx14_port::is_arithmetic<T>());
 
         private:
             friend range_access;
-            using Calc = meta::conditional_t<std::is_floating_point<T>::value, T, double>;
+            using Calc = meta::conditional_t<cxx14::is_floating_point<T>::value, T, double>;
 
             T from_, to_;
             Calc delta_;
@@ -105,7 +107,7 @@ namespace ranges
         struct linear_distribute_fn
         {
             template(typename T)(
-                requires std::is_arithmetic<T>::value)
+                requires ranges::cxx14_port::is_arithmetic<T>::value)
             constexpr auto operator()(T from, T to, std::ptrdiff_t n) const
             {
                 return linear_distribute_view<T>{from, to, n};

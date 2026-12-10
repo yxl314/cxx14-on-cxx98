@@ -9,6 +9,7 @@
 #include <cpp-sort/adapters/stable_adapter.h>
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/sorters/selection_sorter.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -63,7 +64,7 @@ namespace
             return kind::sorter;
         }
 
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
     struct dumb_unstable_sorter:
@@ -79,7 +80,7 @@ namespace
             return kind::sorter;
         }
 
-        using is_always_stable = std::true_type;
+        using is_always_stable = cxx14::true_type;
     };
 
     struct dumb_stable_sorter:

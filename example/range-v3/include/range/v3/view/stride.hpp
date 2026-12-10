@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_VIEW_STRIDE_HPP
 #define RANGES_V3_VIEW_STRIDE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -90,14 +92,14 @@ namespace ranges
             range_difference_t<Rng> offset_ = -1;
 
         private:
-            constexpr range_difference_t<Rng> calc_offset(std::true_type)
+            constexpr range_difference_t<Rng> calc_offset(ranges::cxx14_port::true_type)
             {
                 if(auto const rem = ranges::distance(this->base()) % stride_)
                     return stride_ - rem;
                 else
                     return 0;
             }
-            constexpr range_difference_t<Rng> calc_offset(std::false_type) const noexcept
+            constexpr range_difference_t<Rng> calc_offset(ranges::cxx14_port::false_type) const noexcept
             {
                 return -1;
             }

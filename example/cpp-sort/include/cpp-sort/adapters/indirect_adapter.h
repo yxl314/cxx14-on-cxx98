@@ -24,6 +24,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/scope_exit.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -33,38 +34,38 @@ namespace cppsort
     namespace detail
     {
         template<typename ForwardIterator, typename Sorter, typename Compare, typename Projection>
-        auto sort_indirectly(std::forward_iterator_tag, Sorter&& sorter,
+        auto sort_indirectly(cxx14::forward_iterator_tag, Sorter&& sorter,
                              ForwardIterator first, ForwardIterator last,
                              difference_type_t<ForwardIterator> size,
                              Compare compare, Projection projection)
-            -> decltype(cppsort::detail::indiesort(std::forward<Sorter>(sorter),
+            -> decltype(cppsort::detail::indiesort(static_cast<Sorter&&>(sorter),
                                                    first, last, size,
-                                                   std::move(compare), std::move(projection)))
+                                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
         {
-            return cppsort::detail::indiesort(std::forward<Sorter>(sorter),
+            return cppsort::detail::indiesort(static_cast<Sorter&&>(sorter),
                                               first, last, size,
-                                              std::move(compare), std::move(projection));
+                                              static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<typename RandomAccessIterator, typename Sorter, typename Compare, typename Projection>
-        auto sort_indirectly(std::random_access_iterator_tag, Sorter&& sorter,
+        auto sort_indirectly(cxx14::random_access_iterator_tag, Sorter&& sorter,
                              RandomAccessIterator first, RandomAccessIterator last,
                              difference_type_t<RandomAccessIterator> size,
                              Compare compare, Projection projection)
 #ifdef __cpp_lib_uncaught_exceptions
-        -> decltype(std::forward<Sorter>(sorter)(
+        -> decltype(static_cast<Sorter&&>(sorter)(
             (RandomAccessIterator*)0, (RandomAccessIterator*)0,
-            std::move(compare), utility::indirect{} | std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         ))
 #else
-        -> std::enable_if_t<
+        -> typename cxx14::enable_if<
                 has_comparison_projection_sort_iterator<
                     Sorter,
                     RandomAccessIterator*,
                     Compare,
-                    decltype(utility::indirect{} | std::move(projection))
+                    decltype(utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))
                 >::value
-            >
+            >::type
 #endif
         {
             using utility::iter_move;
@@ -79,10 +80,10 @@ namespace cppsort
 
 #ifndef __cpp_lib_uncaught_exceptions
             // Sort the iterators on pointed values
-            std::forward<Sorter>(sorter)(
+            static_cast<Sorter&&>(sorter)(
                 iterators.begin(), iterators.end(),
-                std::move(compare),
-                utility::indirect{} | std::move(projection)
+                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
 #else
             // Work around the sorters that return void
@@ -100,7 +101,7 @@ namespace cppsort
                     auto next_pos = current - first;
                     // We replace all "sorted" iterators with last to make it
                     // possible to find unsorted iterators between cycles
-                    auto next = std::exchange(iterators[next_pos], last);
+                    auto next = cxx14::exchange(iterators[next_pos], last);
 
                     // Process the current cycle
                     if (next != current) {
@@ -109,9 +110,9 @@ namespace cppsort
                             *current = iter_move(next);
                             current = next;
                             auto next_pos = next - first;
-                            next = std::exchange(iterators[next_pos], last);
+                            next = cxx14::exchange(iterators[next_pos], last);
                         }
-                        *current = std::move(tmp);
+                        *current = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
 
                     // Find the next cycle
@@ -127,10 +128,10 @@ namespace cppsort
                 exit_function.deactivate();
             }
 
-            return std::forward<Sorter>(sorter)(
+            return static_cast<Sorter&&>(sorter)(
                 iterators.begin(), iterators.end(),
-                std::move(compare),
-                utility::indirect{} | std::move(projection)
+                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
 #endif
         }
@@ -143,12 +144,12 @@ namespace cppsort
             indirect_adapter_impl() = default;
 
             constexpr explicit indirect_adapter_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -160,18 +161,18 @@ namespace cppsort
                                             this->get(),
                                             std::begin(iterable), std::end(iterable),
                                             cppsort::utility::size(iterable),
-                                            std::move(compare), std::move(projection)))
+                                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
             {
                 auto size = cppsort::utility::size(iterable);
                 return sort_indirectly(iterator_category_t<remove_cvref_t<decltype(std::begin(iterable))>>{},
                                        this->get(),
                                        std::begin(iterable), std::end(iterable), size,
-                                       std::move(compare), std::move(projection));
+                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<is_projection_iterator_v<
                     Projection, ForwardIterator, Compare
@@ -181,19 +182,19 @@ namespace cppsort
                             Compare compare={}, Projection projection={}) const
                 -> decltype(sort_indirectly(iterator_category_t<ForwardIterator>{},
                                             this->get(), first, last,
-                                            std::distance(first, last),
-                                            std::move(compare), std::move(projection)))
+                                            cxx14::distance(first, last),
+                                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
             {
-                auto size = std::distance(first, last);
+                auto size = cxx14::distance(first, last);
                 return sort_indirectly(iterator_category_t<ForwardIterator>{},
                                        this->get(), first, last, size,
-                                       std::move(compare), std::move(projection));
+                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::forward_iterator_tag;
+            using iterator_category = cxx14::forward_iterator_tag;
         };
     }
 
@@ -204,7 +205,7 @@ namespace cppsort
         indirect_adapter() = default;
 
         constexpr explicit indirect_adapter(Sorter sorter):
-            sorter_facade<detail::indirect_adapter_impl<Sorter>>(std::move(sorter))
+            sorter_facade<detail::indirect_adapter_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 

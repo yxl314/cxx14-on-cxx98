@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_FWD_HPP
 #define RANGES_V3_RANGE_FWD_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -234,9 +236,9 @@ namespace ranges
         struct make_compressed_pair_fn;
 
         template<typename T>
-        constexpr meta::_t<std::remove_reference<T>> && move(T && t) noexcept
+        constexpr meta::_t<ranges::cxx14_port::remove_reference<T>> && move(T && t) noexcept
         {
-            return static_cast<meta::_t<std::remove_reference<T>> &&>(t);
+            return static_cast<meta::_t<ranges::cxx14_port::remove_reference<T>> &&>(t);
         }
 
         struct as_const_fn
@@ -259,14 +261,14 @@ namespace ranges
         using as_const_t = decltype(as_const(std::declval<T>()));
 
         template<typename T>
-        using decay_t = meta::_t<std::decay<T>>;
+        using decay_t = meta::_t<ranges::cxx14_port::decay<T>>;
 
-        template<typename T, typename R = meta::_t<std::remove_reference<T>>>
+        template<typename T, typename R = meta::_t<ranges::cxx14_port::remove_reference<T>>>
         using as_ref_t =
-            meta::_t<std::add_lvalue_reference<meta::_t<std::remove_const<R>>>>;
+            meta::_t<ranges::cxx14_port::add_lvalue_reference<meta::_t<cxx14::remove_const<R>>>>;
 
-        template<typename T, typename R = meta::_t<std::remove_reference<T>>>
-        using as_cref_t = meta::_t<std::add_lvalue_reference<R const>>;
+        template<typename T, typename R = meta::_t<ranges::cxx14_port::remove_reference<T>>>
+        using as_cref_t = meta::_t<ranges::cxx14_port::add_lvalue_reference<R const>>;
 
         struct get_first;
         struct get_second;
@@ -356,14 +358,14 @@ namespace ranges
           : meta::bool_<is_trivially_move_assignable_v<T>>
         {};
 #else
-        using std::is_trivially_constructible;
-        using std::is_trivially_default_constructible;
-        using std::is_trivially_copy_assignable;
-        using std::is_trivially_copy_constructible;
-        using std::is_trivially_copyable;
-        using std::is_trivially_assignable;
-        using std::is_trivially_move_assignable;
-        using std::is_trivially_move_constructible;
+        using cxx14::is_trivially_constructible;
+        using cxx14::is_trivially_default_constructible;
+        using cxx14::is_trivially_copy_assignable;
+        using cxx14::is_trivially_copy_constructible;
+        using cxx14::is_trivially_copyable;
+        using cxx14::is_trivially_assignable;
+        using cxx14::is_trivially_move_assignable;
+        using cxx14::is_trivially_move_constructible;
 #if META_CXX_TRAIT_VARIABLE_TEMPLATES
         using std::is_trivially_constructible_v;
         using std::is_trivially_default_constructible_v;
@@ -434,10 +436,10 @@ namespace ranges
         RANGES_INLINE_VAR constexpr bool is_final_v = false;
 
         template<typename T>
-        using is_final = std::false_type;
+        using is_final = ranges::cxx14_port::false_type;
 #endif
 
-        // Work around libc++'s buggy std::is_function
+        // Work around libc++'s buggy ranges::cxx14_port::is_function
         // Function types here:
         template<typename T>
         char (&is_function_impl_(priority_tag<0>))[1];
@@ -480,7 +482,7 @@ namespace ranges
         // in such a case.
         template<typename From, typename To>
         using is_convertible =
-            std::is_convertible<meta::_t<std::add_rvalue_reference<From>>, To>;
+            ranges::cxx14_port::is_convertible<meta::_t<ranges::cxx14_port::add_rvalue_reference<From>>, To>;
     } // namespace detail
     /// \endcond
 
@@ -494,7 +496,7 @@ namespace ranges
     {};
 
     template<typename T>
-    using uncvref_t = meta::_t<std::remove_cv<meta::_t<std::remove_reference<T>>>>;
+    using uncvref_t = meta::_t<cxx14::remove_cv<meta::_t<ranges::cxx14_port::remove_reference<T>>>>;
 
     struct not_equal_to;
     struct equal_to;

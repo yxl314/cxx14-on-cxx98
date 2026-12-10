@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_EMPTY_HPP
 #define RANGES_V3_VIEW_EMPTY_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/range_fwd.hpp>
 
 #include <range/v3/view/interface.hpp>
@@ -27,7 +29,7 @@ namespace ranges
     template<typename T>
     struct empty_view : view_interface<empty_view<T>, (cardinality)0>
     {
-        static_assert(std::is_object<T>::value,
+        static_assert(cxx14::is_object<T>::value,
                       "The template parameter to empty_view must be an object type.");
         empty_view() = default;
         static constexpr T * begin() noexcept
@@ -71,7 +73,7 @@ namespace ranges
             using ranges::views::empty;
         }
         template(typename T)(
-            requires std::is_object<T>::value) //
+            requires cxx14::is_object<T>::value) //
             using empty_view = ranges::empty_view<T>;
     } // namespace cpp20
 

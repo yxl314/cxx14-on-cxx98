@@ -16,6 +16,7 @@
 #include "attributes.h"
 #include "config.h"
 #include "memory.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -106,7 +107,7 @@ namespace detail
     // how many elements will be needed in a list or collection of
     // lists, and allows to reuse the list nodes: the contiguous
     // storage and the node reuse are expected to make the code
-    // using it faster than equivalent code using std::list.
+    // using it faster than equivalent code using cxx14::list.
     //
     // The free nodes are tracked as a singly linked list which
     // reuses a node's internal pointers: that singly linked list
@@ -239,7 +240,7 @@ namespace detail
             // Data members
 
             // Backing storage
-            std::unique_ptr<node_type, operator_deleter> buffer_;
+            cxx14::unique_ptr<node_type, operator_deleter> buffer_;
 
             // First free node of the pool
             list_node_base* first_free_;
@@ -263,7 +264,7 @@ namespace detail
             // Public types
 
             using node_type         = NodeType;
-            using iterator_category = std::bidirectional_iterator_tag;
+            using iterator_category = cxx14::bidirectional_iterator_tag;
             using value_type        = typename node_type::value_type;
             using difference_type   = std::ptrdiff_t;
             using pointer           = value_type*;
@@ -381,13 +382,13 @@ namespace detail
     // sentinel node points to itself.
     //
     // The interface is supposed to be as close as possible from
-    // that of std::list, except in the following areas:
+    // that of cxx14::list, except in the following areas:
     // - Construction from a node pool
     // - Templated of the node type
     // - No tracking of the size
     // - No copy semantics
     // - empty -> is_empty
-    // A lot of the capabilities of std::list are still missing,
+    // A lot of the capabilities of cxx14::list are still missing,
     // they will be added as needed whenever new library components
     // require them
 
@@ -434,8 +435,8 @@ namespace detail
 
             constexpr fixed_size_list(fixed_size_list&& other) noexcept:
                 node_pool_(other.node_pool_),
-                sentinel_node_(std::exchange(other.sentinel_node_.prev, &other.sentinel_node_),
-                               std::exchange(other.sentinel_node_.next, &other.sentinel_node_)),
+                sentinel_node_(cxx14::exchange(other.sentinel_node_.prev, &other.sentinel_node_),
+                               cxx14::exchange(other.sentinel_node_.next, &other.sentinel_node_)),
                 node_destructor_(other.node_destructor_)
             {
                 if (sentinel_node_.prev == &other.sentinel_node_) {
@@ -455,18 +456,30 @@ namespace detail
             {
                 node_pool_ = other.node_pool_;
                 if (other.sentinel_node_.prev != &other.sentinel_node_) {
-                    sentinel_node_.prev = std::exchange(other.sentinel_node_.prev, &other.sentinel_node_);
+                    sentinel_node_.prev = cxx14::exchange(other.sentinel_node_.prev, &other.sentinel_node_);
                     sentinel_node_.prev->next = &sentinel_node_;
                 } else {
                     sentinel_node_.prev = &sentinel_node_;
                 }
                 if (other.sentinel_node_.next != &other.sentinel_node_) {
-                    sentinel_node_.next = std::exchange(other.sentinel_node_.next, &other.sentinel_node_);
+                    sentinel_node_.next = cxx14::exchange(other.sentinel_node_.next, &other.sentinel_node_);
                     sentinel_node_.next->prev = &sentinel_node_;
                 } else {
                     sentinel_node_.next = &sentinel_node_;
                 }
                 return *this;
+            }
+
+            // Port adaptation: cxx14 containers own the tag/rvalue move model;
+            // provide the tag entry points in addition to the C++11 ones.
+            fixed_size_list(const cxx14::tag<fixed_size_list>& other) noexcept:
+                fixed_size_list(static_cast<fixed_size_list&&>(other.get()))
+            {}
+
+            auto operator=(const cxx14::tag<fixed_size_list>& other) noexcept
+                -> fixed_size_list&
+            {
+                return *this = static_cast<fixed_size_list&&>(other.get());
             }
 
             ////////////////////////////////////////////////////////////
@@ -551,7 +564,7 @@ namespace detail
             auto insert(iterator pos, value_type&& value)
                 -> iterator
             {
-                return iterator(insert_node_(pos.base(), std::move(value)));
+                return iterator(insert_node_(pos.base(), static_cast<typename std::remove_reference<decltype((value))>::type&&>(value)));
             }
 
             auto push_back(const value_type& value)
@@ -563,14 +576,14 @@ namespace detail
             auto push_back(value_type&& value)
                 -> void
             {
-                insert_node_(&sentinel_node_, std::move(value));
+                insert_node_(&sentinel_node_, static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
             }
 
             template<typename Callable>
             auto push_back(Callable&& setter)
                 -> void
             {
-                insert_node_(&sentinel_node_, std::forward<Callable>(setter));
+                insert_node_(&sentinel_node_, static_cast<Callable&&>(setter));
             }
 
             auto push_front(const value_type& value)
@@ -582,14 +595,14 @@ namespace detail
             auto push_front(value_type&& value)
                 -> void
             {
-                insert_node_(sentinel_node_.next, std::move(value));
+                insert_node_(sentinel_node_.next, static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
             }
 
             template<typename Callable>
             auto push_front(Callable&& setter)
                 -> void
             {
-                insert_node_(sentinel_node_.next, std::forward<Callable>(setter));
+                insert_node_(sentinel_node_.next, static_cast<Callable&&>(setter));
             }
 
             CPPSORT_ATTRIBUTE_NODISCARD
@@ -627,7 +640,7 @@ namespace detail
             auto set_node_destructor(node_value_destructor_t node_destructor) noexcept
                 -> void
             {
-                node_destructor_ = std::move(node_destructor);
+                node_destructor_ = static_cast<typename std::remove_reference<decltype((node_destructor))>::type&&>(node_destructor);
             }
 
             ////////////////////////////////////////////////////////////
@@ -637,7 +650,7 @@ namespace detail
             auto merge(fixed_size_list& other, Compare compare, Projection projection)
                 -> void
             {
-                merge(begin(), end(), other, std::move(compare), std::move(projection));
+                merge(begin(), end(), other, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<typename Compare, typename Projection>
@@ -693,7 +706,7 @@ namespace detail
             auto merge_unsafe(fixed_size_list& other, Compare compare, Projection projection)
                 -> void
             {
-                merge_unsafe(begin(), end(), other, std::move(compare), std::move(projection));
+                merge_unsafe(begin(), end(), other, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<typename Compare, typename Projection>
@@ -786,6 +799,44 @@ namespace detail
             ////////////////////////////////////////////////////////////
             // Helper functions
 
+            // Port adaptation: cxx14 tag move entry points.
+            auto insert_node_(list_node_base* pos, const cxx14::tag<value_type>& tag)
+                -> node_type*
+            {
+                node_type* new_node = node_pool_->next_free_node();
+                construct_node_value_(new_node, tag,
+                    cxx14::integral_constant<bool,
+                        cxx14::move_detail::has_tag_ctor<value_type>::value>{});
+                link_node_before_(new_node, pos);
+                return new_node;
+            }
+
+            auto push_back(const cxx14::tag<value_type>& tag)
+                -> void
+            {
+                insert_node_(&sentinel_node_, tag);
+            }
+
+            auto push_front(const cxx14::tag<value_type>& tag)
+                -> void
+            {
+                insert_node_(sentinel_node_.next, tag);
+            }
+
+            static void construct_node_value_(node_type* node,
+                                              const cxx14::tag<value_type>& tag,
+                                              cxx14::true_type)
+            {
+                ::new (&node->value) value_type(tag);
+            }
+
+            static void construct_node_value_(node_type* node,
+                                              const cxx14::tag<value_type>& tag,
+                                              cxx14::false_type)
+            {
+                ::new (&node->value) value_type(tag.get());
+            }
+
             auto insert_node_(list_node_base* pos, const value_type& value)
                 -> node_type*
             {
@@ -799,7 +850,7 @@ namespace detail
                 -> node_type*
             {
                 node_type* new_node = node_pool_->next_free_node();
-                ::new (&new_node->value) value_type(std::move(value));
+                ::new (&new_node->value) value_type(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
                 link_node_before_(new_node, pos);
                 return new_node;
             }

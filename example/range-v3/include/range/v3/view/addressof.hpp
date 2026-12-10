@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_ADDRESSOF_HPP
 #define RANGES_V3_VIEW_ADDRESSOF_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -46,7 +48,7 @@ namespace ranges
         public:
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
-                    std::is_lvalue_reference<range_reference_t<Rng>>::value) //
+                    ranges::cxx14_port::is_lvalue_reference<range_reference_t<Rng>>::value) //
             constexpr auto CPP_auto_fun(operator())(Rng && rng)(const) //
             (
                 return transform(all(static_cast<Rng &&>(rng)), take_address{}) //

@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/functional.h>
 #include "minmax_element.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -20,7 +21,7 @@ namespace detail
 {
     template<
         typename ForwardIterator,
-        typename Compare = std::less<>,
+        typename Compare = cxx14::less<>,
         typename Projection = utility::identity
     >
     auto minmax_element_and_is_sorted(ForwardIterator first, ForwardIterator last,
@@ -41,7 +42,7 @@ namespace detail
 
         // 0 or 1 elements
         if (first == last) return result;
-        auto next = std::next(first);
+        auto next = cxx14::next(first);
         if (next == last) return result;
 
         // While it is sorted, the min and max are obvious

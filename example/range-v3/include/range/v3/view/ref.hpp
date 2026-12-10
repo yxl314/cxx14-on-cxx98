@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_REF_HPP
 #define RANGES_V3_VIEW_REF_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <concepts/concepts.hpp>
 
 #include <range/v3/range_fwd.hpp>
@@ -41,7 +43,7 @@ namespace ranges
     {
     private:
         CPP_assert(range<Rng>);
-        static_assert(std::is_object<Rng>::value, "");
+        static_assert(cxx14::is_object<Rng>::value, "");
         Rng * rng_ = nullptr; // exposition only
     public:
         constexpr ref_view() noexcept = default;
@@ -112,7 +114,7 @@ namespace ranges
     namespace cpp20
     {
         template(typename Rng)(
-            requires std::is_object<Rng>::value) //
+            requires cxx14::is_object<Rng>::value) //
             using ref_view = ranges::ref_view<Rng>;
     }
 } // namespace ranges

@@ -23,6 +23,7 @@
 #include "../detail/is_p_sorted.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -44,7 +45,7 @@ namespace probe
                 auto p = res;
                 auto pth = res_it;
                 p += size / 2;
-                std::advance(pth, size / 2);
+                cxx14::advance(pth, size / 2);
                 if (cppsort::detail::is_p_sorted(first, last, pth, compare, projection)) {
                     size /= 2;
                 } else {
@@ -76,7 +77,7 @@ namespace probe
             // Algorithm LR: cumulative max from left to right
             cppsort::detail::immovable_vector<BidirectionalIterator> lr_cummax(size);
             lr_cummax.emplace_back(first);
-            for (auto it = std::next(first); it != last; ++it) {
+            for (auto it = cxx14::next(first); it != last; ++it) {
                 if (comp(proj(*lr_cummax.back()), proj(*it))) {
                     lr_cummax.emplace_back(it);
                 } else {
@@ -89,13 +90,13 @@ namespace probe
             // - DM: max distance of an inversion
             difference_type res = 0;
             difference_type i = size;
-            auto rl_it = std::prev(last); // Iterator to the current RL element
+            auto rl_it = cxx14::prev(last); // Iterator to the current RL element
             auto rl_min_it = rl_it; // Iterator to the current minimum of RL
             for (auto j = i; j > 0; --j) {
                 while (j <= i && not comp(proj(*lr_cummax[j - 1]), proj(*rl_min_it))
                        && (j == 1 || not comp(proj(*rl_min_it), proj(*lr_cummax[j - 2])))) {
                     // Compute the next value of DM
-                    res = (std::max)(res, i - j);
+                    res = (cxx14::max)(res, i - j);
                     // Compute the next value of RL
                     if (--i <= res) {
                         return res;
@@ -114,7 +115,7 @@ namespace probe
         auto dis_probe_algo(BidirectionalIterator first, BidirectionalIterator last,
                             cppsort::detail::difference_type_t<BidirectionalIterator> size,
                             Compare compare, Projection projection,
-                            std::bidirectional_iterator_tag)
+                            cxx14::bidirectional_iterator_tag)
             -> ::cppsort::detail::difference_type_t<BidirectionalIterator>
         {
             try {
@@ -122,7 +123,7 @@ namespace probe
             } catch (std::bad_alloc&) {
                 return inplace_dis_probe_algo(
                     first, last, size,
-                    std::move(compare), std::move(projection)
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
             }
         }
@@ -131,7 +132,7 @@ namespace probe
         auto dis_probe_algo(ForwardIterator first, ForwardIterator last,
                             cppsort::detail::difference_type_t<ForwardIterator> size,
                             Compare compare, Projection projection,
-                            std::forward_iterator_tag)
+                            cxx14::forward_iterator_tag)
             -> ::cppsort::detail::difference_type_t<ForwardIterator>
         {
             return inplace_dis_probe_algo(first, last, size, compare, projection);
@@ -141,7 +142,7 @@ namespace probe
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -155,13 +156,13 @@ namespace probe
                 >;
                 return dis_probe_algo(std::begin(iterable), std::end(iterable),
                                       utility::size(iterable),
-                                      std::move(compare), std::move(projection),
+                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                       category{});
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -172,8 +173,8 @@ namespace probe
                 -> decltype(auto)
             {
                 using category = cppsort::detail::iterator_category_t<ForwardIterator>;
-                return dis_probe_algo(first, last, std::distance(first, last),
-                                      std::move(compare), std::move(projection),
+                return dis_probe_algo(first, last, cxx14::distance(first, last),
+                                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                       category{});
             }
 

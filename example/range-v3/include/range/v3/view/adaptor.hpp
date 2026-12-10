@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_ADAPTOR_HPP
 #define RANGES_V3_VIEW_ADAPTOR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <meta/meta.hpp>
 
 #include <concepts/concepts.hpp>
@@ -37,19 +39,19 @@ namespace ranges
     {
         template<typename Derived>
         using begin_adaptor_t = detail::decay_t<decltype(
-            range_access::begin_adaptor(std::declval<Derived &>()))>;
+            range_access::begin_adaptor(cxx14::declval<Derived &>()))>;
 
         template<typename Derived>
         using end_adaptor_t = detail::decay_t<decltype(
-            range_access::end_adaptor(std::declval<Derived &>()))>;
+            range_access::end_adaptor(cxx14::declval<Derived &>()))>;
 
         template<typename Derived>
         using adapted_iterator_t = detail::decay_t<decltype(
-            std::declval<begin_adaptor_t<Derived>>().begin(std::declval<Derived &>()))>;
+            std::declval<begin_adaptor_t<Derived>>().begin(cxx14::declval<Derived &>()))>;
 
         template<typename Derived>
         using adapted_sentinel_t = detail::decay_t<decltype(
-            std::declval<end_adaptor_t<Derived>>().end(std::declval<Derived &>()))>;
+            std::declval<end_adaptor_t<Derived>>().end(cxx14::declval<Derived &>()))>;
 
         struct adaptor_base_current_mem_fn
         {};
@@ -60,7 +62,7 @@ namespace ranges
             return 0;
         }
         template<typename BaseIter, typename Adapt>
-        constexpr always_<int, decltype(Adapt::read(std::declval<BaseIter const &>(),
+        constexpr always_<int, decltype(Adapt::read(cxx14::declval<BaseIter const &>(),
                                                     adaptor_base_current_mem_fn{}))> //
         which_adaptor_value_(priority_tag<1>)
         {
@@ -245,7 +247,7 @@ namespace ranges
         template<typename, typename>
         friend struct adaptor_cursor;
         using base_t = detail::adaptor_value_type_<BaseIter, Adapt>;
-        using single_pass = meta::bool_<(bool)range_access::single_pass_t<Adapt>() ||
+        using single_pass = meta::bool_<(bool)range_access::single_pass_t<Adapt>::value ||
                                         (bool)single_pass_iterator_<BaseIter>>;
 
         struct basic_adaptor_mixin : basic_mixin<adaptor_cursor>
@@ -289,10 +291,10 @@ namespace ranges
 
         using mixin = meta::_t<decltype(basic_adaptor_mixin_2_<Adapt>(42))>;
 
-        template<typename A = Adapt, typename R = decltype(std::declval<A const &>().read(
-                                         std::declval<BaseIter const &>()))>
+        template<typename A = Adapt, typename R = decltype(cxx14::declval<A const &>().read(
+                                         cxx14::declval<BaseIter const &>()))>
         R read() const noexcept(
-            noexcept(std::declval<A const &>().read(std::declval<BaseIter const &>())))
+            noexcept(cxx14::declval<A const &>().read(cxx14::declval<BaseIter const &>())))
         {
             using V = range_access::cursor_value_t<adaptor_cursor>;
             static_assert(common_reference_with<R &&, V &>,
@@ -300,80 +302,80 @@ namespace ranges
                           "share a common reference type with the return type of read.");
             return this->data_.second().read(this->data_.first());
         }
-        template<typename A = Adapt, typename = decltype(std::declval<A &>().next(
-                                         std::declval<BaseIter &>()))>
+        template<typename A = Adapt, typename = decltype(cxx14::declval<A &>().next(
+                                         cxx14::declval<BaseIter &>()))>
         void next()
         {
             this->data_.second().next(this->data_.first());
         }
         template<typename A = Adapt,
-                 typename = decltype(std::declval<A const &>().equal(
-                     std::declval<BaseIter const &>(), std::declval<BaseIter const &>(),
-                     std::declval<A const &>()))>
+                 typename = decltype(cxx14::declval<A const &>().equal(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<BaseIter const &>(),
+                     cxx14::declval<A const &>()))>
         bool equal_(adaptor_cursor const & that, int) const
         {
             return this->data_.second().equal(
                 this->data_.first(), that.data_.first(), that.data_.second());
         }
         template<typename A = Adapt,
-                 typename = decltype(std::declval<A const &>().equal(
-                     std::declval<BaseIter const &>(), std::declval<BaseIter const &>()))>
+                 typename = decltype(cxx14::declval<A const &>().equal(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<BaseIter const &>()))>
         bool equal_(adaptor_cursor const & that, long) const
         {
             return this->data_.second().equal(this->data_.first(), that.data_.first());
         }
         template<typename C = adaptor_cursor>
         auto equal(adaptor_cursor const & that) const
-            -> decltype(std::declval<C const &>().equal_(that, 42))
+            -> decltype(cxx14::declval<C const &>().equal_(that, 42))
         {
             return this->equal_(that, 42);
         }
         template<typename S, typename A,
-                 typename = decltype(std::declval<A const &>().empty(
-                     std::declval<BaseIter const &>(), std::declval<Adapt const &>(),
-                     std::declval<S const &>()))>
+                 typename = decltype(cxx14::declval<A const &>().empty(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<Adapt const &>(),
+                     cxx14::declval<S const &>()))>
         constexpr bool equal_(adaptor_sentinel<S, A> const & that, int) const
         {
             return that.data_.second().empty(
                 this->data_.first(), this->data_.second(), that.data_.first());
         }
         template<typename S, typename A,
-                 typename = decltype(std::declval<A const &>().empty(
-                     std::declval<BaseIter const &>(), std::declval<S const &>()))>
+                 typename = decltype(cxx14::declval<A const &>().empty(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<S const &>()))>
         constexpr bool equal_(adaptor_sentinel<S, A> const & that, long) const
         {
             return that.data_.second().empty(this->data_.first(), that.data_.first());
         }
         template<typename S, typename A>
         constexpr auto equal(adaptor_sentinel<S, A> const & that) const
-            -> decltype(std::declval<adaptor_cursor const &>().equal_(that, 42))
+            -> decltype(cxx14::declval<adaptor_cursor const &>().equal_(that, 42))
         {
             return this->equal_(that, 42);
         }
-        template<typename A = Adapt, typename = decltype(std::declval<A &>().prev(
-                                         std::declval<BaseIter &>()))>
+        template<typename A = Adapt, typename = decltype(cxx14::declval<A &>().prev(
+                                         cxx14::declval<BaseIter &>()))>
         void prev()
         {
             this->data_.second().prev(this->data_.first());
         }
-        template<typename A = Adapt, typename = decltype(std::declval<A &>().advance(
-                                         std::declval<BaseIter &>(), 0))>
+        template<typename A = Adapt, typename = decltype(cxx14::declval<A &>().advance(
+                                         cxx14::declval<BaseIter &>(), 0))>
         void advance(iter_difference_t<BaseIter> n)
         {
             this->data_.second().advance(this->data_.first(), n);
         }
         template<typename A = Adapt,
-                 typename R = decltype(std::declval<A const &>().distance_to(
-                     std::declval<BaseIter const &>(), std::declval<BaseIter const &>(),
-                     std::declval<A const &>()))>
+                 typename R = decltype(cxx14::declval<A const &>().distance_to(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<BaseIter const &>(),
+                     cxx14::declval<A const &>()))>
         R distance_to_(adaptor_cursor const & that, int) const
         {
             return this->data_.second().distance_to(
                 this->data_.first(), that.data_.first(), that.data_.second());
         }
         template<typename A = Adapt,
-                 typename R = decltype(std::declval<A const &>().distance_to(
-                     std::declval<BaseIter const &>(), std::declval<BaseIter const &>()))>
+                 typename R = decltype(cxx14::declval<A const &>().distance_to(
+                     cxx14::declval<BaseIter const &>(), cxx14::declval<BaseIter const &>()))>
         R distance_to_(adaptor_cursor const & that, long) const
         {
             return this->data_.second().distance_to(this->data_.first(),
@@ -381,16 +383,16 @@ namespace ranges
         }
         template<typename C = adaptor_cursor>
         auto distance_to(adaptor_cursor const & that) const
-            -> decltype(std::declval<C const &>().distance_to_(that, 42))
+            -> decltype(cxx14::declval<C const &>().distance_to_(that, 42))
         {
             return this->distance_to_(that, 42);
         }
         // If the adaptor has an iter_move function, use it.
         template<typename A = Adapt,
-                 typename X = decltype(std::declval<A const &>().iter_move(
-                     std::declval<BaseIter const &>()))>
+                 typename X = decltype(cxx14::declval<A const &>().iter_move(
+                     cxx14::declval<BaseIter const &>()))>
         X iter_move_(int) const noexcept(noexcept(
-            std::declval<A const &>().iter_move(std::declval<BaseIter const &>())))
+            cxx14::declval<A const &>().iter_move(cxx14::declval<BaseIter const &>())))
         {
             using V = range_access::cursor_value_t<adaptor_cursor>;
             using R = decltype(this->data_.second().read(this->data_.first()));
@@ -408,12 +410,12 @@ namespace ranges
         // If there is no iter_move member and the adaptor has not overridden the read
         // member function, then dispatch to the base iterator's iter_move function.
         template<typename A = Adapt,
-                 typename R = decltype(std::declval<A const &>().read(
-                     std::declval<BaseIter const &>(),
+                 typename R = decltype(cxx14::declval<A const &>().read(
+                     cxx14::declval<BaseIter const &>(),
                      detail::adaptor_base_current_mem_fn{})),
                  typename X = iter_rvalue_reference_t<BaseIter>>
         X iter_move_(long) const
-            noexcept(noexcept(X(ranges::iter_move(std::declval<BaseIter const &>()))))
+            noexcept(noexcept(X(ranges::iter_move(cxx14::declval<BaseIter const &>()))))
         {
             return ranges::iter_move(this->data_.first());
         }
@@ -421,10 +423,10 @@ namespace ranges
         // member function, apply std::move to the result of calling read.
         template<typename A = Adapt,
                  typename R = decltype(
-                     std::declval<A const &>().read(std::declval<BaseIter const &>())),
+                     cxx14::declval<A const &>().read(cxx14::declval<BaseIter const &>())),
                  typename X = aux::move_t<R>>
         X iter_move_(detail::ignore_t) const noexcept(noexcept(X(static_cast<X &&>(
-            std::declval<A const &>().read(std::declval<BaseIter const &>())))))
+            cxx14::declval<A const &>().read(cxx14::declval<BaseIter const &>())))))
         {
             using V = range_access::cursor_value_t<adaptor_cursor>;
             static_assert(
@@ -437,8 +439,8 @@ namespace ranges
         }
         // Gives users a way to override the default iter_move function in their adaptors.
         auto move() const
-            noexcept(noexcept(std::declval<const adaptor_cursor &>().iter_move_(42)))
-                -> decltype(std::declval<const adaptor_cursor &>().iter_move_(42))
+            noexcept(noexcept(cxx14::declval<const adaptor_cursor &>().iter_move_(42)))
+                -> decltype(cxx14::declval<const adaptor_cursor &>().iter_move_(42))
         {
             return iter_move_(42);
         }
@@ -494,7 +496,7 @@ namespace ranges
 
         template<typename D>
         static constexpr adaptor_cursor_t<D> begin_cursor_(D & d) noexcept(noexcept(
-            adaptor_cursor_t<D>{std::declval<detail::begin_adaptor_t<D> &>().begin(d),
+            adaptor_cursor_t<D>{cxx14::declval<detail::begin_adaptor_t<D> &>().begin(d),
                                 range_access::begin_adaptor(d)}))
         {
             auto adapt = range_access::begin_adaptor(d);
@@ -504,23 +506,23 @@ namespace ranges
         template(typename D = Derived)(
             requires same_as<D, Derived>)
         constexpr auto begin_cursor() noexcept(
-            noexcept(view_adaptor::begin_cursor_(std::declval<D &>())))
-            -> decltype(view_adaptor::begin_cursor_(std::declval<D &>()))
+            noexcept(view_adaptor::begin_cursor_(cxx14::declval<D &>())))
+            -> decltype(view_adaptor::begin_cursor_(cxx14::declval<D &>()))
         {
             return view_adaptor::begin_cursor_(derived());
         }
         template(typename D = Derived)(
             requires same_as<D, Derived> AND range<base_range_t const>)
         constexpr auto begin_cursor() const
-            noexcept(noexcept(view_adaptor::begin_cursor_(std::declval<D const &>())))
-                -> decltype(view_adaptor::begin_cursor_(std::declval<D const &>()))
+            noexcept(noexcept(view_adaptor::begin_cursor_(cxx14::declval<D const &>())))
+                -> decltype(view_adaptor::begin_cursor_(cxx14::declval<D const &>()))
         {
             return view_adaptor::begin_cursor_(derived());
         }
 
         template<typename D>
         static constexpr adaptor_sentinel_t<D> end_cursor_(D & d) noexcept(noexcept(
-            adaptor_sentinel_t<D>{std::declval<detail::end_adaptor_t<D> &>().end(d),
+            adaptor_sentinel_t<D>{cxx14::declval<detail::end_adaptor_t<D> &>().end(d),
                                   range_access::end_adaptor(d)}))
         {
             auto adapt = range_access::end_adaptor(d);
@@ -530,16 +532,16 @@ namespace ranges
         template(typename D = Derived)(
             requires same_as<D, Derived>)
         constexpr auto end_cursor() noexcept(
-            noexcept(view_adaptor::end_cursor_(std::declval<D &>())))
-            -> decltype(view_adaptor::end_cursor_(std::declval<D &>()))
+            noexcept(view_adaptor::end_cursor_(cxx14::declval<D &>())))
+            -> decltype(view_adaptor::end_cursor_(cxx14::declval<D &>()))
         {
             return view_adaptor::end_cursor_(derived());
         }
         template(typename D = Derived)(
             requires same_as<D, Derived> AND range<base_range_t const>)
         constexpr auto end_cursor() const noexcept(
-            noexcept(view_adaptor::end_cursor_(std::declval<D const &>())))
-            -> decltype(view_adaptor::end_cursor_(std::declval<D const &>()))
+            noexcept(view_adaptor::end_cursor_(cxx14::declval<D const &>())))
+            -> decltype(view_adaptor::end_cursor_(cxx14::declval<D const &>()))
         {
             return view_adaptor::end_cursor_(derived());
         }

@@ -11,6 +11,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/span.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test every sorter with temporary span", "[sorters][span]",
                     cppsort::adaptive_shivers_sorter,
@@ -52,11 +53,11 @@ TEMPLATE_TEST_CASE( "test every sorter with temporary span", "[sorters][span]",
     // and is able to sort a temporary span referencing a vector
     // of numbers
 
-    std::vector<long int> collection; collection.reserve(491);
+    cxx14::vector<long int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     TestType sorter;
     sorter(make_span(collection));
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

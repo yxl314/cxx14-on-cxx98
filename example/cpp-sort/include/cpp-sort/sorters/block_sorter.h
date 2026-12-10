@@ -21,6 +21,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
 #include "../detail/wiki_sort.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -34,7 +35,7 @@ namespace cppsort
         {
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<is_projection_iterator_v<
                     Projection, RandomAccessIterator, Compare
@@ -52,15 +53,15 @@ namespace cppsort
                     "block_sorter requires at least random-access iterators"
                 );
 
-                wiki_sort<BufferProvider>(std::move(first), std::move(last),
-                                          std::move(compare), std::move(projection));
+                wiki_sort<BufferProvider>(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::random_access_iterator_tag;
-            using is_always_stable = std::true_type;
+            using iterator_category = cxx14::random_access_iterator_tag;
+            using is_always_stable = cxx14::true_type;
         };
     }
 

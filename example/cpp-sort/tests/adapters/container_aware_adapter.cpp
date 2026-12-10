@@ -9,22 +9,23 @@
 #include <cpp-sort/adapters/container_aware_adapter.h>
 #include <cpp-sort/sorters/merge_sorter.h>
 #include <testing-tools/algorithm.h>
+#include <cxx14/cxx14.hpp>
 
 namespace foobar
 {
     template<typename T>
     struct cool_list:
-        std::list<T>
+        cxx14::list<T>
     {
-        using std::list<T>::list;
+        using cxx14::list<T>::list;
     };
 
     template<
         typename T,
         typename Compare,
-        typename = std::enable_if_t<
+        typename = typename cxx14::enable_if<
             not cppsort::is_projection<Compare, T>::value
-        >
+        >::type
     >
     auto sort(cppsort::merge_sorter, cool_list<T>&, Compare)
         -> bool
@@ -46,8 +47,8 @@ TEST_CASE( "basic tests with container_aware_adapter",
 
     SECTION( "with comparison" )
     {
-        CHECK( sorter(collection, std::greater<>{}) );
-        STATIC_CHECK( not cppsort::is_stable<sorter_t(foobar::cool_list<int>&, std::greater<>)>::value );
+        CHECK( sorter(collection, cxx14::greater<>{}) );
+        STATIC_CHECK( not cppsort::is_stable<sorter_t(foobar::cool_list<int>&, cxx14::greater<>)>::value );
     }
 
     SECTION( "with projection" )
@@ -58,15 +59,15 @@ TEST_CASE( "basic tests with container_aware_adapter",
 
     SECTION( "with automagic comparison-projection" )
     {
-        CHECK( sorter(collection, std::greater<>{}, std::negate<>{}) );
+        CHECK( sorter(collection, cxx14::greater<>{}, std::negate<>{}) );
         STATIC_CHECK( not cppsort::is_stable<sorter_t(foobar::cool_list<int>&,
-                                                      std::greater<>, std::negate<>)>::value );
+                                                      cxx14::greater<>, std::negate<>)>::value );
     }
 
     SECTION( "more about stability" )
     {
-        STATIC_CHECK( cppsort::is_stable<sorter_t(std::list<int>&)>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter_t(std::list<int>::iterator, std::list<int>::iterator)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter_t(cxx14::list<int>&)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter_t(cxx14::list<int>::iterator, cxx14::list<int>::iterator)>::value );
         STATIC_CHECK( cppsort::is_stable<sorter_t(foobar::cool_list<int>::iterator,
                                                   foobar::cool_list<int>::iterator)>::value );
     }

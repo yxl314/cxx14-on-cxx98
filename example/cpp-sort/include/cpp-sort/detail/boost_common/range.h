@@ -27,6 +27,7 @@
 #include "../config.h"
 #include "../iterator_traits.h"
 #include "../move.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -124,7 +125,7 @@ namespace boost_common
         auto back() const
             -> RandomAccessIterator
         {
-            return std::prev(last);
+            return cxx14::prev(last);
         }
     };
 

@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 #include <utility>
+#include <testing-tools/cxx14_init.h>
 #include <vector>
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/utility/iter_move.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -32,6 +34,13 @@ namespace
         {
             Iterator base;
 
+            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
+            using iterator_category = cxx14::input_iterator_tag;
+            using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
+            using difference_type = std::ptrdiff_t;
+            using pointer = value_type*;
+            using reference = decltype(*base);
+
             auto operator*()
                 -> decltype(*base)
             {
@@ -41,10 +50,10 @@ namespace
 
         template<typename Iterator>
         auto iter_move(iterator<Iterator> it)
-            -> decltype(std::move(*it.base))
+            -> decltype(static_cast<typename std::remove_reference<decltype((*it.base))>::type&&>(*it.base))
         {
             it.base->iter_move_flag = true;
-            return std::move(*it.base);
+            return static_cast<typename std::remove_reference<decltype((*it.base))>::type&&>(*it.base);
         }
     }
 
@@ -54,6 +63,13 @@ namespace
         struct iterator
         {
             Iterator base;
+
+            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
+            using iterator_category = cxx14::input_iterator_tag;
+            using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
+            using difference_type = std::ptrdiff_t;
+            using pointer = value_type*;
+            using reference = decltype(*base);
 
             auto operator*()
                 -> decltype(*base)
@@ -77,6 +93,13 @@ namespace
         {
             Iterator base;
 
+            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
+            using iterator_category = cxx14::input_iterator_tag;
+            using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
+            using difference_type = std::ptrdiff_t;
+            using pointer = value_type*;
+            using reference = decltype(*base);
+
             auto operator*()
                 -> decltype(*base)
             {
@@ -86,10 +109,10 @@ namespace
 
         template<typename Iterator>
         auto iter_move(iterator<Iterator> it)
-            -> decltype(std::move(*it.base))
+            -> decltype(static_cast<typename std::remove_reference<decltype((*it.base))>::type&&>(*it.base))
         {
             it.base->iter_move_flag = true;
-            return std::move(*it.base);
+            return static_cast<typename std::remove_reference<decltype((*it.base))>::type&&>(*it.base);
         }
 
         template<typename Iterator>
@@ -106,7 +129,7 @@ TEST_CASE( "ADL tests for swap and iter_swap",
 {
     SECTION( "custom swap is found" )
     {
-        std::vector<adl_swap::foo> vec = { {}, {} };
+        auto vec = cppsort_test::make<cxx14::vector<adl_swap::foo>>({ {}, {} });
 
         using cppsort::utility::iter_swap;
         iter_swap(vec.data(), vec.data() + 1);
@@ -117,7 +140,7 @@ TEST_CASE( "ADL tests for swap and iter_swap",
 
     SECTION( "custom iter_swap is found" )
     {
-        std::vector<adl_swap::foo> vec = { {}, {} };
+        auto vec = cppsort_test::make<cxx14::vector<adl_swap::foo>>({ {}, {} });
 
         using cppsort::utility::iter_swap;
         iter_swap(
@@ -131,7 +154,7 @@ TEST_CASE( "ADL tests for swap and iter_swap",
 
     SECTION( "custom iter_move is found" )
     {
-        std::vector<adl_swap::foo> vec = { {}, {} };
+        auto vec = cppsort_test::make<cxx14::vector<adl_swap::foo>>({ {}, {} });
 
         using cppsort::utility::iter_swap;
         iter_swap(
@@ -145,7 +168,7 @@ TEST_CASE( "ADL tests for swap and iter_swap",
 
     SECTION( "custom iter_swap is found even when iter_move is there" )
     {
-        std::vector<adl_swap::foo> vec = { {}, {} };
+        auto vec = cppsort_test::make<cxx14::vector<adl_swap::foo>>({ {}, {} });
 
         using cppsort::utility::iter_swap;
         iter_swap(

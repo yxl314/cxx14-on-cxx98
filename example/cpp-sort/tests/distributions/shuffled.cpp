@@ -12,6 +12,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include "test_distribution.h"
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test random-access sorters with shuffled distribution", "[distributions]",
                     cppsort::adaptive_shivers_sorter,
@@ -55,15 +56,15 @@ TEMPLATE_TEST_CASE( "test random-access sorters with shuffled distribution", "[d
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    SECTION( "with std::vector" )
+    SECTION( "with cxx14::vector" )
     {
-        std::vector<int> collection;
+        cxx14::vector<int> collection;
         helpers::test_distribution<TestType>(collection, 10'000, dist::shuffled{}, -2500);
     }
 
-    SECTION( "with std::deque" )
+    SECTION( "with cxx14::deque" )
     {
-        std::deque<int> collection;
+        cxx14::deque<int> collection;
         helpers::test_distribution<TestType>(collection, 10'000, dist::shuffled{}, -2500);
     }
 }
@@ -82,7 +83,7 @@ TEMPLATE_TEST_CASE( "test bidirectional sorters with shuffled distribution", "[d
                     cppsort::splay_sorter,
                     cppsort::verge_sorter )
 {
-    std::list<int> collection;
+    cxx14::list<int> collection;
     helpers::test_distribution<TestType>(collection, 2500, dist::shuffled{}, -1000);
 }
 
@@ -96,6 +97,6 @@ TEMPLATE_TEST_CASE( "test forward sorters with shuffled distribution", "[distrib
                     cppsort::selection_sorter,
                     cppsort::splay_sorter )
 {
-    std::forward_list<int> collection;
+    cxx14::forward_list<int> collection;
     helpers::test_distribution<TestType>(collection, 2500, dist::shuffled{}, -1000);
 }

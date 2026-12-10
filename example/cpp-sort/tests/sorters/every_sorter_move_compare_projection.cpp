@@ -11,6 +11,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/functional_checks.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "every sorter with comparison function altered by move", "[sorters]",
                     cppsort::adaptive_shivers_sorter,
@@ -44,14 +45,14 @@ TEMPLATE_TEST_CASE( "every sorter with comparison function altered by move", "[s
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     TestType sorter;
     sorter(collection, move_check_compare{});
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every sorter with projection function altered by move", "[sorters][projection]",
@@ -86,12 +87,12 @@ TEMPLATE_TEST_CASE( "every sorter with projection function altered by move", "[s
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     TestType sorter;
     sorter(collection, move_check_projection{});
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

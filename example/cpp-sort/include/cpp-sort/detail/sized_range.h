@@ -12,6 +12,7 @@
 #include <type_traits>
 #include "config.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -25,6 +26,11 @@ namespace detail
     {
         public:
 
+            // Port adaptation: cxx14::begin/end require the nested iterator
+            // typedefs (std::begin accepts member-only ranges).
+            using iterator = ForwardIterator;
+            using const_iterator = ForwardIterator;
+
             constexpr sized_range(ForwardIterator begin, ForwardIterator end,
                                   difference_type_t<ForwardIterator> size):
                 begin_(begin),
@@ -32,10 +38,10 @@ namespace detail
                 size_(size)
             {
                 using category = iterator_category_t<ForwardIterator>;
-                if (std::is_base_of<std::random_access_iterator_tag, category>::value) {
-                    CPPSORT_ASSERT(std::distance(begin, end) == size);
+                if (std::is_base_of<cxx14::random_access_iterator_tag, category>::value) {
+                    CPPSORT_ASSERT(cxx14::distance(begin, end) == size);
                 } else {
-                    CPPSORT_AUDIT(std::distance(begin, end) == size);
+                    CPPSORT_AUDIT(cxx14::distance(begin, end) == size);
                 }
             }
 
@@ -69,7 +75,7 @@ namespace detail
                                     difference_type_t<ForwardIterator> size)
         -> sized_range<ForwardIterator>
     {
-        return sized_range<ForwardIterator>(std::move(begin), std::move(end), size);
+        return sized_range<ForwardIterator>(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), size);
     }
 }}
 

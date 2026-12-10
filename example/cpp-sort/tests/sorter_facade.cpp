@@ -10,12 +10,13 @@
 #include <cpp-sort/sorter_traits.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
     struct comparison_sorter_impl
     {
-        template<typename Iterator, typename Compare=std::less<>>
+        template<typename Iterator, typename Compare=cxx14::less<>>
         auto operator()(Iterator, Iterator, Compare={}) const
             -> bool
         {
@@ -37,11 +38,11 @@ namespace
     {
         template<
             typename Iterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, Iterator, Compare
-            >>
+            >>::type
         >
         auto operator()(Iterator, Iterator, Compare={}, Projection={}) const
             -> bool
@@ -72,16 +73,16 @@ TEST_CASE( "sorter_facade miscellaneous checks",
     using wrapper = generic_wrapper<int>;
 
     // Collection to "sort"
-    std::vector<int> vec;
-    std::vector<wrapper> vec_wrap;
+    cxx14::vector<int> vec;
+    cxx14::vector<wrapper> vec_wrap;
 
     SECTION( "with comparison only" )
     {
-        CHECK( comparison_sorter{}(vec, std::less<>{}) );
-        CHECK( comparison_sorter{}(vec.begin(), vec.end(), std::less<>{}) );
+        CHECK( comparison_sorter{}(vec, cxx14::less<>{}) );
+        CHECK( comparison_sorter{}(vec.begin(), vec.end(), cxx14::less<>{}) );
 
-        CHECK( comparison_sorter{}(vec, std::greater<>{}) );
-        CHECK( comparison_sorter{}(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( comparison_sorter{}(vec, cxx14::greater<>{}) );
+        CHECK( comparison_sorter{}(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "with projection only" )
@@ -95,11 +96,11 @@ TEST_CASE( "sorter_facade miscellaneous checks",
 
     SECTION( "with both comparison and projection" )
     {
-        CHECK( comparison_projection_sorter{}(vec, std::less<>{}) );
-        CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(), std::less<>{}) );
+        CHECK( comparison_projection_sorter{}(vec, cxx14::less<>{}) );
+        CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(), cxx14::less<>{}) );
 
-        CHECK( comparison_projection_sorter{}(vec, std::greater<>{}) );
-        CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( comparison_projection_sorter{}(vec, cxx14::greater<>{}) );
+        CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         CHECK( comparison_projection_sorter{}(vec, cppsort::utility::identity{}) );
         CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(), cppsort::utility::identity{}) );
@@ -107,12 +108,12 @@ TEST_CASE( "sorter_facade miscellaneous checks",
         CHECK( comparison_projection_sorter{}(vec_wrap, &wrapper::value) );
         CHECK( comparison_projection_sorter{}(vec_wrap.begin(), vec_wrap.end(), &wrapper::value) );
 
-        CHECK( comparison_projection_sorter{}(vec, std::greater<>{}, cppsort::utility::identity{}) );
+        CHECK( comparison_projection_sorter{}(vec, cxx14::greater<>{}, cppsort::utility::identity{}) );
         CHECK( comparison_projection_sorter{}(vec.begin(), vec.end(),
-                                              std::greater<>{}, cppsort::utility::identity{}) );
+                                              cxx14::greater<>{}, cppsort::utility::identity{}) );
 
-        CHECK( comparison_projection_sorter{}(vec_wrap, std::greater<>{}, &wrapper::value) );
+        CHECK( comparison_projection_sorter{}(vec_wrap, cxx14::greater<>{}, &wrapper::value) );
         CHECK( comparison_projection_sorter{}(vec_wrap.begin(), vec_wrap.end(),
-                                              std::greater<>{}, &wrapper::value) );
+                                              cxx14::greater<>{}, &wrapper::value) );
     }
 }

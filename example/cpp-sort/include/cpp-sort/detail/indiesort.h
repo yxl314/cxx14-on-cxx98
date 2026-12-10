@@ -35,6 +35,7 @@
 #include "immovable_vector.h"
 #include "iterator_traits.h"
 #include "scope_exit.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -59,20 +60,20 @@ namespace detail
                    difference_type_t<ForwardIterator> size,
                    Compare compare, Projection projection)
 #ifdef __cpp_lib_uncaught_exceptions
-        -> decltype(std::forward<Sorter>(sorter)(
+        -> decltype(static_cast<Sorter&&>(sorter)(
             (it_and_index<ForwardIterator>*)0, (it_and_index<ForwardIterator>*)0,
-            std::move(compare),
-            &it_and_index<ForwardIterator>::original_location | utility::indirect{} | std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+            &it_and_index<ForwardIterator>::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         ))
 #else
-        -> std::enable_if_t<
+        -> typename cxx14::enable_if<
                 has_comparison_projection_sort_iterator<
                     Sorter,
                     it_and_index<ForwardIterator>*,
                     Compare,
-                    decltype(&it_and_index<ForwardIterator>::original_location | utility::indirect{} | std::move(projection))
+                    decltype(&it_and_index<ForwardIterator>::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))
                 >::value
-            >
+            >::type
 #endif
     {
         using utility::iter_move;
@@ -89,9 +90,9 @@ namespace detail
 
 #ifndef __cpp_lib_uncaught_exceptions
         // Sort the iterators on pointed values
-        std::forward<Sorter>(sorter)(
-            storage.begin(), storage.end(), std::move(compare),
-            &item_index_tuple::original_location | utility::indirect{} | std::move(projection)
+        static_cast<Sorter&&>(sorter)(
+            storage.begin(), storage.end(), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+            &item_index_tuple::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
 #else
         // Work around the sorters that return void
@@ -111,9 +112,9 @@ namespace detail
                         *(storage[destination_index].original_location) = iter_move(storage[source_index].original_location);
 
                         destination_index = source_index;
-                        source_index = std::exchange(storage[destination_index].original_index, destination_index);
+                        source_index = cxx14::exchange(storage[destination_index].original_index, destination_index);
                     } while (source_index != index);
-                    *(storage[destination_index].original_location) = std::move(end_value);
+                    *(storage[destination_index].original_location) = static_cast<typename std::remove_reference<decltype((end_value))>::type&&>(end_value);
                 }
                 ++index;
             }
@@ -126,9 +127,9 @@ namespace detail
         }
 
         // Sort the iterators on pointed values
-        return std::forward<Sorter>(sorter)(
-            storage.begin(), storage.end(), std::move(compare),
-            &item_index_tuple::original_location | utility::indirect{} | std::move(projection)
+        return static_cast<Sorter&&>(sorter)(
+            storage.begin(), storage.end(), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+            &item_index_tuple::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
 #endif
     }

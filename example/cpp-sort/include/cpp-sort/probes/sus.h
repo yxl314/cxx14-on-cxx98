@@ -17,6 +17,7 @@
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/longest_non_descending_subsequence.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,7 +29,7 @@ namespace probe
         {
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -43,7 +44,7 @@ namespace probe
                 auto res = cppsort::detail::longest_non_descending_subsequence<false>(
                     first, last,
                     0, // Dummy value, not useful here
-                    cppsort::not_fn(compare), std::move(projection)
+                    cppsort::not_fn(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
                 return res.first > 0 ? res.first - 1 : 0;
             }
