@@ -1,7 +1,7 @@
-# cxx-ci 配置（cxx_tools；本仓库经 PYTHONPATH 从源码运行，不 pip install）。
-# 用法（仓库根执行）：
-#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml
-#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml --check-config
+# cxx-ci 配置（cxx_tools 已 pip 安装，直接命令调用，无需 PYTHONPATH）。
+# 用法（仓库根执行，另见 config/README.md）：
+#   cxx-ci -c config/ci.toml
+#   cxx-ci -c config/ci.toml --check-config
 # 框架：gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 third_party/googletest，
 # 由 CMake 编译、每个 *_test.cpp 注册为独立 CTest 用例；故 [test].framework 是 ctest
 # （cxx-ci 只做 clean/configure/build/test，不直接调用 gtest）。

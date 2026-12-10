@@ -1,7 +1,7 @@
-# cxx-audit 配置（cxx_tools；本仓库经 PYTHONPATH 从源码运行，不 pip install）。
-# 用法（仓库根执行）：
-#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml all
-#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.audit -c config/audit.toml --check-config
+# cxx-audit 配置（cxx_tools 已 pip 安装，直接命令调用，无需 PYTHONPATH）。
+# 用法（仓库根执行，另见 config/README.md）：
+#   cxx-audit -c config/audit.toml all
+#   cxx-audit -c config/audit.toml --check-config
 # 全量开启：compat / tidy / cpd / asan / ubsan / debug / asan-test / ubsan-test。
 # ASan/UBSan 由编译器提供；el6 g++4.4.7 不支持 sanitizer、Windows 记为平台不支持
 # （SKIPPED 只能表示未测，不得作为通过依据，门禁缺项仍 FAIL）。
