@@ -109,3 +109,19 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 `unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 169
 降为 166（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
+
+## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）
+
+3 个测试辅助 TU（`unit/move/rvalue_test_allocation.cpp`、
+`unit/algorithm/exception_fallback_test_allocation.cpp`、
+`unit/smart_ptr/shared_ptr_test_allocation.cpp`）按 C++98 标准以
+`void* operator new(std::size_t) throw(std::bad_alloc)` 形态替换全局分配器。
+`throw(...)` 动态异常规范是 C++98 标准语义的一部分（GCC/Clang 严格 C++98 档
+零告警）；MSVC 不实现该 C++98 特性，`/std:c++14 /W4` 下报 **C4290**（“忽略
+C++ 异常规范”），`/WX` 升级为 **C2220** 导致构建失败。
+
+这是 **B 类平台边界**（对比 C++98 语义，属于编译器未实现项），不是测试代码缺陷。
+处理方式**只改编译器配置层**：`tests/CMakeLists.txt` 的 `cxx14_add_test_exe()` 在
+MSVC 下给测试目标追加 `/wd4290`；测试源码保持单一口径，不加 `#if`/`#pragma`
+平台分支（见上方硬约束 3）。其余告警在 MSVC `/W4 /WX` 下仍按错误处理，GCC/Clang
+严格档旗标不因此变化；`/wd4290` 不改变任何测试语义（该规格在 MSVC 上本就被忽略）。

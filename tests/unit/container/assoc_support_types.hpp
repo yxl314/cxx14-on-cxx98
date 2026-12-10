@@ -418,7 +418,11 @@ struct StatefulLess
   StatefulLess() : bias(0) { }
   explicit StatefulLess(int bias_) : bias(bias_) { }
 
-  bool operator()(int lhs, int rhs) const { return lhs + bias < rhs + bias; }
+  // bias 只作为可观察状态（key_comp()/value_comp() 返回的副本上可见），
+  // 不参与比较：两侧同加 bias 本可约去，写成 `lhs + bias < rhs + bias` 却让
+  // 优化器在 -O2/-O3 假定有符号加法不溢出（-Wstrict-overflow）；直接比较既
+  // 与「bias 不影响顺序」的语义等价，也不含该溢出假设。
+  bool operator()(int lhs, int rhs) const { return lhs < rhs; }
 };
 
 // ---------------------------------------------------------------------------

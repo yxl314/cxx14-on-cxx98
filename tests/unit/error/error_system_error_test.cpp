@@ -105,63 +105,80 @@ TEST(ErrorSystemError, SystemErrorCodeAccessorAndVirtualDestructor)
 //                       __throw_out_of_range / __throw_logic_error 抛出对应标准异常
 TEST(ErrorSystemError, ThrowHelpers)
 {
+  // __throw_* 是 CXX14_NORETURN 助手：MSVC x86 /W4 会把「noreturn 调用之后的
+  // 语句」判为 C4702 不可达代码（/WX 下即构建失败）。改用「catch 命中置位 +
+  // try/catch 之后统一断言」形态：不写不可达语句，断言强度不变（未抛出时
+  // EXPECT_TRUE 失败并给出原提示文本；抛错类型不符时异常照旧逃逸出用例）。
+  bool threw = false;
   try
     {
       cxx14::__throw_runtime_error("runtime message");
-      FAIL() << "应当抛出 std::runtime_error";
     }
   catch (const std::runtime_error &caught)
     {
+      threw = true;
       EXPECT_STREQ("runtime message", caught.what());
     }
+  EXPECT_TRUE(threw) << "应当抛出 std::runtime_error";
 
+  threw = false;
   try
     {
       cxx14::__throw_invalid_argument("argument message");
-      FAIL() << "应当抛出 std::invalid_argument";
     }
   catch (const std::invalid_argument &caught)
     {
+      threw = true;
       EXPECT_STREQ("argument message", caught.what());
     }
+  EXPECT_TRUE(threw) << "应当抛出 std::invalid_argument";
 
+  threw = false;
   try
     {
       cxx14::__throw_out_of_range("range message");
-      FAIL() << "应当抛出 std::out_of_range";
     }
   catch (const std::out_of_range &caught)
     {
+      threw = true;
       EXPECT_STREQ("range message", caught.what());
     }
+  EXPECT_TRUE(threw) << "应当抛出 std::out_of_range";
 
+  threw = false;
   try
     {
       cxx14::__throw_logic_error("logic message");
-      FAIL() << "应当抛出 std::logic_error";
     }
   catch (const std::logic_error &caught)
     {
+      threw = true;
       EXPECT_STREQ("logic message", caught.what());
     }
+  EXPECT_TRUE(threw) << "应当抛出 std::logic_error";
 }
 
 // CONTRACT: error:27 —— __throw_system_error 抛出携带 system_category 的 system_error
 TEST(ErrorSystemError, ThrowSystemErrorHelper)
 {
+  // 同 ThrowHelpers：__throw_system_error 为 noreturn，其后语句在 MSVC /W4
+  // 下是 C4702 不可达代码。用「catch 分类置位 + 之后统一断言」保留
+  // 「未抛出 / 抛错类型 / 正确类型」三种诊断，断言强度不变。
+  int caught_kind = 0; // 0=未抛出，1=system_error，2=其它异常
   try
     {
       cxx14::__throw_system_error(EINVAL);
-      FAIL() << "应当抛出 cxx14::system_error";
     }
   catch (const cxx14::system_error &caught)
     {
+      caught_kind = 1;
       EXPECT_EQ(EINVAL, caught.code().value());
       EXPECT_TRUE(&caught.code().category() == &cxx14::system_category());
       EXPECT_EQ(cxx14::system_category().message(EINVAL), std::string(caught.what()));
     }
   catch (...)
     {
-      FAIL() << "抛出的异常必须是 cxx14::system_error";
+      caught_kind = 2;
     }
+  EXPECT_EQ(1, caught_kind) << "抛出的异常必须是 cxx14::system_error";
 }

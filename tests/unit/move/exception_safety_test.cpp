@@ -410,16 +410,21 @@ TEST(MoveExceptionSafety, StealConstructionThrowPropagates)
 {
 	ctor_violator::reset();
 	ctor_violator source(1);
+	// 默认 steal 的拷贝构造总是抛 int（C4702 边界）：MSVC x86 /W4 会把
+	// 「必然抛异常的构造之后」的语句判为不可达代码（/WX 下构建失败）。
+	// 改用「catch 命中置位 + try/catch 之后统一断言」形态，断言强度不变。
+	bool threw = false;
 	try
 	{
 		cxx14::rvalue<ctor_violator> carrier(source);
 		(void)carrier;
-		ADD_FAILURE() << "默认 steal 的拷贝构造异常应传播";
 	}
 	catch (int error)
 	{
+		threw = true;
 		EXPECT_EQ(11, error);
 	}
+	EXPECT_TRUE(threw) << "默认 steal 的拷贝构造异常应传播";
 	EXPECT_EQ(1, ctor_violator::live());
 }
 

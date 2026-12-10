@@ -343,6 +343,10 @@ TEST(FutureError, WhatPrefixAndCode)
 // future_error 派生自 logic_error，可按 logic_error 捕获。
 TEST(FutureError, CaughtAsLogicError)
 {
+  // throw 在 try 内、catch 内 return 的写法在 MSVC /Od + /W4 下会让 try/catch
+  // 之后的 FAIL() 被判为 C4702 不可达代码（/WX 下构建失败）。改用「catch 命中
+  // 置位 + try/catch 之后统一断言」形态，断言强度不变。
+  bool caught = false;
   try
     {
       throw cxx14::future_error(
@@ -350,9 +354,9 @@ TEST(FutureError, CaughtAsLogicError)
     }
   catch (const std::logic_error &e)
     {
+      caught = true;
       EXPECT_TRUE(std::string(e.what()).find("std::future_error: ")
                   == 0u);
-      return;
     }
-  FAIL() << "future_error 未按 logic_error 捕获";
+  EXPECT_TRUE(caught) << "future_error 未按 logic_error 捕获";
 }

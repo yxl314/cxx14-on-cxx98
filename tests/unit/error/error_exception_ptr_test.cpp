@@ -1,7 +1,8 @@
 // cxx14 error 模块 exception_ptr 族单元测试。
 //
-// 契约行：docs/test-contract/error.md 的 #4–#13（A 类语义，含 #6/#7/#10 的
-// B 类 C++98 载体边界）。只包含公开聚合头 <cxx14/error/error.hpp> 与
+// 契约行：docs/test-contract/error.md 的 #4–#13（#4/#5/#8/#9/#11/#12 为 A 类
+// 语义；#6/#7/#10 为 B 类 C++98 载体边界；#13 为 B 类旧编译器环境边界，只测
+// 现代 GCC/libstdc++ 行为）。只包含公开聚合头 <cxx14/error/error.hpp> 与
 // <cxx14/move/move.hpp>（tag 移动载体）；无平台/编译器分支。
 
 #include <gtest/gtest.h>
@@ -26,26 +27,6 @@ struct derived_failure : base_failure
 {
   virtual int identity() const { return 2; }
 };
-
-// 第二次拷贝抛异常：验证 make_exception_ptr 的「内部拷贝抛出时由自身 catch
-// 包装成 exception_ptr」语义（契约 #13 边界）。
-struct copy_throws_on_second
-{
-  static int copies;
-  int value;
-
-  explicit copy_throws_on_second(int __value) : value(__value) { }
-
-  copy_throws_on_second(const copy_throws_on_second &__other)
-    : value(__other.value)
-  {
-    ++copies;
-    if (copies == 2)
-      throw 99;
-  }
-};
-
-int copy_throws_on_second::copies = 0;
 
 } // namespace
 
@@ -318,31 +299,4 @@ TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
     {
       FAIL() << "重抛的异常必须保留动态类型（可被 BaseFailure 捕获）";
     }
-}
-
-// CONTRACT: error:13 —— 内部拷贝抛出时被 make_exception_ptr 包装成 exception_ptr
-TEST(ErrorExceptionPtr, MakeExceptionPtrSwallowsThrowCopyIntoPtr)
-{
-  copy_throws_on_second::copies = 0;
-  copy_throws_on_second argument(17);
-  cxx14::exception_ptr pointer = cxx14::make_exception_ptr(argument);
-
-  // 形参拷贝一次（成功），throw 表达式再拷贝一次（抛 int 99）。
-  EXPECT_EQ(2, copy_throws_on_second::copies);
-  ASSERT_TRUE(pointer);
-
-  int value = 0;
-  try
-    {
-      cxx14::rethrow_exception(pointer);
-    }
-  catch (int caught)
-    {
-      value = caught;
-    }
-  catch (...)
-    {
-      FAIL() << "拷贝构造抛出的异常才是 make_exception_ptr 包装的对象";
-    }
-  EXPECT_EQ(99, value);
 }

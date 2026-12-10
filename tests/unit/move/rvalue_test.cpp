@@ -2,11 +2,9 @@
 //
 // 只使用公开接口：<cxx14/move/move.hpp>、<cxx14/type_traits/type_traits.hpp>
 // （对齐口径走公开 alignment_of）+ 共享辅助类型。
-// 本 TU 替换全局 operator new 以对「载体就地存储 = 0 次额外堆分配」记账
-// （契约 #33 的 g_heap_news 口径）；计数区间内不调用任何 gtest 宏。
-// 成对的全局 operator delete/new[]/delete[] 替换在 rvalue_test_allocation.cpp
-// （helper TU）：定义与调用点分离，避免 GCC 14+ 把 delete 内联到 new 点后
-// 误报 -Wmismatched-new-delete（报告 R04）。
+// 「载体就地存储 = 0 次额外堆分配」的记账口径：全局 operator new/delete 替换
+// 全部在 rvalue_test_allocation.cpp（helper TU），本 TU 只经
+// rvalue_test_new_calls() 读取计数；计数区间内不调用任何 gtest 宏。
 
 #include <gtest/gtest.h>
 
@@ -19,27 +17,16 @@
 
 #include "unit/move/support_move_types.hpp"
 
-// 全局堆记账（本 TU 独占一个测试程序，替换只影响本目标的全部 new/delete）。
+// 全局堆分配替换在 helper TU（rvalue_test_allocation.cpp），本 TU 只读计数。
+unsigned long rvalue_test_new_calls();
+
 namespace
 {
-	unsigned long g_heap_new_calls = 0;
-
 	// long double 成员给出本实现最严格的自然对齐，用于验证载体内部存储地址。
 	struct wide_storage
 	{
 		long double value;
 	};
-}
-
-void* operator new(std::size_t size) throw(std::bad_alloc)
-{
-	++g_heap_new_calls;
-	void* raw = std::malloc(size == 0 ? 1 : size);
-	if (raw == 0)
-	{
-		throw std::bad_alloc();
-	}
-	return raw;
 }
 
 namespace
@@ -239,7 +226,7 @@ TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)
 	wide_storage wide;
 	wide.value = 1.5L;
 
-	const unsigned long new_calls_before = g_heap_new_calls;
+	const unsigned long new_calls_before = rvalue_test_new_calls();
 	std::size_t address = 0;
 	long double observed = 0.0L;
 	{
@@ -247,7 +234,7 @@ TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)
 		address = reinterpret_cast<std::size_t>(&carrier.get());
 		observed = carrier.get().value;
 	}
-	const unsigned long new_calls_after = g_heap_new_calls;
+	const unsigned long new_calls_after = rvalue_test_new_calls();
 
 	EXPECT_EQ(0u, address % cxx14::alignment_of<wide_storage>::value);
 	EXPECT_EQ(1.5L, observed);
