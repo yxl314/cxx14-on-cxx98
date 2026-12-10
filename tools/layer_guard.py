@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """layer_guard.py —— include 层叠方向守卫（零白名单，违规硬失败）。
 
-规则（config/layer_rules.json）：
+规则（tools/layer_rules.json）：
     L8 公共模块头不得 include 具体平台后端/ABI/select 实现；
     L9 平台 facade/select 不得反包含具体后端实现；但 owner 路径规则下，
        facade 位于目标后端的 owner_root 内时（如 platform/os/ 内部 facade
@@ -10,7 +10,7 @@
     owner 路径是规则本身（按路径 owner 判定），不是 per-file 白名单/转发层；
     跨 owner、公共模块/facade 外部直连具体后端一律违规。
 
-扫描：遍历 include/cxx14/**/*.hpp，去注释/字符串后解析 #include，按路径分层套用
+扫描：遍历 include/<pkg>/**/*.hpp（包名来自项目档案），去注释/字符串后解析 #include，按路径分层套用
 deny 规则；未编译到的平台分支同样纳入检查（全分支一致）。悬空 include 也判 FAIL。
 
 用法：
@@ -30,43 +30,23 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from probe_std_deps import strip_code  # noqa: E402
+from gate import profile                        # noqa: E402
+from gate.configio import load_rules as _load_rules  # noqa: E402
+from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
+                         write_text as _write)
+from gate.source import strip_code              # noqa: E402
 
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^">]+)[">]', re.M)
-DEFAULT_RULES = "config/layer_rules.json"
+DEFAULT_RULES = "tools/layer_rules.json"
+PROF = profile.load()
 
 
 # ---------------------------------------------------------------------------
 # 配置
 # ---------------------------------------------------------------------------
-def find_config(repo, name, explicit=None):
-    """在 repo 或 repo 的上一级目录（repo 为 src/ 时）找配置。"""
-    if explicit:
-        return explicit
-    base = os.path.abspath(repo)
-    candidates = [os.path.join(base, name)]
-    candidates.append(os.path.join(os.path.dirname(base), name))
-    for path in candidates:
-        if os.path.isfile(path):
-            return path
-    return candidates[-1]
-
-
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
-
-
 def load_rules(repo, explicit=None):
-    path = find_config(repo, DEFAULT_RULES, explicit)
-    if not os.path.isfile(path):
-        raise SystemExit("[layer_guard] ERROR: 找不到规则文件: %s" % path)
-    rules = load_json(path)
-    for key in ("layers", "rules"):
-        if key not in rules:
-            raise SystemExit("[layer_guard] ERROR: 规则文件缺少字段 %r: %s"
-                             % (key, path))
-    return rules, path
+    return _load_rules("layer_guard", repo, DEFAULT_RULES, explicit,
+                       keys=("layers", "rules"))
 
 
 # ---------------------------------------------------------------------------
@@ -81,17 +61,7 @@ def include_root(repo):
 
 
 def iter_headers(inc_root):
-    root = os.path.join(inc_root, "cxx14")
-    out = []
-    for dirpath, _dirnames, filenames in os.walk(root):
-        for fn in filenames:
-            if not fn.endswith(".hpp"):
-                continue
-            path = os.path.join(dirpath, fn)
-            rel = os.path.relpath(path, inc_root).replace(os.sep, "/")
-            out.append((rel, path))
-    out.sort(key=lambda x: x[0])
-    return out
+    return source_iter_headers(inc_root, PROF.package)
 
 
 def parse_includes(text):
@@ -105,8 +75,8 @@ def parse_includes(text):
 
 
 def resolve_target(includer_rel, target):
-    """把 include 目标解析为 include_root 下的相对路径；非 cxx14 头返回 None。"""
-    if target.startswith("cxx14/"):
+    """把 include 目标解析为 include_root 下的相对路径；非本库头返回 None。"""
+    if target.startswith(PROF.package + "/"):
         return target
     if target.startswith("./") or target.startswith("../"):
         base = posixpath.dirname(includer_rel)
@@ -251,14 +221,6 @@ def print_report(res, verbose=False):
 # ---------------------------------------------------------------------------
 # 自检
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    d = os.path.dirname(path)
-    if d and not os.path.isdir(d):
-        os.makedirs(d)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
 def selftest(verbose=False):
     """合成 include 树：违规必须检出并 FAIL；owner 路径内部委派必须放行。
 
@@ -396,7 +358,9 @@ def main():
     ap.add_argument("--repo", default=None,
                     help="仓库根或 src/ 目录（默认本工具的上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
-                    help="规则 JSON（默认 <repo>/config/layer_rules.json）")
+                    help="规则 JSON（默认 <repo>/tools/layer_rules.json）")
+    ap.add_argument("--profile", default=None,
+                    help="项目档案名或 JSON 路径（默认 gate/profiles/cxx14.json）")
     ap.add_argument("--gate", action="store_true",
                     help="兼容参数；有违规/悬空 include 时始终退出 1")
     ap.add_argument("--json", default="", help="把结果写入 JSON 文件")
@@ -404,6 +368,10 @@ def main():
     ap.add_argument("--selftest", action="store_true",
                     help="合成 include 树验证规则引擎（不依赖真实代码）")
     args = ap.parse_args()
+
+    global PROF
+    if args.profile:
+        PROF = profile.load(args.profile)
 
     if args.selftest:
         return selftest(args.verbose)
