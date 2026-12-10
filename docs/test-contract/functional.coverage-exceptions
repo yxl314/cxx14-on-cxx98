@@ -11,19 +11,19 @@
 # 本文件共 10 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/functional/bind.hpp
-cxx14/functional/bind.hpp:3513 sha=c2b7df6201fd [EH] bind(f) 0 元重载函数收尾行：返回临时 _Bind 的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖；同 3521 旧登记）
-cxx14/functional/bind.hpp:3521 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/functional/bind.hpp:3582 sha=c2b7df6201fd [EH] bind(tag<Func>) 0 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
-cxx14/functional/bind.hpp:3591 sha=c2b7df6201fd [EH] bind(tag<Func>,b0) 1 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
+cxx14/functional/bind.hpp:3626 sha=c2b7df6201fd [EH] bind(f) 0 元重载函数收尾行：返回临时 _Bind 的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖；同 3521 旧登记）
+cxx14/functional/bind.hpp:3634 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
+cxx14/functional/bind.hpp:3695 sha=c2b7df6201fd [EH] bind(tag<Func>) 0 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
+cxx14/functional/bind.hpp:3704 sha=c2b7df6201fd [EH] bind(tag<Func>,b0) 1 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
 
 ## cxx14/functional/function.hpp
 cxx14/functional/function.hpp:2485 sha=60ba4b2daa4e [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/functional/function.hpp:2494 sha=7a310e4dbca8 [defensive] switch(__op) 的 default 臂：操作码枚举仅 4 个取值且全部有 case（-Wall 要求显式 default）
-cxx14/functional/function.hpp:2515 sha=71b822126e9f [defensive] switch default 标签行（防御未来新增操作码）
-cxx14/functional/function.hpp:2516 sha=db2eeaf2f910 [defensive] default break 行（防御未来新增操作码）
-cxx14/functional/function.hpp:2667 sha=3b8ec559dc13 [defensive] _M_not_empty_function 门禁 false 臂：0 元 function 的空实体由专用 function(_Res(*)()) 构造拦截，空成员指针 INVOKE 需对象实参 → 本通用路径结构性不可达
+cxx14/functional/function.hpp:2661 sha=7a310e4dbca8 [defensive] switch(__op) 的 default 臂：操作码枚举仅 4 个取值且全部有 case（-Wall 要求显式 default）
+cxx14/functional/function.hpp:2682 sha=71b822126e9f [defensive] switch default 标签行（防御未来新增操作码）
+cxx14/functional/function.hpp:2683 sha=db2eeaf2f910 [defensive] default break 行（防御未来新增操作码）
+cxx14/functional/function.hpp:2834 sha=3b8ec559dc13 [defensive] _M_not_empty_function 门禁 false 臂：0 元 function 的空实体由专用 function(_Res(*)()) 构造拦截，空成员指针 INVOKE 需对象实参 → 本通用路径结构性不可达
 
 ## cxx14/functional/invoke.hpp
 cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/functional/function.hpp:2636 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）
-cxx14/functional/function.hpp:2769 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）
+cxx14/functional/function.hpp:2803 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）
+cxx14/functional/function.hpp:2936 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）

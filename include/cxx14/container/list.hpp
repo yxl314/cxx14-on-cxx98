@@ -116,6 +116,14 @@ struct __list_alloc_traits
 		return _Base::propagate_on_container_copy_assignment::value;
 	}
 
+	// C++14 _Alloc_traits::_S_on_copy 的等价钩子（GCC 6.4: std::__alloc_on_copy
+	// / __do_alloc_on_copy）：POC-CA=true 时把源分配器实例复制到目标
+	// （[container.requirements.general]/9）；false 时保持目标实例。
+	static void _S_on_copy(_Alloc &__one, const _Alloc &__two)
+	{
+		::cxx14::detail::container::__alloc_on_copy(__one, __two);
+	}
+
 	static bool _S_propagate_on_move_assign()
 	{
 		return _Pocma::value;
@@ -925,7 +933,8 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { _M_fill_initialize(__n, __value); }
 
       list(const list& __x)
-      : _Base(_Node_alloc_type(__x._M_get_Node_allocator()))
+      : _Base(_Node_alloc_traits::_S_select_on_copy(
+		  __x._M_get_Node_allocator()))
       { _M_initialize_dispatch(__x.begin(), __x.end(), __false_type()); }
 
       list(const list& __x, const allocator_type& __a)
@@ -1940,6 +1949,18 @@ namespace cxx14
     {
       if (this != cxx14::addressof(__x))
 	{
+	  // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
+	  // 实例不等时旧节点只能由旧实例释放，先清空再传播。
+	  if (_Node_alloc_traits::_S_propagate_on_copy_assign())
+	    {
+	      _Node_alloc_type& __this_alloc = this->_M_get_Node_allocator();
+	      const _Node_alloc_type& __that_alloc
+		= __x._M_get_Node_allocator();
+	      if (!_Node_alloc_traits::_S_always_equal()
+		  && __this_alloc != __that_alloc)
+		clear();
+	      _Node_alloc_traits::_S_on_copy(__this_alloc, __that_alloc);
+	    }
 	  _M_assign_dispatch(__x.begin(), __x.end(), __false_type());
 	}
       return *this;

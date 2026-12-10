@@ -116,6 +116,20 @@ struct __fwd_list_alloc_traits
 	{
 		::cxx14::detail::container::__alloc_on_swap(__one, __two);
 	}
+
+	// GCC 6.4 __alloc_traits 的分配器传播判据/钩子：容器拷贝赋值据此传播
+	// 分配器实例（[container.requirements.general]/9）。
+	static bool _S_propagate_on_copy_assign()
+	{
+		return _Base::propagate_on_container_copy_assignment::value;
+	}
+
+	static bool _S_always_equal() { return _Base::is_always_equal::value; }
+
+	static void _S_on_copy(_Alloc &__one, const _Alloc &__two)
+	{
+		::cxx14::detail::container::__alloc_on_copy(__one, __two);
+	}
 };
 
 template <typename _Tp>
@@ -2157,7 +2171,21 @@ namespace cxx14
     operator=(const forward_list& __list)
     {
       if (cxx14::addressof(__list) != this)
-	assign(__list.cbegin(), __list.cend());
+	{
+	  // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
+	  // 实例不等时旧节点只能由旧实例释放，先清空再传播。
+	  if (_Node_alloc_traits::_S_propagate_on_copy_assign())
+	    {
+	      _Node_alloc_type& __this_alloc = this->_M_get_Node_allocator();
+	      const _Node_alloc_type& __that_alloc
+		= __list._M_get_Node_allocator();
+	      if (!_Node_alloc_traits::_S_always_equal()
+		  && __this_alloc != __that_alloc)
+		clear();
+	      _Node_alloc_traits::_S_on_copy(__this_alloc, __that_alloc);
+	    }
+	  assign(__list.cbegin(), __list.cend());
+	}
       return *this;
     }
 

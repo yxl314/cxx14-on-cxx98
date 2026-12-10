@@ -650,9 +650,10 @@ struct __future_base
 	return future_status::ready;
       if (_M_is_deferred_future())
 	return future_status::deferred;
-      __cxx14_futex_ll __rel_ns =
-	  static_cast<__cxx14_futex_ll>(
-	      chrono::duration_cast<chrono::nanoseconds>(__rel).count());
+      // 相对时长经胶水饱和为纳秒：极值入参（nanoseconds::max()、数百万小时）
+      // 不会在 duration_cast 内先乘后除时 int64 溢出；非正量折成 0（立即超时）。
+      const __cxx14_futex_ll __rel_ns = static_cast<__cxx14_futex_ll>(
+	  detail::concurrency::native_backend::to_backend_rel_ns(__rel).count());
       if (_M_status._M_load_when_equal_for(__ready,
 					   __rel_ns))
 	{
@@ -669,13 +670,13 @@ struct __future_base
 	return future_status::ready;
       if (_M_is_deferred_future())
 	return future_status::deferred;
-      // C++98 适配：把任意时钟的绝对时间转成相对纳秒（atomic_futex 的
-      // 绝对接口是 CLOCK_REALTIME 纳秒；跨时钟用相对量最稳）。
-      chrono::nanoseconds __left =
-	  chrono::duration_cast<chrono::nanoseconds>(__abs - _Clock::now());
-      if (_M_status._M_load_when_equal_for(
-	      __ready,
-	      static_cast<__cxx14_futex_ll>(__left.count())))
+      // C++98 适配：把任意时钟的绝对时间转成相对纳秒（atomic_futex 的绝对接口
+      // 是 CLOCK_REALTIME 纳秒；跨时钟用相对量最稳）。换算经胶水饱和：极值
+      // time_point（time_point::max()/min()）不会在相减/换算处 int64 溢出。
+      const __cxx14_futex_ll __left_ns = static_cast<__cxx14_futex_ll>(
+	  detail::concurrency::native_backend::
+	    to_backend_rel_ns_until(__abs).count());
+      if (_M_status._M_load_when_equal_for(__ready, __left_ns))
 	{
 	  _M_complete_async();
 	  return future_status::ready;

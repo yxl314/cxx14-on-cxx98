@@ -178,10 +178,76 @@ __addressof(_Tp &__r)
   // 把宿主 tag 归一到本库 tag。非 std tag（本库 tag、用户自定义派生 tag）
   // 原样保留，不影响既有行为。
   //
+  // HUNT-R2-B-01：**派生**自 ::std::*_iterator_tag 的用户 tag（合法宿主写法，
+  // 如 `struct my_tag : std::random_access_iterator_tag {}`，C++20
+  // contiguous_iterator_tag 同族）也必须归一——否则 algorithm 的 tag 分派
+  // （只接受 cxx14::*_iterator_tag）与 __distance/__advance（宿主 tag 作形参、
+  // 经 derived-to-base 接受派生 tag）口径不一致，同一迭代器在 12 个算法入口
+  // 被拒。这里按 is_base_of 从最派生类别逐级归一（纯 C++98 重载消歧实现，
+  // 无编译器/平台分支；std tag 是单继承链 random_access : bidirectional :
+  // forward : input，output 独立）。
+  //
   // 本库 tag 自身仍保持 cxx14::*_iterator_tag 不变；反向不兼容（宿主
   // std::distance/advance/copy 按 std tag 分派，无法接受本库迭代器）是 C++98
   // 语言级 B 类边界，不在本兼容层处理（详见 docs/test-contract/iterator.md §6）。
-  template<typename _Tag> struct __host_iterator_tag { typedef _Tag type; };
+  //
+  // 非类类型 _Tag（非迭代器类别的畸形 tag）原样保留，避免对非类类型实例化
+  // is_base_of（库内 is_base_of 对非类实参按标准判假，但先分派更直接）。
+  template <bool _RA, bool _BI, bool _FW, bool _IN, bool _OUT,
+            typename _Tag>
+  struct __host_tag_choose
+  {
+    typedef _Tag type;
+  };
+  template <bool _BI, bool _FW, bool _IN, bool _OUT, typename _Tag>
+  struct __host_tag_choose<true, _BI, _FW, _IN, _OUT, _Tag>
+  {
+    typedef ::cxx14::random_access_iterator_tag type;
+  };
+  template <bool _FW, bool _IN, bool _OUT, typename _Tag>
+  struct __host_tag_choose<false, true, _FW, _IN, _OUT, _Tag>
+  {
+    typedef ::cxx14::bidirectional_iterator_tag type;
+  };
+  template <bool _IN, bool _OUT, typename _Tag>
+  struct __host_tag_choose<false, false, true, _IN, _OUT, _Tag>
+  {
+    typedef ::cxx14::forward_iterator_tag type;
+  };
+  template <bool _OUT, typename _Tag>
+  struct __host_tag_choose<false, false, false, true, _OUT, _Tag>
+  {
+    typedef ::cxx14::input_iterator_tag type;
+  };
+  template <typename _Tag>
+  struct __host_tag_choose<false, false, false, false, true, _Tag>
+  {
+    typedef ::cxx14::output_iterator_tag type;
+  };
+
+  template <typename _Tag, bool = is_class<_Tag>::value>
+  struct __host_tag_select
+  {
+    typedef _Tag type;
+  };
+
+  template <typename _Tag>
+  struct __host_tag_select<_Tag, true>
+  {
+    typedef typename __host_tag_choose<
+        is_base_of< ::std::random_access_iterator_tag, _Tag>::value,
+        is_base_of< ::std::bidirectional_iterator_tag, _Tag>::value,
+        is_base_of< ::std::forward_iterator_tag, _Tag>::value,
+        is_base_of< ::std::input_iterator_tag, _Tag>::value,
+        is_base_of< ::std::output_iterator_tag, _Tag>::value,
+        _Tag>::type type;
+  };
+
+  template<typename _Tag> struct __host_iterator_tag
+      : __host_tag_select<_Tag>
+  { };
+  /* exact-tag 快速路径：与 is_base_of 分派结果一致，保留为显式口径（且让
+     “exact std tag -> 本库 tag” 的既有行为不依赖派生判定实现）。 */
   template<> struct __host_iterator_tag< ::std::input_iterator_tag>
   { typedef ::cxx14::input_iterator_tag type; };
   template<> struct __host_iterator_tag< ::std::output_iterator_tag>

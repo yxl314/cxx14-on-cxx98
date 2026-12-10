@@ -208,14 +208,17 @@ class __timed_mutex_impl
   _M_try_lock_for(const chrono::duration<_Rep, _Period> &__rtime)
   {
     // 相对超时按 steady 语义计算：deadline = 单调时钟 now() + 相对量；随后交给
-    // 胶水换算成后端绝对时刻（唯一入口 to_backend_abs_ns）。
+    // 胶水换算成后端绝对时刻（唯一入口 to_backend_abs_ns）。相对量先在胶水内
+    // 饱和为纳秒并钳到该时钟表示空间余量：极值相对时长（nanoseconds::max()、
+    // 数百万小时）不再在 now()+rel 处 int64 溢出而立即返回超时。
     // 负/零相对量 = 只尝试一次（与 GCC 的 try_lock 语义一致，不白等）。
     const chrono::nanoseconds __rel
-      = chrono::duration_cast<chrono::nanoseconds>(__rtime);
+      = detail::concurrency::native_backend::to_backend_rel_ns(__rtime);
     if (__rel <= __rel.zero())
       return static_cast<_Derived *>(this)->_M_try_lock_once();
     return static_cast<_Derived *>(this)->_M_timedlock(
-      __wait_for_clock_t::now() + __rel);
+      detail::concurrency::native_backend::
+	to_backend_deadline_from_now<__wait_for_clock_t>(__rel));
   }
 
   template <typename _Clock, typename _Duration>

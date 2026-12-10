@@ -142,8 +142,8 @@ private:
 	// cxx14 适配：chrono::seconds/__ns → long（绝对 CLOCK_REALTIME 秒/纳秒）。
 	unsigned
 	_M_load_and_test_until(unsigned __assumed, unsigned __operand,
-	                       bool __equal, bool __has_timeout, long __s,
-	                       long __ns)
+	                       bool __equal, bool __has_timeout,
+	                       __cxx14_futex_ll __atime_ns)
 	{
 		for (;;)
 		{
@@ -152,14 +152,41 @@ private:
 			// cxx14 单序政策：本库只有 seq_cst 语义，fetch_or 无需 order
 			// 形参（全栅栏强于原 memory_order_relaxed 用例）。
 			_M_data.fetch_or(_Waiter_bit);
-			bool __ret = _M_futex_wait_until(
-			    (unsigned*)(void*)&_M_data, __assumed | _Waiter_bit,
-			    __has_timeout, __s, __ns);
+			bool __ret;
+			if (__has_timeout)
+			{
+				__cxx14_futex_ll __sec = __atime_ns
+				    / (__cxx14_futex_ll)1000000000;
+				const __cxx14_futex_ll __max_sec
+				    = (__cxx14_futex_ll)
+					(::cxx14::numeric_limits<long>::max) ();
+				/* 后端等待原语的秒字段是 long；32 位 long 装不下
+				 * 远上限绝对时刻，截断成负数会得到 EINVAL/立即
+				 * 返回。钳到 long 可表示范围（无平台宏判断）。 */
+				if (sizeof(long) < sizeof(__cxx14_futex_ll)
+				    && __sec > __max_sec)
+					__sec = __max_sec;
+				long __s = (long)__sec;
+				long __ns = (long)(__atime_ns
+				    % (__cxx14_futex_ll)1000000000);
+				__ret = _M_futex_wait_until(
+				    (unsigned*)(void*)&_M_data,
+				    __assumed | _Waiter_bit, true, __s, __ns);
+			}
+			else
+				__ret = _M_futex_wait_until(
+				    (unsigned*)(void*)&_M_data,
+				    __assumed | _Waiter_bit, false, 0, 0);
 			// Fetch the current value after waiting (clears _Waiter_bit).
 			__assumed = _M_load();
 			if (!__ret || ((__operand == __assumed) == __equal))
 				return __assumed;
-			// TODO adapt wait time
+			/* 后端把「等待被立即判定为不可等待」也报成“值可能已变
+			 * （true）”（如无效绝对时刻下的 EINVAL）：值确实未变且
+			 * 截止时刻已过时按超时收口，不再无进展空转。 */
+			if (__has_timeout
+			    && __cxx14_system_now_ns() >= __atime_ns)
+				return __assumed;
 		}
 	}
 
@@ -171,7 +198,7 @@ private:
 	_M_load_and_test(unsigned __assumed, unsigned __operand, bool __equal)
 	{
 		return _M_load_and_test_until(__assumed, __operand, __equal, false,
-		                              0, 0);
+		                              0);
 	}
 
 	// If a timeout occurs, returns a current value after the timeout;
@@ -183,10 +210,33 @@ private:
 	_M_load_and_test_until_impl(unsigned __assumed, unsigned __operand,
 	                            bool __equal, __cxx14_futex_ll __atime_ns)
 	{
-		long __s = (long)(__atime_ns / (__cxx14_futex_ll)1000000000);
-		long __ns = (long)(__atime_ns % (__cxx14_futex_ll)1000000000);
 		return _M_load_and_test_until(__assumed, __operand, __equal, true,
-		                              __s, __ns);
+		                              __atime_ns);
+	}
+
+	// 后端绝对时刻可用的安全余量：int64 纳秒表示空间的一半（离上限约 146
+	// 年）。后端等待原语把绝对时刻再做「绝对→相对」换算，贴近上限的取值在
+	// 其内部放大后可能触发边界处理，故不取满。
+	static __cxx14_futex_ll
+	__cxx14_max_room_ns()
+	{
+		const __cxx14_futex_ll __max
+		    = (::cxx14::numeric_limits<__cxx14_futex_ll>::max) ();
+		return __max / 2;
+	}
+
+	static __cxx14_futex_ll
+	__cxx14_clamp_atime(__cxx14_futex_ll __atime_ns)
+	{
+		const __cxx14_futex_ll __max_room = __cxx14_max_room_ns();
+		const __cxx14_futex_ll __now = __cxx14_system_now_ns();
+		/* 负数/过期绝对时刻会让后端把「立即不可等待」也当成“可能已变”，
+		 * 循环里无进展；钳到当前墙钟后按正常超时返回。 */
+		if (__atime_ns < __now)
+			__atime_ns = __now;
+		if (__atime_ns > __max_room)
+			__atime_ns = __max_room;
+		return __atime_ns;
 	}
 
 public:
@@ -215,8 +265,22 @@ public:
 	CXX14_FORCE_INLINE bool
 	_M_load_when_equal_for(unsigned __val, __cxx14_futex_ll __rtime_ns)
 	{
-		__cxx14_futex_ll __atime_ns
-		    = __cxx14_system_now_ns() + __rtime_ns;
+		/* 相对时长 → 绝对 CLOCK_REALTIME 纳秒：非正相对量按当前时刻立即
+		 * 超时；过大相对量饱和到安全上限，保证「now + rtime」不溢出
+		 * （回绕成负绝对时刻会让 futex 持续 EINVAL、循环无进展烧 CPU）。 */
+		const __cxx14_futex_ll __now = __cxx14_system_now_ns();
+		__cxx14_futex_ll __atime_ns;
+		if (__rtime_ns <= 0)
+			__atime_ns = __now;
+		else
+		{
+			const __cxx14_futex_ll __max_room
+			    = __cxx14_max_room_ns();
+			const __cxx14_futex_ll __room
+			    = __now > 0 ? (__max_room - __now) : __max_room;
+			__atime_ns = (__rtime_ns < __room)
+			    ? (__now + __rtime_ns) : __max_room;
+		}
 		return _M_load_when_equal_until(__val, __atime_ns);
 	}
 
@@ -230,7 +294,8 @@ public:
 		if ((__i & ~_Waiter_bit) == __val)
 			return true;
 		// TODO Spin-wait first.  Ignore effect on timeout.
-		__i = _M_load_and_test_until_impl(__i, __val, true, __atime_ns);
+		__i = _M_load_and_test_until_impl(__i, __val, true,
+		                                  __cxx14_clamp_atime(__atime_ns));
 		return (__i & ~_Waiter_bit) == __val;
 	}
 

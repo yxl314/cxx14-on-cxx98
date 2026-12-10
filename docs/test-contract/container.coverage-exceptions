@@ -35,11 +35,11 @@ cxx14/container/forward_list.hpp:1050 sha=d6c3495955ad [measurement] 分配器�
 cxx14/container/forward_list.hpp:2230 sha=826abf3a973b [UB] _M_splice_after 游标走到 null：仅 before_last 不可从 before 到达（UB 前置条件违反）时可达
 
 ## cxx14/container/list.hpp
-cxx14/container/list.hpp:948 sha=6d5f54989e9f [measurement] POC-MA/always_equal 编译期常量臂：默认分配器恒 true；有状态 IdAlloc 的不等分派记到 968-970 行（已覆盖）
-cxx14/container/list.hpp:1616 sha=0478632495e4 [UB] list::swap 分配器不等的简化 C++98 契约：前置条件违反（UB）才进入 abort 分支
-cxx14/container/list.hpp:1617 sha=0be69d739129 [UB] 同上：分配器不等 swap 为 UB，abort 仅前置条件违反可达
-cxx14/container/list.hpp:1990 sha=83beae66f527 [measurement] _M_merge 比较调用的跨实例化块号合并残臂（block 1 全臂已覆盖等价语义）
-cxx14/container/list.hpp:2242 sha=5b196b280b76 [defensive] _List_node_base::_M_transfer 的空区间守卫：所有 splice 调用点先排除空区间
+cxx14/container/list.hpp:993 sha=6d5f54989e9f [measurement] POC-MA/always_equal 编译期常量臂：默认分配器恒 true；有状态 IdAlloc 的不等分派记到 968-970 行（已覆盖）
+cxx14/container/list.hpp:1661 sha=0478632495e4 [UB] list::swap 分配器不等的简化 C++98 契约：前置条件违反（UB）才进入 abort 分支
+cxx14/container/list.hpp:1662 sha=0be69d739129 [UB] 同上：分配器不等 swap 为 UB，abort 仅前置条件违反可达
+cxx14/container/list.hpp:2041 sha=83beae66f527 [measurement] _M_merge 比较调用的跨实例化块号合并残臂（block 1 全臂已覆盖等价语义）
+cxx14/container/list.hpp:1507 sha=5b196b280b76 [defensive] _List_node_base::_M_transfer 的空区间守卫：所有 splice 调用点先排除空区间
 
 ## cxx14/container/vector.hpp
 cxx14/container/vector.hpp:555 sha=c8899b5d6848 [defensive] __vector_shrink_to_fit 的 capacity==size 守卫：公开 _M_shrink_to_fit 已先短路，冗余防御

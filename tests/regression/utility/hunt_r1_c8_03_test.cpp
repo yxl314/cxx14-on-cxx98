@@ -30,10 +30,16 @@ public:
     marker.get().value = -1;
   }
 
-private:
-  // 私有拷贝构造/拷贝赋值：禁止走拷贝三交换（C++14 等价类型为 deleted）。
+  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。
+  // 放在 public 区是为兼容旧编译器（g++ 4.4/5.4、clang 3.4/3.8）的 C++98 语义：
+  // 访问检查不参与 SFINAE，私有成员会让库内 is_assignable 探针变成硬错误
+  // （现代编译器 C++98 档与 C++11+ 均已修正为 SFINAE 友好）。这与契约
+  // tuple.md/utility.md 的 B 类旧编译器边界登记一致：本用例在旧编译器上
+  // 验证「不可用赋值 + 自定义 ADL swap」路径，私有赋值形态仅在支持访问检查
+  // 参与 SFINAE 的编译器上可用。
   swap_only(const swap_only &);
   swap_only &operator=(const swap_only &);
+
 };
 
 int &custom_swap_calls()

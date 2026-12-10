@@ -136,18 +136,29 @@ public:
       return true;
     }
 
+  // 相对超时先在胶水内饱和为纳秒并钳到时钟表示空间余量，再折成绝对时刻：
+  // 极值相对时长（nanoseconds::max()、数百万小时）不会在 now()+rel 处 int64
+  // 溢出而立即返回超时；负/零相对量仍在到点时立即按 timeout 返回。
   template<typename _Rep, typename _Period>
     cv_status
     wait_for(unique_lock<mutex>& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime)
-    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime); }
+    {
+      return wait_until(__lock,
+	  detail::concurrency::native_backend::
+	    to_backend_deadline_from_now<__wait_for_clock_t>(__rtime));
+    }
 
   template<typename _Rep, typename _Period, typename _Predicate>
     bool
     wait_for(unique_lock<mutex>& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime,
 	     _Predicate __p)
-    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime, __p); }
+    {
+      return wait_until(__lock,
+	  detail::concurrency::native_backend::
+	    to_backend_deadline_from_now<__wait_for_clock_t>(__rtime), __p);
+    }
 
   native_handle_type
   native_handle()
@@ -433,17 +444,27 @@ public:
       return true;
     }
 
+  // 与 condition_variable::wait_for 同一时间口径：相对量经胶水饱和/钳制后再
+  // 折成绝对时刻，极值相对时长不会因 int64 溢出立即超时。
   template<typename _Lock, typename _Rep, typename _Period>
     cv_status
     wait_for(_Lock& __lock, const chrono::duration<_Rep, _Period>& __rtime)
-    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime); }
+    {
+      return wait_until(__lock,
+	  detail::concurrency::native_backend::
+	    to_backend_deadline_from_now<__wait_for_clock_t>(__rtime));
+    }
 
   template<typename _Lock, typename _Rep,
 	   typename _Period, typename _Predicate>
     bool
     wait_for(_Lock& __lock,
 	     const chrono::duration<_Rep, _Period>& __rtime, _Predicate __p)
-    { return wait_until(__lock, __wait_for_clock_t::now() + __rtime, __p); }
+    {
+      return wait_until(__lock,
+	  detail::concurrency::native_backend::
+	    to_backend_deadline_from_now<__wait_for_clock_t>(__rtime), __p);
+    }
 
 private:
   // GCC: condition_variable_any(const condition_variable_any&) = delete;
