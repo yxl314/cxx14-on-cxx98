@@ -1,7 +1,6 @@
-# cxx-standardize 配置（cxx_tools；本仓库经 PYTHONPATH 从源码运行，不 pip install）。
-# 用法（仓库根执行）：
-#   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.standardize \
-#       -c config/standardize.toml --check      # 只检查差异（退出码 1 = 有差异）
+# cxx-standardize 配置（cxx_tools 已 pip 安装，直接命令调用，无需 PYTHONPATH）。
+# 用法（仓库根执行，另见 config/README.md）：
+#   cxx-standardize -c config/standardize.toml --check      # 只检查差异（退出码 1 = 有差异）
 #   去掉 --check 生成 diff 与暂存；--apply 只应用 clang-format；
 #   --check <自己的文件...> 只检查指定文件（提交前自查）。
 #
