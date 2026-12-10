@@ -8,7 +8,7 @@
 // 会在 -pedantic 下触发 -Wlong-long 错误。
 //
 // 优先自包含：用 __INT8_TYPE__…__INTMAX_TYPE__ 等编译器内建宏直接 typedef，只在
-// 编译器缺这些宏时回退 <stdint.h>（CXX14_HAS_C99_STDINT 记录走了哪条路；如 el6 的
+// 编译器缺这些宏时回退 <stdint.h>（如 el6 的
 // g++ 4.4.7 只有 __INTMAX_TYPE__ 系列，即走回退）。`__extension__` 抑制 64 位类型
 // 在 LLP64/32 位目标上展开成 long long 时的 -pedantic 告警。
 //
@@ -37,7 +37,6 @@
     && defined(__INTPTR_TYPE__) && defined(__UINTPTR_TYPE__) \
     && defined(__INTMAX_TYPE__) && defined(__UINTMAX_TYPE__)
 /* 优先路径：完全用编译器内建宏，不包含 <stdint.h>（C99 头）。 */
-# define CXX14_HAS_C99_STDINT 0
 
 namespace cxx14
 {
@@ -93,7 +92,6 @@ CXX14_DETAIL_STDINT_EXT typedef __UINTMAX_TYPE__ uintmax_t;
 #else
 /* 回退路径：编译器不提供定宽类型内建宏（如 g++ 4.4.7），只能用 C99
  * <stdint.h>（glibc 从早期版本即提供；C++98 编译器通常也可用）。 */
-# define CXX14_HAS_C99_STDINT 1
 
 #include <stdint.h>
 

@@ -145,20 +145,9 @@
 # define CXX14_ATOMIC_BACKEND_ID CXX14_ATOMIC_BACKEND_ID_LOCK
 #endif
 
-/* 旧名兼容：历史调用方/测试按 CXX14_ATOMIC_BACKEND / _LOCK / _SYNC / _ATOMIC /
- * _MSVC 读取后端选择（本库既有名字），这里前向映射到单值 ID，取值/语义不变。
- * 消费点无需改动；新代码应使用 CXX14_ATOMIC_BACKEND_ID*。 */
-#define CXX14_ATOMIC_BACKEND           CXX14_ATOMIC_BACKEND_ID
-#define CXX14_ATOMIC_BACKEND_LOCK      CXX14_ATOMIC_BACKEND_ID_LOCK
-#define CXX14_ATOMIC_BACKEND_SYNC      CXX14_ATOMIC_BACKEND_ID_SYNC
-#define CXX14_ATOMIC_BACKEND_ATOMIC    CXX14_ATOMIC_BACKEND_ID_ATOMIC
-#define CXX14_ATOMIC_BACKEND_MSVC      CXX14_ATOMIC_BACKEND_ID_MSVC
-
-/* 供测试/消费方门控：最终是否真的运行在 __sync_* 内联可用的 SYNC 后端
- * （由 ATOMIC_BACKEND_ID 派生的兼容/测试读取名；FORCE_LOCK/FORCE_ATOMIC 或
- * i386 降级后为 0）。 */
-#define CXX14_ATOMIC_SYNC_ACTIVE \
-    (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_SYNC)
+/* 后端选择只保留单值 CXX14_ATOMIC_BACKEND_ID（+ ID 常量）与能力宏；
+ * 历史上并行的 CXX14_ATOMIC_BACKEND/_LOCK/_SYNC/_ATOMIC/_MSVC 与
+ * CXX14_ATOMIC_SYNC_ACTIVE 已无消费者，删除（R7 死宏门禁）。 */
 
 /* ---- 自旋等待提示：x86 用 pause，ARM 用 yield，其他架构空转 ---- */
 #if defined(__i386__) || defined(__x86_64__)
