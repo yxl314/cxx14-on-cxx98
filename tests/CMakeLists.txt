@@ -100,6 +100,14 @@ function(cxx14_add_test_exe src)
 
   add_executable(${target} "${src}" ${_extra})
   cxx14_set_cxx_standard(${target} 98)
+  # MSVC /W4 /WX：C++98 动态异常规范（`operator new(...) throw(std::bad_alloc)`）
+  # 在 /std:c++14 下被忽略 → C4290，/WX 升级为 C2220。该规格是 C++98 标准语义，
+  # 3 个测试辅助 TU（*_test_allocation.cpp）必须保留（GCC/Clang 严格档零告警），
+  # MSVC 不实现该 C++98 特性；按「编译器配置层 B 类平台边界」仅在测试目标上
+  # 定点关闭 C4290，测试源码保持单一口径、不加平台分支（记录见 tests/README.md）。
+  if(MSVC)
+    cxx14_target_compile_options(${target} /wd4290)
+  endif()
   # 测试共享辅助头（tests/support/**）以 "support/xxx.hpp" 形式包含
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)

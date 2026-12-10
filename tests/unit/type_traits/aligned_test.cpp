@@ -93,7 +93,12 @@ TEST(TypeTraitsAligned, AlignmentOf)
                      ::std::size_t>::value>();
 
   int integer = 0;
-  double real = 0.0;
+  // MSVC x86 的栈只保证 4 字节对齐：局部 double 的地址会随运行抖动在
+  // 0/4 (mod 8)（基线 1bf46e7 同一二进制逐次运行即复现，属 MSVC x86 栈 ABI
+  // 边界，不是 alignment_of 失效）。改用静态存储期 double 观察地址：对齐
+  // 承诺的主体是「对象按类型对齐要求分配」，静态对象由编译器/链接器按类型
+  // 对齐分配（跨平台稳定）；断言强度不变（地址 % alignment_of<double> == 0）。
+  static double real = 0.0;
   EXPECT_EQ(0UL, static_cast<unsigned long>(
                      address_of(&integer) % cxx14::alignment_of<int>::value));
   EXPECT_EQ(0UL, static_cast<unsigned long>(

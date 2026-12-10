@@ -4041,6 +4041,8 @@ template < ::std::size_t Len, ::std::size_t Align>
 struct aligned_storage_impl;
 
 #define CXX14_DETAIL_ALIGNED_STORAGE_SPEC(ALIGN)                              \
+CXX14_DIAGNOSTIC_PUSH_MSVC()                                                  \
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4324)                                            \
 template < ::std::size_t Len>                                                    \
 struct aligned_storage_impl<Len, ALIGN>                                       \
 {                                                                             \
@@ -4050,7 +4052,11 @@ struct aligned_storage_impl<Len, ALIGN>                                       \
 	 * 使 union 两个成员同尺寸同对齐 —— 既满足 aligned_storage 的            \
 	 * 「size = round_up(Len, Align)、alignment = Align」语义（尺寸与改写前     \
 	 * 逐字节一致），又不产生「由于对齐说明符，结构被填充」的 C4324 告警。     \
-	 * 原先对齐器只有一个 char，MSVC /W4 会报 aligner 与外层 union 被填充。 */ \
+	 * 原先对齐器只有一个 char，MSVC /W4 会报 aligner 与外层 union 被填充。     \
+	 * R2：Len 不是 ALIGN 整数倍时（如 aligned_storage<3, 2>），MSVC 仍按        \
+	 * C4324 报 union 因对齐说明符被填充（标准要求 size=round_up，填充是语义     \
+	 * 必需）；用 MSVC 诊断窗口定点关闭 C4324（非 MSVC 展开为空，宏定义体内     \
+	 * 作用域，size/align/member 布局逐字节不变）。 */                           \
 	union type                                                                 \
 	{                                                                          \
 		unsigned char data[Len > ALIGN ? Len : ALIGN];                         \
@@ -4059,7 +4065,8 @@ struct aligned_storage_impl<Len, ALIGN>                                       \
 			char _cxx14_pad[ALIGN];                                            \
 		} helper;                                                              \
 	};                                                                         \
-};
+};                                                                            \
+CXX14_DIAGNOSTIC_POP_MSVC()
 
 CXX14_DETAIL_ALIGNED_STORAGE_SPEC(1)
 CXX14_DETAIL_ALIGNED_STORAGE_SPEC(2)
