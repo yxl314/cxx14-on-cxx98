@@ -157,6 +157,15 @@ else()
   find_package(Python3 COMPONENTS Interpreter QUIET)
 endif()
 
+# 脚本门禁开关：tools/ 下的 Python 门禁只在 Python3 可用时注册（脚本 CLI/退出码
+# 契约见 tools/README.md；缺解释器时明确不注册，不静默注册成空用例）。
+if(Python3_Interpreter_FOUND AND Python3_EXECUTABLE)
+  set(CXX14_PY_GUARDS_OK TRUE)
+else()
+  set(CXX14_PY_GUARDS_OK FALSE)
+endif()
+message(STATUS "cxx14 脚本门禁：${CXX14_PY_GUARDS_OK}（Python3=${Python3_EXECUTABLE}）")
+
 find_package(Threads REQUIRED)
 
 # 32 位目标（i386，无 486 RMW）的 8 字节原子：libatomic 探测。

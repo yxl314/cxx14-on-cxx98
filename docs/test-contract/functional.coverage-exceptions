@@ -14,3 +14,9 @@ cxx14/functional/function.hpp:2371 sha=db2eeaf2f910 [C] 同上的 default break;
 
 ## cxx14/functional/invoke.hpp
 cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [C] gcov 签名行/内联克隆伪影（体行已执行；}）
+
+## 新测试套件（v8.3.1 functional 重写）补充登记
+cxx14/functional/bind.hpp:3513 sha=c2b7df6201fd [EH] bind(f) 0 元重载函数收尾行：返回临时 _Bind 的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖；同 3521 旧登记）
+cxx14/functional/bind.hpp:3582 sha=c2b7df6201fd [EH] bind(tag<Func>) 0 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
+cxx14/functional/bind.hpp:3591 sha=c2b7df6201fd [EH] bind(tag<Func>,b0) 1 元重载函数收尾行：返回 rvalue<_Bind> 载体的 EH cleanup landing-pad 行映射，gcov 记 count=0（函数体已覆盖）
+cxx14/functional/function.hpp:2522 sha=3b8ec559dc13 [C] function<R()>::_M_init_functor 的 _M_not_empty_function 门禁 false 臂：0 元 function 只能经模板构造接收 0 元可调用体，而 0 元空实体（空函数指针）由专用 function(_Res(*)()) 构造拦截、空成员指针的 INVOKE 至少需要 1 个对象实参 → false 臂结构性不可达

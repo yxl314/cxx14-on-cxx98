@@ -1,6 +1,12 @@
-// bitset<N> 构造契约（[template.bitset] 20.6 / [bitset.cons]）黑盒测试：默认构造清零、
-// 64 位载体（ILP32/LLP64 上 bit32..63 不得丢失）、string/CharT* 各区间与自定义字符、
-// 异常（pos>size → out_of_range，非法字符 → invalid_argument，空指针 → logic_error）。
+// bitset 构造契约（[template.bitset] / [bitset.cons]）：
+//   #1 定长 N 位（N 为编译期常量，含 N=0）；#2 默认构造全零；
+//   #3 64 位值构造（低 N 位、高半字保留、超出 N 截断，BUG-BITSET-001）；
+//   #4/#5/#6 basic_string 三种构造形态（pos / pos+n / 自定义 0-1 字符）；
+//   #7 CharT* 构造（strlen 与显式 n、空指针、非法字符、截断、宽字符）。
+// 只经公开聚合头 <cxx14/bitset/bitset.hpp>；无平台/编译器分支。
+//
+// 64 位值统一经 bstest::u64_t + mk64(高, 低) 构造（见 support_bitset_types.hpp），
+// 32 位 unsigned long 平台也不会把高位断言退化成恒真。
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -10,234 +16,236 @@
 #include <stdexcept>
 #include <string>
 
-#include "bitset_test_util.hpp"
+#include "unit/bitset/support_bitset_types.hpp"
 
-namespace
+// CONTRACT: bitset:1
+TEST(BitsetConstruct, SizeIsCompileTimeConstant)
 {
+  EXPECT_EQ(0u, cxx14::bitset<0>().size());
+  EXPECT_EQ(1u, cxx14::bitset<1>().size());
+  EXPECT_EQ(33u, cxx14::bitset<33>().size());
+  EXPECT_EQ(63u, cxx14::bitset<63>().size());
+  EXPECT_EQ(64u, cxx14::bitset<64>().size());
+  EXPECT_EQ(65u, cxx14::bitset<65>().size());
+  EXPECT_EQ(100u, cxx14::bitset<100>().size());
+  EXPECT_EQ(128u, cxx14::bitset<128>().size());
+}
 
-// 逐位校验 64 位载体构造：低 min(N,64) 位与输入值一致，更高位为 0。
-template <std::size_t _Nb>
-void check_u64_ctor(bstest::u64_t __v)
+// CONTRACT: bitset:2
+TEST(BitsetConstruct, DefaultConstructorZeroInitializes)
 {
-  ::cxx14::bitset<_Nb> __b(__v);
-  EXPECT_EQ(_Nb, __b.size());
-  EXPECT_EQ(std::string(_Nb, '0').size(), __b.to_string().size());
+  // N=0 合法：空集，vacuous all()
+  const cxx14::bitset<0> b0;
+  EXPECT_EQ(0u, b0.size());
+  EXPECT_EQ(0u, b0.count());
+  EXPECT_TRUE(b0.none());
+  EXPECT_FALSE(b0.any());
+  EXPECT_TRUE(b0.all());
 
-  std::size_t __expect_count = 0;
-  for (std::size_t __i = 0; __i < 64; ++__i)
+  const cxx14::bitset<1> b1;
+  EXPECT_EQ(1u, b1.size());
+  EXPECT_FALSE(b1.test(0));
+
+  const cxx14::bitset<8> b8;
+  EXPECT_EQ(std::string("00000000"), b8.to_string());
+  EXPECT_EQ(0ul, b8.to_ulong());
+
+  const cxx14::bitset<64> b64;
+  EXPECT_EQ(64u, b64.size());
+  EXPECT_EQ(64u, b64._Find_first());
+
+  const cxx14::bitset<100> b100;
+  EXPECT_EQ(std::string(100u, '0'), b100.to_string());
+  EXPECT_EQ(100u, b100._Find_first());
+}
+
+// CONTRACT: bitset:3
+TEST(BitsetConstruct, FromUint64KeepsLowBitsAndHighHalf)
+{
+  // 低 32 位原样保留
+  EXPECT_EQ(0xA5ul, cxx14::bitset<8>(bstest::u64_t(0xA5UL)).to_ulong());
+  EXPECT_EQ(0xFFFFFFFFul,
+            cxx14::bitset<32>(bstest::mk64(0, 0xFFFFFFFFUL)).to_ulong());
+
+  // 高半字 bit32..63 必须逐位保留（BUG-BITSET-001：32 位 unsigned long 平台
+  // 只写低字会静默丢弃这些位；此处是宽度无关的绝对值断言）。
+  for (std::size_t i = 32; i < 64; ++i)
     {
-      const bool __expect = ((__v >> __i) & bstest::u64_t(1)) != 0;
-      if (__i < _Nb)
-        {
-          EXPECT_EQ(__expect ? 1 : 0, bstest::bit_value(__b, __i))
-              << "bit " << __i;
-          if (__expect)
-            ++__expect_count;
-        }
+      const cxx14::bitset<64> b(bstest::u64_t(1) << i);
+      EXPECT_EQ(1u, b.count()) << "bit=" << i;
+      EXPECT_TRUE(b.test(i)) << "bit=" << i;
+      EXPECT_EQ(bstest::u64_t(1) << i, b.to_ullong()) << "bit=" << i;
     }
-  // N>64 的高位必须是 0
-  for (std::size_t __i = 64; __i < _Nb; ++__i)
-    EXPECT_FALSE(__b.test(__i)) << "high bit " << __i;
-  EXPECT_EQ(__expect_count, __b.count());
 
-  // to_string 只含 0/1（无 find_first_not_of 越界假象）
-  EXPECT_EQ(std::string::npos,
-            __b.to_string().find_first_not_of("01"));
+  // N=33：bit32 来自高半字（跨 32 位字的最低高位）
+  const cxx14::bitset<33> b33(bstest::u64_t(1) << 32);
+  EXPECT_TRUE(b33.test(32));
+  EXPECT_EQ(1u, b33.count());
+
+  // 64 位值恰好填满 N=64；N 之外的位（bit64）清零
+  const bstest::u64_t max64 = bstest::mk64(0xFFFFFFFFUL, 0xFFFFFFFFUL);
+  const cxx14::bitset<65> b65(max64);
+  EXPECT_EQ(64u, b65.count());
+  EXPECT_TRUE(b65.test(63));
+  EXPECT_FALSE(b65.test(64));
+  EXPECT_EQ(max64, b65.to_ullong());
+
+  // N>64：64 位值只占低 64 位，高位全零
+  const cxx14::bitset<100> b100(bstest::u64_t(1) << 63);
+  EXPECT_TRUE(b100.test(63));
+  EXPECT_EQ(1u, b100.count());
+  const cxx14::bitset<128> b128(bstest::mk64(0x12345678UL, 0x9ABCDEF0UL));
+  EXPECT_EQ(32u, b128.count());
+  EXPECT_FALSE(b128.test(64));
+  EXPECT_FALSE(b128.test(127));
+
+  // 截断：N<64 时只保留低 N 位（_Sanitize_val 特化路径）
+  EXPECT_EQ(0xFFul, cxx14::bitset<8>(bstest::u64_t(0x1FFUL)).to_ulong());
+  EXPECT_EQ(0x1ul, cxx14::bitset<1>(bstest::u64_t(0xFFFFFFFFUL)).to_ulong());
+
+  // N=0：64 位值构造合法，仍是空集
+  const cxx14::bitset<0> b0(max64);
+  EXPECT_EQ(0u, b0.size());
+  EXPECT_EQ(0u, b0.count());
 }
 
-} // namespace
-
-TEST(BitsetConstruct, Default)
+// CONTRACT: bitset:4
+TEST(BitsetConstruct, FromBasicString)
 {
-  ::cxx14::bitset<0> __b0;
-  EXPECT_EQ(0u, __b0.size());
-  EXPECT_EQ(0u, __b0.count());
-  EXPECT_TRUE(__b0.none());
-  EXPECT_FALSE(__b0.any());
-  EXPECT_TRUE(__b0.all()); // C++11 [bitset.members]：空集 vacuous true
+  const std::string s("1101");
 
-  ::cxx14::bitset<1> __b1;
-  EXPECT_EQ(1u, __b1.size());
-  EXPECT_EQ(0u, __b1.count());
-  EXPECT_TRUE(__b1.none());
+  // pos 默认 0：取整个串，最右字符是最低位
+  const cxx14::bitset<8> b(s);
+  EXPECT_EQ(13ul, b.to_ulong());
+  EXPECT_EQ(std::string("00001101"), b.to_string());
+  EXPECT_EQ(3u, b.count());
 
-  ::cxx14::bitset<8> __b8;
-  EXPECT_EQ("00000000", __b8.to_string());
-  EXPECT_EQ(0u, __b8.to_ulong());
+  // pos：从 pos 取到串尾
+  const cxx14::bitset<8> bpos(s, 1);
+  EXPECT_EQ(5ul, bpos.to_ulong());
+  EXPECT_EQ(std::string("00000101"), bpos.to_string());
 
-  ::cxx14::bitset<64> __b64;
-  EXPECT_EQ(64u, __b64.size());
-  EXPECT_EQ(0u, __b64.count());
-  EXPECT_EQ(0u, __b64.to_ullong() >> 32);
+  // pos == size()：取空区间，全零（合法）
+  const cxx14::bitset<8> bend(s, s.size());
+  EXPECT_EQ(0u, bend.count());
 
-  ::cxx14::bitset<100> __b100;
-  EXPECT_EQ(100u, __b100.size());
-  EXPECT_EQ(0u, __b100.count());
-  EXPECT_EQ(100u, __b100.to_string().size());
+  // N 小于串长：只取串首 N 个字符
+  const cxx14::bitset<4> btrunc(std::string("11110000"));
+  EXPECT_EQ(0xFul, btrunc.to_ulong());
+
+  // N 大于串长：高位补零
+  const cxx14::bitset<12> bpad(std::string("101"));
+  EXPECT_EQ(5ul, bpad.to_ulong());
+  EXPECT_EQ(std::string("000000000101"), bpad.to_string());
+
+  // 空串：合法全零
+  const std::string empty_string;
+  const cxx14::bitset<8> bempty(empty_string);
+  EXPECT_EQ(0u, bempty.count());
+
+  // wchar_t 实例化
+  const std::wstring ws(L"1011");
+  EXPECT_EQ(11ul, cxx14::bitset<8>(ws).to_ulong());
+  EXPECT_EQ(3ul, cxx14::bitset<8>(ws, 2).to_ulong());
 }
 
-// 64 位载体构造（宽度无关的绝对值断言）
-TEST(BitsetConstruct, FromUint64)
+// CONTRACT: bitset:5
+TEST(BitsetConstruct, FromBasicStringSubrange)
 {
-  check_u64_ctor<1>(bstest::u64_t(0));
-  check_u64_ctor<8>(bstest::u64_t(0xA5));
-  check_u64_ctor<33>(bstest::u64_t(1) << 32);        // 仅 bit32
-  check_u64_ctor<33>(bstest::mk64(0, 0xFFFFFFFFUL)); // 低 32 位全 1
-  check_u64_ctor<64>(bstest::mk64(0x12345678UL, 0x9ABCDEF0UL));
-  check_u64_ctor<64>(bstest::mk64(0xFFFFFFFFUL, 0xFFFFFFFFUL));
-  check_u64_ctor<65>(bstest::mk64(0x80000000UL, 0)); // bit63 + bit64=0
-  check_u64_ctor<100>(bstest::mk64(0xDEADBEEFUL, 0xCAFEBABEUL));
-  check_u64_ctor<128>(bstest::mk64(0xFFFFFFFFUL, 0xFFFFFFFFUL));
+  const std::string s("10101010");
 
-  // 关键回归点：ILP32/LLP64 上若只写低 32 位，下列断言必失败。
-  ::cxx14::bitset<64> __b(bstest::mk64(0x12345678UL, 0x9ABCDEF0UL));
-  EXPECT_EQ(32u, __b.count()); // 0x123456789ABCDEF0 的 popcount == 32
-  EXPECT_EQ(0x12345678UL, bstest::u64_hi(__b.to_ullong()));
-  EXPECT_EQ(0x9ABCDEF0UL, bstest::u64_lo(__b.to_ullong()));
-  // 高半字里真正为 1 的位：bit35/34（hi=0x12345678 的低位段 0x78）
-  EXPECT_TRUE(__b.test(35));
-  EXPECT_TRUE(__b.test(37));
-  EXPECT_FALSE(__b.test(32)); // hi 的 bit0 == 0（防"只写低 32 位"假通过）
-  EXPECT_FALSE(__b.test(63)); // hi 的 bit31 == 0
-  EXPECT_TRUE(__b.test(28));  // 低半字里的 1 位
+  // 子区间 [pos, pos+n)：字符 idx2..4 = "101" → 0b00000101
+  const cxx14::bitset<8> b(s, 2, 3);
+  EXPECT_EQ(5ul, b.to_ulong());
+  EXPECT_EQ(std::string("00000101"), b.to_string());
 
-  // 截断：N 小于 64 时高位被丢弃（与 std 一致）
-  ::cxx14::bitset<16> __b16(bstest::mk64(0, 0xFFFF1234UL));
-  EXPECT_EQ(bstest::u64_t(0x1234), __b16.to_ullong());
-  ::cxx14::bitset<32> __b32(bstest::mk64(0, 0x1FFFFFFFUL));
-  EXPECT_EQ(0x1FFFFFFFUL, __b32.to_ulong());
+  // n=0：全零；区间外的非法字符不参与校验
+  const cxx14::bitset<8> bz(std::string("abc"), 1, 0);
+  EXPECT_EQ(0u, bz.count());
 
-  // to_ullong 往返（N<=64 时等于输入值按 N 截断）
-  EXPECT_EQ(bstest::mk64(0xDEADBEEFUL, 0xCAFEBABEUL),
-            ::cxx14::bitset<64>(bstest::mk64(0xDEADBEEFUL, 0xCAFEBABEUL))
-                .to_ullong());
-  EXPECT_EQ(bstest::u64_t(1) << 32,
-            ::cxx14::bitset<33>(bstest::u64_t(1) << 32).to_ullong());
+  // n 超出剩余长度：取到串尾（"101010" → 0b00101010）
+  const cxx14::bitset<8> brest(s, 2, 100);
+  EXPECT_EQ(0x2Aul, brest.to_ulong());
 
-  // 从 unsigned long 隐式转换（C++98 中 unsigned long 可转 uint64_t 载体）
-  ::cxx14::bitset<8> __from_ul(0xF0UL);
-  EXPECT_EQ("11110000", __from_ul.to_string());
+  // pos > size() → out_of_range
+  EXPECT_THROW(cxx14::bitset<8>(s, s.size() + 1), std::out_of_range);
+  EXPECT_THROW(cxx14::bitset<8>(s, 100, 1), std::out_of_range);
+
+  // 取用区间内出现非 0/1 字符 → invalid_argument；区间外不触发
+  EXPECT_THROW(cxx14::bitset<8>(std::string("10a1"), 0, 4),
+               std::invalid_argument);
+  EXPECT_NO_THROW(cxx14::bitset<4>(std::string("1010a"), 0, 4));
+
+  // wchar_t 子区间
+  EXPECT_EQ(5ul, cxx14::bitset<8>(std::wstring(L"10101010"), 2, 3)
+                      .to_ulong());
 }
 
-TEST(BitsetConstruct, FromString)
+// CONTRACT: bitset:6
+TEST(BitsetConstruct, FromBasicStringCustomZeroOne)
 {
-  const std::string __s("10110");
+  // 自定义 0/1 字符：'x'→0、'y'→1，字符集与 '0'/'1' 无关
+  const cxx14::bitset<8> b(std::string("xyxy"), 0, 4, 'x', 'y');
+  EXPECT_EQ(5ul, b.to_ulong());
+  EXPECT_EQ(std::string("00000101"), b.to_string());
 
-  // 全串（position 默认 0）
-  ::cxx14::bitset<8> __b1(__s);
-  EXPECT_EQ("00010110", __b1.to_string());
-  EXPECT_EQ(3u, __b1.count());
+  // 单参 zero：one 默认 '1'
+  const cxx14::bitset<8> bz(std::string("X1X1"), 0, 4, 'X');
+  EXPECT_EQ(5ul, bz.to_ulong());
 
-  // 子串：position=1, n=2 → 取 "01"
-  ::cxx14::bitset<8> __b2(__s, 1, 2);
-  EXPECT_EQ("00000001", __b2.to_string());
+  // zero == one：同一字符按 zero 解释（不置位；零字符判定在前）
+  const cxx14::bitset<4> bsame(std::string("aaaa"), 0, 4, 'a', 'a');
+  EXPECT_EQ(0u, bsame.count());
 
-  // position=1 不带 n → 从 1 到结尾 "0110"
-  ::cxx14::bitset<8> __b3(__s, 1);
-  EXPECT_EQ("00000110", __b3.to_string());
-
-  // n=0 → 全零（合法，不读字符）
-  ::cxx14::bitset<8> __b4(__s, 2, 0);
-  EXPECT_EQ("00000000", __b4.to_string());
-
-  // n 超过剩余长度 → 取到结尾
-  ::cxx14::bitset<8> __b5(__s, 3, 100);
-  EXPECT_EQ("00000010", __b5.to_string());
-
-  // position == size() → 空区间，全零（合法）
-  ::cxx14::bitset<8> __b6(__s, __s.size(), 5);
-  EXPECT_EQ("00000000", __b6.to_string());
-
-  // N 小于字符串长度 → 只取前 N 位
-  ::cxx14::bitset<3> __b7(__s);
-  EXPECT_EQ("101", __b7.to_string());
-
-  // N 大于字符串长度 → 高位补零
-  ::cxx14::bitset<10> __b8(__s);
-  EXPECT_EQ("0000010110", __b8.to_string());
-
-  // 自定义 0/1 字符（LWG 396/853）
-  ::cxx14::bitset<8> __b9(std::string("xyxyxxyy"), 0, std::string::npos, 'x',
-                          'y');
-  EXPECT_EQ("01010011", __b9.to_string());
-  ::cxx14::bitset<8> __b10(std::string("oiooi"), 0, std::string::npos, 'i', 'o');
-  EXPECT_EQ("00010110", __b10.to_string()); // "oiooi" 在 i/o 意义下 = 10110
-}
-
-TEST(BitsetConstruct, FromStringErrors)
-{
-  const std::string __s("10110");
-
-  // position > size() → out_of_range
-  EXPECT_THROW(::cxx14::bitset<8>(__s, __s.size() + 1), std::out_of_range);
-  EXPECT_THROW(::cxx14::bitset<8>(__s, 100, 1), std::out_of_range);
-  EXPECT_THROW(::cxx14::bitset<8>(__s, 6, 2, '0', '1'), std::out_of_range);
-
-  // 非法字符 → invalid_argument（即使只取部分区间，区间内非法也抛）
-  const std::string __bad("10x1");
-  EXPECT_THROW((void)::cxx14::bitset<8>(__bad), std::invalid_argument);
-  EXPECT_THROW(::cxx14::bitset<8>(__bad, 2, 2), std::invalid_argument);
-  EXPECT_THROW(::cxx14::bitset<8>(__bad, 0, 4, 'a', 'b'),
+  // 与 '0'/'1' 无关的字符集：'0'/'1' 反而非法
+  EXPECT_THROW(cxx14::bitset<4>(std::string("0101"), 0, 4, 'x', 'y'),
                std::invalid_argument);
 
-  // 未使用的尾部非法字符不触发（只校验被取用区间）
-  ::cxx14::bitset<8> __ok("10", 2);
-  EXPECT_EQ("00000010", __ok.to_string());
+  // 子区间 + 自定义字符
+  EXPECT_EQ(5ul, cxx14::bitset<8>(std::string("--xyxy--"), 2, 4, 'x', 'y')
+                      .to_ulong());
+
+  // wchar_t 自定义字符
+  EXPECT_EQ(5ul, cxx14::bitset<8>(std::wstring(L"xyxy"), 0, 4, L'x', L'y')
+                      .to_ulong());
 }
 
+// CONTRACT: bitset:7
 TEST(BitsetConstruct, FromCharArray)
 {
-  // n = npos → 自动 strlen
-  ::cxx14::bitset<8> __b1("10110");
-  EXPECT_EQ("00010110", __b1.to_string());
+  // n 省略：自动 strlen
+  EXPECT_EQ(11ul, cxx14::bitset<8>("1011").to_ulong());
+  EXPECT_EQ(11ul, cxx14::bitset<8>("1011", 4).to_ulong());
 
-  // 指定 n
-  ::cxx14::bitset<8> __b2("101101", 3);
-  EXPECT_EQ("00000101", __b2.to_string());
+  // 显式 n 截断：只取前 n 个字符
+  EXPECT_EQ(0xFul, cxx14::bitset<8>("11110000", 4).to_ulong());
+
+  // n=0：全零（不校验字符）
+  EXPECT_EQ(0u, cxx14::bitset<8>("101", 0).count());
 
   // 自定义 0/1 字符
-  ::cxx14::bitset<8> __b3("abc", 2, 'a', 'b');
-  EXPECT_EQ("00000001", __b3.to_string()); // 前 2 字符 "ab" = 0,1 → 值 1
+  EXPECT_EQ(5ul, cxx14::bitset<8>("xyxy", 4, 'x', 'y').to_ulong());
 
-  // 嵌入式字符数组（非字面量，带 NUL 结尾）
-  const char __arr[6] = {'1', '0', '1', '0', '1', '\0'};
-  ::cxx14::bitset<8> __b4(__arr);
-  EXPECT_EQ("00010101", __b4.to_string());
-
-  // n=0 → 全零
-  ::cxx14::bitset<8> __b5("1111", 0);
-  EXPECT_EQ("00000000", __b5.to_string());
-
-  // 空串 → 全零
-  ::cxx14::bitset<8> __b6("");
-  EXPECT_EQ("00000000", __b6.to_string());
-
-  // 空指针 → logic_error（GCC 6.4 语义；显式指针对齐 char* 构造重载）
-  const char *__nullp = 0;
-  EXPECT_THROW(::cxx14::bitset<8>((const char *)__nullp), std::logic_error);
+  // 空串：合法全零
+  EXPECT_EQ(0u, cxx14::bitset<8>("").count());
 
   // 非法字符 → invalid_argument
-  EXPECT_THROW(::cxx14::bitset<8>("1021"), std::invalid_argument);
+  EXPECT_THROW(cxx14::bitset<8>("10x1"), std::invalid_argument);
+
+  // 空指针 → logic_error（契约 #7）；(void) 强制按表达式解析，避免被
+  // 当成 `bitset<8> null_c;` 的变量声明（vexing parse）。
+  const char* null_c = 0;
+  EXPECT_THROW((void)cxx14::bitset<8>(null_c), std::logic_error);
 }
 
-// 宽字符（basic_string<wchar_t>）构造与 to_string 往返
-TEST(BitsetConstruct, WideString)
+TEST(BitsetConstruct, FromWideCharArray)
 {
-  std::wstring __ws(L"1010");
-  ::cxx14::bitset<8> __b1(__ws);
-  EXPECT_EQ("00001010", __b1.to_string());
-
-  std::wstring __custom(L"abba");
-  ::cxx14::bitset<8> __b2(__custom, 0, std::wstring::npos, L'a', L'b');
-  EXPECT_EQ("00000110", __b2.to_string()); // "abba" = 0,1,1,0 → 值 6
-
-  // wchar_t 的 char* 构造
-  ::cxx14::bitset<8> __b3(L"1100");
-  EXPECT_EQ("00001100", __b3.to_string());
-
-  // to_string<wchar_t> 往返
-  ::cxx14::bitset<8> __b4(bstest::u64_t(0x5A));
-  EXPECT_EQ(8u, __b4.to_string<wchar_t>().size());
-  EXPECT_EQ(L'0', __b4.to_string<wchar_t>()[0]);
-  EXPECT_EQ(L'1', __b4.to_string<wchar_t>()[1]);
+  EXPECT_EQ(11ul, cxx14::bitset<8>(L"1011").to_ulong());
+  EXPECT_EQ(0xFul, cxx14::bitset<8>(L"11110000", 4).to_ulong());
+  EXPECT_EQ(0u, cxx14::bitset<8>(L"101", 0).count());
+  EXPECT_EQ(5ul, cxx14::bitset<8>(L"xyxy", 4, L'x', L'y').to_ulong());
+  EXPECT_EQ(0u, cxx14::bitset<8>(L"").count());
+  EXPECT_THROW(cxx14::bitset<8>(L"10x1"), std::invalid_argument);
+  const wchar_t* null_w = 0;
+  EXPECT_THROW((void)cxx14::bitset<8>(null_w), std::logic_error);
 }

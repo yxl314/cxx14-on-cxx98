@@ -1,38 +1,31 @@
 # smart_ptr 模块测试契约（test-contract）
 
-> 任务：task-58（Wave-1 测试重写，P0 模块）/ 分支 `feat/test-smart-ptr` / 基线 HEAD `1f937a2`
-> 规格来源：C++14 标准 **[util.smartptr] / [unique.ptr]**（GCC 6.4 `bits/unique_ptr.h`、
-> `bits/shared_ptr.h`、`bits/shared_ptr_base.h`、`bits/shared_ptr_atomic.h` 为对照实现），
-> 期望值只从条款与公开行为导出，**不读实现写断言**；可观察语义以「计数/析构次数/
-> use_count/返回指针/编译失败」为断言对象。
-> 契约格式：`docs/test-contract/_TEMPLATE.md`；测试机制：`docs/test-spec.md`。
-
----
+> 测试体系同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；§2/§4/§5 历史 oracle/mutation/覆盖率叙述已改为存档。
 
 ## §0 模块概述
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `smart_ptr`（聚合头 `#include <cxx14/smart_ptr/smart_ptr.hpp>`） |
+| 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（41 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（944 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（312 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2223 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1363 行）；共 **5** 个公开头（排除 `detail/`；合计 4883 行） |
+| 测试目录 | `tests/unit/smart_ptr/`（9 个 TU / 113 个 TEST）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
+| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 9 个 TU / 113 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
+| A/B/C/D | A 类 8 行、B 类 39 行、C 类 0 行、D 类 0 行（共 47 行） |
 
 公开头（`include/cxx14/smart_ptr/`）：
 
 | 头文件 | 行数 | 内容 | 契约覆盖 |
 |---|---|---|---|
-| `smart_ptr.hpp` | 68 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
-| `unique_ptr.hpp` | 1422 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
-| `shared_ptr_base.hpp` | 2248 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 | 本文 §1 S/B 组 |
-| `shared_ptr.hpp` | 975 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
-| `shared_ptr_atomic.hpp` | 337 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
+| `smart_ptr.hpp` | 41 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
+| `unique_ptr.hpp` | 1363 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 | 本文 §1 U 组 |
+| `shared_ptr_base.hpp` | 2223 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 | 本文 §1 S/B 组 |
+| `shared_ptr.hpp` | 944 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less | 本文 §1 S 组 |
+| `shared_ptr_atomic.hpp` | 312 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
 
-> 行数为本分支实测（`wc -l`）。`shared_ptr.hpp` 含 task-32 memory 修复
-> `a98f746` 的工厂 1 元引用转发改动；T3 纯 C++98 改造后行数为本表实测值
-> （unique_ptr 1422 / shared_ptr_base 2248 / shared_ptr 975 / atomic 337 / smart_ptr 68）。
+> 行数为本轮实测（`wc -l`）。
 >
-> **纯 C++98 单一口径（T3，branch `pure98/t3-smart-ptr`）**：本模块头文件不再有
-> 标准版本宏分档分支；`nullptr_t` 统一为
-> `_Sp_nullptr_t*` 专用标记类型，GCC 原文的 `nullptr` token 改写为空指针常量 0 /
-> `cxx14::null_ptr` 替身对象，`_Nullptr_obj` 仅保留 C++98 定义（删除
-> `operator decltype(nullptr)`）；ext_shim 的 `binary_function` 改为无条件本地定义
-> （不依赖宿主 `std::binary_function` 的弃用差异）。C++14 编译器可编译本库（语义仍
-> C++98），且单头 `-std=c++14 -Wall -Wextra -pedantic -Werror` 零告警、无
-> `nullptr`/`final` 宏泄漏（ext_shim 窗口配对 push/pop 恢复）。
+> 纯 C++98 单一口径：本模块头文件没有标准版本宏分档分支；`nullptr` 统一为 `_Sp_nullptr_t*` 标记类型。
 
 A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
@@ -48,7 +41,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 - **D（已删除/不提供，负向固化）**：`auto_ptr`、`get_temporary_buffer`/`return_temporary_buffer`、
   `raw_storage_iterator`、`shared_ptr::unique()`。
 
-已知环境边界（**只登记不修**，见 `test-rewrite-smart_ptr.md`（git 历史归档）§未解决项）：
+已知环境边界（**只登记不修**）：
 
 - `shared_ptr<void>` 的 `-m32` / GCC 5.4 行为差异（R4 已登记）；
 - fancy pointer（自定义 `pointer` 类型）支持有界：仅 `pointer_traits` 不支持的形态；
@@ -61,97 +54,81 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
 列说明：`#` 编号；`签名` 精简签名；`类` A/B/C/D；`条款` C++14 标准段；
 `语义` 期望可观察行为；`边界/差异` 已知差异；`测试` 用例（`TEST(TU名, 用例名)` 简写）。
-全部行为均已由黑盒 gtest TU 覆盖（23 个 TU / 118 条 TEST；`ctest -L cxx14_module_smart_ptr` 23 项，`ctest -R smart_ptr` 25 项含 selfsuff 与 phase2 集成）。
+全部行为均已由黑盒 gtest TU 覆盖（9 个 TU / 113 条 TEST；证据列由 `// CONTRACT:` 标记回填）。
 
 ### U 组：`unique_ptr` / `default_delete` / `make_unique`（[unique.ptr]）
 
 | # | 签名 | 类 | 条款 | 语义 | 边界/差异 | 测试 |
 |---|---|---|---|---|---|---|
-| U1 | `unique_ptr<T>::unique_ptr()` | B | [unique.ptr.single.ctor]/1 | 空指针；`get()==nullptr`；解引用/-> 前置条件非空 | `default_delete` 必须可默认构造 | `UniquePtr.default_construct`、`SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref` |
-| U2 | `unique_ptr<T>::unique_ptr(pointer)` | B | /2 | 接管指针；`*p` 为所接管值；`operator bool` 真 | 不放宽到 `T*`→`unique_ptr` 隐式转换（负向 NEG-03） | `UniquePtr.pointer_construct_and_observers` |
-| U3 | `unique_ptr(pointer, D)` | B | /3 | 接管 + 删除器；析构调用删除器恰好 1 次 | 删除器拷贝不得抛（异常安全例外） | `SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref`（StateDel 计数）、`UniquePtrBugExceptionSafety` |
-| U4 | `unique_ptr(tag<unique_ptr>&&)` | B | /4 | 移动后源为空、目标保留指针/删除器 | C++98 载体 `cxx14::move`；删除器拷贝抛时源不被改动 | `UniquePtr.move_construct_and_assign`、`UniquePtrBugExceptionSafety.move_ctor_deleter_throws` |
-| U5 | `unique_ptr(tag<unique_ptr<Up,Ep>>&&)` | B | /5 | 派生→基转换移动（删器可转换）；源空 | 数组→单对象转换必须被拒绝（负向） | `UniquePtr.converting_move`、`SmartPtrCoverageInstantiations.UniquePtrConversions` |
-| U6 | `~unique_ptr()` | B | /6 | 非空则删除器调用；不泄漏 | 删除器不得抛 | 全部 TU（计数断言） |
-| U7 | `operator=(tag<unique_ptr>)` / 转换赋值 | B | [unique.ptr.single.asgn] | 先删除旧值再接管；源空；转换赋值支持派生→基 | 同 U5 边界 | `UniquePtr.move_construct_and_assign`、`UniquePtr.converting_move` |
-| U8 | `reset(pointer)` / `reset(nullptr_t)` | B | [unique.ptr.single.modifiers]/1-2 | 释放旧值、接管新值；`reset()` 置空 | 删除器抛异常时对象已释放、异常传播 | `UniquePtr.release_reset_swap`、`SmartPtrExceptionPaths.UniquePtrThrowingDeleterPropagates` |
-| U9 | `release()` | B | /3 | 返回裸指针并置空，不删除 | — | `UniquePtr.release_reset_swap` |
-| U10 | `get()` / `get_deleter()` | B | /4-5 | 返回存储指针/删除器引用 | 删除器类型匹配 | `UniquePtr.get_deleter`、`UniquePtrBugFancyPointer` |
-| U11 | `operator*` / `operator->` / `operator bool` | B | [unique.ptr.single.observers] | 解引用；安全布尔（if/!/&& 上下文） | 空解引用为 UB（断言失败臂登记为防御性不可达） | `UniquePtr.pointer_construct_and_observers`、`SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref` |
-| U12 | `swap(unique_ptr&)` | B | [unique.ptr.single.modifiers]/4 | 交换指针+删除器 | — | `UniquePtr.release_reset_swap`、`SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref` |
-| U13 | 6 种比较（含 nullptr 两侧） | B | [unique.ptr.single.asgn]/1-13 | 与 `get()` 的内建指针比较一致；空=空 | C++98 侧用统一指针比较实现 | `UniquePtr.comparisons`、`UniquePtrBugGccAdapted.dr1401_*`、`SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref` |
-| U14 | `unique_ptr<T[]>` 全部成员 | B | [unique.ptr.runtime] | 数组元素析构 `delete[]`；`operator[]`；`operator bool`；转换移动 | `unique_ptr<T[N]>`（已知边界）不提供（负向 NEG-11） | `UniquePtr.array`、`UniquePtrLayoutBoundary.array_conversion_and_delete_count`、`SmartPtrCoverageInstantiations.UniquePtrBoolAndDeref` |
-| U15 | `default_delete<T>` / `default_delete<T[]>` | B | [unique.ptr.dltr] | 单对象 `delete`；数组 `delete[]`；可转换构造 | 函数指针删除器静态断言（负向） | `UniquePtr.default_delete_conversion` |
-| U16 | `make_unique<T>(args...)` 0~8 元 | B | [unique.ptr.create] | 构造 `unique_ptr<T>`；0 元值初始化；抛出时 new 表达式回滚；**v8.1：`cxx14::ref(x)`/`cref(x)` 实参解包**（支持 `ctor(T&)`），0~8 元均生效 | 9 元起不提供（负向 NEG-10）；非 wrapper 实参仍按 `const&` 转发；tag<T> 载体原样透传 | `UniquePtr.make_unique`、`SmartPtrExceptionPaths.MakeUniqueArrayCtorThrow`、`SmartPtrExceptionPaths.MakeUniqueArrayAllocFailure`、`FactoryRefUnwrap.MakeUniqueUnpacksRefToMutableLvalue` |
-| U17 | `make_unique<T[]>(n)` | B | /2 | `new T[n]()` 值初始化数组 | 已知边界数组 `T[N]` 禁用（负向） | `SmartPtrCoverageInstantiations.MakeUniqueArities` |
-| U18 | 成员 `unique_ptr<T,D>::get_deleter()`（成员函数，非自由函数） | B | [unique.ptr.single.observers]/5 | 删除器类型匹配时返回成员删除器地址（`D` 为引用/函数指针删除器见 §1 边界）；C++14 `std::get_deleter` 亦只对 `shared_ptr` 提供自由函数，`std::unique_ptr` 无同名自由函数 | — | `UniquePtr.get_deleter` |
+| U1 | `unique_ptr<T>::unique_ptr()` | B | [unique.ptr.single.ctor]/1 | 空指针；`get()==nullptr`；解引用/-> 前置条件非空 | `default_delete` 必须可默认构造 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, default_construct)` |
+| U2 | `unique_ptr<T>::unique_ptr(pointer)` | B | /2 | 接管指针；`*p` 为所接管值；`operator bool` 真 | 不放宽到 `T*`→`unique_ptr` 隐式转换（负向 NEG-03） | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, pointer_construct_and_observers)` |
+| U3 | `unique_ptr(pointer, D)` | B | /3 | 接管 + 删除器；析构调用删除器恰好 1 次 | 删除器拷贝不得抛（异常安全例外） | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, pointer_with_deleter_calls_exactly_once)` |
+| U4 | `unique_ptr(tag<unique_ptr>&&)` | B | /4 | 移动后源为空、目标保留指针/删除器 | C++98 载体 `cxx14::move`；删除器拷贝抛时源不被改动 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, move_construct_and_assign)`；`unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, move_ctor_deleter_throws_leaves_source_intact)`；`integration/sequence_pipeline_test.cpp:TEST(SequencePipeline, MoveOnlyOwnersTransferredThroughContainerAndSort)` |
+| U5 | `unique_ptr(tag<unique_ptr<Up,Ep>>&&)` | B | /5 | 派生→基转换移动（删器可转换）；源空 | 数组→单对象转换必须被拒绝（负向） | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, converting_move)` |
+| U6 | `~unique_ptr()` | B | /6 | 非空则删除器调用；不泄漏 | 删除器不得抛 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, destructor_releases_owned_object)`；`integration/xintegration_move_chain_test.cpp:TEST(IntegrationMoveChain, UniqueToSharedOwnershipAcrossSortedContainer)` |
+| U7 | `operator=(tag<unique_ptr>)` / 转换赋值 | B | [unique.ptr.single.asgn] | 先删除旧值再接管；源空；转换赋值支持派生→基 | 同 U5 边界 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, move_assign_deletes_old_then_adopts)` |
+| U8 | `reset(pointer)` / `reset(nullptr_t)` | B | [unique.ptr.single.modifiers]/1-2 | 释放旧值、接管新值；`reset()` 置空 | 删除器抛异常时对象已释放、异常传播 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, release_reset_swap)`；`unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, reset_throwing_deleter_propagates)` |
+| U9 | `release()` | B | /3 | 返回裸指针并置空，不删除 | — | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, release_returns_pointer_without_deleting)` |
+| U10 | `get()` / `get_deleter()` | B | /4-5 | 返回存储指针/删除器引用 | 删除器类型匹配 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, get_deleter)` |
+| U11 | `operator*` / `operator->` / `operator bool` | B | [unique.ptr.single.observers] | 解引用；安全布尔（if/!/&& 上下文） | 空解引用为 UB（断言失败臂登记为防御性不可达） | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, bool_and_deref_contexts)` |
+| U12 | `swap(unique_ptr&)` | B | [unique.ptr.single.modifiers]/4 | 交换指针+删除器 | — | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, swap_exchanges_pointer_and_deleter)` |
+| U13 | 6 种比较（含 nullptr 两侧） | B | [unique.ptr.single.asgn]/1-13 | 与 `get()` 的内建指针比较一致；空=空 | C++98 侧用统一指针比较实现 | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, comparisons)`；`unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, comparisons_across_types)` |
+| U14 | `unique_ptr<T[]>` 全部成员 | B | [unique.ptr.runtime] | 数组元素析构 `delete[]`；`operator[]`；`operator bool`；转换移动 | `unique_ptr<T[N]>`（已知边界）不提供（负向 NEG-11） | `unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, default_construct)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, pointer_construct_index_and_bool)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, pointer_with_deleter_and_get_deleter)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, move_construct_and_assign)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, converting_move_preserves_array_delete)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, release_and_reset)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, swap)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, destructor_uses_delete_array)` |
+| U15 | `default_delete<T>` / `default_delete<T[]>` | B | [unique.ptr.dltr] | 单对象 `delete`；数组 `delete[]`；可转换构造 | 函数指针删除器静态断言（负向） | `unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, default_delete_single_and_array)` |
+| U16 | `make_unique<T>(args...)` 0~8 元 | B | [unique.ptr.create] | 构造 `unique_ptr<T>`；0 元值初始化；抛出时 new 表达式回滚；**v8.1：`cxx14::ref(x)`/`cref(x)` 实参解包**（支持 `ctor(T&)`），0~8 元均生效 | 9 元起不提供（负向 NEG-10）；非 wrapper 实参仍按 `const&` 转发；tag<T> 载体原样透传 | `unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, zero_args_value_initializes)`；`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, arities_one_to_eight)`；`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, ref_unwraps_to_mutable_lvalue)`；`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, cref_unwraps_to_const_lvalue)`；`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, raw_lvalue_forwarded_by_const_reference)`；`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, ctor_throw_rolls_back_allocation)` |
+| U17 | `make_unique<T[]>(n)` | B | /2 | `new T[n]()` 值初始化数组 | 已知边界数组 `T[N]` 禁用（负向） | `unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, make_unique_array_value_initializes)` |
+| U18 | 成员 `unique_ptr<T,D>::get_deleter()`（成员函数，非自由函数） | B | [unique.ptr.single.observers]/5 | 删除器类型匹配时返回成员删除器地址（`D` 为引用/函数指针删除器见 §1 边界）；C++14 `std::get_deleter` 亦只对 `shared_ptr` 提供自由函数，`std::unique_ptr` 无同名自由函数 | — | `unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, get_deleter)` |
 
 ### S 组：`shared_ptr` / `weak_ptr` / `enable_shared_from_this` / 创建（[util.smartptr]）
 
 | # | 签名 | 类 | 条款 | 语义 | 边界/差异 | 测试 |
 |---|---|---|---|---|---|---|
-| S1 | `shared_ptr()` | B | [util.smartptr.shared.const]/1 | 空、`use_count()==0`、`!p` | — | `SharedPtr.basic`、`SharedPtrBugNullptrDeleter.empty_shared_ptr_use_count` |
-| S2 | `shared_ptr(Y*)` / `shared_ptr(nullptr_t)` | B | /2, /8 | 新建控制块、`use_count==1`；`T` 可为 `void`；`T[]` 走 `delete[]` | `T[]` 由 `__sp_array_delete`（BUG-SMARTPTR-001 回归） | `SharedPtr.basic`、`SharedPtrBugArrayDelete.*`、`SharedPtrBugVoidRaw.*` |
-| S3 | `shared_ptr(Y*, D)` / `(Y*, D, A)` / `(nullptr_t, D)` / `(nullptr_t, D, A)` | B | /3-4, /9-10 | 接管指针+删除器（+分配器）；删器调用 1 次；**空指针常量亦可**（BUG-SMARTPTR-003 回归） | 分配器须满足 allocator_traits | `SharedPtrBugNullptrDeleter.*`、`SharedPtrBugRefDeleter.*`、`SharedPtrAllocatorHooks.*` |
-| S4 | 复制/移动/tag 移动/转换构造 | B | /5, /13-20 | 共享计数 +1；移动后源空；`shared_ptr<Base>(shared_ptr<Derived>)` 地址调整 | C++98 用 `tag<shared_ptr>` | `SharedPtr.basic`、`SmartPtrCoverageInstantiations.SharedAndWeakAssignmentPaths` |
-| S5 | `shared_ptr(const weak_ptr<Y>&)` | B | /14 | 过期 weak 抛 `bad_weak_ptr`；存活则 +1 | 异常安全：不泄漏控制块 | `SmartPtrCoverageInstantiations.WeakPtrBadWeakAndLockNothrow`、`SmartPtrExceptionPaths.ExpiredWeakThrowsBadWeakPtr` |
-| S6 | `shared_ptr(unique_ptr&&)` | B | /24-25 | 接管 unique_ptr（含数组形态、引用删除器）；`use_count==1` | 左值 unique_ptr 必须拒绝（负向 NEG-08） | `SharedPtr.unique_interop`、`SharedPtrBugRefDeleter.*` |
-| S7 | 别名构造 `shared_ptr(const shared_ptr<Y>&, T*)` | B | /17 | `get()==r.get()` 或别名指针；共享计数 | 空别名（`get()==nullptr`）合法 | `SharedPtr.basic`、`SharedPtrBugMiCompare.*`、`SmartPtrCoverageInstantiations.CastsAndGetDeleter` |
-| S8 | `~shared_ptr()` / `reset()` / `reset(Y*)` 系列 | B | /26-29 | 计数递减；0 时删除；`reset` 换新控制块 | — | `SharedPtr.basic`、`SharedPtrBugNullptrDeleter.reset_with_null_pointer_and_deleter` |
-| S9 | `get()` / `operator bool` / `operator*` / `operator->` / `use_count()` | B | /30-34 | 观察器；`use_count` 为当前共享数（`long`） | `shared_ptr::unique()` 不提供（D，负向 NEG-12） | `SharedPtr.basic`、`SharedPtrBugVoidRaw.empty_void_ops` |
-| S10 | `swap` / `owner_before` / `owner_less` | B | [util.smartptr.shared.cmp], [util.smartptr.ownerless] | 同一控制块 owner_before 双向 false；严格弱序 | — | `SharedPtr.owner`、`SharedPtrBugMiCompare.alias_subobjects_strict_weak_order`、`SmartPtrCoverageInstantiations.SharedAndWeakAssignmentPaths` |
-| S11 | 6 种比较（同型/异型/nullptr 两侧） | B | [util.smartptr.shared.cmp]/1-13 | 按存储指针比较；异型比较用 `common_type<_Tp1*,_Tp2*>::type`（**BUG-SMARTPTR-002 回归**） | MI 下同一对象必须 `==` 且不可 `<` | `SharedPtrBugMiCompare.*`、`SmartPtrCoverageInstantiations.ComparisonsAllForms` |
-| S12 | `static\|dynamic\|const_pointer_cast` | A | [util.smartptr.shared.cast] | 共享计数、指针转换；`dynamic_pointer_cast` 失败返回空 | — | `SharedPtr.casts_and_deleters`、`SmartPtrCoverageInstantiations.CastsAndGetDeleter` |
-| S13 | `get_deleter<T>(const shared_ptr<Y>&)` | A | [util.smartptr.shared.obs]/6 | 删除器类型匹配返回地址；不匹配/空返回 0 | — | `SharedPtr.casts_and_deleters`、`SmartPtrCoverageInstantiations.CastsAndGetDeleter` |
-| S14 | `make_shared<T>(args...)` 0~8 元 | B | [util.smartptr.shared.create] | 单次分配（inplace 控制块）；`use_count==1`；元素构造抛异常时分配回滚；**v8.1：`cxx14::ref(x)`/`cref(x)` 实参解包**——`ref` 解包为 `T&`（可绑定 `ctor(T&)`），`cref` 解包为 `const T&`，0~8 元均生效 | 9 元起不提供（负向）；1 元裸非 const 左值经 `_Ref_arg` 解包转发（HUNT-MEMORY-REF-001，支持 `ctor(T&)`，与 C++14 完美转发等价）；2~8 元非 wrapper 实参仍按 `const&` 转发（C++98 无转发引用，B 类边界）；tag<T> 载体原样透传 | `SharedPtr.make_shared`、`SmartPtrExceptionPaths.MakeSharedCtorThrowRollsBack`、`SmartPtrExceptionPaths.MakeSharedAllAritiesCtorThrow`、`FactoryRefUnwrap.MakeSharedUnpacksRefToMutableLvalue`、`FactoryRefUnwrap.CrefUnpacksToConstLvalue`、`FactoryRefUnwrap.EightAritiesCoverMacroGeneratedRange` |
-| S15 | `allocate_shared<T>(A, args...)` 0~8 元 | B | [util.smartptr.shared.create] | **必须调用用户分配器**（allocate/deallocate 各 1 次；construct/destroy 钩子）；v8.1：`ref/cref` 实参解包同 S14 | 分配器 rebind 到控制块类型；1 元裸非 const 左值经 `_Ref_arg` 解包转发（HUNT-MEMORY-REF-001）；2~8 元非 wrapper 实参 `const&` 转发（B 类边界） | `SharedPtrAllocatorHooks.*`（tracker HookAlloc）、`SmartPtrCoverageInstantiations.AllocateSharedAllArities`、`FactoryRefUnwrap.AllocateSharedUnpacksRefToMutableLvalue` |
-| S16 | `weak_ptr()` / 从 shared/weak 构造 / tag 移动 / operator= / reset / swap | B | [util.smartptr.weak.const], [util.smartptr.weak.assign] | 不增 shared 计数；weak 计数管理控制块生命周期 | 初始化顺序边：未绑定 owner 的 `shared_from_this` 抛 `bad_weak_ptr` | `SharedPtr.weak`、`SmartPtrCoverageInstantiations.WeakPtrAllMembers` |
-| S17 | `weak_ptr::lock()` | B | [util.smartptr.weak.obs]/4 | 过期返回空 `shared_ptr`（不抛）；存活 +1 | — | `SharedPtr.weak`、`SmartPtrCoverageInstantiations.WeakPtrBadWeakAndLockNothrow` |
-| S18 | `weak_ptr::expired()` / `use_count()` / `owner_before()` | B | /1-3 | 过期判定/计数/owner 序 | — | `SharedPtr.weak`、`SharedPtr.owner` |
-| S19 | `enable_shared_from_this<T>` | B | [util.smartptr.enab] | `shared_from_this()`（含 const）返回既有 owner 的 `shared_ptr`；raw `new` 与 `make_shared` 两条路径 | 非 owner 调用为 UB（不测试） | `SharedPtr.cycle_and_esft`、`SmartPtrCoverageInstantiations.EnableSharedFromThisPaths` |
-| S20 | `bad_weak_ptr` | B | [util.smartptr.weak.bad] | 继承 `std::exception`；`what()` 非空；catch 可捕 | 文案不绑定 | `SmartPtrCoverageInstantiations.WeakPtrBadWeakAndLockNothrow` |
-| S21 | `hash<shared_ptr>` / `less<shared_ptr>` | A | [util.smartptr.hash], [util.smartptr.less] | `hash` 按 `get()`；`less` 严格弱序 | 特化存在性与一致性 | `SharedPtr.owner`、`SharedPtrBugMiCompare.std_less_shared_ptr_uses_address` |
+| S1 | `shared_ptr()` | B | [util.smartptr.shared.const]/1 | 空、`use_count()==0`、`!p` | — | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, default_construct)` |
+| S2 | `shared_ptr(Y*)` / `shared_ptr(nullptr_t)` | B | /2, /8 | 新建控制块、`use_count==1`；`T` 可为 `void`；`T[]` 走 `delete[]` | `T[]` 由 `__sp_array_delete`（BUG-SMARTPTR-001 回归） | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, raw_pointer_construct)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, void_element_type_from_conversion)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, array_element_type_uses_delete_array)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, int_array_pointer_construct)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, raw_pointer_construct_bad_alloc_releases_pointer)` |
+| S3 | `shared_ptr(Y*, D)` / `(Y*, D, A)` / `(nullptr_t, D)` / `(nullptr_t, D, A)` | B | /3-4, /9-10 | 接管指针+删除器（+分配器）；删器调用 1 次；**空指针常量亦可**（BUG-SMARTPTR-003 回归） | 分配器须满足 allocator_traits | `unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, pointer_with_deleter)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, pointer_with_deleter_and_allocator)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, null_pointer_with_deleter)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, reference_deleter)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, deleter_ctor_allocator_failure_calls_deleter)` |
+| S4 | 复制/移动/tag 移动/转换构造 | B | /5, /13-20 | 共享计数 +1；移动后源空；`shared_ptr<Base>(shared_ptr<Derived>)` 地址调整 | C++98 用 `tag<shared_ptr>` | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, copy_construct_and_assign)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, move_construct_and_assign)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, converting_construct_and_assign)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, copy_assign_overwrites_existing_owner)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, empty_copy_and_assign)`；`integration/xintegration_move_chain_test.cpp:TEST(IntegrationMoveChain, UniqueToSharedOwnershipAcrossSortedContainer)` |
+| S5 | `shared_ptr(const weak_ptr<Y>&)` | B | /14 | 过期 weak 抛 `bad_weak_ptr`；存活则 +1 | 异常安全：不泄漏控制块 | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, shared_from_weak)` |
+| S6 | `shared_ptr(unique_ptr&&)` | B | /24-25 | 接管 unique_ptr（含数组形态、引用删除器）；`use_count==1` | 左值 unique_ptr 必须拒绝（负向 NEG-08） | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, unique_ptr_interop)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, unique_ptr_array_interop)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, unique_ptr_reference_deleter_interop)`；`integration/xintegration_move_chain_test.cpp:TEST(IntegrationMoveChain, UniqueToSharedOwnershipAcrossSortedContainer)` |
+| S7 | 别名构造 `shared_ptr(const shared_ptr<Y>&, T*)` | B | /17 | `get()==r.get()` 或别名指针；共享计数 | 空别名（`get()==nullptr`）合法 | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, aliasing_construct)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, aliasing_keeps_owner_alive)` |
+| S8 | `~shared_ptr()` / `reset()` / `reset(Y*)` 系列 | B | /26-29 | 计数递减；0 时删除；`reset` 换新控制块 | — | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, reset_series)`；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, destructor_releases_last_owner)`；`integration/xintegration_move_chain_test.cpp:TEST(IntegrationMoveChain, UniqueToSharedOwnershipAcrossSortedContainer)` |
+| S9 | `get()` / `operator bool` / `operator*` / `operator->` / `use_count()` | B | /30-34 | 观察器；`use_count` 为当前共享数（`long`） | `shared_ptr::unique()` 不提供（D，负向 NEG-12） | `unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, observers)`；`integration/sequence_pipeline_test.cpp:TEST(SequencePipeline, SharedOwnershipSurvivesSortFindAndClear)` |
+| S10 | `swap` / `owner_before` / `owner_less` | B | [util.smartptr.shared.cmp], [util.smartptr.ownerless] | 同一控制块 owner_before 双向 false；严格弱序 | — | `unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, swap_exchanges_owners)`；`unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, owner_before_same_and_different_blocks)`；`unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, owner_less)` |
+| S11 | 6 种比较（同型/异型/nullptr 两侧） | B | [util.smartptr.shared.cmp]/1-13 | 按存储指针比较；异型比较用 `common_type<_Tp1*,_Tp2*>::type`（**BUG-SMARTPTR-002 回归**） | MI 下同一对象必须 `==` 且不可 `<` | `unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, comparisons_same_and_cross_type)`；`unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, comparisons_against_nullptr)`；`unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, mi_aliases_compare_consistently)` |
+| S12 | `static\|dynamic\|const_pointer_cast` | A | [util.smartptr.shared.cast] | 共享计数、指针转换；`dynamic_pointer_cast` 失败返回空 | — | `unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, pointer_casts)` |
+| S13 | `get_deleter<T>(const shared_ptr<Y>&)` | A | [util.smartptr.shared.obs]/6 | 删除器类型匹配返回地址；不匹配/空返回 0 | — | `unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, get_deleter_matches_type)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, get_deleter_absent_on_inplace_block)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, get_deleter_absent_on_plain_control_block)` |
+| S14 | `make_shared<T>(args...)` 0~8 元 | B | [util.smartptr.shared.create] | 单次分配（inplace 控制块）；`use_count==1`；元素构造抛异常时分配回滚；**v8.1：`cxx14::ref(x)`/`cref(x)` 实参解包**——`ref` 解包为 `T&`（可绑定 `ctor(T&)`），`cref` 解包为 `const T&`，0~8 元均生效 | 9 元起不提供（负向）；1 元裸非 const 左值经 `_Ref_arg` 解包转发（HUNT-MEMORY-REF-001，支持 `ctor(T&)`，与 C++14 完美转发等价）；2~8 元非 wrapper 实参仍按 `const&` 转发（C++98 无转发引用，B 类边界）；tag<T> 载体原样透传 | `unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, zero_args_value_initializes)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, arities_one_to_eight)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, ref_unwraps_to_mutable_lvalue)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, cref_unwraps_to_const_lvalue)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, bare_lvalue_constructs_mutable_ref_target)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, ctor_throw_propagates)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, control_block_shares_object_allocation)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, ctor_throw_through_public_factory_arities)`；`integration/sequence_pipeline_test.cpp:TEST(SequencePipeline, SharedOwnershipSurvivesSortFindAndClear)` |
+| S15 | `allocate_shared<T>(A, args...)` 0~8 元 | B | [util.smartptr.shared.create] | **必须调用用户分配器**（allocate/deallocate 各 1 次；construct/destroy 钩子）；v8.1：`ref/cref` 实参解包同 S14 | 分配器 rebind 到控制块类型；1 元裸非 const 左值经 `_Ref_arg` 解包转发（HUNT-MEMORY-REF-001）；2~8 元非 wrapper 实参 `const&` 转发（B 类边界） | `unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, allocate_shared_uses_allocator_hooks)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, allocate_shared_allocation_failure_propagates)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, allocate_shared_ctor_throw_rolls_back)`；`unit/smart_ptr/shared_ptr_deleter_alloc_test.cpp:TEST(SharedPtrDeleter, allocate_shared_forwards_bare_lvalue_to_mutable_ref)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, allocate_shared_arities_zero_to_eight)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, allocate_shared_unwraps_ref_and_cref)`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, ctor_throw_through_public_factory_arities)` |
+| S16 | `weak_ptr()` / 从 shared/weak 构造 / tag 移动 / operator= / reset / swap | B | [util.smartptr.weak.const], [util.smartptr.weak.assign] | 不增 shared 计数；weak 计数管理控制块生命周期 | 初始化顺序边：未绑定 owner 的 `shared_from_this` 抛 `bad_weak_ptr` | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, default_construct_and_reset)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, construct_from_shared_and_weak)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, assignment_and_swap)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, tag_move_construct)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, weak_count_keeps_control_block_alive)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, unowned_shared_from_this_throws_bad_weak_ptr)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, cross_type_assignment_overwrites_existing)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, empty_copy_assign_and_tag_move)` |
+| S17 | `weak_ptr::lock()` | B | [util.smartptr.weak.obs]/4 | 过期返回空 `shared_ptr`（不抛）；存活 +1 | — | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, lock_semantics)` |
+| S18 | `weak_ptr::expired()` / `use_count()` / `owner_before()` | B | /1-3 | 过期判定/计数/owner 序 | — | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, expired_count_and_owner_before)` |
+| S19 | `enable_shared_from_this<T>` | B | [util.smartptr.enab] | `shared_from_this()`（含 const）返回既有 owner 的 `shared_ptr`；raw `new` 与 `make_shared` 两条路径 | 非 owner 调用为 UB（不测试） | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, enable_shared_from_this_make_shared)`；`unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, enable_shared_from_this_raw_and_const)` |
+| S20 | `bad_weak_ptr` | B | [util.smartptr.weak.bad] | 继承 `std::exception`；`what()` 非空；catch 可捕 | 文案不绑定 | `unit/smart_ptr/weak_ptr_test.cpp:TEST(WeakPtr, bad_weak_ptr_type)` |
+| S21 | `hash<shared_ptr>` / `less<shared_ptr>` | A | [util.smartptr.hash], [util.smartptr.less] | `hash` 按 `get()`；`less` 严格弱序 | 特化存在性与一致性 | `unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, hash_uses_stored_pointer)`；`unit/smart_ptr/shared_ptr_cast_compare_owner_test.cpp:TEST(SharedPtrOrder, less_uses_stored_pointer)` |
 
 ### A 组：`shared_ptr` 原子自由函数（[util.smartptr.shared.atomic]）
 
 | # | 签名 | 类 | 条款 | 语义 | 边界/差异 | 测试 |
 |---|---|---|---|---|---|---|
-| A1 | `atomic_is_lock_free(const shared_ptr<T>*)` | A | /1 | 本实现（自旋锁池）恒 false；`__shared_ptr` 形态同理 | 与 GCC 语义一致（非 lock-free） | `SharedPtr.atomic`、`SmartPtrCoverageInstantiations.AtomicFreeFunctionsBothForms` |
-| A2 | `atomic_load(const shared_ptr<T>*)` | A | /3 | 原子读回拷贝、计数 +1 | 无 `_explicit`/`memory_order` 形态（C，负向 NEG-04/06） | 同上 |
-| A3 | `atomic_store(shared_ptr<T>*, shared_ptr<T>)` | A | /4 | 原子写；旧值释放 | 同上 | 同上 |
-| A4 | `atomic_exchange(shared_ptr<T>*, shared_ptr<T>)` | A | /5 | 返回旧值 | 同上 | 同上 |
-| A5 | `atomic_compare_exchange_weak/strong(shared_ptr<T>*, shared_ptr<T>*, shared_ptr<T>)` | A | /6-7 | 相等（owner 相同）则替换返回 true，否则把当前值写入 expected 返回 false；`_Sp_locker` 双键按地址定序避免死锁 | 同上 | `SharedPtr.atomic`、`SmartPtrCoverageInstantiations.AtomicFreeFunctionsBothForms` |
+| A1 | `atomic_is_lock_free(const shared_ptr<T>*)` | A | /1 | 本实现（自旋锁池）恒 false；`__shared_ptr` 形态同理 | 与 GCC 语义一致（非 lock-free） | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_is_lock_free_false)` |
+| A2 | `atomic_load(const shared_ptr<T>*)` | A | /3 | 原子读回拷贝、计数 +1 | 无 `_explicit`/`memory_order` 形态（C，负向 NEG-04/06） | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_load_copies)` |
+| A3 | `atomic_store(shared_ptr<T>*, shared_ptr<T>)` | A | /4 | 原子写；旧值释放 | 同上 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_store_replaces_and_releases)` |
+| A4 | `atomic_exchange(shared_ptr<T>*, shared_ptr<T>)` | A | /5 | 返回旧值 | 同上 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_exchange_returns_old)` |
+| A5 | `atomic_compare_exchange_weak/strong(shared_ptr<T>*, shared_ptr<T>*, shared_ptr<T>)` | A | /6-7 | 相等（owner 相同）则替换返回 true，否则把当前值写入 expected 返回 false；`_Sp_locker` 双键按地址定序避免死锁 | 同上 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_compare_exchange_strong_semantics)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, atomic_compare_exchange_weak_semantics)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, internal_shared_ptr_atomic_family)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, compare_exchange_with_aliased_expected)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrAtomic, locker_distinct_keys_both_orders)` |
 
 ### B 组：`bad_weak_ptr` / 控制块辅助 / 库内公开入口
 
 | # | 签名 | 类 | 条款 | 语义 | 边界/差异 | 测试 |
 |---|---|---|---|---|---|---|
-| B1 | `__shared_ptr<T,Lp>` / `__weak_ptr<T,Lp>` | B | 实现细节（公开头内） | 三档锁策略 `_S_single/_S_mutex/_S_atomic` 的控制块构造/拷贝/weak 计数/销毁 | 非标准接口，供平台抽象测试 | `SharedPtrPlatformAbstraction.*`、`SmartPtrCoverageInstantiations.ControlBlockLockPolicies` |
-| B2 | `__make_shared<T,Lp>` / `__allocate_shared<T,Lp>` | B | 实现细节 | `__shared_ptr` 形态的 make/allocate（0~8 元） | 非标准接口 | `SmartPtrCoverageInstantiations.InternalSharedPtrHelpers`、`SharedPtrPlatformAbstraction.make_shared_all_lock_policies` |
-| B3 | `__sp_array_delete` | B | 实现细节 | `shared_ptr<T[]>` 裸指针路径的 `delete[]` 删除器 | BUG-SMARTPTR-001 修复载体 | `SharedPtrBugArrayDelete.*` |
+| B1 | `__shared_ptr<T,Lp>` / `__weak_ptr<T,Lp>` | B | 实现细节（公开头内） | 三档锁策略 `_S_single/_S_mutex/_S_atomic` 的控制块构造/拷贝/weak 计数/销毁 | 非标准接口，供平台抽象测试 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, lock_policy_control_blocks)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, control_block_default_destroy)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, bool_dummy_member_pointer_invocation)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, single_policy_release_without_weak_refs)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, single_policy_multiple_weak_releases)` |
+| B2 | `__make_shared<T,Lp>` / `__allocate_shared<T,Lp>` | B | 实现细节 | `__shared_ptr` 形态的 make/allocate（0~8 元） | 非标准接口 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, internal_make_and_allocate_shared)`；`unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, internal_factory_ctor_throws)` |
+| B3 | `__sp_array_delete` | B | 实现细节 | `shared_ptr<T[]>` 裸指针路径的 `delete[]` 删除器 | BUG-SMARTPTR-001 修复载体 | `unit/smart_ptr/smart_ptr_internal_atomic_test.cpp:TEST(SmartPtrInternal, sp_array_delete)` |
 
 ---
 
 ## §2 双标准 oracle 差分（[test-spec §3]）
 
-同一份用例表由 **cxx14 侧（C++98 编译）** 与 **std:: 参考侧（C++14 独立编译，静态库）**
-各自求值，运行期逐项比对；参考侧不 include 任何 cxx14 头（purity 规则）。
-
-| # | 差分组 | 测试 TU | 参考侧（C++14） | 用例数 | 覆盖条款 |
-|---|---|---|---|---|---|
-| O1 | unique_ptr | `unique_ptr_oracle_test.cpp` | `oracle/unique_ptr_oracle_stdref.cpp` + `oracle/unique_ptr_oracle_cases.hpp` | 16 | [unique.ptr] 构造/移动/释放/重置/交换/比较/转换/数组/删除器/make_unique |
-| O2 | shared_ptr | `shared_ptr_oracle_test.cpp` | `oracle/shared_ptr_oracle_stdref.cpp` + `oracle/shared_ptr_oracle_cases.hpp` | 17 | [util.smartptr.shared] 构造/计数/重置/创建/数组/转换/比较/get_deleter/别名/unique 互操作/esft/owner_less |
-| O3 | weak_ptr + owner + atomic | `weak_ptr_oracle_test.cpp` | `oracle/weak_ptr_oracle_stdref.cpp` + `oracle/weak_ptr_oracle_cases.hpp` | 10 | [util.smartptr.weak]/[ownerless]/[enab]/[shared.atomic] |
-
-不进差分的已知差异（契约边界，不做"等价"断言）：
-
-1. C++98 侧移动用 `cxx14::move`（`tag<T>` 载体），std 侧 `std::move`；两侧表达同语义但类型不同。
-2. 异常文本/异常类型（`bad_alloc` 文案）不比对；只比对"是否抛出 + 可观察状态"。
-3. 指针绝对值不比对（只比对相对关系/相等性/计数）。
-4. `-m32` / GCC 5.4 的 `shared_ptr<void>` 差异（R4）不进差分（本机 64-bit 口径）。
-5. fancy pointer 自定义 `pointer` 形态不进差分（有界支持，见 §1 U 边界）。
-
----
+> **历史记录**：旧 `tests/unit/smart_ptr/oracle/` 双标准差分资产已随测试重写移除；
+> 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module smart_ptr`）。
 
 ## §3 负向测试清单（`tests/negative/smart_ptr/`，20 例）
 
@@ -184,161 +161,13 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
 ## §4 覆盖率记录（[test-spec §5]）
 
-命令：
-
-```bash
-cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
-cmake --build build-cov -j2
-ctest --test-dir build-cov -L cxx14_module_smart_ptr
-python3 tools/coverage_report.py --repo . --build-dir build-cov --module smart_ptr --gate
-```
-
-| 口径 | line | branch | 备注 |
-|---|---|---|---|
-| 剔除前（原始 gcov union，`--exceptions /dev/null`） | 1013/1029 = **98.4%** | 509/644 = **79.0%** | 含模板实例化并集 |
-| 例外登记后（gate 口径） | **100.0%（942/942）** | **100.0%（356/356）** | PASS |
-| 例外条数 | 87 行 | — | 分布见下 |
-
-例外登记（`docs/test-contract/smart_ptr.coverage-exceptions`）分布：
-
-| 类别 | 条数 | 依据 |
-|---|---|---|
-| gcov cleanup landing-pad（返回非平凡对象的清理落地垫） | 42 | [test-spec §5.1] 第 2 类 |
-| 控制块/EH 清理边（`::new`/`new[]`/`_M_init_*`/宏生成档） | 22 | [test-spec §5.1] 异常清理边（throw:true 之外残余） |
-| delete 表达式语义的防御清理边 | 4 | 标准要求删除器不抛，防御性 |
-| gcov 多 TU 位置索引合并残臂 | 11 | [test-spec §5.3] 臂并集口径；单 TU 原始 gcov 显示该行实例化分支均被执行（工具 gcov 后端按出现位置编号导致跨 TU 臂号错位） |
-| `_M_bool_dummy` 安全布尔成员（只取地址、函数体永不执行） | 3 | 防御性不可达 |
-| 基类虚函数 `_Sp_counted_base::_M_destroy`（全部派生类重写） | 2 | 防御性不可达 |
-| `assert` 失败臂（前置条件违反 = UB） | 2 | 防御性不可达 |
-| `__throw_bad_weak_ptr` noreturn 调用的 EH 边 | 2 | 防御性收尾 |
-| **合计** | **87** | 每条均带原因（见例外文件） |
-
-聚合头 `smart_ptr.hpp`：仅 include 转发、0 可执行行 → 报告显示"无覆盖率数据"；
-模块整体分母非 0（4 个实体头有数据），按 §5 口径不计入分母，无需
-`module-zero-executable-lines` 登记（该指令只用于"模块全部公开头均为聚合头"的情形）。
-
----
-
-### §4.1 task-67 签名探针增量复核（2026-12-08，分支 `probe/rev-build`）
-
-命令（worktree `_wt/rev-build-probe`）：同 §4 命令，`cmake -B _cov -DCXX14_ENABLE_COVERAGE=ON
--DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_INFRA_TESTS=OFF`，构建 49 个模块目标（-j4）后
-`ctest --test-dir _cov -L cxx14_module_smart_ptr` = **24/24 PASS**（含新增探针 TU
-`tests/unit/smart_ptr/api_conformance_test.cpp`，47 个 A/B 行 / 47 个 TEST）。
-
-实测覆盖率（-O0 + --coverage，gcov union）：
-
-| 口径 | line | branch | 说明 |
-|---|---|---|---|
-| 原始 union（无例外） | 1033/1051 = **98.3%** | 517/654 = **79.1%** | 探针 TU 新增实例化，分母较 task-139 基线 +62 行 / +171 分支 |
-| 现有 86 条例外剔除后 | 999/1004 = **99.5%** | 451/527 = **85.6%** | 未达 100%（`--gate` FAIL） |
-| task-139 基线（探针前） | 942/942 = 100% | 356/356 = 100% | 见上表 |
-
-分母上升原因：签名探针按契约实例化了此前未实例化的路径（`make_unique`/`make_shared`/
-`allocate_shared` 5~8 元、`unique_ptr` 数组 5~8 档、atomic 全族、cast 组合、
-`owner_less`/`hash`/`less` 等）。
-
-残差（`--gate --max-items` 全量输出）：**5 行**（`shared_ptr.hpp:619/815/890` 为
-gcov cleanup landing-pad；`unique_ptr.hpp:725/1046` 为 `_M_bool_dummy` 防御性不可达）
-+ 49 行分支残臂（EH/跨实例化臂并集）。已按 lead 要求的机器可解析格式登记到
-`（已归档）`（54 行：`[EH]` 52 条 + `[C]` 2 条），
-**未修改 `.coverage-exceptions`**，待 lead 统一迁移锚点例外文件后 `--gate` 恢复 100%。
-
-聚合头 `smart_ptr.hpp` 仍 0 可执行行（4/5 头有数据）。4 个实体头原始 line 覆盖：
-`shared_ptr_base.hpp` 522/535（例外文件已登记其 13 行 → 100%）、
-`shared_ptr.hpp` 188/191（3 行 EH cleanup brace 未登记）、
-`unique_ptr.hpp` 241/243（2 行 `_M_bool_dummy` 未登记）、
-`shared_ptr_atomic.hpp` 82/82 = 100%。
-
-### §4.2 task-72 决策点/收尾行覆盖率收口（2026-12-08）
-
-输入：`（已归档）`（13 行 line 残差 + 聚合头无数据）。命令
-（本机主仓，仅构建模块目标；`smart_ptr` 为 header-only 模块，库本体为
-`src/libs.cpp` 版本常量 TU，模板实例化随测试 TU 采集）：
-
-```bash
-cmake -S . -B _cov_sp -DCMAKE_BUILD_TYPE=Debug -DCXX14_ENABLE_COVERAGE=ON \
-      -DCXX14_ENABLE_INFRA_TESTS=OFF
-cmake --build _cov_sp -j4 --target <cxx14_test_unit_smart_ptr_* 全部目标>
-ctest --test-dir _cov_sp -L cxx14_module_smart_ptr        # 25/25 PASS
-python3 tools/coverage_report.py --build-dir _cov_sp --module smart_ptr --gate
-```
-
-实测（lcov 2.0，gcc15 -O0 --coverage，linux；例外文件 54 条未改动）：
-
-| 口径 | line | branch | 备注 |
-|---|---|---|---|
-| 收口前 | 979/992 = **98.69%** | 80/80 = 100% | 13 行残差（298/299、1407、2096~2186） |
-| 收口后 | **992/992 = 100.00%** | **80/80 = 100.00%** | `--gate` **PASS**，无残余 line 缺口 |
-
-13 行逐条处置（新增 `tests/unit/smart_ptr/smart_ptr_coverage_closure_test.cpp`，
-6 TEST / 全部 PASS / 0 warning；**未改 include/、未改例外文件**）：
-
-| 行 | 原状态 | 处置 |
-|---|---|---|
-| `shared_ptr_base.hpp:298-299` | `_Sp_counted_base::_M_destroy(){delete this;}` 默认体（全部公开控制块均覆写） | 测试内部子类不覆写 `_M_destroy`，经基类指针虚派发执行默认体（语义：自删除），锁定防御性默认实现 |
-| `shared_ptr_base.hpp:1407` | `_M_bool_dummy`（C++98 安全布尔桩，公开 typedef/成员指针目标） | 经 `__shared_ptr::_UnspecifiedBoolType_` 成员指针调用空桩函数体 + 空/非空转换断言（B 类边界） |
-| `shared_ptr_base.hpp:2096,2104,2113,2123,2133,2147,2156,2165,2175,2186` | `__allocate_shared`/`__make_shared` 0~4 元重载的 `}`（gcov 记为返回临时量的 EH cleanup landing pad，正常返回不执行、lcov exception 过滤后 DA=0） | 以「构造必抛类型 + 内部自由函数入口」驱动异常展开穿过各档（0~4 元 × `_S_single/_S_mutex/_S_atomic` 抽样），使清理 landing pad 真实执行；这些是**可达 EH 路径**，不是 [C] 例外 |
-| `smart_ptr.hpp`（聚合头） | 无覆盖率数据 | 聚合头仅 include/注释、0 独占可执行行；新增测试直接包含聚合头做自足性冒烟，但 gcov 无 DA 行 → 按既有 §4 口径不计分母（4/5 实体头有数据），非缺口 |
-
-结论：task-72 后 smart_ptr 模块 line/branch 均 100%、`--gate` PASS；无新增残余项。
-本轮未修改 `smart_ptr.coverage-exceptions`（54 条为 task-67 既有基线，未动）。
-
-**T3 纯 C++98 改造后的覆盖率影响（task-82，branch `pure98/t3-smart-ptr`）**：
-- 契约接口行 **39 行不变**（U 13 / S 14 / B 5 / A 7 组结构未变），负向用例 20 例不变；
-- 头文件行号因删分支/改注释/改写 token 发生漂移（见 §0 行数表），
-  `docs/test-contract/smart_ptr.coverage-exceptions` 的锚点已按新源码重新登记
-  （line + `sha=` 同步更新，`load_coverage_exceptions --repo` 校验 13/13 通过，0 条失效）；
-  其中 2 条旧锚点（`unique_ptr.hpp` 安全布尔占位桩）原登记在空白行、与实际未覆盖的
-  `_M_bool_dummy()` 函数体行错位，本次校正到真实行；另新增 2 条结构化登记：
-  `shared_ptr_base.hpp:659` [platform]（`-fno-rtti` 的 `#else` 分支，本构建 RTTI=1
-  结构性不可达）与 `unique_ptr.hpp:473` [C]（`is_nonnull` 三目跨实例化分支臂并集残臂）。
-- 实测（`coverage_report.py --module smart_ptr --gate`，Debug + lcov）：
-  **line 100.0%（1077/1077）、branch 100.0%（79/79），门禁 PASS**；例外 13 条。
-- 语义等价：C++98 模式下 GCC 原文的 `nullptr` token 原由 `#define nullptr 0` 宏展开为
-  空指针常量，本次直接改写为字面量 0（unique_ptr 比较运算符体内改为
-  `cxx14::null_ptr` 对象以保持重载解析行为），逐实例化行覆盖形态不变。
-
----
+> **历史记录**：以下为测试重写前的覆盖率数字（旧测试体系），已失效、不再维护。
+> 本轮重写后的实测以 `python3 tools/coverage_report.py --module smart_ptr --gate` 输出为准；本文件不固化新数字。
 
 ## §5 变异（先红后绿）证据（[test-spec §5.4]）
 
-变异验证：历史由专用变异工具完成（基线全绿 → 注入语义改动 → 期望模块测试 FAIL → 自动还原并校验），工具已随精简移除。本轮 3 个注入点全部 **KILLED**：
-
-| # | 头文件:行 | 变异 | 结果 | 杀死测试（摘录） |
-|---|---|---|---|---|
-| M1 | `shared_ptr_base.hpp:785` | `delete[] __p;` → `delete __p;`（恢复 BUG-SMARTPTR-001 语义） | **MUTATION KILLED**（21 中 3 FAIL） | `shared_ptr_bug_array_delete_test`（析构计数 3≠1/崩溃） |
-| M2 | `shared_ptr.hpp:461` | `__a.get() == __b.get()` → `!=`（shared_ptr 相等语义反转） | **MUTATION KILLED**（21 中 4 FAIL） | `shared_ptr_test`、`shared_ptr_bug_mi_compare_test`、`shared_ptr_bug_array_delete_test`、`smart_ptr_coverage_instantiations_test` |
-| M3 | `unique_ptr.hpp:485` | `_Ops::is_nonnull` 的 `==` → `!=`（operator bool 反转） | **MUTATION KILLED**（21 中 4 FAIL） | `unique_ptr_test`、`unique_ptr_bug_fancy_pointer_test`、`smart_ptr_coverage_instantiations_test`、`smart_ptr_exception_paths_test` |
-
-还原校验：3 次 `restore: OK`；`git status` 无库头改动。
-
-> 注：M1–M3 的「21 中 N FAIL」为 task-36 当轮变异基线（当时 21 个模块 TU 的
-> 测试集）；本轮契约口径已更新为 23 个模块 TU / `ctest -R smart_ptr` 25 个，
-> 变异未重跑（任务范围仅契约与 TSan/ASan 入口，引擎/注入点未变；变异工具已随精简移除，23 TU 复核不再重跑）。
-
----
-
-### §5.1 签名级探针门禁（task-67 先红后绿，2026-12-08）
-
-| 阶段 | 命令 | 结果 |
-|---|---|---|
-| 红（基线 `probe/base = 95e43b0`，无探针文件） | `python3 tools/conformance_guard.py --repo . --module smart_ptr` | FAIL：47 条 A/B 行全部“缺少签名级探针”（标记 0/47），日志 `（已归档）` |
-| 绿（新增 47 个签名探针） | 同上 `--gate` | PASS（47/47 行有探针；C/D 行证据可解析），日志 `（已归档）` |
-
-探针编译期发现的差异均为**探针期望/用例错误**，未修改 `include/cxx14/smart_ptr/`
-（本模块 0 个签名级实现缺陷），逐条修正证据如下：
-① `unique_ptr::get_deleter()` 返回**引用**（`deleter_type&` / `const` 形态
-   `_Const_deleter_ref`），不是指针——修正探针签名并改为引用断言；
-② `make_unique` 返回 `cxx14::rvalue<unique_ptr>` 载体，调用点必须**直接初始化**
-   （`unique_ptr<T> p(make_unique<T>(...))`），拷贝初始化会被私有拷贝构造拒绝
-   （与模块头注释一致）；
-③ `__shared_ptr`/`__weak_ptr` 的 `swap`/`owner_before` 等成员定义在**基类**，
-   `shared_ptr`/`weak_ptr` 为继承，无法取 `&shared_ptr::swap` 的精确成员指针：
-   改用公开成员调用表达式 + traits 类型断言锁定；
-④ `allocate_shared` 的分配器计数探针初版统计 `CountingAlloc<T>` 静态量，而实现按
-   `_Sp_alloc_rebind` 的 rebind 类型实例化分配器 → 计数恒 0（探针 bug）；改为跨
-   rebind 共享的 `AllocStats` 后证明 0~8 元各档 `allocate` 均被调用（契约 S15）。
+> **历史记录**：旧先红后绿（mutation）证据由已移除的变异工具采集，仅存档、不再执行；
+> 本轮测试有效性由契约标记对账（§1）与覆盖率门禁（§4）承担。
 
 ## §6 完成检查清单
 

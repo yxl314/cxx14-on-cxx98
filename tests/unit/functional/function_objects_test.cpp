@@ -1,0 +1,156 @@
+// functional 单元测试：函数对象（契约驱动，从 docs/test-contract/functional.md
+// 的 A/B 契约行出发）。
+//
+// 契约行：#1（less<T>）、#2（less<void> 透明）、#3（其余透明比较）、
+//          #4（透明逻辑 + 短路）、#5（普通算术/位运算/比较/identity）。
+// 只使用公开接口：<cxx14/functional/functional.hpp> 与
+// <cxx14/container/container.hpp>（契约 #5 明示普通函数对象经聚合头可用）。
+// 无平台/编译器分支：透明与同质语义、短路可观察量全部为值断言。
+
+#include <gtest/gtest.h>
+
+#include <cxx14/functional/functional.hpp>
+#include <cxx14/container/container.hpp>
+
+#include <string>
+
+#include "unit/functional/support_functional_fixtures.hpp"
+
+// CONTRACT: functional:1
+TEST(FunctionalFunctionObjects, OrderedLess)
+{
+  cxx14::less<int> less;
+  EXPECT_TRUE(less(1, 2));
+  EXPECT_FALSE(less(2, 1));
+  EXPECT_FALSE(less(3, 3));
+
+  // C++14 公开面：result_type / first_argument_type / second_argument_type。
+  EXPECT_TRUE((functional_test::same_type<bool,
+               cxx14::less<int>::result_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::less<int>::first_argument_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::less<int>::second_argument_type>::value));
+
+  // 字符串同质比较（非算术类型也走主模板）。
+  cxx14::less<std::string> string_less;
+  EXPECT_TRUE(string_less(std::string("a"), std::string("b")));
+  EXPECT_FALSE(string_less(std::string("b"), std::string("a")));
+}
+
+// CONTRACT: functional:2
+TEST(FunctionalFunctionObjects, TransparentLess)
+{
+  // 主模板的 `= void` 默认实参：C++98 下 `cxx14::less<>` 合法且选择透明特化。
+  cxx14::less<> less;
+  EXPECT_TRUE(less(1, 2.5));             // 混合类型可比较
+  EXPECT_FALSE(less(2.5, 1));
+  EXPECT_TRUE(less(std::string("a"), "b"));   // const char* 与 string 混合
+  EXPECT_FALSE(less(3, 3));
+
+  // is_transparent 嵌套标记存在（空实参选择透明特化，非主模板）。
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::less<> >::value));
+  EXPECT_FALSE((functional_test::has_is_transparent<cxx14::less<int> >::value));
+}
+
+// CONTRACT: functional:3
+TEST(FunctionalFunctionObjects, TransparentComparisons)
+{
+  EXPECT_TRUE(cxx14::greater<>()(2.5, 1));
+  EXPECT_FALSE(cxx14::greater<>()(1, 2.5));
+  EXPECT_TRUE(cxx14::equal_to<>()(1, 1.0));
+  EXPECT_FALSE(cxx14::equal_to<>()(1, 2.0));
+  EXPECT_TRUE(cxx14::not_equal_to<>()(1, 2.0));
+  EXPECT_FALSE(cxx14::not_equal_to<>()(1, 1.0));
+  EXPECT_TRUE(cxx14::less_equal<>()(1, 2.0));
+  EXPECT_FALSE(cxx14::less_equal<>()(2.0, 1));
+  EXPECT_TRUE(cxx14::greater_equal<>()(2.0, 1));
+  EXPECT_FALSE(cxx14::greater_equal<>()(1, 2.0));
+
+  // 每个透明比较都有 is_transparent 标记。
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::greater<> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::equal_to<> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::not_equal_to<> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::less_equal<> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<
+               cxx14::greater_equal<> >::value));
+}
+
+// CONTRACT: functional:4
+TEST(FunctionalFunctionObjects, TransparentLogicalAndShortCircuit)
+{
+  EXPECT_TRUE(cxx14::logical_and<void>()(1, 2));
+  EXPECT_FALSE(cxx14::logical_and<void>()(1, 0));
+  EXPECT_FALSE(cxx14::logical_and<void>()(0, 1));
+  EXPECT_TRUE(cxx14::logical_or<void>()(0, 2));
+  EXPECT_FALSE(cxx14::logical_or<void>()(0, 0));
+  EXPECT_TRUE(cxx14::logical_not<void>()(0));
+  EXPECT_FALSE(cxx14::logical_not<void>()(5));
+
+  // 短路语义：&& 在首操作数为假时不得求值第二操作数。
+  int calls = 0;
+  const functional_test::BoolProbe false_probe(&calls, false);
+  const functional_test::BoolProbe true_probe(&calls, true);
+  EXPECT_FALSE(cxx14::logical_and<void>()(false_probe, true_probe));
+  EXPECT_EQ(1, calls);
+
+  // || 在首操作数为真时不得求值第二操作数。
+  calls = 0;
+  EXPECT_TRUE(cxx14::logical_or<void>()(true_probe, false_probe));
+  EXPECT_EQ(1, calls);
+
+  // 非短路路径：两操作数各求值一次。
+  calls = 0;
+  EXPECT_TRUE(cxx14::logical_and<void>()(true_probe, true_probe));
+  EXPECT_EQ(2, calls);
+
+  EXPECT_TRUE((functional_test::has_is_transparent<
+               cxx14::logical_and<void> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<cxx14::logical_or<void> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<
+               cxx14::logical_not<void> >::value));
+}
+
+// CONTRACT: functional:5
+TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
+{
+  // 算术运算：值语义与嵌套 typedef。
+  EXPECT_EQ(7, cxx14::plus<int>()(3, 4));
+  EXPECT_EQ(-1, cxx14::minus<int>()(3, 4));
+  EXPECT_EQ(12, cxx14::multiplies<int>()(3, 4));
+  EXPECT_EQ(2, cxx14::divides<int>()(9, 4));
+  EXPECT_EQ(1, cxx14::modulus<int>()(9, 4));
+  EXPECT_EQ(5, cxx14::negate<int>()(-5));
+
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::plus<int>::result_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::plus<int>::first_argument_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::plus<int>::second_argument_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::negate<int>::argument_type>::value));
+
+  // 位运算。
+  EXPECT_EQ(4, cxx14::bit_and<int>()(6, 12));
+  EXPECT_EQ(14, cxx14::bit_or<int>()(6, 12));
+  EXPECT_EQ(10, cxx14::bit_xor<int>()(6, 12));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::bit_and<int>::result_type>::value));
+
+  // 非同质相等的同质形态（主模板非 void 实例）。
+  EXPECT_TRUE(cxx14::equal_to<int>()(4, 4));
+  EXPECT_FALSE(cxx14::equal_to<int>()(4, 5));
+  EXPECT_TRUE(cxx14::greater<int>()(5, 4));
+  EXPECT_TRUE(cxx14::less_equal<int>()(4, 4));
+  EXPECT_TRUE(cxx14::greater_equal<int>()(4, 4));
+  EXPECT_TRUE(cxx14::not_equal_to<int>()(4, 5));
+  EXPECT_TRUE((functional_test::same_type<bool,
+               cxx14::equal_to<int>::result_type>::value));
+
+  // identity：返回实参本身的 const 引用。
+  int number = 42;
+  const int& identity_result = cxx14::identity<int>()(number);
+  EXPECT_EQ(42, identity_result);
+  EXPECT_TRUE(&identity_result == &number);
+}

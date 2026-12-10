@@ -1,42 +1,112 @@
-// memory 模块聚合头可用性冒烟：只 include 公开聚合头，验证 allocator /
-// allocator_traits / pointer_traits / addressof / align / uninitialized_* 可达。
-#include <cxx14/memory/memory.hpp>
+// memory 单元测试：聚合头自足性与 default_delete/make_unique 可达性（契约
+// docs/test-contract/memory.md 第 41、42 行）。
+//
+// 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
+// 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
+// 断言、无平台/编译器/标准分支。
+//
+// 本 TU 只包含 <cxx14/memory/memory.hpp>（memory-first 包含顺序）；另一种包含
+// 顺序（smart_ptr-first）由同目录辅助 TU memory_smoke_test_tu2.cpp 覆盖，两个
+// 顺序都必须提供同一批名字。
+//
+// 覆盖行：#41 #42。
 
 #include <gtest/gtest.h>
 
-#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/memory/memory.hpp>
 
+#include <cstddef>
+
+// 辅助 TU（smart_ptr 先包含）导出的冒烟函数；不单独注册 CTest。
+bool memory_smartptr_first_include_smoke();
+
+namespace
+{
+  struct LifetimeTracked
+  {
+    static int alive;
+    static int destroyed;
+    LifetimeTracked() { ++alive; }
+    LifetimeTracked(const LifetimeTracked &) { ++alive; }
+    ~LifetimeTracked()
+    {
+      --alive;
+      ++destroyed;
+    }
+  };
+  int LifetimeTracked::alive = 0;
+  int LifetimeTracked::destroyed = 0;
+}
+
+// CONTRACT: memory:41
+TEST(MemorySmoke, DefaultDeleteAndMakeUniqueReachable)
+{
+  // default_delete<T>：单次 delete 语义（智能指针所有权释放）。
+  int *raw = new int(3);
+  cxx14::default_delete<int> delete_int;
+  delete_int(raw);
+
+  // default_delete<T[]>：数组释放（数组 delete 与单对象 delete 不同重载）。
+  int *raw_array = new int[2];
+  raw_array[0] = 1;
+  raw_array[1] = 2;
+  cxx14::default_delete<int[]> delete_array;
+  delete_array(raw_array);
+
+  // make_unique<T>(...)：返回 unique_ptr，且只 delete 一次（析构计数）。
+  LifetimeTracked::alive = 0;
+  LifetimeTracked::destroyed = 0;
+  {
+    cxx14::unique_ptr<LifetimeTracked> owned(
+      cxx14::make_unique<LifetimeTracked>());
+    ASSERT_TRUE(owned.get() != 0);
+    EXPECT_EQ(1, LifetimeTracked::alive);
+    EXPECT_EQ(0, LifetimeTracked::destroyed);
+  }
+  EXPECT_EQ(0, LifetimeTracked::alive);
+  EXPECT_EQ(1, LifetimeTracked::destroyed);   // 单次 delete
+
+  // unique_ptr + make_unique<int> 的值语义（聚合头转发后名字可用）。
+  cxx14::unique_ptr<int> number(cxx14::make_unique<int>(7));
+  EXPECT_EQ(7, *number);
+
+  // 同一批名字也经 cxx14::memory:: 命名空间暴露（memory.hpp / unique_ptr.hpp 转发）。
+  cxx14::unique_ptr<int> alias_number(cxx14::memory::make_unique<int>(9));
+  EXPECT_EQ(9, *alias_number);
+}
+
+// CONTRACT: memory:42
 TEST(MemorySmoke, AggregationHeaderWorks)
 {
-  cxx14::allocator<int> a;
-  int *p = a.allocate(1);
+  // 只包含聚合头即可使用全部公开面：allocator 族 / traits / pointer_traits /
+  // addressof / uninitialized_* / destroy / uses_allocator / pointer_safety。
+  cxx14::allocator<int> alloc;
+  int *p = alloc.allocate(1);
   ASSERT_TRUE(p != 0);
-  a.construct(p, 7);
-  EXPECT_TRUE(*p == 7);
-  a.destroy(p);
-  a.deallocate(p, 1);
-  EXPECT_TRUE(cxx14::allocator_traits<cxx14::allocator<int> >::max_size(a) > 0);
-  EXPECT_TRUE((cxx14::is_same<cxx14::pointer_traits<int *>::element_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::allocator_traits<cxx14::allocator<int> >::value_type, int>::value));
+  alloc.construct(p, 21);
+  EXPECT_EQ(21, *p);
+  alloc.destroy(p);
+  alloc.deallocate(p, 1);
 
-  // 聚合头可达性：addressof / destroy / uninitialized_* / align /
-  // default_delete / make_unique（后两者 owner=smart_ptr，本模块只验证可达）。
-  int x = 1;
-  EXPECT_TRUE(cxx14::addressof(x) == &x);
-  cxx14::destroy(&x, &x + 1);
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::allocator_traits<cxx14::allocator<int> >::value_type,
+               int>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::pointer_traits<int *>::element_type, int>::value));
 
-  union { double d; char c[64]; } buf;
-  void *ptr = buf.c;
-  std::size_t space = sizeof(buf.c);
-  EXPECT_TRUE(cxx14::align(8, 1, ptr, space) != 0);
+  int value = 4;
+  EXPECT_EQ(&value, cxx14::addressof(value));
 
-  cxx14::default_delete<int> del;
-  int *heap = new int(3);
-  del(heap); // 可达性 + 不崩溃（语义 owner=smart_ptr）
+  int storage[1];
+  int *end = cxx14::uninitialized_fill_n(storage, 1, 6);
+  EXPECT_EQ(storage + 1, end);
+  EXPECT_EQ(6, storage[0]);
+  EXPECT_EQ(storage + 1, cxx14::destroy_n(storage, 1));
 
-#if defined(_CXX14_UNIQUE_PTR_H)
-  // make_unique owner=smart_ptr（memory.hpp 转发/提升）；这里只验证可达。
-  cxx14::unique_ptr<int> up(cxx14::make_unique<int>(4));
-  EXPECT_TRUE(*up == 4);
-#endif
+  EXPECT_FALSE((cxx14::uses_allocator<LifetimeTracked,
+                                      cxx14::allocator<int> >::value));
+  EXPECT_TRUE(cxx14::pointer_safety::relaxed == cxx14::get_pointer_safety());
+
+  // 另一包含顺序（smart_ptr-first）下名字唯一且语义一致。
+  EXPECT_TRUE(memory_smartptr_first_include_smoke());
 }

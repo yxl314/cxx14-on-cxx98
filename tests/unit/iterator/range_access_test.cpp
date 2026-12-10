@@ -1,132 +1,240 @@
-/* ===========================================================================
- * range access（[iterator.range] 24.7）契约：
- *   - begin/end/cbegin/cend/rbegin/rend/crbegin/crend 对容器、宿主 std 容器、
- *     C 数组（含 const/多维）、std::valarray；
- *   - 返回类型/const 语义、写穿透、空容器/空 valarray 边界；
- *   - std::valarray 的 begin/end/cbegin/cend 互操作；
- *   - 元素重载 operator& 时必须取真实地址（addressof，DR 2188 同源）。
- * =========================================================================== */
-
-#include <cxx14/iterator/iterator.hpp>
+// iterator 单元测试：range access 自由函数（契约驱动，从
+// docs/test-contract/iterator.md 的 A/B 契约行出发）。
+//
+// 契约行：#28（begin/end，容器泛型 B 边界 + 数组 A）、#29（cbegin/cend）、
+//          #30（rbegin/rend，含 const）、#31（crbegin/crend）、
+//          #32（std::valarray 宿主互操作，BUG-ITERATOR-005 回归）。
+// 只使用公开接口：<cxx14/iterator/iterator.hpp> 与宿主 C++98 标准库容器/字符串/
+// valarray（契约明确要求宿主互操作）。
+// 无平台/编译器分支：元素 operator& 劫持的真实地址由指针算术/非空判定动态断言。
 
 #include <gtest/gtest.h>
+
+#include <cxx14/iterator/iterator.hpp>
 
 #include <cstddef>
 #include <string>
 #include <valarray>
 #include <vector>
 
-#include "iterator_util.hpp"
+#include "unit/iterator/support_iterator_fixtures.hpp"
 
-using itest::same_type;
-
-TEST(IteratorRange, ContainerBeginEnd)
+// CONTRACT: iterator:28
+// CONTRACT: iterator:29
+TEST(RangeAccess, ContainerBeginEnd)
 {
-	std::vector<int> v;
-	for (int i = 0; i < 4; ++i)
-		v.push_back(i);
-	EXPECT_EQ(cxx14::begin(v), v.begin());
-	EXPECT_EQ(cxx14::end(v), v.end());
-	EXPECT_EQ(cxx14::end(v) - cxx14::begin(v), 4);
-	std::vector<int>::const_iterator ci_begin = cxx14::cbegin(v);
-	std::vector<int>::const_iterator ci_end = cxx14::cend(v);
-	EXPECT_EQ(ci_begin, v.begin());
-	EXPECT_EQ(ci_end, v.end());
-	/* const 容器 */
-	const std::vector<int> &cv = v;
-	EXPECT_EQ(cxx14::begin(cv), cv.begin());
-	EXPECT_EQ(cxx14::cbegin(cv), cv.begin());
-	EXPECT_EQ(cxx14::cend(cv), cv.end());
-	/* 写穿透 */
-	*cxx14::begin(v) = 100;
-	EXPECT_EQ(v[0], 100);
+  std::vector<int> values(3);
+  values[0] = 10;
+  values[1] = 20;
+  values[2] = 30;
 
-	std::string s("abc");
-	EXPECT_EQ((std::size_t)(cxx14::end(s) - cxx14::begin(s)), 3u);
-	EXPECT_EQ(*cxx14::begin(s), 'a');
+  // 非 const 容器：返回可写 iterator（类型层面可赋值给嵌套 iterator 名）。
+  std::vector<int>::iterator first = cxx14::begin(values);
+  std::vector<int>::iterator last = cxx14::end(values);
+  EXPECT_TRUE(first == values.begin());
+  EXPECT_TRUE(last == values.end());
+  EXPECT_EQ(3, cxx14::distance(first, last));
+  *first = 11;
+  EXPECT_EQ(11, values[0]);
+
+  // const 容器重载：返回 const_iterator。
+  const std::vector<int>& const_values = values;
+  std::vector<int>::const_iterator const_first = cxx14::begin(const_values);
+  std::vector<int>::const_iterator const_last = cxx14::end(const_values);
+  EXPECT_TRUE(const_first == const_values.begin());
+  EXPECT_TRUE(const_last == const_values.end());
+  EXPECT_EQ(11, *const_first);
+
+  // cbegin/cend：始终是 const_iterator 形态（与 begin 的 const 重载区分）。
+  std::vector<int>::const_iterator cfirst = cxx14::cbegin(values);
+  std::vector<int>::const_iterator clast = cxx14::cend(values);
+  EXPECT_TRUE(cfirst == values.begin());
+  EXPECT_TRUE(clast == values.end());
+  EXPECT_EQ(3, cxx14::distance(cfirst, clast));
+
+  // 宿主 std::string。
+  std::string text("ab");
+  EXPECT_EQ('a', *cxx14::begin(text));
+  *cxx14::begin(text) = 'z';
+  EXPECT_EQ(std::string("zb"), text);
+  EXPECT_EQ(2, cxx14::distance(cxx14::begin(text), cxx14::end(text)));
 }
 
-TEST(IteratorRange, Arrays)
+// CONTRACT: iterator:28
+// CONTRACT: iterator:29
+TEST(RangeAccess, Arrays)
 {
-	int a[5] = {1, 2, 3, 4, 5};
-	EXPECT_EQ(cxx14::begin(a), a);
-	EXPECT_EQ(cxx14::end(a), a + 5);
-	EXPECT_EQ(cxx14::end(a) - cxx14::begin(a), 5);
-	EXPECT_EQ(*cxx14::begin(a), 1);
+  int values[3] = {1, 2, 3};
 
-	const int ca[3] = {7, 8, 9};
-	EXPECT_EQ(cxx14::begin(ca), ca);
-	EXPECT_EQ(cxx14::end(ca), ca + 3);
-	EXPECT_EQ(cxx14::cbegin(ca), ca);
+  // 一维数组 A 类语义：返回首尾指针。
+  int* first = cxx14::begin(values);
+  int* last = cxx14::end(values);
+  EXPECT_TRUE(first == values);
+  EXPECT_TRUE(last == values + 3);
+  EXPECT_EQ(3, last - first);
+  EXPECT_EQ(1, *first);
+  *first = 9;
+  EXPECT_EQ(9, values[0]);
 
-	/* 多维数组：begin 作用于外层数组（元素类型 int[2]） */
-	int m[3][2] = {{1, 2}, {3, 4}, {5, 6}};
-	EXPECT_EQ(cxx14::end(m) - cxx14::begin(m), 3);
-	EXPECT_EQ((*cxx14::begin(m))[1], 2);
-	EXPECT_EQ((*cxx14::cbegin(m))[0], 1);
+  // 只读数组：begin/end 去 const 元素得到 const T*。
+  const int const_values[3] = {4, 5, 6};
+  const int* const_first = cxx14::begin(const_values);
+  const int* const_last = cxx14::end(const_values);
+  EXPECT_TRUE(const_first == const_values);
+  EXPECT_TRUE(const_last == const_values + 3);
+  EXPECT_EQ(3, const_last - const_first);
+
+  // cbegin/cend：数组特化返回 const T*。
+  const int* cfirst = cxx14::cbegin(values);
+  const int* clast = cxx14::cend(values);
+  EXPECT_TRUE(cfirst == values);
+  EXPECT_TRUE(clast == values + 3);
+  EXPECT_EQ(9, *cfirst);
+
+  // 多维数组：begin/end 作用在最外层（_Tp = 内层数组）。
+  int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};
+  int (*row_first)[3] = cxx14::begin(grid);
+  int (*row_last)[3] = cxx14::end(grid);
+  EXPECT_TRUE(row_first == &grid[0]);
+  EXPECT_TRUE(row_last == &grid[0] + 2);
+  EXPECT_EQ(2, row_last - row_first);
+  EXPECT_EQ(4, row_first[1][0]);
+  EXPECT_EQ(2, cxx14::distance(row_first, row_last));
+
+  // 内层数组同样可 range access。
+  int* cell_first = cxx14::begin(grid[1]);
+  int* cell_last = cxx14::end(grid[1]);
+  EXPECT_EQ(3, cell_last - cell_first);
+  EXPECT_EQ(6, *(cell_last - 1));
 }
 
-TEST(IteratorRange, ReverseAccess)
+// CONTRACT: iterator:30
+TEST(RangeAccess, ReverseAccess)
 {
-	std::vector<int> v;
-	for (int i = 0; i < 4; ++i)
-		v.push_back(i * 10);
-	EXPECT_EQ(*cxx14::rbegin(v), 30);
-	EXPECT_EQ(cxx14::rend(v) - cxx14::rbegin(v), 4);
-	EXPECT_EQ(*cxx14::crbegin(v), 30);
-	EXPECT_EQ(cxx14::crend(v) - cxx14::crbegin(v), 4);
+  std::vector<int> values(3);
+  values[0] = 1;
+  values[1] = 2;
+  values[2] = 3;
 
-	std::string s("xyz");
-	EXPECT_EQ(*cxx14::rbegin(s), 'z');
-	EXPECT_EQ(cxx14::rend(s) - cxx14::rbegin(s), 3);
+  // 非 const 容器：rbegin/rend 返回 reverse_iterator。
+  std::vector<int>::reverse_iterator rfirst = cxx14::rbegin(values);
+  std::vector<int>::reverse_iterator rlast = cxx14::rend(values);
+  EXPECT_TRUE(rfirst == values.rbegin());
+  EXPECT_TRUE(rlast == values.rend());
+  EXPECT_EQ(3, *rfirst);
+  int collected[3] = {0, 0, 0};
+  int index = 0;
+  for (std::vector<int>::reverse_iterator it = rfirst; it != rlast; ++it)
+    collected[index++] = *it;
+  EXPECT_EQ(3, index);
+  EXPECT_EQ(3, collected[0]);
+  EXPECT_EQ(2, collected[1]);
+  EXPECT_EQ(1, collected[2]);
 
-	/* 数组：rbegin 返回 cxx14::reverse_iterator<T*> */
-	int a[3] = {1, 2, 3};
-	cxx14::reverse_iterator<int *> ra = cxx14::rbegin(a);
-	EXPECT_TRUE((same_type<cxx14::reverse_iterator<int *>, cxx14::reverse_iterator<int *> >::value));
-	EXPECT_EQ(*ra, 3);
-	EXPECT_EQ(cxx14::rend(a) - cxx14::rbegin(a), 3);
+  // const 容器：const_reverse_iterator。
+  const std::vector<int>& const_values = values;
+  std::vector<int>::const_reverse_iterator const_rfirst =
+    cxx14::rbegin(const_values);
+  std::vector<int>::const_reverse_iterator const_rlast =
+    cxx14::rend(const_values);
+  EXPECT_TRUE(const_rfirst == const_values.rbegin());
+  EXPECT_TRUE(const_rlast == const_values.rend());
+  EXPECT_EQ(3, *const_rfirst);
 
-	const int ca[2] = {4, 5};
-	cxx14::reverse_iterator<const int *> rca = cxx14::crbegin(ca);
-	EXPECT_EQ(*rca, 5);
-	EXPECT_EQ(cxx14::crend(ca) - cxx14::crbegin(ca), 2);
+  // 数组：rbegin/rend 返回 reverse_iterator<_Tp*>。
+  int array[3] = {7, 8, 9};
+  cxx14::reverse_iterator<int*> array_first = cxx14::rbegin(array);
+  cxx14::reverse_iterator<int*> array_last = cxx14::rend(array);
+  EXPECT_TRUE(array_first.base() == array + 3);
+  EXPECT_TRUE(array_last.base() == array);
+  EXPECT_EQ(9, *array_first);
+  ++array_first;
+  EXPECT_EQ(8, *array_first);
 }
 
-TEST(IteratorRange, ValarrayInterop)
+// CONTRACT: iterator:31
+TEST(RangeAccess, ConstReverseAccess)
 {
-	std::valarray<int> va(3);
-	va[0] = 1;
-	va[1] = 2;
-	va[2] = 3;
+  std::vector<int> values(2);
+  values[0] = 5;
+  values[1] = 6;
 
-	int *b = cxx14::begin(va);
-	int *e = cxx14::end(va);
-	EXPECT_EQ(e - b, 3);
-	EXPECT_EQ(*b, 1);
-	EXPECT_EQ(b[2], 3);
-	/* 写穿透 */
-	*b = 10;
-	EXPECT_EQ(va[0], 10);
+  // 容器 crbegin/crend：const_reverse_iterator 形态。
+  std::vector<int>::const_reverse_iterator crfirst = cxx14::crbegin(values);
+  std::vector<int>::const_reverse_iterator crlast = cxx14::crend(values);
+  EXPECT_TRUE(crfirst == values.rbegin());
+  EXPECT_TRUE(crlast == values.rend());
+  EXPECT_EQ(6, *crfirst);
 
-	const std::valarray<int> &cva = va;
-	const int *cb = cxx14::begin(cva);
-	EXPECT_EQ(*cb, 10);
-	EXPECT_EQ(cxx14::end(cva) - cxx14::begin(cva), 3);
-	EXPECT_EQ(cxx14::cbegin(cva), cxx14::begin(cva));
-	EXPECT_EQ(cxx14::cend(cva), cxx14::end(cva));
+  // 数组特化：crbegin/crend 返回 reverse_iterator<const _Tp*>。
+  int array[3] = {1, 2, 3};
+  cxx14::reverse_iterator<const int*> array_first = cxx14::crbegin(array);
+  cxx14::reverse_iterator<const int*> array_last = cxx14::crend(array);
+  EXPECT_TRUE(array_first.base() == array + 3);
+  EXPECT_TRUE(array_last.base() == array);
+  EXPECT_EQ(3, *array_first);
+  ++array_first;
+  EXPECT_EQ(2, *array_first);
+}
 
-	/* 单元素 valarray */
-	std::valarray<int> one(1);
-	one[0] = 7;
-	EXPECT_EQ(cxx14::end(one) - cxx14::begin(one), 1);
-	EXPECT_EQ(*cxx14::begin(one), 7);
+// CONTRACT: iterator:32
+TEST(RangeAccess, ValarrayInterop)
+{
+  // 非 const valarray：begin/end 返回元素指针，写穿透。
+  std::valarray<int> values(3);
+  values[0] = 10;
+  values[1] = 20;
+  values[2] = 30;
+  int* first = cxx14::begin(values);
+  int* last = cxx14::end(values);
+  EXPECT_TRUE(first == &values[0]);
+  EXPECT_EQ(3, last - first);
+  EXPECT_EQ(10, *first);
+  *first = 11;
+  EXPECT_EQ(11, values[0]);
 
-	/* 元素类型重载 operator&：必须取真实地址（addressof，DR 2188 同源） */
-	std::valarray<itest::AddrProxy> evil(2);
-	evil[0].v = 1;
-	evil[1].v = 2;
-	itest::AddrProxy *eb = cxx14::begin(evil);
-	EXPECT_EQ(eb[0].v, 1);
-	EXPECT_EQ(eb[1].v, 2);
+  // const valarray：begin/end 返回 const 指针。
+  const std::valarray<int>& const_values = values;
+  const int* const_first = cxx14::begin(const_values);
+  const int* const_last = cxx14::end(const_values);
+  EXPECT_TRUE(const_first == &values[0]);
+  EXPECT_EQ(3, const_last - const_first);
+  EXPECT_EQ(11, *const_first);
+
+  // cbegin/cend：const 形态。
+  const int* cfirst = cxx14::cbegin(values);
+  const int* clast = cxx14::cend(values);
+  EXPECT_TRUE(cfirst == &values[0]);
+  EXPECT_TRUE(clast == &values[0] + 3);
+  EXPECT_EQ(3, cxx14::distance(cfirst, clast));
+
+  // 单元素 valarray：end - begin == size。
+  std::valarray<int> single(1);
+  EXPECT_EQ(1, cxx14::end(single) - cxx14::begin(single));
+  EXPECT_EQ(0, single[0]);
+  single[0] = 99;
+  EXPECT_EQ(99, *cxx14::begin(single));
+
+  // 元素重载 operator&：DR 2188 同源，begin/end 必须取真实地址。
+  std::valarray<iterator_test_support::address_hijack_null> trapped(2);
+  trapped[0].value = 3;
+  trapped[1].value = 4;
+  iterator_test_support::address_hijack_null* trapped_first =
+    cxx14::begin(trapped);
+  iterator_test_support::address_hijack_null* trapped_last =
+    cxx14::end(trapped);
+  ASSERT_TRUE(trapped_first != 0);
+  EXPECT_EQ(3, trapped_first->value);
+  EXPECT_TRUE(trapped_last == trapped_first + 2);
+  EXPECT_EQ(2, trapped_last - trapped_first);
+
+  const std::valarray<iterator_test_support::address_hijack_null>& const_trapped =
+    trapped;
+  const iterator_test_support::address_hijack_null* const_trapped_first =
+    cxx14::begin(const_trapped);
+  ASSERT_TRUE(const_trapped_first != 0);
+  EXPECT_EQ(3, const_trapped_first->value);
+  const iterator_test_support::address_hijack_null* const_trapped_last =
+    cxx14::end(const_trapped);
+  EXPECT_TRUE(const_trapped_last == const_trapped_first + 2);
 }

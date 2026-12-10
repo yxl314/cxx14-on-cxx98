@@ -1,8 +1,11 @@
-// 整型原子算术契约（[atomics.types.operations]/[atomics.types.generic]）：
-// fetch_*、operator++/--（前后缀）、复合赋值 += -= &= |= ^=。++/--/+=/-=
-// 使用返回值时也必须按二补回绕、不得有符号溢出 UB；fetch_* 返回旧值，
-// ++a/--a/+= 返回新值，a++ 返回旧值；有符号整型到达类型极值均回绕。
-// 黑盒：只 include <cxx14/atomic/atomic.hpp>。
+// atomic 单元测试：fetch 族与算术运算（含二补回绕 + 返回值语义）。
+//
+// 契约来源：docs/test-contract/atomic.md §1 的 A/B 行。本文件覆盖
+//   A5 fetch_add/fetch_sub（返回旧值）；A6 fetch_and/or/xor（返回旧值）；
+//   A7 ++/--/复合赋值的返回值语义与有符号二补回绕（历史 BUG-atomic-001 回归）；
+//   A21 整型专用自由函数 atomic_fetch_*（返回旧值）。
+// 只包含公开聚合头 <cxx14/atomic/atomic.hpp>。无平台/编译器分支；回绕期望值
+// 全部由无符号模运算构造（不写死平台相关常量）。
 
 #include <gtest/gtest.h>
 
@@ -13,193 +16,198 @@
 namespace
 {
 
-typedef cxx14::atomic_llong::value_type ll_type;
-typedef cxx14::atomic_ullong::value_type ull_type;
+typedef cxx14::atomic_llong::value_type atomic_llong_value;
+typedef cxx14::atomic_ullong::value_type atomic_ullong_value;
 
-ll_type ll_max()
+// LLONG_MAX / LLONG_MIN 的 C++98 可移植构造：先做无符号模运算，再转换到有符号。
+// 库契约 A7 明确「按二补回绕」，即转换结果为目标平台的有符号极值。
+atomic_llong_value llong_max_value()
 {
-	return static_cast<ll_type>(~(static_cast<ull_type>(0)) >> 1);
+  return static_cast<atomic_llong_value>(
+      (static_cast<atomic_ullong_value>(1) << (sizeof(atomic_ullong_value) * 8 - 1))
+      - 1);
 }
 
-ll_type ll_min()
+atomic_llong_value llong_min_value()
 {
-	return static_cast<ll_type>(static_cast<ll_type>(~ll_max()));
+  return static_cast<atomic_llong_value>(
+      static_cast<atomic_ullong_value>(1) << (sizeof(atomic_ullong_value) * 8 - 1));
 }
 
 } // namespace
 
-TEST(AtomicArithmetic, IntPrefixAndPostfixWrapWithoutUb)
-{
-	/* 有符号回绕：返回值必须保留（UB 只在"使用返回值"路径触发）。 */
-	cxx14::atomic<int> a(INT_MAX);
-	const int r1 = ++a; /* INT_MAX + 1 */
-	EXPECT_EQ(INT_MIN, r1);
-	EXPECT_EQ(INT_MIN, a.load());
-
-	cxx14::atomic<int> b(INT_MIN);
-	const int r2 = --b; /* INT_MIN - 1 */
-	EXPECT_EQ(INT_MAX, r2);
-	EXPECT_EQ(INT_MAX, b.load());
-
-	a.store(INT_MAX);
-	const int r3 = a++; /* 后缀返回旧值，仍不得 UB */
-	EXPECT_EQ(INT_MAX, r3);
-	EXPECT_EQ(INT_MIN, a.load());
-
-	b.store(INT_MIN);
-	const int r4 = b--;
-	EXPECT_EQ(INT_MIN, r4);
-	EXPECT_EQ(INT_MAX, b.load());
-
-	a.store(INT_MAX - 2);
-	const int r5 = (a += 10); /* 复合赋值返回新值 */
-	EXPECT_EQ(INT_MIN + 7, r5);
-	EXPECT_EQ(INT_MIN + 7, a.load());
-
-	b.store(INT_MIN + 2);
-	const int r6 = (b -= 10);
-	EXPECT_EQ(INT_MAX - 7, r6);
-	EXPECT_EQ(INT_MAX - 7, b.load());
-}
-
-TEST(AtomicArithmetic, LongPrefixAndPostfixWrap)
-{
-	cxx14::atomic<long> a(LONG_MAX);
-	const long r1 = ++a;
-	EXPECT_EQ(LONG_MIN, r1);
-	EXPECT_EQ(LONG_MIN, a.load());
-
-	a.store(LONG_MIN);
-	const long r2 = --a;
-	EXPECT_EQ(LONG_MAX, r2);
-	EXPECT_EQ(LONG_MAX, a.load());
-
-	a.store(LONG_MAX);
-	const long r3 = a++;
-	EXPECT_EQ(LONG_MAX, r3);
-	EXPECT_EQ(LONG_MIN, a.load());
-
-	a.store(LONG_MIN);
-	const long r4 = (a += 1);
-	EXPECT_EQ(LONG_MIN + 1, r4);
-}
-
-TEST(AtomicArithmetic, LongLongPrefixAndPostfixWrap)
-{
-	const ll_type maxv = ll_max();
-	const ll_type minv = ll_min();
-
-	cxx14::atomic<cxx14::atomic_llong::value_type> a(maxv);
-	const ll_type r1 = ++a;
-	EXPECT_TRUE(r1 == minv);
-	EXPECT_TRUE(a.load() == minv);
-
-	a.store(minv);
-	const ll_type r2 = --a;
-	EXPECT_TRUE(r2 == maxv);
-	EXPECT_TRUE(a.load() == maxv);
-
-	a.store(maxv);
-	const ll_type r3 = a++;
-	EXPECT_TRUE(r3 == maxv);
-	EXPECT_TRUE(a.load() == minv);
-
-	a.store(minv);
-	const ll_type r4 = (a -= 1); /* minv - 1 回绕为 maxv */
-	EXPECT_TRUE(r4 == maxv);
-}
-
-TEST(AtomicArithmetic, UnsignedWrap)
-{
-	cxx14::atomic<unsigned int> a(UINT_MAX);
-	const unsigned r1 = ++a;
-	EXPECT_EQ(0u, r1);
-	EXPECT_EQ(0u, a.load());
-
-	a.store(0u);
-	const unsigned r2 = --a;
-	EXPECT_EQ(UINT_MAX, r2);
-	EXPECT_EQ(UINT_MAX, a.load());
-
-	a.store(UINT_MAX);
-	const unsigned r3 = a++;
-	EXPECT_EQ(UINT_MAX, r3);
-	EXPECT_EQ(0u, a.load());
-
-	const ull_type ull_max = ~(static_cast<ull_type>(0));
-	cxx14::atomic<cxx14::atomic_ullong::value_type> u(ull_max);
-	const ull_type r4 = ++u;
-	EXPECT_TRUE(r4 == 0);
-	EXPECT_TRUE(u.load() == 0);
-
-	u.store(0u);
-	const ull_type r5 = --u;
-	EXPECT_TRUE(r5 == ull_max);
-}
-
+// CONTRACT: atomic:A5
+// CONTRACT: atomic:A6 —— fetch_* 返回旧值并按运算写回（含负数与位运算）。
 TEST(AtomicArithmetic, FetchOpsReturnOldValue)
 {
-	cxx14::atomic<int> a(10);
-	EXPECT_EQ(10, a.fetch_add(5));
-	EXPECT_EQ(15, a.load());
-	EXPECT_EQ(15, a.fetch_sub(3));
-	EXPECT_EQ(12, a.load());
+  cxx14::atomic<int> integer(10);
+  EXPECT_EQ(10, integer.fetch_add(5));
+  EXPECT_EQ(15, integer.load());
+  EXPECT_EQ(15, integer.fetch_sub(7));
+  EXPECT_EQ(8, integer.load());
+  EXPECT_EQ(8, integer.fetch_add(-3));
+  EXPECT_EQ(5, integer.load());
+  EXPECT_EQ(5, integer.fetch_sub(-2));
+  EXPECT_EQ(7, integer.load());
 
-	EXPECT_EQ(12, a.fetch_or(0x3)); /* 12 | 3 = 15 */
-	EXPECT_EQ(15, a.load());
-	EXPECT_EQ(15, a.fetch_and(0xC)); /* 15 & 12 = 12 */
-	EXPECT_EQ(12, a.load());
-	EXPECT_EQ(12, a.fetch_xor(0xF)); /* 12 ^ 15 = 3 */
-	EXPECT_EQ(3, a.load());
+  EXPECT_EQ(7, integer.fetch_and(3));
+  EXPECT_EQ(3, integer.load());
+  EXPECT_EQ(3, integer.fetch_or(12));
+  EXPECT_EQ(15, integer.load());
+  EXPECT_EQ(15, integer.fetch_xor(6));
+  EXPECT_EQ(9, integer.load());
 
-	EXPECT_EQ(3, cxx14::atomic_fetch_add(&a, 7));
-	EXPECT_EQ(10, cxx14::atomic_load(&a));
-	EXPECT_EQ(10, cxx14::atomic_fetch_sub(&a, 4));
-	EXPECT_EQ(6, cxx14::atomic_load(&a));
-	EXPECT_EQ(6, cxx14::atomic_fetch_and(&a, 0));
-	EXPECT_EQ(0, cxx14::atomic_load(&a));
-	EXPECT_EQ(0, cxx14::atomic_fetch_or(&a, 8));
-	EXPECT_EQ(8, cxx14::atomic_load(&a));
-	EXPECT_EQ(8, cxx14::atomic_fetch_xor(&a, 1));
-	EXPECT_EQ(9, cxx14::atomic_load(&a));
+  cxx14::atomic<unsigned int> unsigned_integer(0u);
+  EXPECT_EQ(0u, unsigned_integer.fetch_add(UINT_MAX));
+  EXPECT_EQ(UINT_MAX, unsigned_integer.load());
+  EXPECT_EQ(UINT_MAX, unsigned_integer.fetch_add(1u));
+  EXPECT_EQ(0u, unsigned_integer.load());
 }
 
+// CONTRACT: atomic:A7 —— 有符号回绕：前缀/后缀返回值都必须是回绕后的确定值
+// （使用返回值时也不得 UB；UBSan 6 格表的断言级对应）。
+TEST(AtomicArithmetic, IntPrefixAndPostfixWrapWithoutUb)
+{
+  cxx14::atomic<int> prefix_increment(INT_MAX);
+  const int incremented = ++prefix_increment;
+  EXPECT_EQ(INT_MIN, incremented);
+  EXPECT_EQ(INT_MIN, prefix_increment.load());
+
+  cxx14::atomic<int> postfix_increment(INT_MAX);
+  const int incremented_old = postfix_increment++;
+  EXPECT_EQ(INT_MAX, incremented_old);
+  EXPECT_EQ(INT_MIN, postfix_increment.load());
+
+  cxx14::atomic<int> prefix_decrement(INT_MIN);
+  const int decremented = --prefix_decrement;
+  EXPECT_EQ(INT_MAX, decremented);
+  EXPECT_EQ(INT_MAX, prefix_decrement.load());
+
+  cxx14::atomic<int> postfix_decrement(INT_MIN);
+  const int decremented_old = postfix_decrement--;
+  EXPECT_EQ(INT_MIN, decremented_old);
+  EXPECT_EQ(INT_MAX, postfix_decrement.load());
+}
+
+// CONTRACT: atomic:A7 —— long 边界回绕（LONG_MAX/LONG_MIN）。
+TEST(AtomicArithmetic, LongPrefixAndPostfixWrap)
+{
+  cxx14::atomic<long> prefix_increment(LONG_MAX);
+  EXPECT_EQ(LONG_MIN, ++prefix_increment);
+  EXPECT_EQ(LONG_MIN, prefix_increment.load());
+
+  cxx14::atomic<long> postfix_increment(LONG_MAX);
+  EXPECT_EQ(LONG_MAX, postfix_increment++);
+  EXPECT_EQ(LONG_MIN, postfix_increment.load());
+
+  cxx14::atomic<long> prefix_decrement(LONG_MIN);
+  EXPECT_EQ(LONG_MAX, --prefix_decrement);
+  EXPECT_EQ(LONG_MAX, prefix_decrement.load());
+
+  cxx14::atomic<long> postfix_decrement(LONG_MIN);
+  EXPECT_EQ(LONG_MIN, postfix_decrement--);
+  EXPECT_EQ(LONG_MAX, postfix_decrement.load());
+}
+
+// CONTRACT: atomic:A7 —— long long 边界回绕（长整型载体）。
+TEST(AtomicArithmetic, LongLongPrefixAndPostfixWrap)
+{
+  const atomic_llong_value maximum = llong_max_value();
+  const atomic_llong_value minimum = llong_min_value();
+
+  cxx14::atomic_llong prefix_increment(maximum);
+  EXPECT_EQ(minimum, ++prefix_increment);
+  EXPECT_EQ(minimum, prefix_increment.load());
+
+  cxx14::atomic_llong postfix_increment(maximum);
+  EXPECT_EQ(maximum, postfix_increment++);
+  EXPECT_EQ(minimum, postfix_increment.load());
+
+  cxx14::atomic_llong prefix_decrement(minimum);
+  EXPECT_EQ(maximum, --prefix_decrement);
+  EXPECT_EQ(maximum, prefix_decrement.load());
+
+  cxx14::atomic_llong postfix_decrement(minimum);
+  EXPECT_EQ(minimum, postfix_decrement--);
+  EXPECT_EQ(maximum, postfix_decrement.load());
+}
+
+// CONTRACT: atomic:A7 —— 无符号自然回绕。
+TEST(AtomicArithmetic, UnsignedWrap)
+{
+  cxx14::atomic<unsigned int> unsigned_integer(0u);
+  EXPECT_EQ(0u, unsigned_integer--);
+  EXPECT_EQ(UINT_MAX, unsigned_integer.load());
+  EXPECT_EQ(UINT_MAX, unsigned_integer++);
+  EXPECT_EQ(0u, unsigned_integer.load());
+
+  const atomic_ullong_value ullong_maximum =
+      static_cast<atomic_ullong_value>(~static_cast<atomic_ullong_value>(0));
+  cxx14::atomic_ullong unsigned_long_long_integer(0u);
+  EXPECT_EQ(0u, unsigned_long_long_integer--);
+  EXPECT_EQ(ullong_maximum, unsigned_long_long_integer.load());
+  EXPECT_EQ(ullong_maximum, unsigned_long_long_integer.fetch_add(1u));
+  EXPECT_EQ(0u, unsigned_long_long_integer.load());
+}
+
+// CONTRACT: atomic:A7 —— 复合赋值返回新值（+=/-= 的有符号回绕）。
 TEST(AtomicArithmetic, CompoundAssignmentsReturnNewValue)
 {
-	cxx14::atomic<int> a(5);
-	EXPECT_EQ(8, (a += 3));
-	EXPECT_EQ(4, (a -= 4));
-	EXPECT_EQ(4, a.load());
+  cxx14::atomic<int> integer(10);
+  EXPECT_EQ(13, (integer += 3));
+  EXPECT_EQ(13, integer.load());
+  EXPECT_EQ(10, (integer -= 3));
+  EXPECT_EQ(10, integer.load());
+
+  cxx14::atomic<int> maximum(INT_MAX);
+  EXPECT_EQ(INT_MIN, (maximum += 1));
+  EXPECT_EQ(INT_MIN, maximum.load());
+
+  cxx14::atomic<int> minimum(INT_MIN);
+  EXPECT_EQ(INT_MAX, (minimum -= 1));
+  EXPECT_EQ(INT_MAX, minimum.load());
+
+  cxx14::atomic<unsigned long> unsigned_long_integer(0);
+  EXPECT_EQ(ULONG_MAX, (unsigned_long_integer -= 1));
+  EXPECT_EQ(ULONG_MAX, unsigned_long_integer.load());
 }
 
+// CONTRACT: atomic:A7 —— 位运算复合赋值返回新值；&/|/^ 就地按位写回。
 TEST(AtomicArithmetic, BitwiseCompoundAssignments)
 {
-	cxx14::atomic<unsigned int> a(0x0Fu);
-	EXPECT_EQ(0x0Fu, (a &= 0x0Fu));
-	EXPECT_EQ(0x0Fu, a.load());
-	EXPECT_EQ(0x0Fu, (a |= 0x00u));
-	EXPECT_EQ(0x0Fu, a.load());
-	EXPECT_EQ(0x00u, (a ^= 0x0Fu));
-	EXPECT_EQ(0x00u, a.load());
+  cxx14::atomic<unsigned int> integer(0x0Fu);
+  EXPECT_EQ(0xFFu, (integer |= 0xF0u));
+  EXPECT_EQ(0xFFu, integer.load());
+  EXPECT_EQ(0x3Cu, (integer &= 0x3Cu));
+  EXPECT_EQ(0x3Cu, integer.load());
+  EXPECT_EQ(0xC3u, (integer ^= 0xFFu));
+  EXPECT_EQ(0xC3u, integer.load());
+
+  cxx14::atomic<int> signed_integer(0x0F);
+  EXPECT_EQ(0x1F, (signed_integer |= 0x10));
+  EXPECT_EQ(0x1F, signed_integer.load());
+  EXPECT_EQ(0x1E, (signed_integer &= 0x3E));
+  EXPECT_EQ(0x1E, signed_integer.load());
+  EXPECT_EQ(0x11, (signed_integer ^= 0x0F));
+  EXPECT_EQ(0x11, signed_integer.load());
 }
 
-TEST(AtomicArithmetic, NarrowIntegralAndOtherTypes)
+// CONTRACT: atomic:A21 —— 整型专用自由函数 atomic_fetch_* 返回旧值。
+TEST(AtomicArithmetic, FreeFetchFunctionsReturnOldValue)
 {
-	cxx14::atomic<short> s(static_cast<short>(SHRT_MAX - 1));
-	const short rs = s.fetch_add(static_cast<short>(1));
-	EXPECT_EQ(static_cast<short>(SHRT_MAX - 1), rs);
-	EXPECT_EQ(static_cast<short>(SHRT_MAX), s.load());
+  cxx14::atomic<int> integer(1);
+  EXPECT_EQ(1, cxx14::atomic_fetch_add(&integer, 2));
+  EXPECT_EQ(3, integer.load());
+  EXPECT_EQ(3, cxx14::atomic_fetch_sub(&integer, 1));
+  EXPECT_EQ(2, integer.load());
+  EXPECT_EQ(2, cxx14::atomic_fetch_and(&integer, 3));
+  EXPECT_EQ(2, integer.load());
+  EXPECT_EQ(2, cxx14::atomic_fetch_or(&integer, 1));
+  EXPECT_EQ(3, integer.load());
+  EXPECT_EQ(3, cxx14::atomic_fetch_xor(&integer, 1));
+  EXPECT_EQ(2, integer.load());
 
-	cxx14::atomic<unsigned char> uc(static_cast<unsigned char>(250));
-	const unsigned char ru = uc.fetch_add(static_cast<unsigned char>(5));
-	EXPECT_EQ(static_cast<unsigned char>(250), ru);
-	EXPECT_EQ(static_cast<unsigned char>(255), uc.load());
-
-	cxx14::atomic<long> l(3L);
-	EXPECT_EQ(3L, l.fetch_add(1L)); /* l = 4 */
-	EXPECT_EQ(4L, l.fetch_sub(2L)); /* l = 2 */
-	EXPECT_EQ(2L, l.fetch_or(2L));  /* l = 2 */
-	EXPECT_EQ(2L, l.fetch_and(1L)); /* l = 0 */
-	EXPECT_EQ(0L, l.fetch_xor(3L)); /* l = 3 */
-	EXPECT_EQ(3L, l.load());
+  cxx14::atomic<unsigned int> unsigned_integer(0u);
+  EXPECT_EQ(0u, cxx14::atomic_fetch_sub(&unsigned_integer, 1u));
+  EXPECT_EQ(UINT_MAX, unsigned_integer.load());
 }

@@ -1,218 +1,242 @@
-/* move 模块 tag<T> 调用点标记契约测试（本库扩展，C++98 移动语义模拟；标准侧只借用
- * [utility.arg.requirements] 的 MoveConstructible/MoveAssignable 概念）：
- * tag<T> 只能显式构造；get() 即使 const tag<T>& 也返回可写 T&（被标记对象必须允许被
- * 搬空）；tag<T&> 引用归一化（无「引用的引用」）；取地址必须绕过用户重载的一元
- * operator&（代理/空指针/const-only 三形态，tag/swap/exchange 均不得被骗）；
- * is_tag / is_rvalue 判定（顶层 cv 忽略、引用不计）。 */
+// move 模块单元测试：tag<T> 调用点标记（契约 docs/test-contract/move.md #1/#2/#3/#9/#28/#30/#31）。
+//
+// 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型 "unit/move/support_move_types.hpp"。
+// 无平台/编译器分支；tag 的「借用凭证」语义只按契约的可观察承诺断言。
+
+#include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
 
-#include <gtest/gtest.h>
+#include "unit/move/support_move_types.hpp"
 
 namespace
 {
 
-/* 计数型 tag 可移动值类型（模块内的“标准移动类型”）。 */
-struct TagPlain
-{
-	int v;
-	int *heap;
+using move_test_support::all_constructions_destroyed;
+using move_test_support::counters;
+using move_test_support::movable;
 
-	explicit TagPlain(int x) : v(x), heap(new int(x)) {}
-	TagPlain(const TagPlain &o) : v(o.v), heap(new int(*o.heap)) {}
-	TagPlain(const cxx14::tag<TagPlain> &o) : v(o.get().v), heap(o.get().heap)
-	{
-		o.get().v = -1;
-		o.get().heap = 0;
-	}
-	TagPlain &operator=(const TagPlain &o)
-	{
-		v = o.v;
-		delete heap;
-		heap = o.heap ? new int(*o.heap) : 0;
-		return *this;
-	}
-	TagPlain &operator=(const cxx14::tag<TagPlain> &o)
-	{
-		v = o.get().v;
-		delete heap;
-		heap = o.get().heap;
-		o.get().v = -1;
-		o.get().heap = 0;
-		return *this;
-	}
-	~TagPlain() { delete heap; }
+// 重载一元 operator& 返回空指针（COM/CComPtr 风格代理）。
+struct null_handle
+{
+	int value;
+	null_handle* operator&() { return 0; }
 };
 
-/* operator& 返回空指针：tag 消费不得段错误。 */
-struct EvilNull
+// 重载一元 operator& 返回「诱饵」真实对象地址（真实地址用 char& 转换取得，
+// 不经过被重载的 operator&）。
+struct proxy_handle
 {
-	int v;
+	int value;
 
-	explicit EvilNull(int x) : v(x) {}
-	EvilNull(const EvilNull &o) : v(o.v) {}
-	EvilNull(const cxx14::tag<EvilNull> &o) : v(o.get().v) { o.get().v = -1; }
-
-	EvilNull *operator&() { return 0; }
-	const EvilNull *operator&() const { return 0; }
-};
-
-/* operator& 返回“代理对象”地址（COM/CComPtr 风格句柄）。 */
-struct EvilProxy
-{
-	int v;
-	char proxy[sizeof(int) * 4];
-
-	explicit EvilProxy(int x) : v(x)
+	static proxy_handle* decoy()
 	{
-		for (int i = 0; i < (int)sizeof(proxy); ++i)
+		static proxy_handle buffer;
+		static proxy_handle* address = 0;
+		if (address == 0)
 		{
-			proxy[i] = 0;
+			address = reinterpret_cast<proxy_handle*>(
+				&reinterpret_cast<char&>(buffer));
 		}
+		return address;
 	}
-	EvilProxy(const EvilProxy &o) : v(o.v)
-	{
-		for (int i = 0; i < (int)sizeof(proxy); ++i)
-		{
-			proxy[i] = 0;
-		}
-	}
-	EvilProxy(const cxx14::tag<EvilProxy> &o) : v(o.get().v) { o.get().v = -1; }
 
-	EvilProxy *operator&() { return reinterpret_cast<EvilProxy *>(proxy); }
-	const EvilProxy *operator&() const { return reinterpret_cast<const EvilProxy *>(proxy); }
+	proxy_handle* operator&() { return decoy(); }
 };
 
-/* 只有 const 版 operator&（const 正确风格）。 */
-struct EvilConstOnly
+// 只有 const 形态的一元 operator&（返回空指针）：对非 const 对象取址会得到
+// const 指针，tag 的地址捕获必须绕过它。
+struct const_only_handle
 {
-	int v;
-
-	explicit EvilConstOnly(int x) : v(x) {}
-	EvilConstOnly(const EvilConstOnly &o) : v(o.v) {}
-	EvilConstOnly(const cxx14::tag<EvilConstOnly> &o) : v(o.get().v) { o.get().v = -1; }
-
-	const EvilConstOnly *operator&() const { return 0; }
+	int value;
+	const const_only_handle* operator&() const { return 0; }
 };
 
 } // namespace
 
+// CONTRACT: move:1 —— explicit tag(T&) 构造、get() 返回可写 T&（即使 const tag<T>&）
 TEST(MoveTag, ConstructGetAndWriteThrough)
 {
-	TagPlain p(7);
-	cxx14::tag<TagPlain> t(p);
-	EXPECT_EQ(7, t.get().v);
+	int value = 7;
+	cxx14::tag<int> marked(value);
+	EXPECT_EQ(7, marked.get());
+	marked.get() = 11;
+	EXPECT_EQ(11, value);
 
-	/* get() 返回可写引用：被标记对象必须允许被搬空。 */
-	t.get().v = 9;
-	EXPECT_EQ(9, p.v);
-	EXPECT_EQ(7, *(p.heap)); /* v 与 *heap 是两份独立存储 */
-
-	/* const tag<T>& 的 get() 仍返回 T&（契约：const 可写语义）。 */
-	const cxx14::tag<TagPlain> &ct = t;
-	ct.get().v = 11;
-	EXPECT_EQ(11, p.v);
+	const cxx14::tag<int>& read_only_view = marked;
+	read_only_view.get() = 13;      // const tag<T>& 上 get() 仍返回可写 T&
+	EXPECT_EQ(13, value);
 }
 
+// CONTRACT: move:1
+// tag 只是借用凭证：打标记本身不构造/不转移被标记对象。
+TEST(MoveTag, MarkingDoesNotOwnOrTransfer)
+{
+	movable::reset();
+	{
+		movable source(3);
+		cxx14::tag<movable> marked = cxx14::move(source);
+		EXPECT_EQ(3, marked.get().value);
+		EXPECT_EQ(0, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(1, movable::count().live);
+		marked.get().value = 5;
+		EXPECT_EQ(5, source.value);
+	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
+}
+
+// CONTRACT: move:2 —— 取地址绕过用户 operator&（返回空指针形态）
+TEST(MoveTag, AddressOfBypassesNullReturningOperatorAddress)
+{
+	null_handle handle;
+	handle.value = 1;
+	cxx14::move(handle).get().value = 2;
+	EXPECT_EQ(2, handle.value);
+}
+
+// CONTRACT: move:2 —— 取地址绕过用户 operator&（返回代理缓冲区形态）
+TEST(MoveTag, AddressOfBypassesProxyReturningOperatorAddress)
+{
+	proxy_handle handle;
+	handle.value = 1;
+	proxy_handle* decoy = &handle;   // 经用户重载的 operator& 拿到诱饵
+	decoy->value = 100;
+
+	cxx14::move(handle).get().value = 2;
+
+	EXPECT_EQ(2, handle.value);              // 真实对象被写好
+	EXPECT_EQ(100, decoy->value);            // 诱饵未被标签触碰
+}
+
+// CONTRACT: move:2 —— 取地址绕过用户 operator&（仅 const 重载形态）
+TEST(MoveTag, AddressOfBypassesConstOnlyOperatorAddress)
+{
+	const_only_handle handle;
+	handle.value = 4;
+	cxx14::move(handle).get().value = 6;
+	EXPECT_EQ(6, handle.value);
+}
+
+// CONTRACT: move:2 —— swap 自交换保护也必须用真实地址（见 swap_test 的正向回归）
+TEST(MoveTag, AddressOfBypassIsObservableThroughWritingTarget)
+{
+	int first = 1;
+	int second = 2;
+	cxx14::tag<int> first_tag(first);
+	cxx14::tag<int> second_tag(second);
+	first_tag.get() = second_tag.get();
+	EXPECT_EQ(2, first);
+	EXPECT_EQ(2, second);
+}
+
+// CONTRACT: move:3 —— tag<T&> 引用归一化：可实例化、get() 返回被引用对象引用
 TEST(MoveTag, ReferenceTagNormalization)
 {
-	/* tag<T&> 必须可实例化（引用归一化，get 返回被引用对象）。 */
-	int x = 5;
-	cxx14::tag<int &> ti(x);
-	EXPECT_EQ(5, ti.get());
-	ti.get() = 6;
-	EXPECT_EQ(6, x);
+	int value = 1;
+	cxx14::tag<int&> int_tag(value);
+	EXPECT_EQ(1, int_tag.get());
+	int_tag.get() = 2;
+	EXPECT_EQ(2, value);
 
-	const int cx = 7;
-	cxx14::tag<const int &> tci(cx);
-	EXPECT_EQ(7, tci.get());
+	const int const_value = 3;
+	cxx14::tag<const int&> const_int_tag(const_value);
+	EXPECT_EQ(3, const_int_tag.get());
 
-	TagPlain p(3);
-	cxx14::tag<TagPlain &> tp(p);
-	tp.get().v = 4;
-	EXPECT_EQ(4, p.v);
-
-	EXPECT_TRUE(!!cxx14::is_tag<cxx14::tag<int &> >::value);
+	movable resource(4);
+	cxx14::tag<movable&> resource_tag(resource);
+	resource_tag.get().value = 5;
+	EXPECT_EQ(5, resource.value);
+	EXPECT_EQ(0, movable::count().tag_ctor);   // 引用标签同样只借用
 }
 
+// CONTRACT: move:9 —— is_tag / is_rvalue：认载体形态、忽略顶层 cv、引用不计
 TEST(MoveTag, IsTagAndIsRvalueTraits)
 {
-	typedef cxx14::tag<TagPlain> tag_t;
-	typedef cxx14::rvalue<TagPlain> rv_t;
+	EXPECT_TRUE(cxx14::is_tag<cxx14::tag<int> >::value);
+	EXPECT_TRUE(cxx14::is_tag<const cxx14::tag<int> >::value);
+	EXPECT_TRUE(cxx14::is_tag<volatile cxx14::tag<int> >::value);
+	EXPECT_TRUE(cxx14::is_tag<cxx14::rvalue<int> >::value);
+	EXPECT_TRUE(cxx14::is_tag<const cxx14::rvalue<int> >::value);
+	EXPECT_TRUE(cxx14::is_tag<cxx14::tag<void> >::value);
 
-	EXPECT_TRUE(!!cxx14::is_tag<tag_t>::value);
-	EXPECT_TRUE(!!cxx14::is_tag<const tag_t>::value);
-	EXPECT_TRUE(!!cxx14::is_tag<volatile tag_t>::value);
-	EXPECT_TRUE(!!cxx14::is_tag<rv_t>::value);
-	EXPECT_TRUE(!!cxx14::is_tag<const rv_t>::value);
-	EXPECT_FALSE(!!cxx14::is_tag<TagPlain>::value);
-	EXPECT_FALSE(!!cxx14::is_tag<tag_t &>::value);
+	EXPECT_FALSE(cxx14::is_tag<int>::value);
+	EXPECT_FALSE(cxx14::is_tag<movable>::value);
+	EXPECT_FALSE(cxx14::is_tag<cxx14::tag<int>&>::value);
+	EXPECT_FALSE(cxx14::is_tag<const cxx14::rvalue<int>&>::value);
 
-	EXPECT_TRUE(!!cxx14::is_rvalue<rv_t>::value);
-	EXPECT_TRUE(!!cxx14::is_rvalue<const rv_t>::value);
-	EXPECT_FALSE(!!cxx14::is_rvalue<tag_t>::value);
-	EXPECT_FALSE(!!cxx14::is_rvalue<TagPlain>::value);
-	EXPECT_FALSE(!!cxx14::is_rvalue<rv_t &>::value);
+	EXPECT_TRUE(cxx14::is_rvalue<cxx14::rvalue<int> >::value);
+	EXPECT_TRUE(cxx14::is_rvalue<const cxx14::rvalue<int> >::value);
+
+	EXPECT_FALSE(cxx14::is_rvalue<cxx14::tag<int> >::value);
+	EXPECT_FALSE(cxx14::is_rvalue<int>::value);
+	EXPECT_FALSE(cxx14::is_rvalue<cxx14::rvalue<int>&>::value);
 }
 
-TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
+// CONTRACT: move:28 —— tag 构造 explicit：普通左值不会隐式变 tag（不会顺手移动）
+TEST(MoveTag, ExplicitTagConstructionIsPureBorrow)
 {
-	/* 三种重载 operator& 的合法形态下 tag 仍取真实地址。
-	 * 判据：通过 tag 写值必须落到原对象；消费后原对象被搬空。 */
-
-	/* (a) operator& 返回空指针：tag 取地址不得被空指针骗。 */
+	movable::reset();
 	{
-		EvilNull e(42);
-		cxx14::tag<EvilNull> t = cxx14::move(e);
-		EXPECT_EQ(42, t.get().v);
-		t.get().v = 43;
-		EXPECT_EQ(43, e.v);
+		movable source(7);
+		const cxx14::tag<movable> borrowed(source);   // 只能显式构造
+		EXPECT_EQ(7, borrowed.get().value);
+		EXPECT_EQ(0, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(1, movable::count().live);
 
-		EvilNull moved(cxx14::move(e));
-		EXPECT_EQ(43, moved.v);
-		EXPECT_EQ(-1, e.v);
+		// move() 显式产生的 tag 可以 copy-init 保存为借用凭证
+		cxx14::tag<movable> from_move = cxx14::move(source);
+		EXPECT_EQ(7, from_move.get().value);
+		EXPECT_EQ(0, movable::count().tag_ctor);
 	}
-
-	/* (b) operator& 返回代理对象地址：tag 不得指向代理缓冲区。 */
-	{
-		EvilProxy e(100);
-		cxx14::tag<EvilProxy> t = cxx14::move(e);
-		EXPECT_EQ(100, t.get().v);
-		t.get().v = 101;
-		EXPECT_EQ(101, e.v);
-		bool proxy_untouched = true;
-		for (int i = 0; i < (int)sizeof(e.proxy); ++i)
-		{
-			if (e.proxy[i] != 0)
-			{
-				proxy_untouched = false;
-			}
-		}
-		EXPECT_TRUE(proxy_untouched);
-
-		EvilProxy moved(cxx14::move(e));
-		EXPECT_EQ(101, moved.v);
-		EXPECT_EQ(-1, e.v);
-	}
-
-	/* (c) 只有 const 版 operator&：裸 & 无法编译。 */
-	{
-		EvilConstOnly e(7);
-		cxx14::tag<EvilConstOnly> t = cxx14::move(e);
-		EXPECT_EQ(7, t.get().v);
-		t.get().v = 8;
-		EXPECT_EQ(8, e.v);
-	}
+	EXPECT_EQ(0, movable::count().live);
 }
 
-/* move 私有的最小元编程别名（来自 detail/traits_minimal.hpp）：false_type/true_type
- * 必须分别解析到标准假/真类型；数组形态判定三件套（is_array 主模板/T[]/T[N]）在
- * move 的平凡移动与函数类型判据里使用。 */
-TEST(MoveTag, DetailMinimalAliasesAndArrayTrait)
+// CONTRACT: move:30 —— tag 只在一条完整表达式内借用；跨语句保存用 rvalue<T>
+TEST(MoveTag, BorrowLifetimeConfinedToFullExpression)
 {
-	EXPECT_FALSE(!!cxx14::move_detail::false_type::value);
-	EXPECT_TRUE(!!cxx14::move_detail::true_type::value);
-	EXPECT_FALSE(!!cxx14::move_detail::is_array<int>::value);
-	EXPECT_TRUE(!!cxx14::move_detail::is_array<int[]>::value);
-	EXPECT_TRUE(!!cxx14::move_detail::is_array<int[3]>::value);
+	movable::reset();
+	{
+		movable source(2);
+		movable target(cxx14::move(source));   // 标记与消费在同一完整表达式内
+		EXPECT_EQ(2, target.value);
+		EXPECT_EQ(2, movable::count().live);
+	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
+
+	// 跨语句保存移动意图：用持有式载体 rvalue<T>，不使用裸 tag
+	{
+		movable source(3);
+		cxx14::rvalue<movable> carrier = cxx14::move(source);
+		EXPECT_FALSE(carrier.empty());
+		movable target(cxx14::move(carrier));
+		EXPECT_EQ(3, target.value);
+	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
+}
+
+// CONTRACT: move:31 —— 移动后源对象「有效但未指定」：可赋值、可析构、不双删
+TEST(MoveTag, MovedFromSourceStaysDestructibleAndAssignable)
+{
+	movable::reset();
+	{
+		movable source(5);
+		movable target(cxx14::move(source));
+		EXPECT_EQ(5, target.value);
+
+		// 不对 moved-from 的具体值做断言：只要求它能被重新赋值
+		source = movable(6);
+		EXPECT_EQ(6, source.value);
+		EXPECT_EQ(2, movable::count().live);
+
+		// 源可被再次用作移动来源（仍然有效）
+		movable second_target(cxx14::move(source));
+		EXPECT_EQ(6, second_target.value);
+	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }

@@ -1,43 +1,38 @@
-/* chrono 契约测试：强制关闭 steady_clock（C 类诚实降级）。黑盒只 include 模块聚合头；
- * `#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 复现"无单调时钟源平台"：此时 steady_clock
- * 类型必须不存在（负向用例证明），system_clock/duration/time_point 必须完好，且
- * CXX14_CHRONO_HAS_STEADY_CLOCK==0（不提供、也不假实现）。 */
+// chrono 能力宏关闭档单元测试：docs/test-contract/chrono.md 的 A/B 行 #39。
+//
+// 契约 #39：CXX14_CHRONO_HAS_STEADY_CLOCK 是公开特性宏；允许以源码内 #define
+// （等价于 -D...=0）强制关闭，复现无单调时钟源平台的裁剪档。关闭后 steady_clock
+// 类型不存在（C 类诚实降级，由负向用例锁定），system_clock / high_resolution_clock
+// 必须保持完好，且宏值不被头文件改写回平台默认值。
+
+#include <gtest/gtest.h>
+
+#include <cxx14/type_traits/type_traits.hpp>
+
+#include <ctime>
 
 #define CXX14_CHRONO_HAS_STEADY_CLOCK 0
 
 #include <cxx14/chrono/chrono.hpp>
 
-#include <gtest/gtest.h>
-
-/* 类型不存在的编译期证明：宏为 0 时 steady_clock 不应被声明。
- * 这里不能直接写 cxx14::chrono::steady_clock（会编译失败使整个 TU 红），
- * 存在性由负向用例 neg_steady_clock_absent.cpp 证明；本 TU 正向验证其余面完好。 */
-#if CXX14_CHRONO_HAS_STEADY_CLOCK
-# error "test setup broken: CXX14_CHRONO_HAS_STEADY_CLOCK must be 0 here"
-#endif
-
-TEST(ChronoSteadyDisabled, SteadyClockNotProvided)
+// CONTRACT: chrono:39 —— 强制关闭档：宏保持 0，墙钟时钟与 hires 别名不受影响
+TEST(ChronoConfig, SteadyClockExplicitlyDisabled)
 {
-	EXPECT_TRUE((CXX14_CHRONO_HAS_STEADY_CLOCK == 0));
-	/* 降级不影响其它时钟/类型 */
-	EXPECT_TRUE((cxx14::chrono::system_clock::is_steady == false));
-	cxx14::chrono::system_clock::time_point now =
-	    cxx14::chrono::system_clock::now();
-	EXPECT_TRUE((now >= cxx14::chrono::system_clock::time_point::min()));
-	EXPECT_TRUE((now <= cxx14::chrono::system_clock::time_point::max()));
-	EXPECT_TRUE((cxx14::chrono::seconds(2).count() == 2));
-	EXPECT_TRUE((cxx14::chrono::duration_cast<cxx14::chrono::milliseconds>(
-			 cxx14::chrono::seconds(1)).count() == 1000));
-}
+  // 强制关闭可以发生在有单调源的平台上：steady 宏为 0 而单调源宏仍可为 1。
+  EXPECT_EQ(0, CXX14_CHRONO_HAS_STEADY_CLOCK);
 
-TEST(ChronoSteadyDisabled, HighResolutionClockFallback)
-{
-	/* steady 关闭时 high_resolution_clock 只能指向 system_clock（实现定义允许），
-	 * 但必须仍可用 */
-	typedef cxx14::chrono::high_resolution_clock hires;
-	hires::time_point t = hires::now();
-	EXPECT_TRUE((t >= hires::time_point::min()));
-	EXPECT_TRUE((t <= hires::time_point::max()));
-	EXPECT_TRUE((hires::is_steady
-		     == cxx14::chrono::system_clock::is_steady));
+  EXPECT_FALSE(cxx14::chrono::system_clock::is_steady);
+  EXPECT_TRUE((cxx14::is_same<cxx14::chrono::high_resolution_clock,
+                              cxx14::chrono::system_clock>::value));
+
+  const cxx14::chrono::system_clock::time_point sample =
+    cxx14::chrono::system_clock::now();
+  EXPECT_TRUE(sample >= cxx14::chrono::system_clock::time_point());
+  const std::time_t as_time_t = cxx14::chrono::system_clock::to_time_t(sample);
+  EXPECT_EQ(as_time_t,
+            cxx14::chrono::system_clock::to_time_t(
+              cxx14::chrono::system_clock::from_time_t(as_time_t)));
+
+  EXPECT_TRUE((cxx14::is_same<cxx14::chrono::high_resolution_clock::duration,
+                              cxx14::chrono::nanoseconds>::value));
 }

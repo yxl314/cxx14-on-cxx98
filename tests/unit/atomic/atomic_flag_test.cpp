@@ -1,63 +1,77 @@
-// atomic_flag_test.cpp —— atomic_flag 契约（[atomics.flag]）
+// atomic 单元测试：atomic_flag 与其自由函数。
 //
-// test_and_set / clear 的返回值与状态迁移；默认构造即 clear（本库文档化差异，
-// ATOMIC_FLAG_INIT 属 D 类不提供）；自由函数 atomic_flag_test_and_set /
-// atomic_flag_clear；同一 flag 的多次 test_and_set 幂等；不同 flag 独立。
-// 黑盒：只 include <cxx14/atomic/atomic.hpp>。
+// 契约来源：docs/test-contract/atomic.md §1 的 A/B 行。本文件覆盖
+//   A16 atomic_flag 默认构造 / test_and_set（返回旧值并置位）/ clear；
+//   A17 自由函数 atomic_flag_test_and_set/atomic_flag_clear；
+//   B2 默认构造即 clear（文档化差异：C++14 依赖 ATOMIC_FLAG_INIT）。
+// 只包含公开聚合头 <cxx14/atomic/atomic.hpp>。无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
 
-TEST(AtomicFlag, TestAndSetStateMachine)
+// CONTRACT: atomic:A16
+// CONTRACT: atomic:B2 —— 默认构造的 flag 处于 clear 状态；test_and_set 返回旧值
+// 并把 flag 置位；clear 后回到 clear；重复 test_and_set 幂等。
+TEST(AtomicFlag, DefaultConstructedFlagIsClearAndStateMachine)
 {
-	cxx14::atomic_flag f; /* 本库默认 clear（文档化差异 B 类） */
-	EXPECT_FALSE(f.test_and_set()); /* 第一次：旧值 clear，返回 false */
-	EXPECT_TRUE(f.test_and_set());  /* 之后：已 set，返回 true */
-
-	f.clear();
-	EXPECT_FALSE(f.test_and_set()); /* clear 后恢复可再次抢占 */
-	EXPECT_TRUE(f.test_and_set());
-	f.clear();
+  cxx14::atomic_flag flag;
+  EXPECT_FALSE(flag.test_and_set()); // 旧值 false，随后置位
+  EXPECT_TRUE(flag.test_and_set());  // 已置位：旧值 true，状态不变
+  EXPECT_TRUE(flag.test_and_set());  // 幂等
+  flag.clear();
+  EXPECT_FALSE(flag.test_and_set()); // 清除后旧值 false
+  flag.clear();
+  flag.clear();                      // 重复 clear 幂等
+  EXPECT_FALSE(flag.test_and_set());
 }
 
-TEST(AtomicFlag, FreeFunctions)
-{
-	cxx14::atomic_flag f;
-	f.clear();
-	EXPECT_FALSE(cxx14::atomic_flag_test_and_set(&f));
-	EXPECT_TRUE(cxx14::atomic_flag_test_and_set(&f));
-	cxx14::atomic_flag_clear(&f);
-	EXPECT_FALSE(cxx14::atomic_flag_test_and_set(&f));
-	cxx14::atomic_flag_clear(&f);
-}
-
+// CONTRACT: atomic:A16 —— 多个 flag 实例互不影响。
 TEST(AtomicFlag, IndependentInstances)
 {
-	cxx14::atomic_flag f1;
-	cxx14::atomic_flag f2;
-	f1.clear();
-	f2.clear();
-	EXPECT_FALSE(f1.test_and_set());
-	EXPECT_FALSE(f2.test_and_set());
-	EXPECT_TRUE(f1.test_and_set());
-	EXPECT_TRUE(f2.test_and_set());
+  cxx14::atomic_flag first;
+  cxx14::atomic_flag second;
+
+  EXPECT_FALSE(first.test_and_set());
+  EXPECT_FALSE(second.test_and_set());
+
+  EXPECT_TRUE(first.test_and_set());
+  EXPECT_TRUE(second.test_and_set());
+
+  first.clear();
+  EXPECT_FALSE(first.test_and_set());
+  EXPECT_TRUE(second.test_and_set()); // second 不受 first 影响
+  second.clear();
+  EXPECT_FALSE(second.test_and_set());
 }
 
+// CONTRACT: atomic:A17 —— 自由函数转调成员，语义相同。
+TEST(AtomicFlag, FreeFunctions)
+{
+  cxx14::atomic_flag flag;
+  EXPECT_FALSE(cxx14::atomic_flag_test_and_set(&flag));
+  EXPECT_TRUE(cxx14::atomic_flag_test_and_set(&flag));
+  cxx14::atomic_flag_clear(&flag);
+  EXPECT_FALSE(cxx14::atomic_flag_test_and_set(&flag));
+  cxx14::atomic_flag_clear(&flag);
+  EXPECT_FALSE(cxx14::atomic_flag_test_and_set(&flag));
+}
+
+// CONTRACT: atomic:A16 —— flag 作为单线程互斥协议：临界区内可见「已置位」，
+// 退出后重新可获取。
 TEST(AtomicFlag, MutexProtocolSingleThread)
 {
-	/* 以 test_and_set/clear 实现最小互斥协议：未持有时可获取、持有中不可获取。 */
-	cxx14::atomic_flag lock;
-	lock.clear();
-	int counter = 0;
+  cxx14::atomic_flag flag;
+  int counter = 0;
 
-	EXPECT_FALSE(lock.test_and_set());
-	++counter; /* 临界区（单线程） */
-	lock.clear();
+  EXPECT_FALSE(flag.test_and_set());
+  ++counter;
+  EXPECT_TRUE(flag.test_and_set()); // 重入被拒绝
+  EXPECT_EQ(1, counter);
+  flag.clear();
 
-	EXPECT_FALSE(lock.test_and_set());
-	++counter;
-	lock.clear();
-
-	EXPECT_EQ(2, counter);
+  EXPECT_FALSE(flag.test_and_set());
+  counter += 10;
+  flag.clear();
+  EXPECT_EQ(11, counter);
 }

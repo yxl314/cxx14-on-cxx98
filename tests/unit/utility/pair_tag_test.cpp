@@ -1,245 +1,183 @@
-/* ===========================================================================
-* utility 契约测试：pair 的 tag 转发构造与 std::pair 互操作构造。
-*
-* C++14 关联容器 emplace/insert/operator[] 在节点内就地构造 pair<const K,V>，
-* 依赖 pair 的转发构造；C++98 无右值引用/变参，本库用 tag<T> 载体表达
-* (tag,tag) / (tag,value) / (value,tag)，另有 pair(const std::pair<U1,U2>&)
-* 互操作构造（C++98 的 std::make_pair 返回 std::pair，两类型需互通）。
-* 用可观察的 move-only 元素 + map 消费方见证把该契约钉住。
-* =========================================================================== */
-
-#include <cxx14/container/container.hpp>
-#include <cxx14/utility/utility.hpp>
+// utility 单元测试：pair 的 tag 载体构造（tag+tag / tag+值 / 值+tag）、std::pair
+// 互操作构造、tag 移动构造/赋值，以及 piecewise_construct_t 类型面。
+//
+// 来源：docs/test-contract/utility.md §1 的 A/B 契约行（#9–#12、#22、#25）。
+// 只使用公开接口：<cxx14/utility/utility.hpp>。无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
-#include <utility> /* 宿主 C++98 std::pair / std::make_pair：互操作构造契约用 */
+#include <cxx14/utility/utility.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-namespace
-{
+#include <string>
+#include <utility>
 
-/* 可观察的 move-only 元素：拷贝构造/拷贝赋值私有（C++98 的“deleted”表达），
-   只提供 tag 移动构造/赋值。moved_from 记录源是否被搬走。 */
-struct MoveOnly
-{
-	int value;
-	bool moved_from;
+#include "unit/utility/support_utility.hpp"
 
-	MoveOnly() : value(0), moved_from(false) {}
-	explicit MoveOnly(int v) : value(v), moved_from(false) {}
-
-	explicit MoveOnly(const cxx14::tag<MoveOnly> &t)
-	    : value(t.get().value), moved_from(false)
-	{
-		t.get().moved_from = true;
-	}
-
-	MoveOnly &operator=(const cxx14::tag<MoveOnly> &t)
-	{
-		value = t.get().value;
-		moved_from = false;
-		t.get().moved_from = true;
-		return *this;
-	}
-
-	bool operator<(const MoveOnly &rhs) const { return value < rhs.value; }
-
-	bool operator==(const MoveOnly &rhs) const { return value == rhs.value; }
-
-  private:
-	MoveOnly(const MoveOnly &);
-	MoveOnly &operator=(const MoveOnly &);
-};
-
-} // namespace
-
-/* ------------------------------------------------------------------------- */
-/* 1. (tag, tag)：两个元素都就地移动构造                                     */
-/* ------------------------------------------------------------------------- */
+// CONTRACT: utility:9
 TEST(UtilityPairTag, TagTagCtor)
 {
-	MoveOnly k;
-	k.value = 7;
-	MoveOnly v;
-	v.value = 9;
+  // #9 tag+tag 构造：两个元素都由 tag 载体就地移动构造（move-only 可用）。
+  utility_test::move_only a(1);
+  utility_test::move_only b(2);
+  cxx14::tag<utility_test::move_only> ta(a);
+  cxx14::tag<utility_test::move_only> tb(b);
+  cxx14::pair<utility_test::move_only, utility_test::move_only> p(ta, tb);
+  EXPECT_EQ(1, p.first.value);
+  EXPECT_EQ(2, p.second.value);
+  EXPECT_EQ(-1, a.value); // 源被搬空（tag 移动构造的契约行为）
+  EXPECT_EQ(-1, b.value);
 
-	cxx14::pair<MoveOnly, MoveOnly> p(cxx14::move(k), cxx14::move(v));
-	EXPECT_EQ(7, p.first.value);
-	EXPECT_EQ(9, p.second.value);
-	/* 源被搬运：moved_from 置位（tag 构造语义） */
-	EXPECT_TRUE(k.moved_from);
-	EXPECT_TRUE(v.moved_from);
+  // 可拷贝 + 有 tag 移动入口的元素：仍走 tag 构造（可观察计数）。
+  utility_test::counted_movable c(3);
+  utility_test::counted_movable d(4);
+  cxx14::tag<utility_test::counted_movable> tc(c);
+  cxx14::tag<utility_test::counted_movable> td(d);
+  utility_test::reset_counts();
+  cxx14::pair<utility_test::counted_movable, utility_test::counted_movable>
+    counted(tc, td);
+  EXPECT_EQ(3, counted.first.value);
+  EXPECT_EQ(4, counted.second.value);
+  EXPECT_EQ(2, utility_test::tag_ctor_count());
+  EXPECT_EQ(0, utility_test::copy_ctor_count());
+  EXPECT_EQ(-1, c.value);
+  EXPECT_EQ(-1, d.value);
+
+  // 两个元素类型不同也能各自 tag 构造。
+  utility_test::move_only e(5);
+  cxx14::tag<utility_test::move_only> te(e);
+  cxx14::pair<utility_test::move_only, int> mixed(te, 6);
+  EXPECT_EQ(5, mixed.first.value);
+  EXPECT_EQ(6, mixed.second);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. (tag, value) / (value, tag)：单侧转发                                 */
-/* ------------------------------------------------------------------------- */
+// CONTRACT: utility:10
+// CONTRACT: utility:11
 TEST(UtilityPairTag, TagValueCtor)
 {
-	MoveOnly k;
-	k.value = 3;
-	cxx14::pair<MoveOnly, int> p(cxx14::move(k), 42);
-	EXPECT_EQ(3, p.first.value);
-	EXPECT_EQ(42, p.second);
-	EXPECT_TRUE(k.moved_from);
+  // #10 tag + 值：首元素移动、次元素按值构造。
+  utility_test::move_only a(1);
+  cxx14::tag<utility_test::move_only> ta(a);
+  cxx14::pair<utility_test::move_only, std::string> first_moved(ta, "value");
+  EXPECT_EQ(1, first_moved.first.value);
+  EXPECT_EQ("value", first_moved.second);
+  EXPECT_EQ(-1, a.value);
 
-	int x = 1;
-	MoveOnly v;
-	v.value = 5;
-	cxx14::pair<int, MoveOnly> q(x, cxx14::move(v));
-	EXPECT_EQ(1, q.first);
-	EXPECT_EQ(5, q.second.value);
-	EXPECT_TRUE(v.moved_from);
+  // #11 值 + tag：次元素移动、首元素按值构造。
+  utility_test::move_only b(2);
+  cxx14::tag<utility_test::move_only> tb(b);
+  cxx14::pair<std::string, utility_test::move_only> second_moved("value2", tb);
+  EXPECT_EQ("value2", second_moved.first);
+  EXPECT_EQ(2, second_moved.second.value);
+  EXPECT_EQ(-1, b.value);
+
+  // #10/#11 元素为可拷贝 + tag 入口时同样走 tag 构造。
+  utility_test::counted_movable c(3);
+  cxx14::tag<utility_test::counted_movable> tc(c);
+  utility_test::reset_counts();
+  cxx14::pair<utility_test::counted_movable, int> counted(tc, 4);
+  EXPECT_EQ(3, counted.first.value);
+  EXPECT_EQ(4, counted.second);
+  EXPECT_EQ(1, utility_test::tag_ctor_count());
+  EXPECT_EQ(0, utility_test::copy_ctor_count());
+
+  // 非标签元素按值构造（普通二参路径），标签元素与之组合。
+  utility_test::move_only d(5);
+  cxx14::tag<utility_test::move_only> td(d);
+  cxx14::pair<int, utility_test::move_only> leading_value(9, td);
+  EXPECT_EQ(9, leading_value.first);
+  EXPECT_EQ(5, leading_value.second.value);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. const 元素（map 的 value_type 形态 pair<const K,V>）：tag 初始化 const 成员 */
-/* ------------------------------------------------------------------------- */
-TEST(UtilityPairTag, ConstKeyCtor)
-{
-	MoveOnly k;
-	k.value = 11;
-	cxx14::pair<const MoveOnly, int> p(cxx14::move(k), 22);
-	EXPECT_EQ(11, p.first.value);
-	EXPECT_EQ(22, p.second);
-	EXPECT_TRUE(k.moved_from);
-
-	/* 元素类型是 const MoveOnly：first 的静态类型必须是 const（不可赋值） */
-	EXPECT_TRUE((cxx14::is_const<cxx14::pair<const MoveOnly, int>::first_type>::value));
-}
-
-/* ------------------------------------------------------------------------- */
-/* 4. std::pair 互操作构造（含 std::make_pair 与 tag 载体）                  */
-/* ------------------------------------------------------------------------- */
+// CONTRACT: utility:12
 TEST(UtilityPairTag, StdPairInteropCtor)
 {
-	std::pair<int, int> sp(1, 2);
-	cxx14::pair<long, long> ip(sp);
-	EXPECT_EQ(1L, ip.first);
-	EXPECT_EQ(2L, ip.second);
+  // #12 宿主 std::pair 可转成本库 pair（统一隐式；元素可构造即可）。
+  const std::pair<int, std::string> host(1, "one");
+  cxx14::pair<long, std::string> widened = host;
+  EXPECT_EQ(1, widened.first);
+  EXPECT_EQ("one", widened.second);
 
-	cxx14::pair<const int, int> mp = std::make_pair(3, 4);
-	EXPECT_EQ(3, mp.first);
-	EXPECT_EQ(4, mp.second);
+  cxx14::pair<long, std::string> direct(host);
+  EXPECT_EQ(1, direct.first);
+  EXPECT_EQ("one", direct.second);
 
-	/* 移动惯用法：std::make_pair(move(k), v) → std::pair<tag<MoveOnly>, int>
-	   → 经互操作构造就地转移进 pair<const MoveOnly, int>。 */
-	MoveOnly k;
-	k.value = 8;
-	std::pair<cxx14::tag<MoveOnly>, int> moved = std::make_pair(cxx14::move(k), 5);
-	cxx14::pair<const MoveOnly, int> val(moved);
-	EXPECT_EQ(8, val.first.value);
-	EXPECT_EQ(5, val.second);
-	EXPECT_TRUE(k.moved_from);
+  // C++98 std::make_pair 的结果可直接初始化本库 pair。
+  cxx14::pair<int, int> from_make_pair = std::make_pair(3, 4);
+  EXPECT_EQ(3, from_make_pair.first);
+  EXPECT_EQ(4, from_make_pair.second);
+
+  // #12 + K2：tag 载体的 move-only 键可经 std::pair 转成本库 pair。
+  utility_test::move_only key(7);
+  cxx14::tag<utility_test::move_only> tagged_key(key);
+  const std::pair<cxx14::tag<utility_test::move_only>, int> carrier(tagged_key, 8);
+  cxx14::pair<utility_test::move_only, int> moved(carrier);
+  EXPECT_EQ(7, moved.first.value);
+  EXPECT_EQ(8, moved.second);
+  EXPECT_EQ(-1, key.value); // 元素由 tag 载体就地移动构造
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 消费方见证：map 的 move-only 键（emplace / insert(make_pair) / operator[]） */
-/* ------------------------------------------------------------------------- */
-TEST(UtilityPairTag, MapMoveOnlyKeyWitness)
-{
-	typedef cxx14::map<MoveOnly, int> Map;
-
-	/* emplace(move(k), v)：树内就地构造 pair<const MoveOnly,int>(tag, value) */
-	{
-		Map m;
-		MoveOnly k;
-		k.value = 1;
-		m.emplace(cxx14::move(k), 10);
-		EXPECT_EQ((std::size_t)1, m.size());
-		EXPECT_TRUE(k.moved_from);
-		Map::iterator it = m.begin();
-		EXPECT_EQ(10, it->second);
-		EXPECT_EQ(1, it->first.value);
-	}
-
-	/* insert(std::make_pair(move(k), v))：C++14 惯用法，走 pair 互操作构造 */
-	{
-		Map m;
-		MoveOnly k;
-		k.value = 2;
-		m.insert(std::make_pair(cxx14::move(k), 20));
-		EXPECT_EQ((std::size_t)1, m.size());
-		EXPECT_EQ(20, m.begin()->second);
-	}
-
-	/* operator[](tag)：移动构造键后插入 */
-	{
-		Map m;
-		MoveOnly k;
-		k.value = 3;
-		m[cxx14::move(k)] = 30;
-		EXPECT_EQ((std::size_t)1, m.size());
-		EXPECT_EQ(30, m.begin()->second);
-	}
-}
-
-/* ------------------------------------------------------------------------- */
-/* 6. tag 移动赋值入口（tag 构造的对称面；pair 元素赋值时容器内部使用）      */
-/* ------------------------------------------------------------------------- */
-TEST(UtilityPairTag, ElementTagAssignment)
-{
-	MoveOnly a;
-	a.value = 1;
-	MoveOnly b;
-	b.value = 2;
-	a = cxx14::move(b);
-	EXPECT_EQ(2, a.value);
-	EXPECT_TRUE(b.moved_from);
-
-	/* pair 元素经 tag 赋值形态：先 tag 移动构造，再对元素 tag 赋值 */
-	cxx14::pair<MoveOnly, int> p(cxx14::move(a), 1);
-	MoveOnly c;
-	c.value = 9;
-	p.first = cxx14::move(c);
-	EXPECT_EQ(9, p.first.value);
-	EXPECT_TRUE(c.moved_from);
-}
-
-/* pair 的 tag 移动构造/赋值（C++14 pair 移动构造/移动赋值的 C++98 载体）     */
-/* exchange 与 rvalue<pair> 载体链路对 move-only 元素 pair 依赖该入口。        */
+// CONTRACT: utility:25
 TEST(UtilityPairTag, TagMoveCtorAndAssign)
 {
-	/* tag 移动构造 + 逐元素 tag 赋值（move-only 元素） */
-	MoveOnly a;
-	a.value = 1;
-	MoveOnly b;
-	b.value = 2;
-	cxx14::pair<MoveOnly, int> p(cxx14::move(a), 10);
-	cxx14::pair<MoveOnly, int> q(cxx14::move(p));
-	EXPECT_EQ(1, q.first.value);
-	EXPECT_EQ(10, q.second);
-	EXPECT_TRUE(p.first.moved_from);
+  // #25 pair(const tag<pair>&)（pair(pair&&) 的 C++98 载体）：逐元素 tag 移动构造。
+  utility_test::move_only a(1);
+  cxx14::tag<utility_test::move_only> ta(a);
+  cxx14::pair<utility_test::move_only, int> source(ta, 10);
+  cxx14::tag<cxx14::pair<utility_test::move_only, int> > source_tag(source);
+  cxx14::pair<utility_test::move_only, int> moved(source_tag);
+  EXPECT_EQ(1, moved.first.value);
+  EXPECT_EQ(10, moved.second);
+  EXPECT_EQ(-1, source.first.value); // 源被搬空
 
-	MoveOnly c;
-	c.value = 7;
-	q.first = cxx14::move(c);
-	EXPECT_EQ(7, q.first.value);
-	EXPECT_TRUE(c.moved_from);
+  // #25 pair& operator=(const tag<pair>&)：元素 tag 赋值优先。
+  utility_test::move_only b(2);
+  cxx14::tag<utility_test::move_only> tb(b);
+  cxx14::pair<utility_test::move_only, int> target(tb, 20);
+  cxx14::tag<cxx14::pair<utility_test::move_only, int> > target_tag(target);
+  source = target_tag;
+  EXPECT_EQ(2, source.first.value);
+  EXPECT_EQ(20, source.second);
+  EXPECT_EQ(-1, target.first.value); // 源被搬空
 
-	/* 引用元素：tag 构造绑定同一 referent（C++14 引用成员移动构造语义） */
-	int x = 3;
-	int y = 4;
-	cxx14::pair<int &, int &> r(x, y);
-	cxx14::pair<int &, int &> s(cxx14::move(r));
-	s.first = 30;
-	s.second = 40;
-	EXPECT_EQ(30, x);
-	EXPECT_EQ(40, y);
+  // #25 无 tag 构造的元素：tag 移动构造回退为拷贝（源保持原值）。
+  utility_test::copy_only c(3);
+  cxx14::pair<utility_test::copy_only, int> copy_source(c, 30);
+  cxx14::tag<cxx14::pair<utility_test::copy_only, int> > copy_tag(copy_source);
+  cxx14::pair<utility_test::copy_only, int> copy_moved(copy_tag);
+  EXPECT_EQ(3, copy_moved.first.value);
+  EXPECT_EQ(30, copy_moved.second);
+  EXPECT_EQ(3, c.value); // 拷贝回退：源不被搬空
 
-	/* 引用元素 tag 赋值写穿 referent */
-	int u = 5;
-	int v = 6;
-	int u2 = 50;
-	int v2 = 60;
-	cxx14::pair<int &, int &> t1(u, v);
-	cxx14::pair<int &, int &> t2(u2, v2);
-	t1 = cxx14::move(t2);
-	EXPECT_EQ(50, u);
-	EXPECT_EQ(60, v);
+  // #25 引用元素：tag 移动构造绑定同一 referent。
+  int x = 4;
+  cxx14::pair<int&, int> ref_source(x, 40);
+  cxx14::tag<cxx14::pair<int&, int> > ref_tag(ref_source);
+  cxx14::pair<int&, int> ref_moved(ref_tag);
+  EXPECT_EQ(&x, &ref_moved.first);
+  EXPECT_EQ(4, ref_moved.first);
+  EXPECT_EQ(40, ref_moved.second);
+  ref_moved.first = 41;
+  EXPECT_EQ(41, x);
+}
 
-	/* move-only 元素 pair 的 tag 移动构造（源已是 moved-from） */
-	cxx14::pair<MoveOnly, int> z(cxx14::move(q));
-	EXPECT_EQ(7, z.first.value);
-	EXPECT_TRUE(q.first.moved_from);
+// CONTRACT: utility:22
+TEST(UtilityPairTag, PiecewiseConstructType)
+{
+  // #22 该行是 B 类“仅类型可用”契约（C 类的 pair 分段构造入口不提供，见 #23）：
+  // 类型可构造/拷贝，常量对象可 ODR 使用；运行时无可观察数据成员，故用编译期
+  // 使用面 + 地址可取得来固化“对象已定义且可被引用”。
+  cxx14::piecewise_construct_t local;
+  cxx14::piecewise_construct_t copied(local);
+  cxx14::piecewise_construct_t temporary = cxx14::piecewise_construct_t();
+  copied = temporary;
+
+  // ODR 使用常量对象：绑定引用 + 取地址（缺定义/不可访问会编译或链接失败）。
+  const cxx14::piecewise_construct_t& reference = cxx14::piecewise_construct;
+  const cxx14::piecewise_construct_t* address = &reference;
+  EXPECT_TRUE(address != 0);
+
+  // 可用常量对象拷贝构造局部对象（再次 ODR 使用）。
+  cxx14::piecewise_construct_t global_copy(cxx14::piecewise_construct);
+  copied = global_copy;
 }

@@ -1,327 +1,144 @@
-// tuple_cat 组合矩阵 + 元素类型保留（C++98 黑盒；[tuple.creation] 20.4.2.4）。
-// 契约：单源 0~8 元 + 双源 1~8 元且总和 <= 8 的 54 种组合矩阵（54 = 9 单源 +
-// 45 双源）；结果元素类型 = 源 tuple 的 tuple_element（不 decay），引用/顶层
-// const 保留，写结果即写源对象；空源重载与值正确性。
-#include <cxx14/tuple/tuple.hpp>
+// tuple 单元测试：tuple_cat 54 组合矩阵（单源 9 + 双源 45）与元素类型保留。
+// 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#18）。
+//
+// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>。纯 C++98；无平台/编译器分支。
+// 矩阵口径：单源元数 0~8（9 组）+ 双源 (a,b) 且 a+b <= 8（45 组）；
+// 结果元素类型 = 源 tuple 的 tuple_element（不 decay），写结果即写源。
 
 #include <gtest/gtest.h>
 
-#include <cstddef>
+#include <cxx14/tuple/tuple.hpp>
 
-namespace
-{
+#include "unit/tuple/support_tuple_types.hpp"
 
-// 0~8 元 tuple 类型（C++98 无类型包展开，显式特化）
-template <int N>
-struct tuple_n;
-
-template <>
-struct tuple_n<0>
+// CONTRACT: tuple:18 —— 单源 0~8 元
+TEST(TupleCat, SingleSourceArities)
 {
-  typedef cxx14::tuple<> type;
-};
-template <>
-struct tuple_n<1>
-{
-  typedef cxx14::tuple<int> type;
-};
-template <>
-struct tuple_n<2>
-{
-  typedef cxx14::tuple<int, int> type;
-};
-template <>
-struct tuple_n<3>
-{
-  typedef cxx14::tuple<int, int, int> type;
-};
-template <>
-struct tuple_n<4>
-{
-  typedef cxx14::tuple<int, int, int, int> type;
-};
-template <>
-struct tuple_n<5>
-{
-  typedef cxx14::tuple<int, int, int, int, int> type;
-};
-template <>
-struct tuple_n<6>
-{
-  typedef cxx14::tuple<int, int, int, int, int, int> type;
-};
-template <>
-struct tuple_n<7>
-{
-  typedef cxx14::tuple<int, int, int, int, int, int, int> type;
-};
-template <>
-struct tuple_n<8>
-{
-  typedef cxx14::tuple<int, int, int, int, int, int, int, int> type;
-};
-
-// 构造 1..N 的 tuple
-template <int N>
-struct make_n;
-
-template <>
-struct make_n<0>
-{
-  static tuple_n<0>::type make() { return cxx14::make_tuple(); }
-};
-template <>
-struct make_n<1>
-{
-  static tuple_n<1>::type make() { return cxx14::make_tuple(1); }
-};
-template <>
-struct make_n<2>
-{
-  static tuple_n<2>::type make() { return cxx14::make_tuple(1, 2); }
-};
-template <>
-struct make_n<3>
-{
-  static tuple_n<3>::type make() { return cxx14::make_tuple(1, 2, 3); }
-};
-template <>
-struct make_n<4>
-{
-  static tuple_n<4>::type make() { return cxx14::make_tuple(1, 2, 3, 4); }
-};
-template <>
-struct make_n<5>
-{
-  static tuple_n<5>::type make() { return cxx14::make_tuple(1, 2, 3, 4, 5); }
-};
-template <>
-struct make_n<6>
-{
-  static tuple_n<6>::type make()
-  {
-    return cxx14::make_tuple(1, 2, 3, 4, 5, 6);
-  }
-};
-template <>
-struct make_n<7>
-{
-  static tuple_n<7>::type make()
-  {
-    return cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7);
-  }
-};
-template <>
-struct make_n<8>
-{
-  static tuple_n<8>::type make()
-  {
-    return cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8);
-  }
-};
-
-// 逐元素校验：前 A 个元素期望 1..A，其余期望 1..(N-A)
-template <typename Tup, int I, int N, int A>
-struct CheckCatValues
-{
-  static void run(const Tup &t)
-  {
-    EXPECT_EQ(I < A ? I + 1 : I - A + 1, cxx14::get<I>(t))
-        << "index " << I;
-    CheckCatValues<Tup, I + 1, N, A>::run(t);
-  }
-};
-template <typename Tup, int N, int A>
-struct CheckCatValues<Tup, N, N, A>
-{
-  static void run(const Tup &) {}
-};
-
-// 单源：tuple_cat(tuple_n<N>)
-template <int N>
-struct SingleCase
-{
-  static void run()
-  {
-    typedef typename tuple_n<N>::type T;
-    T t = make_n<N>::make();
-    T r = cxx14::tuple_cat(t);
-    CheckCatValues<T, 0, N, N>::run(r);
-    EXPECT_TRUE((cxx14::tuple_size<T>::value == N)) << "arity " << N;
-  }
-};
-
-// 双源：tuple_cat(tuple_n<A>, tuple_n<B>)
-template <int A, int B>
-struct PairCase
-{
-  static void run()
-  {
-    typedef typename tuple_n<A>::type TA;
-    typedef typename tuple_n<B>::type TB;
-    typedef typename tuple_n<A + B>::type TR;
-    TA a = make_n<A>::make();
-    TB b = make_n<B>::make();
-    TR r = cxx14::tuple_cat(a, b);
-    CheckCatValues<TR, 0, A + B, A>::run(r);
-    EXPECT_TRUE((cxx14::tuple_size<TR>::value == A + B))
-        << "arity " << A << "+" << B;
-  }
-};
-
-// 枚举单源 0..8
-template <int N>
-struct Singles
-{
-  static void run()
-  {
-    SingleCase<N>::run();
-    Singles<N + 1>::run();
-  }
-};
-template <>
-struct Singles<9>
-{
-  static void run() {}
-};
-
-// 枚举双源 A,B >= 0 且 A+B <= 8（45 组）
-template <int A, int B, bool Done>
-struct Pairs;
-
-template <int A, int B>
-struct Pairs<A, B, false>
-{
-  static void run()
-  {
-    PairCase<A, B>::run();
-    Pairs<A, B + 1, (A + B + 1 > 8)>::run();
-  }
-};
-template <int A, int B>
-struct Pairs<A, B, true>
-{
-  static void run() {}
-};
-template <int A>
-struct AllPairs
-{
-  static void run()
-  {
-    Pairs<A, 0, false>::run();
-    AllPairs<A + 1>::run();
-  }
-};
-template <>
-struct AllPairs<9>
-{
-  static void run() {}
-};
-
-} // namespace
-
-TEST(TupleCat, Matrix54Combinations)
-{
-  Singles<0>::run();
-  AllPairs<0>::run();
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>()) == cxx14::tuple<>());
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1)) == cxx14::make_tuple(1));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2)) == cxx14::make_tuple(1, 2));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3)) == cxx14::make_tuple(1, 2, 3));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4)) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
 }
 
+// CONTRACT: tuple:18 —— 双源：第一源为空（0+1 ... 0+8、0+0）
+TEST(TupleCat, EmptyFirstSource)
+{
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::tuple<>()) == cxx14::tuple<>());
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1)) == cxx14::make_tuple(1));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2)) == cxx14::make_tuple(1, 2));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3)) == cxx14::make_tuple(1, 2, 3));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3, 4)) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3, 4, 5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3, 4, 5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+}
+
+// CONTRACT: tuple:18 —— 双源：两源均非空且总元数 <= 8（45 - 9 - 8 组）
+TEST(TupleCat, NonEmptySourcePairs)
+{
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2)) == cxx14::make_tuple(1, 2));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3)) == cxx14::make_tuple(1, 2, 3));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3, 4)) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3, 4, 5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3, 4, 5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3, 4, 5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::make_tuple(2, 3, 4, 5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3)) == cxx14::make_tuple(1, 2, 3));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3, 4)) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3, 4, 5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3, 4, 5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3, 4, 5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::make_tuple(3, 4, 5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::make_tuple(4)) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::make_tuple(4, 5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::make_tuple(4, 5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::make_tuple(4, 5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::make_tuple(4, 5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4), cxx14::make_tuple(5)) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4), cxx14::make_tuple(5, 6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4), cxx14::make_tuple(5, 6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4), cxx14::make_tuple(5, 6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5), cxx14::make_tuple(6)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5), cxx14::make_tuple(6, 7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5), cxx14::make_tuple(6, 7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6), cxx14::make_tuple(7)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6), cxx14::make_tuple(7, 8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7), cxx14::make_tuple(8)) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+}
+
+// CONTRACT: tuple:18 —— 双源：第二源为空（1+0 ... 8+0）
+TEST(TupleCat, EmptySecondSource)
+{
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1), cxx14::tuple<>()) == cxx14::make_tuple(1));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2), cxx14::tuple<>()) == cxx14::make_tuple(1, 2));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3, 4));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3, 4, 5));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3, 4, 5, 6));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7));
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8), cxx14::tuple<>()) == cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8));
+}
+
+// CONTRACT: tuple:18 —— 结果元素类型 = 源 tuple 元素类型（引用/const 保留）
 TEST(TupleCat, KeepsReferenceAndConstElementTypes)
 {
-  // 单源 tuple<int&> 结果仍为 tuple<int&>，写结果即写源
   int x = 1;
-  cxx14::tuple<int &> tr(x);
-  cxx14::tuple<int &> r = cxx14::tuple_cat(tr);
-  cxx14::get<0>(r) = 42;
-  EXPECT_EQ(42, x);
-  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, cxx14::tuple<int &> >::type,
-                              int &>::value));
+  cxx14::tuple<int &> ref_source(x);
+  cxx14::tuple<int &> ref_cat = cxx14::tuple_cat(ref_source);
+  EXPECT_EQ(1, tuple_test_support::cat_type_code(cxx14::tuple_cat(ref_source)));
+  cxx14::get<0>(ref_cat) = 42;
+  EXPECT_EQ(42, x);                              // 写结果即写源
 
-  // 两源：引用 + 值元素混合
-  int y = 5;
-  cxx14::tuple<int &> ty(y);
-  cxx14::tuple<int &, int> r2 = cxx14::tuple_cat(ty, cxx14::make_tuple(9));
-  cxx14::get<0>(r2) = 6;
-  EXPECT_EQ(6, y);
-  EXPECT_EQ(9, cxx14::get<1>(r2));
+  const int constant = 7;
+  cxx14::tuple<const int &> cref_source(constant);
+  cxx14::tuple<const int &> cref_cat = cxx14::tuple_cat(cref_source);
+  EXPECT_EQ(4, tuple_test_support::cat_type_code(cxx14::tuple_cat(cref_source)));
+  EXPECT_EQ(7, cxx14::get<0>(cref_cat));
 
-  // 顶层 const 保留
-  cxx14::tuple<const int> tc(3);
-  cxx14::tuple<const int> rc = cxx14::tuple_cat(tc);
-  EXPECT_TRUE((cxx14::is_same<
-                  cxx14::tuple_element<0, cxx14::tuple<const int> >::type,
-                  const int>::value));
-  EXPECT_EQ(3, cxx14::get<0>(rc));
+  cxx14::tuple<const int> value_const(5);
+  EXPECT_EQ(2, tuple_test_support::cat_type_code(cxx14::tuple_cat(value_const)));
 
-  // 8 元单源 + 尾部引用元素
-  int z = 7;
-  cxx14::tuple<int, int, int, int, int, int, int, int &> t8(1, 2, 3, 4, 5, 6,
-                                                            7, z);
-  cxx14::tuple<int, int, int, int, int, int, int, int &> r8 =
-      cxx14::tuple_cat(t8);
-  cxx14::get<7>(r8) = 8;
-  EXPECT_EQ(8, z);
+  // 双源：引用 + 顶层 const 均保留
+  cxx14::tuple<int &, const int> mixed =
+    cxx14::tuple_cat(cxx14::tuple<int &>(x), cxx14::tuple<const int>(9));
+  EXPECT_EQ(3, tuple_test_support::cat_type_code(
+                 cxx14::tuple_cat(cxx14::tuple<int &>(x),
+                                  cxx14::tuple<const int>(9))));
+  cxx14::get<0>(mixed) = 43;
+  EXPECT_EQ(43, x);
+  EXPECT_EQ(9, cxx14::get<1>(mixed));
 
-  // 引用 + const 引用混合双源
-  const int ci = 11;
-  cxx14::tuple<int &, const int &> rm(x, ci);
-  cxx14::tuple<int &, const int &> rm2 = cxx14::tuple_cat(rm);
-  EXPECT_TRUE(&cxx14::get<0>(rm2) == &x);
-  EXPECT_TRUE(&cxx14::get<1>(rm2) == &ci);
+  // 值源仍为值类型
+  cxx14::tuple<int> value_source(1);
+  EXPECT_EQ(5, tuple_test_support::cat_type_code(cxx14::tuple_cat(value_source)));
 }
 
-TEST(TupleCat, EmptySources)
+// CONTRACT: tuple:18 —— 空源合法 + 混合值类型
+TEST(TupleCat, EmptySourcesAndMixedValueTypes)
 {
-  // 空源 10 个重载
-  cxx14::tuple<> e;
-  cxx14::tuple<> r00 = cxx14::tuple_cat(e, e);
-  EXPECT_TRUE((cxx14::tuple_size<cxx14::tuple<> >::value == 0));
-  (void)r00;
+  EXPECT_TRUE(cxx14::tuple_cat(cxx14::tuple<>(), cxx14::tuple<>()) ==
+              cxx14::tuple<>());
 
-  cxx14::tuple<int> r1 = cxx14::tuple_cat(cxx14::make_tuple(1), e);
-  EXPECT_EQ(1, cxx14::get<0>(r1));
+  cxx14::tuple<int, long> left(1, 2);
+  cxx14::tuple<double, char> right(3.5, 'a');
+  cxx14::tuple<int, long, double, char> combined =
+    cxx14::tuple_cat(left, right);
+  EXPECT_EQ(1, cxx14::get<0>(combined));
+  EXPECT_EQ(2, cxx14::get<1>(combined));
+  EXPECT_EQ(3.5, cxx14::get<2>(combined));
+  EXPECT_EQ('a', cxx14::get<3>(combined));
 
-  cxx14::tuple<int, double> r2 = cxx14::tuple_cat(cxx14::make_tuple(2, 3.5), e);
-  EXPECT_EQ(2, cxx14::get<0>(r2));
-  EXPECT_EQ(3.5, cxx14::get<1>(r2));
-
-  cxx14::tuple<int, double> r3 = cxx14::tuple_cat(e, cxx14::make_tuple(4, 5.5));
-  EXPECT_EQ(4, cxx14::get<0>(r3));
-  EXPECT_EQ(5.5, cxx14::get<1>(r3));
-
-  cxx14::tuple<int, int, int, int, int, int, int, int> a8(1, 2, 3, 4, 5, 6,
-                                                          7, 8);
-  cxx14::tuple<int, int, int, int, int, int, int, int> r8 =
-      cxx14::tuple_cat(a8, e);
-  EXPECT_EQ(8, cxx14::get<7>(r8));
-
-  // 单源空 tuple
-  cxx14::tuple<> r0 = cxx14::tuple_cat(e);
-  (void)r0;
-}
-
-TEST(TupleCat, MixedValueTypes)
-{
-  cxx14::tuple<char> c1('c');
-  cxx14::tuple<double> c2(2.5);
-  cxx14::tuple<char, double> c3 = cxx14::tuple_cat(c1, c2);
-  EXPECT_EQ('c', cxx14::get<0>(c3));
-  EXPECT_EQ(2.5, cxx14::get<1>(c3));
-
-  cxx14::tuple<int> d1(1);
-  cxx14::tuple<char, double> d2('d', 3.5);
-  cxx14::tuple<int, char, double> d3 = cxx14::tuple_cat(d1, d2);
-  EXPECT_EQ(1, cxx14::get<0>(d3));
-  EXPECT_EQ('d', cxx14::get<1>(d3));
-  EXPECT_EQ(3.5, cxx14::get<2>(d3));
-
-  // 4+4 = 8 元
-  cxx14::tuple<int, char, double, long> e1(1, 'a', 2.5, 3L);
-  cxx14::tuple<short, unsigned, float, bool> e2(
-      static_cast<short>(4), 5u, 6.5f, true);
-  cxx14::tuple<int, char, double, long, short, unsigned, float, bool> e3 =
-      cxx14::tuple_cat(e1, e2);
-  EXPECT_EQ(3L, cxx14::get<3>(e3));
-  EXPECT_EQ(static_cast<short>(4), cxx14::get<4>(e3));
-  EXPECT_EQ(6.5f, cxx14::get<6>(e3));
+  cxx14::tuple<short, unsigned> ints(short(5), 6u);
+  cxx14::tuple<float> floats(7.5f);
+  cxx14::tuple<short, unsigned, float> promoted =
+    cxx14::tuple_cat(ints, floats);
+  EXPECT_EQ(5, cxx14::get<0>(promoted));
+  EXPECT_EQ(6u, cxx14::get<1>(promoted));
+  EXPECT_EQ(7.5f, cxx14::get<2>(promoted));
 }

@@ -1,740 +1,485 @@
-// cxx14::shared_ptr / weak_ptr（纯 C++98 改造版）自测 TU。覆盖构造/赋值/reset/swap、
-// use_count、weak_ptr 的 lock/expired/bad_weak_ptr、循环引用、aliasing、cast、
-// get_deleter、make_shared/allocate_shared（0~8 元）、owner_before、原子函数与并发析构。
-
+// smart_ptr 单元测试：shared_ptr<单对象/数组/void> 的构造、计数、复制/移动、别名、重置。
+//
+// 契约行：S1、S2、S4、S7、S8、S9。
+// 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
+// 无平台/编译器分支；断言对象 = use_count/get()/析构计数/删除器调用。
 #include <gtest/gtest.h>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <cstddef>
-#include <pthread.h>
 
-#include <cxx14/smart_ptr/smart_ptr.hpp>
-
-#include <sstream>
-#include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/move/move.hpp>
 
-struct Counted
+#include "unit/smart_ptr/support_smart_ptr_types.hpp"
+
+#include <cstdlib>
+#include <new>
+
+namespace
 {
-  static int constructed;
-  static int destroyed;
 
-  int v;
-
-  explicit Counted(int __x = 0) : v(__x) { ++constructed; }
-  Counted(const Counted &__o) : v(__o.v) { ++constructed; }
-  ~Counted() { ++destroyed; }
-
-  static int
-  alive()
-  {
-    return constructed - destroyed;
-  }
-};
-
-int Counted::constructed = 0;
-int Counted::destroyed = 0;
-
-// 有状态删除器（get_deleter 的类型必须完整、可比较 typeid）。
-struct Del
+// 控制块分配失败注入：替换全局 operator new，只在测试显式升起标志的瞬间抛
+// std::bad_alloc（其余时间转发 malloc），用于验证 shared_ptr(Y*) 的强保证
+// 「构造抛 bad_alloc 时 delete p」（公开头声明文档化承诺）。
+bool& allocation_failure_armed()
 {
-  int *count;
-
-  explicit Del(int *__c = 0) : count(__c) {}
-
-  template <typename _U>
-  void
-  operator()(_U *__p) const
-  {
-    if (count != 0)
-      ++*count;
-    delete __p;
-  }
-};
-
-struct Three
-{
-  int a;
-  int b;
-  int c;
-
-  Three(int __a, int __b, int __c) : a(__a), b(__b), c(__c) {}
-};
-
-// 5~8 元构造目标：验证 make_shared/allocate_shared 的 4->8 元补齐
-// （对应 GCC 6.4 的变参 make_shared；C++98 里是 0~8 元固定重载）。
-struct Multi
-{
-  int sum;
-
-  Multi(int __a1, int __a2, int __a3, int __a4, int __a5)
-    : sum(__a1 + __a2 + __a3 + __a4 + __a5)
-  {
-  }
-  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6)
-    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6)
-  {
-  }
-  Multi(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6, int __a7)
-    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7)
-  {
-  }
-  Multi(int __a1,
-        int __a2,
-        int __a3,
-        int __a4,
-        int __a5,
-        int __a6,
-        int __a7,
-        int __a8)
-    : sum(__a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7 + __a8)
-  {
-  }
-};
-
-// 继承体系 + 虚析构（dynamic_pointer_cast 需要多态类型）。
-struct Base
-{
-  int b;
-  Base() : b(0) {}
-  virtual ~Base() {}
-};
-
-struct Derived : Base
-{
-  int d;
-  Derived() : d(0) {}
-};
-
-struct Self : cxx14::enable_shared_from_this<Self>
-{
-  int v;
-  Self() : v(0) {}
-};
-
-struct PairLike
-{
-  int first;
-  int second;
-  PairLike() : first(0), second(0) {}
-};
-
-struct Node
-{
-  cxx14::shared_ptr<Node> next;
-  cxx14::weak_ptr<Node> weak_next;
-  int id;
-  explicit Node(int __i) : id(__i) {}
-};
-
-// 自定义 C++98 分配器（验证 allocate_shared 的 rebind/allocate/deallocate
-// 路径）
-// 注意：shared_ptr 会把分配器 rebind 成“控制块类型”，不同 rebind 实例是不同
-// 类型，故计数放在非模板的全局变量里，才能跨 rebind 统计。
-static int g_alloc_count = 0;
-static int g_dealloc_count = 0;
-
-template <typename _Tp>
-struct CountingAlloc
-{
-  typedef _Tp value_type;
-
-  template <typename _Up>
-  struct rebind
-  {
-    typedef CountingAlloc<_Up> other;
-  };
-
-  CountingAlloc() {}
-
-  template <typename _Up>
-  CountingAlloc(const CountingAlloc<_Up> &)
-  {
-  }
-
-  _Tp *
-  allocate(std::size_t __n)
-  {
-    ++g_alloc_count;
-    return static_cast<_Tp *>(::operator new(__n * sizeof(_Tp)));
-  }
-
-  void
-  deallocate(_Tp *__p, std::size_t)
-  {
-    ++g_dealloc_count;
-    ::operator delete(__p);
-  }
-};
-
-// 1. 构造 / 引用计数 / 拷贝 / 移动 / reset / swap
-TEST(SharedPtr, basic)
-{
-  cxx14::shared_ptr<int> empty;
-  EXPECT_TRUE(empty.get() == 0);
-  EXPECT_TRUE(empty.use_count() == 0);
-  EXPECT_TRUE(!empty);
-  EXPECT_TRUE(empty.use_count() != 1);
-
-  cxx14::shared_ptr<int> p(new int(42));
-  EXPECT_TRUE(p.get() != 0);
-  EXPECT_TRUE(*p == 42);
-  EXPECT_TRUE(p.use_count() == 1);
-  EXPECT_TRUE(p.use_count() == 1);
-  EXPECT_TRUE(!!p);
-
-  // 拷贝构造 / 拷贝赋值 / 自赋值。
-  cxx14::shared_ptr<int> q(p);
-  EXPECT_TRUE(q.get() == p.get());
-  EXPECT_TRUE(p.use_count() == 2);
-  EXPECT_TRUE(p.use_count() != 1);
-
-  cxx14::shared_ptr<int> r;
-  r = p;
-  EXPECT_TRUE(r.get() == p.get());
-  EXPECT_TRUE(p.use_count() == 3);
-
-  {
-    cxx14::shared_ptr<int> &same = p;
-    p = same; // self-assignment must not corrupt refcount
-  }
-  EXPECT_TRUE(p.use_count() == 3);
-
-  r.reset();
-  EXPECT_TRUE(r.get() == 0);
-  EXPECT_TRUE(p.use_count() == 2);
-
-  // tag 移动构造。
-  cxx14::shared_ptr<int> moved(cxx14::move(q));
-  EXPECT_TRUE(moved.get() != 0);
-  EXPECT_TRUE(q.get() == 0);
-  EXPECT_TRUE(q.use_count() == 0);
-  EXPECT_TRUE(moved.use_count() == 2);
-
-  // tag 移动赋值。
-  cxx14::shared_ptr<int> moved2;
-  moved2 = cxx14::move(moved);
-  EXPECT_TRUE(moved.get() == 0);
-  EXPECT_TRUE(moved2.get() == p.get());
-  EXPECT_TRUE(moved2.use_count() == 2);
-
-  // 成员 swap / 自由 swap。
-  cxx14::shared_ptr<int> s1(new int(1));
-  cxx14::shared_ptr<int> s2(new int(2));
-  s1.swap(s2);
-  EXPECT_TRUE(*s1 == 2 && *s2 == 1);
-  swap(s1, s2);
-  EXPECT_TRUE(*s1 == 1 && *s2 == 2);
-
-  // reset 的三种形态。
-  s1.reset(new int(3));
-  EXPECT_TRUE(*s1 == 3 && s1.use_count() == 1);
-
-  int del_count = 0;
-  s1.reset(new int(4), Del(&del_count));
-  EXPECT_TRUE(*s1 == 4);
-  EXPECT_TRUE(del_count == 0);
-  s1.reset();
-  EXPECT_TRUE(del_count == 1);
-  EXPECT_TRUE(s1.use_count() == 0);
-
-  // shared_ptr<void>。
-  cxx14::shared_ptr<void> pv(new int(7));
-  EXPECT_TRUE(pv.get() != 0);
-  EXPECT_TRUE(pv.use_count() == 1);
+  static bool armed = false;
+  return armed;
 }
 
-// 2. weak_ptr：lock / expired / use_count / bad_weak_ptr
-TEST(SharedPtr, weak)
+
+using smart_ptr_test_support::array_element;
+using smart_ptr_test_support::del_stats;
+using smart_ptr_test_support::int_deleter;
+using smart_ptr_test_support::base;
+using smart_ptr_test_support::derived;
+using smart_ptr_test_support::tracked;
+
+} // namespace
+
+void* operator new(std::size_t size) throw(std::bad_alloc)
 {
-  cxx14::weak_ptr<int> we;
-  EXPECT_TRUE(we.expired());
-  EXPECT_TRUE(we.use_count() == 0);
-  EXPECT_TRUE(we.lock().get() == 0);
+  if (allocation_failure_armed())
+    {
+      allocation_failure_armed() = false;
+      throw std::bad_alloc();
+    }
+  void* memory = std::malloc(size == 0 ? 1 : size);
+  if (memory == 0)
+    throw std::bad_alloc();
+  return memory;
+}
 
+void operator delete(void* pointer) throw()
+{
+  std::free(pointer);
+}
+
+// CONTRACT: smart_ptr:S1
+// shared_ptr()：空、use_count()==0、get()==0、operator bool 为假。
+TEST(SharedPtr, default_construct)
+{
+  cxx14::shared_ptr<int> empty;
+  EXPECT_EQ(0L, empty.use_count());
+  EXPECT_EQ(static_cast<int*>(0), empty.get());
+  EXPECT_FALSE(static_cast<bool>(empty));
+  EXPECT_FALSE(empty ? true : false);
+
+  cxx14::shared_ptr<tracked> empty_tracked;
+  EXPECT_EQ(0L, empty_tracked.use_count());
+}
+
+// CONTRACT: smart_ptr:S2
+// 裸指针构造：新建控制块、use_count()==1、get() 返回所接管指针。
+TEST(SharedPtr, raw_pointer_construct)
+{
   cxx14::shared_ptr<int> p(new int(5));
-  cxx14::weak_ptr<int> w(p);
-  EXPECT_TRUE(!w.expired());
-  EXPECT_TRUE(w.use_count() == 1);
+  EXPECT_EQ(1L, p.use_count());
+  ASSERT_NE(static_cast<int*>(0), p.get());
+  EXPECT_EQ(5, *p);
+  EXPECT_TRUE(static_cast<bool>(p));
 
+  // nullptr_t 形态与默认构造等价（标准 [util.smartptr.shared.const]/8）。
+  cxx14::shared_ptr<int> from_nullptr((cxx14::nullptr_t)0);
+  EXPECT_EQ(0L, from_nullptr.use_count());
+  EXPECT_EQ(static_cast<int*>(0), from_nullptr.get());
+}
+
+// CONTRACT: smart_ptr:S2
+// T 可为 void：由 shared_ptr<T> 转换构造，共享同一控制块与计数。
+TEST(SharedPtr, void_element_type_from_conversion)
+{
+  cxx14::shared_ptr<int> source(new int(9));
+  cxx14::shared_ptr<void> as_void(source);
+  EXPECT_EQ(source.get(), as_void.get());
+  EXPECT_EQ(2L, source.use_count());
+  EXPECT_EQ(2L, as_void.use_count());
+  EXPECT_TRUE(static_cast<bool>(as_void));
+
+  cxx14::shared_ptr<const void> as_const_void(source);
+  EXPECT_EQ(source.get(), as_const_void.get());
+  EXPECT_EQ(3L, source.use_count());
+
+  as_void.reset();
+  as_const_void.reset();
+  EXPECT_EQ(1L, source.use_count());
+  EXPECT_EQ(9, *source);
+}
+
+// CONTRACT: smart_ptr:S2
+// shared_ptr<T[]>：裸数组指针由 delete[] 释放（BUG-SMARTPTR-001 回归）。
+TEST(SharedPtr, array_element_type_uses_delete_array)
+{
+  array_element::reset();
   {
-    cxx14::shared_ptr<int> l = w.lock();
-    EXPECT_TRUE(l.get() == p.get());
-    EXPECT_TRUE(*l == 5);
-    EXPECT_TRUE(p.use_count() == 2);
+    cxx14::shared_ptr<array_element[]> p(new array_element[3]);
+    EXPECT_EQ(3, array_element::count().live);
+    p.get()[0].value = 11;
+    EXPECT_EQ(11, p.get()[0].value);
+    EXPECT_EQ(1L, p.use_count());
   }
-  EXPECT_TRUE(p.use_count() == 1);
+  EXPECT_EQ(0, array_element::count().live);
+  EXPECT_EQ(3, array_element::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::array_balanced());
 
-  // 从 weak 构造 shared：正常路径。
-  cxx14::shared_ptr<int> from_weak(w);
-  EXPECT_TRUE(from_weak.get() == p.get());
-  EXPECT_TRUE(p.use_count() == 2);
-
-  // 从 expired weak 构造 shared：必须抛 bad_weak_ptr。
-  cxx14::weak_ptr<int> w2;
+  // 共享后再释放：最后一个 owner 触发 delete[]。
+  array_element::reset();
   {
-    cxx14::shared_ptr<int> tmp(new int(9));
-    w2 = tmp;
+    cxx14::shared_ptr<array_element[]> first(new array_element[2]);
+    {
+      cxx14::shared_ptr<array_element[]> second(first);
+      EXPECT_EQ(2L, first.use_count());
+      EXPECT_EQ(2, array_element::count().live);
+    }
+    EXPECT_EQ(1L, first.use_count());
+    EXPECT_EQ(2, array_element::count().live);
   }
-  EXPECT_TRUE(w2.expired());
+  EXPECT_EQ(0, array_element::count().live);
+  EXPECT_EQ(2, array_element::count().dtor);
+}
+
+// CONTRACT: smart_ptr:S2
+// shared_ptr<int[]> 的 int 数组：use_count 与 get() 正常，释放走 delete[]。
+TEST(SharedPtr, int_array_pointer_construct)
+{
+  cxx14::shared_ptr<int[]> p(new int[4]);
+  ASSERT_NE(static_cast<int*>(0), p.get());
+  EXPECT_EQ(1L, p.use_count());
+  p.get()[0] = 3;
+  p.get()[3] = 4;
+  EXPECT_EQ(3, p.get()[0]);
+  EXPECT_EQ(4, p.get()[3]);
+}
+
+// CONTRACT: smart_ptr:S4
+// 复制构造/复制赋值：共享计数 +1；最后一个引用释放对象。
+TEST(SharedPtr, copy_construct_and_assign)
+{
+  tracked::reset();
+  {
+    cxx14::shared_ptr<tracked> first(new tracked(1));
+    EXPECT_EQ(1L, first.use_count());
+
+    cxx14::shared_ptr<tracked> second(first);
+    EXPECT_EQ(2L, first.use_count());
+    EXPECT_EQ(2L, second.use_count());
+    EXPECT_EQ(first.get(), second.get());
+
+    cxx14::shared_ptr<tracked> third;
+    third = second;
+    EXPECT_EQ(3L, first.use_count());
+    EXPECT_EQ(first.get(), third.get());
+    EXPECT_EQ(1, tracked::count().live);
+
+    second.reset();
+    EXPECT_EQ(2L, first.use_count());
+    EXPECT_EQ(1, tracked::count().live);
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_EQ(1, tracked::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+}
+
+// CONTRACT: smart_ptr:S4
+// 移动构造/移动赋值（tag 载体）：目标接手控制块，源置空（use_count 归 0）。
+TEST(SharedPtr, move_construct_and_assign)
+{
+  cxx14::shared_ptr<tracked> source(new tracked(2));
+  tracked* const raw = source.get();
+
+  cxx14::shared_ptr<tracked> moved(cxx14::move(source));
+  EXPECT_EQ(0L, source.use_count());
+  EXPECT_EQ(static_cast<tracked*>(0), source.get());
+  EXPECT_EQ(raw, moved.get());
+  EXPECT_EQ(1L, moved.use_count());
+
+  cxx14::shared_ptr<tracked> target(new tracked(3));
+  target = cxx14::move(moved);
+  EXPECT_EQ(0L, moved.use_count());
+  EXPECT_EQ(raw, target.get());
+  EXPECT_EQ(1L, target.use_count());
+  EXPECT_EQ(1, tracked::count().live);   // target 旧值在接管前被删除
+  target.reset();
+  EXPECT_EQ(0, tracked::count().live);
+}
+
+// CONTRACT: smart_ptr:S4
+// 转换构造/转换赋值：派生 -> 基地址调整；共享同一控制块。
+TEST(SharedPtr, converting_construct_and_assign)
+{
+  cxx14::shared_ptr<derived> source(new derived(6));
+  derived* const raw_derived = source.get();
+  base* const raw_base = raw_derived;
+
+  cxx14::shared_ptr<base> as_base(source);
+  EXPECT_EQ(raw_base, as_base.get());
+  EXPECT_EQ(raw_derived, source.get());
+  EXPECT_EQ(2L, source.use_count());
+  EXPECT_EQ(6, as_base->base_value);
+  EXPECT_EQ(2, as_base->kind());
+
+  cxx14::shared_ptr<base> assigned;
+  assigned = source;
+  EXPECT_EQ(raw_base, assigned.get());
+  EXPECT_EQ(3L, source.use_count());
+
+  // 转换移动：tag 载体。
+  cxx14::shared_ptr<base> moved(cxx14::move(source));
+  EXPECT_EQ(0L, source.use_count());
+  EXPECT_EQ(raw_base, moved.get());
+}
+
+// CONTRACT: smart_ptr:S6
+// shared_ptr(unique_ptr&&)：接管 unique_ptr 的所有权与控制块；源置空、use_count()==1。
+TEST(SharedPtr, unique_ptr_interop)
+{
+  tracked::reset();
+  {
+    cxx14::unique_ptr<tracked> up(new tracked(8));
+    tracked* const raw = up.get();
+    cxx14::shared_ptr<tracked> sp(cxx14::move(up));
+    EXPECT_EQ(static_cast<tracked*>(0), up.get());
+    EXPECT_EQ(raw, sp.get());
+    EXPECT_EQ(1L, sp.use_count());
+    EXPECT_EQ(8, sp->value);
+    EXPECT_EQ(1, tracked::count().live);
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_EQ(1, tracked::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+
+  // 空 unique_ptr：构造空 shared_ptr、不新建控制块。
+  cxx14::unique_ptr<tracked> empty_up;
+  cxx14::shared_ptr<tracked> from_empty(cxx14::move(empty_up));
+  EXPECT_EQ(static_cast<tracked*>(0), from_empty.get());
+  EXPECT_EQ(0L, from_empty.use_count());
+}
+
+// CONTRACT: smart_ptr:S6
+// shared_ptr(unique_ptr<T[]>&)：数组形态由 delete[] 删除器释放（源置空）。
+TEST(SharedPtr, unique_ptr_array_interop)
+{
+  array_element::reset();
+  {
+    cxx14::unique_ptr<array_element[]> up(new array_element[3]);
+    EXPECT_EQ(3, array_element::count().live);
+    cxx14::shared_ptr<array_element[]> sp(cxx14::move(up));
+    EXPECT_EQ(static_cast<array_element*>(0), up.get());
+    EXPECT_EQ(1L, sp.use_count());
+    EXPECT_EQ(3, array_element::count().live);
+    sp.get()[0].value = 5;
+    EXPECT_EQ(5, sp.get()[0].value);
+  }
+  EXPECT_EQ(0, array_element::count().live);
+  EXPECT_EQ(3, array_element::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::array_balanced());
+}
+
+// CONTRACT: smart_ptr:S6
+// shared_ptr(unique_ptr&&) 的引用删除器形态：删除器以 reference_wrapper 保留，
+// 释放时调用原删除器对象。
+TEST(SharedPtr, unique_ptr_reference_deleter_interop)
+{
+  del_stats stats;
+  {
+    int_deleter deleter(&stats);
+    cxx14::unique_ptr<int, int_deleter&> up(new int(9), deleter);
+    cxx14::shared_ptr<int> sp(cxx14::move(up));
+    EXPECT_EQ(static_cast<int*>(0), up.get());
+    EXPECT_EQ(1L, sp.use_count());
+    EXPECT_EQ(9, *sp);
+    EXPECT_EQ(0, stats.calls);
+  }
+  EXPECT_EQ(1, stats.calls);
+  EXPECT_EQ(1, stats.nonnull_calls);
+}
+
+// CONTRACT: smart_ptr:S7
+// 别名构造：get() 为别名指针，共享 owner 计数；空别名合法。
+TEST(SharedPtr, aliasing_construct)
+{
+  cxx14::shared_ptr<tracked> owner(new tracked(17));
+  tracked* const raw_owner = owner.get();
+  const int* const raw_value = &owner->value;
+
+  cxx14::shared_ptr<int> alias(owner, &owner->value);
+  EXPECT_EQ(raw_value, alias.get());
+  EXPECT_EQ(raw_owner, owner.get());
+  EXPECT_EQ(2L, owner.use_count());
+  EXPECT_EQ(2L, alias.use_count());
+  EXPECT_EQ(17, *alias);
+
+  // 空别名：get()==0 但共享 owner（use_count 相同）。
+  cxx14::shared_ptr<int> empty_alias(owner, static_cast<int*>(0));
+  EXPECT_EQ(static_cast<int*>(0), empty_alias.get());
+  EXPECT_EQ(3L, empty_alias.use_count());
+  EXPECT_FALSE(static_cast<bool>(empty_alias));
+
+  empty_alias.reset();
+  alias.reset();
+  EXPECT_EQ(1L, owner.use_count());
+  EXPECT_EQ(17, owner->value);
+}
+
+// CONTRACT: smart_ptr:S7
+// 别名构造的 owner 生命周期：别名引用存活期间原对象不被释放。
+TEST(SharedPtr, aliasing_keeps_owner_alive)
+{
+  tracked::reset();
+  cxx14::shared_ptr<int> alias;
+  {
+    cxx14::shared_ptr<tracked> owner(new tracked(23));
+    alias = cxx14::shared_ptr<int>(owner, &owner->value);
+    EXPECT_EQ(23, *alias);
+    EXPECT_EQ(2L, owner.use_count());
+  }
+  EXPECT_EQ(1, tracked::count().live);   // owner 已析构，但对象仍被别名持有
+  EXPECT_EQ(23, *alias);
+  alias.reset();
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_EQ(1, tracked::count().dtor);
+}
+
+// CONTRACT: smart_ptr:S8
+// reset()/reset(Y*)：释放当前（必要时删除）、换新控制块；计数归零时删除。
+TEST(SharedPtr, reset_series)
+{
+  tracked::reset();
+  {
+    cxx14::shared_ptr<tracked> p(new tracked(1));
+    EXPECT_EQ(1L, p.use_count());
+
+    cxx14::shared_ptr<tracked> keep(p);
+    p.reset();
+    EXPECT_EQ(0L, p.use_count());
+    EXPECT_EQ(1L, keep.use_count());       // 对象仍被 keep 持有
+    EXPECT_EQ(1, tracked::count().live);
+
+    p.reset(new tracked(2));
+    EXPECT_EQ(1L, p.use_count());
+    EXPECT_NE(keep.get(), p.get());
+    EXPECT_EQ(2, tracked::count().live);
+
+    p.reset();
+    EXPECT_EQ(1, tracked::count().live);   // 只删除 p 的新对象，keep 仍持有第一个
+    EXPECT_EQ(1L, keep.use_count());
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+}
+
+// CONTRACT: smart_ptr:S8
+// 析构：计数递减；最后一个 owner 删除对象。
+TEST(SharedPtr, destructor_releases_last_owner)
+{
+  tracked::reset();
+  {
+    cxx14::shared_ptr<tracked> a(new tracked(1));
+    cxx14::shared_ptr<tracked> b(a);
+    EXPECT_EQ(1, tracked::count().live);
+    EXPECT_EQ(2L, a.use_count());
+  }
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_EQ(1, tracked::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
+}
+
+// CONTRACT: smart_ptr:S9
+// get()/operator bool/operator*/operator->/use_count()：观察器一致。
+TEST(SharedPtr, observers)
+{
+  cxx14::shared_ptr<tracked> p(new tracked(29));
+  ASSERT_NE(static_cast<tracked*>(0), p.get());
+  EXPECT_EQ(29, p.get()->value);
+  EXPECT_EQ(29, p->value);
+  EXPECT_EQ(29, (*p).value);
+  EXPECT_TRUE(static_cast<bool>(p));
+  EXPECT_FALSE(!p);
+  EXPECT_EQ(1L, p.use_count());
+
+  cxx14::shared_ptr<tracked> copy(p);
+  EXPECT_EQ(2L, p.use_count());
+  copy.reset();
+  EXPECT_EQ(1L, p.use_count());
+}
+
+// CONTRACT: smart_ptr:S2
+// 控制块分配失败（std::bad_alloc）：shared_ptr(Y*) 必须 delete 所接管的裸指针后
+// 再抛出（公开头文档化承诺）；对象析构计数可见。
+TEST(SharedPtr, raw_pointer_construct_bad_alloc_releases_pointer)
+{
+  tracked::reset();
+  tracked* raw = new tracked(1);
+  EXPECT_EQ(1, tracked::count().live);
+
+  allocation_failure_armed() = true;
   bool threw = false;
   try
     {
-      cxx14::shared_ptr<int> bad(w2);
-      (void)bad;
+      cxx14::shared_ptr<tracked> p(raw);
+      (void)p;
     }
-  catch (const cxx14::bad_weak_ptr &__e)
+  catch (const std::bad_alloc&)
     {
       threw = true;
-      EXPECT_TRUE(std::strcmp(__e.what(), "bad_weak_ptr") == 0);
     }
+  allocation_failure_armed() = false;
+
   EXPECT_TRUE(threw);
+  EXPECT_EQ(0, tracked::count().live);   // 失败路径 delete p
+  EXPECT_EQ(1, tracked::count().dtor);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
 
-  // weak 的 tag 移动。
-  cxx14::weak_ptr<int> w3(cxx14::move(w));
-  EXPECT_TRUE(w.expired());
-  EXPECT_TRUE(w.lock().get() == 0);
-  EXPECT_TRUE(w3.lock().get() == p.get());
-
-  // weak 的拷贝/赋值/swap/reset。
-  cxx14::weak_ptr<int> w4(w3);
-  EXPECT_TRUE(w4.use_count() == w3.use_count());
-  w4.reset();
-  EXPECT_TRUE(w4.expired());
-  cxx14::weak_ptr<int> w5;
-  w5 = p;
-  EXPECT_TRUE(w5.lock().get() == p.get());
-  w3.swap(w5);
-  EXPECT_TRUE(w3.lock().get() == p.get());
-  swap(w3, w5);
-  EXPECT_TRUE(w5.lock().get() == p.get());
+  // 标志复位后正常构造仍可用。
+  cxx14::shared_ptr<tracked> good(new tracked(2));
+  EXPECT_EQ(1L, good.use_count());
+  EXPECT_EQ(2, good->value);
 }
 
-// 3. 循环引用 / enable_shared_from_this / aliasing
-TEST(SharedPtr, cycle_and_esft)
+// CONTRACT: smart_ptr:S4
+// 复制赋值到非空目标：旧值计数递减并释放，目标接手源的共享控制块。
+TEST(SharedPtr, copy_assign_overwrites_existing_owner)
 {
-  // 用 weak 打断循环：销毁后节点析构。
-  cxx14::shared_ptr<Node> a(new Node(1));
-  cxx14::shared_ptr<Node> b(new Node(2));
-  a->next = b;      // a 持有 b 一个强引用
-  b->weak_next = a; // b 只弱引用 a
-  EXPECT_TRUE(a.use_count() == 1);
-  EXPECT_TRUE(b.use_count() == 2);
-  EXPECT_TRUE(!b->weak_next.expired());
-
-  a.reset();
-  EXPECT_TRUE(b->weak_next.expired());
-  // a.reset() 析构 a 时会连带析构 a->next（一个指向 b 的 shared_ptr），
-  // 所以 b 的强引用只剩外部那一个。
-  EXPECT_TRUE(b.use_count() == 1);
-  b.reset();
-
-  // enable_shared_from_this：裸指针构造 + make_shared 构造两条路径。
-  cxx14::shared_ptr<Self> sp(new Self);
-  sp->v = 11;
-  cxx14::shared_ptr<Self> sf = sp->shared_from_this();
-  EXPECT_TRUE(sf.get() == sp.get());
-  EXPECT_TRUE(sp.use_count() == 2);
-
-  const cxx14::shared_ptr<Self> &csp = sp;
-  cxx14::shared_ptr<const Self> csf = csp->shared_from_this();
-  EXPECT_TRUE(csf.get() == sp.get());
-  EXPECT_TRUE(sp.use_count() == 3);
-
-  cxx14::shared_ptr<Self> sms = cxx14::make_shared<Self>();
-  sms->v = 13;
-  EXPECT_TRUE(sms->shared_from_this().get() == sms.get());
-
-  // aliasing 构造：指向对象成员，但与父 shared_ptr 共享控制块。
-  cxx14::shared_ptr<PairLike> pp(new PairLike);
-  pp->first = 21;
-  pp->second = 22;
-  cxx14::shared_ptr<int> pfirst(pp, &pp->first);
-  EXPECT_TRUE(pfirst.get() == &pp->first);
-  EXPECT_TRUE(*pfirst == 21);
-  EXPECT_TRUE(pp.use_count() == 2);
-  EXPECT_TRUE(pfirst.use_count() == 2);
-  // aliasing 出来的指针不参与 delete：pp 释放后 pfirst 才失效。
-  pfirst.reset();
-  EXPECT_TRUE(pp.use_count() == 1);
-}
-
-// 4. 转型 / get_deleter / 删除器
-TEST(SharedPtr, casts_and_deleters)
-{
-  cxx14::shared_ptr<Derived> pd(new Derived);
-  pd->d = 31;
-  pd->b = 32;
-
-  cxx14::shared_ptr<Base> pb(pd); // 隐式转换构造
-  EXPECT_TRUE(pb.get() == static_cast<Base *>(pd.get()));
-  EXPECT_TRUE(pd.use_count() == 2);
-
-  cxx14::shared_ptr<Base> ps = cxx14::static_pointer_cast<Base>(pd);
-  EXPECT_TRUE(ps.get() == static_cast<Base *>(pd.get()));
-
-  cxx14::shared_ptr<Derived> pdc = cxx14::dynamic_pointer_cast<Derived>(pb);
-  EXPECT_TRUE(pdc.get() == pd.get());
-  EXPECT_TRUE(pd.use_count() == 4);
-
-  cxx14::shared_ptr<Derived> pbad
-    = cxx14::dynamic_pointer_cast<Derived>(cxx14::shared_ptr<Base>(new Base));
-  EXPECT_TRUE(pbad.get() == 0);
-
-  cxx14::shared_ptr<const int> pci(new int(33));
-  cxx14::shared_ptr<int> pi = cxx14::const_pointer_cast<int>(pci);
-  EXPECT_TRUE(*pi == 33);
-  EXPECT_TRUE(pi.use_count() == 2);
-
-  // 跨类型比较 / owner_before（GCC 用 common_type<_Tp1*, _Tp2*> 支持）。
-  EXPECT_TRUE(pd.owner_before(pb) == pb.owner_before(pd));
-  EXPECT_TRUE(pd == pb);
-  EXPECT_TRUE(!(pd != pb));
-  EXPECT_TRUE(pb <= pd && pd <= pb);
-  cxx14::shared_ptr<Derived> pd_other(new Derived);
-  EXPECT_TRUE((pb < pd_other) == !(pd_other < pb));
-  EXPECT_TRUE(pb != pd_other);
-
-  // 跨类型 tag 移动：shared_ptr<Derived> -> shared_ptr<Base>。
-  cxx14::shared_ptr<Derived> md(new Derived);
-  md->d = 41;
-  cxx14::shared_ptr<Base> mb(cxx14::move(md));
-  EXPECT_TRUE(md.get() == 0);
-  EXPECT_TRUE(mb.get() != 0);
-  EXPECT_TRUE(static_cast<Derived *>(mb.get())->d == 41);
-  cxx14::shared_ptr<Derived> md2(new Derived);
-  md2->d = 42;
-  cxx14::shared_ptr<Base> mb2;
-  mb2 = cxx14::move(md2);
-  EXPECT_TRUE(md2.get() == 0);
-  EXPECT_TRUE(static_cast<Derived *>(mb2.get())->d == 42);
-
-  // 跨类型拷贝（派生 -> 基类）与 const 化。
-  cxx14::shared_ptr<Derived> md3(new Derived);
-  cxx14::shared_ptr<Base> mb3(md3);
-  cxx14::shared_ptr<const Base> mcb(mb3);
-  EXPECT_TRUE(mcb.get() == mb3.get());
-  EXPECT_TRUE(mb3.use_count() == 3);
-
-  // weak_ptr 跨类型 tag 移动。
-  cxx14::weak_ptr<Derived> wd = md3;
-  cxx14::weak_ptr<Base> wb(cxx14::move(wd));
-  EXPECT_TRUE(wd.expired());
-  EXPECT_TRUE(wb.lock().get() == mb3.get());
-
-  // shared_ptr<void> 转换。
-  cxx14::shared_ptr<Derived> md4(new Derived);
-  cxx14::shared_ptr<void> pv = md4;
-  EXPECT_TRUE(pv.get() == md4.get());
-  EXPECT_TRUE(md4.use_count() == 2);
-  cxx14::shared_ptr<Derived> md5 = cxx14::static_pointer_cast<Derived>(
-    cxx14::static_pointer_cast<void>(md4));
-  EXPECT_TRUE(md5.get() == md4.get());
-
-  // 带删除器构造 + get_deleter。
-  int del_count = 0;
+  tracked::reset();
   {
-    cxx14::shared_ptr<int> p(new int(34), Del(&del_count));
-    EXPECT_TRUE(*p == 34);
-    Del *d = cxx14::get_deleter<Del>(p);
-    EXPECT_TRUE(d != 0);
-    EXPECT_TRUE(d == cxx14::get_deleter<Del>(p));
-    EXPECT_TRUE(d->count == &del_count);
-    EXPECT_TRUE(del_count == 0);
+    cxx14::shared_ptr<tracked> target(new tracked(1));
+    cxx14::shared_ptr<tracked> source(new tracked(2));
+    EXPECT_EQ(2, tracked::count().live);
+
+    target = source;
+    EXPECT_EQ(source.get(), target.get());
+    EXPECT_EQ(2L, source.use_count());
+    EXPECT_EQ(2L, target.use_count());
+    EXPECT_EQ(1, tracked::count().live);   // 旧值已释放
+    EXPECT_EQ(2, target->value);
   }
-  EXPECT_TRUE(del_count == 1);
-
-  // 无删除器的控制块：get_deleter 返回 0。
-  cxx14::shared_ptr<int> plain(new int(35));
-  EXPECT_TRUE(cxx14::get_deleter<Del>(plain) == 0);
-
-  // 分配器 + 删除器三参数构造 / 三参数 reset。
-  CountingAlloc<int> alloc;
-  int del_count2 = 0;
-  int allocs_before_del = g_alloc_count;
-  int deallocs_before_del = g_dealloc_count;
-  {
-    cxx14::shared_ptr<int> pa(new int(36), Del(&del_count2), alloc);
-    EXPECT_TRUE(*pa == 36);
-    EXPECT_TRUE(pa.use_count() == 1);
-    EXPECT_TRUE(g_alloc_count == allocs_before_del + 1);
-    pa.reset(new int(37), Del(&del_count2), alloc);
-    EXPECT_TRUE(*pa == 37);
-    EXPECT_TRUE(g_alloc_count == allocs_before_del + 2);
-  }
-  EXPECT_TRUE(del_count2 == 2);
-  EXPECT_TRUE(g_dealloc_count == deallocs_before_del + 2);
+  EXPECT_EQ(0, tracked::count().live);
+  EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
 }
 
-// 5. make_shared / allocate_shared
-TEST(SharedPtr, make_shared)
+// CONTRACT: smart_ptr:S4
+// 空 shared_ptr 的复制/赋值：控制块为空时计数路径不触碰、语义保持为空。
+TEST(SharedPtr, empty_copy_and_assign)
 {
-  cxx14::shared_ptr<int> p0 = cxx14::make_shared<int>();
-  EXPECT_TRUE(p0.get() != 0);
-  EXPECT_TRUE(*p0 == 0);
-  EXPECT_TRUE(p0.use_count() == 1);
+  cxx14::shared_ptr<int> empty;
+  cxx14::shared_ptr<int> copy(empty);
+  EXPECT_EQ(0L, copy.use_count());
+  EXPECT_EQ(static_cast<int*>(0), copy.get());
 
-  cxx14::shared_ptr<int> p1 = cxx14::make_shared<int>(41);
-  EXPECT_TRUE(*p1 == 41);
+  cxx14::shared_ptr<int> assigned;
+  assigned = empty;
+  EXPECT_EQ(0L, assigned.use_count());
 
-  cxx14::shared_ptr<Three> p2 = cxx14::make_shared<Three>(1, 2, 3);
-  EXPECT_TRUE(p2->a == 1 && p2->b == 2 && p2->c == 3);
-
-  cxx14::shared_ptr<Three> p3 = cxx14::make_shared<Three>(4, 5, 6);
-  EXPECT_TRUE(p3->a == 4 && p3->b == 5 && p3->c == 6);
-  EXPECT_TRUE(p3.use_count() == 1);
-
-  // 5~8 元：make_shared 与 GCC 6.4 变参版同形，逐档验证。
+  // 非空目标赋空：旧值释放、目标回到空。
+  tracked::reset();
   {
-    cxx14::shared_ptr<Multi> m5 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5);
-    EXPECT_TRUE(m5->sum == 15);
-    EXPECT_TRUE(m5.use_count() == 1);
-    cxx14::shared_ptr<Multi> m6 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6);
-    EXPECT_TRUE(m6->sum == 21);
-    cxx14::shared_ptr<Multi> m7
-      = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7);
-    EXPECT_TRUE(m7->sum == 28);
-    cxx14::shared_ptr<Multi> m8
-      = cxx14::make_shared<Multi>(1, 2, 3, 4, 5, 6, 7, 8);
-    EXPECT_TRUE(m8->sum == 36);
-    EXPECT_TRUE(m8.use_count() == 1);
+    cxx14::shared_ptr<tracked> target(new tracked(3));
+    cxx14::shared_ptr<tracked> empty_tracked;
+    target = empty_tracked;
+    EXPECT_EQ(0L, target.use_count());
+    EXPECT_EQ(0, tracked::count().live);
+    EXPECT_EQ(1, tracked::count().dtor);
   }
 
-  // 5~8 元 + allocate_shared（走 allocator_traits::construct 的 5~8 元钩子，
-  // 分配/释放各恰好一次）。
-  {
-    CountingAlloc<Multi> m_alloc;
-    int allocs_before = g_alloc_count;
-    int deallocs_before = g_dealloc_count;
-    {
-      cxx14::shared_ptr<Multi> a5
-        = cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5);
-      EXPECT_TRUE(a5->sum == 15);
-      cxx14::shared_ptr<Multi> a8
-        = cxx14::allocate_shared<Multi>(m_alloc, 1, 2, 3, 4, 5, 6, 7, 8);
-      EXPECT_TRUE(a8->sum == 36);
-      EXPECT_TRUE(a8.use_count() == 1);
-      EXPECT_TRUE(g_alloc_count == allocs_before + 2);
-      EXPECT_TRUE(g_dealloc_count == deallocs_before);
-    }
-    EXPECT_TRUE(g_dealloc_count == deallocs_before + 2);
-  }
-
-  // const 元素类型（make_shared<const T>）。
-  cxx14::shared_ptr<const int> pc = cxx14::make_shared<const int>(43);
-  EXPECT_TRUE(*pc == 43);
-
-  // 自定义 C++98 分配器。
-  CountingAlloc<Three> alloc;
-  int allocs_before = g_alloc_count;
-  int deallocs_before = g_dealloc_count;
-  {
-    cxx14::shared_ptr<Three> pa = cxx14::allocate_shared<Three>(alloc, 7, 8, 9);
-    EXPECT_TRUE(pa->a == 7 && pa->b == 8 && pa->c == 9);
-    EXPECT_TRUE(pa.use_count() == 1);
-    EXPECT_TRUE(g_alloc_count == allocs_before + 1);
-    EXPECT_TRUE(g_dealloc_count == deallocs_before);
-  }
-  EXPECT_TRUE(g_dealloc_count == deallocs_before + 1);
-}
-
-// 6. owner_before / owner_less / 比较
-TEST(SharedPtr, owner)
-{
-  cxx14::shared_ptr<int> a(new int(1));
-  cxx14::shared_ptr<int> b = a;
-  cxx14::weak_ptr<int> wa = a;
-
-  EXPECT_TRUE(!a.owner_before(b));
-  EXPECT_TRUE(!b.owner_before(a));
-  EXPECT_TRUE(!a.owner_before(wa));
-  EXPECT_TRUE(!wa.owner_before(a));
-
-  cxx14::shared_ptr<int> c(new int(2));
-  EXPECT_TRUE(a.owner_before(c) != c.owner_before(a));
-
-  cxx14::owner_less<cxx14::shared_ptr<int> > less;
-  EXPECT_TRUE(!less(a, b));
-  EXPECT_TRUE(less(a, c) == a.owner_before(c));
-
-  // 相等/大小比较（同一类型）。
-  EXPECT_TRUE(a == b);
-  EXPECT_TRUE(!(a != b));
-  EXPECT_TRUE(a != c);
-  EXPECT_TRUE(a <= b && a >= b);
-  EXPECT_TRUE(!(a < b) && !(b < a));
-  EXPECT_TRUE((a < c) == !(c < a));
-  EXPECT_TRUE(a != c);
-}
-
-// 7. shared_ptr_atomic 自由函数
-TEST(SharedPtr, atomic)
-{
-  cxx14::shared_ptr<int> p(new int(51));
-
-  EXPECT_TRUE(cxx14::atomic_is_lock_free(&p) == false);
-
-  cxx14::shared_ptr<int> loaded = cxx14::atomic_load(&p);
-  EXPECT_TRUE(loaded.get() == p.get());
-  EXPECT_TRUE(p.use_count() == 2);
-
-  cxx14::shared_ptr<int> stored(new int(52));
-  cxx14::atomic_store(&p, stored);
-  EXPECT_TRUE(p.get() == stored.get());
-  EXPECT_TRUE(!cxx14::atomic_is_lock_free(&p));
-
-  cxx14::shared_ptr<int> old
-    = cxx14::atomic_exchange(&p, cxx14::shared_ptr<int>(new int(53)));
-  EXPECT_TRUE(*old == 52);
-  EXPECT_TRUE(*p == 53);
-
-  // CAS 成功。
-  cxx14::shared_ptr<int> expected = p;
-  cxx14::shared_ptr<int> desired(new int(54));
-  bool ok = cxx14::atomic_compare_exchange_strong(&p, &expected, desired);
-  EXPECT_TRUE(ok);
-  EXPECT_TRUE(*p == 54);
-  EXPECT_TRUE(p.get() == desired.get());
-
-  // CAS 失败：p 不变，expected 被更新为 p 的当前值。
-  cxx14::shared_ptr<int> expected2(new int(99));
-  cxx14::shared_ptr<int> desired2(new int(55));
-  ok = cxx14::atomic_compare_exchange_strong(&p, &expected2, desired2);
-  EXPECT_TRUE(!ok);
-  EXPECT_TRUE(*p == 54);
-  EXPECT_TRUE(expected2.get() == p.get());
-
-  // weak 版本（失败路径）。
-  cxx14::shared_ptr<int> expected3(new int(97));
-  cxx14::shared_ptr<int> desired3(new int(56));
-  ok = cxx14::atomic_compare_exchange_weak(&p, &expected3, desired3);
-  EXPECT_TRUE(!ok);
-  EXPECT_TRUE(expected3.get() == p.get());
-  EXPECT_TRUE(*p == 54);
-}
-
-// 8. unique_ptr 互操作（4 处模板实例化）
-TEST(SharedPtr, unique_interop)
-{
-  int del_count = 0;
-
-  // (1) 构造 shared_ptr 自 unique_ptr（tag 入口）。
-  cxx14::unique_ptr<int, Del> u1(new int(61), Del(&del_count));
-  cxx14::shared_ptr<int> s1(cxx14::move(u1));
-  EXPECT_TRUE(u1.get() == 0);
-  EXPECT_TRUE(*s1 == 61);
-  EXPECT_TRUE(s1.use_count() == 1);
-  EXPECT_TRUE(del_count == 0);
-
-  // (2) 赋值 shared_ptr = unique_ptr。
-  cxx14::unique_ptr<int, Del> u2(new int(62), Del(&del_count));
-  cxx14::shared_ptr<int> s2;
-  s2 = cxx14::move(u2);
-  EXPECT_TRUE(u2.get() == 0);
-  EXPECT_TRUE(*s2 == 62);
-  EXPECT_TRUE(del_count == 0);
-
-  s1.reset();
-  EXPECT_TRUE(del_count == 1);
-  s2.reset();
-  EXPECT_TRUE(del_count == 2);
-
-  // (3)/(4) 是 __shared_count / __shared_ptr 里的 tag 构造入口，已由上面两条
-  // 语句覆盖；再验证派生到基类的转换构造（模板转换移动）。
-  cxx14::unique_ptr<Derived, Del> u3(new Derived, Del(&del_count));
-  cxx14::shared_ptr<Base> sb(cxx14::move(u3));
-  EXPECT_TRUE(u3.get() == 0);
-  EXPECT_TRUE(sb.get() != 0);
-  sb.reset();
-  EXPECT_TRUE(del_count == 3);
-}
-
-// 9. 4 线程并发拷贝 / weak lock / 析构
-struct ThreadArg
-{
-  cxx14::shared_ptr<Counted> *p;
-  int iters;
-  int errors;
-};
-
-static void *
-thread_worker(void *__arg)
-{
-  ThreadArg *a = static_cast<ThreadArg *>(__arg);
-  for (int i = 0; i < a->iters; ++i)
-    {
-      cxx14::shared_ptr<Counted> local = *a->p; // 拷贝构造
-      cxx14::shared_ptr<Counted> local2;
-      local2 = local;                           // 拷贝赋值
-      cxx14::shared_ptr<Counted> local3(local); // 拷贝构造
-      cxx14::weak_ptr<Counted> w(local);
-      cxx14::shared_ptr<Counted> from_weak = w.lock();
-      if (from_weak.get() != a->p->get())
-        ++a->errors;
-      if (local.use_count() < 4)
-        ++a->errors;
-    }
-  return 0;
-}
-
-TEST(SharedPtr, threads)
-{
-  Counted::constructed = 0;
-  Counted::destroyed = 0;
-
-  cxx14::shared_ptr<Counted> p(new Counted(71));
-  EXPECT_TRUE(Counted::alive() == 1);
-
-  enum
-  {
-    THREADS = 4,
-    ITERS = 2000
-  };
-  pthread_t tids[THREADS];
-  ThreadArg args[THREADS];
-
-  for (int i = 0; i < THREADS; ++i)
-    {
-      args[i].p = &p;
-      args[i].iters = ITERS;
-      args[i].errors = 0;
-      int rc = pthread_create(&tids[i], 0, thread_worker, &args[i]);
-      EXPECT_TRUE(rc == 0);
-    }
-
-  for (int i = 0; i < THREADS; ++i)
-    {
-      pthread_join(tids[i], 0);
-      EXPECT_TRUE(args[i].errors == 0);
-    }
-
-  EXPECT_TRUE(p.use_count() == 1);
-  EXPECT_TRUE(Counted::alive() == 1);
-  EXPECT_TRUE(Counted::constructed == 1);
-
-  p.reset();
-  EXPECT_TRUE(Counted::alive() == 0);
-  EXPECT_TRUE(Counted::destroyed == 1);
-}
-
-/* shared_ptr I/O（[util.smartptr.shared.io]）：operator<< 输出存储指针，
- * 与直接流输出 get() 的宿主格式一致（误改成 <<= 会立即编译失败）。 */
-TEST(SharedPtr, OstreamPrintsStoredPointer)
-{
-	int *__raw = new int(7);
-	cxx14::shared_ptr<int> __p(__raw);
-	std::ostringstream __want;
-	__want << __p.get();
-	std::ostringstream __got;
-	__got << __p;
-	EXPECT_EQ(__want.str(), __got.str());
-
-	cxx14::shared_ptr<int> __null_ptr;
-	std::ostringstream __want_null;
-	__want_null << __null_ptr.get();
-	std::ostringstream __got_null;
-	__got_null << __null_ptr;
-	EXPECT_EQ(__want_null.str(), __got_null.str());
+  // 空 -> 空赋值（源与目标控制块都为空）。
+  empty = assigned;
+  EXPECT_EQ(0L, empty.use_count());
 }

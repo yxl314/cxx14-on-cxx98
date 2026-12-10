@@ -1,331 +1,270 @@
-/* ===========================================================================
-* move 模块契约测试：rvalue<T> 持有式载体的生命周期（构件 2) 公开文档）。
-*
-* 载体就地对齐存储；explicit rvalue(T*) 接管堆对象、explicit rvalue(T&) 构造即
-* 窃取（有 tag 移动构造用移动，否则拷贝）；release() 交回所有权；未被消费时
-* 析构回收（不泄漏），empty() 报告是否仍持有对象。
-* 单次消费契约：被 tag 借用消费后载体仍持 moved-from 空壳，empty() 仍为 false。
-* =========================================================================== */
-
-#include <cxx14/move/move.hpp>
+// move 模块单元测试：rvalue<T> 持有式载体（契约 #4/#7/#33/#34）。
+//
+// 只使用公开接口：<cxx14/move/move.hpp>、<cxx14/type_traits/type_traits.hpp>
+// （对齐口径走公开 alignment_of）+ 共享辅助类型。
+// 本 TU 替换全局 operator new/delete 以对「载体就地存储 = 0 次额外堆分配」记账
+// （契约 #33 的 g_heap_news 口径）；计数区间内不调用任何 gtest 宏。
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdlib>
+#include <new>
+
+#include <cxx14/move/move.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+
+#include "unit/move/support_move_types.hpp"
+
+// 全局堆记账（本 TU 独占一个测试程序，替换只影响本目标的全部 new/delete）。
+namespace
+{
+	unsigned long g_heap_new_calls = 0;
+	unsigned long g_heap_delete_calls = 0;
+
+	// long double 成员给出本实现最严格的自然对齐，用于验证载体内部存储地址。
+	struct wide_storage
+	{
+		long double value;
+	};
+}
+
+void* operator new(std::size_t size) throw(std::bad_alloc)
+{
+	++g_heap_new_calls;
+	void* raw = std::malloc(size == 0 ? 1 : size);
+	if (raw == 0)
+	{
+		throw std::bad_alloc();
+	}
+	return raw;
+}
+
+void operator delete(void* raw) throw()
+{
+	if (raw != 0)
+	{
+		++g_heap_delete_calls;
+		std::free(raw);
+	}
+}
 
 namespace
 {
 
-int g_copies = 0;
-int g_heap_news = 0;
-int g_heap_deletes = 0;
-int g_tag_moves = 0;
-int g_copies_assign = 0;
-int g_tag_assigns = 0;
-int g_destroys = 0;
-
-void reset_counters()
-{
-	g_copies = 0;
-	g_heap_news = 0;
-	g_heap_deletes = 0;
-	g_tag_moves = 0;
-	g_copies_assign = 0;
-	g_tag_assigns = 0;
-	g_destroys = 0;
-}
-
-/* tag 可移动值类型：资源在成员指针里，便于用分配计数验证不泄漏。 */
-struct Tracked
-{
-	int v;
-	int *heap;
-
-	explicit Tracked(int x) : v(x), heap(new int(x)) {}
-	Tracked(const Tracked &o) : v(o.v), heap(new int(*o.heap)) { ++g_copies; }
-	Tracked(const cxx14::tag<Tracked> &o) : v(o.get().v), heap(o.get().heap)
-	{
-		++g_tag_moves;
-		o.get().v = -1;
-		o.get().heap = 0;
-	}
-	Tracked &operator=(const Tracked &o)
-	{
-		++g_copies_assign;
-		v = o.v;
-		delete heap;
-		heap = o.heap ? new int(*o.heap) : 0;
-		return *this;
-	}
-	Tracked &operator=(const cxx14::tag<Tracked> &o)
-	{
-		++g_tag_assigns;
-		v = o.get().v;
-		delete heap;
-		heap = o.get().heap;
-		o.get().v = -1;
-		o.get().heap = 0;
-		return *this;
-	}
-	~Tracked()
-	{
-		++g_destroys;
-		delete heap;
-	}
-
-	/* 类级 operator new/delete：真实记账“堆壳”分配/释放（rvalue 内部
-	   placement-new 走 ::new，不经过这里）。 */
-	static void *operator new(::std::size_t __n)
-	{
-		++g_heap_news;
-		return ::operator new(__n);
-	}
-	static void operator delete(void *__p)
-	{
-		++g_heap_deletes;
-		::operator delete(__p);
-	}
-};
-
-/* 无 tag 移动入口的纯拷贝类型：载体走拷贝回退协议。 */
-struct CopyOnly
-{
-	int v;
-
-	explicit CopyOnly(int x) : v(x) {}
-	CopyOnly(const CopyOnly &o) : v(o.v) { ++g_copies; }
-	CopyOnly &operator=(const CopyOnly &o)
-	{
-		++g_copies_assign;
-		v = o.v;
-		return *this;
-	}
-};
+using move_test_support::all_constructions_destroyed;
+using move_test_support::copy_only;
+using move_test_support::movable;
 
 } // namespace
 
-TEST(MoveRvalue, HeapPointerConstructorStealsAndDeletesShell)
-{
-	reset_counters();
-	Tracked *p = new Tracked(5);
-	{
-		cxx14::rvalue<Tracked> r(p);
-		EXPECT_FALSE(r.empty());
-		EXPECT_EQ(5, r.get().v);
-		EXPECT_EQ(1, g_tag_moves); /* 窃取走 tag 移动构造 */
-		EXPECT_EQ(5, *(r.get().heap));
-		EXPECT_EQ(1, g_heap_news);   /* 堆壳在构造时释放 */
-		EXPECT_EQ(1, g_heap_deletes);
-	}
-
-	/* 未消费：析构回收存储中的对象 -> 资源释放，不泄漏。
-	   g_destroys=2：堆壳 delete（~Tracked 跑一次）+ 载体存储对象析构。 */
-	EXPECT_EQ(2, g_destroys);
-	EXPECT_EQ(1, g_heap_news);
-	EXPECT_EQ(1, g_heap_deletes);
-	EXPECT_EQ(0, g_copies);
-	EXPECT_EQ(0, g_copies_assign);
-}
-
-TEST(MoveRvalue, NullPointerConstructorGivesEmptyCarrier)
-{
-	reset_counters();
-	{
-		cxx14::rvalue<Tracked> r(static_cast<Tracked *>(0));
-		EXPECT_TRUE(r.empty());
-		EXPECT_EQ(static_cast<Tracked *>(0), r.release());
-		EXPECT_TRUE(r.empty());
-	}
-	EXPECT_EQ(0, g_destroys);
-	EXPECT_EQ(0, g_tag_moves);
-
-	/* 工厂形态：make_rvalue(0) 也是空载体。 */
-	cxx14::rvalue<Tracked> r2 = cxx14::make_rvalue(static_cast<Tracked *>(0));
-	EXPECT_TRUE(r2.empty());
-}
-
+// CONTRACT: move:4 —— rvalue(T&) 构造即窃取（源进入未指定态，载体持有对象）
 TEST(MoveRvalue, LvalueConstructorSteals)
 {
-	reset_counters();
-	Tracked src(9);
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> r(src);
-		EXPECT_FALSE(r.empty());
-		EXPECT_EQ(9, r.get().v);
-		EXPECT_EQ(-1, src.v);            /* 源进入“有效但内容未指定” */
-		EXPECT_EQ(static_cast<int *>(0), src.heap);
-		EXPECT_EQ(1, g_tag_moves);
+		movable source(9);
+		cxx14::rvalue<movable> carrier(source);
+		EXPECT_FALSE(carrier.empty());
+		EXPECT_EQ(9, carrier.get().value);
+		EXPECT_EQ(1, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(2, movable::count().live);
 	}
-	/* 载体析构回收窃取来的对象。 */
-	EXPECT_EQ(1, g_destroys);
-	/* 源对象仍可析构/赋值（有效状态）。 */
-	src.v = 3;
-	EXPECT_EQ(3, src.v);
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-TEST(MoveRvalue, TagConstructorIsImplicitForCopyInitWrapping)
+// CONTRACT: move:4 —— rvalue(const tag<T>&) 非 explicit：载体可 copy-init 保存移动意图
+TEST(MoveRvalue, TagConstructorTransfers)
 {
-	reset_counters();
-	Tracked src(4);
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> w = cxx14::move(src); /* copy-init 存包装合法 */
-		EXPECT_FALSE(w.empty());
-		EXPECT_EQ(4, w.get().v);
-		EXPECT_EQ(1, g_tag_moves);
+		movable source(4);
+		cxx14::rvalue<movable> carrier = cxx14::move(source);
+		EXPECT_FALSE(carrier.empty());
+		EXPECT_EQ(4, carrier.get().value);
+		EXPECT_EQ(1, movable::count().tag_ctor);
 	}
-	EXPECT_EQ(1, g_destroys);
+	EXPECT_EQ(0, movable::count().live);
 }
 
-TEST(MoveRvalue, CopyIsTransfer)
+// CONTRACT: move:4 —— 复制即转移：复制构造把源载体搬空，所有权唯一
+TEST(MoveRvalue, CopyConstructorTransfersOwnership)
 {
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> a(new Tracked(6));
-		cxx14::rvalue<Tracked> b(a); /* 复制即转移 */
-		EXPECT_TRUE(a.empty());
-		EXPECT_FALSE(b.empty());
-		EXPECT_EQ(6, b.get().v);
-		EXPECT_EQ(2, g_tag_moves); /* a 构造窃取 1 + a->b 转移 1 */
-
-		cxx14::rvalue<Tracked> c(static_cast<Tracked *>(0));
-		c = b; /* 赋值同转移 */
-		EXPECT_TRUE(b.empty());
-		EXPECT_FALSE(c.empty());
-		EXPECT_EQ(6, c.get().v);
-		EXPECT_EQ(3, g_tag_moves); /* a 构造 1 + a->b + b->c 各 1 */
+		movable source(4);
+		cxx14::rvalue<movable> first(source);
+		cxx14::rvalue<movable> second(first);
+		EXPECT_TRUE(first.empty());
+		EXPECT_FALSE(second.empty());
+		EXPECT_EQ(4, second.get().value);
+		EXPECT_EQ(2, movable::count().live);   // 源 + 转移后的对象
 	}
-	/* 堆壳删除 + 两次转移的源空壳析构 + 最终载体内容析构 = 4 次 destroy。 */
-	EXPECT_EQ(4, g_destroys);
+	EXPECT_EQ(0, movable::count().live);
+
+	// 空载体（空指针构造）的复制构造也是空载体
+	cxx14::rvalue<movable> empty_carrier(static_cast<movable*>(0));
+	cxx14::rvalue<movable> copy_of_empty(empty_carrier);
+	EXPECT_TRUE(empty_carrier.empty());
+	EXPECT_TRUE(copy_of_empty.empty());
 }
 
-TEST(MoveRvalue, SelfAssignmentIsNoOp)
+// CONTRACT: move:4 —— 复制赋值同样是转移；自赋值无操作；空源只清空目标
+TEST(MoveRvalue, CopyAssignmentTransfersAndSelfAssignmentIsNoop)
 {
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> a(new Tracked(8));
-		cxx14::rvalue<Tracked> &ref = a;
-		reset_counters(); /* 归零构造期计数，只测自赋值 */
-		a = ref;
-		EXPECT_FALSE(a.empty());
-		EXPECT_EQ(8, a.get().v);
-		EXPECT_EQ(0, g_tag_moves);
-		EXPECT_EQ(0, g_destroys);
+		movable first(1);
+		movable second(2);
+		cxx14::rvalue<movable> first_carrier(first);
+		cxx14::rvalue<movable> second_carrier(second);
+
+		first_carrier = second_carrier;
+		EXPECT_FALSE(first_carrier.empty());
+		EXPECT_TRUE(second_carrier.empty());
+		EXPECT_EQ(2, first_carrier.get().value);
+
+		cxx14::rvalue<movable> &self = first_carrier;
+		first_carrier = self;             // 自赋值无操作
+		EXPECT_FALSE(first_carrier.empty());
+		EXPECT_EQ(2, first_carrier.get().value);
+
+		cxx14::rvalue<movable> empty_carrier(static_cast<movable*>(0));
+		first_carrier = empty_carrier;    // 空源：目标被清空
+		EXPECT_TRUE(first_carrier.empty());
 	}
-	EXPECT_EQ(1, g_destroys);
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-TEST(MoveRvalue, AssignFromEmptyResetsTarget)
+// CONTRACT: move:4
+// CONTRACT: move:7
+// CONTRACT: move:34 —— rvalue(T*) 接管堆对象并释放堆壳；空指针=空载体；析构回收
+TEST(MoveRvalue, HeapPointerConstructorStealsAndRecyclesShell)
 {
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> a(new Tracked(2));
-		cxx14::rvalue<Tracked> empty(static_cast<Tracked *>(0));
-		reset_counters(); /* 归零构造期计数，只测赋值 */
-		a = empty;
-		EXPECT_TRUE(a.empty());
-		EXPECT_EQ(1, g_destroys); /* 原持有对象被销毁 */
-		EXPECT_EQ(0, g_tag_moves);
+		cxx14::rvalue<movable> carrier(new movable(8));
+		EXPECT_FALSE(carrier.empty());
+		EXPECT_EQ(8, carrier.get().value);
+		EXPECT_EQ(1, movable::count().live);
 	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
+
+	cxx14::rvalue<movable> null_carrier(static_cast<movable*>(0));
+	EXPECT_TRUE(null_carrier.empty());
+	EXPECT_TRUE(null_carrier.release() == 0);
 }
 
-TEST(MoveRvalue, ReleaseTransfersOwnershipToHeap)
+// CONTRACT: move:4
+// CONTRACT: move:34 —— release() 搬回堆交所有权；载体变空
+TEST(MoveRvalue, ReleaseMovesBackToHeap)
 {
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> r(new Tracked(11));
-		Tracked *p = r.release();
-		EXPECT_TRUE(r.empty());
-		EXPECT_TRUE(p != 0);
-		EXPECT_EQ(11, p->v);
-		EXPECT_EQ(2, g_tag_moves); /* 构造窃取 1 + 搬回堆 1 */
-		EXPECT_EQ(2, g_destroys);  /* 堆壳 delete 1 + release 搬空后销毁就地对象 1 */
-		delete p;
-		EXPECT_EQ(3, g_destroys);
-		EXPECT_EQ(static_cast<Tracked *>(0), r.release()); /* 空载体返回 0 */
+		movable source(5);
+		cxx14::rvalue<movable> carrier(source);
+		movable* heap_object = carrier.release();
+		EXPECT_TRUE(carrier.empty());
+		EXPECT_TRUE(heap_object != 0);
+		EXPECT_EQ(5, heap_object->value);
+		delete heap_object;
 	}
-	EXPECT_EQ(3, g_destroys);
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-TEST(MoveRvalue, ConsumeByTagLeavesMovedFromShell)
-{
-	reset_counters();
-	{
-		cxx14::rvalue<Tracked> r(new Tracked(13));
-		Tracked out(r); /* 载体派生自 tag<Tracked>，被 tag 移动构造消费 */
-		EXPECT_EQ(13, out.v);
-		EXPECT_EQ(13, *(out.heap));
-		EXPECT_EQ(2, g_tag_moves); /* 构造窃取 1 + 借用消费 1 */
-		/* 单次消费契约：载体仍持有被搬空的空壳。 */
-		EXPECT_FALSE(r.empty());
-		EXPECT_EQ(-1, r.get().v);
-	}
-	/* 空壳在载体析构时销毁；不泄漏、不双删。 */
-	EXPECT_EQ(3, g_destroys); /* 堆壳 delete + out + 载体空壳 */
-}
-
+// CONTRACT: move:7 —— make_rvalue / make_rvalue_copy 工厂
 TEST(MoveRvalue, MakeRvalueFactories)
 {
-	/* make_rvalue(T*)：接管堆对象。 */
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> r = cxx14::make_rvalue(new Tracked(1));
-		EXPECT_EQ(1, r.get().v);
-		EXPECT_EQ(1, g_tag_moves);
-	}
-	EXPECT_EQ(2, g_destroys); /* 堆壳 delete + 载体内容析构 */
+		cxx14::rvalue<movable> from_heap = cxx14::make_rvalue(new movable(1));
+		EXPECT_FALSE(from_heap.empty());
+		EXPECT_EQ(1, from_heap.get().value);
 
-	/* make_rvalue_copy(T&)：复制进载体，源不变。 */
-	reset_counters();
-	Tracked src(2);
-	{
-		cxx14::rvalue<Tracked> r = cxx14::make_rvalue_copy(src);
-		EXPECT_EQ(2, r.get().v);
-		EXPECT_EQ(2, src.v);
-		EXPECT_EQ(1, g_copies);      /* 复制一份进堆壳 */
-		EXPECT_EQ(1, g_tag_moves);   /* 再从堆壳窃取进载体 */
+		cxx14::rvalue<movable> from_null =
+			cxx14::make_rvalue(static_cast<movable*>(0));
+		EXPECT_TRUE(from_null.empty());
+
+		movable source(2);
+		cxx14::rvalue<movable> copied = cxx14::make_rvalue_copy(source);
+		EXPECT_FALSE(copied.empty());
+		EXPECT_EQ(2, copied.get().value);
+		EXPECT_EQ(2, source.value);                    // 源不变
+		EXPECT_EQ(1, movable::count().copy_ctor);
 	}
-	EXPECT_EQ(2, g_destroys); /* 堆壳 delete + 载体存储对象析构 */
-	EXPECT_EQ(2, src.v);      /* 源完好 */
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-TEST(MoveRvalue, CopyConstructFromEmptyCarrier)
-{
-	reset_counters();
-	cxx14::rvalue<Tracked> empty(static_cast<Tracked *>(0));
-	cxx14::rvalue<Tracked> copy(empty); /* 从空载体复制：目标也是空载体 */
-	EXPECT_TRUE(copy.empty());
-	EXPECT_TRUE(empty.empty());
-	EXPECT_EQ(0, g_tag_moves);
-	EXPECT_EQ(0, g_destroys);
-}
-
+// CONTRACT: move:4
+// CONTRACT: move:34 —— 纯拷贝类型走默认协议的分派（steal/heap 都退化为拷贝）
 TEST(MoveRvalue, CopyOnlyTypeUsesCopyFallbackProtocol)
 {
-	/* 无 tag 移动入口的类型：steal 退化为拷贝（move_traits_base 默认协议）。 */
-	reset_counters();
-	CopyOnly src(21);
+	copy_only::reset();
 	{
-		cxx14::rvalue<CopyOnly> r(src);
-		EXPECT_EQ(21, r.get().v);
-		EXPECT_EQ(21, src.v); /* 拷贝回退：源不被搬空 */
-		EXPECT_EQ(1, g_copies);
+		copy_only source(6);
+		cxx14::rvalue<copy_only> carrier(source);
+		EXPECT_FALSE(carrier.empty());
+		EXPECT_EQ(6, carrier.get().value);
+		EXPECT_EQ(1, copy_only::count().copy_ctor);
+
+		copy_only* heap_object = carrier.release();
+		EXPECT_TRUE(carrier.empty());
+		EXPECT_TRUE(heap_object != 0);
+		EXPECT_EQ(6, heap_object->value);
+		delete heap_object;
 	}
+	EXPECT_EQ(0, copy_only::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(copy_only::count()));
 }
 
-TEST(MoveRvalue, ChainTransferKeepsSingleOwner)
+// CONTRACT: move:34 —— 未消费时析构回收（RAII）：存储对象被 destroy 一次而非泄漏
+TEST(MoveRvalue, UnconsumedCarrierRecyclesStoredObject)
 {
-	reset_counters();
+	movable::reset();
 	{
-		cxx14::rvalue<Tracked> a(new Tracked(31));
-		cxx14::rvalue<Tracked> b(a);
-		cxx14::rvalue<Tracked> c(b);
-		EXPECT_TRUE(a.empty());
-		EXPECT_TRUE(b.empty());
-		EXPECT_FALSE(c.empty());
-		EXPECT_EQ(31, c.get().v);
-		/* 每次转移各自销毁源载体空壳：a、b 的壳析构不重复销毁对象。 */
+		movable source(1);
+		{
+			cxx14::rvalue<movable> carrier(source);
+			EXPECT_EQ(2, movable::count().live);
+		}
+		EXPECT_EQ(1, movable::count().live);
+		EXPECT_EQ(1, movable::count().dtor);
 	}
-	EXPECT_EQ(4, g_destroys); /* 堆壳 + a/b 转移空壳 + c 内容 */
-	EXPECT_EQ(1, g_heap_news);   /* 只有 b 构造时的堆壳 */
-	EXPECT_EQ(1, g_heap_deletes); /* 壳已释放，无壳泄漏 */
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
+}
+
+// CONTRACT: move:33 —— 载体就地存储：get() 地址满足对齐，且不额外堆分配
+TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)
+{
+	wide_storage wide;
+	wide.value = 1.5L;
+
+	const unsigned long new_calls_before = g_heap_new_calls;
+	std::size_t address = 0;
+	long double observed = 0.0L;
+	{
+		cxx14::rvalue<wide_storage> carrier(wide);
+		address = reinterpret_cast<std::size_t>(&carrier.get());
+		observed = carrier.get().value;
+	}
+	const unsigned long new_calls_after = g_heap_new_calls;
+
+	EXPECT_EQ(0u, address % cxx14::alignment_of<wide_storage>::value);
+	EXPECT_EQ(1.5L, observed);
+	EXPECT_EQ(new_calls_before, new_calls_after);   // 就地存储：0 次额外堆分配
+
+	// 对照：release() 把对象搬回堆，确实产生一次堆分配（记账口径有效）
+	cxx14::rvalue<wide_storage> releaser(wide);
+	const unsigned long before_release = g_heap_new_calls;
+	wide_storage* heap_object = releaser.release();
+	EXPECT_EQ(before_release + 1, g_heap_new_calls);
+	EXPECT_EQ(1.5L, heap_object->value);
+	delete heap_object;
 }

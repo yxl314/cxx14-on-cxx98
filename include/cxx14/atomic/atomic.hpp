@@ -117,12 +117,11 @@ using detail::uintptr_t;
 namespace detail
 {
 
-using ::cxx14::detail::minimal::bool_constant;
-using ::cxx14::detail::minimal::true_type;
-using ::cxx14::detail::minimal::false_type;
-using ::cxx14::detail::minimal::is_same;
-using ::cxx14::detail::minimal::remove_const;
-using ::cxx14::detail::minimal::remove_volatile;
+/* 只引入本头内部实际使用的 minimal 设施。禁止把 minimal::true_type /
+ * false_type / bool_constant / is_same 等导入 cxx14::detail：它们会被同一
+ * namespace 的其它 detail 头以非依赖名查找到，与 cxx14::integral_constant 系
+ * 是不同类实体，造成 include 顺序相关的类型不匹配（pair 的 tag 赋值曾因此
+ * 在伞头顺序下编译失败）。remove_cv 只产生内建类型结果，无身份问题。 */
 using ::cxx14::detail::minimal::remove_cv;
 
 /* 是否为"完整对象类型"：指针算术 T* + n 的准入条件。

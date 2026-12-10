@@ -1,262 +1,354 @@
-/* error 模块契约测试：nested_exception / throw_with_nested / rethrow_if_nested
- * （[except.nested] C++14 18.8.6）。黑盒：只 include <cxx14/error/error.hpp>。 */
-#include <cxx14/error/error.hpp>
+// cxx14 error 模块 nested_exception / throw_with_nested / rethrow_if_nested 单元测试。
+//
+// 契约行：docs/test-contract/error.md 的 #14、#15、#16（A 类），以及 #3 的
+// terminate 路径证据。只包含公开聚合头 <cxx14/error/error.hpp>；
+// 无平台/编译器分支（terminate 用 set_terminate + 退出码观测）。
 
 #include <gtest/gtest.h>
 
-/* 该用例刻意触发 -Wself-assign-overloaded（语义不变）；仅 clang>=13 有此诊断，
- * 旧 clang 写 pragma 会触发 -Wunknown-pragmas → 按 __has_warning 门控定点抑制。 */
-#if defined(__clang__)
-# if __has_warning("-Wself-assign-overloaded")
-#  pragma clang diagnostic ignored "-Wself-assign-overloaded"
-# endif
-#endif
+#include <cxx14/error/error.hpp>
 
-#include <stdexcept>
+#include <cstdlib>
+#include <exception>
+#include <string>
+#include <typeinfo>
 
 namespace
 {
 
-/* 用户声明析构（无异常规范）的异常类型。 */
-struct UserDtorError
+// 非多态类类型：#15 的「包装成同时派生自 T 与 nested_exception 的对象」。
+struct plain_value
 {
-	int v;
-	explicit UserDtorError(int x) : v(x) { }
-	~UserDtorError() { }              /* 显式析构、无 throw() —— C++98 常见写法 */
+  int value;
+
+  plain_value() : value(0) { }
+  explicit plain_value(int __value) : value(__value) { }
 };
 
-/* 非多态类。 */
-struct Plain
+// 用户声明析构（C++98 中可抛规范）的类型：#15 的 BUG-error-003 回归边界。
+struct user_destructor
 {
-	int v;
-	explicit Plain(int x) : v(x) { }
+  ~user_destructor() { }
 };
 
-/* 多态但非 nested 的类（dynamic_cast 返回空的路径）。 */
-struct PolyBase
+// 已派生自 nested_exception 的类型：#15 的「原样 throw」分支。
+struct already_nested : cxx14::nested_exception
 {
-	virtual ~PolyBase() { }
+  int tag;
+
+  already_nested() : tag(7) { }
 };
 
-/* 公开派生自 nested_exception（会被原样抛出 / 动态重抛）。 */
-struct PublicNested : public cxx14::nested_exception
+// 多态但未派生 nested_exception：#16 的「无效果」分支。
+struct polymorphic_plain
 {
-	int tag;
-	PublicNested() : tag(0) { }
+  virtual ~polymorphic_plain() { }
 };
 
-bool try_rethrow_if_nested_flag_set(const cxx14::exception_ptr &p)
+// 多态且派生 nested_exception：#16 的重抛分支。
+struct polymorphic_nested : cxx14::nested_exception
 {
-	(void)p;
-	return false;
+  int tag;
+
+  polymorphic_nested() : tag(9) { }
+  virtual ~polymorphic_nested() throw() { }
+};
+
+struct tracked_nested : cxx14::nested_exception
+{
+  bool *destroyed;
+
+  explicit tracked_nested(bool *__flag) : destroyed(__flag) { }
+  ~tracked_nested() throw() { *destroyed = true; }
+};
+
+int g_terminate_exit_code = 0;
+
+void terminate_handler_exits_with_code()
+{
+  std::exit(g_terminate_exit_code);
 }
 
+void rethrow_nested_without_inner()
+{
+  cxx14::nested_exception empty;
+  empty.rethrow_nested();
+}
+
+void rethrow_if_nested_empty_base()
+{
+  cxx14::nested_exception empty;
+  cxx14::rethrow_if_nested(empty);
+}
 
 } // namespace
 
-/* nested_exception 默认构造在 catch 外：nested_ptr 为空。 */
-TEST(ErrorNested, DefaultNestedPtrNullOutsideCatch)
+// CONTRACT: error:14 —— 默认构造在 catch 之外不捕获任何异常
+TEST(ErrorNested, DefaultConstructorOutsideCatchIsEmpty)
 {
-	/* 该判定函数在此显式使用：覆盖「catch 外无嵌套」路径并避免 unused 告警。 */
-	EXPECT_FALSE(try_rethrow_if_nested_flag_set(cxx14::exception_ptr()));
-	cxx14::nested_exception ne;
-	EXPECT_FALSE(ne.nested_ptr());
-	EXPECT_TRUE(ne.nested_ptr() == cxx14::exception_ptr());
+  cxx14::nested_exception holder;
+  EXPECT_FALSE(holder.nested_ptr());
 }
 
-/* 在 catch 内默认构造：捕获 current_exception。 */
-TEST(ErrorNested, CapturesCurrentException)
+// CONTRACT: error:14 —— 默认构造在 catch 内捕获当前异常
+TEST(ErrorNested, DefaultConstructorCapturesCurrentException)
 {
-	cxx14::nested_exception holder;
-	try { throw 3; }
-	catch (...) { holder = cxx14::nested_exception(); }
-	ASSERT_TRUE(holder.nested_ptr());
-	int got = -1;
-	try { holder.rethrow_nested(); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(3, got);
+  cxx14::nested_exception holder;
+  try
+    {
+      throw 31;
+    }
+  catch (int)
+    {
+      cxx14::nested_exception inner;
+      EXPECT_FALSE(!inner.nested_ptr());
+      const std::type_info *type = inner.nested_ptr().CXX14_EXCEPTION_TYPE_CXA();
+      ASSERT_TRUE(type != 0);
+      EXPECT_STREQ(typeid(int).name(), type->name());
+      holder = inner;
+    }
+  EXPECT_FALSE(!holder.nested_ptr());
 }
 
-/* 拷贝构造/拷贝赋值/自赋值。 */
-TEST(ErrorNested, CopySemantics)
+// CONTRACT: error:14 —— 拷贝/赋值保持 nested_ptr 指向同一异常对象
+TEST(ErrorNested, CopyAndAssignmentPreserveNestedPointer)
 {
-	cxx14::nested_exception a;
-	try { throw 4; }
-	catch (...) { a = cxx14::nested_exception(); }
-	ASSERT_TRUE(a.nested_ptr());
+  cxx14::nested_exception original;
+  try
+    {
+      throw 51;
+    }
+  catch (int)
+    {
+      cxx14::nested_exception inner;
+      original = inner;
+    }
 
-	cxx14::nested_exception b(a);
-	EXPECT_TRUE(b.nested_ptr() == a.nested_ptr());
+  cxx14::nested_exception copied(original);
+  EXPECT_TRUE(copied.nested_ptr() == original.nested_ptr());
 
-	cxx14::nested_exception c;
-	c = a;
-	EXPECT_TRUE(c.nested_ptr() == a.nested_ptr());
-	c = c;                           /* 自赋值 */
-	EXPECT_TRUE(c.nested_ptr() == a.nested_ptr());
+  cxx14::nested_exception assigned;
+  assigned = original;
+  EXPECT_TRUE(assigned.nested_ptr() == original.nested_ptr());
 }
 
-/* virtual 析构：经基类指针删除（析构函数规范为 throw()）。 */
-TEST(ErrorNested, VirtualDestructorThroughBase)
+// CONTRACT: error:14 —— 虚析构：经 nested_exception* 删除派生对象
+TEST(ErrorNested, VirtualDestructorRunsForDerived)
 {
-	cxx14::nested_exception *p = new cxx14::nested_exception();
-	delete p;
+  bool destroyed = false;
+  {
+    cxx14::nested_exception *base = new tracked_nested(&destroyed);
+    delete base;
+  }
+  EXPECT_TRUE(destroyed);
 }
 
-/* rethrow_nested 在无嵌套异常时调用 terminate（[except.nested]/5）。
- * 用 set_terminate 处理器 exit(42) 代替信号死测试：子进程正常 exit 会 flush
- * gcov 计数，使 terminate() 那一行进入覆盖率统计。 */
-static void exit42_terminate_handler()
+// CONTRACT: error:14 —— rethrow_nested 重抛捕获到的内层异常（保留动态类型）
+TEST(ErrorNested, RethrowNestedThrowsCapturedException)
 {
-	::std::exit(42);
+  cxx14::nested_exception holder;
+  try
+    {
+      throw 41;
+    }
+  catch (int)
+    {
+      cxx14::nested_exception inner;
+      holder = inner;
+    }
+
+  bool caught = false;
+  try
+    {
+      holder.rethrow_nested();
+    }
+  catch (int value)
+    {
+      caught = true;
+      EXPECT_EQ(41, value);
+    }
+  catch (...)
+    {
+      FAIL() << "重抛的内层异常必须保留动态类型";
+    }
+  EXPECT_TRUE(caught);
 }
 
+// CONTRACT: error:3 —— rethrow_nested 无内层时调用 terminate（处理器用退出码观测）
+// CONTRACT: error:14 —— 无内层嵌套的终止行为
 TEST(ErrorNested, RethrowNestedWithoutNestedTerminates)
 {
-	EXPECT_EXIT({
-		::std::set_terminate(&exit42_terminate_handler);
-		cxx14::nested_exception ne;
-		ne.rethrow_nested();
-	}, ::testing::ExitedWithCode(42), "");
-	::std::set_terminate(0);
+  cxx14::terminate_handler previous = cxx14::set_terminate(&terminate_handler_exits_with_code);
+  g_terminate_exit_code = 42;
+
+  EXPECT_EXIT(rethrow_nested_without_inner(), ::testing::ExitedWithCode(42), "");
+
+  cxx14::set_terminate(previous);
 }
 
-/* throw_with_nested(非类类型) 必须原样抛出。 */
-TEST(ErrorNested, ThrowWithNestedNonClassThrowsValue)
-{
-	int caught = 0;
-	try { cxx14::throw_with_nested(7); }
-	catch (int v) { caught = v; }
-	EXPECT_EQ(7, caught);
-
-	/* 在 catch 内再抛（标准允许）：仍是 int。 */
-	int outer = 0;
-	try { throw 1; }
-	catch (...)
-	{
-		try { cxx14::throw_with_nested(2); }
-		catch (int v) { outer = v; }
-	}
-	EXPECT_EQ(2, outer);
-}
-
-/* [except.nested]/8：类类型抛出「同时派生自 T 与 nested_exception」的对象。 */
+// CONTRACT: error:15 —— 类类型包装：异常对象同时派生自 T 与 nested_exception
 TEST(ErrorNested, ThrowWithNestedWrapsClassType)
 {
-	int nested_value = -1;
-	bool got_nested = false;
-	try { throw UserDtorError(41); }
-	catch (...)
-	{
-		try { cxx14::throw_with_nested(UserDtorError(41)); }
-		catch (const cxx14::nested_exception &ne)
-		{
-			got_nested = true;
-			EXPECT_TRUE(ne.nested_ptr() != cxx14::exception_ptr());
-			try { ne.rethrow_nested(); }
-			catch (const UserDtorError &inner) { nested_value = inner.v; }
-		}
-	}
-	EXPECT_TRUE(got_nested);
-	EXPECT_EQ(41, nested_value);
+  try
+    {
+      cxx14::throw_with_nested(plain_value(5));
+    }
+  catch (const cxx14::nested_exception &caught)
+    {
+      const plain_value *payload = dynamic_cast<const plain_value *>(&caught);
+      ASSERT_TRUE(payload != 0);
+      EXPECT_EQ(5, payload->value);
+    }
+  catch (...)
+    {
+      FAIL() << "类类型必须被包装成派生自 nested_exception 的对象";
+    }
 }
 
-/* 用户声明析构（无 throw() 规范）的普通异常类型可被 throw_with_nested。 */
+// CONTRACT: error:15 —— 非类类型原样 throw（不得实例化 _Nested_exception<int>）
+TEST(ErrorNested, ThrowWithNestedNonClassThrowsValue)
+{
+  try
+    {
+      cxx14::throw_with_nested(61);
+    }
+  catch (int value)
+    {
+      EXPECT_EQ(61, value);
+    }
+  catch (...)
+    {
+      FAIL() << "非类类型必须原样抛出";
+    }
+}
+
+// CONTRACT: error:15 —— BUG-error-003：用户声明析构的类型仍可包装
 TEST(ErrorNested, ThrowWithNestedUserDeclaredDestructor)
 {
-	bool got_nested = false;
-	int nested_value = -1;
-	try { throw UserDtorError(13); }
-	catch (...)
-	{
-		try { cxx14::throw_with_nested(UserDtorError(13)); }
-		catch (const cxx14::nested_exception &ne)
-		{
-			got_nested = true;
-			try { ne.rethrow_nested(); }
-			catch (const UserDtorError &inner) { nested_value = inner.v; }
-		}
-	}
-	EXPECT_TRUE(got_nested);
-	EXPECT_EQ(13, nested_value);
+  try
+    {
+      cxx14::throw_with_nested(user_destructor());
+    }
+  catch (const cxx14::nested_exception &caught)
+    {
+      const user_destructor *payload = dynamic_cast<const user_destructor *>(&caught);
+      EXPECT_TRUE(payload != 0);
+    }
+  catch (...)
+    {
+      FAIL() << "声明了析构的用户类型必须仍可被包装";
+    }
 }
 
-/* [except.nested]/9：已派生自 nested_exception 的类型原样抛出（不二次包装）。 */
+// CONTRACT: error:15 —— 已派生 nested_exception 的类型原样 throw（不再包装）
 TEST(ErrorNested, ThrowWithNestedDerivedThrowsAsIs)
 {
-	PublicNested pn;
-	bool caught = false;
-	try { cxx14::throw_with_nested(pn); }
-	catch (const PublicNested &e)
-	{
-		caught = true;
-		EXPECT_TRUE(typeid(e) == typeid(PublicNested));
-	}
-	EXPECT_TRUE(caught);
+  try
+    {
+      cxx14::throw_with_nested(already_nested());
+    }
+  catch (const already_nested &caught)
+    {
+      EXPECT_TRUE(typeid(caught) == typeid(already_nested));
+      EXPECT_EQ(7, caught.tag);
+    }
+  catch (...)
+    {
+      FAIL() << "已派生 nested_exception 的类型必须原样抛出";
+    }
 }
 
-/* rethrow_if_nested(非多态类) 编译且无效果。 */
-TEST(ErrorNested, RethrowIfNestedNonPolymorphicHasNoEffect)
-{
-	Plain plain(5);
-	bool caught = false;
-	try { cxx14::rethrow_if_nested(plain); }
-	catch (...) { caught = true; }
-	EXPECT_FALSE(caught);
-}
-
-/* rethrow_if_nested(非类类型) 编译且无效果。 */
-TEST(ErrorNested, RethrowIfNestedNonClassHasNoEffect)
-{
-	bool caught = false;
-	try { cxx14::rethrow_if_nested(42); }
-	catch (...) { caught = true; }
-	EXPECT_FALSE(caught);
-}
-
-/* 多态但非 nested 类型：dynamic_cast 返回空，无效果。 */
-TEST(ErrorNested, RethrowIfNestedPolymorphicNonNestedHasNoEffect)
-{
-	PolyBase poly;
-	bool caught = false;
-	try { cxx14::rethrow_if_nested(poly); }
-	catch (...) { caught = true; }
-	EXPECT_FALSE(caught);
-}
-
-/* 公开派生自 nested_exception 且已捕获内层：动态重抛内层。 */
+// CONTRACT: error:16 —— 动态类型派生 nested_exception 时重抛内层异常
 TEST(ErrorNested, RethrowIfNestedRethrowsCaptured)
 {
-	PublicNested holder;
-	try { throw 8; }
-	catch (...) { holder = PublicNested(); }
-	holder.tag = 1;
+  polymorphic_nested holder;
+  try
+    {
+      throw 71;
+    }
+  catch (int)
+    {
+      polymorphic_nested inner;
+      holder = inner;
+    }
 
-	int got = -1;
-	try { cxx14::rethrow_if_nested(holder); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(8, got);
+  bool caught = false;
+  try
+    {
+      cxx14::rethrow_if_nested(holder);
+    }
+  catch (int value)
+    {
+      caught = true;
+      EXPECT_EQ(71, value);
+    }
+  catch (...)
+    {
+      FAIL() << "应当重抛捕获到的内层异常";
+    }
+  EXPECT_TRUE(caught);
 }
 
-/* nested_exception 基类引用同样可动态重抛（is_base_of + is_convertible 都真）。 */
+// CONTRACT: error:16 —— 经 nested_exception 基类引用同样重抛
 TEST(ErrorNested, RethrowIfNestedThroughBaseReference)
 {
-	cxx14::nested_exception holder;
-	try { throw 12; }
-	catch (...) { holder = cxx14::nested_exception(); }
+  polymorphic_nested holder;
+  try
+    {
+      throw 73;
+    }
+  catch (int)
+    {
+      polymorphic_nested inner;
+      holder = inner;
+    }
 
-	int got = -1;
-	try { cxx14::rethrow_if_nested(holder); }
-	catch (int v) { got = v; }
-	EXPECT_EQ(12, got);
+  const cxx14::nested_exception &base = holder;
+  bool caught = false;
+  try
+    {
+      cxx14::rethrow_if_nested(base);
+    }
+  catch (int value)
+    {
+      caught = true;
+      EXPECT_EQ(73, value);
+    }
+  catch (...)
+    {
+      FAIL() << "经基类引用也应重抛内层异常";
+    }
+  EXPECT_TRUE(caught);
 }
 
-/* 无嵌套的 nested_exception 经 rethrow_if_nested 走到 rethrow_nested 的 terminate。 */
+// CONTRACT: error:16 —— 非多态类型无效果（BUG-error-005：SFINAE 守卫，不硬错误）
+TEST(ErrorNested, RethrowIfNestedNonPolymorphicHasNoEffect)
+{
+  EXPECT_NO_THROW(cxx14::rethrow_if_nested(polymorphic_plain()));
+  EXPECT_NO_THROW(cxx14::rethrow_if_nested(plain_value()));
+}
+
+// CONTRACT: error:16 —— 非类类型无效果（不得触发 dynamic_cast 硬错误）
+TEST(ErrorNested, RethrowIfNestedNonClassHasNoEffect)
+{
+  EXPECT_NO_THROW(cxx14::rethrow_if_nested(5));
+}
+
+// CONTRACT: error:16 —— 多态但未派生 nested_exception 的类型无效果
+TEST(ErrorNested, RethrowIfNestedPolymorphicNonNestedHasNoEffect)
+{
+  polymorphic_plain plain;
+  EXPECT_NO_THROW(cxx14::rethrow_if_nested(plain));
+}
+
+// CONTRACT: error:3 —— rethrow_if_nested 命中空 nested_exception 时调用 terminate
+// CONTRACT: error:16 —— 空嵌套基的重抛终止行为
 TEST(ErrorNested, RethrowIfNestedEmptyBaseTerminates)
 {
-	EXPECT_EXIT({
-		::std::set_terminate(&exit42_terminate_handler);
-		cxx14::nested_exception empty;
-		cxx14::rethrow_if_nested(empty);
-	}, ::testing::ExitedWithCode(42), "");
-	::std::set_terminate(0);
+  cxx14::terminate_handler previous = cxx14::set_terminate(&terminate_handler_exits_with_code);
+  g_terminate_exit_code = 43;
+
+  EXPECT_EXIT(rethrow_if_nested_empty_base(), ::testing::ExitedWithCode(43), "");
+
+  cxx14::set_terminate(previous);
 }

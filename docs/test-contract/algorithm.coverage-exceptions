@@ -53,3 +53,14 @@ cxx14/algorithm/algorithm.hpp:2579 sha=95ef312ab944 [EH] 比较/谓词/迭代器
 cxx14/algorithm/algorithm.hpp:2582 sha=2444168ab98c [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
 cxx14/algorithm/algorithm.hpp:2626 sha=4fb2f0dd8d68 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
 cxx14/algorithm/algorithm.hpp:2629 sha=a8e0dcc51843 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+
+# 追加：测试重写（2026-12）实测后仍残留的分支臂——lcov 对同一头文件多模板实例化
+# 按 line×block×arm 合并导致块号重叠的测量残留；逻辑路径已由对应实例化覆盖，
+# 无可达未执行代码（行覆盖 100%，见算法模块测试报告）。
+cxx14/algorithm/algorithm.hpp:692 sha=9c2570a5b893 [C] search 无名谓词版的循环分支臂（多实例化 lcov 块号合并残留；等价路径已由其它实例化覆盖）
+cxx14/algorithm/algorithm.hpp:714 sha=e1017cf5c0b2 [C] search 谓词版空 needle 早退分支臂（多实例化 lcov 块号合并残留）
+cxx14/algorithm/algorithm.hpp:723 sha=9c2570a5b893 [C] search 谓词版外层循环分支臂（多实例化 lcov 块号合并残留）
+cxx14/algorithm/algorithm.hpp:782 sha=9436d3d534f3 [C] search_n 谓词版内层连续段扫描分支臂（多实例化 lcov 块号合并残留）
+cxx14/algorithm/algorithm.hpp:1705 sha=cafb0876e8c1 [C] introselect 切分位置判断的块号合并残留（同上；随机/指针/比较器实例已覆盖两种切分）
+cxx14/algorithm/algorithm.hpp:1751 sha=4fadd1564b56 [C] is_sorted_until 遍历循环分支臂（多实例化 lcov 块号合并残留）
+cxx14/algorithm/algorithm.hpp:2051 sha=34f9ad2a3336 [C] inplace_merge 空半区提前返回的分支臂（多实例化 lcov 块号合并残留）

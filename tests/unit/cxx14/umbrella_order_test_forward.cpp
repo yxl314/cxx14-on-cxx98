@@ -1,0 +1,48 @@
+// cxx14 伞头包含顺序辅助 TU：伞头在最前（umbrella-first）：先 include 伞头，再按字母序 include 17 个聚合头。
+// 链接进 umbrella_order_test 目标，不单独注册 CTest。
+
+#include <cxx14/cxx14.hpp>
+#include <cxx14/algorithm/algorithm.hpp>
+#include <cxx14/atomic/atomic.hpp>
+#include <cxx14/bitset/bitset.hpp>
+#include <cxx14/chrono/chrono.hpp>
+#include <cxx14/concurrency/concurrency.hpp>
+#include <cxx14/container/container.hpp>
+#include <cxx14/error/error.hpp>
+#include <cxx14/functional/functional.hpp>
+#include <cxx14/iterator/iterator.hpp>
+#include <cxx14/memory/memory.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/smart_ptr/smart_ptr.hpp>
+#include <cxx14/tuple/tuple.hpp>
+#include <cxx14/typeindex/typeindex.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/utility/utility.hpp>
+#include <cxx14/variadic/variadic.hpp>
+
+#include "unit/cxx14/support_order.hpp"
+
+namespace cxx14_test_order
+{
+
+int forward_checksum()
+{
+  return checksum();
+}
+
+std::size_t forward_vector_sizeof()
+{
+  return vector_sizeof();
+}
+
+const std::type_info *forward_vector_type()
+{
+  return vector_type();
+}
+
+const char *forward_version()
+{
+  return cxx14::smart_ptr_module_version();
+}
+
+} // namespace cxx14_test_order

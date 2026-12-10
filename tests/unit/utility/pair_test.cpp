@@ -1,593 +1,397 @@
-/* ===========================================================================
- * utility 契约测试：pair（[pairs] 20.3 / [pair.spec] / [pair.astuple]）。
- *
- * 黑盒：只 include 模块聚合头 <cxx14/utility/utility.hpp>（pair 的公开入口；
- * 公开库头中 pair 由容器支撑层定义、本聚合头把它提升为公开 <utility> 面）。
- * 双标准差分：oracle/pair_stdref.cpp 用 C++14 std::pair 求同一张用例表，
- * 本 TU 用 C++98 编译、运行期逐项比对（防 C++14 语义掩盖 C++98 缺陷）。
- * 回归点：pair<T&,U&> 构造/赋值/swap、pair<const K,V>、SFINAE traits。
- * =========================================================================== */
-
-#include <cxx14/utility/utility.hpp>
+// utility 单元测试：pair 的类型面 / 构造 / 赋值 / swap / 比较。
+//
+// 来源：docs/test-contract/utility.md §1 的 A/B 契约行（#1–#8、#13–#16、#20）。
+// 只使用公开接口：<cxx14/utility/utility.hpp>（本库把 pair 提升为公开 <utility> 面）
+// 与 <cxx14/type_traits/type_traits.hpp>（traits 断言）。无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
-#include <cstring>
-#include <utility> /* 宿主 C++98 的 std::pair：std::pair 互操作构造契约用 */
+#include <cxx14/utility/utility.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-#include "pair_cases.hpp"
+#include <cstddef>
+#include <string>
 
-namespace
-{
+#include "unit/utility/support_utility.hpp"
 
-struct NoDef
-{
-	NoDef(int) {}
-};
-
-struct Empty
-{
-};
-
-struct NonCopy
-{
-	NonCopy() {}
-
-  private:
-	NonCopy(const NonCopy &);
-	NonCopy &operator=(const NonCopy &);
-};
-
-struct Expl
-{
-	explicit Expl(int v) : value(v) {}
-	int value;
-};
-
-/* ---- oracle 求值函数：与 oracle/pair_stdref.cpp 同名同义（cxx14 侧）------- */
-
-int case_default_first()
-{
-	cxx14::pair<int, int> p;
-	return p.first;
-}
-
-int case_two_arg_second()
-{
-	return cxx14::pair<int, int>(11, 22).second;
-}
-
-int case_copy_first()
-{
-	cxx14::pair<int, int> src(7, 8);
-	cxx14::pair<int, int> dst(src);
-	return dst.first;
-}
-
-int case_convert_first()
-{
-	cxx14::pair<int, short> src(5, 6);
-	cxx14::pair<long, double> dst(src);
-	return (int)dst.first;
-}
-
-int case_convert_second()
-{
-	cxx14::pair<int, short> src(5, 6);
-	cxx14::pair<long, double> dst(src);
-	return (int)dst.second;
-}
-
-int case_const_first()
-{
-	cxx14::pair<const int, int> p(3, 4);
-	return p.first;
-}
-
-int case_const_copy_second()
-{
-	cxx14::pair<const int, int> src(3, 9);
-	cxx14::pair<const int, int> dst(src);
-	return dst.second;
-}
-
-int case_ref_read()
-{
-	int x = 42;
-	cxx14::pair<int &, int &> p(x, x);
-	return p.first;
-}
-
-int case_assign_first()
-{
-	cxx14::pair<int, int> dst(1, 2);
-	dst = cxx14::pair<int, int>(13, 14);
-	return dst.first;
-}
-
-int case_assign_second()
-{
-	cxx14::pair<int, int> dst(1, 2);
-	dst = cxx14::pair<int, int>(13, 14);
-	return dst.second;
-}
-
-int case_conv_assign_second()
-{
-	cxx14::pair<int, int> dst(1, 2);
-	dst = cxx14::pair<short, short>(15, 16);
-	return dst.second;
-}
-
-int case_swap_first()
-{
-	cxx14::pair<int, int> a(1, 2);
-	cxx14::pair<int, int> b(3, 4);
-	a.swap(b);
-	return a.first;
-}
-
-int case_free_swap_second()
-{
-	cxx14::pair<int, int> a(1, 2);
-	cxx14::pair<int, int> b(3, 4);
-	cxx14::swap(a, b);
-	return a.second;
-}
-
-int case_ref_swap_first()
-{
-	int x = 1, y = 2, z = 10, w = 20;
-	cxx14::pair<int &, int &> a(x, y);
-	cxx14::pair<int &, int &> b(z, w);
-	a.swap(b);
-	return x;
-}
-
-int case_ref_swap_second()
-{
-	int x = 1, y = 2, z = 10, w = 20;
-	cxx14::pair<int &, int &> a(x, y);
-	cxx14::pair<int &, int &> b(z, w);
-	a.swap(b);
-	return y;
-}
-
-int case_ref_assign_first()
-{
-	int x = 1, y = 2, z = 10, w = 20;
-	cxx14::pair<int &, int &> a(x, y);
-	cxx14::pair<int &, int &> b(z, w);
-	a = b;
-	return x;
-}
-
-int case_get0()
-{
-	cxx14::pair<int, int> p(11, 22);
-	return cxx14::get<0>(p);
-}
-
-int case_get1()
-{
-	cxx14::pair<int, int> p(11, 22);
-	cxx14::pair<int, int> const &cp = p;
-	return cxx14::get<1>(cp);
-}
-
-int case_std_interop_first()
-{
-	std::pair<int, int> src(3, 4);
-	cxx14::pair<long, long> dst(src);
-	return (int)dst.first;
-}
-
-int case_std_interop_second()
-{
-	std::pair<int, int> src(3, 4);
-	cxx14::pair<long, long> dst(src);
-	return (int)dst.second;
-}
-
-/* explicit tag 移动构造 + 仅拷贝赋值的元素类型（std 对等价真实移动构造 +
-   拷贝赋值的类型可 swap）。 */
-struct ExplicitTagCopyAssign
-{
-	int value;
-	bool moved_from;
-
-	explicit ExplicitTagCopyAssign(int v) : value(v), moved_from(false) {}
-	ExplicitTagCopyAssign(const ExplicitTagCopyAssign &o)
-	    : value(o.value), moved_from(false)
-	{
-	}
-	ExplicitTagCopyAssign &operator=(const ExplicitTagCopyAssign &o)
-	{
-		value = o.value;
-		moved_from = false;
-		return *this;
-	}
-	explicit ExplicitTagCopyAssign(const cxx14::tag<ExplicitTagCopyAssign> &t)
-	    : value(t.get().value), moved_from(false)
-	{
-		t.get().moved_from = true;
-	}
-};
-
-} // namespace
-
-/* cxx14 侧同一张用例名表（名字/顺序与 oracle/pair_stdref.cpp 一致）。 */
-#define UT_PAIR_CASE(name, expr) { #name, (int)(expr) },
-static const UT_PAIR_CASE ut_pair_cases[] = {
-	UT_PAIR_CASE(pair_default_first, (case_default_first()))
-	UT_PAIR_CASE(pair_two_arg_second, (case_two_arg_second()))
-	UT_PAIR_CASE(pair_copy_first, (case_copy_first()))
-	UT_PAIR_CASE(pair_convert_first, (case_convert_first()))
-	UT_PAIR_CASE(pair_convert_second, (case_convert_second()))
-	UT_PAIR_CASE(pair_const_first, (case_const_first()))
-	UT_PAIR_CASE(pair_const_copy_second, (case_const_copy_second()))
-	UT_PAIR_CASE(pair_ref_read, (case_ref_read()))
-	UT_PAIR_CASE(pair_assign_first, (case_assign_first()))
-	UT_PAIR_CASE(pair_assign_second, (case_assign_second()))
-	UT_PAIR_CASE(pair_conv_assign_second, (case_conv_assign_second()))
-	UT_PAIR_CASE(pair_swap_first, (case_swap_first()))
-	UT_PAIR_CASE(pair_free_swap_second, (case_free_swap_second()))
-	UT_PAIR_CASE(pair_ref_swap_first, (case_ref_swap_first()))
-	UT_PAIR_CASE(pair_ref_swap_second, (case_ref_swap_second()))
-	UT_PAIR_CASE(pair_ref_assign_first, (case_ref_assign_first()))
-	UT_PAIR_CASE(pair_eq_same, (cxx14::pair<int, int>(1, 2) == cxx14::pair<int, int>(1, 2)))
-	UT_PAIR_CASE(pair_eq_diff, (cxx14::pair<int, int>(1, 2) == cxx14::pair<int, int>(1, 3)))
-	UT_PAIR_CASE(pair_ne, (cxx14::pair<int, int>(1, 2) != cxx14::pair<int, int>(1, 3)))
-	UT_PAIR_CASE(pair_lt_first, (cxx14::pair<int, int>(1, 9) < cxx14::pair<int, int>(2, 0)))
-	UT_PAIR_CASE(pair_lt_tie_second, (cxx14::pair<int, int>(1, 2) < cxx14::pair<int, int>(1, 3)))
-	UT_PAIR_CASE(pair_lt_false, (cxx14::pair<int, int>(1, 2) < cxx14::pair<int, int>(1, 2)))
-	UT_PAIR_CASE(pair_gt, (cxx14::pair<int, int>(2, 0) > cxx14::pair<int, int>(1, 9)))
-	UT_PAIR_CASE(pair_le, (cxx14::pair<int, int>(1, 2) <= cxx14::pair<int, int>(1, 2)))
-	UT_PAIR_CASE(pair_ge_false, (cxx14::pair<int, int>(1, 2) >= cxx14::pair<int, int>(1, 3)))
-	UT_PAIR_CASE(pair_get0, (case_get0()))
-	UT_PAIR_CASE(pair_get1, (case_get1()))
-	UT_PAIR_CASE(pair_tuple_size, (cxx14::tuple_size<cxx14::pair<int, char> >::value))
-	UT_PAIR_CASE(pair_element_type_second, (sizeof(cxx14::tuple_element<1, cxx14::pair<int, char> >::type)))
-	UT_PAIR_CASE(pair_noncopy_copy, (cxx14::is_copy_constructible<cxx14::pair<NonCopy, int> >::value))
-	UT_PAIR_CASE(pair_const_assign, (cxx14::is_assignable<cxx14::pair<const int, int> &, const cxx14::pair<int, int> &>::value))
-	UT_PAIR_CASE(pair_conv_expl, (cxx14::is_convertible<cxx14::pair<int, int>, cxx14::pair<Expl, int> >::value))
-	UT_PAIR_CASE(pair_conv_impl, (cxx14::is_convertible<cxx14::pair<int, int>, cxx14::pair<long, long> >::value))
-	UT_PAIR_CASE(pair_std_interop_first, (case_std_interop_first()))
-	UT_PAIR_CASE(pair_std_interop_second, (case_std_interop_second()))
-};
-#undef UT_PAIR_CASE
-
-/* 1. 双标准 oracle 差分：与 std::pair 逐项一致 */
-TEST(UtilityPair, OracleMatchesStd)
-{
-	const UT_PAIR_CASE *std_cases = ut_pair_std_cases();
-	const int std_count = ut_pair_std_count();
-	const int local_count =
-	    (int)(sizeof(ut_pair_cases) / sizeof(ut_pair_cases[0]));
-	ASSERT_EQ(std_count, local_count) << "两侧用例数不一致";
-	for (int i = 0; i < std_count; ++i)
-	{
-		EXPECT_STREQ(ut_pair_cases[i].name, std_cases[i].name) << "case #" << i;
-#if !defined(CXX14_TT_CONSTRUCTIBLE)
-		/* 近似档（无 __is_constructible/__is_assignable 内建的旧编译器：GCC 4.4/5.4 等）：
-		 * 下面两行两侧都只有登记在口径内的近似/旧参考侧行为 ——
-		 *   * pair_const_assign：std 侧 libstdc++ ≤5.x 的 pair::operator= 未按
-		 *     C++14 [pair.assign] 的 _PCC 约束实现 → 旧参考侧假阳性 1；
-		 *     cxx14 侧 is_assignable 走模板近似，精度随编译器而变（B 类边界）。
-		 *   * pair_noncopy_copy：GCC 4.4 无 __is_constructible 且无同型源表达式
-		 *     SFINAE → is_copy_constructible<pair<NonCopy,int>> 近似假阳性 1
-		 *     （g++5.4 为 0；契约 type_traits §2.2）。
-		 * 这两行在近似档不参与严格等值，现代档仍严格等值。 */
-		if (std::strcmp(ut_pair_cases[i].name, "pair_const_assign") == 0
-		    || std::strcmp(ut_pair_cases[i].name, "pair_noncopy_copy") == 0)
-		{
-			EXPECT_TRUE(ut_pair_cases[i].value == 0 || ut_pair_cases[i].value == 1);
-			continue;
-		}
-#endif
-		EXPECT_EQ(std_cases[i].value, ut_pair_cases[i].value)
-		    << "case " << ut_pair_cases[i].name;
-	}
-}
-
-/* 2. 类型契约：first_type/second_type/first/second、tuple 接口 */
+// CONTRACT: utility:1
+// CONTRACT: utility:15
+// CONTRACT: utility:16
 TEST(UtilityPair, TypesAndTupleInterface)
 {
-	typedef cxx14::pair<int, long> P;
-	EXPECT_TRUE((cxx14::is_same<P::first_type, int>::value));
-	EXPECT_TRUE((cxx14::is_same<P::second_type, long>::value));
-	EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, char>::first_type, int>::value));
-	EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, char>::second_type, char>::value));
+  // #1：两个公开元素，类型/顺序严格（first_type/second_type/first/second）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, std::string>::first_type,
+                              int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, std::string>::second_type,
+                              std::string>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::pair<const int, char*>::first_type,
+                              const int>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::pair<const int, char*>::second_type,
+                              char*>::value));
 
-	P p(1, 2L);
-	EXPECT_EQ(1, p.first);
-	EXPECT_EQ(2L, p.second);
+  const char c = 'c';
+  cxx14::pair<const int, const char*> p(1, &c);
+  EXPECT_EQ(1, p.first);
+  EXPECT_EQ(&c, p.second);
 
-	/* [pair.astuple] tuple_size / tuple_element / get */
-	EXPECT_EQ(2, (int)(cxx14::tuple_size<cxx14::pair<int, long> >::value));
-	EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, cxx14::pair<int, long> >::type,
-	                            int>::value));
-	EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, cxx14::pair<int, long> >::type,
-	                            long>::value));
-	EXPECT_EQ(1, cxx14::get<0>(p));
-	EXPECT_EQ(2L, cxx14::get<1>(p));
+  // #15：tuple_size<pair<T1,T2>>::value 恒为 2（常量类型为 size_t 的常量）。
+  EXPECT_EQ(2u, (cxx14::tuple_size<cxx14::pair<int, std::string> >::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::tuple_size<cxx14::pair<int, std::string> >::value_type,
+               ::std::size_t>::value));
 
-	/* 引用元素：get 返回元素自身类型（引用折叠）。 */
-	int x = 3;
-	cxx14::pair<int &, int> rp(x, 9);
-	int &r0 = cxx14::get<0>(rp);
-	EXPECT_TRUE(&r0 == &x);
-	r0 = 5;
-	EXPECT_EQ(5, x);
-	cxx14::get<0>(rp) = 6;
-	EXPECT_EQ(6, x);
+  // #16：tuple_element<0/1, pair<T1,T2>>::type 分别等于 T1/T2。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::tuple_element<0, cxx14::pair<int, std::string> >::type,
+               int>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::tuple_element<1, cxx14::pair<int, std::string> >::type,
+               std::string>::value));
+  // 引用元素由 pair 的元素类型直接给出（不折叠成值）。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::tuple_element<0, cxx14::pair<int&, int> >::type,
+               int&>::value));
 
-	/* 引用元素读写穿透 */
-	int a = 1;
-	long b = 2;
-	cxx14::pair<int &, long &> rr(a, b);
-	rr.first = 10;
-	rr.second = 20;
-	EXPECT_EQ(10, a);
-	EXPECT_EQ(20L, b);
+  // first/second 的实际类型与顺序（用不同类型区分，赋值后读回）。
+  cxx14::pair<long, std::string> q(7, "seven");
+  EXPECT_EQ(7, q.first);
+  EXPECT_EQ("seven", q.second);
 }
 
-/* 3. 构造族：默认/二参/拷贝/转换（implicit + explicit）/const 成员 */
+// CONTRACT: utility:2
+// CONTRACT: utility:3
+// CONTRACT: utility:4
+// CONTRACT: utility:5
+// CONTRACT: utility:6
 TEST(UtilityPair, Constructors)
 {
-	cxx14::pair<int, int> d;
-	EXPECT_EQ(0, d.first);
-	EXPECT_EQ(0, d.second);
+  // #2 默认构造：值初始化两个元素（不是未初始化）。
+  cxx14::pair<int, double> d;
+  EXPECT_EQ(0, d.first);
+  EXPECT_EQ(0.0, d.second);
+  cxx14::pair<int, std::string> ds;
+  EXPECT_EQ(0, ds.first);
+  EXPECT_TRUE(ds.second.empty());
 
-	cxx14::pair<int, long> two(1, 2L);
-	EXPECT_EQ(1, two.first);
-	EXPECT_EQ(2L, two.second);
+  // #3 二参构造：逐元素构造，引用元素绑定原对象（C++98 参数折叠，BUG-UTILITY-001）。
+  int x = 1;
+  cxx14::pair<int&, int> ref_pair(x, 2);
+  EXPECT_EQ(&x, &ref_pair.first);
+  EXPECT_EQ(2, ref_pair.second);
+  ref_pair.first = 5;
+  EXPECT_EQ(5, x);
 
-	cxx14::pair<int, long> copy(two);
-	EXPECT_EQ(1, copy.first);
-	EXPECT_EQ(2L, copy.second);
+  int y = 3;
+  cxx14::pair<const int&, int> cref_pair(y, 4);
+  EXPECT_EQ(&y, &cref_pair.first);
+  EXPECT_EQ(3, cref_pair.first);
+  EXPECT_EQ(4, cref_pair.second);
 
-	/* 隐式转换构造：元素可隐式转换 */
-	cxx14::pair<int, short> small(5, 6);
-	cxx14::pair<long, double> big(small);
-	EXPECT_EQ(5L, big.first);
-	EXPECT_EQ(6.0, big.second);
+  // #4 拷贝构造：逐元素拷贝；引用元素绑定同一 referent。
+  cxx14::pair<std::string, int> a("alpha", 1);
+  cxx14::pair<std::string, int> b(a);
+  EXPECT_EQ("alpha", b.first);
+  EXPECT_EQ(1, b.second);
+  b.first = "beta";
+  EXPECT_EQ("alpha", a.first); // 副本与源相互独立
 
-	/* explicit 分支：元素构造非 implicit（Expl explicit ctor） */
-	cxx14::pair<Expl, int> expl(cxx14::pair<int, int>(7, 8));
-	EXPECT_EQ(7, expl.first.value);
-	EXPECT_EQ(8, expl.second);
+  cxx14::pair<int&, int> r1(x, 6);
+  cxx14::pair<int&, int> r2(r1);
+  EXPECT_EQ(&x, &r2.first);
+  EXPECT_EQ(6, r2.second);
 
-	/* const 元素（map 的 value_type 形态）：可构造/可拷贝，成员只读 */
-	cxx14::pair<const int, int> cp(3, 4);
-	EXPECT_EQ(3, cp.first);
-	EXPECT_EQ(4, cp.second);
-	cxx14::pair<const int, int> cp2(cp);
-	EXPECT_EQ(3, cp2.first);
-	cxx14::pair<const int, double> converted(cxx14::pair<int, int>(9, 10));
-	EXPECT_EQ(9, converted.first);
-	EXPECT_EQ(10.0, converted.second);
+  // #5 隐式转换构造：元素可隐式构造且可隐式转换时可行。
+  cxx14::pair<short, int> small(1, 2);
+  cxx14::pair<long, double> widened = small;
+  EXPECT_EQ(1, widened.first);
+  EXPECT_EQ(2.0, widened.second);
+  cxx14::pair<long, double> widened_direct(small);
+  EXPECT_EQ(1, widened_direct.first);
+  EXPECT_EQ(2.0, widened_direct.second);
+
+  // #6 显式转换构造：可构造但不可隐式转换时仍可显式构造（BUG-UTILITY-007）。
+  const cxx14::pair<int, int> plain(7, 8);
+  cxx14::pair<utility_test::explicit_int, int> explicit_result(plain);
+  EXPECT_EQ(7, explicit_result.first.value);
+  EXPECT_EQ(8, explicit_result.second);
 }
 
-/* 4. 赋值：拷贝/转换/返回引用；引用元素赋值 */
-TEST(UtilityPair, Assignment)
-{
-	cxx14::pair<int, int> a(1, 2);
-	cxx14::pair<int, int> b(3, 4);
-	cxx14::pair<int, int> &ret = (b = a);
-	EXPECT_TRUE(&ret == &b);
-	EXPECT_EQ(1, b.first);
-	EXPECT_EQ(2, b.second);
-
-	cxx14::pair<int, int> c(0, 0);
-	c = cxx14::pair<short, short>(15, 16);
-	EXPECT_EQ(15, c.first);
-	EXPECT_EQ(16, c.second);
-
-	/* 引用成员赋值 = 写穿所指对象（std 语义）；C++11 起隐式拷贝赋值因引用
-	   成员被删除，本库显式声明。 */
-	int x = 1, y = 2, z = 10, w = 20;
-	cxx14::pair<int &, int &> ra(x, y);
-	cxx14::pair<int &, int &> rb(z, w);
-	ra = rb;
-	EXPECT_EQ(10, x);
-	EXPECT_EQ(20, y);
-	/* 源对象不受影响 */
-	EXPECT_EQ(10, z);
-	EXPECT_EQ(20, w);
-}
-
-/* 5. swap：成员/非成员、引用元素 swap 语义 */
-TEST(UtilityPair, Swap)
-{
-	cxx14::pair<int, int> a(1, 2);
-	cxx14::pair<int, int> b(3, 4);
-	a.swap(b);
-	EXPECT_EQ(3, a.first);
-	EXPECT_EQ(4, a.second);
-	EXPECT_EQ(1, b.first);
-	EXPECT_EQ(2, b.second);
-
-	/* 非成员 swap(pair&, pair&)（<utility> 公开面） */
-	cxx14::swap(a, b);
-	EXPECT_EQ(1, a.first);
-	EXPECT_EQ(2, a.second);
-	EXPECT_EQ(3, b.first);
-	EXPECT_EQ(4, b.second);
-
-	/* 自交换安全 */
-	int before_first = a.first;
-	a.swap(a);
-	EXPECT_EQ(before_first, a.first);
-	EXPECT_EQ(2, a.second);
-
-	/* 引用元素：swap 交换所指对象的值，不是交换引用绑定 */
-	int x = 1, y = 2, z = 10, w = 20;
-	cxx14::pair<int &, int &> ra(x, y);
-	cxx14::pair<int &, int &> rb(z, w);
-	ra.swap(rb);
-	EXPECT_EQ(10, x);
-	EXPECT_EQ(20, y);
-	EXPECT_EQ(1, z);
-	EXPECT_EQ(2, w);
-	EXPECT_TRUE(&ra.first == &x); /* 绑定不变 */
-}
-
-/* 6. 比较六件套：等值/大小/并列（第二元素）分支 */
-/* “explicit tag 移动构造 + 仅拷贝赋值”元素 pair 的成员/自由 swap 可用，
-   与 std 对等价真实移动类型的可用性一致（依赖 move 模块 has_tag_assign 三档分派）。 */
-TEST(UtilityPair, SwapExplicitTagCopyAssign)
-{
-	cxx14::pair<ExplicitTagCopyAssign, int> a(
-	    ExplicitTagCopyAssign(1), 10);
-	cxx14::pair<ExplicitTagCopyAssign, int> b(
-	    ExplicitTagCopyAssign(2), 20);
-
-	a.swap(b);
-	EXPECT_EQ(2, a.first.value);
-	EXPECT_EQ(20, a.second);
-	EXPECT_EQ(1, b.first.value);
-	EXPECT_EQ(10, b.second);
-
-	cxx14::swap(a, b);
-	EXPECT_EQ(1, a.first.value);
-	EXPECT_EQ(10, a.second);
-	EXPECT_EQ(2, b.first.value);
-	EXPECT_EQ(20, b.second);
-}
-
-TEST(UtilityPair, Comparisons)
-{
-	typedef cxx14::pair<int, int> P;
-	const P a(1, 2), b(1, 3), c(2, 0), d(1, 2);
-
-	EXPECT_TRUE(a == d);
-	EXPECT_FALSE(a == b);
-	EXPECT_TRUE(a != b);
-	EXPECT_FALSE(a != d);
-
-	EXPECT_TRUE(a < b);  /* 第一元素相等，比较第二元素 */
-	EXPECT_TRUE(a < c);  /* 第一元素更小 */
-	EXPECT_FALSE(c < a);
-	EXPECT_FALSE(a < d);
-
-	EXPECT_TRUE(c > a);
-	EXPECT_FALSE(a > c);
-	EXPECT_TRUE(a <= d);
-	EXPECT_TRUE(a <= b);
-	EXPECT_FALSE(c <= a);
-	EXPECT_TRUE(c >= a);
-	EXPECT_FALSE(a >= b);
-	EXPECT_TRUE(a >= d);
-
-	/* const 元素的 pair 也可比较 */
-	EXPECT_TRUE((cxx14::pair<const int, int>(1, 2) ==
-	             cxx14::pair<const int, int>(1, 2)));
-}
-
-/* 7. SFINAE traits 与登记的已知差异 */
+// CONTRACT: utility:2
+// CONTRACT: utility:4
+// CONTRACT: utility:5
+// CONTRACT: utility:6
 TEST(UtilityPair, TraitsConstraints)
 {
-	typedef cxx14::pair<int, int> PII;
-	typedef cxx14::pair<NonCopy, int> PNC;
-	typedef cxx14::pair<const int, int> PCI;
-	typedef cxx14::pair<Expl, int> PEX;
+  // #2：可默认构造的 pair；K1（契约 §7 登记的 C++98 语言边界）
+  // is_default_constructible<pair<no_default,int>>：本库=1 / std=0。
+  EXPECT_TRUE((cxx14::is_default_constructible<
+               cxx14::pair<int, std::string> >::value));
+  EXPECT_EQ(1, (int)(cxx14::is_default_constructible<
+              cxx14::pair<utility_test::no_default, int> >::value));
 
-	/* 可拷贝/可赋值：正常 pair 为真 */
-	EXPECT_TRUE((cxx14::is_copy_constructible<PII>::value));
-	/* is_default_constructible 的精度分档：
-	 *   - 精确档（__is_constructible 内建，CXX14_TT_CONSTRUCTIBLE：GCC10+/Clang/MSVC）；
-	 *   - GCC 5+ 表达式 SFINAE 近似档（CXX14_TT_CONSTRUCT_EXPR_SFINAE）；
-	 *   - GCC 4.8/4.9 的「new X 默认初始化」探针档（CXX14_TT_DEFAULT_CONSTRUCT_PROBE）；
-	 *   以上三档 pair<int,int> 均判 1（与 std C++14 一致）。
-	 *   - 旧近似档（g++4.4.7 / clang3.4 / clang3.8，无任何探针）：仍是文档化
-	 *     假阴性 0（type_traits.hpp 近似原语注释 / 契约 type_traits §2.2 B 类边界）。 */
-#if defined(CXX14_TT_CONSTRUCTIBLE) \
-	|| defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) \
-	|| defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
-	EXPECT_TRUE((cxx14::is_default_constructible<PII>::value));
-#else
-	EXPECT_FALSE((cxx14::is_default_constructible<PII>::value));
-#endif
-	/* static_cast<bool>：is_assignable 部分特化继承的探针值是匿名 enum，
-	 * g++4.4.7+gtest1.8 不能隐式转 AssertionResult。 */
-	EXPECT_TRUE(static_cast<bool>(
-	    (cxx14::is_assignable<PII &, const PII &>::value)));
-	EXPECT_TRUE(static_cast<bool>((
-	    cxx14::is_assignable<PII &, const cxx14::pair<long, long> &>::value)));
+  // #4：元素不可拷贝时拷贝构造重载不参与重载（traits=false）。
+  EXPECT_FALSE((cxx14::is_copy_constructible<
+                cxx14::pair<utility_test::noncopy, int> >::value));
+  EXPECT_TRUE((cxx14::is_copy_constructible<
+               cxx14::pair<utility_test::copy_only, int> >::value));
 
-	/* 元素不可拷贝 / const 元素不可赋值（std C++14 _PCC 约束语义）。
-	   近似档精度随编译器而变（契约 type_traits §2.2 B 类边界）：
-	     - 有 __is_constructible 内建（精确档）或 GCC 5+ 的表达式 SFINAE 近似档
-	       → false（g++5.4 / GCC10+ / Clang）；
-	     - 无内建也无表达式 SFINAE 的旧近似档（g++4.4.7、g++4.8.5、clang3.4/3.8）
-	       → 假阳性 true（原分档只写了 GCC<5，clang3.4/3.8 与 g++4.8
-	       同样落入该档，按能力宏统一）。 */
-#if defined(CXX14_TT_CONSTRUCTIBLE) || defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
-	EXPECT_FALSE((cxx14::is_copy_constructible<PNC>::value));
-	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PII &>::value));
-	EXPECT_FALSE((cxx14::is_assignable<PCI &, const PCI &>::value));
-#else
-	/* 旧近似档登记假阳性（type_traits §2.2） */
-	EXPECT_TRUE((cxx14::is_copy_constructible<PNC>::value));
-	EXPECT_TRUE(static_cast<bool>(
-	    (cxx14::is_assignable<PCI &, const PII &>::value)));
-	EXPECT_TRUE(static_cast<bool>(
-	    (cxx14::is_assignable<PCI &, const PCI &>::value)));
-#endif
+  // #5：隐式转换构造参与时 is_convertible 为真。
+  EXPECT_TRUE((cxx14::is_convertible<
+               cxx14::pair<short, int>,
+               cxx14::pair<long, double> >::value));
 
-	/* 显式转换元素：转换构造不可隐式（explicit 分支） */
-	EXPECT_FALSE((cxx14::is_convertible<PII, PEX>::value));
-	EXPECT_TRUE((cxx14::is_convertible<PII, cxx14::pair<long, long> >::value));
+  // #6：显式转换构造可构造但不可隐式转换（与 #5 互补）。
+  EXPECT_FALSE((cxx14::is_convertible<
+                cxx14::pair<int, int>,
+                cxx14::pair<utility_test::explicit_int, int> >::value));
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<utility_test::explicit_int, int>,
+               const cxx14::pair<int, int>&>::value));
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<long, double>,
+               const cxx14::pair<short, int>&>::value));
 
-	/* 已知差异（B 类，C++98 语言边界，见契约文件 §2）：
-	   pair<NoDef,int> 默认构造可性 std=0（_PCC 约束）而本库=1
-	   （C++98 无法表达函数模板默认实参约束）。std 侧期望由 oracle 参考侧
-	   导出 → 两侧期望都写死，差异消失/扩散都会失败。
-	   精确档适用上述差异；近似档两侧都退化：cxx14 近似假阴性=0，std 参考侧值随
-	   参考侧编译器/libstdc++ 版本（libstdc++5.4 未应用 LWG2510 时=1，现代=0）。 */
-#if defined(CXX14_TT_CONSTRUCTIBLE)
-	EXPECT_EQ(0, ut_pair_std_no_def_default_ctor());
-	EXPECT_EQ(1, (int)(cxx14::is_default_constructible<cxx14::pair<NoDef, int> >::value));
-#else
-	{
-		const int std_no_def_ctor = ut_pair_std_no_def_default_ctor();
-		EXPECT_TRUE(std_no_def_ctor == 0 || std_no_def_ctor == 1);
-#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) \
-	|| defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
-		/* GCC 4.8+ 近似档（探针生效）：pair<NoDef,int> 判 1，
-		   与契约登记的「cxx14 侧 = 1、std 侧 0/1（随参考侧 libstdc++ LWG2510
-		   前后）」一致。 */
-		EXPECT_EQ(1, (int)(cxx14::is_default_constructible<cxx14::pair<NoDef, int> >::value))
-		    << "GCC 4.8+ 近似档：cxx14 侧为契约登记差异值 1";
-#else
-		/* 旧近似档（g++4.4.7 / clang3.4 / clang3.8）：登记假阴性 0。 */
-		EXPECT_EQ(0, (int)(cxx14::is_default_constructible<cxx14::pair<NoDef, int> >::value))
-		    << "旧近似档 cxx14 侧为登记假阴性（type_traits §2.2）";
-#endif
-	}
-#endif
+  // #3：二参构造要求元素可由对应参数构造（引用元素参数折叠为 A&）。
+  EXPECT_TRUE((cxx14::is_constructible<
+               cxx14::pair<int&, int>, int&, int>::value));
+  EXPECT_FALSE((cxx14::is_constructible<
+                cxx14::pair<int&, int>, const int&, int>::value));
 }
 
-/* 8. 边界：pair<const K,V>、元素为 pair 的嵌套、零大小元素 */
-TEST(UtilityPair, Boundaries)
+// CONTRACT: utility:7
+// CONTRACT: utility:8
+TEST(UtilityPair, Assignment)
 {
-	/* map::value_type 形态的移动/拷贝 */
-	typedef cxx14::pair<const int, int> ValueType;
-	ValueType v(1, 2);
-	ValueType v2(v);
-	EXPECT_EQ(1, v2.first);
-	EXPECT_EQ(2, v2.second);
+  // #7 拷贝赋值：逐元素赋值、返回 *this。
+  cxx14::pair<int, std::string> a(1, "a");
+  cxx14::pair<int, std::string> b(2, "b");
+  cxx14::pair<int, std::string>& returned = (a = b);
+  EXPECT_EQ(&a, &returned);
+  EXPECT_EQ(2, a.first);
+  EXPECT_EQ("b", a.second);
+  b.second = "c";
+  EXPECT_EQ("b", a.second); // 赋值是值拷贝
 
-	/* 嵌套 pair */
-	cxx14::pair<cxx14::pair<int, int>, int> nested(cxx14::pair<int, int>(1, 2), 3);
-	EXPECT_EQ(1, nested.first.first);
-	EXPECT_EQ(2, nested.first.second);
-	EXPECT_EQ(3, nested.second);
-	EXPECT_EQ(3, cxx14::get<1>(nested));
-	EXPECT_EQ(1, cxx14::get<0>(nested).first);
+  // #7 引用元素：赋值写穿所指对象，绑定关系不变。
+  int x = 1;
+  int y = 2;
+  int u = 3;
+  int v = 4;
+  cxx14::pair<int&, int&> pa(x, y);
+  cxx14::pair<int&, int&> pb(u, v);
+  pa = pb;
+  EXPECT_EQ(3, x);
+  EXPECT_EQ(4, y);
+  EXPECT_EQ(&x, &pa.first);
+  EXPECT_EQ(&y, &pa.second);
 
-	/* 空类元素（sizeof 为 1，值语义仍正确） */
-	cxx14::pair<Empty, int> ep;
-	EXPECT_EQ(0, ep.second);
+  // #8 转换赋值：元素可赋值时逐元素赋值。
+  cxx14::pair<short, int> from(1, 2);
+  cxx14::pair<long, double> to(0, 0.0);
+  to = from;
+  EXPECT_EQ(1, to.first);
+  EXPECT_EQ(2.0, to.second);
+
+  // #8 值类型元素逐元素赋值（string 走赋值而非构造）。
+  cxx14::pair<std::string, int> sa("x", 1);
+  cxx14::pair<std::string, int> sb("y", 2);
+  sb = sa;
+  EXPECT_EQ("x", sb.first);
+  EXPECT_EQ(1, sb.second);
+}
+
+// CONTRACT: utility:13
+// CONTRACT: utility:14
+TEST(UtilityPair, Swap)
+{
+  // #13/#14：成员 swap 与非成员 swap 交换两元素。
+  cxx14::pair<int, std::string> a(1, "a");
+  cxx14::pair<int, std::string> b(2, "b");
+  a.swap(b);
+  EXPECT_EQ(2, a.first);
+  EXPECT_EQ("b", a.second);
+  EXPECT_EQ(1, b.first);
+  EXPECT_EQ("a", b.second);
+
+  cxx14::swap(a, b);            // 非成员（#14）转发成员 swap
+  EXPECT_EQ(1, a.first);
+  EXPECT_EQ("a", a.second);
+  EXPECT_EQ(2, b.first);
+  EXPECT_EQ("b", b.second);
+
+  swap(a, b);                   // ADL：pair 在 cxx14 命名空间，非成员 swap 可发现
+  EXPECT_EQ(2, a.first);
+  EXPECT_EQ(1, b.first);
+
+  // #13 引用元素：交换所指对象的值，绑定关系不变（BUG-UTILITY-003 回归）。
+  int x = 1;
+  int y = 2;
+  int u = 10;
+  int v = 20;
+  cxx14::pair<int&, int&> ra(x, y);
+  cxx14::pair<int&, int&> rb(u, v);
+  ra.swap(rb);
+  EXPECT_EQ(10, x);
+  EXPECT_EQ(20, y);
+  EXPECT_EQ(1, u);
+  EXPECT_EQ(2, v);
+  EXPECT_EQ(&x, &ra.first);
+  EXPECT_EQ(&y, &ra.second);
+  EXPECT_EQ(&u, &rb.first);
+  EXPECT_EQ(&v, &rb.second);
+
+  // #13 引用元素别名：两个 pair 的 first 指向同一对象时，交换不得破坏该对象
+  // （BUG-UTILITY-003：三拷贝实现必须用去引用临时量）。
+  int alias = 7;
+  cxx14::pair<int&, int> aa(alias, 100);
+  cxx14::pair<int&, int> bb(alias, 200);
+  aa.swap(bb);
+  EXPECT_EQ(7, alias);
+  EXPECT_EQ(200, aa.second);
+  EXPECT_EQ(100, bb.second);
+  EXPECT_EQ(&alias, &aa.first);
+  EXPECT_EQ(&alias, &bb.first);
+
+  // #13 自交换保护：swap(a, a) 不改变任何可观察值。
+  cxx14::pair<int, std::string> self(5, "self");
+  self.swap(self);
+  EXPECT_EQ(5, self.first);
+  EXPECT_EQ("self", self.second);
+
+  // #13 移动能力档 1：tag 构造 + tag 赋值的 pair 走三次 tag 移动（零拷贝）。
+  utility_test::counted_movable m1(1);
+  utility_test::counted_movable m2(2);
+  cxx14::tag<utility_test::counted_movable> tm1(m1);
+  cxx14::tag<utility_test::counted_movable> tm2(m2);
+  utility_test::reset_counts();
+  cxx14::pair<utility_test::counted_movable, int> mp1(tm1, 10);
+  cxx14::pair<utility_test::counted_movable, int> mp2(tm2, 20);
+  utility_test::reset_counts();
+  mp1.swap(mp2);
+  EXPECT_EQ(2, mp1.first.value);
+  EXPECT_EQ(1, mp2.first.value);
+  EXPECT_EQ(0, utility_test::copy_ctor_count());
+  EXPECT_EQ(0, utility_test::copy_assign_count());
+  EXPECT_EQ(1, utility_test::tag_ctor_count()); // 三次 tag 移动 = 1 构造 + 2 赋值
+  EXPECT_EQ(2, utility_test::tag_assign_count());
+
+  // #13 移动能力档 3：无 tag 入口的可拷贝元素走三次拷贝。
+  utility_test::copy_only c1(3);
+  utility_test::copy_only c2(4);
+  cxx14::pair<utility_test::copy_only, int> cp1(c1, 1);
+  cxx14::pair<utility_test::copy_only, int> cp2(c2, 2);
+  utility_test::reset_counts();
+  cp1.swap(cp2);
+  EXPECT_EQ(4, cp1.first.value);
+  EXPECT_EQ(3, cp2.first.value);
+  EXPECT_EQ(0, utility_test::tag_ctor_count());
+  EXPECT_EQ(0, utility_test::tag_assign_count());
+  EXPECT_TRUE(utility_test::copy_ctor_count() +
+              utility_test::copy_assign_count() > 0);
+
+  // #13/#14 move-only 元素：pair 的 swap 可用（契约 #14 的转发面对 move-only 成立）。
+  utility_test::move_only k1(5);
+  utility_test::move_only k2(6);
+  cxx14::tag<utility_test::move_only> tk1(k1);
+  cxx14::tag<utility_test::move_only> tk2(k2);
+  cxx14::pair<utility_test::move_only, int> kp1(tk1, 1);
+  cxx14::pair<utility_test::move_only, int> kp2(tk2, 2);
+  cxx14::swap(kp1, kp2);
+  EXPECT_EQ(6, kp1.first.value);
+  EXPECT_EQ(5, kp2.first.value);
+  EXPECT_EQ(2, kp1.second);
+  EXPECT_EQ(1, kp2.second);
+}
+
+// CONTRACT: utility:13
+TEST(UtilityPair, SwapExplicitTagCopyAssign)
+{
+  // #13 移动能力档 2：元素只有 explicit tag 构造、只有拷贝赋值时，swap 走
+  // “标签构造临时量 + 拷贝赋值”混合路径（FIND-UTILITY-001 修复后的分档）。
+  utility_test::tag_ctor_copy_assign a1(1);
+  utility_test::tag_ctor_copy_assign a2(2);
+  cxx14::tag<utility_test::tag_ctor_copy_assign> ta1(a1);
+  cxx14::tag<utility_test::tag_ctor_copy_assign> ta2(a2);
+  cxx14::pair<utility_test::tag_ctor_copy_assign, int> p1(ta1, 10);
+  cxx14::pair<utility_test::tag_ctor_copy_assign, int> p2(ta2, 20);
+
+  utility_test::reset_counts();
+  p1.swap(p2);
+  EXPECT_EQ(2, p1.first.value);
+  EXPECT_EQ(1, p2.first.value);
+  EXPECT_EQ(20, p1.second);
+  EXPECT_EQ(10, p2.second);
+  // 混合档必须用到标签构造（临时量），且不得用标签赋值（元素无该入口）。
+  EXPECT_TRUE(utility_test::tag_ctor_count() > 0);
+  EXPECT_EQ(0, utility_test::tag_assign_count());
+  EXPECT_TRUE(utility_test::copy_assign_count() > 0);
+
+  // 该元素类型也能配对使用成员/非成员 swap 的两种入口。
+  cxx14::swap(p1, p2);
+  EXPECT_EQ(1, p1.first.value);
+  EXPECT_EQ(2, p2.first.value);
+}
+
+// CONTRACT: utility:20
+TEST(UtilityPair, Comparisons)
+{
+  // #20 字典序：先 first，first 相等再 second。
+  cxx14::pair<int, int> a(1, 5);
+  cxx14::pair<int, int> b(1, 7);
+  cxx14::pair<int, int> c(2, 0);
+
+  EXPECT_TRUE(a < b);
+  EXPECT_FALSE(b < a);
+  EXPECT_TRUE(a <= b);
+  EXPECT_TRUE(b <= b);
+  EXPECT_TRUE(c > a);
+  EXPECT_TRUE(c >= b);
+  EXPECT_FALSE(a > b);
+  EXPECT_TRUE(a != b);
+  EXPECT_FALSE(a == b);
+  EXPECT_TRUE((c == cxx14::pair<int, int>(2, 0)));
+
+  // first 主导：second 再小也排在后面。
+  EXPECT_TRUE(a < c);
+  EXPECT_FALSE(c < a);
+
+  // 三歧 + 等价关系。
+  EXPECT_EQ(a < b, b > a);
+  EXPECT_EQ(a <= b, b >= a);
+  EXPECT_EQ(a < b, !(b <= a));
+  EXPECT_TRUE((a == cxx14::pair<int, int>(1, 5)));
+  EXPECT_FALSE((a != cxx14::pair<int, int>(1, 5)));
+
+  // #20 短路：first 已决定结果时不得比较 second（second 的比较会抛异常）。
+  cxx14::pair<int, utility_test::throwing_compare> t1(
+    1, utility_test::throwing_compare(0));
+  cxx14::pair<int, utility_test::throwing_compare> t2(
+    2, utility_test::throwing_compare(0));
+  bool equal_result = true;
+  EXPECT_NO_THROW(equal_result = (t1 == t2));
+  EXPECT_FALSE(equal_result);
+  bool not_equal_result = false;
+  EXPECT_NO_THROW(not_equal_result = (t1 != t2));
+  EXPECT_TRUE(not_equal_result);
+  bool less = false;
+  EXPECT_NO_THROW(less = (t1 < t2));
+  EXPECT_TRUE(less);
+  bool greater = true;
+  EXPECT_NO_THROW(greater = (t1 > t2));
+  EXPECT_FALSE(greater);
+
+  // first 相等时才比较 second：second 比较必须真的发生（会抛 -> 观察为真）。
+  cxx14::pair<int, utility_test::throwing_compare> t3(
+    1, utility_test::throwing_compare(0));
+  bool threw = false;
+  try
+    {
+      const bool result = (t1 == t3);
+      (void)result;
+    }
+  catch (...)
+    {
+      threw = true;
+    }
+  EXPECT_TRUE(threw);
 }

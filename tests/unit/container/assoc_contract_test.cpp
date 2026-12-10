@@ -1,992 +1,415 @@
-/* 关联容器契约测试（[associative] 23.4）：map / multimap / set / multiset。
- * 黑盒：只 include <cxx14/container/container.hpp>。覆盖 at()、六个非成员
- * 比较运算符、分配器感知、hint 插入、tag 移动构造、透明比较器查找、std 差分。 */
+// container 关联/无序容器半区：跨切面契约单元测试。
+//
+// 契约来源：docs/test-contract/container-associative.md §1.1/§1.2 的 A/B 行中
+// 的横切承诺（#1–#26 的共享语义）以及 §5「复杂度与异常保证证据」：
+//   * 复杂度：有序 find/count/lower_bound/upper_bound/erase O(log n)（计数比较器
+//     n=1024 上界 22 次）、单次 insert O(log n)、正确 hint 的 insert 摊还 O(1)
+//     （≤6 次）；无序 insert/find 均摊 O(1)（计数哈希 n=4096 上界 12n，
+//     find 命中 ≤2 / 未命中 ≤3 次哈希）；
+//   * 异常保证：单元素 insert 失败容器不变（元素构造抛出 / 分配失败）、erase 不抛；
+//   * #6 erase(cbegin())（CONTAINER-003）、自 tag 赋值、#26 type_index 键。
+// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
 #include <gtest/gtest.h>
+
 #include <cxx14/container/container.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/typeindex/typeindex.hpp>
 
-#include <functional>
+#include <cstddef>
+#include <new>
 #include <stdexcept>
-#include <string>
+#include <typeinfo>
+#include <utility>
 
-#include "assoc_contract_cases.hpp"
+#include "unit/container/assoc_support_alloc.hpp"
+#include "unit/container/assoc_support_types.hpp"
 
 namespace
 {
 
-// 分配器：带状态（id 可比），用于验证“分配器不相等时 tag 移动构造走复制”。
-struct stateful_alloc_state
+struct TypeIndexAlpha { };
+struct TypeIndexBeta { };
+struct TypeIndexGamma { };
+
+// 对容器执行「自 tag 赋值」：C++14 未指定行为，本库落为安全 no-op。
+template <typename Container>
+void self_tag_assign(Container& container)
 {
-  static long allocs;
-  static long deallocs;
-};
-
-long stateful_alloc_state::allocs = 0;
-long stateful_alloc_state::deallocs = 0;
-
-template <typename T>
-struct stateful_alloc
-{
-  typedef T value_type;
-  typedef T *pointer;
-  typedef const T *const_pointer;
-  typedef T &reference;
-  typedef const T &const_reference;
-  typedef std::size_t size_type;
-  typedef std::ptrdiff_t difference_type;
-  int id;
-
-  template <typename U>
-  struct rebind
-  {
-    typedef stateful_alloc<U> other;
-  };
-
-  stateful_alloc() throw() : id(0) {}
-  explicit stateful_alloc(int i) throw() : id(i) {}
-  template <typename U>
-  stateful_alloc(const stateful_alloc<U> &o) throw() : id(o.id)
-  {
-  }
-
-  pointer allocate(size_type n, const void * = 0)
-  {
-    ++stateful_alloc_state::allocs;
-    return static_cast<pointer>(::operator new(n * sizeof(T)));
-  }
-  void deallocate(pointer p, size_type)
-  {
-    ++stateful_alloc_state::deallocs;
-    ::operator delete(p);
-  }
-  size_type max_size() const throw() { return size_type(-1) / sizeof(T); }
-};
-
-template <typename T, typename U>
-bool operator==(const stateful_alloc<T> &a, const stateful_alloc<U> &b)
-{
-  return a.id == b.id;
-}
-
-template <typename T, typename U>
-bool operator!=(const stateful_alloc<T> &a, const stateful_alloc<U> &b)
-{
-  return a.id != b.id;
-}
-
-// at() 越界抛出的探测：命中返回 1，其它异常返回 -1。
-template <typename M>
-int at_throws(M &m, const typename M::key_type &k)
-{
-  try
-  {
-    (void)m.at(k);
-  }
-  catch (std::out_of_range &)
-  {
-    return 1;
-  }
-  catch (...)
-  {
-    return -1;
-  }
-  return 0;
+  container = cxx14::move(container);
 }
 
 } // namespace
 
-// at()：命中与越界（const/非 const 两条路径）
-TEST(AssocContract, MapAt)
-{
-  cxx14::map<int, int> m;
-  m.insert(cxx14::map<int, int>::value_type(1, 10));
-  m.insert(cxx14::map<int, int>::value_type(2, 20));
-
-  EXPECT_EQ(m.at(1), 10);
-  EXPECT_EQ(m.at(2), 20);
-  EXPECT_EQ(at_throws(m, 3), 1);
-  EXPECT_EQ(at_throws(m, 0), 1);
-
-  const cxx14::map<int, int> &cm = m;
-  EXPECT_EQ(cm.at(1), 10);
-  EXPECT_EQ(at_throws(cm, 9), 1);
-  // 非 end 且 key_comp(键, 首不小于键的键) 为真的越界路径
-  cxx14::map<int, int> g;
-  g.insert(cxx14::map<int, int>::value_type(1, 10));
-  g.insert(cxx14::map<int, int>::value_type(3, 30));
-  const cxx14::map<int, int> &cg = g;
-  EXPECT_EQ(at_throws(cg, 2), 1);
-  EXPECT_EQ(at_throws(g, 2), 1);
-}
-
-// 比较运算符：map / multimap / set / multiset 六个（相等/不等/序）
-TEST(AssocContract, MapComparisons)
-{
-  typedef cxx14::map<int, int> M;
-  M a, b, c, d;
-  a.insert(M::value_type(1, 10));
-  a.insert(M::value_type(2, 20));
-  b = a;
-  EXPECT_TRUE(a == b);
-  EXPECT_FALSE(a != b);
-  EXPECT_FALSE(a < b);
-  EXPECT_FALSE(a > b);
-  EXPECT_TRUE(a <= b);
-  EXPECT_TRUE(a >= b);
-
-  c = a;
-  c.erase(2);
-  EXPECT_FALSE(a == c);
-  EXPECT_TRUE(a != c);
-  EXPECT_FALSE(a < c); // a 更大：前缀相同，a 有额外元素
-  EXPECT_TRUE(c < a);
-  EXPECT_TRUE(c <= a);
-  EXPECT_TRUE(a > c);
-  EXPECT_TRUE(a >= c);
-
-  d = a; // 同大小、不同映射值
-  d.erase(2);
-  d.insert(M::value_type(2, 21));
-  EXPECT_FALSE(a == d);
-  EXPECT_TRUE(a != d);
-  EXPECT_TRUE(a < d); // 分开点处 20 < 21
-
-  M e; // 空
-  EXPECT_FALSE(e == a);
-  EXPECT_TRUE(e < a);
-  EXPECT_TRUE(e <= a);
-  EXPECT_TRUE(a > e);
-}
-
-TEST(AssocContract, MultimapComparisons)
-{
-  typedef cxx14::multimap<int, int> MM;
-  MM a, b, c;
-  a.insert(MM::value_type(1, 10));
-  a.insert(MM::value_type(1, 11));
-  a.insert(MM::value_type(2, 20));
-  b = a;
-  EXPECT_TRUE(a == b);
-  EXPECT_FALSE(a != b);
-
-  c = a;
-  c.erase(c.find(1));
-  EXPECT_FALSE(a == c);
-  EXPECT_TRUE(a != c);
-  // 字典序：a=[(1,10),(1,11),(2,20)]，c=[(1,11),(2,20)]，
-  // 首个元素 10 < 11 → a < c（即使 a 更长）
-  EXPECT_TRUE(a < c);
-  EXPECT_FALSE(c < a);
-  EXPECT_TRUE(c > a);
-  EXPECT_TRUE(a <= c);
-  EXPECT_TRUE(c >= a);
-}
-
-TEST(AssocContract, SetComparisons)
-{
-  typedef cxx14::set<int> S;
-  S a, b, c;
-  a.insert(1);
-  a.insert(2);
-  a.insert(3);
-  b = a;
-  EXPECT_TRUE(a == b);
-  EXPECT_FALSE(a != b);
-  EXPECT_FALSE(a < b);
-  EXPECT_TRUE(a <= b);
-  EXPECT_TRUE(a >= b);
-
-  c = a;
-  c.erase(3);
-  EXPECT_FALSE(a == c);
-  EXPECT_TRUE(a != c);
-  EXPECT_TRUE(c < a);
-  EXPECT_TRUE(c <= a);
-  EXPECT_TRUE(a > c);
-  EXPECT_TRUE(a >= c);
-
-  S d; // 同大小不同元素
-  d.insert(1);
-  d.insert(2);
-  d.insert(4);
-  EXPECT_FALSE(a == d);
-  EXPECT_TRUE(a < d);
-  EXPECT_TRUE(d > a);
-}
-
-TEST(AssocContract, MultisetComparisons)
-{
-  typedef cxx14::multiset<int> MS;
-  MS a, b, c;
-  a.insert(1);
-  a.insert(1);
-  a.insert(2);
-  b = a;
-  EXPECT_TRUE(a == b);
-  EXPECT_FALSE(a != b);
-
-  c = a;
-  c.erase(c.find(2));
-  EXPECT_FALSE(a == c);
-  EXPECT_TRUE(a != c);
-  EXPECT_TRUE(c < a);
-  EXPECT_TRUE(a > c);
-  EXPECT_TRUE(a >= c);
-  EXPECT_TRUE(c <= a);
-}
-
-// CONTAINER-002：分配器单参构造 + get_allocator（关联容器四类）
-TEST(AssocContract, AllocatorOnlyConstructor)
-{
-  cxx14::map<int, int> m((cxx14::map<int, int>::allocator_type()));
-  EXPECT_TRUE(m.empty());
-  EXPECT_TRUE((m.get_allocator() == cxx14::map<int, int>::allocator_type()));
-
-  cxx14::multimap<int, int> mm((cxx14::multimap<int, int>::allocator_type()));
-  EXPECT_TRUE(mm.empty());
-  EXPECT_TRUE((mm.get_allocator() ==
-               cxx14::multimap<int, int>::allocator_type()));
-
-  cxx14::set<int> s((cxx14::set<int>::allocator_type()));
-  EXPECT_TRUE(s.empty());
-  EXPECT_TRUE((s.get_allocator() == cxx14::set<int>::allocator_type()));
-
-  cxx14::multiset<int> ms((cxx14::multiset<int>::allocator_type()));
-  EXPECT_TRUE(ms.empty());
-  EXPECT_TRUE((ms.get_allocator() == cxx14::multiset<int>::allocator_type()));
-
-  // 分配器扩展拷贝构造
-  cxx14::set<int> src;
-  src.insert(7);
-  cxx14::set<int> dst(src, cxx14::set<int>::allocator_type());
-  EXPECT_EQ(dst.size(), 1u);
-  EXPECT_EQ(*dst.begin(), 7);
-}
-
-// CONTAINER-003：erase(cbegin()) / erase(const_iterator) 存在且返回下一元素
+// CONTRACT: container-associative:6
+// erase(cbegin())：const_iterator 重载必须可用（CONTAINER-003），四类关联容器
+// 与四类无序容器各测一次。
 TEST(AssocContract, EraseCbegin)
 {
-  {
-    cxx14::map<int, int> m;
-    m.insert(cxx14::map<int, int>::value_type(1, 1));
-    m.insert(cxx14::map<int, int>::value_type(2, 2));
-    m.insert(cxx14::map<int, int>::value_type(3, 3));
-    cxx14::map<int, int>::const_iterator next = m.erase(m.cbegin());
-    EXPECT_EQ(m.size(), 2u);
-    ASSERT_TRUE(next != m.end());
-    EXPECT_EQ(next->first, 2);
-    EXPECT_EQ(m.count(1), 0u);
-  }
-  {
-    cxx14::multimap<int, int> m;
-    m.insert(cxx14::multimap<int, int>::value_type(1, 1));
-    m.insert(cxx14::multimap<int, int>::value_type(1, 2));
-    cxx14::multimap<int, int>::const_iterator next = m.erase(m.cbegin());
-    EXPECT_EQ(m.size(), 1u);
-    ASSERT_TRUE(next != m.end());
-    EXPECT_EQ(m.count(1), 1u);
-  }
-  {
-    cxx14::set<int> s;
-    s.insert(1);
-    s.insert(2);
-    cxx14::set<int>::const_iterator next = s.erase(s.cbegin());
-    EXPECT_EQ(s.size(), 1u);
-    ASSERT_TRUE(next != s.end());
-    EXPECT_EQ(*next, 2);
-  }
-  {
-    cxx14::multiset<int> s;
-    s.insert(1);
-    s.insert(1);
-    cxx14::multiset<int>::const_iterator next = s.erase(s.cbegin());
-    EXPECT_EQ(s.size(), 1u);
-    ASSERT_TRUE(next != s.end());
-    EXPECT_EQ(*next, 1);
-  }
+  cxx14::map<int, int> map_container;
+  map_container.insert(cxx14::make_pair(1, 1));
+  map_container.insert(cxx14::make_pair(2, 2));
+  map_container.erase(map_container.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), map_container.size());
+
+  cxx14::multimap<int, int> multimap_container;
+  multimap_container.insert(cxx14::make_pair(1, 1));
+  multimap_container.insert(cxx14::make_pair(2, 2));
+  multimap_container.erase(multimap_container.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), multimap_container.size());
+
+  cxx14::set<int> set_container;
+  set_container.insert(1);
+  set_container.insert(2);
+  set_container.erase(set_container.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), set_container.size());
+
+  cxx14::multiset<int> multiset_container;
+  multiset_container.insert(1);
+  multiset_container.insert(2);
+  multiset_container.erase(multiset_container.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), multiset_container.size());
+
+  cxx14::unordered_map<int, int> umap;
+  umap.insert(cxx14::make_pair(1, 1));
+  umap.insert(cxx14::make_pair(2, 2));
+  umap.erase(umap.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), umap.size());
+
+  cxx14::unordered_multimap<int, int> umultimap;
+  umultimap.insert(cxx14::make_pair(1, 1));
+  umultimap.insert(cxx14::make_pair(2, 2));
+  umultimap.erase(umultimap.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), umultimap.size());
+
+  cxx14::unordered_set<int> uset;
+  uset.insert(1);
+  uset.insert(2);
+  uset.erase(uset.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), uset.size());
+
+  cxx14::unordered_multiset<int> umultiset;
+  umultiset.insert(1);
+  umultiset.insert(2);
+  umultiset.erase(umultiset.cbegin());
+  EXPECT_EQ(static_cast<std::size_t>(1), umultiset.size());
 }
 
-// hint 插入：insert(pos, value) 与 emplace_hint；返回迭代器可用
-TEST(AssocContract, HintInsert)
+// CONTRACT: container-associative:3
+// CONTRACT: container-associative:14
+// 自 tag 赋值：八类容器均安全（不崩溃、不丢元素）。
+TEST(AssocContract, SelfTagAssignmentMatrix)
 {
-  typedef cxx14::map<int, int> M;
-  M m;
-  for (int i = 0; i < 10; ++i)
-    m.insert(M::value_type(i * 2, i)); // 0,2,4,...
-  // 正确提示：在 5 之后（即 6 的位置）插入 5
-  M::iterator it = m.insert(m.find(6), M::value_type(5, 50));
-  EXPECT_EQ(it->first, 5);
-  EXPECT_EQ(m.size(), 11u);
-  // end() 提示（追加最大键）
-  M::iterator it2 = m.insert(m.end(), M::value_type(100, 1));
-  EXPECT_EQ(it2->first, 100);
-  EXPECT_EQ(m.size(), 12u);
-  // 已存在键：hint 版本返回已有元素且不插入
-  M::iterator it3 = m.insert(m.begin(), M::value_type(5, 999));
-  EXPECT_EQ(it3->first, 5);
-  EXPECT_EQ(it3->second, 50);
-  EXPECT_EQ(m.size(), 12u);
-  // emplace_hint 正确提示
-  M::iterator it4 = m.emplace_hint(m.find(5), 7, 70);
-  EXPECT_EQ(it4->first, 7);
-  EXPECT_EQ(m.size(), 13u);
+  cxx14::map<int, int> map_container;
+  map_container.insert(cxx14::make_pair(1, 10));
+  self_tag_assign(map_container);
+  EXPECT_EQ(static_cast<std::size_t>(1), map_container.size());
 
-  // multimap：hint 插入重复键
-  typedef cxx14::multimap<int, int> MM;
-  MM mm;
-  mm.insert(MM::value_type(1, 1));
-  mm.insert(MM::value_type(1, 2));
-  MM::iterator mit = mm.insert(mm.end(), MM::value_type(1, 3));
-  EXPECT_EQ(mit->first, 1);
-  EXPECT_EQ(mm.size(), 3u);
-  EXPECT_EQ(mm.count(1), 3u);
+  cxx14::multimap<int, int> multimap_container;
+  multimap_container.insert(cxx14::make_pair(1, 10));
+  self_tag_assign(multimap_container);
+  EXPECT_EQ(static_cast<std::size_t>(1), multimap_container.size());
 
-  // multimap 同大小但元素不同：operator== 的 equal 返回 false 分支
-  {
-    cxx14::multimap<int, int> x, y;
-    x.insert(cxx14::multimap<int, int>::value_type(1, 10));
-    x.insert(cxx14::multimap<int, int>::value_type(2, 20));
-    y.insert(cxx14::multimap<int, int>::value_type(1, 10));
-    y.insert(cxx14::multimap<int, int>::value_type(2, 21));
-    EXPECT_FALSE(x == y);
-    EXPECT_TRUE(x != y);
-    y.erase(2);
-    y.insert(cxx14::multimap<int, int>::value_type(2, 20));
-    EXPECT_TRUE(x == y);
-  }
+  cxx14::set<int> set_container;
+  set_container.insert(1);
+  self_tag_assign(set_container);
+  EXPECT_EQ(static_cast<std::size_t>(1), set_container.size());
 
-  // set/multiset hint
-  typedef cxx14::set<int> S;
-  S s;
-  s.insert(1);
-  s.insert(3);
-  S::iterator sit = s.insert(s.find(3), 2);
-  EXPECT_EQ(*sit, 2);
-  EXPECT_EQ(s.size(), 3u);
-  S::iterator sit2 = s.emplace_hint(s.end(), 4);
-  EXPECT_EQ(*sit2, 4);
-  typedef cxx14::multiset<int> MS;
-  MS ms;
-  ms.insert(1);
-  MS::iterator msit = ms.insert(ms.end(), 1);
-  EXPECT_EQ(*msit, 1);
-  EXPECT_EQ(ms.count(1), 2u);
+  cxx14::multiset<int> multiset_container;
+  multiset_container.insert(1);
+  self_tag_assign(multiset_container);
+  EXPECT_EQ(static_cast<std::size_t>(1), multiset_container.size());
+
+  cxx14::unordered_map<int, int> umap;
+  umap.insert(cxx14::make_pair(1, 10));
+  self_tag_assign(umap);
+  EXPECT_EQ(static_cast<std::size_t>(1), umap.size());
+
+  cxx14::unordered_multimap<int, int> umultimap;
+  umultimap.insert(cxx14::make_pair(1, 10));
+  self_tag_assign(umultimap);
+  EXPECT_EQ(static_cast<std::size_t>(1), umultimap.size());
+
+  cxx14::unordered_set<int> uset;
+  uset.insert(1);
+  self_tag_assign(uset);
+  EXPECT_EQ(static_cast<std::size_t>(1), uset.size());
+
+  cxx14::unordered_multiset<int> umultiset;
+  umultiset.insert(1);
+  self_tag_assign(umultiset);
+  EXPECT_EQ(static_cast<std::size_t>(1), umultiset.size());
 }
 
-// tag 载体移动构造（分配器不传播：O(n) 复制路径）
-TEST(AssocContract, AllocatorExtendedTagMove)
+// CONTRACT: container-associative:26
+// type_index 键作无序容器键：单 TU 内判等正确；成员/自由/宿主 swap 均可用。
+TEST(AssocContract, TypeIndexKeySwapAdl)
 {
-  typedef cxx14::set<int, std::less<int>, stateful_alloc<int> > S;
-  {
-    S src((S::allocator_type(1)));
-    for (int i = 0; i < 5; ++i)
-      src.insert(i);
-    // 分配器不相等 → 复制元素并清空源（O(n) 路径）
-    S dst(cxx14::tag<S>(src), S::allocator_type(2));
-    EXPECT_EQ(dst.size(), 5u);
-    EXPECT_TRUE(src.empty());
-    EXPECT_EQ(dst.get_allocator().id, 2);
-    // 分配器相等 → swap 路径
-    S src2((S::allocator_type(3)));
-    src2.insert(9);
-    S dst2(cxx14::tag<S>(src2), S::allocator_type(3));
-    EXPECT_EQ(dst2.size(), 1u);
-    EXPECT_TRUE(src2.empty());
-  }
-  typedef cxx14::multiset<int, std::less<int>, stateful_alloc<int> > MS;
-  {
-    MS src((MS::allocator_type(1)));
-    src.insert(1);
-    src.insert(1);
-    src.insert(2);
-    MS dst(cxx14::tag<MS>(src), MS::allocator_type(2));
-    EXPECT_EQ(dst.size(), 3u);
-    EXPECT_EQ(dst.count(1), 2u);
-    EXPECT_TRUE(src.empty());
-    MS src2((MS::allocator_type(3)));
-    src2.insert(5);
-    MS dst2(cxx14::tag<MS>(src2), MS::allocator_type(3));
-    EXPECT_EQ(dst2.size(), 1u);
-    EXPECT_TRUE(src2.empty());
-  }
-  EXPECT_EQ(stateful_alloc_state::allocs, stateful_alloc_state::deallocs);
+  typedef cxx14::type_index Key;
+  cxx14::unordered_set<Key> us;
+  us.insert(Key(typeid(TypeIndexAlpha)));
+  us.insert(Key(typeid(TypeIndexBeta)));
+  us.insert(Key(typeid(TypeIndexAlpha))); // 去重
+  EXPECT_EQ(static_cast<std::size_t>(2), us.size());
+  EXPECT_TRUE(us.find(Key(typeid(TypeIndexAlpha))) != us.end());
+  EXPECT_TRUE(us.find(Key(typeid(TypeIndexGamma))) == us.end());
+  EXPECT_EQ(static_cast<std::size_t>(1), us.count(Key(typeid(TypeIndexBeta))));
+
+  cxx14::unordered_map<Key, int> um;
+  um[Key(typeid(TypeIndexAlpha))] = 7;
+  um[Key(typeid(TypeIndexGamma))] = 9;
+  EXPECT_EQ(static_cast<std::size_t>(2), um.size());
+  EXPECT_EQ(7, um.find(Key(typeid(TypeIndexAlpha)))->second);
+
+  cxx14::unordered_set<Key> other;
+  other.insert(Key(typeid(TypeIndexGamma)));
+  us.swap(other);
+  EXPECT_EQ(static_cast<std::size_t>(1), us.size());
+  EXPECT_EQ(static_cast<std::size_t>(2), other.size());
+  cxx14::swap(us, other); // ADL 非成员 swap
+  EXPECT_EQ(static_cast<std::size_t>(2), us.size());
+  EXPECT_EQ(static_cast<std::size_t>(1), other.size());
+  std::swap(us, other); // 宿主 std::swap
+  EXPECT_EQ(static_cast<std::size_t>(1), us.size());
+  EXPECT_EQ(static_cast<std::size_t>(2), other.size());
+
+  cxx14::multiset<Key> ordered;
+  ordered.insert(Key(typeid(TypeIndexAlpha)));
+  ordered.insert(Key(typeid(TypeIndexAlpha)));
+  ordered.insert(Key(typeid(TypeIndexBeta)));
+  EXPECT_EQ(static_cast<std::size_t>(2), ordered.count(Key(typeid(TypeIndexAlpha))));
+  EXPECT_TRUE(ordered.find(Key(typeid(TypeIndexGamma))) == ordered.end());
 }
 
-// tag 载体自赋值：`m = cxx14::tag<M>(m)` 不破坏容器（标准自移动赋值边界）
-TEST(AssocContract, SelfTagAssignment)
+// CONTRACT: container-associative:6
+// CONTRACT: container-associative:7
+// 有序容器复杂度上界（§5）：n=1024 时 find/count/lower_bound/upper_bound/erase
+// 与单次 insert 的比较次数 ≤ 2*ceil(log2 n)+2 = 22。
+TEST(AssocContract, OrderedLogarithmicComplexity)
+{
+  int compares = 0;
+  assoc_support::CountedLess less(&compares);
+  cxx14::map<int, int, assoc_support::CountedLess> m(less);
+  const int n = 1024;
+  for (int i = 0; i < n; ++i)
+    m.insert(cxx14::make_pair(i, i));
+
+  const int bound = 22;
+
+  compares = 0;
+  EXPECT_TRUE(m.find(500) != m.end());
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  EXPECT_TRUE(m.find(2000) == m.end());
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  EXPECT_EQ(static_cast<std::size_t>(1), m.count(500));
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  EXPECT_EQ(500, m.lower_bound(500)->first);
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  EXPECT_EQ(501, m.upper_bound(500)->first);
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  m.erase(500);
+  EXPECT_LE(compares, bound);
+
+  compares = 0;
+  m.insert(cxx14::make_pair(2000, 0));
+  EXPECT_LE(compares, bound);
+
+  // 正确 hint（end 处插入最大键）摊还 O(1)：≤ 6 次比较。
+  compares = 0;
+  m.insert(m.end(), cxx14::make_pair(3000, 0));
+  EXPECT_LE(compares, 6);
+}
+
+// CONTRACT: container-associative:17
+// CONTRACT: container-associative:18
+// CONTRACT: container-associative:21
+// 无序容器均摊复杂度（§5）：n=4096 插入哈希总次数 ≤ 12n、相等 ≤ 12n；
+// find 命中 ≤2 次哈希、未命中 ≤3 次；reserve 后桶数不变。
+TEST(AssocContract, UnorderedAmortizedConstantComplexity)
+{
+  int hash_calls = 0;
+  int eq_calls = 0;
+  assoc_support::CountingHash hasher(&hash_calls);
+  assoc_support::CountingEq equal(&eq_calls);
+  cxx14::unordered_map<int, int, assoc_support::CountingHash,
+                       assoc_support::CountingEq>
+      m(0, hasher, equal, cxx14::container::allocator<
+                                 cxx14::pair<const int, int> >());
+
+  const int n = 4096;
+  for (int i = 0; i < n; ++i)
+    m.insert(cxx14::make_pair(i, i));
+  EXPECT_LE(hash_calls, 12 * n);
+  EXPECT_LE(eq_calls, 12 * n);
+
+  hash_calls = 0;
+  EXPECT_TRUE(m.find(1234) != m.end());
+  EXPECT_LE(hash_calls, 2);
+
+  hash_calls = 0;
+  EXPECT_TRUE(m.find(999999) == m.end());
+  EXPECT_LE(hash_calls, 3);
+
+  hash_calls = 0;
+  EXPECT_EQ(static_cast<std::size_t>(1), m.count(1234));
+  EXPECT_LE(hash_calls, 2);
+
+  // reserve 到容量内后插入不再 rehash（摊还 O(1) 的可观察面）。
+  int reserve_hash_calls = 0;
+  cxx14::unordered_map<int, int, assoc_support::IdentityHash> reserved(
+      0, assoc_support::IdentityHash(&reserve_hash_calls));
+  reserved.reserve(2048);
+  const std::size_t bucket_count_before = reserved.bucket_count();
+  for (int i = 0; i < 1024; ++i)
+    reserved.insert(cxx14::make_pair(i, i));
+  EXPECT_EQ(bucket_count_before, reserved.bucket_count());
+}
+
+// CONTRACT: container-associative:6
+// CONTRACT: container-associative:10
+// 单元素 insert 失败容器不变（强异常保证）：元素构造抛异常。
+TEST(AssocContract, InsertExceptionStrongGuarantee)
+{
+  typedef cxx14::map<int, assoc_support::Thrower> ThrowerMap;
+  ThrowerMap m;
+  assoc_support::Thrower::arm(100);
+  m.insert(cxx14::make_pair(1, assoc_support::Thrower(1)));
+  const std::size_t size_before = m.size();
+
+  assoc_support::Thrower value(2);
+  assoc_support::Thrower::arm(0); // 预算用尽：节点内构造映射值抛异常
+  bool threw = false;
+  try
+    {
+      m.emplace(2, value);
+    }
+  catch (const std::runtime_error&)
+    {
+      threw = true;
+    }
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(size_before, m.size());
+  EXPECT_TRUE(m.find(2) == m.end());
+  EXPECT_EQ(1, m.find(1)->second.value);
+
+  // operator[] 的缺省值构造抛异常：容器不变。
+  typedef cxx14::map<int, assoc_support::DefaultThrower> DefaultThrowerMap;
+  DefaultThrowerMap default_map;
+  default_map.emplace(1, assoc_support::DefaultThrower(10));
+  const std::size_t default_size_before = default_map.size();
+
+  assoc_support::DefaultThrower::arm(0);
+  threw = false;
+  try
+    {
+      default_map[2];
+    }
+  catch (const std::runtime_error&)
+    {
+      threw = true;
+    }
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(default_size_before, default_map.size());
+  EXPECT_TRUE(default_map.find(2) == default_map.end());
+}
+
+// CONTRACT: container-associative:10
+// CONTRACT: container-associative:24
+// 单元素 insert 失败容器不变（强异常保证）：分配失败（bad_alloc）。
+TEST(AssocContract, InsertAllocFailureGuarantee)
+{
+  typedef cxx14::map<int, int, cxx14::container::less<int>,
+                     assoc_support::ThrowingAlloc<cxx14::pair<const int, int> > >
+      FailingMap;
+  assoc_support::ThrowLedger::reset();
+  {
+    FailingMap m;
+    m.insert(cxx14::make_pair(1, 10));
+    const std::size_t size_before = m.size();
+
+    assoc_support::ThrowLedger::armed() = 1;
+    bool threw = false;
+    try
+      {
+        m.insert(cxx14::make_pair(2, 20));
+      }
+    catch (const std::bad_alloc&)
+      {
+        threw = true;
+      }
+    assoc_support::ThrowLedger::armed() = 0;
+    EXPECT_TRUE(threw);
+    EXPECT_EQ(size_before, m.size());
+    EXPECT_TRUE(m.find(2) == m.end());
+    EXPECT_EQ(10, m.find(1)->second);
+  }
+  EXPECT_EQ(assoc_support::ThrowLedger::allocations(),
+            assoc_support::ThrowLedger::deallocations());
+}
+
+// CONTRACT: container-associative:6
+// erase 不抛：单元素 / 区间 / 空容器 erase 均无异常且 size 正确。
+TEST(AssocContract, EraseNoThrow)
 {
   cxx14::map<int, int> m;
-  m.insert(cxx14::map<int, int>::value_type(1, 10));
-  m.insert(cxx14::map<int, int>::value_type(2, 20));
-  m = cxx14::tag<cxx14::map<int, int> >(m);
-  EXPECT_EQ(m.size(), 2u);
-  EXPECT_EQ(m.find(1)->second, 10);
-
-  cxx14::multimap<int, int> mm;
-  mm.insert(cxx14::multimap<int, int>::value_type(1, 10));
-  mm.insert(cxx14::multimap<int, int>::value_type(1, 11));
-  mm = cxx14::tag<cxx14::multimap<int, int> >(mm);
-  EXPECT_EQ(mm.size(), 2u);
-  EXPECT_EQ(mm.count(1), 2u);
-
-  cxx14::set<int> s;
-  s.insert(1);
-  s.insert(2);
-  s = cxx14::tag<cxx14::set<int> >(s);
-  EXPECT_EQ(s.size(), 2u);
-  EXPECT_TRUE(s.count(1) == 1u);
-
-  cxx14::multiset<int> ms;
-  ms.insert(1);
-  ms.insert(1);
-  ms = cxx14::tag<cxx14::multiset<int> >(ms);
-  EXPECT_EQ(ms.size(), 2u);
-  EXPECT_EQ(ms.count(1), 2u);
-}
-
-// 分配器配平（构造/插入/拷贝/交换/清空后 allocs == deallocs）
-TEST(AssocContract, AllocatorBalance)
-{
-  typedef cxx14::map<int, int, std::less<int>, stateful_alloc<int> > M;
-  long a0 = stateful_alloc_state::allocs;
-  long d0 = stateful_alloc_state::deallocs;
-  {
-    M m;
-    for (int i = 0; i < 64; ++i)
-      m.insert(M::value_type(i, i));
-    M c(m);
-    M t;
-    t = c;
-    c.swap(t);
-    t.clear();
-    EXPECT_EQ(m.size(), 64u);
-  }
-  EXPECT_EQ(stateful_alloc_state::allocs - a0,
-            stateful_alloc_state::deallocs - d0);
-}
-
-// 透明比较器查找（B 类边界：仅有序容器，C++14 语义）
-namespace
-{
-struct transparent_less
-{
-  typedef void is_transparent;
-  bool operator()(int a, int b) const { return a < b; }
-  bool operator()(int a, long b) const { return a < b; }
-  bool operator()(long a, int b) const { return a < b; }
-  bool operator()(long a, long b) const { return a < b; }
-};
-} // namespace
-
-TEST(AssocContract, TransparentComparatorLookup)
-{
-  typedef cxx14::map<int, int, transparent_less> M;
-  M m;
-  m.insert(M::value_type(1, 10));
-  m.insert(M::value_type(2, 20));
-  m.insert(M::value_type(3, 30));
-  long k = 2; // 异构键类型
-  M::const_iterator it = m.find(k);
-  ASSERT_TRUE(it != m.end());
-  EXPECT_EQ(it->second, 20);
-  EXPECT_EQ(m.count(k), 1u);
-  EXPECT_EQ(m.lower_bound(k)->first, 2);
-  EXPECT_EQ(m.upper_bound(k)->first, 3);
-  cxx14::pair<M::const_iterator, M::const_iterator> r = m.equal_range(k);
-  EXPECT_EQ(r.second->first, 3);
-
-  typedef cxx14::set<int, transparent_less> S;
-  S s;
-  s.insert(1);
-  s.insert(5);
-  long k2 = 5;
-  EXPECT_EQ(s.count(k2), 1u);
-  EXPECT_TRUE(s.find(k2) != s.end());
-}
-
-// oracle 双标准差分：关联容器关键语义（cxx14 C++98 侧）
-namespace
-{
-
-typedef cxx14::map<int, int> MapII;
-typedef cxx14::multimap<int, int> MultiMapII;
-typedef cxx14::set<int> SetI;
-typedef cxx14::multiset<int> MultiSetI;
-
-int c_map_size3()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(2, 20));
-  m.insert(MapII::value_type(3, 30));
-  return (int)m.size();
-}
-int c_map_dup_insert_bool()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  return m.insert(MapII::value_type(1, 99)).second ? 1 : 0;
-}
-int c_map_count_hit()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(2, 20));
-  return (int)m.count(2);
-}
-int c_map_count_miss()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  return (int)m.count(9);
-}
-int c_map_subscript_default()
-{
-  MapII m;
-  return m[7];
-}
-int c_map_subscript_assign()
-{
-  MapII m;
-  m[7] = 42;
-  return m[7];
-}
-int c_map_at_valid()
-{
-  MapII m;
-  m.insert(MapII::value_type(4, 40));
-  return m.at(4);
-}
-int c_map_at_throw()
-{
-  MapII m;
+  for (int i = 0; i < 8; ++i)
+    m.insert(cxx14::make_pair(i, i));
+  bool threw = false;
   try
-  {
-    (void)m.at(8);
-  }
-  catch (std::out_of_range &)
-  {
-    return 1;
-  }
+    {
+      m.erase(m.begin());
+      m.erase(0);
+      m.erase(m.begin(), m.end());
+      m.erase(m.begin(), m.end()); // 空容器区间 erase
+      m.erase(42); // 缺失键
+    }
   catch (...)
-  {
-    return -1;
-  }
-  return 0;
-}
-int c_map_erase_key_ret()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(2, 20));
-  return (int)m.erase(1);
-}
-int c_map_erase_iter_next_key()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(2, 20));
-  MapII::iterator it = m.erase(m.begin());
-  return it == m.end() ? -1 : it->first;
-}
-int c_map_lower_bound_key()
-{
-  MapII m;
-  for (int i = 0; i < 10; i += 2)
-    m.insert(MapII::value_type(i, i));
-  MapII::iterator it = m.lower_bound(5);
-  return it == m.end() ? -1 : it->first;
-}
-int c_map_upper_bound_key()
-{
-  MapII m;
-  for (int i = 0; i < 10; i += 2)
-    m.insert(MapII::value_type(i, i));
-  MapII::iterator it = m.upper_bound(4);
-  return it == m.end() ? -1 : it->first;
-}
-int c_map_equal_range_len()
-{
-  MapII m;
-  for (int i = 0; i < 10; i += 2)
-    m.insert(MapII::value_type(i, i));
-  cxx14::pair<MapII::iterator, MapII::iterator> r = m.equal_range(4);
-  int n = 0;
-  for (MapII::iterator it = r.first; it != r.second; ++it)
-    ++n;
-  return n;
-}
-int c_map_cmp_eq()
-{
-  MapII a, b;
-  a.insert(MapII::value_type(1, 10));
-  b.insert(MapII::value_type(1, 10));
-  return (a == b) ? 1 : 0;
-}
-int c_map_cmp_ne()
-{
-  MapII a, b;
-  a.insert(MapII::value_type(1, 10));
-  a.insert(MapII::value_type(2, 20));
-  b.insert(MapII::value_type(1, 10));
-  return (a != b) ? 1 : 0;
-}
-int c_map_cmp_lt()
-{
-  MapII a, b;
-  a.insert(MapII::value_type(1, 10));
-  b.insert(MapII::value_type(1, 11));
-  return (a < b) ? 1 : 0;
-}
-int c_map_copy_eq()
-{
-  MapII a;
-  a.insert(MapII::value_type(1, 10));
-  MapII b(a);
-  return (a == b) ? 1 : 0;
-}
-int c_map_assign_eq()
-{
-  MapII a;
-  a.insert(MapII::value_type(1, 10));
-  MapII b;
-  b.insert(MapII::value_type(9, 90));
-  b = a;
-  return (b == a && b.size() == 1) ? 1 : 0;
-}
-int c_map_swap_sizes()
-{
-  MapII a;
-  a.insert(MapII::value_type(1, 10));
-  MapII b;
-  b.insert(MapII::value_type(2, 20));
-  b.insert(MapII::value_type(3, 30));
-  a.swap(b);
-  return (int)(a.size() * 10 + b.size());
-}
-int c_map_range_insert_size()
-{
-  MapII::value_type arr[3] = { MapII::value_type(1, 1),
-                               MapII::value_type(2, 2),
-                               MapII::value_type(3, 3) };
-  MapII m;
-  m.insert(arr, arr + 3);
-  return (int)m.size();
-}
-int c_map_tag_move_size()
-{
-  MapII src;
-  src.insert(MapII::value_type(1, 10));
-  src.insert(MapII::value_type(2, 20));
-  MapII dst((cxx14::tag<MapII>(src)));
-  return (int)dst.size();
-}
-int c_map_first_key()
-{
-  MapII m;
-  m.insert(MapII::value_type(5, 50));
-  m.insert(MapII::value_type(1, 10));
-  return m.begin()->first;
-}
-int c_map_last_key()
-{
-  MapII m;
-  m.insert(MapII::value_type(5, 50));
-  m.insert(MapII::value_type(1, 10));
-  return m.rbegin()->first;
-}
-int c_map_reverse_sum()
-{
-  MapII m;
-  for (int i = 1; i <= 4; ++i)
-    m.insert(MapII::value_type(i, i));
-  int s = 0;
-  for (MapII::reverse_iterator it = m.rbegin(); it != m.rend(); ++it)
-    s += it->first;
-  return s;
-}
-int c_map_hint_insert_size()
-{
-  MapII m;
-  for (int i = 0; i < 10; ++i)
-    m.insert(MapII::value_type(i * 2, i));
-  m.insert(m.find(6), MapII::value_type(5, 5));
-  return (int)m.size();
-}
-int c_map_emplace_hint_size()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(3, 30));
-  m.emplace_hint(m.find(3), 2, 20);
-  return (int)m.size();
-}
-int c_map_value_type_second()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  return m.begin()->second;
-}
-int c_map_clear_size()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.clear();
-  return (int)m.size();
-}
-int c_map_empty_size()
-{
-  MapII m;
-  return m.empty() ? 1 : 0;
-}
-int c_mmap_count_dup()
-{
-  MultiMapII m;
-  m.insert(MultiMapII::value_type(1, 10));
-  m.insert(MultiMapII::value_type(1, 11));
-  m.insert(MultiMapII::value_type(1, 12));
-  return (int)m.count(1);
-}
-int c_mmap_equal_range_len()
-{
-  MultiMapII m;
-  m.insert(MultiMapII::value_type(1, 10));
-  m.insert(MultiMapII::value_type(1, 11));
-  cxx14::pair<MultiMapII::iterator, MultiMapII::iterator> r =
-      m.equal_range(1);
-  int n = 0;
-  for (MultiMapII::iterator it = r.first; it != r.second; ++it)
-    ++n;
-  return n;
-}
-int c_mmap_erase_key_ret()
-{
-  MultiMapII m;
-  m.insert(MultiMapII::value_type(1, 10));
-  m.insert(MultiMapII::value_type(2, 20));
-  m.insert(MultiMapII::value_type(2, 21));
-  return (int)m.erase(2);
-}
-int c_mmap_cmp_eq()
-{
-  MultiMapII a, b;
-  a.insert(MultiMapII::value_type(1, 10));
-  a.insert(MultiMapII::value_type(1, 11));
-  b = a;
-  return (a == b) ? 1 : 0;
-}
-int c_mmap_cmp_ne()
-{
-  MultiMapII a, b;
-  a.insert(MultiMapII::value_type(1, 10));
-  a.insert(MultiMapII::value_type(1, 11));
-  b.insert(MultiMapII::value_type(1, 10));
-  return (a != b) ? 1 : 0;
-}
-int c_set_size_unique()
-{
-  SetI s;
-  s.insert(1);
-  s.insert(1);
-  s.insert(2);
-  return (int)s.size();
-}
-int c_set_dup_insert()
-{
-  SetI s;
-  s.insert(1);
-  return s.insert(1).second ? 1 : 0;
-}
-int c_set_count()
-{
-  SetI s;
-  s.insert(3);
-  return (int)s.count(3);
-}
-int c_set_erase_cbegin_next()
-{
-  SetI s;
-  s.insert(1);
-  s.insert(2);
-  SetI::iterator it = s.erase(s.begin());
-  return it == s.end() ? -1 : *it;
-}
-int c_set_cmp_lt()
-{
-  SetI a, b;
-  a.insert(1);
-  b.insert(2);
-  return (a < b) ? 1 : 0;
-}
-int c_set_swap()
-{
-  SetI a, b;
-  a.insert(1);
-  b.insert(2);
-  b.insert(3);
-  a.swap(b);
-  return (int)(a.size() * 10 + b.size());
-}
-int c_mset_count_dup()
-{
-  MultiSetI s;
-  s.insert(1);
-  s.insert(1);
-  s.insert(1);
-  s.insert(2);
-  return (int)s.count(1);
-}
-int c_mset_cmp_ne()
-{
-  MultiSetI a, b;
-  a.insert(1);
-  a.insert(1);
-  b.insert(1);
-  return (a != b) ? 1 : 0;
-}
-int c_mset_erase_key_ret()
-{
-  MultiSetI s;
-  s.insert(1);
-  s.insert(1);
-  s.insert(2);
-  return (int)s.erase(1);
-}
-int c_map_key_comp_lt()
-{
-  MapII m;
-  return m.key_comp()(1, 2) ? 1 : 0;
-}
-int c_map_value_comp_lt()
-{
-  MapII m;
-  return m.value_comp()(MapII::value_type(1, 2),
-                        MapII::value_type(1, 3))
-             ? 1
-             : 0;
-}
-int c_map_wrong_value_eq()
-{
-  MapII a, b;
-  a.insert(MapII::value_type(1, 10));
-  b.insert(MapII::value_type(1, 11));
-  return (a == b) ? 1 : 0;
-}
-int c_map_insert_dup_size()
-{
-  MapII m;
-  m.insert(MapII::value_type(1, 10));
-  m.insert(MapII::value_type(1, 99));
-  return (int)m.size();
+    {
+      threw = true;
+    }
+  EXPECT_FALSE(threw);
+  EXPECT_TRUE(m.empty());
+
+  cxx14::unordered_map<int, int> um;
+  um.insert(cxx14::make_pair(1, 1));
+  um.insert(cxx14::make_pair(2, 2));
+  threw = false;
+  try
+    {
+      um.erase(um.begin());
+      um.erase(1);
+      um.erase(um.begin(), um.end());
+    }
+  catch (...)
+    {
+      threw = true;
+    }
+  EXPECT_FALSE(threw);
+  EXPECT_TRUE(um.empty());
 }
 
-#define TT_ASSOC_LOCAL_CASE(name) { #name, c_##name() },
-static const TT_ASSOC_CASE tt_local_cases[] = {
-    TT_ASSOC_LOCAL_CASE(map_size3)
-    TT_ASSOC_LOCAL_CASE(map_dup_insert_bool)
-    TT_ASSOC_LOCAL_CASE(map_count_hit)
-    TT_ASSOC_LOCAL_CASE(map_count_miss)
-    TT_ASSOC_LOCAL_CASE(map_subscript_default)
-    TT_ASSOC_LOCAL_CASE(map_subscript_assign)
-    TT_ASSOC_LOCAL_CASE(map_at_valid)
-    TT_ASSOC_LOCAL_CASE(map_at_throw)
-    TT_ASSOC_LOCAL_CASE(map_erase_key_ret)
-    TT_ASSOC_LOCAL_CASE(map_erase_iter_next_key)
-    TT_ASSOC_LOCAL_CASE(map_lower_bound_key)
-    TT_ASSOC_LOCAL_CASE(map_upper_bound_key)
-    TT_ASSOC_LOCAL_CASE(map_equal_range_len)
-    TT_ASSOC_LOCAL_CASE(map_cmp_eq)
-    TT_ASSOC_LOCAL_CASE(map_cmp_ne)
-    TT_ASSOC_LOCAL_CASE(map_cmp_lt)
-    TT_ASSOC_LOCAL_CASE(map_copy_eq)
-    TT_ASSOC_LOCAL_CASE(map_assign_eq)
-    TT_ASSOC_LOCAL_CASE(map_swap_sizes)
-    TT_ASSOC_LOCAL_CASE(map_range_insert_size)
-    TT_ASSOC_LOCAL_CASE(map_tag_move_size)
-    TT_ASSOC_LOCAL_CASE(map_first_key)
-    TT_ASSOC_LOCAL_CASE(map_last_key)
-    TT_ASSOC_LOCAL_CASE(map_reverse_sum)
-    TT_ASSOC_LOCAL_CASE(map_hint_insert_size)
-    TT_ASSOC_LOCAL_CASE(map_emplace_hint_size)
-    TT_ASSOC_LOCAL_CASE(map_value_type_second)
-    TT_ASSOC_LOCAL_CASE(map_clear_size)
-    TT_ASSOC_LOCAL_CASE(map_empty_size)
-    TT_ASSOC_LOCAL_CASE(mmap_count_dup)
-    TT_ASSOC_LOCAL_CASE(mmap_equal_range_len)
-    TT_ASSOC_LOCAL_CASE(mmap_erase_key_ret)
-    TT_ASSOC_LOCAL_CASE(mmap_cmp_eq)
-    TT_ASSOC_LOCAL_CASE(mmap_cmp_ne)
-    TT_ASSOC_LOCAL_CASE(set_size_unique)
-    TT_ASSOC_LOCAL_CASE(set_dup_insert)
-    TT_ASSOC_LOCAL_CASE(set_count)
-    TT_ASSOC_LOCAL_CASE(set_erase_cbegin_next)
-    TT_ASSOC_LOCAL_CASE(set_cmp_lt)
-    TT_ASSOC_LOCAL_CASE(set_swap)
-    TT_ASSOC_LOCAL_CASE(mset_count_dup)
-    TT_ASSOC_LOCAL_CASE(mset_cmp_ne)
-    TT_ASSOC_LOCAL_CASE(mset_erase_key_ret)
-    TT_ASSOC_LOCAL_CASE(map_key_comp_lt)
-    TT_ASSOC_LOCAL_CASE(map_value_comp_lt)
-    TT_ASSOC_LOCAL_CASE(map_wrong_value_eq)
-    TT_ASSOC_LOCAL_CASE(map_insert_dup_size)
-};
-#undef TT_ASSOC_LOCAL_CASE
-
-const int tt_local_count =
-    (int)(sizeof(tt_local_cases) / sizeof(tt_local_cases[0]));
-
-} // namespace
-
-/* 双标准差分：cxx14（C++98 编译）与 std（C++14 编译参考库）逐项一致。 */
-TEST(AssocContract, OracleCasesMatchStd)
+// CONTRACT: container-associative:9
+// map::at 越界抛 std::out_of_range；operator[] 已有键不插入、缺失键插入默认值。
+TEST(AssocContract, MapAtOutOfRange)
 {
-  const TT_ASSOC_CASE *std_cases = tt_assoc_std_cases();
-  const int std_count = tt_assoc_std_count();
-  ASSERT_EQ(tt_local_count, std_count);
-  for (int i = 0; i < std_count; ++i)
-  {
-    EXPECT_STREQ(tt_local_cases[i].name, std_cases[i].name) << "case #" << i;
-    EXPECT_EQ(tt_local_cases[i].value, std_cases[i].value)
-        << tt_local_cases[i].name;
-  }
-}
-
-namespace
-{
-// 有状态比较器：key_comp() 返回构造时副本，value_comp() 按 key 比较。
-struct reverse_less
-{
-  bool operator()(int a, int b) const { return a > b; }
-};
-} // namespace
-
-TEST(AssocContract, Observers)
-{
-  typedef cxx14::map<int, int, reverse_less> M;
-  M m;
-  m.insert(M::value_type(1, 10));
-  m.insert(M::value_type(3, 30));
-  m.insert(M::value_type(2, 20));
-
-  M::key_compare kc = m.key_comp();
-  EXPECT_TRUE(kc(3, 1));          // reverse_less：3 排在 1 前
-  EXPECT_FALSE(kc(1, 3));
-
-  M::value_compare vc = m.value_comp();
-  EXPECT_TRUE(vc(M::value_type(3, 0), M::value_type(1, 0)));
-  EXPECT_FALSE(vc(M::value_type(1, 99), M::value_type(3, 0)));
-
-  // 迭代序与比较器一致（降序）
-  EXPECT_EQ(3, m.begin()->first);
-  EXPECT_EQ(1, m.rbegin()->first);
-
-  // set 的 key_comp/value_comp 同源
-  typedef cxx14::set<int, reverse_less> S;
-  S s;
-  s.insert(2);
-  s.insert(5);
-  S::key_compare skc = s.key_comp();
-  S::value_compare svc = s.value_comp();
-  EXPECT_TRUE(skc(5, 2));
-  EXPECT_TRUE(svc(5, 2));
-  EXPECT_EQ(5, *s.begin());
+  cxx14::map<int, int> m;
+  m.insert(cxx14::make_pair(1, 10));
+  const cxx14::map<int, int>& cm = m;
+  EXPECT_THROW(m.at(2), std::out_of_range);
+  EXPECT_THROW(cm.at(2), std::out_of_range);
+  EXPECT_EQ(10, m.at(1));
+  EXPECT_EQ(10, cm.at(1));
+  EXPECT_EQ(static_cast<std::size_t>(1), m.size());
+  m[3] = 30;
+  EXPECT_EQ(static_cast<std::size_t>(2), m.size());
+  EXPECT_EQ(30, m[3]);
 }

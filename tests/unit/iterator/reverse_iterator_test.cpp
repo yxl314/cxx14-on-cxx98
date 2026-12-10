@@ -1,184 +1,214 @@
-/* reverse_iterator（[reverse.iterator] 24.5.1）契约：五件套 typedef / base() / 各类
- * 构造；operator* 语义（*r == *(base()-1)）、operator-> 返回真实元素地址（DR 2188，
- * 绕过用户重载 operator&）；全部算术/比较/差、make_reverse_iterator、容器反向遍历。 */
-
-#include <cxx14/iterator/iterator.hpp>
+// iterator 单元测试：reverse_iterator / make_reverse_iterator（契约驱动，从
+// docs/test-contract/iterator.md 的 A/B 契约行出发）。
+//
+// 契约行：#12（类型/构造/base）、#13（operator*）、#14（operator-> 绕过重载
+//          operator&）、#15（算术 ++/--/+/+=/-/-=/[]）、#16（比较/差，含跨
+//          const）、#17（make_reverse_iterator）。
+// 只使用公开接口：<cxx14/iterator/iterator.hpp> 与宿主 C++98 标准库容器。
+// 无平台/编译器分支：operator& 劫持的真实地址一律由数组指针算术给出，不硬编码平台。
 
 #include <gtest/gtest.h>
 
+#include <cxx14/iterator/iterator.hpp>
+
 #include <cstddef>
-#include <string>
-#include <vector>
+#include <iterator>
+#include <list>
 
-#include "iterator_util.hpp"
+#include "unit/iterator/support_iterator_fixtures.hpp"
 
-using itest::same_type;
-
-TEST(IteratorReverse, TypedefsAndConstruction)
+// CONTRACT: iterator:12
+TEST(ReverseIterator, TypedefsAndConstruction)
 {
-	typedef cxx14::reverse_iterator<int *> R;
-	EXPECT_TRUE((same_type<R::iterator_type, int *>::value));
-	EXPECT_TRUE((same_type<R::iterator_category, cxx14::random_access_iterator_tag>::value));
-	EXPECT_TRUE((same_type<R::value_type, int>::value));
-	EXPECT_TRUE((same_type<R::difference_type, std::ptrdiff_t>::value));
-	EXPECT_TRUE((same_type<R::pointer, int *>::value));
-	EXPECT_TRUE((same_type<R::reference, int &>::value));
+  int values[3] = {10, 20, 30};
 
-	/* 默认构造：底层指针值初始化（不要求可解引用） */
-	R def;
-	EXPECT_EQ(def.base(), (int *)0);
+  // 五件套 = 底层 iterator_traits 映射。
+  typedef cxx14::reverse_iterator<int*> reverse_type;
+  EXPECT_TRUE((cxx14::is_same<reverse_type::iterator_type, int*>::value));
+  EXPECT_TRUE((cxx14::is_same<reverse_type::iterator_category,
+                              cxx14::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<reverse_type::value_type, int>::value));
+  EXPECT_TRUE((cxx14::is_same<reverse_type::difference_type,
+                              ::std::ptrdiff_t>::value));
+  EXPECT_TRUE((cxx14::is_same<reverse_type::pointer, int*>::value));
+  EXPECT_TRUE((cxx14::is_same<reverse_type::reference, int&>::value));
 
-	int a[3] = {1, 2, 3};
-	R r(a + 3);
-	EXPECT_EQ(r.base(), a + 3);
-	R copy(r);
-	EXPECT_EQ(copy.base(), a + 3);
+  // 默认构造：底层指针值为 0（不要求可解引用）。
+  reverse_type default_constructed;
+  EXPECT_TRUE(default_constructed.base() == 0);
 
-	/* 跨类型转换：reverse_iterator<int*> → reverse_iterator<const int*> */
-	cxx14::reverse_iterator<const int *> cr(a + 3);
-	EXPECT_EQ(cr.base(), a + 3);
-	EXPECT_EQ(*cr, 3);
+  // 显式构造 + base()。
+  reverse_type from_pointer(values + 3);
+  EXPECT_TRUE(from_pointer.base() == values + 3);
+  EXPECT_EQ(30, *from_pointer);
+
+  // 拷贝构造保持底层位置。
+  reverse_type copy_constructed(from_pointer);
+  EXPECT_TRUE(copy_constructed.base() == values + 3);
+  EXPECT_EQ(30, *copy_constructed);
+
+  // 跨类型（const 方向）转换构造。
+  cxx14::reverse_iterator<const int*> const_reverse(from_pointer);
+  EXPECT_TRUE(const_reverse.base() == values + 3);
+  EXPECT_EQ(30, *const_reverse);
+
+  // 非指针底层：双向迭代器也能适配（类别/值类型随底层 traits）。
+  std::list<int> list_values;
+  list_values.push_back(1);
+  list_values.push_back(2);
+  list_values.push_back(3);
+  typedef cxx14::reverse_iterator<std::list<int>::iterator> list_reverse_type;
+  // 底层是宿主 std 迭代器：category 原样转发宿主 tag（::std::bidirectional）。
+  EXPECT_TRUE((cxx14::is_same<list_reverse_type::iterator_category,
+                              ::std::bidirectional_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<list_reverse_type::value_type, int>::value));
+  list_reverse_type list_reverse(list_values.end());
+  EXPECT_EQ(3, *list_reverse);
+  ++list_reverse;
+  EXPECT_EQ(2, *list_reverse);
 }
 
-TEST(IteratorReverse, DereferenceAndArithmetic)
+// CONTRACT: iterator:13
+// CONTRACT: iterator:15
+// CONTRACT: iterator:16
+// CONTRACT: iterator:17
+TEST(ReverseIterator, DereferenceAndArithmetic)
 {
-	/* [expr.add]：指针算术只允许落在 [a, a + sizeof(a)/sizeof(a[0])]（one-past
-	 * 合法）。原写法 int a[5] 时 (r - 2).base() == a + 7 越过 one-past，是 UB，
-	 * gcc -Warray-bounds 会在内联的 operator- 处报错；把数组扩到 8 个元素，
-	 * 使 a + 7 成为合法的 one-past。 */
-	int a[8] = {10, 20, 30, 40, 50, 60, 70, 80};
-	cxx14::reverse_iterator<int *> r(a + 5);
-	EXPECT_EQ(*r, 50);
-	EXPECT_EQ(r[0], 50);
-	EXPECT_EQ(r[1], 40);
-	EXPECT_EQ(r[4], 10);
-	EXPECT_EQ((r + 2).base(), a + 3);
-	EXPECT_EQ(*(r + 2), 30);
-	EXPECT_EQ((r - 2).base(), a + 7); /* r-2 向尾部退（底层 +2，标准语义） */
+  int values[6] = {0, 1, 2, 3, 4, 5};
+  typedef cxx14::reverse_iterator<int*> reverse_type;
 
-	cxx14::reverse_iterator<int *> i(a + 5);
-	++i;
-	EXPECT_EQ(*i, 40);
-	i++;
-	EXPECT_EQ(*i, 30);
-	--i;
-	EXPECT_EQ(*i, 40);
-	i--;
-	EXPECT_EQ(*i, 50);
-	i += 2;
-	EXPECT_EQ(*i, 30);
-	i -= 1;
-	EXPECT_EQ(*i, 40);
+  // #13：*r == *(base() - 1)，且不把值缓存进迭代器。
+  reverse_type r(values + 3);
+  EXPECT_EQ(*(values + 2), *r);
+  EXPECT_EQ(values + 2, &*r);
+  *r = 42;                       // 返回真实引用：写穿透到底层数组
+  EXPECT_EQ(42, values[2]);
 
-	/* 差与混合比较 */
-	cxx14::reverse_iterator<int *> begin(a);
-	/* 反向迭代器方向：base 越大越“小”。r=[5]、begin=[0] → r-begin = -5，r < begin */
-	EXPECT_EQ(r - begin, -5);
-	EXPECT_TRUE(r < begin);
-	EXPECT_TRUE(begin > r);
-	EXPECT_TRUE(r <= begin);
-	EXPECT_TRUE(begin >= r);
-	EXPECT_TRUE(begin != r);
-	EXPECT_FALSE(begin == r);
+  // #15：[] 等价 *(r + n)，n 任意正负。
+  EXPECT_EQ(values[2], r[0]);
+  EXPECT_EQ(values[1], r[1]);
+  EXPECT_EQ(values[0], r[2]);
+  EXPECT_EQ(values[3], r[-1]);
 
-	cxx14::reverse_iterator<const int *> cr(a);
-	EXPECT_TRUE(cr == begin);       /* 跨 const 比较 */
-	EXPECT_FALSE(cr < r);
-	EXPECT_TRUE(r < cr);
-	EXPECT_EQ(r - cr, -5);
-	EXPECT_EQ(cr - r, 5);
-	/* 偏移映射断言改用更大的缓冲区，保证所有中间指针都落在
-	 * [big, big + 16] 内（原写法 a - 2 / a - 4 越过数组头，是 UB）。 */
-	{
-		int big[16] = {0};
-		cxx14::reverse_iterator<const int *> cr2(big + 4);
-		cxx14::reverse_iterator<int *> b2(big + 4);
-		cxx14::reverse_iterator<int *> r2(big + 6);
-		EXPECT_EQ((cr2 + 2).base(), big + 2);
-		EXPECT_EQ((2 + b2).base(), big + 2);
-		EXPECT_EQ((r2 - 3).base(), big + 9);
-		EXPECT_EQ((b2 + 4).base(), big + 0);
-	}
+  // #15：++/-- 与底层方向相反；后缀返回旧值。
+  reverse_type step(values + 3);
+  EXPECT_TRUE((++step).base() == values + 2);
+  EXPECT_EQ(values[1], *step);
+  reverse_type post_increment = step++;
+  EXPECT_TRUE(post_increment.base() == values + 2);
+  EXPECT_TRUE(step.base() == values + 1);
+  reverse_type post_decrement = step--;
+  EXPECT_TRUE(post_decrement.base() == values + 1);
+  EXPECT_TRUE(step.base() == values + 2);
+  EXPECT_TRUE((--step).base() == values + 3);
 
-	/* make_reverse_iterator（C++14） */
-	cxx14::reverse_iterator<int *> made = cxx14::make_reverse_iterator(a + 4);
-	EXPECT_EQ(made.base(), a + 4);
-	EXPECT_EQ(*made, 40);
+  // #15：r + n 底层 -n；r - n 底层 +n；+= / -= 同向。
+  EXPECT_TRUE((r + 2).base() == values + 1);
+  EXPECT_TRUE((r - 2).base() == values + 5);
+  reverse_type compound(values + 3);
+  compound += 2;
+  EXPECT_TRUE(compound.base() == values + 1);
+  compound -= 3;
+  EXPECT_TRUE(compound.base() == values + 4);
+
+  // #16：同一类型的全套比较 + 差。
+  reverse_type low(values + 1);
+  reverse_type high(values + 4);
+  EXPECT_EQ(high.base(), (high + 0).base());
+  reverse_type low_copy(values + 1);
+  EXPECT_TRUE(low == low_copy);
+  EXPECT_FALSE(low == high);
+  EXPECT_TRUE(low != high);
+  // 迭代器方向反转：base 越大，reverse_iterator 越小。
+  EXPECT_TRUE(high < low);
+  EXPECT_TRUE(low > high);
+  EXPECT_TRUE(high <= low);
+  EXPECT_TRUE(low >= high);
+  EXPECT_TRUE(low <= low_copy);
+  EXPECT_TRUE(low >= low_copy);
+  EXPECT_EQ(high.base() - low.base(), low - high);
+
+  // #16：跨 const 比较/差（混合类型重载）。
+  cxx14::reverse_iterator<const int*> const_low(values + 1);
+  EXPECT_TRUE(const_low == low);
+  EXPECT_FALSE(const_low == high);
+  EXPECT_TRUE(const_low != high);
+  EXPECT_TRUE(high < const_low);
+  EXPECT_TRUE(const_low > high);
+  EXPECT_TRUE(const_low <= low);
+  EXPECT_TRUE(const_low >= low);
+  EXPECT_EQ(high.base() - low.base(), const_low - high);
+
+  // #15/#16：混合类型 operator+ 左侧消费（n + r）。
+  EXPECT_TRUE(((1 + low)).base() == low.base() - 1);
+  EXPECT_TRUE((0 + low).base() == low.base());
+
+  // #17：make_reverse_iterator 等价于 reverse_iterator(i)。
+  reverse_type made = cxx14::make_reverse_iterator(values + 3);
+  EXPECT_TRUE(made.base() == values + 3);
+  EXPECT_EQ(*r, *made);
+
+  // #13：反向遍历整段（双向迭代器适配）。
+  std::list<int> list_values;
+  list_values.push_back(1);
+  list_values.push_back(2);
+  list_values.push_back(3);
+  cxx14::reverse_iterator<std::list<int>::iterator> list_first(list_values.end());
+  cxx14::reverse_iterator<std::list<int>::iterator> list_last(list_values.begin());
+  int collected[3] = {0, 0, 0};
+  int index = 0;
+  for (; list_first != list_last; ++list_first)
+    collected[index++] = *list_first;
+  EXPECT_EQ(3, index);
+  EXPECT_EQ(3, collected[0]);
+  EXPECT_EQ(2, collected[1]);
+  EXPECT_EQ(1, collected[2]);
 }
 
-TEST(IteratorReverse, OperatorArrowUsesAddressof)
+// CONTRACT: iterator:14
+TEST(ReverseIterator, OperatorArrowUsesAddressof)
 {
-	/* 形态 1：operator& 返回代理对象地址（裸 & 会返回错误地址） */
-	{
-		itest::AddrProxy a[2];
-		a[0].v = 11;
-		a[1].v = 22;
-		cxx14::reverse_iterator<itest::AddrProxy *> r(a + 2);
-		EXPECT_EQ(r->v, 22);
-		EXPECT_EQ((r + 1)->v, 11);
-		EXPECT_EQ((void *)r.operator->(), (void *)(a + 1));
-	}
+  // 普通指针：operator-> 返回元素真实地址。
+  int values[3] = {10, 20, 30};
+  cxx14::reverse_iterator<int*> plain(values + 3);
+  EXPECT_TRUE(plain.operator->() == values + 2);
+  EXPECT_EQ(30, *(plain.operator->()));
 
-	/* 形态 2：operator& 返回 0（裸 & 会空指针段错误） */
-	{
-		itest::NullAddr a[2];
-		a[0].v = 31;
-		a[1].v = 41;
-		cxx14::reverse_iterator<itest::NullAddr *> r(a + 2);
-		EXPECT_TRUE(r.operator->() != 0);
-		EXPECT_EQ(r->v, 41);
-		EXPECT_EQ((r + 1)->v, 31);
-	}
+  // DR 2188/LWG 1052 三形态回归（BUG-ITERATOR-002）：裸 & 会得到代理地址 /
+  // 空指针 / const 指针；必须用 addressof 语义取元素真实地址。
+  // 真实地址由数组指针算术给出（不经过被重载的 operator&）。
 
-	/* 形态 3：仅 const 版 operator&（裸 & 会编译错误） */
-	{
-		itest::ConstAddr a[2];
-		a[0].v = 51;
-		a[1].v = 61;
-		cxx14::reverse_iterator<itest::ConstAddr *> r(a + 2);
-		EXPECT_EQ(r->v, 61);
-		cxx14::reverse_iterator<const itest::ConstAddr *> cr(
-		    const_cast<const itest::ConstAddr *>(a + 2));
-		EXPECT_EQ(cr->v, 61);
-	}
-}
+  // 形态一：operator& 返回代理地址。
+  iterator_test_support::address_hijack_proxy proxy_values[3];
+  proxy_values[0].value = 11;
+  proxy_values[1].value = 21;
+  proxy_values[2].value = 31;
+  cxx14::reverse_iterator<iterator_test_support::address_hijack_proxy*> proxy_it(
+    proxy_values + 3);
+  ASSERT_TRUE(proxy_it.operator->() != 0);
+  EXPECT_TRUE(proxy_it.operator->() == proxy_values + 2);
+  EXPECT_EQ(31, proxy_it->value);
+  EXPECT_EQ(21, (proxy_it + 1)->value);
 
-TEST(IteratorReverse, ContainerTraversal)
-{
-	std::vector<int> v;
-	for (int i = 0; i < 5; ++i)
-		v.push_back(i * 10);
+  // 形态二：operator& 返回空指针。
+  iterator_test_support::address_hijack_null null_values[3];
+  null_values[0].value = 12;
+  null_values[1].value = 22;
+  null_values[2].value = 32;
+  cxx14::reverse_iterator<iterator_test_support::address_hijack_null*> null_it(
+    null_values + 3);
+  ASSERT_TRUE(null_it.operator->() != 0);
+  EXPECT_TRUE(null_it.operator->() == null_values + 2);
+  EXPECT_EQ(32, null_it->value);
 
-	int sum = 0;
-	for (std::vector<int>::reverse_iterator it = v.rbegin(); it != v.rend(); ++it)
-		sum += *it;
-	EXPECT_EQ(sum, 100);
-
-	/* 使用 cxx14 适配器的反向遍历（cxx14::distance/next 验证） */
-	cxx14::reverse_iterator<std::vector<int>::iterator> first(v.end());
-	cxx14::reverse_iterator<std::vector<int>::iterator> last(v.begin());
-	EXPECT_EQ(cxx14::distance(first, last), 5);
-	EXPECT_EQ(*first, 40);
-	EXPECT_EQ(*cxx14::next(first, 4), 0);
-
-	/* std::string 反向遍历（宿主容器 + cxx14 适配器） */
-	std::string s("abcd");
-	cxx14::reverse_iterator<std::string::iterator> rs(s.end());
-	std::string rev;
-	for (; rs != cxx14::reverse_iterator<std::string::iterator>(s.begin()); ++rs)
-		rev += *rs;
-	EXPECT_EQ(rev, "dcba");
-}
-
-/* 混合（不同底层迭代器类型、可比较）reverse_iterator 的不等比较：
- * 只有 operator!= 的混合重载（iterator.hpp 的 _IteratorL/_IteratorR 版）
- * 会被实例化——同型比较走同型重载。 */
-TEST(IteratorReverse, MixedTypeInequalityOperator)
-{
-	int __a[3] = {10, 20, 30};
-	cxx14::reverse_iterator<int *> __r(__a + 3);
-	cxx14::reverse_iterator<const int *> __rc(__a + 3);
-	EXPECT_FALSE(__r != __rc);
-	EXPECT_TRUE(__r != cxx14::reverse_iterator<const int *>(__a + 2));
-	EXPECT_TRUE(cxx14::reverse_iterator<const int *>(__a + 2) != __r);
+  // 形态三：只有 const 限定 operator&（裸 & 得到 const 指针）。
+  iterator_test_support::address_hijack_const_only const_values[3];
+  const_values[0].value = 13;
+  const_values[1].value = 23;
+  const_values[2].value = 33;
+  cxx14::reverse_iterator<iterator_test_support::address_hijack_const_only*>
+    const_it(const_values + 3);
+  ASSERT_TRUE(const_it.operator->() != 0);
+  EXPECT_TRUE(const_it.operator->() == const_values + 2);
+  EXPECT_EQ(33, const_it->value);
 }

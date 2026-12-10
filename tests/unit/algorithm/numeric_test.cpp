@@ -1,144 +1,172 @@
-/* algorithm 数值算法黑盒测试（[numeric.ops] / <numeric>）。
- * 边界：空区间、单元素、自定义初值类型（long 提升）、自定义二元运算、
- * 返回输出迭代器终点；C++17 的 gcd/lcm/reduce 等显式不提供（见负向测试）。 */
-
-#include <cxx14/algorithm/algorithm.hpp>
-
+// algorithm 单元测试：数值算法（docs/test-contract/algorithm.md 第 88–92 行）。
+//
+// 契约驱动：空区间返回初值、单元素、自定义二元操作、返回的新尾、首元素原样
+// （adjacent_difference）、iota 的递增填充。
 #include <gtest/gtest.h>
 
-#include <cstddef>
-
-#include "algorithm_util.hpp"
+#include "unit/algorithm/support_algorithm_fixtures.hpp"
 
 namespace
 {
 
-/* 自定义二元运算（C++98 不允许局部类型作模板实参 -> 放命名空间作用域） */
-struct Mul
+struct add_one
 {
-	int operator()(int __acc, int __v) const { return __acc * __v; }
+  int operator()(int lhs, int rhs) const { return lhs + rhs + 1; }
 };
 
-struct AddMul
+struct multiply
 {
-	int operator()(int __acc, int __prod) const { return __acc + __prod; }
+  int operator()(int lhs, int rhs) const { return lhs * rhs; }
 };
 
-struct Mul2
+struct subtract
 {
-	int operator()(int __x, int __y) const { return __x * __y; }
+  int operator()(int lhs, int rhs) const { return lhs - rhs; }
 };
-
-struct SubMul
-{
-	int operator()(int __acc, int __prod) const { return __acc - __prod; }
-};
-
-struct Add
-{
-	int operator()(int __x, int __prev) const { return __x + __prev; }
-};
-
-struct Counter
-{
-	int n;
-	explicit Counter(int __n) : n(__n) {}
-	Counter &operator++()
-	{
-		++n;
-		return *this;
-	}
-	operator int() const { return n; }
-};
-
-TEST(AlgorithmNumeric, Accumulate)
-{
-	const int a[5] = {1, 2, 3, 4, 5};
-	EXPECT_EQ(cxx14::accumulate(a, a + 5, 0), 15);
-	EXPECT_EQ(cxx14::accumulate(a, a, 42), 42);
-
-	/* 初值类型决定返回类型（long） */
-	EXPECT_EQ(cxx14::accumulate(a, a + 5, 0L), 15L);
-
-	EXPECT_EQ(cxx14::accumulate(a, a + 5, 1, Mul()), 120);
-	EXPECT_EQ(cxx14::accumulate(a, a, 7, Mul()), 7);
-}
-
-TEST(AlgorithmNumeric, InnerProduct)
-{
-	const int a[4] = {1, 2, 3, 4};
-	const int b[4] = {5, 6, 7, 8};
-	/* 1*5 + 2*6 + 3*7 + 4*8 = 70 */
-	EXPECT_EQ(cxx14::inner_product(a, a + 4, b, 0), 70);
-	EXPECT_EQ(cxx14::inner_product(a, a, b, 9), 9);
-	EXPECT_EQ(cxx14::inner_product(a, a + 4, b, 0L), 70L);
-
-	EXPECT_EQ(cxx14::inner_product(a, a + 4, b, 100, AddMul(), Mul2()), 170);
-
-	/* 100 - 5 - 12 - 21 - 32 = 30 */
-	EXPECT_EQ(cxx14::inner_product(a, a + 4, b, 100, SubMul(), Mul2()), 30);
-}
-
-TEST(AlgorithmNumeric, PartialSum)
-{
-	const int a[5] = {1, 2, 3, 4, 5};
-	int out[6] = {0, 0, 0, 0, 0, 0};
-	EXPECT_EQ(cxx14::partial_sum(a, a + 5, out), out + 5);
-	const int expected[5] = {1, 3, 6, 10, 15};
-	EXPECT_TRUE(algtest::range_equals(out, out + 5, expected, 5));
-	/* 返回点之后不被写 */
-	EXPECT_EQ(out[5], 0);
-
-	/* 空 / 单元素 */
-	EXPECT_EQ(cxx14::partial_sum(a, a, out), out);
-	EXPECT_EQ(cxx14::partial_sum(a, a + 1, out), out + 1);
-	EXPECT_EQ(out[0], 1);
-
-	EXPECT_EQ(cxx14::partial_sum(a, a + 4, out, Mul()), out + 4);
-	const int expected2[4] = {1, 2, 6, 24};
-	EXPECT_TRUE(algtest::range_equals(out, out + 4, expected2, 4));
-	EXPECT_EQ(cxx14::partial_sum(a, a, out, Mul()), out);
-}
-
-TEST(AlgorithmNumeric, AdjacentDifference)
-{
-	const int a[5] = {2, 5, 9, 14, 20};
-	int out[6] = {0, 0, 0, 0, 0, 0};
-	EXPECT_EQ(cxx14::adjacent_difference(a, a + 5, out), out + 5);
-	/* 首元素为原值，其后为相邻差 */
-	const int expected[5] = {2, 3, 4, 5, 6};
-	EXPECT_TRUE(algtest::range_equals(out, out + 5, expected, 5));
-	EXPECT_EQ(out[5], 0);
-
-	/* 空 / 单元素 */
-	EXPECT_EQ(cxx14::adjacent_difference(a, a, out), out);
-	EXPECT_EQ(cxx14::adjacent_difference(a, a + 1, out), out + 1);
-	EXPECT_EQ(out[0], 2);
-
-	EXPECT_EQ(cxx14::adjacent_difference(a, a + 3, out, Add()), out + 3);
-	const int expected2[3] = {2, 7, 14};
-	EXPECT_TRUE(algtest::range_equals(out, out + 3, expected2, 3));
-	EXPECT_EQ(cxx14::adjacent_difference(a, a, out, Add()), out);
-}
-
-TEST(AlgorithmNumeric, Iota)
-{
-	int a[5] = {0, 0, 0, 0, 0};
-	cxx14::iota(a, a + 5, 10);
-	const int expected[5] = {10, 11, 12, 13, 14};
-	EXPECT_TRUE(algtest::range_equals(a, a + 5, expected, 5));
-
-	/* 空区间不写 |
-	   返回值按 C++11 起规定为 void（本库与 std 一致） */
-	int b[2] = {9, 9};
-	cxx14::iota(b, b, 5);
-	EXPECT_EQ(b[0], 9);
-
-	Counter c[3] = {Counter(0), Counter(0), Counter(0)};
-	cxx14::iota(c, c + 3, Counter(7));
-	EXPECT_EQ((int)c[0], 7);
-	EXPECT_EQ((int)c[1], 8);
-	EXPECT_EQ((int)c[2], 9);
-}
 
 } // namespace
+
+// CONTRACT: algorithm:88
+TEST(AlgorithmNumeric, AccumulateFoldsLeftToRight)
+{
+  int values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  EXPECT_EQ(10, cxx14::accumulate(sequence.begin(), sequence.end(), 0));
+  EXPECT_EQ(20, cxx14::accumulate(sequence.begin(), sequence.end(), 10));
+  EXPECT_EQ(7, cxx14::accumulate(sequence.begin(), sequence.begin(), 7));
+
+  int single_values[] = { 5 };
+  EXPECT_EQ(12, cxx14::accumulate(single_values, single_values + 1, 7));
+
+  // 自定义二元操作：lhs 为累积值。
+  EXPECT_EQ(14, cxx14::accumulate(sequence.begin(), sequence.end(), 0,
+                                  add_one()));   // 0+1+1, +2+1, +3+1, +4+1
+  EXPECT_EQ(7, cxx14::accumulate(sequence.begin(), sequence.begin(), 7,
+                                 add_one()));
+}
+
+// CONTRACT: algorithm:89
+TEST(AlgorithmNumeric, InnerProductAndCustomOperations)
+{
+  int lhs_values[] = { 1, 2, 3 };
+  cxx14::vector<int> lhs(lhs_values, lhs_values + 3);
+  int rhs_values[] = { 4, 5, 6 };
+  cxx14::vector<int> rhs(rhs_values, rhs_values + 3);
+
+  EXPECT_EQ(32, cxx14::inner_product(lhs.begin(), lhs.end(), rhs.begin(), 0));
+  EXPECT_EQ(42, cxx14::inner_product(lhs.begin(), lhs.end(), rhs.begin(), 10));
+  EXPECT_EQ(7, cxx14::inner_product(lhs.begin(), lhs.begin(), rhs.begin(), 7));
+
+  // 自定义 op1（累积）与 op2（逐元素合并）：((0-4)-10)-18 = -32。
+  EXPECT_EQ(-32, cxx14::inner_product(lhs.begin(), lhs.end(), rhs.begin(), 0,
+                                      subtract(), multiply()));
+  EXPECT_EQ(7, cxx14::inner_product(lhs.begin(), lhs.begin(), rhs.begin(), 7,
+                                    subtract(), multiply()));
+}
+
+// CONTRACT: algorithm:90
+TEST(AlgorithmNumeric, PartialSumPrefixesAndCustomOperation)
+{
+  int values[] = { 1, 2, 3, 4 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  int target[4] = { 0, 0, 0, 0 };
+  int* tail = cxx14::partial_sum(sequence.begin(), sequence.end(), target);
+  EXPECT_EQ(target + 4, tail);
+  EXPECT_EQ(1, target[0]);
+  EXPECT_EQ(3, target[1]);
+  EXPECT_EQ(6, target[2]);
+  EXPECT_EQ(10, target[3]);
+
+  // 空区间：返回 result，不写元素。
+  int untouched[4] = { 0, 0, 0, 0 };
+  EXPECT_EQ(untouched, cxx14::partial_sum(sequence.begin(), sequence.begin(),
+                                          untouched));
+  EXPECT_EQ(0, untouched[0]);
+
+  // 单元素。
+  int single_target[1] = { 0 };
+  EXPECT_EQ(single_target + 1, cxx14::partial_sum(sequence.begin(),
+                                                  sequence.begin() + 1,
+                                                  single_target));
+  EXPECT_EQ(1, single_target[0]);
+
+  // 自定义 op：前缀积。
+  int product_target[4] = { 0, 0, 0, 0 };
+  EXPECT_EQ(product_target + 4,
+            cxx14::partial_sum(sequence.begin(), sequence.end(),
+                               product_target, multiply()));
+  EXPECT_EQ(1, product_target[0]);
+  EXPECT_EQ(24, product_target[3]);
+}
+
+// CONTRACT: algorithm:91
+TEST(AlgorithmNumeric, AdjacentDifferenceKeepsFirstElement)
+{
+  int values[] = { 1, 4, 9, 16 };
+  cxx14::vector<int> sequence(values, values + 4);
+
+  int target[4] = { 0, 0, 0, 0 };
+  int* tail = cxx14::adjacent_difference(sequence.begin(), sequence.end(),
+                                         target);
+  EXPECT_EQ(target + 4, tail);
+  EXPECT_EQ(1, target[0]);              // 首元素原样
+  EXPECT_EQ(3, target[1]);
+  EXPECT_EQ(5, target[2]);
+  EXPECT_EQ(7, target[3]);
+
+  // 空区间：返回 result；单元素。
+  int untouched[4] = { 0, 0, 0, 0 };
+  EXPECT_EQ(untouched, cxx14::adjacent_difference(sequence.begin(),
+                                                  sequence.begin(),
+                                                  untouched));
+  int single_target[1] = { 0 };
+  EXPECT_EQ(single_target + 1,
+            cxx14::adjacent_difference(sequence.begin(), sequence.begin() + 1,
+                                       single_target));
+  EXPECT_EQ(1, single_target[0]);
+
+  // 自定义 op：相邻和。
+  int sum_target[4] = { 0, 0, 0, 0 };
+  EXPECT_EQ(sum_target + 4,
+            cxx14::adjacent_difference(sequence.begin(), sequence.end(),
+                                       sum_target, add_one()));
+  EXPECT_EQ(1, sum_target[0]);          // 首元素仍原样
+  EXPECT_EQ(4 + 1 + 1, sum_target[1]);  // op(4, 1) = 4+1+1
+}
+
+// CONTRACT: algorithm:92
+TEST(AlgorithmNumeric, IotaIncrementsFromValue)
+{
+  int target[4] = { 0, 0, 0, 0 };
+  cxx14::iota(target, target + 4, 7);
+  EXPECT_EQ(7, target[0]);
+  EXPECT_EQ(8, target[1]);
+  EXPECT_EQ(9, target[2]);
+  EXPECT_EQ(10, target[3]);
+
+  // 返回 void：调用后可观察填充结果；空区间不写。
+  int untouched[2] = { 5, 5 };
+  cxx14::iota(untouched, untouched, 100);
+  EXPECT_EQ(5, untouched[0]);
+
+  cxx14::vector<int> sequence;
+  for (int i = 0; i < 3; ++i) sequence.push_back(-1);
+  cxx14::iota(sequence.begin(), sequence.end(), -2);
+  EXPECT_EQ(-2, sequence[0]);
+  EXPECT_EQ(0, sequence[2]);
+}
+
+// CONTRACT: algorithm:90
+// CONTRACT: algorithm:91
+TEST(AlgorithmNumeric, EmptyCustomOperationVersions)
+{
+  int values[] = { 1, 2, 3 };
+  int target[3] = { 0, 0, 0 };
+  EXPECT_EQ(target, cxx14::partial_sum(values, values, target, multiply()));
+  EXPECT_EQ(0, target[0]);
+  EXPECT_EQ(target, cxx14::adjacent_difference(values, values, target,
+                                               add_one()));
+  EXPECT_EQ(0, target[0]);
+}

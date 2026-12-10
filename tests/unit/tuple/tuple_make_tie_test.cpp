@@ -1,208 +1,214 @@
-// make_tuple / tie / ignore / forward_as_tuple / piecewise_construct 黑盒测试
-// （[tuple.creation] 20.4.2.4、[tuple.helper]）。
+// tuple 单元测试：工厂函数 make_tuple / tie / forward_as_tuple 与 ignore 占位。
+// 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#14~#17）。
 //
-// 契约：make_tuple 0~8 元 decay 语义（引用/数组/字符串字面量/const、tag 移动载体）；
-// tie 0~8 元 tuple<T&...> 绑定 + 赋值（ignore 占位、跨值类型转换）；
-// forward_as_tuple 载体 tuple<T&...>，get 返回引用；
-// piecewise_construct_t / piecewise_construct 可见（pair piecewise 构造属 utility
-// 模块边界，不实现）。
-#include <cxx14/tuple/tuple.hpp>
-#include <cxx14/utility/utility.hpp>
+// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>、
+// <cxx14/type_traits/type_traits.hpp>、<cxx14/functional/functional.hpp>
+// （reference_wrapper 解包）。纯 C++98；无平台/编译器分支。
 
 #include <gtest/gtest.h>
 
-namespace
-{
+#include <cxx14/functional/functional.hpp>
+#include <cxx14/move/move.hpp>
+#include <cxx14/tuple/tuple.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
-struct Movable
-{
-  int v;
-  Movable() : v(-1) {}
-  explicit Movable(int x) : v(x) {}
-  Movable(const Movable &o) : v(o.v) {}
-  Movable(const cxx14::tag<Movable> &o) : v(o.get().v) { o.get().v = -9; }
-};
+#include "unit/tuple/support_tuple_types.hpp"
 
-// make_tuple 结果元素类型探测（重载标签；C++98 无 decltype）
-inline int literal_kind(const cxx14::tuple<const char *, int> &) { return 1; }
-inline int array_kind(const cxx14::tuple<int *, int> &) { return 1; }
-inline int array_kind(const cxx14::tuple<const int *, int> &) { return 2; }
-inline int ref_decay_kind(const cxx14::tuple<int> &) { return 1; }
-
-} // namespace
-
+// CONTRACT: tuple:14 —— make_tuple 0~8 元：结果元素 decay
 TEST(TupleMakeTie, MakeTupleArities)
 {
-  cxx14::tuple<> t0 = cxx14::make_tuple();
-  EXPECT_TRUE((cxx14::tuple_size<cxx14::tuple<> >::value == 0));
-  (void)t0;
+  cxx14::tuple<> none = cxx14::make_tuple();
+  EXPECT_EQ(0u, cxx14::tuple_size<cxx14::tuple<> >::value);
+  (void)none;
 
-  cxx14::tuple<int> t1 = cxx14::make_tuple(1);
-  cxx14::tuple<int, int> t2 = cxx14::make_tuple(1, 2);
-  cxx14::tuple<int, int, int> t3 = cxx14::make_tuple(1, 2, 3);
-  cxx14::tuple<int, int, int, int> t4 = cxx14::make_tuple(1, 2, 3, 4);
-  cxx14::tuple<int, int, int, int, int> t5 = cxx14::make_tuple(1, 2, 3, 4, 5);
-  cxx14::tuple<int, int, int, int, int, int> t6 =
-      cxx14::make_tuple(1, 2, 3, 4, 5, 6);
-  cxx14::tuple<int, int, int, int, int, int, int> t7 =
-      cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7);
-  cxx14::tuple<int, int, int, int, int, int, int, int> t8 =
-      cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8);
+  EXPECT_EQ(1, cxx14::get<0>(cxx14::make_tuple(1)));
+  EXPECT_EQ(1, cxx14::get<0>(cxx14::make_tuple(1, 2)));
+  EXPECT_EQ(2, cxx14::get<1>(cxx14::make_tuple(1, 2)));
 
-  EXPECT_EQ(1, cxx14::get<0>(t1));
-  EXPECT_EQ(2, cxx14::get<1>(t2));
-  EXPECT_EQ(3, cxx14::get<2>(t3));
-  EXPECT_EQ(4, cxx14::get<3>(t4));
-  EXPECT_EQ(5, cxx14::get<4>(t5));
-  EXPECT_EQ(6, cxx14::get<5>(t6));
-  EXPECT_EQ(7, cxx14::get<6>(t7));
-  EXPECT_EQ(8, cxx14::get<7>(t8));
+  EXPECT_EQ(1, cxx14::get<0>(cxx14::make_tuple(1, 2, 3)));
+  EXPECT_EQ(2, cxx14::get<1>(cxx14::make_tuple(1, 2, 3)));
+  EXPECT_EQ(3, cxx14::get<2>(cxx14::make_tuple(1, 2, 3)));
 
-  // 混合类型 + cv
-  const int ci = 5;
-  cxx14::tuple<int, double, char> mixed = cxx14::make_tuple(ci, 2.5, 'x');
-  EXPECT_EQ(5, cxx14::get<0>(mixed));
-  EXPECT_EQ(2.5, cxx14::get<1>(mixed));
-  EXPECT_EQ('x', cxx14::get<2>(mixed));
+  EXPECT_EQ(4, cxx14::get<3>(cxx14::make_tuple(1, 2, 3, 4)));
+  EXPECT_EQ(5, cxx14::get<4>(cxx14::make_tuple(1, 2, 3, 4, 5)));
+  EXPECT_EQ(6, cxx14::get<5>(cxx14::make_tuple(1, 2, 3, 4, 5, 6)));
+  EXPECT_EQ(7, cxx14::get<6>(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7)));
+  EXPECT_EQ(8, cxx14::get<7>(cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8)));
 
-  // decay：引用实参 -> 值类型
-  int x = 7;
-  cxx14::tuple<int> decayed = cxx14::make_tuple(x);
-  EXPECT_EQ(1, ref_decay_kind(cxx14::make_tuple(x)));
-  decayed = cxx14::make_tuple(x);
-  EXPECT_EQ(7, cxx14::get<0>(decayed));
+  // 结果类型：内建实参按值 decay（不是引用）
+  EXPECT_EQ(1, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(1)));
+  EXPECT_EQ(2, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(2L)));
+  EXPECT_EQ(3, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(3UL)));
 }
 
-TEST(TupleMakeTie, MakeTupleDecayArraysAndLiterals)
+// CONTRACT: tuple:14 —— 引用 -> 值、数组/字面量 -> 指针（保留数组元素 const）、
+// tag 载体 -> 移动、reference_wrapper -> 引用
+TEST(TupleMakeTie, MakeTupleDecayArraysLiteralsAndReferenceWrapper)
 {
-  // 字符串字面量必须可编译且元素类型 const char*
-  cxx14::tuple<const char *, int> t = cxx14::make_tuple("abc", 3);
-  EXPECT_EQ(3, cxx14::get<1>(t));
-  EXPECT_EQ('a', cxx14::get<0>(t)[0]);
-  EXPECT_EQ(1, literal_kind(cxx14::make_tuple("abc", 1)));
+  // 左值引用 decay 为值：结果修改不回写原对象
+  int value = 5;
+  cxx14::tuple<int> decayed = cxx14::make_tuple(value);
+  EXPECT_EQ(1, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(value)));
+  cxx14::get<0>(decayed) = 6;
+  EXPECT_EQ(5, value);
 
-  cxx14::tuple<const char *> solo = cxx14::make_tuple("xyz");
-  EXPECT_EQ('y', cxx14::get<0>(solo)[1]);
+  // 数组：const 保留（const char*），非 const 数组得 char*
+  const char text[] = "abc";
+  cxx14::tuple<const char *> from_const_array = cxx14::make_tuple(text);
+  EXPECT_STREQ("abc", cxx14::get<0>(from_const_array));
+  EXPECT_EQ(4, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(text)));
 
-  // 非 const 数组左值 -> T*
-  int arr[3] = {1, 2, 3};
-  cxx14::tuple<int *, int> ta = cxx14::make_tuple(arr, 2);
-  EXPECT_EQ(1, cxx14::get<0>(ta)[0]);
-  EXPECT_EQ(1, array_kind(cxx14::make_tuple(arr, 2)));
+  char buffer[] = "xyz";
+  cxx14::tuple<char *> from_array = cxx14::make_tuple(buffer);
+  EXPECT_STREQ("xyz", cxx14::get<0>(from_array));
+  EXPECT_EQ(5, tuple_test_support::make_tuple_type_code(cxx14::make_tuple(buffer)));
 
-  // const 数组左值 -> const T*
-  const int carr[2] = {5, 6};
-  cxx14::tuple<const int *, int> tca = cxx14::make_tuple(carr, 1);
-  EXPECT_EQ(5, cxx14::get<0>(tca)[0]);
-  EXPECT_EQ(2, array_kind(cxx14::make_tuple(carr, 1)));
+  // 字符串字面量：const char*
+  EXPECT_EQ(4, tuple_test_support::make_tuple_type_code(cxx14::make_tuple("lit")));
+
+  // tag 移动载体：经移动入口构造，源被搬空（C++98 的返回值仍需可拷贝消费）
+  tuple_test_support::tag_moved source(9);
+  tuple_test_support::tag_moved::tag_calls() = 0;
+  cxx14::tuple<tuple_test_support::tag_moved> moved =
+    cxx14::make_tuple(cxx14::move(source));
+  EXPECT_EQ(9, cxx14::get<0>(moved).value);
+  EXPECT_EQ(-1, source.value);
+  EXPECT_EQ(1, tuple_test_support::tag_moved::tag_calls());
+
+  // reference_wrapper<X> 解包为 X&（T-03 修复回归）
+  int referent = 3;
+  cxx14::tuple<int &> unwrapped = cxx14::make_tuple(cxx14::ref(referent));
+  EXPECT_EQ(6, tuple_test_support::make_tuple_type_code(
+                 cxx14::make_tuple(cxx14::ref(referent))));
+  cxx14::get<0>(unwrapped) = 30;
+  EXPECT_EQ(30, referent);
+
+  cxx14::tuple<const int &> const_unwrapped =
+    cxx14::make_tuple(cxx14::cref(referent));
+  EXPECT_EQ(7, tuple_test_support::make_tuple_type_code(
+                 cxx14::make_tuple(cxx14::cref(referent))));
+  EXPECT_EQ(30, cxx14::get<0>(const_unwrapped));
 }
 
-TEST(TupleMakeTie, TagMoveCarrier)
-{
-  // make_tuple(tag<X>)：结果元素类型是 X，源被搬空
-  Movable m(5);
-  cxx14::tuple<Movable> a = cxx14::make_tuple(cxx14::move(m));
-  EXPECT_EQ(5, cxx14::get<0>(a).v);
-  EXPECT_EQ(-9, m.v);
-
-  // 8 元含 tag 载体
-  Movable m8(8);
-  cxx14::tuple<int, int, int, int, int, int, int, Movable> t8 =
-      cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, cxx14::move(m8));
-  EXPECT_EQ(8, cxx14::get<7>(t8).v);
-  EXPECT_EQ(-9, m8.v);
-}
-
+// CONTRACT: tuple:15 —— tie 0~8 元：返回引用 tuple，赋值写穿实参
 TEST(TupleMakeTie, TieAritiesAndAssignment)
 {
-  cxx14::tie();
+  int a = 0;
+  long b = 0;
+  short c = 0;
+  char d = 0;
+  unsigned e = 0;
+  double f = 0.0;
+  float g = 0.0f;
+  bool h = false;
 
-  // 1~8 元绑定 + 写穿
-  int a1 = 0;
-  cxx14::tie(a1) = cxx14::make_tuple(1);
-  EXPECT_EQ(1, a1);
+  cxx14::tuple<> empty = cxx14::tie();
+  EXPECT_EQ(0u, cxx14::tuple_size<cxx14::tuple<> >::value);
+  (void)empty;
 
-  int a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0;
-  cxx14::tie(a, b) = cxx14::make_tuple(1, 2);
-  cxx14::tie(a, b, c) = cxx14::make_tuple(1, 2, 3);
-  cxx14::tie(a, b, c, d) = cxx14::make_tuple(1, 2, 3, 4);
-  cxx14::tie(a, b, c, d, e) = cxx14::make_tuple(1, 2, 3, 4, 5);
-  cxx14::tie(a, b, c, d, e, f) = cxx14::make_tuple(1, 2, 3, 4, 5, 6);
-  cxx14::tie(a, b, c, d, e, f, g) = cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7);
-  cxx14::tie(a, b, c, d, e, f, g, h) =
-      cxx14::make_tuple(1, 2, 3, 4, 5, 6, 7, 8);
+  cxx14::tie(a) = cxx14::make_tuple(1);
   EXPECT_EQ(1, a);
-  EXPECT_EQ(8, h);
 
-  // 引用类型：tie 返回 tuple<T&...>（C++98 用显式类型验证同名语义）
-  cxx14::tuple<int &> tr = cxx14::tie(a);
-  EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, cxx14::tuple<int &> >::type,
-                              int &>::value));
-  cxx14::get<0>(tr) = 5;
-  EXPECT_EQ(5, a);
+  cxx14::tie(a, b) = cxx14::make_tuple(1, 2L);
+  EXPECT_EQ(1, a);
+  EXPECT_EQ(2, b);
 
-  // 跨值类型转换赋值
-  int i = 0;
-  double dd = 0;
-  cxx14::tie(i, dd) = cxx14::make_tuple(3, 4.5);
-  EXPECT_EQ(3, i);
-  EXPECT_EQ(4.5, dd);
+  cxx14::tie(a, b, c) = cxx14::make_tuple(1, 2L, short(3));
+  EXPECT_EQ(3, c);
 
-  // ignore 占位
-  int x = 0;
-  char ch = 0;
-  cxx14::tie(x, cxx14::ignore, ch) = cxx14::make_tuple(7, 8.5, 'q');
-  EXPECT_EQ(7, x);
-  EXPECT_EQ('q', ch);
-  cxx14::ignore = 42; // 任意可赋值给 ignore
+  cxx14::tie(a, b, c, d) = cxx14::make_tuple(1, 2L, short(3), char(4));
+  EXPECT_EQ(4, d);
+
+  cxx14::tie(a, b, c, d, e) =
+    cxx14::make_tuple(1, 2L, short(3), char(4), 5u);
+  EXPECT_EQ(5u, e);
+
+  cxx14::tie(a, b, c, d, e, f) =
+    cxx14::make_tuple(1, 2L, short(3), char(4), 5u, 6.5);
+  EXPECT_EQ(6.5, f);
+
+  cxx14::tie(a, b, c, d, e, f, g) =
+    cxx14::make_tuple(1, 2L, short(3), char(4), 5u, 6.5, 7.5f);
+  EXPECT_EQ(7.5f, g);
+
+  cxx14::tie(a, b, c, d, e, f, g, h) =
+    cxx14::make_tuple(11, 12L, short(13), char(14), 15u, 16.5, 17.5f, true);
+  EXPECT_EQ(11, a);
+  EXPECT_EQ(12, b);
+  EXPECT_EQ(13, c);
+  EXPECT_EQ(14, d);
+  EXPECT_EQ(15u, e);
+  EXPECT_EQ(16.5, f);
+  EXPECT_EQ(17.5f, g);
+  EXPECT_TRUE(h);
+
+  // 跨值类型赋值（不同元素类型的 tuple -> 引用 tuple）
+  long wide = 0;
+  cxx14::tie(wide) = cxx14::make_tuple(9);
+  EXPECT_EQ(9, wide);
 }
 
+// CONTRACT: tuple:16 —— ignore：任意右值可赋且无副作用；可作 tie 占位
+TEST(TupleMakeTie, IgnorePlaceholder)
+{
+  int x = 0;
+  int y = 0;
+
+  cxx14::tie(cxx14::ignore, x, cxx14::ignore, y) =
+    cxx14::make_tuple(1, 2, 3, 4);
+  EXPECT_EQ(2, x);
+  EXPECT_EQ(4, y);
+
+  // 赋值运算符返回自身引用，且不写任何对象
+  const cxx14::_Swallow_assign &returned = (cxx14::ignore = 5);
+  EXPECT_EQ(&cxx14::ignore, &returned);
+
+  cxx14::ignore = 3.5;
+  EXPECT_EQ(2, x);
+  EXPECT_EQ(4, y);
+
+  // 链式赋值
+  cxx14::ignore = cxx14::ignore = 7;
+  EXPECT_EQ(2, x);
+}
+
+// CONTRACT: tuple:17 —— forward_as_tuple 0~8 元：返回 tuple<T&...> 转发引用
 TEST(TupleMakeTie, ForwardAsTuple)
 {
-  cxx14::forward_as_tuple();
+  cxx14::tuple<> none = cxx14::forward_as_tuple();
+  EXPECT_EQ(0u, cxx14::tuple_size<cxx14::tuple<> >::value);
+  (void)none;
 
-  // 1~8 元：C++98 载体 tuple<T&...>，get 返回引用
-  int x = 5;
-  cxx14::tuple<int &> f1 = cxx14::forward_as_tuple(x);
-  cxx14::get<0>(f1) = 6;
-  EXPECT_EQ(6, x);
-
-  int a = 1, b = 2, c = 3, d = 4, e = 5, f = 6, g = 7, h = 8;
-  cxx14::tuple<int &, int &> c2 = cxx14::forward_as_tuple(a, b);
-  cxx14::tuple<int &, int &, int &> c3 = cxx14::forward_as_tuple(a, b, c);
-  cxx14::tuple<int &, int &, int &, int &> c4 =
-      cxx14::forward_as_tuple(a, b, c, d);
-  cxx14::tuple<int &, int &, int &, int &, int &> c5 =
-      cxx14::forward_as_tuple(a, b, c, d, e);
-  cxx14::tuple<int &, int &, int &, int &, int &, int &> c6 =
-      cxx14::forward_as_tuple(a, b, c, d, e, f);
-  cxx14::tuple<int &, int &, int &, int &, int &, int &, int &> c7 =
-      cxx14::forward_as_tuple(a, b, c, d, e, f, g);
-  cxx14::tuple<int &, int &, int &, int &, int &, int &, int &, int &> c8 =
-      cxx14::forward_as_tuple(a, b, c, d, e, f, g, h);
-  /* c3~c7 只验证「可构造」；显式标记读取意图，避免 unused-but-set 告警。 */
-  (void)c3;
-  (void)c4;
-  (void)c5;
-  (void)c6;
-  (void)c7;
-
-  cxx14::get<0>(c2) = 10;
-  cxx14::get<7>(c8) = 80;
+  int a = 1;
+  long b = 2;
+  cxx14::tuple<int &> f1 = cxx14::forward_as_tuple(a);
+  EXPECT_EQ(1, tuple_test_support::forward_tuple_type_code(
+                 cxx14::forward_as_tuple(a)));
+  EXPECT_EQ(1, cxx14::get<0>(f1));
+  cxx14::get<0>(f1) = 10;
   EXPECT_EQ(10, a);
-  EXPECT_EQ(80, h);
-  EXPECT_EQ(80, cxx14::get<7>(c8));
 
-  // 与 tie 一样可作为赋值目标
-  cxx14::forward_as_tuple(a, b) = cxx14::make_tuple(100, 200);
-  EXPECT_EQ(100, a);
-  EXPECT_EQ(200, b);
-}
+  cxx14::tuple<long &> f2 = cxx14::forward_as_tuple(b);
+  EXPECT_EQ(2, tuple_test_support::forward_tuple_type_code(
+                 cxx14::forward_as_tuple(b)));
+  cxx14::get<0>(f2) = 20;
+  EXPECT_EQ(20, b);
 
-TEST(TupleMakeTie, PiecewiseConstructVisible)
-{
-  cxx14::piecewise_construct_t pc;
-  (void)pc;
-  const cxx14::piecewise_construct_t &pcr = cxx14::piecewise_construct;
-  (void)pcr;
+  int v0 = 0;
+  int v1 = 1;
+  int v2 = 2;
+  int v3 = 3;
+  int v4 = 4;
+  int v5 = 5;
+  int v6 = 6;
+  int v7 = 7;
+  cxx14::tuple<int &, int &, int &, int &, int &, int &, int &, int &> f8 =
+    cxx14::forward_as_tuple(v0, v1, v2, v3, v4, v5, v6, v7);
+  EXPECT_EQ(0, cxx14::get<0>(f8));
+  EXPECT_EQ(3, cxx14::get<3>(f8));
+  EXPECT_EQ(7, cxx14::get<7>(f8));
+  cxx14::get<0>(f8) = 100;
+  cxx14::get<7>(f8) = 107;
+  EXPECT_EQ(100, v0);
+  EXPECT_EQ(107, v7);
 }

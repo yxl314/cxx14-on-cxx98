@@ -1,245 +1,206 @@
-/* move(x) 调用点入口表（契约来源 <cxx14/move/move.hpp>）：① 平凡类型 -> T 副本（move
- * 即拷贝，源不变）；② 非平凡资源左值 -> tag<T>；③ tag<T> 幂等；④ rvalue<T> -> tag<T>
- *（转移推迟到消费点）；⑤ 数组 T(&)[N] 四 cv 形态原样返回；⑥ const 左值 -> const T&；
- * ⑦ volatile 左值 -> volatile T&（不可正常消费，负向锁定）；⑧ 函数左值 -> 函数引用。
- * 裸临时量/字面量无可用重载；①/② 分界：is_trivial_for_move = 非类/联合、非数组、非函数。 */
+// move 模块单元测试：move() 的入口族（契约 #10–#17）。
+//
+// 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型。
+// 每个入口按「可观察语义」断言：平凡类型=副本、非平凡左值=tag 标记不窃取、
+// 幂等、数组 no-op、const/volatile 降级、函数 no-op。
+
+#include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
 
-#include <gtest/gtest.h>
+#include "unit/move/support_move_types.hpp"
 
 namespace
 {
 
-int g_copies = 0;
-int g_tag_moves = 0;
+using move_test_support::all_constructions_destroyed;
+using move_test_support::movable;
 
-struct TagMove
+enum test_color { color_red, color_green, color_blue };
+
+struct member_holder
 {
-	int v;
-
-	explicit TagMove(int x) : v(x) {}
-	TagMove(const TagMove &o) : v(o.v) { ++g_copies; }
-	TagMove(const cxx14::tag<TagMove> &o) : v(o.get().v)
-	{
-		++g_tag_moves;
-		o.get().v = -1;
-	}
-	TagMove &operator=(const TagMove &o)
-	{
-		v = o.v;
-		return *this;
-	}
-	TagMove &operator=(const cxx14::tag<TagMove> &o)
-	{
-		v = o.get().v;
-		o.get().v = -1;
-		return *this;
-	}
+	int member;
+	int other;
 };
 
-struct MemberHolder
+union union_value
 {
-	int v;
-	explicit MemberHolder(int x) : v(x) {}
+	int integer;
+	double real;
 };
 
-enum Color
-{
-	color_red = 3,
-	color_blue = 9
-};
-
-int move_entry_seven() { return 7; }
-
-union UnionValue
-{
-	int i;
-	float f;
-};
+int identity(int value) { return value; }
 
 } // namespace
 
+// CONTRACT: move:10 —— 平凡类型「move 即拷贝」：返回独立副本、源不变
 TEST(MoveEntries, TrivialTypesReturnIndependentCopy)
 {
-	/* ① 算术：move 即拷贝，源不变。 */
-	{
-		int x = 7;
-		int y = cxx14::move(x);
-		EXPECT_EQ(7, x);
-		EXPECT_EQ(7, y);
-		y = 8;
-		EXPECT_EQ(7, x);
-	}
-	{
-		double x = 2.5;
-		double y = cxx14::move(x);
-		EXPECT_EQ(2.5, x);
-		EXPECT_EQ(2.5, y);
-	}
-	/* ① 枚举。 */
-	{
-		Color c = color_blue;
-		Color d = cxx14::move(c);
-		EXPECT_EQ(color_blue, c);
-		EXPECT_EQ(color_blue, d);
-	}
-	/* ① 指针。 */
-	{
-		int buf[2] = {1, 2};
-		int *p = buf;
-		int *q = cxx14::move(p);
-		EXPECT_EQ(p, q);
-		EXPECT_EQ(buf, q);
-	}
-	/* ① 成员指针。 */
-	{
-		int MemberHolder::*mp = &MemberHolder::v;
-		int MemberHolder::*mq = cxx14::move(mp);
-		EXPECT_EQ(mp, mq);
-		MemberHolder h(5);
-		EXPECT_EQ(5, h.*mq);
-	}
-	/* ① 函数指针。 */
-	{
-		int (*fp)() = &move_entry_seven;
-		int (*fq)() = cxx14::move(fp);
-		EXPECT_EQ(7, fq());
-		EXPECT_EQ(fp, fq);
-	}
+	int number = 5;
+	int number_copy = cxx14::move(number);
+	EXPECT_EQ(5, number_copy);
+	EXPECT_EQ(5, number);
+	number_copy = 6;
+	EXPECT_EQ(5, number);                      // 副本与源独立
+
+	double real = 1.5;
+	EXPECT_EQ(1.5, cxx14::move(real));
+	EXPECT_EQ(1.5, real);
+
+	int* pointer = &number;
+	int* pointer_copy = cxx14::move(pointer);
+	EXPECT_TRUE(pointer_copy == pointer);
+
+	test_color color = color_green;
+	EXPECT_EQ(color_green, cxx14::move(color));
+
+	int member_holder::* member_pointer = &member_holder::member;
+	int member_holder::* member_pointer_copy = cxx14::move(member_pointer);
+	EXPECT_TRUE(member_pointer_copy == member_pointer);
+
+	// 函数指针同样是平凡类型（指针），走副本入口而非函数入口
+	int (*function_pointer)(int) = &identity;
+	int (*function_pointer_copy)(int) = cxx14::move(function_pointer);
+	EXPECT_TRUE(function_pointer_copy == function_pointer);
+	EXPECT_EQ(7, function_pointer_copy(7));
 }
 
+// CONTRACT: move:11 —— 非平凡资源左值返回 tag<T>：打标记不窃取
 TEST(MoveEntries, NonTrivialLvalueReturnsTag)
 {
-	/* ② 非平凡资源左值 -> tag<T>：只有显式构造 tag 才能拿到。 */
-	g_copies = 0;
-	g_tag_moves = 0;
-	TagMove x(11);
-	cxx14::tag<TagMove> t = cxx14::move(x);
-	EXPECT_EQ(11, t.get().v);
-	EXPECT_EQ(0, g_copies);
-	EXPECT_EQ(0, g_tag_moves); /* move 本身不窃取，只打标记 */
-
-	/* 消费点才发生转移。 */
-	TagMove y(cxx14::move(x));
-	EXPECT_EQ(11, y.v);
-	EXPECT_EQ(-1, x.v);
-	EXPECT_EQ(1, g_tag_moves);
+	movable::reset();
+	{
+		movable source(4);
+		cxx14::tag<movable> marked = cxx14::move(source);
+		EXPECT_EQ(4, marked.get().value);
+		EXPECT_EQ(0, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(1, movable::count().live);
+	}
+	EXPECT_EQ(0, movable::count().live);
 }
 
+// CONTRACT: move:11 —— union 是 class type：左值同样走 tag<union>，元素可写穿透
 TEST(MoveEntries, UnionLvalueReturnsTag)
 {
-	UnionValue u;
-	u.i = 5;
-	cxx14::tag<UnionValue> t = cxx14::move(u);
-	EXPECT_EQ(5, t.get().i);
-
-	/* union 是 class type：tag 载体消费走拷贝回退（无 tag 移动构造）。 */
-	cxx14::rvalue<UnionValue> out(cxx14::move(u));
-	EXPECT_EQ(5, out.get().i);
-	EXPECT_EQ(5, u.i);
+	union_value value;
+	value.integer = 7;
+	cxx14::tag<union_value> marked = cxx14::move(value);
+	EXPECT_EQ(7, marked.get().integer);
+	marked.get().integer = 8;
+	EXPECT_EQ(8, value.integer);
 }
 
+// CONTRACT: move:12 —— move(tag) 幂等：复制借用凭证，不移动对象
 TEST(MoveEntries, TagIsIdempotent)
 {
-	TagMove x(3);
-	cxx14::tag<TagMove> t1 = cxx14::move(x);
-	cxx14::tag<TagMove> t2 = cxx14::move(t1);
-	EXPECT_EQ(3, t2.get().v);
-
-	/* 幂等转调：再次 move 标记不重复搬对象；消费一次生效。 */
-	t2.get().v = 4;
-	EXPECT_EQ(4, x.v);
-	TagMove y(cxx14::move(t1));
-	EXPECT_EQ(4, y.v);
-	EXPECT_EQ(-1, x.v);
+	movable::reset();
+	{
+		movable source(1);
+		cxx14::tag<movable> first = cxx14::move(source);
+		cxx14::tag<movable> second = cxx14::move(first);
+		EXPECT_EQ(1, second.get().value);
+		EXPECT_EQ(0, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(1, movable::count().live);
+	}
+	EXPECT_EQ(0, movable::count().live);
 }
 
+// CONTRACT: move:13 —— move(rvalue<T>) 转基类标记：零副作用，转移推迟到消费点
 TEST(MoveEntries, RvalueCarrierConvertsToTagDeferringTransfer)
 {
-	TagMove x(17);
-	cxx14::rvalue<TagMove> r = cxx14::move(x);
-	EXPECT_EQ(17, r.get().v);
-	EXPECT_EQ(-1, x.v); /* rvalue(T&) 构造即窃取 */
+	movable::reset();
+	{
+		movable source(2);
+		cxx14::rvalue<movable> carrier = cxx14::move(source);
+		const int live_before = static_cast<int>(movable::count().live);
 
-	/* ④ move(rvalue<T>) -> tag<T>：只转基类标记，转移仍在消费点。 */
-	cxx14::tag<TagMove> t = cxx14::move(r);
-	EXPECT_EQ(17, t.get().v);
+		cxx14::tag<movable> marked = cxx14::move(carrier);
+		EXPECT_EQ(2, marked.get().value);
+		EXPECT_EQ(live_before, movable::count().live);      // 未发生转移
+		EXPECT_FALSE(carrier.empty());
 
-	TagMove out(cxx14::move(r));
-	EXPECT_EQ(17, out.v);
-	EXPECT_FALSE(r.empty()); /* 载体被借用消费后仍持空壳 */
+		movable target(marked);                             // 消费点才转移
+		EXPECT_EQ(2, target.value);
+		EXPECT_FALSE(carrier.empty());                      // 载体仍持 moved-from 空壳
+	}
+	EXPECT_EQ(0, movable::count().live);
+	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
+// CONTRACT: move:14 —— 数组四 cv 形态：原样返回数组引用（no-op），元素可写穿透
 TEST(MoveEntries, ArraysAreNoOpsInAllCvForms)
 {
-	int a[3] = {1, 2, 3};
-	int(&ra)[3] = cxx14::move(a);
-	EXPECT_EQ(&a[0], &ra[0]);
-	EXPECT_EQ(&a[0], cxx14::move(a)); /* 返回同一数组引用 */
+	int plain[3] = { 1, 2, 3 };
+	int (&plain_reference)[3] = cxx14::move(plain);
+	EXPECT_TRUE(&plain[0] == &plain_reference[0]);
+	EXPECT_EQ(2, plain_reference[1]);
+	plain_reference[1] = 20;
+	EXPECT_EQ(20, plain[1]);
 
-	const int ca[2] = {4, 5};
-	const int(&rca)[2] = cxx14::move(ca);
-	EXPECT_EQ(&ca[0], &rca[0]);
+	const int constant[2] = { 4, 5 };
+	const int (&constant_reference)[2] = cxx14::move(constant);
+	EXPECT_TRUE(&constant[0] == &constant_reference[0]);
+	EXPECT_EQ(5, constant_reference[1]);
 
-	volatile int va[2] = {6, 7};
-	volatile int(&rva)[2] = cxx14::move(va);
-	EXPECT_TRUE((volatile int *)&va[0] == &rva[0]);
+	volatile int volatile_array[2] = { 6, 7 };
+	volatile int (&volatile_reference)[2] = cxx14::move(volatile_array);
+	volatile_reference[0] = 60;
+	const int observed_volatile = volatile_array[0];
+	EXPECT_EQ(60, observed_volatile);
 
-	const volatile int cva[2] = {8, 9};
-	const volatile int(&rcva)[2] = cxx14::move(cva);
-	EXPECT_TRUE((const volatile int *)&cva[0] == &rcva[0]);
-
-	/* 类数组同样按引用返回（不搬整个数组）。 */
-	TagMove objs[2] = {TagMove(1), TagMove(2)};
-	TagMove(&robjs)[2] = cxx14::move(objs);
-	EXPECT_EQ(1, robjs[0].v);
-	EXPECT_EQ(2, robjs[1].v);
+	const volatile int const_volatile_array[2] = { 8, 9 };
+	const volatile int (&const_volatile_reference)[2] =
+		cxx14::move(const_volatile_array);
+	EXPECT_TRUE(&const_volatile_array[0] == &const_volatile_reference[0]);
+	EXPECT_EQ(9, const_volatile_reference[1]);
 }
 
+// CONTRACT: move:15 —— const 左值降级为 const T&：消费端走拷贝、源不变
 TEST(MoveEntries, ConstLvalueDegradesToConstReference)
 {
-	TagMove x(21);
-	const TagMove &cx = x;
-	const TagMove &ref = cxx14::move(cx);
-	EXPECT_EQ(&cx, &ref);
-	EXPECT_EQ(21, x.v);
+	movable::reset();
+	{
+		const movable source(3);
+		const movable& reference = cxx14::move(source);
+		EXPECT_TRUE(&reference == &source);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_EQ(0, movable::count().tag_ctor);
 
-	/* const 降级为拷贝：消费端走拷贝构造（源不变）。 */
-	g_copies = 0;
-	TagMove y(cxx14::move(cx));
-	EXPECT_EQ(21, y.v);
-	EXPECT_EQ(21, x.v);
-	EXPECT_EQ(1, g_copies);
-
-	/* const 平凡类型同样降级为 const 引用。 */
-	const int ci = 5;
-	const int &cir = cxx14::move(ci);
-	EXPECT_EQ(&ci, &cir);
-	EXPECT_EQ(5, cir);
+		movable copy(cxx14::move(source));      // 消费端只能拷贝
+		EXPECT_EQ(1, movable::count().copy_ctor);
+		EXPECT_EQ(3, copy.value);
+		EXPECT_EQ(3, source.value);              // 源不变
+	}
+	EXPECT_EQ(0, movable::count().live);
 }
 
+// CONTRACT: move:16 —— volatile 左值降级为 volatile T&（no-op）
 TEST(MoveEntries, VolatileLvalueDegradesToVolatileReference)
 {
-	volatile int vi = 5;
-	volatile int &vr = cxx14::move(vi);
-	EXPECT_TRUE((volatile int *)&vi == &vr);
-	EXPECT_EQ(5, vr);
+	volatile int raw = 4;
+	volatile int& raw_reference = cxx14::move(raw);
+	raw_reference = 5;
+	const int observed_raw = raw;
+	EXPECT_EQ(5, observed_raw);
+	EXPECT_TRUE(&raw_reference == &raw);
 
-	/* volatile 类对象：move 返回 volatile T&，不可被正常消费（负向锁定）。 */
-	TagMove x(6);
-	volatile TagMove &vx = x;
-	volatile TagMove &vrx = cxx14::move(vx);
-	EXPECT_TRUE((volatile TagMove *)&x == &vrx);
+	movable::reset();
+	{
+		volatile movable source(6);
+		volatile movable& reference = cxx14::move(source);
+		EXPECT_EQ(0, movable::count().tag_ctor);
+		EXPECT_EQ(0, movable::count().copy_ctor);
+		EXPECT_TRUE(&reference == &source);
+	}
 }
 
+// CONTRACT: move:17 —— 函数左值 no-op：返回函数引用，可继续调用
 TEST(MoveEntries, FunctionLvalueIsNoOp)
 {
-	/* ⑧ 函数左值：返回函数引用（no-op）。 */
-	int(&fr)() = cxx14::move(move_entry_seven);
-	EXPECT_EQ(7, fr());
-
-	/* 函数指针是平凡类型（①）：返回独立指针副本。 */
-	int (*fp)() = cxx14::move(move_entry_seven);
-	EXPECT_EQ(7, fp());
+	int (&reference)(int) = cxx14::move(identity);
+	EXPECT_TRUE(&reference == &identity);
+	EXPECT_EQ(20, reference(20));
 }

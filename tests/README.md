@@ -1,0 +1,79 @@
+# tests/ —— 测试规范（单元 / 集成 / 负向）
+
+本仓库对标 C++14 `std`，跨平台、跨编译器。测试分两类（**单元测试、集成测试**），
+外加一个**独立存放的负向用例目录**（不参与单元/集成分类）。
+
+```text
+tests/
+├── unit/<module>/<topic>_test.cpp    单元测试：一个模块的公开行为（gtest）
+├── integration/<topic>_test.cpp      集成测试：跨模块组合行为（gtest）
+└── negative/<module>/*.cpp           「必须编译失败」负向用例（独立目录）
+```
+
+## 硬约束（提交前自查，机器门禁 `tools/test_purity.py` 校验）
+
+1. **只用公开接口**：测试只允许 `#include <cxx14/<module>/<module>.hpp>`（模块聚合头）
+   或伞头 `<cxx14/cxx14.hpp>`；**禁止**包含细头、`detail/`、`<bits/*>` 等实现头。
+2. **只测公开接口**：断言对象必须是公开名称的行为；不以内部符号、内部布局、实现细节
+   作为断言对象（除非契约文档明确把该可观察量列为公开承诺）。
+3. **无平台/编译器分支**：测试代码内**禁止** `#if/#ifdef/#ifndef/#elif` 按平台/编译器/
+   标准切换；禁止 `<pthread.h>`、`<windows.h>`、`_MSC_VER`、`__GNUC__`、`__clang__` 等
+   平台/编译器探测；禁止 `#pragma` 按编译器抑制。同一份测试在 Linux/macOS/Windows、
+   GCC/Clang/MSVC 上语义一致。
+4. **纯 C++98 + googletest 1.8.1**：不使用 C++11 及以后语法；测试入口由 `gtest_main`
+   提供，测试文件不得自带 `main()`；禁止运行时跳过（`GTEST_SKIP`/`DISABLED_`/打印后
+   提前 `return`）。
+5. **黑盒断言**：禁止恒真/恒假断言；每个用例都必须能在实现被破坏时失败。
+6. **包含路径**：禁止相对路径 include（`"../.."`）、绝对路径 include；共享测试辅助头
+   放 `tests/support/`，以 `"support/xxx.hpp"` 形式包含。
+
+## 测试来源（从承诺出发，不从实现出发）
+
+单元/集成用例的输入只有两处：
+
+- `docs/test-contract/<module>.md`：逐条 A/B 契约行（承诺提供的接口、语义、边界）；
+- `README.md` / `docs/cxx14兼容说明.md` / `docs/cxx14与std的能力对照表.md`：对外承诺。
+
+**不要**读 `include/cxx14/detail/**` 去推导要测什么；公开头只用于确认**声明/签名**。
+C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译失败用例固化。
+
+## 覆盖率要求
+
+- 单元测试对**公开接口**（`include/cxx14/<module>/` 下非 `detail/` 的头）达到
+  **100% 行覆盖 + 100% 分支覆盖**（`tools/coverage_report.py --module <m> --gate`）。
+- 编译期不可达的防御分支、平台限定分支：登记到
+  `docs/test-contract/<module>.coverage-exceptions`（`<相对路径>:<行号> sha=<12hex> [分类] 理由`，
+  锚点由 `tools/coverage_report.py` 逐条校验）；禁止只改行号、禁止登记可达分支。
+- 覆盖率构建：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`，
+  先跑对应模块测试产 `.gcda`，再跑 `ctest -L cxx14_coverage`。
+
+## 命名
+
+- 单元：`tests/unit/<module>/<topic>_test.cpp` → CTest 目标
+  `cxx14_test_unit_<module>_<topic>_test`，标签 `cxx14_public;cxx14_module_<module>`；
+- 集成：`tests/integration/<topic>_test.cpp` → 目标 `cxx14_test_integration_<topic>_test`，
+  标签 `cxx14_integration`；
+- 一个文件对应一个 CTest 用例（GLOB 自动注册：新增 `*_test.cpp` 后重新 `cmake` 即可）。
+
+## 常用命令
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build -L cxx14_public          # 单元
+ctest --test-dir build -L cxx14_integration     # 集成
+ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
+python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
+```
+
+## 契约标记与辅助 TU（新增约定）
+
+- **契约标记**：每个覆盖 A/B 契约行的 `TEST()` 上方写标记，**一行一个**：
+  ```cpp
+  // CONTRACT: <契约文件stem>:<行号>     // 例：// CONTRACT: utility:17
+  ```
+  一个 TEST 可对应多行标记；`check_contract_refs.py` 用它做「契约行 ↔ 用例」对账
+  （每条 A/B 行必须至少被一个标记覆盖，且标记必须指向真实存在的契约行）。
+- **辅助 TU**：`<stem>_test.cpp` 同目录下以 `<stem>_` 开头、且不以 `_test.cpp` 结尾的
+  `.cpp` 会被自动链接进该测试目标（用于跨 TU / ODR / -fno-rtti 类契约），不会单独
+  注册 CTest；共享声明放同目录 `*.hpp`（以 `"unit/<module>/xxx.hpp"` 形式包含）。

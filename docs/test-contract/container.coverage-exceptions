@@ -46,11 +46,11 @@ cxx14/container/list.hpp:920 sha=90b71251a65f [C] v8.3 契约探针实例化出�
 cxx14/container/list.hpp:967 sha=6d5f54989e9f [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 cxx14/container/list.hpp:1635 sha=0478632495e4 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 cxx14/container/list.hpp:1636 sha=0be69d739129 [UB] swap(list&) 的 C++98 简化契约：自定义有状态分配器不相等时节点交换为 UB，此 abort 仅前置条件违反可达（默认分配器无状态，恒等）
-cxx14/container/list.hpp:1934 sha=5550a4fb07e0 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
-cxx14/container/list.hpp:1937 sha=6c7e44d41fa6 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
-cxx14/container/list.hpp:2004 sha=83beae66f527 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
-cxx14/container/list.hpp:2034 sha=342894071afe [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
-cxx14/container/list.hpp:2256 sha=5b196b280b76 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1665 sha=5550a4fb07e0 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1668 sha=6c7e44d41fa6 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:2009 sha=83beae66f527 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1483 sha=342894071afe [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+cxx14/container/list.hpp:1481 sha=5b196b280b76 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 
 ## cxx14/container/map.hpp
 cxx14/container/map.hpp:463 sha=1d14b596d830 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
@@ -85,3 +85,14 @@ cxx14/container/vector.hpp:3394 sha=e933bab0d4cb [EH] 扩容异常路径重新�
 cxx14/container/vector.hpp:3414 sha=03146d138207 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 cxx14/container/vector.hpp:3789 sha=19fd5c1745d1 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
 cxx14/container/vector.hpp:4106 sha=03146d138207 [C] v8.3 契约探针实例化出的决策点臂/分支未在运行时用例中触发（编译期签名一致性校验，见 docs/test-spec.md §5.1.2）
+
+## 2026-12 序列半区收口补登（container-seq-cov）：编译期/防御性不可达臂
+cxx14/container/forward_list.hpp:326 sha=adf85ebb115e [C] _Fwd_list_iterator::_M_next() 的 _M_node==0 防御臂：唯一调用点 resize(__sz) 的游标从 before_begin() 出发、循环条件保证不越过 end()，公开接口不可能以 end 迭代器调用 _M_next()（防御性不可达）
+cxx14/container/forward_list.hpp:329 sha=6a683b4e69c1 [C] 同上：_M_node==0 时返回默认构造迭代器的防御性 return 行，仅 _M_next() 作用于 end 迭代器才可达（公开 resize 路径不产生此形态）
+cxx14/container/forward_list.hpp:1066 sha=d6c3495955ad [C] forward_list tag 移动赋值的分配器相等比较：默认无状态分配器实例化下该比较编译期恒真，其「不等」臂为编译期不可达；运行期不等的有状态分配器分派由同一条件在 gcov 归属行 1067 的实例覆盖
+cxx14/container/vector.hpp:2813 sha=df307b6288e0 [C] vector<bool> tag 移动赋值的位分配器相等比较：默认无状态分配器实例化下该比较编译期恒真，其「不等」臂为编译期不可达；运行期不等的有状态分配器分派由同一条件在 gcov 归属行 2814 的实例覆盖
+
+## 2026-12 全量覆盖率收口补登（coverage-final-fix）：防御性不可达 + 多实例化测量残留
+cxx14/container/list.hpp:2261 sha=5b196b280b76 [C] _List_node_base::_M_transfer 的空区间守卫（first==last 时 no-op）为防御性不可达：全部调用点都先排除空区间——splice(pos,x) 的 !x.empty() 守卫、splice(pos,x,i) 的 j=++i、splice(pos,x,first,last) 的 first!=last 提前返回、merge 尾部转移的 first2!=last2 守卫；公开空区间 splice（splice(pos,x,it,it) / splice(pos,l,l.end(),l.end())）在更外层直接 return，不会把 first==last 传入
+cxx14/container/map.hpp:506 sha=042b5ff46e38 [C] 测量伪影：at() 的 `__i == end() || key_comp()(__k, (*__i).first)` 在多实例化（map<int,int> / map<int,Tracked> 等）下 gcov 分支块经 lcov 按 line×block×arm 合并出幽灵臂（block 0 arm 4 恒 0），归一化位置已由 block 1 的对应臂覆盖；四形态（命中 / 越界 past-end / 缺失但 lower_bound 更大 / 成功）已由 unit/container/assoc_map_test.cpp:TEST(AssocMap, MapAtAndSubscript) 与 assoc_contract_test.cpp:TEST(AssocContract, MapAtOutOfRange) 真实执行
+cxx14/container/map.hpp:515 sha=042b5ff46e38 [C] 测量伪影：const at() 同上（同一短路表达式、const 重载实例），四形态已由上述用例的 const 对象路径真实执行
