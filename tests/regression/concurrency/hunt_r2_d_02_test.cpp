@@ -140,17 +140,43 @@ TEST(ConcurrencyRegression, HuntR2D02HugeWaitForDoesNotBusySpin)
   bool entered = false;
   cxx14::future_status status = cxx14::future_status::timeout;
   FutureWaiter body = { &f, &gate, &entered, &status };
+  // 忙等检测依赖「std::clock() 是 CPU 时间」：POSIX 为真；Windows（MSVC/MinGW）
+  // 的 clock() 返回 wall 时间，无法区分阻塞与忙等。先做一次「无忙线程的睡眠
+  // 窗口」探测：CPU 时钟在睡眠期间几乎不前进，wall 时钟会前进 ≈睡眠时长。
+  // 不可测时只做语义断言（不引入平台/编译器分支）；可测时保留宽松 CPU 上限
+  // （窗口 200ms 的一半 = 100ms：忙等实现占满 ~200ms，正常阻塞≈0）。
+  // 探测窗口 80ms：wall 时钟在该窗口前进 ≈ CLOCKS_PER_SEC*80/1000；
+  // CPU 时钟（POSIX）在纯睡眠期间几乎不前进。判据取 wall 期望值的一半，
+  // 避免「CLOCKS_PER_SEC 较小（Windows=1000）时 1/4 秒阈值过宽」误判。
+  const long wall_ticks_80ms =
+      static_cast<long>(CLOCKS_PER_SEC) * 80L / 1000L;
+  const ::std::clock_t probe_begin = ::std::clock();
+  cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(80));
+  const ::std::clock_t probe_end = ::std::clock();
+  const bool clock_is_cpu =
+      static_cast<long>(probe_end - probe_begin) < wall_ticks_80ms / 2;
+
   cxx14::thread t(body);
   wait_until_waiter_entered(gate, entered);
-  const ::std::clock_t cpu_begin = ::std::clock();
+  ::std::clock_t cpu_begin = 0;
+  ::std::clock_t cpu_end = 0;
+  if (clock_is_cpu)
+    {
+      cpu_begin = ::std::clock();
+    }
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(200));
-  const ::std::clock_t cpu_end = ::std::clock();
+  if (clock_is_cpu)
+    {
+      cpu_end = ::std::clock();
+    }
   p.set_value(42);
   t.join();
   EXPECT_EQ(cxx14::future_status::ready, status);
-  // 宽松上限（窗口 200ms 的一半 = 100ms）：忙等实现占满 ~200ms，正常阻塞≈0。
-  EXPECT_LT(static_cast<long>(cpu_end - cpu_begin),
-            static_cast<long>(CLOCKS_PER_SEC / 10));
+  if (clock_is_cpu)
+    {
+      EXPECT_LT(static_cast<long>(cpu_end - cpu_begin),
+                static_cast<long>(CLOCKS_PER_SEC / 10));
+    }
 }
 
 // REGRESSION: HUNT-R2-D-02

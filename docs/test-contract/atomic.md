@@ -100,7 +100,7 @@
 | B4 | SYNC 后端宽于指针类型（`-m32` 的 8 字节整型）降级锁池 | B | `-m32` 上 `__sync_*` 对 8 字节类型不做原子 load/store（读会分两次 32 位），故降级锁池：`is_lock_free()==false`。**宏仍取编译器 `__GCC_ATOMIC_*_LOCK_FREE` 权威值（`-m32` 为 2）**，二者在"宏=2 但非 `__atomic` 代码路径"这一后端组合下不一致——**已知边界（task-53 新发现，登记 `test-found-bugs.md`（git 历史归档））**：仅 `-DCXX14_FORCE_SYNC_BACKEND` + `-m32` + 8 字节类型组合；默认后端（生产路径）无此矛盾（BUG-atomic-002 已修） | —（B 边界；平台/后端组合，本轮重写无对应 TEST 标记，保留契约登记） |
 | B5 | 公开头内非标准内部/兼容设施（§1.8） | B | 非 C++14 公开面（头注释明确），但被 `smart_ptr` 等下游依赖；行为级回归，不承诺标准语义 | `unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, SpinlockLockTryLockUnlock)`；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, LockGuardLocksAndUnlocks)`；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, SpinlockMutualExclusionProtocol)`；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, AtomicRefAddAndLoadRelaxed)`；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, AtomicRefFenceAndCompareExchange)` |
 | B6 | MSVC 后端（`_Interlocked*`）在 x86/x64 的 1/2/4/8 字节恒无锁 | B | 非 `__atomic_*` 编译器的替代后端；六机矩阵 MSVC 覆盖（本机 linux 不执行该分支，由平台门禁/Windows 机验收） | —（B 边界；本机不可执行分支，保留契约登记） |
-| B7 | 无 486+ RMW 目标（`-march=i386` 等）的 SYNC 后端**降级锁池** | B | task-17（狩猎 P1-2 修复）：`__sync_*` 在无 `cmpxchg` 的 i386 上只能生成 libatomic 调用，而本库 header-only 不链接 libatomic → 链接失败。现由 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4` 判据把 **SYNC 后端整体降级 LOCK**：宏全 0、`is_lock_free()==false`、语义仍 seq_cst、**不产生任何 libatomic 引用**。有 486+ RMW 目标（el6 i686/x86_64/ARMv7+）行为不变；`CXX14_ATOMIC_SYNC_ACTIVE` 公开宏供消费方门控 | —（B 边界；仅特定目标可复现，本轮重写无对应 TEST 标记，保留契约登记） |
+| B7 | 无 486+ RMW 目标（`-march=i386` 等）的 SYNC 后端**降级锁池** | B | task-17（狩猎 P1-2 修复）：`__sync_*` 在无 `cmpxchg` 的 i386 上只能生成 libatomic 调用，而本库 header-only 不链接 libatomic → 链接失败。现由 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4` 判据把 **SYNC 后端整体降级 LOCK**：宏全 0、`is_lock_free()==false`、语义仍 seq_cst、**不产生任何 libatomic 引用**。有 486+ RMW 目标（el6 i686/x86_64/ARMv7+）行为不变；`CXX14_ATOMIC_SYNC_ACTIVE` 公开宏供消费方门控；**default 后端在同类无 486+ RMW 目标（`-m32 -march=i386/i486`）的 8 字节原子行为（`R3-A-S3`，R3 `-m32` 狩猎补登）**：default 后端按 `__atomic_always_lock_free` 编译期判据对非恒定无锁类型**逐类型降级锁池**（`is_lock_free()==false`、语义仍 seq_cst 正确），**header-only 不产生任何 libatomic 引用**（`-m32` 编译/链接/运行均无需 `-latomic`）；`ATOMIC_LLONG_LOCK_FREE=1`（"sometimes"），不违反 A9（A9 只约束 0/2 与 `is_lock_free()` 的一致性）。对照 std：同目标无 `-latomic` **链接失败**，加 `-latomic` 后 `is_lock_free()==1`（上游实现口径，不作为 oracle） | —（B 边界；仅特定目标可复现，本轮重写无对应 TEST 标记，保留契约登记） |
 | B8 | `atomic<T>`/`atomic_flag` 的 **trivially destructible**（C++14 [atomics.types.generic] 要求） | A（修复项） | task-17（狩猎 P2-2 修复）：删除全部用户定义空析构（改隐式析构）→ 标准/非标准模式均 trivial；`std::is_trivially_destructible` 断言由 C++14 消费者与 `types_test` 的编译器内建编译期断言双覆盖。默认构造仍值初始化（B1，非平凡默认构造是 B1 的实现代价） | `unit/atomic/atomic_types_test.cpp:TEST(AtomicTypes, TriviallyDestructible)` |
 
 ### 1.8 非标准内部/兼容设施（公开头内，非 C++14 面；行为级验证）
@@ -208,6 +208,11 @@
   断言宏=0/is_lock_free()==false/无 libatomic 引用；`（已归档）` 已补
   `local-gcc15-o2-32-i386`、`local-gcc15-sync-64`、`local-gcc15-lock-64`、
   `local-gcc15-o2-32-sync` 四列。
+- **default 后端无 486+ RMW 目标（`R3-A-S3`）**：`-m32 -march=i386/i486` 下 8 字节原子按
+  `selected_backend` 逐类型降级锁池（`is_lock_free()==false`、`ATOMIC_LLONG_LOCK_FREE=1`），
+  header-only 自足（无 libatomic 引用）；同目标宿主 std 无 `-latomic` 链接失败、
+  加 `-latomic` 后 `is_lock_free()==1`（上游口径，不作 oracle）。R3 探针 p18：
+  16 个编译点 / 8 个运行点全部 PASS。
 
 ---
 

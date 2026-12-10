@@ -222,3 +222,13 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
    `make_shared`/`allocate_shared`/`make_unique` 的工厂分配 n=1（或控制块单次分配），
    不会以 `max_size()` 作实参，故本模块的严格 `-Werror` 档不触发该告警；若消费者自写
    分配器以 `max_size()` 调 allocate，按 memory 契约的同一 B 类诊断面处理。
+8. **ILP32 下 `make_shared`/`allocate_shared` 的「超出标准要求的首选对齐」弱于 host std
+   （`R3-A-S1`，B 类平台边界，合法、不修）**：`-m32`（i386 ABI）`alignof(long long)==4`，
+   本库 `alignment_of<long long>::value==4` → `make_shared<long long>` 的 in-place 缓冲只保证
+   **4 字节对齐**；libstdc++ 15 的 `__aligned_buffer` 用 `__alignof__`（preferred=8）故为 8
+   对齐。C++14 只要求按 `alignof(T)` 对齐，**不构成缺陷**；`make_shared<atomic<long long>>`
+   仍为 8 对齐（`alignment_of<atomic<ll>>==8`，本机 g++15/clang22 实测）。
+   **消费方提示**：ILP32 上不要把 `make_shared` 返回的 8 字节标量对象交给库外 8 字节原子
+   原语（如 `__atomic_*_8`）或对齐敏感指令——x86 上未对齐的 `cmpxchg8b` 不保证原子；
+   需要 preferred 对齐时改用 `make_shared<atomic<ll>>` 载体或显式对齐分配器。证据：
+   R3 `-m32` 探针 p06/p22（g++15/clang22 双编译器，`R3-A-S1`）。

@@ -63,7 +63,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 12 | `explicit duration(const Rep2&)` | A | 同上 | `is_convertible<Rep2,rep>` 且 `treat_as_floating_point<rep>` 或 `!treat_as_floating_point<Rep2>` 才参与；否则编译错误（负向） | 浮点 rep 有损转换约束 | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ExplicitRepConstruction)` | `[x]` |
 | 13 | 转换构造 `duration(const duration<Rep2,Period2>&)` | A | 同上 | `treat_as_floating_point<rep>` 或 `ratio_divide<Period2,period>::den==1`；且非浮点→整形的截断必须显式 | 有损方向只能 `duration_cast`（负向） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ConversionConstruction)` | `[x]` |
 | 14 | `count()` | A | [time.duration.observer] 20.11.5.2 | 返回 `rep` 计数值 | — | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, CountObserver)` | `[x]` |
-| 15 | 算术：`+ -`（一元/二元）、`++ -- ++(int) --(int)`、`+= -= *= /= %=` | A | [time.duration.arithmetic] 20.11.5.3 | 二元 `+ -` 结果类型 = `common_type<duration,duration>::type`；`*= /= %=` 右操作数为 `rep`（`duration` 版本为 `%` 的 `duration` 重载）；返回类型精确 | **窄 rep 类型契约（历史 BUG-CHRONO-001 回归面）**：同 rep 的公共类型 = `decay<Rep>`，**不做整型提升** → `duration<short>+duration<short>` 是 `duration<short>`、`duration<unsigned char>+…` 值回绕 44、`duration<bool>+…` 值 1；`%=(rep)` 对浮点 rep 在标准里是 SFINAE 无此重载，本库是实例化错误（B，见 #36） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, MemberArithmetic)`；`unit/chrono/duration_test.cpp:TEST(ChronoDuration, NarrowRepTypeContract)` | `[x]` |
+| 15 | 算术：`+ -`（一元/二元）、`++ -- ++(int) --(int)`、`+= -= *= /= %=` | A | [time.duration.arithmetic] 20.11.5.3 | 二元 `+ -` 结果类型 = `common_type<duration,duration>::type`；`*= /= %=` 右操作数为 `rep`（`duration` 版本为 `%` 的 `duration` 重载）；返回类型精确 | **窄 rep 类型契约（历史 BUG-CHRONO-001 回归面）**：同 rep 的公共类型 = `decay<Rep>`，**不做整型提升** → `duration<short>+duration<short>` 是 `duration<short>`、`duration<unsigned char>+…` 值回绕 44、`duration<bool>+…` 值 1；`%=(rep)` 对浮点 rep 在标准里是 SFINAE 无此重载，本库是实例化错误（B，见 #36）；**整数 rep 算术溢出 = 有符号 UB**（标准不承诺饱和/回绕；`duration::max()+duration(1)` 等极端值在 UBSan 下报 signed integer overflow，`HUNT-R3-B-S3`，见 §1.6 补充登记） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, MemberArithmetic)`；`unit/chrono/duration_test.cpp:TEST(ChronoDuration, NarrowRepTypeContract)` | `[x]` |
 | 16 | `duration::zero()/min()/max()` | A | [time.duration.special] 20.11.5.9 | `zero()`=0；`max()`=`numeric_limits<rep>::max()`；`min()`=`numeric_limits<rep>::lowest()`（C++14 语义：整型=min、浮点=-max） | `duration_values` 提供同值 | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, SpecialValues)` | `[x]` |
 | 17 | `duration_values<Rep>::zero/max/min` | A | [time.duration.values] 20.11.5.9 | 同上（`lowest()` 的 C++98 等价物） | 浮点 rep 的 `min` 是 `-max` | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, DurationValues)` | `[x]` |
 | 18 | `treat_as_floating_point<Rep>` | A | [time.trait] 20.11.5.10 | `integral_constant<bool, is_floating_point<Rep>::value>` | — | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, TreatAsFloatingPoint)` | `[x]` |
@@ -138,6 +138,20 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
   `<=0` 或 `>9.22GHz`（余数乘 1e9 的 int64 溢出上界）同样 fail-fast / long double
   防御换算。故障注入钩子 `CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL`（仅测试），
   回归用例 `clock_fail_test.cpp:MonotonicFailureAborts`（EXPECT_DEATH）。
+
+**R3-B-S3 补充登记（标准边界，非缺陷，不改实现）**：`duration` 的整数 `rep` 算术
+（`+ - * / %`、`++ --`、`time_point` 加减、`duration_cast` 内部乘除）在结果超出 `rep`
+表示范围时为**有符号整数溢出 UB**；标准（`[time.duration.arithmetic]` /
+`[time.duration.cast]`）不承诺饱和或回绕，本库与 std 一致（`duration::max() + duration(1)`
+在 UBSan 下报 signed integer overflow，落在 `chrono.hpp` 的 `operator+`）。R2-D-01/02 修复的
+只是 **concurrency 层换算的 int64 溢出钳制**，不改变 `duration` 自身语义；消费方需自行
+避免越界运算（需要饱和语义时改用浮点 rep 或自行钳制）。证据：R3 异常/极值注入
+（`HUNT-R3-B-S3`，`r3-b-exceptions.md` §2）。
+
+**32 位 `time_t`（m32/ILP32）平台边界（`R3-A-S2`/`R3-A-S4` 复验）**：
+`system_clock::to_time_t/from_time_t` 的可表示范围受 `time_t` 位宽限制（2038 边界），
+属平台实现边界而非库缺陷；极值等待（`wait_until`/`wait_for`）语义见 `concurrency.md`
+§7.2，且 32 位下**宿主 std 的极值等待行为不是合格差分 oracle**（同报告 §3-S2）。
 
 > A 类 41 行 / B 类 5 行（#9、#11、#36、#40、#51、#56 合并计为 B 行）/ C 类 9 行 / D 类 1 行；
 > 合计 56 条接口行。与 `docs/cxx14差分-05-时间.md` 的 57 项矩阵一一对应（另加本库实现提供项：
