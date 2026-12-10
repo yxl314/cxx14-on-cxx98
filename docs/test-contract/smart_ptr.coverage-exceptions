@@ -11,9 +11,9 @@
 # 本文件共 11 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
-cxx14/smart_ptr/shared_ptr.hpp:606 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
-cxx14/smart_ptr/shared_ptr.hpp:800 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
-cxx14/smart_ptr/shared_ptr.hpp:873 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:611 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:805 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:878 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
 
 ## cxx14/smart_ptr/shared_ptr_atomic.hpp
 cxx14/smart_ptr/shared_ptr_atomic.hpp:260 sha=0ddfb2b113a0 [EH] 比较谓词调用点 EH 落板残臂（正常路径已执行；-O0 call-site EH 记账）

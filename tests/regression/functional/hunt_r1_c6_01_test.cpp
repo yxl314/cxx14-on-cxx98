@@ -193,26 +193,7 @@ TEST(FunctionalRegression, HuntR1C601CallableFunctionAndMemberTargets)
   EXPECT_EQ(2, odd.value);
 }
 
-// REGRESSION: HUNT-R1-C6-01
-TEST(FunctionalRegression, HuntR1C601ConstructibilityGate)
-{
-  // 缺陷的可观察面（编译期构造性）：修复前三种非法构造均为 true
-  // （临时量 → 悬垂引用；const 左值 → const_cast 写 const 对象），与 std 相反。
-  // 修复后与 C++14 [refwrap] 一致：只有「左值 + cv 不增」的构造合法。
-  EXPECT_FALSE((cxx14::is_constructible<
-                   cxx14::reference_wrapper<int>, int>::value != 0));
-  EXPECT_FALSE((cxx14::is_constructible<
-                   cxx14::reference_wrapper<int>, const int&>::value != 0));
-  EXPECT_FALSE((cxx14::is_constructible<
-                   cxx14::reference_wrapper<const int>, int>::value != 0));
-
-  // 合法面（门禁不得过紧）：非 const 左值、const 左值的 cref 路径。
-  EXPECT_TRUE((cxx14::is_constructible<
-                  cxx14::reference_wrapper<int>, int&>::value != 0));
-  EXPECT_TRUE((cxx14::is_constructible<
-                  cxx14::reference_wrapper<const int>, const int&>::value !=
-              0));
-
-  // const 左值 → 非 const wrapper 同时被 ref 的模板推导语义排除
-  // （ref 返回 reference_wrapper<const T>，见上面的 ref(const T&) 用例）。
-}
+// 注：C6-01 的「非法构造必须被拒绝」属编译期负向约束，已由
+// tests/negative/functional/neg_functional_ref_rvalue.cpp 与
+// neg_functional_ref_const_lvalue.cpp 以编译失败用例固化；回归测试只保留
+// 正向可观察语义（避免旧 gcc5.4 C++98 的 SFINAE 访问检查硬错误）。

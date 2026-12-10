@@ -300,3 +300,39 @@ TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
       FAIL() << "重抛的异常必须保留动态类型（可被 BaseFailure 捕获）";
     }
 }
+
+// CONTRACT: error:7 —— exception_ptr 与空指针值的比较（std 惯用写法）
+TEST(ErrorExceptionPtr, NullPointerValueComparisons)
+{
+  cxx14::exception_ptr empty;
+  int object = 0;
+  void *non_null = &object;
+
+  // 两侧为空值才相等：空 ptr 与 NULL/0 相等、与非空指针不等。
+  EXPECT_TRUE(empty == 0);
+  EXPECT_FALSE(empty != 0);
+  EXPECT_TRUE(0 == empty);
+  EXPECT_FALSE(0 != empty);
+  EXPECT_FALSE(empty == non_null);
+  EXPECT_TRUE(empty != non_null);
+  EXPECT_FALSE(non_null == empty);
+  EXPECT_TRUE(non_null != empty);
+
+  // 非空 ptr：与任何空指针值都不相等（含非空指针值）。
+  cxx14::exception_ptr non_empty =
+      cxx14::make_exception_ptr(cxx14::system_error(cxx14::error_code(1, cxx14::generic_category())));
+  EXPECT_FALSE(non_empty == 0);
+  EXPECT_TRUE(non_empty != 0);
+  EXPECT_FALSE(0 == non_empty);
+  EXPECT_TRUE(0 != non_empty);
+  EXPECT_FALSE(non_empty == non_null);
+  EXPECT_TRUE(non_empty != non_null);
+  EXPECT_FALSE(non_null == non_empty);
+  EXPECT_TRUE(non_null != non_empty);
+
+  // 与既有布尔/空 ptr 比较保持一致。
+  EXPECT_TRUE(!empty);
+  EXPECT_FALSE(!non_empty);
+  EXPECT_TRUE(empty == cxx14::exception_ptr());
+  EXPECT_FALSE(non_empty == cxx14::exception_ptr());
+}
