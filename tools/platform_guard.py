@@ -11,10 +11,9 @@ platform_id / platform_traits / platform_backend。本工具用静态扫描把�
      任何库头都禁止——纯 C++98 单一标准）；
   R5+（identity_branch）公共业务头（include/cxx14/<module>/** 非 detail）的条件
      分支禁止直接使用编译器身份/后端选择宏：CXX14_COMPILER_{MSVC,GNU,CLANG,
-     OTHER,VERSION}、CXX14_GTHREAD_*、CXX14_ABI_*、CXX14_ATOMIC_{BACKEND,USE}_*、
-     CXX14_PLATFORM_*。只允许能力宏（CXX14_COMPILER_HAS_*、
-     CXX14_COMPILER_<FAMILY>_{BEFORE,AT_LEAST}_N、CXX14_CHRONO_HAS_*、CXX14_TT_*、
-     CXX14_HAS_*、CXX14_EXT_SHIM_ACTIVE 等，定义见常量
+     OTHER,VERSION}、CXX14_GTHREAD_*、CXX14_ABI_*、CXX14_ATOMIC_BACKEND*、
+     CXX14_PLATFORM_*。只允许能力宏（CXX14_HAS_*、CXX14_CHRONO_HAS_*、CXX14_TT_*、
+     CXX14_COMPILER_HAS_*、CXX14_COMPILER_<FAMILY>_{BEFORE,AT_LEAST}_N 等，定义见常量
      BUSINESS_ALLOWED_CAPABILITY_PATTERNS）。当前例外表只登记 atomic 模块公开头
      的后端分派（文件+宏+理由，见 R5_IDENTITY_EXCEPTIONS），不做目录级白名单。
   R6（single_owner）单 owner：选择宏（CXX14_GTHREAD_{PTHREAD,WIN32,SINGLE}、
@@ -198,7 +197,7 @@ BUSINESS_FORBIDDEN_IDENTITY_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_COMPILER_(?:MSVC|GNU|CLANG|OTHER|VERSION)$",
     r"^CXX14_GTHREAD_",
     r"^CXX14_ABI_",
-    r"^CXX14_ATOMIC_(?:BACKEND|USE_)",
+    r"^CXX14_ATOMIC_BACKEND",
     r"^CXX14_PLATFORM_",
 ))
 
@@ -214,8 +213,6 @@ BUSINESS_ALLOWED_CAPABILITY_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_TT_",
     # 平台层归一化能力宏（CXX14_HAS_RTTI / _ITANIUM_EH / _MSVC_EH / ...）
     r"^CXX14_HAS_[A-Za-z0-9_]+$",
-    # 共享库宿主 shim 激活标志
-    r"^CXX14_EXT_SHIM_ACTIVE$",
 ))
 
 # R5+ 显式例外表（文件, 宏, 理由）：只登记逐条可审计的残留分支，禁止目录级/前缀
@@ -224,16 +221,14 @@ BUSINESS_ALLOWED_CAPABILITY_PATTERNS = tuple(re.compile(p) for p in (
 # 「宏分支重构」范围；ID/能力宏本身仍由 detail/platform/ 唯一探测/单值化。
 _R5_ATOMIC_REASON = (
     "atomic 模块公开头即后端实现体（GCC 原文代码路径）：原子操作按 "
-    "CXX14_ATOMIC_BACKEND_ID / CXX14_ATOMIC_USE_* 在同一 TU 内分派；选择事实"
-    "仍由 detail/platform/compiler/atomic_backend.hpp 唯一探测（单值 ID+能力宏）")
+    "CXX14_ATOMIC_BACKEND_ID 在同一 TU 内分派；选择事实仍由 "
+    "detail/platform/compiler/atomic_backend.hpp 唯一探测（单值 ID+能力宏）")
 R5_IDENTITY_EXCEPTIONS = tuple(
     ("cxx14/atomic/atomic.hpp", macro, _R5_ATOMIC_REASON)
     for macro in (
         "CXX14_ATOMIC_BACKEND_ID", "CXX14_ATOMIC_BACKEND_ID_ATOMIC",
         "CXX14_ATOMIC_BACKEND_ID_LOCK", "CXX14_ATOMIC_BACKEND_ID_MSVC",
         "CXX14_ATOMIC_BACKEND_ID_SYNC",
-        "CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE", "CXX14_ATOMIC_USE_BUILTINS",
-        "CXX14_ATOMIC_USE_MSVC", "CXX14_ATOMIC_USE_SYNC",
     ))
 
 _R5_EXCEPTION_MAP = frozenset((f, m) for f, m, _r in R5_IDENTITY_EXCEPTIONS)
@@ -646,7 +641,7 @@ SELFTEST_BUSINESS_BAD = """\
 #if CXX14_COMPILER_MSVC || CXX14_GTHREAD_PTHREAD
 # define DEMO_IDENTITY 1
 #endif
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_ATOMIC_BACKEND_ID
 # define DEMO_ATOMIC 1
 #endif
 #if __cplusplus >= 201103L
@@ -664,7 +659,7 @@ SELFTEST_BUSINESS_CLEAN = """\
 // 注释里出现 _WIN32 / __GNUC__ / __attribute__ / __asm__ 不算违规
 /* #include <windows.h> 也不算（注释） */
 #include <cstddef>
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
 # define DEMO_RTTI 1
 #endif
 #if CXX14_COMPILER_GNU_BEFORE_4006
@@ -679,9 +674,6 @@ SELFTEST_BUSINESS_CLEAN = """\
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 # define DEMO_PROBE 1
 #endif
-#if CXX14_EXT_SHIM_ACTIVE
-# define DEMO_SHIM 1
-#endif
 static const char *demo_text = "pthread.h __asm__ __attribute__";
 #endif
 """
@@ -692,7 +684,7 @@ SELFTEST_BUSINESS_ATOMIC_EXCEPTION = """\
 #if CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_LOCK
 # define DEMO_LOCK 1
 #endif
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 # define DEMO_BUILTINS 1
 #endif
 #endif
@@ -827,22 +819,21 @@ def selftest():
         "cxx14/demo/identity.hpp",
         "#if CXX14_COMPILER_MSVC || CXX14_GTHREAD_PTHREAD\n#endif\n"
         "#if CXX14_ABI_ITANIUM\n#endif\n"
-        "#if CXX14_ATOMIC_USE_BUILTINS\n#endif\n"
+        "#if CXX14_ATOMIC_BACKEND_ID\n#endif\n"
         "#if CXX14_PLATFORM_ID\n#endif\n")})
     results.add("自检：R5+ 身份/选择宏全识别",
                 "命中 %d 个宏" % len(got),
                 got == sorted(["CXX14_COMPILER_MSVC", "CXX14_GTHREAD_PTHREAD",
                                "CXX14_ABI_ITANIUM",
-                               "CXX14_ATOMIC_USE_BUILTINS",
+                               "CXX14_ATOMIC_BACKEND_ID",
                                "CXX14_PLATFORM_ID"]), "实际 %s" % got)
     got = sorted({v["token"] for v in scan_header(
         "cxx14/demo/caps.hpp",
-        "#if CXX14_COMPILER_HAS_RTTI\n#endif\n"
+        "#if CXX14_HAS_RTTI\n#endif\n"
         "#if CXX14_COMPILER_GNU_AT_LEAST_12000\n#endif\n"
         "#if CXX14_CHRONO_HAS_STEADY_CLOCK\n#endif\n"
         "#if CXX14_TT_CLASSIC\n#endif\n"
-        "#if CXX14_HAS_ITANIUM_EH\n#endif\n"
-        "#if CXX14_EXT_SHIM_ACTIVE\n#endif\n")})
+        "#if CXX14_HAS_ITANIUM_EH\n#endif\n")})
     results.add("自检：R5+ 能力宏白名单零误报", "违规 %d 处" % len(got),
                 got == [], "实际 %s" % got)
 

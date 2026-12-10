@@ -129,18 +129,11 @@ MSVC_EVIDENCE_NAME = os.path.join("config", "msvc_header_evidence.json")
 # 公共模块头中的非 CXX14_ 宏只有一种允许形态：同一文件内稍后用 #undef 恢复
 # 的“瞬时词汇桥”（如 noexcept→throw() 后 #undef），否则判真实违规 A（宏泄漏）。
 PLATFORM_MACRO_OWNER = "cxx14/detail/platform/"
-# S4 owner 路径：以下隔离层头可以定义/导入 GNU 风格兼容名：
-#   * ext_shim.hpp：GCC/Clang shim 关键字宏层（历史 owner）
-#   * cxx98_vocab_begin/end.hpp：libstdc++ 词汇宏 push/pop 窗口层（BUG-CXX14-003
-#     修复引入；需检测 __GLIBCXX__ 判断宿主，属平台隔离层而非模块头，与
-#     ext_shim 同待遇放行）
-# 模块头里出现即真实违规（A）。
-GNU_STYLE_OWNERS = (
-    "cxx14/detail/platform/support/ext_shim.hpp",
-    "cxx14/detail/platform/support/cxx98_vocab_begin.hpp",
-    "cxx14/detail/platform/support/cxx98_vocab_end.hpp",
-)
-GNU_STYLE_OWNER = GNU_STYLE_OWNERS[0]  # 兼容旧引用
+# S4 规则：本库不定义/不依赖任何 GNU 风格设施（历史兼容层删除后已无 owner）。
+# 保留空元组，规则形态仍为「无 owner → 任何命中都是真实违规（A）」；将来若确需
+# 平台隔离层 owner，必须逐条登记并配可审计理由（不得使用目录级通配）。
+GNU_STYLE_OWNERS = ()
+GNU_STYLE_OWNER = None
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
     r"dlfcn\.h$|fcntl\.h$|dirent\.h$|mach/|IOKit/|Carbon/)")
@@ -306,9 +299,7 @@ def scan(repo_root, results):
             if kind == "PLATFORM":
                 platform_files.add(rel)
         # S2 token
-        # 平台隔离层 owner（ext_shim / cxx98_vocab_* 窗口头）例外：它们必须检测
-        # 宿主是否为 libstdc++（__GLIBCXX__）来决定 shim/词汇宏是否启用，属于
-        # 平台边界的必要宿主探测；模块头/公开头仍零容忍。
+        # 历史兼容层删除后，全仓（含平台层）零宿主词汇宏；无 owner 例外。
         if rel not in GNU_STYLE_OWNERS:
             for m in BANNED_TOKEN.finditer(code):
                 line = code.count("\n", 0, m.start()) + 1
@@ -367,8 +358,8 @@ def scan(repo_root, results):
                 not bad_mac,
                 "；".join("%s:%d %s" % x for x in bad_mac[:12]),
                 klass=("A" if bad_mac else "B"))
-    # 零容忍：GNU 风格设施只允许存在于隔离层 owner（ext_shim.hpp）；模块头里
-    # 的每一条命中都是真实违规（A），输出精确 file:line/token 清单交 owner。
+    # 零容忍：本库不存在任何 GNU 风格设施 owner；每一条命中都是真实违规（A），
+    # 输出精确 file:line/token 清单交 owner。
     gn, gn_owner = [], []
     for rel, raw in units:
         code = strip_code(raw)
@@ -580,7 +571,6 @@ def single_order_check(repo_root, cxx, results, tmpdir):
     vol_files = [
         "cxx14/atomic/atomic.hpp",
         "cxx14/detail/atomic/atomic_futex.hpp",
-        "cxx14/detail/concurrency/atomicity.hpp",
         "cxx14/smart_ptr/shared_ptr_atomic.hpp",
         "cxx14/concurrency/future.hpp",
         "cxx14/concurrency/shared_mutex.hpp",
@@ -1058,19 +1048,12 @@ def selftest():
         with open(os.path.join(inc, "demo", "atomic_leak.hpp"), "w",
                   encoding="utf-8") as fh:
             fh.write("#include <atomic>\n")
-        # owner 路径规则正例：compat 隔离层允许旧名兼容别名；ext_shim 隔离层
-        # 允许出现 GNU 风格兼容名。二者都不应计违规。
+        # 平台层 compat 目录的旧名别名仍按平台 owner 规则放行（与 S4 无关）。
         os.makedirs(os.path.join(inc, "detail", "platform", "compat"))
         with open(os.path.join(inc, "detail", "platform", "compat",
                                "raw_names.hpp"), "w", encoding="utf-8") as fh:
             fh.write("#define __compat_alias CXX14_OK\n")
-        os.makedirs(os.path.join(inc, "detail", "platform", "support"))
-        with open(os.path.join(inc, "detail", "platform", "support",
-                               "ext_shim.hpp"), "w", encoding="utf-8") as fh:
-            fh.write("namespace cxx14 { namespace __gnu_cxx {\n"
-                     "using ::cxx14::detail::x;\n} }\n"
-                     "using ::cxx14::__gnu_cxx::_Lock_policy;\n")
-        # owner 反例：模块头使用 GNU 风格设施必须判真实违规（A）。
+        # S4 反例：任何头（含 detail/）使用 GNU 风格设施都必须判真实违规（A）。
         with open(os.path.join(inc, "demo", "uses_gnu.hpp"),
                   "w", encoding="utf-8") as fh:
             fh.write("namespace cxx14 { namespace demo {\n"
@@ -1114,12 +1097,10 @@ def selftest():
             ("S3 同名 #ifndef 宿主词汇回退不误报",
              "__host_vocab_fallback" not in
              rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
-            ("S4 GNU 隔离层 owner 定义不误报、模块头使用仍 FAIL(A)",
+            ("S4 任意头使用 GNU 风格设施均 FAIL(A)",
              rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["ok"]
              is False
              and "uses_gnu.hpp" in
-             rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["hint"]
-             and "ext_shim.hpp" not in
              rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["hint"]),
             ("无 per-file/存量放行名单",
              not any(hasattr(sys.modules[__name__], n) for n in

@@ -147,10 +147,6 @@ def scan(repo):
         # bind/function 这类分组互含，以及 condition_variable 依赖 mutex 等
         # 都是正常设计；跨模块与消费者包含仍由 L4/L6 约束）。
         allowed_includers |= {h for h in fine if h.startswith(module + "/")}
-        if module == "functional":
-            # detail/function_base.hpp 是 smart_ptr 兼容层与 functional 模块共享的
-            # 函数对象基座（less/reference_wrapper 唯一实现），允许它取用细头。
-            allowed_includers.add("detail/function_base.hpp")
         for inc_by in fine_includers.get(rel, []):
             if inc_by not in allowed_includers:
                 errors.append(
