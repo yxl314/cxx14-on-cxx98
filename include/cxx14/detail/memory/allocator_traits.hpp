@@ -288,7 +288,7 @@ private:
   static size_type
   _S_max_size(const _Alloc&, cxx14::false_type)
   {
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // 2466. allocator_traits::max_size() default behavior is incorrect
     return (::std::numeric_limits<size_type>::max)() / sizeof(value_type);
   }
@@ -308,7 +308,7 @@ struct allocator_traits<_Alloc>::rebind_traits
 
 // 公开面：cxx14::allocator_traits（完整版，唯一实体）。容器继续用
 // detail::container::allocator_traits 子集（内部实现，互不影响）；smart_ptr 兼容层
-// detail/ext_shim.hpp 也 using 本实体，故这里**无条件**暴露顶层名字（重复 using
+// smart_ptr 等模块也 using 本实体，故这里**无条件**暴露顶层名字（重复 using
 // 同一实体合法，含序无关）。
 using detail::memory::allocator_traits;
 

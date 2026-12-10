@@ -488,7 +488,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
     {
       typedef _Rb_tree_node<_Val>* _Link_type;
 
-	// C++14 分支此处是 `__gnu_cxx::__aligned_membuf<_Val> _M_storage;`（值
+	// C++14 分支此处是 `GCC 的 __aligned_membuf<_Val> _M_storage;`（值
 	// 存储不参与节点整体构造，允许节点先分配、值再就地构造）。C++98 无
 	// aligned_storage/alignof，落地为直接内嵌 _Val 成员：节点内存由分配器
 	// 原始内存获得，值字段用 placement new 就地构造，对齐由成员类型自身
@@ -1512,7 +1512,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	return iterator(__z);
       }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 233. Insertion hints in associative containers.
       iterator
       _M_insert_lower(_Base_ptr __y, const value_type& __v);
@@ -1848,7 +1848,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
     public:
       // ===== C++11 主分支（源 L1027-1080，DR 130）：erase 返回 iterator ======
-      // `_GLIBCXX_ABI_TAG_CXX11` 在 C++98 口径下无意义，去掉。
+      // `GCC 的 ABI tag 宏` 在 C++98 口径下无意义，去掉。
       iterator
       erase(iterator __position)
       {

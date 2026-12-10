@@ -136,7 +136,7 @@ namespace cxx14
       // C++98 分配器没有 reference 别名；与 std::set 的公开面一致。
       typedef value_type&				    reference;
       typedef const value_type&				    const_reference;
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // DR 103. set::iterator is required to be modifiable,
       // but this allows modification of keys.
       typedef typename _Rep_type::const_iterator            iterator;
@@ -710,7 +710,7 @@ namespace cxx14
       count(const key_type& __x) const
       { return _M_t.find(__x) == _M_t.end() ? 0 : 1; }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 214.  set::find() missing const overload
       /**
        *  @brief Tries to locate an element in a %set.

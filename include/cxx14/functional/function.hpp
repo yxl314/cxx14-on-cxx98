@@ -2339,7 +2339,7 @@ public:
     {
       switch (__op)
         {
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -2424,7 +2424,7 @@ public:
     {
       switch (__op)
         {
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
         case __get_type_info:
           __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
           break;
@@ -2614,7 +2614,7 @@ public:
     return _M_invoker(this->_M_functor);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -2796,7 +2796,7 @@ public:
     return _M_invoker(this->_M_functor, __a1);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -2978,7 +2978,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -3160,7 +3160,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -3342,7 +3342,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -3524,7 +3524,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -3706,7 +3706,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -3888,7 +3888,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -4070,7 +4070,7 @@ public:
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
   }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
   const ::std::type_info&
   target_type() const
   {
@@ -4140,7 +4140,7 @@ public:
   {
     switch (__op)
       {
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
       case __get_type_info:
         // 与 GCC 原文一致：目标类型报告为成员指针本身（便于 target<MP>()）。
         __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);

@@ -1,7 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_base.h —— 纯 C++98 移植版。
-// 移植原则：逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；等价物集中在
-// <cxx14/detail/platform/support/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
-// 宏兼容层在 include guard 内按“拥有者”模式引入（见 CXX14_EXT_SHIM_OWNS_BASE）。
+// 移植原则：保留 GCC 原文结构，只替换 C++98 缺失的语法/设施；C++11 设施用
+// cxx14 自身等价物（类型萃取/分配器/原子后端），不引入 libstdc++ 兼容层。
 //
 // B 类边界（文档 docs/cxx14模拟-03-智能指针.md §2 判定；改动前必读）
 //
@@ -16,17 +15,13 @@
 //      移动赋值一律接受 `const cxx14::tag<T>&`，调用点写 `cxx14::move(x)`；
 //      被移动方保证源对象置于可析构/可赋值的空状态。
 //
-//   3) 引用计数用编译器原子内建 / 平台锁，不用 C++98 标准库原子
-//      _Sp_counted_base 按 libstdc++ 原样调用 __gnu_cxx::__atomic_add_dispatch /
-//      __atomic_load_n / __atomic_compare_exchange_n：有 __atomic_* 内建
-//      （GCC>=4.7）时直接用内建；无内建时由 ext_shim.hpp 回退到 __sync_* 或平台
-//      自旋锁（_Sp_lock_pool）。三档锁策略 _S_single/_S_mutex/_S_atomic 见
-//      _Sp_counted_base 特化。
+//   3) 引用计数经 atomic 模块的单一 seq_cst 后端（atomic_contract 薄接口），
+//      不用 C++98 标准库原子；三档锁策略 _S_single/_S_mutex/_S_atomic 见
+//      _Sp_counted_base 特化（本头定义，非公开 API）。
 //
 //   4) 单一 seq_cst 政策
-//      本头保留 GCC 原文的 __ATOMIC_* token（保真度优先；ext_shim 在无内建路径
-//      忽略 order 形参、语义固定 seq_cst）；**公开原子自由函数面**
-//      （shared_ptr_atomic.hpp）不暴露 memory_order / *_explicit / volatile 形态。
+//      **公开原子自由函数面**（shared_ptr_atomic.hpp）不暴露 memory_order /
+//      *_explicit / volatile 形态。
 //
 // 已知降级 / 限制：
 //   * enable_shared_from_this 只提供 C++11 的 shared_from_this()；C++17 的
@@ -86,13 +81,18 @@
 
 #ifndef CXX14_SHARED_PTR_BASE_H
 #define CXX14_SHARED_PTR_BASE_H 1
-#ifndef CXX14_EXT_SHIM_ACTIVE
-#include <cxx14/atomic/atomic.hpp>
-#include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
-# define CXX14_EXT_SHIM_OWNS_BASE 1
-#endif
-#include <cxx14/detail/smart_ptr/compare_ops.hpp>
+#include <algorithm>
+#include <cstddef>
+#include <exception>
+#include <functional>
+#include <new>
 #include <typeinfo>
+
+#include <cxx14/atomic/atomic.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/smart_ptr/compare_ops.hpp>
+#include <cxx14/detail/smart_ptr/hash_include.hpp>
+#include <cxx14/smart_ptr/detail/allocator_include.hpp>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
 /* 5~8 元新增档的生成宏。
@@ -118,7 +118,7 @@
 		_Alloc __a CXX14_DETAIL_PP_COMMA_IF_##n CXX14_DETAIL_PP_CONST_PARAMS_##n)            \
 	: _M_impl(__a)                                                             \
 	{                                                                          \
-	  /* _GLIBCXX_RESOLVE_LIB_DEFECTS 2070. allocate_shared should use        \
+	  /* LWG 缺陷 2070. allocate_shared should use        \
 	     allocator_traits<A>::construct */                                     \
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),                       \
 	      CXX14_DETAIL_PP_ARG_NAMES_##n); /* might throw */                           \
@@ -167,13 +167,13 @@
 	{                                                                          \
 	  (void)__tag; /* -fno-rtti 路径不使用 __tag */                            \
 	  typedef typename allocator_traits<_Alloc>::template                      \
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;            \
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;            \
 	  _Deleter<typename __traits::allocator_type> __del;                       \
 	  __del._M_alloc = typename __traits::allocator_type(__a);                 \
 	  __allocated_ptr<typename __traits::allocator_type> __guard               \
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);                           \
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();    \
-	  /* _GLIBCXX_RESOLVE_LIB_DEFECTS 2070. allocate_shared should use         \
+	  /* LWG 缺陷 2070. allocate_shared should use         \
 	     allocator_traits<A>::construct */                                     \
 	  __traits::construct(__del._M_alloc, __ptr,                               \
 	                      CXX14_DETAIL_PP_ARG_NAMES_##n);                             \
@@ -212,15 +212,70 @@
     inline __shared_ptr<_Tp, _Lp>                                              \
     __make_shared(CXX14_DETAIL_PP_CONST_PARAMS_##n)                                   \
     {                                                                          \
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;                    \
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>()              \
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;                    \
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>()              \
                                          CXX14_DETAIL_PP_COMMA_IF_##n                 \
                                          CXX14_DETAIL_PP_ARG_NAMES_##n);              \
     }
 
 namespace cxx14
 {
-CXX14_BEGIN_NAMESPACE_VERSION
+
+/* 控制块所需设施的库内等价物（GCC 原文内部名，非公开 API；定义在唯一边界，
+ * 不再经任何兼容层转发）：锁策略、分配器/分配器 traits、已分配指针守卫、
+ * hash 基类、nullptr_t 标记类型。 */
+enum _Lock_policy { _S_single, _S_mutex, _S_atomic };
+
+static const _Lock_policy __default_lock_policy = _S_atomic;
+
+using detail::container::allocator;
+using detail::container::__alloc_rebind;
+using detail::container::__allocated_ptr;
+using detail::container::__allocate_guarded;
+using detail::container::__hash_base;
+using detail::memory::allocator_traits;
+
+/* GCC 原文在此为 std::less 的 shared_ptr 特化提供主模板可见性；本库对应
+ * cxx14::less（functional 模块唯一实体），此处只前置声明以允许特化定义，
+ * 不构成第二份定义。 */
+template<typename _Tp>
+  struct less;
+
+/* reference_wrapper 的唯一实体在 functional 模块（ref/cref 的产物）；控制块的
+ * 引用删除器特化只需其声明即可完成类型书写，完整定义由使用 cxx14::ref 的调用点
+ * 提供（functional 聚合头）。 */
+template<typename _Tp>
+  class reference_wrapper;
+
+/* GCC 原文 _Sp_less/_Sp_owner_less 的 binary_function 基类（功能等价的最小
+ * 定义；C++17 起标准库已移除该基类）。 */
+template<typename _Arg1, typename _Arg2, typename _Result>
+  struct binary_function
+  {
+    typedef _Arg1 first_argument_type;
+    typedef _Arg2 second_argument_type;
+    typedef _Result result_type;
+  };
+
+/* GCC 原文内部名的适配器：把 allocator 重绑定到控制块类型（不是第二套
+ * allocator 实体，仅补 GCC 原文所需的默认构造/转换构造）。 */
+template<typename _Alloc, typename _Up>
+  class _Sp_alloc_rebind : public __alloc_rebind<_Alloc, _Up>::type
+  {
+    typedef typename __alloc_rebind<_Alloc, _Up>::type _Base;
+
+  public:
+    _Sp_alloc_rebind() : _Base() { }
+
+    template<typename _Other>
+    _Sp_alloc_rebind(const _Other& __a) : _Base(__a) { }
+  };
+
+/* C++98 的 nullptr_t 替身：专用标记类型的指针，只有空指针常量 0/NULL 能转换
+ * 过去（任意对象指针不能），语义与 C++11 std::nullptr_t 在重载决议中一致。
+ * unique_ptr.hpp 声明同一类型别名，两处可任意顺序共存。 */
+struct _Sp_nullptr_t;
+typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, typename _Del>
     class unique_ptr;
@@ -230,7 +285,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
    *  @brief  Exception possibly thrown by @c shared_ptr.
    *  @ingroup exceptions
    */
-  class bad_weak_ptr : public std::exception
+  class bad_weak_ptr : public ::std::exception
   {
   public:
     virtual char const* what() const throw()
@@ -243,7 +298,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
   // Substitute for bad_weak_ptr object in the case of -fno-exceptions.
   inline void
   __throw_bad_weak_ptr()
-  { CXX14_THROW_OR_ABORT(bad_weak_ptr()); }
+  { throw bad_weak_ptr(); }
 
 
   // Empty helper class except when the template argument is _S_mutex.
@@ -289,7 +344,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       { delete this; }
       
       virtual void*
-      _M_get_deleter(const std::type_info&) = 0;
+      _M_get_deleter(const ::std::type_info&) = 0;
 
       void
       _M_add_ref_copy()
@@ -305,10 +360,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _M_release() 
       {
         // Be race-detector-friendly.  For more info see bits/c++config.
-        CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_use_count);
 	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_use_count, -1) == 1)
 	  {
-            CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_use_count);
 	    _M_dispose();
 	    // There must be a memory barrier between dispose() and destroy()
 	    // to ensure that the effects of dispose() are observed in the
@@ -320,11 +373,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	      }
 
             // Be race-detector-friendly.  For more info see bits/c++config.
-            CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
 	    if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_weak_count,
 							 -1) == 1)
               {
-                CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	        _M_destroy();
               }
 	  }
@@ -338,10 +389,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _M_weak_release() 
       {
         // Be race-detector-friendly. For more info see bits/c++config.
-        CXX14_SYNCHRONIZATION_HAPPENS_BEFORE(&_M_weak_count);
 	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_weak_count, -1) == 1)
 	  {
-            CXX14_SYNCHRONIZATION_HAPPENS_AFTER(&_M_weak_count);
 	    if (_Mutex_base<_Lp>::_S_need_barriers)
 	      {
 	        // See _M_release(),
@@ -364,8 +413,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _Sp_counted_base(_Sp_counted_base const&);
       _Sp_counted_base& operator=(_Sp_counted_base const&);
 
-      _Atomic_word  _M_use_count;     // #shared
-      _Atomic_word  _M_weak_count;    // #weak + (#shared != 0)
+      int  _M_use_count;     // #shared
+      int  _M_weak_count;    // #weak + (#shared != 0)
     };
 
   template<>
@@ -397,9 +446,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock()
     {
       // Perform lock-free add-if-not-zero operation.
-      // 引用计数实现上界为 int（_Atomic_word 即 int；标准 use_count 语义
+      // 引用计数实现上界为 int（int 即 int；标准 use_count 语义
       // 保证不会达到 long 上界），显式收窄消除 -Wconversion 告警，值域不变。
-      _Atomic_word __count = static_cast<_Atomic_word>(_M_get_use_count());
+      int __count = static_cast<int>(_M_get_use_count());
       do
 	{
 	  if (__count == 0)
@@ -441,9 +490,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _M_add_ref_lock_nothrow()
     {
       // Perform lock-free add-if-not-zero operation.
-      // 引用计数实现上界为 int（_Atomic_word 即 int；标准 use_count 语义
+      // 引用计数实现上界为 int（int 即 int；标准 use_count 语义
       // 保证不会达到 long 上界），显式收窄消除 -Wconversion 告警，值域不变。
-      _Atomic_word __count = static_cast<_Atomic_word>(_M_get_use_count());
+      int __count = static_cast<int>(_M_get_use_count());
       do
 	{
 	  if (__count == 0)
@@ -538,7 +587,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       { delete this; }
 
       virtual void*
-      _M_get_deleter(const std::type_info&) 
+      _M_get_deleter(const ::std::type_info&) 
       { return 0; }
 
       _Sp_counted_ptr(const _Sp_counted_ptr&);
@@ -634,17 +683,17 @@ CXX14_BEGIN_NAMESPACE_VERSION
       }
 
       virtual void*
-      _M_get_deleter(const std::type_info& __ti) 
+      _M_get_deleter(const ::std::type_info& __ti) 
       {
-#if CXX14_COMPILER_HAS_RTTI
-	// _GLIBCXX_RESOLVE_LIB_DEFECTS
+#if CXX14_HAS_RTTI
+	// LWG 缺陷
 	// 2400. shared_ptr's get_deleter() should use addressof()
         return __ti == typeid(_Deleter)
 	  ? ::cxx14::addressof(_M_impl._M_del())
 	  : 0;
 #else
         // -fno-rtti：无法比较 type_info（GCC 原实现在此分支同样不查 type）；
-        // 显式标注形参未用，避免 -Wunused-parameter（CXX14_COMPILER_HAS_RTTI=0 构建）。
+        // 显式标注形参未用，避免 -Wunused-parameter（CXX14_HAS_RTTI=0 构建）。
         (void)__ti;
         return 0;
 #endif
@@ -679,7 +728,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_Sp_counted_ptr_inplace(_Alloc __a)
 	: _M_impl(__a)
 	{
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070.  allocate_shared should use allocator_traits<A>::construct
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr()); // might throw
 	}
@@ -688,7 +737,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_Sp_counted_ptr_inplace(_Alloc __a, const _A1& __a1)
 	: _M_impl(__a)
 	{
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070.  allocate_shared should use allocator_traits<A>::construct
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),
 	      __a1); // might throw
@@ -698,7 +747,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_Sp_counted_ptr_inplace(_Alloc __a, const _A1& __a1, const _A2& __a2)
 	: _M_impl(__a)
 	{
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070.  allocate_shared should use allocator_traits<A>::construct
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),
 	      __a1, __a2); // might throw
@@ -708,7 +757,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_Sp_counted_ptr_inplace(_Alloc __a, const _A1& __a1, const _A2& __a2, const _A3& __a3)
 	: _M_impl(__a)
 	{
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070.  allocate_shared should use allocator_traits<A>::construct
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),
 	      __a1, __a2, __a3); // might throw
@@ -718,7 +767,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	_Sp_counted_ptr_inplace(_Alloc __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
 	: _M_impl(__a)
 	{
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070.  allocate_shared should use allocator_traits<A>::construct
 	  allocator_traits<_Alloc>::construct(__a, _M_ptr(),
 	      __a1, __a2, __a3, __a4); // might throw
@@ -750,9 +799,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       // Sneaky trick so __shared_ptr can get the managed pointer
       virtual void*
-      _M_get_deleter(const std::type_info& __ti) 
+      _M_get_deleter(const ::std::type_info& __ti) 
       {
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
 	if (__ti == typeid(_Sp_make_shared_tag))
 	  return const_cast<typename remove_cv<_Tp>::type*>(_M_ptr());
 #else
@@ -914,7 +963,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	__shared_count(const cxx14::tag<unique_ptr<_Tp, _Del> >& __rt) : _M_pi(0)
 	{
 	  unique_ptr<_Tp, _Del>& __r = __rt.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2415. Inconsistency between unique_ptr and shared_ptr
 	  if (__r.get() == 0)
 	    return;
@@ -937,7 +986,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       explicit __shared_count(const __weak_count<_Lp>& __r);
 
       // Does not throw if __r._M_get_use_count() == 0, caller must check.
-      explicit __shared_count(const __weak_count<_Lp>& __r, std::nothrow_t);
+      explicit __shared_count(const __weak_count<_Lp>& __r, ::std::nothrow_t);
 
       ~__shared_count() 
       {
@@ -982,16 +1031,16 @@ CXX14_BEGIN_NAMESPACE_VERSION
       // 随 __shared_ptr::unique() 一并删除的内部辅助（D 类，见上）。
 
       void*
-      _M_get_deleter(const std::type_info& __ti) const 
+      _M_get_deleter(const ::std::type_info& __ti) const 
       { return _M_pi ? _M_pi->_M_get_deleter(__ti) : 0; }
 
       bool
       _M_less(const __shared_count& __rhs) const 
-      { return std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
+      { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       bool
       _M_less(const __weak_count<_Lp>& __rhs) const 
-      { return std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
+      { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       // Friend function injected into enclosing namespace and found by ADL
       friend inline bool
@@ -1001,21 +1050,21 @@ CXX14_BEGIN_NAMESPACE_VERSION
     private:
       friend class __weak_count<_Lp>;
 
-      // 无删除器的单指针控制块（GCC 原文 __shared_count(_Ptr) 的 __try 块）。
+      // 无删除器的单指针控制块（GCC 原文 __shared_count(_Ptr) 的 try 块）。
       // 数组形态不会走到这里：__shared_ptr 的裸指针构造按 is_array 分派到
       // _Sp_counted_deleter + __sp_array_delete 的 delete[] 路径。
       template<typename _Ptr>
       void
       _M_init_ptr(_Ptr __p)
       {
-	__try
+	try
 	  {
 	    _M_pi = new _Sp_counted_ptr<_Ptr, _Lp>(__p);
 	  }
-	__catch(...)
+	catch(...)
 	  {
 	    delete __p;
-	    __throw_exception_again;
+	    throw;
 	  }
       }
 
@@ -1025,7 +1074,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       _M_init_deleter(_Ptr __p, _Deleter __d, const _Alloc& __a)
       {
 	typedef _Sp_counted_deleter<_Ptr, _Deleter, _Alloc, _Lp> _Sp_cd_type;
-	__try
+	try
 	  {
 	    typename _Sp_cd_type::__allocator_type __a2(__a);
 	    __allocated_ptr<typename _Sp_cd_type::__allocator_type> __guard
@@ -1035,10 +1084,10 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	    _M_pi = __mem;
 	    __guard.release();
 	  }
-	__catch(...)
+	catch(...)
 	  {
 	    __d(__p); // Call _Deleter on __p.
-	    __throw_exception_again;
+	    throw;
 	  }
       }
 
@@ -1125,11 +1174,11 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       bool
       _M_less(const __weak_count& __rhs) const 
-      { return std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
+      { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       bool
       _M_less(const __shared_count<_Lp>& __rhs) const 
-      { return std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
+      { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       // Friend function injected into enclosing namespace and found by ADL
       friend inline bool
@@ -1158,7 +1207,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<_Lock_policy _Lp>
     inline
     __shared_count<_Lp>::
-    __shared_count(const __weak_count<_Lp>& __r, std::nothrow_t)
+    __shared_count(const __weak_count<_Lp>& __r, ::std::nothrow_t)
     : _M_pi(__r._M_pi)
     {
       if (_M_pi != 0)
@@ -1218,7 +1267,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	explicit __shared_ptr(_Tp1* __p)
         : _M_ptr(__p), _M_refcount(__p, typename is_array<_Tp>::type())
 	{
-	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 	  // 恢复 GCC 6.4 的编译期拒绝：不能从 void*（以及不完整类型）构造
 	  // shared_ptr。shared_ptr<void> 只能来自转换/别名构造，不能来自裸
 	  // void*（否则 delete void* 无意义且是 UB）。
@@ -1232,16 +1280,14 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(_Tp1* __p, _Deleter __d)
 	: _M_ptr(__p), _M_refcount(__p, __d)
 	{
-	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 	  // TODO requires _Deleter CopyConstructible and __d(__p) well-formed
 	  __enable_shared_from_this_helper(_M_refcount, __p, __p);
 	}
 
       template<typename _Tp1, typename _Deleter, typename _Alloc>
 	__shared_ptr(_Tp1* __p, _Deleter __d, _Alloc __a)
-	: _M_ptr(__p), _M_refcount(__p, __d, std::move(__a))
+	: _M_ptr(__p), _M_refcount(__p, __d, __a)
 	{
-	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 	  // TODO requires _Deleter CopyConstructible and __d(__p) well-formed
 	  __enable_shared_from_this_helper(_M_refcount, __p, __p);
 	}
@@ -1259,7 +1305,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       template<typename _Deleter, typename _Alloc>
         __shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
 	: _M_ptr(0), _M_refcount(static_cast<element_type*>(0), __d,
-				 std::move(__a))
+				 __a)
 	{ (void)__p; }
 
       template<typename _Tp1>
@@ -1298,7 +1344,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	explicit __shared_ptr(const __weak_ptr<_Tp1, _Lp>& __r)
 	: _M_refcount(__r._M_refcount) // may throw
 	{
-	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 
 	  // It is now safe to copy __r._M_ptr, as
 	  // _M_refcount(__r._M_refcount) did not throw.
@@ -1310,7 +1355,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	__shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
 	: _M_ptr(__r.get().get()), _M_refcount()
 	{
-	  __glibcxx_function_requires(_ConvertibleConcept<_Tp1*, _Tp*>)
 	  typename remove_extent<_Tp1>::type* __raw = _S_raw_ptr(__r.get().get());
 	  _M_refcount = __shared_count<_Lp>(cxx14::move(__r));
 	  __enable_shared_from_this_helper(_M_refcount, __raw, __raw);
@@ -1362,7 +1406,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	reset(_Tp1* __p) // _Tp1 must be complete.
 	{
 	  // Catch self-reset errors.
-	  __glibcxx_assert(__p == 0 || __p != _M_ptr);
 	  __shared_ptr(__p).swap(*this);
 	}
 
@@ -1374,20 +1417,18 @@ CXX14_BEGIN_NAMESPACE_VERSION
       template<typename _Tp1, typename _Deleter, typename _Alloc>
 	void
         reset(_Tp1* __p, _Deleter __d, _Alloc __a)
-        { __shared_ptr(__p, __d, std::move(__a)).swap(*this); }
+        { __shared_ptr(__p, __d, __a).swap(*this); }
 
       // Allow class instantiation when _Tp is [cv-qual] void.
-      typename std::add_lvalue_reference<element_type>::type
+      typename ::cxx14::add_lvalue_reference<element_type>::type
       operator*() const 
       {
-	__glibcxx_assert(_M_ptr != 0);
 	return *_M_ptr;
       }
 
       element_type*
       operator->() const 
       {
-	CXX14_DEBUG_PEDASSERT(_M_ptr != 0);
 	return _M_ptr;
       }
 
@@ -1415,7 +1456,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       void
       swap(__shared_ptr<_Tp, _Lp>& __other) 
       {
-	std::swap(_M_ptr, __other._M_ptr);
+	::std::swap(_M_ptr, __other._M_ptr);
 	_M_refcount._M_swap(__other._M_refcount);
       }
 
@@ -1429,7 +1470,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	owner_before(__weak_ptr<_Tp1, _Lp> const& __rhs) const 
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
     protected:
       // This constructor is non-standard, it is used by allocate_shared.
       template<typename _Alloc>
@@ -1514,13 +1555,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	  // _M_refcount 的 _Sp_counted_deleter 重载；本分支无此需要）。
 	  (void)__tag;
 	  typedef typename allocator_traits<_Alloc>::template
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr);
 	  __guard.release();
@@ -1536,13 +1577,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	{
 	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1);
@@ -1559,13 +1600,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	{
 	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2);
@@ -1582,13 +1623,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	{
 	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2, __a3);
@@ -1605,13 +1646,13 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	{
 	  (void)__tag; // -fno-rtti 路径不使用 __tag
 	  typedef typename allocator_traits<_Alloc>::template
-	    rebind_traits<typename std::remove_cv<_Tp>::type> __traits;
+	    rebind_traits<typename ::cxx14::remove_cv<_Tp>::type> __traits;
 	  _Deleter<typename __traits::allocator_type> __del;
 	  __del._M_alloc = typename __traits::allocator_type(__a);
 	  __allocated_ptr<typename __traits::allocator_type> __guard
 	      = ::cxx14::__allocate_guarded(__del._M_alloc);
 	  typename __traits::allocator_type::value_type* __ptr = __guard.get();
-	  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+	  // LWG 缺陷
 	  // 2070. allocate_shared should use allocator_traits<A>::construct
 	  __traits::construct(__del._M_alloc, __ptr,
 			      __a1, __a2, __a3, __a4);
@@ -1665,9 +1706,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
       CXX14_GEN_SP_ALLOCATE_SHARED_FRIEND(8)
 
       // This constructor is used by __weak_ptr::lock() and
-      // shared_ptr::shared_ptr(const weak_ptr&, std::nothrow_t).
-      __shared_ptr(const __weak_ptr<_Tp, _Lp>& __r, std::nothrow_t)
-      : _M_refcount(__r._M_refcount, std::nothrow)
+      // shared_ptr::shared_ptr(const weak_ptr&, ::std::nothrow_t).
+      __shared_ptr(const __weak_ptr<_Tp, _Lp>& __r, ::std::nothrow_t)
+      : _M_refcount(__r._M_refcount, ::std::nothrow)
       {
 	_M_ptr = _M_refcount._M_get_use_count() ? __r._M_ptr : 0;
       }
@@ -1676,7 +1717,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
     private:
       void*
-      _M_get_deleter(const std::type_info& __ti) const 
+      _M_get_deleter(const ::std::type_info& __ti) const 
       { return _M_refcount._M_get_deleter(__ti); }
 
       template<typename _Tp1>
@@ -1806,7 +1847,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       operator()(const _Sp& __lhs, const _Sp& __rhs) const 
       {
 	typedef typename _Sp::element_type element_type;
-	return std::less<element_type*>()(__lhs.get(), __rhs.get());
+	return ::std::less<element_type*>()(__lhs.get(), __rhs.get());
       }
     };
 
@@ -1948,7 +1989,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       __shared_ptr<_Tp, _Lp>
       lock() const 
-      { return __shared_ptr<element_type, _Lp>(*this, std::nothrow); }
+      { return __shared_ptr<element_type, _Lp>(*this, ::std::nothrow); }
 
       long
       use_count() const 
@@ -1975,7 +2016,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
       void
       swap(__weak_ptr& __s) 
       {
-	std::swap(_M_ptr, __s._M_ptr);
+	::std::swap(_M_ptr, __s._M_ptr);
 	_M_refcount._M_swap(__s._M_refcount);
       }
 
@@ -2136,16 +2177,16 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline __shared_ptr<_Tp, _Lp>
     __make_shared()
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>());
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>());
     }
 
   template<typename _Tp, _Lock_policy _Lp, typename _A1>
     inline __shared_ptr<_Tp, _Lp>
     __make_shared(const _A1& __a1)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>(),
 					  __a1);
     }
 
@@ -2153,8 +2194,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline __shared_ptr<_Tp, _Lp>
     __make_shared(const _A1& __a1, const _A2& __a2)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>(),
 					  __a1, __a2);
     }
 
@@ -2163,8 +2204,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline __shared_ptr<_Tp, _Lp>
     __make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>(),
 					  __a1, __a2, __a3);
     }
 
@@ -2174,8 +2215,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     __make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3,
 		  const _A4& __a4)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return __allocate_shared<_Tp, _Lp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return __allocate_shared<_Tp, _Lp>(::cxx14::allocator<_Tp_nc>(),
 					  __a1, __a2, __a3, __a4);
     }
 
@@ -2193,23 +2234,15 @@ CXX14_BEGIN_NAMESPACE_VERSION
     {
       size_t
       operator()(const __shared_ptr<_Tp, _Lp>& __s) const 
-      { return std::hash<_Tp*>()(__s.get()); }
+      { return ::cxx14::hash<_Tp*>()(__s.get()); }
     };
 
-CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // C++98 无法原样编译的 GCC 原文（相邻 `>>`、函数模板默认模板实参等）见
 // third_party/gcc-6.4/reference/bits/shared_ptr_base.h；正文用 `> >` 与等价
 // typedef 改写。
 
-#ifdef CXX14_EXT_SHIM_OWNS_BASE
-# undef CXX14_EXT_SHIM_OWNS_BASE
-#include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
-
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/smart_ptr/detail/cxx98_vocab_include.hpp>
-#endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */
 #undef CXX14_GEN_SP_INPLACE_CTOR

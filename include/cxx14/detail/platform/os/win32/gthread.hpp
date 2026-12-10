@@ -80,7 +80,6 @@ namespace concurrency
 
 // 0. 后端能力宏（与 os/posix/gthread.hpp 同名同值；公共头按这些宏条件化 timed
 //    类/读写锁的可用性）
-#define CXX14_GTHREADS 1
 
 // recursive_mutex 用 CRITICAL_SECTION（必须运行期初始化，只有函数）。
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION \

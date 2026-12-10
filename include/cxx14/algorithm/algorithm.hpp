@@ -288,7 +288,7 @@ __find_if_not_n(_InputIterator __first, _Distance& __len, _Predicate __pred)
 // 只做**算法内部**等价设施（__ 前缀、不进入公开面）：GCC 公开的
 // get_temporary_buffer/return_temporary_buffer 属 C++17 废弃，本库 D 类不提供。
 // 用 ::operator new 取原始存储再逐元素**拷贝构造**（C++98 无移动语义，GCC 6.4
-// 在 -std=c++98 下 _GLIBCXX_MOVE(x) 亦展开为 x），避免 `new _ValueType[n]` 额外
+// 在 -std=c++98 下 move 宏(x) 亦展开为 x），避免 `new _ValueType[n]` 额外
 // 要求 DefaultConstructible；分配失败按 GCC 语义折半重试直到 0，调用方回退到
 // __inplace_stable_sort/__merge_without_buffer（不抛 bad_alloc）。
 template<typename _Tp>
@@ -967,7 +967,7 @@ generate_n(_OutputIterator __first, _Size __n, _Generator __gen)
   return __first;
 }
 
-// GCC 6.4: __remove_if（bits/stl_algo.h:857；C++14 用 _GLIBCXX_MOVE 搬移）。
+// GCC 6.4: __remove_if（bits/stl_algo.h:857；C++14 用 move 宏搬移）。
 // 搬移方向恒为 __result < __first（被删元素先被 __find_if 跳过，__result
 // 由 __first 之前起步且只在保留元素时前进），不存在身份搬移；经
 // __move_assign 统一走 tag 移动入口：move-only 元素可搬移，纯拷贝类型回退
@@ -1182,7 +1182,7 @@ shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
                      __g(static_cast<unsigned long>((__i - __first) + 1)));
 }
 
-// GCC 6.4: __unique（bits/stl_algo.h:959；C++14 经 _GLIBCXX_MOVE 搬移）。
+// GCC 6.4: __unique（bits/stl_algo.h:959；C++14 经 move 宏搬移）。
 // 先跳过“前导已唯一段”，再从首个相邻等价组之后开始搬移：__dest 恒严格
 // 落后于 __first（起点是首个等价组的首元素，且该组至少两个元素），因此
 // 不存在“先搬空自己再写回”的身份搬移。逐对搬移的写法在第一对不相等时会出现
@@ -1324,7 +1324,7 @@ partition_copy(_InputIterator __first, _InputIterator __last,
   return pair<_OutputIterator1, _OutputIterator2>(__out_true, __out_false);
 }
 
-// GCC: __stable_partition_adaptive（GCC 6.4 原文用 _GLIBCXX_MOVE 搬移；
+// GCC: __stable_partition_adaptive（GCC 6.4 原文用 move 宏搬移；
 // 本移植经 __move_assign 的 tag 移动入口：move-only 元素可搬移，纯拷贝
 // 类型回退拷贝赋值/构造）。
 //
@@ -1366,7 +1366,7 @@ __stable_partition_adaptive(_ForwardIterator __first, _ForwardIterator __last,
 	    ++__result2;
 	  }
 
-      // 缓冲区（与区间不重叠）里的 false 段搬回 true 段之后（GCC: _GLIBCXX_MOVE3）。
+      // 缓冲区（与区间不重叠）里的 false 段搬回 true 段之后（GCC: move3 宏）。
       cxx14::__move(__buffer, __result2, __result1);
       return __result1;
     }
@@ -1820,7 +1820,7 @@ __merge_without_buffer(_BidirectionalIterator __first,
 				__len1 - __len11, __len2 - __len22, __comp);
 }
 
-// GCC: __move_merge（bits/stl_algo.h:2651；C++14 用 _GLIBCXX_MOVE 搬移，
+// GCC: __move_merge（bits/stl_algo.h:2651；C++14 用 move 宏搬移，
 // 本库经 __move_assign 的 tag 移动入口真搬移，纯拷贝类型回退拷贝）。
 // 注意：输入区间被搬空（stable_sort 的缓冲区路径要求；公开 merge 仍用
 // __copy_merge 拷贝语义）。
@@ -1906,7 +1906,7 @@ __merge_adaptive(_BidirectionalIterator __first,
 }
 
 // GCC: __move_merge 在 C++98 下改名为 __copy_merge（结构不变；GCC 6.4
-// -std=c++98 下 _GLIBCXX_MOVE(x) 即 x）。
+// -std=c++98 下 move 宏(x) 即 x）。
 template<typename _InputIterator, typename _OutputIterator, typename _Compare>
 _OutputIterator
 __copy_merge(_InputIterator __first1, _InputIterator __last1,
@@ -2208,7 +2208,7 @@ merge(_InputIterator1 __first1, _InputIterator1 __last1,
       _InputIterator2 __first2, _InputIterator2 __last2,
       _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（逐操作数异构比较）
+  // GCC: __ops::__iter_less_iter（逐操作数异构比较）
   cxx14::__less_hetero __comp;
   return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp);
 }

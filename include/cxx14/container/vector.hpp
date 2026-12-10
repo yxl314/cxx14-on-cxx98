@@ -90,9 +90,6 @@
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/container/functional_hash.hpp>
 
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/container/detail/cxx98_vocab_include.hpp>
-
 namespace cxx14
 {
 
@@ -311,7 +308,7 @@ __vector_assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
 			__vector_has_tag_assign<_Tp>::value != 0>());
 }
 
-// 适配层 6：__normal_iterator（GCC: bits/stl_iterator.h 的 __gnu_cxx 版本）
+// 适配层 6：__normal_iterator（GCC: bits/stl_iterator.h 的扩展命名空间版本）
 // 容器 iterator / const_iterator 的基底；保留 GCC 的随机访问语义。
 template <typename _Iterator, typename _Container>
 class __normal_iterator
@@ -688,8 +685,6 @@ __vector_shrink_to_fit(_Vector &__v)
     {
       // Concept requirements.
       typedef typename _Alloc::value_type                _Alloc_value_type;
-      __glibcxx_class_requires(_Tp, _SGIAssignableConcept)
-      __glibcxx_class_requires2(_Tp, _Alloc_value_type, _SameTypeConcept)
 
       typedef _Vector_base<_Tp, _Alloc>			 _Base;
       typedef typename _Base::_Tp_alloc_type		 _Tp_alloc_type;
@@ -1762,7 +1757,7 @@ __vector_shrink_to_fit(_Vector &__v)
       back() const throw()
       { return *(end() - 1); }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // DR 464. Suggestion for new member functions in standard containers.
       // data access
       /**
@@ -1978,7 +1973,7 @@ __vector_shrink_to_fit(_Vector &__v)
 
       // Called by the range constructor to implement [23.1.1]/9
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 438. Ambiguity in the "do the right thing" clause
       template<typename _Integer>
         void
@@ -2050,7 +2045,7 @@ __vector_shrink_to_fit(_Vector &__v)
 
       // Called by the range assign to implement [23.1.1]/9
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 438. Ambiguity in the "do the right thing" clause
       template<typename _Integer>
         void
@@ -2089,7 +2084,7 @@ __vector_shrink_to_fit(_Vector &__v)
 
       // Called by the range insert to implement [23.1.1]/9
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 438. Ambiguity in the "do the right thing" clause
       template<typename _Integer>
         void
@@ -3028,7 +3023,7 @@ template<typename _Alloc>
     back() const
     { return *(end() - 1); }
 
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // DR 464. Suggestion for new member functions in standard containers.
     // N.B. DR 464 says nothing about vector<bool> but we need something
     // here due to the way we are implementing DR 464 in the debug-mode
@@ -3203,7 +3198,7 @@ template<typename _Alloc>
 
     // Check whether it's an integral type.  If so, it's not an iterator.
 
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // 438. Ambiguity in the "do the right thing" clause
     template<typename _Integer>
       void
@@ -3240,7 +3235,7 @@ template<typename _Alloc>
 	cxx14::copy(__first, __last, this->_M_impl._M_start);
       }
 
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // 438. Ambiguity in the "do the right thing" clause
     template<typename _Integer>
       void
@@ -3303,7 +3298,7 @@ template<typename _Alloc>
 
     // Check whether it's an integral type.  If so, it's not an iterator.
 
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // 438. Ambiguity in the "do the right thing" clause
     template<typename _Integer>
       void
@@ -3428,7 +3423,7 @@ template<typename _Alloc>
     vector<_Tp, _Alloc>::
     _M_erase(iterator __position)
     {
-      // GCC: _GLIBCXX_MOVE3(__position + 1, end(), __position)。C++98 适配：
+      // GCC: move3 宏(__position + 1, end(), __position)。C++98 适配：
       // 逐元素 move_if_noexcept 赋值（tag 移动赋值优先，否则拷贝），使
       // move-only 元素的 erase 可用。
       for (iterator __first = __position + 1, __result = __position;
@@ -3447,7 +3442,7 @@ template<typename _Alloc>
     {
       if (__first != __last)
 	{
-	  // GCC: _GLIBCXX_MOVE3(__last, end(), __first)。逐元素 move_if_noexcept
+	  // GCC: move3 宏(__last, end(), __first)。逐元素 move_if_noexcept
 	  // 赋值（move-only 元素的区间 erase 由此可用）。
 	  for (iterator __i = __last, __result = __first; __i != end();
 	       ++__i, ++__result)
@@ -3644,7 +3639,7 @@ template<typename _Alloc>
     vector<_Tp, _Alloc>::
     _M_insert_aux_grow_one()
     {
-      // GCC 原文此处是 _GLIBCXX_MOVE(*(_M_finish-1))（C++11 std::move）。
+      // GCC 原文此处是 move 宏(*(_M_finish-1))（C++11 std::move）。
       // C++98 适配：类型有 tag 移动构造时 move_if_noexcept 返回 tag<T>
       // （走 tag 构造），否则返回 const T&（退化为拷贝）——与库内其它
       // 搬运路径（__uninitialized_move_if_noexcept_a 等）同一语义。
@@ -3655,7 +3650,7 @@ template<typename _Alloc>
     }
 
   // 原地插入第二步：把 [position, finish-2] 右移到 [position+1, finish-1]。
-  // GCC 原文为 _GLIBCXX_MOVE_BACKWARD3（C++11 std::move_backward）。C++98
+  // GCC 原文为 move_backward 宏（C++11 std::move_backward）。C++98
   // 适配：逐元素 move_if_noexcept 赋值，从后往前处理保证重叠区间安全；
   // 有 tag 移动赋值的元素真正搬移（只要求 MoveAssignable，move-only 中间
   // insert 由此可用），无 tag 移动入口的类型退化为拷贝。

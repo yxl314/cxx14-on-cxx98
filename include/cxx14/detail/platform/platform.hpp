@@ -16,7 +16,7 @@
 // 所需的系统头；平台层独占这些系统头，公共模块不再直连 compiler/os/abi/
 // select 子头。从 detail/ 根迁移来的、无模块 owner 的基础设施头统一放在
 // detail/platform/support/（owner = platform），任何模块头不得直接包含；
-// ext_shim 等宏配对头由各模块私有 detail 适配层在正确位置包含。
+// support 层头的转发由各模块私有 detail 适配层收口，模块头不得直连。
 //
 // 兼容/归一化宏（CXX14_PLATFORM_*、CXX14_GTHREAD_*、CXX14_COMPILER_*、
 // CXX14_ARCH_*、CXX14_ABI_*、CXX14_*_ID）取值/语义不变，全部由 detect.hpp

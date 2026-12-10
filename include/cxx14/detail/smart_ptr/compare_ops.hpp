@@ -185,13 +185,13 @@ ne_null_ptr(const _P& __p, const _N&)
 
 template<typename _P, typename _N>
 inline bool
-lt_null_ptr(const _P& __p, const _N& __n)
-{ return std::less<_P>()(__p, __n); }
+lt_null_ptr(const _P& __p, const _N&)
+{ return ::std::less<_P>()(__p, _P()); }
 
 template<typename _P, typename _N>
 inline bool
-lt_null_ptr_rev(const _P& __p, const _N& __n)
-{ return std::less<_P>()(__n, __p); }
+lt_null_ptr_rev(const _P& __p, const _N&)
+{ return ::std::less<_P>()(_P(), __p); }
 
 template<typename _P, typename _N>
 inline bool

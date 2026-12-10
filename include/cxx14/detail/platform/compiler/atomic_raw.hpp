@@ -10,7 +10,7 @@
 //
 // 契约：宏名稳定、参数按 GCC 内建同名签名；本头不定义任何公开类型。
 
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 # define CXX14_ATOMIC_RAW_LOAD_N(__p, __o) \
     __atomic_load_n((__p), (__o))
 # define CXX14_ATOMIC_RAW_STORE_N(__p, __v, __o) \
@@ -47,7 +47,7 @@
     __atomic_is_lock_free((__s), (__p))
 #endif
 
-#if CXX14_ATOMIC_USE_SYNC
+#if CXX14_HAS_SYNC_BUILTINS
 # define CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE() __sync_synchronize()
 # define CXX14_ATOMIC_RAW_SYNC_VAL_CAS(__p, __e, __d) \
     __sync_val_compare_and_swap((__p), (__e), (__d))
@@ -76,12 +76,12 @@
     __sync_lock_release((__p))
 #endif
 
-#if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
+#if CXX14_HAS_ALWAYS_LOCK_FREE
 # define CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(__s, __p) \
     __atomic_always_lock_free((__s), (__p))
 #endif
 
-#if !CXX14_ATOMIC_USE_BUILTINS
+#if !CXX14_HAS_ATOMIC_BUILTINS
 /* 无 __atomic_* 内建的编译器（g++ 4.4.7 等）：atomic 模块用三后端（SYNC/MSVC/LOCK）
  * 提供同名 shim 函数（CXX14_ATOMIC_*_SHIM，定义在 atomic 模块的
  * detail::atomic_builtin_shim 命名空间；宏只在类体里展开，定义顺序无碍）。

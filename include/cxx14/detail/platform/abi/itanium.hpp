@@ -57,7 +57,7 @@
 
 /* R1：本库自声明 ABI 原型，**不 include 编译器私有头 <cxxabi.h>**
  * （std_deps_guard S1 红线）。32 位 MinGW 的宿主 <bits/os_defines.h> 把
- * _GLIBCXX_CDTOR_CALLABI 定义为 __thiscall，其 cxxabi.h 据此把 __cxa_throw
+ * GCC 宿主头的 thiscall 调用约定宏 定义为 __thiscall，其 cxxabi.h 据此把 __cxa_throw
  * 的 throw-helper 形参声明为 __thiscall 函数指针；自声明必须复刻同一 ABI
  * 原型，否则用户 TU 同时包含 <cxxabi.h> 时与宿主重声明冲突（i686-MinGW
  * 实测；其它目标无调用约定差异）。 */
@@ -97,7 +97,7 @@ extern "C"
   __cxa_free_exception(void *) throw();
 
   /* R1：Always 自声明（不 include <cxxabi.h>）；MinGW32 的第三参按宿主
-   * _GLIBCXX_CDTOR_CALLABI（__thiscall）原型声明，避免与宿主头冲突。 */
+   * GCC 宿主头的 thiscall 调用约定宏（__thiscall）原型声明，避免与宿主头冲突。 */
   void
   __cxa_throw(void *, ::std::type_info *,
               void (CXX14_DETAIL_ABI_CDTOR_CALL *) (void *))
@@ -207,7 +207,7 @@ struct __cxa_exception
 #endif
   // Manage the exception object itself.
   ::std::type_info *exceptionType;
-  // R1：MinGW32 的异常析构回调是 thiscall（与宿主 _GLIBCXX_CDTOR_CALLABI
+  // R1：MinGW32 的异常析构回调是 thiscall（与宿主 GCC 宿主头的 thiscall 调用约定宏
   // 原型一致）；其它目标为空宏，类型/布局不变（指针大小与对齐不受调用约定影响）。
   void (CXX14_DETAIL_ABI_CDTOR_CALL *exceptionDestructor)(void *);
 

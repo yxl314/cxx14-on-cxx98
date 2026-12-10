@@ -37,7 +37,7 @@
 // out-of-line 定义，本库 header-only 落为 inline。
 //
 // C++98 适配（每处另有行内标注）：
-//   noexcept/_GLIBCXX_* → throw()；using 别名 → typedef；= default → { }；
+//   noexcept/GCC 宏 → throw()；using 别名 → typedef；= default → { }；
 //   nullptr → 0；C++11 完美转发 → const&；__aligned_buffer → detail::aligned_buffer；
 //   表达式 SFINAE 探测不保留，直接选 GCC 的 "..." 兜底分支；
 //   _Identity/_Select1st 用本库 C++98 模板形态。

@@ -428,7 +428,7 @@ __addressof(_Tp &__r)
        *  The default constructor value-initializes member @p current.
        *  If it is a pointer, that means it is zero-initialized.
       */
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 235 No specification of default ctor for reverse_iterator
       reverse_iterator() : current() { }
 
@@ -650,7 +650,7 @@ __addressof(_Tp &__r)
 	      const reverse_iterator<_Iterator>& __x)
     { return reverse_iterator<_Iterator>(__x.base() - __n); }
 
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+  // LWG 缺陷
   // DR 280. Comparison of reverse_iterator to const reverse_iterator.
   template<typename _IteratorL, typename _IteratorR>
     inline bool
@@ -703,7 +703,7 @@ __addressof(_Tp &__r)
     __make_reverse_iterator(_Iterator __i)
     { return reverse_iterator<_Iterator>(__i); }
 
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+  // LWG 缺陷
   // DR 2285. make_reverse_iterator
   /// Generator function for reverse_iterator.
   template<typename _Iterator>
@@ -1021,7 +1021,7 @@ __addressof(_Tp &__r)
       typedef typename __traits_type::difference_type	difference_type;
       // NB: DR 680.
       typedef _Iterator					pointer;
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 2106. move_iterator wrapping iterators returning prvalues
       // C++14 的 reference 以**底层迭代器 reference** 为判据：
       //   conditional<is_reference<__base_ref>,
@@ -1476,7 +1476,7 @@ __addressof(_Tp &__r)
 	return __old;
       }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 110 istreambuf_iterator::equal not const
       // NB: there is also number 111 (NAD, Future) pending on this function.
       /// Return true both iterators are end or both are not end.

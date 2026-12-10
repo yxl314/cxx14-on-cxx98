@@ -10,7 +10,7 @@
 //   overflow_error / runtime_error / bad_alloc。
 // system_error 的 __throw_system_error(int) 依赖 cxx14::system_error 类型，仍留在
 // error/system_error.hpp（避免 error 模块内循环依赖）。
-// cxx14 适配：GCC 原文用 __try/__throw_exception_again 宏在 -fno-exceptions 下把 throw
+// cxx14 适配：GCC 原文用 try/throw 宏在 -fno-exceptions 下把 throw
 // 退化为 __builtin_abort()；本库同样经 CXX14_COMPILER_HAS_EXCEPTIONS 降级为 abort()
 // （保持 CXX14_NORETURN 契约），使 <cxx14/error/error.hpp> 在 -fno-exceptions 下可用。
 

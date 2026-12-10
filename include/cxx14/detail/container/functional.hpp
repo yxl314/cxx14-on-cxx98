@@ -32,7 +32,7 @@
 //
 // C++98 改造约定：
 //   - namespace std → cxx14::detail::container（**全部函数对象都放这个命名
-//     空间**：cxx14 顶层的 `less` 已被 smart_ptr 兼容层 ext_shim.hpp 占用，
+//     空间**：cxx14 顶层的 `less` 唯一实体在 functional 模块，
 //     为不重复定义，顶层只对无冲突的名字做 using 引入，`less` 留在 detail；
 //     冲突点与整合建议见 docs/cxx14差分-02-STL.md §6）。
 //   - C++11 的透明函数对象（less<void> 等）不实现。

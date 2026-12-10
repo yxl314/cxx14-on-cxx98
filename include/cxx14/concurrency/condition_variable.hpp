@@ -29,9 +29,6 @@
 #include <cxx14/move/move.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
-
 // 本头使用 mutex/unique_lock（同模块细头）；显式包含以保持单头自足。
 #include <cxx14/concurrency/mutex.hpp>
 

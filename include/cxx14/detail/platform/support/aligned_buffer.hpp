@@ -21,7 +21,7 @@ namespace detail
 {
 
 // aligned_buffer<T>：大小 sizeof(T)、对齐 alignof(T) 的 POD 存储区。
-// 用法与 GCC 的 __gnu_cxx::__aligned_buffer 一致：节点/载体只保存本缓冲区，
+// 用法与 GCC 的 __aligned_buffer 扩展一致：节点/载体只保存本缓冲区，
 // 对象由上层 placement new 就地构造、显式析构（缓冲区本身不构造 T）。
 template <typename _Tp>
 struct aligned_buffer

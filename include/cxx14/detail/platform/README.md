@@ -11,7 +11,7 @@
 | `detect.hpp` | 唯一探测边界：原始宏 → 归一化能力宏/平台 ID（不含系统头） | 是（唯一探测点） |
 | `platform.hpp` | 总伞头：detect + select/* + compiler 聚合 + os/backend glue | 否（经条件 include 带当前 OS 后端系统头） |
 | `select/` | 平台 ID 枚举、`platform_traits<id>` 能力查询、`platform_backend<id>` 后端类型、`exception_ptr_ops<id>` ABI 操作分发 | 否（只消费归一化宏/ID） |
-| `support/` | 无模块 owner 的基础设施头（ext_shim、cxx98_vocab、callable_store、traits_minimal、aligned_buffer 等）；模块头不得直连 | 是（平台层内部头） |
+| `support/` | 无模块 owner 的基础设施头（addressof、aligned_buffer、callable_store、traits_minimal、pre47_compat 等）；模块头不得直连 | 是（平台层内部头） |
 | `compiler/` | 编译器族/版本、能力宏（traits）、属性/语法扩展、内建、类型 trait 探测、原子后端探测、诊断 pragma、C++98 扩展类型 | 是 |
 | `os/{posix,win32,single}/` | gthread 线程原语、clock 时钟原语、wait_address 地址等待原语 | 是 |
 | `os/backend.hpp` | 当前 OS 后端 glue：`backend_clock` / `backend_wait_address`、时钟源单值 ID、`CXX14_CHRONO_HAS_MONOTONIC_CLOCK` | 否（只做 include 选择/派生） |
@@ -41,7 +41,8 @@
 派生链只允许「一次推导」：`os/backend.hpp` 由 `CXX14_CLOCK_SOURCE_ID` 派生
 `CXX14_CHRONO_HAS_MONOTONIC_CLOCK`；公共 `chrono/chrono.hpp` 再由其派生文档化公开
 能力宏 `CXX14_CHRONO_HAS_STEADY_CLOCK`（不得另起一套判断）。`atomic_backend.hpp`
-由能力集派生 `CXX14_ATOMIC_USE_*` 消费名（消费点不动）。EH 维度由
+按能力集直接消费 `CXX14_HAS_ATOMIC_BUILTINS` / `CXX14_HAS_SYNC_BUILTINS` /
+`CXX14_HAS_MSVC_ATOMIC` / `CXX14_HAS_ALWAYS_LOCK_FREE`（无旧名派生层）。EH 维度由
 `CXX14_HAS_ITANIUM_EH` / `CXX14_HAS_MSVC_EH` 能力 + `CXX14_EP_BACKEND_ID` 单值选择
 共同表达。
 
@@ -62,7 +63,7 @@
      `CXX14_CHRONO_HAS_*`（公共业务头只允许这一类进条件分支；白名单集中在
      `platform_guard.BUSINESS_ALLOWED_CAPABILITY_PATTERNS`）。
    - 单值选择 `CXX14_<AXIS>_ID`（每个宏只有一个定义文件，R6）。
-3. **派生使用层**：`CXX14_ATOMIC_USE_*`、`CXX14_CHRONO_HAS_STEADY_CLOCK`、
+3. **派生使用层**：`CXX14_HAS_ATOMIC_BUILTINS` 等能力宏、`CXX14_CHRONO_HAS_STEADY_CLOCK`、
    `CXX14_COMPILER_MEMORY_BARRIER` 等消费名；非导出的实现细节统一
    `CXX14_DETAIL_*`，并在包含窗口末尾 `#undef`（窗口宏）。
 

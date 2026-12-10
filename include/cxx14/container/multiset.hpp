@@ -66,7 +66,7 @@
 //     `_Rb_tree` 节点构造需要 `const value_type&`，无法把元素“搬”进节点
 //     （文档化差异，与 deque 等容器约定一致）。
 //   - 变参模板 emplace/emplace_hint → 0~8 元定长重载，转发到 `_Rb_tree` 的
-//     `_M_emplace_*`（GCC 源同一调用面）；constexpr/noexcept/_GLIBCXX_* 宏/using
+//     `_M_emplace_*`（GCC 源同一调用面）；constexpr/noexcept/GCC 宏 宏/using
 //     别名/auto/decltype/range-for 按 C++98 改写或去掉；initializer_list 构造/
 //     赋值/插入、C++17（node handle/merge/extract/insert_return_type）与 C++20
 //     （contains）接口不实现。
@@ -79,7 +79,7 @@
 // allocator<_Key>`；`std::less<_Key>` → `detail::container::less<_Key>`（顶层
 // cxx14::less 由 smart_ptr 兼容层提供，容器聚合头在它之前被包含，故默认模板实参
 // 必须用 detail 层的同名设施；两者语义一致，见 docs/cxx14差分-02-STL.md §6）；
-// `__gnu_cxx::__alloc_traits` → `detail::container::__alloc_traits`，
+// `GCC 的 __alloc_traits` → `detail::container::__alloc_traits`，
 // `__alloc_traits<A>::rebind<U>::other` → `__alloc_rebind<A, U>::type`；
 // `_Identity<value_type>` 复用 detail/container/hashtable_policy.hpp 的同名设施
 // （本库 tree.hpp 未重复定义它）。
@@ -165,7 +165,7 @@ namespace cxx14
       // C++98 分配器没有 reference 别名；与 std::multiset 的公开面一致。
       typedef value_type&				    reference;
       typedef const value_type&				    const_reference;
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // DR 103. multiset::iterator is required to be modifiable,
       // but this allows modification of keys.
       typedef typename _Rep_type::const_iterator            iterator;
@@ -737,7 +737,7 @@ namespace cxx14
       count(const key_type& __x) const
       { return _M_t.count(__x); }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 214.  multiset::find() missing const overload
       /**
        *  @brief Tries to locate an element in a %multiset.

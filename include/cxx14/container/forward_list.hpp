@@ -16,7 +16,7 @@
 //   * noexcept/constexpr/= default/= delete/using/auto/decltype 清除或改写；
 //   * initializer_list 接口不实现（C++98 无法模拟）；C++17 废弃接口不实现；
 //   * allocator_traits/uninitialized_* -> detail/container 支撑层；
-//     __gnu_cxx::__aligned_buffer -> cxx14::aligned_storage；
+//     GCC 的 __aligned_buffer -> cxx14::aligned_storage；
 //   * 区间构造/assign/insert_after 用整数/迭代器标签分派替代 _RequireInputIter
 //     与 is_assignable 表达式 SFINAE（C++98 无表达式 SFINAE，与 list 一致）。
 //
@@ -42,22 +42,6 @@
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/detail/container/functional.hpp>
-
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/container/detail/cxx98_vocab_include.hpp>
-
-// GCC 异常宏（与 list.hpp 相同；用 #ifndef 防止组合包含时重复定义）
-#ifndef __try
-# if CXX14_COMPILER_HAS_EXCEPTIONS
-#  define __try try
-#  define __catch(X) catch (X)
-#  define __throw_exception_again throw
-# else
-#  define __try if (true)
-#  define __catch(X) if (false)
-#  define __throw_exception_again
-# endif
-#endif
 
 namespace cxx14
 {
@@ -251,7 +235,7 @@ namespace cxx14
     {
       _Fwd_list_node() : _Fwd_list_node_base() { }
 
-      // GCC 6.4 用 __gnu_cxx::__aligned_buffer<_Tp>；本库用 aligned_storage。
+      // GCC 6.4 用 __aligned_buffer<_Tp>；本库用 aligned_storage。
       typedef typename cxx14::aligned_storage<
 	sizeof(_Tp), cxx14::alignment_of<_Tp>::value>::type _Storage;
       _Storage _M_storage;
@@ -495,16 +479,16 @@ namespace cxx14
 	_Node *_M_create_node(const _A1 &__a1)                                             \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1);               \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -513,16 +497,16 @@ namespace cxx14
 	_Node *_M_create_node(const _A1 &__a1, const _A2 &__a2)                            \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2);         \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -531,16 +515,16 @@ namespace cxx14
 	_Node *_M_create_node(const _A1 &__a1, const _A2 &__a2, const _A3 &__a3)           \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3);   \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -550,17 +534,17 @@ namespace cxx14
 						  const _A4 &__a4)                                         \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3,    \
 										__a4);                                             \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -570,17 +554,17 @@ namespace cxx14
 						  const _A4 &__a4, const _A5 &__a5)                        \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3,    \
 										__a4, __a5);                                       \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -591,17 +575,17 @@ namespace cxx14
 						  const _A4 &__a4, const _A5 &__a5, const _A6 &__a6)       \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3,    \
 										__a4, __a5, __a6);                                 \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -613,17 +597,17 @@ namespace cxx14
 						  const _A7 &__a7)                                         \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3,    \
 										__a4, __a5, __a6, __a7);                           \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -635,17 +619,17 @@ namespace cxx14
 						  const _A7 &__a7, const _A8 &__a8)                        \
 	{                                                                                  \
 		_Node *__node = this->_M_get_node();                                           \
-		__try                                                                          \
+		try                                                                          \
 		{                                                                              \
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());                         \
 			::new (static_cast<void *>(__node)) _Node;                                 \
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr(), __a1, __a2, __a3,    \
 										__a4, __a5, __a6, __a7, __a8);                     \
 		}                                                                              \
-		__catch(...)                                                                   \
+		catch(...)                                                                   \
 		{                                                                              \
 			this->_M_put_node(__node);                                                 \
-			__throw_exception_again;                                                   \
+			throw;                                                   \
 		}                                                                              \
 		return __node;                                                                 \
 	}
@@ -670,16 +654,16 @@ CXX14_FWD_NODE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	_M_create_node()
 	{
 		_Node *__node = this->_M_get_node();
-		__try
+		try
 		{
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());
 			::new (static_cast<void *>(__node)) _Node;
 			_Tp_alloc_traits::construct(__a, __node->_M_valptr());
 		}
-		__catch(...)
+		catch(...)
 		{
 			this->_M_put_node(__node);
-			__throw_exception_again;
+			throw;
 		}
 		return __node;
 	}
@@ -688,17 +672,17 @@ CXX14_FWD_NODE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	_M_create_node(const cxx14::tag<_Tp> &__x)
 	{
 		_Node *__node = this->_M_get_node();
-		__try
+		try
 		{
 			_Tp_alloc_type __a(this->_M_get_Node_allocator());
 			::new (static_cast<void *>(__node)) _Node;
 			::cxx14::detail::container::__fwd_list_construct_tag(
 				__a, __node->_M_valptr(), __x);
 		}
-		__catch(...)
+		catch(...)
 		{
 			this->_M_put_node(__node);
-			__throw_exception_again;
+			throw;
 		}
 		return __node;
 	}
@@ -2183,15 +2167,15 @@ namespace cxx14
     _M_default_insert_after(const_iterator __pos, size_type __n)
     {
       const_iterator __saved_pos = __pos;
-      __try
+      try
 	{
 	  for (; __n; --__n)
 	    __pos = emplace_after(__pos);
 	}
-      __catch(...)
+      catch(...)
 	{
 	  erase_after(__saved_pos, ++__pos);
-	  __throw_exception_again;
+	  throw;
 	}
     }
 
