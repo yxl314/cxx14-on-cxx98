@@ -32,3 +32,8 @@ cxx14/algorithm/algorithm.hpp:2010 sha=cc83baae9f57 [measurement] if(__last-__fi
 cxx14/algorithm/algorithm.hpp:2051 sha=34f9ad2a3336 [measurement] inplace_merge 空半区早退分支臂多实例化合并残留
 cxx14/algorithm/algorithm.hpp:2337 sha=3b527638411d [EH] 迭代器比较/谓词调用点 EH 边
 cxx14/algorithm/algorithm.hpp:2582 sha=2444168ab98c [EH] 比较调用点 EH 边（while(!comp(...)) 落板臂）
+cxx14/algorithm/algorithm.hpp:1435 sha=63b4d5909a53 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
+cxx14/algorithm/algorithm.hpp:1438 sha=d55619ccb229 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
+cxx14/algorithm/algorithm.hpp:1439 sha=fbf17a959a00 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
+cxx14/algorithm/algorithm.hpp:1599 sha=fc966235cf37 [measurement] lcov 跨实例化 block×arm 合并伪影：__heap_select 的 for 循环臂在 partial_sort/nth_element 的多个实例化（int / shared_ptr / 函数对象 / 函数指针 comp）间块号冲突；对应循环体与替换路径已由 heap_select_paths_test 与 partial_sort/nth_element 用例真实覆盖，行覆盖 100%
+

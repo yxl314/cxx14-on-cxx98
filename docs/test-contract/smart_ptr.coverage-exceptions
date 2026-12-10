@@ -11,20 +11,20 @@
 # 本文件共 11 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/smart_ptr/shared_ptr.hpp
-cxx14/smart_ptr/shared_ptr.hpp:608 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
-cxx14/smart_ptr/shared_ptr.hpp:802 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
-cxx14/smart_ptr/shared_ptr.hpp:875 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:606 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:800 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
+cxx14/smart_ptr/shared_ptr.hpp:873 sha=c2b7df6201fd [EH] gcov cleanup landing-pad（函数体已执行；该行仅异常清理边，gcov 行映射）
 
 ## cxx14/smart_ptr/shared_ptr_atomic.hpp
-cxx14/smart_ptr/shared_ptr_atomic.hpp:250 sha=0ddfb2b113a0 [EH] 比较谓词调用点 EH 落板残臂（正常路径已执行；-O0 call-site EH 记账）
-cxx14/smart_ptr/shared_ptr_atomic.hpp:278 sha=0ddfb2b113a0 [EH] 同上（const 比较重载）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:260 sha=0ddfb2b113a0 [EH] 比较谓词调用点 EH 落板残臂（正常路径已执行；-O0 call-site EH 记账）
+cxx14/smart_ptr/shared_ptr_atomic.hpp:288 sha=0ddfb2b113a0 [EH] 同上（const 比较重载）
 
 ## cxx14/smart_ptr/shared_ptr_base.hpp
-cxx14/smart_ptr/shared_ptr_base.hpp:410 sha=02532c49d803 [nondeterministic] _M_add_ref_lock 的 CAS 重试臂：仅另一线程并发修改引用计数时重试，单线程确定性用例首次 CAS 必成功
-cxx14/smart_ptr/shared_ptr_base.hpp:454 sha=02532c49d803 [nondeterministic] _M_add_ref_lock_nothrow 的 CAS 重试臂（同上，非确定性竞争才可达）
-cxx14/smart_ptr/shared_ptr_base.hpp:649 sha=7a7b9fc07b6b [platform] -fno-rtti 构建分支（CXX14_COMPILER_HAS_RTTI=0 时 get_deleter 不比较 typeid；当前 RTTI 构建不实例化）
-cxx14/smart_ptr/shared_ptr_base.hpp:1987 sha=b968d0bfde78 [defensive] __weak_ptr::_M_assign 的 else 臂：合式程序 enable_shared_from_this 只绑定一次；重复绑定属双所有权/UB
+cxx14/smart_ptr/shared_ptr_base.hpp:459 sha=02532c49d803 [nondeterministic] _M_add_ref_lock 的 CAS 重试臂：仅另一线程并发修改引用计数时重试，单线程确定性用例首次 CAS 必成功
+cxx14/smart_ptr/shared_ptr_base.hpp:503 sha=02532c49d803 [nondeterministic] _M_add_ref_lock_nothrow 的 CAS 重试臂（同上，非确定性竞争才可达）
+cxx14/smart_ptr/shared_ptr_base.hpp:698 sha=7a7b9fc07b6b [platform] -fno-rtti 构建分支（CXX14_HAS_RTTI=0 时 get_deleter 不比较 typeid；当前 RTTI 构建不实例化）
+cxx14/smart_ptr/shared_ptr_base.hpp:2028 sha=b968d0bfde78 [defensive] __weak_ptr::_M_assign 的 else 臂：合式程序 enable_shared_from_this 只绑定一次；重复绑定属双所有权/UB
 
 ## cxx14/smart_ptr/unique_ptr.hpp
-cxx14/smart_ptr/unique_ptr.hpp:666 sha=2997b359333a [defensive] C++98 安全布尔占位成员（只取地址、无调用点；函数体永不执行）
-cxx14/smart_ptr/unique_ptr.hpp:987 sha=2997b359333a [defensive] C++98 安全布尔占位成员（同上）
+cxx14/smart_ptr/unique_ptr.hpp:640 sha=2997b359333a [defensive] C++98 安全布尔占位成员（只取地址、无调用点；函数体永不执行）
+cxx14/smart_ptr/unique_ptr.hpp:961 sha=2997b359333a [defensive] C++98 安全布尔占位成员（同上）

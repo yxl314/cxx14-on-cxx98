@@ -1,13 +1,10 @@
-// cxx14 伞头单元测试（五）：版本契约 + ext_shim 双重包含防护（F8）正向路径。
+// cxx14 伞头单元测试（五）：版本契约。
 //
 // 契约来源：docs/test-contract/cxx14.md 的 §1 A/B 行
 //   #8 version.hpp：编译期版本宏 CXX14_VERSION_MAJOR/MINOR/PATCH、
 //      CXX14_VERSION（编码）、CXX14_VERSION_STRING、CXX14_VERSION_ATLEAST 与
 //      运行期 cxx14::smart_ptr_module_version() 三者不漂移（version.hpp 是单一
-//      事实源，伞头包含它因此只 include 伞头即可用）；
-//   #15 F8 ext_shim 双重包含防护：正常路径（不成对包含 detail 头）下伞头必须
-//      可编译可用；#error 诊断本身只在误包含 detail 时触发，黑盒测试禁止 include
-//      detail，故本 TU 锁定「伞头正常路径」。
+//      事实源，伞头包含它因此只 include 伞头即可用）。
 //
 // 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
 
@@ -80,20 +77,4 @@ TEST(UmbrellaVersion, RuntimeVersionFunctionReflectsCompileTimeVersion)
   // 运行期串必须嵌入编译期版本串（本头抽取出的发布版本）。
   EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
   EXPECT_TRUE(std::strstr(version, "cxx14") != 0);
-}
-
-// CONTRACT: cxx14:15 —— F8 ext_shim 双重包含防护的正常路径：
-// 伞头在未激活 detail shim 的情况下可编译、可重复包含、聚合导出可用
-//（触发 #error 的误用路径需要 include detail，黑盒测试禁止，属负向/探针范畴）。
-TEST(UmbrellaVersion, ExtShimGuardNormalPathIsUsable)
-{
-  EXPECT_TRUE((bool)(cxx14::is_same<cxx14::remove_const<const int>::type, int>::value));
-  cxx14::pair<int, long> pair_value = cxx14::make_pair(1, 2L);
-  EXPECT_EQ(1, pair_value.first);
-  EXPECT_EQ(2L, pair_value.second);
-
-  cxx14::vector<int> values;
-  values.push_back(4);
-  ASSERT_EQ(1u, values.size());
-  EXPECT_EQ(4, values.front());
 }

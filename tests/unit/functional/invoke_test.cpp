@@ -362,3 +362,18 @@ TEST(FunctionalInvoke, PlainMemberFunctionArities)
   EXPECT_EQ(88, cxx14::invoke(acc7, &pointer_widget,
                               a1, a2, a3, a4, a5, a6, a7));
 }
+
+// 成员函数经「对象指针」调用的 0 元 / const 3 元形态（invoke 分派表补齐指针形态）。
+TEST(FunctionalInvoke, MemberFunctionPointerObjectZeroAndConstThree)
+{
+  functional_test::Widget widget(5);
+  functional_test::Widget *pointer = &widget;
+  int a1 = 1;
+  int a2 = 2;
+  int a3 = 3;
+
+  EXPECT_EQ(5, cxx14::invoke(&functional_test::Widget::read, pointer));
+  EXPECT_EQ(5, cxx14::invoke(&functional_test::Widget::read_const, pointer));
+  EXPECT_EQ(6, cxx14::invoke(&functional_test::Widget::sum3, pointer,
+                             a1, a2, a3));
+}

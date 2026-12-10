@@ -153,7 +153,7 @@ EOF
 g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp -o /tmp/f12.o
 # 结果：rc=0，0 warning/0 error —— _M_manager switch 的 default 兜底在
 # __get_type_info 被条件编译剔除后仍全枚举覆盖（无 -Wswitch），target_type/target
-# 按 CXX14_COMPILER_HAS_RTTI 正确剔除。覆盖 9 档 function 的 clone/destroy/invoke。
+# 按 CXX14_HAS_RTTI 正确剔除。覆盖 9 档 function 的 clone/destroy/invoke。
 ```
 
 ## 7. 完成核对清单
