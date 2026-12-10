@@ -10,8 +10,7 @@
 //     允许 -D 覆盖）；
 //   * 单值选择：CXX14_ATOMIC_BACKEND_ID ∈ {atomic, sync, msvc, lock}
 //     （-DCXX14_FORCE_{ATOMIC,SYNC,LOCK}_BACKEND 显式覆盖优先）；
-//   * 派生使用名：CXX14_ATOMIC_USE_{BUILTINS,SYNC,MSVC,ALWAYS_LOCK_FREE}
-//     （= 对应能力宏，消费点不动）、ATOMIC_*_LOCK_FREE、CXX14_DETAIL_CPU_RELAX。
+//   * 派生物：ATOMIC_*_LOCK_FREE、CXX14_DETAIL_CPU_RELAX。
 // 选择规则：__atomic_* > __sync_* > MSVC _Interlocked* > 锁池。
 // 本文件是 compiler 轴后端：允许读编译器原始宏/写扩展拼写；业务头与 select/
 // 不得模仿。
@@ -284,12 +283,5 @@
 #  define ATOMIC_POINTER_LOCK_FREE CXX14_ATOMIC_FALLBACK_LOCK_FREE
 # endif
 #endif
-
-/* 业务头归一化消费名（由能力宏派生；消费点不动）：能力事实仍由本后端探测，
- * 业务头只用这些名字。 */
-#define CXX14_ATOMIC_USE_BUILTINS          CXX14_HAS_ATOMIC_BUILTINS
-#define CXX14_ATOMIC_USE_SYNC              CXX14_HAS_SYNC_BUILTINS
-#define CXX14_ATOMIC_USE_MSVC              CXX14_HAS_MSVC_ATOMIC
-#define CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE  CXX14_HAS_ALWAYS_LOCK_FREE
 
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_BACKEND_HPP

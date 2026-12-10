@@ -80,7 +80,7 @@ CXX14_SYSTEM_HEADER
 
 /* GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；用空宏 / throw() 逐字保留
  * 原文关键字。用户 TU 可能自带同名兼容宏，本头**恒临时覆盖**这两个名字（本库纯
- * C++98 单一标准），并用 push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一
+ * C++98 单一标准），并用 push_macro/pop_macro 成对保存/恢复（与本库其它宏窗口同一
  * 手法），保证 #include 本头前后用户宏状态不变——不能无条件 #undef 用户宏。 */
 # if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")

@@ -1,7 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr.h —— 纯 C++98 移植版。
-// 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；C++98 等价物见
-// <cxx14/detail/platform/support/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp。
-// 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_SHARED）。
+// 保留 GCC 原文结构，只替换 C++98 缺失的语法/设施；C++11 设施用 cxx14 自身
+// 等价物，内部实现见 shared_ptr_base.hpp。
 //
 // B 类边界：make_shared / allocate_shared 变参上限 **0~8**（0~4 元逐字保留，
 // 5~8 元宏生成；9 元及以上不能编译）；移动一律 `cxx14::tag<T>` 载体，调用点写
@@ -60,10 +59,10 @@
 
 #ifndef CXX14_SHARED_PTR_H
 #define CXX14_SHARED_PTR_H 1
-#ifndef CXX14_EXT_SHIM_ACTIVE
-#include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
-# define CXX14_EXT_SHIM_OWNS_SHARED 1
-#endif
+#include <functional>
+#include <new>
+#include <ostream>
+
 #include "shared_ptr_base.hpp"
 #include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
@@ -132,15 +131,14 @@
     inline shared_ptr<_Tp>                                                     \
     make_shared(CXX14_DETAIL_PP_CONST_PARAMS_##n)                                     \
     {                                                                          \
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;                    \
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>()              \
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;                    \
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>()              \
                                          CXX14_DETAIL_PP_COMMA_IF_##n                 \
                                          CXX14_DETAIL_PP_ARG_NAMES_##n);              \
     }
 
 namespace cxx14
 {
-CXX14_BEGIN_NAMESPACE_VERSION
 
   // make_shared/allocate_shared 的 1 元裸非 const 左值引用转发用 trait。
   // reference_wrapper<T> 左值仍走既有 _Unwrap_ref 解包路径（下方重载用
@@ -172,7 +170,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline _Del*
     get_deleter(const __shared_ptr<_Tp, _Lp>& __p) 
     {
-#if CXX14_COMPILER_HAS_RTTI
+#if CXX14_HAS_RTTI
       return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
 #else
       (void)__p; // -fno-rtti：get_deleter 不可用（文档化边界）
@@ -218,7 +216,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        *  @brief  Construct a %shared_ptr that owns the pointer @a __p.
        *  @param  __p  A pointer that is convertible to element_type*.
        *  @post   use_count() == 1 && get() == __p
-       *  @throw  std::bad_alloc, in which case @c delete @a __p is called.
+       *  @throw  ::std::bad_alloc, in which case @c delete @a __p is called.
        */
       template<typename _Tp1>
 	explicit shared_ptr(_Tp1* __p)
@@ -230,7 +228,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        *  @param  __p  A pointer.
        *  @param  __d  A deleter.
        *  @post   use_count() == 1 && get() == __p
-       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *  @throw  ::std::bad_alloc, in which case @a __d(__p) is called.
        *
        *  Requirements: _Deleter's copy constructor and destructor must
        *  not throw
@@ -247,7 +245,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        *  @param  __p  A null pointer constant.
        *  @param  __d  A deleter.
        *  @post   use_count() == 1 && get() == __p
-       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *  @throw  ::std::bad_alloc, in which case @a __d(__p) is called.
        *
        *  Requirements: _Deleter's copy constructor and destructor must
        *  not throw
@@ -265,7 +263,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        *  @param  __d  A deleter.
        *  @param  __a  An allocator.
        *  @post   use_count() == 1 && get() == __p
-       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *  @throw  ::std::bad_alloc, in which case @a __d(__p) is called.
        *
        *  Requirements: _Deleter's copy constructor and destructor must
        *  not throw _Alloc's copy constructor and destructor must not
@@ -275,7 +273,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        */
       template<typename _Tp1, typename _Deleter, typename _Alloc>
 	shared_ptr(_Tp1* __p, _Deleter __d, _Alloc __a)
-	: __shared_ptr<_Tp>(__p, __d, std::move(__a)) { }
+	: __shared_ptr<_Tp>(__p, __d, (__a)) { }
 
       /**
        *  @brief  Construct a %shared_ptr that owns a null pointer
@@ -284,7 +282,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        *  @param  __d  A deleter.
        *  @param  __a  An allocator.
        *  @post   use_count() == 1 && get() == __p
-       *  @throw  std::bad_alloc, in which case @a __d(__p) is called.
+       *  @throw  ::std::bad_alloc, in which case @a __d(__p) is called.
        *
        *  Requirements: _Deleter's copy constructor and destructor must
        *  not throw _Alloc's copy constructor and destructor must not
@@ -294,7 +292,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
        */
       template<typename _Deleter, typename _Alloc>
 	shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
-	: __shared_ptr<_Tp>(__p, __d, std::move(__a)) { }
+	: __shared_ptr<_Tp>(__p, __d, (__a)) { }
 
       // Aliasing constructor
 
@@ -356,7 +354,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	: __shared_ptr<_Tp>(__r) { }
 
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 2399. shared_ptr's constructor from unique_ptr should be constrained
       template<typename _Tp1, typename _Del>
 	shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
@@ -467,8 +465,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
 
       // This constructor is non-standard, it is used by weak_ptr::lock().
-      shared_ptr(const weak_ptr<_Tp>& __r, std::nothrow_t)
-      : __shared_ptr<_Tp>(__r, std::nothrow) { }
+      shared_ptr(const weak_ptr<_Tp>& __r, ::std::nothrow_t)
+      : __shared_ptr<_Tp>(__r, ::std::nothrow) { }
 
       friend class weak_ptr<_Tp>;
     };
@@ -511,23 +509,23 @@ CXX14_BEGIN_NAMESPACE_VERSION
     operator<(const shared_ptr<_Tp1>& __a,
 	      const shared_ptr<_Tp2>& __b) 
     {
-      // 注意：不能用 cxx14::std 的 C++98 shim（common_type）——它对任意异型
+      // 注意：不能用库内 C++98 等价物（common_type）——它对任意异型
       // 指针退化为 const void*，丢失派生→基地址调整，使同一对象在
       // shared_ptr<D> / shared_ptr<B2> 下既能 == 又 <（破坏严格弱序）。
       // cxx14::common_type 用条件表达式语义，得到标准的复合指针类型。
       typedef typename cxx14::common_type<_Tp1*, _Tp2*>::type _CT;
-      return std::less<_CT>()(__a.get(), __b.get());
+      return ::std::less<_CT>()(__a.get(), __b.get());
     }
 
   template<typename _Tp>
     inline bool
     operator<(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(__a.get(), 0); }
+    { return ::std::less<_Tp*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
     operator<(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return std::less<_Tp*>()(0, __a.get()); }
+    { return ::std::less<_Tp*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -554,12 +552,12 @@ CXX14_BEGIN_NAMESPACE_VERSION
   template<typename _Tp>
     inline bool
     operator>(const shared_ptr<_Tp>& __a, nullptr_t) 
-    { return std::less<_Tp*>()(0, __a.get()); }
+    { return ::std::less<_Tp*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
     operator>(nullptr_t, const shared_ptr<_Tp>& __a) 
-    { return std::less<_Tp*>()(__a.get(), 0); }
+    { return ::std::less<_Tp*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
@@ -679,7 +677,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       shared_ptr<_Tp>
       lock() const 
-      { return shared_ptr<_Tp>(*this, std::nothrow); }
+      { return shared_ptr<_Tp>(*this, ::std::nothrow); }
     };
 
   // 20.7.2.3.6 weak_ptr specialized algorithms.
@@ -836,23 +834,23 @@ CXX14_BEGIN_NAMESPACE_VERSION
    *  @brief  Create an object that is owned by a shared_ptr.
    *  @param  __args  Arguments for the @a _Tp object's constructor.
    *  @return A shared_ptr that owns the newly created object.
-   *  @throw  std::bad_alloc, or an exception thrown from the
+   *  @throw  ::std::bad_alloc, or an exception thrown from the
    *          constructor of @a _Tp.
    */
   template<typename _Tp>
     inline shared_ptr<_Tp>
     make_shared()
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>());
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>());
     }
 
   template<typename _Tp, typename _A1>
     inline shared_ptr<_Tp>
     make_shared(const _A1& __a1)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>(),
 				       __a1);
     }
 
@@ -868,9 +866,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
 	shared_ptr<_Tp> >::type
     make_shared(_A1& __a1)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
       return cxx14::allocate_shared<_Tp>(
-	  std::allocator<_Tp_nc>(),
+	  ::cxx14::allocator<_Tp_nc>(),
 	  cxx14::detail::smart_ptr::_Ref_arg<_A1>(__a1));
     }
 
@@ -878,8 +876,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline shared_ptr<_Tp>
     make_shared(const _A1& __a1, const _A2& __a2)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>(),
 				       __a1, __a2);
     }
 
@@ -887,8 +885,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline shared_ptr<_Tp>
     make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>(),
 				       __a1, __a2, __a3);
     }
 
@@ -896,8 +894,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     inline shared_ptr<_Tp>
     make_shared(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
     {
-      typedef typename std::remove_const<_Tp>::type _Tp_nc;
-      return cxx14::allocate_shared<_Tp>(std::allocator<_Tp_nc>(),
+      typedef typename ::cxx14::remove_const<_Tp>::type _Tp_nc;
+      return cxx14::allocate_shared<_Tp>(::cxx14::allocator<_Tp_nc>(),
 				       __a1, __a2, __a3, __a4);
     }
 
@@ -915,21 +913,16 @@ CXX14_BEGIN_NAMESPACE_VERSION
     {
       size_t
       operator()(const shared_ptr<_Tp>& __s) const 
-      { return std::hash<_Tp*>()(__s.get()); }
+      { return ::cxx14::hash<_Tp*>()(__s.get()); }
     };
 
   // @} group pointer_abstractions
 
-CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // C++98 无法原样编译的 GCC 原文（相邻 `>>`、函数模板默认模板实参等）见
 // third_party/gcc-6.4/reference/bits/shared_ptr.h；正文用 `> >` 与等价 typedef 改写。
 
-#ifdef CXX14_EXT_SHIM_OWNS_SHARED
-# undef CXX14_EXT_SHIM_OWNS_SHARED
-#include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
-#endif
 
 /* 5~8 元生成宏用后回收：只在本头内生效，不污染包含者。 */
 #undef CXX14_GEN_SHARED_PTR_TAG_CTOR

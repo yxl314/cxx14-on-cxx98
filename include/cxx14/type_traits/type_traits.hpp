@@ -4167,12 +4167,6 @@ struct aligned_union<Len, detail::none, detail::none, detail::none,
  *   - tag 是标识符片段，与 __LINE__ 拼接以避免同一作用域重名；
  *   - cond 含逗号（模板实参）时用括号包一层，例如
  *     CXX14_STATIC_ASSERT((is_same<int, int>::value), tag)。 */
-#if CXX14_COMPILER_KNOWN
-#define CXX14_DETAIL_UNUSED CXX14_ATTRIBUTE_UNUSED
-#else
-#define CXX14_DETAIL_UNUSED
-#endif
-
 namespace cxx14
 {
 namespace detail
@@ -4191,16 +4185,16 @@ struct static_assertion<true>
 #define CXX14_STATIC_ASSERT(cond, tag)                                       \
 	typedef ::cxx14::detail::static_assertion<(bool)(cond)>::type           \
 		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
-			CXX14_DETAIL_UNUSED
+			CXX14_ATTRIBUTE_UNUSED
 
 // 依赖上下文版本：条件依赖模板参数（类模板内部）时，类型名是依赖名，
 // C++98 要求加 typename。非依赖上下文请用 CXX14_STATIC_ASSERT。
 #define CXX14_STATIC_ASSERT_DEPENDENT(cond, tag)                             \
 	typedef typename ::cxx14::detail::static_assertion<(bool)(cond)>::type  \
 		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
-			CXX14_DETAIL_UNUSED
+			CXX14_ATTRIBUTE_UNUSED
 
-// 内部宏清理（F7）：只清「仅在本头内展开」的宏；CXX14_DETAIL_UNUSED /
+// 内部宏清理（F7）：只清「仅在本头内展开」的宏；CXX14_ATTRIBUTE_UNUSED /
 // CXX14_STATIC_ASSERT* 会被其它模块头在展开点使用，保留。
 // CXX14_DETAIL_PP_CAT 由 detail/variadic_pp.hpp 提供（P22/D12），在本头不再定义。
 // 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。

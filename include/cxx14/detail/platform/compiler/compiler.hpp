@@ -30,7 +30,6 @@
 #include <cxx14/detail/platform/compiler/version.hpp>
 #include <cxx14/detail/platform/compiler/traits.hpp>
 #include <cxx14/detail/platform/compiler/types.hpp>
-#include <cxx14/detail/platform/compiler/diagnostics.hpp>
 #include <cxx14/detail/platform/compiler/attributes.hpp>
 #include <cxx14/detail/platform/compiler/builtins.hpp>
 

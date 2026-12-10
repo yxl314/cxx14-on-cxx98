@@ -1,7 +1,6 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_atomic.h —— 纯 C++98 移植版。
-// 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；等价物见
-// <cxx14/detail/platform/support/ext_shim.hpp>，shared_ptr 本体见 shared_ptr.hpp。
-// 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_ATOMIC）。
+// 保留 GCC 原文结构，只替换 C++98 缺失的语法/设施；shared_ptr 本体见
+// shared_ptr.hpp。
 //
 // API 契约（docs/cxx14差分-04-并发套件.md §1.7；T2 单序政策）
 //
@@ -49,15 +48,34 @@
 
 #ifndef CXX14_SHARED_PTR_ATOMIC_H
 #define CXX14_SHARED_PTR_ATOMIC_H 1
-#ifndef CXX14_EXT_SHIM_ACTIVE
-#include <cxx14/smart_ptr/detail/ext_shim_include.hpp>
-# define CXX14_EXT_SHIM_OWNS_ATOMIC 1
-#endif
+#include <cstddef>
+
 #include "shared_ptr.hpp"
 
 namespace cxx14
 {
-CXX14_BEGIN_NAMESPACE_VERSION
+
+/* 对象地址锁池：_Sp_locker 按地址散列到 64 把自旋锁之一；用类模板静态成员
+ * 保证头文件内单一定义（同一 TU 一份，动态初始化在 main 之前）。GCC 把等价
+ * 实现放在库的 .cc，本移植是 header-only，故收在本头。 */
+namespace _Sp_lock_pool_impl
+{
+enum { _S_count = 64 };
+
+inline unsigned char
+_Sp_key(const void* __p)
+{
+  std::size_t __i = reinterpret_cast<std::size_t>(__p) >> 4;
+  return static_cast<unsigned char>(__i & (_S_count - 1));
+}
+
+inline spinlock&
+_Sp_lock(unsigned char __key)
+{
+  static spinlock _S_locks[_S_count];
+  return _S_locks[__key];
+}
+} // namespace _Sp_lock_pool_impl
 
   /**
    * @addtogroup pointer_abstractions
@@ -69,7 +87,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
     _Sp_locker(const _Sp_locker&);
     _Sp_locker& operator=(const _Sp_locker&);
 
-#ifdef CXX14_GTHREADS
     explicit
     _Sp_locker(const void*) ;
     _Sp_locker(const void*, const void*) ;
@@ -78,9 +95,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
   private:
     unsigned char _M_key1;
     unsigned char _M_key2;
-#else
-    explicit _Sp_locker(const void*, const void* = 0) { }
-#endif
 };
 
 // GCC 把 _Sp_locker 的实现放在库的 .cc 里（bits/concurrence.h 的 __mutex 池）；
@@ -89,35 +103,35 @@ CXX14_BEGIN_NAMESPACE_VERSION
 inline
 _Sp_locker::_Sp_locker(const void* __p)
 {
-  _M_key1 = _Sp_impl::_Sp_lock_pool_t::_S_key(__p);
+  _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
   _M_key2 = _M_key1;
-  _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).lock();
+  _Sp_lock_pool_impl::_Sp_lock(_M_key1).lock();
 }
 
 inline
 _Sp_locker::_Sp_locker(const void* __p, const void* __q)
 {
-  _M_key1 = _Sp_impl::_Sp_lock_pool_t::_S_key(__p);
-  _M_key2 = _Sp_impl::_Sp_lock_pool_t::_S_key(__q);
+  _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
+  _M_key2 = _Sp_lock_pool_impl::_Sp_key(__q);
   if (_M_key1 == _M_key2)
     {
-      _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).lock();
+      _Sp_lock_pool_impl::_Sp_lock(_M_key1).lock();
     }
   else
     {
-      if (&_Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1)
-	  < &_Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key2))
+      if (&_Sp_lock_pool_impl::_Sp_lock(_M_key1)
+	  < &_Sp_lock_pool_impl::_Sp_lock(_M_key2))
 	{
-	  _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).lock();
-	  _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key2).lock();
+	  _Sp_lock_pool_impl::_Sp_lock(_M_key1).lock();
+	  _Sp_lock_pool_impl::_Sp_lock(_M_key2).lock();
 	}
       else
 	{
 	  unsigned char __tmp = _M_key1;
 	  _M_key1 = _M_key2;
 	  _M_key2 = __tmp;
-	  _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).lock();
-	  _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key2).lock();
+	  _Sp_lock_pool_impl::_Sp_lock(_M_key1).lock();
+	  _Sp_lock_pool_impl::_Sp_lock(_M_key2).lock();
 	}
     }
 }
@@ -127,11 +141,11 @@ _Sp_locker::~_Sp_locker()
 {
   if (_M_key1 != _M_key2)
     {
-      _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key2).unlock();
-      _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).unlock();
+      _Sp_lock_pool_impl::_Sp_lock(_M_key2).unlock();
+      _Sp_lock_pool_impl::_Sp_lock(_M_key1).unlock();
     }
   else
-    _Sp_impl::_Sp_lock_pool_t::_S_lock(_M_key1).unlock();
+    _Sp_lock_pool_impl::_Sp_lock(_M_key1).unlock();
 }
 
   /**
@@ -145,11 +159,7 @@ _Sp_locker::~_Sp_locker()
     atomic_is_lock_free(const __shared_ptr<_Tp, _Lp>* __p)
     {
       (void)__p; // 本实现用自旋锁串行化，恒非 lock-free（与 GCC 语义一致）
-#ifdef CXX14_GTHREADS
-      return CXX14_PLATFORM_THREAD_ACTIVE_P() == 0;
-#else
-      return true;
-#endif
+      return false;
     }
 
   template<typename _Tp>
@@ -298,15 +308,10 @@ _Sp_locker::~_Sp_locker()
 
   // @} group pointer_abstractions
 
-CXX14_END_NAMESPACE_VERSION
 } // namespace
 
 // GCC 原文的相邻 `>>` 在 C++98 必须写成 `> >`；正文用 `> >` 与 typedef 改写
 // （原文见 third_party/gcc-6.4 参考树）。
 
-#ifdef CXX14_EXT_SHIM_OWNS_ATOMIC
-# undef CXX14_EXT_SHIM_OWNS_ATOMIC
-#include <cxx14/smart_ptr/detail/ext_shim_end_include.hpp>
-#endif
 
 #endif // CXX14_SHARED_PTR_ATOMIC_H

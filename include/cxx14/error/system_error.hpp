@@ -42,7 +42,7 @@
 namespace cxx14
 {
 
-using ::std::string;  // 宿主 std（ext_shim 的 cxx14::std 不引入 <string>）
+using ::std::string;  // 宿主 std（本库不在 cxx14 内注入 std 名字）
 
 struct error_code;
 struct error_condition;

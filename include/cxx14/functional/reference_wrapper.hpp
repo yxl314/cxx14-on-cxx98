@@ -6,7 +6,7 @@
 // = delete -> 不实现（C++98 无右值引用）；operator() 变参 + forward -> 0~8 元定长
 // 重载（实参按值，与 invoke 一致）；std::invoke -> cxx14::invoke。
 //
-// 本类为全库唯一 reference_wrapper 定义（detail/ext_shim.hpp 的最小版已删除）。
+// 本类为全库唯一 reference_wrapper 定义（smart_ptr/functional 共享）。
 // 为保持 GCC 原文 __shared_count(unique_ptr&&) 的引用删除器路径（实参经 allocator
 // construct 后为 const 引用），额外提供 const _Tp& 构造（内部 const_cast）。
 #ifndef CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP

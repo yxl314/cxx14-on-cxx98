@@ -34,7 +34,7 @@
 //
 // 来源（GCC 6.4 libstdc++ bits/allocated_ptr.h，C++14 分支，按本库 C++98 口径
 // 改造）。这是**唯一**归属：容器支撑层 <detail/container/memory.hpp> 与
-// 智能指针兼容层 <detail/ext_shim.hpp> 都只 using 本实体。
+// 智能指针控制块（smart_ptr 模块）直接 using 本实体。
 //
 // C++98 适配：
 //   * GCC 的移动构造/移动赋值（= default / = delete）→ C++98 无移动语义；

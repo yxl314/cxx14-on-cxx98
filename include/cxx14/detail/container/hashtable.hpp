@@ -1069,7 +1069,7 @@ namespace container
 	if (!__prev_n)
 	  return 0;
 
-	// _GLIBCXX_RESOLVE_LIB_DEFECTS
+	// LWG 缺陷
 	// 526. Is it undefined if a function in the standard changes
 	// in parameters?
 	// We use one loop to find all matching nodes and another to deallocate

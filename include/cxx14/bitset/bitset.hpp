@@ -13,9 +13,6 @@
 #ifndef CXX14_BITSET_BITSET_HPP
 #define CXX14_BITSET_BITSET_HPP 1
 
-/* 词汇宏窗口：本头 push、末尾对称 pop 恢复宿主 libstdc++ 宏，避免 __try/__glibcxx_* 泄漏。 */
-#include <cxx14/bitset/detail/cxx98_vocab_begin_include.hpp>
-
 #include <climits>
 #include <cstddef>
 #include <cstdarg>
@@ -30,9 +27,6 @@
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/error/error.hpp>
-
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/bitset/detail/cxx98_vocab_include.hpp>
 
 /* BITS_PER_WORD/WORDS/BITS_PER_ULL：GCC 用内建宏，C++98 改用 <climits> 的 CHAR_BIT
  * 与 sizeof 常量表达式（均可用作数组界/模板实参）。 */
@@ -855,7 +849,7 @@ struct __shift_position<0>
 	  _M_copy_from_string(__s, __position, __n, _CharT('0'), _CharT('1'));
 	}
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 396. what are characters zero and one.
       template<class _CharT, class _Traits, class _Alloc>
 	bitset(const ::std::basic_string<_CharT, _Traits, _Alloc>& __s,
@@ -1068,7 +1062,7 @@ struct __shift_position<0>
        *  @note  These operators do no range checking and throw no exceptions,
        *         as required by DR 11 to the standard.
        *
-       *  _GLIBCXX_RESOLVE_LIB_DEFECTS Note that this implementation already
+       *  LWG 缺陷 Note that this implementation already
        *  resolves DR 11 (items 1 and 2), but does not do the range-checking
        *  required by that DR's resolution.  -pme
        *  The DR has since been changed:  range-checking is a precondition
@@ -1114,7 +1108,7 @@ struct __shift_position<0>
 	  return __result;
 	}
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 396. what are characters zero and one.
       template<class _CharT, class _Traits, class _Alloc>
 	::std::basic_string<_CharT, _Traits, _Alloc>
@@ -1125,14 +1119,14 @@ struct __shift_position<0>
 	  return __result;
 	}
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 434. bitset::to_string() hard to use.
       template<class _CharT, class _Traits>
 	::std::basic_string<_CharT, _Traits, ::std::allocator<_CharT> >
 	to_string() const
 	{ return to_string<_CharT, _Traits, ::std::allocator<_CharT> >(); }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 853. to_string needs updating with zero and one.
       template<class _CharT, class _Traits>
 	::std::basic_string<_CharT, _Traits, ::std::allocator<_CharT> >
@@ -1234,7 +1228,7 @@ struct __shift_position<0>
 	return _Unchecked_test(__position);
       }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // DR 693. std::bitset::all() missing.
       bool
       all() const 
@@ -1369,7 +1363,7 @@ struct __shift_position<0>
       const typename ::std::basic_istream<_CharT, _Traits>::sentry __sentry(__is);
       if (__sentry)
 	{
-	  __try
+	  try
 	    {
 	      /* `__i < _Nb` 在 _Nb == 0 时恒假（GCC 4.4 -Wtype-limits）。
 		 `__i != _Nb` 语义等价（__i 从 0 递增到 _Nb，无回绕风险：
@@ -1423,7 +1417,7 @@ struct __shift_position<0>
     {
       ::std::basic_string<_CharT, _Traits> __tmp;
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 396. what are characters zero and one.
       const ::std::ctype<_CharT>& __ct = ::std::use_facet< ::std::ctype<_CharT> >(__os.getloc());
       __x._M_copy_to_string(__tmp, __ct.widen('0'), __ct.widen('1'));
@@ -1460,6 +1454,4 @@ template<>
 #undef CXX14_BITSET_BITS_PER_WORD
 #undef CXX14_BITSET_BITS_PER_ULL
 
-/* 恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
-#include <cxx14/bitset/detail/cxx98_vocab_end_include.hpp>
 #endif // CXX14_BITSET_BITSET_HPP

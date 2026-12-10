@@ -9,15 +9,13 @@
 // 或 CXX14_COMPILER_HAS_<CAP>（业务头白名单形态）。
 //
 // 能力清单（每项都只由本文件一次推导）：
-//   CXX14_HAS_RTTI / CXX14_COMPILER_HAS_RTTI：RTTI 是否开启（MSVC 看 _CPPRTTI，
-//     其它看 __GXX_RTTI/_CPPRTTI）。不用 __cpp_rtti：它是编译器/libstdc++ 内建
-//     宏，宿主头 #undef 会触发 -Wbuiltin-macro-redefined。
+//   CXX14_HAS_RTTI：RTTI 是否开启（MSVC 看 _CPPRTTI，
+//     其它看 __GXX_RTTI/_CPPRTTI）。不用 __cpp_rtti：它是编译器内建宏，宿主头
+//     #undef 会触发 -Wbuiltin-macro-redefined。
 //   CXX14_COMPILER_HAS_EXCEPTIONS：是否开启 C++ 异常（__EXCEPTIONS/_CPPUNWIND）。
 //   CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE：成员指针精确探针（把
 //     `(对象 .* 成员指针)(实参...)` 放进 sizeof 未求值上下文）是否可用。
 //     g++ 4.4.7 报硬错、MSVC 19.51 把正例判 false；GCC>=5 / clang 精确。
-//   CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE：上述能力取反的旧兼容名
-//     （functional 旧调用方/测试按 defined() 读取）。
 //   CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA：`#pragma warning(push/pop/disable:n)`
 //     MSVC 方言可用（cl / clang-cl），用于定点抑制 C4180 等 MSVC 专属告警。
 //   CXX14_COMPILER_HAS_GNU_SYSTEM_HEADER_PRAGMA：`#pragma GCC system_header`
@@ -49,9 +47,6 @@
 # define CXX14_HAS_RTTI 0
 #endif
 
-/* 业务头归一化消费名：旧名保留，供测试与负向测试的 -D 覆盖。 */
-#define CXX14_COMPILER_HAS_RTTI CXX14_HAS_RTTI
-
 /* 异常探测不看编译器族（__EXCEPTIONS / _CPPUNWIND）。 */
 #if defined(__EXCEPTIONS) || defined(_CPPUNWIND)
 # define CXX14_COMPILER_HAS_EXCEPTIONS 1
@@ -65,16 +60,6 @@
 # define CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE 0
 #else
 # define CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE 1
-#endif
-
-/* 旧兼容名（functional 内部按名读取；测试/负向用例可能 -D 覆盖）。
- * 保留迁移前的 -D 覆盖语义：显式定义优先。 */
-#ifndef CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
-# if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
-#  define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 0
-# else
-#  define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
-# endif
 #endif
 
 /* MSVC 方言的 #pragma warning 封装（C4180 等定点抑制）。 */

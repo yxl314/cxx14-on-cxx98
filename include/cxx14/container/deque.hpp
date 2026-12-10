@@ -261,7 +261,7 @@ __assign_arg(_Tp& __dst, const cxx14::tag<_Tp>& __src)
       cxx14::integral_constant<bool, __has_tag_assign<_Tp>::value != 0>());
 }
 
-// 移动感知的区间搬移（GCC 6.4 _GLIBCXX_MOVE3 / _GLIBCXX_MOVE_BACKWARD3 的
+// 移动感知的区间搬移（GCC 6.4 的 move3 宏 / move_backward 宏的
 // C++98 等价）：逐元素 move_if_noexcept 赋值（有 tag 移动赋值的元素真正
 // 搬移，否则拷贝），向后处理保证重叠区间安全。
 template <typename _ForwardIterator>
@@ -951,7 +951,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	       const _Deque_iterator<_Tp, _RefR, _PtrR>& __y) 
     { return !(__x < __y); }
 
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+  // LWG 缺陷
   // According to the resolution of DR179 not only the various comparison
   // operators but also operator- must accept mixed iterator/const_iterator
   // parameters.
@@ -2190,7 +2190,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
     protected:
       // Internal constructor functions follow（[23.1.1]/9 dispatch 的辅助）。
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS 438：整数实参与迭代器实参的歧义澄清。
+      // LWG 缺陷 438：整数实参与迭代器实参的歧义澄清。
       template<typename _Integer>
         void
         _M_initialize_dispatch(_Integer __n, _Integer __x, true_type)
@@ -2541,8 +2541,8 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       iterator __next = __position;
       ++__next;
       const difference_type __index = __position - begin();
-      // R1（BUG-COMPOSITE-001 残余）：GCC 6.4 此处用 _GLIBCXX_MOVE_BACKWARD3 /
-      // _GLIBCXX_MOVE3 搬移剩余元素；C++98 用 __move_backward_a/__move_a（逐元素
+      // R1（BUG-COMPOSITE-001 残余）：GCC 6.4 此处用 move_backward 宏 /
+      // move3 宏搬移剩余元素；C++98 用 __move_backward_a/__move_a（逐元素
       // move_if_noexcept 赋值：有 tag 移动赋值的元素真移动，否则回退拷贝），
       // 使 deque<unique_ptr> 的中间/首/尾 erase 可用。
       if (static_cast<size_type>(__index) < (size() >> 1))

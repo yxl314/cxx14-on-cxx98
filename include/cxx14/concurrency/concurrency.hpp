@@ -19,17 +19,10 @@
 #ifndef CXX14_CONCURRENCY_CONCURRENCY_HPP
 #define CXX14_CONCURRENCY_CONCURRENCY_HPP 1
 
-/* libstdc++ 词汇宏窗口：聚合头 include 前诸宏状态由本头 push，末尾经对称 end
- * 头 pop 恢复（libc++/MSVC 宿主不再永久泄漏 __try/__glibcxx_* 等宏）。 */
-#include <cxx14/concurrency/detail/cxx98_vocab_begin_include.hpp>
-
 #include <cxx14/concurrency/mutex.hpp>
 #include <cxx14/concurrency/shared_mutex.hpp>
 #include <cxx14/concurrency/condition_variable.hpp>
 #include <cxx14/concurrency/thread.hpp>
 #include <cxx14/concurrency/future.hpp>
 
-
-/* 恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
-#include <cxx14/concurrency/detail/cxx98_vocab_end_include.hpp>
 #endif // CXX14_CONCURRENCY_CONCURRENCY_HPP

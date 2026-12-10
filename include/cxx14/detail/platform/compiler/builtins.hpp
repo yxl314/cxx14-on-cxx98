@@ -152,7 +152,7 @@ popcount32(unsigned int __x)
 /* 编译器/CPU 全内存屏障（seq_cst 栅栏的等价物）：
  *   GNU/Clang  : __asm__ __volatile__("" ::: "memory") —— 编译器序 + 调用方
  *                需要 CPU 序时由 __sync_synchronize 族承担（本宏只做编译屏障，
- *                与 ext_shim 原实现逐字一致；atomic 后端的 CPU 栅栏在
+ *                与平台层原实现逐字一致；atomic 后端的 CPU 栅栏在
  *                atomic_backend.hpp 用 __sync_* 与 _Interlocked 族表达）。
  *   MSVC       : _ReadWriteBarrier()（纯编译器屏障；CPU 栅栏由 _Interlocked* /
  *                _mm_mfence 在 msvc_atomic.hpp 内承担）。

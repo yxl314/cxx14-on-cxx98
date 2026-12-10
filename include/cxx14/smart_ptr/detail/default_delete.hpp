@@ -53,7 +53,7 @@ namespace memory
       }
     };
 
-  // _GLIBCXX_RESOLVE_LIB_DEFECTS
+  // LWG 缺陷
   // DR 740 - omit specialization for array objects with a compile time length
   /// Specialization for arrays, default_delete.
   template<typename _Tp>

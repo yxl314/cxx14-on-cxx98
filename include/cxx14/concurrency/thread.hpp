@@ -1,13 +1,10 @@
 #ifndef CXX14_CONCURRENCY_THREAD_HPP
 #define CXX14_CONCURRENCY_THREAD_HPP 1
 
-// 平台层宏必须在 system_header 判定前就位。本头可能作为**首个
-// include** 被单头自足编译；若 CXX14_COMPILER_* 尚未由
-// detail/platform/compiler/compiler.hpp 定义，下面的 system_header 判定不生效，
-// clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro（-Werror 下
-// FAIL）。词汇兼容宏头无 include guard、只做 #ifndef 补齐，提前包含不改变
-// 既有包含集合与语义（layer_guard 无影响）。
-#include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
+// 平台层宏必须在 system_header 判定前就位。本头可能作为**首个 include** 被单头
+// 自足编译；若 CXX14_COMPILER_* 尚未由平台层定义，下面的 system_header 判定不
+// 生效，clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro（-Werror
+// 下 FAIL）。平台层是本库唯一允许系统头/原始宏的边界，提前包含不改变语义。
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
@@ -49,7 +46,7 @@
 // 的 C++14 分支，只做 C++98 词汇替换：noexcept→throw() 宏（源码逐字保留）、
 // 移动构造→cxx14::tag<thread> 载体、变参→定长重载（callable + 最多 7 实参）、
 // unique_ptr<_State>→所有权手工转移的 _State*、std::forward/decay→const _Tp& +
-// cxx14::decay 拷贝语义、std::*→::std:: 全局限定（兼容 ext_shim）、__gthread_*→
+// cxx14::decay 拷贝语义、std::*→::std:: 全局限定、__gthread_*→
 // detail::concurrency:: 垫片、chrono/system_error→对应 cxx14 模块。
 // 保留类名、成员名（_M_id/_State/_State_impl/_M_start_thread/_M_run/
 // _S_make_state_from/_M_thread）、注释、签名形状与判断逻辑。
@@ -98,7 +95,7 @@
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 
-// GCC 6.4 原文的 noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
+// GCC 6.4 原文的 noexcept 在 C++98 不存在；与本库其它进/出宏窗口的
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
 // （本库纯 C++98 单一标准，恒覆盖 noexcept；无语言模式分支）。
 //
@@ -119,7 +116,7 @@ namespace cxx14
 
 // 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
 // bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用 using
-// 声明把同一族名字带进 cxx14，拼写一致。注意：ext_shim.hpp 在 cxx14 作用域另有
+// 声明把同一族名字带进 cxx14，拼写一致。注意：平台层在 cxx14 作用域另有
 // detail::concurrency::native_active_p 兼容声明（原子模块自旋锁用），若整族
 // using 会变成重载集而出歧义，故 CXX14_PLATFORM_THREAD_ACTIVE_P 单独用全限定名
 // 调用，其余类型/函数名逐个 using。__gthread_t 也必须 using——单线程后端下它是
@@ -189,7 +186,7 @@ using detail::concurrency::native_time_t;
   private:
     id				_M_id;
 
-    // _GLIBCXX_RESOLVE_LIB_DEFECTS
+    // LWG 缺陷
     // C++14: thread(thread&) = delete; thread(const thread&) = delete;
     // C++98: 私有未定义声明 —— 拷贝构造/拷贝赋值在编译期被拒绝。
     thread(thread&);
@@ -587,7 +584,7 @@ using detail::concurrency::native_time_t;
       }
     catch (...)
       {
-	// GCC: __catch(...) { std::terminate(); }（__forced_unwind 重抛分支
+	// GCC: catch(...) { std::terminate(); }（__forced_unwind 重抛分支
 	// 属 pthread_cancel 语义，C++98 实现不模拟，见 docs 已知边界）
 	delete __t;
 	::std::terminate();

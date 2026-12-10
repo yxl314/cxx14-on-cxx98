@@ -30,7 +30,6 @@ namespace concurrency
 {
 
 // pthread 后端（GCC: bits/gthr-posix.h）
-#define CXX14_GTHREADS 1
 
 typedef pthread_t __gthread_t;
 typedef pthread_key_t __gthread_key_t;

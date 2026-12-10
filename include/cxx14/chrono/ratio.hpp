@@ -72,12 +72,12 @@ using detail::uintmax_t;
 using detail::int64_t;
 using detail::uint64_t;
 
-/* GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
+/* GCC 6.4 原文的 constexpr 在 C++98 不存在；与本库其它进/出宏窗口的
  * nullptr→0 / final→空 同一手法，用 `const` 宏逐字保留原文行。
  *
  * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头恒临时
  * 覆盖（纯 C++98 单一标准，即便 C++14 编译器也按 C++98 语义），并用
- * push_macro/pop_macro 成对保存/恢复（同 ext_shim.hpp 手法），保证 #include
+ * push_macro/pop_macro 成对保存/恢复，保证 #include
  * 前后用户宏状态不变。 */
 # if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")

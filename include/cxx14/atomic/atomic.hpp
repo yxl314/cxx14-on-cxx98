@@ -25,9 +25,6 @@
 #ifndef CXX14_ATOMIC_HPP
 #define CXX14_ATOMIC_HPP 1
 
-/* 词汇宏窗口：本头 push、末尾对称 pop 恢复宿主 libstdc++ 宏，避免 __try/__glibcxx_* 泄漏。 */
-#include <cxx14/atomic/detail/cxx98_vocab_begin_include.hpp>
-
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 atomic_base.h 的指针类型双关
 // （CXX14_ATOMIC_RAW_FETCH_ADD 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
 // 本身如此（其头作为系统头屏蔽该告警）。本移植头是用户头，故仅在 GCC < 4.6 上
@@ -65,27 +62,12 @@ CXX14_SYSTEM_HEADER
 /* GCC < 4.7 补齐 __ATOMIC_* 常量与 __is_final；须在能力探测/后端实现之前包含。 */
 #include <cxx14/atomic/detail/pre47_compat_include.hpp>
 
-// GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
-#include <cxx14/atomic/detail/cxx98_vocab_include.hpp>
-
 /* 后端选择与无锁属性宏在 detail/platform/compiler/atomic_backend.hpp；本头只消费归一化结果。 */
 #include <cxx14/detail/platform/platform.hpp>
 
 /* 纯 C++98 词汇适配：上游 GCC 6.4 源码里的 C++11 关键字 token 已在代码中无条件改写
  * （noexcept->throw()、constexpr->inline、alignas(...) 删除、alignof 无使用），头内不再宏化关键字。 */
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
-#define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE
-/* libstdc++ 的 __glibcxx_assert 在非 _GLIBCXX_ASSERTIONS 档是空宏，GCC 原文里被断言的
- * 局部变量会"未使用"（-Wextra 警告）；本头改成只做 sizeof 引用的零开销断言。
- * 用 push_macro/pop_macro 配对，末尾恢复宿主定义，不污染包含方 TU。 */
-#if CXX14_COMPILER_KNOWN
-# pragma push_macro("__glibcxx_assert")
-# define CXX14_DETAIL_ATOMIC_ASSERT_PUSHED 1
-#endif
-#ifdef __glibcxx_assert
-# undef __glibcxx_assert
-#endif
-#define __glibcxx_assert(_Condition) ((void)sizeof(_Condition))
 /* C 类不提供 atomic_char16_t/atomic_char32_t：C++98 无该类型，也不用宏伪造标准类型名。 */
 
 namespace cxx14
@@ -186,10 +168,10 @@ public:
 
 	void lock()
 	{
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 		while (CXX14_ATOMIC_RAW_TEST_AND_SET(&_M_lock, __ATOMIC_ACQUIRE))
 			CXX14_DETAIL_CPU_RELAX();
-#elif CXX14_ATOMIC_USE_MSVC
+#elif CXX14_HAS_MSVC_ATOMIC
 		while (detail::msvc_atomic::flag_test_and_set(&_M_lock))
 			CXX14_DETAIL_CPU_RELAX();
 #else
@@ -200,9 +182,9 @@ public:
 
 	bool try_lock()
 	{
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 		return !CXX14_ATOMIC_RAW_TEST_AND_SET(&_M_lock, __ATOMIC_ACQUIRE);
-#elif CXX14_ATOMIC_USE_MSVC
+#elif CXX14_HAS_MSVC_ATOMIC
 		return !detail::msvc_atomic::flag_test_and_set(&_M_lock);
 #else
 		return CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(&_M_lock, 1) == 0;
@@ -211,9 +193,9 @@ public:
 
 	void unlock()
 	{
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 		CXX14_ATOMIC_RAW_CLEAR(&_M_lock, __ATOMIC_RELEASE);
-#elif CXX14_ATOMIC_USE_MSVC
+#elif CXX14_HAS_MSVC_ATOMIC
 		// 单序政策：clear 用 seq_cst 全栅栏实现（比 GCC 原文的 release 更强，合法）。
 		detail::msvc_atomic::flag_clear(&_M_lock);
 #else
@@ -291,7 +273,7 @@ typedef spinlock_pool<atomic_lock_pool_tag> atomic_lock_pool;
  * @brief 编译期"该类型原子宽度是否恒定无锁"的判据。
  * 有 ALWAYS_LOCK_FREE 时直接问编译器（避免 8 字节原子拖进 libatomic）；否则按"不宽于指针"近似。
  */
-#if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
+#if CXX14_HAS_ALWAYS_LOCK_FREE
 template <typename T>
 struct compile_time_lock_free
 {
@@ -303,7 +285,7 @@ struct compile_time_lock_free
 		value = CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0
 	};
 };
-#elif CXX14_ATOMIC_USE_MSVC
+#elif CXX14_HAS_MSVC_ATOMIC
 /* MSVC 后端覆盖的 1/2/4/8 字节宽度在 x86/x64 上恒无锁。 */
 template <typename T>
 struct compile_time_lock_free
@@ -323,7 +305,7 @@ template <typename T>
 struct selected_backend
 {
 #if (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_ATOMIC) \
-    && CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE \
+    && CXX14_HAS_ALWAYS_LOCK_FREE \
     && !defined(CXX14_FORCE_ATOMIC_BACKEND)
 	enum
 	{
@@ -343,7 +325,7 @@ struct selected_backend
 		            : CXX14_ATOMIC_BACKEND_ID_LOCK
 	};
 #elif (CXX14_ATOMIC_BACKEND_ID == CXX14_ATOMIC_BACKEND_ID_MSVC) \
-    && CXX14_ATOMIC_USE_MSVC
+    && CXX14_HAS_MSVC_ATOMIC
 	enum
 	{
 		value = compile_time_lock_free<T>::value
@@ -364,7 +346,7 @@ struct selected_backend
 template <typename T>
 struct lock_free_check
 {
-#if CXX14_ATOMIC_USE_ALWAYS_LOCK_FREE
+#if CXX14_HAS_ALWAYS_LOCK_FREE
 	enum
 	{
 		value = (static_cast<int>(selected_backend<T>::value)
@@ -372,7 +354,7 @@ struct lock_free_check
 		            ? 0
 		            : (CXX14_ATOMIC_RAW_ALWAYS_LOCK_FREE(sizeof(T), 0) ? 1 : 0)
 	};
-#elif CXX14_ATOMIC_USE_MSVC
+#elif CXX14_HAS_MSVC_ATOMIC
 	/* BUG-ATOMIC-006 修复：与上面两个后端分支同源——先尊重 selected_backend，
 	 * FORCE_LOCK_BACKEND（或宽类型降级）时 selected_backend==lock => 非无锁；
 	 * 只有后端确为 MSVC _Interlocked* 路径时才按宽度判据报 true。
@@ -402,7 +384,7 @@ struct lock_free_check
 template <int Backend, typename T>
 struct atomic_ops;
 
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
 /// __atomic_* 后端：一律 `__ATOMIC_SEQ_CST`（T1：单一强序）。
 template <typename T>
 struct atomic_ops<atomic_backend_atomic, T>
@@ -475,9 +457,9 @@ struct atomic_ops<atomic_backend_atomic, T>
 		return CXX14_ATOMIC_RAW_SUB_FETCH(address, value, __ATOMIC_SEQ_CST);
 	}
 };
-#endif // CXX14_ATOMIC_USE_BUILTINS
+#endif // CXX14_HAS_ATOMIC_BUILTINS
 
-#if CXX14_ATOMIC_USE_SYNC
+#if CXX14_HAS_SYNC_BUILTINS
 /// __sync_* 后端：__sync_* 本身即全栅栏，前后补 CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE()；语义 seq_cst。
 template <typename T>
 struct atomic_ops<atomic_backend_sync, T>
@@ -585,9 +567,9 @@ struct atomic_ops<atomic_backend_sync, T>
 		return nv;
 	}
 };
-#endif // CXX14_ATOMIC_USE_SYNC
+#endif // CXX14_HAS_SYNC_BUILTINS
 
-#if CXX14_ATOMIC_USE_MSVC
+#if CXX14_HAS_MSVC_ATOMIC
 /// MSVC xxx_Interlocked* 后端：全部操作 seq_cst（见 detail/platform/compiler/msvc_atomic.hpp）。
 /// 只覆盖 1/2/4/8 字节整型与指针；selected_backend 会把其它宽度降级到锁后端。
 template <typename T>
@@ -653,7 +635,7 @@ struct atomic_ops<atomic_backend_msvc, T>
 		return atomic_wrap_sub(old, value);
 	}
 };
-#endif // CXX14_ATOMIC_USE_MSVC
+#endif // CXX14_HAS_MSVC_ATOMIC
 
 /// 锁后端：用全局自旋锁池保护普通读写；临界区即 full barrier，语义 seq_cst。
 template <typename T>
@@ -756,7 +738,7 @@ struct atomic_ops<atomic_backend_lock, T>
 /* ---- 5. 编译器 __atomic_* 内建名的 C++98 替身（仅无内建的编译器需要） ----
  * 有内建时原样交给编译器；无内建时（g++ 4.4.7）在同名 shim 里用三后端实现，
  * 再经 using-directive 引入 cxx14，使类体源码不变。 */
-#if !CXX14_ATOMIC_USE_BUILTINS
+#if !CXX14_HAS_ATOMIC_BUILTINS
 namespace atomic_builtin_shim
 {
 
@@ -964,7 +946,7 @@ inline bool
 CXX14_ATOMIC_RAW_IS_LOCK_FREE(::std::size_t __size, const void* __p)
 {
   (void)__p;
-#if CXX14_ATOMIC_USE_MSVC
+#if CXX14_HAS_MSVC_ATOMIC
   return msvc_atomic::is_lock_free(__size);
 #else
   return __size <= sizeof(void*) && __size <= 8;
@@ -978,9 +960,9 @@ CXX14_ATOMIC_RAW_TEST_AND_SET(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
-#if CXX14_ATOMIC_USE_MSVC
+#if CXX14_HAS_MSVC_ATOMIC
   return msvc_atomic::flag_test_and_set(__q);
-#elif CXX14_ATOMIC_USE_SYNC
+#elif CXX14_HAS_SYNC_BUILTINS
   CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
   unsigned char __old
       = CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(__q, static_cast<unsigned char>(1));
@@ -999,9 +981,9 @@ CXX14_ATOMIC_RAW_CLEAR(void* __p, int __order)
 {
   (void)__order;
   unsigned char* __q = static_cast<unsigned char*>(__p);
-#if CXX14_ATOMIC_USE_MSVC
+#if CXX14_HAS_MSVC_ATOMIC
   msvc_atomic::flag_clear(__q);
-#elif CXX14_ATOMIC_USE_SYNC
+#elif CXX14_HAS_SYNC_BUILTINS
   CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
   *__q = 0;
   CXX14_ATOMIC_RAW_SYNC_SYNCHRONIZE();
@@ -1012,11 +994,11 @@ CXX14_ATOMIC_RAW_CLEAR(void* __p, int __order)
 }
 
 } // namespace atomic_builtin_shim
-#endif // !CXX14_ATOMIC_USE_BUILTINS
+#endif // !CXX14_HAS_ATOMIC_BUILTINS
 
 } // namespace detail
 
-#if !CXX14_ATOMIC_USE_BUILTINS
+#if !CXX14_HAS_ATOMIC_BUILTINS
 /* 无内建时：GCC 源码里的 __atomic_* 名字解析到 detail 的同名 shim；其余名字用
  * using-directive 引入。CXX14_ATOMIC_RAW_{LOAD_N,STORE_N,COMPARE_EXCHANGE_N}
  * 的 shim 路由定义在平台层 compiler/atomic_raw.hpp（唯一 raw token 入口），本头
@@ -1079,7 +1061,7 @@ using namespace detail::atomic_builtin_shim;
     }
   };
 
-#if CXX14_ATOMIC_USE_BUILTINS
+#if CXX14_HAS_ATOMIC_BUILTINS
   template <typename _P>
   struct atomic_pointer_ops<_P, detail::atomic_backend_atomic>
   {
@@ -1097,7 +1079,7 @@ using namespace detail::atomic_builtin_shim;
   };
 #endif
 
-#if CXX14_ATOMIC_USE_MSVC
+#if CXX14_HAS_MSVC_ATOMIC
   /* MSVC 无 __atomic_*：无内建 shim 已把同名函数路由到 msvc_atomic（第二参数同是字节偏移）。 */
   template <typename _P>
   struct atomic_pointer_ops<_P, detail::atomic_backend_msvc>
@@ -1202,13 +1184,13 @@ using namespace detail::atomic_builtin_shim;
   {
     atomic_flag() throw() : CXX14_ATOMIC_FLAG_BASE() { }
 
-    CXX14_ALWAYS_INLINE bool
+    CXX14_FORCE_INLINE bool
     test_and_set() throw()
     {
       return detail::atomic_flag_test_and_set_impl(&_M_i);
     }
 
-    CXX14_ALWAYS_INLINE void
+    CXX14_FORCE_INLINE void
     clear() throw()
     {
       detail::atomic_flag_clear_impl(&_M_i);
@@ -1300,57 +1282,57 @@ using namespace detail::atomic_builtin_shim;
 	return detail::lock_free_check<__int_type>::value != 0;
       }
 
-      CXX14_ALWAYS_INLINE void
+      CXX14_FORCE_INLINE void
       store(__int_type __i) throw()
       {
 
 	_M_ops::store(&_M_i, __i);
       }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       load() const throw()
       {
 
 	return _M_ops::load(&_M_i);
       }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       exchange(__int_type __i) throw()
       {
 	return _M_ops::exchange(&_M_i, __i);
       }
 
-      CXX14_ALWAYS_INLINE bool
+      CXX14_FORCE_INLINE bool
       compare_exchange_weak(__int_type& __i1, __int_type __i2) throw()
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
-      CXX14_ALWAYS_INLINE bool
+      CXX14_FORCE_INLINE bool
       compare_exchange_strong(__int_type& __i1, __int_type __i2) throw()
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       fetch_add(__int_type __i) throw()
       { return _M_ops::fetch_add(&_M_i, __i); }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       fetch_sub(__int_type __i) throw()
       { return _M_ops::fetch_sub(&_M_i, __i); }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       fetch_and(__int_type __i) throw()
       { return _M_ops::fetch_and(&_M_i, __i); }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       fetch_or(__int_type __i) throw()
       { return _M_ops::fetch_or(&_M_i, __i); }
 
-      CXX14_ALWAYS_INLINE __int_type
+      CXX14_FORCE_INLINE __int_type
       fetch_xor(__int_type __i) throw()
       { return _M_ops::fetch_xor(&_M_i, __i); }
 
@@ -1441,35 +1423,35 @@ using namespace detail::atomic_builtin_shim;
 	return detail::lock_free_check<__pointer_type>::value != 0;
       }
 
-      CXX14_ALWAYS_INLINE void
+      CXX14_FORCE_INLINE void
       store(__pointer_type __p) throw()
       {
 	_M_ops::store(&_M_p, __p);
       }
 
-      CXX14_ALWAYS_INLINE __pointer_type
+      CXX14_FORCE_INLINE __pointer_type
       load() const throw()
       {
 	return _M_ops::load(&_M_p);
       }
 
-      CXX14_ALWAYS_INLINE __pointer_type
+      CXX14_FORCE_INLINE __pointer_type
       exchange(__pointer_type __p) throw()
       {
 	return _M_ops::exchange(&_M_p, __p);
       }
 
-      CXX14_ALWAYS_INLINE bool
+      CXX14_FORCE_INLINE bool
       compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) throw()
       {
 	return _M_ops::compare_exchange(&_M_p, __p1, __p2);
       }
 
-      CXX14_ALWAYS_INLINE __pointer_type
+      CXX14_FORCE_INLINE __pointer_type
       fetch_add(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_add(&_M_p, __d, _M_type_size(__d)); }
 
-      CXX14_ALWAYS_INLINE __pointer_type
+      CXX14_FORCE_INLINE __pointer_type
       fetch_sub(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
@@ -1992,7 +1974,7 @@ using namespace detail::atomic_builtin_shim;
 
 /* ---- 6. shared_ptr 控制块底层接口（detail；非 GCC 原文，旧版公开面） ----
  * 语义对齐 libstdc++ _Sp_counted_base：increment 计数 +1；decrement_and_test 用 fetch_sub
- * 的旧值判断归零；add_ref_lock 用 CAS 循环实现"非 0 才 +1"。ext_shim.hpp 依赖这些名字。 */
+ * 的旧值判断归零；add_ref_lock 用 CAS 循环实现"非 0 才 +1"。smart_ptr 依赖这些名字。 */
 namespace detail
 {
 
@@ -2045,7 +2027,7 @@ public:
 } // namespace detail
 
 /* ---- 6b. smart_ptr 控制块的原子引用原语（atomic owner 唯一实现） ----
- * smart_ptr 不得出现 __atomic_* / __gnu_cxx::__atomic_* 裸调用；统一经本模块
+ * smart_ptr 不得出现 __atomic_* 裸调用；统一经本模块
  * atomic_ops<selected_backend> 的 int 计数封装，全部固定 seq_cst 后端（只覆盖 int）。 */
 namespace detail
 {
@@ -2107,10 +2089,10 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 /* 内部宏清理（不污染包含方）：CPU relax、后端判据宏。 */
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
-#undef CXX14_ALWAYS_INLINE
+
 /* 无 __atomic_* 内建时按名路由到 detail shim 的 3 个 raw 宏（定义在平台层
  * compiler/atomic_raw.hpp）；保持「本头包含窗口内才可见」的纪律。 */
-#if !CXX14_ATOMIC_USE_BUILTINS
+#if !CXX14_HAS_ATOMIC_BUILTINS
 # undef CXX14_ATOMIC_RAW_LOAD_N
 # undef CXX14_ATOMIC_RAW_STORE_N
 # undef CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N
@@ -2152,13 +2134,4 @@ using detail::atomic_futex::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE;
 } // namespace atomic_contract
 } // namespace cxx14
 
-/* 恢复包含本头之前的宿主 __glibcxx_assert 定义（见上方 push_macro），避免泄漏到包含方 TU。 */
-#ifdef CXX14_DETAIL_ATOMIC_ASSERT_PUSHED
-# undef __glibcxx_assert
-# pragma pop_macro("__glibcxx_assert")
-# undef CXX14_DETAIL_ATOMIC_ASSERT_PUSHED
-#endif
-
-/* 恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
-#include <cxx14/atomic/detail/cxx98_vocab_end_include.hpp>
 #endif // CXX14_ATOMIC_HPP

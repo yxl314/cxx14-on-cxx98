@@ -51,7 +51,7 @@
 namespace cxx14
 {
 
-// 0. 默认“异构比较器”（GCC 6.4: bits/predefined_ops.h 的 __gnu_cxx::__ops）
+// 0. 默认“异构比较器”（GCC 6.4: bits/predefined_ops.h 的 __ops）
 //
 // 标准要求二分查找/集合算法的默认比较按“两个操作数各自的类型”进行：
 //   lower_bound：*it < val（不是 value_type(*it) < value_type(val)）；
@@ -68,7 +68,7 @@ struct __less_hetero
 	{ return __a < __b; }
 };
 
-// 0b. 移动感知搬移原语（GCC 6.4 _GLIBCXX_MOVE / _GLIBCXX_MOVE_BACKWARD）
+// 0b. 移动感知搬移原语（GCC 6.4 的 move 宏 / move_backward 宏）
 //
 // C++14 的排序/堆实现用 std::move 搬移元素，只要求 MoveConstructible +
 // MoveAssignable（[alg.sorting]），因此 move-only 元素（unique_ptr 等）合法。

@@ -46,11 +46,7 @@ typedef int __gthread_cond_t;
 typedef int __gthread_t;
 typedef int __gthread_time_t;
 
-/* GCC: bits/gthr-single.h 把 __GTHREADS 定义为 **0**（宏已定义、值为 0），使
-   <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端仍然提供 once_flag/call_once
-   （__gthread_once 为单线程实现）。本移植同语义：CXX14_GTHREADS 定义为 0，
-   故 `#ifdef CXX14_GTHREADS` 成立。 */
-#define CXX14_GTHREADS 0
+/* 单线程后端：并发原语为无操作/即刻成功实现（call_once 直接执行一次）。 */
 #define CXX14_GTHREAD_ONCE_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)

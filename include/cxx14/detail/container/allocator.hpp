@@ -39,12 +39,12 @@
 //
 // C++98 改造约定（与全库一致）：
 //   - namespace std → cxx14::detail::container（**刻意不放到 cxx14 顶层**：smart_ptr
-//     兼容层 ext_shim.hpp 已在 cxx14 命名空间定义 cxx14::allocator /
-//     allocator_traits / __allocated_ptr，放顶层会重复定义；冲突点见
+//     cxx14 顶层的 cxx14::allocator 由 container 聚合头与 memory 模块统一
+//     using 暴露，放本头会重复定义；冲突点见
 //     docs/cxx14差分-02-STL.md §6）。
 //   - C++11 的变参 construct(...) → 0~8 元固定重载，转发用
 //     cxx14::variadic::construct<...>::in_place（引用实参由 construct_param 折叠）。
-//   - noexcept / _GLIBCXX_USE_NOEXCEPT 在 C++98 下落地为 throw()。
+//   - noexcept / GCC 的 noexcept 宏 在 C++98 下落地为 throw()。
 //   - C++17 从 std::allocator 删除的成员（address/construct/destroy/pointer/
 //     reference）按 GCC 6.4 的 C++98 分支实现，故 new_allocator 保留它们；
 //     allocator_traits 按 LWG2070 优先调用分配器成员 construct/destroy，缺失才回退
@@ -127,8 +127,6 @@ __aligned_free(void* __p)
 { ::std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
 
 // new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → throw()）
-namespace __gnu_cxx
-{
 
   template<typename _Tp>
     class new_allocator
@@ -148,7 +146,7 @@ namespace __gnu_cxx
 
       // cxx14 适配：GCC 原文该 typedef 属 C++11 新增接口（std::true_type）；
       // 本库按 C++14 公开面语义在 C++98 下同样提供。
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 2103. propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
 
@@ -220,7 +218,7 @@ namespace __gnu_cxx
 	return size_t(-1) / sizeof(_Tp);
       }
 
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 402. wrong new expression in [some_] allocator::construct
       void
       construct(pointer __p, const _Tp& __val)
@@ -262,14 +260,13 @@ namespace __gnu_cxx
     operator!=(const new_allocator<_Tp>&, const new_allocator<_Tp>&)
     { return false; }
 
-} // namespace __gnu_cxx
 
 // __allocator_base（GCC: bits/c++allocator.h 的别名）
 // cxx14 适配：C++98 无别名模板（`using __allocator_base = ...`），这里用一个
 // 等价的中转基类；std::allocator 仍以 `public __allocator_base<_Tp>` 原文行
 // 出现。（非 GCC 原文）
 template<typename _Tp>
-  class __allocator_base : public __gnu_cxx::new_allocator<_Tp>
+  class __allocator_base : public new_allocator<_Tp>
   {
   public:
     __allocator_base()
@@ -278,7 +275,7 @@ template<typename _Tp>
 
     __allocator_base(const __allocator_base& __a)
     throw()
-    : __gnu_cxx::new_allocator<_Tp>(__a)
+    : new_allocator<_Tp>(__a)
     { }
   };
 
@@ -309,7 +306,7 @@ template<typename _Tp>
 
       // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下按 C++14 公开面语义
       // 同样提供。
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 2103. std::allocator propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
 
@@ -346,7 +343,7 @@ template<typename _Tp>
       // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下按 C++14 公开面语义
       // 同样提供（allocator<void> 走通用 traits 主模板，成员缺失会让 pocma 回退成
       // false_type）。
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
+      // LWG 缺陷
       // 2103. std::allocator propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
 
@@ -1459,9 +1456,9 @@ template<typename _Alloc>
     __do_alloc_on_swap(__one, __two, __pocs());
   }
 
-// GCC: __gnu_cxx::__alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
+// GCC: __alloc_traits（容器源码里用 _Tp_alloc_type 的 traits 别名）。
 // 本库的 C++98 简化契约下它就是 allocator_traits，保留别名便于源码对照；
-// _S_on_swap 为 GCC __gnu_cxx::__alloc_traits 的分配器交换钩子（GCC 原文的
+// _S_on_swap 为 GCC __alloc_traits 的分配器交换钩子（GCC 原文的
 // `_Alloc_traits::_S_on_swap` 调用点逐字保留）。
 template<typename _Alloc>
   struct __alloc_traits : public allocator_traits<_Alloc>

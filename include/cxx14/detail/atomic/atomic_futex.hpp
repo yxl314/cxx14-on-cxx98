@@ -44,8 +44,8 @@
 #include <cxx14/detail/atomic/atomic_futex_platform.hpp>
 
 /* cxx14 适配：atomic.hpp 末尾会 #undef 内部词法宏；本头独立使用时自备。 */
-#ifndef CXX14_ALWAYS_INLINE
-# define CXX14_ALWAYS_INLINE CXX14_FORCE_INLINE
+#ifndef CXX14_FORCE_INLINE
+# define CXX14_FORCE_INLINE CXX14_FORCE_INLINE
 # define CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE 1
 #endif
 
@@ -127,7 +127,7 @@ public:
 	CXX14_ATOMIC_FUTEX_UNSIGNED(unsigned __data) : _M_data(__data)
 	{ }
 
-	CXX14_ALWAYS_INLINE unsigned
+	CXX14_FORCE_INLINE unsigned
 	_M_load()
 	{
 		return _M_data.load() & ~_Waiter_bit;
@@ -190,7 +190,7 @@ private:
 	}
 
 public:
-	CXX14_ALWAYS_INLINE unsigned
+	CXX14_FORCE_INLINE unsigned
 	_M_load_when_not_equal(unsigned __val)
 	{
 		unsigned __i = _M_load();
@@ -200,7 +200,7 @@ public:
 		return _M_load_and_test(__i, __val, false);
 	}
 
-	CXX14_ALWAYS_INLINE void
+	CXX14_FORCE_INLINE void
 	_M_load_when_equal(unsigned __val)
 	{
 		unsigned __i = _M_load();
@@ -212,7 +212,7 @@ public:
 
 	// Returns false iff a timeout occurred.
 	// cxx14 适配：chrono::duration<_Rep,_Period> → 相对纳秒（见文件头）。
-	CXX14_ALWAYS_INLINE bool
+	CXX14_FORCE_INLINE bool
 	_M_load_when_equal_for(unsigned __val, __cxx14_futex_ll __rtime_ns)
 	{
 		__cxx14_futex_ll __atime_ns
@@ -223,7 +223,7 @@ public:
 	// Returns false iff a timeout occurred.
 	// cxx14 适配：chrono::time_point<_Clock,_Duration> / time_point<system_clock>
 	// → 绝对 CLOCK_REALTIME 纳秒（见文件头）。
-	CXX14_ALWAYS_INLINE bool
+	CXX14_FORCE_INLINE bool
 	_M_load_when_equal_until(unsigned __val, __cxx14_futex_ll __atime_ns)
 	{
 		unsigned __i = _M_load();
@@ -234,7 +234,7 @@ public:
 		return (__i & ~_Waiter_bit) == __val;
 	}
 
-	CXX14_ALWAYS_INLINE void
+	CXX14_FORCE_INLINE void
 	_M_store_notify_all(unsigned __val)
 	{
 		unsigned* __futex = (unsigned*)(void*)&_M_data;
@@ -283,7 +283,6 @@ private:
 } // namespace cxx14
 
 #if defined(CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE)
-# undef CXX14_ALWAYS_INLINE
 # undef CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE
 #endif
 
